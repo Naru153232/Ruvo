@@ -93,6 +93,22 @@ pub trait Platform {
 	/// 画面の設定を丸ごと置き換える。対応しない項目は無視する。
 	fn set_screen(&mut self, _options: crate::ScreenOptions) {}
 
+	/// アプリがウィンドウの題名、大きさ、全画面を変えられるかを返す。
+	fn supports_window(&self) -> bool {
+		false
+	}
+
+	/// ウィンドウの設定を丸ごと置き換える。
+	fn set_window(&mut self, _options: crate::WindowOptions) {}
+
+	/// アプリがメニューバーにメニューを加えられるかを返す。
+	fn supports_menu(&self) -> bool {
+		false
+	}
+
+	/// アプリが加えるメニューを丸ごと置き換える。選ばれたら Engine の `select_menu` を呼ぶ。
+	fn set_menu(&mut self, _menus: Vec<crate::Menu>) {}
+
 	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
 	fn service_support(&self) -> crate::ServiceSupport {
 		crate::ServiceSupport::default()
@@ -160,6 +176,17 @@ pub trait Platform {
 
 	/// まだ送っていない通知を取り消す。表示済みの許可画面は OS の判断に委ねる。
 	fn cancel_notification(&mut self, _token: u64) {}
+
+	/// ホーム画面などのウィジェットを含むアプリかを返す。
+	fn supports_widgets(&self) -> bool {
+		false
+	}
+
+	/// 計算済みの表示データを保存し、置かれているウィジェットの描き直しを OS に頼む。
+	/// 設定にない名前は [`DeviceError::Invalid`](crate::DeviceError::Invalid) で断る。
+	fn update_widget(&mut self, _name: &str, _content: &str) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
 
 	/// 利用者の操作に応じてクリップボードに書き、OS が通知した失敗を返す。
 	fn copy_text(&mut self, _text: &str) -> Result<(), crate::DeviceError> {

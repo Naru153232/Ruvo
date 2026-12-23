@@ -89,7 +89,7 @@ pub(crate) fn probe(root: &Path, base: &str) -> Option<String> {
 
 /// import できる種類のファイルかを調べる。
 fn supported(id: String) -> Result<String, String> {
-	let script = ["mjs"]
+	let script = ["mjs", "cjs"]
 		.iter()
 		.chain(SCRIPTS.iter())
 		.any(|ext| id.ends_with(&format!(".{ext}")));

@@ -33,6 +33,7 @@ const LOG_METHODS = [console.debug, console.info, console.warn, console.error].m
  * @property {() => void} [afterFrame] 描画に成功したときの通知
  * @property {(text: string, numbers: number[], field: HTMLInputElement | null) => void} startTextInput 文字入力を始める、または更新する
  * @property {() => void} stopTextInput 文字入力を終える
+ * @property {(numbers: number[]) => void} selectText 入力欄の外で選んだ範囲の両端が変わったとき
  */
 
 /** @typedef {Record<string, (...args: number[]) => number | void>} ImportTable Engine に渡す関数 */
@@ -223,6 +224,9 @@ export class WasmHost {
 				navigator.clipboard?.writeText(read(text, length)).catch((error) => {
 					console.warn(`クリップボードに書けません: ${error}`);
 				});
+			},
+			text_selection: (numbers, count) => {
+				services.selectText(Array.from(this.memory.readFloats(numbers, count)));
 			},
 			text_input_start: (text, length, numbers, count, low, high) => {
 				const values = Array.from(this.memory.readFloats(numbers, count));

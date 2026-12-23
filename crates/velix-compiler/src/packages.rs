@@ -1,6 +1,7 @@
 //! `node_modules` にある npm パッケージの import を解決する。
 //!
-//! 対象は ES モジュールだけで、プロジェクトの中の `node_modules` だけを探す。
+//! プロジェクトの中の `node_modules` だけを探す。ES モジュールの入口を優先し、
+//! なければ CommonJS の入口を使う。
 
 use std::fs;
 use std::path::Path;
@@ -9,8 +10,8 @@ use serde_json::Value;
 
 use crate::resolve::{join, local_file, probe};
 
-/// `exports` で選ぶ条件。Engine は ES モジュールの形だけを読むので `require` は使わない。
-const CONDITIONS: [&str; 3] = ["velix", "import", "default"];
+/// `exports` で選ぶ条件。ES モジュールの入口がなければ CommonJS の `require` を使う。
+const CONDITIONS: [&str; 4] = ["velix", "import", "require", "default"];
 
 /// `importer` に近い `node_modules` から順に `specifier` を探して id を返す。
 pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {

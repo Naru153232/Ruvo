@@ -102,12 +102,22 @@ final class VelixView extends SurfaceView
 		boolean receive(int code, String[] permissions, int[] results);
 	}
 
+	/** ホーム画面のウィジェットの窓口。設定しないアプリでは実装クラスをコンパイルしない。 */
+	interface Widgets {
+		/** 端末がウィジェットに対応するかを返す。 */
+		boolean available();
+
+		/** 表示を保存し、置かれているものを描き直す。0 は成功、1 は設定にない名前、2 は失敗。 */
+		int update(String name, String content);
+	}
+
 	private final StatusListener listener;
 	private final ScreenListener screen;
 	private final Keyboard keyboard;
 	private final Notifications notifications;
 	private final Positioning positioning;
 	private final Camera camera;
+	private final Widgets widgets;
 	private final Accessibility accessibility;
 	private final FoldObserver fold;
 	private final SelectionHandles selection = new SelectionHandles(this);
@@ -145,6 +155,7 @@ final class VelixView extends SurfaceView
 		notifications = DeviceFeatures.notifications(this, context, handler);
 		camera = DeviceFeatures.camera(this, context, handler);
 		positioning = DeviceFeatures.location(this, context, handler);
+		widgets = DeviceFeatures.widgets(context);
 		accessibility = new Accessibility(this);
 		fold = new FoldObserver(context, handler, this::updateMetrics);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -672,6 +683,18 @@ final class VelixView extends SurfaceView
 		}
 
 		return notifications != null && notifications.receive(code, permissions, results);
+	}
+
+	/** ウィジェットを含む構成で、端末も対応する場合だけ有効にする。 */
+	@Override
+	public boolean supportsWidgets() {
+		return widgets != null && widgets.available();
+	}
+
+	/** 画面の描画とは関係なく、OS へ表示を渡す。 */
+	@Override
+	public int updateWidget(String name, String content) {
+		return widgets == null ? 2 : widgets.update(name, content);
 	}
 
 	/** Engine の処理中に画面が変わって呼び返されないよう、処理が終わってから反映する。 */

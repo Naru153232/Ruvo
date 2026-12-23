@@ -140,6 +140,14 @@ pub fn set_screen(orientation: u32, keep_awake: bool) {
 	unsafe { raw::set_screen(orientation, keep_awake.into()) }
 }
 
+/// 入力欄の外の選択範囲を伝える。
+///
+/// `numbers` は、先頭と末尾それぞれの x、y、高さ。選択が終わったら空にする。
+pub fn text_selection(numbers: &[f32]) {
+	// SAFETY: 呼び出し中だけ借用し、JS は値を複製する。
+	unsafe { raw::text_selection(numbers.as_ptr(), numbers.len()) }
+}
+
 /// 文字入力を始めるか、続いている入力の値と位置を更新する。
 ///
 /// `numbers` は、選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか、
