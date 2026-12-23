@@ -104,7 +104,7 @@ export async function mount(initial, services = {}, onResume) {
 	});
 	const host = new WasmHost(canvas, {
 		...services,
-		startTextInput: (text, numbers) => textInput.start(text, numbers),
+		startTextInput: (text, numbers, field) => textInput.start(text, numbers, field),
 		stopTextInput: () => textInput.stop(),
 	});
 	await host.load(new URL("velix-shell-web.wasm", import.meta.url));

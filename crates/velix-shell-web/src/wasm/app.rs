@@ -26,7 +26,11 @@ pub struct App {
 /// 要素のフォーカスを変えると、ブラウザのイベントが同期で届いて [`App`] を使う。
 /// そのため [`App`] の借用を終えてから [`apply`](Self::apply) を呼ぶ。
 pub enum TextInputUpdate {
-	Start { text: String, numbers: [f32; 8] },
+	Start {
+		id: u64,
+		text: String,
+		numbers: [f32; 8],
+	},
 	Stop,
 }
 
@@ -181,16 +185,18 @@ impl App {
 	///
 	/// `force` は、編集中なのにブラウザ側だけがフォーカスを失った場合に、もう一度始めさせる。
 	pub fn take_text_input_update(&mut self, force: bool) -> Option<TextInputUpdate> {
+		let id = self.engine.focused_input();
 		let state = self.edit_state();
 		let platform = self.engine.platform_mut();
 		let is_stale = std::mem::take(&mut platform.is_text_input_stale);
 		if !is_stale && !(force && platform.text_input.is_some()) {
 			return None;
 		}
-		let Some((input, state)) = platform.text_input.zip(state) else {
+		let Some(((input, state), id)) = platform.text_input.zip(state).zip(id) else {
 			return Some(TextInputUpdate::Stop);
 		};
 		Some(TextInputUpdate::Start {
+			id,
 			numbers: describe_input(&input, &state),
 			text: state.text,
 		})
@@ -201,7 +207,7 @@ impl TextInputUpdate {
 	/// ブラウザの入力欄を変える。
 	pub fn apply(self) {
 		match self {
-			Self::Start { text, numbers } => ffi::text_input_start(&text, &numbers),
+			Self::Start { id, text, numbers } => ffi::text_input_start(id, &text, &numbers),
 			Self::Stop => ffi::text_input_stop(),
 		}
 	}

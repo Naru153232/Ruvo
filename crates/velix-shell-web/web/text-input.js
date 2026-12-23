@@ -54,7 +54,18 @@ function describeState(value, start, end) {
 	return `${start},${end},${value}`;
 }
 
-/** 見えない input 要素と Engine の編集状態をつなぐ。 */
+/** キーボードと読み上げで共用する欄を作る。操作と移動順は共通 Engine が扱う。 */
+export function createEditor() {
+	const element = document.createElement("input");
+	element.autocomplete = "off";
+	element.spellcheck = false;
+	element.setAttribute("autocapitalize", "off");
+	element.setAttribute("autocorrect", "off");
+	element.tabIndex = -1;
+	return element;
+}
+
+/** 編集中の input 要素と Engine の状態をつなぐ。 */
 export class TextInput {
 	/**
 	 * 要素を作り、監視を始める。
@@ -71,43 +82,40 @@ export class TextInput {
 		this.compositionText = "";
 		/** Engine と最後に一致した値と選択範囲。どちらが先に変えたかを見分ける。 */
 		this.synced = "";
-		this.element = document.createElement("input");
-		this.element.id = "velix-text-input";
-		this.element.type = "text";
-		this.element.autocomplete = "off";
-		this.element.spellcheck = false;
-		this.element.setAttribute("autocapitalize", "off");
-		this.element.setAttribute("autocorrect", "off");
-		this.element.tabIndex = -1;
-		this.element.hidden = true;
-		document.body.append(this.element);
-		this.listen();
+		// aria-hidden の領域など、公開する要素がない場合だけ専用の入力先を使う。
+		this.fallback = createEditor();
+		this.fallback.hidden = true;
+		this.fallback.setAttribute("aria-hidden", "true");
+		document.body.append(this.fallback);
+		this.element = this.fallback;
+		/** @type {AbortController | undefined} */
+		this.events = undefined;
 	}
 
-	/** 要素のイベントを監視する。 */
+	/** この欄を編集中に限って IME、入力、選択範囲の変化を監視する。 */
 	listen() {
+		this.events = new AbortController();
+		const { signal } = this.events;
 		const { element } = this;
 		element.addEventListener("compositionstart", () => {
 			this.isComposing = true;
 			this.compositionStart = element.selectionStart ?? 0;
 			this.compositionText = "";
-		});
+		}, { signal });
 		element.addEventListener("compositionupdate", (event) => {
 			this.compositionText = event.data;
-		});
+		}, { signal });
 		element.addEventListener("compositionend", () => {
 			this.isComposing = false;
 			// Safari は input の後に compositionend を出すので、確定をここでも伝える。
 			this.notify();
-		});
-		element.addEventListener("input", () => this.notify());
-		element.addEventListener("blur", () => this.handleBlur());
+		}, { signal });
+		element.addEventListener("input", () => this.notify(), { signal });
+		element.addEventListener("blur", () => this.handleBlur(), { signal });
 		// 矢印キーやショートカットによる選択の変化は input を伴わない。
 		document.addEventListener("selectionchange", () => {
-			if (this.isEditing && !this.isComposing && document.activeElement === element) {
-				this.notify();
-			}
-		});
+			if (!this.isComposing && document.activeElement === element) this.notify();
+		}, { signal });
 	}
 
 	/** 現在の値と選択範囲を Engine に伝える。 */
@@ -153,12 +161,20 @@ export class TextInput {
 	 *
 	 * @param {string} value 値
 	 * @param {number[]} numbers 選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか
+	 * @param {HTMLInputElement | null} field 同じ要素番号で公開している編集欄
 	 */
-	start(value, numbers) {
+	start(value, numbers, field) {
 		const [selectionStart, selectionEnd, x, y, width, height, kind, isSecure] = numbers;
-		this.place(x, y, width, height);
-		this.isEditing = true;
-		this.element.hidden = false;
+		const next = field ?? this.fallback;
+		if (!this.isEditing || this.element !== next) {
+			this.release();
+			this.element = next;
+			this.isEditing = true;
+			next.id = "velix-text-input";
+			next.hidden = false;
+			this.listen();
+		}
+		if (next === this.fallback) this.place(x, y, width, height);
 		// 変換中に値や種類を書き換えると、IME の変換が打ち切られる。
 		if (this.isComposing) {
 			return;
@@ -171,18 +187,27 @@ export class TextInput {
 		}
 	}
 
-	/** 編集を終え、フォーカスを描画面に戻す。 */
-	stop() {
-		if (!this.isEditing) {
-			return;
-		}
+	/** 古い欄の入力や変換確定が次の欄へ届く前に、購読と非公開の値を片付ける。 */
+	release() {
+		if (!this.isEditing) return;
+		this.events?.abort();
+		this.events = undefined;
 		this.isEditing = false;
 		this.isComposing = false;
-		this.element.value = "";
+		this.compositionText = "";
 		this.synced = "";
-		this.canvas.focus({ preventScroll: true });
-		this.element.hidden = true;
-		this.element.removeAttribute("aria-label");
+		const field = this.element;
+		field.removeAttribute("id");
+		if (field === this.fallback || field.type === "password") field.value = "";
+		if (field === this.fallback) field.hidden = true;
+		this.element = this.fallback;
+	}
+
+	/** 編集中の欄にフォーカスが残っている場合だけ描画面に戻す。 */
+	stop() {
+		const active = this.isEditing && document.activeElement === this.element;
+		this.release();
+		if (active) this.canvas.focus({ preventScroll: true });
 	}
 
 	/**

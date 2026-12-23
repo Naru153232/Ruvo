@@ -125,8 +125,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
-	/// 編集中の入力欄を返す。
-	fn focused_input(&self) -> Option<NodeId> {
+	/// 編集中の入力欄の番号を返す。ホストで編集対象の要素を識別するために使う。
+	pub fn focused_input(&self) -> Option<NodeId> {
 		let id = self.tree.interaction.focus?;
 		let element = self.tree.get(id)?.element()?;
 		element.editor.is_some().then_some(id)

@@ -3,6 +3,8 @@
  * 通常のタッチやマウス入力は下の Canvas に届き、ヒット判定は共通 Engine が行う。
  */
 
+import { createEditor } from "./text-input.js";
+
 /**
  * @typedef {object} Item 共通 Engine の読み上げ要素
  * @property {string} id 64 ビットの十進文字列
@@ -50,32 +52,53 @@ export class Accessibility {
 	 */
 	update(json) {
 		if (this.pending === null) {
-			queueMicrotask(() => {
-				const latest = this.pending;
-				this.pending = null;
-				if (latest !== null) this.render(JSON.parse(latest));
-			});
+			queueMicrotask(() => this.flush());
 		}
 		this.pending = json;
 	}
 
+	/** 通常は描画後に、入力を開始するときは Rust が借用を終えた直後に反映する。 */
+	flush() {
+		const latest = this.pending;
+		this.pending = null;
+		if (latest !== null) this.render(JSON.parse(latest));
+	}
+
 	/**
-	 * ボタンはブラウザ標準の要素を使う。フォーカス順は共通 Engine が制御する。
+	 * 番号を 64 ビットのまま照合し、別の欄へ値や選択を渡さない。
+	 * @param {number} low 番号の下位
+	 * @param {number} high 番号の上位
+	 * @returns {HTMLInputElement | null} 該当する欄が未公開の場合は null
+	 */
+	editor(low, high) {
+		this.flush();
+		const id = (BigInt(high >>> 0) << 32n) | BigInt(low >>> 0);
+		const element = this.elements.get("textbox-" + id);
+		return element instanceof HTMLInputElement && !element.disabled ? element : null;
+	}
+
+	/**
+	 * ボタンと入力欄はブラウザ標準の要素を使う。フォーカス順は共通 Engine が制御する。
 	 *
 	 * @param {Item} item 読み上げ要素
 	 * @returns {HTMLElement} 作成した要素
 	 */
 	create(item) {
-		const element = document.createElement(item.role === "button" ? "button" : "span");
-		if (item.role === "textbox" || item.role === "img") element.setAttribute("role", item.role);
+		const element = item.role === "textbox" ? createEditor()
+			: document.createElement(item.role === "button" ? "button" : "span");
+		if (item.role === "img") element.setAttribute("role", item.role);
 		if (item.role === "button" || item.role === "textbox") {
 			const id = splitId(item.id);
 			element.tabIndex = -1;
-			element.addEventListener("click", () => {
-				if (element.isConnected && element.getAttribute("aria-disabled") !== "true") {
+			/** 支援技術が読み上げ用の欄へ直接フォーカスを移した場合も編集を開始する。 */
+			const activate = () => {
+				if (element.isConnected && element.id !== "velix-text-input"
+					&& element.getAttribute("aria-disabled") !== "true") {
 					this.activate(...id);
 				}
-			});
+			};
+			element.addEventListener("click", activate);
+			if (item.role === "textbox") element.addEventListener("focus", activate);
 		}
 		return element;
 	}
@@ -87,16 +110,10 @@ export class Accessibility {
 	 */
 	render(items) {
 		const next = new Map();
-		const input = document.getElementById("velix-text-input");
 		/** @type {HTMLElement | null} */
 		let focused = null;
-		let before = this.root.firstElementChild;
 		for (const item of items) {
 			if (item.role === "img" && !item.label) continue;
-			if (item.role === "textbox" && item.focused && input && !input.hidden) {
-				input.setAttribute("aria-label", item.label);
-				continue;
-			}
 			const key = item.role + "-" + item.id;
 			const element = this.elements.get(key) ?? this.create(item);
 			next.set(key, element);
@@ -109,18 +126,34 @@ export class Accessibility {
 				if (element.textContent !== item.label) element.textContent = item.label;
 			} else {
 				element.setAttribute("aria-label", item.label);
-				if (item.role === "textbox") element.textContent = item.value ?? "";
+				// 編集中の値と選択、IME の変換範囲は TextInput が管理する。
+				if (element instanceof HTMLInputElement) {
+					element.disabled = item.disabled;
+					if (element.id !== "velix-text-input") {
+						element.type = item.value === null ? "password" : "text";
+						const value = item.value ?? "";
+						if (element.value !== value) element.value = value;
+					}
+				}
 			}
 			if (item.role === "button" || item.role === "textbox") {
 				element.setAttribute("aria-disabled", String(item.disabled));
 				if (element instanceof HTMLButtonElement) element.disabled = item.disabled;
 				if (item.role === "button" && item.focused && !item.disabled) focused = element;
 			}
-			if (before !== element) this.root.insertBefore(element, before);
-			before = element.nextElementSibling;
 		}
 		for (const [key, element] of this.elements) {
 			if (!next.has(key)) element.remove();
+		}
+		// 編集中の欄を挿入し直すとフォーカスや変換範囲を失う。他の要素だけを後ろから並べる。
+		/** @type {HTMLElement | null} */
+		let before = null;
+		for (const element of Array.from(next.values()).reverse()) {
+			if (element !== document.activeElement
+				&& (!element.isConnected || element.nextElementSibling !== before)) {
+				this.root.insertBefore(element, before);
+			}
+			before = element;
 		}
 		this.elements = next;
 		if (focused && focused !== document.activeElement && document.hasFocus()) {

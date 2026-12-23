@@ -13,7 +13,7 @@
 | Phase 4 の設定 | Web で `preserveState: false` と `openBrowser: false` を設定 | CSS だけの変更では 1 を維持し、スクリプト変更時は 0 に戻る。自動起動を抑制 |
 | Phase 5 | `velix test --root examples/motion --press 再生 --expect '100 %'`、[JS エンジンのテスト](../crates/velix-engine/tests/animation.rs) | 指定時間の補間と減衰ばねを実行。SDK のテストで一時停止、再開、キャンセル、動きの軽減も確認 |
 | Phase 6・8 | 仮想端末の準備、同時起動、保存後の更新と描画通知 | iOS・Android の両方で回転後の加算、背面からの復帰、差し替えと診断からの復旧。実機は対象外 |
-| 入力 | `velix dev web --root examples/input` | 「なぎさ」を入力、Tab と Enter で消去。空になった後は消去ボタンが無効 |
+| 入力 | `velix dev web --root examples/input` | 読み上げ用の欄に「なぎさ」を直接入力し、Tab と Enter で消去。別の画面で「北の丘」「14時30分」を入力し、選択範囲を「南」「45」に変更。無効な欄を飛ばして移動。通常のクリック後の入力と、[変換中の通知や入力先の切り替え](../crates/velix-shell-web/tests/web/fields.test.mjs) も検査 |
 | Phase 7 | [画面の配色](../examples/preferences/src/App.tsx) と [設定の読み書き](../crates/velix-engine/tests/storage.rs) | Mac、iOS シミュレーター、Android エミュレーターで開発用と同梱版を各 2 回起動し、日本語と絵文字の保存・確認・削除と前回の値の復元を検査。Web で再読み込み、設定の初期化、同じポートを使った別プロジェクトとの分離を確認 |
 | Phase 7 | [和の色見本](../examples/device/src/App.tsx) と [端末操作](../crates/velix-engine/tests/device.rs) | Android の APK で「茜色」をタップし、ホームから復帰後も色コードと選択が一致。コピーと触覚の要求はテスト用の記録先で確認 |
 | Phase 7 | [テキストファイル](api/files.md) と [実ファイルの検査](../crates/velix-storage/tests/files.rs) | 同梱版を Mac、iOS シミュレーター、Android エミュレーター、ローカルの Web で 2 回開き、同名作成の拒否、先頭の BOM、改行、NUL、日本語と絵文字の復元、一覧、中止、削除、起動回数 1 → 2 を確認 |
@@ -42,7 +42,7 @@
 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | 成功 |
 | `cargo test --locked --workspace` | 通常 342 件成功。標準で保留の 5 件も個別に実行して成功 |
 | 個別に実行した 5 件 | Node.js を使う型エラーからの復帰と再整形、AVD 接続、QuickJS と JavaScriptCore の反復更新 |
-| SDK と Web | TypeScript の厳密な型検査、SDK 70 件、Web 7 件、SDK 単体の Hello とカウンター例が成功 |
+| SDK と Web | TypeScript の厳密な型検査、SDK 70 件、Web 11 件、SDK 単体の Hello とカウンター例が成功 |
 | サンプル | 7 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
 | モバイルの画面 | [同梱版の統合テスト](mobile-testing.md) で iOS 5 件、Android 5 件が成功。文字とボタンの識別、画面の回転、復帰、英数字入力、消去、遷移、保存の復元、選色を確認 |
 | ホストの追加検査 | macOS は 4 通り、iOS と Android は 8 通りの同梱用 feature で Clippy が成功。Android は開発版と同梱版 8 通りの JNI 試験も成功 |

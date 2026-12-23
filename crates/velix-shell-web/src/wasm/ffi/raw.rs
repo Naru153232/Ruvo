@@ -24,7 +24,14 @@ unsafe extern "C" {
 	/// クリップボードにテキストを書き込む。
 	pub fn write_clipboard(text: *const u8, len: usize);
 	/// 入力欄を開始し、テキストと位置情報を反映する。
-	pub fn text_input_start(text: *const u8, len: usize, numbers: *const f32, count: usize);
+	pub fn text_input_start(
+		text: *const u8,
+		len: usize,
+		numbers: *const f32,
+		count: usize,
+		low: u32,
+		high: u32,
+	);
 	/// 入力欄の編集を終了する。
 	pub fn text_input_stop();
 	/// 指定された画像の読み込みを開始する。

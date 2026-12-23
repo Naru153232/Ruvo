@@ -22,7 +22,7 @@ const LOG_METHODS = /** @type {const} */ (["debug", "info", "warn", "error"]);
  * @typedef {object} HostServices ページ側が用意する機能
  * @property {(host: WasmHost) => ImportTable} [imports] 起動方式が必要とする追加関数
  * @property {() => void} [afterFrame] 描画に成功したときの通知
- * @property {(text: string, numbers: number[]) => void} startTextInput 文字入力を始める、または更新する
+ * @property {(text: string, numbers: number[], field: HTMLInputElement | null) => void} startTextInput 文字入力を始める、または更新する
  * @property {() => void} stopTextInput 文字入力を終える
  */
 
@@ -169,9 +169,10 @@ export class WasmHost {
 					console.warn(`クリップボードに書けません: ${error}`);
 				});
 			},
-			text_input_start: (text, length, numbers, count) => {
+			text_input_start: (text, length, numbers, count, low, high) => {
 				const values = Array.from(this.memory.readFloats(numbers, count));
-				services.startTextInput(read(text, length), values);
+				const value = read(text, length);
+				services.startTextInput(value, values, this.accessibility.editor(low, high));
 			},
 			text_input_stop: () => services.stopTextInput(),
 			load_image: (id, source, length) => {

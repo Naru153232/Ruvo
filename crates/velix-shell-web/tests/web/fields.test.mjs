@@ -1,0 +1,197 @@
+// 読み上げと文字入力が同じ要素を使い、切り替えた欄へ古い通知を渡さないことを確かめる。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Accessibility, splitId } from "../../web/accessibility.js";
+import { TextInput } from "../../web/text-input.js";
+
+/** DOM のうち並び順、フォーカスとイベントに必要な部分だけを再現する。 */
+class Element extends EventTarget {
+	children = [];
+	parent = null;
+	attributes = new Map();
+	style = {};
+	id = "";
+	moves = 0;
+
+	/** テスト用の親要素の有無を接続状態とする。 */
+	get isConnected() { return !!this.parent; }
+	/** 同じ親の次の要素を得る。 */
+	get nextElementSibling() {
+		const siblings = this.parent.children;
+		return siblings[siblings.indexOf(this) + 1] ?? null;
+	}
+
+	/** 親から取り外す。 */
+	remove() {
+		if (this.parent) {
+			this.moves++;
+			this.parent.children.splice(this.parent.children.indexOf(this), 1);
+		}
+		this.parent = null;
+	}
+	/** 位置を指定して要素を移動する。 */
+	insertBefore(child, before) {
+		child.remove();
+		const index = before ? this.children.indexOf(before) : this.children.length;
+		this.children.splice(index, 0, child);
+		child.parent = this;
+	}
+	/** 末尾に要素を挿入する。 */
+	append(child) { this.insertBefore(child, null); }
+	/** 読み上げ用の属性を変更する。 */
+	setAttribute(key, value) { this.attributes.set(key, value); }
+	/** 読み上げ用の属性を確認する。 */
+	getAttribute(key) { return this.attributes.get(key) ?? null; }
+	/** 編集中を示す識別子を外す。 */
+	removeAttribute(key) {
+		if (key === "id") this.id = "";
+		this.attributes.delete(key);
+	}
+	/** 実際のブラウザと同じく、フォーカスを変えると同期で通知する。 */
+	focus() {
+		if (this.disabled || document.activeElement === this) return;
+		document.activeElement?.dispatchEvent(new Event("blur"));
+		document.activeElement = this;
+		this.dispatchEvent(new Event("focus"));
+	}
+}
+
+class Field extends Element {
+	value = "";
+	selectionStart = 0;
+	selectionEnd = 0;
+
+	/** エンジンから受け取った選択位置を保持する。 */
+	setSelectionRange(start, end) {
+		this.selectionStart = start;
+		this.selectionEnd = end;
+	}
+}
+
+class Button extends Element {}
+
+/** テスト専用の DOM と通知先を用意する。終了時に既存の環境を復元する。 */
+function setup(t) {
+	const page = Object.assign(new EventTarget(), {
+		body: new Element(), activeElement: null, hasFocus: () => true,
+		/** 要素の種類に対応する代役を返す。 */
+		createElement: (type) => type === "input" ? new Field()
+			: type === "button" ? new Button() : new Element(),
+	});
+	const environment = { HTMLInputElement: Field, HTMLButtonElement: Button, document: page };
+	for (const [key, value] of Object.entries(environment)) {
+		const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+		Object.defineProperty(globalThis, key, { configurable: true, value });
+		t.after(() => {
+			if (previous) Object.defineProperty(globalThis, key, previous);
+			else Reflect.deleteProperty(globalThis, key);
+		});
+	}
+	const edits = [];
+	const input = new TextInput(new Element(), {
+		onEdit: (edit) => edits.push(edit), onBlur: () => {},
+	});
+	const actions = [];
+	const access = new Accessibility((low, high) => {
+		actions.push([low, high]);
+		const field = access.editor(low, high);
+		if (field) input.start(field.value, [0, 0, 0, 0, 1, 20, 0, 0], field);
+	});
+	return { edits, input, actions, access };
+}
+
+/** 表示中のテキスト欄の意味情報を作る。 */
+function field(id, label, value = "") {
+	return { id, label, value, role: "textbox", disabled: false, focused: false, bounds: [1, 2, 300, 50] };
+}
+
+test("直接フォーカスした欄を再利用し、64 ビットの番号と未確定の入力を保つ", async (t) => {
+	const { access, input, edits, actions } = setup(t);
+	const item = field("18446744073709551615", "地名");
+	access.update(JSON.stringify([item]));
+	const target = access.editor(-1, -1);
+	assert.equal(target.getAttribute("aria-label"), "地名");
+	target.focus();
+	assert.equal(input.element, target);
+	assert.equal(document.activeElement, target);
+	target.dispatchEvent(new Event("click"));
+	assert.deepEqual(actions, [splitId(item.id)]);
+	target.dispatchEvent(new Event("compositionstart"));
+	target.value = "みなみ";
+	target.setSelectionRange(3, 3);
+	target.dispatchEvent(Object.assign(new Event("compositionupdate"), { data: "みなみ" }));
+	target.dispatchEvent(new Event("input"));
+	assert.deepEqual([edits[0].compositionStart, edits[0].compositionEnd], [0, 3]);
+	access.update(JSON.stringify([{ ...item, focused: true }]));
+	await Promise.resolve();
+	input.start("", [0, 0, 0, 0, 1, 20, 0, 0], access.editor(-1, -1));
+	assert.equal(target.value, "みなみ");
+	assert.equal(target.selectionEnd, 3);
+	target.dispatchEvent(new Event("compositionend"));
+	assert.equal(edits.at(-1).compositionEnd, -1);
+	input.stop();
+	assert.equal(target.value, "みなみ");
+});
+
+test("入力先を替えたら前の欄の通知と無効な欄の操作を受け付けない", (t) => {
+	const { access, input, edits, actions } = setup(t);
+	const list = [field("1", "地名"), field("2", "時刻"), { ...field("3", "固定"), disabled: true }];
+	access.render(list);
+	const a = access.editor(1, 0);
+	const b = access.editor(2, 0);
+	a.focus();
+	b.focus();
+	assert.deepEqual(actions, [[1, 0], [2, 0]]);
+	a.dispatchEvent(new Event("input"));
+	b.value = "14時";
+	b.dispatchEvent(new Event("input"));
+	assert.deepEqual(edits.map((edit) => edit.value), ["14時"]);
+	assert.equal(access.editor(3, 0), null);
+	access.root.children[2].dispatchEvent(new Event("click"));
+	assert.equal(actions.length, 2);
+	input.stop();
+	b.dispatchEvent(new Event("input"));
+	assert.equal(edits.length, 1);
+	access.render([]);
+	assert.equal(access.editor(2, 0), null);
+	a.dispatchEvent(new Event("click"));
+	assert.equal(actions.length, 2);
+});
+
+test("前の説明文が変わっても編集中の欄を DOM から外さない", (t) => {
+	const { access } = setup(t);
+	const a = field("1", "地名");
+	const b = field("2", "時刻");
+	const intro = { ...field("3", "前の説明"), role: "text" };
+	access.render([intro, a, b]);
+	const target = access.editor(1, 0);
+	target.focus();
+	const changed = { ...intro, id: "4", label: "更新した説明" };
+	access.render([changed, a, b]);
+	access.render([b, a, changed]);
+	assert.equal(target.moves, 0);
+	assert.equal(access.root.children[1], target);
+	assert.equal(access.root.children[0], access.editor(2, 0));
+	assert.equal(access.root.children[2].textContent, changed.label);
+});
+
+test("非公開の値を通常欄へ渡さず、編集を終えると一時的な値を消す", (t) => {
+	const { access, input, actions } = setup(t);
+	access.render([field("1", "非公開", null), field("2", "表示名")]);
+	const first = access.editor(1, 0);
+	const second = access.editor(2, 0);
+	assert.equal(first.type, "password");
+	input.start("仮", [1, 1, 0, 0, 1, 20, 0, 1], first);
+	assert.equal(first.type, "password");
+	input.start("次", [1, 1, 0, 0, 1, 20, 0, 0], second);
+	assert.equal(first.value, "");
+	assert.equal(second.value, "次");
+	assert.deepEqual(actions, []);
+	input.start("補助", [2, 2, 5, 6, 1, 20, 0, 0], null);
+	const fallback = input.element;
+	assert.notEqual(fallback, first);
+	assert.notEqual(fallback, second);
+	input.stop();
+	assert.equal(fallback.hidden, true);
+	assert.equal(fallback.value, "");
+});
