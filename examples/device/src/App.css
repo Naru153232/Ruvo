@@ -81,6 +81,39 @@
 	font-weight: 600;
 }
 
+.values {
+	flex-direction: column;
+	gap: 2px;
+}
+
+.channels {
+	margin-bottom: 6px;
+	font-size: 21px;
+	font-weight: 600;
+}
+
+.code-row {
+	position: relative;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.toggle {
+	background: #ffffff;
+	color: #242c31;
+	font-size: 14px;
+	font-weight: 600;
+	height: 44px;
+	padding: 0 12px;
+	border: 1px solid #ffffff;
+	border-radius: 22px;
+}
+
+.toggle:focus-visible {
+	outline: 2px solid #ffffff;
+}
+
 .palette {
 	flex-direction: row;
 	gap: 12px;
@@ -190,17 +223,25 @@ button:active {
 
 	.sample {
 		padding: 20px;
-		height: 186px;
+		height: 204px;
 	}
 }
 
 @media (max-width: 380px) {
+	.sample {
+		padding: 18px;
+	}
+
+	.code {
+		font-size: 20px;
+	}
+
 	.palette {
 		gap: 8px;
 	}
 
 	.waves {
-		right: -126px;
+		right: -159px;
 	}
 
 	.label {

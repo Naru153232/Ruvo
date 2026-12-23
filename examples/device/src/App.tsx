@@ -24,9 +24,37 @@ function Waves() {
 	);
 }
 
+/** 表示中の色を数値で示す。閉じた画面に非同期の結果を書き込まない。 */
+function Values({ code }: { code: string; }) {
+	const result = state<ReturnType<typeof import("./values").values> | null>(null);
+	const error = state(false);
+	useEffect(() => {
+		let current = true;
+		error.value = false;
+		result.value = null;
+		import("./values").then(({ values }) => {
+			if (current) result.value = values(code);
+		}).catch(() => {
+			if (current) error.value = true;
+		});
+		return () => { current = false; };
+	}, [code]);
+	if (error.value) return <Text>変換できませんでした</Text>;
+	if (!result.value) return <Text>計算中…</Text>;
+	return (
+		<View className="values">
+			<Text className="kana">RGB</Text>
+			<Text className="channels">{result.value.rgb}</Text>
+			<Text className="kana">HSL</Text>
+			<Text className="channels">{result.value.hsl}</Text>
+		</View>
+	);
+}
+
 /** 手元の配色を眺め、選んだ文字列をコピーする。 */
 export default function App() {
 	const index = state(0);
+	const numeric = state(false);
 	const status = state("");
 	const pending = state<DeviceTask<void> | null>(null);
 	const canCopy = Clipboard.isAvailable();
@@ -73,11 +101,18 @@ export default function App() {
 				</View>
 				<View className="sample" style={{ backgroundColor: current.code }}>
 					<Waves />
-					<View className="caption">
-						<Text className="name">{current.name}</Text>
-						<Text className="kana">{current.reading}</Text>
+					{numeric.value ? <Values key={current.code} code={current.code} /> : (
+						<View className="caption">
+							<Text className="name">{current.name}</Text>
+							<Text className="kana">{current.reading}</Text>
+						</View>
+					)}
+					<View className="code-row">
+						<Text className="code">{current.code}</Text>
+						<Button className="toggle" onPress={() => { numeric.value = !numeric.value; }}>
+							{numeric.value ? "色名に戻す" : "数値を見る"}
+						</Button>
 					</View>
-					<Text className="code">{current.code}</Text>
 				</View>
 				<View className="palette">
 					{colors.map(({ name, code }, n) => {

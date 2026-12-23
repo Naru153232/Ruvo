@@ -82,7 +82,10 @@ try {
 	writeFileSync(entry, snippet("docs/api/device.md"));
 	run("test", "--press", "色コードをコピー", "--expect", "コピーには対応していません");
 	run("test", "--press", "触覚を試す", "--expect", "触覚には対応していません");
+	const colors = JSON.parse(run("inspect", "--json", "--root", resolve("examples/device")));
+	assert.deepEqual(colors.lazyModules, ["src/values.ts"]);
 	const deviceInfo = JSON.parse(run("inspect", "--json"));
+	assert.deepEqual(deviceInfo.lazyModules, []);
 	assert.deepEqual(deviceInfo.nativeFeatures, { storage: false, files: false, haptics: true, notifications: false, camera: false });
 	assert(deviceInfo.modules.some((item) => item.id === "velix/clipboard"));
 	assert(!deviceInfo.modules.some((item) => item.id === "velix/environment"));

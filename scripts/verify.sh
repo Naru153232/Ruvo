@@ -47,6 +47,11 @@ done
 	--expect ライト表示 --expect 初期設定に戻しました
 "$cli" test --frozen --root examples/device --press 常磐色 --press 茜色 \
 	--expect '#AC3546' --expect この環境ではコピーを利用できません
+"$cli" test --frozen --root examples/device --press 数値を見る --expect '33, 78, 105' --expect '203°  52%  27%'
+"$cli" test --frozen --root examples/device --press 数値を見る --press 茜色 \
+	--expect '172, 53, 70' --expect '351°  53%  44%'
+"$cli" test --frozen --root examples/device --press 数値を見る --press 藤紫 \
+	--press 色名に戻す --expect ふじむらさき --expect '#695282'
 "$cli" test --frozen --root examples/notifications --expect お茶の時間 --expect 非対応
 "$cli" test --frozen --root examples/camera --expect 旅の一枚 --expect この環境では利用できません
 node scripts/verify-examples.mjs "$cli"

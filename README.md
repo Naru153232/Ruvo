@@ -91,7 +91,7 @@ velix dev macos --root examples/preferences
 velix dev macos --root examples/device
 ```
 
-「和の色見本」で色を選び、「色コードをコピー」を押すとクリップボードに書き込みます。対応するモバイル端末では色の変更に触覚を添えます。[コピーと触覚のガイド](docs/api/device.md) に操作の条件と失敗時の処理があります。
+「和の色見本」で「数値を見る」を押すと、[遅延読み込み](docs/compiler.md) で RGB と HSL を計算します。色を選び、「色コードをコピー」を押すとクリップボードに書き込みます。対応するモバイル端末では色の変更に触覚を添えます。[コピーと触覚のガイド](docs/api/device.md) に操作の条件と失敗時の処理があります。
 
 ## 通知を試す
 

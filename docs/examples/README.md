@@ -11,7 +11,7 @@ Velix のソースのルートで実行します。開発を終えるときは C
 | [動きを比べる](../../examples/motion/src/App.tsx) | 時間指定、ばね、再生中のリセット、動きの軽減 | `velix dev macos --root examples/motion` |
 | [読書ノート](../../examples/navigation/src/App.tsx) | [画面遷移](../api/router.md)、タブ、検索、[メモの保存と復元](../api/files.md) | `velix dev web --root examples/navigation` |
 | [画面の配色](../../examples/preferences/src/App.tsx) | [設定の保存](../api/storage.md)、再起動時の復元と初期化 | `velix dev macos --root examples/preferences` |
-| [和の色見本](../../examples/device/src/App.tsx) | [色コードのコピーと触覚](../api/device.md)、非対応時も使える選色 | `velix dev ios --root examples/device` |
+| [和の色見本](../../examples/device/src/App.tsx) | [色コードのコピーと触覚](../api/device.md)、[数値変換の遅延読み込み](../compiler.md) | `velix dev ios --root examples/device` |
 | [お茶の時間](../../examples/notifications/src/App.tsx) | [許可の確認と通知の投稿](../api/notifications.md) | `velix dev ios android --root examples/notifications` |
 | [旅の一枚](../../examples/camera/src/App.tsx) | [写真のプレビュー](../api/camera.md)、撮り直し、消去 | `velix dev android web --root examples/camera` |
 
@@ -27,6 +27,7 @@ velix test --root examples/motion --press 再生 --expect '100 %'
 velix test --root examples/navigation --press 波の手紙 --press メモを書く --expect メモを編集
 velix test --root examples/preferences --press ダーク --expect ダーク表示
 velix test --root examples/device --press 常磐色 --expect '#24634F'
+velix test --root examples/device --press 数値を見る --press 茜色 --expect '172, 53, 70'
 velix test --root examples/notifications --expect 非対応
 ```
 
