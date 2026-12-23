@@ -112,6 +112,7 @@ fn main() -> Result<()> {
 	let root = &project.path().join("app");
 	let store = project.path().join("cache");
 	let cache = cached.then_some(store.as_path());
+
 	generate(root, count)?;
 
 	let start = Instant::now();
@@ -121,6 +122,7 @@ fn main() -> Result<()> {
 
 	let start = Instant::now();
 	let mut compiler = compiler(root, cache);
+
 	compiler.build_all()?;
 	let second = elapsed(start);
 	let stats = compiler.cache_stats();
@@ -137,6 +139,7 @@ fn main() -> Result<()> {
 		)?;
 		let start = Instant::now();
 		let update = compiler.apply_changes(&[file.clone().into()])?;
+
 		assert_eq!(update.modules.len(), 1);
 
 		if i >= 5 {

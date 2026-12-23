@@ -15,6 +15,7 @@ fn app(ops: &str, handler: &str, css: &str) -> App {
 		commit([{ops}]);
 		onEvent((id, type) => {{ {handler} }});"
 	);
+
 	app.update(vec![module("src/App.tsx", &code)], css);
 	assert_eq!(app.errors(), Vec::<String>::new());
 	app
@@ -42,6 +43,7 @@ const NESTED_CSS: &str =
 fn scroll_handlers_can_remove_the_screen() {
 	let remove = "if (type === 'scroll') commit([['remove', 1]]);";
 	let mut app = app(NESTED, remove, NESTED_CSS);
+
 	wheel(&mut app, 2000.0);
 	assert!(app.engine.frame().commands.is_empty());
 }
@@ -55,6 +57,7 @@ fn reveal_survives_removal() {
 	);
 	let remove = "if (type === 'scroll') commit([['remove', 1]]);";
 	let mut app = app(&ops, remove, NESTED_CSS);
+
 	app.key("Tab");
 	app.engine.frame();
 	assert!(app.engine.frame().commands.is_empty());
@@ -66,6 +69,7 @@ fn focus_handlers_can_remove_the_input() {
 	let ops = "['create',1,'view'],['create',2,'input'],['insert',1,2,null],['root',1]";
 	let remove = "if (type === 'focus') commit([['remove', 2]]);";
 	let mut app = app(ops, remove, "view{align-items:flex-start}");
+
 	app.pointer(PointerKind::Touch, PointerPhase::Down, 5.0, 5.0);
 	app.pointer(PointerKind::Touch, PointerPhase::Up, 5.0, 5.0);
 	assert_eq!(app.engine.text_input_state(), None);
@@ -78,9 +82,11 @@ fn hover_ignores_removed_text() {
 		['insert',3,4,null],['insert',2,3,null],['insert',1,2,null],['root',1]";
 	let remove = "if (type === 'pointermove') commit([['remove', 3]]);";
 	let mut app = app(ops, remove, "");
+
 	for x in [5.0, 6.0, 7.0] {
 		app.pointer(PointerKind::Mouse, PointerPhase::Move, x, 5.0);
 	}
+
 	assert_eq!(app.texts(), Vec::<String>::new());
 }
 
@@ -91,6 +97,7 @@ fn disabled_buttons_ignore_keys() {
 	let click = "if (type === 'click') commit([['setText',2,`${++globalThis.clicks}`],
 		['prop',1,'disabled',true]]);";
 	let mut app = app(ops, click, "");
+
 	app.key("Tab");
 	app.key("Enter");
 	app.key("Enter");
@@ -103,11 +110,13 @@ fn removed_modules_can_return() {
 	let mut app = App::new();
 	let parts = ["a", "b"].map(|name| {
 		let code = format!("__export({{value: () => '{name}'}});");
+
 		module(&format!("src/{name}.ts"), &code)
 	});
 	let main = "const value = __import('src/a.ts').value + __import('src/b.ts').value;
 		globalThis.__velix.commit([['create',1,'view'],['text',2,value],['insert',1,2,null],['root',1]]);";
 	let mut all = parts.to_vec();
+
 	all.push(module("src/App.tsx", main));
 	app.update(all, "");
 	app.engine.apply_update(Update {
@@ -119,6 +128,7 @@ fn removed_modules_can_return() {
 		..Update::default()
 	});
 	let mut all = parts.to_vec();
+
 	all.push(module("src/App.tsx", main));
 	app.update(all, "");
 	assert_eq!(app.errors(), Vec::<String>::new());
@@ -137,11 +147,13 @@ fn keyframe_edits_are_applied() {
 	let mut app = App::with_ops("['create',1,'view'],['root',1]", &css(0.8));
 	let opacity = |app: &mut App| {
 		let commands = &app.engine.frame().commands;
+
 		commands.iter().find_map(|command| match command {
 			Command::PushOpacity(opacity) => Some((opacity * 100.0).round()),
 			_ => None,
 		})
 	};
+
 	app.advance(50.0);
 	assert_eq!(opacity(&mut app), Some(40.0));
 	app.update(Vec::new(), &css(0.4));
@@ -165,6 +177,7 @@ fn hidden_spans_keep_their_space() {
 			Command::Text(run) => Some((run.text, run.style.color.a)),
 			_ => None,
 		});
+
 		(
 			runs.collect::<Vec<_>>(),
 			app.engine.semantics()[0].label.clone(),
@@ -172,9 +185,11 @@ fn hidden_spans_keep_their_space() {
 	};
 	let run = |text: &str, alpha: f32| (text.to_owned(), alpha);
 	let (runs, label) = shown(".x{visibility:hidden}");
+
 	assert_eq!(runs, [run("aa", 1.0), run("bb", 0.0), run("cc", 1.0)]);
 	assert_eq!(label, "aacc");
 	let (runs, label) = shown("text{visibility:hidden} .x{visibility:visible}");
+
 	assert_eq!(runs, [run("aa", 0.0), run("bb", 1.0), run("cc", 0.0)]);
 	assert_eq!(label, "bb");
 }
@@ -197,10 +212,12 @@ fn fixed_elements_report_their_drawn_place() {
 		app.engine.semantics()[0].bounds
 	};
 	let before = bounds(&mut app);
+
 	wheel(&mut app, 2000.0);
 	wheel(&mut app, 300.0);
 	assert_eq!(bounds(&mut app), before);
 	let [x, y, ..] = app.boxes()[0];
+
 	assert_eq!((x, y), (before.x, before.y));
 	// 固定した入力欄を選んでも、後ろの画面は動かない。
 	app.key("Tab");

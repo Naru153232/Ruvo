@@ -29,15 +29,18 @@ impl WindowMetrics {
 	/// Viewport に直す。大きさが決まっていなければ `None`。
 	pub fn viewport(&self) -> Option<Viewport> {
 		let positive = |value: f32| value.is_finite() && value > 0.0;
+
 		if ![self.width, self.height, self.density]
 			.into_iter()
 			.all(positive)
 		{
 			return None;
 		}
+
 		let logical = |value: f32| value.max(0.0) / self.density;
 		let [left, top, right, bottom] = self.bars.map(logical);
 		let mut viewport = Viewport::new(logical(self.width), logical(self.height), self.density);
+
 		viewport.safe_area = Insets {
 			top,
 			right,
@@ -52,6 +55,7 @@ impl WindowMetrics {
 		if self.dark {
 			viewport.color_scheme = ColorScheme::Dark;
 		}
+
 		Some(viewport)
 	}
 }

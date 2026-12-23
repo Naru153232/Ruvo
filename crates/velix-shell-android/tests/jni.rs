@@ -93,10 +93,13 @@ fn library_folder() -> PathBuf {
 		std::env::consts::DLL_PREFIX,
 		std::env::consts::DLL_SUFFIX
 	);
+
 	if cfg!(feature = "development") && dir.join(&name).is_file() {
 		return dir.to_owned();
 	}
+
 	let mut cargo = Command::new(env!("CARGO"));
+
 	cargo.current_dir(env!("CARGO_MANIFEST_DIR")).args([
 		"build",
 		"--locked",
@@ -105,46 +108,60 @@ fn library_folder() -> PathBuf {
 		"velix-shell-android",
 		"--message-format=json",
 	]);
+
 	if !cfg!(feature = "development") {
 		let mut features = vec!["packaged"];
+
 		if cfg!(feature = "storage") {
 			features.push("storage");
 		}
+
 		if cfg!(feature = "files") {
 			features.push("files");
 		}
+
 		if cfg!(feature = "haptics") {
 			features.push("haptics");
 		}
+
 		if cfg!(feature = "notifications") {
 			features.push("notifications");
 		}
+
 		if cfg!(feature = "location") {
 			features.push("location");
 		}
+
 		if cfg!(feature = "camera") {
 			features.push("camera");
 		}
+
 		cargo.args(["--no-default-features", "--features", &features.join(",")]);
 	}
+
 	if !cfg!(debug_assertions) {
 		cargo.arg("--release");
 	}
+
 	let result = cargo.output().expect("JNI のビルドを開始できません");
+
 	assert!(
 		result.status.success(),
 		"{}",
 		String::from_utf8_lossy(&result.stderr)
 	);
+
 	for line in result.stdout.split(|b| *b == b'\n') {
 		let Ok(message) = serde_json::from_slice::<serde_json::Value>(line) else {
 			continue;
 		};
+
 		if message["reason"] != "compiler-artifact"
 			|| message["target"]["name"] != "velix_shell_android"
 		{
 			continue;
 		}
+
 		for file in message["filenames"]
 			.as_array()
 			.into_iter()
@@ -152,17 +169,20 @@ fn library_folder() -> PathBuf {
 			.filter_map(|p| p.as_str())
 		{
 			let path = Path::new(file);
+
 			if path.file_name() == Some(name.as_ref()) && path.is_file() {
 				return path.parent().unwrap().to_path_buf();
 			}
 		}
 	}
+
 	panic!("Cargo の出力に {name} がありません")
 }
 
 /// コマンドを実行し、成功しなければ出力を示して失敗する。
 fn run(command: &mut Command) {
 	let output = command.output().unwrap();
+
 	assert!(
 		output.status.success(),
 		"{}{}",
@@ -198,9 +218,12 @@ fn serve(listener: &TcpListener) {
 	let mut socket = tungstenite::accept(listener.accept().unwrap().0).unwrap();
 	let hello = socket.read().unwrap().into_text().unwrap();
 	let expected = EngineMessage::hello("secret", "android");
+
 	assert_eq!(EngineMessage::from_json(&hello).unwrap(), expected);
 	let update = ServerMessage::Update(application().into_update(1));
+
 	socket.send(Message::text(update.to_json())).unwrap();
+
 	// アプリが終わって切れるまで待つ。
 	while socket.read().is_ok() {}
 }
@@ -214,12 +237,15 @@ fn java_drives_the_host() {
 		.stdout(Stdio::null())
 		.stderr(Stdio::null())
 		.status();
+
 	if found.is_err() {
 		eprintln!("JDK がないので、JNI の確認を飛ばします");
 		return;
 	}
+
 	let shell = Path::new(env!("CARGO_MANIFEST_DIR"));
 	let classes = tempfile::tempdir().unwrap();
+
 	run(Command::new(javac)
 		.args(["-encoding", "UTF-8", "-d"])
 		.arg(classes.path())
@@ -229,6 +255,7 @@ fn java_drives_the_host() {
 
 	let mut java = Command::new(java_tool("java"));
 	let mut library = std::ffi::OsString::from("-Djava.library.path=");
+
 	library.push(library_folder());
 	java.args(["-Xcheck:jni", "-Dstderr.encoding=UTF-8"])
 		.arg(format!("-Dvelix.haptics={}", cfg!(feature = "haptics")))
@@ -248,6 +275,7 @@ fn java_drives_the_host() {
 		let url = format!("ws://{}", listener.local_addr().unwrap());
 		let config = serde_json::json!({ "url": url, "token": "secret" }).to_string();
 		let server = thread::spawn(move || serve(&listener));
+
 		run(java.arg(config));
 		server.join().unwrap();
 	}
@@ -256,6 +284,7 @@ fn java_drives_the_host() {
 		let files = application();
 		let script = classes.path().join("application.js");
 		let resources = classes.path().join("resources.json");
+
 		std::fs::write(&script, files.bundle().unwrap()).unwrap();
 		std::fs::write(
 			&resources,

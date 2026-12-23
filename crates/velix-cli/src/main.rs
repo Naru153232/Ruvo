@@ -7,12 +7,14 @@ mod dev;
 mod devices;
 mod diagnostic;
 mod doctor;
+mod last;
 mod listener;
 mod output;
 mod package;
 mod platform;
 mod project;
 mod server;
+mod styles;
 mod typecheck;
 mod verification;
 mod watch;
@@ -127,12 +129,15 @@ fn run(cli: Cli) -> Result<()> {
 		} => {
 			let config = config::Config::load(&root)?;
 			options.skip_browser = !config.development.open_browser && options.browser.is_none();
-			let platforms = config.targets(platforms)?;
+			let mut last = last::Last::load(cache::velix_home().ok(), &root);
+			last.apply(&mut options);
+			let platforms = config.targets(last.platforms(platforms, &config))?;
 			let (source, home, toolchain, _lease) = build_env()?;
 			let targets = platforms
-				.into_iter()
-				.map(|platform| prepare(&home, &source, &toolchain, platform, frozen, &options))
+				.iter()
+				.map(|&platform| prepare(&home, &source, &toolchain, platform, frozen, &options))
 				.collect::<Result<Vec<_>>>()?;
+			last.save(&platforms, options.device.as_deref());
 			let root = root
 				.canonicalize()
 				.with_context(|| format!("{} がありません", root.display()))?;

@@ -54,11 +54,13 @@ impl Server {
 		let listener = TcpListener::bind(("127.0.0.1", 0)).context("開発サーバーを開けません")?;
 		let address = listener.local_addr()?;
 		let mut bytes = [0u8; 32];
+
 		getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("乱数を作れません: {e}"))?;
 		let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
 
 		let (tx, joined) = mpsc::sync_channel(MAX_CLIENTS);
 		let expected = token.clone();
+
 		crate::listener::listen(listener, move |stream| {
 			if let Some(client) = handshake(stream, &expected) {
 				let _ = tx.try_send(client);
@@ -81,15 +83,18 @@ impl Server {
 	/// 新しい接続と、届いているメッセージを集める。待たない。
 	pub fn poll(&mut self) -> Vec<Event> {
 		let mut events = Vec::new();
+
 		while let Ok(mut client) = self.joined.try_recv() {
 			if self.clients.len() == MAX_CLIENTS {
 				continue;
 			}
+
 			self.next_id += 1;
 			client.id = self.next_id;
 			events.push(Event::Joined(client.id, client.platform.clone()));
 			self.clients.push(client);
 		}
+
 		self.clients.retain_mut(|client| {
 			// 連続して届いても、ファイルの監視と他の端末を待たせない。
 			for _ in 0..64 {
@@ -111,6 +116,7 @@ impl Server {
 					}
 				}
 			}
+
 			true
 		});
 		events
@@ -141,6 +147,7 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 	let Message::Text(text) = socket.read().ok()? else {
 		return None;
 	};
+
 	match EngineMessage::from_json(&text) {
 		Ok(EngineMessage::Hello {
 			protocol,
@@ -159,8 +166,10 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 			if let Ok(EngineMessage::Hello { protocol, .. }) = other {
 				eprintln!("接続を拒否しました（protocol {protocol} またはトークンが違います）");
 			}
+
 			let _ = socket.close(None);
 			let _ = socket.flush();
+
 			None
 		}
 	}

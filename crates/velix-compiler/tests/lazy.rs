@@ -8,6 +8,7 @@ use velix_compiler::{Compiler, NativeFeatures};
 fn lazy_modules_keep_dependencies_and_native_features() {
 	let root = tempfile::tempdir().unwrap();
 	let src = root.path().join("src");
+
 	fs::create_dir(&src).unwrap();
 	fs::write(
 		src.join("app.ts"),
@@ -36,6 +37,7 @@ fn lazy_modules_keep_dependencies_and_native_features() {
 		.unwrap();
 	let find = |id| files.modules.iter().find(|m| m.id == id);
 	let app = find("src/app.ts").unwrap();
+
 	assert!(app.map.is_some());
 	assert_eq!(
 		app.code
@@ -51,10 +53,12 @@ fn lazy_modules_keep_dependencies_and_native_features() {
 	assert!(find("velix/notifications").is_none());
 	assert_eq!(files.styles.len(), 2);
 	let bundle = files.package(true, true).unwrap();
+
 	assert!(bundle.code.contains("src/detail.ts"));
 	let arena = oxc::allocator::Allocator::default();
 	let parsed =
 		oxc::parser::Parser::new(&arena, &bundle.code, oxc::span::SourceType::mjs()).parse();
+
 	assert!(parsed.diagnostics.is_empty() && parsed.module_record.dynamic_imports.is_empty());
 	assert_eq!(
 		bundle.features,
@@ -69,6 +73,7 @@ fn lazy_modules_keep_dependencies_and_native_features() {
 #[test]
 fn reports_only_exclusively_lazy_modules() {
 	let root = tempfile::tempdir().unwrap();
+
 	for (name, source) in [
 		(
 			"app.ts",
@@ -84,9 +89,12 @@ fn reports_only_exclusively_lazy_modules() {
 	] {
 		fs::write(root.path().join(name), source).unwrap();
 	}
+
 	let files = Compiler::new(root.path(), "app.ts").build_all().unwrap();
+
 	for tree_shaking in [true, false] {
 		let bundle = files.package(tree_shaking, true).unwrap();
+
 		assert_eq!(
 			bundle.lazy_modules.unwrap(),
 			["data.ts", "next.ts", "page.ts"]
@@ -101,13 +109,16 @@ fn packaged_code_cannot_use_native_import() {
 		entry: "app".into(),
 		..Default::default()
 	};
+
 	files.modules.push(velix_compiler::Module {
 		id: "app".into(),
 		code: "function open() { return import(getPath()); }".into(),
 		map: None,
 	});
+
 	for minify in [true, false] {
 		let error = files.bundle_with_options(true, minify).unwrap_err();
+
 		assert!(error.0[0].message.contains("unresolved dynamic import"));
 	}
 }
@@ -116,7 +127,9 @@ fn packaged_code_cannot_use_native_import() {
 #[test]
 fn unsafe_or_unsupported_forms_have_source_locations() {
 	let root = tempfile::tempdir().unwrap();
+
 	fs::write(root.path().join("page.css"), ".page {}").unwrap();
+
 	for (source, part) in [
 		("import(id)", "string literal"),
 		("import(`./${id}`)", "string literal"),
@@ -131,11 +144,13 @@ fn unsafe_or_unsupported_forms_have_source_locations() {
 		("await import('./app')", "top-level await"),
 	] {
 		let code = format!("// 位置の検査\nexport const a = {source};");
+
 		fs::write(root.path().join("app.ts"), code).unwrap();
 		let errors = Compiler::new(root.path(), "app.ts")
 			.build_all()
 			.unwrap_err();
 		let error = &errors.0[0];
+
 		assert!(error.message.contains(part), "{source}: {error:?}");
 		assert_eq!(error.line, Some(2));
 		assert!(error.column.unwrap() > 1);
@@ -148,16 +163,20 @@ fn lazy_paths_follow_edits_and_removal() {
 	let root = tempfile::tempdir().unwrap();
 	let entry = root.path().join("app.ts");
 	let detail = root.path().join("detail.ts");
+
 	fs::write(&entry, "export const page = () => import('./detail');").unwrap();
 	fs::write(&detail, "export const n = 1;").unwrap();
 	let mut compiler = Compiler::new(root.path(), "app.ts");
 	let initial = compiler.build_all().unwrap();
+
 	fs::remove_file(&detail).unwrap();
 	assert!(compiler.apply_changes(&[detail]).is_err());
 	assert_eq!(compiler.snapshot().unwrap(), initial);
 	let next = root.path().join("detail.tsx");
+
 	fs::write(&next, "export const n = 2;").unwrap();
 	let moved = compiler.apply_changes(&[next]).unwrap();
+
 	assert_eq!(moved.removed, ["detail.ts"]);
 	assert_eq!(moved.modules.len(), 2);
 	assert!(
@@ -168,5 +187,6 @@ fn lazy_paths_follow_edits_and_removal() {
 	);
 	fs::write(&entry, "export const page = () => 1;").unwrap();
 	let removed = compiler.apply_changes(&[entry]).unwrap();
+
 	assert_eq!(removed.removed, ["detail.tsx"]);
 }

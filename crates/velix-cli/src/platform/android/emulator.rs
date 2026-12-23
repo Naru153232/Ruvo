@@ -24,6 +24,7 @@ fn tool(folder: &str, name: &str) -> Result<PathBuf> {
 		.context("ANDROID_HOME を設定してください")?
 		.join(folder)
 		.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+
 	ensure!(
 		path.is_file(),
 		"{} がありません。velix doctor android を確認してください",
@@ -38,6 +39,7 @@ fn serials(list: &str) -> impl Iterator<Item = &str> {
 		let mut fields = line.split_whitespace();
 		let serial = fields.next()?;
 		let port: u16 = serial.strip_prefix("emulator-")?.parse().ok()?;
+
 		(port > 0 && fields.next()? == "device").then_some(serial)
 	})
 }
@@ -55,7 +57,9 @@ fn running(adb: &std::path::Path, requested: Option<&str>) -> Result<Option<Devi
 		.arg("devices")
 		.output()
 		.context("adb を起動できません")?;
+
 	ensure!(devices.status.success(), "adb devices に失敗しました");
+
 	for serial in serials(&String::from_utf8(devices.stdout)?) {
 		let device = Device {
 			adb: adb.to_owned(),
@@ -65,17 +69,29 @@ fn running(adb: &std::path::Path, requested: Option<&str>) -> Result<Option<Devi
 		let Ok(name) = device.read(&["emu", "avd", "name"]) else {
 			continue;
 		};
+
 		if requested.is_none_or(|wanted| wanted == serial || name.lines().next() == Some(wanted)) {
 			return Ok(Some(device));
 		}
 	}
+
 	Ok(None)
+}
+
+/// 指定の名前の端末が起動中か、同じ名前の AVD があるかを調べる。
+pub fn available(name: &str) -> bool {
+	let running = tool("platform-tools", "adb")
+		.and_then(|adb| running(&adb, Some(name)))
+		.is_ok_and(|device| device.is_some());
+
+	running || avd_names().is_ok_and(|names| names.iter().any(|avd| avd == name))
 }
 
 impl Device {
 	/// 指定した端末だけに adb コマンドを送る。
 	pub fn command(&self) -> Command {
 		let mut command = Command::new(&self.adb);
+
 		command.args(["-s", &self.serial]);
 		command
 	}
@@ -83,6 +99,7 @@ impl Device {
 	/// CLI に渡した引数は表示せず、失敗した操作と adb のエラーを示す。
 	pub fn read(&self, args: &[&str]) -> Result<String> {
 		let result = self.command().args(args).output()?;
+
 		ensure!(
 			result.status.success(),
 			"adb {} に失敗しました。{}",
@@ -100,6 +117,7 @@ impl Device {
 			None => start(&adb, requested)?,
 		};
 		let deadline = Instant::now() + Duration::from_secs(150);
+
 		while !device
 			.read(&["shell", "getprop", "sys.boot_completed"])
 			.is_ok_and(|v| v == "1")
@@ -110,9 +128,11 @@ impl Device {
 			);
 			thread::sleep(Duration::from_secs(1));
 		}
+
 		let api: u32 = device
 			.read(&["shell", "getprop", "ro.build.version.sdk"])?
 			.parse()?;
+
 		ensure!(
 			api >= velix_android_package::MIN_SDK,
 			"Android 8.0 (API 26) 以上が必要です"
@@ -134,8 +154,10 @@ fn start(adb: &std::path::Path, requested: Option<&str>) -> Result<Device> {
 		.iter()
 		.find(|name| requested.is_none_or(|s| s == name.as_str()))
 		.context("指定できる仮想端末がありません。velix devices android で確認してください")?;
+
 	eprintln!("Android 仮想端末 {name} を起動します");
 	let mut emulator = Command::new(tool("emulator", "emulator")?);
+
 	// dev を Ctrl-C で終えても、端末が巻き添えで停止しないようにする。
 	#[cfg(unix)]
 	std::os::unix::process::CommandExt::process_group(&mut emulator, 0);
@@ -146,14 +168,17 @@ fn start(adb: &std::path::Path, requested: Option<&str>) -> Result<Device> {
 		.stderr(Stdio::null())
 		.spawn()?;
 	let deadline = Instant::now() + Duration::from_secs(120);
+
 	loop {
 		if let Some(device) = running(adb, Some(name))? {
 			thread::spawn(move || child.wait());
 			return Ok(device);
 		}
+
 		if let Some(status) = child.try_wait()? {
 			bail!("エミュレーターが起動中に終了しました（{status}）");
 		}
+
 		ensure!(
 			Instant::now() < deadline,
 			"仮想端末の接続が時間内に完了しませんでした"
@@ -180,6 +205,7 @@ mod tests {
 	#[test]
 	fn selects_only_running_emulators() {
 		let rows = "List of devices attached\nUSB01 device\n192.0.2.1:5555 device\nemulator-5554 device\nemulator-5556 offline\nemulator-5558 unauthorized\nemulator-fake device\n";
+
 		assert_eq!(serials(rows).collect::<Vec<_>>(), vec!["emulator-5554"]);
 	}
 

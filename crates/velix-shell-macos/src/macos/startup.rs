@@ -35,6 +35,7 @@ impl HostView {
 			eprintln!("[error] ウィンドウの大きさを読めません");
 			return;
 		};
+
 		self.observe_settings();
 		self.start_display_link();
 		#[cfg(feature = "development")]
@@ -46,6 +47,7 @@ impl HostView {
 				None
 			}
 		};
+
 		match Host::new(
 			viewport,
 			#[cfg(feature = "development")]
@@ -53,6 +55,7 @@ impl HostView {
 		) {
 			Ok(host) => {
 				let ivars = self.ivars();
+
 				*ivars.host.borrow_mut() = Some(host);
 				#[cfg(feature = "development")]
 				{
@@ -61,10 +64,12 @@ impl HostView {
 				ivars.viewport.set(Some(viewport));
 				let state = ivars.lifecycle.get();
 				let focused = self.window().is_some_and(|window| window.isKeyWindow());
+
 				self.drive(|host| {
 					host.engine.handle(Event::Lifecycle(state));
 					host.engine.handle(Event::WindowFocus(focused));
 				});
+
 				#[cfg(not(feature = "development"))]
 				if state != velix_platform::Lifecycle::Active {
 					self.draw();
@@ -72,6 +77,7 @@ impl HostView {
 			}
 			Err(error) => {
 				let message = format!("Engineを起動できません: {}", error.message);
+
 				eprintln!("[error] {message}");
 				self.show_status(Some(&message));
 			}
@@ -81,6 +87,7 @@ impl HostView {
 	/// 「視差効果を減らす」の設定の変化を受け取る。
 	fn observe_settings(&self) {
 		let center = NSWorkspace::sharedWorkspace().notificationCenter();
+
 		// SAFETY: settingsChanged: は通知を1つ受け取る、このクラスのメソッドである。
 		// 通知センターは観察者を弱く参照するので、破棄した後に呼ばれることはない。
 		unsafe {
@@ -98,8 +105,10 @@ impl HostView {
 		if !self.respondsToSelector(sel!(displayLinkWithTarget:selector:)) {
 			return;
 		}
+
 		// SAFETY: tick: は CADisplayLink を1つ受け取る、このクラスのメソッドである。
 		let link = unsafe { self.displayLinkWithTarget_selector(self, sel!(tick:)) };
+
 		link.setPaused(true);
 		// SAFETY: メインスレッドの実行ループに登録する。定数の参照は変更されない。
 		unsafe { link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
@@ -110,14 +119,18 @@ impl HostView {
 	#[cfg(feature = "development")]
 	fn connect(&self) -> Result<DevLink, String> {
 		let config = DevConfig::from_env().map_err(|e| e.to_string())?;
+
 		self.show_status(Some("開発サーバーに接続しています…"));
 		// 別スレッドには弱参照だけを渡し、使うのも解放するのもメインスレッドに限る。
 		let view = Weak::from_retained(&self.retain());
 		let view = Arc::new(MainThreadBound::new(view, self.mtm()));
+
 		DevLink::start(config, "macos", move |event| {
 			let view = view.clone();
+
 			DispatchQueue::main().exec_async(move || {
 				let mtm = MainThreadMarker::new().expect("メインキューの処理");
+
 				if let Some(view) = view.get(mtm).load() {
 					view.link_event(event);
 				}
@@ -133,6 +146,7 @@ impl HostView {
 			LinkEvent::Connected => self.show_status(Some("最初の画面を待っています…")),
 			LinkEvent::Message(json) => {
 				self.drive(|host| host.receive(&json));
+
 				// 背面のウィンドウでも支援技術が編集直後の内容を読めるようにする。
 				if self.ivars().lifecycle.get() != velix_platform::Lifecycle::Active {
 					self.draw();
@@ -151,15 +165,18 @@ impl HostView {
 	/// CADisplayLink はこのビューを保持するので、止めないと解放されない。
 	pub fn shut_down(&self) {
 		let ivars = self.ivars();
+
 		if let Some(link) = ivars.display_link.take() {
 			link.invalidate();
 		}
+
 		for timer in [ivars.wake.take(), ivars.frame_timer.take()]
 			.into_iter()
 			.flatten()
 		{
 			timer.invalidate();
 		}
+
 		#[cfg(feature = "development")]
 		ivars.link.take();
 		ivars.host.take();

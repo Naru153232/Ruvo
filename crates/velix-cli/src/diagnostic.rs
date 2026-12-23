@@ -12,23 +12,29 @@ pub fn describe(root: &Path, diagnostics: &Diagnostics) -> String {
 		return String::new();
 	};
 	let mut text = first.file.clone();
+
 	if let Some(line) = first.line {
 		let _ = write!(text, ":{line}");
+
 		if let Some(column) = first.column {
 			let _ = write!(text, ":{column}");
 		}
 	}
+
 	let _ = write!(
 		text,
 		"\n{}",
 		first.message.chars().take(600).collect::<String>()
 	);
+
 	if let Some(context) = excerpt(root, first) {
 		let _ = write!(text, "\n{context}");
 	}
+
 	if let Some(hint) = hint(first) {
 		let _ = write!(text, "\n{hint}");
 	}
+
 	if diagnostics.0.len() > 1 {
 		let _ = write!(
 			text,
@@ -36,6 +42,7 @@ pub fn describe(root: &Path, diagnostics: &Diagnostics) -> String {
 			diagnostics.0.len() - 1
 		);
 	}
+
 	text
 }
 
@@ -43,6 +50,7 @@ pub fn describe(root: &Path, diagnostics: &Diagnostics) -> String {
 fn excerpt(root: &Path, error: &Diagnostic) -> Option<String> {
 	let line = error.line?.checked_sub(1)? as usize;
 	let path = root.join(&error.file).canonicalize().ok()?;
+
 	if !path.starts_with(root.canonicalize().ok()?)
 		|| !path.is_file()
 		|| !matches!(
@@ -51,6 +59,7 @@ fn excerpt(root: &Path, error: &Diagnostic) -> Option<String> {
 		) {
 		return None;
 	}
+
 	let source = fs::read_to_string(path).ok()?;
 	let content = source.lines().nth(line)?;
 	let column = error.column.unwrap_or(1).saturating_sub(1) as usize;
@@ -61,12 +70,14 @@ fn excerpt(root: &Path, error: &Diagnostic) -> Option<String> {
 		.take(column - start)
 		.map(|c| if c == '\t' { '\t' } else { ' ' })
 		.collect::<String>();
+
 	Some(format!("{visible}\n{before}^"))
 }
 
 /// 診断コードに応じ、原因に沿った修正のヒントを付ける。
 fn hint(error: &Diagnostic) -> Option<&'static str> {
 	let message = error.message.as_str();
+
 	if message.starts_with("TS2322 ") || message.starts_with("TS2345 ") {
 		Some("渡している値と、受け取る側の型を確認してください。")
 	} else if message.starts_with("TS2307 ") || message.contains("cannot find") {
@@ -87,6 +98,7 @@ mod tests {
 	fn excerpt_is_inside_project() {
 		let tmp = tempfile::tempdir().unwrap();
 		let root = tmp.path().join("app");
+
 		fs::create_dir(&root).unwrap();
 		fs::write(
 			root.join("page.ts"),
@@ -101,6 +113,7 @@ mod tests {
 			message: "TS2322 type".into(),
 		};
 		let text = describe(&root, &Diagnostics(vec![error.clone()]));
+
 		assert!(text.contains("page.ts:2:7"));
 		assert!(text.contains("const x: number = t;\n      ^"));
 		assert!(text.contains("型を確認"));

@@ -111,6 +111,7 @@ mod base64_data {
 	/// 文字列から戻す。
 	pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
 		let text = String::deserialize(deserializer)?;
+
 		BASE64_STANDARD.decode(text).map_err(D::Error::custom)
 	}
 }
@@ -177,6 +178,7 @@ impl EngineMessage {
 					(Some(module), _, _) => format!("{module}\n"),
 					_ => String::new(),
 				};
+
 				Some(Err(format!("{place}{}", error.message)))
 			}
 			_ => None,

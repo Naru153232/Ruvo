@@ -16,6 +16,7 @@ fn buttons(ids: &[u64], focus: Option<u64>) -> Vec<SemanticsNode> {
 		pressable: true,
 		state: Default::default(),
 	};
+
 	ids.iter().map(button).collect()
 }
 
@@ -23,6 +24,7 @@ fn buttons(ids: &[u64], focus: Option<u64>) -> Vec<SemanticsNode> {
 #[test]
 fn reports_the_new_element() {
 	let (first, second) = (buttons(&[1, 2], Some(1)), buttons(&[1, 2], Some(2)));
+
 	assert_eq!(moved(&first, &second), Some(Some(2)));
 	assert_eq!(focused(&second), Some(2));
 }

@@ -39,15 +39,19 @@ impl Options {
 	/// ホストを使用中のプロセスと競合するのは実際に削除するときだけ。
 	pub(crate) fn run(self, home: &Path) -> Result<()> {
 		let base = home.join("engines");
+
 		if self.prune {
 			let limit = u64::from(self.limit_mib.unwrap_or(DEFAULT_MIB)) * 1024 * 1024;
+
 			return prune::run(&base, self.platform, limit, self.apply, self.json);
 		}
+
 		let _lease = if guard::directory(&base)? {
 			Some(guard::lock(&base, false)?)
 		} else {
 			None
 		};
+
 		if self.usage {
 			usage::show(home, self.json)
 		} else {

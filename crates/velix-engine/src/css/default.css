@@ -265,3 +265,148 @@ textarea:focus {
 		transform: rotate(360deg);
 	}
 }
+
+/* SDK の部品(packages/velix/src/overlay.ts)が付けるクラス。 */
+.velix-overlay {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 1000;
+	background-color: rgba(0, 0, 0, 0.4);
+}
+
+.velix-panel {
+	box-sizing: border-box;
+	padding: 16px;
+	overflow: auto;
+	background-color: #ffffff;
+}
+
+.velix-modal-panel {
+	flex-grow: 1;
+	padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+		max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.velix-dialog-overlay {
+	align-items: center;
+	justify-content: center;
+}
+
+.velix-dialog-panel {
+	width: 320px;
+	max-width: 90%;
+	max-height: 90%;
+	border-radius: 12px;
+}
+
+.velix-sheet-overlay {
+	justify-content: flex-end;
+}
+
+.velix-sheet-panel {
+	max-height: 90%;
+	padding-bottom: max(16px, env(safe-area-inset-bottom), env(keyboard-inset-height));
+	border-radius: 12px 12px 0 0;
+}
+
+.velix-drawer-overlay,
+.velix-drawer-right-overlay {
+	flex-direction: row;
+}
+
+.velix-drawer-right-overlay {
+	justify-content: flex-end;
+}
+
+.velix-drawer-panel,
+.velix-drawer-right-panel {
+	width: 280px;
+	max-width: 85%;
+	padding-top: max(16px, env(safe-area-inset-top));
+	padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+/* SDK の部品(packages/velix/src/picker.ts)が付けるクラス。 */
+.velix-select-list {
+	max-height: 200px;
+	overflow: auto;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+}
+
+.velix-select-list > * {
+	flex-shrink: 0;
+}
+
+.velix-picker {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.velix-tab-list {
+	flex-direction: row;
+	gap: 4px;
+}
+
+.velix-tab.velix-checked {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+.velix-stack {
+	position: relative;
+}
+
+.velix-stack > * {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+}
+
+.velix-slider {
+	position: relative;
+	justify-content: center;
+	align-self: stretch;
+	min-width: 100px;
+	height: 24px;
+	cursor: pointer;
+}
+
+/* 押した位置をスライダー全体の中の位置にするため、中の要素は通知先にしない。 */
+.velix-slider * {
+	pointer-events: none;
+}
+
+.velix-slider-track {
+	height: 4px;
+	border-radius: 2px;
+	overflow: hidden;
+	background-color: #e5e7eb;
+}
+
+.velix-slider-fill {
+	height: 100%;
+	background-color: #2563eb;
+}
+
+.velix-slider-thumb {
+	box-sizing: border-box;
+	position: absolute;
+	top: 2px;
+	width: 20px;
+	height: 20px;
+	margin-left: -10px;
+	border: 2px solid #2563eb;
+	border-radius: 10px;
+	background-color: #ffffff;
+}
+
+.velix-slider:disabled {
+	cursor: not-allowed;
+}

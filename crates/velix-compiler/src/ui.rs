@@ -27,13 +27,16 @@ pub struct UiCounts {
 /// 別名も認識し、同名の引数やユーザー定義コンポーネントとは束縛の ID で区別する。
 pub(crate) fn count(program: &Program<'_>, scoping: &Scoping) -> UiCounts {
 	let mut hosts = HashSet::new();
+
 	for statement in &program.body {
 		let Statement::ImportDeclaration(import) = statement else {
 			continue;
 		};
+
 		if !matches!(import.source.value.as_str(), Some("velix" | "velix/core")) {
 			continue;
 		}
+
 		for specifier in import.specifiers.iter().flatten() {
 			if let ImportDeclarationSpecifier::ImportSpecifier(named) = specifier
 				&& matches!(
@@ -46,11 +49,13 @@ pub(crate) fn count(program: &Program<'_>, scoping: &Scoping) -> UiCounts {
 			}
 		}
 	}
+
 	let mut visitor = Elements {
 		hosts,
 		scoping,
 		counts: UiCounts::default(),
 	};
+
 	visitor.visit_program(program);
 	visitor.counts
 }
@@ -82,8 +87,10 @@ impl<'a> Visit<'a> for Elements<'_> {
 	/// 子を先に一度だけ調べる。動的な子孫があれば親も固定扱いしない。
 	fn visit_jsx_element(&mut self, element: &JSXElement<'a>) {
 		let previous = self.counts;
+
 		walk::walk_jsx_element(self, element);
 		let opening = &element.opening_element;
+
 		if previous.dynamic_elements != self.counts.dynamic_elements
 			|| !self.host(&opening.name)
 			|| !opening.attributes.iter().all(fixed_attribute)
@@ -92,9 +99,11 @@ impl<'a> Visit<'a> for Elements<'_> {
 			self.counts.dynamic_elements += 1;
 			return;
 		}
+
 		if previous.static_elements == self.counts.static_elements && element.children.len() <= 1 {
 			self.counts.static_leaves += 1;
 		}
+
 		self.counts.static_elements += 1;
 	}
 }
@@ -119,9 +128,11 @@ fn fixed_attribute(item: &JSXAttributeItem<'_>) -> bool {
 	let JSXAttributeName::Identifier(name) = &attribute.name else {
 		return false;
 	};
+
 	if name.name.starts_with("on") {
 		return false;
 	}
+
 	match &attribute.value {
 		None | Some(JSXAttributeValue::StringLiteral(_)) => true,
 		Some(JSXAttributeValue::ExpressionContainer(value)) => literal(&value.expression),

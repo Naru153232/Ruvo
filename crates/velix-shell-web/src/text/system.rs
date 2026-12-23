@@ -29,6 +29,7 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 	fn layout(&mut self, paragraph: &Paragraph, max_width: Option<f32>) -> Rc<dyn TextLayout> {
 		let source = Source::new(paragraph);
 		let lines = break_lines(&source, &self.measure, max_width);
+
 		Rc::new(BrowserLayout {
 			text: source.text,
 			paragraph: paragraph.clone(),

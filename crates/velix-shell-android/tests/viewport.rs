@@ -29,6 +29,7 @@ fn converts_to_logical_pixels() {
 	}
 	.viewport()
 	.unwrap();
+
 	assert_eq!((viewport.width, viewport.height), (432.0, 960.0));
 	assert_eq!(viewport.scale, 2.5);
 	assert_eq!(
@@ -81,5 +82,6 @@ fn clamps_the_keyboard() {
 		..metrics()
 	}
 	.viewport();
+
 	assert_eq!(viewport.unwrap().keyboard_height, 960.0);
 }

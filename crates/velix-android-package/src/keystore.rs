@@ -21,12 +21,15 @@ pub fn ensure(keytool: &Path) -> Result<PathBuf, PackageError> {
 		.ok_or_else(|| PackageError::missing("ホームディレクトリ", "HOME を設定してください。"))?;
 	let folder = env::var_os("ANDROID_USER_HOME").map_or(home.join(".android"), PathBuf::from);
 	let path = folder.join("debug.keystore");
+
 	if path.exists() {
 		return Ok(path);
 	}
+
 	fs::create_dir_all(&folder).map_err(PackageError::io(&folder))?;
 	// 途中で止まっても壊れた鍵が残らないよう、別名で作ってから移す。
 	let partial = folder.join(format!("debug.keystore.{}", process::id()));
+
 	tool::run(
 		"keytool",
 		Command::new(keytool)

@@ -10,6 +10,7 @@ use velix_platform::{Checked, Live, Role, SemanticsNode, ValueRange};
 /// 根の下に1つの要素を置き、その読み上げ情報を返す。`ops` では番号2の要素に属性を付ける。
 fn only(tag: &str, ops: &str) -> SemanticsNode {
 	let mut nodes = nodes(tag, ops);
+
 	assert_eq!(nodes.len(), 1, "{tag} {ops}");
 	nodes.remove(0)
 }
@@ -18,6 +19,7 @@ fn only(tag: &str, ops: &str) -> SemanticsNode {
 fn nodes(tag: &str, ops: &str) -> Vec<SemanticsNode> {
 	let ops =
 		format!("['create',1,'view'],['create',2,'{tag}'],['insert',1,2,null],{ops}['root',1]");
+
 	App::with_ops(&ops, "").engine.semantics()
 }
 
@@ -32,6 +34,7 @@ fn recording(ops: &str) -> App {
 			if (type === 'keydown') {{ console.log(e.key + ' ' + id); return e.key.startsWith('Arrow'); }}
 		}});"
 	);
+
 	app.update(
 		vec![module("src/App.tsx", &code)],
 		"view{width:100px;height:40px}",
@@ -61,6 +64,7 @@ fn role_attribute_names_the_kind_of_control() {
 				"['prop',2,'role','{name}'],['create',3,'text'],['create',4,'text'],['insert',2,3,null],['text',5,'設定'],['insert',3,5,null],"
 			),
 		);
+
 		assert_eq!((node.role, node.pressable), (role, pressable), "{name}");
 		assert_eq!(node.label, "設定", "{name}");
 	}
@@ -74,6 +78,7 @@ fn unknown_and_container_roles_keep_their_children() {
 			"view",
 			&format!("['prop',2,'role','{name}'],['create',3,'button'],['insert',2,3,null],"),
 		);
+
 		assert_eq!((node.id, node.role), (3, Role::Button), "{name}");
 	}
 }
@@ -82,8 +87,10 @@ fn unknown_and_container_roles_keep_their_children() {
 #[test]
 fn native_controls_stay_operable() {
 	let button = only("button", "['prop',2,'role','heading'],");
+
 	assert_eq!((button.role, button.pressable), (Role::Button, true));
 	let input = only("input", "['prop',2,'role','button'],");
+
 	assert_eq!((input.role, input.pressable), (Role::TextInput, false));
 	assert_eq!(
 		only("button", "['prop',2,'role','checkbox'],").role,
@@ -105,16 +112,20 @@ fn checked_state_has_three_values() {
 			"button",
 			&format!("['prop',2,'role','checkbox'],['prop',2,'aria-checked',{value}],"),
 		);
+
 		assert_eq!(node.state.checked, Some(expected), "{value}");
 	}
+
 	// CSS の :checked と同じ属性でも伝わる。
 	let node = only(
 		"button",
 		"['prop',2,'role','switch'],['prop',2,'checked',true],",
 	);
+
 	assert_eq!(node.state.checked, Some(Checked::True));
 	// 切り替えボタンだけがオンとオフを持ち、普通のボタンは持たない。
 	let node = only("button", "['prop',2,'aria-pressed',true],");
+
 	assert_eq!(node.state.checked, Some(Checked::True));
 	assert_eq!(only("button", "").state.checked, None);
 }
@@ -126,6 +137,7 @@ fn other_states_are_reported() {
 		"button",
 		"['prop',2,'role','tab'],['prop',2,'aria-selected',true],",
 	);
+
 	assert_eq!(tab.state.selected, Some(true));
 	assert_eq!(
 		only("button", "['prop',2,'role','tab'],").state.selected,
@@ -135,6 +147,7 @@ fn other_states_are_reported() {
 		"button",
 		"['prop',2,'aria-expanded',false],['prop',2,'aria-description','並べ替え'],",
 	);
+
 	assert_eq!(menu.state.expanded, Some(false));
 	assert_eq!(menu.state.description.as_deref(), Some("並べ替え"));
 	assert_eq!(only("button", "").state, Default::default());
@@ -172,6 +185,7 @@ fn ranges_are_validated() {
 			.range
 	};
 	let expected = |min, max, now| Some(ValueRange { min, max, now });
+
 	assert_eq!(range(""), expected(0.0, 100.0, None));
 	assert_eq!(
 		range(
@@ -195,6 +209,7 @@ fn ranges_are_validated() {
 		"view",
 		"['prop',2,'role','progressbar'],['prop',2,'aria-valuetext','残り3分'],",
 	);
+
 	assert_eq!(node.value.as_deref(), Some("残り3分"));
 }
 
@@ -203,8 +218,10 @@ fn ranges_are_validated() {
 fn live_regions_cover_their_contents() {
 	let live = |ops: &str| {
 		let ops = format!("{ops}['create',3,'text'],['insert',2,3,null],");
+
 		only("view", &ops).state.live
 	};
+
 	assert_eq!(live(""), Live::Off);
 	assert_eq!(live("['prop',2,'role','alert'],"), Live::Assertive);
 	assert_eq!(live("['prop',2,'role','status'],"), Live::Polite);
@@ -226,11 +243,13 @@ fn names_include_images_and_labelled_parts() {
 		"button",
 		"['create',3,'image'],['prop',3,'alt','検索'],['insert',2,3,null],",
 	);
+
 	assert_eq!(button.label, "検索");
 	let button = only(
 		"button",
 		"['create',3,'text'],['prop',3,'aria-label','3件'],['insert',2,3,null],['text',4,'③'],['insert',3,4,null],",
 	);
+
 	assert_eq!(button.label, "3件");
 }
 
@@ -250,6 +269,7 @@ fn presentation_hides_only_images() {
 			"['prop',2,'role','none'],['text',3,'保存'],['insert',2,3,null],",
 		)
 	};
+
 	assert_eq!(
 		(node("text").role, node("text").label),
 		(Role::Text, "保存".into())
@@ -261,6 +281,7 @@ fn presentation_hides_only_images() {
 		"['create',3,'image'],['prop',3,'alt','飾り'],['prop',3,'role','none'],['insert',2,3,null],
 		['text',4,'保存'],['insert',2,4,null],",
 	);
+
 	assert_eq!(button.label, "保存");
 }
 
@@ -274,11 +295,13 @@ fn controls_inside_headings_and_text_are_exposed() {
 	);
 	let found = |app: &App| -> Vec<_> {
 		let nodes = app.engine.semantics();
+
 		nodes
 			.into_iter()
 			.map(|node| (node.id, node.role, node.label))
 			.collect()
 	};
+
 	assert_eq!(
 		found(&app),
 		[
@@ -292,6 +315,7 @@ fn controls_inside_headings_and_text_are_exposed() {
 		"['create',2,'text'],['insert',1,2,null],['text',3,'規約は'],['insert',2,3,null],
 		['create',4,'text'],['prop',4,'role','link'],['insert',2,4,null],['text',5,'こちら'],['insert',4,5,null],",
 	);
+
 	assert_eq!(
 		found(&app),
 		[
@@ -301,6 +325,7 @@ fn controls_inside_headings_and_text_are_exposed() {
 	);
 	// 段落の一部には自分の枠がないので、段落の位置を使う。
 	let nodes = app.engine.semantics();
+
 	assert!(nodes[0].bounds.width > 0.0);
 	assert_eq!(nodes[1].bounds, nodes[0].bounds);
 	assert!(app.engine.accessibility_activate(4));
@@ -312,6 +337,7 @@ fn controls_inside_headings_and_text_are_exposed() {
 fn pressable_roles_work_without_a_pointer() {
 	let mut app =
 		recording("['create',2,'view'],['prop',2,'role','checkbox'],['insert',1,2,null],");
+
 	assert!(app.engine.accessibility_activate(2));
 	assert!(app.engine.semantics()[0].focused);
 	app.key("Enter");
@@ -319,6 +345,7 @@ fn pressable_roles_work_without_a_pointer() {
 	assert!(app.key("Tab"));
 	assert!(app.engine.semantics()[0].focused);
 	let logs = app.record.borrow().logs.clone();
+
 	assert_eq!(logs, ["click 2", "Enter 2", "click 2", "Escape 2", "Tab 1"]);
 }
 
@@ -330,6 +357,7 @@ fn disabled_and_static_roles_cannot_be_pressed() {
 		"['prop',2,'role','checkbox'],['prop',2,'disabled',true],",
 	] {
 		let mut app = recording(&format!("['create',2,'view'],{ops}['insert',1,2,null],"));
+
 		assert!(!app.engine.accessibility_activate(2), "{ops}");
 		assert!(!app.key("Tab"), "{ops}");
 		assert!(
@@ -349,6 +377,7 @@ fn adjusting_a_slider_sends_arrow_keys() {
 		"['create',2,'view'],['prop',2,'role','slider'],['insert',1,2,null],
 		['create',3,'button'],['insert',1,3,null],",
 	);
+
 	assert!(app.engine.accessibility_adjust(2, true));
 	assert!(app.engine.accessibility_adjust(2, false));
 	assert!(!app.engine.accessibility_adjust(3, true));
@@ -364,6 +393,7 @@ fn encoded_states_use_aria_names() {
 	let encode =
 		|node| -> Value { serde_json::from_str(&encode_semantics(&[node]).unwrap()).unwrap() };
 	let plain = encode(only("button", ""));
+
 	assert_eq!(plain[0]["pressable"], true);
 	assert!(plain[0].get("checked").is_none() && plain[0].get("live").is_none());
 	let node = only(
@@ -371,6 +401,7 @@ fn encoded_states_use_aria_names() {
 		"['prop',2,'role','checkbox'],['prop',2,'aria-checked','mixed'],['prop',2,'aria-live','polite'],",
 	);
 	let data = encode(node);
+
 	assert_eq!(data[0]["role"], "checkbox");
 	assert_eq!(data[0]["checked"], "mixed");
 	assert_eq!(data[0]["live"], "polite");
@@ -378,6 +409,7 @@ fn encoded_states_use_aria_names() {
 		"view",
 		"['prop',2,'role','slider'],['prop',2,'aria-valuenow',5],",
 	));
+
 	assert_eq!(
 		slider[0]["range"],
 		serde_json::json!({ "min": 0.0, "max": 100.0, "now": 5.0 })

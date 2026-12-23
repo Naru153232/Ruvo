@@ -143,12 +143,13 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 			}
 		} finally {
 			runtime.gesture = previous;
+
+			// 制御された input は、state が変わらない場合や処理が失敗した場合も比較し直す。
+			if (type === "input") {
+				recheck(id);
+			}
 		}
 		if (!stopped && !handled && (type === "keydown" || type === "keyup")) notifyApp(event);
-		// 制御された input は state が変わらなくても比較し直す。
-		if (type === "input") {
-			recheck(id);
-		}
 	});
 	return handled || undefined;
 }

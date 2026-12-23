@@ -1,7 +1,14 @@
 // 仕様書12章のフォームと進行状況の部品。状態はアプリが持ち、部品は表示と通知だけをする。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { jsx } from "velix/jsx-runtime";
-import type { Component, ElementProps, VNode } from "velix/jsx-runtime";
+import type {
+	Component,
+	ElementProps,
+	KeyEvent,
+	PointerEvent,
+	VNode,
+} from "velix/jsx-runtime";
+import { useState } from "velix/state";
 
 type ViewProps = ElementProps["view"];
 
@@ -10,6 +17,21 @@ export type ToggleProps = Omit<ViewProps, "onPress" | "onClick"> & {
 	checked: boolean;
 	/** 利用者が押したときに、次の状態を受け取る。 */
 	onChange?: (checked: boolean) => void;
+};
+
+export type IconProps = Omit<ElementProps["image"], "alt" | "size"> & {
+	/** 縦横の大きさ(px)。 */
+	size?: number;
+	/** 読み上げる名前。省略すると飾りとして扱う。 */
+	label?: string;
+};
+
+export type SliderProps = ViewProps & {
+	value: number;
+	min?: number;
+	max?: number;
+	step?: number;
+	onChange?: (value: number) => void;
 };
 
 export type ProgressProps = ViewProps & { value: number; max?: number };
@@ -81,3 +103,98 @@ export const Spinner: Component<ViewProps> = (props) =>
 		...props,
 		children: view("velix-spinner-dot", {}),
 	});
+
+/** 決まった大きさの画像。`src` には import した画像を渡す。 */
+export const Icon: Component<IconProps> = (props) => {
+	const { size = 24, label, style, ...rest } = props;
+	const box = { width: size, height: size };
+
+	return jsx("image", {
+		...rest,
+		alt: label,
+		"aria-hidden": label === undefined ? true : undefined,
+		style: typeof style === "string" ? `width: ${size}px; height: ${size}px; ${style}` : {
+			...box,
+			...style,
+		},
+	});
+};
+
+/** 範囲の中の値を、押す、ドラッグする、矢印キーで選ぶ。 */
+export const Slider: Component<SliderProps> = (props) => {
+	const { value, min = 0, max = 100, step = 1, onChange, disabled, ...rest } = props;
+	const [dragging, setDragging] = useState(false);
+	const span = max > min ? max - min : 0;
+	const unit = step > 0 ? step : 1;
+
+	/** 範囲に収める。数でなければ下限にする。 */
+	const clamp = (next: number): number =>
+		Number.isFinite(next) ? Math.min(Math.max(next, min), min + span) : min;
+
+	const now = clamp(value);
+	const percent = span > 0 ? ((now - min) / span) * 100 : 0;
+
+	/** 変わったときだけ知らせる。 */
+	const change = (next: number): void => {
+		const clamped = clamp(next);
+
+		if (clamped !== now) {
+			onChange?.(clamped);
+		}
+	};
+
+	/** 押した位置に一番近い刻みを選ぶ。 */
+	const pick = (event: PointerEvent): void => {
+		if (event.width <= 0) {
+			return;
+		}
+
+		const ratio = Math.min(Math.max(event.offsetX / event.width, 0), 1);
+
+		change(min + Math.round((ratio * span) / unit) * unit);
+	};
+
+	/** 矢印キーと支援技術の増減を処理する。 */
+	const press = (event: KeyEvent): void => {
+		const moves: Record<string, number> = {
+			ArrowUp: now + unit,
+			ArrowRight: now + unit,
+			ArrowDown: now - unit,
+			ArrowLeft: now - unit,
+			Home: min,
+			End: min + span,
+		};
+		const next = moves[event.key];
+
+		if (next !== undefined && !disabled) {
+			event.preventDefault();
+			change(next);
+		}
+	};
+
+	const fill = view("velix-slider-fill", { style: { width: `${percent}%` } });
+	const track = view("velix-slider-track", { children: fill });
+	const thumb = view("velix-slider-thumb", { style: { left: `${percent}%` } });
+
+	return view("velix-slider", {
+		role: "slider",
+		"aria-valuemin": min,
+		"aria-valuemax": min + span,
+		"aria-valuenow": now,
+		disabled,
+		...rest,
+		onPointerDown: (event: PointerEvent) => {
+			setDragging(true);
+			pick(event);
+		},
+		onPointerMove: (event: PointerEvent) => {
+			if (dragging) {
+				pick(event);
+			}
+		},
+		onPointerUp: () => setDragging(false),
+		onPointerCancel: () => setDragging(false),
+		onKeyDown: press,
+		children: [track, thumb],
+	});
+};
