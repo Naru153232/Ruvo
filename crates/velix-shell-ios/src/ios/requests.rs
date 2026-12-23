@@ -15,6 +15,7 @@ use velix_platform::{Event, Lifecycle, Platform, Time};
 
 use super::controller::RootController;
 use super::host::Host;
+use super::platform::Requests;
 
 impl RootController {
 	/// Engine に処理をさせ、その間に出た依頼を反映する。Engine がなければ何もしない。
@@ -27,30 +28,41 @@ impl RootController {
 			action(host);
 			host.take_requests()
 		};
-		// ここからは UIKit が Engine を読み返してもよい。
-		if let Some(time) = requests.wake {
-			self.schedule_wake(time);
-		}
-		if let Some(input) = requests.text_input {
-			self.text_view().set_input(input);
-			if input.is_none() {
-				// 物理キーボードの入力を受け続ける。
-				self.becomeFirstResponder();
+		self.apply_requests(requests);
+	}
+
+	/// ホストを借りていない間に画面を更新し、画像への返答で生じた依頼も順に処理する。
+	fn apply_requests(&self, mut requests: Requests) {
+		loop {
+			// ここからは UIKit が Engine を読み返してもよい。
+			if let Some(time) = requests.wake {
+				self.schedule_wake(time);
 			}
-		}
-		if requests.text_changed {
-			self.text_view().notify_changed();
-		}
-		if requests.frame {
-			self.request_frame();
-		}
-		if !requests.images.is_empty() {
-			self.drive(|host| {
-				for id in requests.images {
-					let result = Err("iOS ではまだ画像を読み込めません".to_owned());
-					host.engine.handle(Event::ImageLoaded { id, result });
+			if let Some(input) = requests.text_input {
+				self.text_view().set_input(input);
+				if input.is_none() {
+					// 物理キーボードの入力を受け続ける。
+					self.becomeFirstResponder();
 				}
-			});
+			}
+			if requests.text_changed {
+				self.text_view().notify_changed();
+			}
+			if requests.frame {
+				self.request_frame();
+			}
+			if requests.images.is_empty() {
+				break;
+			}
+			let mut host = self.ivars().host.borrow_mut();
+			let Some(host) = host.as_mut() else {
+				break;
+			};
+			for id in requests.images {
+				let result = Err("iOS ではまだ画像を読み込めません".to_owned());
+				host.engine.handle(Event::ImageLoaded { id, result });
+			}
+			requests = host.take_requests();
 		}
 	}
 

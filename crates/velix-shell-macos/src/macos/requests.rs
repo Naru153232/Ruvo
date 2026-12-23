@@ -15,6 +15,7 @@ use velix_platform::{Event, Lifecycle, Platform, Time};
 
 use super::cursor;
 use super::host::Host;
+use super::platform::Requests;
 use super::surface;
 use super::view::HostView;
 
@@ -29,35 +30,46 @@ impl HostView {
 			let host = host.as_mut()?;
 			(action(host), host.take_requests())
 		};
-		// ここからは AppKit が Engine を読み返してもよい。
-		if let Some(time) = requests.wake {
-			self.schedule_wake(time);
-		}
-		if let Some(input) = requests.text_input {
-			self.set_input(input);
-		}
-		self.sync_marked_text();
-		if let Some(cursor) = requests.cursor {
-			self.ivars().cursor.set(cursor);
-			cursor::native(cursor).set();
-		}
-		match requests.update {
-			Some(Ok(())) => self.show_status(None),
-			Some(Err(reason)) => self.show_status(Some(&reason)),
-			None => {}
-		}
-		if requests.frame {
-			self.request_frame();
-		}
-		if !requests.images.is_empty() {
-			self.drive(|host| {
-				for id in requests.images {
-					let result = Err("macOS ではまだ画像を読み込めません".to_owned());
-					host.engine.handle(Event::ImageLoaded { id, result });
-				}
-			});
-		}
+		self.apply_requests(requests);
 		Some(result)
+	}
+
+	/// ホストを借りていない間に画面を更新し、画像への返答で生じた依頼も順に処理する。
+	fn apply_requests(&self, mut requests: Requests) {
+		loop {
+			// ここからは AppKit が Engine を読み返してもよい。
+			if let Some(time) = requests.wake {
+				self.schedule_wake(time);
+			}
+			if let Some(input) = requests.text_input {
+				self.set_input(input);
+			}
+			self.sync_marked_text();
+			if let Some(cursor) = requests.cursor {
+				self.ivars().cursor.set(cursor);
+				cursor::native(cursor).set();
+			}
+			match requests.update {
+				Some(Ok(())) => self.show_status(None),
+				Some(Err(reason)) => self.show_status(Some(&reason)),
+				None => {}
+			}
+			if requests.frame {
+				self.request_frame();
+			}
+			if requests.images.is_empty() {
+				break;
+			}
+			let mut host = self.ivars().host.borrow_mut();
+			let Some(host) = host.as_mut() else {
+				break;
+			};
+			for id in requests.images {
+				let result = Err("macOS ではまだ画像を読み込めません".to_owned());
+				host.engine.handle(Event::ImageLoaded { id, result });
+			}
+			requests = host.take_requests();
+		}
 	}
 
 	/// 次の画面更新で描く。背面では描かず、前面に戻ったときに描く。
