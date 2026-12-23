@@ -56,7 +56,8 @@ export default function App() {
 ## 対応状況と制限
 
 - 画面の前の操作を確かめる機能です。保存した値の暗号化や、サーバーへの本人の証明には使えません。
-- Web とヘッドレスでは `isAvailable()` が `false` です。macOS、iOS、Android のホストへの接続はまだありません。
+- Web とヘッドレスでは `isAvailable()` が `false` です。Android のホストへの接続はまだありません。
+- iOS と macOS では Touch ID か Face ID を使い、パスワードでの確認には切り替えません。`isAvailable()` は起動した時点の値です。その後の設定の変化は `authenticate()` の失敗で分かります。
 - 使えない端末のために、別の方法を用意してください。
 
 [設計判断](../decisions/services.md) ・ [機密情報の保存](secure-storage.md)

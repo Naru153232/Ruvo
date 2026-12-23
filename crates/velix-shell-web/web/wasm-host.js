@@ -282,10 +282,18 @@ export class WasmHost {
 			draw_fill: (shape, color) => {
 				renderer.fill(floats(shape), color);
 			},
-			draw_gradient: (shape, line, offsets, colors, count) => {
+			draw_brush_color: (color) => renderer.useColor(color),
+			draw_brush_gradient: (isRadial, place, offsets, colors, count) => {
 				const values = this.memory.readInts(colors, count);
 
-				renderer.fillGradient(floats(shape), floats(line, 4), floats(offsets, count), values);
+				renderer.useGradient(isRadial !== 0, floats(place, 4), floats(offsets, count), values);
+			},
+			draw_shape: (shape) => renderer.fillShape(floats(shape)),
+			draw_path: (path, length, isEvenOdd) => {
+				renderer.fillPath(floats(path, length), isEvenOdd ? "evenodd" : "nonzero");
+			},
+			draw_stroke: (path, length, options, dash, dashLength) => {
+				renderer.strokePath(floats(path, length), floats(options, 5), floats(dash, dashLength));
 			},
 			draw_ring: (outer, inner, color) => {
 				renderer.ring(floats(outer), floats(inner), color);
