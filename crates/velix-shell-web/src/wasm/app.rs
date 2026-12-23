@@ -93,6 +93,10 @@ impl App {
 	pub fn handle(&mut self, event: Event) -> bool {
 		self.engine.handle(event)
 	}
+	/// 最後の右クリックで、アプリがメニューを開いたかを返す。
+	pub fn context_menu_used(&self) -> bool {
+		self.engine.context_menu_used()
+	}
 
 	/// ブラウザがフォントの準備を終えたので、文字を測り直して配置し直す。
 	pub fn fonts_loaded(&mut self) {

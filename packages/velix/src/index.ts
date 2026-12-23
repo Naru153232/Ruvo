@@ -28,6 +28,8 @@ export type {
 } from "velix/canvas";
 export { Checkbox, Icon, Progress, Radio, Slider, Spinner, Switch } from "velix/controls";
 export type { IconProps, ProgressProps, SliderProps, ToggleProps } from "velix/controls";
+export { ContextMenu } from "velix/menu";
+export type { ContextMenuProps, MenuItem } from "velix/menu";
 export { Dialog, Drawer, Modal, Sheet } from "velix/overlay";
 export type { DrawerProps, ModalProps } from "velix/overlay";
 export { DatePicker, Select, Tabs, TimePicker } from "velix/picker";

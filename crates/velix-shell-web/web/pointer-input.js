@@ -58,7 +58,7 @@ export function wheelPixels(delta, mode, pageSize) {
  * 描画面のポインター入力を監視する。
  *
  * @param {HTMLCanvasElement} canvas 描画面
- * @param {{ onPointer: (input: PointerInput) => void, onWheel: (input: WheelInput) => void }} handlers 通知先
+ * @param {{ onPointer: (input: PointerInput) => void, onWheel: (input: WheelInput) => void, isMenuUsed: () => boolean }} handlers 通知先
  */
 export function watchPointer(canvas, handlers) {
 	/** @type {string} 長押しのメニューをタッチのときだけ止めるために覚えておく。 */
@@ -108,7 +108,8 @@ export function watchPointer(canvas, handlers) {
 	// フォーカスは Engine が決める。既定の動作は文字入力用の要素からフォーカスを奪う。
 	canvas.addEventListener("mousedown", (event) => event.preventDefault());
 	canvas.addEventListener("contextmenu", (event) => {
-		if (lastType !== "mouse") {
+		// アプリがメニューを開いたときは、ブラウザのメニューを重ねない。
+		if (lastType !== "mouse" || handlers.isMenuUsed()) {
 			event.preventDefault();
 		}
 	});
