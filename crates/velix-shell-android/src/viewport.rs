@@ -1,0 +1,50 @@
+//! ウィンドウの状態を Engine の Viewport に直す。
+//!
+//! 主な機能
+//! - 物理ピクセルから論理ピクセルへの変換
+//! - セーフエリアと、キーボードに隠れる高さの計算
+
+use velix_platform::{ColorScheme, Insets, Viewport};
+
+/// Java 側が集めたウィンドウの状態。長さは物理ピクセル。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WindowMetrics {
+	pub width: f32,
+	pub height: f32,
+	/// 論理ピクセル1つあたりの物理ピクセル数。
+	pub density: f32,
+	/// システムバーと切り欠きに隠れる幅。左、上、右、下の順。
+	pub bars: [f32; 4],
+	/// キーボードが下端から隠す高さ。ナビゲーションバーの高さを含む。
+	pub ime_bottom: f32,
+	pub dark: bool,
+	pub reduced_motion: bool,
+}
+
+impl WindowMetrics {
+	/// Viewport に直す。大きさが決まっていなければ `None`。
+	pub fn viewport(&self) -> Option<Viewport> {
+		let positive = |value: f32| value.is_finite() && value > 0.0;
+		if ![self.width, self.height, self.density]
+			.into_iter()
+			.all(positive)
+		{
+			return None;
+		}
+		let logical = |value: f32| value.max(0.0) / self.density;
+		let [left, top, right, bottom] = self.bars.map(logical);
+		let mut viewport = Viewport::new(logical(self.width), logical(self.height), self.density);
+		viewport.safe_area = Insets {
+			top,
+			right,
+			bottom,
+			left,
+		};
+		viewport.keyboard_height = logical(self.ime_bottom).min(viewport.height);
+		viewport.reduced_motion = self.reduced_motion;
+		if self.dark {
+			viewport.color_scheme = ColorScheme::Dark;
+		}
+		Some(viewport)
+	}
+}
