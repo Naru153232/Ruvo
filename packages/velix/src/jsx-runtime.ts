@@ -25,6 +25,11 @@ export type PointerEvent = {
 	pointerId: number;
 	x: number;
 	y: number;
+	/** 通知先の左上からの位置と、通知先の大きさ。 */
+	offsetX: number;
+	offsetY: number;
+	width: number;
+	height: number;
 	pointerType: "mouse" | "touch" | "pen";
 	button: number;
 	stopPropagation(): void;
