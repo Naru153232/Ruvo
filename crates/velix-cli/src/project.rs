@@ -246,11 +246,14 @@ fn validate(
 		.and_then(Child::wait_with_output)
 		.context("TypeScript を起動できません。Node.js と npm install を確認してください")?;
 
-	print!("{}", type_errors(&String::from_utf8_lossy(&checked.stdout)));
+	let output = type_errors(&String::from_utf8_lossy(&checked.stdout));
 
 	if !checked.status.success() {
-		bail!("TypeScript の型検査に失敗しました。上記の箇所を修正してください");
+		// 表示は呼び出し元で行う。`--json` では位置を分けて返す。
+		return Err(crate::report::TypeErrors::parse(&root, output).into());
 	}
+
+	eprint!("{output}");
 
 	crate::styles::report(&root, &update.styles);
 	eprintln!(

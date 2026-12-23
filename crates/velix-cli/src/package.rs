@@ -26,7 +26,14 @@ pub struct Request {
 
 impl Request {
 	/// アプリの再ビルドに Rust の再コンパイルを必要としないように本体を再利用する。
-	pub fn build(&self, source: &Path, home: &Path, toolchain: &Toolchain) -> Result<()> {
+	///
+	/// 作成した配布物の大きさと場所を返す。
+	pub fn build(
+		&self,
+		source: &Path,
+		home: &Path,
+		toolchain: &Toolchain,
+	) -> Result<(u64, PathBuf)> {
 		let platform = self.platform;
 
 		ensure!(
@@ -92,14 +99,8 @@ impl Request {
 		};
 
 		driver.package(source, &artifact, &staging, &app)?;
-		let (size, path) = output.publish()?;
 
-		println!(
-			"{} を作成しました（{size} バイト） {}",
-			platform.name(),
-			path.display()
-		);
-		Ok(())
+		output.publish()
 	}
 }
 
