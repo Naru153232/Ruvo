@@ -1,8 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-# velix-text-parley、velix-render-cpu、velix-dev-client が入るまで外しておく。
-exclude = ["crates/velix-shell-macos"]
 
 [workspace.package]
 version = "0.1.0"

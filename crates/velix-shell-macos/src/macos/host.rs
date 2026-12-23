@@ -39,7 +39,7 @@ impl Host {
 		Ok(Self {
 			engine,
 			requests,
-			renderer: CpuRenderer::default(),
+			renderer: CpuRenderer::new(),
 		})
 	}
 
@@ -59,10 +59,12 @@ impl Host {
 	/// 今の画面を描く。
 	pub fn draw(&mut self) -> Option<CFRetained<CGImage>> {
 		let frame = self.renderer.draw(self.engine.frame());
-		let (width, height) = (frame.width, frame.height);
-		let image = surface::image(frame.pixels, width, height);
+		let image = surface::image(frame.pixels, frame.width, frame.height);
 		if image.is_none() {
-			eprintln!("[error] 画面を表示できません（{width}x{height}）");
+			eprintln!(
+				"[error] 画面を表示できません（{}x{}）",
+				frame.width, frame.height
+			);
 		}
 		image
 	}

@@ -1,7 +1,7 @@
 //! 描いた画素を画面に出す形にする。
 //!
 //! 主な機能
-//! - 画素を複製せずに CGImage へ渡す
+//! - 画素から CGImage を作る
 //! - CALayer の表示内容の差し替え
 
 use std::ffi::c_void;
@@ -24,14 +24,16 @@ pub fn present(layer: &CALayer, image: &CGImage) {
 	CATransaction::commit();
 }
 
-/// RGBA8（アルファ乗算済み）の画素の所有権を渡して、画像を作る。大きさが合わなければ `None`。
-pub fn image(pixels: Vec<u8>, width: u32, height: u32) -> Option<CFRetained<CGImage>> {
+/// RGBA8（アルファ乗算済み）の画素から画像を作る。大きさが合わなければ `None`。
+///
+/// 描画側は画素の置き場を使い回し、CoreAnimation は後から画像を読むので、ここで複製する。
+pub fn image(pixels: &[u8], width: u32, height: u32) -> Option<CFRetained<CGImage>> {
 	let (width, height) = (width as usize, height as usize);
 	let row = width.checked_mul(4)?;
 	if width == 0 || height == 0 || pixels.len() != row.checked_mul(height)? {
 		return None;
 	}
-	let pixels = Box::new(pixels);
+	let pixels = Box::new(pixels.to_vec());
 	let (data, size) = (pixels.as_ptr().cast::<c_void>(), pixels.len());
 	let owner = Box::into_raw(pixels);
 	// SAFETY: data は owner が解放されるまで有効で、以後は書き換えない。owner は

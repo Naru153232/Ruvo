@@ -89,7 +89,7 @@ impl HostView {
 
 	/// 開発サーバーへの接続を始める。
 	fn connect(&self) -> Result<DevLink, String> {
-		let config = DevConfig::read(|name| std::env::var(name).ok()).map_err(|e| e.to_string())?;
+		let config = DevConfig::from_env().map_err(|e| e.to_string())?;
 		self.show_status(Some("開発サーバーに接続しています…"));
 		// 別スレッドには弱参照だけを渡し、使うのも解放するのもメインスレッドに限る。
 		let view = Weak::from_retained(&self.retain());
