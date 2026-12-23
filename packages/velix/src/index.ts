@@ -6,3 +6,5 @@ export { Column, Container, Divider, Row, SafeAreaView, ScrollView, Spacer } fro
 export type { Edge, SafeAreaViewProps } from "velix/layout";
 export { Checkbox, Progress, Radio, Spinner, Switch } from "velix/controls";
 export type { ProgressProps, ToggleProps } from "velix/controls";
+export { createForm } from "velix/form";
+export type { Form, FormErrors, FormOptions } from "velix/form";
