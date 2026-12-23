@@ -1,11 +1,12 @@
 //! フォントファイルから、CSS で選ぶための情報を読めることを確かめる。
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use velix_platform::TextSystem;
 use velix_shell_web::text::{
-	BrowserText, FontFile, FontKey, FontMetrics, Measure, css_string, split_collection,
+	BrowserText, FontFile, FontKey, FontMetrics, FontParts, Measure, css_string,
 };
 
 /// 登録された書体の名前を記録する。文字の計測には使わない。
@@ -27,7 +28,7 @@ impl Measure for Recorder {
 
 	/// 渡された内容が単独のフォントであることも確かめる。
 	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
-		assert_eq!(FontFile::parse(bytes).as_ref(), Ok(file));
+		assert_eq!(FontFile::parse(bytes, 0).as_ref(), Ok(file));
 
 		if file.families == ["Broken"] {
 			return Err("読めません".to_owned());
@@ -90,18 +91,18 @@ fn name_table(names: &[(u16, &str)]) -> Vec<u8> {
 #[test]
 fn prefers_the_typographic_family() {
 	let names = [(1, "Demo Bold"), (16, "Demo"), (16, "デモ"), (16, "Demo")];
-	let file = FontFile::parse(&font(&names, 700)).unwrap();
+	let file = FontFile::parse(&font(&names, 700), 0).unwrap();
 	assert_eq!(file.families, ["Demo", "デモ"]);
 	assert_eq!((file.weight.as_str(), file.italic), ("700", false));
-	let file = FontFile::parse(&font(&[(1, "Old")], 400)).unwrap();
+	let file = FontFile::parse(&font(&[(1, "Old")], 400), 0).unwrap();
 	assert_eq!(file.families, ["Old"]);
 }
 
 /// フォントでないものと、名前のないものを断る。
 #[test]
 fn rejects_unusable_files() {
-	assert!(FontFile::parse(b"not a font").is_err());
-	assert!(FontFile::parse(&font(&[], 400)).is_err());
+	assert!(FontFile::parse(b"not a font", 0).is_err());
+	assert!(FontFile::parse(&font(&[], 400), 0).is_err());
 }
 
 /// 名前に引用符があっても、CSS の文字列として閉じる。
@@ -142,6 +143,15 @@ fn collection(fonts: &[Vec<u8>]) -> Vec<u8> {
 	file
 }
 
+/// すべての書体を1つずつのファイルにする。
+fn split_collection(bytes: &[u8]) -> Result<Vec<Vec<u8>>, String> {
+	let parts = FontParts::read(bytes)?;
+
+	(0..parts.count())
+		.map(|index| parts.build(index).map(Cow::into_owned))
+		.collect()
+}
+
 /// まとめたファイルから、元の書体をすべて取り出す。
 #[test]
 fn splits_a_collection() {
@@ -150,7 +160,7 @@ fn splits_a_collection() {
 	let parts = split_collection(&file).unwrap();
 	let faces: Vec<_> = parts
 		.iter()
-		.map(|part| FontFile::parse(part).unwrap())
+		.map(|part| FontFile::parse(part, 0).unwrap())
 		.map(|face| (face.families.concat(), face.weight))
 		.collect();
 
@@ -168,7 +178,11 @@ fn splits_a_collection() {
 #[test]
 fn keeps_single_fonts_and_rejects_broken_collections() {
 	let single = font(&[(1, "Mincho")], 400);
-	assert_eq!(split_collection(&single).unwrap(), [&single[..]]);
+	assert_eq!(split_collection(&single).unwrap().concat(), single);
+	assert!(matches!(
+		FontParts::read(&single).unwrap().build(0),
+		Ok(Cow::Borrowed(_))
+	));
 
 	let mut file = collection(&[single]);
 	file.truncate(file.len() - 8);
@@ -192,27 +206,54 @@ fn writes_the_header() {
 	assert_eq!(split_collection(&cff).unwrap()[0][..4], *b"OTTO");
 }
 
+/// すべての書体が、名前と長さを並べた同じ表の一覧を使うファイルを作る。表の位置はどれも先頭。
+fn overlapping(faces: u32, tables: &[([u8; 4], u32)], length: usize) -> Vec<u8> {
+	let mut file = [b"ttcf", &[0, 1, 0, 0][..], &faces.to_be_bytes()].concat();
+	let directory = 12 + faces * 4;
+
+	for _ in 0..faces {
+		file.extend(directory.to_be_bytes());
+	}
+
+	file.extend([0, 1, 0, 0]);
+	file.extend((tables.len() as u16).to_be_bytes());
+	file.extend([0; 6]);
+
+	for (tag, length) in tables {
+		file.extend(tag);
+		file.extend([0; 8]);
+		file.extend(length.to_be_bytes());
+	}
+
+	file.resize(length, 0);
+	file
+}
+
 /// 同じ範囲を何度も指す小さなファイルを、写す前に断る。
 #[test]
 fn rejects_collections_that_expand_too_much() {
 	const LENGTH: u32 = 1024 * 1024;
-	let mut file = [b"ttcf", &[0, 1, 0, 0][..], &64u32.to_be_bytes()].concat();
-	let directory = 12 + 64 * 4u32;
+	let tables: Vec<_> = (0..20)
+		.map(|index| ([b'T', b'A', b'B', b'A' + index], LENGTH))
+		.collect();
+	let file = overlapping(64, &tables, LENGTH as usize);
 
-	for _ in 0..64 {
-		file.extend(directory.to_be_bytes());
+	assert!(FontParts::read(&file).is_err());
+}
+
+/// 同じ名前の表が並んでいても、記録された長さだけを写す。
+#[test]
+fn copies_only_the_recorded_length_of_repeated_tables() {
+	const LENGTH: u32 = 1024 * 1024;
+
+	for large in 0..100 {
+		let mut tables = vec![(*b"TABL", 0); 100];
+		tables[large].1 = LENGTH;
+		let file = overlapping(1, &tables, LENGTH as usize);
+		let part = split_collection(&file).unwrap().remove(0);
+
+		assert_eq!(part.len(), 12 + 100 * 16 + LENGTH as usize);
 	}
-
-	file.extend([0, 1, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0]);
-
-	for index in 0..20u8 {
-		file.extend([b'T', b'A', b'B', b'A' + index]);
-		file.extend([0; 8]);
-		file.extend(LENGTH.to_be_bytes());
-	}
-
-	file.resize(LENGTH as usize, 0);
-	assert!(split_collection(&file).is_err());
 }
 
 /// まとめたファイルのすべての書体を登録し、同じ名前は一度だけ返す。

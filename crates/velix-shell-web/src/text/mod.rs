@@ -15,7 +15,7 @@ mod measure;
 mod query;
 mod system;
 
-pub use font_collection::split_collection;
+pub use font_collection::FontParts;
 pub use font_file::{FontFile, css_string};
 pub use measure::{FontKey, FontMetrics, Measure};
 pub use system::BrowserText;
