@@ -1,0 +1,308 @@
+//! 入力欄の文字、選択範囲、変換中の範囲。画面やOSには触れない。
+//!
+//! 中ではUTF-8のバイト数で位置を持ち、ホストとはUTF-16の単位でやり取りする。
+
+use std::ops::Range;
+
+use unicode_segmentation::UnicodeSegmentation;
+use velix_platform::{Paragraph, Span, TextAlign};
+
+use crate::css::style::Style;
+
+/// 1行の入力欄。
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Editor {
+	text: String,
+	/// 選択を始めた位置と、キャレットの位置。
+	anchor: usize,
+	caret: usize,
+	composing: Option<Range<usize>>,
+	/// はみ出した文字を左へずらした長さ。
+	pub scroll: f32,
+}
+
+/// ホストが読む入力欄の状態。位置はUTF-16の単位で表す。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextInputState {
+	pub text: String,
+	pub selection: Range<usize>,
+	/// 変換中の範囲。
+	pub composing: Option<Range<usize>>,
+}
+
+/// キーボードなどから行う編集。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditCommand {
+	Backspace,
+	Delete,
+	DeleteWordBackward,
+	DeleteToStart,
+	/// 移動。`extend` なら選択範囲を広げる。
+	Move {
+		to: Motion,
+		extend: bool,
+	},
+	SelectAll,
+	Copy,
+	Cut,
+	Paste,
+}
+
+/// キャレットの行き先。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Motion {
+	Left,
+	Right,
+	WordLeft,
+	WordRight,
+	Start,
+	End,
+}
+
+/// 1行の段落を作る。
+pub fn paragraph(text: &str, style: &Style) -> Paragraph {
+	Paragraph {
+		spans: vec![Span {
+			text: text.to_owned(),
+			style: style.text.font.clone(),
+		}],
+		align: TextAlign::Start,
+		wrap: false,
+		ellipsis: false,
+	}
+}
+
+impl Editor {
+	/// 文字を返す。
+	pub fn text(&self) -> &str {
+		&self.text
+	}
+
+	/// 選択範囲を昇順で返す。
+	pub fn selection(&self) -> Range<usize> {
+		self.anchor.min(self.caret)..self.anchor.max(self.caret)
+	}
+
+	/// 変換中の範囲を返す。
+	pub fn composing(&self) -> Option<Range<usize>> {
+		self.composing.clone()
+	}
+
+	/// キャレットの位置を返す。
+	pub fn caret(&self) -> usize {
+		self.caret
+	}
+
+	/// 文字を置き換える。同じなら、変換中の範囲と選択範囲を保つ。
+	pub fn set_text(&mut self, text: &str) {
+		if self.text == text {
+			return;
+		}
+		let at_end = self.caret == self.text.len();
+		text.clone_into(&mut self.text);
+		self.composing = None;
+		let caret = if at_end { text.len() } else { self.caret };
+		self.caret = self.boundary(caret);
+		self.anchor = self.caret;
+	}
+
+	/// 文字の途中を指さないように、位置を前へずらす。
+	fn boundary(&self, mut offset: usize) -> usize {
+		offset = offset.min(self.text.len());
+		while !self.text.is_char_boundary(offset) {
+			offset -= 1;
+		}
+		offset
+	}
+
+	/// 範囲を選ぶ。`caret` が動く側。
+	pub fn select(&mut self, anchor: usize, caret: usize) {
+		self.anchor = self.boundary(anchor);
+		self.caret = self.boundary(caret);
+	}
+
+	/// 範囲を `text` に置き換え、その末尾にキャレットを置く。範囲がなければ、変換中か選択中の
+	/// 文字を置き換える。
+	pub fn replace(&mut self, range: Option<Range<usize>>, text: &str) {
+		let range = range
+			.or(self.composing.take())
+			.unwrap_or_else(|| self.selection());
+		let range = self.boundary(range.start)..self.boundary(range.end.max(range.start));
+		// 1行の欄なので改行は入れない。
+		let text = text.replace(['\n', '\r'], " ");
+		self.text.replace_range(range.clone(), &text);
+		self.composing = None;
+		self.caret = range.start + text.len();
+		self.anchor = self.caret;
+	}
+
+	/// 変換中の文字を置き換える。`selection` は、その文字の先頭から数える。空なら取り消す。
+	pub fn compose(&mut self, text: &str, selection: Range<usize>) {
+		let start = self
+			.composing
+			.clone()
+			.unwrap_or_else(|| self.selection())
+			.start;
+		self.replace(None, text);
+		if !text.is_empty() {
+			self.composing = Some(start..start + text.len());
+			self.select(start + selection.start, start + selection.end);
+		}
+	}
+
+	/// 変換中の文字を、そのまま確定する。
+	pub fn finish_composing(&mut self) {
+		self.composing = None;
+	}
+
+	/// 移動か削除を行う。文字が変わったかを返す。クリップボードを使う命令は何もしない。
+	pub fn run(&mut self, command: EditCommand) -> bool {
+		let target = match command {
+			EditCommand::Backspace => Motion::Left,
+			EditCommand::Delete => Motion::Right,
+			EditCommand::DeleteWordBackward => Motion::WordLeft,
+			EditCommand::DeleteToStart => Motion::Start,
+			EditCommand::Move { to, extend } => {
+				let selection = self.selection();
+				self.caret = match to {
+					Motion::Left if !extend && !selection.is_empty() => selection.start,
+					Motion::Right if !extend && !selection.is_empty() => selection.end,
+					_ => self.target(to),
+				};
+				if !extend {
+					self.anchor = self.caret;
+				}
+				return false;
+			}
+			EditCommand::SelectAll => {
+				self.select(0, self.text.len());
+				return false;
+			}
+			_ => return false,
+		};
+		if self.selection().is_empty() {
+			self.anchor = self.target(target);
+		}
+		let range = self.selection();
+		if range.is_empty() {
+			return false;
+		}
+		self.replace(Some(range), "");
+		true
+	}
+
+	/// 移動した先の位置を返す。見た目の1文字ずつ動く。
+	fn target(&self, motion: Motion) -> usize {
+		let (before, after) = self.text.split_at(self.caret);
+		let len = self.text.len();
+		let is_word = |(_, word): &(usize, &str)| !word.trim().is_empty();
+		match motion {
+			Motion::Left => {
+				let last = before.grapheme_indices(true).next_back();
+				last.map_or(0, |(index, _)| index)
+			}
+			Motion::Right => {
+				let next = after.graphemes(true).next();
+				self.caret + next.map_or(0, str::len)
+			}
+			Motion::WordLeft => {
+				let word = before.split_word_bound_indices().rev().find(is_word);
+				word.map_or(0, |(index, _)| index)
+			}
+			Motion::WordRight => {
+				let word = after.split_word_bound_indices().find(is_word);
+				word.map_or(len, |(index, word)| self.caret + index + word.len())
+			}
+			Motion::Start => 0,
+			Motion::End => len,
+		}
+	}
+
+	/// 位置の前後にある単語を選ぶ。
+	pub fn select_word(&mut self, offset: usize) {
+		let words = self.text.split_word_bound_indices();
+		let found = words
+			.map(|(start, word)| start..start + word.len())
+			.find(|word| word.contains(&offset) || word.end == self.text.len());
+		if let Some(word) = found {
+			self.select(word.start, word.end);
+		}
+	}
+
+	/// ホストに見せる状態を返す。
+	pub fn state(&self) -> TextInputState {
+		TextInputState {
+			text: self.text.clone(),
+			selection: self.to_utf16(self.selection()),
+			composing: self.composing.clone().map(|range| self.to_utf16(range)),
+		}
+	}
+
+	/// UTF-8の範囲をUTF-16にする。
+	pub fn to_utf16(&self, range: Range<usize>) -> Range<usize> {
+		let convert = |offset| self.text[..offset].encode_utf16().count();
+		convert(range.start)..convert(range.end)
+	}
+
+	/// UTF-16の範囲をUTF-8にする。
+	pub fn to_utf8(&self, range: Range<usize>) -> Range<usize> {
+		utf8_offset(&self.text, range.start)..utf8_offset(&self.text, range.end)
+	}
+}
+
+/// UTF-16の位置をUTF-8の位置にする。文字の途中なら、その文字の前を返す。
+pub fn utf8_offset(text: &str, utf16: usize) -> usize {
+	let mut units = 0;
+	for (index, character) in text.char_indices() {
+		units += character.len_utf16();
+		if units > utf16 {
+			return index;
+		}
+	}
+	text.len()
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 変換の途中の置き換え、確定、取り消しを確認する。
+	#[test]
+	fn composition_is_replaced_and_committed() {
+		let mut editor = Editor::default();
+		editor.set_text("ab");
+		editor.select(1, 1);
+		editor.compose("に", 3..3);
+		editor.compose("日本", 0..3);
+		assert_eq!(editor.text(), "a日本b");
+		assert_eq!(editor.selection(), 1..4);
+		assert_eq!(editor.state().composing, Some(1..3));
+		editor.replace(None, "日本");
+		assert_eq!((editor.text(), editor.caret()), ("a日本b", 7));
+		editor.compose("x", 1..1);
+		editor.compose("", 0..0);
+		assert_eq!((editor.text(), editor.composing()), ("a日本b", None));
+	}
+
+	/// 絵文字の結合や単語の単位で動くことを確認する。
+	#[test]
+	fn editing_moves_by_visible_characters() {
+		let mut editor = Editor::default();
+		editor.set_text("hi 👨‍👩‍👧");
+		assert!(editor.run(EditCommand::Backspace));
+		assert_eq!(editor.text(), "hi ");
+		assert!(editor.run(EditCommand::DeleteWordBackward));
+		assert_eq!(editor.text(), "");
+		assert!(!editor.run(EditCommand::Backspace));
+	}
+
+	/// サロゲートペアを含む文字列で、UTF-16の位置を変換できることを確認する。
+	#[test]
+	fn utf16_offsets_round_trip() {
+		let mut editor = Editor::default();
+		editor.set_text("a😀b");
+		assert_eq!(editor.to_utf8(1..3), 1..5);
+		assert_eq!(editor.to_utf16(1..5), 1..3);
+		assert_eq!(utf8_offset("a😀b", 2), 1);
+	}
+}

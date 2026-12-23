@@ -149,6 +149,8 @@ pub struct TextInput {
 	pub kind: TextInputKind,
 	/// 入力した文字を隠す欄か。
 	pub secure: bool,
+	/// 改行を入れられる欄か。
+	pub multiline: bool,
 }
 
 /// 適したソフトウェアキーボードの種類。

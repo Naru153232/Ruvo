@@ -1,0 +1,277 @@
+//! 大きさ、余白、Flexbox、位置のプロパティ。
+
+use super::apply::{Applied, Context, four, keyword, side, single};
+use super::style::*;
+use super::token::Tok;
+use super::value::Length;
+
+const DISPLAY: &[(&str, Display)] = &[
+	("block", Display::Block),
+	("flex", Display::Flex),
+	("none", Display::None),
+];
+const DIRECTION: &[(&str, Direction)] = &[
+	("row", Direction::Row),
+	("row-reverse", Direction::RowReverse),
+	("column", Direction::Column),
+	("column-reverse", Direction::ColumnReverse),
+];
+const WRAP: &[(&str, Wrap)] = &[
+	("nowrap", Wrap::NoWrap),
+	("wrap", Wrap::Wrap),
+	("wrap-reverse", Wrap::WrapReverse),
+];
+const JUSTIFY: &[(&str, Justify)] = &[
+	("normal", Justify::Stretch),
+	("stretch", Justify::Stretch),
+	("start", Justify::Start),
+	("flex-start", Justify::Start),
+	("left", Justify::Start),
+	("end", Justify::End),
+	("flex-end", Justify::End),
+	("right", Justify::End),
+	("center", Justify::Center),
+	("space-between", Justify::Between),
+	("space-around", Justify::Around),
+	("space-evenly", Justify::Evenly),
+];
+const ALIGN: &[(&str, Align)] = &[
+	("normal", Align::Stretch),
+	("stretch", Align::Stretch),
+	("start", Align::Start),
+	("flex-start", Align::Start),
+	("end", Align::End),
+	("flex-end", Align::End),
+	("center", Align::Center),
+	("baseline", Align::Baseline),
+];
+const POSITION: &[(&str, Position)] = &[
+	("static", Position::Static),
+	("relative", Position::Relative),
+	("absolute", Position::Absolute),
+	("fixed", Position::Fixed),
+];
+const OVERFLOW: &[(&str, Overflow)] = &[
+	("visible", Overflow::Visible),
+	("hidden", Overflow::Hidden),
+	("clip", Overflow::Hidden),
+	("scroll", Overflow::Scroll),
+	("auto", Overflow::Scroll),
+];
+
+/// このファイルが扱うプロパティなら反映する。
+pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
+	size(&mut style.layout, name, value, cx)
+		.or_else(|| spacing(&mut style.layout, name, value, cx))
+		.or_else(|| flex(&mut style.layout, name, value, cx))
+		.or_else(|| placement(&mut style.layout, name, value, cx))
+}
+
+/// 大きさのプロパティ。
+fn size(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
+	let target = match name {
+		"width" => &mut layout.width,
+		"height" => &mut layout.height,
+		"min-width" => &mut layout.min_width,
+		"min-height" => &mut layout.min_height,
+		"max-width" => &mut layout.max_width,
+		"max-height" => &mut layout.max_height,
+		"aspect-ratio" => {
+			let ratio = match value {
+				[token] if token.is("auto") => Some(None),
+				[width] => cx.units.number(width).map(Some),
+				[width, Tok::Delim('/'), height] => cx
+					.units
+					.number(width)
+					.zip(cx.units.number(height))
+					.map(|(width, height)| Some(width / height)),
+				_ => None,
+			};
+			let ratio = ratio.filter(|r| r.is_none_or(|r| r.is_finite() && r > 0.0));
+			return Some(ratio.map(|ratio| layout.aspect_ratio = ratio).into());
+		}
+		"box-sizing" => {
+			let table = [("border-box", true), ("content-box", false)];
+			return Some(
+				keyword(value, &table)
+					.map(|on| layout.border_box = on)
+					.into(),
+			);
+		}
+		_ => return None,
+	};
+	let length = single(value).and_then(|token| {
+		if token.is("none") && name.starts_with("max") {
+			return Some(None);
+		}
+		if token.is("auto") {
+			return (!name.starts_with("max")).then_some(None);
+		}
+		cx.positive(token).map(Some)
+	});
+	Some(length.map(|length| *target = length).into())
+}
+
+/// 余白とgapのプロパティ。
+fn spacing(
+	layout: &mut LayoutStyle,
+	name: &str,
+	value: &[Tok],
+	cx: &Context<'_>,
+) -> Option<Applied> {
+	let done = match name {
+		"margin" => four(value, |token| cx.auto_length(token)).map(|all| layout.margin = all),
+		"padding" => four(value, |token| cx.positive(token)).map(|all| layout.padding = all),
+		"gap" => match value {
+			[both] => cx.positive(both).map(|gap| (gap, gap)),
+			[row, column] => cx.positive(row).zip(cx.positive(column)),
+			_ => None,
+		}
+		.map(|(row, column)| (layout.row_gap, layout.column_gap) = (row, column)),
+		"row-gap" => one(value, cx).map(|gap| layout.row_gap = gap),
+		"column-gap" => one(value, cx).map(|gap| layout.column_gap = gap),
+		_ => {
+			let (kind, part) = name.split_once('-')?;
+			let sides: &[usize] = match part {
+				"inline" => &[3, 1],
+				"block" => &[0, 2],
+				"inline-start" => &[3],
+				"inline-end" => &[1],
+				"block-start" => &[0],
+				"block-end" => &[2],
+				part => &[side(part)?],
+			};
+			match kind {
+				"margin" => pair(value, |token| cx.auto_length(token))
+					.map(|values| set(&mut layout.margin, sides, values)),
+				"padding" => pair(value, |token| cx.positive(token))
+					.map(|values| set(&mut layout.padding, sides, values)),
+				_ => return None,
+			}
+		}
+	};
+	Some(done.into())
+}
+
+/// 負でない長さを1つ読む。
+fn one(value: &[Tok], cx: &Context<'_>) -> Option<Length> {
+	cx.positive(single(value)?)
+}
+
+/// 1つか2つの値を、始まりと終わりの2つにする。
+fn pair<T: Copy>(value: &[Tok], read: impl Fn(&Tok) -> Option<T>) -> Option<[T; 2]> {
+	match value {
+		[both] => read(both).map(|both| [both; 2]),
+		[start, end] => Some([read(start)?, read(end)?]),
+		_ => None,
+	}
+}
+
+/// 指定した辺に値を入れる。
+fn set<T: Copy>(target: &mut [T; 4], sides: &[usize], values: [T; 2]) {
+	for (side, value) in sides.iter().zip(values) {
+		target[*side] = value;
+	}
+}
+
+/// Flexboxのプロパティ。
+fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
+	let number = || single(value).and_then(|token| cx.units.number(token));
+	let done = match name {
+		"display" => keyword(value, DISPLAY).map(|display| {
+			layout.display = display;
+			// 既定が縦並びの要素でも、`display: flex` と書けばCSSの初期値の横並びになる。
+			layout.direction = Direction::Row;
+		}),
+		"flex-direction" => keyword(value, DIRECTION).map(|value| layout.direction = value),
+		"flex-wrap" => keyword(value, WRAP).map(|value| layout.wrap = value),
+		"flex-flow" => value.iter().try_for_each(|token| {
+			let token = std::slice::from_ref(token);
+			keyword(token, DIRECTION)
+				.map(|value| layout.direction = value)
+				.or_else(|| keyword(token, WRAP).map(|value| layout.wrap = value))
+		}),
+		"justify-content" => keyword(value, JUSTIFY).map(|value| layout.justify_content = value),
+		"align-content" => keyword(value, JUSTIFY).map(|value| layout.align_content = value),
+		"align-items" => keyword(value, ALIGN).map(|value| layout.align_items = value),
+		"align-self" => match value {
+			[token] if token.is("auto") => Some(None),
+			_ => keyword(value, ALIGN).map(Some),
+		}
+		.map(|value| layout.align_self = value),
+		"order" => number().map(|value| layout.order = value as i32),
+		"flex-grow" => number()
+			.filter(|value| *value >= 0.0)
+			.map(|value| layout.grow = value),
+		"flex-shrink" => number()
+			.filter(|value| *value >= 0.0)
+			.map(|value| layout.shrink = value),
+		"flex-basis" => single(value)
+			.and_then(|token| basis(token, cx))
+			.map(|value| layout.basis = value),
+		"flex" => flex_shorthand(layout, value, cx),
+		_ => return None,
+	};
+	Some(done.into())
+}
+
+/// `flex-basis` の値を読む。`content` は `auto` と同じに扱う。
+fn basis(token: &Tok, cx: &Context<'_>) -> Option<Option<Length>> {
+	if token.is("auto") || token.is("content") {
+		return Some(None);
+	}
+	cx.positive(token).map(Some)
+}
+
+/// `flex: 1 1 auto` の省略形を読む。
+fn flex_shorthand(layout: &mut LayoutStyle, value: &[Tok], cx: &Context<'_>) -> Option<()> {
+	let (mut grow, mut shrink, mut size) = (None, None, None);
+	match value {
+		[token] if token.is("none") => (grow, shrink, size) = (Some(0.0), Some(0.0), Some(None)),
+		[token] if token.is("auto") => (grow, size) = (Some(1.0), Some(None)),
+		[token] if token.is("initial") => (grow, size) = (Some(0.0), Some(None)),
+		_ => {
+			for token in value {
+				match cx.units.number(token) {
+					Some(number) if grow.is_none() => grow = Some(number),
+					Some(number) if shrink.is_none() => shrink = Some(number),
+					_ if size.is_none() => size = Some(basis(token, cx)?),
+					_ => return None,
+				}
+			}
+		}
+	}
+	layout.grow = grow.unwrap_or(1.0);
+	layout.shrink = shrink.unwrap_or(1.0);
+	layout.basis = size.unwrap_or(Some(Length::percent(0.0)));
+	(!value.is_empty() && layout.grow >= 0.0 && layout.shrink >= 0.0).then_some(())
+}
+
+/// 位置とはみ出しのプロパティ。
+fn placement(
+	layout: &mut LayoutStyle,
+	name: &str,
+	value: &[Tok],
+	cx: &Context<'_>,
+) -> Option<Applied> {
+	let done = match name {
+		"position" => keyword(value, POSITION).map(|value| layout.position = value),
+		"inset" => four(value, |token| cx.auto_length(token)).map(|all| layout.inset = all),
+		"overflow" => match value {
+			[_] => keyword(value, OVERFLOW).map(|both| (both, both)),
+			[x, y] => keyword(std::slice::from_ref(x), OVERFLOW)
+				.zip(keyword(std::slice::from_ref(y), OVERFLOW)),
+			_ => None,
+		}
+		.map(|(x, y)| (layout.overflow_x, layout.overflow_y) = (x, y)),
+		"overflow-x" => keyword(value, OVERFLOW).map(|value| layout.overflow_x = value),
+		"overflow-y" => keyword(value, OVERFLOW).map(|value| layout.overflow_y = value),
+		_ => {
+			let side = side(name)?;
+			single(value)
+				.and_then(|token| cx.auto_length(token))
+				.map(|length| layout.inset[side] = length)
+		}
+	};
+	Some(done.into())
+}

@@ -1,0 +1,370 @@
+//! 計算済みのスタイル。長さはピクセルと割合になり、変数と単位は残っていない。
+
+use std::rc::Rc;
+
+use velix_platform::{Color, Cursor, Insets, Point, TextAlign, TextStyle, Transform};
+
+use super::token::Vars;
+use super::value::Length;
+
+/// 1要素の計算済みのスタイル。
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Style {
+	/// 配置に影響する値。変わったら配置をやり直す。
+	pub layout: LayoutStyle,
+	/// 文字に関する値。子に継承する。
+	pub text: InheritedStyle,
+	/// 見た目だけの値。変わっても描き直すだけでよい。
+	pub paint: PaintStyle,
+	pub motion: Motion,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutStyle {
+	pub display: Display,
+	pub direction: Direction,
+	pub wrap: Wrap,
+	pub justify_content: Justify,
+	pub align_content: Justify,
+	pub align_items: Align,
+	/// `None` は親の `align-items` に従う。
+	pub align_self: Option<Align>,
+	pub order: i32,
+	pub grow: f32,
+	pub shrink: f32,
+	/// 外側の `None` は `auto`。
+	pub basis: Option<Length>,
+	pub row_gap: Length,
+	pub column_gap: Length,
+	pub width: Option<Length>,
+	pub height: Option<Length>,
+	pub min_width: Option<Length>,
+	pub min_height: Option<Length>,
+	pub max_width: Option<Length>,
+	pub max_height: Option<Length>,
+	pub aspect_ratio: Option<f32>,
+	pub border_box: bool,
+	/// 並びは上、右、下、左。`None` は `auto`。
+	pub margin: [Option<Length>; 4],
+	pub padding: [Length; 4],
+	pub border: [f32; 4],
+	pub position: Position,
+	pub inset: [Option<Length>; 4],
+	pub overflow_x: Overflow,
+	pub overflow_y: Overflow,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Display {
+	/// 子を上から順に並べる。余白は相殺しない。
+	Block,
+	Flex,
+	None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+	Row,
+	RowReverse,
+	Column,
+	ColumnReverse,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wrap {
+	NoWrap,
+	Wrap,
+	WrapReverse,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Justify {
+	Start,
+	End,
+	Center,
+	Between,
+	Around,
+	Evenly,
+	Stretch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+	Start,
+	End,
+	Center,
+	Stretch,
+	Baseline,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Position {
+	Static,
+	Relative,
+	Absolute,
+	Fixed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Overflow {
+	Visible,
+	Hidden,
+	Scroll,
+}
+
+/// 子に継承する値。
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct InheritedStyle {
+	/// 色と字形。`line_height` は `line_height_factor` から求めた値も含む。
+	pub font: TextStyle,
+	/// 単位のない `line-height`。子は自分の文字の大きさに掛け直す。
+	pub line_height_factor: Option<f32>,
+	pub align: TextAlign,
+	pub white_space: WhiteSpace,
+	pub cursor: Option<Cursor>,
+	pub hidden: bool,
+	pub no_pointer: bool,
+	pub vars: Vars,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WhiteSpace {
+	#[default]
+	Normal,
+	NoWrap,
+	Pre,
+	PreWrap,
+	PreLine,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaintStyle {
+	pub background: Color,
+	pub gradient: Option<Gradient>,
+	/// 上、右、下、左の枠線の色。`None` は文字の色。
+	pub border_color: [Option<Color>; 4],
+	/// 左上から時計回り。
+	pub radius: [Length; 4],
+	pub shadows: Vec<Shadow>,
+	pub outline: Option<Outline>,
+	pub opacity: f32,
+	pub transform: Vec<TransformOp>,
+	pub origin: [Length; 2],
+	pub z_index: i32,
+	pub ellipsis: bool,
+	pub object_fit: ObjectFit,
+}
+
+/// 線形グラデーション。
+#[derive(Debug, Clone, PartialEq)]
+pub struct Gradient {
+	/// 上向きを0とする時計回りの角度(ラジアン)。
+	pub angle: f32,
+	/// 位置は0から1の昇順。
+	pub stops: Vec<(f32, Color)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shadow {
+	pub x: f32,
+	pub y: f32,
+	pub blur: f32,
+	pub spread: f32,
+	pub color: Color,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Outline {
+	pub width: f32,
+	pub offset: f32,
+	pub color: Color,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TransformOp {
+	Translate(Length, Length),
+	Scale(f32, f32),
+	Rotate(f32),
+	Skew(f32, f32),
+	Matrix(Transform),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ObjectFit {
+	Fill,
+	Contain,
+	Cover,
+	None,
+	ScaleDown,
+}
+
+/// 動きの指定。
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Motion {
+	pub transitions: Vec<Transition>,
+	pub animations: Vec<AnimationSpec>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Transition {
+	/// `all` はすべてのプロパティ。
+	pub property: Rc<str>,
+	pub timing: Timing,
+}
+
+/// 開始から終了までの時間と進み方。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Timing {
+	pub duration: f32,
+	pub delay: f32,
+	pub easing: Easing,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Easing {
+	Linear,
+	/// 3次ベジエ曲線の2つの制御点。
+	Bezier(f32, f32, f32, f32),
+	/// 段数と、各段の始めに進むか。
+	Steps(u32, bool),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnimationSpec {
+	pub name: Rc<str>,
+	pub timing: Timing,
+	/// `infinite` は無限大。
+	pub iterations: f32,
+	pub reverse: bool,
+	pub alternate: bool,
+	/// 始まる前に最初の状態を見せるか。
+	pub fill_backwards: bool,
+	/// 終わった後も最後の状態を保つか。
+	pub fill_forwards: bool,
+	pub paused: bool,
+}
+
+impl Default for LayoutStyle {
+	/// CSSの初期値を返す。`box-sizing` だけは `border-box` にする。
+	fn default() -> Self {
+		Self {
+			display: Display::Block,
+			direction: Direction::Row,
+			wrap: Wrap::NoWrap,
+			justify_content: Justify::Start,
+			align_content: Justify::Stretch,
+			align_items: Align::Stretch,
+			align_self: None,
+			order: 0,
+			grow: 0.0,
+			shrink: 1.0,
+			basis: None,
+			row_gap: Length::ZERO,
+			column_gap: Length::ZERO,
+			width: None,
+			height: None,
+			min_width: None,
+			min_height: None,
+			max_width: None,
+			max_height: None,
+			aspect_ratio: None,
+			border_box: true,
+			margin: [Some(Length::ZERO); 4],
+			padding: [Length::ZERO; 4],
+			border: [0.0; 4],
+			position: Position::Static,
+			inset: [None; 4],
+			overflow_x: Overflow::Visible,
+			overflow_y: Overflow::Visible,
+		}
+	}
+}
+
+impl Default for PaintStyle {
+	/// CSSの初期値を返す。
+	fn default() -> Self {
+		Self {
+			background: Color::TRANSPARENT,
+			gradient: None,
+			border_color: [None; 4],
+			radius: [Length::ZERO; 4],
+			shadows: Vec::new(),
+			outline: None,
+			opacity: 1.0,
+			transform: Vec::new(),
+			origin: [Length::percent(0.5); 2],
+			z_index: 0,
+			ellipsis: false,
+			object_fit: ObjectFit::Fill,
+		}
+	}
+}
+
+impl Style {
+	/// 親から継承する値だけを持つスタイルを作る。
+	pub fn inherit(parent: &Self) -> Self {
+		Self {
+			text: parent.text.clone(),
+			..Self::default()
+		}
+	}
+
+	/// 文字の色を返す。
+	pub fn color(&self) -> Color {
+		self.text.font.color
+	}
+
+	/// はみ出した部分を隠すかを返す。
+	pub fn clips(&self) -> bool {
+		self.layout.overflow_x != Overflow::Visible || self.layout.overflow_y != Overflow::Visible
+	}
+}
+
+impl LayoutStyle {
+	/// 主軸が横かを返す。`block` は縦に並べる。
+	pub fn is_row(&self) -> bool {
+		self.display == Display::Flex
+			&& matches!(self.direction, Direction::Row | Direction::RowReverse)
+	}
+
+	/// 枠線の幅を返す。
+	pub fn border_insets(&self) -> Insets {
+		let [top, right, bottom, left] = self.border;
+		Insets {
+			top,
+			right,
+			bottom,
+			left,
+		}
+	}
+
+	/// 通常の並びから外れるかを返す。
+	pub fn is_out_of_flow(&self) -> bool {
+		matches!(self.position, Position::Absolute | Position::Fixed)
+	}
+}
+
+impl PaintStyle {
+	/// 大きさが決まった要素の変形を、要素の左上を原点とする座標で返す。
+	pub fn transform_matrix(&self, width: f32, height: f32) -> Transform {
+		let origin = Point {
+			x: self.origin[0].resolve(width),
+			y: self.origin[1].resolve(height),
+		};
+		let start = Transform::translate(origin.x, origin.y);
+		self.transform
+			.iter()
+			.fold(start, |total, op| {
+				total.then_inner(&match *op {
+					TransformOp::Translate(x, y) => {
+						Transform::translate(x.resolve(width), y.resolve(height))
+					}
+					TransformOp::Scale(x, y) => Transform::scale(x, y),
+					TransformOp::Rotate(angle) => Transform::rotate(angle),
+					TransformOp::Skew(x, y) => Transform([1.0, y.tan(), x.tan(), 1.0, 0.0, 0.0]),
+					TransformOp::Matrix(matrix) => matrix,
+				})
+			})
+			.then_inner(&Transform::translate(-origin.x, -origin.y))
+	}
+}
