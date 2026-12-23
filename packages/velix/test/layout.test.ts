@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { installMockHost } from "./mock-host.ts";
 
 const host = installMockHost();
-const { render, Row, Column, Container, Divider, SafeArea, ScrollView, Spacer, Text } =
+const { render, Row, Column, Container, Divider, SafeAreaView, ScrollView, Spacer, Text } =
 	await import("velix");
 const { jsx } = await import("velix/jsx-runtime");
 
