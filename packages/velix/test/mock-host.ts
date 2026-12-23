@@ -12,7 +12,7 @@ export type MockNode = {
 export type MockHost = {
 	root: MockNode | null;
 	batches: any[][][];
-	emit(id: number, type: string, payload?: unknown): void;
+	emit(id: number, type: string, payload?: unknown): unknown;
 	/** 画面のツリーを短い文字列にする。 */
 	dump(node?: MockNode | null): string;
 	find(predicate: (node: MockNode) => boolean): MockNode;
@@ -22,12 +22,12 @@ export type MockHost = {
 export function installMockHost(): MockHost {
 	const nodes = new Map<number, MockNode>();
 	const used = new Set<number>();
-	let handler: ((id: number, type: string, payload: unknown) => void) | null = null;
+	let handler: ((id: number, type: string, payload: unknown) => unknown) | null = null;
 	const host: MockHost = {
 		root: null,
 		batches: [],
 		emit(id: number, type: string, payload: unknown = {}) {
-			handler?.(id, type, payload);
+			return handler?.(id, type, payload);
 		},
 		dump(node = host.root) {
 			if (!node) return "";

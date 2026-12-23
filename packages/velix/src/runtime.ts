@@ -4,7 +4,7 @@ import type { Child } from "velix/jsx-runtime";
 /** Engine が `globalThis` に置くオブジェクト。 */
 export type Engine = {
 	commit(ops: unknown[][]): void;
-	onEvent(handler: (id: number, type: string, payload: any) => void): void;
+	onEvent(handler: (id: number, type: string, payload: any) => unknown): void;
 	/** 起動時の viewport。以後の変化は `viewport` イベントで届く。 */
 	viewport?: Partial<Viewport>;
 };
@@ -23,7 +23,7 @@ export type Viewport = {
 	keyboardHeight: number;
 };
 
-export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning";
+export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup";
 
 export type Cleanup = void | (() => void);
 
