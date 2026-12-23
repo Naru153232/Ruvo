@@ -10,14 +10,15 @@ use std::cell::{Cell, OnceCell, RefCell};
 #[cfg(feature = "development")]
 use std::rc::Rc;
 
+use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSObjectProtocol, NSSet, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-	UIEvent, UIPress, UIPressesEvent, UITouch, UITraitCollection, UITraitEnvironment, UIView,
-	UIViewAutoresizing, UIViewController,
+	UIEvent, UIGestureRecognizer, UIGestureRecognizerDelegate, UIPress, UIPressesEvent, UITouch,
+	UITraitCollection, UITraitEnvironment, UIView, UIViewAutoresizing, UIViewController,
 };
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
@@ -42,6 +43,8 @@ pub struct Ivars {
 	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
 	#[cfg(feature = "camera")]
 	pub capture: RefCell<Option<super::camera::Capture>>,
+	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
+	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
 	/// 最後に通知されたキーボードの位置。画面全体の座標で表す。
 	pub keyboard: Cell<CGRect>,
 	/// 最後に Engine へ渡した画面の状態。
@@ -224,6 +227,19 @@ define_class!(
 
 	unsafe impl NSObjectProtocol for RootController {}
 
+	// SAFETY: 引数の型は UIKit の宣言に合わせた。引数は呼び出しの間だけ借りる。
+	unsafe impl UIGestureRecognizerDelegate for RootController {
+		/// ポインターの重なりは、スクロールなど、どの操作とも同時に受け取る。
+		#[unsafe(method(gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:))]
+		fn recognizes_together(
+			&self,
+			_recognizer: &UIGestureRecognizer,
+			_other: &UIGestureRecognizer,
+		) -> bool {
+			true
+		}
+	}
+
 	unsafe impl UITraitEnvironment for RootController {
 		/// 配色や倍率が変わった。
 		#[unsafe(method(traitCollectionDidChange:))]
@@ -249,6 +265,7 @@ impl RootController {
 			back: OnceCell::new(),
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
+			decoder: OnceCell::new(),
 			keyboard: Cell::new(CGRect::ZERO),
 			viewport: Cell::new(None),
 			text_view: OnceCell::new(),

@@ -9,9 +9,11 @@
 use std::ffi::c_void;
 use std::sync::Arc;
 
-use dispatch2::{DispatchQoS, DispatchQueue, GlobalQueueIdentifier, MainThreadBound};
+use dispatch2::{
+	DispatchQoS, DispatchQueue, DispatchQueueAttr, GlobalQueueIdentifier, MainThreadBound,
+};
 use objc2::rc::{Weak, autoreleasepool};
-use objc2::{MainThreadMarker, MainThreadOnly, Message};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
 	CGBitmapContextCreate, CGColorSpace, CGContext, CGImageAlphaInfo, kCGColorSpaceSRGB,
@@ -114,9 +116,17 @@ impl RootController {
 			return;
 		}
 
-		let queue = DispatchQueue::global_queue(GlobalQueueIdentifier::QualityOfService(
-			DispatchQoS::UserInitiated,
-		));
+		// 大きな画像のメモリが重ならないよう、依頼が続いても順に処理する。
+		let queue = self.ivars().decoder.get_or_init(|| {
+			let quality = GlobalQueueIdentifier::QualityOfService(DispatchQoS::UserInitiated);
+			let target = DispatchQueue::global_queue(quality);
+
+			DispatchQueue::new_with_target(
+				"dev.velix.images",
+				DispatchQueueAttr::SERIAL,
+				Some(&target),
+			)
+		});
 		// 別スレッドには弱参照だけを渡し、使うのも解放するのもメインスレッドに限る。
 		let controller = Weak::from_retained(&self.retain());
 		let controller = Arc::new(MainThreadBound::new(controller, self.mtm()));

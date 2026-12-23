@@ -5,6 +5,7 @@
 //! - ポインターを重ねたときと、画面から外れたときの通知
 
 use objc2::rc::Retained;
+use objc2::runtime::ProtocolObject;
 use objc2::{MainThreadOnly, sel};
 use objc2_core_foundation::CGPoint;
 use objc2_foundation::NSArray;
@@ -45,6 +46,9 @@ impl RootController {
 		pan.setAllowedScrollTypesMask(UIScrollTypeMask::All);
 		// 指とペンは touch.rs が扱う。同じ操作を二重に受け取らない。
 		pan.setAllowedTouchTypes(&NSArray::new());
+
+		// 弱参照される。片方が許せば、二つの認識器は同時に働く。
+		hover.setDelegate(Some(ProtocolObject::from_ref(self)));
 
 		view.addGestureRecognizer(&pan);
 		view.addGestureRecognizer(&hover);

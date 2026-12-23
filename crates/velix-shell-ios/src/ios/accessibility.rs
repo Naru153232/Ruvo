@@ -47,6 +47,27 @@ impl Target {
 		controller.drive(|host| handled = action(&mut host.engine, self.id));
 		handled
 	}
+
+	/// 値を1段階動かす。VoiceOver はこの直後に値を読むので、次の描画を待たずに伝える。
+	fn adjust(&self, action: fn(&mut IosEngine, NodeId) -> bool) {
+		if !self.perform(action) {
+			return;
+		}
+
+		let Some(view) = self.view.load() else {
+			return;
+		};
+		let Some(controller) = view.ivars().controller.load() else {
+			return;
+		};
+		let mut nodes = None;
+
+		controller.drive(|host| nodes = Some(host.engine.semantics()));
+
+		if let Some(nodes) = nodes {
+			view.sync_accessibility(nodes);
+		}
+	}
 }
 
 define_class!(
@@ -78,14 +99,14 @@ define_class!(
 		// SAFETY: 引数も戻り値もない UIKit の操作。借用の条件は accessibilityActivate と同じ。
 		#[unsafe(method(accessibilityIncrement))]
 		fn increment(&self) {
-			self.ivars().perform(|engine, id| engine.accessibility_adjust(id, true));
+			self.ivars().adjust(|engine, id| engine.accessibility_adjust(id, true));
 		}
 
 		/// スライダーの下へのスワイプ。値を1段階減らす。
 		// SAFETY: accessibilityIncrement と同じ。
 		#[unsafe(method(accessibilityDecrement))]
 		fn decrement(&self) {
-			self.ivars().perform(|engine, id| engine.accessibility_adjust(id, false));
+			self.ivars().adjust(|engine, id| engine.accessibility_adjust(id, false));
 		}
 	}
 );
