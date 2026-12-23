@@ -70,6 +70,63 @@ fn carets_and_points_agree() {
 	assert!((selection[0].width - (layout.caret(4).x - layout.caret(1).x)).abs() < 0.1);
 }
 
+/// 先頭の字形の位置。描画も入力位置の計算も同じ行揃えを使うことを調べる。
+fn first_glyph(layout: &dyn TextLayout) -> f32 {
+	let mut commands = Vec::new();
+	layout.draw(Point { x: 0.0, y: 0.0 }, &mut commands);
+	commands
+		.iter()
+		.find_map(|command| match command {
+			Command::Glyphs(run) => run.glyphs.first().map(|glyph| glyph.x),
+			_ => None,
+		})
+		.unwrap()
+}
+
+/// 中央揃えと末尾揃えで文字と選択範囲を同じだけずらす。幅がなければ自然幅を使う。
+#[test]
+fn aligns_glyphs_and_carets() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+	let mut line = paragraph("aあ");
+	let start = text.layout(&line, None);
+	let width = start.size().width;
+	for (align, shift) in [(TextAlign::Center, 40.0), (TextAlign::End, 80.0)] {
+		line.align = align;
+		let placed = text.layout(&line, Some(width + 80.0));
+		assert!((first_glyph(&*placed) - first_glyph(&*start) - shift).abs() < 0.1);
+		assert!((placed.caret(0).x - shift).abs() < 0.1);
+		assert!((placed.selection(0..1)[0].x - shift).abs() < 0.1);
+		assert_eq!(placed.offset_at(Point { x: shift, y: 5.0 }), 0);
+		assert_eq!(
+			placed.offset_at(Point {
+				x: shift + width,
+				y: 5.0
+			}),
+			4
+		);
+		assert!((placed.size().width - width).abs() < 0.1);
+		let natural = text.layout(&line, None);
+		assert!((first_glyph(&*natural) - first_glyph(&*start)).abs() < 0.1);
+	}
+}
+
+/// 両端揃えでは折り返した行の空白だけを広げ、最終行の字間は変えない。
+#[test]
+fn justifies_wrapped_lines() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+	let mut line = paragraph("ab ab ab ab");
+	let width = text.layout(&paragraph("ab ab"), None).size().width + 5.0;
+	let normal = text.layout(&line, Some(width));
+	line.align = TextAlign::Justify;
+	let placed = text.layout(&line, Some(width));
+	assert!(placed.caret(3).x > normal.caret(3).x + 4.0);
+	assert!((placed.caret(9).x - normal.caret(9).x).abs() < 0.1);
+}
+
 /// 収まらない段落の末尾が「…」になり、幅に収まることを確認する。
 #[test]
 fn overflowing_text_is_truncated() {

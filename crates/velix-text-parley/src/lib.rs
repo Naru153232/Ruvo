@@ -112,14 +112,15 @@ impl ParleyText {
 		let mut layout = self.shape(paragraph);
 		// 幅の計算の誤差で、収まるはずの行が折り返すのを防ぐ。
 		let width = max_width.map(|width| width + 0.01);
-		layout.break_all_lines(width);
 		let alignment = match paragraph.align {
 			TextAlign::Start => Alignment::Start,
 			TextAlign::Center => Alignment::Center,
 			TextAlign::End => Alignment::End,
 			TextAlign::Justify => Alignment::Justify,
 		};
+		// Parley は改行位置を決めるときに、その時点の行揃えを反映する。
 		layout.set_alignment(alignment, AlignmentOptions::default());
+		layout.break_all_lines(width);
 		layout
 	}
 
