@@ -72,7 +72,7 @@ Windows と Linux の検証は、仕様書の Phase 8 で扱います。
 | 機能 | 状態（PR、main 未統合） | 確認した範囲 | 未確認 |
 |---|---|---|---|
 | 共通 Rust Engine（PR #6） | 実装あり | Linux でテスト 77 件、`velix dev headless` でカウンター | Mac、iOS、Android での表示と操作 |
-| TypeScript / TSX Runtime（Compiler・SDK、PR #3、#4） | 実装あり。`computed`、`effect`、`batch` は未実装 | モックホストでのテスト、本物のエンジンとの結合 | 実エンジンとの結合 |
+| TypeScript / TSX Runtime（Compiler・SDK、PR #3、#4） | 実装あり。`computed`、`effect`、`batch` は Codex が手元で実装済み（main には未統合） | モックホストでのテスト、本物のエンジンとの結合 | 実エンジンとの結合 |
 | CLI（PR #1） | `setup`、`dev` は実装あり。`create`、`doctor`、`check` は統合担当が実装中 | Linux で代役のシェルを使い setup → dev → 差分送信 | Mac での起動、ブラウザの自動起動 |
 | Web（PR #5） | 実装あり | Chromium で、操作、日本語入力、保存での更新、エラーからの復旧 | Safari、Firefox、Edge、実機のブラウザ |
 | macOS（PR #8） | 実装あり | Linux の JavaScriptCore でテスト、`velix-js-jsc` の単体テスト | Mac での起動と表示。リンクも未確認 |
