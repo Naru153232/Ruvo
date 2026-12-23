@@ -31,6 +31,7 @@ export function keyboardOverlap(height, visual) {
 	if (!visual || Math.abs(visual.scale - 1) > 0.01) {
 		return 0;
 	}
+
 	return Math.max(0, Math.round(height - visual.height - visual.offsetTop));
 }
 
@@ -46,6 +47,7 @@ export function measureViewport(canvas, safeAreaProbe) {
 	const scale = window.devicePixelRatio || 1;
 	const style = getComputedStyle(safeAreaProbe);
 	const sides = [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
+
 	return {
 		width,
 		height,
@@ -73,6 +75,7 @@ export function watchViewport(canvas, safeAreaProbe, onChange) {
 	const update = () => {
 		const viewport = measureViewport(canvas, safeAreaProbe);
 		const current = JSON.stringify(viewport);
+
 		if (current !== previous) {
 			previous = current;
 			onChange(viewport);
@@ -86,9 +89,11 @@ export function watchViewport(canvas, safeAreaProbe, onChange) {
 			update();
 			watchScale();
 		};
+
 		query.addEventListener("change", handleChange, { once: true });
 	};
 	const observer = new ResizeObserver(update);
+
 	observer.observe(canvas);
 	observer.observe(safeAreaProbe, { box: "border-box" });
 	window.visualViewport?.addEventListener("resize", update);

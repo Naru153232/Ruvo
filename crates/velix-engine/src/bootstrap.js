@@ -11,7 +11,11 @@
  */
 function installVelixRuntime(provideModules) {
 	const global = globalThis;
-	if (global.__velixHost) return;
+
+	if (global.__velixHost) {
+		return;
+	}
+
 	const isBrowser = typeof document !== "undefined" || typeof WorkerGlobalScope !== "undefined";
 
 	/** Engineにまだ渡していない結果。 */
@@ -24,7 +28,9 @@ function installVelixRuntime(provideModules) {
 
 	/** Engineの外で結果ができたら、受け取りに来るよう頼む。 */
 	function notify() {
-		if (depth === 0) global.__velixWake?.();
+		if (depth === 0) {
+			global.__velixWake?.();
+		}
 	}
 
 	/** Engineの時刻を覚える。 */
@@ -41,6 +47,7 @@ function installVelixRuntime(provideModules) {
 	/** `work` を実行し、例外を記録する。最後まで動いたかを返す。 */
 	function guard(work) {
 		depth++;
+
 		try {
 			work();
 			return true;
@@ -49,7 +56,10 @@ function installVelixRuntime(provideModules) {
 			return false;
 		} finally {
 			depth--;
-			if (output.errors.length) notify();
+
+			if (output.errors.length) {
+				notify();
+			}
 		}
 	}
 
@@ -57,12 +67,22 @@ function installVelixRuntime(provideModules) {
 
 	/** 読み込み済みのモジュール。`exports` が `null` なら、まだ評価していない。 */
 	const modules = new Map();
+
 	/** 循環参照は準備中の公開値を共有し、評価失敗後は同じ例外を返す。 */
 	function load(id) {
 		const record = modules.get(id);
-		if (!record) throw new Error(`モジュールが見つかりません: ${id}`);
-		if ("error" in record) throw record.error;
-		if (record.exports) return record.exports;
+
+		if (!record) {
+			throw new Error(`モジュールが見つかりません: ${id}`);
+		}
+
+		if ("error" in record) {
+			throw record.error;
+		}
+
+		if (record.exports) {
+			return record.exports;
+		}
 
 		/** 開発中の差し替えでは、実行した依存だけをたどる。 */
 		function requireModule(next) {
@@ -76,6 +96,7 @@ function installVelixRuntime(provideModules) {
 				if (modules.get(id) !== record || "error" in record) {
 					throw new Error(`呼び出し元のモジュールは無効です: ${id}`);
 				}
+
 				return requireModule(next);
 			});
 		}
@@ -84,6 +105,7 @@ function installVelixRuntime(provideModules) {
 		/** 他のモジュールが公開した値の更新もそのまま参照する。 */
 		const define = (name, get) =>
 			Object.defineProperty(exports, name, { enumerable: true, configurable: true, get });
+
 		try {
 			record.run.call(
 				undefined,
@@ -91,7 +113,9 @@ function installVelixRuntime(provideModules) {
 				(getters) => Object.entries(getters).forEach(([name, get]) => define(name, get)),
 				(other) => {
 					for (const name of Object.keys(other)) {
-						if (name !== "default" && !(name in exports)) define(name, () => other[name]);
+						if (name !== "default" && !(name in exports)) {
+							define(name, () => other[name]);
+						}
 					}
 				},
 				loadLater,
@@ -101,6 +125,7 @@ function installVelixRuntime(provideModules) {
 			record.exports = null;
 			throw error;
 		}
+
 		return exports;
 	}
 
@@ -125,6 +150,7 @@ function installVelixRuntime(provideModules) {
 				column: column ? Number(column) : null,
 			}));
 		const own = frames.find((frame) => !/^velix(\/|$)/.test(frame.module));
+
 		return { message, ...(own ?? frames[0]) };
 	}
 
@@ -132,8 +158,14 @@ function installVelixRuntime(provideModules) {
 
 	/** 記録用に値を文字列にする。 */
 	function format(value) {
-		if (typeof value === "string") return value;
-		if (value instanceof Error) return describe(value).message;
+		if (typeof value === "string") {
+			return value;
+		}
+
+		if (value instanceof Error) {
+			return describe(value).message;
+		}
+
 		if (typeof value === "object" && value !== null) {
 			try {
 				return JSON.stringify(value) ?? String(value);
@@ -141,6 +173,7 @@ function installVelixRuntime(provideModules) {
 				return Object.prototype.toString.call(value);
 			}
 		}
+
 		return String(value);
 	}
 
@@ -149,6 +182,7 @@ function installVelixRuntime(provideModules) {
 			output.logs.push([level, values.map(format).join(" ")]);
 			notify();
 		};
+
 		global.console = {
 			debug: log("debug"),
 			log: log("info"),
@@ -169,6 +203,7 @@ function installVelixRuntime(provideModules) {
 	function addTimer(callback, delay, interval, values) {
 		const wait = Math.max(interval ? 4 : 0, Number(delay) || 0);
 		const id = nextTimer++;
+
 		timers.set(id, { at: currentTime() + wait, callback, values, every: interval ? wait : null });
 		return id;
 	}
@@ -176,17 +211,27 @@ function installVelixRuntime(provideModules) {
 	/** 時刻になったタイマーを、早い順に呼ぶ。途中で加わったものは次の回に回す。 */
 	function runTimers() {
 		const due = [...timers].filter(([, timer]) => timer.at <= time);
+
 		due.sort(([, a], [, b]) => a.at - b.at);
+
 		for (const [id, timer] of due) {
-			if (!timers.has(id)) continue;
+			if (!timers.has(id)) {
+				continue;
+			}
+
 			// 遅れた分をまとめて呼ばないように、次の時刻は今から数える。
-			if (timer.every === null) timers.delete(id);
-			else timer.at = time + timer.every;
+			if (timer.every === null) {
+				timers.delete(id);
+			} else {
+				timer.at = time + timer.every;
+			}
+
 			guard(() => timer.callback(...timer.values));
 		}
 	}
 
 	const remove = (id) => void timers.delete(id);
+
 	global.setTimeout ??= (callback, delay, ...values) => addTimer(callback, delay, false, values);
 	global.setInterval ??= (callback, delay, ...values) => addTimer(callback, delay, true, values);
 	global.clearTimeout ??= remove;
@@ -202,6 +247,7 @@ function installVelixRuntime(provideModules) {
 	// ---- SDKとEngineのつなぎ ----
 
 	let handler = null;
+
 	global.__velix = {
 		viewport: undefined,
 		/** 描画コールバックと時間の原点を合わせる。QuickJS 自身の時計とは起点が異なる。 */
@@ -223,18 +269,26 @@ function installVelixRuntime(provideModules) {
 		/** イベントを配り、アプリが処理したら `"true"` を返す。 */
 		event(json) {
 			const { now, id, type, payload } = JSON.parse(json);
+
 			setTime(now);
+
 			// ホストの能力と端末操作の完了通知は画面のイベントとして伝播させない。
 			if (id === 0 && type === "hostInfo") {
 				global.__velix.hostInfo = Object.freeze(payload);
 				return "true";
 			}
+
 			if (id === 0 && type === "deviceResult") {
 				guard(() => global.__velix.deviceResult?.(payload));
 				return "true";
 			}
-			if (id === 0 && type === "viewport") global.__velix.viewport = payload;
+
+			if (id === 0 && type === "viewport") {
+				global.__velix.viewport = payload;
+			}
+
 			let handled = false;
+
 			guard(() => {
 				handled = handler?.(id, type, payload) === true;
 			});
@@ -250,15 +304,25 @@ function installVelixRuntime(provideModules) {
 		frame(now) {
 			setTime(Number(now));
 			const callbacks = frameCallbacks;
+
 			frameCallbacks = new Map();
-			for (const callback of callbacks.values()) guard(() => callback(time));
+
+			for (const callback of callbacks.values()) {
+				guard(() => callback(time));
+			}
+
 			return "";
 		},
 		/** たまった結果を渡す。何もなければ空文字列を返す。 */
 		drain() {
 			let wake = null;
-			for (const timer of timers.values()) wake = Math.min(wake ?? Infinity, timer.at);
+
+			for (const timer of timers.values()) {
+				wake = Math.min(wake ?? Infinity, timer.at);
+			}
+
 			const result = JSON.stringify({ ...output, wake, frame: frameCallbacks.size > 0 });
+
 			output = { ops: [], logs: [], errors: [] };
 			return result;
 		},
