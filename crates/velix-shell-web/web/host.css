@@ -89,3 +89,9 @@ body {
 	overflow: hidden;
 	white-space: pre;
 }
+
+/* 画面の文字の選択は Engine が扱う。入力欄まで止めると、Safari で入力できなくなる。 */
+#velix-accessibility > :not(input, textarea) {
+	user-select: none;
+	-webkit-user-select: none;
+}
