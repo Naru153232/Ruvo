@@ -18,12 +18,54 @@ use oxc::span::{GetSpan, SourceType, Span};
 /// 名前のない default export に付ける名前。
 const ANONYMOUS: &str = "__velixApp";
 
+/// 印を付けたソースと、その位置を元のソースの位置に戻すための編集の記録。
+pub(crate) struct Marked {
+	pub text: String,
+	/// 元のソースでの `(開始, 終了, 置き換えた文字列の長さ)`。開始の順に並ぶ。
+	edits: Vec<(usize, usize, usize)>,
+	/// 元のソースの長さ。末尾に足した起動処理の位置は、ここに丸める。
+	length: usize,
+}
+
+impl Marked {
+	/// 何も変えていないソース。
+	pub(crate) fn unchanged(source: &str) -> Self {
+		Marked {
+			text: source.to_string(),
+			edits: Vec::new(),
+			length: source.len(),
+		}
+	}
+
+	/// 印を付けた後の位置を、利用者が書いたソースの位置に戻す。
+	/// 足した文字列の中を指す位置は、足した場所に戻す。
+	pub(crate) fn original(&self, offset: usize) -> usize {
+		let mut shift = 0_isize;
+
+		for (start, end, inserted) in &self.edits {
+			let marked_start = (*start as isize + shift) as usize;
+
+			if offset < marked_start {
+				break;
+			}
+
+			if offset < marked_start + inserted {
+				return *start;
+			}
+
+			shift += *inserted as isize - (*end - *start) as isize;
+		}
+
+		((offset as isize - shift).max(0) as usize).min(self.length)
+	}
+}
+
 /// 印を付けたソースを返す。構文エラーがあれば何も変えず、後段の診断に任せる。
-pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool) -> String {
+pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool) -> Marked {
 	let allocator = Allocator::default();
 	let parsed = Parser::new(&allocator, source, source_type).parse();
 	if !parsed.diagnostics.is_empty() {
-		return source.to_string();
+		return Marked::unchanged(source);
 	}
 	let body = &parsed.program.body;
 
@@ -104,6 +146,21 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 								| Expression::FunctionExpression(_)
 						)
 					);
+					// 名前のない関数でも、直下の state は宣言の順ではなく変数名で引き継ぐ。
+					match inner {
+						Some(Expression::ArrowFunctionExpression(arrow)) => {
+							if let ArrowFunctionBody::FunctionBody(body) = &arrow.body {
+								marker.component_body(&body.statements);
+							}
+						}
+						Some(Expression::FunctionExpression(function)) => {
+							if let Some(body) = &function.body {
+								marker.component_body(&body.statements);
+							}
+						}
+						_ => {}
+					}
+
 					// entry 以外でも、無名のコンポーネントには識別子が要る。
 					if entry || function {
 						let start = expression.span().start;
@@ -146,7 +203,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 
 	let mut marked = marker.apply();
 	if entry && let Some(name) = default {
-		marked.push_str(&format!(
+		marked.text.push_str(&format!(
 			"\nimport {{ __velixStart }} from \"velix\";\n__velixStart({name}, {});\n",
 			quote(id)
 		));
@@ -193,14 +250,24 @@ impl<'s> Marker<'s> {
 			.push((span.start as usize, span.end as usize, text));
 	}
 
-	/// 編集を後ろから順に適用する。
-	fn apply(mut self) -> String {
+	/// 編集を後ろから順に適用し、位置を戻すための記録を残す。
+	fn apply(mut self) -> Marked {
 		self.edits.sort_by_key(|edit| (edit.0, edit.1));
-		let mut result = self.source.to_string();
-		for (start, end, text) in self.edits.into_iter().rev() {
-			result.replace_range(start..end, &text);
+
+		let edits = (self.edits.iter())
+			.map(|(start, end, text)| (*start, *end, text.len()))
+			.collect();
+		let mut text = self.source.to_string();
+
+		for (start, end, replacement) in self.edits.into_iter().rev() {
+			text.replace_range(start..end, &replacement);
 		}
-		result
+
+		Marked {
+			text,
+			edits,
+			length: self.source.len(),
+		}
 	}
 
 	/// コンポーネントに識別子を付ける。
@@ -253,7 +320,13 @@ impl<'s> Marker<'s> {
 	/// `state(...)` / `useState(...)` の呼び出しへキー引数を足す。
 	fn keys(&mut self, declaration: &VariableDeclaration<'s>, prefix: &str) {
 		for declarator in &declaration.declarations {
-			let Some(Expression::CallExpression(call)) = &declarator.init else {
+			// `state(0) as any`、`satisfies`、`!`、括弧は外して、中の呼び出しを見る。
+			let init = declarator
+				.init
+				.as_ref()
+				.map(Expression::get_inner_expression);
+
+			let Some(Expression::CallExpression(call)) = init else {
 				continue;
 			};
 			let Expression::Identifier(callee) = &call.callee else {

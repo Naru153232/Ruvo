@@ -235,18 +235,12 @@ fn implementation(
 		(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
-			| "batch" | "computed" | "effect" | "state" | "useEffect" | "useState" | "View"
-			| "Text" | "Button" | "Input" | "Image",
+			| "createElement" | "batch" | "computed" | "effect" | "state" | "useEffect"
+			| "useState" | "View" | "Text" | "Button" | "Input" | "Image",
 		) => Some("velix/core"),
 		(
 			"velix",
-			"Column"
-				| "Container"
-				| "Divider"
-				| "Row"
-				| "SafeAreaView"
-				| "ScrollView"
-				| "Spacer",
+			"Column" | "Container" | "Divider" | "Row" | "SafeAreaView" | "ScrollView" | "Spacer",
 		) => Some("velix/layout"),
 		("velix", "Checkbox" | "Progress" | "Radio" | "Spinner" | "Switch") => {
 			Some("velix/controls")
