@@ -12,6 +12,7 @@
 		"./canvas": "./src/canvas.ts",
 		"./controls": "./src/controls.ts",
 		"./overlay": "./src/overlay.ts",
+		"./context-menu": "./src/context-menu.ts",
 		"./picker": "./src/picker.ts",
 		"./app": "./src/app.ts",
 		"./history": "./src/history.ts",

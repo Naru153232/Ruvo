@@ -552,6 +552,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
+	/// トラックパッドから指を離した後の慣性を始める。速さは1ミリ秒あたりのピクセル数で渡す。
+	///
+	/// OS が慣性の移動量を送らないホストが、`WheelPhase::Released` の代わりに呼ぶ。
+	pub fn throw_wheel(&mut self, point: Point, velocity: Point) {
+		let trackpad = std::mem::take(&mut self.input.scrolling.trackpad);
+
+		match hit(&self.tree, point) {
+			Some(target) => {
+				let axis = self.locked_axis(target, trackpad.travel);
+
+				self.throw_scroll(target, axis.mask(velocity));
+			}
+			None => self.release_pull(Point::default()),
+		}
+
+		self.settle();
+	}
+
 	/// 矢印、PageUp、PageDown、空白、Home、End でスクロールする。使ったかを返す。
 	pub(crate) fn scroll_key(&mut self, event: &KeyEvent) -> bool {
 		let modifiers = event.modifiers;

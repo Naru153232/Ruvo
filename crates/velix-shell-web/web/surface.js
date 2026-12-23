@@ -94,6 +94,7 @@ function connectInput(host, canvas, textInput, selection) {
 		onWheel: ({ x, y, deltaX, deltaY }) => {
 			host.run("velix_wheel", x, y, deltaX, deltaY);
 		},
+		isMenuUsed: () => host.run("velix_menu_used") !== 0,
 	});
 	watchKeyboard((event, isDown) => {
 		const key = host.memory.writeString(event.key);
