@@ -24,6 +24,8 @@
 
 SDK は import をたどって必要なモジュールを初回に変換します。以後は変換結果をプロセス内で共有します。保存で参照先が変わると、追加した機能とその依存を転送し、使わなくなったモジュールは削除します。
 
+`velix` の名前付き import を基本機能と数値補間に分けます。`animate` と `spring` を使わなければ、CSS アニメーションを使う画面でも `velix/animation` は不要です。`import * as ui from "velix"` や再公開、`import("velix")` は全体を残します。アプリでは従来どおり `from "velix"` と書けます。
+
 `velix/device` の名前付き import は型の消去後に実装単位に分けます。`Platform` の参照だけでは触覚を同梱しません。名前空間や再公開では安全のため全体を残します。[機能を選ぶ仕組み](decisions/features.md) と [変換テスト](../crates/velix-compiler/tests/features.rs) を参照してください。
 
 [撮影](api/camera.md) の `Camera` を名前付きで import すると、`nativeFeatures.camera` が有効になります。Android だけが撮影用のネイティブ実装を同梱します。`velix/camera-mock` や型だけの利用では無効です。`velix/device` の名前空間や再公開から間接的に使う場合は、撮影を含めた実装が対象になります。

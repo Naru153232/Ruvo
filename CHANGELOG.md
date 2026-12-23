@@ -27,6 +27,7 @@
 
 ### 開発・検証向け
 
+- `velix` からの名前付き import を分け、数値補間を使わないサンプルから `velix/animation` を除きました。[機能の選択](docs/decisions/features.md) と [容量の測定](docs/verification.md) に条件を記載しています。
 - iOS で描画面全体が入力欄として認識され、個々のボタンや文字が支援技術から見えなくなる問題を修正しました。編集中は入力先の位置と名前を公開します。
 - [仮想端末の画面検査](docs/mobile-testing.md) にカウンター、文字入力、読書ノート、配色設定、和の色見本、[星を結ぶ](examples/touch/src/App.tsx) を追加しました。2 本指の同時操作、日本語の変換範囲と絵文字の削除も検査します。
 - [配布用の機能選択](docs/decisions/features.md) を追加しました。`velix inspect --json` で必要な設定、ファイル、触覚、通知、撮影を確認できます。
