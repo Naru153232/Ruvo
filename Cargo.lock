@@ -1982,6 +1982,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "tungstenite",
+ "velix-compiler",
  "velix-protocol",
 ]
 

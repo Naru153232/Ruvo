@@ -1,0 +1,138 @@
+//! プロジェクトの雛形生成と、実行前の型・構文検査を担当する。
+
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::Path;
+use std::process::Command;
+
+use anyhow::{Context, Result, bail, ensure};
+use velix_compiler::Compiler;
+
+const APP: &str = include_str!("../../../examples/counter/src/App.tsx");
+const CSS: &str = include_str!("../../../examples/counter/src/App.css");
+const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
+const SDK: &str = include_str!("../../../packages/velix/src/index.ts");
+const JSX: &str = include_str!("../../../packages/velix/src/jsx-runtime.ts");
+
+/// パスの末尾だけをアプリ名とし、Windows でも利用できる名前に限定する。
+fn name_of(root: &Path) -> Result<&str> {
+	let name = root.file_name().and_then(|v| v.to_str()).unwrap_or("");
+	let valid = name
+		.as_bytes()
+		.first()
+		.is_some_and(u8::is_ascii_alphanumeric)
+		&& name.len() <= 100
+		&& name
+			.bytes()
+			.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
+	let upper = name.to_ascii_uppercase();
+	let reserved = matches!(upper.as_str(), "CON" | "AUX" | "PRN" | "NUL")
+		|| ["LPT", "COM"].iter().any(|prefix| {
+			upper
+				.strip_prefix(prefix)
+				.is_some_and(|s| matches!(s.as_bytes(), [b'1'..=b'9']))
+		});
+	ensure!(
+		valid && !reserved,
+		"プロジェクト名には英数字で始まる英数字・-・_（100 字まで）を使い、予約名を避けてください"
+	);
+	Ok(name)
+}
+
+/// 既存のディレクトリやリンクは上書きしない。生成した型情報は IDE からも直接参照できる。
+pub fn create(root: &Path, source: &Path) -> Result<()> {
+	let name = name_of(root)?;
+	fs::create_dir(root).with_context(|| {
+		format!(
+			"{} を作成できません。存在するファイルを避け、親ディレクトリを確認してください",
+			root.display()
+		)
+	})?;
+	fs::create_dir(root.join("src"))?;
+	fs::create_dir(root.join("types"))?;
+	fs::create_dir(root.join("types/velix"))?;
+	let config = CONFIG.replace("../../packages/velix/src/", "./types/velix/");
+	let package = format!(
+		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
+		name.to_ascii_lowercase()
+	);
+	for (file, text) in [
+		("src/App.tsx", APP),
+		("src/App.css", CSS),
+		("tsconfig.json", config.as_str()),
+		("types/velix/index.ts", SDK),
+		("types/velix/jsx-runtime.ts", JSX),
+		("package.json", package.as_str()),
+		(
+			".gitignore",
+			".velix/\nnode_modules/\ndist/\n.DS_Store\n.env\n",
+		),
+	] {
+		File::create_new(root.join(file))?.write_all(text.as_bytes())?;
+	}
+	println!("{} を作成しました。", root.display());
+	if !has_typescript(root, source) {
+		eprintln!(
+			"型検査用の TypeScript が見つかりません。作成先で npm install を実行してください。"
+		);
+	}
+	let target = if cfg!(target_os = "macos") {
+		"macos"
+	} else {
+		"web"
+	};
+	println!(
+		"次は {} に移動し、velix check と velix dev {target} を実行します。",
+		root.display()
+	);
+	Ok(())
+}
+
+/// アプリ側、Velix 開発環境、PATH の順に公式コンパイラを探す。自動ダウンロードは行わない。
+pub fn typescript(root: &Path, source: &Path) -> Command {
+	for base in [root.to_path_buf(), source.join("packages/velix")] {
+		let script = base.join("node_modules/typescript/bin/tsc");
+		if script.is_file() {
+			let mut node = Command::new("node");
+			node.arg(script);
+			return node;
+		}
+	}
+	Command::new(if cfg!(windows) { "tsc.cmd" } else { "tsc" })
+}
+
+/// 型検査に必要な実行環境がそろっているか確認する。
+pub fn has_typescript(root: &Path, source: &Path) -> bool {
+	typescript(root, source)
+		.arg("--version")
+		.output()
+		.is_ok_and(|out| out.status.success())
+}
+
+/// 依存解決と CSS を Rust で検査し、型検査ではユーザーのビルド成果物を生成しない。
+pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
+	let root = root
+		.canonicalize()
+		.context("アプリのディレクトリを指定してください")?;
+	let config = root.join("tsconfig.json");
+	ensure!(
+		config.is_file(),
+		"{} がありません。--root でアプリを指定してください",
+		config.display()
+	);
+	let update = Compiler::new(&root, entry).build_all()?;
+	let status = typescript(&root, source)
+		.args(["--noEmit", "--pretty", "false", "-p"])
+		.arg(config)
+		.status()
+		.context("TypeScript を起動できません。Node.js と npm install を確認してください")?;
+	if !status.success() {
+		bail!("TypeScript の型検査に失敗しました。上記の箇所を修正してください");
+	}
+	println!(
+		"検査成功 • モジュール {} 件、CSS {} 件",
+		update.modules.len(),
+		update.styles.len()
+	);
+	Ok(())
+}
