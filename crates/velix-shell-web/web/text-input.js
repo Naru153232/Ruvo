@@ -19,27 +19,26 @@
  * @property {number} compositionEnd 変換中の範囲の終わり。変換中でなければ -1
  */
 
-/**
- * @typedef {object} EditTarget Engine が編集させたい input の状態
- * @property {string} value 値
- * @property {number} selectionStart 選択の始まり
- * @property {number} selectionEnd 選択の終わり
- * @property {{ x: number, y: number, width: number, height: number }} caret キャレットの矩形
- */
+/** Engine の TextInputKind の順に並べた inputmode。 */
+const INPUT_MODES = ["text", "decimal", "email", "url", "tel", "search"];
 
 /**
  * 変換中の文字列が占める範囲を求める。
  *
- * ブラウザは範囲を直接教えない。変換の開始位置と、変換中の文字列の長さから計算する。
+ * ブラウザは範囲を直接教えない。変換の開始位置にあるはずの文字列を確かめ、違えば
+ * キャレットの手前を探す。Android は入力済みの単語をさかのぼって変換中に戻すため。
  *
  * @param {number} start 変換を始めた位置
  * @param {string} text 変換中の文字列
- * @param {number} length 値全体の長さ
- * @returns {[number, number]} 始まりと終わり
+ * @param {string} value 値の全体
+ * @param {number} caret 選択の終わり
+ * @returns {[number, number]} 始まりと終わり。見つからなければ [-1, -1]
  */
-export function compositionRange(start, text, length) {
-	const from = Math.min(start, length);
-	return [from, Math.min(from + text.length, length)];
+export function compositionRange(start, text, value, caret) {
+	const from = value.startsWith(text, start)
+		? start
+		: value.lastIndexOf(text, Math.max(caret - text.length, 0));
+	return from < 0 ? [-1, -1] : [from, from + text.length];
 }
 
 /** 見えない input 要素と Engine の編集状態をつなぐ。 */
@@ -100,50 +99,49 @@ export class TextInput {
 		if (!this.isEditing) {
 			return;
 		}
-		const { value, selectionStart, selectionEnd } = this.element;
+		const { value } = this.element;
+		const selectionStart = this.element.selectionStart ?? value.length;
+		const selectionEnd = this.element.selectionEnd ?? value.length;
 		const [compositionStart, compositionEnd] = this.isComposing
-			? compositionRange(this.compositionStart, this.compositionText, value.length)
+			? compositionRange(this.compositionStart, this.compositionText, value, selectionEnd)
 			: [-1, -1];
-		this.handlers.onEdit({
-			value,
-			selectionStart: selectionStart ?? value.length,
-			selectionEnd: selectionEnd ?? value.length,
-			compositionStart,
-			compositionEnd,
-		});
+		this.handlers.onEdit({ value, selectionStart, selectionEnd, compositionStart, compositionEnd });
 	}
 
-	/** キーボードを閉じる操作などで要素がフォーカスを失ったことを伝える。 */
+	/**
+	 * キーボードを閉じる操作などで要素がフォーカスを失ったことを伝える。
+	 *
+	 * Engine の入力欄はフォーカスされたままなので、もう一度押せば `start` が呼ばれる。
+	 */
 	handleBlur() {
-		// 別のタブやアプリへ移っただけなら、戻ったときに編集を続けられるよう保つ。
-		if (this.isEditing && document.hasFocus()) {
-			this.isEditing = false;
+		if (this.isEditing) {
+			this.isComposing = false;
 			this.handlers.onBlur();
 		}
 	}
 
 	/**
-	 * Engine の編集状態を要素に反映する。
+	 * 編集を始めるか、続いている編集に Engine の状態を反映する。
 	 *
 	 * iOS Safari は利用者の操作の処理中でないとキーボードを出さない。
-	 * そのため、ポインター入力を Engine に渡した直後に同期で呼ぶこと。
+	 * そのため、ポインター入力を Engine に渡した呼び出しの中で同期に呼ばれる必要がある。
 	 *
-	 * @param {EditTarget | null} target 編集する input。なければ null
+	 * @param {string} value 値
+	 * @param {number[]} numbers 選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか
 	 */
-	sync(target) {
-		if (!target) {
-			this.stop();
+	start(value, numbers) {
+		const [selectionStart, selectionEnd, x, y, width, height, kind, isSecure] = numbers;
+		this.place(x, y, width, height);
+		this.isEditing = true;
+		// 変換中に値や種類を書き換えると、IME の変換が打ち切られる。
+		if (this.isComposing) {
 			return;
 		}
-		this.place(target.caret);
-		const starts = !this.isEditing;
-		this.isEditing = true;
-		if (starts || document.activeElement !== this.element) {
+		this.element.type = isSecure ? "password" : "text";
+		this.element.inputMode = INPUT_MODES[kind] ?? "text";
+		this.applyValue(value, selectionStart, selectionEnd);
+		if (document.activeElement !== this.element) {
 			this.element.focus({ preventScroll: true });
-		}
-		// 変換中に値を書き換えると、IME の変換が打ち切られる。
-		if (!this.isComposing) {
-			this.applyValue(target);
 		}
 	}
 
@@ -161,24 +159,29 @@ export class TextInput {
 	/**
 	 * 値と選択範囲を、異なるときだけ書き換える。
 	 *
-	 * @param {EditTarget} target 反映する状態
+	 * @param {string} value 値
+	 * @param {number} start 選択の始まり
+	 * @param {number} end 選択の終わり
 	 */
-	applyValue({ value, selectionStart, selectionEnd }) {
+	applyValue(value, start, end) {
 		const { element } = this;
 		if (element.value !== value) {
 			element.value = value;
 		}
-		if (element.selectionStart !== selectionStart || element.selectionEnd !== selectionEnd) {
-			element.setSelectionRange(selectionStart, selectionEnd);
+		if (element.selectionStart !== start || element.selectionEnd !== end) {
+			element.setSelectionRange(start, end);
 		}
 	}
 
 	/**
 	 * 変換候補がキャレットの近くに出るように要素を動かす。
 	 *
-	 * @param {EditTarget["caret"]} caret 描画面の座標でのキャレットの矩形
+	 * @param {number} x キャレットの左端
+	 * @param {number} y キャレットの上端
+	 * @param {number} width 幅
+	 * @param {number} height 高さ
 	 */
-	place({ x, y, width, height }) {
+	place(x, y, width, height) {
 		const { style } = this.element;
 		style.left = `${x}px`;
 		style.top = `${y}px`;

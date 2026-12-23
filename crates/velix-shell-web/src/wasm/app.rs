@@ -1,0 +1,169 @@
+//! Engine と描画、ブラウザの入力欄をまとめて持つ。
+
+use velix_engine::Engine;
+use velix_platform::{Event, Renderer, ScriptError, TextInput, TextInputKind, Viewport};
+use velix_protocol::{EngineMessage, ServerMessage};
+
+use super::ffi;
+use super::js::BrowserJs;
+use super::platform::BrowserPlatform;
+use super::renderer::{CanvasRenderer, FontTable};
+use crate::edit::{EditState, EditStep, plan_edit};
+use crate::text::BrowserText;
+
+/// ページごとに1つだけ動くアプリ。
+pub struct App {
+	engine: Engine<BrowserPlatform, BrowserJs, BrowserText<FontTable>>,
+	renderer: CanvasRenderer,
+	token: String,
+}
+
+/// Engine の処理が終わった後に、ブラウザの入力欄へ反映する内容。
+///
+/// 要素のフォーカスを変えると、ブラウザのイベントが同期で届いて [`App`] を使う。
+/// そのため [`App`] の借用を終えてから [`apply`](Self::apply) を呼ぶ。
+pub enum TextInputUpdate {
+	Start { text: String, numbers: [f32; 8] },
+	Stop,
+}
+
+impl App {
+	/// Engine を作る。`token` は開発サーバーに名乗るときに使う。
+	pub fn new(token: String, viewport: Viewport) -> Result<Self, ScriptError> {
+		let fonts = FontTable::default();
+		let text = BrowserText::new(fonts.clone());
+		let engine = Engine::new(BrowserPlatform::default(), BrowserJs, text, viewport)?;
+		let mut app = Self {
+			engine,
+			renderer: CanvasRenderer::new(fonts),
+			token,
+		};
+		app.resize(viewport);
+		Ok(app)
+	}
+
+	/// 開発サーバーに接続したので名乗る。応答として全件が届く。
+	pub fn connected(&mut self) {
+		ffi::send(&EngineMessage::hello(self.token.clone(), "web").to_json());
+	}
+
+	/// 開発サーバーからのメッセージを処理する。
+	pub fn receive(&mut self, text: &str) {
+		match ServerMessage::from_json(text) {
+			Ok(ServerMessage::Update(update)) => self.engine.apply_update(update),
+			Err(error) => ffi::log(3, &format!("開発サーバーの応答を読めません: {error}")),
+		}
+	}
+
+	/// 入力や状態の変化を渡す。Engine かアプリが処理したら true を返す。
+	pub fn handle(&mut self, event: Event) -> bool {
+		self.engine.handle(event)
+	}
+
+	/// 描画面の大きさなどを変え、消えた中身をその場で描き直す。
+	pub fn set_viewport(&mut self, viewport: Viewport) {
+		self.resize(viewport);
+		self.engine.handle(Event::Viewport(viewport));
+		self.draw();
+	}
+
+	/// 描画面を物理ピクセルの大きさに合わせる。
+	fn resize(&mut self, viewport: Viewport) {
+		let pixels = |length: f32| (length * viewport.scale).round().max(1.0) as u32;
+		self.renderer
+			.resize(pixels(viewport.width), pixels(viewport.height));
+	}
+
+	/// 今の画面を描く。
+	pub fn draw(&mut self) {
+		let scene = self.engine.frame();
+		if let Err(error) = self.renderer.render(scene) {
+			ffi::log(3, &error.to_string());
+		}
+	}
+
+	/// ブラウザの入力欄で行われた編集を反映する。
+	pub fn edit(&mut self, next: &EditState) {
+		let Some(current) = self.edit_state() else {
+			return;
+		};
+		for step in plan_edit(&current, next) {
+			match step {
+				EditStep::FinishComposing => self.engine.finish_composing(),
+				EditStep::Replace(range, text) => self.engine.replace_text(Some(range), &text),
+				EditStep::Select(range) => self.engine.set_selection(range),
+				EditStep::Compose(text, selection) => self.engine.set_composing(&text, selection),
+			}
+		}
+		// アプリが値を書き換えたときだけ、ブラウザ側を直す。
+		// キャレットの移動に合わせて、変換候補の位置も動かす。
+		self.engine.platform_mut().is_text_input_stale = true;
+	}
+
+	/// 入力欄がフォーカスを失ったので、変換中の文字を確定する。
+	pub fn finish_edit(&mut self) {
+		self.engine.finish_composing();
+	}
+
+	/// 編集中の状態を読む。
+	fn edit_state(&self) -> Option<EditState> {
+		let state = self.engine.text_input_state()?;
+		Some(EditState {
+			text: state.text,
+			selection: state.selection,
+			composing: state.composing,
+		})
+	}
+
+	/// ブラウザの入力欄に反映する内容があれば取り出す。
+	///
+	/// `force` は、編集中なのにブラウザ側だけがフォーカスを失った場合に、もう一度始めさせる。
+	pub fn take_text_input_update(&mut self, force: bool) -> Option<TextInputUpdate> {
+		let state = self.edit_state();
+		let platform = self.engine.platform_mut();
+		let is_stale = std::mem::take(&mut platform.is_text_input_stale);
+		if !is_stale && !(force && platform.text_input.is_some()) {
+			return None;
+		}
+		let Some((input, state)) = platform.text_input.zip(state) else {
+			return Some(TextInputUpdate::Stop);
+		};
+		Some(TextInputUpdate::Start {
+			numbers: describe_input(&input, &state),
+			text: state.text,
+		})
+	}
+}
+
+impl TextInputUpdate {
+	/// ブラウザの入力欄を変える。
+	pub fn apply(self) {
+		match self {
+			Self::Start { text, numbers } => ffi::text_input_start(&text, &numbers),
+			Self::Stop => ffi::text_input_stop(),
+		}
+	}
+}
+
+/// 入力欄の状態を数値の並びにする。
+fn describe_input(input: &TextInput, state: &EditState) -> [f32; 8] {
+	let kind = match input.kind {
+		TextInputKind::Text => 0.0,
+		TextInputKind::Number => 1.0,
+		TextInputKind::Email => 2.0,
+		TextInputKind::Url => 3.0,
+		TextInputKind::Phone => 4.0,
+		TextInputKind::Search => 5.0,
+	};
+	let caret = input.caret;
+	[
+		state.selection.start as f32,
+		state.selection.end as f32,
+		caret.x,
+		caret.y,
+		caret.width,
+		caret.height,
+		kind,
+		f32::from(u8::from(input.secure)),
+	]
+}

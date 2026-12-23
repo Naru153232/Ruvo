@@ -17,7 +17,7 @@ const IME_KEY_CODE = 229;
 /**
  * 修飾キーを 1 つの数にまとめる。
  *
- * @param {KeyboardEvent} event 元のイベント
+ * @param {KeyboardEvent | MouseEvent} event 元のイベント
  * @returns {number} 押されている修飾キーのビット和
  */
 export function modifierBits(event) {

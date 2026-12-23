@@ -7,11 +7,15 @@
  * - 長押しで出るブラウザのメニューの抑止
  */
 
+import { modifierBits } from "./keyboard-input.js";
+
 export const POINTER_DOWN = 0;
 export const POINTER_MOVE = 1;
 export const POINTER_UP = 2;
 export const POINTER_CANCEL = 3;
+export const POINTER_LEAVE = 4;
 
+/** 押した指やボタンが離れるまでを区別する種類。src/wasm/exports.rs と一致させること。 */
 const KINDS = { mouse: 0, touch: 1, pen: 2 };
 const LINE_HEIGHT = 16;
 
@@ -23,6 +27,7 @@ const LINE_HEIGHT = 16;
  * @property {number} x 横位置
  * @property {number} y 縦位置
  * @property {number} button 変化したボタン。なければ -1
+ * @property {number} modifiers 押されている修飾キー
  */
 
 /**
@@ -81,12 +86,19 @@ export function watchPointer(canvas, handlers) {
 		}
 		const kind = KINDS[/** @type {keyof typeof KINDS} */ (event.pointerType)] ?? KINDS.mouse;
 		const { pointerId: id, button } = event;
-		handlers.onPointer({ phase, id, kind, button, ...locate(event) });
+		const modifiers = modifierBits(event);
+		handlers.onPointer({ phase, id, kind, button, modifiers, ...locate(event) });
 	};
 	canvas.addEventListener("pointerdown", forward(POINTER_DOWN));
 	canvas.addEventListener("pointermove", forward(POINTER_MOVE));
 	canvas.addEventListener("pointerup", forward(POINTER_UP));
 	canvas.addEventListener("pointercancel", forward(POINTER_CANCEL));
+	canvas.addEventListener("pointerleave", (event) => {
+		// 指は離すたびに leave も届く。Engine の leave はマウスのためのもの。
+		if (event.pointerType === "mouse") {
+			forward(POINTER_LEAVE)(event);
+		}
+	});
 	// フォーカスは Engine が決める。既定の動作は文字入力用の要素からフォーカスを奪う。
 	canvas.addEventListener("mousedown", (event) => event.preventDefault());
 	canvas.addEventListener("contextmenu", (event) => {
