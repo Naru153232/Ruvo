@@ -290,6 +290,12 @@ extern "C" fn velix_pointer(
 	});
 }
 
+/// 最後の右クリックで、アプリがメニューを開いていれば1を返す。
+#[unsafe(no_mangle)]
+extern "C" fn velix_menu_used() -> u32 {
+	with_app(false, |app| app.context_menu_used()).into()
+}
+
 /// ホイールが動いた。
 #[unsafe(no_mangle)]
 extern "C" fn velix_wheel(x: f32, y: f32, delta_x: f32, delta_y: f32) {

@@ -6,7 +6,7 @@
 
 | Phase | 判定 | 動作と確認方法 | 次に残る条件 |
 |---|---|---|---|
-| 0 設計 | 初期条件を確認 | [構成](architecture.md)、[所有権と技術選定](decisions/README.md)、[開発規約](../AGENTS.md)、[書式](../CODING_STYLE.md)、環境の検査 | 他の OS でのツールと描画の差の記録 |
+| 0 設計 | 初期条件を確認 | [構成](architecture.md)、[所有権と技術選定](decisions/README.md)、[開発規約](../AGENTS.md)、[書式](coding-style.md)、環境の検査 | 他の OS でのツールと描画の差の記録 |
 | 1 Hello Velix | macOS で確認 | [Hello](../examples/hello/src/App.tsx) の TSX を変換し、Rust の命令から日本語、View、Text、背景を AppKit ウインドウに表示。拡大・復元と終了を確認 | フォントや画面倍率が異なるマシンでの比較 |
 | 2 操作 | macOS で確認 | [カウンター](../examples/counter/src/App.tsx) で加算、減算、リセット、当たり判定と再描画。自動テストで生成、破棄、購読解除を確認 | 長時間の実機試験、メモリ診断の拡充 |
 | 3 CSS | 初期項目を確認 | [エンジン](../crates/velix-engine) が色、文字、余白、gap、Flexbox、角丸、CSS 変数と className を扱う。構文エラーと優先順位を検査 | [未対応のプロパティと値](css-compatibility.md) |
@@ -27,8 +27,8 @@
 
 - [実行手順、テスト、実機と仮想環境の区別](verification.md)
 - [各環境の対応範囲と配布形式](platform-support.md)
-- [実測した時間、メモリ、容量、再現手順](../BENCHMARKS.md)
-- [研究目標と残る計測](../PERFORMANCE.md)
+- [実測した時間、メモリ、容量、再現手順](benchmarks.md)
+- [研究目標と残る計測](performance.md)
 
 性能は複数の段階を統合した版を対象にしました。各段階だけを切り出した値はありません。最初の目標を満たしても、将来の全機能やすべての OS での性能を保証するものではありません。
 

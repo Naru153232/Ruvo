@@ -59,4 +59,4 @@ node --experimental-strip-types scripts/dependencies.ts --check
 cargo tree --locked -e normal -p velix-shell-macos --no-default-features --features packaged
 ```
 
-追加・更新時は差分を確認し、対象ごとの利用機能と再配布するファイルを確認します。OS の SDK、ビルドツールやアプリが個別に読み込む素材は一覧に含まれません。個々のライブラリの独立した寄与はリンク時の最適化や共有部分の影響があるため未測定です。[実測値](BENCHMARKS.md) は成果物やプロセス単位です。
+追加・更新時は差分を確認し、対象ごとの利用機能と再配布するファイルを確認します。OS の SDK、ビルドツールやアプリが個別に読み込む素材は一覧に含まれません。個々のライブラリの独立した寄与はリンク時の最適化や共有部分の影響があるため未測定です。[実測値](docs/benchmarks.md) は成果物やプロセス単位です。
