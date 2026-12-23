@@ -110,10 +110,11 @@ pub fn build_items(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>) {
 	(items, runs)
 }
 
-/// 段落の一部になるかを返す。
+/// 段落の一部になるかを返す。表示しない要素は段落を分けないので、中を調べない。
 fn is_inline(tree: &Tree, parent: &Node, node: &Node) -> bool {
 	match node.content {
 		Content::Text(_) => true,
+		Content::Element(_) if node.style.layout.display == Display::None => true,
 		Content::Element(_) => {
 			parent.tag() == "text"
 				&& node.tag() == "text"
