@@ -290,6 +290,8 @@ fn style_update(css: &str) -> Vec<velix_protocol::Style> {
 }
 
 /// 検出の仕組みそのものを確かめる。わざと値をためるアプリは失敗しなければならない。
+/// ためる値は QuickJS 側にあり、増加は RSS でしか分からないので、`/proc` のある Linux だけで試す。
+#[cfg(target_os = "linux")]
 #[test]
 #[ignore = "長時間試験"]
 #[should_panic(expected = "増えました")]
