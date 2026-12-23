@@ -45,6 +45,16 @@ velix dev headless
 
 `dev` は最初に接続する端末へ全件を送り、保存後は変更分を共有します。複数の画面は独立した状態を持ちます。アプリの `console` と例外は[端末の名前を付けて表示](dev-update-flow.md#ログと例外)します。Ctrl+C で開発サーバーを止めます。ブラウザと仮想端末本体は自動終了しません。
 
+## JSON 出力
+
+`check`、`lint`、`test`、`build` に `--json` を付けると、標準出力に 1 つの JSON を書きます。途中経過、警告、ホストの出力、型エラーの原文は標準エラーに出ます。終了コードは指定しない場合と同じです。CSS の警告は `diagnostics` に含みません。引数の誤りは JSON にせず、終了コード 2 になります。
+
+```json
+{"ok":false,"command":"check","error":"…","diagnostics":[{"file":"src/App.tsx","line":12,"column":5,"code":"VELIX-TS-2322","message":"TS2322 …"}]}
+```
+
+ソースに原因がない失敗では `diagnostics` が空になり、`error` に理由が入ります。成功時は `ok` が true で、`build` は `platform`、`path`、`bytes`、`test` は `presses`、`expects`、`snapshot` を加えます。
+
 ## 開発環境の診断
 
 `velix doctor` は macOS、iOS、Android、Web をまとめて調べ、足りない項目には必要な理由と対処を表示します。macOS 以外では Apple の対象を「この OS では使えません」と示します。引数なしの場合、終了コードが 1 になるのは、共通の項目か標準の起動先（Mac は macOS、ほかは Web）が足りないときだけです。`velix doctor android` のように対象を指定すると、その対象の不足で 1 になります。ブラウザは任意の項目で、終了コードには影響しません。
