@@ -18,6 +18,7 @@ use crate::layout::layout;
 use crate::paint::{Painter, paint};
 use crate::restyle::Restyler;
 use crate::script::{self, Scripts};
+use crate::selection::selected_ranges;
 use crate::tree::Tree;
 
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
@@ -684,6 +685,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			text: &mut self.text,
 			viewport: &self.viewport,
 			caret_visible: self.input.caret_visible(now),
+			selected: selected_ranges(&self.tree),
 			commands: Vec::new(),
 		});
 		self.dirty = false;
@@ -756,6 +758,14 @@ fn viewport_payload(viewport: &Viewport) -> Value {
 		"reducedMotion": viewport.reduced_motion,
 		"fontScale": TextScale::new(viewport.font_scale).factor(),
 		"highContrast": viewport.high_contrast,
+		"fold": viewport.fold.map(|fold| json!({
+			"x": fold.bounds.x,
+			"y": fold.bounds.y,
+			"width": fold.bounds.width,
+			"height": fold.bounds.height,
+			"posture": if fold.half_opened { "half-opened" } else { "flat" },
+			"separating": fold.separating,
+		})),
 		"colorScheme": if viewport.color_scheme == velix_platform::ColorScheme::Dark { "dark" } else { "light" },
 	})
 }

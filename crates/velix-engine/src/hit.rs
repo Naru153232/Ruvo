@@ -4,11 +4,29 @@ use velix_platform::{NodeId, Point, Rect, Viewport};
 
 use crate::css::style::{Display, Overflow, Position};
 use crate::paint::{fixed_nodes, fixed_origin, paint_order};
+use crate::selection::TextPoint;
 use crate::text::Run;
 use crate::tree::Tree;
 
+/// 点の下にあるもの。
+pub struct Hit {
+	pub id: NodeId,
+	/// 文字の上なら、最も近い文字の境界。
+	pub text: Option<TextPoint>,
+}
+
 /// 一番手前にある要素を返す。`point` は画面の左上からの位置。
 pub fn hit(tree: &Tree, point: Point) -> Option<NodeId> {
+	hit_front(tree, point).map(|hit| hit.id)
+}
+
+/// 一番手前にある文字の位置を返す。文字の上でなければ `None`。
+pub fn hit_text(tree: &Tree, point: Point) -> Option<TextPoint> {
+	hit_front(tree, point)?.text
+}
+
+/// 一番手前にある要素と、その文字の位置を返す。
+pub fn hit_front(tree: &Tree, point: Point) -> Option<Hit> {
 	let fixed = fixed_nodes(tree);
 	let front = fixed.iter().rev().find_map(|id| {
 		let at = fixed_origin(tree, *id);
@@ -28,7 +46,7 @@ fn shift(point: Point, x: f32, y: f32) -> Point {
 }
 
 /// 要素と子孫から探す。`point` は、変形する前の枠の左上からの位置。
-fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<NodeId> {
+fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<Hit> {
 	let node = &tree.nodes[&id];
 	let style = &node.style;
 	let rect = node.layout.rect;
@@ -69,21 +87,34 @@ fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<NodeId> {
 
 		text.is_some_and(|text| !text.no_pointer && !text.hidden)
 	};
-	let mut runs = node.layout.runs.iter();
-	let text = runs.find_map(|run| hit_run(run, inner)).filter(accepts);
+	let mut runs = node.layout.runs.iter().enumerate();
+	let text = runs.find_map(|(index, run)| {
+		let (source, offset) = hit_run(run, inner)?;
+		let point = TextPoint {
+			run: (id, index),
+			offset,
+		};
 
-	text.or_else(|| Some(id).filter(|id| inside && accepts(id)))
+		Some(Hit {
+			id: source,
+			text: Some(point),
+		})
+	});
+	let own = || (inside && accepts(&id)).then_some(Hit { id, text: None });
+
+	text.filter(|hit| accepts(&hit.id)).or_else(own)
 }
 
-/// 段落の中の、点の下にある文字列の要素を返す。
-fn hit_run(run: &Run, point: Point) -> Option<NodeId> {
+/// 段落の中の、点の下にある文字列の要素と、文字の位置を返す。
+fn hit_run(run: &Run, point: Point) -> Option<(NodeId, usize)> {
 	if !run.rect.contains(point) {
 		return None;
 	}
 
 	let layout = run.shown.as_ref()?;
+	let offset = layout.offset_at(shift(point, run.rect.x, run.rect.y));
 
-	run.source_at(layout.offset_at(shift(point, run.rect.x, run.rect.y)))
+	run.source_at(offset).map(|source| (source, offset))
 }
 
 /// 画面の左上から見た、枠の左上の位置を返す。変形は考えない。

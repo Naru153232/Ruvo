@@ -38,6 +38,7 @@ export default function App(): JSX.Element {
 | `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
 | `Row` / `Column` | 子を横、縦に並べる |
 | `ScrollView` | 収まらない中身をスクロールする。`horizontal` で横向き。大きさは親か CSS で決める |
+| `VirtualList` | 長い一覧の見えている行だけを作る。`items`、行の高さ `itemHeight`(px、全行同じ)、`renderItem` を渡す。`height` か CSS で大きさを決める。行には `gap` を使わず、画面外へ出た行の中の状態は残らない |
 | `SafeAreaView` | 切り欠き、システムバー、キーボードを自動で避ける。[使い方](../use/safe-area-view.md) |
 | `Container` | 中身の幅を 960px までにして中央に置く。`max-width` で変えられる |
 | `Spacer` | 並びの残りの空間を埋める |
@@ -49,6 +50,7 @@ export default function App(): JSX.Element {
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
+| `Canvas` | 図形、文字、画像を座標で置く。[使い方](../use/canvas.md) |
 | `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |
 | `Stack` | 子を同じ場所に重ねる。[使い方](../use/layout.md) |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
@@ -67,7 +69,7 @@ export default function App(): JSX.Element {
 | `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる。`computed` だけを読む場合、計算の結果が同じ（`Object.is`）なら再実行しない |
 | `useState(initial)` | コンポーネント内で値と更新関数を返す。更新関数には次の値か、直前の値から計算する関数を渡す |
 | `useEffect(work, deps)` | 描画後に実行する。依存の変更時や破棄時の後処理は work から返す |
-| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さ・文字サイズの倍率 `fontScale`・高コントラスト `highContrast` を参照する。後者は変化を購読する |
+| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さ・文字サイズの倍率 `fontScale`・高コントラスト `highContrast`・[折り目 `fold`](../use/fold.md) を参照する。後者は変化を購読する |
 | `onAppEvent(type, listener)` | アプリのイベントを購読し、解除する関数を返す |
 | `render(child)` | ルートを直接表示する低水準の入口。通常は default export だけでよい |
 
@@ -132,6 +134,7 @@ function play(): void {
 - ポインターの開始・移動・終了・中断、フォーカス、キー、スクロールを受け取れます。コールバックの型は [jsx-runtime.ts](../../packages/velix/src/jsx-runtime.ts) にあります。
 - 同時に触れた指は `pointerId` で区別します。開始時に番号を記録し、`onPointerUp` と `onPointerCancel` の両方でその番号を外します。スクロールへの切り替え、ウィンドウのフォーカス喪失やアプリの中断で取り消しが届きます。指を離すと同じ番号が再利用される場合があります。
 - イベントは対象から親に伝わります。`stopPropagation()` で親への伝播を止め、`preventDefault()` でエンジンの既定の動作を抑制します。
+- 表示した文字は選択してコピーできます。止め方は[文字の選択](../use/text-selection.md)にあります。
 - キーイベントは、画面内で伝播が止まらず既定の動作も抑制されなかったときに、アプリの購読先に届きます。処理する購読先は `preventDefault()` でキーを消費できます。
 - アプリのイベント名は `pause`、`resume`、`viewport`、`memorywarning`、`keydown`、`keyup` です。どの通知が届くかはホストと OS に依存します。
 

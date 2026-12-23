@@ -6,6 +6,7 @@
 
 mod assets;
 mod camera;
+mod canvas;
 pub mod css;
 mod device;
 mod edit;
@@ -23,6 +24,7 @@ mod paint;
 mod restyle;
 mod screen;
 mod script;
+mod selection;
 mod semantics;
 mod service;
 mod sourcemap;
@@ -33,4 +35,5 @@ mod tree;
 
 pub use edit::{EditCommand, Motion, TextInputState};
 pub use engine::Engine;
+pub use selection::SelectionEnd;
 pub use semantics::encode_semantics;

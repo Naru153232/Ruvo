@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 36 件
+## Rust の直接依存 39 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -29,6 +29,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | objc2-core-haptics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-core-location | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-foundation | 0.3.2 | MIT | 7 |
+| objc2-image-io | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 11 |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 12 |
 | objc2-ui-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 19 |
 | objc2-user-notifications | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
@@ -49,7 +50,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | 0 |
 | vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 53 |
 
-## Rust の間接依存 301 件
+## Rust の間接依存 300 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|

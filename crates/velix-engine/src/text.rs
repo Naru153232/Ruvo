@@ -65,6 +65,15 @@ impl Run {
 		}
 	}
 
+	/// 段落の文字をつなげて返す。
+	pub fn text(&self) -> String {
+		self.paragraph
+			.spans
+			.iter()
+			.map(|span| span.text.as_str())
+			.collect()
+	}
+
 	/// 段落の中の位置にある文字列の、元の要素を返す。
 	pub fn source_at(&self, offset: usize) -> Option<NodeId> {
 		let found = self.sources.iter().find(|(_, end)| offset < *end);

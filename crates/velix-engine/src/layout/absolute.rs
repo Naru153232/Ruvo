@@ -157,6 +157,19 @@ impl Layouter<'_> {
 			Align::Center if flex => 0.5,
 			_ => 0.0,
 		};
+		if own.display == crate::css::style::Display::Grid {
+			let part = |align: Align| match align {
+				Align::End => 1.0,
+				Align::Center => 0.5,
+				_ => 0.0,
+			};
+			let x = part(style.justify_self.unwrap_or(own.justify_items));
+			let y = part(style.align_self.unwrap_or(own.align_items));
+			return Point {
+				x: start[0] + (end[0] - start[0]) * x,
+				y: start[1] + (end[1] - start[1]) * y,
+			};
+		}
 		let [x, y] = if own.is_row() {
 			[main, cross]
 		} else {

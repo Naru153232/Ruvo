@@ -64,6 +64,7 @@ fn show(source: &str, data: &[u8]) -> ([u8; 4], Vec<String>) {
 		reduced_motion: false,
 		font_scale: 1.0,
 		high_contrast: false,
+		fold: None,
 	};
 	let os = Rc::new(FakeOs::default());
 	let mut host = Host::new(os.clone(), None, &metrics, "ja-JP", || {}).unwrap();
