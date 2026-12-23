@@ -24,6 +24,7 @@ class Entry {
 	/** 途中で失敗したときは元の内容を保つ。 */
 	async createWritable() {
 		let staged = new Uint8Array();
+
 		return {
 			/** 完了通知の直前でキャンセルやエラーを差し込めるようにする。 */
 			write: async (text: string) => {
@@ -47,7 +48,11 @@ class Directory {
 	/** ディレクトリの分離と、パスの文字が出現しないことを確認する。 */
 	async getDirectoryHandle(name: string): Promise<Directory> {
 		assert.match(name, /^(?:velix-[0-9a-f]{1,120}|files-v1)$/);
-		if (!this.children.has(name)) this.children.set(name, new Directory());
+
+		if (!this.children.has(name)) {
+			this.children.set(name, new Directory());
+		}
+
 		return this.children.get(name)!;
 	}
 
@@ -55,9 +60,17 @@ class Directory {
 	async getFileHandle(name: string, options?: { create: boolean }): Promise<Entry> {
 		assert.match(name, /^(?:[0-9a-f]{2}){1,96}\.txt$/);
 		const old = this.entriesByName.get(name);
-		if (old) return old;
-		if (!options?.create) throw new DOMException("", "NotFoundError");
+
+		if (old) {
+			return old;
+		}
+
+		if (!options?.create) {
+			throw new DOMException("", "NotFoundError");
+		}
+
 		const entry = new Entry();
+
 		this.entriesByName.set(name, entry);
 		this.onCreate?.(entry);
 		return entry;
@@ -76,6 +89,7 @@ class Directory {
 	/** 最初に作られたファイルの保存先を取得する。 */
 	leaf(): Directory {
 		const first = this.children.values().next().value;
+
 		return first ? first.leaf() : this;
 	}
 }
@@ -83,10 +97,14 @@ class Directory {
 /** テスト終了時にグローバルの元の値と属性を復元する。 */
 function expose(t: TestContext, key: string, value: unknown): void {
 	const original = Object.getOwnPropertyDescriptor(globalThis, key);
+
 	Object.defineProperty(globalThis, key, { configurable: true, value });
 	t.after(() => {
-		if (original) Object.defineProperty(globalThis, key, original);
-		else Reflect.deleteProperty(globalThis, key);
+		if (original) {
+			Object.defineProperty(globalThis, key, original);
+		} else {
+			Reflect.deleteProperty(globalThis, key);
+		}
 	});
 }
 
@@ -104,10 +122,12 @@ function browser(t: TestContext) {
 				options.signal.throwIfAborted();
 				return run();
 			});
+
 			last = result.then(() => {}, () => {});
 			return result;
 		},
 	};
+
 	expose(t, "location", location);
 	expose(t, "FileSystemFileHandle", Entry);
 	expose(t, "navigator", { storage: store, locks });
@@ -117,9 +137,11 @@ function browser(t: TestContext) {
 
 test("Web は同名の競合を直列化し、開発用と配布先の領域を分離する", async (t) => {
 	const { location } = browser(t);
+
 	assert.ok(files.isAvailable());
 	const key = "窓🪟";
 	const text = "\uFEFFメモ\r\n\0";
+
 	await Promise.all([
 		files.writeText(key, text),
 		assert.rejects(files.writeText(key, "二つ目"), { code: "exists" }),
@@ -142,8 +164,10 @@ test("Web は同名の競合を直列化し、開発用と配布先の領域を�
 
 test("新規作成中の容量超過で空ファイルを残さず、差し替えの中止で前の内容を保つ", async (t) => {
 	const { root } = browser(t);
+
 	await files.list();
 	const folder = root.leaf();
+
 	folder.onCreate = (entry) => {
 		entry.beforeClose = () => { throw new DOMException("", "QuotaExceededError"); };
 	};
@@ -152,8 +176,10 @@ test("新規作成中の容量超過で空ファイルを残さず、差し替�
 	folder.onCreate = undefined;
 	await files.writeText("a", "旧");
 	const old = folder.entriesByName.get("61.txt")!;
+
 	old.beforeClose = () => action.cancel();
 	const action = files.writeText("a", "新", { overwrite: true });
+
 	await assert.rejects(action, { code: "cancelled" });
 	assert.equal(await files.readText("a"), "旧");
 	old.bytes = new Uint8Array([255]);
@@ -164,6 +190,7 @@ test("新規作成中の容量超過で空ファイルを残さず、差し替�
 
 test("Web の拒否や利用不能を未登録として扱わない", async (t) => {
 	const { store } = browser(t);
+
 	store.getDirectory = async () => { throw new DOMException("", "NotAllowedError"); };
 	await assert.rejects(files.readText("a"), { code: "denied" });
 	expose(t, "isSecureContext", false);
