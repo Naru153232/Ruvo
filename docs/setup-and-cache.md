@@ -22,6 +22,10 @@ Rust Engine
 - `VELIX_HOME` の既定は `~/.velix` です。環境変数で変えられます。
 - プラットフォームごとに別のディレクトリに保存します。
 
+## 事前ビルドの対象
+
+仕様書 21.1 章では、次を事前ビルドして再利用します。Rust Core、Renderer、Layout Engine、Style Engine、JavaScript Runtime、Native Bindings、Platform Host です。
+
 ## キーの決め方
 
 キーは次の値のハッシュです。
@@ -30,9 +34,29 @@ Rust Engine
 - `Cargo.lock`
 - rustc のバージョン
 - target
-- profile（debug、release など）
+- profile
+- 機能構成（Cargo features）
+- SDK のバージョンと ABI の互換性
+
+仕様書 21.3 章では、これに加えて、ファイル内容、依存関係、コンパイラのバージョン、設定ファイルを考慮するよう求めています。古いキャッシュで誤動作しないようにします。
 
 これらのどれかが変わると、別のキーになり、キャッシュを作り直します。
+
+## ビルドプロファイル
+
+仕様書 21.5 章のプロファイルは次の 5 つです。
+
+- `development`
+- `debug`
+- `release`
+- `release-size`
+- `release-speed`
+
+開発時は起動と変更の反映を優先します。本番では、型チェックと最適化を終えてから成果物を作ります。
+
+## キャッシュの上限と破損時の扱い（予定）
+
+キャッシュ容量の上限、削除の条件、破損時の再構築の方法を決めます。未決定です。
 
 ## 成果物
 

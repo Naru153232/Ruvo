@@ -8,6 +8,18 @@ Velix Compiler は、TypeScript、TSX、CSS を Engine が読める形に変換�
 
 Compiler は `crates/velix-compiler` に置きます。v0 の `velix-transform` から名前を変えました。
 
+## 仕様書での担当範囲
+
+仕様書 20 章では、Compiler が次を担当します。
+
+- TypeScript の解析、TSX の変換、CSS の解析と最適化
+- モジュール解決、依存関係の解析
+- 静的 UI と動的 UI の特定、使用機能の特定
+- 未使用コードの削除、アセットの最適化
+- コードの生成、ソースマップの生成
+
+使っていない機能（たとえばカメラ）は、リリースアプリに含めないようにします。Rust 側も Cargo features を使います。
+
 ## 公開 API（予定）
 
 ```text

@@ -10,6 +10,14 @@ Velix は、TypeScript、TSX、CSS で書いたアプリを、複数の OS と W
 - 将来的には watchOS、Wear OS、tvOS、Android TV、visionOS、車載ディスプレイ、組み込みデバイスにも広げる予定です。
 - 描画、レイアウト、状態管理などは共通の Rust Engine が担い、OS ごとの違いは Platform Abstraction の裏に隠します。
 
+## 目指す姿
+
+仕様書の標語は「Write once. Run everywhere. Stay lightweight.」です。仕様書の設計思想は、Simple、Fast、Safe、Lightweight、Consistent、Maintainable、Flexible、Accessible、Native、Universal の 10 項目です。
+
+性能は、Rust を使ったことだけでは良いとは判断しません。メモリ、CPU、起動時間、ビルド時間などを実測して評価します。
+
+正本の仕様書は [initial-specification.md](initial-specification.md) です。このドキュメントは、その仕様書を機能ごとに分けて説明したものです。
+
 ## 層の構成
 
 ```
