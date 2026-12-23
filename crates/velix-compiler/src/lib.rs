@@ -77,8 +77,6 @@ impl Compiler {
 		let before = self.sent.take().unwrap_or_default();
 		let old_modules: HashMap<&str, &Module> =
 			before.modules.iter().map(|m| (m.id.as_str(), m)).collect();
-		let old_styles: HashMap<&str, &Style> =
-			before.styles.iter().map(|s| (s.id.as_str(), s)).collect();
 		let alive: HashSet<&str> = (state.modules.iter().map(|m| m.id.as_str()))
 			.chain(state.styles.iter().map(|s| s.id.as_str()))
 			.collect();
@@ -96,10 +94,7 @@ impl Compiler {
 				})
 				.cloned()
 				.collect(),
-			styles: (state.styles.iter())
-				.filter(|s| old_styles.get(s.id.as_str()) != Some(s))
-				.cloned()
-				.collect(),
+			styles: changed_styles(&before.styles, &state.styles),
 			removed: (before.modules.iter().map(|m| &m.id))
 				.chain(before.styles.iter().map(|s| &s.id))
 				.filter(|id| !alive.contains(id.as_str()) && gone.insert(id.as_str()))
@@ -264,6 +259,19 @@ impl Walk {
 			});
 		}
 		self.state.styles.push(Style { id, css: sheet.css });
+	}
+}
+
+/// Engine は空でない styles を全体とみなして置き換える。そのため、外れた分を除いて
+/// 内容か順序が変われば全件を返し、変わらなければ空にする。
+fn changed_styles(before: &[Style], now: &[Style]) -> Vec<Style> {
+	let kept = before
+		.iter()
+		.filter(|old| now.iter().any(|style| style.id == old.id));
+	if kept.eq(now.iter()) {
+		Vec::new()
+	} else {
+		now.to_vec()
 	}
 }
 

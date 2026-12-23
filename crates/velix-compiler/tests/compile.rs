@@ -539,7 +539,7 @@ fn css_modules_scope_class_names() {
 	write(&dir, "A.module.css", &css.replace("red", "blue"));
 	let u = t.apply_changes(&[PathBuf::from("A.module.css")]).unwrap();
 	assert!(u.modules.is_empty(), "{:?}", module_ids(&u));
-	assert_eq!(u.styles.len(), 1);
+	assert_eq!(u.styles.len(), 2);
 	// クラスが増えれば対応表も送る。
 	write(&dir, "A.module.css", ".title {}\n.added {}\n");
 	let u = t.apply_changes(&[PathBuf::from("A.module.css")]).unwrap();
@@ -564,4 +564,33 @@ fn named_imports_from_css_modules_are_rejected() {
 		.build_all()
 		.unwrap_err();
 	assert!(err.0[0].message.contains("default"), "{err}");
+}
+
+/// update の styles は空か、現在の全スタイルを順番どおりに並べたもの。
+#[test]
+fn styles_are_sent_as_the_whole_ordered_list() {
+	let dir = project(&[
+		("main.ts", "import \"./a.css\";\nimport \"./b.css\";\n"),
+		("a.css", ".x { color: red; }\n"),
+		("b.css", ".x { color: blue; }\n"),
+	]);
+	let mut t = Compiler::new(dir.path(), "main.ts");
+	t.build_all().unwrap();
+	let ids = |u: &UpdateSet| u.styles.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+	let mut change = |path: &str, body: &str| {
+		write(&dir, path, body);
+		t.apply_changes(&[PathBuf::from(path)]).unwrap()
+	};
+	// 1 つの変更でも全部を送る。
+	assert_eq!(
+		ids(&change("b.css", ".x { color: green; }\n")),
+		["a.css", "b.css"]
+	);
+	// 順序だけの変更も届く。
+	let u = change("main.ts", "import \"./b.css\";\nimport \"./a.css\";\n");
+	assert_eq!(ids(&u), ["b.css", "a.css"]);
+	// 外すだけなら removed で足りる。
+	let u = change("main.ts", "import \"./a.css\";\n");
+	assert!(u.styles.is_empty(), "{:?}", ids(&u));
+	assert_eq!(u.removed, ["b.css"]);
 }
