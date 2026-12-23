@@ -15,7 +15,7 @@ use objc2_app_kit::{
 	NSWindowOcclusionState, NSWindowStyleMask,
 };
 use objc2_foundation::{
-	NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+	NSBundle, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
 };
 use velix_platform::{Event, Lifecycle};
 
@@ -32,6 +32,14 @@ pub struct Screen {
 	view: Retained<HostView>,
 }
 
+/// 利用者に見せるアプリの名前。同梱版では `velix.config.ts` の名前が Info.plist に入る。
+fn app_name() -> String {
+	NSBundle::mainBundle()
+		.objectForInfoDictionaryKey(&NSString::from_str("CFBundleDisplayName"))
+		.and_then(|name| name.downcast::<NSString>().ok())
+		.map_or_else(|| "Velix".to_owned(), |name| name.to_string())
+}
+
 define_class!(
 	/// アプリとウィンドウの代理。ウィンドウを所有する。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
@@ -46,7 +54,7 @@ define_class!(
 		/// 起動が終わったら、メニューとウィンドウを出す。
 		#[unsafe(method(applicationDidFinishLaunching:))]
 		fn did_finish_launching(&self, _notification: &NSNotification) {
-			menu::install(self.mtm());
+			menu::install(self.mtm(), &app_name());
 			self.open_window();
 		}
 
@@ -144,7 +152,7 @@ impl AppDelegate {
 		};
 		// SAFETY: 閉じたときの解放を止める。Retained が所有しており、二重に解放しないためである。
 		unsafe { window.setReleasedWhenClosed(false) };
-		window.setTitle(&NSString::from_str("Velix"));
+		window.setTitle(&NSString::from_str(&app_name()));
 		window.setContentMinSize(MIN_SIZE);
 		window.center();
 

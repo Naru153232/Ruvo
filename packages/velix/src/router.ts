@@ -46,7 +46,11 @@ function session(): Session {
 /** アプリ側の指定ミスは、画面を変更する前に伝える。 */
 function required(routes: Definition[], path: string): Match {
 	const target = match(routes, path);
-	if (!target) throw new RangeError("登録されていない画面か不正なパスです");
+
+	if (!target) {
+		throw new RangeError("登録されていない画面か不正なパスです");
+	}
+
 	return target;
 }
 
@@ -56,8 +60,13 @@ function move(action: Action, path: string, params?: Readonly<Record<string, str
 	const target = required(owner.routes, formatPath(path, params));
 	const before = owner.nav.value;
 	const next = navigate(before, action, target.path);
-	if (before === next) return;
+
+	if (before === next) {
+		return;
+	}
+
 	const mode = action === "select" ? "reset" : action === "replace" ? "replace" : "push";
+
 	owner.web?.write(next, mode);
 	owner.nav.value = next;
 }
@@ -66,11 +75,16 @@ function move(action: Action, path: string, params?: Readonly<Record<string, str
 function goBack(owner: Session, steps: number): boolean {
 	const before = owner.nav.value;
 	const next = back(before, steps);
-	if (before === next) return false;
+
+	if (before === next) {
+		return false;
+	}
+
 	if (!owner.web?.back(steps)) {
 		owner.web?.write(next, "reset");
 		owner.nav.value = next;
 	}
+
 	return true;
 }
 
@@ -116,7 +130,11 @@ export const router = {
 
 		const path = linkPath(url, active.value.prefixes);
 		const target = path && match(active.value.routes, path);
-		if (!target) return false;
+
+		if (!target) {
+			return false;
+		}
+
 		move("push", target.path);
 		return true;
 	},
@@ -131,7 +149,11 @@ export const router = {
 		}
 
 		const next = restore(value, active.value.routes, active.value.nav.value);
-		if (!next) return false;
+
+		if (!next) {
+			return false;
+		}
+
 		active.value.web?.write(next, "reset");
 		active.value.nav.value = next;
 		return true;
@@ -140,7 +162,10 @@ export const router = {
 
 /** OS の戻るキーとモーダルを閉じる Escape は、操作できたときだけ消費する。 */
 function handleKey(event: KeyEvent): void {
-	if (event.repeat) return;
+	if (event.repeat) {
+		return;
+	}
+
 	if ((event.key === "GoBack" && router.back()) || (event.key === "Escape" && router.dismiss())) {
 		event.preventDefault();
 	}
@@ -155,6 +180,7 @@ function screen(
 	const child = jsx(definition.component, {
 		path, pattern: definition.pattern, params, query, active: visible,
 	});
+
 	return jsx("view", {
 		className: item.modal ? "velix-screen velix-modal" : "velix-screen",
 		"aria-hidden": visible ? undefined : true,
@@ -178,6 +204,7 @@ function bind(owner: Session, history: boolean): () => void {
 
 	active.value = owner;
 	const unbindKey = onAppEvent("keydown", handleKey);
+
 	if (history) {
 		owner.web = connectHistory(
 			() => owner.routes,
@@ -185,6 +212,7 @@ function bind(owner: Session, history: boolean): () => void {
 			(nav) => { owner.nav.value = nav; },
 		);
 	}
+
 	return () => {
 		unbindKey();
 		owner.web?.close();
@@ -210,9 +238,11 @@ export function Router(props: RouterProps): VNode {
 		&& tab.stack.every((item) => match(routes, item.path)));
 	// 保存で宣言を取り除いたときだけ、使えなくなった履歴を解消する。
 	const current = valid ? present : first();
+
 	useEffect(() => {
 		owner.routes = routes;
 		owner.prefixes = props.linkPrefixes ?? [];
+
 		if (!valid) {
 			owner.web?.write(current, "reset");
 			nav.value = current;
@@ -225,8 +255,10 @@ export function Router(props: RouterProps): VNode {
 	const shown = top(current);
 	const children = current.tabs.flatMap((tab) => tab.stack.map((item) => {
 		const route = required(routes, item.path);
+
 		return screen(item, route, item === shown, tab.stack.length > 1, props.animation);
 	}));
+
 	return jsx("view", {
 		className: props.className ?? "velix-router",
 		style: { width: "100%", height: "100%" },
