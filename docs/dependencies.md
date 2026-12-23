@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 35 件
+## Rust の直接依存 36 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -39,6 +39,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | serde | 1.0.230 | MIT OR Apache-2.0 | 6 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | 10 |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 | 9 |
+| skrifa | 0.50.0 | MIT OR Apache-2.0 | 20 |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | 31 |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | 0 |
 | tungstenite | 0.30.0 | MIT OR Apache-2.0 | 39 |
@@ -46,7 +47,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | 0 |
 | vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 53 |
 
-## Rust の間接依存 302 件
+## Rust の間接依存 301 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -284,7 +285,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | simd_cesu8 | 1.2.1 | Apache-2.0 OR MIT | 1 |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | 0 |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 | 0 |
-| skrifa | 0.50.0 | MIT OR Apache-2.0 | 20 |
 | slab | 0.4.12 | MIT | 0 |
 | smallvec | 1.16.7 | MIT OR Apache-2.0 | 7 |
 | smawk | 0.3.3 | MIT | 0 |

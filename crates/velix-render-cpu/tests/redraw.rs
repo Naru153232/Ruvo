@@ -372,6 +372,8 @@ fn exercise(name: &str, mut app: App) {
 	let mut expected = Vec::new();
 	let mut frames = 0;
 
+	kept.set_partial(true);
+
 	app.exercise(|scene| {
 		let (width, height) = CpuRenderer::dimensions(scene);
 

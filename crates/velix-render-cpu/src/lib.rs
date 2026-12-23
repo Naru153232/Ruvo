@@ -1,7 +1,7 @@
 //! 描画命令をCPUで画素にする。GPUやOSの描画機能を使わないので、どの環境でも同じ結果になる。
 //!
 //! 画素は、アルファを乗算済みのRGBA8を、左上から行の順に並べたもの。
-//! 前の画素が残っていれば、変わった部分だけを描き直す。
+//! [`CpuRenderer::set_partial`] で有効にすると、前の画素を残し、変わった部分だけを描き直す。
 
 mod bounds;
 mod damage;
@@ -68,6 +68,9 @@ pub struct CpuRenderer {
 	target: Vec<u8>,
 	images: HashMap<ImageId, Arc<Pixmap>>,
 	fonts: Fonts,
+	/// 変わった部分だけを描き直すか。
+	partial: bool,
+	/// 部分再描画が無効なら、常に `None`。
 	shown: Option<Shown>,
 	/// 最後に描いてから、中身が変わった画像。
 	replaced: HashSet<ImageId>,
@@ -90,10 +93,19 @@ impl CpuRenderer {
 			target: Vec::new(),
 			images: HashMap::new(),
 			fonts: Fonts::default(),
+			partial: false,
 			shown: None,
 			replaced: HashSet::new(),
 			redrawn: Vec::new(),
 		}
+	}
+
+	/// 変わった部分だけを描き直すかを決める。初期状態では無効で、毎回全体を描く。
+	///
+	/// 全体を描いた画素との一致を確かめ終えていないので、確かめるまでホストでは有効にしない。
+	pub fn set_partial(&mut self, partial: bool) {
+		self.partial = partial;
+		self.shown = None;
 	}
 
 	/// 画像を使えるようにする。画素はアルファを乗算済みのRGBA8。大きさが合わなければ使わない。
@@ -170,6 +182,7 @@ impl CpuRenderer {
 
 	/// 直前の [`Self::draw_into`] で描いた画素を預かり、次の描画で変わらない部分に使う。
 	///
+	/// 部分再描画が無効なら、受け取らずに手放す。
 	/// ホストは、預けた後に中身を変えてはならない。次に描くか [`Self::trim`] を呼ぶと手放す。
 	pub fn keep(&mut self, pixels: Box<dyn AsRef<[u8]>>) {
 		if let Some(shown) = &mut self.shown
@@ -179,7 +192,7 @@ impl CpuRenderer {
 		}
 	}
 
-	/// 再利用する内部バッファに描く。前の画素が残っていれば、変わった部分だけを描き直す。
+	/// 再利用する内部バッファに描く。部分再描画が有効なら、変わった部分だけを描き直す。
 	pub fn draw(&mut self, scene: &Scene) -> Frame<'_> {
 		let size = Self::dimensions(scene);
 		let survey = Survey::new(scene, size, &mut self.fonts);
@@ -244,6 +257,11 @@ impl CpuRenderer {
 	) {
 		self.redrawn = areas;
 		self.replaced.clear();
+
+		if !self.partial {
+			return;
+		}
+
 		self.shown = Some(Shown {
 			size,
 			background: scene.background,

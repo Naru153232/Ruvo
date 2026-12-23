@@ -1,6 +1,7 @@
 //! サンプルアプリを操作したときの、1フレームの描画時間とメモリを測る。
 //!
 //! 使い方: `cargo run --release --locked -p velix-render-cpu --example redraw`
+//! `VELIX_PARTIAL_REDRAW=1` を付けると、変わった部分だけを描き直す。
 //! JS、レイアウト、OSへの転送は含まない。
 
 #[path = "../tests/support/app.rs"]
@@ -36,6 +37,9 @@ fn memory() -> Option<(f64, f64)> {
 /// 1つのアプリを操作し、頼まれたフレームの描画時間を表にする。
 fn measure(name: &str, mut app: App) {
 	let mut renderer = CpuRenderer::new();
+
+	renderer.set_partial(std::env::var_os("VELIX_PARTIAL_REDRAW").is_some());
+
 	let mut samples = Vec::new();
 	app.exercise(|scene: &Scene| {
 		let start = Instant::now();
