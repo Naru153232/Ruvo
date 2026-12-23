@@ -3,7 +3,9 @@
 use velix_platform as api;
 use vello_cpu::PaintType;
 use vello_cpu::color::{AlphaColor, Srgb};
-use vello_cpu::kurbo::{Affine, BezPath, Point, Rect, RoundedRectRadii, Shape};
+use vello_cpu::kurbo::{
+	Affine, BezPath, Cap, Join, PathEl, Point, Rect, RoundedRectRadii, Shape, Stroke,
+};
 use vello_cpu::peniko::{ColorStop, Gradient};
 
 /// 曲線を直線の集まりにするときの誤差。
@@ -51,6 +53,78 @@ pub fn quad_path(points: &[api::Point; 4]) -> BezPath {
 	path
 }
 
+/// 直線と曲線をつないだ形を変換する。
+pub fn vector_path(path: &api::VectorPath) -> BezPath {
+	let mut result = BezPath::new();
+
+	for segment in &path.0 {
+		match *segment {
+			api::PathSegment::Move(to) => result.move_to(point(to)),
+			api::PathSegment::Line(to) => result.line_to(point(to)),
+			api::PathSegment::Quad(control, to) => result.quad_to(point(control), point(to)),
+			api::PathSegment::Cubic(first, second, to) => {
+				result.curve_to(point(first), point(second), point(to));
+			}
+			api::PathSegment::Close => result.close_path(),
+		}
+	}
+
+	result
+}
+
+/// 始点、終点、制御点がすべて収まる範囲を返す。曲線はこの外へ出ない。
+pub fn vector_extent(path: &api::VectorPath) -> Option<Rect> {
+	vector_path(path)
+		.elements()
+		.iter()
+		.filter_map(|element| {
+			let end = element.end_point()?;
+			let whole = Rect::from_points(end, end);
+
+			Some(match *element {
+				PathEl::QuadTo(control, _) => whole.union_pt(control),
+				PathEl::CurveTo(first, second, _) => whole.union_pt(first).union_pt(second),
+				_ => whole,
+			})
+		})
+		.reduce(|all, part| all.union(part))
+}
+
+/// 線の引き方を変換する。
+pub fn stroke(stroke: &api::Stroke) -> Stroke {
+	let cap = match stroke.cap {
+		api::LineCap::Butt => Cap::Butt,
+		api::LineCap::Round => Cap::Round,
+		api::LineCap::Square => Cap::Square,
+	};
+	let join = match stroke.join {
+		api::LineJoin::Miter => Join::Miter,
+		api::LineJoin::Round => Join::Round,
+		api::LineJoin::Bevel => Join::Bevel,
+	};
+	let dash = stroke.dash.iter().map(|length| f64::from(*length));
+
+	Stroke::new(stroke.width.into())
+		.with_caps(cap)
+		.with_join(join)
+		.with_miter_limit(stroke.miter_limit.into())
+		.with_dashes(stroke.dash_offset.into(), dash)
+}
+
+/// 線がパスから外側へ広がる長さの上限を返す。
+pub fn stroke_reach(stroke: &api::Stroke) -> f64 {
+	let corner = match stroke.join {
+		api::LineJoin::Miter => f64::from(stroke.miter_limit).max(1.0),
+		api::LineJoin::Round | api::LineJoin::Bevel => 1.0,
+	};
+	let end = match stroke.cap {
+		api::LineCap::Square => std::f64::consts::SQRT_2,
+		api::LineCap::Butt | api::LineCap::Round => 1.0,
+	};
+
+	f64::from(stroke.width) / 2.0 * corner.max(end)
+}
+
 /// 点を変換する。
 fn point(point: api::Point) -> Point {
 	Point::new(point.x.into(), point.y.into())
@@ -77,21 +151,40 @@ pub fn shadow_path(
 	area
 }
 
-/// 塗り方を変換する。
-pub fn brush_paint(brush: &api::Brush) -> PaintType {
+/// 塗り方と、塗り方だけに掛ける変形に変換する。
+pub fn brush_paint(brush: &api::Brush) -> (PaintType, Affine) {
 	match brush {
-		api::Brush::Solid(solid) => color(*solid).into(),
+		api::Brush::Solid(solid) => (color(*solid).into(), Affine::IDENTITY),
 		api::Brush::Linear { from, to, stops } => {
-			let stops: Vec<ColorStop> = stops
-				.iter()
-				.map(|(offset, stop)| ColorStop::from((*offset, color(*stop))))
-				.collect();
+			let gradient = Gradient::new_linear(point(*from), point(*to));
 
-			Gradient::new_linear(point(*from), point(*to))
-				.with_stops(&*stops)
-				.into()
+			(with_stops(gradient, stops), Affine::IDENTITY)
+		}
+		api::Brush::Radial {
+			center,
+			radii,
+			stops,
+		} => {
+			// 半径1の円を、楕円の位置と大きさに合わせる。
+			let fit = Affine::translate(point(*center).to_vec2())
+				* Affine::scale_non_uniform(radii.width.into(), radii.height.into());
+
+			(
+				with_stops(Gradient::new_radial(Point::ZERO, 1.0), stops),
+				fit,
+			)
 		}
 	}
+}
+
+/// グラデーションに色を加える。
+fn with_stops(gradient: Gradient, stops: &[(f32, api::Color)]) -> PaintType {
+	let stops: Vec<ColorStop> = stops
+		.iter()
+		.map(|(offset, stop)| ColorStop::from((*offset, color(*stop))))
+		.collect();
+
+	gradient.with_stops(&*stops).into()
 }
 
 /// 画像の画素を、`target` いっぱいに広げる変形を返す。

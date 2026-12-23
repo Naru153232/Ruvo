@@ -37,6 +37,7 @@ mod storage;
 mod text;
 mod text_input;
 mod tree;
+mod vector;
 mod widgets;
 mod window;
 

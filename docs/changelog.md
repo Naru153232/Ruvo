@@ -41,7 +41,7 @@
 - `Slider` が複数の指の操作を取り違える問題、`Select` で選ぶとフォーカスが失われる問題と読み上げに選んだ値が伝わらない問題、CSS の変形をした要素で `offsetX`、`offsetY` がずれる問題を直しました。テストは行っていません。
 - レイアウト部品の `Grid` と `List` を追加しました。テストは行っていません。
 - 複数行の入力欄の `TextArea` を追加しました。
-- 四角形、円、線、文字、画像を座標で置く [Canvas](use/canvas.md) を追加しました。
+- 四角形、円、線、多角形、曲線、文字、画像を座標で置く [Canvas](use/canvas.md) を追加しました。グラデーションと破線も使えます。ビルドとテストは行っていません。
 - `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。
 - 要素に `center`、`gap`、`padding`、`size`、`weight` を直接指定できるようにしました。優先順位は [SDK の仕組み](runtime-sdk.md) にあります。
 - 数値の状態を動かす `animate` と `spring` を追加しました。停止、再開、途中終了と動きの軽減に対応します。
