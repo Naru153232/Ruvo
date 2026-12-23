@@ -139,6 +139,7 @@ final class JniTest implements HostCallbacks {
 		decoded = new String(data, StandardCharsets.UTF_8);
 		size[0] = 1;
 		size[1] = 1;
+		size[2] = 6;
 		return new byte[] {1, 2, 3, (byte) 255};
 	}
 

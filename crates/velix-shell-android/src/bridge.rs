@@ -30,6 +30,7 @@ use crate::host::Host;
 use crate::keys;
 use crate::motion::{Motion, Pointer, wheel};
 use crate::output::ENCODED_SIZE;
+use crate::picture::upright;
 use crate::services::{Image, Services, Surface};
 use crate::viewport::WindowMetrics;
 
@@ -340,7 +341,7 @@ impl Services for JavaServices {
 	fn decode_image(&self, data: &[u8]) -> Option<Image> {
 		self.call(|env, callbacks| {
 			let data = env.byte_array_from_slice(data)?;
-			let size = JIntArray::new(env, 2)?;
+			let size = JIntArray::new(env, 3)?;
 			let pixels = env.call_method(
 				callbacks,
 				jni_str!("decodeImage"),
@@ -353,13 +354,17 @@ impl Services for JavaServices {
 			}
 			let pixels = env.cast_local::<JByteArray>(pixels)?;
 			let pixels = env.convert_byte_array(pixels)?;
-			let mut sides = [0; 2];
-			size.get_region(env, 0, &mut sides)?;
-			let [width, height] = sides.map(u16::try_from);
-			Ok(width.ok().zip(height.ok()).map(|(width, height)| Image {
-				width,
-				height,
-				pixels,
+			let mut values = [0; 3];
+			size.get_region(env, 0, &mut values)?;
+			let [width, height, orientation] = values;
+			let sides = u16::try_from(width).ok().zip(u16::try_from(height).ok());
+			Ok(sides.map(|(width, height)| {
+				let image = Image {
+					width,
+					height,
+					pixels,
+				};
+				upright(image, orientation)
 			}))
 		})?
 	}
