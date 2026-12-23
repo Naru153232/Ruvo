@@ -1,8 +1,8 @@
-// 写真選択の検査に使う、左が赤、右が青の合成 PNG を作る。実際の写真は使わない。
+/** 写真選択の検査に使う、左が赤、右が青の合成 PNG を作る。実際の写真は使わない。 */
 import { crc32, deflateSync } from "node:zlib";
 
 /** 長さ、種類、中身、検査値を PNG の一区切りにまとめる。 */
-function chunk(type, data) {
+function chunk(type: string, data: Buffer): Buffer {
 	const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
 	const head = Buffer.alloc(4);
 	const tail = Buffer.alloc(4);
@@ -14,7 +14,7 @@ function chunk(type, data) {
 }
 
 /** 指定した大きさの RGB 画像を返す。 */
-export function picture(width, height) {
+export function picture(width: number, height: number): Buffer {
 	const header = Buffer.alloc(13);
 	const row = Buffer.alloc(1 + width * 3);
 

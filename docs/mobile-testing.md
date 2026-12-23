@@ -15,10 +15,10 @@ target/release/velix devices
 ```sh
 target/release/velix doctor ios
 xcodegen version
-node scripts/verify-ios.mjs
+node --experimental-strip-types scripts/verify-ios.ts
 ```
 
-`xcresulttool get test-results summary` を使える Xcode、iOS 17 以降の iPhone シミュレーター、XcodeGen が必要です。[実行スクリプト](../scripts/verify-ios.mjs) は、利用できる機種と OS を選び、データを引き継がずに新しい検査専用端末を作ります。参照する機種と OS を指定するときは、引数に既存の端末の UDID を一つ渡します。元の端末上で操作しません。XCTest の一件の実行時間は既定 180 秒、上限 240 秒です。検査が終了処理で止まっても `xcodebuild` 一回につき 15 分で中断を要求します。選択した件数と実行結果の成功数を照合し、検査終了時に作成した端末だけを削除します。
+`xcresulttool get test-results summary` を使える Xcode、iOS 17 以降の iPhone シミュレーター、XcodeGen が必要です。[実行スクリプト](../scripts/verify-ios.ts) は、利用できる機種と OS を選び、データを引き継がずに新しい検査専用端末を作ります。参照する機種と OS を指定するときは、引数に既存の端末の UDID を一つ渡します。元の端末上で操作しません。XCTest の一件の実行時間は既定 180 秒、上限 240 秒です。検査が終了処理で止まっても `xcodebuild` 一回につき 15 分で中断を要求します。選択した件数と実行結果の成功数を照合し、検査終了時に作成した端末だけを削除します。
 
 [XCTest](../scripts/mobile/ios/Tests/VelixTests.swift) のターゲットは [設定](../scripts/mobile/ios/project.yml) から一時生成します。テストは各アプリの識別子から同梱版を開き、実際のボタン名とテキストの存在を確かめます。文字入力の検査はソフトウェアキーボードを使います。参照先の UDID に続けて `input touch` などの名前を指定すると、そのサンプルだけを検査します。
 
@@ -33,16 +33,16 @@ node scripts/verify-ios.mjs
 ```sh
 target/release/velix doctor android
 adb devices
-node scripts/verify-android.mjs emulator-5554
-VELIX_TEST_ROTATE=1 node scripts/verify-android.mjs emulator-5554 counter
-node scripts/verify-android.mjs emulator-5554 input touch
+node --experimental-strip-types scripts/verify-android.ts emulator-5554
+VELIX_TEST_ROTATE=1 node --experimental-strip-types scripts/verify-android.ts emulator-5554 counter
+node --experimental-strip-types scripts/verify-android.ts emulator-5554 input touch
 ```
 
-`emulator-5554` を起動済みの検査用 AVD のシリアル番号に置き換えます。`adb` が PATH にない場合は `ADB` に実行ファイルの場所を指定します。[実行スクリプト](../scripts/verify-android.mjs) は仮想端末であることを確認し、検査ごとに異なるアプリ ID を使います。入力の直前に対象のウィンドウを照合します。実行中は端末をほかの作業に使わないでください。
+`emulator-5554` を起動済みの検査用 AVD のシリアル番号に置き換えます。`adb` が PATH にない場合は `ADB` に実行ファイルの場所を指定します。[実行スクリプト](../scripts/verify-android.ts) は仮想端末であることを確認し、検査ごとに異なるアプリ ID を使います。入力の直前に対象のウィンドウを照合します。実行中は端末をほかの作業に使わないでください。
 
 末尾に `counter`、`input`、`touch`、`navigation`、`preferences`、`device`、`notifications`、`denied`、`camera`、`location` の名前を並べると対象を絞れます。横画面の検査を有効にするときは自動回転を有効にした AVD を使います。検査はエミュレーターを 90 度ずつ合計 4 回回し、元の向きに戻します。検査のためにインストールした APK は終了時にアンインストールします。
 
-`input`、`touch`、`notifications`、`denied`、`camera` と `location` では [検査用 APK](../scripts/mobile/android.mjs) を一時作成し、[Instrumentation](../scripts/mobile/android/VelixChecks.java) を起動します。アプリと同じローカル開発用の鍵で署名し、操作ごとに前面と検査用 ID を照合します。タッチイベントと文字入力は対象アプリのビューだけに送り、検査用 APK も終了時に取り除きます。
+`input`、`touch`、`notifications`、`denied`、`camera` と `location` では [検査用 APK](../scripts/mobile/android.ts) を一時作成し、[Instrumentation](../scripts/mobile/android/VelixChecks.java) を起動します。アプリと同じローカル開発用の鍵で署名し、操作ごとに前面と検査用 ID を照合します。タッチイベントと文字入力は対象アプリのビューだけに送り、検査用 APK も終了時に取り除きます。
 
 ## 位置の許可を拒否して検査する
 
