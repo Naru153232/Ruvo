@@ -12,16 +12,18 @@ use std::sync::Arc;
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, MainThreadBound};
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{AnyObject, Bool};
+use objc2::runtime::{AnyObject, Bool, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeVideo};
-use objc2_core_foundation::CGSize;
+use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSBundle, NSDictionary, NSObject, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
-	UIImage, UIImagePickerController as Picker, UIImagePickerControllerDelegate,
-	UIImagePickerControllerInfoKey, UIImagePickerControllerOriginalImage,
-	UIImagePickerControllerSourceType as Source, UIModalPresentationStyle,
-	UINavigationControllerDelegate,
+	UIAdaptivePresentationControllerDelegate, UIImage, UIImagePickerController as Picker,
+	UIImagePickerControllerDelegate, UIImagePickerControllerInfoKey,
+	UIImagePickerControllerOriginalImage, UIImagePickerControllerSourceType as Source,
+	UIModalPresentationStyle, UINavigationControllerDelegate, UIPopoverArrowDirection,
+	UIPopoverPresentationControllerDelegate, UIPresentationController, UITraitEnvironment,
+	UIUserInterfaceIdiom,
 };
 use velix_platform::{CameraFrame, DeviceError};
 use velix_shell_ios::capture::fit;
@@ -83,6 +85,18 @@ define_class!(
 			self.finish(Err(DeviceError::Cancelled));
 		}
 	}
+
+	// SAFETY: 引数の型は UIKit の宣言に合わせた。引数は呼び出しの間だけ借りる。
+	unsafe impl UIAdaptivePresentationControllerDelegate for PickerDelegate {
+		/// 吹き出しの外を押すか、下へ払って閉じた。取り消しの通知は別に届かない。
+		#[unsafe(method(presentationControllerDidDismiss:))]
+		fn dismissed(&self, _presentation: &UIPresentationController) {
+			self.finish(Err(DeviceError::Cancelled));
+		}
+	}
+
+	// SAFETY: 任意実装のメソッドだけを持つプロトコルで、どれも実装しない。
+	unsafe impl UIPopoverPresentationControllerDelegate for PickerDelegate {}
 );
 
 impl PickerDelegate {
@@ -214,12 +228,11 @@ impl RootController {
 		}
 	}
 
-	/// 画面全体に開く。下へ払って閉じる形にはせず、終わりを必ず delegate で受け取る。
+	/// 画面全体に開く。iPad の写真選択だけは、UIKit の決まりに従って吹き出しで開く。
 	fn show_picker(&self, token: u64, source: Source) {
 		let picker = Picker::new(self.mtm());
 
 		picker.setSourceType(source);
-		picker.setModalPresentationStyle(UIModalPresentationStyle::FullScreen);
 
 		let delegate = PickerDelegate::new(self);
 		let object: &AnyObject = &delegate;
@@ -227,6 +240,16 @@ impl RootController {
 		// SAFETY: PickerDelegate は、求められる2つのプロトコルを実装している。
 		// picker は弱参照し、Screen が picker と同じ間だけ保持する。
 		unsafe { picker.setDelegate(Some(object)) };
+
+		// SAFETY: 引数のないプロパティを、メインスレッドで読むだけである。
+		let idiom = unsafe { self.traitCollection().userInterfaceIdiom() };
+		let is_pad = idiom == UIUserInterfaceIdiom::Pad;
+
+		if is_pad && source != Source::Camera {
+			self.place_popover(&picker, &delegate);
+		} else {
+			picker.setModalPresentationStyle(UIModalPresentationStyle::FullScreen);
+		}
 
 		*self.ivars().capture.borrow_mut() = Some(Capture {
 			token,
@@ -236,6 +259,24 @@ impl RootController {
 			}),
 		});
 		self.presentViewController_animated_completion(&picker, true, None);
+	}
+
+	/// 吹き出しを画面の中央に置き、外側を押して閉じたことも受け取る。
+	fn place_popover(&self, picker: &Picker, delegate: &PickerDelegate) {
+		picker.setModalPresentationStyle(UIModalPresentationStyle::Popover);
+
+		let Some(popover) = picker.popoverPresentationController() else {
+			return;
+		};
+		let view = self.text_view();
+		let size = view.bounds().size;
+		let center = CGPoint::new(size.width / 2.0, size.height / 2.0);
+
+		popover.setSourceView(Some(view));
+		popover.setSourceRect(CGRect::new(center, CGSize::new(1.0, 1.0)));
+		popover.setPermittedArrowDirections(UIPopoverArrowDirection::empty());
+		// SAFETY: UIKit は弱参照し、Screen が picker と同じ間だけ保持する。
+		unsafe { popover.setDelegate(Some(ProtocolObject::from_ref(delegate))) };
 	}
 
 	/// 画面を閉じて結果を返す。同じ撮影の二度目の返答は捨てる。

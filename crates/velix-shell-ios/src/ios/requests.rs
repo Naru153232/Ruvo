@@ -39,24 +39,6 @@ impl RootController {
 		};
 		// ここからは UIKit が Engine を読み返してもよい。
 		self.sync_back(back);
-		#[cfg(feature = "notifications")]
-		if let Some(request) = requests.notification {
-			velix_notifications_apple::start(
-				self,
-				request,
-				|view| view.ivars().lifecycle.get() == Lifecycle::Active,
-				Self::notification_result,
-			);
-		}
-		#[cfg(feature = "camera")]
-		{
-			if let Some(token) = requests.capture_cancelled {
-				self.cancel_camera(token);
-			}
-			if let Some(token) = requests.capture {
-				self.open_camera(token);
-			}
-		}
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);
 		}
@@ -80,6 +62,27 @@ impl RootController {
 		}
 		if requests.frame {
 			self.request_frame();
+		}
+
+		// OS の機能はその場で返答し、この関数を入れ子で呼ぶことがある。先に反映すると、
+		// 返答の後に出た新しい予約や入力先を、ここにある古い依頼で上書きしてしまう。
+		#[cfg(feature = "notifications")]
+		if let Some(request) = requests.notification {
+			velix_notifications_apple::start(
+				self,
+				request,
+				|view| view.ivars().lifecycle.get() == Lifecycle::Active,
+				Self::notification_result,
+			);
+		}
+		#[cfg(feature = "camera")]
+		{
+			if let Some(token) = requests.capture_cancelled {
+				self.cancel_camera(token);
+			}
+			if let Some(token) = requests.capture {
+				self.open_camera(token);
+			}
 		}
 	}
 

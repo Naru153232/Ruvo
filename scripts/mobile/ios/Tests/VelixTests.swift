@@ -280,7 +280,8 @@ final class VelixTests: XCTestCase {
 			if index >= count {
 				break
 			}
-		} while !size.exists
+			// 前の写真の表示が残るため、新しい大きさに変わるのを待つ。
+		} while !size.waitForExistence(timeout: 3)
 
 		visible(size)
 		app.buttons["プレビューを消す"].tap()
