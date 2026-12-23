@@ -1,6 +1,6 @@
 # 対応プラットフォームと開発順
 
-> 状態: 設計段階（未実装）。すべて予定です。
+> 状態: 各ホストは PR で実装済み（main には未統合）。確認した範囲は下の表を参照してください。
 
 ## 対応プラットフォーム
 
@@ -62,13 +62,18 @@ Android、Windows・Linux で確認します。開発中のホストも共通の
 
 | プラットフォーム | 状態 |
 |---|---|
-| 共通 Rust Engine | 未マージ（作業中） |
-| TypeScript / TSX Runtime | 未実装（予定） |
-| macOS | 未実装（予定）。CLI の `macos` は一部実装（未マージ） |
-| iOS シミュレーター | 未実装（予定） |
-| Web | 未実装（予定） |
-| Android | 未実装（予定）。着手は他ホストの共通境界が決まってから |
-| Windows・Linux | 未実装（予定） |
+| 機能 | 状態（PR、main 未統合） | 確認した範囲 | 未確認 |
+|---|---|---|---|
+| 共通 Rust Engine（PR #6） | 実装あり | Linux でテスト 77 件、`velix dev headless` でカウンター | Mac、iOS、Android での表示と操作 |
+| TypeScript / TSX Runtime（Compiler・SDK、PR #3、#4） | 実装あり。`computed`、`effect`、`batch` は Codex が手元で実装済み（main には未統合） | モックホストでのテスト、本物のエンジンとの結合 | 実エンジンとの結合 |
+| CLI（PR #1） | `setup`、`dev` は実装あり。`create`、`doctor`、`check` は統合担当が実装中 | Linux で代役のシェルを使い setup → dev → 差分送信 | Mac での起動、ブラウザの自動起動 |
+| Web（PR #5） | 実装あり | Chromium で、操作、日本語入力、保存での更新、エラーからの復旧 | Safari、Firefox、Edge、実機のブラウザ |
+| macOS（PR #8） | 実装あり | Linux の JavaScriptCore でテスト、`velix-js-jsc` の単体テスト | Mac での起動と表示。リンクも未確認 |
+| iOS シミュレーター（PR #7） | 実装あり | aarch64 ios-sim の clippy、Linux でのシミュレーション描画 | シミュレーターと実機での起動と表示 |
+| Android（PR #9） | 実装あり | Java のコンパイル、JVM での JNI テスト | SDK、NDK、APK の作成、端末での起動 |
+| Windows・Linux | 未実装（予定、Phase 8） | — | — |
+
+実機での検証の順番は、macOS、iOS シミュレーター、Web、Android です。
 
 実装が進んだら、この表を更新します。
 

@@ -1,6 +1,20 @@
 # Rust Engine
 
-> 状態: 設計段階（未実装）。この文書の内容は予定です。
+> 状態: 実装あり（PR #6、main には未統合）。Linux でテスト 77 件が通過し、`velix dev headless` でカウンターを表示。Mac、iOS、Android では未確認です。
+
+## 実装されたクレート（PR #6）
+
+| クレート | 役割 |
+|---|---|
+| `velix-platform` | ホストとの境界。描画命令、イベント、文字の配置、JS の型 |
+| `velix-engine` | UI ツリー、CSS、Flexbox とブロックのレイアウト、入力と日本語変換、アニメーション、差分の更新 |
+| `velix-js-quickjs` | QuickJS による JS の実行 |
+| `velix-text-parley` | OS のフォントを使う文字の配置 |
+| `velix-render-cpu` | GPU を使わない描画 |
+| `velix-dev-client` | 開発サーバーとの接続 |
+| `velix-shell-headless` | ウィンドウを使わずに動かし、画面を PNG に保存する |
+
+制限: 入力欄は 1 行だけです。`display: grid` と `position: sticky` は未対応で、使うと警告が出ます。
 
 ## 役割
 

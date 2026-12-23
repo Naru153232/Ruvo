@@ -1,6 +1,6 @@
 # Runtime と SDK
 
-> 状態: 設計段階（未実装）。メッセージの形は設計文書 v1 に基づく予定の内容です。
+> 状態: 実装あり（PR #3、#4、main には未統合）。`View`、`Text`、`Button`、`state`、`className`、`onPress`、フックと、pause、resume、viewport を実装しています。`computed`、`effect`、`batch` は Codex が手元で実装済みで、main には未統合です。モックホストでのテストまで。
 
 ## 役割
 
@@ -97,7 +97,7 @@ SDK の方針は次のとおりです。
 - 既存の UI フレームワークや WebView に画面を任せません。
 - 初期は Phase 2 までなので、CSS エンジンがまだ無いときは、型付きのスタイル props を一時的に使います（仕様書 42 章）。
 - `className` は、CSS エンジンの `class` に対応させます。
-- `computed`、`effect`、`batch` は、統合作業の中で追加される予定です（まだ main には入っていません）。
+- `computed`、`effect`、`batch` は Codex が手元で実装済みです（main には未統合）。
 
 - `View`、`Text`、`Button` は、境界のタグ `view`、`text`、`button` に対応します。
 - `className` は、境界の `class` に対応します。
