@@ -5,6 +5,7 @@
 
 mod integrity;
 mod key;
+mod list;
 #[cfg(test)]
 mod tests;
 
@@ -18,6 +19,7 @@ use crate::platform::Driver;
 
 pub(crate) use integrity::fingerprint;
 pub use key::{Toolchain, engine_key};
+pub use list::list;
 
 pub const PROFILE: &str = "release";
 

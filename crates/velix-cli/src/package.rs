@@ -76,6 +76,33 @@ impl Request {
 	}
 }
 
+/// 標準の配布先にある生成物だけを対象とする。全対象の照合が済むまで削除しない。
+pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
+	let root = root.canonicalize()?;
+	let mut outputs = Vec::new();
+	for platform in [
+		Platform::Web,
+		Platform::Macos,
+		Platform::Ios,
+		Platform::Android,
+	] {
+		if only.is_some_and(|target| platform != target) {
+			continue;
+		}
+		let relative = Path::new("dist").join(platform.name());
+		if root.join(&relative).try_exists()? {
+			outputs.push(output::Output::new(&root, &relative)?);
+		}
+	}
+	if outputs.is_empty() {
+		println!("削除対象のビルドはありません");
+	}
+	for output in outputs {
+		output.remove(dry_run)?;
+	}
+	Ok(())
+}
+
 /// 配布ホストが解釈できるファイルだけを保持する。
 pub struct CompiledApp<'a> {
 	pub name: &'a str,
@@ -146,5 +173,27 @@ mod tests {
 			identifier: "com.example.app",
 		};
 		assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
+	}
+
+	/// 一つでもユーザーによる編集があれば、他の出力も残す。対象を絞ることもできる。
+	#[test]
+	fn clean_unchanged_outputs_only() -> Result<()> {
+		let base = tempfile::tempdir()?;
+		let root = base.path();
+		for dir in ["dist/web", "dist/ios"] {
+			let output = output::Output::new(root, Path::new(dir))?;
+			fs::create_dir(output.staging())?;
+			fs::write(output.staging().join("test"), dir)?;
+			output.publish()?;
+		}
+		clean(root, None, true)?;
+		assert!(root.join("dist/web/test").is_file());
+		fs::write(root.join("dist/ios/user"), "編集後")?;
+		assert!(clean(root, None, false).is_err());
+		assert!(root.join("dist/web/test").is_file());
+		clean(root, Some(Platform::Web), false)?;
+		assert!(!root.join("dist/web").exists());
+		assert_eq!(fs::read_to_string(root.join("dist/ios/user"))?, "編集後");
+		Ok(())
 	}
 }

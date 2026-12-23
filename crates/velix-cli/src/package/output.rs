@@ -93,6 +93,29 @@ impl Output {
 		}
 	}
 
+	/// 直前のビルドから変わっていない出力だけを、移動してから削除する。
+	pub(super) fn remove(self, dry_run: bool) -> Result<()> {
+		ensure!(self.check()?, "出力がありません");
+		if dry_run {
+			println!("削除対象 {}", self.path.display());
+			return Ok(());
+		}
+		let old = self.tray.path().join("old");
+		fs::rename(&self.path, &old)?;
+		if let Err(error) = fs::remove_file(&self.record) {
+			if fs::rename(&old, &self.path).is_err() {
+				bail!(
+					"出力先を復元できません。退避先 {} を確認してください",
+					self.tray.keep().display()
+				);
+			}
+			return Err(error.into());
+		}
+		self.tray.close()?;
+		println!("削除しました {}", self.path.display());
+		Ok(())
+	}
+
 	/// 組み立て中のファイルだけを置く未作成のパス。
 	pub(super) fn staging(&self) -> PathBuf {
 		self.tray.path().join("new")

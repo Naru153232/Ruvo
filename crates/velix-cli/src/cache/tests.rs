@@ -170,3 +170,17 @@ fn ignores_artifact_links() {
 	std::os::unix::fs::symlink(h.join("other"), h.join("link")).unwrap();
 	assert!(store(h, &build(), "k", &h.join("link"), &toolchain()).is_err());
 }
+
+/// 一覧検査は壊れたファイルを報告し、勝手に消さない。
+#[test]
+fn inventory_detects_damage_without_deleting() {
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("sample");
+	write(dir.path(), "sample", "ok");
+	let key = "ab".repeat(16);
+	let artifact = store(dir.path(), &build(), &key, &path, &toolchain()).unwrap();
+	assert!(list(dir.path(), None, true, false).is_ok());
+	fs::write(&artifact, "NG").unwrap();
+	assert!(list(dir.path(), None, true, false).is_err());
+	assert_eq!(fs::read_to_string(artifact).unwrap(), "NG");
+}

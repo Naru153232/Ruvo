@@ -153,6 +153,33 @@ pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
 
 /// 配布処理でも、型検査した直後の変換結果をそのまま使う。
 pub fn checked(root: &Path, source: &Path, entry: &str) -> Result<velix_compiler::UpdateSet> {
+	validate(root, source, entry, &[])
+}
+
+/// 通常の型検査に、保守性のための追加の診断を有効にする。
+pub fn lint(root: &Path, source: &Path, entry: &str) -> Result<()> {
+	crate::config::Config::load(root)?;
+	validate(
+		root,
+		source,
+		entry,
+		&[
+			"--noUnusedLocals",
+			"--noUnusedParameters",
+			"--noImplicitReturns",
+			"--noFallthroughCasesInSwitch",
+		],
+	)
+	.map(drop)
+}
+
+/// CSS、依存グラフと TypeScript を検査し、変換済みモジュールを返す。
+fn validate(
+	root: &Path,
+	source: &Path,
+	entry: &str,
+	flags: &[&str],
+) -> Result<velix_compiler::UpdateSet> {
 	let root = root
 		.canonicalize()
 		.context("アプリのディレクトリを指定してください")?;
@@ -164,6 +191,7 @@ pub fn checked(root: &Path, source: &Path, entry: &str) -> Result<velix_compiler
 	);
 	let update = Compiler::new(&root, entry).build_all()?;
 	let status = typescript(&root, source)
+		.args(flags)
 		.args(["--noEmit", "--pretty", "false", "-p"])
 		.arg(config)
 		.status()

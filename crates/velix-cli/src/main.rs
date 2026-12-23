@@ -61,6 +61,26 @@ enum Command {
 		#[arg(long)]
 		json: bool,
 	},
+	/// 標準の配布先 dist のうち、生成後に変更されていないものを削除する
+	Clean {
+		platform: Option<Platform>,
+		#[arg(long, default_value = ".")]
+		root: PathBuf,
+		/// 削除せず、対象を表示する
+		#[arg(long)]
+		dry_run: bool,
+	},
+	/// キャッシュ済みのホストと容量を表示する
+	Cache {
+		platform: Option<Platform>,
+		/// すべての成果物を保存時のハッシュと照合する
+		#[arg(long)]
+		verify: bool,
+		#[arg(long)]
+		json: bool,
+	},
+	/// 未使用の宣言や戻り値の漏れも含めて TypeScript を検査する
+	Lint(verification::Project),
 	/// 利用可能な仮想端末の名前と識別子を表示する
 	Devices {
 		platform: Option<Platform>,
@@ -142,6 +162,17 @@ fn run(cli: Cli) -> Result<()> {
 
 	match cli.command {
 		Command::Create { name } => return project::create(&name, &source),
+		Command::Clean {
+			root,
+			platform,
+			dry_run,
+		} => return package::clean(&root, platform, dry_run),
+		Command::Cache {
+			platform,
+			verify,
+			json,
+		} => return cache::list(&cache::velix_home()?, platform, verify, json),
+		Command::Lint(project) => return project::lint(&project.root, &source, &project.entry),
 		Command::Init { root } => return project::init(&root, &source),
 		Command::Test(test) => {
 			let (source, home, toolchain) = build_env()?;
