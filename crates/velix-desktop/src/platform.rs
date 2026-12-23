@@ -1,0 +1,210 @@
+//! Engine からの依頼を受け取る。
+//!
+//! 主な機能
+//! - 依頼をためる。OS への反映は、Engine の処理が終わってから各ホストが行う
+//! - 時計、記録、保存先、開発サーバーへの送信
+//!
+//! OS は、ウィンドウの操作の途中でもメッセージを届けることがある。Engine の処理中に OS を動かすと
+//! Engine を二重に借用してしまうため、値を返す必要のある操作だけをその場で行う。
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Instant;
+
+#[cfg(feature = "development")]
+use velix_dev_client::DevLink;
+use velix_platform::{
+	Cursor, DeviceError, DeviceSupport, ImageId, LogLevel, Platform, TextInput, Time,
+};
+use velix_protocol::EngineMessage;
+
+use crate::picture::Picture;
+
+/// OS ごとに違う操作のうち、その場で結果を返すもの。Engine を呼び返してはならない。
+pub trait Os {
+	/// `velix dev <名前>` で使う名前を返す。
+	fn name(&self) -> &'static str;
+
+	/// アプリのデータを置く、利用者ごとのディレクトリを返す。
+	fn data_directory(&self) -> Option<PathBuf>;
+
+	/// クリップボードの文字を読む。
+	fn read_clipboard(&mut self) -> Option<String>;
+
+	/// クリップボードに文字を書く。
+	fn write_clipboard(&mut self, text: &str) -> Result<(), DeviceError>;
+
+	/// 画像を展開する。読めない形式なら `None`。
+	fn decode(&mut self, data: &[u8]) -> Option<Picture>;
+}
+
+/// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
+#[derive(Default)]
+pub struct Requests {
+	pub frame: bool,
+	/// `Some(None)` は取り消し。
+	pub wake: Option<Option<Time>>,
+	/// `Some(None)` は入力の終了。
+	pub text_input: Option<Option<TextInput>>,
+	pub cursor: Option<Cursor>,
+	/// 更新を反映できたか、できなかった理由。
+	pub update: Option<Result<(), String>>,
+	/// 読み込みを頼まれた画像と、その結果。
+	pub(crate) images: Vec<(ImageId, Result<Picture, String>)>,
+	/// 使わなくなった画像。
+	pub(crate) released: Vec<ImageId>,
+}
+
+/// デスクトップで Engine の依頼を受ける。
+pub struct DesktopPlatform {
+	os: Box<dyn Os>,
+	started: Instant,
+	requests: Rc<RefCell<Requests>>,
+	#[cfg(any(feature = "storage", feature = "files"))]
+	storage: Option<velix_storage::FileStorage>,
+	#[cfg(feature = "development")]
+	link: Option<Rc<DevLink>>,
+}
+
+impl DesktopPlatform {
+	/// 開発版の受け口を作る。保存先は、CLI が渡すプロジェクトごとの領域にする。
+	#[cfg(feature = "development")]
+	pub(crate) fn new(
+		os: Box<dyn Os>,
+		requests: Rc<RefCell<Requests>>,
+		link: Option<Rc<DevLink>>,
+	) -> Self {
+		let scope = std::env::var(velix_protocol::STORAGE_SCOPE_ENV).ok();
+		let storage = os
+			.data_directory()
+			.zip(scope)
+			.and_then(|(base, scope)| velix_storage::FileStorage::for_project(base, &scope));
+
+		Self {
+			os,
+			started: Instant::now(),
+			requests,
+			storage,
+			link,
+		}
+	}
+
+	/// 配布版の受け口を作る。保存先はアプリの識別子で分ける。
+	#[cfg(not(feature = "development"))]
+	pub(crate) fn new(os: Box<dyn Os>, requests: Rc<RefCell<Requests>>, _identifier: &str) -> Self {
+		#[cfg(any(feature = "storage", feature = "files"))]
+		let storage = os
+			.data_directory()
+			.and_then(|base| velix_storage::FileStorage::new(base, &format!("app-{_identifier}")));
+
+		Self {
+			os,
+			started: Instant::now(),
+			requests,
+			#[cfg(any(feature = "storage", feature = "files"))]
+			storage,
+		}
+	}
+}
+
+impl Platform for DesktopPlatform {
+	/// このアプリ用のストレージを返す。実際のファイルは初回の操作時に作る。
+	#[cfg(any(feature = "storage", feature = "files"))]
+	fn storage(&mut self) -> Option<&mut dyn velix_platform::StorageBackend> {
+		Some(self.storage.as_mut()?)
+	}
+
+	/// OS の名前を返す。
+	fn name(&self) -> &str {
+		self.os.name()
+	}
+
+	/// 起動からの時間を返す。
+	fn now(&self) -> Time {
+		self.started.elapsed().as_secs_f64() * 1000.0
+	}
+
+	/// 次の画面更新で描くよう記録する。
+	fn request_frame(&mut self) {
+		self.requests.borrow_mut().frame = true;
+	}
+
+	/// 起こす時刻を記録する。
+	fn wake_at(&mut self, time: Option<Time>) {
+		self.requests.borrow_mut().wake = Some(time);
+	}
+
+	/// 開発サーバーへ送る。更新の結果は、説明の表示にも使う。
+	fn send(&mut self, message: EngineMessage) {
+		if let Some(result) = message.update_result() {
+			self.requests.borrow_mut().update = Some(result);
+		}
+
+		#[cfg(feature = "development")]
+		if let Some(link) = &self.link {
+			link.send(&message);
+		}
+	}
+
+	/// 標準エラー出力に書く。起動した端末に届く。
+	fn log(&mut self, level: LogLevel, message: &str) {
+		let level = match level {
+			LogLevel::Debug => "debug",
+			LogLevel::Info => "info",
+			LogLevel::Warn => "warn",
+			LogLevel::Error => "error",
+		};
+
+		eprintln!("[{level}] {message}");
+	}
+
+	/// カーソルの形を記録する。
+	fn set_cursor(&mut self, cursor: Cursor) {
+		self.requests.borrow_mut().cursor = Some(cursor);
+	}
+
+	/// 編集中の欄の変化を記録する。
+	fn set_text_input(&mut self, input: Option<TextInput>) {
+		self.requests.borrow_mut().text_input = Some(input);
+	}
+
+	/// 文字のコピーだけに対応する。
+	fn device_support(&self) -> DeviceSupport {
+		DeviceSupport {
+			clipboard_write: true,
+			haptics: false,
+		}
+	}
+
+	/// クリップボードを読む。
+	fn read_clipboard(&mut self) -> Option<String> {
+		self.os.read_clipboard()
+	}
+
+	/// クリップボードに書く。OS が受理しなければ成功にしない。
+	fn copy_text(&mut self, text: &str) -> Result<(), DeviceError> {
+		self.os.write_clipboard(text)
+	}
+
+	/// `import` していない画像は、まだ読み込めないことを返す。
+	fn load_image(&mut self, id: ImageId, _source: &str) {
+		let reason = format!("{} では、import した画像だけを表示できます", self.os.name());
+		self.requests.borrow_mut().images.push((id, Err(reason)));
+	}
+
+	/// アプリに含まれる画像を展開する。結果は、Engine の処理が終わってから返す。
+	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
+		let Some(picture) = self.os.decode(data) else {
+			return false;
+		};
+
+		self.requests.borrow_mut().images.push((id, Ok(picture)));
+		true
+	}
+
+	/// 解放する画像を記録する。
+	fn release_image(&mut self, id: ImageId) {
+		self.requests.borrow_mut().released.push(id);
+	}
+}
