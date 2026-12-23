@@ -1,8 +1,8 @@
 //! Engine がブラウザに頼む処理。
 
 use velix_platform::{
-	Cursor, DeviceError, DeviceSupport, ImageId, Impact, LogLevel, Platform, ScreenOptions,
-	ScreenOrientation, ScreenSupport, TextInput, TextSelection, Time,
+	Cursor, DeviceError, DeviceSupport, ImageId, Impact, LogLevel, OverscrollStyle, Platform,
+	ScreenOptions, ScreenOrientation, ScreenSupport, ScrollStyle, TextInput, TextSelection, Time,
 };
 use velix_protocol::EngineMessage;
 
@@ -30,6 +30,14 @@ impl Platform for BrowserPlatform {
 	/// `velix dev web` の名前を返す。
 	fn name(&self) -> &str {
 		"web"
+	}
+
+	/// 端で止め、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::None,
+			bars: true,
+		}
 	}
 
 	/// `performance.now()` を返す。

@@ -182,6 +182,8 @@ export class SelectionHandles {
 		this.root.hidden = !this.isTouch || !start || !end;
 
 		if (this.root.hidden) {
+			// 隠した要素には、指が離れた通知が届かない。
+			this.held = null;
 			return;
 		}
 

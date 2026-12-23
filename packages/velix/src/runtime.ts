@@ -17,6 +17,8 @@ export type Engine = {
 		camera?: boolean;
 		location?: boolean;
 		screen?: Readonly<{ statusBar: boolean; orientation: boolean; keepAwake: boolean }>;
+		window?: boolean;
+		menu?: boolean;
 		network?: boolean;
 		secrets?: boolean;
 		biometrics?: boolean;
@@ -72,7 +74,7 @@ export type Fold = {
 	separating: boolean;
 };
 
-export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup";
+export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu";
 
 export type Cleanup = void | (() => void);
 

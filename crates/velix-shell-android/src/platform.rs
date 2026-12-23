@@ -10,7 +10,9 @@ use std::time::Instant;
 
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{ImageId, LogLevel, Platform, TextInput, TextSelection, Time};
+use velix_platform::{
+	ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, TextSelection, Time,
+};
 use velix_protocol::EngineMessage;
 
 use crate::services::{Image, Services};
@@ -87,6 +89,14 @@ impl Platform for AndroidPlatform {
 	/// `velix dev android` の名前を返す。
 	fn name(&self) -> &str {
 		"android"
+	}
+
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Stretch,
+			bars: true,
+		}
 	}
 
 	/// 起動からの時間を返す。

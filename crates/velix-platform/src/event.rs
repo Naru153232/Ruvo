@@ -8,6 +8,8 @@ pub enum Event {
 	Viewport(Viewport),
 	Pointer(PointerEvent),
 	Wheel(WheelEvent),
+	/// トラックパッドの操作の区切り。分からない装置では送らない。
+	WheelPhase(WheelPhase),
 	Key(KeyEvent),
 	/// ウィンドウがキーボード入力を受けられるようになった、または失った。
 	WindowFocus(bool),
@@ -81,6 +83,17 @@ pub struct WheelEvent {
 	pub y: f32,
 	pub delta_x: f32,
 	pub delta_y: f32,
+}
+
+/// トラックパッドでのスクロールの区切り。端より先へ引く表示に使う。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WheelPhase {
+	/// 指で動かし始めた。
+	Began,
+	/// 指を離した。この後にOSの慣性が続くことがある。
+	Released,
+	/// 慣性も終わった。
+	Ended,
 }
 
 /// 物理キー。文字の入力はIMEを通るので、Engineの `insert_text` などで別に渡す。
