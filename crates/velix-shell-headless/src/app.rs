@@ -72,6 +72,8 @@ impl App {
 		}
 		let now = self.engine.platform_mut().now();
 		if self.requests.borrow().wake.is_some_and(|wake| wake <= now) {
+			// 期限を取り除いてから通知する。次の時刻は Engine が必要な場合だけ登録する。
+			self.requests.borrow_mut().wake = None;
 			self.engine.handle(Event::Wake);
 		}
 		let images = std::mem::take(&mut self.requests.borrow_mut().images);
@@ -132,5 +134,37 @@ impl App {
 	/// 開発サーバーに送る返事を取り出す。
 	pub fn take_messages(&mut self) -> Vec<EngineMessage> {
 		std::mem::take(&mut self.requests.borrow_mut().messages)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use velix_protocol::{Module, Update};
+
+	/// 一度だけのタイマーの通知後に、次の待ち時間が 0 のままにならないことを確認する。
+	#[test]
+	fn consumes_wake_once() {
+		let mut app = App::new(Viewport::new(10.0, 10.0, 1.0), Some(0.0)).unwrap();
+		app.output = None;
+		app.engine.apply_update(Update {
+			entry: "timer.ts".into(),
+			rev: 1,
+			reset_state: false,
+			modules: vec![Module {
+				id: "timer.ts".into(),
+				code: "setTimeout(() => {}, 25);".into(),
+				map: None,
+			}],
+			styles: vec![],
+			assets: vec![],
+			removed: vec![],
+		});
+		app.advance(Duration::ZERO).unwrap();
+		// JS の初期化から登録までの実時間を含む期限まで、手動の時計を進める。
+		let wait = app.time_to_wait();
+		assert!(wait >= Duration::from_millis(25) && wait < Duration::from_secs(1));
+		app.advance(wait + Duration::from_millis(1)).unwrap();
+		assert!(app.time_to_wait() > Duration::from_secs(1));
 	}
 }
