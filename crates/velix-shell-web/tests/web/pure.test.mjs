@@ -7,8 +7,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { splitId } from "../../web/accessibility.js";
+import { LineMap } from "../../web/evaluate.js";
 import { Images, imageType } from "../../web/images.js";
-import { findLocation } from "../../web/script-host.js";
+import { encodeError, findLocation } from "../../web/script-host.js";
 import { parseSettings } from "../../web/settings.js";
 import { compositionRange } from "../../web/text-input.js";
 import { keyboardOverlap } from "../../web/viewport.js";
@@ -107,4 +108,37 @@ test("読み上げ操作は 64 ビットの要素番号を丸めない", () => {
 	assert.deepEqual(splitId("0"), [0, 0]);
 	assert.deepEqual(splitId("9007199254740993"), [1, 2097152]);
 	assert.deepEqual(splitId("18446744073709551615"), [4294967295, 4294967295]);
+});
+
+test("行番号から、評価したモジュールと位置を割り出す", () => {
+	const lines = new LineMap();
+	const start = lines.reserve("src/a.ts", "1");
+
+	assert.equal(start, 0);
+	assert.equal(lines.reserve("src/App.tsx", "1\n2"), 1024);
+	assert.equal(lines.reserve("src/App.tsx", "1\n2\n3"), 1024, "行が増えても同じ範囲を使う");
+	assert.deepEqual(lines.find(1), { name: "src/a.ts", line: 1 });
+	assert.deepEqual(lines.find(1024), { name: "src/a.ts", line: 1024 });
+	assert.deepEqual(lines.find(1026), { name: "src/App.tsx", line: 2 });
+	assert.equal(lines.find(5000), null);
+	assert.equal(lines.find(/** @type {any} */ (undefined)), null);
+
+	const moved = lines.reserve("src/a.ts", "\n".repeat(1500));
+
+	assert.equal(moved, 2048);
+	assert.deepEqual(lines.find(3), { name: "src/a.ts", line: 3 }, "更新前の関数の位置も分かる");
+	assert.deepEqual(lines.find(moved + 1500), { name: "src/a.ts", line: 1500 });
+});
+
+test("位置がスタックにない例外にだけ、割り出した位置を補う", (t) => {
+	const lines = new LineMap();
+	const error = Object.assign(new Error("失敗"), { stack: "press@\neval@[native code]", line: 3, column: 7 });
+
+	lines.reserve("src/App.tsx", "1\n2\n3");
+	Object.assign(globalThis, { __velixStack: (/** @type {unknown} */ value) => lines.describe(value) });
+	t.after(() => Reflect.deleteProperty(globalThis, "__velixStack"));
+
+	assert.equal(encodeError(error, ""), ["Error: 失敗", "src/App.tsx", "3", "7"].join("\u001f"));
+	Object.assign(error, { sourceURL: "http://127.0.0.1:1/surface.js" });
+	assert.equal(lines.describe(error), error.stack, "ホストのファイルの行番号は使わない");
 });
