@@ -52,13 +52,16 @@
 
 最初の開発（MVP）は Phase 0 から Phase 2 までを完成させ、その後 CSS とホットリロードの最小機能を優先します（仕様書 41 章）。
 
-### 注意: Naru さんの優先順位との違い
+### 実機検証の順番
 
-Naru さんが別に示した優先順位は、次のとおりです。
+機能の開発順は、上の仕様書のフェーズどおりです。実機での検証は次の順番で行います。
 
-1. 共通 Rust Engine、2. TypeScript / TSX Runtime、3. macOS での最小動作確認、4. iOS シミュレーター、5. Web、6. Android、7. Windows・Linux
+1. macOS
+2. iOS シミュレーター
+3. Web
+4. Android
 
-仕様書では、iOS と Android は Phase 6 に、Web は Phase 4 の `velix dev web` に入っています。この 2 つの順番は食い違っています。どちらを採るかは、統合担当が決めます。決まるまで、このページは仕様書の順番を示します。
+Windows と Linux の検証は、仕様書の Phase 8 で扱います。
 
 ## 実装の進み具合
 
