@@ -87,6 +87,8 @@ pub struct Tree {
 	pub nodes: HashMap<NodeId, Node>,
 	pub root: Option<NodeId>,
 	pub interaction: Interaction,
+	/// ルーターが履歴を持つ間だけ、表示中の画面のノードを覚える。
+	pub back_target: Option<NodeId>,
 	/// 子孫も含めてスタイルを計算し直す要素。
 	pub restyle: Vec<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
@@ -230,6 +232,13 @@ impl Tree {
 		let text = value.as_str().unwrap_or_default();
 		match name {
 			"class" => element.classes = text.split_whitespace().map(Rc::from).collect(),
+			"velixBack" => {
+				if value.as_bool() == Some(true) {
+					self.back_target = Some(id);
+				} else if self.back_target == Some(id) {
+					self.back_target = None;
+				}
+			}
 			"style" => {
 				let (declarations, warnings) = parse_inline(text);
 				element.inline = declarations;
@@ -288,6 +297,9 @@ impl Tree {
 				continue;
 			};
 			stack.extend(node.children);
+			if self.back_target == Some(id) {
+				self.back_target = None;
+			}
 			self.out_of_flow.remove(&id);
 			self.moving.remove(&id);
 			if let Content::Element(ElementData {

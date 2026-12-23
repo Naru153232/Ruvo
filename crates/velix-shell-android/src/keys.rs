@@ -3,7 +3,7 @@
 //! 主な機能
 //! - Android のキー番号から `KeyboardEvent.code` と `key` への変換
 //! - 修飾キーの読み取りと、編集の命令への対応
-//! - 戻る操作と改行キーのイベントの作成
+//! - 改行キーのイベントの作成
 //!
 //! 番号と修飾キーの値は android.view.KeyEvent の公開定数で、変更されない。
 
@@ -155,11 +155,6 @@ fn named(key: &str, code: &str, down: bool) -> KeyEvent {
 		repeat: false,
 		modifiers: Modifiers::default(),
 	}
-}
-
-/// 戻る操作を表すイベントを作る。値は DOM の標準で Android の戻るに当たるもの。
-pub fn go_back(down: bool) -> KeyEvent {
-	named("GoBack", "BrowserBack", down)
 }
 
 /// 画面のキーボードの改行キーや実行キーを表すイベントを作る。

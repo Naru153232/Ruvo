@@ -32,6 +32,21 @@ fn text_of(tree: &Tree, id: NodeId) -> String {
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// 「閉じる」を求めた要素が現在の画面の所属であり、実際に画面が変わったときだけ成功する。
+	pub fn accessibility_escape(&mut self, id: NodeId) -> bool {
+		self.refresh_input_focus();
+		let Some(screen) = self.back_target() else {
+			return false;
+		};
+		if !self.tree.path(id).any(|ancestor| ancestor == screen)
+			|| !self.semantics().iter().any(|node| node.id == id)
+		{
+			return false;
+		}
+		self.go_back();
+		self.back_target() != Some(screen)
+	}
+
 	/// 支援技術から要素を操作する。古い一覧の ID で非表示の要素を押さない。
 	pub fn accessibility_activate(&mut self, id: NodeId) -> bool {
 		self.refresh_input_focus();

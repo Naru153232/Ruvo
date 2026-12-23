@@ -137,7 +137,9 @@ function handleKey(event: KeyEvent): void {
 }
 
 /** 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。 */
-function screen(item: Entry, route: Match, visible: boolean, animation?: string): VNode {
+function screen(
+	item: Entry, route: Match, visible: boolean, canGoBack: boolean, animation?: string,
+): VNode {
 	const { definition, path, params, query } = route;
 	const enter = definition.animation ?? animation;
 	const child = jsx(definition.component, {
@@ -146,6 +148,8 @@ function screen(item: Entry, route: Match, visible: boolean, animation?: string)
 	return jsx("view", {
 		className: item.modal ? "velix-screen velix-modal" : "velix-screen",
 		"aria-hidden": visible ? undefined : true,
+		// 戻れる画面だけをホストに知らせる。操作中の遷移は画面のノード番号で区別する。
+		velixBack: visible && canGoBack ? true : undefined,
 		style: {
 			display: visible ? "flex" : "none",
 			width: "100%",
@@ -205,7 +209,7 @@ export function Router(props: RouterProps): VNode {
 	const shown = top(current);
 	const children = current.tabs.flatMap((tab) => tab.stack.map((item) => {
 		const route = required(routes, item.path);
-		return screen(item, route, item === shown, props.animation);
+		return screen(item, route, item === shown, tab.stack.length > 1, props.animation);
 	}));
 	return jsx("view", {
 		className: props.className ?? "velix-router",

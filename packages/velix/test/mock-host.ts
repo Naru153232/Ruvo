@@ -4,7 +4,7 @@ export type MockNode = {
 	id: number;
 	tag: string;
 	text: string;
-	props: Record<string, string>;
+	props: Record<string, string | number | boolean>;
 	children: MockNode[];
 	parent: MockNode | null;
 };

@@ -387,9 +387,7 @@ impl Host {
 
 	/// 戻る操作を伝え、アプリが使ったかを返す。使わなければ、アプリを背面へ回す。
 	pub fn go_back(&mut self) -> bool {
-		let handled = self.engine.handle(Event::Key(keys::go_back(true)));
-		self.engine.handle(Event::Key(keys::go_back(false)));
-		handled
+		self.engine.go_back()
 	}
 
 	/// 画面のキーボードの実行キーか改行キーを伝える。送信か改行かは Engine が選ぶ。

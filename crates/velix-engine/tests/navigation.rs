@@ -47,14 +47,19 @@ fn check_navigation<J: JsEngine>(js: J) {
 	app.engine.apply_update(update.into_update(1));
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 	assert!(!app.key("GoBack"));
+	assert_eq!(app.engine.back_target(), None);
 	activate(&mut app, "本を検索");
 	app.engine.replace_text(None, "波");
 	let book = element(&mut app, "波の手紙");
 	assert!(!app.texts().iter().any(|text| text == "光の地図"));
 	activate(&mut app, "波の手紙");
+	let details = app.engine.back_target().expect("詳細画面");
 	assert!(!app.engine.accessibility_activate(book));
+	assert!(!app.engine.accessibility_escape(book));
 	assert!(app.engine.text_input_state().is_none());
 	activate(&mut app, "メモを書く");
+	let editor = app.engine.back_target().expect("編集画面");
+	assert_ne!(editor, details);
 	let save = element(&mut app, "保存する");
 	assert!(!app.engine.accessibility_activate(save));
 	activate(&mut app, "読書メモ");
@@ -71,8 +76,10 @@ fn check_navigation<J: JsEngine>(js: J) {
 	assert_eq!(current.text, "海辺の場面");
 	activate(&mut app, "保存する");
 	assert!(app.texts().iter().any(|text| text == "海辺の場面"));
+	assert_eq!(app.engine.back_target(), Some(details));
 	assert!(app.key("GoBack"));
 	assert_eq!(book, element(&mut app, "波の手紙"));
+	assert_eq!(app.engine.back_target(), None);
 	assert!(!app.key("GoBack"));
 	activate(&mut app, "メモ");
 	assert!(app.texts().iter().any(|text| text == "海辺の場面"));
@@ -82,13 +89,55 @@ fn check_navigation<J: JsEngine>(js: J) {
 	activate(&mut app, "波の手紙");
 	activate(&mut app, "メモを修正");
 	assert!(app.key("Escape"));
-	element(&mut app, "メモを修正");
+	let edit = element(&mut app, "メモを修正");
+	activate(&mut app, "メモを修正");
+	let title = element(&mut app, "メモの編集");
+	assert!(!app.engine.accessibility_escape(edit));
+	assert!(app.engine.accessibility_escape(title));
+	app.advance(220.0);
+	assert!(!app.engine.accessibility_escape(title));
+	assert!(app.engine.accessibility_escape(edit));
+	app.advance(220.0);
+	assert!(!app.engine.accessibility_escape(book));
+	assert_eq!(app.engine.back_target(), None);
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 	assert!(
 		app.record.borrow().logs.is_empty(),
 		"{:?}",
 		app.record.borrow().logs
 	);
+}
+
+/// JS から届く真偽値と親子関係を検査し、操作できない画面では端を専有しない。
+#[test]
+fn back_requires_a_visible_attached_screen() {
+	let mut app = App::new();
+	let source = r#"
+		const { commit, onEvent } = globalThis.__velix;
+		commit([["create",1,"view"],["create",2,"view"],["create",3,"view"],
+			["root",1],["insert",1,2,null],["prop",2,"velixBack","true"]]);
+		const steps = [
+			[["prop",2,"velixBack",true]],
+			[["prop",1,"style","display:none"]],
+			[["prop",1,"style",null]],
+			[["prop",1,"disabled",true]],
+			[["prop",1,"disabled",false]],
+			[["root",3]],
+			[["root",1]],
+			[["remove",2],["create",2,"view"],["insert",1,2,null]],
+		];
+		onEvent((_, kind) => {
+			if (kind === "keydown") commit(steps.shift());
+		});
+	"#;
+	app.update(vec![common::module("src/App.tsx", source)], "");
+	assert_eq!(app.engine.back_target(), None);
+	for expected in [true, false, true, false, true, false, true, false] {
+		app.key("Next");
+		app.engine.frame();
+		assert_eq!(app.engine.back_target(), expected.then_some(2));
+	}
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
 }
 
 /// QuickJS で履歴と入力を確かめる。

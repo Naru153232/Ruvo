@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 use velix_platform::{
-	Cursor, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent, PointerKind,
-	PointerPhase, TextSystem, Time, WheelEvent,
+	Cursor, Event, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent,
+	PointerKind, PointerPhase, TextSystem, Time, WheelEvent,
 };
 
 use crate::css::style::{Display, Overflow, Position};
@@ -140,6 +140,30 @@ fn input_available(tree: &Tree, id: NodeId) -> bool {
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// OS の戻る操作をキーボードと同じ経路へ渡す。押下を処理したかどうかを返す。
+	pub fn go_back(&mut self) -> bool {
+		let event = |down| {
+			Event::Key(KeyEvent {
+				down,
+				key: "GoBack".into(),
+				code: "BrowserBack".into(),
+				repeat: false,
+				modifiers: Default::default(),
+			})
+		};
+		let handled = self.handle(event(true));
+		self.handle(event(false));
+		handled
+	}
+
+	/// OS の戻る操作を始められる画面を返す。非表示、無効、切り離された画面は対象外。
+	pub fn back_target(&self) -> Option<NodeId> {
+		let id = self.tree.back_target?;
+		let root = self.tree.root?;
+		(input_available(&self.tree, id) && self.tree.path(id).any(|node| node == root))
+			.then_some(id)
+	}
+
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
 	pub(crate) fn pointer(&mut self, event: PointerEvent) -> bool {
 		let point = position(&event);

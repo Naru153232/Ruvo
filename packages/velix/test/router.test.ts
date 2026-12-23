@@ -44,6 +44,29 @@ afterEach(() => {
 	closed.length = 0;
 });
 
+test("戻る合図は履歴のあるタブの最前面だけに付け、タブ変更と閉じる操作で外す", () => {
+	render(app());
+	/** 先頭のときは一件も指定せず、戻れるときは表示中の画面を一件だけ指定する。 */
+	function check(enabled: boolean) {
+		const pages = host.root!.children.filter((node) => node.props.velixBack === true);
+		assert.equal(pages.length, enabled ? 1 : 0);
+		if (enabled) assert.equal(pages[0].children[0].id, visible().id);
+	}
+	check(false);
+	router.push("/edit");
+	check(true);
+	router.present("/help");
+	check(true);
+	router.dismiss();
+	check(true);
+	router.select("/notes");
+	check(false);
+	router.select("/");
+	check(true);
+	router.back();
+	check(false);
+});
+
 test("正しい引数を一つの区間として扱い、同じパスの画面も別々に保つ", () => {
 	render(app());
 	const home = visible();
