@@ -1,0 +1,187 @@
+//! 開発用 Android 仮想端末の選択と起動。USB やネットワーク接続の実機には送信しない。
+
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail, ensure};
+
+use crate::devices::avd_names;
+use crate::doctor::android_home;
+
+/// アプリを導入してよい、起動済みの仮想端末。すべての操作でシリアル番号を明示する。
+#[derive(Debug)]
+pub struct Device {
+	adb: PathBuf,
+	serial: String,
+	pub target: &'static str,
+}
+
+/// SDK のインストール先からツールを探す。
+fn tool(folder: &str, name: &str) -> Result<PathBuf> {
+	let path = android_home()
+		.context("ANDROID_HOME を設定してください")?
+		.join(folder)
+		.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+	ensure!(
+		path.is_file(),
+		"{} がありません。velix doctor android を確認してください",
+		path.display()
+	);
+	Ok(path)
+}
+
+/// adb の一覧から、ローカルの Android Emulator だけを抽出する。
+fn serials(list: &str) -> impl Iterator<Item = &str> {
+	list.lines().filter_map(|line| {
+		let mut fields = line.split_whitespace();
+		let serial = fields.next()?;
+		let port: u16 = serial.strip_prefix("emulator-")?.parse().ok()?;
+		(port > 0 && fields.next()? == "device").then_some(serial)
+	})
+}
+
+/// Android の ABI から Rust のターゲットを求める。
+pub fn target(abi: &str) -> Result<&'static str> {
+	match abi {
+		"arm64-v8a" => Ok("aarch64-linux-android"),
+		"x86_64" => Ok("x86_64-linux-android"),
+		_ => bail!("Android の CPU {abi} は未対応です。arm64-v8a または x86_64 を指定してください"),
+	}
+}
+
+/// 起動中なら AVD 名とシリアルの両方で選べる。無指定なら起動中の端末を優先する。
+fn running(adb: &std::path::Path, requested: Option<&str>) -> Result<Option<Device>> {
+	let devices = Command::new(adb)
+		.arg("devices")
+		.output()
+		.context("adb を起動できません")?;
+	ensure!(devices.status.success(), "adb devices に失敗しました");
+	for serial in serials(&String::from_utf8(devices.stdout)?) {
+		let device = Device {
+			adb: adb.to_owned(),
+			serial: serial.to_string(),
+			target: "",
+		};
+		let Ok(name) = device.read(&["emu", "avd", "name"]) else {
+			continue;
+		};
+		if requested.is_none_or(|wanted| wanted == serial || name.lines().next() == Some(wanted)) {
+			return Ok(Some(device));
+		}
+	}
+	Ok(None)
+}
+
+impl Device {
+	/// 指定した端末だけに adb コマンドを送る。
+	pub fn command(&self) -> Command {
+		let mut command = Command::new(&self.adb);
+		command.args(["-s", &self.serial]);
+		command
+	}
+
+	/// CLI に渡した引数は表示せず、失敗した操作と adb のエラーを示す。
+	pub fn read(&self, args: &[&str]) -> Result<String> {
+		let result = self.command().args(args).output()?;
+		ensure!(
+			result.status.success(),
+			"adb {} に失敗しました。{}",
+			args[0],
+			String::from_utf8_lossy(&result.stderr).trim()
+		);
+		Ok(String::from_utf8(result.stdout)?.trim().to_string())
+	}
+
+	/// 利用可能な端末の起動を待ち、OS バージョンと ABI を端末から取得する。
+	pub fn connect(requested: Option<&str>) -> Result<Self> {
+		let adb = tool("platform-tools", "adb")?;
+		let mut device = match running(&adb, requested)? {
+			Some(device) => device,
+			None => start(&adb, requested)?,
+		};
+		let deadline = Instant::now() + Duration::from_secs(150);
+		while !device
+			.read(&["shell", "getprop", "sys.boot_completed"])
+			.is_ok_and(|v| v == "1")
+		{
+			ensure!(
+				Instant::now() < deadline,
+				"Android の起動が時間内に完了しませんでした"
+			);
+			thread::sleep(Duration::from_secs(1));
+		}
+		let api: u32 = device
+			.read(&["shell", "getprop", "ro.build.version.sdk"])?
+			.parse()?;
+		ensure!(api >= 26, "Android 8.0 (API 26) 以上が必要です");
+		device.target = target(&device.read(&["shell", "getprop", "ro.product.cpu.abi"])?)?;
+		eprintln!(
+			"Android 仮想端末 {} • API {api} • {}",
+			device.serial, device.target
+		);
+		Ok(device)
+	}
+}
+
+/// 既存の AVD のうち指定のものだけ起動する。開発終了後もエミュレーター自体は残す。
+fn start(adb: &std::path::Path, requested: Option<&str>) -> Result<Device> {
+	let names = avd_names()?;
+	let name = names
+		.iter()
+		.find(|name| requested.is_none_or(|s| s == name.as_str()))
+		.context("指定できる仮想端末がありません。velix devices android で確認してください")?;
+	eprintln!("Android 仮想端末 {name} を起動します");
+	let mut child = Command::new(tool("emulator", "emulator")?)
+		.args(["-avd", name])
+		.stdin(Stdio::null())
+		.stdout(Stdio::null())
+		.stderr(Stdio::null())
+		.spawn()?;
+	let deadline = Instant::now() + Duration::from_secs(120);
+	loop {
+		if let Some(device) = running(adb, Some(name))? {
+			thread::spawn(move || child.wait());
+			return Ok(device);
+		}
+		if let Some(status) = child.try_wait()? {
+			bail!("エミュレーターが起動中に終了しました（{status}）");
+		}
+		ensure!(
+			Instant::now() < deadline,
+			"仮想端末の接続が時間内に完了しませんでした"
+		);
+		thread::sleep(Duration::from_millis(800));
+	}
+}
+
+/// テストの adb は対象を絞った記録用コマンドに差し替える。
+#[cfg(all(test, unix))]
+pub fn test_device(binary: PathBuf) -> Device {
+	Device {
+		adb: binary,
+		serial: "emulator-5554".to_string(),
+		target: "aarch64-linux-android",
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 実機、ネットワーク経由の端末、未認証、オフラインの端末は自動選択しない。
+	#[test]
+	fn selects_only_running_emulators() {
+		let rows = "List of devices attached\nUSB01 device\n192.0.2.1:5555 device\nemulator-5554 device\nemulator-5556 offline\nemulator-5558 unauthorized\nemulator-fake device\n";
+		assert_eq!(serials(rows).collect::<Vec<_>>(), vec!["emulator-5554"]);
+	}
+
+	/// 対応 ABI は二種類だけに限定する。
+	#[test]
+	fn targets_match_the_device() {
+		assert_eq!(target("arm64-v8a").unwrap(), "aarch64-linux-android");
+		assert_eq!(target("x86_64").unwrap(), "x86_64-linux-android");
+		assert!(target("armeabi-v7a").is_err());
+	}
+}

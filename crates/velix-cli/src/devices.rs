@@ -62,7 +62,7 @@ pub fn simulators() -> Result<Vec<Simulator>> {
 }
 
 /// Android SDK から AVD 名を取得する。接続済みの実機にはアクセスしない。
-fn avds() -> Result<Vec<Value>> {
+pub fn avd_names() -> Result<Vec<String>> {
 	let sdk = android_home().context("ANDROID_HOME を指定してください")?;
 	let binary = if cfg!(windows) {
 		"emulator.exe"
@@ -81,7 +81,7 @@ fn avds() -> Result<Vec<Value>> {
 		.lines()
 		.map(str::trim)
 		.filter(|name| !name.is_empty())
-		.map(|name| json!({"platform":"android","name":name,"id":name,"kind":"avd"}))
+		.map(String::from)
 		.collect())
 }
 
@@ -105,9 +105,14 @@ pub fn list(platform: Option<Platform>, machine: bool) -> Result<()> {
 		Some(target) => vec![target],
 	};
 	for target in targets {
-		let result = match target {
+		let result: Result<Vec<Value>> = match target {
 			Platform::Ios => simulators().map(|s| s.into_iter().map(row).collect()),
-			Platform::Android => avds(),
+			Platform::Android => avd_names().map(|names| {
+				names
+					.into_iter()
+					.map(|name| json!({"platform":"android","name":name,"id":name,"kind":"avd"}))
+					.collect()
+			}),
 			_ => bail!("devices には ios または android を指定してください"),
 		};
 		match result {

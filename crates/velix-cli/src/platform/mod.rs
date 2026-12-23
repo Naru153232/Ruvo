@@ -4,6 +4,8 @@
 //! - `velix dev <platform>` の指定と、対応状況
 //! - iOS、Android などを足すときに実装する [`Driver`]
 
+#[cfg(test)]
+mod android;
 mod desktop;
 mod http;
 mod ios;
