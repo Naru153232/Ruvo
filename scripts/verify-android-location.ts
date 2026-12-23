@@ -45,8 +45,8 @@ function verify(name: string, optedIn: boolean, expected: boolean): void {
 	const dest = join(work, name);
 
 	run("unzip", "-q", apk, "assets/*", "lib/*", "classes.dex", "-d", dest);
-	const feature = expected ? "location" : "base";
 
+	const feature = expected ? "location" : "base";
 	run(process.execPath, "--experimental-strip-types", "scripts/verify-runtime.ts", dest, feature);
 	console.log("位置権限と DEX の検査に成功しました", name, info.bundleBytes);
 }

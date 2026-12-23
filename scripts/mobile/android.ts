@@ -14,6 +14,7 @@ function latest(parent: string, filter: RegExp, file: string): string {
 
 	names.sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
 	assert(names.length, parent + " に " + file + " が必要です");
+
 	return join(parent, names[0]);
 }
 

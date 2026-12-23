@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 
-const dir = process.argv[2]!;
+const dir = process.argv[2];
 
 assert(dir, "引数に Web のビルド先を指定してください");
 

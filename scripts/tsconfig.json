@@ -8,7 +8,7 @@
 		"allowImportingTsExtensions": true,
 		"erasableSyntaxOnly": true,
 		"verbatimModuleSyntax": true,
-		"lib": ["es2022", "dom"],
+		"lib": ["es2022"],
 		"types": ["node"],
 		"typeRoots": ["../packages/velix/node_modules/@types"]
 	},

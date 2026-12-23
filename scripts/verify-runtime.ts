@@ -6,12 +6,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 
-const dir = process.argv[2]!;
+const dir = process.argv[2];
 const features = process.argv[3];
 
 if (features && features !== "base") {
 	const options = features.split(",");
-
 	const known = ["storage", "files", "haptics", "notifications", "camera", "location"];
 
 	assert(options.every((f) => known.includes(f)), features);
@@ -94,6 +93,7 @@ function inspect(directory: string): void {
 		}
 
 		assert(item.isFile(), file);
+
 		const developmentFiles = ["settings.js", "dev.json", "development.js", "scope.js"];
 
 		assert(!developmentFiles.includes(item.name), file);

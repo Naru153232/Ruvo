@@ -56,6 +56,7 @@ function snapshots(): void {
 		assert.equal(data.readUInt32BE(20), 600);
 		return data;
 	};
+
 	const first = capture("one", 1);
 
 	assert.deepEqual(capture("repeat", 1), first);
@@ -223,6 +224,7 @@ try {
 		storage: false, files: false, haptics: false,
 		notifications: false, camera: false, location: false,
 	});
+
 	const unused = ["velix/router", "velix/storage", "velix/device", "velix/animation"];
 
 	assert(!info.modules.some((item) => unused.includes(item.id)));
