@@ -35,6 +35,7 @@
 		"./file-data": "./src/file-data.ts",
 		"./file-web": "./src/file-web.ts",
 		"./files": "./src/files.ts",
+		"./form": "./src/form.ts",
 		"./jsx-runtime": "./src/jsx-runtime.ts",
 		"./layout": "./src/layout.ts",
 		"./props": "./src/props.ts",
