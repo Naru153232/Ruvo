@@ -198,6 +198,17 @@ fn simple_screens_skip_numeric_motion() {
 	}
 }
 
+/// レイアウト部品は使うときだけ含め、画面を先に接続する。
+#[test]
+fn layout_components_follow_imports() {
+	let plain = compile(r#"import { View } from "velix"; export const a = View;"#);
+	assert!(!contains(&plain, "velix/layout"));
+	let used = compile(r#"import { Row } from "velix"; export const a = Row;"#);
+	assert!(contains(&used, "velix/core"));
+	assert!(contains(&used, "velix/layout"));
+	assert!(!contains(&used, "velix"));
+}
+
 /// 補間を利用する経路を残し、名前付き import の順序にかかわらず画面を先に接続する。
 #[test]
 fn numeric_motion_survives_alias_namespace_and_lazy_imports() {

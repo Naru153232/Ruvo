@@ -13,6 +13,7 @@ const stars = [
 /** 初めて開いたときの手本。画面中央に収まる範囲に五つの星を置く。 */
 function guide(width: number, height: number): Point[] {
 	const scale = Math.min(1.4, width / 370, height / 550);
+
 	return [[-115, 20], [-56, -48], [0, 14], [70, -13], [108, 40]].map(([x, y], id) => ({
 		id, x: width / 2 + x * scale, y: height / 2 + y * scale - 20,
 	}));
@@ -22,6 +23,7 @@ function guide(width: number, height: number): Point[] {
 function Line({ from, to }: { from: Point; to: Point; }): JSX.Element {
 	const dx = to.x - from.x;
 	const dy = to.y - from.y;
+
 	return <View className="line" style={{
 		left: from.x, top: from.y - 1, width: Math.hypot(dx, dy),
 		transform: "rotate(" + Math.atan2(dy, dx) * 180 / Math.PI + "deg)",
@@ -56,8 +58,13 @@ export default function App(): JSX.Element {
 	function update({ type, pointerId: id, x, y }: PointerEvent): void {
 		const current = points.value;
 		const index = current.findIndex((point) => point.id === id);
-		if (index < 0 && type !== "pointerdown") return;
+
+		if (index < 0 && type !== "pointerdown") {
+			return;
+		}
+
 		const next = current.slice();
+
 		next[index < 0 ? current.length : index] = { id, x, y };
 		points.value = next;
 		peak.value = Math.max(peak.value, next.length);

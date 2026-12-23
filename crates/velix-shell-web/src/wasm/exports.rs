@@ -122,6 +122,7 @@ extern "C" fn velix_viewport(
 			ColorScheme::Light
 		},
 		reduced_motion: reduced_motion != 0,
+		..Viewport::new(width, height, scale)
 	};
 	VIEWPORT.set(viewport);
 	with_app(false, |app| app.set_viewport(viewport));

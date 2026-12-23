@@ -88,6 +88,7 @@ impl RootController {
 				_ => ColorScheme::Light,
 			},
 			reduced_motion: UIAccessibilityIsReduceMotionEnabled(),
+			..Viewport::new(0.0, 0.0, 1.0)
 		})
 	}
 }

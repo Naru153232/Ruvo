@@ -8,6 +8,7 @@ import "./App.css";
 function Chart({ point }: { point: Position | null; }) {
 	const x = point ? (point.longitude + 180) / 3.6 : 50;
 	const y = point ? (90 - point.latitude) / 1.8 : 50;
+
 	return (
 		<View className="chart" aria-hidden={true}>
 			<View className="grid">
@@ -63,6 +64,7 @@ function reason(error: unknown): string {
 			case "busy": return "前の操作を終えてください";
 		}
 	}
+
 	return "もう一度お試しください";
 }
 
@@ -75,24 +77,37 @@ export default function App() {
 
 	/** 先に古い測定点を消し、一件だけ受け付ける。 */
 	async function locate() {
-		if (!supported || pending.value) return;
+		if (!supported || pending.value) {
+			return;
+		}
+
 		const next = Location.current();
+
 		pending.value = next;
 		point.value = null;
 		message.value = "";
+
 		try {
 			const value = await next;
-			if (pending.value === next) point.value = value;
+
+			if (pending.value === next) {
+				point.value = value;
+			}
 		} catch (error) {
-			if (pending.value === next) message.value = reason(error);
+			if (pending.value === next) {
+				message.value = reason(error);
+			}
 		} finally {
-			if (pending.value === next) pending.value = null;
+			if (pending.value === next) {
+				pending.value = null;
+			}
 		}
 	}
 
 	/** 待機と座標を解放する。アプリ内の記録や外部への送信は行わない。 */
 	function clear() {
 		const task = pending.value;
+
 		pending.value = null;
 		task?.cancel();
 		point.value = null;
@@ -105,6 +120,7 @@ export default function App() {
 	const hint = !supported ? "この環境では利用できません"
 		: task ? "位置を確認しています…"
 			: value ? `精度の目安　約 ${value.accuracy} m` : "必要に応じて許可画面が開きます";
+
 	return (
 		<View className="page">
 			<View className="content">
@@ -118,7 +134,13 @@ export default function App() {
 					<Text className="body">このアプリは位置を保存・送信しません。</Text>
 					<Text className={message.value ? "notice" : "hint"}>{message.value || hint}</Text>
 					{supported && (
-						<Button className="primary" onPress={() => { if (task) task.cancel(); else void locate(); }}>
+						<Button className="primary" onPress={() => {
+							if (task) {
+								task.cancel();
+							} else {
+								void locate();
+							}
+						}}>
 							{task ? "中止する" : value ? "もう一度確認" : "現在地を確認"}
 						</Button>
 					)}

@@ -195,3 +195,42 @@ test("非公開の値を通常欄へ渡さず、編集を終えると一時的�
 	assert.equal(fallback.hidden, true);
 	assert.equal(fallback.value, "");
 });
+
+test("押せる役割は種類が変わってもボタンとして操作でき、表示だけの役割は押せない", (t) => {
+	const { access, actions } = setup(t);
+	const item = (id, role, pressable) => ({ ...field(id, role + "の名前"), value: null, role, pressable });
+	access.render([
+		item("1", "checkbox", true),
+		item("2", "button", true),
+		item("3", "heading", false),
+		{ ...item("4", "link", true), disabled: true },
+		{ ...item("5", "tab", true), focused: true },
+	]);
+	const [checkbox, button, heading, link, tab] = access.root.children;
+
+	assert.equal(checkbox.getAttribute("role"), "checkbox");
+	assert.equal(checkbox.textContent, "checkboxの名前");
+	assert.equal(button.getAttribute("role"), null);
+	assert.equal(heading.getAttribute("role"), "heading");
+	assert.equal(document.activeElement, tab);
+
+	for (const element of access.root.children) {
+		element.dispatchEvent(new Event("click"));
+	}
+
+	assert.equal(link.disabled, true);
+	assert.deepEqual(actions, [[1, 0], [2, 0], [5, 0]]);
+});
+
+test("スライダーへ移ったらブラウザのフォーカスも移し、前のボタンに空白キーを渡さない", (t) => {
+	const { access } = setup(t);
+	const item = (id, role, pressable, focused) => ({ ...field(id, role), role, pressable, focused });
+
+	access.render([item("1", "button", true, true), item("2", "slider", false, false)]);
+	const [button, slider] = access.root.children;
+	assert.equal(document.activeElement, button);
+
+	access.render([item("1", "button", true, false), item("2", "slider", false, true)]);
+	assert.equal(document.activeElement, slider);
+	assert.equal(slider.tabIndex, -1);
+});

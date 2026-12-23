@@ -29,4 +29,4 @@
 
 機能が増えるとキャッシュが増えます。機能を追加するときは、依存の大きさ、再コンパイルの頻度、権限の要否を測り、独立させる単位を再検討します。ビルド時の選択にアクセス制御の役割はありません。許可や実際の操作はホストと OS の側で判定します。
 
-[コンパイラの検査](../../crates/velix-compiler/tests/features.rs) ・ [キャッシュの検査](../../crates/velix-cli/src/cache/tests.rs) ・ [実ファイルの検査](../../scripts/verify-runtime.mjs)
+[コンパイラの検査](../../crates/velix-compiler/tests/features.rs) ・ [キャッシュの検査](../../crates/velix-cli/src/cache/tests.rs) ・ [実ファイルの検査](../../scripts/verify-runtime.ts)

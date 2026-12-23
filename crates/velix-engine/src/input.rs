@@ -11,6 +11,7 @@ use velix_platform::{
 use crate::css::style::{Display, Overflow, Position};
 use crate::engine::Engine;
 use crate::hit::{hit, screen_rect, scroll_range};
+use crate::semantics::{has_role, is_operable, is_pressable};
 use crate::text_input::Caret;
 use crate::tree::{Node, Tree};
 
@@ -37,6 +38,8 @@ pub struct Input {
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
 	pub reveal_focus: bool,
+	/// 次の配置の後に、キャレットが見えるまで複数行の欄をスクロールするか。
+	pub reveal_caret: bool,
 	pub caret: Caret,
 }
 
@@ -122,7 +125,7 @@ fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
 /// フォーカスを受け取れる要素かを返す。
 fn is_focusable(tree: &Tree, id: NodeId) -> bool {
 	let node = &tree.nodes[&id];
-	matches!(node.tag(), "input" | "button") && !node.is_disabled()
+	has_role(node, is_operable) && !node.is_disabled()
 }
 
 /// 使えない指定のある要素か、その中かを返す。
@@ -220,7 +223,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// マウスで入力欄を押したときに、キャレットを置くか単語を選ぶ。
 	fn press_text(&mut self, pointer: u64, target: NodeId, point: Point, now: Time) {
-		if self.tree.interaction.focus != Some(target) || self.tree.nodes[&target].tag() != "input"
+		if self.tree.interaction.focus != Some(target) || !self.tree.nodes[&target].is_text_field()
 		{
 			return;
 		}
@@ -338,9 +341,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				if !input_available(&self.tree, target) {
 					return true;
 				}
-				let is_input = |node: &Node| node.tag() == "input";
 				// フォーカスの通知の中で、アプリが消していることがある。
-				if focus == Some(target) && self.tree.get(target).is_some_and(is_input) {
+				if focus == Some(target) && self.tree.get(target).is_some_and(Node::is_text_field) {
 					self.place_caret(target, point, false);
 				}
 			}
@@ -576,7 +578,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 1つの要素だけを、範囲の中でスクロールする。
-	fn scroll_node(&mut self, id: NodeId, by: Point) {
+	pub(crate) fn scroll_node(&mut self, id: NodeId, by: Point) {
 		let range = scroll_range(&self.tree, id, &self.viewport);
 		let old = self.tree.nodes[&id].layout.scroll;
 		let new = Point {
@@ -622,7 +624,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// キーボードと支援技術からのボタン操作には現在の表示領域の中心を渡す。
 	pub(crate) fn press_button(&mut self, id: NodeId) {
-		if self.tree.get(id).is_none_or(|node| node.tag() != "button")
+		if self
+			.tree
+			.get(id)
+			.is_none_or(|node| !has_role(node, is_pressable))
 			|| is_disabled(&self.tree, id)
 		{
 			return;
@@ -657,7 +662,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.refresh_input_focus();
 		let focus = self.tree.interaction.focus;
 		let is_button = focus.is_some_and(|id| {
-			self.tree.nodes[&id].tag() == "button" && !is_disabled(&self.tree, id)
+			has_role(&self.tree.nodes[&id], is_pressable) && !is_disabled(&self.tree, id)
 		});
 		match &*event.key {
 			"Tab" if event.down => self.move_focus(event.modifiers.shift),

@@ -10,6 +10,7 @@ use velix_platform::{
 use velix_protocol::{EngineError, EngineMessage, Update};
 
 use crate::css::cascade::StyleSet;
+use crate::css::style::TextScale;
 use crate::device::Gesture;
 use crate::hit;
 use crate::input::Input;
@@ -632,6 +633,8 @@ fn viewport_payload(viewport: &Viewport) -> Value {
 		},
 		"keyboardHeight": viewport.keyboard_height,
 		"reducedMotion": viewport.reduced_motion,
+		"fontScale": TextScale::new(viewport.font_scale).factor(),
+		"highContrast": viewport.high_contrast,
 		"colorScheme": if viewport.color_scheme == velix_platform::ColorScheme::Dark { "dark" } else { "light" },
 	})
 }

@@ -25,7 +25,7 @@ VELIX_DEV_URL=ws://127.0.0.1:ポート VELIX_TOKEN=トークン target/release/v
 | `src/commands.rs` | AppKit の編集コマンドと Engine の命令の対応 |
 | `src/mouse.rs` | マウスのボタンとスクロール量の解釈 |
 | `src/picture.rs` | 画像を展開する大きさの決定 |
-| `src/focus.rs` | 支援技術に知らせるフォーカスの移動の判定 |
+| `src/focus.rs`、`src/geometry.rs` | 支援技術に知らせるフォーカスの移動の判定と、座標の変換 |
 | `src/macos/` | AppKit との接続。macOS 向けのときだけビルドする |
 
 `src/macos/` 以外は、どの OS でも `cargo test -p velix-shell-macos` で確認できる。

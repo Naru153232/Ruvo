@@ -42,8 +42,8 @@
 ## 更新手順
 
 ```sh
-node scripts/dependencies.mjs
-node scripts/dependencies.mjs --check
+node --experimental-strip-types scripts/dependencies.ts
+node --experimental-strip-types scripts/dependencies.ts --check
 cargo tree --locked -e normal -p velix-shell-macos --no-default-features --features packaged
 ```
 

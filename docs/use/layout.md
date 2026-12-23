@@ -1,0 +1,27 @@
+# レイアウト部品
+
+`View` にクラスを付けた部品です。`View` と同じ属性を指定でき、見た目の既定値はアプリの CSS で上書きできます。
+
+```tsx
+import { Container, Divider, Row, Spacer, Text } from "velix";
+
+<Container padding={16} gap={12}>
+	<Row gap={8}>
+		<Text>見出し</Text>
+		<Spacer />
+		<Text>右端</Text>
+	</Row>
+	<Divider />
+</Container>;
+```
+
+| 名前 | 使い方 |
+|---|---|
+| `Row` / `Column` | 子を横、縦に並べる。CSS で `display: flex` を指定し直すと、向きも指定が必要になる |
+| `Container` | 中身の幅を 960px までにして中央に置く |
+| `Spacer` | 並びの残りの空間を埋める |
+| `Divider` | 区切りの線。`Row` の直下では縦線になる |
+
+`* { margin: 0 }` のような一括指定は、`Container` の中央寄せも上書きします。
+
+[SafeAreaView](safe-area-view.md) ・ [ScrollView](scroll-view.md)

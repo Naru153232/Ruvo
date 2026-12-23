@@ -5,13 +5,14 @@ use std::rc::Rc;
 
 use serde_json::{Value, json};
 use velix_platform::{
-	JsEngine, NodeId, Platform, Point, Rect, TextInput, TextInputKind, TextLayout, TextSystem, Time,
+	JsEngine, NodeId, Platform, Point, Rect, TextInput, TextInputKind, TextLayout, TextPosition,
+	TextSystem, Time,
 };
 
-use crate::edit::{EditCommand, Editor, TextInputState, paragraph};
+use crate::edit::{EditCommand, Editor, TextInputState};
 use crate::engine::Engine;
 use crate::hit::screen_rect;
-use crate::paint::{content_rect, shown_range, shown_text};
+use crate::paint::{content_rect, shown_range, shown_text, text_origin};
 use crate::tree::ElementData;
 
 /// キャレットが点いている時間と消えている時間。
@@ -88,6 +89,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.tree.interaction.focus = id;
 		self.mark_changed_state(old, id);
 		self.input.reveal_focus = id.is_some();
+		self.input.reveal_caret = id.is_some();
 		if let Some(old) = old {
 			self.emit(old, "blur", Value::Null);
 		}
@@ -140,17 +142,53 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.tree.get_mut(id)?.element_mut()?.editor.as_deref_mut()
 	}
 
+	/// 文字を隠す入力欄かを返す。隠した文字は、履歴とクリップボードに残さない。
+	fn is_secret(&self, id: NodeId) -> bool {
+		let element = self.tree.get(id).and_then(|node| node.element());
+		element.is_some_and(|element| element.text("type") == Some("password"))
+	}
+
+	/// 元に戻せるかを返す。メニューの表示に使う。
+	pub fn can_undo(&self) -> bool {
+		self.focused_editor().is_some_and(Editor::can_undo)
+	}
+
+	/// やり直せるかを返す。メニューの表示に使う。
+	pub fn can_redo(&self) -> bool {
+		self.focused_editor().is_some_and(Editor::can_redo)
+	}
+
+	/// 編集中の入力欄の、読み取り用の状態を返す。隠す入力欄は履歴を持たない。
+	fn focused_editor(&self) -> Option<&Editor> {
+		let id = self.focused_input()?;
+		self.tree.get(id)?.element()?.editor.as_deref()
+	}
+
 	/// フォーカスした入力欄を編集し、変わったことをアプリに伝える。
-	fn edit_focused(&mut self, edit: impl FnOnce(&mut Editor)) -> bool {
+	pub(crate) fn edit_focused(&mut self, edit: impl FnOnce(&mut Editor)) -> bool {
 		self.refresh_input_focus();
 		let Some(id) = self.focused_input() else {
 			self.settle();
 			return false;
 		};
+
+		let secret = self.is_secret(id);
 		let editor = self.editor(id).expect("確認済み");
+
+		if secret {
+			editor.forget_history();
+		}
+
 		let before = editor.text().to_owned();
 		edit(editor);
+
+		if secret {
+			editor.forget_history();
+		}
+
 		let text = editor.text().to_owned();
+		let is_multiline = editor.is_multiline();
+		self.input.reveal_caret = true;
 		self.input.caret.restart(self.platform.now());
 		self.dirty = true;
 		if text != before {
@@ -158,17 +196,25 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let element = self.tree.get_mut(id).and_then(|node| node.element_mut());
 			let props = &mut element.expect("確認済み").props;
 			props.insert("value".to_owned(), Value::String(text.clone()));
+
+			if is_multiline {
+				self.tree.mark_layout(id);
+			}
+
 			self.emit(id, "input", json!({ "value": text }));
 		}
+
+		if let Some(editor) = self.editor(id) {
+			editor.reported();
+		}
+
 		self.settle();
 		true
 	}
 
 	/// 編集中の文字と選択範囲を返す。入力欄にフォーカスがなければ `None`。
 	pub fn text_input_state(&self) -> Option<TextInputState> {
-		let id = self.focused_input()?;
-		let element = self.tree.get(id)?.element()?;
-		Some(element.editor.as_ref()?.state())
+		self.focused_editor().map(Editor::state)
 	}
 
 	/// 文字を置き換え、末尾にキャレットを置く。範囲がなければ、変換中か選択中の文字を置き換える。
@@ -209,7 +255,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let element = element.expect("確認済み");
 		let editor = element.editor.as_ref().expect("確認済み");
 		let selected = editor.text()[editor.selection()].to_owned();
-		let secret = element.text("type") == Some("password");
+		let is_multiline = editor.is_multiline();
+		let secret = self.is_secret(id);
+
 		match command {
 			EditCommand::Copy | EditCommand::Cut => {
 				if selected.is_empty() || secret {
@@ -219,12 +267,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				if command == EditCommand::Copy {
 					return true;
 				}
-				self.edit_focused(|editor| editor.replace(None, ""))
+				self.edit_focused(|editor| editor.paste(""))
 			}
 			EditCommand::Paste => match self.platform.read_clipboard() {
-				Some(text) => self.edit_focused(|editor| editor.replace(None, &text)),
+				Some(text) => self.edit_focused(|editor| editor.paste(&text)),
 				None => true,
 			},
+			// 1行の欄では、ホストが改行のキーを別の用途に使えるようにする。
+			EditCommand::InsertNewline if !is_multiline => false,
+			_ if self.edit_lines(command) => true,
 			_ => self.edit_focused(|editor| {
 				editor.run(command);
 			}),
@@ -232,17 +283,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 入力欄の文字を配置し、画面での左上の位置と一緒に返す。
-	fn input_layout(&mut self, id: NodeId) -> Option<(Rc<dyn TextLayout>, Point, Rect)> {
+	pub(crate) fn input_layout(&mut self, id: NodeId) -> Option<(Rc<dyn TextLayout>, Point, Rect)> {
 		let node = self.tree.get(id)?;
 		let element = node.element()?;
 		let editor = element.editor.as_ref()?;
 		let shown = shown_text(element, editor.text());
-		let layout = self.text.layout(&paragraph(&shown, &node.style), None);
+		let (paragraph, width) = editor.paragraph(&shown, &node.style);
+		let layout = self.text.layout(&paragraph, width);
 		let inner = content_rect(node, screen_rect(&self.tree, id));
-		let origin = Point {
-			x: inner.x - editor.scroll,
-			y: inner.y + (inner.height - layout.size().height) / 2.0,
-		};
+		let origin = text_origin(node, editor, inner, layout.size().height);
+
 		Some((layout, origin, inner))
 	}
 
@@ -261,11 +311,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some((layout, origin, _)) = self.input_layout(id) else {
 			return Vec::new();
 		};
+		let caret = self.caret_rect(id);
+		let editor = self.focused_editor().expect("確認済み");
+		let is_caret = editor.to_utf8(range.clone()) == (editor.caret()..editor.caret());
 		let range = self.to_shown(id, range);
 		let rects = match range.is_empty() {
+			// 折り返しの位置では、キャレットのある側の行を返す。
+			true if is_caret => return caret.into_iter().collect(),
 			true => vec![layout.caret(range.start)],
 			false => layout.selection(range),
 		};
+
 		rects
 			.into_iter()
 			.map(|rect| rect.offset(origin.x, origin.y))
@@ -277,40 +333,40 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(id) = self.focused_input() else {
 			return 0;
 		};
-		let offset = self.offset_at(id, point);
+		let offset = self.position_at(id, point).offset;
 		let editor = self.editor(id).expect("確認済み");
 		editor.to_utf16(0..offset).end
 	}
 
 	/// 点に最も近い、元の文字列での位置を返す。
-	fn offset_at(&mut self, id: NodeId, point: Point) -> usize {
+	fn position_at(&mut self, id: NodeId, point: Point) -> TextPosition {
 		let Some((layout, origin, _)) = self.input_layout(id) else {
-			return 0;
+			return TextPosition::default();
 		};
-		let shown = layout.offset_at(Point {
+		let shown = layout.position_at(Point {
 			x: point.x - origin.x,
 			y: point.y - origin.y,
 		});
 		let element = self.tree.nodes[&id].element().expect("入力欄は要素");
 		let text = element.editor.as_ref().map_or("", |editor| editor.text());
 		let boundaries = text.char_indices().map(|(index, _)| index);
-		boundaries
+		let offset = boundaries
 			.chain([text.len()])
-			.find(|offset| shown_range(element, text, *offset..*offset).start >= shown)
-			.unwrap_or(text.len())
+			.find(|offset| shown_range(element, text, *offset..*offset).start >= shown.offset)
+			.unwrap_or(text.len());
+
+		TextPosition {
+			offset,
+			line_end: shown.line_end,
+		}
 	}
 
 	/// 点の位置にキャレットを置く。`extend` なら選択範囲を広げる。
 	pub(crate) fn place_caret(&mut self, id: NodeId, point: Point, extend: bool) {
-		let offset = self.offset_at(id, point);
+		let position = self.position_at(id, point);
 		self.edit_focused(|editor| {
 			editor.finish_composing();
-			let selection = editor.selection();
-			let anchor = match editor.caret() == selection.start {
-				true => selection.end,
-				false => selection.start,
-			};
-			editor.select(if extend { anchor } else { offset }, offset);
+			editor.move_to(position, extend, None);
 		});
 		self.platform.text_input_changed();
 	}
@@ -332,35 +388,64 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
-	/// キャレットが見えるように文字をずらし、位置をホストに伝える。
-	pub(crate) fn update_text_input(&mut self) {
-		let Some(id) = self.focused_input() else {
+	/// 画面でのキャレットの矩形を返す。
+	pub(crate) fn caret_rect(&mut self, id: NodeId) -> Option<Rect> {
+		let (layout, origin, _) = self.input_layout(id)?;
+		let element = self.tree.get(id)?.element()?;
+		let editor = element.editor.as_ref()?;
+		let caret = editor.caret()..editor.caret();
+		let position = TextPosition {
+			offset: shown_range(element, editor.text(), caret).start,
+			line_end: editor.at_line_end(),
+		};
+
+		Some(layout.caret_at(position).offset(origin.x, origin.y))
+	}
+
+	/// 1行の欄で、はみ出した文字をずらしてキャレットを見せる。
+	fn shift_line(&mut self, id: NodeId) {
+		let Some(caret) = self.caret_rect(id) else {
 			return;
 		};
 		let Some((layout, origin, inner)) = self.input_layout(id) else {
 			return;
 		};
-		let editor = self.editor(id).expect("確認済み");
-		let caret = editor.to_utf16(0..editor.caret()).end;
-		let old_scroll = editor.scroll;
-		let at = self.to_shown(id, caret..caret).start;
-		let caret = layout.caret(at);
+
+		let caret = caret.x - origin.x;
 		// 欄の右端に、キャレットの幅だけ余裕を残す。
 		let room = (inner.width - 2.0).max(0.0);
 		let longest = (layout.size().width - room).max(0.0);
-		let scroll = old_scroll
-			.max(caret.x - room)
-			.min(caret.x)
+		let editor = self.editor(id).expect("確認済み");
+
+		editor.scroll = (editor.scroll.max(caret - room))
+			.min(caret)
 			.clamp(0.0, longest);
-		self.editor(id).expect("確認済み").scroll = scroll;
-		let node = &self.tree.nodes[&id];
-		let element = node.element().expect("入力欄は要素");
+	}
+
+	/// キャレットが見えるように文字をずらし、位置をホストに伝える。
+	pub(crate) fn update_text_input(&mut self) {
+		let Some(id) = self.focused_input() else {
+			return;
+		};
+		let is_multiline = self.editor(id).expect("確認済み").is_multiline();
+
+		match is_multiline {
+			true => self.reveal_caret(id),
+			false => self.shift_line(id),
+		}
+
+		// `scroll` の通知を受けたアプリが、欄を消していることがある。
+		let Some(caret) = self.caret_rect(id) else {
+			return;
+		};
+		let element = self.tree.nodes[&id].element().expect("入力欄は要素");
 		let input = TextInput {
-			caret: caret.offset(origin.x + old_scroll - scroll, origin.y),
+			caret,
 			kind: input_kind(element),
 			secure: element.text("type") == Some("password"),
-			multiline: false,
+			multiline: is_multiline,
 		};
+
 		if self.input.caret.reported != Some(input) {
 			self.input.caret.reported = Some(input);
 			self.platform.set_text_input(Some(input));
