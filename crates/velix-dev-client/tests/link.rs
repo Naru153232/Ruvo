@@ -60,6 +60,31 @@ fn exchanges_and_reconnects() {
 	assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Connected));
 }
 
+/// 更新をまとめた描画では最後の版だけを報告し、同じ画面の再描画では重複しない。
+#[test]
+fn reports_only_the_latest_drawn_revision_once() {
+	let (listener, link, events) = start();
+	let mut socket = accept(&listener);
+	socket.get_mut().set_read_timeout(Some(WAIT)).unwrap();
+	assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Connected));
+	link.presented();
+	for rev in [1, 2] {
+		link.send(&EngineMessage::Applied { rev, ms: 0.5 });
+	}
+	link.presented();
+	link.presented();
+	link.send(&EngineMessage::Applied { rev: 3, ms: 0.5 });
+	for message in [
+		EngineMessage::Applied { rev: 1, ms: 0.5 },
+		EngineMessage::Applied { rev: 2, ms: 0.5 },
+		EngineMessage::Presented { rev: 2 },
+		EngineMessage::Applied { rev: 3, ms: 0.5 },
+	] {
+		let reply = socket.read().unwrap().into_text().unwrap();
+		assert_eq!(EngineMessage::from_json(&reply).unwrap(), message);
+	}
+}
+
 /// 一時停止中はつながず、復帰するとつなぎ直す。
 #[test]
 fn pauses_and_resumes() {

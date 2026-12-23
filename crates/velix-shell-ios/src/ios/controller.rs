@@ -108,10 +108,18 @@ define_class!(
 			let layer = self.text_view().layer();
 			let mut nodes = None;
 			self.drive(|host| {
-				host.draw(&layer);
+				if !host.draw(&layer) {
+					return;
+				}
+				#[cfg(feature = "development")]
+				if let Some(link) = self.ivars().link.borrow().as_ref() {
+					link.presented();
+				}
 				nodes = Some(host.engine.semantics());
 			});
-			if let Some(nodes)=nodes { self.text_view().sync_accessibility(nodes); }
+			if let Some(nodes) = nodes {
+				self.text_view().sync_accessibility(nodes);
+			}
 		}
 
 		/// キーボードが現れる、消える、大きさを変える。

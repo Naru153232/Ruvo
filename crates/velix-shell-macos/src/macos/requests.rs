@@ -105,6 +105,10 @@ impl HostView {
 		if let Some(image) = self.drive(Host::draw).flatten() {
 			if let Some(layer) = self.layer() {
 				surface::present(&layer, &image);
+				#[cfg(feature = "development")]
+				if let Some(link) = ivars.link.borrow().as_ref() {
+					link.presented();
+				}
 			}
 			*ivars.image.borrow_mut() = Some(image);
 			self.sync_accessibility();

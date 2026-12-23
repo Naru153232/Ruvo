@@ -290,6 +290,10 @@ impl Host {
 		};
 		let Err(error) = surface.present(frame) else {
 			self.surface_failures = 0;
+			#[cfg(feature = "development")]
+			if let Some(link) = &self.link {
+				link.presented();
+			}
 			return;
 		};
 		self.surface = None;

@@ -8,6 +8,7 @@
 //! iOS と Android は背面へ回ったアプリのソケットを予告なく無効にする。そのため背面では自分から閉じ、
 //! 復帰時につなぎ直す。サーバーは接続のたびに全件を送るので、背面にいた間の変更も届く。
 
+use std::cell::Cell;
 use std::io::{self, ErrorKind};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
@@ -52,6 +53,8 @@ enum Command {
 /// 開発サーバーとの接続。破棄すると接続を閉じ、スレッドも終わる。
 pub struct DevLink {
 	commands: Sender<Command>,
+	/// UI スレッドが適用を終え、まだ描画先へ提出していない最新の版。
+	pending_frame: Cell<Option<u64>>,
 }
 
 /// 1 回の接続が終わった理由。
@@ -72,16 +75,30 @@ impl DevLink {
 		thread::Builder::new()
 			.name("velix-dev-link".into())
 			.spawn(move || run(&config, platform, &receiver, &on_event))?;
-		Ok(Self { commands })
+		Ok(Self {
+			commands,
+			pending_frame: Cell::new(None),
+		})
 	}
 
 	/// メッセージを送る。切断中のものは捨てる（再接続時に全件が届き直すため）。
 	pub fn send(&self, message: &EngineMessage) {
+		if let EngineMessage::Applied { rev, .. } = message {
+			self.pending_frame.set(Some(*rev));
+		}
 		let _ = self.commands.send(Command::Send(message.to_json()));
+	}
+
+	/// 描画先が受け取ったフレームの版を一度だけ知らせる。複数の更新は一枚にまとまる。
+	pub fn presented(&self) {
+		if let Some(rev) = self.pending_frame.take() {
+			self.send(&EngineMessage::Presented { rev });
+		}
 	}
 
 	/// 接続を閉じ、`resume` まで再接続しない。
 	pub fn pause(&self) {
+		self.pending_frame.set(None);
 		let _ = self.commands.send(Command::Pause);
 	}
 

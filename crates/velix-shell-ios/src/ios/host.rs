@@ -101,15 +101,17 @@ impl Host {
 		}
 	}
 
-	/// 今の画面を描いてレイヤーに表示する。
-	pub fn draw(&mut self, layer: &CALayer) {
+	/// 今の画面を描き、レイヤーに渡せたかを返す。
+	pub fn draw(&mut self, layer: &CALayer) -> bool {
 		let frame = self.renderer.draw(self.engine.frame());
 		if !surface::present(layer, frame.pixels, frame.width, frame.height) {
 			eprintln!(
 				"[error] 画面を表示できません（{}x{}）",
 				frame.width, frame.height
 			);
+			return false;
 		}
+		true
 	}
 
 	/// 作り直せるものを捨てる。

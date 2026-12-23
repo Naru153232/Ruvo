@@ -1,6 +1,6 @@
 /**
- * Web の保存から再描画までを計測する。アプリのファイルは専用の一時ディレクトリに作る。
- * 引数は CLI のパス。--no-open の場合は表示したアドレスを手で開く。
+ * 保存から各ホストによる描画の通知までを計測する。一時ディレクトリにアプリを作る。
+ * 引数は CLI のパスと対象名。Web で --no-open の場合は表示したアドレスを手で開く。
  */
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
@@ -12,11 +12,13 @@ import { createInterface } from "node:readline";
 import { performance } from "node:perf_hooks";
 
 const cli = resolve(process.argv[2] ?? "target/release/velix");
-const scratch = mkdtempSync(join(tmpdir(), "velix-measure-"));
-const project = join(scratch, "counter");
+const platform = process.argv.slice(3).find(arg => !arg.startsWith("--")) ?? "web";
+assert(["web", "macos", "ios", "android"].includes(platform));
 const warmup = 5;
 const repeat = Number(process.env.VELIX_BENCH_COUNT ?? 30);
 assert(Number.isSafeInteger(repeat) && repeat >= 2 && repeat <= 10000);
+const scratch = mkdtempSync(join(tmpdir(), "velix-measure-"));
+const project = join(scratch, "counter");
 let server;
 
 /** 受信確認のログを順に処理して、タイムアウトや途中の終了を明示する。 */
@@ -28,7 +30,7 @@ async function waitForFrame(lines, rev, timeout) {
 			if (done) throw new Error("描画確認が届く前にサーバーが終了しました #" + rev);
 			if (value.includes("http://127.0.0.1:")) console.error(value);
 			if (value.includes("エラー")) throw new Error(value);
-			if (value === "#" + rev + " 描画確認: web") return performance.now();
+			if (value === "#" + rev + " 描画確認: " + platform) return performance.now();
 		}
 	} finally {
 		clearTimeout(timer);
@@ -50,7 +52,7 @@ async function measure(name, file, before, after, lines, startRevision) {
 	}
 	times.sort((a, b) => a - b);
 	console.log(JSON.stringify({
-		name, repeat, unit: "ms",
+		name, platform, repeat, unit: "ms",
 		mean: times.reduce((sum, item) => sum + item, 0) / repeat,
 		median: (times[Math.floor((repeat - 1) / 2)] + times[Math.floor(repeat / 2)]) / 2,
 		p95: times[Math.ceil(repeat * 0.95) - 1],
@@ -60,7 +62,7 @@ async function measure(name, file, before, after, lines, startRevision) {
 try {
 	execFileSync(cli, ["create", project]);
 	const options = process.argv.includes("--no-open") ? ["--no-open"] : [];
-	server = spawn(cli, ["dev", "web", "--root", project, ...options], {
+	server = spawn(cli, ["dev", platform, "--root", project, ...options], {
 		stdio: ["ignore", "inherit", "pipe"],
 	});
 	const lines = createInterface({ input: server.stderr })[Symbol.asyncIterator]();
