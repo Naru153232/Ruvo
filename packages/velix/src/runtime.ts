@@ -46,6 +46,10 @@ export type Viewport = {
 	reducedMotion: boolean;
 	/** OS またはブラウザが選択している配色。 */
 	colorScheme?: "light" | "dark";
+	/** OS の文字サイズの倍率。標準は 1。文字の拡大は Engine が行うため、大きさに掛けない。 */
+	fontScale?: number;
+	/** OS で高コントラストの表示が有効か。 */
+	highContrast?: boolean;
 };
 
 export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup";
@@ -141,6 +145,8 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 		keyboardHeight: 0,
 		reducedMotion: false,
 		colorScheme: "light",
+		fontScale: 1,
+		highContrast: false,
 	},
 	engine: null,
 	states: new Map(),
