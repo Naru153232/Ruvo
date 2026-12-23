@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, ensure};
 use velix_protocol::Resources;
 
-use crate::cache::{self, Setup, Toolchain};
+use crate::cache::{self, Optimization, Setup, Toolchain};
 use crate::config::Config;
+use crate::optimize;
 use crate::platform::Platform;
 use crate::project;
 
@@ -42,7 +43,9 @@ impl Request {
 			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;
-		let bundle = files.package(build.tree_shaking, build.minify)?;
+		// debug の配布版は、JS、CSS、画像を書いたとおりに残して原因を追えるようにする。
+		let debug = matches!(build.optimize, Optimization::Debug);
+		let bundle = files.package(build.tree_shaking, build.minify && !debug)?;
 		let features = self.config.features(bundle.features);
 		let output = output::Output::new(&root, &relative)?;
 		let driver = platform.driver(None)?;
@@ -55,10 +58,23 @@ impl Request {
 		)? {
 			Setup::Cached(path) | Setup::Built(path) => path,
 		};
-		let resources = serde_json::to_vec(&Resources {
-			styles: files.styles,
-			assets: files.assets,
-		})?;
+		let mut styles = files.styles;
+		let mut assets = files.assets;
+
+		if !debug {
+			// CSS は JS と同じく `build.minify` に従う。画像は見た目を変えない情報だけを外す。
+			if build.minify {
+				for style in &mut styles {
+					style.css = optimize::css(&style.css);
+				}
+			}
+
+			for asset in &mut assets {
+				optimize::asset(asset);
+			}
+		}
+
+		let resources = serde_json::to_vec(&Resources { styles, assets })?;
 		let staging = output.staging();
 		let app = CompiledApp {
 			js: bundle.code,

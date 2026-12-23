@@ -91,6 +91,7 @@ impl Window {
 	pub unsafe fn from_surface(env: *mut JNIEnv, surface: jobject) -> Option<Self> {
 		// SAFETY: 引数の条件は呼び出し側が保証する。戻り値は参照を1つ持ち、Drop で返す。
 		let window = unsafe { ANativeWindow_fromSurface(env, surface) };
+
 		Some(Self {
 			window: NonNull::new(window)?,
 			size: (0, 0),
@@ -102,6 +103,7 @@ impl Window {
 		if self.size == (width, height) {
 			return Ok(());
 		}
+
 		// SAFETY: window は Drop まで有効で、UI スレッドだけが使う。
 		let status = unsafe {
 			ANativeWindow_setBuffersGeometry(
@@ -111,9 +113,11 @@ impl Window {
 				FORMAT_RGBX_8888,
 			)
 		};
+
 		if status != 0 {
 			return Err(RenderError(format!("大きさを変えられません（{status}）")));
 		}
+
 		self.size = (width, height);
 		Ok(())
 	}
@@ -135,15 +139,19 @@ impl Surface for Window {
 		// dirty が null なら、全体を書き換えることを表す。
 		let status =
 			unsafe { ANativeWindow_lock(self.window.as_ptr(), &raw mut buffer, null_mut()) };
+
 		if status != 0 {
 			return Err(RenderError(format!("描画面を使えません（{status}）")));
 		}
+
 		copy(&buffer, frame);
 		// SAFETY: 直前の lock が成功している。この後 buffer の画素には触れない。
 		let status = unsafe { ANativeWindow_unlockAndPost(self.window.as_ptr()) };
+
 		if status != 0 {
 			return Err(RenderError(format!("画面に送れません（{status}）")));
 		}
+
 		Ok(())
 	}
 }
@@ -151,17 +159,22 @@ impl Surface for Window {
 /// 画素を1行ずつ写す。大きさが違えば、重なる部分だけを写す。
 fn copy(buffer: &NativeBuffer, frame: Frame<'_>) {
 	let size = |value: i32| usize::try_from(value).unwrap_or(0);
+
 	// 大きさの変更が間に合わず、違う形式の領域が返ることに備える。
 	if buffer.bits.is_null() || buffer.format != FORMAT_RGBX_8888 {
 		return;
 	}
+
 	let source_row = frame.width as usize * PIXEL;
 	let row = size(buffer.width.min(buffer.stride)) * PIXEL;
 	let row = row.min(source_row);
+
 	if row == 0 {
 		return;
 	}
+
 	let rows = frame.pixels.chunks_exact(source_row);
+
 	for (y, source) in rows.take(size(buffer.height)).enumerate() {
 		// SAFETY: lock した領域は stride * height * 4 バイトあり、unlock まで他から使われない。
 		// y は height 未満、row は stride * 4 以下なので、書き込みは領域に収まる。
@@ -171,6 +184,7 @@ fn copy(buffer: &NativeBuffer, frame: Frame<'_>) {
 				.bits
 				.cast::<u8>()
 				.add(y * size(buffer.stride) * PIXEL);
+
 			target.copy_from_nonoverlapping(source.as_ptr(), row);
 		}
 	}
@@ -192,13 +206,16 @@ pub fn log(level: LogLevel, message: &str) {
 		LogLevel::Warn => 5,
 		LogLevel::Error => 6,
 	};
+
 	for line in message.lines() {
 		let characters: Vec<char> = line.chars().collect();
+
 		for part in characters.chunks(LOG_LINE) {
 			let text: String = part.iter().filter(|c| **c != '\0').collect();
 			let Ok(text) = CString::new(text) else {
 				continue;
 			};
+
 			// SAFETY: どちらも終端のある文字列で、呼び出しの間だけ読まれる。
 			unsafe { __android_log_write(priority, c"Velix".as_ptr(), text.as_ptr()) };
 		}

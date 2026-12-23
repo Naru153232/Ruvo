@@ -48,7 +48,10 @@ export class WasmHost {
 		this.canvas = canvas;
 		this.services = services;
 		this.renderer = new CanvasRenderer(canvas);
-		this.accessibility = new Accessibility((low, high) => this.run("velix_activate", low, high));
+		this.accessibility = new Accessibility((low, high) => this.run("velix_activate", low, high), {
+			adjust: (low, high, isIncrease) => this.run("velix_adjust", low, high, Number(isIncrease)),
+			releaseFocus: () => canvas.focus({ preventScroll: true }),
+		});
 		this.fonts = new Fonts(() => this.run("velix_fonts_loaded"));
 		this.images = new Images((id, width, height, error) => {
 			this.run("velix_image_loaded", id, width, height, ...this.memory.writeString(error));

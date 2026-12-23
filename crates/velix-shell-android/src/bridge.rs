@@ -422,7 +422,18 @@ fn metrics(
 	dark: jboolean,
 	reduced_motion: jboolean,
 ) -> Result<WindowMetrics> {
-	let [width, height, density, left, top, right, bottom, ime_bottom] = floats(env, array)?;
+	let [
+		width,
+		height,
+		density,
+		left,
+		top,
+		right,
+		bottom,
+		ime_bottom,
+		font_scale,
+		high_contrast,
+	] = floats(env, array)?;
 
 	Ok(WindowMetrics {
 		width,
@@ -430,8 +441,10 @@ fn metrics(
 		density,
 		bars: [left, top, right, bottom],
 		ime_bottom,
+		font_scale,
 		dark,
 		reduced_motion,
+		high_contrast: high_contrast != 0.0,
 	})
 }
 
@@ -843,6 +856,8 @@ pub extern "system" fn edit<'a>(
 			1 => EditCommand::Copy,
 			2 => EditCommand::Cut,
 			3 => EditCommand::Paste,
+			4 => EditCommand::Undo,
+			5 => EditCommand::Redo,
 			_ => return Ok(false),
 		};
 
@@ -979,6 +994,23 @@ pub extern "system" fn start_editing<'a>(
 ) -> jboolean {
 	env.with_env(|_| -> Result<jboolean> {
 		Ok(with_host(id, |host| host.start_editing(node as u64)).unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 支援技術の増減の操作を、指定したホストが現在も持つスライダーにだけ渡す。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn adjust<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+	increase: jboolean,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> {
+		let adjusted = with_host(id, |host| host.adjust(node as u64, increase));
+
+		Ok(adjusted.unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
 }

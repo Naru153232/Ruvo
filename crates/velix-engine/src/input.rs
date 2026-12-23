@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 use velix_platform::{
 	Cursor, Event, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, Role, TextSystem, Time, WheelEvent,
+	PointerKind, PointerPhase, Rect, Role, TextSystem, Time, WheelEvent,
 };
 
 use crate::css::style::{Display, Overflow, Position};
@@ -38,7 +38,7 @@ pub struct Input {
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
 	pub reveal_focus: bool,
-	/// 次の配置の後に、キャレットが見えるまで複数行の欄をスクロールするか。
+	/// 次の配置の後に、キャレットが見えるまで欄と祖先をスクロールするか。
 	pub reveal_caret: bool,
 	pub caret: Caret,
 }
@@ -175,9 +175,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// OS の戻る操作を始められる画面を返す。非表示、無効、切り離された画面は対象外。
 	pub fn back_target(&self) -> Option<NodeId> {
-		let id = self.tree.back_target?;
-
-		input_available(&self.tree, id).then_some(id)
+		(self.tree.back_targets.iter().rev().copied()).find(|id| input_available(&self.tree, *id))
 	}
 
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
@@ -440,6 +438,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if !press.scrolls && self.tree.get(press.target).is_some() {
 			let payload = pointer_payload(&self.tree, press.target, &event);
+
 			self.emit(press.target, "pointercancel", payload);
 		}
 
@@ -577,6 +576,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 要素が見えるように、祖先をスクロールする。
 	fn reveal(&mut self, id: NodeId) {
+		self.reveal_area(id, |engine, id| Some(screen_rect(&engine.tree, id)));
+	}
+
+	/// 要素の中の `area` が見えるように、祖先をスクロールする。祖先が動くたびに位置を求め直す。
+	pub(crate) fn reveal_area(
+		&mut self,
+		id: NodeId,
+		area: impl Fn(&mut Self, NodeId) -> Option<Rect>,
+	) {
 		let is_fixed = |id: &NodeId| self.tree.nodes[id].style.layout.position == Position::Fixed;
 		// 画面に固定した要素より外側は、スクロールしても見え方が変わらない。
 		let inside = self.tree.path(id).take_while(|id| !is_fixed(id)).count();
@@ -599,10 +607,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				continue;
 			}
 
-			let (item, view) = (
-				screen_rect(&self.tree, id),
-				screen_rect(&self.tree, ancestor),
-			);
+			let Some(item) = area(self, id) else {
+				return;
+			};
+			let view = screen_rect(&self.tree, ancestor);
 			let is_root = Some(ancestor) == self.tree.root;
 			let hidden = if is_root {
 				self.viewport.keyboard_height
@@ -757,7 +765,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// キーを処理する。文字の編集はしない。使ったかを返す。
 	pub(crate) fn key(&mut self, event: &KeyEvent) -> bool {
 		self.refresh_input_focus();
-		let target = self.tree.interaction.focus.or(self.tree.root);
+		let mut target = self.tree.interaction.focus.or(self.tree.root);
+
+		// 閉じる操作は、フォーカスが外にあっても一番手前の画面や重ねた部品へ届ける。
+		if matches!(&*event.key, "Escape" | "GoBack")
+			&& let Some(top) = self.back_target()
+			&& !target.is_some_and(|id| self.tree.path(id).any(|node| node == top))
+		{
+			target = Some(top);
+		}
+
 		let payload = json!({
 			"key": event.key,
 			"code": event.code,

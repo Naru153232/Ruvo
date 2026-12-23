@@ -16,6 +16,10 @@ export type Engine = {
 		notifications?: boolean;
 		camera?: boolean;
 		location?: boolean;
+		network?: boolean;
+		secrets?: boolean;
+		biometrics?: boolean;
+		share?: boolean;
 	}>;
 	deviceId?: number;
 	storageScope?: string;
@@ -176,9 +180,15 @@ export function setFlush(next: () => void): void {
 /** 再描画を予約し、処理中でなければすぐ描く。 */
 export function schedule(): void {
 	// 最初の評価中はまだ画面に何もない。
-	if (!runtime.tree) return;
+	if (!runtime.tree) {
+		return;
+	}
+
 	runtime.dirty = true;
-	if (!runtime.busy) batch(() => {});
+
+	if (!runtime.busy) {
+		batch(() => {});
+	}
 }
 
 /** 予約がなくなるまで描画と副作用を繰り返す。失敗した処理があっても残りを続ける。 */
@@ -207,6 +217,7 @@ export function batch<T>(work: () => T): T {
 
 	const errors: unknown[] = [];
 	let result: T | undefined;
+
 	runtime.busy = true;
 
 	try {

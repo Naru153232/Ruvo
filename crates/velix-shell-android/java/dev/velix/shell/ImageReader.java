@@ -30,33 +30,42 @@ final class ImageReader {
 	/** 画像を読み、大きさと撮影方向を size に書く。読めないか、大きすぎれば null。 */
 	static byte[] read(byte[] data, int[] size) {
 		BitmapFactory.Options options = new BitmapFactory.Options();
+
 		options.inJustDecodeBounds = true;
 		BitmapFactory.decodeByteArray(data, 0, data.length, options);
 		long pixels = (long) options.outWidth * options.outHeight;
+
 		if (options.outWidth <= 0 || options.outHeight <= 0 || pixels > MAX_PIXELS) {
 			return null;
 		}
+
 		boolean jpeg = "image/jpeg".equals(options.outMimeType);
+
 		options.inJustDecodeBounds = false;
 		options.inScaled = false;
 		// この形式のメモリの並びは、名前と違って RGBA で、アルファは乗算済みになる。
 		options.inPreferredConfig = Bitmap.Config.ARGB_8888;
 		options.inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB);
 		Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, options);
+
 		if (bitmap == null) {
 			return null;
 		}
+
 		try {
 			int width = bitmap.getWidth();
 			int height = bitmap.getHeight();
+
 			if (bitmap.getConfig() != Bitmap.Config.ARGB_8888
 					|| bitmap.getRowBytes() != width * PIXEL) {
 				return null;
 			}
+
 			size[0] = width;
 			size[1] = height;
 			size[2] = jpeg ? orientation(data) : 0;
 			byte[] result = new byte[width * height * PIXEL];
+
 			bitmap.copyPixelsToBuffer(ByteBuffer.wrap(result));
 			return result;
 		} finally {

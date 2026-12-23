@@ -430,7 +430,10 @@ impl Host {
 	/// 物理キーを伝え、使ったかを返す。`unicode` は、そのキーが入力する文字か 0。
 	pub fn key(&mut self, event: KeyEvent, unicode: i32) -> bool {
 		let (down, modifiers) = (event.down, event.modifiers);
-		let command = keys::edit_command(&event);
+		let is_multiline = self.is_multiline();
+		// 1行の欄の改行キーは、これまでどおり編集に使わず、OS に返す。
+		let command = keys::edit_command(&event)
+			.filter(|command| is_multiline || *command != EditCommand::InsertNewline);
 
 		if self.engine.handle(Event::Key(event)) {
 			return true;
@@ -481,9 +484,19 @@ impl Host {
 		self.engine.go_back()
 	}
 
-	/// 画面のキーボードの実行キーか改行キーを伝える。送信か改行かは Engine が選ぶ。
+	/// 複数行の欄を編集しているかを返す。
+	fn is_multiline(&self) -> bool {
+		self.input.as_ref().is_some_and(|input| input.multiline)
+	}
+
+	/// 画面のキーボードの実行キーか改行キーを伝える。アプリが使わなければ、複数行の欄では改行する。
 	pub fn enter(&mut self) {
-		self.engine.handle(Event::Key(keys::enter(true)));
+		let used = self.engine.handle(Event::Key(keys::enter(true)));
+
+		if !used && self.is_multiline() {
+			self.edit(EditCommand::InsertNewline);
+		}
+
 		self.engine.handle(Event::Key(keys::enter(false)));
 	}
 
@@ -584,6 +597,11 @@ impl Host {
 	/// 支援技術が文字を設定する前に、入力欄の編集を始める。キーボードは出し直さない。
 	pub fn start_editing(&mut self, node: u64) -> bool {
 		self.engine.accessibility_activate(node)
+	}
+
+	/// 支援技術からスライダーを1段階だけ動かし、アプリが受け取ったかを返す。
+	pub fn adjust(&mut self, node: u64, increase: bool) -> bool {
+		self.engine.accessibility_adjust(node, increase)
 	}
 
 	/// 画面の代わりに表示する説明を返す。

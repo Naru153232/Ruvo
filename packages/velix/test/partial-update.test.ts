@@ -34,12 +34,14 @@ function count(name: string): void {
 /** 前回の確認以降の回数を取り出す。 */
 function taken(): Record<string, number> {
 	const result = Object.fromEntries(runs);
+
 	runs.clear();
 	return result;
 }
 
 test("状態を読んだコンポーネントだけを再評価し、祖先と兄弟は評価しない", () => {
 	const n = state(0);
+
 	/** 状態を読む部品。 */
 	function Reader(): VNode {
 		count("Reader");
@@ -66,6 +68,7 @@ test("状態を読んだコンポーネントだけを再評価し、祖先と�
 
 test("親が再評価されても、同じ文字や数だけを受け取る子は評価しない", () => {
 	const n = state(0);
+
 	/** 名前と値を表示する。 */
 	function Label({ name, value }: { name: string; value: number }): VNode {
 		count(name);
@@ -89,6 +92,7 @@ test("親が再評価されても、同じ文字や数だけを受け取る子�
 test("配列や関数を受け取る子は、中身の変化を判断できないため評価する", () => {
 	const n = state(0);
 	const items: string[] = [];
+
 	/** 件数を表示する。 */
 	function List({ values }: { values: string[] }): VNode {
 		return jsx(Text, { children: `${values.length} 件` });
@@ -106,6 +110,7 @@ test("配列や関数を受け取る子は、中身の変化を判断できな�
 test("評価を省いた親の下でも、子孫の状態の変化を同時に反映する", () => {
 	const top = state("a");
 	const deep = state("b");
+
 	/** 深い位置で状態を読む。 */
 	function Leaf(): VNode {
 		count("Leaf");
@@ -126,6 +131,7 @@ test("評価を省いた親の下でも、子孫の状態の変化を同時に�
 	host.emit(0, "resume");
 	assert.deepEqual(taken(), {});
 	const press = effect(() => { deep.value = top.value + "!"; });
+
 	taken();
 	top.value = "c";
 	assert.deepEqual(taken(), { App: 1, Leaf: 1 });
@@ -135,10 +141,12 @@ test("評価を省いた親の下でも、子孫の状態の変化を同時に�
 
 test("子として渡された要素は、受け取った側だけが変わっても評価しない", () => {
 	let toggle!: () => void;
+
 	/** 開閉の状態だけを持つ。 */
 	function Panel({ children }: { children: Child }): VNode {
 		count("Panel");
 		const [open, setOpen] = useState(false);
+
 		toggle = () => setOpen(!open);
 		return jsx(View, { className: open ? "open" : "closed", children });
 	}
@@ -156,6 +164,7 @@ test("子として渡された要素は、受け取った側だけが変わっ�
 
 test("部品だけの更新でも、増減した要素を兄弟の間の正しい位置に置く", () => {
 	const names = state(["b"]);
+
 	/** 要素の数が変わり、空にもなる部品。 */
 	function Rows(): VNode {
 		return jsx(Fragment, { children: names.value.map((name) => jsx(Text, { children: name }, name)) });
@@ -171,15 +180,18 @@ test("部品だけの更新でも、増減した要素を兄弟の間の正し�
 	taken();
 	/** 表示順の文字。 */
 	const shown = () => host.root!.children.map((node) => node.children[0]!.text).join("");
+
 	for (const next of [["a", "b", "c"], [], ["c", "a"], ["a", "x", "c"]]) {
 		names.value = next;
 		assert.equal(shown(), `始${next.join("")}終`);
 	}
+
 	assert.deepEqual(taken(), {});
 });
 
 test("最上位の要素を差し替えるのが子だけでも、画面の根を移す", () => {
 	const done = state(false);
+
 	/** 種類の違う要素を返す。 */
 	function Inner(): VNode {
 		return done.value ? jsx(View, {}) : jsx(Text, { children: "待機" });
@@ -201,6 +213,7 @@ test("分岐で読まなくなった状態と、外れた部品の状態は購�
 	const a = state("a");
 	const b = state("b");
 	const shown = state(true);
+
 	/** 片方の状態だけを読む。 */
 	function Choice(): VNode {
 		count("Choice");
@@ -226,6 +239,7 @@ test("分岐で読まなくなった状態と、外れた部品の状態は購�
 test("計算値を読む部品は、その元の状態が変わると更新される", () => {
 	const n = state(1);
 	const doubled = computed(() => n.value * 2);
+
 	/** 計算値だけを読む。 */
 	function Reader(): VNode {
 		count("Reader");
@@ -245,6 +259,7 @@ test("計算値を読む部品は、その元の状態が変わると更新さ�
 
 test("属性の getter が読んだ状態も、囲んでいる部品の依存になる", () => {
 	const name = state("朝");
+
 	/** 属性だけが状態を読む。 */
 	function App(): VNode {
 		count("App");
@@ -268,6 +283,7 @@ test("属性の getter が読んだ状態も、囲んでいる部品の依存に
 test("描画中に別の部品の状態を変えても、続けて反映する", () => {
 	const source = state(1);
 	const copy = state(0);
+
 	/** 先に描画される側。 */
 	function Shown(): VNode {
 		return jsx(Text, { children: copy.value });
@@ -285,6 +301,7 @@ test("描画中に別の部品の状態を変えても、続けて反映する",
 
 test("一つの部品が失敗したら何も変えず、直した後の更新でまとめて反映する", () => {
 	const n = state(0);
+
 	/** 正常な部品。 */
 	function Good(): VNode {
 		return jsx(Text, { children: `値${n.value}` });
@@ -299,6 +316,7 @@ test("一つの部品が失敗したら何も変えず、直した後の更新�
 	}
 	render(jsx(View, { children: [jsx(Good, {}), jsx(Fragile, {})] }));
 	const before = host.dump();
+
 	assert.throws(() => { n.value = 1; }, /失敗/);
 	assert.equal(host.dump(), before);
 	n.value = 2;
@@ -308,6 +326,7 @@ test("一つの部品が失敗したら何も変えず、直した後の更新�
 test("失敗した部品が残っていても、関係する状態が直れば取りこぼさない", () => {
 	const broken = state(false);
 	const other = state("a");
+
 	/** 失敗し得る部品。 */
 	function Fragile(): VNode {
 		if (broken.value) {
@@ -324,6 +343,7 @@ test("失敗した部品が残っていても、関係する状態が直れば�
 		onPress: () => { other.value = "b"; broken.value = true; },
 		children: "変更",
 	});
+
 	render(jsx(View, { children: [both, jsx(Good, {}), jsx(Fragile, {})] }));
 	assert.throws(() => host.emit(host.find((node) => node.tag === "button").id, "click"), /失敗/);
 	assert.match(host.dump(), /"a"/);
@@ -333,6 +353,7 @@ test("失敗した部品が残っていても、関係する状態が直れば�
 
 test("入力欄は、状態を変えない場合も状態でない値を使う場合も表示を合わせる", () => {
 	let plain = "";
+
 	/** 無関係な部品。 */
 	function Other(): VNode {
 		count("Other");
@@ -352,11 +373,13 @@ test("入力欄は、状態を変えない場合も状態でない値を使う�
 	render(jsx(App, {}));
 	taken();
 	const input = host.find((node) => node.tag === "input");
+
 	for (const [typed, expected] of [["あい", "あい"], ["あいうえ", "あいう"], ["あいうお", "あいう"]]) {
 		input.props.value = typed!;
 		host.emit(input.id, "input", { value: typed });
 		assert.equal(input.props.value, expected);
 	}
+
 	assert.deepEqual(taken(), {});
 });
 
@@ -364,9 +387,11 @@ test("依存配列のない useEffect は、その部品を評価したときだ
 	const mine = state(0);
 	const other = state(0);
 	const log: number[] = [];
+
 	/** 評価のたびに副作用を実行する。 */
 	function Watcher(): VNode {
 		const value = mine.value;
+
 		useEffect(() => { log.push(value); });
 		return jsx(Text, { children: value });
 	}
@@ -382,11 +407,13 @@ test("依存配列のない useEffect は、その部品を評価したときだ
 
 test("render を呼び直したときは、すべての部品を評価する", () => {
 	let label = "前";
+
 	/** 状態ではない変数を読む。 */
 	function Reader(): VNode {
 		return jsx(Text, { children: label });
 	}
 	const screen = jsx(View, { children: jsx(Reader, {}) });
+
 	render(screen);
 	label = "後";
 	render(screen);
@@ -416,6 +443,7 @@ test("Router より先に描く部品も、表示中のパスの変化を受け�
 
 test("1,000 行のうち 1 行だけを変えると、再評価も 1 回だけになる", () => {
 	const rows = Array.from({ length: 1000 }, (_, i) => state(i));
+
 	/** 自分の状態だけを読む行。 */
 	function Row({ index }: { index: number }): VNode {
 		count("Row");
@@ -436,12 +464,14 @@ test("1,000 行のうち 1 行だけを変えると、再評価も 1 回だけ�
 
 test("無作為な変更を続けても、全体を評価し直した結果と一致する", () => {
 	let seed = 77;
+
 	/** 毎回同じ順序の値を返す。 */
 	function pick(limit: number): number {
 		seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
 		return Math.floor((seed / 4294967296) * limit);
 	}
 	const cells = Array.from({ length: 12 }, () => state(1));
+
 	/** 値に応じて子の数、順序、種類が変わる部品。 */
 	function Node({ at, depth }: { at: number; depth: number }): Child {
 		const value = cells[at % cells.length]!.value;
@@ -461,7 +491,9 @@ test("無作為な変更を続けても、全体を評価し直した結果と�
 		return value % 3 ? jsx(Fragment, { children }) : jsx(View, { className: `v${value}`, children });
 	}
 	const screen = jsx(View, { children: [jsx(Node, { at: 0, depth: 4 }), jsx(Text, { children: "終" })] });
+
 	render(screen);
+
 	for (let round = 0; round < 400; round++) {
 		batch(() => {
 			for (let i = pick(4); i >= 0; i--) {

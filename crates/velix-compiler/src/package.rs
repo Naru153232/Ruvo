@@ -56,10 +56,15 @@ impl UpdateSet {
 			features.notifications |= module.id == "velix/notifications";
 			features.camera |= module.id == "velix/camera";
 			features.location |= module.id == "velix/location";
+			features.network |= module.id == "velix/network";
+			features.secrets |= module.id == "velix/secrets";
+			features.biometrics |= module.id == "velix/biometrics";
+			features.share |= module.id == "velix/share";
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));
 			output.push_str(", function(__import, __export, __exportStar, __importAsync) {\n");
-			output.push_str(&module.code);
+			// 再読み込み用のキーと識別子は、配布するコードに残さない。
+			output.push_str(&crate::release::strip(&module.code));
 			output.push_str("\n}],\n");
 		}
 
