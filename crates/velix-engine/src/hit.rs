@@ -98,8 +98,9 @@ pub fn scroll_range(tree: &Tree, id: NodeId, viewport: &Viewport) -> Point {
 	let node = &tree.nodes[&id];
 	let (style, layout) = (&node.style.layout, &node.layout);
 	// 根は、キーボードに隠れた部分まで動かせるようにする。
+	// 下端の枠(SafeAreaView)がすでに避けた分は、重ねて数えない。
 	let hidden = match node.parent {
-		None => viewport.keyboard_height,
+		None => (viewport.keyboard_height - style.border[2]).max(0.0),
 		Some(_) => 0.0,
 	};
 	let room = |overflow, extent: f32, size: f32| match overflow {
