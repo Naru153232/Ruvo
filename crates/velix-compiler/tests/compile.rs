@@ -782,3 +782,138 @@ fn unsupported_css_imports_are_reported() {
 		assert!(err.0[0].message.contains(word), "{rule}: {err}");
 	}
 }
+
+/// npm パッケージは package.json の exports、module、main の順に入口を選ぶ。
+#[test]
+fn npm_packages_are_resolved_from_node_modules() {
+	let dir = project(&[
+		(
+			"src/main.ts",
+			"import a from \"plain\";\nimport { b } from \"@scope/exp\";\nimport c from \"@scope/exp/feature/c\";\nimport d from \"legacy\";\nimport e from \"plain/extra\";\na; b; c; d; e;\n",
+		),
+		(
+			"node_modules/plain/package.json",
+			"{ \"main\": \"./lib/main\" }",
+		),
+		("node_modules/plain/lib/main.js", "export default 1;\n"),
+		("node_modules/plain/extra.js", "export default 5;\n"),
+		(
+			"node_modules/@scope/exp/package.json",
+			"{ \"main\": \"./no.js\", \"exports\": { \".\": { \"types\": \"./no.d.ts\", \"require\": \"./no.cjs\", \"import\": { \"default\": \"./esm.mjs\" }, \"default\": \"./no.js\" }, \"./feature/*\": \"./features/*.js\" } }",
+		),
+		(
+			"node_modules/@scope/exp/esm.mjs",
+			"export { b } from \"inner\";\n",
+		),
+		(
+			"node_modules/@scope/exp/features/c.js",
+			"export default 3;\n",
+		),
+		("node_modules/inner/index.js", "export const b = 2;\n"),
+		(
+			"node_modules/legacy/package.json",
+			"{ \"module\": \"es.js\", \"main\": \"cjs.js\" }",
+		),
+		("node_modules/legacy/es.js", "export default 4;\n"),
+	]);
+	let all = Compiler::new(dir.path(), "src/main.ts")
+		.build_all()
+		.unwrap();
+	for id in [
+		"node_modules/plain/lib/main.js",
+		"node_modules/plain/extra.js",
+		"node_modules/@scope/exp/esm.mjs",
+		"node_modules/@scope/exp/features/c.js",
+		"node_modules/inner/index.js",
+		"node_modules/legacy/es.js",
+	] {
+		assert!(
+			module_ids(&all).contains(&id),
+			"{id}: {:?}",
+			module_ids(&all)
+		);
+	}
+}
+
+/// 読めないパッケージは理由を示す。
+#[test]
+fn unusable_npm_packages_are_reported() {
+	for (specifier, word) in [
+		("missing", "cannot find"),
+		("cjs", "CommonJS"),
+		("closed/private", "exports"),
+		("../../outside", "outside"),
+	] {
+		let dir = project(&[
+			("main.ts", &format!("import x from \"{specifier}\";\nx;\n")),
+			(
+				"node_modules/cjs/index.js",
+				"module.exports = require(\"./a\");\n",
+			),
+			(
+				"node_modules/closed/package.json",
+				"{ \"exports\": \"./index.js\" }",
+			),
+			("node_modules/closed/index.js", "export default 1;\n"),
+			("node_modules/closed/private.js", "export default 1;\n"),
+		]);
+		let err = Compiler::new(dir.path(), "main.ts")
+			.build_all()
+			.unwrap_err();
+		assert!(err.0[0].message.contains(word), "{specifier}: {err}");
+	}
+}
+
+/// 画像とフォントは、id を表す文字列のモジュールと、中身の asset になる。
+#[test]
+fn assets_are_sent_with_their_bytes() {
+	let dir = project(&[
+		(
+			"main.ts",
+			"import logo from \"./Logo.PNG\";\nimport font from \"./a.ttf\";\nlogo; font;\n",
+		),
+		("Logo.PNG", "one"),
+		("a.ttf", "font"),
+	]);
+	let mut compiler = Compiler::new(dir.path(), "main.ts");
+	let all = compiler.build_all().unwrap();
+	assert!(code(&all, "Logo.PNG").contains("\"velix-asset:Logo.PNG\""));
+	let ids: Vec<&str> = all.assets.iter().map(|a| a.id.as_str()).collect();
+	assert_eq!(ids, ["Logo.PNG", "a.ttf"]);
+	assert_eq!(all.assets[0].data, b"one");
+	assert_eq!(compiler.snapshot().unwrap().assets.len(), 2);
+
+	// 中身だけの変更では、その asset だけを送る。
+	write(&dir, "Logo.PNG", "two");
+	let changed = compiler.apply_changes(&["Logo.PNG".into()]).unwrap();
+	assert_eq!(changed.assets.len(), 1);
+	assert_eq!(changed.assets[0].data, b"two");
+	assert!(changed.modules.is_empty() && changed.removed.is_empty());
+	assert_eq!(changed.into_update(2).assets.len(), 1);
+
+	write(&dir, "main.ts", "import logo from \"./Logo.PNG\";\nlogo;\n");
+	let removed = compiler.apply_changes(&["main.ts".into()]).unwrap();
+	assert_eq!(removed.removed, ["a.ttf"]);
+	assert!(removed.assets.is_empty());
+}
+
+/// asset の名前付き import と、大きすぎるファイルは知らせる。
+#[test]
+fn unusable_assets_are_reported() {
+	let dir = project(&[
+		("main.ts", "import { width } from \"./a.png\";\nwidth;\n"),
+		("a.png", "x"),
+	]);
+	let err = Compiler::new(dir.path(), "main.ts")
+		.build_all()
+		.unwrap_err();
+	assert!(err.0[0].message.contains("default"), "{err}");
+
+	write(&dir, "main.ts", "import a from \"./a.png\";\na;\n");
+	let big = fs::File::create(dir.path().join("a.png")).unwrap();
+	big.set_len(8 * 1024 * 1024 + 1).unwrap();
+	let err = Compiler::new(dir.path(), "main.ts")
+		.build_all()
+		.unwrap_err();
+	assert!(err.0[0].message.contains("8 MiB"), "{err}");
+}

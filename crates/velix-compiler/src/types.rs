@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
-use velix_protocol::{Module, Style, Update};
+use velix_protocol::{Asset, Module, Style, Update};
 
 /// velix-protocol の `update` から `rev` を除いたもの。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -10,13 +10,17 @@ pub struct UpdateSet {
 	pub entry: String,
 	pub modules: Vec<Module>,
 	pub styles: Vec<Style>,
+	pub assets: Vec<Asset>,
 	pub removed: Vec<String>,
 }
 
 impl UpdateSet {
 	/// Engine に送るものがなければ true。
 	pub fn is_empty(&self) -> bool {
-		self.modules.is_empty() && self.styles.is_empty() && self.removed.is_empty()
+		self.modules.is_empty()
+			&& self.styles.is_empty()
+			&& self.assets.is_empty()
+			&& self.removed.is_empty()
 	}
 
 	/// `rev` を付けて protocol の update にする。
@@ -26,6 +30,7 @@ impl UpdateSet {
 			entry: self.entry,
 			modules: self.modules,
 			styles: self.styles,
+			assets: self.assets,
 			removed: self.removed,
 		}
 	}

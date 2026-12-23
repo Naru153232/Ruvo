@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod assets;
 mod css_import;
 mod css_modules;
 mod diagnostics;
@@ -20,31 +21,27 @@ mod json;
 mod keys;
 mod module;
 mod package;
+mod packages;
 mod references;
 mod resolve;
 mod script;
 mod sdk;
 mod style;
 mod types;
+mod update;
+
+use update::State;
 
 pub use sdk::SDK_SOURCES;
 pub use types::*;
-pub use velix_protocol::{Module, Style};
-
-/// Engine が持つべき全内容。評価順に並ぶ。
-#[derive(Default)]
-struct State {
-	/// 差分比較や更新時のコピーから除く、全プロジェクト共通のコード。
-	sdk: &'static [Module],
-	modules: Vec<Module>,
-	styles: Vec<Style>,
-}
+pub use velix_protocol::{Asset, Module, Style};
 
 pub struct Compiler {
 	root: PathBuf,
 	entry: String,
 	scripts: HashMap<String, script::Script>,
 	styles: HashMap<String, Sheet>,
+	assets: HashMap<String, Asset>,
 	/// 最後に成功した呼び出しで返した内容。
 	sent: Option<State>,
 }
@@ -58,6 +55,7 @@ impl Compiler {
 			entry: entry.trim_start_matches("./").to_string(),
 			scripts: HashMap::new(),
 			styles: HashMap::new(),
+			assets: HashMap::new(),
 			sent: None,
 		}
 	}
@@ -66,6 +64,7 @@ impl Compiler {
 	pub fn build_all(&mut self) -> Result<UpdateSet, Diagnostics> {
 		self.scripts.clear();
 		self.styles.clear();
+		self.assets.clear();
 		let state = self.collect()?;
 		self.sent = Some(state);
 		Ok(self.snapshot().expect("just stored"))
@@ -82,32 +81,7 @@ impl Compiler {
 
 		let state = self.collect()?;
 		let before = self.sent.take().unwrap_or_default();
-		let old_modules: HashMap<&str, &Module> =
-			before.modules.iter().map(|m| (m.id.as_str(), m)).collect();
-		let alive: HashSet<&str> = (state.modules.iter().map(|m| m.id.as_str()))
-			.chain(state.styles.iter().map(|s| s.id.as_str()))
-			.collect();
-
-		// CSS Modules は同じ id がモジュールとスタイルの両方にある。
-		let mut gone = HashSet::new();
-		let update = UpdateSet {
-			entry: self.entry.clone(),
-			// ソースマップだけの変化(コメントの編集など)では再読み込みしない。
-			modules: (state.modules.iter())
-				.filter(|m| {
-					old_modules
-						.get(m.id.as_str())
-						.is_none_or(|old| old.code != m.code)
-				})
-				.cloned()
-				.collect(),
-			styles: changed_styles(&before.styles, &state.styles),
-			removed: (before.modules.iter().map(|m| &m.id))
-				.chain(before.styles.iter().map(|s| &s.id))
-				.filter(|id| !alive.contains(id.as_str()) && gone.insert(id.as_str()))
-				.cloned()
-				.collect(),
-		};
+		let update = update::between(&self.entry, &before, &state);
 		self.sent = Some(state);
 		Ok(update)
 	}
@@ -124,6 +98,7 @@ impl Compiler {
 		};
 		self.scripts.retain(|id, _| fresh(id));
 		self.styles.retain(|id, _| fresh(id));
+		self.assets.retain(|id, _| fresh(id));
 	}
 
 	/// (再)接続した Engine に送る、最後に成功した内容の全件。
@@ -132,6 +107,7 @@ impl Compiler {
 			entry: self.entry.clone(),
 			modules: state.sdk.iter().chain(&state.modules).cloned().collect(),
 			styles: state.styles.clone(),
+			assets: state.assets.clone(),
 			removed: Vec::new(),
 		})
 	}
@@ -166,6 +142,7 @@ impl Compiler {
 		// 到達できなくなった依存をキャッシュから除く。
 		self.scripts.retain(|id, _| walk.seen.contains(id));
 		self.styles.retain(|id, _| walk.seen.contains(id));
+		self.assets.retain(|id, _| walk.seen.contains(id));
 		if walk.errors.is_empty() {
 			Ok(walk.state)
 		} else {
@@ -181,6 +158,7 @@ impl Compiler {
 		if let Err(reason) = resolve::local_file(&self.root, id) {
 			self.scripts.remove(id);
 			self.styles.remove(id);
+			self.assets.remove(id);
 			walk.errors.push(diagnostics::whole_file(id, reason));
 			return;
 		}
@@ -196,6 +174,14 @@ impl Compiler {
 					}
 					walk.style(id, sheet);
 				}
+				Err(error) => walk.errors.push(error),
+			}
+			return;
+		}
+
+		if assets::is_asset(id) {
+			match self.asset(id) {
+				Ok(asset) => walk.asset(asset),
 				Err(error) => walk.errors.push(error),
 			}
 			return;
@@ -240,6 +226,16 @@ impl Compiler {
 			code: script.code.clone(),
 			map: script.map.clone(),
 		});
+	}
+
+	/// 画像やフォントを読んでキャッシュする。
+	fn asset(&mut self, id: &str) -> Result<Asset, Diagnostic> {
+		if let Some(asset) = self.assets.get(id) {
+			return Ok(asset.clone());
+		}
+		let asset = assets::read(&self.root, id)?;
+		self.assets.insert(id.to_string(), asset.clone());
+		Ok(asset)
 	}
 
 	/// CSS を読み、検査してキャッシュする。
@@ -296,6 +292,17 @@ struct Walk {
 }
 
 impl Walk {
+	/// asset と、その id を表すモジュールを加える。
+	fn asset(&mut self, asset: Asset) {
+		let script = assets::script(&asset.id);
+		self.state.modules.push(Module {
+			id: asset.id.clone(),
+			code: script.code,
+			map: script.map,
+		});
+		self.state.assets.push(asset);
+	}
+
 	/// スタイルを加える。CSS Modules なら対応表のモジュールも加える。
 	fn style(&mut self, id: &str, sheet: Sheet) {
 		let id = id.to_string();
@@ -307,19 +314,6 @@ impl Walk {
 			});
 		}
 		self.state.styles.push(Style { id, css: sheet.css });
-	}
-}
-
-/// Engine は空でない styles を全体とみなして置き換える。そのため、外れた分を除いて
-/// 内容か順序が変われば全件を返し、変わらなければ空にする。
-fn changed_styles(before: &[Style], now: &[Style]) -> Vec<Style> {
-	let kept = before
-		.iter()
-		.filter(|old| now.iter().any(|style| style.id == old.id));
-	if kept.eq(now.iter()) {
-		Vec::new()
-	} else {
-		now.to_vec()
 	}
 }
 

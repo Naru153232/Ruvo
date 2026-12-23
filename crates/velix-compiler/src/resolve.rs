@@ -2,6 +2,9 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use crate::assets::is_asset;
+use crate::packages;
+
 /// SDK が提供する組み込みモジュールかを判定する。
 pub(crate) fn is_sdk(name: &str) -> bool {
 	crate::SDK_SOURCES.iter().any(|(id, _, _)| *id == name)
@@ -27,27 +30,40 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 		|| specifier == "."
 		|| specifier == "..")
 	{
-		return Err(format!(
-			"cannot import \"{specifier}\": only relative files, \"velix\" and \"velix/jsx-runtime\" are supported"
-		));
+		if specifier.starts_with('/') || specifier.starts_with('#') {
+			return Err(format!(
+				"cannot import \"{specifier}\": this form is not supported"
+			));
+		}
+		return packages::resolve(root, importer, specifier).and_then(supported);
 	}
 
-	let mut parts: Vec<&str> = importer.split('/').collect();
-	parts.pop();
-	for part in specifier.split('/') {
+	let folder = importer.rsplit_once('/').map_or("", |(folder, _)| folder);
+	let base = join(folder, specifier)
+		.ok_or_else(|| format!("\"{specifier}\" points outside the project"))?;
+	probe(root, &base)
+		.ok_or_else(|| format!("cannot find \"{specifier}\""))
+		.and_then(supported)
+}
+
+/// `base` に `path` をつなぐ。プロジェクトの外に出るなら None。
+pub(crate) fn join(base: &str, path: &str) -> Option<String> {
+	let mut parts: Vec<&str> = base.split('/').filter(|part| !part.is_empty()).collect();
+	for part in path.split('/') {
 		match part {
 			"" | "." => {}
 			".." => {
-				if parts.pop().is_none() {
-					return Err(format!("\"{specifier}\" points outside the project"));
-				}
+				parts.pop()?;
 			}
 			name => parts.push(name),
 		}
 	}
-	let base = parts.join("/");
+	Some(parts.join("/"))
+}
 
-	let mut candidates = vec![base.clone()];
+/// `base` そのもの、拡張子を補ったもの、ディレクトリの index の順に、あるファイルを返す。
+pub(crate) fn probe(root: &Path, base: &str) -> Option<String> {
+	let mut candidates = vec![base.to_string()];
 	candidates.extend(SCRIPTS.iter().map(|ext| format!("{base}.{ext}")));
 	// TypeScript では `a.ts` を `./a.js` と書くことがある。
 	if let Some(stem) = base.strip_suffix(".js") {
@@ -59,19 +75,21 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 		format!("{base}/index")
 	};
 	candidates.extend(SCRIPTS.iter().map(|ext| format!("{index}.{ext}")));
+	candidates.into_iter().find(|id| root.join(id).is_file())
+}
 
-	match candidates.into_iter().find(|id| root.join(id).is_file()) {
-		Some(id)
-			if is_css(&id)
-				|| id.ends_with(DATA)
-				|| SCRIPTS.iter().any(|ext| id.ends_with(&format!(".{ext}"))) =>
-		{
-			Ok(id)
-		}
-		Some(id) => Err(format!(
-			"cannot import \"{id}\": only TypeScript, JavaScript, CSS and JSON files are supported"
-		)),
-		None => Err(format!("cannot find \"{specifier}\"")),
+/// import できる種類のファイルかを調べる。
+fn supported(id: String) -> Result<String, String> {
+	let script = ["mjs"]
+		.iter()
+		.chain(SCRIPTS.iter())
+		.any(|ext| id.ends_with(&format!(".{ext}")));
+	if script || is_css(&id) || is_asset(&id) || id.ends_with(DATA) {
+		Ok(id)
+	} else {
+		Err(format!(
+			"cannot import \"{id}\": only scripts, CSS, JSON, images and fonts are supported"
+		))
 	}
 }
 
