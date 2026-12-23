@@ -1,0 +1,337 @@
+//! UIツリーから描画命令を作る。
+
+mod boxes;
+
+use velix_platform::{
+	Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextSystem, Transform, Viewport,
+};
+
+use crate::css::style::{Display, Position, Style};
+use crate::edit::paragraph;
+use crate::text::Run;
+use crate::tree::{Node, Tree};
+
+/// 選んだ文字の背景色。
+const SELECTION: Color = Color::rgba(0.23, 0.51, 0.96, 0.3);
+/// 入力前の案内の濃さ。
+const PLACEHOLDER_ALPHA: f32 = 0.5;
+
+/// 描画命令を作る途中の状態。
+pub struct Painter<'a> {
+	pub tree: &'a Tree,
+	pub text: &'a mut dyn TextSystem,
+	pub viewport: &'a Viewport,
+	/// キャレットを見せるか。点滅の途中では消える。
+	pub caret_visible: bool,
+	pub commands: Vec<Command>,
+}
+
+/// 描く順に並べた子を返す。`fixed` の要素は根が描くので含まない。
+pub fn paint_order(tree: &Tree, id: NodeId) -> Vec<NodeId> {
+	let mut order: Vec<(i32, bool, NodeId)> = tree.nodes[&id]
+		.children
+		.iter()
+		.map(|child| (child, &tree.nodes[child]))
+		.filter(|(_, node)| {
+			node.element().is_some()
+				&& node.style.layout.display != Display::None
+				&& node.style.layout.position != Position::Fixed
+		})
+		.map(|(child, node)| (node.style.paint.z_index, is_raised(&node.style), *child))
+		.collect();
+	order.sort_by_key(|(z, raised, _)| (*z, *raised));
+	order.into_iter().map(|(_, _, id)| id).collect()
+}
+
+/// 同じ `z-index` の兄弟より手前に描くかを返す。
+fn is_raised(style: &Style) -> bool {
+	style.layout.position != Position::Static
+}
+
+/// 画面に固定された要素を、描く順に返す。
+pub fn fixed_nodes(tree: &Tree) -> Vec<NodeId> {
+	let is_shown = |id: &NodeId| {
+		tree.path(*id).last() == tree.root
+			&& tree.nodes[id].style.layout.position == Position::Fixed
+			&& tree
+				.path(*id)
+				.all(|id| tree.nodes[&id].style.layout.display != Display::None)
+	};
+	let mut fixed: Vec<NodeId> = tree.out_of_flow.iter().copied().filter(is_shown).collect();
+	fixed.sort_by_key(|id| tree.nodes[id].style.paint.z_index);
+	fixed
+}
+
+/// 固定された要素の、画面の左上からの位置を返す。
+pub fn fixed_origin(tree: &Tree, id: NodeId) -> Point {
+	// 配置では、親の中での位置として記録している。
+	tree.path(id).fold(Point::default(), |point, id| {
+		let rect = tree.nodes[&id].layout.rect;
+		Point {
+			x: point.x + rect.x,
+			y: point.y + rect.y,
+		}
+	})
+}
+
+/// 画面全体の描画命令を作る。
+pub fn paint(mut painter: Painter<'_>) -> Scene {
+	let mut background = Color::WHITE;
+	if let Some(root) = painter.tree.root {
+		let node = &painter.tree.nodes[&root];
+		// 透けた根の下は白く塗る。
+		if node.style.paint.background.a >= 1.0 {
+			background = node.style.paint.background;
+		}
+		painter.node(root, Point::default());
+		for id in fixed_nodes(painter.tree) {
+			let at = fixed_origin(painter.tree, id);
+			painter.node(id, at);
+		}
+	}
+	Scene {
+		size: Size {
+			width: painter.viewport.width,
+			height: painter.viewport.height,
+		},
+		scale: painter.viewport.scale,
+		background,
+		commands: painter.commands,
+	}
+}
+
+impl Painter<'_> {
+	/// 要素を、枠の左上を `at` に置いて描く。
+	fn node(&mut self, id: NodeId, at: Point) {
+		let tree = self.tree;
+		let node = &tree.nodes[&id];
+		let style = node.style.clone();
+		let size = node.layout.rect;
+		if style.layout.display == Display::None || style.paint.opacity <= 0.0 {
+			return;
+		}
+		let transformed = !style.paint.transform.is_empty();
+		let at = if transformed { at } else { self.snap_point(at) };
+		if transformed {
+			let own = style.paint.transform_matrix(size.width, size.height);
+			let moved = Transform::translate(at.x, at.y)
+				.then_inner(&own)
+				.then_inner(&Transform::translate(-at.x, -at.y));
+			self.commands.push(Command::PushTransform(moved));
+		}
+		let faded = style.paint.opacity < 1.0;
+		if faded {
+			self.commands
+				.push(Command::PushOpacity(style.paint.opacity));
+		}
+		let rect = Rect::new(at.x, at.y, size.width, size.height);
+		let rect = if transformed { rect } else { self.snap(rect) };
+		if !style.text.hidden {
+			self.decorations(node, &style, rect);
+		}
+		self.contents(id, node, &style, at, rect);
+		if faded {
+			self.commands.push(Command::PopOpacity);
+		}
+		if transformed {
+			self.commands.push(Command::PopTransform);
+		}
+	}
+
+	/// 中身を描く。はみ出しを隠す指定があれば切り抜く。
+	fn contents(&mut self, id: NodeId, node: &Node, style: &Style, at: Point, rect: Rect) {
+		let clip = style.clips().then(|| boxes::inner_shape(style, rect));
+		if let Some(clip) = clip {
+			self.commands.push(Command::PushClip(clip));
+		}
+		let origin = Point {
+			x: at.x - node.layout.scroll.x,
+			y: at.y - node.layout.scroll.y,
+		};
+		if !style.text.hidden {
+			for run in &node.layout.runs {
+				self.run(run, origin);
+			}
+			match node.tag() {
+				"input" => self.input(id, node, style, rect),
+				"image" => self.image(node, style, rect),
+				_ => {}
+			}
+		}
+		for child in paint_order(self.tree, id) {
+			let position = self.tree.nodes[&child].layout.rect;
+			let at = Point {
+				x: origin.x + position.x,
+				y: origin.y + position.y,
+			};
+			if clip.is_none_or(|clip| self.may_show(child, at, clip)) {
+				self.node(child, at);
+			}
+		}
+		if clip.is_some() {
+			self.commands.push(Command::PopClip);
+		}
+	}
+
+	/// 切り抜く範囲に、少しでも入りうるかを返す。
+	fn may_show(&self, id: NodeId, at: Point, clip: RoundedRect) -> bool {
+		let node = &self.tree.nodes[&id];
+		let paint = &node.style.paint;
+		if !paint.transform.is_empty() {
+			return true;
+		}
+		let spill = paint
+			.shadows
+			.iter()
+			.map(|s| s.blur + s.spread.abs() + s.x.abs().max(s.y.abs()))
+			.chain(paint.outline.map(|outline| outline.width + outline.offset))
+			.fold(0.0, f32::max);
+		let extent = node.layout.extent;
+		let width = extent.width.max(node.layout.rect.width);
+		let height = extent.height.max(node.layout.rect.height);
+		at.x - spill < clip.rect.right()
+			&& at.x + width + spill > clip.rect.x
+			&& at.y - spill < clip.rect.bottom()
+			&& at.y + height + spill > clip.rect.y
+	}
+
+	/// 段落を描く。
+	fn run(&mut self, run: &Run, origin: Point) {
+		if let Some(layout) = &run.shown {
+			let at = self.snap_point(Point {
+				x: origin.x + run.rect.x,
+				y: origin.y + run.rect.y,
+			});
+			layout.draw(at, &mut self.commands);
+		}
+	}
+
+	/// 入力欄の文字、選択範囲、キャレットを描く。
+	fn input(&mut self, id: NodeId, node: &Node, style: &Style, rect: Rect) {
+		let Some(element) = node.element() else {
+			return;
+		};
+		let Some(editor) = &element.editor else {
+			return;
+		};
+		let focused = self.tree.interaction.focus == Some(id);
+		let inner = content_rect(node, rect);
+		let shown = shown_text(element, editor.text());
+		let mut paragraph = paragraph(&shown, style);
+		if shown.is_empty() {
+			let placeholder = element.text("placeholder").unwrap_or_default();
+			placeholder.clone_into(&mut paragraph.spans[0].text);
+			paragraph.spans[0].style.color.a *= PLACEHOLDER_ALPHA;
+		} else if let (Some(range), true) = (editor.composing(), focused) {
+			underline(&mut paragraph, shown_range(element, editor.text(), range));
+		}
+		let layout = self.text.layout(&paragraph, None);
+		let origin = self.snap_point(Point {
+			x: inner.x - editor.scroll,
+			y: inner.y + (inner.height - layout.size().height) / 2.0,
+		});
+		self.commands.push(Command::PushClip(inner.into()));
+		if focused {
+			let selection = shown_range(element, editor.text(), editor.selection());
+			for part in layout.selection(selection) {
+				self.fill(part.offset(origin.x, origin.y).into(), SELECTION);
+			}
+		}
+		layout.draw(origin, &mut self.commands);
+		if focused && self.caret_visible && editor.selection().is_empty() {
+			let at = shown_range(element, editor.text(), editor.caret()..editor.caret()).start;
+			let at = if editor.text().is_empty() { 0 } else { at };
+			let mut caret = layout.caret(at).offset(origin.x, origin.y);
+			caret.width = 1.5;
+			// 行の右端でも切れないようにする。
+			caret.x = caret.x.min(inner.right() - caret.width);
+			let caret = self.snap(caret);
+			self.fill(caret.into(), style.color());
+		}
+		self.commands.push(Command::PopClip);
+	}
+
+	/// 四角形を1色で塗る。
+	fn fill(&mut self, shape: RoundedRect, color: Color) {
+		if !color.is_transparent() {
+			let brush = velix_platform::Brush::Solid(color);
+			self.commands.push(Command::Fill { shape, brush });
+		}
+	}
+
+	/// 点を物理ピクセルに合わせる。
+	fn snap_point(&self, point: Point) -> Point {
+		Point {
+			x: self.snap_value(point.x),
+			y: self.snap_value(point.y),
+		}
+	}
+
+	/// 辺を物理ピクセルに合わせる。隣り合う要素の間に隙間ができない。
+	fn snap(&self, rect: Rect) -> Rect {
+		let (x, y) = (self.snap_value(rect.x), self.snap_value(rect.y));
+		let (right, bottom) = (
+			self.snap_value(rect.right()),
+			self.snap_value(rect.bottom()),
+		);
+		Rect::new(x, y, right - x, bottom - y)
+	}
+
+	/// 長さを物理ピクセルの倍数に丸める。
+	fn snap_value(&self, value: f32) -> f32 {
+		(value * self.viewport.scale).round() / self.viewport.scale
+	}
+}
+
+/// 余白と枠線の内側を返す。
+pub fn content_rect(node: &Node, rect: Rect) -> Rect {
+	let [top, right, bottom, left] = node.layout.padding;
+	rect.inset(node.style.layout.border_insets())
+		.inset(velix_platform::Insets {
+			top,
+			right,
+			bottom,
+			left,
+		})
+}
+
+/// 画面に出す文字を返す。隠す欄では、1文字を1つの点にする。
+pub fn shown_text(element: &crate::tree::ElementData, text: &str) -> String {
+	match element.text("type") {
+		Some("password") => "•".repeat(text.chars().count()),
+		_ => text.to_owned(),
+	}
+}
+
+/// 文字の範囲を、画面に出す文字の範囲にする。
+pub fn shown_range(
+	element: &crate::tree::ElementData,
+	text: &str,
+	range: std::ops::Range<usize>,
+) -> std::ops::Range<usize> {
+	let convert = |offset: usize| match element.text("type") {
+		Some("password") => text[..offset].chars().count() * "•".len(),
+		_ => offset,
+	};
+	convert(range.start)..convert(range.end)
+}
+
+/// 変換中の範囲に下線を引く。
+fn underline(paragraph: &mut velix_platform::Paragraph, range: std::ops::Range<usize>) {
+	let span = paragraph.spans.remove(0);
+	let part = |text: &str, underline: bool| {
+		let mut style = span.style.clone();
+		style.underline |= underline;
+		velix_platform::Span {
+			text: text.to_owned(),
+			style,
+		}
+	};
+	let parts = [
+		part(&span.text[..range.start], false),
+		part(&span.text[range.clone()], true),
+		part(&span.text[range.end..], false),
+	];
+	let parts = parts.into_iter().filter(|span| !span.text.is_empty());
+	paragraph.spans.extend(parts);
+}

@@ -24,6 +24,9 @@ pub const DEV_URL_ENV: &str = "VELIX_DEV_URL";
 /// 開発サーバーのトークンを、デスクトップのホストに渡す環境変数。
 pub const TOKEN_ENV: &str = "VELIX_TOKEN";
 
+/// アセットを `import` した値の先頭に付く文字。例: `velix-asset:src/logo.png`。
+pub const ASSET_PREFIX: &str = "velix-asset:";
+
 /// CLIが送るメッセージ。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -40,9 +43,14 @@ pub struct Update {
 	pub entry: String,
 	#[serde(default)]
 	pub modules: Vec<Module>,
+	/// 空でなければ、すべてのスタイルを優先順位の低い順に並べたもの。変わっていないものも含む。
+	/// 空なら、`removed` のもの以外は前のままにする。
 	#[serde(default)]
 	pub styles: Vec<Style>,
-	/// なくなったモジュールとスタイルのid。
+	/// `import` された画像とフォント。
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub assets: Vec<Asset>,
+	/// なくなったモジュール、スタイル、アセットのid。
 	#[serde(default)]
 	pub removed: Vec<String>,
 }
@@ -61,6 +69,32 @@ pub struct Module {
 pub struct Style {
 	pub id: String,
 	pub css: String,
+}
+
+/// 画像やフォントのファイル。`import` した値は [`ASSET_PREFIX`] の後にidを付けた文字列になる。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Asset {
+	pub id: String,
+	/// ファイルの中身。JSONではBase64の文字列にする。
+	#[serde(with = "base64_data")]
+	pub data: Vec<u8>,
+}
+
+/// バイト列と、Base64(標準の文字、`=` 埋めあり)の文字列を変換する。
+mod base64_data {
+	use base64::{Engine, prelude::BASE64_STANDARD};
+	use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+	/// 文字列にする。
+	pub fn serialize<S: Serializer>(data: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+		serializer.serialize_str(&BASE64_STANDARD.encode(data))
+	}
+
+	/// 文字列から戻す。
+	pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
+		let text = String::deserialize(deserializer)?;
+		BASE64_STANDARD.decode(text).map_err(D::Error::custom)
+	}
 }
 
 /// Engineが送るメッセージ。

@@ -53,6 +53,12 @@ pub trait Platform {
 	/// デコードした画素は、[`Self::release_image`] が呼ばれるまでホストが保持する。
 	fn load_image(&mut self, _id: ImageId, _source: &str) {}
 
+	/// アプリに含まれる画像ファイルの中身を渡す。結果の返し方は [`Self::load_image`] と同じ。
+	/// 形式を読めないなど、後から結果を返せないときは `false` を返す。
+	fn load_image_data(&mut self, _id: ImageId, _data: &[u8]) -> bool {
+		false
+	}
+
 	/// 使わなくなった画像を解放する。
 	fn release_image(&mut self, _id: ImageId) {}
 }
@@ -149,6 +155,8 @@ pub struct TextInput {
 	pub kind: TextInputKind,
 	/// 入力した文字を隠す欄か。
 	pub secure: bool,
+	/// 改行を入れられる欄か。
+	pub multiline: bool,
 }
 
 /// 適したソフトウェアキーボードの種類。

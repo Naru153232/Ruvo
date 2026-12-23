@@ -1,0 +1,11 @@
+[package]
+name = "velix-text-parley"
+description = "OSのフォントを使い、文字を字形にして配置する"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+velix-platform.workspace = true
+parley = "0.14"

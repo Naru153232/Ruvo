@@ -1,0 +1,438 @@
+//! 共通Engineの入口。ホストから更新とイベントを受け取り、画面を返す。
+
+use std::collections::HashMap;
+
+use serde_json::{Value, json};
+use velix_platform::{
+	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Scene, ScriptError, TextSystem, Time,
+	Viewport,
+};
+use velix_protocol::{EngineError, EngineMessage, Update};
+
+use crate::css::cascade::StyleSet;
+use crate::hit;
+use crate::input::Input;
+use crate::layout::layout;
+use crate::paint::{Painter, paint};
+use crate::restyle::Restyler;
+use crate::script::{self, Scripts};
+use crate::tree::Tree;
+
+/// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
+const MAX_DRAINS: usize = 16;
+
+/// アプリ1つ分のEngine。1つのスレッドだけで使う。
+pub struct Engine<P, J, T> {
+	pub(crate) platform: P,
+	js: J,
+	pub(crate) text: T,
+	pub(crate) viewport: Viewport,
+	pub(crate) tree: Tree,
+	styles: StyleSet,
+	scripts: Scripts,
+	scene: Scene,
+	pub(crate) input: Input,
+	/// 描き直しが必要か。
+	pub(crate) dirty: bool,
+	background: bool,
+	/// JSのタイマーの時刻と、描く前に呼ぶ処理の有無。
+	js_wake: Option<Time>,
+	js_frame: bool,
+	/// ホストに頼んである時刻。
+	requested_wake: Option<Time>,
+	/// 受け取った画像ファイルの中身。
+	pub(crate) assets: HashMap<String, Vec<u8>>,
+	pub(crate) next_image: u64,
+}
+
+impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// 空の画面で始める。JSエンジンが動かないときだけ失敗する。
+	pub fn new(platform: P, mut js: J, text: T, viewport: Viewport) -> Result<Self, ScriptError> {
+		script::start(&mut js)?;
+		let mut engine = Self {
+			platform,
+			js,
+			text,
+			viewport,
+			tree: Tree::default(),
+			styles: StyleSet::default(),
+			scripts: Scripts::default(),
+			scene: Scene::default(),
+			input: Input::default(),
+			dirty: true,
+			background: false,
+			js_wake: None,
+			js_frame: false,
+			requested_wake: None,
+			assets: HashMap::new(),
+			next_image: 1,
+		};
+		engine.emit(0, "viewport", viewport_payload(&viewport));
+		engine.settle();
+		Ok(engine)
+	}
+
+	/// ホストが渡した値を変更できる形で返す。
+	pub fn platform_mut(&mut self) -> &mut P {
+		&mut self.platform
+	}
+
+	/// 書体を加え、名前を返す。
+	pub fn register_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
+		let names = self.add_font(bytes)?;
+		self.settle();
+		Ok(names)
+	}
+
+	/// 開発サーバーから届いた変更を反映し、結果をサーバーに返す。失敗しても前の画面を保つ。
+	pub fn apply_update(&mut self, update: Update) {
+		let start = self.platform.now();
+		self.apply_assets(update.assets, &update.removed);
+		self.apply_styles(update.styles, &update.removed);
+		let entry = &update.entry;
+		let result = self
+			.scripts
+			.apply(&mut self.js, entry, update.modules, &update.removed);
+		let errors = self.collect();
+		let failure = match result {
+			Ok(true) => None,
+			Ok(false) => Some(errors.first().cloned().unwrap_or_default()),
+			Err(error) => Some(error),
+		};
+		// 評価中の例外は `failure` と同じなので、2回送らない。
+		let rest = if failure.is_some() {
+			&errors[errors.len().min(1)..]
+		} else {
+			&errors[..]
+		};
+		match failure {
+			None => {
+				let ms = self.platform.now() - start;
+				self.platform.send(EngineMessage::Applied {
+					rev: update.rev,
+					ms,
+				});
+			}
+			Some(error) => self.report(&error, Some(update.rev)),
+		}
+		for error in rest {
+			self.report(error, None);
+		}
+		self.settle();
+	}
+
+	/// スタイルを入れ替える。JSは動かさない。
+	fn apply_styles(&mut self, styles: Vec<velix_protocol::Style>, removed: &[String]) {
+		let mut changed = self.styles.remove(removed);
+		if !styles.is_empty() {
+			changed = true;
+			for warning in self.styles.replace(styles) {
+				self.platform.log(LogLevel::Warn, &warning);
+			}
+		}
+		if changed {
+			self.tree.depends_on_siblings = self.styles.depends_on_siblings;
+			self.restyle_all();
+		}
+	}
+
+	/// すべての要素のスタイルを計算し直す印を付ける。
+	fn restyle_all(&mut self) {
+		self.tree.restyle.extend(self.tree.root);
+		self.dirty = true;
+	}
+
+	/// イベントを処理し、画面かアプリが使ったかを返す。
+	pub fn handle(&mut self, event: Event) -> bool {
+		let handled = match event {
+			Event::Viewport(viewport) => self.set_viewport(viewport),
+			Event::Pointer(pointer) => self.pointer(pointer),
+			Event::Wheel(wheel) => self.wheel(wheel),
+			Event::Key(key) => self.key(&key),
+			Event::WindowFocus(focused) => self.window_focus(focused),
+			Event::Lifecycle(state) => self.lifecycle(state),
+			Event::MemoryWarning => {
+				self.emit(0, "memorywarning", Value::Null);
+				self.text.trim();
+				self.js.collect_garbage();
+				true
+			}
+			Event::Wake => {
+				self.wake();
+				true
+			}
+			Event::ImageLoaded { id, result } => self.image_loaded(id, result),
+		};
+		self.settle();
+		handled
+	}
+
+	/// 画面の大きさなどを変える。
+	fn set_viewport(&mut self, viewport: Viewport) -> bool {
+		if self.viewport == viewport {
+			return true;
+		}
+		self.viewport = viewport;
+		self.tree.needs_layout = true;
+		self.restyle_all();
+		self.emit(0, "viewport", viewport_payload(&viewport));
+		self.input.reveal_focus = true;
+		true
+	}
+
+	/// 前面と背面の切り替えを伝える。
+	fn lifecycle(&mut self, state: Lifecycle) -> bool {
+		let background = state == Lifecycle::Background;
+		if background != self.background {
+			self.background = background;
+			let kind = if background { "pause" } else { "resume" };
+			self.emit(0, kind, Value::Null);
+			self.dirty = true;
+		}
+		true
+	}
+
+	/// 頼んでいた時刻の処理をする。
+	fn wake(&mut self) {
+		self.requested_wake = None;
+		let now = self.platform.now();
+		if self.js_wake.is_some_and(|at| at <= now) && !self.background {
+			self.run_script("tick", now);
+		}
+		self.input_wake(now);
+		self.collect_and_report();
+	}
+
+	/// JSの処理を動かす。
+	fn run_script(&mut self, function: &str, now: Time) {
+		if let Err(error) = script::advance(&mut self.js, function, now) {
+			self.report(&error, None);
+		}
+	}
+
+	/// JSへイベントを渡し、アプリが処理したかを返す。
+	pub(crate) fn emit(&mut self, id: NodeId, kind: &str, payload: Value) -> bool {
+		let now = self.platform.now();
+		let handled = match script::dispatch(&mut self.js, now, id, kind, &payload) {
+			Ok(handled) => handled,
+			Err(error) => {
+				self.report(&error, None);
+				false
+			}
+		};
+		self.collect_and_report();
+		handled
+	}
+
+	/// JSの結果を反映し、例外を報告する。
+	fn collect_and_report(&mut self) {
+		for error in self.collect() {
+			self.report(&error, None);
+		}
+	}
+
+	/// JSがためた画面の変更と記録を反映し、例外を返す。
+	fn collect(&mut self) -> Vec<ScriptError> {
+		let mut errors = Vec::new();
+		for _ in 0..MAX_DRAINS {
+			let (output, failures) = match self.scripts.drain(&mut self.js) {
+				Ok(result) => result,
+				Err(error) => {
+					errors.push(error);
+					break;
+				}
+			};
+			(self.js_wake, self.js_frame) = (output.wake, output.frame);
+			let idle = output.ops.is_empty() && output.logs.is_empty() && failures.is_empty();
+			errors.extend(failures);
+			for (level, message) in output.logs {
+				self.platform.log(log_level(&level), &message);
+			}
+			for op in &output.ops {
+				self.apply_op(op);
+			}
+			if idle {
+				break;
+			}
+		}
+		errors
+	}
+
+	/// 画面の変更を1つ反映する。知らない番号や形は無視する。
+	fn apply_op(&mut self, op: &[Value]) {
+		let text = |index: usize| op.get(index).and_then(Value::as_str);
+		let id = |index: usize| op.get(index).and_then(Value::as_u64);
+		let (Some(kind), Some(target)) = (text(0), id(1)) else {
+			return;
+		};
+		self.dirty = true;
+		match (kind, text(2)) {
+			("create", Some(tag)) => self.tree.create(target, tag),
+			("text", Some(value)) => self.tree.create_text(target, value),
+			("setText", Some(value)) => self.tree.set_text(target, value),
+			("prop", Some(name)) => {
+				let value = op.get(3).unwrap_or(&Value::Null);
+				self.tree.set_prop(target, name, value);
+				if name == "src" {
+					self.load_image(target, value.as_str());
+				}
+				if name == "value" && self.tree.interaction.focus == Some(target) {
+					self.platform.text_input_changed();
+				}
+			}
+			("insert", _) => {
+				if let Some(child) = id(2) {
+					self.tree.insert(target, child, id(3));
+				}
+			}
+			("remove", _) => self.tree.remove(target),
+			("root", _) => self.tree.set_root(target),
+			_ => {}
+		}
+	}
+
+	/// アプリの例外を、開発サーバーと記録に出す。更新が原因なら `rev` を付ける。
+	fn report(&mut self, error: &ScriptError, rev: Option<u64>) {
+		let place = match (&error.module, error.line) {
+			(Some(module), Some(line)) => {
+				format!("{module}:{line}:{}: ", error.column.unwrap_or(1))
+			}
+			(Some(module), None) => format!("{module}: "),
+			_ => String::new(),
+		};
+		let message = format!("{place}{}", error.message);
+		self.platform.log(LogLevel::Error, &message);
+		self.platform.send(EngineMessage::Error(EngineError {
+			rev,
+			message: error.message.clone(),
+			module: error.module.clone(),
+			line: error.line,
+			column: error.column,
+		}));
+	}
+
+	/// 描く必要があるかを返す。背面にいる間は描かない。
+	fn needs_frame(&self) -> bool {
+		!self.background
+			&& (self.dirty
+				|| self.js_frame
+				|| self.tree.needs_layout
+				|| !self.tree.restyle.is_empty()
+				|| !self.tree.moving.is_empty()
+				|| self.input.is_flinging())
+	}
+
+	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
+	pub(crate) fn settle(&mut self) {
+		for warning in std::mem::take(&mut self.tree.warnings) {
+			self.platform.log(LogLevel::Warn, &warning);
+		}
+		for image in std::mem::take(&mut self.tree.released_images) {
+			self.platform.release_image(image);
+		}
+		self.sync_focus();
+		if self.needs_frame() {
+			self.platform.request_frame();
+		}
+		let js_wake = self.js_wake.filter(|_| !self.background);
+		let wakes = [js_wake, self.input.next_wake()];
+		let wake = wakes.into_iter().flatten().reduce(f64::min);
+		if wake != self.requested_wake {
+			self.requested_wake = wake;
+			self.platform.wake_at(wake);
+		}
+	}
+
+	/// 最新の画面を返す。変わったものがなければ前と同じ結果を返す。
+	pub fn frame(&mut self) -> &Scene {
+		if !self.needs_frame() {
+			return &self.scene;
+		}
+		let now = self.platform.now();
+		if self.js_frame {
+			self.run_script("frame", now);
+			self.collect_and_report();
+		}
+		self.fling(now);
+		self.update_layout(now);
+		self.after_layout();
+		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
+		self.update_layout(now);
+		self.scene = paint(Painter {
+			tree: &self.tree,
+			text: &mut self.text,
+			viewport: &self.viewport,
+			caret_visible: self.input.caret_visible(now),
+			commands: Vec::new(),
+		});
+		self.dirty = false;
+		self.settle();
+		&self.scene
+	}
+
+	/// スタイルと配置を最新にする。
+	pub(crate) fn update_layout(&mut self, now: Time) {
+		let mut restyler = Restyler {
+			tree: &mut self.tree,
+			styles: &self.styles,
+			viewport: &self.viewport,
+			now,
+		};
+		restyler.run();
+		restyler.advance();
+		restyler.run();
+		if self.tree.needs_layout {
+			layout(&mut self.tree, &mut self.text, &self.viewport);
+			self.clamp_scroll();
+		}
+	}
+
+	/// 中身が縮んだときに、行き過ぎたスクロールを戻す。
+	fn clamp_scroll(&mut self) {
+		let scrolled = self
+			.tree
+			.nodes
+			.iter()
+			.filter(|(_, node)| node.layout.scroll != velix_platform::Point::default());
+		for id in scrolled.map(|(id, _)| *id).collect::<Vec<_>>() {
+			let range = hit::scroll_range(&self.tree, id, &self.viewport);
+			let scroll = &mut self
+				.tree
+				.nodes
+				.get_mut(&id)
+				.expect("確認済み")
+				.layout
+				.scroll;
+			scroll.x = scroll.x.min(range.x);
+			scroll.y = scroll.y.min(range.y);
+		}
+	}
+}
+
+/// SDKに渡す画面の値を作る。
+fn viewport_payload(viewport: &Viewport) -> Value {
+	let area = viewport.safe_area;
+	json!({
+		"width": viewport.width,
+		"height": viewport.height,
+		"scale": viewport.scale,
+		"orientation": if viewport.is_landscape() { "landscape" } else { "portrait" },
+		"safeArea": {
+			"top": area.top,
+			"right": area.right,
+			"bottom": area.bottom,
+			"left": area.left,
+		},
+		"keyboardHeight": viewport.keyboard_height,
+	})
+}
+
+/// consoleの種類を記録の重要度にする。
+fn log_level(name: &str) -> LogLevel {
+	match name {
+		"debug" => LogLevel::Debug,
+		"warn" => LogLevel::Warn,
+		"error" => LogLevel::Error,
+		_ => LogLevel::Info,
+	}
+}

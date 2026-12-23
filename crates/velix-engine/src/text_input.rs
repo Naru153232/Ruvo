@@ -1,0 +1,364 @@
+//! フォーカスと、入力欄の編集。文字の位置はUTF-16の単位でホストとやり取りする。
+
+use std::ops::Range;
+use std::rc::Rc;
+
+use serde_json::{Value, json};
+use velix_platform::{
+	JsEngine, NodeId, Platform, Point, Rect, TextInput, TextInputKind, TextLayout, TextSystem, Time,
+};
+
+use crate::edit::{EditCommand, Editor, TextInputState, paragraph};
+use crate::engine::Engine;
+use crate::hit::screen_rect;
+use crate::paint::{content_rect, shown_range, shown_text};
+use crate::tree::ElementData;
+
+/// キャレットが点いている時間と消えている時間。
+const BLINK: Time = 530.0;
+
+/// キャレットの点滅と、ホストに伝えた入力欄。
+#[derive(Default)]
+pub struct Caret {
+	/// 点灯を始めた時刻。フォーカスした入力欄がなければ `None`。
+	since: Option<Time>,
+	next: Option<Time>,
+	/// ホストに伝えたフォーカス。
+	focus: Option<NodeId>,
+	reported: Option<TextInput>,
+}
+
+impl Caret {
+	/// 点滅を、点いた状態からやり直す。
+	fn restart(&mut self, now: Time) {
+		self.since = Some(now);
+		self.next = Some(now + BLINK);
+	}
+
+	/// 点滅を止める。
+	fn stop(&mut self) {
+		(self.since, self.next) = (None, None);
+	}
+
+	/// 次に点滅する時刻を返す。
+	pub fn next_blink(&self) -> Option<Time> {
+		self.next
+	}
+
+	/// 見える時刻かを返す。
+	pub fn visible(&self, now: Time) -> bool {
+		// 時計の誤差で、点滅の直前の値にならないようにする。
+		self.since
+			.is_some_and(|since| ((now - since + 1.0) / BLINK) as i64 % 2 == 0)
+	}
+
+	/// 点滅の時刻になっていれば、次の時刻を決めて `true` を返す。
+	pub fn blink(&mut self, now: Time) -> bool {
+		let due = self.next.is_some_and(|next| next <= now);
+		if due {
+			self.next = Some(now + BLINK);
+		}
+		due
+	}
+}
+
+/// 入力欄の種類を、属性から決める。
+fn input_kind(element: &ElementData) -> TextInputKind {
+	match element.text("type") {
+		Some("number") => TextInputKind::Number,
+		Some("email") => TextInputKind::Email,
+		Some("url") => TextInputKind::Url,
+		Some("tel") => TextInputKind::Phone,
+		Some("search") => TextInputKind::Search,
+		_ => TextInputKind::Text,
+	}
+}
+
+impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// フォーカスを移し、アプリに伝える。
+	pub(crate) fn focus(&mut self, id: Option<NodeId>, by_keyboard: bool) {
+		let old = self.tree.interaction.focus;
+		self.tree.interaction.focus_visible = by_keyboard;
+		if old == id {
+			return;
+		}
+		if let Some(editor) = old.and_then(|id| self.editor(id)) {
+			editor.finish_composing();
+		}
+		self.tree.interaction.focus = id;
+		self.mark_changed_state(old, id);
+		self.input.reveal_focus = id.is_some();
+		if let Some(old) = old {
+			self.emit(old, "blur", Value::Null);
+		}
+		if let Some(id) = id {
+			self.emit(id, "focus", Value::Null);
+		}
+	}
+
+	/// ウィンドウのフォーカスに合わせて、キャレットを止めるか動かす。
+	pub(crate) fn window_focus(&mut self, focused: bool) -> bool {
+		if focused && self.focused_input().is_some() {
+			self.input.caret.restart(self.platform.now());
+		} else {
+			self.input.caret.stop();
+		}
+		self.dirty = true;
+		true
+	}
+
+	/// フォーカスした要素が変わったか消えたときに、ホストに知らせる。
+	pub(crate) fn sync_focus(&mut self) {
+		let focus = self.focused_input();
+		if focus == self.input.caret.focus {
+			return;
+		}
+		self.input.caret.focus = focus;
+		self.dirty = true;
+		if focus.is_some() {
+			self.input.caret.restart(self.platform.now());
+			self.input.caret.reported = None;
+		} else {
+			self.input.caret.stop();
+			self.input.caret.reported = None;
+			self.platform.set_text_input(None);
+		}
+	}
+
+	/// 編集中の入力欄を返す。
+	fn focused_input(&self) -> Option<NodeId> {
+		let id = self.tree.interaction.focus?;
+		let element = self.tree.get(id)?.element()?;
+		element.editor.is_some().then_some(id)
+	}
+
+	/// 入力欄の編集の状態を返す。
+	fn editor(&mut self, id: NodeId) -> Option<&mut Editor> {
+		self.tree.get_mut(id)?.element_mut()?.editor.as_deref_mut()
+	}
+
+	/// フォーカスした入力欄を編集し、変わったことをアプリに伝える。
+	fn edit_focused(&mut self, edit: impl FnOnce(&mut Editor)) -> bool {
+		let Some(id) = self.focused_input() else {
+			return false;
+		};
+		let editor = self.editor(id).expect("確認済み");
+		let before = editor.text().to_owned();
+		edit(editor);
+		let text = editor.text().to_owned();
+		self.input.caret.restart(self.platform.now());
+		self.dirty = true;
+		if text != before {
+			// 同じ値が属性として戻ってきたときに、選択範囲を失わないようにする。
+			let element = self.tree.get_mut(id).and_then(|node| node.element_mut());
+			let props = &mut element.expect("確認済み").props;
+			props.insert("value".to_owned(), Value::String(text.clone()));
+			self.emit(id, "input", json!({ "value": text }));
+		}
+		self.settle();
+		true
+	}
+
+	/// 編集中の文字と選択範囲を返す。入力欄にフォーカスがなければ `None`。
+	pub fn text_input_state(&self) -> Option<TextInputState> {
+		let id = self.focused_input()?;
+		let element = self.tree.get(id)?.element()?;
+		Some(element.editor.as_ref()?.state())
+	}
+
+	/// 文字を置き換え、末尾にキャレットを置く。範囲がなければ、変換中か選択中の文字を置き換える。
+	pub fn replace_text(&mut self, range: Option<Range<usize>>, text: &str) {
+		self.edit_focused(|editor| {
+			let range = range.map(|range| editor.to_utf8(range));
+			editor.replace(range, text);
+		});
+	}
+
+	/// 変換中の文字を置き換える。`selection` はその文字の先頭から数える。空文字列は取り消し。
+	pub fn set_composing(&mut self, text: &str, selection: Range<usize>) {
+		let convert = |offset| crate::edit::utf8_offset(text, offset);
+		let selection = convert(selection.start)..convert(selection.end);
+		self.edit_focused(|editor| editor.compose(text, selection));
+	}
+
+	/// 変換中の文字を、そのまま確定する。
+	pub fn finish_composing(&mut self) {
+		self.edit_focused(Editor::finish_composing);
+	}
+
+	/// 選択範囲を変える。`end` がキャレットになるので、左へ広げた選択は `start > end` で渡す。
+	/// [`Self::text_input_state`] は、向きによらず小さい方から返す。
+	pub fn set_selection(&mut self, selection: Range<usize>) {
+		self.edit_focused(|editor| {
+			let selection = editor.to_utf8(selection);
+			editor.select(selection.start, selection.end);
+		});
+	}
+
+	/// 編集の命令を行い、入力欄にフォーカスがあったかを返す。
+	pub fn edit(&mut self, command: EditCommand) -> bool {
+		let Some(id) = self.focused_input() else {
+			return false;
+		};
+		let element = self.tree.get(id).and_then(|node| node.element());
+		let element = element.expect("確認済み");
+		let editor = element.editor.as_ref().expect("確認済み");
+		let selected = editor.text()[editor.selection()].to_owned();
+		let secret = element.text("type") == Some("password");
+		match command {
+			EditCommand::Copy | EditCommand::Cut => {
+				if selected.is_empty() || secret {
+					return true;
+				}
+				self.platform.write_clipboard(&selected);
+				if command == EditCommand::Copy {
+					return true;
+				}
+				self.edit_focused(|editor| editor.replace(None, ""))
+			}
+			EditCommand::Paste => match self.platform.read_clipboard() {
+				Some(text) => self.edit_focused(|editor| editor.replace(None, &text)),
+				None => true,
+			},
+			_ => self.edit_focused(|editor| {
+				editor.run(command);
+			}),
+		}
+	}
+
+	/// 入力欄の文字を配置し、画面での左上の位置と一緒に返す。
+	fn input_layout(&mut self, id: NodeId) -> Option<(Rc<dyn TextLayout>, Point, Rect)> {
+		let node = self.tree.get(id)?;
+		let element = node.element()?;
+		let editor = element.editor.as_ref()?;
+		let shown = shown_text(element, editor.text());
+		let layout = self.text.layout(&paragraph(&shown, &node.style), None);
+		let inner = content_rect(node, screen_rect(&self.tree, id));
+		let origin = Point {
+			x: inner.x - editor.scroll,
+			y: inner.y + (inner.height - layout.size().height) / 2.0,
+		};
+		Some((layout, origin, inner))
+	}
+
+	/// UTF-16の範囲を、画面に出す文字のUTF-8の範囲にする。
+	fn to_shown(&self, id: NodeId, range: Range<usize>) -> Range<usize> {
+		let element = self.tree.nodes[&id].element().expect("入力欄は要素");
+		let editor = element.editor.as_ref().expect("入力欄は編集の状態を持つ");
+		shown_range(element, editor.text(), editor.to_utf8(range))
+	}
+
+	/// 範囲を覆う矩形を、画面の左上を原点として返す。空の範囲ならキャレットの矩形を返す。
+	pub fn text_rects(&mut self, range: Range<usize>) -> Vec<Rect> {
+		let Some(id) = self.focused_input() else {
+			return Vec::new();
+		};
+		let Some((layout, origin, _)) = self.input_layout(id) else {
+			return Vec::new();
+		};
+		let range = self.to_shown(id, range);
+		let rects = match range.is_empty() {
+			true => vec![layout.caret(range.start)],
+			false => layout.selection(range),
+		};
+		rects
+			.into_iter()
+			.map(|rect| rect.offset(origin.x, origin.y))
+			.collect()
+	}
+
+	/// 点に最も近い文字の位置を返す。
+	pub fn text_position_at(&mut self, point: Point) -> usize {
+		let Some(id) = self.focused_input() else {
+			return 0;
+		};
+		let offset = self.offset_at(id, point);
+		let editor = self.editor(id).expect("確認済み");
+		editor.to_utf16(0..offset).end
+	}
+
+	/// 点に最も近い、元の文字列での位置を返す。
+	fn offset_at(&mut self, id: NodeId, point: Point) -> usize {
+		let Some((layout, origin, _)) = self.input_layout(id) else {
+			return 0;
+		};
+		let shown = layout.offset_at(Point {
+			x: point.x - origin.x,
+			y: point.y - origin.y,
+		});
+		let element = self.tree.nodes[&id].element().expect("入力欄は要素");
+		let text = element.editor.as_ref().map_or("", |editor| editor.text());
+		let boundaries = text.char_indices().map(|(index, _)| index);
+		boundaries
+			.chain([text.len()])
+			.find(|offset| shown_range(element, text, *offset..*offset).start >= shown)
+			.unwrap_or(text.len())
+	}
+
+	/// 点の位置にキャレットを置く。`extend` なら選択範囲を広げる。
+	pub(crate) fn place_caret(&mut self, id: NodeId, point: Point, extend: bool) {
+		let offset = self.offset_at(id, point);
+		self.edit_focused(|editor| {
+			editor.finish_composing();
+			let selection = editor.selection();
+			let anchor = match editor.caret() == selection.start {
+				true => selection.end,
+				false => selection.start,
+			};
+			editor.select(if extend { anchor } else { offset }, offset);
+		});
+		self.platform.text_input_changed();
+	}
+
+	/// キャレットの位置の単語を選ぶ。
+	pub(crate) fn select_word(&mut self, id: NodeId) {
+		if let Some(editor) = self.editor(id) {
+			editor.select_word(editor.caret());
+			self.dirty = true;
+			self.platform.text_input_changed();
+		}
+	}
+
+	/// 入力欄なら、文字をすべて選ぶ。
+	pub(crate) fn select_all_text(&mut self, id: NodeId) {
+		if let Some(editor) = self.editor(id) {
+			editor.run(EditCommand::SelectAll);
+			self.dirty = true;
+		}
+	}
+
+	/// キャレットが見えるように文字をずらし、位置をホストに伝える。
+	pub(crate) fn update_text_input(&mut self) {
+		let Some(id) = self.focused_input() else {
+			return;
+		};
+		let Some((layout, origin, inner)) = self.input_layout(id) else {
+			return;
+		};
+		let editor = self.editor(id).expect("確認済み");
+		let caret = editor.to_utf16(0..editor.caret()).end;
+		let old_scroll = editor.scroll;
+		let at = self.to_shown(id, caret..caret).start;
+		let caret = layout.caret(at);
+		// 欄の右端に、キャレットの幅だけ余裕を残す。
+		let room = (inner.width - 2.0).max(0.0);
+		let longest = (layout.size().width - room).max(0.0);
+		let scroll = old_scroll
+			.max(caret.x - room)
+			.min(caret.x)
+			.clamp(0.0, longest);
+		self.editor(id).expect("確認済み").scroll = scroll;
+		let node = &self.tree.nodes[&id];
+		let element = node.element().expect("入力欄は要素");
+		let input = TextInput {
+			caret: caret.offset(origin.x + old_scroll - scroll, origin.y),
+			kind: input_kind(element),
+			secure: element.text("type") == Some("password"),
+			multiline: false,
+		};
+		if self.input.caret.reported != Some(input) {
+			self.input.caret.reported = Some(input);
+			self.platform.set_text_input(Some(input));
+		}
+	}
+}

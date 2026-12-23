@@ -13,3 +13,6 @@ serde.workspace = true
 serde_json.workspace = true
 cssparser = { version = "0.38", default-features = false }
 unicode-segmentation = "1"
+
+[dev-dependencies]
+velix-js-quickjs.workspace = true
