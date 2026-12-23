@@ -23,7 +23,7 @@
 - [設定と端末情報](docs/api/storage.md) を追加しました。`Storage` で文字列を保存でき、`Platform`、`SystemTheme`、`Keyboard` から表示環境を取得できます。
 - [コピーと触覚](docs/api/device.md) に対応しました。押下ごとの回数制限があり、非対応・拒否・中止を区別できます。
 - [通知](docs/api/notifications.md) の許可確認、申請、即時投稿を追加しました。
-- [撮影とプレビュー](docs/api/camera.md) を追加しました。Android の撮影画面またはブラウザの画像選択から一枚を表示できます。
+- [撮影とプレビュー](docs/api/camera.md) を追加しました。Android と iOS の撮影画面、またはブラウザの画像選択から一枚を表示できます。
 - [初期サンプル](docs/examples/README.md) としてあいさつ、カウンター、文字入力、動きの比較、読書ノート、画面の配色、和の色見本、星を結ぶ、お茶の時間、旅の一枚を用意しました。
 
 ### 開発・検証向け

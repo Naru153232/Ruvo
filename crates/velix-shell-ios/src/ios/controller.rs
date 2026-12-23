@@ -39,6 +39,9 @@ pub struct Ivars {
 	pub lifecycle: Cell<Lifecycle>,
 	pub pointers: RefCell<Pointers>,
 	pub(super) back: OnceCell<super::back::Back>,
+	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
+	#[cfg(feature = "camera")]
+	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// 最後に通知されたキーボードの位置。画面全体の座標で表す。
 	pub keyboard: Cell<CGRect>,
 	/// 最後に Engine へ渡した画面の状態。
@@ -95,12 +98,16 @@ define_class!(
 			true
 		}
 
-		/// 表示し終えた。
+		/// 表示し終えた。撮影画面などから戻ったときは、編集中の欄に入力先を返す。
 		#[unsafe(method(viewDidAppear:))]
 		fn did_appear(&self, animated: bool) {
 			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
 			let _: () = unsafe { msg_send![super(self), viewDidAppear: animated] };
-			self.becomeFirstResponder();
+			if self.text_view().canBecomeFirstResponder() {
+				self.text_view().show_keyboard();
+			} else {
+				self.becomeFirstResponder();
+			}
 		}
 
 		/// メモリが足りない。
@@ -228,6 +235,8 @@ impl RootController {
 			lifecycle: Cell::new(Lifecycle::Inactive),
 			pointers: RefCell::default(),
 			back: OnceCell::new(),
+			#[cfg(feature = "camera")]
+			capture: RefCell::new(None),
 			keyboard: Cell::new(CGRect::ZERO),
 			viewport: Cell::new(None),
 			text_view: OnceCell::new(),
@@ -287,6 +296,8 @@ impl RootController {
 	///
 	/// CADisplayLink はこのオブジェクトを保持するので、止めないと解放されない。
 	pub fn shut_down(&self) {
+		#[cfg(feature = "camera")]
+		self.abandon_camera();
 		if let Some(link) = self.ivars().display_link.take() {
 			link.invalidate();
 		}

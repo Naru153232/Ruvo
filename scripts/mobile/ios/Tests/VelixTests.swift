@@ -248,14 +248,44 @@ final class VelixTests: XCTestCase {
 		visible(app.staticTexts["初期設定に戻しました"])
 	}
 
-	/// 撮影を使えない環境では理由だけを伝え、許可の画面も操作ボタンも出さない。
-	func testCameraFallback() {
+	/// カメラのないシミュレーターで OS の写真選択を開き、取り消しと合成画像の受け取りを検査する。
+	/// 検査専用の端末に入れた 1280 × 640 の画像が、長辺 640 に縮小されて届くまで選び直す。
+	func testCamera() {
 		let app = openSample("camera")
 		visible(app.staticTexts["旅の一枚"])
-		visible(app.staticTexts["この環境では利用できません"])
-		XCTAssertFalse(app.buttons["写真を撮る"].exists)
-		XCTAssertFalse(app.buttons["写真を選ぶ"].exists)
 		XCTAssertFalse(app.alerts.firstMatch.exists)
+		visible(app.buttons["写真を撮る"])
+		app.buttons["写真を撮る"].tap()
+		let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["キャンセル", "Cancel"]))
+		visible(close.firstMatch)
+		close.firstMatch.tap()
+		visible(app.staticTexts["操作を中止しました"])
+
+		let photos = app.images.matching(
+			NSPredicate(format: "label BEGINSWITH '写真' OR label BEGINSWITH 'Photo'"))
+		let size = app.staticTexts["640 × 320"]
+		var index = 0
+
+		repeat {
+			app.buttons[index == 0 ? "写真を撮る" : "撮り直す"].tap()
+			visible(photos.firstMatch)
+			// 追加した画像は新しい順の先頭か、古い順の末尾にある。
+			let count = photos.count
+			let position = index % 2 == 0 ? index / 2 : count - 1 - index / 2
+
+			photos.element(boundBy: position).tap()
+			visible(app.buttons["プレビューを消す"])
+			index += 1
+
+			if index >= count {
+				break
+			}
+		} while !size.exists
+
+		visible(size)
+		app.buttons["プレビューを消す"].tap()
+		visible(app.staticTexts["夕暮れの岬"])
+		visible(app.buttons["写真を撮る"])
 	}
 
 	/// 色の変更を文字列と選択状態で検査する。クリップボードは変更しない。

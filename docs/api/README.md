@@ -92,7 +92,7 @@ function play(): void {
 
 [おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
 
-[撮影とプレビュー](camera.md) では `velix/device` の `Camera.capture()` から、Android の撮影画面か Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
+[撮影とプレビュー](camera.md) では `velix/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
 
 [ローカル通知](notifications.md) は `velix/notifications` で使えます。許可を確認する操作と一件の投稿を分け、`velix/notification-mock` で設定を変えずに試せます。
 

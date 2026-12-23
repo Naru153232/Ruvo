@@ -4,10 +4,11 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSample } from "./mobile/build.mjs";
+import { picture } from "./mobile/picture.mjs";
 
 /** 検査専用端末の作成と削除に使う。既存端末を起動・停止しない。 */
 function simulator(...args) {
@@ -33,7 +34,7 @@ function configuration(reference) {
 const cases = {
 	counter: "testCounter", input: "testTyping", touch: "testTouches",
 	navigation: "testNavigation", device: "testPalette", preferences: "testStorage",
-	notifications: "testNotifications", denied: "testDenial", camera: "testCameraFallback",
+	notifications: "testNotifications", denied: "testDenial", camera: "testCamera",
 };
 const selected = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(cases);
 assert(selected.every((name) => Object.hasOwn(cases, name)), "サンプルの名前を確認してください");
@@ -50,6 +51,14 @@ function prepare(root) {
 function verify(root, id, apps) {
 	simulator("bootstatus", id, "-b");
 	for (const app of apps) simulator("install", id, app);
+
+	if (names.includes("camera")) {
+		const file = join(root, "picture.png");
+
+		writeFileSync(file, picture(1280, 640));
+		simulator("addmedia", id, file);
+	}
+
 	test(root, id, "VelixUI", names.map((name) => "-only-testing:VelixUI/VelixTests/" + cases[name]));
 	for (const [sample, target] of [["input", "InputTests"], ["navigation", "NavigationTests"]]) {
 		if (names.includes(sample)) test(root, id, "VelixAPI", ["-only-testing:VelixAPI/" + target], sample);
