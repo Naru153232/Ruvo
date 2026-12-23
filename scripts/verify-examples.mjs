@@ -1,0 +1,81 @@
+/**
+ * ガイドに掲載した TSX と設定を取り出し、生成直後のプロジェクトで実行する。
+ * 作業フォルダにはテスト専用の一時ディレクトリを使う。
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import assert from "node:assert/strict";
+
+const cli = resolve(process.argv[2] ?? "target/release/velix");
+const scratch = mkdtempSync(join(tmpdir(), "velix-examples-"));
+const project = join(scratch, "example");
+
+/** 最初の TypeScript または TSX コードブロックを抽出する。 */
+function snippet(file) {
+	const text = readFileSync(file, "utf8");
+	const match = text.match(/```tsx?\n([\s\S]*?)\n```/);
+	assert(match, file);
+	return match[1] + "\n";
+}
+
+/** 標準出力は JSON の検証にも使えるよう文字列で受け取る。 */
+function run(...args) {
+	return execFileSync(cli, args, { cwd: project, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+}
+
+/** 同じ操作は同じ画面になり、値の違いは実際の画素にも現れることを照合する。 */
+function snapshots() {
+	const capture = (name, count) => {
+		const path = join(scratch, name + ".png");
+		const actions = Array.from({ length: count }, () => ["--press", "＋"]).flat();
+		run("test", "--frozen", ...actions, "--expect", String(count), "--snapshot", path);
+		const data = readFileSync(path);
+		assert.deepEqual([...data.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+		assert.equal(data.readUInt32BE(16), 800);
+		assert.equal(data.readUInt32BE(20), 600);
+		return data;
+	};
+	const first = capture("one", 1);
+	assert.deepEqual(capture("repeat", 1), first);
+	assert.notDeepEqual(capture("two", 2), first);
+	const output = join(scratch, "failed.png");
+	const quiet = { cwd: project, stdio: "pipe" };
+	assert.throws(() => execFileSync(cli, ["test", "--expect", "不一致", "--snapshot", output], quiet));
+	assert(!existsSync(output));
+	const existing = join(scratch, "one.png");
+	assert.throws(() => execFileSync(cli, ["test", "--snapshot", existing], quiet));
+	assert.deepEqual(readFileSync(existing), first);
+}
+
+try {
+	execFileSync(cli, ["create", project]);
+	const entry = join(project, "src/App.tsx");
+	const original = readFileSync(entry, "utf8");
+	run("check");
+	run("lint");
+	run("format", "--check");
+	run("upgrade");
+	run("test", "--press", "＋", "--press", "リセット", "--expect", "0");
+	snapshots();
+	writeFileSync(join(project, "velix.config.ts"), snippet("docs/api/configuration.md"));
+	writeFileSync(entry, snippet("docs/api/README.md"));
+	run("test", "--press", "増やす", "--expect", "1 の 2 倍は 2");
+	const code = snippet("docs/tutorials/counter.md");
+	const tutorial = original.replace(/\/\*\*\s*\* カウントを1増加[\s\S]*?\n\t\}/, () => code);
+	assert.notEqual(tutorial, original);
+	writeFileSync(entry, tutorial);
+	run("test", "--press", "＋", "--press", "＋", "--expect", "4");
+	run("test", "--press", "＋", "--press", "−", "--expect", "1");
+	run("test", "--press", "＋", "--press", "リセット", "--expect", "0");
+	const info = JSON.parse(run("inspect", "--json"));
+	assert.equal(info.entry, "src/App.tsx");
+	assert(info.modules.length >= 2 && info.styles.length === 1 && info.bundleBytes > 0);
+	const times = JSON.parse(run("benchmark", "--iterations", "5", "--json"));
+	assert.equal(times.length, 2);
+	assert(times.every((sample) => sample.iterations === 5 && sample.median >= 0));
+	console.log("導入・設定・SDK・カウンターの掲載例が通りました");
+} finally {
+	rmSync(scratch, { recursive: true, force: true });
+}

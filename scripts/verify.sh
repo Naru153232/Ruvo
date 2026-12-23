@@ -1,0 +1,40 @@
+#!/bin/sh
+# 共通のコード品質、テストと初期サンプルを実際の CLI で検証する。
+set -eu
+cd "$(dirname "$0")/.."
+
+if [ ! -x packages/velix/node_modules/.bin/tsc ]; then
+	echo '先に npm ci --prefix packages/velix を実行してください' >&2
+	exit 1
+fi
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --locked --workspace
+cargo test --locked -p velix-cli --bin velix typed_updates -- --ignored
+cargo test --locked -p velix-cli --test project format_is_idempotent -- --ignored
+node scripts/dependencies.mjs --check
+node scripts/verify-docs.mjs
+npm --prefix packages/velix run typecheck
+npm --prefix packages/velix test
+npm --prefix packages/velix run test:example
+npm --prefix packages/velix run test:counter
+packages/velix/node_modules/.bin/tsc --allowJs --checkJs --target es2022 \
+	--module esnext --moduleResolution bundler --strict --noEmit \
+	--lib es2022,dom,dom.iterable crates/velix-shell-web/web/*.js
+node --test crates/velix-shell-web/tests/web/*.mjs
+
+cargo build --locked --release -p velix-cli
+cli="${CARGO_TARGET_DIR:-target}/release/velix"
+"$cli" setup headless
+for sample in hello counter input motion; do
+	"$cli" lint --root "examples/$sample"
+	"$cli" format --check --root "examples/$sample"
+done
+"$cli" test --frozen --root examples/hello --press 'Count: 0' --expect 'Count: 1'
+"$cli" test --frozen --root examples/counter --press ＋ --press ＋ --expect 2
+"$cli" test --frozen --root examples/counter --press − --expect -1
+"$cli" test --frozen --root examples/counter --press − --press リセット --expect 0
+"$cli" test --frozen --root examples/input --expect こんにちは --expect 表示名
+"$cli" test --frozen --root examples/motion --press 再生 --expect '100 %'
+"$cli" test --frozen --root examples/motion --press 再生 --press リセット --expect '0 %'
+node scripts/verify-examples.mjs "$cli"

@@ -1,64 +1,42 @@
-# 依存関係
+# 外部依存の選び方
 
-依存を足すときは、理由とコストをここに記録する。
+**[全パッケージの版、宣言ライセンス、下位の依存数](docs/dependencies.md)** を `Cargo.lock` と `packages/velix/package-lock.json` から生成します。直接依存の理由は下表で管理しています。JSX、状態、UI ツリー、CSS の適用、レイアウト、入力判定、画面更新は Velix に実装しています。
 
-## velix-compiler
+## アプリと共通エンジン
 
-| 依存 | 用途 | コスト |
-|---|---|---|
-| oxc / oxc_codegen 0.155 | TypeScript・TSX の解析、変換、ソースマップ。自作しないため。 | Rust 1.97 以上が必要。初回ビルドの大部分を占める。開発マシンでの compiler のみで、アプリには入らない。 |
-| lightningcss 1.0.0-alpha | CSS の構文検査と行・列の報告。 | alpha 版。検査にしか使わないので差し替えられる。 |
-| serde_json | JSON import の構文検査と行・列の報告。 | workspace で既に使っている。開発マシンのみ。 |
-| tempfile(開発時のみ) | テスト用の一時プロジェクト。 | テストのみ。 |
+| 名前 | 役割・採用理由 | 容量とメモリへの影響 | 変更する場合の境界 |
+|---|---|---|---|
+| serde、serde_json、base64 | 状態変更、開発用メッセージ、同梱リソースを同じ型で読み書きする | 解析コードとデータの一時領域。Base64 は 3 バイトを 4 文字に展開する | Protocol と JS の読み手を同時に更新 |
+| cssparser | エスケープなどを含む CSS の字句解析を任せる | 解析コードと、設定読み込み時のトークンや値 | Engine の css モジュール内 |
+| unicode-segmentation | 合成文字や絵文字の途中で入力カーソルを止めない | Unicode 表と文字列をたどる処理 | 編集・省略・折り返しの試験が必要 |
+| parley | フォント検索、多言語の文字整形と改行をまとめて処理する | 文字処理コード、フォント情報、整形結果のキャッシュ | TextSystem |
+| vello_cpu、glifo | GPU の有無に左右されず、図形と字形を描く | ラスター化コード、画素バッファと字形キャッシュ。解像度に応じて増える | Scene を受ける Renderer |
+| rquickjs | Android と headless に組み込める QuickJS を呼び出す | JS エンジン本体、ヒープと評価済みモジュール。C のビルドが必要 | JsEngine。Apple では OS の JavaScriptCore、Web ではブラウザの JS を使う |
+| objc2、objc2-app-kit、objc2-foundation、objc2-core-foundation、objc2-core-graphics、objc2-quartz-core、objc2-ui-kit | Apple のウィンドウ、入力、画像、アクセシビリティを型付きで扱う | バインディングと OS オブジェクトへの参照。システムのフレームワークは同梱しない | 各 Apple ホストの実装 |
+| block2、dispatch2 | Apple のコールバックとメインスレッドへの引き渡しを担う | クロージャーとキューに残る参照 | タイマー、通知と開発時の接続処理 |
+| jni | Android の Java と Rust 間で例外や参照の寿命を管理する | JNI 呼び出しコード、ローカル参照と必要なデータの複製 | Android の橋渡し部分 |
+| ttf-parser、unicode-linebreak | Web でフォントの属性を読み、改行候補を求める | WASM に解析コードと表を加える。フォント読み込み中は元データを保持する | Web の文字処理 |
+| png | headless の画像入出力とスナップショットに使う | headless のみ。展開した画像、圧縮用領域を使う | 画像デコーダーと PNG 出力 |
 
-## packages/velix
+## 開発時とテスト
 
-実行時の npm 依存はない。開発時のみ `typescript` と `@types/node` を型検査に使う。
+| 名前 | 役割・採用理由 | 容量とメモリへの影響 | 変更する場合の境界 |
+|---|---|---|---|
+| oxc、oxc_codegen | TSX・TypeScript の高速な構文解析、変換、ソースマップ | CLI の初回ビルドと実行ファイルに影響。変換時は構文木を保持する | Compiler と設定の検査。Rust 1.97 以上が必要 |
+| lightningcss | CSS の構文エラーを行と列付きで検出する | CLI のみ。検査中に構文木が必要 | Compiler の検査。alpha 版の更新時は診断を再検証 |
+| typescript、@types/node | 公式の型検査、言語サービス、SDK のテスト用の型 | インストール先の開発ファイルと検査プロセスのメモリ。アプリの実行時 npm 依存は 0 | 型検査、整形、テスト |
+| anyhow、clap、ctrlc | 診断に文脈を加え、引数と終了通知を共通化する | CLI の引数表と終了通知の処理。アプリには含まない | コマンド層 |
+| notify | 各 OS の変更通知を受け取る | 開発サーバーの監視対象とイベントのキュー | ファイル監視 |
+| tungstenite | 開発用 WebSocket を同期 API で処理する | 開発ホストと CLI のソケット、メッセージ用バッファ。配布接続は作らない | サーバーと DevLink |
+| getrandom、sha2 | 開発接続の一時値の生成、キャッシュや成果物の内容の照合を行う | CLI の計算コードとファイル読み出し用の領域 | 接続準備とキャッシュ管理 |
+| tempfile | 一時プロジェクトや Android ビルドの作業場所を隔離する | 作業ファイルのディスク容量と管理用のパス | テストとパッケージ作成 |
 
-## Engineとホストの共有クレート
+## 更新手順
 
-間接依存は、Linux向けに `cargo tree -e normal` で数えた、重複を除く個数。
+```sh
+node scripts/dependencies.mjs
+node scripts/dependencies.mjs --check
+cargo tree --locked -e normal -p velix-shell-macos --no-default-features --features packaged
+```
 
-| 依存 | 使う場所と目的 | 採用した理由 | ライセンス | 間接依存 | 置き換え |
-|---|---|---|---|---|---|
-| serde 1 / serde_json 1 | velix-protocol、velix-engine: 通信とJSとの受け渡し | JSONの正しい処理を自作しないため | MIT / Apache-2.0 | 少数 | 通信形式を変えれば可能 |
-| base64 0.22 | velix-protocol: アセットのバイト列をJSONに入れる | 小さく、依存がない | MIT / Apache-2.0 | 0 | 容易 |
-| cssparser 0.38 | velix-engine: CSSの字句解析 | エスケープや文字コードなど、字句の細かい規則を正しく扱うため。セレクター、カスケード、値は自作 | **MPL-2.0** | 4 | `css` モジュールの中だけで使うので可能 |
-| parley 0.14 | velix-text-parley: 文字の整形、折り返し、OSのフォントの検索 | 多言語の整形と改行は自作しない方針のため | MIT / Apache-2.0 | 55 | `TextSystem` の実装を替えれば可能 |
-| vello_cpu 0.5 / glifo 0.6 | velix-render-cpu: 図形と文字の塗り | GPUのない環境でも同じ結果になる。`unsafe` なしで使える | MIT / Apache-2.0 | 48 | 描画命令を受け取るだけなので可能 |
-| rquickjs 0.15(QuickJS-ng) | velix-js-quickjs: OSにJavaScriptCoreがない環境のJS | 小さく、CIと全OSで同じように動く | MIT | 6(C言語のビルドが必要) | `JsEngine` の実装を替えれば可能 |
-| tungstenite 0.30 | velix-dev-client: 開発サーバーとの接続 | 同期APIで、非同期ランタイムが要らない | MIT / Apache-2.0 | 26 | 可能。リリースするアプリには入らない |
-| objc2 0.6 / objc2-app-kit 0.3 など、block2、dispatch2 | velix-shell-macos: AppKit、CoreGraphics、QuartzCoreの呼び出し | 参照の寿命とメインスレッドの条件を型で確かめられる。生のメッセージ送信より `unsafe` が減る | MIT(一部は Zlib / Apache-2.0 との選択) | 少数。OSのフレームワークへの宣言だけで、実行時のライブラリは増えない | ホストの中だけで使うので可能 |
-| png 0.18 | velix-shell-headless: 画面の保存と画像の読み込み | 純粋なRustで小さい | MIT / Apache-2.0 | 9 | 可能。CIと開発だけで使う |
-
-- **容量**: 上のすべてを含むヘッドレスホストは、Linux x86_64のリリースビルドで約8.3 MB(シンボルを含む)。
-  依存ごとの内訳は測っていない。
-- **メモリ**: 400×500、倍率2でカウンターを描いて終わるまでの、同じ実行ファイルの最大常駐メモリは約16 MB。
-  ほかのOSと長時間の実行では測っていない。
-- **MPL-2.0**: cssparserと、それが使うdtoa-shortが該当する。変更せずに使う限り、Velix側のソースの公開義務は
-  生じないが、配布物に著作権表示とソースの入手先を載せる必要がある。
-
-## velix-shell-web
-
-| 依存 | 用途 | コスト |
-|---|---|---|
-| ttf-parser 0.25 | フォントに含まれる書体の名前、太さ、傾きを読む。ブラウザはこれらを教えず、他のホストと同じ名前を CSS に書けるようにするため。 | 実行時の依存なし。`FontFile` の中だけで使う。 |
-| unicode-linebreak 0.1 | UAX #14 の改行位置。日本語の禁則を含む。ブラウザは JS から使える同等の機能を持たない。 | 実行時の依存なし。表が wasm に入る。 |
-| unicode-segmentation 1 | 合成文字や絵文字の途中でキャレットと省略を止めないため。 | 実行時の依存なし。表が wasm に入る。 |
-
-## iOSホスト
-
-| 依存 | 使う場所と目的 | 採用した理由 | ライセンス | 間接依存 | 置き換え |
-|---|---|---|---|---|---|
-| objc2 0.6 / objc2-foundation、-ui-kit、-quartz-core、-core-graphics、-core-foundation 0.3 | velix-shell-ios: UIKitなどOSの機能の呼び出し | SwiftやXcodeプロジェクトを足さず、cargoだけでビルドできる。型とスレッドの条件をコンパイラーが確かめるので `unsafe` が減る | MIT(objc2)、Zlib / Apache-2.0 / MIT(ほか) | 同じ配布元の10個ほど | `src/ios/` の中だけで使うので可能 |
-| block2 0.6 / dispatch2 0.3 | velix-shell-ios: タイマーの処理と、通信スレッドからメインスレッドへの受け渡し | 上と同じ配布元で、objc2-foundationなども使う | MIT、Zlib / Apache-2.0 / MIT | 0 | 可能 |
-
-## Androidホスト
-
-| 依存 | 使う場所と目的 | 採用した理由 | ライセンス | 間接依存 | 置き換え |
-|---|---|---|---|---|---|
-| jni 0.22 | velix-shell-android: Javaとの受け渡し | 参照の寿命、例外、panicの扱いを型で守り、手書きの `unsafe` を減らすため | MIT / Apache-2.0 | 18 | `bridge.rs` の中だけで使うので可能 |
-| tempfile 3 | velix-shell-android、velix-android-package: テストの作業場所 | 失敗しても片付くため | MIT / Apache-2.0 | テストだけで使う | 容易 |
-
-描画面とlogcatは、NDKの公開APIを `window.rs` で直接宣言して使う。JavaのライブラリとGradleは使わない。
-APKの作成には、開発者の環境にあるAndroid SDK、NDK、JDKを使う。
+追加・更新時は差分を確認し、対象ごとの利用機能と再配布するファイルを確認します。OS の SDK、ビルドツールやアプリが個別に読み込む素材は一覧に含まれません。個々のライブラリの独立した寄与はリンク時の最適化や共有部分の影響があるため未測定です。[実測値](BENCHMARKS.md) は成果物やプロセス単位です。
