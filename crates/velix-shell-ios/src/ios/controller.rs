@@ -38,6 +38,7 @@ pub struct Ivars {
 	pub wake: RefCell<Option<Retained<NSTimer>>>,
 	pub lifecycle: Cell<Lifecycle>,
 	pub pointers: RefCell<Pointers>,
+	pub(super) back: OnceCell<super::back::Back>,
 	/// 最後に通知されたキーボードの位置。画面全体の座標で表す。
 	pub keyboard: Cell<CGRect>,
 	/// 最後に Engine へ渡した画面の状態。
@@ -131,6 +132,14 @@ define_class!(
 			}
 		}
 
+		/// 端からの移動を、登録元の UIKit 認識器から受け取る。
+		// SAFETY: ターゲットに登録した引数一個のセレクター。認識器はビューが保持し、
+		// メインスレッドの呼び出し中だけ借用する。呼び出し先も同じスレッドに限る。
+		#[unsafe(method(velixBack:))]
+		fn back_changed(&self, pan: &objc2_ui_kit::UIScreenEdgePanGestureRecognizer) {
+			self.finish_back(pan);
+		}
+
 		/// キーボードが現れる、消える、大きさを変える。
 		#[unsafe(method(keyboardWillChangeFrame:))]
 		fn keyboard_changed(&self, notification: &NSNotification) {
@@ -218,6 +227,7 @@ impl RootController {
 			wake: RefCell::new(None),
 			lifecycle: Cell::new(Lifecycle::Inactive),
 			pointers: RefCell::default(),
+			back: OnceCell::new(),
 			keyboard: Cell::new(CGRect::ZERO),
 			viewport: Cell::new(None),
 			text_view: OnceCell::new(),

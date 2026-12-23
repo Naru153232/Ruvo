@@ -22,16 +22,23 @@ use super::host::Host;
 impl RootController {
 	/// Engine に処理をさせ、その間に出た依頼を反映する。Engine がなければ何もしない。
 	pub fn drive(&self, action: impl FnOnce(&mut Host)) {
-		let requests = {
+		let (requests, back) = {
 			let mut host = self.ivars().host.borrow_mut();
 			let Some(host) = host.as_mut() else {
 				return;
 			};
 			action(host);
 			host.deliver_images();
-			host.take_requests(self.ivars().lifecycle.get() == Lifecycle::Active)
+			let active = self.ivars().lifecycle.get() == Lifecycle::Active;
+			let back = if active {
+				host.engine.back_target()
+			} else {
+				None
+			};
+			(host.take_requests(active), back)
 		};
 		// ここからは UIKit が Engine を読み返してもよい。
+		self.sync_back(back);
 		#[cfg(feature = "notifications")]
 		if let Some(request) = requests.notification {
 			velix_notifications_apple::start(

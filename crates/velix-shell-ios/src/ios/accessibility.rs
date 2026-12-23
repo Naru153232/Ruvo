@@ -14,8 +14,9 @@ use objc2_ui_kit::{
 	UIAccessibilityTraitButton, UIAccessibilityTraitImage, UIAccessibilityTraitNotEnabled,
 	UIAccessibilityTraitStaticText, UIView,
 };
-use velix_platform::{NodeId, Role, SemanticsNode};
+use velix_platform::{Lifecycle, NodeId, Role, SemanticsNode};
 
+use super::host::IosEngine;
 use super::text_view::TextView;
 
 /// コンテナーが要素を所有するため、逆向きには弱参照だけを置く。
@@ -24,8 +25,27 @@ struct Target {
 	id: NodeId,
 }
 
+impl Target {
+	/// 現在の画面を確認してから操作する。完了時にビューやコントローラーを保持し続けない。
+	fn perform(&self, action: fn(&mut IosEngine, NodeId) -> bool) -> bool {
+		let Some(controller) = self
+			.view
+			.load()
+			.and_then(|view| view.ivars().controller.load())
+		else {
+			return false;
+		};
+		if controller.ivars().lifecycle.get() != Lifecycle::Active {
+			return false;
+		}
+		let mut handled = false;
+		controller.drive(|host| handled = action(&mut host.engine, self.id));
+		handled
+	}
+}
+
 define_class!(
-	/// 読み上げ中のダブルタップを受ける、ボタンと入力欄の代理。
+	/// 読み上げ中の「閉じる」と、ボタンや入力欄のダブルタップを受ける代理。
 	// SAFETY: UIKit のメインスレッド上で作成、操作、解放し、親の初期化規則を守る。
 	#[unsafe(super(UIAccessibilityElement))]
 	#[thread_kind = MainThreadOnly]
@@ -34,14 +54,19 @@ define_class!(
 
 	impl ActionElement {
 		/// 画面の変更や終了の後に届いた操作は、要素が有効な間だけ受け入れる。
+		// SAFETY: UIKit が所有する代理をメインスレッドの呼び出し中だけ借用する。
+		// 引数を取らない BOOL のメソッドで、参照の受け渡しはない。
 		#[unsafe(method(accessibilityActivate))]
 		fn activate(&self) -> bool {
-			let target = self.ivars();
-			target.view.load().and_then(|view| view.ivars().controller.load()).is_some_and(|controller| {
-				let mut handled = false;
-				controller.drive(|host| handled = host.engine.accessibility_activate(target.id));
-				handled
-			})
+			self.ivars().perform(IosEngine::accessibility_activate)
+		}
+
+		/// ラベルを読み上げている場合も、その要素が属する画面から戻れる。
+		// SAFETY: 引数なしで BOOL を返す UIKit の操作。所有者とビューはメインスレッドで
+		// 呼び出し中だけ保持し、破棄後は弱参照から復元できないので失敗を返す。
+		#[unsafe(method(accessibilityPerformEscape))]
+		fn escape(&self) -> bool {
+			self.ivars().perform(IosEngine::accessibility_escape)
 		}
 	}
 );
@@ -64,24 +89,15 @@ fn create(
 	view: &TextView,
 	node: &SemanticsNode,
 ) -> Retained<UIAccessibilityElement> {
-	if matches!(node.role, Role::Button | Role::TextInput) {
-		let this = ActionElement::alloc(view.mtm()).set_ivars(Target {
-			view: Weak::from_retained(&view.retain()),
-			id: node.id,
-		});
-		// SAFETY: UIView は有効な UIAccessibilityContainer。親の指定初期化子で同じ型を得る。
-		let item: Retained<ActionElement> =
-			unsafe { msg_send![super(this), initWithAccessibilityContainer: container] };
-		item.into_super()
-	} else {
-		// SAFETY: メインスレッドの生存中の UIView をコンテナーとして渡す。
-		unsafe {
-			UIAccessibilityElement::initWithAccessibilityContainer(
-				UIAccessibilityElement::alloc(view.mtm()),
-				container,
-			)
-		}
-	}
+	let this = ActionElement::alloc(view.mtm()).set_ivars(Target {
+		view: Weak::from_retained(&view.retain()),
+		id: node.id,
+	});
+	// SAFETY: メインスレッドで生存中の UIView を親の指定初期化子に渡す。
+	// 生成した要素の所有権は Retained が受け取り、ビューが表示している間だけ保持する。
+	let item: Retained<ActionElement> =
+		unsafe { msg_send![super(this), initWithAccessibilityContainer: container] };
+	item.into_super()
 }
 
 /// 座標はコンテナー基準のポイント。UIKit がスクリーンの向きと拡大率を適用する。
