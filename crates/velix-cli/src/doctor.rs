@@ -33,6 +33,7 @@ pub fn android_home() -> Option<PathBuf> {
 				} else {
 					"Android/Sdk"
 				};
+
 				Some(PathBuf::from(env::var_os("HOME")?).join(path))
 			}
 		})
@@ -255,6 +256,7 @@ fn has_browser() -> bool {
 
 	let names = [
 		"google-chrome",
+		"google-chrome-stable",
 		"chromium",
 		"chromium-browser",
 		"firefox",
@@ -273,7 +275,7 @@ fn web_checks(source: &Path) -> Vec<Check> {
 		"Web Browser",
 		has_browser(),
 		"velix dev web の画面を表示します",
-		"ブラウザを導入するか、--no-open で表示された URL を別の端末から開いてください",
+		"Chrome などのブラウザを導入してください。導入済みなら velix dev web --no-open の URL を開いてください",
 	);
 
 	vec![
