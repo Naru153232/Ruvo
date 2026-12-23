@@ -74,6 +74,12 @@ final class Native {
 			boolean reducedMotion,
 			String language);
 
+	/** 支援技術に公開できる要素一覧を受け取る。 */
+	static native String semantics(long id);
+
+	/** 画面上の対象を押す。非表示、無効、破棄済みなら false。 */
+	static native boolean activate(long id, long node);
+
 	/** ホストを終わらせる。 */
 	static native void destroy(long id);
 

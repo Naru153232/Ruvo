@@ -652,3 +652,31 @@ pub extern "system" fn status<'a>(
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
 }
+
+/// 表示中の要素を公開する。終了後に一覧を求められたときは null を返す。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn semantics<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+) -> JString<'a> {
+	env.with_env(|env| -> Result<JString<'a>> {
+		with_host(id, |host| host.accessibility())
+			.map_or(Ok(JString::null()), |json| env.new_string(json))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// TalkBack などから届いた操作を、指定したホストが現在も持つ要素にだけ渡す。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn activate<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> {
+		Ok(with_host(id, |host| host.activate(node as u64)).unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}

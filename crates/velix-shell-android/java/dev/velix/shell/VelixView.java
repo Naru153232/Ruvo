@@ -37,6 +37,7 @@ final class VelixView extends SurfaceView
 
 	private final StatusListener listener;
 	private final Keyboard keyboard;
+	private final Accessibility accessibility;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable wake = this::onWake;
 	private final int[] output = new int[Native.OUTPUT_SIZE];
@@ -64,6 +65,8 @@ final class VelixView extends SurfaceView
 		super(context);
 		this.listener = listener;
 		keyboard = new Keyboard(this);
+		accessibility = new Accessibility(this);
+		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
 		setFocusable(true);
 		setFocusableInTouchMode(true);
 		// 画面全体を1つの要素として扱うので、OS のフォーカスの枠は出さない。
@@ -200,6 +203,7 @@ final class VelixView extends SurfaceView
 	public void doFrame(long frameTimeNanos) {
 		frameScheduled = false;
 		Native.draw(host);
+		accessibility.afterDraw();
 		flush();
 	}
 
@@ -222,6 +226,7 @@ final class VelixView extends SurfaceView
 	public void surfaceRedrawNeeded(SurfaceHolder holder) {
 		updateMetrics();
 		Native.draw(host);
+		accessibility.afterDraw();
 		flush();
 	}
 
@@ -272,9 +277,16 @@ final class VelixView extends SurfaceView
 		return true;
 	}
 
-	/** マウスのホバー。 */
+	/** Android に通常の View と同じ方法で、共通 Engine の要素を公開する。 */
+	@Override
+	public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+		return accessibility;
+	}
+
+	/** マウスのホバー。タッチ探索を利用中は、指の下の要素を読み上げる。 */
 	@Override
 	public boolean onHoverEvent(MotionEvent event) {
+		if (accessibility != null && accessibility.explore(event)) return true;
 		MotionReader.send(host, this, event);
 		flush();
 		return true;

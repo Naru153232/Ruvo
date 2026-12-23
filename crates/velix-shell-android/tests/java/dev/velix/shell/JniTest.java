@@ -96,6 +96,8 @@ final class JniTest implements HostCallbacks {
 		check("依頼", 0, output[Native.OUT_FLAGS]);
 		check("文字", null, Native.text(id, new int[4]));
 		check("説明", null, Native.status(id));
+		check("古い読み上げ要素", false, Native.activate(id, 2));
+		check("古い読み上げ一覧", null, Native.semantics(id));
 		check("戻る", false, Native.goBack(id));
 		Native.surface(id, null);
 		Native.draw(id);
@@ -140,6 +142,9 @@ final class JniTest implements HostCallbacks {
 		Native.draw(id);
 		Native.takeOutput(id, output);
 		check("描いた後", 0, output[Native.OUT_FLAGS] & Native.FRAME);
+		check("入力欄を読み上げる", true, Native.semantics(id).contains("\"role\":\"textbox\""));
+		check("存在しない要素", false, Native.activate(id, 99));
+		check("画像は押せない", false, Native.activate(id, 3));
 		for (int action = 0; action < 2; action++) {
 			int[] header = {action, 0, 0, 0, 0, 0};
 			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});
@@ -167,6 +172,8 @@ final class JniTest implements HostCallbacks {
 		clipboard = "貼り付け";
 		Native.edit(id, Native.PASTE);
 		check("貼り付け", "貼り付け", Native.text(id, ranges));
+		check("支援技術から入力欄へ移動", true, Native.activate(id, 2));
+		check("読み上げの値", true, Native.semantics(id).contains("貼り付け"));
 		check("ホイール", false, Native.scroll(id, new float[] {1, 1, 0, 1, 64, 64, 2}));
 		Native.resize(id, new float[] {800, 400, 2, 0, 0, 0, 0, 100}, true, false);
 		Native.destroy(id);

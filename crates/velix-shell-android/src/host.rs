@@ -396,6 +396,22 @@ impl Host {
 		Some((state.text, self.ime.report(&self.engine)))
 	}
 
+	/// Java の読み上げ機能からの要求時だけ一覧を生成する。非公開の値は共通側で取り除く。
+	pub fn accessibility(&self) -> String {
+		velix_engine::encode_semantics(&self.engine.semantics()).unwrap_or_else(|error| {
+			self.services.log(
+				LogLevel::Error,
+				&format!("読み上げ情報を作れません。{error}"),
+			);
+			"[]".to_owned()
+		})
+	}
+
+	/// 仮想要素が現在も有効かを確認し、ボタンの押下か入力欄の編集を始める。
+	pub fn activate(&mut self, node: u64) -> bool {
+		self.engine.accessibility_activate(node)
+	}
+
 	/// 画面の代わりに表示する説明を返す。
 	pub fn status(&self) -> Option<&str> {
 		self.status.as_deref()
