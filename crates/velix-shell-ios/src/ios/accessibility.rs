@@ -7,15 +7,19 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSArray, NSString};
-use objc2_ui_kit::{
-	NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, UIAccessibilityElement,
-	UIAccessibilityLayoutChangedNotification, UIAccessibilityPostNotification,
-	UIAccessibilityTraitButton, UIAccessibilityTraitHeader, UIAccessibilityTraitImage,
-	UIAccessibilityTraitLink, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitStaticText,
-	UIView,
+use objc2_foundation::{
+	NSArray, NSAttributedString, NSAttributedStringKey, NSDictionary, NSNumber, NSString,
 };
-use velix_platform::{Lifecycle, NodeId, Role, SemanticsNode};
+use objc2_ui_kit::{
+	NSObjectUIAccessibility, NSObjectUIAccessibilityContainer,
+	UIAccessibilityAnnouncementNotification, UIAccessibilityElement,
+	UIAccessibilityLayoutChangedNotification, UIAccessibilityPostNotification,
+	UIAccessibilityTraitAdjustable, UIAccessibilityTraitButton, UIAccessibilityTraitHeader,
+	UIAccessibilityTraitImage, UIAccessibilityTraitLink, UIAccessibilityTraitNotEnabled,
+	UIAccessibilityTraitSelected, UIAccessibilityTraitStaticText, UIView,
+};
+use velix_platform::{Lifecycle, Live, NodeId, Role, SemanticsNode};
+use velix_shell_ios::speech;
 
 use super::host::IosEngine;
 use super::text_view::TextView;
@@ -69,6 +73,20 @@ define_class!(
 		fn escape(&self) -> bool {
 			self.ivars().perform(IosEngine::accessibility_escape)
 		}
+
+		/// スライダーの上へのスワイプ。値を1段階増やす。
+		// SAFETY: 引数も戻り値もない UIKit の操作。借用の条件は accessibilityActivate と同じ。
+		#[unsafe(method(accessibilityIncrement))]
+		fn increment(&self) {
+			self.ivars().perform(|engine, id| engine.accessibility_adjust(id, true));
+		}
+
+		/// スライダーの下へのスワイプ。値を1段階減らす。
+		// SAFETY: accessibilityIncrement と同じ。
+		#[unsafe(method(accessibilityDecrement))]
+		fn decrement(&self) {
+			self.ivars().perform(|engine, id| engine.accessibility_adjust(id, false));
+		}
 	}
 );
 
@@ -105,8 +123,10 @@ fn create(
 fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 	item.setIsAccessibilityElement(true);
 	item.setAccessibilityLabel(Some(&NSString::from_str(&node.label)));
-	let value = node.value.as_deref().map(NSString::from_str);
+	let value = speech::value(node).map(|value| NSString::from_str(&value));
 	item.setAccessibilityValue(value.as_deref());
+	let hint = speech::hint(node).map(|hint| NSString::from_str(&hint));
+	item.setAccessibilityHint(hint.as_deref());
 	let rect = node.bounds;
 	item.setAccessibilityFrameInContainerSpace(CGRect::new(
 		CGPoint::new(rect.x.into(), rect.y.into()),
@@ -123,19 +143,43 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 			| Role::Tab => UIAccessibilityTraitButton,
 			Role::Link => UIAccessibilityTraitLink,
 			Role::Heading => UIAccessibilityTraitHeader,
-			// 増減の操作を受け取るまでは、調整できる部品として公開しない。
-			Role::Text | Role::Slider | Role::ProgressBar => UIAccessibilityTraitStaticText,
+			Role::Slider => UIAccessibilityTraitAdjustable,
+			Role::Text | Role::ProgressBar => UIAccessibilityTraitStaticText,
 			Role::Image => UIAccessibilityTraitImage,
 		};
-		if node.disabled {
-			role | UIAccessibilityTraitNotEnabled
+		let disabled = if node.disabled {
+			UIAccessibilityTraitNotEnabled
 		} else {
-			role
-		}
+			0
+		};
+		let selected = if speech::is_selected(node) {
+			UIAccessibilityTraitSelected
+		} else {
+			0
+		};
+
+		role | disabled | selected
 	};
 	item.setAccessibilityTraits(traits);
-	if node.role == Role::TextInput {
-		item.setAccessibilityHint(Some(&NSString::from_str("ダブルタップで編集")));
+}
+
+/// フォーカスを動かさずに読み上げる。急ぎでなければ、いまの読み上げの後に続ける。
+///
+/// 新しい優先度の指定は iOS 17 以降にしかないため、iOS 15 から使える指定を選ぶ。
+#[allow(deprecated)]
+fn announce(text: &str, live: Live) {
+	// SAFETY: 定数の参照は UIKit が用意し、変更されない。
+	let key = unsafe { objc2_ui_kit::UIAccessibilitySpeechAttributeQueueAnnouncement };
+	let queue = NSNumber::new_bool(live == Live::Polite);
+	let attributes =
+		NSDictionary::<NSAttributedStringKey, AnyObject>::from_slices(&[key], &[queue.as_ref()]);
+	// SAFETY: このキーの値は真偽値の NSNumber と決められており、そのとおりに渡している。
+	let text =
+		unsafe { NSAttributedString::new_with_attributes(&NSString::from_str(text), &attributes) };
+
+	// SAFETY: この通知の引数は文字列か属性付き文字列で、メインスレッドから呼ぶ。
+	unsafe {
+		UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, Some(&text));
 	}
 }
 
@@ -157,6 +201,8 @@ impl TextView {
 			.map(|n| (n.id, n.role, editing(n)))
 			.ne(last.iter().map(|n| (n.id, n.role, editing(n))));
 		let previous: HashMap<_, _> = last.iter().map(|n| (n.id, n)).collect();
+		let mut news = Vec::new();
+
 		for node in &nodes {
 			let before = previous
 				.get(&node.id)
@@ -168,6 +214,14 @@ impl TextView {
 			if before != Some(node) {
 				update(&item, node);
 			}
+
+			// 最初の画面は、変化ではないので知らせない。
+			if !last.is_empty()
+				&& let Some(text) = speech::announcement(before, node)
+			{
+				news.push((text, node.state.live));
+			}
+
 			state.items.insert(node.id, item);
 		}
 		let editor = nodes
@@ -181,6 +235,10 @@ impl TextView {
 		}
 		if changed {
 			self.refresh_accessibility();
+		}
+
+		for (text, live) in news {
+			announce(&text, live);
 		}
 	}
 

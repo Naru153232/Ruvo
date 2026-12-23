@@ -35,6 +35,7 @@ SIMCTL_CHILD_VELIX_DEV_URL=ws://127.0.0.1:ポート SIMCTL_CHILD_VELIX_TOKEN=ト
 | `src/keys.rs` | 物理キーの名前 |
 | `src/back.rs` | 端からのスワイプで戻る距離と速度の判定 |
 | `src/capture.rs` | 撮影した写真を縮小する寸法の計算 |
+| `src/speech.rs` | VoiceOver が読む値と補足 |
 | `src/ios/` | UIKit との接続。iOS 向けのときだけビルドする |
 
 `src/ios/` 以外は、どの OS でも `cargo test -p velix-shell-ios` で確認できる。
