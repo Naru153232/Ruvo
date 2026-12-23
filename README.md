@@ -61,6 +61,14 @@ velix dev macos --root examples/motion
 
 「再生」を押すと、青い棒は指定した時間で目標に到達し、オレンジの棒は目標を行き過ぎてから戻ります。OS で視差効果を減らす設定を使っている場合は、両方ともすぐに終点を表示します。
 
+## 指で星を動かす
+
+```sh
+velix dev ios android --root examples/touch
+```
+
+[星を結ぶ](examples/touch/src/App.tsx) では、同時に触れた位置に星が現れ、触れた順に線でつながります。指を一本だけ離すと残りの星がつながります。Mac や Web ではマウスのドラッグで星を動かせます。
+
 ## 画面を行き来する
 
 ```sh

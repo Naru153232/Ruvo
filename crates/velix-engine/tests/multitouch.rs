@@ -4,10 +4,13 @@ mod common;
 
 use PointerPhase::{Cancel, Down, Move, Up};
 use common::App;
-use velix_platform::{Event, Lifecycle, PointerEvent, PointerKind, PointerPhase};
+use velix_compiler::Compiler;
+use velix_platform::{
+	Event, JsEngine, Lifecycle, PointerEvent, PointerKind, PointerPhase, Viewport,
+};
 
 /// 指の番号を指定し、同じ座標でも別の接触として送る。
-fn touch(app: &mut App, id: u64, phase: PointerPhase, y: f32) -> bool {
+fn touch<J: JsEngine>(app: &mut App<J>, id: u64, phase: PointerPhase, y: f32) -> bool {
 	app.engine.handle(Event::Pointer(PointerEvent {
 		id,
 		kind: PointerKind::Touch,
@@ -149,4 +152,61 @@ fn scroll_cancels_only_the_dragged_touch_once() {
 	app.engine.handle(Event::Lifecycle(Lifecycle::Inactive));
 	assert_eq!(app.record.borrow().logs, ["2", "1"]);
 	assert!(app.boxes().is_empty());
+}
+
+/// 実際のサンプルを変換し、移動、取り消し、表示上の座標とピークの記録を調べる。
+fn constellation<J: JsEngine>(js: J) {
+	let folder = tempfile::tempdir().unwrap();
+	let source = include_str!("../../../examples/touch/src/App.tsx");
+	let css = include_str!("../../../examples/touch/src/App.css");
+	std::fs::write(folder.path().join("App.tsx"), source).unwrap();
+	std::fs::write(folder.path().join("App.css"), css).unwrap();
+	let update = Compiler::new(folder.path(), "App.tsx").build_all().unwrap();
+	let mut app = App::from_js(js);
+	app.engine
+		.handle(Event::Viewport(Viewport::new(390.0, 844.0, 3.0)));
+	app.engine.apply_update(update.into_update(1));
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+	assert!(app.texts().contains(&"最大 0 点".to_owned()));
+	touch(&mut app, 8, Down, 240.0);
+	touch(&mut app, 2, Down, 360.0);
+	touch(&mut app, 8, Move, 300.0);
+	assert!(app.texts().contains(&"接触中 2 点".to_owned()));
+	let stars = app.boxes();
+	assert!(stars.contains(&[-4.0, 276.0, 48.0, 48.0]), "{stars:?}");
+	assert!(stars.contains(&[-4.0, 336.0, 48.0, 48.0]));
+	touch(&mut app, 8, Up, 300.0);
+	assert!(app.texts().contains(&"接触中 1 点".to_owned()));
+	assert!(!app.boxes().contains(&[-4.0, 276.0, 48.0, 48.0]));
+	app.engine.handle(Event::WindowFocus(false));
+	app.engine.handle(Event::WindowFocus(true));
+	assert!(app.texts().contains(&"接触中 0 点".to_owned()));
+	assert!(app.texts().contains(&"最大 2 点".to_owned()));
+	let reset = app
+		.engine
+		.semantics()
+		.into_iter()
+		.find(|n| n.label == "リセット")
+		.unwrap();
+	assert!(app.engine.accessibility_activate(reset.id));
+	assert!(app.texts().contains(&"最大 0 点".to_owned()));
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+	assert!(
+		app.record.borrow().logs.is_empty(),
+		"{:?}",
+		app.record.borrow().logs
+	);
+}
+
+/// Android と画面なしホストが使う QuickJS で検査する。
+#[test]
+fn constellation_quickjs() {
+	constellation(velix_js_quickjs::QuickJsEngine::new().unwrap());
+}
+
+/// Apple の JavaScriptCore でも同じ配置と同時操作を検査する。
+#[cfg(target_vendor = "apple")]
+#[test]
+fn constellation_javascriptcore() {
+	constellation(velix_js_jsc::JscEngine::new().unwrap());
 }
