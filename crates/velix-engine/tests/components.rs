@@ -168,3 +168,16 @@ fn divider_stays_visible_when_centered() {
 		[1.0, 300.0]
 	);
 }
+
+/// Spinner は既定のキーフレームで回り続ける。
+#[test]
+fn spinner_requests_frames() {
+	let ops = "['create',1,'view'],['prop',1,'class','velix-spinner'],['root',1]";
+	let mut app = App::with_ops(ops, "");
+
+	app.record.borrow_mut().frame_requested = false;
+	app.advance(100.0);
+
+	assert!(app.record.borrow().frame_requested);
+	assert_eq!(app.record.borrow().logs, Vec::<String>::new());
+}

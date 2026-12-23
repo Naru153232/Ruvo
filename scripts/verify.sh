@@ -7,13 +7,15 @@ if [ ! -x packages/velix/node_modules/.bin/tsc ]; then
 	echo '先に npm ci --prefix packages/velix を実行してください' >&2
 	exit 1
 fi
+# scripts は Node.js が型を取り除いて実行するため、型検査を別に行う。
+packages/velix/node_modules/.bin/tsc -p scripts/tsconfig.json
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --locked --workspace
 cargo test --locked -p velix-cli --bin velix typed_updates -- --ignored
 cargo test --locked -p velix-cli --test project format_is_idempotent -- --ignored
-node scripts/dependencies.mjs --check
-node scripts/verify-docs.mjs
+node --experimental-strip-types scripts/dependencies.ts --check
+node --experimental-strip-types scripts/verify-docs.ts
 npm --prefix packages/velix run typecheck
 npm --prefix packages/velix test
 npm --prefix packages/velix run test:example
@@ -55,4 +57,4 @@ done
 "$cli" test --frozen --root examples/notifications --expect お茶の時間 --expect 非対応
 "$cli" test --frozen --root examples/camera --expect 旅の一枚 --expect この環境では利用できません
 "$cli" test --frozen --root examples/location --expect いまの座標 --expect この環境では利用できません
-node scripts/verify-examples.mjs "$cli"
+node --experimental-strip-types scripts/verify-examples.ts "$cli"

@@ -61,8 +61,8 @@ interface HostCallbacks {
 	/**
 	 * 画像ファイルの中身を読む。
 	 *
-	 * @param size 幅と高さを書き込む、長さ2の配列
-	 * @return アルファを乗算済みの RGBA。読めなければ null
+	 * @param size 幅、高さ、EXIF の向き（1〜8、不明なら 0）を書き込む、長さ3の配列
+	 * @return アルファを乗算済みの RGBA。向きは直さず、受け取った側が直す。読めなければ null
 	 */
 	byte[] decodeImage(byte[] data, int[] size);
 }

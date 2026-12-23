@@ -205,6 +205,7 @@ impl Side<'_> {
 	///
 	/// vello_cpuは、グラデーション、影、画像の読み取り位置を、描き始めた画素から足し続ける。
 	/// 途中から描くと丸めの誤差が変わり、色の値が1ずれることがある。
+	/// 絵文字は画像やグラデーションとして描かれるので、文字も含める。
 	fn sampled(&self) -> Vec<Area> {
 		self.marks
 			.iter()
@@ -213,6 +214,7 @@ impl Side<'_> {
 					self.commands[mark.index],
 					Command::Shadow { .. }
 						| Command::Image { .. }
+						| Command::Glyphs { .. }
 						| Command::Fill {
 							brush: Brush::Linear { .. },
 							..
@@ -352,7 +354,7 @@ impl Changes {
 		let whole = Area::whole(size);
 
 		for area in &mut self.0 {
-			include_starts(area, sampled);
+			include_sampled(area, sampled);
 		}
 
 		// 幅の広い範囲は、行全体にすると出力先へ直接描ける。
@@ -371,21 +373,25 @@ impl Changes {
 	}
 }
 
-/// 左端から色を計算する命令を途中から描かないように、範囲を左へ広げる。
-fn include_starts(area: &mut Area, sampled: &[Area]) {
+/// 左端から色を計算する命令の一部だけを描かないように、範囲を左右へ広げる。
+///
+/// 不透明な図形に隠れた部分は描かれず、その右から計算し直される。
+/// 図形が動くと右側の色も変わり得るので、右端まで含める。
+fn include_sampled(area: &mut Area, sampled: &[Area]) {
 	loop {
-		let starts = sampled
+		let (left, right) = sampled
 			.iter()
 			.filter(|other| other.touches(area))
-			.map(|other| other.left);
-		let left = starts.min().unwrap_or(area.left);
+			.fold((area.left, area.right), |(left, right), other| {
+				(left.min(other.left), right.max(other.right))
+			});
 
-		if left >= area.left {
+		if (left, right) == (area.left, area.right) {
 			return;
 		}
 
 		// 広げた部分で、別の命令に新しく触れることがある。
-		area.left = left;
+		(area.left, area.right) = (left, right);
 	}
 }
 

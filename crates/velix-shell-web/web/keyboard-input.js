@@ -44,10 +44,12 @@ export function watchKeyboard(onKey) {
 		if (event.isComposing || event.keyCode === IME_KEY_CODE) {
 			return;
 		}
+
 		if (onKey(event, event.type === "keydown")) {
 			event.preventDefault();
 		}
 	};
+
 	window.addEventListener("keydown", handleKey);
 	window.addEventListener("keyup", handleKey);
 }
