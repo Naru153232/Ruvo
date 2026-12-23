@@ -26,7 +26,8 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 				&& matches!(build.platform, "macos" | "ios")
 		}
 		"velix-location-apple" => {
-			(build.optimize.is_none() || build.features.location) && build.platform == "macos"
+			(build.optimize.is_none() || build.features.location)
+				&& matches!(build.platform, "macos" | "ios")
 		}
 		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),
 		"velix-js-quickjs" => matches!(build.platform, "headless" | "android"),

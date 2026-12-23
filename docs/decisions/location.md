@@ -34,12 +34,13 @@ Web の `getCurrentPosition` は一件だけ必要な場合に簡単に使えま
 
 開発版では `Location.isAvailable()` が `false`、許可の照会と取得は `unavailable` になります。値を偽って成功させることはありません。通知は開発版でも試せますが、許可は共用アプリ全体に対するものです。測位の実装を保存のたびに確かめる必要が出たら、三つ目を検討します。
 
-## macOS の実装
+## macOS と iOS の実装
 
 - [Apple 用のクレート](../../crates/velix-location-apple/src/service.rs) は Core Location の `requestLocation` を使い、応答を一件だけ受け取ります。精度には `kCLLocationAccuracyReduced` を指定します。[CLLocationManager](https://developer.apple.com/documentation/corelocation/cllocationmanager)
 - 許可待ちから測位までの[順序](../../crates/velix-location-apple/src/flow.rs) は OS の呼び出しから切り離し、どの環境でも試験します。許可待ちの間に中止した依頼は、後から許可されても測位を始めません。
 - 許可画面が出ると、アプリは前面にあっても非アクティブになります。それだけでは中止せず、背面に移ったときと、SDK からの中止で破棄します。
 - Android と同じ条件がそろうときだけ、[CLI](../../crates/velix-cli/src/platform/apple.rs) が Info.plist に目的の説明を加えます。説明のないアプリは非対応とみなすため、共用の開発用ホストからは許可を求めません。
+- iOS では `NSLocationWhenInUseUsageDescription` を使い、`NSLocationDefaultAccuracyReduced` で許可画面の初期値もおおよその位置にします。許可を取り終えてからの流れは macOS と同じクレートに置きます。
 
 ## 制約と見直す条件
 
