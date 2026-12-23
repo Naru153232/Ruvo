@@ -175,9 +175,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// OS の戻る操作を始められる画面を返す。非表示、無効、切り離された画面は対象外。
 	pub fn back_target(&self) -> Option<NodeId> {
-		let id = self.tree.back_target?;
-
-		input_available(&self.tree, id).then_some(id)
+		(self.tree.back_targets.iter().rev().copied()).find(|id| input_available(&self.tree, *id))
 	}
 
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
@@ -440,6 +438,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if !press.scrolls && self.tree.get(press.target).is_some() {
 			let payload = pointer_payload(&self.tree, press.target, &event);
+
 			self.emit(press.target, "pointercancel", payload);
 		}
 
@@ -766,7 +765,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// キーを処理する。文字の編集はしない。使ったかを返す。
 	pub(crate) fn key(&mut self, event: &KeyEvent) -> bool {
 		self.refresh_input_focus();
-		let target = self.tree.interaction.focus.or(self.tree.root);
+		let mut target = self.tree.interaction.focus.or(self.tree.root);
+
+		// 閉じる操作は、フォーカスが外にあっても一番手前の画面や重ねた部品へ届ける。
+		if matches!(&*event.key, "Escape" | "GoBack")
+			&& let Some(top) = self.back_target()
+			&& !target.is_some_and(|id| self.tree.path(id).any(|node| node == top))
+		{
+			target = Some(top);
+		}
+
 		let payload = json!({
 			"key": event.key,
 			"code": event.code,

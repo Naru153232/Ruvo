@@ -144,6 +144,7 @@ extern "C" fn velix_viewport(
 unsafe extern "C" fn velix_connected(token: *mut u8, len: usize) {
 	// SAFETY: 呼び出し条件と同じ。
 	let token = unsafe { ffi::take_string(token, len) };
+
 	with_app(false, |app| app.connected(token));
 }
 

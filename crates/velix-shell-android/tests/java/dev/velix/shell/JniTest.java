@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Android の代わりに Native を呼ぶ。 */
 final class JniTest implements HostCallbacks {
-	private static final float[] METRICS = {400, 800, 2, 0, 0, 0, 0, 0};
+	private static final float[] METRICS = {400, 800, 2, 0, 0, 0, 0, 0, 1, 0};
 
 	private final Semaphore events = new Semaphore(0);
 	private String clipboard;
@@ -172,7 +172,7 @@ final class JniTest implements HostCallbacks {
 	/** 起動できない理由が例外の文になる。 */
 	private void rejectsBadMetrics() {
 		try {
-			Native.create(this, null, new float[8], false, false, "ja-JP");
+			Native.create(this, null, new float[10], false, false, "ja-JP");
 		} catch (RuntimeException error) {
 			check("理由", "画面の大きさが決まっていません", error.getMessage());
 			return;
@@ -192,6 +192,7 @@ final class JniTest implements HostCallbacks {
 		check("説明", null, Native.status(id));
 		check("古い読み上げ要素", false, Native.activate(id, 2));
 		check("古い入力欄", false, Native.startEditing(id, 2));
+		check("古いスライダー", false, Native.adjust(id, 10, true));
 		check("古い読み上げ一覧", null, Native.semantics(id));
 		check("戻る", false, Native.goBack(id));
 		Native.surface(id, null);
@@ -238,7 +239,7 @@ final class JniTest implements HostCallbacks {
 		check("二回目の番号", 2, location);
 		Native.locationResult(id, cancelledLocation, 0, 1, 2, 3, 4);
 		Native.locationResult(id, location, 0, 0, Double.NaN, 3, 4);
-		checkLabel(id, "corrupt");
+		checkLabel(id, "io");
 		check("三度目の測位", true, Native.activate(id, 8));
 		Native.locationResult(id, location, 2, 0, 0, 0, 0);
 		checkLabel(id, "denied");
@@ -271,6 +272,19 @@ final class JniTest implements HostCallbacks {
 		Native.captureResult(id, capture, 0, 2, 1, new byte[8]);
 		Native.captureResult(id, capture, 3, 0, 0, null);
 		checkLabel(id, "velix-photo:5");
+	}
+
+	/** 支援技術からスライダーを上げ下げし、アプリが変えた値を読めることを確かめる。 */
+	private static void checkSlider(long id) {
+		checkLabel(id, "\"role\":\"slider\"");
+
+		check("上げる", true, Native.adjust(id, 10, true));
+		checkLabel(id, "\"now\":6");
+
+		check("下げる", true, Native.adjust(id, 10, false));
+		checkLabel(id, "\"now\":5");
+
+		check("ボタンは増減できない", false, Native.adjust(id, 4, true));
 	}
 
 	/** 描画後に支援技術から読める文字を検査する。 */
@@ -337,9 +351,11 @@ final class JniTest implements HostCallbacks {
 		Native.edit(id, Native.PASTE);
 		check("貼り付け", "貼り付け", Native.text(id, ranges));
 		check("支援技術から入力欄へ移動", true, Native.activate(id, 2));
+		checkSlider(id);
+		check("入力欄へ戻る", true, Native.activate(id, 2));
 		check("読み上げの値", true, Native.semantics(id).contains("貼り付け"));
 		check("ホイール", false, Native.scroll(id, new float[] {1, 1, 0, 1, 64, 64, 2}));
-		Native.resize(id, new float[] {800, 400, 2, 0, 0, 0, 0, 100}, true, false);
+		Native.resize(id, new float[] {800, 400, 2, 0, 0, 0, 0, 100, 1, 0}, true, false);
 		Native.destroy(id);
 	}
 

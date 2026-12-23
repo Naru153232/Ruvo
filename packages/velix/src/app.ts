@@ -9,20 +9,28 @@ import { useEffect, useState } from "velix/state";
 /** Engine を取得し、初回はイベントの受け口を登録する。 */
 export function connect(): Engine {
 	const engine = (globalThis as any).__velix as Engine | undefined;
-	if (!engine)
+
+	if (!engine) {
 		throw new Error("velix: globalThis.__velix is missing; run the app in the Velix engine");
+	}
+
 	if (runtime.engine !== engine) {
 		runtime.engine = engine;
 		updateViewport(engine.viewport);
 		engine.onEvent(dispatch);
 	}
+
 	return engine;
 }
 
 /** viewport の変化分を取り込む。 */
 function updateViewport(change: Partial<Viewport> | undefined): void {
-	if (!change) return;
+	if (!change) {
+		return;
+	}
+
 	const safeArea = { ...runtime.viewport.safeArea, ...change.safeArea };
+
 	runtime.viewport = { ...runtime.viewport, ...change, safeArea };
 }
 
@@ -30,20 +38,33 @@ function updateViewport(change: Partial<Viewport> | undefined): void {
 // このモジュールが評価し直されたときは、新しい受け口を登録し直す。
 // viewport は起動時の値なので、同じ Engine なら読み直さない。
 const engine = (globalThis as any).__velix as Engine | undefined;
-if (engine && engine === runtime.engine) engine.onEvent(dispatch);
-else if (engine) connect();
+
+if (engine && engine === runtime.engine) {
+	engine.onEvent(dispatch);
+} else if (engine) {
+	connect();
+}
 
 
 /** アプリ全体のイベントを受け取る。戻り値を呼ぶと解除する。 */
 export function onAppEvent(type: AppEvent, listener: (payload: any) => void): () => void {
 	let set = runtime.listeners.get(type);
-	if (!set) runtime.listeners.set(type, (set = new Set()));
+
+	if (!set) {
+		runtime.listeners.set(type, (set = new Set()));
+	}
+
 	// 更新前後で同じ関数を購読しても、古い解除処理が新しい購読を消さないようにする。
 	const registered = (payload: unknown) => listener(payload);
+
 	set.add(registered);
 	const unsubscribe = () => void set.delete(registered);
+
 	// useEffect 内の登録はコンポーネントの破棄時に解除する。
-	if (!runtime.busy) runtime.engine?.onDispose?.(unsubscribe);
+	if (!runtime.busy) {
+		runtime.engine?.onDispose?.(unsubscribe);
+	}
+
 	return unsubscribe;
 }
 
@@ -55,6 +76,7 @@ export function getViewport(): Viewport {
 /** viewport を返し、変化したらコンポーネントを描き直す。 */
 export function useViewport(): Viewport {
 	const [viewport, setViewport] = useState(runtime.viewport);
+
 	useEffect(() => {
 		setViewport(runtime.viewport);
 		return onAppEvent("viewport", () => setViewport(runtime.viewport));
@@ -66,18 +88,26 @@ export function useViewport(): Viewport {
 export function render(element: Child): void {
 	connect();
 	const previous = { element: runtime.element, tree: runtime.tree };
+
 	runtime.element = element;
+
 	try {
 		batch(flush);
 	} catch (error) {
-		if (runtime.tree === previous.tree) runtime.element = previous.element;
+		if (runtime.tree === previous.tree) {
+			runtime.element = previous.element;
+		}
+
 		throw error;
 	}
 }
 
 /** entry の default export を表示する。呼び出しは compiler が追加する。 */
 export function __velixStart(app: unknown, entry: string): void {
-	if (typeof app !== "function") return;
+	if (typeof app !== "function") {
+		return;
+	}
+
 	(app as { $$velix?: string }).$$velix ??= `${entry}#default`;
 	render(jsx(app as Component, {}, runtime.rootKey));
 }
@@ -87,13 +117,26 @@ type HostInstance = Extract<Instance, { kind: "host" }>;
 
 /** ノード `id` から root までの要素を返す。 */
 function pathTo(id: number, instance: Instance): HostInstance[] | null {
-	if (instance.kind === "empty") return null;
-	if (instance.kind === "text") return instance.id === id ? [] : null;
-	if (instance.kind === "host" && instance.id === id) return [instance];
+	if (instance.kind === "empty") {
+		return null;
+	}
+
+	if (instance.kind === "text") {
+		return instance.id === id ? [] : null;
+	}
+
+	if (instance.kind === "host" && instance.id === id) {
+		return [instance];
+	}
+
 	for (const child of instance.children) {
 		const path = pathTo(id, child);
-		if (path) return instance.kind === "host" ? [...path, instance] : path;
+
+		if (path) {
+			return instance.kind === "host" ? [...path, instance] : path;
+		}
 	}
+
 	return null;
 }
 
@@ -104,42 +147,68 @@ function pathTo(id: number, instance: Instance): HostInstance[] | null {
 function dispatch(id: number, type: string, payload: any): true | undefined {
 	let handled = false;
 	const preventDefault = () => void (handled = true);
+
 	/** 画面が処理しなかったキーはアプリ全体の購読先にも渡す。 */
 	function notifyApp(event: unknown): void {
 		for (const listener of [...(runtime.listeners.get(type) ?? [])]) {
 			listener(event);
-			if (handled && (type === "keydown" || type === "keyup")) break;
+
+			if (handled && (type === "keydown" || type === "keyup")) {
+				break;
+			}
 		}
 	}
 	batch(() => {
 		if (id === 0) {
-			if (type === "viewport") updateViewport(payload);
-			if (type === "pause" || type === "resume") runtime.background = type === "pause";
+			if (type === "viewport") {
+				updateViewport(payload);
+			}
+
+			if (type === "pause" || type === "resume") {
+				runtime.background = type === "pause";
+			}
+
 			runtime.motion?.event(type);
 			const event = { ...payload, type, preventDefault };
+
 			notifyApp(event);
 			return;
 		}
+
 		const path = runtime.tree && pathTo(id, runtime.tree);
-		if (!path) return;
+
+		if (!path) {
+			return;
+		}
+
 		// 制御された input を元に戻せるよう、Engine が表示している値を覚える。
-		if (type === "input" && path[0]?.id === id && "value" in path[0].props)
+		if (type === "input" && path[0]?.id === id && "value" in path[0].props) {
 			path[0].props.value = payload?.value;
+		}
+
 		let stopped = false;
 		const stopPropagation = () => void (stopped = true);
 		const event = { ...payload, type, stopPropagation, preventDefault };
 		// `onPress` はクリックとタップの共通名。
 		const wanted = type === "click" ? ["onpress", "onclick"] : [`on${type}`];
 		const previous = runtime.gesture;
+
 		runtime.gesture = type === "click" || type === "longpress" ? {} : undefined;
+
 		try {
 			for (const element of path) {
 				const names = Object.keys(element.props);
 				const name = wanted
 					.map((w) => names.find((key) => key.toLowerCase() === w))
 					.find(Boolean);
-				if (name) element.props[name]?.(event);
-				if (stopped) break;
+
+				if (name) {
+					element.props[name]?.(event);
+				}
+
+				if (stopped) {
+					break;
+				}
 			}
 		} finally {
 			runtime.gesture = previous;
@@ -149,7 +218,10 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 				recheck(id);
 			}
 		}
-		if (!stopped && !handled && (type === "keydown" || type === "keyup")) notifyApp(event);
+
+		if (!stopped && !handled && (type === "keydown" || type === "keyup")) {
+			notifyApp(event);
+		}
 	});
 	return handled || undefined;
 }
