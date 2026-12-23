@@ -87,7 +87,9 @@ impl Restyler<'_> {
 		let new = self
 			.styles
 			.compute(element, inline, &parent, root_size, self.viewport);
-		if node.styled && *node.base == new {
+		// `@keyframes` だけが変わることもあるので、アニメーションのある要素は続ける。
+		let animates = !new.motion.animations.is_empty();
+		if node.styled && !animates && *node.base == new {
 			return;
 		}
 		let new = Rc::new(new);

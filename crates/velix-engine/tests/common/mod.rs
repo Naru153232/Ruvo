@@ -85,7 +85,8 @@ struct Lines {
 	/// 各行のバイトの範囲。
 	lines: Vec<Range<usize>>,
 	text: String,
-	style: TextStyle,
+	/// 書式ごとの、文字の終わる位置と書式。
+	styles: Vec<(usize, TextStyle)>,
 }
 
 const ADVANCE: f32 = 10.0;
@@ -109,10 +110,15 @@ impl TextSystem for TestText {
 				line.end += word.len();
 			}
 		}
+		let mut end = 0;
+		let styles = paragraph.spans.iter().map(|span| {
+			end += span.text.len();
+			(end, span.style.clone())
+		});
 		Rc::new(Lines {
 			lines,
+			styles: styles.collect(),
 			text,
-			style: paragraph.spans[0].style.clone(),
 		})
 	}
 	/// フォントは増やせない。
@@ -137,14 +143,24 @@ impl TextLayout for Lines {
 	/// 行ごとに文字列のまま描く。
 	fn draw(&self, origin: Point, commands: &mut Vec<Command>) {
 		for (index, line) in self.lines.iter().enumerate() {
-			commands.push(Command::Text(TextRun {
-				text: self.text[line.clone()].trim_end().to_owned(),
-				style: self.style.clone(),
-				origin: Point {
-					x: origin.x,
-					y: origin.y + index as f32 * LINE,
-				},
-			}));
+			let mut start = line.start;
+			for (end, style) in &self.styles {
+				let end = (*end).min(line.end);
+				if start >= end || self.text[start..end].trim().is_empty() {
+					start = start.max(end);
+					continue;
+				}
+				let before = self.text[line.start..start].chars().count();
+				commands.push(Command::Text(TextRun {
+					text: self.text[start..end].trim_end().to_owned(),
+					style: style.clone(),
+					origin: Point {
+						x: origin.x + before as f32 * ADVANCE,
+						y: origin.y + index as f32 * LINE,
+					},
+				}));
+				start = end;
+			}
 		}
 	}
 	/// 文字数から位置を求める。1行だけに対応する。
