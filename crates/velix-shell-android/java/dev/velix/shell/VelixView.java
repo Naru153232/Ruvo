@@ -21,6 +21,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.util.SparseArray;
 import android.view.Choreographer;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyCharacterMap;
@@ -28,7 +29,9 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.ViewStructure;
 import android.view.WindowInsets;
+import android.view.autofill.AutofillValue;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 
@@ -509,6 +512,19 @@ final class VelixView extends SurfaceView
 	@Override
 	public InputConnection onCreateInputConnection(EditorInfo info) {
 		return keyboard.connect(info);
+	}
+
+	/** 編集中の欄を自動入力に公開する。 */
+	@Override
+	public void onProvideAutofillVirtualStructure(ViewStructure structure, int flags) {
+		super.onProvideAutofillVirtualStructure(structure, flags);
+		keyboard.autofill().describe(structure);
+	}
+
+	/** 自動入力で選ばれた値を受け取る。 */
+	@Override
+	public void autofill(SparseArray<AutofillValue> values) {
+		keyboard.autofill().fill(values);
 	}
 
 	/** 開発サーバーから届いたものを、UI スレッドで処理する。 */

@@ -618,6 +618,13 @@ impl Host {
 		])
 	}
 
+	/// 編集中の欄のキャレットを、物理ピクセルで返す。編集中でなければ `None`。
+	pub fn caret(&self) -> Option<[f32; 4]> {
+		let caret = self.input.as_ref()?.caret;
+
+		Some([caret.x, caret.y, caret.width, caret.height].map(|v| v * self.viewport.scale))
+	}
+
 	/// 選択範囲のつまみを動かし始める。
 	pub fn hold_selection(&mut self, end: SelectionEnd) {
 		self.engine.hold_selection(end);
@@ -748,7 +755,7 @@ impl Host {
 		changed: bool,
 		output: &mut Output,
 	) {
-		let kind = |input: &TextInput| (input.kind, input.secure, input.multiline);
+		let kind = |input: &TextInput| (input.kind, input.secure, input.multiline, input.hints);
 
 		if let Some(input) = input {
 			// キャレットが動いただけでは、キーボードを作り直さない。
