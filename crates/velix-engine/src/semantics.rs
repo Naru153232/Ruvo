@@ -1,7 +1,7 @@
 //! 支援技術に見せる要素の一覧を作る。
 
 use velix_platform::{
-	Event, JsEngine, KeyEvent, Live, NodeId, Platform, Role, SemanticsNode, TextSystem,
+	Event, JsEngine, KeyEvent, Live, NodeId, Platform, Rect, Role, SemanticsNode, TextSystem,
 };
 
 use crate::css::style::Display;
@@ -15,6 +15,14 @@ mod encode;
 
 pub(crate) use attributes::{has_role, is_operable, is_pressable};
 pub use encode::encode_semantics;
+
+/// 一覧を作るときに、外側の要素から引き継ぐもの。
+#[derive(Clone, Copy, Default)]
+struct Inherited {
+	live: Live,
+	/// 中の文字を名前に含めた、外側の要素の位置。
+	named: Option<Rect>,
+}
 
 /// 要素に付けた名前を返す。画像では代わりの文も名前になる。
 fn own_name(element: &ElementData) -> Option<&str> {
@@ -120,10 +128,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 画面にある、読み上げや操作の対象を、表示の順に返す。
 	pub fn semantics(&self) -> Vec<SemanticsNode> {
 		let mut result = Vec::new();
-		let root = self.tree.root.map(|root| (root, Live::Off));
-		let mut stack: Vec<(NodeId, Live)> = root.into_iter().collect();
+		let root = self.tree.root.map(|root| (root, Inherited::default()));
+		let mut stack: Vec<(NodeId, Inherited)> = root.into_iter().collect();
 
-		while let Some((id, live)) = stack.pop() {
+		while let Some((id, mut inherited)) = stack.pop() {
 			let node = &self.tree.nodes[&id];
 			let Some(element) = node.element() else {
 				continue;
@@ -133,14 +141,26 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				continue;
 			}
 
-			let live = attributes::live_of(element).unwrap_or(live);
+			inherited.live = attributes::live_of(element).unwrap_or(inherited.live);
 			// 隠した要素の中にも、見える要素を置ける。
-			let role = attributes::role_of(element).filter(|_| !node.style.text.hidden);
+			let role = attributes::role_of(element)
+				.filter(|_| !node.style.text.hidden)
+				// 外側の名前に含めた文字は、もう一度読まない。
+				.filter(|role| inherited.named.is_none() || is_operable(*role));
 
-			match role {
-				Some(role) => result.push(self.semantics_node(id, element, role, live)),
-				None => stack.extend(node.children.iter().rev().map(|child| (*child, live))),
+			if let Some(role) = role {
+				let node = self.semantics_node(id, element, role, &inherited);
+				let bounds = node.bounds;
+				result.push(node);
+
+				if !attributes::may_contain_controls(role) {
+					continue;
+				}
+
+				inherited.named = Some(bounds);
 			}
+
+			stack.extend(node.children.iter().rev().map(|child| (*child, inherited)));
 		}
 
 		result
@@ -152,7 +172,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		id: NodeId,
 		element: &ElementData,
 		role: Role,
-		live: Live,
+		inherited: &Inherited,
 	) -> SemanticsNode {
 		let label = match role {
 			Role::TextInput => {
@@ -175,16 +195,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			_ => element.text("aria-valuetext"),
 		};
 
+		let own = screen_rect(&self.tree, id);
+		// 段落の一部になった要素は自分の枠を持たない。
+		let is_inline = own.width == 0.0 && own.height == 0.0;
+
 		SemanticsNode {
 			id,
 			role,
 			label,
 			value: value.map(str::to_owned),
-			bounds: screen_rect(&self.tree, id),
+			bounds: inherited.named.filter(|_| is_inline).unwrap_or(own),
 			focused: self.tree.interaction.focus == Some(id),
 			disabled: is_disabled(&self.tree, id) || element.flag("aria-disabled"),
 			pressable: is_pressable(role),
-			state: attributes::state_of(element, role, live),
+			state: attributes::state_of(element, role, inherited.live),
 		}
 	}
 }

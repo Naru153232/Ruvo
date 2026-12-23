@@ -63,6 +63,11 @@ pub fn is_operable(role: Role) -> bool {
 	is_pressable(role) || matches!(role, Role::TextInput | Role::Slider)
 }
 
+/// 中に操作できる部品を置ける役割かを返す。ほかの役割では、中の要素は見た目だけになる。
+pub fn may_contain_controls(role: Role) -> bool {
+	matches!(role, Role::Heading | Role::Link | Role::Text)
+}
+
 /// ノードが条件に合う役割を持つかを返す。文字列は役割を持たない。
 pub fn has_role(node: &Node, matches: fn(Role) -> bool) -> bool {
 	node.element().and_then(role_of).is_some_and(matches)

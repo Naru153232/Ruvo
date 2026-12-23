@@ -264,6 +264,49 @@ fn presentation_hides_only_images() {
 	assert_eq!(button.label, "保存");
 }
 
+/// 見出しと段落の中のボタンやリンクも一覧に出し、支援技術から押せる。
+#[test]
+fn controls_inside_headings_and_text_are_exposed() {
+	let mut app = recording(
+		"['create',2,'view'],['prop',2,'role','heading'],['insert',1,2,null],
+		['create',3,'button'],['prop',3,'aria-expanded',false],['insert',2,3,null],
+		['text',4,'詳細'],['insert',3,4,null],",
+	);
+	let found = |app: &App| -> Vec<_> {
+		let nodes = app.engine.semantics();
+		nodes
+			.into_iter()
+			.map(|node| (node.id, node.role, node.label))
+			.collect()
+	};
+	assert_eq!(
+		found(&app),
+		[
+			(2, Role::Heading, "詳細".into()),
+			(3, Role::Button, "詳細".to_owned())
+		]
+	);
+	assert!(app.engine.accessibility_activate(3));
+
+	let mut app = recording(
+		"['create',2,'text'],['insert',1,2,null],['text',3,'規約は'],['insert',2,3,null],
+		['create',4,'text'],['prop',4,'role','link'],['insert',2,4,null],['text',5,'こちら'],['insert',4,5,null],",
+	);
+	assert_eq!(
+		found(&app),
+		[
+			(2, Role::Text, "規約はこちら".into()),
+			(4, Role::Link, "こちら".to_owned())
+		]
+	);
+	// 段落の一部には自分の枠がないので、段落の位置を使う。
+	let nodes = app.engine.semantics();
+	assert!(nodes[0].bounds.width > 0.0);
+	assert_eq!(nodes[1].bounds, nodes[0].bounds);
+	assert!(app.engine.accessibility_activate(4));
+	assert!(app.engine.semantics()[1].focused);
+}
+
 /// 押せる役割を付けた要素は、支援技術でもキーボードでもボタンと同じように押せる。
 #[test]
 fn pressable_roles_work_without_a_pointer() {
