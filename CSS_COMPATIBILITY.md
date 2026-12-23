@@ -36,6 +36,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `border*`(実線だけ)、`border-radius` `outline` `outline-offset` `opacity` `z-index` `object-fit` `box-shadow` |
 | 対応 | `color` `font-family` `font-size` `font-weight` `font-style` `letter-spacing` `line-height` `text-align` `white-space` `text-overflow` |
 | 対応 | `cursor` `visibility` `pointer-events` `transform-origin` |
+| 部分対応 | `user-select` は `auto` `text` `none`。子に継承し、段落の途中の `none` は見た目では選べるがコピーには含めない |
 | 部分対応 | `display` は `flex` `block` `none`。`grid` と `inline*` は未対応 |
 | 部分対応 | `position` は `static` `relative` `absolute` `fixed`。`sticky` は未対応 |
 | 部分対応 | `overflow` は `auto` は `scroll` と同じ。スクロールバーは描かない |

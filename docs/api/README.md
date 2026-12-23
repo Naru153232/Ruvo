@@ -128,6 +128,7 @@ function play(): void {
 - ポインターの開始・移動・終了・中断、フォーカス、キー、スクロールを受け取れます。コールバックの型は [jsx-runtime.ts](../../packages/velix/src/jsx-runtime.ts) にあります。
 - 同時に触れた指は `pointerId` で区別します。開始時に番号を記録し、`onPointerUp` と `onPointerCancel` の両方でその番号を外します。スクロールへの切り替え、ウィンドウのフォーカス喪失やアプリの中断で取り消しが届きます。指を離すと同じ番号が再利用される場合があります。
 - イベントは対象から親に伝わります。`stopPropagation()` で親への伝播を止め、`preventDefault()` でエンジンの既定の動作を抑制します。
+- 表示した文字は選択してコピーできます。止め方は[文字の選択](../use/text-selection.md)にあります。
 - キーイベントは、画面内で伝播が止まらず既定の動作も抑制されなかったときに、アプリの購読先に届きます。処理する購読先は `preventDefault()` でキーを消費できます。
 - アプリのイベント名は `pause`、`resume`、`viewport`、`memorywarning`、`keydown`、`keyup` です。どの通知が届くかはホストと OS に依存します。
 

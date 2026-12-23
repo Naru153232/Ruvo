@@ -41,6 +41,15 @@ pub trait Platform {
 	/// ホスト以外が編集中の文字や選択範囲を変えたことを伝える。
 	fn text_input_changed(&mut self) {}
 
+	/// 入力欄の外で選んだ文字の、両端の位置を伝える。スクロールで動いたときも呼び、選択が終わると
+	/// `None` を渡す。モバイルはつまみとコピーのメニューを出すために使う。
+	fn set_text_selection(&mut self, _selection: Option<TextSelection>) {}
+
+	/// 指の長押しで文字を選ぶか。つまみとコピーのメニューを出せるホストだけが `true` を返す。
+	fn selects_text_by_touch(&self) -> bool {
+		false
+	}
+
 	/// このホストのアプリ専用ストレージ。利用できないホストでは None。
 	fn storage(&mut self) -> Option<&mut dyn crate::StorageBackend> {
 		None
@@ -254,6 +263,15 @@ pub struct TextInput {
 	pub secure: bool,
 	/// 改行を入れられる欄か。
 	pub multiline: bool,
+}
+
+/// 入力欄の外で選んだ文字の両端。文字はEngineの `selected_text` で読む。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextSelection {
+	/// 先頭の文字の前に置いたキャレットの矩形。ウィンドウの左上が原点。
+	pub start: Rect,
+	/// 末尾の文字の後に置いたキャレットの矩形。
+	pub end: Rect,
 }
 
 /// 適したソフトウェアキーボードの種類。

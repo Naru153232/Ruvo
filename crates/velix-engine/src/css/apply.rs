@@ -74,6 +74,7 @@ fn copy_property(style: &mut Style, name: &str, from: &Style) -> Applied {
 		"text-align" => style.text.align = from.text.align,
 		"white-space" => style.text.white_space = from.text.white_space,
 		"cursor" => style.text.cursor = from.text.cursor,
+		"user-select" => style.text.no_select = from.text.no_select,
 		"visibility" => style.text.hidden = from.text.hidden,
 		"background" | "background-color" => style.paint.background = from.paint.background,
 		"border-radius" => style.paint.radius = from.paint.radius,

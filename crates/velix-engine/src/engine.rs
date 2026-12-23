@@ -18,6 +18,7 @@ use crate::layout::layout;
 use crate::paint::{Painter, paint};
 use crate::restyle::Restyler;
 use crate::script::{self, Scripts};
+use crate::selection::selected_ranges;
 use crate::tree::Tree;
 
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
@@ -667,6 +668,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			text: &mut self.text,
 			viewport: &self.viewport,
 			caret_visible: self.input.caret_visible(now),
+			selected: selected_ranges(&self.tree),
 			commands: Vec::new(),
 		});
 		self.dirty = false;

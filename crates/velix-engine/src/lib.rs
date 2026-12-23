@@ -21,6 +21,7 @@ mod notifications;
 mod paint;
 mod restyle;
 mod script;
+mod selection;
 mod semantics;
 mod service;
 mod sourcemap;
@@ -31,4 +32,5 @@ mod tree;
 
 pub use edit::{EditCommand, Motion, TextInputState};
 pub use engine::Engine;
+pub use selection::SelectionEnd;
 pub use semantics::encode_semantics;
