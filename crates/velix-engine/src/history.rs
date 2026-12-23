@@ -108,6 +108,13 @@ impl History {
 		before: Selection,
 		composing: bool,
 	) {
+		let changes = &text[range.clone()] != inserted;
+
+		// 入力メソッドは、空の文字を送ることがある。変換の始まりと終わりは記録に使う。
+		if !changes && !composing && self.group != Group::Composing {
+			return;
+		}
+
 		let caret = range.start + inserted.len();
 		let next = Change {
 			at: range.start,
@@ -204,6 +211,7 @@ impl History {
 				before: last.before,
 				after,
 			});
+			self.trim();
 		}
 	}
 
@@ -396,6 +404,19 @@ mod tests {
 		assert_eq!(editor.text(), "12 ");
 		editor.set_text("別の文書");
 		assert!(!editor.can_undo() && !editor.can_redo());
+	}
+
+	/// 何も変えない入力では、やり直しを失わないことを確認する。
+	#[test]
+	fn empty_edits_keep_redo() {
+		let mut editor = Editor::default();
+		type_text(&mut editor, "one two");
+		editor.run(EditCommand::Undo);
+		editor.compose("", 0..0);
+		editor.replace(None, "");
+		editor.replace(Some(0..3), "one");
+		assert!(editor.run(EditCommand::Redo));
+		assert_eq!(editor.text(), "one two");
 	}
 
 	/// 履歴の数と大きさに上限があることを確認する。

@@ -13,6 +13,7 @@ const closed: string[] = [];
 /** 表示状態と引数を記録し、画面固有のカウントを持つ。 */
 function Page({ path, params, query, active }: Route) {
 	const count = state(0);
+
 	useEffect(() => () => { closed.push(path); }, []);
 	return jsx("button", {
 		onPress: () => { count.value++; },
@@ -23,6 +24,7 @@ function Page({ path, params, query, active }: Route) {
 /** テスト用の構成。可変の経路より固定の経路をあえて後に置く。 */
 function app(initialPath = "/") {
 	const paths = ["/", "/books/:id", "/books/new", "/edit", "/notes", "/help"];
+
 	return jsx(Router, {
 		initialPath,
 		linkPrefixes: ["velix://library", "https://books.example/app"],
@@ -35,6 +37,7 @@ function app(initialPath = "/") {
 /** 見えている画面が必ず一つだけであることも確認する。 */
 function visible() {
 	const pages = host.root!.children.filter((node) => !node.props["aria-hidden"]);
+
 	assert.equal(pages.length, 1);
 	return pages[0].children[0];
 }
@@ -49,8 +52,12 @@ test("戻る合図は履歴のあるタブの最前面だけに付け、タブ�
 	/** 先頭のときは一件も指定せず、戻れるときは表示中の画面を一件だけ指定する。 */
 	function check(enabled: boolean) {
 		const pages = host.root!.children.filter((node) => node.props.velixBack === true);
+
 		assert.equal(pages.length, enabled ? 1 : 0);
-		if (enabled) assert.equal(pages[0].children[0].id, visible().id);
+
+		if (enabled) {
+			assert.equal(pages[0].children[0].id, visible().id);
+		}
 	}
 	check(false);
 	router.push("/edit");
@@ -70,9 +77,11 @@ test("戻る合図は履歴のあるタブの最前面だけに付け、タブ�
 test("正しい引数を一つの区間として扱い、同じパスの画面も別々に保つ", () => {
 	render(app());
 	const home = visible();
+
 	host.emit(home.id, "click");
 	router.push("/books/:id", { id: "春/夜 #?" });
 	const first = visible();
+
 	assert.equal(router.current, "/books/%E6%98%A5%2F%E5%A4%9C%20%23%3F");
 	assert.match(host.dump(first), /春\/夜 #\?/);
 	router.push("/books/:id", { id: "春/夜 #?" });
@@ -95,6 +104,7 @@ test("一度の操作で複数回進んでも、タブごとの履歴と画面�
 		router.push("/edit");
 	});
 	const editor = visible().id;
+
 	host.emit(editor, "click");
 	router.select("/");
 	assert.equal(router.current, "/books/a");
@@ -109,6 +119,7 @@ test("一度の操作で複数回進んでも、タブごとの履歴と画面�
 test("GoBack は一画面、Escape は重なったモーダルを一つずつ閉じる", () => {
 	render(app());
 	const key = (key: string) => host.emit(visible().id, "keydown", { key });
+
 	assert.equal(key("GoBack"), undefined);
 	router.present("/edit");
 	router.push("/help");
@@ -131,11 +142,15 @@ test("リンクの境界、固定パスの優先、クエリと不正な外部�
 	assert.ok(router.open("https://books.example/app/#/books/42?title=Blue+Sea"));
 	assert.match(host.dump(visible()), /"42""Blue Sea"/);
 	const before = router.snapshot();
+
 	for (const path of [
 		"//books/3", "/books/../edit", "/books/%2E", "/books/%00", "/books/%ZZ",
 		"/books/%5C", "/books/", "/other", "https://books.example/apps/edit",
 		"velix://library.example/edit", "https://other.example/app/notes",
-	]) assert.equal(router.open(path), false, path);
+	]) {
+		assert.equal(router.open(path), false, path);
+	}
+
 	assert.deepEqual(router.snapshot(), before);
 	assert.throws(() => router.push("/missing"), RangeError);
 	assert.equal(router.open("#/notes"), true);
@@ -147,6 +162,7 @@ test("履歴を JSON 経由で復元し、不正な履歴は一部も採用し�
 	router.select("/notes");
 	router.push("/books/:id", { id: "海" });
 	const saved = JSON.stringify(router.snapshot());
+
 	render(jsx("text", { children: "終了" }));
 	assert.equal(router.current, undefined);
 	assert.equal(router.open("/help"), false);
@@ -156,12 +172,17 @@ test("履歴を JSON 経由で復元し、不正な履歴は一部も採用し�
 	assert.equal(router.restore(JSON.parse(saved)), true);
 	assert.equal(router.current, "/books/%E6%B5%B7");
 	const bad = router.snapshot();
+
 	bad.tabs[0].stack[0].modal = true;
+
 	for (const invalid of [
 		null, undefined, bad, { ...bad, tabs: [] }, { ...bad, version: 2 },
 		{ ...bad, selected: 1.5 }, { ...bad, tabs: [bad.tabs[1], bad.tabs[1]] },
 		{ ...bad, tabs: [{ name: "/", stack: Array(129).fill({ path: "/", modal: false }) }] },
-	]) assert.equal(router.restore(invalid), false);
+	]) {
+		assert.equal(router.restore(invalid), false);
+	}
+
 	assert.equal(JSON.stringify(router.snapshot()), saved);
 	router.select("/");
 	assert.equal(router.dismiss(), true);
@@ -173,10 +194,14 @@ test("登録を取り除いたら初期画面へ戻り、重複と壊れた宣�
 	router.push("/edit");
 	render(jsx(Router, { children: jsx(Screen, { path: "/", component: Page }) }));
 	assert.equal(router.current, "/");
+
 	for (const children of [
 		jsx("view", {}), [], jsx(Screen, { path: "/:x/:x", component: Page }),
 		["/:a", "/:b"].map((path) => jsx(Screen, { path, component: Page })),
-	]) assert.throws(() => render(jsx(Router, { children })));
+	]) {
+		assert.throws(() => render(jsx(Router, { children })));
+	}
+
 	assert.equal(router.current, "/");
 });
 
@@ -198,9 +223,12 @@ test("Router を別の View で囲んでも、子が処理しなかった戻る�
 	const tree = jsx("view", {
 		children: app(),
 		onKeyDown: (event: { preventDefault(): void }) => {
-			if (own) event.preventDefault();
+			if (own) {
+				event.preventDefault();
+			}
 		},
 	});
+
 	render(tree);
 	router.push("/edit");
 	assert.equal(host.emit(host.root!.id, "keydown", { key: "GoBack" }), true);
@@ -217,6 +245,7 @@ test("直接リンクから先頭を置き換えても、同じタブを重複�
 	render(app("/books/42"));
 	router.replace("/");
 	const home = visible().id;
+
 	router.select("/notes");
 	router.select("/");
 	assert.equal(router.snapshot().tabs.length, 2);
