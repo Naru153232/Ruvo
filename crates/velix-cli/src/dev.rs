@@ -173,7 +173,7 @@ struct State {
 	root: PathBuf,
 	diagnostic: Option<String>,
 	/// 直近に送った CSS のうち、Engine が読めない箇所。
-	css_warnings: Vec<String>,
+	css_warnings: Vec<crate::styles::CssWarning>,
 	compiler: Compiler,
 	checker: Checker,
 	preserve_state: bool,
@@ -215,18 +215,33 @@ impl State {
 			Ok(set) => {
 				self.rev += 1;
 				let mut update = set.into_update(self.rev);
-				self.css_warnings = crate::styles::warnings(&update.styles);
 
-				for warning in &self.css_warnings {
-					eprintln!("{warning}");
+				// CSS を含まない差分では、前回の警告を残す。
+				if !update.styles.is_empty() {
+					let found = crate::styles::warnings(&self.root, &update.styles);
+
+					// 別の CSS を保存しても、表示済みの警告は繰り返さない。
+					for warning in &found {
+						if !self.css_warnings.contains(warning) {
+							eprintln!("{warning}");
+						}
+					}
+
+					self.css_warnings = found;
 				}
+
 				update.reset_state =
 					!self.preserve_state && self.rev > 1 && !update.modules.is_empty();
 				Some(update)
 			}
 			Err(error) => {
 				self.diagnostic = Some(crate::diagnostic::describe(&self.root, &error));
-				eprintln!("変換エラー:\n{error}");
+				let code = error
+					.0
+					.first()
+					.map(crate::diagnostic::code)
+					.unwrap_or_default();
+				eprintln!("変換エラー {code}:\n{error}");
 				None
 			}
 		}
@@ -323,6 +338,7 @@ mod tests {
 		state.compile(&[style]).unwrap();
 
 		assert_eq!(state.css_warnings.len(), 1);
-		assert!(state.css_warnings[0].starts_with("警告 theme.css:2 "));
+		assert_eq!(state.css_warnings[0].file, "theme.css");
+		assert_eq!(state.css_warnings[0].line, 2);
 	}
 }
