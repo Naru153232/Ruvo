@@ -343,3 +343,23 @@ fn distinguishes_memory_pressure() {
 	app.host.trim_memory(40);
 	assert_eq!(app.logs(), ["memorywarning", "memorywarning"]);
 }
+
+/// 入力された値をアプリがそのまま書き戻しても、変換を続ける。違う値なら IME を作り直す。
+#[test]
+fn keeps_composing_when_the_app_echoes_the_value() {
+	const ECHO: &str = "
+const { commit, onEvent } = globalThis.__velix;
+onEvent((id, type, payload) => {
+	if (type === 'input') commit([['prop',id,'value', payload.value === 'x' ? 'X' : payload.value]]);
+});
+";
+	let mut app = App::new();
+	app.host.receive(&update(ECHO));
+	app.tap(20.0, 25.0);
+	app.host.ime(|ime, engine| ime.compose(engine, "に", 1));
+	assert_eq!(app.host.text_state(), Some(("に".into(), [1, 1, 0, 1])));
+	assert!(!app.host.take_output().restart_input);
+	app.host.ime(|ime, engine| ime.compose(engine, "x", 1));
+	assert_eq!(app.text(), "X");
+	assert!(app.host.take_output().restart_input);
+}
