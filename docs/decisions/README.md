@@ -24,6 +24,7 @@
 | [020 Canvas、Video、WebView](media-components.md) | SDK の型の案、各ホストの処理 | Canvas は実装済み、残りは提案 |
 | [022 OS のサービスへの依頼](services.md) | 通信などの共通の境界、番号の照合、秘密を記録しない型 | 採用。動作は未検証 |
 | [021 変わった部分だけの再描画](redraw.md) | 命令の比較、範囲の見積もり、前の画素の再利用 | 実装済み。検証まで初期状態は無効 |
+| [024 Linux のウィンドウと入力](linux-window.md) | winit と softbuffer の選択、Windows との分担 | 採用。動作は未検証 |
 | [023 Grid の配置](grid.md) | 独自実装の範囲、列と行の計算、Chromium との差 | 採用 |
 
 各記録には背景、課題、比較した案、判断と根拠、制約、見直す条件を残します。

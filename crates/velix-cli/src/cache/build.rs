@@ -45,8 +45,10 @@ impl Build {
 	pub(super) fn configure(&mut self, mode: Optimization, requested: NativeFeatures) {
 		self.optimize = Some(mode);
 		self.features = NativeFeatures {
-			storage: requested.storage && matches!(self.platform, "ios" | "android" | "macos"),
-			files: requested.files && matches!(self.platform, "ios" | "android" | "macos"),
+			storage: requested.storage
+				&& matches!(self.platform, "ios" | "android" | "macos" | "linux"),
+			files: requested.files
+				&& matches!(self.platform, "ios" | "android" | "macos" | "linux"),
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
 			camera: requested.camera && matches!(self.platform, "ios" | "android"),
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),
