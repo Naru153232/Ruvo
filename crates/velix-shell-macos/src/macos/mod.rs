@@ -1,0 +1,53 @@
+//! AppKit の上で Engine を動かす。
+//!
+//! 主な機能
+//! - アプリの起動
+//! - AppKit に依存する各モジュールの取りまとめ
+//!
+//! AppKit、Engine、JS はすべてメインスレッドで動く。例外は開発サーバーとの通信だけ。
+
+mod app;
+mod cursor;
+mod event;
+mod host;
+mod menu;
+mod platform;
+mod requests;
+mod startup;
+mod status;
+mod surface;
+mod text_client;
+mod view;
+mod viewport;
+
+use objc2::MainThreadMarker;
+use objc2::runtime::ProtocolObject;
+use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+
+/// AppKit のアプリを起動する。
+pub fn run() {
+	abort_on_panic();
+	let Some(mtm) = MainThreadMarker::new() else {
+		eprintln!("velix: メインスレッド以外からは起動できません");
+		return;
+	};
+	let app = NSApplication::sharedApplication(mtm);
+	// .app にまとめず実行ファイルのまま起動するため、Dock とメニューを使うことを明示する。
+	app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+	// NSApplication は代理を保持しないので、run が終わるまでここで所有する。
+	let delegate = app::AppDelegate::new(mtm);
+	app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+	app.run();
+}
+
+/// panic したら、内容を表示して終了させる。
+///
+/// AppKit から呼ばれる関数の外へ巻き戻しが伝わると動作が保証されないため、
+/// 巻き戻しが始まる前に止める。
+fn abort_on_panic() {
+	let report = std::panic::take_hook();
+	std::panic::set_hook(Box::new(move |info| {
+		report(info);
+		std::process::abort();
+	}));
+}
