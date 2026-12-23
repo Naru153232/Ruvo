@@ -6,6 +6,7 @@
 //! - 1画面分の描画
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use objc2_foundation::NSLocale;
@@ -14,10 +15,11 @@ use objc2_quartz_core::CALayer;
 use velix_dev_client::DevLink;
 use velix_engine::Engine;
 use velix_js_jsc::JscEngine;
-use velix_platform::{Event, ScriptError, Viewport};
+use velix_platform::{Event, ImageId, ScriptError, Viewport};
 use velix_render_cpu::CpuRenderer;
 use velix_text_parley::ParleyText;
 
+use super::picture::Picture;
 use super::platform::{IosPlatform, Requests};
 use super::surface;
 
@@ -28,6 +30,8 @@ pub struct Host {
 	pub engine: IosEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
+	/// 別のスレッドで展開している画像。解放した画像の結果を捨てるために使う。
+	decoding: HashSet<ImageId>,
 }
 
 impl Host {
@@ -68,6 +72,7 @@ impl Host {
 			engine,
 			requests,
 			renderer: CpuRenderer::new(),
+			decoding: HashSet::new(),
 		})
 	}
 
@@ -85,6 +90,13 @@ impl Host {
 		#[cfg(not(feature = "notifications"))]
 		let _ = active;
 		self.requests.take()
+	}
+
+	/// 別のスレッドで展開した結果を受け取る。待つ間に解放された画像は捨てる。
+	pub fn image_decoded(&mut self, id: ImageId, result: Result<Picture, String>) {
+		if self.decoding.remove(&id) {
+			self.requests.borrow_mut().images.push((id, result));
+		}
 	}
 
 	/// 展開した画像を描画側に渡し、結果を Engine に返す。
@@ -107,7 +119,14 @@ impl Host {
 				self.engine.handle(Event::ImageLoaded { id, result });
 			}
 		}
-		for id in std::mem::take(&mut self.requests.borrow_mut().released) {
+
+		let mut requests = self.requests.borrow_mut();
+
+		self.decoding
+			.extend(requests.encoded.iter().map(|(id, _)| *id));
+
+		for id in std::mem::take(&mut requests.released) {
+			self.decoding.remove(&id);
 			self.renderer.remove_image(id);
 		}
 	}

@@ -42,6 +42,8 @@ pub struct Requests {
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
+	/// これから展開する、同梱画像のファイルの中身。
+	pub encoded: Vec<(ImageId, Vec<u8>)>,
 	/// 展開した画像。
 	pub images: Vec<(ImageId, Result<Picture, String>)>,
 	pub released: Vec<ImageId>,
@@ -259,10 +261,9 @@ impl Platform for IosPlatform {
 		self.requests.borrow_mut().images.push((id, result));
 	}
 
-	/// アプリに含まれる画像を展開する。
+	/// アプリに含まれる画像の展開を頼む。結果は後で Engine に届く。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		let result = Picture::decode(data);
-		self.requests.borrow_mut().images.push((id, result));
+		self.requests.borrow_mut().encoded.push((id, data.to_vec()));
 		true
 	}
 
