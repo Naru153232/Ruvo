@@ -1,5 +1,5 @@
 // SDK 全体で共有する状態と、再描画をまとめる仕組み。
-import { cancelEffects, hasEffects, runEffects } from "velix/reactive";
+import { cancelEffects, hasEffects, raise, runAll, runEffects } from "velix/reactive";
 import type { Dependencies, Scope } from "velix/reactive";
 import type { Child, VNode } from "velix/jsx-runtime";
 
@@ -175,29 +175,42 @@ export function schedule(): void {
 	if (!runtime.busy) batch(() => {});
 }
 
+/** 予約がなくなるまで描画と副作用を繰り返す。失敗した処理があっても残りを続ける。 */
+function settle(errors: unknown[]): void {
+	for (let round = 0; runtime.dirty || hasEffects(); round++) {
+		if (round === 50) {
+			runtime.dirty = false;
+			cancelEffects();
+			errors.push(new Error("velix: too many re-renders; is state set during every render?"));
+			return;
+		}
+
+		if (runtime.dirty) {
+			runAll([() => runtime.flush?.()], errors);
+		}
+
+		runEffects(errors);
+	}
+}
+
 /** `work` を実行し、その中の state 変更をまとめて 1 回描画する。 */
 export function batch<T>(work: () => T): T {
-	const nested = runtime.busy;
-	runtime.busy = true;
-	try {
+	if (runtime.busy) {
 		return work();
-	} finally {
-		if (!nested) {
-			try {
-				for (let round = 0; runtime.dirty || hasEffects(); round++) {
-					if (round === 50) {
-						runtime.dirty = false;
-						cancelEffects();
-						throw new Error(
-							"velix: too many re-renders; is state set during every render?",
-						);
-					}
-					if (runtime.dirty) runtime.flush?.();
-					runEffects();
-				}
-			} finally {
-				runtime.busy = false;
-			}
-		}
 	}
+
+	const errors: unknown[] = [];
+	let result: T | undefined;
+	runtime.busy = true;
+
+	try {
+		runAll([() => { result = work(); }], errors);
+		settle(errors);
+	} finally {
+		runtime.busy = false;
+	}
+
+	raise(errors);
+
+	return result as T;
 }
