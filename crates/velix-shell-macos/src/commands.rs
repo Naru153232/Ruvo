@@ -34,6 +34,11 @@ pub fn edit_commands(selector: &str, selected: bool) -> Vec<EditCommand> {
 		}
 		"deleteToEndOfLine:" | "deleteToEndOfParagraph:" => delete_to(Motion::End),
 		"selectAll:" => vec![EditCommand::SelectAll],
+		// 1行の欄では Engine が何もしない。
+		"insertNewline:"
+		| "insertLineBreak:"
+		| "insertParagraphSeparator:"
+		| "insertNewlineIgnoringFieldEditor:" => vec![EditCommand::InsertNewline],
 		_ => {
 			let (name, extend) = match selector.strip_suffix(EXTEND) {
 				Some(name) => (name, true),
@@ -48,27 +53,26 @@ pub fn edit_commands(selector: &str, selected: bool) -> Vec<EditCommand> {
 	}
 }
 
-/// 移動のコマンドの行き先を返す。1行の欄なので、上は先頭、下は末尾になる。
+/// 移動のコマンドの行き先を返す。1行の欄では、Engine が上を先頭、下を末尾とみなす。
 fn motion(name: &str) -> Option<Motion> {
 	Some(match name {
 		"moveLeft" | "moveBackward" => Motion::Left,
 		"moveRight" | "moveForward" => Motion::Right,
 		"moveWordLeft" | "moveWordBackward" => Motion::WordLeft,
 		"moveWordRight" | "moveWordForward" => Motion::WordRight,
-		"moveUp"
-		| "pageUp"
-		| "moveParagraphBackward"
+		"moveUp" => Motion::Up,
+		"moveDown" => Motion::Down,
+		// 欄の1画面分だけ動く命令は Engine にないので、文字の端まで動かす。
+		"pageUp" | "moveToBeginningOfDocument" => Motion::TextStart,
+		"pageDown" | "moveToEndOfDocument" => Motion::TextEnd,
+		"moveParagraphBackward"
 		| "moveToLeftEndOfLine"
 		| "moveToBeginningOfLine"
-		| "moveToBeginningOfParagraph"
-		| "moveToBeginningOfDocument" => Motion::Start,
-		"moveDown"
-		| "pageDown"
-		| "moveParagraphForward"
+		| "moveToBeginningOfParagraph" => Motion::Start,
+		"moveParagraphForward"
 		| "moveToRightEndOfLine"
 		| "moveToEndOfLine"
-		| "moveToEndOfParagraph"
-		| "moveToEndOfDocument" => Motion::End,
+		| "moveToEndOfParagraph" => Motion::End,
 		_ => return None,
 	})
 }

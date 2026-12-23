@@ -15,6 +15,7 @@ fn metrics() -> WindowMetrics {
 		reduced_motion: false,
 		font_scale: 1.0,
 		high_contrast: false,
+		fold: None,
 	}
 }
 
