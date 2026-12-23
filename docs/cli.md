@@ -1,6 +1,6 @@
 # CLI
 
-> 状態: 一部実装（未マージ）。CLI は `claude/project-thread-iv0ono` ブランチに実装されています。今動くのは `macos`（macOS 上のみ）と `headless` だけです。本物の Engine と Compiler との結合は未確認です。
+> 状態: `setup` と `dev` は実装あり（PR #1、main には未統合）。対応は `macos`、`ios`、`web`、確認用の `headless`。Web は Chromium で確認済みです。`create`、`doctor`、`check` は統合担当（Codex）が実装中で、PR #1 には含みません。Mac とシミュレーターでの起動は未確認です。
 
 CLI のバイナリ名は `velix` です。`crates/velix-cli` に置きます。
 

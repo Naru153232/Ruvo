@@ -1,6 +1,16 @@
 # Compiler
 
-> 状態: 設計段階（未実装）。公開 API の形は予定です。
+> 状態: 実装あり（PR #3、#4、main には未統合）。モックホストでのテストまで。実際のエンジンと JavaScriptCore との結合は未確認です。
+
+## 実装されたこと（PR #3、#4）
+
+- TS と TSX のコンパイルに oxc、CSS の検査に lightningcss を使う
+- `Compiler::new(root, entry)`、`build_all()`、`apply_changes(paths)`、`snapshot()`
+- 診断はファイル、行、列つき
+- `state()` と `useState()` を変数名とコンポーネントの印で区別し、再評価のあとも値を残す
+- CSS Modules、CSS の `@import`、npm パッケージ（ES モジュールのみ。CommonJS はエラー）、JSON、画像とフォント（png、jpg、webp、gif、svg、ttf、otf。8 MiB まで）
+
+未実装: 動的な `import()`、CSS の `url()`、SVG の描画（送るが、エンジン側は未対応）。
 
 ## 役割
 

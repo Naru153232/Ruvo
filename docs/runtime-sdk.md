@@ -1,6 +1,6 @@
 # Runtime と SDK
 
-> 状態: 設計段階（未実装）。メッセージの形は設計文書 v1 に基づく予定の内容です。
+> 状態: 実装あり（PR #3、#4、main には未統合）。`View`、`Text`、`Button`、`state`、`className`、`onPress`、フックと、pause、resume、viewport を実装しています。`computed`、`effect`、`batch` は未実装で、統合作業の中で追加予定です。モックホストでのテストまで。
 
 ## 役割
 
