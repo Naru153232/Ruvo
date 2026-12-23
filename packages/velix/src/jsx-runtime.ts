@@ -158,17 +158,35 @@ type BaseProps = {
 	onScroll?: (event: ScrollEvent) => void;
 };
 
+/** 入力欄ごとの、OS の入力の補助への希望。名前と値は HTML に合わせる。 */
+export type InputHints = {
+	/** 自動入力で入れてほしい値の種類。 */
+	autoComplete?: AutoComplete;
+	/** 画面のキーボードの確定キーに出す言葉。届くキーは `Enter` のまま。 */
+	enterKeyHint?: "enter" | "done" | "go" | "next" | "previous" | "search" | "send";
+	/** 自動で大文字にする所。 */
+	autoCapitalize?: "none" | "sentences" | "words" | "characters";
+	/** 綴りを自動で直すか。 */
+	autoCorrect?: boolean;
+};
+
+export type AutoComplete =
+	| "off" | "username" | "current-password" | "new-password" | "one-time-code"
+	| "name" | "given-name" | "family-name" | "email" | "tel" | "url" | "organization"
+	| "street-address" | "address-level1" | "address-level2" | "postal-code" | "country-name"
+	| "cc-number";
+
 export type ElementProps = {
 	view: BaseProps;
 	text: BaseProps;
 	button: BaseProps;
-	input: BaseProps & {
+	input: BaseProps & InputHints & {
 		type?: "text" | "password" | "number" | "email" | "url" | "tel" | "search";
 		value?: string;
 		placeholder?: string;
 		onInput?: (event: InputEvent) => void;
 	};
-	textarea: BaseProps & {
+	textarea: BaseProps & InputHints & {
 		value?: string;
 		placeholder?: string;
 		/** 初めの高さの行数。省略すると 2。 */

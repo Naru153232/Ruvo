@@ -12,21 +12,25 @@ use std::rc::Rc;
 
 use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2::rc::Retained;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::runtime::{AnyObject, Sel};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSObjectProtocol, NSSet, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-	UIEvent, UIGestureRecognizer, UIGestureRecognizerDelegate, UIPress, UIPressesEvent, UITouch,
-	UITraitCollection, UITraitEnvironment, UIView, UIViewAutoresizing, UIViewController,
+	UIEvent, UIGestureRecognizer, UIGestureRecognizerDelegate, UIInterfaceOrientationMask, UIPress,
+	UIPressesEvent, UIStatusBarStyle, UITouch, UITraitCollection, UITraitEnvironment, UIView,
+	UIViewAutoresizing, UIViewController,
 };
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{Event, Lifecycle, PointerPhase, Viewport};
+use velix_engine::EditCommand;
+use velix_platform::{Event, Lifecycle, PointerPhase, ScreenOptions, Viewport};
 use velix_shell_ios::pointers::Pointers;
 
 use super::host::Host;
 use super::keyboard;
+use super::selection::Selection;
 use super::text_view::TextView;
 
 /// [`RootController`] が持つ状態。
@@ -45,6 +49,11 @@ pub struct Ivars {
 	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
+	/// 表示した文字の選択と、そのつまみ。
+	pub selection: Selection,
+	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
+	pub screen: Cell<ScreenOptions>,
+	pub applied_screen: Cell<ScreenOptions>,
 	/// 最後に通知されたキーボードの位置。画面全体の座標で表す。
 	pub keyboard: Cell<CGRect>,
 	/// 最後に Engine へ渡した画面の状態。
@@ -96,10 +105,65 @@ define_class!(
 			self.update_viewport();
 		}
 
+		/// ステータスバーを隠すか。指定がなければ、横向きの iPhone で隠すなど OS の規則に従う。
+		#[unsafe(method(prefersStatusBarHidden))]
+		fn hides_status_bar(&self) -> bool {
+			if self.ivars().screen.get().status_bar_hidden {
+				return true;
+			}
+
+			// SAFETY: 引数がなく真偽値を返す、親クラスのメソッドを呼ぶ。
+			unsafe { msg_send![super(self), prefersStatusBarHidden] }
+		}
+
+		/// ステータスバーの文字の色を返す。
+		#[unsafe(method(preferredStatusBarStyle))]
+		fn status_bar_style(&self) -> UIStatusBarStyle {
+			super::screen::status_bar_style(self.ivars().screen.get())
+		}
+
+		/// 回転できる向きを返す。指定がなければ、機種ごとの OS の規則に従う。
+		#[unsafe(method(supportedInterfaceOrientations))]
+		fn supported_orientations(&self) -> UIInterfaceOrientationMask {
+			super::screen::orientations(self.ivars().screen.get()).unwrap_or_else(|| {
+				// SAFETY: 引数がなく同じ型を返す、親クラスのメソッドを呼ぶ。
+				unsafe { msg_send![super(self), supportedInterfaceOrientations] }
+			})
+		}
+
 		/// 物理キーボードの入力を受けられるようにする。
 		#[unsafe(method(canBecomeFirstResponder))]
 		fn can_become_first_responder(&self) -> bool {
 			true
+		}
+
+		/// 命令を使えるかを返す。選んだ文字がなければ、コピーをメニューに出さない。
+		#[unsafe(method(canPerformAction:withSender:))]
+		fn can_perform(&self, action: Sel, sender: Option<&AnyObject>) -> bool {
+			if action == sel!(copy:) {
+				return self.ivars().selection.area.get().is_some();
+			}
+
+			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+			unsafe { msg_send![super(self), canPerformAction: action, withSender: sender] }
+		}
+
+		/// 選んだ文字を写す。物理キーボードの Command + C からも呼ばれる。
+		#[unsafe(method(copy:))]
+		fn copy(&self, _sender: Option<&AnyObject>) {
+			self.edit_selection(EditCommand::Copy);
+		}
+
+		/// 表示した文字をすべて選ぶ。
+		#[unsafe(method(selectAll:))]
+		fn select_all(&self, _sender: Option<&AnyObject>) {
+			self.edit_selection(EditCommand::SelectAll);
+		}
+
+		/// 選択が落ち着いたので、メニューを出す。
+		#[unsafe(method(velixShowMenu))]
+		fn menu_due(&self) {
+			self.show_menu();
 		}
 
 		/// 表示し終えた。撮影画面などから戻ったときは、編集中の欄に入力先を返す。
@@ -266,6 +330,9 @@ impl RootController {
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
 			decoder: OnceCell::new(),
+			selection: Selection::default(),
+			screen: Cell::default(),
+			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),
 			viewport: Cell::new(None),
 			text_view: OnceCell::new(),
@@ -364,6 +431,10 @@ impl RootController {
 		if let Some(timer) = self.ivars().wake.take() {
 			timer.invalidate();
 		}
+
+		self.cancel_menu();
+		self.ivars().screen.take();
+		self.apply_screen();
 
 		#[cfg(feature = "development")]
 		self.ivars().link.take();

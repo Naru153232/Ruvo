@@ -17,7 +17,7 @@ use objc2_foundation::NSString;
 use objc2_ui_kit::UIPasteboard;
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
+use velix_platform::{ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time};
 use velix_protocol::EngineMessage;
 
 use super::picture::Picture;
@@ -42,6 +42,10 @@ pub struct Requests {
 	pub impact: Option<velix_platform::Impact>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
+	/// `Some(None)` は、表示した文字の選択の終わり。
+	pub selection: Option<Option<velix_platform::TextSelection>>,
+	/// アプリが選んだ画面の設定。
+	pub screen: Option<velix_platform::ScreenOptions>,
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
@@ -123,9 +127,41 @@ impl Platform for IosPlatform {
 		"ios"
 	}
 
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Bounce,
+			bars: true,
+		}
+	}
+
 	/// 起動からの時間を返す。端末が眠っている間は進まない。
 	fn now(&self) -> Time {
 		self.started.elapsed().as_secs_f64() * 1000.0
+	}
+
+	/// 選んだ文字の両端を記録する。
+	fn set_text_selection(&mut self, selection: Option<velix_platform::TextSelection>) {
+		self.requests.borrow_mut().selection = Some(selection);
+	}
+
+	/// 長押しで文字を選ぶ。つまみとメニューは selection.rs が出す。
+	fn selects_text_by_touch(&self) -> bool {
+		true
+	}
+
+	/// 変えられる画面の設定を返す。
+	fn screen_support(&self) -> velix_platform::ScreenSupport {
+		velix_platform::ScreenSupport {
+			status_bar: true,
+			orientation: true,
+			keep_awake: true,
+		}
+	}
+
+	/// 画面の設定を記録する。
+	fn set_screen(&mut self, options: velix_platform::ScreenOptions) {
+		self.requests.borrow_mut().screen = Some(options);
 	}
 
 	/// 次の画面更新で描くよう記録する。

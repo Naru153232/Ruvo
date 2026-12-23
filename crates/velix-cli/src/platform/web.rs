@@ -67,6 +67,7 @@ impl Driver for Web {
 		for name in [
 			"accessibility.js",
 			"canvas-renderer.js",
+			"device.js",
 			"diagnostics.js",
 			"fonts.js",
 			"host.css",

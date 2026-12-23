@@ -210,7 +210,7 @@ fn part_text(tree: &Tree, part: &Part) -> String {
 fn run_rect(tree: &Tree, (owner, index): RunKey) -> Option<Rect> {
 	let rect = run_at(tree, (owner, index))?.rect;
 	let origin = screen_rect(tree, owner);
-	let scroll = tree.nodes[&owner].layout.scroll;
+	let scroll = tree.nodes[&owner].layout.offset();
 
 	Some(rect.offset(origin.x - scroll.x, origin.y - scroll.y))
 }

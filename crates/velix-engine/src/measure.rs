@@ -97,18 +97,6 @@ pub(crate) fn anchors(tree: &Tree) -> Vec<Anchor> {
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
-	/// 中身が縮んで戻したスクロール位置も、行の一覧には知らせる。
-	pub(crate) fn note_clamped(&mut self, id: NodeId) {
-		let anchored = self
-			.tree
-			.get(id)
-			.is_some_and(|node| prop(node, "data-velix-anchor").is_some());
-
-		if anchored {
-			self.measures.scrolls.push(id);
-		}
-	}
-
 	/// 基準の行が同じ位置に見えるように、スクロール位置を直す。
 	pub(crate) fn restore_anchors(&mut self, anchors: Vec<Anchor>) {
 		for anchor in anchors {

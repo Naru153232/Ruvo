@@ -1,16 +1,17 @@
-//! ポインター、ホイール、キーの処理。クリック、長押し、スクロール、フォーカスを判断する。
+//! ポインター、キーの処理。クリック、長押し、スクロールの始まり、フォーカスを判断する。
 
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
 use velix_platform::{
 	Cursor, Event, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, Rect, Role, TextSelection, TextSystem, Time, WheelEvent,
+	PointerKind, PointerPhase, Rect, Role, TextSelection, TextSystem, Time,
 };
 
-use crate::css::style::{Display, Overflow, Position};
+use crate::css::style::{Display, Position};
 use crate::engine::Engine;
-use crate::hit::{hit, hit_front, screen_rect, scroll_range};
+use crate::hit::{hit, hit_front, local_point, screen_rect, scroll_range};
+use crate::scroll::{Drag, Scrolling};
 use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable};
 use crate::text_input::Caret;
@@ -20,10 +21,6 @@ use crate::tree::{Node, Tree};
 const TOUCH_SLOP: f32 = 8.0;
 /// 長押しと判断するまでの時間。
 const LONG_PRESS: Time = 500.0;
-/// 指を離した後のスクロールが弱まる速さ。
-const FLING_DECAY: f32 = 325.0;
-/// これより遅くなったら止める速さ(1ミリ秒あたりのピクセル数)。
-const FLING_STOP: f32 = 0.02;
 /// 連続した2回の押下をダブルクリックとみなす時間。
 const DOUBLE_CLICK: Time = 400.0;
 
@@ -33,8 +30,8 @@ pub struct Input {
 	/// 押している点。
 	presses: HashMap<u64, Press>,
 	/// マウスの位置。画面が変わったときにホバーを調べ直す。
-	mouse: Option<Point>,
-	fling: Option<Fling>,
+	pub mouse: Option<Point>,
+	pub scrolling: Scrolling,
 	cursor: Cursor,
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
@@ -57,7 +54,8 @@ struct Press {
 	clicks: bool,
 	/// 長押しと判断する時刻。
 	long_press: Option<Time>,
-	scrolls: bool,
+	/// スクロールに切り替えた後の、動かす要素と向き。
+	scrolls: Option<Drag>,
 	velocity: Point,
 	/// 動かすと広がる文字の選択。
 	selecting: Option<Selecting>,
@@ -72,24 +70,15 @@ enum Selecting {
 	Text,
 }
 
-/// 指を離した後に続くスクロール。
-struct Fling {
-	target: NodeId,
-	velocity: Point,
-	time: Time,
-}
-
 impl Input {
 	/// 次に処理が必要な時刻を返す。
 	pub fn next_wake(&self) -> Option<Time> {
 		let presses = self.presses.values().filter_map(|press| press.long_press);
 
-		presses.chain(self.caret.next_blink()).reduce(f64::min)
-	}
-
-	/// スクロールが続いているかを返す。
-	pub fn is_flinging(&self) -> bool {
-		self.fling.is_some()
+		presses
+			.chain(self.caret.next_blink())
+			.chain(self.scrolling.next_wake())
+			.reduce(f64::min)
 	}
 
 	/// キャレットを見せるかを返す。
@@ -101,9 +90,22 @@ impl Input {
 /// ポインターのイベントをSDKの形にする。
 fn pointer_payload(tree: &Tree, target: NodeId, event: &PointerEvent) -> Value {
 	// 通知の処理中に消えた要素は、大きさを 0 として扱う。
-	let bounds = (tree.get(target).is_some())
-		.then(|| screen_rect(tree, target))
-		.unwrap_or_default();
+	let (offset, width, height) = match tree.get(target) {
+		Some(node) => {
+			// 変形で潰れて逆にたどれないときは、変形前の位置から求める。
+			let offset = local_point(tree, target, position(event)).unwrap_or_else(|| {
+				let bounds = screen_rect(tree, target);
+
+				Point {
+					x: event.x - bounds.x,
+					y: event.y - bounds.y,
+				}
+			});
+
+			(offset, node.layout.rect.width, node.layout.rect.height)
+		}
+		None => (position(event), 0.0, 0.0),
+	};
 
 	json!({
 		"pointerId": event.id,
@@ -114,10 +116,10 @@ fn pointer_payload(tree: &Tree, target: NodeId, event: &PointerEvent) -> Value {
 		},
 		"x": event.x,
 		"y": event.y,
-		"offsetX": event.x - bounds.x,
-		"offsetY": event.y - bounds.y,
-		"width": bounds.width,
-		"height": bounds.height,
+		"offsetX": offset.x,
+		"offsetY": offset.y,
+		"width": width,
+		"height": height,
 		"button": match event.button {
 			PointerButton::Primary => 0,
 			PointerButton::Middle => 1,
@@ -218,10 +220,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.update_layout(now);
-		self.input.fling = None;
+		self.stop_scroll();
 		let Some(target) = hit(&self.tree, point) else {
 			return false;
 		};
+
+		self.hold_pull(target);
 		let enabled = !is_disabled(&self.tree, target);
 		let primary = event.button == PointerButton::Primary;
 
@@ -237,7 +241,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			last_time: now,
 			clicks: primary && enabled,
 			long_press: (primary && enabled).then_some(now + LONG_PRESS),
-			scrolls: false,
+			scrolls: None,
 			velocity: Point::default(),
 			selecting: None,
 		};
@@ -311,28 +315,38 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			x: press.last.x - point.x,
 			y: press.last.y - point.y,
 		};
-		let distance = (point.x - press.start.x).hypot(point.y - press.start.y);
+		let travel = Point {
+			x: press.start.x - point.x,
+			y: press.start.y - point.y,
+		};
+		let distance = travel.x.hypot(travel.y);
 
 		if distance > TOUCH_SLOP {
 			press.long_press = None;
 		}
 
 		let is_touch = event.kind == PointerKind::Touch;
-		let starts = is_touch && !press.scrolls && selecting.is_none() && distance > TOUCH_SLOP;
+		let starts =
+			is_touch && press.scrolls.is_none() && selecting.is_none() && distance > TOUCH_SLOP;
 
 		// スライダーの上のドラッグは、値の変更に使う。
 		let slides =
 			(self.tree.get(target)).is_some_and(|node| has_role(node, |role| role == Role::Slider));
 
-		if starts && !slides && self.can_scroll(target, delta) {
-			self.start_scroll(&event);
+		let drag = (starts && !slides)
+			.then(|| self.scroll_start(target, travel))
+			.flatten();
+
+		if let Some(drag) = drag {
+			self.start_scroll(&event, drag);
 		}
 
 		let Some(press) = self.input.presses.get_mut(&event.id) else {
 			return true;
 		};
 
-		if press.scrolls {
+		if let Some(drag) = press.scrolls {
+			let delta = drag.axis.mask(delta);
 			let elapsed = (now - press.last_time).max(1.0) as f32;
 			// 直前までの速さと混ぜて、細かい揺れをならす。
 			let mix = |old: f32, delta: f32| old * 0.4 + delta / elapsed * 0.6;
@@ -342,7 +356,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				y: mix(press.velocity.y, delta.y),
 			};
 			(press.last, press.last_time) = (event, now);
-			self.scroll(target, delta);
+			self.drag_scroll(drag.target, delta);
 			return true;
 		}
 
@@ -369,12 +383,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 押す操作を取り消し、スクロールに切り替える。
-	fn start_scroll(&mut self, event: &PointerEvent) {
+	fn start_scroll(&mut self, event: &PointerEvent, drag: Drag) {
 		let Some(press) = self.input.presses.get_mut(&event.id) else {
 			return;
 		};
 
-		(press.scrolls, press.clicks, press.long_press) = (true, false, None);
+		(press.scrolls, press.clicks, press.long_press) = (Some(drag), false, None);
 		let target = press.target;
 
 		self.set_active(event.id, None);
@@ -394,19 +408,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.set_active(event.id, None);
 		let now = self.platform.now();
 
-		if press.scrolls {
-			let recent = now - press.last_time < 60.0;
+		if let Some(drag) = press.scrolls {
+			// 指を止めてから離したら、慣性を付けない。
+			let velocity = match now - press.last_time < 60.0 {
+				true => press.velocity,
+				false => Point::default(),
+			};
 
-			if recent && press.velocity.x.hypot(press.velocity.y) > FLING_STOP {
-				self.input.fling = Some(Fling {
-					target: press.target,
-					velocity: press.velocity,
-					time: now,
-				});
-			}
-
+			self.throw_scroll(drag.target, velocity);
 			return true;
 		}
+
+		self.release_pull(Point::default());
 
 		self.refresh_input_focus();
 
@@ -467,8 +480,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		self.set_active(event.id, None);
+		self.release_pull(Point::default());
 
-		if !press.scrolls && self.tree.get(press.target).is_some() {
+		if press.scrolls.is_none() && self.tree.get(press.target).is_some() {
 			let payload = pointer_payload(&self.tree, press.target, &event);
 
 			self.emit(press.target, "pointercancel", payload);
@@ -501,6 +515,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 		}
 
+		self.wake_bars(now);
+
 		if self.input.caret.blink(now) {
 			self.dirty = true;
 		}
@@ -528,7 +544,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// フォーカスを失ったとき、離した通知の届かない指も番号順に一度だけ取り消す。
 	pub(crate) fn cancel_pointers(&mut self) {
-		self.input.fling = None;
+		self.stop_scroll();
 		let mut last: Vec<_> = self
 			.input
 			.presses
@@ -601,12 +617,39 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 切り替え前の画面や無効になった要素がキー入力を受け続けないようにする。
 	fn release_hidden_focus(&mut self) {
+		self.return_focus();
+
 		let Some(id) = self.tree.interaction.focus else {
 			return;
 		};
 
 		if !input_available(&self.tree, id) {
 			self.focus(None, false);
+		}
+	}
+
+	/// フォーカスした要素が消えた範囲に残る、最初の操作できる要素へフォーカスを移す。
+	fn return_focus(&mut self) {
+		let Some(scope) = self.tree.focus_return.take() else {
+			return;
+		};
+
+		// アプリが別の要素へ移していたら、そちらを残す。
+		if self.tree.interaction.focus.is_some() || self.tree.get(scope).is_none() {
+			return;
+		}
+
+		let mut stack = vec![scope];
+
+		while let Some(id) = stack.pop() {
+			if is_focusable(&self.tree, id) && input_available(&self.tree, id) {
+				let by_keyboard = self.tree.interaction.focus_visible;
+
+				self.focus(Some(id), by_keyboard);
+				return;
+			}
+
+			stack.extend(self.tree.nodes[&id].children.iter().rev());
 		}
 	}
 
@@ -694,117 +737,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
-	/// ホイールを処理し、何かがスクロールしたかを返す。
-	pub(crate) fn wheel(&mut self, event: WheelEvent) -> bool {
-		self.input.fling = None;
-		let point = Point {
-			x: event.x,
-			y: event.y,
-		};
-		let delta = Point {
-			x: event.delta_x,
-			y: event.delta_y,
-		};
-
-		hit(&self.tree, point).is_some_and(|target| self.scroll(target, delta))
-	}
-
-	/// この向きにスクロールできる祖先があるかを返す。
-	fn can_scroll(&self, target: NodeId, delta: Point) -> bool {
-		self.tree.path(target).any(|id| {
-			let moved = self.scroll_target(id, delta);
-
-			moved != self.tree.nodes[&id].layout.scroll
-		})
-	}
-
-	/// スクロールした後の位置を返す。操作で動かない要素なら今の位置を返す。
-	fn scroll_target(&self, id: NodeId, delta: Point) -> Point {
-		let node = &self.tree.nodes[&id];
-		let range = scroll_range(&self.tree, id, &self.viewport);
-		let step = |overflow, now: f32, delta: f32, max: f32| match overflow {
-			Overflow::Scroll => (now + delta).clamp(0.0, max),
-			_ => now,
-		};
-		let (style, now) = (&node.style.layout, node.layout.scroll);
-
-		Point {
-			x: step(style.overflow_x, now.x, delta.x, range.x),
-			y: step(style.overflow_y, now.y, delta.y, range.y),
-		}
-	}
-
-	/// 内側の要素から順にスクロールし、余りを外側に渡す。動いたかを返す。
-	fn scroll(&mut self, target: NodeId, mut delta: Point) -> bool {
-		let mut moved = false;
-
-		for id in self.tree.path(target).collect::<Vec<_>>() {
-			// `scroll` の通知を受けたアプリが、この祖先を消すことがある。
-			let Some(node) = self.tree.get(id) else {
-				break;
-			};
-			let old = node.layout.scroll;
-			let new = self.scroll_target(id, delta);
-
-			if new != old {
-				moved = true;
-				delta.x -= new.x - old.x;
-				delta.y -= new.y - old.y;
-				self.set_scroll(id, new);
-			}
-		}
-
-		moved
-	}
-
-	/// 1つの要素だけを、範囲の中でスクロールする。
-	pub(crate) fn scroll_node(&mut self, id: NodeId, by: Point) {
-		let range = scroll_range(&self.tree, id, &self.viewport);
-		let old = self.tree.nodes[&id].layout.scroll;
-		let new = Point {
-			x: (old.x + by.x).clamp(0.0, range.x),
-			y: (old.y + by.y).clamp(0.0, range.y),
-		};
-
-		if new != old {
-			self.set_scroll(id, new);
-		}
-	}
-
-	/// スクロールの位置を変え、アプリに伝える。
-	fn set_scroll(&mut self, id: NodeId, scroll: Point) {
-		if let Some(node) = self.tree.get_mut(id) {
-			node.layout.scroll = scroll;
-			self.dirty = true;
-			self.emit(id, "scroll", json!({ "left": scroll.x, "top": scroll.y }));
-		}
-	}
-
-	/// 指を離した後のスクロールを進める。
-	pub(crate) fn fling(&mut self, now: Time) {
-		let Some(mut fling) = self.input.fling.take() else {
-			return;
-		};
-		let elapsed = (now - fling.time) as f32;
-		let decay = (-elapsed / FLING_DECAY).exp();
-		let distance = FLING_DECAY * (1.0 - decay);
-		let delta = Point {
-			x: fling.velocity.x * distance,
-			y: fling.velocity.y * distance,
-		};
-		let moved = self.tree.get(fling.target).is_some() && self.scroll(fling.target, delta);
-
-		fling.velocity.x *= decay;
-		fling.velocity.y *= decay;
-		fling.time = now;
-		let fast = fling.velocity.x.hypot(fling.velocity.y) > FLING_STOP;
-
-		// 時間が進んでいなければ、動かなくても続ける。
-		if fast && (moved || elapsed <= 0.0) {
-			self.input.fling = Some(fling);
-		}
-	}
-
 	/// キーボードと支援技術からのボタン操作には現在の表示領域の中心を渡す。
 	pub(crate) fn press_button(&mut self, id: NodeId) {
 		if self
@@ -878,7 +810,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				true
 			}
-			_ => false,
+			_ => self.scroll_key(event),
 		}
 	}
 

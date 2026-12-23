@@ -9,6 +9,7 @@
 
 import { Accessibility } from "./accessibility.js";
 import { CanvasRenderer } from "./canvas-renderer.js";
+import { Device } from "./device.js";
 import { showDiagnostic } from "./diagnostics.js";
 import { Fonts } from "./fonts.js";
 import { Images } from "./images.js";
@@ -52,6 +53,7 @@ export class WasmHost {
 			adjust: (low, high, isIncrease) => this.run("velix_adjust", low, high, Number(isIncrease)),
 			releaseFocus: () => canvas.focus({ preventScroll: true }),
 		});
+		this.device = new Device();
 		this.fonts = new Fonts(() => this.run("velix_fonts_loaded"));
 		this.images = new Images((id, width, height, error) => {
 			this.run("velix_image_loaded", id, width, height, ...this.memory.writeString(error));
@@ -209,6 +211,9 @@ export class WasmHost {
 			set_cursor: (name, length) => {
 				this.canvas.style.cursor = read(name, length);
 			},
+			device_support: () => this.device.support(),
+			impact: (style) => Number(this.device.impact(style)),
+			set_screen: (orientation, keepsAwake) => this.device.setScreen(orientation, keepsAwake !== 0),
 			write_clipboard: (text, length) => {
 				if (this.copyTarget) {
 					this.copyTarget.setData("text/plain", read(text, length));

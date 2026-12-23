@@ -105,6 +105,8 @@ impl RootController {
 			reduced_motion: UIAccessibilityIsReduceMotionEnabled(),
 			font_scale: font_scale(),
 			high_contrast: UIAccessibilityDarkerSystemColorsEnabled(),
+			// 折り目の位置を知らせる公開 API はない。
+			fold: None,
 		})
 	}
 }

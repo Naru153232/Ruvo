@@ -106,7 +106,7 @@ Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配�
 
 ## CSS の警告
 
-Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` などはファイル名、行番号、コード、該当行、解決方法を標準エラーに表示します。対応している内容は [CSS 対応表](../CSS_COMPATIBILITY.md) を参照してください。
+Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` などはファイル名、行番号、コード、該当行、解決方法を標準エラーに表示します。対応している内容は [CSS 対応表](css-compatibility.md) を参照してください。
 
 | コード | 内容 |
 |---|---|

@@ -69,7 +69,7 @@ fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<Hit> {
 		return None;
 	}
 
-	let scroll = node.layout.scroll;
+	let scroll = node.layout.offset();
 	let inner = shift(point, -scroll.x, -scroll.y);
 	let child = paint_order(tree, id).into_iter().rev().find_map(|child| {
 		let at = tree.nodes[&child].layout.rect;
@@ -117,6 +117,52 @@ fn hit_run(run: &Run, point: Point) -> Option<(NodeId, usize)> {
 	run.source_at(offset).map(|source| (source, offset))
 }
 
+/// 画面上の点を、要素の左上からの位置にする。`hit_node` と同じ順に変形とスクロールを戻す。
+/// 変形が逆にたどれないときは `None`。
+pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
+	let mut chain = Vec::new();
+
+	for id in tree.path(id) {
+		chain.push(id);
+
+		// 固定した要素より上の、位置と変形は影響しない。
+		if tree.nodes[&id].style.layout.position == Position::Fixed {
+			break;
+		}
+	}
+
+	let top = *chain.last()?;
+	let mut point = match tree.nodes[&top].style.layout.position == Position::Fixed {
+		true => {
+			let at = fixed_origin(tree, top);
+
+			shift(point, at.x, at.y)
+		}
+		false => point,
+	};
+	let mut ancestors = chain.into_iter().rev().peekable();
+
+	while let Some(id) = ancestors.next() {
+		let node = &tree.nodes[&id];
+		let rect = node.layout.rect;
+
+		if !node.style.paint.transform.is_empty() {
+			let matrix = node.style.paint.transform_matrix(rect.width, rect.height);
+
+			point = matrix.invert()?.apply(point);
+		}
+
+		if let Some(child) = ancestors.peek() {
+			let scroll = node.layout.offset();
+			let at = tree.nodes[child].layout.rect;
+
+			point = shift(point, at.x - scroll.x, at.y - scroll.y);
+		}
+	}
+
+	Some(point)
+}
+
 /// 画面の左上から見た、枠の左上の位置を返す。変形は考えない。
 pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
 	let size = tree.nodes[&id].layout.rect;
@@ -133,7 +179,7 @@ pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
 		}
 
 		let scroll = match node.parent.and_then(|parent| tree.get(parent)) {
-			Some(parent) => parent.layout.scroll,
+			Some(parent) => parent.layout.offset(),
 			None => Point::default(),
 		};
 		let at = node.layout.rect;
