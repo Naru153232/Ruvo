@@ -1,0 +1,173 @@
+//! スクロール、フォーカス、文字の編集を確認する。
+
+mod common;
+
+use common::App;
+use velix_engine::{EditCommand, Motion, TextInputState};
+use velix_platform::{Event, PointerKind, PointerPhase, TextInputKind, WheelEvent};
+
+/// 高さ100の一覧の中に、高さ50の項目が10個ある画面を作る。
+fn list() -> App {
+	let mut ops = String::from("['create',1,'view'],['prop',1,'class','list'],['root',99]");
+	ops.insert_str(0, "['create',99,'view'],");
+	ops += ",['insert',99,1,null]";
+	for id in 2..12 {
+		ops += &format!(",['create',{id},'button'],['insert',1,{id},null]");
+	}
+	App::with_ops(
+		&ops,
+		".list{height:100px;overflow:auto} button{height:50px;flex-shrink:0;background:red}",
+	)
+}
+
+/// ホイールで動き、端で止まることを確認する。
+#[test]
+fn wheel_scrolls_within_the_range() {
+	let mut app = list();
+	let wheel = |app: &mut App, delta_y| {
+		app.engine.handle(Event::Wheel(WheelEvent {
+			x: 10.0,
+			y: 10.0,
+			delta_x: 0.0,
+			delta_y,
+		}))
+	};
+	assert!(wheel(&mut app, 30.0));
+	assert_eq!(app.boxes()[0][1], -30.0);
+	assert!(wheel(&mut app, 9999.0));
+	// 見えない項目は描かない。
+	assert_eq!(app.boxes().len(), 2);
+	assert_eq!(app.boxes()[1][1], 50.0);
+	assert!(!wheel(&mut app, 10.0));
+}
+
+/// 指で動かすとクリックにならず、離した後も減速しながら動くことを確認する。
+#[test]
+fn touch_scrolls_and_keeps_moving() {
+	let mut app = list();
+	app.pointer(PointerKind::Touch, PointerPhase::Down, 10.0, 90.0);
+	for step in 1..5 {
+		app.advance(16.0);
+		app.pointer(
+			PointerKind::Touch,
+			PointerPhase::Move,
+			10.0,
+			90.0 - 15.0 * step as f32,
+		);
+	}
+	let before = app.engine.semantics()[0].bounds.y;
+	app.pointer(PointerKind::Touch, PointerPhase::Up, 10.0, 30.0);
+	assert!(app.record.borrow().frame_requested);
+	app.advance(50.0);
+	let after = app.engine.semantics()[0].bounds.y;
+	assert!(after < before, "{after} {before}");
+	for _ in 0..300 {
+		app.advance(16.0);
+	}
+	app.record.borrow_mut().frame_requested = false;
+	app.engine.frame();
+	assert!(!app.record.borrow().frame_requested);
+}
+
+/// 入力欄を1つ持つ画面を作り、フォーカスする。`onInput` の値は `globalThis.last` に残る。
+fn input(props: &str) -> App {
+	let mut app = App::new();
+	let code = format!(
+		"const v = globalThis.__velix;
+		v.commit([['create',1,'view'],['create',2,'input'],{props}['insert',1,2,null],
+			['create',3,'text'],['text',4,''],['insert',3,4,null],['insert',1,3,null],['root',1]]);
+		v.onEvent((id, type, e) => {{
+			if (type === 'input') v.commit([['prop',2,'value',e.value],['setText',4,`<${{e.value}}>`]]);
+		}});"
+	);
+	let css = "input{padding:0;border:none;height:20px;width:100px}";
+	app.update(vec![common::module("src/App.tsx", &code)], css);
+	app.click(1.0, 10.0);
+	app
+}
+
+/// 状態を短く作る。
+fn state(text: &str, selection: std::ops::Range<usize>) -> Option<TextInputState> {
+	Some(TextInputState {
+		text: text.into(),
+		selection,
+		composing: None,
+	})
+}
+
+/// 日本語の変換から確定までが、アプリと画面に届くことを確認する。
+#[test]
+fn composition_reaches_the_app() {
+	let mut app = input("['prop',2,'type','email'],");
+	let reported = app.record.borrow().text_input.unwrap();
+	assert_eq!(reported.kind, TextInputKind::Email);
+	app.engine.set_composing("にほ", 2..2);
+	assert_eq!(app.texts(), ["にほ", "<にほ>"]);
+	app.engine.replace_text(None, "日本");
+	assert_eq!(app.engine.text_input_state(), state("日本", 2..2));
+	assert_eq!(app.texts(), ["日本", "<日本>"]);
+	assert_eq!(app.engine.text_rects(1..1)[0].x, 10.0);
+	assert_eq!(
+		app.engine
+			.text_position_at(velix_platform::Point { x: 11.0, y: 5.0 }),
+		1
+	);
+	// 長い文字では、キャレットが見える位置までずれる。
+	app.engine.replace_text(None, "123456789012");
+	app.engine.frame();
+	assert!(app.engine.text_rects(14..14)[0].x <= 100.0);
+}
+
+/// 編集の命令と、クリップボードを確認する。
+#[test]
+fn edit_commands_change_the_text() {
+	let mut app = input("");
+	app.engine.replace_text(None, "ab cd");
+	assert!(app.engine.edit(EditCommand::Backspace));
+	app.engine.edit(EditCommand::Move {
+		to: Motion::WordLeft,
+		extend: true,
+	});
+	assert_eq!(app.engine.text_input_state(), state("ab c", 3..4));
+	app.engine.edit(EditCommand::Cut);
+	app.engine.edit(EditCommand::Move {
+		to: Motion::Start,
+		extend: false,
+	});
+	app.engine.edit(EditCommand::Paste);
+	assert_eq!(app.engine.text_input_state(), state("cab ", 1..1));
+	// 物理キーだけでは編集しない。
+	app.key("Backspace");
+	assert_eq!(app.engine.text_input_state(), state("cab ", 1..1));
+	app.key("Escape");
+	assert_eq!(app.engine.text_input_state(), None);
+	assert_eq!(app.record.borrow().text_input, None);
+	assert!(!app.engine.edit(EditCommand::Backspace));
+}
+
+/// パスワードは、画面にもクリップボードにも出ないことを確認する。
+#[test]
+fn passwords_stay_hidden() {
+	let mut app = input("['prop',2,'type','password'],");
+	app.engine.replace_text(None, "秘密");
+	assert_eq!(app.texts()[0], "••");
+	app.engine.edit(EditCommand::SelectAll);
+	app.engine.edit(EditCommand::Copy);
+	assert_eq!(app.record.borrow().clipboard, "");
+	assert_eq!(app.engine.semantics()[0].value, None);
+}
+
+/// Tabで順に移り、Enterでボタンが押せることを確認する。
+#[test]
+fn keyboard_moves_the_focus() {
+	let mut app = list();
+	assert!(app.key("Tab"));
+	assert!(app.key("Tab"));
+	assert!(app.key("Tab"));
+	app.engine.frame();
+	// 3つ目の項目が見える位置までスクロールする。
+	assert_eq!(app.engine.semantics()[2].bounds.y, 50.0);
+	assert!(app.engine.semantics()[2].focused);
+	assert!(app.key("Enter"));
+	assert!(!app.key("a"));
+}
