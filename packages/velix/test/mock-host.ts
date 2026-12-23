@@ -1,0 +1,94 @@
+/** A stand-in for the engine: applies `__velix.commit` ops to an in-memory tree. */
+export type MockNode = {
+  id: number;
+  tag: string;
+  text: string;
+  props: Record<string, string>;
+  children: MockNode[];
+  parent: MockNode | null;
+};
+
+export type MockHost = {
+  root: MockNode | null;
+  batches: any[][][];
+  emit(id: number, type: string, payload?: unknown): void;
+  /** Compact text form of the tree on screen. */
+  dump(node?: MockNode | null): string;
+  find(predicate: (node: MockNode) => boolean): MockNode;
+};
+
+export function installMockHost(): MockHost {
+  const nodes = new Map<number, MockNode>();
+  const used = new Set<number>();
+  let handler: ((id: number, type: string, payload: unknown) => void) | null = null;
+  const host: MockHost = {
+    root: null,
+    batches: [],
+    emit(id: number, type: string, payload: unknown = {}) {
+      handler?.(id, type, payload);
+    },
+    dump(node = host.root) {
+      if (!node) return "";
+      if (node.tag === "#text") return JSON.stringify(node.text);
+      const props = Object.entries(node.props).map(([k, v]) => ` ${k}=${v}`).join("");
+      return `<${node.tag}${props}>${node.children.map((c) => host.dump(c)).join("")}</${node.tag}>`;
+    },
+    find(predicate) {
+      const walk = (n: MockNode): MockNode | undefined =>
+        predicate(n) ? n : n.children.map(walk).find(Boolean);
+      const found = host.root && walk(host.root);
+      if (!found) throw new Error("node not found");
+      return found;
+    },
+  };
+  const get = (id: number): MockNode => {
+    const node = nodes.get(id);
+    if (!node) throw new Error(`unknown node ${id}`);
+    return node;
+  };
+  const detach = (node: MockNode) => {
+    if (node.parent) node.parent.children.splice(node.parent.children.indexOf(node), 1);
+    node.parent = null;
+  };
+  const destroy = (node: MockNode) => {
+    node.children.forEach(destroy);
+    nodes.delete(node.id);
+  };
+  const create = (id: number, tag: string, text: string) => {
+    if (used.has(id) || id === 0) throw new Error(`id ${id} reused`);
+    used.add(id);
+    nodes.set(id, { id, tag, text, props: {}, children: [], parent: null });
+  };
+  (globalThis as any).__velix = {
+    commit(ops: any[][]) {
+      host.batches.push(ops);
+      for (const [op, a, b, c] of ops) {
+        if (op === "create") create(a, b, "");
+        else if (op === "text") create(a, "#text", b);
+        else if (op === "setText") get(a).text = b;
+        else if (op === "prop") {
+          if (c === null) delete get(a).props[b];
+          else get(a).props[b] = c;
+        } else if (op === "insert") {
+          const parent = get(a);
+          const child = get(b);
+          detach(child);
+          const at = c === null ? parent.children.length : parent.children.indexOf(get(c));
+          if (at < 0) throw new Error(`${c} is not a child of ${a}`);
+          parent.children.splice(at, 0, child);
+          child.parent = parent;
+        } else if (op === "remove") {
+          const node = get(a);
+          detach(node);
+          destroy(node);
+          if (host.root === node) host.root = null;
+        } else if (op === "root") host.root = get(a);
+        else throw new Error(`unknown op ${op}`);
+      }
+    },
+    onEvent(next: typeof handler) {
+      handler = next;
+    },
+  };
+  return host;
+}
