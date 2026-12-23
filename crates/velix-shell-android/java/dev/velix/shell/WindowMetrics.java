@@ -19,7 +19,7 @@ import android.view.accessibility.AccessibilityManager;
 
 /** ある時点のウィンドウの状態。 */
 final class WindowMetrics {
-	/** 並びは Native.create の metrics と同じ。 */
+	/** 並びは Native.create の metrics と同じ。折り目は FoldObserver が書き込む。 */
 	final float[] values;
 
 	final boolean dark;
@@ -38,7 +38,7 @@ final class WindowMetrics {
 						1);
 
 		reducedMotion = animation == 0;
-		values = new float[10];
+		values = new float[16];
 		values[0] = view.getWidth();
 		values[1] = view.getHeight();
 		values[2] = view.getResources().getDisplayMetrics().density;
