@@ -28,7 +28,8 @@ fn main() {
 "#;
 /// 型検査の代わりに番号を残し、常に成功を返す。入力が閉じても自分からは終わらない。
 const CHECKER: &str = r#"#!/bin/sh
-echo $$ > "$VELIX_TEST_PID.checker"
+echo $$ > "$VELIX_TEST_PID.checker.next"
+mv "$VELIX_TEST_PID.checker.next" "$VELIX_TEST_PID.checker"
 while read -r _; do
 	echo '[]'
 done
