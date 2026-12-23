@@ -1,7 +1,7 @@
 // 仕様書12章のレイアウト部品。View にクラスを付けて組み合わせるだけにする。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { jsx } from "velix/jsx-runtime";
-import type { Component, ElementProps, VNode } from "velix/jsx-runtime";
+import type { Child, Component, ElementProps, Key, Style, VNode } from "velix/jsx-runtime";
 
 type ViewProps = ElementProps["view"];
 
@@ -57,3 +57,54 @@ export const Divider: Component<ViewProps> = (props) =>
 
 /** 子を同じ場所に重ねる。大きさは中身から決まらないので、CSS か親で指定する。 */
 export const Stack: Component<ViewProps> = (props) => view("velix-stack", props);
+
+export type GridProps = ViewProps & {
+	/** 列の数か、`grid-template-columns` の値。数は同じ幅の列になる。 */
+	columns?: number | string;
+};
+
+/** 列の指定を `style` の前に足す。後に書いた `style` の指定が勝つ。 */
+function withColumns(columns: number | string, style: Style | undefined): Style {
+	const template = typeof columns === "number" ? `repeat(${columns}, minmax(0, 1fr))` : columns;
+
+	if (typeof style === "string") {
+		return `grid-template-columns: ${template}; ${style}`;
+	}
+
+	return { gridTemplateColumns: template, ...style };
+}
+
+/** 子を格子に並べる。 */
+export const Grid: Component<GridProps> = (props) => {
+	const { columns, style, ...rest } = props;
+
+	if (columns === undefined) {
+		return view("velix-grid", { ...rest, style });
+	}
+
+	if (typeof columns === "number" && !(Number.isInteger(columns) && columns > 0)) {
+		throw new Error("velix: Grid の columns には 1 以上の整数か文字列を指定してください");
+	}
+
+	return view("velix-grid", { ...rest, style: withColumns(columns, style) });
+};
+
+export type ListProps<T> = Omit<ElementProps["view"], "children"> & {
+	items: readonly T[];
+	/** 表示する1行分を作る。 */
+	renderItem: (item: T, index: number) => Child;
+	/** 行を見分ける値。省略すると位置で見分ける。 */
+	keyOf?: (item: T, index: number) => Key;
+};
+
+/** 項目を縦に並べる。すべての行を作るので、件数が多いときは `VirtualList` を使う。 */
+export function List<T>(props: ListProps<T>): VNode {
+	const { items, renderItem, keyOf, ...rest } = props;
+	const rows = items.map((item, index) => {
+		const key = keyOf ? keyOf(item, index) : index;
+
+		return jsx("view", { class: "velix-list-row", children: renderItem(item, index) }, key);
+	});
+
+	return view("velix-list", { ...rest, children: rows });
+}
