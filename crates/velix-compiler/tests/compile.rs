@@ -340,12 +340,13 @@ fn a_new_file_that_takes_over_an_import_is_picked_up() {
 	assert_eq!(u.removed, ["src/util/index.ts"]);
 }
 
-/// CSS の @import は拒否する。
+/// 他の規則より後の @import は、CSS として無効なので拒否する。
 #[test]
-fn css_import_rule_is_rejected() {
+fn late_css_import_is_rejected() {
 	let dir = project(&[
 		("main.ts", "import \"./a.css\";\n"),
-		("a.css", "@import \"b.css\";\n"),
+		("a.css", ".a {}\n@import \"b.css\";\n"),
+		("b.css", ".b {}\n"),
 	]);
 	let err = Compiler::new(dir.path(), "main.ts")
 		.build_all()
@@ -712,4 +713,72 @@ fn named_imports_from_json_are_rejected() {
 		.build_all()
 		.unwrap_err();
 	assert!(err.0[0].message.contains("default"), "{err}");
+}
+
+/// id の順に並んだスタイル。
+fn style_ids(u: &UpdateSet) -> Vec<&str> {
+	u.styles.iter().map(|s| s.id.as_str()).collect()
+}
+
+/// `@import` した CSS は import 元より先に並び、`@import` 文は送らない。
+#[test]
+fn css_imports_are_followed_and_removed() {
+	let dir = project(&[
+		("main.ts", "import \"./styles/app.css\";\n"),
+		(
+			"styles/app.css",
+			"@charset \"utf-8\";\n/* @import \"./no.css\"; */\n@import \"base.css\";\n@IMPORT url(./theme/a;b.css);\n.app { color: red; }\n",
+		),
+		(
+			"styles/base.css",
+			"@import url('./theme/a;b.css');\n.base {}\n",
+		),
+		(
+			"styles/theme/a;b.css",
+			"@import \"../app.css\";\n.theme {}\n",
+		),
+	]);
+	let mut compiler = Compiler::new(dir.path(), "main.ts");
+	let all = compiler.build_all().unwrap();
+	assert_eq!(
+		style_ids(&all),
+		["styles/theme/a;b.css", "styles/base.css", "styles/app.css"]
+	);
+	let app = &all.styles[2].css;
+	assert!(!app.to_lowercase().contains("@import url"), "{app}");
+	assert!(!app.contains("\"base.css\""), "{app}");
+	// 行番号は変わらない。
+	assert_eq!(app.lines().nth(4), Some(".app { color: red; }"), "{app}");
+
+	write(&dir, "styles/base.css", ".base { color: blue; }\n");
+	let changed = compiler.apply_changes(&["styles/base.css".into()]).unwrap();
+	assert_eq!(style_ids(&changed).len(), 3);
+}
+
+/// 使えない `@import` は、書いた場所を示して知らせる。
+#[test]
+fn unsupported_css_imports_are_reported() {
+	for (rule, word) in [
+		("@import \"./gone.css\";", "cannot find"),
+		("@import \"./b.css\" screen;", "conditions"),
+		("@import \"https://example.com/x.css\";", "local"),
+		("@import \"./A.module.css\";", "module"),
+		("@import \"./main.ts\";", "CSS"),
+	] {
+		let dir = project(&[
+			("main.ts", "import \"./a.css\";\n"),
+			("a.css", &format!("\n{rule}\n")),
+			("b.css", ".b {}\n"),
+			("A.module.css", ".c {}\n"),
+		]);
+		let err = Compiler::new(dir.path(), "main.ts")
+			.build_all()
+			.unwrap_err();
+		assert_eq!(
+			(err.0[0].file.as_str(), err.0[0].line),
+			("a.css", Some(2)),
+			"{err}"
+		);
+		assert!(err.0[0].message.contains(word), "{rule}: {err}");
+	}
 }

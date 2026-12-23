@@ -5,7 +5,7 @@ use lightningcss::stylesheet::{ParserOptions, StyleSheet};
 
 use crate::{Diagnostic, diagnostics};
 
-/// CSS の構文と未対応の規則を調べる。
+/// CSS の構文と未対応の規則を調べる。先頭の `@import` は取り除いてから渡す。
 pub(crate) fn check(id: &str, source: &str) -> Result<(), Diagnostic> {
 	let sheet = StyleSheet::parse(source, ParserOptions::default()).map_err(|error| {
 		let message = format!("invalid CSS: {}", error.kind);
@@ -23,8 +23,7 @@ pub(crate) fn check(id: &str, source: &str) -> Result<(), Diagnostic> {
 		if let CssRule::Import(import) = rule {
 			return Err(Diagnostic {
 				file: id.to_string(),
-				message: "@import is not supported yet; import the file from TypeScript"
-					.to_string(),
+				message: "@import must come before other rules".to_string(),
 				line: Some(import.loc.line + 1),
 				column: Some(import.loc.column),
 			});

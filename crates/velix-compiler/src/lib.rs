@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod css_import;
 mod css_modules;
 mod diagnostics;
 mod json;
@@ -163,7 +164,16 @@ impl Compiler {
 		}
 		if resolve::is_css(id) {
 			match self.style(id) {
-				Ok(sheet) => walk.style(id, sheet),
+				Ok(sheet) => {
+					// 参照先を先に並べて、import 元の指定が後に勝つようにする。
+					for import in &sheet.imports {
+						match css_import::target(&self.root, id, import) {
+							Ok(target) => self.visit(&target, walk),
+							Err(message) => walk.errors.push(sheet.error(id, import, message)),
+						}
+					}
+					walk.style(id, sheet);
+				}
 				Err(error) => walk.errors.push(error),
 			}
 			return;
@@ -216,18 +226,23 @@ impl Compiler {
 			return Ok(sheet.clone());
 		}
 		let source = read(&self.root, id)?;
-		style::check(id, &source)?;
-		let sheet = if css_modules::is_css_module(id) {
-			let (css, exports) = css_modules::scope(id, &source);
-			Sheet {
-				css,
-				exports: Some(exports),
-			}
+		let (css, imports) = css_import::extract(&source);
+		style::check(id, &css)?;
+		let (css, exports) = if css_modules::is_css_module(id) {
+			let (css, exports) = css_modules::scope(id, &css);
+			(css, Some(exports))
 		} else {
-			Sheet {
-				css: source,
-				exports: None,
-			}
+			(css, None)
+		};
+		let sheet = Sheet {
+			css,
+			exports,
+			source: if imports.is_empty() {
+				String::new()
+			} else {
+				source
+			},
+			imports,
 		};
 		self.styles.insert(id.to_string(), sheet.clone());
 		Ok(sheet)
@@ -240,6 +255,16 @@ struct Sheet {
 	css: String,
 	/// CSS Modules のときの、対応表を公開するコード。
 	exports: Option<String>,
+	imports: Vec<css_import::CssImport>,
+	/// `@import` の位置を診断で示すための元のソース。`@import` がなければ空。
+	source: String,
+}
+
+impl Sheet {
+	/// `@import` を書いた場所を指す診断。
+	fn error(&self, id: &str, import: &css_import::CssImport, message: String) -> Diagnostic {
+		diagnostics::at(id, &self.source, import.offset, message)
+	}
 }
 
 struct Walk {
