@@ -104,21 +104,34 @@ impl App {
 			.set_surface(Some(Box::new(FakeSurface { shown, broken })));
 	}
 
+	/// 指を1本動かす。`action` は MotionEvent の番号、位置は論理ピクセル。
+	fn touch(&mut self, action: i32, x: f32, y: f32) {
+		self.fingers(action, 0, &[(0, x, y)]);
+	}
+
+	/// 触れている指すべての番号と位置を渡す。`index` は、触れるか離した指の並び順。
+	fn fingers(&mut self, action: i32, index: usize, fingers: &[(i32, f32, f32)]) {
+		let pointers = fingers.iter().map(|&(id, x, y)| Pointer {
+			id,
+			tool: 1,
+			x: x * 2.0,
+			y: y * 2.0,
+		});
+
+		self.host.motion(&Motion {
+			action,
+			index,
+			density: 2.0,
+			size: (400.0, 800.0),
+			pointers: pointers.collect(),
+			..Motion::default()
+		});
+	}
+
 	/// 指で触れて離し、描いた後の依頼を返す。位置は論理ピクセル。
 	fn tap(&mut self, x: f32, y: f32) -> Output {
 		for action in [0, 1] {
-			self.host.motion(&Motion {
-				action,
-				density: 2.0,
-				size: (400.0, 800.0),
-				pointers: vec![Pointer {
-					id: 0,
-					tool: 1,
-					x: x * 2.0,
-					y: y * 2.0,
-				}],
-				..Motion::default()
-			});
+			self.touch(action, x, y);
 		}
 		self.host.draw();
 		self.host.take_output()
@@ -296,6 +309,79 @@ fn reopens_the_keyboard() {
 	let output = app.tap(20.0, 25.0);
 	assert_eq!(output.input, None);
 	assert!(output.show_keyboard);
+}
+
+/// スクロールのように指を動かしてから離しても、閉じたキーボードを出さない。
+#[test]
+fn keeps_the_keyboard_closed_after_a_drag() {
+	let mut app = App::new();
+	app.tap(20.0, 25.0);
+
+	// 元の位置に戻って離しても、触れただけとはみなさない。
+	for (action, y) in [(0, 25.0), (2, 45.0), (2, 25.0), (1, 25.0)] {
+		app.touch(action, 20.0, y);
+	}
+
+	let output = app.host.take_output();
+	assert_eq!(output.input, None);
+	assert!(!output.show_keyboard);
+	assert!(app.tap(20.0, 25.0).show_keyboard);
+}
+
+/// 1本目を動かしている間に2本目が触れて離れても、閉じたキーボードを出さない。
+#[test]
+fn keeps_the_keyboard_closed_while_another_finger_drags() {
+	let mut app = App::new();
+	app.tap(20.0, 25.0);
+
+	app.touch(0, 20.0, 25.0);
+	app.touch(2, 20.0, 45.0);
+	let both = [(0, 20.0, 45.0), (1, 30.0, 25.0)];
+	app.fingers(5, 1, &both);
+	app.fingers(6, 1, &both);
+
+	assert!(!app.host.take_output().show_keyboard);
+}
+
+/// 欄に触れた指より後に別の指が触れても、欄の指を離すとキーボードを出し直す。
+#[test]
+fn reopens_the_keyboard_while_another_finger_rests() {
+	let mut app = App::new();
+	app.tap(20.0, 25.0);
+
+	app.touch(0, 20.0, 25.0);
+	let both = [(0, 20.0, 25.0), (1, 30.0, 300.0)];
+	app.fingers(5, 1, &both);
+	app.fingers(6, 0, &both);
+
+	let output = app.host.take_output();
+	assert_eq!(output.input, None);
+	assert!(output.show_keyboard);
+}
+
+/// 支援技術が文字を設定するために編集を始めても、閉じたキーボードを出さない。
+#[test]
+fn keeps_the_keyboard_closed_when_accessibility_sets_text() {
+	let mut app = App::new();
+	app.tap(20.0, 25.0);
+
+	assert!(app.host.start_editing(2));
+	assert!(!app.host.take_output().show_keyboard);
+}
+
+/// 支援技術から編集中の欄を押しても、閉じたキーボードを出し直す。ボタンでは出さない。
+#[test]
+fn reopens_the_keyboard_for_accessibility() {
+	let mut app = App::new();
+	app.tap(20.0, 25.0);
+
+	assert!(app.host.activate(2));
+	let output = app.host.take_output();
+	assert_eq!(output.input, None);
+	assert!(output.show_keyboard);
+
+	assert!(app.host.activate(4));
+	assert!(!app.host.take_output().show_keyboard);
 }
 
 /// 物理キーボードの文字と編集の命令が、IME なしで働く。

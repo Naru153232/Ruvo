@@ -9,6 +9,7 @@
 		"./animation": "./src/animation.ts",
 		"./config": "./src/config.ts",
 		"./core": "./src/core.ts",
+		"./controls": "./src/controls.ts",
 		"./app": "./src/app.ts",
 		"./history": "./src/history.ts",
 		"./operation": "./src/operation.ts",

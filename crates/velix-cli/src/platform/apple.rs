@@ -47,6 +47,25 @@ pub(crate) fn sign(app: &Path) -> Result<()> {
 	Ok(())
 }
 
+/// アプリごとに変える Info.plist の値を並べる。
+///
+/// 利用目的の文は、許可の画面に OS が表示する。機能を使わないアプリには足さない。
+fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static str, String)> {
+	let mut values = vec![
+		("CFBundleIdentifier", data.identifier.to_owned()),
+		("CFBundleShortVersionString", data.version.to_owned()),
+		("CFBundleName", data.name.to_owned()),
+		("CFBundleDisplayName", data.name.to_owned()),
+	];
+	if data.camera && !macos {
+		values.push((
+			"NSCameraUsageDescription",
+			"ボタンを押したときに写真を一枚撮り、画面に表示します。".to_owned(),
+		));
+	}
+	values
+}
+
 /// 開発用アプリとは別の識別子を割り当て、リソース追加後に署名し直す。
 pub(super) fn package(
 	artifact: &Path,
@@ -63,14 +82,9 @@ pub(super) fn package(
 		(app.clone(), app.clone())
 	};
 	let plist = contents.join("Info.plist");
-	for (key, value) in [
-		("CFBundleIdentifier", data.identifier),
-		("CFBundleShortVersionString", data.version),
-		("CFBundleName", data.name),
-		("CFBundleDisplayName", data.name),
-	] {
+	for (key, value) in settings(data, macos) {
 		let result = Command::new("plutil")
-			.args(["-replace", key, "-string", value])
+			.args(["-replace", key, "-string", &value])
 			.arg(&plist)
 			.output()
 			.context("plutil を実行できません")?;
@@ -81,4 +95,33 @@ pub(super) fn package(
 	}
 	data.write(&resources)?;
 	sign(&app)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// カメラを使う iOS の配布版だけに、利用目的の文を足す。
+	#[test]
+	fn explains_only_the_used_permissions() {
+		let keys = |camera, macos| {
+			let app = crate::package::CompiledApp {
+				name: "旅の一枚",
+				version: "1.0.0",
+				identifier: "com.example.app",
+				js: String::new(),
+				notifications: false,
+				location: false,
+				camera,
+				resources: Vec::new(),
+			};
+			let values = settings(&app, macos);
+			assert!(values.iter().all(|(_, value)| !value.is_empty()));
+			values.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
+		};
+		let base = keys(false, false);
+		assert!(!base.iter().any(|key| key.ends_with("UsageDescription")));
+		assert_eq!(keys(true, true), base);
+		assert_eq!(keys(true, false).last(), Some(&"NSCameraUsageDescription"));
+	}
 }

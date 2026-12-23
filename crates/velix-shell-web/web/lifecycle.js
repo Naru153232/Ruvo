@@ -24,6 +24,7 @@ export function watchLifecycle(onChange) {
 			onChange(next);
 		}
 	};
+
 	document.addEventListener("visibilitychange", () => {
 		change(document.visibilityState === "visible");
 	});

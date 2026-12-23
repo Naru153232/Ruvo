@@ -14,6 +14,7 @@ mod history;
 mod hit;
 mod input;
 mod layout;
+mod lines;
 mod location;
 mod motion;
 mod notifications;

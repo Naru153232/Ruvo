@@ -4,10 +4,11 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSample } from "./mobile/build.ts";
+import { picture } from "./mobile/picture.ts";
 
 /** simctl の一覧のうち、端末の選択に使う項目。 */
 type Device = { udid: string; deviceTypeIdentifier?: string };
@@ -44,7 +45,7 @@ function configuration(reference: string | undefined): [string, string] {
 const cases: Record<string, string> = {
 	counter: "testCounter", input: "testTyping", touch: "testTouches",
 	navigation: "testNavigation", device: "testPalette", preferences: "testStorage",
-	notifications: "testNotifications", denied: "testDenial", camera: "testCameraFallback",
+	notifications: "testNotifications", denied: "testDenial", camera: "testCamera",
 };
 const selected = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(cases);
 
@@ -65,6 +66,13 @@ function verify(root: string, id: string, apps: string[]): void {
 
 	for (const app of apps) {
 		simulator("install", id, app);
+	}
+
+	if (names.includes("camera")) {
+		const file = join(root, "picture.png");
+
+		writeFileSync(file, picture(1280, 640));
+		simulator("addmedia", id, file);
 	}
 
 	const filters = names.map((name) => "-only-testing:VelixUI/VelixTests/" + cases[name]);

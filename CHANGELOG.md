@@ -7,6 +7,7 @@
 ### アプリを作る人向け
 
 - 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](docs/decisions/text-editing.md)を追加しました。各ホストのキーとメニューへの接続は未対応です。
+- 共通エンジンに[複数行の入力欄](docs/decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。SDK の部品と各ホストの改行キーへの接続は未対応です。
 - [Location.current()](docs/api/location.md) と[いまの座標](examples/location/src/App.tsx) を追加しました。Web と Android 同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
 - 文字列を指定した [`import()`](docs/compiler.md) で同梱モジュールを遅延評価できます。`velix inspect --json` の `lazyModules` に対象を表示します。
 - 標準の TypeScript、TSX、CSS と独自の JSX ランタイムで画面を記述できます。実行時の npm 依存はありません。
@@ -18,6 +19,8 @@
 - ネイティブ版とヘッドレスで `text-align` の中央揃え、末尾揃え、両端揃えが文字や選択位置に反映されない問題を修正しました。
 - 画面を隠したときにフォーカスを解除し、以前のボタンや入力欄にキー操作、長押しや変換中の文字が届く問題を修正しました。
 - レイアウト部品の `Row`、`Column`、`ScrollView`、`SafeAreaView`、`Container`、`Spacer`、`Divider` を追加しました。
+- 複数行の入力欄の `TextArea` を追加しました。
+- `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。
 - 要素に `center`、`gap`、`padding`、`size`、`weight` を直接指定できるようにしました。優先順位は [SDK の仕組み](docs/runtime-sdk.md) にあります。
 - 数値の状態を動かす `animate` と `spring` を追加しました。停止、再開、途中終了と動きの軽減に対応します。
 - [Velix Router](docs/api/router.md) を追加しました。履歴、タブ、全画面のモーダル、型付き引数、Web のリンクと履歴、戻る操作と復元に対応します。
@@ -29,11 +32,13 @@
 - [設定と端末情報](docs/api/storage.md) を追加しました。`Storage` で文字列を保存でき、`Platform`、`SystemTheme`、`Keyboard` から表示環境を取得できます。
 - [コピーと触覚](docs/api/device.md) に対応しました。押下ごとの回数制限があり、非対応・拒否・中止を区別できます。
 - [通知](docs/api/notifications.md) の許可確認、申請、即時投稿を追加しました。
-- [撮影とプレビュー](docs/api/camera.md) を追加しました。Android の撮影画面またはブラウザの画像選択から一枚を表示できます。
+- [撮影とプレビュー](docs/api/camera.md) を追加しました。Android と iOS の撮影画面、またはブラウザの画像選択から一枚を表示できます。iOS は現在シミュレーター版だけを作れるため、OS の写真選択を開きます。
 - [初期サンプル](docs/examples/README.md) としてあいさつ、カウンター、文字入力、動きの比較、読書ノート、画面の配色、和の色見本、星を結ぶ、お茶の時間、旅の一枚を用意しました。
+- 状態を変えたとき、その値を読んだコンポーネントだけを[再評価](docs/decisions/partial-update.md)するようにしました。描画中に状態ではない変数を読む部品は、ほかの状態の変更では更新されなくなります。
 
 ### 開発・検証向け
 
+- コンパイラの全変換で、スクリプトと CSS を import の探索より前に[まとめて変換](docs/compiler.md)します。複数のスレッドも使えますが、測定した 4 コアの環境ではスレッドの数による差はありませんでした。
 - コンパイラが変換結果を[ディスクに保存](docs/decisions/compiler-cache.md)できます。入力、エントリの指定、コンパイラが変わった結果や壊れた保存ファイルは使わずに変換し直します。
 - `velix inspect` に [固定・動的な JSX の内訳](docs/compiler.md) を追加しました。同じ表示を保つ末端の再利用とキー付きリストの照合を改善し、[両 JS エンジンでの測定](BENCHMARKS.md) を追加しました。
 

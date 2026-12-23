@@ -13,7 +13,7 @@ pub fn role_of(element: &ElementData) -> Option<Role> {
 	let native = match &*element.tag {
 		"button" => Some(Role::Button),
 		// 編集中の文字と結び付くので、ほかの部品に見せかけない。
-		"input" => return Some(Role::TextInput),
+		"input" | "textarea" => return Some(Role::TextInput),
 		"text" => Some(Role::Text),
 		"image" => Some(Role::Image),
 		_ => None,

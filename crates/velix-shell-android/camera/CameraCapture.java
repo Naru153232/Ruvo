@@ -49,9 +49,16 @@ final class CameraCapture implements VelixView.Camera {
 	/** JNI 内で同じホストを呼び返さないよう、次のイベントまで待つ。 */
 	@Override
 	public boolean start(long token) {
-		if (pending != 0 || opened != 0 || token <= 0) return false;
+		if (pending != 0 || opened != 0 || token <= 0) {
+			return false;
+		}
+
 		pending = token;
-		if (handler.post(() -> launch(token))) return true;
+
+		if (handler.post(() -> launch(token))) {
+			return true;
+		}
+
 		pending = 0;
 		return false;
 	}
@@ -59,19 +66,29 @@ final class CameraCapture implements VelixView.Camera {
 	/** 起動済みの撮影画面は利用者が閉じるまで再利用しない。 */
 	@Override
 	public void cancel(long token) {
-		if (pending == token) pending = 0;
+		if (pending == token) {
+			pending = 0;
+		}
 	}
 
 	/** 出力先、ファイルへの権限、追加データを付けず、システムの画面からの応答を待つ。 */
 	private void launch(long token) {
-		if (pending != token || view.hostId() == 0) return;
+		if (pending != token || view.hostId() == 0) {
+			return;
+		}
+
 		if (!view.isAttachedToWindow() || !view.hasWindowFocus() || activity.isFinishing()) {
 			finish(token, DENIED, 0, 0, null);
 			return;
 		}
-		if (nextCode > 0x7fff) nextCode = 0x6000;
+
+		if (nextCode > 0x7fff) {
+			nextCode = 0x6000;
+		}
+
 		opened = nextCode++;
 		int error;
+
 		try {
 			activity.startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE), opened);
 			return;
@@ -82,6 +99,7 @@ final class CameraCapture implements VelixView.Camera {
 		} catch (RuntimeException failure) {
 			error = FAILED;
 		}
+
 		opened = 0;
 		finish(token, error, 0, 0, null);
 	}
@@ -89,36 +107,55 @@ final class CameraCapture implements VelixView.Camera {
 	/** 読み出すのは Bitmap 一つだけ。返答に含まれる URI やファイルを開かない。 */
 	@SuppressWarnings("deprecation")
 	private static Bitmap thumbnail(Intent data) {
-		if (data == null) return null;
-		if (Build.VERSION.SDK_INT >= 33) return data.getParcelableExtra("data", Bitmap.class);
+		if (data == null) {
+			return null;
+		}
+
+		if (Build.VERSION.SDK_INT >= 33) {
+			return data.getParcelableExtra("data", Bitmap.class);
+		}
+
 		Object value = data.getParcelableExtra("data");
+
 		return value instanceof Bitmap ? (Bitmap) value : null;
 	}
 
 	/** 応答が別の依頼に移らないように番号を消費し、中止後なら中身を開かずに破棄する。 */
 	@Override
 	public boolean receive(int request, int result, Intent data) {
-		if (opened == 0 || request != opened) return false;
+		if (opened == 0 || request != opened) {
+			return false;
+		}
+
 		opened = 0;
 		long token = pending;
-		if (token == 0 || view.hostId() == 0) return true;
+
+		if (token == 0 || view.hostId() == 0) {
+			return true;
+		}
+
 		if (result != Activity.RESULT_OK) {
 			finish(token, result == Activity.RESULT_CANCELED ? CANCELLED : FAILED, 0, 0, null);
 			return true;
 		}
+
 		int code = CORRUPT;
 		int width = 0;
 		int height = 0;
 		byte[] bytes = null;
+
 		try {
 			Bitmap image = thumbnail(data);
+
 			if (image != null && !image.isRecycled()) {
 				int w = image.getWidth();
 				int h = image.getHeight();
+
 				if (w > 4096 || h > 4096 || (long) w * h > 4_194_304) {
 					code = TOO_LARGE;
 				} else if (w > 0 && h > 0) {
 					double scale = Math.min(1.0, (double) MAX_SIDE / Math.max(w, h));
+
 					width = Math.max(1, (int) Math.round(w * scale));
 					height = Math.max(1, (int) Math.round(h * scale));
 					bytes = pixels(image, width, height);
@@ -128,6 +165,7 @@ final class CameraCapture implements VelixView.Camera {
 		} catch (RuntimeException invalid) {
 			code = CORRUPT;
 		}
+
 		finish(token, code, width, height, bytes);
 		return true;
 	}
@@ -136,27 +174,44 @@ final class CameraCapture implements VelixView.Camera {
 	private static byte[] pixels(Bitmap input, int width, int height) {
 		Bitmap target = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
 		Bitmap software = null;
+
 		try {
 			if (input.getConfig() == Bitmap.Config.HARDWARE) {
 				software = input.copy(Bitmap.Config.ARGB_8888, false);
-				if (software == null) throw new IllegalArgumentException();
+
+				if (software == null) {
+					throw new IllegalArgumentException();
+				}
+
 				input = software;
 			}
+
 			new Canvas(target).drawBitmap(input, null, new Rect(0, 0, width, height),
 					new Paint(Paint.FILTER_BITMAP_FLAG));
-			if (target.getRowBytes() != width * 4) throw new IllegalArgumentException();
+
+			if (target.getRowBytes() != width * 4) {
+				throw new IllegalArgumentException();
+			}
+
 			byte[] bytes = new byte[width * height * 4];
+
 			target.copyPixelsToBuffer(ByteBuffer.wrap(bytes));
 			return bytes;
 		} finally {
 			target.recycle();
-			if (software != null) software.recycle();
+
+			if (software != null) {
+				software.recycle();
+			}
 		}
 	}
 
 	/** 完了後にスクリプトから新しい撮影が始まっても前の結果は再利用しない。 */
 	private void finish(long token, int code, int width, int height, byte[] bytes) {
-		if (pending != token || view.hostId() == 0) return;
+		if (pending != token || view.hostId() == 0) {
+			return;
+		}
+
 		pending = 0;
 		Native.captureResult(view.hostId(), token, code, width, height, bytes);
 		view.flush();

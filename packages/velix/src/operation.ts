@@ -122,6 +122,19 @@ export function task<T>(start: Start<T>): DeviceTask<T> {
 	return Object.assign(promise, { cancel });
 }
 
+/** 完了時に加えて中止した時点でも後始末を行い、同じ押下での次の要求を待たせない。 */
+export function whenSettled<T>(request: DeviceTask<T>, release: () => void): DeviceTask<T> {
+	const stop = request.cancel;
+
+	/** 中止を先に確定し、Promise の通知を待たずに受付枠を空ける。 */
+	function cancel(): void {
+		stop();
+		release();
+	}
+	void request.then(release, release);
+	return Object.assign(request, { cancel });
+}
+
 /** TextEncoder がないホストでも、孤立したサロゲートを拒否して UTF-8 の大きさを求める。 */
 export function byteLength(text: string, limit: number): number {
 	if (text.length > limit) {

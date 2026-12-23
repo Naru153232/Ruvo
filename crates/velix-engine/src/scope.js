@@ -26,13 +26,26 @@ function moduleScopes(guard) {
 
 		/** 1 回限りの予約は呼び出す前に外し、同じ処理からの再予約を妨げない。 */
 		function schedule(collection, request, repeat, callback, args) {
-			if (stopped) return 0;
-			if (typeof callback !== "function") throw new TypeError("タイマーには関数が必要です");
+			if (stopped) {
+				return 0;
+			}
+
+			if (typeof callback !== "function") {
+				throw new TypeError("タイマーには関数が必要です");
+			}
+
 			const id = request.call(global, (...values) => {
-				if (stopped || !collection.has(id)) return;
-				if (!repeat) collection.delete(id);
+				if (stopped || !collection.has(id)) {
+					return;
+				}
+
+				if (!repeat) {
+					collection.delete(id);
+				}
+
 				callback(...values);
 			}, ...args);
+
 			collection.add(id);
 			return id;
 		}
@@ -60,7 +73,9 @@ function moduleScopes(guard) {
 		/** 入れ子の import から戻ったら呼び出し元に所有権を戻す。 */
 		function run(...args) {
 			const parent = current;
+
 			current = { cleanups, keys };
+
 			try {
 				return evaluate(...args);
 			} catch (error) {
@@ -74,11 +89,24 @@ function moduleScopes(guard) {
 
 		/** 一つの後処理が失敗しても残りの解除を続ける。 */
 		function dispose() {
-			if (stopped) return;
+			if (stopped) {
+				return;
+			}
+
 			stopped = true;
-			for (const id of timers) global.clearTimeout(id);
-			for (const id of frames) global.cancelAnimationFrame(id);
-			for (const cleanup of cleanups) guard(cleanup);
+
+			for (const id of timers) {
+				global.clearTimeout(id);
+			}
+
+			for (const id of frames) {
+				global.cancelAnimationFrame(id);
+			}
+
+			for (const cleanup of cleanups) {
+				guard(cleanup);
+			}
+
 			timers.clear();
 			frames.clear();
 			cleanups.clear();

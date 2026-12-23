@@ -38,6 +38,8 @@ pub struct Input {
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
 	pub reveal_focus: bool,
+	/// 次の配置の後に、キャレットが見えるまで複数行の欄をスクロールするか。
+	pub reveal_caret: bool,
 	pub caret: Caret,
 }
 
@@ -131,9 +133,10 @@ pub(crate) fn is_disabled(tree: &Tree, id: NodeId) -> bool {
 	tree.path(id).any(|id| tree.nodes[&id].is_disabled())
 }
 
-/// 入力の途中で対象を削除したり、親ごと隠したり、無効にした場合を除く。
+/// 入力の途中で対象を削除したり、親ごと隠したり、無効にしたり、根を替えた場合を除く。
 fn input_available(tree: &Tree, id: NodeId) -> bool {
-	tree.get(id).is_some_and(|node| !node.style.text.hidden)
+	tree.is_shown(id)
+		&& tree.get(id).is_some_and(|node| !node.style.text.hidden)
 		&& tree.path(id).all(|ancestor| {
 			let node = &tree.nodes[&ancestor];
 			!node.is_disabled() && node.style.layout.display != Display::None
@@ -160,9 +163,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// OS の戻る操作を始められる画面を返す。非表示、無効、切り離された画面は対象外。
 	pub fn back_target(&self) -> Option<NodeId> {
 		let id = self.tree.back_target?;
-		let root = self.tree.root?;
-		(input_available(&self.tree, id) && self.tree.path(id).any(|node| node == root))
-			.then_some(id)
+
+		input_available(&self.tree, id).then_some(id)
 	}
 
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
@@ -221,7 +223,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// マウスで入力欄を押したときに、キャレットを置くか単語を選ぶ。
 	fn press_text(&mut self, pointer: u64, target: NodeId, point: Point, now: Time) {
-		if self.tree.interaction.focus != Some(target) || self.tree.nodes[&target].tag() != "input"
+		if self.tree.interaction.focus != Some(target) || !self.tree.nodes[&target].is_text_field()
 		{
 			return;
 		}
@@ -339,9 +341,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				if !input_available(&self.tree, target) {
 					return true;
 				}
-				let is_input = |node: &Node| node.tag() == "input";
 				// フォーカスの通知の中で、アプリが消していることがある。
-				if focus == Some(target) && self.tree.get(target).is_some_and(is_input) {
+				if focus == Some(target) && self.tree.get(target).is_some_and(Node::is_text_field) {
 					self.place_caret(target, point, false);
 				}
 			}
@@ -577,7 +578,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 1つの要素だけを、範囲の中でスクロールする。
-	fn scroll_node(&mut self, id: NodeId, by: Point) {
+	pub(crate) fn scroll_node(&mut self, id: NodeId, by: Point) {
 		let range = scroll_range(&self.tree, id, &self.viewport);
 		let old = self.tree.nodes[&id].layout.scroll;
 		let new = Point {

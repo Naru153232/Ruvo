@@ -37,15 +37,19 @@ export class Connection {
 	/** まだつながっていなければ接続する。待機中の再接続は取り消してすぐに試す。 */
 	connect() {
 		clearTimeout(this.timer);
+
 		if (this.socket) {
 			return;
 		}
+
 		const socket = new WebSocket(this.url);
+
 		this.socket = socket;
 		socket.onopen = () => this.handlers.onOpen();
 		// メッセージが届くまでは成功とみなさない。トークン違いは接続直後に切られるため。
 		socket.onmessage = (event) => {
 			this.failures = 0;
+
 			if (typeof event.data === "string") {
 				this.handlers.onMessage(event.data);
 			}
@@ -59,6 +63,7 @@ export class Connection {
 		this.failures += 1;
 		this.handlers.onClose(this.failures);
 		const delay = Math.min(FIRST_DELAY_MS * 2 ** (this.failures - 1), MAX_DELAY_MS);
+
 		this.timer = setTimeout(() => this.connect(), delay);
 	}
 

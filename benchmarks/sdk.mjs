@@ -76,3 +76,41 @@ for (const count of [1000, 10000]) {
 		assert.equal(commands, 1);
 	});
 }
+
+/** 行ごとに独立した状態を読む部品を並べ、一行の変更と親からの再評価を分けて測る。 */
+function componentRows(count) {
+	const rows = Array.from({ length: count }, (_, index) => state(index));
+	const title = state(0);
+	let evaluations = 0;
+
+	/** 自分の行の状態だけを読む。 */
+	function Row({ index }) {
+		evaluations++;
+		return jsx(Text, { className: "label", children: rows[index].value });
+	}
+
+	/** 見出しの状態と、すべての行を並べる。 */
+	function App() {
+		evaluations++;
+		return jsx(View, { children: [
+			jsx(Text, { children: title.value }),
+			rows.map((_, index) => jsx(Row, { index }, index)),
+		] });
+	}
+
+	render(jsx(App, {}));
+
+	for (const [name, target] of [["row", rows[count >> 1]], ["parent", title]]) {
+		measure(`component-${name}-${count}`, (i) => {
+			evaluations = 0;
+			target.value = -1 - i;
+			assert.equal(commands, 1);
+		});
+
+		console.log(JSON.stringify({ name: `component-${name}-${count}`, evaluations }));
+	}
+}
+
+for (const count of [1000, 10000]) {
+	componentRows(count);
+}
