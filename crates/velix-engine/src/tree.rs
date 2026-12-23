@@ -103,6 +103,8 @@ pub struct Tree {
 	pub needs_layout: bool,
 	/// CSSで読めなかった `style` 属性の説明。
 	pub warnings: Vec<String>,
+	/// 深すぎる要素があることを、すでに知らせたか。
+	warned_too_deep: bool,
 	/// 使わなくなった画像。
 	pub released_images: Vec<ImageId>,
 	/// 兄弟の増減で他の要素のスタイルが変わりうるか。
@@ -407,6 +409,16 @@ impl Tree {
 			if self.depends_on_siblings {
 				self.restyle.push(parent);
 			}
+		}
+	}
+
+	/// 深すぎて表示しない要素があることを、一度だけ知らせる。
+	pub fn warn_too_deep(&mut self, limit: usize) {
+		if !self.warned_too_deep {
+			self.warned_too_deep = true;
+			self.warnings.push(format!(
+				"要素の重なりが {limit} 段を超えたため、それより内側を表示しません"
+			));
 		}
 	}
 

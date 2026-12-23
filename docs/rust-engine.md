@@ -15,7 +15,7 @@
 
 1. [script.rs](../crates/velix-engine/src/script.rs) は JS の呼び出し結果を受け取り、操作、ログ、エラーを分けます。[tree.rs](../crates/velix-engine/src/tree.rs) が要素、親子関係とテキストを保持します。
 2. [CSS](../crates/velix-engine/src/css) がプロパティを計算します。[restyle.rs](../crates/velix-engine/src/restyle.rs) は再計算の必要な要素を扱い、[motion.rs](../crates/velix-engine/src/motion.rs) が時刻から表示する値を決めます。
-3. [レイアウト](../crates/velix-engine/src/layout.rs) は制約と文字の計測結果から領域を決めます。[描画](../crates/velix-engine/src/paint.rs) は背景、境界、影、文字、画像、クリップと変形の命令を作ります。
+3. [レイアウト](../crates/velix-engine/src/layout.rs) は制約と文字の計測結果から領域を決めます。[描画](../crates/velix-engine/src/paint.rs) は背景、境界、影、文字、画像、クリップと変形の命令を作ります。 子を再帰でたどるため、根から 256 段を超える要素は[スタイルの計算](../crates/velix-engine/src/restyle.rs)で非表示にします。
 4. [当たり判定](../crates/velix-engine/src/hit.rs) と [入力](../crates/velix-engine/src/input.rs) が操作先を決めます。[同時に押した指](../crates/velix-engine/tests/multitouch.rs) ごとに座標と押下先を記録し、どれかが押している要素と祖先に `:active` を適用します。テキストの選択と変換には [編集処理](../crates/velix-engine/src/edit.rs) を使います。
 5. [支援技術向けの一覧](../crates/velix-engine/src/semantics.rs) はラベル、役割、表示領域と状態を返します。非表示や `aria-hidden` の要素は除外し、パスワード入力の値は公開しません。 `role` と `aria-*` の扱いは「[支援技術に伝える役割と状態](#支援技術に伝える役割と状態)」に示します。
 
