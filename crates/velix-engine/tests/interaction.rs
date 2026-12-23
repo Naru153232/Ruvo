@@ -393,3 +393,17 @@ fn passwords_have_no_history() {
 	app.engine.edit(EditCommand::Undo);
 	assert_eq!(app.engine.text_input_state(), state("secre", 5..5));
 }
+
+/// 1行の欄では改行の命令を使わずに返し、文字が変わらない入力の後のアプリの変更で履歴を忘れることを確認する。
+#[test]
+fn single_line_inputs_ignore_newlines() {
+	let mut app = input("");
+	app.engine.replace_text(None, "a");
+	assert!(!app.engine.edit(EditCommand::InsertNewline));
+	assert_eq!(app.engine.text_input_state(), state("a", 1..1));
+
+	app.engine.replace_text(Some(0..1), "a");
+	let clear = "globalThis.__velix.commit([['prop',2,'value','']]);";
+	app.update(vec![common::module("src/App.tsx", clear)], "");
+	assert!(!app.engine.can_undo());
+}

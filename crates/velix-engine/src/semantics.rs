@@ -87,7 +87,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			let role = match &*element.tag {
 				"button" => Role::Button,
-				"input" => Role::TextInput,
+				"input" | "textarea" => Role::TextInput,
 				"text" => Role::Text,
 				"image" => Role::Image,
 				_ => {

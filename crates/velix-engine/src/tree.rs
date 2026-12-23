@@ -43,7 +43,7 @@ pub struct ElementData {
 	pub classes: Vec<Rc<str>>,
 	pub props: HashMap<String, Value>,
 	pub inline: Rc<[Declaration]>,
-	/// `input` の編集状態。
+	/// `input` と `textarea` の編集状態。
 	pub editor: Option<Box<Editor>>,
 	pub image: Option<ImageState>,
 }
@@ -147,6 +147,12 @@ impl Node {
 		self.element().map_or("", |element| &element.tag)
 	}
 
+	/// 文字を編集できる要素かを返す。
+	pub fn is_text_field(&self) -> bool {
+		self.element()
+			.is_some_and(|element| element.editor.is_some())
+	}
+
 	/// 操作できない指定があるかを返す。
 	pub fn is_disabled(&self) -> bool {
 		self.element()
@@ -189,7 +195,12 @@ impl Tree {
 
 	/// 要素を作る。
 	pub fn create(&mut self, id: NodeId, tag: &str) {
-		let editor = (tag == "input").then(Box::default);
+		let editor = match tag {
+			"input" => Some(Box::default()),
+			"textarea" => Some(Box::new(Editor::multiline())),
+			_ => None,
+		};
+
 		self.add(
 			id,
 			Content::Element(ElementData {
@@ -230,6 +241,8 @@ impl Tree {
 			return;
 		};
 		let text = value.as_str().unwrap_or_default();
+		let is_multiline = (element.editor.as_ref()).is_some_and(|editor| editor.is_multiline());
+
 		match name {
 			"class" => element.classes = text.split_whitespace().map(Rc::from).collect(),
 			"velixBack" => {
@@ -260,7 +273,9 @@ impl Tree {
 			false => element.props.insert(name.to_owned(), value.clone()),
 		};
 		self.mark_restyle(id);
-		if name == "src" {
+
+		// 複数行の欄では、文字と行数で中身の高さが変わる。
+		if name == "src" || is_multiline && matches!(name, "value" | "rows") {
 			self.mark_layout(id);
 		}
 	}

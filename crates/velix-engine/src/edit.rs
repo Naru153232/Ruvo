@@ -5,12 +5,12 @@
 use std::ops::Range;
 
 use unicode_segmentation::UnicodeSegmentation;
-use velix_platform::{Paragraph, Span, TextAlign};
+use velix_platform::{Paragraph, Span, TextAlign, TextPosition};
 
 use crate::css::style::Style;
 use crate::history::History;
 
-/// 1行の入力欄。
+/// 1つの入力欄。
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Editor {
 	text: String,
@@ -19,6 +19,12 @@ pub struct Editor {
 	caret: usize,
 	composing: Option<Range<usize>>,
 	history: History,
+	/// 改行と折り返しのある欄か。
+	multiline: bool,
+	/// 折り返す幅。配置のときに決まる。
+	pub width: f32,
+	/// 折り返した行の中での、キャレットの置き方。
+	place: Place,
 	/// はみ出した文字を左へずらした長さ。
 	pub scroll: f32,
 }
@@ -50,6 +56,8 @@ pub enum EditCommand {
 	Paste,
 	Undo,
 	Redo,
+	/// 改行を入れる。1行の欄では何もしない。
+	InsertNewline,
 }
 
 /// キャレットの行き先。
@@ -59,24 +67,84 @@ pub enum Motion {
 	Right,
 	WordLeft,
 	WordRight,
+	/// 行の先頭。1行の欄では文字の先頭と同じ。
 	Start,
+	/// 行の末尾。1行の欄では文字の末尾と同じ。
 	End,
+	/// 上の行。上の行がなければ文字の先頭。
+	Up,
+	/// 下の行。下の行がなければ文字の末尾。
+	Down,
+	/// 文字全体の先頭。
+	TextStart,
+	/// 文字全体の末尾。
+	TextEnd,
 }
 
-/// 1行の段落を作る。
-pub fn paragraph(text: &str, style: &Style) -> Paragraph {
+/// 文字の位置だけでは決まらない、キャレットの置き方。文字か位置が変わると初めに戻る。
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+struct Place {
+	/// 折り返しの位置で、前の行の末尾に置くか。
+	line_end: bool,
+	/// 上下に続けて動くときに保つ、横の位置。
+	column: Option<f32>,
+}
+
+/// 1つの書式の段落を作る。
+pub fn paragraph(text: &str, style: &Style, wrap: bool) -> Paragraph {
 	Paragraph {
 		spans: vec![Span {
 			text: text.to_owned(),
 			style: style.text.font.clone(),
 		}],
 		align: TextAlign::Start,
-		wrap: false,
+		wrap,
 		ellipsis: false,
 	}
 }
 
 impl Editor {
+	/// 改行と折り返しのある欄を作る。
+	pub fn multiline() -> Self {
+		Self {
+			multiline: true,
+			..Self::default()
+		}
+	}
+
+	/// 改行と折り返しのある欄かを返す。
+	pub fn is_multiline(&self) -> bool {
+		self.multiline
+	}
+
+	/// 配置に使う段落と、折り返す幅を返す。`shown` は画面に出す文字。
+	pub fn paragraph(&self, shown: &str, style: &Style) -> (Paragraph, Option<f32>) {
+		let width = self.multiline.then_some(self.width);
+
+		(paragraph(shown, style, self.multiline), width)
+	}
+
+	/// 折り返しの位置で、キャレットを前の行の末尾に置くかを返す。
+	pub fn at_line_end(&self) -> bool {
+		self.place.line_end
+	}
+
+	/// 上下に続けて動いているときの、横の位置を返す。
+	pub fn column(&self) -> Option<f32> {
+		self.place.column
+	}
+
+	/// 配置から求めた位置へキャレットを動かす。`column` は、上下に動くときに保つ横の位置。
+	pub fn move_to(&mut self, position: TextPosition, extend: bool, column: Option<f32>) {
+		let caret = position.offset;
+		self.select(if extend { self.anchor } else { caret }, caret);
+
+		self.place = Place {
+			line_end: position.line_end,
+			column,
+		};
+	}
+
 	/// 文字を返す。
 	pub fn text(&self) -> &str {
 		&self.text
@@ -108,6 +176,7 @@ impl Editor {
 		let caret = if at_end { text.len() } else { self.caret };
 		self.caret = self.boundary(caret);
 		self.anchor = self.caret;
+		self.place = Place::default();
 		self.history
 			.replaced_by_app(&old, text, (self.anchor, self.caret));
 	}
@@ -147,6 +216,7 @@ impl Editor {
 
 		if new != (self.anchor, self.caret) {
 			(self.anchor, self.caret) = new;
+			self.place = Place::default();
 
 			// 変換中は、変換が終わるまでを1つの単位にする。
 			if self.composing.is_none() {
@@ -175,14 +245,18 @@ impl Editor {
 			.or(self.composing.take())
 			.unwrap_or_else(|| self.selection());
 		let range = self.boundary(range.start)..self.boundary(range.end.max(range.start));
-		// 1行の欄なので改行は入れない。
-		let text = text.replace(['\n', '\r'], " ");
+		let text = match self.multiline {
+			true => text.replace("\r\n", "\n").replace('\r', "\n"),
+			// 1行の欄には改行を入れない。
+			false => text.replace(['\n', '\r'], " "),
+		};
 
 		let before = (self.anchor, self.caret);
 		self.history
 			.record(&self.text, range.clone(), &text, before, composing);
 		self.text.replace_range(range.clone(), &text);
 		self.composing = None;
+		self.place = Place::default();
 		self.caret = range.start + text.len();
 		self.anchor = self.caret;
 	}
@@ -225,6 +299,10 @@ impl Editor {
 				self.select(if extend { self.anchor } else { caret }, caret);
 				return false;
 			}
+			EditCommand::InsertNewline if self.multiline => {
+				self.replace(None, "\n");
+				return true;
+			}
 			EditCommand::SelectAll => {
 				self.select(0, self.text.len());
 				return false;
@@ -238,6 +316,7 @@ impl Editor {
 
 				if let Some(selection) = selection {
 					(self.anchor, self.caret) = selection;
+					self.place = Place::default();
 				}
 
 				return selection.is_some();
@@ -258,7 +337,7 @@ impl Editor {
 		true
 	}
 
-	/// 移動した先の位置を返す。見た目の1文字ずつ動く。
+	/// 配置を使わずに、移動した先の位置を返す。複数行の欄の行ごとの移動は [`crate::lines`] が扱う。
 	fn target(&self, motion: Motion) -> usize {
 		let (before, after) = self.text.split_at(self.caret);
 		let len = self.text.len();
@@ -280,8 +359,8 @@ impl Editor {
 				let word = after.split_word_bound_indices().find(is_word);
 				word.map_or(len, |(index, word)| self.caret + index + word.len())
 			}
-			Motion::Start => 0,
-			Motion::End => len,
+			Motion::Start | Motion::Up | Motion::TextStart => 0,
+			Motion::End | Motion::Down | Motion::TextEnd => len,
 		}
 	}
 

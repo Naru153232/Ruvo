@@ -5,6 +5,7 @@ use std::ops::Range;
 use parley::{Affinity, BoundingBox, Cursor, GlyphRun, Layout, PositionedLayoutItem, Selection};
 use velix_platform::{
 	Brush, Color, Command, FontData, Glyph, GlyphRun as Glyphs, Point, Rect, Size, TextLayout,
+	TextPosition,
 };
 
 /// 配置の結果。
@@ -123,6 +124,27 @@ impl TextLayout for ParleyLayout {
 		match self.length {
 			0 => index,
 			length => index.min(length),
+		}
+	}
+
+	/// 折り返した位置では、指定した側の行にあるキャレットの矩形を返す。
+	fn caret_at(&self, position: TextPosition) -> Rect {
+		let affinity = match position.line_end {
+			true => Affinity::Upstream,
+			false => Affinity::Downstream,
+		};
+		let cursor = Cursor::from_byte_index(&self.layout, position.offset, affinity);
+
+		rect(cursor.geometry(&self.layout, 0.0))
+	}
+
+	/// 点に近い境界を、どちらの行かも含めて返す。
+	fn position_at(&self, point: Point) -> TextPosition {
+		let cursor = Cursor::from_point(&self.layout, point.x, point.y);
+
+		TextPosition {
+			offset: self.offset_at(point),
+			line_end: cursor.affinity() == Affinity::Upstream,
 		}
 	}
 

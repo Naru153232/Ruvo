@@ -146,3 +146,47 @@ fn overflowing_text_is_truncated() {
 fn invalid_fonts_are_rejected() {
 	assert!(ParleyText::new().register_font(vec![1, 2, 3]).is_err());
 }
+
+/// 折り返した行の末尾と次の行の先頭を区別し、改行の前後と最後の空の行も指せることを確認する。
+#[test]
+fn positions_know_their_line() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+	let width = text.layout(&paragraph("日本語"), None).size().width;
+	let layout = text.layout(&paragraph("日本語日本語\nab\n"), Some(width + 1.0));
+	assert_eq!(layout.size().height, 80.0);
+
+	let at = |x, row: f32| {
+		layout.position_at(Point {
+			x,
+			y: row * 20.0 + 10.0,
+		})
+	};
+	let end = at(1000.0, 0.0);
+	assert_eq!((end.offset, end.line_end), (9, true));
+	assert_eq!(layout.caret_at(end).y, 0.0);
+	assert!(layout.caret_at(end).x > width - 1.0);
+
+	let start = at(-1000.0, 1.0);
+	assert_eq!((start.offset, start.line_end), (9, false));
+	assert_eq!(
+		(layout.caret_at(start).x, layout.caret_at(start).y),
+		(0.0, 20.0)
+	);
+
+	for (x, row, offset) in [
+		(1000.0, 1.0, 18),
+		(-1000.0, 2.0, 19),
+		(1000.0, 2.0, 21),
+		(1000.0, 3.0, 22),
+		(-1000.0, 3.0, 22),
+	] {
+		let position = at(x, row);
+		assert_eq!(position.offset, offset, "{x} {row}");
+		assert_eq!(layout.caret_at(position).y, row * 20.0, "{x} {row}");
+	}
+
+	// 改行だけの行も、選択の範囲として見える。
+	assert_eq!(layout.selection(0..22).len(), 3);
+}

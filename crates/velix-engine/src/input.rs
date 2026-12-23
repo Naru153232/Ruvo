@@ -37,6 +37,8 @@ pub struct Input {
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
 	pub reveal_focus: bool,
+	/// 次の配置の後に、キャレットが見えるまで複数行の欄をスクロールするか。
+	pub reveal_caret: bool,
 	pub caret: Caret,
 }
 
@@ -122,7 +124,7 @@ fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
 /// フォーカスを受け取れる要素かを返す。
 fn is_focusable(tree: &Tree, id: NodeId) -> bool {
 	let node = &tree.nodes[&id];
-	matches!(node.tag(), "input" | "button") && !node.is_disabled()
+	(node.is_text_field() || node.tag() == "button") && !node.is_disabled()
 }
 
 /// 使えない指定のある要素か、その中かを返す。
@@ -220,7 +222,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// マウスで入力欄を押したときに、キャレットを置くか単語を選ぶ。
 	fn press_text(&mut self, pointer: u64, target: NodeId, point: Point, now: Time) {
-		if self.tree.interaction.focus != Some(target) || self.tree.nodes[&target].tag() != "input"
+		if self.tree.interaction.focus != Some(target) || !self.tree.nodes[&target].is_text_field()
 		{
 			return;
 		}
@@ -338,9 +340,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				if !input_available(&self.tree, target) {
 					return true;
 				}
-				let is_input = |node: &Node| node.tag() == "input";
 				// フォーカスの通知の中で、アプリが消していることがある。
-				if focus == Some(target) && self.tree.get(target).is_some_and(is_input) {
+				if focus == Some(target) && self.tree.get(target).is_some_and(Node::is_text_field) {
 					self.place_caret(target, point, false);
 				}
 			}
@@ -576,7 +577,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 1つの要素だけを、範囲の中でスクロールする。
-	fn scroll_node(&mut self, id: NodeId, by: Point) {
+	pub(crate) fn scroll_node(&mut self, id: NodeId, by: Point) {
 		let range = scroll_range(&self.tree, id, &self.viewport);
 		let old = self.tree.nodes[&id].layout.scroll;
 		let new = Point {
