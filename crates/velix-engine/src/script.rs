@@ -10,7 +10,10 @@ use velix_protocol::Module;
 use crate::sourcemap::original_position;
 
 /// モジュールの1行目の前に付ける文字列。行番号がずれないように改行を入れない。
-const PREFIX: &str = "(function(__import,__export,__exportStar,__importAsync){\"use strict\";";
+const PREFIX: &str = concat!(
+	"(({setTimeout,setInterval,clearTimeout,clearInterval,requestAnimationFrame,cancelAnimationFrame})=>",
+	"function(__import,__export,__exportStar,__importAsync){\"use strict\";"
+);
 
 /// JSがためた結果。
 #[derive(Debug, Default, Deserialize)]
@@ -47,6 +50,7 @@ pub fn start(js: &mut impl JsEngine) -> Result<(), ScriptError> {
 	let source = concat!(
 		"(() => {\n",
 		include_str!("bootstrap.js"),
+		include_str!("scope.js"),
 		include_str!("development.js"),
 		"installVelixRuntime(developmentModules);\n})();"
 	);

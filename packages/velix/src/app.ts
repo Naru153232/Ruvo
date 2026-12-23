@@ -39,8 +39,13 @@ else if (engine) connect();
 export function onAppEvent(type: AppEvent, listener: (payload: any) => void): () => void {
 	let set = runtime.listeners.get(type);
 	if (!set) runtime.listeners.set(type, (set = new Set()));
-	set.add(listener);
-	return () => void set.delete(listener);
+	// 更新前後で同じ関数を購読しても、古い解除処理が新しい購読を消さないようにする。
+	const registered = (payload: unknown) => listener(payload);
+	set.add(registered);
+	const unsubscribe = () => void set.delete(registered);
+	// useEffect 内の登録はコンポーネントの破棄時に解除する。
+	if (!runtime.busy) runtime.engine?.onDispose?.(unsubscribe);
+	return unsubscribe;
 }
 
 /** 現在の viewport。 */

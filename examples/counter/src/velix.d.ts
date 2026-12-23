@@ -39,3 +39,47 @@ declare module "*.otf" {
 	const source: string;
 	export default source;
 }
+
+// ブラウザ以外でも共通して使える記録と時計。DOM の型を読み込む必要はない。
+interface Console {
+	/** 追加の診断情報を出力する。 */
+	debug(...values: unknown[]): void;
+	/** 一般のメッセージを出力する。 */
+	log(...values: unknown[]): void;
+	/** 通知を出力する。 */
+	info(...values: unknown[]): void;
+	/** 警告を出力する。 */
+	warn(...values: unknown[]): void;
+	/** エラーを出力する。 */
+	error(...values: unknown[]): void;
+}
+declare var console: Console;
+
+interface Performance {
+	/** この実行環境の時計の値をミリ秒で返す。 */
+	now(): number;
+}
+declare var performance: Performance;
+
+/** 遅延後に一度呼び出す。 */
+declare function setTimeout<T extends unknown[]>(
+	callback: (...values: T) => void,
+	delay?: number,
+	...values: T
+): number;
+/** 繰り返しの呼び出しを予約する。 */
+declare function setInterval<T extends unknown[]>(
+	callback: (...values: T) => void,
+	delay?: number,
+	...values: T
+): number;
+/** タイマーを停止する。 */
+declare function clearTimeout(id: number): void;
+/** 繰り返しを停止する。 */
+declare function clearInterval(id: number): void;
+/** 次の描画機会に時刻を受け取る。 */
+declare function requestAnimationFrame(callback: (ms: number) => void): number;
+/** 描画前の予約を解除する。 */
+declare function cancelAnimationFrame(id: number): void;
+/** 現在の同期処理の後に呼び出す。 */
+declare function queueMicrotask(callback: () => void): void;

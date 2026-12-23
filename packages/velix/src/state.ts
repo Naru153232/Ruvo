@@ -66,6 +66,7 @@ function componentState(initial: unknown, key: string | undefined, lazy = false)
  */
 export function state<T>(initial: T, key?: string): State<T> {
 	if (current) return componentState(initial, key) as State<T>;
+	if (key !== undefined) runtime.engine?.useStateKey?.(key);
 	const found = key === undefined ? undefined : runtime.states.get(key);
 	if (found && found.initial === typeName(initial)) return found as State<T>;
 	const cell = createState(initial, false);
@@ -149,7 +150,10 @@ export function effect(work: () => Cleanup): () => void {
 	}
 
 	if (current) useEffect(start, [work]);
-	else start();
+	else {
+		const cleanup = start();
+		if (!runtime.busy) runtime.engine?.onDispose?.(cleanup);
+	}
 	return () => {
 		stopped = true;
 		stop?.();

@@ -11,6 +11,9 @@ export type Engine = {
 	viewport?: Partial<Viewport>;
 	/** requestAnimationFrame で受け取る時刻と同じ起点の現在時刻。 */
 	frameTime?(): number;
+	/** 開発時だけ、モジュール直下で作成された購読と状態を記録する。 */
+	onDispose?(cleanup: () => void): void;
+	useStateKey?(key: string): void;
 };
 
 export type PropValue = string | number | boolean | null;

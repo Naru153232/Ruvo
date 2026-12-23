@@ -153,7 +153,10 @@ function start(value: State<number>, to: number, sample: Sample): AnimationHandl
 	const item: Motion = { handle, elapsed: 0, previous: 0, step };
 	current.set(value, item);
 	if (immediate) finish();
-	else resume();
+	else {
+		if (!runtime.busy) runtime.engine?.onDispose?.(cancel);
+		resume();
+	}
 	return handle;
 }
 
