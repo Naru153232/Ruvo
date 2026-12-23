@@ -163,6 +163,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/controls.ts"),
 	),
 	(
+		"velix/overlay",
+		"overlay.ts",
+		include_str!("../../../packages/velix/src/overlay.ts"),
+	),
+	(
+		"velix/picker",
+		"picker.ts",
+		include_str!("../../../packages/velix/src/picker.ts"),
+	),
+	(
 		"velix/layout",
 		"layout.ts",
 		include_str!("../../../packages/velix/src/layout.ts"),
@@ -243,11 +253,20 @@ fn implementation(
 		) => Some("velix/core"),
 		(
 			"velix",
-			"Column" | "Container" | "Divider" | "Row" | "SafeAreaView" | "ScrollView" | "Spacer",
+			"Column"
+				| "Container"
+				| "Divider"
+				| "Row"
+				| "SafeAreaView"
+				| "ScrollView"
+				| "Spacer"
+				| "Stack",
 		) => Some("velix/layout"),
-		("velix", "Checkbox" | "Progress" | "Radio" | "Spinner" | "Switch") => {
+		("velix", "Checkbox" | "Icon" | "Progress" | "Radio" | "Slider" | "Spinner" | "Switch") => {
 			Some("velix/controls")
 		}
+		("velix", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("velix/overlay"),
+		("velix", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("velix/picker"),
 		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
 		("velix/device", "DeviceError") => Some("velix/operation"),
 		("velix/device", "Location") => Some("velix/location"),
