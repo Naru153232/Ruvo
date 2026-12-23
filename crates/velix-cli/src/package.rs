@@ -42,6 +42,7 @@ impl Request {
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;
 		let bundle = files.package(build.tree_shaking, build.minify)?;
+		let features = self.config.features(bundle.features);
 		let output = output::Output::new(&root, &relative)?;
 		let driver = platform.driver(None)?;
 		let artifact = match cache::prepare(
@@ -49,7 +50,7 @@ impl Request {
 			source,
 			toolchain,
 			driver.as_ref(),
-			Some((build.optimize, bundle.features)),
+			Some((build.optimize, features)),
 		)? {
 			Setup::Cached(path) | Setup::Built(path) => path,
 		};
@@ -60,7 +61,8 @@ impl Request {
 		let staging = output.staging();
 		let app = CompiledApp {
 			js: bundle.code,
-			notifications: bundle.features.notifications,
+			notifications: features.notifications,
+			location: features.location,
 			resources,
 			name: &self.config.name,
 			version: &self.config.version,
@@ -111,6 +113,7 @@ pub struct CompiledApp<'a> {
 	pub identifier: &'a str,
 	pub js: String,
 	pub notifications: bool,
+	pub location: bool,
 	pub resources: Vec<u8>,
 }
 
@@ -170,6 +173,7 @@ mod tests {
 		let app = CompiledApp {
 			js: String::new(),
 			notifications: false,
+			location: false,
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",

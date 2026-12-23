@@ -12,6 +12,8 @@ pub struct NativeFeatures {
 	pub haptics: bool,
 	pub notifications: bool,
 	pub camera: bool,
+	/// アプリ側の設定と合わせて必要な場合だけホストに組み込む。
+	pub location: bool,
 }
 
 /// 配布用 JS と、そのコードから判定したネイティブ機能。

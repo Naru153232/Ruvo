@@ -9,6 +9,10 @@ export interface Config {
 	version?: string;
 	appId?: string;
 	platforms?: readonly Platform[];
+	permissions?: {
+		/** Android の同梱版で概算の位置を使う。アプリ専用の appId が必要。 */
+		location?: "approximate";
+	};
 	development?: {
 		hotReload?: boolean;
 		preserveState?: boolean;

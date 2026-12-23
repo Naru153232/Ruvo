@@ -25,6 +25,18 @@ interface HostCallbacks {
 	/** クリップボードへ文字列を書く。OS に拒否されたら false。 */
 	boolean writeClipboard(String text);
 
+	/** 概算の位置を取得できる構成と OS かを調べる。 */
+	boolean supportsLocation();
+
+	/** 位置を取得せず許可状態を返す。 */
+	int locationPermission();
+
+	/** 前面での一度の測位を予約する。 */
+	boolean startLocation(long token);
+
+	/** 対応する測位を中止する。 */
+	void cancelLocation(long token);
+
 	/** カメラの有無を調べる。権限もファイルも要求しない。 */
 	boolean supportsCamera();
 

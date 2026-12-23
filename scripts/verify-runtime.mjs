@@ -10,7 +10,7 @@ const dir = process.argv[2];
 const features = process.argv[3];
 if (features && features !== "base") {
 	const options = features.split(",");
-	assert(options.every((f) => ["storage", "files", "haptics", "notifications", "camera"].includes(f)), features);
+	assert(options.every((f) => ["storage", "files", "haptics", "notifications", "camera", "location"].includes(f)), features);
 	assert.equal(new Set(options).size, options.length);
 }
 assert(dir, "検査するアプリの場所を指定してください");
@@ -26,7 +26,13 @@ function checkFeatures(name, bytes) {
 	const haptics = features.includes("haptics");
 	const notifications = features.includes("notifications");
 	const camera = features.includes("camera");
+	const location = features.includes("location");
 	if (name === "classes.dex") {
+		assert.equal(bytes.includes("ApproximateLocation"), location, "位置の取得処理");
+		assert.equal(bytes.includes("Landroid/location/LocationManager;"), location, "測位 API");
+		assert.equal(bytes.includes("android.permission.ACCESS_COARSE_LOCATION"), location, "概算の位置");
+		assert(!bytes.includes("android.permission.ACCESS_FINE_LOCATION"), "正確な位置は要求しない");
+		assert(!bytes.includes("android.permission.ACCESS_BACKGROUND_LOCATION"), "背面で測位しない");
 		assert.equal(bytes.includes("CameraCapture"), camera, "Android の撮影処理");
 		assert.equal(bytes.includes("android.media.action.IMAGE_CAPTURE"), camera, "標準カメラの呼び出し");
 		assert(!bytes.includes("android.permission.CAMERA"), "端末の撮影権限は不要");

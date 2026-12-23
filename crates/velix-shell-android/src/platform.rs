@@ -142,6 +142,32 @@ impl Platform for AndroidPlatform {
 		self.services.write_clipboard(text)
 	}
 
+	/// 同梱時に位置取得を選んだホストでのみ Java の機能を確認する。
+	#[cfg(feature = "location")]
+	fn supports_location(&self) -> bool {
+		self.services.supports_location()
+	}
+
+	/// 許可状態だけを照会する。
+	#[cfg(feature = "location")]
+	fn location_permission(
+		&self,
+	) -> Result<velix_platform::LocationPermission, velix_platform::DeviceError> {
+		self.services.location_permission()
+	}
+
+	/// 測位の要求を次の UI 処理へ回す。
+	#[cfg(feature = "location")]
+	fn start_location(&mut self, token: u64) -> Result<(), velix_platform::DeviceError> {
+		self.services.start_location(token)
+	}
+
+	/// 位置取得を待つ必要がなくなったことを通知する。
+	#[cfg(feature = "location")]
+	fn cancel_location(&mut self, token: u64) {
+		self.services.cancel_location(token);
+	}
+
 	/// カメラを含むホストでだけ装置の有無を調べる。
 	#[cfg(feature = "camera")]
 	fn supports_camera(&self) -> bool {

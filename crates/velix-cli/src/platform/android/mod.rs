@@ -82,6 +82,7 @@ impl Driver for Android {
 				haptics: features.haptics,
 				notifications: features.notifications,
 				camera: features.camera,
+				location: features.location,
 			},
 		)?)
 	}
@@ -102,6 +103,14 @@ impl Driver for Android {
 			name.insert(0, '\\');
 		}
 		let manifest = std::fs::read_to_string(shell.join("packaged/AndroidManifest.xml"))?
+			.replace(
+				"<!-- VELIX_APPROXIMATE_LOCATION -->",
+				if app.location {
+					r#"<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />"#
+				} else {
+					""
+				},
+			)
 			.replace(
 				"<!-- VELIX_LOCAL_NOTIFICATIONS -->",
 				if app.notifications {

@@ -30,9 +30,26 @@ if (hostInfo.camera) {
 		if (m.id === 8) commit([['setText',7,m.error || JSON.parse(m.value).src]]);
 	};
 }
+// 位置を有効にした同梱版だけで許可照会と測位の結果を表示する。
+let fixes = 0;
+if (hostInfo.location) {
+	commit([['create',8,'button'],['text',9,'座標'],['insert',8,9,null],['insert',1,8,null]]);
+	const receive = globalThis.__velix.deviceResult;
+	globalThis.__velix.deviceResult = m => {
+		if (m.id === 11) commit([['setText',9,m.error || m.value]]);
+		else if (m.id === 12) {
+			const r = !m.error && JSON.parse(m.value);
+			commit([['setText',9,m.error || [r.latitude,r.longitude,r.accuracy,r.timestamp].join('/')]]);
+		} else if (receive) receive(m);
+	};
+}
 // 起動時は拒否される。同じ要求を支援技術によるボタン操作から行う。
 commit([['device',1,'copy','未操作'],['device',2,'impact','light']]);
 onEvent((id, type) => {
+	if (id === 8 && type === 'click') {
+		if (fixes++ === 0) commit([['location',11,'query'],['location',12,'current'],['location',12,'cancel']]);
+		else commit([['location',12,'current']]);
+	}
 	if (id === 6 && type === 'click') {
 		if (presses++ === 0) commit([['camera',7,'capture'],['camera',7,'cancel']]);
 		else commit([['camera',8,'capture']]);
@@ -89,6 +106,9 @@ fn library_folder() -> PathBuf {
 		}
 		if cfg!(feature = "notifications") {
 			features.push("notifications");
+		}
+		if cfg!(feature = "location") {
+			features.push("location");
 		}
 		if cfg!(feature = "camera") {
 			features.push("camera");
@@ -204,6 +224,7 @@ fn java_drives_the_host() {
 			"-Dvelix.notifications={}",
 			cfg!(feature = "notifications")
 		))
+		.arg(format!("-Dvelix.location={}", cfg!(feature = "location")))
 		.arg(format!("-Dvelix.camera={}", cfg!(feature = "camera")))
 		.arg(library)
 		.arg("-cp")

@@ -106,9 +106,11 @@ impl Project {
 
 	/// アプリを起動せず、依存ファイルとホストを除いた配布時の容量を報告する。
 	pub fn inspect(&self, source: &Path, json: bool) -> Result<()> {
-		let build = Config::load(&self.root)?.build;
+		let config = Config::load(&self.root)?;
+		let build = config.build;
 		let (files, ui) = project::inspected(&self.root, source, &self.entry)?;
-		let bundle = files.package(build.tree_shaking, build.minify)?;
+		let mut bundle = files.package(build.tree_shaking, build.minify)?;
+		bundle.features = config.features(bundle.features);
 		let bytes = bundle.code.len();
 		let report = |id: &str, size: usize| json!({ "id": id, "bytes": size });
 		let modules: Vec<_> = files
@@ -138,12 +140,13 @@ impl Project {
 		} else {
 			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
 			println!(
-				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {}",
+				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {}",
 				bundle.features.storage,
 				bundle.features.files,
 				bundle.features.haptics,
 				bundle.features.notifications,
-				bundle.features.camera
+				bundle.features.camera,
+				bundle.features.location
 			);
 			match &bundle.lazy_modules {
 				Some(ids) if !ids.is_empty() => {

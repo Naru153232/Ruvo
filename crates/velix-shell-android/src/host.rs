@@ -420,6 +420,32 @@ impl Host {
 		})
 	}
 
+	/// 失敗時は座標を扱わない。成功時もホストの数値を検査してから受け付ける。
+	#[cfg(feature = "location")]
+	pub(crate) fn location_result(
+		&mut self,
+		token: i64,
+		code: i32,
+		latitude: f64,
+		longitude: f64,
+		accuracy: f64,
+		timestamp: i64,
+	) {
+		use velix_platform::{DeviceError, LocationFix};
+		if token <= 0 {
+			return;
+		}
+		let result = match code {
+			0 => LocationFix::new(latitude, longitude, accuracy, timestamp),
+			1 => Err(DeviceError::Cancelled),
+			2 => Err(DeviceError::Denied),
+			3 => Err(DeviceError::Unavailable),
+			4 => Err(DeviceError::Timeout),
+			_ => Err(DeviceError::Io),
+		};
+		self.engine.complete_location(token as u64, result);
+	}
+
 	/// インラインで渡された画素だけを受け取る。元のファイルやカメラの URI は扱わない。
 	#[cfg(feature = "camera")]
 	pub(crate) fn capture_result(

@@ -161,6 +161,77 @@ impl Services for JavaServices {
 			.ok_or(DeviceError::Denied)
 	}
 
+	/// 動作環境だけを調べる。位置の許可を要求しない。
+	#[cfg(feature = "location")]
+	fn supports_location(&self) -> bool {
+		self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("supportsLocation"),
+				jni_sig!(() -> jboolean),
+				&[],
+			)?
+			.z()
+		})
+		.unwrap_or(false)
+	}
+
+	/// Java が返す許可状態を検証する。
+	#[cfg(feature = "location")]
+	fn location_permission(
+		&self,
+	) -> std::result::Result<velix_platform::LocationPermission, DeviceError> {
+		use velix_platform::LocationPermission::*;
+		match self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("locationPermission"),
+				jni_sig!(() -> jint),
+				&[],
+			)?
+			.i()
+		}) {
+			Some(0) => Ok(Prompt),
+			Some(1) => Ok(Granted),
+			Some(2) => Ok(Denied),
+			Some(3) => Ok(Unknown),
+			Some(4) => Err(DeviceError::Unavailable),
+			_ => Err(DeviceError::Io),
+		}
+	}
+
+	/// 呼び出しから戻るまでは結果を返さず、ホスト番号で結果を対応付ける。
+	#[cfg(feature = "location")]
+	fn start_location(&self, token: u64) -> std::result::Result<(), DeviceError> {
+		let accepted = self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("startLocation"),
+				jni_sig!((jlong) -> jboolean),
+				&[JValue::Long(token as i64)],
+			)?
+			.z()
+		});
+		accepted
+			.ok_or(DeviceError::Io)?
+			.then_some(())
+			.ok_or(DeviceError::Busy)
+	}
+
+	/// まだ終わっていない同じ番号の処理だけを止める。
+	#[cfg(feature = "location")]
+	fn cancel_location(&self, token: u64) {
+		self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("cancelLocation"),
+				jni_sig!((jlong) -> void),
+				&[JValue::Long(token as i64)],
+			)?
+			.v()
+		});
+	}
+
 	/// システムの撮影機能の有無を返す。
 	#[cfg(feature = "camera")]
 	fn supports_camera(&self) -> bool {
@@ -488,6 +559,12 @@ simple_entries! {
 	/// 開発サーバーから届いたものを処理する。
 	#[cfg(feature = "development")]
 	fn receive() |host| host.receive_pending();
+	/// 位置情報の応答を UI スレッドで同じアプリに一度だけ渡す。
+	#[cfg(feature = "location")]
+	fn location_result(token: jlong, code: jint, latitude: f64, longitude: f64,
+		accuracy: f64, timestamp: jlong) |host| host.location_result(
+			token, code, latitude, longitude, accuracy, timestamp
+		);
 	/// 許可画面や投稿の結果を同じビューに属する Engine だけに伝える。
 	#[cfg(feature = "notifications")]
 	fn notification_result(token: jlong, code: jint) |host| host.notification_result(token, code);

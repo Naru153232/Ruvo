@@ -236,11 +236,13 @@ fn location_only_follows_real_imports() {
 		assert!(!contains(&update, "velix/location"));
 		assert!(!contains(&update, "velix/location-web"));
 		assert!(!update.bundle().unwrap().contains("watchPosition"));
+		assert!(!update.package(true, true).unwrap().features.location);
 	}
 	let real = compile(
 		r#"import { Location as Here } from "velix/device";
 		   export const x = Here.current;"#,
 	);
+	assert!(real.package(true, true).unwrap().features.location);
 	assert!(contains(&real, "velix/location"));
 	assert!(contains(&real, "velix/location-web"));
 	assert!(!contains(&real, "velix/camera"));
