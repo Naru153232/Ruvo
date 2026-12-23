@@ -28,19 +28,32 @@ function Waves() {
 function Values({ code }: { code: string; }) {
 	const result = state<ReturnType<typeof import("./values").values> | null>(null);
 	const error = state(false);
+
 	useEffect(() => {
 		let current = true;
+
 		error.value = false;
 		result.value = null;
 		import("./values").then(({ values }) => {
-			if (current) result.value = values(code);
+			if (current) {
+				result.value = values(code);
+			}
 		}).catch(() => {
-			if (current) error.value = true;
+			if (current) {
+				error.value = true;
+			}
 		});
 		return () => { current = false; };
 	}, [code]);
-	if (error.value) return <Text>変換できませんでした</Text>;
-	if (!result.value) return <Text>計算中…</Text>;
+
+	if (error.value) {
+		return <Text>変換できませんでした</Text>;
+	}
+
+	if (!result.value) {
+		return <Text>計算中…</Text>;
+	}
+
 	return (
 		<View className="values">
 			<Text className="kana">RGB</Text>
@@ -62,33 +75,53 @@ export default function App() {
 
 	useEffect(() => () => {
 		const job = pending.value;
+
 		pending.value = null;
 		job?.cancel();
 	}, []);
 
 	/** 触覚が無効でも色選びは完了する。 */
 	function select(next: number) {
-		if (pending.value || next === index.value) return;
+		if (pending.value || next === index.value) {
+			return;
+		}
+
 		index.value = next;
 		status.value = "";
-		if (Haptics.isAvailable()) void Haptics.impact("light").catch(() => { });
+
+		if (Haptics.isAvailable()) {
+			void Haptics.impact("light").catch(() => { });
+		}
 	}
 
 	/** コピー結果を確認し、許可が得られなかったときはコードを残す。 */
 	async function copy() {
-		if (!canCopy || pending.value) return;
+		if (!canCopy || pending.value) {
+			return;
+		}
+
 		const job = Clipboard.writeText(current.code);
+
 		pending.value = job;
 		status.value = "コピー中…";
+
 		try {
 			await job;
-			if (pending.value === job) status.value = current.code + " をコピーしました";
+
+			if (pending.value === job) {
+				status.value = current.code + " をコピーしました";
+			}
 		} catch (error) {
-			if (pending.value !== job) return;
+			if (pending.value !== job) {
+				return;
+			}
+
 			status.value = error instanceof DeviceError && error.code === "denied"
 				? "コピーが許可されていません" : "コピーできませんでした";
 		} finally {
-			if (pending.value === job) pending.value = null;
+			if (pending.value === job) {
+				pending.value = null;
+			}
 		}
 	}
 
@@ -117,6 +150,7 @@ export default function App() {
 				<View className="palette">
 					{colors.map(({ name, code }, n) => {
 						const active = index.value === n;
+
 						return (
 							<Button key={code} className={active ? "choice selected" : "choice"}
 								aria-label={active ? name + "、選択中" : name}

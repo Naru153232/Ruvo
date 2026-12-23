@@ -42,6 +42,7 @@ function explain(error: unknown): string {
 			case "busy": return "前の操作を終えてからお試しください";
 		}
 	}
+
 	return "もう一度お試しください";
 }
 
@@ -55,18 +56,31 @@ export default function App() {
 
 	/** 画面の更新時にも、前の画面に届いた遅い結果は使わない。 */
 	async function capture() {
-		if (!available || pending.value) return;
+		if (!available || pending.value) {
+			return;
+		}
+
 		const job = Camera.capture();
+
 		pending.value = job;
 		message.value = "";
+
 		try {
 			const next = await job;
-			if (pending.value === job) photo.value = next;
-			else next.release();
+
+			if (pending.value === job) {
+				photo.value = next;
+			} else {
+				next.release();
+			}
 		} catch (error) {
-			if (pending.value === job) message.value = explain(error);
+			if (pending.value === job) {
+				message.value = explain(error);
+			}
 		} finally {
-			if (pending.value === job) pending.value = null;
+			if (pending.value === job) {
+				pending.value = null;
+			}
 		}
 	}
 
@@ -80,6 +94,7 @@ export default function App() {
 	/** 完了待ちの依頼を取り消し、画面が保有している画像を解放する。 */
 	function dispose() {
 		const job = pending.value;
+
 		pending.value = null;
 		job?.cancel();
 		clear();
@@ -108,7 +123,11 @@ export default function App() {
 					<Text className="body">このアプリは写真を保存・送信しません。</Text>
 					<Text className={message.value ? "notice" : "hint"}>{message.value || hint}</Text>
 					{available && (
-						<Button className="primary" onPress={() => { if (job) job.cancel(); else void capture(); }}>
+						<Button className="primary" onPress={() => { if (job) {
+							job.cancel();
+						} else {
+							void capture();
+						} }}>
 							{job ? "中止する" : label}
 						</Button>
 					)}
