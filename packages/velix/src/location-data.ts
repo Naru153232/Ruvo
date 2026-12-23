@@ -25,8 +25,10 @@ export interface LocationService {
 
 /** ホストが返した許可の名前を確認する。 */
 export function permissionState(value: unknown): LocationPermission {
-	if (value === "granted" || value === "denied" || value === "prompt" || value === "unknown")
+	if (value === "granted" || value === "denied" || value === "prompt" || value === "unknown") {
 		return value;
+	}
+
 	throw new DeviceError("io");
 }
 
@@ -37,13 +39,18 @@ function within(value: unknown, limit: number): value is number {
 
 /** 検証した四項目だけを返す。高度、速度、端末固有の値はコピーしない。 */
 export function approximate(value: unknown): Position {
-	if (!value || typeof value !== "object" || Array.isArray(value)) throw new DeviceError("invalid");
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		throw new DeviceError("invalid");
+	}
+
 	const { latitude, longitude, accuracy, timestamp } = value as Record<string, unknown>;
+
 	if (!within(latitude, 90) || !within(longitude, 180)
 		|| !within(accuracy, 41_000_000) || accuracy < 0
 		|| !within(timestamp, 8.64e15) || timestamp < 0 || !Number.isSafeInteger(timestamp)) {
 		throw new DeviceError("invalid");
 	}
+
 	// 緯度と経度をそれぞれ最大 0.005 度丸めるずれを、約 800 m として見込む。
 	return Object.freeze({
 		latitude: Math.round(latitude * 100) / 100 || 0,
