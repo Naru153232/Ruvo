@@ -85,13 +85,13 @@ velix build android --root examples/location --optimize size
 
 Android 11（API 30）以降の同梱版で、アプリが `Location` の実装を含み、この設定がある場合にだけ、概算の位置を取得できます。位置情報を求めることをアプリ内で説明した上で、確認ボタンから `current()` を使ってください。端末で位置情報がオフの場合や利用できる測位元がない場合は `unavailable` を返します。OS が未選択と再確認可能な状態を区別できない場合があります。
 
-共用の開発用 APK はアプリ間で権限を共有しないよう非対応です。`velix dev android` で試すには代役を使います。[理由と比べた方法](../decisions/location.md#android-の開発版での扱い) を記録しています。iOS とヘッドレスでは `isAvailable()` が `false` になります。
+共用の開発用 APK はアプリ間で権限を共有しないよう非対応です。`velix dev android` で試すには代役を使います。[理由と比べた方法](../decisions/location.md#android-の開発版での扱い) を記録しています。ヘッドレスでも `isAvailable()` が `false` になります。
 
-## macOS のアプリに組み込む
+## macOS と iOS のアプリに組み込む
 
-設定は Android と同じです。`velix build macos --root examples/location` で作った同梱版だけが位置を取得できます。初めて `current()` を呼ぶと OS の許可画面が開きます。後から変えるには「システム設定」の「プライバシーとセキュリティ」にある「位置情報サービス」を使います。位置情報サービス全体がオフの場合も `denied` になります。
+設定は Android と同じです。`velix build macos --root examples/location`（iOS は `velix build ios`）で作った同梱版だけが位置を取得できます。初めて `current()` を呼ぶと OS の許可画面が開きます。iOS ではおおよその位置だけを求め、正確な位置は頼みません。後から変えるには、iOS では「設定」、macOS では「システム設定」の「プライバシーとセキュリティ」にある「位置情報サービス」を使います。位置情報サービス全体がオフの場合も `denied` になります。
 
-共用の開発用アプリは目的の説明を持たないため、`velix dev macos` では `isAvailable()` が `false` になります。代役で試してください。
+共用の開発用アプリは目的の説明を持たないため、`velix dev macos` と `velix dev ios` では `isAvailable()` が `false` になります。代役で試してください。iOS と macOS の許可画面と測位は未確認です。
 
 ## 実際の位置を使わず Web 画面を試す
 
