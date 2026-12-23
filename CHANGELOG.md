@@ -19,6 +19,7 @@
 - ネイティブ版とヘッドレスで `text-align` の中央揃え、末尾揃え、両端揃えが文字や選択位置に反映されない問題を修正しました。
 - 画面を隠したときにフォーカスを解除し、以前のボタンや入力欄にキー操作、長押しや変換中の文字が届く問題を修正しました。
 - レイアウト部品の `Row`、`Column`、`ScrollView`、`SafeAreaView`、`Container`、`Spacer`、`Divider` を追加しました。
+- 複数行の入力欄の `TextArea` を追加しました。
 - `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。
 - 要素に `center`、`gap`、`padding`、`size`、`weight` を直接指定できるようにしました。優先順位は [SDK の仕組み](docs/runtime-sdk.md) にあります。
 - 数値の状態を動かす `animate` と `spring` を追加しました。停止、再開、途中終了と動きの軽減に対応します。

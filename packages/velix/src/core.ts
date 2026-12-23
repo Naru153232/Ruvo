@@ -27,4 +27,5 @@ export const View = "view" as unknown as Component<ElementProps["view"]>;
 export const Text = "text" as unknown as Component<ElementProps["text"]>;
 export const Button = "button" as unknown as Component<ElementProps["button"]>;
 export const Input = "input" as unknown as Component<ElementProps["input"]>;
+export const TextArea = "textarea" as unknown as Component<ElementProps["textarea"]>;
 export const Image = "image" as unknown as Component<ElementProps["image"]>;
