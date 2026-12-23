@@ -38,6 +38,7 @@ fn build() -> Build {
 		platform: "headless",
 		package: "velix-shell-headless",
 		target: "t".into(),
+		env: Vec::new(),
 	}
 }
 
@@ -62,6 +63,15 @@ fn key_changes_only_with_engine_inputs() {
 		write(dir.path(), path, "changed");
 		assert_ne!(key(), before, "{path}");
 	}
+
+	let with_env = Build {
+		env: vec![("SDK", "18".into())],
+		..build()
+	};
+	assert_ne!(
+		engine_key(dir.path(), &toolchain(), &with_env).unwrap(),
+		key()
+	);
 
 	let other = Toolchain {
 		version: "rustc 2".into(),

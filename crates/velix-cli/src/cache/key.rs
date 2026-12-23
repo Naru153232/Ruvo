@@ -85,6 +85,10 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	feed(build.target.as_bytes());
 	feed(build.package.as_bytes());
 	feed(PROFILE.as_bytes());
+	for (name, value) in &build.env {
+		feed(name.as_bytes());
+		feed(value.as_bytes());
+	}
 	for (name, path) in files {
 		feed(name.as_bytes());
 		feed(&fs::read(&path).with_context(|| format!("{} を読めません", path.display()))?);

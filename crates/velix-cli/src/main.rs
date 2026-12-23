@@ -136,7 +136,7 @@ fn cached(
 	platform: Platform,
 ) -> Result<dev::Target> {
 	let driver = platform.driver()?;
-	let build = driver.build(toolchain);
+	let build = driver.build(toolchain)?;
 	let key = cache::engine_key(source, toolchain, &build)?;
 	let artifact = cache::lookup(home, &build, &key).with_context(|| {
 		format!(

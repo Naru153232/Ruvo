@@ -6,6 +6,7 @@
 
 mod desktop;
 mod http;
+mod ios;
 mod web;
 
 use std::path::{Path, PathBuf};
@@ -31,6 +32,9 @@ pub enum Platform {
 /// 起動のときの指定。使わないプラットフォームは無視する。
 #[derive(Debug, Clone, Default, clap::Args)]
 pub struct LaunchOptions {
+	/// ios: シミュレーターの名前（例: "iPhone 16"）
+	#[arg(long)]
+	pub device: Option<String>,
 	/// web: 配信するポート（省略時は空いているポート）
 	#[arg(long, default_value_t = 0)]
 	pub port: u16,
@@ -45,7 +49,7 @@ pub struct LaunchOptions {
 /// プラットフォームごとの準備と起動。
 pub trait Driver {
 	/// エンジンのどのクレートを、どの target 向けに作るか。
-	fn build(&self, toolchain: &Toolchain) -> Build;
+	fn build(&self, toolchain: &Toolchain) -> Result<Build>;
 	/// cargo の出力先 `release_dir` から、キャッシュする成果物を組み立てる。
 	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf>;
 	/// キャッシュ済みの成果物を起動し、開発サーバーにつながせる。
@@ -86,8 +90,10 @@ impl Platform {
 			Platform::Macos => bail!("macos は macOS 上でのみ実行できます"),
 			Platform::Headless => Ok(desktop("velix-shell-headless")),
 			Platform::Web => Ok(Box::new(web::Web)),
+			Platform::Ios if cfg!(target_os = "macos") => Ok(Box::new(ios::Ios)),
+			Platform::Ios => bail!("ios は macOS 上でのみ実行できます"),
 			_ => bail!(
-				"{} はまだ対応していません。今使えるのは macos、web、headless（画面なし）です",
+				"{} はまだ対応していません。今使えるのは macos、ios、web、headless（画面なし）です",
 				self.name()
 			),
 		}

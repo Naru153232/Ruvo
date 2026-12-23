@@ -20,12 +20,13 @@ pub struct Web;
 
 impl Driver for Web {
 	/// ホストの rustc で wasm 向けに作る。
-	fn build(&self, _toolchain: &Toolchain) -> Build {
-		Build {
+	fn build(&self, _toolchain: &Toolchain) -> Result<Build> {
+		Ok(Build {
 			platform: "web",
 			package: PACKAGE,
 			target: TARGET.to_string(),
-		}
+			env: Vec::new(),
+		})
 	}
 
 	/// `crates/velix-shell-web/web/` と wasm を1つのディレクトリにする。

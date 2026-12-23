@@ -24,12 +24,13 @@ impl Desktop {
 
 impl Driver for Desktop {
 	/// このマシン向けに作る。
-	fn build(&self, toolchain: &Toolchain) -> Build {
-		Build {
+	fn build(&self, toolchain: &Toolchain) -> Result<Build> {
+		Ok(Build {
 			platform: self.platform,
 			package: self.package,
 			target: toolchain.target.clone(),
-		}
+			env: Vec::new(),
+		})
 	}
 
 	/// 実行ファイルをそのまま成果物にする。

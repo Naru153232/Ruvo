@@ -38,6 +38,8 @@ pub struct Build {
 	pub platform: &'static str,
 	pub package: &'static str,
 	pub target: String,
+	/// cargo に渡す環境変数。キーにも含めるので、結果を変える値はここに置く。
+	pub env: Vec<(&'static str, String)>,
 }
 
 /// 1つのキャッシュのディレクトリ。
@@ -142,9 +144,9 @@ pub fn setup(
 	toolchain: &Toolchain,
 	driver: &dyn Driver,
 ) -> Result<Setup> {
-	let build = driver.build(toolchain);
+	let build = driver.build(toolchain)?;
 	if !source.join("Cargo.lock").is_file() {
-		cargo(source, &["generate-lockfile"])?;
+		cargo(source, &["generate-lockfile"], &[])?;
 	}
 	let key = engine_key(source, toolchain, &build)?;
 	if let Some(artifact) = lookup(home, &build, &key) {
@@ -168,13 +170,14 @@ fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
 		.context("VELIX_HOME が UTF-8 ではありません")?;
 	let mut args = vec!["build", "--release", "--package", build.package];
 	args.extend(["--target", &build.target, "--target-dir", target_dir]);
-	cargo(source, &args)
+	cargo(source, &args, &build.env)
 }
 
 /// ソースの場所で cargo を実行する。
-fn cargo(source: &Path, args: &[&str]) -> Result<()> {
+fn cargo(source: &Path, args: &[&str], env: &[(&str, String)]) -> Result<()> {
 	let status = Command::new("cargo")
 		.args(args)
+		.envs(env.iter().map(|(k, v)| (k, v)))
 		.current_dir(source)
 		.status()
 		.context("cargo を実行できません")?;
