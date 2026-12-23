@@ -20,7 +20,7 @@ Web の `getCurrentPosition` は一件だけ必要な場合に簡単に使えま
 - [CLI](../../crates/velix-cli/src/config.rs) はアプリ専用 ID、`permissions.location` の `"approximate"` 指定、SDK の使用判定を組み合わせます。Android の同梱版には条件がそろうときだけ `ACCESS_COARSE_LOCATION` と測位クラスを加えます。正確な位置や背面用の権限は要求しません。[Android の位置権限](https://developer.android.com/develop/sensors-and-location/location/permissions)
 - [Rust の受付処理](../../crates/velix-engine/src/location.rs) は形式、押下と依頼番号を検査します。端末側の番号を分離し、背面に移ったら SDK を経由しない入力も含めて中止します。[境界](../../crates/velix-platform/src/location.rs) で値を検証し、丸めた座標だけを JS に渡します。
 - [Android の測位](../../crates/velix-shell-android/location/ApproximateLocation.java) は許可後に操作可能な画面へ復帰してから測位を始めます。API 30 以降の `getCurrentLocation` と `CancellationSignal` を使用します。API 31 以降では有効な統合測位元を優先し、それ以外では有効なネットワーク測位元を使います。[Android LocationManager](https://developer.android.com/reference/android/location/LocationManager)
-- [同梱ファイルの検査](../../scripts/verify-android-location.mjs) で利用の有無と明示設定を独立して確認します。共有の開発用ホストは位置の許可を持ちません。
+- [同梱ファイルの検査](../../scripts/verify-android-location.ts) で利用の有無と明示設定を独立して確認します。共有の開発用ホストは位置の許可を持ちません。
 
 ## Android の開発版での扱い
 

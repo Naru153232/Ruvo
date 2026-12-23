@@ -21,9 +21,14 @@ const WEIGHTS: Record<string, number> = { medium: 500, semibold: 600 };
 
 /** 属性値を Engine に送れる値にする。 */
 function propValue(name: string, value: unknown): PropValue {
-	if (value === null || value === undefined) return null;
-	if (typeof value === "boolean" || typeof value === "number")
+	if (value === null || value === undefined) {
+		return null;
+	}
+
+	if (typeof value === "boolean" || typeof value === "number") {
 		return name === "style" || name === "class" ? null : value;
+	}
+
 	if (name === "style" && typeof value === "object") {
 		return Object.entries(value as Record<string, unknown>)
 			.filter(([, v]) => v !== null && v !== undefined)
@@ -34,10 +39,12 @@ function propValue(name: string, value: unknown): PropValue {
 				}
 
 				const css = k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
 				return `${css}: ${typeof v === "number" && v !== 0 && !UNITLESS.has(k) ? `${v}px` : v}`;
 			})
 			.join("; ");
 	}
+
 	return String(value);
 }
 
@@ -83,9 +90,16 @@ export function diffProps(
 ): void {
 	const before = withShorthand(withClass(previous));
 	const after = withShorthand(withClass(next));
+
 	for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
-		if (!isProp(name)) continue;
+		if (!isProp(name)) {
+			continue;
+		}
+
 		const value = propValue(name, after[name]);
-		if (value !== propValue(name, before[name])) pass.ops.push(["prop", id, name, value]);
+
+		if (value !== propValue(name, before[name])) {
+			pass.ops.push(["prop", id, name, value]);
+		}
 	}
 }

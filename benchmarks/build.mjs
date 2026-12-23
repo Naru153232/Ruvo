@@ -26,18 +26,29 @@ function rss(pid) {
 	const rows = execFileSync("ps", ["-axo", "pid=,ppid=,rss="], { encoding: "utf8" });
 	const children = new Map();
 	const memory = new Map();
+
 	for (const row of rows.trim().split("\n")) {
 		const [id, parent, value] = row.trim().split(/\s+/).map(Number);
-		if (!children.has(parent)) children.set(parent, []);
+
+		if (!children.has(parent)) {
+			children.set(parent, []);
+		}
+
 		children.get(parent).push(id);
 		memory.set(id, value);
 	}
+
 	let sum = 0;
 	const pending = new Set([pid]);
+
 	for (const parent of pending) {
 		sum += memory.get(parent) ?? 0;
-		for (const child of children.get(parent) ?? []) pending.add(child);
+
+		for (const child of children.get(parent) ?? []) {
+			pending.add(child);
+		}
 	}
+
 	return sum;
 }
 
@@ -46,12 +57,15 @@ async function run(command, args) {
 	const started = performance.now();
 	const child = spawn(command, args, { env, stdio: ["ignore", "pipe", "inherit"] });
 	let result = "";
+
 	child.stdout.setEncoding("utf8").on("data", (chunk) => { result += chunk; });
 	let peakKiB = 0;
 	const timer = setInterval(() => { peakKiB = Math.max(peakKiB, rss(child.pid)); }, 100);
+
 	try {
 		const [code] = await once(child, "close");
 		const ms = performance.now() - started;
+
 		assert.equal(code, 0, result);
 		return { ms, peakKiB, result };
 	} finally {
@@ -68,13 +82,17 @@ function diskKiB(path) {
 async function measure(name, command, args) {
 	const first = await run(command, args);
 	const times = [];
+
 	for (let i = 0; i < repeat; i++) {
 		const { ms } = await run(command, args);
+
 		times.push(ms);
 	}
+
 	times.sort((a, b) => a - b);
 	const output = first.result.match(/（(\d+) バイト）/);
 	const bytes = output ? Number(output[1]) : name === "cli" ? statSync(cli).size : undefined;
+
 	console.log(JSON.stringify({
 		name, bytes, firstMs: first.ms, firstPeakRssKiB: first.peakKiB || null,
 		scratchKiB: diskKiB(scratch), repeat,
@@ -87,14 +105,17 @@ async function measure(name, command, args) {
 try {
 	await measure("cli", "cargo", ["build", "--release", "--locked", "-p", "velix-cli"]);
 	execFileSync(cli, ["create", project], { env });
+
 	for (const host of platforms) {
 		await measure("setup-" + host, cli, ["setup", host]);
 	}
+
 	for (const mode of ["balanced", "size"]) {
 		for (const host of platforms) {
 			await measure(mode + "-" + host, cli, ["build", host, "--root", project, "--optimize", mode]);
 		}
 	}
+
 	console.log(JSON.stringify({
 		name: "cache", enginesKiB: diskKiB(join(home, "engines")), homeKiB: diskKiB(home),
 		cargoKiB: diskKiB(target), finalScratchKiB: diskKiB(scratch),

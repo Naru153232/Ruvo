@@ -40,7 +40,7 @@ for platform in "$@"; do
 	output="$app/dist/$platform"
 	case "$platform" in
 		web)
-			node scripts/verify-web.mjs "$output"
+			node --experimental-strip-types scripts/verify-web.ts "$output"
 			;;
 		macos|ios)
 			codesign --verify --strict "$output/Velix.app"
@@ -48,7 +48,7 @@ for platform in "$@"; do
 			if [ "$platform" = macos ]; then dir="$dir/Contents/Resources"; fi
 			test -s "$dir/application.js"
 			test -s "$dir/resources.json"
-			node scripts/verify-runtime.mjs "$output/Velix.app" base
+			node --experimental-strip-types scripts/verify-runtime.ts "$output/Velix.app" base
 			;;
 		android)
 			tools=$(android_build_tools)
@@ -63,9 +63,9 @@ for platform in "$@"; do
 			fi
 			unzip -tq "$apk" assets/application.js assets/resources.json classes.dex
 			unzip -q "$apk" 'assets/*' 'lib/*' classes.dex -d "$work/android"
-			node scripts/verify-runtime.mjs "$work/android" base
+			node --experimental-strip-types scripts/verify-runtime.ts "$work/android" base
 			if [ "${VELIX_OPTIMIZE:-balanced}" = size ]; then
-				node scripts/verify-android-location.mjs "$cli" "$tools"
+				node --experimental-strip-types scripts/verify-android-location.ts "$cli" "$tools"
 			fi
 			;;
 		*) echo "未対応の対象 $platform" >&2; exit 1 ;;

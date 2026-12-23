@@ -20,6 +20,7 @@ function connectViewport(host, canvas) {
 	const probe = /** @type {HTMLElement} */ (document.getElementById("velix-safe-area"));
 	const dark = matchMedia("(prefers-color-scheme: dark)");
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
 	return new Promise((resolve) => {
 		/** @type {import("./viewport.js").Viewport | null} */
 		let latest = null;
@@ -28,10 +29,12 @@ function connectViewport(host, canvas) {
 			if (latest) {
 				const { width, height, scale, safeArea, keyboardHeight } = latest;
 				const flags = [Number(dark.matches), Number(reduced.matches)];
+
 				host.run("velix_viewport", width, height, scale, ...safeArea, keyboardHeight, ...flags);
 				resolve();
 			}
 		};
+
 		dark.addEventListener("change", send);
 		reduced.addEventListener("change", send);
 		watchViewport(canvas, probe, (viewport) => {
@@ -60,6 +63,7 @@ function connectInput(host, canvas) {
 		const key = host.memory.writeString(event.key);
 		const code = host.memory.writeString(event.code);
 		const flags = [Number(isDown), Number(event.repeat), modifierBits(event)];
+
 		return host.run("velix_key", ...key, ...code, ...flags) !== 0;
 	});
 	window.addEventListener("focus", () => host.run("velix_focus", 1));
@@ -76,6 +80,7 @@ function connectInput(host, canvas) {
 function connectLifecycle(host, canvas, onResume) {
 	watchLifecycle((isVisible) => {
 		host.run("velix_lifecycle", Number(isVisible));
+
 		if (isVisible) {
 			host.requestFrame();
 			onResume?.();
@@ -98,6 +103,7 @@ export async function mount(initial, services = {}, onResume) {
 		onEdit: (edit) => {
 			const text = host.memory.writeString(edit.value);
 			const selection = [edit.selectionStart, edit.selectionEnd, Number(edit.isBackward)];
+
 			host.run("velix_edit", ...text, ...selection, edit.compositionStart, edit.compositionEnd);
 		},
 		onBlur: () => host.run("velix_edit_end"),
@@ -107,11 +113,14 @@ export async function mount(initial, services = {}, onResume) {
 		startTextInput: (text, numbers, field) => textInput.start(text, numbers, field),
 		stopTextInput: () => textInput.stop(),
 	});
+
 	await host.load(new URL("velix-shell-web.wasm", import.meta.url));
 	await connectViewport(host, canvas);
+
 	if (!host.run("velix_start", ...host.memory.writeString(initial))) {
 		return null;
 	}
+
 	// アプリの非同期処理が画面を変えたとき、共通の JS がこれを呼ぶ。
 	/** @type {any} */ (globalThis).__velixWake = () => host.wakeAfter(0);
 	connectInput(host, canvas);

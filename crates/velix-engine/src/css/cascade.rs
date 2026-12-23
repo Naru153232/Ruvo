@@ -8,7 +8,7 @@ use velix_platform::Viewport;
 use super::apply::{Context, apply};
 use super::selector::{Element, Specificity};
 use super::sheet::{Declaration, Keyframes, Sheet, parse_sheet};
-use super::style::{Display, Style};
+use super::style::{Display, Style, TextScale};
 use super::token::{Vars, expand_vars};
 use super::value::Units;
 
@@ -91,6 +91,7 @@ impl StyleSet {
 			.iter()
 			.rev()
 			.flat_map(|source| source.sheet.keyframes.iter().rev())
+			.chain(&self.default.keyframes)
 			.find(|keyframes| &*keyframes.name == name)
 	}
 
@@ -164,6 +165,7 @@ fn compute_style(
 ) -> Style {
 	let mut style = Style::inherit(parent);
 	style.text.vars = compute_vars(declarations, &parent.text.vars);
+	style.text.scale = TextScale::new(viewport.font_scale);
 	// `em` は文字の大きさに、`currentColor` は文字の色に、`flex-direction` は `display` に
 	// 依存するので、先に反映する。
 	let (first, rest): (Vec<&Declaration>, Vec<&Declaration>) = declarations

@@ -190,16 +190,23 @@ impl TextSystem for TestText {
 			.filter(|_| paragraph.wrap)
 			.map_or(usize::MAX, |width| (width / ADVANCE) as usize);
 		let mut lines = vec![Range::default()];
-		for word in text.split_inclusive(' ') {
+		for word in text.split_inclusive([' ', '\n']) {
 			let line = lines.last_mut().expect("必ず1行ある");
 			let used = text[line.clone()].chars().count();
-			if used > 0 && used + word.trim_end().chars().count() > max {
+			let broken = text[line.clone()].ends_with('\n');
+
+			if broken || used > 0 && used + word.trim_end().chars().count() > max {
 				let start = line.end;
 				lines.push(start..start + word.len());
 			} else {
 				line.end += word.len();
 			}
 		}
+
+		if text.ends_with('\n') {
+			lines.push(text.len()..text.len());
+		}
+
 		let mut end = 0;
 		let styles = paragraph.spans.iter().map(|span| {
 			end += span.text.len();
@@ -253,21 +260,57 @@ impl TextLayout for Lines {
 			}
 		}
 	}
-	/// 文字数から位置を求める。1行だけに対応する。
+	/// 行の中の文字数から位置を求める。
 	fn caret(&self, offset: usize) -> Rect {
-		let x = self.text[..offset].chars().count() as f32 * ADVANCE;
-		Rect::new(x, 0.0, 0.0, LINE)
+		self.caret_at(TextPosition {
+			offset,
+			line_end: false,
+		})
 	}
-	/// 一番近い境界を返す。1行だけに対応する。
+	/// 折り返しの位置では、指定した側の行に置く。
+	fn caret_at(&self, position: TextPosition) -> Rect {
+		let TextPosition { offset, line_end } = position;
+		let before = |line: &Range<usize>| line.start < offset || !line_end && line.start == offset;
+		let row = self.lines.iter().rposition(before).unwrap_or(0);
+		let column = self.text[self.lines[row].start..offset].chars().count();
+
+		Rect::new(column as f32 * ADVANCE, row as f32 * LINE, 0.0, LINE)
+	}
+	/// 一番近い境界を返す。
 	fn offset_at(&self, point: Point) -> usize {
-		let count = (point.x / ADVANCE).round().max(0.0) as usize;
-		let mut offsets = self.text.char_indices().map(|(index, _)| index);
-		offsets.nth(count).unwrap_or(self.text.len())
+		self.position_at(point).offset
 	}
-	/// 範囲を1つの矩形で返す。
+	/// 点のある行の中で、一番近い境界を返す。
+	fn position_at(&self, point: Point) -> TextPosition {
+		let last = self.lines.len() - 1;
+		let row = ((point.y / LINE).max(0.0) as usize).min(last);
+		let line = self.lines[row].clone();
+		let text = self.text[line.clone()].trim_end_matches('\n');
+		let count = (point.x / ADVANCE).round().max(0.0) as usize;
+		let mut offsets = text.char_indices().map(|(index, _)| index);
+		let offset = line.start + offsets.nth(count).unwrap_or(text.len());
+
+		TextPosition {
+			offset,
+			line_end: row < last && offset == line.end,
+		}
+	}
+	/// 範囲を行ごとの矩形で返す。
 	fn selection(&self, range: Range<usize>) -> Vec<Rect> {
-		let (start, end) = (self.caret(range.start).x, self.caret(range.end).x);
-		vec![Rect::new(start, 0.0, end - start, LINE)]
+		let columns = |text: &str| text.chars().count() as f32 * ADVANCE;
+		let mut areas = Vec::new();
+
+		for (row, line) in self.lines.iter().enumerate() {
+			let (start, end) = (range.start.max(line.start), range.end.min(line.end));
+
+			if start < end {
+				let x = columns(&self.text[line.start..start]);
+				let width = columns(&self.text[start..end]);
+				areas.push(Rect::new(x, row as f32 * LINE, width, LINE));
+			}
+		}
+
+		areas
 	}
 }
 

@@ -41,3 +41,11 @@ JS 実行、フォント、最終的な描画先、OS との通信は [Platform]
 状態には `aria-checked`（または `checked`）、`aria-pressed`、`aria-selected`、`aria-expanded`、`aria-disabled`、`aria-level`、`aria-valuemin`、`aria-valuemax`、`aria-valuenow`、`aria-valuetext`、`aria-description` を使います。`aria-disabled` は読み上げだけを変えるので、操作も止めるときは `disabled` を使います。
 
 ボタンやタブなど、ほかの役割の中に置いた部品は、WAI-ARIA と同じく公開しません。閉じるボタン付きのタブでは、2つを並べて置いてください。見出し、リンク、段落の中のボタンやリンクは、外側の要素の後に個別に公開します。段落の一部になった `link` は自分の枠を持たないので、位置は段落全体になります。
+
+## 文字サイズとコントラストの設定
+
+ホストはOSの設定を [`Viewport`](../crates/velix-platform/src/host.rs) の `font_scale` と `high_contrast` で渡します。起動中に変わったときも、ほかの値と同じ `Event::Viewport` で渡します。
+
+- `font_scale` は、`px` を含むすべての `font-size`、`line-height`、`letter-spacing` に、文字を並べる直前に1回だけ掛けます。余白や幅の `em` と `rem` には影響しません。高さを固定した部品では大きな文字がはみ出すので、`min-height` を使ってください。
+- `high_contrast` は CSS の `prefers-contrast: more` になります。色は自動では変えません。
+- アプリには `viewport` イベントの `fontScale` と `highContrast` として届きます。
