@@ -15,6 +15,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -40,6 +41,21 @@ final class VelixView extends SurfaceView
 		void onStatus(String message);
 	}
 
+	/** 標準の撮影画面に連携する。同梱しないときは実装クラスをコンパイルしない。 */
+	interface Camera {
+		/** 端末のカメラの有無を調べる。 */
+		boolean available();
+
+		/** 撮影操作を予約する。 */
+		boolean start(long token);
+
+		/** 予約を取り消し、後から届く結果を破棄する。 */
+		void cancel(long token);
+
+		/** 要求に対応する OS の結果だけを受け付ける。 */
+		boolean receive(int request, int result, Intent data);
+	}
+
 	/** 端末の通知窓口。使わない配布版では実装クラスをコンパイルしない。 */
 	interface Notifications {
 		/** 通知サービスの有無を返す。 */
@@ -58,6 +74,7 @@ final class VelixView extends SurfaceView
 	private final StatusListener listener;
 	private final Keyboard keyboard;
 	private final Notifications notifications;
+	private final Camera camera;
 	private final Accessibility accessibility;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable wake = this::onWake;
@@ -87,6 +104,7 @@ final class VelixView extends SurfaceView
 		this.listener = listener;
 		keyboard = new Keyboard(this);
 		notifications = DeviceFeatures.notifications(this, context, handler);
+		camera = DeviceFeatures.camera(this, context, handler);
 		accessibility = new Accessibility(this);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
 		setFocusable(true);
@@ -441,6 +459,29 @@ final class VelixView extends SurfaceView
 		} catch (SecurityException denied) {
 			return false;
 		}
+	}
+
+	/** 端末と同梱版の両方がカメラに対応する場合だけ撮影を有効にする。 */
+	@Override
+	public boolean supportsCamera() {
+		return camera != null && !finished && camera.available();
+	}
+
+	/** 撮影画面は JNI から戻った後に開始する。 */
+	@Override
+	public boolean startCapture(long token) {
+		return camera != null && !finished && camera.start(token);
+	}
+
+	/** 中止された依頼への返答を取り消す。 */
+	@Override
+	public void cancelCapture(long token) {
+		if (camera != null) camera.cancel(token);
+	}
+
+	/** このビューから依頼した結果かどうかを確かめる。 */
+	boolean captureResult(int request, int result, Intent data) {
+		return camera != null && !finished && camera.receive(request, result, data);
 	}
 
 	/** 通知サービスが使えることを OS の許可と区別する。 */

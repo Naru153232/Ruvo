@@ -46,7 +46,9 @@ export class Images {
 	 * @param {string} source 画像の場所
 	 */
 	load(id, source) {
-		return this.decode(id, source, `画像を読み込めません: ${source}`);
+		const message = source.startsWith("blob:") ? "一時画像を読み込めません"
+			: `画像を読み込めません: ${source}`;
+		return this.decode(id, source, message);
 	}
 
 	/**

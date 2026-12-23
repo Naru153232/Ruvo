@@ -98,7 +98,7 @@ impl Notifications {
 			return Err(DeviceError::Unavailable);
 		}
 		let action = parse(args)?;
-		if action != NotificationAction::Query && !gesture.take_notification() {
+		if action != NotificationAction::Query && !gesture.take_prompt() {
 			return Err(DeviceError::Denied);
 		}
 		if self.pending.is_some() || self.last_token >= i64::MAX as u64 {

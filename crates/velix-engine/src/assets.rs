@@ -77,6 +77,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			source: source.to_owned(),
 			size: None,
 		});
+		// 期限切れや別の撮影の名前は外部の URL として読み込まない。
+		if source.starts_with("velix-photo:") {
+			if let Some(frame) = self.camera.frame(source) {
+				self.platform.load_camera_image(id, frame);
+			}
+			return;
+		}
 		let Some(asset) = source.strip_prefix(ASSET_PREFIX) else {
 			return self.platform.load_image(id, source);
 		};
@@ -109,7 +116,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.tree.mark_layout(node);
 			}
 			Err(error) => {
-				let message = format!("画像を読み込めません: {}: {error}", image.source);
+				// 一時画像の名前やブラウザの URL が失敗理由に入っていても出力しない。
+				let message = if image.source.starts_with("blob:")
+					|| image.source.starts_with("velix-photo:")
+				{
+					"一時画像を読み込めません".to_owned()
+				} else {
+					format!("画像を読み込めません: {}: {error}", image.source)
+				};
 				self.platform.log(LogLevel::Error, &message);
 			}
 		}

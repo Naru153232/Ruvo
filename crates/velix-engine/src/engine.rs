@@ -45,6 +45,8 @@ pub struct Engine<P, J, T> {
 	storage_wake: Option<Time>,
 	/// OS の通知許可と投稿はタイマーを使わず、ホストの完了通知で再開する。
 	notifications: crate::notifications::Notifications,
+	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
+	pub(crate) camera: crate::camera::Camera,
 	/// 受け取った画像ファイルの中身。
 	pub(crate) assets: HashMap<String, Vec<u8>>,
 	pub(crate) next_image: u64,
@@ -118,6 +120,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			requested_wake: None,
 			storage_wake: None,
 			notifications: Default::default(),
+			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
 		};
@@ -129,6 +132,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"name": engine.platform.name(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
 			"notifications": engine.platform.supports_notifications(),
+			"camera": engine.platform.supports_camera(),
 		});
 		engine.emit(0, "hostInfo", host);
 		engine.emit(0, "viewport", viewport_payload(&viewport));
@@ -233,6 +237,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		self.settle();
 		handled
+	}
+
+	/// 照合に成功した撮影結果だけを一度 JS に伝え、応答後の描画を予約する。
+	pub fn complete_capture(
+		&mut self,
+		token: u64,
+		result: Result<velix_platform::CameraFrame, velix_platform::DeviceError>,
+	) {
+		match self
+			.camera
+			.complete(&mut self.js, self.platform.now(), token, result)
+		{
+			Ok(false) => return,
+			Ok(true) => (),
+			Err(error) => self.report(&error, None),
+		}
+		self.collect_and_report(false);
+		self.settle();
 	}
 
 	/// ホストが UI スレッドで通知結果を返す。中止後の古い応答では JS を起こさない。
@@ -364,6 +386,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		if kind == "device" {
 			if let Err(error) = gesture.request(&mut self.platform, &mut self.js, target, &op[2..])
+			{
+				self.report(&error, None);
+			}
+			return;
+		}
+		if kind == "camera" {
+			if let Err(error) =
+				self.camera
+					.request(&mut self.platform, &mut self.js, gesture, target, &op[2..])
 			{
 				self.report(&error, None);
 			}

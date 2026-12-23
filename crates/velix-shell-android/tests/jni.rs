@@ -22,9 +22,21 @@ const { commit, onEvent, hostInfo } = globalThis.__velix;
 commit([['create',1,'view'],['create',2,'input'],['insert',1,2,null],
 	['create',3,'image'],['prop',3,'src','velix-asset:src/logo.png'],['insert',1,3,null],
 	['create',4,'button'],['text',5,'送信'],['insert',4,5,null],['insert',1,4,null],['root',1]]);
+// カメラを組み込んだホストでは、受け取った結果をボタンの文字で示す。
+let presses = 0;
+if (hostInfo.camera) {
+	commit([['create',6,'button'],['text',7,'撮影'],['insert',6,7,null],['insert',1,6,null]]);
+	globalThis.__velix.deviceResult = m => {
+		if (m.id === 8) commit([['setText',7,m.error || JSON.parse(m.value).src]]);
+	};
+}
 // 起動時は拒否される。同じ要求を支援技術によるボタン操作から行う。
 commit([['device',1,'copy','未操作'],['device',2,'impact','light']]);
 onEvent((id, type) => {
+	if (id === 6 && type === 'click') {
+		if (presses++ === 0) commit([['camera',7,'capture'],['camera',7,'cancel']]);
+		else commit([['camera',8,'capture']]);
+	}
 	if (id === 4 && type === 'click') {
 		if (hostInfo.clipboardWrite) commit([['device',3,'copy','日本語🌸']]);
 		if (hostInfo.haptics) commit([['device',4,'impact','heavy']]);
@@ -77,6 +89,9 @@ fn library_folder() -> PathBuf {
 		}
 		if cfg!(feature = "notifications") {
 			features.push("notifications");
+		}
+		if cfg!(feature = "camera") {
+			features.push("camera");
 		}
 		cargo.args(["--no-default-features", "--features", &features.join(",")]);
 	}
@@ -189,6 +204,7 @@ fn java_drives_the_host() {
 			"-Dvelix.notifications={}",
 			cfg!(feature = "notifications")
 		))
+		.arg(format!("-Dvelix.camera={}", cfg!(feature = "camera")))
 		.arg(library)
 		.arg("-cp")
 		.arg(classes.path())

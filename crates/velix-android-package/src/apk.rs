@@ -17,6 +17,7 @@ pub struct AppFeatures {
 	pub storage: bool,
 	pub haptics: bool,
 	pub notifications: bool,
+	pub camera: bool,
 }
 
 /// APK に入れる共有ライブラリ。
@@ -157,6 +158,7 @@ impl AndroidSdk {
 					storage: true,
 					haptics: true,
 					notifications: true,
+					camera: true,
 				},
 				work,
 				&contents,
@@ -231,13 +233,22 @@ impl AndroidSdk {
 		} else {
 			"null"
 		};
+		let camera = if features.camera {
+			files.push(sources.with_file_name("camera").join("CameraCapture.java"));
+			"new CameraCapture(view, activity, handler)"
+		} else {
+			"null"
+		};
 		let flags = work.join("DeviceFeatures.java");
 		let definitions = format!(
 			"// このホストに組み込む機能。\npackage dev.velix.shell;\nfinal class DeviceFeatures {{\n\
 			 \tstatic final boolean STORAGE = {};\n\tstatic final boolean HAPTICS = {};\n\
 			 \t/** 通知を選んだアプリのみ利用できる。 */\n\
 			 \tstatic VelixView.Notifications notifications(VelixView view, android.app.Activity activity,\n\
-			 \t\t\tandroid.os.Handler handler) {{ return {notifications}; }}\n}}\n",
+			 \t\t\tandroid.os.Handler handler) {{ return {notifications}; }}\n\
+			 \t/** 撮影を選んだアプリのみ標準カメラへの窓口を作る。 */\n\
+			 \tstatic VelixView.Camera camera(VelixView view, android.app.Activity activity,\n\
+			 \t\t\tandroid.os.Handler handler) {{ return {camera}; }}\n}}\n",
 			features.storage, features.haptics
 		);
 		fs::write(&flags, definitions).map_err(PackageError::io(&flags))?;

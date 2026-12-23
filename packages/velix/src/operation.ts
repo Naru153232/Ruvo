@@ -102,7 +102,11 @@ export function byteLength(text: string, limit: number): number {
 	return bytes;
 }
 
-type Pending = { finish: Finish<string | null>; fail: Fail; kind: "storage" | "device" | "notification" };
+type Pending = {
+	finish: Finish<string | null>;
+	fail: Fail;
+	kind: "storage" | "device" | "notification" | "camera";
+};
 const pending = new Map<number, Pending>();
 
 /** native ホストが完了した操作だけを解決する。中止後に届いた結果は無視する。 */
@@ -147,7 +151,7 @@ function cleanup(): void {
 host()?.onDispose?.(cleanup);
 
 /** 同じ押下に対して一度だけ要求を受け付ける。中止した要求は枠を消費しない。 */
-export function takeGesture(gesture: Runtime["gesture"], method: "copy" | "impact" | "notifications"): void {
+export function takeGesture(gesture: Runtime["gesture"], method: "copy" | "impact" | "prompt"): void {
 	if (!gesture || gesture[method]) throw new DeviceError("denied");
 	gesture[method] = true;
 }

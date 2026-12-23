@@ -39,6 +39,22 @@ pub trait Services {
 	/// クリップボードへ文字列を書く。
 	fn write_clipboard(&self, text: &str) -> Result<(), velix_platform::DeviceError>;
 
+	/// OS の撮影画面を利用できるかを調べる。
+	#[cfg(feature = "camera")]
+	fn supports_camera(&self) -> bool {
+		false
+	}
+
+	/// 呼び出しが終わった後に、番号に対応する結果を UI スレッドに返す。
+	#[cfg(feature = "camera")]
+	fn start_capture(&self, _token: u64) -> Result<(), velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
+
+	/// まだ届いていない撮影結果を取り消す。
+	#[cfg(feature = "camera")]
+	fn cancel_capture(&self, _token: u64) {}
+
 	/// UI スレッド上で OS の確認を受け付けられるかを調べる。
 	#[cfg(feature = "notifications")]
 	fn supports_notifications(&self) -> bool {

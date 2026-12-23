@@ -63,6 +63,26 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/storage.ts"),
 	),
 	(
+		"velix/camera",
+		"camera.ts",
+		include_str!("../../../packages/velix/src/camera.ts"),
+	),
+	(
+		"velix/camera-mock",
+		"camera-mock.ts",
+		include_str!("../../../packages/velix/src/camera-mock.ts"),
+	),
+	(
+		"velix/camera-size",
+		"camera-size.ts",
+		include_str!("../../../packages/velix/src/camera-size.ts"),
+	),
+	(
+		"velix/camera-web",
+		"camera-web.ts",
+		include_str!("../../../packages/velix/src/camera-web.ts"),
+	),
+	(
 		"velix/clipboard",
 		"clipboard.ts",
 		include_str!("../../../packages/velix/src/clipboard.ts"),
@@ -175,6 +195,7 @@ fn device_module(name: &oxc::ast::ast::ImportDeclarationSpecifier<'_>) -> Option
 	match crate::module::name_of(&item.imported).as_str() {
 		"Platform" | "Keyboard" | "SystemTheme" => Some("velix/environment"),
 		"DeviceError" => Some("velix/operation"),
+		"Camera" => Some("velix/camera"),
 		"Clipboard" => Some("velix/clipboard"),
 		"Haptics" => Some("velix/haptics"),
 		"FileSystem" | "createMemoryFileSystem" => Some("velix/files"),

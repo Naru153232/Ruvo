@@ -8,6 +8,9 @@
 //! Java にはポインターではなく番号を渡す。知らない番号や、作ったのと別のスレッドからの
 //! 呼び出しは、何もせずに戻る。panic は Java の例外になり、JNI の境界を越えない。
 
+#[cfg(feature = "camera")]
+mod camera;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -156,6 +159,24 @@ impl Services for JavaServices {
 			.ok_or(DeviceError::Io)?
 			.then_some(())
 			.ok_or(DeviceError::Denied)
+	}
+
+	/// システムの撮影機能の有無を返す。
+	#[cfg(feature = "camera")]
+	fn supports_camera(&self) -> bool {
+		camera::available(self)
+	}
+
+	/// UI スレッドでの撮影を予約する。
+	#[cfg(feature = "camera")]
+	fn start_capture(&self, token: u64) -> std::result::Result<(), DeviceError> {
+		camera::start(self, token)
+	}
+
+	/// 予約または結果待ちを取り消す。
+	#[cfg(feature = "camera")]
+	fn cancel_capture(&self, token: u64) {
+		camera::cancel(self, token);
 	}
 
 	/// 実行中のアプリで通知サービスが利用できるかを調べる。

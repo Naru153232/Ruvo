@@ -9,7 +9,7 @@ use crate::script;
 pub(super) struct Gesture {
 	clipboard: bool,
 	haptics: bool,
-	notification: bool,
+	prompt: bool,
 }
 
 impl Gesture {
@@ -18,13 +18,13 @@ impl Gesture {
 		Self {
 			clipboard: pressed,
 			haptics: pressed,
-			notification: pressed,
+			prompt: pressed,
 		}
 	}
 
-	/// 許可画面と通知表示に共通の、押下一回分の受付枠を取り出す。
-	pub(super) fn take_notification(&mut self) -> bool {
-		std::mem::take(&mut self.notification)
+	/// 撮影、許可画面と通知表示に共通の、押下一回分の受付枠を取り出す。
+	pub(super) fn take_prompt(&mut self) -> bool {
+		std::mem::take(&mut self.prompt)
 	}
 
 	/// SDK を通らない入力でも操作の種類、引数と発生時点を確認する。

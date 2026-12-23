@@ -11,6 +11,7 @@ pub struct NativeFeatures {
 	pub files: bool,
 	pub haptics: bool,
 	pub notifications: bool,
+	pub camera: bool,
 }
 
 /// 配布用 JS と、そのコードから判定したネイティブ機能。

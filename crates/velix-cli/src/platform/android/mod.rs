@@ -81,6 +81,7 @@ impl Driver for Android {
 				storage: features.storage || features.files,
 				haptics: features.haptics,
 				notifications: features.notifications,
+				camera: features.camera,
 			},
 		)?)
 	}

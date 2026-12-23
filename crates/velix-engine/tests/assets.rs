@@ -62,6 +62,20 @@ fn changed_images_are_reloaded() {
 	assert_eq!(app.record.borrow().images.len(), 2);
 }
 
+/// 期限切れのプレビューを読み直しても一時 URL やホストからの失敗理由を出さない。
+#[test]
+fn private_previews_are_not_logged() {
+	for source in ["blob:https://example.test/temporary", "velix-photo:35"] {
+		let ops = IMAGE.replace("velix-asset:src/logo.png", source);
+		let mut app = App::with_ops(&ops, "");
+		app.engine.handle(Event::ImageLoaded {
+			id: 1,
+			result: Err(format!("failed to load {source}")),
+		});
+		assert_eq!(app.record.borrow().logs, ["一時画像を読み込めません"]);
+	}
+}
+
 /// 読めない画像とフォントが、ファイル名の分かる記録になることを確認する。
 #[test]
 fn unusable_assets_are_reported() {

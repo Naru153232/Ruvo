@@ -5,6 +5,7 @@
 //! [`Engine::frame`] が返す画面を描く。
 
 mod assets;
+mod camera;
 pub mod css;
 mod device;
 mod edit;

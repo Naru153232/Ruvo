@@ -420,6 +420,16 @@ impl Host {
 		})
 	}
 
+	/// インラインで渡された画素だけを受け取る。元のファイルやカメラの URI は扱わない。
+	#[cfg(feature = "camera")]
+	pub(crate) fn capture_result(
+		&mut self,
+		token: u64,
+		result: Result<velix_platform::CameraFrame, velix_platform::DeviceError>,
+	) {
+		self.engine.complete_capture(token, result);
+	}
+
 	/// LocalNotifications と共通の番号だけを結果に変換し、OS の文面は返さない。
 	#[cfg(feature = "notifications")]
 	pub(crate) fn notification_result(&mut self, token: i64, code: i32) {

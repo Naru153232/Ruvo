@@ -9,6 +9,7 @@ package dev.velix.shell;
 
 import android.app.Activity;
 import android.content.ComponentCallbacks2;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -130,6 +131,14 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 	protected void onStart() {
 		super.onStart();
 		view.setLifecycle(Native.INACTIVE);
+	}
+
+	/** このビューの撮影の結果だけを引き取り、他の画面からの結果は親に返す。 */
+	@Override
+	protected void onActivityResult(int request, int result, Intent data) {
+		if (view == null || !view.captureResult(request, result, data)) {
+			super.onActivityResult(request, result, data);
+		}
 	}
 
 	/** 通知の結果を依頼したビューへ返し、無関係な結果は親に任せる。 */

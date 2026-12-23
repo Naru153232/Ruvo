@@ -80,6 +80,7 @@ fn indirect_imports_keep_the_device_surface() {
 		assert!(contains(&update, "velix/clipboard"), "{source}");
 		let bundle = update.package(true, false).unwrap();
 		assert!(bundle.features.haptics, "{source}");
+		assert!(bundle.features.camera, "{source}");
 		assert!(!bundle.features.notifications);
 		assert!(!bundle.features.storage);
 		assert!(bundle.features.files);
@@ -114,6 +115,36 @@ fn explicit_notification_imports_only() {
 			..Default::default()
 		}
 	);
+}
+
+/// 型、代役や別の端末操作だけのプロジェクトでは、撮影画面を組み込まない。
+#[test]
+fn camera_requires_the_implementation() {
+	for source in [
+		r#"import type { Photo } from "velix/device"; export const x: Photo | null = null;"#,
+		r#"import { createCameraMock } from "velix/camera-mock";
+		   export const x = createCameraMock("denied");"#,
+		r#"import { Platform } from "velix/device"; export const x = Platform;"#,
+	] {
+		let update = compile(source);
+		assert!(!contains(&update, "velix/camera"));
+		assert!(!contains(&update, "velix/camera-web"));
+		assert!(!update.package(true, true).unwrap().features.camera);
+	}
+	let real = compile(
+		r#"import { Camera as Lens } from "velix/device";
+		export const capture = () => Lens.capture();"#,
+	);
+	assert!(contains(&real, "velix/camera"));
+	for minify in [true, false] {
+		assert_eq!(
+			real.package(true, minify).unwrap().features,
+			NativeFeatures {
+				camera: true,
+				..Default::default()
+			}
+		);
+	}
 }
 
 /// 同梱対象の集合が変わる場合、機能判定も同じ集合を使う。

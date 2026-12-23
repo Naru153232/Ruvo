@@ -24,6 +24,8 @@ final class JniTest implements HostCallbacks {
 	private int lastImpact = -1;
 	private long notification;
 	private long cancelled;
+	private long capture;
+	private long stopped;
 	private String notice;
 	private String decoded;
 
@@ -76,6 +78,25 @@ final class JniTest implements HostCallbacks {
 	@Override
 	public void cancelNotification(long token) {
 		cancelled = token;
+	}
+
+	/** 合成画像を返せることを知らせる。 */
+	@Override
+	public boolean supportsCamera() {
+		return true;
+	}
+
+	/** 依頼の番号だけを保存し、システムのカメラは開かない。 */
+	@Override
+	public boolean startCapture(long token) {
+		capture = token;
+		return true;
+	}
+
+	/** 中止した撮影の番号を覚える。 */
+	@Override
+	public void cancelCapture(long token) {
+		stopped = token;
 	}
 
 	/** 振動を出さず、種別を記録する。 */
@@ -177,6 +198,34 @@ final class JniTest implements HostCallbacks {
 		check("通信の通知なし", 0, events.availablePermits());
 	}
 
+	/** 合成画像と異常な寸法を順に送り、重複した結果と中止済みの結果が混ざらないか試す。 */
+	private void checkCapture(long id) {
+		check("撮影ボタンの有無", Boolean.getBoolean("velix.camera"), Native.activate(id, 6));
+		if (!Boolean.getBoolean("velix.camera")) return;
+		check("撮影を中止", 1, stopped);
+		check("再度撮影", true, Native.activate(id, 6));
+		check("二回目の番号", 2, capture);
+		Native.captureResult(id, stopped, 0, 1, 1, new byte[4]);
+		Native.captureResult(id, capture, 0, 640, 641, new byte[0]);
+		checkLabel(id, "too_large");
+		check("三回目の撮影", true, Native.activate(id, 6));
+		Native.captureResult(id, capture, 0, 2, 1, new byte[7]);
+		checkLabel(id, "corrupt");
+		check("四回目の撮影", true, Native.activate(id, 6));
+		Native.captureResult(id, capture, 1, 0, 0, null);
+		checkLabel(id, "cancelled");
+		check("五回目の撮影", true, Native.activate(id, 6));
+		Native.captureResult(id, capture, 0, 2, 1, new byte[8]);
+		Native.captureResult(id, capture, 3, 0, 0, null);
+		checkLabel(id, "velix-photo:5");
+	}
+
+	/** 描画後に支援技術から読める文字を検査する。 */
+	private static void checkLabel(long id, String label) {
+		Native.draw(id);
+		check(label, true, Native.semantics(id).contains(label));
+	}
+
 	/** 描画、タッチ入力、文字の変換とクリップボードの流れを両モードで共有する。 */
 	private void exerciseInput(long id) {
 		check("画像の中身", "画像", decoded);
@@ -203,6 +252,7 @@ final class JniTest implements HostCallbacks {
 		} else {
 			check("通知なし", 0, notification);
 		}
+		checkCapture(id);
 		for (int action = 0; action < 2; action++) {
 			int[] header = {action, 0, 0, 0, 0, 0};
 			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});

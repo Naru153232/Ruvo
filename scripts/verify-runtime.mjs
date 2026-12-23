@@ -10,7 +10,7 @@ const dir = process.argv[2];
 const features = process.argv[3];
 if (features && features !== "base") {
 	const options = features.split(",");
-	assert(options.every((f) => ["storage", "files", "haptics", "notifications"].includes(f)), features);
+	assert(options.every((f) => ["storage", "files", "haptics", "notifications", "camera"].includes(f)), features);
 	assert.equal(new Set(options).size, options.length);
 }
 assert(dir, "検査するアプリの場所を指定してください");
@@ -25,7 +25,11 @@ function checkFeatures(name, bytes) {
 	const files = features.includes("files");
 	const haptics = features.includes("haptics");
 	const notifications = features.includes("notifications");
+	const camera = features.includes("camera");
 	if (name === "classes.dex") {
+		assert.equal(bytes.includes("CameraCapture"), camera, "Android の撮影処理");
+		assert.equal(bytes.includes("android.media.action.IMAGE_CAPTURE"), camera, "標準カメラの呼び出し");
+		assert(!bytes.includes("android.permission.CAMERA"), "端末の撮影権限は不要");
 		assert.equal(bytes.includes("LocalNotifications"), notifications, "Android の通知の実装クラス");
 		assert.equal(bytes.includes("velix.local"), notifications, "Android の通知チャンネル");
 		assert.equal(bytes.includes("Landroid/app/NotificationManager;"), notifications, "Android の通知 API");

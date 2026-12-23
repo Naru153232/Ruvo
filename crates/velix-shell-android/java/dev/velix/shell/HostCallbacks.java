@@ -25,6 +25,15 @@ interface HostCallbacks {
 	/** クリップボードへ文字列を書く。OS に拒否されたら false。 */
 	boolean writeClipboard(String text);
 
+	/** カメラの有無を調べる。権限もファイルも要求しない。 */
+	boolean supportsCamera();
+
+	/** 撮影画面を開く依頼を次の UI イベントへ回す。 */
+	boolean startCapture(long token);
+
+	/** 撮影前の予約、または結果待ちを中止する。 */
+	void cancelCapture(long token);
+
 	/** 端末が通知に対応するかを許可状態とは独立に確認する。 */
 	boolean supportsNotifications();
 

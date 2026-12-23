@@ -51,6 +51,22 @@ pub trait Platform {
 		crate::DeviceSupport::default()
 	}
 
+	/// 標準の撮影操作を利用できるかを返す。この確認で撮影を開始しない。
+	fn supports_camera(&self) -> bool {
+		false
+	}
+
+	/// 撮影を依頼する。利用者の操作が済んだ後、同じ番号で一度だけ応答する。
+	fn start_capture(&mut self, _token: u64) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
+	/// 未完了の撮影結果を破棄する。既に開いた OS の画面は利用者が閉じる。
+	fn cancel_capture(&mut self, _token: u64) {}
+
+	/// 検査済みの画素を画像として受け取り、通常の画像と同じ経路で寸法を返す。
+	fn load_camera_image(&mut self, _id: ImageId, _frame: &crate::CameraFrame) {}
+
 	/// 通知を組み込んだホストかを返す。許可状態はアプリごとに別途照会する。
 	fn supports_notifications(&self) -> bool {
 		false

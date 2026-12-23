@@ -3,6 +3,8 @@ export { Platform, SystemTheme, Keyboard } from "velix/environment";
 export type { PlatformName, SystemColorScheme } from "velix/environment";
 export { DeviceError } from "velix/operation";
 export type { DeviceTask, DeviceErrorCode } from "velix/operation";
+export { Camera } from "velix/camera";
+export type { CameraService, Photo } from "velix/camera";
 export { Clipboard } from "velix/clipboard";
 export { Haptics } from "velix/haptics";
 export type { ImpactStyle } from "velix/haptics";

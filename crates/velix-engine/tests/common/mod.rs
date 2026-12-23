@@ -26,6 +26,8 @@ pub struct Record {
 	pub copies: usize,
 	pub impacts: Vec<Impact>,
 	pub deny_copy: bool,
+	pub captures: Vec<u64>,
+	pub cancelled_captures: Vec<u64>,
 	pub notifications: Vec<NotificationRequest>,
 	pub cancelled_notifications: Vec<u64>,
 	/// 画像として渡された番号とバイト列。
@@ -84,6 +86,26 @@ impl Platform for TestPlatform {
 	/// 編集中の文字が変わった知らせを数える。
 	fn text_input_changed(&mut self) {
 		self.0.borrow_mut().text_input_changes += 1;
+	}
+	/// テスト時の合成画像だけを受け付ける。
+	fn supports_camera(&self) -> bool {
+		true
+	}
+	/// 利用者が選択するまで完了を保留する。
+	fn start_capture(&mut self, token: u64) -> Result<(), DeviceError> {
+		self.0.borrow_mut().captures.push(token);
+		Ok(())
+	}
+	/// 中止された撮影を記録する。
+	fn cancel_capture(&mut self, token: u64) {
+		self.0.borrow_mut().cancelled_captures.push(token);
+	}
+	/// 描画先が読み出した画素だけを記録する。
+	fn load_camera_image(&mut self, id: ImageId, frame: &CameraFrame) {
+		self.0
+			.borrow_mut()
+			.images
+			.push((id, frame.pixels().to_vec()));
 	}
 	/// 実際の OS に通知を送らず、依頼と中止の番号を記録する。
 	fn supports_notifications(&self) -> bool {

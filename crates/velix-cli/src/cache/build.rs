@@ -45,6 +45,7 @@ impl Build {
 			storage: requested.storage && matches!(self.platform, "ios" | "android" | "macos"),
 			files: requested.files && matches!(self.platform, "ios" | "android" | "macos"),
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
+			camera: requested.camera && self.platform == "android",
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
 		};
@@ -91,6 +92,9 @@ impl Build {
 		}
 		if self.features.notifications {
 			features.push_str(",notifications");
+		}
+		if self.features.camera {
+			features.push_str(",camera");
 		}
 		features
 	}

@@ -72,7 +72,7 @@ function permission(name: PermissionName, request: boolean): DeviceTask<Permissi
 		validateName(name);
 		const engine = host();
 		if (!engine || !available()) throw new DeviceError("unavailable");
-		if (request) takeGesture(gesture, "notifications");
+		if (request) takeGesture(gesture, "prompt");
 		if (engine.hostInfo?.name !== "web") {
 			return submit(engine, "notification", [request ? "request" : "query"], {
 				finish: receive(finish, fail), fail,
@@ -112,7 +112,7 @@ export const Notifications: NotificationService = {
 			const { title, body } = validateMessage(message);
 			const engine = host();
 			if (!engine || !available()) throw new DeviceError("unavailable");
-			takeGesture(gesture, "notifications");
+			takeGesture(gesture, "prompt");
 			if (engine.hostInfo?.name !== "web") {
 				return submit(engine, "notification", ["show", title, body], {
 					finish: (value) => value === null ? finish() : fail(new DeviceError("io")), fail,

@@ -246,6 +246,27 @@ fn packaged_features_match_the_platform_and_cache() {
 		b
 	};
 	let key = |b: &Build| engine_key(source.path(), &toolchain(), b).unwrap();
+	let camera = |platform| {
+		let mut build = Build {
+			platform,
+			..build()
+		};
+		build.configure(
+			Optimization::Size,
+			velix_compiler::NativeFeatures {
+				camera: true,
+				..Default::default()
+			},
+		);
+		build
+	};
+	let android = camera("android");
+	assert_eq!(android.cargo_features(), "packaged,camera");
+	assert_ne!(key(&android), key(&target("android", false, false)));
+	for platform in ["macos", "ios", "web", "headless"] {
+		assert_eq!(camera(platform).cargo_features(), "packaged");
+		assert_eq!(key(&camera(platform)), key(&target(platform, false, false)));
+	}
 	let ios = target("ios", true, true);
 	assert_eq!(ios.cargo_features(), "packaged,storage,haptics");
 	let both = key(&ios);

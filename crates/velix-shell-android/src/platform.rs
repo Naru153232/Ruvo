@@ -142,6 +142,35 @@ impl Platform for AndroidPlatform {
 		self.services.write_clipboard(text)
 	}
 
+	/// カメラを含むホストでだけ装置の有無を調べる。
+	#[cfg(feature = "camera")]
+	fn supports_camera(&self) -> bool {
+		self.services.supports_camera()
+	}
+
+	/// 撮影画面を開く操作を Java 側に予約する。
+	#[cfg(feature = "camera")]
+	fn start_capture(&mut self, token: u64) -> Result<(), velix_platform::DeviceError> {
+		self.services.start_capture(token)
+	}
+
+	/// 撮影画面の終了後に返る予定だった結果を破棄する。
+	#[cfg(feature = "camera")]
+	fn cancel_capture(&mut self, token: u64) {
+		self.services.cancel_capture(token);
+	}
+
+	/// 画像の所有者は通常の描画処理。元のプレビューを解放した後も表示中の画素は保持する。
+	#[cfg(feature = "camera")]
+	fn load_camera_image(&mut self, id: ImageId, frame: &velix_platform::CameraFrame) {
+		let image = Image {
+			width: frame.width(),
+			height: frame.height(),
+			pixels: frame.pixels().to_vec(),
+		};
+		self.requests.borrow_mut().images.push((id, Ok(image)));
+	}
+
 	/// OS が通知に対応しているかを返す。許可状態は別途取得する。
 	#[cfg(feature = "notifications")]
 	fn supports_notifications(&self) -> bool {
@@ -169,7 +198,7 @@ impl Platform for AndroidPlatform {
 		self.services.impact(style)
 	}
 
-	/// `import` していない画像は読まない。
+	/// バンドルの画像と撮影プレビュー以外の URL やファイルは読まない。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let result = Err("Android で表示できるのは import した画像だけです".to_owned());
 		self.requests.borrow_mut().images.push((id, result));

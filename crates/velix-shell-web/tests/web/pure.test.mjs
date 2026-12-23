@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { splitId } from "../../web/accessibility.js";
-import { imageType } from "../../web/images.js";
+import { Images, imageType } from "../../web/images.js";
 import { findLocation } from "../../web/script-host.js";
 import { parseSettings } from "../../web/settings.js";
 import { compositionRange } from "../../web/text-input.js";
@@ -55,6 +55,29 @@ test("ブラウザごとのスタックから、アプリの最初の位置を�
 	assert.deepEqual(findLocation(chrome.split("\n").slice(1).join("\n")), expected);
 	assert.equal(findLocation("Error\n    at http://127.0.0.1:1/main.js:1:1"), null);
 	assert.equal(findLocation("    at wasm://wasm/0a1b:wasm-function[3]:0x12"), null);
+});
+
+test("失敗の理由にプレビューの URL を含めず、解放済みの画像を保持しない", async (t) => {
+	const failed = [];
+	/** 画像を読み込めないブラウザを用意する。 */
+	class BrokenImage {
+		/** 正常な画素を受け取れなかったことを通知する。 */
+		async decode() { throw new Error("decode"); }
+	}
+	const original = Object.getOwnPropertyDescriptor(globalThis, "Image");
+	t.after(() => {
+		if (original) Object.defineProperty(globalThis, "Image", original);
+		else delete globalThis.Image;
+	});
+	globalThis.Image = BrokenImage;
+	const images = new Images((id, width, height, error) => failed.push([id, error]));
+	await images.load(1, "blob:https://example.test/preview");
+	const job = images.load(2, "blob:https://example.test/previous");
+	images.release(2);
+	await job;
+	assert.deepEqual(failed, [[1, "一時画像を読み込めません"]]);
+	assert.equal(images.get(1), undefined);
+	assert.equal(images.get(2), undefined);
 });
 
 test("SVG だけ種類を伝える", () => {
