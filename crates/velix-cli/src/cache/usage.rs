@@ -9,9 +9,10 @@ use serde::Serialize;
 use super::guard;
 
 /// 中間生成物は複数の OS が共有するため、対象別に重複計上しない。
-const AREAS: [&str; 5] = [
+const AREAS: [&str; 6] = [
 	"engines",
 	"build",
+	"build-debug",
 	"build-balanced",
 	"build-size",
 	"build-speed",

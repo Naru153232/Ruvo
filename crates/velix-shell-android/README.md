@@ -66,4 +66,5 @@ adb shell "run-as dev.velix.shell sh -c 'umask 077; mkdir -p files; cat > files/
 - IME への文字の位置の通知(CursorAnchorInfo)と、戻る操作の途中の予告表示。
 - 開発版での位置の取得。共用のアプリ ID に権限が付くため、対応させない。
   [理由と試し方](../../docs/decisions/location.md) を参照。
+- 高コントラスト文字の設定は Android 16 以降だけで読む。それより前は公開 API がない。
 - 配布用の鍵による署名と AAB。今の APK はローカルの開発用の鍵で署名する。

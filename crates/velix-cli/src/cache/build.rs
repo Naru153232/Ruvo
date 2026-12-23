@@ -3,9 +3,11 @@
 use velix_compiler::NativeFeatures;
 
 /// 配布用 Rust バイナリの最適化。標準は Cargo の release 設定。
+/// `debug` は原因を調べるための配布版で、記号と行の情報を残す。
 #[derive(Debug, Clone, Copy, clap::ValueEnum, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Optimization {
+	Debug,
 	Balanced,
 	Size,
 	Speed,
@@ -15,6 +17,7 @@ impl Optimization {
 	/// 生成物とキャッシュの区別に使う安定した名前。
 	pub(super) fn name(self) -> &'static str {
 		match self {
+			Self::Debug => "debug",
 			Self::Balanced => "balanced",
 			Self::Size => "size",
 			Self::Speed => "speed",
@@ -55,14 +58,31 @@ impl Build {
 			biometrics: false,
 			share: false,
 		};
-		let strip = if matches!(mode, Optimization::Size) {
-			"symbols"
-		} else {
-			"debuginfo"
+		let strip = match mode {
+			Optimization::Debug => "none",
+			Optimization::Size => "symbols",
+			Optimization::Balanced | Optimization::Speed => "debuginfo",
 		};
+
 		self.env
 			.push(("CARGO_PROFILE_RELEASE_STRIP".into(), strip.into()));
+
 		match mode {
+			// 出力先を変えないように release のまま、調べるための設定だけを足す。
+			Optimization::Debug => {
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "1".into()));
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_DEBUG".into(), "full".into()));
+				self.env.push((
+					"CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS".into(),
+					"true".into(),
+				));
+				self.env.push((
+					"CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS".into(),
+					"true".into(),
+				));
+			}
 			Optimization::Size => {
 				self.env
 					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "z".into()));
@@ -86,25 +106,33 @@ impl Build {
 		if self.optimize.is_none() {
 			return "development".into();
 		}
+
 		let mut features = String::from("packaged");
+
 		if self.features.storage {
 			features.push_str(",storage");
 		}
+
 		if self.features.files {
 			features.push_str(",files");
 		}
+
 		if self.features.haptics {
 			features.push_str(",haptics");
 		}
+
 		if self.features.notifications {
 			features.push_str(",notifications");
 		}
+
 		if self.features.camera {
 			features.push_str(",camera");
 		}
+
 		if self.features.location {
 			features.push_str(",location");
 		}
+
 		features
 	}
 }

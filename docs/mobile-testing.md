@@ -50,7 +50,7 @@ node --experimental-strip-types scripts/verify-android.ts emulator-5554 input to
 
 ## 合成画像でプレビューを検査する
 
-`camera` の通常起動では、Android は「写真を撮る」と最初の絵、iOS は OS の写真選択を開いて取り消し、続けて検査専用の端末に入れた 1280 × 640 の[合成画像](../scripts/mobile/picture.mjs)を選びます。640 × 320 での表示と消去を確認します。Android はカメラ機能を備えた AVD を使います。
+`camera` の通常起動では、Android は「写真を撮る」と最初の絵、iOS は OS の写真選択を開いて取り消し、続けて検査専用の端末に入れた 1280 × 640 の[合成画像](../scripts/mobile/picture.ts)を選びます。640 × 320 での表示と消去を確認します。Android はカメラ機能を備えた AVD を使います。
 
 [撮影専用の検査](../scripts/mobile/android/CameraChecks.java) はアプリ内から開く画面を [ActivityMonitor](https://developer.android.com/reference/android/app/Instrumentation.ActivityMonitor) で受け止め、撮影用の Intent にもう一つ起動を止める処理を登録してからボタンを押します。OS のカメラ画面は開きません。外部への要求にデータ、URI や読み書きの許可が含まれないことを確認します。合成した二色の画像を返し、検査用アプリの描画面だけを `PixelCopy` で読み、左右の色と消去を調べます。画像をディスクに保存しません。
 

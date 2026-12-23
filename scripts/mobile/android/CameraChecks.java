@@ -36,8 +36,10 @@ final class CameraChecks extends ActivityMonitor {
 	/** カメラ、端末の写真、ファイルを一切使わず二色のビットマップを作る。 */
 	private Bitmap colors() {
 		Bitmap image = Bitmap.createBitmap(800, 400, Bitmap.Config.ARGB_8888);
+
 		image.eraseColor(LEFT);
 		Paint paint = new Paint();
+
 		paint.setColor(RIGHT);
 		new Canvas(image).drawRect(400, 0, 800, 400, paint);
 		return image;
@@ -54,6 +56,7 @@ final class CameraChecks extends ActivityMonitor {
 			invalid = true;
 			return new ActivityResult(Activity.RESULT_CANCELED, null);
 		}
+
 		switch (++calls) {
 			case 1:
 			case 5:
@@ -64,6 +67,7 @@ final class CameraChecks extends ActivityMonitor {
 				return new ActivityResult(Activity.RESULT_OK, new Intent().putExtra("data", "画像ではない"));
 			case 4:
 				Bitmap wide = Bitmap.createBitmap(4097, 1, Bitmap.Config.ARGB_8888);
+
 				return new ActivityResult(Activity.RESULT_OK, new Intent().putExtra("data", wide));
 			default:
 				invalid = true;
@@ -81,18 +85,26 @@ final class CameraChecks extends ActivityMonitor {
 	/** 検査アプリ専用の描画面だけを小さく読み取り、左右の色と消去を確認する。 */
 	private void pixels(boolean shown) throws Exception {
 		long limit = SystemClock.uptimeMillis() + 3000;
+
 		do {
 			Bitmap image = Bitmap.createBitmap(120, 180, Bitmap.Config.ARGB_8888);
+
 			try {
 				CompletableFuture<Integer> status = new CompletableFuture<>();
+
 				test.main(() -> PixelCopy.request((SurfaceView) test.focused(), image,
 						status::complete, new Handler(Looper.getMainLooper())));
-				if (status.get(3, TimeUnit.SECONDS) == PixelCopy.SUCCESS && matches(image, shown)) return;
+
+				if (status.get(3, TimeUnit.SECONDS) == PixelCopy.SUCCESS && matches(image, shown)) {
+					return;
+				}
 			} finally {
 				image.recycle();
 			}
+
 			SystemClock.sleep(80);
 		} while (SystemClock.uptimeMillis() < limit);
+
 		throw new AssertionError(shown ? "プレビューの左右の色" : "プレビューの消去");
 	}
 
@@ -100,17 +112,27 @@ final class CameraChecks extends ActivityMonitor {
 	private boolean matches(Bitmap image, boolean shown) {
 		int left = 0;
 		int right = 0;
+
 		for (int y = 0; y < image.getHeight(); y++) {
 			int start = left;
+
 			for (int x = 0; x < image.getWidth(); x++) {
 				int color = image.getPixel(x, y);
-				if (color == LEFT) left++;
+
+				if (color == LEFT) {
+					left++;
+				}
+
 				if (color == RIGHT) {
-					if (left == start) return false;
+					if (left == start) {
+						return false;
+					}
+
 					right++;
 				}
 			}
 		}
+
 		return shown ? left > 100 && right > 100 : left == 0 && right == 0;
 	}
 
@@ -119,11 +141,16 @@ final class CameraChecks extends ActivityMonitor {
 		test.addMonitor(this);
 		ActivityResult stop = new ActivityResult(Activity.RESULT_CANCELED, null);
 		ActivityMonitor guard = test.addMonitor(new IntentFilter(ACTION), stop, true);
-		if (!guard.isBlocking()) throw new AssertionError("撮影の抑止");
+
+		if (!guard.isBlocking()) {
+			throw new AssertionError("撮影の抑止");
+		}
+
 		test.visible("夕暮れの岬");
 		click("写真を撮る");
 		test.visible("640 × 320");
 		pixels(true);
+
 		for (String label : new String[]{"操作を中止しました", "画像を読み取れませんでした",
 				"画像のサイズが大きすぎます"}) {
 			click("撮り直す");
@@ -131,12 +158,16 @@ final class CameraChecks extends ActivityMonitor {
 			test.visible("640 × 320");
 			pixels(true);
 		}
+
 		click("プレビューを消す");
 		test.visible("夕暮れの岬");
 		pixels(false);
 		click("写真を撮る");
 		test.visible("640 × 320");
 		pixels(true);
-		if (calls != 5 || invalid || guard.getHits() != 0) throw new AssertionError("撮影の要求内容");
+
+		if (calls != 5 || invalid || guard.getHits() != 0) {
+			throw new AssertionError("撮影の要求内容");
+		}
 	}
 }
