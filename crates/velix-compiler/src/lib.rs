@@ -19,6 +19,7 @@ mod config;
 mod css_import;
 mod css_modules;
 mod diagnostics;
+mod entry;
 mod expressions;
 mod json;
 mod keys;

@@ -36,6 +36,20 @@ impl HostView {
 		self.state().is_some_and(|state| state.composing.is_some())
 	}
 
+	/// 元に戻せるかを返す。変換中のキーは IME に任せるので、使えないことにする。
+	pub fn can_undo(&self) -> bool {
+		let host = self.ivars().host.borrow();
+
+		host.as_ref().is_some_and(|host| host.engine.can_undo()) && !self.is_composing()
+	}
+
+	/// やり直せるかを返す。変換中は使えないことにする。
+	pub fn can_redo(&self) -> bool {
+		let host = self.ivars().host.borrow();
+
+		host.as_ref().is_some_and(|host| host.engine.can_redo()) && !self.is_composing()
+	}
+
 	/// 編集の命令を1つ行う。
 	pub fn edit(&self, command: EditCommand) {
 		self.drive(|host| host.engine.edit(command));

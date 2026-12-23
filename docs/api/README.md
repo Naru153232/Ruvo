@@ -38,6 +38,7 @@ export default function App(): JSX.Element {
 | `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
 | `Row` / `Column` | 子を横、縦に並べる |
 | `ScrollView` | 収まらない中身をスクロールする。`horizontal` で横向き。大きさは親か CSS で決める |
+| `VirtualList` | 長い一覧の見えている行だけを作る。`items`、行の高さ `itemHeight`(px、全行同じ)、`renderItem` を渡す。`height` か CSS で大きさを決める。行には `gap` を使わず、画面外へ出た行の中の状態は残らない |
 | `SafeAreaView` | 切り欠き、システムバー、キーボードを自動で避ける。[使い方](../use/safe-area-view.md) |
 | `Container` | 中身の幅を 960px までにして中央に置く。`max-width` で変えられる |
 | `Spacer` | 並びの残りの空間を埋める |
@@ -68,7 +69,7 @@ export default function App(): JSX.Element {
 | `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる。`computed` だけを読む場合、計算の結果が同じ（`Object.is`）なら再実行しない |
 | `useState(initial)` | コンポーネント内で値と更新関数を返す。更新関数には次の値か、直前の値から計算する関数を渡す |
 | `useEffect(work, deps)` | 描画後に実行する。依存の変更時や破棄時の後処理は work から返す |
-| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さ・文字サイズの倍率 `fontScale`・高コントラスト `highContrast` を参照する。後者は変化を購読する |
+| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さ・文字サイズの倍率 `fontScale`・高コントラスト `highContrast`・[折り目 `fold`](../use/fold.md) を参照する。後者は変化を購読する |
 | `onAppEvent(type, listener)` | アプリのイベントを購読し、解除する関数を返す |
 | `render(child)` | ルートを直接表示する低水準の入口。通常は default export だけでよい |
 

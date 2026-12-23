@@ -2,7 +2,7 @@
 //!
 //! 主な機能
 //! - 終了、非表示、しまう、閉じる
-//! - 切り取り、コピー、ペースト、すべてを選択
+//! - 取り消す、やり直す、切り取り、コピー、ペースト、すべてを選択
 //!
 //! 編集の項目は、入力を受けているビューの同名のメソッドを呼ぶ。
 
@@ -20,7 +20,10 @@ pub fn install(mtm: MainThreadMarker, name: &str) {
 	let bar = NSMenu::new(mtm);
 	let (hide, quit) = (format!("{name} を隠す"), format!("{name} を終了"));
 	let app: [Item; 2] = [(&hide, sel!(hide:), "h"), (&quit, sel!(terminate:), "q")];
-	let edit: [Item; 4] = [
+	let edit: [Item; 6] = [
+		("取り消す", sel!(undo:), "z"),
+		// 大文字のキーは、Shift も一緒に押すことを表す。
+		("やり直す", sel!(redo:), "Z"),
 		("切り取り", sel!(cut:), "x"),
 		("コピー", sel!(copy:), "c"),
 		("ペースト", sel!(paste:), "v"),

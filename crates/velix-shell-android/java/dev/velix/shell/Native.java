@@ -55,7 +55,8 @@ final class Native {
 	 *
 	 * @param config 接続設定のファイルの中身。なければ null
 	 * @param metrics 幅、高さ、倍率、左上右下のバーの幅、キーボードの高さ、文字サイズの倍率、
-	 *     高コントラスト文字なら 1。長さは物理ピクセル
+	 *     高コントラスト文字なら 1、折り目の左、上、幅、高さ、状態（なしは 0、平らは 1、半開きは 2）、
+	 *     折り目が画面を2つに分けるなら 1。長さは物理ピクセル
 	 * @param language ja-JP のような OS の言語
 	 * @throws RuntimeException Engine を起動できないとき。文は画面に表示できる
 	 */
