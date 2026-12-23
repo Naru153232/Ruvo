@@ -1,0 +1,119 @@
+//! 中身だけで決まる幅を求める。
+
+use velix_platform::NodeId;
+
+use super::{Edges, Item, Layouter, outer_size};
+use crate::css::style::{Style, Wrap};
+
+/// 求める幅の種類。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Fit {
+	/// できるだけ折り返した幅。
+	Min,
+	/// 折り返さない幅。
+	Max,
+}
+
+/// `input` の、幅の指定がないときの中身の幅。
+const INPUT_WIDTH: f32 = 160.0;
+
+impl Layouter<'_> {
+	/// `available` に収まるように、中身に合わせた幅を返す。
+	pub(super) fn fit_width(&mut self, id: NodeId, item: Item, available: f32) -> f32 {
+		let max = self.item_width(id, item, Fit::Max);
+		if max <= available {
+			return max;
+		}
+		self.item_width(id, item, Fit::Min).max(available)
+	}
+
+	/// 子の、中身で決まる幅を返す。余白と枠線を含み、外側の余白は含まない。
+	pub(super) fn item_width(&mut self, parent: NodeId, item: Item, fit: Fit) -> f32 {
+		match item {
+			Item::Node(id) => self.content_width(id, fit),
+			Item::Run(index) => {
+				let node = self.tree.nodes.get_mut(&parent);
+				let run = &mut node.expect("配置中の要素は残る").layout.runs[index];
+				match fit {
+					Fit::Min if run.paragraph.wrap => run.layout(self.text, Some(0.0)).size().width,
+					_ => run.natural_size(self.text).width,
+				}
+			}
+		}
+	}
+
+	/// 自分の `width` を使わずに、中身で決まる幅を返す。
+	pub(super) fn content_width(&mut self, id: NodeId, fit: Fit) -> f32 {
+		let cache = &self.tree.nodes[&id].layout.cache;
+		let known = match fit {
+			Fit::Min => cache.min_width,
+			Fit::Max => cache.max_width,
+		};
+		if let Some(width) = known {
+			return width;
+		}
+		let style = self.style(id);
+		// 割合の余白は、まだ幅が決まらないので0とみなす。
+		let edges = Edges::new(&style.layout, 0.0).x();
+		let width = edges + self.inner_width(id, &style, fit);
+		let cache = &mut self.node(id).layout.cache;
+		*match fit {
+			Fit::Min => &mut cache.min_width,
+			Fit::Max => &mut cache.max_width,
+		} = Some(width);
+		width
+	}
+
+	/// 余白と枠線を除いた、中身の幅を返す。
+	fn inner_width(&mut self, id: NodeId, style: &Style, fit: Fit) -> f32 {
+		let element = self.tree.nodes[&id].element();
+		match element.map(|element| (&*element.tag, &element.image)) {
+			Some(("input", _)) => return INPUT_WIDTH,
+			Some(("image", image)) => {
+				let size = image.as_ref().and_then(|image| image.size);
+				return size.map_or(0.0, |size| size.width);
+			}
+			_ => {}
+		}
+		let items = self.items(id);
+		let row = style.layout.is_row();
+		let gap = style.layout.column_gap.resolve(0.0);
+		let sum = row && (fit == Fit::Max || style.layout.wrap == Wrap::NoWrap);
+		let mut total: f32 = 0.0;
+		let mut count = 0;
+		for item in items.iter() {
+			let Some(width) = self.contribution(id, *item, fit) else {
+				continue;
+			};
+			total = if sum { total + width } else { total.max(width) };
+			count += 1;
+		}
+		match sum && count > 1 {
+			true => total + gap * (count - 1) as f32,
+			false => total,
+		}
+	}
+
+	/// 子が親の幅に加える大きさを、外側の余白も含めて返す。並びから外れた子は `None`。
+	fn contribution(&mut self, parent: NodeId, item: Item, fit: Fit) -> Option<f32> {
+		let Item::Node(id) = item else {
+			return Some(self.item_width(parent, item, fit));
+		};
+		let style = self.style(id);
+		let style = &style.layout;
+		if style.is_out_of_flow() {
+			return None;
+		}
+		let edges = Edges::new(style, 0.0);
+		let size = |length| outer_size(length, None, style.border_box, edges.x());
+		let height = outer_size(style.height, None, style.border_box, edges.y());
+		let from_ratio = || Some(height? * style.aspect_ratio?);
+		let width = size(style.width)
+			.or_else(from_ratio)
+			.unwrap_or_else(|| self.content_width(id, fit))
+			.min(size(style.max_width).unwrap_or(f32::INFINITY))
+			.max(size(style.min_width).unwrap_or(0.0));
+		let margin = |side: usize| style.margin[side].map_or(0.0, |length| length.px);
+		Some(width + margin(1) + margin(3))
+	}
+}

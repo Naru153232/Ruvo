@@ -1,0 +1,586 @@
+//! ポインター、ホイール、キーの処理。クリック、長押し、スクロール、フォーカスを判断する。
+
+use std::collections::HashMap;
+
+use serde_json::{Value, json};
+use velix_platform::{
+	Cursor, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent, PointerKind,
+	PointerPhase, TextSystem, Time, WheelEvent,
+};
+
+use crate::css::style::Overflow;
+use crate::engine::Engine;
+use crate::hit::{hit, screen_rect, scroll_range};
+use crate::text_input::Caret;
+use crate::tree::Tree;
+
+/// 指がこれより動いたら、押す操作ではなくスクロールとみなす。
+const TOUCH_SLOP: f32 = 8.0;
+/// 長押しと判断するまでの時間。
+const LONG_PRESS: Time = 500.0;
+/// 指を離した後のスクロールが弱まる速さ。
+const FLING_DECAY: f32 = 325.0;
+/// これより遅くなったら止める速さ(1ミリ秒あたりのピクセル数)。
+const FLING_STOP: f32 = 0.02;
+/// 連続した2回の押下をダブルクリックとみなす時間。
+const DOUBLE_CLICK: Time = 400.0;
+
+/// 入力の途中の状態。
+#[derive(Default)]
+pub struct Input {
+	/// 押している点。
+	presses: HashMap<u64, Press>,
+	/// マウスの位置。画面が変わったときにホバーを調べ直す。
+	mouse: Option<Point>,
+	fling: Option<Fling>,
+	cursor: Cursor,
+	last_click: Option<(NodeId, Time)>,
+	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
+	pub reveal_focus: bool,
+	pub caret: Caret,
+}
+
+/// 押している1点。
+struct Press {
+	target: NodeId,
+	start: Point,
+	last: Point,
+	last_time: Time,
+	/// 離したときにクリックになるか。
+	clicks: bool,
+	/// 長押しと判断する時刻。
+	long_press: Option<Time>,
+	scrolls: bool,
+	velocity: Point,
+	/// 文字の選択を広げている入力欄。
+	selecting: Option<NodeId>,
+}
+
+/// 指を離した後に続くスクロール。
+struct Fling {
+	target: NodeId,
+	velocity: Point,
+	time: Time,
+}
+
+impl Input {
+	/// 次に処理が必要な時刻を返す。
+	pub fn next_wake(&self) -> Option<Time> {
+		let presses = self.presses.values().filter_map(|press| press.long_press);
+		presses.chain(self.caret.next_blink()).reduce(f64::min)
+	}
+
+	/// スクロールが続いているかを返す。
+	pub fn is_flinging(&self) -> bool {
+		self.fling.is_some()
+	}
+
+	/// キャレットを見せるかを返す。
+	pub fn caret_visible(&self, now: Time) -> bool {
+		self.caret.visible(now)
+	}
+}
+
+/// ポインターのイベントをSDKの形にする。
+fn pointer_payload(event: &PointerEvent) -> Value {
+	json!({
+		"pointerId": event.id,
+		"pointerType": match event.kind {
+			PointerKind::Mouse => "mouse",
+			PointerKind::Touch => "touch",
+			PointerKind::Pen => "pen",
+		},
+		"x": event.x,
+		"y": event.y,
+		"button": match event.button {
+			PointerButton::Primary => 0,
+			PointerButton::Middle => 1,
+			PointerButton::Secondary => 2,
+		},
+	})
+}
+
+/// 位置だけのイベントを作る。
+fn point_payload(point: Point) -> Value {
+	json!({ "x": point.x, "y": point.y })
+}
+
+/// クリックできる要素を、自分から祖先の順に探す。
+fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
+	tree.path(id).find(|id| is_focusable(tree, *id))
+}
+
+/// フォーカスを受け取れる要素かを返す。
+fn is_focusable(tree: &Tree, id: NodeId) -> bool {
+	let node = &tree.nodes[&id];
+	matches!(node.tag(), "input" | "button") && !node.is_disabled()
+}
+
+/// 使えない指定のある要素か、その中かを返す。
+fn is_disabled(tree: &Tree, id: NodeId) -> bool {
+	tree.path(id).any(|id| tree.nodes[&id].is_disabled())
+}
+
+impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
+	pub(crate) fn pointer(&mut self, event: PointerEvent) -> bool {
+		let point = Point {
+			x: event.x,
+			y: event.y,
+		};
+		if event.kind == PointerKind::Mouse {
+			self.input.mouse = (event.phase != PointerPhase::Leave).then_some(point);
+			self.update_hover();
+		}
+		match event.phase {
+			PointerPhase::Down => self.pointer_down(event, point),
+			PointerPhase::Move => self.pointer_move(event, point),
+			PointerPhase::Up => self.pointer_up(event, point),
+			PointerPhase::Cancel => self.pointer_cancel(event),
+			PointerPhase::Leave => true,
+		}
+	}
+
+	/// 押し始めを処理する。
+	fn pointer_down(&mut self, event: PointerEvent, point: Point) -> bool {
+		let now = self.platform.now();
+		self.update_layout(now);
+		self.input.fling = None;
+		let Some(target) = hit(&self.tree, point) else {
+			return false;
+		};
+		let enabled = !is_disabled(&self.tree, target);
+		let primary = event.button == PointerButton::Primary;
+		let press = Press {
+			target,
+			start: point,
+			last: point,
+			last_time: now,
+			clicks: primary && enabled,
+			long_press: (primary && enabled).then_some(now + LONG_PRESS),
+			scrolls: false,
+			velocity: Point::default(),
+			selecting: None,
+		};
+		self.input.presses.insert(event.id, press);
+		if primary && enabled {
+			self.set_active(Some(target));
+		}
+		// 指ではスクロールかもしれないので、離すまでフォーカスを動かさない。
+		if event.kind != PointerKind::Touch && primary {
+			self.focus(focus_target(&self.tree, target), false);
+			self.press_text(event.id, target, point, now);
+		}
+		if enabled {
+			self.emit(target, "pointerdown", pointer_payload(&event));
+		}
+		true
+	}
+
+	/// マウスで入力欄を押したときに、キャレットを置くか単語を選ぶ。
+	fn press_text(&mut self, pointer: u64, target: NodeId, point: Point, now: Time) {
+		if self.tree.interaction.focus != Some(target) || self.tree.nodes[&target].tag() != "input"
+		{
+			return;
+		}
+		let double =
+			(self.input.last_click).is_some_and(|(id, at)| id == target && now - at < DOUBLE_CLICK);
+		self.place_caret(target, point, false);
+		if double {
+			self.select_word(target);
+		} else if let Some(press) = self.input.presses.get_mut(&pointer) {
+			press.selecting = Some(target);
+		}
+	}
+
+	/// 動きを処理する。
+	fn pointer_move(&mut self, event: PointerEvent, point: Point) -> bool {
+		let now = self.platform.now();
+		let Some(press) = self.input.presses.get_mut(&event.id) else {
+			let target = hit(&self.tree, point);
+			return match target {
+				Some(target) if !is_disabled(&self.tree, target) => {
+					self.emit(target, "pointermove", pointer_payload(&event));
+					true
+				}
+				target => target.is_some(),
+			};
+		};
+		let (target, selecting) = (press.target, press.selecting);
+		let delta = Point {
+			x: press.last.x - point.x,
+			y: press.last.y - point.y,
+		};
+		let distance = (point.x - press.start.x).hypot(point.y - press.start.y);
+		if distance > TOUCH_SLOP {
+			press.long_press = None;
+		}
+		let starts = event.kind == PointerKind::Touch && !press.scrolls && distance > TOUCH_SLOP;
+		if starts && self.can_scroll(target, delta) {
+			self.start_scroll(&event);
+		}
+		let Some(press) = self.input.presses.get_mut(&event.id) else {
+			return true;
+		};
+		if press.scrolls {
+			let elapsed = (now - press.last_time).max(1.0) as f32;
+			// 直前までの速さと混ぜて、細かい揺れをならす。
+			let mix = |old: f32, delta: f32| old * 0.4 + delta / elapsed * 0.6;
+			press.velocity = Point {
+				x: mix(press.velocity.x, delta.x),
+				y: mix(press.velocity.y, delta.y),
+			};
+			(press.last, press.last_time) = (point, now);
+			self.scroll(target, delta);
+			return true;
+		}
+		press.last = point;
+		if let Some(input) = selecting {
+			self.place_caret(input, point, true);
+		}
+		if self.tree.get(target).is_some() && !is_disabled(&self.tree, target) {
+			self.emit(target, "pointermove", pointer_payload(&event));
+		}
+		true
+	}
+
+	/// 押す操作を取り消し、スクロールに切り替える。
+	fn start_scroll(&mut self, event: &PointerEvent) {
+		let Some(press) = self.input.presses.get_mut(&event.id) else {
+			return;
+		};
+		(press.scrolls, press.clicks, press.long_press) = (true, false, None);
+		let target = press.target;
+		self.set_active(None);
+		self.emit(target, "pointercancel", pointer_payload(event));
+	}
+
+	/// 離したときの処理をする。
+	fn pointer_up(&mut self, event: PointerEvent, point: Point) -> bool {
+		let Some(press) = self.input.presses.remove(&event.id) else {
+			return false;
+		};
+		self.set_active(None);
+		let now = self.platform.now();
+		if press.scrolls {
+			let recent = now - press.last_time < 60.0;
+			if recent && press.velocity.x.hypot(press.velocity.y) > FLING_STOP {
+				self.input.fling = Some(Fling {
+					target: press.target,
+					velocity: press.velocity,
+					time: now,
+				});
+			}
+			return true;
+		}
+		if self.tree.get(press.target).is_none() {
+			return true;
+		}
+		if !is_disabled(&self.tree, press.target) {
+			self.emit(press.target, "pointerup", pointer_payload(&event));
+		}
+		if !press.clicks {
+			return true;
+		}
+		// 押した要素と離した要素の、共通の祖先がクリックを受ける。
+		let released = hit(&self.tree, point);
+		let path: Vec<NodeId> = released.map_or(Vec::new(), |id| self.tree.path(id).collect());
+		let common = self.tree.path(press.target).find(|id| path.contains(id));
+		if let Some(target) = common {
+			if event.kind == PointerKind::Touch {
+				let focus = focus_target(&self.tree, target);
+				self.focus(focus, false);
+				if focus == Some(target) && self.tree.nodes[&target].tag() == "input" {
+					self.place_caret(target, point, false);
+				}
+			}
+			self.input.last_click = Some((target, now));
+			self.emit(target, "click", point_payload(point));
+		}
+		true
+	}
+
+	/// システムに取られた操作を終える。
+	fn pointer_cancel(&mut self, event: PointerEvent) -> bool {
+		let Some(press) = self.input.presses.remove(&event.id) else {
+			return false;
+		};
+		self.set_active(None);
+		if !press.scrolls && self.tree.get(press.target).is_some() {
+			self.emit(press.target, "pointercancel", pointer_payload(&event));
+		}
+		true
+	}
+
+	/// 時刻になった長押しとキャレットの点滅を処理する。
+	pub(crate) fn input_wake(&mut self, now: Time) {
+		let mut targets = Vec::new();
+		for press in self.input.presses.values_mut() {
+			if press.long_press.is_some_and(|at| at <= now) {
+				press.long_press = None;
+				press.clicks = false;
+				targets.push((press.target, press.last));
+			}
+		}
+		for (target, point) in targets {
+			self.emit(target, "longpress", point_payload(point));
+		}
+		if self.input.caret.blink(now) {
+			self.dirty = true;
+		}
+	}
+
+	/// 押している要素を変える。
+	fn set_active(&mut self, id: Option<NodeId>) {
+		let old = std::mem::replace(&mut self.tree.interaction.active, id);
+		self.mark_changed_state(old, id);
+	}
+
+	/// マウスの下の要素を調べ直し、ホバーとカーソルを変える。
+	fn update_hover(&mut self) {
+		let id = self.input.mouse.and_then(|point| hit(&self.tree, point));
+		let old = std::mem::replace(&mut self.tree.interaction.hover, id);
+		self.mark_changed_state(old, id);
+		let cursor = id.and_then(|id| self.tree.nodes[&id].style.text.cursor);
+		let cursor = cursor.unwrap_or_default();
+		if cursor != self.input.cursor {
+			self.input.cursor = cursor;
+			self.platform.set_cursor(cursor);
+		}
+	}
+
+	/// 状態が変わった要素のスタイルに印を付ける。両方の祖先に含まれる要素は変わらない。
+	pub(crate) fn mark_changed_state(&mut self, old: Option<NodeId>, new: Option<NodeId>) {
+		if old == new {
+			return;
+		}
+		let path = |id: Option<NodeId>| -> Vec<NodeId> {
+			id.map_or(Vec::new(), |id| self.tree.path(id).collect())
+		};
+		let (a, b) = (path(old), path(new));
+		let top = |from: &[NodeId], other: &[NodeId]| {
+			from.iter()
+				.take_while(|id| !other.contains(id))
+				.last()
+				.copied()
+		};
+		let changed = [top(&a, &b), top(&b, &a)];
+		// 子が入れ替わらなくても、`old` と `new` 自身は変わりうる。
+		for id in changed.into_iter().chain([old, new]).flatten() {
+			self.tree.mark_restyle(id);
+		}
+	}
+
+	/// 配置の後に、ホバーと、フォーカスした要素の位置を合わせる。
+	pub(crate) fn after_layout(&mut self) {
+		if std::mem::take(&mut self.input.reveal_focus)
+			&& let Some(id) = self.tree.interaction.focus
+		{
+			self.reveal(id);
+		}
+		if self.input.presses.is_empty() {
+			self.update_hover();
+		}
+		self.update_text_input();
+	}
+
+	/// 要素が見えるように、祖先をスクロールする。
+	fn reveal(&mut self, id: NodeId) {
+		for ancestor in self.tree.path(id).skip(1).collect::<Vec<_>>() {
+			let range = scroll_range(&self.tree, ancestor, &self.viewport);
+			if range == Point::default() {
+				continue;
+			}
+			let (item, view) = (
+				screen_rect(&self.tree, id),
+				screen_rect(&self.tree, ancestor),
+			);
+			let is_root = Some(ancestor) == self.tree.root;
+			let hidden = if is_root {
+				self.viewport.keyboard_height
+			} else {
+				0.0
+			};
+			let shift = |start: f32, end: f32, from: f32, to: f32| match () {
+				_ if start < from => start - from,
+				_ if end > to => (end - to).min(start - from),
+				_ => 0.0,
+			};
+			let by = Point {
+				x: shift(item.x, item.right(), view.x, view.right()),
+				y: shift(item.y, item.bottom(), view.y, view.bottom() - hidden),
+			};
+			self.scroll_node(ancestor, by);
+		}
+	}
+
+	/// ホイールを処理し、何かがスクロールしたかを返す。
+	pub(crate) fn wheel(&mut self, event: WheelEvent) -> bool {
+		self.input.fling = None;
+		let point = Point {
+			x: event.x,
+			y: event.y,
+		};
+		let delta = Point {
+			x: event.delta_x,
+			y: event.delta_y,
+		};
+		hit(&self.tree, point).is_some_and(|target| self.scroll(target, delta))
+	}
+
+	/// この向きにスクロールできる祖先があるかを返す。
+	fn can_scroll(&self, target: NodeId, delta: Point) -> bool {
+		self.tree.path(target).any(|id| {
+			let moved = self.scroll_target(id, delta);
+			moved != self.tree.nodes[&id].layout.scroll
+		})
+	}
+
+	/// スクロールした後の位置を返す。操作で動かない要素なら今の位置を返す。
+	fn scroll_target(&self, id: NodeId, delta: Point) -> Point {
+		let node = &self.tree.nodes[&id];
+		let range = scroll_range(&self.tree, id, &self.viewport);
+		let step = |overflow, now: f32, delta: f32, max: f32| match overflow {
+			Overflow::Scroll => (now + delta).clamp(0.0, max),
+			_ => now,
+		};
+		let (style, now) = (&node.style.layout, node.layout.scroll);
+		Point {
+			x: step(style.overflow_x, now.x, delta.x, range.x),
+			y: step(style.overflow_y, now.y, delta.y, range.y),
+		}
+	}
+
+	/// 内側の要素から順にスクロールし、余りを外側に渡す。動いたかを返す。
+	fn scroll(&mut self, target: NodeId, mut delta: Point) -> bool {
+		let mut moved = false;
+		for id in self.tree.path(target).collect::<Vec<_>>() {
+			let old = self.tree.nodes[&id].layout.scroll;
+			let new = self.scroll_target(id, delta);
+			if new != old {
+				moved = true;
+				delta.x -= new.x - old.x;
+				delta.y -= new.y - old.y;
+				self.set_scroll(id, new);
+			}
+		}
+		moved
+	}
+
+	/// 1つの要素だけを、範囲の中でスクロールする。
+	fn scroll_node(&mut self, id: NodeId, by: Point) {
+		let range = scroll_range(&self.tree, id, &self.viewport);
+		let old = self.tree.nodes[&id].layout.scroll;
+		let new = Point {
+			x: (old.x + by.x).clamp(0.0, range.x),
+			y: (old.y + by.y).clamp(0.0, range.y),
+		};
+		if new != old {
+			self.set_scroll(id, new);
+		}
+	}
+
+	/// スクロールの位置を変え、アプリに伝える。
+	fn set_scroll(&mut self, id: NodeId, scroll: Point) {
+		if let Some(node) = self.tree.get_mut(id) {
+			node.layout.scroll = scroll;
+			self.dirty = true;
+			self.emit(id, "scroll", json!({ "left": scroll.x, "top": scroll.y }));
+		}
+	}
+
+	/// 指を離した後のスクロールを進める。
+	pub(crate) fn fling(&mut self, now: Time) {
+		let Some(mut fling) = self.input.fling.take() else {
+			return;
+		};
+		let elapsed = (now - fling.time) as f32;
+		let decay = (-elapsed / FLING_DECAY).exp();
+		let distance = FLING_DECAY * (1.0 - decay);
+		let delta = Point {
+			x: fling.velocity.x * distance,
+			y: fling.velocity.y * distance,
+		};
+		let moved = self.tree.get(fling.target).is_some() && self.scroll(fling.target, delta);
+		fling.velocity.x *= decay;
+		fling.velocity.y *= decay;
+		fling.time = now;
+		let fast = fling.velocity.x.hypot(fling.velocity.y) > FLING_STOP;
+		// 時間が進んでいなければ、動かなくても続ける。
+		if fast && (moved || elapsed <= 0.0) {
+			self.input.fling = Some(fling);
+		}
+	}
+
+	/// キーを処理する。文字の編集はしない。使ったかを返す。
+	pub(crate) fn key(&mut self, event: &KeyEvent) -> bool {
+		let target = self.tree.interaction.focus.or(self.tree.root);
+		let payload = json!({
+			"key": event.key,
+			"code": event.code,
+			"repeat": event.repeat,
+			"shiftKey": event.modifiers.shift,
+			"ctrlKey": event.modifiers.ctrl,
+			"altKey": event.modifiers.alt,
+			"metaKey": event.modifiers.meta,
+		});
+		let kind = if event.down { "keydown" } else { "keyup" };
+		let id = target.unwrap_or(0);
+		if self.emit(id, kind, payload) {
+			return true;
+		}
+		let focus = self.tree.interaction.focus;
+		let is_button = focus.is_some_and(|id| self.tree.nodes[&id].tag() == "button");
+		match &*event.key {
+			"Tab" if event.down => self.move_focus(event.modifiers.shift),
+			"Escape" if event.down && focus.is_some() => {
+				self.focus(None, false);
+				true
+			}
+			"Enter" | " " if is_button => {
+				let id = focus.expect("確認済み");
+				// DOMと同じく、Enterは押したとき、空白は離したときにクリックする。
+				let clicks = (event.key == "Enter") == event.down && !event.repeat;
+				if clicks {
+					let rect = screen_rect(&self.tree, id);
+					let center = Point {
+						x: rect.x + rect.width / 2.0,
+						y: rect.y + rect.height / 2.0,
+					};
+					self.emit(id, "click", point_payload(center));
+				}
+				true
+			}
+			_ => false,
+		}
+	}
+
+	/// 次か前の要素へフォーカスを移す。移せる要素があったかを返す。
+	fn move_focus(&mut self, backward: bool) -> bool {
+		let mut order = Vec::new();
+		let mut stack: Vec<NodeId> = self.tree.root.into_iter().collect();
+		while let Some(id) = stack.pop() {
+			let node = &self.tree.nodes[&id];
+			if node.style.layout.display == crate::css::style::Display::None {
+				continue;
+			}
+			if is_focusable(&self.tree, id) && !node.style.text.hidden {
+				order.push(id);
+			}
+			stack.extend(node.children.iter().rev());
+		}
+		if backward {
+			order.reverse();
+		}
+		let focus = self.tree.interaction.focus;
+		let at = order.iter().position(|id| Some(*id) == focus);
+		let next = at.map_or(0, |at| at + 1);
+		// 端まで行ったら最初に戻る。
+		let Some(id) = order.get(next).or(order.first()).copied() else {
+			return false;
+		};
+		self.focus(Some(id), true);
+		self.select_all_text(id);
+		true
+	}
+}

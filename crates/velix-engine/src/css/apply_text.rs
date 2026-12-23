@@ -1,0 +1,214 @@
+//! 文字と、子に継承するプロパティ。
+
+use velix_platform::{Cursor, TextAlign};
+
+use super::apply::{Applied, Context, color, keyword, single};
+use super::style::{Style, WhiteSpace};
+use super::token::Tok;
+
+const SIZES: &[(&str, f32)] = &[
+	("xx-small", 9.0),
+	("x-small", 10.0),
+	("small", 13.0),
+	("medium", 16.0),
+	("large", 18.0),
+	("x-large", 24.0),
+	("xx-large", 32.0),
+];
+const ALIGN: &[(&str, TextAlign)] = &[
+	("start", TextAlign::Start),
+	("left", TextAlign::Start),
+	("center", TextAlign::Center),
+	("end", TextAlign::End),
+	("right", TextAlign::End),
+	("justify", TextAlign::Justify),
+];
+const WHITE_SPACE: &[(&str, WhiteSpace)] = &[
+	("normal", WhiteSpace::Normal),
+	("nowrap", WhiteSpace::NoWrap),
+	("pre", WhiteSpace::Pre),
+	("pre-wrap", WhiteSpace::PreWrap),
+	("pre-line", WhiteSpace::PreLine),
+];
+const CURSOR: &[(&str, Option<Cursor>)] = &[
+	("auto", None),
+	("default", Some(Cursor::Default)),
+	("pointer", Some(Cursor::Pointer)),
+	("text", Some(Cursor::Text)),
+	("grab", Some(Cursor::Grab)),
+	("grabbing", Some(Cursor::Grabbing)),
+	("not-allowed", Some(Cursor::NotAllowed)),
+	("move", Some(Cursor::Move)),
+	("crosshair", Some(Cursor::Crosshair)),
+	("wait", Some(Cursor::Wait)),
+	("col-resize", Some(Cursor::ColResize)),
+	("row-resize", Some(Cursor::RowResize)),
+	("none", Some(Cursor::None)),
+];
+
+/// このファイルが扱うプロパティなら反映する。
+pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
+	font(style, name, value, cx).or_else(|| paragraph(style, name, value, cx))
+}
+
+/// 字形と色のプロパティ。
+fn font(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
+	let parent = &cx.parent.text.font;
+	let done = match name {
+		"color" => single(value)
+			// 文字の色での `currentColor` は親の色を指す。
+			.and_then(|token| super::value::color(token, parent.color))
+			.map(|color| style.text.font.color = color),
+		"font-size" => single(value)
+			.and_then(|token| font_size(token, cx))
+			.map(|size| style.text.font.size = size),
+		"font-weight" => single(value)
+			.and_then(|token| font_weight(token, parent.weight))
+			.map(|weight| style.text.font.weight = weight),
+		"font-style" => keyword(
+			value,
+			&[("normal", false), ("italic", true), ("oblique", true)],
+		)
+		.map(|italic| style.text.font.italic = italic),
+		"font-family" => family(value).map(|family| style.text.font.family = family.into()),
+		"letter-spacing" => single(value)
+			.and_then(|token| match token.is("normal") {
+				true => Some(0.0),
+				false => cx.units.pixels(token),
+			})
+			.map(|spacing| style.text.font.letter_spacing = spacing),
+		"line-height" => single(value).and_then(|token| line_height(style, token, cx)),
+		"text-decoration" | "text-decoration-line" => {
+			style.text.font.underline = value.iter().any(|token| token.is("underline"));
+			style.text.font.strikethrough = value.iter().any(|token| token.is("line-through"));
+			let known = value.iter().all(|token| {
+				["none", "underline", "line-through"]
+					.iter()
+					.any(|name| token.is(name))
+			});
+			known.then_some(())
+		}
+		_ => return None,
+	};
+	Some(done.into())
+}
+
+/// 文字の大きさを読む。`em` と割合は親の大きさが基準になる。
+fn font_size(token: &Tok, cx: &Context<'_>) -> Option<f32> {
+	let parent = cx.parent.text.font.size;
+	if let Some((_, size)) = SIZES.iter().find(|(name, _)| token.is(name)) {
+		return Some(*size);
+	}
+	if token.is("larger") {
+		return Some(parent * 1.2);
+	}
+	if token.is("smaller") {
+		return Some(parent / 1.2);
+	}
+	let units = super::value::Units {
+		font_size: parent,
+		..cx.units
+	};
+	units
+		.length(token)
+		.map(|length| length.resolve(parent))
+		.filter(|size| *size >= 0.0)
+}
+
+/// 太さを読む。
+fn font_weight(token: &Tok, parent: u16) -> Option<u16> {
+	match token {
+		Tok::Number(value) if (1.0..=1000.0).contains(value) => Some(*value as u16),
+		token if token.is("normal") => Some(400),
+		token if token.is("bold") => Some(700),
+		token if token.is("bolder") => Some(if parent < 400 { 400 } else { 700 }),
+		token if token.is("lighter") => Some(if parent > 500 { 400 } else { 100 }),
+		_ => None,
+	}
+}
+
+/// フォント名の一覧を、引用符を付けた1つの文字列にする。
+fn family(value: &[Tok]) -> Option<String> {
+	let mut names = Vec::new();
+	for part in value.split(|token| *token == Tok::Comma) {
+		names.push(match part {
+			[Tok::Str(name)] => format!("\"{name}\""),
+			[] => return None,
+			words => {
+				let words: Option<Vec<&str>> = words.iter().map(Tok::ident).collect();
+				words?.join(" ")
+			}
+		});
+	}
+	Some(names.join(", "))
+}
+
+/// 行の高さを読む。
+fn line_height(style: &mut Style, token: &Tok, cx: &Context<'_>) -> Option<()> {
+	let size = style.text.font.size;
+	let (height, factor) = if token.is("normal") {
+		(None, None)
+	} else if let Some(factor) = cx.units.number(token) {
+		(Some(factor * size), Some(factor))
+	} else {
+		(Some(cx.units.length(token)?.resolve(size)), None)
+	};
+	if height.is_some_and(|height| height < 0.0) {
+		return None;
+	}
+	style.text.font.line_height = height;
+	style.text.line_height_factor = factor;
+	Some(())
+}
+
+/// 段落と、そのほかの継承するプロパティ。
+fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
+	let done = match name {
+		"text-align" => keyword(value, ALIGN).map(|value| style.text.align = value),
+		"white-space" => keyword(value, WHITE_SPACE).map(|value| style.text.white_space = value),
+		"cursor" => keyword(value, CURSOR).map(|value| style.text.cursor = value),
+		"visibility" => keyword(
+			value,
+			&[("visible", false), ("hidden", true), ("collapse", true)],
+		)
+		.map(|value| style.text.hidden = value),
+		"pointer-events" => keyword(value, &[("auto", false), ("none", true)])
+			.map(|value| style.text.no_pointer = value),
+		"text-overflow" => keyword(value, &[("clip", false), ("ellipsis", true)])
+			.map(|value| style.paint.ellipsis = value),
+		"outline" => outline(style, value, cx),
+		"outline-offset" => single(value)
+			.and_then(|token| cx.units.pixels(token))
+			.map(|offset| {
+				if let Some(outline) = &mut style.paint.outline {
+					outline.offset = offset;
+				}
+			}),
+		_ => return None,
+	};
+	Some(done.into())
+}
+
+/// `outline: 2px solid 色` を読む。線の種類はすべて実線として描く。
+fn outline(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
+	let mut outline = super::style::Outline {
+		width: 3.0,
+		offset: style.paint.outline.map_or(0.0, |outline| outline.offset),
+		color: style.color(),
+	};
+	let mut visible = false;
+	for token in value {
+		if token.is("none") {
+			visible = false;
+		} else if token.is("solid") || token.is("auto") {
+			visible = true;
+		} else if let Some(width) = cx.line_width(token) {
+			outline.width = width;
+			visible |= width == 0.0;
+		} else {
+			outline.color = color(style, token)?;
+		}
+	}
+	style.paint.outline = (visible && outline.width > 0.0).then_some(outline);
+	Some(())
+}

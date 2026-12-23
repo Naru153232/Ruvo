@@ -1,0 +1,270 @@
+//! 要素の大きさと位置を決める。
+//!
+//! 幅は、必ず先に決めてから高さを計算する。幅が中身で決まる要素は、`intrinsic` で最小と最大の
+//! 幅を求める。結果は要素ごとに覚え、変わっていない部分木は計算し直さない。
+
+mod absolute;
+mod flex;
+mod intrinsic;
+
+use std::rc::Rc;
+
+use velix_platform::{NodeId, Size, TextSystem, Viewport};
+
+use crate::css::style::{LayoutStyle, Style};
+use crate::css::value::Length;
+use crate::text::build_items;
+use crate::tree::Tree;
+
+/// 配置の単位。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Item {
+	Node(NodeId),
+	/// 親が持つ段落の番号。
+	Run(usize),
+}
+
+/// 親が決めた条件。大きさは余白と枠線を含む。
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Constraint {
+	width: f32,
+	/// `None` は中身に合わせる。
+	height: Option<f32>,
+	min_height: f32,
+	max_height: f32,
+	/// 割合で書かれた余白の基準になる、親の幅。
+	basis: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Output {
+	height: f32,
+	/// 1行目の基線の、上端からの距離。
+	baseline: f32,
+}
+
+/// 以前の計算の結果。
+#[derive(Default)]
+pub struct LayoutCache {
+	/// 子を配置の単位に分けたもの。文字や子が変わるまで使える。
+	pub items: Option<Rc<[Item]>>,
+	min_width: Option<f32>,
+	max_width: Option<f32>,
+	/// 子の位置に反映されている計算。
+	current: Option<(Constraint, Output)>,
+	/// 高さだけを知るために行った計算。
+	measured: Vec<(Constraint, Output)>,
+}
+
+/// 余白と枠線の幅。並びは上、右、下、左。
+#[derive(Debug, Clone, Copy)]
+struct Edges {
+	padding: [f32; 4],
+	border: [f32; 4],
+}
+
+/// 1回の配置で使う道具。
+struct Layouter<'a> {
+	tree: &'a mut Tree,
+	text: &'a mut dyn TextSystem,
+}
+
+impl LayoutCache {
+	/// 大きさに関する結果を捨てる。
+	pub fn clear(&mut self) {
+		*self = Self {
+			items: self.items.take(),
+			..Self::default()
+		};
+	}
+}
+
+impl Edges {
+	/// 割合を `basis` で解いて作る。
+	fn new(style: &LayoutStyle, basis: f32) -> Self {
+		Self {
+			padding: style.padding.map(|length| length.resolve(basis).max(0.0)),
+			border: style.border,
+		}
+	}
+
+	/// 1辺の余白と枠線の合計を返す。
+	fn side(&self, side: usize) -> f32 {
+		self.padding[side] + self.border[side]
+	}
+
+	/// 横の合計を返す。
+	fn x(&self) -> f32 {
+		self.side(1) + self.side(3)
+	}
+
+	/// 縦の合計を返す。
+	fn y(&self) -> f32 {
+		self.side(0) + self.side(2)
+	}
+}
+
+/// 指定された長さを、余白と枠線を含む大きさにする。
+fn outer_size(
+	length: Option<Length>,
+	base: Option<f32>,
+	border_box: bool,
+	edges: f32,
+) -> Option<f32> {
+	let size = length?.resolve_maybe(base)?;
+	Some(if border_box {
+		size.max(edges)
+	} else {
+		size.max(0.0) + edges
+	})
+}
+
+/// 画面全体を配置する。
+pub fn layout(tree: &mut Tree, text: &mut dyn TextSystem, viewport: &Viewport) {
+	tree.needs_layout = false;
+	let Some(root) = tree.root else {
+		return;
+	};
+	let mut layouter = Layouter { tree, text };
+	layouter.place(
+		root,
+		Constraint {
+			width: viewport.width,
+			height: Some(viewport.height),
+			min_height: 0.0,
+			max_height: f32::INFINITY,
+			basis: viewport.width,
+		},
+	);
+	let rect = &mut layouter.node(root).layout.rect;
+	(rect.x, rect.y) = (0.0, 0.0);
+	(rect.width, rect.height) = (viewport.width, viewport.height);
+	layouter.place_out_of_flow(viewport);
+}
+
+impl Layouter<'_> {
+	/// 要素を返す。配置中に要素は消えない。
+	fn node(&mut self, id: NodeId) -> &mut crate::tree::Node {
+		self.tree.nodes.get_mut(&id).expect("配置中の要素は残る")
+	}
+
+	/// いま見せるスタイルを返す。
+	fn style(&self, id: NodeId) -> Rc<Style> {
+		self.tree.nodes[&id].style.clone()
+	}
+
+	/// 子を分けた結果を返す。
+	fn items(&mut self, id: NodeId) -> Rc<[Item]> {
+		if let Some(items) = &self.tree.nodes[&id].layout.cache.items {
+			return items.clone();
+		}
+		let (items, runs) = build_items(self.tree, id);
+		let items: Rc<[Item]> = items.into();
+		let layout = &mut self.node(id).layout;
+		layout.cache.items = Some(items.clone());
+		layout.runs = runs;
+		items
+	}
+
+	/// 高さだけを求める。
+	fn measure(&mut self, id: NodeId, constraint: Constraint) -> Output {
+		let cache = &self.tree.nodes[&id].layout.cache;
+		let known = cache.measured.iter().chain(&cache.current);
+		if let Some((_, output)) = known.into_iter().find(|(key, _)| *key == constraint) {
+			return *output;
+		}
+		self.place(id, constraint)
+	}
+
+	/// 中身を配置する。最後に呼んだ条件の結果が画面に出る。
+	fn place(&mut self, id: NodeId, constraint: Constraint) -> Output {
+		if let Some((key, output)) = &self.tree.nodes[&id].layout.cache.current
+			&& *key == constraint
+		{
+			return *output;
+		}
+		let style = self.style(id);
+		let edges = Edges::new(&style.layout, constraint.basis);
+		self.node(id).layout.padding = edges.padding;
+		let output = match self.leaf_height(id, &style, constraint, &edges) {
+			Some(height) => {
+				let height = constraint
+					.height
+					.unwrap_or(height + edges.y())
+					.clamp(constraint.min_height, constraint.max_height);
+				self.node(id).layout.extent = Size {
+					width: constraint.width,
+					height,
+				};
+				let baseline = height - edges.side(2);
+				Output { height, baseline }
+			}
+			None => self.flex(id, &style.layout, constraint, &edges),
+		};
+		let cache = &mut self.node(id).layout.cache;
+		cache.current = Some((constraint, output));
+		if cache.measured.len() == 4 {
+			cache.measured.remove(0);
+		}
+		cache.measured.push((constraint, output));
+		output
+	}
+
+	/// 子を持たない要素の、中身の高さを返す。
+	fn leaf_height(
+		&mut self,
+		id: NodeId,
+		style: &Style,
+		constraint: Constraint,
+		edges: &Edges,
+	) -> Option<f32> {
+		let element = self.tree.nodes[&id].element()?;
+		match &*element.tag {
+			"input" => Some(self.line_height(style)),
+			"image" => {
+				let ratio = self.aspect_ratio(id, style)?;
+				Some((constraint.width - edges.x()).max(0.0) / ratio)
+			}
+			_ => None,
+		}
+	}
+
+	/// 1行の高さを返す。
+	fn line_height(&mut self, style: &Style) -> f32 {
+		let paragraph = crate::edit::paragraph("x", style);
+		self.text.layout(&paragraph, None).size().height
+	}
+
+	/// 幅を高さで割った比を返す。画像は元の大きさから求める。
+	fn aspect_ratio(&self, id: NodeId, style: &Style) -> Option<f32> {
+		style.layout.aspect_ratio.or_else(|| {
+			let image = self.tree.nodes[&id].element()?.image.as_ref()?;
+			let size = image.size?;
+			(size.height > 0.0).then_some(size.width / size.height)
+		})
+	}
+
+	/// 高さの条件を作る。`parent` は、親の中身の幅と、決まっていれば高さ。
+	fn constraint(
+		&self,
+		style: &LayoutStyle,
+		width: f32,
+		height: Option<f32>,
+		parent: [Option<f32>; 2],
+	) -> Constraint {
+		let basis = parent[0].unwrap_or(0.0);
+		let edges = Edges::new(style, basis).y();
+		let limit = |length| outer_size(length, parent[1], style.border_box, edges);
+		let min_height = limit(style.min_height).unwrap_or(edges);
+		let max_height = limit(style.max_height)
+			.unwrap_or(f32::INFINITY)
+			.max(min_height);
+		Constraint {
+			width,
+			height,
+			min_height,
+			max_height,
+			basis,
+		}
+	}
+}
