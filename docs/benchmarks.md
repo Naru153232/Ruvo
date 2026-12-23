@@ -1,15 +1,15 @@
 # 0.1.0 のベンチマーク
 
-測定日は 2026 年 12 月 24 日（日本時間）です。[長期目標](PERFORMANCE.md) と区別するため、測定した環境と区間を記載します。時間の単位は特記がなければ ms、p95 は小さい順に並べて件数の 95% を切り上げた順位です。
+測定日は 2026 年 12 月 24 日（日本時間）です。[長期目標](performance.md) と区別するため、測定した環境と区間を記載します。時間の単位は特記がなければ ms、p95 は小さい順に並べて件数の 95% を切り上げた順位です。
 
-[集計結果を JSON で読む](benchmarks/results/initial.json)
+[集計結果を JSON で読む](../benchmarks/results/initial.json)
 
 ## 環境
 
 - macOS 27.2.1、Apple M5、arm64、メモリ 32 GB。Rust 1.100、Node.js 24.13、npm 11.6、TypeScript 5.9.3、Xcode 27.3。
 - macOS と iOS シミュレーターは OS の JavaScriptCore と CPU 描画。iPhone 18 Pro、iOS 27.2。Web はアプリ内ブラウザの JS、WebAssembly と Canvas。
 - Android は Pixel 10 Pro の AVD、API 37、arm64-v8a、16 KB ページ、JDK 17、NDK 28.2.13676358。QuickJS をアプリに同梱。実機での計測は含みません。
-- ベンチマークのコマンドはリポジトリのルートで実行。準備には [導入手順](docs/getting-started/README.md) を使います。通常のログには端末やパスの情報が入るため、結果には集計値だけを保存します。
+- ベンチマークのコマンドはリポジトリのルートで実行。準備には [導入手順](getting-started/README.md) を使います。通常のログには端末やパスの情報が入るため、結果には集計値だけを保存します。
 
 ## 1. 初回ビルドと再実行
 
@@ -17,7 +17,7 @@
 VELIX_BENCH_COUNT=5 node benchmarks/build.mjs macos web ios android
 ```
 
-[計測スクリプト](benchmarks/build.mjs) は一時ディレクトリに空の `CARGO_TARGET_DIR` と `VELIX_HOME` を作ります。Cargo のダウンロード済みレジストリと OS のキャッシュは利用します。上から順に測定するため、後の行では前の行が準備したツールや依存を利用する場合があります。setup は開発用ホスト、balanced と size は同梱版のカウンターです。ビルド後にアプリの内容を変えず 5 回再実行します。
+[計測スクリプト](../benchmarks/build.mjs) は一時ディレクトリに空の `CARGO_TARGET_DIR` と `VELIX_HOME` を作ります。Cargo のダウンロード済みレジストリと OS のキャッシュは利用します。上から順に測定するため、後の行では前の行が準備したツールや依存を利用する場合があります。setup は開発用ホスト、balanced と size は同梱版のカウンターです。ビルド後にアプリの内容を変えず 5 回再実行します。
 
 | 対象 | 初回 秒 | ピーク RSS MiB | 再実行 平均 | 中央値 | p95 | 容量 バイト |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ for host in macos web ios android; do
 done
 ```
 
-[更新の計測](benchmarks/hot-reload.mjs) は `cd9abd3` の実装で、対象ごとに 1 台ずつ接続し、CSS の色か TSX の見出しを交互に変えます。各 5 回の準備の後に各 60 回を採用しました。表の各列はすべてファイル書き込み直前からの経過時間です。Web は `--no-open` を付けた場合、表示された URL を手動で開きます。
+[更新の計測](../benchmarks/hot-reload.mjs) は `cd9abd3` の実装で、対象ごとに 1 台ずつ接続し、CSS の色か TSX の見出しを交互に変えます。各 5 回の準備の後に各 60 回を採用しました。表の各列はすべてファイル書き込み直前からの経過時間です。Web は `--no-open` を付けた場合、表示された URL を手動で開きます。
 
 | 対象 | 保存 | 送信 中央値 | 適用 中央値 | 描画 平均 | 描画 中央値 | 描画 p95 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -78,7 +78,7 @@ target/release/velix build macos --root target/bench-counter --optimize size
 node benchmarks/idle-macos.mjs target/bench-counter/dist/macos/Velix.app
 ```
 
-[macOS の待機](benchmarks/idle-macos.mjs) は 800 × 600、倍率 2 のウインドウを開き、5 秒後に `footprint`、続いて 1 秒ごとに 20 回 `ps` を観測します。
+[macOS の待機](../benchmarks/idle-macos.mjs) は 800 × 600、倍率 2 のウインドウを開き、5 秒後に `footprint`、続いて 1 秒ごとに 20 回 `ps` を観測します。
 
 物理メモリの集計は 51,496,112 バイトです。画面をコピーする実装で記録した 59,098,288 バイトから約 7.6 MB 減少しました。CPU は表示精度に注意してください。
 
@@ -102,7 +102,7 @@ done
 | balanced | 396 | 375.30 | 377.50 | 453.00 | 44,781 | 149,680 |
 | size | 515 | 390.23 | 396.50 | 481.00 | 43,126 | 148,064 |
 
-[Android の計測](benchmarks/cold-android.mjs) では `am start -W -S` の `TotalTime` を記録します。初回は別に表示し、次の 30 回は全件で COLD を確認します。プロセスを起動し直してもファイルシステムのキャッシュは残ります。PSS と RSS は最後の起動の 5 秒後に 1 回取得します。システム全体のメモリと区別してください。
+[Android の計測](../benchmarks/cold-android.mjs) では `am start -W -S` の `TotalTime` を記録します。初回は別に表示し、次の 30 回は全件で COLD を確認します。プロセスを起動し直してもファイルシステムのキャッシュは残ります。PSS と RSS は最後の起動の 5 秒後に 1 回取得します。システム全体のメモリと区別してください。
 
 ## 4. 変換処理と SDK
 
@@ -123,7 +123,7 @@ node --experimental-strip-types benchmarks/sdk.mjs
 | reverse-10000 | 7.488 | 6.004 | 16.205 |
 | batch-10000 | 0.440 | 0.430 | 0.492 |
 
-[変換](crates/velix-compiler/examples/benchmark.rs) は 5 回の準備後に 100 回実行します。ファイルの書き込み、公式 TypeScript の型検査、ホストへの送信と描画を含みません。[SDK](benchmarks/sdk.mjs) は 3 回の準備後に Node.js で 30 回実行します。リストを作成して破棄する処理、キー付きの逆順配置、1 万件の状態変更をまとめる処理の所要時間です。Rust 側の処理は含みません。
+[変換](../crates/velix-compiler/examples/benchmark.rs) は 5 回の準備後に 100 回実行します。ファイルの書き込み、公式 TypeScript の型検査、ホストへの送信と描画を含みません。[SDK](../benchmarks/sdk.mjs) は 3 回の準備後に Node.js で 30 回実行します。リストを作成して破棄する処理、キー付きの逆順配置、1 万件の状態変更をまとめる処理の所要時間です。Rust 側の処理は含みません。
 
 ### 4.1 同じラベルを含むリストの更新
 
@@ -132,7 +132,7 @@ cargo run --locked --release -p velix-engine --example static_ui
 node --experimental-strip-types benchmarks/sdk.mjs
 ```
 
-[測定用の画面](crates/velix-engine/examples/static_ui.rs) はキー入力のたびに全行の JSX を新しく作ります。各ラベルの後にカウンターを一つ置き、末尾だけ変える場合と全行の文字を変える場合を比べました。`d16dc1f` に同じ計測コードを置いたものと [末端の再利用](docs/decisions/static-ui.md) を適用した版で各 3 回実行し、各回 5 回の準備後に 30 回記録しました。表は各回の中央値と p95 をそれぞれ 3 回分の中央値で示します。[各回の結果](benchmarks/results/static-ui.json)
+[測定用の画面](../crates/velix-engine/examples/static_ui.rs) はキー入力のたびに全行の JSX を新しく作ります。各ラベルの後にカウンターを一つ置き、末尾だけ変える場合と全行の文字を変える場合を比べました。`d16dc1f` に同じ計測コードを置いたものと [末端の再利用](decisions/static-ui.md) を適用した版で各 3 回実行し、各回 5 回の準備後に 30 回記録しました。表は各回の中央値と p95 をそれぞれ 3 回分の中央値で示します。[各回の結果](../benchmarks/results/static-ui.json)
 
 | エンジン | ラベル数 | 書き換え数 | 変更前の中央値 | 変更後の中央値 | 変更前の p95 | 変更後の p95 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -154,7 +154,7 @@ cargo run --locked --release -p velix-engine --example static_ui
 node --experimental-strip-types benchmarks/sdk.mjs
 ```
 
-行を別々のコンポーネントにした画面で、[コンポーネント単位の再評価](docs/decisions/partial-update.md) の前後を比べました。変更前は `e78b31f` に同じ計測コードを置いたものです。前後を交互に 5 回ずつ実行し、各回で 30 回記録しました。表は各回の中央値と p95 を、それぞれ 5 回分の中央値で示します。[各回の結果](benchmarks/results/partial-update.json)
+行を別々のコンポーネントにした画面で、[コンポーネント単位の再評価](decisions/partial-update.md) の前後を比べました。変更前は `e78b31f` に同じ計測コードを置いたものです。前後を交互に 5 回ずつ実行し、各回で 30 回記録しました。表は各回の中央値と p95 を、それぞれ 5 回分の中央値で示します。[各回の結果](../benchmarks/results/partial-update.json)
 
 環境は共有の Linux 仮想マシン（x86_64、4 vCPU、Rust 1.97.0、Node.js 22.24.0）です。1 章の Mac の値とは比べられません。
 
@@ -177,14 +177,14 @@ for js in quickjs javascriptcore; do
 done
 ```
 
-[試験](crates/velix-engine/tests/counter.rs) は別プロセスでそれぞれ異なる見出しを使い、更新ごとにボタンを押してカウントと描画命令を検査します。画素への変換や OS のウインドウを含みません。100 回ごとに採取したプロセスの RSS を KiB で掲載します。
+[試験](../crates/velix-engine/tests/counter.rs) は別プロセスでそれぞれ異なる見出しを使い、更新ごとにボタンを押してカウントと描画命令を検査します。画素への変換や OS のウインドウを含みません。100 回ごとに採取したプロセスの RSS を KiB で掲載します。
 
 | JS | 開始 | 100 回 | 1,000 回 | 5,000 回 | 10,000 回 | 観測最大 |
 | --- | --- | --- | --- | --- | --- | --- |
 | quickjs | 13,696 | 13,984 | 13,984 | 13,984 | 13,984 | 13,984 |
 | javascriptcore | 16,496 | 24,432 | 46,528 | 59,600 | 59,632 | 59,632 |
 
-長時間の端末利用や異なるアプリでの増加を除外できる試験ではありません。性能を比較する場合は [測定条件と未検証の項目](PERFORMANCE.md) を確認してください。
+長時間の端末利用や異なるアプリでの増加を除外できる試験ではありません。性能を比較する場合は [測定条件と未検証の項目](performance.md) を確認してください。
 
 ## 6. CPU 描画の 1 フレーム
 
@@ -192,7 +192,7 @@ done
 cargo run --release --locked -p velix-render-cpu --example redraw
 ```
 
-[測定用のプログラム](crates/velix-render-cpu/examples/redraw.rs) は、サンプルアプリのボタンと入力欄を順に押し、スクロールして、頼まれたフレームごとの描画時間を記録します。画面は 800 × 600 の 2 倍です。JS、レイアウト、OS への転送は含みません。「長い一覧」は、影のあるカードを 60 枚並べ、見出しに回転する四角形を置いた[合成アプリ](crates/velix-render-cpu/tests/support/feed/src/App.tsx)です。Linux x86_64、4 コアの Xeon 2.10 GHz、Rust 1.97 で、変更のたびに画面全体を描く版を測りました。
+[測定用のプログラム](../crates/velix-render-cpu/examples/redraw.rs) は、サンプルアプリのボタンと入力欄を順に押し、スクロールして、頼まれたフレームごとの描画時間を記録します。画面は 800 × 600 の 2 倍です。JS、レイアウト、OS への転送は含みません。「長い一覧」は、影のあるカードを 60 枚並べ、見出しに回転する四角形を置いた[合成アプリ](../crates/velix-render-cpu/tests/support/feed/src/App.tsx)です。Linux x86_64、4 コアの Xeon 2.10 GHz、Rust 1.97 で、変更のたびに画面全体を描く版を測りました。
 
 | アプリ | フレーム数 | 最初 | 中央値 | p95 |
 |---|---:|---:|---:|---:|
@@ -204,7 +204,7 @@ cargo run --release --locked -p velix-render-cpu --example redraw
 | preferences | 6 | 2.83 | 1.68 | 1.78 |
 | 長い一覧 | 120 | 24.39 | 15.11 | 21.39 |
 
-この表の preferences は、測定用ホストに設定の保存先がなく、テーマの変更に失敗した画面の値です。ホストの名前を直した後は測り直していません。[部分再描画](docs/decisions/redraw.md)は初期状態では無効で、有効にした値は載せていません。
+この表の preferences は、測定用ホストに設定の保存先がなく、テーマの変更に失敗した画面の値です。ホストの名前を直した後は測り直していません。[部分再描画](decisions/redraw.md)は初期状態では無効で、有効にした値は載せていません。
 
 全アプリの測定後の常駐メモリは 29.9 MiB、最大は 32.6 MiB でした。
 
@@ -220,7 +220,7 @@ cargo test --release --locked -p velix-engine --test endurance -- --ignored --no
 
 ### 7.1 時間
 
-[測定用の例](crates/velix-shell-headless/examples/perf.rs) は、画面なしホストと同じ処理で、文字計測（parley）と CPU 描画を含みます。画面は 400 × 800 の 2 倍です。3 回の準備後に 30 回記録しました。コンパイル、ファイル監視、通信、画面への転送は含まないので、[長期目標](PERFORMANCE.md) の起動時間や保存からの更新時間とは区間が違います。単位は ms です。
+[測定用の例](../crates/velix-shell-headless/examples/perf.rs) は、画面なしホストと同じ処理で、文字計測（parley）と CPU 描画を含みます。画面は 400 × 800 の 2 倍です。3 回の準備後に 30 回記録しました。コンパイル、ファイル監視、通信、画面への転送は含まないので、[長期目標](performance.md) の起動時間や保存からの更新時間とは区間が違います。単位は ms です。
 
 | 画面 | 区間 | 中央値 | p95 | 最小 | 最大 |
 |---|---|---:|---:|---:|---:|
@@ -249,7 +249,7 @@ TSX の反映は、全モジュールと変更していない CSS も毎回送�
 
 ### 7.2 反復とメモリ
 
-[長時間試験](crates/velix-engine/tests/endurance.rs) は文字計測を置き換え、描画を含みません。各 10,000 回で、1,000 回目と 10,000 回目を比べます。
+[長時間試験](../crates/velix-engine/tests/endurance.rs) は文字計測を置き換え、描画を含みません。各 10,000 回で、1,000 回目と 10,000 回目を比べます。
 
 | 内容 | Rust の確保量 B | RSS KiB |
 |---|---|---|

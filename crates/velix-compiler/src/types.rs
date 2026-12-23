@@ -20,6 +20,8 @@ pub struct NativeFeatures {
 	pub secrets: bool,
 	pub biometrics: bool,
 	pub share: bool,
+	/// 設定にウィジェットがある場合だけホストに組み込む。
+	pub widgets: bool,
 }
 
 /// 配布用 JS と、そのコードから判定したネイティブ機能。

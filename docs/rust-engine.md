@@ -31,7 +31,7 @@
 
 JS 実行、フォント、最終的な描画先、OS との通信は [Platform](platform-abstraction.md) の境界にあります。文字の字形が決まっている環境では Glyphs 命令、ブラウザの文字描画に渡す場合は Text 命令を使えます。現時点でネイティブの描画は CPU を使用します。
 
-[テスト](../crates/velix-engine/tests) ・ [CSS 対応状況](css-compatibility.md) ・ [性能上の課題](../PERFORMANCE.md)
+[テスト](../crates/velix-engine/tests) ・ [CSS 対応状況](css-compatibility.md) ・ [性能上の課題](performance.md)
 
 ## 支援技術に伝える役割と状態
 

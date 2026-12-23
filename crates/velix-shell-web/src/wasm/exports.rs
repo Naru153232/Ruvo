@@ -5,10 +5,10 @@
 
 use std::cell::RefCell;
 
-use velix_engine::Motion;
+use velix_engine::{Motion, SelectionEnd};
 use velix_platform::{
-	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, Size, Viewport, WheelEvent,
+	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, Point, PointerButton, PointerEvent,
+	PointerKind, PointerPhase, Size, TextSelection, Viewport, WheelEvent,
 };
 
 use super::app::App;
@@ -23,22 +23,34 @@ thread_local! {
 
 /// アプリに処理をさせ、終わってから入力欄の変化をブラウザに反映する。
 fn with_app<R: Default>(force_text_input: bool, work: impl FnOnce(&mut App) -> R) -> R {
-	let (result, update) = APP.with(|slot| {
+	let (result, update, selection) = APP.with(|slot| {
 		// Engine の処理中に同期で届いたイベントは、二重に借用できないので捨てる。
 		let Ok(mut slot) = slot.try_borrow_mut() else {
 			ffi::log(2, "Engine の処理中に届いたイベントを無視しました");
-			return (R::default(), None);
+			return (R::default(), None, None);
 		};
 		let Some(app) = slot.as_mut() else {
-			return (R::default(), None);
+			return (R::default(), None, None);
 		};
 		let result = work(app);
 
-		(result, app.take_text_input_update(force_text_input))
+		(
+			result,
+			app.take_text_input_update(force_text_input),
+			app.take_text_selection(),
+		)
 	});
 
 	if let Some(update) = update {
 		update.apply();
+	}
+
+	match selection {
+		Some(Some(TextSelection { start, end })) => {
+			ffi::text_selection(&[start.x, start.y, start.height, end.x, end.y, end.height]);
+		}
+		Some(None) => ffi::text_selection(&[]),
+		None => {}
 	}
 
 	result
@@ -367,6 +379,24 @@ extern "C" fn velix_has_selection() -> u32 {
 #[unsafe(no_mangle)]
 extern "C" fn velix_copy_selection() -> u32 {
 	with_app(false, |app| u32::from(app.copy_selected_text()))
+}
+
+/// つまみで動かす端を決める。`is_end` が0なら先頭。
+#[unsafe(no_mangle)]
+extern "C" fn velix_hold_selection(is_end: u32) {
+	let end = if is_end != 0 {
+		SelectionEnd::End
+	} else {
+		SelectionEnd::Start
+	};
+
+	with_app(false, |app| app.hold_selection(end));
+}
+
+/// 決めた端を、画面の点に最も近い文字まで動かす。
+#[unsafe(no_mangle)]
+extern "C" fn velix_extend_selection(x: f32, y: f32) {
+	with_app(false, |app| app.extend_selection(Point { x, y }));
 }
 
 /// 入力欄の外の文字をすべて選ぶ。選んだら1を返す。

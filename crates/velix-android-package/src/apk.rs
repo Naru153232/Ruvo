@@ -19,6 +19,7 @@ pub struct AppFeatures {
 	pub notifications: bool,
 	pub camera: bool,
 	pub location: bool,
+	pub widgets: bool,
 }
 
 /// APK に入れる共有ライブラリ。
@@ -185,6 +186,8 @@ impl AndroidSdk {
 					camera: true,
 					// 共用の開発用 APK でアプリ間の位置権限を共有しない。
 					location: false,
+					// ウィジェットの種類はアプリごとのマニフェストで決まる。
+					widgets: false,
 				},
 				work,
 				&contents,
@@ -296,6 +299,12 @@ impl AndroidSdk {
 		} else {
 			"null"
 		};
+		let widgets = if features.widgets {
+			files.extend(find_files(&sources.with_file_name("widgets"), "java")?);
+			"new WidgetUpdater(activity)"
+		} else {
+			"null"
+		};
 		let flags = work.join("DeviceFeatures.java");
 		let definitions = format!(
 			"// このホストに組み込む機能。\npackage dev.velix.shell;\nfinal class DeviceFeatures {{\n\
@@ -308,7 +317,9 @@ impl AndroidSdk {
 			 \t\t\tandroid.os.Handler handler) {{ return {camera}; }}\n\
 			 \t/** 概算の位置を選択したアプリのみ測位の窓口を作る。 */\n\
 			 \tstatic VelixView.Positioning location(VelixView view, android.app.Activity activity,\n\
-			 \t\t\tandroid.os.Handler handler) {{ return {location}; }}\n}}\n",
+			 \t\t\tandroid.os.Handler handler) {{ return {location}; }}\n\
+			 \t/** ウィジェットを設定したアプリのみ表示を更新する。 */\n\
+			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n}}\n",
 			features.storage, features.haptics
 		);
 

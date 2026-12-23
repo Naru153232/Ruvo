@@ -24,6 +24,11 @@ impl Pointers {
 		self.last_id
 	}
 
+	/// 触れている指がないかを返す。
+	pub fn is_empty(&self) -> bool {
+		self.active.is_empty()
+	}
+
 	/// 触れている指の番号を返す。
 	pub fn get(&self, touch: usize) -> Option<u32> {
 		self.active

@@ -16,6 +16,7 @@ haptics = []
 notifications = []
 camera = []
 location = []
+widgets = []
 
 [lib]
 # cdylib は APK に入れる共有ライブラリ、rlib は tests/ から使うためのもの。
