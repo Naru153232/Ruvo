@@ -31,12 +31,16 @@ type Session = {
 	prefixes: readonly string[];
 	web?: HistorySync;
 };
-let active: Session | undefined;
+/** 表示中の Router。先に描かれた部品も、表示が確定した時点でパスを読み直せるようにする。 */
+const active = state<Session | undefined>(undefined);
 
 /** マウントされていない画面に対する操作を明示的に知らせる。 */
 function session(): Session {
-	if (!active) throw new Error("表示中の Router がありません");
-	return active;
+	if (!active.value) {
+		throw new Error("表示中の Router がありません");
+	}
+
+	return active.value;
 }
 
 /** アプリ側の指定ミスは、画面を変更する前に伝える。 */
@@ -74,11 +78,11 @@ function goBack(owner: Session, steps: number): boolean {
 export const router = {
 	/** 符号化済みの現在のパス。マウントされていなければ未定義。 */
 	get current(): string | undefined {
-		return active && top(active.nav.value).path;
+		return active.value && top(active.value.nav.value).path;
 	},
 	/** 現在のタブに戻れる画面があるかを返す。 */
 	get canGoBack(): boolean {
-		return !!active && stack(active.nav.value).length > 1;
+		return !!active.value && stack(active.value.nav.value).length > 1;
 	},
 	/** 呼び出し元の画面を残して進む。 */
 	push<const P extends Path>(path: P, ...args: ArgumentsFor<P>): void {
@@ -90,7 +94,7 @@ export const router = {
 	},
 	/** 現在のタブから一つ戻る。先頭であれば false。 */
 	back(): boolean {
-		return !!active && goBack(active, 1);
+		return !!active.value && goBack(active.value, 1);
 	},
 	/** 指定した開始パスを持つタブを選ぶ。初回だけタブを作る。 */
 	select<const P extends Path>(path: P, ...args: ArgumentsFor<P>): void {
@@ -102,13 +106,16 @@ export const router = {
 	},
 	/** 一番手前のモーダルを閉じる。その中で開いた画面も閉じる。 */
 	dismiss(): boolean {
-		return !!active && goBack(active, modalSteps(active.nav.value));
+		return !!active.value && goBack(active.value, modalSteps(active.value.nav.value));
 	},
 	/** 外部から渡されたリンクを検証し、対応する画面だけを開く。 */
 	open(url: string): boolean {
-		if (!active) return false;
-		const path = linkPath(url, active.prefixes);
-		const target = path && match(active.routes, path);
+		if (!active.value) {
+			return false;
+		}
+
+		const path = linkPath(url, active.value.prefixes);
+		const target = path && match(active.value.routes, path);
 		if (!target) return false;
 		move("push", target.path);
 		return true;
@@ -119,11 +126,14 @@ export const router = {
 	},
 	/** 保存した全履歴を検証してから入れ替える。拒否した場合は現在の画面を維持する。 */
 	restore(value: unknown): boolean {
-		if (!active) return false;
-		const next = restore(value, active.routes, active.nav.value);
+		if (!active.value) {
+			return false;
+		}
+
+		const next = restore(value, active.value.routes, active.value.nav.value);
 		if (!next) return false;
-		active.web?.write(next, "reset");
-		active.nav.value = next;
+		active.value.web?.write(next, "reset");
+		active.value.nav.value = next;
 		return true;
 	},
 };
@@ -162,8 +172,11 @@ function screen(
 
 /** 表示が確定した後にだけ、外部からの操作とブラウザの履歴を結び付ける。 */
 function bind(owner: Session, history: boolean): () => void {
-	if (active && active !== owner) throw new Error("同時に表示できる Router は一つです");
-	active = owner;
+	if (active.value && active.value !== owner) {
+		throw new Error("同時に表示できる Router は一つです");
+	}
+
+	active.value = owner;
 	const unbindKey = onAppEvent("keydown", handleKey);
 	if (history) {
 		owner.web = connectHistory(
@@ -176,7 +189,10 @@ function bind(owner: Session, history: boolean): () => void {
 		unbindKey();
 		owner.web?.close();
 		owner.web = undefined;
-		if (active === owner) active = undefined;
+
+		if (active.value === owner) {
+			active.value = undefined;
+		}
 	};
 }
 

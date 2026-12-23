@@ -1,7 +1,7 @@
 // SDK 全体で共有する状態と、再描画をまとめる仕組み。
 import { cancelEffects, hasEffects, runEffects } from "velix/reactive";
-import type { Dependencies } from "velix/reactive";
-import type { Child } from "velix/jsx-runtime";
+import type { Dependencies, Scope } from "velix/reactive";
+import type { Child, VNode } from "velix/jsx-runtime";
 
 /** Engine が `globalThis` に置くオブジェクト。 */
 export type Engine = {
@@ -80,7 +80,17 @@ export type Instance =
 			props: Record<string, any>;
 			children: Instance[];
 	  }
-	| { kind: "group"; type: unknown; key: unknown; hooks: Hooks; children: Instance[] };
+	| {
+			kind: "group";
+			type: unknown;
+			key: unknown;
+			hooks: Hooks;
+			children: Instance[];
+			/** 評価に使った要素。状態だけが変わったときに同じ属性で評価し直す。 */
+			node: VNode;
+			/** 単独で評価できる範囲。Fragment は持たない。 */
+			scope: Scope | null;
+	  };
 
 export type Runtime = {
 	nextId: number;
@@ -88,7 +98,8 @@ export type Runtime = {
 	rootKey?: number;
 	element: Child;
 	tree: Instance | null;
-	dependencies: Dependencies;
+	/** コンポーネントの外側で読んだ状態を受け持つ範囲。 */
+	scope: Scope;
 	dirty: boolean;
 	busy: boolean;
 	listeners: Map<string, Set<(payload: any) => void>>;
@@ -116,7 +127,7 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 	nextId: 1,
 	element: null,
 	tree: null,
-	dependencies: new Map(),
+	scope: { parent: null, dependencies: new Map() },
 	dirty: false,
 	busy: false,
 	background: false,
@@ -135,8 +146,21 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 	states: new Map(),
 });
 
-/** 1 回の描画で集めるもの。 */
-export type Pass = { ops: unknown[][]; effects: Array<() => void>; cleanups: Array<() => void> };
+/** 1 回の描画で集めるもの。描画に成功するまで、購読と画面には反映しない。 */
+export type Pass = {
+	ops: unknown[][];
+	effects: Array<() => void>;
+	cleanups: Array<() => void>;
+	/** 依存にかかわらず、すべてのコンポーネントを評価する。 */
+	full: boolean;
+	/** 開始時に予約されていた範囲と、その祖先。 */
+	stale: ReadonlySet<Scope>;
+	path: ReadonlySet<Scope>;
+	/** 評価中の範囲。 */
+	scope: Scope;
+	evaluated: Array<[Scope, Dependencies]>;
+	released: Scope[];
+};
 
 /** 描き直す処理を登録する。 */
 export function setFlush(next: () => void): void {
