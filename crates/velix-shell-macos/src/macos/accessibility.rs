@@ -17,7 +17,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize, NSString};
 use velix_platform::{NodeId, Role, SemanticsNode};
-use velix_shell_macos::focus;
+use velix_shell_macos::{focus, geometry};
 
 use super::view::HostView;
 
@@ -55,6 +55,8 @@ define_class!(
 #[derive(Default)]
 pub struct Accessibility {
 	nodes: Vec<SemanticsNode>,
+	/// 枠を計算したときのビューの高さ。下端が基準なので、変わると全要素の枠も変わる。
+	height: f64,
 	items: HashMap<NodeId, Retained<NSAccessibilityElement>>,
 }
 
@@ -93,10 +95,14 @@ fn create(view: &HostView, node: &SemanticsNode) -> Retained<NSAccessibilityElem
 }
 
 /// 画面内の座標は親ビュー基準で渡す。ウィンドウの移動は AppKit が処理する。
-fn update(item: &NSAccessibilityElement, node: &SemanticsNode) {
+///
+/// `height` は親ビューの高さ。支援技術向けの枠だけは左下が原点なので、上下を直して渡す。
+fn update(item: &NSAccessibilityElement, node: &SemanticsNode, height: f64) {
 	let rect = node.bounds;
+	let bottom = geometry::from_bottom(rect.y.into(), rect.height.into(), height);
+
 	item.setAccessibilityFrameInParentSpace(NSRect::new(
-		NSPoint::new(rect.x.into(), rect.y.into()),
+		NSPoint::new(rect.x.into(), bottom),
 		NSSize::new(rect.width.into(), rect.height.into()),
 	));
 	item.setAccessibilityEnabled(!node.disabled);
@@ -125,10 +131,15 @@ impl HostView {
 			let Some(host) = host.as_ref() else { return };
 			host.engine.semantics()
 		};
+		let height = self.bounds().size.height;
 		let mut state = self.ivars().accessibility.borrow_mut();
-		if state.nodes == nodes {
+		let resized = state.height != height;
+
+		if state.nodes == nodes && !resized {
 			return;
 		}
+
+		state.height = height;
 		let previous = std::mem::take(&mut state.nodes);
 		let mut old = std::mem::take(&mut state.items);
 		let by_id: HashMap<_, _> = previous.iter().map(|node| (node.id, node)).collect();
@@ -143,8 +154,8 @@ impl HostView {
 			let item = before
 				.and_then(|_| old.remove(&node.id))
 				.unwrap_or_else(|| create(self, node));
-			if before != Some(node) {
-				update(&item, node);
+			if resized || before != Some(node) {
+				update(&item, node, height);
 				if before.is_some_and(|n| n.label != node.label || n.value != node.value) {
 					changed.push(item.clone());
 				}
