@@ -118,6 +118,8 @@ function play(): void {
 
 `velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
 
+`velix/device` の [Window](../use/window.md) と [MenuBar](../use/menu-bar.md) で、macOS のウィンドウの題名、大きさ、全画面と、メニューバーのメニューを変えられます。
+
 `velix/device` の [Screen](../use/screen.md) で、ステータスバーの表示、画面の向き、自動消灯を、部品を表示している間だけ変えられます。
 
 [おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
