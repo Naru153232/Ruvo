@@ -53,6 +53,7 @@ export const result = { first, before, after: count, all: Object.keys(all).sort(
 	"src/a.module.css": `.box { color: red; }`,
 	"src/lib.ts": `
 export let count = 1;
+/** 参照が反映されることを確かめるために値を更新する。 */
 export function bump() { count += 1; }
 export default "first";
 `,

@@ -107,6 +107,7 @@ test("依存しない変更では描画せず、コンポーネントを破棄�
 });
 
 test("関数を値として持つ state は初期値を呼び出さない", () => {
+	/** 初期化時には呼び出されない関数。 */
 	const fn = () => 3;
 	const value = state(fn);
 	assert.equal(value.value, fn);

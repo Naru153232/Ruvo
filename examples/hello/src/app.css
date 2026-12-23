@@ -1,3 +1,4 @@
+/* 挨拶、画面の大きさ、カウンターを縦に配置する。 */
 .screen {
 	flex-direction: column;
 	align-items: center;

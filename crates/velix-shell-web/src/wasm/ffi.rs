@@ -13,71 +13,7 @@ macro_rules! slice {
 	}};
 }
 
-mod raw {
-	#[link(wasm_import_module = "velix")]
-	unsafe extern "C" {
-		pub fn now() -> f64;
-		pub fn request_frame();
-		pub fn wake_after(delay: f64);
-		#[cfg(not(feature = "packaged"))]
-		pub fn send(text: *const u8, len: usize);
-		pub fn log(level: u32, text: *const u8, len: usize);
-		pub fn diagnostic(text: *const u8, len: usize);
-		pub fn semantics(text: *const u8, len: usize);
-		pub fn set_cursor(name: *const u8, len: usize);
-		pub fn write_clipboard(text: *const u8, len: usize);
-		pub fn text_input_start(text: *const u8, len: usize, numbers: *const f32, count: usize);
-		pub fn text_input_stop();
-		pub fn load_image(id: f64, source: *const u8, len: usize);
-		pub fn load_image_data(id: f64, data: *const u8, len: usize);
-		pub fn release_image(id: f64);
-		#[cfg(not(feature = "packaged"))]
-		pub fn js_eval(name: *const u8, name_len: usize, code: *const u8, code_len: usize) -> u32;
-		pub fn js_call(name: *const u8, name_len: usize, arg: *const u8, arg_len: usize) -> u32;
-		pub fn font_register(css: *const u8, len: usize) -> u32;
-		pub fn font_add(
-			family: *const u8,
-			family_len: usize,
-			weight: *const u8,
-			weight_len: usize,
-			is_italic: u32,
-			data: *const u8,
-			len: usize,
-		) -> u32;
-		pub fn font_width(font: u32, letter_spacing: f32, text: *const u8, len: usize) -> f32;
-		pub fn font_ascent(font: u32) -> f32;
-		pub fn font_descent(font: u32) -> f32;
-		pub fn draw_resize(width: u32, height: u32);
-		pub fn draw_trim();
-		pub fn draw_begin(scale: f32, background: u32);
-		pub fn draw_fill(shape: *const f32, color: u32);
-		pub fn draw_gradient(
-			shape: *const f32,
-			line: *const f32,
-			offsets: *const f32,
-			colors: *const u32,
-			count: usize,
-		);
-		pub fn draw_ring(outer: *const f32, inner: *const f32, color: u32);
-		pub fn draw_quad(points: *const f32, color: u32);
-		pub fn draw_shadow(shape: *const f32, blur: f32, color: u32, cutout: *const f32);
-		pub fn draw_text(
-			font: u32,
-			text: *const u8,
-			len: usize,
-			x: f32,
-			y: f32,
-			color: u32,
-			letter_spacing: f32,
-		);
-		pub fn draw_image(id: f64, rect: *const f32, clip: *const f32);
-		pub fn draw_push_clip(shape: *const f32);
-		pub fn draw_push_transform(matrix: *const f32);
-		pub fn draw_pop();
-		pub fn draw_push_opacity(opacity: f32);
-		pub fn draw_pop_opacity();
-	}
-}
+mod raw;
 
 /// 角丸の四角形を表す、x、y、幅、高さ、4つの半径。
 pub type Shape = [f32; 8];

@@ -34,10 +34,12 @@ fn fake_source(dir: &Path) {
 	write(
 		dir,
 		"crates/velix-shell-headless/src/main.rs",
-		r#"use std::os::unix::process::CommandExt;
+		r#"// テスト用ホストへ処理を引き継ぐ。
+use std::os::unix::process::CommandExt;
+/// プロセスをテストの実行ファイルで置き換える。
 fn main() {
-    let error = std::process::Command::new(std::env::var("VELIX_FAKE_SHELL").unwrap()).exec();
-    panic!("{error}");
+	let error = std::process::Command::new(std::env::var("VELIX_FAKE_SHELL").unwrap()).exec();
+	panic!("{error}");
 }
 "#,
 	);

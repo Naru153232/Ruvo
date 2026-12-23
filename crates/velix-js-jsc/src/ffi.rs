@@ -29,11 +29,16 @@ pub type TextRef = *mut Text;
 // SAFETY: 宣言は JavaScriptCore の公開ヘッダーと一致させている。const の有無は呼び出しの形に
 // 影響しない。
 unsafe extern "C" {
+	/// JS のグローバル実行環境を新規作成し、所有権を呼び出し元に渡す。
 	pub fn JSGlobalContextCreate(class: *mut c_void) -> ContextRef;
+	/// 所有している実行環境の参照を一つ解放する。
 	pub fn JSGlobalContextRelease(context: ContextRef);
+	/// 実行環境に属するグローバルオブジェクトを借りる。
 	pub fn JSContextGetGlobalObject(context: ContextRef) -> ValueRef;
+	/// 実行環境のガベージコレクションを要求する。
 	pub fn JSGarbageCollect(context: ContextRef);
 
+	/// スクリプトを評価し、失敗時は例外を出力先へ格納する。
 	pub fn JSEvaluateScript(
 		context: ContextRef,
 		script: TextRef,
@@ -43,29 +48,42 @@ unsafe extern "C" {
 		exception: *mut ValueRef,
 	) -> ValueRef;
 
+	/// 指定した長さの UTF-16 列を複製して文字列を作る。
 	pub fn JSStringCreateWithCharacters(characters: *const u16, length: usize) -> TextRef;
+	/// 所有している文字列の参照を一つ解放する。
 	pub fn JSStringRelease(text: TextRef);
+	/// 文字列の UTF-16 コード単位数を返す。
 	pub fn JSStringGetLength(text: TextRef) -> usize;
+	/// 元の文字列が生きている間だけ有効な文字列バッファを借りる。
 	pub fn JSStringGetCharactersPtr(text: TextRef) -> *const u16;
 
+	/// 文字列を指定した実行環境の JS 値にする。
 	pub fn JSValueMakeString(context: ContextRef, text: TextRef) -> ValueRef;
+	/// JS 値がオブジェクトかを調べる。
 	pub fn JSValueIsObject(context: ContextRef, value: ValueRef) -> bool;
+	/// JS 値が文字列かを調べる。
 	pub fn JSValueIsString(context: ContextRef, value: ValueRef) -> bool;
+	/// JS 値が数値かを調べる。
 	pub fn JSValueIsNumber(context: ContextRef, value: ValueRef) -> bool;
+	/// JS 値を数値に変換し、変換に失敗したときは例外を返す。
 	pub fn JSValueToNumber(context: ContextRef, value: ValueRef, exception: *mut ValueRef) -> f64;
+	/// JS 値を文字列に変換し、呼び出し元が解放するコピーを返す。
 	pub fn JSValueToStringCopy(
 		context: ContextRef,
 		value: ValueRef,
 		exception: *mut ValueRef,
 	) -> TextRef;
 
+	/// 指定されたオブジェクトが関数として呼び出せるかを調べる。
 	pub fn JSObjectIsFunction(context: ContextRef, object: ValueRef) -> bool;
+	/// オブジェクトのプロパティを取得し、取得時の例外も受け取る。
 	pub fn JSObjectGetProperty(
 		context: ContextRef,
 		object: ValueRef,
 		name: TextRef,
 		exception: *mut ValueRef,
 	) -> ValueRef;
+	/// 引数配列を借りて関数を呼び出し、結果と例外を返す。
 	pub fn JSObjectCallAsFunction(
 		context: ContextRef,
 		function: ValueRef,

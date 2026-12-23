@@ -80,7 +80,7 @@ fn respond(stream: TcpStream, root: &Path, port: u16, settings: &[u8]) -> Option
 	write!(
 		out,
 		"HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\
-         Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
+		 Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
 		 Cross-Origin-Resource-Policy: same-origin\r\nX-Frame-Options: DENY\r\n\
 		 Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n",
 		body.len()

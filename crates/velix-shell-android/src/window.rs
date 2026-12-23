@@ -43,26 +43,34 @@ struct NativeBuffer {
 	reserved: [u32; 6],
 }
 
+// SAFETY: NDK の型を使い、Surface の所有権とロックを Window 側で管理する。
 #[link(name = "android")]
 unsafe extern "C" {
+	/// JNI の Surface から参照数を増やした描画面を取得する。
 	fn ANativeWindow_fromSurface(env: *mut JNIEnv, surface: jobject) -> *mut NativeWindow;
+	/// 取得した描画面への参照を一つ返す。
 	fn ANativeWindow_release(window: *mut NativeWindow);
+	/// 画素数とピクセル形式を設定する。
 	fn ANativeWindow_setBuffersGeometry(
 		window: *mut NativeWindow,
 		width: i32,
 		height: i32,
 		format: i32,
 	) -> i32;
+	/// 描画中だけ有効なバッファを取得し、書き込みのためにロックする。
 	fn ANativeWindow_lock(
 		window: *mut NativeWindow,
 		buffer: *mut NativeBuffer,
 		dirty: *mut c_void,
 	) -> i32;
+	/// ロックを解放して書き込んだバッファを表示キューに渡す。
 	fn ANativeWindow_unlockAndPost(window: *mut NativeWindow) -> i32;
 }
 
+// SAFETY: 呼び出し中は C 文字列を所有する側がバッファを保持する。
 #[link(name = "log")]
 unsafe extern "C" {
+	/// 終端付きのタグと本文を Android のログに送る。
 	fn __android_log_write(priority: c_int, tag: *const c_char, text: *const c_char) -> c_int;
 }
 
