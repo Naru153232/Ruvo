@@ -1,6 +1,6 @@
 //! import の指定子とファイルのパスを id に解決する。
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// SDK が提供する組み込みモジュールかを判定する。
 pub(crate) fn is_sdk(name: &str) -> bool {

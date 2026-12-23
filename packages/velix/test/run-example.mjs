@@ -2,7 +2,7 @@
 // 実行: node --experimental-strip-types test/run-example.mjs
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
@@ -37,6 +37,8 @@ console.log("example ok");
 
 // ES モジュールの各構文が、関数本体にしても同じ意味になることを確かめる。
 const fixture = mkdtempSync(join(tmpdir(), "velix-forms-"));
+// テスト終了時に、この実行で生成した一時プロジェクトだけを削除する。
+process.once("exit", () => rmSync(fixture, { recursive: true, force: true }));
 const files = {
 	"src/App.tsx": `
 import first, { count, bump as add } from "./lib";

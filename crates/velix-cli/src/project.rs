@@ -9,6 +9,7 @@ use anyhow::{Context, Result, bail, ensure};
 use velix_compiler::Compiler;
 
 const APP: &str = include_str!("../../../examples/counter/src/App.tsx");
+const DECLARATIONS: &str = include_str!("../../../examples/counter/src/velix.d.ts");
 const CSS: &str = include_str!("../../../examples/counter/src/App.css");
 const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
 
@@ -57,6 +58,7 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 	for (file, text) in [
 		("src/App.tsx", APP),
 		("src/App.css", CSS),
+		("src/velix.d.ts", DECLARATIONS),
 		("tsconfig.json", config.as_str()),
 		("package.json", package.as_str()),
 		(
