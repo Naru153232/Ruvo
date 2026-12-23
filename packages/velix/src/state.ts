@@ -228,7 +228,7 @@ export function effect(work: () => Cleanup, key?: string): () => void {
 
 	if (current && key !== undefined) {
 		const name = `effect:${key}`;
-		const cell = hookEffect(() => {
+		const cell: EffectCell = hookEffect(() => {
 			try {
 				return start();
 			} catch (error) {
