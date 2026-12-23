@@ -177,6 +177,17 @@ pub trait Platform {
 	/// まだ送っていない通知を取り消す。表示済みの許可画面は OS の判断に委ねる。
 	fn cancel_notification(&mut self, _token: u64) {}
 
+	/// ホーム画面などのウィジェットを含むアプリかを返す。
+	fn supports_widgets(&self) -> bool {
+		false
+	}
+
+	/// 計算済みの表示データを保存し、置かれているウィジェットの描き直しを OS に頼む。
+	/// 設定にない名前は [`DeviceError::Invalid`](crate::DeviceError::Invalid) で断る。
+	fn update_widget(&mut self, _name: &str, _content: &str) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
 	/// 利用者の操作に応じてクリップボードに書き、OS が通知した失敗を返す。
 	fn copy_text(&mut self, _text: &str) -> Result<(), crate::DeviceError> {
 		Err(crate::DeviceError::Unavailable)

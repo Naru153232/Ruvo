@@ -35,6 +35,7 @@ mod storage;
 mod text;
 mod text_input;
 mod tree;
+mod widgets;
 mod window;
 
 pub use edit::{EditCommand, Motion, TextInputState};

@@ -65,6 +65,12 @@ interface HostCallbacks {
 	/** 未処理の通知を取り消す。 */
 	void cancelNotification(long token);
 
+	/** ウィジェットを含む構成と、置ける端末かを調べる。 */
+	boolean supportsWidgets();
+
+	/** ウィジェットの表示を差し替える。0 は成功、1 は設定にない名前、2 は失敗。 */
+	int updateWidget(String name, String content);
+
 	/** 指定した種類の触覚フィードバックをビューに依頼する。 */
 	boolean impact(int style);
 

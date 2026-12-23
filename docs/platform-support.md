@@ -29,6 +29,10 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 [Camera.capture](api/camera.md) は Android と iOS の撮影画面、Web の画像選択に対応します。iOS のシミュレーターでは OS の写真選択で代用します。macOS とヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
 
+## ウィジェット
+
+[ホーム画面のウィジェット](use/widgets.md) は Android の同梱版だけに実装しました。APK のビルドと表示は未検証です。iOS と macOS は[提案](decisions/widgets.md)の段階で、Windows はウィジェットに必要なパッケージ化の後に検討します。
+
 ## 通知の許可と投稿
 
 [ローカル通知](api/notifications.md) は iOS、アプリ識別子付きの macOS 同梱版、Android と対応する Web ブラウザが対象です。確認画面を開かない状態照会と、押下時の許可申請、即時投稿に分けています。ブラウザは安全な接続と API の対応が必要で、ヘッドレスでは代役を使えます。通知の許可は利用者が変更できるため、アプリで対応状況と現在の許可を別々に確認します。

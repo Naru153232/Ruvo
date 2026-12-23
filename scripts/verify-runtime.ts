@@ -11,7 +11,7 @@ const features = process.argv[3];
 
 if (features && features !== "base") {
 	const options = features.split(",");
-	const known = ["storage", "files", "haptics", "notifications", "camera", "location"];
+	const known = ["storage", "files", "haptics", "notifications", "camera", "location", "widgets"];
 
 	assert(options.every((f) => known.includes(f)), features);
 	assert.equal(new Set(options).size, options.length);

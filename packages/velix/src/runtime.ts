@@ -23,6 +23,7 @@ export type Engine = {
 		secrets?: boolean;
 		biometrics?: boolean;
 		share?: boolean;
+		widgets?: boolean;
 	}>;
 	deviceId?: number;
 	storageScope?: string;
