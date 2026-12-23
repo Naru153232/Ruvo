@@ -23,3 +23,5 @@ objc2-quartz-core = "0.3"
 objc2-ui-kit = "0.3"
 velix-engine.workspace = true
 velix-js-jsc.workspace = true
+velix-render-cpu.workspace = true
+velix-text-parley.workspace = true

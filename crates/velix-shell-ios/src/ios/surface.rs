@@ -1,13 +1,12 @@
 //! 描いた画素を画面に出す。
 //!
 //! 主な機能
-//! - 画素を複製せずに CGImage へ渡す
+//! - 再利用される描画バッファから CGImage 用に画素を一度だけコピーする
 //! - CALayer の表示内容の差し替え
 
-use std::ffi::c_void;
 use std::ptr;
 
-use objc2_core_foundation::CFRetained;
+use objc2_core_foundation::{CFData, CFRetained};
 use objc2_core_graphics::{
 	CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo,
 	kCGColorSpaceSRGB,
@@ -15,7 +14,7 @@ use objc2_core_graphics::{
 use objc2_quartz_core::{CALayer, CATransaction};
 
 /// RGBA8（アルファ乗算済み）の画素をレイヤーに表示する。作れなければ false を返す。
-pub fn present(layer: &CALayer, pixels: Vec<u8>, width: u32, height: u32) -> bool {
+pub fn present(layer: &CALayer, pixels: &[u8], width: u32, height: u32) -> bool {
 	let Some(image) = image(pixels, width as usize, height as usize) else {
 		return false;
 	};
@@ -28,19 +27,15 @@ pub fn present(layer: &CALayer, pixels: Vec<u8>, width: u32, height: u32) -> boo
 	true
 }
 
-/// 画素の所有権を渡して画像を作る。
-fn image(pixels: Vec<u8>, width: usize, height: usize) -> Option<CFRetained<CGImage>> {
+/// Core Graphics が参照を保持できるバッファで画像を作る。
+fn image(pixels: &[u8], width: usize, height: usize) -> Option<CFRetained<CGImage>> {
 	let row = width.checked_mul(4)?;
 	if width == 0 || height == 0 || pixels.len() != row.checked_mul(height)? {
 		return None;
 	}
-	let pixels = Box::new(pixels);
-	let (data, size) = (pixels.as_ptr().cast::<c_void>(), pixels.len());
-	let owner = Box::into_raw(pixels);
-	// SAFETY: data は owner が解放されるまで有効で、以後は書き換えない。owner は
-	// release_pixels が一度だけ解放する。Vec<u8> はどのスレッドで解放してもよい。
-	let provider =
-		unsafe { CGDataProvider::with_data(owner.cast(), data, size, Some(release_pixels)) }?;
+	// Renderer は次のフレームで画素を書き換えるため、レイヤー用のデータに複製する。
+	let data = CFData::from_bytes(pixels);
+	let provider = CGDataProvider::with_cf_data(Some(&data))?;
 	// SAFETY: 定数の参照は CoreGraphics が用意し、変更されない。
 	let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }))?;
 	let info = CGBitmapInfo(CGImageAlphaInfo::PremultipliedLast.0);
@@ -60,18 +55,4 @@ fn image(pixels: Vec<u8>, width: usize, height: usize) -> Option<CFRetained<CGIm
 			CGColorRenderingIntent::RenderingIntentDefault,
 		)
 	}
-}
-
-/// CoreGraphics が画像を使い終えたときに画素を解放する。
-///
-/// # Safety
-///
-/// `owner` は [`image`] が作った `Box<Vec<u8>>` で、呼ばれるのは一度だけであること。
-unsafe extern "C-unwind" fn release_pixels(
-	owner: *mut c_void,
-	_data: ptr::NonNull<c_void>,
-	_size: usize,
-) {
-	// SAFETY: 呼び出し条件のとおり、まだ解放されていない Box を引き取る。
-	drop(unsafe { Box::from_raw(owner.cast::<Vec<u8>>()) });
 }

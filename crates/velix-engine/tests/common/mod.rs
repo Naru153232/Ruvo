@@ -86,7 +86,7 @@ impl TextSystem for TestText {
 		let max = max_width
 			.filter(|_| paragraph.wrap)
 			.map_or(usize::MAX, |width| (width / ADVANCE) as usize);
-		let mut lines = vec![0..0];
+		let mut lines = vec![Range::default()];
 		for word in text.split_inclusive(' ') {
 			let line = lines.last_mut().expect("必ず1行ある");
 			let used = text[line.clone()].chars().count();
