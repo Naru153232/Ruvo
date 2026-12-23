@@ -105,6 +105,7 @@ fn script_error(name: &str, error: &CaughtError<'_>) -> ScriptError {
 		module: Some(name.to_owned()),
 		line: position.map(|(line, _)| line),
 		column: position.map(|(_, column)| column),
+		..ScriptError::default()
 	}
 }
 
