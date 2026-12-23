@@ -111,3 +111,78 @@ fn counter_quickjs() {
 fn counter_javascriptcore() {
 	counter(velix_js_jsc::JscEngine::new().unwrap());
 }
+
+/// アプリから独立したテストプロセスの常駐メモリを KiB で記録する。
+#[cfg(unix)]
+fn resident_kib() -> Option<u64> {
+	let result = std::process::Command::new("ps")
+		.args(["-o", "rss=", "-p", &std::process::id().to_string()])
+		.output()
+		.ok()?;
+	String::from_utf8(result.stdout).ok()?.trim().parse().ok()
+}
+
+/// 反復更新でボタンのハンドラーが重複せず、状態が失われず、命令数も増えないことを検証する。
+#[cfg(unix)]
+fn repeated<J: JsEngine>(js: J, name: &str) {
+	let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/counter");
+	let mut compiler = Compiler::new(root, ENTRY);
+	let mut app = App::from_js(js);
+	let full = compiler.build_all().unwrap();
+	app.engine.apply_update(full.clone().into_update(1));
+	let commands = app.engine.frame().commands.len();
+	let original = full
+		.modules
+		.into_iter()
+		.find(|module| module.id == ENTRY)
+		.unwrap();
+	let count = std::env::var("VELIX_RELOADS")
+		.ok()
+		.and_then(|v| v.parse::<u64>().ok())
+		.unwrap_or(1000);
+	assert!((1..=100_000).contains(&count));
+	for i in 0..=count {
+		if i > 0 {
+			let mut update = velix_compiler::UpdateSet {
+				entry: ENTRY.into(),
+				..Default::default()
+			};
+			// 同じ二つのコードを交互に使い回さず、毎回異なるモジュールを評価する。
+			let label = format!("カウンター {i}");
+			let mut module = original.clone();
+			module.code = original.code.replace("My first Velix app", &label);
+			update.modules.push(module);
+			app.engine.apply_update(update.into_update(i + 1));
+			click(&mut app, "＋");
+			app.advance(180.0);
+			let text = app.texts();
+			assert_eq!(text[1], label);
+			assert_eq!(text[2], i.to_string());
+			assert_eq!(app.engine.frame().commands.len(), commands);
+			assert!(app.errors().is_empty(), "{:?}", app.errors());
+			app.record.borrow_mut().sent.clear();
+		}
+		if i % 100 == 0 || i == count {
+			println!(
+				"engine={name} updates={i} rss_kib={:?}",
+				resident_kib().unwrap_or_default()
+			);
+		}
+	}
+}
+
+/// 独立したプロセスで明示的にメモリを測る。
+#[cfg(unix)]
+#[test]
+#[ignore = "単独プロセスで反復計測する"]
+fn repeated_quickjs() {
+	repeated(QuickJsEngine::new().unwrap(), "QuickJS");
+}
+
+/// Apple OS の実装も同一条件で 1,000 回測る。
+#[cfg(target_vendor = "apple")]
+#[test]
+#[ignore = "単独プロセスで反復計測する"]
+fn repeated_javascriptcore() {
+	repeated(velix_js_jsc::JscEngine::new().unwrap(), "JavaScriptCore");
+}
