@@ -54,3 +54,52 @@ button:focus-visible,
 input:focus {
 	outline: 2px solid #3b82f6;
 }
+
+/* SDK の部品(packages/velix/src/layout.ts)が付けるクラス。 */
+.velix-row {
+	flex-direction: row;
+}
+
+.velix-scroll-view {
+	flex-shrink: 1;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+}
+
+.velix-scroll-view > * {
+	flex-shrink: 0;
+}
+
+.velix-horizontal {
+	flex-direction: row;
+}
+
+.velix-safe-area {
+	flex-grow: 1;
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+		env(safe-area-inset-left);
+}
+
+.velix-container {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 960px;
+	margin-left: auto;
+	margin-right: auto;
+}
+
+.velix-spacer {
+	flex-grow: 1;
+}
+
+.velix-divider {
+	flex-shrink: 0;
+	height: 1px;
+	background-color: #d1d5db;
+}
+
+.velix-row > .velix-divider {
+	width: 1px;
+	height: auto;
+}

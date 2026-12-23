@@ -2,3 +2,4 @@
 export * from "velix/core";
 export { animate, spring } from "velix/animation";
 export type { AnimationHandle, AnimationOptions, Easing, SpringOptions } from "velix/animation";
+export { Column, Container, Divider, Row, SafeArea, ScrollView, Spacer } from "velix/layout";
