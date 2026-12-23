@@ -58,6 +58,7 @@ impl ParleyText {
 	/// 段落の言語を返す。かなを含むなら、OSの言語によらず日本語とみなす。
 	fn language_of(&self, text: &str) -> Option<Language> {
 		let is_kana = |character| matches!(character, '\u{3041}'..='\u{30ff}');
+
 		match text.contains(is_kana) {
 			true => Language::parse("ja").ok(),
 			false => self.language,
@@ -70,6 +71,7 @@ impl ParleyText {
 		let language = self.language_of(&text);
 		let mut builder = self.context.style_run_builder(&mut self.fonts, 1.0, false);
 		let mut start = 0;
+
 		for span in &paragraph.spans {
 			let style = &span.style;
 			let index = builder.push_style(
@@ -101,9 +103,11 @@ impl ParleyText {
 				None,
 			);
 			let end = start + span.text.len();
+
 			builder.push_style_run(index, start..end);
 			start = end;
 		}
+
 		builder.build(text)
 	}
 
@@ -118,6 +122,7 @@ impl ParleyText {
 			TextAlign::End => Alignment::End,
 			TextAlign::Justify => Alignment::Justify,
 		};
+
 		// Parley は改行位置を決めるときに、その時点の行揃えを反映する。
 		layout.set_alignment(alignment, AlignmentOptions::default());
 		layout.break_all_lines(width);
@@ -128,6 +133,7 @@ impl ParleyText {
 	fn truncate(&mut self, paragraph: &Paragraph, full: &Layout<Color>, width: f32) -> Paragraph {
 		let last = paragraph.spans.last().map(|span| span.style.clone());
 		let mut mark = paragraph.clone();
+
 		mark.spans = vec![velix_platform::Span {
 			text: "…".to_owned(),
 			style: last.unwrap_or_default(),
@@ -137,20 +143,25 @@ impl ParleyText {
 		let mut end = full.offset_at(Point { x: room, y: 0.0 });
 		// 一番近い境界は右側かもしれないので、収まるまで1文字ずつ戻す。
 		let text: String = paragraph.spans.iter().map(|span| &*span.text).collect();
+
 		while end > 0 && full.caret(end).x > room {
 			end = text[..end]
 				.char_indices()
 				.next_back()
 				.map_or(0, |(index, _)| index);
 		}
+
 		let mut result = paragraph.clone();
 		let mut start = 0;
+
 		for span in &mut result.spans {
 			let length = span.text.len();
 			let keep: Range<usize> = 0..end.saturating_sub(start).min(length);
+
 			span.text.truncate(keep.end);
 			start += length;
 		}
+
 		result.spans.extend(mark.spans);
 		result
 	}
@@ -161,12 +172,15 @@ impl TextSystem for ParleyText {
 	fn layout(&mut self, paragraph: &Paragraph, max_width: Option<f32>) -> Rc<dyn TextLayout> {
 		let layout = self.arrange(paragraph, max_width);
 		let length = paragraph.spans.iter().map(|span| span.text.len()).sum();
+
 		if let Some(width) = max_width.filter(|_| paragraph.ellipsis)
 			&& layout.width() > width + 0.01
 		{
 			let shorter = self.truncate(paragraph, &layout, width);
+
 			return Rc::new(ParleyLayout::new(self.arrange(&shorter, max_width), length));
 		}
+
 		Rc::new(ParleyLayout::new(layout, length))
 	}
 
@@ -174,21 +188,29 @@ impl TextSystem for ParleyText {
 	fn register_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
 		let collection = &mut self.fonts.collection;
 		let added = collection.register_fonts(Blob::from(bytes), None);
+
 		if added.is_empty() {
 			return Err("フォントとして読めません".to_owned());
 		}
+
 		let families: Vec<_> = added.iter().map(|(family, _)| *family).collect();
+
 		for script in FALLBACK_SCRIPTS {
 			let script = Script::from_bytes(*script);
+
 			collection.append_fallbacks(script, families.iter().copied());
 		}
+
 		for generic in [GenericFamily::SansSerif, GenericFamily::SystemUi] {
 			collection.append_generic_families(generic, families.iter().copied());
 		}
+
 		let mut names = Vec::new();
+
 		for family in families {
 			names.extend(collection.family_name(family).map(str::to_owned));
 		}
+
 		Ok(names)
 	}
 

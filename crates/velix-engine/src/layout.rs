@@ -240,7 +240,7 @@ impl Layouter<'_> {
 		}
 	}
 
-	/// 複数行の入力欄の折り返す幅を決め、文字全体の高さを返す。ほかの要素では0を返す。
+	/// 入力欄の文字を並べる幅を決める。複数行の欄なら文字全体の高さを返し、ほかの要素では0を返す。
 	fn editor_height(
 		&mut self,
 		id: NodeId,
@@ -250,11 +250,16 @@ impl Layouter<'_> {
 	) -> f32 {
 		let element = self.node(id).element_mut();
 		let editor = element.and_then(|element| element.editor.as_deref_mut());
-		let Some(editor) = editor.filter(|editor| editor.is_multiline()) else {
+		let Some(editor) = editor else {
 			return 0.0;
 		};
 
 		editor.width = (constraint.width - edges.x()).max(0.0);
+
+		if !editor.is_multiline() {
+			return 0.0;
+		}
+
 		let (paragraph, width) = editor.paragraph(editor.text(), style);
 
 		self.text.layout(&paragraph, width).size().height

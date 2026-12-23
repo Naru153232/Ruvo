@@ -26,6 +26,7 @@ pub fn native(cursor: Cursor) -> Retained<NSCursor> {
 		Cursor::None => {
 			// 何も描かれていない画像を使う。NSCursor::hide は、ほかの場所にも影響する。
 			let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(16.0, 16.0));
+
 			NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, NSPoint::ZERO)
 		}
 		Cursor::Default | Cursor::Move | Cursor::Wait => NSCursor::arrowCursor(),

@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 
+use velix_engine::Motion;
 use velix_platform::{
 	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent,
 	PointerKind, PointerPhase, Size, Viewport, WheelEvent,
@@ -32,11 +33,14 @@ fn with_app<R: Default>(force_text_input: bool, work: impl FnOnce(&mut App) -> R
 			return (R::default(), None);
 		};
 		let result = work(app);
+
 		(result, app.take_text_input_update(force_text_input))
 	});
+
 	if let Some(update) = update {
 		update.apply();
 	}
+
 	result
 }
 
@@ -70,10 +74,12 @@ unsafe extern "C" fn velix_start(initial: *mut u8, len: usize) -> u32 {
 	}));
 	// SAFETY: 呼び出し条件と同じ。
 	let initial = unsafe { ffi::take_string(initial, len) };
+
 	// 二度目の起動では入力領域だけ解放して、動作中のアプリを維持する。
 	if APP.with(|slot| slot.try_borrow().map_or(true, |app| app.is_some())) {
 		return 0;
 	}
+
 	match App::new(initial, VIEWPORT.with_borrow(|viewport| *viewport)) {
 		Ok(app) => {
 			APP.set(Some(app));
@@ -124,15 +130,22 @@ extern "C" fn velix_viewport(
 		reduced_motion: reduced_motion != 0,
 		..Viewport::new(width, height, scale)
 	};
+
 	VIEWPORT.set(viewport);
 	with_app(false, |app| app.set_viewport(viewport));
 }
 
 /// 開発サーバーに接続した。
+///
+/// # Safety
+/// `token` は `velix_alloc(len)` が返し、まだ渡していない領域であること。
 #[cfg(not(feature = "packaged"))]
 #[unsafe(no_mangle)]
-extern "C" fn velix_connected() {
-	with_app(false, App::connected);
+unsafe extern "C" fn velix_connected(token: *mut u8, len: usize) {
+	// SAFETY: 呼び出し条件と同じ。
+	let token = unsafe { ffi::take_string(token, len) };
+
+	with_app(false, |app| app.connected(token));
 }
 
 /// 開発サーバーからメッセージが届いた。
@@ -144,6 +157,7 @@ extern "C" fn velix_connected() {
 unsafe extern "C" fn velix_message(text: *mut u8, len: usize) {
 	// SAFETY: 呼び出し条件と同じ。
 	let text = unsafe { ffi::take_string(text, len) };
+
 	with_app(false, |app| app.receive(&text));
 }
 
@@ -151,6 +165,7 @@ unsafe extern "C" fn velix_message(text: *mut u8, len: usize) {
 #[unsafe(no_mangle)]
 extern "C" fn velix_activate(low: u32, high: u32) -> u32 {
 	let id = u64::from(low) | (u64::from(high) << 32);
+
 	with_app(true, |app| u32::from(app.activate(id)))
 }
 
@@ -180,6 +195,7 @@ extern "C" fn velix_lifecycle(is_visible: u32) {
 	} else {
 		Lifecycle::Background
 	};
+
 	with_app(false, |app| app.handle(Event::Lifecycle(state)));
 }
 
@@ -239,8 +255,10 @@ extern "C" fn velix_pointer(
 	// 入力欄を押したら、戻る前にブラウザの入力欄へフォーカスする。
 	// キーボードを閉じた後に同じ欄をもう一度押したときも、入力を再開する。
 	let is_up = phase == PointerPhase::Up;
+
 	with_app(is_up, |app| {
 		app.handle(Event::Pointer(event));
+
 		if is_up {
 			app.prepare_text_input();
 		}
@@ -256,6 +274,7 @@ extern "C" fn velix_wheel(x: f32, y: f32, delta_x: f32, delta_y: f32) {
 		delta_x,
 		delta_y,
 	};
+
 	with_app(false, |app| app.handle(Event::Wheel(event)));
 }
 
@@ -287,6 +306,7 @@ unsafe extern "C" fn velix_key(
 		repeat: is_repeat != 0,
 		modifiers: modifiers(modifier_bits),
 	};
+
 	with_app(false, |app| app.handle(Event::Key(event))).into()
 }
 
@@ -314,7 +334,34 @@ unsafe extern "C" fn velix_edit(
 		is_backward: is_backward != 0,
 		composing: composing.map(|(start, end)| start..end),
 	};
+
 	with_app(false, |app| app.edit(&state));
+}
+
+/// 入力欄の編集を元に戻す。`is_redo` が0でなければやり直す。
+#[unsafe(no_mangle)]
+extern "C" fn velix_restore_edit(is_redo: u32) {
+	with_app(false, |app| app.restore_edit(is_redo != 0));
+}
+
+/// 複数行の入力欄でキャレットを動かす。`to` は keyboard-input.js の並びの番号。
+#[unsafe(no_mangle)]
+extern "C" fn velix_move_caret(to: u32, extend: u32) {
+	let to = match to {
+		0 => Motion::Left,
+		1 => Motion::Right,
+		2 => Motion::WordLeft,
+		3 => Motion::WordRight,
+		4 => Motion::Start,
+		5 => Motion::End,
+		6 => Motion::Up,
+		7 => Motion::Down,
+		8 => Motion::TextStart,
+		9 => Motion::TextEnd,
+		_ => return,
+	};
+
+	with_app(false, |app| app.move_caret(to, extend != 0));
 }
 
 /// 入力欄がフォーカスを失った。
@@ -343,5 +390,6 @@ unsafe extern "C" fn velix_image_loaded(
 		Err(error)
 	};
 	let id = id as u64;
+
 	with_app(false, |app| app.handle(Event::ImageLoaded { id, result }));
 }

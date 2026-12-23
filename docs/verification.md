@@ -197,6 +197,37 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 | iOS シミュレーター | 2,524,203 B | 2,440,763 B | 83,440 B |
 | Android arm64 | 4,739,700 B | 4,629,108 B | 110,592 B |
 
+## Miri と Sanitizer
+
+[初期仕様](initial-specification.md) 第 36 章の Miri と Sanitizer の記録です。**この項目は完了していません。** 2026 年 12 月 24 日（日本時間）に検査を中止する指示があり、途中で止めました。次の結果は中止前の実行で、その後の main では確認していません。
+
+### Miri
+
+Linux x86_64、rustc 1.103.0-nightly（2026-12-22）、`MIRIFLAGS=-Zmiri-disable-isolation cargo +nightly miri test -p <クレート>` です。対象のコードは `df15933` から `29d35bb` までの main です。
+
+| 対象 | 結果 |
+|---|---|
+| velix-protocol、velix-platform、velix-shell-web、velix-engine の単体テスト | 成功 |
+| velix-storage | 成功。Miri は遅いため、完了を待つ上限を Miri のときだけ 600 秒にしました |
+| velix-render-cpu | 画素のテスト 6 件中 1 件が成功。4 件は vello_cpu 0.5.0 が内部の作業領域を `u32` として読むときに、Miri が割り当てた位置の整列が足りず停止しました。通常の確保では起きていません。文字の 1 件は fontconfig の呼び出しに Miri が対応していません |
+| velix-compiler | 単体 3 件は成功。`rejects_external_symlink_after_success` で、lightningcss 1.0.0-alpha.72 の `values/string.rs:65` が Stacked Borrows（実験中の規則）の違反と報告されて停止しました。呼び出し元は `crates/velix-compiler/src/style.rs` です。原因の切り分けと残りのテストは未実施です |
+| velix-android-package | 未実行 |
+| QuickJS や OS の API を呼ぶテストとホスト | 対象外。Miri は外部の C の関数を実行できません |
+
+### Linux の Sanitizer
+
+`29d35bb` を複製し、`RUSTFLAGS=-Zsanitizer=address CC=clang CFLAGS=-fsanitize=address` と `--target x86_64-unknown-linux-gnu` で実行しました。対象は protocol、platform、storage、engine、js-quickjs、text-parley、render-cpu、compiler、dev-client、shell-headless、shell-web、cli、android-package です。
+
+- AddressSanitizer（LeakSanitizer は既定のまま）は 295 件成功、失敗 0、対象外 9 で、メモリの誤りの報告はありません。QuickJS の C コードも計測対象で、C のスタックの検査は切っていません。
+- そのままでは QuickJS のスタックの上限 1 MiB を超え、`Maximum call stack size exceeded` で多数のテストが失敗します。上の結果は、複製の中だけで `STACK_SIZE` を 8 MiB にし、`RUST_MIN_STACK=67108864` を指定した値です。製品のコードは変えていません。
+- velix-cli の `dev web` のテストには、nightly にも `wasm32-unknown-unknown` が必要です。
+- ThreadSanitizer（`-Zsanitizer=thread -Zbuild-std`）は velix-storage と velix-dev-client の 22 件が成功し、競合の報告はありません。ほかのクレートは未実行です。
+- Rust の標準ライブラリは AddressSanitizer の計測対象外です。
+
+### Apple の AddressSanitizer
+
+Mac の担当の報告です。`df15933`、rustc 1.100.0、aarch64-apple-darwin で、velix-js-jsc、velix-render-apple、velix-notifications-apple、velix-shell-macos、velix-js-quickjs、velix-engine の 158 件が成功、失敗 0、対象外 2 で、メモリの誤りの報告はありません。初回は QuickJS の 17 件が同じスタックの上限で失敗し、成功した実行では C のスタックの検査と、関数から戻った後の使用の検査を切っています。iOS ホスト、画面の操作、LeakSanitizer、ThreadSanitizer、Main Thread Checker は未実施です。
+
 ## 対象外
 
 実機のタッチと音声読み上げ、異なる機種での IME、長時間の温度変化は確認していません。安定版の Rust ツールチェーンで検証したため、Miri や nightly のサニタイザーによる判定は含みません。ホスト別の差は [対応表](../PLATFORM_SUPPORT.md)、処理時間とメモリの観測方法は [ベンチマーク](../BENCHMARKS.md) にまとめています。

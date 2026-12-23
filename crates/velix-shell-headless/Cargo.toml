@@ -15,3 +15,12 @@ velix-protocol.workspace = true
 velix-render-cpu.workspace = true
 velix-text-parley.workspace = true
 png = "0.18"
+
+[dev-dependencies]
+velix-compiler = { path = "../velix-compiler" }
+serde_json.workspace = true
+tempfile = "3"
+
+[[example]]
+name = "perf"
+test = true

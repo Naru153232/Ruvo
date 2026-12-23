@@ -34,6 +34,7 @@ pub(super) fn start(services: &JavaServices, token: u64) -> Result<(), DeviceErr
 		)?
 		.z()
 	});
+
 	accepted
 		.ok_or(DeviceError::Io)?
 		.then_some(())
@@ -62,6 +63,7 @@ fn result(
 	pixels: &JByteArray,
 ) -> JniResult<Result<CameraFrame, DeviceError>> {
 	use DeviceError::*;
+
 	if code != 0 {
 		return Ok(Err(match code {
 			1 => Cancelled,
@@ -72,16 +74,21 @@ fn result(
 			_ => Io,
 		}));
 	}
+
 	if width <= 0 || height <= 0 || pixels.is_null() {
 		return Ok(Err(Corrupt));
 	}
+
 	let (width, height) = (width as usize, height as usize);
+
 	if width > CameraFrame::MAX_SIDE || height > CameraFrame::MAX_SIDE {
 		return Ok(Err(TooLarge));
 	}
+
 	if pixels.len(env)? != width * height * 4 {
 		return Ok(Err(Corrupt));
 	}
+
 	Ok(CameraFrame::new(
 		width,
 		height,
@@ -104,8 +111,10 @@ pub extern "system" fn capture_result<'a>(
 	env.with_env(|env| -> JniResult<()> {
 		if token > 0 {
 			let photo = result(env, code, width, height, &pixels)?;
+
 			with_host(id, |host| host.capture_result(token as u64, photo));
 		}
+
 		Ok(())
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()

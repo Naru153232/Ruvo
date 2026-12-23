@@ -31,5 +31,6 @@ pub(crate) fn parse_with_scope(json: &str) -> Result<(DevConfig, Option<String>)
 			.to_owned()
 	})?;
 	let config = DevConfig::new(&file.url, &file.token).map_err(|error| error.to_string())?;
+
 	Ok((config, file.storage_scope))
 }

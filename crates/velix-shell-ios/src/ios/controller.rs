@@ -270,6 +270,7 @@ impl RootController {
 			viewport: Cell::new(None),
 			text_view: OnceCell::new(),
 		});
+
 		// SAFETY: UIViewController の init の形と一致する。
 		unsafe { msg_send![super(this), init] }
 	}
@@ -293,6 +294,7 @@ impl RootController {
 	/// 物理キーの状態を Engine に渡す。
 	fn keys(&self, presses: &NSSet<UIPress>, down: bool) {
 		let events = keyboard::events(presses, down, self.mtm());
+
 		self.text_view().track_enter(&events);
 		self.drive(|host| {
 			for event in events {
@@ -304,28 +306,35 @@ impl RootController {
 	/// アプリの状態を伝え、背面では通信と描画を止める。
 	pub fn lifecycle(&self, state: Lifecycle) {
 		let previous = self.ivars().lifecycle.replace(state);
+
 		if previous == state {
 			return;
 		}
+
 		#[cfg(feature = "development")]
 		let link = self.ivars().link.borrow().clone();
+
 		if state == Lifecycle::Background {
 			#[cfg(feature = "development")]
 			if let Some(link) = link {
 				link.pause();
 			}
+
 			if let Some(display_link) = &*self.ivars().display_link.borrow() {
 				display_link.setPaused(true);
 			}
+
 			self.drive(Host::release_drawing_buffers);
 		} else if previous == Lifecycle::Background {
 			#[cfg(feature = "development")]
 			if let Some(link) = link {
 				link.resume();
 			}
+
 			// 背面にいる間に見送った描画を行う。
 			self.request_frame();
 		}
+
 		self.send(Event::Lifecycle(state));
 		self.send(Event::WindowFocus(state == Lifecycle::Active));
 	}
@@ -336,12 +345,15 @@ impl RootController {
 	pub fn shut_down(&self) {
 		#[cfg(feature = "camera")]
 		self.abandon_camera();
+
 		if let Some(link) = self.ivars().display_link.take() {
 			link.invalidate();
 		}
+
 		if let Some(timer) = self.ivars().wake.take() {
 			timer.invalidate();
 		}
+
 		#[cfg(feature = "development")]
 		self.ivars().link.take();
 		self.ivars().host.take();

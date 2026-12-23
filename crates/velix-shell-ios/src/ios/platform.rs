@@ -67,14 +67,17 @@ pub struct IosPlatform {
 fn storage() -> Option<velix_storage::FileStorage> {
 	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
 		.join("Library/Application Support");
+
 	#[cfg(feature = "development")]
 	{
 		let scope = std::env::var(velix_protocol::STORAGE_SCOPE_ENV).ok()?;
+
 		velix_storage::FileStorage::for_project(base, &scope)
 	}
 	#[cfg(not(feature = "development"))]
 	{
 		let id = objc2_foundation::NSBundle::mainBundle().bundleIdentifier()?;
+
 		velix_storage::FileStorage::new(base, &format!("app-{id}"))
 	}
 }
@@ -92,6 +95,7 @@ impl IosPlatform {
 			&& unsafe { CHHapticEngine::capabilitiesForHardware().supportsHaptics() };
 		#[cfg(not(feature = "haptics"))]
 		let haptics = false;
+
 		Self {
 			started: Instant::now(),
 			haptics,
@@ -136,6 +140,7 @@ impl Platform for IosPlatform {
 		if let Some(result) = message.update_result() {
 			self.requests.borrow_mut().update = Some(result);
 		}
+
 		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
@@ -150,6 +155,7 @@ impl Platform for IosPlatform {
 			LogLevel::Warn => "warn",
 			LogLevel::Error => "error",
 		};
+
 		eprintln!("[{level}] {message}");
 	}
 
@@ -167,6 +173,7 @@ impl Platform for IosPlatform {
 	fn read_clipboard(&mut self) -> Option<String> {
 		// SAFETY: 引数のないプロパティを、メインスレッドで読むだけである。
 		let text = unsafe { UIPasteboard::generalPasteboard().string() };
+
 		text.map(|text| text.to_string())
 	}
 
@@ -212,6 +219,7 @@ impl Platform for IosPlatform {
 	#[cfg(feature = "camera")]
 	fn cancel_capture(&mut self, token: u64) {
 		let mut requests = self.requests.borrow_mut();
+
 		if requests.capture.take_if(|item| *item == token).is_none() {
 			requests.capture_cancelled = Some(token);
 		}
@@ -225,6 +233,7 @@ impl Platform for IosPlatform {
 			height: frame.height(),
 			pixels: frame.pixels().to_vec(),
 		};
+
 		self.requests.borrow_mut().images.push((id, Ok(picture)));
 	}
 
@@ -242,6 +251,7 @@ impl Platform for IosPlatform {
 		if !self.haptics {
 			return Err(velix_platform::DeviceError::Unavailable);
 		}
+
 		self.requests.borrow_mut().impact = Some(style);
 		Ok(())
 	}
@@ -249,6 +259,7 @@ impl Platform for IosPlatform {
 	/// クリップボードに書く。UIKit は書き込みの成否を返さない。
 	fn copy_text(&mut self, text: &str) -> Result<(), velix_platform::DeviceError> {
 		let text = NSString::from_str(text);
+
 		// SAFETY: メインスレッドで呼び、所有する文字列を呼び出し終了まで保持する。
 		// クリップボードは文字列を複製する。
 		unsafe { UIPasteboard::generalPasteboard().setString(Some(&text)) };
@@ -258,6 +269,7 @@ impl Platform for IosPlatform {
 	/// アプリに含まれない画像を断る。
 	fn load_image(&mut self, id: ImageId, source: &str) {
 		let result = Err(format!("{source}: 画像は import して使ってください"));
+
 		self.requests.borrow_mut().images.push((id, result));
 	}
 

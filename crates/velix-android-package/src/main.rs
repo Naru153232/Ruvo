@@ -40,18 +40,22 @@ fn run() -> Result<(), Box<dyn Error>> {
 		.arg(&target_dir)
 		.envs(sdk.cargo_env(abi))
 		.status()?;
+
 	if !status.success() {
 		return Err("ホストをビルドできませんでした".into());
 	}
 
 	let output = PathBuf::from(output);
+
 	if let Some(folder) = output.parent() {
 		fs::create_dir_all(folder)?;
 	}
+
 	let library = target_dir
 		.join(abi.rust_target())
 		.join("release")
 		.join(LIBRARY_FILE);
+
 	sdk.package(&ApkInputs {
 		shell: &root.join("crates").join(SHELL_PACKAGE),
 		libraries: &[NativeLibrary {

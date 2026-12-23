@@ -9,6 +9,7 @@ use velix_render_cpu::CpuRenderer;
 /// Core Graphics が画像の参照を保っている間に画素を読み返す。
 fn pixels(image: &CGImage) -> Vec<u8> {
 	let provider = CGImage::data_provider(Some(image)).unwrap();
+
 	CGDataProvider::data(Some(&provider)).unwrap().to_vec()
 }
 
@@ -27,10 +28,13 @@ fn retained_images_do_not_share_mutable_storage() {
 			commands: Vec::new(),
 		};
 		let first = image(&mut renderer, &scene).unwrap();
+
 		scene.background = Color::BLACK;
 		let second = image(&mut renderer, &scene).unwrap();
+
 		(first, second)
 	};
+
 	assert_eq!(CGImage::width(Some(&white)), 4);
 	assert_eq!(CGImage::height(Some(&white)), 2);
 	assert_eq!(CGImage::bytes_per_row(Some(&white)), 16);

@@ -45,6 +45,12 @@ export default function App(): JSX.Element {
 | `Checkbox` / `Radio` / `Switch` | `checked` を表示し、押されると `onChange(次の値)` を呼ぶ。子は印の右に置く。[使い方](../use/toggles.md) |
 | `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
 | `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
+| `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
+| `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
+| `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
+| `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
+| `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |
+| `Stack` | 子を同じ場所に重ねる。[使い方](../use/layout.md) |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
 
 `className` または `class`、`style`、`key`、`aria-label`、`aria-hidden` は共通です。`style` には CSS の文字列かプロパティのオブジェクトを指定できます。`center`、`gap`、`padding`、`size`、`weight` は[簡略化した指定](../runtime-sdk.md#簡略化した指定)です。
@@ -61,7 +67,7 @@ export default function App(): JSX.Element {
 | `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる |
 | `useState(initial)` | コンポーネント内で値と更新関数を返す。更新関数には次の値か、直前の値から計算する関数を渡す |
 | `useEffect(work, deps)` | 描画後に実行する。依存の変更時や破棄時の後処理は work から返す |
-| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さを参照する。後者は変化を購読する |
+| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さ・文字サイズの倍率 `fontScale`・高コントラスト `highContrast` を参照する。後者は変化を購読する |
 | `onAppEvent(type, listener)` | アプリのイベントを購読し、解除する関数を返す |
 | `render(child)` | ルートを直接表示する低水準の入口。通常は default export だけでよい |
 

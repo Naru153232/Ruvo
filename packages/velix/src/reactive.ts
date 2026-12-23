@@ -19,11 +19,42 @@ const { pending } = graph;
 /** 評価し直す必要がある範囲。描画に失敗した場合は、次の描画まで残す。 */
 export const outdated: Set<Scope> = graph.outdated;
 
-/** 処理中に実際に読んだ依存だけを記録し、例外時も親の追跡を復元する。 */
-export function observe<T>(work: () => T): { value: T; dependencies: Dependencies } {
+/** すべての処理を順に実行する。例外は集め、残りの処理を止めない。 */
+export function runAll(works: Iterable<Run>, errors: unknown[]): void {
+	for (const work of works) {
+		try {
+			work();
+		} catch (error) {
+			errors.push(error);
+		}
+	}
+}
+
+/** 集めた例外を伝える。一件ならそのまま、複数なら全件の説明を持つ例外にまとめる。 */
+export function raise(errors: unknown[]): void {
+	if (errors.length === 0) {
+		return;
+	}
+
+	if (errors.length === 1) {
+		throw errors[0];
+	}
+
+	throw new AggregateError(errors, errors.map(String).join("\n"));
+}
+
+/**
+ * 処理中に実際に読んだ依存だけを記録し、例外時も親の追跡を復元する。
+ * 例外で中断した処理の依存が必要な場合は、記録先を渡す。
+ */
+export function observe<T>(
+	work: () => T,
+	dependencies: Dependencies = new Map(),
+): { value: T; dependencies: Dependencies } {
 	const parent = graph.tracking;
-	const dependencies: Dependencies = new Map();
+
 	graph.tracking = dependencies;
+
 	try {
 		return { value: work(), dependencies };
 	} finally {
@@ -34,7 +65,10 @@ export function observe<T>(work: () => T): { value: T; dependencies: Dependencie
 /** 読み取った時点の世代を記録し、同じ依存を二重登録しない。 */
 export function read(source: Source): void {
 	const { tracking } = graph;
-	if (tracking && !tracking.has(source)) tracking.set(source, source.version);
+
+	if (tracking && !tracking.has(source)) {
+		tracking.set(source, source.version);
+	}
 }
 
 /**
@@ -83,6 +117,18 @@ export function watch(scope: Scope, dependencies: Dependencies): boolean {
 	return false;
 }
 
+/** 失敗した評価が読んだ依存も購読に加える。直したときに、もう一度評価できるようにする。 */
+export function retain(scope: Scope, dependencies: Dependencies): void {
+	for (const [source, version] of dependencies) {
+		if (!scope.dependencies.has(source)) {
+			scope.dependencies.set(source, version);
+		}
+
+		source.viewers ??= new Set();
+		source.viewers.add(scope);
+	}
+}
+
 /** 画面から外れた範囲の購読と予約を取り消す。 */
 export function unwatch(scope: Scope): void {
 	for (const source of scope.dependencies.keys()) {
@@ -96,8 +142,11 @@ export function unwatch(scope: Scope): void {
 /** 計算後に依存が一つでも変更されたかを調べる。 */
 export function stale(dependencies: Dependencies): boolean {
 	for (const [source, version] of dependencies) {
-		if (source.version !== version) return true;
+		if (source.version !== version) {
+			return true;
+		}
 	}
+
 	return false;
 }
 
@@ -108,29 +157,51 @@ export function stale(dependencies: Dependencies): boolean {
 export function computed<T>(evaluate: () => T): Computed<T> {
 	let cache: { value: T; dependencies: Dependencies } | undefined;
 	let evaluating = false;
+
 	return {
 		/** 計算中の自分自身への参照は循環とみなす。 */
 		get value(): T {
-			if (evaluating) throw new Error("Velix: computed に循環依存があります");
+			if (evaluating) {
+				throw new Error("Velix: computed に循環依存があります");
+			}
+
 			if (!cache || stale(cache.dependencies)) {
+				const dependencies: Dependencies = new Map();
+
 				evaluating = true;
+
 				try {
-					cache = observe(evaluate);
+					cache = observe(evaluate, dependencies);
+				} catch (error) {
+					// 例外を捕捉した呼び出し元も、値が直ったことを知る必要がある。
+					for (const source of dependencies.keys()) {
+						read(source);
+					}
+
+					throw error;
 				} finally {
 					evaluating = false;
 				}
 			}
-			for (const source of cache.dependencies.keys()) read(source);
+
+			for (const source of cache.dependencies.keys()) {
+				read(source);
+			}
+
 			return cache.value;
 		},
 	};
 }
 
 /** 変更のあった副作用だけを一巡させる。再予約分は次の巡回で処理する。 */
-export function runEffects(): void {
-	for (const run of [...pending]) {
-		if (pending.delete(run)) run();
-	}
+export function runEffects(errors: unknown[]): void {
+	const works = [...pending].map((run) => () => {
+		if (pending.delete(run)) {
+			run();
+		}
+	});
+
+	runAll(works, errors);
 }
 
 /** 次の巡回で実行する副作用が残っているか調べる。 */
@@ -151,32 +222,66 @@ export function subscribe(work: () => Cleanup): Run {
 
 	/** 前の購読と後処理を先に片付ける。解除と再評価が重なっても一度だけ実行する。 */
 	function release(): void {
-		for (const source of dependencies.keys()) source.listeners.delete(run);
+		for (const source of dependencies.keys()) {
+			source.listeners.delete(run);
+		}
+
 		dependencies.clear();
 		const previous = cleanup;
+
 		cleanup = undefined;
 		previous?.();
 	}
 
-	/** 新しい依存を一度だけ購読する。処理中の書き込みも取りこぼさない。 */
-	function run(): void {
-		release();
-		if (!active) return;
-		const next = observe(work);
-		if (!active) {
-			next.value?.();
-			return;
+	/** 読んだ依存を購読する。処理中の書き込みも取りこぼさない。 */
+	function listen(next: Dependencies): void {
+		dependencies = next;
+
+		for (const source of dependencies.keys()) {
+			source.listeners.add(run);
 		}
-		cleanup = next.value;
-		dependencies = next.dependencies;
-		for (const source of dependencies.keys()) source.listeners.add(run);
-		if (stale(dependencies)) pending.add(run);
+
+		if (stale(dependencies)) {
+			pending.add(run);
+		}
 	}
 
-	run();
-	return () => {
+	/** 新しい依存を一度だけ購読する。失敗しても、依存が変わればもう一度実行する。 */
+	function run(): void {
+		const errors: unknown[] = [];
+
+		runAll([release], errors);
+
+		if (active) {
+			const next: Dependencies = new Map();
+
+			runAll([() => { cleanup = observe(work, next).value; }], errors);
+
+			if (active) {
+				listen(next);
+			} else {
+				// 処理中に自分を解除した場合も、返された後処理を実行する。
+				runAll([release], errors);
+			}
+		}
+
+		raise(errors);
+	}
+
+	/** 予約と購読を外し、後処理を実行する。 */
+	function stop(): void {
 		active = false;
 		pending.delete(run);
 		release();
-	};
+	}
+
+	try {
+		run();
+	} catch (error) {
+		// 呼び出し元は解除関数を受け取れないため、購読を残さない。
+		stop();
+		throw error;
+	}
+
+	return stop;
 }

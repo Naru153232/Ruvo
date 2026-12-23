@@ -66,6 +66,7 @@ fn show(source: &str, data: &[u8]) -> ([u8; 4], Vec<String>) {
 	let os = Rc::new(FakeOs::default());
 	let mut host = Host::new(os.clone(), None, &metrics, "ja-JP", || {}).unwrap();
 	let pixels = Rc::default();
+
 	host.set_surface(Some(Box::new(FakeSurface(Rc::clone(&pixels)))));
 	let code = format!(
 		"globalThis.__velix.commit([['create',1,'view'],['create',2,'image'],
@@ -86,10 +87,12 @@ fn show(source: &str, data: &[u8]) -> ([u8; 4], Vec<String>) {
 		}],
 		..Update::default()
 	});
+
 	host.receive(&update.to_json());
 	assert!(host.take_output().frame);
 	host.draw();
 	let pixel = pixels.borrow()[..4].try_into().unwrap();
+
 	(pixel, os.logs.take())
 }
 
@@ -97,6 +100,7 @@ fn show(source: &str, data: &[u8]) -> ([u8; 4], Vec<String>) {
 #[test]
 fn shows_imported_images() {
 	let (pixel, logs) = show("velix-asset:src/logo.png", b"red");
+
 	assert_eq!(pixel, [255, 0, 0, 255], "{logs:?}");
 }
 
@@ -104,6 +108,7 @@ fn shows_imported_images() {
 #[test]
 fn reports_unreadable_images() {
 	let (pixel, logs) = show("velix-asset:src/logo.png", b"broken");
+
 	assert_ne!(pixel, [255, 0, 0, 255]);
 	assert!(
 		logs.iter().any(|log| log.contains("src/logo.png")),

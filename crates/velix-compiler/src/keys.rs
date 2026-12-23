@@ -18,24 +18,71 @@ use oxc::span::{GetSpan, SourceType, Span};
 /// 名前のない default export に付ける名前。
 const ANONYMOUS: &str = "__velixApp";
 
+/// 印を付けたソースと、その位置を元のソースの位置に戻すための編集の記録。
+pub(crate) struct Marked {
+	pub text: String,
+	/// 元のソースでの `(開始, 終了, 置き換えた文字列の長さ)`。開始の順に並ぶ。
+	edits: Vec<(usize, usize, usize)>,
+	/// 元のソースの長さ。末尾に足した起動処理の位置は、ここに丸める。
+	length: usize,
+}
+
+impl Marked {
+	/// 何も変えていないソース。
+	pub(crate) fn unchanged(source: &str) -> Self {
+		Marked {
+			text: source.to_string(),
+			edits: Vec::new(),
+			length: source.len(),
+		}
+	}
+
+	/// 印を付けた後の位置を、利用者が書いたソースの位置に戻す。
+	/// 足した文字列の中を指す位置は、足した場所に戻す。
+	pub(crate) fn original(&self, offset: usize) -> usize {
+		let mut shift = 0_isize;
+
+		for (start, end, inserted) in &self.edits {
+			let marked_start = (*start as isize + shift) as usize;
+
+			if offset < marked_start {
+				break;
+			}
+
+			if offset < marked_start + inserted {
+				return *start;
+			}
+
+			shift += *inserted as isize - (*end - *start) as isize;
+		}
+
+		((offset as isize - shift).max(0) as usize).min(self.length)
+	}
+}
+
 /// 印を付けたソースを返す。構文エラーがあれば何も変えず、後段の診断に任せる。
-pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool) -> String {
+pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool) -> Marked {
 	let allocator = Allocator::default();
 	let parsed = Parser::new(&allocator, source, source_type).parse();
+
 	if !parsed.diagnostics.is_empty() {
-		return source.to_string();
+		return Marked::unchanged(source);
 	}
+
 	let body = &parsed.program.body;
 
 	// `state` と `useState` が取り込まれたローカル名。
 	let mut hooks = HashSet::new();
+
 	for statement in body {
 		let Statement::ImportDeclaration(import) = statement else {
 			continue;
 		};
+
 		if import.source.value.as_str() != Some("velix") {
 			continue;
 		}
+
 		for specifier in import.specifiers.iter().flatten() {
 			if let ImportDeclarationSpecifier::ImportSpecifier(named) = specifier
 				&& matches!(export_name(&named.imported), "state" | "useState")
@@ -52,6 +99,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 		edits: Vec::new(),
 	};
 	let mut default = None;
+
 	for statement in body {
 		match statement {
 			Statement::VariableDeclaration(declaration) => marker.variables(declaration),
@@ -79,10 +127,12 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 								.type_parameters
 								.as_ref()
 								.map_or(function.params.span, |t| t.span);
+
 							marker.insert(params.start, format!(" {ANONYMOUS}"));
 							ANONYMOUS
 						}
 					};
+
 					marker.component_body(&body.statements);
 					// default export は名前に関係なくコンポーネントとして扱う。
 					marker.tag(name, function.span.end);
@@ -104,16 +154,34 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 								| Expression::FunctionExpression(_)
 						)
 					);
+					// 名前のない関数でも、直下の state は宣言の順ではなく変数名で引き継ぐ。
+					match inner {
+						Some(Expression::ArrowFunctionExpression(arrow)) => {
+							if let ArrowFunctionBody::FunctionBody(body) = &arrow.body {
+								marker.component_body(&body.statements);
+							}
+						}
+						Some(Expression::FunctionExpression(function)) => {
+							if let Some(body) = &function.body {
+								marker.component_body(&body.statements);
+							}
+						}
+						_ => {}
+					}
+
 					// entry 以外でも、無名のコンポーネントには識別子が要る。
 					if entry || function {
 						let start = expression.span().start;
+
 						marker.replace(
 							Span::new(export.span.start, start),
 							format!("const {ANONYMOUS} = "),
 						);
+
 						if function {
 							marker.tag(ANONYMOUS, export.span.end);
 						}
+
 						marker.insert(export.span.end, format!(";export default {ANONYMOUS};"));
 						default = Some(ANONYMOUS.to_string());
 					}
@@ -125,6 +193,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 						// 再エクスポートは束縛を作らないので、表示用に取り込み直す。
 						let local = quote(export_name(&specifier.local));
 						let from = quote(export.source.value.as_str().unwrap_or_default());
+
 						marker.insert(
 							export.span.end,
 							format!(";import {{ {local} as {ANONYMOUS} }} from {from};"),
@@ -145,12 +214,14 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 	}
 
 	let mut marked = marker.apply();
+
 	if entry && let Some(name) = default {
-		marked.push_str(&format!(
+		marked.text.push_str(&format!(
 			"\nimport {{ __velixStart }} from \"velix\";\n__velixStart({name}, {});\n",
 			quote(id)
 		));
 	}
+
 	marked
 }
 
@@ -170,6 +241,7 @@ fn quote(text: &str) -> String {
 		.replace('"', "\\\"")
 		.replace('\n', "\\n")
 		.replace('\r', "\\r");
+
 	format!("\"{escaped}\"")
 }
 
@@ -193,19 +265,30 @@ impl<'s> Marker<'s> {
 			.push((span.start as usize, span.end as usize, text));
 	}
 
-	/// 編集を後ろから順に適用する。
-	fn apply(mut self) -> String {
+	/// 編集を後ろから順に適用し、位置を戻すための記録を残す。
+	fn apply(mut self) -> Marked {
 		self.edits.sort_by_key(|edit| (edit.0, edit.1));
-		let mut result = self.source.to_string();
-		for (start, end, text) in self.edits.into_iter().rev() {
-			result.replace_range(start..end, &text);
+
+		let edits = (self.edits.iter())
+			.map(|(start, end, text)| (*start, *end, text.len()))
+			.collect();
+		let mut text = self.source.to_string();
+
+		for (start, end, replacement) in self.edits.into_iter().rev() {
+			text.replace_range(start..end, &replacement);
 		}
-		result
+
+		Marked {
+			text,
+			edits,
+			length: self.source.len(),
+		}
 	}
 
 	/// コンポーネントに識別子を付ける。
 	fn tag(&mut self, name: &str, at: u32) {
 		let value = quote(&format!("{}#{name}", self.id));
+
 		self.insert(at, format!(";{name}.$$velix = {value};"));
 	}
 
@@ -229,7 +312,9 @@ impl<'s> Marker<'s> {
 	/// モジュール直下の変数宣言を調べる。
 	fn variables(&mut self, declaration: &VariableDeclaration<'s>) {
 		let prefix = format!("{}#", self.id);
+
 		self.keys(declaration, &prefix);
+
 		for declarator in &declaration.declarations {
 			let BindingPattern::BindingIdentifier(name) = &declarator.id else {
 				continue;
@@ -246,6 +331,7 @@ impl<'s> Marker<'s> {
 				},
 				_ => continue,
 			};
+
 			self.component(name.name.as_str(), declaration.span, statements);
 		}
 	}
@@ -253,15 +339,23 @@ impl<'s> Marker<'s> {
 	/// `state(...)` / `useState(...)` の呼び出しへキー引数を足す。
 	fn keys(&mut self, declaration: &VariableDeclaration<'s>, prefix: &str) {
 		for declarator in &declaration.declarations {
-			let Some(Expression::CallExpression(call)) = &declarator.init else {
+			// `state(0) as any`、`satisfies`、`!`、括弧は外して、中の呼び出しを見る。
+			let init = declarator
+				.init
+				.as_ref()
+				.map(Expression::get_inner_expression);
+
+			let Some(Expression::CallExpression(call)) = init else {
 				continue;
 			};
 			let Expression::Identifier(callee) = &call.callee else {
 				continue;
 			};
+
 			if !self.hooks.contains(callee.name.as_str()) || call.arguments.len() > 1 {
 				continue;
 			}
+
 			let name = match &declarator.id {
 				BindingPattern::BindingIdentifier(name) => name.name.as_str(),
 				BindingPattern::ArrayPattern(array) => match array.elements.first() {
@@ -271,6 +365,7 @@ impl<'s> Marker<'s> {
 				_ => continue,
 			};
 			let key = quote(&format!("{prefix}{name}"));
+
 			match call.arguments.first().map(Argument::span) {
 				Some(argument) => self.insert(argument.end, format!(", {key}")),
 				// `state()` は閉じ括弧の前に入れる。

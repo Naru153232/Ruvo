@@ -12,6 +12,7 @@ pub(crate) fn at(
 	let before = &source[..source.floor_char_boundary(offset.min(source.len()))];
 	let line = before.matches('\n').count() + 1;
 	let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+
 	Diagnostic {
 		file: file.to_string(),
 		message: message.into(),

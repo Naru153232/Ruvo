@@ -21,6 +21,7 @@ pub fn edit_commands(selector: &str, selected: bool) -> Vec<EditCommand> {
 			vec![EditCommand::Move { to, extend: true }, EditCommand::Delete]
 		}
 	};
+
 	match selector {
 		"deleteBackward:" | "deleteBackwardByDecomposingPreviousCharacter:" => {
 			vec![EditCommand::Backspace]
@@ -39,6 +40,7 @@ pub fn edit_commands(selector: &str, selected: bool) -> Vec<EditCommand> {
 				None => (selector.trim_end_matches(':'), false),
 			};
 			let to = motion(name);
+
 			to.map(|to| EditCommand::Move { to, extend })
 				.into_iter()
 				.collect()
