@@ -104,11 +104,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	write_sdk(root)?;
 	println!("{} を作成しました。", root.display());
 
-	if !has_typescript(root, source) {
-		eprintln!(
-			"型検査用の TypeScript が見つかりません。作成先で npm install を実行してください。"
-		);
-	}
+	crate::doctor::report_missing(root, source);
 
 	let target = if cfg!(target_os = "macos") {
 		"macos"
@@ -223,7 +219,7 @@ fn validate(
 		bail!("TypeScript の型検査に失敗しました。上記の箇所を修正してください");
 	}
 
-	crate::styles::report(&update.styles);
+	crate::styles::report(&root, &update.styles);
 	eprintln!(
 		"検査成功 • モジュール {} 件、CSS {} 件",
 		update.modules.len(),

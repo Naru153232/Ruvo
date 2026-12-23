@@ -16,3 +16,5 @@ export type {
 	TabsProps,
 	TimePickerProps,
 } from "velix/picker";
+export { createForm } from "velix/form";
+export type { Form, FormErrors, FormOptions } from "velix/form";
