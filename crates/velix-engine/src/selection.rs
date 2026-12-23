@@ -80,6 +80,13 @@ impl End {
 	}
 }
 
+impl Selection {
+	/// 広げても動かない端の、段落を持つ要素を返す。
+	pub fn anchor_owner(&self) -> NodeId {
+		self.anchor.at.run.0
+	}
+}
+
 /// 番号の段落を返す。
 fn run_at(tree: &Tree, (owner, index): RunKey) -> Option<&Run> {
 	tree.get(owner)?.layout.runs.get(index)

@@ -130,6 +130,7 @@ export class TextInput {
 		this.handlers = handlers;
 		this.isEditing = false;
 		this.isMultiline = false;
+		this.caretHeight = 0;
 		this.isComposing = false;
 		this.compositionStart = 0;
 		this.compositionText = "";
@@ -258,6 +259,8 @@ export class TextInput {
 		const hints = numbers.slice(9);
 		const mode = INPUT_MODES[kind] ?? "text";
 
+		this.caretHeight = height;
+
 		if (isMultiline && !field) {
 			this.multilineFallback ??= this.createFallback(true);
 		}
@@ -294,6 +297,17 @@ export class TextInput {
 		if (document.activeElement !== this.element) {
 			this.element.focus({ preventScroll: true });
 		}
+	}
+
+	/**
+	 * 1 ページで動かす行数を返す。前のページの最後の行が残るようにする。
+	 *
+	 * @returns {number} 1 以上の行数
+	 */
+	pageLines() {
+		const height = this.isFallback(this.element) ? 0 : this.element.clientHeight;
+
+		return Math.max(1, Math.floor(height / Math.max(this.caretHeight, 1)) - 1);
 	}
 
 	/** 古い欄の入力や変換確定が次の欄へ届く前に、購読と非公開の値を片付ける。 */

@@ -287,7 +287,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// スクロールした後の位置と、使わなかった移動量を返す。
-	fn scroll_step(&self, id: NodeId, delta: Point) -> (Point, Point) {
+	pub(crate) fn scroll_step(&self, id: NodeId, delta: Point) -> (Point, Point) {
 		let range = self.user_range(id);
 		let now = self.tree.nodes[&id].layout.scroll;
 		let step = |now: f32, delta: f32, max: f32| {
