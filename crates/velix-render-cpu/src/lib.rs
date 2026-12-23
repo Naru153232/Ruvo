@@ -113,6 +113,7 @@ impl CpuRenderer {
 		if pixels.len() != usize::from(width) * usize::from(height) * 4 {
 			return false;
 		}
+
 		let metadata = PixelMetadata {
 			may_have_transparency: pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] < 255),
 			alpha_type: ImageAlphaType::AlphaPremultiplied,
@@ -143,6 +144,7 @@ impl CpuRenderer {
 	/// 論理寸法と倍率を画素数に変換する。面を準備するホストも同じ丸め方を使う。
 	pub fn dimensions(scene: &Scene) -> (u16, u16) {
 		let physical = |length: f32| ((length * scene.scale).round() as u16).max(1);
+
 		(physical(scene.size.width), physical(scene.size.height))
 	}
 
@@ -353,9 +355,11 @@ impl CpuRenderer {
 	/// 命令を1つ描く。
 	fn command(&mut self, command: &Command, transforms: &mut Vec<Affine>) {
 		let context = &mut self.context;
+
 		match command {
 			Command::Fill { shape, brush } => {
 				context.set_paint(brush_paint(brush));
+
 				match shape.radii == [0.0; 4] {
 					true => context.fill_rect(&rect(shape.rect)),
 					false => context.fill_path(&path(shape)),
@@ -367,6 +371,7 @@ impl CpuRenderer {
 				color: paint,
 			} => {
 				let mut ring = path(outer);
+
 				ring.extend(path(inner));
 				self.fill_even_odd(&ring, color(*paint));
 			}
@@ -386,6 +391,7 @@ impl CpuRenderer {
 				let deviation = blur / 2.0;
 				let area = shadow_path(shape, deviation, cutout.as_ref());
 				let radius = shape.radii.into_iter().fold(0.0, f32::max);
+
 				context.set_paint(color(*paint));
 				context.set_fill_rule(Fill::EvenOdd);
 				context.fill_blurred_rounded_rect_in(
@@ -407,6 +413,7 @@ impl CpuRenderer {
 			} => {
 				if let Some(image) = self.images.get(id) {
 					let fit = fit_image(*target, image.width(), image.height());
+
 					context.set_paint(Image {
 						image: ImageSource::Pixmap(image.clone()),
 						sampler: ImageSampler::default(),
@@ -427,6 +434,7 @@ impl CpuRenderer {
 			Command::PopOpacity => context.pop_layer(),
 			Command::PushTransform(transform) => {
 				let last = transforms.last().copied().unwrap_or_default();
+
 				transforms.push(last * affine(transform));
 				self.apply(transforms);
 			}
@@ -440,6 +448,7 @@ impl CpuRenderer {
 	/// 一番内側の変形を使う。
 	fn apply(&mut self, transforms: &[Affine]) {
 		let last = transforms.last().copied().unwrap_or_default();
+
 		self.context.set_transform(last);
 	}
 
@@ -468,6 +477,7 @@ impl CpuRenderer {
 		});
 		let bytes = Blob::from_raw_parts(run.font.bytes.clone(), run.font.id);
 		let font = FontData::new(bytes, run.font.index);
+
 		self.context.set_paint(color(run.color));
 		let mut builder = self
 			.context
@@ -475,17 +485,22 @@ impl CpuRenderer {
 			.font_size(run.font_size)
 			.hint(false)
 			.normalized_coords(&run.coords);
+
 		if run.skew != 0.0 {
 			let slope = f64::from(run.skew).to_radians().tan();
+
 			// 正の角度は時計回り。yは下向きなので、上側を右へ寄せるには符号を反転する。
 			builder = builder.glyph_transform(Affine::skew(-slope, 0.0));
 		}
+
 		if run.embolden {
 			// ブラウザの合成太字とほぼ同じ太さにする。
 			let amount = f64::from(run.font_size) / 36.0;
 			let amount = Diagonal2::new(amount, amount);
+
 			builder = builder.font_embolden(glifo::FontEmbolden::new(amount));
 		}
+
 		// 字形のない文字は空白になるだけなので、画面全体は止めない。
 		let _ = builder.fill_glyphs(glyphs);
 	}

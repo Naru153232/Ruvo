@@ -159,6 +159,7 @@ final class JniTest implements HostCallbacks {
 						Files.readAllBytes(Paths.get(arguments[1])));
 				return;
 			}
+
 			new JniTest().rejectsBadMetrics();
 			new JniTest().ignoresUnknownHost();
 			new JniTest().runsApp(arguments[0]);
@@ -177,15 +178,18 @@ final class JniTest implements HostCallbacks {
 			check("理由", "画面の大きさが決まっていません", error.getMessage());
 			return;
 		}
+
 		throw new AssertionError("大きさのない画面で起動した");
 	}
 
 	/** 終わったホストへの呼び出しは、何もせずに戻る。 */
 	private void ignoresUnknownHost() {
 		long id = Native.create(this, null, METRICS, true, true, "en-US");
+
 		check("説明がある", true, Native.status(id).contains("velix dev android"));
 		Native.destroy(id);
 		int[] output = {9, 9, 9, 9, 9, 9, 9, 9};
+
 		Native.takeOutput(id, output);
 		check("依頼", 0, output[Native.OUT_FLAGS]);
 		check("文字", null, Native.text(id, new int[4]));
@@ -203,13 +207,16 @@ final class JniTest implements HostCallbacks {
 	/** 接続し、届いた画面の入力欄に触れて、日本語と絵文字を入力する。 */
 	private void runsApp(String config) throws InterruptedException {
 		long id = Native.create(this, config, METRICS, false, false, "ja-JP");
+
 		Native.lifecycle(id, Native.ACTIVE);
 		// Android 以外では、空でなければ何でも描画面として扱われる。
 		Native.surface(id, this);
+
 		while (Native.status(id) != null) {
 			check("サーバーから届く", true, events.tryAcquire(20, TimeUnit.SECONDS));
 			Native.receive(id);
 		}
+
 		exerciseInput(id);
 	}
 
@@ -221,7 +228,9 @@ final class JniTest implements HostCallbacks {
 		} catch (RuntimeException error) {
 			check("素材のエラー", true, error.getMessage().contains("resources.json"));
 		}
+
 		long id = Native.createApp(this, script, resources, METRICS, false, false, "ja-JP");
+
 		Native.lifecycle(id, Native.ACTIVE);
 		Native.surface(id, this);
 		check("通信の説明なし", null, Native.status(id));
@@ -232,7 +241,11 @@ final class JniTest implements HostCallbacks {
 	/** 架空の座標だけを送り、番号の照合、境界の検査、拒否と正常な値を試す。 */
 	private void checkLocation(long id) {
 		check("位置ボタンの有無", Boolean.getBoolean("velix.location"), Native.activate(id, 8));
-		if (!Boolean.getBoolean("velix.location")) return;
+
+		if (!Boolean.getBoolean("velix.location")) {
+			return;
+		}
+
 		checkLabel(id, "prompt");
 		check("位置を中止", 1, cancelledLocation);
 		check("二度目の測位", true, Native.activate(id, 8));
@@ -255,7 +268,11 @@ final class JniTest implements HostCallbacks {
 	/** 合成画像と異常な寸法を順に送り、重複した結果と中止済みの結果が混ざらないか試す。 */
 	private void checkCapture(long id) {
 		check("撮影ボタンの有無", Boolean.getBoolean("velix.camera"), Native.activate(id, 6));
-		if (!Boolean.getBoolean("velix.camera")) return;
+
+		if (!Boolean.getBoolean("velix.camera")) {
+			return;
+		}
+
 		check("撮影を中止", 1, stopped);
 		check("再度撮影", true, Native.activate(id, 6));
 		check("二回目の番号", 2, capture);
@@ -297,6 +314,7 @@ final class JniTest implements HostCallbacks {
 	private void exerciseInput(long id) {
 		check("画像の中身", "画像", decoded);
 		int[] output = new int[Native.OUTPUT_SIZE];
+
 		Native.takeOutput(id, output);
 		check("描画の依頼", true, (output[Native.OUT_FLAGS] & Native.FRAME) != 0);
 		Native.draw(id);
@@ -312,6 +330,7 @@ final class JniTest implements HostCallbacks {
 		check("ボタンを押す", true, Native.activate(id, 4));
 		check("アプリからコピー", "日本語🌸", clipboard);
 		check("強い触覚", Boolean.getBoolean("velix.haptics") ? 2 : -1, lastImpact);
+
 		if (Boolean.getBoolean("velix.notifications")) {
 			check("中止した照会", 1, cancelled);
 			check("通知の番号", 2, notification);
@@ -321,18 +340,23 @@ final class JniTest implements HostCallbacks {
 		} else {
 			check("通知なし", 0, notification);
 		}
+
 		checkCapture(id);
 		checkLocation(id);
+
 		for (int action = 0; action < 2; action++) {
 			int[] header = {action, 0, 0, 0, 0, 0};
+
 			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});
 		}
+
 		Native.draw(id);
 		Native.takeOutput(id, output);
 		check("入力の依頼", true, (output[Native.OUT_FLAGS] & Native.INPUT) != 0);
 		check("欄の種類", 0, output[Native.OUT_INPUT_KIND]);
 
 		int[] ranges = new int[4];
+
 		Native.composeText(id, "にほん", 1);
 		check("変換中", "にほん", Native.text(id, ranges));
 		check("変換中の範囲", "3 3 0 3", join(ranges));

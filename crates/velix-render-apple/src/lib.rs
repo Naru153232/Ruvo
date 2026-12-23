@@ -43,25 +43,31 @@ pub fn image(renderer: &mut CpuRenderer, scene: &Scene) -> Option<CFRetained<CGI
 	let len = row.checked_mul(height)?;
 	let capacity = isize::try_from(len).ok()?;
 	let data = CFMutableData::new(None, capacity)?;
+
 	CFMutableData::set_length(Some(&data), capacity);
 	let bytes = CFMutableData::mutable_byte_ptr(Some(&data));
+
 	if bytes.is_null() || data.length() != capacity {
 		return None;
 	}
+
 	// SAFETY: このスレッドで新規作成した data が初期化済みの len バイトを単独で所有する。
 	// 描画中に長さを変えず、他へ渡さない。可変借用は draw_into の呼び出しで終わる。
 	let pixels = unsafe { std::slice::from_raw_parts_mut(bytes, len) };
+
 	if !renderer.draw_into(scene, pixels) {
 		return None;
 	}
 
 	// ここからはデータを変更しない。画像とプロバイダーが順に参照を保持する。
 	let provider = CGDataProvider::with_cf_data(Some(&data))?;
+
 	renderer.keep(Box::new(Drawn(data)));
 
 	// SAFETY: システムが提供する色空間名の定数で、プロセスの寿命中に解放されない。
 	let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }))?;
 	let info = CGBitmapInfo(CGImageAlphaInfo::PremultipliedLast.0);
+
 	// SAFETY: 行の長さとデータ量は上で照合し、乗算済み RGBA8 で描いた。decode は不要。
 	unsafe {
 		CGImage::new(

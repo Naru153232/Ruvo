@@ -117,6 +117,7 @@ final class LocationTest {
 
 		start(1);
 		LocationManager.Request old = last();
+
 		handler.advance(TIMEOUT / 2);
 		location.cancel(1);
 		check("OS に中止を伝える", 1, old.signal.count);
@@ -152,6 +153,7 @@ final class LocationTest {
 
 		start(1);
 		LocationManager.Request request = last();
+
 		request.signal.onCancel = () -> request.reply.accept(late);
 		handler.advance(TIMEOUT);
 

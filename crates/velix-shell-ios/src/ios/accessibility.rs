@@ -149,8 +149,10 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 	item.setIsAccessibilityElement(true);
 	item.setAccessibilityLabel(Some(&NSString::from_str(&node.label)));
 	let value = speech::value(node).map(|value| NSString::from_str(&value));
+
 	item.setAccessibilityValue(value.as_deref());
 	let hint = speech::hint(node).map(|hint| NSString::from_str(&hint));
+
 	item.setAccessibilityHint(hint.as_deref());
 	let rect = node.bounds;
 

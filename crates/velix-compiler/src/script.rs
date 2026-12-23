@@ -219,17 +219,20 @@ fn rewrite_imports<'a>(
 
 	for offset in named_css {
 		let message = "CSS modules have only a default export; write `import styles from`";
+
 		errors.push(at(offset, message.to_string()));
 	}
 
 	for offset in named_data {
 		let message = "data and asset files have only a default export; write `import value from`";
+
 		errors.push(at(offset, message.to_string()));
 	}
 
 	for offset in css_bindings {
 		let message =
 			"only *.module.css files can be imported by name; write `import \"./file.css\"`";
+
 		errors.push(at(offset, message.to_string()));
 	}
 

@@ -111,10 +111,12 @@ impl Walk {
 			}
 			Command::PushOpacity(_) => {
 				let mark = self.mark(index, Affine::IDENTITY, None, Area::default());
+
 				self.open(index, Some(mark));
 			}
 			Command::PopOpacity => {
 				let area = self.close(index);
+
 				self.mark(index, Affine::IDENTITY, None, area);
 			}
 			_ => {
@@ -336,6 +338,7 @@ impl Changes {
 		let pairs = (1..self.0.len()).flat_map(|b| (0..b).map(move |a| (a, b)));
 		let waste = |&(a, b): &(usize, usize)| {
 			let (a, b) = (&self.0[a], &self.0[b]);
+
 			a.union(b).pixels() - a.pixels().max(b.pixels())
 		};
 		let Some((a, b)) = pairs.min_by_key(waste) else {

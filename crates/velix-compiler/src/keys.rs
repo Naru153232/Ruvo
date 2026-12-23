@@ -155,6 +155,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 								| Expression::FunctionExpression(_)
 						)
 					);
+
 					// 名前のない関数でも、直下の state は宣言の順ではなく変数名で引き継ぐ。
 					match inner {
 						Some(Expression::ArrowFunctionExpression(arrow)) => {
