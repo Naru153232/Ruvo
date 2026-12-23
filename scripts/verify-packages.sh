@@ -57,7 +57,7 @@ for platform in "$@"; do
 			"$tools/zipalign" -c -P 16 4 "$apk"
 			"$tools/aapt2" dump badging "$apk" >"$work/badging"
 			grep -q "^package: name='dev.velix.app.local'" "$work/badging"
-			if grep -Eq "android.permission.INTERNET|android.permission.VIBRATE|application-debuggable" "$work/badging"; then
+			if grep -Eq "android.permission.INTERNET|android.permission.VIBRATE|android.permission.POST_NOTIFICATIONS|application-debuggable" "$work/badging"; then
 				echo "開発設定が APK に含まれています" >&2
 				exit 1
 			fi

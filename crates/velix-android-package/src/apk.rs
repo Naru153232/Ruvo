@@ -16,6 +16,7 @@ use crate::{Abi, AndroidSdk, MIN_SDK, PackageError, elf, keystore, tool};
 pub struct AppFeatures {
 	pub storage: bool,
 	pub haptics: bool,
+	pub notifications: bool,
 }
 
 /// APK に入れる共有ライブラリ。
@@ -155,6 +156,7 @@ impl AndroidSdk {
 				AppFeatures {
 					storage: true,
 					haptics: true,
+					notifications: true,
 				},
 				work,
 				&contents,
@@ -217,11 +219,25 @@ impl AndroidSdk {
 		work: &Path,
 		contents: &Path,
 	) -> Result<(), PackageError> {
-		// コンパイル時定数を使い、無効な機能の呼び出しを javac で取り除く。
+		// 選択した機能だけが実装クラスを参照し、同じ条件で javac にソースを渡す。
+		let mut files = find_files(sources, "java")?;
+		let notifications = if features.notifications {
+			files.push(
+				sources
+					.with_file_name("notifications")
+					.join("LocalNotifications.java"),
+			);
+			"new LocalNotifications(view, activity, handler)"
+		} else {
+			"null"
+		};
 		let flags = work.join("DeviceFeatures.java");
 		let definitions = format!(
 			"// このホストに組み込む機能。\npackage dev.velix.shell;\nfinal class DeviceFeatures {{\n\
-			 \tstatic final boolean STORAGE = {};\n\tstatic final boolean HAPTICS = {};\n}}\n",
+			 \tstatic final boolean STORAGE = {};\n\tstatic final boolean HAPTICS = {};\n\
+			 \t/** 通知を選んだアプリのみ利用できる。 */\n\
+			 \tstatic VelixView.Notifications notifications(VelixView view, android.app.Activity activity,\n\
+			 \t\t\tandroid.os.Handler handler) {{ return {notifications}; }}\n}}\n",
 			features.storage, features.haptics
 		);
 		fs::write(&flags, definitions).map_err(PackageError::io(&flags))?;
@@ -238,7 +254,7 @@ impl AndroidSdk {
 				.arg(&folder)
 				.arg(entry)
 				.arg(&flags)
-				.args(find_files(sources, "java")?),
+				.args(files),
 		)?;
 		tool::run(
 			"jar",

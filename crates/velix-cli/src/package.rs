@@ -60,6 +60,7 @@ impl Request {
 		let staging = output.staging();
 		let app = CompiledApp {
 			js: bundle.code,
+			notifications: bundle.features.notifications,
 			resources,
 			name: &self.config.name,
 			version: &self.config.version,
@@ -109,6 +110,7 @@ pub struct CompiledApp<'a> {
 	pub version: &'a str,
 	pub identifier: &'a str,
 	pub js: String,
+	pub notifications: bool,
 	pub resources: Vec<u8>,
 }
 
@@ -167,6 +169,7 @@ mod tests {
 	fn name_is_plain_text() {
 		let app = CompiledApp {
 			js: String::new(),
+			notifications: false,
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",

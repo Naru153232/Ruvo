@@ -132,6 +132,14 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 		view.setLifecycle(Native.INACTIVE);
 	}
 
+	/** 通知の結果を依頼したビューへ返し、無関係な結果は親に任せる。 */
+	@Override
+	public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+		if (view == null || !view.permissionResult(code, permissions, results)) {
+			super.onRequestPermissionsResult(code, permissions, results);
+		}
+	}
+
 	/** 操作できるようになった。設定画面で変わった値も読み直す。 */
 	@Override
 	protected void onResume() {

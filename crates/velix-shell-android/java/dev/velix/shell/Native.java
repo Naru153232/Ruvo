@@ -80,6 +80,9 @@ final class Native {
 	/** 画面上の対象を押す。非表示、無効、破棄済みなら false。 */
 	static native boolean activate(long id, long node);
 
+	/** 許可照会、許可画面、通知投稿の結果を、依頼元に一度だけ返す。 */
+	static native void notificationResult(long id, long token, int code);
+
 	/** ホストを終わらせる。 */
 	static native void destroy(long id);
 

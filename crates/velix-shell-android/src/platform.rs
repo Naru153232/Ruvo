@@ -142,6 +142,27 @@ impl Platform for AndroidPlatform {
 		self.services.write_clipboard(text)
 	}
 
+	/// OS が通知に対応しているかを返す。許可状態は別途取得する。
+	#[cfg(feature = "notifications")]
+	fn supports_notifications(&self) -> bool {
+		self.services.supports_notifications()
+	}
+
+	/// 許可の照会、確認または投稿を Java に依頼する。
+	#[cfg(feature = "notifications")]
+	fn start_notification(
+		&mut self,
+		request: velix_platform::NotificationRequest,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.services.start_notification(request)
+	}
+
+	/// 再読み込みや中止で保留中の処理を外す。
+	#[cfg(feature = "notifications")]
+	fn cancel_notification(&mut self, token: u64) {
+		self.services.cancel_notification(token);
+	}
+
 	/// UI スレッドからビューの触覚フィードバックを要求する。
 	#[cfg(feature = "haptics")]
 	fn impact(&mut self, style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {

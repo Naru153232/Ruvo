@@ -158,6 +158,69 @@ impl Services for JavaServices {
 			.ok_or(DeviceError::Denied)
 	}
 
+	/// 実行中のアプリで通知サービスが利用できるかを調べる。
+	#[cfg(feature = "notifications")]
+	fn supports_notifications(&self) -> bool {
+		self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("supportsNotifications"),
+				jni_sig!(() -> jboolean),
+				&[],
+			)?
+			.z()
+		})
+		.unwrap_or(false)
+	}
+
+	/// タイトルと本文は JNI のローカル参照で渡し、結果は別の UI イベントで受け取る。
+	#[cfg(feature = "notifications")]
+	fn start_notification(
+		&self,
+		request: velix_platform::NotificationRequest,
+	) -> std::result::Result<(), DeviceError> {
+		use velix_platform::NotificationAction::*;
+		let (action, title, body) = match &request.action {
+			Query => (0, "", ""),
+			Request => (1, "", ""),
+			Show { title, body } => (2, title.as_str(), body.as_str()),
+		};
+		let accepted = self.call(|env, callbacks| {
+			let title = env.new_string(title)?;
+			let body = env.new_string(body)?;
+			env.call_method(
+				callbacks,
+				jni_str!("startNotification"),
+				jni_sig!((jlong, jint, java.lang.String, java.lang.String) -> jboolean),
+				&[
+					JValue::Long(request.token as i64),
+					JValue::Int(action),
+					JValue::Object(&title),
+					JValue::Object(&body),
+				],
+			)?
+			.z()
+		});
+		accepted
+			.ok_or(DeviceError::Io)?
+			.then_some(())
+			.ok_or(DeviceError::Busy)
+	}
+
+	/// 遅れて届く OS の返事は、共通側も同じ番号で照合する。
+	#[cfg(feature = "notifications")]
+	fn cancel_notification(&self, token: u64) {
+		self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("cancelNotification"),
+				jni_sig!((jlong) -> void),
+				&[JValue::Long(token as i64)],
+			)?
+			.v()
+		});
+	}
+
 	/// OS の定数への変換をビューに任せる。
 	#[cfg(feature = "haptics")]
 	fn impact(&self, style: Impact) -> std::result::Result<(), DeviceError> {
@@ -404,6 +467,9 @@ simple_entries! {
 	/// 開発サーバーから届いたものを処理する。
 	#[cfg(feature = "development")]
 	fn receive() |host| host.receive_pending();
+	/// 許可画面や投稿の結果を同じビューに属する Engine だけに伝える。
+	#[cfg(feature = "notifications")]
+	fn notification_result(token: jlong, code: jint) |host| host.notification_result(token, code);
 	/// アプリの状態を伝える。
 	fn lifecycle(state: jint) |host| host.lifecycle(match state {
 		0 => Lifecycle::Active,

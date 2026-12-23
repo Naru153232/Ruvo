@@ -12,6 +12,7 @@ Velix のアプリを Android の1つの Activity で動かす、開発用のホ
 
 ## 構成
 
+- `notifications/` は通知を使うアプリと開発用ホストに加える。許可照会、OS の確認画面、即時投稿を担当する。
 - `java/`: Android の API に触れる薄い層。Activity、描画面、IME の接続、値の読み取りだけを行う。
 - `src/bridge.rs`: `Native.java` に対応する JNI の入口。
 - `src/host.rs`: Engine、QuickJS、文字、CPU 描画、開発サーバーとの接続を組み合わせる。JNI に依存しない。

@@ -67,6 +67,10 @@ fn host_keys_follow_target_and_development_dependencies() {
 	};
 	for (name, expected) in [
 		("velix-render-apple", [true, true, false, false, false]),
+		(
+			"velix-notifications-apple",
+			[true, false, false, false, false],
+		),
 		("velix-js-jsc", [true, true, false, false, false]),
 		("velix-js-quickjs", [false, false, true, false, true]),
 		("velix-render-cpu", [true, true, true, false, true]),
@@ -252,13 +256,17 @@ fn packaged_features_match_the_platform_and_cache() {
 	files.features.files = true;
 	assert_eq!(files.cargo_features(), "packaged,files");
 	let file_key = key(&files);
-	let versions = [&both, &storage, &haptics, &neither, &file_key];
+	let mut notices = target("ios", false, false);
+	notices.features.notifications = true;
+	assert_eq!(notices.cargo_features(), "packaged,notifications");
+	let notice_key = key(&notices);
+	let versions = [&both, &storage, &haptics, &neither, &file_key, &notice_key];
 	assert_eq!(
 		versions
 			.into_iter()
 			.collect::<std::collections::HashSet<_>>()
 			.len(),
-		5
+		versions.len()
 	);
 	assert_eq!(
 		key(&target("macos", true, false)),
@@ -268,6 +276,13 @@ fn packaged_features_match_the_platform_and_cache() {
 		key(&target("web", false, false)),
 		key(&target("web", true, true))
 	);
+	write(
+		source.path(),
+		"crates/velix-notifications-apple/src/lib.rs",
+		"changed",
+	);
+	assert_ne!(key(&notices), notice_key);
+	assert_eq!(key(&ios), both);
 	write(source.path(), "crates/velix-storage/src/lib.rs", "changed");
 	assert_ne!(key(&ios), both);
 	assert_ne!(key(&files), file_key);

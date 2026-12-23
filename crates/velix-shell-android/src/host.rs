@@ -422,6 +422,24 @@ impl Host {
 		})
 	}
 
+	/// LocalNotifications と共通の番号だけを結果に変換し、OS の文面は返さない。
+	#[cfg(feature = "notifications")]
+	pub(crate) fn notification_result(&mut self, token: i64, code: i32) {
+		use velix_platform::{DeviceError, NotificationOutcome::*};
+		let result = match code {
+			0 => Ok(Prompt),
+			1 => Ok(Granted),
+			2 => Ok(Denied),
+			3 => Ok(Posted),
+			4 => Err(DeviceError::Unavailable),
+			5 => Err(DeviceError::Busy),
+			_ => Err(DeviceError::Io),
+		};
+		if token > 0 {
+			self.engine.complete_notification(token as u64, result);
+		}
+	}
+
 	/// 仮想要素が現在も有効かを確認し、ボタンの押下か入力欄の編集を始める。
 	pub fn activate(&mut self, node: u64) -> bool {
 		self.engine.accessibility_activate(node)

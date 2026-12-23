@@ -39,6 +39,25 @@ pub trait Services {
 	/// クリップボードへ文字列を書く。
 	fn write_clipboard(&self, text: &str) -> Result<(), velix_platform::DeviceError>;
 
+	/// UI スレッド上で OS の確認を受け付けられるかを調べる。
+	#[cfg(feature = "notifications")]
+	fn supports_notifications(&self) -> bool {
+		false
+	}
+
+	/// 表示処理を次の UI 処理まで待たせ、同じ Engine への再入を防ぐ。
+	#[cfg(feature = "notifications")]
+	fn start_notification(
+		&self,
+		_request: velix_platform::NotificationRequest,
+	) -> Result<(), velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
+
+	/// まだ表示されていない依頼の中止を伝える。
+	#[cfg(feature = "notifications")]
+	fn cancel_notification(&self, _token: u64) {}
+
 	/// 端末が提供する触覚を要求する。
 	#[cfg(feature = "haptics")]
 	fn impact(&self, _style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {

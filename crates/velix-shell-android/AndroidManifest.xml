@@ -13,6 +13,8 @@
 	android:versionName="0.1.0">
 	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
 	<uses-permission android:name="android.permission.INTERNET" />
+	<!-- 開発中の追加にも対応する。確認画面はアプリ内の明示的な操作でのみ開く。 -->
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<application
 		android:label="Velix"
 		android:allowBackup="false"

@@ -25,6 +25,15 @@ interface HostCallbacks {
 	/** クリップボードへ文字列を書く。OS に拒否されたら false。 */
 	boolean writeClipboard(String text);
 
+	/** 端末が通知に対応するかを許可状態とは独立に確認する。 */
+	boolean supportsNotifications();
+
+	/** 受け付けた場合は UI スレッドで後から結果を通知する。 */
+	boolean startNotification(long token, int action, String title, String body);
+
+	/** 未処理の通知を取り消す。 */
+	void cancelNotification(long token);
+
 	/** 指定した種類の触覚フィードバックをビューに依頼する。 */
 	boolean impact(int style);
 

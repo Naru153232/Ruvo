@@ -11,6 +11,7 @@
  */
 package dev.velix.shell;
 
+import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -39,8 +40,24 @@ final class VelixView extends SurfaceView
 		void onStatus(String message);
 	}
 
+	/** 端末の通知窓口。使わない配布版では実装クラスをコンパイルしない。 */
+	interface Notifications {
+		/** 通知サービスの有無を返す。 */
+		boolean available();
+
+		/** 要求を受け付け、後で UI スレッドに結果を返す。 */
+		boolean start(long token, int action, String title, String body);
+
+		/** 処理を始める前の取り消しを受け付ける。 */
+		void cancel(long token);
+
+		/** OS での選択が保留していた要求に対応するか確かめる。 */
+		boolean receive(int code, String[] permissions, int[] results);
+	}
+
 	private final StatusListener listener;
 	private final Keyboard keyboard;
+	private final Notifications notifications;
 	private final Accessibility accessibility;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable wake = this::onWake;
@@ -65,10 +82,11 @@ final class VelixView extends SurfaceView
 	private int deadKey;
 
 	/** 描画面と説明の表示先を用意する。 */
-	VelixView(Context context, StatusListener listener) {
+	VelixView(Activity context, StatusListener listener) {
 		super(context);
 		this.listener = listener;
 		keyboard = new Keyboard(this);
+		notifications = DeviceFeatures.notifications(this, context, handler);
 		accessibility = new Accessibility(this);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
 		setFocusable(true);
@@ -423,6 +441,29 @@ final class VelixView extends SurfaceView
 		} catch (SecurityException denied) {
 			return false;
 		}
+	}
+
+	/** 通知サービスが使えることを OS の許可と区別する。 */
+	@Override
+	public boolean supportsNotifications() {
+		return notifications != null && notifications.available();
+	}
+
+	/** 表示と許可判定をホストの処理が終わった後に回す。 */
+	@Override
+	public boolean startNotification(long token, int action, String title, String body) {
+		return notifications != null && !finished && notifications.start(token, action, title, body);
+	}
+
+	/** まだ投稿していない通知を破棄する。 */
+	@Override
+	public void cancelNotification(long token) {
+		if (notifications != null) notifications.cancel(token);
+	}
+
+	/** Activity から届いた結果がこのビューの要求に対応するかを確認する。 */
+	boolean permissionResult(int code, String[] permissions, int[] results) {
+		return notifications != null && !finished && notifications.receive(code, permissions, results);
 	}
 
 	/** システムとビューの触覚設定に従う。強制するフラグや直接の振動制御は使わない。 */

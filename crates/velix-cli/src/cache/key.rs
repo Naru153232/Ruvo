@@ -21,6 +21,10 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 			(build.optimize.is_none() || build.features.storage || build.features.files)
 				&& matches!(build.platform, "macos" | "ios" | "android")
 		}
+		"velix-notifications-apple" => {
+			(build.optimize.is_none() || build.features.notifications)
+				&& matches!(build.platform, "macos" | "ios")
+		}
 		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),
 		"velix-js-quickjs" => matches!(build.platform, "headless" | "android"),
 		"velix-text-parley" | "velix-render-cpu" => build.platform != "web",

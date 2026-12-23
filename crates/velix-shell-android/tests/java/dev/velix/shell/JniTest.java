@@ -22,6 +22,9 @@ final class JniTest implements HostCallbacks {
 	private final Semaphore events = new Semaphore(0);
 	private String clipboard;
 	private int lastImpact = -1;
+	private long notification;
+	private long cancelled;
+	private String notice;
 	private String decoded;
 
 	/** 通信用のスレッドからの知らせを数える。 */
@@ -53,6 +56,26 @@ final class JniTest implements HostCallbacks {
 	public boolean writeClipboard(String text) {
 		clipboard = text;
 		return true;
+	}
+
+	/** テスト用の通知窓口を有効にする。 */
+	@Override
+	public boolean supportsNotifications() {
+		return true;
+	}
+
+	/** OS に依頼せず引数を記録する。 */
+	@Override
+	public boolean startNotification(long token, int action, String title, String body) {
+		notification = token;
+		notice = action + title + body;
+		return true;
+	}
+
+	/** 取り消した照会の番号を記録する。 */
+	@Override
+	public void cancelNotification(long token) {
+		cancelled = token;
 	}
 
 	/** 振動を出さず、種別を記録する。 */
@@ -171,6 +194,15 @@ final class JniTest implements HostCallbacks {
 		check("ボタンを押す", true, Native.activate(id, 4));
 		check("アプリからコピー", "日本語🌸", clipboard);
 		check("強い触覚", Boolean.getBoolean("velix.haptics") ? 2 : -1, lastImpact);
+		if (Boolean.getBoolean("velix.notifications")) {
+			check("中止した照会", 1, cancelled);
+			check("通知の番号", 2, notification);
+			check("通知の内容", "2光🌸本文", notice);
+			Native.notificationResult(id, cancelled, 0);
+			Native.notificationResult(id, notification, 3);
+		} else {
+			check("通知なし", 0, notification);
+		}
 		for (int action = 0; action < 2; action++) {
 			int[] header = {action, 0, 0, 0, 0, 0};
 			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});

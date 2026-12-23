@@ -10,7 +10,7 @@ const dir = process.argv[2];
 const features = process.argv[3];
 if (features && features !== "base") {
 	const options = features.split(",");
-	assert(options.every((f) => ["storage", "files", "haptics"].includes(f)), features);
+	assert(options.every((f) => ["storage", "files", "haptics", "notifications"].includes(f)), features);
 	assert.equal(new Set(options).size, options.length);
 }
 assert(dir, "検査するアプリの場所を指定してください");
@@ -24,10 +24,18 @@ function checkFeatures(name, bytes) {
 	const storage = features.includes("storage");
 	const files = features.includes("files");
 	const haptics = features.includes("haptics");
+	const notifications = features.includes("notifications");
 	if (name === "classes.dex") {
+		assert.equal(bytes.includes("LocalNotifications"), notifications, "Android の通知の実装クラス");
+		assert.equal(bytes.includes("velix.local"), notifications, "Android の通知チャンネル");
+		assert.equal(bytes.includes("Landroid/app/NotificationManager;"), notifications, "Android の通知 API");
+		assert.equal(bytes.includes("android.permission.POST_NOTIFICATIONS"), notifications, "通知の権限");
 		assert.equal(bytes.includes("performHapticFeedback"), haptics, "Android の触覚 API");
 		assert.equal(bytes.includes("Landroid/os/Vibrator;"), haptics, "Android の触覚対応の確認");
 		assert.equal(bytes.includes("getFilesDir"), storage || files, "Android の保存先の取得");
+	}
+	if (["velix-shell-macos", "velix-shell-ios"].includes(name)) {
+		assert.equal(bytes.includes("currentNotificationCenter"), notifications, name + " の通知 API");
 	}
 	if (name === "velix-shell-ios") {
 		assert.equal(bytes.includes("CoreHaptics.framework"), haptics, "iOS の触覚 API");

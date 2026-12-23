@@ -80,9 +80,40 @@ fn indirect_imports_keep_the_device_surface() {
 		assert!(contains(&update, "velix/clipboard"), "{source}");
 		let bundle = update.package(true, false).unwrap();
 		assert!(bundle.features.haptics, "{source}");
+		assert!(!bundle.features.notifications);
 		assert!(!bundle.features.storage);
 		assert!(bundle.features.files);
 	}
+}
+
+/// 代役と型だけの参照は、通知の許可を APK に追加しない。
+#[test]
+fn explicit_notification_imports_only() {
+	let mock = compile(
+		r#"
+		import { createNotificationMock } from "velix/notification-mock";
+		import type { PermissionState } from "velix/notifications";
+		export const fake = createNotificationMock("denied" as PermissionState);
+	"#,
+	);
+	assert!(!contains(&mock, "velix/notifications"));
+	assert_eq!(
+		mock.package(true, false).unwrap().features,
+		NativeFeatures::default()
+	);
+	let real = compile(
+		r#"
+		import { Permissions } from "velix/notifications";
+		export const status = Permissions.query("notifications");
+	"#,
+	);
+	assert_eq!(
+		real.package(true, true).unwrap().features,
+		NativeFeatures {
+			notifications: true,
+			..Default::default()
+		}
+	);
 }
 
 /// 同梱対象の集合が変わる場合、機能判定も同じ集合を使う。
@@ -92,11 +123,12 @@ fn features_follow_the_final_bundle() {
 		r#"
 		import { Haptics as Tap, Platform } from "velix/device";
 		import { Storage } from "velix/storage";
-		export const api = [Tap, Platform, Storage];
+		import { Notifications } from "velix/notifications";
+		export const api = [Tap, Platform, Storage, Notifications];
 	"#,
 	);
 	let bundle = update.package(true, false).unwrap();
-	assert!(bundle.features.haptics && bundle.features.storage);
+	assert!(bundle.features.haptics && bundle.features.storage && bundle.features.notifications);
 	assert!(!bundle.features.files);
 	assert!(!contains(&update, "velix/clipboard"));
 	let entry = update

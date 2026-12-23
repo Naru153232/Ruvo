@@ -138,8 +138,11 @@ impl Project {
 		} else {
 			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
 			println!(
-				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {}",
-				bundle.features.storage, bundle.features.files, bundle.features.haptics
+				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {}",
+				bundle.features.storage,
+				bundle.features.files,
+				bundle.features.haptics,
+				bundle.features.notifications
 			);
 			println!("変換後、圧縮前の各ファイル");
 			for item in modules.iter().chain(&styles).chain(&assets) {

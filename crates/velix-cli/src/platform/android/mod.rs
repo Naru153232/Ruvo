@@ -80,6 +80,7 @@ impl Driver for Android {
 			velix_android_package::AppFeatures {
 				storage: features.storage || features.files,
 				haptics: features.haptics,
+				notifications: features.notifications,
 			},
 		)?)
 	}
@@ -100,6 +101,14 @@ impl Driver for Android {
 			name.insert(0, '\\');
 		}
 		let manifest = std::fs::read_to_string(shell.join("packaged/AndroidManifest.xml"))?
+			.replace(
+				"<!-- VELIX_LOCAL_NOTIFICATIONS -->",
+				if app.notifications {
+					r#"<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />"#
+				} else {
+					""
+				},
+			)
 			.replace(
 				"package=\"dev.velix.app.local\"",
 				&format!("package=\"{}\"", app.identifier),

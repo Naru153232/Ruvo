@@ -28,6 +28,8 @@ onEvent((id, type) => {
 	if (id === 4 && type === 'click') {
 		if (hostInfo.clipboardWrite) commit([['device',3,'copy','日本語🌸']]);
 		if (hostInfo.haptics) commit([['device',4,'impact','heavy']]);
+		if (hostInfo.notifications) commit([['notification',5,'query'],['notification',5,'cancel'],
+			['notification',6,'show','光🌸','本文']]);
 	}
 });
 ";
@@ -72,6 +74,9 @@ fn library_folder() -> PathBuf {
 		}
 		if cfg!(feature = "haptics") {
 			features.push("haptics");
+		}
+		if cfg!(feature = "notifications") {
+			features.push("notifications");
 		}
 		cargo.args(["--no-default-features", "--features", &features.join(",")]);
 	}
@@ -180,6 +185,10 @@ fn java_drives_the_host() {
 	library.push(library_folder());
 	java.args(["-Xcheck:jni", "-Dstderr.encoding=UTF-8"])
 		.arg(format!("-Dvelix.haptics={}", cfg!(feature = "haptics")))
+		.arg(format!(
+			"-Dvelix.notifications={}",
+			cfg!(feature = "notifications")
+		))
 		.arg(library)
 		.arg("-cp")
 		.arg(classes.path())

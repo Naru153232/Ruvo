@@ -84,6 +84,7 @@ function permission(name: PermissionName, request: boolean): DeviceTask<Permissi
 		if (!request || current !== "prompt") return finish(current);
 		checkActivation();
 		api.requestPermission().then(webState).then(finish, (error: unknown) => fail(deviceError(error)));
+		return undefined;
 	});
 }
 
@@ -127,7 +128,7 @@ export const Notifications: NotificationService = {
 				if (error instanceof TypeError) throw new DeviceError("unavailable");
 				throw error;
 			}
-			finish();
+			return finish();
 		});
 	},
 };

@@ -45,6 +45,8 @@ impl Build {
 			storage: requested.storage && matches!(self.platform, "ios" | "android" | "macos"),
 			files: requested.files && matches!(self.platform, "ios" | "android" | "macos"),
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
+			notifications: requested.notifications
+				&& matches!(self.platform, "ios" | "macos" | "android"),
 		};
 		let strip = if matches!(mode, Optimization::Size) {
 			"symbols"
@@ -86,6 +88,9 @@ impl Build {
 		}
 		if self.features.haptics {
 			features.push_str(",haptics");
+		}
+		if self.features.notifications {
+			features.push_str(",notifications");
 		}
 		features
 	}
