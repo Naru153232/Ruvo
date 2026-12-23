@@ -149,3 +149,119 @@ textarea:focus {
 	width: 1px;
 	height: auto;
 }
+
+/* SDK の部品(packages/velix/src/controls.ts)が付けるクラス。 */
+.velix-checkbox,
+.velix-radio,
+.velix-switch {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	cursor: pointer;
+}
+
+.velix-checkbox:disabled,
+.velix-radio:disabled,
+.velix-switch:disabled {
+	cursor: not-allowed;
+}
+
+.velix-checkbox-mark,
+.velix-radio-mark {
+	box-sizing: border-box;
+	width: 18px;
+	height: 18px;
+	border: 2px solid #6b7280;
+	border-radius: 4px;
+}
+
+.velix-radio-mark {
+	border-radius: 9px;
+}
+
+.velix-checkbox-mark {
+	align-items: center;
+	justify-content: center;
+}
+
+.velix-checked > .velix-checkbox-mark {
+	border-color: #2563eb;
+	background-color: #2563eb;
+}
+
+.velix-checked > .velix-checkbox-mark > .velix-checkbox-knob {
+	width: 5px;
+	height: 9px;
+	margin-bottom: 2px;
+	border-right: 2px solid #ffffff;
+	border-bottom: 2px solid #ffffff;
+	transform: rotate(45deg);
+}
+
+.velix-checked > .velix-radio-mark {
+	border: 5px solid #2563eb;
+}
+
+.velix-switch-mark {
+	flex-direction: row;
+	align-items: center;
+	box-sizing: border-box;
+	width: 44px;
+	height: 24px;
+	padding: 2px;
+	border-radius: 12px;
+	background-color: #9ca3af;
+}
+
+.velix-switch-knob {
+	width: 20px;
+	height: 20px;
+	border-radius: 10px;
+	background-color: #ffffff;
+}
+
+.velix-checked > .velix-switch-mark {
+	justify-content: flex-end;
+	background-color: #2563eb;
+}
+
+.velix-progress {
+	/* 中央寄せの親や Row でも、棒が消えないようにする。 */
+	align-self: stretch;
+	min-width: 100px;
+	height: 8px;
+	border-radius: 4px;
+	overflow: hidden;
+	background-color: #e5e7eb;
+}
+
+.velix-progress-bar {
+	height: 100%;
+	background-color: #2563eb;
+}
+
+.velix-spinner {
+	box-sizing: border-box;
+	width: 24px;
+	height: 24px;
+	align-items: center;
+	border: 3px solid #d1d5db;
+	border-radius: 12px;
+	animation: velix-spin 1s linear infinite;
+}
+
+/* 角丸の枠は1色で描くため、回る印は点にする。 */
+.velix-spinner-dot {
+	flex-shrink: 0;
+	width: 6px;
+	height: 6px;
+	margin-top: -3px;
+	border-radius: 3px;
+	background-color: #2563eb;
+}
+
+@keyframes velix-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}

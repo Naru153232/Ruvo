@@ -41,6 +41,9 @@ export default function App(): JSX.Element {
 | `Container` | 中身の幅を 960px までにして中央に置く。`max-width` で変えられる |
 | `Spacer` | 並びの残りの空間を埋める |
 | `Divider` | 区切りの線。`Row` の直下では縦線になる |
+| `Checkbox` / `Radio` / `Switch` | `checked` を表示し、押されると `onChange(次の値)` を呼ぶ。子は印の右に置く。[使い方](../use/toggles.md) |
+| `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
+| `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
 
 `className` または `class`、`style`、`key`、`aria-label`、`aria-hidden` は共通です。`style` には CSS の文字列かプロパティのオブジェクトを指定できます。`center`、`gap`、`padding`、`size`、`weight` は[簡略化した指定](../runtime-sdk.md#簡略化した指定)です。

@@ -91,6 +91,7 @@ impl StyleSet {
 			.iter()
 			.rev()
 			.flat_map(|source| source.sheet.keyframes.iter().rev())
+			.chain(&self.default.keyframes)
 			.find(|keyframes| &*keyframes.name == name)
 	}
 
