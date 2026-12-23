@@ -125,6 +125,22 @@ fn the_cascade_orders_declarations() {
 	assert_eq!(inline(".a{color:red !important}"), RED);
 }
 
+/// :where() は要素の照合と再計算には参加するが、引数の詳細度は加算しない。
+#[test]
+fn where_matches_without_specificity() {
+	let tree = one("text.a.b");
+	let colors = |css| rgb(&compute(css, &tree));
+	assert_eq!(colors("text{color:blue} :where(.a.b){color:red}"), BLUE);
+	assert_eq!(colors("text{color:blue} :is(.a.b){color:red}"), RED);
+	assert_eq!(colors(".a{color:blue} .b:where(.a){color:red}"), RED);
+	assert_eq!(colors(".a{color:blue} .b:where(.missing){color:red}"), BLUE);
+	let sheet = parse_sheet(":where(#id, :nth-child(2n), .a + .b) { color: red }");
+	assert!(sheet.warnings.is_empty());
+	let selector = &sheet.rules[0].selectors[0];
+	assert_eq!(selector.specificity, (0, 0, 0));
+	assert!(selector.depends_on_siblings());
+}
+
 /// 結合子と擬似クラスの照合を確認する。
 #[test]
 fn selectors_match_by_structure() {

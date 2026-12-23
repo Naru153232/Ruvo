@@ -41,6 +41,8 @@ enum Simple {
 	/// `:nth-child(an+b)` の a と b。最後の値は後ろから数えるか。
 	Nth(i32, i32, bool),
 	Is(Rc<[Selector]>),
+	/// :is() と同じ判定を行うが、引数に関係なく詳細度は 0。
+	Where(Rc<[Selector]>),
 	Not(Rc<[Selector]>),
 	Any,
 }
@@ -230,7 +232,8 @@ fn parse_pseudo_class(parser: &mut Parser<'_>) -> Result<Simple> {
 					Ok(Simple::Nth(a, b, name == "nth-last-child"))
 				}
 				"not" => Ok(Simple::Not(parse_list(parser, None)?.into())),
-				"is" | "where" => Ok(Simple::Is(parse_list(parser, None)?.into())),
+				"is" => Ok(Simple::Is(parse_list(parser, None)?.into())),
+				"where" => Ok(Simple::Where(parse_list(parser, None)?.into())),
 				_ => Err(ParseError::unexpected_token()),
 			})?
 		}
@@ -249,7 +252,7 @@ impl Simple {
 		match self {
 			Self::Id(_) => (1, 0, 0),
 			Self::Tag(_) => (0, 0, 1),
-			Self::Any => (0, 0, 0),
+			Self::Any | Self::Where(_) => (0, 0, 0),
 			Self::Is(list) | Self::Not(list) => list
 				.iter()
 				.map(|selector| selector.specificity)
@@ -276,7 +279,9 @@ impl Simple {
 					a => (index - b) % a == 0 && (index - b) / a >= 0,
 				}
 			}
-			Self::Is(list) => list.iter().any(|selector| selector.matches(element)),
+			Self::Is(list) | Self::Where(list) => {
+				list.iter().any(|selector| selector.matches(element))
+			}
 			Self::Not(list) => !list.iter().any(|selector| selector.matches(element)),
 			Self::Any => true,
 		}
@@ -320,7 +325,9 @@ impl Selector {
 				Combinator::NextSibling | Combinator::LaterSibling
 			) || compound.iter().any(|simple| match simple {
 				Simple::Nth(..) => true,
-				Simple::Is(list) | Simple::Not(list) => list.iter().any(Self::depends_on_siblings),
+				Simple::Is(list) | Simple::Where(list) | Simple::Not(list) => {
+					list.iter().any(Self::depends_on_siblings)
+				}
 				_ => false,
 			})
 		})
