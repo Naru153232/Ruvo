@@ -80,6 +80,9 @@ final class Native {
 	/** 画面上の対象を押す。非表示、無効、破棄済みなら false。 */
 	static native boolean activate(long id, long node);
 
+	/** 文字を設定する前に入力欄の編集を始める。閉じたキーボードは出し直さない。 */
+	static native boolean startEditing(long id, long node);
+
 	/** 検査対象の一回分の観測値を当該ホストへ返す。失敗時に位置は渡さない。 */
 	static native void locationResult(long id, long token, int code, double latitude,
 			double longitude, double accuracy, long timestamp);
