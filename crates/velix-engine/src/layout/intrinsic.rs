@@ -68,7 +68,7 @@ impl Layouter<'_> {
 	fn inner_width(&mut self, id: NodeId, style: &Style, fit: Fit) -> f32 {
 		let element = self.tree.nodes[&id].element();
 		match element.map(|element| (&*element.tag, &element.image)) {
-			Some(("input", _)) => return INPUT_WIDTH,
+			Some(("input" | "textarea", _)) => return INPUT_WIDTH,
 			Some(("image", image)) => {
 				let size = image.as_ref().and_then(|image| image.size);
 				return size.map_or(0.0, |size| size.width);

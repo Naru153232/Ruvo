@@ -1,0 +1,183 @@
+//! SDK の部品が使う既定のクラスについて、置かれた位置を確認する。
+
+mod common;
+
+use common::App;
+use velix_platform::{Event, Insets, Viewport, WheelEvent};
+
+/// 根の下に `class` を持つ要素を順に置き、色の付いた要素の位置を返す。
+fn place(root: &str, children: &[&str], css: &str) -> Vec<[f32; 4]> {
+	let mut ops = format!("['create',1,'view'],['prop',1,'class','{root}'],['root',1]");
+	for (index, class) in children.iter().enumerate() {
+		let id = index + 2;
+		ops += &format!(
+			",['create',{id},'view'],['prop',{id},'class','{class}'],['insert',1,{id},null]"
+		);
+	}
+	App::with_ops(&ops, &format!(".item{{background:red;flex-shrink:0}}{css}")).boxes()
+}
+
+/// Row は横に並べ、Spacer は残りの幅を使う。
+#[test]
+fn row_and_spacer() {
+	let css = ".item{width:50px;height:20px}";
+	let boxes = place("velix-row", &["item", "velix-spacer", "item"], css);
+	assert_eq!(boxes, [[0.0, 0.0, 50.0, 20.0], [350.0, 0.0, 50.0, 20.0]]);
+}
+
+/// Divider は並びの向きに直交する 1px の線になる。
+#[test]
+fn divider_follows_the_direction() {
+	// 根の要素は画面全体の高さになる。
+	let column = place("", &["velix-divider"], "");
+	assert_eq!(column, [[0.0, 0.0, 400.0, 1.0]]);
+	let row = place("velix-row", &["velix-divider"], "");
+	assert_eq!(row, [[0.0, 0.0, 1.0, 300.0]]);
+}
+
+/// ScrollView の子は縮まず、横向きにもできる。
+#[test]
+fn scroll_view_keeps_child_sizes() {
+	let ops = "['create',1,'view'],['prop',1,'class','velix-scroll-view root'],['root',1],\
+		['create',2,'view'],['prop',2,'class','a'],['insert',1,2,null],\
+		['create',3,'view'],['prop',3,'class','a'],['insert',1,3,null]";
+	let css = ".root{height:100px}.a{height:80px;width:300px;background:red}";
+	let column = App::with_ops(ops, css).boxes();
+	assert_eq!([column[0][3], column[1][1]], [80.0, 80.0]);
+	let row = ops.replace(
+		"velix-scroll-view root",
+		"velix-scroll-view velix-horizontal root",
+	);
+	let row = App::with_ops(&row, css).boxes();
+	assert_eq!([row[0][2], row[1][0]], [300.0, 300.0]);
+}
+
+/// Container は最大幅を超えず、左右の中央に置く。
+#[test]
+fn container_is_centered() {
+	let css = ".velix-container{max-width:100px;height:20px;background:red}";
+	let boxes = place("", &["velix-container"], css);
+	assert_eq!(boxes, [[150.0, 0.0, 100.0, 20.0]]);
+}
+
+/// 安全領域 40/10/30/5 と、高さ `keyboard` のキーボードがある画面に置く。
+fn on_phone(ops: &str, css: &str, keyboard: f32) -> App {
+	let mut app = App::with_ops(ops, css);
+	let mut viewport = Viewport::new(400.0, 300.0, 1.0);
+
+	viewport.safe_area = Insets {
+		top: 40.0,
+		right: 10.0,
+		bottom: 30.0,
+		left: 5.0,
+	};
+	viewport.keyboard_height = keyboard;
+	app.engine.handle(Event::Viewport(viewport));
+	app
+}
+
+const SAFE: &str = "velix-safe-area velix-safe-top velix-safe-right velix-safe-bottom \
+	velix-safe-left";
+
+/// `SAFE` の下に、残りを埋める子を1つ置く。
+fn safe_screen(class: &str) -> String {
+	format!(
+		"['create',1,'view'],['prop',1,'class','{class}'],['root',1],\
+		['create',2,'view'],['prop',2,'class','a'],['insert',1,2,null]"
+	)
+}
+
+const FILL: &str = ".a{flex-grow:1;background:red}";
+
+/// 中身は切り欠きなどを避け、背景は画面の端まで塗る。CSS の一括指定でも崩れない。
+#[test]
+fn safe_area_view_insets_content_only() {
+	let css = format!("*{{margin:0;padding:0;border:0}}.velix-safe-area{{background:blue}}{FILL}");
+	// 根の背景は画面の背景色になるので、塗る範囲は子の SafeAreaView で確かめる。
+	let ops = format!(
+		"['create',1,'view'],['root',1],\
+		['create',2,'view'],['prop',2,'class','{SAFE}'],['insert',1,2,null],\
+		['create',3,'view'],['prop',3,'class','a'],['insert',2,3,null]"
+	);
+	let boxes = on_phone(&ops, &css, 0.0).boxes();
+
+	assert_eq!(boxes, [[0.0, 0.0, 400.0, 300.0], [5.0, 40.0, 385.0, 230.0]]);
+}
+
+/// アプリの余白は、避ける幅に足される。
+#[test]
+fn safe_area_view_adds_app_padding() {
+	let css = format!(".velix-safe-area{{padding:10px}}{FILL}");
+	let boxes = on_phone(&safe_screen(SAFE), &css, 0.0).boxes();
+
+	assert_eq!(boxes, [[15.0, 50.0, 365.0, 210.0]]);
+}
+
+/// 選んだ辺だけを避け、安全領域がなければ何も足さない。
+#[test]
+fn safe_area_view_edges() {
+	let ops = safe_screen("velix-safe-area velix-safe-top");
+	let boxes = on_phone(&ops, FILL, 0.0).boxes();
+	assert_eq!(boxes, [[0.0, 40.0, 400.0, 260.0]]);
+
+	let plain = App::with_ops(&safe_screen(SAFE), FILL).boxes();
+	assert_eq!(plain, [[0.0, 0.0, 400.0, 300.0]]);
+}
+
+/// キーボードが出ると下端はその高さになり、根は余分にスクロールしない。
+#[test]
+fn safe_area_view_avoids_the_keyboard_once() {
+	let mut app = on_phone(&safe_screen(SAFE), FILL, 150.0);
+	assert_eq!(app.boxes(), [[5.0, 40.0, 385.0, 110.0]]);
+
+	app.engine.handle(Event::Wheel(WheelEvent {
+		x: 100.0,
+		y: 100.0,
+		delta_x: 0.0,
+		delta_y: 200.0,
+	}));
+
+	assert_eq!(app.boxes(), [[5.0, 40.0, 385.0, 110.0]]);
+}
+
+/// 入れ子にしても、同じ辺の幅を二重に空けない。
+#[test]
+fn nested_safe_area_views_do_not_double() {
+	let ops = format!(
+		"['create',1,'view'],['prop',1,'class','{SAFE}'],['root',1],\
+		['create',2,'view'],['prop',2,'class','{SAFE} a'],['insert',1,2,null],\
+		['create',3,'view'],['prop',3,'class','b'],['insert',2,3,null]"
+	);
+	let css = ".a{flex-grow:1}.b{flex-grow:1;background:red}";
+	let boxes = on_phone(&ops, css, 0.0).boxes();
+
+	assert_eq!(boxes, [[5.0, 40.0, 385.0, 230.0]]);
+}
+
+/// 中央寄せの親の中でも Divider は線の長さを保つ。
+#[test]
+fn divider_stays_visible_when_centered() {
+	let css = ".root{align-items:center;justify-content:center}";
+
+	assert_eq!(
+		place("root", &["velix-divider"], css)[0][2..],
+		[400.0, 1.0]
+	);
+	assert_eq!(
+		place("velix-row root", &["velix-divider"], css)[0][2..],
+		[1.0, 300.0]
+	);
+}
+
+/// Spinner は既定のキーフレームで回り続ける。
+#[test]
+fn spinner_requests_frames() {
+	let ops = "['create',1,'view'],['prop',1,'class','velix-spinner'],['root',1]";
+	let mut app = App::with_ops(ops, "");
+
+	app.record.borrow_mut().frame_requested = false;
+	app.advance(100.0);
+
+	assert!(app.record.borrow().frame_requested);
+	assert_eq!(app.record.borrow().logs, Vec::<String>::new());
+}

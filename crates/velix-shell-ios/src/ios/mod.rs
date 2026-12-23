@@ -9,6 +9,8 @@
 mod accessibility;
 mod app;
 mod back;
+#[cfg(feature = "camera")]
+mod camera;
 mod controller;
 mod host;
 mod keyboard;

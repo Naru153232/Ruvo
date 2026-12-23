@@ -8,9 +8,11 @@ test("背面で補間を読み込んだ後に実装を外すと、停止中の�
 	const host = installMockHost();
 	const engine = (globalThis as typeof globalThis & { __velix: Engine }).__velix;
 	const cleanups: Array<() => void> = [];
+
 	engine.onDispose = (cleanup) => { cleanups.push(cleanup); };
 	const frames = new Set<number>();
 	let next = 0;
+
 	Object.assign(globalThis, {
 		/** 補間が不要な間はフレーム予約がないことを確認する。 */
 		requestAnimationFrame(): number {
@@ -24,13 +26,16 @@ test("背面で補間を読み込んだ後に実装を外すと、停止中の�
 	});
 	const { state } = await import("velix/core");
 	const { runtime } = await import("velix/runtime");
+
 	assert.equal(runtime.motion, undefined);
 	host.emit(0, "pause");
 	const { animate, spring } = await import("velix/animation");
+
 	assert.equal(cleanups.length, 1);
 	const x = state(0);
 	const running = animate(x, 100);
 	const paused = spring(state(0), 50);
+
 	paused.pause();
 	assert.equal(frames.size, 0);
 	host.emit(0, "resume");

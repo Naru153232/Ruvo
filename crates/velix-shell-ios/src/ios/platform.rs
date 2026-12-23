@@ -29,6 +29,11 @@ pub struct Requests {
 	/// OS への依頼を Engine が返るまで保留する。
 	#[cfg(feature = "notifications")]
 	pub notification: Option<velix_platform::NotificationRequest>,
+	/// 新しい撮影の依頼と、許可待ちの撮影の中止。
+	#[cfg(feature = "camera")]
+	pub capture: Option<u64>,
+	#[cfg(feature = "camera")]
+	pub capture_cancelled: Option<u64>,
 	/// 処理中に UIKit から再入しないよう、後で触覚を再生する。
 	#[cfg(feature = "haptics")]
 	pub impact: Option<velix_platform::Impact>,
@@ -186,6 +191,39 @@ impl Platform for IosPlatform {
 			.borrow_mut()
 			.notification
 			.take_if(|request| request.token == token);
+	}
+
+	/// 撮影画面か写真選択を開けるかを返す。許可は求めない。
+	#[cfg(feature = "camera")]
+	fn supports_camera(&self) -> bool {
+		super::camera::source().is_some()
+	}
+
+	/// 撮影画面は Engine の処理が終わってから開く。
+	#[cfg(feature = "camera")]
+	fn start_capture(&mut self, token: u64) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().capture = Some(token);
+		Ok(())
+	}
+
+	/// まだ開いていなければ依頼を取り下げ、許可待ちの撮影も止める。
+	#[cfg(feature = "camera")]
+	fn cancel_capture(&mut self, token: u64) {
+		let mut requests = self.requests.borrow_mut();
+		if requests.capture.take_if(|item| *item == token).is_none() {
+			requests.capture_cancelled = Some(token);
+		}
+	}
+
+	/// 撮影した一枚を、同梱画像と同じ経路で描画側へ渡す。
+	#[cfg(feature = "camera")]
+	fn load_camera_image(&mut self, id: ImageId, frame: &velix_platform::CameraFrame) {
+		let picture = Picture {
+			width: frame.width(),
+			height: frame.height(),
+			pixels: frame.pixels().to_vec(),
+		};
+		self.requests.borrow_mut().images.push((id, Ok(picture)));
 	}
 
 	/// 実機の機能を知らせる。シミュレーターでは触覚を提供しない。

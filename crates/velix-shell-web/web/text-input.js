@@ -39,6 +39,7 @@ export function compositionRange(start, text, value, caret) {
 	const from = value.startsWith(text, start)
 		? start
 		: value.lastIndexOf(text, Math.max(caret - text.length, 0));
+
 	return from < 0 ? [-1, -1] : [from, from + text.length];
 }
 
@@ -57,6 +58,7 @@ function describeState(value, start, end) {
 /** キーボードと読み上げで共用する欄を作る。操作と移動順は共通 Engine が扱う。 */
 export function createEditor() {
 	const element = document.createElement("input");
+
 	element.autocomplete = "off";
 	element.spellcheck = false;
 	element.setAttribute("autocapitalize", "off");
@@ -97,6 +99,7 @@ export class TextInput {
 		this.events = new AbortController();
 		const { signal } = this.events;
 		const { element } = this;
+
 		element.addEventListener("compositionstart", () => {
 			this.isComposing = true;
 			this.compositionStart = element.selectionStart ?? 0;
@@ -114,7 +117,9 @@ export class TextInput {
 		element.addEventListener("blur", () => this.handleBlur(), { signal });
 		// 矢印キーやショートカットによる選択の変化は input を伴わない。
 		document.addEventListener("selectionchange", () => {
-			if (!this.isComposing && document.activeElement === element) this.notify();
+			if (!this.isComposing && document.activeElement === element) {
+				this.notify();
+			}
 		}, { signal });
 	}
 
@@ -123,6 +128,7 @@ export class TextInput {
 		if (!this.isEditing) {
 			return;
 		}
+
 		const { value } = this.element;
 		const selectionStart = this.element.selectionStart ?? value.length;
 		const selectionEnd = this.element.selectionEnd ?? value.length;
@@ -130,6 +136,7 @@ export class TextInput {
 		const [compositionStart, compositionEnd] = this.isComposing
 			? compositionRange(this.compositionStart, this.compositionText, value, selectionEnd)
 			: [-1, -1];
+
 		this.synced = describeState(value, selectionStart, selectionEnd);
 		this.handlers.onEdit({
 			value,
@@ -166,6 +173,7 @@ export class TextInput {
 	start(value, numbers, field) {
 		const [selectionStart, selectionEnd, x, y, width, height, kind, isSecure] = numbers;
 		const next = field ?? this.fallback;
+
 		if (!this.isEditing || this.element !== next) {
 			this.release();
 			this.element = next;
@@ -174,14 +182,20 @@ export class TextInput {
 			next.hidden = false;
 			this.listen();
 		}
-		if (next === this.fallback) this.place(x, y, width, height);
+
+		if (next === this.fallback) {
+			this.place(x, y, width, height);
+		}
+
 		// 変換中に値や種類を書き換えると、IME の変換が打ち切られる。
 		if (this.isComposing) {
 			return;
 		}
+
 		this.element.type = isSecure ? "password" : "text";
 		this.element.inputMode = INPUT_MODES[kind] ?? "text";
 		this.applyValue(value, selectionStart, selectionEnd);
+
 		if (document.activeElement !== this.element) {
 			this.element.focus({ preventScroll: true });
 		}
@@ -189,7 +203,10 @@ export class TextInput {
 
 	/** 古い欄の入力や変換確定が次の欄へ届く前に、購読と非公開の値を片付ける。 */
 	release() {
-		if (!this.isEditing) return;
+		if (!this.isEditing) {
+			return;
+		}
+
 		this.events?.abort();
 		this.events = undefined;
 		this.isEditing = false;
@@ -197,17 +214,29 @@ export class TextInput {
 		this.compositionText = "";
 		this.synced = "";
 		const field = this.element;
+
 		field.removeAttribute("id");
-		if (field === this.fallback || field.type === "password") field.value = "";
-		if (field === this.fallback) field.hidden = true;
+
+		if (field === this.fallback || field.type === "password") {
+			field.value = "";
+		}
+
+		if (field === this.fallback) {
+			field.hidden = true;
+		}
+
 		this.element = this.fallback;
 	}
 
 	/** 編集中の欄にフォーカスが残っている場合だけ描画面に戻す。 */
 	stop() {
 		const active = this.isEditing && document.activeElement === this.element;
+
 		this.release();
-		if (active) this.canvas.focus({ preventScroll: true });
+
+		if (active) {
+			this.canvas.focus({ preventScroll: true });
+		}
 	}
 
 	/**
@@ -223,13 +252,17 @@ export class TextInput {
 	applyValue(value, start, end) {
 		const { element } = this;
 		const state = describeState(value, start, end);
+
 		if (state === this.synced) {
 			return;
 		}
+
 		this.synced = state;
+
 		if (element.value !== value) {
 			element.value = value;
 		}
+
 		if (element.selectionStart !== start || element.selectionEnd !== end) {
 			element.setSelectionRange(start, end);
 		}
@@ -245,6 +278,7 @@ export class TextInput {
 	 */
 	place(x, y, width, height) {
 		const { style } = this.element;
+
 		style.left = `${x}px`;
 		style.top = `${y}px`;
 		style.width = `${Math.max(width, 1)}px`;

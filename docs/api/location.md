@@ -85,7 +85,7 @@ velix build android --root examples/location --optimize size
 
 Android 11（API 30）以降の同梱版で、アプリが `Location` の実装を含み、この設定がある場合にだけ、概算の位置を取得できます。位置情報を求めることをアプリ内で説明した上で、確認ボタンから `current()` を使ってください。端末で位置情報がオフの場合や利用できる測位元がない場合は `unavailable` を返します。OS が未選択と再確認可能な状態を区別できない場合があります。
 
-共用の開発用 APK はアプリ間で権限を共有しないよう非対応です。`velix dev android` で試すには代役を使います。現在の Apple ホストとヘッドレスでは `isAvailable()` が `false` になります。
+共用の開発用 APK はアプリ間で権限を共有しないよう非対応です。`velix dev android` で試すには代役を使います。[理由と比べた方法](../decisions/location.md#android-の開発版での扱い) を記録しています。現在の Apple ホストとヘッドレスでは `isAvailable()` が `false` になります。
 
 ## 実際の位置を使わず Web 画面を試す
 

@@ -7,8 +7,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { splitId } from "../../web/accessibility.js";
+import { LineMap } from "../../web/evaluate.js";
 import { Images, imageType } from "../../web/images.js";
-import { findLocation } from "../../web/script-host.js";
+import { encodeError, findLocation } from "../../web/script-host.js";
 import { parseSettings } from "../../web/settings.js";
 import { compositionRange } from "../../web/text-input.js";
 import { keyboardOverlap } from "../../web/viewport.js";
@@ -16,12 +17,16 @@ import { keyboardOverlap } from "../../web/viewport.js";
 test("設定は CLI が開いたローカルの WebSocket だけを受け付ける", () => {
 	const token = "a".repeat(64);
 	const url = "ws://127.0.0.1:41234";
+
 	assert.deepEqual(parseSettings({ url, token }), { url, token });
 	const storageScope = "c4".repeat(32);
+
 	assert.deepEqual(parseSettings({ url, token, storageScope }), { url, token, storageScope });
+
 	for (const invalid of ["", "x".repeat(64), "relative/path", null]) {
 		assert.equal(parseSettings({ url, token, storageScope: invalid }), null);
 	}
+
 	for (const value of [
 		"ws://127.0.0.1", "ws://127.0.0.1.example.com:4000", "ws://name@127.0.0.1:4000",
 		"ws://192.168.0.5:4000", "http://127.0.0.1:4000", url + "?data", "壊れた値",
@@ -32,6 +37,7 @@ test("設定は CLI が開いたローカルの WebSocket だけを受け付け�
 
 test("接続設定の欠落と形式不正を拒否する", () => {
 	const url = "ws://127.0.0.1:41234";
+
 	for (const value of [null, {}, { url }, { url, token: 1 }, { url, token: "abc" }]) {
 		assert.equal(parseSettings(value), null);
 	}
@@ -50,6 +56,7 @@ test("ブラウザごとのスタックから、アプリの最初の位置を�
 	].join("\n");
 	const firefox = "App@src/App.tsx:3:5\n@http://127.0.0.1:1/main.js:1:1";
 	const expected = { module: "src/App.tsx", line: "3", column: "5" };
+
 	assert.deepEqual(findLocation(safari), expected);
 	assert.deepEqual(findLocation(firefox), expected);
 	assert.deepEqual(findLocation(chrome.split("\n").slice(1).join("\n")), expected);
@@ -59,20 +66,27 @@ test("ブラウザごとのスタックから、アプリの最初の位置を�
 
 test("失敗の理由にプレビューの URL を含めず、解放済みの画像を保持しない", async (t) => {
 	const failed = [];
+
 	/** 画像を読み込めないブラウザを用意する。 */
 	class BrokenImage {
 		/** 正常な画素を受け取れなかったことを通知する。 */
 		async decode() { throw new Error("decode"); }
 	}
 	const original = Object.getOwnPropertyDescriptor(globalThis, "Image");
+
 	t.after(() => {
-		if (original) Object.defineProperty(globalThis, "Image", original);
-		else delete globalThis.Image;
+		if (original) {
+			Object.defineProperty(globalThis, "Image", original);
+		} else {
+			delete globalThis.Image;
+		}
 	});
 	globalThis.Image = BrokenImage;
 	const images = new Images((id, width, height, error) => failed.push([id, error]));
+
 	await images.load(1, "blob:https://example.test/preview");
 	const job = images.load(2, "blob:https://example.test/previous");
+
 	images.release(2);
 	await job;
 	assert.deepEqual(failed, [[1, "一時画像を読み込めません"]]);
@@ -82,6 +96,7 @@ test("失敗の理由にプレビューの URL を含めず、解放済みの画
 
 test("SVG だけ種類を伝える", () => {
 	const type = (/** @type {string} */ text) => imageType(new TextEncoder().encode(text));
+
 	assert.equal(type('<svg xmlns="http://www.w3.org/2000/svg"/>'), "image/svg+xml");
 	assert.equal(type('\ufeff<?xml version="1.0"?>\n<svg/>'), "image/svg+xml");
 	assert.equal(type("<html></html>"), "");
@@ -107,4 +122,37 @@ test("読み上げ操作は 64 ビットの要素番号を丸めない", () => {
 	assert.deepEqual(splitId("0"), [0, 0]);
 	assert.deepEqual(splitId("9007199254740993"), [1, 2097152]);
 	assert.deepEqual(splitId("18446744073709551615"), [4294967295, 4294967295]);
+});
+
+test("行番号から、評価したモジュールと位置を割り出す", () => {
+	const lines = new LineMap();
+	const start = lines.reserve("src/a.ts", "1");
+
+	assert.equal(start, 0);
+	assert.equal(lines.reserve("src/App.tsx", "1\n2"), 1024);
+	assert.equal(lines.reserve("src/App.tsx", "1\n2\n3"), 1024, "行が増えても同じ範囲を使う");
+	assert.deepEqual(lines.find(1), { name: "src/a.ts", line: 1 });
+	assert.deepEqual(lines.find(1024), { name: "src/a.ts", line: 1024 });
+	assert.deepEqual(lines.find(1026), { name: "src/App.tsx", line: 2 });
+	assert.equal(lines.find(5000), null);
+	assert.equal(lines.find(/** @type {any} */ (undefined)), null);
+
+	const moved = lines.reserve("src/a.ts", "\n".repeat(1500));
+
+	assert.equal(moved, 2048);
+	assert.deepEqual(lines.find(3), { name: "src/a.ts", line: 3 }, "更新前の関数の位置も分かる");
+	assert.deepEqual(lines.find(moved + 1500), { name: "src/a.ts", line: 1500 });
+});
+
+test("位置がスタックにない例外にだけ、割り出した位置を補う", (t) => {
+	const lines = new LineMap();
+	const error = Object.assign(new Error("失敗"), { stack: "press@\neval@[native code]", line: 3, column: 7 });
+
+	lines.reserve("src/App.tsx", "1\n2\n3");
+	Object.assign(globalThis, { __velixStack: (/** @type {unknown} */ value) => lines.describe(value) });
+	t.after(() => Reflect.deleteProperty(globalThis, "__velixStack"));
+
+	assert.equal(encodeError(error, ""), ["Error: 失敗", "src/App.tsx", "3", "7"].join("\u001f"));
+	Object.assign(error, { sourceURL: "http://127.0.0.1:1/surface.js" });
+	assert.equal(lines.describe(error), error.stack, "ホストのファイルの行番号は使わない");
 });

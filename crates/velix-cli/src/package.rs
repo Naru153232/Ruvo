@@ -63,6 +63,7 @@ impl Request {
 			js: bundle.code,
 			notifications: features.notifications,
 			location: features.location,
+			camera: features.camera,
 			resources,
 			name: &self.config.name,
 			version: &self.config.version,
@@ -114,6 +115,7 @@ pub struct CompiledApp<'a> {
 	pub js: String,
 	pub notifications: bool,
 	pub location: bool,
+	pub camera: bool,
 	pub resources: Vec<u8>,
 }
 
@@ -174,6 +176,7 @@ mod tests {
 			js: String::new(),
 			notifications: false,
 			location: false,
+			camera: false,
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",
