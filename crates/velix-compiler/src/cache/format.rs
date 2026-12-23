@@ -18,16 +18,15 @@ pub(super) struct Input<'a> {
 /// 掛ける数が奇数なので、1 つの区切りだけが変わった場合は必ず値が変わる。
 pub(super) fn checksum(bytes: &[u8]) -> u64 {
 	let mut hash = 0xcbf2_9ce4_8422_2325_u64 ^ bytes.len() as u64;
-	let mut chunks = bytes.chunks_exact(8);
+	let (words, rest) = bytes.as_chunks::<8>();
 
-	for chunk in &mut chunks {
-		let word = u64::from_le_bytes(chunk.try_into().expect("8 bytes"));
-		hash = (hash ^ word)
+	for word in words {
+		hash = (hash ^ u64::from_le_bytes(*word))
 			.wrapping_mul(0x0000_0100_0000_01b3)
 			.rotate_left(29);
 	}
 
-	for byte in chunks.remainder() {
+	for byte in rest {
 		hash = (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3);
 	}
 
@@ -152,8 +151,12 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 	let map = reader.field()?;
 	let ui = ui(reader.field()?)?;
 	let count: usize = reader.field()?.parse().ok()?;
-	// 件数が壊れていても、残りのバイト数を超える確保はしない。
-	let mut imports = Vec::with_capacity(count.min(reader.rest.len() / 4));
+	// 1 件は指定子と解決先で 6 バイト以上になる。件数が壊れていれば確保せずに外す。
+	if count > reader.rest.len() / 6 {
+		return None;
+	}
+
+	let mut imports = Vec::with_capacity(count);
 
 	for _ in 0..count {
 		imports.push(Import {
@@ -168,4 +171,130 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 		map: has_map.then(|| map.to_string()),
 		imports,
 	})
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	const INPUT: Input<'static> = Input {
+		version: "v",
+		id: "src/a.ts",
+		entry: false,
+		source: "export const a = 1;\n",
+	};
+
+	/// 正しい内容の本体と、その前に付く 3 行を分けて返す。
+	fn parts() -> (String, Vec<u8>) {
+		let script = Script {
+			ui: Some(UiCounts {
+				static_elements: 1,
+				dynamic_elements: 2,
+				static_leaves: 3,
+			}),
+			code: "const a = 1;\n".to_string(),
+			map: Some("{}".to_string()),
+			imports: vec![Import {
+				specifier: "./b".to_string(),
+				id: "src/b.ts".to_string(),
+			}],
+		};
+		let bytes = encode(&INPUT, &script);
+		let head = bytes.iter().position(|byte| *byte == b'\n').unwrap() + 1;
+		let body = bytes
+			.iter()
+			.skip(head)
+			.position(|byte| *byte == b'\n')
+			.unwrap()
+			+ head
+			+ 18;
+
+		(
+			String::from_utf8(bytes[..head].to_vec()).unwrap(),
+			bytes[body..].to_vec(),
+		)
+	}
+
+	/// 本体に合う検査値を付け直す。検査値では見つからない破損を作るために使う。
+	fn sealed(body: &[u8]) -> Vec<u8> {
+		let mut bytes = format!("{MAGIC}\nv\n{:016x}\n", checksum(body)).into_bytes();
+
+		bytes.extend_from_slice(body);
+		bytes
+	}
+
+	/// 書いた内容をそのまま読み戻す。
+	#[test]
+	fn round_trip_keeps_every_field() {
+		let (head, body) = parts();
+		let script = decode(&sealed(&body), &INPUT).unwrap();
+
+		assert_eq!(head, format!("{MAGIC}\n"));
+		assert_eq!(script.code, "const a = 1;\n");
+		assert_eq!(script.map.as_deref(), Some("{}"));
+		assert_eq!(script.ui.unwrap().static_leaves, 3);
+		assert_eq!(script.imports.len(), 1);
+		assert_eq!(script.imports[0].specifier, "./b");
+		assert_eq!(script.imports[0].id, "src/b.ts");
+	}
+
+	/// 検査値が合っていても、項目の形が壊れていれば使わない。panic も大きな確保もしない。
+	#[test]
+	fn structural_damage_is_rejected_even_with_a_valid_checksum() {
+		let (_, body) = parts();
+		let text = String::from_utf8(body.clone()).unwrap();
+		let cases = [
+			// 残りより長い長さ、表せない長さ。
+			text.replacen("8\nsrc/a.ts", "18446744073709551615\nsrc/a.ts", 1),
+			text.replacen("8\nsrc/a.ts", "99999999999999999999999\nsrc/a.ts", 1),
+			text.replacen("8\nsrc/a.ts", "7\nsrc/a.ts", 1),
+			text.replacen("8\nsrc/a.ts", "-1\nsrc/a.ts", 1),
+			// 真偽値でない印、数が足りない集計、余分な集計。
+			text.replacen("1\n0\n", "1\n2\n", 1),
+			text.replacen("5\n1,2,3", "3\n1,2", 1),
+			text.replacen("5\n1,2,3", "7\n1,2,3,4", 1),
+			text.replacen("5\n1,2,3", "5\n1,x,3", 1),
+			// 実際より多い import の件数、少ない件数、末尾の余分な項目。
+			text.replacen("1\n1\n3\n./b", "20\n18446744073709551615\n3\n./b", 1),
+			text.replacen("1\n1\n3\n./b", "1\n2\n3\n./b", 1),
+			text.replacen("1\n1\n3\n./b", "1\n0\n3\n./b", 1),
+			format!("{text}0\n\n"),
+			String::new(),
+		];
+
+		for (index, case) in cases.iter().enumerate() {
+			assert_ne!(*case, text, "case {index} が元と同じ");
+			assert!(
+				decode(&sealed(case.as_bytes()), &INPUT).is_none(),
+				"case {index}"
+			);
+		}
+
+		// 末尾を 1 バイトずつ削っても、検査値を付け直しただけでは使えない。
+		for length in 0..body.len() {
+			assert!(
+				decode(&sealed(&body[..length]), &INPUT).is_none(),
+				"length {length}"
+			);
+		}
+	}
+
+	/// 入力のどれか 1 つが違えば使わない。
+	#[test]
+	fn any_different_input_is_rejected() {
+		let (_, body) = parts();
+		let bytes = sealed(&body);
+		let other = |change: fn(&mut Input<'static>)| {
+			let mut input = Input { ..INPUT };
+
+			change(&mut input);
+			decode(&bytes, &input).is_none()
+		};
+
+		assert!(decode(&bytes, &INPUT).is_some());
+		assert!(other(|input| input.version = "w"));
+		assert!(other(|input| input.id = "src/b.ts"));
+		assert!(other(|input| input.entry = true));
+		assert!(other(|input| input.source = "export const a = 2;\n"));
+	}
 }

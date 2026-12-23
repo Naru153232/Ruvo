@@ -25,6 +25,7 @@ pub const DEFAULT_CACHE_LIMIT: u64 = 256 * 1024 * 1024;
 /// これより大きいファイルは読まずに変換し直す。
 const MAX_ENTRY: u64 = 64 * 1024 * 1024;
 
+/// 保存ファイルの拡張子。
 const EXTENSION: &str = "vxc";
 
 /// 保存した変換結果の利用状況。開発ツールの計測に使う。
@@ -40,14 +41,16 @@ pub struct CacheStats {
 	pub stored: u64,
 }
 
+/// 一時ファイルの名前を分ける連番。同じプロセスの複数のコンパイラが同じ保存先を使っても重ならない。
+static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+/// 複数のスレッドから数える利用状況。
 #[derive(Default)]
 struct Counters {
 	hits: AtomicU64,
 	misses: AtomicU64,
 	rejected: AtomicU64,
 	stored: AtomicU64,
-	/// 一時ファイルの名前を分ける連番。
-	sequence: AtomicU64,
 }
 
 /// 1 つのプロジェクトの保存先。
@@ -120,7 +123,7 @@ impl Store {
 			return;
 		}
 
-		let sequence = self.counters.sequence.fetch_add(1, Ordering::Relaxed);
+		let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
 		let temporary = self.dir.join(format!(
 			"{}{}-{sequence}",
 			prune::TEMPORARY,
@@ -162,7 +165,8 @@ fn resolves_same(root: &Path, id: &str, script: &Script) -> bool {
 	script.imports.iter().all(|import| {
 		crate::resolve::resolve(root, id, &import.specifier)
 			.ok()
-			.as_ref() == Some(&import.id)
+			.as_ref()
+			== Some(&import.id)
 	})
 }
 
@@ -201,6 +205,7 @@ impl crate::Compiler {
 		}
 
 		self.scripts.remove(id);
+
 		let entry = id == self.entry;
 		let source = crate::read(&self.root, id).map_err(|error| vec![error])?;
 		// JSON は検査だけで変換が済むため保存しない。
@@ -215,6 +220,7 @@ impl crate::Compiler {
 			store.reject();
 			None
 		});
+
 		let script = match saved {
 			Some(script) => script,
 			None => {

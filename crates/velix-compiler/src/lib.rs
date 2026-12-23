@@ -77,9 +77,11 @@ impl Compiler {
 		self.assets.clear();
 		let state = self.collect()?;
 		self.sent = Some(state);
+
 		if let Some(cache) = &self.cache {
 			cache.prune();
 		}
+
 		Ok(self.snapshot().expect("just stored"))
 	}
 
