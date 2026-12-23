@@ -227,11 +227,20 @@ export function effect(work: () => Cleanup, key?: string): () => void {
 	}
 
 	if (current && key !== undefined) {
-		// 同じキーの購読が続いていれば、この描画で作った関数は使わない。
-		const cell = hookEffect(start, [`effect:${key}`]);
+		const name = `effect:${key}`;
+		const cell = hookEffect(() => {
+			try {
+				return start();
+			} catch (error) {
+				// 始められなかった購読は残っていないため、次の描画でもう一度試す。
+				cell.ran = stopped;
+				throw error;
+			}
+		}, [name]);
 		const kept = stoppers.get(cell);
 
-		if (kept) {
+		// 同じキーの購読が続いていれば、この描画で作った関数は使わない。
+		if (kept && cell.ran && cell.deps?.[0] === name) {
 			return kept;
 		}
 
