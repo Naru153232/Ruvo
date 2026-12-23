@@ -659,3 +659,57 @@ fn a_forwarded_default_export_of_the_entry_is_mounted() {
 		assert!(app.contains("__velixStart)("), "{source}: {app}");
 	}
 }
+
+/// JSON は default export を持つモジュールになり、変更すればそれだけを送る。
+#[test]
+fn json_files_are_modules() {
+	let dir = project(&[
+		(
+			"main.ts",
+			"import data from \"./data.json\";\nconsole.log(data);\n",
+		),
+		(
+			"data.json",
+			"\u{feff}{ \"__proto__\": 1, \"a\": \"x\\ny\" }\n",
+		),
+	]);
+	let mut compiler = Compiler::new(dir.path(), "main.ts");
+	let all = compiler.build_all().unwrap();
+	let json = code(&all, "data.json");
+	assert!(
+		json.contains("__export") && json.contains("JSON.parse("),
+		"{json}"
+	);
+	assert!(!json.contains('\u{feff}'), "{json}");
+
+	write(&dir, "data.json", "[1, 2]");
+	let changed = compiler.apply_changes(&["data.json".into()]).unwrap();
+	assert_eq!(module_ids(&changed), ["data.json"]);
+}
+
+/// 壊れた JSON は位置付きの診断になる。
+#[test]
+fn invalid_json_is_reported_with_its_position() {
+	let dir = project(&[
+		("main.ts", "import data from \"./data.json\";\ndata;\n"),
+		("data.json", "{\n  \"a\": ,\n}\n"),
+	]);
+	let err = Compiler::new(dir.path(), "main.ts")
+		.build_all()
+		.unwrap_err();
+	assert_eq!(err.0[0].file, "data.json");
+	assert_eq!(err.0[0].line, Some(2), "{err}");
+}
+
+/// 名前付き import は実行時に undefined になるので、ビルドで知らせる。
+#[test]
+fn named_imports_from_json_are_rejected() {
+	let dir = project(&[
+		("main.ts", "import { a } from \"./data.json\";\na;\n"),
+		("data.json", "{ \"a\": 1 }"),
+	]);
+	let err = Compiler::new(dir.path(), "main.ts")
+		.build_all()
+		.unwrap_err();
+	assert!(err.0[0].message.contains("default"), "{err}");
+}

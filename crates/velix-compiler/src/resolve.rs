@@ -13,6 +13,9 @@ pub(crate) const SDK_IDS: [&str; 7] = [
 	"velix/state",
 ];
 
+/// 拡張子を書いて import できる、スクリプトと CSS 以外のファイル。
+const DATA: &str = ".json";
+
 const SCRIPTS: [&str; 4] = ["tsx", "ts", "jsx", "js"];
 
 /// CSS の id かどうか。
@@ -64,11 +67,15 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 	candidates.extend(SCRIPTS.iter().map(|ext| format!("{index}.{ext}")));
 
 	match candidates.into_iter().find(|id| root.join(id).is_file()) {
-		Some(id) if is_css(&id) || SCRIPTS.iter().any(|ext| id.ends_with(&format!(".{ext}"))) => {
+		Some(id)
+			if is_css(&id)
+				|| id.ends_with(DATA)
+				|| SCRIPTS.iter().any(|ext| id.ends_with(&format!(".{ext}"))) =>
+		{
 			Ok(id)
 		}
 		Some(id) => Err(format!(
-			"cannot import \"{id}\": only TypeScript, JavaScript and CSS files are supported"
+			"cannot import \"{id}\": only TypeScript, JavaScript, CSS and JSON files are supported"
 		)),
 		None => Err(format!("cannot find \"{specifier}\"")),
 	}

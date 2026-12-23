@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 mod css_modules;
 mod diagnostics;
+mod json;
 mod keys;
 mod module;
 mod references;
