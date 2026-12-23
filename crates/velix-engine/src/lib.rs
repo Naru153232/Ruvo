@@ -21,6 +21,7 @@ mod notifications;
 mod paint;
 mod restyle;
 mod script;
+mod scroll;
 mod semantics;
 mod service;
 mod sourcemap;

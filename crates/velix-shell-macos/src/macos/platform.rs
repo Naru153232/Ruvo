@@ -15,7 +15,9 @@ use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
 use objc2_foundation::NSString;
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{Cursor, ImageId, LogLevel, Platform, TextInput, Time};
+use velix_platform::{
+	Cursor, ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time,
+};
 use velix_protocol::EngineMessage;
 
 use super::picture::{Picture, decode};
@@ -100,6 +102,14 @@ impl Platform for MacPlatform {
 	/// `velix dev macos` の名前を返す。
 	fn name(&self) -> &str {
 		"macos"
+	}
+
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Bounce,
+			bars: true,
+		}
 	}
 
 	/// 起動からの時間を返す。Mac が眠っている間は進まない。
