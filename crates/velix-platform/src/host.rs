@@ -173,6 +173,11 @@ pub struct Viewport {
 	pub color_scheme: ColorScheme,
 	/// OSの「視差効果を減らす」設定。
 	pub reduced_motion: bool,
+	/// OSの文字サイズの設定。標準を1とする倍率で、Engineがすべての文字に掛ける。
+	/// 正の有限の値でなければ1とみなす。
+	pub font_scale: f32,
+	/// OSの「コントラストを上げる」設定。CSSの `prefers-contrast: more` になる。
+	pub high_contrast: bool,
 }
 
 impl Viewport {
@@ -186,6 +191,8 @@ impl Viewport {
 			keyboard_height: 0.0,
 			color_scheme: ColorScheme::Light,
 			reduced_motion: false,
+			font_scale: 1.0,
+			high_contrast: false,
 		}
 	}
 
@@ -241,24 +248,4 @@ pub enum TextInputKind {
 	Url,
 	Phone,
 	Search,
-}
-
-/// 支援技術に見せる要素。ホストが一覧をOSの形式に直す。
-#[derive(Debug, Clone, PartialEq)]
-pub struct SemanticsNode {
-	pub id: crate::NodeId,
-	pub role: Role,
-	pub label: String,
-	pub value: Option<String>,
-	pub bounds: Rect,
-	pub focused: bool,
-	pub disabled: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-	Button,
-	TextInput,
-	Text,
-	Image,
 }

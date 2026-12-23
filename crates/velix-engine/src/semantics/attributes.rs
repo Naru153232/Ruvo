@@ -1,0 +1,153 @@
+//! `role` と `aria-*` 属性から、役割と状態を決める。知らない値は指定がないものとして扱う。
+
+use serde_json::Value;
+use velix_platform::{Checked, Live, Role, SemanticsState, ValueRange};
+
+use crate::tree::{ElementData, Node};
+
+/// 見出しの深さの指定がないときの値。WAI-ARIAに合わせる。
+const DEFAULT_LEVEL: u8 = 2;
+
+/// 要素の役割を返す。中の要素だけを見せる入れ物は `None`。
+pub fn role_of(element: &ElementData) -> Option<Role> {
+	let native = match &*element.tag {
+		"button" => Some(Role::Button),
+		// 編集中の文字と結び付くので、ほかの部品に見せかけない。
+		"input" => return Some(Role::TextInput),
+		"text" => Some(Role::Text),
+		"image" => Some(Role::Image),
+		_ => None,
+	};
+	let role = match element.text("role") {
+		_ if is_decorative(element) => return None,
+		Some(name) => named_role(name),
+		None => None,
+	};
+	// 押せる標準の部品を、操作できない役割で隠さない。
+	let role = role.filter(|role| native != Some(Role::Button) || is_operable(*role));
+	role.or(native)
+}
+
+/// 飾りの画像かを返す。文字は飾りと書かれていても読める必要があるので、画像だけに限る。
+pub fn is_decorative(element: &ElementData) -> bool {
+	&*element.tag == "image" && matches!(element.text("role"), Some("none" | "presentation"))
+}
+
+/// `role` 属性の名前を役割にする。
+fn named_role(name: &str) -> Option<Role> {
+	Some(match name {
+		"button" => Role::Button,
+		"link" => Role::Link,
+		"heading" => Role::Heading,
+		"checkbox" => Role::Checkbox,
+		"radio" => Role::Radio,
+		"switch" => Role::Switch,
+		"tab" => Role::Tab,
+		"slider" => Role::Slider,
+		"progressbar" => Role::ProgressBar,
+		"img" => Role::Image,
+		_ => return None,
+	})
+}
+
+/// 押すとクリックになる役割かを返す。
+pub fn is_pressable(role: Role) -> bool {
+	matches!(
+		role,
+		Role::Button | Role::Link | Role::Checkbox | Role::Radio | Role::Switch | Role::Tab
+	)
+}
+
+/// フォーカスを受け取って操作できる役割かを返す。
+pub fn is_operable(role: Role) -> bool {
+	is_pressable(role) || matches!(role, Role::TextInput | Role::Slider)
+}
+
+/// 中に操作できる部品を置ける役割かを返す。ほかの役割では、中の要素は見た目だけになる。
+pub fn may_contain_controls(role: Role) -> bool {
+	matches!(role, Role::Heading | Role::Link | Role::Text)
+}
+
+/// ノードが条件に合う役割を持つかを返す。文字列は役割を持たない。
+pub fn has_role(node: &Node, matches: fn(Role) -> bool) -> bool {
+	node.element().and_then(role_of).is_some_and(matches)
+}
+
+/// 属性から状態を読む。
+pub fn state_of(element: &ElementData, role: Role, live: Live) -> SemanticsState {
+	let flag = |name: &str| given(element, name).map(|_| element.flag(name));
+	SemanticsState {
+		checked: checked(element, role),
+		selected: flag("aria-selected").or((role == Role::Tab).then_some(false)),
+		expanded: flag("aria-expanded"),
+		level: (role == Role::Heading).then(|| level(element)),
+		range: matches!(role, Role::Slider | Role::ProgressBar)
+			.then(|| range(element))
+			.flatten(),
+		description: element.text("aria-description").map(str::to_owned),
+		live,
+	}
+}
+
+/// 要素が自動の読み上げを指定していれば返す。
+pub fn live_of(element: &ElementData) -> Option<Live> {
+	match (element.text("aria-live"), element.text("role")) {
+		(Some("off"), _) => Some(Live::Off),
+		(Some("polite"), _) | (None, Some("status")) => Some(Live::Polite),
+		(Some("assertive"), _) | (None, Some("alert")) => Some(Live::Assertive),
+		_ => None,
+	}
+}
+
+/// 属性の値を返す。
+fn given<'a>(element: &'a ElementData, name: &str) -> Option<&'a Value> {
+	element.props.get(name)
+}
+
+/// オンとオフの状態を読む。選択する部品では、指定がなければオフになる。
+fn checked(element: &ElementData, role: Role) -> Option<Checked> {
+	let name = match role {
+		Role::Checkbox | Role::Radio | Role::Switch => ["aria-checked", "checked"]
+			.into_iter()
+			.find(|name| given(element, name).is_some())
+			.unwrap_or("aria-checked"),
+		Role::Button => {
+			given(element, "aria-pressed")?;
+			"aria-pressed"
+		}
+		_ => return None,
+	};
+	Some(match element.text(name) {
+		Some("mixed") => Checked::Mixed,
+		_ if element.flag(name) => Checked::True,
+		_ => Checked::False,
+	})
+}
+
+/// 数、または数を表す文字列を読む。
+fn number(element: &ElementData, name: &str) -> Option<f32> {
+	let number = match given(element, name)? {
+		Value::Number(value) => value.as_f64()? as f32,
+		Value::String(value) => value.trim().parse().ok()?,
+		_ => return None,
+	};
+	number.is_finite().then_some(number)
+}
+
+/// 見出しの深さを読む。
+fn level(element: &ElementData) -> u8 {
+	number(element, "aria-level")
+		.filter(|level| (1.0..=255.0).contains(level))
+		.map_or(DEFAULT_LEVEL, |level| level as u8)
+}
+
+/// 値の範囲を読む。上限が下限より小さければ伝えない。
+fn range(element: &ElementData) -> Option<ValueRange> {
+	let min = number(element, "aria-valuemin").unwrap_or(0.0);
+	let max = number(element, "aria-valuemax").unwrap_or(100.0);
+	(min <= max).then(|| ValueRange {
+		min,
+		max,
+		now: number(element, "aria-valuenow").map(|now| now.clamp(min, max)),
+	})
+}

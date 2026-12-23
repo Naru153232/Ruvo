@@ -29,25 +29,42 @@ function filename(book: Book): string {
 /** アプリの起動時に既知の本だけを復元する。読込失敗後の上書きを防ぐ。 */
 function useNotes(): void {
 	useEffect(() => {
-		if (loaded.value) return;
+		if (loaded.value) {
+			return;
+		}
+
 		let current = true;
 		const jobs = books.map((book) => files.readText(filename(book)));
+
 		Promise.all(jobs).then((values) => {
-			if (!current) return;
+			if (!current) {
+				return;
+			}
+
 			const saved: Record<string, string> = {};
+
 			books.forEach((book, index) => {
 				const value = values[index];
-				if (value !== null) saved[book.id] = value;
+
+				if (value !== null) {
+					saved[book.id] = value;
+				}
 			});
 			notes.value = saved;
 			loaded.value = true;
 		}, (error: unknown) => {
-			if (!current) return;
+			if (!current) {
+				return;
+			}
+
 			readError.value = error instanceof DeviceError ? error.message : "メモを読み込めませんでした";
 		});
 		return () => {
 			current = false;
-			for (const job of jobs) job.cancel();
+
+			for (const job of jobs) {
+				job.cancel();
+			}
 		};
 	}, [attempts.value]);
 }
@@ -127,13 +144,16 @@ function Library({ path }: Route) {
 
 /** 外部リンクで直接開いたときにも本棚へ移れるようにする。 */
 function returnToList() {
-	if (!router.back()) router.replace("/");
+	if (!router.back()) {
+		router.replace("/");
+	}
 }
 
 /** ファイル操作の完了後にだけ一覧を更新する。途中で戻った場合は元の画面を保つ。 */
 async function change(book: Book, value: string | null): Promise<void> {
 	const name = filename(book);
 	const updated = { ...notes.value };
+
 	if (value === null) {
 		await files.remove(name);
 		delete updated[book.id];
@@ -141,6 +161,7 @@ async function change(book: Book, value: string | null): Promise<void> {
 		await files.writeText(name, value, { overwrite: updated[book.id] !== undefined });
 		updated[book.id] = value;
 	}
+
 	notes.value = updated;
 }
 
@@ -151,6 +172,7 @@ function Editor({ book }: { book: Book; }) {
 	const error = state("");
 	const mounted = state(false);
 	const hint = temporary ? "この環境では終了するとメモが消えます。" : "この端末のアプリ内に保存します。";
+
 	useEffect(() => {
 		mounted.value = true;
 		return () => { mounted.value = false; };
@@ -158,13 +180,20 @@ function Editor({ book }: { book: Book; }) {
 
 	/** 不成功なら下書きを残す。削除には別の確認操作を必要とする。 */
 	async function submit(value: string | null) {
-		if (saving.value || value === "" || (value === null && !confirming.value)) return;
+		if (saving.value || value === "" || (value === null && !confirming.value)) {
+			return;
+		}
+
 		saving.value = true;
 		error.value = "";
 		const page = router.current;
+
 		try {
 			await change(book, value);
-			if (mounted.value && page === router.current && !router.dismiss()) returnToList();
+
+			if (mounted.value && page === router.current && !router.dismiss()) {
+				returnToList();
+			}
 		} catch (e) {
 			error.value = e instanceof DeviceError ? e.message : "メモを更新できませんでした";
 		} finally {
@@ -207,8 +236,12 @@ function Editor({ book }: { book: Book; }) {
 /** パスの引数から本を探す。外から未知の ID を指定されても操作できるようにする。 */
 function BookPage({ params, pattern }: Route<"/books/:id" | "/edit/:id">) {
 	const book = books.find((item) => item.id === params.id);
+
 	if (book && pattern === "/edit/:id") {
-		if (loaded.value) return <View className="page"><Editor book={book} /></View>;
+		if (loaded.value) {
+			return <View className="page"><Editor book={book} /></View>;
+		}
+
 		return (
 			<View className="page">
 				<View className="content">
