@@ -30,6 +30,18 @@ Engine は、OS、ウィンドウ、JavaScript エンジン、ソケット、ス
 
 `velix-engine` は `wasm32-unknown-unknown` でもビルドできる状態を、最初から保つ予定です。
 
+## 描画の段階
+
+仕様書の構成では、描画は次の形で分けます。
+
+```text
+Render Tree → Display List → Renderer
+Renderer: Metal / Vulkan / Direct3D / WebGPU / Software Renderer
+```
+
+- 最初の macOS では、Rust が作った描画命令を AppKit と Core Graphics の側で描きます（仕様書 41 章）。
+- 将来は Metal などの GPU バックエンドに置き換えられるように、描画命令の境界を保ちます。
+
 ## 初期から守る条件
 
 - **JS 実行は trait の裏に置く。** iOS は JIT を使えないため、インタープリターまたは JavaScriptCore を使う予定です。Web ではブラウザ自身の JS を使います。

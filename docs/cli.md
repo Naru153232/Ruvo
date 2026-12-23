@@ -44,6 +44,19 @@ velix dev <platform>            # 開発サーバーを起動し、Engine に接
 | `web` | ブラウザ |
 | `macos`、`windows`、`linux` | アプリ |
 
+仕様書 23 章にある、ほかのコマンドは次のとおりです（予定）。
+
+| コマンド | 内容 | 担当 |
+|---|---|---|
+| `velix create <name>` | プロジェクトの作成（テンプレート、TypeScript 設定、SDK 設定） | 統合担当（Codex） |
+| `velix doctor [platform]` | 開発環境の診断。不足と解決手順を表示 | 統合担当（Codex） |
+| `velix check` | 型とコードの検査 | 統合担当（Codex）。Compiler 担当と連携 |
+| `velix devices [platform]` | 利用できるデバイスの一覧 | CLI 担当 |
+| `velix build <platform>` | 配布用の成果物の作成（`--optimize` に size または speed、`--format` に apk、aab、ipa など） | CLI 担当 |
+| `velix init`、`test`、`format`、`lint`、`clean`、`cache`、`inspect`、`benchmark`、`upgrade`、`version`、`help` | 補助のコマンド | 未定 |
+
+仕様書の例では、`velix dev` を引数なしで実行すると、最後に使ったターゲットか利用できるターゲットを選べます。複数のターゲットは `velix dev ios web` のように並べます。
+
 `velix dev ios` と `velix dev web` の準備と起動は CLI が担当します。ホストの担当は、ビルド方法と接続先・トークンの渡し方を CLI に伝えます。
 
 ## 内部の構成
