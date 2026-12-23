@@ -13,6 +13,7 @@ velix-protocol = { path = "crates/velix-protocol" }
 velix-platform = { path = "crates/velix-platform" }
 velix-engine = { path = "crates/velix-engine" }
 velix-js-jsc = { path = "crates/velix-js-jsc" }
+velix-js-quickjs = { path = "crates/velix-js-quickjs" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
