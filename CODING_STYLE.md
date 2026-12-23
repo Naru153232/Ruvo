@@ -14,3 +14,39 @@ YAML と生成物は形式の制約に従う。Rust は cargo fmt で整形す�
   公開関数に戻り値の型を付け、型は import type で取り込む。未知の入力には unknown を使う。
   ダブルクォート、セミコロン、複数行の末尾カンマを使う。
 - CSS のクラスと変数には小文字のケバブケースを使う。対応範囲と制限を記録する。
+
+## 読みやすい書き方
+
+- 条件分岐とループは、本体が 1 文でも波括弧で囲む。`if (条件) continue;` や
+  `if (条件) throw ...;` のように一行で書かない。`for`、`for...of`、`for...in`、`while` も同じ。
+- `{` の次の行から 1 段下げて本体を書く。`{` の直後に空行は入れない。
+  閉じ波括弧 `}` は独立した行に置く。
+- 初期化、宣言、検査、集計など、処理のまとまりの間に空行を 1 行入れる。
+  本体の先頭の宣言と次の処理の間、処理の後に `if` やループを始める前も空ける。
+  内側の `if` やループでも同じにする。
+- 長い式は、条件や引数などの意味の単位で改行する。
+- 各言語の標準フォーマッタの出力と、日本語コメントの規約を優先する。
+  この書き方のためにフォーマッタを無効にしない。
+- 新しいコードと、機能の修正で触る行は最初からこの書き方にする。
+  既存コードの整形だけの変更は、機能の修正と別の PR にし、動作を変えない。
+
+```ts
+for (const file of files) {
+	const text = readFileSync(file, "utf8");
+	const links = findLinks(text);
+
+	checked += links.length;
+
+	if (links.length === 0) {
+		continue;
+	}
+
+	for (const link of links) {
+		const target = resolveLink(file, link);
+
+		if (!existsSync(target)) {
+			throw new Error(`リンク先がありません: ${link}`);
+		}
+	}
+}
+```
