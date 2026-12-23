@@ -46,6 +46,8 @@ pub struct ElementData {
 	/// `input` と `textarea` の編集状態。
 	pub editor: Option<Box<Editor>>,
 	pub image: Option<ImageState>,
+	/// `canvas` に描く図形。
+	pub drawing: Vec<crate::canvas::Item>,
 }
 
 /// `image` が使う画像。
@@ -248,6 +250,19 @@ impl Tree {
 			return;
 		};
 		let text = value.as_str().unwrap_or_default();
+
+		// 図形はスタイルにも配置にも影響しない。大きくなりうるので、元の文字列は残さない。
+		if name == "commands" && &*element.tag == "canvas" {
+			let (drawing, problem) = match value.is_null() {
+				true => Default::default(),
+				false => crate::canvas::read(text),
+			};
+
+			element.drawing = drawing;
+			self.warnings.extend(problem);
+			return;
+		}
+
 		let is_multiline = (element.editor.as_ref()).is_some_and(|editor| editor.is_multiline());
 
 		match name {

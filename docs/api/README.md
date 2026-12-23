@@ -49,6 +49,7 @@ export default function App(): JSX.Element {
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
+| `Canvas` | 図形、文字、画像を座標で置く。[使い方](../use/canvas.md) |
 | `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |
 | `Stack` | 子を同じ場所に重ねる。[使い方](../use/layout.md) |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |

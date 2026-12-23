@@ -9,6 +9,7 @@
 		"./animation": "./src/animation.ts",
 		"./config": "./src/config.ts",
 		"./core": "./src/core.ts",
+		"./canvas": "./src/canvas.ts",
 		"./controls": "./src/controls.ts",
 		"./overlay": "./src/overlay.ts",
 		"./picker": "./src/picker.ts",

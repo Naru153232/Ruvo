@@ -1,6 +1,7 @@
 //! UIツリーから描画命令を作る。
 
 mod boxes;
+mod canvas;
 
 use velix_platform::{
 	Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextPosition, TextSystem,
@@ -181,6 +182,7 @@ impl Painter<'_> {
 			match node.tag() {
 				"input" | "textarea" => self.input(id, node, style, rect),
 				"image" => self.image(node, style, rect),
+				"canvas" => self.canvas(node, style, rect),
 				_ => {}
 			}
 		}
