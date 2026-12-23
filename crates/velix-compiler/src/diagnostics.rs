@@ -1,6 +1,8 @@
+//! ファイル・行・列を持つ診断を作る。
+
 use crate::Diagnostic;
 
-/// A diagnostic for byte `offset` of `source`.
+/// `source` の `offset` バイト目を指す診断を作る。
 pub(crate) fn at(
 	file: &str,
 	source: &str,
@@ -18,6 +20,7 @@ pub(crate) fn at(
 	}
 }
 
+/// ファイル全体に対する診断を作る。
 pub(crate) fn whole_file(file: &str, message: impl Into<String>) -> Diagnostic {
 	Diagnostic {
 		file: file.to_string(),

@@ -1,4 +1,4 @@
-//! Compiles one TS/TSX/JS/JSX file to an ES module.
+//! TS/TSX/JS/JSX を 1 ファイルずつ Engine 用のコードに変換する。
 
 use std::path::{Path, PathBuf};
 
@@ -27,15 +27,16 @@ pub(crate) struct Import {
 pub(crate) struct Script {
 	pub code: String,
 	pub map: Option<String>,
-	/// In source order, stylesheets included.
+	/// ソースに現れる順。CSS も含む。
 	pub imports: Vec<Import>,
 }
 
+/// entry 以外のモジュールを変換する。
 pub(crate) fn compile(root: &Path, id: &str, source: &str) -> Result<Script, Vec<Diagnostic>> {
 	compile_as(root, id, source, false)
 }
 
-/// `entry` marks the module whose default export is the app.
+/// `entry` は default export がアプリになるモジュール。
 pub(crate) fn compile_as(
 	root: &Path,
 	id: &str,
@@ -46,7 +47,7 @@ pub(crate) fn compile_as(
 	let source_type = SourceType::from_path(id)
 		.map_err(|e| vec![diagnostics::whole_file(id, e.to_string())])?
 		.with_module(true);
-	// The SDK itself is not marked up.
+	// SDK には印を付けない。
 	let marked = if resolve::SDK_IDS.contains(&id) || root.as_os_str().is_empty() {
 		original.to_string()
 	} else {
@@ -105,8 +106,7 @@ pub(crate) fn compile_as(
 	})
 }
 
-/// Replaces every import specifier with the id it refers to and drops the
-/// imports of stylesheets, which are sent separately.
+/// import の指定子を解決先の id に置き換え、別に送る CSS の import は取り除く。
 fn rewrite_imports<'a>(
 	allocator: &'a Allocator,
 	root: &Path,
@@ -124,7 +124,7 @@ fn rewrite_imports<'a>(
 
 	let mut imports = Vec::new();
 	let mut rewrite = |literal: &mut StringLiteral<'a>| -> Option<String> {
-		// A specifier with a lone surrogate cannot name a file anyway.
+		// 孤立サロゲートを含む指定子はファイル名になれない。
 		let specifier = literal.value.as_str().unwrap_or_default().to_string();
 		match resolve(root, id, &specifier) {
 			Ok(target) => {

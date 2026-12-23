@@ -1,9 +1,9 @@
-//! Turns a Velix project into the modules and styles the engine runs, and
-//! afterwards only into what a set of file changes made different.
+//! Velix プロジェクトを Engine が実行するモジュールとスタイルに変換し、
+//! 以後はファイル変更で変わった分だけを返す。
 //!
 //! ```no_run
 //! # use velix_compiler::Compiler;
-//! let mut compiler = Compiler::new("my-app", "src/main.tsx");
+//! let mut compiler = Compiler::new("my-app", "src/App.tsx");
 //! let everything = compiler.build_all()?;
 //! let changes = compiler.apply_changes(&["src/App.tsx".into()])?;
 //! # Ok::<(), velix_compiler::Diagnostics>(())
@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 mod diagnostics;
 mod keys;
 mod module;
+mod references;
 mod resolve;
 mod script;
 mod sdk;
@@ -25,7 +26,7 @@ mod types;
 pub use types::*;
 pub use velix_protocol::{Module, Style};
 
-/// Everything the engine should currently have, in evaluation order.
+/// Engine が持つべき全内容。評価順に並ぶ。
 #[derive(Default)]
 struct State {
 	modules: Vec<Module>,
@@ -38,13 +39,12 @@ pub struct Compiler {
 	scripts: HashMap<String, script::Script>,
 	styles: HashMap<String, String>,
 	sdk: Vec<Module>,
-	/// What the last successful call reported.
+	/// 最後に成功した呼び出しで返した内容。
 	sent: Option<State>,
 }
 
 impl Compiler {
-	/// `root` is the project directory and `entry` the module that starts the
-	/// app, relative to it.
+	/// `root` はプロジェクトのディレクトリ、`entry` は `root` から見たアプリの開始モジュール。
 	pub fn new(root: impl AsRef<Path>, entry: &str) -> Self {
 		let root = root.as_ref();
 		Compiler {
@@ -57,7 +57,7 @@ impl Compiler {
 		}
 	}
 
-	/// Compiles the whole project from scratch and returns all of it.
+	/// プロジェクト全体を最初から変換して全件を返す。
 	pub fn build_all(&mut self) -> Result<UpdateSet, Diagnostics> {
 		self.scripts.clear();
 		self.styles.clear();
@@ -66,14 +66,12 @@ impl Compiler {
 		Ok(self.snapshot().expect("just stored"))
 	}
 
-	/// Recompiles what `paths` (absolute, or relative to the root) affect and
-	/// returns only what is different from the last successful result.
+	/// `paths`(絶対パスか root 相対)の影響分を再変換し、前回成功時との差だけを返す。
 	///
-	/// On an error nothing is considered sent: the next successful call
-	/// includes these changes too.
+	/// エラーのときは何も送ったことにせず、次に成功した呼び出しに変更が含まれる。
 	pub fn apply_changes(&mut self, paths: &[PathBuf]) -> Result<UpdateSet, Diagnostics> {
 		for id in paths.iter().filter_map(|p| resolve::id_of(&self.root, p)) {
-			// A path may be a directory that was renamed or removed.
+			// 名前変更や削除されたディレクトリのこともある。
 			let inside = format!("{id}/");
 			let stale = |key: &String| id.is_empty() || *key == id || key.starts_with(&inside);
 			self.scripts.retain(|key, _| !stale(key));
@@ -92,7 +90,7 @@ impl Compiler {
 
 		let update = UpdateSet {
 			entry: self.entry.clone(),
-			// The map alone changing (say, an edited comment) is not worth a reload.
+			// ソースマップだけの変化(コメントの編集など)では再読み込みしない。
 			modules: (state.modules.iter())
 				.filter(|m| {
 					old_modules
@@ -115,7 +113,7 @@ impl Compiler {
 		Ok(update)
 	}
 
-	/// All of the last successful result, for an engine that (re)connects.
+	/// (再)接続した Engine に送る、最後に成功した内容の全件。
 	pub fn snapshot(&self) -> Option<UpdateSet> {
 		self.sent.as_ref().map(|state| UpdateSet {
 			entry: self.entry.clone(),
@@ -125,7 +123,7 @@ impl Compiler {
 		})
 	}
 
-	/// Walks the import graph from the entry, compiling what is not cached.
+	/// entry から import をたどり、キャッシュにないものを変換する。
 	fn collect(&mut self) -> Result<State, Diagnostics> {
 		let mut walk = Walk {
 			state: State {
@@ -151,6 +149,7 @@ impl Compiler {
 		}
 	}
 
+	/// id のモジュールと、その import 先を順に集める。
 	fn visit(&mut self, id: &str, walk: &mut Walk) {
 		if !walk.seen.insert(id.to_string()) {
 			return;
@@ -166,7 +165,7 @@ impl Compiler {
 			return;
 		}
 
-		// A file that appeared or disappeared can change where an import leads.
+		// ファイルの追加や削除で、import の解決先が変わることがある。
 		let moved = self.scripts.get(id).is_some_and(|cached| {
 			let now = |i: &script::Import| resolve::resolve(&self.root, id, &i.specifier);
 			cached
@@ -198,7 +197,7 @@ impl Compiler {
 		for import in &imports {
 			self.visit(import, walk);
 		}
-		// After its imports, the order in which modules are evaluated.
+		// import 先を先に並べる。モジュールが評価される順になる。
 		let script = &self.scripts[id];
 		walk.state.modules.push(Module {
 			id: id.to_string(),
@@ -207,6 +206,7 @@ impl Compiler {
 		});
 	}
 
+	/// CSS を読み、検査してキャッシュする。
 	fn style(&mut self, id: &str) -> Result<String, Diagnostic> {
 		if let Some(css) = self.styles.get(id) {
 			return Ok(css.clone());
@@ -224,6 +224,7 @@ struct Walk {
 	errors: Vec<Diagnostic>,
 }
 
+/// プロジェクト内のファイルを読む。
 fn read(root: &Path, id: &str) -> Result<String, Diagnostic> {
 	fs::read_to_string(root.join(id))
 		.map_err(|e| diagnostics::whole_file(id, format!("cannot read: {e}")))

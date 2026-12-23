@@ -1,9 +1,10 @@
-//! Prints the full update for a project as JSON:
+//! プロジェクト全体の update を JSON で出力する。
 //! `cargo run -p velix-compiler --example dump -- examples/hello src/App.tsx`
 
 use velix_compiler::Compiler;
 use velix_protocol::ServerMessage;
 
+/// 引数のプロジェクトを変換して出力する。
 fn main() {
 	let mut args = std::env::args().skip(1);
 	let root = args.next().expect("usage: dump <project root> [entry]");

@@ -13,7 +13,9 @@ export function createLoader(modules, globals) {
 		if (!code.has(id)) throw new Error(`unknown module ${id}`);
 		const namespace = {};
 		loaded.set(id, namespace);
-		const define = (name, get) => Object.defineProperty(namespace, name, { enumerable: true, get });
+		// 公開する名前を getter として足す。
+		const define = (name, get) =>
+			Object.defineProperty(namespace, name, { enumerable: true, get });
 		const body = vm.compileFunction(
 			`"use strict";${code.get(id)}`,
 			["__import", "__export", "__exportStar", "__importAsync"],

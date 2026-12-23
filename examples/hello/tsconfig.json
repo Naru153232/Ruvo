@@ -1,19 +1,19 @@
 {
-  "compilerOptions": {
-    "target": "es2022",
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "strict": true,
-    "noEmit": true,
-    "jsx": "react-jsx",
-    "jsxImportSource": "velix",
-    "lib": ["es2022"],
-    "types": [],
-    "allowImportingTsExtensions": true,
-    "paths": {
-      "velix": ["../../packages/velix/src/index.ts"],
-      "velix/jsx-runtime": ["../../packages/velix/src/jsx-runtime.ts"]
-    }
-  },
-  "include": ["src"]
+	"compilerOptions": {
+		"target": "es2022",
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"noEmit": true,
+		"jsx": "react-jsx",
+		"jsxImportSource": "velix",
+		"lib": ["es2022"],
+		"types": [],
+		"allowImportingTsExtensions": true,
+		"paths": {
+			"velix": ["../../packages/velix/src/index.ts"],
+			"velix/*": ["../../packages/velix/src/*.ts"]
+		}
+	},
+	"include": ["src"]
 }

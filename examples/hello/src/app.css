@@ -1,24 +1,24 @@
 .screen {
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: 100%;
-  height: 100%;
-  background-color: #101418;
-  color: #f2f4f8;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	width: 100%;
+	height: 100%;
+	background-color: #101418;
+	color: #f2f4f8;
 }
 
 .title {
-  font-size: 28px;
+	font-size: 28px;
 }
 
 .size {
-  color: #8b95a5;
+	color: #8b95a5;
 }
 
 .counter {
-  padding: 10px 20px;
-  border-radius: 8px;
-  background-color: #3b82f6;
+	padding: 10px 20px;
+	border-radius: 8px;
+	background-color: #3b82f6;
 }
