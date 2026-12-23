@@ -23,6 +23,10 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 [端末操作](docs/api/device.md) の文字列コピーは macOS、iOS、Android と対応するブラウザに実装しました。触覚は対応する iOS・Android 端末に限定します。iOS シミュレーターは非対応です。テストでは代替の書き込み先に届く文字列と触覚の要求、拒否と中止を検証しました。実機での振動とシステムのクリップボードの書き換えは未検証です。
 
+## 通信、機密情報、生体認証、共有
+
+[通信](docs/use/network.md)は Web、iOS、macOS、[機密情報の保存](docs/use/secure-storage.md)と[生体認証](docs/use/biometrics.md)は iOS と macOS、[共有](docs/use/share.md)は iOS、macOS と対応するブラウザに実装しました。どの環境でもビルドと動作は未確認です。
+
 ## 写真のプレビュー
 
 [Location.current](docs/api/location.md) は Web と、Android API 30 以降・iOS・macOS の専用同梱版で、操作に応じて一度だけおおよその位置を取得します。iOS と macOS の許可画面と測位は、まだ確認していません。Android の開発版では代役を使ってください。ブラウザの許可設定や端末の位置には触れず、架空の座標を使って確認しました。

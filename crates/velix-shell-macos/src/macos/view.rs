@@ -66,6 +66,9 @@ pub struct Ivars {
 	pub status: RefCell<Option<Retained<NSTextField>>>,
 	/// アプリの画面を一度でも表示したか。
 	pub shown: Cell<bool>,
+	/// 開いている共有の一覧。
+	#[cfg(feature = "share")]
+	pub share: RefCell<Option<super::share::Sharing>>,
 }
 
 define_class!(
@@ -406,6 +409,8 @@ impl HostView {
 			accessibility: RefCell::default(),
 			status: RefCell::new(None),
 			shown: Cell::new(false),
+			#[cfg(feature = "share")]
+			share: RefCell::new(None),
 		});
 		// SAFETY: NSView の initWithFrame: の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };

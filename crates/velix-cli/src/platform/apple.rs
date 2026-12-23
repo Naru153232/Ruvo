@@ -6,6 +6,9 @@ use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
+/// Face ID の利用目的を書く項目。iOS の Info.plist には、開発用に最初から入れてある。
+const FACE_ID_REASON: &str = "NSFaceIDUsageDescription";
+
 /// 実行ファイルとメタデータをホスト別の場所に入れる。署名鍵の登録は不要。
 pub(super) fn bundle(source: &Path, release_dir: &Path, package: &str) -> Result<PathBuf> {
 	let app = release_dir.join("Velix.app");
@@ -118,6 +121,20 @@ pub(super) fn package(
 		);
 	}
 
+	// 開発用アプリのための説明を、本人確認を使わない配布版に残さない。
+	if !macos && !data.biometrics {
+		let removed = Command::new("plutil")
+			.args(["-remove", FACE_ID_REASON])
+			.arg(&plist)
+			.output()
+			.context("plutil を実行できません")?;
+
+		ensure!(
+			removed.status.success(),
+			"Info.plist の {FACE_ID_REASON} を除けません"
+		);
+	}
+
 	data.write(&resources)?;
 	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos)?;
 	sign(&app)
@@ -139,6 +156,7 @@ mod tests {
 				notifications: false,
 				location,
 				camera,
+				biometrics: false,
 				resources: Vec::new(),
 				branding: Default::default(),
 			};

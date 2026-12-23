@@ -29,6 +29,16 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 			(build.optimize.is_none() || build.features.location)
 				&& matches!(build.platform, "macos" | "ios")
 		}
+		"velix-services-apple" => {
+			let used = &build.features;
+
+			(build.optimize.is_none()
+				|| used.network
+				|| used.secrets
+				|| used.biometrics
+				|| used.share)
+				&& matches!(build.platform, "macos" | "ios")
+		}
 		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),
 		"velix-js-quickjs" => matches!(build.platform, "headless" | "android"),
 		"velix-text-parley" | "velix-render-cpu" => build.platform != "web",

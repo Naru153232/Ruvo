@@ -52,11 +52,10 @@ impl Build {
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
-			// 対応するホストを追加するまで、使われない Cargo features を渡さない。
-			network: false,
-			secrets: false,
-			biometrics: false,
-			share: false,
+			network: requested.network && matches!(self.platform, "ios" | "macos"),
+			secrets: requested.secrets && matches!(self.platform, "ios" | "macos"),
+			biometrics: requested.biometrics && matches!(self.platform, "ios" | "macos"),
+			share: requested.share && matches!(self.platform, "ios" | "macos"),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
@@ -136,6 +135,17 @@ impl Build {
 
 		if self.features.location {
 			features.push_str(",location");
+		}
+
+		for (used, name) in [
+			(self.features.network, ",network"),
+			(self.features.secrets, ",secrets"),
+			(self.features.biometrics, ",biometrics"),
+			(self.features.share, ",share"),
+		] {
+			if used {
+				features.push_str(name);
+			}
 		}
 
 		features

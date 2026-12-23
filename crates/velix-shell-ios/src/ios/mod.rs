@@ -18,6 +18,8 @@ mod keyboard;
 mod picture;
 mod platform;
 mod requests;
+#[cfg(feature = "share")]
+mod share;
 mod startup;
 mod text_query;
 mod text_types;

@@ -104,6 +104,41 @@ impl HostView {
 		if requests.frame {
 			self.request_frame();
 		}
+
+		// 画面を開くと、この関数を入れ子で呼ぶことがある。先の依頼を反映し終えてから始める。
+		#[cfg(feature = "share")]
+		for token in requests.share_cancelled {
+			self.cancel_share(token);
+		}
+
+		#[cfg(feature = "services")]
+		for (token, request) in requests.services {
+			self.start_service(token, request);
+		}
+	}
+
+	/// 共有だけはこのホストの画面で受け持ち、それ以外は OS のサービスに渡す。
+	#[cfg(feature = "services")]
+	fn start_service(&self, token: u64, request: velix_platform::ServiceRequest) {
+		let request = match request {
+			#[cfg(feature = "share")]
+			velix_platform::ServiceRequest::Share(content) => {
+				return self.open_share(token, &content);
+			}
+			other => other,
+		};
+
+		let started = velix_services_apple::start(self, token, request, Self::service_result);
+
+		if let Err(error) = started {
+			self.service_result(token, Err(error));
+		}
+	}
+
+	/// 結果を独立した関数から渡し、drive の型を再帰的に展開しない。
+	#[cfg(feature = "services")]
+	pub(super) fn service_result(&self, token: u64, result: velix_services_apple::Reply) {
+		self.drive(|host| host.engine.complete_service(token, result));
 	}
 
 	/// 位置を一度だけ求め、結果を Engine に返す。始められなければ、その理由を返す。

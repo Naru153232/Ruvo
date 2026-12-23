@@ -43,6 +43,9 @@ pub struct Ivars {
 	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
 	#[cfg(feature = "camera")]
 	pub capture: RefCell<Option<super::camera::Capture>>,
+	/// 開いている共有画面。
+	#[cfg(feature = "share")]
+	pub share: RefCell<Option<super::share::Sharing>>,
 	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
 	/// 最後に通知されたキーボードの位置。画面全体の座標で表す。
@@ -265,6 +268,8 @@ impl RootController {
 			back: OnceCell::new(),
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
+			#[cfg(feature = "share")]
+			share: RefCell::new(None),
 			decoder: OnceCell::new(),
 			keyboard: Cell::new(CGRect::ZERO),
 			viewport: Cell::new(None),
@@ -356,6 +361,9 @@ impl RootController {
 	pub fn shut_down(&self) {
 		#[cfg(feature = "camera")]
 		self.abandon_camera();
+
+		#[cfg(feature = "share")]
+		self.abandon_share();
 
 		if let Some(link) = self.ivars().display_link.take() {
 			link.invalidate();
