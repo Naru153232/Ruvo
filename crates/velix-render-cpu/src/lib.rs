@@ -10,7 +10,7 @@ mod shapes;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use velix_platform::{Color, Command, GlyphRun, ImageId, Scene};
+use velix_platform::{Brush, Color, Command, FillRule, GlyphRun, ImageId, Scene};
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
@@ -23,7 +23,9 @@ pub use bounds::Area;
 
 use bounds::Fonts;
 use damage::{Mark, Side, Survey};
-use shapes::{affine, brush_paint, color, fit_image, path, quad_path, rect, shadow_path};
+use shapes::{
+	affine, brush_paint, color, fit_image, path, quad_path, rect, shadow_path, stroke, vector_path,
+};
 
 /// 1画素のバイト数。
 const PIXEL: usize = 4;
@@ -358,12 +360,14 @@ impl CpuRenderer {
 
 		match command {
 			Command::Fill { shape, brush } => {
-				context.set_paint(brush_paint(brush));
+				set_brush(context, brush);
 
 				match shape.radii == [0.0; 4] {
 					true => context.fill_rect(&rect(shape.rect)),
 					false => context.fill_path(&path(shape)),
 				}
+
+				context.reset_paint_transform();
 			}
 			Command::Ring {
 				outer,
@@ -381,6 +385,26 @@ impl CpuRenderer {
 			} => {
 				context.set_paint(color(*paint));
 				context.fill_path(&quad_path(points));
+			}
+			Command::Path { path, rule, brush } => {
+				set_brush(context, brush);
+				context.set_fill_rule(match rule {
+					FillRule::NonZero => Fill::NonZero,
+					FillRule::EvenOdd => Fill::EvenOdd,
+				});
+				context.fill_path(&vector_path(path));
+				context.set_fill_rule(Fill::NonZero);
+				context.reset_paint_transform();
+			}
+			Command::Stroke {
+				path,
+				stroke: line,
+				brush,
+			} => {
+				set_brush(context, brush);
+				context.set_stroke(stroke(line));
+				context.stroke_path(&vector_path(path));
+				context.reset_paint_transform();
 			}
 			Command::Shadow {
 				shape,
@@ -504,4 +528,12 @@ impl CpuRenderer {
 		// 字形のない文字は空白になるだけなので、画面全体は止めない。
 		let _ = builder.fill_glyphs(glyphs);
 	}
+}
+
+/// 塗り方を選ぶ。描いた後に、塗り方だけに掛けた変形を戻すこと。
+fn set_brush(context: &mut RenderContext, brush: &Brush) {
+	let (paint, transform) = brush_paint(brush);
+
+	context.set_paint(paint);
+	context.set_paint_transform(transform);
 }

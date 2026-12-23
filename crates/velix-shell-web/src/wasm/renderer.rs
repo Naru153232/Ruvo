@@ -5,11 +5,15 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use velix_platform::{
-	Brush, Color, Command, Rect, RenderError, Renderer, RoundedRect, Scene, TextRun,
+	Brush, Color, Command, FillRule, LineCap, LineJoin, PathSegment, Rect, RenderError, Renderer,
+	RoundedRect, Scene, Stroke, TextRun, VectorPath,
 };
 
 use super::ffi::{self, Shape};
 use crate::text::{FontFile, FontKey, FontMetrics, Measure, css_string};
+
+/// 不透明度の違う2色の間を分ける数。
+const FADE_STEPS: u8 = 16;
 
 /// ブラウザ側に登録したフォントの番号。計測と描画で共有する。
 #[derive(Clone, Default)]
@@ -97,6 +101,18 @@ impl CanvasRenderer {
 
 				ffi::draw_quad(&points, pack(*color));
 			}
+			Command::Path { path, rule, brush } => {
+				choose_brush(brush);
+				ffi::draw_path(&encode_path(path), *rule == FillRule::EvenOdd);
+			}
+			Command::Stroke {
+				path,
+				stroke,
+				brush,
+			} => {
+				choose_brush(brush);
+				ffi::draw_stroke(&encode_path(path), &encode_stroke(stroke), &stroke.dash);
+			}
 			Command::Shadow {
 				shape,
 				blur,
@@ -183,14 +199,126 @@ fn draw_fill(shape: &RoundedRect, brush: &Brush) {
 
 	match brush {
 		Brush::Solid(color) => ffi::draw_fill(&shape, pack(*color)),
-		Brush::Linear { from, to, stops } => {
-			let offsets: Vec<f32> = stops.iter().map(|stop| stop.0).collect();
-			let colors: Vec<u32> = stops.iter().map(|stop| pack(stop.1)).collect();
-			let line = [from.x, from.y, to.x, to.y];
-
-			ffi::draw_gradient(&shape, &line, &offsets, &colors);
+		Brush::Linear { .. } | Brush::Radial { .. } => {
+			choose_brush(brush);
+			ffi::draw_shape(&shape);
 		}
 	}
+}
+
+/// 続く図形の塗り方を選ぶ。
+fn choose_brush(brush: &Brush) {
+	let (is_radial, place, stops) = match brush {
+		Brush::Solid(color) => return ffi::draw_brush_color(pack(*color)),
+		Brush::Linear { from, to, stops } => (false, [from.x, from.y, to.x, to.y], stops),
+		Brush::Radial {
+			center,
+			radii,
+			stops,
+		} => (true, [center.x, center.y, radii.width, radii.height], stops),
+	};
+	let (offsets, colors): (Vec<f32>, Vec<u32>) = fade_stops(stops)
+		.into_iter()
+		.map(|(offset, color)| (offset, pack(color)))
+		.unzip();
+
+	ffi::draw_brush_gradient(is_radial, &place, &offsets, &colors);
+}
+
+/// 不透明度の違う2色の間に、CSSと同じ混ぜ方の色を加える。
+///
+/// Canvas 2Dはアルファを乗算せずに混ぜるので、そのままでは透明な側の色が混ざる。
+fn fade_stops(stops: &[(f32, Color)]) -> Vec<(f32, Color)> {
+	let mut result = Vec::with_capacity(stops.len());
+
+	for (index, &(offset, color)) in stops.iter().enumerate() {
+		result.push((offset, color));
+
+		let Some(&(next_offset, next)) = stops.get(index + 1) else {
+			continue;
+		};
+
+		if color.a == next.a || next_offset <= offset {
+			continue;
+		}
+
+		// 端の色も、相手の色をした透明にそろえるため、0と1の位置にも置く。
+		for step in 0..=FADE_STEPS {
+			let rate = f32::from(step) / f32::from(FADE_STEPS);
+
+			result.push((
+				offset + (next_offset - offset) * rate,
+				mix(color, next, rate),
+			));
+		}
+	}
+
+	result
+}
+
+/// アルファを乗算した値で2色を混ぜる。
+fn mix(from: Color, to: Color, rate: f32) -> Color {
+	let alpha = from.a + (to.a - from.a) * rate;
+	let part = |from_part: f32, to_part: f32| {
+		(from_part * from.a * (1.0 - rate) + to_part * to.a * rate) / alpha
+	};
+
+	// 完全に透明な端では、隣の色を保つ。
+	if alpha <= 0.0 {
+		let visible = if from.a > to.a { from } else { to };
+
+		return Color { a: 0.0, ..visible };
+	}
+
+	Color {
+		r: part(from.r, to.r),
+		g: part(from.g, to.g),
+		b: part(from.b, to.b),
+		a: alpha,
+	}
+}
+
+/// パスを、種類の番号と座標の並びにする。番号は `canvas-renderer.js` の `addPath` と一致させる。
+fn encode_path(path: &VectorPath) -> Vec<f32> {
+	let mut values = Vec::with_capacity(path.0.len() * 4);
+
+	for segment in &path.0 {
+		match *segment {
+			PathSegment::Move(to) => values.extend([0.0, to.x, to.y]),
+			PathSegment::Line(to) => values.extend([1.0, to.x, to.y]),
+			PathSegment::Quad(control, to) => {
+				values.extend([2.0, control.x, control.y, to.x, to.y]);
+			}
+			PathSegment::Cubic(first, second, to) => {
+				values.extend([3.0, first.x, first.y, second.x, second.y, to.x, to.y]);
+			}
+			PathSegment::Close => values.push(4.0),
+		}
+	}
+
+	values
+}
+
+/// 線の引き方を数値の並びにする。番号は `canvas-renderer.js` の配列の順。
+fn encode_stroke(stroke: &Stroke) -> [f32; 5] {
+	let cap = match stroke.cap {
+		LineCap::Butt => 0.0,
+		LineCap::Round => 1.0,
+		LineCap::Square => 2.0,
+	};
+	let join = match stroke.join {
+		LineJoin::Miter => 0.0,
+		LineJoin::Round => 1.0,
+		LineJoin::Bevel => 2.0,
+	};
+
+	[
+		stroke.width,
+		stroke.miter_limit,
+		stroke.dash_offset,
+		cap,
+		join,
+	]
 }
 
 /// 角丸の四角形を数値の並びにする。
