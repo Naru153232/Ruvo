@@ -6,6 +6,7 @@
 //!
 //! UIKit、Engine、JS はすべてメインスレッドで動く。例外は開発サーバーとの通信だけ。
 
+mod accessibility;
 mod app;
 mod controller;
 mod host;

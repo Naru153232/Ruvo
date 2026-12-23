@@ -106,7 +106,12 @@ define_class!(
 		fn tick(&self, link: &CADisplayLink) {
 			link.setPaused(true);
 			let layer = self.text_view().layer();
-			self.drive(|host| host.draw(&layer));
+			let mut nodes = None;
+			self.drive(|host| {
+				host.draw(&layer);
+				nodes = Some(host.engine.semantics());
+			});
+			if let Some(nodes)=nodes { self.text_view().sync_accessibility(nodes); }
 		}
 
 		/// キーボードが現れる、消える、大きさを変える。

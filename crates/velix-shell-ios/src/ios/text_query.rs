@@ -252,6 +252,8 @@ impl TextView {
 		let Some(message) = message else {
 			if let Some(label) = status.take() {
 				label.removeFromSuperview();
+				drop(status);
+				self.refresh_accessibility();
 			}
 			return;
 		};
@@ -270,6 +272,8 @@ impl TextView {
 			label
 		});
 		label.setText(Some(&NSString::from_str(message)));
+		drop(status);
+		self.refresh_accessibility();
 	}
 
 	/// 回転時にノッチやセンサーの下へ説明を移す。

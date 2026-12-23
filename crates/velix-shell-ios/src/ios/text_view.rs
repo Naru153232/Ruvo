@@ -33,6 +33,7 @@ use super::text_types::{TextPosition, TextRange};
 /// [`TextView`] が持つ状態。
 pub struct Ivars {
 	pub controller: Weak<RootController>,
+	pub accessibility: RefCell<super::accessibility::Accessibility>,
 	/// 編集中の欄。なければキーボードを出さない。
 	pub input: Cell<Option<TextInput>>,
 	/// 物理キーボードの Enter が押されているか。
@@ -389,6 +390,7 @@ impl TextView {
 			enter_down: Cell::new(false),
 			delegate: RefCell::default(),
 			status: RefCell::new(None),
+			accessibility: RefCell::default(),
 			tokenizer: OnceCell::new(),
 		});
 		// SAFETY: UIView の initWithFrame: の形と一致する。
