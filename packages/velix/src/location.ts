@@ -20,6 +20,7 @@ let checking: DeviceTask<LocationPermission> | undefined;
 function available(): boolean {
 	try {
 		const info = host()?.hostInfo;
+
 		return info?.name === "web" ? !!geolocation() : info?.location === true;
 	} catch {
 		return false;
@@ -29,14 +30,21 @@ function available(): boolean {
 /** 許可画面の応答待ちにも上限を設け、途中で例外が起きてもタイマーを残さない。 */
 function bounded<T>(limit: number, start: Start<T>): DeviceTask<T> {
 	return task<T>((finish, fail) => {
-		if (!available()) throw new DeviceError("unavailable");
+		if (!available()) {
+			throw new DeviceError("unavailable");
+		}
+
 		let stop: void | (() => void);
 		let done = false;
 		const timer = clock.setTimeout(() => {
-			if (done) return;
+			if (done) {
+				return;
+			}
+
 			fail(new DeviceError("timeout"));
 			cancel();
 		}, limit);
+
 		/** 実行中の待機を中止する。 */
 		function cancel(): void {
 			done = true;
@@ -46,18 +54,23 @@ function bounded<T>(limit: number, start: Start<T>): DeviceTask<T> {
 		/** 遅い応答は捨てて、現在の処理に対応する制限時間だけを解除する。 */
 		function settle<R>(complete: Finish<R>): Finish<R> {
 			return (value) => {
-				if (done) return;
+				if (done) {
+					return;
+				}
+
 				done = true;
 				clock.clearTimeout(timer);
 				complete(value);
 			};
 		}
 		const reject = settle(fail);
+
 		try {
 			stop = start(settle(finish), reject);
 		} catch (error) {
 			reject(deviceError(error));
 		}
+
 		return cancel;
 	});
 }
@@ -67,12 +80,19 @@ function native<T>(
 	method: "query" | "current", read: (value: unknown) => T, finish: Finish<T>, fail: Fail,
 ): () => void {
 	const engine = host();
-	if (!engine) throw new DeviceError("unavailable");
+
+	if (!engine) {
+		throw new DeviceError("unavailable");
+	}
+
 	return submit(engine, "location", [method], {
 		/** 照会は固定の文字列、座標は上限のある JSON として受け取る。 */
 		finish(value) {
 			try {
-				if (!value || value.length > 512) throw new DeviceError("io");
+				if (!value || value.length > 512) {
+					throw new DeviceError("io");
+				}
+
 				finish(read(method === "query" ? value : JSON.parse(value)));
 			} catch {
 				fail(new DeviceError("io"));
@@ -84,15 +104,24 @@ function native<T>(
 
 /** 許可照会と位置の取得を分け、照会の連打で未完了の要求を増やさない。 */
 function permission(): DeviceTask<LocationPermission> {
-	if (checking) return task(() => { throw new DeviceError("busy"); });
+	if (checking) {
+		return task(() => { throw new DeviceError("busy"); });
+	}
+
 	const request = bounded<LocationPermission>(5_000, (finish, fail) => {
-		if (host()?.hostInfo?.name === "web") return query(finish, fail);
+		if (host()?.hostInfo?.name === "web") {
+			return query(finish, fail);
+		}
+
 		return native("query", permissionState, finish, fail);
 	});
+
 	checking = request;
 	/** 既に別の照会がある場合は残す。 */
 	function done(): void {
-		if (checking === request) checking = undefined;
+		if (checking === request) {
+			checking = undefined;
+		}
 	}
 	void request.then(done, done);
 	return request;
@@ -100,18 +129,31 @@ function permission(): DeviceTask<LocationPermission> {
 
 /** 利用者が押した瞬間の操作を一度だけ使う。取得結果は SDK に保存しない。 */
 function current(): DeviceTask<Position> {
-	if (pending) return task(() => { throw new DeviceError("busy"); });
+	if (pending) {
+		return task(() => { throw new DeviceError("busy"); });
+	}
+
 	const gesture = runtime.gesture;
 	const request = bounded<Position>(30_000, (finish, fail) => {
-		if (runtime.background) throw new DeviceError("denied");
+		if (runtime.background) {
+			throw new DeviceError("denied");
+		}
+
 		takeGesture(gesture, "prompt");
-		if (host()?.hostInfo?.name === "web") return locate(finish, fail);
+
+		if (host()?.hostInfo?.name === "web") {
+			return locate(finish, fail);
+		}
+
 		return native("current", approximate, finish, fail);
 	});
+
 	pending = request;
 	/** 次の押下で新しい位置を求められるようにする。 */
 	function done(): void {
-		if (pending === request) pending = undefined;
+		if (pending === request) {
+			pending = undefined;
+		}
 	}
 	void request.then(done, done);
 	return request;

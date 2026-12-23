@@ -113,7 +113,9 @@ function installVelixRuntime(provideModules) {
 	function describe(error) {
 		const isError = error !== null && typeof error === "object" && "message" in error;
 		const message = isError ? `${error.name ?? "Error"}: ${error.message}` : String(error);
-		const frames = String((isError && error.stack) || "")
+		// 評価したコードの位置をスタックに出さないブラウザでは、ホストが補ったものを使う。
+		const stack = isError ? (global.__velixStack?.(error) ?? error.stack) : "";
+		const frames = String(stack || "")
 			.split("\n")
 			.map((line) => FRAME.exec(line))
 			.filter((match) => match && modules.has(match[1]))

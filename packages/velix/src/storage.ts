@@ -16,8 +16,12 @@ export type StringStorage = {
 
 /** ホストの保存領域に直接アクセスできるのは、Web 版か明示したテスト用ストアのみ。 */
 function local(mock?: DataStore): DataStore | undefined {
-	if (mock) return mock;
+	if (mock) {
+		return mock;
+	}
+
 	const engine = host();
+
 	return engine?.hostInfo?.name === "web" ? browserStore(engine.storageScope) : undefined;
 }
 
@@ -28,13 +32,20 @@ function create(mock?: DataStore): StringStorage {
 		return task<T>((finish, fail) => {
 			validate(op);
 			const store = local(mock);
+
 			if (store) {
 				finish(result(apply(store, op)));
 				return;
 			}
+
 			const engine = host();
-			if (!engine?.hostInfo?.storage) throw new DeviceError("unavailable");
+
+			if (!engine?.hostInfo?.storage) {
+				throw new DeviceError("unavailable");
+			}
+
 			const args = op.method === "set" ? [op.method, op.key, op.value] : [op.method, op.key];
+
 			return submit(engine, "storage", args, { finish: (value) => finish(result(value)), fail });
 		});
 	}
@@ -65,6 +76,7 @@ function create(mock?: DataStore): StringStorage {
 /** 端末やブラウザを使わずに試せる独立したメモリ内ストアを作る。 */
 export function createMemoryStorage(): StringStorage {
 	let data: string | null = null;
+
 	return create({
 		/** このインスタンス内の文字列だけを読む。 */
 		read: () => data,
