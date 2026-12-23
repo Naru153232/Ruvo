@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use velix_platform::{Color, Cursor, Insets, Point, TextAlign, TextStyle, Transform};
 
+use super::grid::{GridLine, GridStyle};
 use super::token::Vars;
 use super::value::Length;
 
@@ -29,6 +30,14 @@ pub struct LayoutStyle {
 	pub align_items: Align,
 	/// `None` は親の `align-items` に従う。
 	pub align_self: Option<Align>,
+	/// 列の中での横の揃え方。Gridの子にだけ効く。
+	pub justify_items: Align,
+	pub justify_self: Option<Align>,
+	/// `None` は、Gridの指定がどれも初期値。
+	pub grid: Option<Rc<GridStyle>>,
+	/// 置く範囲の、始まりと終わりの線。
+	pub grid_column: [GridLine; 2],
+	pub grid_row: [GridLine; 2],
 	pub order: i32,
 	pub grow: f32,
 	pub shrink: f32,
@@ -59,6 +68,7 @@ pub enum Display {
 	/// 子を上から順に並べる。余白は相殺しない。
 	Block,
 	Flex,
+	Grid,
 	None,
 }
 
@@ -251,10 +261,15 @@ impl Default for LayoutStyle {
 			display: Display::Block,
 			direction: Direction::Row,
 			wrap: Wrap::NoWrap,
-			justify_content: Justify::Start,
+			justify_content: Justify::Stretch,
 			align_content: Justify::Stretch,
 			align_items: Align::Stretch,
 			align_self: None,
+			justify_items: Align::Stretch,
+			justify_self: None,
+			grid: None,
+			grid_column: [GridLine::Auto; 2],
+			grid_row: [GridLine::Auto; 2],
 			order: 0,
 			grow: 0.0,
 			shrink: 1.0,

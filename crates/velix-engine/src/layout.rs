@@ -1,17 +1,19 @@
 //! 要素の大きさと位置を決める。
 //!
+//! `display` ごとの並べ方は `flex` と `grid`、並びから外れた要素は `absolute` が受け持つ。
 //! 幅は、必ず先に決めてから高さを計算する。幅が中身で決まる要素は、`intrinsic` で最小と最大の
 //! 幅を求める。結果は要素ごとに覚え、変わっていない部分木は計算し直さない。
 
 mod absolute;
 mod flex;
+mod grid;
 mod intrinsic;
 
 use std::rc::Rc;
 
 use velix_platform::{NodeId, Size, TextSystem, Viewport};
 
-use crate::css::style::{LayoutStyle, Style};
+use crate::css::style::{Display, LayoutStyle, Style};
 use crate::css::value::Length;
 use crate::text::build_items;
 use crate::tree::Tree;
@@ -198,6 +200,9 @@ impl Layouter<'_> {
 				};
 				let baseline = height - edges.side(2);
 				Output { height, baseline }
+			}
+			None if style.layout.display == Display::Grid => {
+				self.grid(id, &style.layout, constraint, &edges)
 			}
 			None => self.flex(id, &style.layout, constraint, &edges),
 		};
