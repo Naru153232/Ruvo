@@ -281,7 +281,7 @@ fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
 	let mut env = build.env.clone();
 	let config;
 
-	if build.optimize.is_some() {
+	if build.remaps_paths() {
 		// 生成コードの場所も残さない。ソースなどの指定が重なる場合は後者を優先する。
 		let mut remaps = vec![key::remap(Path::new(target_dir), "/velix-target")];
 

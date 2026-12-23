@@ -159,7 +159,9 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	if let Some(optimize) = build.optimize {
 		feed(build.cargo_features().as_bytes());
 		feed(optimize.name().as_bytes());
+	}
 
+	if build.remaps_paths() {
 		for flag in path_remaps(source) {
 			feed(flag.as_bytes());
 		}
