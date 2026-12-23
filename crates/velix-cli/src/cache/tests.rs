@@ -5,6 +5,7 @@ use super::*;
 /// 最小のソースツリー。
 fn source() -> tempfile::TempDir {
 	let dir = tempfile::tempdir().unwrap();
+
 	for (path, body) in [
 		("Cargo.toml", "[workspace]"),
 		("Cargo.lock", "lock"),
@@ -14,12 +15,14 @@ fn source() -> tempfile::TempDir {
 	] {
 		write(dir.path(), path, body);
 	}
+
 	dir
 }
 
 /// 親ディレクトリごとファイルを書く。
 fn write(root: &Path, path: &str, body: &str) {
 	let path = root.join(path);
+
 	fs::create_dir_all(path.parent().unwrap()).unwrap();
 	fs::write(path, body).unwrap();
 }
@@ -54,6 +57,7 @@ fn host_keys_follow_target_and_development_dependencies() {
 			optimize,
 			..build()
 		};
+
 		engine_key(dir.path(), &toolchain(), &target).unwrap()
 	};
 	let keys = || {
@@ -65,21 +69,25 @@ fn host_keys_follow_target_and_development_dependencies() {
 			key("headless", None),
 		]
 	};
+
 	for (name, expected) in [
 		("velix-render-apple", [true, true, false, false, false]),
 		(
 			"velix-notifications-apple",
 			[true, false, false, false, false],
 		),
+		("velix-location-apple", [true, false, false, false, false]),
 		("velix-js-jsc", [true, true, false, false, false]),
 		("velix-js-quickjs", [false, false, true, false, true]),
 		("velix-render-cpu", [true, true, true, false, true]),
 		("velix-dev-client", [true, false, true, false, true]),
 	] {
 		let before = keys();
+
 		write(dir.path(), &format!("crates/{name}/src/lib.rs"), "changed");
 		let after = keys();
 		let actual = std::array::from_fn(|i| before[i] != after[i]);
+
 		assert_eq!(expected, actual, "{name}");
 	}
 }
@@ -112,6 +120,7 @@ fn key_changes_only_with_engine_inputs() {
 		"crates/velix-shell-headless/src/main.rs",
 	] {
 		let before = key();
+
 		write(dir.path(), path, "changed");
 		assert_ne!(key(), before, "{path}");
 	}
@@ -126,8 +135,10 @@ fn key_changes_only_with_engine_inputs() {
 			optimize: Some(mode),
 			..build()
 		};
+
 		engine_key(dir.path(), &toolchain(), &package).unwrap()
 	});
+
 	assert!(keys.iter().all(|candidate| *candidate != key()));
 	assert_eq!(
 		keys.iter().collect::<std::collections::BTreeSet<_>>().len(),
@@ -138,6 +149,7 @@ fn key_changes_only_with_engine_inputs() {
 		env: vec![("SDK".into(), "18".into())],
 		..build()
 	};
+
 	assert_ne!(
 		engine_key(dir.path(), &toolchain(), &with_env).unwrap(),
 		key()
@@ -147,11 +159,13 @@ fn key_changes_only_with_engine_inputs() {
 		version: "rustc 2".into(),
 		target: "t".into(),
 	};
+
 	assert_ne!(engine_key(dir.path(), &other, &build()).unwrap(), key());
 	let macos = Build {
 		package: "velix-shell-macos",
 		..build()
 	};
+
 	assert_ne!(engine_key(dir.path(), &toolchain(), &macos).unwrap(), key());
 }
 
@@ -161,12 +175,14 @@ fn incomplete_cache_is_not_used() {
 	let home = tempfile::tempdir().unwrap();
 	let (h, b, t) = (home.path(), build(), toolchain());
 	let built = h.join("built");
+
 	fs::write(&built, "binary").unwrap();
 
 	assert!(store(h, &b, "k", &h.join("missing"), &t).is_err());
 	assert!(lookup(h, &b, "k").is_none());
 
 	let cached = store(h, &b, "k", &built, &t).unwrap();
+
 	assert_eq!(lookup(h, &b, "k"), Some(cached.clone()));
 
 	fs::write(&cached, "bin").unwrap(); // 途中で切れた実行ファイル
@@ -181,10 +197,12 @@ fn repair_preserves_unknown_files() {
 	let dir = tempfile::tempdir().unwrap();
 	let root = dir.path();
 	let built = root.join("app");
+
 	fs::write(&built, "app").unwrap();
 	let save = || store(root, &build(), "test", &built, &toolchain());
 	let cached = save().unwrap();
 	let note = cached.with_file_name("memo.txt");
+
 	fs::write(&note, "残す").unwrap();
 	fs::write(&cached, "bad").unwrap();
 	assert!(save().is_err());
@@ -197,8 +215,10 @@ fn repair_preserves_unknown_files() {
 fn directory_artifacts_are_cached() {
 	let home = tempfile::tempdir().unwrap();
 	let app = home.path().join("Velix.app");
+
 	write(&app, "Contents/MacOS/velix", "binary");
 	let cached = store(home.path(), &build(), "k", &app, &toolchain()).unwrap();
+
 	assert!(cached.join("Contents/MacOS/velix").is_file());
 	assert_eq!(lookup(home.path(), &build(), "k"), Some(cached));
 }
@@ -209,10 +229,13 @@ fn rejects_corruption_even_at_the_same_size() {
 	let home = tempfile::tempdir().unwrap();
 	let (h, b, t) = (home.path(), build(), toolchain());
 	let built = h.join("app");
+
 	write(h, "app/index.html", "first");
 	let cached = store(h, &b, "k", &built, &t).unwrap();
+
 	fs::write(cached.join("index.html"), "other").unwrap();
 	assert!(lookup(h, &b, "k").is_none());
+
 	for name in ["/app", "..", ".", "a/b", "x/../app", "app/"] {
 		assert_eq!(integrity::child(h, name), None);
 	}
@@ -224,6 +247,7 @@ fn rejects_corruption_even_at_the_same_size() {
 fn ignores_artifact_links() {
 	let home = tempfile::tempdir().unwrap();
 	let h = home.path();
+
 	write(h, "other", "data");
 	std::os::unix::fs::symlink(h.join("other"), h.join("link")).unwrap();
 	assert!(store(h, &build(), "k", &h.join("link"), &toolchain()).is_err());
@@ -234,25 +258,30 @@ fn ignores_artifact_links() {
 fn inventory_detects_damage_without_deleting() {
 	let dir = tempfile::tempdir().unwrap();
 	let path = dir.path().join("sample");
+
 	write(dir.path(), "sample", "ok");
 	let key = "ab".repeat(16);
 	let artifact = store(dir.path(), &build(), &key, &path, &toolchain()).unwrap();
+
 	assert!(list(dir.path(), None, true, false).is_ok());
 	fs::write(&artifact, "NG").unwrap();
 	assert!(list(dir.path(), None, true, false).is_err());
 	assert_eq!(fs::read_to_string(artifact).unwrap(), "NG");
 }
 
-/// 位置取得の明示的な指定は Android の配布ホストだけを切り替える。
+/// 位置取得の明示的な指定は、対応する Android と macOS の配布ホストだけを切り替える。
 #[test]
-fn location_changes_only_the_android_cache() {
+fn location_changes_only_the_supported_caches() {
 	let source = source();
+
 	for platform in ["android", "macos", "ios", "web", "headless"] {
+		let supported = matches!(platform, "android" | "macos");
 		let key = |location| {
 			let mut b = Build {
 				platform,
 				..build()
 			};
+
 			b.configure(
 				Optimization::Size,
 				velix_compiler::NativeFeatures {
@@ -262,11 +291,12 @@ fn location_changes_only_the_android_cache() {
 			);
 			assert_eq!(
 				b.cargo_features().contains("location"),
-				platform == "android" && location
+				supported && location
 			);
 			engine_key(source.path(), &toolchain(), &b).unwrap()
 		};
-		assert_eq!(key(true) != key(false), platform == "android");
+
+		assert_eq!(key(true) != key(false), supported);
 	}
 }
 
@@ -279,6 +309,7 @@ fn packaged_features_match_the_platform_and_cache() {
 			platform,
 			..build()
 		};
+
 		b.configure(
 			Optimization::Size,
 			velix_compiler::NativeFeatures {
@@ -295,6 +326,7 @@ fn packaged_features_match_the_platform_and_cache() {
 			platform,
 			..build()
 		};
+
 		build.configure(
 			Optimization::Size,
 			velix_compiler::NativeFeatures {
@@ -305,27 +337,38 @@ fn packaged_features_match_the_platform_and_cache() {
 		build
 	};
 	let android = camera("android");
+
 	assert_eq!(android.cargo_features(), "packaged,camera");
 	assert_ne!(key(&android), key(&target("android", false, false)));
-	for platform in ["macos", "ios", "web", "headless"] {
+	let ios = camera("ios");
+
+	assert_eq!(ios.cargo_features(), "packaged,camera");
+	assert_ne!(key(&ios), key(&target("ios", false, false)));
+
+	for platform in ["macos", "web", "headless"] {
 		assert_eq!(camera(platform).cargo_features(), "packaged");
 		assert_eq!(key(&camera(platform)), key(&target(platform, false, false)));
 	}
+
 	let ios = target("ios", true, true);
+
 	assert_eq!(ios.cargo_features(), "packaged,storage,haptics");
 	let both = key(&ios);
 	let storage = key(&target("ios", true, false));
 	let haptics = key(&target("ios", false, true));
 	let neither = key(&target("ios", false, false));
 	let mut files = target("ios", false, false);
+
 	files.features.files = true;
 	assert_eq!(files.cargo_features(), "packaged,files");
 	let file_key = key(&files);
 	let mut notices = target("ios", false, false);
+
 	notices.features.notifications = true;
 	assert_eq!(notices.cargo_features(), "packaged,notifications");
 	let notice_key = key(&notices);
 	let versions = [&both, &storage, &haptics, &neither, &file_key, &notice_key];
+
 	assert_eq!(
 		versions
 			.into_iter()
@@ -353,6 +396,7 @@ fn packaged_features_match_the_platform_and_cache() {
 	assert_ne!(key(&files), file_key);
 	assert_eq!(key(&target("ios", false, true)), haptics);
 	let app = source.path().join("demo");
+
 	fs::write(&app, "demo").unwrap();
 	store(source.path(), &ios, &both, &app, &toolchain()).unwrap();
 	assert!(lookup(source.path(), &ios, &both).is_some());

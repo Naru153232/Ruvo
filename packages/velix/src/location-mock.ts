@@ -14,14 +14,20 @@ export function createLocationMock(answer: Position | DeviceErrorCode): Location
 		/** 実際の設定に影響しない許可状態を返す。 */
 		permission(): DeviceTask<LocationPermission> {
 			return task((finish) => {
-				if (answer === "unavailable") throw new DeviceError("unavailable");
+				if (answer === "unavailable") {
+					throw new DeviceError("unavailable");
+				}
+
 				finish(answer === "denied" ? "denied" : "granted");
 			});
 		},
 		/** 実際と同じ検証、丸め、中止を適用する。 */
 		current(): DeviceTask<Position> {
 			return task((finish) => {
-				if (typeof answer === "string") throw new DeviceError(answer);
+				if (typeof answer === "string") {
+					throw new DeviceError(answer);
+				}
+
 				finish(approximate(answer));
 			});
 		},

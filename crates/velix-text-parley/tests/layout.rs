@@ -23,9 +23,11 @@ fn paragraph(text: &str) -> Paragraph {
 fn text_system() -> Option<ParleyText> {
 	let mut text = ParleyText::new();
 	let usable = text.layout(&paragraph("a"), None).size().width > 0.0;
+
 	if !usable {
 		eprintln!("フォントがないので確認していない");
 	}
+
 	usable.then_some(text)
 }
 
@@ -35,16 +37,21 @@ fn lines_break_at_the_width() {
 	let Some(mut text) = text_system() else {
 		return;
 	};
+
 	for words in ["hello world again", "日本語の文章を折り返す"] {
 		let natural = text.layout(&paragraph(words), None).size();
+
 		assert_eq!(natural.height, 20.0);
 		let same = text.layout(&paragraph(words), Some(natural.width)).size();
+
 		assert_eq!(same.height, 20.0);
 		let half = text
 			.layout(&paragraph(words), Some(natural.width / 2.0))
 			.size();
+
 		assert!(half.height >= 40.0 && half.width <= natural.width / 2.0 + 0.1);
 	}
+
 	assert_eq!(text.layout(&paragraph("a\nb"), None).size().height, 40.0);
 	assert_eq!(text.layout(&paragraph(""), None).size().height, 20.0);
 }
@@ -56,16 +63,21 @@ fn carets_and_points_agree() {
 		return;
 	};
 	let layout = text.layout(&paragraph("aあb"), None);
+
 	for offset in [0, 1, 4, 5] {
 		let caret = layout.caret(offset);
+
 		assert_eq!(caret.height, 20.0);
 		let point = Point {
 			x: caret.x + 0.1,
 			y: 5.0,
 		};
+
 		assert_eq!(layout.offset_at(point), offset);
 	}
+
 	let selection = layout.selection(1..4);
+
 	assert_eq!(selection.len(), 1);
 	assert!((selection[0].width - (layout.caret(4).x - layout.caret(1).x)).abs() < 0.1);
 }
@@ -73,6 +85,7 @@ fn carets_and_points_agree() {
 /// 先頭の字形の位置。描画も入力位置の計算も同じ行揃えを使うことを調べる。
 fn first_glyph(layout: &dyn TextLayout) -> f32 {
 	let mut commands = Vec::new();
+
 	layout.draw(Point { x: 0.0, y: 0.0 }, &mut commands);
 	commands
 		.iter()
@@ -92,9 +105,11 @@ fn aligns_glyphs_and_carets() {
 	let mut line = paragraph("aあ");
 	let start = text.layout(&line, None);
 	let width = start.size().width;
+
 	for (align, shift) in [(TextAlign::Center, 40.0), (TextAlign::End, 80.0)] {
 		line.align = align;
 		let placed = text.layout(&line, Some(width + 80.0));
+
 		assert!((first_glyph(&*placed) - first_glyph(&*start) - shift).abs() < 0.1);
 		assert!((placed.caret(0).x - shift).abs() < 0.1);
 		assert!((placed.selection(0..1)[0].x - shift).abs() < 0.1);
@@ -108,6 +123,7 @@ fn aligns_glyphs_and_carets() {
 		);
 		assert!((placed.size().width - width).abs() < 0.1);
 		let natural = text.layout(&line, None);
+
 		assert!((first_glyph(&*natural) - first_glyph(&*start)).abs() < 0.1);
 	}
 }
@@ -121,8 +137,10 @@ fn justifies_wrapped_lines() {
 	let mut line = paragraph("ab ab ab ab");
 	let width = text.layout(&paragraph("ab ab"), None).size().width + 5.0;
 	let normal = text.layout(&line, Some(width));
+
 	line.align = TextAlign::Justify;
 	let placed = text.layout(&line, Some(width));
+
 	assert!(placed.caret(3).x > normal.caret(3).x + 4.0);
 	assert!((placed.caret(9).x - normal.caret(9).x).abs() < 0.1);
 }
@@ -134,9 +152,11 @@ fn overflowing_text_is_truncated() {
 		return;
 	};
 	let mut long = paragraph("a long line of text");
+
 	(long.wrap, long.ellipsis) = (false, true);
 	let natural = text.layout(&long, None).size().width;
 	let short = text.layout(&long, Some(natural / 2.0)).size();
+
 	assert!(short.width <= natural / 2.0 + 0.1 && short.width > natural / 4.0);
 	assert_eq!(text.layout(&long, Some(natural)).size().width, natural);
 }
@@ -145,4 +165,52 @@ fn overflowing_text_is_truncated() {
 #[test]
 fn invalid_fonts_are_rejected() {
 	assert!(ParleyText::new().register_font(vec![1, 2, 3]).is_err());
+}
+
+/// 折り返した行の末尾と次の行の先頭を区別し、改行の前後と最後の空の行も指せることを確認する。
+#[test]
+fn positions_know_their_line() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+	let width = text.layout(&paragraph("日本語"), None).size().width;
+	let layout = text.layout(&paragraph("日本語日本語\nab\n"), Some(width + 1.0));
+
+	assert_eq!(layout.size().height, 80.0);
+
+	let at = |x, row: f32| {
+		layout.position_at(Point {
+			x,
+			y: row * 20.0 + 10.0,
+		})
+	};
+	let end = at(1000.0, 0.0);
+
+	assert_eq!((end.offset, end.line_end), (9, true));
+	assert_eq!(layout.caret_at(end).y, 0.0);
+	assert!(layout.caret_at(end).x > width - 1.0);
+
+	let start = at(-1000.0, 1.0);
+
+	assert_eq!((start.offset, start.line_end), (9, false));
+	assert_eq!(
+		(layout.caret_at(start).x, layout.caret_at(start).y),
+		(0.0, 20.0)
+	);
+
+	for (x, row, offset) in [
+		(1000.0, 1.0, 18),
+		(-1000.0, 2.0, 19),
+		(1000.0, 2.0, 21),
+		(1000.0, 3.0, 22),
+		(-1000.0, 3.0, 22),
+	] {
+		let position = at(x, row);
+
+		assert_eq!(position.offset, offset, "{x} {row}");
+		assert_eq!(layout.caret_at(position).y, row * 20.0, "{x} {row}");
+	}
+
+	// 改行だけの行も、選択の範囲として見える。
+	assert_eq!(layout.selection(0..22).len(), 3);
 }

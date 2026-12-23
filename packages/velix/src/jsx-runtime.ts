@@ -20,11 +20,36 @@ export function jsx(type: VNode["type"], props: Record<string, any>, key?: Key):
 
 export const jsxs: typeof jsx = jsx;
 
+/**
+ * `<Text {...props} key="a">` のように、属性の展開より後に key を書いた JSX が呼ぶ。
+ * key は属性の中に、子は 3 番目以降の引数に入って届く。
+ */
+export function createElement(
+	type: VNode["type"],
+	props: Record<string, any> | null,
+	...children: Child[]
+): VNode {
+	const { key, ...rest } = props ?? {};
+
+	if (children.length === 1) {
+		rest.children = children[0];
+	} else if (children.length > 1) {
+		rest.children = children;
+	}
+
+	return { type, props: rest, key: key ?? null };
+}
+
 export type PointerEvent = {
 	type: string;
 	pointerId: number;
 	x: number;
 	y: number;
+	/** 通知先の左上からの位置と、通知先の大きさ。 */
+	offsetX: number;
+	offsetY: number;
+	width: number;
+	height: number;
 	pointerType: "mouse" | "touch" | "pen";
 	button: number;
 	stopPropagation(): void;
@@ -67,6 +92,21 @@ export type InputEvent = {
 
 export type Style = string | Record<string, string | number | null | undefined>;
 
+export type Role =
+	| "button"
+	| "link"
+	| "checkbox"
+	| "radio"
+	| "switch"
+	| "tab"
+	| "slider"
+	| "heading"
+	| "img"
+	| "progressbar"
+	| "alert"
+	| "status"
+	| "none";
+
 type BaseProps = {
 	key?: Key;
 	class?: string;
@@ -75,6 +115,32 @@ type BaseProps = {
 	"aria-label"?: string;
 	/** 装飾目的の部分を読み上げ対象から外す。 */
 	"aria-hidden"?: boolean;
+	/** 支援技術へ伝える役割と状態。 */
+	role?: Role;
+	"aria-checked"?: boolean | "mixed";
+	"aria-pressed"?: boolean;
+	"aria-selected"?: boolean;
+	"aria-expanded"?: boolean;
+	"aria-disabled"?: boolean;
+	"aria-level"?: number;
+	"aria-valuemin"?: number;
+	"aria-valuemax"?: number;
+	"aria-valuenow"?: number;
+	"aria-valuetext"?: string;
+	"aria-description"?: string;
+	"aria-live"?: "off" | "polite" | "assertive";
+	/** 操作を止める。子の要素も操作できなくなる。 */
+	disabled?: boolean;
+	/**
+	 * 簡略化した指定。優先順位は CSS ファイル(`!important` を除く) < 簡略化した指定 < `style`。
+	 * 数値の長さは px。
+	 */
+	center?: boolean;
+	gap?: number | string;
+	padding?: number | string;
+	/** 文字の大きさ。子の文字にも継承する。 */
+	size?: number | string;
+	weight?: "normal" | "medium" | "semibold" | "bold" | number;
 	style?: Style;
 	children?: Child;
 	/** クリックまたはタップ。 */
@@ -95,12 +161,19 @@ type BaseProps = {
 export type ElementProps = {
 	view: BaseProps;
 	text: BaseProps;
-	button: BaseProps & { disabled?: boolean };
+	button: BaseProps;
 	input: BaseProps & {
 		type?: "text" | "password" | "number" | "email" | "url" | "tel" | "search";
 		value?: string;
 		placeholder?: string;
-		disabled?: boolean;
+		onInput?: (event: InputEvent) => void;
+	};
+	textarea: BaseProps & {
+		value?: string;
+		placeholder?: string;
+		/** 初めの高さの行数。省略すると 2。 */
+		rows?: number;
+		/** 改行は `\n`。 */
 		onInput?: (event: InputEvent) => void;
 	};
 	image: BaseProps & { src: string; alt?: string };

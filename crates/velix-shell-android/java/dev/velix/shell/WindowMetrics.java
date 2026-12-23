@@ -4,7 +4,7 @@
  * 主な機能
  * - 大きさと倍率
  * - システムバー、切り欠き、キーボードに隠れる幅
- * - 配色と、動きを減らす設定
+ * - 配色、文字サイズと、動きを減らす設定、高コントラスト文字の設定
  */
 package dev.velix.shell;
 
@@ -15,6 +15,7 @@ import android.provider.Settings;
 import android.view.DisplayCutout;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.accessibility.AccessibilityManager;
 
 /** ある時点のウィンドウの状態。 */
 final class WindowMetrics {
@@ -28,20 +29,26 @@ final class WindowMetrics {
 	WindowMetrics(View view, WindowInsets insets) {
 		Configuration configuration = view.getResources().getConfiguration();
 		int night = configuration.uiMode & Configuration.UI_MODE_NIGHT_MASK;
+
 		dark = night == Configuration.UI_MODE_NIGHT_YES;
 		float animation =
 				Settings.Global.getFloat(
 						view.getContext().getContentResolver(),
 						Settings.Global.ANIMATOR_DURATION_SCALE,
 						1);
+
 		reducedMotion = animation == 0;
-		values = new float[8];
+		values = new float[10];
 		values[0] = view.getWidth();
 		values[1] = view.getHeight();
 		values[2] = view.getResources().getDisplayMetrics().density;
+		values[8] = configuration.fontScale;
+		values[9] = isHighContrast(view) ? 1 : 0;
+
 		if (insets == null) {
 			return;
 		}
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			readInsets(insets);
 		} else {
@@ -49,10 +56,36 @@ final class WindowMetrics {
 		}
 	}
 
+	/**
+	 * 高コントラスト文字の設定を返す。公開 API のない Android 15 以前では false。
+	 *
+	 * API 35 の SDK でもビルドできるように、名前で呼び出す。
+	 */
+	private static boolean isHighContrast(View view) {
+		AccessibilityManager manager =
+				view.getContext().getSystemService(AccessibilityManager.class);
+
+		if (manager == null || Build.VERSION.SDK_INT < 36) {
+			return false;
+		}
+
+		try {
+			Object enabled =
+					AccessibilityManager.class
+							.getMethod("isHighContrastTextEnabled")
+							.invoke(manager);
+
+			return Boolean.TRUE.equals(enabled);
+		} catch (ReflectiveOperationException missing) {
+			return false;
+		}
+	}
+
 	/** Android 11 以降の、種類ごとに分かれた値を読む。 */
 	private void readInsets(WindowInsets insets) {
 		int types = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
 		Insets bars = insets.getInsets(types);
+
 		setBars(bars.left, bars.top, bars.right, bars.bottom);
 		values[7] = insets.getInsets(WindowInsets.Type.ime()).bottom;
 	}
@@ -65,9 +98,12 @@ final class WindowMetrics {
 		int right = insets.getStableInsetRight();
 		int bottom = insets.getStableInsetBottom();
 		int hidden = insets.getSystemWindowInsetBottom();
+
 		values[7] = hidden > bottom ? hidden : 0;
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			DisplayCutout cutout = insets.getDisplayCutout();
+
 			if (cutout != null) {
 				left = Math.max(left, cutout.getSafeInsetLeft());
 				top = Math.max(top, cutout.getSafeInsetTop());
@@ -75,6 +111,7 @@ final class WindowMetrics {
 				bottom = Math.max(bottom, cutout.getSafeInsetBottom());
 			}
 		}
+
 		setBars(left, top, right, bottom);
 	}
 

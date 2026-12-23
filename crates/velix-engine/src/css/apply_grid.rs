@@ -143,6 +143,12 @@ fn template(value: &[Tok], cx: &Context<'_>) -> Option<TrackList> {
 	}
 
 	list.tracks.truncate(MAX_TRACKS);
+
+	if let Some(repeat) = &mut list.repeat {
+		// 切り詰めた一覧の外に挿入しないようにする。
+		repeat.at = repeat.at.min(list.tracks.len());
+	}
+
 	// 繰り返す回数を決められるように、中身で決まる大きさとは組み合わせられない。
 	let fixed = |tracks: &[TrackSize]| tracks.iter().all(TrackSize::is_fixed);
 	let valid =

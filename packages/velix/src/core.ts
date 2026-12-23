@@ -2,7 +2,7 @@
 import type { Component, ElementProps } from "velix/jsx-runtime";
 
 export { __velixStart, getViewport, onAppEvent, render, useViewport } from "velix/app";
-export { Fragment } from "velix/jsx-runtime";
+export { createElement, Fragment } from "velix/jsx-runtime";
 export type {
 	Child,
 	ClickEvent,
@@ -12,6 +12,7 @@ export type {
 	Key,
 	KeyEvent,
 	PointerEvent,
+	Role,
 	ScrollEvent,
 	Style,
 	VNode,
@@ -27,4 +28,5 @@ export const View = "view" as unknown as Component<ElementProps["view"]>;
 export const Text = "text" as unknown as Component<ElementProps["text"]>;
 export const Button = "button" as unknown as Component<ElementProps["button"]>;
 export const Input = "input" as unknown as Component<ElementProps["input"]>;
+export const TextArea = "textarea" as unknown as Component<ElementProps["textarea"]>;
 export const Image = "image" as unknown as Component<ElementProps["image"]>;

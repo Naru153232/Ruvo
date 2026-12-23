@@ -3,6 +3,7 @@
  *
  * 主な機能
  * - 接続と、間隔を広げながらの再接続
+ * - 接続のたびの接続先の確認。開発サーバーを起動し直すと、番号が変わるため
  * - タブの復帰時の即時再接続
  * - 接続状態の通知
  */
@@ -22,30 +23,54 @@ export class Connection {
 	/**
 	 * 接続を準備する。`connect` を呼ぶまで通信しない。
 	 *
-	 * @param {string} url 接続先
+	 * @param {() => Promise<string | null>} findUrl 今の接続先を調べる。なければ null
 	 * @param {ConnectionHandlers} handlers 通知先
 	 */
-	constructor(url, handlers) {
-		this.url = url;
+	constructor(findUrl, handlers) {
+		this.findUrl = findUrl;
 		this.handlers = handlers;
 		/** @type {WebSocket | null} */
 		this.socket = null;
+		this.isPreparing = false;
 		this.failures = 0;
 		this.timer = 0;
 	}
 
 	/** まだつながっていなければ接続する。待機中の再接続は取り消してすぐに試す。 */
-	connect() {
+	async connect() {
 		clearTimeout(this.timer);
-		if (this.socket) {
+
+		if (this.socket || this.isPreparing) {
 			return;
 		}
-		const socket = new WebSocket(this.url);
+
+		this.isPreparing = true;
+		// サーバーが止まっている間は調べることもできない。切断と同じように待って試し直す。
+		const url = await this.findUrl().catch(() => null);
+
+		this.isPreparing = false;
+
+		if (url) {
+			this.open(url);
+		} else {
+			this.handleClose();
+		}
+	}
+
+	/**
+	 * 接続先につなぎ、届いた内容を通知する。
+	 *
+	 * @param {string} url 接続先
+	 */
+	open(url) {
+		const socket = new WebSocket(url);
+
 		this.socket = socket;
 		socket.onopen = () => this.handlers.onOpen();
 		// メッセージが届くまでは成功とみなさない。トークン違いは接続直後に切られるため。
 		socket.onmessage = (event) => {
 			this.failures = 0;
+
 			if (typeof event.data === "string") {
 				this.handlers.onMessage(event.data);
 			}
@@ -59,6 +84,7 @@ export class Connection {
 		this.failures += 1;
 		this.handlers.onClose(this.failures);
 		const delay = Math.min(FIRST_DELAY_MS * 2 ** (this.failures - 1), MAX_DELAY_MS);
+
 		this.timer = setTimeout(() => this.connect(), delay);
 	}
 

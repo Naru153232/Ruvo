@@ -1,5 +1,5 @@
 /**
- * IME を含む文字入力を、見えない input 要素を通して受け取る。
+ * IME を含む文字入力を、見えない input か textarea を通して受け取る。
  *
  * canvas は IME の入力先になれない。Engine の input がフォーカスされている間だけ要素を
  * 同じ位置に重ね、値と選択範囲を双方向にそろえる。
@@ -8,6 +8,7 @@
  * - 変換中の文字列、確定、選択範囲の通知
  * - 変換候補とソフトウェアキーボードを出す位置の調整
  * - アプリ側での値の変更の反映
+ * - メニューなどから元に戻す操作の通知
  */
 
 /**
@@ -18,6 +19,13 @@
  * @property {boolean} isBackward キャレットが選択の始まりにあるか
  * @property {number} compositionStart 変換中の範囲の始まり。変換中でなければ -1
  * @property {number} compositionEnd 変換中の範囲の終わり。変換中でなければ -1
+ */
+
+/**
+ * @typedef {object} TextInputHandlers
+ * @property {(edit: TextEdit) => void} onEdit 値か選択範囲が変わったとき
+ * @property {(isRedo: boolean) => void} onRestore 元に戻す操作か、やり直す操作をしたとき
+ * @property {() => void} onBlur 欄がフォーカスを失ったとき
  */
 
 /** Engine の TextInputKind の順に並べた inputmode。 */
@@ -39,6 +47,7 @@ export function compositionRange(start, text, value, caret) {
 	const from = value.startsWith(text, start)
 		? start
 		: value.lastIndexOf(text, Math.max(caret - text.length, 0));
+
 	return from < 0 ? [-1, -1] : [from, from + text.length];
 }
 
@@ -54,9 +63,19 @@ function describeState(value, start, end) {
 	return `${start},${end},${value}`;
 }
 
-/** キーボードと読み上げで共用する欄を作る。操作と移動順は共通 Engine が扱う。 */
-export function createEditor() {
-	const element = document.createElement("input");
+/**
+ * キーボードと読み上げで共用する欄を作る。操作と移動順は共通 Engine が扱う。
+ *
+ * textarea も、ここで使う範囲では input と同じに扱える。違うのは種類を変えられないことだけ。
+ *
+ * @param {boolean} [isMultiline] 改行を入れられる欄か
+ * @returns {HTMLInputElement} 作った欄
+ */
+export function createEditor(isMultiline = false) {
+	const element = /** @type {HTMLInputElement} */ (
+		document.createElement(isMultiline ? "textarea" : "input")
+	);
+
 	element.autocomplete = "off";
 	element.spellcheck = false;
 	element.setAttribute("autocapitalize", "off");
@@ -71,25 +90,50 @@ export class TextInput {
 	 * 要素を作り、監視を始める。
 	 *
 	 * @param {HTMLCanvasElement} canvas 編集していないときにフォーカスを戻す描画面
-	 * @param {{ onEdit: (edit: TextEdit) => void, onBlur: () => void }} handlers 通知先
+	 * @param {TextInputHandlers} handlers 通知先
 	 */
 	constructor(canvas, handlers) {
 		this.canvas = canvas;
 		this.handlers = handlers;
 		this.isEditing = false;
+		this.isMultiline = false;
 		this.isComposing = false;
 		this.compositionStart = 0;
 		this.compositionText = "";
 		/** Engine と最後に一致した値と選択範囲。どちらが先に変えたかを見分ける。 */
 		this.synced = "";
 		// aria-hidden の領域など、公開する要素がない場合だけ専用の入力先を使う。
-		this.fallback = createEditor();
-		this.fallback.hidden = true;
-		this.fallback.setAttribute("aria-hidden", "true");
-		document.body.append(this.fallback);
+		this.fallback = this.createFallback(false);
+		/** @type {HTMLInputElement | null} 複数行の欄に使うもの。必要になるまで作らない。 */
+		this.multilineFallback = null;
 		this.element = this.fallback;
 		/** @type {AbortController | undefined} */
 		this.events = undefined;
+	}
+
+	/**
+	 * 読み上げに使わない、専用の入力先を作る。
+	 *
+	 * @param {boolean} isMultiline 改行を入れられる欄か
+	 * @returns {HTMLInputElement} 隠した欄
+	 */
+	createFallback(isMultiline) {
+		const element = createEditor(isMultiline);
+
+		element.hidden = true;
+		element.setAttribute("aria-hidden", "true");
+		document.body.append(element);
+		return element;
+	}
+
+	/**
+	 * 専用の入力先かを返す。
+	 *
+	 * @param {HTMLInputElement} element 調べる欄
+	 * @returns {boolean} 読み上げと共用しない欄なら true
+	 */
+	isFallback(element) {
+		return element === this.fallback || element === this.multilineFallback;
 	}
 
 	/** この欄を編集中に限って IME、入力、選択範囲の変化を監視する。 */
@@ -97,6 +141,7 @@ export class TextInput {
 		this.events = new AbortController();
 		const { signal } = this.events;
 		const { element } = this;
+
 		element.addEventListener("compositionstart", () => {
 			this.isComposing = true;
 			this.compositionStart = element.selectionStart ?? 0;
@@ -110,11 +155,20 @@ export class TextInput {
 			// Safari は input の後に compositionend を出すので、確定をここでも伝える。
 			this.notify();
 		}, { signal });
+		element.addEventListener("beforeinput", (event) => {
+			// 履歴は Engine が持つ。ブラウザの履歴で戻すと、値が食い違う。
+			if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
+				event.preventDefault();
+				this.handlers.onRestore(event.inputType === "historyRedo");
+			}
+		}, { signal });
 		element.addEventListener("input", () => this.notify(), { signal });
 		element.addEventListener("blur", () => this.handleBlur(), { signal });
 		// 矢印キーやショートカットによる選択の変化は input を伴わない。
 		document.addEventListener("selectionchange", () => {
-			if (!this.isComposing && document.activeElement === element) this.notify();
+			if (!this.isComposing && document.activeElement === element) {
+				this.notify();
+			}
 		}, { signal });
 	}
 
@@ -123,6 +177,7 @@ export class TextInput {
 		if (!this.isEditing) {
 			return;
 		}
+
 		const { value } = this.element;
 		const selectionStart = this.element.selectionStart ?? value.length;
 		const selectionEnd = this.element.selectionEnd ?? value.length;
@@ -130,6 +185,7 @@ export class TextInput {
 		const [compositionStart, compositionEnd] = this.isComposing
 			? compositionRange(this.compositionStart, this.compositionText, value, selectionEnd)
 			: [-1, -1];
+
 		this.synced = describeState(value, selectionStart, selectionEnd);
 		this.handlers.onEdit({
 			value,
@@ -160,28 +216,44 @@ export class TextInput {
 	 * そのため、ポインター入力を Engine に渡した呼び出しの中で同期に呼ばれる必要がある。
 	 *
 	 * @param {string} value 値
-	 * @param {number[]} numbers 選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか
+	 * @param {number[]} numbers 選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか、複数行か
 	 * @param {HTMLInputElement | null} field 同じ要素番号で公開している編集欄
 	 */
 	start(value, numbers, field) {
-		const [selectionStart, selectionEnd, x, y, width, height, kind, isSecure] = numbers;
-		const next = field ?? this.fallback;
+		const [selectionStart, selectionEnd, x, y, width, height, kind, isSecure, isMultiline] = numbers;
+
+		if (isMultiline && !field) {
+			this.multilineFallback ??= this.createFallback(true);
+		}
+
+		const next = field ?? (isMultiline ? this.multilineFallback : null) ?? this.fallback;
+
 		if (!this.isEditing || this.element !== next) {
 			this.release();
 			this.element = next;
 			this.isEditing = true;
+			this.isMultiline = Boolean(isMultiline);
 			next.id = "velix-text-input";
 			next.hidden = false;
 			this.listen();
 		}
-		if (next === this.fallback) this.place(x, y, width, height);
+
+		if (this.isFallback(next)) {
+			this.place(x, y, width, height);
+		}
+
 		// 変換中に値や種類を書き換えると、IME の変換が打ち切られる。
 		if (this.isComposing) {
 			return;
 		}
-		this.element.type = isSecure ? "password" : "text";
+
+		if (!this.isMultiline) {
+			this.element.type = isSecure ? "password" : "text";
+		}
+
 		this.element.inputMode = INPUT_MODES[kind] ?? "text";
 		this.applyValue(value, selectionStart, selectionEnd);
+
 		if (document.activeElement !== this.element) {
 			this.element.focus({ preventScroll: true });
 		}
@@ -189,25 +261,41 @@ export class TextInput {
 
 	/** 古い欄の入力や変換確定が次の欄へ届く前に、購読と非公開の値を片付ける。 */
 	release() {
-		if (!this.isEditing) return;
+		if (!this.isEditing) {
+			return;
+		}
+
 		this.events?.abort();
 		this.events = undefined;
 		this.isEditing = false;
+		this.isMultiline = false;
 		this.isComposing = false;
 		this.compositionText = "";
 		this.synced = "";
 		const field = this.element;
+
 		field.removeAttribute("id");
-		if (field === this.fallback || field.type === "password") field.value = "";
-		if (field === this.fallback) field.hidden = true;
+
+		if (this.isFallback(field) || field.type === "password") {
+			field.value = "";
+		}
+
+		if (this.isFallback(field)) {
+			field.hidden = true;
+		}
+
 		this.element = this.fallback;
 	}
 
 	/** 編集中の欄にフォーカスが残っている場合だけ描画面に戻す。 */
 	stop() {
 		const active = this.isEditing && document.activeElement === this.element;
+
 		this.release();
-		if (active) this.canvas.focus({ preventScroll: true });
+
+		if (active) {
+			this.canvas.focus({ preventScroll: true });
+		}
 	}
 
 	/**
@@ -223,13 +311,17 @@ export class TextInput {
 	applyValue(value, start, end) {
 		const { element } = this;
 		const state = describeState(value, start, end);
+
 		if (state === this.synced) {
 			return;
 		}
+
 		this.synced = state;
+
 		if (element.value !== value) {
 			element.value = value;
 		}
+
 		if (element.selectionStart !== start || element.selectionEnd !== end) {
 			element.setSelectionRange(start, end);
 		}
@@ -245,6 +337,7 @@ export class TextInput {
 	 */
 	place(x, y, width, height) {
 		const { style } = this.element;
+
 		style.left = `${x}px`;
 		style.top = `${y}px`;
 		style.width = `${Math.max(width, 1)}px`;

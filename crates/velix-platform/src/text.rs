@@ -36,8 +36,48 @@ pub trait TextLayout {
 	/// 点に最も近い文字の境界を返す。
 	fn offset_at(&self, point: Point) -> usize;
 
+	/// 折り返した位置では、指定した側の行にあるキャレットの矩形を返す。
+	fn caret_at(&self, position: TextPosition) -> Rect {
+		self.caret(position.offset)
+	}
+
+	/// 点に最も近い文字の境界を、どちらの行かも含めて返す。
+	fn position_at(&self, point: Point) -> TextPosition {
+		TextPosition {
+			offset: self.offset_at(point),
+			line_end: false,
+		}
+	}
+
+	/// `from` から動かした先を返す。書く向きの混ざった行を扱えない実装では `None`。
+	fn step(&self, _from: TextPosition, _step: TextStep) -> Option<TextPosition> {
+		None
+	}
+
 	/// 範囲を覆う矩形を行ごとに返す。
 	fn selection(&self, range: Range<usize>) -> Vec<Rect>;
+}
+
+/// 文字の境界の位置。折り返した所では、同じ境界が前の行の末尾と次の行の先頭の両方にある。
+/// 書く向きが変わる所でも、同じ境界が離れた2か所に見える。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TextPosition {
+	pub offset: usize,
+	/// 前の行の末尾、または前の文字の側を指すか。1か所にしか見えない境界では、どちらでも同じ。
+	pub line_end: bool,
+}
+
+/// 配置の結果を使う、キャレットの動かし方。左右は見た目の向き。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextStep {
+	Left,
+	Right,
+	WordLeft,
+	WordRight,
+	/// 行を読み始める側の端。右から左へ書く行では右端になる。
+	LineStart,
+	/// 行を読み終える側の端。
+	LineEnd,
 }
 
 /// まとめて改行する文字列。空白の扱いはEngineが済ませている。

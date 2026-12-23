@@ -27,6 +27,7 @@ impl RootController {
 			let Some(host) = host.as_mut() else {
 				return;
 			};
+
 			action(host);
 			host.deliver_images();
 			let active = self.ivars().lifecycle.get() == Lifecycle::Active;
@@ -35,10 +36,48 @@ impl RootController {
 			} else {
 				None
 			};
+
 			(host.take_requests(active), back)
 		};
+
 		// ここからは UIKit が Engine を読み返してもよい。
 		self.sync_back(back);
+
+		if let Some(time) = requests.wake {
+			self.schedule_wake(time);
+		}
+
+		if let Some(input) = requests.text_input {
+			self.text_view().set_input(input);
+
+			if input.is_none() {
+				// 物理キーボードの入力を受け続ける。
+				self.becomeFirstResponder();
+			}
+		}
+
+		if requests.text_changed {
+			self.text_view().notify_changed();
+		}
+
+		#[cfg(feature = "haptics")]
+		if let Some(impact) = requests.impact {
+			self.play_impact(impact);
+		}
+
+		if let Some(result) = requests.update {
+			self.text_view()
+				.set_status(result.as_ref().err().map(String::as_str));
+		}
+
+		if requests.frame {
+			self.request_frame();
+		}
+
+		self.decode_images(requests.encoded);
+
+		// OS の機能はその場で返答し、この関数を入れ子で呼ぶことがある。先に反映すると、
+		// 返答の後に出た新しい予約や入力先を、ここにある古い依頼で上書きしてしまう。
 		#[cfg(feature = "notifications")]
 		if let Some(request) = requests.notification {
 			velix_notifications_apple::start(
@@ -48,29 +87,16 @@ impl RootController {
 				Self::notification_result,
 			);
 		}
-		if let Some(time) = requests.wake {
-			self.schedule_wake(time);
-		}
-		if let Some(input) = requests.text_input {
-			self.text_view().set_input(input);
-			if input.is_none() {
-				// 物理キーボードの入力を受け続ける。
-				self.becomeFirstResponder();
+
+		#[cfg(feature = "camera")]
+		{
+			if let Some(token) = requests.capture_cancelled {
+				self.cancel_camera(token);
 			}
-		}
-		if requests.text_changed {
-			self.text_view().notify_changed();
-		}
-		#[cfg(feature = "haptics")]
-		if let Some(impact) = requests.impact {
-			self.play_impact(impact);
-		}
-		if let Some(result) = requests.update {
-			self.text_view()
-				.set_status(result.as_ref().err().map(String::as_str));
-		}
-		if requests.frame {
-			self.request_frame();
+
+			if let Some(token) = requests.capture {
+				self.open_camera(token);
+			}
 		}
 	}
 
@@ -103,6 +129,7 @@ impl RootController {
 				style,
 			)
 		};
+
 		generator.impactOccurred();
 	}
 
@@ -118,6 +145,7 @@ impl RootController {
 		if self.ivars().lifecycle.get() == Lifecycle::Background {
 			return;
 		}
+
 		if let Some(link) = &*self.ivars().display_link.borrow() {
 			link.setPaused(false);
 		}
@@ -126,16 +154,20 @@ impl RootController {
 	/// 指定した時刻に Engine を起こす。前の予約は取り消す。
 	fn schedule_wake(&self, time: Option<Time>) {
 		let previous = self.ivars().wake.borrow_mut().take();
+
 		if let Some(timer) = previous {
 			timer.invalidate();
 		}
+
 		let Some(time) = time else {
 			return;
 		};
 		let mut now = time;
+
 		if let Some(host) = self.ivars().host.borrow_mut().as_mut() {
 			now = host.engine.platform_mut().now();
 		}
+
 		let controller = Weak::from_retained(&self.retain());
 		let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
 			if let Some(controller) = controller.load() {
@@ -146,6 +178,7 @@ impl RootController {
 		// SAFETY: タイマーはメインスレッドの実行ループに登録され、block もそこだけで動く。
 		let timer =
 			unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(delay, false, &block) };
+
 		*self.ivars().wake.borrow_mut() = Some(timer);
 	}
 }

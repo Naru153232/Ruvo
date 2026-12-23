@@ -61,9 +61,11 @@ impl NodeMotion {
 	pub fn start_transitions(&mut self, old: &Style, new: &Style, shown: &Style, now: Time) {
 		for (index, property) in PROPERTIES.iter().enumerate() {
 			let to = (property.get)(new);
+
 			if (property.get)(old) == to {
 				continue;
 			}
+
 			let running = self.transitions.iter().position(|r| r.property == index);
 			let running = running.map(|at| self.transitions.swap_remove(at));
 			// 後に書いたものを優先する。
@@ -73,13 +75,16 @@ impl NodeMotion {
 			};
 			let from = (property.get)(shown);
 			let mut timing = spec.timing;
+
 			if timing.duration + timing.delay <= 0.0 || mix(&from, &to, 0.5).is_none() {
 				continue;
 			}
+
 			// 途中で元に戻すときは、進んだ分だけの時間で戻す。
 			if let Some(running) = running.filter(|running| running.from == to) {
 				timing.duration *= running.progress(now).clamp(0.0, 1.0);
 			}
+
 			self.transitions.push(Running {
 				property: index,
 				from,
@@ -98,9 +103,11 @@ impl NodeMotion {
 		mut frames: impl FnMut(&str) -> Option<Vec<Frame>>,
 	) {
 		let old = std::mem::take(&mut self.animations);
+
 		for spec in specs {
 			if let Some(frames) = frames(&spec.name) {
 				let previous = old.iter().find(|playing| playing.spec.name == spec.name);
+
 				self.animations.push(Playing {
 					spec: spec.clone(),
 					start: previous.map_or(now, |playing| playing.start),
@@ -114,20 +121,26 @@ impl NodeMotion {
 	pub fn sample(&mut self, base: &Rc<Style>, now: Time) -> (Rc<Style>, bool) {
 		self.transitions
 			.retain(|r| now < r.start + f64::from(r.timing.delay + r.timing.duration));
+
 		if !self.is_active() {
 			return (base.clone(), false);
 		}
+
 		let mut style = (**base).clone();
 		let mut running = !self.transitions.is_empty();
+
 		for playing in &self.animations {
 			running |= playing.apply(&mut style, base, now);
 		}
+
 		for transition in &self.transitions {
 			let value = mix(&transition.from, &transition.to, transition.progress(now));
+
 			if let Some(value) = value {
 				(PROPERTIES[transition.property].set)(&mut style, value);
 			}
 		}
+
 		(Rc::new(style), running)
 	}
 }
@@ -137,6 +150,7 @@ impl Running {
 	fn progress(&self, now: Time) -> f32 {
 		let elapsed = (now - self.start) as f32 - self.timing.delay;
 		let linear = (elapsed / self.timing.duration.max(0.001)).clamp(0.0, 1.0);
+
 		ease(self.timing.easing, linear)
 	}
 }
@@ -153,11 +167,14 @@ impl Playing {
 			}
 			Progress::After => return false,
 		};
+
 		for (index, property) in PROPERTIES.iter().enumerate() {
 			let mut frames = self.frames.iter().filter(|f| f.properties.contains(&index));
+
 			if frames.clone().next().is_none() {
 				continue;
 			}
+
 			let before = frames.clone().rfind(|frame| frame.at <= progress);
 			let after = frames.find(|frame| frame.at > progress);
 			let value = |frame: Option<&Frame>| (property.get)(frame.map_or(base, |f| &f.style));
@@ -176,8 +193,10 @@ impl Playing {
 					to.clone()
 				}
 			};
+
 			(property.set)(style, mix(&from, &to, eased).unwrap_or_else(discrete));
 		}
+
 		continues
 	}
 
@@ -185,12 +204,15 @@ impl Playing {
 	fn progress(&self, now: Time) -> Progress {
 		let elapsed = (now - self.start) as f32 - self.spec.timing.delay;
 		let duration = self.spec.timing.duration;
+
 		if elapsed < 0.0 {
 			return Progress::Before;
 		}
+
 		if duration <= 0.0 || elapsed >= duration * self.spec.iterations {
 			return Progress::After;
 		}
+
 		Progress::Active(self.directed(elapsed / duration))
 	}
 
@@ -199,14 +221,18 @@ impl Playing {
 		if !total.is_finite() {
 			return 1.0;
 		}
+
 		let mut turn = total.floor();
 		let mut position = total - turn;
+
 		// ちょうど終わりなら、最後の回の終わりとみなす。
 		if position == 0.0 && total > 0.0 && total >= self.spec.iterations {
 			turn -= 1.0;
 			position = 1.0;
 		}
+
 		let flipped = self.spec.alternate && turn % 2.0 == 1.0;
+
 		if flipped != self.spec.reverse {
 			1.0 - position
 		} else {
@@ -222,25 +248,31 @@ pub fn ease(easing: Easing, t: f32) -> f32 {
 		Easing::Steps(steps, jump_start) => {
 			let steps = steps.max(1) as f32;
 			let step = (t * steps).floor() + if jump_start { 1.0 } else { 0.0 };
+
 			(step / steps).min(1.0)
 		}
 		Easing::Bezier(x1, y1, x2, y2) => {
 			if t <= 0.0 || t >= 1.0 {
 				return t.clamp(0.0, 1.0);
 			}
+
 			let curve = |a: f32, b: f32, s: f32| {
 				let r = 1.0 - s;
+
 				3.0 * r * r * s * a + 3.0 * r * s * s * b + s * s * s
 			};
 			// xは単調に増えるので、二分探索で求める。
 			let (mut low, mut high) = (0.0, 1.0);
+
 			for _ in 0..20 {
 				let middle = (low + high) / 2.0;
+
 				match curve(x1, x2, middle) < t {
 					true => low = middle,
 					false => high = middle,
 				}
 			}
+
 			curve(y1, y2, (low + high) / 2.0)
 		}
 	}
@@ -256,6 +288,7 @@ mod tests {
 	fn transitions_run_and_reverse() {
 		let with_opacity = |opacity: f32| {
 			let mut style = Style::default();
+
 			style.paint.opacity = opacity;
 			style.motion.transitions = vec![Transition {
 				property: "opacity".into(),
@@ -269,12 +302,15 @@ mod tests {
 		};
 		let (zero, one) = (with_opacity(0.0), with_opacity(1.0));
 		let mut motion = NodeMotion::default();
+
 		motion.start_transitions(&zero, &one, &zero, 0.0);
 		let (shown, running) = motion.sample(&one, 25.0);
+
 		assert_eq!((shown.paint.opacity, running), (0.25, true));
 		motion.start_transitions(&one, &zero, &shown, 25.0);
 		assert_eq!(motion.sample(&zero, 37.5).0.paint.opacity, 0.125);
 		let (shown, running) = motion.sample(&zero, 50.0);
+
 		assert_eq!((shown.paint.opacity, running), (0.0, false));
 	}
 
@@ -282,6 +318,7 @@ mod tests {
 	#[test]
 	fn easing_curves() {
 		let middle = ease(Easing::Bezier(0.42, 0.0, 0.58, 1.0), 0.5);
+
 		assert!((middle - 0.5).abs() < 0.001);
 		assert_eq!(ease(Easing::Steps(4, false), 0.6), 0.5);
 		assert_eq!(ease(Easing::Steps(4, true), 0.6), 0.75);

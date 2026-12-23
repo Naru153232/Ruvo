@@ -11,12 +11,16 @@ mod intrinsic;
 
 use std::rc::Rc;
 
+use serde_json::Value;
 use velix_platform::{NodeId, Size, TextSystem, Viewport};
 
 use crate::css::style::{Display, LayoutStyle, Style};
 use crate::css::value::Length;
 use crate::text::build_items;
 use crate::tree::Tree;
+
+/// `rows` のない複数行の入力欄の行数。
+const DEFAULT_ROWS: f64 = 2.0;
 
 /// 配置の単位。
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -194,9 +198,10 @@ impl Layouter<'_> {
 					.height
 					.unwrap_or(height + edges.y())
 					.clamp(constraint.min_height, constraint.max_height);
+				let content = self.editor_height(id, &style, constraint, &edges);
 				self.node(id).layout.extent = Size {
 					width: constraint.width,
-					height,
+					height: (content + edges.y() - edges.border[2]).max(height - edges.border[2]),
 				};
 				let baseline = height - edges.side(2);
 				Output { height, baseline }
@@ -226,6 +231,12 @@ impl Layouter<'_> {
 		let element = self.tree.nodes[&id].element()?;
 		match &*element.tag {
 			"input" => Some(self.line_height(style)),
+			"textarea" => {
+				let rows = element.props.get("rows").and_then(Value::as_f64);
+				let rows = rows.filter(|rows| *rows >= 1.0).unwrap_or(DEFAULT_ROWS);
+
+				Some(self.line_height(style) * rows as f32)
+			}
 			"image" => {
 				let ratio = self.aspect_ratio(id, style)?;
 				Some((constraint.width - edges.x()).max(0.0) / ratio)
@@ -234,9 +245,34 @@ impl Layouter<'_> {
 		}
 	}
 
+	/// 入力欄の文字を並べる幅を決める。複数行の欄なら文字全体の高さを返し、ほかの要素では0を返す。
+	fn editor_height(
+		&mut self,
+		id: NodeId,
+		style: &Style,
+		constraint: Constraint,
+		edges: &Edges,
+	) -> f32 {
+		let element = self.node(id).element_mut();
+		let editor = element.and_then(|element| element.editor.as_deref_mut());
+		let Some(editor) = editor else {
+			return 0.0;
+		};
+
+		editor.width = (constraint.width - edges.x()).max(0.0);
+
+		if !editor.is_multiline() {
+			return 0.0;
+		}
+
+		let (paragraph, width) = editor.paragraph(editor.text(), style);
+
+		self.text.layout(&paragraph, width).size().height
+	}
+
 	/// 1行の高さを返す。
 	fn line_height(&mut self, style: &Style) -> f32 {
-		let paragraph = crate::edit::paragraph("x", style);
+		let paragraph = crate::edit::paragraph("x", style, false);
 		self.text.layout(&paragraph, None).size().height
 	}
 

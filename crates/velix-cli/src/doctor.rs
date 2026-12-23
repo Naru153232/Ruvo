@@ -33,13 +33,138 @@ pub fn android_home() -> Option<PathBuf> {
 				} else {
 					"Android/Sdk"
 				};
+
 				Some(PathBuf::from(env::var_os("HOME")?).join(path))
 			}
 		})
 }
 
+/// 対象を指定しない診断で調べる順。
+const TARGETS: [Platform; 4] = [
+	Platform::Macos,
+	Platform::Ios,
+	Platform::Android,
+	Platform::Web,
+];
+
+/// 1 件の検査結果。
+struct Check {
+	/// 必要とする対象。すべての対象に必要なものは `common`。
+	target: &'static str,
+	name: &'static str,
+	ok: bool,
+	/// false のものは、足りなくても診断を失敗にしない。
+	required: bool,
+	reason: &'static str,
+	hint: &'static str,
+}
+
+impl Check {
+	/// 足りないと開発できない項目を作る。
+	fn new(
+		target: &'static str,
+		name: &'static str,
+		ok: bool,
+		reason: &'static str,
+		hint: &'static str,
+	) -> Self {
+		Self {
+			target,
+			name,
+			ok,
+			required: true,
+			reason,
+			hint,
+		}
+	}
+}
+
+/// Apple の対象は macOS でだけ開発できる。
+fn usable(target: Platform) -> bool {
+	!matches!(target, Platform::Macos | Platform::Ios) || cfg!(target_os = "macos")
+}
+
+/// どの対象にも必要なツールを調べる。TypeScript はアプリ側を先に探す。
+fn common_checks(root: &Path, source: &Path) -> Vec<Check> {
+	vec![
+		Check::new(
+			"common",
+			"Velix SDK",
+			source.join("packages/velix/src/index.ts").is_file(),
+			"アプリが使う型と実行コードを含みます",
+			"VELIX_SOURCE を確認してください",
+		),
+		Check::new(
+			"common",
+			"Rust",
+			available("rustc", &["-V"]),
+			"開発ホストのコンパイルに使います",
+			"Rust の stable ツールチェーンを導入してください",
+		),
+		Check::new(
+			"common",
+			"Cargo",
+			available("cargo", &["-V"]),
+			"開発ホストのビルドに使います",
+			"Cargo の PATH を確認してください",
+		),
+		Check::new(
+			"common",
+			"TypeScript",
+			has_typescript(root, source),
+			"check と build の型検査に使います",
+			"アプリで npm install を実行してください",
+		),
+	]
+}
+
+/// Xcode の SDK を調べ、iOS はシミュレーターも調べる。
+fn apple_checks(target: Platform, source: &Path) -> Vec<Check> {
+	let name = target.name();
+	let sdk = if target == Platform::Ios {
+		"iphonesimulator"
+	} else {
+		"macosx"
+	};
+	let mut checks = vec![Check::new(
+		name,
+		"Apple SDK",
+		available("xcrun", &["--sdk", sdk, "--show-sdk-path"]),
+		"Apple の OS 向けのコンパイルに使います",
+		"Mac で Xcode と対象 SDK を導入してください",
+	)];
+
+	if target != Platform::Ios {
+		return checks;
+	}
+
+	let rust = if cfg!(target_arch = "aarch64") {
+		"aarch64-apple-ios-sim"
+	} else {
+		"x86_64-apple-ios"
+	};
+	let simulator = crate::devices::simulators().is_ok_and(|list| !list.is_empty());
+
+	checks.push(Check::new(
+		name,
+		"Rust / iOS",
+		rust_target(source, rust),
+		"シミュレーターの CPU 向けにコンパイルします",
+		"rustup target add でホスト CPU 用の iOS シミュレーターターゲットを追加してください",
+	));
+	checks.push(Check::new(
+		name,
+		"iOS Simulator",
+		simulator,
+		"velix dev ios がアプリを起動する端末です",
+		"Xcode で iOS のシミュレーターを追加してください",
+	));
+
+	checks
+}
+
 /// SDK ディレクトリにインストール済みのツールがあるか調べる。
-fn android_checks(checks: &mut Vec<(&str, bool, &str)>, source: &Path) {
+fn android_checks(source: &Path) -> Vec<Check> {
 	let root = android_home().unwrap_or_default();
 	let adb = if cfg!(windows) {
 		"platform-tools/adb.exe"
@@ -54,133 +179,238 @@ fn android_checks(checks: &mut Vec<(&str, bool, &str)>, source: &Path) {
 	} else {
 		velix_android_package::Abi::X86_64
 	};
-	checks.extend([
-		(
+	let check = |name, ok, reason, hint| Check::new("android", name, ok, reason, hint);
+
+	vec![
+		check(
 			"Rust / Android",
 			rust_target(source, abi.rust_target()),
+			"仮想端末の CPU 向けにコンパイルします",
 			"rustup target add で仮想端末の CPU 用の Android ターゲットを追加してください",
 		),
-		(
+		check(
 			"Android Emulator",
 			crate::devices::avd_names().is_ok_and(|items| !items.is_empty()),
+			"velix dev android がアプリを起動する端末です",
 			"Android Studio の Device Manager で API 26 以上の仮想端末を作成してください",
 		),
-		(
+		check(
 			"Android build-tools",
 			velix_android_package::AndroidSdk::find().is_ok(),
+			"APK の作成と署名に使います",
 			"JDK、SDK platform、build-tools、NDK の場所とバージョンを確認してください",
 		),
-		(
+		check(
 			"Java",
 			available("java", &["-version"]),
+			"Android のホストの Java コードをコンパイルします",
 			"JDK を導入し JAVA_HOME を設定してください",
 		),
-		(
+		check(
 			"Android SDK / adb",
 			root.join(adb).is_file(),
+			"端末へのインストールと起動に使います",
 			"Android SDK の場所を ANDROID_HOME に指定してください",
 		),
-		(
+		check(
 			"Android NDK",
 			ndk,
+			"Rust のコードを Android 向けにリンクします",
 			"SDK Manager で NDK (Side by side) を追加してください",
 		),
-	]);
+	]
 }
 
-/// すべての項目を出力してから、足りないものがあれば失敗を返す。
-pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<()> {
-	let mut checks = vec![
-		(
-			"Velix SDK",
-			source.join("packages/velix/src/index.ts").is_file(),
-			"VELIX_SOURCE を確認してください",
-		),
-		(
-			"Rust",
-			available("rustc", &["-V"]),
-			"Rust の stable ツールチェーンを導入してください",
-		),
-		(
-			"Cargo",
-			available("cargo", &["-V"]),
-			"Cargo の PATH を確認してください",
-		),
-		(
-			"TypeScript",
-			has_typescript(Path::new("."), source),
-			"アプリで npm install を実行してください",
-		),
+/// 開発画面を表示できるブラウザがインストールされているかを調べる。
+fn has_browser() -> bool {
+	if cfg!(target_os = "macos") {
+		let apps = ["Safari", "Google Chrome", "Firefox", "Microsoft Edge"];
+		let user = env::var_os("HOME").map(|home| PathBuf::from(home).join("Applications"));
+		let folders: Vec<PathBuf> = user
+			.into_iter()
+			.chain([PathBuf::from("/Applications")])
+			.collect();
+
+		return folders.iter().any(|folder| {
+			apps.iter()
+				.any(|app| folder.join(format!("{app}.app")).is_dir())
+		});
+	}
+
+	if cfg!(windows) {
+		let programs = [
+			"Google/Chrome/Application/chrome.exe",
+			"Microsoft/Edge/Application/msedge.exe",
+			"Mozilla Firefox/firefox.exe",
+		];
+
+		return ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
+			.iter()
+			.filter_map(env::var_os)
+			.any(|folder| {
+				programs
+					.iter()
+					.any(|program| Path::new(&folder).join(program).is_file())
+			});
+	}
+
+	let names = [
+		"google-chrome",
+		"google-chrome-stable",
+		"chromium",
+		"chromium-browser",
+		"firefox",
+		"microsoft-edge",
 	];
-	let target = platform.unwrap_or(if cfg!(target_os = "macos") {
-		Platform::Macos
-	} else {
-		Platform::Web
-	});
-	match target {
-		Platform::Ios | Platform::Macos => {
-			let sdk = if target == Platform::Ios {
-				"iphonesimulator"
-			} else {
-				"macosx"
-			};
-			checks.push((
-				"Apple SDK",
-				available("xcrun", &["--sdk", sdk, "--show-sdk-path"]),
-				"Mac で Xcode と対象 SDK を導入してください",
-			));
-			if target == Platform::Ios {
-				let simulator = crate::devices::simulators().is_ok_and(|list| !list.is_empty());
-				let target = if cfg!(target_arch = "aarch64") {
-					"aarch64-apple-ios-sim"
-				} else {
-					"x86_64-apple-ios"
-				};
-				checks.push((
-					"Rust / iOS",
-					rust_target(source, target),
-					"rustup target add でホスト CPU 用の iOS シミュレーターターゲットを追加してください",
-				));
-				checks.push((
-					"iOS Simulator",
-					simulator,
-					"Xcode で iOS のシミュレーターを追加してください",
-				));
-			}
-		}
-		Platform::Android => android_checks(&mut checks, source),
-		Platform::Web => checks.push((
+
+	env::var_os("PATH").is_some_and(|path| {
+		env::split_paths(&path).any(|folder| names.iter().any(|name| folder.join(name).is_file()))
+	})
+}
+
+/// Web は wasm の標準ライブラリを必須とし、ブラウザは案内だけにする。
+fn web_checks(source: &Path) -> Vec<Check> {
+	let browser = Check::new(
+		"web",
+		"Web Browser",
+		has_browser(),
+		"velix dev web の画面を表示します",
+		"Chrome などのブラウザを導入してください。導入済みなら velix dev web --no-open の URL を開いてください",
+	);
+
+	vec![
+		Check::new(
+			"web",
 			"WebAssembly",
 			rust_target(source, "wasm32-unknown-unknown"),
+			"Web 向けのホストは WebAssembly にコンパイルします",
 			"rustup target add wasm32-unknown-unknown を実行してください",
-		)),
-		Platform::Linux | Platform::Windows => checks.push((
+		),
+		Check {
+			required: false,
+			..browser
+		},
+	]
+}
+
+/// 1 つの対象に固有の項目を調べる。
+fn target_checks(target: Platform, source: &Path) -> Vec<Check> {
+	if !usable(target) {
+		return vec![Check::new(
+			target.name(),
+			"OS",
+			false,
+			"Xcode と Apple の SDK は macOS だけで使えます",
+			"この OS では使えません。Mac で診断してください",
+		)];
+	}
+
+	match target {
+		Platform::Ios | Platform::Macos => apple_checks(target, source),
+		Platform::Android => android_checks(source),
+		Platform::Web => web_checks(source),
+		Platform::Linux | Platform::Windows => vec![Check::new(
+			target.name(),
 			"OS",
 			target.name() == env::consts::OS,
+			"対象の OS 上でだけ開発できます",
 			"対象の OS で診断してください",
-		)),
-		Platform::Headless => {}
+		)],
+		Platform::Headless => Vec::new(),
 	}
+}
+
+/// 足りない項目を、理由と直し方を付けて表示する。
+fn print_check(check: &Check) {
+	if check.ok {
+		println!("✓ {}", check.name);
+		return;
+	}
+
+	let optional = if check.required { "" } else { "（任意）" };
+
+	println!("✗ {}{optional}", check.name);
+	println!("  理由: {}", check.reason);
+	println!("  対処: {}", check.hint);
+}
+
+/// 作成直後の案内。この OS で使える対象の不足だけを表示し、失敗にはしない。
+pub fn report_missing(root: &Path, source: &Path) {
+	let mut checks = common_checks(root, source);
+
+	for target in TARGETS.into_iter().filter(|target| usable(*target)) {
+		checks.extend(target_checks(target, source));
+	}
+
+	let mut heading = "";
+
+	for check in checks.iter().filter(|check| !check.ok) {
+		if check.target != heading {
+			heading = check.target;
+			println!("開発環境の不足 • {heading}");
+		}
+
+		print_check(check);
+	}
+}
+
+/// すべての項目を出力してから、必要なものが足りなければ失敗を返す。
+///
+/// 対象を省略した場合はすべての対象を調べる。失敗にするのは共通の項目と、
+/// この OS で標準の起動先 (Mac は macOS、ほかは Web) の不足だけとする。
+pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<()> {
+	let host = crate::platform::host_platform();
+	let targets = match platform {
+		Some(target) => vec![target],
+		None => TARGETS.to_vec(),
+	};
+	let mut checks = common_checks(Path::new("."), source);
+
+	for target in targets {
+		checks.extend(target_checks(target, source));
+	}
+
+	let title = platform.map_or("all", Platform::name);
+
 	if machine {
 		let rows: Vec<_> = checks
 			.iter()
-			.map(|(tool, ok, hint)| json!({"name":tool,"ok":ok,"hint":if *ok { "" } else { hint }}))
+			.map(|check| {
+				json!({
+					"name": check.name,
+					"target": check.target,
+					"ok": check.ok,
+					"required": check.required,
+					"reason": check.reason,
+					"hint": if check.ok { "" } else { check.hint },
+				})
+			})
 			.collect();
-		println!("{}", json!({"target":target.name(),"checks":rows}));
+
+		println!("{}", json!({"target": title, "checks": rows}));
 	} else {
-		println!("Velix Doctor • {}", target.name());
-		for (tool, ok, hint) in &checks {
-			if *ok {
-				println!("✓ {tool}");
-			} else {
-				println!("✗ {tool}  {hint}");
+		println!("Velix Doctor • {title}");
+
+		let mut heading = "common";
+
+		for check in &checks {
+			if check.target != heading {
+				heading = check.target;
+				println!("\n[{heading}]");
 			}
+
+			print_check(check);
 		}
 	}
-	ensure!(
-		checks.iter().all(|(_, ok, _)| *ok),
-		"不足している開発ツールを確認してください"
-	);
+
+	let failed = checks.iter().any(|check| {
+		let counted = platform.is_some() || check.target == "common" || check.target == host.name();
+
+		counted && check.required && !check.ok
+	});
+
+	ensure!(!failed, "不足している開発ツールを確認してください");
+
 	Ok(())
 }
 

@@ -30,6 +30,7 @@ use crate::host::Host;
 use crate::keys;
 use crate::motion::{Motion, Pointer, wheel};
 use crate::output::ENCODED_SIZE;
+use crate::picture::upright;
 use crate::services::{Image, Services, Surface};
 use crate::viewport::WindowMetrics;
 
@@ -47,6 +48,7 @@ thread_local! {
 fn with_host<R>(id: jlong, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
 	let host = HOSTS.with_borrow(|hosts| hosts.get(&id).cloned())?;
 	let mut host = host.try_borrow_mut().ok()?;
+
 	Some(action(&mut host))
 }
 
@@ -70,6 +72,7 @@ impl JavaServices {
 		let result = self
 			.vm
 			.attach_current_thread(|env| action(env, self.callbacks.as_ref()));
+
 		result
 			.inspect_err(|error: &Error| {
 				write_log(
@@ -98,10 +101,13 @@ impl Services for JavaServices {
 				&[],
 			)?;
 			let object = value.l()?;
+
 			if object.is_null() {
 				return Ok(None);
 			}
+
 			let text = env.cast_local::<JString>(object)?;
+
 			Ok(Some(std::path::PathBuf::from(text.try_to_string(env)?)))
 		})?
 	}
@@ -116,10 +122,13 @@ impl Services for JavaServices {
 				&[],
 			)?;
 			let object = value.l()?;
+
 			if object.is_null() {
 				return Ok(None);
 			}
+
 			let text = env.cast_local::<JString>(object)?;
+
 			text.try_to_string(env).map(Some)
 		})?
 	}
@@ -137,6 +146,7 @@ impl Services for JavaServices {
 				.i()
 			})
 			.unwrap_or_default();
+
 		DeviceSupport {
 			clipboard_write: bits & 1 != 0,
 			haptics: cfg!(feature = "haptics") && bits & 2 != 0,
@@ -147,6 +157,7 @@ impl Services for JavaServices {
 	fn write_clipboard(&self, text: &str) -> std::result::Result<(), DeviceError> {
 		let accepted = self.call(|env, callbacks| {
 			let text = env.new_string(text)?;
+
 			env.call_method(
 				callbacks,
 				jni_str!("writeClipboard"),
@@ -155,6 +166,7 @@ impl Services for JavaServices {
 			)?
 			.z()
 		});
+
 		accepted
 			.ok_or(DeviceError::Io)?
 			.then_some(())
@@ -182,6 +194,7 @@ impl Services for JavaServices {
 		&self,
 	) -> std::result::Result<velix_platform::LocationPermission, DeviceError> {
 		use velix_platform::LocationPermission::*;
+
 		match self.call(|env, callbacks| {
 			env.call_method(
 				callbacks,
@@ -212,6 +225,7 @@ impl Services for JavaServices {
 			)?
 			.z()
 		});
+
 		accepted
 			.ok_or(DeviceError::Io)?
 			.then_some(())
@@ -280,6 +294,7 @@ impl Services for JavaServices {
 		let accepted = self.call(|env, callbacks| {
 			let title = env.new_string(title)?;
 			let body = env.new_string(body)?;
+
 			env.call_method(
 				callbacks,
 				jni_str!("startNotification"),
@@ -293,6 +308,7 @@ impl Services for JavaServices {
 			)?
 			.z()
 		});
+
 		accepted
 			.ok_or(DeviceError::Io)?
 			.then_some(())
@@ -330,6 +346,7 @@ impl Services for JavaServices {
 			)?
 			.z()
 		});
+
 		accepted
 			.ok_or(DeviceError::Io)?
 			.then_some(())
@@ -338,9 +355,9 @@ impl Services for JavaServices {
 
 	/// Android の機能で画像を読む。
 	fn decode_image(&self, data: &[u8]) -> Option<Image> {
-		self.call(|env, callbacks| {
+		let (image, orientation) = self.call(|env, callbacks| {
 			let data = env.byte_array_from_slice(data)?;
-			let size = JIntArray::new(env, 2)?;
+			let size = JIntArray::new(env, 3)?;
 			let pixels = env.call_method(
 				callbacks,
 				jni_str!("decodeImage"),
@@ -348,20 +365,35 @@ impl Services for JavaServices {
 				&[JValue::Object(&data), JValue::Object(&size)],
 			)?;
 			let pixels = pixels.l()?;
+
 			if pixels.is_null() {
 				return Ok(None);
 			}
+
 			let pixels = env.cast_local::<JByteArray>(pixels)?;
-			let pixels = env.convert_byte_array(pixels)?;
-			let mut sides = [0; 2];
-			size.get_region(env, 0, &mut sides)?;
-			let [width, height] = sides.map(u16::try_from);
-			Ok(width.ok().zip(height.ok()).map(|(width, height)| Image {
-				width,
-				height,
-				pixels,
+			let bytes = env.convert_byte_array(&pixels)?;
+
+			// 大きな写真では、向きを直す間に同じ画素を何枚も持たないよう、ここで手放す。
+			env.delete_local_ref(pixels);
+
+			let mut values = [0; 3];
+
+			size.get_region(env, 0, &mut values)?;
+			let [width, height, orientation] = values;
+			let sides = u16::try_from(width).ok().zip(u16::try_from(height).ok());
+
+			Ok(sides.map(|(width, height)| {
+				let image = Image {
+					width,
+					height,
+					pixels: bytes,
+				};
+
+				(image, orientation)
 			}))
-		})?
+		})??;
+
+		Some(upright(image, orientation))
 	}
 }
 
@@ -378,6 +410,7 @@ fn install_panic_hook() {
 /// 配列をすべて読む。
 fn floats<const N: usize>(env: &Env, array: &JFloatArray) -> Result<[f32; N]> {
 	let mut values = [0.0; N];
+
 	array.get_region(env, 0, &mut values)?;
 	Ok(values)
 }
@@ -389,15 +422,29 @@ fn metrics(
 	dark: jboolean,
 	reduced_motion: jboolean,
 ) -> Result<WindowMetrics> {
-	let [width, height, density, left, top, right, bottom, ime_bottom] = floats(env, array)?;
+	let [
+		width,
+		height,
+		density,
+		left,
+		top,
+		right,
+		bottom,
+		ime_bottom,
+		font_scale,
+		high_contrast,
+	] = floats(env, array)?;
+
 	Ok(WindowMetrics {
 		width,
 		height,
 		density,
 		bars: [left, top, right, bottom],
 		ime_bottom,
+		font_scale,
 		dark,
 		reduced_motion,
+		high_contrast: high_contrast != 0.0,
 	})
 }
 
@@ -435,11 +482,13 @@ pub extern "system" fn create<'a>(
 		let notify = move || {
 			notifier.call(|env, callbacks| {
 				let name = jni_str!("onServerEvent");
+
 				env.call_method(callbacks, name, jni_sig!(() -> void), &[])?;
 				Ok(())
 			});
 		};
 		let host = Host::new(services, config.as_deref(), &metrics, &language, notify)?;
+
 		Ok(register(host))
 	})
 	.resolve::<ThrowText>()
@@ -448,6 +497,7 @@ pub extern "system" fn create<'a>(
 /// 作成したホストをこの UI スレッドに登録し、Java 側には番号だけを渡す。
 fn register(host: Host) -> jlong {
 	let id = LAST_ID.get() + 1;
+
 	LAST_ID.set(id);
 	HOSTS.with_borrow_mut(|hosts| hosts.insert(id, Rc::new(RefCell::new(host))));
 	id
@@ -479,6 +529,7 @@ pub extern "system" fn create_app<'a>(
 			.map_err(|_| CreateError("application.js の文字コードが不正です".to_owned()))?;
 		let resources = env.convert_byte_array(resources)?;
 		let host = Host::from_files(services, &metrics, &language, &script, &resources)?;
+
 		Ok(register(host))
 	})
 	.resolve::<ThrowText>()
@@ -516,6 +567,7 @@ impl jni::errors::ErrorPolicy<jlong, CreateError> for ThrowText {
 		let message = jni::strings::JNIString::new(error.0);
 		// 投げることに成功しても Err が返るので、結果は使わない。
 		let _ = env.throw_new(jni_str!("java/lang/RuntimeException"), message);
+
 		Ok(0)
 	}
 
@@ -605,6 +657,7 @@ simple_entries! {
 pub extern "system" fn destroy<'a>(mut env: EnvUnowned<'a>, _class: JClass<'a>, id: jlong) {
 	env.with_env(|_| -> Result<()> {
 		let host = HOSTS.with_borrow_mut(|hosts| hosts.remove(&id));
+
 		// 一覧を借りたまま破棄しないよう、取り出してから落とす。
 		drop(host);
 		Ok(())
@@ -624,6 +677,7 @@ pub extern "system" fn resize<'a>(
 ) {
 	env.with_env(|env| -> Result<()> {
 		let metrics = metrics(env, &values, dark, reduced_motion)?;
+
 		with_host(id, |host| host.resize(&metrics));
 		Ok(())
 	})
@@ -643,6 +697,7 @@ pub extern "system" fn surface<'a>(
 			true => None,
 			false => window(env, &surface),
 		};
+
 		with_host(id, |host| host.set_surface(window));
 		Ok(())
 	})
@@ -655,6 +710,7 @@ fn window(env: &Env, surface: &JObject) -> Option<Box<dyn Surface>> {
 	// SAFETY: env は今のスレッドのもので、surface は呼び出し元が渡した有効な参照である。
 	// Native.java がこの引数の型を android.view.Surface に限定している。
 	let window = unsafe { crate::window::Window::from_surface(env.get_raw(), surface.as_raw()) };
+
 	Some(Box::new(window?))
 }
 
@@ -691,11 +747,14 @@ pub extern "system" fn motion<'a>(
 ) {
 	env.with_env(|env| -> Result<()> {
 		let mut head = [0; 6];
+
 		header.get_region(env, 0, &mut head)?;
 		let [action, index, buttons, action_button, canceled, meta] = head;
 		let mut kinds = vec![0; pointers.len(env)?];
+
 		pointers.get_region(env, 0, &mut kinds)?;
 		let mut numbers = vec![0.0; values.len(env)?];
+
 		values.get_region(env, 0, &mut numbers)?;
 		let [density, width, height, positions @ ..] = numbers.as_slice() else {
 			return Ok(());
@@ -703,9 +762,11 @@ pub extern "system" fn motion<'a>(
 		// 端末 ID と座標を一対一で対応させ、途中で欠けた入力は捨てる。
 		let (kinds, tail) = kinds.as_chunks::<2>();
 		let (positions, unused) = positions.as_chunks::<2>();
+
 		if !tail.is_empty() || !unused.is_empty() || kinds.len() != positions.len() {
 			return Ok(());
 		}
+
 		let pointers = kinds.iter().zip(positions);
 		let motion = Motion {
 			action,
@@ -725,6 +786,7 @@ pub extern "system" fn motion<'a>(
 				})
 				.collect(),
 		};
+
 		with_host(id, |host| host.motion(&motion));
 		Ok(())
 	})
@@ -742,6 +804,7 @@ pub extern "system" fn scroll<'a>(
 	env.with_env(|env| -> Result<jboolean> {
 		let [x, y, h, v, factor_x, factor_y, density] = floats(env, &values)?;
 		let event = wheel((x, y), (h, v), (factor_x, factor_y), density);
+
 		Ok(with_host(id, |host| host.wheel(event)).unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
@@ -762,6 +825,7 @@ pub extern "system" fn key<'a>(
 	env.with_env(|_| -> Result<jboolean> {
 		let used = keys::event(key_code, unicode, meta, down, repeat)
 			.and_then(|event| with_host(id, |host| host.key(event, unicode)));
+
 		Ok(used.unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
@@ -792,8 +856,11 @@ pub extern "system" fn edit<'a>(
 			1 => EditCommand::Copy,
 			2 => EditCommand::Cut,
 			3 => EditCommand::Paste,
+			4 => EditCommand::Undo,
+			5 => EditCommand::Redo,
 			_ => return Ok(false),
 		};
+
 		Ok(with_host(id, |host| host.edit(command)).unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
@@ -810,6 +877,7 @@ pub extern "system" fn commit_text<'a>(
 ) {
 	env.with_env(|env| -> Result<()> {
 		let text = text.try_to_string(env)?;
+
 		with_host(id, |host| {
 			host.ime(|ime, engine| ime.commit(engine, &text, cursor));
 		});
@@ -829,6 +897,7 @@ pub extern "system" fn compose_text<'a>(
 ) {
 	env.with_env(|env| -> Result<()> {
 		let text = text.try_to_string(env)?;
+
 		with_host(id, |host| {
 			host.ime(|ime, engine| ime.compose(engine, &text, cursor));
 		});
@@ -849,6 +918,7 @@ pub extern "system" fn text<'a>(
 		let Some((text, values)) = with_host(id, |host| host.text_state()).flatten() else {
 			return Ok(JString::null());
 		};
+
 		ranges.set_region(env, 0, &values)?;
 		env.new_string(text)
 	})
@@ -865,6 +935,7 @@ pub extern "system" fn take_output<'a>(
 ) {
 	env.with_env(|env| -> Result<()> {
 		let values = with_host(id, |host| host.take_output().encode());
+
 		output.set_region(env, 0, &values.unwrap_or([0; ENCODED_SIZE]))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();
@@ -879,6 +950,7 @@ pub extern "system" fn status<'a>(
 ) -> JString<'a> {
 	env.with_env(|env| -> Result<JString<'a>> {
 		let status = with_host(id, |host| host.status().map(str::to_owned)).flatten();
+
 		status.map_or(Ok(JString::null()), |text| env.new_string(text))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
@@ -908,6 +980,37 @@ pub extern "system" fn activate<'a>(
 ) -> jboolean {
 	env.with_env(|_| -> Result<jboolean> {
 		Ok(with_host(id, |host| host.activate(node as u64)).unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 支援技術が文字を設定する入力欄の編集を始める。古い要素なら `false`。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn start_editing<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> {
+		Ok(with_host(id, |host| host.start_editing(node as u64)).unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 支援技術の増減の操作を、指定したホストが現在も持つスライダーにだけ渡す。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn adjust<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+	increase: jboolean,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> {
+		let adjusted = with_host(id, |host| host.adjust(node as u64, increase));
+
+		Ok(adjusted.unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
 }

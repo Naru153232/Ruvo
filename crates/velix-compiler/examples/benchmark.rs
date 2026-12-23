@@ -17,12 +17,15 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 /// 最初の 5 回を除き、処理時間をミリ秒で出力する。書き込み自体は計測の対象外。
 fn measure(name: &str, mut sample: impl FnMut(usize) -> Result<f64>) -> Result<()> {
 	let mut times = Vec::new();
+
 	for i in 0..N + 5 {
 		let time = sample(i)?;
+
 		if i >= 5 {
 			times.push(time);
 		}
 	}
+
 	times.sort_by(f64::total_cmp);
 	println!(
 		"{}",
@@ -41,6 +44,7 @@ fn measure(name: &str, mut sample: impl FnMut(usize) -> Result<f64>) -> Result<(
 fn main() -> Result<()> {
 	let project = tempfile::tempdir()?;
 	let root = project.path();
+
 	fs::create_dir(root.join("src"))?;
 	fs::write(root.join(ENTRY), APP)?;
 	fs::write(root.join(STYLE), CSS)?;
@@ -48,11 +52,14 @@ fn main() -> Result<()> {
 		let start = Instant::now();
 		let update = Compiler::new(root, ENTRY).build_all()?;
 		let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+
 		assert!(update.modules.len() > 1 && update.styles.len() == 1);
 		Ok(elapsed)
 	})?;
 	let mut compiler = Compiler::new(root, ENTRY);
+
 	compiler.build_all()?;
+
 	for (name, file, source, old, new) in [
 		("counter-css", STYLE, CSS, "#2563eb", "#e11d48"),
 		(
@@ -65,6 +72,7 @@ fn main() -> Result<()> {
 		("counter-noop", ENTRY, APP, "count.value++", "count.value++"),
 	] {
 		let replacement = source.replace(old, new);
+
 		force_source(root, file, source, &mut compiler)?;
 		measure(name, |i| {
 			fs::write(
@@ -75,12 +83,14 @@ fn main() -> Result<()> {
 			let start = Instant::now();
 			let update = compiler.apply_changes(&changes)?;
 			let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+
 			assert_eq!(update.modules.len(), usize::from(name == "counter-tsx"));
 			assert_eq!(update.styles.len(), usize::from(name == "counter-css"));
 			assert!(update.removed.is_empty());
 			Ok(elapsed)
 		})?;
 	}
+
 	Ok(())
 }
 

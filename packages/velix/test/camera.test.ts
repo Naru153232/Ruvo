@@ -18,6 +18,7 @@ const { Permissions } = await import("velix/notifications");
 /** 操作の直前にボタンを作り、本物の SDK のイベント判定を通す。 */
 function press<T>(handler: () => T): T {
 	let value!: T;
+
 	/** ボタンが返した処理を呼び出し元から中止できるようにする。 */
 	function run(): void { value = handler(); }
 	render(jsx("button", { onPress: run, children: "撮影する" }));
@@ -28,11 +29,16 @@ function press<T>(handler: () => T): T {
 /** 登録時のホストの窓口を試験終了時に復元する。 */
 function native(t: TestContext): unknown[][] {
 	const original = engine.commit;
+
 	engine.hostInfo = { name: "android", storage: false, camera: true, notifications: true };
 	const ops: unknown[][] = [];
+
 	engine.commit = (batch) => {
-		if (batch[0][0] === "camera") ops.push(...batch);
-		else original(batch);
+		if (batch[0][0] === "camera") {
+			ops.push(...batch);
+		} else {
+			original(batch);
+		}
 	};
 	t.after(() => { engine.commit = original; });
 	return ops;
@@ -43,8 +49,10 @@ test("非対応、押下なし、撮影と通知の同時申請、二重起動�
 	assert.equal(Camera.isAvailable(), false);
 	await assert.rejects(press(Camera.capture), { code: "unavailable" });
 	const ops = native(t);
+
 	await assert.rejects(Camera.capture(), { code: "denied" });
 	const [photo, prompt] = press(() => [Camera.capture(), Permissions.request("notifications")] as const);
+
 	await assert.rejects(prompt, { code: "denied" });
 	await assert.rejects(press(Camera.capture), { code: "busy" });
 	photo.cancel();
@@ -54,14 +62,17 @@ test("非対応、押下なし、撮影と通知の同時申請、二重起動�
 
 test("端末の返答を検査し、失敗時は既存の参照を維持して成功したら一度だけ置換する", async (t) => {
 	const ops = native(t);
+
 	/** 引数に応じた OS の応答を返す。 */
 	async function reply(src: string, width = 32, height = 24) {
 		const task = press(Camera.capture);
+
 		await Promise.resolve();
 		engine.deviceResult!({ id: engine.deviceId!, value: JSON.stringify({ src, width, height }) });
 		return task;
 	}
 	const first = await reply("velix-photo:1");
+
 	assert.equal(first.width, 32);
 	await assert.rejects(reply("file:///private.png"), { code: "io" });
 	await assert.rejects(reply("velix-photo:0"), { code: "io" });
@@ -69,6 +80,7 @@ test("端末の返答を検査し、失敗時は既存の参照を維持して�
 	await assert.rejects(reply("velix-photo:3", 12, 641), { code: "io" });
 	assert.equal(ops.some((op) => op[2] === "release"), false);
 	const next = await reply("velix-photo:4", 640);
+
 	first.release();
 	next.release();
 	next.release();
@@ -80,13 +92,19 @@ test("端末の返答を検査し、失敗時は既存の参照を維持して�
 test("操作直後とモジュール破棄時の中止では遅れた結果を採用しない", async (t) => {
 	const ops = native(t);
 	const first = press(Camera.capture);
+
 	first.cancel();
 	await assert.rejects(first, { code: "cancelled" });
 	assert.deepEqual(ops, []);
 	const pending = press(Camera.capture);
+
 	await Promise.resolve();
 	const id = engine.deviceId!;
-	for (const fn of cleanup) fn();
+
+	for (const fn of cleanup) {
+		fn();
+	}
+
 	await assert.rejects(pending, { code: "cancelled" });
 	assert.deepEqual(ops.at(-1), ["camera", id, "cancel"]);
 	engine.deviceResult?.({ id, value: "late" });
@@ -96,6 +114,7 @@ test("撮影の代役は同梱画像だけを受け付けて OS に触れず、�
 	const sample = { src: "velix-asset:note.png", width: 3, height: 5 };
 	const mock = createCameraMock(sample);
 	const job = mock.capture();
+
 	job.cancel();
 	await assert.rejects(job, { code: "cancelled" });
 	assert.equal((await mock.capture()).src, sample.src);
@@ -107,8 +126,10 @@ test("撮影の代役は同梱画像だけを受け付けて OS に触れず、�
 /** PNG の寸法検査部分だけを用意する。画素のデコードはブラウザの代役で検査する。 */
 function png(width: number, height: number): ArrayBuffer {
 	const out = new Uint8Array(24);
+
 	out.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
 	const view = new DataView(out.buffer);
+
 	view.setUint32(16, width);
 	view.setUint32(20, height);
 	return out.buffer;
@@ -118,10 +139,13 @@ test("JPEG の区間と PNG の寸法を検査し、過大な画素や切り詰�
 	const jpeg = new Uint8Array([
 		255, 216, 255, 225, 0, 4, 1, 2, 255, 194, 0, 8, 8, 0, 12, 0, 25, 1,
 	]);
+
 	assert.deepEqual(imageDimensions("image/jpeg", jpeg.buffer), { width: 25, height: 12 });
+
 	for (let i = 0; i < jpeg.length; i++) {
 		assert.throws(() => imageDimensions("image/jpeg", jpeg.buffer.slice(0, i)), { code: "corrupt" });
 	}
+
 	jpeg[5] = 0;
 	assert.throws(() => imageDimensions("image/jpeg", jpeg.buffer), { code: "corrupt" });
 	assert.throws(() => imageDimensions("image/jpeg", png(1, 2)), { code: "corrupt" });
@@ -132,10 +156,14 @@ test("JPEG の区間と PNG の寸法を検査し、過大な画素や切り詰�
 /** 実際のブラウザや端末には接続しない。グローバル値を試験の間だけ置き換える。 */
 function replace(t: TestContext, key: string, value: unknown): void {
 	const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+
 	Object.defineProperty(globalThis, key, { configurable: true, value });
 	t.after(() => {
-		if (previous) Object.defineProperty(globalThis, key, previous);
-		else Reflect.deleteProperty(globalThis, key);
+		if (previous) {
+			Object.defineProperty(globalThis, key, previous);
+		} else {
+			Reflect.deleteProperty(globalThis, key);
+		}
 	});
 }
 
@@ -158,6 +186,7 @@ function browser(t: TestContext) {
 		/** 元のファイルと区別できる出力を返す。 */
 		toBlob(done: (value: string) => void) { done("再出力"); },
 	};
+
 	replace(t, "isSecureContext", true);
 	replace(t, "document", { createElement: (name: string) => name === "input" ? input : canvas });
 	replace(t, "createImageBitmap", async () => ({
@@ -174,14 +203,17 @@ function browser(t: TestContext) {
 
 test("Web の選択で向きを反映したプレビューだけを残し、解放後は参照を無効にする", async (t) => {
 	const { events, input } = browser(t);
+
 	assert.equal(Camera.isAvailable(), true);
 	assert.deepEqual(events, []);
 	const job = press(Camera.capture);
+
 	await Promise.resolve();
 	assert.equal(input.type, "file");
 	assert.equal(input.accept, "image/jpeg,image/png");
 	input.onchange!();
 	const photo = await job;
+
 	assert.deepEqual([photo.width, photo.height], [480, 640]);
 	photo.release();
 	photo.release();
@@ -193,15 +225,18 @@ test("Web の選択で向きを反映したプレビューだけを残し、解�
 test("ファイル選択の中止、形式不正、変換中の取り消しと操作期限を扱う", async (t) => {
 	const { events, input } = browser(t);
 	const cancelled = press(Camera.capture);
+
 	await Promise.resolve();
 	input.oncancel!();
 	await assert.rejects(cancelled, { code: "cancelled" });
 	const bad = press(Camera.capture);
+
 	await Promise.resolve();
 	input.files = [new Blob(["<svg>"], { type: "image/svg+xml" })];
 	input.onchange!();
 	await assert.rejects(bad, { code: "invalid" });
 	const slow = press(Camera.capture);
+
 	await Promise.resolve();
 	input.files = [new Blob([png(1200, 900)], { type: "image/png" })];
 	input.onchange!();

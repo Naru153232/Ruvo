@@ -18,22 +18,26 @@ fn state(text: &str, selection: Range<usize>, composing: Option<Range<usize>>) -
 fn apply(state: &mut EditState, steps: Vec<EditStep>) {
 	for step in steps {
 		let mut units: Vec<u16> = state.text.encode_utf16().collect();
+
 		match step {
 			EditStep::FinishComposing => state.composing = None,
 			EditStep::Select(range) => state.selection = range,
 			EditStep::Replace(range, text) => {
 				let end = range.start + text.encode_utf16().count();
+
 				units.splice(range, text.encode_utf16());
 				state.selection = end..end;
 			}
 			EditStep::Compose(text, selection) => {
 				let target = state.composing.clone().unwrap_or(state.selection.clone());
 				let start = target.start;
+
 				units.splice(target, text.encode_utf16());
 				state.composing = Some(start..start + text.encode_utf16().count());
 				state.selection = start + selection.start..start + selection.end;
 			}
 		}
+
 		state.text = String::from_utf16(&units).expect("文字の途中で切れた");
 	}
 }
@@ -42,6 +46,7 @@ fn apply(state: &mut EditState, steps: Vec<EditStep>) {
 #[test]
 fn follows_a_japanese_composition() {
 	let mut engine = state("前後", 1..1, None);
+
 	for next in [
 		state("前n後", 2..2, Some(1..2)),
 		state("前にほん後", 4..4, Some(1..4)),
@@ -49,6 +54,7 @@ fn follows_a_japanese_composition() {
 		state("前日本後", 3..3, None),
 	] {
 		let steps = plan_edit(&engine, &next);
+
 		assert!(
 			!steps
 				.iter()
@@ -66,6 +72,7 @@ fn composition_replaces_the_selection() {
 	let mut engine = state("abcd", 1..3, None);
 	let next = state("aかd", 2..2, Some(1..2));
 	let steps = plan_edit(&engine, &next);
+
 	apply(&mut engine, steps);
 	assert_eq!(engine, next);
 }
@@ -76,6 +83,7 @@ fn composition_can_reopen_existing_text() {
 	let mut engine = state("say hello", 9..9, None);
 	let next = state("say hellos", 10..10, Some(4..10));
 	let steps = plan_edit(&engine, &next);
+
 	apply(&mut engine, steps);
 	assert_eq!(engine, next);
 }
@@ -87,6 +95,7 @@ fn replaces_only_what_changed() {
 		&state("こんにちは", 5..5, None),
 		&state("こんばんは", 4..4, None),
 	);
+
 	assert_eq!(
 		steps,
 		[
@@ -96,6 +105,7 @@ fn replaces_only_what_changed() {
 	);
 	assert!(plan_edit(&state("a", 0..1, None), &state("a", 0..1, None)).is_empty());
 	let steps = plan_edit(&state("a", 0..0, None), &state("a", 0..1, None));
+
 	assert_eq!(steps, [EditStep::Select(0..1)]);
 }
 
@@ -107,6 +117,7 @@ fn keeps_the_caret_at_the_start_of_a_backward_selection() {
 		..state("abcd", 1..3, None)
 	};
 	let steps = plan_edit(&state("abcd", 2..3, None), &next);
+
 	assert_eq!(steps.len(), 1);
 	assert!(matches!(&steps[0], EditStep::Select(range) if range.start == 3 && range.end == 1));
 }
@@ -118,6 +129,7 @@ fn keeps_surrogate_pairs_whole() {
 		let mut engine = state(before, 0..0, None);
 		let next = state(after, 0..0, None);
 		let steps = plan_edit(&engine, &next);
+
 		apply(&mut engine, steps);
 		assert_eq!(engine, next);
 	}

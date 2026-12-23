@@ -34,10 +34,12 @@ pub fn run() {
 		return;
 	};
 	let app = NSApplication::sharedApplication(mtm);
+
 	// 実行ファイルを直接起動した場合にも、Dock とメニューを使うことを明示する。
 	app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
 	// NSApplication は代理を保持しないので、run が終わるまでここで所有する。
 	let delegate = app::AppDelegate::new(mtm);
+
 	app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
 	app.run();
 }
@@ -48,6 +50,7 @@ pub fn run() {
 /// 巻き戻しが始まる前に止める。
 fn abort_on_panic() {
 	let report = std::panic::take_hook();
+
 	std::panic::set_hook(Box::new(move |info| {
 		report(info);
 		std::process::abort();

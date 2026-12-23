@@ -1,7 +1,7 @@
 // SDK 全体で共有する状態と、再描画をまとめる仕組み。
-import { cancelEffects, hasEffects, runEffects } from "velix/reactive";
-import type { Dependencies } from "velix/reactive";
-import type { Child } from "velix/jsx-runtime";
+import { cancelEffects, hasEffects, raise, runAll, runEffects } from "velix/reactive";
+import type { Dependencies, Scope } from "velix/reactive";
+import type { Child, VNode } from "velix/jsx-runtime";
 
 /** Engine が `globalThis` に置くオブジェクト。 */
 export type Engine = {
@@ -16,6 +16,10 @@ export type Engine = {
 		notifications?: boolean;
 		camera?: boolean;
 		location?: boolean;
+		network?: boolean;
+		secrets?: boolean;
+		biometrics?: boolean;
+		share?: boolean;
 	}>;
 	deviceId?: number;
 	storageScope?: string;
@@ -46,6 +50,10 @@ export type Viewport = {
 	reducedMotion: boolean;
 	/** OS またはブラウザが選択している配色。 */
 	colorScheme?: "light" | "dark";
+	/** OS の文字サイズの倍率。標準は 1。文字の拡大は Engine が行うため、大きさに掛けない。 */
+	fontScale?: number;
+	/** OS で高コントラストの表示が有効か。 */
+	highContrast?: boolean;
 };
 
 export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup";
@@ -80,7 +88,17 @@ export type Instance =
 			props: Record<string, any>;
 			children: Instance[];
 	  }
-	| { kind: "group"; type: unknown; key: unknown; hooks: Hooks; children: Instance[] };
+	| {
+			kind: "group";
+			type: unknown;
+			key: unknown;
+			hooks: Hooks;
+			children: Instance[];
+			/** 評価に使った要素。状態だけが変わったときに同じ属性で評価し直す。 */
+			node: VNode;
+			/** 単独で評価できる範囲。Fragment は持たない。 */
+			scope: Scope | null;
+	  };
 
 export type Runtime = {
 	nextId: number;
@@ -88,7 +106,8 @@ export type Runtime = {
 	rootKey?: number;
 	element: Child;
 	tree: Instance | null;
-	dependencies: Dependencies;
+	/** コンポーネントの外側で読んだ状態を受け持つ範囲。 */
+	scope: Scope;
 	dirty: boolean;
 	busy: boolean;
 	listeners: Map<string, Set<(payload: any) => void>>;
@@ -116,7 +135,7 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 	nextId: 1,
 	element: null,
 	tree: null,
-	dependencies: new Map(),
+	scope: { parent: null, dependencies: new Map() },
 	dirty: false,
 	busy: false,
 	background: false,
@@ -130,13 +149,28 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 		keyboardHeight: 0,
 		reducedMotion: false,
 		colorScheme: "light",
+		fontScale: 1,
+		highContrast: false,
 	},
 	engine: null,
 	states: new Map(),
 });
 
-/** 1 回の描画で集めるもの。 */
-export type Pass = { ops: unknown[][]; effects: Array<() => void>; cleanups: Array<() => void> };
+/** 1 回の描画で集めるもの。描画に成功するまで、購読と画面には反映しない。 */
+export type Pass = {
+	ops: unknown[][];
+	effects: Array<() => void>;
+	cleanups: Array<() => void>;
+	/** 依存にかかわらず、すべてのコンポーネントを評価する。 */
+	full: boolean;
+	/** 開始時に予約されていた範囲と、その祖先。 */
+	stale: ReadonlySet<Scope>;
+	path: ReadonlySet<Scope>;
+	/** 評価中の範囲。 */
+	scope: Scope;
+	evaluated: Array<[Scope, Dependencies]>;
+	released: Scope[];
+};
 
 /** 描き直す処理を登録する。 */
 export function setFlush(next: () => void): void {
@@ -146,34 +180,54 @@ export function setFlush(next: () => void): void {
 /** 再描画を予約し、処理中でなければすぐ描く。 */
 export function schedule(): void {
 	// 最初の評価中はまだ画面に何もない。
-	if (!runtime.tree) return;
+	if (!runtime.tree) {
+		return;
+	}
+
 	runtime.dirty = true;
-	if (!runtime.busy) batch(() => {});
+
+	if (!runtime.busy) {
+		batch(() => {});
+	}
+}
+
+/** 予約がなくなるまで描画と副作用を繰り返す。失敗した処理があっても残りを続ける。 */
+function settle(errors: unknown[]): void {
+	for (let round = 0; runtime.dirty || hasEffects(); round++) {
+		if (round === 50) {
+			runtime.dirty = false;
+			cancelEffects();
+			errors.push(new Error("velix: too many re-renders; is state set during every render?"));
+			return;
+		}
+
+		if (runtime.dirty) {
+			runAll([() => runtime.flush?.()], errors);
+		}
+
+		runEffects(errors);
+	}
 }
 
 /** `work` を実行し、その中の state 変更をまとめて 1 回描画する。 */
 export function batch<T>(work: () => T): T {
-	const nested = runtime.busy;
-	runtime.busy = true;
-	try {
+	if (runtime.busy) {
 		return work();
-	} finally {
-		if (!nested) {
-			try {
-				for (let round = 0; runtime.dirty || hasEffects(); round++) {
-					if (round === 50) {
-						runtime.dirty = false;
-						cancelEffects();
-						throw new Error(
-							"velix: too many re-renders; is state set during every render?",
-						);
-					}
-					if (runtime.dirty) runtime.flush?.();
-					runEffects();
-				}
-			} finally {
-				runtime.busy = false;
-			}
-		}
 	}
+
+	const errors: unknown[] = [];
+	let result: T | undefined;
+
+	runtime.busy = true;
+
+	try {
+		runAll([() => { result = work(); }], errors);
+		settle(errors);
+	} finally {
+		runtime.busy = false;
+	}
+
+	raise(errors);
+
+	return result as T;
 }

@@ -22,7 +22,7 @@
 | Phase 7 | [お茶の時間](../examples/notifications/src/App.tsx) と [許可と中止の試験](../crates/velix-engine/tests/notifications.rs) | iOS と Android の仮想端末で許可と拒否、投稿を確認。iOS は再起動後の許可状態、Android は登録された日本語の題名と本文、一件への置き換えも確認。Mac と Web は設定の照会だけを行い、利用者の通知設定は変更せず。Web の許可と投稿は代役で検査 |
 | Phase 7 | [旅の一枚](../examples/camera/src/App.tsx) と [合成画像の検査](../scripts/mobile/android/CameraChecks.java) | Android の描画面で横長画像の色と消去、撮り直しの中止・不正な形式・サイズ上限を確認。Web で 320 × 568 と 640 × 360 の画面を使い、横長 PNG の表示、中止、壊れた JPEG の拒否、縦長 JPEG への置換と消去を確認。実際のカメラと個人の写真は未使用 |
 | Phase 7 | [いまの座標](../examples/location/src/App.tsx) と [Web の測位の代役](../scripts/web/location-fixture.js) | Web の同梱版の一時コピーで 320 × 568、390 × 764、640 × 360 を試験。初回取得、消去、拒否、手動中止、時間切れ、再取得に対し 5 件の監視を解除。実際の位置や設定には触れていない |
-| 機能の選択 | `velix inspect --json` と [同梱版の検査](../scripts/verify-runtime.mjs) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
+| 機能の選択 | `velix inspect --json` と [同梱版の検査](../scripts/verify-runtime.ts) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
 | 文字揃え | [ネイティブ版](../crates/velix-text-parley/tests/layout.rs) と [Web](../crates/velix-shell-web/tests/text.rs) | 中央と末尾の位置、折り返しと両端揃え、ネイティブの字形・選択範囲・キャレットの位置を検査 |
 | 読書メモ | [読書ノートの保存試験](../crates/velix-engine/tests/navigation.rs) | iOS と Android で入力、保存、再起動後の復元、削除の取り消しと確定、再起動後の空の一覧を確認。Web は日本語の保存と再読み込み、削除を確認。QuickJS で排他制御の競合を再現し、読み込みの再試行と保存失敗時の下書き保持を検査 |
 | 画面遷移 | [読書ノート](../examples/navigation/src/App.tsx) と [エンジンのテスト](../crates/velix-engine/tests/navigation.rs) | Web で日本語検索、メモの編集、戻る・進む、直接リンクと再読み込み、横画面でのスクロールを確認。QuickJS と JavaScriptCore で GoBack、Escape と TSX 更新時の入力保持を検査 |
@@ -38,6 +38,16 @@
 
 別の [反復検査](../crates/velix-engine/tests/counter.rs) は、モジュールごとに異なる文字列を使って 1 万回差し替えます。毎回ボタンを押し、見出し、累積値、命令数とエラーの有無を照合しました。[後処理の検査](../crates/velix-engine/tests/disposal.rs) では更新失敗時のタイマー、依存モジュール、同じ関数の再登録と状態宣言の削除を扱います。
 
+## 必須テストの補完
+
+[初期仕様](initial-specification.md) 第 36 章の必須テスト例と既存のテストを照合し、不足していた 3 項目を Linux x86_64、Rust 1.100.1 で追加しました。
+
+| 項目 | テスト | 確認した内容 |
+|---|---|---|
+| 無効なネイティブハンドル | [handles.rs](../crates/velix-engine/tests/handles.rs) | 削除済み・未作成・範囲外の番号、循環する親子、番号の二重使用が表示に影響しない。根を含む要素を消すと次の描画で異常終了する不具合を修正し、新しい根を置けることも検査 |
+| ビルド失敗時の復旧 | [lifecycle.rs](../crates/velix-cli/tests/lifecycle.rs) | 失敗したホストを保存せず、ソースの修正後に同じコマンドで準備できる。後の失敗で以前の成果物を失わない |
+| CLI の終了処理 | [lifecycle.rs](../crates/velix-cli/tests/lifecycle.rs) | SIGINT と SIGTERM で終了コード 0 になり、自分のホストだけを止める。型検査とホストのプロセス、開発用の接続を残さず、同じアプリを起動し直せる。ホストの異常終了では 1 を返す |
+
 ## 自動検査
 
 `scripts/verify.sh` が Rust の整形、警告、テスト、TypeScript の型とテスト、Web、サンプル、ドキュメントの例を検査します。外部ツールや仮想端末を必要とするテストは条件を満たした環境で個別に実行します。反復テストでは JS エンジンごとに独立したプロセスを使います。
@@ -51,7 +61,7 @@
 | サンプル | 11 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
 | モバイルの画面 | [同梱版の統合テスト](mobile-testing.md) で iOS 26.5 と Android API 37 の各 8 サンプルが成功。文字とボタンの識別、画面の回転、復帰、英数字入力、消去、遷移、保存の復元、選色、2 本指の操作、日本語の編集、通知の許可と拒否を確認。iOS は画面操作 9 件とテストホスト 2 件、Android は画面操作 9 件とアプリ内の API 検査 5 件 |
 | ホストの追加検査 | macOS は 8 通り、iOS は 16 通り、Android は 32 通りの同梱用 feature で Clippy が成功。Android は開発版と同梱版 32 通りの JNI 試験も成功 |
-| 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.mjs) と [ネイティブ](../scripts/verify-runtime.mjs) の既知の開発用識別子の照合を含む |
+| 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.ts) と [ネイティブ](../scripts/verify-runtime.ts) の既知の開発用識別子の照合を含む |
 
 ## 仮想端末での再試験
 
@@ -61,7 +71,7 @@ iOS 27.2 の初回検査では「旅の一枚」の非対応表示を含む 7 �
 
 ## おおよその位置の一回取得
 
-[いまの座標](../examples/location/src/App.tsx) を `--optimize size` で作成しました。位置情報を有効にした Android APK の権限は `ACCESS_COARSE_LOCATION` の一件だけでした。[使用と設定の比較](../scripts/verify-android-location.mjs) で APK の署名、16 KB 整列、権限、DEX を照合しました。SDK を使わない場合、使っても設定がない場合、代役だけの場合は測位クラスと権限の両方が省かれました。
+[いまの座標](../examples/location/src/App.tsx) を `--optimize size` で作成しました。位置情報を有効にした Android APK の権限は `ACCESS_COARSE_LOCATION` の一件だけでした。[使用と設定の比較](../scripts/verify-android-location.ts) で APK の署名、16 KB 整列、権限、DEX を照合しました。SDK を使わない場合、使っても設定がない場合、代役だけの場合は測位クラスと権限の両方が省かれました。
 
 Android API 37 の [検査専用アプリ](../scripts/mobile/android/VelixChecks.java) で起動、押下後にだけ開く許可画面、拒否後の表示と未許可状態を確認しました。[JVM と JNI](../crates/velix-shell-android/tests/java/dev/velix/shell/JniTest.java)、[QuickJS と JavaScriptCore](../crates/velix-engine/tests/location.rs) には架空の値を渡し、正常終了、無効な座標、古い要求、時間切れ、中止、復帰を検査しました。実際の位置を収集していないため、実機での測位速度、精度、電力消費は未測定です。
 
@@ -186,6 +196,37 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 | macOS | 2,542,255 B | 2,475,359 B | 66,896 B |
 | iOS シミュレーター | 2,524,203 B | 2,440,763 B | 83,440 B |
 | Android arm64 | 4,739,700 B | 4,629,108 B | 110,592 B |
+
+## Miri と Sanitizer
+
+[初期仕様](initial-specification.md) 第 36 章の Miri と Sanitizer の記録です。**この項目は完了していません。** 2026 年 12 月 24 日（日本時間）に検査を中止する指示があり、途中で止めました。次の結果は中止前の実行で、その後の main では確認していません。
+
+### Miri
+
+Linux x86_64、rustc 1.103.0-nightly（2026-12-22）、`MIRIFLAGS=-Zmiri-disable-isolation cargo +nightly miri test -p <クレート>` です。対象のコードは `df15933` から `29d35bb` までの main です。
+
+| 対象 | 結果 |
+|---|---|
+| velix-protocol、velix-platform、velix-shell-web、velix-engine の単体テスト | 成功 |
+| velix-storage | 成功。Miri は遅いため、完了を待つ上限を Miri のときだけ 600 秒にしました |
+| velix-render-cpu | 画素のテスト 6 件中 1 件が成功。4 件は vello_cpu 0.5.0 が内部の作業領域を `u32` として読むときに、Miri が割り当てた位置の整列が足りず停止しました。通常の確保では起きていません。文字の 1 件は fontconfig の呼び出しに Miri が対応していません |
+| velix-compiler | 単体 3 件は成功。`rejects_external_symlink_after_success` で、lightningcss 1.0.0-alpha.72 の `values/string.rs:65` が Stacked Borrows（実験中の規則）の違反と報告されて停止しました。呼び出し元は `crates/velix-compiler/src/style.rs` です。原因の切り分けと残りのテストは未実施です |
+| velix-android-package | 未実行 |
+| QuickJS や OS の API を呼ぶテストとホスト | 対象外。Miri は外部の C の関数を実行できません |
+
+### Linux の Sanitizer
+
+`29d35bb` を複製し、`RUSTFLAGS=-Zsanitizer=address CC=clang CFLAGS=-fsanitize=address` と `--target x86_64-unknown-linux-gnu` で実行しました。対象は protocol、platform、storage、engine、js-quickjs、text-parley、render-cpu、compiler、dev-client、shell-headless、shell-web、cli、android-package です。
+
+- AddressSanitizer（LeakSanitizer は既定のまま）は 295 件成功、失敗 0、対象外 9 で、メモリの誤りの報告はありません。QuickJS の C コードも計測対象で、C のスタックの検査は切っていません。
+- そのままでは QuickJS のスタックの上限 1 MiB を超え、`Maximum call stack size exceeded` で多数のテストが失敗します。上の結果は、複製の中だけで `STACK_SIZE` を 8 MiB にし、`RUST_MIN_STACK=67108864` を指定した値です。製品のコードは変えていません。
+- velix-cli の `dev web` のテストには、nightly にも `wasm32-unknown-unknown` が必要です。
+- ThreadSanitizer（`-Zsanitizer=thread -Zbuild-std`）は velix-storage と velix-dev-client の 22 件が成功し、競合の報告はありません。ほかのクレートは未実行です。
+- Rust の標準ライブラリは AddressSanitizer の計測対象外です。
+
+### Apple の AddressSanitizer
+
+Mac の担当の報告です。`df15933`、rustc 1.100.0、aarch64-apple-darwin で、velix-js-jsc、velix-render-apple、velix-notifications-apple、velix-shell-macos、velix-js-quickjs、velix-engine の 158 件が成功、失敗 0、対象外 2 で、メモリの誤りの報告はありません。初回は QuickJS の 17 件が同じスタックの上限で失敗し、成功した実行では C のスタックの検査と、関数から戻った後の使用の検査を切っています。iOS ホスト、画面の操作、LeakSanitizer、ThreadSanitizer、Main Thread Checker は未実施です。
 
 ## 対象外
 

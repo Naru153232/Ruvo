@@ -7,6 +7,7 @@ use velix_compiler::{Compiler, NativeFeatures, UpdateSet};
 /// 1 ファイルのアプリを公開 API で変換する。
 fn compile(source: &str) -> UpdateSet {
 	let root = tempfile::tempdir().unwrap();
+
 	fs::write(root.path().join("app.ts"), source).unwrap();
 	Compiler::new(root.path(), "app.ts").build_all().unwrap()
 }
@@ -25,6 +26,7 @@ fn device_imports_follow_implementation_modules() {
 		export const label = OS.name + SystemTheme.current;
 	"#,
 	);
+
 	assert!(contains(&update, "velix/environment"));
 	assert!(!contains(&update, "velix/device"));
 	assert!(!contains(&update, "velix/haptics"));
@@ -39,6 +41,7 @@ fn device_imports_follow_implementation_modules() {
 		export const copy = () => Clip.writeText("青").catch(e => e instanceof DeviceError);
 	"#,
 	);
+
 	assert!(contains(&copy, "velix/clipboard"));
 	assert!(contains(&copy, "velix/operation"));
 	assert!(!contains(&copy, "velix/haptics"));
@@ -56,6 +59,7 @@ fn files_are_independent_of_settings() {
 		let update = compile(&format!(
 			r#"import {{ FileSystem as Disk }} from "{path}"; export const names = Disk.list;"#
 		));
+
 		assert!(contains(&update, "velix/files"));
 		assert!(!contains(&update, "velix/storage"));
 		assert_eq!(
@@ -76,9 +80,11 @@ fn indirect_imports_keep_the_device_surface() {
 		r#"export { Haptics } from "velix/device";"#,
 	] {
 		let update = compile(source);
+
 		assert!(contains(&update, "velix/device"), "{source}");
 		assert!(contains(&update, "velix/clipboard"), "{source}");
 		let bundle = update.package(true, false).unwrap();
+
 		assert!(bundle.features.haptics, "{source}");
 		assert!(bundle.features.camera, "{source}");
 		assert!(!bundle.features.notifications);
@@ -97,6 +103,7 @@ fn explicit_notification_imports_only() {
 		export const fake = createNotificationMock("denied" as PermissionState);
 	"#,
 	);
+
 	assert!(!contains(&mock, "velix/notifications"));
 	assert_eq!(
 		mock.package(true, false).unwrap().features,
@@ -108,6 +115,7 @@ fn explicit_notification_imports_only() {
 		export const status = Permissions.query("notifications");
 	"#,
 	);
+
 	assert_eq!(
 		real.package(true, true).unwrap().features,
 		NativeFeatures {
@@ -127,15 +135,19 @@ fn camera_requires_the_implementation() {
 		r#"import { Platform } from "velix/device"; export const x = Platform;"#,
 	] {
 		let update = compile(source);
+
 		assert!(!contains(&update, "velix/camera"));
 		assert!(!contains(&update, "velix/camera-web"));
 		assert!(!update.package(true, true).unwrap().features.camera);
 	}
+
 	let real = compile(
 		r#"import { Camera as Lens } from "velix/device";
 		export const capture = () => Lens.capture();"#,
 	);
+
 	assert!(contains(&real, "velix/camera"));
+
 	for minify in [true, false] {
 		assert_eq!(
 			real.package(true, minify).unwrap().features,
@@ -159,6 +171,7 @@ fn features_follow_the_final_bundle() {
 	"#,
 	);
 	let bundle = update.package(true, false).unwrap();
+
 	assert!(bundle.features.haptics && bundle.features.storage && bundle.features.notifications);
 	assert!(!bundle.features.files);
 	assert!(!contains(&update, "velix/clipboard"));
@@ -167,11 +180,15 @@ fn features_follow_the_final_bundle() {
 		.iter_mut()
 		.find(|m| m.id == update.entry)
 		.unwrap();
+
 	entry.code = "console.log('単独');".into();
+
 	for minify in [true, false] {
 		let trimmed = update.package(true, minify).unwrap();
+
 		assert_eq!(trimmed.features, NativeFeatures::default());
 		let full = update.package(false, minify).unwrap();
+
 		assert_eq!(full.features, bundle.features);
 		assert!(full.code.len() > trimmed.code.len());
 	}
@@ -187,15 +204,31 @@ fn simple_screens_skip_numeric_motion() {
 		export const count = state(0);
 	"#,
 	);
+
 	assert!(contains(&update, "velix/core"));
 	assert!(contains(&update, "velix/app"));
 	assert!(!contains(&update, "velix"));
 	assert!(!contains(&update, "velix/animation"));
+
 	for tree_shaking in [false, true] {
 		let code = update.bundle_with_options(tree_shaking, true).unwrap();
+
 		assert!(!code.contains("velix/animation"));
 		assert!(!code.contains("Math.cos("));
 	}
+}
+
+/// レイアウト部品は使うときだけ含め、画面を先に接続する。
+#[test]
+fn layout_components_follow_imports() {
+	let plain = compile(r#"import { View } from "velix"; export const a = View;"#);
+
+	assert!(!contains(&plain, "velix/layout"));
+	let used = compile(r#"import { Row } from "velix"; export const a = Row;"#);
+
+	assert!(contains(&used, "velix/core"));
+	assert!(contains(&used, "velix/layout"));
+	assert!(!contains(&used, "velix"));
 }
 
 /// 補間を利用する経路を残し、名前付き import の順序にかかわらず画面を先に接続する。
@@ -210,16 +243,20 @@ fn numeric_motion_survives_alias_namespace_and_lazy_imports() {
 	] {
 		let update = compile(source);
 		let order = |name| update.modules.iter().position(|m| m.id == name).unwrap();
+
 		assert!(order("velix/core") < order("velix/animation"), "{source}");
 		let bundle = update.package(true, true).unwrap();
+
 		assert!(bundle.code.contains("velix/animation"), "{source}");
 	}
+
 	let lazy = compile(
 		r#"import { Text } from "velix";
 		export const label = Text;
 		export const play = () => import("velix/animation");"#,
 	);
 	let bundle = lazy.package(true, true).unwrap();
+
 	assert_eq!(bundle.lazy_modules.unwrap(), ["velix/animation"]);
 }
 
@@ -233,15 +270,18 @@ fn location_only_follows_real_imports() {
 		r#"import { Camera } from "velix/device"; export const x = Camera;"#,
 	] {
 		let update = compile(source);
+
 		assert!(!contains(&update, "velix/location"));
 		assert!(!contains(&update, "velix/location-web"));
 		assert!(!update.bundle().unwrap().contains("watchPosition"));
 		assert!(!update.package(true, true).unwrap().features.location);
 	}
+
 	let real = compile(
 		r#"import { Location as Here } from "velix/device";
 		   export const x = Here.current;"#,
 	);
+
 	assert!(real.package(true, true).unwrap().features.location);
 	assert!(contains(&real, "velix/location"));
 	assert!(contains(&real, "velix/location-web"));

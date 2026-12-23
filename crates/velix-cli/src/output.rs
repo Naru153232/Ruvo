@@ -41,28 +41,35 @@ impl Output {
 			.and_then(|s| s.to_str())
 			.context("出力先の名前が不正です")?;
 		let mut parent = root.to_owned();
+
 		for part in relative.parent().context("出力先が空です")?.components() {
 			parent.push(part);
+
 			if let Err(e) = fs::create_dir(&parent)
 				&& e.kind() != ErrorKind::AlreadyExists
 			{
 				return Err(e.into());
 			}
+
 			ensure!(
 				parent.symlink_metadata()?.is_dir(),
 				"出力先の親にリンクを使えません"
 			);
 		}
+
 		let lock_path = parent.join(format!(".{name}.velix-lock"));
+
 		if let Ok(meta) = lock_path.symlink_metadata() {
 			ensure!(meta.is_file(), "ロックファイルが不正です");
 		}
+
 		let lock = File::options()
 			.read(true)
 			.write(true)
 			.create(true)
 			.truncate(false)
 			.open(lock_path)?;
+
 		lock.try_lock()
 			.context("同じ場所に別のビルドが出力しています")?;
 		let tray = tempfile::Builder::new()
@@ -74,6 +81,7 @@ impl Output {
 			tray,
 			_lock: OutputLock(lock),
 		};
+
 		output.check()?;
 		Ok(output)
 	}
@@ -87,6 +95,7 @@ impl Output {
 			Err(e) if e.kind() == ErrorKind::NotFound => None,
 			_ => bail!("出力記録を確認できません。別の出力先を指定してください"),
 		};
+
 		match self.path.symlink_metadata() {
 			Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
 			Ok(meta)
@@ -106,12 +115,16 @@ impl Output {
 	/// 直前のビルドから変わっていない出力だけを、移動してから削除する。
 	pub(super) fn remove(self, dry_run: bool) -> Result<()> {
 		ensure!(self.check()?, "出力がありません");
+
 		if dry_run {
 			println!("削除対象 {}", self.path.display());
 			return Ok(());
 		}
+
 		let old = self.tray.path().join("old");
+
 		fs::rename(&self.path, &old)?;
+
 		if let Err(error) = fs::remove_file(&self.record) {
 			if fs::rename(&old, &self.path).is_err() {
 				bail!(
@@ -119,8 +132,10 @@ impl Output {
 					self.tray.keep().display()
 				);
 			}
+
 			return Err(error.into());
 		}
+
 		self.tray.close()?;
 		println!("削除しました {}", self.path.display());
 		Ok(())
@@ -134,19 +149,23 @@ impl Output {
 	/// 完成してから入れ替える。記録の更新に失敗したときも元のディレクトリを戻す。
 	pub(super) fn publish(self) -> Result<(u64, PathBuf)> {
 		let staged = self.staging();
+
 		ensure!(
 			staged.symlink_metadata()?.is_dir(),
 			"出力用ディレクトリがありません"
 		);
 		let (size, digest) = fingerprint(&staged)?;
 		let mut record = tempfile::NamedTempFile::new_in(self.tray.path())?;
+
 		record.write_all(digest.as_bytes())?;
 		record.as_file().sync_all()?;
 		let old = self.tray.path().join("old");
 		let replace = self.check()?;
+
 		if replace {
 			fs::rename(&self.path, &old)?;
 		}
+
 		let mut installed = false;
 		let result = (|| -> Result<()> {
 			fs::rename(&staged, &self.path)?;
@@ -154,6 +173,7 @@ impl Output {
 			record.persist(&self.record)?;
 			Ok(())
 		})();
+
 		if let Err(error) = result {
 			if (installed && fs::rename(&self.path, &staged).is_err())
 				|| (replace && fs::rename(&old, &self.path).is_err())
@@ -163,8 +183,10 @@ impl Output {
 					self.tray.keep().display()
 				);
 			}
+
 			return Err(error);
 		}
+
 		Ok((size, self.path))
 	}
 }
@@ -179,8 +201,10 @@ mod tests {
 		let base = tempfile::tempdir()?;
 		let root = base.path();
 		let path = Path::new("dist/web");
+
 		for body in ["first", "next"] {
 			let output = Output::new(root, path)?;
+
 			assert!(Output::new(root, path).is_err());
 			fs::create_dir(output.staging())?;
 			fs::write(output.staging().join("index.html"), body)?;
@@ -190,9 +214,12 @@ mod tests {
 				body
 			);
 		}
+
 		let output = Output::new(root, path)?;
+
 		fs::create_dir(output.staging())?;
 		let custom = root.join(path).join("original");
+
 		fs::write(&custom, "user")?;
 		assert!(output.publish().is_err());
 		assert!(Output::new(root, path).is_err());
@@ -205,16 +232,21 @@ mod tests {
 	#[test]
 	fn reject_traversal_and_links() -> Result<()> {
 		let root = tempfile::tempdir()?;
+
 		for path in [".", "", "../escape", "/absolute", "dist/../src"] {
 			assert!(Output::new(root.path(), Path::new(path)).is_err());
 		}
+
 		#[cfg(unix)]
 		{
 			let other = tempfile::tempdir()?;
+
 			std::os::unix::fs::symlink(other.path(), root.path().join("link"))?;
+
 			for path in ["link", "link/sub"] {
 				assert!(Output::new(root.path(), Path::new(path)).is_err());
 			}
+
 			assert_eq!(other.path().read_dir()?.count(), 0);
 		}
 		Ok(())

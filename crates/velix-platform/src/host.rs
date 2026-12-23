@@ -51,6 +51,24 @@ pub trait Platform {
 		crate::DeviceSupport::default()
 	}
 
+	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
+	fn service_support(&self) -> crate::ServiceSupport {
+		crate::ServiceSupport::default()
+	}
+
+	/// 検査済みの依頼を受け付ける。結果は Engine の処理が終わった後、UI スレッドで
+	/// 同じ番号を付けて一度だけ返す。内容や失敗の詳細を記録に出さない。
+	fn start_service(
+		&mut self,
+		_token: u64,
+		_request: crate::ServiceRequest,
+	) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
+	/// 未完了の依頼を止める。既に OS が確定した変更は戻さなくてよい。
+	fn cancel_service(&mut self, _token: u64) {}
+
 	/// このホストが概算の位置を返す仕組みを持つか調べる。
 	fn supports_location(&self) -> bool {
 		false
@@ -173,6 +191,11 @@ pub struct Viewport {
 	pub color_scheme: ColorScheme,
 	/// OSの「視差効果を減らす」設定。
 	pub reduced_motion: bool,
+	/// OSの文字サイズの設定。標準を1とする倍率で、Engineがすべての文字に掛ける。
+	/// 正の有限の値でなければ1とみなす。
+	pub font_scale: f32,
+	/// OSの「コントラストを上げる」設定。CSSの `prefers-contrast: more` になる。
+	pub high_contrast: bool,
 }
 
 impl Viewport {
@@ -186,6 +209,8 @@ impl Viewport {
 			keyboard_height: 0.0,
 			color_scheme: ColorScheme::Light,
 			reduced_motion: false,
+			font_scale: 1.0,
+			high_contrast: false,
 		}
 	}
 
@@ -241,24 +266,4 @@ pub enum TextInputKind {
 	Url,
 	Phone,
 	Search,
-}
-
-/// 支援技術に見せる要素。ホストが一覧をOSの形式に直す。
-#[derive(Debug, Clone, PartialEq)]
-pub struct SemanticsNode {
-	pub id: crate::NodeId,
-	pub role: Role,
-	pub label: String,
-	pub value: Option<String>,
-	pub bounds: Rect,
-	pub focused: bool,
-	pub disabled: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-	Button,
-	TextInput,
-	Text,
-	Image,
 }

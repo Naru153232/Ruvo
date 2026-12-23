@@ -10,6 +10,7 @@ use velix_platform::{
 use velix_protocol::{EngineError, EngineMessage, Update};
 
 use crate::css::cascade::StyleSet;
+use crate::css::style::TextScale;
 use crate::device::Gesture;
 use crate::hit;
 use crate::input::Input;
@@ -47,6 +48,8 @@ pub struct Engine<P, J, T> {
 	notifications: crate::notifications::Notifications,
 	/// 前面で一件だけ受け付ける位置の取得。
 	location: crate::location::Location,
+	/// 通信、機密情報、本人確認と共有の結果待ち。
+	services: crate::service::Services,
 	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
 	pub(crate) camera: crate::camera::Camera,
 	/// 受け取った画像ファイルの中身。
@@ -74,6 +77,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			message: format!("resources.json を開けません。{error}"),
 			..Default::default()
 		})?;
+
 		js.eval("application.js", script)?;
 		Self::from_package(platform, js, text, viewport, resources)
 	}
@@ -87,18 +91,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		resources: velix_protocol::Resources,
 	) -> Result<Self, ScriptError> {
 		let mut engine = Self::initialize(platform, js, text, viewport);
+
 		engine.apply_assets(resources.assets, &[]);
 		engine.apply_styles(resources.styles, &[]);
 		let started = engine.js.call("start", "")?;
+
 		if let Some(error) = engine.collect(false).into_iter().next() {
 			return Err(error);
 		}
+
 		if started != "true" {
 			return Err(ScriptError {
 				message: "アプリの開始に失敗しました".to_owned(),
 				..Default::default()
 			});
 		}
+
 		engine.settle();
 		Ok(engine)
 	}
@@ -123,6 +131,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			storage_wake: None,
 			notifications: Default::default(),
 			location: Default::default(),
+			services: Default::default(),
 			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
@@ -131,13 +140,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			(s.supports_settings(), s.supports_files())
 		});
 		let support = engine.platform.device_support();
+		let services = engine.platform.service_support();
 		let host = json!({
 			"name": engine.platform.name(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
 			"notifications": engine.platform.supports_notifications(),
 			"location": engine.platform.supports_location(),
 			"camera": engine.platform.supports_camera(),
+			"network": services.network, "secrets": services.secrets,
+			"biometrics": services.biometrics, "share": services.share,
 		});
+
 		engine.emit(0, "hostInfo", host);
 		engine.emit(0, "viewport", viewport_payload(&viewport));
 		engine.settle();
@@ -152,6 +165,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 書体を加え、名前を返す。
 	pub fn register_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
 		let names = self.add_font(bytes)?;
+
 		self.settle();
 		Ok(names)
 	}
@@ -159,6 +173,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 開発サーバーから届いた変更を反映し、結果をサーバーに返す。失敗しても前の画面を保つ。
 	pub fn apply_update(&mut self, update: Update) {
 		let start = self.platform.now();
+
 		self.apply_assets(update.assets, &update.removed);
 		self.apply_styles(update.styles, &update.removed);
 		let entry = &update.entry;
@@ -181,9 +196,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		} else {
 			&errors[..]
 		};
+
 		match failure {
 			None => {
 				let ms = self.platform.now() - start;
+
 				self.platform.send(EngineMessage::Applied {
 					rev: update.rev,
 					ms,
@@ -191,21 +208,26 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			Some(error) => self.report(&error, Some(update.rev)),
 		}
+
 		for error in rest {
 			self.report(error, None);
 		}
+
 		self.settle();
 	}
 
 	/// スタイルを入れ替える。JSは動かさない。
 	fn apply_styles(&mut self, styles: Vec<velix_protocol::Style>, removed: &[String]) {
 		let mut changed = self.styles.remove(removed);
+
 		if !styles.is_empty() {
 			changed = true;
+
 			for warning in self.styles.replace(styles) {
 				self.platform.log(LogLevel::Warn, &warning);
 			}
 		}
+
 		if changed {
 			self.tree.depends_on_siblings = self.styles.depends_on_siblings;
 			self.restyle_all();
@@ -239,6 +261,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			Event::ImageLoaded { id, result } => self.image_loaded(id, result),
 		};
+
 		self.settle();
 		handled
 	}
@@ -251,6 +274,25 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	) {
 		match self
 			.location
+			.complete(&mut self.js, self.platform.now(), token, result)
+		{
+			Ok(false) => return,
+			Ok(true) => (),
+			Err(error) => self.report(&error, None),
+		}
+
+		self.collect_and_report(false);
+		self.settle();
+	}
+
+	/// ホストが UI スレッドで通信や保存などの結果を返す。中止した依頼の結果は捨てる。
+	pub fn complete_service(
+		&mut self,
+		token: u64,
+		result: Result<velix_platform::ServiceReply, velix_platform::DeviceError>,
+	) {
+		match self
+			.services
 			.complete(&mut self.js, self.platform.now(), token, result)
 		{
 			Ok(false) => return,
@@ -275,6 +317,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Ok(true) => (),
 			Err(error) => self.report(&error, None),
 		}
+
 		self.collect_and_report(false);
 		self.settle();
 	}
@@ -293,6 +336,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Ok(true) => (),
 			Err(error) => self.report(&error, None),
 		}
+
 		self.collect_and_report(false);
 		self.settle();
 	}
@@ -302,11 +346,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if self.viewport == viewport {
 			return true;
 		}
+
 		self.viewport = viewport;
 		self.tree.needs_layout = true;
 		self.restyle_all();
 		self.emit(0, "viewport", viewport_payload(&viewport));
 		self.input.reveal_focus = true;
+		self.input.reveal_caret = true;
 		true
 	}
 
@@ -315,17 +361,23 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if state != Lifecycle::Active {
 			self.cancel_pointers();
 		}
+
 		let background = state == Lifecycle::Background;
+
 		if background != self.background {
 			self.background = background;
+
 			if background && let Err(error) = self.location.pause(&mut self.platform, &mut self.js)
 			{
 				self.report(&error, None);
 			}
+
 			let kind = if background { "pause" } else { "resume" };
+
 			self.emit(0, kind, Value::Null);
 			self.dirty = true;
 		}
+
 		true
 	}
 
@@ -333,15 +385,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn wake(&mut self) {
 		self.requested_wake = None;
 		let now = self.platform.now();
+
 		if self.js_wake.is_some_and(|at| at <= now) && !self.background {
 			self.run_script("tick", now);
 		}
+
 		if !self.background && self.storage_wake.is_some_and(|at| at <= now) {
 			self.storage_wake = None;
+
 			if let Err(error) = crate::storage::poll(&mut self.platform, &mut self.js) {
 				self.report(&error, None);
 			}
 		}
+
 		self.input_wake(now);
 		self.collect_and_report(false);
 	}
@@ -364,6 +420,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 		};
 		let pressed = id != 0 && !self.background && matches!(kind, "click" | "longpress");
+
 		self.collect_and_report(pressed);
 		handled
 	}
@@ -379,6 +436,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn collect(&mut self, pressed: bool) -> Vec<ScriptError> {
 		let mut errors = Vec::new();
 		let mut gesture = Gesture::new(pressed);
+
 		for _ in 0..MAX_DRAINS {
 			let (output, failures) = match self.scripts.drain(&mut self.js) {
 				Ok(result) => result,
@@ -387,19 +445,25 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					break;
 				}
 			};
+
 			(self.js_wake, self.js_frame) = (output.wake, output.frame);
 			let idle = output.ops.is_empty() && output.logs.is_empty() && failures.is_empty();
+
 			errors.extend(failures);
+
 			for (level, message) in output.logs {
 				self.platform.log(log_level(&level), &message);
 			}
+
 			for op in &output.ops {
 				self.apply_op(op, &mut gesture);
 			}
+
 			if idle {
 				break;
 			}
 		}
+
 		errors
 	}
 
@@ -410,13 +474,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let (Some(kind), Some(target)) = (text(0), id(1)) else {
 			return;
 		};
+
 		if kind == "device" {
 			if let Err(error) = gesture.request(&mut self.platform, &mut self.js, target, &op[2..])
 			{
 				self.report(&error, None);
 			}
+
 			return;
 		}
+
 		if kind == "location" {
 			if let Err(error) =
 				self.location
@@ -424,8 +491,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			{
 				self.report(&error, None);
 			}
+
 			return;
 		}
+
+		if kind == "service" {
+			if let Err(error) =
+				self.services
+					.request(&mut self.platform, &mut self.js, gesture, target, &op[2..])
+			{
+				self.report(&error, None);
+			}
+			return;
+		}
+
 		if kind == "camera" {
 			if let Err(error) =
 				self.camera
@@ -433,8 +512,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			{
 				self.report(&error, None);
 			}
+
 			return;
 		}
+
 		if kind == "notification" {
 			if let Err(error) = self.notifications.request(
 				&mut self.platform,
@@ -445,17 +526,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			) {
 				self.report(&error, None);
 			}
+
 			return;
 		}
+
 		if kind == "storage" {
 			if let Err(error) =
 				crate::storage::request(&mut self.platform, &mut self.js, target, &op[2..])
 			{
 				self.report(&error, None);
 			}
+
 			return;
 		}
+
 		self.dirty = true;
+
 		match (kind, text(2)) {
 			("create", Some(tag)) => self.tree.create(target, tag),
 			("text", Some(value)) => self.tree.create_text(target, value),
@@ -465,10 +551,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				let focus = self.tree.interaction.focus;
 				let edited = name == "value" && focus == Some(target);
 				let before = edited.then(|| self.text_input_state()).flatten();
+
 				self.tree.set_prop(target, name, value);
+
 				if name == "src" {
 					self.load_image(target, value.as_str());
 				}
+
 				// 入力のたびに同じ値を書き戻すアプリで知らせると、ホストがIMEの変換を中断する。
 				if edited && self.text_input_state() != before {
 					self.platform.text_input_changed();
@@ -495,6 +584,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			_ => String::new(),
 		};
 		let message = format!("{place}{}", error.message);
+
 		self.platform.log(LogLevel::Error, &message);
 		self.platform.send(EngineMessage::Error(EngineError {
 			rev,
@@ -521,18 +611,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for warning in std::mem::take(&mut self.tree.warnings) {
 			self.platform.log(LogLevel::Warn, &warning);
 		}
+
 		for image in std::mem::take(&mut self.tree.released_images) {
 			self.platform.release_image(image);
 		}
+
 		self.sync_focus();
+
 		if self.needs_frame() {
 			self.platform.request_frame();
 		}
+
 		let js_wake = self.js_wake.filter(|_| !self.background);
+
 		self.storage_wake = crate::storage::next_wake(&mut self.platform, self.storage_wake);
 		let storage_wake = self.storage_wake.filter(|_| !self.background);
 		let wakes = [js_wake, self.input.next_wake(), storage_wake];
 		let wake = wakes.into_iter().flatten().reduce(f64::min);
+
 		if wake != self.requested_wake {
 			self.requested_wake = wake;
 			self.platform.wake_at(wake);
@@ -544,6 +640,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if !self.needs_frame() {
 			return &self.scene;
 		}
+
 		self.snapshot_frame()
 	}
 
@@ -551,13 +648,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 背面では JS のフレーム処理や慣性スクロールを進めず、次の描画も予約しない。
 	pub fn snapshot_frame(&mut self) -> &Scene {
 		let now = self.platform.now();
+
 		if !self.background {
 			if self.js_frame {
 				self.run_script("frame", now);
 				self.collect_and_report(false);
 			}
+
 			self.fling(now);
 		}
+
 		self.update_layout(now);
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
@@ -585,9 +685,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			viewport: &self.viewport,
 			now,
 		};
+
 		restyler.run();
 		restyler.advance();
 		restyler.run();
+
 		if self.tree.needs_layout {
 			layout(&mut self.tree, &mut self.text, &self.viewport);
 			self.clamp_scroll();
@@ -601,6 +703,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.nodes
 			.iter()
 			.filter(|(_, node)| node.layout.scroll != velix_platform::Point::default());
+
 		for id in scrolled.map(|(id, _)| *id).collect::<Vec<_>>() {
 			let range = hit::scroll_range(&self.tree, id, &self.viewport);
 			let scroll = &mut self
@@ -610,6 +713,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				.expect("確認済み")
 				.layout
 				.scroll;
+
 			scroll.x = scroll.x.min(range.x);
 			scroll.y = scroll.y.min(range.y);
 		}
@@ -619,6 +723,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 /// SDKに渡す画面の値を作る。
 fn viewport_payload(viewport: &Viewport) -> Value {
 	let area = viewport.safe_area;
+
 	json!({
 		"width": viewport.width,
 		"height": viewport.height,
@@ -632,6 +737,8 @@ fn viewport_payload(viewport: &Viewport) -> Value {
 		},
 		"keyboardHeight": viewport.keyboard_height,
 		"reducedMotion": viewport.reduced_motion,
+		"fontScale": TextScale::new(viewport.font_scale).factor(),
+		"highContrast": viewport.high_contrast,
 		"colorScheme": if viewport.color_scheme == velix_platform::ColorScheme::Dark { "dark" } else { "light" },
 	})
 }

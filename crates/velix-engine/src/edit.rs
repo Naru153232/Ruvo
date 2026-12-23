@@ -5,11 +5,12 @@
 use std::ops::Range;
 
 use unicode_segmentation::UnicodeSegmentation;
-use velix_platform::{Paragraph, Span, TextAlign};
+use velix_platform::{Paragraph, Span, TextAlign, TextPosition};
 
 use crate::css::style::Style;
+use crate::history::History;
 
-/// 1行の入力欄。
+/// 1つの入力欄。
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Editor {
 	text: String,
@@ -17,6 +18,13 @@ pub struct Editor {
 	anchor: usize,
 	caret: usize,
 	composing: Option<Range<usize>>,
+	history: History,
+	/// 改行と折り返しのある欄か。
+	multiline: bool,
+	/// 文字を並べる幅。配置のときに決まる。
+	pub width: f32,
+	/// 折り返した行の中での、キャレットの置き方。
+	place: Place,
 	/// はみ出した文字を左へずらした長さ。
 	pub scroll: f32,
 }
@@ -46,6 +54,10 @@ pub enum EditCommand {
 	Copy,
 	Cut,
 	Paste,
+	Undo,
+	Redo,
+	/// 改行を入れる。1行の欄では何もしない。
+	InsertNewline,
 }
 
 /// キャレットの行き先。
@@ -55,24 +67,102 @@ pub enum Motion {
 	Right,
 	WordLeft,
 	WordRight,
+	/// 行の先頭。1行の欄では文字の先頭と同じ。
 	Start,
+	/// 行の末尾。1行の欄では文字の末尾と同じ。
 	End,
+	/// 上の行。上の行がなければ文字の先頭。
+	Up,
+	/// 下の行。下の行がなければ文字の末尾。
+	Down,
+	/// 文字全体の先頭。
+	TextStart,
+	/// 文字全体の末尾。
+	TextEnd,
 }
 
-/// 1行の段落を作る。
-pub fn paragraph(text: &str, style: &Style) -> Paragraph {
+/// 文字の位置だけでは決まらない、キャレットの置き方。文字か位置が変わると初めに戻る。
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+struct Place {
+	/// 折り返しや書く向きの変わる位置で、前の文字の側に置くか。
+	line_end: bool,
+	/// 上下に続けて動くときに保つ、横の位置。
+	column: Option<f32>,
+}
+
+/// 1つの書式の段落を作る。
+pub fn paragraph(text: &str, style: &Style, wrap: bool) -> Paragraph {
 	Paragraph {
 		spans: vec![Span {
 			text: text.to_owned(),
-			style: style.text.font.clone(),
+			style: style.text.scaled_font(),
 		}],
 		align: TextAlign::Start,
-		wrap: false,
+		wrap,
 		ellipsis: false,
 	}
 }
 
+/// 右から左へ書く文字か、その向きを指定する制御文字があるかを返す。
+pub fn has_right_to_left(text: &str) -> bool {
+	text.chars().any(|character| {
+		matches!(
+			character,
+			'\u{0590}'..='\u{08ff}'
+				| '\u{200f}'
+				| '\u{202b}'
+				| '\u{202e}'
+				| '\u{2067}'
+				| '\u{fb1d}'..='\u{fdff}'
+				| '\u{fe70}'..='\u{fefc}'
+				| '\u{10800}'..='\u{10fff}'
+				| '\u{1e800}'..='\u{1efff}'
+		)
+	})
+}
+
 impl Editor {
+	/// 改行と折り返しのある欄を作る。
+	pub fn multiline() -> Self {
+		Self {
+			multiline: true,
+			..Self::default()
+		}
+	}
+
+	/// 改行と折り返しのある欄かを返す。
+	pub fn is_multiline(&self) -> bool {
+		self.multiline
+	}
+
+	/// 配置に使う段落と、並べる幅を返す。1行の欄でも、右から左へ書く文字を右に寄せるために幅を使う。
+	/// `shown` は画面に出す文字。
+	pub fn paragraph(&self, shown: &str, style: &Style) -> (Paragraph, Option<f32>) {
+		(paragraph(shown, style, self.multiline), Some(self.width))
+	}
+
+	/// 折り返しや書く向きの変わる位置で、キャレットを前の文字の側に置くかを返す。
+	pub fn at_line_end(&self) -> bool {
+		self.place.line_end
+	}
+
+	/// 上下に続けて動いているときの、横の位置を返す。
+	pub fn column(&self) -> Option<f32> {
+		self.place.column
+	}
+
+	/// 配置から求めた位置へキャレットを動かす。`column` は、上下に動くときに保つ横の位置。
+	pub fn move_to(&mut self, position: TextPosition, extend: bool, column: Option<f32>) {
+		let caret = position.offset;
+
+		self.select(if extend { self.anchor } else { caret }, caret);
+
+		self.place = Place {
+			line_end: position.line_end,
+			column,
+		};
+	}
+
 	/// 文字を返す。
 	pub fn text(&self) -> &str {
 		&self.text
@@ -98,40 +188,99 @@ impl Editor {
 		if self.text == text {
 			return;
 		}
+
 		let at_end = self.caret == self.text.len();
-		text.clone_into(&mut self.text);
+		let old = std::mem::replace(&mut self.text, text.to_owned());
+
 		self.composing = None;
 		let caret = if at_end { text.len() } else { self.caret };
+
 		self.caret = self.boundary(caret);
 		self.anchor = self.caret;
+		self.place = Place::default();
+		self.history
+			.replaced_by_app(&old, text, (self.anchor, self.caret));
+	}
+
+	/// 直前の編集をアプリに知らせ終えたことを伝える。この後のアプリの変更は、編集とは別に扱う。
+	pub fn reported(&mut self) {
+		self.history.reported();
+	}
+
+	/// 履歴を忘れる。隠す文字を残さないために使う。
+	pub fn forget_history(&mut self) {
+		self.history.forget();
+	}
+
+	/// 元に戻せるかを返す。
+	pub fn can_undo(&self) -> bool {
+		self.history.can_undo()
+	}
+
+	/// やり直せるかを返す。
+	pub fn can_redo(&self) -> bool {
+		self.history.can_redo()
 	}
 
 	/// 文字の途中を指さないように、位置を前へずらす。
 	fn boundary(&self, mut offset: usize) -> usize {
 		offset = offset.min(self.text.len());
+
 		while !self.text.is_char_boundary(offset) {
 			offset -= 1;
 		}
+
 		offset
 	}
 
 	/// 範囲を選ぶ。`caret` が動く側。
 	pub fn select(&mut self, anchor: usize, caret: usize) {
-		self.anchor = self.boundary(anchor);
-		self.caret = self.boundary(caret);
+		let new = (self.boundary(anchor), self.boundary(caret));
+
+		if new != (self.anchor, self.caret) {
+			(self.anchor, self.caret) = new;
+			self.place = Place::default();
+
+			// 変換中は、変換が終わるまでを1つの単位にする。
+			if self.composing.is_none() {
+				self.history.close();
+			}
+		}
 	}
 
 	/// 範囲を `text` に置き換え、その末尾にキャレットを置く。範囲がなければ、変換中か選択中の
 	/// 文字を置き換える。
 	pub fn replace(&mut self, range: Option<Range<usize>>, text: &str) {
+		self.replace_with(range, text, false);
+	}
+
+	/// 選択範囲を、ほかの入力とまとめずに置き換える。
+	pub fn paste(&mut self, text: &str) {
+		self.finish_composing();
+		self.history.close();
+		self.replace(None, text);
+		self.history.close();
+	}
+
+	/// 範囲を置き換え、履歴に残す。`composing` は、続きのある変換の文字か。
+	fn replace_with(&mut self, range: Option<Range<usize>>, text: &str, composing: bool) {
 		let range = range
 			.or(self.composing.take())
 			.unwrap_or_else(|| self.selection());
 		let range = self.boundary(range.start)..self.boundary(range.end.max(range.start));
-		// 1行の欄なので改行は入れない。
-		let text = text.replace(['\n', '\r'], " ");
+		let text = match self.multiline {
+			true => text.replace("\r\n", "\n").replace('\r', "\n"),
+			// 1行の欄には改行を入れない。
+			false => text.replace(['\n', '\r'], " "),
+		};
+
+		let before = (self.anchor, self.caret);
+
+		self.history
+			.record(&self.text, range.clone(), &text, before, composing);
 		self.text.replace_range(range.clone(), &text);
 		self.composing = None;
+		self.place = Place::default();
 		self.caret = range.start + text.len();
 		self.anchor = self.caret;
 	}
@@ -143,7 +292,9 @@ impl Editor {
 			.clone()
 			.unwrap_or_else(|| self.selection())
 			.start;
-		self.replace(None, text);
+
+		self.replace_with(None, text, !text.is_empty());
+
 		if !text.is_empty() {
 			self.composing = Some(start..start + text.len());
 			self.select(start + selection.start, start + selection.end);
@@ -152,7 +303,9 @@ impl Editor {
 
 	/// 変換中の文字を、そのまま確定する。
 	pub fn finish_composing(&mut self) {
-		self.composing = None;
+		if self.composing.take().is_some() {
+			self.history.close();
+		}
 	}
 
 	/// 移動か削除を行う。文字が変わったかを返す。クリップボードを使う命令は何もしない。
@@ -164,57 +317,86 @@ impl Editor {
 			EditCommand::DeleteToStart => Motion::Start,
 			EditCommand::Move { to, extend } => {
 				let selection = self.selection();
-				self.caret = match to {
+				let caret = match to {
 					Motion::Left if !extend && !selection.is_empty() => selection.start,
 					Motion::Right if !extend && !selection.is_empty() => selection.end,
 					_ => self.target(to),
 				};
-				if !extend {
-					self.anchor = self.caret;
-				}
+
+				self.select(if extend { self.anchor } else { caret }, caret);
 				return false;
+			}
+			EditCommand::InsertNewline if self.multiline => {
+				self.replace(None, "\n");
+				return true;
 			}
 			EditCommand::SelectAll => {
 				self.select(0, self.text.len());
 				return false;
 			}
+			EditCommand::Undo | EditCommand::Redo => {
+				self.finish_composing();
+				let selection = match command {
+					EditCommand::Undo => self.history.undo(&mut self.text),
+					_ => self.history.redo(&mut self.text),
+				};
+
+				if let Some(selection) = selection {
+					(self.anchor, self.caret) = selection;
+					self.place = Place::default();
+				}
+
+				return selection.is_some();
+			}
 			_ => return false,
 		};
-		if self.selection().is_empty() {
-			self.anchor = self.target(target);
+
+		let mut range = self.selection();
+
+		if range.is_empty() {
+			let end = self.target(target);
+
+			range = end.min(self.caret)..end.max(self.caret);
 		}
-		let range = self.selection();
+
 		if range.is_empty() {
 			return false;
 		}
+
 		self.replace(Some(range), "");
 		true
 	}
 
-	/// 移動した先の位置を返す。見た目の1文字ずつ動く。
+	/// 配置を使わずに、移動した先の位置を返す。行ごとの移動と、右から左へ書く文字の移動は
+	/// [`crate::lines`] が扱う。
 	fn target(&self, motion: Motion) -> usize {
 		let (before, after) = self.text.split_at(self.caret);
 		let len = self.text.len();
 		let is_word = |(_, word): &(usize, &str)| !word.trim().is_empty();
+
 		match motion {
 			Motion::Left => {
 				let last = before.grapheme_indices(true).next_back();
+
 				last.map_or(0, |(index, _)| index)
 			}
 			Motion::Right => {
 				let next = after.graphemes(true).next();
+
 				self.caret + next.map_or(0, str::len)
 			}
 			Motion::WordLeft => {
 				let word = before.split_word_bound_indices().rev().find(is_word);
+
 				word.map_or(0, |(index, _)| index)
 			}
 			Motion::WordRight => {
 				let word = after.split_word_bound_indices().find(is_word);
+
 				word.map_or(len, |(index, word)| self.caret + index + word.len())
 			}
-			Motion::Start => 0,
-			Motion::End => len,
+			Motion::Start | Motion::Up | Motion::TextStart => 0,
+			Motion::End | Motion::Down | Motion::TextEnd => len,
 		}
 	}
 
@@ -224,6 +406,7 @@ impl Editor {
 		let found = words
 			.map(|(start, word)| start..start + word.len())
 			.find(|word| word.contains(&offset) || word.end == self.text.len());
+
 		if let Some(word) = found {
 			self.select(word.start, word.end);
 		}
@@ -241,6 +424,7 @@ impl Editor {
 	/// UTF-8の範囲をUTF-16にする。
 	pub fn to_utf16(&self, range: Range<usize>) -> Range<usize> {
 		let convert = |offset| self.text[..offset].encode_utf16().count();
+
 		convert(range.start)..convert(range.end)
 	}
 
@@ -253,12 +437,15 @@ impl Editor {
 /// UTF-16の位置をUTF-8の位置にする。文字の途中なら、その文字の前を返す。
 pub fn utf8_offset(text: &str, utf16: usize) -> usize {
 	let mut units = 0;
+
 	for (index, character) in text.char_indices() {
 		units += character.len_utf16();
+
 		if units > utf16 {
 			return index;
 		}
 	}
+
 	text.len()
 }
 
@@ -270,6 +457,7 @@ mod tests {
 	#[test]
 	fn composition_is_replaced_and_committed() {
 		let mut editor = Editor::default();
+
 		editor.set_text("ab");
 		editor.select(1, 1);
 		editor.compose("に", 3..3);
@@ -288,6 +476,7 @@ mod tests {
 	#[test]
 	fn editing_moves_by_visible_characters() {
 		let mut editor = Editor::default();
+
 		editor.set_text("hi 👨‍👩‍👧");
 		assert!(editor.run(EditCommand::Backspace));
 		assert_eq!(editor.text(), "hi ");
@@ -300,6 +489,7 @@ mod tests {
 	#[test]
 	fn utf16_offsets_round_trip() {
 		let mut editor = Editor::default();
+
 		editor.set_text("a😀b");
 		assert_eq!(editor.to_utf8(1..3), 1..5);
 		assert_eq!(editor.to_utf16(1..5), 1..3);

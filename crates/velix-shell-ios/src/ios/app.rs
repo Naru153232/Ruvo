@@ -141,6 +141,7 @@ impl SceneDelegate {
 			.borrow()
 			.as_ref()
 			.map(|screen| screen.controller.clone());
+
 		if let Some(controller) = controller {
 			controller.lifecycle(state);
 		}

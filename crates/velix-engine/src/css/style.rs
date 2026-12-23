@@ -135,6 +135,48 @@ pub struct InheritedStyle {
 	pub hidden: bool,
 	pub no_pointer: bool,
 	pub vars: Vars,
+	pub scale: TextScale,
+}
+
+/// OSの文字サイズの設定。CSSの長さには影響させず、文字を並べるときにだけ掛ける。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextScale(f32);
+
+impl Default for TextScale {
+	/// 標準の大きさを返す。
+	fn default() -> Self {
+		Self(1.0)
+	}
+}
+
+impl TextScale {
+	/// ホストの値から作る。使えない値は標準の大きさにする。
+	pub fn new(scale: f32) -> Self {
+		if scale.is_finite() && scale > 0.0 {
+			Self(scale)
+		} else {
+			Self::default()
+		}
+	}
+
+	/// 標準を1とする倍率を返す。
+	pub fn factor(self) -> f32 {
+		self.0
+	}
+}
+
+impl InheritedStyle {
+	/// OSの設定を掛けた、実際に並べる文字の書式を返す。
+	pub fn scaled_font(&self) -> TextStyle {
+		let scale = self.scale.factor();
+		let mut font = self.font.clone();
+
+		font.size *= scale;
+		font.letter_spacing *= scale;
+		font.line_height = font.line_height.map(|height| height * scale);
+
+		font
+	}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

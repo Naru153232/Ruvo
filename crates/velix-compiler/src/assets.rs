@@ -9,7 +9,9 @@ use crate::script::Script;
 use crate::{Diagnostic, diagnostics, module};
 
 /// asset として送る拡張子。大文字小文字は区別しない。
-const EXTENSIONS: [&str; 8] = ["png", "jpg", "jpeg", "webp", "gif", "svg", "ttf", "otf"];
+const EXTENSIONS: [&str; 9] = [
+	"png", "jpg", "jpeg", "webp", "gif", "svg", "ttf", "otf", "ttc",
+];
 
 /// 1 ファイルの上限。更新は 1 つの WebSocket フレームで送るため。
 const LIMIT: u64 = 8 * 1024 * 1024;
@@ -27,12 +29,14 @@ pub(crate) fn is_asset(id: &str) -> bool {
 pub(crate) fn read(root: &Path, id: &str) -> Result<Asset, Diagnostic> {
 	let path = root.join(id);
 	let cannot = |e: std::io::Error| diagnostics::whole_file(id, format!("cannot read: {e}"));
+
 	if fs::metadata(&path).map_err(cannot)?.len() > LIMIT {
 		return Err(diagnostics::whole_file(
 			id,
 			"assets larger than 8 MiB are not supported",
 		));
 	}
+
 	Ok(Asset {
 		id: id.to_string(),
 		data: fs::read(&path).map_err(cannot)?,
@@ -42,6 +46,7 @@ pub(crate) fn read(root: &Path, id: &str) -> Result<Asset, Diagnostic> {
 /// `import` した値になる文字列を default export するモジュール。
 pub(crate) fn script(id: &str) -> Script {
 	let value = module::quote(&format!("{ASSET_PREFIX}{id}"));
+
 	Script {
 		code: module::to_function_body(&format!("export default {value};\n")),
 		ui: None,

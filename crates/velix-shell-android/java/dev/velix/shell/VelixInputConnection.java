@@ -49,10 +49,12 @@ final class VelixInputConnection extends BaseInputConnection {
 	/** 文字と範囲を読む。編集中でなければ空になる。 */
 	private String read() {
 		String text = Native.text(target(), ranges);
+
 		if (text == null) {
 			Arrays.fill(ranges, 0);
 			return "";
 		}
+
 		return text;
 	}
 
@@ -61,6 +63,7 @@ final class VelixInputConnection extends BaseInputConnection {
 	public CharSequence getTextBeforeCursor(int length, int flags) {
 		String text = read();
 		int end = ranges[0];
+
 		return text.substring(Math.max(0, end - Math.max(0, length)), end);
 	}
 
@@ -70,6 +73,7 @@ final class VelixInputConnection extends BaseInputConnection {
 		String text = read();
 		int start = ranges[1];
 		int rest = text.length() - start;
+
 		return text.substring(start, start + Math.min(rest, Math.max(0, length)));
 	}
 
@@ -77,6 +81,7 @@ final class VelixInputConnection extends BaseInputConnection {
 	@Override
 	public CharSequence getSelectedText(int flags) {
 		String text = read();
+
 		return ranges[0] == ranges[1] ? null : text.substring(ranges[0], ranges[1]);
 	}
 
@@ -84,6 +89,7 @@ final class VelixInputConnection extends BaseInputConnection {
 	@Override
 	public ExtractedText getExtractedText(ExtractedTextRequest request, int flags) {
 		ExtractedText extracted = new ExtractedText();
+
 		extracted.text = read();
 		extracted.partialStartOffset = -1;
 		extracted.partialEndOffset = -1;
@@ -96,6 +102,7 @@ final class VelixInputConnection extends BaseInputConnection {
 	@Override
 	public int getCursorCapsMode(int modes) {
 		String text = read();
+
 		return TextUtils.getCapsMode(text, ranges[0], modes);
 	}
 
@@ -128,6 +135,7 @@ final class VelixInputConnection extends BaseInputConnection {
 		} else {
 			Native.commitText(target(), text.toString(), cursor);
 		}
+
 		return edited();
 	}
 
@@ -171,10 +179,11 @@ final class VelixInputConnection extends BaseInputConnection {
 		return edited();
 	}
 
-	/** 全選択、コピー、切り取り、貼り付けを行う。 */
+	/** 全選択、コピー、切り取り、貼り付け、取り消し、やり直しを行う。 */
 	@Override
 	public boolean performContextMenuAction(int id) {
 		int command;
+
 		if (id == android.R.id.selectAll) {
 			command = Native.SELECT_ALL;
 		} else if (id == android.R.id.copy) {
@@ -183,10 +192,16 @@ final class VelixInputConnection extends BaseInputConnection {
 			command = Native.CUT;
 		} else if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
 			command = Native.PASTE;
+		} else if (id == android.R.id.undo) {
+			command = Native.UNDO;
+		} else if (id == android.R.id.redo) {
+			command = Native.REDO;
 		} else {
 			return false;
 		}
+
 		boolean used = Native.edit(target(), command);
+
 		edited();
 		return used;
 	}
@@ -216,9 +231,11 @@ final class VelixInputConnection extends BaseInputConnection {
 		if (batchDepth > 0) {
 			batchDepth--;
 		}
+
 		if (batchDepth == 0) {
 			view.flush();
 		}
+
 		return batchDepth > 0;
 	}
 

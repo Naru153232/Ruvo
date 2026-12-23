@@ -29,6 +29,11 @@ pub struct Requests {
 	/// OS への依頼を Engine が返るまで保留する。
 	#[cfg(feature = "notifications")]
 	pub notification: Option<velix_platform::NotificationRequest>,
+	/// 新しい撮影の依頼と、許可待ちの撮影の中止。
+	#[cfg(feature = "camera")]
+	pub capture: Option<u64>,
+	#[cfg(feature = "camera")]
+	pub capture_cancelled: Option<u64>,
 	/// 処理中に UIKit から再入しないよう、後で触覚を再生する。
 	#[cfg(feature = "haptics")]
 	pub impact: Option<velix_platform::Impact>,
@@ -37,6 +42,8 @@ pub struct Requests {
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
+	/// これから展開する、同梱画像のファイルの中身。
+	pub encoded: Vec<(ImageId, Vec<u8>)>,
 	/// 展開した画像。
 	pub images: Vec<(ImageId, Result<Picture, String>)>,
 	pub released: Vec<ImageId>,
@@ -60,14 +67,17 @@ pub struct IosPlatform {
 fn storage() -> Option<velix_storage::FileStorage> {
 	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
 		.join("Library/Application Support");
+
 	#[cfg(feature = "development")]
 	{
 		let scope = std::env::var(velix_protocol::STORAGE_SCOPE_ENV).ok()?;
+
 		velix_storage::FileStorage::for_project(base, &scope)
 	}
 	#[cfg(not(feature = "development"))]
 	{
 		let id = objc2_foundation::NSBundle::mainBundle().bundleIdentifier()?;
+
 		velix_storage::FileStorage::new(base, &format!("app-{id}"))
 	}
 }
@@ -85,6 +95,7 @@ impl IosPlatform {
 			&& unsafe { CHHapticEngine::capabilitiesForHardware().supportsHaptics() };
 		#[cfg(not(feature = "haptics"))]
 		let haptics = false;
+
 		Self {
 			started: Instant::now(),
 			haptics,
@@ -129,6 +140,7 @@ impl Platform for IosPlatform {
 		if let Some(result) = message.update_result() {
 			self.requests.borrow_mut().update = Some(result);
 		}
+
 		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
@@ -143,6 +155,7 @@ impl Platform for IosPlatform {
 			LogLevel::Warn => "warn",
 			LogLevel::Error => "error",
 		};
+
 		eprintln!("[{level}] {message}");
 	}
 
@@ -160,6 +173,7 @@ impl Platform for IosPlatform {
 	fn read_clipboard(&mut self) -> Option<String> {
 		// SAFETY: 引数のないプロパティを、メインスレッドで読むだけである。
 		let text = unsafe { UIPasteboard::generalPasteboard().string() };
+
 		text.map(|text| text.to_string())
 	}
 
@@ -188,6 +202,41 @@ impl Platform for IosPlatform {
 			.take_if(|request| request.token == token);
 	}
 
+	/// 撮影画面か写真選択を開けるかを返す。許可は求めない。
+	#[cfg(feature = "camera")]
+	fn supports_camera(&self) -> bool {
+		super::camera::source().is_some()
+	}
+
+	/// 撮影画面は Engine の処理が終わってから開く。
+	#[cfg(feature = "camera")]
+	fn start_capture(&mut self, token: u64) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().capture = Some(token);
+		Ok(())
+	}
+
+	/// まだ開いていなければ依頼を取り下げ、許可待ちの撮影も止める。
+	#[cfg(feature = "camera")]
+	fn cancel_capture(&mut self, token: u64) {
+		let mut requests = self.requests.borrow_mut();
+
+		if requests.capture.take_if(|item| *item == token).is_none() {
+			requests.capture_cancelled = Some(token);
+		}
+	}
+
+	/// 撮影した一枚を、同梱画像と同じ経路で描画側へ渡す。
+	#[cfg(feature = "camera")]
+	fn load_camera_image(&mut self, id: ImageId, frame: &velix_platform::CameraFrame) {
+		let picture = Picture {
+			width: frame.width(),
+			height: frame.height(),
+			pixels: frame.pixels().to_vec(),
+		};
+
+		self.requests.borrow_mut().images.push((id, Ok(picture)));
+	}
+
 	/// 実機の機能を知らせる。シミュレーターでは触覚を提供しない。
 	fn device_support(&self) -> velix_platform::DeviceSupport {
 		velix_platform::DeviceSupport {
@@ -202,6 +251,7 @@ impl Platform for IosPlatform {
 		if !self.haptics {
 			return Err(velix_platform::DeviceError::Unavailable);
 		}
+
 		self.requests.borrow_mut().impact = Some(style);
 		Ok(())
 	}
@@ -209,6 +259,7 @@ impl Platform for IosPlatform {
 	/// クリップボードに書く。UIKit は書き込みの成否を返さない。
 	fn copy_text(&mut self, text: &str) -> Result<(), velix_platform::DeviceError> {
 		let text = NSString::from_str(text);
+
 		// SAFETY: メインスレッドで呼び、所有する文字列を呼び出し終了まで保持する。
 		// クリップボードは文字列を複製する。
 		unsafe { UIPasteboard::generalPasteboard().setString(Some(&text)) };
@@ -218,13 +269,13 @@ impl Platform for IosPlatform {
 	/// アプリに含まれない画像を断る。
 	fn load_image(&mut self, id: ImageId, source: &str) {
 		let result = Err(format!("{source}: 画像は import して使ってください"));
+
 		self.requests.borrow_mut().images.push((id, result));
 	}
 
-	/// アプリに含まれる画像を展開する。
+	/// アプリに含まれる画像の展開を頼む。結果は後で Engine に届く。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		let result = Picture::decode(data);
-		self.requests.borrow_mut().images.push((id, result));
+		self.requests.borrow_mut().encoded.push((id, data.to_vec()));
 		true
 	}
 

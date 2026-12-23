@@ -49,6 +49,7 @@ impl Platform for HeadlessPlatform {
 	/// 決められた時刻か、起動からの時間を返す。
 	fn now(&self) -> Time {
 		let fixed = self.requests.borrow().fixed_time;
+
 		fixed.unwrap_or_else(|| self.start.elapsed().as_secs_f64() * 1000.0)
 	}
 
@@ -75,6 +76,7 @@ impl Platform for HeadlessPlatform {
 			LogLevel::Warn => "warn",
 			LogLevel::Error => "error",
 		};
+
 		eprintln!("[{level}] {message}");
 	}
 
@@ -82,6 +84,7 @@ impl Platform for HeadlessPlatform {
 	fn load_image(&mut self, id: ImageId, source: &str) {
 		let file = File::open(source).map_err(|error| error.to_string());
 		let result = file.and_then(|file| read_png(BufReader::new(file)));
+
 		self.requests.borrow_mut().images.push((id, result));
 	}
 
@@ -90,7 +93,9 @@ impl Platform for HeadlessPlatform {
 		if !data.starts_with(b"\x89PNG") {
 			return false;
 		}
+
 		let result = read_png(Cursor::new(data));
+
 		self.requests.borrow_mut().images.push((id, result));
 		true
 	}

@@ -40,7 +40,10 @@ export class WasmHost {
 		this.canvas = canvas;
 		this.services = services;
 		this.renderer = new CanvasRenderer(canvas);
-		this.accessibility = new Accessibility((low, high) => this.run("velix_activate", low, high));
+		this.accessibility = new Accessibility((low, high) => this.run("velix_activate", low, high), {
+			adjust: (low, high, isIncrease) => this.run("velix_adjust", low, high, Number(isIncrease)),
+			releaseFocus: () => canvas.focus({ preventScroll: true }),
+		});
 		this.fonts = new Fonts(() => this.run("velix_fonts_loaded"));
 		this.images = new Images((id, width, height, error) => {
 			this.run("velix_image_loaded", id, width, height, ...this.memory.writeString(error));
@@ -59,11 +62,14 @@ export class WasmHost {
 	 */
 	async load(url) {
 		const response = await fetch(url);
+
 		if (!response.ok) {
 			throw new Error(`Engine を取得できません（${response.status}）: ${url}`);
 		}
+
 		const imports = { velix: { ...this.createImports(), ...this.createDrawImports() } };
 		const { instance } = await WebAssembly.instantiateStreaming(response, imports);
+
 		/** @type {any} */
 		this.exports = instance.exports;
 		this.memory = new WasmMemory(this.exports);
@@ -82,15 +88,18 @@ export class WasmHost {
 		if (this.hasFailed) {
 			return 0;
 		}
+
 		try {
 			return this.exports[name](...args) ?? 0;
 		} catch (error) {
 			this.hasFailed = true;
 			console.error(error);
 			const element = document.getElementById("velix-diagnostics");
+
 			if (element?.hidden) {
 				showDiagnostic(`Engine が停止しました。再読み込みしてください。\n${error}`);
 			}
+
 			return 0;
 		}
 	}
@@ -100,11 +109,15 @@ export class WasmHost {
 		if (this.isFrameRequested) {
 			return;
 		}
+
 		this.isFrameRequested = true;
 		requestAnimationFrame(() => {
 			this.isFrameRequested = false;
 			this.run("velix_frame");
-			if (!this.hasFailed) this.services.afterFrame?.();
+
+			if (!this.hasFailed) {
+				this.services.afterFrame?.();
+			}
 		});
 	}
 
@@ -115,6 +128,7 @@ export class WasmHost {
 	 */
 	wakeAfter(delay) {
 		clearTimeout(this.wakeTimer);
+
 		if (delay >= 0) {
 			this.wakeTimer = setTimeout(() => this.run("velix_wake"), delay);
 		}
@@ -130,12 +144,14 @@ export class WasmHost {
 	runScript(name, work) {
 		let result;
 		let isOk = 1;
+
 		try {
 			result = work();
 		} catch (error) {
 			result = encodeError(error, name);
 			isOk = 0;
 		}
+
 		this.exports.velix_set_result(...this.memory.writeString(result));
 		return isOk;
 	}
@@ -172,6 +188,7 @@ export class WasmHost {
 			text_input_start: (text, length, numbers, count, low, high) => {
 				const values = Array.from(this.memory.readFloats(numbers, count));
 				const value = read(text, length);
+
 				services.startTextInput(value, values, this.accessibility.editor(low, high));
 			},
 			text_input_stop: () => services.stopTextInput(),
@@ -185,18 +202,21 @@ export class WasmHost {
 			js_call: (name, nameLength, argument, argumentLength) => {
 				const method = read(name, nameLength);
 				const value = read(argument, argumentLength);
+
 				return this.runScript("", () => call(method, value));
 			},
 			font_register: (css, length) => fonts.register(read(css, length)),
 			font_add: (family, familyLength, weight, weightLength, isItalic, data, length) => {
 				const bytes = this.memory.copyBytes(data, length);
 				const [name, range] = [read(family, familyLength), read(weight, weightLength)];
+
 				return Number(fonts.add(name, range, isItalic !== 0, bytes));
 			},
 			font_width: (font, letterSpacing, text, length) => fonts.width(font, read(text, length), letterSpacing),
 			font_ascent: (font) => fonts.ascent(font),
 			font_descent: (font) => fonts.descent(font),
 		};
+
 		return { ...table, ...services.imports?.(this) };
 	}
 
@@ -221,6 +241,7 @@ export class WasmHost {
 			},
 			draw_gradient: (shape, line, offsets, colors, count) => {
 				const values = this.memory.readInts(colors, count);
+
 				renderer.fillGradient(floats(shape), floats(line, 4), floats(offsets, count), values);
 			},
 			draw_ring: (outer, inner, color) => {
@@ -232,10 +253,12 @@ export class WasmHost {
 			draw_shadow: (shape, blur, color, cutout) => renderer.shadow(floats(shape), blur, color, cutout ? floats(cutout) : null),
 			draw_text: (font, text, length, x, y, color, letterSpacing) => {
 				const value = this.memory.readString(text, length);
+
 				renderer.text(value, fonts.list[font], x, y, color, letterSpacing);
 			},
 			draw_image: (id, rect, clip) => {
 				const image = images.get(id);
+
 				if (image) {
 					renderer.image(image, floats(rect, 4), floats(clip));
 				}
@@ -246,6 +269,7 @@ export class WasmHost {
 			draw_push_opacity: (opacity) => renderer.pushOpacity(opacity),
 			draw_pop_opacity: () => renderer.popOpacity(),
 		};
+
 		return table;
 	}
 }

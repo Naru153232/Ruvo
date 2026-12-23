@@ -6,6 +6,7 @@
 //! - 1画面分の描画
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use objc2_foundation::NSLocale;
@@ -14,10 +15,11 @@ use objc2_quartz_core::CALayer;
 use velix_dev_client::DevLink;
 use velix_engine::Engine;
 use velix_js_jsc::JscEngine;
-use velix_platform::{Event, ScriptError, Viewport};
+use velix_platform::{Event, ImageId, ScriptError, Viewport};
 use velix_render_cpu::CpuRenderer;
 use velix_text_parley::ParleyText;
 
+use super::picture::Picture;
 use super::platform::{IosPlatform, Requests};
 use super::surface;
 
@@ -28,6 +30,8 @@ pub struct Host {
 	pub engine: IosEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
+	/// 別のスレッドで展開している画像。解放した画像の結果を捨てるために使う。
+	decoding: HashSet<ImageId>,
 }
 
 impl Host {
@@ -43,10 +47,12 @@ impl Host {
 			link,
 		);
 		let mut text = ParleyText::new();
+
 		// 漢字だけの文字列でも、利用者の言語の字形で表示する。
 		if let Some(language) = NSLocale::preferredLanguages().firstObject() {
 			text.set_language(&language.to_string());
 		}
+
 		#[cfg(feature = "development")]
 		let engine = Engine::new(platform, JscEngine::new()?, text, viewport)?;
 		#[cfg(not(feature = "development"))]
@@ -55,6 +61,7 @@ impl Host {
 				message: format!("同梱ファイルを読み込めません。{error}"),
 				..Default::default()
 			})?;
+
 			Engine::from_files(
 				platform,
 				JscEngine::new()?,
@@ -64,10 +71,12 @@ impl Host {
 				&resources,
 			)?
 		};
+
 		Ok(Self {
 			engine,
 			requests,
 			renderer: CpuRenderer::new(),
+			decoding: HashSet::new(),
 		})
 	}
 
@@ -77,14 +86,24 @@ impl Host {
 		#[cfg(feature = "notifications")]
 		if !active {
 			let mut ready = self.requests.take();
+
 			self.requests.borrow_mut().notification = ready
 				.notification
 				.take_if(|item| matches!(item.action, velix_platform::NotificationAction::Query));
 			return ready;
 		}
+
 		#[cfg(not(feature = "notifications"))]
 		let _ = active;
+
 		self.requests.take()
+	}
+
+	/// 別のスレッドで展開した結果を受け取る。待つ間に解放された画像は捨てる。
+	pub fn image_decoded(&mut self, id: ImageId, result: Result<Picture, String>) {
+		if self.decoding.remove(&id) {
+			self.requests.borrow_mut().images.push((id, result));
+		}
 	}
 
 	/// 展開した画像を描画側に渡し、結果を Engine に返す。
@@ -93,21 +112,32 @@ impl Host {
 	pub fn deliver_images(&mut self) {
 		loop {
 			let images = std::mem::take(&mut self.requests.borrow_mut().images);
+
 			if images.is_empty() {
 				break;
 			}
+
 			for (id, result) in images {
 				let result = result.and_then(|picture| {
 					let (width, height) = (picture.width, picture.height);
+
 					self.renderer
 						.set_image(id, width, height, &picture.pixels)
 						.then(|| picture.size())
 						.ok_or_else(|| "画像を描画側に渡せません".to_owned())
 				});
+
 				self.engine.handle(Event::ImageLoaded { id, result });
 			}
 		}
-		for id in std::mem::take(&mut self.requests.borrow_mut().released) {
+
+		let mut requests = self.requests.borrow_mut();
+
+		self.decoding
+			.extend(requests.encoded.iter().map(|(id, _)| *id));
+
+		for id in std::mem::take(&mut requests.released) {
+			self.decoding.remove(&id);
 			self.renderer.remove_image(id);
 		}
 	}
@@ -117,9 +147,11 @@ impl Host {
 		let scene = self.engine.frame();
 		let Some(image) = surface::image(&mut self.renderer, scene) else {
 			let (width, height) = CpuRenderer::dimensions(scene);
+
 			eprintln!("[error] 画面を表示できません（{}x{}）", width, height);
 			return false;
 		};
+
 		surface::present(layer, &image);
 		true
 	}
@@ -143,6 +175,7 @@ fn read_bundle() -> std::io::Result<(String, Vec<u8>)> {
 		.resourcePath()
 		.ok_or_else(|| std::io::Error::other("アプリのリソースがありません"))?;
 	let root = std::path::PathBuf::from(path.to_string());
+
 	Ok((
 		std::fs::read_to_string(root.join("application.js"))?,
 		std::fs::read(root.join("resources.json"))?,

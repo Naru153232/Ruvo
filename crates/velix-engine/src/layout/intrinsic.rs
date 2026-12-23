@@ -68,7 +68,7 @@ impl Layouter<'_> {
 	fn inner_width(&mut self, id: NodeId, style: &Style, fit: Fit) -> f32 {
 		let element = self.tree.nodes[&id].element();
 		match element.map(|element| (&*element.tag, &element.image)) {
-			Some(("input", _)) => return INPUT_WIDTH,
+			Some(("input" | "textarea", _)) => return INPUT_WIDTH,
 			Some(("image", image)) => {
 				let size = image.as_ref().and_then(|image| image.size);
 				return size.map_or(0.0, |size| size.width);
@@ -98,6 +98,7 @@ impl Layouter<'_> {
 	}
 
 	/// 縦横比から決めた幅を、中身が収まる幅まで広げる。最小の幅の指定があれば広げない。
+	/// 画像は中身ごと拡大縮小するので広げない。
 	pub(super) fn at_least_content(
 		&mut self,
 		parent: NodeId,
@@ -105,7 +106,12 @@ impl Layouter<'_> {
 		style: &LayoutStyle,
 		width: f32,
 	) -> f32 {
-		if style.min_width.is_some() || style.overflow_x != Overflow::Visible {
+		let is_image = match item {
+			Item::Node(id) => self.tree.nodes[&id].tag() == "image",
+			Item::Run(_) => false,
+		};
+
+		if is_image || style.min_width.is_some() || style.overflow_x != Overflow::Visible {
 			return width;
 		}
 		width.max(self.item_width(parent, item, Fit::Min))
@@ -117,6 +123,7 @@ impl Layouter<'_> {
 			return Some(self.item_width(parent, item, fit));
 		};
 		let style = self.style(id);
+		let ratio = self.aspect_ratio(id, &style);
 		let style = &style.layout;
 		if style.is_out_of_flow() {
 			return None;
@@ -124,7 +131,7 @@ impl Layouter<'_> {
 		let edges = Edges::new(style, 0.0);
 		let size = |length| outer_size(length, None, style.border_box, edges.x());
 		let height = outer_size(style.height, None, style.border_box, edges.y());
-		let from_ratio = height.zip(style.aspect_ratio);
+		let from_ratio = height.zip(ratio);
 		let width = size(style.width)
 			.or_else(|| {
 				let (height, ratio) = from_ratio?;

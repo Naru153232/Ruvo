@@ -14,6 +14,7 @@ pub mod host;
 pub mod keys;
 pub mod motion;
 pub mod output;
+pub mod picture;
 mod platform;
 pub mod services;
 pub mod text;

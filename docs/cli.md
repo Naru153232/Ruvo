@@ -31,6 +31,8 @@ velix dev android --device Pixel_10_Pro
 velix dev headless
 ```
 
+起動先を省略した `velix dev` は、そのプロジェクトで前回使った起動先を使います。記録がなければ、Mac では macOS、ほかでは Web を起動し、設定の `platforms` に含まれない場合はその先頭を使います。`--device` で選んだ iOS と Android の端末も覚え、次の起動でその端末があれば使います。`emulator-5554` のような ID は起動順で変わるので覚えません。記録は `VELIX_HOME` の `last/` に置き、プロジェクトには書きません。
+
 端末名は例です。手元で `velix devices` の結果を確認してください。`--device` は起動対象に共通の値なので、異なるモバイル端末名を同時に指定することはできません。
 
 | 引数 | 意味 |
@@ -42,6 +44,12 @@ velix dev headless
 | `--port` | Web の HTTP ポート。省略すると未使用のポートを選ぶ |
 
 `dev` は最初に接続する端末へ全件を送り、保存後は変更分を共有します。複数の画面は独立した状態を持ちます。Ctrl+C で開発サーバーを止めます。ブラウザと仮想端末本体は自動終了しません。
+
+## 開発環境の診断
+
+`velix doctor` は macOS、iOS、Android、Web をまとめて調べ、足りない項目には必要な理由と対処を表示します。macOS 以外では Apple の対象を「この OS では使えません」と示します。引数なしの場合、終了コードが 1 になるのは、共通の項目か標準の起動先（Mac は macOS、ほかは Web）が足りないときだけです。`velix doctor android` のように対象を指定すると、その対象の不足で 1 になります。ブラウザは任意の項目で、終了コードには影響しません。
+
+`velix create` と `velix init` は作成後に同じ診断を行い、足りない項目を表示します。不足があっても作成は成功します。
 
 ## 検査・整形
 
@@ -55,10 +63,10 @@ velix inspect --json
 velix benchmark --iterations 100 --json
 ```
 
-- `check` は OXC、CSS、依存解決、公式 TypeScript による型検査を行います。`lint` は未使用の宣言、引数、戻り値の漏れや switch のフォールスルーも検査します。
+- `check` は OXC、CSS、依存解決、公式 TypeScript による型検査を行います。Engine が読めない CSS は `警告 src/App.css:3 …` の形で表示し、検査は成功します。`lint` は未使用の宣言、引数、戻り値の漏れや switch のフォールスルーも検査します。
 - `format` は公式 TypeScript の言語サービスで `src` 内の TS、TSX、JS、JSX とルートの `velix.config.ts` を整形します。CSS、生成済みの型、宣言ファイル、隠しディレクトリ、シンボリックリンクは対象外です。`--check` は書き込まず、差分があれば失敗します。
 - `test` は型検査後に headless ホストで実際のアプリを動かします。`--press` を記述順に行った後、`--expect` をすべて検査します。名前が同じ複数のボタン、無効なボタン、存在しないラベルは失敗です。`--snapshot 画面.png` は成功した場合に新規保存します。
-- `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。`--json` の `nativeFeatures` は、同梱する SDK が必要とする `storage`、`files`、`haptics`、`notifications`、`camera`、[明示設定を反映した `location`](api/location.md) を示します。[対象 OS が実装する機能](decisions/features.md) だけをビルドします。ネイティブホストの容量は別です。
+- `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。`--json` の `nativeFeatures` は、同梱する SDK が必要とする `storage`、`files`、`haptics`、`notifications`、`camera`、[明示設定を反映した `location`](api/location.md)、`network`、`secrets`、`biometrics`、`share` を示します。[対象 OS が実装する機能](decisions/features.md) だけをビルドします。ネイティブホストの容量は別です。
 - `inspect --json` の `ui` は [固定の JSX](compiler.md) をファイルごとに数えます。`staticElements` の内数が `staticLeaves` です。`dynamicElements` との合計が JSX 要素の記述数です。
 - `inspect --json` の `lazyModules` は、[遅延評価](compiler.md) の経路からだけ参照するモジュール ID の一覧です。該当しなければ `[]`、解析できなければ `null` を返します。起動処理から直接 `import()` を呼んだ場合も一覧に含むため、実際の評価時刻は呼び出し方によります。
 - `benchmark` は初回 5 回を除外し、全変換と内容が同じエントリの再変換を 1〜10000 回測定します。保存から表示までの値は [別の計測](../BENCHMARKS.md) を参照してください。
@@ -74,8 +82,28 @@ velix clean --dry-run
 velix clean macos
 ```
 
-`--optimize` は balanced、size、speed を選べます。Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。iOS 用の .app はシミュレーター用です。APK は選択された 1 種類の ABI 用です。IPA、AAB、ストアへの公開は未対応です。
+`--optimize` は debug、balanced、size、speed を選べます。仕様 21.5 のプロファイルとは、development が `velix dev` の開発用ホスト、debug が `debug`、release が `balanced`、release-size が `size`、release-speed が `speed` に対応します。
+
+debug は開発接続を含まない配布版のまま、Rust の記号と行の情報を残し、オーバーフローなどの検査を有効にします。JS、CSS、画像は縮めません。容量が大きくなるので配布には使わないでください。macOS と iOS の行の情報は、ビルドした端末の `VELIX_HOME` の中間生成物を参照します。
+
+それ以外の設定では、`build.minify` が true なら CSS のコメントと余分な空白を削ります。画像は、PNG の文字情報と更新日時、JPEG のコメントと編集ソフトの情報を外します。画素は変えず、再圧縮もしません。
+
+Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。iOS 用の .app はシミュレーター用です。APK は選択された 1 種類の ABI 用です。IPA、AAB、ストアへの公開は未対応です。
 
 既定の出力先は `dist/<対象>` です。`--out-dir` にはプロジェクト内の相対パスを指定します。`clean` は標準出力先の生成記録を照合して、未変更のディレクトリだけを削除します。別の出力先、エンジンキャッシュ、アプリのソースは削除しません。
 
 コマンドが成功すると終了コード 0、実行時の失敗には 1、コマンドライン引数の形式エラーには 2 を返します。`dev` は編集時のエラーを表示し、修正と再保存を待ちます。
+
+## CSS の警告
+
+Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` などはファイル名、行番号、コード、該当行、解決方法を標準エラーに表示します。対応している内容は [CSS 対応表](../CSS_COMPATIBILITY.md) を参照してください。
+
+| コード | 内容 |
+|---|---|
+| `VELIX-CSS-001` | 対応していないプロパティ。1 文字の打ち間違いなら正しい名前の候補も表示 |
+| `VELIX-CSS-002` | 対応していない値や単位 |
+| `VELIX-CSS-003` | 対応していないセレクター |
+| `VELIX-CSS-004` | 対応していない `@` ルールや条件 |
+| `VELIX-CSS-005` | ルールや宣言の形が読めない |
+
+`velix dev` の変換エラーには、型のエラーは `VELIX-TS-番号`、CSS の構文は `VELIX-CSS-100`、参照先が見つからない場合は `VELIX-BUILD-001`、そのほかは `VELIX-BUILD-000` を付けます。

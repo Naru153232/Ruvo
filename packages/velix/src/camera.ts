@@ -1,5 +1,5 @@
 // ボタン操作から OS の撮影画面またはブラウザの画像選択を開き、プレビューを一枚返す。
-import { DeviceError, host, submit, takeGesture, task } from "velix/operation";
+import { DeviceError, host, submit, takeGesture, task, whenSettled } from "velix/operation";
 import type { DeviceTask } from "velix/operation";
 import type { Engine } from "velix/runtime";
 import { runtime } from "velix/runtime";
@@ -26,6 +26,7 @@ let current: Photo | undefined;
 function available(): boolean {
 	try {
 		const info = host()?.hostInfo;
+
 		return info?.name === "web" ? supportsPicker() : info?.camera === true;
 	} catch {
 		return false;
@@ -34,16 +35,25 @@ function available(): boolean {
 
 /** 画素やファイルパスを受け付けず、Engine が発行した名前と寸法だけを使う。 */
 function received(engine: Engine, value: string | null): Photo {
-	if (!value || value.length > 128) throw new DeviceError("io");
+	if (!value || value.length > 128) {
+		throw new DeviceError("io");
+	}
+
 	const photo: unknown = JSON.parse(value);
+
 	if (!photo || typeof photo !== "object" || !("src" in photo)
-		|| !("width" in photo) || !("height" in photo)) throw new DeviceError("io");
+		|| !("width" in photo) || !("height" in photo)) {
+		throw new DeviceError("io");
+	}
+
 	const { src, width, height } = photo;
+
 	if (typeof src !== "string" || !/^velix-photo:[1-9][0-9]{0,18}$/.test(src)
 		|| typeof width !== "number" || !Number.isInteger(width) || width < 1 || width > 640
 		|| typeof height !== "number" || !Number.isInteger(height) || height < 1 || height > 640) {
 		throw new DeviceError("io");
 	}
+
 	return { src, width, height, release: () => engine.commit([["camera", 0, "release", src]]) };
 }
 
@@ -51,14 +61,23 @@ function received(engine: Engine, value: string | null): Photo {
 function keep(photo: Photo): Photo {
 	current?.release();
 	let live = true;
+
 	/** 終了時にも呼べるように、同じ参照は一度だけ手放す。 */
 	function release(): void {
-		if (!live) return;
+		if (!live) {
+			return;
+		}
+
 		live = false;
-		if (current === result) current = undefined;
+
+		if (current === result) {
+			current = undefined;
+		}
+
 		photo.release();
 	}
 	const result = Object.freeze({ ...photo, release });
+
 	current = result;
 	return result;
 }
@@ -66,12 +85,24 @@ function keep(photo: Photo): Photo {
 /** 利用者の押下中だけ受け付ける。キャンセルやエラーのときは前の画像を残す。 */
 function capture(): DeviceTask<Photo> {
 	const gesture = runtime.gesture;
-	if (pending) return task<Photo>(() => { throw new DeviceError("busy"); });
+
+	if (pending) {
+		return task<Photo>(() => { throw new DeviceError("busy"); });
+	}
+
 	const request = task<Photo>((finish, fail) => {
 		const engine = host();
-		if (!engine || !available()) throw new DeviceError("unavailable");
+
+		if (!engine || !available()) {
+			throw new DeviceError("unavailable");
+		}
+
 		takeGesture(gesture, "prompt");
-		if (engine.hostInfo?.name === "web") return pick((photo) => finish(keep(photo)), fail);
+
+		if (engine.hostInfo?.name === "web") {
+			return pick((photo) => finish(keep(photo)), fail);
+		}
+
 		return submit(engine, "camera", ["capture"], {
 			/** 返答を検査した後にだけ、前の写真と交換する。 */
 			finish(value) {
@@ -84,13 +115,15 @@ function capture(): DeviceTask<Photo> {
 			fail,
 		});
 	});
+
 	pending = request;
 	/** 古い依頼の完了が、新しい依頼の中止処理を消さないようにする。 */
 	function done(): void {
-		if (pending === request) pending = undefined;
+		if (pending === request) {
+			pending = undefined;
+		}
 	}
-	void request.then(done, done);
-	return request;
+	return whenSettled(request, done);
 }
 
 /** 開発時の差し替えで OS の返答やブラウザの URL を残さない。 */

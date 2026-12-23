@@ -153,9 +153,11 @@ impl Platform for TestPlatform {
 	/// 許可された場合だけ文字列を保存する。
 	fn copy_text(&mut self, text: &str) -> Result<(), DeviceError> {
 		let mut record = self.0.borrow_mut();
+
 		if record.deny_copy {
 			return Err(DeviceError::Denied);
 		}
+
 		record.copies += 1;
 		text.clone_into(&mut record.clipboard);
 		Ok(())
@@ -190,21 +192,31 @@ impl TextSystem for TestText {
 			.filter(|_| paragraph.wrap)
 			.map_or(usize::MAX, |width| (width / ADVANCE) as usize);
 		let mut lines = vec![Range::default()];
-		for word in text.split_inclusive(' ') {
+
+		for word in text.split_inclusive([' ', '\n']) {
 			let line = lines.last_mut().expect("必ず1行ある");
 			let used = text[line.clone()].chars().count();
-			if used > 0 && used + word.trim_end().chars().count() > max {
+			let broken = text[line.clone()].ends_with('\n');
+
+			if broken || used > 0 && used + word.trim_end().chars().count() > max {
 				let start = line.end;
+
 				lines.push(start..start + word.len());
 			} else {
 				line.end += word.len();
 			}
 		}
+
+		if text.ends_with('\n') {
+			lines.push(text.len()..text.len());
+		}
+
 		let mut end = 0;
 		let styles = paragraph.spans.iter().map(|span| {
 			end += span.text.len();
 			(end, span.style.clone())
 		});
+
 		Rc::new(Lines {
 			lines,
 			styles: styles.collect(),
@@ -221,6 +233,7 @@ impl TextLayout for Lines {
 	/// 一番長い行の幅と、行数分の高さを返す。
 	fn size(&self) -> Size {
 		let width = |line: &Range<usize>| self.text[line.clone()].trim_end().chars().count();
+
 		Size {
 			width: self.lines.iter().map(width).max().unwrap_or(0) as f32 * ADVANCE,
 			height: self.lines.len() as f32 * LINE,
@@ -234,13 +247,17 @@ impl TextLayout for Lines {
 	fn draw(&self, origin: Point, commands: &mut Vec<Command>) {
 		for (index, line) in self.lines.iter().enumerate() {
 			let mut start = line.start;
+
 			for (end, style) in &self.styles {
 				let end = (*end).min(line.end);
+
 				if start >= end || self.text[start..end].trim().is_empty() {
 					start = start.max(end);
 					continue;
 				}
+
 				let before = self.text[line.start..start].chars().count();
+
 				commands.push(Command::Text(TextRun {
 					text: self.text[start..end].trim_end().to_owned(),
 					style: style.clone(),
@@ -253,21 +270,58 @@ impl TextLayout for Lines {
 			}
 		}
 	}
-	/// 文字数から位置を求める。1行だけに対応する。
+	/// 行の中の文字数から位置を求める。
 	fn caret(&self, offset: usize) -> Rect {
-		let x = self.text[..offset].chars().count() as f32 * ADVANCE;
-		Rect::new(x, 0.0, 0.0, LINE)
+		self.caret_at(TextPosition {
+			offset,
+			line_end: false,
+		})
 	}
-	/// 一番近い境界を返す。1行だけに対応する。
+	/// 折り返しの位置では、指定した側の行に置く。
+	fn caret_at(&self, position: TextPosition) -> Rect {
+		let TextPosition { offset, line_end } = position;
+		let before = |line: &Range<usize>| line.start < offset || !line_end && line.start == offset;
+		let row = self.lines.iter().rposition(before).unwrap_or(0);
+		let column = self.text[self.lines[row].start..offset].chars().count();
+
+		Rect::new(column as f32 * ADVANCE, row as f32 * LINE, 0.0, LINE)
+	}
+	/// 一番近い境界を返す。
 	fn offset_at(&self, point: Point) -> usize {
-		let count = (point.x / ADVANCE).round().max(0.0) as usize;
-		let mut offsets = self.text.char_indices().map(|(index, _)| index);
-		offsets.nth(count).unwrap_or(self.text.len())
+		self.position_at(point).offset
 	}
-	/// 範囲を1つの矩形で返す。
+	/// 点のある行の中で、一番近い境界を返す。
+	fn position_at(&self, point: Point) -> TextPosition {
+		let last = self.lines.len() - 1;
+		let row = ((point.y / LINE).max(0.0) as usize).min(last);
+		let line = self.lines[row].clone();
+		let text = self.text[line.clone()].trim_end_matches('\n');
+		let count = (point.x / ADVANCE).round().max(0.0) as usize;
+		let mut offsets = text.char_indices().map(|(index, _)| index);
+		let offset = line.start + offsets.nth(count).unwrap_or(text.len());
+
+		TextPosition {
+			offset,
+			line_end: row < last && offset == line.end,
+		}
+	}
+	/// 範囲を行ごとの矩形で返す。
 	fn selection(&self, range: Range<usize>) -> Vec<Rect> {
-		let (start, end) = (self.caret(range.start).x, self.caret(range.end).x);
-		vec![Rect::new(start, 0.0, end - start, LINE)]
+		let columns = |text: &str| text.chars().count() as f32 * ADVANCE;
+		let mut areas = Vec::new();
+
+		for (row, line) in self.lines.iter().enumerate() {
+			let (start, end) = (range.start.max(line.start), range.end.min(line.end));
+
+			if start < end {
+				let x = columns(&self.text[line.start..start]);
+				let width = columns(&self.text[start..end]);
+
+				areas.push(Rect::new(x, row as f32 * LINE, width, LINE));
+			}
+		}
+
+		areas
 	}
 }
 
@@ -297,6 +351,7 @@ impl App {
 	pub fn with_ops(ops: &str, css: &str) -> Self {
 		let mut app = Self::new();
 		let code = format!("globalThis.__velix.commit([{ops}]);");
+
 		app.update(vec![module("src/App.tsx", &code)], css);
 		assert_eq!(app.errors(), Vec::<String>::new());
 		app
@@ -318,6 +373,7 @@ impl<J: JsEngine> App<J> {
 			TestText,
 			Viewport::new(400.0, 300.0, 1.0),
 		);
+
 		Self {
 			engine: engine.unwrap(),
 			record,
@@ -335,6 +391,7 @@ impl<J: JsEngine> App<J> {
 				css: css.into(),
 			}],
 		};
+
 		self.engine.apply_update(Update {
 			reset_state: false,
 			rev: self.rev,
@@ -375,6 +432,7 @@ impl<J: JsEngine> App<J> {
 			)),
 			_ => None,
 		});
+
 		errors.collect()
 	}
 
@@ -382,11 +440,13 @@ impl<J: JsEngine> App<J> {
 	pub fn advance(&mut self, ms: Time) {
 		self.record.borrow_mut().now += ms;
 		let now = self.record.borrow().now;
+
 		if self.record.borrow().wake.is_some_and(|wake| wake <= now) {
 			// wake_at は一度だけ。次回分は Engine が必要な場合に改めて登録する。
 			self.record.borrow_mut().wake = None;
 			self.engine.handle(Event::Wake);
 		}
+
 		self.engine.frame();
 	}
 
@@ -428,6 +488,7 @@ impl<J: JsEngine> App<J> {
 			Command::Text(run) => Some(run.text.clone()),
 			_ => None,
 		});
+
 		texts.collect()
 	}
 
@@ -437,10 +498,12 @@ impl<J: JsEngine> App<J> {
 		let fills = scene.commands.iter().filter_map(|command| match command {
 			Command::Fill { shape, .. } => {
 				let rect = shape.rect;
+
 				Some([rect.x, rect.y, rect.width, rect.height])
 			}
 			_ => None,
 		});
+
 		fills.collect()
 	}
 }

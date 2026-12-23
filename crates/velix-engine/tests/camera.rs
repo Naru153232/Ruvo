@@ -49,20 +49,24 @@ fn camera(js: impl JsEngine) {
 				{name.value ? <Image src={name.value} alt="合成画像" /> : null}</View>;
 		}
 	"#;
+
 	std::fs::write(dir.path().join("App.tsx"), source).unwrap();
 	let update = Compiler::new(dir.path(), "App.tsx").build_all().unwrap();
 	let mut app = App::from_js(js);
+
 	app.engine.apply_update(update.into_update(1));
 	assert_eq!(app.texts(), ["撮影"]);
 	assert!(app.record.borrow().captures.is_empty());
 	assert!(app.key("Tab"));
 	assert!(app.key("Enter"));
 	let first = app.record.borrow().captures[0];
+
 	assert!(app.key("Enter"));
 	assert_eq!(app.texts(), ["cancelled"]);
 	assert_eq!(app.record.borrow().cancelled_captures, [first]);
 	assert!(app.key("Enter"));
 	let second = app.record.borrow().captures[1];
+
 	app.engine.complete_capture(first, Ok(preview()));
 	assert!(app.record.borrow().images.is_empty());
 	app.engine
@@ -70,11 +74,13 @@ fn camera(js: impl JsEngine) {
 	assert_eq!(app.texts(), ["denied"]);
 	assert!(app.key("Enter"));
 	let third = app.record.borrow().captures[2];
+
 	app.engine.complete_capture(third, Ok(preview()));
 	app.engine
 		.complete_capture(third, Err(DeviceError::Cancelled));
 	assert_eq!(app.texts(), ["2 × 1"]);
 	let (id, pixels) = app.record.borrow().images[0].clone();
+
 	assert_eq!(pixels, preview().pixels());
 	assert!(app.key("Enter"));
 	app.engine.frame();
@@ -115,6 +121,7 @@ fn enforces_click_and_arguments() {
 				["notification",next++,"request"]]);
 		});
 	"#;
+
 	app.update(vec![module("src/App.tsx", code)], "");
 	assert!(app.engine.accessibility_activate(1));
 	assert!(app.engine.accessibility_activate(1));

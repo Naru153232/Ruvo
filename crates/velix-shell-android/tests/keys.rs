@@ -24,9 +24,11 @@ fn maps_codes() {
 		(160, "NumpadEnter"),
 		(214, "Convert"),
 	];
+
 	for (key_code, name) in expected {
 		assert_eq!(keys::code(key_code).as_deref(), Some(name), "{key_code}");
 	}
+
 	// 音量や電源は OS に任せる。
 	assert_eq!(keys::code(24), None);
 	assert_eq!(keys::code(-1), None);
@@ -36,6 +38,7 @@ fn maps_codes() {
 #[test]
 fn builds_keys() {
 	let key = |code, unicode| keys::event(code, unicode, 0, true, 0).map(|event| event.key);
+
 	assert_eq!(key(29, 'a' as i32).as_deref(), Some("a"));
 	assert_eq!(key(62, ' ' as i32).as_deref(), Some(" "));
 	assert_eq!(key(66, '\n' as i32).as_deref(), Some("Enter"));
@@ -55,6 +58,7 @@ fn reads_modifiers() {
 		ctrl: true,
 		..Modifiers::default()
 	};
+
 	assert_eq!(event.modifiers, expected);
 	assert!(event.repeat && event.down);
 }

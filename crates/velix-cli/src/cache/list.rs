@@ -25,11 +25,13 @@ impl Manifest {
 	pub(super) fn read(dir: &Path, verify: bool) -> Result<Self> {
 		let file = dir.join("manifest.json");
 		let metadata = file.symlink_metadata()?;
+
 		ensure!(
 			metadata.is_file() && metadata.len() <= 8192,
 			"マニフェストが不正です"
 		);
 		let item: Self = serde_json::from_slice(&fs::read(file)?)?;
+
 		ensure!(
 			!item.target.is_empty()
 				&& !item.target.chars().any(char::is_control)
@@ -45,17 +47,21 @@ impl Manifest {
 			anyhow::bail!("成果物の名前が不正です");
 		};
 		let meta = path.symlink_metadata()?;
+
 		ensure!(
 			(meta.is_dir() || meta.is_file()) && item.profile == PROFILE,
 			"成果物が不正です"
 		);
+
 		if verify {
 			let (size, digest) = fingerprint(&path)?;
+
 			ensure!(
 				size == item.size && digest == item.sha256,
 				"成果物の内容が変わっています"
 			);
 		}
+
 		Ok(item)
 	}
 }
@@ -76,19 +82,24 @@ pub(super) struct Folder {
 /// 既知のプラットフォームの直下にあるキー形式の通常ディレクトリを列挙する。
 pub(super) fn folders(base: &Path, only: Option<Platform>) -> Result<Vec<Folder>> {
 	let mut result = Vec::new();
+
 	if !guard::directory(base)? {
 		return Ok(result);
 	}
+
 	for platform in PLATFORMS {
 		let dir = base.join(platform);
+
 		if only.is_some_and(|p| p.name() != platform) || !guard::directory(&dir)? {
 			continue;
 		}
+
 		for entry in fs::read_dir(dir)? {
 			let entry = entry?;
 			let Some(key) = entry.file_name().to_str().map(str::to_owned) else {
 				continue;
 			};
+
 			if key.len() == 32 && key.bytes().all(|c| c.is_ascii_hexdigit()) {
 				ensure!(
 					entry.file_type()?.is_dir(),
@@ -102,6 +113,7 @@ pub(super) fn folders(base: &Path, only: Option<Platform>) -> Result<Vec<Folder>
 			}
 		}
 	}
+
 	result.sort_by(|a, b| (a.platform, &a.key).cmp(&(b.platform, &b.key)));
 	Ok(result)
 }
@@ -112,6 +124,7 @@ pub fn list(home: &Path, only: Option<Platform>, verify: bool, json: bool) -> Re
 	let mut entries = Vec::new();
 	let mut bytes = 0u64;
 	let mut failures = 0;
+
 	for Folder {
 		platform,
 		key,
@@ -123,25 +136,31 @@ pub fn list(home: &Path, only: Option<Platform>, verify: bool, json: bool) -> Re
 				bytes = bytes
 					.checked_add(item.size)
 					.ok_or_else(|| anyhow::anyhow!("合計容量が上限を超えました"))?;
+
 				if !json {
 					println!(
 						"{platform:<9} {key}  {:>10}  {}  {}",
 						item.size, item.artifact, item.target
 					);
 				}
+
 				serde_json::json!({ "platform": platform, "key": key, "bytes": item.size,
 					"target": item.target, "artifact": item.artifact })
 			}
 			Err(error) => {
 				failures += 1;
+
 				if !json {
 					eprintln!("{platform} {key}  {error}");
 				}
+
 				serde_json::json!({ "platform": platform, "key": key, "error": error.to_string() })
 			}
 		};
+
 		entries.push(entry);
 	}
+
 	if json {
 		println!(
 			"{}",
@@ -154,6 +173,7 @@ pub fn list(home: &Path, only: Option<Platform>, verify: bool, json: bool) -> Re
 			entries.len()
 		);
 	}
+
 	ensure!(
 		failures == 0,
 		"破損したキャッシュがあります。対象の setup または build を再実行してください"

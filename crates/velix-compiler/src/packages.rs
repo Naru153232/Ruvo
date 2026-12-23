@@ -16,14 +16,18 @@ const CONDITIONS: [&str; 3] = ["velix", "import", "default"];
 pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {
 	let (name, subpath) = split(specifier).ok_or_else(|| missing(specifier))?;
 	let mut dirs: Vec<&str> = importer.split('/').collect();
+
 	while dirs.pop().is_some() {
 		let mut parts = dirs.clone();
+
 		parts.extend(["node_modules", name]);
 		let package = parts.join("/");
+
 		if root.join(&package).is_dir() {
 			return in_package(root, &package, subpath, specifier);
 		}
 	}
+
 	Err(missing(specifier))
 }
 
@@ -45,6 +49,7 @@ fn split(specifier: &str) -> Option<(&str, &str)> {
 			.split('/')
 			.all(|part| !matches!(part, "" | "." | ".." | "@"))
 		&& !specifier.contains([':', '\\']);
+
 	(complete && !name.is_empty()).then(|| (name, specifier[end..].trim_start_matches('/')))
 }
 
@@ -80,6 +85,7 @@ fn in_package(
 			let target = exported(exports, subpath)
 				.ok_or_else(|| format!("\"{specifier}\" is not listed in the package's exports"))?;
 			let file = inside(&target)?;
+
 			root.join(&file).is_file().then_some(file)
 		}
 		_ if !subpath.is_empty() => probe(root, &inside(subpath)?),
@@ -87,9 +93,11 @@ fn in_package(
 			let main = ["module", "main"]
 				.iter()
 				.find_map(|key| manifest.get(key)?.as_str());
+
 			probe(root, &inside(main.unwrap_or("index"))?)
 		}
 	};
+
 	found.ok_or_else(|| missing(specifier))
 }
 
@@ -106,15 +114,18 @@ fn exported(exports: &Value, subpath: &str) -> Option<String> {
 	let Some(paths) = paths else {
 		return (key == ".").then(|| condition(exports)).flatten();
 	};
+
 	if let Some(value) = paths.get(&key) {
 		return condition(value);
 	}
+
 	// 前半が長い指定ほど優先する。
 	paths
 		.iter()
 		.filter_map(|(pattern, value)| {
 			let (head, tail) = pattern.split_once('*')?;
 			let middle = key.strip_prefix(head)?.strip_suffix(tail)?;
+
 			Some((head.len(), condition(value)?.replace('*', middle)))
 		})
 		.max_by_key(|(length, _)| *length)

@@ -19,6 +19,7 @@ pub(super) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
 		.min(fit(b + c, rect.height))
 		.min(fit(c + d, rect.width))
 		.min(fit(d + a, rect.height));
+
 	RoundedRect {
 		rect,
 		radii: radii.map(|radius| radius * factor),
@@ -38,6 +39,7 @@ fn inset(shape: RoundedRect, by: Insets) -> RoundedRect {
 		by.bottom.max(by.right),
 		by.bottom.max(by.left),
 	];
+
 	RoundedRect {
 		rect: shape.rect.inset(by),
 		radii: std::array::from_fn(|corner| match shape.radii[corner] {
@@ -61,8 +63,10 @@ impl Painter<'_> {
 	/// 要素の影、背景、枠線、輪郭を描く。
 	pub(super) fn decorations(&mut self, node: &Node, style: &Style, rect: Rect) {
 		let shape = outer_shape(style, rect);
+
 		for shadow in style.paint.shadows.iter().rev() {
 			let spread = inset(shape, even(-shadow.spread));
+
 			self.commands.push(Command::Shadow {
 				shape: RoundedRect {
 					rect: spread.rect.offset(shadow.x, shadow.y),
@@ -73,19 +77,26 @@ impl Painter<'_> {
 				cutout: Some(shape),
 			});
 		}
+
 		let is_root = node.parent.is_none();
+
 		// 不透明な根の色は、画面全体を塗る色として渡している。
 		if !(is_root && style.paint.background.a >= 1.0) {
 			self.fill(shape, style.paint.background);
 		}
+
 		if let Some(gradient) = &style.paint.gradient {
 			let brush = linear_brush(gradient, rect);
+
 			self.commands.push(Command::Fill { shape, brush });
 		}
+
 		self.border(style, shape);
+
 		if let Some(outline) = style.paint.outline {
 			let inner = inset(shape, even(-outline.offset));
 			let outer = inset(inner, even(-outline.width));
+
 			self.ring(outer, inner, outline.color);
 		}
 	}
@@ -93,20 +104,25 @@ impl Painter<'_> {
 	/// 枠線を描く。
 	fn border(&mut self, style: &Style, outer: RoundedRect) {
 		let widths = style.layout.border;
+
 		if widths.iter().all(|width| *width <= 0.0) {
 			return;
 		}
+
 		let colors = style.paint.border_color.map(|c| c.unwrap_or(style.color()));
 		let inner = inset(outer, style.layout.border_insets());
 		let mut used = (0..4)
 			.filter(|side| widths[*side] > 0.0)
 			.map(|side| colors[side]);
 		let first = used.next().unwrap_or_default();
+
 		if used.all(|color| color == first) {
 			return self.ring(outer, inner, first);
 		}
+
 		let corners = |rect: Rect| {
 			let point = |x, y| Point { x, y };
+
 			[
 				point(rect.x, rect.y),
 				point(rect.right(), rect.y),
@@ -115,8 +131,10 @@ impl Painter<'_> {
 			]
 		};
 		let (o, i) = (corners(outer.rect), corners(inner.rect));
+
 		for side in 0..4 {
 			let next = (side + 1) % 4;
+
 			if widths[side] > 0.0 && !colors[side].is_transparent() {
 				self.commands.push(Command::Quad {
 					points: [o[side], o[next], i[next], i[side]],
@@ -154,6 +172,7 @@ impl Painter<'_> {
 		};
 		let target = scale.map_or(area, |scale| {
 			let (width, height) = (size.width * scale, size.height * scale);
+
 			Rect::new(
 				area.x + (area.width - width) / 2.0,
 				area.y + (area.height - height) / 2.0,
@@ -168,6 +187,7 @@ impl Painter<'_> {
 			bottom,
 			left,
 		};
+
 		self.commands.push(Command::Image {
 			id: image.id,
 			rect: target,
@@ -188,6 +208,7 @@ fn linear_brush(gradient: &Gradient, rect: Rect) -> Brush {
 		x: center.x + sin * distance,
 		y: center.y - cos * distance,
 	};
+
 	Brush::Linear {
 		from: at(-half),
 		to: at(half),

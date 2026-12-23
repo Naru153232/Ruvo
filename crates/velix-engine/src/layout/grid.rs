@@ -52,6 +52,18 @@ impl Child {
 		}
 	}
 
+	/// 基線を揃える子かを返す。縦の余白が `auto` の子は、余白で位置が決まるので揃えない。
+	fn shares_baseline(&self, parent: &LayoutStyle) -> bool {
+		self.align(parent, 1) == Align::Baseline && self.margins(1, 0.0).iter().all(Option::is_some)
+	}
+
+	/// 高さを最小と最大の指定に収める。`inner` は置く場所の大きさ。
+	fn limit_height(&self, height: f32, inner: [Option<f32>; 2]) -> f32 {
+		let style = &self.style.layout;
+		let size = |length| self.outer(length, inner[1], 1, inner[0].unwrap_or(0.0));
+		limit(height, (size(style.min_height), size(style.max_height)))
+	}
+
 	/// 場所いっぱいに伸ばすかを返す。縦横比で決まる大きさは伸ばさない。
 	fn stretches(&self, parent: &LayoutStyle, axis: usize) -> bool {
 		let keeps_ratio = if axis == 0 {
@@ -142,28 +154,25 @@ impl Layouter<'_> {
 
 	/// 余白と枠線を除いた、中身で決まる幅を返す。
 	pub(super) fn grid_width(&mut self, id: NodeId, style: &LayoutStyle, fit: Fit) -> f32 {
-		let room = Room {
-			size: None,
-			min: 0.0,
-			max: f32::INFINITY,
-		};
-		// 行の数で子の置き場所が変わるので、わかっている高さは行の計算に使う。
-		let edges = Edges::new(style, 0.0).y();
-		let height = |length| {
+		let edges = Edges::new(style, 0.0);
+		let inner = |length, edges: f32| {
 			let outer = outer_size(length, None, style.border_box, edges);
 			outer.map(|size| (size - edges).max(0.0))
 		};
-		let rows = height(style.height).map_or(
-			Room {
-				size: None,
-				min: height(style.min_height).unwrap_or(0.0),
-				max: height(style.max_height).unwrap_or(f32::INFINITY),
-			},
+		let limits = |min, max, edges| Room {
+			size: None,
+			min: inner(min, edges).unwrap_or(0.0),
+			max: inner(max, edges).unwrap_or(f32::INFINITY),
+		};
+		let columns = limits(style.min_width, style.max_width, edges.x());
+		// 行の数で子の置き場所が変わるので、わかっている高さは行の計算に使う。
+		let rows = inner(style.height, edges.y()).map_or(
+			limits(style.min_height, style.max_height, edges.y()),
 			Room::definite,
 		);
 
 		let mut children = self.grid_children(id);
-		let plan = place(style, &mut children, [room, rows]);
+		let plan = place(style, &mut children, [columns, rows]);
 		let space = match fit {
 			Fit::Min => Space::MinContent,
 			Fit::Max => Space::MaxContent {
@@ -280,7 +289,7 @@ impl Layouter<'_> {
 		for child in children.iter_mut() {
 			let area = columns.area(child.area[0]).1;
 			let own = &tracks[child.area[1].start..child.area[1].end()];
-			let aligned = child.align(style, 1) == Align::Baseline;
+			let aligned = child.shares_baseline(style);
 			let needed = aligned
 				|| (own.iter()).any(|track| {
 					track.has_intrinsic_min()
@@ -376,10 +385,11 @@ impl Layouter<'_> {
 		let specified = child.outer(own.height, inner[1], 1, inner[0].unwrap_or(0.0));
 
 		if specified.is_some() || child.is_image {
-			return specified;
+			// 中身の割合の基準にもなるので、渡す前に最小と最大に収める。
+			return specified.map(|height| child.limit_height(height, inner));
 		}
 
-		let height = child.width / child.ratio?;
+		let height = child.limit_height(child.width / child.ratio?, inner);
 
 		if own.min_height.is_some() || own.overflow_y != Overflow::Visible {
 			return Some(height);
@@ -387,7 +397,7 @@ impl Layouter<'_> {
 
 		// 最小の指定がなければ、縦横比を守るより中身が収まることを優先する。
 		let content = self.item_height(id, child.item, own, (child.width, None), inner, false);
-		Some(height.max(content.height))
+		Some(child.limit_height(height.max(content.height), inner))
 	}
 
 	/// 決まった場所の中に子を置く。はみ出す右下と、最初の行の基線を返す。
@@ -399,7 +409,11 @@ impl Layouter<'_> {
 		[columns, rows]: [&Positions; 2],
 		edges: &Edges,
 	) -> (Size, Option<f32>) {
-		let mut reach = Size::default();
+		// 子のない列や行にもスクロールできるように、列と行の終わりも含める。
+		let mut reach = Size {
+			width: edges.side(3) + columns.end(),
+			height: edges.side(0) + rows.end(),
+		};
 		let mut first: Option<((usize, bool, usize), f32)> = None;
 
 		for child in children {
@@ -410,7 +424,7 @@ impl Layouter<'_> {
 			let own = self.grid_item_height(id, child, inner);
 			let own = own.or_else(|| {
 				let room = (height - sum(margins[1])).max(0.0);
-				child.stretches(style, 1).then_some(room)
+				(child.stretches(style, 1)).then(|| child.limit_height(room, inner))
 			});
 			let layout = &child.style.layout;
 			let size = (child.width, own);
@@ -426,7 +440,7 @@ impl Layouter<'_> {
 			let end = self.finish_item(id, child.item, layout, (rect, own), inner);
 			reach.width = reach.width.max(end.width);
 			reach.height = reach.height.max(end.height);
-			let aligned = child.align(style, 1) == Align::Baseline;
+			let aligned = child.shares_baseline(style);
 			let key = (child.area[1].start, !aligned, child.area[0].start);
 
 			if first.is_none_or(|(best, _)| key < best) {

@@ -1,0 +1,22 @@
+# Tabs
+
+見出しを押して、表示する内容を切り替えます。選んでいる値はアプリが持ち、その内容を子に渡します。
+
+```tsx
+import { Tabs, Text, state } from "velix";
+
+const tab = state("home");
+
+<Tabs
+	items={[
+		{ value: "home", label: "ホーム" },
+		{ value: "settings", label: "設定" },
+	]}
+	value={tab.value}
+	onChange={(next) => (tab.value = next)}
+>
+	<Text>{tab.value}</Text>
+</Tabs>;
+```
+
+画面の移動と履歴が必要な場合は [Router](../api/router.md) を使います。

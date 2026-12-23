@@ -1,13 +1,16 @@
 //! 描画命令をCPUで画素にする。GPUやOSの描画機能を使わないので、どの環境でも同じ結果になる。
 //!
 //! 画素は、アルファを乗算済みのRGBA8を、左上から行の順に並べたもの。
+//! [`CpuRenderer::set_partial`] で有効にすると、前の画素を残し、変わった部分だけを描き直す。
 
+mod bounds;
+mod damage;
 mod shapes;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use velix_platform::{Command, GlyphRun, ImageId, Scene};
+use velix_platform::{Color, Command, GlyphRun, ImageId, Scene};
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
@@ -16,7 +19,19 @@ use vello_cpu::{
 	Resources, TargetInit,
 };
 
+pub use bounds::Area;
+
+use bounds::Fonts;
+use damage::{Mark, Side, Survey};
 use shapes::{affine, brush_paint, color, fit_image, path, quad_path, rect, shadow_path};
+
+/// 1画素のバイト数。
+const PIXEL: usize = 4;
+
+/// 画面1枚分のバイト数を返す。
+fn byte_count((width, height): (u16, u16)) -> usize {
+	usize::from(width) * usize::from(height) * PIXEL
+}
 
 /// 描いた結果。次に描くまで使える。
 #[derive(Debug, Clone, Copy)]
@@ -27,12 +42,39 @@ pub struct Frame<'a> {
 	pub height: u32,
 }
 
+/// 最後に描いた画面の画素がある場所。
+enum Kept {
+	/// 残っていない。
+	Nowhere,
+	/// [`CpuRenderer::draw`] の内部バッファ。
+	Inside,
+	/// ホストが [`CpuRenderer::keep`] で預けた領域。
+	Host(Box<dyn AsRef<[u8]>>),
+}
+
+/// 最後に描いた画面。次の画面と比べる。
+struct Shown {
+	size: (u16, u16),
+	background: Color,
+	commands: Vec<Command>,
+	marks: Vec<Mark>,
+	pixels: Kept,
+}
+
 /// 描画の作業領域と、読み込んだ画像。
 pub struct CpuRenderer {
 	context: RenderContext,
 	resources: Resources,
-	target: Pixmap,
+	target: Vec<u8>,
 	images: HashMap<ImageId, Arc<Pixmap>>,
+	fonts: Fonts,
+	/// 変わった部分だけを描き直すか。
+	partial: bool,
+	/// 部分再描画が無効なら、常に `None`。
+	shown: Option<Shown>,
+	/// 最後に描いてから、中身が変わった画像。
+	replaced: HashSet<ImageId>,
+	redrawn: Vec<Area>,
 }
 
 impl Default for CpuRenderer {
@@ -48,9 +90,22 @@ impl CpuRenderer {
 		Self {
 			context: RenderContext::new(1, 1),
 			resources: Resources::new(),
-			target: Pixmap::new(1, 1),
+			target: Vec::new(),
 			images: HashMap::new(),
+			fonts: Fonts::default(),
+			partial: false,
+			shown: None,
+			replaced: HashSet::new(),
+			redrawn: Vec::new(),
 		}
+	}
+
+	/// 変わった部分だけを描き直すかを決める。初期状態では無効で、毎回全体を描く。
+	///
+	/// 全体を描いた画素との一致を確かめ終えていないので、確かめるまでホストでは有効にしない。
+	pub fn set_partial(&mut self, partial: bool) {
+		self.partial = partial;
+		self.shown = None;
 	}
 
 	/// 画像を使えるようにする。画素はアルファを乗算済みのRGBA8。大きさが合わなければ使わない。
@@ -58,91 +113,253 @@ impl CpuRenderer {
 		if pixels.len() != usize::from(width) * usize::from(height) * 4 {
 			return false;
 		}
+
 		let metadata = PixelMetadata {
 			may_have_transparency: pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] < 255),
 			alpha_type: ImageAlphaType::AlphaPremultiplied,
 		};
 		let pixmap = Pixmap::from_parts(pixels.to_vec(), width, height, metadata);
+
 		self.images.insert(id, Arc::new(pixmap));
+		self.replaced.insert(id);
 		true
 	}
 
 	/// 画像を手放す。
 	pub fn remove_image(&mut self, id: ImageId) {
 		self.images.remove(&id);
+		self.replaced.insert(id);
 	}
 
 	/// 作り直せるキャッシュを捨てる。
 	pub fn trim(&mut self) {
 		self.resources = Resources::new();
 		self.context = RenderContext::new(1, 1);
+		self.fonts = Fonts::default();
 		// 表示中の画像はホストが管理する。ここには前の画面の大きな領域を残さない。
-		self.target = Pixmap::new(1, 1);
+		self.target = Vec::new();
+		self.shown = None;
 	}
 
 	/// 論理寸法と倍率を画素数に変換する。面を準備するホストも同じ丸め方を使う。
 	pub fn dimensions(scene: &Scene) -> (u16, u16) {
 		let physical = |length: f32| ((length * scene.scale).round() as u16).max(1);
+
 		(physical(scene.size.width), physical(scene.size.height))
 	}
 
-	/// 描画命令を実行し、ホストが選んだ出力面に転送する準備を整える。
-	fn prepare(&mut self, scene: &Scene, width: u16, height: u16) -> RasterizerSettings {
-		if (self.context.width(), self.context.height()) != (width, height) {
-			self.context = RenderContext::new(width, height);
-		}
-		self.context.reset();
-		let base = Affine::scale(scene.scale.into());
-		let mut transforms = vec![base];
-		self.context.set_transform(base);
-		for command in &scene.commands {
-			self.command(command, &mut transforms);
-		}
-		self.context.flush();
-		RasterizerSettings {
-			target_init: TargetInit::Clear(color(scene.background)),
-			..RasterizerSettings::default()
-		}
-	}
-
 	/// ホストの所有する RGBA8 領域へ直接描く。大きさが合わなければ書き込まない。
+	///
+	/// [`Self::keep`] で預かった前の画素があれば、変わらない部分をそこから写す。
 	pub fn draw_into(&mut self, scene: &Scene, pixels: &mut [u8]) -> bool {
-		let (width, height) = Self::dimensions(scene);
-		let expected = u64::from(width) * u64::from(height) * 4;
-		if pixels.len() as u64 != expected {
+		let size = Self::dimensions(scene);
+
+		if pixels.len() != byte_count(size) {
 			return false;
 		}
-		let Some(target) = PixmapMut::new(width, height, pixels) else {
-			return false;
+
+		let survey = Survey::new(scene, size, &mut self.fonts);
+		let kept = match self.shown.as_mut().map(|shown| &mut shown.pixels) {
+			Some(pixels @ Kept::Host(_)) => std::mem::replace(pixels, Kept::Nowhere),
+			_ => Kept::Nowhere,
 		};
-		let settings = self.prepare(scene, width, height);
-		self.context
-			.render_with(target, &mut self.resources, settings);
+		let whole = [Area::whole(size)];
+		let areas = match kept {
+			Kept::Host(previous) if (*previous).as_ref().len() == pixels.len() => {
+				let areas = self.changes(scene, &survey, size);
+
+				if areas != whole {
+					pixels.copy_from_slice((*previous).as_ref());
+				}
+
+				areas
+			}
+			_ => whole.to_vec(),
+		};
+
+		self.render(scene, &survey, &areas, size, pixels);
+		self.remember(scene, survey, areas, size, Kept::Nowhere);
 		true
 	}
 
-	/// 再利用する内部バッファに描く。直前の描画が外部の面の場合にも寸法を確認する。
+	/// 直前の [`Self::draw_into`] で描いた画素を預かり、次の描画で変わらない部分に使う。
+	///
+	/// 部分再描画が無効なら、受け取らずに手放す。
+	/// ホストは、預けた後に中身を変えてはならない。次に描くか [`Self::trim`] を呼ぶと手放す。
+	pub fn keep(&mut self, pixels: Box<dyn AsRef<[u8]>>) {
+		if let Some(shown) = &mut self.shown
+			&& matches!(shown.pixels, Kept::Nowhere)
+		{
+			shown.pixels = Kept::Host(pixels);
+		}
+	}
+
+	/// 再利用する内部バッファに描く。部分再描画が有効なら、変わった部分だけを描き直す。
 	pub fn draw(&mut self, scene: &Scene) -> Frame<'_> {
-		let (width, height) = Self::dimensions(scene);
-		if (self.target.width(), self.target.height()) != (width, height) {
-			self.target = Pixmap::new(width, height);
+		let size = Self::dimensions(scene);
+		let survey = Survey::new(scene, size, &mut self.fonts);
+		let is_inside = |shown: &Shown| matches!(shown.pixels, Kept::Inside);
+		let areas = match self.shown.as_ref().is_some_and(is_inside) {
+			true => self.changes(scene, &survey, size),
+			false => vec![Area::whole(size)],
+		};
+
+		// 途中で失敗しても、描きかけの画素を次の描画で使わないようにする。
+		self.shown = None;
+
+		// 描画中だけ取り出し、作業領域と同時に借りられるようにする。
+		let mut pixels = std::mem::take(&mut self.target);
+
+		if pixels.len() != byte_count(size) {
+			// 古い領域を先に手放し、大きさの変更中に2枚分を持たない。
+			drop(pixels);
+			pixels = vec![0; byte_count(size)];
 		}
-		let settings = self.prepare(scene, width, height);
-		self.context
-			.render_with(&mut self.target, &mut self.resources, settings);
+
+		self.render(scene, &survey, &areas, size, &mut pixels);
+		self.target = pixels;
+		self.remember(scene, survey, areas, size, Kept::Inside);
+
 		Frame {
-			pixels: self.target.data_as_u8_slice(),
-			width: width.into(),
-			height: height.into(),
+			pixels: &self.target,
+			width: size.0.into(),
+			height: size.1.into(),
 		}
+	}
+
+	/// 直前の描画で描き直した範囲を返す。同じ画面を続けて描いたときは空になる。
+	pub fn redrawn(&self) -> &[Area] {
+		&self.redrawn
+	}
+
+	/// 前の画面と比べて、描き直す範囲を返す。
+	fn changes(&self, scene: &Scene, survey: &Survey, size: (u16, u16)) -> Vec<Area> {
+		match &self.shown {
+			Some(shown) if shown.size == size && shown.background == scene.background => {
+				let old = Side {
+					commands: &shown.commands,
+					marks: &shown.marks,
+				};
+				let new = Side {
+					commands: &scene.commands,
+					marks: &survey.marks,
+				};
+
+				damage::compare(old, new, &self.replaced, size)
+			}
+			_ => vec![Area::whole(size)],
+		}
+	}
+
+	/// 次の画面と比べるために、描いた内容を残す。
+	fn remember(
+		&mut self,
+		scene: &Scene,
+		survey: Survey,
+		areas: Vec<Area>,
+		size: (u16, u16),
+		pixels: Kept,
+	) {
+		self.redrawn = areas;
+		self.replaced.clear();
+
+		if !self.partial {
+			return;
+		}
+
+		self.shown = Some(Shown {
+			size,
+			background: scene.background,
+			commands: scene.commands.clone(),
+			marks: survey.marks,
+			pixels,
+		});
+	}
+
+	/// 指定した範囲を描く。範囲の外の画素には触れない。
+	fn render(
+		&mut self,
+		scene: &Scene,
+		survey: &Survey,
+		areas: &[Area],
+		size: (u16, u16),
+		pixels: &mut [u8],
+	) {
+		let row = usize::from(size.0) * PIXEL;
+
+		for area in areas {
+			let rows = usize::from(area.top) * row..usize::from(area.bottom) * row;
+
+			self.prepare(scene, survey, *area, size);
+
+			if area.width() == size.0 {
+				self.rasterize(scene, *area, &mut pixels[rows]);
+				continue;
+			}
+
+			let part_row = usize::from(area.width()) * PIXEL;
+			let left = usize::from(area.left) * PIXEL;
+			let mut part = vec![0; area.pixels() * PIXEL];
+
+			self.rasterize(scene, *area, &mut part);
+
+			for (target, source) in pixels[rows]
+				.chunks_exact_mut(row)
+				.zip(part.chunks_exact(part_row))
+			{
+				target[left..left + part_row].copy_from_slice(source);
+			}
+		}
+	}
+
+	/// 範囲に触れる命令だけを実行し、出力先に転送する準備を整える。
+	///
+	/// 座標は画面全体を描くときと同じにする。位置をずらすと、丸めの違いで画素が変わる。
+	/// 範囲は、色を順に計算する命令の左右の端を含む。[`damage::compare`] が決める。
+	fn prepare(&mut self, scene: &Scene, survey: &Survey, area: Area, size: (u16, u16)) {
+		if (self.context.width(), self.context.height()) != size {
+			self.context = RenderContext::new(size.0, size.1);
+		}
+
+		self.context.reset();
+
+		let base = Affine::scale(scene.scale.into());
+		let mut transforms = vec![base];
+
+		self.context.set_transform(base);
+
+		for (command, place) in scene.commands.iter().zip(&survey.areas) {
+			if place.touches(&area) {
+				self.command(command, &mut transforms);
+			}
+		}
+
+		self.context.flush();
+	}
+
+	/// 準備した命令のうち、`area` の部分を `pixels` に描く。
+	fn rasterize(&mut self, scene: &Scene, area: Area, pixels: &mut [u8]) {
+		let Some(target) = PixmapMut::new(area.width(), area.height(), pixels) else {
+			return;
+		};
+		let settings = RasterizerSettings {
+			target_init: TargetInit::Clear(color(scene.background)),
+			offset: (-i32::from(area.left), -i32::from(area.top)),
+			..RasterizerSettings::default()
+		};
+
+		self.context
+			.render_with(target, &mut self.resources, settings);
 	}
 
 	/// 命令を1つ描く。
 	fn command(&mut self, command: &Command, transforms: &mut Vec<Affine>) {
 		let context = &mut self.context;
+
 		match command {
 			Command::Fill { shape, brush } => {
 				context.set_paint(brush_paint(brush));
+
 				match shape.radii == [0.0; 4] {
 					true => context.fill_rect(&rect(shape.rect)),
 					false => context.fill_path(&path(shape)),
@@ -154,6 +371,7 @@ impl CpuRenderer {
 				color: paint,
 			} => {
 				let mut ring = path(outer);
+
 				ring.extend(path(inner));
 				self.fill_even_odd(&ring, color(*paint));
 			}
@@ -173,6 +391,7 @@ impl CpuRenderer {
 				let deviation = blur / 2.0;
 				let area = shadow_path(shape, deviation, cutout.as_ref());
 				let radius = shape.radii.into_iter().fold(0.0, f32::max);
+
 				context.set_paint(color(*paint));
 				context.set_fill_rule(Fill::EvenOdd);
 				context.fill_blurred_rounded_rect_in(
@@ -194,6 +413,7 @@ impl CpuRenderer {
 			} => {
 				if let Some(image) = self.images.get(id) {
 					let fit = fit_image(*target, image.width(), image.height());
+
 					context.set_paint(Image {
 						image: ImageSource::Pixmap(image.clone()),
 						sampler: ImageSampler::default(),
@@ -214,6 +434,7 @@ impl CpuRenderer {
 			Command::PopOpacity => context.pop_layer(),
 			Command::PushTransform(transform) => {
 				let last = transforms.last().copied().unwrap_or_default();
+
 				transforms.push(last * affine(transform));
 				self.apply(transforms);
 			}
@@ -227,6 +448,7 @@ impl CpuRenderer {
 	/// 一番内側の変形を使う。
 	fn apply(&mut self, transforms: &[Affine]) {
 		let last = transforms.last().copied().unwrap_or_default();
+
 		self.context.set_transform(last);
 	}
 
@@ -255,6 +477,7 @@ impl CpuRenderer {
 		});
 		let bytes = Blob::from_raw_parts(run.font.bytes.clone(), run.font.id);
 		let font = FontData::new(bytes, run.font.index);
+
 		self.context.set_paint(color(run.color));
 		let mut builder = self
 			.context
@@ -262,16 +485,22 @@ impl CpuRenderer {
 			.font_size(run.font_size)
 			.hint(false)
 			.normalized_coords(&run.coords);
+
 		if run.skew != 0.0 {
 			let slope = f64::from(run.skew).to_radians().tan();
-			builder = builder.glyph_transform(Affine::skew(slope, 0.0));
+
+			// 正の角度は時計回り。yは下向きなので、上側を右へ寄せるには符号を反転する。
+			builder = builder.glyph_transform(Affine::skew(-slope, 0.0));
 		}
+
 		if run.embolden {
 			// ブラウザの合成太字とほぼ同じ太さにする。
 			let amount = f64::from(run.font_size) / 36.0;
 			let amount = Diagonal2::new(amount, amount);
+
 			builder = builder.font_embolden(glifo::FontEmbolden::new(amount));
 		}
+
 		// 字形のない文字は空白になるだけなので、画面全体は止めない。
 		let _ = builder.fill_glyphs(glyphs);
 	}

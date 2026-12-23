@@ -9,18 +9,22 @@ use anyhow::{Context, Result, ensure};
 /// 実行ファイルとメタデータをホスト別の場所に入れる。署名鍵の登録は不要。
 pub(super) fn bundle(source: &Path, release_dir: &Path, package: &str) -> Result<PathBuf> {
 	let app = release_dir.join("Velix.app");
+
 	if app.try_exists()? {
 		fs::remove_dir_all(&app)?;
 	}
+
 	let (contents, bin) = if package == "velix-shell-macos" {
 		(app.join("Contents"), app.join("Contents/MacOS"))
 	} else {
 		(app.clone(), app.clone())
 	};
+
 	fs::create_dir_all(&bin)?;
 	fs::copy(release_dir.join(package), bin.join(package))
 		.context("ビルドした実行ファイルがありません")?;
 	let plist = source.join("crates").join(package).join("Info.plist");
+
 	fs::copy(&plist, contents.join("Info.plist"))
 		.with_context(|| format!("{} がありません", plist.display()))?;
 	sign(&app)?;
@@ -38,13 +42,43 @@ pub(crate) fn sign(app: &Path) -> Result<()> {
 			.arg(app)
 			.output()
 			.context("codesign を実行できません")?;
+
 		ensure!(
 			result.status.success(),
 			"codesign が失敗しました。{}",
 			String::from_utf8_lossy(&result.stderr).trim()
 		);
 	}
+
 	Ok(())
+}
+
+/// アプリごとに変える Info.plist の値を並べる。
+///
+/// 利用目的の文は、許可の画面に OS が表示する。機能を使わないアプリには足さない。
+fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static str, String)> {
+	let mut values = vec![
+		("CFBundleIdentifier", data.identifier.to_owned()),
+		("CFBundleShortVersionString", data.version.to_owned()),
+		("CFBundleName", data.name.to_owned()),
+		("CFBundleDisplayName", data.name.to_owned()),
+	];
+
+	if data.camera && !macos {
+		values.push((
+			"NSCameraUsageDescription",
+			"ボタンを押したときに写真を一枚撮り、画面に表示します。".to_owned(),
+		));
+	}
+
+	if data.location && macos {
+		values.push((
+			"NSLocationUsageDescription",
+			"操作したときに、おおよその位置を一度だけ確認します。".to_owned(),
+		));
+	}
+
+	values
 }
 
 /// 開発用アプリとは別の識別子を割り当て、リソース追加後に署名し直す。
@@ -56,6 +90,7 @@ pub(super) fn package(
 ) -> Result<()> {
 	fs::create_dir(staging)?;
 	let app = staging.join("Velix.app");
+
 	crate::cache::copy_artifact(artifact, &app)?;
 	let (contents, resources) = if macos {
 		(app.join("Contents"), app.join("Contents/Resources"))
@@ -63,22 +98,59 @@ pub(super) fn package(
 		(app.clone(), app.clone())
 	};
 	let plist = contents.join("Info.plist");
-	for (key, value) in [
-		("CFBundleIdentifier", data.identifier),
-		("CFBundleShortVersionString", data.version),
-		("CFBundleName", data.name),
-		("CFBundleDisplayName", data.name),
-	] {
+
+	for (key, value) in settings(data, macos) {
 		let result = Command::new("plutil")
-			.args(["-replace", key, "-string", value])
+			.args(["-replace", key, "-string", &value])
 			.arg(&plist)
 			.output()
 			.context("plutil を実行できません")?;
+
 		ensure!(
 			result.status.success(),
 			"Info.plist の {key} を設定できません"
 		);
 	}
+
 	data.write(&resources)?;
 	sign(&app)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// カメラを使う iOS と、位置を使う macOS の配布版だけに、利用目的の文を足す。
+	#[test]
+	fn explains_only_the_used_permissions() {
+		let keys = |camera, location, macos| {
+			let app = crate::package::CompiledApp {
+				name: "旅の一枚",
+				version: "1.0.0",
+				identifier: "com.example.app",
+				js: String::new(),
+				notifications: false,
+				location,
+				camera,
+				resources: Vec::new(),
+			};
+			let values = settings(&app, macos);
+
+			assert!(values.iter().all(|(_, value)| !value.is_empty()));
+			values.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
+		};
+		let base = keys(false, false, false);
+
+		assert!(!base.iter().any(|key| key.ends_with("UsageDescription")));
+		assert_eq!(keys(true, false, true), base);
+		assert_eq!(keys(false, true, false), base);
+		assert_eq!(
+			keys(true, false, false).last(),
+			Some(&"NSCameraUsageDescription")
+		);
+		assert_eq!(
+			keys(false, true, true).last(),
+			Some(&"NSLocationUsageDescription")
+		);
+	}
 }

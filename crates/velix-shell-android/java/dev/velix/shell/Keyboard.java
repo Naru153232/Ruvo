@@ -33,6 +33,7 @@ final class Keyboard {
 	Keyboard(VelixView view) {
 		this.view = view;
 		Context context = view.getContext();
+
 		manager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
 	}
 
@@ -50,9 +51,11 @@ final class Keyboard {
 			Native.finishComposing(view.hostId());
 			view.post(view::flush);
 		}
+
 		if (!isEditing()) {
 			return null;
 		}
+
 		info.inputType = inputType();
 		info.imeOptions =
 				EditorInfo.IME_FLAG_NO_FULLSCREEN
@@ -60,13 +63,16 @@ final class Keyboard {
 						| imeAction();
 		int[] ranges = new int[4];
 		String text = Native.text(view.hostId(), ranges);
+
 		if (text != null) {
 			info.initialSelStart = ranges[0];
 			info.initialSelEnd = ranges[1];
+
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 				info.setInitialSurroundingText(text);
 			}
 		}
+
 		connection = new VelixInputConnection(view);
 		return connection;
 	}
@@ -74,15 +80,19 @@ final class Keyboard {
 	/** Rust 側の依頼を反映する。 */
 	void apply(int flags, int[] output) {
 		boolean changed = (flags & Native.INPUT) != 0;
+
 		if (changed) {
 			kind = output[Native.OUT_INPUT_KIND];
 		}
+
 		if (changed || (flags & Native.RESTART_INPUT) != 0) {
 			manager.restartInput(view);
 		} else if ((flags & Native.SELECTION) != 0) {
 			int i = Native.OUT_SELECTION;
+
 			manager.updateSelection(view, output[i], output[i + 1], output[i + 2], output[i + 3]);
 		}
+
 		if (changed && !isEditing()) {
 			manager.hideSoftInputFromWindow(view.getWindowToken(), 0);
 		} else if (isEditing() && (changed || (flags & Native.SHOW_KEYBOARD) != 0)) {
@@ -99,9 +109,11 @@ final class Keyboard {
 	private int inputType() {
 		boolean secure = (kind & SECURE) != 0;
 		int text = InputType.TYPE_CLASS_TEXT;
+
 		switch (kind & 0xff) {
 			case 1:
 				int number = InputType.TYPE_CLASS_NUMBER;
+
 				return secure
 						? number | InputType.TYPE_NUMBER_VARIATION_PASSWORD
 						: number
@@ -118,9 +130,11 @@ final class Keyboard {
 			default:
 				break;
 		}
+
 		if (secure) {
 			return InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
 		}
+
 		return (kind & MULTILINE) != 0 ? text | InputType.TYPE_TEXT_FLAG_MULTI_LINE : text;
 	}
 
@@ -129,6 +143,7 @@ final class Keyboard {
 		if ((kind & MULTILINE) != 0) {
 			return EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_ENTER_ACTION;
 		}
+
 		return (kind & 0xff) == 5 ? EditorInfo.IME_ACTION_SEARCH : EditorInfo.IME_ACTION_DONE;
 	}
 }

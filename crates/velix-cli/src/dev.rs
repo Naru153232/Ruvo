@@ -30,6 +30,7 @@ fn project_scope(root: &Path) -> Result<String> {
 	use sha2::{Digest, Sha256};
 	let path = root.canonicalize()?;
 	let digest = Sha256::digest(path.as_os_str().as_encoded_bytes());
+
 	Ok(format!("{digest:x}"))
 }
 
@@ -44,6 +45,7 @@ pub fn run(
 ) -> Result<()> {
 	let stop = Arc::new(AtomicBool::new(false));
 	let flag = stop.clone();
+
 	ctrlc::set_handler(move || flag.store(true, Ordering::SeqCst))?;
 
 	// 最初の変換中の保存を取りこぼさないように、監視を先に始める。
@@ -52,24 +54,30 @@ pub fn run(
 		.then(|| Changes::watch(root))
 		.transpose()?;
 	let mut state = State::new(root, source, entry, development.preserve_state);
+
 	state.compile(&[]);
 
 	let mut server = Server::start()?;
 	let mut apps = Vec::new();
 	let mut options = options.clone();
+
 	options.storage_scope = project_scope(root)?;
+
 	for target in targets {
 		let (url, token) = (server.url(), &server.token);
+
 		apps.push(
 			target
 				.driver
 				.launch(&target.artifact, &url, token, &options)?,
 		);
 	}
+
 	eprintln!("Engine の接続を待っています（終了は Ctrl+C）");
 
 	let mut failure = None;
 	let mut updated = Instant::now();
+
 	while !stop.load(Ordering::SeqCst) && !apps.is_empty() {
 		let interval = if updated.elapsed() < Duration::from_millis(120) {
 			ACTIVE_TICK
@@ -83,16 +91,20 @@ pub fn run(
 				None
 			}
 		};
+
 		if let Some(paths) = paths {
 			if paths.contains(&root.join(velix_compiler::CONFIG_FILE)) {
 				eprintln!("velix.config.ts の設定を読み直すには velix dev を再起動してください");
 			}
+
 			send_changes(&mut state, &mut server, &paths);
 			updated = Instant::now();
 		}
+
 		handle_events(&state, &mut server);
 		reap(&mut apps, &mut failure, &stop)?;
 	}
+
 	match failure {
 		Some(status) => bail!("アプリが異常終了しました（{status}）"),
 		None => Ok(()),
@@ -104,15 +116,19 @@ fn send_changes(state: &mut State, server: &mut Server, paths: &[PathBuf]) {
 	let started = Instant::now();
 	let before = state.diagnostic.take();
 	let next = state.compile(paths);
+
 	if before != state.diagnostic {
 		server.send(None, &state.diagnostic_json());
 	}
+
 	let Some(update) = next else {
 		return;
 	};
+
 	if !server.has_clients() {
 		return;
 	}
+
 	eprintln!(
 		"#{} 送信: モジュール {}、スタイル {}、アセット {}、削除 {}（変換 {:.0} ms）",
 		update.rev,
@@ -131,10 +147,13 @@ fn handle_events(state: &State, server: &mut Server) {
 		match event {
 			Event::Joined(id, platform) => {
 				eprintln!("接続しました: {platform}");
+
 				if let Some(snapshot) = state.compiler.snapshot() {
 					let full = ServerMessage::Update(snapshot.into_update(state.rev));
+
 					server.send(Some(id), &full.to_json());
 				}
+
 				if state.diagnostic.is_some() {
 					server.send(Some(id), &state.diagnostic_json());
 				}
@@ -152,19 +171,24 @@ fn reap(
 	stop: &AtomicBool,
 ) -> Result<()> {
 	let mut index = 0;
+
 	while index < apps.len() {
 		let Some(status) = apps[index].exited()? else {
 			index += 1;
 			continue;
 		};
+
 		// Ctrl+C はアプリにも届くので、先に終わっていても正常終了にする。
 		std::thread::sleep(TICK);
+
 		if !status.success() && !stop.load(Ordering::SeqCst) {
 			*failure = Some(status);
 		}
+
 		eprintln!("アプリが終了しました");
 		apps.remove(index);
 	}
+
 	Ok(())
 }
 
@@ -172,6 +196,8 @@ fn reap(
 struct State {
 	root: PathBuf,
 	diagnostic: Option<String>,
+	/// 直近に送った CSS のうち、Engine が読めない箇所。
+	css_warnings: Vec<crate::styles::CssWarning>,
 	compiler: Compiler,
 	checker: Checker,
 	preserve_state: bool,
@@ -184,6 +210,7 @@ impl State {
 		Self {
 			root: root.to_owned(),
 			diagnostic: None,
+			css_warnings: Vec::new(),
 			compiler: Compiler::new(root, entry),
 			preserve_state,
 			checker: Checker::new(root, source),
@@ -203,6 +230,7 @@ impl State {
 	/// 失敗した変更は、次に成功したときの差分にコンパイラが含める。
 	fn compile(&mut self, paths: &[PathBuf]) -> Option<Update> {
 		self.diagnostic = None;
+
 		match self
 			.checker
 			.validate(paths)
@@ -212,13 +240,34 @@ impl State {
 			Ok(set) => {
 				self.rev += 1;
 				let mut update = set.into_update(self.rev);
+
+				// CSS を含まない差分では、前回の警告を残す。
+				if !update.styles.is_empty() {
+					let found = crate::styles::warnings(&self.root, &update.styles);
+
+					// 別の CSS を保存しても、表示済みの警告は繰り返さない。
+					for warning in &found {
+						if !self.css_warnings.contains(warning) {
+							eprintln!("{warning}");
+						}
+					}
+
+					self.css_warnings = found;
+				}
+
 				update.reset_state =
 					!self.preserve_state && self.rev > 1 && !update.modules.is_empty();
 				Some(update)
 			}
 			Err(error) => {
 				self.diagnostic = Some(crate::diagnostic::describe(&self.root, &error));
-				eprintln!("変換エラー:\n{error}");
+				let code = error
+					.0
+					.first()
+					.map(crate::diagnostic::code)
+					.unwrap_or_default();
+
+				eprintln!("変換エラー {code}:\n{error}");
 				None
 			}
 		}
@@ -236,12 +285,15 @@ fn report(platform: &str, message: EngineMessage) {
 		}
 		EngineMessage::Error(error) => {
 			let mut place = error.module.unwrap_or_default();
+
 			if let Some(line) = error.line {
 				place += &format!(":{line}");
+
 				if let Some(column) = error.column {
 					place += &format!(":{column}");
 				}
 			}
+
 			eprintln!("エラー ({platform}) {place} {}", error.message);
 		}
 		EngineMessage::Hello { .. } => {}
@@ -259,8 +311,10 @@ mod tests {
 		let dir = tempfile::tempdir().unwrap();
 		let root = dir.path();
 		let child = root.join("別の本棚");
+
 		fs::create_dir(&child).unwrap();
 		let scope = project_scope(root).unwrap();
+
 		assert_eq!(scope.len(), 64);
 		assert_eq!(project_scope(&child.join("..")).unwrap(), scope);
 		assert_ne!(project_scope(&child).unwrap(), scope);
@@ -275,10 +329,12 @@ mod tests {
 		let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 		let config =
 			r#"{"compilerOptions":{"target":"es2022","strict":true,"types":[],"lib":["es2022"]}}"#;
+
 		fs::write(root.join("tsconfig.json"), config).unwrap();
 		let app = root.join("app.ts");
 		let dep = root.join("data.ts");
 		let style = root.join("theme.css");
+
 		fs::write(
 			&app,
 			"import './theme.css'; import { x } from './data'; export const y: number = x;",
@@ -289,24 +345,35 @@ mod tests {
 		let mut state = State::new(root, &source, "app.ts", true);
 		let initial = state.compile(&[]).unwrap();
 		let last = state.compiler.snapshot();
+
 		fs::write(&dep, "export const x = '文字';").unwrap();
 		assert!(state.compile(&[dep]).is_none());
 		assert!(state.diagnostic.as_deref().unwrap().contains("TS2322"));
 		assert_eq!(state.compiler.snapshot(), last);
 		assert_eq!(state.rev, initial.rev);
 		fs::write(&style, "text { color: blue; }").unwrap();
-		assert!(state.compile(&[style]).is_none());
+		assert!(state.compile(std::slice::from_ref(&style)).is_none());
 		fs::write(
 			&app,
 			"import './theme.css'; import { x } from './data'; export const y: string = x.trim();",
 		)
 		.unwrap();
 		let update = state.compile(&[app]).unwrap();
+
 		assert!(state.diagnostic.is_none());
 		assert_eq!(update.rev, initial.rev + 1);
 		assert_eq!(update.modules.len(), 2);
 		assert_eq!(update.styles.len(), 1);
 		assert!(update.styles[0].css.contains("blue"));
 		assert!(state.compile(&[]).is_none());
+		assert!(state.css_warnings.is_empty());
+
+		// 保存した CSS を Engine が読めないときは、CLI にもファイルと行を知らせる。
+		fs::write(&style, "text {\n\tfloat: left;\n}").unwrap();
+		state.compile(&[style]).unwrap();
+
+		assert_eq!(state.css_warnings.len(), 1);
+		assert_eq!(state.css_warnings[0].file, "theme.css");
+		assert_eq!(state.css_warnings[0].line, 2);
 	}
 }

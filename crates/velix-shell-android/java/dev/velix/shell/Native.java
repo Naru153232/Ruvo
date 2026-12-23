@@ -40,6 +40,8 @@ final class Native {
 	static final int COPY = 1;
 	static final int CUT = 2;
 	static final int PASTE = 3;
+	static final int UNDO = 4;
+	static final int REDO = 5;
 
 	static {
 		System.loadLibrary("velix_shell_android");
@@ -52,7 +54,8 @@ final class Native {
 	 * ホストを作り、番号を返す。
 	 *
 	 * @param config 接続設定のファイルの中身。なければ null
-	 * @param metrics 幅、高さ、倍率、左上右下のバーの幅、キーボードの高さ。長さは物理ピクセル
+	 * @param metrics 幅、高さ、倍率、左上右下のバーの幅、キーボードの高さ、文字サイズの倍率、
+	 *     高コントラスト文字なら 1。長さは物理ピクセル
 	 * @param language ja-JP のような OS の言語
 	 * @throws RuntimeException Engine を起動できないとき。文は画面に表示できる
 	 */
@@ -79,6 +82,12 @@ final class Native {
 
 	/** 画面上の対象を押す。非表示、無効、破棄済みなら false。 */
 	static native boolean activate(long id, long node);
+
+	/** 文字を設定する前に入力欄の編集を始める。閉じたキーボードは出し直さない。 */
+	static native boolean startEditing(long id, long node);
+
+	/** スライダーを1段階だけ上げるか下げる。アプリが受け取らなければ false。 */
+	static native boolean adjust(long id, long node, boolean increase);
 
 	/** 検査対象の一回分の観測値を当該ホストへ返す。失敗時に位置は渡さない。 */
 	static native void locationResult(long id, long token, int code, double latitude,

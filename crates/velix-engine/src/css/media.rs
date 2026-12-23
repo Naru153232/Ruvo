@@ -26,6 +26,7 @@ enum Feature {
 	Landscape(bool),
 	Dark(bool),
 	ReducedMotion(bool),
+	HighContrast(bool),
 }
 
 impl Media {
@@ -57,6 +58,7 @@ impl Query {
 			negated: false,
 			features: Vec::new(),
 		};
+
 		for token in tokens {
 			match token {
 				Tok::Func(name, args) if name.is_empty() => {
@@ -71,6 +73,7 @@ impl Query {
 				_ => return None,
 			}
 		}
+
 		(!tokens.is_empty()).then_some(query)
 	}
 }
@@ -83,8 +86,10 @@ impl Feature {
 		{
 			let low = Self::bound(name.ident()?, true, low)?;
 			let high = Self::bound(name.ident()?, false, skip_equal(high).first()?)?;
+
 			return Some(vec![low, high]);
 		}
+
 		let (name, rest) = tokens.split_first()?;
 		let name = name.ident()?.to_ascii_lowercase();
 		let word = |yes: &str, no: &str| match rest {
@@ -103,9 +108,15 @@ impl Feature {
 				"prefers-reduced-motion" => {
 					Self::ReducedMotion(rest.is_empty() || word("reduce", "no-preference")?)
 				}
+				"prefers-contrast" => match rest {
+					// OSの設定は上げるか標準かだけなので、下げる条件は成り立たない。
+					[token] if token.is("less") || token.is("custom") => Self::Never,
+					_ => Self::HighContrast(rest.is_empty() || word("more", "no-preference")?),
+				},
 				_ => return None,
 			},
 		};
+
 		Some(vec![feature])
 	}
 
@@ -119,6 +130,7 @@ impl Feature {
 			viewport: &viewport,
 		};
 		let value = units.pixels(value)?;
+
 		Some(match (name, is_min) {
 			("width", true) => Self::MinWidth(value),
 			("width", false) => Self::MaxWidth(value),
@@ -139,6 +151,7 @@ impl Feature {
 			Self::Landscape(expected) => viewport.is_landscape() == expected,
 			Self::Dark(expected) => (viewport.color_scheme == ColorScheme::Dark) == expected,
 			Self::ReducedMotion(expected) => viewport.reduced_motion == expected,
+			Self::HighContrast(expected) => viewport.high_contrast == expected,
 		}
 	}
 }

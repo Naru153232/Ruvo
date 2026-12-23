@@ -70,6 +70,11 @@ impl Positions {
 		Self(positions.collect())
 	}
 
+	/// 最後の列か行の終わりを返す。
+	pub fn end(&self) -> f32 {
+		self.0.last().map_or(0.0, |(_, end)| *end)
+	}
+
 	/// 範囲の始まりと大きさを返す。
 	pub fn area(&self, span: Span) -> (f32, f32) {
 		let start = self.0[span.start].0;

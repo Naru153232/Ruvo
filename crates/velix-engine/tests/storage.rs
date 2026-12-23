@@ -48,6 +48,7 @@ fn program() -> UpdateSet {
 			return <Button onPress={save}>{label.value + " " + SystemTheme.current + " " + Keyboard.height}</Button>;
 		}
 	"#;
+
 	fs::write(root.path().join("App.tsx"), app).unwrap();
 	Compiler::new(root.path(), "App.tsx").build_all().unwrap()
 }
@@ -57,17 +58,21 @@ fn press<J: JsEngine>(app: &mut App<J>, expected: &str) {
 	assert!(app.key("Tab"));
 	assert!(app.key("Enter"));
 	let start = Instant::now();
+
 	loop {
 		app.advance(5.0);
 		assert!(app.errors().is_empty(), "{:?}", app.errors());
 		let text = app.texts().join("");
+
 		if !text.starts_with("開始") {
 			assert_eq!(text, expected);
 			break;
 		}
+
 		assert!(start.elapsed() < Duration::from_secs(5), "{text:?}");
 		std::thread::sleep(Duration::from_millis(1));
 	}
+
 	assert!(app.record.borrow().wake.is_none());
 	assert!(app.record.borrow().logs.is_empty());
 }
@@ -76,18 +81,23 @@ fn press<J: JsEngine>(app: &mut App<J>, expected: &str) {
 fn read_write<J: JsEngine>(new: impl Fn() -> J) {
 	let dir = tempfile::tempdir().unwrap();
 	let program = program();
+
 	for label in ["保存", "再読込", "保存"] {
 		let store = FileStorage::new(dir.path().to_owned(), "test");
 		let mut app = App::with_storage(new(), store);
+
 		app.engine.apply_update(program.clone().into_update(1));
 		let mut screen = Viewport::new(390.0, 844.0, 2.0);
+
 		screen.color_scheme = ColorScheme::Dark;
 		screen.keyboard_height = 210.0;
 		app.engine.handle(Event::Viewport(screen));
 		assert_eq!(app.texts(), ["開始 dark 210"]);
 		press(&mut app, &format!("{label} 夜の本棚 🌙 dark 210"));
 	}
+
 	let mut unsupported = App::from_js(new());
+
 	unsupported.engine.apply_update(program.into_update(1));
 	assert_eq!(unsupported.texts(), ["開始 light 0"]);
 	press(&mut unsupported, "unavailable light 0");
@@ -112,6 +122,7 @@ fn storage_waits_while_backgrounded() {
 	let dir = tempfile::tempdir().unwrap();
 	let store = FileStorage::new(dir.path().to_owned(), "test");
 	let mut app = App::with_storage(QuickJsEngine::new().unwrap(), store);
+
 	app.engine.apply_update(program().into_update(1));
 	app.engine.frame();
 	assert!(app.key("Tab") && app.key("Enter"));
@@ -122,13 +133,17 @@ fn storage_waits_while_backgrounded() {
 	assert_eq!(app.texts(), ["開始 light 0"]);
 	app.engine.handle(Event::Lifecycle(Lifecycle::Active));
 	assert!(app.record.borrow().wake.is_some());
+
 	for _ in 0..200 {
 		app.advance(5.0);
+
 		if app.record.borrow().wake.is_none() {
 			break;
 		}
+
 		std::thread::sleep(Duration::from_millis(1));
 	}
+
 	assert_eq!(app.texts(), ["保存 夜の本棚 🌙 light 0"]);
 	assert!(app.record.borrow().wake.is_none());
 }
@@ -168,11 +183,14 @@ fn text_files<J: JsEngine>(new: impl Fn() -> J) {
 			return <Button onPress={check}>{message.value}</Button>;
 		}
 	"#;
+
 	fs::write(dir.path().join("App.tsx"), source).unwrap();
 	let app = Compiler::new(dir.path(), "App.tsx").build_all().unwrap();
+
 	for expected in ["保存", "読込", "保存"] {
 		let store = FileStorage::new(dir.path().to_owned(), "text");
 		let mut test = App::with_storage(new(), store);
+
 		test.engine.apply_update(app.clone().into_update(1));
 		test.engine.frame();
 		press(&mut test, expected);
@@ -210,6 +228,7 @@ fn rejects_invalid_file_requests() {
 			["storage",3,"writeText","a",false], ["storage",4,"readText","a","extra"],
 			["storage",5,"overwriteText","a","x".repeat(262145)]]);
 	"#;
+
 	app.update(vec![common::module("src/App.tsx", raw)], "");
 	assert_eq!(
 		app.texts().join(" "),

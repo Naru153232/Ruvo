@@ -23,11 +23,23 @@ const LOCATION = /(?:\(|@|\bat )([^()@]+?):(\d+):(\d+)\)?$/;
 export function findLocation(stack) {
 	for (const text of stack.split("\n")) {
 		const match = LOCATION.exec(text.trim());
+
 		if (match && !/^(https?|file|wasm):|^<|\bwasm-function\b|^native/.test(match[1])) {
 			return { module: match[1], line: match[2], column: match[3] };
 		}
 	}
+
 	return null;
+}
+
+/**
+ * 例外のスタックを読む。位置をスタックに出さないブラウザでは、開発用の処理が補う。
+ *
+ * @param {Error} error 例外
+ * @returns {string} スタック
+ */
+function stackOf(error) {
+	return /** @type {any} */ (globalThis).__velixStack?.(error) ?? error.stack ?? "";
 }
 
 /**
@@ -40,8 +52,9 @@ export function findLocation(stack) {
 export function encodeError(error, fallback) {
 	const isError = error instanceof Error;
 	const message = isError ? `${error.name}: ${error.message}` : String(error);
-	const place = isError ? findLocation(error.stack ?? "") : null;
+	const place = isError ? findLocation(stackOf(error)) : null;
 	const fields = [message, place?.module ?? fallback, place?.line ?? "", place?.column ?? ""];
+
 	return fields.map((field) => field.replaceAll(SEPARATOR, " ")).join(SEPARATOR);
 }
 
@@ -54,5 +67,6 @@ export function encodeError(error, fallback) {
  */
 export function call(name, argument) {
 	const result = /** @type {any} */ (globalThis).__velixHost[name](argument);
+
 	return typeof result === "string" ? result : "";
 }

@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, ensure};
 use velix_protocol::Resources;
 
-use crate::cache::{self, Setup, Toolchain};
+use crate::cache::{self, Optimization, Setup, Toolchain};
 use crate::config::Config;
+use crate::optimize;
 use crate::platform::Platform;
 use crate::project;
 
@@ -26,6 +27,7 @@ impl Request {
 	/// アプリの再ビルドに Rust の再コンパイルを必要としないように本体を再利用する。
 	pub fn build(&self, source: &Path, home: &Path, toolchain: &Toolchain) -> Result<()> {
 		let platform = self.platform;
+
 		ensure!(
 			matches!(
 				platform,
@@ -41,7 +43,9 @@ impl Request {
 			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;
-		let bundle = files.package(build.tree_shaking, build.minify)?;
+		// debug の配布版は、JS、CSS、画像を書いたとおりに残して原因を追えるようにする。
+		let debug = matches!(build.optimize, Optimization::Debug);
+		let bundle = files.package(build.tree_shaking, build.minify && !debug)?;
 		let features = self.config.features(bundle.features);
 		let output = output::Output::new(&root, &relative)?;
 		let driver = platform.driver(None)?;
@@ -54,22 +58,38 @@ impl Request {
 		)? {
 			Setup::Cached(path) | Setup::Built(path) => path,
 		};
-		let resources = serde_json::to_vec(&Resources {
-			styles: files.styles,
-			assets: files.assets,
-		})?;
+		let mut styles = files.styles;
+		let mut assets = files.assets;
+
+		if !debug {
+			// CSS は JS と同じく `build.minify` に従う。画像は見た目を変えない情報だけを外す。
+			if build.minify {
+				for style in &mut styles {
+					style.css = optimize::css(&style.css);
+				}
+			}
+
+			for asset in &mut assets {
+				optimize::asset(asset);
+			}
+		}
+
+		let resources = serde_json::to_vec(&Resources { styles, assets })?;
 		let staging = output.staging();
 		let app = CompiledApp {
 			js: bundle.code,
 			notifications: features.notifications,
 			location: features.location,
+			camera: features.camera,
 			resources,
 			name: &self.config.name,
 			version: &self.config.version,
 			identifier: self.config.identifier(platform),
 		};
+
 		driver.package(source, &artifact, &staging, &app)?;
 		let (size, path) = output.publish()?;
+
 		println!(
 			"{} を作成しました（{size} バイト） {}",
 			platform.name(),
@@ -83,6 +103,7 @@ impl Request {
 pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
 	let root = root.canonicalize()?;
 	let mut outputs = Vec::new();
+
 	for platform in [
 		Platform::Web,
 		Platform::Macos,
@@ -92,17 +113,22 @@ pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
 		if only.is_some_and(|target| platform != target) {
 			continue;
 		}
+
 		let relative = Path::new("dist").join(platform.name());
+
 		if root.join(&relative).try_exists()? {
 			outputs.push(output::Output::new(&root, &relative)?);
 		}
 	}
+
 	if outputs.is_empty() {
 		println!("削除対象のビルドはありません");
 	}
+
 	for output in outputs {
 		output.remove(dry_run)?;
 	}
+
 	Ok(())
 }
 
@@ -114,6 +140,7 @@ pub struct CompiledApp<'a> {
 	pub js: String,
 	pub notifications: bool,
 	pub location: bool,
+	pub camera: bool,
 	pub resources: Vec<u8>,
 }
 
@@ -146,6 +173,7 @@ pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
 		Platform::Web => "html",
 		_ => anyhow::bail!("{} には配布ホストがありません", platform.name()),
 	};
+
 	ensure!(
 		format == valid,
 		"{} のローカルビルドには --format {valid} を使用してください。ストア向けの AAB・IPA と配布証明書による署名は未対応です",
@@ -174,11 +202,13 @@ mod tests {
 			js: String::new(),
 			notifications: false,
 			location: false,
+			camera: false,
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",
 			identifier: "com.example.app",
 		};
+
 		assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
 	}
 
@@ -187,12 +217,15 @@ mod tests {
 	fn clean_unchanged_outputs_only() -> Result<()> {
 		let base = tempfile::tempdir()?;
 		let root = base.path();
+
 		for dir in ["dist/web", "dist/ios"] {
 			let output = output::Output::new(root, Path::new(dir))?;
+
 			fs::create_dir(output.staging())?;
 			fs::write(output.staging().join("test"), dir)?;
 			output.publish()?;
 		}
+
 		clean(root, None, true)?;
 		assert!(root.join("dist/web/test").is_file());
 		fs::write(root.join("dist/ios/user"), "編集後")?;

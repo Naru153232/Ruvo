@@ -17,19 +17,23 @@ const HEADER_SIZE: usize = 56;
 /// 使えない理由を返す。使えるなら `Ok`。
 pub fn check(bytes: &[u8], abi: Abi) -> Result<(), String> {
 	let broken = || "Android の共有ライブラリではありません".to_owned();
+
 	// 先頭の印、64ビット、リトルエンディアンを確かめる。
 	if !bytes.starts_with(b"\x7fELF\x02\x01") {
 		return Err(broken());
 	}
+
 	if u16::from_le_bytes(field(bytes, 18).ok_or_else(broken)?) != abi.elf_machine() {
 		return Err(format!(
 			"{} 向けのライブラリではありません",
 			abi.android_name()
 		));
 	}
+
 	let offset = u64::from_le_bytes(field(bytes, 32).ok_or_else(broken)?);
 	let offset = usize::try_from(offset).map_err(|_| broken())?;
 	let count = u16::from_le_bytes(field(bytes, 56).ok_or_else(broken)?);
+
 	for index in 0..usize::from(count) {
 		let header = index
 			.checked_mul(HEADER_SIZE)
@@ -37,6 +41,7 @@ pub fn check(bytes: &[u8], abi: Abi) -> Result<(), String> {
 			.ok_or_else(broken)?;
 		let kind = u32::from_le_bytes(field(bytes, header).ok_or_else(broken)?);
 		let align = u64::from_le_bytes(field(bytes, header + 48).ok_or_else(broken)?);
+
 		if kind == PT_LOAD && !align.is_multiple_of(PAGE_SIZE) {
 			return Err(format!(
 				"16 KB ページに対応していません（整列が {align} バイト）。\
@@ -44,6 +49,7 @@ pub fn check(bytes: &[u8], abi: Abi) -> Result<(), String> {
 			));
 		}
 	}
+
 	Ok(())
 }
 
@@ -59,6 +65,7 @@ mod tests {
 	/// 区画が1つだけの、最小の ELF を作る。
 	fn library(machine: u16, align: u64) -> Vec<u8> {
 		let mut bytes = vec![0; 64 + HEADER_SIZE];
+
 		bytes[..6].copy_from_slice(b"\x7fELF\x02\x01");
 		bytes[18..20].copy_from_slice(&machine.to_le_bytes());
 		bytes[32..40].copy_from_slice(&64u64.to_le_bytes());
@@ -74,6 +81,7 @@ mod tests {
 		assert_eq!(check(&library(183, 0x4000), Abi::Arm64), Ok(()));
 		assert_eq!(check(&library(183, 0x10000), Abi::Arm64), Ok(()));
 		let error = check(&library(183, 0x1000), Abi::Arm64).unwrap_err();
+
 		assert!(error.contains("4096"), "{error}");
 	}
 
@@ -84,6 +92,7 @@ mod tests {
 		assert!(check(&library(183, 0x4000)[..80], Abi::Arm64).is_err());
 		assert!(check(b"\x7fELF", Abi::Arm64).is_err());
 		let mut far = library(183, 0x4000);
+
 		far[32..40].copy_from_slice(&u64::MAX.to_le_bytes());
 		assert!(check(&far, Abi::Arm64).is_err());
 	}

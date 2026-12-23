@@ -55,9 +55,11 @@ impl Surface for FakeSurface {
 			frame.pixels.len(),
 			(frame.width * frame.height * 4) as usize
 		);
+
 		if self.broken {
 			return Err(RenderError("失われた".into()));
 		}
+
 		self.shown.set(self.shown.get() + 1);
 		Ok(())
 	}
@@ -73,6 +75,8 @@ fn metrics() -> WindowMetrics {
 		ime_bottom: 0.0,
 		dark: false,
 		reduced_motion: false,
+		font_scale: 1.0,
+		high_contrast: false,
 	}
 }
 
@@ -90,6 +94,7 @@ impl App {
 		let host = Host::new(os.clone(), None, &metrics(), "ja-JP", || {}).unwrap();
 		let shown = Rc::new(Cell::new(0));
 		let mut app = Self { host, os, shown };
+
 		app.host.lifecycle(Lifecycle::Active);
 		app.attach(false);
 		app.host.receive(&update(APP));
@@ -100,26 +105,41 @@ impl App {
 	/// 描画面を渡す。
 	fn attach(&mut self, broken: bool) {
 		let shown = self.shown.clone();
+
 		self.host
 			.set_surface(Some(Box::new(FakeSurface { shown, broken })));
+	}
+
+	/// 指を1本動かす。`action` は MotionEvent の番号、位置は論理ピクセル。
+	fn touch(&mut self, action: i32, x: f32, y: f32) {
+		self.fingers(action, 0, &[(0, x, y)]);
+	}
+
+	/// 触れている指すべての番号と位置を渡す。`index` は、触れるか離した指の並び順。
+	fn fingers(&mut self, action: i32, index: usize, fingers: &[(i32, f32, f32)]) {
+		let pointers = fingers.iter().map(|&(id, x, y)| Pointer {
+			id,
+			tool: 1,
+			x: x * 2.0,
+			y: y * 2.0,
+		});
+
+		self.host.motion(&Motion {
+			action,
+			index,
+			density: 2.0,
+			size: (400.0, 800.0),
+			pointers: pointers.collect(),
+			..Motion::default()
+		});
 	}
 
 	/// 指で触れて離し、描いた後の依頼を返す。位置は論理ピクセル。
 	fn tap(&mut self, x: f32, y: f32) -> Output {
 		for action in [0, 1] {
-			self.host.motion(&Motion {
-				action,
-				density: 2.0,
-				size: (400.0, 800.0),
-				pointers: vec![Pointer {
-					id: 0,
-					tool: 1,
-					x: x * 2.0,
-					y: y * 2.0,
-				}],
-				..Motion::default()
-			});
+			self.touch(action, x, y);
 		}
+
 		self.host.draw();
 		self.host.take_output()
 	}
@@ -128,9 +148,11 @@ impl App {
 	fn key(&mut self, code: i32, unicode: i32, meta: i32) -> bool {
 		let mut event = |down| {
 			let event = keys::event(code, unicode, meta, down, 0).unwrap();
+
 			self.host.key(event, unicode)
 		};
 		let used = event(true);
+
 		event(false);
 		used
 	}
@@ -188,6 +210,7 @@ fn update(code: &str) -> String {
 fn shows_a_status_until_the_first_update() {
 	let os = Rc::new(FakeOs::default());
 	let mut host = Host::new(os, None, &metrics(), "ja-JP", || {}).unwrap();
+
 	assert!(host.take_output().status);
 	assert!(host.status().unwrap().contains("velix dev android"));
 	host.receive(&update(APP));
@@ -199,12 +222,14 @@ fn shows_a_status_until_the_first_update() {
 #[test]
 fn restores_the_surface() {
 	let mut app = App::new();
+
 	app.host.take_output();
 	app.host.set_surface(None);
 	assert!(!app.host.take_output().frame);
 	app.attach(false);
 	assert!(app.host.take_output().frame);
 	let before = app.shown.get();
+
 	app.host.draw();
 	assert_eq!(app.shown.get(), before + 1);
 	assert!(!app.host.take_output().frame);
@@ -223,11 +248,13 @@ fn restores_the_surface() {
 fn recreates_a_broken_surface() {
 	let mut app = App::new();
 	let mut recreated = 0;
+
 	for _ in 0..10 {
 		app.attach(true);
 		app.host.draw();
 		recreated += i32::from(app.host.take_output().recreate_surface);
 	}
+
 	assert_eq!(recreated, 3);
 	app.attach(false);
 	app.host.draw();
@@ -241,11 +268,13 @@ fn recreates_a_broken_surface() {
 fn types_japanese() {
 	let mut app = App::new();
 	let output = app.tap(20.0, 25.0);
+
 	assert!(matches!(output.input, Some(Some(_))));
 	app.host.ime(|ime, engine| ime.compose(engine, "にほん", 1));
 	assert_eq!(app.host.take_output().selection, Some([3, 3, 0, 3]));
 	app.host.ime(|ime, engine| ime.commit(engine, "日本", 1));
 	let output = app.host.take_output();
+
 	assert_eq!(output.selection, Some([2, 2, -1, -1]));
 	assert!(!output.restart_input);
 	assert_eq!(app.text(), "日本");
@@ -255,6 +284,7 @@ fn types_japanese() {
 #[test]
 fn recomposes_a_word() {
 	let mut app = App::new();
+
 	app.tap(20.0, 25.0);
 	app.host.ime(|ime, engine| ime.commit(engine, "teh cat", 1));
 	app.host.take_output();
@@ -268,6 +298,7 @@ fn recomposes_a_word() {
 #[test]
 fn restarts_the_ime_when_the_app_changes_text() {
 	let mut app = App::new();
+
 	app.tap(20.0, 25.0);
 	app.host.ime(|ime, engine| ime.commit(engine, "a", 1));
 	assert!(!app.host.take_output().restart_input);
@@ -282,8 +313,10 @@ fn restarts_the_ime_when_the_app_changes_text() {
 #[test]
 fn closes_the_keyboard() {
 	let mut app = App::new();
+
 	app.tap(20.0, 25.0);
 	let output = app.tap(20.0, 125.0);
+
 	assert_eq!(output.input, Some(None));
 	assert!(!output.show_keyboard);
 }
@@ -292,16 +325,102 @@ fn closes_the_keyboard() {
 #[test]
 fn reopens_the_keyboard() {
 	let mut app = App::new();
+
 	app.tap(20.0, 25.0);
 	let output = app.tap(20.0, 25.0);
+
 	assert_eq!(output.input, None);
 	assert!(output.show_keyboard);
+}
+
+/// スクロールのように指を動かしてから離しても、閉じたキーボードを出さない。
+#[test]
+fn keeps_the_keyboard_closed_after_a_drag() {
+	let mut app = App::new();
+
+	app.tap(20.0, 25.0);
+
+	// 元の位置に戻って離しても、触れただけとはみなさない。
+	for (action, y) in [(0, 25.0), (2, 45.0), (2, 25.0), (1, 25.0)] {
+		app.touch(action, 20.0, y);
+	}
+
+	let output = app.host.take_output();
+
+	assert_eq!(output.input, None);
+	assert!(!output.show_keyboard);
+	assert!(app.tap(20.0, 25.0).show_keyboard);
+}
+
+/// 1本目を動かしている間に2本目が触れて離れても、閉じたキーボードを出さない。
+#[test]
+fn keeps_the_keyboard_closed_while_another_finger_drags() {
+	let mut app = App::new();
+
+	app.tap(20.0, 25.0);
+
+	app.touch(0, 20.0, 25.0);
+	app.touch(2, 20.0, 45.0);
+	let both = [(0, 20.0, 45.0), (1, 30.0, 25.0)];
+
+	app.fingers(5, 1, &both);
+	app.fingers(6, 1, &both);
+
+	assert!(!app.host.take_output().show_keyboard);
+}
+
+/// 欄に触れた指より後に別の指が触れても、欄の指を離すとキーボードを出し直す。
+#[test]
+fn reopens_the_keyboard_while_another_finger_rests() {
+	let mut app = App::new();
+
+	app.tap(20.0, 25.0);
+
+	app.touch(0, 20.0, 25.0);
+	let both = [(0, 20.0, 25.0), (1, 30.0, 300.0)];
+
+	app.fingers(5, 1, &both);
+	app.fingers(6, 0, &both);
+
+	let output = app.host.take_output();
+
+	assert_eq!(output.input, None);
+	assert!(output.show_keyboard);
+}
+
+/// 支援技術が文字を設定するために編集を始めても、閉じたキーボードを出さない。
+#[test]
+fn keeps_the_keyboard_closed_when_accessibility_sets_text() {
+	let mut app = App::new();
+
+	app.tap(20.0, 25.0);
+
+	assert!(app.host.start_editing(2));
+	assert!(!app.host.take_output().show_keyboard);
+}
+
+/// 支援技術から編集中の欄を押しても、閉じたキーボードを出し直す。ボタンでは出さない。
+#[test]
+fn reopens_the_keyboard_for_accessibility() {
+	let mut app = App::new();
+
+	app.tap(20.0, 25.0);
+
+	assert!(app.host.activate(2));
+	let output = app.host.take_output();
+
+	assert_eq!(output.input, None);
+	assert!(output.show_keyboard);
+
+	assert!(app.host.activate(4));
+	assert!(!app.host.take_output().show_keyboard);
 }
 
 /// 物理キーボードの文字と編集の命令が、IME なしで働く。
 #[test]
 fn edits_with_a_hardware_keyboard() {
 	let mut app = App::new();
+
 	assert!(!app.key(29, 'a' as i32, 0));
 	app.tap(20.0, 25.0);
 	assert!(app.key(29, 'a' as i32, 0));
@@ -320,6 +439,7 @@ fn edits_with_a_hardware_keyboard() {
 #[test]
 fn reports_unused_back() {
 	let mut app = App::new();
+
 	assert!(!app.host.go_back());
 	app.host
 		.receive(&update(&format!("globalThis.used = true;{APP}")));
@@ -331,6 +451,7 @@ fn reports_unused_back() {
 #[test]
 fn sends_enter() {
 	let mut app = App::new();
+
 	app.tap(20.0, 25.0);
 	app.host.enter();
 	assert_eq!(app.logs(), ["enter"]);
@@ -340,6 +461,7 @@ fn sends_enter() {
 #[test]
 fn distinguishes_memory_pressure() {
 	let mut app = App::new();
+
 	app.host.trim_memory(5);
 	app.host.trim_memory(20);
 	assert!(app.logs().is_empty());
@@ -358,6 +480,7 @@ onEvent((id, type, payload) => {
 });
 ";
 	let mut app = App::new();
+
 	app.host.receive(&update(ECHO));
 	app.tap(20.0, 25.0);
 	app.host.ime(|ime, engine| ime.compose(engine, "に", 1));

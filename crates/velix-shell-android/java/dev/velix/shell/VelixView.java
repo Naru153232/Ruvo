@@ -149,7 +149,11 @@ final class VelixView extends SurfaceView
 	void setLifecycle(int state) {
 		lifecycle = state;
 		Native.lifecycle(host, state);
-		if (positioning != null && state == Native.ACTIVE) positioning.resume();
+
+		if (positioning != null && state == Native.ACTIVE) {
+			positioning.resume();
+		}
+
 		flush();
 	}
 
@@ -162,6 +166,7 @@ final class VelixView extends SurfaceView
 	/** 戻る操作を伝え、アプリが使ったかを返す。 */
 	boolean goBack() {
 		boolean used = Native.goBack(host);
+
 		flush();
 		return used;
 	}
@@ -169,7 +174,11 @@ final class VelixView extends SurfaceView
 	/** ホストを終わらせる。 */
 	void shutDown() {
 		finished = true;
-		if (positioning != null) positioning.close();
+
+		if (positioning != null) {
+			positioning.close();
+		}
+
 		handler.removeCallbacksAndMessages(null);
 		Choreographer.getInstance().removeFrameCallback(this);
 		Native.destroy(host);
@@ -181,14 +190,18 @@ final class VelixView extends SurfaceView
 		if (finished || getWidth() == 0 || getHeight() == 0) {
 			return;
 		}
+
 		WindowMetrics metrics = new WindowMetrics(this, insets);
+
 		if (host != 0) {
 			Native.resize(host, metrics.values, metrics.dark, metrics.reducedMotion);
 			flush();
 			return;
 		}
+
 		String language =
 				getResources().getConfiguration().getLocales().get(0).toLanguageTag();
+
 		try {
 			host = AppSource.create(getContext(), this, metrics, language);
 		} catch (RuntimeException error) {
@@ -196,10 +209,13 @@ final class VelixView extends SurfaceView
 			listener.onStatus(error.getMessage());
 			return;
 		}
+
 		Native.lifecycle(host, lifecycle);
+
 		if (hasSurface) {
 			Native.surface(host, getHolder().getSurface());
 		}
+
 		flush();
 	}
 
@@ -212,7 +228,9 @@ final class VelixView extends SurfaceView
 		if (host == 0 || flushing || keyboard.isBatching()) {
 			return;
 		}
+
 		flushing = true;
+
 		try {
 			do {
 				Native.takeOutput(host, output);
@@ -230,19 +248,24 @@ final class VelixView extends SurfaceView
 			frameScheduled = true;
 			Choreographer.getInstance().postFrameCallback(this);
 		}
+
 		if ((flags & Native.WAKE) != 0) {
 			handler.removeCallbacks(wake);
 			int delay = output[Native.OUT_WAKE_DELAY];
+
 			if (delay >= 0) {
 				handler.postDelayed(wake, delay);
 			}
 		}
+
 		if ((flags & Native.STATUS) != 0) {
 			listener.onStatus(Native.status(host));
 		}
+
 		if ((flags & Native.RECREATE_SURFACE) != 0) {
 			recreateSurface();
 		}
+
 		keyboard.apply(flags, output);
 	}
 
@@ -304,6 +327,7 @@ final class VelixView extends SurfaceView
 		hasSurface = false;
 		Native.surface(host, null);
 		flush();
+
 		if (recreating) {
 			recreating = false;
 			handler.post(this::showAgain);
@@ -331,7 +355,16 @@ final class VelixView extends SurfaceView
 	public void onWindowFocusChanged(boolean focused) {
 		super.onWindowFocusChanged(focused);
 		Native.windowFocus(host, focused);
-		if (positioning != null && focused) positioning.resume();
+
+		if (positioning != null && focused) {
+			positioning.resume();
+		}
+
+		// 通知領域から変えた設定は、アプリが止まらずに変わるので、戻ったときに読み直す。
+		if (focused) {
+			updateMetrics();
+		}
+
 		flush();
 	}
 
@@ -341,6 +374,7 @@ final class VelixView extends SurfaceView
 		if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
 			requestFocus();
 		}
+
 		MotionReader.send(host, this, event);
 		flush();
 		return true;
@@ -355,7 +389,10 @@ final class VelixView extends SurfaceView
 	/** マウスのホバー。タッチ探索を利用中は、指の下の要素を読み上げる。 */
 	@Override
 	public boolean onHoverEvent(MotionEvent event) {
-		if (accessibility != null && accessibility.explore(event)) return true;
+		if (accessibility != null && accessibility.explore(event)) {
+			return true;
+		}
+
 		MotionReader.send(host, this, event);
 		flush();
 		return true;
@@ -365,6 +402,7 @@ final class VelixView extends SurfaceView
 	@Override
 	public boolean onGenericMotionEvent(MotionEvent event) {
 		boolean used;
+
 		switch (event.getActionMasked()) {
 			case MotionEvent.ACTION_SCROLL:
 				used = MotionReader.scroll(host, this, event);
@@ -377,6 +415,7 @@ final class VelixView extends SurfaceView
 			default:
 				return super.onGenericMotionEvent(event);
 		}
+
 		flush();
 		return used;
 	}
@@ -396,19 +435,25 @@ final class VelixView extends SurfaceView
 	/** キーを伝え、使われたかを返す。 */
 	private boolean key(int keyCode, KeyEvent event, boolean down) {
 		int unicode = event.getUnicodeChar();
+
 		if ((unicode & KeyCharacterMap.COMBINING_ACCENT) != 0) {
 			if (down) {
 				deadKey = unicode & KeyCharacterMap.COMBINING_ACCENT_MASK;
 			}
+
 			return true;
 		}
+
 		if (deadKey != 0 && unicode != 0) {
 			int combined = KeyCharacterMap.getDeadChar(deadKey, unicode);
+
 			unicode = combined != 0 ? combined : unicode;
+
 			if (!down) {
 				deadKey = 0;
 			}
 		}
+
 		boolean used =
 				Native.key(
 						host,
@@ -417,6 +462,7 @@ final class VelixView extends SurfaceView
 						event.getMetaState(),
 						down,
 						event.getRepeatCount());
+
 		flush();
 		return used;
 	}
@@ -453,10 +499,13 @@ final class VelixView extends SurfaceView
 	@Override
 	public String readClipboard() {
 		ClipData clip = clipboard().getPrimaryClip();
+
 		if (clip == null || clip.getItemCount() == 0) {
 			return null;
 		}
+
 		CharSequence text = clip.getItemAt(0).coerceToText(getContext());
+
 		return text == null ? null : text.toString();
 	}
 
@@ -465,15 +514,25 @@ final class VelixView extends SurfaceView
 	@SuppressWarnings("deprecation")
 	public int deviceSupport() {
 		int flags = clipboard() != null ? 1 : 0;
-		if (!DeviceFeatures.HAPTICS) return flags;
+
+		if (!DeviceFeatures.HAPTICS) {
+			return flags;
+		}
+
 		Vibrator vibrator;
+
 		if (Build.VERSION.SDK_INT >= 31) {
 			VibratorManager manager = getContext().getSystemService(VibratorManager.class);
+
 			vibrator = manager == null ? null : manager.getDefaultVibrator();
 		} else {
 			vibrator = getContext().getSystemService(Vibrator.class);
 		}
-		if (vibrator != null && vibrator.hasVibrator()) flags |= 2;
+
+		if (vibrator != null && vibrator.hasVibrator()) {
+			flags |= 2;
+		}
+
 		return flags;
 	}
 
@@ -481,7 +540,11 @@ final class VelixView extends SurfaceView
 	@Override
 	public boolean writeClipboard(String text) {
 		ClipboardManager manager = clipboard();
-		if (manager == null) return false;
+
+		if (manager == null) {
+			return false;
+		}
+
 		try {
 			manager.setPrimaryClip(ClipData.newPlainText("Velix", text));
 			return true;
@@ -516,7 +579,9 @@ final class VelixView extends SurfaceView
 	/** まだ完了していない測位を止める。 */
 	@Override
 	public void cancelLocation(long token) {
-		if (positioning != null) positioning.cancel(token);
+		if (positioning != null) {
+			positioning.cancel(token);
+		}
 	}
 
 	/** 端末と同梱版の両方がカメラに対応する場合だけ撮影を有効にする。 */
@@ -534,7 +599,9 @@ final class VelixView extends SurfaceView
 	/** 中止された依頼への返答を取り消す。 */
 	@Override
 	public void cancelCapture(long token) {
-		if (camera != null) camera.cancel(token);
+		if (camera != null) {
+			camera.cancel(token);
+		}
 	}
 
 	/** このビューから依頼した結果かどうかを確かめる。 */
@@ -557,27 +624,40 @@ final class VelixView extends SurfaceView
 	/** まだ投稿していない通知を破棄する。 */
 	@Override
 	public void cancelNotification(long token) {
-		if (notifications != null) notifications.cancel(token);
+		if (notifications != null) {
+			notifications.cancel(token);
+		}
 	}
 
 	/** Activity から届いた結果がこのビューの要求に対応するかを確認する。 */
 	boolean permissionResult(int code, String[] permissions, int[] results) {
-		if (finished) return false;
-		if (positioning != null && positioning.receive(code, permissions, results)) return true;
+		if (finished) {
+			return false;
+		}
+
+		if (positioning != null && positioning.receive(code, permissions, results)) {
+			return true;
+		}
+
 		return notifications != null && notifications.receive(code, permissions, results);
 	}
 
 	/** システムとビューの触覚設定に従う。強制するフラグや直接の振動制御は使わない。 */
 	@Override
 	public boolean impact(int style) {
-		if (!DeviceFeatures.HAPTICS) return false;
+		if (!DeviceFeatures.HAPTICS) {
+			return false;
+		}
+
 		int kind;
+
 		switch (style) {
 			case 0: kind = HapticFeedbackConstants.CLOCK_TICK; break;
 			case 1: kind = HapticFeedbackConstants.VIRTUAL_KEY; break;
 			case 2: kind = HapticFeedbackConstants.LONG_PRESS; break;
 			default: return false;
 		}
+
 		return isHapticFeedbackEnabled() && performHapticFeedback(kind);
 	}
 

@@ -29,6 +29,7 @@ fn port(url: &str) -> Result<String> {
 		.strip_prefix("ws://")
 		.context("開発用 URL の形式が不正です")?
 		.parse()?;
+
 	ensure!(
 		address.ip().is_loopback() && address.port() != 0,
 		"接続先がローカルではありません"
@@ -46,6 +47,7 @@ pub fn launch(
 ) -> Result<Box<dyn App>> {
 	let endpoint = port(url)?;
 	let installed = device.command().args(["install", "-r"]).arg(apk).output()?;
+
 	ensure!(
 		installed.status.success(),
 		"APK をインストールできません。{} {}",
@@ -60,10 +62,12 @@ pub fn launch(
 		last_check: Instant::now(),
 		missing: 0,
 	};
+
 	session.configure(url, token, scope)?;
 	let status = session
 		.device
 		.read(&["shell", "am", "start", "-W", "-n", ACTIVITY])?;
+
 	ensure!(
 		!status.contains("Error:") && status.contains("Status: ok"),
 		"Android の起動に失敗しました。{status}"
@@ -91,6 +95,7 @@ impl AndroidSession {
 			.context("adb の標準入力がありません")?
 			.write_all(&json);
 		let status = process.wait()?;
+
 		result.context("仮想端末へ接続設定を転送できませんでした")?;
 		ensure!(
 			status.success(),
@@ -106,12 +111,14 @@ impl App for AndroidSession {
 		if self.last_check.elapsed() < Duration::from_secs(3) {
 			return Ok(None);
 		}
+
 		self.last_check = Instant::now();
 		let output = self
 			.device
 			.command()
 			.args(["shell", "pidof", ID])
 			.output()?;
+
 		if output.status.success() && !output.stdout.is_empty() {
 			self.missing = 0;
 		} else {
@@ -121,6 +128,7 @@ impl App for AndroidSession {
 				"Android アプリが終了したか、端末が切断されました"
 			);
 		}
+
 		Ok(None)
 	}
 }
@@ -142,6 +150,7 @@ impl Drop for AndroidSession {
 fn configure_and_cleanup() {
 	use std::fs;
 	use std::os::unix::fs::PermissionsExt;
+
 	for fail in [false, true] {
 		let tmp = tempfile::tempdir().unwrap();
 		let adb = tmp.path().join("adb");
@@ -154,11 +163,14 @@ case "$*" in
 	*'am start'*) if [ -f "$base/fail" ]; then exit 1; fi; echo 'Status: ok' ;;
 esac
 "#;
+
 		fs::write(&adb, body).unwrap();
 		fs::set_permissions(&adb, fs::Permissions::from_mode(0o700)).unwrap();
+
 		if fail {
 			fs::write(tmp.path().join("fail"), "").unwrap();
 		}
+
 		let device = super::emulator::test_device(adb);
 		let session = launch(
 			device,
@@ -167,9 +179,11 @@ esac
 			"sample-value",
 			&"a".repeat(64),
 		);
+
 		assert_eq!(session.is_err(), fail);
 		drop(session);
 		let log = fs::read_to_string(tmp.path().join("log")).unwrap();
+
 		assert!(!log.contains("sample-value"));
 		assert!(
 			log.lines()
@@ -180,6 +194,7 @@ esac
 		assert!(log.ends_with("reverse --remove tcp:4123\n"));
 		let config: serde_json::Value =
 			serde_json::from_slice(&fs::read(tmp.path().join("config")).unwrap()).unwrap();
+
 		assert_eq!(config["token"], "sample-value");
 		assert_eq!(config["storageScope"], "a".repeat(64));
 	}
@@ -193,6 +208,7 @@ mod tests {
 	#[test]
 	fn reverse_only_for_local_server() {
 		assert_eq!(port("ws://127.0.0.1:3010").unwrap(), "tcp:3010");
+
 		for bad in [
 			"ws://192.0.2.1:1234",
 			"ws://127.0.0.1:0",

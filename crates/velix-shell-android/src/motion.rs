@@ -11,7 +11,7 @@ use velix_platform::{
 	Modifiers, PointerButton, PointerEvent, PointerKind, PointerPhase, WheelEvent,
 };
 
-const ACTION_DOWN: i32 = 0;
+pub(crate) const ACTION_DOWN: i32 = 0;
 const ACTION_UP: i32 = 1;
 const ACTION_MOVE: i32 = 2;
 const ACTION_CANCEL: i32 = 3;
@@ -90,6 +90,7 @@ impl Pointers {
 		if motion.density <= 0.0 {
 			return Vec::new();
 		}
+
 		match motion.pointers.first() {
 			Some(pointer) if pointer.tool == TOOL_MOUSE => self.mouse(motion, *pointer),
 			Some(_) => self.touch(motion),
@@ -100,6 +101,7 @@ impl Pointers {
 	/// 指とペンの操作を直す。
 	fn touch(&mut self, motion: &Motion) -> Vec<PointerEvent> {
 		let target = motion.pointers.get(motion.index).copied();
+
 		match motion.action {
 			ACTION_DOWN | ACTION_POINTER_DOWN => {
 				target.map(|p| self.begin(motion, p)).into_iter().collect()
@@ -111,6 +113,7 @@ impl Pointers {
 				} else {
 					PointerPhase::Up
 				};
+
 				target
 					.and_then(|p| self.end(motion, p, phase))
 					.into_iter()
@@ -130,6 +133,7 @@ impl Pointers {
 		self.touches.retain(|touch| touch.android_id != pointer.id);
 		self.issued += 1;
 		let id = MOUSE_ID + self.issued;
+
 		self.touches.push(Touch {
 			android_id: pointer.id,
 			id,
@@ -142,16 +146,19 @@ impl Pointers {
 	/// 位置が変わった指だけを通知する。
 	fn moved(&mut self, motion: &Motion) -> Vec<PointerEvent> {
 		let mut events = Vec::new();
+
 		for pointer in &motion.pointers {
 			let touch = self.touches.iter_mut().find(|t| t.android_id == pointer.id);
 			let Some(touch) = touch else {
 				continue;
 			};
+
 			if (touch.x, touch.y) != (pointer.x, pointer.y) {
 				(touch.x, touch.y) = (pointer.x, pointer.y);
 				events.push(event(motion, *pointer, touch.id, PointerPhase::Move));
 			}
 		}
+
 		events
 	}
 
@@ -167,6 +174,7 @@ impl Pointers {
 			.iter()
 			.position(|touch| touch.android_id == pointer.id)?;
 		let id = self.touches.swap_remove(index).id;
+
 		Some(event(motion, pointer, id, phase))
 	}
 
@@ -176,6 +184,7 @@ impl Pointers {
 	/// 届く。どちらでも1回だけ伝わるよう、押したボタンを覚えておく。
 	fn mouse(&mut self, motion: &Motion, pointer: Pointer) -> Vec<PointerEvent> {
 		let single = |phase| vec![event(motion, pointer, MOUSE_ID, phase)];
+
 		match motion.action {
 			// `adb shell input mouse` のように、ボタンの情報がない場合は主ボタンとみなす。
 			ACTION_DOWN => self.press(motion, pointer, motion.buttons.max(1)),
@@ -195,6 +204,7 @@ impl Pointers {
 	/// まだ押していないボタンを、押されたとして通知する。
 	fn press(&mut self, motion: &Motion, pointer: Pointer, buttons: i32) -> Vec<PointerEvent> {
 		let new = buttons & !self.mouse_buttons;
+
 		self.mouse_buttons |= new;
 		button_events(motion, pointer, new, PointerPhase::Down)
 	}
@@ -208,6 +218,7 @@ impl Pointers {
 		phase: PointerPhase,
 	) -> Vec<PointerEvent> {
 		let released = buttons & self.mouse_buttons;
+
 		self.mouse_buttons &= !released;
 		button_events(motion, pointer, released, phase)
 	}

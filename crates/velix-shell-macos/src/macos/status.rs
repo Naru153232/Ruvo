@@ -21,6 +21,7 @@ impl HostView {
 		if message.is_some() && self.ivars().shown.get() {
 			return;
 		}
+
 		self.display_message(message);
 	}
 
@@ -36,14 +37,22 @@ impl HostView {
 			if let Some(label) = status.take() {
 				label.removeFromSuperview();
 				drop(status);
+
+				// 診断の文字を選択していると、入力先もラベルと一緒になくなるので戻す。
+				if let Some(window) = self.window() {
+					window.makeFirstResponder(Some(self));
+				}
+
 				self.refresh_accessibility_children();
 			}
+
 			self.ivars().shown.set(true);
 			return;
 		};
 		let label = status.get_or_insert_with(|| {
 			let label = NSTextField::wrappingLabelWithString(&NSString::new(), self.mtm());
 			let size = self.bounds().size;
+
 			label.setFrame(NSRect::new(
 				NSPoint::new(MARGIN, 8.0),
 				NSSize::new(
@@ -63,6 +72,7 @@ impl HostView {
 			self.addSubview(&label);
 			label
 		});
+
 		label.setStringValue(&NSString::from_str(message));
 		drop(status);
 		self.refresh_accessibility_children();

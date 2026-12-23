@@ -12,7 +12,7 @@
 
 - TypeScript の型を消去した後、`velix/device` の既知の名前付き import を実装モジュールへの import に変換します。この公開ファイルは再公開だけに限定します。名前空間や再公開からの参照は保守的に対象全体を残します。
 - [配布コードの生成](../../crates/velix-compiler/src/package.rs) で実際に出力したモジュールに基づき、`storage`、`files`、`haptics`、`notifications`、`camera`、`location` の要否を返します。機能の選択はモジュール単位です。`Storage` や `FileSystem` のテスト用メモリ領域だけを使う場合も今は保存処理が含まれます。
-- [CLI](../../crates/velix-cli/src/cache/build.rs) で利用できる組み合わせに絞ります。macOS、iOS、Android は設定、ファイル、[ローカル通知](notifications.md) が対象です。iOS と Android では触覚、Android では[撮影](camera.md)と、明示的に指定した[概算の位置](location.md)も選びます。入力欄の通常のコピー機能は各ホストに残します。Web は保存とコピーにブラウザの API を使います。
+- [CLI](../../crates/velix-cli/src/cache/build.rs) で利用できる組み合わせに絞ります。macOS、iOS、Android は設定、ファイル、[ローカル通知](notifications.md) が対象です。iOS と Android では触覚と[撮影](camera.md)、Android と macOS では明示的に指定した[概算の位置](location.md)も選びます。入力欄の通常のコピー機能は各ホストに残します。Web は保存とコピーにブラウザの API を使います。
 - 配布時は Cargo features、キャッシュキー、マニフェストを同じ設定から生成します。Android は同じ選択を Java のコンパイル時定数と通知・撮影・測位クラスの同梱判定にも使います。開発時は共用ホストでの権限共有を避けるため位置を除く機能を含め、SDK の追加や削除だけではホストを作り直しません。
 - [端末操作](../../crates/velix-engine/src/device.rs) はクリックや長押しに対して種類ごとに 1 回に制限します。SDK に加え Rust でも操作の種類と入力を検査し、ネイティブホストは OS の決定に従います。Web はブラウザ側の書き込み条件も適用します。
 - OS のクリップボードを読み取る SDK は提供しません。拒否、非対応、中止は [型付きエラー](../api/device.md) で返します。
@@ -29,4 +29,4 @@
 
 機能が増えるとキャッシュが増えます。機能を追加するときは、依存の大きさ、再コンパイルの頻度、権限の要否を測り、独立させる単位を再検討します。ビルド時の選択にアクセス制御の役割はありません。許可や実際の操作はホストと OS の側で判定します。
 
-[コンパイラの検査](../../crates/velix-compiler/tests/features.rs) ・ [キャッシュの検査](../../crates/velix-cli/src/cache/tests.rs) ・ [実ファイルの検査](../../scripts/verify-runtime.mjs)
+[コンパイラの検査](../../crates/velix-compiler/tests/features.rs) ・ [キャッシュの検査](../../crates/velix-cli/src/cache/tests.rs) ・ [実ファイルの検査](../../scripts/verify-runtime.ts)

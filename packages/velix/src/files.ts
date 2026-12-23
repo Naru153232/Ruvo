@@ -33,19 +33,33 @@ function create(mock?: Map<string, string>): TextFileSystem {
 					fail(deviceError(error));
 				}
 			}
-			if (mock) return receive(memory(mock, op));
+
+			if (mock) {
+				return receive(memory(mock, op));
+			}
+
 			const engine = host();
-			if (engine?.hostInfo?.name === "web")
+
+			if (engine?.hostInfo?.name === "web") {
 				return perform(engine.storageScope, op, receive, fail);
-			if (!engine?.hostInfo?.files) throw new DeviceError("unavailable");
+			}
+
+			if (!engine?.hostInfo?.files) {
+				throw new DeviceError("unavailable");
+			}
+
 			return submit(engine, "storage", op, { finish: receive, fail });
 		});
 	}
 	return {
 		/** 操作自体が提供されているか。OS が書き込みを許すかは実行時に分かる。 */
 		isAvailable(): boolean {
-			if (mock) return true;
+			if (mock) {
+				return true;
+			}
+
 			const info = host()?.hostInfo;
+
 			return info?.name === "web" ? available() : !!info?.files;
 		},
 		/** UTF-16 の順に並べた表示名を新しい配列で返す。 */
@@ -55,7 +69,11 @@ function create(mock?: Map<string, string>): TextFileSystem {
 		/** 既定では新規作成のみ。同名ファイルの更新には overwrite を指定する。 */
 		writeText(name, text, options) {
 			const method = writeMethod(options);
-			if (!method) return task<void>(() => { throw new DeviceError("invalid"); });
+
+			if (!method) {
+				return task<void>(() => { throw new DeviceError("invalid"); });
+			}
+
 			return execute([method, name, text], () => undefined);
 		},
 		/** 既に存在しない場合も成功とする。 */

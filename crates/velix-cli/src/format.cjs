@@ -15,16 +15,27 @@ const sources = new Map();
 function read(file) {
 	const bytes = fs.readFileSync(file);
 	const text = bytes.toString("utf8");
-	if (!Buffer.from(text).equals(bytes)) throw Error(file + " は UTF-8 ではありません");
+
+	if (!Buffer.from(text).equals(bytes)) {
+		throw Error(file + " は UTF-8 ではありません");
+	}
+
 	return text;
 }
 
 /** パッケージ内の依存や出力を除き、リンク先に入らない。 */
 function visit(folder) {
 	for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
-		if (entry.name.startsWith(".") || ["node_modules", "target", "dist"].includes(entry.name)) continue;
+		if (entry.name.startsWith(".") || ["node_modules", "target", "dist"].includes(entry.name)) {
+			continue;
+		}
+
 		const file = path.join(folder, entry.name);
-		if (entry.isDirectory()) visit(file);
+
+		if (entry.isDirectory()) {
+			visit(file);
+		}
+
 		if (entry.isFile() && /\.[jt]sx?$/i.test(file) && !/\.d\.ts$/i.test(file)) {
 			sources.set(file, read(file));
 		}
@@ -52,25 +63,32 @@ const style = {
 /** エディターと同じ編集手順を使い、後方から置換して位置のずれを防ぐ。 */
 function formatted(service, file, text) {
 	const [error] = service.getSyntacticDiagnostics(file);
+
 	if (error) {
 		throw Error(path.relative(root, file) + " TS" + error.code + " " +
 			ts.flattenDiagnosticMessageText(error.messageText, "\n"));
 	}
+
 	const edits = service.getFormattingEditsForDocument(file, style);
+
 	for (const { span, newText } of edits.reverse()) {
 		text = text.slice(0, span.start) + newText + text.slice(span.start + span.length);
 	}
+
 	return text.replace(/[\r\n]*$/, "\n");
 }
 
 /** 保存中に編集されたファイルを上書きしない。書き込みが完了してから入れ替える。 */
 function replace(file, text) {
 	const stat = fs.lstatSync(file);
+
 	if (!stat.isFile() || fs.realpathSync(file) !== file || read(file) !== sources.get(file)) {
 		throw Error("整形中にファイルが変わりました " + file);
 	}
+
 	const dir = fs.mkdtempSync(path.join(path.dirname(file), ".velix-format-"));
 	const next = path.join(dir, "source");
+
 	try {
 		fs.writeFileSync(next, text, { mode: stat.mode, flag: "wx" });
 		fs.renameSync(next, file);
@@ -82,12 +100,22 @@ function replace(file, text) {
 /** すべてのファイルの整形案を作成してから、検査または保存を行う。 */
 function main() {
 	const src = path.join(root, "src");
-	if (!fs.lstatSync(src).isDirectory()) throw Error("src ディレクトリが必要です");
+
+	if (!fs.lstatSync(src).isDirectory()) {
+		throw Error("src ディレクトリが必要です");
+	}
+
 	visit(src);
 	const config = path.join(root, "velix.config.ts");
-	if (fs.lstatSync(config, { throwIfNoEntry: false })?.isFile()) sources.set(config, read(config));
+
+	if (fs.lstatSync(config, { throwIfNoEntry: false })?.isFile()) {
+		sources.set(config, read(config));
+	}
+
 	const service = ts.createLanguageService({
 		...ts.sys,
+		// ts.sys は真偽値、サービスは関数を求める。大文字小文字を区別する OS で呼ばれて失敗する。
+		useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
 		getCurrentDirectory: () => root,
 		getCompilationSettings: () => ({ allowJs: true, noLib: true, jsx: ts.JsxEmit.Preserve }),
 		getDefaultLibFileName: ts.getDefaultLibFilePath,
@@ -96,17 +124,30 @@ function main() {
 		getScriptSnapshot: (file) => sources.has(file) ? ts.ScriptSnapshot.fromString(sources.get(file)) : undefined,
 	});
 	const changes = new Map();
+
 	for (const [file, text] of sources) {
 		const result = formatted(service, file, text);
-		if (text !== result) changes.set(file, result);
+
+		if (text !== result) {
+			changes.set(file, result);
+		}
 	}
+
 	service.dispose();
+
 	for (const [file, text] of changes) {
-		if (!check) replace(file, text);
+		if (!check) {
+			replace(file, text);
+		}
+
 		console.log(path.relative(root, file));
 	}
+
 	console.log("検査 " + sources.size + " 件、" + (check ? "差分 " : "整形 ") + changes.size + " 件");
-	if (check && changes.size) process.exitCode = 1;
+
+	if (check && changes.size) {
+		process.exitCode = 1;
+	}
 }
 
 try {

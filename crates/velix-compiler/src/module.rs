@@ -23,6 +23,7 @@ use crate::references::References;
 pub(crate) fn to_function_body(code: &str) -> String {
 	let allocator = Allocator::default();
 	let parsed = Parser::new(&allocator, code, SourceType::mjs()).parse();
+
 	assert!(
 		parsed.diagnostics.is_empty(),
 		"generated code does not parse: {code}"
@@ -34,23 +35,28 @@ pub(crate) fn to_function_body(code: &str) -> String {
 		.into_scoping();
 
 	let mut body = Body::default();
+
 	// `export { a }` が import より前にあってもよいように、束縛を先に集める。
 	for statement in &program.body {
 		if let Statement::ImportDeclaration(import) = statement {
 			body.import(import);
 		}
 	}
+
 	for statement in &program.body {
 		body.statement(code, statement);
 	}
+
 	let mut references = References {
 		scoping: &scoping,
 		bindings: &body.bindings,
 		callees: HashSet::new(),
 		edits: Vec::new(),
 	};
+
 	references.visit_program(&program);
 	let mut edits = references.edits;
+
 	edits.append(&mut body.edits);
 	format!("{}{}", body.prelude(), apply(code, edits))
 }
@@ -59,9 +65,11 @@ pub(crate) fn to_function_body(code: &str) -> String {
 fn apply(code: &str, mut edits: Vec<(Span, String)>) -> String {
 	edits.sort_by_key(|(span, _)| (span.start, span.end));
 	let mut result = code.to_string();
+
 	for (span, text) in edits.into_iter().rev() {
 		result.replace_range(span.start as usize..span.end as usize, &text);
 	}
+
 	result
 }
 
@@ -74,6 +82,7 @@ pub(crate) fn quote(text: &str) -> String {
 		.replace('\r', "\\r")
 		.replace('\u{2028}', "\\u2028")
 		.replace('\u{2029}', "\\u2029");
+
 	format!("\"{escaped}\"")
 }
 
@@ -84,6 +93,7 @@ fn member(object: &str, name: &str) -> String {
 		&& name
 			.chars()
 			.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$');
+
 	if plain {
 		format!("{object}.{name}")
 	} else {
@@ -127,6 +137,7 @@ impl Body {
 	/// 文を消す。行番号がずれないよう改行は残す。
 	fn remove(&mut self, code: &str, span: Span) {
 		let text = &code[span.start as usize..span.end as usize];
+
 		self.edits
 			.push((span, "\n".repeat(text.matches('\n').count())));
 	}
@@ -138,6 +149,7 @@ impl Body {
 			"unexpected generated code"
 		);
 		let end = span.start + prefix.len() as u32;
+
 		self.edits
 			.push((Span::new(span.start, end), replacement.to_string()));
 	}
@@ -152,6 +164,7 @@ impl Body {
 				for name in declared_names(&export.declaration) {
 					self.exports.push((name.clone(), name));
 				}
+
 				self.replace_prefix(code, export.span, "export ", "");
 			}
 			Statement::ExportDefaultDeclaration(export) => {
@@ -164,11 +177,14 @@ impl Body {
 					Some(id) => (id.name.to_string(), ""),
 					None => ("__default".to_string(), "const __default = "),
 				};
+
 				self.replace_prefix(code, export.span, "export default ", prefix);
+
 				if name.is_none() {
 					self.edits
 						.push((Span::empty(export.span.end), ";".to_string()));
 				}
+
 				self.exports.push(("default".to_string(), value));
 			}
 			Statement::ExportNamedDeclaration(export) => {
@@ -182,12 +198,15 @@ impl Body {
 			Statement::ExportAllDeclaration(export) => {
 				let variable = self.variable();
 				let id = quote(export.source.value.as_str().unwrap_or_default());
+
 				self.imports
 					.push(format!("const {variable} = __import({id});"));
+
 				match &export.exported {
 					Some(name) => self.exports.push((name_of(name), variable)),
 					None => self.stars.push(variable),
 				}
+
 				self.remove(code, export.span);
 			}
 			_ => {}
@@ -198,13 +217,17 @@ impl Body {
 	fn import(&mut self, import: &ImportDeclaration) {
 		let id = quote(import.source.value.as_str().unwrap_or_default());
 		let specifiers: Vec<_> = import.specifiers.iter().flatten().collect();
+
 		if specifiers.is_empty() {
 			self.imports.push(format!("__import({id});"));
 			return;
 		}
+
 		let variable = self.variable();
+
 		self.imports
 			.push(format!("const {variable} = __import({id});"));
+
 		for specifier in specifiers {
 			let (local, target) = match specifier {
 				ImportDeclarationSpecifier::ImportSpecifier(named) => {
@@ -217,6 +240,7 @@ impl Body {
 					(&namespace.local, variable.clone())
 				}
 			};
+
 			self.bindings.insert(local.symbol_id(), target.clone());
 			self.imported.insert(local.name.to_string(), target);
 		}
@@ -227,6 +251,7 @@ impl Body {
 		for specifier in &export.specifiers {
 			let local = name_of(&specifier.local);
 			let value = self.imported.get(&local).cloned().unwrap_or(local);
+
 			self.exports.push((name_of(&specifier.exported), value));
 		}
 	}
@@ -235,10 +260,13 @@ impl Body {
 	fn reexport(&mut self, export: &ExportFromDeclaration) {
 		let variable = self.variable();
 		let id = quote(export.source.value.as_str().unwrap_or_default());
+
 		self.imports
 			.push(format!("const {variable} = __import({id});"));
+
 		for specifier in &export.specifiers {
 			let value = member(&variable, &name_of(&specifier.local));
+
 			self.exports.push((name_of(&specifier.exported), value));
 		}
 	}
@@ -246,16 +274,21 @@ impl Body {
 	/// 1 行目に置く文。循環 import に備え、公開を取り込みより先に行う。
 	fn prelude(&self) -> String {
 		let mut prelude = String::new();
+
 		if !self.exports.is_empty() {
 			let getters: Vec<String> = (self.exports.iter())
 				.map(|(name, value)| format!("{}: () => {value}", quote(name)))
 				.collect();
+
 			prelude.push_str(&format!("__export({{ {} }});", getters.join(", ")));
 		}
+
 		prelude.extend(self.imports.iter().map(String::as_str));
+
 		for star in &self.stars {
 			prelude.push_str(&format!("__exportStar({star});"));
 		}
+
 		prelude
 	}
 }
@@ -263,6 +296,7 @@ impl Body {
 /// `export const ...` などが宣言する名前。
 fn declared_names(declaration: &oxc::ast::ast::Declaration) -> Vec<String> {
 	use oxc::ast::ast::Declaration;
+
 	match declaration {
 		Declaration::VariableDeclaration(variables) => (variables.declarations.iter())
 			.flat_map(|d| d.id.get_binding_identifiers())
