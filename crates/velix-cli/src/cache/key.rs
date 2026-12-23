@@ -18,7 +18,7 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 		"velix-cli" | "velix-compiler" => false,
 		"velix-android-package" => build.platform == "android",
 		"velix-storage" => {
-			(build.optimize.is_none() || build.features.storage)
+			(build.optimize.is_none() || build.features.storage || build.features.files)
 				&& matches!(build.platform, "macos" | "ios" | "android")
 		}
 		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),

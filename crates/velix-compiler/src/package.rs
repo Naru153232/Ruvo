@@ -44,6 +44,7 @@ impl UpdateSet {
 				continue;
 			}
 			features.storage |= module.id == "velix/storage";
+			features.files |= module.id == "velix/files";
 			features.haptics |= module.id == "velix/haptics";
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));

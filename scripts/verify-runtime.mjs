@@ -8,7 +8,11 @@ import assert from "node:assert/strict";
 
 const dir = process.argv[2];
 const features = process.argv[3];
-if (features) assert(["base", "storage", "haptics", "storage,haptics"].includes(features), features);
+if (features && features !== "base") {
+	const options = features.split(",");
+	assert(options.every((f) => ["storage", "files", "haptics"].includes(f)), features);
+	assert.equal(new Set(options).size, options.length);
+}
 assert(dir, "検査するアプリの場所を指定してください");
 const forbidden = ["moduleScopes", "developmentModules", "collectStale", "__velix/dev.json", "VELIX_TOKEN"];
 let app = false;
@@ -18,17 +22,19 @@ let binary = false;
 function checkFeatures(name, bytes) {
 	if (!features) return;
 	const storage = features.includes("storage");
+	const files = features.includes("files");
 	const haptics = features.includes("haptics");
 	if (name === "classes.dex") {
 		assert.equal(bytes.includes("performHapticFeedback"), haptics, "Android の触覚 API");
 		assert.equal(bytes.includes("Landroid/os/Vibrator;"), haptics, "Android の触覚対応の確認");
-		assert.equal(bytes.includes("getFilesDir"), storage, "Android の保存先の取得");
+		assert.equal(bytes.includes("getFilesDir"), storage || files, "Android の保存先の取得");
 	}
 	if (name === "velix-shell-ios") {
 		assert.equal(bytes.includes("CoreHaptics.framework"), haptics, "iOS の触覚 API");
 	}
 	if (["velix-shell-macos", "velix-shell-ios", "libvelix_shell_android.so"].includes(name)) {
 		assert.equal(bytes.includes("settings-v1.json"), storage, name + " の設定ファイル");
+		assert.equal(bytes.includes("files-v1"), files, name + " のテキストファイル");
 	}
 }
 

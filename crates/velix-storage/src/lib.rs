@@ -1,7 +1,11 @@
-//! ネイティブホストが共有する小さな設定ストア。最初の操作まで作業スレッドを持たない。
+//! ネイティブホストが共有する設定とテキストファイル。最初の操作まで作業スレッドを持たない。
 //! 完了の通知は Engine のタイマーで受け取り、OS のオブジェクトを別スレッドに渡さない。
 
+#[cfg(feature = "settings")]
 mod file;
+#[cfg(feature = "files")]
+mod files;
+mod private;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -69,7 +73,7 @@ impl FileStorage {
 			.name("velix-storage".to_owned())
 			.spawn(move || {
 				for job in inbox {
-					let result = file::execute(&base, &scope, job.op, &job.cancelled);
+					let result = private::execute(&base, &scope, job.op, &job.cancelled);
 					if replies.send((job.id, result)).is_err() {
 						break;
 					}
@@ -81,8 +85,24 @@ impl FileStorage {
 }
 
 impl StorageBackend for FileStorage {
+	/// 設定を同梱した配布物かどうかを返す。
+	fn supports_settings(&self) -> bool {
+		cfg!(feature = "settings")
+	}
+
+	/// ファイルの実装が存在する場合だけ SDK に公開する。
+	fn supports_files(&self) -> bool {
+		cfg!(feature = "files")
+	}
+
 	/// 作業が詰まっても画面を止めず、受け付けられなかった依頼を返す。
 	fn submit(&mut self, id: u64, op: StorageOp) -> Result<(), StorageError> {
+		match &op {
+			StorageOp::File(_) if !self.supports_files() => return Err(StorageError::Unavailable),
+			StorageOp::File(_) => {}
+			_ if !self.supports_settings() => return Err(StorageError::Unavailable),
+			_ => {}
+		}
 		op.validate()?;
 		if self.pending.contains_key(&id) {
 			return Err(StorageError::Invalid);

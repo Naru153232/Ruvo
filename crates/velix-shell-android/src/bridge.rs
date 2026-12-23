@@ -85,7 +85,7 @@ impl Services for JavaServices {
 	}
 
 	/// 起動時にアプリ専用ディレクトリを一度取得する。JS 側には共有しない。
-	#[cfg(feature = "storage")]
+	#[cfg(any(feature = "storage", feature = "files"))]
 	fn storage_directory(&self) -> Option<std::path::PathBuf> {
 		self.call(|env, callbacks| {
 			let value = env.call_method(

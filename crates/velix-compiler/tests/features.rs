@@ -49,6 +49,25 @@ fn device_imports_follow_implementation_modules() {
 	);
 }
 
+/// ファイルだけを使うアプリには、設定や触覚の処理を含めない。
+#[test]
+fn files_are_independent_of_settings() {
+	for path in ["velix/device", "velix/files"] {
+		let update = compile(&format!(
+			r#"import {{ FileSystem as Disk }} from "{path}"; export const names = Disk.list;"#
+		));
+		assert!(contains(&update, "velix/files"));
+		assert!(!contains(&update, "velix/storage"));
+		assert_eq!(
+			update.package(true, true).unwrap().features,
+			NativeFeatures {
+				files: true,
+				..Default::default()
+			}
+		);
+	}
+}
+
 /// 名前空間と再公開では呼び出し先を過小評価しない。
 #[test]
 fn indirect_imports_keep_the_device_surface() {
@@ -62,6 +81,7 @@ fn indirect_imports_keep_the_device_surface() {
 		let bundle = update.package(true, false).unwrap();
 		assert!(bundle.features.haptics, "{source}");
 		assert!(!bundle.features.storage);
+		assert!(bundle.features.files);
 	}
 }
 
@@ -77,6 +97,7 @@ fn features_follow_the_final_bundle() {
 	);
 	let bundle = update.package(true, false).unwrap();
 	assert!(bundle.features.haptics && bundle.features.storage);
+	assert!(!bundle.features.files);
 	assert!(!contains(&update, "velix/clipboard"));
 	let entry = update
 		.modules

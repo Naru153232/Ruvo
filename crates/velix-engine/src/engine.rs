@@ -118,10 +118,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			assets: HashMap::new(),
 			next_image: 1,
 		};
-		let storage = engine.platform.storage().is_some();
+		let (storage, files) = engine.platform.storage().map_or((false, false), |s| {
+			(s.supports_settings(), s.supports_files())
+		});
 		let support = engine.platform.device_support();
 		let host = json!({
-			"name": engine.platform.name(), "storage": storage,
+			"name": engine.platform.name(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
 		});
 		engine.emit(0, "hostInfo", host);

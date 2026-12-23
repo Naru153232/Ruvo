@@ -233,7 +233,11 @@ fn packaged_features_match_the_platform_and_cache() {
 		};
 		b.configure(
 			Optimization::Size,
-			velix_compiler::NativeFeatures { storage, haptics },
+			velix_compiler::NativeFeatures {
+				storage,
+				haptics,
+				..Default::default()
+			},
 		);
 		b
 	};
@@ -244,13 +248,17 @@ fn packaged_features_match_the_platform_and_cache() {
 	let storage = key(&target("ios", true, false));
 	let haptics = key(&target("ios", false, true));
 	let neither = key(&target("ios", false, false));
-	let versions = [&both, &storage, &haptics, &neither];
+	let mut files = target("ios", false, false);
+	files.features.files = true;
+	assert_eq!(files.cargo_features(), "packaged,files");
+	let file_key = key(&files);
+	let versions = [&both, &storage, &haptics, &neither, &file_key];
 	assert_eq!(
 		versions
 			.into_iter()
 			.collect::<std::collections::HashSet<_>>()
 			.len(),
-		4
+		5
 	);
 	assert_eq!(
 		key(&target("macos", true, false)),
@@ -262,6 +270,7 @@ fn packaged_features_match_the_platform_and_cache() {
 	);
 	write(source.path(), "crates/velix-storage/src/lib.rs", "changed");
 	assert_ne!(key(&ios), both);
+	assert_ne!(key(&files), file_key);
 	assert_eq!(key(&target("ios", false, true)), haptics);
 	let app = source.path().join("demo");
 	fs::write(&app, "demo").unwrap();

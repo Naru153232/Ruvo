@@ -34,7 +34,7 @@ pub struct Requests {
 
 /// Android で Engine の依頼を受ける。
 pub struct AndroidPlatform {
-	#[cfg(feature = "storage")]
+	#[cfg(any(feature = "storage", feature = "files"))]
 	storage: Option<velix_storage::FileStorage>,
 	started: Instant,
 	requests: Rc<RefCell<Requests>>,
@@ -51,7 +51,7 @@ impl AndroidPlatform {
 		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
 		#[cfg(feature = "development")] scope: Option<&str>,
 	) -> Self {
-		#[cfg(feature = "storage")]
+		#[cfg(any(feature = "storage", feature = "files"))]
 		let storage = services.storage_directory().and_then(|base| {
 			#[cfg(feature = "development")]
 			{
@@ -63,7 +63,7 @@ impl AndroidPlatform {
 			}
 		});
 		Self {
-			#[cfg(feature = "storage")]
+			#[cfg(any(feature = "storage", feature = "files"))]
 			storage,
 			started: Instant::now(),
 			requests,
@@ -76,7 +76,7 @@ impl AndroidPlatform {
 
 impl Platform for AndroidPlatform {
 	/// アプリ専用の設定だけを読み書きする。
-	#[cfg(feature = "storage")]
+	#[cfg(any(feature = "storage", feature = "files"))]
 	fn storage(&mut self) -> Option<&mut dyn velix_platform::StorageBackend> {
 		Some(self.storage.as_mut()?)
 	}

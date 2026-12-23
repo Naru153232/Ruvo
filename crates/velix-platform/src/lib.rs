@@ -12,6 +12,7 @@
 
 mod device;
 mod event;
+mod files;
 mod geometry;
 mod host;
 mod js;
@@ -21,6 +22,7 @@ mod text;
 
 pub use device::*;
 pub use event::*;
+pub use files::*;
 pub use geometry::*;
 pub use host::*;
 pub use js::*;

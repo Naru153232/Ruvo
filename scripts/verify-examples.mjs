@@ -72,12 +72,18 @@ try {
 	const storeInfo = JSON.parse(run("inspect", "--json"));
 	assert(storeInfo.modules.some((item) => item.id === "velix/storage"));
 	assert(!storeInfo.modules.some((item) => item.id === "velix/router"));
-	assert.deepEqual(storeInfo.nativeFeatures, { storage: true, haptics: false });
+	assert.deepEqual(storeInfo.nativeFeatures, { storage: true, files: false, haptics: false });
+	writeFileSync(entry, snippet("docs/api/files.md"));
+	run("test", "--press", "メモを保存", "--expect", "雨のち晴れ");
+	const files = JSON.parse(run("inspect", "--json"));
+	assert.deepEqual(files.nativeFeatures, { storage: false, files: true, haptics: false });
+	assert(files.modules.some((item) => item.id === "velix/files"));
+	assert(!files.modules.some((item) => item.id === "velix/storage"));
 	writeFileSync(entry, snippet("docs/api/device.md"));
 	run("test", "--press", "色コードをコピー", "--expect", "コピーには対応していません");
 	run("test", "--press", "触覚を試す", "--expect", "触覚には対応していません");
 	const deviceInfo = JSON.parse(run("inspect", "--json"));
-	assert.deepEqual(deviceInfo.nativeFeatures, { storage: false, haptics: true });
+	assert.deepEqual(deviceInfo.nativeFeatures, { storage: false, files: false, haptics: true });
 	assert(deviceInfo.modules.some((item) => item.id === "velix/clipboard"));
 	assert(!deviceInfo.modules.some((item) => item.id === "velix/environment"));
 	const code = snippet("docs/tutorials/counter.md");
@@ -89,13 +95,13 @@ try {
 	run("test", "--press", "＋", "--press", "リセット", "--expect", "0");
 	const info = JSON.parse(run("inspect", "--json"));
 	assert.equal(info.entry, "src/App.tsx");
-	assert.deepEqual(info.nativeFeatures, { storage: false, haptics: false });
+	assert.deepEqual(info.nativeFeatures, { storage: false, files: false, haptics: false });
 	assert(!info.modules.some((item) => ["velix/router", "velix/storage", "velix/device"].includes(item.id)));
 	assert(info.modules.length >= 2 && info.styles.length === 1 && info.bundleBytes > 0);
 	const times = JSON.parse(run("benchmark", "--iterations", "5", "--json"));
 	assert.equal(times.length, 2);
 	assert(times.every((sample) => sample.iterations === 5 && sample.median >= 0));
-	console.log("導入・設定・SDK・画面遷移・設定保存・端末操作・カウンターの掲載例が通りました");
+	console.log("導入・設定・SDK・画面遷移・設定保存・ファイル・端末操作・カウンターの掲載例が通りました");
 } finally {
 	rmSync(scratch, { recursive: true, force: true });
 }

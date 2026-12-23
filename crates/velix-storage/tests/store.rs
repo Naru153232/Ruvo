@@ -1,41 +1,17 @@
 //! アプリから利用する順序、領域の分離、破損や上限を超えた書き込みの拒否を検証する。
 
-use std::fs;
-use std::time::{Duration, Instant};
+#![cfg(feature = "settings")]
 
-use tempfile::{TempDir, tempdir};
+use std::fs;
+
+mod common;
+use common::{result, run, store};
+use tempfile::tempdir;
 use velix_platform::{
 	STORAGE_IN_FLIGHT, STORAGE_VALUE_BYTES, StorageBackend, StorageError as Error,
-	StorageOp::{self, Get, Remove, Set},
-	StorageResult,
+	StorageOp::{Get, Remove, Set},
 };
 use velix_storage::FileStorage;
-
-/// 空のテスト専用ディレクトリに新しいストアを作る。
-fn store(temp: &TempDir, name: &str) -> FileStorage {
-	FileStorage::new(temp.path().to_owned(), name).unwrap()
-}
-
-/// 本番のイベントループに代わって完了を待つ。失敗時に無限待ちしない。
-fn result(storage: &mut FileStorage, expected: u64) -> StorageResult {
-	let start = Instant::now();
-	loop {
-		if let Some((id, reply)) = storage.poll() {
-			assert_eq!(id, expected);
-			return reply;
-		}
-		assert!(start.elapsed() < Duration::from_secs(5));
-		std::thread::sleep(Duration::from_millis(1));
-	}
-}
-
-/// 一件だけ受け付けて結果を受け取る。
-fn run(storage: &mut FileStorage, op: StorageOp) -> StorageResult {
-	storage.submit(1, op)?;
-	let reply = result(storage, 1);
-	assert!(!storage.pending());
-	reply
-}
 
 /// 日本語のキーと値を再起動後に読み、別のアプリとは共有しない。
 #[test]

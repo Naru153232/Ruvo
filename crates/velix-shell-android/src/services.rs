@@ -23,7 +23,7 @@ pub trait Services {
 	fn log(&self, level: LogLevel, message: &str);
 
 	/// アプリの内部ディレクトリを返す。テストや利用できないホストでは None。
-	#[cfg(feature = "storage")]
+	#[cfg(any(feature = "storage", feature = "files"))]
 	fn storage_directory(&self) -> Option<std::path::PathBuf> {
 		None
 	}

@@ -67,4 +67,4 @@ export default function App() {
 
 成功は OS が要求を受け付けたことを示します。振動を実際に感じたかどうかは判定できません。[SDK のテスト](../../packages/velix/test/device.test.ts) と [ホストのテスト](../../crates/velix-engine/tests/device.rs) は、システムのクリップボードや実機の振動に触れずに、許可・拒否・中止を確かめます。
 
-[端末情報](storage.md) ・ [配布する機能の選択](../decisions/features.md) ・ [API 一覧](README.md)
+[テキストファイル](files.md) ・ [端末情報](storage.md) ・ [配布する機能の選択](../decisions/features.md) ・ [API 一覧](README.md)

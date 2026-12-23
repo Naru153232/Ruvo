@@ -84,6 +84,8 @@ function play(): void {
 
 ## 設定と端末情報
 
+[アプリ内のテキストファイル](files.md) に `FileSystem` で下書きを保存して読み返す例があります。
+
 [設定の保存と端末情報](storage.md) に `velix/storage` の `Storage`、テスト用の `createMemoryStorage` と、`velix/device` の `Platform`、`SystemTheme`、`Keyboard` の使い方があります。
 
 `velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。

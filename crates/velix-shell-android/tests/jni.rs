@@ -67,6 +67,9 @@ fn library_folder() -> PathBuf {
 		if cfg!(feature = "storage") {
 			features.push("storage");
 		}
+		if cfg!(feature = "files") {
+			features.push("files");
+		}
 		if cfg!(feature = "haptics") {
 			features.push("haptics");
 		}

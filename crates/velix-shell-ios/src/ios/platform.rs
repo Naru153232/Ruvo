@@ -43,7 +43,7 @@ pub struct Requests {
 
 /// iOS で Engine の依頼を受ける。
 pub struct IosPlatform {
-	#[cfg(feature = "storage")]
+	#[cfg(any(feature = "storage", feature = "files"))]
 	storage: Option<velix_storage::FileStorage>,
 	haptics: bool,
 	started: Instant,
@@ -53,7 +53,7 @@ pub struct IosPlatform {
 }
 
 /// OS が管理するアプリ用保存先を選び、開発時のプロジェクトと同梱版を分ける。
-#[cfg(feature = "storage")]
+#[cfg(any(feature = "storage", feature = "files"))]
 fn storage() -> Option<velix_storage::FileStorage> {
 	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
 		.join("Library/Application Support");
@@ -85,7 +85,7 @@ impl IosPlatform {
 		Self {
 			started: Instant::now(),
 			haptics,
-			#[cfg(feature = "storage")]
+			#[cfg(any(feature = "storage", feature = "files"))]
 			storage: storage(),
 			requests,
 			#[cfg(feature = "development")]
@@ -96,7 +96,7 @@ impl IosPlatform {
 
 impl Platform for IosPlatform {
 	/// このアプリ用のストレージを返す。実際のファイルは初回の操作時に作る。
-	#[cfg(feature = "storage")]
+	#[cfg(any(feature = "storage", feature = "files"))]
 	fn storage(&mut self) -> Option<&mut dyn velix_platform::StorageBackend> {
 		Some(self.storage.as_mut()?)
 	}

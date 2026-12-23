@@ -78,7 +78,7 @@ impl Driver for Android {
 			&source.join("crates").join(SHELL_PACKAGE),
 			release_dir,
 			velix_android_package::AppFeatures {
-				storage: features.storage,
+				storage: features.storage || features.files,
 				haptics: features.haptics,
 			},
 		)?)

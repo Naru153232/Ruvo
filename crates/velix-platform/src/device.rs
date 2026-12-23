@@ -24,6 +24,7 @@ pub enum DeviceError {
 	TooLarge,
 	Busy,
 	Cancelled,
+	Exists,
 	Corrupt,
 	Io,
 }
@@ -38,6 +39,7 @@ impl DeviceError {
 			Self::TooLarge => "too_large",
 			Self::Busy => "busy",
 			Self::Cancelled => "cancelled",
+			Self::Exists => "exists",
 			Self::Corrupt => "corrupt",
 			Self::Io => "io",
 		}

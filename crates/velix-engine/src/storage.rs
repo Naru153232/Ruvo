@@ -1,8 +1,8 @@
-//! SDK の設定操作をホストに渡す。値を画面の更新、開発サーバーやデバッグログには流さない。
+//! SDK の設定とファイル操作をホストに渡す。値を画面の更新、開発サーバーやデバッグログには流さない。
 
 use serde_json::Value;
 use velix_platform::{
-	JsEngine, Platform, STORAGE_IN_FLIGHT, ScriptError, StorageError, StorageOp, Time,
+	FileOp, JsEngine, Platform, STORAGE_IN_FLIGHT, ScriptError, StorageError, StorageOp, Time,
 };
 
 use crate::device::reply;
@@ -15,8 +15,42 @@ fn operation(args: &[Value]) -> Result<StorageOp, StorageError> {
 			.ok_or(StorageError::Invalid)
 	};
 	let method = strings(0)?;
+	if method == "listFiles" && args.len() == 1 {
+		return Ok(StorageOp::File(FileOp::List));
+	}
 	let key = strings(1)?;
-	let value = if method == "set" { strings(2)? } else { "" };
+	let file = match (method, args.len()) {
+		("readText" | "removeFile", 2) => {
+			FileOp::validate_text(key, "")?;
+			if method == "readText" {
+				FileOp::Read(key.to_owned())
+			} else {
+				FileOp::Remove(key.to_owned())
+			}
+		}
+		("writeText" | "overwriteText", 3) => {
+			let text = strings(2)?;
+			FileOp::validate_text(key, text)?;
+			FileOp::Write {
+				name: key.to_owned(),
+				text: text.to_owned(),
+				overwrite: method == "overwriteText",
+			}
+		}
+		_ => return settings(method, key, args),
+	};
+	Ok(StorageOp::File(file))
+}
+
+/// 辞書の操作はファイル名とは異なる規則で検査する。
+fn settings(method: &str, key: &str, args: &[Value]) -> Result<StorageOp, StorageError> {
+	let value = if method == "set" {
+		args.get(2)
+			.and_then(Value::as_str)
+			.ok_or(StorageError::Invalid)?
+	} else {
+		""
+	};
 	StorageOp::validate_pair(key, value)?;
 	match (method, args.len()) {
 		("get", 2) => Ok(StorageOp::Get(key.to_owned())),

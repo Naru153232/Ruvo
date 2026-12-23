@@ -78,6 +78,21 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/haptics.ts"),
 	),
 	(
+		"velix/file-data",
+		"file-data.ts",
+		include_str!("../../../packages/velix/src/file-data.ts"),
+	),
+	(
+		"velix/file-web",
+		"file-web.ts",
+		include_str!("../../../packages/velix/src/file-web.ts"),
+	),
+	(
+		"velix/files",
+		"files.ts",
+		include_str!("../../../packages/velix/src/files.ts"),
+	),
+	(
 		"velix/jsx-runtime",
 		"jsx-runtime.ts",
 		include_str!("../../../packages/velix/src/jsx-runtime.ts"),
@@ -147,6 +162,7 @@ fn device_module(name: &oxc::ast::ast::ImportDeclarationSpecifier<'_>) -> Option
 		"DeviceError" => Some("velix/operation"),
 		"Clipboard" => Some("velix/clipboard"),
 		"Haptics" => Some("velix/haptics"),
+		"FileSystem" | "createMemoryFileSystem" => Some("velix/files"),
 		_ => None,
 	}
 }

@@ -10,6 +10,7 @@ export type Engine = {
 	hostInfo?: Readonly<{
 		name: string;
 		storage: boolean;
+		files?: boolean;
 		clipboardWrite?: boolean;
 		haptics?: boolean;
 	}>;

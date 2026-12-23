@@ -90,7 +90,7 @@ velix dev macos --root examples/device
 | 目的 | 読むもの |
 |---|---|
 | まず試す | [導入](docs/getting-started/README.md) ・ [カウンターの作り方](docs/tutorials/counter.md) ・ [サンプル](docs/examples/README.md) |
-| アプリを書く | [SDK とイベント](docs/api/README.md) ・ [CSS 対応表](CSS_COMPATIBILITY.md) ・ [設定](docs/api/configuration.md) |
+| アプリを書く | [SDK とイベント](docs/api/README.md) ・ [CSS 対応表](CSS_COMPATIBILITY.md) ・ [ファイル保存](docs/api/files.md) ・ [設定](docs/api/configuration.md) |
 | コマンドを調べる | [CLI](docs/cli.md) ・ [セットアップとキャッシュ](docs/setup-and-cache.md) ・ [更新と復旧](docs/dev-update-flow.md) |
 | 実装を理解する | [アーキテクチャ](ARCHITECTURE.md) ・ [設計判断](docs/decisions/README.md) ・ [依存関係](DEPENDENCIES.md) |
 | 動作と性能を検証する | [検証結果](docs/verification.md) ・ [検証手順](CONTRIBUTING.md) ・ [性能の考え方](PERFORMANCE.md) ・ [実測](BENCHMARKS.md) ・ [安全上の制約](SECURITY.md) |

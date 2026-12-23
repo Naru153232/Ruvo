@@ -43,6 +43,7 @@ impl Build {
 		self.optimize = Some(mode);
 		self.features = NativeFeatures {
 			storage: requested.storage && matches!(self.platform, "ios" | "android" | "macos"),
+			files: requested.files && matches!(self.platform, "ios" | "android" | "macos"),
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
 		};
 		let strip = if matches!(mode, Optimization::Size) {
@@ -79,6 +80,9 @@ impl Build {
 		let mut features = String::from("packaged");
 		if self.features.storage {
 			features.push_str(",storage");
+		}
+		if self.features.files {
+			features.push_str(",files");
 		}
 		if self.features.haptics {
 			features.push_str(",haptics");

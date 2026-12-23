@@ -6,3 +6,5 @@ export type { DeviceTask, DeviceErrorCode } from "velix/operation";
 export { Clipboard } from "velix/clipboard";
 export { Haptics } from "velix/haptics";
 export type { ImpactStyle } from "velix/haptics";
+export { FileSystem, createMemoryFileSystem } from "velix/files";
+export type { TextFileSystem, WriteOptions } from "velix/files";

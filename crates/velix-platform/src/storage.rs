@@ -1,4 +1,4 @@
-//! キーと文字列を扱う非同期ストレージの境界。保存先やスレッドは各ホストが選ぶ。
+//! 設定とテキストファイルを扱う非同期ストレージの境界。保存先やスレッドは各ホストが選ぶ。
 
 /// 同時に受け付ける要求数。文字列の上限は UTF-8 のバイト数。
 pub const STORAGE_IN_FLIGHT: usize = 64;
@@ -13,12 +13,14 @@ pub enum StorageOp {
 	Get(String),
 	Set(String, String),
 	Remove(String),
+	File(crate::FileOp),
 }
 
 impl StorageOp {
 	/// SDK を経由していない依頼も同じ上限で検査する。
 	pub fn validate(&self) -> Result<(), StorageError> {
 		match self {
+			Self::File(file) => file.validate(),
 			Self::Get(key) | Self::Remove(key) => Self::validate_pair(key, ""),
 			Self::Set(key, value) => Self::validate_pair(key, value),
 		}
@@ -41,6 +43,16 @@ pub type StorageResult = Result<Option<String>, StorageError>;
 
 /// 送信元の Engine が呼び出しを識別する。完了待ちで UI を止めない。
 pub trait StorageBackend {
+	/// 設定辞書を読み書きできるか。
+	fn supports_settings(&self) -> bool {
+		true
+	}
+
+	/// ファイル操作に対応するホストでのみ有効にする。
+	fn supports_files(&self) -> bool {
+		false
+	}
+
 	/// 指定された ID の作業を受け付ける。受理した作業の結果は後で返す。
 	fn submit(&mut self, id: u64, op: StorageOp) -> Result<(), StorageError>;
 

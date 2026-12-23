@@ -132,3 +132,89 @@ fn storage_waits_while_backgrounded() {
 	assert_eq!(app.texts(), ["保存 夜の本棚 🌙 light 0"]);
 	assert!(app.record.borrow().wake.is_none());
 }
+
+/// 実際の二つの JS エンジンとキューを通し、最大サイズと同名作成の結果を調べる。
+fn text_files<J: JsEngine>(new: impl Fn() -> J) {
+	let dir = tempfile::tempdir().unwrap();
+	let source = r#"
+		import { Button, state } from "velix";
+		import { FileSystem as disk } from "velix/device";
+
+		/** 再起動をまたいで NUL と先頭の BOM を含む本文を照合する。 */
+		export default function App() {
+			const message = state("開始");
+			/** 読み出した内容を画面やログに流さず、照合結果だけを表示する。 */
+			async function check() {
+				const key = "メモ🌸";
+				const content = "\uFEFF\0" + "⚓".repeat(87380);
+				try {
+					const stored = await disk.readText(key);
+					if (stored === null) {
+						const a = disk.writeText(key, content);
+						const b = disk.writeText(key, "別の値").catch(e => e.code);
+						await a;
+						message.value = await b === "exists" ? "保存" : "重複";
+					} else {
+						const names = await disk.list();
+						await disk.writeText(key, "", { overwrite: true });
+						const empty = await disk.readText(key);
+						await disk.remove(key);
+						const missing = await disk.readText(key);
+						const ok = stored === content && names.join() === key && empty === "" && missing === null;
+						message.value = ok ? "読込" : "不一致";
+					}
+				} catch (e) { message.value = e.code ?? "失敗"; }
+			}
+			return <Button onPress={check}>{message.value}</Button>;
+		}
+	"#;
+	fs::write(dir.path().join("App.tsx"), source).unwrap();
+	let app = Compiler::new(dir.path(), "App.tsx").build_all().unwrap();
+	for expected in ["保存", "読込", "保存"] {
+		let store = FileStorage::new(dir.path().to_owned(), "text");
+		let mut test = App::with_storage(new(), store);
+		test.engine.apply_update(app.clone().into_update(1));
+		test.engine.frame();
+		press(&mut test, expected);
+	}
+}
+
+/// Android が利用する QuickJS でテキストファイルを読み書きする。
+#[test]
+fn files_quickjs() {
+	text_files(|| QuickJsEngine::new().unwrap());
+}
+
+/// Apple の JavaScriptCore でも同じ内容を読み書きする。
+#[cfg(target_vendor = "apple")]
+#[test]
+fn files_javascriptcore() {
+	text_files(|| velix_js_jsc::JscEngine::new().unwrap());
+}
+
+/// SDK を介さない命令は Rust 側でも型、引数の数、名前、サイズを確かめる。
+#[test]
+fn rejects_invalid_file_requests() {
+	let dir = tempfile::tempdir().unwrap();
+	let store = FileStorage::new(dir.path().to_owned(), "text");
+	let mut app = App::with_storage(QuickJsEngine::new().unwrap(), store);
+	let raw = r#"
+		const { commit } = globalThis.__velix;
+		const errors = [];
+		globalThis.__velix.deviceResult = ({ error }) => {
+			errors.push(error);
+			commit([["setText",2,errors.join(" ")]]);
+		};
+		commit([["create",1,"button"],["text",2,"待機"],["insert",1,2,null],["root",1],
+			["storage",1,"listFiles",true], ["storage",2,"removeFile","../a"],
+			["storage",3,"writeText","a",false], ["storage",4,"readText","a","extra"],
+			["storage",5,"overwriteText","a","x".repeat(262145)]]);
+	"#;
+	app.update(vec![common::module("src/App.tsx", raw)], "");
+	assert_eq!(
+		app.texts().join(" "),
+		"invalid invalid invalid invalid too_large"
+	);
+	assert!(!dir.path().join("VelixStorage").exists());
+	assert!(app.errors().is_empty());
+}

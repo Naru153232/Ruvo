@@ -8,6 +8,7 @@ use velix_protocol::{Asset, Module, Style, Update};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct NativeFeatures {
 	pub storage: bool,
+	pub files: bool,
 	pub haptics: bool,
 }
 
