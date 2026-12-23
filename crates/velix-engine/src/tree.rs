@@ -287,16 +287,19 @@ impl Tree {
 	/// 子孫ごと消す。
 	pub fn remove(&mut self, id: NodeId) {
 		self.detach(id);
-		if self.root == Some(id) {
-			self.root = None;
-			self.needs_layout = true;
-		}
 		let mut stack = vec![id];
 		while let Some(id) = stack.pop() {
 			let Some(node) = self.nodes.remove(&id) else {
 				continue;
 			};
 			stack.extend(node.children);
+
+			// 根が別の要素の中へ移された後に、その要素ごと消えることもある。
+			if self.root == Some(id) {
+				self.root = None;
+				self.needs_layout = true;
+			}
+
 			if self.back_target == Some(id) {
 				self.back_target = None;
 			}

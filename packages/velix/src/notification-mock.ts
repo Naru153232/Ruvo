@@ -44,11 +44,16 @@ export function createNotificationMock(answer: PermissionState): NotificationMoc
 		show(message: NotificationMessage): DeviceTask<void> {
 			return task<void>((finish) => {
 				const item = validateMessage(message);
-				if (current !== "granted") throw new DeviceError("denied");
+
+				if (current !== "granted") {
+					throw new DeviceError("denied");
+				}
+
 				posted.push(item);
 				finish();
 			});
 		},
 	};
+
 	return { permissions, notifications, posted };
 }

@@ -11,6 +11,7 @@ use velix_platform::{
 use crate::css::style::{Display, Overflow, Position};
 use crate::engine::Engine;
 use crate::hit::{hit, screen_rect, scroll_range};
+use crate::semantics::{has_role, is_operable, is_pressable};
 use crate::text_input::Caret;
 use crate::tree::{Node, Tree};
 
@@ -122,7 +123,7 @@ fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
 /// フォーカスを受け取れる要素かを返す。
 fn is_focusable(tree: &Tree, id: NodeId) -> bool {
 	let node = &tree.nodes[&id];
-	matches!(node.tag(), "input" | "button") && !node.is_disabled()
+	has_role(node, is_operable) && !node.is_disabled()
 }
 
 /// 使えない指定のある要素か、その中かを返す。
@@ -622,7 +623,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// キーボードと支援技術からのボタン操作には現在の表示領域の中心を渡す。
 	pub(crate) fn press_button(&mut self, id: NodeId) {
-		if self.tree.get(id).is_none_or(|node| node.tag() != "button")
+		if self
+			.tree
+			.get(id)
+			.is_none_or(|node| !has_role(node, is_pressable))
 			|| is_disabled(&self.tree, id)
 		{
 			return;
@@ -657,7 +661,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.refresh_input_focus();
 		let focus = self.tree.interaction.focus;
 		let is_button = focus.is_some_and(|id| {
-			self.tree.nodes[&id].tag() == "button" && !is_disabled(&self.tree, id)
+			has_role(&self.tree.nodes[&id], is_pressable) && !is_disabled(&self.tree, id)
 		});
 		match &*event.key {
 			"Tab" if event.down => self.move_focus(event.modifiers.shift),

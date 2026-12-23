@@ -17,11 +17,15 @@ function browser(hash: string, writable = true) {
 	const location = { hash };
 	let index = 0;
 	const events = new Map<string, Set<() => void>>();
+
 	/** 実際のブラウザと同様に popstate の後に hashchange も通知する。 */
 	function send(): void {
 		location.hash = pages[index].hash;
+
 		for (const event of ["popstate", "hashchange"]) {
-			for (const receive of events.get(event) ?? []) receive();
+			for (const receive of events.get(event) ?? []) {
+				receive();
+			}
 		}
 	}
 	/** アドレス欄から直接開いたリンクを再現する。 */
@@ -36,14 +40,20 @@ function browser(hash: string, writable = true) {
 		},
 		/** 今の位置の情報だけを変更する。 */
 		replaceState(data: unknown, title: string, path: string): void {
-			if (!writable) throw new Error("履歴への書き込みは許可されていません");
+			if (!writable) {
+				throw new Error("履歴への書き込みは許可されていません");
+			}
+
 			assert.equal(title, "");
 			pages[index] = { hash: path, state: structuredClone(data) };
 			location.hash = path;
 		},
 		/** この位置から先の履歴を捨てて末尾に追加する。 */
 		pushState(data: unknown, title: string, path: string): void {
-			if (!writable) throw new Error("履歴への書き込みは許可されていません");
+			if (!writable) {
+				throw new Error("履歴への書き込みは許可されていません");
+			}
+
 			pages.splice(++index);
 			this.replaceState(data, title, path);
 		},
@@ -59,7 +69,10 @@ function browser(hash: string, writable = true) {
 		history,
 		/** 受信する関数を登録する。 */
 		addEventListener(name: string, listener: () => void): void {
-			if (!events.has(name)) events.set(name, new Set());
+			if (!events.has(name)) {
+				events.set(name, new Set());
+			}
+
 			events.get(name)!.add(listener);
 		},
 		/** 受信する関数を解除する。 */
@@ -67,12 +80,19 @@ function browser(hash: string, writable = true) {
 			events.get(name)?.delete(listener);
 		},
 	};
+
 	Object.assign(globalThis, env);
 	/** テスト間でイベントを残さない。 */
 	function close(): void {
 		render(jsx("view", {}));
-		for (const name of Object.keys(env)) Reflect.deleteProperty(globalThis, name);
-		for (const listeners of events.values()) assert.equal(listeners.size, 0);
+
+		for (const name of Object.keys(env)) {
+			Reflect.deleteProperty(globalThis, name);
+		}
+
+		for (const listeners of events.values()) {
+			assert.equal(listeners.size, 0);
+		}
 	}
 	return { close, pages, location, history, visit };
 }
@@ -80,6 +100,7 @@ function browser(hash: string, writable = true) {
 /** 最初の画面の状態が戻ったときに失われていないか調べる。 */
 function Page() {
 	const n = state(0);
+
 	return jsx("button", { children: n.value, onPress: () => { n.value++; } });
 }
 
@@ -95,11 +116,14 @@ function app(changes: NavigationSnapshot[], history = true) {
 
 test("ブラウザの移動、モーダルからの一括復帰、更新後の履歴と購読解除", (t) => {
 	const web = browser("");
+
 	t.after(web.close);
 	const changes: NavigationSnapshot[] = [];
+
 	render(app(changes));
 	assert.equal(web.location.hash, "#/");
 	const home = host.find((node) => node.tag === "button");
+
 	host.emit(home.id, "click");
 	router.push("/books/:id", { id: "海" });
 	router.present("/edit");
@@ -128,6 +152,7 @@ test("ブラウザの移動、モーダルからの一括復帰、更新後の�
 
 test("リンクから直接入ったページでは外へ戻らず、手動のハッシュ変更を反映する", (t) => {
 	const web = browser("#/books/12");
+
 	t.after(web.close);
 	render(app([]));
 	assert.equal(router.current, "/books/12");
@@ -143,6 +168,7 @@ test("リンクから直接入ったページでは外へ戻らず、手動の�
 
 test("履歴を無効にした場合もアプリ内で戻ることができる", (t) => {
 	const web = browser("#/info");
+
 	t.after(web.close);
 	render(app([], false));
 	assert.equal(router.current, "/");
@@ -154,6 +180,7 @@ test("履歴を無効にした場合もアプリ内で戻ることができる",
 
 test("履歴に書き込めない環境では画面だけを移動する", (t) => {
 	const web = browser("", false);
+
 	t.after(web.close);
 	render(app([]));
 	router.push("/info");

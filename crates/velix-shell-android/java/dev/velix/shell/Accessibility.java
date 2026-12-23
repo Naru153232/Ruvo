@@ -40,6 +40,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 		final String value;
 		final Rect bounds;
 		final boolean disabled;
+		final boolean pressable;
 		final boolean focused;
 
 		/** Engine の論理ピクセルを、Android の画面上のピクセルに直す。 */
@@ -49,6 +50,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 			label = json.getString("label");
 			value = json.isNull("value") ? null : json.getString("value");
 			disabled = json.getBoolean("disabled");
+			pressable = json.getBoolean("pressable");
 			focused = json.getBoolean("focused");
 			JSONArray box = json.getJSONArray("bounds");
 			float x = (float) box.getDouble(0) * density;
@@ -60,7 +62,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 
 		/** 操作できない要素にクリックを提供しない。 */
 		boolean actionable() {
-			return !disabled && (role.equals("button") || role.equals("textbox"));
+			return !disabled && (pressable || role.equals("textbox"));
 		}
 
 		/** 読み上げ時に Android が識別できる、標準部品の種類を返す。 */

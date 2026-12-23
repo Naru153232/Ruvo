@@ -4,23 +4,12 @@
 
 import { Connection } from "./connection.js";
 import { showDiagnostic } from "./diagnostics.js";
+import { createEvaluator } from "./evaluate.js";
 import { loadSettings } from "./settings.js";
 import { mount } from "./surface.js";
 
 /** この回数だけ続けてつながらなければ、開発者に知らせる。 */
 const FAILURES_BEFORE_NOTICE = 3;
-
-/**
- * グローバルで評価する。
- *
- * @param {string} name エラーの位置と開発者ツールに出す名前
- * @param {string} code スクリプト
- */
-export function evaluate(name, code) {
-	// 変数に入れて呼ぶと、この関数のスコープではなくグローバルで評価される。
-	const globalEval = eval;
-	globalEval(`${code}\n//# sourceURL=${name}`);
-}
 
 /** ページを開始する。 */
 async function start() {
@@ -29,6 +18,7 @@ async function start() {
 		showDiagnostic("接続先がありません。`velix dev web` が開いた URL から開いてください。");
 		return;
 	}
+	const evaluate = createEvaluator();
 	/** @type {import("./wasm-host.js").WasmHost | null} */
 	let host = null;
 	/** @type {number | null} */

@@ -11,8 +11,9 @@ use objc2_foundation::{NSArray, NSString};
 use objc2_ui_kit::{
 	NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, UIAccessibilityElement,
 	UIAccessibilityLayoutChangedNotification, UIAccessibilityPostNotification,
-	UIAccessibilityTraitButton, UIAccessibilityTraitImage, UIAccessibilityTraitNotEnabled,
-	UIAccessibilityTraitStaticText, UIView,
+	UIAccessibilityTraitButton, UIAccessibilityTraitHeader, UIAccessibilityTraitImage,
+	UIAccessibilityTraitLink, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitStaticText,
+	UIView,
 };
 use velix_platform::{Lifecycle, NodeId, Role, SemanticsNode};
 
@@ -114,8 +115,16 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 	// SAFETY: すべて UIKit が定義する不変の定数で、メインスレッドから読み込む。
 	let traits = unsafe {
 		let role = match node.role {
-			Role::Button | Role::TextInput => UIAccessibilityTraitButton,
-			Role::Text => UIAccessibilityTraitStaticText,
+			Role::Button
+			| Role::TextInput
+			| Role::Checkbox
+			| Role::Radio
+			| Role::Switch
+			| Role::Tab => UIAccessibilityTraitButton,
+			Role::Link => UIAccessibilityTraitLink,
+			Role::Heading => UIAccessibilityTraitHeader,
+			// 増減の操作を受け取るまでは、調整できる部品として公開しない。
+			Role::Text | Role::Slider | Role::ProgressBar => UIAccessibilityTraitStaticText,
 			Role::Image => UIAccessibilityTraitImage,
 		};
 		if node.disabled {
