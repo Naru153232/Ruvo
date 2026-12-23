@@ -12,8 +12,8 @@ use oxc::semantic::SemanticBuilder;
 use oxc::span::SourceType;
 use oxc::transformer::{TransformOptions, Transformer};
 
-use crate::resolve::{is_css, resolve};
-use crate::{Diagnostic, diagnostics};
+use crate::resolve::{self, is_css, resolve};
+use crate::{Diagnostic, diagnostics, keys};
 
 pub(crate) struct Import {
     pub specifier: String,
@@ -28,6 +28,28 @@ pub(crate) struct Script {
 }
 
 pub(crate) fn compile(root: &Path, id: &str, source: &str) -> Result<Script, Vec<Diagnostic>> {
+    compile_as(root, id, source, false)
+}
+
+/// `entry` marks the module whose default export is the app.
+pub(crate) fn compile_as(
+    root: &Path,
+    id: &str,
+    original: &str,
+    entry: bool,
+) -> Result<Script, Vec<Diagnostic>> {
+    let allocator = Allocator::default();
+    let source_type = SourceType::from_path(id)
+        .map_err(|e| vec![diagnostics::whole_file(id, e.to_string())])?
+        .with_module(true);
+    // The SDK itself is not marked up.
+    let marked = if resolve::SDK_IDS.contains(&id) || root.as_os_str().is_empty() {
+        original.to_string()
+    } else {
+        keys::mark(id, original, source_type, entry)
+    };
+    let source = marked.as_str();
+
     let fail = |errors: &[OxcDiagnostic]| -> Vec<Diagnostic> {
         errors
             .iter()
@@ -40,10 +62,6 @@ pub(crate) fn compile(root: &Path, id: &str, source: &str) -> Result<Script, Vec
             .collect()
     };
 
-    let allocator = Allocator::default();
-    let source_type = SourceType::from_path(id)
-        .map_err(|e| vec![diagnostics::whole_file(id, e.to_string())])?
-        .with_module(true);
     let parsed = Parser::new(&allocator, source, source_type).parse();
     if !parsed.diagnostics.is_empty() {
         return Err(fail(&parsed.diagnostics));

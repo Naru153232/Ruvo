@@ -342,3 +342,56 @@ fn typescript_runtime_features_compile() {
         "{main}"
     );
 }
+
+#[test]
+fn state_declarations_and_components_get_stable_keys() {
+    let dir = project(&[(
+        "src/App.tsx",
+        "import { state, useState as use, View } from \"velix\";\nconst count = state(0);\nexport const Row = () => {\n  const [n] = use<number>(1,);\n  const s = state();\n  return <View>{n}{s.value}</View>;\n};\nfunction useOwn() { const inner = state(0); return inner; }\nexport default function App() { return <Row key={count.value} />; }\n",
+    )]);
+    let u = Compiler::new(dir.path(), "src/App.tsx")
+        .build_all()
+        .unwrap();
+    let app = code(&u, "src/App.tsx");
+    assert!(app.contains("state(0, \"src/App.tsx#count\")"), "{app}");
+    assert!(app.contains("use(1, \"n\")"), "{app}");
+    assert!(
+        app.contains("state(void 0, \"s\")") || app.contains("state(undefined, \"s\")"),
+        "{app}"
+    );
+    assert!(app.contains("const inner = state(0);"), "{app}");
+    assert!(app.contains("Row.$$velix = \"src/App.tsx#Row\""), "{app}");
+    assert!(app.contains("App.$$velix = \"src/App.tsx#App\""), "{app}");
+    assert!(!app.contains("useOwn.$$velix"), "{app}");
+}
+
+#[test]
+fn the_default_export_of_the_entry_is_mounted() {
+    for source in [
+        "export default function App() { return null; }\n",
+        "export default function () { return null; }\n",
+        "export default () => null;\n",
+        "const App = () => null;\nexport default App;\n",
+        "function App() { return null; }\nexport { App as default };\n",
+    ] {
+        let dir = project(&[("src/App.tsx", source)]);
+        let u = Compiler::new(dir.path(), "src/App.tsx")
+            .build_all()
+            .unwrap();
+        let app = code(&u, "src/App.tsx");
+        assert!(
+            app.contains("__velixStart(") && app.contains("\"src/App.tsx\")"),
+            "{source}: {app}"
+        );
+        assert!(app.contains("export"), "{app}");
+    }
+    let dir = app();
+    let u = Compiler::new(dir.path(), "src/main.tsx")
+        .build_all()
+        .unwrap();
+    assert!(
+        u.modules
+            .iter()
+            .all(|m| m.id == "velix" || !m.code.contains("__velixStart"))
+    );
+}

@@ -2,10 +2,17 @@
 // `velix/jsx-runtime` at run time, and must not depend on a particular JS
 // engine, the DOM or Node: it runs in JavaScriptCore, browsers and embedded
 // engines alike.
-import { Fragment } from "velix/jsx-runtime";
-import type { Child, VNode } from "velix/jsx-runtime";
+import { Fragment, jsx } from "velix/jsx-runtime";
+import type { Child, Component, ElementProps, VNode } from "velix/jsx-runtime";
 
 export { Fragment } from "velix/jsx-runtime";
+
+/** Elements the engine draws, usable as components. */
+export const View = "view" as unknown as Component<ElementProps["view"]>;
+export const Text = "text" as unknown as Component<ElementProps["text"]>;
+export const Button = "button" as unknown as Component<ElementProps["button"]>;
+export const Input = "input" as unknown as Component<ElementProps["input"]>;
+export const Image = "image" as unknown as Component<ElementProps["image"]>;
 export type {
   Child, ClickEvent, Component, FocusEvent, InputEvent, Key, KeyEvent, PointerEvent, ScrollEvent, Style, VNode,
 } from "velix/jsx-runtime";
@@ -35,15 +42,24 @@ export type Viewport = {
 export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning";
 
 type Cleanup = void | (() => void);
-type StateCell = { value: unknown; set: (next: unknown) => void };
-type EffectCell = { ran: boolean; deps: unknown[] | undefined; cleanup: Cleanup };
-type Hook = StateCell | EffectCell;
+
+/** A value that redraws the app when it is assigned. */
+export type State<T> = { value: T };
+
+type StateCell = State<unknown> & {
+  kind: "state";
+  /** Kind of the initial value; a reload that changes it starts over. */
+  initial: string;
+  set: (next: unknown) => void;
+};
+type EffectCell = { kind: "effect"; ran: boolean; deps: unknown[] | undefined; cleanup: Cleanup };
+type Hooks = Map<string, StateCell | EffectCell>;
 
 type Instance =
   | { kind: "empty" }
   | { kind: "text"; id: number; text: string }
   | { kind: "host"; id: number; type: string; key: unknown; props: Record<string, any>; children: Instance[] }
-  | { kind: "group"; type: unknown; key: unknown; hooks: Hook[]; children: Instance[] };
+  | { kind: "group"; type: unknown; key: unknown; hooks: Hooks; children: Instance[] };
 
 type Runtime = {
   nextId: number;
@@ -53,6 +69,8 @@ type Runtime = {
   busy: boolean;
   listeners: Map<string, Set<(payload: any) => void>>;
   viewport: Viewport;
+  /** State declared outside components, by the key the compiler gave it. */
+  states: Map<string, StateCell>;
   engine: Engine | null;
 };
 
@@ -69,6 +87,7 @@ const runtime: Runtime = ((globalThis as any).__velixRuntime ??= {
   listeners: new Map(),
   viewport: { width: 0, height: 0, scale: 1, orientation: "portrait", safeArea: NO_INSETS, keyboardHeight: 0 },
   engine: null,
+  states: new Map(),
 });
 
 function connect(): Engine {
@@ -91,44 +110,83 @@ function updateViewport(change: Partial<Viewport> | undefined): void {
 // Subscribe as early as possible so that no viewport event is missed.
 if ((globalThis as any).__velix) connect();
 
-// ---- hooks ----------------------------------------------------------------
+// ---- state and hooks -------------------------------------------------------
+//
+// The `key` arguments are added by the compiler from the name of the variable,
+// so that state survives when a file is edited and its module runs again.
 
-/** State of the component being rendered. */
-let current: { hooks: Hook[]; index: number; effects: Array<() => void>; mounted: boolean } | null = null;
+/** The component being rendered. */
+let current: {
+  previous: Hooks;
+  next: Hooks;
+  index: number;
+  reloaded: boolean;
+  effects: Array<() => void>;
+} | null = null;
 
-function nextHook<T extends Hook>(create: () => T): T {
-  if (!current) throw new Error("velix: hooks can only be called while a component renders");
-  const { hooks, index, mounted } = current;
-  current.index++;
-  if (index === hooks.length) {
-    if (mounted) throw new Error("velix: hooks must be called in the same order on every render");
-    hooks.push(create());
-  }
-  return hooks[index] as T;
+const typeName = (value: unknown) => (value === null ? "null" : typeof value);
+
+function createState(initial: unknown): StateCell {
+  let value = typeof initial === "function" ? (initial as () => unknown)() : initial;
+  const cell: StateCell = {
+    kind: "state",
+    initial: typeName(initial),
+    get value() {
+      return value;
+    },
+    set value(next) {
+      if (Object.is(next, value)) return;
+      value = next;
+      schedule();
+    },
+    set: (next) => {
+      cell.value = typeof next === "function" ? (next as (previous: unknown) => unknown)(value) : next;
+    },
+  };
+  return cell;
 }
 
-export function useState<T>(initial: T | (() => T)): [T, (next: T | ((previous: T) => T)) => void] {
-  const cell = nextHook<StateCell>(() => {
-    const created: StateCell = {
-      value: typeof initial === "function" ? (initial as () => T)() : initial,
-      set: (next) => {
-        const value = typeof next === "function" ? (next as (p: unknown) => unknown)(created.value) : next;
-        if (Object.is(value, created.value)) return;
-        created.value = value;
-        schedule();
-      },
-    };
-    return created;
-  });
+/** The state cell of the component being rendered, kept between renders. */
+function componentState(initial: unknown, key: string | undefined): StateCell {
+  const { previous, next, reloaded } = current!;
+  const name = key ?? `#${current!.index++}`;
+  const found = previous.get(name);
+  const kept = found?.kind === "state" && (!reloaded || found.initial === typeName(initial));
+  const cell = kept ? (found as StateCell) : createState(initial);
+  next.set(name, cell);
+  return cell;
+}
+
+/**
+ * State that can be declared in a component or at the top of a file. Read and
+ * assign `.value`; changing the inside of an object does not redraw.
+ */
+export function state<T>(initial: T, key?: string): State<T> {
+  if (current) return componentState(initial, key) as State<T>;
+  const found = key === undefined ? undefined : runtime.states.get(key);
+  if (found && found.initial === typeName(initial)) return found as State<T>;
+  const cell = createState(initial);
+  if (key !== undefined) runtime.states.set(key, cell);
+  return cell as State<T>;
+}
+
+export function useState<T>(initial: T | (() => T), key?: string): [T, (next: T | ((previous: T) => T)) => void] {
+  if (!current) throw new Error("velix: hooks can only be called while a component renders");
+  const cell = componentState(initial, key);
   return [cell.value as T, cell.set as (next: T | ((previous: T) => T)) => void];
 }
 
 export function useEffect(effect: () => Cleanup, deps?: unknown[]): void {
-  const cell = nextHook<EffectCell>(() => ({ ran: false, deps: undefined, cleanup: undefined }));
+  if (!current) throw new Error("velix: hooks can only be called while a component renders");
+  const name = `#${current.index++}`;
+  const found = current.reloaded ? undefined : current.previous.get(name);
+  const cell: EffectCell =
+    found?.kind === "effect" ? found : { kind: "effect", ran: false, deps: undefined, cleanup: undefined };
+  current.next.set(name, cell);
   const unchanged =
     cell.ran && deps && cell.deps && deps.length === cell.deps.length && deps.every((d, i) => Object.is(d, cell.deps![i]));
   if (unchanged) return;
-  current!.effects.push(() => {
+  current.effects.push(() => {
     cell.cleanup?.();
     cell.ran = true;
     cell.deps = deps;
@@ -162,20 +220,32 @@ export function useViewport(): Viewport {
 
 // ---- rendering ------------------------------------------------------------
 
-/** Puts `element` on screen, replacing whatever was there. */
+/**
+ * Puts `element` on screen. What is already there is reused where the types
+ * match, which is how state survives a reload.
+ */
 export function render(element: Child): void {
   connect();
   const previous = { element: runtime.element, tree: runtime.tree };
   runtime.element = element;
   try {
-    batch(() => flush(true));
+    batch(flush);
   } catch (error) {
     if (runtime.tree === previous.tree) runtime.element = previous.element;
     throw error;
   }
 }
 
+/** Shows the default export of the entry module. Added by the compiler. */
+export function __velixStart(app: unknown, entry: string): void {
+  if (typeof app !== "function") return;
+  (app as { $$velix?: string }).$$velix ??= `${entry}#default`;
+  render(jsx(app as Component, {}));
+}
+
 function schedule(): void {
+  // Nothing is on screen yet while the modules are first being evaluated.
+  if (!runtime.tree) return;
   runtime.dirty = true;
   if (!runtime.busy) batch(() => {});
 }
@@ -194,7 +264,7 @@ function batch(work: () => void): void {
             runtime.dirty = false;
             throw new Error("velix: too many re-renders; is state set during every render?");
           }
-          flush(false);
+          flush();
         }
       } finally {
         runtime.busy = false;
@@ -209,11 +279,11 @@ type Pass = { ops: unknown[][]; effects: Array<() => void>; cleanups: Array<() =
  * Renders the whole tree and commits the difference. Nothing is changed if a
  * component throws.
  */
-function flush(remount: boolean): void {
+function flush(): void {
   runtime.dirty = false;
   const pass: Pass = { ops: [], effects: [], cleanups: [] };
   const old = runtime.tree;
-  const tree = reconcile(pass, remount ? null : old, runtime.element);
+  const tree = reconcile(pass, old, runtime.element);
   const roots = hostIds(tree);
   if (roots.length !== 1) throw new Error("velix: render() needs a single element at the root");
   if (!old || hostIds(old)[0] !== roots[0]) {
@@ -222,7 +292,7 @@ function flush(remount: boolean): void {
     // A component that swapped its own root has already removed the old one.
     if (stale && !pass.ops.some((op) => op[0] === "remove" && op[1] === stale)) pass.ops.push(["remove", stale]);
   }
-  if (old && (remount || !sameKind(old, toVNode(runtime.element)))) collectCleanups(pass, old);
+  if (old && !sameKind(old, toVNode(runtime.element))) collectCleanups(pass, old);
   runtime.tree = tree;
   if (pass.ops.length) connect().commit(pass.ops);
   pass.cleanups.forEach((run) => run());
@@ -237,10 +307,13 @@ function toVNode(child: Child): VNode | string | null {
   return child;
 }
 
+/** A component keeps its identity when its module is evaluated again. */
+const identity = (type: unknown) => (typeof type === "function" && (type as { $$velix?: string }).$$velix) || type;
+
 function sameKind(previous: Instance, node: VNode | string | null): boolean {
   if (node === null) return previous.kind === "empty";
   if (typeof node === "string") return previous.kind === "text";
-  return (previous.kind === "host" || previous.kind === "group") && previous.type === node.type && previous.key === node.key;
+  return (previous.kind === "host" || previous.kind === "group") && identity(previous.type) === identity(node.type) && previous.key === node.key;
 }
 
 function reconcile(pass: Pass, previous: Instance | null, child: Child): Instance {
@@ -261,17 +334,23 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 
   if (typeof node.type !== "string") {
     const before = old?.kind === "group" ? old : null;
-    const hooks = before ? before.hooks : [];
+    let hooks: Hooks = new Map();
     let rendered: Child[];
     if (node.type === Fragment) {
       rendered = toList(node.props.children);
     } else {
+      // A new function with the same identity means its file was edited.
+      const reloaded = before !== null && before.type !== node.type;
       const outer = current;
-      current = { hooks, index: 0, effects: pass.effects, mounted: before !== null };
+      current = { previous: before?.hooks ?? new Map(), next: hooks, index: 0, reloaded, effects: pass.effects };
       try {
         rendered = [(node.type as (props: any) => Child)(node.props)];
       } finally {
         current = outer;
+      }
+      // Effects the component no longer has, or had before the edit.
+      for (const [name, hook] of before?.hooks ?? []) {
+        if (hook.kind === "effect" && hook.cleanup && hooks.get(name) !== hook) pass.cleanups.push(hook.cleanup);
       }
     }
     const children = reconcileList(pass, before?.children ?? [], rendered);
@@ -344,8 +423,8 @@ function collectCleanups(pass: Pass, instance: Instance): void {
   if (instance.kind === "empty" || instance.kind === "text") return;
   instance.children.forEach((child) => collectCleanups(pass, child));
   if (instance.kind !== "group") return;
-  for (const hook of instance.hooks) {
-    if ("cleanup" in hook && hook.cleanup) pass.cleanups.push(hook.cleanup);
+  for (const hook of instance.hooks.values()) {
+    if (hook.kind === "effect" && hook.cleanup) pass.cleanups.push(hook.cleanup);
   }
 }
 
@@ -368,13 +447,21 @@ function propValue(name: string, value: unknown): PropValue {
   return String(value);
 }
 
-const isProp = (name: string) => name !== "children" && name !== "key" && !/^on[A-Z]/.test(name);
+const isProp = (name: string) =>
+  name !== "children" && name !== "key" && name !== "className" && !/^on[A-Z]/.test(name);
+
+/** `className` is another spelling of `class`. */
+function withClass(props: Record<string, any>): Record<string, any> {
+  return "className" in props ? { ...props, class: props.className ?? props.class } : props;
+}
 
 function diffProps(pass: Pass, id: number, previous: Record<string, any>, next: Record<string, any>): void {
-  for (const name of new Set([...Object.keys(previous), ...Object.keys(next)])) {
+  const before = withClass(previous);
+  const after = withClass(next);
+  for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (!isProp(name)) continue;
-    const value = propValue(name, next[name]);
-    if (value !== propValue(name, previous[name])) pass.ops.push(["prop", id, name, value]);
+    const value = propValue(name, after[name]);
+    if (value !== propValue(name, before[name])) pass.ops.push(["prop", id, name, value]);
   }
 }
 
@@ -407,9 +494,11 @@ function dispatch(id: number, type: string, payload: any): void {
     if (type === "input" && path[0]?.id === id && "value" in path[0].props) path[0].props.value = payload?.value;
     let stopped = false;
     const event = { ...payload, type, stopPropagation: () => void (stopped = true) };
-    const wanted = `on${type}`;
+    // `onPress` is the cross-platform name for a click or tap.
+    const wanted = type === "click" ? ["onpress", "onclick"] : [`on${type}`];
     for (const element of path) {
-      const name = Object.keys(element.props).find((key) => key.toLowerCase() === wanted);
+      const names = Object.keys(element.props);
+      const name = wanted.map((w) => names.find((key) => key.toLowerCase() === w)).find(Boolean);
       if (name) element.props[name]?.(event);
       if (stopped) break;
     }

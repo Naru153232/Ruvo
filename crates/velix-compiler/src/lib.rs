@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod diagnostics;
+mod keys;
 mod resolve;
 mod script;
 mod sdk;
@@ -176,9 +177,10 @@ impl Compiler {
             self.scripts.remove(id);
         }
         if !self.scripts.contains_key(id) {
+            let entry = id == self.entry;
             let compiled = read(&self.root, id)
                 .map_err(|e| vec![e])
-                .and_then(|source| script::compile(&self.root, id, &source));
+                .and_then(|source| script::compile_as(&self.root, id, &source, entry));
             match compiled {
                 Ok(script) => {
                     self.scripts.insert(id.to_string(), script);
