@@ -53,7 +53,7 @@ impl RootController {
 		if self.ivars().host.borrow().is_none() {
 			self.start(viewport);
 		} else {
-			self.drive(|host| host.engine.handle(Event::Viewport(viewport)));
+			self.send(Event::Viewport(viewport));
 		}
 	}
 

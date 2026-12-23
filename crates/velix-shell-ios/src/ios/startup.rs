@@ -41,7 +41,7 @@ impl RootController {
 				*self.ivars().host.borrow_mut() = Some(host);
 				*self.ivars().link.borrow_mut() = link;
 				let state = self.ivars().lifecycle.get();
-				self.drive(|host| host.engine.handle(Event::Lifecycle(state)));
+				self.send(Event::Lifecycle(state));
 			}
 			Err(error) => {
 				self.show_status(Some(&format!("Engineを起動できません: {}", error.message)));

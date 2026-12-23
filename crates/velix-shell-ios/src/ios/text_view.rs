@@ -24,6 +24,7 @@ use objc2_ui_kit::{
 	UITextInputTokenizer, UITextInputTraits, UITextLayoutDirection, UITextPosition, UITextRange,
 	UITextSelectionRect, UITextStorageDirection, UIView,
 };
+use velix_engine::EditCommand;
 use velix_platform::{TextInput, TextInputKind};
 
 use super::controller::RootController;
@@ -55,6 +56,30 @@ define_class!(
 		#[unsafe(method(canBecomeFirstResponder))]
 		fn can_become_first_responder(&self) -> bool {
 			self.ivars().input.get().is_some()
+		}
+
+		/// 選択範囲を切り取る。物理キーボードの Command + X からも呼ばれる。
+		#[unsafe(method(cut:))]
+		fn cut(&self, _sender: Option<&AnyObject>) {
+			self.command(EditCommand::Cut);
+		}
+
+		/// 選択範囲を写す。
+		#[unsafe(method(copy:))]
+		fn copy(&self, _sender: Option<&AnyObject>) {
+			self.command(EditCommand::Copy);
+		}
+
+		/// クリップボードの文字を入れる。
+		#[unsafe(method(paste:))]
+		fn paste(&self, _sender: Option<&AnyObject>) {
+			self.command(EditCommand::Paste);
+		}
+
+		/// すべて選ぶ。
+		#[unsafe(method(selectAll:))]
+		fn select_all(&self, _sender: Option<&AnyObject>) {
+			self.command(EditCommand::SelectAll);
 		}
 	}
 

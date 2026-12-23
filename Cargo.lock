@@ -595,6 +595,8 @@ dependencies = [
  "objc2-quartz-core",
  "objc2-ui-kit",
  "tungstenite",
+ "velix-engine",
+ "velix-js-jsc",
  "velix-platform",
  "velix-protocol",
 ]
