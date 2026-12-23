@@ -11,6 +11,8 @@ velix-platform.workspace = true
 vello_cpu = "0.5"
 # vello_cpuが公開していない、合成太字と可変フォントの型に使う。
 glifo = "0.6"
+# 描き直す範囲を決めるときに、字形が収まる大きさをフォントから読む。
+skrifa = "0.50"
 
 [dev-dependencies]
 velix-text-parley.workspace = true

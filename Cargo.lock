@@ -3089,6 +3089,7 @@ version = "0.1.0"
 dependencies = [
  "glifo",
  "png",
+ "skrifa",
  "velix-compiler",
  "velix-engine",
  "velix-js-quickjs",
