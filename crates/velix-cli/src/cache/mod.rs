@@ -163,8 +163,10 @@ pub fn setup(
 	cargo_build(source, &build, &target_dir)?;
 	let built = driver.collect(source, &target_dir.join(&build.target).join(PROFILE))?;
 
-	// cargo が Cargo.lock を更新した場合に備えて、ビルド後の内容で key を作り直す。
-	let key = engine_key(source, toolchain, &build)?;
+	// ビルド中のソース変更を、新しいソースから作った成果物として登録しない。
+	if engine_key(source, toolchain, &build)? != key {
+		bail!("ビルド中に Velix のソースが変わりました。もう一度実行してください");
+	}
 	Ok(Setup::Built(store(home, &build, &key, &built, toolchain)?))
 }
 
@@ -173,7 +175,7 @@ fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
 	let target_dir = target_dir
 		.to_str()
 		.context("VELIX_HOME が UTF-8 ではありません")?;
-	let mut args = vec!["build", "--release", "--package", build.package];
+	let mut args = vec!["build", "--release", "--locked", "--package", build.package];
 	args.extend(["--target", &build.target, "--target-dir", target_dir]);
 	cargo(source, &args, &build.env)
 }

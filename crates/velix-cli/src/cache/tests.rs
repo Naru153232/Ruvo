@@ -52,12 +52,22 @@ fn key_changes_only_with_engine_inputs() {
 	write(dir.path(), "crates/velix-cli/src/main.rs", "changed");
 	write(dir.path(), "crates/velix-engine/target/junk", "x");
 	write(dir.path(), "README.md", "x");
+	write(dir.path(), "crates/velix-engine/tests/css.rs", "changed");
+	write(dir.path(), "crates/velix-shell-web/web/main.js", "changed");
+	write(dir.path(), "crates/velix-shell-ios/src/main.rs", "changed");
+	write(
+		dir.path(),
+		"crates/velix-shell-headless/README.md",
+		"changed",
+	);
+	write(dir.path(), "examples/counter/src/App.tsx", "changed");
 	assert_eq!(key(), first);
 
 	for path in [
 		"Cargo.lock",
 		"crates/velix-protocol/src/lib.rs",
 		"crates/velix-render/src/lib.rs",
+		"crates/velix-shell-headless/src/main.rs",
 	] {
 		let before = key();
 		write(dir.path(), path, "changed");

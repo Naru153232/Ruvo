@@ -12,7 +12,7 @@ use super::{Build, PROFILE};
 
 const ENGINE_CRATE: &str = "velix-engine";
 /// エンジンに含まれないクレート。ここを変えてもエンジンは作り直さない。
-/// それ以外の `crates/*` は、あとから増えてもハッシュに含める。
+/// ホストは対象のみを選び、共通クレートは新しく増えたものもハッシュに含める。
 const NON_ENGINE_CRATES: [&str; 2] = ["velix-cli", "velix-compiler"];
 
 #[derive(Debug, Clone)]
@@ -70,7 +70,10 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	for entry in fs::read_dir(source.join("crates"))? {
 		let entry = entry?;
 		let name = entry.file_name().to_string_lossy().into_owned();
-		if entry.file_type()?.is_dir() && !NON_ENGINE_CRATES.contains(&name.as_str()) {
+		if entry.file_type()?.is_dir()
+			&& !NON_ENGINE_CRATES.contains(&name.as_str())
+			&& (!name.starts_with("velix-shell-") || name == build.package)
+		{
 			collect(&entry.path(), &format!("crates/{name}"), &mut files)?;
 		}
 	}
@@ -85,6 +88,21 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	feed(build.target.as_bytes());
 	feed(build.package.as_bytes());
 	feed(PROFILE.as_bytes());
+	// 同じ Rust バージョンでも追加のコンパイルフラグで異なる実行ファイルになる。
+	let target = build.target.to_ascii_uppercase().replace('-', "_");
+	for name in [
+		"RUSTFLAGS",
+		"CARGO_ENCODED_RUSTFLAGS",
+		"MACOSX_DEPLOYMENT_TARGET",
+		"IPHONEOS_DEPLOYMENT_TARGET",
+		"SDKROOT",
+		&format!("CARGO_TARGET_{target}_RUSTFLAGS"),
+	] {
+		if let Some(value) = std::env::var_os(name) {
+			feed(name.as_bytes());
+			feed(value.as_encoded_bytes());
+		}
+	}
 	for (name, value) in &build.env {
 		feed(name.as_bytes());
 		feed(value.as_bytes());
@@ -106,11 +124,23 @@ fn collect(dir: &Path, prefix: &str, files: &mut BTreeMap<String, PathBuf>) -> R
 	for entry in fs::read_dir(dir)? {
 		let entry = entry?;
 		let name = entry.file_name().to_string_lossy().into_owned();
-		if name == "target" || name.starts_with('.') || name.ends_with('~') {
+		let kind = entry.file_type()?;
+		let crate_root = prefix.matches('/').count() == 1;
+		if name == "target"
+			|| name.starts_with('.')
+			|| name.ends_with('~')
+			|| (crate_root
+				&& matches!(
+					name.as_str(),
+					"tests" | "examples" | "benches" | "README.md" | "Cargo.lock"
+				)) {
 			continue;
 		}
 		let rel = format!("{prefix}/{name}");
-		if entry.file_type()?.is_dir() {
+		if kind.is_symlink() {
+			bail!("ビルド元のリンクはキャッシュできません: {rel}");
+		}
+		if kind.is_dir() {
 			collect(&entry.path(), &rel, files)?;
 		} else {
 			files.insert(rel, entry.path());
