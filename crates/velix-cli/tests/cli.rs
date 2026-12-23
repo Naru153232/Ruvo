@@ -190,6 +190,48 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 	assert!(!marker.exists(), "dev が cargo を呼びました");
 }
 
+/// 監視を止めた場合も初回は描画に必要な全件を送り、保存しても再送しない。
+#[test]
+fn hot_reload_disabled_keeps_the_initial_revision() {
+	let dir = tempfile::tempdir().unwrap();
+	let source = dir.path().join("source");
+	let home = dir.path().join("home");
+	let app = dir.path().join("app");
+	let log = dir.path().join("log");
+	fake_source(&source);
+	write(
+		&app,
+		"velix.config.ts",
+		"export default { development: { hotReload: false } };",
+	);
+	write(
+		&app,
+		"src/App.tsx",
+		"export default () => <text>保存前</text>;",
+	);
+	let mut dev = Kill(
+		velix(&source, &home)
+			.args(["dev", "headless", "--root"])
+			.arg(&app)
+			.env("VELIX_FAKE_SHELL", fake_shell())
+			.env("VELIX_FAKE_LOG", &log)
+			.spawn()
+			.unwrap(),
+	);
+	let first = wait_line(&log, |line| line.starts_with("second "));
+	assert!(first.contains("\"rev\":1") && first.contains("src/App.tsx"));
+	write(
+		&app,
+		"src/App.tsx",
+		"export default () => <text>保存後</text>;",
+	);
+	// 通常の集約上限を越えても接続が生きており、更新番号が進まないことを確かめる。
+	std::thread::sleep(Duration::from_millis(650));
+	assert!(dev.0.try_wait().unwrap().is_none());
+	let messages = fs::read_to_string(&log).unwrap();
+	assert!(!messages.contains("\"rev\":2"), "{messages}");
+}
+
 /// 未対応のプラットフォームはそう表示する。
 #[test]
 fn unsupported_platforms_say_so() {
