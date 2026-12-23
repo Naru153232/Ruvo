@@ -210,3 +210,43 @@ fn viewport_changes_are_applied() {
 	assert_eq!(app.texts(), ["150 portrait"]);
 	assert_eq!(app.engine.frame().scale, 2.0);
 }
+
+/// 一度だけのアニメーションが終わると、最後の見た目のまま描画の依頼が止まることを確認する。
+#[test]
+fn finished_animations_stop_drawing() {
+	for (fill, last) in [("", None), ("forwards", Some(0.5))] {
+		let css = format!(
+			"@keyframes fade {{ from {{ opacity: 0.1 }} to {{ opacity: 0.5 }} }}
+			view {{ background: red; animation: fade 100ms linear {fill} }}"
+		);
+		let mut app = App::with_ops("['create',1,'view'],['root',1]", &css);
+		app.advance(50.0);
+		assert!(app.record.borrow().frame_requested);
+		app.advance(100.0);
+		app.record.borrow_mut().frame_requested = false;
+		app.advance(16.0);
+		assert!(!app.record.borrow().frame_requested);
+		let commands = &app.engine.frame().commands;
+		let opacity = commands.iter().find_map(|command| match command {
+			Command::PushOpacity(opacity) => Some(*opacity),
+			_ => None,
+		});
+		assert_eq!(opacity, last);
+	}
+}
+
+/// 子と親に同時に印が付いても、子が親の新しい値を継承することを確認する。
+#[test]
+fn children_inherit_when_both_change() {
+	let ops = "['create',1,'view'],['create',2,'view'],['create',3,'text'],['text',4,'a'],
+		['insert',3,4,null],['insert',2,3,null],['insert',1,2,null],['root',1]";
+	let css = ".big{font-size:30px} .x{padding:1px}";
+	let mut app = App::with_ops(ops, css);
+	let code = "globalThis.__velix.commit([['prop',3,'class','x'],['prop',2,'class','big']]);";
+	app.update(vec![module("src/App.tsx", code)], "");
+	let size = app.engine.frame().commands.iter().find_map(|c| match c {
+		Command::Text(run) => Some(run.style.size),
+		_ => None,
+	});
+	assert_eq!(size, Some(30.0));
+}

@@ -43,6 +43,8 @@ pub struct Update {
 	pub entry: String,
 	#[serde(default)]
 	pub modules: Vec<Module>,
+	/// 空でなければ、すべてのスタイルを優先順位の低い順に並べたもの。変わっていないものも含む。
+	/// 空なら、`removed` のもの以外は前のままにする。
 	#[serde(default)]
 	pub styles: Vec<Style>,
 	/// `import` された画像とフォント。

@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::ops::Range;
+
 use common::App;
 use velix_engine::{EditCommand, Motion, TextInputState};
 use velix_platform::{Event, PointerKind, PointerPhase, TextInputKind, WheelEvent};
@@ -87,7 +89,7 @@ fn input(props: &str) -> App {
 }
 
 /// 状態を短く作る。
-fn state(text: &str, selection: std::ops::Range<usize>) -> Option<TextInputState> {
+fn state(text: &str, selection: Range<usize>) -> Option<TextInputState> {
 	Some(TextInputState {
 		text: text.into(),
 		selection,
@@ -170,4 +172,15 @@ fn keyboard_moves_the_focus() {
 	assert!(app.engine.semantics()[2].focused);
 	assert!(app.key("Enter"));
 	assert!(!app.key("a"));
+}
+
+/// 逆向きの範囲を渡すと、終わりがキャレットになることを確認する。
+#[test]
+fn selection_can_be_reversed() {
+	let mut app = input("['prop',2,'value','abcd'],");
+	app.engine.set_selection(Range { start: 3, end: 1 });
+	assert_eq!(app.engine.text_input_state(), state("abcd", 1..3));
+	let to = Motion::Left;
+	app.engine.edit(EditCommand::Move { to, extend: true });
+	assert_eq!(app.engine.text_input_state(), state("abcd", 0..3));
 }
