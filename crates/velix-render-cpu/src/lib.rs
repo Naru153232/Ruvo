@@ -292,6 +292,7 @@ impl CpuRenderer {
 	/// 範囲に触れる命令だけを実行し、出力先に転送する準備を整える。
 	///
 	/// 座標は画面全体を描くときと同じにする。位置をずらすと、丸めの違いで画素が変わる。
+	/// 範囲の左端は、色を順に計算する命令の始まりより右にならない。[`damage::compare`] が決める。
 	fn prepare(&mut self, scene: &Scene, survey: &Survey, area: Area, size: (u16, u16)) {
 		if (self.context.width(), self.context.height()) != size {
 			self.context = RenderContext::new(size.0, size.1);

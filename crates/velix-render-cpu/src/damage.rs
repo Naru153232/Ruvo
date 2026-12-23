@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use velix_platform::{Command, ImageId, RoundedRect, Scene};
+use velix_platform::{Brush, Command, ImageId, RoundedRect, Scene};
 use vello_cpu::kurbo::Affine;
 
 use crate::bounds::{Area, Fonts, cover};
@@ -200,6 +200,30 @@ pub struct Side<'a> {
 	pub marks: &'a [Mark],
 }
 
+impl Side<'_> {
+	/// 左端から順に色を計算する命令の範囲を返す。
+	///
+	/// vello_cpuは、グラデーション、影、画像の読み取り位置を、描き始めた画素から足し続ける。
+	/// 途中から描くと丸めの誤差が変わり、色の値が1ずれることがある。
+	fn sampled(&self) -> Vec<Area> {
+		self.marks
+			.iter()
+			.filter(|mark| {
+				matches!(
+					self.commands[mark.index],
+					Command::Shadow { .. }
+						| Command::Image { .. }
+						| Command::Fill {
+							brush: Brush::Linear { .. },
+							..
+						}
+				)
+			})
+			.map(|mark| mark.area)
+			.collect()
+	}
+}
+
 /// 同じ切り抜きが、同じ順に重なっているかを返す。
 fn same_clip(mut left: Option<&Arc<Clip>>, mut right: Option<&Arc<Clip>>) -> bool {
 	while let (Some(a), Some(b)) = (left, right) {
@@ -265,7 +289,7 @@ pub fn compare(old: Side, new: Side, replaced: &HashSet<ImageId>, size: (u16, u1
 		(i, j) = (i + skip.0, j + skip.1);
 	}
 
-	changes.finish(size)
+	changes.finish(&new.sampled(), size)
 }
 
 /// 次に対応する命令までに飛ばす数を、古い側と新しい側について返す。近くになければ残りをすべて飛ばす。
@@ -324,8 +348,12 @@ impl Changes {
 	}
 
 	/// 描きやすい形に整える。画面の大半が変わったら、全体を1回で描く。
-	fn finish(mut self, size: (u16, u16)) -> Vec<Area> {
+	fn finish(mut self, sampled: &[Area], size: (u16, u16)) -> Vec<Area> {
 		let whole = Area::whole(size);
+
+		for area in &mut self.0 {
+			include_starts(area, sampled);
+		}
 
 		// 幅の広い範囲は、行全体にすると出力先へ直接描ける。
 		for area in &mut self.0 {
@@ -340,6 +368,24 @@ impl Changes {
 			true => vec![whole],
 			false => self.0,
 		}
+	}
+}
+
+/// 左端から色を計算する命令を途中から描かないように、範囲を左へ広げる。
+fn include_starts(area: &mut Area, sampled: &[Area]) {
+	loop {
+		let starts = sampled
+			.iter()
+			.filter(|other| other.touches(area))
+			.map(|other| other.left);
+		let left = starts.min().unwrap_or(area.left);
+
+		if left >= area.left {
+			return;
+		}
+
+		// 広げた部分で、別の命令に新しく触れることがある。
+		area.left = left;
 	}
 }
 
