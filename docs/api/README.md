@@ -45,6 +45,12 @@ export default function App(): JSX.Element {
 | `Checkbox` / `Radio` / `Switch` | `checked` を表示し、押されると `onChange(次の値)` を呼ぶ。子は印の右に置く。[使い方](../use/toggles.md) |
 | `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
 | `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
+| `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
+| `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
+| `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
+| `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
+| `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |
+| `Stack` | 子を同じ場所に重ねる。[使い方](../use/layout.md) |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
 
 `className` または `class`、`style`、`key`、`aria-label`、`aria-hidden` は共通です。`style` には CSS の文字列かプロパティのオブジェクトを指定できます。`center`、`gap`、`padding`、`size`、`weight` は[簡略化した指定](../runtime-sdk.md#簡略化した指定)です。

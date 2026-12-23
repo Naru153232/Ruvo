@@ -15,17 +15,21 @@ impl HostView {
 	/// 今の画面の状態を返す。ウィンドウに入っていないか、大きさがなければ `None`。
 	pub fn read_viewport(&self) -> Option<Viewport> {
 		let (size, window) = (self.bounds().size, self.window()?);
+
 		if size.width < 1.0 || size.height < 1.0 {
 			return None;
 		}
+
 		let mut viewport = Viewport::new(
 			size.width as f32,
 			size.height as f32,
 			window.backingScaleFactor() as f32,
 		);
+
 		if self.is_dark() {
 			viewport.color_scheme = ColorScheme::Dark;
 		}
+
 		viewport.reduced_motion =
 			NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
 		Some(viewport)
@@ -36,6 +40,7 @@ impl HostView {
 		// SAFETY: どちらも AppKit が用意する定数で、変更されない。
 		let (light, dark) = unsafe { (NSAppearanceNameAqua, NSAppearanceNameDarkAqua) };
 		let names = NSArray::from_slice(&[light, dark]);
+
 		self.effectiveAppearance()
 			.bestMatchFromAppearancesWithNames(&names)
 			.is_some_and(|name| *name == *dark)

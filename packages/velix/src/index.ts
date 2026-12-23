@@ -2,9 +2,19 @@
 export * from "velix/core";
 export { animate, spring } from "velix/animation";
 export type { AnimationHandle, AnimationOptions, Easing, SpringOptions } from "velix/animation";
-export { Column, Container, Divider, Row, SafeAreaView, ScrollView, Spacer } from "velix/layout";
+export { Column, Container, Divider, Row, SafeAreaView, ScrollView, Spacer, Stack } from "velix/layout";
 export type { Edge, SafeAreaViewProps } from "velix/layout";
-export { Checkbox, Progress, Radio, Spinner, Switch } from "velix/controls";
-export type { ProgressProps, ToggleProps } from "velix/controls";
+export { Checkbox, Icon, Progress, Radio, Slider, Spinner, Switch } from "velix/controls";
+export type { IconProps, ProgressProps, SliderProps, ToggleProps } from "velix/controls";
+export { Dialog, Drawer, Modal, Sheet } from "velix/overlay";
+export type { DrawerProps, ModalProps } from "velix/overlay";
+export { DatePicker, Select, Tabs, TimePicker } from "velix/picker";
+export type {
+	DatePickerProps,
+	Option,
+	SelectProps,
+	TabsProps,
+	TimePickerProps,
+} from "velix/picker";
 export { createForm } from "velix/form";
 export type { Form, FormErrors, FormOptions } from "velix/form";

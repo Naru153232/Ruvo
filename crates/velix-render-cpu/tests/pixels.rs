@@ -7,6 +7,7 @@ use velix_text_parley::ParleyText;
 /// 10x10の白い画面に命令を描き、画素を読む関数を返す。
 fn draw(scale: f32, commands: Vec<Command>) -> impl Fn(u32, u32) -> [u8; 4] {
 	let mut renderer = CpuRenderer::new();
+
 	assert!(renderer.set_image(7, 2, 1, &[255, 0, 0, 255, 0, 0, 255, 255]));
 	let scene = Scene {
 		size: Size {
@@ -19,8 +20,10 @@ fn draw(scale: f32, commands: Vec<Command>) -> impl Fn(u32, u32) -> [u8; 4] {
 	};
 	let frame = renderer.draw(&scene);
 	let (pixels, width) = (frame.pixels.to_vec(), frame.width);
+
 	move |x, y| {
 		let at = ((y * width + x) * 4) as usize;
+
 		pixels[at..at + 4].try_into().unwrap()
 	}
 }
@@ -41,6 +44,7 @@ fn trim_then_draw_a_single_pixel() {
 		background: Color::WHITE,
 		commands: Vec::new(),
 	};
+
 	assert_eq!(renderer.draw(&scene).pixels.len(), 32 * 24 * 4);
 	renderer.trim();
 	scene.size = Size {
@@ -49,6 +53,7 @@ fn trim_then_draw_a_single_pixel() {
 	};
 	scene.background = Color::BLACK;
 	let frame = renderer.draw(&scene);
+
 	assert_eq!((frame.width, frame.height), (1, 1));
 	assert_eq!(frame.pixels.len(), 4);
 	assert_eq!(frame.pixels, BLACK);
@@ -77,8 +82,10 @@ fn external_pixels_match_and_switch_back() {
 		background: Color::WHITE,
 		commands: vec![black(0.0, 0.0, 1.0, 1.0)],
 	};
+
 	assert_eq!(CpuRenderer::dimensions(&scene), (5, 3));
 	let mut target = [42; 60];
+
 	assert!(!renderer.draw_into(&scene, &mut target[..59]));
 	assert_eq!(target, [42; 60]);
 	assert!(renderer.draw_into(&scene, &mut target));
@@ -88,6 +95,7 @@ fn external_pixels_match_and_switch_back() {
 	scene.scale = 1.0;
 	renderer.trim();
 	let mut smaller = [0; 24];
+
 	assert!(renderer.draw_into(&scene, &mut smaller));
 	assert_eq!(renderer.draw(&scene).pixels, smaller);
 }
@@ -108,6 +116,7 @@ fn state_commands_nest() {
 			black(8.0, 8.0, 2.0, 2.0),
 		],
 	);
+
 	assert_eq!(pixel(3, 1), WHITE);
 	assert!((127..=128).contains(&pixel(4, 1)[0]), "{:?}", pixel(4, 1));
 	assert_eq!(pixel(10, 1), WHITE);
@@ -127,6 +136,7 @@ fn holes_stay_empty() {
 		color: Color::BLACK,
 	};
 	let pixel = draw(1.0, vec![ring]);
+
 	assert_eq!((pixel(1, 1), pixel(5, 5)), (BLACK, WHITE));
 	let shadow = Command::Shadow {
 		shape: square(3.0),
@@ -135,6 +145,7 @@ fn holes_stay_empty() {
 		cutout: Some(square(4.0)),
 	};
 	let pixel = draw(1.0, vec![shadow]);
+
 	assert_eq!(pixel(5, 5), WHITE);
 	assert!(pixel(3, 5)[0] < 200 && pixel(3, 5)[0] > 0);
 	assert!(pixel(1, 5)[0] > pixel(3, 5)[0]);
@@ -157,6 +168,7 @@ fn gradients_and_images_are_placed() {
 		clip: Rect::new(0.0, 5.0, 10.0, 4.0).into(),
 	};
 	let pixel = draw(1.0, vec![gradient, image]);
+
 	assert!(pixel(0, 0)[0] < 40 && pixel(9, 0)[0] > 215);
 	assert_eq!(pixel(1, 6), [255, 0, 0, 255]);
 	assert_eq!(pixel(8, 6), [0, 0, 255, 255]);
@@ -180,13 +192,17 @@ fn text_is_drawn() {
 		ellipsis: false,
 	};
 	let layout = text.layout(&paragraph, None);
+
 	if layout.size().width == 0.0 {
 		eprintln!("フォントがないので、文字の描画は確認していない");
 		return;
 	}
+
 	let mut commands = Vec::new();
+
 	layout.draw(Point { x: 0.0, y: -2.0 }, &mut commands);
 	let pixel = draw(1.0, commands);
 	let dark = (0..100).filter(|index| pixel(index % 10, index / 10)[0] < 128);
+
 	assert!(dark.count() > 5);
 }

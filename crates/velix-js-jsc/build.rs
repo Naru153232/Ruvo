@@ -8,6 +8,7 @@
 fn main() {
 	println!("cargo::rerun-if-changed=build.rs");
 	let vendor = std::env::var("CARGO_CFG_TARGET_VENDOR").unwrap_or_default();
+
 	if vendor == "apple" {
 		println!("cargo::rustc-link-lib=framework=JavaScriptCore");
 	} else if std::env::var_os("CARGO_FEATURE_GTK").is_some() {

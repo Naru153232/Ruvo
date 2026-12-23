@@ -7,9 +7,10 @@
 ### アプリを作る人向け
 
 - 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](docs/decisions/text-editing.md)を追加しました。各ホストのキーとメニューへの接続は未対応です。
+- 入力欄で右から左へ書く文字を右に寄せ、左右のキーで見た目の向きにキャレットが動くようにしました。Web は未対応です。
 - 共通エンジンに[複数行の入力欄](docs/decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。SDK の部品と各ホストの改行キーへの接続は未対応です。
 - Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
-- [Location.current()](docs/api/location.md) と[いまの座標](examples/location/src/App.tsx) を追加しました。Web と Android 同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
+- [Location.current()](docs/api/location.md) と[いまの座標](examples/location/src/App.tsx) を追加しました。Web と、Android・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
 - 文字列を指定した [`import()`](docs/compiler.md) で同梱モジュールを遅延評価できます。`velix inspect --json` の `lazyModules` に対象を表示します。
 - 標準の TypeScript、TSX、CSS と独自の JSX ランタイムで画面を記述できます。実行時の npm 依存はありません。
 - `View`、`Text`、`Button`、`Input`、`Image` と、`state`、`computed`、`batch`、`effect`、フックと画面情報の購読を [SDK](docs/api/README.md) に追加しました。
@@ -20,6 +21,7 @@
 - ネイティブ版とヘッドレスで `text-align` の中央揃え、末尾揃え、両端揃えが文字や選択位置に反映されない問題を修正しました。
 - 画面を隠したときにフォーカスを解除し、以前のボタンや入力欄にキー操作、長押しや変換中の文字が届く問題を修正しました。
 - レイアウト部品の `Row`、`Column`、`ScrollView`、`SafeAreaView`、`Container`、`Spacer`、`Divider` を追加しました。
+- `Modal`、`Dialog`、`Sheet`、`Drawer`、`Tabs`、`Select`、`DatePicker`、`TimePicker`、`Icon`、`Slider`、`Stack` を追加しました。ポインターのイベントに、通知先からの位置 `offsetX`、`offsetY` と大きさを加えました。
 - 複数行の入力欄の `TextArea` を追加しました。
 - `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。
 - 要素に `center`、`gap`、`padding`、`size`、`weight` を直接指定できるようにしました。優先順位は [SDK の仕組み](docs/runtime-sdk.md) にあります。

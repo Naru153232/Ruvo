@@ -63,11 +63,13 @@ pub fn available() -> bool {
 /// 初めて通知が必要になった時点で、メインスレッドでのみセンターに登録する。
 fn center(_mtm: MainThreadMarker) -> Retained<Center> {
 	let center = Center::currentNotificationCenter();
+
 	DELEGATE.with(|cell| {
 		cell.get_or_init(|| {
 			// SAFETY: 状態を持たない NSObject 派生型をメインスレッドで new し、返った
 			// +1 所有権を Retained に移す。メインスレッド終了まで DELEGATE が所有する。
 			let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::class(), new] };
+
 			center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
 			delegate
 		});
@@ -79,6 +81,7 @@ fn center(_mtm: MainThreadMarker) -> Retained<Center> {
 fn state(status: UNAuthorizationStatus) -> Reply {
 	use NotificationOutcome::*;
 	use UNAuthorizationStatus as S;
+
 	match status {
 		S::NotDetermined => Ok(Prompt),
 		S::Authorized | S::Provisional | S::Ephemeral => Ok(Granted),
@@ -98,6 +101,7 @@ impl Job {
 	/// 中止と画面の破棄を操作の直前にも反映する。
 	fn on_main(self: &Arc<Self>, apply: impl FnOnce(&Arc<Job>, MainThreadMarker) + Send + 'static) {
 		let job = self.clone();
+
 		DispatchQueue::main().exec_async(move || {
 			if let Some(mtm) = MainThreadMarker::new()
 				&& job.request.owner.upgrade().is_some()
@@ -118,8 +122,10 @@ impl Job {
 			} else {
 				Ok(NotificationOutcome::Denied)
 			};
+
 			job.on_main(move |job, mtm| (job.reply)(mtm, result));
 		});
+
 		center(mtm).requestAuthorizationWithOptions_completionHandler(
 			UNAuthorizationOptions::Alert,
 			&block,
@@ -129,6 +135,7 @@ impl Job {
 	/// 許可済みのときだけ同じ識別子で即時投稿する。音、リンク、ユーザー情報は付けない。
 	fn post(self: &Arc<Self>, mtm: MainThreadMarker, title: &str, body: &str) {
 		let content = UNMutableNotificationContent::new();
+
 		content.setTitle(&NSString::from_str(title));
 		content.setBody(&NSString::from_str(body));
 		let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
@@ -143,8 +150,10 @@ impl Job {
 			} else {
 				Err(DeviceError::Io)
 			};
+
 			job.on_main(move |job, mtm| (job.reply)(mtm, result));
 		});
+
 		center(mtm).addNotificationRequest_withCompletionHandler(&request, Some(&block));
 	}
 
@@ -152,10 +161,12 @@ impl Job {
 	fn apply(self: &Arc<Self>, mtm: MainThreadMarker, status: Reply) {
 		use NotificationAction::*;
 		use NotificationOutcome::*;
+
 		// OS からの照会に時間が掛かった間に、画面が非アクティブになっている場合がある。
 		if !matches!(self.request.action, Query) && !(self.active)(mtm) {
 			return (self.reply)(mtm, Err(DeviceError::Denied));
 		}
+
 		match (&self.request.action, status) {
 			(Request, Ok(Prompt)) => self.ask(mtm),
 			(Show { title, body }, Ok(Granted)) => self.post(mtm, title, body),
@@ -175,6 +186,7 @@ pub fn start<T: MainThreadOnly + Message + 'static>(
 	if request.owner.upgrade().is_none() {
 		return;
 	}
+
 	let mtm = view.mtm();
 	let weak = Arc::new(MainThreadBound::new(
 		Weak::from_retained(&view.retain()),
@@ -191,9 +203,11 @@ pub fn start<T: MainThreadOnly + Message + 'static>(
 			}
 		}),
 	});
+
 	if !available() {
 		return job.on_main(|job, mtm| (job.reply)(mtm, Err(DeviceError::Unavailable)));
 	}
+
 	// 初回描画の途中で OS の確認を開始せず、アプリの起動処理から抜けてから照会する。
 	job.on_main(|job, mtm| settings::lookup(job.clone(), mtm));
 }
@@ -209,9 +223,11 @@ mod tests {
 		use UNAuthorizationStatus as S;
 		assert_eq!(state(S::NotDetermined), Ok(Prompt));
 		assert_eq!(state(S::Denied), Ok(Denied));
+
 		for status in [S::Authorized, S::Provisional, S::Ephemeral] {
 			assert_eq!(state(status), Ok(Granted));
 		}
+
 		assert_eq!(
 			state(UNAuthorizationStatus(999)),
 			Err(DeviceError::Unavailable)

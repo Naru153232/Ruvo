@@ -40,9 +40,11 @@ fn actions(js: impl JsEngine) {
 			return <Button onPress={copy}>{status.value}</Button>;
 		}
 	"#;
+
 	std::fs::write(dir.path().join("App.tsx"), source).unwrap();
 	let update = Compiler::new(dir.path(), "App.tsx").build_all().unwrap();
 	let mut app = App::from_js(js);
+
 	app.engine.apply_update(update.into_update(1));
 	assert_eq!(app.texts(), ["denied"]);
 	assert_eq!(app.record.borrow().copies, 0);
@@ -94,6 +96,7 @@ fn enforces_user_gesture_at_engine_boundary() {
 			setTimeout(() => commit([["device",10,"copy","タイマー"]]), 5);
 		});
 	"#;
+
 	app.update(vec![module("src/App.tsx", raw)], "");
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 	assert_eq!(app.record.borrow().copies, 0);

@@ -33,6 +33,7 @@ impl PackageError {
 	/// ファイルのエラーに場所を付ける関数を返す。`map_err` に渡して使う。
 	pub(crate) fn io(path: &Path) -> impl FnOnce(io::Error) -> Self {
 		let path = path.to_owned();
+
 		move |source| Self::Io { path, source }
 	}
 }

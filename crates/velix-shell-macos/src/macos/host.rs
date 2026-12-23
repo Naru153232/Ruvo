@@ -54,6 +54,7 @@ impl Host {
 				message: format!("同梱ファイルを読み込めません。{error}"),
 				..Default::default()
 			})?;
+
 			Engine::from_files(
 				platform,
 				JscEngine::new()?,
@@ -63,6 +64,7 @@ impl Host {
 				&resources,
 			)?
 		};
+
 		Ok(Self {
 			engine,
 			requests,
@@ -96,6 +98,7 @@ impl Host {
 					.then_some(picture.size)
 					.ok_or_else(|| "画像を描画側に渡せません".to_owned())
 			});
+
 			self.engine.handle(Event::ImageLoaded { id, result });
 		}
 	}
@@ -116,10 +119,13 @@ impl Host {
 	pub fn draw(&mut self) -> Option<CFRetained<CGImage>> {
 		let scene = self.engine.snapshot_frame();
 		let image = surface::image(&mut self.renderer, scene);
+
 		if image.is_none() {
 			let (width, height) = CpuRenderer::dimensions(scene);
+
 			eprintln!("[error] 画面を表示できません（{width}x{height}）");
 		}
+
 		image
 	}
 }
@@ -131,6 +137,7 @@ fn read_bundle() -> std::io::Result<(String, Vec<u8>)> {
 		.resourcePath()
 		.ok_or_else(|| std::io::Error::other("アプリのリソースがありません"))?;
 	let root = std::path::PathBuf::from(path.to_string());
+
 	Ok((
 		std::fs::read_to_string(root.join("application.js"))?,
 		std::fs::read(root.join("resources.json"))?,

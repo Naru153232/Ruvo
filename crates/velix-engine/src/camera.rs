@@ -23,6 +23,7 @@ impl Camera {
 	/// アプリ内の画像名だけを照合する。期限切れの名前をファイルや URL として扱わない。
 	pub(super) fn frame(&self, source: &str) -> Option<&CameraFrame> {
 		let (name, frame) = self.photo.as_ref()?;
+
 		(name == source).then_some(frame)
 	}
 
@@ -42,21 +43,28 @@ impl Camera {
 			{
 				self.photo = None;
 			}
+
 			return Ok(());
 		}
+
 		if id > (1 << 53) - 1 {
 			return Ok(());
 		}
+
 		let same = self.pending.as_ref().is_some_and(|item| item.id == id);
+
 		if matches!(args, [Value::String(method)] if method == "cancel") {
 			if same && let Some(item) = self.pending.take() {
 				platform.cancel_capture(item.token);
 			}
+
 			return Ok(());
 		}
+
 		if !same && let Err(error) = self.start(platform, gesture, id, args) {
 			reply(js, platform.now(), id, Err(error))?;
 		}
+
 		Ok(())
 	}
 
@@ -71,15 +79,19 @@ impl Camera {
 		if !matches!(args, [Value::String(method)] if method == "capture") {
 			return Err(DeviceError::Invalid);
 		}
+
 		if !platform.supports_camera() {
 			return Err(DeviceError::Unavailable);
 		}
+
 		if !gesture.take_prompt() {
 			return Err(DeviceError::Denied);
 		}
+
 		if self.pending.is_some() || self.next >= i64::MAX as u64 {
 			return Err(DeviceError::Busy);
 		}
+
 		self.next += 1;
 		platform.start_capture(self.next)?;
 		self.pending = Some(Pending {
@@ -105,9 +117,11 @@ impl Camera {
 			let description = json!({
 				"src": src, "width": frame.width(), "height": frame.height(),
 			});
+
 			self.photo = Some((src, frame));
 			Some(description.to_string())
 		});
+
 		reply(js, now, item.id, result)?;
 		Ok(true)
 	}

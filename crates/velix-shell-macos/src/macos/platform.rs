@@ -27,6 +27,9 @@ pub struct Requests {
 	/// OS への依頼を Engine が返るまで保留する。
 	#[cfg(feature = "notifications")]
 	pub notification: Option<velix_platform::NotificationRequest>,
+	/// 一回だけの位置取得を、Engine が返るまで保留する。
+	#[cfg(feature = "location")]
+	pub location: Option<u64>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
 	/// `Some(None)` は入力の終了。
@@ -174,6 +177,37 @@ impl Platform for MacPlatform {
 			.borrow_mut()
 			.notification
 			.take_if(|request| request.token == token);
+	}
+
+	/// 目的の説明を持つ同梱版だけが対応する。共用の開発ホストには説明を入れない。
+	#[cfg(feature = "location")]
+	fn supports_location(&self) -> bool {
+		velix_location_apple::available()
+	}
+
+	/// 許可画面も測位も始めずに、今の許可状態だけを返す。
+	#[cfg(feature = "location")]
+	fn location_permission(
+		&self,
+	) -> Result<velix_platform::LocationPermission, velix_platform::DeviceError> {
+		velix_location_apple::permission()
+	}
+
+	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
+	#[cfg(feature = "location")]
+	fn start_location(&mut self, token: u64) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().location = Some(token);
+		Ok(())
+	}
+
+	/// 預かったままの依頼も、許可待ちや測位中の依頼も取り消す。
+	#[cfg(feature = "location")]
+	fn cancel_location(&mut self, token: u64) {
+		self.requests
+			.borrow_mut()
+			.location
+			.take_if(|waiting| *waiting == token);
+		velix_location_apple::cancel(token);
 	}
 
 	/// キーボード操作と SDK の両方から標準の書き込みを使う。

@@ -16,12 +16,14 @@ fn drawn(app: &mut App) -> Vec<(u64, f32, f32)> {
 		Command::Image { id, rect, .. } => Some((*id, rect.width, rect.height)),
 		_ => None,
 	});
+
 	images.collect()
 }
 
 /// 画像の読み込みが終わったことを知らせる。
 fn loaded(app: &mut App, id: u64, width: f32, height: f32) {
 	let result = Ok(Size { width, height });
+
 	app.engine.handle(Event::ImageLoaded { id, result });
 }
 
@@ -29,10 +31,12 @@ fn loaded(app: &mut App, id: u64, width: f32, height: f32) {
 #[test]
 fn imported_images_are_shown() {
 	let mut app = App::new();
+
 	app.update_asset("src/logo.png", b"one");
 	assert_eq!(app.record.borrow().images, []);
 	let code = format!("globalThis.__velix.commit([{IMAGE}]);");
 	let css = "view{align-items:flex-start}";
+
 	app.update(vec![common::module("src/App.tsx", &code)], css);
 	assert_eq!(app.record.borrow().images, [(1, b"one".to_vec())]);
 	loaded(&mut app, 1, 30.0, 20.0);
@@ -44,15 +48,18 @@ fn imported_images_are_shown() {
 fn changed_images_are_reloaded() {
 	let mut app = App::with_ops(IMAGE, "view{align-items:flex-start}");
 	let logs = app.record.borrow().logs.clone();
+
 	assert!(
 		logs.iter().any(|log| log.contains("src/logo.png")),
 		"{logs:?}"
 	);
 	app.update_asset("src/logo.png", b"one");
 	let first = app.record.borrow().images[0].0;
+
 	loaded(&mut app, first, 30.0, 20.0);
 	app.update_asset("src/logo.png", b"two");
 	let (second, data) = app.record.borrow().images[1].clone();
+
 	assert_eq!(data, b"two");
 	assert!(app.record.borrow().released_images.contains(&first));
 	loaded(&mut app, second, 40.0, 20.0);
@@ -68,6 +75,7 @@ fn private_previews_are_not_logged() {
 	for source in ["blob:https://example.test/temporary", "velix-photo:35"] {
 		let ops = IMAGE.replace("velix-asset:src/logo.png", source);
 		let mut app = App::with_ops(&ops, "");
+
 		app.engine.handle(Event::ImageLoaded {
 			id: 1,
 			result: Err(format!("failed to load {source}")),
@@ -80,10 +88,12 @@ fn private_previews_are_not_logged() {
 #[test]
 fn unusable_assets_are_reported() {
 	let mut app = App::with_ops(IMAGE, "");
+
 	app.record.borrow_mut().logs.clear();
 	app.update_asset("src/logo.png", b"unsupported");
 	app.update_asset("src/broken.TTF", b"font");
 	let logs = app.record.borrow().logs.clone();
+
 	assert_eq!(logs.len(), 2, "{logs:?}");
 	assert!(logs[0].contains("src/logo.png") && logs[1].contains("src/broken.TTF"));
 }

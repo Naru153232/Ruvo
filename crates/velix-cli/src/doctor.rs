@@ -33,6 +33,7 @@ pub fn android_home() -> Option<PathBuf> {
 				} else {
 					"Android/Sdk"
 				};
+
 				Some(PathBuf::from(env::var_os("HOME")?).join(path))
 			}
 		})
@@ -54,6 +55,7 @@ fn android_checks(checks: &mut Vec<(&str, bool, &str)>, source: &Path) {
 	} else {
 		velix_android_package::Abi::X86_64
 	};
+
 	checks.extend([
 		(
 			"Rust / Android",
@@ -117,6 +119,7 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<(
 	} else {
 		Platform::Web
 	});
+
 	match target {
 		Platform::Ios | Platform::Macos => {
 			let sdk = if target == Platform::Ios {
@@ -124,11 +127,13 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<(
 			} else {
 				"macosx"
 			};
+
 			checks.push((
 				"Apple SDK",
 				available("xcrun", &["--sdk", sdk, "--show-sdk-path"]),
 				"Mac で Xcode と対象 SDK を導入してください",
 			));
+
 			if target == Platform::Ios {
 				let simulator = crate::devices::simulators().is_ok_and(|list| !list.is_empty());
 				let target = if cfg!(target_arch = "aarch64") {
@@ -136,6 +141,7 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<(
 				} else {
 					"x86_64-apple-ios"
 				};
+
 				checks.push((
 					"Rust / iOS",
 					rust_target(source, target),
@@ -161,14 +167,17 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<(
 		)),
 		Platform::Headless => {}
 	}
+
 	if machine {
 		let rows: Vec<_> = checks
 			.iter()
 			.map(|(tool, ok, hint)| json!({"name":tool,"ok":ok,"hint":if *ok { "" } else { hint }}))
 			.collect();
+
 		println!("{}", json!({"target":target.name(),"checks":rows}));
 	} else {
 		println!("Velix Doctor • {}", target.name());
+
 		for (tool, ok, hint) in &checks {
 			if *ok {
 				println!("✓ {tool}");
@@ -177,6 +186,7 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<(
 			}
 		}
 	}
+
 	ensure!(
 		checks.iter().all(|(_, ok, _)| *ok),
 		"不足している開発ツールを確認してください"

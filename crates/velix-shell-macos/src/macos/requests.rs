@@ -68,6 +68,10 @@ impl HostView {
 				},
 			);
 		}
+		#[cfg(feature = "location")]
+		if let Some(token) = requests.location {
+			self.start_location(token);
+		}
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);
 		}
@@ -86,6 +90,18 @@ impl HostView {
 		}
 		if requests.frame {
 			self.request_frame();
+		}
+	}
+
+	/// 位置を一度だけ求め、結果を Engine に返す。始められなければ、その理由を返す。
+	#[cfg(feature = "location")]
+	fn start_location(&self, token: u64) {
+		let started = velix_location_apple::start(self, token, |view, token, result| {
+			view.drive(|host| host.engine.complete_location(token, result));
+		});
+
+		if let Err(error) = started {
+			self.drive(|host| host.engine.complete_location(token, Err(error)));
 		}
 	}
 

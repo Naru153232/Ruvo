@@ -113,6 +113,7 @@ impl Compiler {
 				}
 
 				let script = cache::load_script(root, entry, store, id).ok()?;
+
 				Some(Loaded::Script(script))
 			});
 			let mut next = Vec::new();

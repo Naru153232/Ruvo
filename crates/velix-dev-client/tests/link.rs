@@ -20,6 +20,7 @@ fn start() -> (TcpListener, DevLink, Receiver<LinkEvent>) {
 		token: "secret".into(),
 	};
 	let link = DevLink::start(config, "ios", move |event| drop(tx.send(event))).unwrap();
+
 	(listener, link, rx)
 }
 
@@ -27,6 +28,7 @@ fn start() -> (TcpListener, DevLink, Receiver<LinkEvent>) {
 fn accept(listener: &TcpListener) -> WebSocket<TcpStream> {
 	let mut socket = tungstenite::accept(listener.accept().unwrap().0).unwrap();
 	let hello = socket.read().unwrap().into_text().unwrap();
+
 	assert_eq!(
 		EngineMessage::from_json(&hello).unwrap(),
 		EngineMessage::hello("secret", "ios")
@@ -39,6 +41,7 @@ fn accept(listener: &TcpListener) -> WebSocket<TcpStream> {
 fn exchanges_and_reconnects() {
 	let (listener, link, events) = start();
 	let mut socket = accept(&listener);
+
 	assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Connected));
 	socket.send(Message::text("更新")).unwrap();
 	assert_eq!(
@@ -47,8 +50,10 @@ fn exchanges_and_reconnects() {
 	);
 
 	let applied = EngineMessage::Applied { rev: 3, ms: 1.5 };
+
 	link.send(&applied);
 	let reply = socket.read().unwrap().into_text().unwrap();
+
 	assert_eq!(EngineMessage::from_json(&reply).unwrap(), applied);
 
 	drop(socket);
@@ -65,15 +70,19 @@ fn exchanges_and_reconnects() {
 fn reports_only_the_latest_drawn_revision_once() {
 	let (listener, link, events) = start();
 	let mut socket = accept(&listener);
+
 	socket.get_mut().set_read_timeout(Some(WAIT)).unwrap();
 	assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Connected));
 	link.presented();
+
 	for rev in [1, 2] {
 		link.send(&EngineMessage::Applied { rev, ms: 0.5 });
 	}
+
 	link.presented();
 	link.presented();
 	link.send(&EngineMessage::Applied { rev: 3, ms: 0.5 });
+
 	for message in [
 		EngineMessage::Applied { rev: 1, ms: 0.5 },
 		EngineMessage::Applied { rev: 2, ms: 0.5 },
@@ -81,6 +90,7 @@ fn reports_only_the_latest_drawn_revision_once() {
 		EngineMessage::Applied { rev: 3, ms: 0.5 },
 	] {
 		let reply = socket.read().unwrap().into_text().unwrap();
+
 		assert_eq!(EngineMessage::from_json(&reply).unwrap(), message);
 	}
 }
@@ -90,6 +100,7 @@ fn reports_only_the_latest_drawn_revision_once() {
 fn pauses_and_resumes() {
 	let (listener, link, events) = start();
 	let mut socket = accept(&listener);
+
 	assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Connected));
 	link.pause();
 	assert!(matches!(socket.read(), Ok(Message::Close(_)) | Err(_)));
@@ -110,6 +121,7 @@ fn pauses_and_resumes() {
 fn closes_on_drop() {
 	let (listener, link, _events) = start();
 	let mut socket = accept(&listener);
+
 	drop(link);
 	assert!(matches!(socket.read(), Ok(Message::Close(_)) | Err(_)));
 }
@@ -119,20 +131,27 @@ fn closes_on_drop() {
 fn receives_updates_after_idle_and_while_active() {
 	let (listener, link, events) = start();
 	let mut socket = accept(&listener);
+
 	socket.get_mut().set_read_timeout(Some(WAIT)).unwrap();
 	assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Connected));
+
 	for rev in 1..=4 {
 		if rev == 3 {
 			std::thread::sleep(Duration::from_millis(160));
 		}
+
 		let label = format!("更新{rev}");
+
 		socket.send(Message::text(label.clone())).unwrap();
 		assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Message(label)));
 		let applied = EngineMessage::Applied { rev, ms: 0.1 };
+
 		link.send(&applied);
 		link.presented();
+
 		for message in [applied, EngineMessage::Presented { rev }] {
 			let reply = socket.read().unwrap().into_text().unwrap();
+
 			assert_eq!(EngineMessage::from_json(&reply).unwrap(), message);
 		}
 	}
@@ -143,9 +162,12 @@ fn receives_updates_after_idle_and_while_active() {
 fn receives_large_updates() {
 	let (listener, _link, events) = start();
 	let mut socket = accept(&listener);
+
 	assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Connected));
 	let length = 80 << 20;
+
 	socket.send(Message::text("a".repeat(length))).unwrap();
+
 	match events.recv_timeout(WAIT) {
 		Ok(LinkEvent::Message(text)) => assert_eq!(text.len(), length),
 		other => panic!("受け取れない: {:?}", other.map(|_| "別のイベント")),

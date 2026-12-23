@@ -38,6 +38,7 @@ fn paragraph(texts: &[&str]) -> Paragraph {
 		size: 10.0,
 		..TextStyle::default()
 	};
+
 	Paragraph {
 		spans: (texts.iter())
 			.map(|text| Span {
@@ -59,6 +60,7 @@ fn layout(paragraph: &Paragraph, width: Option<f32>) -> Rc<dyn TextLayout> {
 /// 描く文字列と位置を取り出す。
 fn runs(layout: &dyn TextLayout) -> Vec<(String, f32, f32)> {
 	let mut commands = Vec::new();
+
 	layout.draw(Point::default(), &mut commands);
 	commands
 		.into_iter()
@@ -73,6 +75,7 @@ fn runs(layout: &dyn TextLayout) -> Vec<(String, f32, f32)> {
 #[test]
 fn wraps_at_spaces() {
 	let layout = layout(&paragraph(&["aaa bbb ccc"]), Some(36.0));
+
 	assert_eq!(
 		runs(&*layout),
 		[("aaa bbb".into(), 0.0, 8.0), ("ccc".into(), 0.0, 18.0)]
@@ -85,6 +88,7 @@ fn wraps_at_spaces() {
 fn wraps_japanese_without_leading_punctuation() {
 	let layout = layout(&paragraph(&["日本語です。"]), Some(50.0));
 	let lines: Vec<String> = runs(&*layout).into_iter().map(|run| run.0).collect();
+
 	assert_eq!(lines, ["日本語で", "す。"]);
 }
 
@@ -102,6 +106,7 @@ fn zero_width_gives_the_longest_word() {
 fn natural_width_fits_itself() {
 	let paragraph = paragraph(&["数える", ": ", "12 回"]);
 	let natural = layout(&paragraph, None).size();
+
 	assert_eq!(layout(&paragraph, Some(natural.width)).size(), natural);
 }
 
@@ -109,6 +114,7 @@ fn natural_width_fits_itself() {
 #[test]
 fn newlines_make_empty_lines() {
 	let trailing = layout(&paragraph(&["a\n"]), None);
+
 	assert_eq!(trailing.size().height, 20.0);
 	assert_eq!(trailing.caret(2).y, 10.0);
 	assert_eq!(trailing.caret(1).x, 5.0);
@@ -124,10 +130,12 @@ fn newlines_make_empty_lines() {
 #[test]
 fn aligns_lines() {
 	let mut centered = paragraph(&["aa\naaaa"]);
+
 	centered.align = TextAlign::Center;
 	let positions: Vec<f32> = (runs(&*layout(&centered, Some(40.0))).iter())
 		.map(|run| run.1)
 		.collect();
+
 	assert_eq!(positions, [15.0, 10.0]);
 	centered.align = TextAlign::End;
 	assert_eq!(runs(&*layout(&centered, Some(40.0)))[0].1, 30.0);
@@ -137,8 +145,10 @@ fn aligns_lines() {
 #[test]
 fn justifies_all_but_the_last_line() {
 	let mut justified = paragraph(&["aa bb cc"]);
+
 	justified.align = TextAlign::Justify;
 	let placed = runs(&*layout(&justified, Some(30.0)));
+
 	assert_eq!(placed.len(), 3);
 	assert_eq!((placed[1].0.as_str(), placed[1].1), ("bb", 20.0));
 	assert_eq!((placed[2].0.as_str(), placed[2].1), ("cc", 0.0));
@@ -148,10 +158,12 @@ fn justifies_all_but_the_last_line() {
 #[test]
 fn truncates_with_an_ellipsis() {
 	let mut single = paragraph(&["abcd", "efgh"]);
+
 	single.wrap = false;
 	single.ellipsis = true;
 	let layout = layout(&single, Some(27.0));
 	let texts: Vec<String> = runs(&*layout).into_iter().map(|run| run.0).collect();
+
 	assert_eq!(texts, ["abc", "…"]);
 	assert_eq!(layout.size().width, 25.0);
 }
@@ -160,8 +172,10 @@ fn truncates_with_an_ellipsis() {
 #[test]
 fn line_height_centers_the_text() {
 	let mut tall = paragraph(&["a"]);
+
 	tall.spans[0].style.line_height = Some(20.0);
 	let layout = layout(&tall, None);
+
 	assert_eq!((layout.baseline(), layout.size().height), (13.0, 20.0));
 }
 
@@ -169,14 +183,17 @@ fn line_height_centers_the_text() {
 #[test]
 fn caret_and_hit_testing_agree() {
 	let layout = layout(&paragraph(&["日本", "ab 語"]), Some(30.0));
+
 	for offset in [0, 3, 6, 7, 9, 12] {
 		let caret = layout.caret(offset);
 		let point = Point {
 			x: caret.x,
 			y: caret.y + 1.0,
 		};
+
 		assert_eq!(layout.offset_at(point), offset, "{caret:?}");
 	}
+
 	assert_eq!(layout.offset_at(Point { x: 14.0, y: 1.0 }), 3);
 	assert_eq!(layout.offset_at(Point { x: 16.0, y: 1.0 }), 6);
 }
@@ -186,8 +203,10 @@ fn caret_and_hit_testing_agree() {
 fn hit_testing_keeps_emoji_whole() {
 	let family = "👨‍👩‍👧";
 	let layout = layout(&paragraph(&[family]), None);
+
 	for x in [0.0, 12.0, 26.0, 49.0] {
 		let offset = layout.offset_at(Point { x, y: 1.0 });
+
 		assert!(offset == 0 || offset == family.len());
 	}
 }
@@ -197,6 +216,7 @@ fn hit_testing_keeps_emoji_whole() {
 fn selection_covers_each_line() {
 	let layout = layout(&paragraph(&["aaa bbb ccc"]), Some(36.0));
 	let rects = layout.selection(4..10);
+
 	assert_eq!(rects.len(), 2);
 	assert_eq!((rects[0].x, rects[0].width), (20.0, 15.0));
 	assert_eq!((rects[1].x, rects[1].width, rects[1].y), (0.0, 10.0, 10.0));

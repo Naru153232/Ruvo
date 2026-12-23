@@ -32,17 +32,21 @@ impl Gesture {
 		let [Value::String(method), Value::String(value)] = args else {
 			return Err(DeviceError::Invalid);
 		};
+
 		match method.as_str() {
 			"copy" => {
 				if value.len() > 65536 {
 					return Err(DeviceError::TooLarge);
 				}
+
 				if value.contains('\0') {
 					return Err(DeviceError::Invalid);
 				}
+
 				if !std::mem::take(&mut self.clipboard) {
 					return Err(DeviceError::Denied);
 				}
+
 				platform.copy_text(value)
 			}
 			"impact" => {
@@ -52,9 +56,11 @@ impl Gesture {
 					"heavy" => Impact::Heavy,
 					_ => return Err(DeviceError::Invalid),
 				};
+
 				if !std::mem::take(&mut self.haptics) {
 					return Err(DeviceError::Denied);
 				}
+
 				platform.impact(style)
 			}
 			_ => Err(DeviceError::Invalid),
@@ -72,7 +78,9 @@ impl Gesture {
 		if id == 0 || id > (1 << 53) - 1 {
 			return Ok(());
 		}
+
 		let result = self.execute(platform, args).map(|()| None);
+
 		reply(js, platform.now(), id, result)
 	}
 }
@@ -88,6 +96,7 @@ pub(super) fn reply(
 		Ok(value) => json!({"id":id, "value":value}),
 		Err(error) => json!({"id":id, "error":error.code()}),
 	};
+
 	script::dispatch(js, now, 0, "deviceResult", &message)?;
 	Ok(())
 }

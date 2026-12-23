@@ -16,6 +16,7 @@ fn element<J: JsEngine>(app: &mut App<J>, label: &str) -> NodeId {
 	app.engine.frame();
 	let nodes = app.engine.semantics();
 	let matches: Vec<_> = nodes.iter().filter(|node| node.label == label).collect();
+
 	assert_eq!(matches.len(), 1, "{label}: {nodes:?}");
 	matches[0].id
 }
@@ -23,6 +24,7 @@ fn element<J: JsEngine>(app: &mut App<J>, label: &str) -> NodeId {
 /// 支援技術を経由してボタンを押すか、入力欄にフォーカスを置く。
 fn activate<J: JsEngine>(app: &mut App<J>, label: &str) {
 	let id = element(app, label);
+
 	assert!(app.engine.accessibility_activate(id), "{label}");
 	app.advance(220.0);
 }
@@ -31,13 +33,16 @@ fn activate<J: JsEngine>(app: &mut App<J>, label: &str) {
 fn check_navigation<J: JsEngine>(js: J) {
 	let folder = tempfile::tempdir().unwrap();
 	let file = folder.path().join("App.tsx");
+
 	fs::write(&file, APP).unwrap();
 	fs::write(folder.path().join("App.css"), CSS).unwrap();
 	let mut compiler = Compiler::new(folder.path(), "App.tsx");
 	let mut app = App::from_js(js);
 	let viewport = Viewport::new(390.0, 844.0, 2.0);
+
 	app.engine.handle(Event::Viewport(viewport));
 	let update = compiler.build_all().unwrap();
+
 	assert!(
 		update
 			.modules
@@ -51,16 +56,20 @@ fn check_navigation<J: JsEngine>(js: J) {
 	activate(&mut app, "本を検索");
 	app.engine.replace_text(None, "波");
 	let book = element(&mut app, "波の手紙");
+
 	assert!(!app.texts().iter().any(|text| text == "光の地図"));
 	activate(&mut app, "波の手紙");
 	let details = app.engine.back_target().expect("詳細画面");
+
 	assert!(!app.engine.accessibility_activate(book));
 	assert!(!app.engine.accessibility_escape(book));
 	assert!(app.engine.text_input_state().is_none());
 	activate(&mut app, "メモを書く");
 	let editor = app.engine.back_target().expect("編集画面");
+
 	assert_ne!(editor, details);
 	let save = element(&mut app, "保存する");
+
 	assert!(!app.engine.accessibility_activate(save));
 	activate(&mut app, "読書メモ");
 	app.engine.replace_text(None, "海辺の場面");
@@ -69,10 +78,12 @@ fn check_navigation<J: JsEngine>(js: J) {
 	// TSX だけを再評価しても、前の画面と現在の編集中の文字を捨てない。
 	fs::write(&file, APP.replace("メモを編集", "メモの編集")).unwrap();
 	let changed = compiler.apply_changes(&[file]).unwrap();
+
 	assert_eq!(changed.modules.len(), 1);
 	app.engine.apply_update(changed.into_update(2));
 	assert!(app.texts().iter().any(|text| text == "メモの編集"));
 	let current = app.engine.text_input_state().unwrap();
+
 	assert_eq!(current.text, "海辺の場面");
 	activate(&mut app, "保存する");
 	assert!(app.texts().iter().any(|text| text == "海辺の場面"));
@@ -90,8 +101,10 @@ fn check_navigation<J: JsEngine>(js: J) {
 	activate(&mut app, "メモを修正");
 	assert!(app.key("Escape"));
 	let edit = element(&mut app, "メモを修正");
+
 	activate(&mut app, "メモを修正");
 	let title = element(&mut app, "メモの編集");
+
 	assert!(!app.engine.accessibility_escape(edit));
 	assert!(app.engine.accessibility_escape(title));
 	app.advance(220.0);
@@ -130,13 +143,16 @@ fn back_requires_a_visible_attached_screen() {
 			if (kind === "keydown") commit(steps.shift());
 		});
 	"#;
+
 	app.update(vec![common::module("src/App.tsx", source)], "");
 	assert_eq!(app.engine.back_target(), None);
+
 	for expected in [true, false, true, false, true, false, true, false] {
 		app.key("Next");
 		app.engine.frame();
 		assert_eq!(app.engine.back_target(), expected.then_some(2));
 	}
+
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 }
 
@@ -156,9 +172,11 @@ fn navigation_javascriptcore() {
 /// テスト用の時計を進めながら、別スレッドのファイル操作と入力の反映を待つ。
 fn wait_for(app: &mut App<QuickJsEngine>, label: &str) {
 	let start = std::time::Instant::now();
+
 	loop {
 		app.advance(20.0);
 		assert!(app.errors().is_empty(), "{:?}", app.errors());
+
 		if app
 			.engine
 			.semantics()
@@ -167,6 +185,7 @@ fn wait_for(app: &mut App<QuickJsEngine>, label: &str) {
 		{
 			return;
 		}
+
 		assert!(start.elapsed().as_secs() < 5, "{label} {:?}", app.texts());
 		std::thread::sleep(std::time::Duration::from_millis(1));
 	}
@@ -176,9 +195,11 @@ fn wait_for(app: &mut App<QuickJsEngine>, label: &str) {
 fn open_library(base: &std::path::Path) -> App<QuickJsEngine> {
 	let files = velix_storage::FileStorage::new(base.to_owned(), "library");
 	let mut app = App::with_storage(QuickJsEngine::new().unwrap(), files);
+
 	app.engine
 		.handle(Event::Viewport(Viewport::new(390.0, 844.0, 2.0)));
 	let update = Compiler::new(base, "App.tsx").build_all().unwrap();
+
 	app.engine.apply_update(update.into_update(1));
 	activate(&mut app, "波の手紙");
 	app
@@ -189,13 +210,17 @@ fn open_library(base: &std::path::Path) -> App<QuickJsEngine> {
 fn preserves_drafts_and_saved_notes() {
 	let dir = tempfile::tempdir().unwrap();
 	let base = dir.path();
+
 	fs::write(base.join("App.tsx"), APP).unwrap();
 	fs::write(base.join("App.css"), CSS).unwrap();
 	let storage = base.join("VelixStorage/library");
+
 	fs::create_dir_all(&storage).unwrap();
 	let guard = fs::File::create(storage.join("store.lock")).unwrap();
+
 	guard.lock().unwrap();
 	let mut app = open_library(base);
+
 	wait_for(&mut app, "もう一度読み込む");
 	assert!(!app.texts().iter().any(|text| text == "メモを書く"));
 	guard.unlock().unwrap();
@@ -215,6 +240,7 @@ fn preserves_drafts_and_saved_notes() {
 	drop(app);
 
 	let mut app = open_library(base);
+
 	wait_for(&mut app, "潮風の記憶");
 	activate(&mut app, "メモを修正");
 	activate(&mut app, "メモを削除");

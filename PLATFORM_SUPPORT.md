@@ -25,7 +25,7 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 ## 写真のプレビュー
 
-[Location.current](docs/api/location.md) は Web と Android API 30 以降の専用同梱版で、操作に応じて一度だけおおよその位置を取得します。Android の開発版では代役を使ってください。ブラウザの許可設定や端末の位置には触れず、架空の座標を使って確認しました。
+[Location.current](docs/api/location.md) は Web と、Android API 30 以降・macOS の専用同梱版で、操作に応じて一度だけおおよその位置を取得します。macOS の許可画面と測位は、まだ Mac で確認していません。Android の開発版では代役を使ってください。ブラウザの許可設定や端末の位置には触れず、架空の座標を使って確認しました。
 
 [Camera.capture](docs/api/camera.md) は Android と iOS の撮影画面、Web の画像選択に対応します。iOS のシミュレーターでは OS の写真選択で代用します。macOS とヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
 
