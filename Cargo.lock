@@ -2964,6 +2964,7 @@ dependencies = [
  "tungstenite",
  "velix-android-package",
  "velix-compiler",
+ "velix-engine",
  "velix-protocol",
 ]
 

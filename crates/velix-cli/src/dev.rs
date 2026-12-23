@@ -212,6 +212,7 @@ impl State {
 			Ok(set) => {
 				self.rev += 1;
 				let mut update = set.into_update(self.rev);
+				crate::styles::report(&update.styles);
 				update.reset_state =
 					!self.preserve_state && self.rev > 1 && !update.modules.is_empty();
 				Some(update)
