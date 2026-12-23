@@ -14,6 +14,12 @@ pub struct NativeFeatures {
 	pub camera: bool,
 	/// アプリ側の設定と合わせて必要な場合だけホストに組み込む。
 	pub location: bool,
+	/// 通信を行う実装を使うか。
+	pub network: bool,
+	/// OS の鍵の保管場所を使うか。
+	pub secrets: bool,
+	pub biometrics: bool,
+	pub share: bool,
 }
 
 /// 配布用 JS と、そのコードから判定したネイティブ機能。

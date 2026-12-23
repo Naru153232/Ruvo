@@ -51,6 +51,24 @@ pub trait Platform {
 		crate::DeviceSupport::default()
 	}
 
+	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
+	fn service_support(&self) -> crate::ServiceSupport {
+		crate::ServiceSupport::default()
+	}
+
+	/// 検査済みの依頼を受け付ける。結果は Engine の処理が終わった後、UI スレッドで
+	/// 同じ番号を付けて一度だけ返す。内容や失敗の詳細を記録に出さない。
+	fn start_service(
+		&mut self,
+		_token: u64,
+		_request: crate::ServiceRequest,
+	) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
+	/// 未完了の依頼を止める。既に OS が確定した変更は戻さなくてよい。
+	fn cancel_service(&mut self, _token: u64) {}
+
 	/// このホストが概算の位置を返す仕組みを持つか調べる。
 	fn supports_location(&self) -> bool {
 		false
