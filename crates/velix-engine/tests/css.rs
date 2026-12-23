@@ -46,9 +46,9 @@ impl Element for Node<'_> {
 		false
 	}
 
-	/// 常に押されていないことにする。
-	fn is_state(self, _: State) -> bool {
-		false
+	/// テスト用マーカーの付いた要素だけを押下状態とする。
+	fn is_state(self, state: State) -> bool {
+		state == State::Active && self.has_class("_pressed")
 	}
 
 	/// 親を返す。
@@ -245,4 +245,39 @@ fn keyframes_are_sorted() {
 		.map(|frame| frame.0)
 		.collect();
 	assert_eq!(positions, [0.0, 0.5, 1.0]);
+}
+
+/// §42 の実ファイルについて色、サイズ、Flexbox、押下前後の値まで照合する。
+#[test]
+fn counter_styles_match_the_sample() {
+	use velix_engine::css::style::{Align, Justify, TransformOp};
+	const CSS: &str = include_str!("../../../examples/counter/src/App.css");
+	let root = compute(CSS, &Tree(vec![(None, "view.container")]));
+	assert_eq!(root.paint.background.to_rgba8(), [245, 245, 247, 255]);
+	assert_eq!(root.layout.direction, Direction::Column);
+	assert_eq!(root.layout.width, Some(Length::percent(1.0)));
+	assert_eq!(root.layout.height, Some(Length::percent(1.0)));
+	assert_eq!(root.layout.align_items, Align::Center);
+	assert_eq!(root.layout.justify_content, Justify::Center);
+	assert_eq!(root.layout.row_gap, Length::px(20.0));
+
+	let count = compute(CSS, &one("text.counter"));
+	assert_eq!(count.text.font.size, 64.0);
+	assert_eq!(rgb(&count), [37, 99, 235, 255]);
+	let button = compute(CSS, &one("button.button"));
+	assert_eq!(button.layout.width, Some(Length::px(64.0)));
+	assert_eq!(button.layout.height, Some(Length::px(56.0)));
+	assert_eq!(button.paint.background.to_rgba8(), rgb(&count));
+	assert_eq!(button.paint.radius, [Length::px(16.0); 4]);
+	assert!(button.paint.transform.is_empty());
+	assert_eq!(button.motion.transitions[0].timing.duration, 150.0);
+	let pressed = compute(CSS, &one("button.button._pressed"));
+	assert_eq!(pressed.paint.transform, [TransformOp::Scale(0.95, 0.95)]);
+	let reset = compute(CSS, &one("button.reset-button._pressed"));
+	assert_eq!(reset.paint.opacity, 0.7);
+	assert_eq!(reset.motion.transitions[0].timing.duration, 150.0);
+	assert_eq!(
+		reset.layout.padding,
+		[12.0, 24.0, 12.0, 24.0].map(Length::px)
+	);
 }
