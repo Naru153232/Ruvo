@@ -9,6 +9,7 @@
 
 import { Accessibility } from "./accessibility.js";
 import { CanvasRenderer } from "./canvas-renderer.js";
+import { Device } from "./device.js";
 import { showDiagnostic } from "./diagnostics.js";
 import { Fonts } from "./fonts.js";
 import { Images } from "./images.js";
@@ -52,6 +53,7 @@ export class WasmHost {
 			adjust: (low, high, isIncrease) => this.run("velix_adjust", low, high, Number(isIncrease)),
 			releaseFocus: () => canvas.focus({ preventScroll: true }),
 		});
+		this.device = new Device();
 		this.fonts = new Fonts(() => this.run("velix_fonts_loaded"));
 		this.images = new Images((id, width, height, error) => {
 			this.run("velix_image_loaded", id, width, height, ...this.memory.writeString(error));
@@ -61,6 +63,8 @@ export class WasmHost {
 		this.isFrameRequested = false;
 		this.wakeTimer = 0;
 		this.hasFailed = false;
+		/** @type {DataTransfer | null} コピーの操作中だけ、書き込み先になる。 */
+		this.copyTarget = null;
 	}
 
 	/**
@@ -109,6 +113,25 @@ export class WasmHost {
 			}
 
 			return 0;
+		}
+	}
+
+	/**
+	 * コピーの操作の間だけ、文字の書き込み先をイベントのデータにする。
+	 *
+	 * 許可を求めずに書け、HTTPS でないページでも使える。
+	 *
+	 * @param {DataTransfer} target 書き込み先
+	 * @param {() => boolean} copy コピーの処理
+	 * @returns {boolean} 処理の戻り値
+	 */
+	copyInto(target, copy) {
+		this.copyTarget = target;
+
+		try {
+			return copy();
+		} finally {
+			this.copyTarget = null;
 		}
 	}
 
@@ -188,7 +211,15 @@ export class WasmHost {
 			set_cursor: (name, length) => {
 				this.canvas.style.cursor = read(name, length);
 			},
+			device_support: () => this.device.support(),
+			impact: (style) => Number(this.device.impact(style)),
+			set_screen: (orientation, keepsAwake) => this.device.setScreen(orientation, keepsAwake !== 0),
 			write_clipboard: (text, length) => {
+				if (this.copyTarget) {
+					this.copyTarget.setData("text/plain", read(text, length));
+					return;
+				}
+
 				navigator.clipboard?.writeText(read(text, length)).catch((error) => {
 					console.warn(`クリップボードに書けません: ${error}`);
 				});

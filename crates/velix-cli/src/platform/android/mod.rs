@@ -209,7 +209,7 @@ impl Driver for Android {
 				res: has_resources.then(|| res.path()),
 			},
 		)?;
-		println!(
+		eprintln!(
 			"{} 用 APK はローカル確認用の鍵で署名しています",
 			self.abi.android_name()
 		);

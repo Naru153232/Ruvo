@@ -10,6 +10,26 @@ pub type Time = f64;
 /// Engineが読み込んだ画像の番号。画素はホストが持つ。
 pub type ImageId = u64;
 
+/// 端より先へスクロールしたときの見せ方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OverscrollStyle {
+	/// 端で止まる。
+	#[default]
+	None,
+	/// 中身がずれ、離すと戻る。iOSとmacOSの動き。
+	Bounce,
+	/// 中身が伸び、離すと戻る。Androidの動き。
+	Stretch,
+}
+
+/// スクロールの見せ方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScrollStyle {
+	pub overscroll: OverscrollStyle,
+	/// 動かしている間に、Engineがスクロールバーを描くか。
+	pub bars: bool,
+}
+
 /// Engineがホストに頼む処理。Engineの処理中に呼ばれるので、ここからEngineを呼び返さない。
 pub trait Platform {
 	/// `velix dev <名前>` で使う名前を返す。例: `macos`、`ios`。
@@ -37,6 +57,11 @@ pub trait Platform {
 	/// 文字入力の開始、位置の変化、終了(`None`)を伝える。
 	/// モバイルはキーボードを出し入れし、デスクトップはIMEの候補の位置を合わせる。
 	fn set_text_input(&mut self, _input: Option<TextInput>) {}
+
+	/// このOSでのスクロールの見せ方を返す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle::default()
+	}
 
 	/// ホスト以外が編集中の文字や選択範囲を変えたことを伝える。
 	fn text_input_changed(&mut self) {}
@@ -296,6 +321,8 @@ pub struct TextInput {
 	pub secure: bool,
 	/// 改行を入れられる欄か。
 	pub multiline: bool,
+	/// OS の入力の補助への希望。
+	pub hints: crate::InputHints,
 }
 
 /// 入力欄の外で選んだ文字の両端。文字はEngineの `selected_text` で読む。

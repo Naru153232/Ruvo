@@ -365,6 +365,10 @@ textarea:focus {
 	background-color: #2563eb;
 }
 
+.velix-grid {
+	display: grid;
+}
+
 .velix-stack {
 	position: relative;
 }

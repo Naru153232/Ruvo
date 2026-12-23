@@ -19,9 +19,9 @@ use std::sync::Once;
 use jni::errors::{Error, Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObject, JString};
 use jni::refs::Global;
-use jni::sys::{jboolean, jint, jlong};
+use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JavaVM, jni_mangle, jni_sig, jni_str};
-use velix_engine::EditCommand;
+use velix_engine::{EditCommand, SelectionEnd};
 #[cfg(feature = "haptics")]
 use velix_platform::Impact;
 use velix_platform::{
@@ -1083,6 +1083,76 @@ pub extern "system" fn start_editing<'a>(
 		Ok(with_host(id, |host| host.start_editing(node as u64)).unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 入力欄の外で選んだ文字の両端を `area` に書く。選んでいなければ false。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn text_selection<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	area: JFloatArray<'a>,
+) -> jboolean {
+	env.with_env(|env| -> Result<jboolean> {
+		let Some(values) = with_host(id, |host| host.text_selection()).flatten() else {
+			return Ok(false);
+		};
+
+		area.set_region(env, 0, &values)?;
+
+		Ok(true)
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 選択範囲のつまみを動かし始める。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn hold_selection<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	start: jboolean,
+) {
+	let end = if start {
+		SelectionEnd::Start
+	} else {
+		SelectionEnd::End
+	};
+
+	env.with_env(|_| -> Result<()> {
+		with_host(id, |host| host.hold_selection(end));
+
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 動かしているつまみの位置を伝える。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn extend_selection<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	x: jfloat,
+	y: jfloat,
+) {
+	env.with_env(|_| -> Result<()> {
+		with_host(id, |host| host.extend_selection(x, y));
+
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 入力欄の外の選択をやめる。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn clear_selection<'a>(mut env: EnvUnowned<'a>, _class: JClass<'a>, id: jlong) {
+	env.with_env(|_| -> Result<()> {
+		with_host(id, |host| host.clear_selection());
+
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// 支援技術の増減の操作を、指定したホストが現在も持つスライダーにだけ渡す。

@@ -19,6 +19,8 @@ pub struct Run {
 	pub shown: Option<Rc<dyn TextLayout>>,
 	/// 親の枠の左上を原点とする位置。
 	pub rect: Rect,
+	/// 配置した後に変わった色。`shown` が描く色の代わりに使う。
+	pub tint: Option<Color>,
 }
 
 /// 段落になる前の、書式ごとの文字列。
@@ -65,6 +67,22 @@ impl Run {
 		}
 	}
 
+	/// 要素の色を、並べ直さずに反映する。段落の色が1つでないときは何もせず `false` を返す。
+	pub fn recolor(&mut self, tree: &Tree) -> bool {
+		let old = self.paragraph.spans.iter().map(|span| span.style.color);
+		let new = (self.sources.iter()).map(|(id, _)| tree.nodes[id].style.text.visible_color());
+		let (Some(_), Some(color)) = (only_color(old), only_color(new)) else {
+			return false;
+		};
+
+		for span in &mut self.paragraph.spans {
+			span.style.color = color;
+		}
+
+		self.tint = Some(color);
+		true
+	}
+
 	/// 段落の文字をつなげて返す。
 	pub fn text(&self) -> String {
 		self.paragraph
@@ -80,6 +98,13 @@ impl Run {
 
 		found.or(self.sources.last()).map(|(id, _)| *id)
 	}
+}
+
+/// すべて同じ色なら、その色を返す。
+fn only_color(mut colors: impl Iterator<Item = Color>) -> Option<Color> {
+	let first = colors.next()?;
+
+	colors.all(|color| color == first).then_some(first)
 }
 
 /// 子を、配置の単位に分ける。文字列の並びは段落にする。
@@ -110,10 +135,11 @@ pub fn build_items(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>) {
 	(items, runs)
 }
 
-/// 段落の一部になるかを返す。
+/// 段落の一部になるかを返す。表示しない要素は段落を分けないので、中を調べない。
 fn is_inline(tree: &Tree, parent: &Node, node: &Node) -> bool {
 	match node.content {
 		Content::Text(_) => true,
+		Content::Element(_) if node.style.layout.display == Display::None => true,
 		Content::Element(_) => {
 			parent.tag() == "text"
 				&& node.tag() == "text"
@@ -163,10 +189,7 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 		sources.push((id, end));
 		let mut font = style.text.scaled_font();
 
-		if style.text.hidden {
-			// 場所は残すので、文字は取り除かずに透明にする。
-			font.color = Color::TRANSPARENT;
-		}
+		font.color = style.text.visible_color();
 
 		spans.push(Span { text, style: font });
 	}
@@ -205,6 +228,7 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 		layouts: Vec::new(),
 		shown: None,
 		rect: Rect::default(),
+		tint: None,
 	})
 }
 

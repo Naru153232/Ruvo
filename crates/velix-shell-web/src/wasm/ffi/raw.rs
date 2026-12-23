@@ -23,6 +23,12 @@ unsafe extern "C" {
 	pub fn set_cursor(name: *const u8, len: usize);
 	/// クリップボードにテキストを書き込む。
 	pub fn write_clipboard(text: *const u8, len: usize);
+	/// 使える端末の機能をビット和で返す。
+	pub fn device_support() -> u32;
+	/// 短く振動させ、受け付けたら 1 を返す。
+	pub fn impact(style: u32) -> u32;
+	/// 画面の向きと、画面を消さない設定を変える。
+	pub fn set_screen(orientation: u32, keep_awake: u32);
 	/// 入力欄を開始し、テキストと位置情報を反映する。
 	pub fn text_input_start(
 		text: *const u8,

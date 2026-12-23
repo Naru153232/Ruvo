@@ -10,7 +10,9 @@ use std::time::Instant;
 
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
+use velix_platform::{
+	ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, TextSelection, Time,
+};
 use velix_protocol::EngineMessage;
 
 use crate::services::{Image, Services};
@@ -24,6 +26,8 @@ pub struct Requests {
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
+	/// 入力欄の外で選んだ文字の位置。`Some(None)` は選択の終わり。
+	pub text_selection: Option<Option<TextSelection>>,
 	/// 更新の成否に応じて、表示する診断を変更する。
 	pub update: Option<Result<(), String>>,
 	/// 読み込みが終わり、まだ Engine に知らせていない画像。
@@ -87,6 +91,14 @@ impl Platform for AndroidPlatform {
 		"android"
 	}
 
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Stretch,
+			bars: true,
+		}
+	}
+
 	/// 起動からの時間を返す。
 	fn now(&self) -> Time {
 		self.started.elapsed().as_secs_f64() * 1000.0
@@ -129,6 +141,16 @@ impl Platform for AndroidPlatform {
 	/// IME 以外が文字か選択範囲を変えたことを記録する。
 	fn text_input_changed(&mut self) {
 		self.requests.borrow_mut().text_changed = true;
+	}
+
+	/// 選んだ文字の位置を記録する。
+	fn set_text_selection(&mut self, selection: Option<TextSelection>) {
+		self.requests.borrow_mut().text_selection = Some(selection);
+	}
+
+	/// SelectionHandles.java が、つまみとメニューを出す。
+	fn selects_text_by_touch(&self) -> bool {
+		true
 	}
 
 	/// クリップボードを読む。
