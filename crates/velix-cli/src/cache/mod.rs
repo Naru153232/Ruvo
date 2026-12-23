@@ -185,13 +185,26 @@ pub fn prepare(
 	let mut build = driver.build(toolchain)?;
 	build.optimize = optimize;
 	if let Some(mode) = optimize {
+		let strip = if matches!(mode, Optimization::Size) {
+			"symbols"
+		} else {
+			"debuginfo"
+		};
 		build
 			.env
-			.push(("CARGO_PROFILE_RELEASE_STRIP".into(), "debuginfo".into()));
+			.push(("CARGO_PROFILE_RELEASE_STRIP".into(), strip.into()));
 		match mode {
-			Optimization::Size => build
-				.env
-				.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "z".into())),
+			Optimization::Size => {
+				build
+					.env
+					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "z".into()));
+				build
+					.env
+					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "fat".into()));
+				build
+					.env
+					.push(("CARGO_PROFILE_RELEASE_CODEGEN_UNITS".into(), "1".into()));
+			}
 			Optimization::Speed => {
 				build
 					.env
