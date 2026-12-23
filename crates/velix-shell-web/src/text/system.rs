@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use velix_platform::{Paragraph, TextLayout, TextSystem};
 
+use super::font_collection::FontParts;
 use super::font_file::FontFile;
 use super::lines::{Source, break_lines};
 use super::measure::{CachedMeasure, Measure};
@@ -45,9 +46,37 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 			self.measure.clear();
 			return Ok(Vec::new());
 		}
-		let file = FontFile::parse(&bytes)?;
-		self.measure.add_font(&file, &bytes)?;
-		Ok(file.families)
+
+		let parts = FontParts::read(&bytes)?;
+		// 一部だけを登録した状態にならないよう、先にすべてを読む。
+		let faces = (0..parts.count())
+			.map(|index| FontFile::parse(&bytes, index))
+			.collect::<Result<Vec<_>, _>>()?;
+		let mut families = Vec::new();
+		let mut failure = None;
+
+		for (index, face) in (0..).zip(faces) {
+			let added = parts
+				.build(index)
+				.and_then(|bytes| self.measure.add_font(&face, &bytes));
+
+			// ブラウザが一部の書体だけを断っても、残りは使える。理由はブラウザの記録に残る。
+			if let Err(error) = added {
+				failure = Some(error);
+				continue;
+			}
+
+			for family in face.families {
+				if !families.contains(&family) {
+					families.push(family);
+				}
+			}
+		}
+
+		match failure {
+			Some(error) if families.is_empty() => Err(error),
+			_ => Ok(families),
+		}
 	}
 
 	/// 計測結果を捨てる。

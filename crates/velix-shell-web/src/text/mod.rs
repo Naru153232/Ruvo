@@ -8,12 +8,14 @@
 //! 字形の選択と文字の並び替えは行わない。左から右へ書く文字を前提とし、
 //! 右から左へ書く文字はブラウザが描くものの、キャレットの位置は正しくならない。
 
+mod font_collection;
 mod font_file;
 mod lines;
 mod measure;
 mod query;
 mod system;
 
+pub use font_collection::FontParts;
 pub use font_file::{FontFile, css_string};
 pub use measure::{FontKey, FontMetrics, Measure};
 pub use system::BrowserText;
