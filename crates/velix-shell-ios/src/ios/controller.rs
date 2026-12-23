@@ -42,6 +42,8 @@ pub struct Ivars {
 	pub display_link: RefCell<Option<Retained<CADisplayLink>>>,
 	pub wake: RefCell<Option<Retained<NSTimer>>>,
 	pub lifecycle: Cell<Lifecycle>,
+	/// Engine を作る前に届いたリンク。
+	pub links: RefCell<Vec<String>>,
 	pub pointers: RefCell<Pointers>,
 	pub(super) back: OnceCell<super::back::Back>,
 	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
@@ -325,6 +327,7 @@ impl RootController {
 			display_link: RefCell::new(None),
 			wake: RefCell::new(None),
 			lifecycle: Cell::new(Lifecycle::Inactive),
+			links: RefCell::default(),
 			pointers: RefCell::default(),
 			back: OnceCell::new(),
 			#[cfg(feature = "camera")]
@@ -378,6 +381,25 @@ impl RootController {
 
 		if let Some(used) = enter_used {
 			self.text_view().ivars().enter_used.set(used);
+		}
+	}
+
+	/// アプリを開いたリンクを受け取る。Engine がなければ、作った後に [`Self::flush_links`] で渡す。
+	pub fn open_link(&self, url: String) {
+		self.ivars().links.borrow_mut().push(url);
+		self.flush_links();
+	}
+
+	/// 届いているリンクを順番に Engine へ渡す。
+	pub fn flush_links(&self) {
+		if self.ivars().host.borrow().is_none() {
+			return;
+		}
+
+		for url in self.ivars().links.take() {
+			self.drive(|host| {
+				host.engine.open_link(&url);
+			});
 		}
 	}
 

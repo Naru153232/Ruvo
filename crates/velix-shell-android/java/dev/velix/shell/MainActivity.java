@@ -5,6 +5,7 @@
  * - 端まで広げた画面の用意と、説明の表示
  * - ステータスバー、向き、自動消灯の設定
  * - 前面、非アクティブ、背面の切り替わりと、戻る操作、メモリ警告の通知
+ * - アプリを開いたリンクの受け取り
  */
 package dev.velix.shell;
 
@@ -70,6 +71,34 @@ public final class MainActivity extends Activity
 			getOnBackInvokedDispatcher()
 					.registerOnBackInvokedCallback(
 							OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+		}
+
+		// 作り直された画面では、前に開いたリンクをもう一度開かない。
+		if (state == null) {
+			openLink(getIntent());
+		}
+	}
+
+	/** 動いている間にリンクで開かれた。 */
+	@Override
+	protected void onNewIntent(Intent intent) {
+		super.onNewIntent(intent);
+		setIntent(intent);
+		openLink(intent);
+	}
+
+	/** リンクによる起動だけを画面に伝える。履歴からの再開では、済んだリンクを開き直さない。 */
+	private void openLink(Intent intent) {
+		if (intent == null
+				|| !Intent.ACTION_VIEW.equals(intent.getAction())
+				|| (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+			return;
+		}
+
+		String link = intent.getDataString();
+
+		if (link != null) {
+			view.openLink(link);
 		}
 	}
 
