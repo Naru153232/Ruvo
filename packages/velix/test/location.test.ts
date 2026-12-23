@@ -184,6 +184,41 @@ test("代役も値の検査と中止を実行し、位置を要求しない", as
 	assert.equal(watches.length, 0);
 });
 
+test("ネイティブの不正な応答を表示せず、取消番号と次の位置を区別する", async (t) => {
+	const original = engine.commit;
+	const ops: unknown[][] = [];
+	engine.hostInfo = { name: "android", location: true, storage: false };
+	engine.commit = (batch) => {
+		if (batch[0][0] === "location") ops.push(...batch);
+		else original(batch);
+	};
+	t.after(() => {
+		engine.commit = original;
+		engine.hostInfo = { name: "web", storage: false };
+	});
+	const check = Location.permission();
+	await Promise.resolve();
+	engine.deviceResult!({ id: engine.deviceId!, value: "unexpected" });
+	await assert.rejects(check, { code: "io" });
+	for (const value of [null, "{}", "{", JSON.stringify({ ...fix, longitude: 200 }), " ".repeat(513)]) {
+		const request = press(Location.current);
+		await Promise.resolve();
+		engine.deviceResult!({ id: engine.deviceId!, value });
+		await assert.rejects(request, { code: "io" });
+	}
+	const cancelled = press(Location.current);
+	await Promise.resolve();
+	const id = engine.deviceId!;
+	cancelled.cancel();
+	await assert.rejects(cancelled, { code: "cancelled" });
+	assert.deepEqual(ops.at(-1), ["location", id, "cancel"]);
+	const valid = press(Location.current);
+	await Promise.resolve();
+	engine.deviceResult!({ id, value: null, error: "denied" });
+	engine.deviceResult!({ id: engine.deviceId!, value: JSON.stringify(fix) });
+	assert.deepEqual(await valid, expected);
+});
+
 test("差し替え時に許可照会と位置の待機を両方中止する", async (t) => {
 	const { stopped, permissions } = browser(t);
 	permissions.query = () => new Promise(() => {});

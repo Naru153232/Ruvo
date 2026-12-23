@@ -13,6 +13,7 @@ mod engine;
 mod hit;
 mod input;
 mod layout;
+mod location;
 mod motion;
 mod notifications;
 mod paint;

@@ -15,6 +15,7 @@ export type Engine = {
 		haptics?: boolean;
 		notifications?: boolean;
 		camera?: boolean;
+		location?: boolean;
 	}>;
 	deviceId?: number;
 	storageScope?: string;
