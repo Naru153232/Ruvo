@@ -241,7 +241,6 @@ impl State {
 				self.rev += 1;
 				let mut update = set.into_update(self.rev);
 
-
 				// CSS を含まない差分では、前回の警告を残す。
 				if !update.styles.is_empty() {
 					let found = crate::styles::warnings(&self.root, &update.styles);
