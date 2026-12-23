@@ -16,6 +16,11 @@ function installVelixRuntime(provideModules) {
 		return;
 	}
 
+	/** 1件の記録の長さと、Engineが受け取るまでにためる件数の上限。 */
+	const MAX_LOG_LENGTH = 8000;
+	const MAX_LOGS = 1000;
+	/** 例外に付ける呼び出しの数の上限。 */
+	const MAX_FRAMES = 10;
 	const isBrowser = typeof document !== "undefined" || typeof WorkerGlobalScope !== "undefined";
 
 	/** Engineにまだ渡していない結果。 */
@@ -132,9 +137,11 @@ function installVelixRuntime(provideModules) {
 	// ---- エラー ----
 
 	/** スタックの1行から、ファイルと位置を読む。V8とQuickJSは `at`、JavaScriptCoreは `@` で書く。 */
-	const FRAME = /^\s*(?:at (?:.*? \()?|[^@]*@)?(.+?):(\d+)(?::(\d+))?\)?$/;
+	const FRAME = /^\s*(?:at (?:(.*?) \()?|([^@]*)@)?(.+?):(\d+)(?::(\d+))?\)?$/;
+	/** JSエンジンが、名前のない関数やファイルの直下に付ける名前。 */
+	const UNNAMED = /^$|<|^(?:anonymous|eval|eval code|global code)$/;
 
-	/** 例外を、Engineに渡す形にする。位置は、できるだけアプリのファイルを指す。 */
+	/** 例外を、Engineに渡す形にする。位置と呼び出しは、できるだけアプリのファイルだけを指す。 */
 	function describe(error) {
 		const isError = error !== null && typeof error === "object" && "message" in error;
 		const message = isError ? `${error.name ?? "Error"}: ${error.message}` : String(error);
@@ -143,15 +150,18 @@ function installVelixRuntime(provideModules) {
 		const frames = String(stack || "")
 			.split("\n")
 			.map((line) => FRAME.exec(line))
-			.filter((match) => match && modules.has(match[1]))
-			.map(([, module, line, column]) => ({
+			.filter((match) => match && modules.has(match[3]))
+			.map(([, called, owner, module, line, column]) => ({
+				function: UNNAMED.test(called ?? owner ?? "") ? null : (called ?? owner),
 				module,
 				line: Number(line),
 				column: column ? Number(column) : null,
 			}));
-		const own = frames.find((frame) => !/^velix(\/|$)/.test(frame.module));
+		const own = frames.filter((frame) => !/^velix(\/|$)/.test(frame.module));
+		const calls = own.length ? own : frames;
 
-		return { message, ...(own ?? frames[0]) };
+		// 1つだけなら位置と同じなので、一覧にしない。
+		return { message, ...calls[0], stack: calls.length > 1 ? calls.slice(0, MAX_FRAMES) : [] };
 	}
 
 	// ---- console ----
@@ -177,11 +187,34 @@ function installVelixRuntime(provideModules) {
 		return String(value);
 	}
 
+	/** 記録を1件ためる。長すぎるものは切り、受け取られないまま増えたものは捨てる。 */
+	function addLog(level, values) {
+		const count = output.logs.length;
+
+		if (count > MAX_LOGS) {
+			return;
+		}
+
+		if (count === MAX_LOGS) {
+			output.logs.push(["warn", "ログが多すぎるため、一部を省略しました"]);
+			return;
+		}
+
+		let text = values.map(format).join(" ");
+
+		if (text.length > MAX_LOG_LENGTH) {
+			// 文字の途中で切ると、Engineが読めない文字列になる。
+			const head = text.slice(0, MAX_LOG_LENGTH).replace(/[\uD800-\uDBFF]$/, "");
+
+			text = `${head}…（残り ${text.length - head.length} 文字を省略）`;
+		}
+
+		output.logs.push([level, text]);
+		notify();
+	}
+
 	if (!isBrowser) {
-		const log = (level) => (...values) => {
-			output.logs.push([level, values.map(format).join(" ")]);
-			notify();
-		};
+		const log = (level) => (...values) => addLog(level, values);
 
 		global.console = {
 			debug: log("debug"),
@@ -265,7 +298,7 @@ function installVelixRuntime(provideModules) {
 
 	/** Engineが呼ぶ関数。引数と戻り値は文字列。 */
 	global.__velixHost = {
-		...provideModules(modules, load, guard),
+		...provideModules(modules, load, guard, isBrowser ? addLog : null),
 		/** イベントを配り、アプリが処理したら `"true"` を返す。 */
 		event(json) {
 			const { now, id, type, payload } = JSON.parse(json);
@@ -321,7 +354,13 @@ function installVelixRuntime(provideModules) {
 				wake = Math.min(wake ?? Infinity, timer.at);
 			}
 
-			const result = JSON.stringify({ ...output, wake, frame: frameCallbacks.size > 0 });
+			const result = JSON.stringify({
+				...output,
+				// ブラウザは自身のconsoleで表示する。
+				isShown: isBrowser,
+				wake,
+				frame: frameCallbacks.size > 0,
+			});
 
 			output = { ops: [], logs: [], errors: [] };
 			return result;

@@ -49,6 +49,7 @@ export default function App(): JSX.Element {
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
+| `Canvas` | 図形、文字、画像を座標で置く。[使い方](../use/canvas.md) |
 | `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |
 | `Stack` | 子を同じ場所に重ねる。[使い方](../use/layout.md) |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
@@ -114,9 +115,13 @@ function play(): void {
 
 `velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
 
+`velix/device` の [Screen](../use/screen.md) で、ステータスバーの表示、画面の向き、自動消灯を、部品を表示している間だけ変えられます。
+
 [おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
 
 [外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。
+
+[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
 
 [撮影とプレビュー](camera.md) では `velix/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
 
@@ -128,6 +133,7 @@ function play(): void {
 - ポインターの開始・移動・終了・中断、フォーカス、キー、スクロールを受け取れます。コールバックの型は [jsx-runtime.ts](../../packages/velix/src/jsx-runtime.ts) にあります。
 - 同時に触れた指は `pointerId` で区別します。開始時に番号を記録し、`onPointerUp` と `onPointerCancel` の両方でその番号を外します。スクロールへの切り替え、ウィンドウのフォーカス喪失やアプリの中断で取り消しが届きます。指を離すと同じ番号が再利用される場合があります。
 - イベントは対象から親に伝わります。`stopPropagation()` で親への伝播を止め、`preventDefault()` でエンジンの既定の動作を抑制します。
+- 表示した文字は選択してコピーできます。止め方は[文字の選択](../use/text-selection.md)にあります。
 - キーイベントは、画面内で伝播が止まらず既定の動作も抑制されなかったときに、アプリの購読先に届きます。処理する購読先は `preventDefault()` でキーを消費できます。
 - アプリのイベント名は `pause`、`resume`、`viewport`、`memorywarning`、`keydown`、`keyup` です。どの通知が届くかはホストと OS に依存します。
 

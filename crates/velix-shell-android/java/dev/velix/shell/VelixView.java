@@ -41,6 +41,13 @@ final class VelixView extends SurfaceView
 		void onStatus(String message);
 	}
 
+	/** ステータスバーや向きなど、ウィンドウの設定を受け持つ相手。 */
+	interface ScreenListener {
+		/** 引数の意味は HostCallbacks.setScreen と同じ。 */
+		void onScreen(boolean statusBarHidden, int statusBarContent, int orientation,
+				boolean keepAwake);
+	}
+
 	/** 明示的に有効にした同梱版だけが持つ、一回分の位置の窓口。 */
 	interface Positioning {
 		/** 構成と OS を調べる。 */
@@ -96,6 +103,7 @@ final class VelixView extends SurfaceView
 	}
 
 	private final StatusListener listener;
+	private final ScreenListener screen;
 	private final Keyboard keyboard;
 	private final Notifications notifications;
 	private final Positioning positioning;
@@ -123,10 +131,11 @@ final class VelixView extends SurfaceView
 	/** 直前に押した、濁点のように次の文字と組み合わさるキー。なければ 0。 */
 	private int deadKey;
 
-	/** 描画面と説明の表示先を用意する。 */
-	VelixView(Activity context, StatusListener listener) {
+	/** 描画面と、説明やウィンドウの設定を受け持つ相手を用意する。 */
+	VelixView(Activity context, StatusListener listener, ScreenListener screen) {
 		super(context);
 		this.listener = listener;
+		this.screen = screen;
 		keyboard = new Keyboard(this);
 		notifications = DeviceFeatures.notifications(this, context, handler);
 		camera = DeviceFeatures.camera(this, context, handler);
@@ -640,6 +649,17 @@ final class VelixView extends SurfaceView
 		}
 
 		return notifications != null && notifications.receive(code, permissions, results);
+	}
+
+	/** Engine の処理中に画面が変わって呼び返されないよう、処理が終わってから反映する。 */
+	@Override
+	public void setScreen(boolean statusBarHidden, int statusBarContent, int orientation,
+			boolean keepAwake) {
+		handler.post(() -> {
+			if (!finished) {
+				screen.onScreen(statusBarHidden, statusBarContent, orientation, keepAwake);
+			}
+		});
 	}
 
 	/** システムとビューの触覚設定に従う。強制するフラグや直接の振動制御は使わない。 */
