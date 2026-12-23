@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Android の代わりに Native を呼ぶ。 */
 final class JniTest implements HostCallbacks {
-	private static final float[] METRICS = {400, 800, 2, 0, 0, 0, 0, 0, 1, 0};
+	private static final float[] METRICS = {400, 800, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0};
 
 	private final Semaphore events = new Semaphore(0);
 	private String clipboard;
@@ -179,7 +179,7 @@ final class JniTest implements HostCallbacks {
 	/** 起動できない理由が例外の文になる。 */
 	private void rejectsBadMetrics() {
 		try {
-			Native.create(this, null, new float[10], false, false, "ja-JP");
+			Native.create(this, null, new float[16], false, false, "ja-JP");
 		} catch (RuntimeException error) {
 			check("理由", "画面の大きさが決まっていません", error.getMessage());
 			return;

@@ -5,7 +5,7 @@ use velix_platform::Color;
 use super::style::Style;
 use super::token::Tok;
 use super::value::{Length, Units};
-use super::{apply_box, apply_motion, apply_paint, apply_text};
+use super::{apply_box, apply_grid, apply_motion, apply_paint, apply_text};
 
 /// 宣言を反映した結果。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +47,7 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 	}
 	let mut next = style.clone();
 	let result = apply_box::apply(&mut next, name, value, cx)
+		.or_else(|| apply_grid::apply(&mut next, name, value, cx))
 		.or_else(|| apply_text::apply(&mut next, name, value, cx))
 		.or_else(|| apply_paint::apply(&mut next, name, value, cx))
 		.or_else(|| apply_motion::apply(&mut next, name, value))

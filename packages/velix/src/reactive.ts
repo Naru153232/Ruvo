@@ -270,6 +270,8 @@ export function subscribe(work: () => Cleanup): Run {
 	/** 前の購読と後処理を先に片付ける。解除と再評価が重なっても一度だけ実行する。 */
 	function release(): void {
 		unlisten();
+		// 解除関数が残っていても、読んだ計算値とその結果を手放す。
+		reads = { direct: new Set(), derived: new Map() };
 
 		const previous = cleanup;
 
