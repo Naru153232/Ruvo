@@ -93,6 +93,77 @@ fn notifications_javascriptcore() {
 	notifications(velix_js_jsc::JscEngine::new().unwrap());
 }
 
+/// サンプルの照会が二度失敗しても申請はせず、手動で再確認した結果だけを採用する。
+fn retry(js: impl JsEngine) {
+	use velix_platform::{DeviceError, Event, Viewport};
+	let dir = tempfile::tempdir().unwrap();
+	for (name, source) in [
+		(
+			"App.tsx",
+			include_str!("../../../examples/notifications/src/App.tsx"),
+		),
+		(
+			"App.css",
+			include_str!("../../../examples/notifications/src/App.css"),
+		),
+	] {
+		std::fs::write(dir.path().join(name), source).unwrap();
+	}
+	let update = Compiler::new(dir.path(), "App.tsx").build_all().unwrap();
+	let mut app = App::from_js(js);
+	app.engine
+		.handle(Event::Viewport(Viewport::new(390.0, 844.0, 2.0)));
+	app.engine.apply_update(update.into_update(1));
+	for note in [
+		"処理できませんでした。再確認してください",
+		"通知の設定を取得できません。少し待って再確認してください",
+	] {
+		let query = app.record.borrow_mut().notifications.pop().unwrap();
+		assert_eq!(query.action, NotificationAction::Query);
+		app.engine
+			.complete_notification(query.token, Err(DeviceError::Io));
+		app.engine.frame();
+		let nodes = app.engine.semantics();
+		assert!(nodes.iter().any(|node| node.label == "未確認"));
+		assert!(nodes.iter().any(|node| node.label == note));
+		assert!(
+			!nodes
+				.iter()
+				.any(|node| matches!(node.label.as_str(), "通知の許可を求める" | "通知を送る"))
+		);
+		let retry = nodes
+			.iter()
+			.find(|node| node.label == "設定を再確認")
+			.unwrap()
+			.id;
+		assert!(app.engine.accessibility_activate(retry));
+		app.engine
+			.complete_notification(query.token, Ok(NotificationOutcome::Granted));
+		assert!(!app.texts().iter().any(|text| text == "オン"));
+	}
+	let query = app.record.borrow_mut().notifications.pop().unwrap();
+	assert_eq!(query.action, NotificationAction::Query);
+	app.engine
+		.complete_notification(query.token, Ok(NotificationOutcome::Prompt));
+	assert!(app.texts().iter().any(|text| text == "未設定"));
+	assert!(app.texts().iter().any(|text| text == "通知の許可を求める"));
+	assert!(app.record.borrow().notifications.is_empty());
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+}
+
+/// Android と同じ処理系で手動再照会を確認する。
+#[test]
+fn retry_quickjs() {
+	retry(QuickJsEngine::new().unwrap());
+}
+
+/// Apple と同じ処理系でも遅れて届いた応答を無視する。
+#[cfg(target_vendor = "apple")]
+#[test]
+fn retry_javascriptcore() {
+	retry(velix_js_jsc::JscEngine::new().unwrap());
+}
+
 /// SDK を経由しない命令で、起動時、重複、タイマーからの投稿を拒否する。
 #[test]
 fn rejects_invalid_commands() {
