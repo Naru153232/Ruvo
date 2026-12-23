@@ -32,6 +32,8 @@ pub struct Input {
 	/// マウスの位置。画面が変わったときにホバーを調べ直す。
 	pub mouse: Option<Point>,
 	pub scrolling: Scrolling,
+	/// 最後のメニューを開く操作を、アプリが使ったか。
+	menu_used: bool,
 	cursor: Cursor,
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
@@ -219,6 +221,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.pointer_cancel(previous.last);
 		}
 
+		// 要素のない所を押したときに、前の結果を残さない。
+		self.input.menu_used = false;
 		self.update_layout(now);
 		self.stop_scroll();
 		let Some(target) = hit(&self.tree, point) else {
@@ -263,7 +267,27 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			);
 		}
 
+		if event.button == PointerButton::Secondary {
+			self.open_menu(target, point);
+		}
+
 		true
+	}
+
+	/// メニューを開く操作を伝え、アプリが使ったかを返す。
+	fn open_menu(&mut self, target: NodeId, point: Point) -> bool {
+		self.refresh_input_focus();
+
+		let used = input_available(&self.tree, target)
+			&& self.emit(target, "contextmenu", point_payload(point));
+
+		self.input.menu_used = used;
+		used
+	}
+
+	/// 最後の右クリックで、アプリがメニューを開いたかを返す。OSの標準のメニューを出すかの判断に使う。
+	pub fn context_menu_used(&self) -> bool {
+		self.input.menu_used
 	}
 
 	/// マウスで文字を押したときに、キャレットを置くか、選択を始めるか、単語を選ぶ。
@@ -508,9 +532,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for (pointer, target, point) in targets {
 			self.refresh_input_focus();
 
-			if input_available(&self.tree, target)
-				&& !self.emit(target, "longpress", point_payload(point))
+			if !input_available(&self.tree, target)
+				|| self.emit(target, "longpress", point_payload(point))
 			{
+				continue;
+			}
+
+			// 指とペンの長押しは、マウスの右クリックと同じ操作として扱う。
+			let is_mouse = (self.input.presses.get(&pointer))
+				.is_some_and(|press| press.last.kind == PointerKind::Mouse);
+
+			if is_mouse || !self.open_menu(target, point) {
 				self.select_by_long_press(pointer, point);
 			}
 		}
@@ -795,6 +827,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		match &*event.key {
 			"Tab" if event.down => self.move_focus(event.modifiers.shift),
+			"ContextMenu" if event.down => self.open_menu_by_key(focus),
+			"F10" if event.down && event.modifiers.shift => self.open_menu_by_key(focus),
 			"Escape" if event.down && focus.is_some() => {
 				self.focus(None, false);
 				true
@@ -812,6 +846,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			_ => self.scroll_key(event),
 		}
+	}
+
+	/// フォーカスした要素の中央で、メニューを開く操作を伝える。
+	fn open_menu_by_key(&mut self, focus: Option<NodeId>) -> bool {
+		let Some(target) = focus.or(self.tree.root) else {
+			return false;
+		};
+		let rect = screen_rect(&self.tree, target);
+
+		self.open_menu(
+			target,
+			Point {
+				x: rect.x + rect.width / 2.0,
+				y: rect.y + rect.height / 2.0,
+			},
+		)
 	}
 
 	/// 次か前の要素へフォーカスを移す。移せる要素があったかを返す。
