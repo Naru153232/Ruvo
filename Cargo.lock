@@ -2994,6 +2994,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "velix-desktop"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "velix-dev-client",
+ "velix-engine",
+ "velix-js-quickjs",
+ "velix-platform",
+ "velix-protocol",
+ "velix-render-cpu",
+ "velix-storage",
+ "velix-text-parley",
+]
+
+[[package]]
 name = "velix-dev-client"
 version = "0.1.0"
 dependencies = [
