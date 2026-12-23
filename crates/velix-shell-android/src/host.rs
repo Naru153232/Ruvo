@@ -17,8 +17,8 @@ use velix_dev_client::{DevLink, LinkEvent};
 use velix_engine::{EditCommand, Engine};
 use velix_js_quickjs::QuickJsEngine;
 use velix_platform::{
-	Event, KeyEvent, Lifecycle, LogLevel, Platform, PointerKind, PointerPhase, Size, TextInput,
-	Viewport, WheelEvent,
+	Event, KeyEvent, Lifecycle, LogLevel, Platform, PointerEvent, PointerKind, PointerPhase, Size,
+	TextInput, Viewport, WheelEvent,
 };
 #[cfg(feature = "development")]
 use velix_protocol::ServerMessage;
@@ -47,6 +47,9 @@ const TRIM_MEMORY_UI_HIDDEN: i32 = 20;
 /// `onTrimMemory` の値。これ以上はメモリが足りない。
 const TRIM_MEMORY_RUNNING_LOW: i32 = 10;
 
+/// 触れただけとみなす動きの上限。Engine がスクロールを始める距離と同じ論理ピクセル。
+const TAP_SLOP: f32 = 8.0;
+
 /// 接続設定がないときに表示する説明。
 #[cfg(feature = "development")]
 const NO_SERVER: &str =
@@ -71,6 +74,8 @@ pub struct Host {
 	viewport: Viewport,
 	lifecycle: Lifecycle,
 	pointers: Pointers,
+	/// 触れてから動いていない指の番号と位置。
+	tap: Option<(u64, f32, f32)>,
 	ime: ImeSession,
 	/// Java 側に伝えた、編集中の欄。
 	input: Option<TextInput>,
@@ -190,6 +195,7 @@ impl Host {
 			viewport,
 			lifecycle: Lifecycle::Inactive,
 			pointers: Pointers::default(),
+			tap: None,
 			ime: ImeSession::default(),
 			input: None,
 			known_text: None,
@@ -336,9 +342,26 @@ impl Host {
 		for event in self.pointers.translate(motion) {
 			self.engine.handle(Event::Pointer(event));
 			// 利用者がキーボードだけを閉じていた場合に、触れると出し直す。
-			self.show_keyboard |=
-				event.phase == PointerPhase::Up && event.kind != PointerKind::Mouse;
+			self.show_keyboard |= self.track_tap(&event);
 		}
+	}
+
+	/// 指かペンで触れてほとんど動かさずに離したときだけ `true` を返す。スクロールと区別する。
+	fn track_tap(&mut self, event: &PointerEvent) -> bool {
+		match event.phase {
+			PointerPhase::Down => {
+				self.tap =
+					(event.kind != PointerKind::Mouse).then_some((event.id, event.x, event.y));
+			}
+			PointerPhase::Move => {
+				self.tap = self.tap.filter(|&(id, x, y)| {
+					id != event.id || (event.x - x).hypot(event.y - y) <= TAP_SLOP
+				});
+			}
+			PointerPhase::Up => return self.tap.take_if(|tap| tap.0 == event.id).is_some(),
+			PointerPhase::Cancel | PointerPhase::Leave => self.tap = None,
+		}
+		false
 	}
 
 	/// ホイールの回転を伝える。
@@ -476,7 +499,10 @@ impl Host {
 
 	/// 仮想要素が現在も有効かを確認し、ボタンの押下か入力欄の編集を始める。
 	pub fn activate(&mut self, node: u64) -> bool {
-		self.engine.accessibility_activate(node)
+		let activated = self.engine.accessibility_activate(node);
+		// ボタンなら編集が終わるので、この依頼は使われない。
+		self.show_keyboard |= activated;
+		activated
 	}
 
 	/// 画面の代わりに表示する説明を返す。
