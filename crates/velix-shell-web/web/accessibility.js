@@ -15,6 +15,7 @@ import { createEditor } from "./text-input.js";
  * @property {[number, number, number, number]} bounds 左、上、幅、高さ
  * @property {boolean} disabled 操作不可か
  * @property {boolean} focused Engine にフォーカスがあるか
+ * @property {boolean} [multiline] 改行を入れられる入力欄か
  */
 
 /**
@@ -80,9 +81,9 @@ export class Accessibility {
 	editor(low, high) {
 		this.flush();
 		const id = (BigInt(high >>> 0) << 32n) | BigInt(low >>> 0);
-		const element = this.elements.get("textbox-" + id);
+		const element = /** @type {HTMLInputElement | undefined} */ (this.elements.get("textbox-" + id));
 
-		return element instanceof HTMLInputElement && !element.disabled ? element : null;
+		return element && !element.disabled ? element : null;
 	}
 
 	/**
@@ -92,7 +93,7 @@ export class Accessibility {
 	 * @returns {HTMLElement} 作成した要素
 	 */
 	create(item) {
-		const element = item.role === "textbox" ? createEditor()
+		const element = item.role === "textbox" ? createEditor(item.multiline)
 			: document.createElement(item.pressable ? "button" : "span");
 
 		if (!["button", "textbox", "text"].includes(item.role)) {
@@ -120,6 +121,30 @@ export class Accessibility {
 		}
 
 		return element;
+	}
+
+	/**
+	 * 入力欄の値と操作の可否をそろえる。編集中の欄の値には触れない。
+	 *
+	 * @param {HTMLInputElement} element 入力欄
+	 * @param {Item} item 読み上げ要素
+	 */
+	updateField(element, item) {
+		const value = item.value ?? "";
+
+		element.disabled = item.disabled;
+
+		if (element.id === "velix-text-input") {
+			return;
+		}
+
+		if (!item.multiline) {
+			element.type = item.value === null ? "password" : "text";
+		}
+
+		if (element.value !== value) {
+			element.value = value;
+		}
 	}
 
 	/**
@@ -156,17 +181,8 @@ export class Accessibility {
 				element.setAttribute("aria-label", item.label);
 
 				// 編集中の値と選択、IME の変換範囲は TextInput が管理する。
-				if (element instanceof HTMLInputElement) {
-					element.disabled = item.disabled;
-
-					if (element.id !== "velix-text-input") {
-						element.type = item.value === null ? "password" : "text";
-						const value = item.value ?? "";
-
-						if (element.value !== value) {
-							element.value = value;
-						}
-					}
+				if (item.role === "textbox") {
+					this.updateField(/** @type {HTMLInputElement} */ (element), item);
 				}
 			}
 

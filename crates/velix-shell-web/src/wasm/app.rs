@@ -1,6 +1,6 @@
 //! Engine と描画、ブラウザの入力欄をまとめて持つ。
 
-use velix_engine::Engine;
+use velix_engine::{EditCommand, Engine, Motion};
 use velix_platform::{Event, Renderer, ScriptError, TextInput, TextInputKind, Viewport};
 #[cfg(not(feature = "packaged"))]
 use velix_protocol::{EngineMessage, ServerMessage};
@@ -27,7 +27,7 @@ pub enum TextInputUpdate {
 	Start {
 		id: u64,
 		text: String,
-		numbers: [f32; 8],
+		numbers: [f32; 9],
 	},
 	Stop,
 }
@@ -175,6 +175,25 @@ impl App {
 		self.engine.platform_mut().is_text_input_stale = true;
 	}
 
+	/// 入力欄の編集を元に戻すか、やり直す。
+	pub fn restore_edit(&mut self, is_redo: bool) {
+		let command = if is_redo {
+			EditCommand::Redo
+		} else {
+			EditCommand::Undo
+		};
+		let has_changed = self.engine.edit(command);
+
+		self.engine.platform_mut().is_text_input_stale |= has_changed;
+	}
+
+	/// 複数行の入力欄のキャレットを動かす。
+	pub fn move_caret(&mut self, to: Motion, extend: bool) {
+		let has_moved = self.engine.edit(EditCommand::Move { to, extend });
+
+		self.engine.platform_mut().is_text_input_stale |= has_moved;
+	}
+
 	/// 入力欄がフォーカスを失ったので、変換中の文字を確定する。
 	pub fn finish_edit(&mut self) {
 		self.engine.finish_composing();
@@ -228,7 +247,7 @@ impl TextInputUpdate {
 }
 
 /// 入力欄の状態を数値の並びにする。
-fn describe_input(input: &TextInput, state: &EditState) -> [f32; 8] {
+fn describe_input(input: &TextInput, state: &EditState) -> [f32; 9] {
 	let kind = match input.kind {
 		TextInputKind::Text => 0.0,
 		TextInputKind::Number => 1.0,
@@ -248,5 +267,6 @@ fn describe_input(input: &TextInput, state: &EditState) -> [f32; 8] {
 		caret.height,
 		kind,
 		f32::from(u8::from(input.secure)),
+		f32::from(u8::from(input.multiline)),
 	]
 }
