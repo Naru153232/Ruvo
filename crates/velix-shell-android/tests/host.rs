@@ -106,16 +106,24 @@ impl App {
 
 	/// 指を1本動かす。`action` は MotionEvent の番号、位置は論理ピクセル。
 	fn touch(&mut self, action: i32, x: f32, y: f32) {
+		self.fingers(action, 0, &[(0, x, y)]);
+	}
+
+	/// 触れている指すべての番号と位置を渡す。`index` は、触れるか離した指の並び順。
+	fn fingers(&mut self, action: i32, index: usize, fingers: &[(i32, f32, f32)]) {
+		let pointers = fingers.iter().map(|&(id, x, y)| Pointer {
+			id,
+			tool: 1,
+			x: x * 2.0,
+			y: y * 2.0,
+		});
+
 		self.host.motion(&Motion {
 			action,
+			index,
 			density: 2.0,
 			size: (400.0, 800.0),
-			pointers: vec![Pointer {
-				id: 0,
-				tool: 1,
-				x: x * 2.0,
-				y: y * 2.0,
-			}],
+			pointers: pointers.collect(),
 			..Motion::default()
 		});
 	}
@@ -318,6 +326,47 @@ fn keeps_the_keyboard_closed_after_a_drag() {
 	assert_eq!(output.input, None);
 	assert!(!output.show_keyboard);
 	assert!(app.tap(20.0, 25.0).show_keyboard);
+}
+
+/// 1本目を動かしている間に2本目が触れて離れても、閉じたキーボードを出さない。
+#[test]
+fn keeps_the_keyboard_closed_while_another_finger_drags() {
+	let mut app = App::new();
+	app.tap(20.0, 25.0);
+
+	app.touch(0, 20.0, 25.0);
+	app.touch(2, 20.0, 45.0);
+	let both = [(0, 20.0, 45.0), (1, 30.0, 25.0)];
+	app.fingers(5, 1, &both);
+	app.fingers(6, 1, &both);
+
+	assert!(!app.host.take_output().show_keyboard);
+}
+
+/// 欄に触れた指より後に別の指が触れても、欄の指を離すとキーボードを出し直す。
+#[test]
+fn reopens_the_keyboard_while_another_finger_rests() {
+	let mut app = App::new();
+	app.tap(20.0, 25.0);
+
+	app.touch(0, 20.0, 25.0);
+	let both = [(0, 20.0, 25.0), (1, 30.0, 300.0)];
+	app.fingers(5, 1, &both);
+	app.fingers(6, 0, &both);
+
+	let output = app.host.take_output();
+	assert_eq!(output.input, None);
+	assert!(output.show_keyboard);
+}
+
+/// 支援技術が文字を設定するために編集を始めても、閉じたキーボードを出さない。
+#[test]
+fn keeps_the_keyboard_closed_when_accessibility_sets_text() {
+	let mut app = App::new();
+	app.tap(20.0, 25.0);
+
+	assert!(app.host.start_editing(2));
+	assert!(!app.host.take_output().show_keyboard);
 }
 
 /// 支援技術から編集中の欄を押しても、閉じたキーボードを出し直す。ボタンでは出さない。

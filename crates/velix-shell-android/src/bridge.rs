@@ -339,7 +339,7 @@ impl Services for JavaServices {
 
 	/// Android の機能で画像を読む。
 	fn decode_image(&self, data: &[u8]) -> Option<Image> {
-		self.call(|env, callbacks| {
+		let (image, orientation) = self.call(|env, callbacks| {
 			let data = env.byte_array_from_slice(data)?;
 			let size = JIntArray::new(env, 3)?;
 			let pixels = env.call_method(
@@ -353,7 +353,9 @@ impl Services for JavaServices {
 				return Ok(None);
 			}
 			let pixels = env.cast_local::<JByteArray>(pixels)?;
-			let pixels = env.convert_byte_array(pixels)?;
+			let bytes = env.convert_byte_array(&pixels)?;
+			// 大きな写真では、向きを直す間に同じ画素を何枚も持たないよう、ここで手放す。
+			env.delete_local_ref(pixels);
 
 			let mut values = [0; 3];
 			size.get_region(env, 0, &mut values)?;
@@ -364,12 +366,14 @@ impl Services for JavaServices {
 				let image = Image {
 					width,
 					height,
-					pixels,
+					pixels: bytes,
 				};
 
-				upright(image, orientation)
+				(image, orientation)
 			}))
-		})?
+		})??;
+
+		Some(upright(image, orientation))
 	}
 }
 
@@ -916,6 +920,20 @@ pub extern "system" fn activate<'a>(
 ) -> jboolean {
 	env.with_env(|_| -> Result<jboolean> {
 		Ok(with_host(id, |host| host.activate(node as u64)).unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 支援技術が文字を設定する入力欄の編集を始める。古い要素なら `false`。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn start_editing<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> {
+		Ok(with_host(id, |host| host.start_editing(node as u64)).unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
 }

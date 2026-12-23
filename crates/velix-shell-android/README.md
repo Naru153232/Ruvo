@@ -1,7 +1,7 @@
 # velix-shell-android
 
 Velix のアプリを Android の1つの Activity で動かす、開発版と同梱版のホスト。WebView は使わない。
-以下の表と手順は開発版のもの。同梱版は `velix build android` で作り、アプリ ID はアプリごとに決まる。[違い](../../docs/decisions/packaging.md) を参照。
+以下の表と手順は開発版のもの。同梱版は `velix build android` で作り、アプリ ID は設定の `appId` で決める。省略すると `dev.velix.app.local` を共用する。[違い](../../docs/decisions/packaging.md) を参照。
 
 | 項目 | 値 |
 |---|---|

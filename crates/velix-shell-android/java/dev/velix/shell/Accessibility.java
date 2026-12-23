@@ -208,7 +208,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 		}
 		if (action == AccessibilityNodeInfo.ACTION_SET_TEXT && item.role.equals("textbox") && arguments != null) {
 			CharSequence text = arguments.getCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE);
-			if (text == null || !Native.activate(host, item.node)) return false;
+			if (text == null || !Native.startEditing(host, item.node)) return false;
 			Native.edit(host, Native.SELECT_ALL);
 			Native.commitText(host, text.toString(), 1);
 			view.flush();

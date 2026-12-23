@@ -55,6 +55,15 @@ const TAP_SLOP: f32 = 8.0;
 const NO_SERVER: &str =
 	"開発サーバーの接続先がありません。\nvelix dev android から起動してください";
 
+/// 触れている指かペン。
+struct Touch {
+	id: u64,
+	/// 触れ始めた位置。
+	start: (f32, f32),
+	/// 触れただけとみなす範囲を一度でも出たか。
+	moved: bool,
+}
+
 /// 動いている Engine と、その入出力。UI スレッドだけで使う。
 pub struct Host {
 	engine: AndroidEngine,
@@ -74,8 +83,8 @@ pub struct Host {
 	viewport: Viewport,
 	lifecycle: Lifecycle,
 	pointers: Pointers,
-	/// 触れてから動いていない指の番号と位置。
-	tap: Option<(u64, f32, f32)>,
+	/// 触れている指とペン。
+	touches: Vec<Touch>,
 	ime: ImeSession,
 	/// Java 側に伝えた、編集中の欄。
 	input: Option<TextInput>,
@@ -195,7 +204,7 @@ impl Host {
 			viewport,
 			lifecycle: Lifecycle::Inactive,
 			pointers: Pointers::default(),
-			tap: None,
+			touches: Vec::new(),
 			ime: ImeSession::default(),
 			input: None,
 			known_text: None,
@@ -346,20 +355,44 @@ impl Host {
 		}
 	}
 
-	/// 指かペンで触れてほとんど動かさずに離したときだけ `true` を返す。スクロールと区別する。
+	/// 指かペンで触れてほとんど動かさずに離したときだけ `true` を返す。スクロールと区別するため、
+	/// ほかの指が動いている間も `false` にする。
 	fn track_tap(&mut self, event: &PointerEvent) -> bool {
-		match event.phase {
-			PointerPhase::Down => {
-				self.tap =
-					(event.kind != PointerKind::Mouse).then_some((event.id, event.x, event.y));
+		if event.kind == PointerKind::Mouse {
+			return false;
+		}
+
+		let index = self.touches.iter().position(|touch| touch.id == event.id);
+
+		match (event.phase, index) {
+			(PointerPhase::Move, Some(index)) => {
+				let touch = &mut self.touches[index];
+				let (x, y) = touch.start;
+
+				touch.moved |= (event.x - x).hypot(event.y - y) > TAP_SLOP;
 			}
-			PointerPhase::Move => {
-				self.tap = self.tap.filter(|&(id, x, y)| {
-					id != event.id || (event.x - x).hypot(event.y - y) <= TAP_SLOP
+			(PointerPhase::Up, Some(index)) => {
+				let moved = self.touches.iter().any(|touch| touch.moved);
+
+				self.touches.remove(index);
+
+				return !moved;
+			}
+			(PointerPhase::Down, index) => {
+				if let Some(index) = index {
+					self.touches.remove(index);
+				}
+
+				self.touches.push(Touch {
+					id: event.id,
+					start: (event.x, event.y),
+					moved: false,
 				});
 			}
-			PointerPhase::Up => return self.tap.take_if(|tap| tap.0 == event.id).is_some(),
-			PointerPhase::Cancel | PointerPhase::Leave => self.tap = None,
+			(PointerPhase::Cancel, Some(index)) => {
+				self.touches.remove(index);
+			}
+			_ => {}
 		}
 
 		false
@@ -498,13 +531,18 @@ impl Host {
 		}
 	}
 
-	/// 仮想要素が現在も有効かを確認し、ボタンの押下か入力欄の編集を始める。
+	/// 支援技術から、ボタンを押すか入力欄の編集を始める。閉じたキーボードも出し直す。
 	pub fn activate(&mut self, node: u64) -> bool {
 		let activated = self.engine.accessibility_activate(node);
 		// ボタンなら編集が終わるので、この依頼は使われない。
 		self.show_keyboard |= activated;
 
 		activated
+	}
+
+	/// 支援技術が文字を設定する前に、入力欄の編集を始める。キーボードは出し直さない。
+	pub fn start_editing(&mut self, node: u64) -> bool {
+		self.engine.accessibility_activate(node)
 	}
 
 	/// 画面の代わりに表示する説明を返す。

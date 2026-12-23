@@ -133,14 +133,15 @@ final class JniTest implements HostCallbacks {
 		return true;
 	}
 
-	/** 届いた中身を覚え、1画素の画像を返す。 */
+	/** 届いた中身を覚え、横に2画素で、時計回りに 90 度回す向きの画像を返す。 */
 	@Override
 	public byte[] decodeImage(byte[] data, int[] size) {
 		decoded = new String(data, StandardCharsets.UTF_8);
-		size[0] = 1;
+		size[0] = 2;
 		size[1] = 1;
 		size[2] = 6;
-		return new byte[] {1, 2, 3, (byte) 255};
+
+		return new byte[] {1, 2, 3, (byte) 255, 4, 5, 6, (byte) 255};
 	}
 
 	/** 値が同じかを確かめる。 */
@@ -190,6 +191,7 @@ final class JniTest implements HostCallbacks {
 		check("文字", null, Native.text(id, new int[4]));
 		check("説明", null, Native.status(id));
 		check("古い読み上げ要素", false, Native.activate(id, 2));
+		check("古い入力欄", false, Native.startEditing(id, 2));
 		check("古い読み上げ一覧", null, Native.semantics(id));
 		check("戻る", false, Native.goBack(id));
 		Native.surface(id, null);
@@ -286,6 +288,8 @@ final class JniTest implements HostCallbacks {
 		Native.draw(id);
 		Native.takeOutput(id, output);
 		check("描いた後", 0, output[Native.OUT_FLAGS] & Native.FRAME);
+		// 横に2画素の画像が、向きを直して縦長になっている。幅は画面いっぱいに広がる。
+		check("画像の向き", true, Native.semantics(id).contains(",200.0,400.0]"));
 		check("入力欄を読み上げる", true, Native.semantics(id).contains("\"role\":\"textbox\""));
 		check("存在しない要素", false, Native.activate(id, 99));
 		check("画像は押せない", false, Native.activate(id, 3));
