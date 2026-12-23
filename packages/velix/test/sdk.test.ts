@@ -334,7 +334,16 @@ test("SDK を評価し直すと、イベントの受け口も新しくなる", a
 		original(handler);
 	};
 	// クエリを付けると、同じファイルが別のモジュールとしてもう一度評価される。
+	const { getViewport } = await import("velix");
+	host.emit(0, "viewport", { width: 390, height: 844 });
 	await import("../src/app.ts" + "?again");
 	engine.onEvent = original;
 	assert.equal(registered, 1);
+	// 起動時の viewport で、届いた後の値を上書きしない。
+	assert.equal(getViewport().width, 390);
+});
+
+test("state() に渡した関数は、呼ばずに値として持つ", () => {
+	const double = state((n: number) => n * 2);
+	assert.equal(double.value(2), 4);
 });

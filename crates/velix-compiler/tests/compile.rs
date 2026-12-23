@@ -594,3 +594,68 @@ fn styles_are_sent_as_the_whole_ordered_list() {
 	assert!(u.styles.is_empty(), "{:?}", ids(&u));
 	assert_eq!(u.removed, ["b.css"]);
 }
+
+/// エスケープを含むクラス名は、名前を復号して公開し、表記は保って別名にする。
+#[test]
+fn escaped_class_names_in_css_modules() {
+	let dir = project(&[
+		("main.ts", "import s from \"./A.module.css\";\ns;\n"),
+		("A.module.css", ".foo\\-bar {} .a\\:b {} .\\31 x {}\n"),
+	]);
+	let u = Compiler::new(dir.path(), "main.ts").build_all().unwrap();
+	let module = code(&u, "A.module.css");
+	let css = &u.styles[0].css;
+	for name in ["foo-bar", "a:b", "1x"] {
+		assert!(
+			module.contains(&format!("\"{name}\": () =>"))
+				|| module.contains(&format!("\"{name}\": \"{name}_")),
+			"{module}"
+		);
+	}
+	assert!(
+		css.starts_with(".foo\\-bar_") && css.contains(".a\\:b_") && css.contains(".\\31 x_"),
+		"{css}"
+	);
+}
+
+/// 依存先の無名の default コンポーネントにも識別子を付ける。
+#[test]
+fn anonymous_default_components_in_imported_modules_are_tagged() {
+	let dir = project(&[
+		(
+			"main.ts",
+			"import A from \"./A\";\nimport b from \"./b\";\n[A, b];\n",
+		),
+		("A.ts", "export default () => null;\n"),
+		("b.ts", "export default { n: 1 };\n"),
+	]);
+	let u = Compiler::new(dir.path(), "main.ts").build_all().unwrap();
+	assert!(
+		code(&u, "A.ts").contains("$$velix = \"A.ts#__velixApp\""),
+		"{}",
+		code(&u, "A.ts")
+	);
+	assert!(!code(&u, "b.ts").contains("$$velix"));
+}
+
+/// entry が default を再エクスポートするだけでも起動する。
+#[test]
+fn a_forwarded_default_export_of_the_entry_is_mounted() {
+	for source in [
+		"export { default } from \"./A\";\n",
+		"export { App as default } from \"./A\";\n",
+	] {
+		let dir = project(&[
+			("src/App.tsx", source),
+			(
+				"src/A.tsx",
+				"export function App() { return null; }\nexport default App;\n",
+			),
+		]);
+		let u = Compiler::new(dir.path(), "src/App.tsx")
+			.build_all()
+			.unwrap();
+		let app = code(&u, "src/App.tsx");
+		assert!(app.contains("__velixStart)("), "{source}: {app}");
+	}
+}

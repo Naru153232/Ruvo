@@ -22,6 +22,7 @@ const typeName = (value: unknown) => (value === null ? "null" : typeof value);
 /** state の入れ物を作る。 */
 function createState(initial: unknown, lazy: boolean): StateCell {
 	const source: Source = { version: 0, listeners: new Set() };
+	// 関数を遅延初期化とみなすのは useState だけ。state() は値として持つ。
 	let value = lazy && typeof initial === "function" ? (initial as () => unknown)() : initial;
 	const cell: StateCell = {
 		kind: "state",

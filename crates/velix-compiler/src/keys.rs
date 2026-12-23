@@ -94,17 +94,45 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 					default = Some(name.name.to_string())
 				}
 				expression => {
-					if entry {
+					let inner = expression
+						.as_expression()
+						.map(Expression::without_parentheses);
+					let function = matches!(
+						inner,
+						Some(
+							Expression::ArrowFunctionExpression(_)
+								| Expression::FunctionExpression(_)
+						)
+					);
+					// entry 以外でも、無名のコンポーネントには識別子が要る。
+					if entry || function {
 						let start = expression.span().start;
 						marker.replace(
 							Span::new(export.span.start, start),
 							format!("const {ANONYMOUS} = "),
 						);
+						if function {
+							marker.tag(ANONYMOUS, export.span.end);
+						}
 						marker.insert(export.span.end, format!(";export default {ANONYMOUS};"));
 						default = Some(ANONYMOUS.to_string());
 					}
 				}
 			},
+			Statement::ExportFromDeclaration(export) if entry => {
+				for specifier in &export.specifiers {
+					if export_name(&specifier.exported) == "default" {
+						// 再エクスポートは束縛を作らないので、表示用に取り込み直す。
+						let local = quote(export_name(&specifier.local));
+						let from = quote(export.source.value.as_str().unwrap_or_default());
+						marker.insert(
+							export.span.end,
+							format!(";import {{ {local} as {ANONYMOUS} }} from {from};"),
+						);
+						default = Some(ANONYMOUS.to_string());
+					}
+				}
+			}
 			Statement::ExportNamedDeclaration(export) => {
 				for specifier in &export.specifiers {
 					if export_name(&specifier.exported) == "default" {
