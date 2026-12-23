@@ -149,3 +149,20 @@ fn grow_inside_min_height() {
 	let css = ".p{min-height:200px} .c{flex:1;background:red}";
 	assert_eq!(App::with_ops(ops, css).boxes(), [[0.0, 0.0, 400.0, 200.0]]);
 }
+
+/// 伸ばした子にも、交差軸の最小と最大が効くことを確認する。
+#[test]
+fn stretched_items_respect_their_limits() {
+	let column = place(
+		"",
+		&["height:10px;max-width:100px", "height:10px;max-width:50%"],
+	);
+	assert_eq!(column[0], [0.0, 0.0, 100.0, 10.0]);
+	assert_eq!(column[1], [0.0, 10.0, 200.0, 10.0]);
+	let row = place(
+		"flex-direction:row",
+		&["width:10px;max-height:40px", "width:10px;min-height:320px"],
+	);
+	assert_eq!(row[0], [0.0, 0.0, 10.0, 40.0]);
+	assert_eq!(row[1], [10.0, 0.0, 10.0, 320.0]);
+}

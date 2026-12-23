@@ -186,7 +186,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.edit_focused(Editor::finish_composing);
 	}
 
-	/// 選択範囲を変える。
+	/// 選択範囲を変える。`end` がキャレットになるので、左へ広げた選択は `start > end` で渡す。
+	/// [`Self::text_input_state`] は、向きによらず小さい方から返す。
 	pub fn set_selection(&mut self, selection: Range<usize>) {
 		self.edit_focused(|editor| {
 			let selection = editor.to_utf8(selection);
