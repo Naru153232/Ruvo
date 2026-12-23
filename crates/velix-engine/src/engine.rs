@@ -45,6 +45,8 @@ pub struct Engine<P, J, T> {
 	storage_wake: Option<Time>,
 	/// OS の通知許可と投稿はタイマーを使わず、ホストの完了通知で再開する。
 	notifications: crate::notifications::Notifications,
+	/// 前面で一件だけ受け付ける位置の取得。
+	location: crate::location::Location,
 	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
 	pub(crate) camera: crate::camera::Camera,
 	/// 受け取った画像ファイルの中身。
@@ -120,6 +122,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			requested_wake: None,
 			storage_wake: None,
 			notifications: Default::default(),
+			location: Default::default(),
 			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
@@ -132,6 +135,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"name": engine.platform.name(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
 			"notifications": engine.platform.supports_notifications(),
+			"location": engine.platform.supports_location(),
 			"camera": engine.platform.supports_camera(),
 		});
 		engine.emit(0, "hostInfo", host);
@@ -239,6 +243,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		handled
 	}
 
+	/// 同じ画面から要求された一件分の概算位置だけを引き渡す。
+	pub fn complete_location(
+		&mut self,
+		token: u64,
+		result: Result<velix_platform::LocationFix, velix_platform::DeviceError>,
+	) {
+		match self
+			.location
+			.complete(&mut self.js, self.platform.now(), token, result)
+		{
+			Ok(false) => return,
+			Ok(true) => (),
+			Err(error) => self.report(&error, None),
+		}
+		self.collect_and_report(false);
+		self.settle();
+	}
+
 	/// 照合に成功した撮影結果だけを一度 JS に伝え、応答後の描画を予約する。
 	pub fn complete_capture(
 		&mut self,
@@ -296,6 +318,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let background = state == Lifecycle::Background;
 		if background != self.background {
 			self.background = background;
+			if background && let Err(error) = self.location.pause(&mut self.platform, &mut self.js)
+			{
+				self.report(&error, None);
+			}
 			let kind = if background { "pause" } else { "resume" };
 			self.emit(0, kind, Value::Null);
 			self.dirty = true;
@@ -386,6 +412,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		if kind == "device" {
 			if let Err(error) = gesture.request(&mut self.platform, &mut self.js, target, &op[2..])
+			{
+				self.report(&error, None);
+			}
+			return;
+		}
+		if kind == "location" {
+			if let Err(error) =
+				self.location
+					.request(&mut self.platform, &mut self.js, gesture, target, &op[2..])
 			{
 				self.report(&error, None);
 			}

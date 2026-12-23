@@ -141,7 +141,7 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 		}
 	}
 
-	/** 通知の結果を依頼したビューへ返し、無関係な結果は親に任せる。 */
+	/** 通知や位置の許可結果を依頼したビューへ返し、無関係な結果は親に任せる。 */
 	@Override
 	public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
 		if (view == null || !view.permissionResult(code, permissions, results)) {

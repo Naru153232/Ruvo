@@ -18,6 +18,7 @@ pub struct Config {
 	pub version: String,
 	pub app_id: Option<String>,
 	pub platforms: Option<Vec<Platform>>,
+	pub permissions: Permissions,
 	pub development: Development,
 	pub build: Build,
 }
@@ -36,6 +37,18 @@ pub struct Build {
 	pub optimize: Optimization,
 	pub tree_shaking: bool,
 	pub minify: bool,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Permissions {
+	location: Option<LocationScope>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum LocationScope {
+	Approximate,
 }
 
 impl Default for Development {
@@ -68,6 +81,7 @@ impl Default for Config {
 			version: "0.1.0".to_owned(),
 			app_id: None,
 			platforms: None,
+			permissions: Permissions::default(),
 			development: Development::default(),
 			build: Build::default(),
 		}
@@ -122,6 +136,15 @@ impl Config {
 				"appId は com.example.myapp のように英字で始まる英数字を . で区切り、開発用の ID を避けてください"
 			);
 		}
+		if config.permissions.location.is_some() {
+			ensure!(
+				config
+					.app_id
+					.as_ref()
+					.is_some_and(|id| !id.eq_ignore_ascii_case("dev.velix.app.local")),
+				"permissions.location を使うときはアプリ専用の appId を指定してください"
+			);
+		}
 		if let Some(list) = &config.platforms {
 			ensure!(
 				!list.is_empty() && list.iter().enumerate().all(|(i, p)| !list[..i].contains(p)),
@@ -129,6 +152,15 @@ impl Config {
 			);
 		}
 		Ok(config)
+	}
+
+	/// 位置の権限は明示したアプリのみに限定する。名前空間 import だけでは有効にしない。
+	pub fn features(
+		&self,
+		mut used: velix_compiler::NativeFeatures,
+	) -> velix_compiler::NativeFeatures {
+		used.location &= self.permissions.location.is_some();
+		used
 	}
 
 	/// ユーザー指定の識別子は全環境で同一とする。省略時は開発用と区別する。
@@ -222,10 +254,31 @@ mod tests {
 		assert!(config.check_platform(Platform::Android).is_err());
 	}
 
+	/// 位置の API と明示的な指定が両方あるときにのみ Android の許可を有効化する。
+	#[test]
+	fn location_permission_requires_both() {
+		let wants = velix_compiler::NativeFeatures {
+			location: true,
+			..Default::default()
+		};
+		let selected = Config::parse(
+			"export default {appId: 'app.sample.position',
+			permissions: { location: 'approximate' }}",
+		)
+		.unwrap();
+		assert!(!Config::default().features(wants).location);
+		assert!(!selected.features(Default::default()).location);
+		assert!(selected.features(wants).location);
+	}
+
 	/// 不正な識別子、設定ミスや秘密情報を含み得る追加項目は通さない。
 	#[test]
 	fn invalid_values() {
 		for item in [
+			"permissions: { location: 'approximate' }",
+			"appId: 'dev.velix.app.local', permissions: { location: 'approximate' }",
+			"appId: 'app.sample', permissions: { location: 'precise' }",
+			"appId: 'app.sample', permissions: { background: true }",
 			"appId: 'application'",
 			"appId: 'a..b'",
 			"appId: 'dev.velix.shell'",

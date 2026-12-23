@@ -39,6 +39,30 @@ pub trait Services {
 	/// クリップボードへ文字列を書く。
 	fn write_clipboard(&self, text: &str) -> Result<(), velix_platform::DeviceError>;
 
+	/// アプリごとの構成と端末が概算の位置に対応するかを返す。
+	#[cfg(feature = "location")]
+	fn supports_location(&self) -> bool {
+		false
+	}
+
+	/// 位置取得を始めずに現在の許可を調べる。
+	#[cfg(feature = "location")]
+	fn location_permission(
+		&self,
+	) -> Result<velix_platform::LocationPermission, velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
+
+	/// 画面操作から一回分の位置取得を依頼する。
+	#[cfg(feature = "location")]
+	fn start_location(&self, _token: u64) -> Result<(), velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
+
+	/// 未完了の位置取得を停止する。
+	#[cfg(feature = "location")]
+	fn cancel_location(&self, _token: u64) {}
+
 	/// OS の撮影画面を利用できるかを調べる。
 	#[cfg(feature = "camera")]
 	fn supports_camera(&self) -> bool {

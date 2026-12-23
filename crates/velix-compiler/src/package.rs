@@ -52,6 +52,7 @@ impl UpdateSet {
 			features.haptics |= module.id == "velix/haptics";
 			features.notifications |= module.id == "velix/notifications";
 			features.camera |= module.id == "velix/camera";
+			features.location |= module.id == "velix/location";
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));
 			output.push_str(", function(__import, __export, __exportStar, __importAsync) {\n");

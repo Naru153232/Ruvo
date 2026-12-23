@@ -6,6 +6,7 @@
 	android:versionName="0.1.0">
 	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
 	<!-- VELIX_LOCAL_NOTIFICATIONS -->
+	<!-- VELIX_APPROXIMATE_LOCATION -->
 	<application
 		android:label="Velix"
 		android:allowBackup="false"

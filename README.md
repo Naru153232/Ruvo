@@ -110,6 +110,14 @@ velix dev android web --root examples/camera
 
 [旅の一枚](examples/camera/src/App.tsx) は押下後に Android の撮影画面か Web の画像選択を開きます。写真は長辺 640 画素までのプレビューとして画面に置きます。[撮影のガイド](docs/api/camera.md) で実際のカメラや写真を使わない試し方も説明します。
 
+## おおよその位置を確認する
+
+```sh
+velix dev web --root examples/location
+```
+
+[いまの座標](examples/location/src/App.tsx) はボタンを押した時に一度だけ位置を求めます。[位置情報のガイド](docs/api/location.md) に、実際の位置を使わずに拒否や時間切れを試す手順があります。
+
 ## 目的から探す
 
 | 目的 | 読むもの |

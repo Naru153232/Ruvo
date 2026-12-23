@@ -24,6 +24,8 @@ final class JniTest implements HostCallbacks {
 	private int lastImpact = -1;
 	private long notification;
 	private long cancelled;
+	private long location;
+	private long cancelledLocation;
 	private long capture;
 	private long stopped;
 	private String notice;
@@ -78,6 +80,31 @@ final class JniTest implements HostCallbacks {
 	@Override
 	public void cancelNotification(long token) {
 		cancelled = token;
+	}
+
+	/** この JVM では端末を使わずテスト専用の応答を返せる。 */
+	@Override
+	public boolean supportsLocation() {
+		return true;
+	}
+
+	/** 許可を求める前の状態を返す。 */
+	@Override
+	public int locationPermission() {
+		return 0;
+	}
+
+	/** 番号だけを保持し、端末の位置を取得しない。 */
+	@Override
+	public boolean startLocation(long token) {
+		location = token;
+		return true;
+	}
+
+	/** キャンセルされた番号を記録する。 */
+	@Override
+	public void cancelLocation(long token) {
+		cancelledLocation = token;
 	}
 
 	/** 合成画像を返せることを知らせる。 */
@@ -198,6 +225,29 @@ final class JniTest implements HostCallbacks {
 		check("通信の通知なし", 0, events.availablePermits());
 	}
 
+	/** 架空の座標だけを送り、番号の照合、境界の検査、拒否と正常な値を試す。 */
+	private void checkLocation(long id) {
+		check("位置ボタンの有無", Boolean.getBoolean("velix.location"), Native.activate(id, 8));
+		if (!Boolean.getBoolean("velix.location")) return;
+		checkLabel(id, "prompt");
+		check("位置を中止", 1, cancelledLocation);
+		check("二度目の測位", true, Native.activate(id, 8));
+		check("二回目の番号", 2, location);
+		Native.locationResult(id, cancelledLocation, 0, 1, 2, 3, 4);
+		Native.locationResult(id, location, 0, 0, Double.NaN, 3, 4);
+		checkLabel(id, "corrupt");
+		check("三度目の測位", true, Native.activate(id, 8));
+		Native.locationResult(id, location, 2, 0, 0, 0, 0);
+		checkLabel(id, "denied");
+		check("四度目の測位", true, Native.activate(id, 8));
+		Native.locationResult(id, location, 4, 0, 0, 0, 0);
+		checkLabel(id, "timeout");
+		check("五度目の測位", true, Native.activate(id, 8));
+		Native.locationResult(id, location, 0, 12.346, -45.676, 20, 123);
+		Native.locationResult(id, location, 2, 0, 0, 0, 0);
+		checkLabel(id, "12.35/-45.68/20/123");
+	}
+
 	/** 合成画像と異常な寸法を順に送り、重複した結果と中止済みの結果が混ざらないか試す。 */
 	private void checkCapture(long id) {
 		check("撮影ボタンの有無", Boolean.getBoolean("velix.camera"), Native.activate(id, 6));
@@ -253,6 +303,7 @@ final class JniTest implements HostCallbacks {
 			check("通知なし", 0, notification);
 		}
 		checkCapture(id);
+		checkLocation(id);
 		for (int action = 0; action < 2; action++) {
 			int[] header = {action, 0, 0, 0, 0, 0};
 			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});

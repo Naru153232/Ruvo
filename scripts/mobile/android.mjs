@@ -55,7 +55,7 @@ function compile(dir, id, target) {
 
 /** 検査専用のアプリ ID と実行結果を照合し、成功・失敗にかかわらずテスト APK を外す。 */
 export function verifyInput(root, target, adb) {
-	assert.match(target, /^dev\.velix\.verify\.v\d+\.(input|touch|notifications|denied|camera)$/);
+	assert.match(target, /^dev\.velix\.verify\.v\d+\.(input|touch|notifications|denied|camera|location)$/);
 	const id = target + ".tests";
 	const apk = compile(join(root, id), id, target);
 	assert.equal(adb("shell", "pm", "list", "packages", id).trim(), "");

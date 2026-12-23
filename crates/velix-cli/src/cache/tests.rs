@@ -243,6 +243,33 @@ fn inventory_detects_damage_without_deleting() {
 	assert_eq!(fs::read_to_string(artifact).unwrap(), "NG");
 }
 
+/// 位置取得の明示的な指定は Android の配布ホストだけを切り替える。
+#[test]
+fn location_changes_only_the_android_cache() {
+	let source = source();
+	for platform in ["android", "macos", "ios", "web", "headless"] {
+		let key = |location| {
+			let mut b = Build {
+				platform,
+				..build()
+			};
+			b.configure(
+				Optimization::Size,
+				velix_compiler::NativeFeatures {
+					location,
+					..Default::default()
+				},
+			);
+			assert_eq!(
+				b.cargo_features().contains("location"),
+				platform == "android" && location
+			);
+			engine_key(source.path(), &toolchain(), &b).unwrap()
+		};
+		assert_eq!(key(true) != key(false), platform == "android");
+	}
+}
+
 /// 実際に対象 OS で使える機能だけが Cargo の引数とキーを変える。
 #[test]
 fn packaged_features_match_the_platform_and_cache() {

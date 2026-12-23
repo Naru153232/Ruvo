@@ -1,4 +1,4 @@
-/** 検査用同梱版の画面に複数指、IME、通知と撮影の操作を送り、結果を確かめる。 */
+/** 検査用同梱版の画面に複数指、IME、通知、撮影と位置の操作を送り、結果を確かめる。 */
 package dev.velix.checks;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
@@ -41,13 +41,14 @@ public final class VelixChecks extends Instrumentation {
 		int code = Activity.RESULT_CANCELED;
 		try {
 			target = getTargetContext().getPackageName();
-			check(target.matches("dev\\.velix\\.verify\\.v[0-9]+\\.(touch|input|notifications|denied|camera)"), "対象の識別子");
+			check(target.matches("dev\\.velix\\.verify\\.v[0-9]+\\.(touch|input|notifications|denied|camera|location)"), "対象の識別子");
 			window = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
 			activity = startActivitySync(new Intent()
 					.setClassName(target, "dev.velix.shell.MainActivity")
 					.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
 			if (target.endsWith(".touch")) touches();
 			else if (target.endsWith(".input")) composition();
+			else if (target.endsWith(".location")) locationDenied();
 			else if (target.endsWith(".camera")) new CameraChecks(this).exercise();
 			else notifications(target.endsWith(".notifications"));
 			result.putString("stream", "OK " + target + "\n");
@@ -89,14 +90,33 @@ public final class VelixChecks extends Instrumentation {
 		throw new AssertionError("表示を確認できません " + (label == null ? "入力欄" : label));
 	}
 
-	/** この検査専用アプリが開いた標準の通知ダイアログに限定して選択する。 */
-	private void decide(boolean allow) {
+	/** 位置の許可は拒否だけを選び、実際の測位は開始させない。 */
+	private void locationDenied() {
+		visible("いまの座標");
+		if (Build.VERSION.SDK_INT < 30) {
+			visible("この環境では利用できません");
+			return;
+		}
+		check(activity.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+				!= android.content.pm.PackageManager.PERMISSION_GRANTED, "初回利用の検査対象");
+		decide(false, true);
+		visible("位置情報の利用が許可されていません");
+		visible("現在地を確認");
+		check(activity.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+				!= android.content.pm.PackageManager.PERMISSION_GRANTED, "測位の許可なし");
+	}
+
+	/** 検査アプリの名前と権限の種類が一致する標準ダイアログだけを操作する。 */
+	private void decide(boolean allow, boolean location) {
+		check(!location || !allow, "位置を許可する試験は行わない");
 		AccessibilityServiceInfo service = window.getServiceInfo();
 		service.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
 		window.setServiceInfo(service);
 		String name = activity.getApplicationInfo().loadLabel(activity.getPackageManager()).toString();
-		check(name.matches("VelixTeaTest[0-9]{6}"), "検査用アプリ名");
-		check(visible("通知の許可を求める").performAction(AccessibilityNodeInfo.ACTION_CLICK), "許可の照会");
+		String prefix = location ? "VelixPosition" : "VelixTeaTest";
+		check(name.matches(prefix + "[0-9]{6}"), "検査用アプリ名");
+		String label = location ? "現在地を確認" : "通知の許可を求める";
+		check(visible(label).performAction(AccessibilityNodeInfo.ACTION_CLICK), "許可の照会");
 		String stage = "アプリの応答待ち";
 		long limit = SystemClock.uptimeMillis() + 6000;
 		do {
@@ -105,16 +125,17 @@ public final class VelixChecks extends Instrumentation {
 			if (root == null || root.getPackageName() == null) continue;
 			String owner = root.getPackageName().toString();
 			if (target.equals(owner)) {
-				if (find(root, "オフ") != null) stage = "アプリで拒否";
-				else if (find(root, "通知の許可を求める") != null) stage = "アプリの許可ボタン";
+				if (find(root, location ? "位置情報の利用が許可されていません" : "オフ") != null) stage = "アプリで拒否";
+				else if (find(root, label) != null) stage = "アプリの許可ボタン";
 				continue;
 			}
 			check(owner.matches("com[.](google[.])?android[.]permissioncontroller"), "OS の許可画面");
 			stage = "検査対象の名前を照合中";
 			if (root.findAccessibilityNodeInfosByText(name).isEmpty()) continue;
-			boolean notification = !root.findAccessibilityNodeInfosByText("notification").isEmpty()
-					|| !root.findAccessibilityNodeInfosByText("通知").isEmpty();
-			check(notification, "通知専用の確認");
+			String english = location ? "location" : "notification";
+			String japanese = location ? "位置情報" : "通知";
+			check(!root.findAccessibilityNodeInfosByText(english).isEmpty()
+					|| !root.findAccessibilityNodeInfosByText(japanese).isEmpty(), "許可の種類");
 			String button = allow ? "permission_allow_button" : "permission_deny_button";
 			var choices = root.findAccessibilityNodeInfosByViewId(owner + ":id/" + button);
 			if (choices.isEmpty() && !owner.equals("com.android.permissioncontroller")) {
@@ -136,7 +157,7 @@ public final class VelixChecks extends Instrumentation {
 		check(center.getActiveNotifications().length == 0, "起動時は投稿しない");
 		if (Build.VERSION.SDK_INT >= 33) {
 			visible("未設定");
-			decide(allow);
+			decide(allow, false);
 			visible(allow ? "オン" : "オフ");
 			check(center.getActiveNotifications().length == 0, "許可だけでは投稿しない");
 			if (!allow) {

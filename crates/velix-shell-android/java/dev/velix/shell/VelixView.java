@@ -41,6 +41,30 @@ final class VelixView extends SurfaceView
 		void onStatus(String message);
 	}
 
+	/** 明示的に有効にした同梱版だけが持つ、一回分の位置の窓口。 */
+	interface Positioning {
+		/** 構成と OS を調べる。 */
+		boolean available();
+
+		/** 許可を求めず現在の状態を返す。 */
+		int permission();
+
+		/** 前面で一回の測位を予約する。 */
+		boolean start(long token);
+
+		/** 依頼した測位を取り消す。 */
+		void cancel(long token);
+
+		/** 許可画面の結果を受け取る。 */
+		boolean receive(int code, String[] permissions, int[] results);
+
+		/** 許可後、操作可能に戻った時点で測位に進む。 */
+		void resume();
+
+		/** 画面を破棄するときは結果の返却も止める。 */
+		void close();
+	}
+
 	/** 標準の撮影画面に連携する。同梱しないときは実装クラスをコンパイルしない。 */
 	interface Camera {
 		/** 端末のカメラの有無を調べる。 */
@@ -74,6 +98,7 @@ final class VelixView extends SurfaceView
 	private final StatusListener listener;
 	private final Keyboard keyboard;
 	private final Notifications notifications;
+	private final Positioning positioning;
 	private final Camera camera;
 	private final Accessibility accessibility;
 	private final Handler handler = new Handler(Looper.getMainLooper());
@@ -105,6 +130,7 @@ final class VelixView extends SurfaceView
 		keyboard = new Keyboard(this);
 		notifications = DeviceFeatures.notifications(this, context, handler);
 		camera = DeviceFeatures.camera(this, context, handler);
+		positioning = DeviceFeatures.location(this, context, handler);
 		accessibility = new Accessibility(this);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
 		setFocusable(true);
@@ -123,6 +149,7 @@ final class VelixView extends SurfaceView
 	void setLifecycle(int state) {
 		lifecycle = state;
 		Native.lifecycle(host, state);
+		if (positioning != null && state == Native.ACTIVE) positioning.resume();
 		flush();
 	}
 
@@ -142,6 +169,7 @@ final class VelixView extends SurfaceView
 	/** ホストを終わらせる。 */
 	void shutDown() {
 		finished = true;
+		if (positioning != null) positioning.close();
 		handler.removeCallbacksAndMessages(null);
 		Choreographer.getInstance().removeFrameCallback(this);
 		Native.destroy(host);
@@ -303,6 +331,7 @@ final class VelixView extends SurfaceView
 	public void onWindowFocusChanged(boolean focused) {
 		super.onWindowFocusChanged(focused);
 		Native.windowFocus(host, focused);
+		if (positioning != null && focused) positioning.resume();
 		flush();
 	}
 
@@ -461,6 +490,35 @@ final class VelixView extends SurfaceView
 		}
 	}
 
+	/** 許可画面から戻った直後も、前面で操作できるようになるまで測位しない。 */
+	boolean activeForLocation() {
+		return !finished && lifecycle == Native.ACTIVE && isAttachedToWindow() && hasWindowFocus();
+	}
+
+	/** 測位の利用可否を調べる。 */
+	@Override
+	public boolean supportsLocation() {
+		return positioning != null && !finished && positioning.available();
+	}
+
+	/** 位置の許可状態を調べる。4 は未対応。 */
+	@Override
+	public int locationPermission() {
+		return supportsLocation() ? positioning.permission() : 4;
+	}
+
+	/** 測位を予約する。 */
+	@Override
+	public boolean startLocation(long token) {
+		return supportsLocation() && positioning.start(token);
+	}
+
+	/** まだ完了していない測位を止める。 */
+	@Override
+	public void cancelLocation(long token) {
+		if (positioning != null) positioning.cancel(token);
+	}
+
 	/** 端末と同梱版の両方がカメラに対応する場合だけ撮影を有効にする。 */
 	@Override
 	public boolean supportsCamera() {
@@ -504,7 +562,9 @@ final class VelixView extends SurfaceView
 
 	/** Activity から届いた結果がこのビューの要求に対応するかを確認する。 */
 	boolean permissionResult(int code, String[] permissions, int[] results) {
-		return notifications != null && !finished && notifications.receive(code, permissions, results);
+		if (finished) return false;
+		if (positioning != null && positioning.receive(code, permissions, results)) return true;
+		return notifications != null && notifications.receive(code, permissions, results);
 	}
 
 	/** システムとビューの触覚設定に従う。強制するフラグや直接の振動制御は使わない。 */

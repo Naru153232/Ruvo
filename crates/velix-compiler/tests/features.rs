@@ -222,3 +222,29 @@ fn numeric_motion_survives_alias_namespace_and_lazy_imports() {
 	let bundle = lazy.package(true, true).unwrap();
 	assert_eq!(bundle.lazy_modules.unwrap(), ["velix/animation"]);
 }
+
+/// 位置の代役や型を使うだけのアプリでは、測位や許可照会の実装を含めない。
+#[test]
+fn location_only_follows_real_imports() {
+	for source in [
+		r#"import type { Position } from "velix/device"; export const x: Position | null = null;"#,
+		r#"import { createLocationMock } from "velix/location-mock";
+		   export const x = createLocationMock("denied");"#,
+		r#"import { Camera } from "velix/device"; export const x = Camera;"#,
+	] {
+		let update = compile(source);
+		assert!(!contains(&update, "velix/location"));
+		assert!(!contains(&update, "velix/location-web"));
+		assert!(!update.bundle().unwrap().contains("watchPosition"));
+		assert!(!update.package(true, true).unwrap().features.location);
+	}
+	let real = compile(
+		r#"import { Location as Here } from "velix/device";
+		   export const x = Here.current;"#,
+	);
+	assert!(real.package(true, true).unwrap().features.location);
+	assert!(contains(&real, "velix/location"));
+	assert!(contains(&real, "velix/location-web"));
+	assert!(!contains(&real, "velix/camera"));
+	assert!(!contains(&real, "velix/location-mock"));
+}

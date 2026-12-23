@@ -21,6 +21,7 @@
 | Phase 7 | [テキストファイル](api/files.md) と [実ファイルの検査](../crates/velix-storage/tests/files.rs) | 同梱版を Mac、iOS シミュレーター、Android エミュレーター、ローカルの Web で 2 回開き、同名作成の拒否、先頭の BOM、改行、NUL、日本語と絵文字の復元、一覧、中止、削除、起動回数 1 → 2 を確認 |
 | Phase 7 | [お茶の時間](../examples/notifications/src/App.tsx) と [許可と中止の試験](../crates/velix-engine/tests/notifications.rs) | iOS と Android の仮想端末で許可と拒否、投稿を確認。iOS は再起動後の許可状態、Android は登録された日本語の題名と本文、一件への置き換えも確認。Mac と Web は設定の照会だけを行い、利用者の通知設定は変更せず。Web の許可と投稿は代役で検査 |
 | Phase 7 | [旅の一枚](../examples/camera/src/App.tsx) と [合成画像の検査](../scripts/mobile/android/CameraChecks.java) | Android の描画面で横長画像の色と消去、撮り直しの中止・不正な形式・サイズ上限を確認。Web で 320 × 568 と 640 × 360 の画面を使い、横長 PNG の表示、中止、壊れた JPEG の拒否、縦長 JPEG への置換と消去を確認。実際のカメラと個人の写真は未使用 |
+| Phase 7 | [いまの座標](../examples/location/src/App.tsx) と [Web の測位の代役](../scripts/web/location-fixture.js) | Web の同梱版の一時コピーで 320 × 568、390 × 764、640 × 360 を試験。初回取得、消去、拒否、手動中止、時間切れ、再取得に対し 5 件の監視を解除。実際の位置や設定には触れていない |
 | 機能の選択 | `velix inspect --json` と [同梱版の検査](../scripts/verify-runtime.mjs) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
 | 文字揃え | [ネイティブ版](../crates/velix-text-parley/tests/layout.rs) と [Web](../crates/velix-shell-web/tests/text.rs) | 中央と末尾の位置、折り返しと両端揃え、ネイティブの字形・選択範囲・キャレットの位置を検査 |
 | 読書メモ | [読書ノートの保存試験](../crates/velix-engine/tests/navigation.rs) | iOS と Android で入力、保存、再起動後の復元、削除の取り消しと確定、再起動後の空の一覧を確認。Web は日本語の保存と再読み込み、削除を確認。QuickJS で排他制御の競合を再現し、読み込みの再試行と保存失敗時の下書き保持を検査 |
@@ -44,10 +45,10 @@
 | 検証 | 結果 |
 |---|---|
 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | 成功 |
-| `cargo test --locked --workspace` | 通常 390 件成功。標準で保留の 5 件はそれぞれ対象環境で検査済み |
+| `cargo test --locked --workspace` | 通常 397 件成功。標準で保留の 5 件はそれぞれ対象環境で検査済み |
 | 個別に実行した 5 件 | Node.js を使う型エラーからの復帰と再整形、AVD 接続、QuickJS と JavaScriptCore の反復更新 |
-| SDK と Web | TypeScript の厳密な型検査、SDK 93 件、Web 12 件、SDK 単体の Hello とカウンター例が成功 |
-| サンプル | 10 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
+| SDK と Web | TypeScript の厳密な型検査、SDK 102 件、Web 12 件、SDK 単体の Hello とカウンター例が成功 |
+| サンプル | 11 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
 | モバイルの画面 | [同梱版の統合テスト](mobile-testing.md) で iOS 26.5 と Android API 37 の各 8 サンプルが成功。文字とボタンの識別、画面の回転、復帰、英数字入力、消去、遷移、保存の復元、選色、2 本指の操作、日本語の編集、通知の許可と拒否を確認。iOS は画面操作 9 件とテストホスト 2 件、Android は画面操作 9 件とアプリ内の API 検査 5 件 |
 | ホストの追加検査 | macOS は 8 通り、iOS は 16 通り、Android は 32 通りの同梱用 feature で Clippy が成功。Android は開発版と同梱版 32 通りの JNI 試験も成功 |
 | 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.mjs) と [ネイティブ](../scripts/verify-runtime.mjs) の既知の開発用識別子の照合を含む |
@@ -57,6 +58,18 @@
 Android の初回検査では通知を許可した後、拒否を試すアプリのインストール前に ADB が応答しなくなりました。エミュレーターの記録にハング検出がありました。Pixel 10 Pro、API 37 の AVD をソフトウェア描画、仮想カメラ、スナップショットなしで再起動し、[全 9 件と API 検査](mobile-testing.md) を最初から実行しました。成功後に検査用 APK を外し、エミュレーターを終了しました。
 
 iOS 27.2 の初回検査では「旅の一枚」の非対応表示を含む 7 件が通った後、「星を結ぶ」の終了時に XCTest がクラッシュ報告の待機を続けました。別に作った同じ OS の端末でも非対応表示の確認を終えた後に 3 分で時間切れになり、続くカウンターでも終了処理が進みませんでした。原因は未確定です。この実行を一式の成功数に含めていません。iPhone 17e、iOS 26.5 の新規端末で全 9 件、入力と支援技術の 2 件が通りました。テスト後は検査用のシミュレーターだけを削除しました。
+
+## おおよその位置の一回取得
+
+[いまの座標](../examples/location/src/App.tsx) を `--optimize size` で作成しました。位置情報を有効にした Android APK の権限は `ACCESS_COARSE_LOCATION` の一件だけでした。[使用と設定の比較](../scripts/verify-android-location.mjs) で APK の署名、16 KB 整列、権限、DEX を照合しました。SDK を使わない場合、使っても設定がない場合、代役だけの場合は測位クラスと権限の両方が省かれました。
+
+Android API 37 の [検査専用アプリ](../scripts/mobile/android/VelixChecks.java) で起動、押下後にだけ開く許可画面、拒否後の表示と未許可状態を確認しました。[JVM と JNI](../crates/velix-shell-android/tests/java/dev/velix/shell/JniTest.java)、[QuickJS と JavaScriptCore](../crates/velix-engine/tests/location.rs) には架空の値を渡し、正常終了、無効な座標、古い要求、時間切れ、中止、復帰を検査しました。実際の位置を収集していないため、実機での測位速度、精度、電力消費は未測定です。
+
+Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixture.js)を置いた一時コピーで操作しました。北緯・西経の表示と消去、拒否、中止、時間切れ、南緯・東経の再取得を順に確認し、五回とも監視を解除しました。320 × 568 と 640 × 360 でも座標と操作ボタンが収まりました。
+
+位置を取得するサンプルの Android APK は 4,674,164 B、ディスク使用量は 4,568 KiB でした。ホストをビルドしたときの `/usr/bin/time -lp` は 5.81 秒、最大 RSS 401,997,824 B、再利用時は 1.01 秒、179,077,120 B でした。Web は 818,319 B、844 KiB、5.24 秒、336,281,600 B でした。各 1 回で他の検査と並行した値です。Android の位置取得はアプリごとの権限を持つ同梱版に限定したため、位置を利用中の開発版での更新時間はありません。
+
+位置の追加が開発版の更新に影響しないかは、位置を使わないカウンターで確認しました。[保存から描画確認まで](../benchmarks/hot-reload.mjs) を API 37 の仮想端末で、ほかの検査を止めて各 60 回、3 回繰り返しました。中央値は CSS が 33.96〜34.24 ms、TSX が 53.81〜56.11 ms、p95 は CSS が 40.58〜42.13 ms、TSX が 66.39〜69.47 ms でした。
 
 ## 固定の JSX と末端の再利用
 

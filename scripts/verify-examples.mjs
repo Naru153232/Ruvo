@@ -72,11 +72,11 @@ try {
 	const storeInfo = JSON.parse(run("inspect", "--json"));
 	assert(storeInfo.modules.some((item) => item.id === "velix/storage"));
 	assert(!storeInfo.modules.some((item) => item.id === "velix/router"));
-	assert.deepEqual(storeInfo.nativeFeatures, { storage: true, files: false, haptics: false, notifications: false, camera: false });
+	assert.deepEqual(storeInfo.nativeFeatures, { storage: true, files: false, haptics: false, notifications: false, camera: false, location: false });
 	writeFileSync(entry, snippet("docs/api/files.md"));
 	run("test", "--press", "メモを保存", "--expect", "雨のち晴れ");
 	const files = JSON.parse(run("inspect", "--json"));
-	assert.deepEqual(files.nativeFeatures, { storage: false, files: true, haptics: false, notifications: false, camera: false });
+	assert.deepEqual(files.nativeFeatures, { storage: false, files: true, haptics: false, notifications: false, camera: false, location: false });
 	assert(files.modules.some((item) => item.id === "velix/files"));
 	assert(!files.modules.some((item) => item.id === "velix/storage"));
 	writeFileSync(entry, snippet("docs/api/device.md"));
@@ -89,7 +89,7 @@ try {
 	assert(!colors.modules.some((m) => m.id === "velix/animation"));
 	const motion = JSON.parse(run("inspect", "--json", "--root", resolve("examples/motion")));
 	assert(motion.modules.some((m) => m.id === "velix/animation"));
-	assert.deepEqual(deviceInfo.nativeFeatures, { storage: false, files: false, haptics: true, notifications: false, camera: false });
+	assert.deepEqual(deviceInfo.nativeFeatures, { storage: false, files: false, haptics: true, notifications: false, camera: false, location: false });
 	assert(deviceInfo.modules.some((item) => item.id === "velix/clipboard"));
 	assert(!deviceInfo.modules.some((item) => item.id === "velix/environment"));
 	writeFileSync(entry, snippet("docs/api/notifications.md"));
@@ -99,7 +99,7 @@ try {
 	assert(fake.modules.some((item) => item.id === "velix/notification-mock"));
 	const real = JSON.parse(run("inspect", "--json", "--root", resolve("examples/notifications")));
 	assert.deepEqual(real.nativeFeatures, {
-		storage: false, files: false, haptics: false, notifications: true, camera: false,
+		storage: false, files: false, haptics: false, notifications: true, camera: false, location: false,
 	});
 	assert(!real.modules.some((item) => item.id === "velix/notification-mock"));
 	writeFileSync(entry, snippet("docs/api/camera.md"));
@@ -110,9 +110,19 @@ try {
 	assert(!fakePhoto.modules.some((item) => item.id === "velix/camera-web"));
 	const photo = JSON.parse(run("inspect", "--json", "--root", resolve("examples/camera")));
 	assert.deepEqual(photo.nativeFeatures, {
-		storage: false, files: false, haptics: false, notifications: false, camera: true,
+		storage: false, files: false, haptics: false, notifications: false, camera: true, location: false,
 	});
 	assert(!photo.modules.some((item) => item.id === "velix/camera-mock"));
+	writeFileSync(entry, snippet("docs/api/location.md"));
+	run("test", "--press", "座標を試す", "--expect", "12.35 / -45.68");
+	const fakeLocation = JSON.parse(run("inspect", "--json"));
+	assert(!fakeLocation.nativeFeatures.location);
+	assert(fakeLocation.modules.some((item) => item.id === "velix/location-mock"));
+	assert(!fakeLocation.modules.some((item) => item.id === "velix/location-web"));
+	const location = JSON.parse(run("inspect", "--json", "--root", resolve("examples/location")));
+	assert(location.nativeFeatures.location);
+	assert(location.modules.some((item) => item.id === "velix/location-web"));
+	assert(!location.modules.some((item) => item.id === "velix/location-mock"));
 	const code = snippet("docs/tutorials/counter.md");
 	const tutorial = original.replace(/\/\*\*\s*\* カウントを1増加[\s\S]*?\n\t\}/, () => code);
 	assert.notEqual(tutorial, original);
@@ -125,13 +135,13 @@ try {
 	assert.deepEqual(info.ui["src/App.tsx"], {
 		staticElements: 2, staticLeaves: 2, dynamicElements: 6,
 	});
-	assert.deepEqual(info.nativeFeatures, { storage: false, files: false, haptics: false, notifications: false, camera: false });
+	assert.deepEqual(info.nativeFeatures, { storage: false, files: false, haptics: false, notifications: false, camera: false, location: false });
 	assert(!info.modules.some((item) => ["velix/router", "velix/storage", "velix/device", "velix/animation"].includes(item.id)));
 	assert(info.modules.length >= 2 && info.styles.length === 1 && info.bundleBytes > 0);
 	const times = JSON.parse(run("benchmark", "--iterations", "5", "--json"));
 	assert.equal(times.length, 2);
 	assert(times.every((sample) => sample.iterations === 5 && sample.median >= 0));
-	console.log("導入・設定・SDK・画面遷移・設定保存・ファイル・端末操作・通知・撮影・カウンターの掲載例が通りました");
+	console.log("導入・設定・SDK・画面遷移・設定保存・ファイル・端末操作・通知・撮影・位置・カウンターの掲載例が通りました");
 } finally {
 	rmSync(scratch, { recursive: true, force: true });
 }

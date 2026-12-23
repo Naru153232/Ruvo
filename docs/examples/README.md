@@ -14,6 +14,7 @@ Velix のソースのルートで実行します。開発を終えるときは C
 | [和の色見本](../../examples/device/src/App.tsx) | [色コードのコピーと触覚](../api/device.md)、[数値変換の遅延読み込み](../compiler.md) | `velix dev ios --root examples/device` |
 | [お茶の時間](../../examples/notifications/src/App.tsx) | [許可の確認と通知の投稿](../api/notifications.md) | `velix dev ios android --root examples/notifications` |
 | [旅の一枚](../../examples/camera/src/App.tsx) | [写真のプレビュー](../api/camera.md)、撮り直し、消去 | `velix dev android web --root examples/camera` |
+| [いまの座標](../../examples/location/src/App.tsx) | [位置の一回取得](../api/location.md)、中止、消去 | `velix dev web --root examples/location` |
 
 ## 画面なしで操作する
 
@@ -29,6 +30,8 @@ velix test --root examples/preferences --press ダーク --expect ダーク表�
 velix test --root examples/device --press 常磐色 --expect '#24634F'
 velix test --root examples/device --press 数値を見る --press 茜色 --expect '172, 53, 70'
 velix test --root examples/notifications --expect 非対応
+velix test --root examples/camera --expect 旅の一枚 --expect この環境では利用できません
+velix test --root examples/location --expect いまの座標 --expect この環境では利用できません
 ```
 
 「星を結ぶ」で夜空を押すと見本の星座が消え、触れた位置に星が出ます。動かした順序が入れ替わっても、`pointerId` を使って同じ星を追跡します。最後の指を離すと見本が戻り、記録をリセットできます。現在の点とこれまでの最大点数は画面を閉じるまでの値です。[複数指の自動テスト](../../crates/velix-engine/tests/multitouch.rs) は指を OS に取り消されたときの表示も検査します。

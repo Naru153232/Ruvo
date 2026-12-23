@@ -15,6 +15,7 @@ files = ["dep:velix-storage", "velix-storage/files"]
 haptics = []
 notifications = []
 camera = []
+location = []
 
 [lib]
 # cdylib は APK に入れる共有ライブラリ、rlib は tests/ から使うためのもの。

@@ -57,13 +57,16 @@ for platform in "$@"; do
 			"$tools/zipalign" -c -P 16 4 "$apk"
 			"$tools/aapt2" dump badging "$apk" >"$work/badging"
 			grep -q "^package: name='dev.velix.app.local'" "$work/badging"
-			if grep -Eq "android.permission.INTERNET|android.permission.VIBRATE|android.permission.CAMERA|android.permission.POST_NOTIFICATIONS|application-debuggable" "$work/badging"; then
+			if grep -Eq "android.permission.INTERNET|android.permission.VIBRATE|android.permission.CAMERA|android.permission.ACCESS_.*LOCATION|android.permission.POST_NOTIFICATIONS|application-debuggable" "$work/badging"; then
 				echo "開発設定が APK に含まれています" >&2
 				exit 1
 			fi
 			unzip -tq "$apk" assets/application.js assets/resources.json classes.dex
 			unzip -q "$apk" 'assets/*' 'lib/*' classes.dex -d "$work/android"
 			node scripts/verify-runtime.mjs "$work/android" base
+			if [ "${VELIX_OPTIMIZE:-balanced}" = size ]; then
+				node scripts/verify-android-location.mjs "$cli" "$tools"
+			fi
 			;;
 		*) echo "未対応の対象 $platform" >&2; exit 1 ;;
 	esac

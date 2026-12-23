@@ -18,6 +18,7 @@ pub struct AppFeatures {
 	pub haptics: bool,
 	pub notifications: bool,
 	pub camera: bool,
+	pub location: bool,
 }
 
 /// APK に入れる共有ライブラリ。
@@ -159,6 +160,8 @@ impl AndroidSdk {
 					haptics: true,
 					notifications: true,
 					camera: true,
+					// 共用の開発用 APK でアプリ間の位置権限を共有しない。
+					location: false,
 				},
 				work,
 				&contents,
@@ -239,6 +242,16 @@ impl AndroidSdk {
 		} else {
 			"null"
 		};
+		let location = if features.location {
+			files.push(
+				sources
+					.with_file_name("location")
+					.join("ApproximateLocation.java"),
+			);
+			"new ApproximateLocation(view, activity, handler)"
+		} else {
+			"null"
+		};
 		let flags = work.join("DeviceFeatures.java");
 		let definitions = format!(
 			"// このホストに組み込む機能。\npackage dev.velix.shell;\nfinal class DeviceFeatures {{\n\
@@ -248,7 +261,10 @@ impl AndroidSdk {
 			 \t\t\tandroid.os.Handler handler) {{ return {notifications}; }}\n\
 			 \t/** 撮影を選んだアプリのみ標準カメラへの窓口を作る。 */\n\
 			 \tstatic VelixView.Camera camera(VelixView view, android.app.Activity activity,\n\
-			 \t\t\tandroid.os.Handler handler) {{ return {camera}; }}\n}}\n",
+			 \t\t\tandroid.os.Handler handler) {{ return {camera}; }}\n\
+			 \t/** 概算の位置を選択したアプリのみ測位の窓口を作る。 */\n\
+			 \tstatic VelixView.Positioning location(VelixView view, android.app.Activity activity,\n\
+			 \t\t\tandroid.os.Handler handler) {{ return {location}; }}\n}}\n",
 			features.storage, features.haptics
 		);
 		fs::write(&flags, definitions).map_err(PackageError::io(&flags))?;

@@ -31,10 +31,14 @@ VELIX_OPTIMIZE=speed scripts/verify-packages.sh web macos ios android
 cargo clippy --locked -p velix-shell-ios --target aarch64-apple-ios-sim -- -D warnings
 cargo clippy --locked -p velix-shell-ios --target aarch64-apple-ios-sim --no-default-features --features packaged -- -D warnings
 cargo test --locked -p velix-shell-android --no-default-features --features packaged --test jni
+cargo test --locked -p velix-shell-android --no-default-features --features packaged,location --test jni
+node scripts/verify-android-location.mjs target/release/velix "$ANDROID_BUILD_TOOLS"
 cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
 ```
 
 最後の検査には利用可能な Android 仮想端末が必要です。JDK がない環境では JNI の検査が省略されるため、出力も確認してください。反復更新とメモリの検査は [ベンチマーク](BENCHMARKS.md) に従い、JS エンジンごとにプロセスを分けます。
+
+`ANDROID_BUILD_TOOLS` は `apksigner`、`aapt2`、`zipalign` を含むディレクトリです。位置の検査は一時プロジェクトで 4 種類の APK を作り、権限と同梱クラスを確認します。
 
 仮想端末でのタップ、入力、回転、戻る操作、設定の復元は [モバイルの統合テスト](docs/mobile-testing.md) を参照してください。
 

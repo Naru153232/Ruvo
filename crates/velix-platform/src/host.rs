@@ -51,6 +51,24 @@ pub trait Platform {
 		crate::DeviceSupport::default()
 	}
 
+	/// このホストが概算の位置を返す仕組みを持つか調べる。
+	fn supports_location(&self) -> bool {
+		false
+	}
+
+	/// 取得や許可画面の表示を行わず、現在の許可状態だけを返す。
+	fn location_permission(&self) -> Result<crate::LocationPermission, crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
+	/// 前面で一回だけ測位を依頼する。結果は UI スレッドへ後で返す。
+	fn start_location(&mut self, _token: u64) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
+	/// 未完了の測位を止め、該当する番号の結果を捨てる。
+	fn cancel_location(&mut self, _token: u64) {}
+
 	/// 標準の撮影操作を利用できるかを返す。この確認で撮影を開始しない。
 	fn supports_camera(&self) -> bool {
 		false

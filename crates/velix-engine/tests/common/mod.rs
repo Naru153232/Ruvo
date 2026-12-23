@@ -26,6 +26,8 @@ pub struct Record {
 	pub copies: usize,
 	pub impacts: Vec<Impact>,
 	pub deny_copy: bool,
+	pub locations: Vec<u64>,
+	pub cancelled_locations: Vec<u64>,
 	pub captures: Vec<u64>,
 	pub cancelled_captures: Vec<u64>,
 	pub notifications: Vec<NotificationRequest>,
@@ -86,6 +88,23 @@ impl Platform for TestPlatform {
 	/// 編集中の文字が変わった知らせを数える。
 	fn text_input_changed(&mut self) {
 		self.0.borrow_mut().text_input_changes += 1;
+	}
+	/// 架空の座標を返すテスト用ホスト。
+	fn supports_location(&self) -> bool {
+		true
+	}
+	/// 初期状態は利用者がまだ選んでいない設定にする。
+	fn location_permission(&self) -> Result<LocationPermission, DeviceError> {
+		Ok(LocationPermission::Prompt)
+	}
+	/// 処理は試験側で明示的に完了させる。
+	fn start_location(&mut self, token: u64) -> Result<(), DeviceError> {
+		self.0.borrow_mut().locations.push(token);
+		Ok(())
+	}
+	/// 中止された番号を後から確かめる。
+	fn cancel_location(&mut self, token: u64) {
+		self.0.borrow_mut().cancelled_locations.push(token);
 	}
 	/// テスト時の合成画像だけを受け付ける。
 	fn supports_camera(&self) -> bool {
