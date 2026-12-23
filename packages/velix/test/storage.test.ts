@@ -86,12 +86,12 @@ test("ホストの完了を依頼ごとに配り、中止後の結果や未知�
 	first.cancel();
 	await assert.rejects(first, { code: "cancelled" });
 	assert.deepEqual(sent[2], ["storage", a, "cancel"]);
-	engine.storageResult!({ id: a, value: "遅れて到着" });
-	engine.storageResult!({ id: b, value: "正しい値" });
+	engine.deviceResult!({ id: a, value: "遅れて到着" });
+	engine.deviceResult!({ id: b, value: "正しい値" });
 	assert.equal(await second, "正しい値");
 	const third = Storage.remove("c");
 	await Promise.resolve();
-	engine.storageResult!({ id: engine.storageId!, value: null, error: "__proto__" });
+	engine.deviceResult!({ id: engine.deviceId!, value: null, error: "__proto__" });
 	await assert.rejects(third, (e) => e instanceof DeviceError && e.code === "io");
 });
 
@@ -104,7 +104,7 @@ test("連続する依頼の数を制限し、完了後は再び受け付ける",
 	await Promise.all(reads.map((read) => assert.rejects(read, { code: "cancelled" })));
 	const next = Storage.get("key");
 	await Promise.resolve();
-	engine.storageResult!({ id: engine.storageId!, value: null });
+	engine.deviceResult!({ id: engine.deviceId!, value: null });
 	assert.equal(await next, null);
 });
 

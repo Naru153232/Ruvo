@@ -11,6 +11,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
+use objc2_core_haptics::{CHHapticDeviceCapability, CHHapticEngine};
 use objc2_foundation::NSString;
 use objc2_ui_kit::UIPasteboard;
 #[cfg(feature = "development")]
@@ -24,6 +25,8 @@ use super::picture::Picture;
 #[derive(Default)]
 pub struct Requests {
 	pub frame: bool,
+	/// 処理中に UIKit から再入しないよう、後で触覚を再生する。
+	pub impact: Option<velix_platform::Impact>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
 	/// `Some(None)` は入力の終了。
@@ -39,6 +42,7 @@ pub struct Requests {
 /// iOS で Engine の依頼を受ける。
 pub struct IosPlatform {
 	storage: Option<velix_storage::FileStorage>,
+	haptics: bool,
 	started: Instant,
 	requests: Rc<RefCell<Requests>>,
 	#[cfg(feature = "development")]
@@ -67,8 +71,13 @@ impl IosPlatform {
 		requests: Rc<RefCell<Requests>>,
 		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
 	) -> Self {
+		// SAFETY: iOS 15 以降のメインスレッドで機器の情報を問い合わせる。
+		// 返されたオブジェクトはこの式の間保持し、真偽値だけを保存する。
+		let haptics = !cfg!(target_abi = "sim")
+			&& unsafe { CHHapticEngine::capabilitiesForHardware().supportsHaptics() };
 		Self {
 			started: Instant::now(),
+			haptics,
 			storage: storage(),
 			requests,
 			#[cfg(feature = "development")]
@@ -142,11 +151,30 @@ impl Platform for IosPlatform {
 		text.map(|text| text.to_string())
 	}
 
-	/// クリップボードに書く。
-	fn write_clipboard(&mut self, text: &str) {
+	/// 実機の機能を知らせる。シミュレーターでは触覚を提供しない。
+	fn device_support(&self) -> velix_platform::DeviceSupport {
+		velix_platform::DeviceSupport {
+			clipboard_write: true,
+			haptics: self.haptics,
+		}
+	}
+
+	/// タッチの処理を終えてから、画面のビューを使って触覚を再生する。
+	fn impact(&mut self, style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {
+		if !self.haptics {
+			return Err(velix_platform::DeviceError::Unavailable);
+		}
+		self.requests.borrow_mut().impact = Some(style);
+		Ok(())
+	}
+
+	/// クリップボードに書く。UIKit は書き込みの成否を返さない。
+	fn copy_text(&mut self, text: &str) -> Result<(), velix_platform::DeviceError> {
 		let text = NSString::from_str(text);
-		// SAFETY: 有効な文字列を渡している。クリップボードは内容を複製する。
+		// SAFETY: メインスレッドで呼び、所有する文字列を呼び出し終了まで保持する。
+		// クリップボードは文字列を複製する。
 		unsafe { UIPasteboard::generalPasteboard().setString(Some(&text)) };
+		Ok(())
 	}
 
 	/// アプリに含まれない画像を断る。

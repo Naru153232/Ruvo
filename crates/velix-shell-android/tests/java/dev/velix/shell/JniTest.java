@@ -21,6 +21,7 @@ final class JniTest implements HostCallbacks {
 
 	private final Semaphore events = new Semaphore(0);
 	private String clipboard;
+	private int lastImpact = -1;
 	private String decoded;
 
 	/** 通信用のスレッドからの知らせを数える。 */
@@ -41,10 +42,24 @@ final class JniTest implements HostCallbacks {
 		return clipboard;
 	}
 
-	/** 文字を覚える。 */
+	/** テスト用の両機能を有効にする。 */
 	@Override
-	public void writeClipboard(String text) {
+	public int deviceSupport() {
+		return 3;
+	}
+
+	/** 文字を覚える。端末のデータには触れない。 */
+	@Override
+	public boolean writeClipboard(String text) {
 		clipboard = text;
+		return true;
+	}
+
+	/** 振動を出さず、種別を記録する。 */
+	@Override
+	public boolean impact(int style) {
+		lastImpact = style;
+		return true;
 	}
 
 	/** 届いた中身を覚え、1画素の画像を返す。 */
@@ -151,6 +166,11 @@ final class JniTest implements HostCallbacks {
 		check("入力欄を読み上げる", true, Native.semantics(id).contains("\"role\":\"textbox\""));
 		check("存在しない要素", false, Native.activate(id, 99));
 		check("画像は押せない", false, Native.activate(id, 3));
+		check("起動時のコピーを防止", null, clipboard);
+		check("起動時の触覚を防止", -1, lastImpact);
+		check("ボタンを押す", true, Native.activate(id, 4));
+		check("アプリからコピー", "日本語🌸", clipboard);
+		check("強い触覚", 2, lastImpact);
 		for (int action = 0; action < 2; action++) {
 			int[] header = {action, 0, 0, 0, 0, 0};
 			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});

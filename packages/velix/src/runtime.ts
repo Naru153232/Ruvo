@@ -7,10 +7,15 @@ import type { Child } from "velix/jsx-runtime";
 export type Engine = {
 	commit(ops: unknown[][]): void;
 	/** ホストが起動時に知らせる機能。端末のパスや識別番号は含まない。 */
-	hostInfo?: Readonly<{ name: string; storage: boolean }>;
-	storageId?: number;
+	hostInfo?: Readonly<{
+		name: string;
+		storage: boolean;
+		clipboardWrite?: boolean;
+		haptics?: boolean;
+	}>;
+	deviceId?: number;
 	storageScope?: string;
-	storageResult?(payload: { id: number; value: string | null; error?: string }): void;
+	deviceResult?(payload: { id: number; value: string | null; error?: string }): void;
 	onEvent(handler: (id: number, type: string, payload: any) => unknown): void;
 	/** 起動時の viewport。以後の変化は `viewport` イベントで届く。 */
 	viewport?: Partial<Viewport>;
@@ -84,6 +89,8 @@ export type Runtime = {
 	busy: boolean;
 	listeners: Map<string, Set<(payload: any) => void>>;
 	viewport: Viewport;
+	/** 押下を処理する間に呼ばれた端末操作だけを受け付ける。 */
+	gesture?: { copy?: boolean; impact?: boolean };
 	/** コンポーネント外で宣言した state。キーは compiler が付ける。 */
 	states: Map<string, StateCell>;
 	engine: Engine | null;

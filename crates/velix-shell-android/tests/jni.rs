@@ -18,9 +18,17 @@ use velix_protocol::{EngineMessage, ServerMessage};
 
 /// 画面の上端に入力欄が1つ、その下に画像があるアプリ。
 const APP: &str = "
-const { commit } = globalThis.__velix;
+const { commit, onEvent, hostInfo } = globalThis.__velix;
 commit([['create',1,'view'],['create',2,'input'],['insert',1,2,null],
-	['create',3,'image'],['prop',3,'src','velix-asset:src/logo.png'],['insert',1,3,null],['root',1]]);
+	['create',3,'image'],['prop',3,'src','velix-asset:src/logo.png'],['insert',1,3,null],
+	['create',4,'button'],['text',5,'送信'],['insert',4,5,null],['insert',1,4,null],['root',1]]);
+// 起動時は拒否される。同じ要求を支援技術によるボタン操作から行う。
+commit([['device',1,'copy','未操作'],['device',2,'impact','light']]);
+onEvent((id, type) => {
+	if (id === 4 && type === 'click' && hostInfo.clipboardWrite && hostInfo.haptics) {
+		commit([['device',3,'copy','日本語🌸'],['device',4,'impact','heavy']]);
+	}
+});
 ";
 
 /// JDK のコマンドの場所を返す。`JAVA_HOME` がなければ `PATH` から探す。

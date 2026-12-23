@@ -28,7 +28,9 @@ impl Services for FakeOs {
 		None
 	}
 	/// 使わない。
-	fn write_clipboard(&self, _text: &str) {}
+	fn write_clipboard(&self, _text: &str) -> Result<(), velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
 	/// 決まった画像を返す。
 	fn decode_image(&self, data: &[u8]) -> Option<Image> {
 		(data == b"red").then(|| Image {

@@ -14,9 +14,13 @@ package dev.velix.shell;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.view.Choreographer;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -391,10 +395,46 @@ final class VelixView extends SurfaceView
 		return text == null ? null : text.toString();
 	}
 
-	/** クリップボードへ文字列を書く。 */
+	/** 書き込みの窓口と触覚のハードウェアがあるかを調べる。 */
 	@Override
-	public void writeClipboard(String text) {
-		clipboard().setPrimaryClip(ClipData.newPlainText("Velix", text));
+	@SuppressWarnings("deprecation")
+	public int deviceSupport() {
+		int flags = clipboard() != null ? 1 : 0;
+		Vibrator vibrator;
+		if (Build.VERSION.SDK_INT >= 31) {
+			VibratorManager manager = getContext().getSystemService(VibratorManager.class);
+			vibrator = manager == null ? null : manager.getDefaultVibrator();
+		} else {
+			vibrator = getContext().getSystemService(Vibrator.class);
+		}
+		if (vibrator != null && vibrator.hasVibrator()) flags |= 2;
+		return flags;
+	}
+
+	/** クリップボードへ文字列を書く。テキストをログに送らない。 */
+	@Override
+	public boolean writeClipboard(String text) {
+		ClipboardManager manager = clipboard();
+		if (manager == null) return false;
+		try {
+			manager.setPrimaryClip(ClipData.newPlainText("Velix", text));
+			return true;
+		} catch (SecurityException denied) {
+			return false;
+		}
+	}
+
+	/** システムとビューの触覚設定に従う。強制するフラグや直接の振動制御は使わない。 */
+	@Override
+	public boolean impact(int style) {
+		int kind;
+		switch (style) {
+			case 0: kind = HapticFeedbackConstants.CLOCK_TICK; break;
+			case 1: kind = HapticFeedbackConstants.VIRTUAL_KEY; break;
+			case 2: kind = HapticFeedbackConstants.LONG_PRESS; break;
+			default: return false;
+		}
+		return isHapticFeedbackEnabled() && performHapticFeedback(kind);
 	}
 
 	/** 画像を読む。 */

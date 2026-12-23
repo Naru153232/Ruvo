@@ -19,8 +19,14 @@ interface HostCallbacks {
 	/** クリップボードの文字列を返す。なければ null。 */
 	String readClipboard();
 
-	/** クリップボードへ文字列を書く。 */
-	void writeClipboard(String text);
+	/** 対応する操作をビットで返す。1 はコピー、2 は触覚。 */
+	int deviceSupport();
+
+	/** クリップボードへ文字列を書く。OS に拒否されたら false。 */
+	boolean writeClipboard(String text);
+
+	/** 指定した種類の触覚フィードバックをビューに依頼する。 */
+	boolean impact(int style);
 
 	/**
 	 * 画像ファイルの中身を読む。

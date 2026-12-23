@@ -1,5 +1,5 @@
 // Web とテスト用の文字列ストア。キーと値に Rust 側と同じ UTF-8 の上限を適用する。
-import { DeviceError } from "velix/operation";
+import { DeviceError, byteLength } from "velix/operation";
 
 type Dictionary = Record<string, string>;
 export type DataStore = {
@@ -8,18 +8,6 @@ export type DataStore = {
 };
 export type Request = { method: "get" | "remove"; key: string } |
 	{ method: "set"; key: string; value: string };
-
-/** TextEncoder がないホストでも、孤立したサロゲートを拒否して UTF-8 の大きさを求める。 */
-function byteLength(text: string, limit: number): number {
-	if (text.length > limit) return limit + 1;
-	let bytes = 0;
-	for (const character of text) {
-		const cp = character.codePointAt(0)!;
-		if (cp >= 0xd800 && cp <= 0xdfff) throw new DeviceError("invalid");
-		bytes += cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
-	}
-	return bytes;
-}
 
 /** アプリが渡した引数を、送信やファイル操作より先に確認する。 */
 export function validate(op: Request): void {

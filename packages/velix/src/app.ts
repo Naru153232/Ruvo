@@ -130,13 +130,19 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 		const event = { ...payload, type, stopPropagation, preventDefault };
 		// `onPress` はクリックとタップの共通名。
 		const wanted = type === "click" ? ["onpress", "onclick"] : [`on${type}`];
-		for (const element of path) {
-			const names = Object.keys(element.props);
-			const name = wanted
-				.map((w) => names.find((key) => key.toLowerCase() === w))
-				.find(Boolean);
-			if (name) element.props[name]?.(event);
-			if (stopped) break;
+		const previous = runtime.gesture;
+		runtime.gesture = type === "click" || type === "longpress" ? {} : undefined;
+		try {
+			for (const element of path) {
+				const names = Object.keys(element.props);
+				const name = wanted
+					.map((w) => names.find((key) => key.toLowerCase() === w))
+					.find(Boolean);
+				if (name) element.props[name]?.(event);
+				if (stopped) break;
+			}
+		} finally {
+			runtime.gesture = previous;
 		}
 		if (!stopped && !handled && (type === "keydown" || type === "keyup")) notifyApp(event);
 		// 制御された input は state が変わらなくても比較し直す。

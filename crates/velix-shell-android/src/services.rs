@@ -30,8 +30,18 @@ pub trait Services {
 	/// クリップボードの文字列を読む。
 	fn read_clipboard(&self) -> Option<String>;
 
+	/// 端末が提供する操作を返す。
+	fn device_support(&self) -> velix_platform::DeviceSupport {
+		velix_platform::DeviceSupport::default()
+	}
+
 	/// クリップボードへ文字列を書く。
-	fn write_clipboard(&self, text: &str);
+	fn write_clipboard(&self, text: &str) -> Result<(), velix_platform::DeviceError>;
+
+	/// 端末が提供する触覚を要求する。
+	fn impact(&self, _style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
 
 	/// 画像ファイルの中身を読む。OS が読めない形式なら `None`。
 	fn decode_image(&self, data: &[u8]) -> Option<Image>;

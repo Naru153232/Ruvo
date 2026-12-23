@@ -10,6 +10,7 @@ use velix_platform::{
 use velix_protocol::{EngineError, EngineMessage, Update};
 
 use crate::css::cascade::StyleSet;
+use crate::device::Gesture;
 use crate::hit;
 use crate::input::Input;
 use crate::layout::layout;
@@ -83,7 +84,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		engine.apply_assets(resources.assets, &[]);
 		engine.apply_styles(resources.styles, &[]);
 		let started = engine.js.call("start", "")?;
-		if let Some(error) = engine.collect().into_iter().next() {
+		if let Some(error) = engine.collect(false).into_iter().next() {
 			return Err(error);
 		}
 		if started != "true" {
@@ -118,7 +119,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			next_image: 1,
 		};
 		let storage = engine.platform.storage().is_some();
-		let host = json!({ "name": engine.platform.name(), "storage": storage });
+		let support = engine.platform.device_support();
+		let host = json!({
+			"name": engine.platform.name(), "storage": storage,
+			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
+		});
 		engine.emit(0, "hostInfo", host);
 		engine.emit(0, "viewport", viewport_payload(&viewport));
 		engine.settle();
@@ -150,7 +155,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			&update.removed,
 			update.reset_state,
 		);
-		let errors = self.collect();
+		let errors = self.collect(false);
 		let failure = match result {
 			Ok(true) => None,
 			Ok(false) => Some(errors.first().cloned().unwrap_or_default()),
@@ -263,7 +268,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 		}
 		self.input_wake(now);
-		self.collect_and_report();
+		self.collect_and_report(false);
 	}
 
 	/// JSの処理を動かす。
@@ -283,20 +288,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				false
 			}
 		};
-		self.collect_and_report();
+		let pressed = id != 0 && !self.background && matches!(kind, "click" | "longpress");
+		self.collect_and_report(pressed);
 		handled
 	}
 
 	/// JSの結果を反映し、例外を報告する。
-	fn collect_and_report(&mut self) {
-		for error in self.collect() {
+	fn collect_and_report(&mut self, pressed: bool) {
+		for error in self.collect(pressed) {
 			self.report(&error, None);
 		}
 	}
 
 	/// JSがためた画面の変更と記録を反映し、例外を返す。
-	fn collect(&mut self) -> Vec<ScriptError> {
+	fn collect(&mut self, pressed: bool) -> Vec<ScriptError> {
 		let mut errors = Vec::new();
+		let mut gesture = Gesture::new(pressed);
 		for _ in 0..MAX_DRAINS {
 			let (output, failures) = match self.scripts.drain(&mut self.js) {
 				Ok(result) => result,
@@ -312,7 +319,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.platform.log(log_level(&level), &message);
 			}
 			for op in &output.ops {
-				self.apply_op(op);
+				self.apply_op(op, &mut gesture);
 			}
 			if idle {
 				break;
@@ -322,12 +329,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 画面の変更を1つ反映する。知らない番号や形は無視する。
-	fn apply_op(&mut self, op: &[Value]) {
+	fn apply_op(&mut self, op: &[Value], gesture: &mut Gesture) {
 		let text = |index: usize| op.get(index).and_then(Value::as_str);
 		let id = |index: usize| op.get(index).and_then(Value::as_u64);
 		let (Some(kind), Some(target)) = (text(0), id(1)) else {
 			return;
 		};
+		if kind == "device" {
+			if let Err(error) = gesture.request(&mut self.platform, &mut self.js, target, &op[2..])
+			{
+				self.report(&error, None);
+			}
+			return;
+		}
 		if kind == "storage" {
 			if let Err(error) =
 				crate::storage::request(&mut self.platform, &mut self.js, target, &op[2..])
@@ -435,7 +449,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if !self.background {
 			if self.js_frame {
 				self.run_script("frame", now);
-				self.collect_and_report();
+				self.collect_and_report(false);
 			}
 			self.fling(now);
 		}

@@ -8,8 +8,9 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use objc2::rc::Weak;
-use objc2::{DefinedClass, Message};
+use objc2::{DefinedClass, MainThreadOnly, Message};
 use objc2_foundation::NSTimer;
+use objc2_ui_kit::{UIImpactFeedbackGenerator, UIImpactFeedbackStyle};
 use velix_platform::{Event, Lifecycle, Platform, Time};
 
 use super::controller::RootController;
@@ -41,6 +42,9 @@ impl RootController {
 		if requests.text_changed {
 			self.text_view().notify_changed();
 		}
+		if let Some(impact) = requests.impact {
+			self.play_impact(impact);
+		}
 		if let Some(result) = requests.update {
 			self.text_view()
 				.set_status(result.as_ref().err().map(String::as_str));
@@ -48,6 +52,27 @@ impl RootController {
 		if requests.frame {
 			self.request_frame();
 		}
+	}
+
+	/// 現在のビューに結び付けた短いフィードバックを使い、OS の設定に従う。
+	fn play_impact(&self, impact: velix_platform::Impact) {
+		use velix_platform::Impact;
+		let style = match impact {
+			Impact::Light => UIImpactFeedbackStyle::Light,
+			Impact::Medium => UIImpactFeedbackStyle::Medium,
+			Impact::Heavy => UIImpactFeedbackStyle::Heavy,
+		};
+		let generator = if objc2::available!(ios = 17.5, ..) {
+			UIImpactFeedbackGenerator::feedbackGeneratorWithStyle_forView(style, self.text_view())
+		} else {
+			// iOS 15 から 17.4 まではビューを指定する API がない。
+			#[allow(deprecated)]
+			UIImpactFeedbackGenerator::initWithStyle(
+				UIImpactFeedbackGenerator::alloc(self.mtm()),
+				style,
+			)
+		};
+		generator.impactOccurred();
 	}
 
 	/// イベントを1つ Engine に渡す。

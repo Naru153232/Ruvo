@@ -5,7 +5,7 @@ const messages = {
 	unavailable: "この環境では利用できません",
 	denied: "利用が許可されていません",
 	invalid: "指定した引数が不正です",
-	too_large: "保存できるデータ量を超えました",
+	too_large: "扱えるデータ量を超えました",
 	busy: "処理が混み合っています",
 	cancelled: "操作を中止しました",
 	corrupt: "保存されたデータの形式が不正です",
@@ -88,3 +88,59 @@ export function task<T>(start: Start<T>): DeviceTask<T> {
 	}
 	return Object.assign(promise, { cancel });
 }
+
+/** TextEncoder がないホストでも、孤立したサロゲートを拒否して UTF-8 の大きさを求める。 */
+export function byteLength(text: string, limit: number): number {
+	if (text.length > limit) return limit + 1;
+	let bytes = 0;
+	for (const character of text) {
+		const cp = character.codePointAt(0)!;
+		if (cp >= 0xd800 && cp <= 0xdfff) throw new DeviceError("invalid");
+		bytes += cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+	}
+	return bytes;
+}
+
+type Pending = { finish: Finish<string | null>; fail: Fail; kind: "storage" | "device" };
+const pending = new Map<number, Pending>();
+
+/** native ホストが完了した操作だけを解決する。中止後に届いた結果は無視する。 */
+function receive(message: { id: number; value: string | null; error?: string }): void {
+	const current = pending.get(message.id);
+	if (!current) return;
+	pending.delete(message.id);
+	if (message.error !== undefined) current.fail(new DeviceError(message.error as DeviceErrorCode));
+	else if (message.value === null || typeof message.value === "string") current.finish(message.value);
+	else current.fail(new DeviceError("io"));
+}
+
+/** JS エンジン上で単調増加する番号を使い、再読み込み前の結果と区別する。 */
+export function submit(
+	engine: Engine, kind: Pending["kind"], args: string[], outcome: Omit<Pending, "kind">,
+): () => void {
+	if (pending.size >= 64) throw new DeviceError("busy");
+	const id = engine.deviceId = (engine.deviceId ?? 0) + 1;
+	engine.deviceResult = receive;
+	pending.set(id, { ...outcome, kind });
+	try {
+		engine.commit([[kind, id, ...args]]);
+	} catch (error) {
+		pending.delete(id);
+		throw error;
+	}
+	return () => {
+		if (pending.delete(id) && kind === "storage") engine.commit([["storage", id, "cancel"]]);
+	};
+}
+
+/** SDK のモジュールが使われなくなったら、受理済みで未完了の作業を解除する。 */
+function cleanup(): void {
+	const engine = host();
+	if (engine?.deviceResult === receive) engine.deviceResult = undefined;
+	for (const [id, item] of pending) {
+		pending.delete(id);
+		if (item.kind === "storage") engine?.commit([["storage", id, "cancel"]]);
+		item.fail(new DeviceError("cancelled"));
+	}
+}
+host()?.onDispose?.(cleanup);

@@ -128,9 +128,19 @@ impl Platform for AndroidPlatform {
 		self.services.read_clipboard()
 	}
 
-	/// クリップボードに書く。
-	fn write_clipboard(&mut self, text: &str) {
-		self.services.write_clipboard(text);
+	/// Android 側に利用可能な操作を問い合わせる。
+	fn device_support(&self) -> velix_platform::DeviceSupport {
+		self.services.device_support()
+	}
+
+	/// クリップボードに書き、OS の拒否を SDK へ伝える。
+	fn copy_text(&mut self, text: &str) -> Result<(), velix_platform::DeviceError> {
+		self.services.write_clipboard(text)
+	}
+
+	/// UI スレッドからビューの触覚フィードバックを要求する。
+	fn impact(&mut self, style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {
+		self.services.impact(style)
 	}
 
 	/// `import` していない画像は読まない。

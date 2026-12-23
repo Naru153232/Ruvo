@@ -19,7 +19,7 @@ use jni::refs::Global;
 use jni::sys::{jboolean, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JavaVM, jni_mangle, jni_sig, jni_str};
 use velix_engine::EditCommand;
-use velix_platform::{Lifecycle, LogLevel};
+use velix_platform::{DeviceError, DeviceSupport, Impact, Lifecycle, LogLevel};
 
 use crate::host::Host;
 use crate::keys;
@@ -118,18 +118,63 @@ impl Services for JavaServices {
 		})?
 	}
 
-	/// クリップボードに書く。
-	fn write_clipboard(&self, text: &str) {
-		self.call(|env, callbacks| {
+	/// ホストの対応状況を一度の JNI 呼び出しで取得する。
+	fn device_support(&self) -> DeviceSupport {
+		let bits = self
+			.call(|env, callbacks| {
+				env.call_method(
+					callbacks,
+					jni_str!("deviceSupport"),
+					jni_sig!(() -> jint),
+					&[],
+				)?
+				.i()
+			})
+			.unwrap_or_default();
+		DeviceSupport {
+			clipboard_write: bits & 1 != 0,
+			haptics: bits & 2 != 0,
+		}
+	}
+
+	/// クリップボードに書く。Java が返す拒否と JNI の失敗を区別する。
+	fn write_clipboard(&self, text: &str) -> std::result::Result<(), DeviceError> {
+		let accepted = self.call(|env, callbacks| {
 			let text = env.new_string(text)?;
 			env.call_method(
 				callbacks,
 				jni_str!("writeClipboard"),
-				jni_sig!((java.lang.String) -> void),
+				jni_sig!((java.lang.String) -> jboolean),
 				&[JValue::Object(&text)],
-			)?;
-			Ok(())
+			)?
+			.z()
 		});
+		accepted
+			.ok_or(DeviceError::Io)?
+			.then_some(())
+			.ok_or(DeviceError::Denied)
+	}
+
+	/// OS の定数への変換をビューに任せる。
+	fn impact(&self, style: Impact) -> std::result::Result<(), DeviceError> {
+		let number = match style {
+			Impact::Light => 0,
+			Impact::Medium => 1,
+			Impact::Heavy => 2,
+		};
+		let accepted = self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("impact"),
+				jni_sig!((jint) -> jboolean),
+				&[JValue::Int(number)],
+			)?
+			.z()
+		});
+		accepted
+			.ok_or(DeviceError::Io)?
+			.then_some(())
+			.ok_or(DeviceError::Denied)
 	}
 
 	/// Android の機能で画像を読む。

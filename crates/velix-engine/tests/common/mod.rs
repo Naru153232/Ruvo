@@ -23,6 +23,9 @@ pub struct Record {
 	/// アプリが編集中の文字を変えたと知らされた回数。
 	pub text_input_changes: usize,
 	pub clipboard: String,
+	pub copies: usize,
+	pub impacts: Vec<Impact>,
+	pub deny_copy: bool,
 	/// 画像として渡された番号とバイト列。
 	pub images: Vec<(ImageId, Vec<u8>)>,
 	pub released_images: Vec<ImageId>,
@@ -84,9 +87,27 @@ impl Platform for TestPlatform {
 	fn read_clipboard(&mut self) -> Option<String> {
 		Some(self.0.borrow().clipboard.clone())
 	}
-	/// クリップボードに書く。
-	fn write_clipboard(&mut self, text: &str) {
-		text.clone_into(&mut self.0.borrow_mut().clipboard);
+	/// 端末に触れず、2 種類の操作だけを記録する。
+	fn device_support(&self) -> DeviceSupport {
+		DeviceSupport {
+			clipboard_write: true,
+			haptics: true,
+		}
+	}
+	/// 許可された場合だけ文字列を保存する。
+	fn copy_text(&mut self, text: &str) -> Result<(), DeviceError> {
+		let mut record = self.0.borrow_mut();
+		if record.deny_copy {
+			return Err(DeviceError::Denied);
+		}
+		record.copies += 1;
+		text.clone_into(&mut record.clipboard);
+		Ok(())
+	}
+	/// フィードバックの種類と順序だけを記録する。
+	fn impact(&mut self, style: Impact) -> Result<(), DeviceError> {
+		self.0.borrow_mut().impacts.push(style);
+		Ok(())
 	}
 }
 

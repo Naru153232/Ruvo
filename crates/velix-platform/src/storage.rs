@@ -5,34 +5,8 @@ pub const STORAGE_IN_FLIGHT: usize = 64;
 pub const STORAGE_KEY_BYTES: usize = 96;
 pub const STORAGE_VALUE_BYTES: usize = 64 * 1024;
 
-/// 値や保存先を含まない、アプリから判別可能な失敗の理由。
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum StorageError {
-	Unavailable,
-	Denied,
-	Invalid,
-	TooLarge,
-	Busy,
-	Cancelled,
-	Corrupt,
-	Io,
-}
-
-impl StorageError {
-	/// SDK に渡す固定の名前。OS のパスやエラー本文を渡さない。
-	pub fn code(self) -> &'static str {
-		match self {
-			Self::Unavailable => "unavailable",
-			Self::Denied => "denied",
-			Self::Invalid => "invalid",
-			Self::TooLarge => "too_large",
-			Self::Busy => "busy",
-			Self::Cancelled => "cancelled",
-			Self::Corrupt => "corrupt",
-			Self::Io => "io",
-		}
-	}
-}
+/// 設定のエラーをほかの端末操作と同じ名前で扱う。
+pub type StorageError = crate::DeviceError;
 
 /// 読み書きする値を含むため、デバッグ用の文字列変換を実装しない。
 pub enum StorageOp {

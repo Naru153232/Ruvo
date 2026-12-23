@@ -6,6 +6,7 @@
 
 mod assets;
 pub mod css;
+mod device;
 mod edit;
 mod engine;
 mod hit;

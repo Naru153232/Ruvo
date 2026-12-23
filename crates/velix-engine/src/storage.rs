@@ -1,27 +1,11 @@
 //! SDK の設定操作をホストに渡す。値を画面の更新、開発サーバーやデバッグログには流さない。
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use velix_platform::{
-	JsEngine, Platform, STORAGE_IN_FLIGHT, ScriptError, StorageError, StorageOp, StorageResult,
-	Time,
+	JsEngine, Platform, STORAGE_IN_FLIGHT, ScriptError, StorageError, StorageOp, Time,
 };
 
-use crate::script;
-
-/// JS 側の番号に対応する Promise だけを完了する。
-fn reply(
-	js: &mut impl JsEngine,
-	now: Time,
-	id: u64,
-	result: StorageResult,
-) -> Result<(), ScriptError> {
-	let message = match result {
-		Ok(value) => json!({"id":id, "value":value}),
-		Err(error) => json!({"id":id, "error":error.code()}),
-	};
-	script::dispatch(js, now, 0, "storageResult", &message)?;
-	Ok(())
-}
+use crate::device::reply;
 
 /// JS 由来のデータを検査してから、ホストが所有する型に変換する。
 fn operation(args: &[Value]) -> Result<StorageOp, StorageError> {

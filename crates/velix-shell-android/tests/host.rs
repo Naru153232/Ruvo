@@ -32,8 +32,9 @@ impl Services for FakeOs {
 		self.clipboard.borrow().clone()
 	}
 	/// クリップボードに書く。
-	fn write_clipboard(&self, text: &str) {
+	fn write_clipboard(&self, text: &str) -> Result<(), velix_platform::DeviceError> {
 		*self.clipboard.borrow_mut() = Some(text.to_owned());
+		Ok(())
 	}
 	/// 画像は読めない。
 	fn decode_image(&self, _data: &[u8]) -> Option<Image> {

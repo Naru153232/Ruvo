@@ -46,13 +46,30 @@ pub trait Platform {
 		None
 	}
 
+	/// SDK から要求できる端末操作。未対応のホストはすべて無効。
+	fn device_support(&self) -> crate::DeviceSupport {
+		crate::DeviceSupport::default()
+	}
+
+	/// 利用者の操作に応じてクリップボードに書き、OS が通知した失敗を返す。
+	fn copy_text(&mut self, _text: &str) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
+	/// 短い触覚フィードバックを要求する。
+	fn impact(&mut self, _style: crate::Impact) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
 	/// クリップボードの文字列を読む。
 	fn read_clipboard(&mut self) -> Option<String> {
 		None
 	}
 
-	/// クリップボードへ文字列を書く。
-	fn write_clipboard(&mut self, _text: &str) {}
+	/// 入力欄のコピーと切り取りに使う。
+	fn write_clipboard(&mut self, text: &str) {
+		let _ = self.copy_text(text);
+	}
 
 	/// 画像を読み込む。結果は、後から [`Event::ImageLoaded`](crate::Event::ImageLoaded) で返す。
 	/// デコードした画素は、[`Self::release_image`] が呼ばれるまでホストが保持する。

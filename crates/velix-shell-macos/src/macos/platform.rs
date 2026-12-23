@@ -144,13 +144,24 @@ impl Platform for MacPlatform {
 		Some(text.to_string())
 	}
 
-	/// クリップボードに書く。
-	fn write_clipboard(&mut self, text: &str) {
+	/// キーボード操作と SDK の両方から標準の書き込みを使う。
+	fn device_support(&self) -> velix_platform::DeviceSupport {
+		velix_platform::DeviceSupport {
+			clipboard_write: true,
+			haptics: false,
+		}
+	}
+
+	/// クリップボードに書く。AppKit が受理しなければ成功にしない。
+	fn copy_text(&mut self, text: &str) -> Result<(), velix_platform::DeviceError> {
 		// SAFETY: AppKit が用意する定数で、変更されない。
 		let kind = unsafe { NSPasteboardTypeString };
 		let board = NSPasteboard::generalPasteboard();
 		board.clearContents();
-		board.setString_forType(&NSString::from_str(text), kind);
+		board
+			.setString_forType(&NSString::from_str(text), kind)
+			.then_some(())
+			.ok_or(velix_platform::DeviceError::Denied)
 	}
 
 	/// `import` していない画像は、まだ読み込めないことを返す。
