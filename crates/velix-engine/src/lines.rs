@@ -74,6 +74,7 @@ impl Start<'_> {
 		let at = |x, y| self.layout.position_at(Point { x, y });
 		let line_edge = |step, outside| {
 			let known = self.layout.step(self.caret, step);
+
 			known.unwrap_or_else(|| at(outside, middle))
 		};
 

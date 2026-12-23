@@ -59,16 +59,29 @@ export function flush(full = true): void {
 	}
 
 	const roots = hostIds(tree);
-	if (roots.length !== 1) throw new Error("velix: render() needs a single element at the root");
+
+	if (roots.length !== 1) {
+		throw new Error("velix: render() needs a single element at the root");
+	}
+
 	if (!old || hostIds(old)[0] !== roots[0]) {
 		pass.ops.push(["root", roots[0]]);
 		const stale = old && hostIds(old)[0];
+
 		// root を自分で差し替えたコンポーネントは、古い root を削除済み。
-		if (stale && !pass.ops.some((op) => op[0] === "remove" && op[1] === stale))
+		if (stale && !pass.ops.some((op) => op[0] === "remove" && op[1] === stale)) {
 			pass.ops.push(["remove", stale]);
+		}
 	}
-	if (old && !sameKind(old, toVNode(runtime.element))) collectCleanups(pass, old);
-	if (pass.ops.length) runtime.engine!.commit(pass.ops);
+
+	if (old && !sameKind(old, toVNode(runtime.element))) {
+		collectCleanups(pass, old);
+	}
+
+	if (pass.ops.length) {
+		runtime.engine!.commit(pass.ops);
+	}
+
 	runtime.tree = tree;
 	pass.released.forEach(unwatch);
 
@@ -79,6 +92,7 @@ export function flush(full = true): void {
 	}
 
 	const errors: unknown[] = [];
+
 	runAll([...pass.cleanups, ...pass.effects], errors);
 	raise(errors);
 }
@@ -92,6 +106,7 @@ function track(pass: Pass, scope: Scope, shown: boolean, work: () => Instance): 
 
 	try {
 		const { value } = observe(work, dependencies);
+
 		pass.evaluated.push([scope, dependencies]);
 
 		return value;
@@ -144,10 +159,19 @@ export function recheck(id: number): void {
 
 /** 子の指定を要素、文字列、空のいずれかにする。 */
 function toVNode(child: Child): VNode | string | null {
-	if (child === null || child === undefined || typeof child === "boolean") return null;
-	if (typeof child === "string" || typeof child === "number") return String(child);
+	if (child === null || child === undefined || typeof child === "boolean") {
+		return null;
+	}
+
+	if (typeof child === "string" || typeof child === "number") {
+		return String(child);
+	}
+
 	// 配列は 1 つの枠として扱い、長さが変わっても兄弟がずれないようにする。
-	if (Array.isArray(child)) return { type: Fragment, props: { children: child }, key: null };
+	if (Array.isArray(child)) {
+		return { type: Fragment, props: { children: child }, key: null };
+	}
+
 	return child;
 }
 
@@ -157,8 +181,14 @@ const identity = (type: unknown) =>
 
 /** 前回のインスタンスを再利用できるか。 */
 function sameKind(previous: Instance, node: VNode | string | null): boolean {
-	if (node === null) return previous.kind === "empty";
-	if (typeof node === "string") return previous.kind === "text";
+	if (node === null) {
+		return previous.kind === "empty";
+	}
+
+	if (typeof node === "string") {
+		return previous.kind === "text";
+	}
+
 	return (
 		(previous.kind === "host" || previous.kind === "group") &&
 		identity(previous.type) === identity(node.type) &&
@@ -175,27 +205,67 @@ function reuseLeaf(
 	before: Extract<Instance, { kind: "host" }>,
 	props: VNode["props"],
 ): Instance | null {
-	if (before.type === "input" || before.children.length !== 1) return null;
+	if (before.type === "input" || before.children.length !== 1) {
+		return null;
+	}
+
 	const child = before.children[0];
-	if (child.kind !== "text" && child.kind !== "empty") return null;
-	if (Object.getPrototypeOf(props) !== Object.prototype) return null;
+
+	if (child.kind !== "text" && child.kind !== "empty") {
+		return null;
+	}
+
+	if (Object.getPrototypeOf(props) !== Object.prototype) {
+		return null;
+	}
+
 	const names = Object.getOwnPropertyNames(props);
-	if (names.length !== Object.keys(before.props).length) return null;
+
+	if (names.length !== Object.keys(before.props).length) {
+		return null;
+	}
+
 	let text: string | number | undefined;
+
 	for (const name of names) {
 		const own = Object.getOwnPropertyDescriptor(props, name);
-		if (!own?.enumerable || !("value" in own)) return null;
+
+		if (!own?.enumerable || !("value" in own)) {
+			return null;
+		}
+
 		const value = own.value;
-		if (typeof value === "function" || (typeof value === "object" && value !== null)) return null;
-		if (!Object.hasOwn(before.props, name)) return null;
-		if (Object.is(value, before.props[name])) continue;
-		if (name !== "children" || child.kind !== "text") return null;
-		if (typeof value !== "string" && typeof value !== "number") return null;
+
+		if (typeof value === "function" || (typeof value === "object" && value !== null)) {
+			return null;
+		}
+
+		if (!Object.hasOwn(before.props, name)) {
+			return null;
+		}
+
+		if (Object.is(value, before.props[name])) {
+			continue;
+		}
+
+		if (name !== "children" || child.kind !== "text") {
+			return null;
+		}
+
+		if (typeof value !== "string" && typeof value !== "number") {
+			return null;
+		}
+
 		text = value;
 	}
-	if (text === undefined) return before;
+
+	if (text === undefined) {
+		return before;
+	}
+
 	// 属性と並びは同じなので、既存のテキストノードだけを更新する。
 	const children = [reconcile(pass, child, text)];
+
 	return { ...before, props: { ...props }, children };
 }
 
@@ -238,6 +308,7 @@ function sameProps(before: VNode["props"], props: VNode["props"]): boolean {
 function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 	const outer = pass.scope;
 	const scope: Scope = before?.scope ?? { parent: outer, dependencies: new Map() };
+
 	pass.scope = scope;
 
 	const instance = track(pass, scope, before !== null, () => {
@@ -263,6 +334,7 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 		}
 
 		const children = reconcileList(pass, before?.children ?? [], [rendered]);
+
 		return { kind: "group", type: node.type, key: node.key, hooks, children, node, scope };
 	});
 
@@ -306,15 +378,22 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 	const node = toVNode(child);
 	const old = previous && sameKind(previous, node) ? previous : null;
 
-	if (node === null) return old ?? { kind: "empty" };
+	if (node === null) {
+		return old ?? { kind: "empty" };
+	}
 
 	if (typeof node === "string") {
 		if (old?.kind === "text") {
-			if (old.text === node) return old;
+			if (old.text === node) {
+				return old;
+			}
+
 			pass.ops.push(["setText", old.id, node]);
 			return { kind: "text", id: old.id, text: node };
 		}
+
 		const id = runtime.nextId++;
+
 		pass.ops.push(["text", id, node]);
 		return { kind: "text", id, text: node };
 	}
@@ -341,31 +420,52 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 	}
 
 	const before = old?.kind === "host" ? old : null;
+
 	if (before) {
 		const reused = reuseLeaf(pass, before, node.props);
-		if (reused) return reused;
+
+		if (reused) {
+			return reused;
+		}
 	}
+
 	const id = before ? before.id : runtime.nextId++;
-	if (!before) pass.ops.push(["create", id, node.type]);
+
+	if (!before) {
+		pass.ops.push(["create", id, node.type]);
+	}
+
 	// getter の結果を一度だけ読み、差分と次回の照合に同じ値を使う。
 	const props = { ...node.props };
-	if (!Object.hasOwn(props, "children") && "children" in node.props)
+
+	if (!Object.hasOwn(props, "children") && "children" in node.props) {
 		props.children = node.props.children;
+	}
+
 	diffProps(pass, id, before?.props ?? {}, props);
 	const children = reconcileList(pass, before?.children ?? [], toList(props.children));
+
 	if (!before || !sameOrder(before.children, children)) {
 		placeChildren(pass, id, before?.children.flatMap(hostIds) ?? [], children.flatMap(hostIds));
 	}
+
 	return { kind: "host", id, type: node.type, key: node.key, props, children };
 }
 
 /** 表示中のノードが同じ順で残る場合は、配置用の ID 配列を作らない。 */
 function sameOrder(before: Instance[], next: Instance[]): boolean {
-	if (before.length !== next.length) return false;
+	if (before.length !== next.length) {
+		return false;
+	}
+
 	for (let i = 0; i < before.length; i++) {
 		const a = before[i];
 		const b = next[i];
-		if (a === b) continue;
+
+		if (a === b) {
+			continue;
+		}
+
 		if (a?.kind === "group" && b?.kind === "group") {
 			if (sameOrder(a.children, b.children)) {
 				continue;
@@ -374,8 +474,11 @@ function sameOrder(before: Instance[], next: Instance[]): boolean {
 			return false;
 		}
 
-		if (!a || !b || !("id" in a && "id" in b) || a.id !== b.id) return false;
+		if (!a || !b || !("id" in a && "id" in b) || a.id !== b.id) {
+			return false;
+		}
 	}
+
 	return true;
 }
 
@@ -390,22 +493,29 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 	if (next.length === 1 && previous.length <= 1) {
 		const child = next[0];
 		const old = previous[0] ?? null;
+
 		if ((typeof child === "string" || typeof child === "number") && (!old || old.kind === "text")) {
 			return [reconcile(pass, old, child)];
 		}
 	}
+
 	/** key があれば key、なければ位置で枠の名前を作る。 */
 	const slot = (key: unknown, index: number) =>
 		key === null || key === undefined ? `#${index}` : `k${typeof key}:${key}`;
 	const old = new Map<string, Instance>();
 	let prefix = 0;
 	let indexed = false;
+
 	/** 先頭から同じ順に確定した子は照合表に載せない。 */
 	function indexRemaining(): void {
 		indexed = true;
+
 		for (let i = prefix; i < previous.length; i++) {
 			const item = previous[i];
-			if (item) old.set(slot("key" in item ? item.key : null, i), item);
+
+			if (item) {
+				old.set(slot("key" in item ? item.key : null, i), item);
+			}
 		}
 	}
 
@@ -414,39 +524,65 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 	const result = next.map((child, i) => {
 		const node = toVNode(child);
 		const name = slot(node && typeof node !== "string" ? node.key : null, i);
+
 		if (name.startsWith("k")) {
-			if (keys.has(name)) throw new Error("Velix: 同じ親の中で key が重複しています");
+			if (keys.has(name)) {
+				throw new Error("Velix: 同じ親の中で key が重複しています");
+			}
+
 			keys.add(name);
 		}
+
 		if (!indexed) {
 			const prior = previous[i];
+
 			if (i === prefix && prior && sameKind(prior, node)) {
 				prefix++;
 				return reconcile(pass, prior, child);
 			}
-			if (prefix === previous.length) return reconcile(pass, null, child);
+
+			if (prefix === previous.length) {
+				return reconcile(pass, null, child);
+			}
+
 			indexRemaining();
 		}
+
 		const match = old.get(name);
+
 		if (match && sameKind(match, node)) {
 			old.delete(name);
 			return reconcile(pass, match, child);
 		}
+
 		return reconcile(pass, null, child);
 	});
 
-	if (!indexed && prefix < previous.length) indexRemaining();
+	if (!indexed && prefix < previous.length) {
+		indexRemaining();
+	}
+
 	for (const gone of old.values()) {
-		for (const id of hostIds(gone)) pass.ops.push(["remove", id]);
+		for (const id of hostIds(gone)) {
+			pass.ops.push(["remove", id]);
+		}
+
 		collectCleanups(pass, gone);
 	}
+
 	return result;
 }
 
 /** インスタンスが親に加える Engine のノード。 */
 export function hostIds(instance: Instance): number[] {
-	if (instance.kind === "empty") return [];
-	if (instance.kind === "group") return instance.children.flatMap(hostIds);
+	if (instance.kind === "empty") {
+		return [];
+	}
+
+	if (instance.kind === "group") {
+		return instance.children.flatMap(hostIds);
+	}
+
 	return [instance.id];
 }
 
@@ -456,39 +592,62 @@ export function hostIds(instance: Instance): number[] {
  */
 function stationary(previous: number[], next: number[]): Set<number> {
 	const position = new Map<number, number>();
+
 	previous.forEach((id, index) => position.set(id, index));
 	const tails: number[] = [];
 	const indices: number[] = [];
 	const parent = new Int32Array(next.length);
+
 	for (let i = 0; i < next.length; i++) {
 		const old = position.get(next[i]!);
-		if (old === undefined) continue;
+
+		if (old === undefined) {
+			continue;
+		}
+
 		let low = 0;
 		let high = tails.length;
+
 		while (low < high) {
 			const mid = (low + high) >>> 1;
-			if (tails[mid]! < old) low = mid + 1;
-			else high = mid;
+
+			if (tails[mid]! < old) {
+				low = mid + 1;
+			} else {
+				high = mid;
+			}
 		}
+
 		tails[low] = old;
 		parent[i] = low === 0 ? -1 : indices[low - 1]!;
 		indices[low] = i;
 	}
+
 	const keep = new Set<number>();
-	for (let i = indices.at(-1) ?? -1; i >= 0; i = parent[i]!) keep.add(next[i]!);
+
+	for (let i = indices.at(-1) ?? -1; i >= 0; i = parent[i]!) {
+		keep.add(next[i]!);
+	}
+
 	return keep;
 }
 
 /** 末尾への追加は順番に行う。移動時は挿入先が先に確定するよう後ろから並べる。 */
 function placeChildren(pass: Pass, parent: number, previous: number[], next: number[]): void {
-	if (next.length === 0) return;
+	if (next.length === 0) {
+		return;
+	}
+
 	if (previous.length <= next.length && previous.every((id, i) => next[i] === id)) {
 		for (let i = previous.length; i < next.length; i++) {
 			pass.ops.push(["insert", parent, next[i], null]);
 		}
+
 		return;
 	}
+
 	const keep = stationary(previous, next);
+
 	for (let i = next.length - 1; i >= 0; i--) {
 		if (!keep.has(next[i]!)) {
 			pass.ops.push(["insert", parent, next[i], next[i + 1] ?? null]);
@@ -498,19 +657,31 @@ function placeChildren(pass: Pass, parent: number, previous: number[], next: num
 
 /** 外れる部分の effect の後始末を集める。 */
 function collectCleanups(pass: Pass, instance: Instance): void {
-	if (instance.kind === "empty" || instance.kind === "text") return;
+	if (instance.kind === "empty" || instance.kind === "text") {
+		return;
+	}
+
 	instance.children.forEach((child) => collectCleanups(pass, child));
-	if (instance.kind !== "group") return;
+
+	if (instance.kind !== "group") {
+		return;
+	}
 
 	if (instance.scope) {
 		pass.released.push(instance.scope);
 	}
 
 	for (const hook of instance.hooks.values()) {
-		if (hook.kind === "effect" && hook.cleanup) pass.cleanups.push(hook.cleanup);
+		if (hook.kind === "effect" && hook.cleanup) {
+			pass.cleanups.push(hook.cleanup);
+		}
+
 		if (hook.kind === "state") {
 			const cancel = runtime.motion?.cleanup(hook);
-			if (cancel) pass.cleanups.push(cancel);
+
+			if (cancel) {
+				pass.cleanups.push(cancel);
+			}
 		}
 	}
 }
