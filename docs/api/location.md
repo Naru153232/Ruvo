@@ -62,7 +62,30 @@ import { Location } from "velix/device";
 | `io` | 測位元の応答が不正、その他の失敗 |
 | `invalid` | 代役に範囲外の値を指定 |
 
-Web は安全なコンテキストでブラウザの位置情報 API が必要です。ブラウザの設定やページのポリシーでも拒否されます。高精度を要求せず、最初の応答、中止、背面への移行で監視を停止します。ブラウザや OS 自身が測位に使用するサービスはその環境に依存します。現時点でネイティブホストとヘッドレスは非対応です。
+Web は安全なコンテキストでブラウザの位置情報 API が必要です。ブラウザの設定やページのポリシーでも拒否されます。高精度を要求せず、最初の応答、中止、背面への移行で監視を停止します。ブラウザや OS 自身が測位に使用するサービスはその環境に依存します。ブラウザ側が測位に対応しているかは `isAvailable()` で確認します。
+
+## Android のアプリに組み込む
+
+`velix.config.ts` に専用の `appId` と位置の利用を明示します。アプリのコードでは Web と共通の `Location` が使えます。
+
+```ts
+/** アプリ単位で概算の位置を選ぶ。 */
+import { defineConfig } from "velix/config";
+export default defineConfig({
+	name: "いまの座標",
+	appId: "dev.velix.examples.coordinates",
+	permissions: { location: "approximate" },
+});
+```
+
+```sh
+velix inspect --json --root examples/location
+velix build android --root examples/location --optimize size
+```
+
+Android 11（API 30）以降の同梱版で、アプリが `Location` の実装を含み、この設定がある場合にだけ、概算の位置を取得できます。位置情報を求めることをアプリ内で説明した上で、確認ボタンから `current()` を使ってください。端末で位置情報がオフの場合や利用できる測位元がない場合は `unavailable` を返します。OS が未選択と再確認可能な状態を区別できない場合があります。
+
+共用の開発用 APK はアプリ間で権限を共有しないよう非対応です。`velix dev android` で試すには代役を使います。現在の Apple ホストとヘッドレスでは `isAvailable()` が `false` になります。
 
 ## 実際の位置を使わず Web 画面を試す
 
