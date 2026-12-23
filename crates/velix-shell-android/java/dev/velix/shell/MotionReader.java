@@ -32,15 +32,18 @@ final class MotionReader {
 		};
 		int[] pointers = new int[count * 2];
 		float[] values = new float[3 + count * 2];
+
 		values[0] = density(view);
 		values[1] = view.getWidth();
 		values[2] = view.getHeight();
+
 		for (int i = 0; i < count; i++) {
 			pointers[i * 2] = event.getPointerId(i);
 			pointers[i * 2 + 1] = event.getToolType(i);
 			values[3 + i * 2] = event.getX(i);
 			values[4 + i * 2] = event.getY(i);
 		}
+
 		Native.motion(id, header, pointers, values);
 	}
 
@@ -56,6 +59,7 @@ final class MotionReader {
 			configuration.getScaledVerticalScrollFactor(),
 			density(view),
 		};
+
 		return Native.scroll(id, values);
 	}
 
