@@ -33,6 +33,11 @@ fn template_is_portable_and_never_overwritten() {
 	assert!(!tsconfig.contains("../"));
 	let config: serde_json::Value = serde_json::from_str(&tsconfig).unwrap();
 	assert_eq!(config["compilerOptions"]["strict"], true);
+	assert_eq!(config["compilerOptions"]["resolveJsonModule"], true);
+	let types = fs::read_to_string(root.join("src/velix.d.ts")).unwrap();
+	for ext in ["png", "jpeg", "webp", "svg", "ttf", "otf"] {
+		assert!(types.contains(&format!("*.{ext}")));
+	}
 	let app = root.join("src/App.tsx");
 	assert_eq!(
 		fs::read_to_string(&app).unwrap(),
