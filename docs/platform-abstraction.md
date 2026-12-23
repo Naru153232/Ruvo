@@ -27,11 +27,19 @@ Platform Abstraction は、Rust Engine と各 OS の間に置く層です。Engi
 
 | shell | 位置づけ |
 |---|---|
-| macOS | 最初の動作確認に使う。加えて、画面なしで画像を出力する形も用意する予定 |
-| iOS | iOS シミュレーターでの動作確認に使う |
-| Web | WebAssembly と、ブラウザ自身の JS を使う |
+| macOS（`velix-shell-macos`） | 最初の動作確認に使う。AppKit で窓を作り、JavaScriptCore で JS を動かし、Rust の描画命令を描く。WebView は使わない。加えて、画面なしで画像を出力する形も用意する予定 |
+| iOS（`velix-shell-ios`） | iOS シミュレーターでの動作確認に使う。WebView は使わない |
+| Web（`velix-shell-web`） | WebAssembly と、ブラウザ自身の JS を使う |
 | Android | 後の段階 |
 | Windows、Linux | 最後の段階 |
+
+### JavaScriptCore の接続
+
+macOS と iOS は、JavaScriptCore の接続を共通のクレート `velix-js-jsc` に置きます。担当は Engine です。
+
+### 担当
+
+macOS、iOS、Web のホストは Engine 担当が実装します。`velix dev ios` と `velix dev web` の準備と起動は CLI 担当です。ホスト担当は、ビルド方法と接続先・トークンの渡し方を CLI 担当に伝えます。
 
 ## 通信は shell が持つ
 

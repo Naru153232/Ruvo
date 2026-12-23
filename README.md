@@ -42,6 +42,7 @@ velix dev web        # ブラウザを自動起動して接続
 | `crates/velix-engine` | 共通 Rust Engine |
 | `crates/velix-platform` | プラットフォーム trait の定義 |
 | `crates/velix-shell-*` | OS ごとの実装（macOS、iOS、Web など） |
+| `crates/velix-js-jsc` | JavaScriptCore の接続（macOS と iOS で共用） |
 | `crates/velix-compiler` | TypeScript / TSX / CSS の変換 |
 | `crates/velix-cli` | `velix` コマンド |
 | `packages/velix` | TypeScript SDK |

@@ -74,6 +74,13 @@ TypeScript / TSX / CSS
 - OS ごとの JavaScript 実行の制約（iOS では JIT を使えない）
 - WebAssembly との互換性
 
+## 開発の分担
+
+- **Claude 側**: 共通 Engine、Compiler、SDK、CLI、macOS / iOS / Web の各ホスト、Docs。
+- **Codex 側**: 統合、main へのマージ、Mac での実機検証、AGENTS.md と書式設定、`examples/counter`、統合テスト、不足機能の補完。
+
+各担当は自分の作業ブランチへ push し、main 宛ての PR を出すところまでを担当します。マージは統合担当が行います。
+
 ## 関連ページ
 
 - [対応プラットフォームと開発順](platforms.md)
