@@ -1,8 +1,11 @@
+//! compiler の公開 API を一時ディレクトリのプロジェクトで検証する。
+
 use std::fs;
 use std::path::PathBuf;
 use tempfile::TempDir;
 use velix_compiler::{Compiler, UpdateSet};
 
+/// 指定したファイルを持つ一時プロジェクトを作る。
 fn project(files: &[(&str, &str)]) -> TempDir {
 	let dir = tempfile::tempdir().unwrap();
 	for (path, body) in files {
@@ -11,16 +14,19 @@ fn project(files: &[(&str, &str)]) -> TempDir {
 	dir
 }
 
+/// プロジェクト内にファイルを書く。
 fn write(dir: &TempDir, path: &str, body: &str) {
 	let full = dir.path().join(path);
 	fs::create_dir_all(full.parent().unwrap()).unwrap();
 	fs::write(full, body).unwrap();
 }
 
+/// update に含まれるモジュールの id。
 fn module_ids(u: &UpdateSet) -> Vec<&str> {
 	u.modules.iter().map(|m| m.id.as_str()).collect()
 }
 
+/// id のモジュールのコード。
 fn code<'a>(u: &'a UpdateSet, id: &str) -> &'a str {
 	&u.modules
 		.iter()
@@ -29,6 +35,7 @@ fn code<'a>(u: &'a UpdateSet, id: &str) -> &'a str {
 		.code
 }
 
+/// 基本のテスト用アプリ。
 fn app() -> TempDir {
 	project(&[
 		(
@@ -47,6 +54,7 @@ fn app() -> TempDir {
 	])
 }
 
+/// 初回は到達できるモジュール、CSS、SDK を全部返す。
 #[test]
 fn first_build_sends_reachable_modules_styles_and_sdk() {
 	let dir = app();
@@ -56,21 +64,24 @@ fn first_build_sends_reachable_modules_styles_and_sdk() {
 	let mut ids = module_ids(&u);
 	ids.sort();
 	assert_eq!(
-		ids,
-		[
-			"src/App.tsx",
-			"src/main.tsx",
-			"src/util/index.ts",
-			"velix",
-			"velix/jsx-runtime"
-		]
+		ids[..3],
+		["src/App.tsx", "src/main.tsx", "src/util/index.ts"]
 	);
+	// 残りは SDK のモジュール。
+	assert!(
+		ids[3..]
+			.iter()
+			.all(|id| *id == "velix" || id.starts_with("velix/")),
+		"{ids:?}"
+	);
+	assert!(ids.contains(&"velix/jsx-runtime"));
 	assert_eq!(u.styles.len(), 1);
 	assert_eq!(u.styles[0].id, "src/app.css");
 	assert_eq!(u.styles[0].css, ".a { color: red; }\n");
 	assert!(u.removed.is_empty());
 }
 
+/// 型を除き、JSX を変換し、import を id にする。
 #[test]
 fn strips_types_compiles_jsx_and_resolves_imports_to_ids() {
 	let dir = app();
@@ -97,6 +108,7 @@ fn strips_types_compiles_jsx_and_resolves_imports_to_ids() {
 	assert!(map.contains("\"mappings\""), "{map}");
 }
 
+/// 型だけの import は消え、再エクスポートは解決する。
 #[test]
 fn type_only_imports_and_reexports() {
 	let dir = project(&[
@@ -121,13 +133,14 @@ fn type_only_imports_and_reexports() {
 	assert!(!module_ids(&u).contains(&"types.ts"));
 }
 
+/// 通知された変更分だけを返す。
 #[test]
 fn only_the_changed_module_is_sent() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
 	t.build_all().unwrap();
 	write(&dir, "src/util/index.ts", "export const label = \"bye\";\n");
-	// Changed on disk but not reported: must not be re-read.
+	// ディスク上は変えたが通知していないので、読み直してはいけない。
 	write(
 		&dir,
 		"src/App.tsx",
@@ -140,6 +153,7 @@ fn only_the_changed_module_is_sent() {
 	assert!(u.styles.is_empty() && u.removed.is_empty());
 }
 
+/// 絶対パスを受け付け、CSS だけの変更は CSS だけ返す。
 #[test]
 fn absolute_paths_and_css_only_change() {
 	let dir = app();
@@ -151,6 +165,7 @@ fn absolute_paths_and_css_only_change() {
 	assert_eq!(u.styles[0].css, ".a { color: blue; }\n");
 }
 
+/// 出力が同じなら何も返さない。
 #[test]
 fn unchanged_output_and_unrelated_files_send_nothing() {
 	let dir = app();
@@ -166,6 +181,7 @@ fn unchanged_output_and_unrelated_files_send_nothing() {
 	assert!(u.modules.is_empty() && u.styles.is_empty() && u.removed.is_empty());
 }
 
+/// 追加は送り、参照されなくなったものは removed にする。
 #[test]
 fn added_and_no_longer_imported_files() {
 	let dir = app();
@@ -186,6 +202,7 @@ fn added_and_no_longer_imported_files() {
 	assert_eq!(u.removed, ["src/util/index.ts"]);
 }
 
+/// 構文エラーの位置を示し、直せば復旧する。
 #[test]
 fn syntax_error_reports_position_and_recovers() {
 	let dir = app();
@@ -213,6 +230,7 @@ fn syntax_error_reports_position_and_recovers() {
 	assert_eq!(module_ids(&u), ["src/util/index.ts"]);
 }
 
+/// 失敗中の変更は、修正後にまとめて送る。
 #[test]
 fn a_change_made_during_a_failed_update_is_sent_after_the_fix() {
 	let dir = app();
@@ -236,6 +254,7 @@ fn a_change_made_during_a_failed_update_is_sent_after_the_fix() {
 	assert_eq!(u.styles[0].css, ".a { color: blue; }\n");
 }
 
+/// 無い import は、ファイルができるまでエラー。
 #[test]
 fn missing_import_is_an_error_until_the_file_appears() {
 	let dir = project(&[("main.ts", "import { a } from \"./a\";\nconsole.log(a);\n")]);
@@ -246,11 +265,12 @@ fn missing_import_is_an_error_until_the_file_appears() {
 		("main.ts", Some(1), Some(19))
 	);
 	write(&dir, "a.ts", "export const a = 1;\n");
-	// Nothing was ever sent, so this is the full first update.
+	// まだ何も送っていないので、全件が初回の update になる。
 	let u = t.apply_changes(&[PathBuf::from("a.ts")]).unwrap();
 	assert!(module_ids(&u).contains(&"main.ts") && module_ids(&u).contains(&"a.ts"));
 }
 
+/// 参照中のファイルを消すとエラー。
 #[test]
 fn deleting_an_imported_file_is_an_error() {
 	let dir = app();
@@ -263,6 +283,7 @@ fn deleting_an_imported_file_is_an_error() {
 	assert_eq!(err.0[0].file, "src/App.tsx");
 }
 
+/// 未対応の import と壊れた CSS を診断する。
 #[test]
 fn unsupported_imports_and_bad_css_are_diagnosed() {
 	for (src, needle) in [
@@ -292,6 +313,7 @@ fn unsupported_imports_and_bad_css_are_diagnosed() {
 	assert!(err.0[0].line.is_some());
 }
 
+/// 再接続用に最後の正常な全件を返す。
 #[test]
 fn snapshot_is_the_whole_last_good_state_for_a_reconnect() {
 	let dir = app();
@@ -306,6 +328,7 @@ fn snapshot_is_the_whole_last_good_state_for_a_reconnect() {
 	assert_eq!(first.clone().into_update(3).rev, 3);
 }
 
+/// 解決先を奪う新規ファイルを反映する。
 #[test]
 fn a_new_file_that_takes_over_an_import_is_picked_up() {
 	let dir = app();
@@ -317,6 +340,7 @@ fn a_new_file_that_takes_over_an_import_is_picked_up() {
 	assert_eq!(u.removed, ["src/util/index.ts"]);
 }
 
+/// CSS の @import は拒否する。
 #[test]
 fn css_import_rule_is_rejected() {
 	let dir = project(&[
@@ -329,6 +353,7 @@ fn css_import_rule_is_rejected() {
 	assert!(err.0[0].message.contains("@import"), "{err}");
 }
 
+/// enum などの実行時機能を変換する。
 #[test]
 fn typescript_runtime_features_compile() {
 	let dir = project(&[(
@@ -343,6 +368,7 @@ fn typescript_runtime_features_compile() {
 	);
 }
 
+/// state とコンポーネントに安定したキーが付く。
 #[test]
 fn state_declarations_and_components_get_stable_keys() {
 	let dir = project(&[(
@@ -368,6 +394,7 @@ fn state_declarations_and_components_get_stable_keys() {
 	assert!(!app.contains("useOwn.$$velix"), "{app}");
 }
 
+/// entry の default export が表示される。
 #[test]
 fn the_default_export_of_the_entry_is_mounted() {
 	for source in [
@@ -395,7 +422,7 @@ fn the_default_export_of_the_entry_is_mounted() {
 	assert!(
 		u.modules
 			.iter()
-			.all(|m| m.id == "velix" || !m.code.contains("__velixStart"))
+			.all(|m| m.id.starts_with("velix") || !m.code.contains("__velixStart"))
 	);
 }
 
@@ -431,6 +458,7 @@ fn modules_are_function_bodies() {
 	assert!(app.contains("__exportStar("), "{app}");
 }
 
+/// 直下の await と import.meta は診断する。
 #[test]
 fn top_level_await_and_import_meta_are_diagnosed() {
 	for (src, needle) in [

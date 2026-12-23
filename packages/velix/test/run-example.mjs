@@ -1,6 +1,6 @@
-// Compiles examples/hello with velix-compiler and runs the result against the
-// mock host, loading modules by id the way the engine does.
-// Run with: node --experimental-strip-types test/run-example.mjs
+// examples/hello を compiler にかけ、代役のホストとローダーで実行する。
+// 実行: node --experimental-strip-types test/run-example.mjs
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +21,7 @@ const update = compile("examples/hello");
 
 const host = installMockHost();
 globalThis.__velix.viewport = { width: 390, height: 844, safeArea: { top: 47, bottom: 34 } };
-// A bare context has only the language built-ins: no Node or DOM APIs.
+// 言語の組み込みだけの context。Node や DOM の API はない。
 createLoader(update.modules, { __velix: globalThis.__velix })(update.entry);
 
 const button = host.find((n) => n.tag === "button");
@@ -29,7 +29,10 @@ host.emit(button.id, "click", { x: 1, y: 1 });
 console.log(host.dump());
 assert.match(host.dump(), /"390"" × ""844"/);
 assert.match(host.dump(), /"Count: ""1"/);
-assert.deepEqual(update.styles.map((s) => s.id), ["src/app.css"]);
+assert.deepEqual(
+	update.styles.map((s) => s.id),
+	["src/app.css"],
+);
 console.log("example ok");
 
 // ES モジュールの各構文が、関数本体にしても同じ意味になることを確かめる。

@@ -1,0 +1,137 @@
+// SDK 全体で共有する状態と、再描画をまとめる仕組み。
+import type { Child } from "velix/jsx-runtime";
+
+/** Engine が `globalThis` に置くオブジェクト。 */
+export type Engine = {
+	commit(ops: unknown[][]): void;
+	onEvent(handler: (id: number, type: string, payload: any) => void): void;
+	/** 起動時の viewport。以後の変化は `viewport` イベントで届く。 */
+	viewport?: Partial<Viewport>;
+};
+
+export type PropValue = string | number | boolean | null;
+
+export type Insets = { top: number; right: number; bottom: number; left: number };
+
+export type Viewport = {
+	width: number;
+	height: number;
+	scale: number;
+	orientation: "portrait" | "landscape";
+	safeArea: Insets;
+	/** ソフトウェアキーボードが覆う高さ。 */
+	keyboardHeight: number;
+};
+
+export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning";
+
+export type Cleanup = void | (() => void);
+
+/** 代入するとアプリを描き直す値。 */
+export type State<T> = { value: T };
+
+export type StateCell = State<unknown> & {
+	kind: "state";
+	/** 初期値の種類。再読み込みで変わったら初期化し直す。 */
+	initial: string;
+	set: (next: unknown) => void;
+};
+export type EffectCell = {
+	kind: "effect";
+	ran: boolean;
+	deps: unknown[] | undefined;
+	cleanup: Cleanup;
+};
+export type Hooks = Map<string, StateCell | EffectCell>;
+
+export type Instance =
+	| { kind: "empty" }
+	| { kind: "text"; id: number; text: string }
+	| {
+			kind: "host";
+			id: number;
+			type: string;
+			key: unknown;
+			props: Record<string, any>;
+			children: Instance[];
+	  }
+	| { kind: "group"; type: unknown; key: unknown; hooks: Hooks; children: Instance[] };
+
+export type Runtime = {
+	nextId: number;
+	element: Child;
+	tree: Instance | null;
+	dirty: boolean;
+	busy: boolean;
+	listeners: Map<string, Set<(payload: any) => void>>;
+	viewport: Viewport;
+	/** コンポーネント外で宣言した state。キーは compiler が付ける。 */
+	states: Map<string, StateCell>;
+	engine: Engine | null;
+};
+
+const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+// globalThis に置き、このモジュールが再評価されても id を再利用せず、画面も忘れない。
+export const runtime: Runtime = ((globalThis as any).__velixRuntime ??= {
+	nextId: 1,
+	element: null,
+	tree: null,
+	dirty: false,
+	busy: false,
+	listeners: new Map(),
+	viewport: {
+		width: 0,
+		height: 0,
+		scale: 1,
+		orientation: "portrait",
+		safeArea: NO_INSETS,
+		keyboardHeight: 0,
+	},
+	engine: null,
+	states: new Map(),
+});
+
+/** 1 回の描画で集めるもの。 */
+export type Pass = { ops: unknown[][]; effects: Array<() => void>; cleanups: Array<() => void> };
+
+/** 画面を描き直す処理。render 側が登録する。 */
+let flush: () => void = () => {};
+
+/** 描き直す処理を登録する。 */
+export function setFlush(next: () => void): void {
+	flush = next;
+}
+
+/** 再描画を予約し、処理中でなければすぐ描く。 */
+export function schedule(): void {
+	// 最初の評価中はまだ画面に何もない。
+	if (!runtime.tree) return;
+	runtime.dirty = true;
+	if (!runtime.busy) batch(() => {});
+}
+
+/** `work` を実行し、その中の state 変更をまとめて 1 回描画する。 */
+export function batch(work: () => void): void {
+	const nested = runtime.busy;
+	runtime.busy = true;
+	try {
+		work();
+	} finally {
+		if (!nested) {
+			try {
+				for (let round = 0; runtime.dirty; round++) {
+					if (round === 50) {
+						runtime.dirty = false;
+						throw new Error(
+							"velix: too many re-renders; is state set during every render?",
+						);
+					}
+					flush();
+				}
+			} finally {
+				runtime.busy = false;
+			}
+		}
+	}
+}

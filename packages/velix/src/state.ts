@@ -1,0 +1,117 @@
+// state、useState、useEffect と、コンポーネントを呼び出す処理。
+import { runtime, schedule } from "velix/runtime";
+import type { Child } from "velix/jsx-runtime";
+import type { Cleanup, EffectCell, Hooks, State, StateCell } from "velix/runtime";
+
+// `key` 引数は compiler が変数名から付け、ファイル編集後の再評価でも state を引き継ぐ。
+
+/** 描画中のコンポーネント。 */
+let current: {
+	previous: Hooks;
+	next: Hooks;
+	index: number;
+	reloaded: boolean;
+	effects: Array<() => void>;
+} | null = null;
+
+/** 値の種類。null は区別する。 */
+const typeName = (value: unknown) => (value === null ? "null" : typeof value);
+
+/** state の入れ物を作る。 */
+function createState(initial: unknown): StateCell {
+	let value = typeof initial === "function" ? (initial as () => unknown)() : initial;
+	const cell: StateCell = {
+		kind: "state",
+		initial: typeName(initial),
+		get value() {
+			return value;
+		},
+		set value(next) {
+			if (Object.is(next, value)) return;
+			value = next;
+			schedule();
+		},
+		set: (next) => {
+			cell.value =
+				typeof next === "function" ? (next as (previous: unknown) => unknown)(value) : next;
+		},
+	};
+	return cell;
+}
+
+/** 描画中のコンポーネントの state。描画をまたいで保つ。 */
+function componentState(initial: unknown, key: string | undefined): StateCell {
+	const { previous, next, reloaded } = current!;
+	const name = key ?? `#${current!.index++}`;
+	const found = previous.get(name);
+	const kept = found?.kind === "state" && (!reloaded || found.initial === typeName(initial));
+	const cell = kept ? (found as StateCell) : createState(initial);
+	next.set(name, cell);
+	return cell;
+}
+
+/**
+ * コンポーネント内でもファイル直下でも宣言できる state。`.value` を読み書きする。
+ * オブジェクトの中身を変えるだけでは描き直さない。
+ */
+export function state<T>(initial: T, key?: string): State<T> {
+	if (current) return componentState(initial, key) as State<T>;
+	const found = key === undefined ? undefined : runtime.states.get(key);
+	if (found && found.initial === typeName(initial)) return found as State<T>;
+	const cell = createState(initial);
+	if (key !== undefined) runtime.states.set(key, cell);
+	return cell as State<T>;
+}
+
+/** コンポーネント内の state と更新関数。 */
+export function useState<T>(
+	initial: T | (() => T),
+	key?: string,
+): [T, (next: T | ((previous: T) => T)) => void] {
+	if (!current) throw new Error("velix: hooks can only be called while a component renders");
+	const cell = componentState(initial, key);
+	return [cell.value as T, cell.set as (next: T | ((previous: T) => T)) => void];
+}
+
+/** 描画の後に実行し、依存が変われば片付けてやり直す。 */
+export function useEffect(effect: () => Cleanup, deps?: unknown[]): void {
+	if (!current) throw new Error("velix: hooks can only be called while a component renders");
+	const name = `#${current.index++}`;
+	const found = current.reloaded ? undefined : current.previous.get(name);
+	const cell: EffectCell =
+		found?.kind === "effect"
+			? found
+			: { kind: "effect", ran: false, deps: undefined, cleanup: undefined };
+	current.next.set(name, cell);
+	const unchanged =
+		cell.ran &&
+		deps &&
+		cell.deps &&
+		deps.length === cell.deps.length &&
+		deps.every((d, i) => Object.is(d, cell.deps![i]));
+	if (unchanged) return;
+	current.effects.push(() => {
+		cell.cleanup?.();
+		cell.ran = true;
+		cell.deps = deps;
+		cell.cleanup = effect();
+	});
+}
+
+/** コンポーネントを呼び出し、結果とその hooks を返す。 */
+export function runComponent(
+	component: (props: any) => Child,
+	props: unknown,
+	previous: Hooks,
+	reloaded: boolean,
+	effects: Array<() => void>,
+): { rendered: Child; hooks: Hooks } {
+	const hooks: Hooks = new Map();
+	const outer = current;
+	current = { previous, next: hooks, index: 0, reloaded, effects };
+	try {
+		return { rendered: component(props), hooks };
+	} finally {
+		current = outer;
+	}
+}

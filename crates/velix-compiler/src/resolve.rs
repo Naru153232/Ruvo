@@ -1,17 +1,22 @@
+//! import の指定子とファイルのパスを id に解決する。
+
 use std::path::{Component, Path, PathBuf};
 
-/// Modules the SDK provides. They are imported by these exact names.
-pub(crate) const SDK_IDS: [&str; 2] = ["velix", "velix/jsx-runtime"];
+/// SDK が提供する組み込みモジュールかを判定する。
+pub(crate) fn is_sdk(name: &str) -> bool {
+	crate::SDK_SOURCES.iter().any(|(id, _, _)| *id == name)
+}
 
 const SCRIPTS: [&str; 4] = ["tsx", "ts", "jsx", "js"];
 
+/// CSS の id かどうか。
 pub(crate) fn is_css(id: &str) -> bool {
 	id.ends_with(".css")
 }
 
-/// Turns the specifier written in `importer` into an id.
+/// `importer` に書かれた指定子を id にする。
 pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {
-	if SDK_IDS.contains(&specifier) {
+	if is_sdk(specifier) {
 		return Ok(specifier.to_string());
 	}
 	if !(specifier.starts_with("./")
@@ -41,7 +46,7 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 
 	let mut candidates = vec![base.clone()];
 	candidates.extend(SCRIPTS.iter().map(|ext| format!("{base}.{ext}")));
-	// TypeScript projects may write `./a.js` for `a.ts`.
+	// TypeScript では `a.ts` を `./a.js` と書くことがある。
 	if let Some(stem) = base.strip_suffix(".js") {
 		candidates.extend([format!("{stem}.ts"), format!("{stem}.tsx")]);
 	}
@@ -63,11 +68,11 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 	}
 }
 
-/// The id of a path reported by a file watcher, or `None` if it is outside the
-/// project. The file may no longer exist.
+/// ファイル監視が通知したパスの id。プロジェクト外なら `None`。
+/// ファイルは既に無いことがある。
 pub(crate) fn id_of(root: &Path, path: &Path) -> Option<String> {
 	let absolute = root.join(path);
-	// Resolve symlinks (such as /tmp on macOS) in the part that still exists.
+	// まだ存在する部分のシンボリックリンク(macOS の /tmp など)を解決する。
 	let mut existing = absolute.as_path();
 	let mut missing = Vec::new();
 	let real = loop {

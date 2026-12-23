@@ -9,7 +9,10 @@ export default function App() {
 	const { width, height, safeArea } = useViewport();
 
 	return (
-		<View className="screen" style={{ paddingTop: safeArea.top, paddingBottom: safeArea.bottom }}>
+		<View
+			className="screen"
+			style={{ paddingTop: safeArea.top, paddingBottom: safeArea.bottom }}
+		>
 			<Text className="title">Hello, Velix</Text>
 			<Text className="size">
 				{width} × {height}

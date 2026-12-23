@@ -1,10 +1,9 @@
-//! Marks up a user's source so that state survives when a module runs again.
+//! 再読み込みで state が残るよう、利用者のソースに印を付ける。
 //!
-//! The changes are textual and never add a line, so line numbers stay true:
-//! - `const count = state(0)` gets a key argument made of the variable's name
-//!   (prefixed with the module id outside components);
-//! - components (capitalised top-level functions) get `$$velix = "id#Name"`;
-//! - the entry's default export is handed to the SDK to be shown.
+//! 書き換えは文字列の挿入で行を増やさないため、行番号は変わらない。
+//! - `const count = state(0)` には変数名から作ったキーを足す(コンポーネント外はモジュール id 付き)。
+//! - コンポーネント(大文字で始まる直下の関数)には `$$velix = "id#Name"` を付ける。
+//! - entry の default export は SDK に渡して表示させる。
 
 use std::collections::HashSet;
 
@@ -16,7 +15,7 @@ use oxc::ast::ast::{
 use oxc::parser::Parser;
 use oxc::span::{GetSpan, SourceType, Span};
 
-/// Name given to a default export that has none.
+/// 名前のない default export に付ける名前。
 const ANONYMOUS: &str = "__velixApp";
 
 /// 印を付けたソースを返す。構文エラーがあれば何も変えず、後段の診断に任せる。
@@ -28,7 +27,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 	}
 	let body = &parsed.program.body;
 
-	// Local names under which `state` and `useState` were imported.
+	// `state` と `useState` が取り込まれたローカル名。
 	let mut hooks = HashSet::new();
 	for statement in body {
 		let Statement::ImportDeclaration(import) = statement else {
@@ -85,7 +84,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 						}
 					};
 					marker.component_body(&body.statements);
-					// A default export is a component whatever its name is.
+					// default export は名前に関係なくコンポーネントとして扱う。
 					marker.tag(name, function.span.end);
 					default = Some(name.to_string());
 				}
@@ -127,6 +126,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 	marked
 }
 
+/// import / export の名前を取り出す。
 fn export_name<'a>(name: &'a ModuleExportName) -> &'a str {
 	match name {
 		ModuleExportName::IdentifierName(name) => name.name.as_str(),
@@ -135,7 +135,7 @@ fn export_name<'a>(name: &'a ModuleExportName) -> &'a str {
 	}
 }
 
-/// A JavaScript string literal.
+/// JavaScript の文字列リテラルにする。
 fn quote(text: &str) -> String {
 	let escaped = text
 		.replace('\\', "\\\\")
@@ -149,7 +149,7 @@ struct Marker<'s> {
 	id: &'s str,
 	source: &'s str,
 	hooks: HashSet<&'s str>,
-	/// `(start, end, text)` replacements of the source.
+	/// ソースへの置換 `(開始, 終了, 文字列)`。
 	edits: Vec<(usize, usize, String)>,
 }
 
@@ -209,7 +209,7 @@ impl<'s> Marker<'s> {
 			let statements = match &declarator.init {
 				Some(Expression::ArrowFunctionExpression(arrow)) => match &arrow.body {
 					ArrowFunctionBody::FunctionBody(body) => &body.statements[..],
-					// `() => <View/>` declares no state.
+					// `() => <View/>` には state の宣言がない。
 					_ => &[],
 				},
 				Some(Expression::FunctionExpression(function)) => match &function.body {
@@ -245,7 +245,7 @@ impl<'s> Marker<'s> {
 			let key = quote(&format!("{prefix}{name}"));
 			match call.arguments.first().map(Argument::span) {
 				Some(argument) => self.insert(argument.end, format!(", {key}")),
-				// Before the closing parenthesis of `state()`.
+				// `state()` は閉じ括弧の前に入れる。
 				None => self.insert(call.span.end - 1, format!("undefined, {key}")),
 			}
 		}

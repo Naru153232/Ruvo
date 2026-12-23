@@ -1,0 +1,119 @@
+// Engine とのつなぎ: 接続、イベント、viewport、render の入口。
+import { jsx } from "velix/jsx-runtime";
+import type { Child, Component } from "velix/jsx-runtime";
+import { flush } from "velix/render";
+import { batch, runtime } from "velix/runtime";
+import type { AppEvent, Engine, Instance, Viewport } from "velix/runtime";
+import { useEffect, useState } from "velix/state";
+
+/** Engine を取得し、初回はイベントの受け口を登録する。 */
+export function connect(): Engine {
+	const engine = (globalThis as any).__velix as Engine | undefined;
+	if (!engine)
+		throw new Error("velix: globalThis.__velix is missing; run the app in the Velix engine");
+	if (runtime.engine !== engine) {
+		runtime.engine = engine;
+		updateViewport(engine.viewport);
+		engine.onEvent(dispatch);
+	}
+	return engine;
+}
+
+/** viewport の変化分を取り込む。 */
+function updateViewport(change: Partial<Viewport> | undefined): void {
+	if (!change) return;
+	const safeArea = { ...runtime.viewport.safeArea, ...change.safeArea };
+	runtime.viewport = { ...runtime.viewport, ...change, safeArea };
+}
+
+// viewport のイベントを逃さないよう、できるだけ早く登録する。
+if ((globalThis as any).__velix) connect();
+
+
+/** アプリ全体のイベントを受け取る。戻り値を呼ぶと解除する。 */
+export function onAppEvent(type: AppEvent, listener: (payload: any) => void): () => void {
+	let set = runtime.listeners.get(type);
+	if (!set) runtime.listeners.set(type, (set = new Set()));
+	set.add(listener);
+	return () => void set.delete(listener);
+}
+
+/** 現在の viewport。 */
+export function getViewport(): Viewport {
+	return runtime.viewport;
+}
+
+/** viewport を返し、変化したらコンポーネントを描き直す。 */
+export function useViewport(): Viewport {
+	const [viewport, setViewport] = useState(runtime.viewport);
+	useEffect(() => {
+		setViewport(runtime.viewport);
+		return onAppEvent("viewport", () => setViewport(runtime.viewport));
+	}, []);
+	return viewport;
+}
+
+/** `element` を画面に出す。型が一致する部分は再利用するので、再読み込みでも state が残る。 */
+export function render(element: Child): void {
+	connect();
+	const previous = { element: runtime.element, tree: runtime.tree };
+	runtime.element = element;
+	try {
+		batch(flush);
+	} catch (error) {
+		if (runtime.tree === previous.tree) runtime.element = previous.element;
+		throw error;
+	}
+}
+
+/** entry の default export を表示する。呼び出しは compiler が追加する。 */
+export function __velixStart(app: unknown, entry: string): void {
+	if (typeof app !== "function") return;
+	(app as { $$velix?: string }).$$velix ??= `${entry}#default`;
+	render(jsx(app as Component, {}));
+}
+
+
+type HostInstance = Extract<Instance, { kind: "host" }>;
+
+/** ノード `id` から root までの要素を返す。 */
+function pathTo(id: number, instance: Instance): HostInstance[] | null {
+	if (instance.kind === "empty") return null;
+	if (instance.kind === "text") return instance.id === id ? [] : null;
+	if (instance.kind === "host" && instance.id === id) return [instance];
+	for (const child of instance.children) {
+		const path = pathTo(id, child);
+		if (path) return instance.kind === "host" ? [...path, instance] : path;
+	}
+	return null;
+}
+
+/** Engine のイベントをアプリか要素のハンドラーへ配る。 */
+function dispatch(id: number, type: string, payload: any): void {
+	batch(() => {
+		if (id === 0) {
+			if (type === "viewport") updateViewport(payload);
+			for (const listener of [...(runtime.listeners.get(type) ?? [])]) listener(payload);
+			return;
+		}
+		const path = runtime.tree && pathTo(id, runtime.tree);
+		if (!path) return;
+		// 制御された input を元に戻せるよう、Engine が表示している値を覚える。
+		if (type === "input" && path[0]?.id === id && "value" in path[0].props)
+			path[0].props.value = payload?.value;
+		let stopped = false;
+		const event = { ...payload, type, stopPropagation: () => void (stopped = true) };
+		// `onPress` はクリックとタップの共通名。
+		const wanted = type === "click" ? ["onpress", "onclick"] : [`on${type}`];
+		for (const element of path) {
+			const names = Object.keys(element.props);
+			const name = wanted
+				.map((w) => names.find((key) => key.toLowerCase() === w))
+				.find(Boolean);
+			if (name) element.props[name]?.(event);
+			if (stopped) break;
+		}
+		// 制御された input は state が変わらなくても比較し直す。
+		if (type === "input") runtime.dirty = true;
+	});
+}

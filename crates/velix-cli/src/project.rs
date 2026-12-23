@@ -11,8 +11,6 @@ use velix_compiler::Compiler;
 const APP: &str = include_str!("../../../examples/counter/src/App.tsx");
 const CSS: &str = include_str!("../../../examples/counter/src/App.css");
 const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
-const SDK: &str = include_str!("../../../packages/velix/src/index.ts");
-const JSX: &str = include_str!("../../../packages/velix/src/jsx-runtime.ts");
 
 /// パスの末尾だけをアプリ名とし、Windows でも利用できる名前に限定する。
 fn name_of(root: &Path) -> Result<&str> {
@@ -60,8 +58,6 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 		("src/App.tsx", APP),
 		("src/App.css", CSS),
 		("tsconfig.json", config.as_str()),
-		("types/velix/index.ts", SDK),
-		("types/velix/jsx-runtime.ts", JSX),
 		("package.json", package.as_str()),
 		(
 			".gitignore",
@@ -69,6 +65,9 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 		),
 	] {
 		File::create_new(root.join(file))?.write_all(text.as_bytes())?;
+	}
+	for (_, file, text) in velix_compiler::SDK_SOURCES {
+		File::create_new(root.join("types/velix").join(file))?.write_all(text.as_bytes())?;
 	}
 	println!("{} を作成しました。", root.display());
 	if !has_typescript(root, source) {

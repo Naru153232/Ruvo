@@ -7,21 +7,13 @@
 		"noEmit": true,
 		"jsx": "react-jsx",
 		"jsxImportSource": "velix",
-		"lib": [
-			"es2022"
-		],
+		"lib": ["es2022"],
 		"types": [],
 		"allowImportingTsExtensions": true,
 		"paths": {
-			"velix": [
-				"../../packages/velix/src/index.ts"
-			],
-			"velix/jsx-runtime": [
-				"../../packages/velix/src/jsx-runtime.ts"
-			]
+			"velix": ["../../packages/velix/src/index.ts"],
+			"velix/*": ["../../packages/velix/src/*.ts"]
 		}
 	},
-	"include": [
-		"src"
-	]
+	"include": ["src"]
 }

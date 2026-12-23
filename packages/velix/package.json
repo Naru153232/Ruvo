@@ -1,21 +1,26 @@
 {
-  "name": "velix",
-  "version": "0.1.0",
-  "description": "TypeScript SDK and JSX runtime for Velix apps",
-  "type": "module",
-  "private": true,
-  "exports": {
-    ".": "./src/index.ts",
-    "./jsx-runtime": "./src/jsx-runtime.ts"
-  },
-  "scripts": {
-    "test": "node --experimental-strip-types --test test/*.test.ts",
-    "typecheck": "tsc -p tsconfig.json",
-    "test:counter": "node --experimental-strip-types test/counter.mjs",
-    "test:example": "node --experimental-strip-types test/run-example.mjs"
-  },
-  "devDependencies": {
-    "@types/node": "^22",
-    "typescript": "^5.9"
-  }
+	"name": "velix",
+	"version": "0.1.0",
+	"description": "TypeScript SDK and JSX runtime for Velix apps",
+	"type": "module",
+	"private": true,
+	"exports": {
+		".": "./src/index.ts",
+		"./app": "./src/app.ts",
+		"./jsx-runtime": "./src/jsx-runtime.ts",
+		"./props": "./src/props.ts",
+		"./render": "./src/render.ts",
+		"./runtime": "./src/runtime.ts",
+		"./state": "./src/state.ts"
+	},
+	"scripts": {
+		"test": "node --experimental-strip-types --test test/*.test.ts",
+		"typecheck": "tsc -p tsconfig.json",
+		"test:counter": "node --experimental-strip-types test/counter.mjs",
+		"test:example": "node --experimental-strip-types test/run-example.mjs"
+	},
+	"devDependencies": {
+		"@types/node": "^22",
+		"typescript": "^5.9"
+	}
 }

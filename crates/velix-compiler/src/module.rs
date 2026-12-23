@@ -9,14 +9,15 @@ use std::collections::{HashMap, HashSet};
 
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{
-	CallExpression, ExportDefaultDeclarationKind, ExportFromDeclaration, ExportNamedDeclaration,
-	Expression, IdentifierReference, ImportDeclaration, ImportDeclarationSpecifier,
-	ModuleExportName, ObjectProperty, Statement, TaggedTemplateExpression,
+	ExportDefaultDeclarationKind, ExportFromDeclaration, ExportNamedDeclaration, ImportDeclaration,
+	ImportDeclarationSpecifier, ModuleExportName, Statement,
 };
-use oxc::ast_visit::{Visit, walk};
+use oxc::ast_visit::Visit;
 use oxc::parser::Parser;
-use oxc::semantic::{Scoping, SemanticBuilder, SymbolId};
-use oxc::span::{GetSpan, SourceType, Span};
+use oxc::semantic::{SemanticBuilder, SymbolId};
+use oxc::span::{SourceType, Span};
+
+use crate::references::References;
 
 /// 生成済みの ES モジュール `code` を関数本体に変換する。
 pub(crate) fn to_function_body(code: &str) -> String {
@@ -216,7 +217,7 @@ impl Body {
 		}
 	}
 
-	/// `export { a, b as c }`。
+	/// `export { a, b as c }` を公開一覧に加える。
 	fn local_exports(&mut self, export: &ExportNamedDeclaration) {
 		for specifier in &export.specifiers {
 			let local = name_of(&specifier.local);
@@ -225,7 +226,7 @@ impl Body {
 		}
 	}
 
-	/// `export { a } from "x"`。
+	/// `export { a } from "x"` を取り込みと公開にする。
 	fn reexport(&mut self, export: &ExportFromDeclaration) {
 		let variable = self.variable();
 		let id = quote(export.source.value.as_str().unwrap_or_default());
@@ -266,73 +267,4 @@ fn declared_names(declaration: &oxc::ast::ast::Declaration) -> Vec<String> {
 		Declaration::ClassDeclaration(c) => c.id.iter().map(|id| id.name.to_string()).collect(),
 		_ => Vec::new(),
 	}
-}
-
-/// 取り込んだ名前への参照を書き換える。
-struct References<'s> {
-	scoping: &'s Scoping,
-	bindings: &'s HashMap<SymbolId, String>,
-	/// 呼び出される側にある参照の開始位置。`this` を渡さないよう包む。
-	callees: HashSet<u32>,
-	edits: Vec<(Span, String)>,
-}
-
-impl References<'_> {
-	/// 参照先が import の束縛なら書き換え後の式を返す。
-	fn target(&self, identifier: &IdentifierReference) -> Option<&String> {
-		let reference = identifier.reference_id.get()?;
-		let symbol = self.scoping.get_reference(reference).symbol_id()?;
-		self.bindings.get(&symbol)
-	}
-}
-
-impl<'a> Visit<'a> for References<'_> {
-	/// 通常の参照。
-	fn visit_identifier_reference(&mut self, identifier: &IdentifierReference<'a>) {
-		if let Some(target) = self.target(identifier) {
-			let call = self.callees.contains(&identifier.span.start);
-			let text = if call {
-				format!("(0, {target})")
-			} else {
-				target.clone()
-			};
-			self.edits.push((identifier.span, text));
-		}
-	}
-
-	/// 呼び出し先を記録する。
-	fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
-		if let Expression::Identifier(callee) = &call.callee {
-			self.callees.insert(callee.span().start);
-		}
-		walk::walk_call_expression(self, call);
-	}
-
-	/// タグ付きテンプレートも呼び出しになる。
-	fn visit_tagged_template_expression(&mut self, tagged: &TaggedTemplateExpression<'a>) {
-		if let Expression::Identifier(tag) = &tagged.tag {
-			self.callees.insert(tag.span.start);
-		}
-		walk::walk_tagged_template_expression(self, tagged);
-	}
-
-	/// `{ a }` は `{ a: __m0.a }` にする。
-	fn visit_object_property(&mut self, property: &ObjectProperty<'a>) {
-		if property.shorthand
-			&& let Expression::Identifier(identifier) = &property.value
-			&& let Some(target) = self.target(identifier)
-		{
-			self.edits
-				.push((property.span, format!("{}: {target}", identifier.name)));
-			return;
-		}
-		walk::walk_object_property(self, property);
-	}
-
-	/// 文ごと消すので中は書き換えない。
-	fn visit_import_declaration(&mut self, _: &ImportDeclaration<'a>) {}
-	/// 文ごと消すので中は書き換えない。
-	fn visit_export_named_declaration(&mut self, _: &ExportNamedDeclaration<'a>) {}
-	/// 文ごと消すので中は書き換えない。
-	fn visit_export_from_declaration(&mut self, _: &ExportFromDeclaration<'a>) {}
 }

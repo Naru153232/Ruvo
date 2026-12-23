@@ -1,8 +1,10 @@
+//! compiler が返す型と診断。
+
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use velix_protocol::{Module, Style, Update};
 
-/// The `update` message of velix-protocol without `rev`.
+/// velix-protocol の `update` から `rev` を除いたもの。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct UpdateSet {
 	pub entry: String,
@@ -12,11 +14,12 @@ pub struct UpdateSet {
 }
 
 impl UpdateSet {
-	/// True when there is nothing to send to the engine.
+	/// Engine に送るものがなければ true。
 	pub fn is_empty(&self) -> bool {
 		self.modules.is_empty() && self.styles.is_empty() && self.removed.is_empty()
 	}
 
+	/// `rev` を付けて protocol の update にする。
 	pub fn into_update(self, rev: u64) -> Update {
 		Update {
 			rev,
@@ -30,12 +33,12 @@ impl UpdateSet {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagnostic {
-	/// Project-root-relative POSIX path.
+	/// プロジェクトルートからの POSIX 相対パス。
 	pub file: String,
 	pub message: String,
-	/// 1-based.
+	/// 1 始まり。
 	pub line: Option<u32>,
-	/// 1-based, counted in characters.
+	/// 1 始まり。文字数で数える。
 	pub column: Option<u32>,
 }
 
@@ -43,6 +46,7 @@ pub struct Diagnostic {
 pub struct Diagnostics(pub Vec<Diagnostic>);
 
 impl fmt::Display for Diagnostics {
+	/// 診断を `file:line:column: message` の行にする。
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		for (i, d) in self.0.iter().enumerate() {
 			if i > 0 {
