@@ -8,8 +8,10 @@ export type PlatformName = "macos" | "ios" | "android" | "web" | "headless" | "u
 /** 画面の変化から指定された値だけを取り出し、変わったときに通知する。 */
 function watch<T>(get: () => T, listener: (value: T) => void): () => void {
 	let value = get();
+
 	return onAppEvent("viewport", () => {
 		const next = get();
+
 		if (!Object.is(value, next)) {
 			value = next;
 			listener(next);
@@ -21,6 +23,7 @@ export const Platform = {
 	/** 実行中のホストの種類。個人や端末を識別する値は返さない。 */
 	get name(): PlatformName {
 		const name = host()?.hostInfo?.name;
+
 		switch (name) {
 			case "macos":
 			case "ios":

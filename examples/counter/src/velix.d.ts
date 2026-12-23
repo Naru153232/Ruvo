@@ -39,6 +39,10 @@ declare module "*.otf" {
 	const source: string;
 	export default source;
 }
+declare module "*.ttc" {
+	const source: string;
+	export default source;
+}
 
 // ブラウザ以外でも共通して使える記録と時計。DOM の型を読み込む必要はない。
 interface Console {

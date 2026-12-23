@@ -95,7 +95,7 @@ pub fn paragraph(text: &str, style: &Style, wrap: bool) -> Paragraph {
 	Paragraph {
 		spans: vec![Span {
 			text: text.to_owned(),
-			style: style.text.font.clone(),
+			style: style.text.scaled_font(),
 		}],
 		align: TextAlign::Start,
 		wrap,

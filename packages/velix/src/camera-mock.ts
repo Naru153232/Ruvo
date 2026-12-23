@@ -15,12 +15,17 @@ export function createCameraMock(answer: Fixture | DeviceErrorCode): CameraServi
 		/** 非同期で返し、完了前に中止できる。実際の許可を求めない。 */
 		capture(): DeviceTask<Photo> {
 			return task<Photo>((finish) => {
-				if (typeof answer === "string") throw new DeviceError(answer);
+				if (typeof answer === "string") {
+					throw new DeviceError(answer);
+				}
+
 				const { src, width, height } = answer;
+
 				if (typeof src !== "string" || !/^velix-asset:.+/.test(src)
 					|| ![width, height].every((v) => Number.isInteger(v) && v > 0 && v <= 640)) {
 					throw new DeviceError("invalid");
 				}
+
 				finish(Object.freeze({ src, width, height, release: () => {} }));
 			});
 		},

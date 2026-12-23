@@ -140,7 +140,7 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 		let text = collapse(&text, style.text.white_space, &mut after_space);
 		end += text.len();
 		sources.push((id, end));
-		let mut font = style.text.font.clone();
+		let mut font = style.text.scaled_font();
 		if style.text.hidden {
 			// 場所は残すので、文字は取り除かずに透明にする。
 			font.color = Color::TRANSPARENT;
