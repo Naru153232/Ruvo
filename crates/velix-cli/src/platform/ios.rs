@@ -1,6 +1,5 @@
 //! iOS シミュレーター。`.app` を組み立て、`xcrun simctl` で起動する。
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 
@@ -43,23 +42,7 @@ impl Driver for Ios {
 
 	/// 実行ファイルと Info.plist を `Velix.app` にまとめ、アドホック署名する。
 	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
-		let app = release_dir.join("Velix.app");
-		let _ = fs::remove_dir_all(&app);
-		fs::create_dir_all(&app)?;
-		fs::copy(release_dir.join(PACKAGE), app.join(PACKAGE))
-			.context("ビルドした実行ファイルがありません")?;
-		let plist = source.join("crates").join(PACKAGE).join("Info.plist");
-		fs::copy(&plist, app.join("Info.plist"))
-			.with_context(|| format!("{} がありません", plist.display()))?;
-		let status = Command::new("codesign")
-			.args(["--force", "--sign", "-"])
-			.arg(&app)
-			.status()
-			.context("codesign を実行できません")?;
-		if !status.success() {
-			bail!("codesign が失敗しました");
-		}
-		Ok(app)
+		super::apple::bundle(source, release_dir, PACKAGE)
 	}
 
 	/// シミュレーターを起動し、インストールしてアプリを開く。
@@ -73,7 +56,9 @@ impl Driver for Ios {
 		let udid = pick_device(simulators()?, options.device.as_deref())?;
 		// 起動していなければ起動して、使えるようになるまで待つ。
 		output(&["simctl", "bootstatus", &udid, "-b"])?;
-		let _ = Command::new("open").args(["-a", "Simulator"]).status();
+		if !options.no_open {
+			show_simulator();
+		}
 		let app = artifact
 			.to_str()
 			.context("キャッシュのパスが UTF-8 ではありません")?;
@@ -89,6 +74,33 @@ impl Driver for Ios {
 			.spawn()
 			.context("アプリを起動できません")?;
 		Ok(Box::new(Simulated { child, udid }))
+	}
+}
+
+/// 選択中の Xcode の構成に合わせ、Device Hub または従来の Simulator を選ぶ。
+fn display_app(developer: &Path) -> Option<PathBuf> {
+	let hub = developer.parent()?.join("Applications/DeviceHub.app");
+	let simulator = developer.join("Applications/Simulator.app");
+	[hub, simulator].into_iter().find(|app| app.is_dir())
+}
+
+/// アプリの表示に失敗しても、端末へのインストールと接続は続ける。
+fn show_simulator() {
+	let selected = Command::new("xcode-select")
+		.arg("-p")
+		.output()
+		.ok()
+		.filter(|value| value.status.success())
+		.and_then(|value| String::from_utf8(value.stdout).ok())
+		.and_then(|path| display_app(Path::new(path.trim())));
+	let mut command = Command::new("open");
+	if let Some(path) = selected {
+		command.arg(path);
+	} else {
+		command.args(["-a", "Simulator"]);
+	}
+	if !command.output().is_ok_and(|value| value.status.success()) {
+		eprintln!("シミュレーターの画面は Xcode の Device Hub または Simulator で開いてください");
 	}
 }
 
@@ -145,6 +157,20 @@ impl Drop for Simulated {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// 複数の Xcode があっても、選択された開発環境の内部だけを調べる。
+	#[test]
+	fn picks_device_hub_or_simulator() {
+		let dir = tempfile::tempdir().unwrap();
+		let developer = dir.path().join("Developer");
+		assert_eq!(display_app(&developer), None);
+		let old = developer.join("Applications/Simulator.app");
+		std::fs::create_dir_all(&old).unwrap();
+		assert_eq!(display_app(&developer), Some(old));
+		let hub = dir.path().join("Applications/DeviceHub.app");
+		std::fs::create_dir_all(&hub).unwrap();
+		assert_eq!(display_app(&developer), Some(hub));
+	}
 
 	/// 起動中を優先し、次に新しい iOS を選ぶ。
 	#[test]

@@ -1,0 +1,48 @@
+//! macOS と iOS シミュレーター用のローカルアプリを作成して署名する。
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context, Result, ensure};
+
+/// 実行ファイルとメタデータをホスト別の場所に入れる。署名鍵の登録は不要。
+pub(super) fn bundle(source: &Path, release_dir: &Path, package: &str) -> Result<PathBuf> {
+	let app = release_dir.join("Velix.app");
+	if app.try_exists()? {
+		fs::remove_dir_all(&app)?;
+	}
+	let (contents, bin) = if package == "velix-shell-macos" {
+		(app.join("Contents"), app.join("Contents/MacOS"))
+	} else {
+		(app.clone(), app.clone())
+	};
+	fs::create_dir_all(&bin)?;
+	fs::copy(release_dir.join(package), bin.join(package))
+		.context("ビルドした実行ファイルがありません")?;
+	let plist = source.join("crates").join(package).join("Info.plist");
+	fs::copy(&plist, contents.join("Info.plist"))
+		.with_context(|| format!("{} がありません", plist.display()))?;
+	sign(&app)?;
+	Ok(app)
+}
+
+/// この Mac での動作確認用にアドホック署名し、バンドル全体を検証する。
+pub(crate) fn sign(app: &Path) -> Result<()> {
+	for args in [
+		&["--force", "--sign", "-"][..],
+		&["--verify", "--strict"][..],
+	] {
+		let result = Command::new("codesign")
+			.args(args)
+			.arg(app)
+			.output()
+			.context("codesign を実行できません")?;
+		ensure!(
+			result.status.success(),
+			"codesign が失敗しました。{}",
+			String::from_utf8_lossy(&result.stderr).trim()
+		);
+	}
+	Ok(())
+}

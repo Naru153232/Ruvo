@@ -33,8 +33,11 @@ impl Driver for Desktop {
 		})
 	}
 
-	/// 実行ファイルをそのまま成果物にする。
-	fn collect(&self, _source: &Path, release_dir: &Path) -> Result<PathBuf> {
+	/// macOS はアプリとして、それ以外は実行ファイルとして保存する。
+	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
+		if self.platform == "macos" {
+			return super::apple::bundle(source, release_dir, self.package);
+		}
 		let name = format!("{}{}", self.package, std::env::consts::EXE_SUFFIX);
 		Ok(release_dir.join(name))
 	}
@@ -47,7 +50,12 @@ impl Driver for Desktop {
 		token: &str,
 		_options: &LaunchOptions,
 	) -> Result<Box<dyn App>> {
-		let child = Command::new(artifact)
+		let executable = if self.platform == "macos" {
+			artifact.join("Contents/MacOS").join(self.package)
+		} else {
+			artifact.to_path_buf()
+		};
+		let child = Command::new(executable)
 			.env(DEV_URL_ENV, url)
 			.env(TOKEN_ENV, token)
 			.stdin(Stdio::null())

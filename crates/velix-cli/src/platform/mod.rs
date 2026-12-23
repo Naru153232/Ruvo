@@ -5,6 +5,7 @@
 //! - iOS、Android などを足すときに実装する [`Driver`]
 
 mod android;
+mod apple;
 mod desktop;
 mod http;
 mod ios;
@@ -39,7 +40,7 @@ pub struct LaunchOptions {
 	/// web: 配信するポート（省略時は空いているポート）
 	#[arg(long, default_value_t = 0)]
 	pub port: u16,
-	/// web: ブラウザを開かず、URL だけ表示する
+	/// Web のブラウザや iOS のシミュレーター画面を開かずに起動する
 	#[arg(long)]
 	pub no_open: bool,
 	/// web: 開くブラウザ（chrome、safari、firefox、edge）
