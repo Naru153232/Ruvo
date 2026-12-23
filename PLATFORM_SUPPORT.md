@@ -25,6 +25,8 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 ## 写真のプレビュー
 
+[Location.current](docs/api/location.md) は Web で操作に応じて一度だけおおよその位置を取得します。ブラウザの許可設定や端末の位置には触れず、架空の座標を使って確認しました。
+
 [Camera.capture](docs/api/camera.md) は Android の撮影画面と Web の画像選択に対応します。iOS、macOS とヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
 
 ## 通知の許可と投稿

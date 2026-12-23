@@ -113,6 +113,14 @@ try {
 		storage: false, files: false, haptics: false, notifications: false, camera: true,
 	});
 	assert(!photo.modules.some((item) => item.id === "velix/camera-mock"));
+	writeFileSync(entry, snippet("docs/api/location.md"));
+	run("test", "--press", "座標を試す", "--expect", "12.35 / -45.68");
+	const fakeLocation = JSON.parse(run("inspect", "--json"));
+	assert(fakeLocation.modules.some((item) => item.id === "velix/location-mock"));
+	assert(!fakeLocation.modules.some((item) => item.id === "velix/location-web"));
+	const location = JSON.parse(run("inspect", "--json", "--root", resolve("examples/location")));
+	assert(location.modules.some((item) => item.id === "velix/location-web"));
+	assert(!location.modules.some((item) => item.id === "velix/location-mock"));
 	const code = snippet("docs/tutorials/counter.md");
 	const tutorial = original.replace(/\/\*\*\s*\* カウントを1増加[\s\S]*?\n\t\}/, () => code);
 	assert.notEqual(tutorial, original);
@@ -131,7 +139,7 @@ try {
 	const times = JSON.parse(run("benchmark", "--iterations", "5", "--json"));
 	assert.equal(times.length, 2);
 	assert(times.every((sample) => sample.iterations === 5 && sample.median >= 0));
-	console.log("導入・設定・SDK・画面遷移・設定保存・ファイル・端末操作・通知・撮影・カウンターの掲載例が通りました");
+	console.log("導入・設定・SDK・画面遷移・設定保存・ファイル・端末操作・通知・撮影・位置・カウンターの掲載例が通りました");
 } finally {
 	rmSync(scratch, { recursive: true, force: true });
 }
