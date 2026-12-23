@@ -204,6 +204,8 @@ cargo run --release --locked -p velix-render-cpu --example redraw
 | preferences | 6 | 2.83 | 1.68 | 1.78 |
 | 長い一覧 | 120 | 24.39 | 15.11 | 21.39 |
 
+この表の preferences は、測定用ホストに設定の保存先がなく、テーマの変更に失敗した画面の値です。ホストの名前を直した後は測り直していません。[部分再描画](docs/decisions/redraw.md)は初期状態では無効で、有効にした値は載せていません。
+
 全アプリの測定後の常駐メモリは 29.9 MiB、最大は 32.6 MiB でした。
 
 ## 7. 文字計測を含む起動・更新・長時間

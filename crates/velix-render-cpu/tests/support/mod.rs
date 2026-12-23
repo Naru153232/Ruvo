@@ -20,6 +20,9 @@ pub const SIZE: Size = Size {
 /// 2x2の画像を読み込んだ描画器を作る。
 pub fn renderer() -> CpuRenderer {
 	let mut renderer = CpuRenderer::new();
+
+	renderer.set_partial(true);
+
 	let pixels = [
 		[255, 0, 0, 255],
 		[0, 0, 255, 255],
