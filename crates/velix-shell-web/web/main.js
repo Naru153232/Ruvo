@@ -99,10 +99,10 @@ async function start() {
 	}
 	const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("velix-surface"));
 	const textInput = new TextInput(canvas, {
-		onEdit: ({ value, selectionStart, selectionEnd, compositionStart, compositionEnd }) => {
-			const text = host.memory.writeString(value);
-			const ranges = [selectionStart, selectionEnd, compositionStart, compositionEnd];
-			host.run("velix_edit", ...text, ...ranges);
+		onEdit: (edit) => {
+			const text = host.memory.writeString(edit.value);
+			const selection = [edit.selectionStart, edit.selectionEnd, Number(edit.isBackward)];
+			host.run("velix_edit", ...text, ...selection, edit.compositionStart, edit.compositionEnd);
 		},
 		onBlur: () => host.run("velix_edit_end"),
 	});

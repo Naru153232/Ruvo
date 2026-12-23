@@ -26,12 +26,7 @@ wasm の Content-Type は `application/wasm` にする。
 | `src/wasm/` | Engine の trait の実装と、JS との境界（wasm32 だけでビルド） |
 | `web/` | イベントの監視、Canvas への描画、IME、開発サーバーへの接続 |
 
-## 依存関係
-
-| クレート | 理由 | コスト |
-|---|---|---|
-| `unicode-linebreak` | UAX #14 の改行位置。日本語の禁則を含み、ブラウザは JS から使える同等の機能を持たない | 実行時の依存なし。表を wasm に含む |
-| `unicode-segmentation` | 合成文字や絵文字の途中でキャレットを止めないため | 実行時の依存なし。表を wasm に含む |
+依存関係の理由とコストは [DEPENDENCIES.md](../../DEPENDENCIES.md) に記録している。
 
 ## テスト
 

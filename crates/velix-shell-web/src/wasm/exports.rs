@@ -216,9 +216,15 @@ extern "C" fn velix_pointer(
 		button,
 		modifiers: modifiers(modifier_bits),
 	};
-	// キーボードを閉じた後に同じ入力欄をもう一度押したら、入力を再開する。
+	// 入力欄を押したら、戻る前にブラウザの入力欄へフォーカスする。
+	// キーボードを閉じた後に同じ欄をもう一度押したときも、入力を再開する。
 	let is_up = phase == PointerPhase::Up;
-	with_app(is_up, |app| app.handle(Event::Pointer(event)));
+	with_app(is_up, |app| {
+		app.handle(Event::Pointer(event));
+		if is_up {
+			app.prepare_text_input();
+		}
+	});
 }
 
 /// ホイールが動いた。
@@ -274,6 +280,7 @@ unsafe extern "C" fn velix_edit(
 	len: usize,
 	selection_start: u32,
 	selection_end: u32,
+	is_backward: u32,
 	composing_start: i32,
 	composing_end: i32,
 ) {
@@ -284,6 +291,7 @@ unsafe extern "C" fn velix_edit(
 		// SAFETY: 呼び出し条件と同じ。
 		text: unsafe { ffi::take_string(text, len) },
 		selection: selection_start as usize..selection_end as usize,
+		is_backward: is_backward != 0,
 		composing: composing.map(|(start, end)| start..end),
 	};
 	with_app(false, |app| app.edit(&state));

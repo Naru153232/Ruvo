@@ -185,7 +185,7 @@ impl Painter<'_> {
 			.iter()
 			.map(|s| s.blur + s.spread.abs() + s.x.abs().max(s.y.abs()))
 			.chain(paint.outline.map(|outline| outline.width + outline.offset))
-			.fold(1.0, f32::max);
+			.fold(0.0, f32::max);
 		let extent = node.layout.extent;
 		let width = extent.width.max(node.layout.rect.width);
 		let height = extent.height.max(node.layout.rect.height);
