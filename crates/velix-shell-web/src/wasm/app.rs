@@ -175,11 +175,23 @@ impl App {
 		self.engine.platform_mut().is_text_input_stale = true;
 	}
 
-	/// 複数行の入力欄のキャレットを動かし、動かせたかを返す。
-	pub fn move_caret(&mut self, to: Motion, extend: bool) -> bool {
+	/// 入力欄の編集を元に戻すか、やり直す。
+	pub fn restore_edit(&mut self, is_redo: bool) {
+		let command = if is_redo {
+			EditCommand::Redo
+		} else {
+			EditCommand::Undo
+		};
+		let has_changed = self.engine.edit(command);
+
+		self.engine.platform_mut().is_text_input_stale |= has_changed;
+	}
+
+	/// 複数行の入力欄のキャレットを動かす。
+	pub fn move_caret(&mut self, to: Motion, extend: bool) {
 		let has_moved = self.engine.edit(EditCommand::Move { to, extend });
+
 		self.engine.platform_mut().is_text_input_stale |= has_moved;
-		has_moved
 	}
 
 	/// 入力欄がフォーカスを失ったので、変換中の文字を確定する。

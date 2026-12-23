@@ -2,7 +2,7 @@
  * 開発・配布で共通の描画面を作り、入力とウィンドウの変化を Engine に渡す。
  */
 
-import { caretMotion, modifierBits, watchKeyboard } from "./keyboard-input.js";
+import { caretMotion, historyAction, modifierBits, watchKeyboard } from "./keyboard-input.js";
 import { watchLifecycle } from "./lifecycle.js";
 import { watchPointer } from "./pointer-input.js";
 import { TextInput } from "./text-input.js";
@@ -71,14 +71,30 @@ function connectInput(host, canvas, textInput) {
 			return true;
 		}
 
-		if (!isDown || !textInput.isMultiline) {
+		if (!isDown || !textInput.isEditing) {
+			return false;
+		}
+
+		const action = historyAction(event, isApple);
+
+		// Engine が値を書き換えるとブラウザの履歴とずれるため、戻せるものがないときも任せない。
+		if (action) {
+			host.run("velix_restore_edit", Number(action === "redo"));
+			return true;
+		}
+
+		if (!textInput.isMultiline) {
 			return false;
 		}
 
 		// 折り返しの位置はブラウザと違うため、複数行の欄では Engine がキャレットを動かす。
 		const motion = caretMotion(event, isApple);
 
-		return motion >= 0 && host.run("velix_move_caret", motion, Number(event.shiftKey)) !== 0;
+		if (motion >= 0) {
+			host.run("velix_move_caret", motion, Number(event.shiftKey));
+		}
+
+		return motion >= 0;
 	});
 	window.addEventListener("focus", () => host.run("velix_focus", 1));
 	window.addEventListener("blur", () => host.run("velix_focus", 0));
@@ -120,6 +136,7 @@ export async function mount(initial, services = {}, onResume) {
 
 			host.run("velix_edit", ...text, ...selection, edit.compositionStart, edit.compositionEnd);
 		},
+		onRestore: (isRedo) => host.run("velix_restore_edit", Number(isRedo)),
 		onBlur: () => host.run("velix_edit_end"),
 	});
 	const host = new WasmHost(canvas, {

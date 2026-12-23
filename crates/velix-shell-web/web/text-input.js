@@ -8,6 +8,7 @@
  * - 変換中の文字列、確定、選択範囲の通知
  * - 変換候補とソフトウェアキーボードを出す位置の調整
  * - アプリ側での値の変更の反映
+ * - メニューなどから元に戻す操作の通知
  */
 
 /**
@@ -18,6 +19,13 @@
  * @property {boolean} isBackward キャレットが選択の始まりにあるか
  * @property {number} compositionStart 変換中の範囲の始まり。変換中でなければ -1
  * @property {number} compositionEnd 変換中の範囲の終わり。変換中でなければ -1
+ */
+
+/**
+ * @typedef {object} TextInputHandlers
+ * @property {(edit: TextEdit) => void} onEdit 値か選択範囲が変わったとき
+ * @property {(isRedo: boolean) => void} onRestore 元に戻す操作か、やり直す操作をしたとき
+ * @property {() => void} onBlur 欄がフォーカスを失ったとき
  */
 
 /** Engine の TextInputKind の順に並べた inputmode。 */
@@ -82,7 +90,7 @@ export class TextInput {
 	 * 要素を作り、監視を始める。
 	 *
 	 * @param {HTMLCanvasElement} canvas 編集していないときにフォーカスを戻す描画面
-	 * @param {{ onEdit: (edit: TextEdit) => void, onBlur: () => void }} handlers 通知先
+	 * @param {TextInputHandlers} handlers 通知先
 	 */
 	constructor(canvas, handlers) {
 		this.canvas = canvas;
@@ -146,6 +154,13 @@ export class TextInput {
 			this.isComposing = false;
 			// Safari は input の後に compositionend を出すので、確定をここでも伝える。
 			this.notify();
+		}, { signal });
+		element.addEventListener("beforeinput", (event) => {
+			// 履歴は Engine が持つ。ブラウザの履歴で戻すと、値が食い違う。
+			if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
+				event.preventDefault();
+				this.handlers.onRestore(event.inputType === "historyRedo");
+			}
 		}, { signal });
 		element.addEventListener("input", () => this.notify(), { signal });
 		element.addEventListener("blur", () => this.handleBlur(), { signal });

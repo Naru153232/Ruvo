@@ -337,9 +337,15 @@ unsafe extern "C" fn velix_edit(
 	with_app(false, |app| app.edit(&state));
 }
 
-/// 複数行の入力欄でキャレットを動かす。`to` は keyboard-input.js の並びの番号。動いたら1を返す。
+/// 入力欄の編集を元に戻す。`is_redo` が0でなければやり直す。
 #[unsafe(no_mangle)]
-extern "C" fn velix_move_caret(to: u32, extend: u32) -> u32 {
+extern "C" fn velix_restore_edit(is_redo: u32) {
+	with_app(false, |app| app.restore_edit(is_redo != 0));
+}
+
+/// 複数行の入力欄でキャレットを動かす。`to` は keyboard-input.js の並びの番号。
+#[unsafe(no_mangle)]
+extern "C" fn velix_move_caret(to: u32, extend: u32) {
 	let to = match to {
 		0 => Motion::Left,
 		1 => Motion::Right,
@@ -351,9 +357,10 @@ extern "C" fn velix_move_caret(to: u32, extend: u32) -> u32 {
 		7 => Motion::Down,
 		8 => Motion::TextStart,
 		9 => Motion::TextEnd,
-		_ => return 0,
+		_ => return,
 	};
-	with_app(false, |app| app.move_caret(to, extend != 0)).into()
+
+	with_app(false, |app| app.move_caret(to, extend != 0));
 }
 
 /// 入力欄がフォーカスを失った。

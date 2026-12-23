@@ -6,6 +6,7 @@
  * - IME が処理中のキーの除外
  * - ブラウザのショートカットの維持
  * - 複数行の入力欄でのキャレットの移動先の判断
+ * - 元に戻すキーと、やり直すキーの判断
  */
 
 const SHIFT = 1;
@@ -59,6 +60,29 @@ export function caretMotion(event, isApple) {
 	}
 
 	return MOTIONS.indexOf(tables.get(bits)?.get(event.key) ?? "");
+}
+
+/**
+ * 編集を元に戻すキーか、やり直すキーかを返す。
+ *
+ * @param {KeyboardEvent} event 元のイベント
+ * @param {boolean} isApple macOS か iOS か
+ * @returns {"undo" | "redo" | null} どちらでもなければ null
+ */
+export function historyAction(event, isApple) {
+	const bits = modifierBits(event);
+	const command = isApple ? META : CTRL;
+	const key = event.key.toLowerCase();
+
+	if (key === "z" && bits === command) {
+		return "undo";
+	}
+
+	if (key === "z" && bits === (command | SHIFT)) {
+		return "redo";
+	}
+
+	return !isApple && key === "y" && bits === CTRL ? "redo" : null;
 }
 
 /**
