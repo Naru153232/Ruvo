@@ -97,6 +97,7 @@ SDK の方針は次のとおりです。
 - 既存の UI フレームワークや WebView に画面を任せません。
 - 初期は Phase 2 までなので、CSS エンジンがまだ無いときは、型付きのスタイル props を一時的に使います（仕様書 42 章）。
 - `className` は、CSS エンジンの `class` に対応させます。
+- `computed`、`effect`、`batch` は、統合作業の中で追加される予定です（まだ main には入っていません）。
 
 - `View`、`Text`、`Button` は、境界のタグ `view`、`text`、`button` に対応します。
 - `className` は、境界の `class` に対応します。
