@@ -26,10 +26,59 @@ fn java_tool(name: &str) -> PathBuf {
 	)
 }
 
-/// Cargo がこのテストのために作った共有ライブラリのフォルダーを返す。
+/// テスト実行ファイルと cdylib が別ディレクトリになる Cargo にも対応する。
+/// 作成日時で選ぶと別のビルドの JNI を読み込むため、Cargo が返す成果物名を使う。
 fn library_folder() -> PathBuf {
 	let executable = std::env::current_exe().unwrap();
-	executable.parent().unwrap().to_owned()
+	let dir = executable.parent().unwrap();
+	let name = format!(
+		"{}velix_shell_android{}",
+		std::env::consts::DLL_PREFIX,
+		std::env::consts::DLL_SUFFIX
+	);
+	if dir.join(&name).is_file() {
+		return dir.to_owned();
+	}
+	let mut cargo = Command::new(env!("CARGO"));
+	cargo.current_dir(env!("CARGO_MANIFEST_DIR")).args([
+		"build",
+		"--locked",
+		"--lib",
+		"-p",
+		"velix-shell-android",
+		"--message-format=json",
+	]);
+	if !cfg!(debug_assertions) {
+		cargo.arg("--release");
+	}
+	let result = cargo.output().expect("JNI のビルドを開始できません");
+	assert!(
+		result.status.success(),
+		"{}",
+		String::from_utf8_lossy(&result.stderr)
+	);
+	for line in result.stdout.split(|b| *b == b'\n') {
+		let Ok(message) = serde_json::from_slice::<serde_json::Value>(line) else {
+			continue;
+		};
+		if message["reason"] != "compiler-artifact"
+			|| message["target"]["name"] != "velix_shell_android"
+		{
+			continue;
+		}
+		for file in message["filenames"]
+			.as_array()
+			.into_iter()
+			.flatten()
+			.filter_map(|p| p.as_str())
+		{
+			let path = Path::new(file);
+			if path.file_name() == Some(name.as_ref()) && path.is_file() {
+				return path.parent().unwrap().to_path_buf();
+			}
+		}
+	}
+	panic!("Cargo の出力に {name} がありません")
 }
 
 /// コマンドを実行し、成功しなければ出力を示して失敗する。
