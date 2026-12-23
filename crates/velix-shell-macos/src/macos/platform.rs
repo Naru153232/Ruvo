@@ -17,6 +17,8 @@ use velix_dev_client::DevLink;
 use velix_platform::{Cursor, ImageId, LogLevel, Platform, TextInput, Time};
 use velix_protocol::EngineMessage;
 
+use super::picture::{Picture, decode};
+
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
 #[derive(Default)]
 pub struct Requests {
@@ -26,8 +28,10 @@ pub struct Requests {
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub cursor: Option<Cursor>,
-	/// 読み込みを頼まれた画像。
-	pub images: Vec<ImageId>,
+	/// 読み込みを頼まれた画像と、その結果。
+	pub images: Vec<(ImageId, Result<Picture, String>)>,
+	/// 使わなくなった画像。
+	pub released: Vec<ImageId>,
 	/// 更新を反映できたか、できなかった理由。
 	pub update: Option<Result<(), String>>,
 }
@@ -119,8 +123,23 @@ impl Platform for MacPlatform {
 		board.setString_forType(&NSString::from_str(text), kind);
 	}
 
-	/// 画像の読み込みを記録する。
+	/// `import` していない画像は、まだ読み込めないことを返す。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
-		self.requests.borrow_mut().images.push(id);
+		let reason = "macOS では、import した画像だけを表示できます".to_owned();
+		self.requests.borrow_mut().images.push((id, Err(reason)));
+	}
+
+	/// アプリに含まれる画像を展開する。結果は、Engine の処理が終わってから返す。
+	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
+		let Some(picture) = decode(data) else {
+			return false;
+		};
+		self.requests.borrow_mut().images.push((id, Ok(picture)));
+		true
+	}
+
+	/// 解放する画像を記録する。
+	fn release_image(&mut self, id: ImageId) {
+		self.requests.borrow_mut().released.push(id);
 	}
 }

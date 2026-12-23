@@ -24,6 +24,7 @@ VELIX_DEV_URL=ws://127.0.0.1:ポート VELIX_TOKEN=トークン target/release/v
 | `src/keys.rs`、`src/keyboard.rs` | 物理キーの名前と、押されているキーの管理 |
 | `src/commands.rs` | AppKit の編集コマンドと Engine の命令の対応 |
 | `src/mouse.rs` | マウスのボタンとスクロール量の解釈 |
+| `src/picture.rs` | 画像を展開する大きさの決定 |
 | `src/macos/` | AppKit との接続。macOS 向けのときだけビルドする |
 
 `src/macos/` 以外は、どの OS でも `cargo test -p velix-shell-macos` で確認できる。
@@ -51,13 +52,9 @@ Mac 以外では、最後のリンクだけが失敗する。
 - ウィンドウを閉じると終了する。
 - panic は AppKit に伝えず、内容を表示して終了する。
 
-## 依存
-
-| クレート | 理由 |
-|---|---|
-| `objc2`、`objc2-*`、`block2`、`dispatch2` | AppKit などを、参照カウントとスレッドの条件を型で確かめながら呼ぶ。実行時に追加のライブラリは要らない |
-
 ## 制限
 
-- 画像の読み込み、VoiceOver、複数のウィンドウは未対応。
+- 画像は、アプリに `import` したものだけを表示できる。形式は AppKit が読めるもの（PNG、JPEG、HEIC、GIF の1枚目など）。
+  写真に記録された回転の情報は使わない。1辺が 4096 ピクセルを超える画像は縮めて使う。
+- VoiceOver、複数のウィンドウは未対応。
 - 毎回画面全体を CPU で描く。いずれ Metal の描画に置き換える。

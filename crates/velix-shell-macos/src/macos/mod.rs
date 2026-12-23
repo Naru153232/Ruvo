@@ -12,6 +12,7 @@ mod cursor;
 mod event;
 mod host;
 mod menu;
+mod picture;
 mod platform;
 mod requests;
 mod startup;

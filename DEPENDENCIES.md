@@ -28,6 +28,7 @@
 | vello_cpu 0.5 / glifo 0.6 | velix-render-cpu: 図形と文字の塗り | GPUのない環境でも同じ結果になる。`unsafe` なしで使える | MIT / Apache-2.0 | 48 | 描画命令を受け取るだけなので可能 |
 | rquickjs 0.15(QuickJS-ng) | velix-js-quickjs: OSにJavaScriptCoreがない環境のJS | 小さく、CIと全OSで同じように動く | MIT | 6(C言語のビルドが必要) | `JsEngine` の実装を替えれば可能 |
 | tungstenite 0.30 | velix-dev-client: 開発サーバーとの接続 | 同期APIで、非同期ランタイムが要らない | MIT / Apache-2.0 | 26 | 可能。リリースするアプリには入らない |
+| objc2 0.6 / objc2-app-kit 0.3 など、block2、dispatch2 | velix-shell-macos: AppKit、CoreGraphics、QuartzCoreの呼び出し | 参照の寿命とメインスレッドの条件を型で確かめられる。生のメッセージ送信より `unsafe` が減る | MIT(一部は Zlib / Apache-2.0 との選択) | 少数。OSのフレームワークへの宣言だけで、実行時のライブラリは増えない | ホストの中だけで使うので可能 |
 | png 0.18 | velix-shell-headless: 画面の保存と画像の読み込み | 純粋なRustで小さい | MIT / Apache-2.0 | 9 | 可能。CIと開発だけで使う |
 
 - **容量**: 上のすべてを含むヘッドレスホストは、Linux x86_64のリリースビルドで約8.3 MB(シンボルを含む)。

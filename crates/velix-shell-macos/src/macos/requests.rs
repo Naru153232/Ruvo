@@ -24,51 +24,57 @@ const FRAME: f64 = 1.0 / 60.0;
 
 impl HostView {
 	/// Engine に処理をさせ、その間に出た依頼を反映する。Engine がなければ `None`。
+	///
+	/// 画像の結果を返すと新しい依頼が出ることがあるので、なくなるまで繰り返す。`drive` を
+	/// クロージャの中から呼び直すと、型の実体化が終わらずコンパイルできない。
 	pub fn drive<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
-		let (result, requests) = {
-			let mut host = self.ivars().host.borrow_mut();
-			let host = host.as_mut()?;
-			(action(host), host.take_requests())
-		};
-		self.apply_requests(requests);
-		Some(result)
+		let (result, mut requests) = self.run(action)?;
+		loop {
+			let images = std::mem::take(&mut requests.images);
+			let released = std::mem::take(&mut requests.released);
+			self.apply(requests);
+			if images.is_empty() && released.is_empty() {
+				return Some(result);
+			}
+			let reply = self.run(|host| {
+				host.finish_images(images);
+				// 読み込みと解放が同時に届くことがあるので、解放を後にする。
+				host.release_images(&released);
+			});
+			let Some(((), next)) = reply else {
+				return Some(result);
+			};
+			requests = next;
+		}
 	}
 
-	/// ホストを借りていない間に画面を更新し、画像への返答で生じた依頼も順に処理する。
-	fn apply_requests(&self, mut requests: Requests) {
-		loop {
-			// ここからは AppKit が Engine を読み返してもよい。
-			if let Some(time) = requests.wake {
-				self.schedule_wake(time);
-			}
-			if let Some(input) = requests.text_input {
-				self.set_input(input);
-			}
-			self.sync_marked_text();
-			if let Some(cursor) = requests.cursor {
-				self.ivars().cursor.set(cursor);
-				cursor::native(cursor).set();
-			}
-			match requests.update {
-				Some(Ok(())) => self.show_status(None),
-				Some(Err(reason)) => self.show_error(&reason),
-				None => {}
-			}
-			if requests.frame {
-				self.request_frame();
-			}
-			if requests.images.is_empty() {
-				break;
-			}
-			let mut host = self.ivars().host.borrow_mut();
-			let Some(host) = host.as_mut() else {
-				break;
-			};
-			for id in requests.images {
-				let result = Err("macOS ではまだ画像を読み込めません".to_owned());
-				host.engine.handle(Event::ImageLoaded { id, result });
-			}
-			requests = host.take_requests();
+	/// Engine を借りて処理をさせ、その間に出た依頼と一緒に返す。
+	fn run<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<(R, Requests)> {
+		let mut host = self.ivars().host.borrow_mut();
+		let host = host.as_mut()?;
+		Some((action(host), host.take_requests()))
+	}
+
+	/// 依頼を AppKit に反映する。Engine を借りていないので、AppKit が読み返してもよい。
+	fn apply(&self, requests: Requests) {
+		if let Some(time) = requests.wake {
+			self.schedule_wake(time);
+		}
+		if let Some(input) = requests.text_input {
+			self.set_input(input);
+		}
+		self.sync_marked_text();
+		if let Some(cursor) = requests.cursor {
+			self.ivars().cursor.set(cursor);
+			cursor::native(cursor).set();
+		}
+		match requests.update {
+			Some(Ok(())) => self.show_status(None),
+			Some(Err(reason)) => self.show_error(&reason),
+			None => {}
+		}
+		if requests.frame {
+			self.request_frame();
 		}
 	}
 
