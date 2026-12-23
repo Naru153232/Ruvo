@@ -25,12 +25,65 @@ const APP: &str = r#"
 	}
 "#;
 
+/// 行を部品に分け、末尾の部品だけが変わる状態を読む画面。
+const PARTS: &str = r#"
+	// キー入力で変わる状態を読むのは Counter だけにする。
+	import { View, Text, onAppEvent, state } from "velix";
+	const n = state(0);
+	onAppEvent("keydown", () => n.value++);
+
+	/** 番号だけを受け取る行。 */
+	function Row({ index }) {
+		return <Text className="label">{"項目 " + index}</Text>;
+	}
+
+	/** 変わる値を表示する。 */
+	function Counter() {
+		return <Text className="value">{n.value}</Text>;
+	}
+
+	/** 行の後にカウンターを置く。 */
+	export default function App() {
+		return <View>
+			{Array.from({ length: COUNT }, (_, i) => <Row key={i} index={i} />)}
+			<Counter />
+		</View>;
+	}
+"#;
+
+/// 測定する画面の種類。
+#[derive(Clone, Copy)]
+enum Screen {
+	/// 一つのコンポーネントが全行を作り直し、末尾だけを変える。
+	Last,
+	/// 一つのコンポーネントが全行の文字を変える。
+	All,
+	/// 行と末尾を別々のコンポーネントにする。
+	Parts,
+}
+
+impl Screen {
+	/// 結果に記録する名前。
+	fn name(self) -> &'static str {
+		match self {
+			Self::Last => "last",
+			Self::All => "all",
+			Self::Parts => "parts",
+		}
+	}
+}
+
 /// 変換と圧縮の時間は除外し、配布用と同じ処理を各 JS エンジンに渡す。
-fn bundle(count: usize, change_all: bool) -> String {
+fn bundle(count: usize, screen: Screen) -> String {
 	let tmp = tempfile::tempdir().unwrap();
-	let source = APP
+	let (app, offset) = match screen {
+		Screen::Last => (APP, "0"),
+		Screen::All => (APP, "n.value"),
+		Screen::Parts => (PARTS, ""),
+	};
+	let source = app
 		.replace("COUNT", &count.to_string())
-		.replace("OFFSET", if change_all { "n.value" } else { "0" });
+		.replace("OFFSET", offset);
 	fs::write(tmp.path().join("App.tsx"), source).unwrap();
 	Compiler::new(tmp.path(), "App.tsx")
 		.build_all()
@@ -47,11 +100,14 @@ fn output(js: &mut impl JsEngine) -> Value {
 }
 
 /// イベントの受け取りから JS の更新が終わるまでの時間を測り、命令数と内容を照合する。
-fn measure(name: &str, mut js: impl JsEngine, source: &str, count: usize, change_all: bool) {
+fn measure(name: &str, mut js: impl JsEngine, source: &str, count: usize, screen: Screen) {
 	js.eval("application.js", source).unwrap();
 	assert_eq!(js.call("start", "").unwrap(), "true");
 	assert!(output(&mut js)["ops"].as_array().unwrap().len() > count);
-	let expected = if change_all { count + 1 } else { 1 };
+	let expected = match screen {
+		Screen::All => count + 1,
+		Screen::Last | Screen::Parts => 1,
+	};
 	let mut samples = Vec::new();
 	for index in 0..WARMUP + SAMPLES {
 		let event = r#"{"now":0,"id":0,"type":"keydown","payload":{}}"#;
@@ -73,7 +129,7 @@ fn measure(name: &str, mut js: impl JsEngine, source: &str, count: usize, change
 	println!(
 		"{}",
 		json!({
-			"engine": name, "rows": count, "updates": expected, "samples": SAMPLES,
+			"engine": name, "screen": screen.name(), "rows": count, "updates": expected, "samples": SAMPLES,
 			"medianMs": median, "p95Ms": p95,
 		})
 	);
@@ -81,14 +137,20 @@ fn measure(name: &str, mut js: impl JsEngine, source: &str, count: usize, change
 
 /// 同じ文字列を毎回新しいエンジンに読み込む。
 fn main() {
-	for (count, change_all) in [(1000, false), (1000, true), (10000, false)] {
-		let source = bundle(count, change_all);
+	for (count, screen) in [
+		(1000, Screen::Last),
+		(1000, Screen::All),
+		(1000, Screen::Parts),
+		(10000, Screen::Last),
+		(10000, Screen::Parts),
+	] {
+		let source = bundle(count, screen);
 		measure(
 			"QuickJS",
 			QuickJsEngine::new().unwrap(),
 			&source,
 			count,
-			change_all,
+			screen,
 		);
 		#[cfg(target_vendor = "apple")]
 		measure(
@@ -96,7 +158,7 @@ fn main() {
 			velix_js_jsc::JscEngine::new().unwrap(),
 			&source,
 			count,
-			change_all,
+			screen,
 		);
 	}
 }
