@@ -211,7 +211,7 @@ impl State {
 			root: root.to_owned(),
 			diagnostic: None,
 			css_warnings: Vec::new(),
-			compiler: Compiler::new(root, entry),
+			compiler: Compiler::new(root, entry).with_cache(crate::project::compiler_cache(root)),
 			preserve_state,
 			checker: Checker::new(root, source),
 			rev: 0,
