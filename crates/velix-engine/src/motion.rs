@@ -52,7 +52,7 @@ enum Progress {
 
 impl NodeMotion {
 	/// 動いているものがあるかを返す。
-	pub fn is_active(&self) -> bool {
+	fn is_active(&self) -> bool {
 		!self.transitions.is_empty() || !self.animations.is_empty()
 	}
 

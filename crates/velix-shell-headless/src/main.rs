@@ -12,6 +12,7 @@
 
 mod app;
 mod host;
+mod picture;
 
 use std::process::ExitCode;
 use std::sync::mpsc::{RecvTimeoutError, channel};
