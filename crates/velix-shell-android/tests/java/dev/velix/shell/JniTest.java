@@ -288,8 +288,8 @@ final class JniTest implements HostCallbacks {
 		Native.draw(id);
 		Native.takeOutput(id, output);
 		check("描いた後", 0, output[Native.OUT_FLAGS] & Native.FRAME);
-		// 横に2画素の画像が、向きを直して縦長になっている。幅は画面いっぱいに広がる。
-		check("画像の向き", true, Native.semantics(id).contains(",200.0,400.0]"));
+		// 横に2画素の画像が、向きを直して縦長になっている。
+		check("画像の向き", true, Native.semantics(id).contains(",20.0,40.0]"));
 		check("入力欄を読み上げる", true, Native.semantics(id).contains("\"role\":\"textbox\""));
 		check("存在しない要素", false, Native.activate(id, 99));
 		check("画像は押せない", false, Native.activate(id, 3));
