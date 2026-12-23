@@ -86,6 +86,7 @@ pub fn state_of(element: &ElementData, role: Role, live: Live) -> SemanticsState
 			.flatten(),
 		description: element.text("aria-description").map(str::to_owned),
 		live,
+		multiline: &*element.tag == "textarea",
 	}
 }
 

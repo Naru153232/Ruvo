@@ -49,6 +49,8 @@ pub struct SemanticsState {
 	/// 名前の後に読み上げる補足。
 	pub description: Option<String>,
 	pub live: Live,
+	/// 改行を入れられる入力欄か。
+	pub multiline: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
