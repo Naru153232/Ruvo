@@ -19,7 +19,7 @@ export type {
 } from "velix/jsx-runtime";
 export type { AppEvent, Insets, State, Viewport } from "velix/runtime";
 export { batch } from "velix/runtime";
-export { computed } from "velix/reactive";
+export { computed } from "velix/state";
 export type { Computed } from "velix/reactive";
 export { effect, state, useEffect, useState } from "velix/state";
 

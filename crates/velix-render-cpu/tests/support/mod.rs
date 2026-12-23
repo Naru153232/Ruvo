@@ -29,6 +29,7 @@ pub fn renderer() -> CpuRenderer {
 		[0, 128, 0, 128],
 		[255, 255, 0, 255],
 	];
+
 	assert!(renderer.set_image(PICTURE, 2, 2, pixels.as_flattened()));
 	renderer
 }
@@ -68,6 +69,7 @@ pub fn text(x: f32, y: f32, size: f32, color: Color) -> GlyphRun {
 		x: x + index as f32 * size * 0.6,
 		y,
 	};
+
 	GlyphRun {
 		font: FontData {
 			// 他のフォントの番号と重ならない、固定の番号。
@@ -91,6 +93,7 @@ fn shapes() -> Vec<Command> {
 		Color::from_rgba8(230, 120, 40, 255),
 	];
 	let mut mixed = rounded(58.5, 8.25, 40.0, 30.0, 0.0);
+
 	mixed.radii = [2.0, 8.0, 14.0, 0.0];
 	vec![
 		fill(Rect::new(8.0, 8.0, 40.0, 30.0), navy),
@@ -141,6 +144,7 @@ fn shadows() -> Vec<Command> {
 		cutout,
 	};
 	let card = rounded(16.0, 16.0, 50.0, 36.0, 8.0);
+
 	vec![
 		shadow(rounded(16.0, 20.0, 50.0, 36.0, 8.0), 12.0, Some(card)),
 		shadow(rounded(94.0, 16.0, 50.0, 36.0, 0.0), 0.0, None),
@@ -157,6 +161,7 @@ fn layers() -> Vec<Command> {
 	let turn = Transform::translate(112.0, 40.0)
 		.then_inner(&Transform::rotate(0.4))
 		.then_inner(&Transform::scale(1.2, 0.8));
+
 	vec![
 		Command::PushClip(rounded(8.0, 8.0, 56.0, 44.0, 12.0)),
 		fill(Rect::new(0.0, 0.0, 40.0, 40.0), green),
@@ -186,9 +191,11 @@ fn layers() -> Vec<Command> {
 fn letters() -> Vec<Command> {
 	let navy = Color::from_rgba8(23, 34, 56, 255);
 	let [mut slanted, mut bold] = [text(70.0, 30.0, 24.0, navy), text(8.0, 64.0, 24.0, navy)];
+
 	slanted.skew = 14.0;
 	bold.embolden = true;
 	let turn = Transform::translate(76.0, 100.0).then_inner(&Transform::rotate(-0.3));
+
 	vec![
 		Command::Glyphs(text(8.0, 30.3, 24.0, navy)),
 		Command::Glyphs(slanted),
@@ -218,6 +225,7 @@ pub fn read_png(path: &Path) -> (u32, u32, Vec<u8>) {
 		.unwrap();
 	let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
 	let info = reader.next_frame(&mut pixels).unwrap();
+
 	assert_eq!(info.color_type, png::ColorType::Rgba);
 	(info.width, info.height, pixels)
 }
@@ -226,8 +234,10 @@ pub fn read_png(path: &Path) -> (u32, u32, Vec<u8>) {
 pub fn write_png(path: &Path, width: u32, height: u32, pixels: &[u8]) {
 	let file = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
 	let mut encoder = png::Encoder::new(file, width, height);
+
 	encoder.set_color(png::ColorType::Rgba);
 	let mut writer = encoder.write_header().unwrap();
+
 	writer.write_image_data(pixels).unwrap();
 	writer.finish().unwrap();
 }
@@ -236,8 +246,10 @@ pub fn write_png(path: &Path, width: u32, height: u32, pixels: &[u8]) {
 pub fn difference(left: &[u8], right: &[u8]) -> (u8, usize) {
 	assert_eq!(left.len(), right.len());
 	let pairs = left.as_chunks::<4>().0.iter().zip(right.as_chunks::<4>().0);
+
 	pairs.fold((0, 0), |(most, count), (a, b)| {
 		let worst = (0..4).map(|i| a[i].abs_diff(b[i])).max().unwrap_or(0);
+
 		(most.max(worst), count + usize::from(worst > 0))
 	})
 }

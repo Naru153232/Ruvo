@@ -114,7 +114,13 @@ function play(): void {
 
 `velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
 
+`velix/device` の [Screen](../use/screen.md) で、ステータスバーの表示、画面の向き、自動消灯を、部品を表示している間だけ変えられます。
+
 [おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
+
+[外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。
+
+[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
 
 [撮影とプレビュー](camera.md) では `velix/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
 

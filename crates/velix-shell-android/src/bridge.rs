@@ -24,7 +24,10 @@ use jni::{Env, EnvUnowned, JValue, JavaVM, jni_mangle, jni_sig, jni_str};
 use velix_engine::EditCommand;
 #[cfg(feature = "haptics")]
 use velix_platform::Impact;
-use velix_platform::{DeviceError, DeviceSupport, Lifecycle, LogLevel};
+use velix_platform::{
+	DeviceError, DeviceSupport, Lifecycle, LogLevel, ScreenOptions, ScreenOrientation,
+	StatusBarContent,
+};
 
 use crate::host::Host;
 use crate::keys;
@@ -151,6 +154,35 @@ impl Services for JavaServices {
 			clipboard_write: bits & 1 != 0,
 			haptics: cfg!(feature = "haptics") && bits & 2 != 0,
 		}
+	}
+
+	/// 番号の意味は HostCallbacks.java の setScreen と同じ。
+	fn set_screen(&self, options: ScreenOptions) {
+		let content = match options.status_bar_content {
+			StatusBarContent::Auto => 0,
+			StatusBarContent::Light => 1,
+			StatusBarContent::Dark => 2,
+		};
+		let orientation = match options.orientation {
+			ScreenOrientation::Auto => 0,
+			ScreenOrientation::Portrait => 1,
+			ScreenOrientation::Landscape => 2,
+		};
+
+		self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("setScreen"),
+				jni_sig!((jboolean, jint, jint, jboolean) -> void),
+				&[
+					JValue::Bool(options.status_bar_hidden),
+					JValue::Int(content),
+					JValue::Int(orientation),
+					JValue::Bool(options.keep_awake),
+				],
+			)?
+			.v()
+		});
 	}
 
 	/// クリップボードに書く。Java が返す拒否と JNI の失敗を区別する。
@@ -1009,6 +1041,7 @@ pub extern "system" fn adjust<'a>(
 ) -> jboolean {
 	env.with_env(|_| -> Result<jboolean> {
 		let adjusted = with_host(id, |host| host.adjust(node as u64, increase));
+
 		Ok(adjusted.unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()

@@ -6,11 +6,18 @@
 
 ### アプリを作る人向け
 
+<<<<<<< HEAD
 - 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](docs/decisions/text-editing.md)を追加しました。macOS のキーとメニューから使えます。ほかのホストへの接続はホストごとに行います。
+=======
+- `.velix/cache/compiler` に変換結果を保存し、`dev`、`check`、`build` の次の起動で同じ入力の変換を省きます。`check` と `build` は型検査と変換を同時に進めます。
+- 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](docs/decisions/text-editing.md)を追加しました。各ホストのキーとメニューへの接続は未対応です。
+>>>>>>> origin/main
 - 入力欄で右から左へ書く文字を右に寄せ、左右のキーで見た目の向きにキャレットが動くようにしました。Web は未対応です。
 - 共通エンジンに[複数行の入力欄](docs/decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。macOS の改行と行の移動のキーから使えます。
 - Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
-- [Location.current()](docs/api/location.md) と[いまの座標](examples/location/src/App.tsx) を追加しました。Web と、Android・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
+- [機密情報の保存](docs/use/secure-storage.md)、[生体認証](docs/use/biometrics.md)、[共有](docs/use/share.md)の SDK とテスト用の代役を追加しました。今は Web の共有だけがつながります。
+- [Network.request()](docs/use/network.md) を追加しました。https の宛先と文字列をやり取りでき、中止、時間切れ、大きさの上限に対応します。今は Web だけで使えます。
+- [Location.current()](docs/api/location.md) と[いまの座標](examples/location/src/App.tsx) を追加しました。Web と、Android・iOS・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
 - 文字列を指定した [`import()`](docs/compiler.md) で同梱モジュールを遅延評価できます。`velix inspect --json` の `lazyModules` に対象を表示します。
 - 標準の TypeScript、TSX、CSS と独自の JSX ランタイムで画面を記述できます。実行時の npm 依存はありません。
 - `View`、`Text`、`Button`、`Input`、`Image` と、`state`、`computed`、`batch`、`effect`、フックと画面情報の購読を [SDK](docs/api/README.md) に追加しました。
@@ -42,6 +49,7 @@
 - [通知](docs/api/notifications.md) の許可確認、申請、即時投稿を追加しました。
 - [撮影とプレビュー](docs/api/camera.md) を追加しました。Android と iOS の撮影画面、またはブラウザの画像選択から一枚を表示できます。iOS は現在シミュレーター版だけを作れるため、OS の写真選択を開きます。
 - [初期サンプル](docs/examples/README.md) としてあいさつ、カウンター、文字入力、動きの比較、読書ノート、画面の配色、和の色見本、星を結ぶ、お茶の時間、旅の一枚を用意しました。
+- `velix dev` のターミナルに、各端末の `console` と例外を[端末の名前付き](docs/dev-update-flow.md)で表示するようにしました。例外には元のソースの位置と呼び出しの一覧を付け、ボタンを押したときなどの例外も開発中の画面に表示します。
 - 状態を変えたとき、その値を読んだコンポーネントだけを[再評価](docs/decisions/partial-update.md)するようにしました。描画中に状態ではない変数を読む部品は、ほかの状態の変更では更新されなくなります。
 - 描画、計算値、`effect` が失敗した後、原因の状態を直すと更新が再開するようにしました。後始末や副作用の一つが失敗しても、残りを実行します。
 - `computed` の結果が変わらないとき、それだけを読む `effect` を再実行しないようにしました。
@@ -52,6 +60,8 @@
 - 名前のない `export default () => { … }` の中の `state` と、`state(0) as any`、`satisfies`、`!` を付けた `state` も、保存後に値を引き継ぎます。
 - モジュール直下の `for await`、デコレーター、先頭の `#!` を、実行時ではなく変換時のエラーとして知らせます。`state` と同じ行にあるエラーの列のずれを直しました。
 - 配布用の JavaScript から、再読み込み用のコンポーネント識別子、`state` の変数名キー、依存パッケージの `sourceMappingURL` を除きました。
+
+- コンポーネントの中の `effect` と `computed` は、state とファイル直下の値だけを使う場合、関係のない再描画で作り直さなくなりました。属性やローカル変数を使うものは、今までどおり描画のたびに作り直します。
 
 ### 開発・検証向け
 

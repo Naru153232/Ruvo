@@ -48,11 +48,14 @@ pub struct Engine<P, J, T> {
 	notifications: crate::notifications::Notifications,
 	/// 前面で一件だけ受け付ける位置の取得。
 	location: crate::location::Location,
+	/// 通信、機密情報、本人確認と共有の結果待ち。
+	services: crate::service::Services,
 	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
 	pub(crate) camera: crate::camera::Camera,
 	/// 受け取った画像ファイルの中身。
 	pub(crate) assets: HashMap<String, Vec<u8>>,
 	pub(crate) next_image: u64,
+	pub(crate) log_limit: crate::log::LogLimit,
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
@@ -129,20 +132,30 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			storage_wake: None,
 			notifications: Default::default(),
 			location: Default::default(),
+			services: Default::default(),
 			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
+			log_limit: Default::default(),
 		};
 		let (storage, files) = engine.platform.storage().map_or((false, false), |s| {
 			(s.supports_settings(), s.supports_files())
 		});
 		let support = engine.platform.device_support();
+		let screen = engine.platform.screen_support();
+		let services = engine.platform.service_support();
 		let host = json!({
 			"name": engine.platform.name(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
 			"notifications": engine.platform.supports_notifications(),
 			"location": engine.platform.supports_location(),
 			"camera": engine.platform.supports_camera(),
+			"screen": {
+				"statusBar": screen.status_bar, "orientation": screen.orientation,
+				"keepAwake": screen.keep_awake,
+			},
+			"network": services.network, "secrets": services.secrets,
+			"biometrics": services.biometrics, "share": services.share,
 		});
 
 		engine.emit(0, "hostInfo", host);
@@ -217,6 +230,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if !styles.is_empty() {
 			changed = true;
 
+			// `velix dev` は同じ検査をして自分で表示するので、開発サーバーには送らない。
 			for warning in self.styles.replace(styles) {
 				self.platform.log(LogLevel::Warn, &warning);
 			}
@@ -275,6 +289,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Err(error) => self.report(&error, None),
 		}
 
+		self.collect_and_report(false);
+		self.settle();
+	}
+
+	/// ホストが UI スレッドで通信や保存などの結果を返す。中止した依頼の結果は捨てる。
+	pub fn complete_service(
+		&mut self,
+		token: u64,
+		result: Result<velix_platform::ServiceReply, velix_platform::DeviceError>,
+	) {
+		match self
+			.services
+			.complete(&mut self.js, self.platform.now(), token, result)
+		{
+			Ok(false) => return,
+			Ok(true) => (),
+			Err(error) => self.report(&error, None),
+		}
 		self.collect_and_report(false);
 		self.settle();
 	}
@@ -428,7 +460,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			errors.extend(failures);
 
 			for (level, message) in output.logs {
-				self.platform.log(log_level(&level), &message);
+				if output.is_shown {
+					self.forward_log(log_level(&level), &message);
+				} else {
+					self.log(log_level(&level), &message);
+				}
 			}
 
 			for op in &output.ops {
@@ -460,6 +496,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		if kind == "screen" {
+			if let Some(options) = op.get(2).and_then(crate::screen::parse) {
+				self.platform.set_screen(options);
+			}
+
+			return;
+		}
+
 		if kind == "location" {
 			if let Err(error) =
 				self.location
@@ -468,6 +512,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.report(&error, None);
 			}
 
+			return;
+		}
+
+		if kind == "service" {
+			if let Err(error) =
+				self.services
+					.request(&mut self.platform, &mut self.js, gesture, target, &op[2..])
+			{
+				self.report(&error, None);
+			}
 			return;
 		}
 
@@ -542,23 +596,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// アプリの例外を、開発サーバーと記録に出す。更新が原因なら `rev` を付ける。
 	fn report(&mut self, error: &ScriptError, rev: Option<u64>) {
-		let place = match (&error.module, error.line) {
-			(Some(module), Some(line)) => {
-				format!("{module}:{line}:{}: ", error.column.unwrap_or(1))
-			}
-			(Some(module), None) => format!("{module}: "),
-			_ => String::new(),
-		};
-		let message = format!("{place}{}", error.message);
-
-		self.platform.log(LogLevel::Error, &message);
-		self.platform.send(EngineMessage::Error(EngineError {
+		let error = EngineError {
 			rev,
 			message: error.message.clone(),
 			module: error.module.clone(),
 			line: error.line,
 			column: error.column,
-		}));
+			stack: error.stack.clone(),
+		};
+		let place = error.place();
+		let separator = if place.is_empty() { "" } else { ": " };
+		let message = format!("{place}{separator}{}{}", error.message, error.stack_text());
+
+		self.platform.log(LogLevel::Error, &message);
+		self.platform.send(EngineMessage::Error(error));
 	}
 
 	/// 描く必要があるかを返す。背面にいる間は描かない。
@@ -575,7 +626,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
 	pub(crate) fn settle(&mut self) {
 		for warning in std::mem::take(&mut self.tree.warnings) {
-			self.platform.log(LogLevel::Warn, &warning);
+			self.log(LogLevel::Warn, &warning);
 		}
 
 		for image in std::mem::take(&mut self.tree.released_images) {

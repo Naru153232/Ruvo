@@ -58,6 +58,81 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/storage-data.ts"),
 	),
 	(
+		"velix/deadline",
+		"deadline.ts",
+		include_str!("../../../packages/velix/src/deadline.ts"),
+	),
+	(
+		"velix/network",
+		"network.ts",
+		include_str!("../../../packages/velix/src/network.ts"),
+	),
+	(
+		"velix/network-data",
+		"network-data.ts",
+		include_str!("../../../packages/velix/src/network-data.ts"),
+	),
+	(
+		"velix/network-mock",
+		"network-mock.ts",
+		include_str!("../../../packages/velix/src/network-mock.ts"),
+	),
+	(
+		"velix/network-web",
+		"network-web.ts",
+		include_str!("../../../packages/velix/src/network-web.ts"),
+	),
+	(
+		"velix/prompt",
+		"prompt.ts",
+		include_str!("../../../packages/velix/src/prompt.ts"),
+	),
+	(
+		"velix/secrets",
+		"secrets.ts",
+		include_str!("../../../packages/velix/src/secrets.ts"),
+	),
+	(
+		"velix/secret-data",
+		"secret-data.ts",
+		include_str!("../../../packages/velix/src/secret-data.ts"),
+	),
+	(
+		"velix/secret-mock",
+		"secret-mock.ts",
+		include_str!("../../../packages/velix/src/secret-mock.ts"),
+	),
+	(
+		"velix/biometrics",
+		"biometrics.ts",
+		include_str!("../../../packages/velix/src/biometrics.ts"),
+	),
+	(
+		"velix/biometric-data",
+		"biometric-data.ts",
+		include_str!("../../../packages/velix/src/biometric-data.ts"),
+	),
+	(
+		"velix/biometric-mock",
+		"biometric-mock.ts",
+		include_str!("../../../packages/velix/src/biometric-mock.ts"),
+	),
+	(
+		"velix/share",
+		"share.ts",
+		include_str!("../../../packages/velix/src/share.ts"),
+	),
+	(
+		"velix/share-data",
+		"share-data.ts",
+		include_str!("../../../packages/velix/src/share-data.ts"),
+	),
+	(
+		"velix/share-mock",
+		"share-mock.ts",
+		include_str!("../../../packages/velix/src/share-mock.ts"),
+	),
+	(
 		"velix/device",
 		"device.ts",
 		include_str!("../../../packages/velix/src/device.ts"),
@@ -121,6 +196,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"velix/haptics",
 		"haptics.ts",
 		include_str!("../../../packages/velix/src/haptics.ts"),
+	),
+	(
+		"velix/screen",
+		"screen.ts",
+		include_str!("../../../packages/velix/src/screen.ts"),
 	),
 	(
 		"velix/notification-data",
@@ -265,15 +345,19 @@ fn implementation(
 		("velix", "Checkbox" | "Icon" | "Progress" | "Radio" | "Slider" | "Spinner" | "Switch") => {
 			Some("velix/controls")
 		}
-		("velix", "createForm") => Some("velix/form"),
 		("velix", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("velix/overlay"),
 		("velix", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("velix/picker"),
 		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
 		("velix/device", "DeviceError") => Some("velix/operation"),
 		("velix/device", "Location") => Some("velix/location"),
+		("velix/device", "Network") => Some("velix/network"),
+		("velix/device", "SecureStorage") => Some("velix/secrets"),
+		("velix/device", "Biometrics") => Some("velix/biometrics"),
+		("velix/device", "Share") => Some("velix/share"),
 		("velix/device", "Camera") => Some("velix/camera"),
 		("velix/device", "Clipboard") => Some("velix/clipboard"),
 		("velix/device", "Haptics") => Some("velix/haptics"),
+		("velix/device", "Screen") => Some("velix/screen"),
 		("velix/device", "FileSystem" | "createMemoryFileSystem") => Some("velix/files"),
 		_ => None,
 	}

@@ -1,6 +1,6 @@
 // state、useState、useEffect と、コンポーネントを呼び出す処理。
-import { invalidate, raise, read, runAll, subscribe } from "velix/reactive";
-import type { Source } from "velix/reactive";
+import { computed as createComputed, invalidate, raise, read, runAll, subscribe } from "velix/reactive";
+import type { Computed, Source } from "velix/reactive";
 import { batch, runtime, schedule } from "velix/runtime";
 import type { Child } from "velix/jsx-runtime";
 import type { Cleanup, EffectCell, Hooks, State, StateCell } from "velix/runtime";
@@ -111,6 +111,11 @@ export function useState<T>(
 
 /** 描画の後に実行し、依存が変われば片付けてやり直す。 */
 export function useEffect(effect: () => Cleanup, deps?: unknown[]): void {
+	hookEffect(effect, deps);
+}
+
+/** useEffect の本体。描画をまたいで保つ入れ物を返す。 */
+function hookEffect(effect: () => Cleanup, deps?: unknown[]): EffectCell {
 	if (!current) {
 		throw new Error("velix: hooks can only be called while a component renders");
 	}
@@ -131,7 +136,7 @@ export function useEffect(effect: () => Cleanup, deps?: unknown[]): void {
 		deps.every((d, i) => Object.is(d, cell.deps![i]));
 
 	if (unchanged) {
-		return;
+		return cell;
 	}
 
 	current.effects.push(() => {
@@ -145,6 +150,8 @@ export function useEffect(effect: () => Cleanup, deps?: unknown[]): void {
 		runAll([() => cleanup?.(), () => { cell.cleanup = effect(); }], errors);
 		raise(errors);
 	});
+
+	return cell;
 }
 
 /** コンポーネントを呼び出し、結果とその hooks を返す。 */
@@ -168,11 +175,34 @@ export function runComponent(
 }
 
 
+/** キー付きの effect が最初の描画で返した解除関数。後の描画でも同じものを返す。 */
+const stoppers = new WeakMap<EffectCell, () => void>();
+
+/**
+ * コンポーネント内の計算値。`key` は compiler が、state とモジュール直下の値だけを
+ * 参照する関数に付ける。キーがあれば最初の描画で作ったものを使い回し、キャッシュを保つ。
+ * ファイルを編集して再読み込みしたときは作り直す。
+ */
+export function computed<T>(evaluate: () => T, key?: string): Computed<T> {
+	if (!current || key === undefined) {
+		return createComputed(evaluate);
+	}
+
+	const name = `computed:${key}`;
+	const found = current.reloaded ? undefined : current.previous.get(name);
+	const cell = found?.kind === "state" ? found : createState(createComputed(evaluate), false);
+
+	current.next.set(name, cell);
+	return cell.value as Computed<T>;
+}
+
 /**
  * 読み取った状態が変わるたびに副作用を実行する。戻り値で購読を解除できる。
  * コンポーネント内では描画に成功してから購読し、破棄時にも解除する。
+ * `key` は compiler が、state とモジュール直下の値だけを参照する関数に付ける。
+ * キーがあれば、依存しない再描画では購読し直さない。
  */
-export function effect(work: () => Cleanup): () => void {
+export function effect(work: () => Cleanup, key?: string): () => void {
 	let stop: (() => void) | undefined;
 	let stopped = false;
 
@@ -190,6 +220,34 @@ export function effect(work: () => Cleanup): () => void {
 		return () => stop?.();
 	}
 
+	/** 以後の購読を止め、現在の購読を解除する。 */
+	function halt(): void {
+		stopped = true;
+		stop?.();
+	}
+
+	if (current && key !== undefined) {
+		const name = `effect:${key}`;
+		const cell: EffectCell = hookEffect(() => {
+			try {
+				return start();
+			} catch (error) {
+				// 始められなかった購読は残っていないため、次の描画でもう一度試す。
+				cell.ran = stopped;
+				throw error;
+			}
+		}, [name]);
+		const kept = stoppers.get(cell);
+
+		// 同じキーの購読が続いていれば、この描画で作った関数は使わない。
+		if (kept && cell.ran && cell.deps?.[0] === name) {
+			return kept;
+		}
+
+		stoppers.set(cell, halt);
+		return halt;
+	}
+
 	if (current) {
 		useEffect(start, [work]);
 	} else {
@@ -200,8 +258,5 @@ export function effect(work: () => Cleanup): () => void {
 		}
 	}
 
-	return () => {
-		stopped = true;
-		stop?.();
-	};
+	return halt;
 }

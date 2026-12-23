@@ -27,6 +27,8 @@ pub struct Server {
 struct Client {
 	id: u32,
 	platform: String,
+	/// 表示に使う名前。同じプラットフォームが並ぶときは、2つ目から番号を付ける。
+	name: String,
 	socket: WebSocket<TcpStream>,
 }
 
@@ -84,24 +86,13 @@ impl Server {
 	pub fn poll(&mut self) -> Vec<Event> {
 		let mut events = Vec::new();
 
-		while let Ok(mut client) = self.joined.try_recv() {
-			if self.clients.len() == MAX_CLIENTS {
-				continue;
-			}
-
-			self.next_id += 1;
-			client.id = self.next_id;
-			events.push(Event::Joined(client.id, client.platform.clone()));
-			self.clients.push(client);
-		}
-
 		self.clients.retain_mut(|client| {
 			// 連続して届いても、ファイルの監視と他の端末を待たせない。
 			for _ in 0..64 {
 				match client.socket.read() {
 					Ok(Message::Text(text)) => {
 						if let Ok(message) = EngineMessage::from_json(&text) {
-							events.push(Event::Message(client.platform.clone(), message));
+							events.push(Event::Message(client.name.clone(), message));
 						}
 					}
 					Ok(_) => {}
@@ -111,7 +102,7 @@ impl Server {
 						return true;
 					}
 					Err(_) => {
-						events.push(Event::Left(client.platform.clone()));
+						events.push(Event::Left(client.name.clone()));
 						return false;
 					}
 				}
@@ -119,7 +110,34 @@ impl Server {
 
 			true
 		});
+
+		// つなぎ直した端末が元の名前を使えるように、切れた接続を外してから加える。
+		while let Ok(mut client) = self.joined.try_recv() {
+			if self.clients.len() == MAX_CLIENTS {
+				continue;
+			}
+
+			self.next_id += 1;
+			client.id = self.next_id;
+			client.name = self.unused_name(&client.platform);
+			events.push(Event::Joined(client.id, client.name.clone()));
+			self.clients.push(client);
+		}
+
 		events
+	}
+
+	/// 接続中の端末と重ならない名前を決める。例: `web`、`web 2`。
+	fn unused_name(&self, platform: &str) -> String {
+		let mut name = platform.to_owned();
+		let mut number = 2;
+
+		while self.clients.iter().any(|client| client.name == name) {
+			name = format!("{platform} {number}");
+			number += 1;
+		}
+
+		name
 	}
 
 	/// `only` を指定すればその接続だけ、なければ全部に送る。
@@ -158,6 +176,7 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 			socket.get_ref().set_nonblocking(true).ok()?;
 			Some(Client {
 				id: 0,
+				name: String::new(),
 				platform,
 				socket,
 			})

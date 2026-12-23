@@ -16,7 +16,7 @@
 | objc2、objc2-app-kit、objc2-foundation、objc2-core-foundation、objc2-core-graphics、objc2-quartz-core、objc2-ui-kit | Apple のウィンドウ、入力、画像、アクセシビリティを型付きで扱う | バインディングと OS オブジェクトへの参照。システムのフレームワークは同梱しない | 各 Apple ホストの実装 |
 | block2、dispatch2 | Apple のコールバックとメインスレッドへの引き渡しを担う | クロージャーとキューに残る参照 | タイマー、通知、開発時の接続処理、iOS の画像の展開 |
 | objc2-user-notifications | iOS と macOS の許可状態の照会とローカル通知に OS 標準の API を使う | 既存のロックファイル内のバインディングを直接参照する。配布版は通知を使う場合だけ受信用オブジェクトと一件分の非同期処理を保持する | [Apple の通知処理](crates/velix-notifications-apple) |
-| objc2-core-location | macOS の許可状態の照会と、一回だけの概算の測位に OS 標準の API を使う | 既存のロックファイル内のバインディングを直接参照する。配布版は位置を使う場合だけ窓口を一つ作り、座標は保持しない | [Apple の位置取得](crates/velix-location-apple)。iOS と共用できる |
+| objc2-core-location | macOS と iOS の許可状態の照会と、一回だけの概算の測位に OS 標準の API を使う | 既存のロックファイル内のバインディングを直接参照する。配布版は位置を使う場合だけ窓口を一つ作り、座標は保持しない | [Apple の位置取得](crates/velix-location-apple)。iOS と macOS で共用する |
 | objc2-av-foundation | iOS で撮影画面を開く前にカメラの許可を照会し、未決定なら求める | 許可の照会に必要な型だけを利用。撮影は UIKit の標準画面が行う。撮影を使わない配布版には含めない | [iOS の撮影処理](crates/velix-shell-ios/src/ios/camera.rs) |
 | objc2-image-io | macOS で画像を展開し、写真に記録された向きを読む | 展開中だけ画像の読み取り用オブジェクトを保持する。システムのフレームワークは同梱しない | [macOS の画像処理](crates/velix-shell-macos/src/macos/picture.rs) |
 | objc2-core-haptics | iOS で機器の触覚対応を Core Haptics に問い合わせる | 能力の照会に必要な型だけを利用。音声再生やパターン作成の機能は無効 | iOS ホストの機能判定。再生は UIKit が担当 |

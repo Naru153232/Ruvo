@@ -33,6 +33,7 @@ pub fn value(node: &SemanticsNode) -> Option<String> {
 		} else {
 			"折りたたみ済み"
 		};
+
 		parts.push(text.to_owned());
 	}
 

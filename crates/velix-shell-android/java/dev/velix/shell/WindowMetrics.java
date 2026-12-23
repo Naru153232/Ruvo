@@ -52,7 +52,7 @@ final class WindowMetrics {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			readInsets(insets);
 		} else {
-			readLegacyInsets(insets);
+			readLegacyInsets(view, insets);
 		}
 	}
 
@@ -92,14 +92,20 @@ final class WindowMetrics {
 
 	/** Android 10 以前の値を読む。キーボードは、下のバーより広く隠れることで見分ける。 */
 	@SuppressWarnings("deprecation")
-	private void readLegacyInsets(WindowInsets insets) {
+	private void readLegacyInsets(View view, WindowInsets insets) {
 		int left = insets.getStableInsetLeft();
 		int top = insets.getStableInsetTop();
 		int right = insets.getStableInsetRight();
 		int bottom = insets.getStableInsetBottom();
 		int hidden = insets.getSystemWindowInsetBottom();
+		int flags = view.getRootView().getSystemUiVisibility();
 
 		values[7] = hidden > bottom ? hidden : 0;
+
+		// この値は隠したバーの幅も含むので、アプリが隠した上のバーを除く。
+		if ((flags & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0) {
+			top = 0;
+		}
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			DisplayCutout cutout = insets.getDisplayCutout();
