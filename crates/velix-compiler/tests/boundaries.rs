@@ -46,18 +46,28 @@ fn rejects_external_symlink_after_success() {
 	);
 }
 
-/// 最初の差分要求と再接続だけが SDK を含み、保存時の差分には変更したアプリだけが入る。
+/// SDK への参照が変わらなければ、初回と再接続だけが SDK を含む。
 #[test]
-fn sdk_is_sent_only_with_full_updates() {
+fn unchanged_sdk_is_sent_only_with_full_updates() {
 	let tmp = tempfile::tempdir().unwrap();
 	let entry = "app.ts";
 	let path = tmp.path().join(entry);
-	fs::write(&path, "export const count = 1;").unwrap();
+	fs::write(
+		&path,
+		r#"import { state } from "velix"; export const count = state(1);"#,
+	)
+	.unwrap();
 	let mut compiler = Compiler::new(tmp.path(), entry);
 	let all = compiler.apply_changes(&[]).unwrap();
 	assert_eq!(all, Compiler::new(tmp.path(), entry).build_all().unwrap());
-	assert_eq!(all.modules.len(), velix_compiler::SDK_SOURCES.len() + 1);
-	fs::write(&path, "export const count = 2;").unwrap();
+	assert!(all.modules.iter().any(|m| m.id == "velix"));
+	assert!(all.modules.iter().any(|m| m.id == "velix/state"));
+	assert!(!all.modules.iter().any(|m| m.id == "velix/router"));
+	fs::write(
+		&path,
+		r#"import { state } from "velix"; export const count = state(2);"#,
+	)
+	.unwrap();
 	let changes = compiler.apply_changes(&[path]).unwrap();
 	assert_eq!(changes.modules.len(), 1);
 	assert_eq!(changes.modules[0].id, entry);
@@ -67,6 +77,33 @@ fn sdk_is_sent_only_with_full_updates() {
 		Compiler::new(tmp.path(), entry).build_all().unwrap()
 	);
 	assert!(compiler.apply_changes(&[]).unwrap().is_empty());
+}
+
+/// import を後から加えたり外したりした時、SDK 内の間接的な依存も一緒に送る。
+#[test]
+fn optional_sdk_follows_added_and_removed_imports() {
+	let tmp = tempfile::tempdir().unwrap();
+	let entry = "app.ts";
+	let path = tmp.path().join(entry);
+	let direct = "export const value = 1;";
+	fs::write(&path, direct).unwrap();
+	let mut compiler = Compiler::new(tmp.path(), entry);
+	let plain = compiler.build_all().unwrap();
+	assert_eq!(plain.modules.len(), 1);
+	let indirect = r#"import { state } from "velix/state"; export const value = state(1);"#;
+	fs::write(&path, indirect).unwrap();
+	let added = compiler.apply_changes(std::slice::from_ref(&path)).unwrap();
+	let ids: Vec<_> = added.modules.iter().map(|m| &*m.id).collect();
+	assert!(ids.contains(&"velix/state"));
+	assert!(ids.contains(&"velix/reactive"));
+	assert!(!ids.contains(&"velix/animation"));
+	assert_eq!(compiler.snapshot().unwrap(), added);
+	fs::write(&path, direct).unwrap();
+	let removed = compiler.apply_changes(&[path]).unwrap();
+	assert!(removed.removed.iter().any(|id| id == "velix/state"));
+	assert!(removed.removed.iter().any(|id| id == "velix/reactive"));
+	assert_eq!(removed.removed.len() + 1, ids.len());
+	assert_eq!(compiler.snapshot().unwrap(), plain);
 }
 
 /// パッケージ定義と公開ファイルは、対象のプロジェクトとパッケージ内に限定する。

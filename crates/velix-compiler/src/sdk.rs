@@ -54,28 +54,29 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 	),
 ];
 
-/// バイナリに含まれる SDK はプロセスの実行中に変わらないので、診断も含めて一度だけ変換する。
-pub(crate) fn modules() -> Result<&'static [Module], Diagnostics> {
-	static MODULES: OnceLock<Result<Vec<Module>, Diagnostics>> = OnceLock::new();
-	MODULES
-		.get_or_init(compile)
-		.as_deref()
-		.map_err(Clone::clone)
+/// アプリに必要な部分だけを変換し、依存先と一緒に再利用する。
+pub(crate) struct Embedded {
+	pub module: Module,
+	pub imports: Vec<script::Import>,
 }
 
-/// SDK の変換に失敗した場合はアプリ側のエラーと同じ形式で返す。
-fn compile() -> Result<Vec<Module>, Diagnostics> {
-	SDK_SOURCES
-		.iter()
-		.copied()
-		.map(|(id, file, source)| {
-			// SDK は自分自身を id で import するだけなので root は要らない。
-			let compiled = script::compile(Path::new(""), file, source).map_err(Diagnostics)?;
-			Ok(Module {
+/// 組み込みの ID なら、最初に参照された時点で診断も含めて一度だけ変換する。
+pub(crate) fn lookup(name: &str) -> Option<Result<&'static Embedded, &'static Diagnostics>> {
+	static CACHE: [OnceLock<Result<Embedded, Diagnostics>>; SDK_SOURCES.len()] =
+		[const { OnceLock::new() }; SDK_SOURCES.len()];
+	let index = SDK_SOURCES.iter().position(|(id, _, _)| *id == name)?;
+	let (id, file, source) = SDK_SOURCES[index];
+	let result = CACHE[index].get_or_init(|| {
+		// SDK 内の import は組み込み ID だけなのでプロジェクトのルートは不要。
+		let compiled = script::compile(Path::new(""), file, source).map_err(Diagnostics)?;
+		Ok(Embedded {
+			module: Module {
 				id: id.to_string(),
 				code: compiled.code,
 				map: compiled.map,
-			})
+			},
+			imports: compiled.imports,
 		})
-		.collect()
+	});
+	Some(result.as_ref())
 }

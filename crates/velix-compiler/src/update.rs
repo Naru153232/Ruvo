@@ -9,18 +9,25 @@ use crate::UpdateSet;
 /// Engine が持つべき全内容。評価順に並ぶ。
 #[derive(Default)]
 pub(crate) struct State {
-	/// 共有する SDK をコピーするのは初回と再接続のときだけ。
-	pub sdk: &'static [Module],
+	/// SDK のうち import が到達したものだけを参照する。
+	pub sdk: Vec<&'static Module>,
 	pub modules: Vec<Module>,
 	pub styles: Vec<Style>,
 	pub assets: Vec<Asset>,
 }
 
+impl State {
+	/// SDK を先に渡す。保存時は参照を比較し、送信するモジュールだけをコピーする。
+	pub fn all_modules(&self) -> impl Iterator<Item = &Module> {
+		self.sdk.iter().copied().chain(&self.modules)
+	}
+}
+
 /// `before` を持つ Engine を `state` にする更新。
 pub(crate) fn between(entry: &str, before: &State, state: &State) -> UpdateSet {
 	let old_modules: HashMap<&str, &Module> =
-		before.modules.iter().map(|m| (m.id.as_str(), m)).collect();
-	let alive: HashSet<&str> = (state.modules.iter().map(|m| m.id.as_str()))
+		before.all_modules().map(|m| (m.id.as_str(), m)).collect();
+	let alive: HashSet<&str> = (state.all_modules().map(|m| m.id.as_str()))
 		.chain(state.styles.iter().map(|s| s.id.as_str()))
 		.chain(state.assets.iter().map(|a| a.id.as_str()))
 		.collect();
@@ -30,17 +37,18 @@ pub(crate) fn between(entry: &str, before: &State, state: &State) -> UpdateSet {
 	UpdateSet {
 		entry: entry.to_string(),
 		// ソースマップだけの変化(コメントの編集など)では再読み込みしない。
-		modules: (state.modules.iter())
+		modules: state
+			.all_modules()
 			.filter(|m| {
 				old_modules
 					.get(m.id.as_str())
-					.is_none_or(|old| old.code != m.code)
+					.is_none_or(|old| !std::ptr::eq(*old, *m) && old.code != m.code)
 			})
 			.cloned()
 			.collect(),
 		styles: changed_styles(&before.styles, &state.styles),
 		assets: changed_assets(&before.assets, &state.assets),
-		removed: (before.modules.iter().map(|m| &m.id))
+		removed: (before.all_modules().map(|m| &m.id))
 			.chain(before.styles.iter().map(|s| &s.id))
 			.chain(before.assets.iter().map(|a| &a.id))
 			.filter(|id| !alive.contains(id.as_str()) && gone.insert(id.as_str()))

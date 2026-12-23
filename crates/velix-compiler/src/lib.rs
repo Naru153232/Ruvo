@@ -107,7 +107,7 @@ impl Compiler {
 	pub fn snapshot(&self) -> Option<UpdateSet> {
 		self.sent.as_ref().map(|state| UpdateSet {
 			entry: self.entry.clone(),
-			modules: state.sdk.iter().chain(&state.modules).cloned().collect(),
+			modules: state.all_modules().cloned().collect(),
 			styles: state.styles.clone(),
 			assets: state.assets.clone(),
 			removed: Vec::new(),
@@ -117,14 +117,8 @@ impl Compiler {
 	/// entry から import をたどり、キャッシュにないものを変換する。
 	fn collect(&mut self) -> Result<State, Diagnostics> {
 		let mut walk = Walk {
-			state: State {
-				sdk: sdk::modules()?,
-				..State::default()
-			},
-			seen: SDK_SOURCES
-				.iter()
-				.map(|(id, _, _)| id.to_string())
-				.collect(),
+			state: State::default(),
+			seen: HashSet::new(),
 			errors: Vec::new(),
 		};
 		let entry = self.entry.clone();
@@ -155,6 +149,18 @@ impl Compiler {
 	/// id のモジュールと、その import 先を順に集める。
 	fn visit(&mut self, id: &str, walk: &mut Walk) {
 		if !walk.seen.insert(id.to_string()) {
+			return;
+		}
+		if let Some(embedded) = sdk::lookup(id) {
+			match embedded {
+				Ok(source) => {
+					for import in &source.imports {
+						self.visit(&import.id, walk);
+					}
+					walk.state.sdk.push(&source.module);
+				}
+				Err(errors) => walk.errors.extend_from_slice(&errors.0),
+			}
 			return;
 		}
 		if let Err(reason) = resolve::local_file(&self.root, id) {
