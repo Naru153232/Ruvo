@@ -19,6 +19,7 @@ impl Node<'_> {
 	/// 同じ親を持つ要素の番号を、並び順に返す。
 	fn family(self) -> Vec<usize> {
 		let parent = self.0.0[self.1].0;
+
 		(0..self.0.0.len())
 			.filter(|index| self.0.0[*index].0 == parent)
 			.collect()
@@ -60,6 +61,7 @@ impl Element for Node<'_> {
 	fn previous(self) -> Option<Self> {
 		let family = self.family();
 		let at = family.iter().position(|index| *index == self.1)?;
+
 		Some(Node(self.0, family[at.checked_sub(1)?]))
 	}
 
@@ -67,6 +69,7 @@ impl Element for Node<'_> {
 	fn siblings(self) -> (usize, usize) {
 		let family = self.family();
 		let at = family.iter().position(|index| *index == self.1).unwrap();
+
 		(at, family.len() - at - 1)
 	}
 }
@@ -78,18 +81,24 @@ fn style_of(css: &str, tree: &Tree, viewport: &Viewport, inline: &str) -> Style 
 		id: "a.css".into(),
 		css: css.into(),
 	}]);
+
 	assert_eq!(warnings, Vec::<String>::new());
 	let mut path = vec![tree.0.len() - 1];
+
 	while let Some(parent) = tree.0[path[path.len() - 1]].0 {
 		path.push(parent);
 	}
+
 	let none = parse_inline("").0;
 	let inline = parse_inline(inline).0;
 	let mut style = Style::default();
+
 	while let Some(index) = path.pop() {
 		let inline: &Rc<_> = if path.is_empty() { &inline } else { &none };
+
 		style = set.compute(Node(tree, index), inline, &style, Some(16.0), viewport);
 	}
+
 	style
 }
 
@@ -115,12 +124,15 @@ const BLUE: [u8; 4] = [0, 0, 255, 255];
 #[test]
 fn the_cascade_orders_declarations() {
 	let tree = one("text.a.b");
+
 	assert_eq!(rgb(&compute(".a.b{color:red} .a{color:blue}", &tree)), RED);
 	assert_eq!(rgb(&compute(".a{color:red} .b{color:blue}", &tree)), BLUE);
 	let css = ".a{color:red !important} .a.b{color:blue}";
+
 	assert_eq!(rgb(&compute(css, &tree)), RED);
 	let viewport = Viewport::new(1.0, 1.0, 1.0);
 	let inline = |css| rgb(&style_of(css, &tree, &viewport, "color: blue"));
+
 	assert_eq!(inline(".a.b{color:red}"), BLUE);
 	assert_eq!(inline(".a{color:red !important}"), RED);
 }
@@ -130,13 +142,16 @@ fn the_cascade_orders_declarations() {
 fn where_matches_without_specificity() {
 	let tree = one("text.a.b");
 	let colors = |css| rgb(&compute(css, &tree));
+
 	assert_eq!(colors("text{color:blue} :where(.a.b){color:red}"), BLUE);
 	assert_eq!(colors("text{color:blue} :is(.a.b){color:red}"), RED);
 	assert_eq!(colors(".a{color:blue} .b:where(.a){color:red}"), RED);
 	assert_eq!(colors(".a{color:blue} .b:where(.missing){color:red}"), BLUE);
 	let sheet = parse_sheet(":where(#id, :nth-child(2n), .a + .b) { color: red }");
+
 	assert!(sheet.warnings.is_empty());
 	let selector = &sheet.rules[0].selectors[0];
+
 	assert_eq!(selector.specificity, (0, 0, 0));
 	assert!(selector.depends_on_siblings());
 }
@@ -151,6 +166,7 @@ fn selectors_match_by_structure() {
 		(Some(1), "text.item"),
 		(Some(1), "text.item"),
 	]);
+
 	for (selector, matches) in [
 		(".app .item", true),
 		(".app > .item", false),
@@ -168,6 +184,7 @@ fn selectors_match_by_structure() {
 		("*", true),
 	] {
 		let color = rgb(&compute(&format!("{selector}{{color:red}}"), &tree));
+
 		assert_eq!(color == RED, matches, "{selector}");
 	}
 }
@@ -177,9 +194,11 @@ fn selectors_match_by_structure() {
 fn custom_properties_inherit() {
 	let css = ":root{--c:red; --size: calc(2 * 4px)} .a{color:var(--c);padding:var(--size)}";
 	let style = compute(css, &one("view.a"));
+
 	assert_eq!(rgb(&style), RED);
 	assert_eq!(style.layout.padding, [Length::px(8.0); 4]);
 	let style = compute(&format!("{css} .a{{--c:blue}}"), &one("view.a"));
+
 	assert_eq!(rgb(&style), BLUE);
 }
 
@@ -188,6 +207,7 @@ fn custom_properties_inherit() {
 fn only_text_properties_inherit() {
 	let css = "view{color:red;font-size:20px;line-height:1.5;padding:3px} .a{font-size:2em}";
 	let style = compute(css, &one("text.a"));
+
 	assert_eq!(rgb(&style), RED);
 	assert_eq!(style.text.font.size, 40.0);
 	assert_eq!(style.text.font.line_height, Some(60.0));
@@ -198,6 +218,7 @@ fn only_text_properties_inherit() {
 #[test]
 fn view_is_a_column_until_display_flex_is_written() {
 	let layout = compute("", &one("view")).layout;
+
 	assert_eq!(
 		(layout.display, layout.direction),
 		(Display::Flex, Direction::Column)
@@ -207,6 +228,7 @@ fn view_is_a_column_until_display_flex_is_written() {
 		Direction::Row
 	);
 	let css = ".r{flex-direction:column; display:flex}";
+
 	assert_eq!(
 		compute(css, &one("view.r")).layout.direction,
 		Direction::Column
@@ -219,12 +241,14 @@ fn media_queries_follow_the_viewport() {
 	let css = ".a{color:blue} @media (max-width: 500px){.a{color:red}}
 		@media (prefers-color-scheme: dark) and (min-width: 600px){.a{color:white}}";
 	let color = |viewport: Viewport| rgb(&style_of(css, &one("view.a"), &viewport, ""));
+
 	assert_eq!(color(Viewport::new(400.0, 600.0, 1.0)), RED);
 	assert_eq!(color(Viewport::new(800.0, 600.0, 1.0)), BLUE);
 	let dark = Viewport {
 		color_scheme: ColorScheme::Dark,
 		..Viewport::new(800.0, 600.0, 1.0)
 	};
+
 	assert_eq!(color(dark), Color::WHITE.to_rgba8());
 }
 
@@ -232,9 +256,11 @@ fn media_queries_follow_the_viewport() {
 #[test]
 fn nested_rules_combine_with_the_outer_selector() {
 	let css = ".a{color:blue; &.b{color:red} .c{color:red}}";
+
 	assert_eq!(rgb(&compute(css, &one("view.a.b"))), RED);
 	assert_eq!(rgb(&compute(css, &one("view.a"))), BLUE);
 	let css = ".a{color:blue; @media (min-width:1px){color:red}}";
+
 	assert_eq!(rgb(&compute(css, &one("view.a"))), RED);
 }
 
@@ -246,6 +272,7 @@ fn unsupported_css_is_reported_with_its_line() {
 		.b::before { color: red }\n@font-face { src: none }\n.c { color: blue }",
 	);
 	let lines: Vec<u32> = sheet.warnings.iter().map(|warning| warning.line).collect();
+
 	assert_eq!(lines, [3, 4, 7, 8], "{:?}", sheet.warnings);
 	assert_eq!(sheet.rules.len(), 2);
 	assert_eq!(sheet.rules[0].declarations.len(), 2);
@@ -260,6 +287,7 @@ fn keyframes_are_sorted() {
 		.iter()
 		.map(|frame| frame.0)
 		.collect();
+
 	assert_eq!(positions, [0.0, 0.5, 1.0]);
 }
 
@@ -269,6 +297,7 @@ fn counter_styles_match_the_sample() {
 	use velix_engine::css::style::{Align, Justify, TransformOp};
 	const CSS: &str = include_str!("../../../examples/counter/src/App.css");
 	let root = compute(CSS, &Tree(vec![(None, "view.container")]));
+
 	assert_eq!(root.paint.background.to_rgba8(), [245, 245, 247, 255]);
 	assert_eq!(root.layout.direction, Direction::Column);
 	assert_eq!(root.layout.width, Some(Length::percent(1.0)));
@@ -278,9 +307,11 @@ fn counter_styles_match_the_sample() {
 	assert_eq!(root.layout.row_gap, Length::px(20.0));
 
 	let count = compute(CSS, &one("text.counter"));
+
 	assert_eq!(count.text.font.size, 64.0);
 	assert_eq!(rgb(&count), [37, 99, 235, 255]);
 	let button = compute(CSS, &one("button.button"));
+
 	assert_eq!(button.layout.width, Some(Length::px(64.0)));
 	assert_eq!(button.layout.height, Some(Length::px(56.0)));
 	assert_eq!(button.paint.background.to_rgba8(), rgb(&count));
@@ -288,8 +319,10 @@ fn counter_styles_match_the_sample() {
 	assert!(button.paint.transform.is_empty());
 	assert_eq!(button.motion.transitions[0].timing.duration, 150.0);
 	let pressed = compute(CSS, &one("button.button._pressed"));
+
 	assert_eq!(pressed.paint.transform, [TransformOp::Scale(0.95, 0.95)]);
 	let reset = compute(CSS, &one("button.reset-button._pressed"));
+
 	assert_eq!(reset.paint.opacity, 0.7);
 	assert_eq!(reset.motion.transitions[0].timing.duration, 150.0);
 	assert_eq!(

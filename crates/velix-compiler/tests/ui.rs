@@ -7,6 +7,7 @@ use velix_compiler::{Compiler, UiCounts};
 #[test]
 fn distinguishes_nested_hosts_from_shadowed_components() {
 	let root = tempfile::tempdir().unwrap();
+
 	fs::write(
 		root.path().join("App.tsx"),
 		r#"
@@ -22,8 +23,10 @@ fn distinguishes_nested_hosts_from_shadowed_components() {
 	)
 	.unwrap();
 	let mut compiler = Compiler::new(root.path(), "App.tsx");
+
 	assert!(compiler.ui_summary().is_none());
 	let update = compiler.build_all().unwrap();
+
 	assert_eq!(
 		compiler.ui_summary().unwrap()["App.tsx"],
 		UiCounts {
@@ -44,6 +47,7 @@ fn distinguishes_nested_hosts_from_shadowed_components() {
 #[test]
 fn rejects_nonliteral_attributes_and_expressions() {
 	let root = tempfile::tempdir().unwrap();
+
 	fs::write(
 		root.path().join("tree.jsx"),
 		r#"
@@ -60,8 +64,10 @@ fn rejects_nonliteral_attributes_and_expressions() {
 	)
 	.unwrap();
 	let mut compiler = Compiler::new(root.path(), "tree.jsx");
+
 	compiler.build_all().unwrap();
 	let counts = &compiler.ui_summary().unwrap()["tree.jsx"];
+
 	assert_eq!(counts.static_elements, 1);
 	assert_eq!(counts.static_leaves, 1);
 	assert_eq!(counts.dynamic_elements, 8);
@@ -73,12 +79,15 @@ fn reports_only_last_valid_graph() {
 	let root = tempfile::tempdir().unwrap();
 	let entry = root.path().join("app.ts");
 	let page = root.path().join("page.tsx");
+
 	fs::write(&entry, "export const open = () => import('./page');").unwrap();
 	fs::write(&page, "export const node = <text>固定</text>;").unwrap();
 	fs::write(root.path().join("unused.tsx"), "const x = <view />;").unwrap();
 	let mut compiler = Compiler::new(root.path(), "app.ts");
+
 	compiler.build_all().unwrap();
 	let first = compiler.ui_summary().unwrap().clone();
+
 	assert_eq!(first.len(), 1);
 	assert_eq!(first["page.tsx"].static_elements, 1);
 	fs::write(&page, "export const node = <text>").unwrap();
@@ -87,6 +96,7 @@ fn reports_only_last_valid_graph() {
 	fs::write(&page, "export const node = <text>{value}</text>;").unwrap();
 	compiler.apply_changes(&[page]).unwrap();
 	let counts = &compiler.ui_summary().unwrap()["page.tsx"];
+
 	assert_eq!((counts.static_elements, counts.dynamic_elements), (0, 1));
 	fs::write(&entry, "export const id = 0;").unwrap();
 	compiler.apply_changes(&[entry]).unwrap();

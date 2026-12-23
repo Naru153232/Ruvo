@@ -18,9 +18,11 @@ impl CameraFrame {
 		if width > Self::MAX_SIDE || height > Self::MAX_SIDE {
 			return Err(DeviceError::TooLarge);
 		}
+
 		if width == 0 || height == 0 || pixels.len() != width * height * 4 {
 			return Err(DeviceError::Corrupt);
 		}
+
 		Ok(Self {
 			width: width as u16,
 			height: height as u16,
@@ -57,13 +59,16 @@ mod tests {
 				Some(DeviceError::Corrupt)
 			);
 		}
+
 		for (w, h) in [(usize::MAX, usize::MAX), (1, 641), (641, 1)] {
 			assert_eq!(
 				CameraFrame::new(w, h, vec![]).err(),
 				Some(DeviceError::TooLarge)
 			);
 		}
+
 		let frame = CameraFrame::new(640, 1, vec![7; 2560]).unwrap();
+
 		assert_eq!(
 			(frame.width(), frame.height(), frame.pixels().len()),
 			(640, 1, 2560)

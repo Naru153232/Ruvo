@@ -100,6 +100,7 @@ impl Workspace {
 	/// 準備済みのホストでアプリを起動するコマンド。
 	fn dev(&self) -> Command {
 		let mut command = self.velix(&["dev", "headless", "--frozen", "--root"]);
+
 		command.arg(self.root().join("app"));
 
 		command

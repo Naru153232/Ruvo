@@ -395,6 +395,7 @@ impl TextView {
 		});
 		// SAFETY: UIView の initWithFrame: の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };
+
 		this.setMultipleTouchEnabled(true);
 		this
 	}

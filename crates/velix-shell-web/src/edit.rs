@@ -35,25 +35,32 @@ pub fn plan_edit(current: &EditState, next: &EditState) -> Vec<EditStep> {
 	if current == next {
 		return Vec::new();
 	}
+
 	let old: Vec<u16> = current.text.encode_utf16().collect();
 	let new: Vec<u16> = next.text.encode_utf16().collect();
 	let next_composing = next
 		.composing
 		.clone()
 		.filter(|range| range.end <= new.len());
+
 	if let Some(composing) = next_composing
 		&& let Some(steps) = plan_composing(current, next, &old, &new, composing)
 	{
 		return steps;
 	}
+
 	let mut steps = Vec::new();
+
 	if current.composing.is_some() {
 		steps.push(EditStep::FinishComposing);
 	}
+
 	if let Some((range, inserted)) = difference(&old, &new) {
 		steps.push(EditStep::Replace(range, inserted));
 	}
+
 	let Range { start, end } = next.selection;
+
 	steps.push(EditStep::Select(if next.is_backward {
 		end..start
 	} else {
@@ -75,21 +82,27 @@ fn plan_composing(
 	let is_same_outside = replaced.start <= replaced.end
 		&& old[..replaced.start] == new[..composing.start]
 		&& old[replaced.end..] == *suffix;
+
 	if !is_same_outside {
 		return None;
 	}
+
 	let mut steps = Vec::new();
 	let target = current.composing.as_ref().unwrap_or(&current.selection);
+
 	if *target != replaced {
 		if current.composing.is_some() {
 			steps.push(EditStep::FinishComposing);
 		}
+
 		steps.push(EditStep::Select(replaced));
 	}
+
 	let length = composing.len();
 	let within = |position: usize| position.saturating_sub(composing.start).min(length);
 	let selection = within(next.selection.start)..within(next.selection.end);
 	let text = String::from_utf16_lossy(&new[composing]);
+
 	steps.push(EditStep::Compose(text, selection));
 	Some(steps)
 }
@@ -98,20 +111,26 @@ fn plan_composing(
 fn difference(old: &[u16], new: &[u16]) -> Option<(Range<usize>, String)> {
 	let shorter = old.len().min(new.len());
 	let mut prefix = (0..shorter).take_while(|&i| old[i] == new[i]).count();
+
 	if prefix > 0 && is_high_surrogate(old[prefix - 1]) {
 		prefix -= 1;
 	}
+
 	let (old_len, new_len) = (old.len(), new.len());
 	let mut suffix = (0..shorter - prefix)
 		.take_while(|&i| old[old_len - 1 - i] == new[new_len - 1 - i])
 		.count();
+
 	if suffix > 0 && is_low_surrogate(old[old_len - suffix]) {
 		suffix -= 1;
 	}
+
 	if prefix == old_len && prefix == new_len {
 		return None;
 	}
+
 	let inserted = String::from_utf16_lossy(&new[prefix..new_len - suffix]);
+
 	Some((prefix..old_len - suffix, inserted))
 }
 

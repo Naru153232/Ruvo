@@ -71,6 +71,7 @@ impl Input {
 	/// 次に処理が必要な時刻を返す。
 	pub fn next_wake(&self) -> Option<Time> {
 		let presses = self.presses.values().filter_map(|press| press.long_press);
+
 		presses.chain(self.caret.next_blink()).reduce(f64::min)
 	}
 
@@ -125,6 +126,7 @@ fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
 /// フォーカスを受け取れる要素かを返す。
 fn is_focusable(tree: &Tree, id: NodeId) -> bool {
 	let node = &tree.nodes[&id];
+
 	has_role(node, is_operable) && !node.is_disabled()
 }
 
@@ -139,6 +141,7 @@ fn input_available(tree: &Tree, id: NodeId) -> bool {
 		&& tree.get(id).is_some_and(|node| !node.style.text.hidden)
 		&& tree.path(id).all(|ancestor| {
 			let node = &tree.nodes[&ancestor];
+
 			!node.is_disabled() && node.style.layout.display != Display::None
 		})
 }
@@ -156,6 +159,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			})
 		};
 		let handled = self.handle(event(true));
+
 		self.handle(event(false));
 		handled
 	}
@@ -170,10 +174,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
 	pub(crate) fn pointer(&mut self, event: PointerEvent) -> bool {
 		let point = position(&event);
+
 		if event.kind == PointerKind::Mouse {
 			self.input.mouse = (event.phase != PointerPhase::Leave).then_some(point);
 			self.update_hover();
 		}
+
 		match event.phase {
 			PointerPhase::Down => self.pointer_down(event, point),
 			PointerPhase::Move => self.pointer_move(event, point),
@@ -186,10 +192,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 押し始めを処理する。
 	fn pointer_down(&mut self, event: PointerEvent, point: Point) -> bool {
 		let now = self.platform.now();
+
 		// ホストが終了を通知する前に番号を再利用しても、前の要素に押下状態を残さない。
 		if let Some(previous) = self.input.presses.get(&event.id) {
 			self.pointer_cancel(previous.last);
 		}
+
 		self.update_layout(now);
 		self.input.fling = None;
 		let Some(target) = hit(&self.tree, point) else {
@@ -208,16 +216,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			velocity: Point::default(),
 			selecting: None,
 		};
+
 		self.input.presses.insert(event.id, press);
 		self.set_active(event.id, (primary && enabled).then_some(target));
+
 		// 指ではスクロールかもしれないので、離すまでフォーカスを動かさない。
 		if event.kind != PointerKind::Touch && primary && enabled {
 			self.focus(focus_target(&self.tree, target), false);
 			self.press_text(event.id, target, point, now);
 		}
+
 		if enabled {
 			self.emit(target, "pointerdown", pointer_payload(&event));
 		}
+
 		true
 	}
 
@@ -227,9 +239,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		{
 			return;
 		}
+
 		let double =
 			(self.input.last_click).is_some_and(|(id, at)| id == target && now - at < DOUBLE_CLICK);
+
 		self.place_caret(target, point, false);
+
 		if double {
 			self.select_word(target);
 		} else if let Some(press) = self.input.presses.get_mut(&pointer) {
@@ -242,6 +257,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let now = self.platform.now();
 		let Some(press) = self.input.presses.get_mut(&event.id) else {
 			let target = hit(&self.tree, point);
+
 			return match target {
 				Some(target) if !is_disabled(&self.tree, target) => {
 					self.emit(target, "pointermove", pointer_payload(&event));
@@ -256,20 +272,26 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			y: press.last.y - point.y,
 		};
 		let distance = (point.x - press.start.x).hypot(point.y - press.start.y);
+
 		if distance > TOUCH_SLOP {
 			press.long_press = None;
 		}
+
 		let starts = event.kind == PointerKind::Touch && !press.scrolls && distance > TOUCH_SLOP;
+
 		if starts && self.can_scroll(target, delta) {
 			self.start_scroll(&event);
 		}
+
 		let Some(press) = self.input.presses.get_mut(&event.id) else {
 			return true;
 		};
+
 		if press.scrolls {
 			let elapsed = (now - press.last_time).max(1.0) as f32;
 			// 直前までの速さと混ぜて、細かい揺れをならす。
 			let mix = |old: f32, delta: f32| old * 0.4 + delta / elapsed * 0.6;
+
 			press.velocity = Point {
 				x: mix(press.velocity.x, delta.x),
 				y: mix(press.velocity.y, delta.y),
@@ -278,13 +300,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.scroll(target, delta);
 			return true;
 		}
+
 		press.last = event;
+
 		if let Some(input) = selecting {
 			self.place_caret(input, point, true);
 		}
+
 		if self.tree.get(target).is_some() && !is_disabled(&self.tree, target) {
 			self.emit(target, "pointermove", pointer_payload(&event));
 		}
+
 		true
 	}
 
@@ -293,8 +319,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(press) = self.input.presses.get_mut(&event.id) else {
 			return;
 		};
+
 		(press.scrolls, press.clicks, press.long_press) = (true, false, None);
 		let target = press.target;
+
 		self.set_active(event.id, None);
 		self.emit(target, "pointercancel", pointer_payload(event));
 	}
@@ -304,10 +332,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(press) = self.input.presses.remove(&event.id) else {
 			return false;
 		};
+
 		self.set_active(event.id, None);
 		let now = self.platform.now();
+
 		if press.scrolls {
 			let recent = now - press.last_time < 60.0;
+
 			if recent && press.velocity.x.hypot(press.velocity.y) > FLING_STOP {
 				self.input.fling = Some(Fling {
 					target: press.target,
@@ -315,40 +346,54 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					time: now,
 				});
 			}
+
 			return true;
 		}
+
 		self.refresh_input_focus();
+
 		if !input_available(&self.tree, press.target) {
 			return true;
 		}
+
 		self.emit(press.target, "pointerup", pointer_payload(&event));
+
 		if !press.clicks {
 			return true;
 		}
+
 		self.refresh_input_focus();
+
 		if !input_available(&self.tree, press.target) {
 			return true;
 		}
+
 		// 押した要素と離した要素の、共通の祖先がクリックを受ける。
 		let released = hit(&self.tree, point);
 		let path: Vec<NodeId> = released.map_or(Vec::new(), |id| self.tree.path(id).collect());
 		let common = self.tree.path(press.target).find(|id| path.contains(id));
+
 		if let Some(target) = common {
 			if event.kind == PointerKind::Touch {
 				let focus = focus_target(&self.tree, target);
+
 				self.focus(focus, false);
 				self.refresh_input_focus();
+
 				if !input_available(&self.tree, target) {
 					return true;
 				}
+
 				// フォーカスの通知の中で、アプリが消していることがある。
 				if focus == Some(target) && self.tree.get(target).is_some_and(Node::is_text_field) {
 					self.place_caret(target, point, false);
 				}
 			}
+
 			self.input.last_click = Some((target, now));
 			self.emit(target, "click", point_payload(point));
 		}
+
 		true
 	}
 
@@ -357,16 +402,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(press) = self.input.presses.remove(&event.id) else {
 			return false;
 		};
+
 		self.set_active(event.id, None);
+
 		if !press.scrolls && self.tree.get(press.target).is_some() {
 			self.emit(press.target, "pointercancel", pointer_payload(&event));
 		}
+
 		true
 	}
 
 	/// 時刻になった長押しとキャレットの点滅を処理する。
 	pub(crate) fn input_wake(&mut self, now: Time) {
 		let mut targets = Vec::new();
+
 		for press in self.input.presses.values_mut() {
 			if press.long_press.is_some_and(|at| at <= now) {
 				press.long_press = None;
@@ -374,12 +423,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				targets.push((press.target, position(&press.last)));
 			}
 		}
+
 		for (target, point) in targets {
 			self.refresh_input_focus();
+
 			if input_available(&self.tree, target) {
 				self.emit(target, "longpress", point_payload(point));
 			}
 		}
+
 		if self.input.caret.blink(now) {
 			self.dirty = true;
 		}
@@ -394,7 +446,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.values()
 			.map(|press| press.last)
 			.collect();
+
 		last.sort_unstable_by_key(|event| event.id);
+
 		for event in last {
 			self.pointer_cancel(event);
 		}
@@ -407,6 +461,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Some(id) => active.insert(pointer, id),
 			None => active.remove(&pointer),
 		};
+
 		self.mark_changed_state(old, id);
 	}
 
@@ -414,9 +469,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn update_hover(&mut self) {
 		let id = self.input.mouse.and_then(|point| hit(&self.tree, point));
 		let old = std::mem::replace(&mut self.tree.interaction.hover, id);
+
 		self.mark_changed_state(old, id);
 		let cursor = id.and_then(|id| self.tree.nodes[&id].style.text.cursor);
 		let cursor = cursor.unwrap_or_default();
+
 		if cursor != self.input.cursor {
 			self.input.cursor = cursor;
 			self.platform.set_cursor(cursor);
@@ -428,6 +485,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if old == new {
 			return;
 		}
+
 		let path = |id: Option<NodeId>| -> Vec<NodeId> {
 			id.map_or(Vec::new(), |id| self.tree.path(id).collect())
 		};
@@ -439,6 +497,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				.copied()
 		};
 		let changed = [top(&a, &b), top(&b, &a)];
+
 		// 子が入れ替わらなくても、`old` と `new` 自身は変わりうる。
 		for id in changed.into_iter().chain([old, new]).flatten() {
 			self.tree.mark_restyle(id);
@@ -450,6 +509,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(id) = self.tree.interaction.focus else {
 			return;
 		};
+
 		if !input_available(&self.tree, id) {
 			self.focus(None, false);
 		}
@@ -460,20 +520,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if !self.tree.restyle.is_empty() || self.tree.needs_layout {
 			self.update_layout(self.platform.now());
 		}
+
 		self.release_hidden_focus();
 	}
 
 	/// 配置の後に、ホバーと、フォーカスした要素の位置を合わせる。
 	pub(crate) fn after_layout(&mut self) {
 		self.release_hidden_focus();
+
 		if std::mem::take(&mut self.input.reveal_focus)
 			&& let Some(id) = self.tree.interaction.focus
 		{
 			self.reveal(id);
 		}
+
 		if self.input.presses.is_empty() {
 			self.update_hover();
 		}
+
 		self.update_text_input();
 	}
 
@@ -482,6 +546,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let is_fixed = |id: &NodeId| self.tree.nodes[id].style.layout.position == Position::Fixed;
 		// 画面に固定した要素より外側は、スクロールしても見え方が変わらない。
 		let inside = self.tree.path(id).take_while(|id| !is_fixed(id)).count();
+
 		for ancestor in self
 			.tree
 			.path(id)
@@ -493,10 +558,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if self.tree.get(id).is_none() || self.tree.get(ancestor).is_none() {
 				return;
 			}
+
 			let range = scroll_range(&self.tree, ancestor, &self.viewport);
+
 			if range == Point::default() {
 				continue;
 			}
+
 			let (item, view) = (
 				screen_rect(&self.tree, id),
 				screen_rect(&self.tree, ancestor),
@@ -516,6 +584,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				x: shift(item.x, item.right(), view.x, view.right()),
 				y: shift(item.y, item.bottom(), view.y, view.bottom() - hidden),
 			};
+
 			self.scroll_node(ancestor, by);
 		}
 	}
@@ -531,6 +600,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			x: event.delta_x,
 			y: event.delta_y,
 		};
+
 		hit(&self.tree, point).is_some_and(|target| self.scroll(target, delta))
 	}
 
@@ -538,6 +608,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn can_scroll(&self, target: NodeId, delta: Point) -> bool {
 		self.tree.path(target).any(|id| {
 			let moved = self.scroll_target(id, delta);
+
 			moved != self.tree.nodes[&id].layout.scroll
 		})
 	}
@@ -551,6 +622,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			_ => now,
 		};
 		let (style, now) = (&node.style.layout, node.layout.scroll);
+
 		Point {
 			x: step(style.overflow_x, now.x, delta.x, range.x),
 			y: step(style.overflow_y, now.y, delta.y, range.y),
@@ -560,6 +632,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 内側の要素から順にスクロールし、余りを外側に渡す。動いたかを返す。
 	fn scroll(&mut self, target: NodeId, mut delta: Point) -> bool {
 		let mut moved = false;
+
 		for id in self.tree.path(target).collect::<Vec<_>>() {
 			// `scroll` の通知を受けたアプリが、この祖先を消すことがある。
 			let Some(node) = self.tree.get(id) else {
@@ -567,6 +640,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			};
 			let old = node.layout.scroll;
 			let new = self.scroll_target(id, delta);
+
 			if new != old {
 				moved = true;
 				delta.x -= new.x - old.x;
@@ -574,6 +648,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.set_scroll(id, new);
 			}
 		}
+
 		moved
 	}
 
@@ -585,6 +660,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			x: (old.x + by.x).clamp(0.0, range.x),
 			y: (old.y + by.y).clamp(0.0, range.y),
 		};
+
 		if new != old {
 			self.set_scroll(id, new);
 		}
@@ -612,10 +688,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			y: fling.velocity.y * distance,
 		};
 		let moved = self.tree.get(fling.target).is_some() && self.scroll(fling.target, delta);
+
 		fling.velocity.x *= decay;
 		fling.velocity.y *= decay;
 		fling.time = now;
 		let fast = fling.velocity.x.hypot(fling.velocity.y) > FLING_STOP;
+
 		// 時間が進んでいなければ、動かなくても続ける。
 		if fast && (moved || elapsed <= 0.0) {
 			self.input.fling = Some(fling);
@@ -632,11 +710,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		{
 			return;
 		}
+
 		let rect = screen_rect(&self.tree, id);
 		let center = Point {
 			x: rect.x + rect.width / 2.0,
 			y: rect.y + rect.height / 2.0,
 		};
+
 		self.emit(id, "click", point_payload(center));
 	}
 
@@ -655,15 +735,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		});
 		let kind = if event.down { "keydown" } else { "keyup" };
 		let id = target.unwrap_or(0);
+
 		if self.emit(id, kind, payload) {
 			return true;
 		}
+
 		// キー処理中の画面切り替えで、隠れたボタンに既定のクリックを送らない。
 		self.refresh_input_focus();
 		let focus = self.tree.interaction.focus;
 		let is_button = focus.is_some_and(|id| {
 			has_role(&self.tree.nodes[&id], is_pressable) && !is_disabled(&self.tree, id)
 		});
+
 		match &*event.key {
 			"Tab" if event.down => self.move_focus(event.modifiers.shift),
 			"Escape" if event.down && focus.is_some() => {
@@ -674,9 +757,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				let id = focus.expect("確認済み");
 				// DOMと同じく、Enterは押したとき、空白は離したときにクリックする。
 				let clicks = (event.key == "Enter") == event.down && !event.repeat;
+
 				if clicks {
 					self.press_button(id);
 				}
+
 				true
 			}
 			_ => false,
@@ -687,19 +772,25 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn move_focus(&mut self, backward: bool) -> bool {
 		let mut order = Vec::new();
 		let mut stack: Vec<NodeId> = self.tree.root.into_iter().collect();
+
 		while let Some(id) = stack.pop() {
 			let node = &self.tree.nodes[&id];
+
 			if node.style.layout.display == Display::None || node.is_disabled() {
 				continue;
 			}
+
 			if is_focusable(&self.tree, id) && !node.style.text.hidden {
 				order.push(id);
 			}
+
 			stack.extend(node.children.iter().rev());
 		}
+
 		if backward {
 			order.reverse();
 		}
+
 		let focus = self.tree.interaction.focus;
 		let at = order.iter().position(|id| Some(*id) == focus);
 		let next = at.map_or(0, |at| at + 1);
@@ -707,6 +798,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(id) = order.get(next).or(order.first()).copied() else {
 			return false;
 		};
+
 		self.focus(Some(id), true);
 		self.select_all_text(id);
 		true

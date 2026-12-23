@@ -116,6 +116,7 @@ impl Platform {
 	/// 対応していればドライバーを返す。
 	pub fn driver(self, options: Option<&LaunchOptions>) -> Result<Box<dyn Driver>> {
 		let desktop = |package| Box::new(desktop::Desktop::new(self.name(), package));
+
 		match self {
 			Platform::Macos if cfg!(target_os = "macos") => Ok(desktop("velix-shell-macos")),
 			Platform::Macos => bail!("macos は macOS 上でのみ実行できます"),

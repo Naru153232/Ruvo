@@ -49,6 +49,7 @@ impl DevConfig {
 		if url.is_empty() || token.is_empty() {
 			return Err(ConfigError::Missing);
 		}
+
 		Ok(Self {
 			authority: local_authority(url)?.to_owned(),
 			token: token.to_owned(),
@@ -58,6 +59,7 @@ impl DevConfig {
 	/// CLIが渡す環境変数から作る。
 	pub fn from_env() -> Result<Self, ConfigError> {
 		let value = |name| std::env::var(name).unwrap_or_default();
+
 		Self::new(&value(DEV_URL_ENV), &value(TOKEN_ENV))
 	}
 }
@@ -67,9 +69,11 @@ fn local_authority(url: &str) -> Result<&str, ConfigError> {
 	let rest = url.strip_prefix("ws://").ok_or(ConfigError::InvalidUrl)?;
 	let authority = rest.strip_suffix('/').unwrap_or(rest);
 	let (host, port) = authority.rsplit_once(':').ok_or(ConfigError::InvalidUrl)?;
+
 	if !port.parse::<u16>().is_ok_and(|port| port != 0) {
 		return Err(ConfigError::InvalidUrl);
 	}
+
 	match host {
 		"127.0.0.1" | "localhost" | "[::1]" => Ok(authority),
 		_ => Err(ConfigError::NotLocal),
@@ -114,6 +118,7 @@ mod tests {
 	fn reports_missing() {
 		assert_eq!(read(""), Err(ConfigError::Missing));
 		let missing = DevConfig::new("ws://127.0.0.1:1", "").err();
+
 		assert_eq!(missing, Some(ConfigError::Missing));
 	}
 }

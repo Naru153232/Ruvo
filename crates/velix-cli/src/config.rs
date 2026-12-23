@@ -96,11 +96,13 @@ impl Config {
 			Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Self::default()),
 			other => other.with_context(|| format!("{} を確認できません", path.display()))?,
 		};
+
 		ensure!(
 			metadata.is_file(),
 			"{CONFIG_FILE} は通常のファイルにしてください"
 		);
 		let mut source = String::new();
+
 		File::open(&path)?
 			.take(MAX_CONFIG_BYTES as u64 + 1)
 			.read_to_string(&mut source)
@@ -112,6 +114,7 @@ impl Config {
 	fn parse(source: &str) -> Result<Self> {
 		let config: Self = serde_json::from_value(parse_config(source)?)?;
 		let name = &config.name;
+
 		ensure!(
 			!name.is_empty()
 				&& name.trim() == name.as_str()
@@ -122,6 +125,7 @@ impl Config {
 			"name は前後の空白と制御文字を除き、1 〜 60 文字で指定してください"
 		);
 		let version = &config.version;
+
 		ensure!(
 			version.split('.').count() == 3
 				&& version.split('.').all(|part| !part.is_empty()
@@ -130,12 +134,14 @@ impl Config {
 					&& part.bytes().all(|c| c.is_ascii_digit())),
 			"version は 1.0.0 のように 3 個の整数で指定してください"
 		);
+
 		if let Some(id) = &config.app_id {
 			ensure!(
 				valid_id(id),
 				"appId は com.example.myapp のように英字で始まる英数字を . で区切り、開発用の ID を避けてください"
 			);
 		}
+
 		if config.permissions.location.is_some() {
 			ensure!(
 				config
@@ -145,12 +151,14 @@ impl Config {
 				"permissions.location を使うときはアプリ専用の appId を指定してください"
 			);
 		}
+
 		if let Some(list) = &config.platforms {
 			ensure!(
 				!list.is_empty() && list.iter().enumerate().all(|(i, p)| !list[..i].contains(p)),
 				"platforms に対象を重複なく 1 件以上指定してください"
 			);
 		}
+
 		Ok(config)
 	}
 
@@ -197,15 +205,20 @@ impl Config {
 				.and_then(|items| items.first())
 				.copied()
 				.unwrap_or(host);
+
 			requested.push(target);
 		}
+
 		let mut targets = Vec::new();
+
 		for platform in requested {
 			self.check_platform(platform)?;
+
 			if !targets.contains(&platform) {
 				targets.push(platform);
 			}
 		}
+
 		Ok(targets)
 	}
 }
@@ -232,6 +245,7 @@ mod tests {
 	#[test]
 	fn partial_config_and_targets() {
 		let dir = tempfile::tempdir().unwrap();
+
 		assert!(Config::load(dir.path()).unwrap().development.preserve_state);
 		fs::write(
 			dir.path().join(CONFIG_FILE),
@@ -242,6 +256,7 @@ mod tests {
 		)
 		.unwrap();
 		let config = Config::load(dir.path()).unwrap();
+
 		assert_eq!(config.name, "試作");
 		assert!(config.development.hot_reload && !config.development.open_browser);
 		assert!(!config.build.minify && config.build.tree_shaking);
@@ -266,6 +281,7 @@ mod tests {
 			permissions: { location: 'approximate' }}",
 		)
 		.unwrap();
+
 		assert!(!Config::default().features(wants).location);
 		assert!(!selected.features(Default::default()).location);
 		assert!(selected.features(wants).location);

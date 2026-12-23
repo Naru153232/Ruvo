@@ -48,6 +48,7 @@ pub fn decode(data: &[u8]) -> Option<Picture> {
 		)
 	}?;
 	let target = CGRect::new(CGPoint::ZERO, CGSize::new(width.into(), height.into()));
+
 	CGContext::set_interpolation_quality(Some(&context), CGInterpolationQuality::High);
 	CGContext::draw_image(Some(&context), target, Some(&image));
 	drop(context);

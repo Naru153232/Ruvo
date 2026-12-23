@@ -10,11 +10,14 @@ pub fn run(name: &str, command: &mut Command) -> Result<(), PackageError> {
 		name: name.to_owned(),
 		output: format!("実行できません: {error}"),
 	})?;
+
 	if output.status.success() {
 		return Ok(());
 	}
+
 	// javac は標準エラー出力に、aapt2 と keytool は標準出力に理由を書くことがある。
 	let text = [output.stdout, output.stderr].concat();
+
 	Err(PackageError::Tool {
 		name: name.to_owned(),
 		output: String::from_utf8_lossy(&text).trim().to_owned(),

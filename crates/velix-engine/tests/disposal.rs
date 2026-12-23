@@ -8,6 +8,7 @@ use common::{App, module};
 fn only_committed_timers_run() {
 	let mut app = App::new();
 	let entry = "src/App.tsx";
+
 	app.update(
 		vec![module(entry, "setInterval(() => console.log('前'), 30);")],
 		"",
@@ -40,6 +41,7 @@ fn only_committed_timers_run() {
 fn keeps_unchanged_dependencies_and_releases_old_frames() {
 	let mut app = App::new();
 	let entry = "src/App.tsx";
+
 	app.update(
 		vec![
 			module(
@@ -62,6 +64,7 @@ fn keeps_unchanged_dependencies_and_releases_old_frames() {
 	);
 	app.advance(50.0);
 	let mut logs = app.record.borrow().logs.clone();
+
 	logs.sort();
 	assert_eq!(logs, ["共有", "後"]);
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
@@ -77,6 +80,7 @@ fn module_subscriptions_and_state_follow_the_committed_source() {
 	let dir = tempfile::tempdir().unwrap();
 	let root = dir.path();
 	let entry = "src/App.tsx";
+
 	fs::create_dir(root.join("src")).unwrap();
 	let source = r#"
 		import { Text, state, onAppEvent, effect } from "velix";
@@ -87,6 +91,7 @@ fn module_subscriptions_and_state_follow_the_committed_source() {
 		effect(() => console.log("A=" + count.value));
 		export default function App() { return <Text>{count.value}</Text> }
 	"#;
+
 	fs::write(root.join(entry), source).unwrap();
 	fs::write(
 		root.join("src/shared.ts"),
@@ -95,6 +100,7 @@ fn module_subscriptions_and_state_follow_the_committed_source() {
 	.unwrap();
 	let mut compiler = Compiler::new(root, entry);
 	let mut app = App::new();
+
 	app.engine
 		.apply_update(compiler.build_all().unwrap().into_update(1));
 	let mut change = |app: &mut App, rev, code: &str| {
@@ -103,6 +109,7 @@ fn module_subscriptions_and_state_follow_the_committed_source() {
 			.apply_changes(&[entry.into()])
 			.unwrap()
 			.into_update(rev);
+
 		app.engine.apply_update(delta);
 	};
 	let pause = |app: &mut App| {
@@ -111,6 +118,7 @@ fn module_subscriptions_and_state_follow_the_committed_source() {
 		app.engine.handle(Event::Lifecycle(Lifecycle::Active));
 		app.record.borrow().logs.clone()
 	};
+
 	assert_eq!(pause(&mut app), ["共有", "A=2"]);
 	change(&mut app, 2, &source.replace("A=", "B="));
 	assert_eq!(pause(&mut app), ["共有", "B=3"]);

@@ -13,25 +13,32 @@ pub fn original_position(map: &str, line: u32, column: Option<u32>) -> Option<(u
 	let target = i64::from(column.unwrap_or(1)) - 1;
 	let (mut source_line, mut source_column) = (0, 0);
 	let mut found = None;
+
 	for (index, group) in map.mappings.split(';').enumerate() {
 		let mut generated = 0;
+
 		for segment in group.split(',').filter(|segment| !segment.is_empty()) {
 			let fields = decode(segment)?;
+
 			generated += fields.first()?;
+
 			if let [_, _, line_delta, column_delta, ..] = fields[..] {
 				source_line += line_delta;
 				source_column += column_delta;
 			} else {
 				continue;
 			}
+
 			if index as u32 + 1 == line && (found.is_none() || generated <= target) {
 				found = Some((source_line as u32 + 1, source_column as u32 + 1));
 			}
 		}
+
 		if index as u32 + 1 >= line {
 			break;
 		}
 	}
+
 	found
 }
 
@@ -40,15 +47,20 @@ fn decode(segment: &str) -> Option<Vec<i64>> {
 	const DIGITS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 	let mut values = Vec::new();
 	let (mut value, mut shift) = (0i64, 0);
+
 	for byte in segment.bytes() {
 		let digit = DIGITS.iter().position(|d| *d == byte)? as i64;
+
 		if shift > 55 {
 			return None;
 		}
+
 		value |= (digit & 31) << shift;
 		shift += 5;
+
 		if digit & 32 == 0 {
 			let magnitude = value >> 1;
+
 			values.push(if value & 1 == 1 {
 				-magnitude
 			} else {
@@ -57,6 +69,7 @@ fn decode(segment: &str) -> Option<Vec<i64>> {
 			(value, shift) = (0, 0);
 		}
 	}
+
 	Some(values)
 }
 
@@ -69,6 +82,7 @@ mod tests {
 	fn positions_are_mapped_back() {
 		// 1行目: 0列→1行1列。2行目: 0列→3行1列、4列→3行9列。
 		let map = r#"{"version":3,"mappings":"AAAA;AAEA,IAAQ"}"#;
+
 		assert_eq!(original_position(map, 1, Some(1)), Some((1, 1)));
 		assert_eq!(original_position(map, 2, Some(3)), Some((3, 1)));
 		assert_eq!(original_position(map, 2, Some(6)), Some((3, 9)));

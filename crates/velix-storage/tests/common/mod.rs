@@ -22,6 +22,7 @@ pub fn result(storage: &mut FileStorage, expected: u64) -> StorageResult {
 			assert_eq!(id, expected);
 			return reply;
 		}
+
 		assert!(start.elapsed() < limit);
 		std::thread::sleep(Duration::from_millis(1));
 	}
@@ -31,6 +32,7 @@ pub fn result(storage: &mut FileStorage, expected: u64) -> StorageResult {
 pub fn run(storage: &mut FileStorage, op: StorageOp) -> StorageResult {
 	storage.submit(1, op)?;
 	let reply = result(storage, 1);
+
 	assert!(!storage.pending());
 	reply
 }

@@ -110,6 +110,7 @@ impl PickerDelegate {
 	fn new(controller: &RootController) -> Retained<Self> {
 		let this =
 			Self::alloc(controller.mtm()).set_ivars(Weak::from_retained(&controller.retain()));
+
 		// SAFETY: NSObject の init の形と一致する。
 		unsafe { msg_send![super(this), init] }
 	}
@@ -159,6 +160,7 @@ fn shrink(image: &UIImage) -> Reply {
 		.ok_or(DeviceError::Corrupt)?;
 
 	let mut pixels = vec![0; usize::from(width) * usize::from(height) * 4];
+
 	picture::draw(&small, &mut pixels, width, height).map_err(|_| DeviceError::Io)?;
 	CameraFrame::new(width.into(), height.into(), pixels)
 }
@@ -189,6 +191,7 @@ impl RootController {
 		let Some(video) = (unsafe { AVMediaTypeVideo }) else {
 			return self.close_camera(Err(DeviceError::Unavailable));
 		};
+
 		// SAFETY: 許可を照会できる映像の種類を渡している。
 		match unsafe { AVCaptureDevice::authorizationStatusForMediaType(video) } {
 			AVAuthorizationStatus::Authorized => self.show_picker(token, source),
@@ -208,11 +211,13 @@ impl RootController {
 				let Some(mtm) = MainThreadMarker::new() else {
 					return;
 				};
+
 				if let Some(controller) = controller.get(mtm).load() {
 					controller.camera_answered(token, granted.as_bool());
 				}
 			});
 		});
+
 		// SAFETY: 定数の参照は変更されない。block が別スレッドへ渡すのは、メインスレッドでしか
 		// 中身に触れられない MainThreadBound だけである。
 		unsafe {
@@ -227,6 +232,7 @@ impl RootController {
 		if !self.is_capturing(token) {
 			return;
 		}
+
 		if granted {
 			self.show_picker(token, Source::Camera);
 		} else {
@@ -290,6 +296,7 @@ impl RootController {
 		let Some(capture) = self.ivars().capture.take() else {
 			return;
 		};
+
 		if let Some(screen) = capture.screen {
 			// 吹き出しでは下の画面が消えず、viewDidAppear が届かないため、ここで入力先を返す。
 			let controller = Weak::from_retained(&self.retain());

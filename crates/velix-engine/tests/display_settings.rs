@@ -14,6 +14,7 @@ fn app(css: &str) -> App {
 		v.onEvent((id, type, e) => {
 			if (type === 'viewport') console.log(e.fontScale + ' ' + e.highContrast);
 		});";
+
 	app.update(vec![module("src/App.tsx", code)], css);
 	assert_eq!(app.errors(), Vec::<String>::new());
 	app
@@ -22,6 +23,7 @@ fn app(css: &str) -> App {
 /// 画面の設定を変えて描く。
 fn change(app: &mut App, change: impl FnOnce(&mut Viewport)) {
 	let mut viewport = Viewport::new(400.0, 300.0, 1.0);
+
 	change(&mut viewport);
 	app.engine.handle(Event::Viewport(viewport));
 	app.engine.frame();
@@ -34,6 +36,7 @@ fn styles(app: &mut App) -> Vec<TextStyle> {
 		Command::Text(run) => Some(run.style.clone()),
 		_ => None,
 	});
+
 	styles.collect()
 }
 
@@ -43,11 +46,13 @@ fn text_follows_the_font_scale() {
 	let mut app = app("text,input{font-size:20px;line-height:30px;letter-spacing:2px}");
 	let sizes = |app: &mut App| -> Vec<_> {
 		let styles = styles(app);
+
 		styles
 			.iter()
 			.map(|s| (s.size, s.line_height, s.letter_spacing))
 			.collect()
 	};
+
 	assert_eq!(sizes(&mut app), [(20.0, Some(30.0), 2.0); 2]);
 	change(&mut app, |viewport| viewport.font_scale = 1.5);
 	assert_eq!(sizes(&mut app), [(30.0, Some(45.0), 3.0); 2]);
@@ -59,6 +64,7 @@ fn text_follows_the_font_scale() {
 #[test]
 fn font_scale_is_applied_once() {
 	let mut app = app("view{font-size:20px} text{font-size:0.5em;margin-left:2em}");
+
 	change(&mut app, |viewport| viewport.font_scale = 2.0);
 	assert_eq!(styles(&mut app)[0].size, 20.0);
 	assert_eq!(app.engine.semantics()[0].bounds.x, 20.0);
@@ -68,6 +74,7 @@ fn font_scale_is_applied_once() {
 #[test]
 fn broken_font_scales_are_ignored() {
 	let mut app = app("text,input{font-size:20px}");
+
 	for scale in [0.0, -1.0, f32::NAN, f32::INFINITY] {
 		change(&mut app, |viewport| viewport.font_scale = scale);
 		assert_eq!(styles(&mut app)[0].size, 20.0, "{scale}");
@@ -82,6 +89,7 @@ fn contrast_setting_selects_css() {
 		@media (prefers-contrast: no-preference){text{font-size:18px}}
 		@media (prefers-contrast: less){text{font-size:50px}}");
 	let shown = |app: &mut App| (styles(app)[0].color.to_rgba8()[0], styles(app)[0].size);
+
 	assert_eq!(shown(&mut app), (0x77, 18.0));
 	change(&mut app, |viewport| viewport.high_contrast = true);
 	assert_eq!(shown(&mut app), (0, 16.0));
