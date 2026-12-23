@@ -9,20 +9,29 @@ use velix_platform::{
 };
 
 use super::ffi::{self, Shape};
-use crate::text::{FontKey, FontMetrics, Measure};
+use crate::text::{FontFile, FontKey, FontMetrics, Measure, css_string};
 
 /// ブラウザ側に登録したフォントの番号。計測と描画で共有する。
 #[derive(Clone, Default)]
-pub struct FontTable(Rc<RefCell<HashMap<FontKey, u32>>>);
+pub struct FontTable(Rc<RefCell<Fonts>>);
+
+#[derive(Default)]
+struct Fonts {
+	ids: HashMap<FontKey, u32>,
+	/// アプリが加えた書体の名前。CSS の `font-family` の形で、コンマで始まる。
+	fallback: String,
+}
 
 impl FontTable {
 	/// 番号を返す。初めてのフォントは登録する。
 	fn id(&self, font: &FontKey) -> u32 {
-		if let Some(id) = self.0.borrow().get(font) {
+		if let Some(id) = self.0.borrow().ids.get(font) {
 			return *id;
 		}
-		let id = ffi::font_register(&font.to_css());
-		self.0.borrow_mut().insert(font.clone(), id);
+		let mut fonts = self.0.borrow_mut();
+		// 指定した書体にない文字は、OS のフォントより先にアプリの書体で探す。
+		let id = ffi::font_register(&format!("{}{}", font.to_css(), fonts.fallback));
+		fonts.ids.insert(font.clone(), id);
 		id
 	}
 }
@@ -37,6 +46,23 @@ impl Measure for FontTable {
 	fn metrics(&self, font: &FontKey) -> FontMetrics {
 		let (ascent, descent) = ffi::font_metrics(self.id(font));
 		FontMetrics { ascent, descent }
+	}
+
+	/// すべての別名で登録する。
+	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
+		for family in &file.families {
+			if !ffi::font_add(family, &file.weight, file.italic, bytes) {
+				return Err("ブラウザがこのフォントを読めません".to_owned());
+			}
+		}
+		let mut fonts = self.0.borrow_mut();
+		// 別名はどれも同じ書体なので、候補には1つだけ加える。
+		let name = format!(", {}", css_string(&file.families[0]));
+		if !fonts.fallback.contains(&name) {
+			fonts.fallback.push_str(&name);
+			fonts.ids.clear();
+		}
+		Ok(())
 	}
 }
 

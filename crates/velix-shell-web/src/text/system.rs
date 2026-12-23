@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use velix_platform::{Paragraph, TextLayout, TextSystem};
 
+use super::font_file::FontFile;
 use super::lines::{Source, break_lines};
 use super::measure::{CachedMeasure, Measure};
 use super::query::BrowserLayout;
@@ -35,9 +36,18 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 		})
 	}
 
-	/// まだ対応していない。ブラウザはフォントに含まれる書体の名前を教えないため。
-	fn register_font(&mut self, _bytes: Vec<u8>) -> Result<Vec<String>, String> {
-		Err("Web ではフォントの追加にまだ対応していません".to_owned())
+	/// 書体を加え、`font-family` に書ける名前を返す。
+	///
+	/// 空のバイト列は、ブラウザが後からフォントの準備を終えた合図として扱う。このとき計測結果を
+	/// 捨てるだけで、文字の再配置は呼び出した Engine が行う。
+	fn register_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
+		if bytes.is_empty() {
+			self.measure.clear();
+			return Ok(Vec::new());
+		}
+		let file = FontFile::parse(&bytes)?;
+		self.measure.add_font(&file, &bytes)?;
+		Ok(file.families)
 	}
 
 	/// 計測結果を捨てる。

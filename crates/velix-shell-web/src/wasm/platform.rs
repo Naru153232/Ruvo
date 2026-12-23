@@ -97,6 +97,12 @@ impl Platform for BrowserPlatform {
 		ffi::load_image(id, source);
 	}
 
+	/// 形式はブラウザが見分ける。読めないときも、結果は後から届く。
+	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
+		ffi::load_image_data(id, data);
+		true
+	}
+
 	/// 画像を手放す。
 	fn release_image(&mut self, id: ImageId) {
 		ffi::release_image(id);

@@ -27,10 +27,20 @@ mod raw {
 		pub fn text_input_start(text: *const u8, len: usize, numbers: *const f32, count: usize);
 		pub fn text_input_stop();
 		pub fn load_image(id: f64, source: *const u8, len: usize);
+		pub fn load_image_data(id: f64, data: *const u8, len: usize);
 		pub fn release_image(id: f64);
 		pub fn js_eval(name: *const u8, name_len: usize, code: *const u8, code_len: usize) -> u32;
 		pub fn js_call(name: *const u8, name_len: usize, arg: *const u8, arg_len: usize) -> u32;
 		pub fn font_register(css: *const u8, len: usize) -> u32;
+		pub fn font_add(
+			family: *const u8,
+			family_len: usize,
+			weight: *const u8,
+			weight_len: usize,
+			is_italic: u32,
+			data: *const u8,
+			len: usize,
+		) -> u32;
 		pub fn font_width(font: u32, letter_spacing: f32, text: *const u8, len: usize) -> f32;
 		pub fn font_ascent(font: u32) -> f32;
 		pub fn font_descent(font: u32) -> f32;
@@ -180,6 +190,13 @@ pub fn load_image(id: u64, source: &str) {
 	unsafe { raw::load_image(id as f64, pointer, len) }
 }
 
+/// 画像ファイルの中身から読み込みを始める。
+pub fn load_image_data(id: u64, data: &[u8]) {
+	let (pointer, len) = slice!(data);
+	// SAFETY: 上記のとおり。
+	unsafe { raw::load_image_data(id as f64, pointer, len) }
+}
+
 /// 画像を手放す。
 pub fn release_image(id: u64) {
 	// SAFETY: 数値だけを渡す。
@@ -209,6 +226,25 @@ pub fn font_register(css: &str) -> u32 {
 	let (pointer, len) = slice!(css);
 	// SAFETY: 上記のとおり。
 	unsafe { raw::font_register(pointer, len) }
+}
+
+/// フォントファイルを、1つの書体の名前で使えるようにする。ブラウザが読めなければ false を返す。
+pub fn font_add(family: &str, weight: &str, is_italic: bool, data: &[u8]) -> bool {
+	let ((family, family_len), (weight, weight_len)) = (slice!(family), slice!(weight));
+	let (data, len) = slice!(data);
+	// SAFETY: 上記のとおり。
+	let result = unsafe {
+		raw::font_add(
+			family,
+			family_len,
+			weight,
+			weight_len,
+			is_italic.into(),
+			data,
+			len,
+		)
+	};
+	result != 0
 }
 
 /// 文字列の幅を測る。

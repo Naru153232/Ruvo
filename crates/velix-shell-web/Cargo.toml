@@ -13,5 +13,6 @@ crate-type = ["cdylib", "rlib"]
 velix-engine.workspace = true
 velix-platform.workspace = true
 velix-protocol.workspace = true
+ttf-parser = "0.25"
 unicode-linebreak = "0.1"
 unicode-segmentation = "1"

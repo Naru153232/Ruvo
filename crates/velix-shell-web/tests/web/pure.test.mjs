@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { imageType } from "../../web/images.js";
 import { findLocation } from "../../web/script-host.js";
 import { parseSettings } from "../../web/settings.js";
 import { compositionRange } from "../../web/text-input.js";
@@ -48,6 +49,14 @@ test("ブラウザごとのスタックから、アプリの最初の位置を�
 	assert.deepEqual(findLocation(chrome.split("\n").slice(1).join("\n")), expected);
 	assert.equal(findLocation("Error\n    at http://127.0.0.1:1/main.js:1:1"), null);
 	assert.equal(findLocation("    at wasm://wasm/0a1b:wasm-function[3]:0x12"), null);
+});
+
+test("SVG だけ種類を伝える", () => {
+	const type = (/** @type {string} */ text) => imageType(new TextEncoder().encode(text));
+	assert.equal(type('<svg xmlns="http://www.w3.org/2000/svg"/>'), "image/svg+xml");
+	assert.equal(type('\ufeff<?xml version="1.0"?>\n<svg/>'), "image/svg+xml");
+	assert.equal(type("<html></html>"), "");
+	assert.equal(imageType(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), "");
 });
 
 test("変換中の範囲を求める", () => {
