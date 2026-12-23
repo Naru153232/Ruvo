@@ -45,6 +45,7 @@ impl Driver for Android {
 		env.push(("VELIX_ANDROID_SDK".into(), self.sdk.fingerprint().into()));
 		Ok(Build {
 			optimize: None,
+			features: Default::default(),
 			platform: "android",
 			package: SHELL_PACKAGE,
 			target: self.abi.rust_target().into(),
@@ -67,10 +68,20 @@ impl Driver for Android {
 	}
 
 	/// Rust と Java はホストの変更時だけビルドし、APK の署名とアプリの同梱は毎回行う。
-	fn collect_packaged(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
-		Ok(self
-			.sdk
-			.prepare_app_host(&source.join("crates").join(SHELL_PACKAGE), release_dir)?)
+	fn collect_packaged(
+		&self,
+		source: &Path,
+		release_dir: &Path,
+		features: velix_compiler::NativeFeatures,
+	) -> Result<PathBuf> {
+		Ok(self.sdk.prepare_app_host(
+			&source.join("crates").join(SHELL_PACKAGE),
+			release_dir,
+			velix_android_package::AppFeatures {
+				storage: features.storage,
+				haptics: features.haptics,
+			},
+		)?)
 	}
 
 	/// 標準の Java 起動処理とアプリを同梱し、開発鍵でローカル確認用 APK に署名する。

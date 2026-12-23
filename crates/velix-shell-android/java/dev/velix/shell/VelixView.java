@@ -381,7 +381,7 @@ final class VelixView extends SurfaceView
 	/** OS がこのアプリだけに割り当てた保存先を返す。 */
 	@Override
 	public String storageDirectory() {
-		return getContext().getFilesDir().getAbsolutePath();
+		return DeviceFeatures.STORAGE ? getContext().getFilesDir().getAbsolutePath() : null;
 	}
 
 	/** クリップボードの文字列を返す。 */
@@ -400,6 +400,7 @@ final class VelixView extends SurfaceView
 	@SuppressWarnings("deprecation")
 	public int deviceSupport() {
 		int flags = clipboard() != null ? 1 : 0;
+		if (!DeviceFeatures.HAPTICS) return flags;
 		Vibrator vibrator;
 		if (Build.VERSION.SDK_INT >= 31) {
 			VibratorManager manager = getContext().getSystemService(VibratorManager.class);
@@ -427,6 +428,7 @@ final class VelixView extends SurfaceView
 	/** システムとビューの触覚設定に従う。強制するフラグや直接の振動制御は使わない。 */
 	@Override
 	public boolean impact(int style) {
+		if (!DeviceFeatures.HAPTICS) return false;
 		int kind;
 		switch (style) {
 			case 0: kind = HapticFeedbackConstants.CLOCK_TICK; break;

@@ -170,7 +170,7 @@ final class JniTest implements HostCallbacks {
 		check("起動時の触覚を防止", -1, lastImpact);
 		check("ボタンを押す", true, Native.activate(id, 4));
 		check("アプリからコピー", "日本語🌸", clipboard);
-		check("強い触覚", 2, lastImpact);
+		check("強い触覚", Boolean.getBoolean("velix.haptics") ? 2 : -1, lastImpact);
 		for (int action = 0; action < 2; action++) {
 			int[] header = {action, 0, 0, 0, 0, 0};
 			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});

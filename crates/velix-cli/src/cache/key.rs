@@ -17,7 +17,10 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 	match name {
 		"velix-cli" | "velix-compiler" => false,
 		"velix-android-package" => build.platform == "android",
-		"velix-storage" => matches!(build.platform, "macos" | "ios" | "android"),
+		"velix-storage" => {
+			(build.optimize.is_none() || build.features.storage)
+				&& matches!(build.platform, "macos" | "ios" | "android")
+		}
 		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),
 		"velix-js-quickjs" => matches!(build.platform, "headless" | "android"),
 		"velix-text-parley" | "velix-render-cpu" => build.platform != "web",
@@ -98,7 +101,7 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	feed(build.package.as_bytes());
 	feed(PROFILE.as_bytes());
 	if let Some(optimize) = build.optimize {
-		feed(b"packaged");
+		feed(build.cargo_features().as_bytes());
 		feed(optimize.name().as_bytes());
 	}
 	// 同じ Rust バージョンでも追加のコンパイルフラグで異なる実行ファイルになる。

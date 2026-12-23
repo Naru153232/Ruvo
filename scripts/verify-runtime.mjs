@@ -1,5 +1,5 @@
 /**
- * ネイティブのカウンターに開発用モジュールや接続設定が残っていないか確かめる。
+ * ネイティブ同梱版に開発用モジュールや接続設定が残っていないか確かめる。
  * Apple の .app またはテスト用に展開した Android の APK を受け取る。
  */
 import { readFileSync, readdirSync } from "node:fs";
@@ -7,10 +7,30 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 
 const dir = process.argv[2];
+const features = process.argv[3];
+if (features) assert(["base", "storage", "haptics", "storage,haptics"].includes(features), features);
 assert(dir, "検査するアプリの場所を指定してください");
 const forbidden = ["moduleScopes", "developmentModules", "collectStale", "__velix/dev.json", "VELIX_TOKEN"];
 let app = false;
 let binary = false;
+
+/** テスト用アプリの要求に合わせ、OS の参照と設定ファイル処理の有無を確認する。 */
+function checkFeatures(name, bytes) {
+	if (!features) return;
+	const storage = features.includes("storage");
+	const haptics = features.includes("haptics");
+	if (name === "classes.dex") {
+		assert.equal(bytes.includes("performHapticFeedback"), haptics, "Android の触覚 API");
+		assert.equal(bytes.includes("Landroid/os/Vibrator;"), haptics, "Android の触覚対応の確認");
+		assert.equal(bytes.includes("getFilesDir"), storage, "Android の保存先の取得");
+	}
+	if (name === "velix-shell-ios") {
+		assert.equal(bytes.includes("CoreHaptics.framework"), haptics, "iOS の触覚 API");
+	}
+	if (["velix-shell-macos", "velix-shell-ios", "libvelix_shell_android.so"].includes(name)) {
+		assert.equal(bytes.includes("settings-v1.json"), storage, name + " の設定ファイル");
+	}
+}
 
 /** バイナリを文字列に変換せず、既知の開発時の識別子が混入した場合に失敗する。 */
 function inspect(directory) {
@@ -23,6 +43,7 @@ function inspect(directory) {
 		assert(item.isFile(), file);
 		assert(!["settings.js", "dev.json", "development.js", "scope.js"].includes(item.name), file);
 		const bytes = readFileSync(file);
+		checkFeatures(item.name, bytes);
 		for (const text of forbidden) assert(!bytes.includes(text), file + " に " + text + " が残っています");
 		if (item.name === "application.js") {
 			assert(bytes.includes("installPackage"), file);

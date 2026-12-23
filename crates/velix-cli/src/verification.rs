@@ -108,9 +108,8 @@ impl Project {
 	pub fn inspect(&self, source: &Path, json: bool) -> Result<()> {
 		let (config, files) = self.checked(source)?;
 		let build = config.build;
-		let bytes = files
-			.bundle_with_options(build.tree_shaking, build.minify)?
-			.len();
+		let bundle = files.package(build.tree_shaking, build.minify)?;
+		let bytes = bundle.code.len();
 		let report = |id: &str, size: usize| json!({ "id": id, "bytes": size });
 		let modules: Vec<_> = files
 			.modules
@@ -132,11 +131,16 @@ impl Project {
 				"{}",
 				json!({
 					"entry": files.entry, "bundleBytes": bytes,
+					"nativeFeatures": bundle.features,
 					"modules": modules, "styles": styles, "assets": assets,
 				})
 			);
 		} else {
 			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
+			println!(
+				"ネイティブ機能 • 保存 {} • 触覚 {}",
+				bundle.features.storage, bundle.features.haptics
+			);
 			println!("変換後、圧縮前の各ファイル");
 			for item in modules.iter().chain(&styles).chain(&assets) {
 				println!(

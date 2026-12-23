@@ -48,7 +48,7 @@ for platform in "$@"; do
 			if [ "$platform" = macos ]; then dir="$dir/Contents/Resources"; fi
 			test -s "$dir/application.js"
 			test -s "$dir/resources.json"
-			node scripts/verify-runtime.mjs "$output/Velix.app"
+			node scripts/verify-runtime.mjs "$output/Velix.app" base
 			;;
 		android)
 			tools=$(android_build_tools)
@@ -57,13 +57,13 @@ for platform in "$@"; do
 			"$tools/zipalign" -c -P 16 4 "$apk"
 			"$tools/aapt2" dump badging "$apk" >"$work/badging"
 			grep -q "^package: name='dev.velix.app.local'" "$work/badging"
-			if grep -Eq "android.permission.INTERNET|application-debuggable" "$work/badging"; then
+			if grep -Eq "android.permission.INTERNET|android.permission.VIBRATE|application-debuggable" "$work/badging"; then
 				echo "開発設定が APK に含まれています" >&2
 				exit 1
 			fi
 			unzip -tq "$apk" assets/application.js assets/resources.json classes.dex
 			unzip -q "$apk" 'assets/*' 'lib/*' classes.dex -d "$work/android"
-			node scripts/verify-runtime.mjs "$work/android"
+			node scripts/verify-runtime.mjs "$work/android" base
 			;;
 		*) echo "未対応の対象 $platform" >&2; exit 1 ;;
 	esac

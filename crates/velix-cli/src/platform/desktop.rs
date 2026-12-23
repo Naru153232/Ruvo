@@ -27,6 +27,7 @@ impl Driver for Desktop {
 	fn build(&self, toolchain: &Toolchain) -> Result<Build> {
 		Ok(Build {
 			optimize: None,
+			features: Default::default(),
 			platform: self.platform,
 			package: self.package,
 			target: toolchain.target.clone(),

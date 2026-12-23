@@ -92,7 +92,7 @@ fn member(object: &str, name: &str) -> String {
 }
 
 /// import / export の名前。
-fn name_of(name: &ModuleExportName) -> String {
+pub(crate) fn name_of(name: &ModuleExportName) -> String {
 	match name {
 		ModuleExportName::IdentifierName(name) => name.name.to_string(),
 		ModuleExportName::IdentifierReference(name) => name.name.to_string(),

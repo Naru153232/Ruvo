@@ -19,7 +19,9 @@ use jni::refs::Global;
 use jni::sys::{jboolean, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JavaVM, jni_mangle, jni_sig, jni_str};
 use velix_engine::EditCommand;
-use velix_platform::{DeviceError, DeviceSupport, Impact, Lifecycle, LogLevel};
+#[cfg(feature = "haptics")]
+use velix_platform::Impact;
+use velix_platform::{DeviceError, DeviceSupport, Lifecycle, LogLevel};
 
 use crate::host::Host;
 use crate::keys;
@@ -83,6 +85,7 @@ impl Services for JavaServices {
 	}
 
 	/// 起動時にアプリ専用ディレクトリを一度取得する。JS 側には共有しない。
+	#[cfg(feature = "storage")]
 	fn storage_directory(&self) -> Option<std::path::PathBuf> {
 		self.call(|env, callbacks| {
 			let value = env.call_method(
@@ -133,7 +136,7 @@ impl Services for JavaServices {
 			.unwrap_or_default();
 		DeviceSupport {
 			clipboard_write: bits & 1 != 0,
-			haptics: bits & 2 != 0,
+			haptics: cfg!(feature = "haptics") && bits & 2 != 0,
 		}
 	}
 
@@ -156,6 +159,7 @@ impl Services for JavaServices {
 	}
 
 	/// OS の定数への変換をビューに任せる。
+	#[cfg(feature = "haptics")]
 	fn impact(&self, style: Impact) -> std::result::Result<(), DeviceError> {
 		let number = match style {
 			Impact::Light => 0,

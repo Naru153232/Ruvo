@@ -62,7 +62,12 @@ pub trait Driver {
 	/// cargo の出力先 `release_dir` から、キャッシュする成果物を組み立てる。
 	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf>;
 	/// 配布用の本体を収集する。アプリ固有のファイルはキャッシュに保存しない。
-	fn collect_packaged(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
+	fn collect_packaged(
+		&self,
+		source: &Path,
+		release_dir: &Path,
+		_features: velix_compiler::NativeFeatures,
+	) -> Result<PathBuf> {
 		self.collect(source, release_dir)
 	}
 	/// 配布用本体のコピーにアプリを同梱し、必要な場合は署名する。

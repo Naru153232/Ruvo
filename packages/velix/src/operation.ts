@@ -1,5 +1,5 @@
 // 端末 API が共有するエラーと、実行前や完了待ちに中止できる Promise。
-import type { Engine } from "velix/runtime";
+import type { Engine, Runtime } from "velix/runtime";
 
 const messages = {
 	unavailable: "この環境では利用できません",
@@ -144,3 +144,9 @@ function cleanup(): void {
 	}
 }
 host()?.onDispose?.(cleanup);
+
+/** 同じ押下に対して一度だけ要求を受け付ける。中止した要求は枠を消費しない。 */
+export function takeGesture(gesture: Runtime["gesture"], method: "copy" | "impact"): void {
+	if (!gesture || gesture[method]) throw new DeviceError("denied");
+	gesture[method] = true;
+}

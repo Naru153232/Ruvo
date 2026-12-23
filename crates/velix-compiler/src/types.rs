@@ -4,6 +4,19 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use velix_protocol::{Asset, Module, Style, Update};
 
+/// 同梱する SDK が必要とするオプション。各ホストが対応する機能だけをビルドする。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct NativeFeatures {
+	pub storage: bool,
+	pub haptics: bool,
+}
+
+/// 配布用 JS と、そのコードから判定したネイティブ機能。
+pub struct AppBundle {
+	pub code: String,
+	pub features: NativeFeatures,
+}
+
 /// velix-protocol の `update` から `rev` を除いたもの。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct UpdateSet {

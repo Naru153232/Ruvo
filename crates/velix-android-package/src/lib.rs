@@ -18,7 +18,7 @@ mod tool;
 mod version;
 
 pub use abi::Abi;
-pub use apk::{ApkInputs, NativeLibrary, PackagedApp};
+pub use apk::{ApkInputs, AppFeatures, NativeLibrary, PackagedApp};
 pub use error::PackageError;
 pub use sdk::AndroidSdk;
 

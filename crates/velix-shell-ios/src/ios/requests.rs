@@ -7,9 +7,12 @@
 use std::ptr::NonNull;
 
 use block2::RcBlock;
+#[cfg(feature = "haptics")]
+use objc2::MainThreadOnly;
 use objc2::rc::Weak;
-use objc2::{DefinedClass, MainThreadOnly, Message};
+use objc2::{DefinedClass, Message};
 use objc2_foundation::NSTimer;
+#[cfg(feature = "haptics")]
 use objc2_ui_kit::{UIImpactFeedbackGenerator, UIImpactFeedbackStyle};
 use velix_platform::{Event, Lifecycle, Platform, Time};
 
@@ -42,6 +45,7 @@ impl RootController {
 		if requests.text_changed {
 			self.text_view().notify_changed();
 		}
+		#[cfg(feature = "haptics")]
 		if let Some(impact) = requests.impact {
 			self.play_impact(impact);
 		}
@@ -55,6 +59,7 @@ impl RootController {
 	}
 
 	/// 現在のビューに結び付けた短いフィードバックを使い、OS の設定に従う。
+	#[cfg(feature = "haptics")]
 	fn play_impact(&self, impact: velix_platform::Impact) {
 		use velix_platform::Impact;
 		let style = match impact {

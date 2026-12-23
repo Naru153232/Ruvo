@@ -39,6 +39,7 @@ pub struct Requests {
 
 /// macOS で Engine の依頼を受ける。
 pub struct MacPlatform {
+	#[cfg(feature = "storage")]
 	storage: Option<velix_storage::FileStorage>,
 	started: Instant,
 	requests: Rc<RefCell<Requests>>,
@@ -47,6 +48,7 @@ pub struct MacPlatform {
 }
 
 /// OS が管理するアプリ用保存先を選び、開発時のプロジェクトと同梱版を分ける。
+#[cfg(feature = "storage")]
 fn storage() -> Option<velix_storage::FileStorage> {
 	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
 		.join("Library/Application Support");
@@ -70,6 +72,7 @@ impl MacPlatform {
 	) -> Self {
 		Self {
 			started: Instant::now(),
+			#[cfg(feature = "storage")]
 			storage: storage(),
 			requests,
 			#[cfg(feature = "development")]
@@ -80,6 +83,7 @@ impl MacPlatform {
 
 impl Platform for MacPlatform {
 	/// このアプリ用のストレージを返す。実際のファイルは初回の操作時に作る。
+	#[cfg(feature = "storage")]
 	fn storage(&mut self) -> Option<&mut dyn velix_platform::StorageBackend> {
 		Some(self.storage.as_mut()?)
 	}

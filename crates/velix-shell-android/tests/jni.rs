@@ -25,8 +25,9 @@ commit([['create',1,'view'],['create',2,'input'],['insert',1,2,null],
 // 起動時は拒否される。同じ要求を支援技術によるボタン操作から行う。
 commit([['device',1,'copy','未操作'],['device',2,'impact','light']]);
 onEvent((id, type) => {
-	if (id === 4 && type === 'click' && hostInfo.clipboardWrite && hostInfo.haptics) {
-		commit([['device',3,'copy','日本語🌸'],['device',4,'impact','heavy']]);
+	if (id === 4 && type === 'click') {
+		if (hostInfo.clipboardWrite) commit([['device',3,'copy','日本語🌸']]);
+		if (hostInfo.haptics) commit([['device',4,'impact','heavy']]);
 	}
 });
 ";
@@ -62,7 +63,14 @@ fn library_folder() -> PathBuf {
 		"--message-format=json",
 	]);
 	if !cfg!(feature = "development") {
-		cargo.args(["--no-default-features", "--features", "packaged"]);
+		let mut features = vec!["packaged"];
+		if cfg!(feature = "storage") {
+			features.push("storage");
+		}
+		if cfg!(feature = "haptics") {
+			features.push("haptics");
+		}
+		cargo.args(["--no-default-features", "--features", &features.join(",")]);
 	}
 	if !cfg!(debug_assertions) {
 		cargo.arg("--release");
@@ -168,6 +176,7 @@ fn java_drives_the_host() {
 	let mut library = std::ffi::OsString::from("-Djava.library.path=");
 	library.push(library_folder());
 	java.args(["-Xcheck:jni", "-Dstderr.encoding=UTF-8"])
+		.arg(format!("-Dvelix.haptics={}", cfg!(feature = "haptics")))
 		.arg(library)
 		.arg("-cp")
 		.arg(classes.path())

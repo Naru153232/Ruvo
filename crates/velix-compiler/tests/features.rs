@@ -1,0 +1,94 @@
+//! 公開 SDK の import と実際に同梱される機能の対応を検査する。
+
+use std::fs;
+
+use velix_compiler::{Compiler, NativeFeatures, UpdateSet};
+
+/// 1 ファイルのアプリを公開 API で変換する。
+fn compile(source: &str) -> UpdateSet {
+	let root = tempfile::tempdir().unwrap();
+	fs::write(root.path().join("app.ts"), source).unwrap();
+	Compiler::new(root.path(), "app.ts").build_all().unwrap()
+}
+
+/// 参照された実装の有無を確認する。
+fn contains(update: &UpdateSet, name: &str) -> bool {
+	update.modules.iter().any(|module| module.id == name)
+}
+
+/// 名前付き import は別名や型を混ぜても使う実装しか取り込まない。
+#[test]
+fn device_imports_follow_implementation_modules() {
+	let update = compile(
+		r#"
+		import { Platform as OS, SystemTheme, type ImpactStyle } from "velix/device";
+		export const label = OS.name + SystemTheme.current;
+	"#,
+	);
+	assert!(contains(&update, "velix/environment"));
+	assert!(!contains(&update, "velix/device"));
+	assert!(!contains(&update, "velix/haptics"));
+	assert!(!contains(&update, "velix/clipboard"));
+	assert_eq!(
+		update.package(true, true).unwrap().features,
+		NativeFeatures::default()
+	);
+	let copy = compile(
+		r#"
+		import { Clipboard as Clip, DeviceError } from "velix/device";
+		export const copy = () => Clip.writeText("青").catch(e => e instanceof DeviceError);
+	"#,
+	);
+	assert!(contains(&copy, "velix/clipboard"));
+	assert!(contains(&copy, "velix/operation"));
+	assert!(!contains(&copy, "velix/haptics"));
+	assert!(!contains(&copy, "velix/environment"));
+	assert_eq!(
+		copy.package(true, true).unwrap().features,
+		NativeFeatures::default()
+	);
+}
+
+/// 名前空間と再公開では呼び出し先を過小評価しない。
+#[test]
+fn indirect_imports_keep_the_device_surface() {
+	for source in [
+		r#"import * as dev from "velix/device"; export const api = dev;"#,
+		r#"export { Haptics } from "velix/device";"#,
+	] {
+		let update = compile(source);
+		assert!(contains(&update, "velix/device"), "{source}");
+		assert!(contains(&update, "velix/clipboard"), "{source}");
+		let bundle = update.package(true, false).unwrap();
+		assert!(bundle.features.haptics, "{source}");
+		assert!(!bundle.features.storage);
+	}
+}
+
+/// 同梱対象の集合が変わる場合、機能判定も同じ集合を使う。
+#[test]
+fn features_follow_the_final_bundle() {
+	let mut update = compile(
+		r#"
+		import { Haptics as Tap, Platform } from "velix/device";
+		import { Storage } from "velix/storage";
+		export const api = [Tap, Platform, Storage];
+	"#,
+	);
+	let bundle = update.package(true, false).unwrap();
+	assert!(bundle.features.haptics && bundle.features.storage);
+	assert!(!contains(&update, "velix/clipboard"));
+	let entry = update
+		.modules
+		.iter_mut()
+		.find(|m| m.id == update.entry)
+		.unwrap();
+	entry.code = "console.log('単独');".into();
+	for minify in [true, false] {
+		let trimmed = update.package(true, minify).unwrap();
+		assert_eq!(trimmed.features, NativeFeatures::default());
+		let full = update.package(false, minify).unwrap();
+		assert_eq!(full.features, bundle.features);
+		assert!(full.code.len() > trimmed.code.len());
+	}
+}

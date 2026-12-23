@@ -23,6 +23,7 @@ pub trait Services {
 	fn log(&self, level: LogLevel, message: &str);
 
 	/// アプリの内部ディレクトリを返す。テストや利用できないホストでは None。
+	#[cfg(feature = "storage")]
 	fn storage_directory(&self) -> Option<std::path::PathBuf> {
 		None
 	}
@@ -39,6 +40,7 @@ pub trait Services {
 	fn write_clipboard(&self, text: &str) -> Result<(), velix_platform::DeviceError>;
 
 	/// 端末が提供する触覚を要求する。
+	#[cfg(feature = "haptics")]
 	fn impact(&self, _style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {
 		Err(velix_platform::DeviceError::Unavailable)
 	}

@@ -41,7 +41,7 @@ impl Request {
 			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;
-		let js = files.bundle_with_options(build.tree_shaking, build.minify)?;
+		let bundle = files.package(build.tree_shaking, build.minify)?;
 		let output = output::Output::new(&root, &relative)?;
 		let driver = platform.driver(None)?;
 		let artifact = match cache::prepare(
@@ -49,7 +49,7 @@ impl Request {
 			source,
 			toolchain,
 			driver.as_ref(),
-			Some(build.optimize),
+			Some((build.optimize, bundle.features)),
 		)? {
 			Setup::Cached(path) | Setup::Built(path) => path,
 		};
@@ -59,7 +59,7 @@ impl Request {
 		})?;
 		let staging = output.staging();
 		let app = CompiledApp {
-			js,
+			js: bundle.code,
 			resources,
 			name: &self.config.name,
 			version: &self.config.version,

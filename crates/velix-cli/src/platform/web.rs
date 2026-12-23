@@ -23,6 +23,7 @@ impl Driver for Web {
 	fn build(&self, _toolchain: &Toolchain) -> Result<Build> {
 		Ok(Build {
 			optimize: None,
+			features: Default::default(),
 			platform: "web",
 			package: PACKAGE,
 			target: TARGET.to_string(),
@@ -46,7 +47,12 @@ impl Driver for Web {
 	}
 
 	/// 配布用に明示したファイルだけを集め、接続設定や開発用の JS 評価処理を除く。
-	fn collect_packaged(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
+	fn collect_packaged(
+		&self,
+		source: &Path,
+		release_dir: &Path,
+		_features: velix_compiler::NativeFeatures,
+	) -> Result<PathBuf> {
 		let out = release_dir.join("velix-web");
 		if out.try_exists()? {
 			fs::remove_dir_all(&out)?;

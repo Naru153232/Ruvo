@@ -11,6 +11,13 @@ use std::process::Command;
 
 use crate::{Abi, AndroidSdk, MIN_SDK, PackageError, elf, keystore, tool};
 
+/// ネイティブライブラリの選択に合わせて Java 側の OS 呼び出しも切り替える。
+#[derive(Debug, Clone, Copy)]
+pub struct AppFeatures {
+	pub storage: bool,
+	pub haptics: bool,
+}
+
 /// APK に入れる共有ライブラリ。
 #[derive(Debug, Clone, Copy)]
 pub struct NativeLibrary<'a> {
@@ -45,13 +52,19 @@ impl AndroidSdk {
 	}
 
 	/// アプリのソースや表示名に依存しない起動コードとネイティブライブラリを準備する。
-	pub fn prepare_app_host(&self, shell: &Path, release: &Path) -> Result<PathBuf, PackageError> {
+	pub fn prepare_app_host(
+		&self,
+		shell: &Path,
+		release: &Path,
+		features: AppFeatures,
+	) -> Result<PathBuf, PackageError> {
 		let work = tempfile::tempdir_in(release).map_err(PackageError::io(release))?;
 		let contents = work.path().join("host");
 		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
 		self.compile_java(
 			&shell.join("java"),
 			&shell.join("packaged/AppSource.java"),
+			features,
 			work.path(),
 			&contents,
 		)?;
@@ -139,6 +152,10 @@ impl AndroidSdk {
 			self.compile_java(
 				&inputs.shell.join("java"),
 				&inputs.shell.join("development/AppSource.java"),
+				AppFeatures {
+					storage: true,
+					haptics: true,
+				},
 				work,
 				&contents,
 			)?;
@@ -196,9 +213,18 @@ impl AndroidSdk {
 		&self,
 		sources: &Path,
 		entry: &Path,
+		features: AppFeatures,
 		work: &Path,
 		contents: &Path,
 	) -> Result<(), PackageError> {
+		// コンパイル時定数を使い、無効な機能の呼び出しを javac で取り除く。
+		let flags = work.join("DeviceFeatures.java");
+		let definitions = format!(
+			"// このホストに組み込む機能。\npackage dev.velix.shell;\nfinal class DeviceFeatures {{\n\
+			 \tstatic final boolean STORAGE = {};\n\tstatic final boolean HAPTICS = {};\n}}\n",
+			features.storage, features.haptics
+		);
+		fs::write(&flags, definitions).map_err(PackageError::io(&flags))?;
 		let classes = work.join("classes.jar");
 		let folder = work.join("classes");
 		fs::create_dir_all(&folder).map_err(PackageError::io(&folder))?;
@@ -211,6 +237,7 @@ impl AndroidSdk {
 				.arg("-d")
 				.arg(&folder)
 				.arg(entry)
+				.arg(&flags)
 				.args(find_files(sources, "java")?),
 		)?;
 		tool::run(

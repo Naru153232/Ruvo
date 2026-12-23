@@ -11,6 +11,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
+#[cfg(feature = "haptics")]
 use objc2_core_haptics::{CHHapticDeviceCapability, CHHapticEngine};
 use objc2_foundation::NSString;
 use objc2_ui_kit::UIPasteboard;
@@ -26,6 +27,7 @@ use super::picture::Picture;
 pub struct Requests {
 	pub frame: bool,
 	/// 処理中に UIKit から再入しないよう、後で触覚を再生する。
+	#[cfg(feature = "haptics")]
 	pub impact: Option<velix_platform::Impact>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
@@ -41,6 +43,7 @@ pub struct Requests {
 
 /// iOS で Engine の依頼を受ける。
 pub struct IosPlatform {
+	#[cfg(feature = "storage")]
 	storage: Option<velix_storage::FileStorage>,
 	haptics: bool,
 	started: Instant,
@@ -50,6 +53,7 @@ pub struct IosPlatform {
 }
 
 /// OS が管理するアプリ用保存先を選び、開発時のプロジェクトと同梱版を分ける。
+#[cfg(feature = "storage")]
 fn storage() -> Option<velix_storage::FileStorage> {
 	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
 		.join("Library/Application Support");
@@ -71,13 +75,17 @@ impl IosPlatform {
 		requests: Rc<RefCell<Requests>>,
 		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
 	) -> Self {
+		#[cfg(feature = "haptics")]
 		// SAFETY: iOS 15 以降のメインスレッドで機器の情報を問い合わせる。
 		// 返されたオブジェクトはこの式の間保持し、真偽値だけを保存する。
 		let haptics = !cfg!(target_abi = "sim")
 			&& unsafe { CHHapticEngine::capabilitiesForHardware().supportsHaptics() };
+		#[cfg(not(feature = "haptics"))]
+		let haptics = false;
 		Self {
 			started: Instant::now(),
 			haptics,
+			#[cfg(feature = "storage")]
 			storage: storage(),
 			requests,
 			#[cfg(feature = "development")]
@@ -88,6 +96,7 @@ impl IosPlatform {
 
 impl Platform for IosPlatform {
 	/// このアプリ用のストレージを返す。実際のファイルは初回の操作時に作る。
+	#[cfg(feature = "storage")]
 	fn storage(&mut self) -> Option<&mut dyn velix_platform::StorageBackend> {
 		Some(self.storage.as_mut()?)
 	}
@@ -160,6 +169,7 @@ impl Platform for IosPlatform {
 	}
 
 	/// タッチの処理を終えてから、画面のビューを使って触覚を再生する。
+	#[cfg(feature = "haptics")]
 	fn impact(&mut self, style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {
 		if !self.haptics {
 			return Err(velix_platform::DeviceError::Unavailable);

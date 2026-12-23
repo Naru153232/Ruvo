@@ -36,6 +36,7 @@ fn toolchain() -> Toolchain {
 fn build() -> Build {
 	Build {
 		optimize: None,
+		features: Default::default(),
 		platform: "headless",
 		package: "velix-shell-headless",
 		target: "t".into(),
@@ -219,4 +220,52 @@ fn inventory_detects_damage_without_deleting() {
 	fs::write(&artifact, "NG").unwrap();
 	assert!(list(dir.path(), None, true, false).is_err());
 	assert_eq!(fs::read_to_string(artifact).unwrap(), "NG");
+}
+
+/// 実際に対象 OS で使える機能だけが Cargo の引数とキーを変える。
+#[test]
+fn packaged_features_match_the_platform_and_cache() {
+	let source = source();
+	let target = |platform, storage, haptics| {
+		let mut b = Build {
+			platform,
+			..build()
+		};
+		b.configure(
+			Optimization::Size,
+			velix_compiler::NativeFeatures { storage, haptics },
+		);
+		b
+	};
+	let key = |b: &Build| engine_key(source.path(), &toolchain(), b).unwrap();
+	let ios = target("ios", true, true);
+	assert_eq!(ios.cargo_features(), "packaged,storage,haptics");
+	let both = key(&ios);
+	let storage = key(&target("ios", true, false));
+	let haptics = key(&target("ios", false, true));
+	let neither = key(&target("ios", false, false));
+	let versions = [&both, &storage, &haptics, &neither];
+	assert_eq!(
+		versions
+			.into_iter()
+			.collect::<std::collections::HashSet<_>>()
+			.len(),
+		4
+	);
+	assert_eq!(
+		key(&target("macos", true, false)),
+		key(&target("macos", true, true))
+	);
+	assert_eq!(
+		key(&target("web", false, false)),
+		key(&target("web", true, true))
+	);
+	write(source.path(), "crates/velix-storage/src/lib.rs", "changed");
+	assert_ne!(key(&ios), both);
+	assert_eq!(key(&target("ios", false, true)), haptics);
+	let app = source.path().join("demo");
+	fs::write(&app, "demo").unwrap();
+	store(source.path(), &ios, &both, &app, &toolchain()).unwrap();
+	assert!(lookup(source.path(), &ios, &both).is_some());
+	assert!(lookup(source.path(), &target("ios", true, false), &both).is_none());
 }

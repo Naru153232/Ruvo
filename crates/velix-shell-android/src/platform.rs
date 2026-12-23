@@ -34,6 +34,7 @@ pub struct Requests {
 
 /// Android で Engine の依頼を受ける。
 pub struct AndroidPlatform {
+	#[cfg(feature = "storage")]
 	storage: Option<velix_storage::FileStorage>,
 	started: Instant,
 	requests: Rc<RefCell<Requests>>,
@@ -50,6 +51,7 @@ impl AndroidPlatform {
 		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
 		#[cfg(feature = "development")] scope: Option<&str>,
 	) -> Self {
+		#[cfg(feature = "storage")]
 		let storage = services.storage_directory().and_then(|base| {
 			#[cfg(feature = "development")]
 			{
@@ -61,6 +63,7 @@ impl AndroidPlatform {
 			}
 		});
 		Self {
+			#[cfg(feature = "storage")]
 			storage,
 			started: Instant::now(),
 			requests,
@@ -73,6 +76,7 @@ impl AndroidPlatform {
 
 impl Platform for AndroidPlatform {
 	/// アプリ専用の設定だけを読み書きする。
+	#[cfg(feature = "storage")]
 	fn storage(&mut self) -> Option<&mut dyn velix_platform::StorageBackend> {
 		Some(self.storage.as_mut()?)
 	}
@@ -139,6 +143,7 @@ impl Platform for AndroidPlatform {
 	}
 
 	/// UI スレッドからビューの触覚フィードバックを要求する。
+	#[cfg(feature = "haptics")]
 	fn impact(&mut self, style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {
 		self.services.impact(style)
 	}

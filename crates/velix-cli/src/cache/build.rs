@@ -1,0 +1,88 @@
+//! ビルド対象ごとの最適化設定と配布時の Cargo features。
+
+use velix_compiler::NativeFeatures;
+
+/// 配布用 Rust バイナリの最適化。標準は Cargo の release 設定。
+#[derive(Debug, Clone, Copy, clap::ValueEnum, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Optimization {
+	Balanced,
+	Size,
+	Speed,
+}
+
+impl Optimization {
+	/// 生成物とキャッシュの区別に使う安定した名前。
+	pub(super) fn name(self) -> &'static str {
+		match self {
+			Self::Balanced => "balanced",
+			Self::Size => "size",
+			Self::Speed => "speed",
+		}
+	}
+}
+
+/// 何を作るか。プラットフォームごとに異なる。
+#[derive(Debug, Clone)]
+pub struct Build {
+	/// None のときだけ、開発接続を含める。
+	pub optimize: Option<Optimization>,
+	/// 配布時にこのホストへ組み込む機能。
+	pub features: NativeFeatures,
+	/// キャッシュを分ける名前。
+	pub platform: &'static str,
+	pub package: &'static str,
+	pub target: String,
+	/// cargo に渡す環境変数。キーにも含めるので、結果を変える値はここに置く。
+	pub env: Vec<(String, std::ffi::OsString)>,
+}
+
+impl Build {
+	/// 配布用だけがアプリから必要な機能を選ぶ。開発時は次の編集で増減しうる。
+	pub(super) fn configure(&mut self, mode: Optimization, requested: NativeFeatures) {
+		self.optimize = Some(mode);
+		self.features = NativeFeatures {
+			storage: requested.storage && matches!(self.platform, "ios" | "android" | "macos"),
+			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
+		};
+		let strip = if matches!(mode, Optimization::Size) {
+			"symbols"
+		} else {
+			"debuginfo"
+		};
+		self.env
+			.push(("CARGO_PROFILE_RELEASE_STRIP".into(), strip.into()));
+		match mode {
+			Optimization::Size => {
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "z".into()));
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "fat".into()));
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_CODEGEN_UNITS".into(), "1".into()));
+			}
+			Optimization::Speed => {
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "3".into()));
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
+			}
+			Optimization::Balanced => (),
+		}
+	}
+
+	/// Cargo とキャッシュの両方で同じ順序の機能名を使う。
+	pub(super) fn cargo_features(&self) -> String {
+		if self.optimize.is_none() {
+			return "development".into();
+		}
+		let mut features = String::from("packaged");
+		if self.features.storage {
+			features.push_str(",storage");
+		}
+		if self.features.haptics {
+			features.push_str(",haptics");
+		}
+		features
+	}
+}

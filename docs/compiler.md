@@ -20,8 +20,11 @@
 | `snapshot()` | 接続し直した端末に渡すための全件。最初の成功前は None |
 | `UpdateSet::into_update(rev)` | 通信で使う通し番号を持った更新 |
 | `UpdateSet::bundle_with_options(tree_shaking, minify)` | 固定された関数で構成した配布用 JavaScript |
+| `UpdateSet::package(tree_shaking, minify)` | 配布コード `code` と同じモジュール集合から判定した `features` |
 
 SDK は import をたどって必要なモジュールを初回に変換します。以後は変換結果をプロセス内で共有します。保存で参照先が変わると、追加した機能とその依存を転送し、使わなくなったモジュールは削除します。
+
+`velix/device` の名前付き import は型の消去後に実装単位に分けます。`Platform` の参照だけでは触覚を同梱しません。名前空間や再公開では安全のため全体を残します。[機能を選ぶ仕組み](decisions/features.md) と [変換テスト](../crates/velix-compiler/tests/features.rs) を参照してください。
 
 スクリプトは変換結果が変わったものだけを送信します。依存元の再評価を決めるのは受信側です。CSS の順序や中身が変わるとスタイル一覧を送り直し、削除は ID で通知します。アセットは変更したデータだけを送ります。
 

@@ -3,6 +3,7 @@
 //! 保存先は `$VELIX_HOME/engines/<platform>/<key>/`。key はエンジンのソース、Cargo.lock、
 //! rustc のバージョン、target、profile のハッシュなので、どれかが変われば別の場所になる。
 
+mod build;
 mod integrity;
 mod key;
 mod list;
@@ -17,6 +18,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::platform::Driver;
 
+pub use build::{Build, Optimization};
 pub(crate) use integrity::fingerprint;
 pub use key::{Toolchain, engine_key};
 pub use list::list;
@@ -32,39 +34,6 @@ pub fn velix_home() -> Result<PathBuf> {
 		.or_else(|| std::env::var_os("USERPROFILE"))
 		.context("ホームディレクトリが分かりません。VELIX_HOME を指定してください")?;
 	Ok(PathBuf::from(home).join(".velix"))
-}
-
-/// 配布用 Rust バイナリの最適化。標準は Cargo の release 設定。
-#[derive(Debug, Clone, Copy, clap::ValueEnum, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Optimization {
-	Balanced,
-	Size,
-	Speed,
-}
-
-impl Optimization {
-	/// 生成物とキャッシュの区別に使う安定した名前。
-	fn name(self) -> &'static str {
-		match self {
-			Self::Balanced => "balanced",
-			Self::Size => "size",
-			Self::Speed => "speed",
-		}
-	}
-}
-
-/// 何を作るか。プラットフォームごとに異なる。
-#[derive(Debug, Clone)]
-pub struct Build {
-	/// None のときだけ、開発接続を含める。
-	pub optimize: Option<Optimization>,
-	/// キャッシュを分ける名前。
-	pub platform: &'static str,
-	pub package: &'static str,
-	pub target: String,
-	/// cargo に渡す環境変数。キーにも含めるので、結果を変える値はここに置く。
-	pub env: Vec<(String, std::ffi::OsString)>,
 }
 
 /// 1つのキャッシュのディレクトリ。
@@ -83,8 +52,9 @@ pub fn lookup(home: &Path, build: &Build, key: &str) -> Option<PathBuf> {
 	(manifest["size"].as_u64() == Some(size)
 		&& manifest["sha256"] == digest
 		&& manifest["target"] == build.target
-		&& manifest["profile"] == PROFILE)
-		.then_some(artifact)
+		&& manifest["profile"] == PROFILE
+		&& (build.optimize.is_none() || manifest["features"] == build.cargo_features()))
+	.then_some(artifact)
 }
 
 /// ファイルかディレクトリをコピーする。
@@ -136,6 +106,7 @@ pub fn store(
 			"sha256": digest,
 			"target": build.target,
 			"profile": PROFILE,
+			"features": build.cargo_features(),
 			"rustc": toolchain.version.lines().next(),
 		});
 		fs::write(
@@ -183,41 +154,11 @@ pub fn prepare(
 	source: &Path,
 	toolchain: &Toolchain,
 	driver: &dyn Driver,
-	optimize: Option<Optimization>,
+	package: Option<(Optimization, velix_compiler::NativeFeatures)>,
 ) -> Result<Setup> {
 	let mut build = driver.build(toolchain)?;
-	build.optimize = optimize;
-	if let Some(mode) = optimize {
-		let strip = if matches!(mode, Optimization::Size) {
-			"symbols"
-		} else {
-			"debuginfo"
-		};
-		build
-			.env
-			.push(("CARGO_PROFILE_RELEASE_STRIP".into(), strip.into()));
-		match mode {
-			Optimization::Size => {
-				build
-					.env
-					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "z".into()));
-				build
-					.env
-					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "fat".into()));
-				build
-					.env
-					.push(("CARGO_PROFILE_RELEASE_CODEGEN_UNITS".into(), "1".into()));
-			}
-			Optimization::Speed => {
-				build
-					.env
-					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "3".into()));
-				build
-					.env
-					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
-			}
-			Optimization::Balanced => (),
-		}
+	if let Some((mode, features)) = package {
+		build.configure(mode, features);
 	}
 	if !source.join("Cargo.lock").is_file() {
 		cargo(source, &["generate-lockfile"], &[])?;
@@ -228,7 +169,7 @@ pub fn prepare(
 	}
 
 	// target は key をまたいで共有し、2回目以降の setup を差分ビルドにする。
-	let target_dir = match optimize {
+	let target_dir = match build.optimize {
 		Some(mode) => home.join(format!("build-{}", mode.name())),
 		None => home.join("build"),
 	};
@@ -246,8 +187,8 @@ pub fn prepare(
 	}
 	cargo_build(source, &build, &target_dir)?;
 	let release = target_dir.join(&build.target).join(PROFILE);
-	let built = if optimize.is_some() {
-		driver.collect_packaged(source, &release)?
+	let built = if build.optimize.is_some() {
+		driver.collect_packaged(source, &release, build.features)?
 	} else {
 		driver.collect(source, &release)?
 	};
@@ -266,8 +207,9 @@ fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
 		.context("VELIX_HOME が UTF-8 ではありません")?;
 	let mut args = vec!["build", "--release", "--locked", "--package", build.package];
 	args.extend(["--target", &build.target, "--target-dir", target_dir]);
+	let features = build.cargo_features();
 	if build.optimize.is_some() {
-		args.extend(["--no-default-features", "--features", "packaged"]);
+		args.extend(["--no-default-features", "--features", &features]);
 	}
 	cargo(source, &args, &build.env)
 }

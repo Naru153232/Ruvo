@@ -9,7 +9,7 @@ use oxc::codegen::{Codegen, CodegenOptions};
 use oxc::parser::Parser;
 use oxc::span::SourceType;
 
-use crate::{Diagnostics, UpdateSet, diagnostics};
+use crate::{AppBundle, Diagnostics, NativeFeatures, UpdateSet, diagnostics};
 
 const RUNTIME: &str = include_str!("../../velix-engine/src/bootstrap.js");
 const LOADER: &str = include_str!("../../velix-engine/src/package.js");
@@ -26,6 +26,12 @@ impl UpdateSet {
 		tree_shaking: bool,
 		minify: bool,
 	) -> Result<String, Diagnostics> {
+		Ok(self.package(tree_shaking, minify)?.code)
+	}
+
+	/// 出力する SDK モジュールと同じ走査で配布用ホストの機能を決める。
+	pub fn package(&self, tree_shaking: bool, minify: bool) -> Result<AppBundle, Diagnostics> {
+		let mut features = NativeFeatures::default();
 		let mut output = String::from("(() => {\n\"use strict\";\n");
 		output.push_str(RUNTIME);
 		output.push_str(LOADER);
@@ -37,6 +43,8 @@ impl UpdateSet {
 			if keep.as_ref().is_some_and(|ids| !ids.contains(&module.id)) {
 				continue;
 			}
+			features.storage |= module.id == "velix/storage";
+			features.haptics |= module.id == "velix/haptics";
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));
 			output.push_str(", function(__import, __export, __exportStar, __importAsync) {\n");
@@ -55,14 +63,15 @@ impl UpdateSet {
 				error.message.to_string(),
 			)]));
 		}
-		if minify {
-			Ok(Codegen::new()
+		let code = if minify {
+			Codegen::new()
 				.with_options(CodegenOptions::minify())
 				.build(&parsed.program)
-				.code)
+				.code
 		} else {
-			Ok(output)
-		}
+			output
+		};
+		Ok(AppBundle { code, features })
 	}
 
 	/// エントリから静的・動的 import をたどる。解析できない場合は安全側に倒して全件残す。
