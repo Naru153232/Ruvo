@@ -239,7 +239,7 @@ final class JniTest implements HostCallbacks {
 		check("二回目の番号", 2, location);
 		Native.locationResult(id, cancelledLocation, 0, 1, 2, 3, 4);
 		Native.locationResult(id, location, 0, 0, Double.NaN, 3, 4);
-		checkLabel(id, "corrupt");
+		checkLabel(id, "io");
 		check("三度目の測位", true, Native.activate(id, 8));
 		Native.locationResult(id, location, 2, 0, 0, 0, 0);
 		checkLabel(id, "denied");

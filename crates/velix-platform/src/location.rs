@@ -32,7 +32,7 @@ impl LocationFix {
 			|| !(0.0..=41_000_000.0).contains(&accuracy)
 			|| !(0..=8_640_000_000_000_000).contains(&timestamp)
 		{
-			return Err(DeviceError::Corrupt);
+			return Err(DeviceError::Io);
 		}
 		let rounded = |v: f64| (v * 100.0 + 0.5).floor() / 100.0;
 		Ok(Self {
