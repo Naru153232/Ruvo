@@ -52,7 +52,9 @@ export function observe<T>(
 	dependencies: Dependencies = new Map(),
 ): { value: T; dependencies: Dependencies } {
 	const parent = graph.tracking;
+
 	graph.tracking = dependencies;
+
 	try {
 		return { value: work(), dependencies };
 	} finally {
@@ -63,7 +65,10 @@ export function observe<T>(
 /** 読み取った時点の世代を記録し、同じ依存を二重登録しない。 */
 export function read(source: Source): void {
 	const { tracking } = graph;
-	if (tracking && !tracking.has(source)) tracking.set(source, source.version);
+
+	if (tracking && !tracking.has(source)) {
+		tracking.set(source, source.version);
+	}
 }
 
 /**
@@ -137,8 +142,11 @@ export function unwatch(scope: Scope): void {
 /** 計算後に依存が一つでも変更されたかを調べる。 */
 export function stale(dependencies: Dependencies): boolean {
 	for (const [source, version] of dependencies) {
-		if (source.version !== version) return true;
+		if (source.version !== version) {
+			return true;
+		}
 	}
+
 	return false;
 }
 
@@ -149,12 +157,17 @@ export function stale(dependencies: Dependencies): boolean {
 export function computed<T>(evaluate: () => T): Computed<T> {
 	let cache: { value: T; dependencies: Dependencies } | undefined;
 	let evaluating = false;
+
 	return {
 		/** 計算中の自分自身への参照は循環とみなす。 */
 		get value(): T {
-			if (evaluating) throw new Error("Velix: computed に循環依存があります");
+			if (evaluating) {
+				throw new Error("Velix: computed に循環依存があります");
+			}
+
 			if (!cache || stale(cache.dependencies)) {
 				const dependencies: Dependencies = new Map();
+
 				evaluating = true;
 
 				try {
@@ -170,7 +183,11 @@ export function computed<T>(evaluate: () => T): Computed<T> {
 					evaluating = false;
 				}
 			}
-			for (const source of cache.dependencies.keys()) read(source);
+
+			for (const source of cache.dependencies.keys()) {
+				read(source);
+			}
+
 			return cache.value;
 		},
 	};
@@ -205,9 +222,13 @@ export function subscribe(work: () => Cleanup): Run {
 
 	/** 前の購読と後処理を先に片付ける。解除と再評価が重なっても一度だけ実行する。 */
 	function release(): void {
-		for (const source of dependencies.keys()) source.listeners.delete(run);
+		for (const source of dependencies.keys()) {
+			source.listeners.delete(run);
+		}
+
 		dependencies.clear();
 		const previous = cleanup;
+
 		cleanup = undefined;
 		previous?.();
 	}
@@ -228,6 +249,7 @@ export function subscribe(work: () => Cleanup): Run {
 	/** 新しい依存を一度だけ購読する。失敗しても、依存が変わればもう一度実行する。 */
 	function run(): void {
 		const errors: unknown[] = [];
+
 		runAll([release], errors);
 
 		if (active) {

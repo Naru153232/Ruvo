@@ -99,6 +99,7 @@ fn summarize(mut values: Vec<f64>) -> Summary {
 	assert!(!values.is_empty());
 	values.sort_by(f64::total_cmp);
 	let count = values.len();
+
 	Summary {
 		median: (values[(count - 1) / 2] + values[count / 2]) / 2.0,
 		p95: values[(count * 95).div_ceil(100) - 1],
@@ -112,6 +113,7 @@ fn summarize(mut values: Vec<f64>) -> Summary {
 fn report(app: &str, name: &str, values: Vec<f64>) {
 	let repeat = values.len();
 	let summary = summarize(values);
+
 	println!(
 		"{}",
 		serde_json::json!({
@@ -131,6 +133,7 @@ fn ms(duration: Duration) -> f64 {
 fn compile(source: &str, css: &str) -> Result<Update> {
 	let dir = tempfile::tempdir()?;
 	let root = dir.path();
+
 	fs::create_dir(root.join("src"))?;
 	fs::write(root.join(ENTRY), source)?;
 	fs::write(root.join(STYLE), css)?;
@@ -144,6 +147,7 @@ fn check(app: &mut App) -> Result<()> {
 			return Err(format!("アプリでエラーが起きました: {}", error.message).into());
 		}
 	}
+
 	Ok(())
 }
 
@@ -151,6 +155,7 @@ fn check(app: &mut App) -> Result<()> {
 fn mount(update: &Update) -> Result<App> {
 	let viewport = Viewport::new(WIDTH, HEIGHT, SCALE);
 	let mut app = App::new(viewport, Some(0.0))?;
+
 	app.engine.apply_update(update.clone());
 	app.advance(Duration::ZERO)?;
 	check(&mut app)?;
@@ -161,6 +166,7 @@ fn mount(update: &Update) -> Result<App> {
 fn find(app: &mut App, label: &str) -> Result<velix_platform::NodeId> {
 	let nodes = app.engine.semantics();
 	let node = nodes.iter().find(|node| node.label == label);
+
 	Ok(node.ok_or_else(|| format!("{label} がありません"))?.id)
 }
 
@@ -168,13 +174,17 @@ fn find(app: &mut App, label: &str) -> Result<velix_platform::NodeId> {
 fn press(app: &mut App, label: &str) -> Result<(Duration, Duration)> {
 	let id = find(app, label)?;
 	let start = Instant::now();
+
 	if !app.engine.accessibility_activate(id) {
 		return Err(format!("{label} を押せません").into());
 	}
+
 	let handled = start.elapsed();
 	let start = Instant::now();
+
 	app.advance(Duration::from_millis(16))?;
 	let drawn = start.elapsed();
+
 	check(app)?;
 	Ok((handled, drawn))
 }
@@ -183,9 +193,11 @@ fn press(app: &mut App, label: &str) -> Result<(Duration, Duration)> {
 fn apply(app: &mut App, mut update: Update, rev: u64) -> Result<Duration> {
 	update.rev = rev;
 	let start = Instant::now();
+
 	app.engine.apply_update(update);
 	app.advance(Duration::from_millis(16))?;
 	let elapsed = start.elapsed();
+
 	check(app)?;
 	Ok(elapsed)
 }
@@ -194,26 +206,33 @@ fn apply(app: &mut App, mut update: Update, rev: u64) -> Result<Duration> {
 fn measure(name: &str, source: &str, css: &str, button: &str, edit: (&str, &str)) -> Result<()> {
 	let update = compile(source, css)?;
 	let mut mounts = Vec::new();
+
 	for index in 0..WARMUP + SAMPLES {
 		let start = Instant::now();
 		let app = mount(&update)?;
 		let elapsed = start.elapsed();
+
 		drop(app);
+
 		if index >= WARMUP {
 			mounts.push(ms(elapsed));
 		}
 	}
+
 	report(name, "mount", mounts);
 
 	let mut app = mount(&update)?;
 	let (mut events, mut draws) = (Vec::new(), Vec::new());
+
 	for index in 0..WARMUP + SAMPLES {
 		let (handled, drawn) = press(&mut app, button)?;
+
 		if index >= WARMUP {
 			events.push(ms(handled));
 			draws.push(ms(drawn));
 		}
 	}
+
 	report(name, "state-event", events);
 	report(name, "state-draw", draws);
 
@@ -221,11 +240,13 @@ fn measure(name: &str, source: &str, css: &str, button: &str, edit: (&str, &str)
 		.replace("#111111", "#222222")
 		.replace("#2563eb", "#047857");
 	let changed_source = source.replace(edit.0, edit.1);
+
 	assert_ne!(changed_css, css, "{name}: CSSが変わっていません");
 	assert_ne!(changed_source, source, "{name}: TSXが変わっていません");
 	// 開発サーバーと同じく、CSSの更新には変更したスタイルだけを含める。
 	let styles = |css: &str| {
 		let full = compile(source, css)?;
+
 		Ok::<_, Box<dyn std::error::Error>>(Update {
 			entry: full.entry,
 			styles: full.styles,
@@ -235,17 +256,22 @@ fn measure(name: &str, source: &str, css: &str, button: &str, edit: (&str, &str)
 	let css_versions = [styles(css)?, styles(&changed_css)?];
 	let tsx_versions = [update.clone(), compile(&changed_source, css)?];
 	let mut rev = 1;
+
 	for (label, versions) in [("css-apply", css_versions), ("tsx-apply", tsx_versions)] {
 		let mut times = Vec::new();
+
 		for index in 0..WARMUP + SAMPLES {
 			rev += 1;
 			let elapsed = apply(&mut app, versions[(index + 1) % 2].clone(), rev)?;
+
 			if index >= WARMUP {
 				times.push(ms(elapsed));
 			}
 		}
+
 		report(name, label, times);
 	}
+
 	Ok(())
 }
 
@@ -253,8 +279,10 @@ fn measure(name: &str, source: &str, css: &str, button: &str, edit: (&str, &str)
 fn scroll(name: &str, source: &str, css: &str) -> Result<()> {
 	let mut app = mount(&compile(source, css)?)?;
 	let mut times = Vec::new();
+
 	for index in 0..WARMUP + SAMPLES {
 		let start = Instant::now();
+
 		app.engine.handle(Event::Wheel(WheelEvent {
 			x: WIDTH / 2.0,
 			y: HEIGHT / 2.0,
@@ -263,11 +291,14 @@ fn scroll(name: &str, source: &str, css: &str) -> Result<()> {
 		}));
 		app.advance(Duration::from_millis(16))?;
 		let elapsed = start.elapsed();
+
 		check(&mut app)?;
+
 		if index >= WARMUP {
 			times.push(ms(elapsed));
 		}
 	}
+
 	report(name, "scroll-frame", times);
 	Ok(())
 }
@@ -276,14 +307,18 @@ fn scroll(name: &str, source: &str, css: &str) -> Result<()> {
 fn animation() -> Result<()> {
 	let mut app = mount(&compile(SPINNER, SPINNER_CSS)?)?;
 	let mut times = Vec::new();
+
 	for index in 0..WARMUP + SAMPLES {
 		let start = Instant::now();
+
 		app.advance(Duration::from_millis(16))?;
 		let elapsed = start.elapsed();
+
 		if index >= WARMUP {
 			times.push(ms(elapsed));
 		}
 	}
+
 	report("spinner", "animation-frame", times);
 	Ok(())
 }
@@ -297,12 +332,15 @@ fn timings() -> Result<()> {
 		"＋",
 		("My first Velix app", "カウンター"),
 	)?;
+
 	for count in [1000, 10_000] {
 		let source = LIST.replace("COUNT", &count.to_string());
 		let name = format!("list-{count}");
+
 		measure(&name, &source, LIST_CSS, "増やす", ("項目 ", "番号 "))?;
 		scroll(&name, &source, LIST_CSS)?;
 	}
+
 	animation()
 }
 
@@ -310,6 +348,7 @@ fn timings() -> Result<()> {
 fn rss_kib() -> u64 {
 	let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
 	let line = status.lines().find(|line| line.starts_with("VmRSS:"));
+
 	line.and_then(|line| line.split_whitespace().nth(1)?.parse().ok())
 		.unwrap_or(0)
 }
@@ -320,9 +359,12 @@ fn soak(total: usize) -> Result<()> {
 	let mut app = mount(&compile(CHURN, ".page{padding:8px;gap:4px}")?)?;
 	let every = (total / 10).max(1);
 	let start = Instant::now();
+
 	println!("{}", serde_json::json!({"at": 0, "rssKiB": rss_kib()}));
+
 	for index in 1..=total {
 		press(&mut app, "増やす")?;
+
 		if index % every == 0 {
 			println!(
 				"{}",
@@ -332,6 +374,7 @@ fn soak(total: usize) -> Result<()> {
 			);
 		}
 	}
+
 	Ok(())
 }
 
@@ -339,10 +382,12 @@ fn soak(total: usize) -> Result<()> {
 fn main() -> Result<()> {
 	let arguments: Vec<String> = std::env::args().skip(1).collect();
 	let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
+
 	match words.as_slice() {
 		[] => timings(),
 		["cold", path] => {
 			let message = ServerMessage::Update(compile(COUNTER, COUNTER_CSS)?);
+
 			Ok(fs::write(path, serde_json::to_string(&message)?)?)
 		}
 		["soak"] => soak(10_000),
@@ -359,9 +404,11 @@ mod tests {
 	#[test]
 	fn summarizes() {
 		let even = summarize(vec![4.0, 1.0, 3.0, 2.0]);
+
 		assert_eq!((even.median, even.p95, even.mean), (2.5, 4.0, 2.5));
 		assert_eq!((even.min, even.max), (1.0, 4.0));
 		let many = summarize((1..=30).map(f64::from).collect());
+
 		assert_eq!((many.median, many.p95), (15.5, 29.0));
 	}
 
@@ -369,14 +416,17 @@ mod tests {
 	#[test]
 	fn measured_screens_work() {
 		let list = LIST.replace("COUNT", "20");
+
 		for (source, css, button) in [
 			(COUNTER, COUNTER_CSS, "＋"),
 			(list.as_str(), LIST_CSS, "増やす"),
 			(CHURN, "", "増やす"),
 		] {
 			let mut app = mount(&compile(source, css).unwrap()).unwrap();
+
 			press(&mut app, button).unwrap_or_else(|error| panic!("{button} {source}: {error}"));
 		}
+
 		mount(&compile(SPINNER, SPINNER_CSS).unwrap()).unwrap();
 	}
 }
