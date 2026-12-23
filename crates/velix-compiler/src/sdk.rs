@@ -27,6 +27,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/props.ts"),
 	),
 	(
+		"velix/reactive",
+		"reactive.ts",
+		include_str!("../../../packages/velix/src/reactive.ts"),
+	),
+	(
 		"velix/render",
 		"render.ts",
 		include_str!("../../../packages/velix/src/render.ts"),

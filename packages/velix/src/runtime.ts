@@ -1,4 +1,6 @@
 // SDK 全体で共有する状態と、再描画をまとめる仕組み。
+import { cancelEffects, hasEffects, runEffects } from "velix/reactive";
+import type { Dependencies } from "velix/reactive";
 import type { Child } from "velix/jsx-runtime";
 
 /** Engine が `globalThis` に置くオブジェクト。 */
@@ -61,6 +63,7 @@ export type Runtime = {
 	nextId: number;
 	element: Child;
 	tree: Instance | null;
+	dependencies: Dependencies;
 	dirty: boolean;
 	busy: boolean;
 	listeners: Map<string, Set<(payload: any) => void>>;
@@ -68,15 +71,18 @@ export type Runtime = {
 	/** コンポーネント外で宣言した state。キーは compiler が付ける。 */
 	states: Map<string, StateCell>;
 	engine: Engine | null;
+	flush?: () => void;
 };
 
 const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 // globalThis に置き、このモジュールが再評価されても id を再利用せず、画面も忘れない。
-export const runtime: Runtime = ((globalThis as any).__velixRuntime ??= {
+const host = globalThis as typeof globalThis & { __velixRuntime?: Runtime };
+export const runtime: Runtime = (host.__velixRuntime ??= {
 	nextId: 1,
 	element: null,
 	tree: null,
+	dependencies: new Map(),
 	dirty: false,
 	busy: false,
 	listeners: new Map(),
@@ -95,12 +101,9 @@ export const runtime: Runtime = ((globalThis as any).__velixRuntime ??= {
 /** 1 回の描画で集めるもの。 */
 export type Pass = { ops: unknown[][]; effects: Array<() => void>; cleanups: Array<() => void> };
 
-/** 画面を描き直す処理。render 側が登録する。 */
-let flush: () => void = () => {};
-
 /** 描き直す処理を登録する。 */
 export function setFlush(next: () => void): void {
-	flush = next;
+	runtime.flush = next;
 }
 
 /** 再描画を予約し、処理中でなければすぐ描く。 */
@@ -112,22 +115,24 @@ export function schedule(): void {
 }
 
 /** `work` を実行し、その中の state 変更をまとめて 1 回描画する。 */
-export function batch(work: () => void): void {
+export function batch<T>(work: () => T): T {
 	const nested = runtime.busy;
 	runtime.busy = true;
 	try {
-		work();
+		return work();
 	} finally {
 		if (!nested) {
 			try {
-				for (let round = 0; runtime.dirty; round++) {
+				for (let round = 0; runtime.dirty || hasEffects(); round++) {
 					if (round === 50) {
 						runtime.dirty = false;
+						cancelEffects();
 						throw new Error(
 							"velix: too many re-renders; is state set during every render?",
 						);
 					}
-					flush();
+					if (runtime.dirty) runtime.flush?.();
+					runEffects();
 				}
 			} finally {
 				runtime.busy = false;

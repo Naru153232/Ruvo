@@ -1,5 +1,7 @@
 // state、useState、useEffect と、コンポーネントを呼び出す処理。
-import { runtime, schedule } from "velix/runtime";
+import { invalidate, read, subscribe } from "velix/reactive";
+import type { Source } from "velix/reactive";
+import { batch, runtime, schedule } from "velix/runtime";
 import type { Child } from "velix/jsx-runtime";
 import type { Cleanup, EffectCell, Hooks, State, StateCell } from "velix/runtime";
 
@@ -18,18 +20,25 @@ let current: {
 const typeName = (value: unknown) => (value === null ? "null" : typeof value);
 
 /** state の入れ物を作る。 */
-function createState(initial: unknown): StateCell {
-	let value = typeof initial === "function" ? (initial as () => unknown)() : initial;
+function createState(initial: unknown, lazy: boolean): StateCell {
+	const source: Source = { version: 0, listeners: new Set() };
+	let value = lazy && typeof initial === "function" ? (initial as () => unknown)() : initial;
 	const cell: StateCell = {
 		kind: "state",
 		initial: typeName(initial),
+		/** 状態を計算値・副作用・描画の依存として登録する。 */
 		get value() {
+			read(source);
 			return value;
 		},
+		/** 値が変わったときだけ、現在の購読先を更新する。 */
 		set value(next) {
 			if (Object.is(next, value)) return;
 			value = next;
-			schedule();
+			batch(() => {
+				invalidate(source);
+				if (runtime.dependencies.has(source)) schedule();
+			});
 		},
 		set: (next) => {
 			cell.value =
@@ -40,12 +49,12 @@ function createState(initial: unknown): StateCell {
 }
 
 /** 描画中のコンポーネントの state。描画をまたいで保つ。 */
-function componentState(initial: unknown, key: string | undefined): StateCell {
+function componentState(initial: unknown, key: string | undefined, lazy = false): StateCell {
 	const { previous, next, reloaded } = current!;
 	const name = key ?? `#${current!.index++}`;
 	const found = previous.get(name);
 	const kept = found?.kind === "state" && (!reloaded || found.initial === typeName(initial));
-	const cell = kept ? (found as StateCell) : createState(initial);
+	const cell = kept ? (found as StateCell) : createState(initial, lazy);
 	next.set(name, cell);
 	return cell;
 }
@@ -58,7 +67,7 @@ export function state<T>(initial: T, key?: string): State<T> {
 	if (current) return componentState(initial, key) as State<T>;
 	const found = key === undefined ? undefined : runtime.states.get(key);
 	if (found && found.initial === typeName(initial)) return found as State<T>;
-	const cell = createState(initial);
+	const cell = createState(initial, false);
 	if (key !== undefined) runtime.states.set(key, cell);
 	return cell as State<T>;
 }
@@ -69,7 +78,7 @@ export function useState<T>(
 	key?: string,
 ): [T, (next: T | ((previous: T) => T)) => void] {
 	if (!current) throw new Error("velix: hooks can only be called while a component renders");
-	const cell = componentState(initial, key);
+	const cell = componentState(initial, key, true);
 	return [cell.value as T, cell.set as (next: T | ((previous: T) => T)) => void];
 }
 
@@ -114,4 +123,34 @@ export function runComponent(
 	} finally {
 		current = outer;
 	}
+}
+
+
+/**
+ * 読み取った状態が変わるたびに副作用を実行する。戻り値で購読を解除できる。
+ * コンポーネント内では描画に成功してから購読し、破棄時にも解除する。
+ */
+export function effect(work: () => Cleanup): () => void {
+	let stop: (() => void) | undefined;
+	let stopped = false;
+
+	/** 初回の副作用で状態を変更した場合も更新回数を制限する。 */
+	function start(): () => void {
+		if (!stopped) {
+			try {
+				batch(() => { stop = subscribe(work); });
+			} catch (error) {
+				stop?.();
+				throw error;
+			}
+		}
+		return () => stop?.();
+	}
+
+	if (current) useEffect(start, [work]);
+	else start();
+	return () => {
+		stopped = true;
+		stop?.();
+	};
 }

@@ -1,6 +1,7 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { Fragment } from "velix/jsx-runtime";
 import type { Child, VNode } from "velix/jsx-runtime";
+import { observe, stale as changedWhileRendering } from "velix/reactive";
 import { diffProps } from "velix/props";
 import { runtime, setFlush } from "velix/runtime";
 import type { Hooks, Instance, Pass } from "velix/runtime";
@@ -11,7 +12,7 @@ export function flush(): void {
 	runtime.dirty = false;
 	const pass: Pass = { ops: [], effects: [], cleanups: [] };
 	const old = runtime.tree;
-	const tree = reconcile(pass, old, runtime.element);
+	const { value: tree, dependencies } = observe(() => reconcile(pass, old, runtime.element));
 	const roots = hostIds(tree);
 	if (roots.length !== 1) throw new Error("velix: render() needs a single element at the root");
 	if (!old || hostIds(old)[0] !== roots[0]) {
@@ -22,8 +23,10 @@ export function flush(): void {
 			pass.ops.push(["remove", stale]);
 	}
 	if (old && !sameKind(old, toVNode(runtime.element))) collectCleanups(pass, old);
-	runtime.tree = tree;
 	if (pass.ops.length) runtime.engine!.commit(pass.ops);
+	runtime.tree = tree;
+	runtime.dependencies = dependencies;
+	if (changedWhileRendering(dependencies)) runtime.dirty = true;
 	pass.cleanups.forEach((run) => run());
 	pass.effects.forEach((run) => run());
 }

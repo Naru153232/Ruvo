@@ -9,6 +9,7 @@
 		"./app": "./src/app.ts",
 		"./jsx-runtime": "./src/jsx-runtime.ts",
 		"./props": "./src/props.ts",
+		"./reactive": "./src/reactive.ts",
 		"./render": "./src/render.ts",
 		"./runtime": "./src/runtime.ts",
 		"./state": "./src/state.ts"

@@ -17,7 +17,10 @@ export type {
 	VNode,
 } from "velix/jsx-runtime";
 export type { AppEvent, Insets, State, Viewport } from "velix/runtime";
-export { state, useEffect, useState } from "velix/state";
+export { batch } from "velix/runtime";
+export { computed } from "velix/reactive";
+export type { Computed } from "velix/reactive";
+export { effect, state, useEffect, useState } from "velix/state";
 
 /** Engine が描く要素。コンポーネントとして使う。 */
 export const View = "view" as unknown as Component<ElementProps["view"]>;
