@@ -5,11 +5,15 @@ use std::rc::Rc;
 
 use unicode_segmentation::UnicodeSegmentation;
 use velix_platform::{
-	Command, Paragraph, Point, Rect, Size, TextLayout, TextPosition, TextRun, TextStyle,
+	Command, Paragraph, Point, Rect, Size, TextLayout, TextPosition, TextRun, TextStep, TextStyle,
 };
 
 use super::lines::{Line, Run};
 use super::measure::{CachedMeasure, Measure};
+
+/// 右から左へ書く文字を、周りから切り離して描くための制御文字。幅はない。
+const RIGHT_TO_LEFT_ISOLATE: char = '\u{2067}';
+const POP_ISOLATE: char = '\u{2069}';
 
 /// 配置済みの段落。位置を問われたときだけ、文字の途中までの幅を測る。
 pub(super) struct BrowserLayout<M> {
@@ -25,32 +29,66 @@ impl<M: Measure> BrowserLayout<M> {
 		&self.paragraph.spans[run.span].style
 	}
 
-	/// 行の中の文字の位置を、段落の左端からの距離に直す。
-	fn x_in_line(&self, line: &Line, offset: usize) -> f32 {
-		let Some(run) = (line.runs.iter()).find(|run| offset <= run.range.end) else {
-			return line.x + line.width;
+	/// 行の中で、位置を含むまとまりの番号を返す。行末の消した空白の中なら `None`。
+	///
+	/// 書く向きが変わる境目では、`before` なら前の文字の側、そうでなければ次の文字の側にする。
+	pub fn run_at(&self, line: &Line, offset: usize, before: bool) -> Option<usize> {
+		let index = line.runs.iter().position(|run| offset <= run.range.end)?;
+		let run = &line.runs[index];
+		let is_next = |next: &Run| {
+			next.range.start == offset && !next.range.is_empty() && next.is_rtl() != run.is_rtl()
 		};
 
-		if offset <= run.range.start {
-			return run.x;
+		if !before && line.runs.get(index + 1).is_some_and(is_next) {
+			return Some(index + 1);
 		}
 
-		if offset == run.range.end {
-			return run.x + run.width;
+		Some(index)
+	}
+
+	/// まとまりの中の文字の位置を、段落の左端からの距離に直す。
+	fn x_in_run(&self, run: &Run, offset: usize) -> f32 {
+		let read = if offset <= run.range.start {
+			0.0
+		} else if offset >= run.range.end {
+			run.width
+		} else {
+			let before = &self.text[run.range.start..offset];
+
+			self.measure.width_once(self.style(run), before)
+		};
+
+		if run.is_rtl() {
+			run.x + run.width - read
+		} else {
+			run.x + read
 		}
+	}
 
-		let before = &self.text[run.range.start..offset];
-
-		run.x + self.measure.width_once(self.style(run), before)
+	/// 行の中の文字の位置を、段落の左端からの距離に直す。
+	fn x_in_line(&self, line: &Line, offset: usize, before: bool) -> f32 {
+		match self.run_at(line, offset, before) {
+			Some(index) => self.x_in_run(&line.runs[index], offset),
+			None if line.is_rtl() => line.x,
+			None => line.x + line.width,
+		}
 	}
 
 	/// 文字の位置がある行の番号を返す。行の境目の位置は次の行に属する。
-	fn line_of(&self, offset: usize) -> usize {
+	pub fn line_of(&self, offset: usize) -> usize {
 		let index = self
 			.lines
 			.partition_point(|line| line.full_range.end <= offset);
 
 		index.min(self.lines.len() - 1)
+	}
+
+	/// 文字の途中や範囲外を指す位置を、その手前の境界に直す。
+	fn floor(&self, position: TextPosition) -> TextPosition {
+		TextPosition {
+			offset: floor_boundary(&self.text, position.offset),
+			..position
+		}
 	}
 
 	/// 縦の位置にある行の番号を返す。範囲の外では、最も近い行にする。
@@ -64,15 +102,101 @@ impl<M: Measure> BrowserLayout<M> {
 
 	/// 行の末尾が、折り返しだけで次の行の先頭と同じ位置になるかを返す。改行文字や、消した空白が
 	/// 間にある行では、末尾と次の行の先頭が別の位置になる。
-	fn shares_end(&self, index: usize) -> bool {
+	pub fn shares_end(&self, index: usize) -> bool {
 		let line = &self.lines[index];
 
 		index + 1 < self.lines.len() && line.range.end == line.full_range.end
 	}
 
-	/// 行の中でのキャレットの矩形を返す。
-	fn caret_in_line(&self, line: &Line, offset: usize) -> Rect {
-		Rect::new(self.x_in_line(line, offset), line.top, 0.0, line.height)
+	/// 位置がある行の番号を返す。折り返した所では、指定した側の行にする。
+	pub fn line_of_position(&self, position: TextPosition) -> usize {
+		let index = self.line_of(position.offset);
+		let is_previous_end = position.line_end
+			&& index > 0
+			&& self.lines[index].full_range.start == position.offset
+			&& self.shares_end(index - 1);
+
+		if is_previous_end { index - 1 } else { index }
+	}
+
+	/// 点に最も近い文字の境界を、行の番号と、その境界があるまとまりと共に返す。
+	/// 行の外を指したときは、まとまりがない。
+	fn hit(&self, point: Point) -> (usize, usize, Option<&Run>) {
+		let index = self.line_at(point.y);
+		let line = &self.lines[index];
+		// 点より右で終わるもののうち、最も左にあるまとまりを選ぶ。
+		let found = (line.runs.iter())
+			.filter(|run| point.x < run.x + run.width)
+			.min_by(|left, right| left.x.total_cmp(&right.x));
+		let Some(run) = found else {
+			let offset = if line.is_rtl() {
+				line.range.start
+			} else {
+				line.range.end
+			};
+
+			return (index, offset, None);
+		};
+
+		// 右から左へ読む行の左の外は、読み終える側になる。
+		if line.is_rtl() && point.x < line.x {
+			return (index, line.range.end, None);
+		}
+
+		(index, self.offset_in_run(run, point.x), Some(run))
+	}
+
+	/// まとまりの中で、横の位置に最も近い文字の境界を返す。
+	fn offset_in_run(&self, run: &Run, x: f32) -> usize {
+		// まとまりを読み始める側からの距離で比べる。
+		let target = if run.is_rtl() {
+			run.x + run.width - x
+		} else {
+			x - run.x
+		};
+		let text = &self.text[run.range.clone()];
+		let mut ends: Vec<usize> = text.grapheme_indices(true).map(|(at, _)| at).collect();
+
+		ends.push(text.len());
+		let read = |end: usize| self.measure.width_once(self.style(run), &text[..end]);
+		let after = ends.partition_point(|&end| read(end) <= target);
+		let next = ends[after.min(ends.len() - 1)];
+		let previous = ends[after.saturating_sub(1)];
+		let nearest = if target - read(previous) < read(next) - target {
+			previous
+		} else {
+			next
+		};
+
+		run.range.start + nearest
+	}
+
+	/// 行の中で選択した部分を、見た目で続いている範囲ごとに返す。
+	fn selection_in_line(&self, line: &Line, range: &Range<usize>) -> Vec<Rect> {
+		let start = range.start.clamp(line.range.start, line.range.end);
+		let end = range.end.clamp(line.range.start, line.range.end);
+
+		if !line.is_rtl() && !line.runs.iter().any(Run::is_rtl) {
+			let left = self.x_in_line(line, start, false);
+			let right = self.x_in_line(line, end, true);
+
+			return vec![Rect::new(
+				left,
+				line.top,
+				(right - left).max(0.0),
+				line.height,
+			)];
+		}
+
+		(line.runs.iter())
+			.filter(|run| start < run.range.end && end > run.range.start)
+			.map(|run| {
+				let from = self.x_in_run(run, start);
+				let to = self.x_in_run(run, end);
+
+				Rect::new(from.min(to), line.top, (to - from).abs(), line.height)
+			})
+			.collect()
 	}
 }
 
@@ -95,9 +219,15 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 		for line in &self.lines {
 			for run in &line.runs {
 				let text = run.replacement.unwrap_or(&self.text[run.range.clone()]);
+				// まとまりだけを渡すので、かっこや空白の向きが周りの文字で変わらないようにする。
+				let text = if run.is_rtl() {
+					format!("{RIGHT_TO_LEFT_ISOLATE}{text}{POP_ISOLATE}")
+				} else {
+					text.to_owned()
+				};
 
 				commands.push(Command::Text(TextRun {
-					text: text.to_owned(),
+					text,
 					style: self.style(run).clone(),
 					origin: Point {
 						x: origin.x + run.x,
@@ -110,56 +240,44 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 
 	/// 幅0の矩形を返す。
 	fn caret(&self, offset: usize) -> Rect {
-		let offset = floor_boundary(&self.text, offset);
-
-		self.caret_in_line(&self.lines[self.line_of(offset)], offset)
+		self.caret_at(TextPosition {
+			offset,
+			line_end: false,
+		})
 	}
 
 	/// 折り返した位置では、指定した側の行にあるキャレットの矩形を返す。
 	fn caret_at(&self, position: TextPosition) -> Rect {
-		let offset = floor_boundary(&self.text, position.offset);
-		let index = self.line_of(offset);
-		let is_previous_end = position.line_end
-			&& index > 0
-			&& self.lines[index].full_range.start == offset
-			&& self.shares_end(index - 1);
-		let index = if is_previous_end { index - 1 } else { index };
+		let position = self.floor(position);
+		let line = &self.lines[self.line_of_position(position)];
+		let x = self.x_in_line(line, position.offset, position.line_end);
 
-		self.caret_in_line(&self.lines[index], offset)
+		Rect::new(x, line.top, 0.0, line.height)
 	}
 
 	/// 行を縦の位置で選び、その中で最も近い文字の境界を返す。
 	fn offset_at(&self, point: Point) -> usize {
-		let line = &self.lines[self.line_at(point.y)];
-		let Some(run) = (line.runs.iter()).find(|run| point.x < run.x + run.width) else {
-			return line.range.end;
-		};
-		let text = &self.text[run.range.clone()];
-		let mut ends: Vec<usize> = text.grapheme_indices(true).map(|(at, _)| at).collect();
-
-		ends.push(text.len());
-		let x_of = |end: usize| run.x + self.measure.width_once(self.style(run), &text[..end]);
-		let after = ends.partition_point(|&end| x_of(end) <= point.x);
-		let next = ends[after.min(ends.len() - 1)];
-		let previous = ends[after.saturating_sub(1)];
-		let nearest = if point.x - x_of(previous) < x_of(next) - point.x {
-			previous
-		} else {
-			next
-		};
-
-		run.range.start + nearest
+		self.hit(point).1
 	}
 
 	/// 点に最も近い文字の境界を、どちらの行かも含めて返す。
 	fn position_at(&self, point: Point) -> TextPosition {
-		let offset = self.offset_at(point);
-		let index = self.line_at(point.y);
+		let (index, offset, run) = self.hit(point);
+		let is_line_end = self.shares_end(index) && offset == self.lines[index].range.end;
+		let line = &self.lines[index];
+		// 向きの変わる境目は2か所に見えるので、指した側を伝える。
+		let is_run_end = run.is_some_and(|run| offset == run.range.end)
+			&& self.run_at(line, offset, true) != self.run_at(line, offset, false);
 
 		TextPosition {
 			offset,
-			line_end: self.shares_end(index) && offset == self.lines[index].range.end,
+			line_end: is_line_end || is_run_end,
 		}
+	}
+
+	/// 見た目の左右か、行の端へ動かす。
+	fn step(&self, from: TextPosition, step: TextStep) -> Option<TextPosition> {
+		Some(self.moved(self.floor(from), step))
 	}
 
 	/// 行ごとに、選択した部分を覆う矩形を返す。
@@ -169,12 +287,7 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 
 		(self.lines.iter())
 			.filter(|line| start < line.full_range.end && end > line.full_range.start)
-			.map(|line| {
-				let left = self.x_in_line(line, start.max(line.range.start).min(line.range.end));
-				let right = self.x_in_line(line, end.min(line.range.end).max(line.range.start));
-
-				Rect::new(left, line.top, (right - left).max(0.0), line.height)
-			})
+			.flat_map(|line| self.selection_in_line(line, &(start..end)))
 			.filter(|rect| rect.width > 0.0)
 			.collect()
 	}

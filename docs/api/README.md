@@ -34,10 +34,11 @@ export default function App(): JSX.Element {
 | `Text` | 文字列や数値を表示する |
 | `Button` | `onPress` が押下を受ける。`disabled` で操作を停止する |
 | `Input` | `value` と `onInput` で入力を管理する。`event.value` が編集後の値。`type`、`placeholder`、`disabled` を指定できる |
-| `TextArea` | 複数行の入力欄。[使い方](../use/text-area.md) |
+| `TextArea` | 複数行の入力欄。[使い方](../use/text-area.md)。自動入力や確定キーは[入力欄の補助](../use/input-hints.md) |
 | `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
 | `Row` / `Column` | 子を横、縦に並べる |
 | `ScrollView` | 収まらない中身をスクロールする。`horizontal` で横向き。大きさは親か CSS で決める |
+| `VirtualList` | 長い一覧の見えている行だけを作る。`items`、行の高さ `itemHeight`(px、全行同じ)、`renderItem` を渡す。`height` か CSS で大きさを決める。行には `gap` を使わず、画面外へ出た行の中の状態は残らない |
 | `SafeAreaView` | 切り欠き、システムバー、キーボードを自動で避ける。[使い方](../use/safe-area-view.md) |
 | `Container` | 中身の幅を 960px までにして中央に置く。`max-width` で変えられる |
 | `Spacer` | 並びの残りの空間を埋める |
