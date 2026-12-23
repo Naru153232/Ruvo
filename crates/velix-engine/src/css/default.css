@@ -28,6 +28,7 @@ button {
 	color: #111827;
 	background-color: #e5e7eb;
 	cursor: pointer;
+	user-select: none;
 }
 
 input,

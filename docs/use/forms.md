@@ -53,7 +53,7 @@ export default function App() {
 - 送信中にもう一度 `submit()` を呼んでも、二重には送りません。`reset()` すると、それより前の送信の結果は状態に反映しません。`onSubmit` の処理そのものは中止しません。
 - `createForm` はコンポーネントの中で、毎回同じ順序で呼びます。モジュール直下でも宣言できますが、開発中にそのファイルを保存すると値は戻ります。
 - 基準の値は最初の呼び出しで決まります。後で `initial` が変わっても置き換わりません。
-- 読み込んだ値を編集する場合は、`reset(読み込んだ値)` で基準にします。
+- 読み込んだ値を編集する場合は、`reset(読み込んだ値)` で基準にします。渡さなかった項目は、最初の `initial` では補いません。
 - 数値の項目は、`event.value` の文字列をアプリで変換します。
 - `Radio` は `checked={form.values.color === "red"}` と `onChange={() => form.set("color", "red")}` でつなぎます。
 - `Select`、`DatePicker`、`TimePicker`、`Tabs` と `Slider` は `value={form.values.項目}` と `onChange={(next) => form.set("項目", next)}` でつなぎます。
