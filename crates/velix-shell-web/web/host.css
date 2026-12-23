@@ -81,6 +81,8 @@ body {
 
 #velix-accessibility > * {
 	position: absolute;
+	margin: 0;
+	resize: none;
 	box-sizing: border-box;
 	padding: 0;
 	border: 0;
