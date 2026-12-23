@@ -210,6 +210,7 @@ impl App {
 			entry: "src/App.tsx".into(),
 			modules,
 			styles,
+			assets: Vec::new(),
 			removed: Vec::new(),
 		});
 		self.engine.frame();
