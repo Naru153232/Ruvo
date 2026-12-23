@@ -52,6 +52,8 @@ export default function App(): JSX.Element {
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
 | `Canvas` | 図形、文字、画像を座標で置く。[使い方](../use/canvas.md) |
 | `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |
+| `Grid` | 子を格子に並べる。`columns` に列の数か `grid-template-columns` の値を渡す。[使い方](../use/layout.md) |
+| `List` | `items` を `renderItem` で1行ずつ並べる。件数が多いときは `VirtualList` を使う |
 | `Stack` | 子を同じ場所に重ねる。[使い方](../use/layout.md) |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
 

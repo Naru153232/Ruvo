@@ -19,6 +19,7 @@ mod keyboard;
 mod picture;
 mod platform;
 mod requests;
+mod screen;
 mod startup;
 mod text_query;
 mod text_types;
