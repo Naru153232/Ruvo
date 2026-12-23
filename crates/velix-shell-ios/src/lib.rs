@@ -8,5 +8,6 @@
 
 pub mod config;
 pub mod dev_link;
+pub mod keys;
 pub mod pointers;
 pub mod viewport;

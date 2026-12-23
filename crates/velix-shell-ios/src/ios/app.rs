@@ -1,0 +1,148 @@
+//! アプリと画面の始まりから終わりまでを UIKit から受け取る。
+//!
+//! 主な機能
+//! - UIScene の構成の指定
+//! - ウィンドウの作成と破棄
+//! - 前面、非アクティブ、背面の切り替わりの通知
+
+use std::cell::RefCell;
+
+use objc2::rc::{Allocated, Retained};
+use objc2::{ClassType, DefinedClass, MainThreadOnly, define_class, msg_send};
+use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
+use objc2_ui_kit::{
+	UIApplication, UIApplicationDelegate, UIScene, UISceneConfiguration, UISceneConnectionOptions,
+	UISceneDelegate, UISceneSession, UIWindow, UIWindowScene, UIWindowSceneDelegate,
+};
+use velix_platform::Lifecycle;
+
+use super::controller::RootController;
+
+define_class!(
+	/// アプリ全体の代理。画面ごとの処理は [`SceneDelegate`] に任せる。
+	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
+	#[unsafe(super(NSObject))]
+	#[thread_kind = MainThreadOnly]
+	pub struct AppDelegate;
+
+	unsafe impl NSObjectProtocol for AppDelegate {}
+
+	unsafe impl UIApplicationDelegate for AppDelegate {
+		/// 画面の構成を返す。Info.plist にクラス名を書かず、ここで型から決める。
+		#[unsafe(method_id(application:configurationForConnectingSceneSession:options:))]
+		fn configuration(
+			&self,
+			_application: &UIApplication,
+			session: &UISceneSession,
+			_options: &UISceneConnectionOptions,
+		) -> Retained<UISceneConfiguration> {
+			let configuration = UISceneConfiguration::configurationWithName_sessionRole(
+				Some(&NSString::from_str("Velix")),
+				&session.role(),
+				self.mtm(),
+			);
+			// SAFETY: SceneDelegate は UIWindowSceneDelegate を実装している。
+			unsafe { configuration.setDelegateClass(Some(SceneDelegate::class())) };
+			configuration
+		}
+	}
+);
+
+/// 表示中のウィンドウと、その中身。
+pub struct Screen {
+	window: Retained<UIWindow>,
+	controller: Retained<RootController>,
+}
+
+define_class!(
+	/// 1つの画面の代理。ウィンドウを所有する。
+	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
+	#[unsafe(super(NSObject))]
+	#[thread_kind = MainThreadOnly]
+	#[ivars = RefCell<Option<Screen>>]
+	pub struct SceneDelegate;
+
+	impl SceneDelegate {
+		/// UIKit が画面を作るときに呼ぶ初期化。
+		#[unsafe(method_id(init))]
+		fn init(this: Allocated<Self>) -> Retained<Self> {
+			let this = this.set_ivars(RefCell::new(None));
+			// SAFETY: NSObject の init の形と一致する。
+			unsafe { msg_send![super(this), init] }
+		}
+	}
+
+	unsafe impl NSObjectProtocol for SceneDelegate {}
+
+	unsafe impl UISceneDelegate for SceneDelegate {
+		/// ウィンドウを作って表示する。
+		#[unsafe(method(scene:willConnectToSession:options:))]
+		fn connect(
+			&self,
+			scene: &UIScene,
+			_session: &UISceneSession,
+			_options: &UISceneConnectionOptions,
+		) {
+			let Some(scene) = scene.downcast_ref::<UIWindowScene>() else {
+				return;
+			};
+			let mtm = self.mtm();
+			let controller = RootController::new(mtm);
+			let window = UIWindow::initWithWindowScene(UIWindow::alloc(mtm), scene);
+			window.setRootViewController(Some(&controller));
+			*self.ivars().borrow_mut() = Some(Screen { window: window.clone(), controller });
+			window.makeKeyAndVisible();
+		}
+
+		/// 画面が捨てられた。Engine と通信も終わらせる。
+		#[unsafe(method(sceneDidDisconnect:))]
+		fn disconnect(&self, _scene: &UIScene) {
+			let screen = self.ivars().borrow_mut().take();
+			if let Some(screen) = screen {
+				screen.controller.shut_down();
+				screen.window.setRootViewController(None);
+			}
+		}
+
+		/// 前面に出る。まだ操作はできない。
+		#[unsafe(method(sceneWillEnterForeground:))]
+		fn enter_foreground(&self, _scene: &UIScene) {
+			self.lifecycle(Lifecycle::Inactive);
+		}
+
+		/// 操作できるようになった。
+		#[unsafe(method(sceneDidBecomeActive:))]
+		fn become_active(&self, _scene: &UIScene) {
+			self.lifecycle(Lifecycle::Active);
+		}
+
+		/// 通知センターや着信などで操作できなくなる。
+		#[unsafe(method(sceneWillResignActive:))]
+		fn resign_active(&self, _scene: &UIScene) {
+			self.lifecycle(Lifecycle::Inactive);
+		}
+
+		/// 見えなくなった。この後まもなくアプリは止められる。
+		#[unsafe(method(sceneDidEnterBackground:))]
+		fn enter_background(&self, _scene: &UIScene) {
+			self.lifecycle(Lifecycle::Background);
+		}
+	}
+
+	unsafe impl UIWindowSceneDelegate for SceneDelegate {}
+);
+
+impl SceneDelegate {
+	/// 状態の変化を画面に伝える。
+	fn lifecycle(&self, state: Lifecycle) {
+		// 処理中に UIKit がこの代理を呼び返しても借用が重ならないよう、先に取り出す。
+		let controller = self
+			.ivars()
+			.borrow()
+			.as_ref()
+			.map(|screen| screen.controller.clone());
+		if let Some(controller) = controller {
+			controller.lifecycle(state);
+		}
+	}
+}
