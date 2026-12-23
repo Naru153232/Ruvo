@@ -29,6 +29,7 @@ final class Native {
 	static final int SELECTION = 1 << 5;
 	static final int STATUS = 1 << 6;
 	static final int RECREATE_SURFACE = 1 << 7;
+	static final int TEXT_SELECTION = 1 << 8;
 
 	/** lifecycle に渡す状態。 */
 	static final int ACTIVE = 0;
@@ -86,6 +87,22 @@ final class Native {
 
 	/** 文字を設定する前に入力欄の編集を始める。閉じたキーボードは出し直さない。 */
 	static native boolean startEditing(long id, long node);
+
+	/**
+	 * 入力欄の外で選んだ文字の両端を読む。選んでいなければ false。
+	 *
+	 * @param area 先頭と末尾のキャレットの、左、上、幅、高さを書き込む、長さ8の配列。単位は物理ピクセル
+	 */
+	static native boolean textSelection(long id, float[] area);
+
+	/** 選択範囲の先頭か末尾のつまみを動かし始める。 */
+	static native void holdSelection(long id, boolean start);
+
+	/** 動かしているつまみを、物理ピクセルの位置に最も近い文字まで動かす。 */
+	static native void extendSelection(long id, float x, float y);
+
+	/** 入力欄の外の選択をやめる。 */
+	static native void clearSelection(long id);
 
 	/** スライダーを1段階だけ上げるか下げる。アプリが受け取らなければ false。 */
 	static native boolean adjust(long id, long node, boolean increase);
