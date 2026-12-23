@@ -4,7 +4,7 @@
 function installPackage(entry, factories) {
 	installVelixRuntime((modules, load, guard) => {
 		for (const [id, run] of factories) {
-			modules.set(id, { run, exports: null, deps: new Set() });
+			modules.set(id, { run, exports: null });
 		}
 		let started = false;
 		return {
@@ -12,7 +12,7 @@ function installPackage(entry, factories) {
 			start() {
 				if (started) return "false";
 				started = true;
-				return String(guard(() => load(entry, null)));
+				return String(guard(() => load(entry)));
 			},
 		};
 	});

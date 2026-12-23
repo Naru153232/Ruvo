@@ -18,6 +18,8 @@ pub struct NativeFeatures {
 pub struct AppBundle {
 	pub code: String,
 	pub features: NativeFeatures,
+	/// 静的な経路がなく、import() を経由したときだけ評価する ID。解析できない場合は None。
+	pub lazy_modules: Option<Vec<String>>,
 }
 
 /// velix-protocol の `update` から `rev` を除いたもの。

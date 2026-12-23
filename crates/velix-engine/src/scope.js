@@ -63,6 +63,10 @@ function moduleScopes(guard) {
 			current = { cleanups, keys };
 			try {
 				return evaluate(...args);
+			} catch (error) {
+				// import() の失敗は同期更新の巻き戻しの後でも起こるため、ここで解除する。
+				dispose();
+				throw error;
 			} finally {
 				current = parent;
 			}

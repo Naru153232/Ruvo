@@ -38,9 +38,13 @@ impl UpdateSet {
 		output.push_str("installPackage(");
 		output.push_str(&crate::module::quote(&self.entry));
 		output.push_str(", [\n");
-		let keep = tree_shaking.then(|| self.reachable()).flatten();
+		let reachable = self.reachable();
 		for module in &self.modules {
-			if keep.as_ref().is_some_and(|ids| !ids.contains(&module.id)) {
+			if tree_shaking
+				&& reachable
+					.as_ref()
+					.is_some_and(|ids| !ids.all.contains(&module.id))
+			{
 				continue;
 			}
 			features.storage |= module.id == "velix/storage";
@@ -66,6 +70,15 @@ impl UpdateSet {
 				error.message.to_string(),
 			)]));
 		}
+		// 公開 API から組み立てた UpdateSet でも外部に解決を委ねる import() を残さない。
+		if let Some(import) = parsed.module_record.dynamic_imports.first() {
+			return Err(Diagnostics(vec![diagnostics::at(
+				"application.js",
+				&output,
+				import.span.start as usize,
+				"unresolved dynamic import() in application bundle",
+			)]));
+		}
 		let code = if minify {
 			Codegen::new()
 				.with_options(CodegenOptions::minify())
@@ -74,23 +87,36 @@ impl UpdateSet {
 		} else {
 			output
 		};
-		Ok(AppBundle { code, features })
+		Ok(AppBundle {
+			code,
+			features,
+			lazy_modules: reachable.map(|ids| ids.lazy),
+		})
 	}
 
 	/// エントリから静的・動的 import をたどる。解析できない場合は安全側に倒して全件残す。
-	fn reachable(&self) -> Option<HashSet<String>> {
+	fn reachable(&self) -> Option<Reachable> {
 		let by_id: HashMap<_, _> = self.modules.iter().map(|m| (&m.id, &m.code)).collect();
-		let mut seen = HashSet::new();
+		let mut reached = Reachable::default();
+		let mut delayed = false;
 		let mut imports = Imports {
 			pending: vec![self.entry.clone()],
+			later: Vec::new(),
 			unknown: false,
 		};
-		while let Some(id) = imports.pending.pop() {
-			if seen.contains(&id) {
+		// 静的な経路を先にすべてたどる。両方の経路から届く共有モジュールは初期評価に数える。
+		while let Some(id) = imports.pending.pop().or_else(|| {
+			delayed = true;
+			imports.later.pop()
+		}) {
+			if reached.all.contains(&id) {
 				continue;
 			}
 			let code = by_id.get(&id)?;
-			seen.insert(id);
+			if delayed {
+				reached.lazy.push(id.clone());
+			}
+			reached.all.insert(id);
 			let allocator = Allocator::default();
 			let parsed = Parser::new(&allocator, code, SourceType::mjs()).parse();
 			if !parsed.diagnostics.is_empty() {
@@ -101,12 +127,20 @@ impl UpdateSet {
 				return None;
 			}
 		}
-		Some(seen)
+		reached.lazy.sort_unstable();
+		Some(reached)
 	}
+}
+
+#[derive(Default)]
+struct Reachable {
+	all: HashSet<String>,
+	lazy: Vec<String>,
 }
 
 struct Imports {
 	pending: Vec<String>,
+	later: Vec<String>,
 	unknown: bool,
 }
 
@@ -120,7 +154,11 @@ impl<'a> Visit<'a> for Imports {
 				call.arguments.first().and_then(|arg| arg.as_expression())
 				&& let Some(id) = value.value.as_str()
 			{
-				self.pending.push(id.to_string());
+				if name.name == "__importAsync" {
+					self.later.push(id.to_string());
+				} else {
+					self.pending.push(id.to_string());
+				}
 			} else {
 				self.unknown = true;
 			}

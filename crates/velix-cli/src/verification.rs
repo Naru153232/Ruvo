@@ -131,7 +131,7 @@ impl Project {
 				"{}",
 				json!({
 					"entry": files.entry, "bundleBytes": bytes,
-					"nativeFeatures": bundle.features,
+					"nativeFeatures": bundle.features, "lazyModules": bundle.lazy_modules,
 					"modules": modules, "styles": styles, "assets": assets,
 				})
 			);
@@ -145,6 +145,13 @@ impl Project {
 				bundle.features.notifications,
 				bundle.features.camera
 			);
+			match &bundle.lazy_modules {
+				Some(ids) if !ids.is_empty() => {
+					println!("遅延評価 {} 件 • {}", ids.len(), ids.join(", "))
+				}
+				None => println!("遅延評価の対象を判定できません"),
+				_ => {}
+			}
 			println!("変換後、圧縮前の各ファイル");
 			for item in modules.iter().chain(&styles).chain(&assets) {
 				println!(

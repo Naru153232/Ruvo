@@ -288,7 +288,7 @@ fn deleting_an_imported_file_is_an_error() {
 fn unsupported_imports_and_bad_css_are_diagnosed() {
 	for (src, needle) in [
 		("import x from \"react\";\nx;\n", "react"),
-		("const m = import(\"./main\");\n", "dynamic import"),
+		("const m = import(path);\n", "dynamic import"),
 		("import s from \"./a.css\";\ns;\n", ".module.css"),
 		("import \"../outside\";\n", "outside"),
 	] {

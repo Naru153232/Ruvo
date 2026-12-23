@@ -57,26 +57,50 @@ function installVelixRuntime(provideModules) {
 
 	/** 読み込み済みのモジュール。`exports` が `null` なら、まだ評価していない。 */
 	const modules = new Map();
-	/** モジュールを、まだなら評価して、公開しているものを返す。 */
-	function load(id, importer) {
-		importer?.deps.add(id);
+	/** 循環参照は準備中の公開値を共有し、評価失敗後は同じ例外を返す。 */
+	function load(id) {
 		const record = modules.get(id);
 		if (!record) throw new Error(`モジュールが見つかりません: ${id}`);
+		if ("error" in record) throw record.error;
 		if (record.exports) return record.exports;
-		const exports = (record.exports = {});
+
+		/** 開発中の差し替えでは、実行した依存だけをたどる。 */
+		function requireModule(next) {
+			record.deps?.add(next);
+			return load(next);
+		}
+
+		/** 呼び出し元の処理が終わってから、同じ世代に属する同梱モジュールを評価する。 */
+		function loadLater(next) {
+			return Promise.resolve().then(() => {
+				if (modules.get(id) !== record || "error" in record) {
+					throw new Error(`呼び出し元のモジュールは無効です: ${id}`);
+				}
+				return requireModule(next);
+			});
+		}
+
+		const exports = (record.exports = Object.create(null));
+		/** 他のモジュールが公開した値の更新もそのまま参照する。 */
 		const define = (name, get) =>
 			Object.defineProperty(exports, name, { enumerable: true, configurable: true, get });
-		record.run.call(
-			undefined,
-			(next) => load(next, record),
-			(getters) => Object.entries(getters).forEach(([name, get]) => define(name, get)),
-			(other) => {
-				for (const name of Object.keys(other)) {
-					if (name !== "default" && !(name in exports)) define(name, () => other[name]);
-				}
-			},
-			async (next) => load(next, record),
-		);
+		try {
+			record.run.call(
+				undefined,
+				requireModule,
+				(getters) => Object.entries(getters).forEach(([name, get]) => define(name, get)),
+				(other) => {
+					for (const name of Object.keys(other)) {
+						if (name !== "default" && !(name in exports)) define(name, () => other[name]);
+					}
+				},
+				loadLater,
+			);
+		} catch (error) {
+			record.error = error;
+			record.exports = null;
+			throw error;
+		}
 		return exports;
 	}
 

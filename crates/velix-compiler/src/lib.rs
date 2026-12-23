@@ -18,6 +18,7 @@ mod config;
 mod css_import;
 mod css_modules;
 mod diagnostics;
+mod expressions;
 mod json;
 mod keys;
 mod module;
@@ -227,7 +228,7 @@ impl Compiler {
 		for import in &imports {
 			self.visit(import, walk);
 		}
-		// import 先を先に並べる。モジュールが評価される順になる。
+		// 依存先を先に登録する。import() の対象は実行時に呼び出した時点で評価する。
 		let script = &self.scripts[id];
 		walk.state.modules.push(Module {
 			id: id.to_string(),

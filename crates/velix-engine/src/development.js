@@ -52,7 +52,7 @@ function developmentModules(modules, load, guard) {
 			const factory = pending.get(id) ?? modules.get(id)?.factory;
 			if (factory) modules.set(id, makeRecord(factory));
 		}
-		const done = guard(() => void load(entry, null));
+		const done = guard(() => void load(entry));
 		retryReset = !done && restart;
 		if (!done) {
 			// 描画に失敗した更新では、以前の画面とその値を使い続ける。

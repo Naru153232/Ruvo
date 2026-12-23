@@ -3,17 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use oxc::allocator::Allocator;
-use oxc::ast::ast::{
-	ArrowFunctionExpression, AwaitExpression, Function, ImportDeclarationSpecifier,
-	ImportExpression, ImportMeta, Program, Statement, StringLiteral,
-};
-use oxc::ast_visit::{Visit, walk};
+use oxc::ast::ast::{ImportDeclarationSpecifier, Program, Statement, StringLiteral};
 use oxc::codegen::{Codegen, CodegenOptions};
 use oxc::diagnostics::OxcDiagnostic;
 use oxc::parser::Parser;
 use oxc::semantic::{Scoping, SemanticBuilder};
 use oxc::span::SourceType;
-use oxc::syntax::scope::ScopeFlags;
 use oxc::transformer::{TransformOptions, Transformer};
 
 use crate::assets::is_asset;
@@ -30,7 +25,7 @@ pub(crate) struct Import {
 pub(crate) struct Script {
 	pub code: String,
 	pub map: Option<String>,
-	/// ソースに現れる順。CSS も含む。
+	/// 静的な依存、遅延評価する依存の順。CSS も含む。
 	pub imports: Vec<Import>,
 }
 
@@ -138,12 +133,6 @@ fn rewrite_imports<'a>(
 ) -> Result<Vec<Import>, Vec<Diagnostic>> {
 	let mut errors = Vec::new();
 
-	let mut unsupported = Unsupported::default();
-	unsupported.visit_program(program);
-	for (offset, message) in unsupported.found {
-		errors.push(diagnostics::at(id, source, offset, message));
-	}
-
 	let mut imports = Vec::new();
 	let mut rewrite = |literal: &mut StringLiteral<'a>| -> Option<String> {
 		// 孤立サロゲートを含む指定子はファイル名になれない。
@@ -208,6 +197,10 @@ fn rewrite_imports<'a>(
 		}
 		_ => true,
 	});
+	// 静的な import の後に、必要になったときだけ評価する依存先をたどる。
+	for (offset, message) in crate::expressions::rewrite(allocator, program, rewrite) {
+		errors.push(diagnostics::at(id, source, offset, message));
+	}
 	for offset in named_css {
 		let message = "CSS modules have only a default export; write `import styles from`";
 		errors.push(diagnostics::at(id, source, offset, message));
@@ -229,54 +222,5 @@ fn rewrite_imports<'a>(
 		Ok(imports)
 	} else {
 		Err(errors)
-	}
-}
-
-/// 関数本体の形にできない構文を探す。
-#[derive(Default)]
-struct Unsupported {
-	/// 関数の入れ子の深さ。
-	depth: usize,
-	found: Vec<(usize, &'static str)>,
-}
-
-impl<'a> Visit<'a> for Unsupported {
-	/// `import()` は未対応。
-	fn visit_import_expression(&mut self, expression: &ImportExpression<'a>) {
-		self.found.push((
-			expression.span.start as usize,
-			"dynamic import() is not supported yet",
-		));
-	}
-
-	/// `import.meta` は未対応。
-	fn visit_import_meta(&mut self, meta: &ImportMeta) {
-		self.found
-			.push((meta.span.start as usize, "import.meta is not supported"));
-	}
-
-	/// モジュール直下の `await` は使えない。
-	fn visit_await_expression(&mut self, expression: &AwaitExpression<'a>) {
-		if self.depth == 0 {
-			self.found.push((
-				expression.span.start as usize,
-				"top-level await is not supported",
-			));
-		}
-		walk::walk_await_expression(self, expression);
-	}
-
-	/// 関数の中かどうかを数える。
-	fn visit_function(&mut self, function: &Function<'a>, flags: ScopeFlags) {
-		self.depth += 1;
-		walk::walk_function(self, function, flags);
-		self.depth -= 1;
-	}
-
-	/// アロー関数も同じ。
-	fn visit_arrow_function_expression(&mut self, arrow: &ArrowFunctionExpression<'a>) {
-		self.depth += 1;
-		walk::walk_arrow_function_expression(self, arrow);
-		self.depth -= 1;
 	}
 }

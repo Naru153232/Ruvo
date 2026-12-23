@@ -20,7 +20,7 @@
 | `snapshot()` | 接続し直した端末に渡すための全件。最初の成功前は None |
 | `UpdateSet::into_update(rev)` | 通信で使う通し番号を持った更新 |
 | `UpdateSet::bundle_with_options(tree_shaking, minify)` | 固定された関数で構成した配布用 JavaScript |
-| `UpdateSet::package(tree_shaking, minify)` | 配布コード `code` と同じモジュール集合から判定した `features` |
+| `UpdateSet::package(tree_shaking, minify)` | 配布コード `code` と同じモジュール集合から判定した `features`、遅延評価の対象 `lazy_modules` |
 
 SDK は import をたどって必要なモジュールを初回に変換します。以後は変換結果をプロセス内で共有します。保存で参照先が変わると、追加した機能とその依存を転送し、使わなくなったモジュールは削除します。
 
@@ -32,9 +32,26 @@ SDK は import をたどって必要なモジュールを初回に変換しま�
 
 スクリプトは変換結果が変わったものだけを送信します。依存元の再評価を決めるのは受信側です。CSS の順序や中身が変わるとスタイル一覧を送り直し、削除は ID で通知します。アセットは変更したデータだけを送ります。
 
+## 必要になったときに評価する
+
+[和の色見本](../examples/device/src/App.tsx) は「数値を見る」を押して初めて [色の変換](../examples/device/src/values.ts) を読み込みます。関数の中では次のように書けます。
+
+```ts
+/** 選んだ色の RGB 値を表示する。 */
+async function rgb(code: string): Promise<string> {
+	const { values } = await import("./values");
+	return values(code).rgb;
+}
+```
+
+初回の呼び出し元の処理が終わった後、同梱した関数を評価します。同じファイルを複数回読み込んでも評価は一度です。例外は Promise の失敗として受け取ります。失敗した版の同じ呼び出しは再度失敗し、開発中に修正を保存すると新しい版を試せます。
+
+`velix inspect --root examples/device --json` の `lazyModules` で対象を確認できます。別の静的な参照からも読み込まれるファイルは含みません。必要なネイティブ機能は遅延先の依存も含めて判定します。CSS と素材は最初に用意し、JS もすべて同梱します。[設計判断](decisions/lazy.md) に更新中の振る舞いを記載しました。
+
 ## 制限
 
-- CommonJS 専用パッケージ、`import.meta`、トップレベルの await、動的な `import()` には対応していません。
+- CommonJS 専用パッケージ、`import.meta`、トップレベルの await には対応していません。
+- `import()` に指定できるのはビルド時に解決できる文字列リテラル一つです。変数、テンプレート文字列、URL、追加のオプションは使えません。通常の CSS は静的 import で読み込みます。内部の `__importAsync` は名前に使わないでください。
 - Node.js や DOM の機能を必要とする npm パッケージがネイティブホストで動く保証はありません。
 - CSS の `url()` による背景画像指定は未対応です。画像の拡張子を解決できてもデコードの可否はホストによって異なります。
 - 未使用コードの削除はモジュール単位です。型検査と変換は別の処理なので、型検査を通過しても未対応の構文は変換エラーになる場合があります。
