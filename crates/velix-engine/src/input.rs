@@ -8,11 +8,11 @@ use velix_platform::{
 	PointerPhase, TextSystem, Time, WheelEvent,
 };
 
-use crate::css::style::Overflow;
+use crate::css::style::{Overflow, Position};
 use crate::engine::Engine;
 use crate::hit::{hit, screen_rect, scroll_range};
 use crate::text_input::Caret;
-use crate::tree::Tree;
+use crate::tree::{Node, Tree};
 
 /// 指がこれより動いたら、押す操作ではなくスクロールとみなす。
 const TOUCH_SLOP: f32 = 8.0;
@@ -290,7 +290,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if event.kind == PointerKind::Touch {
 				let focus = focus_target(&self.tree, target);
 				self.focus(focus, false);
-				if focus == Some(target) && self.tree.nodes[&target].tag() == "input" {
+				let is_input = |node: &Node| node.tag() == "input";
+				// フォーカスの通知の中で、アプリが消していることがある。
+				if focus == Some(target) && self.tree.get(target).is_some_and(is_input) {
 					self.place_caret(target, point, false);
 				}
 			}
@@ -386,7 +388,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 要素が見えるように、祖先をスクロールする。
 	fn reveal(&mut self, id: NodeId) {
-		for ancestor in self.tree.path(id).skip(1).collect::<Vec<_>>() {
+		let is_fixed = |id: &NodeId| self.tree.nodes[id].style.layout.position == Position::Fixed;
+		// 画面に固定した要素より外側は、スクロールしても見え方が変わらない。
+		let inside = self.tree.path(id).take_while(|id| !is_fixed(id)).count();
+		for ancestor in self
+			.tree
+			.path(id)
+			.take(inside + 1)
+			.skip(1)
+			.collect::<Vec<_>>()
+		{
+			// `scroll` の通知を受けたアプリが、消していることがある。
+			if self.tree.get(id).is_none() || self.tree.get(ancestor).is_none() {
+				return;
+			}
 			let range = scroll_range(&self.tree, ancestor, &self.viewport);
 			if range == Point::default() {
 				continue;
@@ -455,7 +470,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn scroll(&mut self, target: NodeId, mut delta: Point) -> bool {
 		let mut moved = false;
 		for id in self.tree.path(target).collect::<Vec<_>>() {
-			let old = self.tree.nodes[&id].layout.scroll;
+			// `scroll` の通知を受けたアプリが、この祖先を消すことがある。
+			let Some(node) = self.tree.get(id) else {
+				break;
+			};
+			let old = node.layout.scroll;
 			let new = self.scroll_target(id, delta);
 			if new != old {
 				moved = true;
@@ -545,7 +564,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return true;
 		}
 		let focus = self.tree.interaction.focus;
-		let is_button = focus.is_some_and(|id| self.tree.nodes[&id].tag() == "button");
+		let is_button = focus.is_some_and(|id| {
+			self.tree.nodes[&id].tag() == "button" && !is_disabled(&self.tree, id)
+		});
 		match &*event.key {
 			"Tab" if event.down => self.move_focus(event.modifiers.shift),
 			"Escape" if event.down && focus.is_some() => {

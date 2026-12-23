@@ -166,3 +166,13 @@ fn stretched_items_respect_their_limits() {
 	assert_eq!(row[0], [0.0, 0.0, 10.0, 40.0]);
 	assert_eq!(row[1], [10.0, 0.0, 10.0, 320.0]);
 }
+
+/// `display: block` の中では、子が伸び縮みしないことを確認する。
+#[test]
+fn block_children_keep_their_height() {
+	let boxes = place("display:block", &["height:200px", "height:200px"]);
+	assert_eq!(boxes[0], [0.0, 0.0, 400.0, 200.0]);
+	assert_eq!(boxes[1], [0.0, 200.0, 400.0, 200.0]);
+	let boxes = place("display:block", &["height:20px;flex-grow:1"]);
+	assert_eq!(boxes[0], [0.0, 0.0, 400.0, 20.0]);
+}

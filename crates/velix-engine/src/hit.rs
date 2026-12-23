@@ -2,7 +2,7 @@
 
 use velix_platform::{NodeId, Point, Rect, Viewport};
 
-use crate::css::style::{Display, Overflow};
+use crate::css::style::{Display, Overflow, Position};
 use crate::paint::{fixed_nodes, fixed_origin, paint_order};
 use crate::text::Run;
 use crate::tree::Tree;
@@ -53,12 +53,14 @@ fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<NodeId> {
 	if child.is_some() {
 		return child;
 	}
-	if style.text.no_pointer || style.text.hidden {
-		return None;
-	}
+	// 配置し直す前は、消えた要素が段落に残っていることがある。
+	let accepts = |id: &NodeId| {
+		let text = tree.get(*id).map(|node| &node.style.text);
+		text.is_some_and(|text| !text.no_pointer && !text.hidden)
+	};
 	let mut runs = node.layout.runs.iter();
-	let text = runs.find_map(|run| hit_run(run, inner));
-	text.or(inside.then_some(id))
+	let text = runs.find_map(|run| hit_run(run, inner)).filter(accepts);
+	text.or_else(|| Some(id).filter(|id| inside && accepts(id)))
 }
 
 /// 段落の中の、点の下にある文字列の要素を返す。
@@ -72,13 +74,21 @@ fn hit_run(run: &Run, point: Point) -> Option<NodeId> {
 
 /// 画面の左上から見た、枠の左上の位置を返す。変形は考えない。
 pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
-	let mut rect = tree.nodes[&id].layout.rect;
-	for ancestor in tree.path(id).skip(1) {
-		let layout = &tree.nodes[&ancestor].layout;
-		rect = rect.offset(
-			layout.rect.x - layout.scroll.x,
-			layout.rect.y - layout.scroll.y,
-		);
+	let size = tree.nodes[&id].layout.rect;
+	let mut rect = Rect::new(0.0, 0.0, size.width, size.height);
+	for id in tree.path(id) {
+		let node = &tree.nodes[&id];
+		if node.style.layout.position == Position::Fixed {
+			// 固定した要素は、祖先がスクロールしても動かない。
+			let at = fixed_origin(tree, id);
+			return rect.offset(at.x, at.y);
+		}
+		let scroll = match node.parent.and_then(|parent| tree.get(parent)) {
+			Some(parent) => parent.layout.scroll,
+			None => Point::default(),
+		};
+		let at = node.layout.rect;
+		rect = rect.offset(at.x - scroll.x, at.y - scroll.y);
 	}
 	rect
 }

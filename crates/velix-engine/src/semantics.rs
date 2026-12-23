@@ -8,11 +8,18 @@ use crate::hit::screen_rect;
 use crate::input::is_disabled;
 use crate::tree::{Content, Tree};
 
-/// 要素の中の文字をつなげて返す。
+/// 要素の中の、隠していない文字をつなげて返す。
 fn text_of(tree: &Tree, id: NodeId) -> String {
 	let node = &tree.nodes[&id];
 	match &node.content {
-		Content::Text(text) => text.clone(),
+		Content::Text(text) => {
+			let parent = node.parent.and_then(|parent| tree.get(parent));
+			match parent.is_some_and(|parent| parent.style.text.hidden) {
+				true => String::new(),
+				false => text.clone(),
+			}
+		}
+		Content::Element(_) if node.style.layout.display == Display::None => String::new(),
 		Content::Element(_) => {
 			let parts = node.children.iter().map(|child| text_of(tree, *child));
 			parts.collect::<String>()
@@ -46,7 +53,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let Some(element) = node.element() else {
 				continue;
 			};
-			if node.style.layout.display == Display::None || node.style.text.hidden {
+			if node.style.layout.display == Display::None {
+				continue;
+			}
+			if node.style.text.hidden {
+				// 隠した要素の中にも、見える要素を置ける。
+				stack.extend(node.children.iter().rev());
 				continue;
 			}
 			let role = match &*element.tag {
