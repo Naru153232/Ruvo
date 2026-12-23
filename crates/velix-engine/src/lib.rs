@@ -4,6 +4,7 @@
 //! 更新を [`Engine::apply_update`]、OSのイベントを [`Engine::handle`] に渡す。描画を頼まれたら
 //! [`Engine::frame`] が返す画面を描く。
 
+mod assets;
 pub mod css;
 mod edit;
 mod engine;
