@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 const runner = "dev.velix.checks.VelixChecks";
 
 /** CLI と同様に番号が一番大きい正式版のツールを選ぶ。 */
-function latest(parent, filter, file) {
+function latest(parent: string, filter: RegExp, file: string): string {
 	const names = readdirSync(parent).filter((name) =>
 		filter.test(name) && existsSync(join(parent, name, file)));
 	names.sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
@@ -17,7 +17,7 @@ function latest(parent, filter, file) {
 }
 
 /** SDK に同梱されたビルドツールと JDK だけを使う。 */
-function compile(dir, id, target) {
+function compile(dir: string, id: string, target: string): string {
 	const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ??
 		join(homedir(), "Library/Android/sdk");
 	const tools = latest(join(sdk, "build-tools"), /^\d+\.\d+\.\d+$/, "aapt2");
@@ -27,7 +27,7 @@ function compile(dir, id, target) {
 	const debug = join(process.env.ANDROID_USER_HOME ?? join(homedir(), ".android"), "debug.keystore");
 	const source = resolve("scripts/mobile/android/VelixChecks.java");
 	/** 引数をシェルで展開せず、テスト専用の場所だけに出力する。 */
-	function run(command, ...args) {
+	function run(command: string, ...args: string[]): void {
 		execFileSync(command, args, { cwd: dir, stdio: "inherit", timeout: 60000 });
 	}
 	mkdirSync(dir);
@@ -54,7 +54,7 @@ function compile(dir, id, target) {
 }
 
 /** 検査専用のアプリ ID と実行結果を照合し、成功・失敗にかかわらずテスト APK を外す。 */
-export function verifyInput(root, target, adb) {
+export function verifyInput(root: string, target: string, adb: (...args: string[]) => string): void {
 	assert.match(target, /^dev\.velix\.verify\.v\d+\.(input|touch|notifications|denied|camera|location)$/);
 	const id = target + ".tests";
 	const apk = compile(join(root, id), id, target);

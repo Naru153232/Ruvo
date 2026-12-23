@@ -7,10 +7,10 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const guides = [];
+const guides: string[] = [];
 
 /** ルート直下と docs 以下の Markdown だけを列挙する。 */
-function collect(directory) {
+function collect(directory: string): void {
 	for (const item of readdirSync(directory, { withFileTypes: true })) {
 		const file = join(directory, item.name);
 		if (item.isDirectory() && (directory !== root || item.name === "docs")) {

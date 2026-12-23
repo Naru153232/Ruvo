@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 const cli = resolve(process.env.CARGO_TARGET_DIR ?? "target", "release/velix");
 
 /** 既存プロジェクトを変更せず、検査のために指定した ID でビルドする。 */
-export function buildSample(root, os, name, id) {
+export function buildSample(root: string, os: "ios" | "android", name: string, id: string): string {
 	const dir = join(root, name);
 	execFileSync(cli, ["create", dir]);
 	const sample = name === "denied" ? "notifications" : name;

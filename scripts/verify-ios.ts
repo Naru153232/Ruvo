@@ -7,30 +7,33 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildSample } from "./mobile/build.mjs";
+import { buildSample } from "./mobile/build.ts";
+
+/** simctl の一覧のうち、端末の選択に使う項目。 */
+type Device = { udid: string; deviceTypeIdentifier?: string };
 
 /** 検査専用端末の作成と削除に使う。既存端末を起動・停止しない。 */
-function simulator(...args) {
+function simulator(...args: string[]): string {
 	return execFileSync("xcrun", ["simctl", ...args], {
 		encoding: "utf8", timeout: 300000, maxBuffer: 8 * 1024 * 1024,
 	}).trim();
 }
 
 /** 選択した参照端末か、利用できる新しい iOS の iPhone を使う。 */
-function configuration(reference) {
-	const { devices } = JSON.parse(simulator("list", "devices", "available", "--json"));
+function configuration(reference: string | undefined): [string, string] {
+	const { devices }: { devices: Record<string, Device[]> } = JSON.parse(simulator("list", "devices", "available", "--json"));
 	const versions = Object.keys(devices).filter((runtime) =>
 		/\.iOS-(\d+)-/.test(runtime) && Number(runtime.split("-")[1]) >= 17);
 	versions.sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
 	for (const runtime of versions) {
 		const match = devices[runtime].find((device) =>
 			device.deviceTypeIdentifier?.includes(".iPhone-") && (!reference || reference === device.udid));
-		if (match) return [match.deviceTypeIdentifier, runtime];
+		if (match) return [match.deviceTypeIdentifier!, runtime];
 	}
 	throw Error("iOS 17 以降の iPhone シミュレーターを準備してください");
 }
 
-const cases = {
+const cases: Record<string, string> = {
 	counter: "testCounter", input: "testTyping", touch: "testTouches",
 	navigation: "testNavigation", device: "testPalette", preferences: "testStorage",
 	notifications: "testNotifications", denied: "testDenial", camera: "testCameraFallback",
@@ -40,14 +43,14 @@ assert(selected.every((name) => Object.hasOwn(cases, name)), "サンプルの名
 const names = [...new Set(selected)];
 
 /** コードと設定だけを一時フォルダに移し、テスト専用プロジェクトを作る。 */
-function prepare(root) {
+function prepare(root: string): string[] {
 	cpSync("scripts/mobile/ios", root, { recursive: true });
 	execFileSync("xcodegen", ["generate"], { cwd: root, stdio: "inherit" });
 	return names.map((name) => buildSample(root, "ios", name, "dev.velix.verify." + name));
 }
 
 /** 選択されたアプリを入れ、同じ端末を使って一つずつ操作する。 */
-function verify(root, id, apps) {
+function verify(root: string, id: string, apps: string[]): void {
 	simulator("bootstatus", id, "-b");
 	for (const app of apps) simulator("install", id, app);
 	test(root, id, "VelixUI", names.map((name) => "-only-testing:VelixUI/VelixTests/" + cases[name]));
@@ -57,7 +60,7 @@ function verify(root, id, apps) {
 }
 
 /** 通常の画面操作を先に検査し、API を検査するサンプルごとに同梱版をホストへ移す。 */
-function test(root, id, scheme, filters, sample) {
+function test(root: string, id: string, scheme: string, filters: string[], sample?: string): void {
 	const report = join(root, (sample ?? "screens") + ".xcresult");
 	const settings = sample ? ["VELIX_TEST_SAMPLE=" + sample] : [];
 	execFileSync("xcodebuild", [

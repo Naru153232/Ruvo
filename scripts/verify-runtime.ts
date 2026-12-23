@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 
-const dir = process.argv[2];
+const dir = process.argv[2]!;
 const features = process.argv[3];
 if (features && features !== "base") {
 	const options = features.split(",");
@@ -19,7 +19,7 @@ let app = false;
 let binary = false;
 
 /** テスト用アプリの要求に合わせ、OS の参照と設定ファイル処理の有無を確認する。 */
-function checkFeatures(name, bytes) {
+function checkFeatures(name: string, bytes: Buffer): void {
 	if (!features) return;
 	const storage = features.includes("storage");
 	const files = features.includes("files");
@@ -57,7 +57,7 @@ function checkFeatures(name, bytes) {
 }
 
 /** バイナリを文字列に変換せず、既知の開発時の識別子が混入した場合に失敗する。 */
-function inspect(directory) {
+function inspect(directory: string): void {
 	for (const item of readdirSync(directory, { withFileTypes: true })) {
 		const file = join(directory, item.name);
 		if (item.isDirectory()) {

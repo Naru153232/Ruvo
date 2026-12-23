@@ -1,0 +1,16 @@
+{
+	"compilerOptions": {
+		"target": "es2022",
+		"module": "nodenext",
+		"strict": true,
+		"noImplicitReturns": true,
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"lib": ["es2022", "dom"],
+		"types": ["node"],
+		"typeRoots": ["../packages/velix/node_modules/@types"]
+	},
+	"include": ["**/*.ts"]
+}
