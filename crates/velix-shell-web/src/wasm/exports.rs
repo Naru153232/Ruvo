@@ -132,6 +132,8 @@ extern "C" fn velix_viewport(
 		reduced_motion: reduced_motion != 0,
 		font_scale,
 		high_contrast: high_contrast != 0,
+		// 折り目の位置はまだ受け取らない。
+		fold: None,
 	};
 
 	VIEWPORT.set(viewport);
