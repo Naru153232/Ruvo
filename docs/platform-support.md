@@ -1,6 +1,6 @@
 # 環境別の対応状況
 
-0.1.0 の初期開発版を Mac とブラウザ、モバイルの仮想端末で確認しました。環境の準備は [導入ガイド](getting-started/README.md)、測定条件は [ベンチマーク](../BENCHMARKS.md) を参照してください。
+0.1.0 の初期開発版を Mac とブラウザ、モバイルの仮想端末で確認しました。環境の準備は [導入ガイド](getting-started/README.md)、測定条件は [ベンチマーク](benchmarks.md) を参照してください。
 
 | 対象 | 実行環境・描画 | 動作を確認した内容 | 未検証・制限 |
 |---|---|---|---|
@@ -28,6 +28,10 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 [Location.current](api/location.md) は Web と、Android API 30 以降・iOS・macOS の専用同梱版で、操作に応じて一度だけおおよその位置を取得します。iOS と macOS の許可画面と測位は、まだ確認していません。Android の開発版では代役を使ってください。ブラウザの許可設定や端末の位置には触れず、架空の座標を使って確認しました。
 
 [Camera.capture](api/camera.md) は Android と iOS の撮影画面、Web の画像選択に対応します。iOS のシミュレーターでは OS の写真選択で代用します。macOS とヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
+
+## ウィジェット
+
+[ホーム画面のウィジェット](use/widgets.md) は Android の同梱版だけに実装しました。APK のビルドと表示は未検証です。iOS と macOS は[提案](decisions/widgets.md)の段階で、Windows はウィジェットに必要なパッケージ化の後に検討します。
 
 ## 通知の許可と投稿
 

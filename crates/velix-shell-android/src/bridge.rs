@@ -361,6 +361,43 @@ impl Services for JavaServices {
 		});
 	}
 
+	/// ウィジェットを置ける端末かを調べる。
+	#[cfg(feature = "widgets")]
+	fn supports_widgets(&self) -> bool {
+		self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("supportsWidgets"),
+				jni_sig!(() -> jboolean),
+				&[],
+			)?
+			.z()
+		})
+		.unwrap_or(false)
+	}
+
+	/// Java が返す番号を、更新の結果に直す。
+	#[cfg(feature = "widgets")]
+	fn update_widget(&self, name: &str, content: &str) -> std::result::Result<(), DeviceError> {
+		let code = self.call(|env, callbacks| {
+			let name = env.new_string(name)?;
+			let content = env.new_string(content)?;
+			env.call_method(
+				callbacks,
+				jni_str!("updateWidget"),
+				jni_sig!((java.lang.String, java.lang.String) -> jint),
+				&[JValue::Object(&name), JValue::Object(&content)],
+			)?
+			.i()
+		});
+
+		match code {
+			Some(0) => Ok(()),
+			Some(1) => Err(DeviceError::Invalid),
+			_ => Err(DeviceError::Io),
+		}
+	}
+
 	/// OS の定数への変換をビューに任せる。
 	#[cfg(feature = "haptics")]
 	fn impact(&self, style: Impact) -> std::result::Result<(), DeviceError> {

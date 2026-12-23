@@ -7,6 +7,7 @@
 ### アプリを作る人向け
 
 - `velix.config.ts` の `links` に書いた[リンク](api/router.md)から、iOS、macOS、Android の同梱版の画面を開けるようにしました。ネイティブでは画面の履歴を保存し、次の起動で戻します。ビルドとテストは行っていません。
+- iOS で、指の長押しによる[文字の選択とコピー](use/text-selection.md)に対応しました。ビルドとテストは行っていません。
 - ステータスバー、画面の向き、自動消灯を変える [Screen](use/screen.md) を iOS につなぎました。ビルドとテストは行っていません。
 - 入力欄ごとに自動入力、確定キーの表示、大文字化、自動修正を指定できる[入力欄の補助](use/input-hints.md)を追加しました。今は iOS だけが対応します。ビルドとテストは行っていません。
 - 長い一覧の見えている行だけを作る [`VirtualList`](api/README.md) を追加しました。行の高さは固定で、縦向きだけです。テストと画面確認は未実施です。
@@ -18,8 +19,10 @@
 - 共通エンジンに[複数行の入力欄](decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。macOS の改行と行の移動のキーから使えます。
 - Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
 - [機密情報の保存](use/secure-storage.md)、[生体認証](use/biometrics.md)、[共有](use/share.md)の SDK とテスト用の代役を追加しました。今は Web の共有だけがつながります。
+- Android の同梱版で、`View` と `Text` で書いた内容を[ホーム画面のウィジェット](use/widgets.md)に表示できるようにしました。押すとアプリが開きます。ビルドと表示の確認は行っていません。
 - [Network.request()](use/network.md) を追加しました。https の宛先と文字列をやり取りでき、中止、時間切れ、大きさの上限に対応します。今は Web だけで使えます。
 - [Location.current()](api/location.md) と[いまの座標](../examples/location/src/App.tsx) を追加しました。Web と、Android・iOS・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
+- `require` と `module.exports` で書かれた [CommonJS のファイルと npm パッケージ](compiler.md)を読み込めます。文字列をそのまま書いた `require` が対象です。テストと実行は行っていません。
 - 文字列を指定した [`import()`](compiler.md) で同梱モジュールを遅延評価できます。`velix inspect --json` の `lazyModules` に対象を表示します。
 - 標準の TypeScript、TSX、CSS と独自の JSX ランタイムで画面を記述できます。実行時の npm 依存はありません。
 - `View`、`Text`、`Button`、`Input`、`Image` と、`state`、`computed`、`batch`、`effect`、フックと画面情報の購読を [SDK](api/README.md) に追加しました。
@@ -77,7 +80,7 @@
 
 - コンパイラの全変換で、スクリプトと CSS を import の探索より前に[まとめて変換](compiler.md)します。複数のスレッドも使えますが、測定した 4 コアの環境ではスレッドの数による差はありませんでした。
 - コンパイラが変換結果を[ディスクに保存](decisions/compiler-cache.md)できます。入力、エントリの指定、コンパイラが変わった結果や壊れた保存ファイルは使わずに変換し直します。
-- `velix inspect` に [固定・動的な JSX の内訳](compiler.md) を追加しました。同じ表示を保つ末端の再利用とキー付きリストの照合を改善し、[両 JS エンジンでの測定](../BENCHMARKS.md) を追加しました。
+- `velix inspect` に [固定・動的な JSX の内訳](compiler.md) を追加しました。同じ表示を保つ末端の再利用とキー付きリストの照合を改善し、[両 JS エンジンでの測定](benchmarks.md) を追加しました。
 
 - `velix` からの名前付き import を分け、数値補間を使わないサンプルから `velix/animation` を除きました。[機能の選択](decisions/features.md) と [容量の測定](verification.md) に条件を記載しています。
 - iOS で描画面全体が入力欄として認識され、個々のボタンや文字が支援技術から見えなくなる問題を修正しました。編集中は入力先の位置と名前を公開します。
@@ -96,4 +99,4 @@
 
 初版のため、以前の公開版からの移行手順はありません。0.x 系では API、開発用プロトコル、キャッシュ形式が変わることがあります。破壊的な変更はこの履歴に記録します。`velix upgrade` は生成した SDK 型が対象です。CLI の更新は [導入手順](getting-started/README.md) に従います。
 
-[対応環境](platform-support.md) ・ [実測](../BENCHMARKS.md) ・ [今後の計画](roadmap.md)
+[対応環境](platform-support.md) ・ [実測](benchmarks.md) ・ [今後の計画](roadmap.md)

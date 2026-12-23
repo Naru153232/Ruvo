@@ -12,7 +12,8 @@ use std::rc::Rc;
 
 use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2::rc::Retained;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::runtime::{AnyObject, Sel};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSObjectProtocol, NSSet, NSTimer};
 use objc2_quartz_core::CADisplayLink;
@@ -23,11 +24,13 @@ use objc2_ui_kit::{
 };
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
+use velix_engine::EditCommand;
 use velix_platform::{Event, Lifecycle, PointerPhase, ScreenOptions, Viewport};
 use velix_shell_ios::pointers::Pointers;
 
 use super::host::Host;
 use super::keyboard;
+use super::selection::Selection;
 use super::text_view::TextView;
 
 /// [`RootController`] が持つ状態。
@@ -48,6 +51,8 @@ pub struct Ivars {
 	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
+	/// 表示した文字の選択と、そのつまみ。
+	pub selection: Selection,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
 	pub applied_screen: Cell<ScreenOptions>,
@@ -132,6 +137,35 @@ define_class!(
 		#[unsafe(method(canBecomeFirstResponder))]
 		fn can_become_first_responder(&self) -> bool {
 			true
+		}
+
+		/// 命令を使えるかを返す。選んだ文字がなければ、コピーをメニューに出さない。
+		#[unsafe(method(canPerformAction:withSender:))]
+		fn can_perform(&self, action: Sel, sender: Option<&AnyObject>) -> bool {
+			if action == sel!(copy:) {
+				return self.ivars().selection.area.get().is_some();
+			}
+
+			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+			unsafe { msg_send![super(self), canPerformAction: action, withSender: sender] }
+		}
+
+		/// 選んだ文字を写す。物理キーボードの Command + C からも呼ばれる。
+		#[unsafe(method(copy:))]
+		fn copy(&self, _sender: Option<&AnyObject>) {
+			self.edit_selection(EditCommand::Copy);
+		}
+
+		/// 表示した文字をすべて選ぶ。
+		#[unsafe(method(selectAll:))]
+		fn select_all(&self, _sender: Option<&AnyObject>) {
+			self.edit_selection(EditCommand::SelectAll);
+		}
+
+		/// 選択が落ち着いたので、メニューを出す。
+		#[unsafe(method(velixShowMenu))]
+		fn menu_due(&self) {
+			self.show_menu();
 		}
 
 		/// 表示し終えた。撮影画面などから戻ったときは、編集中の欄に入力先を返す。
@@ -299,6 +333,7 @@ impl RootController {
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
 			decoder: OnceCell::new(),
+			selection: Selection::default(),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),
@@ -419,6 +454,7 @@ impl RootController {
 			timer.invalidate();
 		}
 
+		self.cancel_menu();
 		self.ivars().screen.take();
 		self.apply_screen();
 

@@ -24,7 +24,9 @@ type Inspection = {
 };
 
 /** 各ガイドの例では使わない、OS のサービスへの接続。 */
-const unusedServices = { network: false, secrets: false, biometrics: false, share: false };
+const unusedServices = {
+	network: false, secrets: false, biometrics: false, share: false, widgets: false,
+};
 
 /** 最初の TypeScript または TSX コードブロックを抽出する。 */
 function snippet(file: string): string {
