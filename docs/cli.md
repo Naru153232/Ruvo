@@ -75,7 +75,7 @@ velix benchmark --iterations 100 --json
 
 - `check` は OXC、CSS、依存解決、公式 TypeScript による型検査を行います。Engine が読めない CSS は `警告 src/App.css:3 …` の形で表示し、検査は成功します。`lint` は未使用の宣言、引数、戻り値の漏れや switch のフォールスルーも検査します。
 - `format` は公式 TypeScript の言語サービスで `src` 内の TS、TSX、JS、JSX とルートの `velix.config.ts` を整形します。CSS、生成済みの型、宣言ファイル、隠しディレクトリ、シンボリックリンクは対象外です。`--check` は書き込まず、差分があれば失敗します。
-- `test` は型検査後に headless ホストで実際のアプリを動かします。`--press` を記述順に行った後、`--expect` をすべて検査します。名前が同じ複数のボタン、無効なボタン、存在しないラベルは失敗です。`--snapshot 画面.png` は成功した場合に新規保存します。
+- `test` は型検査後に headless ホストで実際のアプリを動かします。`--press` を記述順に行った後、`--expect` をすべて検査します。名前が同じ複数のボタン、無効なボタン、存在しないラベルは失敗です。`--drag x1,y1,x2,y2` は `--press` の後にマウスで動かし、`--expect-selected 文字` は選ばれた文字と比べます。`--snapshot 画面.png` は成功した場合に新規保存します。
 - `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。`--json` の `nativeFeatures` は、同梱する SDK が必要とする `storage`、`files`、`haptics`、`notifications`、`camera`、[明示設定を反映した `location`](api/location.md)、`network`、`secrets`、`biometrics`、`share` を示します。[対象 OS が実装する機能](decisions/features.md) だけをビルドします。ネイティブホストの容量は別です。
 - `inspect --json` の `ui` は [固定の JSX](compiler.md) をファイルごとに数えます。`staticElements` の内数が `staticLeaves` です。`dynamicElements` との合計が JSX 要素の記述数です。
 - `inspect --json` の `lazyModules` は、[遅延評価](compiler.md) の経路からだけ参照するモジュール ID の一覧です。該当しなければ `[]`、解析できなければ `null` を返します。起動処理から直接 `import()` を呼んだ場合も一覧に含むため、実際の評価時刻は呼び出し方によります。
@@ -106,7 +106,7 @@ Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配�
 
 ## CSS の警告
 
-Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` などはファイル名、行番号、コード、該当行、解決方法を標準エラーに表示します。対応している内容は [CSS 対応表](../CSS_COMPATIBILITY.md) を参照してください。
+Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` などはファイル名、行番号、コード、該当行、解決方法を標準エラーに表示します。対応している内容は [CSS 対応表](css-compatibility.md) を参照してください。
 
 | コード | 内容 |
 |---|---|

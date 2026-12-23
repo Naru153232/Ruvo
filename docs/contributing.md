@@ -1,10 +1,10 @@
 # Velix の開発と検証
 
-[開発ルール](AGENTS.md)、[規約](CODING_STYLE.md)、[設計](ARCHITECTURE.md) と変更対象のテストを確認します。プロジェクトのルートを作業場所にし、手元の既存変更を残してください。
+[開発ルール](../AGENTS.md)、[規約](../CODING_STYLE.md)、[設計](architecture.md) と変更対象のテストを確認します。プロジェクトのルートを作業場所にし、手元の既存変更を残してください。
 
 ## 初回
 
-[対象環境の準備](docs/getting-started/README.md) に加え、Rust の rustfmt と Clippy を用意してください。テストは SDK の開発用依存を使用します。
+[対象環境の準備](getting-started/README.md) に加え、Rust の rustfmt と Clippy を用意してください。テストは SDK の開発用依存を使用します。
 
 ```sh
 rustup component add rustfmt clippy
@@ -45,11 +45,11 @@ node --experimental-strip-types scripts/verify-android-location.ts target/releas
 cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
 ```
 
-最後の検査には利用可能な Android 仮想端末が必要です。JDK がない環境では JNI の検査が省略されるため、出力も確認してください。反復更新とメモリの検査は [ベンチマーク](BENCHMARKS.md) に従い、JS エンジンごとにプロセスを分けます。
+最後の検査には利用可能な Android 仮想端末が必要です。JDK がない環境では JNI の検査が省略されるため、出力も確認してください。反復更新とメモリの検査は [ベンチマーク](../BENCHMARKS.md) に従い、JS エンジンごとにプロセスを分けます。
 
 `ANDROID_BUILD_TOOLS` は `apksigner`、`aapt2`、`zipalign` を含むディレクトリです。位置の検査は一時プロジェクトで 4 種類の APK を作り、権限と同梱クラスを確認します。
 
-仮想端末でのタップ、入力、回転、戻る操作、設定の復元は [モバイルの統合テスト](docs/mobile-testing.md) を参照してください。
+仮想端末でのタップ、入力、回転、戻る操作、設定の復元は [モバイルの統合テスト](mobile-testing.md) を参照してください。
 
 ## 画面を使った確認
 
@@ -63,6 +63,6 @@ cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
 ## 変更を提出する前に
 
 - 新しい挙動と不具合の再現をテストに加えます。Rust の整形には `cargo fmt --all` を使います。
-- 依存を変更した場合は [採用理由](DEPENDENCIES.md) と `node --experimental-strip-types scripts/dependencies.ts` の出力を更新します。API の影響は [変更履歴](CHANGELOG.md) とガイドに残します。
-- `git diff --check` と `git status --short` を確認し、成果物、秘密情報、個人の設定を含めずに変更を機能ごとに分けます。重要な判断は [設計記録](docs/decisions/README.md) に記載します。
-- 速度の主張には再現手順、測定条件、回数、分布を添えます。未検証の環境と既知の制限は [対応表](PLATFORM_SUPPORT.md) に記載します。
+- 依存を変更した場合は [採用理由](../DEPENDENCIES.md) と `node --experimental-strip-types scripts/dependencies.ts` の出力を更新します。API の影響は [変更履歴](changelog.md) とガイドに残します。
+- `git diff --check` と `git status --short` を確認し、成果物、秘密情報、個人の設定を含めずに変更を機能ごとに分けます。重要な判断は [設計記録](decisions/README.md) に記載します。
+- 速度の主張には再現手順、測定条件、回数、分布を添えます。未検証の環境と既知の制限は [対応表](platform-support.md) に記載します。

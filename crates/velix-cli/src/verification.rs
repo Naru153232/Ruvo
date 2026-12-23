@@ -39,6 +39,12 @@ pub struct Test {
 	/// 論理画面サイズ
 	#[arg(long, default_value = "800x600")]
 	size: String,
+	/// マウスで x1,y1 から x2,y2 まで動かし、1 秒止めて離す(--press の後)
+	#[arg(long, allow_hyphen_values = true)]
+	drag: Vec<String>,
+	/// 最後に選ばれている文字と一致することを検査する
+	#[arg(long)]
+	expect_selected: Option<String>,
 	/// 操作後の画面を新規 PNG に保存する
 	#[arg(long)]
 	snapshot: Option<PathBuf>,
@@ -79,8 +85,16 @@ impl Test {
 			command.arg("--press").arg(label);
 		}
 
+		for path in &self.drag {
+			command.arg("--drag").arg(path);
+		}
+
 		for label in &self.expect {
 			command.arg("--expect").arg(label);
+		}
+
+		if let Some(text) = &self.expect_selected {
+			command.arg("--expect-selected").arg(text);
 		}
 
 		let failed_to_run = "headless ホストを実行できません";

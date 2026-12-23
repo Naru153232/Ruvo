@@ -69,7 +69,7 @@ fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<Hit> {
 		return None;
 	}
 
-	let scroll = node.layout.scroll;
+	let scroll = node.layout.offset();
 	let inner = shift(point, -scroll.x, -scroll.y);
 	let child = paint_order(tree, id).into_iter().rev().find_map(|child| {
 		let at = tree.nodes[&child].layout.rect;
@@ -153,7 +153,7 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 		}
 
 		if let Some(child) = ancestors.peek() {
-			let scroll = node.layout.scroll;
+			let scroll = node.layout.offset();
 			let at = tree.nodes[child].layout.rect;
 
 			point = shift(point, at.x - scroll.x, at.y - scroll.y);
@@ -179,7 +179,7 @@ pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
 		}
 
 		let scroll = match node.parent.and_then(|parent| tree.get(parent)) {
-			Some(parent) => parent.layout.scroll,
+			Some(parent) => parent.layout.offset(),
 			None => Point::default(),
 		};
 		let at = node.layout.rect;

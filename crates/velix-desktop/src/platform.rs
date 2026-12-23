@@ -15,7 +15,7 @@ use std::time::Instant;
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
 use velix_platform::{
-	Cursor, DeviceError, DeviceSupport, ImageId, LogLevel, Platform, TextInput, Time,
+	Cursor, DeviceError, DeviceSupport, ImageId, LogLevel, Platform, ScrollStyle, TextInput, Time,
 };
 use velix_protocol::EngineMessage;
 
@@ -118,6 +118,14 @@ impl Platform for DesktopPlatform {
 	/// OS の名前を返す。
 	fn name(&self) -> &str {
 		self.os.name()
+	}
+
+	/// 端で止め、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			bars: true,
+			..ScrollStyle::default()
+		}
 	}
 
 	/// 起動からの時間を返す。
