@@ -165,6 +165,19 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 		"rejected true"
 	);
 
+	// 起動後はホストが使用中。照合は同時に実行でき、削除だけは開始できない。
+	let check = velix(&source, &home)
+		.args(["cache", "--verify"])
+		.output()
+		.unwrap();
+	assert!(check.status.success());
+	let busy = velix(&source, &home)
+		.args(["cache", "--prune", "--apply"])
+		.output()
+		.unwrap();
+	assert!(!busy.status.success());
+	assert!(String::from_utf8_lossy(&busy.stderr).contains("使用中"));
+
 	let saved = Instant::now();
 	write(&app, "src/app.css", "view { width: 2px }");
 	let delta = wait_line(&log, |l| l.starts_with('{') && l.contains("\"rev\":2"));

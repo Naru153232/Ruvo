@@ -4,24 +4,30 @@
 //! rustc のバージョン、target、profile のハッシュなので、どれかが変われば別の場所になる。
 
 mod build;
+mod guard;
 mod integrity;
 mod key;
 mod list;
+mod maintenance;
+mod prune;
 #[cfg(test)]
 mod tests;
+mod usage;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 
 use crate::platform::Driver;
 
 pub use build::{Build, Optimization};
+pub(crate) use guard::active;
 pub(crate) use integrity::fingerprint;
 pub use key::{Toolchain, engine_key};
-pub use list::list;
+pub(super) use list::list;
+pub(crate) use maintenance::Options;
 
 pub const PROFILE: &str = "release";
 
@@ -44,17 +50,25 @@ fn entry_dir(home: &Path, build: &Build, key: &str) -> PathBuf {
 /// 完成しているキャッシュがあれば、成果物のパスを返す。
 /// 成果物は実行ファイルでも、.app のようなディレクトリでもよい。
 pub fn lookup(home: &Path, build: &Build, key: &str) -> Option<PathBuf> {
+	let base = home.join("engines");
 	let dir = entry_dir(home, build, key);
-	let manifest: serde_json::Value =
-		serde_json::from_slice(&fs::read(dir.join("manifest.json")).ok()?).ok()?;
-	let artifact = integrity::child(&dir, manifest["artifact"].as_str()?)?;
-	let (size, digest) = integrity::fingerprint(&artifact).ok()?;
-	(manifest["size"].as_u64() == Some(size)
-		&& manifest["sha256"] == digest
-		&& manifest["target"] == build.target
-		&& manifest["profile"] == PROFILE
-		&& (build.optimize.is_none() || manifest["features"] == build.cargo_features()))
-	.then_some(artifact)
+	if !guard::directory(&base).ok()?
+		|| !guard::directory(&base.join(build.platform)).ok()?
+		|| !guard::directory(&dir).ok()?
+	{
+		return None;
+	}
+	let item = list::Manifest::read(&dir, true).ok()?;
+	if item.target != build.target
+		|| (build.optimize.is_some() && item.features.as_deref() != Some(&build.cargo_features()))
+		|| item
+			.optimize
+			.as_deref()
+			.is_some_and(|name| Some(name) != build.optimize.map(Optimization::name))
+	{
+		return None;
+	}
+	integrity::child(&dir, &item.artifact)
 }
 
 /// ファイルかディレクトリをコピーする。
@@ -87,49 +101,68 @@ pub fn store(
 	built: &Path,
 	toolchain: &Toolchain,
 ) -> Result<PathBuf> {
-	let parent = home.join("engines").join(build.platform);
+	let base = home.join("engines");
+	fs::create_dir_all(&base)?;
+	ensure!(guard::directory(&base)?, "保存先がありません");
+	let parent = base.join(build.platform);
 	fs::create_dir_all(&parent)?;
-	let tmp = parent.join(format!(".tmp-{key}-{}", std::process::id()));
-	let _ = fs::remove_dir_all(&tmp);
-	fs::create_dir(&tmp)?;
+	ensure!(guard::directory(&parent)?, "保存先がありません");
+	let staging = tempfile::Builder::new()
+		.prefix(".tmp-")
+		.tempdir_in(&parent)?;
+	let tmp = staging.path();
 
-	let result = (|| {
-		let name = built
-			.file_name()
-			.and_then(|n| n.to_str())
-			.context("成果物の名前が不正です")?;
-		copy_artifact(built, &tmp.join(name))?;
-		let (size, digest) = integrity::fingerprint(&tmp.join(name))?;
-		let manifest = serde_json::json!({
-			"artifact": name,
-			"size": size,
-			"sha256": digest,
-			"target": build.target,
-			"profile": PROFILE,
-			"features": build.cargo_features(),
-			"rustc": toolchain.version.lines().next(),
-		});
-		fs::write(
-			tmp.join("manifest.json"),
-			serde_json::to_vec_pretty(&manifest)?,
-		)?;
+	let name = built
+		.file_name()
+		.and_then(|n| n.to_str())
+		.context("成果物の名前が不正です")?;
+	copy_artifact(built, &tmp.join(name))?;
+	let (size, digest) = integrity::fingerprint(&tmp.join(name))?;
+	let manifest = serde_json::json!({
+		"artifact": name,
+		"size": size,
+		"sha256": digest,
+		"target": build.target,
+		"profile": PROFILE,
+		"features": build.cargo_features(),
+		"optimize": build.optimize.map(Optimization::name),
+		"rustc": toolchain.version.lines().next(),
+	});
+	fs::write(
+		tmp.join("manifest.json"),
+		serde_json::to_vec_pretty(&manifest)?,
+	)?;
 
-		if let Some(existing) = lookup(home, build, key) {
-			return Ok(existing); // 同時に走った別の setup が先に終わった。
+	if let Some(existing) = lookup(home, build, key) {
+		return Ok(existing); // 同時に走った別の setup が先に終わった。
+	}
+	let dir = entry_dir(home, build, key);
+	clear_incomplete(&dir, name)?;
+	if let Err(err) = fs::rename(tmp, &dir)
+		&& lookup(home, build, key).is_none()
+	{
+		return Err(err).context("キャッシュを保存できません");
+	}
+	Ok(dir.join(name))
+}
+
+/// 修復に必要な世代だけを外す。リンクやホスト以外のファイルがあれば中止する。
+fn clear_incomplete(dir: &Path, name: &str) -> Result<()> {
+	if guard::directory(dir)? {
+		// 破損の復旧でも、利用者が直下に置いた他のファイルを巻き込まない。
+		for entry in fs::read_dir(dir)? {
+			let entry = entry?;
+			let file = entry.file_name();
+			let kind = entry.file_type()?;
+			ensure!(
+				(file == name && (kind.is_dir() || kind.is_file()))
+					|| (file == "manifest.json" && kind.is_file()),
+				"保存先に管理外のファイルがあります"
+			);
 		}
-		let dir = entry_dir(home, build, key);
-		if dir.exists() {
-			fs::remove_dir_all(&dir)?;
-		}
-		if let Err(err) = fs::rename(&tmp, &dir)
-			&& lookup(home, build, key).is_none()
-		{
-			return Err(err).context("キャッシュを保存できません");
-		}
-		Ok(dir.join(name))
-	})();
-	let _ = fs::remove_dir_all(&tmp);
-	result
+		fs::remove_dir_all(dir)?;
+	}
+	Ok(())
 }
 
 /// 準備の結果。

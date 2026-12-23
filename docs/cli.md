@@ -14,6 +14,8 @@
 | `velix devices ios --json` | 端末名と識別子を列挙する。android では AVD 名、引数なしでは両方を調べる |
 | `velix setup macos web` | 開発ホストをコンパイルしてキャッシュする |
 | `velix cache web --verify --json` | キャッシュ内のホスト一覧とサイズを出す。`--verify` でハッシュも照合する |
+| `velix cache --usage --json` | ホストと Cargo の中間生成物ごとにファイル数とバイト数を出す |
+| `velix cache --prune --limit-mib 1024` | [整理候補](setup-and-cache.md)を表示する。実際に削除する場合だけ `--apply` を付ける |
 
 CLI のソース参照先は `--source`、`VELIX_SOURCE`、CLI をコンパイルした場所の順です。保存先は `VELIX_HOME` で変更できます。`setup` はプロジェクトを指定せずに実行できます。
 

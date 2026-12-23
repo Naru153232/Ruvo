@@ -53,15 +53,8 @@ pub enum Command {
 		#[arg(long)]
 		dry_run: bool,
 	},
-	/// キャッシュ済みのホストと容量を表示する
-	Cache {
-		platform: Option<Platform>,
-		/// すべての成果物を保存時のハッシュと照合する
-		#[arg(long)]
-		verify: bool,
-		#[arg(long)]
-		json: bool,
-	},
+	/// キャッシュ済みホストの一覧、使用量または古い世代の整理候補を表示する
+	Cache(cache::Options),
 	/// TypeScript の言語サービスで src の TS / JS と velix.config.ts を整形する
 	Format {
 		#[arg(long, default_value = ".")]

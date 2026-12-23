@@ -44,7 +44,9 @@ fn run(cli: Cli) -> Result<()> {
 			.canonicalize()
 			.with_context(|| format!("{} がありません", source.display()))?;
 		let toolchain = cache::Toolchain::detect(&source)?;
-		Ok((source, cache::velix_home()?, toolchain))
+		let home = cache::velix_home()?;
+		let lease = cache::active(&home)?;
+		Ok((source, home, toolchain, lease))
 	};
 
 	match cli.command {
@@ -54,17 +56,13 @@ fn run(cli: Cli) -> Result<()> {
 			platform,
 			dry_run,
 		} => return package::clean(&root, platform, dry_run),
-		Command::Cache {
-			platform,
-			verify,
-			json,
-		} => return cache::list(&cache::velix_home()?, platform, verify, json),
+		Command::Cache(options) => return options.run(&cache::velix_home()?),
 		Command::Format { root, check } => return project::format(&root, &source, check),
 		Command::Upgrade { root } => return project::upgrade(&root),
 		Command::Lint(project) => return project::lint(&project.root, &source, &project.entry),
 		Command::Init { root } => return project::init(&root, &source),
 		Command::Test(test) => {
-			let (source, home, toolchain) = build_env()?;
+			let (source, home, toolchain, _lease) = build_env()?;
 			let (_, files) = test.project.checked(&source)?;
 			let target = prepare(
 				&home,
@@ -99,7 +97,7 @@ fn run(cli: Cli) -> Result<()> {
 			if let Some(optimize) = optimize {
 				config.build.optimize = optimize;
 			}
-			let (source, home, toolchain) = build_env()?;
+			let (source, home, toolchain, _lease) = build_env()?;
 			let request = package::Request {
 				platform,
 				root,
@@ -111,7 +109,7 @@ fn run(cli: Cli) -> Result<()> {
 		}
 		Command::Version => println!("velix {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {
-			let (source, home, toolchain) = build_env()?;
+			let (source, home, toolchain, _lease) = build_env()?;
 			for platform in config::Config::default().targets(platforms)? {
 				let driver = platform.driver(None)?;
 				match cache::setup(&home, &source, &toolchain, driver.as_ref())? {
@@ -130,7 +128,7 @@ fn run(cli: Cli) -> Result<()> {
 			let config = config::Config::load(&root)?;
 			options.skip_browser = !config.development.open_browser && options.browser.is_none();
 			let platforms = config.targets(platforms)?;
-			let (source, home, toolchain) = build_env()?;
+			let (source, home, toolchain, _lease) = build_env()?;
 			let targets = platforms
 				.into_iter()
 				.map(|platform| prepare(&home, &source, &toolchain, platform, frozen, &options))

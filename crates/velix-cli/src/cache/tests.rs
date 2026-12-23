@@ -175,6 +175,23 @@ fn incomplete_cache_is_not_used() {
 	assert!(lookup(h, &b, "k").is_some());
 }
 
+/// 壊れたキャッシュを修復する場合でも、同じ場所に追加された利用者のファイルを残す。
+#[test]
+fn repair_preserves_unknown_files() {
+	let dir = tempfile::tempdir().unwrap();
+	let root = dir.path();
+	let built = root.join("app");
+	fs::write(&built, "app").unwrap();
+	let save = || store(root, &build(), "test", &built, &toolchain());
+	let cached = save().unwrap();
+	let note = cached.with_file_name("memo.txt");
+	fs::write(&note, "残す").unwrap();
+	fs::write(&cached, "bad").unwrap();
+	assert!(save().is_err());
+	assert_eq!(fs::read_to_string(note).unwrap(), "残す");
+	assert_eq!(fs::read_to_string(cached).unwrap(), "bad");
+}
+
 /// ディレクトリの成果物も保存できる。
 #[test]
 fn directory_artifacts_are_cached() {
