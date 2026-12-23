@@ -1,6 +1,6 @@
 //! import の指定子とファイルのパスを id に解決する。
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 /// SDK が提供するモジュール。この名前で import する。
 pub(crate) const SDK_IDS: [&str; 7] = [
@@ -74,11 +74,10 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 	}
 }
 
-/// ファイル監視が通知したパスの id。プロジェクト外なら `None`。
-/// ファイルは既に無いことがある。
-pub(crate) fn id_of(root: &Path, path: &Path) -> Option<String> {
+/// パスの実体の場所。シンボリックリンク(macOS の /tmp や import した別名)を解決する。
+/// ファイルは既に無いことがあるので、存在する部分だけを解決する。
+pub(crate) fn real_path(root: &Path, path: &Path) -> Option<PathBuf> {
 	let absolute = root.join(path);
-	// まだ存在する部分のシンボリックリンク(macOS の /tmp など)を解決する。
 	let mut existing = absolute.as_path();
 	let mut missing = Vec::new();
 	let real = loop {
@@ -88,18 +87,8 @@ pub(crate) fn id_of(root: &Path, path: &Path) -> Option<String> {
 		missing.push(existing.file_name()?);
 		existing = existing.parent()?;
 	};
-	let full = missing.iter().rev().fold(real, |mut path: PathBuf, name| {
+	Some(missing.iter().rev().fold(real, |mut path, name| {
 		path.push(name);
 		path
-	});
-	let parts: Option<Vec<&str>> = full
-		.strip_prefix(root)
-		.ok()?
-		.components()
-		.map(|c| match c {
-			Component::Normal(name) => name.to_str(),
-			_ => None,
-		})
-		.collect();
-	Some(parts?.join("/"))
+	}))
 }

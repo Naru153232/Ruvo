@@ -472,3 +472,24 @@ fn top_level_await_and_import_meta_are_diagnosed() {
 		assert!(err.0[0].message.contains(needle), "{err}");
 	}
 }
+
+/// symlink を import していても、実体の変更通知で読み直す。
+#[cfg(unix)]
+#[test]
+fn a_change_to_the_target_of_a_symlinked_import_is_picked_up() {
+	let dir = project(&[
+		(
+			"main.ts",
+			"import { a } from \"./alias\";\nconsole.log(a);\n",
+		),
+		("actual.ts", "export const a = 1;\n"),
+	]);
+	std::os::unix::fs::symlink("actual.ts", dir.path().join("alias.ts")).unwrap();
+	let mut t = Compiler::new(dir.path(), "main.ts");
+	t.build_all().unwrap();
+	for (reported, value) in [("actual.ts", "2"), ("alias.ts", "3")] {
+		write(&dir, "actual.ts", &format!("export const a = {value};\n"));
+		let u = t.apply_changes(&[PathBuf::from(reported)]).unwrap();
+		assert!(code(&u, "alias.ts").contains(value), "{reported}");
+	}
+}

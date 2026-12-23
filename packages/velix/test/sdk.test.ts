@@ -324,3 +324,17 @@ test("a reload that throws keeps the screen and the state", () => {
 	load(false);
 	assert.equal(host.dump(), '<button>"2"</button>');
 });
+
+test("SDK を評価し直すと、イベントの受け口も新しくなる", async () => {
+	let registered = 0;
+	const engine = (globalThis as any).__velix;
+	const original = engine.onEvent;
+	engine.onEvent = (handler: never) => {
+		registered++;
+		original(handler);
+	};
+	// クエリを付けると、同じファイルが別のモジュールとしてもう一度評価される。
+	await import("../src/app.ts" + "?again");
+	engine.onEvent = original;
+	assert.equal(registered, 1);
+});

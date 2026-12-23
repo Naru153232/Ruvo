@@ -70,13 +70,7 @@ impl Compiler {
 	///
 	/// エラーのときは何も送ったことにせず、次に成功した呼び出しに変更が含まれる。
 	pub fn apply_changes(&mut self, paths: &[PathBuf]) -> Result<UpdateSet, Diagnostics> {
-		for id in paths.iter().filter_map(|p| resolve::id_of(&self.root, p)) {
-			// 名前変更や削除されたディレクトリのこともある。
-			let inside = format!("{id}/");
-			let stale = |key: &String| id.is_empty() || *key == id || key.starts_with(&inside);
-			self.scripts.retain(|key, _| !stale(key));
-			self.styles.retain(|key, _| !stale(key));
-		}
+		self.invalidate(paths);
 
 		let state = self.collect()?;
 		let before = self.sent.take().unwrap_or_default();
@@ -111,6 +105,20 @@ impl Compiler {
 		};
 		self.sent = Some(state);
 		Ok(update)
+	}
+
+	/// 変更されたパスに当たるキャッシュを捨てる。別名の symlink でも実体で比べる。
+	/// パスは名前変更や削除されたディレクトリのこともある。
+	fn invalidate(&mut self, paths: &[PathBuf]) {
+		let root = &self.root;
+		let real = |path: &Path| resolve::real_path(root, path);
+		let changed: Vec<PathBuf> = paths.iter().filter_map(|path| real(path)).collect();
+		let fresh = |id: &String| {
+			let here = real(Path::new(id));
+			!here.is_some_and(|here| changed.iter().any(|path| here.starts_with(path)))
+		};
+		self.scripts.retain(|id, _| fresh(id));
+		self.styles.retain(|id, _| fresh(id));
 	}
 
 	/// (再)接続した Engine に送る、最後に成功した内容の全件。
