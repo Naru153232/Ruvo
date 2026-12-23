@@ -1,16 +1,22 @@
-import { useState, useViewport } from "velix";
+// hello: 動作確認用の小さな画面。default export を SDK が表示する。
+import { Button, Text, View, state, useViewport } from "velix";
+import "./app.css";
 
-export function App() {
-  const [count, setCount] = useState(0);
-  const { width, height, safeArea } = useViewport();
+const count = state(0);
 
-  return (
-    <view class="screen" style={{ paddingTop: safeArea.top, paddingBottom: safeArea.bottom }}>
-      <text class="title">Hello, Velix</text>
-      <text class="size">{width} × {height}</text>
-      <button class="counter" onClick={() => setCount((n) => n + 1)}>
-        Count: {count}
-      </button>
-    </view>
-  );
+// 挨拶と画面の大きさ、押すと増えるボタンを表示する。
+export default function App() {
+	const { width, height, safeArea } = useViewport();
+
+	return (
+		<View className="screen" style={{ paddingTop: safeArea.top, paddingBottom: safeArea.bottom }}>
+			<Text className="title">Hello, Velix</Text>
+			<Text className="size">
+				{width} × {height}
+			</Text>
+			<Button className="counter" onPress={() => count.value++}>
+				Count: {count.value}
+			</Button>
+		</View>
+	);
 }
