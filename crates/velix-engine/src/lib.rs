@@ -10,6 +10,7 @@ pub mod css;
 mod device;
 mod edit;
 mod engine;
+mod history;
 mod hit;
 mod input;
 mod layout;
