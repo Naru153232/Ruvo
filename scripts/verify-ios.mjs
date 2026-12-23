@@ -51,18 +51,29 @@ function verify(root, id, apps) {
 	simulator("bootstatus", id, "-b");
 	for (const app of apps) simulator("install", id, app);
 	test(root, id, "VelixUI", names.map((name) => "-only-testing:VelixUI/VelixTests/" + cases[name]));
-	if (names.includes("input")) test(root, id, "VelixIME", []);
+	for (const [sample, target] of [["input", "InputTests"], ["navigation", "NavigationTests"]]) {
+		if (names.includes(sample)) test(root, id, "VelixAPI", ["-only-testing:VelixAPI/" + target], sample);
+	}
 }
 
-/** 通常の画面操作を先に検査し、入力があるときだけテストホストを用意する。 */
-function test(root, id, scheme, filters) {
+/** 通常の画面操作を先に検査し、API を検査するサンプルごとに同梱版をホストへ移す。 */
+function test(root, id, scheme, filters, sample) {
+	const report = join(root, (sample ?? "screens") + ".xcresult");
+	const settings = sample ? ["VELIX_TEST_SAMPLE=" + sample] : [];
 	execFileSync("xcodebuild", [
 		"-project", "VelixChecks.xcodeproj", "-scheme", scheme,
 		"-destination", "platform=iOS Simulator,id=" + id,
 		"-derivedDataPath", join(root, "Derived"),
 		"-parallel-testing-enabled", "NO", "-collect-test-diagnostics", "never",
-		...filters, "test",
+		"-resultBundlePath", report, ...settings, ...filters, "test",
 	], { cwd: root, stdio: "inherit" });
+	// フィルターが古くなって 0 件で終了しても、検査の成功として扱わない。
+	const summary = JSON.parse(execFileSync("xcrun", [
+		"xcresulttool", "get", "test-results", "summary", "--path", report,
+	], { encoding: "utf8" }));
+	assert.equal(summary.totalTestCount, filters.length, "選んだ検査が実行されていません");
+	assert.equal(summary.passedTests, filters.length, "成功していない検査があります");
+	console.log("確認済み", sample ?? scheme, summary.passedTests, "件");
 }
 
 const model = configuration(process.argv[2]);

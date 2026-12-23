@@ -1,4 +1,4 @@
-# 同梱版の画面を操作し、入力サンプルでは同じ実行ファイルに対して変換範囲を検査する。
+# 同梱版の画面を操作し、同じ実行ファイルを使って日本語変換と支援技術の操作も検査する。
 name: VelixChecks
 options:
   deploymentTarget:
@@ -18,18 +18,19 @@ targets:
     platform: iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.input
+        VELIX_TEST_SAMPLE: input
+        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.$(VELIX_TEST_SAMPLE)
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         ENABLE_DEBUG_DYLIB: NO
         ENABLE_USER_SCRIPT_SANDBOXING: YES
     postBuildScripts:
-      - name: 入力サンプルの実行ファイルと素材をコピー
+      - name: 選択したサンプルの実行ファイルと素材をコピー
         inputFiles:
-          - $(SRCROOT)/input/dist/ios/Velix.app/velix-shell-ios
-          - $(SRCROOT)/input/dist/ios/Velix.app/application.js
-          - $(SRCROOT)/input/dist/ios/Velix.app/resources.json
+          - $(SRCROOT)/$(VELIX_TEST_SAMPLE)/dist/ios/Velix.app/velix-shell-ios
+          - $(SRCROOT)/$(VELIX_TEST_SAMPLE)/dist/ios/Velix.app/application.js
+          - $(SRCROOT)/$(VELIX_TEST_SAMPLE)/dist/ios/Velix.app/resources.json
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/application.js
@@ -40,15 +41,15 @@ targets:
           cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
           cp "$SCRIPT_INPUT_FILE_1" "$SCRIPT_OUTPUT_FILE_1"
           cp "$SCRIPT_INPUT_FILE_2" "$SCRIPT_OUTPUT_FILE_2"
-  VelixIME:
+  VelixAPI:
     type: bundle.unit-test
     platform: iOS
-    sources: [InputTests]
+    sources: [InputTests, NavigationTests]
     dependencies:
       - target: Velix
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.composition
+        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.api
         GENERATE_INFOPLIST_FILE: YES
         ENABLE_DEBUG_DYLIB: NO
         SWIFT_VERSION: "5.0"
@@ -60,10 +61,10 @@ schemes:
     test:
       targets:
         - VelixUI
-  VelixIME:
+  VelixAPI:
     build:
       targets:
-        VelixIME: [test]
+        VelixAPI: [test]
     test:
       targets:
-        - VelixIME
+        - VelixAPI

@@ -21,7 +21,7 @@
 
 ## 画面遷移
 
-[仕様書の第 25 章](docs/initial-specification.md) のうち、[Velix Router](docs/api/router.md) で履歴、タブ、モーダル、パス引数、リンク判定、Web の URL、キー操作、CSS の表示アニメーションと履歴の復元を実装しました。OS によるリンクからの起動、iOS の画面端からの戻る操作、ネイティブでの履歴の自動保存は残っています。
+[仕様書の第 25 章](docs/initial-specification.md) のうち、[Velix Router](docs/api/router.md) で履歴、タブ、モーダル、パス引数、リンク判定、Web の URL、キー操作、[iOS の端からの戻る操作](docs/decisions/back.md)、CSS の表示アニメーションと履歴の復元を実装しました。OS によるリンクからの起動、スワイプ中のプレビュー、ネイティブでの履歴の自動保存は残っています。
 
 ## 初期版の検収
 

@@ -43,17 +43,36 @@
 | 検証 | 結果 |
 |---|---|
 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | 成功 |
-| `cargo test --locked --workspace` | 通常 359 件成功。標準で保留の 5 件も個別に実行して成功 |
+| `cargo test --locked --workspace` | 通常 362 件成功。標準で保留の 5 件も個別に実行して成功 |
 | 個別に実行した 5 件 | Node.js を使う型エラーからの復帰と再整形、AVD 接続、QuickJS と JavaScriptCore の反復更新 |
-| SDK と Web | TypeScript の厳密な型検査、SDK 77 件、Web 11 件、SDK 単体の Hello とカウンター例が成功 |
+| SDK と Web | TypeScript の厳密な型検査、SDK 78 件、Web 11 件、SDK 単体の Hello とカウンター例が成功 |
 | サンプル | 9 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
-| モバイルの画面 | [同梱版の統合テスト](mobile-testing.md) で iOS と Android の各 7 サンプルが成功。文字とボタンの識別、画面の回転、復帰、英数字入力、消去、遷移、保存の復元、選色、2 本指の操作、日本語の編集、通知の許可と拒否を確認。iOS は画面操作 8 件とテストホスト 1 件、Android は画面操作 8 件とアプリ内の API 検査 4 件 |
+| モバイルの画面 | [同梱版の統合テスト](mobile-testing.md) で iOS と Android の各 7 サンプルが成功。文字とボタンの識別、画面の回転、復帰、英数字入力、消去、遷移、保存の復元、選色、2 本指の操作、日本語の編集、通知の許可と拒否を確認。iOS は画面操作 8 件とテストホスト 2 件、Android は画面操作 8 件とアプリ内の API 検査 4 件 |
 | ホストの追加検査 | macOS は 8 通り、iOS と Android は 16 通りの同梱用 feature で Clippy が成功。Android は開発版と同梱版 16 通りの JNI 試験も成功 |
 | 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.mjs) と [ネイティブ](../scripts/verify-runtime.mjs) の既知の開発用識別子の照合を含む |
+
+## 履歴と戻る操作の検査
+
+[読書ノート](../examples/navigation/src/App.tsx) で iOS の画面中央からのドラッグと左端から画面幅の約 13 % までの移動は、詳細画面を保ちました。左端から約 72 % まで動かすと編集画面、詳細画面の順に一画面ずつ戻りました。Android はシステムの戻る操作を含む保存、復元、削除の検査に成功しました。右から左に読む向きの操作は [Rust の単体検査](../crates/velix-shell-ios/src/back.rs) で方向を逆にした入力を使いました。右端からの操作を実際の画面で試す検査は含みません。
+
+[支援技術の検査](../scripts/mobile/ios/NavigationTests/NavigationTests.swift) では、`accessibilityActivate` で本とメモを開き、タイトルとボタンの `accessibilityPerformEscape` で戻れました。タブの先頭、隠れたボタン、破棄後のタイトルは `false` を返しました。VoiceOver の音声やジェスチャーの認識は未検証です。
+
+`/usr/bin/time -lp target/release/velix build ios --root examples/navigation --optimize size` と同じ条件で各対象のビルド済みホストを再利用し、一回ずつ測定しました。別のビルドと画面の検査が並行しており、単独での性能比較には使えません。
+
+| 対象 | 作成時間 | ビルド時の最大 RSS | 成果物 | ディスク使用量 |
+|---|---:|---:|---:|---:|
+| macOS | 2.48 秒 | 185,810,944 B | 2,578,624 B | 2,528 KiB |
+| iOS シミュレーター | 3.01 秒 | 184,057,856 B | 2,560,450 B | 2,512 KiB |
+| Android arm64 | 2.18 秒 | 180,387,840 B | 4,776,562 B | 4,668 KiB |
+| Web | 0.76 秒 | 174,997,504 B | 840,036 B | 868 KiB |
+
+同梱版には開発用通信がないため、画面操作時の差し替え時間は測っていません。反復検査はカウンターで各 1 万回実行し、最後に読み取ったテストプロセスの RSS は QuickJS で 14,000 KiB、JavaScriptCore で 59,424 KiB でした。アプリ起動時の常駐メモリと測定条件が異なります。
 
 ## 通知サービスの応答がない場合
 
 作成直後の iOS 27.2 シミュレーターで、通知設定の照会が返らない事例がありました。アプリを一度開き直しても改善しない場合があります。アプリ側では許可を推測せず、8 秒で照会を終了して手動で再確認できるようにしました。[QuickJS と JavaScriptCore の検査](../crates/velix-engine/tests/notifications.rs)では、二回の失敗、古い回答の破棄、三回目の復旧を確認します。端末側の準備状況は [XCTest](mobile-testing.md) の事前照会で区別します。通知の二件を単独で実行したとき、事前照会を含めて最初のアプリを開き始めるまで 41.35 秒でした。
+
+通知を含む `97d58b4` を `git archive` で一時フォルダに展開し、`npm ci` 後に `CARGO_BUILD_JOBS=4` で `scripts/verify.sh` を実行しました。空の Cargo 出力先で全体の検査は 417.67 秒、最大 RSS は 1,822,064,640 B でした。検査後の `target` は 6,956,556 KiB、SDK の `node_modules` は 26,128 KiB でした。コンパイラやダウンロード済み依存のキャッシュは共有しています。
 
 ## ローカル通知を使うアプリの計測
 

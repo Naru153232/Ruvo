@@ -3,9 +3,9 @@ import UIKit
 import XCTest
 
 @MainActor
-final class InputTests: XCTestCase {
+class AppTestCase: XCTestCase {
 	/// 初回描画や変換後の再描画を待つ間はメインスレッドを UIKit に返す。
-	private func waitFor(_ label: String) async throws -> NSObject {
+	func waitFor(_ label: String) async throws -> NSObject {
 		for _ in 0..<100 {
 			let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
 			for scene in scenes {
@@ -21,7 +21,10 @@ final class InputTests: XCTestCase {
 			NSLocalizedDescriptionKey: "要素が見つかりません " + label,
 		])
 	}
+}
 
+@MainActor
+final class InputTests: AppTestCase {
 	/// 文字の位置と範囲は UIKit と同じ UTF-16 単位で指定する。
 	private func range(_ editor: UITextInput, _ start: Int, _ end: Int) throws -> UITextRange {
 		let origin = editor.beginningOfDocument

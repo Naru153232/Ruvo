@@ -167,7 +167,33 @@ final class VelixTests: XCTestCase {
 		visible(app.buttons["一覧に戻る"])
 		app.buttons["一覧に戻る"].tap()
 		visible(app.staticTexts["読書ノート"])
+		checkBack(app)
 		checkNotes(app)
+	}
+
+	/// 短いスワイプと中央からの移動を区別し、左端からの移動一回で一画面だけ戻す。
+	private func checkBack(_ app: XCUIApplication) {
+		/// 指を離す前に静止させ、移動速度ではなく距離で確定する操作を作る。
+		func drag(_ start: CGFloat, _ end: CGFloat) {
+			let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.48))
+			let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.48))
+			from.press(forDuration: 0.08, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+		}
+		drag(0.004, 0.68)
+		visible(app.buttons["波の手紙"])
+		app.buttons["波の手紙"].tap()
+		visible(app.buttons["メモを書く"])
+		drag(0.24, 0.86)
+		visible(app.buttons["メモを書く"])
+		drag(0.004, 0.13)
+		visible(app.buttons["メモを書く"])
+		app.buttons["メモを書く"].tap()
+		visible(app.staticTexts["メモを編集"])
+		drag(0.004, 0.72)
+		visible(app.buttons["メモを書く"])
+		drag(0.004, 0.72)
+		visible(app.staticTexts["読書ノート"])
+		XCTAssertFalse(app.buttons["一覧に戻る"].exists)
 	}
 
 	/// 入力したメモを再起動後に読み出し、削除後の一覧も再起動して確認する。
