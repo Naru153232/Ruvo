@@ -1,0 +1,215 @@
+// velix/router の公開 API。アプリ内の画面履歴を通常の SDK ツリーへ変換する。
+import { onAppEvent } from "velix/app";
+import { jsx } from "velix/jsx-runtime";
+import type { Child, KeyEvent, VNode } from "velix/jsx-runtime";
+import { state, useEffect, useState } from "velix/state";
+import type { State } from "velix/runtime";
+import { connectHistory, initialPage } from "velix/history";
+import type { HistorySync } from "velix/history";
+import { back, modalSteps, navigate, restore, snapshot, stack, start, top } from "velix/navigation";
+import type { Action, Entry, Navigation, NavigationSnapshot } from "velix/navigation";
+import { definitions, formatPath, linkPath, match } from "velix/routes";
+import type { ArgumentsFor, Definition, Match, Path } from "velix/routes";
+
+export { Screen } from "velix/routes";
+export type { Route, RouteParams } from "velix/routes";
+export type { NavigationSnapshot } from "velix/navigation";
+
+export type RouterProps = {
+	children: Child;
+	initialPath?: string;
+	history?: boolean;
+	linkPrefixes?: readonly string[];
+	animation?: string;
+	className?: string;
+	onChange?: (snapshot: NavigationSnapshot) => void;
+};
+
+type Session = {
+	nav: State<Navigation>;
+	routes: Definition[];
+	prefixes: readonly string[];
+	web?: HistorySync;
+};
+let active: Session | undefined;
+
+/** マウントされていない画面に対する操作を明示的に知らせる。 */
+function session(): Session {
+	if (!active) throw new Error("表示中の Router がありません");
+	return active;
+}
+
+/** アプリ側の指定ミスは、画面を変更する前に伝える。 */
+function required(routes: Definition[], path: string): Match {
+	const target = match(routes, path);
+	if (!target) throw new RangeError("登録されていない画面か不正なパスです");
+	return target;
+}
+
+/** 履歴も画面も、同じ操作の結果を反映する。 */
+function move(action: Action, path: string, params?: Readonly<Record<string, string>>): void {
+	const owner = session();
+	const target = required(owner.routes, formatPath(path, params));
+	const before = owner.nav.value;
+	const next = navigate(before, action, target.path);
+	if (before === next) return;
+	const mode = action === "select" ? "reset" : action === "replace" ? "replace" : "push";
+	owner.web?.write(next, mode);
+	owner.nav.value = next;
+}
+
+/** ブラウザに対応する履歴がなければ、アプリの画面だけを戻す。 */
+function goBack(owner: Session, steps: number): boolean {
+	const before = owner.nav.value;
+	const next = back(before, steps);
+	if (before === next) return false;
+	if (!owner.web?.back(steps)) {
+		owner.web?.write(next, "reset");
+		owner.nav.value = next;
+	}
+	return true;
+}
+
+/** 画面のイベントやアプリ側のリンク処理から利用する操作。 */
+export const router = {
+	/** 符号化済みの現在のパス。マウントされていなければ未定義。 */
+	get current(): string | undefined {
+		return active && top(active.nav.value).path;
+	},
+	/** 現在のタブに戻れる画面があるかを返す。 */
+	get canGoBack(): boolean {
+		return !!active && stack(active.nav.value).length > 1;
+	},
+	/** 呼び出し元の画面を残して進む。 */
+	push<const P extends Path>(path: P, ...args: ArgumentsFor<P>): void {
+		move("push", path, args[0]);
+	},
+	/** 現在の画面を破棄し、同じ位置に新しい画面を置く。 */
+	replace<const P extends Path>(path: P, ...args: ArgumentsFor<P>): void {
+		move("replace", path, args[0]);
+	},
+	/** 現在のタブから一つ戻る。先頭であれば false。 */
+	back(): boolean {
+		return !!active && goBack(active, 1);
+	},
+	/** 指定した開始パスを持つタブを選ぶ。初回だけタブを作る。 */
+	select<const P extends Path>(path: P, ...args: ArgumentsFor<P>): void {
+		move("select", path, args[0]);
+	},
+	/** 全画面のモーダルを開く。 */
+	present<const P extends Path>(path: P, ...args: ArgumentsFor<P>): void {
+		move("present", path, args[0]);
+	},
+	/** 一番手前のモーダルを閉じる。その中で開いた画面も閉じる。 */
+	dismiss(): boolean {
+		return !!active && goBack(active, modalSteps(active.nav.value));
+	},
+	/** 外部から渡されたリンクを検証し、対応する画面だけを開く。 */
+	open(url: string): boolean {
+		if (!active) return false;
+		const path = linkPath(url, active.prefixes);
+		const target = path && match(active.routes, path);
+		if (!target) return false;
+		move("push", target.path);
+		return true;
+	},
+	/** JSON にできる移動履歴を取り出す。 */
+	snapshot(): NavigationSnapshot {
+		return snapshot(session().nav.value);
+	},
+	/** 保存した全履歴を検証してから入れ替える。拒否した場合は現在の画面を維持する。 */
+	restore(value: unknown): boolean {
+		if (!active) return false;
+		const next = restore(value, active.routes, active.nav.value);
+		if (!next) return false;
+		active.web?.write(next, "reset");
+		active.nav.value = next;
+		return true;
+	},
+};
+
+/** OS の戻るキーとモーダルを閉じる Escape は、操作できたときだけ消費する。 */
+function handleKey(event: KeyEvent): void {
+	if (event.repeat) return;
+	if ((event.key === "GoBack" && router.back()) || (event.key === "Escape" && router.dismiss())) {
+		event.preventDefault();
+	}
+}
+
+/** 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。 */
+function screen(item: Entry, route: Match, visible: boolean, animation?: string): VNode {
+	const { definition, path, params, query } = route;
+	const enter = definition.animation ?? animation;
+	const child = jsx(definition.component, {
+		path, pattern: definition.pattern, params, query, active: visible,
+	});
+	return jsx("view", {
+		className: item.modal ? "velix-screen velix-modal" : "velix-screen",
+		"aria-hidden": visible ? undefined : true,
+		style: {
+			display: visible ? "flex" : "none",
+			width: "100%",
+			height: "100%",
+			animation: visible ? enter : undefined,
+		},
+		children: child,
+	}, item.key);
+}
+
+/** 表示が確定した後にだけ、外部からの操作とブラウザの履歴を結び付ける。 */
+function bind(owner: Session, history: boolean): () => void {
+	if (active && active !== owner) throw new Error("同時に表示できる Router は一つです");
+	active = owner;
+	const unbindKey = onAppEvent("keydown", handleKey);
+	if (history) {
+		owner.web = connectHistory(
+			() => owner.routes,
+			() => owner.nav.value,
+			(nav) => { owner.nav.value = nav; },
+		);
+	}
+	return () => {
+		unbindKey();
+		owner.web?.close();
+		owner.web = undefined;
+		if (active === owner) active = undefined;
+	};
+}
+
+/** Screen を登録し、表示中のタブの最後の画面だけを描画する。 */
+export function Router(props: RouterProps): VNode {
+	const routes = definitions(props.children);
+	const history = props.history !== false;
+	/** 直接リンクがなければ初期画面を表示する。 */
+	const first = (): Navigation => start(required(routes, props.initialPath ?? "/").path);
+	const [seed] = useState(() => (history && initialPage(routes)) || first());
+	const nav = state(seed);
+	const [owner] = useState<Session>(() => ({ nav, routes, prefixes: [] }));
+	const present = nav.value;
+	const valid = present.tabs.every((tab) => match(routes, tab.name)
+		&& tab.stack.every((item) => match(routes, item.path)));
+	// 保存で宣言を取り除いたときだけ、使えなくなった履歴を解消する。
+	const current = valid ? present : first();
+	useEffect(() => {
+		owner.routes = routes;
+		owner.prefixes = props.linkPrefixes ?? [];
+		if (!valid) {
+			owner.web?.write(current, "reset");
+			nav.value = current;
+		}
+	});
+	useEffect(() => bind(owner, history), [owner, history]);
+	useEffect(() => {
+		props.onChange?.(snapshot(current));
+	}, [current]);
+	const shown = top(current);
+	const children = current.tabs.flatMap((tab) => tab.stack.map((item) => {
+		const route = required(routes, item.path);
+		return screen(item, route, item === shown, props.animation);
+	}));
+	return jsx("view", {
+		className: props.className ?? "velix-router",
+		style: { width: "100%", height: "100%" },
+		children,
+	});
+}

@@ -62,6 +62,11 @@ try {
 	writeFileSync(join(project, "velix.config.ts"), snippet("docs/api/configuration.md"));
 	writeFileSync(entry, snippet("docs/api/README.md"));
 	run("test", "--press", "増やす", "--expect", "1 の 2 倍は 2");
+	writeFileSync(entry, snippet("docs/api/router.md"));
+	run("test", "--press", "本を開く", "--expect", "光の地図");
+	run("test", "--press", "本を開く", "--press", "本棚へ", "--expect", "本を開く");
+	const routeInfo = JSON.parse(run("inspect", "--json"));
+	assert(routeInfo.modules.some((item) => item.id === "velix/router"));
 	const code = snippet("docs/tutorials/counter.md");
 	const tutorial = original.replace(/\/\*\*\s*\* カウントを1増加[\s\S]*?\n\t\}/, () => code);
 	assert.notEqual(tutorial, original);
@@ -71,11 +76,12 @@ try {
 	run("test", "--press", "＋", "--press", "リセット", "--expect", "0");
 	const info = JSON.parse(run("inspect", "--json"));
 	assert.equal(info.entry, "src/App.tsx");
+	assert(!info.modules.some((item) => item.id === "velix/router"));
 	assert(info.modules.length >= 2 && info.styles.length === 1 && info.bundleBytes > 0);
 	const times = JSON.parse(run("benchmark", "--iterations", "5", "--json"));
 	assert.equal(times.length, 2);
 	assert(times.every((sample) => sample.iterations === 5 && sample.median >= 0));
-	console.log("導入・設定・SDK・カウンターの掲載例が通りました");
+	console.log("導入・設定・SDK・画面遷移・カウンターの掲載例が通りました");
 } finally {
 	rmSync(scratch, { recursive: true, force: true });
 }

@@ -78,11 +78,16 @@ function play(): void {
 - 戻り値の `pause()` と `resume()` で停止と再開、`finish()` で目標値への移動、`cancel()` で現在位置のまま終了できます。同じ状態で次の動作を始めると前の動作は終了します。
 - 背景への移動が通知されると経過時間の加算を止めます。ホストから動きを減らす設定が届いているときは補間を省きます。
 
+## 画面遷移
+
+[Velix Router](router.md) で画面を登録し、履歴、タブ、全画面モーダルや Web の URL を扱えます。`import { Router, Screen, router } from "velix/router"` で利用します。
+
 ## イベント
 
 - 押下に `onPress` または `onClick` を使います。長押しは `onLongPress` です。
 - ポインターの開始・移動・終了・中断、フォーカス、キー、スクロールを受け取れます。コールバックの型は [jsx-runtime.ts](../../packages/velix/src/jsx-runtime.ts) にあります。
 - イベントは対象から親に伝わります。`stopPropagation()` で親への伝播を止め、`preventDefault()` でエンジンの既定の動作を抑制します。
+- キーイベントは、画面内で伝播が止まらず既定の動作も抑制されなかったときに、アプリの購読先に届きます。処理する購読先は `preventDefault()` でキーを消費できます。
 - アプリのイベント名は `pause`、`resume`、`viewport`、`memorywarning`、`keydown`、`keyup` です。どの通知が届くかはホストと OS に依存します。
 
 [公開シンボル](../../packages/velix/src/index.ts) ・ [状態管理の実装](../runtime-sdk.md) ・ [設定ファイル](configuration.md) ・ [CSS](../../CSS_COMPATIBILITY.md)

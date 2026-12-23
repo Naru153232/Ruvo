@@ -105,12 +105,19 @@ function pathTo(id: number, instance: Instance): HostInstance[] | null {
 function dispatch(id: number, type: string, payload: any): true | undefined {
 	let handled = false;
 	const preventDefault = () => void (handled = true);
+	/** 画面が処理しなかったキーはアプリ全体の購読先にも渡す。 */
+	function notifyApp(event: unknown): void {
+		for (const listener of [...(runtime.listeners.get(type) ?? [])]) {
+			listener(event);
+			if (handled && (type === "keydown" || type === "keyup")) break;
+		}
+	}
 	batch(() => {
 		if (id === 0) {
 			if (type === "viewport") updateViewport(payload);
 			motionEvent(type);
 			const event = { ...payload, type, preventDefault };
-			for (const listener of [...(runtime.listeners.get(type) ?? [])]) listener(event);
+			notifyApp(event);
 			return;
 		}
 		const path = runtime.tree && pathTo(id, runtime.tree);
@@ -131,6 +138,7 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 			if (name) element.props[name]?.(event);
 			if (stopped) break;
 		}
+		if (!stopped && !handled && (type === "keydown" || type === "keyup")) notifyApp(event);
 		// 制御された input は state が変わらなくても比較し直す。
 		if (type === "input") runtime.dirty = true;
 	});

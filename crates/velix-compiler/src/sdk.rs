@@ -23,6 +23,26 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/app.ts"),
 	),
 	(
+		"velix/history",
+		"history.ts",
+		include_str!("../../../packages/velix/src/history.ts"),
+	),
+	(
+		"velix/navigation",
+		"navigation.ts",
+		include_str!("../../../packages/velix/src/navigation.ts"),
+	),
+	(
+		"velix/router",
+		"router.ts",
+		include_str!("../../../packages/velix/src/router.ts"),
+	),
+	(
+		"velix/routes",
+		"routes.ts",
+		include_str!("../../../packages/velix/src/routes.ts"),
+	),
+	(
 		"velix/jsx-runtime",
 		"jsx-runtime.ts",
 		include_str!("../../../packages/velix/src/jsx-runtime.ts"),

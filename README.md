@@ -61,6 +61,14 @@ velix dev macos --root examples/motion
 
 「再生」を押すと、青い棒は指定した時間で目標に到達し、オレンジの棒は目標を行き過ぎてから戻ります。OS で視差効果を減らす設定を使っている場合は、両方ともすぐに終点を表示します。
 
+## 画面を行き来する
+
+```sh
+velix dev web --root examples/navigation
+```
+
+「読書ノート」で本を選び、メモを書いて一覧に戻れます。[画面遷移のガイド](docs/api/router.md) に、`velix/router` で画面を登録して引数を受け取る例があります。
+
 ## 目的から探す
 
 | 目的 | 読むもの |

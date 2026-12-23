@@ -19,6 +19,10 @@
 | 10 最適化 | 一部対応 | 依存単位の再変換、ホストと Android DEX の再利用、開発用通信の分離、容量優先ビルド | 静的 UI 解析、使用機能の抽出、未使用コード削減の拡張 |
 | 11 開発支援 | 一部対応 | [導入](docs/getting-started/README.md)、[例](docs/examples/README.md)、[API](docs/api/README.md)、inspect と benchmark | エディター拡張、対話式の検査・計測、拡張機構、配布と API 安定化 |
 
+## 画面遷移
+
+[仕様書の第 25 章](docs/initial-specification.md) のうち、[Velix Router](docs/api/router.md) で履歴、タブ、モーダル、パス引数、リンク判定、Web の URL、キー操作、CSS の表示アニメーションと履歴の復元を実装しました。OS によるリンクからの起動、iOS の画面端からの戻る操作、ネイティブでの履歴の自動保存は残っています。
+
 ## 初期版の検収
 
 - [実行手順、テスト、実機と仮想環境の区別](docs/verification.md)
