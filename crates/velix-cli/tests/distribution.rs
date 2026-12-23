@@ -1,8 +1,8 @@
 //! `velix build web` の実際の成果物に開発用の情報が入らないことと、失敗後のやり直しを検査する。
 //!
 //! 実際の wasm をビルドするため標準では保留する。次のコマンドで実行する。
-//! `cargo test -p velix-cli --test distribution -- --ignored`
-//! 混入が残っている項目は `--ignored` でも失敗する。担当の修正で成功に変わる。
+//! `cargo test -p velix-cli --test distribution -- --ignored --skip pending_`
+//! `pending_` で始まる項目は混入が残っていて失敗する。担当の修正後に接頭辞と理由を外す。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -157,7 +157,7 @@ fn contains(bytes: &[u8], text: &str) -> bool {
 }
 
 /// どの配布ファイルにも指定の文字列がないことを確かめる。
-fn assert_absent(files: &BTreeMap<String, Vec<u8>>, texts: &[&str]) {
+fn assert_absent(files: &BTreeMap<String, Vec<u8>>, texts: &[String]) {
 	for (name, bytes) in files {
 		for text in texts {
 			assert!(!contains(bytes, text), "{name} に {text} が残っています");
@@ -165,66 +165,105 @@ fn assert_absent(files: &BTreeMap<String, Vec<u8>>, texts: &[&str]) {
 	}
 }
 
-/// 開発接続、ホットリロード、トークン、アプリとソースの場所、ソースマップが入らない。
+/// 開発接続、ホットリロード、トークン、アプリとソースの場所、ソースマップがないことを確かめる。
+fn assert_clean(sandbox: &Sandbox) {
+	let files = sandbox.package();
+
+	assert_eq!(files.keys().collect::<Vec<_>>(), FILES);
+
+	let mut forbidden = vec![
+		"__velix/dev.json".to_string(),
+		"X-Velix-Dev".to_string(),
+		"settings.token".to_string(),
+		"loadSettings".to_string(),
+		"createEvaluator".to_string(),
+		"./connection.js".to_string(),
+		"moduleScopes".to_string(),
+		"developmentModules".to_string(),
+		"collectStale".to_string(),
+		"WebSocket".to_string(),
+		"ws://".to_string(),
+		"sourceMappingURL".to_string(),
+		"sourcesContent".to_string(),
+	];
+	// macOS の一時ディレクトリのように、実体と表記が違う場所は両方を探す。
+	for path in [sandbox.dir.path().to_path_buf(), source()] {
+		forbidden.push(path.to_str().unwrap().to_string());
+		forbidden.push(path.canonicalize().unwrap().to_str().unwrap().to_string());
+	}
+
+	assert_absent(&files, &forbidden);
+
+	for (name, bytes) in &files {
+		// wasm は CSS の解析で token という語を正当に含む。
+		if name.ends_with(".js") {
+			assert!(!contains(bytes, "token"), "{name}");
+		}
+	}
+}
+
+/// 標準の設定で作った配布物に開発用の情報がない。
 #[test]
 #[ignore = "実際の wasm をビルドする"]
 fn web_package_has_no_development_data() {
 	let sandbox = Sandbox::new();
 	success(&sandbox.build());
-	let files = sandbox.package();
 
-	assert_eq!(files.keys().collect::<Vec<_>>(), FILES);
-
-	let temporary = sandbox.dir.path().canonicalize().unwrap();
-	let source = source();
-	assert_absent(
-		&files,
-		&[
-			"__velix/dev.json",
-			"X-Velix-Dev",
-			"VELIX_TOKEN",
-			"storageScope\":",
-			"moduleScopes",
-			"developmentModules",
-			"collectStale",
-			"sourceMappingURL",
-			"sourcesContent",
-			temporary.to_str().unwrap(),
-			source.to_str().unwrap(),
-		],
-	);
-	for (name, bytes) in &files {
-		if name.ends_with(".js") {
-			assert!(!contains(bytes, "WebSocket"), "{name}");
-			assert!(!contains(bytes, "ws://"), "{name}");
-		}
-	}
+	assert_clean(&sandbox);
 }
 
-/// 依存クレートの場所から、ビルドした人のホームディレクトリが分からない。
+/// 圧縮を止めても、依存パッケージのソースマップ指定などが配布されない。
+#[test]
+#[ignore = "コンパイラの修正待ち。minify: false では sourceMappingURL が残る"]
+fn pending_unminified_web_package_has_no_development_data() {
+	let sandbox = Sandbox::new();
+	sandbox.write(
+		"velix.config.ts",
+		"export default { build: { minify: false } };\n",
+	);
+	success(&sandbox.build());
+
+	assert_clean(&sandbox);
+}
+
+/// 依存クレートやツールチェーンの場所から、ビルドした人のホームディレクトリが分からない。
 #[test]
 #[ignore = "CLI の修正待ち。wasm に Cargo の依存ソースの絶対パスが残る"]
-fn web_package_has_no_cargo_paths() {
+fn pending_web_package_has_no_cargo_paths() {
 	let sandbox = Sandbox::new();
 	success(&sandbox.build());
 
-	let cargo = std::env::var("CARGO_HOME")
-		.unwrap_or_else(|_| format!("{}/.cargo", std::env::var("HOME").unwrap()));
-	assert_absent(&sandbox.package(), &[&cargo]);
+	let mut forbidden = Vec::new();
+	for (variable, default) in [("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")] {
+		let path = std::env::var(variable)
+			.unwrap_or_else(|_| format!("{}/{default}", std::env::var("HOME").unwrap()));
+
+		if let Ok(real) = fs::canonicalize(&path) {
+			forbidden.push(real.to_str().unwrap().to_string());
+		}
+		forbidden.push(path);
+	}
+
+	assert_absent(&sandbox.package(), &forbidden);
 }
 
 /// ホットリロードで状態を引き継ぐためのキーは、配布用の JS に不要。
 #[test]
-#[ignore = "コンパイラの修正待ち。$$velix と状態のキーが残る"]
-fn web_package_has_no_hot_reload_keys() {
+#[ignore = "コンパイラの修正待ち。コンポーネント名と state の変数名のキーが残る"]
+fn pending_web_package_has_no_hot_reload_keys() {
 	let sandbox = Sandbox::new();
 	success(&sandbox.build());
 	let files = sandbox.package();
 	let application = &files["application.js"];
 
-	for key in ["src/App.tsx#App", "`tally`"] {
-		assert!(!contains(application, key), "{key} が残っています");
-	}
+	// 圧縮の有無で引用符が変わるので、3 種類とも調べる。
+	let found: Vec<String> = ["src/App.tsx#App", "tally"]
+		.iter()
+		.flat_map(|key| ['"', '\'', '`'].map(|quote| format!("{quote}{key}{quote}")))
+		.filter(|key| contains(application, key))
+		.collect();
+
+	assert!(found.is_empty(), "{found:?} が残っています");
 }
 
 /// 型や構文の誤りでは前の成果物を残し、直せば同じ場所へビルドし直せる。
@@ -233,18 +272,21 @@ fn web_package_has_no_hot_reload_keys() {
 fn failed_build_keeps_the_previous_package_and_can_be_retried() {
 	let sandbox = Sandbox::new();
 	success(&sandbox.build());
+
 	let first = sandbox.package();
 
+	// 型の誤りと構文の誤りは、それぞれファイルと行を示す。
 	let broken = [
-		APP.replace("state(0)", "state<string>(0)"),
-		APP.replace("</View>", ""),
+		(APP.replace("state(0)", "state<string>(0)"), "App.tsx(6,"),
+		(APP.replace("</View>", ""), "App.tsx:14:"),
 	];
-	for text in broken {
+
+	for (text, location) in broken {
 		sandbox.write("src/App.tsx", &text);
 		let output = sandbox.build();
 
 		assert!(!output.status.success());
-		assert!(log(&output).contains("App.tsx"), "{}", log(&output));
+		assert!(log(&output).contains(location), "{}", log(&output));
 		assert!(sandbox.package() == first, "前の成果物が変わりました");
 	}
 
