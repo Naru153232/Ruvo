@@ -28,7 +28,7 @@ use velix_text_parley::ParleyText;
 #[cfg(feature = "development")]
 use crate::config;
 use crate::keys;
-use crate::motion::{Motion, Pointers};
+use crate::motion::{ACTION_DOWN, Motion, Pointers};
 use crate::output::Output;
 use crate::platform::{AndroidPlatform, Requests};
 use crate::services::{Image, Services, Surface};
@@ -348,6 +348,11 @@ impl Host {
 
 	/// 指、ペン、マウスの操作を伝える。
 	pub fn motion(&mut self, motion: &Motion) {
+		// 離した知らせが届かないまま新しい操作が始まっても、前の指の動きを残さない。
+		if motion.action == ACTION_DOWN {
+			self.touches.clear();
+		}
+
 		for event in self.pointers.translate(motion) {
 			self.engine.handle(Event::Pointer(event));
 			// 利用者がキーボードだけを閉じていた場合に、触れると出し直す。
