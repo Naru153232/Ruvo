@@ -25,7 +25,7 @@ export function Player() {
 - 複数の部品が指定したときは、項目ごとに、後から指定したものを使います。
 - 型に合わない値は `DeviceError`(`invalid`)になります。
 - `Screen.supports("orientation")` のように、項目ごとに対応を調べられます。対応しない項目の指定は無視されます。
-- 今のところ Android と iOS が対応します。
+- Android と iOS は全項目、Web は `orientation` と `keepAwake` に対応します。ほかの環境は未対応です。
 
 ## Android
 
@@ -41,5 +41,10 @@ export function Player() {
 - iPad では、画面分割やウィンドウ表示ができるアプリの向きの指定を OS が無視します。Velix のアプリはこれに当たります。
 - 縦向きの上下の反転は iPad だけです。
 - 権限は追加しません。
+
+## Web
+
+- `keepAwake` は、HTTPS か localhost のページで、対応するブラウザだけが使えます。タブを隠すと一時的に止まり、戻ると再開します。
+- `orientation` は、ホーム画面に追加したアプリか全画面表示で起動したときだけ使えます。通常のタブと iOS のブラウザでは未対応です。
 
 [SafeAreaView](safe-area-view.md) ・ [端末の操作](../api/device.md)

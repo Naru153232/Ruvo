@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// Web の配布先に置かれるファイル。増減するときは混入がないかを確認して更新する。
-const FILES: [&str; 20] = [
+const FILES: [&str; 21] = [
 	"accessibility.js",
 	"application.js",
 	"canvas-renderer.js",
+	"device.js",
 	"diagnostics.js",
 	"fonts.js",
 	"host.css",

@@ -26,11 +26,15 @@ const email = state("");
 - 変わるのは画面のキーボードの表示と候補です。確定キーは、どの表示でも `onKeyDown` に `Enter` として届きます。
 - どれも OS への希望です。OS、キーボード、利用者の設定によっては従いません。
 - 知らない値は、書いていないものとして扱います。
-- 今のところ iOS だけが対応します。ほかのホストは無視します。
+- iOS と Web が対応します。ほかのホストは無視します。
 
 ## iOS
 
 - `previous` に当たる表示がないため、通常の表示になります。
 - 保存したパスワードを候補に出すには、アプリと Web サイトを結び付ける設定(Associated Domains)が別に必要です。Velix はまだ設定しません。
+
+## Web
+
+- ブラウザの `autocomplete`、`enterkeyhint`、`autocapitalize`、`autocorrect` 属性として渡します。`autoComplete` を省略した欄では、自動入力を使いません。
 
 [TextArea](text-area.md)
