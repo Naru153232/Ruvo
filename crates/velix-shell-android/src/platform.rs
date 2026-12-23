@@ -62,6 +62,7 @@ impl AndroidPlatform {
 				velix_storage::FileStorage::new(base, "app")
 			}
 		});
+
 		Self {
 			#[cfg(any(feature = "storage", feature = "files"))]
 			storage,
@@ -106,6 +107,7 @@ impl Platform for AndroidPlatform {
 		if let Some(result) = message.update_result() {
 			self.requests.borrow_mut().update = Some(result);
 		}
+
 		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
@@ -194,6 +196,7 @@ impl Platform for AndroidPlatform {
 			height: frame.height(),
 			pixels: frame.pixels().to_vec(),
 		};
+
 		self.requests.borrow_mut().images.push((id, Ok(image)));
 	}
 
@@ -227,6 +230,7 @@ impl Platform for AndroidPlatform {
 	/// バンドルの画像と撮影プレビュー以外の URL やファイルは読まない。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let result = Err("Android で表示できるのは import した画像だけです".to_owned());
+
 		self.requests.borrow_mut().images.push((id, result));
 	}
 
@@ -235,6 +239,7 @@ impl Platform for AndroidPlatform {
 		let Some(image) = self.services.decode_image(data) else {
 			return false;
 		};
+
 		self.requests.borrow_mut().images.push((id, Ok(image)));
 		true
 	}

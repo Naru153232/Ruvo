@@ -28,15 +28,20 @@ fn config_import(import: &ImportDeclaration) -> bool {
 /// export default のオブジェクト、または defineConfig の唯一の引数を取り出す。
 pub fn parse_config(source: &str) -> Result<Value, Diagnostics> {
 	let reader = Reader(source);
+
 	if source.len() > MAX_CONFIG_BYTES {
 		return Err(reader.error(0, "設定ファイルは 64 KiB 以内にしてください"));
 	}
+
 	let allocator = Allocator::default();
 	let parsed = Parser::new(&allocator, source, SourceType::ts()).parse();
+
 	if let Some(error) = parsed.diagnostics.first() {
 		let at = error.labels.iter().next().map_or(0, |label| label.offset());
+
 		return Err(reader.error(at, &error.message));
 	}
+
 	let body = parsed.program.body.as_slice();
 	let (wrapped, export) = match body {
 		[
@@ -67,6 +72,7 @@ pub fn parse_config(source: &str) -> Result<Value, Diagnostics> {
 		}
 		_ => None,
 	};
+
 	match object {
 		Some(expr @ Expression::ObjectExpression(_)) => reader.literal(expr, 0),
 		_ => Err(reader.error(
@@ -93,9 +99,11 @@ impl Reader<'_> {
 	/// スプレッド、メソッド、計算式、重複キーの黙殺を防ぐ。
 	fn literal(&self, expr: &Expression, depth: usize) -> Result<Value, Diagnostics> {
 		let start = expr.span().start;
+
 		if depth > 8 {
 			return Err(self.error(start, "設定の入れ子が深すぎます"));
 		}
+
 		match expr {
 			Expression::StringLiteral(s) => s
 				.value
@@ -105,37 +113,46 @@ impl Reader<'_> {
 			Expression::BooleanLiteral(b) => Ok(Value::Bool(b.value)),
 			Expression::ArrayExpression(array) => {
 				let mut values = Vec::new();
+
 				for item in &array.elements {
 					let value = item.as_expression().ok_or_else(|| {
 						self.error(item.span().start, "配列の各値を直接指定してください")
 					})?;
+
 					values.push(self.literal(value, depth + 1)?);
 				}
+
 				Ok(Value::Array(values))
 			}
 			Expression::ObjectExpression(object) => {
 				let mut values = Map::new();
+
 				for item in &object.properties {
 					let offset = item.span().start;
 					let invalid = || self.error(offset, "設定名と値を直接指定してください");
 					let ObjectPropertyKind::ObjectProperty(prop) = item else {
 						return Err(invalid());
 					};
+
 					if prop.computed || prop.shorthand || prop.method {
 						return Err(invalid());
 					}
+
 					let key = match &prop.key {
 						PropertyKey::StaticIdentifier(id) => id.name.as_str(),
 						PropertyKey::StringLiteral(s) => s.value.as_str().ok_or_else(invalid)?,
 						_ => return Err(invalid()),
 					};
+
 					if key == "__proto__" || values.contains_key(key) {
 						return Err(
 							self.error(offset, "使用できない設定名か、設定名が重複しています")
 						);
 					}
+
 					values.insert(key.to_owned(), self.literal(&prop.value, depth + 1)?);
 				}
+
 				Ok(Value::Object(values))
 			}
 			_ => Err(self.error(
@@ -165,6 +182,7 @@ mod tests {
 			.next()
 			.unwrap();
 		let config = parse_config(example).unwrap();
+
 		assert_eq!(config["platforms"][2], "web");
 		assert_eq!(config["development"]["preserveState"], true);
 		assert_eq!(config["build"]["optimize"], "balanced");
@@ -191,7 +209,9 @@ mod tests {
 		] {
 			assert!(parse_config(code).is_err(), "{code}");
 		}
+
 		let error = parse_config("export default {\n name: run()\n}").unwrap_err();
+
 		assert_eq!((error.0[0].line, error.0[0].column), (Some(2), Some(8)));
 	}
 }

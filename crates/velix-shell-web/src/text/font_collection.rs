@@ -34,6 +34,7 @@ impl<'a> FontParts<'a> {
 	/// 書体の数と大きさを調べる。中身はまだ写さない。
 	pub fn read(bytes: &'a [u8]) -> Result<Self, String> {
 		let count = ttf_parser::fonts_in_collection(bytes);
+
 		if count.is_some_and(|count| count == 0 || count > MAX_FACES) {
 			return Err(format!("書体の数が 1 から {MAX_FACES} の範囲にありません"));
 		}
@@ -45,6 +46,7 @@ impl<'a> FontParts<'a> {
 			.iter()
 			.map(rebuilt_length)
 			.fold(0, usize::saturating_add);
+
 		if total > MAX_TOTAL_LENGTH {
 			return Err(format!(
 				"書体ごとに分けると {MAX_TOTAL_LENGTH} バイトを超えます"

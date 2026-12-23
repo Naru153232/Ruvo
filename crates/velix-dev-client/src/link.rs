@@ -74,6 +74,7 @@ impl DevLink {
 		on_event: impl Fn(LinkEvent) + Send + 'static,
 	) -> io::Result<Self> {
 		let (commands, receiver) = mpsc::channel();
+
 		thread::Builder::new()
 			.name("velix-dev-link".into())
 			.spawn(move || run(&config, platform, &receiver, &on_event))?;
@@ -88,6 +89,7 @@ impl DevLink {
 		if let EngineMessage::Applied { rev, .. } = message {
 			self.pending_frame.set(Some(*rev));
 		}
+
 		let _ = self.commands.send(Command::Send(message.to_json()));
 	}
 
@@ -119,6 +121,7 @@ fn run(
 ) {
 	let mut retry = RETRY_MIN;
 	let mut reported = false;
+
 	loop {
 		let ended = match connect(config, platform) {
 			Ok(mut socket) => {
@@ -136,11 +139,14 @@ fn run(
 					on_event(LinkEvent::Disconnected(reason));
 					reported = true;
 				}
+
 				let alive = wait_retry(commands, retry);
+
 				retry = (retry * 2).min(RETRY_MAX);
 				alive
 			}
 		};
+
 		if !alive {
 			return;
 		}
@@ -151,6 +157,7 @@ fn run(
 fn connect(config: &DevConfig, platform: &str) -> Result<WebSocket<TcpStream>, String> {
 	let text = |e: io::Error| e.to_string();
 	let mut last = "接続先が見つかりません".to_owned();
+
 	// localhost は IPv6 と IPv4 の両方になり得るので、つながるものを順に探す。
 	for address in config.authority.to_socket_addrs().map_err(text)? {
 		let stream = match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
@@ -160,6 +167,7 @@ fn connect(config: &DevConfig, platform: &str) -> Result<WebSocket<TcpStream>, S
 				continue;
 			}
 		};
+
 		stream.set_nodelay(true).map_err(text)?;
 		stream
 			.set_read_timeout(Some(CONNECT_TIMEOUT))
@@ -174,6 +182,7 @@ fn connect(config: &DevConfig, platform: &str) -> Result<WebSocket<TcpStream>, S
 		let (mut socket, _) =
 			client_with_config(url, stream, Some(limits)).map_err(|e| e.to_string())?;
 		let hello = EngineMessage::hello(&*config.token, platform).to_json();
+
 		socket
 			.send(Message::text(hello))
 			.map_err(|e| e.to_string())?;
@@ -183,6 +192,7 @@ fn connect(config: &DevConfig, platform: &str) -> Result<WebSocket<TcpStream>, S
 			.map_err(text)?;
 		return Ok(socket);
 	}
+
 	Err(last)
 }
 
@@ -194,12 +204,14 @@ fn serve(
 ) -> Ended {
 	let mut last_update: Option<Instant> = None;
 	let mut interval = IDLE_INTERVAL;
+
 	loop {
 		match commands.try_recv() {
 			Ok(Command::Send(json)) => {
 				if let Err(e) = socket.send(Message::text(json)) {
 					return Ended::Lost(e.to_string());
 				}
+
 				continue;
 			}
 			Ok(Command::Resume) | Err(TryRecvError::Empty) => {}
@@ -212,17 +224,21 @@ fn serve(
 				return Ended::Dropped;
 			}
 		}
+
 		let desired = if last_update.is_some_and(|time| time.elapsed() < RESPONSE_WINDOW) {
 			ACTIVE_INTERVAL
 		} else {
 			IDLE_INTERVAL
 		};
+
 		if interval != desired {
 			if let Err(e) = socket.get_ref().set_read_timeout(Some(desired)) {
 				return Ended::Lost(e.to_string());
 			}
+
 			interval = desired;
 		}
+
 		match socket.read() {
 			Ok(Message::Text(text)) => {
 				last_update = Some(Instant::now());
@@ -256,8 +272,10 @@ fn wait_resume(commands: &Receiver<Command>) -> bool {
 /// 次の接続まで待つ。待っている間の一時停止と再開にも従う。破棄されたら false を返す。
 fn wait_retry(commands: &Receiver<Command>, delay: Duration) -> bool {
 	let deadline = std::time::Instant::now() + delay;
+
 	loop {
 		let left = deadline.saturating_duration_since(std::time::Instant::now());
+
 		match commands.recv_timeout(left) {
 			Ok(Command::Send(_)) => {}
 			// 復帰した直後は待たずにつなぐ。

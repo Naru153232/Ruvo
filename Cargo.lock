@@ -2976,6 +2976,7 @@ dependencies = [
  "tungstenite",
  "velix-android-package",
  "velix-compiler",
+ "velix-engine",
  "velix-protocol",
 ]
 
@@ -3111,6 +3112,9 @@ name = "velix-shell-headless"
 version = "0.1.0"
 dependencies = [
  "png",
+ "serde_json",
+ "tempfile",
+ "velix-compiler",
  "velix-dev-client",
  "velix-engine",
  "velix-js-quickjs",

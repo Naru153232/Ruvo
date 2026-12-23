@@ -41,9 +41,11 @@ fn fixture() -> LocationFix {
 /// 許可照会、キャンセル、遅れた値、背面への移行、時間切れと復旧を通して試す。
 fn check(js: impl JsEngine) {
 	let root = tempfile::tempdir().unwrap();
+
 	std::fs::write(root.path().join("App.tsx"), SOURCE).unwrap();
 	let update = Compiler::new(root.path(), "App.tsx").build_all().unwrap();
 	let mut app = App::from_js(js);
+
 	app.engine.apply_update(update.into_update(1));
 	assert_eq!(app.texts(), ["prompt"]);
 	assert!(app.record.borrow().locations.is_empty());
@@ -106,6 +108,7 @@ fn one_request_per_press() {
 				["location",next++,"current"],["location",1000,"cancel"]]);
 		});
 	"#;
+
 	app.update(vec![module("src/App.tsx", code)], "");
 	assert!(app.engine.accessibility_activate(1));
 	assert!(app.engine.accessibility_activate(1));

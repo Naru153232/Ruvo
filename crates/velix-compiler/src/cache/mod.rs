@@ -75,6 +75,7 @@ impl Store {
 	/// id ごとのファイル。id が違って名前が重なった場合は、内容の照合で外れて置き換わる。
 	fn path(&self, id: &str) -> PathBuf {
 		let name = format::checksum(id.as_bytes());
+
 		self.dir.join(format!("{name:016x}.{EXTENSION}"))
 	}
 
@@ -145,6 +146,7 @@ impl Store {
 	/// これまでの利用状況。
 	pub fn stats(&self) -> CacheStats {
 		let read = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
+
 		CacheStats {
 			hits: read(&self.counters.hits),
 			misses: read(&self.counters.misses),
@@ -207,6 +209,7 @@ impl crate::Compiler {
 		self.scripts.remove(id);
 
 		let script = load_script(&self.root, &self.entry, self.cache.as_ref(), id)?;
+
 		self.scripts.insert(id.to_string(), script);
 		Ok(())
 	}

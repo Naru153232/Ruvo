@@ -62,6 +62,7 @@ impl Sandbox {
 		};
 
 		let app = sandbox.app();
+
 		success(&sandbox.velix(&["create", app.to_str().unwrap()]));
 		sandbox.write("src/App.tsx", APP);
 		sandbox.write("src/App.css", ".screen { gap: 4px; }\n");
@@ -246,6 +247,7 @@ fn pending_web_package_has_no_cargo_paths() {
 		if let Ok(real) = fs::canonicalize(&path) {
 			forbidden.push(real.to_str().unwrap().to_string());
 		}
+
 		forbidden.push(path);
 	}
 

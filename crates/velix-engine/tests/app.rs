@@ -25,6 +25,7 @@ show();
 fn counter() -> App {
 	let mut app = App::new();
 	let label = module("src/label.ts", "__export({label: () => 'n='});");
+
 	app.update(
 		vec![label, module("src/App.tsx", COUNTER)],
 		"view{align-items:flex-start}",
@@ -37,6 +38,7 @@ fn counter() -> App {
 #[test]
 fn clicks_reach_the_app() {
 	let mut app = counter();
+
 	app.click(20.0, 10.0);
 	assert_eq!(app.texts(), ["n=1"]);
 	// ボタンの外では何も起きない。
@@ -48,6 +50,7 @@ fn clicks_reach_the_app() {
 #[test]
 fn background_accessibility_snapshot_does_not_resume_animation() {
 	let mut app = counter();
+
 	app.engine.handle(Event::Lifecycle(Lifecycle::Background));
 	app.record.borrow_mut().frame_requested = false;
 	assert!(app.engine.accessibility_activate(2));
@@ -62,6 +65,7 @@ fn background_accessibility_snapshot_does_not_resume_animation() {
 #[test]
 fn updates_keep_the_state() {
 	let mut app = counter();
+
 	app.click(20.0, 10.0);
 	app.update(
 		vec![module("src/label.ts", "__export({label: () => 'count '});")],
@@ -85,6 +89,7 @@ fn updates_keep_the_state() {
 #[test]
 fn errors_keep_the_previous_screen() {
 	let mut app = counter();
+
 	app.click(20.0, 10.0);
 	app.update(vec![module("src/App.tsx", "\nconst = 1;")], "");
 	assert_eq!(app.texts(), ["n=1"]);
@@ -93,6 +98,7 @@ fn errors_keep_the_previous_screen() {
 		"",
 	);
 	let errors = app.errors();
+
 	assert!(
 		errors[0].starts_with("src/App.tsx:2: SyntaxError"),
 		"{errors:?}"
@@ -104,6 +110,7 @@ fn errors_keep_the_previous_screen() {
 	);
 	app.update(vec![module("src/App.tsx", COUNTER)], "");
 	let errors = app.errors();
+
 	assert_eq!(errors[2], "src/label.ts:3: TypeError: だめ", "{errors:?}");
 	// 前の画面は、エラーの間も操作できる。
 	app.click(20.0, 10.0);
@@ -115,6 +122,7 @@ fn errors_keep_the_previous_screen() {
 	assert_eq!(app.texts(), ["ok 2"]);
 	assert_eq!(app.errors().len(), 3);
 	let last = app.record.borrow().sent.last().cloned();
+
 	assert!(
 		matches!(last, Some(EngineMessage::Applied { rev: 5, .. })),
 		"{last:?}"
@@ -125,6 +133,7 @@ fn errors_keep_the_previous_screen() {
 #[test]
 fn style_updates_do_not_run_scripts() {
 	let mut app = counter();
+
 	app.click(20.0, 10.0);
 	app.update(
 		Vec::new(),
@@ -134,6 +143,7 @@ fn style_updates_do_not_run_scripts() {
 	assert_eq!(app.texts(), ["n=1"]);
 	app.update(Vec::new(), "button{float:left}");
 	let logs = app.record.borrow().logs.clone();
+
 	assert!(
 		logs.iter().any(|log| log.starts_with("src/App.css:1: ")),
 		"{logs:?}"
@@ -147,12 +157,14 @@ fn event_errors_are_reported_without_a_revision() {
 	let code = "const v = globalThis.__velix;
 		v.commit([['create',1,'view'],['root',1]]);
 		v.onEvent((id, type) => { if (type === 'click') throw new Error('失敗'); });";
+
 	app.update(vec![module("src/App.tsx", code)], "");
 	app.click(5.0, 5.0);
 	let last = app.record.borrow().sent.last().cloned();
 	let Some(EngineMessage::Error(error)) = last else {
 		panic!("{last:?}");
 	};
+
 	assert_eq!((error.rev, error.line), (None, Some(3)), "{error:?}");
 	assert_eq!(error.message, "Error: 失敗");
 }
@@ -165,6 +177,7 @@ fn timers_and_frames_follow_the_lifecycle() {
 		v.commit([['create',1,'text'],['text',2,'a'],['insert',1,2,null],['root',1]]);
 		setTimeout((text) => v.commit([['setText',2,text]]), 100, 'b');
 		requestAnimationFrame(() => Promise.resolve().then(() => v.commit([['setText',2,'raf']])));";
+
 	app.update(vec![module("src/App.tsx", code)], "");
 	assert_eq!(app.texts(), ["raf"]);
 	app.engine.handle(Event::Lifecycle(Lifecycle::Background));
@@ -187,11 +200,13 @@ fn active_state_animates() {
 	let mut app = App::with_ops(ops, css);
 	let scale = |app: &mut App| {
 		let commands = &app.engine.frame().commands;
+
 		commands.iter().find_map(|command| match command {
 			Command::PushTransform(transform) => Some(transform.0[0]),
 			_ => None,
 		})
 	};
+
 	assert_eq!(scale(&mut app), None);
 	app.pointer(PointerKind::Touch, PointerPhase::Down, 5.0, 5.0);
 	app.engine.frame();
@@ -217,6 +232,7 @@ fn viewport_changes_are_applied() {
 			['insert',1,2,null],['root',1]]);
 		v.onEvent((id, type, e) => v.commit([['setText',2,`${e.width} ${e.orientation}`]]));";
 	let css = ".a{padding-top:env(safe-area-inset-top)} @media(max-width:200px){.a{padding:1px}}";
+
 	app.update(vec![module("src/App.tsx", code)], css);
 	assert_eq!(app.texts(), ["400"]);
 	app.engine
@@ -234,6 +250,7 @@ fn finished_animations_stop_drawing() {
 			view {{ background: red; animation: fade 100ms linear {fill} }}"
 		);
 		let mut app = App::with_ops("['create',1,'view'],['root',1]", &css);
+
 		app.advance(50.0);
 		assert!(app.record.borrow().frame_requested);
 		app.advance(100.0);
@@ -245,6 +262,7 @@ fn finished_animations_stop_drawing() {
 			Command::PushOpacity(opacity) => Some(*opacity),
 			_ => None,
 		});
+
 		assert_eq!(opacity, last);
 	}
 }
@@ -257,11 +275,13 @@ fn children_inherit_when_both_change() {
 	let css = ".big{font-size:30px} .x{padding:1px}";
 	let mut app = App::with_ops(ops, css);
 	let code = "globalThis.__velix.commit([['prop',3,'class','x'],['prop',2,'class','big']]);";
+
 	app.update(vec![module("src/App.tsx", code)], "");
 	let size = app.engine.frame().commands.iter().find_map(|c| match c {
 		Command::Text(run) => Some(run.style.size),
 		_ => None,
 	});
+
 	assert_eq!(size, Some(30.0));
 }
 
@@ -269,6 +289,7 @@ fn children_inherit_when_both_change() {
 #[test]
 fn hidden_elements_are_not_accessible() {
 	let mut app = counter();
+
 	app.update(
 		vec![module(
 			"src/App.tsx",

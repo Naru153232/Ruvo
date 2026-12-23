@@ -16,6 +16,7 @@ pub(super) fn directory(path: &Path) -> Result<bool> {
 			path.display()
 		),
 	}
+
 	Ok(true)
 }
 
@@ -29,9 +30,11 @@ fn handle(base: &Path) -> Result<File> {
 #[cfg(not(unix))]
 fn handle(base: &Path) -> Result<File> {
 	let path = base.join(".velix-cache-lock");
+
 	if let Ok(meta) = path.symlink_metadata() {
 		ensure!(meta.is_file(), "キャッシュのロックファイルが不正です");
 	}
+
 	Ok(File::options()
 		.read(true)
 		.write(true)
@@ -44,6 +47,7 @@ fn handle(base: &Path) -> Result<File> {
 pub(super) fn lock(base: &Path, exclusive: bool) -> Result<File> {
 	ensure!(directory(base)?, "キャッシュの保存先がありません");
 	let file = handle(base)?;
+
 	if exclusive {
 		file.try_lock()
 			.context("キャッシュを使用中です。利用中の Velix を終了してから整理してください")?;
@@ -51,12 +55,14 @@ pub(super) fn lock(base: &Path, exclusive: bool) -> Result<File> {
 		file.try_lock_shared()
 			.context("キャッシュを整理中です。完了後に再試行してください")?;
 	}
+
 	Ok(file)
 }
 
 /// 起動、検査、梱包の終わりまで呼び出し元がハンドルを持つ。複数の利用者は共存できる。
 pub(crate) fn active(home: &Path) -> Result<File> {
 	let base = home.join("engines");
+
 	fs::create_dir_all(&base)?;
 	lock(&base, false)
 }

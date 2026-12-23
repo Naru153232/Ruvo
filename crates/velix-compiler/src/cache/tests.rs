@@ -27,6 +27,7 @@ impl Project {
 	fn new() -> Self {
 		let folder = tempfile::tempdir().unwrap();
 		let project = Project { folder };
+
 		project.write(ENTRY, APP);
 		project.write("src/label.ts", LABEL);
 		project.write("src/App.css", ".title { color: red; }\n");
@@ -46,6 +47,7 @@ impl Project {
 	/// ルートからの相対パスに書く。
 	fn write(&self, file: &str, text: &str) {
 		let path = self.root().join(file);
+
 		fs::create_dir_all(path.parent().unwrap()).unwrap();
 		fs::write(path, text).unwrap();
 	}
@@ -58,6 +60,7 @@ impl Project {
 			DEFAULT_CACHE_LIMIT,
 		);
 		let update = compiler.build_all().unwrap();
+
 		(update, compiler.cache_stats())
 	}
 
@@ -73,6 +76,7 @@ impl Project {
 			.map(|entry| entry.unwrap().path())
 			.filter(|path| super::is_entry(path))
 			.collect();
+
 		files.sort();
 		files
 	}
@@ -88,12 +92,15 @@ fn counts(stats: CacheStats) -> (u64, u64, u64, u64) {
 fn second_start_reuses_identical_output() {
 	let project = Project::new();
 	let (first, stats) = project.build(VERSION, ENTRY);
+
 	assert_eq!(counts(stats), (0, 2, 0, 2));
 	let (second, stats) = project.build(VERSION, ENTRY);
+
 	assert_eq!(counts(stats), (2, 0, 0, 0));
 	assert_eq!(first, second);
 	assert_eq!(second, project.plain());
 	let app = second.modules.iter().find(|m| m.id == ENTRY).unwrap();
+
 	assert!(app.code.contains("$$velix") && app.code.contains("\"count\""));
 	assert!(app.map.as_ref().is_some_and(|map| map.contains(ENTRY)));
 }
@@ -102,15 +109,18 @@ fn second_start_reuses_identical_output() {
 #[test]
 fn changed_source_is_recompiled() {
 	let project = Project::new();
+
 	project.build(VERSION, ENTRY);
 	project.write("src/label.ts", &LABEL.replace("数", "回"));
 	let (update, stats) = project.build(VERSION, ENTRY);
+
 	assert_eq!(counts(stats), (1, 0, 1, 1));
 	assert_eq!(update, project.plain());
 	assert_eq!(project.entries().len(), 2);
 	// 元に戻しても、置き換えた後の古い結果は使わない。
 	project.write("src/label.ts", LABEL);
 	let (update, stats) = project.build(VERSION, ENTRY);
+
 	assert_eq!(counts(stats), (1, 0, 1, 1));
 	assert_eq!(update, project.plain());
 }
@@ -119,8 +129,10 @@ fn changed_source_is_recompiled() {
 #[test]
 fn other_compiler_version_is_ignored() {
 	let project = Project::new();
+
 	project.build("0.1.0-old", ENTRY);
 	let (update, stats) = project.build(VERSION, ENTRY);
+
 	assert_eq!(counts(stats), (0, 0, 2, 2));
 	assert_eq!(update, project.plain());
 	assert_eq!(counts(project.build(VERSION, ENTRY).1), (2, 0, 0, 0));
@@ -130,17 +142,20 @@ fn other_compiler_version_is_ignored() {
 #[test]
 fn entry_setting_is_part_of_the_key() {
 	let project = Project::new();
+
 	project.write(
 		"src/Other.tsx",
 		"import App from \"./App\";\nexport default App;\n",
 	);
 	project.build(VERSION, ENTRY);
 	let (update, stats) = project.build(VERSION, "src/Other.tsx");
+
 	// label.ts だけを再利用し、App.tsx は不採用、Other.tsx は新規。
 	assert_eq!(counts(stats), (1, 1, 1, 2));
 	let plain = Compiler::new(project.root(), "src/Other.tsx")
 		.build_all()
 		.unwrap();
+
 	assert_eq!(update, plain);
 }
 
@@ -148,6 +163,7 @@ fn entry_setting_is_part_of_the_key() {
 #[test]
 fn moved_import_target_is_recompiled() {
 	let project = Project::new();
+
 	project.build(VERSION, ENTRY);
 	// 同じ指定子で .tsx が .ts より先に見つかる。
 	project.write(
@@ -155,6 +171,7 @@ fn moved_import_target_is_recompiled() {
 		"export const label = (n: number) => `新 ${n}`;\n",
 	);
 	let (update, stats) = project.build(VERSION, ENTRY);
+
 	assert_eq!(counts(stats), (0, 1, 1, 2));
 	assert!(update.modules.iter().any(|m| m.id == "src/label.tsx"));
 	assert!(!update.modules.iter().any(|m| m.id == "src/label.ts"));
@@ -171,16 +188,19 @@ fn damaged_entries_are_rebuilt() {
 		|path| fs::write(path, b"\xff\xfe not text").unwrap(),
 		|path| {
 			let bytes = fs::read(path).unwrap();
+
 			fs::write(path, &bytes[..bytes.len() / 2]).unwrap();
 		},
 		|path| {
 			let mut bytes = fs::read(path).unwrap();
 			let last = bytes.len() - 20;
+
 			bytes[last] ^= 1;
 			fs::write(path, bytes).unwrap();
 		},
 		|path| {
 			let mut bytes = fs::read(path).unwrap();
+
 			bytes.extend_from_slice(b"0\n\n");
 			fs::write(path, bytes).unwrap();
 		},
@@ -196,6 +216,7 @@ fn damaged_entries_are_rebuilt() {
 		}
 
 		let (update, stats) = project.build(VERSION, ENTRY);
+
 		assert_eq!(update, expected, "damage {index}");
 		assert_eq!(stats.hits, 0, "damage {index}");
 
@@ -213,8 +234,10 @@ fn damaged_entries_are_rebuilt() {
 #[test]
 fn unusable_directory_does_not_stop_compilation() {
 	let project = Project::new();
+
 	fs::write(project.cache(), "ファイル").unwrap();
 	let (update, stats) = project.build(VERSION, ENTRY);
+
 	assert_eq!(counts(stats), (0, 2, 0, 0));
 	assert_eq!(update, project.plain());
 }
@@ -224,6 +247,7 @@ fn unusable_directory_does_not_stop_compilation() {
 fn incremental_changes_are_saved_but_errors_are_not() {
 	let project = Project::new();
 	let mut compiler = Compiler::new(project.root(), ENTRY).with_cache(project.cache());
+
 	compiler.build_all().unwrap();
 	project.write(
 		"src/label.ts",
@@ -238,6 +262,7 @@ fn incremental_changes_are_saved_but_errors_are_not() {
 	assert_eq!(compiler.cache_stats().stored, 3);
 	project.write("src/label.ts", LABEL);
 	let fixed = compiler.apply_changes(&["src/label.ts".into()]).unwrap();
+
 	assert_eq!(fixed.modules.len(), 1);
 	assert_eq!(compiler.snapshot().unwrap(), project.plain());
 }
@@ -246,11 +271,13 @@ fn incremental_changes_are_saved_but_errors_are_not() {
 #[test]
 fn prune_removes_oldest_entries_and_stale_temporaries() {
 	let project = Project::new();
+
 	project.build(VERSION, ENTRY);
 	let files = project.entries();
 	let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
 	let age = |path: &Path| {
 		let file = fs::File::options().write(true).open(path).unwrap();
+
 		file.set_modified(old).unwrap();
 	};
 
@@ -265,12 +292,14 @@ fn prune_removes_oldest_entries_and_stale_temporaries() {
 
 	age(&stale);
 	let keep = fs::metadata(&files[1]).unwrap().len();
+
 	super::prune::run(&project.cache(), keep);
 	assert!(!files[0].exists() && files[1].exists());
 	assert!(!stale.exists() && active.exists() && other.exists());
 
 	// 上限 0 では全変換のたびに全件を消すが、結果は変わらない。
 	let mut compiler = Compiler::new(project.root(), ENTRY).with_cache_limit(project.cache(), 0);
+
 	assert_eq!(compiler.build_all().unwrap(), project.plain());
 	assert!(project.entries().is_empty());
 	assert!(other.exists());

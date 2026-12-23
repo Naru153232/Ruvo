@@ -28,13 +28,17 @@ impl<M: Measure> BrowserLayout<M> {
 		let Some(run) = (line.runs.iter()).find(|run| offset <= run.range.end) else {
 			return line.x + line.width;
 		};
+
 		if offset <= run.range.start {
 			return run.x;
 		}
+
 		if offset == run.range.end {
 			return run.x + run.width;
 		}
+
 		let before = &self.text[run.range.start..offset];
+
 		run.x + self.measure.width_once(self.style(run), before)
 	}
 
@@ -43,6 +47,7 @@ impl<M: Measure> BrowserLayout<M> {
 		let index = self
 			.lines
 			.partition_point(|line| line.full_range.end <= offset);
+
 		&self.lines[index.min(self.lines.len() - 1)]
 	}
 }
@@ -52,6 +57,7 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 	fn size(&self) -> Size {
 		let width = self.lines.iter().map(|line| line.width).fold(0.0, f32::max);
 		let height = self.lines.iter().map(|line| line.height).sum();
+
 		Size { width, height }
 	}
 
@@ -65,6 +71,7 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 		for line in &self.lines {
 			for run in &line.runs {
 				let text = run.replacement.unwrap_or(&self.text[run.range.clone()]);
+
 				commands.push(Command::Text(TextRun {
 					text: text.to_owned(),
 					style: self.style(run).clone(),
@@ -81,6 +88,7 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 	fn caret(&self, offset: usize) -> Rect {
 		let offset = floor_boundary(&self.text, offset);
 		let line = self.line_of(offset);
+
 		Rect::new(self.x_in_line(line, offset), line.top, 0.0, line.height)
 	}
 
@@ -94,6 +102,7 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 		};
 		let text = &self.text[run.range.clone()];
 		let mut ends: Vec<usize> = text.grapheme_indices(true).map(|(at, _)| at).collect();
+
 		ends.push(text.len());
 		let x_of = |end: usize| run.x + self.measure.width_once(self.style(run), &text[..end]);
 		let after = ends.partition_point(|&end| x_of(end) <= point.x);
@@ -104,6 +113,7 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 		} else {
 			next
 		};
+
 		run.range.start + nearest
 	}
 
@@ -111,11 +121,13 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 	fn selection(&self, range: Range<usize>) -> Vec<Rect> {
 		let start = floor_boundary(&self.text, range.start);
 		let end = floor_boundary(&self.text, range.end);
+
 		(self.lines.iter())
 			.filter(|line| start < line.full_range.end && end > line.full_range.start)
 			.map(|line| {
 				let left = self.x_in_line(line, start.max(line.range.start).min(line.range.end));
 				let right = self.x_in_line(line, end.min(line.range.end).max(line.range.start));
+
 				Rect::new(left, line.top, (right - left).max(0.0), line.height)
 			})
 			.filter(|rect| rect.width > 0.0)
@@ -126,8 +138,10 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 /// 文字の途中や範囲外の位置を、その手前の境界に直す。
 fn floor_boundary(text: &str, offset: usize) -> usize {
 	let mut offset = offset.min(text.len());
+
 	while !text.is_char_boundary(offset) {
 		offset -= 1;
 	}
+
 	offset
 }

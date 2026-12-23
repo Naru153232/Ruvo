@@ -43,6 +43,7 @@ impl App {
 		let platform = HeadlessPlatform::new(requests.clone());
 		let js = QuickJsEngine::new().map_err(|error| error.message)?;
 		let engine = Engine::new(platform, js, ParleyText::new(), viewport);
+
 		Ok(Self {
 			engine: engine.map_err(|error| error.message)?,
 			requests,
@@ -56,12 +57,15 @@ impl App {
 	pub fn time_to_wait(&mut self) -> Duration {
 		let now = self.engine.platform_mut().now();
 		let requests = self.requests.borrow();
+
 		if requests.frame {
 			return FRAME.saturating_sub(self.last_frame.elapsed());
 		}
+
 		let wait = requests
 			.wake
 			.map_or(3_600_000.0, |wake| (wake - now).max(0.0));
+
 		Duration::from_secs_f64(wait / 1000.0)
 	}
 
@@ -70,27 +74,35 @@ impl App {
 		if let Some(time) = &mut self.requests.borrow_mut().fixed_time {
 			*time += step.as_secs_f64() * 1000.0;
 		}
+
 		let now = self.engine.platform_mut().now();
+
 		if self.requests.borrow().wake.is_some_and(|wake| wake <= now) {
 			// 期限を取り除いてから通知する。次の時刻は Engine が必要な場合だけ登録する。
 			self.requests.borrow_mut().wake = None;
 			self.engine.handle(Event::Wake);
 		}
+
 		let images = std::mem::take(&mut self.requests.borrow_mut().images);
+
 		for (id, result) in images {
 			let result = result.map(|pixels| {
 				self.renderer
 					.set_image(id, pixels.width, pixels.height, &pixels.data);
 				pixels.size()
 			});
+
 			self.engine.handle(Event::ImageLoaded { id, result });
 		}
+
 		for id in std::mem::take(&mut self.requests.borrow_mut().released) {
 			self.renderer.remove_image(id);
 		}
+
 		if std::mem::take(&mut self.requests.borrow_mut().frame) {
 			self.draw()?;
 		}
+
 		Ok(())
 	}
 
@@ -98,9 +110,11 @@ impl App {
 	fn draw(&mut self) -> Result<()> {
 		self.last_frame = Instant::now();
 		let frame = self.renderer.draw(self.engine.frame());
+
 		if let Some(path) = &self.output {
 			write_png(path, frame.width, frame.height, frame.pixels)?;
 		}
+
 		Ok(())
 	}
 
@@ -109,10 +123,12 @@ impl App {
 		for _ in 0..MAX_FRAMES {
 			self.advance(FRAME)?;
 			let requests = self.requests.borrow();
+
 			if !requests.frame && requests.images.is_empty() {
 				break;
 			}
 		}
+
 		Ok(())
 	}
 
@@ -146,6 +162,7 @@ mod tests {
 	#[test]
 	fn consumes_wake_once() {
 		let mut app = App::new(Viewport::new(10.0, 10.0, 1.0), Some(0.0)).unwrap();
+
 		app.output = None;
 		app.engine.apply_update(Update {
 			entry: "timer.ts".into(),
@@ -163,6 +180,7 @@ mod tests {
 		app.advance(Duration::ZERO).unwrap();
 		// JS の初期化から登録までの実時間を含む期限まで、手動の時計を進める。
 		let wait = app.time_to_wait();
+
 		assert!(wait >= Duration::from_millis(25) && wait < Duration::from_secs(1));
 		app.advance(wait + Duration::from_millis(1)).unwrap();
 		assert!(app.time_to_wait() > Duration::from_secs(1));

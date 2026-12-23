@@ -22,6 +22,7 @@ fn run(root: &Path, args: &[&str]) -> Output {
 /// CLI が成功して読み取れる JSON を返したことを検査する。
 fn report(root: &Path, args: &[&str]) -> Value {
 	let result = run(root, args);
+
 	assert!(
 		result.status.success(),
 		"{}",
@@ -33,13 +34,16 @@ fn report(root: &Path, args: &[&str]) -> Value {
 /// 一世代だけ保存し、時刻を明示してスリープやファイルシステムの時刻精度に依存しないようにする。
 fn save(root: &Path, index: u32, size: usize, features: &str, mode: &str) -> PathBuf {
 	let dir = root.join("engines/headless").join(format!("{index:032x}"));
+
 	fs::create_dir_all(&dir).unwrap();
 	let data = vec![7; size];
 	let mut digest = Sha256::new();
+
 	digest.update(b"F");
 	digest.update((size as u64).to_le_bytes());
 	digest.update(&data);
 	let name = "velix-shell-headless";
+
 	fs::write(dir.join(name), &data).unwrap();
 	let record = json!({
 		"artifact": name, "profile": "release", "target": "test-target",
@@ -47,6 +51,7 @@ fn save(root: &Path, index: u32, size: usize, features: &str, mode: &str) -> Pat
 		"features": features, "optimize": mode,
 	});
 	let file = dir.join("manifest.json");
+
 	fs::write(&file, record.to_string()).unwrap();
 	File::options()
 		.write(true)
@@ -62,9 +67,11 @@ fn save(root: &Path, index: u32, size: usize, features: &str, mode: &str) -> Pat
 fn empty_and_invalid_options_are_read_only() {
 	let temp = tempfile::tempdir().unwrap();
 	let h = temp.path().join("missing");
+
 	assert_eq!(report(&h, &["--usage"])["bytes"], 0);
 	assert_eq!(report(&h, &["--prune"])["candidates"], json!([]));
 	assert_eq!(report(&h, &["--verify"])["errors"], 0);
+
 	for args in [
 		&["--apply"][..],
 		&["--limit-mib", "1"],
@@ -75,6 +82,7 @@ fn empty_and_invalid_options_are_read_only() {
 	] {
 		assert!(!run(&h, args).status.success(), "{args:?}");
 	}
+
 	assert!(!h.exists());
 }
 
@@ -85,12 +93,14 @@ fn separates_build_areas_and_skips_links() {
 	let h = temp.path();
 	let entry = save(h, 1, 4, "packaged", "size");
 	let record = entry.join("manifest.json").metadata().unwrap().len();
+
 	fs::create_dir_all(h.join("build-size/sub")).unwrap();
 	fs::write(h.join("build-size/sub/cargo"), "hello").unwrap();
 	fs::write(h.join("other"), "outside").unwrap();
 	#[cfg(unix)]
 	std::os::unix::fs::symlink(h, h.join("build-size/sub/loop")).unwrap();
 	let usage = report(h, &["--usage"]);
+
 	assert_eq!(usage["areas"].as_array().unwrap().len(), 5);
 	assert_eq!(usage["areas"][3]["bytes"], 5);
 	assert_eq!(usage["areas"][3]["files"], 1);
@@ -113,6 +123,7 @@ fn protects_latest_for_each_build_and_limits_deletions() {
 	let different = save(h, 5, 10, "packaged,camera", "size");
 	let args = ["headless", "--prune", "--limit-mib", "1"];
 	let plan = report(h, &args);
+
 	assert_eq!(plan["applied"], false);
 	assert_eq!(plan["protected"], 3);
 	assert_eq!(plan["beforeBytes"], 1048680);
@@ -125,10 +136,12 @@ fn protects_latest_for_each_build_and_limits_deletions() {
 		0
 	);
 	let result = report(h, &["headless", "--prune", "--limit-mib", "1", "--apply"]);
+
 	assert_eq!(result["candidates"], plan["candidates"]);
 	assert!(result["applied"].as_bool().unwrap());
 	assert!(!old.exists() && middle.exists());
 	let last = report(h, &["--prune", "--limit-mib", "0", "--apply"]);
+
 	assert_eq!(last["overLimitBytes"], 1048296);
 	assert!(!middle.exists() && newest.exists() && other.exists() && different.exists());
 	assert_eq!(report(h, &["--verify"])["bytes"], last["afterBytes"]);
@@ -146,6 +159,7 @@ fn inspects_all_entries_before_removing_any() {
 	let old = save(h, 1, 1, "packaged", "size");
 	let new = save(h, 2, 1, "packaged", "size");
 	let args = ["--prune", "--limit-mib", "0", "--apply"];
+
 	fs::write(new.join("velix-shell-headless"), [8]).unwrap();
 	assert!(!run(h, &args).status.success());
 	assert!(old.exists());
@@ -163,11 +177,14 @@ fn active_session_prevents_pruning() {
 	let temp = tempfile::tempdir().unwrap();
 	let h = temp.path();
 	let old = save(h, 1, 1, "packaged", "size");
+
 	save(h, 2, 1, "packaged", "size");
 	let lease = File::open(h.join("engines")).unwrap();
+
 	lease.lock_shared().unwrap();
 	assert_eq!(report(h, &["--prune", "--limit-mib", "0"])["afterBytes"], 1);
 	let result = run(h, &["--prune", "--limit-mib", "0", "--apply"]);
+
 	assert!(!result.status.success() && old.exists());
 	assert!(String::from_utf8_lossy(&result.stderr).contains("使用中"));
 	drop(lease);
@@ -180,10 +197,12 @@ fn active_session_prevents_pruning() {
 #[test]
 fn refuses_redirected_paths() {
 	use std::os::unix::fs::symlink;
+
 	for part in ["engines", "engines/headless", "generation", "manifest"] {
 		let temp = tempfile::tempdir().unwrap();
 		let h = temp.path();
 		let old = save(h, 1, 1, "packaged", "size");
+
 		save(h, 2, 1, "packaged", "size");
 		let path = match part {
 			"generation" => old,
@@ -191,6 +210,7 @@ fn refuses_redirected_paths() {
 			_ => h.join(part),
 		};
 		let original = h.join("elsewhere");
+
 		fs::rename(&path, &original).unwrap();
 		symlink(&original, &path).unwrap();
 		assert!(

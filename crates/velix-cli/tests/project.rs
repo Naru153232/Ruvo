@@ -20,7 +20,9 @@ fn template_is_portable_and_never_overwritten() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path().join("my-app");
 	let output = run(tmp.path(), &["create", "my-app"]);
+
 	assert!(output.status.success(), "{:?}", output.stderr);
+
 	for file in [
 		"src/App.tsx",
 		"src/App.css",
@@ -29,16 +31,22 @@ fn template_is_portable_and_never_overwritten() {
 	] {
 		assert!(root.join(file).is_file(), "{file}");
 	}
+
 	let tsconfig = fs::read_to_string(root.join("tsconfig.json")).unwrap();
+
 	assert!(!tsconfig.contains("../"));
 	let config: serde_json::Value = serde_json::from_str(&tsconfig).unwrap();
+
 	assert_eq!(config["compilerOptions"]["strict"], true);
 	assert_eq!(config["compilerOptions"]["resolveJsonModule"], true);
 	let types = fs::read_to_string(root.join("src/velix.d.ts")).unwrap();
+
 	for ext in ["png", "jpeg", "webp", "svg", "ttf", "otf"] {
 		assert!(types.contains(&format!("*.{ext}")));
 	}
+
 	let app = root.join("src/App.tsx");
+
 	assert_eq!(
 		fs::read_to_string(&app).unwrap(),
 		include_str!("../../../examples/counter/src/App.tsx")
@@ -52,6 +60,7 @@ fn template_is_portable_and_never_overwritten() {
 #[test]
 fn reject_invalid_name() {
 	let tmp = tempfile::tempdir().unwrap();
+
 	for name in [
 		"",
 		"invalid name",
@@ -66,6 +75,7 @@ fn reject_invalid_name() {
 			"{name}"
 		);
 	}
+
 	assert_eq!(tmp.path().read_dir().unwrap().count(), 0);
 }
 
@@ -78,6 +88,7 @@ fn doctor_reports_missing_sdk() {
 		&["doctor", "headless", "--source", "missing", "--json"],
 	);
 	let body: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+
 	assert_eq!(body["target"], "headless");
 	assert_eq!(body["checks"][0]["ok"], false);
 	assert!(!out.status.success());
@@ -87,9 +98,11 @@ fn doctor_reports_missing_sdk() {
 #[test]
 fn check_reports_source_location() {
 	let tmp = tempfile::tempdir().unwrap();
+
 	fs::write(tmp.path().join("tsconfig.json"), "{}").unwrap();
 	fs::write(tmp.path().join("test.tsx"), "import './missing.css';").unwrap();
 	let out = run(tmp.path(), &["check", "--entry", "test.tsx"]);
+
 	assert!(!out.status.success());
 	assert!(String::from_utf8_lossy(&out.stderr).contains("test.tsx:1:"));
 }
@@ -99,9 +112,11 @@ fn check_reports_source_location() {
 fn init_preserves_existing_files() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path();
+
 	fs::write(root.join(".gitignore"), "custom\n").unwrap();
 	fs::write(root.join("notes.txt"), "手元のメモ").unwrap();
 	let first = run(root, &["init"]);
+
 	assert!(first.status.success(), "{first:?}");
 	assert!(root.join("types/velix/config.ts").is_file());
 	assert!(root.join("src/App.tsx").is_file());
@@ -126,6 +141,7 @@ fn init_preserves_existing_files() {
 fn init_rejects_conflicts_before_writing() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path();
+
 	fs::write(root.join("package.json"), "{}").unwrap();
 	assert!(!run(root, &["init"]).status.success());
 	assert!(!root.join("src").exists());
@@ -138,16 +154,20 @@ fn init_rejects_conflicts_before_writing() {
 fn configuration_precedes_launch() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path();
+
 	fs::write(
 		root.join("velix.config.ts"),
 		"export default { platforms: ['web'] }",
 	)
 	.unwrap();
+
 	for action in ["dev", "build"] {
 		let rejected = run(root, &[action, "android"]);
+
 		assert!(!rejected.status.success());
 		assert!(String::from_utf8_lossy(&rejected.stderr).contains("platforms"));
 	}
+
 	assert!(
 		!run(root, &["benchmark", "--iterations", "0"])
 			.status
@@ -165,6 +185,7 @@ fn configuration_precedes_launch() {
 fn upgrade_only_generated_sdk() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path();
+
 	assert!(!run(root, &["upgrade"]).status.success());
 	assert!(run(root, &["init"]).status.success());
 	fs::write(root.join("src/App.tsx"), "アプリ側の編集").unwrap();
@@ -174,6 +195,7 @@ fn upgrade_only_generated_sdk() {
 		"アプリ側の編集"
 	);
 	let sdk = root.join("types/velix/index.ts");
+
 	fs::write(&sdk, "手元の型").unwrap();
 	assert!(!run(root, &["upgrade"]).status.success());
 	assert_eq!(fs::read_to_string(sdk).unwrap(), "手元の型");
@@ -185,10 +207,12 @@ fn upgrade_only_generated_sdk() {
 fn format_is_idempotent() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path();
+
 	fs::create_dir(root.join("src")).unwrap();
 	let file = root.join("src/a.ts");
 	let broken = root.join("src/b.ts");
 	let source = "export const label='a  b'\n";
+
 	fs::write(&file, source).unwrap();
 	assert!(!run(root, &["format", "--check"]).status.success());
 	assert_eq!(fs::read_to_string(&file).unwrap(), source);
@@ -199,11 +223,13 @@ fn format_is_idempotent() {
 	#[cfg(unix)]
 	let outside = {
 		let other = root.join("outside.ts");
+
 		fs::write(&other, source).unwrap();
 		std::os::unix::fs::symlink(&other, root.join("src/link.ts")).unwrap();
 		other
 	};
 	let output = run(root, &["format"]);
+
 	assert!(output.status.success(), "{output:?}");
 	assert_eq!(
 		fs::read_to_string(&file).unwrap(),

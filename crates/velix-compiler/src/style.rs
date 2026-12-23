@@ -9,6 +9,7 @@ use crate::{Diagnostic, diagnostics};
 pub(crate) fn check(id: &str, source: &str) -> Result<(), Diagnostic> {
 	let sheet = StyleSheet::parse(source, ParserOptions::default()).map_err(|error| {
 		let message = format!("invalid CSS: {}", error.kind);
+
 		match error.loc {
 			Some(loc) => Diagnostic {
 				file: id.to_string(),
@@ -19,6 +20,7 @@ pub(crate) fn check(id: &str, source: &str) -> Result<(), Diagnostic> {
 			None => diagnostics::whole_file(id, message),
 		}
 	})?;
+
 	for rule in &sheet.rules.0 {
 		if let CssRule::Import(import) = rule {
 			return Err(Diagnostic {
@@ -29,5 +31,6 @@ pub(crate) fn check(id: &str, source: &str) -> Result<(), Diagnostic> {
 			});
 		}
 	}
+
 	Ok(())
 }

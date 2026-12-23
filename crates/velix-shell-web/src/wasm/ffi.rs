@@ -36,6 +36,7 @@ pub unsafe fn take_string(pointer: *mut u8, len: usize) -> String {
 	let bytes = std::ptr::slice_from_raw_parts_mut(pointer, len);
 	// SAFETY: 呼び出し条件により、この領域の所有者はここだけになる。
 	let bytes = unsafe { Box::from_raw(bytes) };
+
 	String::from_utf8(bytes.into_vec())
 		.unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
@@ -76,6 +77,7 @@ pub fn wake_after(delay: f64) {
 #[cfg(not(feature = "packaged"))]
 pub fn send(text: &str) {
 	let (pointer, len) = slice!(text);
+
 	// SAFETY: 上記のとおり。
 	unsafe { raw::send(pointer, len) }
 }
@@ -83,6 +85,7 @@ pub fn send(text: &str) {
 /// 表示内容が変わったときだけ、読み上げ一覧をブラウザへ渡す。
 pub fn semantics(text: &str) {
 	let (pointer, len) = slice!(text);
+
 	// SAFETY: text は呼び出し中有効で、JS はこの範囲を同期的に文字列へコピーする。
 	unsafe { raw::semantics(pointer, len) }
 }
@@ -90,6 +93,7 @@ pub fn semantics(text: &str) {
 /// コンソールに書く。`level` は0から順に debug、info、warn、error。
 pub fn log(level: u32, text: &str) {
 	let (pointer, len) = slice!(text);
+
 	// SAFETY: 上記のとおり。
 	unsafe { raw::log(level, pointer, len) }
 }
@@ -97,6 +101,7 @@ pub fn log(level: u32, text: &str) {
 /// 画面に診断を出す。空文字列なら消す。
 pub fn diagnostic(text: &str) {
 	let (pointer, len) = slice!(text);
+
 	// SAFETY: 上記のとおり。
 	unsafe { raw::diagnostic(pointer, len) }
 }
@@ -104,6 +109,7 @@ pub fn diagnostic(text: &str) {
 /// CSS の名前でカーソルを変える。
 pub fn set_cursor(name: &str) {
 	let (pointer, len) = slice!(name);
+
 	// SAFETY: 上記のとおり。
 	unsafe { raw::set_cursor(pointer, len) }
 }
@@ -111,6 +117,7 @@ pub fn set_cursor(name: &str) {
 /// クリップボードに書く。
 pub fn write_clipboard(text: &str) {
 	let (pointer, len) = slice!(text);
+
 	// SAFETY: 上記のとおり。
 	unsafe { raw::write_clipboard(pointer, len) }
 }
@@ -120,6 +127,7 @@ pub fn write_clipboard(text: &str) {
 /// `numbers` は、選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか。
 pub fn text_input_start(id: u64, text: &str, numbers: &[f32; 9]) {
 	let (pointer, len) = slice!(text);
+
 	// SAFETY: UI スレッドで同期中だけ借用する。JS は本文と配列を複製してから操作する。
 	// 番号は上位と下位を別々に渡し、JS の Number で桁を失わないようにする。
 	unsafe {
@@ -143,6 +151,7 @@ pub fn text_input_stop() {
 /// 画像の読み込みを始める。
 pub fn load_image(id: u64, source: &str) {
 	let (pointer, len) = slice!(source);
+
 	// SAFETY: 上記のとおり。番号は1から順に付くため、f64 で正確に表せる。
 	unsafe { raw::load_image(id as f64, pointer, len) }
 }
@@ -150,6 +159,7 @@ pub fn load_image(id: u64, source: &str) {
 /// 画像ファイルの中身から読み込みを始める。
 pub fn load_image_data(id: u64, data: &[u8]) {
 	let (pointer, len) = slice!(data);
+
 	// SAFETY: 上記のとおり。
 	unsafe { raw::load_image_data(id as f64, pointer, len) }
 }
@@ -167,6 +177,7 @@ pub fn js_eval(name: &str, code: &str) -> Result<(), String> {
 	// SAFETY: 上記のとおり。
 	let is_ok = unsafe { raw::js_eval(name, name_len, code, code_len) } != 0;
 	let result = take_result();
+
 	if is_ok { Ok(()) } else { Err(result) }
 }
 
@@ -176,12 +187,14 @@ pub fn js_call(function: &str, argument: &str) -> Result<String, String> {
 	// SAFETY: 上記のとおり。
 	let is_ok = unsafe { raw::js_call(name, name_len, arg, arg_len) } != 0;
 	let result = take_result();
+
 	if is_ok { Ok(result) } else { Err(result) }
 }
 
 /// CSS の font を登録し、番号を受け取る。
 pub fn font_register(css: &str) -> u32 {
 	let (pointer, len) = slice!(css);
+
 	// SAFETY: 上記のとおり。
 	unsafe { raw::font_register(pointer, len) }
 }
@@ -202,12 +215,14 @@ pub fn font_add(family: &str, weight: &str, is_italic: bool, data: &[u8]) -> boo
 			len,
 		)
 	};
+
 	result != 0
 }
 
 /// 文字列の幅を測る。
 pub fn font_width(font: u32, letter_spacing: f32, text: &str) -> f32 {
 	let (pointer, len) = slice!(text);
+
 	// SAFETY: 上記のとおり。
 	unsafe { raw::font_width(font, letter_spacing, pointer, len) }
 }
@@ -245,6 +260,7 @@ pub fn draw_fill(shape: &Shape, color: u32) {
 /// 図形をグラデーションで塗る。`offsets` と `colors` は同じ長さであること。
 pub fn draw_gradient(shape: &Shape, line: &[f32; 4], offsets: &[f32], colors: &[u32]) {
 	let count = offsets.len().min(colors.len());
+
 	// SAFETY: 上記のとおり。要素数は短いほうに合わせた。
 	unsafe {
 		raw::draw_gradient(
@@ -272,6 +288,7 @@ pub fn draw_quad(points: &[f32; 8], color: u32) {
 /// 影を描く。
 pub fn draw_shadow(shape: &Shape, blur: f32, color: u32, cutout: Option<&Shape>) {
 	let cutout = cutout.map_or(std::ptr::null(), |shape| shape.as_ptr());
+
 	// SAFETY: 上記のとおり。null は「除く部分なし」を表す。
 	unsafe { raw::draw_shadow(shape.as_ptr(), blur, color, cutout) }
 }
@@ -279,6 +296,7 @@ pub fn draw_shadow(shape: &Shape, blur: f32, color: u32, cutout: Option<&Shape>)
 /// 1行の文字を描く。
 pub fn draw_text(font: u32, text: &str, x: f32, y: f32, color: u32, letter_spacing: f32) {
 	let (pointer, len) = slice!(text);
+
 	// SAFETY: 上記のとおり。
 	unsafe { raw::draw_text(font, pointer, len, x, y, color, letter_spacing) }
 }

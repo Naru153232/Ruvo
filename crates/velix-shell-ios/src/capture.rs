@@ -10,8 +10,10 @@ pub fn fit(width: f64, height: f64, limit: usize) -> Option<(u16, u16)> {
 	if !(width >= 1.0 && height >= 1.0 && width * height <= MAX_PIXELS) {
 		return None;
 	}
+
 	let ratio = (limit as f64 / width.max(height)).min(1.0);
 	let side = |length: f64| (length * ratio).round().clamp(1.0, limit as f64) as u16;
+
 	Some((side(width), side(height)))
 }
 

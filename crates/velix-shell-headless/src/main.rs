@@ -35,6 +35,7 @@ fn main() -> ExitCode {
 		None => run_live(),
 		Some((file, rest)) => run_once(file, rest),
 	};
+
 	match result {
 		Ok(()) => ExitCode::SUCCESS,
 		Err(error) => {
@@ -48,6 +49,7 @@ fn main() -> ExitCode {
 fn viewport() -> Result<Viewport> {
 	let variable = |name, default: &str| std::env::var(name).unwrap_or_else(|_| default.to_owned());
 	let size = variable("VELIX_HEADLESS_SIZE", "800x600");
+
 	actions::viewport(&size, &variable("VELIX_HEADLESS_SCALE", "1"))
 }
 
@@ -59,6 +61,7 @@ fn run_live() -> Result<()> {
 		let _ = sender.send(event);
 	})?;
 	let mut app = App::new(viewport()?, None)?;
+
 	loop {
 		match events.recv_timeout(app.time_to_wait()) {
 			Ok(LinkEvent::Message(json)) => match ServerMessage::from_json(&json) {
@@ -77,7 +80,9 @@ fn run_live() -> Result<()> {
 			Err(RecvTimeoutError::Timeout) => {}
 			Err(RecvTimeoutError::Disconnected) => return Ok(()),
 		}
+
 		app.advance(Duration::ZERO)?;
+
 		for message in app.take_messages() {
 			link.send(&message);
 		}
@@ -91,6 +96,7 @@ fn run_once(file: &str, arguments: &[String]) -> Result<()> {
 		return Err("画面の初期化には update が必要です".into());
 	};
 	let mut app = App::new(viewport()?, Some(0.0))?;
+
 	app.engine.apply_update(update);
 	app.finish_motion()?;
 	let result = actions::execute(&mut app, arguments);
@@ -98,8 +104,10 @@ fn run_once(file: &str, arguments: &[String]) -> Result<()> {
 		println!("{}", message.to_json());
 		matches!(message, velix_protocol::EngineMessage::Error(_))
 	});
+
 	if failed {
 		return Err("アプリでエラーが起きました".into());
 	}
+
 	result
 }

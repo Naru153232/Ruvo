@@ -127,6 +127,7 @@ fn repeated_builds_match_incremental_rebuilds() {
 
 	// 全ファイルを変更として渡すと、逐次の経路で 1 件ずつ変換し直す。
 	let mut compiler = Compiler::new(root, "src/App.tsx");
+
 	compiler.build_all().unwrap();
 
 	let every: Vec<_> = first.modules.iter().map(|m| m.id.clone().into()).collect();

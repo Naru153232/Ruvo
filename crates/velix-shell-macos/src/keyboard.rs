@@ -29,6 +29,7 @@ impl Keyboard {
 		modifiers: Modifiers,
 	) -> KeyEvent {
 		let key = keys::key(keycode, characters);
+
 		self.take(keycode);
 		self.pressed.push((keycode, key.clone()));
 		event(true, keycode, key, repeat, modifiers)
@@ -37,6 +38,7 @@ impl Keyboard {
 	/// 離したイベントを作る。押したと伝えていないキーなら `None`。
 	pub fn release(&mut self, keycode: u16, modifiers: Modifiers) -> Option<KeyEvent> {
 		let key = self.take(keycode)?;
+
 		Some(event(false, keycode, key, false, modifiers))
 	}
 
@@ -47,14 +49,17 @@ impl Keyboard {
 	pub fn change_modifier(&mut self, keycode: u16, modifiers: Modifiers) -> Vec<KeyEvent> {
 		if keycode == CAPS_LOCK {
 			let down = self.press(keycode, "", false, modifiers);
+
 			return [Some(down), self.release(keycode, modifiers)]
 				.into_iter()
 				.flatten()
 				.collect();
 		}
+
 		if !keys::is_modifier(keycode) {
 			return Vec::new();
 		}
+
 		let held = match keycode {
 			56 | 60 => modifiers.shift,
 			59 | 62 => modifiers.ctrl,
@@ -62,14 +67,18 @@ impl Keyboard {
 			_ => modifiers.meta,
 		};
 		let pressed = self.pressed.iter().any(|(code, _)| *code == keycode);
+
 		if held && !pressed {
 			return vec![self.press(keycode, "", false, modifiers)];
 		}
+
 		let mut events = Vec::new();
+
 		// Command を押している間は、ほかのキーを離しても AppKit が keyUp を送らない。
 		if matches!(keycode, 54 | 55) && !held {
 			events = self.release_where(modifiers, |code| !keys::is_modifier(code));
 		}
+
 		events.extend(self.release(keycode, modifiers));
 		events
 	}
@@ -94,6 +103,7 @@ impl Keyboard {
 	/// 記録から取り除き、押したときの `key` を返す。
 	fn take(&mut self, keycode: u16) -> Option<String> {
 		let index = self.pressed.iter().position(|(code, _)| *code == keycode)?;
+
 		Some(self.pressed.remove(index).1)
 	}
 }

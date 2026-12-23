@@ -32,6 +32,7 @@ fn pictures_match_the_saved_ones() {
 			}
 
 			let (width, height, expected) = read_png(&folder.join(&file));
+
 			assert_eq!((width, height), (frame.width, frame.height), "{file}");
 			let (most, count) = difference(&expected, frame.pixels);
 
@@ -53,6 +54,7 @@ fn pictures_match_the_saved_ones() {
 #[test]
 fn synthetic_italics_lean_to_the_right() {
 	let mut run = text(20.0, 80.0, 60.0, Color::BLACK);
+
 	run.glyphs.truncate(1);
 	run.skew = 14.0;
 
@@ -62,6 +64,7 @@ fn synthetic_italics_lean_to_the_right() {
 	let first_dark = |y: usize| {
 		let row = &frame.pixels[y * 640..][..640];
 		let dark = row.as_chunks::<4>().0.iter().position(|p| p[0] < 100);
+
 		dark.expect("この行に字形がある")
 	};
 
