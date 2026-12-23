@@ -3064,7 +3064,12 @@ name = "velix-render-cpu"
 version = "0.1.0"
 dependencies = [
  "glifo",
+ "png",
+ "velix-compiler",
+ "velix-engine",
+ "velix-js-quickjs",
  "velix-platform",
+ "velix-protocol",
  "velix-text-parley",
  "vello_cpu",
 ]

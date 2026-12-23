@@ -264,7 +264,8 @@ impl CpuRenderer {
 			.normalized_coords(&run.coords);
 		if run.skew != 0.0 {
 			let slope = f64::from(run.skew).to_radians().tan();
-			builder = builder.glyph_transform(Affine::skew(slope, 0.0));
+			// 正の角度は時計回り。yは下向きなので、上側を右へ寄せるには符号を反転する。
+			builder = builder.glyph_transform(Affine::skew(-slope, 0.0));
 		}
 		if run.embolden {
 			// ブラウザの合成太字とほぼ同じ太さにする。

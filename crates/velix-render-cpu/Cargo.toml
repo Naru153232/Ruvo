@@ -14,3 +14,8 @@ glifo = "0.6"
 
 [dev-dependencies]
 velix-text-parley.workspace = true
+velix-engine.workspace = true
+velix-js-quickjs.workspace = true
+velix-protocol.workspace = true
+velix-compiler = { path = "../velix-compiler" }
+png = "0.18"
