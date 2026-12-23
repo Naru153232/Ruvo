@@ -13,6 +13,9 @@ interface HostCallbacks {
 	/** 開発サーバーから何か届いた。通信用のスレッドから呼ばれる。 */
 	void onServerEvent();
 
+	/** このアプリの内部ストレージを返す。外部ストレージの権限は不要。 */
+	String storageDirectory();
+
 	/** クリップボードの文字列を返す。なければ null。 */
 	String readClipboard();
 

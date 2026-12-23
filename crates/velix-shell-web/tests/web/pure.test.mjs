@@ -17,6 +17,11 @@ test("設定は CLI が開いたローカルの WebSocket だけを受け付け�
 	const token = "a".repeat(64);
 	const url = "ws://127.0.0.1:41234";
 	assert.deepEqual(parseSettings({ url, token }), { url, token });
+	const storageScope = "c4".repeat(32);
+	assert.deepEqual(parseSettings({ url, token, storageScope }), { url, token, storageScope });
+	for (const invalid of ["", "x".repeat(64), "relative/path", null]) {
+		assert.equal(parseSettings({ url, token, storageScope: invalid }), null);
+	}
 	for (const value of [
 		"ws://127.0.0.1", "ws://127.0.0.1.example.com:4000", "ws://name@127.0.0.1:4000",
 		"ws://192.168.0.5:4000", "http://127.0.0.1:4000", url + "?data", "壊れた値",

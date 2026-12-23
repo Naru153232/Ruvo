@@ -130,13 +130,13 @@ impl Driver for Android {
 		artifact: &Path,
 		url: &str,
 		token: &str,
-		_options: &LaunchOptions,
+		options: &LaunchOptions,
 	) -> Result<Box<dyn App>> {
 		let device = self
 			.device
 			.clone()
 			.context("Android 仮想端末の指定が必要です")?;
-		session::launch(device, artifact, url, token)
+		session::launch(device, artifact, url, token, &options.storage_scope)
 	}
 }
 

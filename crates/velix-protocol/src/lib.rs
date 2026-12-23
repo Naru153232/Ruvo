@@ -24,6 +24,9 @@ pub const DEV_URL_ENV: &str = "VELIX_DEV_URL";
 /// 開発サーバーのトークンを、デスクトップのホストに渡す環境変数。
 pub const TOKEN_ENV: &str = "VELIX_TOKEN";
 
+/// 同じ開発ホストを使うプロジェクトを区別する値。実際のパスは端末へ送らない。
+pub const STORAGE_SCOPE_ENV: &str = "VELIX_STORAGE_SCOPE";
+
 /// アセットを `import` した値の先頭に付く文字。例: `velix-asset:src/logo.png`。
 pub const ASSET_PREFIX: &str = "velix-asset:";
 

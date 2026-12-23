@@ -105,10 +105,12 @@ impl Host {
 				notify();
 			}
 		};
+		let mut storage_scope = None;
 		let link = config
 			.ok_or_else(|| NO_SERVER.to_owned())
-			.and_then(config::parse)
-			.and_then(|config| {
+			.and_then(config::parse_with_scope)
+			.and_then(|(config, scope)| {
+				storage_scope = scope;
 				DevLink::start(config, "android", on_event)
 					.map_err(|error| format!("通信を始められません: {error}"))
 			});
@@ -120,7 +122,12 @@ impl Host {
 			Err(message) => (None, message),
 		};
 		let requests = Rc::<RefCell<Requests>>::default();
-		let platform = AndroidPlatform::new(requests.clone(), services.clone(), link.clone());
+		let platform = AndroidPlatform::new(
+			requests.clone(),
+			services.clone(),
+			link.clone(),
+			storage_scope.as_deref(),
+		);
 		let mut text = ParleyText::new();
 		text.set_language(language);
 		let engine = QuickJsEngine::new()

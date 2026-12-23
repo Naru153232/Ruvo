@@ -28,4 +28,5 @@ velix-dev-client = { workspace = true, optional = true }
 velix-render-cpu.workspace = true
 velix-render-apple.workspace = true
 velix-text-parley.workspace = true
+velix-storage.workspace = true
 velix-protocol.workspace = true

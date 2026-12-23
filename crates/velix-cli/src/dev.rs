@@ -25,6 +25,14 @@ pub struct Target {
 	pub artifact: PathBuf,
 }
 
+/// 端末に絶対パスを渡さず、起動し直しても同じプロジェクトを識別する。
+fn project_scope(root: &Path) -> Result<String> {
+	use sha2::{Digest, Sha256};
+	let path = root.canonicalize()?;
+	let digest = Sha256::digest(path.as_os_str().as_encoded_bytes());
+	Ok(format!("{digest:x}"))
+}
+
 /// アプリを起動し、全部終了するか Ctrl+C まで、保存のたびに差分を送る。
 pub fn run(
 	root: &Path,
@@ -48,12 +56,14 @@ pub fn run(
 
 	let mut server = Server::start()?;
 	let mut apps = Vec::new();
+	let mut options = options.clone();
+	options.storage_scope = project_scope(root)?;
 	for target in targets {
 		let (url, token) = (server.url(), &server.token);
 		apps.push(
 			target
 				.driver
-				.launch(&target.artifact, &url, token, options)?,
+				.launch(&target.artifact, &url, token, &options)?,
 		);
 	}
 	eprintln!("Engine の接続を待っています（終了は Ctrl+C）");
@@ -242,6 +252,19 @@ fn report(platform: &str, message: EngineMessage) {
 mod tests {
 	use super::*;
 	use std::fs;
+
+	/// 同じプロジェクトの別表記でも領域を統一し、別プロジェクトとは区別する。
+	#[test]
+	fn storage_scope_follows_project_root() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let child = root.join("別の本棚");
+		fs::create_dir(&child).unwrap();
+		let scope = project_scope(root).unwrap();
+		assert_eq!(scope.len(), 64);
+		assert_eq!(project_scope(&child.join("..")).unwrap(), scope);
+		assert_ne!(project_scope(&child).unwrap(), scope);
+	}
 
 	/// 型エラーがあった保存と修正が別ファイルでも、修正後に両方を反映する。
 	#[test]

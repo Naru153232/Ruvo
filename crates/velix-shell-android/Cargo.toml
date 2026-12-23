@@ -26,6 +26,7 @@ velix-platform.workspace = true
 velix-protocol.workspace = true
 velix-render-cpu.workspace = true
 velix-text-parley.workspace = true
+velix-storage.workspace = true
 
 [dev-dependencies]
 velix-compiler = { path = "../velix-compiler" }

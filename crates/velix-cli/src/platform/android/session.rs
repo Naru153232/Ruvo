@@ -37,7 +37,13 @@ fn port(url: &str) -> Result<String> {
 }
 
 /// APK を更新し、アプリ専用ファイルへ接続設定を書いてから一度だけ起動する。
-pub fn launch(device: Device, apk: &Path, url: &str, token: &str) -> Result<Box<dyn App>> {
+pub fn launch(
+	device: Device,
+	apk: &Path,
+	url: &str,
+	token: &str,
+	scope: &str,
+) -> Result<Box<dyn App>> {
 	let endpoint = port(url)?;
 	let installed = device.command().args(["install", "-r"]).arg(apk).output()?;
 	ensure!(
@@ -54,7 +60,7 @@ pub fn launch(device: Device, apk: &Path, url: &str, token: &str) -> Result<Box<
 		last_check: Instant::now(),
 		missing: 0,
 	};
-	session.configure(url, token)?;
+	session.configure(url, token, scope)?;
 	let status = session
 		.device
 		.read(&["shell", "am", "start", "-W", "-n", ACTIVITY])?;
@@ -67,8 +73,10 @@ pub fn launch(device: Device, apk: &Path, url: &str, token: &str) -> Result<Box<
 
 impl AndroidSession {
 	/// トークンは標準入力だけに渡し、ログ、コマンド引数、環境変数に残さない。
-	fn configure(&self, url: &str, token: &str) -> Result<()> {
-		let json = serde_json::to_vec(&serde_json::json!({"url":url, "token":token}))?;
+	fn configure(&self, url: &str, token: &str, scope: &str) -> Result<()> {
+		let json = serde_json::to_vec(
+			&serde_json::json!({"url":url, "token":token, "storageScope":scope}),
+		)?;
 		let mut process = self
 			.device
 			.command()
@@ -157,6 +165,7 @@ esac
 			Path::new("Velix.apk"),
 			"ws://127.0.0.1:4123",
 			"sample-value",
+			&"a".repeat(64),
 		);
 		assert_eq!(session.is_err(), fail);
 		drop(session);
@@ -172,6 +181,7 @@ esac
 		let config: serde_json::Value =
 			serde_json::from_slice(&fs::read(tmp.path().join("config")).unwrap()).unwrap();
 		assert_eq!(config["token"], "sample-value");
+		assert_eq!(config["storageScope"], "a".repeat(64));
 	}
 }
 

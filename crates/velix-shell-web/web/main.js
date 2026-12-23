@@ -70,7 +70,13 @@ async function start() {
 			requestAnimationFrame(() => connection.send(JSON.stringify({ type: "presented", rev })));
 		},
 	}, () => { if (host) connection.connect(); });
-	if (host) connection.connect();
+	if (host) {
+		// 同じポートを別のプロジェクトに再利用しても、以前の設定を引き継がない。
+		if (settings.storageScope) {
+			/** @type {any} */ (globalThis).__velix.storageScope = settings.storageScope;
+		}
+		connection.connect();
+	}
 }
 
 start().catch((error) => {

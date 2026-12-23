@@ -29,6 +29,12 @@ final class JniTest implements HostCallbacks {
 		events.release();
 	}
 
+	/** ホストのテストからは端末のファイルに触れない。 */
+	@Override
+	public String storageDirectory() {
+		return null;
+	}
+
 	/** 覚えた文字を返す。 */
 	@Override
 	public String readClipboard() {

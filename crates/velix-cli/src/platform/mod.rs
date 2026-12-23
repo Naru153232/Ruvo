@@ -47,6 +47,9 @@ pub struct LaunchOptions {
 	/// 設定でブラウザだけの自動起動を止める。
 	#[arg(skip)]
 	pub skip_browser: bool,
+	/// CLI がプロジェクトの実体の場所から決めるストレージ用の領域名。
+	#[arg(skip)]
+	pub storage_scope: String,
 	/// web: 開くブラウザ（chrome、safari、firefox、edge）
 	#[arg(long, value_parser = ["chrome", "safari", "firefox", "edge"])]
 	pub browser: Option<String>,

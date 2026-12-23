@@ -82,6 +82,10 @@ impl Driver for Ios {
 			.args(["--terminate-running-process", &udid, BUNDLE_ID])
 			.env(format!("SIMCTL_CHILD_{DEV_URL_ENV}"), url)
 			.env(format!("SIMCTL_CHILD_{TOKEN_ENV}"), token)
+			.env(
+				format!("SIMCTL_CHILD_{}", velix_protocol::STORAGE_SCOPE_ENV),
+				&options.storage_scope,
+			)
 			.stdin(Stdio::null())
 			.spawn()
 			.context("アプリを起動できません")?;

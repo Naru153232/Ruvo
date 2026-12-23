@@ -15,6 +15,7 @@ mod geometry;
 mod host;
 mod js;
 mod scene;
+mod storage;
 mod text;
 
 pub use event::*;
@@ -22,4 +23,5 @@ pub use geometry::*;
 pub use host::*;
 pub use js::*;
 pub use scene::*;
+pub use storage::*;
 pub use text::*;

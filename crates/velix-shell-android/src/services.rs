@@ -22,6 +22,11 @@ pub trait Services {
 	/// 開発者向けの記録を出す。
 	fn log(&self, level: LogLevel, message: &str);
 
+	/// アプリの内部ディレクトリを返す。テストや利用できないホストでは None。
+	fn storage_directory(&self) -> Option<std::path::PathBuf> {
+		None
+	}
+
 	/// クリップボードの文字列を読む。
 	fn read_clipboard(&self) -> Option<String>;
 

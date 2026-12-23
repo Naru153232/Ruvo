@@ -374,6 +374,12 @@ final class VelixView extends SurfaceView
 				});
 	}
 
+	/** OS がこのアプリだけに割り当てた保存先を返す。 */
+	@Override
+	public String storageDirectory() {
+		return getContext().getFilesDir().getAbsolutePath();
+	}
+
 	/** クリップボードの文字列を返す。 */
 	@Override
 	public String readClipboard() {

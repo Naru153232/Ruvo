@@ -106,7 +106,13 @@ impl Driver for Web {
 		token: &str,
 		options: &LaunchOptions,
 	) -> Result<Box<dyn App>> {
-		let address = http::serve(artifact.to_path_buf(), options.port, url, token)?;
+		let address = http::serve(
+			artifact.to_path_buf(),
+			options.port,
+			url,
+			token,
+			&options.storage_scope,
+		)?;
 		let page = format!("http://{address}/");
 		if options.no_open || options.skip_browser {
 			eprintln!("ブラウザで開いてください: {page}");

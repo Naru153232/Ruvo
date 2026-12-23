@@ -314,6 +314,8 @@ fn web_serves_cached_files_and_accepts_the_token() {
 	assert!(settings.contains("Cross-Origin-Resource-Policy: same-origin"));
 	let (_, body) = settings.split_once("\r\n\r\n").unwrap();
 	let config: serde_json::Value = serde_json::from_str(body).unwrap();
+	let scope = config["storageScope"].as_str().unwrap();
+	assert!(scope.len() == 64 && scope.bytes().all(|byte| byte.is_ascii_hexdigit()));
 	let token = config["token"].as_str().unwrap();
 	let url = config["url"].as_str().unwrap();
 	assert!(!page.contains(token));

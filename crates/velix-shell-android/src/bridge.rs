@@ -82,6 +82,24 @@ impl Services for JavaServices {
 		write_log(level, message);
 	}
 
+	/// 起動時にアプリ専用ディレクトリを一度取得する。JS 側には共有しない。
+	fn storage_directory(&self) -> Option<std::path::PathBuf> {
+		self.call(|env, callbacks| {
+			let value = env.call_method(
+				callbacks,
+				jni_str!("storageDirectory"),
+				jni_sig!(() -> java.lang.String),
+				&[],
+			)?;
+			let object = value.l()?;
+			if object.is_null() {
+				return Ok(None);
+			}
+			let text = env.cast_local::<JString>(object)?;
+			Ok(Some(std::path::PathBuf::from(text.try_to_string(env)?)))
+		})?
+	}
+
 	/// クリップボードを読む。OS が利用者に読み取りを知らせることがある。
 	fn read_clipboard(&self) -> Option<String> {
 		self.call(|env, callbacks| {

@@ -3,7 +3,7 @@
  * ブラウザの履歴やストレージには保存せず、ページの再読み込み時に取り直す。
  */
 
-/** @typedef {{ url: string, token: string }} DevSettings */
+/** @typedef {{ url: string, token: string, storageScope?: string }} DevSettings */
 
 /**
  * CLI から返った接続先が開発用のローカル WebSocket かを検査する。
@@ -19,7 +19,10 @@ export function parseSettings(input) {
 		const socket = new URL(url);
 		if (socket.protocol !== "ws:" || socket.hostname !== "127.0.0.1" || !socket.port) return null;
 		if (socket.username || socket.password || socket.search || socket.hash || socket.pathname !== "/") return null;
-		return { url, token };
+		if (!("storageScope" in input)) return { url, token };
+		const { storageScope } = input;
+		if (typeof storageScope !== "string" || !/^[0-9a-f]{64}$/.test(storageScope)) return null;
+		return { url, token, storageScope };
 	} catch {
 		return null;
 	}

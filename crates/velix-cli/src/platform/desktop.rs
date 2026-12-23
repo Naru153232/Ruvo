@@ -64,7 +64,7 @@ impl Driver for Desktop {
 		artifact: &Path,
 		url: &str,
 		token: &str,
-		_options: &LaunchOptions,
+		options: &LaunchOptions,
 	) -> Result<Box<dyn App>> {
 		let executable = if self.platform == "macos" {
 			artifact.join("Contents/MacOS").join(self.package)
@@ -74,6 +74,7 @@ impl Driver for Desktop {
 		let child = Command::new(executable)
 			.env(DEV_URL_ENV, url)
 			.env(TOKEN_ENV, token)
+			.env(velix_protocol::STORAGE_SCOPE_ENV, &options.storage_scope)
 			.stdin(Stdio::null())
 			.spawn()
 			.with_context(|| format!("{} を起動できません", artifact.display()))?;

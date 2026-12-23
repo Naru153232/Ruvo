@@ -38,10 +38,27 @@ pub struct Requests {
 
 /// iOS で Engine の依頼を受ける。
 pub struct IosPlatform {
+	storage: Option<velix_storage::FileStorage>,
 	started: Instant,
 	requests: Rc<RefCell<Requests>>,
 	#[cfg(feature = "development")]
 	link: Option<Rc<DevLink>>,
+}
+
+/// OS が管理するアプリ用保存先を選び、開発時のプロジェクトと同梱版を分ける。
+fn storage() -> Option<velix_storage::FileStorage> {
+	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
+		.join("Library/Application Support");
+	#[cfg(feature = "development")]
+	{
+		let scope = std::env::var(velix_protocol::STORAGE_SCOPE_ENV).ok()?;
+		velix_storage::FileStorage::for_project(base, &scope)
+	}
+	#[cfg(not(feature = "development"))]
+	{
+		let id = objc2_foundation::NSBundle::mainBundle().bundleIdentifier()?;
+		velix_storage::FileStorage::new(base, &format!("app-{id}"))
+	}
 }
 
 impl IosPlatform {
@@ -52,6 +69,7 @@ impl IosPlatform {
 	) -> Self {
 		Self {
 			started: Instant::now(),
+			storage: storage(),
 			requests,
 			#[cfg(feature = "development")]
 			link,
@@ -60,6 +78,11 @@ impl IosPlatform {
 }
 
 impl Platform for IosPlatform {
+	/// このアプリ用のストレージを返す。実際のファイルは初回の操作時に作る。
+	fn storage(&mut self) -> Option<&mut dyn velix_platform::StorageBackend> {
+		Some(self.storage.as_mut()?)
+	}
+
 	/// `velix dev ios` の名前を返す。
 	fn name(&self) -> &str {
 		"ios"

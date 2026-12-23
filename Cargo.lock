@@ -2990,6 +2990,7 @@ dependencies = [
  "velix-js-quickjs",
  "velix-platform",
  "velix-protocol",
+ "velix-storage",
 ]
 
 [[package]]
@@ -3060,6 +3061,7 @@ dependencies = [
  "velix-platform",
  "velix-protocol",
  "velix-render-cpu",
+ "velix-storage",
  "velix-text-parley",
 ]
 
@@ -3096,6 +3098,7 @@ dependencies = [
  "velix-protocol",
  "velix-render-apple",
  "velix-render-cpu",
+ "velix-storage",
  "velix-text-parley",
 ]
 
@@ -3118,6 +3121,7 @@ dependencies = [
  "velix-protocol",
  "velix-render-apple",
  "velix-render-cpu",
+ "velix-storage",
  "velix-text-parley",
 ]
 
@@ -3132,6 +3136,15 @@ dependencies = [
  "velix-engine",
  "velix-platform",
  "velix-protocol",
+]
+
+[[package]]
+name = "velix-storage"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "velix-platform",
 ]
 
 [[package]]

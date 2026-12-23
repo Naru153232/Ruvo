@@ -41,6 +41,11 @@ pub trait Platform {
 	/// ホスト以外が編集中の文字や選択範囲を変えたことを伝える。
 	fn text_input_changed(&mut self) {}
 
+	/// このホストのアプリ専用ストレージ。利用できないホストでは None。
+	fn storage(&mut self) -> Option<&mut dyn crate::StorageBackend> {
+		None
+	}
+
 	/// クリップボードの文字列を読む。
 	fn read_clipboard(&mut self) -> Option<String> {
 		None
