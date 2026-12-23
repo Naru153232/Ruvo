@@ -248,3 +248,56 @@ fn packaged_quickjs() {
 fn packaged_javascriptcore() {
 	packaged(velix_js_jsc::JscEngine::new().unwrap());
 }
+
+/// 状態保持を無効にすると、未変更ファイルの state とコンポーネント内の state も初期化する。
+#[test]
+fn reset_on_script_change_only() {
+	let dir = tempfile::tempdir().unwrap();
+	let root = dir.path();
+	fs::create_dir(root.join("src")).unwrap();
+	let src = r#"
+		import { Button, state } from "velix";
+		import { outer } from "./count";
+		import "./App.css";
+		export default function App() {
+			const local = state(1);
+			return <Button onPress={() => { outer.value++; local.value++ }}>
+				{`a${outer.value}-${local.value}`}
+			</Button>;
+		}
+	"#;
+	fs::write(root.join(ENTRY), src).unwrap();
+	fs::write(root.join(STYLE), "").unwrap();
+	fs::write(
+		root.join("src/count.ts"),
+		r#"import { state } from "velix"; export const outer = state(2);"#,
+	)
+	.unwrap();
+	let mut compiler = Compiler::new(root, ENTRY);
+	let mut app = App::from_js(QuickJsEngine::new().unwrap());
+	app.engine
+		.apply_update(compiler.build_all().unwrap().into_update(1));
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+	click(&mut app, "a2-1");
+	assert_eq!(app.texts(), ["a3-2"]);
+	fs::write(root.join(STYLE), "button { color: red; }").unwrap();
+	app.engine.apply_update(
+		compiler
+			.apply_changes(&[STYLE.into()])
+			.unwrap()
+			.into_update(2),
+	);
+	assert_eq!(app.texts(), ["a3-2"]);
+	fs::write(root.join(ENTRY), src.replace("`a", "`b")).unwrap();
+	let mut update = compiler
+		.apply_changes(&[ENTRY.into()])
+		.unwrap()
+		.into_update(3);
+	assert_eq!(update.modules.len(), 1);
+	update.reset_state = true;
+	app.engine.apply_update(update);
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+	assert_eq!(app.texts(), ["b2-1"]);
+	click(&mut app, "b2-1");
+	assert_eq!(app.texts(), ["b3-2"]);
+}

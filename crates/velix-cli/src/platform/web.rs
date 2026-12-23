@@ -88,6 +88,13 @@ impl Driver for Web {
 		app: &crate::package::CompiledApp,
 	) -> Result<()> {
 		crate::cache::copy_artifact(artifact, staging)?;
+		let index = staging.join("index.html");
+		let html = fs::read_to_string(&index)?;
+		let name = app.escaped_name();
+		let html = html
+			.replace("<title>Velix</title>", &format!("<title>{name}</title>"))
+			.replace("aria-label=\"Velix\"", &format!("aria-label=\"{name}\""));
+		fs::write(index, html)?;
 		app.write(staging)
 	}
 
@@ -101,7 +108,7 @@ impl Driver for Web {
 	) -> Result<Box<dyn App>> {
 		let address = http::serve(artifact.to_path_buf(), options.port, url, token)?;
 		let page = format!("http://{address}/");
-		if options.no_open {
+		if options.no_open || options.skip_browser {
 			eprintln!("ブラウザで開いてください: {page}");
 		} else if let Err(error) = open(&page, options.browser.as_deref()) {
 			eprintln!("ブラウザを開けません（{error:#}）。手で開いてください: {page}");

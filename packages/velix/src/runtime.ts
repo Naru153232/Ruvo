@@ -61,6 +61,8 @@ export type Instance =
 
 export type Runtime = {
 	nextId: number;
+	/** 値が変わるとルート以下を破棄し、全コンポーネントを作り直す。 */
+	rootKey?: number;
 	element: Child;
 	tree: Instance | null;
 	dependencies: Dependencies;

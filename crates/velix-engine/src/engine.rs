@@ -137,9 +137,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.apply_assets(update.assets, &update.removed);
 		self.apply_styles(update.styles, &update.removed);
 		let entry = &update.entry;
-		let result = self
-			.scripts
-			.apply(&mut self.js, entry, update.modules, &update.removed);
+		let result = self.scripts.apply(
+			&mut self.js,
+			entry,
+			update.modules,
+			&update.removed,
+			update.reset_state,
+		);
 		let errors = self.collect();
 		let failure = match result {
 			Ok(true) => None,

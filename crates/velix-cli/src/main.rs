@@ -1,6 +1,7 @@
 //! `velix` コマンドの入口と引数の定義。
 
 mod cache;
+mod config;
 mod dev;
 mod devices;
 mod diagnostic;
@@ -65,8 +66,11 @@ enum Command {
 		/// プロジェクト内の出力ディレクトリ（省略時は dist/<platform>）
 		#[arg(long)]
 		out_dir: Option<PathBuf>,
-		#[arg(long, value_enum, default_value_t = cache::Optimization::Balanced)]
-		optimize: cache::Optimization,
+		#[arg(long, value_enum)]
+		optimize: Option<cache::Optimization>,
+		/// 出力形式（Android は apk、macOS と iOS Simulator は app、Web は html）
+		#[arg(long)]
+		format: Option<String>,
 	},
 	/// CLI のバージョンを表示する
 	Version,
@@ -123,21 +127,28 @@ fn run(cli: Cli) -> Result<()> {
 			entry,
 			out_dir,
 			optimize,
+			format,
 		} => {
+			let mut config = config::Config::load(&root)?;
+			config.check_platform(platform)?;
+			package::check_format(platform, format.as_deref())?;
+			if let Some(optimize) = optimize {
+				config.build.optimize = optimize;
+			}
 			let (source, home, toolchain) = build_env()?;
 			let request = package::Request {
 				platform,
 				root,
 				entry,
 				out_dir,
-				optimize,
+				config,
 			};
 			request.build(&source, &home, &toolchain)?;
 		}
 		Command::Version => println!("velix {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {
 			let (source, home, toolchain) = build_env()?;
-			for platform in or_host(platforms)? {
+			for platform in config::Config::default().targets(platforms)? {
 				let driver = platform.driver(None)?;
 				match cache::setup(&home, &source, &toolchain, driver.as_ref())? {
 					cache::Setup::Cached(path) => println!("準備済みです: {}", path.display()),
@@ -150,28 +161,30 @@ fn run(cli: Cli) -> Result<()> {
 			root,
 			entry,
 			frozen,
-			options,
+			mut options,
 		} => {
+			let config = config::Config::load(&root)?;
+			options.skip_browser = !config.development.open_browser && options.browser.is_none();
+			let platforms = config.targets(platforms)?;
 			let (source, home, toolchain) = build_env()?;
-			let targets = or_host(platforms)?
+			let targets = platforms
 				.into_iter()
 				.map(|platform| prepare(&home, &source, &toolchain, platform, frozen, &options))
 				.collect::<Result<Vec<_>>>()?;
 			let root = root
 				.canonicalize()
 				.with_context(|| format!("{} がありません", root.display()))?;
-			dev::run(&root, &source, &entry, &targets, &options)?;
+			dev::run(
+				&root,
+				&source,
+				&entry,
+				&targets,
+				&options,
+				config.development,
+			)?;
 		}
 	}
 	Ok(())
-}
-
-/// 指定がなければ、このマシンのプラットフォーム。
-fn or_host(platforms: Vec<Platform>) -> Result<Vec<Platform>> {
-	if platforms.is_empty() {
-		return Ok(vec![platform::host_platform()?]);
-	}
-	Ok(platforms)
 }
 
 /// キャッシュが有効なら再利用し、明示的に禁止していなければ初回だけ準備する。

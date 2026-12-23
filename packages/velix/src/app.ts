@@ -74,7 +74,7 @@ export function render(element: Child): void {
 export function __velixStart(app: unknown, entry: string): void {
 	if (typeof app !== "function") return;
 	(app as { $$velix?: string }).$$velix ??= `${entry}#default`;
-	render(jsx(app as Component, {}));
+	render(jsx(app as Component, {}, runtime.rootKey));
 }
 
 

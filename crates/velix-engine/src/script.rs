@@ -83,6 +83,7 @@ impl Scripts {
 		entry: &str,
 		modules: Vec<Module>,
 		removed: &[String],
+		reset_state: bool,
 	) -> Result<bool, ScriptError> {
 		let mut waiting = std::mem::take(&mut self.failed);
 		waiting.retain(|old| {
@@ -126,10 +127,10 @@ impl Scripts {
 		let before = self.current.len();
 		self.current.retain(|id, _| !removed.contains(id));
 		let known = self.current.len() != before;
-		if !changed && !known && !self.has_pending_retry(js, entry)? {
+		if !reset_state && !changed && !known && !self.has_pending_retry(js, entry)? {
 			return Ok(true);
 		}
-		let argument = json!({ "entry": entry, "removed": removed });
+		let argument = json!({ "entry": entry, "removed": removed, "reset": reset_state });
 		Ok(call(js, "apply", &argument)? == "true")
 	}
 

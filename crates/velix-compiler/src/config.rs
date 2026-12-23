@@ -1,0 +1,197 @@
+//! velix.config.ts を実行せず、設定リテラルだけを読み取る。
+
+use oxc::allocator::Allocator;
+use oxc::ast::ast::{
+	Expression, ImportDeclaration, ImportDeclarationSpecifier, ModuleExportName,
+	ObjectPropertyKind, PropertyKey, Statement,
+};
+use oxc::parser::Parser;
+use oxc::span::{GetSpan, SourceType};
+use serde_json::{Map, Value};
+
+use crate::{Diagnostics, diagnostics};
+
+pub const CONFIG_FILE: &str = "velix.config.ts";
+pub const MAX_CONFIG_BYTES: usize = 64 * 1024;
+
+/// 設定の冒頭で取り込めるのは、型補完に使う defineConfig だけ。
+fn config_import(import: &ImportDeclaration) -> bool {
+	import.source.value.as_str() == Some("velix/config")
+		&& import.import_kind.is_value()
+		&& import.phase.is_none()
+		&& import.with_clause.is_none()
+		&& matches!(import.specifiers.as_ref().map(|list| list.as_slice()), Some([ImportDeclarationSpecifier::ImportSpecifier(s)])
+			if matches!(&s.imported, ModuleExportName::IdentifierName(name) if name.name == "defineConfig")
+				&& s.local.name == "defineConfig" && s.import_kind.is_value())
+}
+
+/// export default のオブジェクト、または defineConfig の唯一の引数を取り出す。
+pub fn parse_config(source: &str) -> Result<Value, Diagnostics> {
+	let reader = Reader(source);
+	if source.len() > MAX_CONFIG_BYTES {
+		return Err(reader.error(0, "設定ファイルは 64 KiB 以内にしてください"));
+	}
+	let allocator = Allocator::default();
+	let parsed = Parser::new(&allocator, source, SourceType::ts()).parse();
+	if let Some(error) = parsed.diagnostics.first() {
+		let at = error.labels.iter().next().map_or(0, |label| label.offset());
+		return Err(reader.error(at, &error.message));
+	}
+	let body = parsed.program.body.as_slice();
+	let (wrapped, export) = match body {
+		[
+			Statement::ImportDeclaration(import),
+			Statement::ExportDefaultDeclaration(export),
+		] if config_import(import) => (true, export),
+		[Statement::ExportDefaultDeclaration(export)] => (false, export),
+		_ => {
+			return Err(reader.error(
+				0,
+				"velix/config の defineConfig を使い、export default defineConfig({ ... }) と書いてください",
+			));
+		}
+	};
+	let expression = export
+		.declaration
+		.as_expression()
+		.map(Expression::without_parentheses);
+	let object = match (wrapped, expression) {
+		(false, expr) => expr,
+		(true, Some(Expression::CallExpression(call)))
+			if matches!(&call.callee, Expression::Identifier(id) if id.name == "defineConfig")
+				&& !call.optional
+				&& call.type_arguments.is_none()
+				&& call.arguments.len() == 1 =>
+		{
+			call.arguments[0].as_expression()
+		}
+		_ => None,
+	};
+	match object {
+		Some(expr @ Expression::ObjectExpression(_)) => reader.literal(expr, 0),
+		_ => Err(reader.error(
+			export.declaration.span().start,
+			"設定はオブジェクトで指定してください",
+		)),
+	}
+}
+
+/// 原文の位置を保持し、未対応の構文は変換せずに報告する。
+struct Reader<'s>(&'s str);
+
+impl Reader<'_> {
+	/// 日本語を含む設定でもエラーの列は文字数で表示する。
+	fn error(&self, offset: u32, message: &str) -> Diagnostics {
+		Diagnostics(vec![diagnostics::at(
+			CONFIG_FILE,
+			self.0,
+			offset as usize,
+			message,
+		)])
+	}
+
+	/// スプレッド、メソッド、計算式、重複キーの黙殺を防ぐ。
+	fn literal(&self, expr: &Expression, depth: usize) -> Result<Value, Diagnostics> {
+		let start = expr.span().start;
+		if depth > 8 {
+			return Err(self.error(start, "設定の入れ子が深すぎます"));
+		}
+		match expr {
+			Expression::StringLiteral(s) => s
+				.value
+				.as_str()
+				.map(Value::from)
+				.ok_or_else(|| self.error(start, "文字列が不正です")),
+			Expression::BooleanLiteral(b) => Ok(Value::Bool(b.value)),
+			Expression::ArrayExpression(array) => {
+				let mut values = Vec::new();
+				for item in &array.elements {
+					let value = item.as_expression().ok_or_else(|| {
+						self.error(item.span().start, "配列の各値を直接指定してください")
+					})?;
+					values.push(self.literal(value, depth + 1)?);
+				}
+				Ok(Value::Array(values))
+			}
+			Expression::ObjectExpression(object) => {
+				let mut values = Map::new();
+				for item in &object.properties {
+					let offset = item.span().start;
+					let invalid = || self.error(offset, "設定名と値を直接指定してください");
+					let ObjectPropertyKind::ObjectProperty(prop) = item else {
+						return Err(invalid());
+					};
+					if prop.computed || prop.shorthand || prop.method {
+						return Err(invalid());
+					}
+					let key = match &prop.key {
+						PropertyKey::StaticIdentifier(id) => id.name.as_str(),
+						PropertyKey::StringLiteral(s) => s.value.as_str().ok_or_else(invalid)?,
+						_ => return Err(invalid()),
+					};
+					if key == "__proto__" || values.contains_key(key) {
+						return Err(
+							self.error(offset, "使用できない設定名か、設定名が重複しています")
+						);
+					}
+					values.insert(key.to_owned(), self.literal(&prop.value, depth + 1)?);
+				}
+				Ok(Value::Object(values))
+			}
+			_ => Err(self.error(
+				start,
+				"設定値には文字列、真偽値、配列、オブジェクトを使用してください",
+			)),
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 仕様書の設定例を原文から抽出し、書式の互換性を守る。
+	#[test]
+	fn accepts_reference_example() {
+		let spec = include_str!("../../../docs/initial-specification.md");
+		let example = spec
+			.split("# 34. 設定ファイル")
+			.nth(1)
+			.unwrap()
+			.split("```ts")
+			.nth(1)
+			.unwrap()
+			.split("```")
+			.next()
+			.unwrap();
+		let config = parse_config(example).unwrap();
+		assert_eq!(config["platforms"][2], "web");
+		assert_eq!(config["development"]["preserveState"], true);
+		assert_eq!(config["build"]["optimize"], "balanced");
+		assert_eq!(
+			parse_config("export default { 'name': '春' }").unwrap()["name"],
+			"春"
+		);
+	}
+
+	/// 値を実行すると副作用を持つ記述はすべて拒否する。
+	#[test]
+	fn rejects_dynamic_settings() {
+		for code in [
+			"import 'a'; export default {}",
+			"export default { ...other }",
+			"export default { ['name']: 'x' }",
+			"export default { name: 'a', 'name': 'b' }",
+			"export default { __proto__: {} }",
+			"export default { get name() { return 'x'; } }",
+			"export default { platforms: [,...a] }",
+			"export default { name: process.env.NAME }",
+			"export default { name: null }",
+			"export default { build: ",
+		] {
+			assert!(parse_config(code).is_err(), "{code}");
+		}
+		let error = parse_config("export default {\n name: run()\n}").unwrap_err();
+		assert_eq!((error.0[0].line, error.0[0].column), (Some(2), Some(8)));
+	}
+}

@@ -6,7 +6,7 @@ mod session;
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 use velix_android_package::{
-	Abi, AndroidSdk, ApkInputs, LIBRARY_FILE, NativeLibrary, SHELL_PACKAGE,
+	Abi, AndroidSdk, ApkInputs, LIBRARY_FILE, NativeLibrary, PackagedApp, SHELL_PACKAGE,
 };
 
 use super::{App, Driver, LaunchOptions};
@@ -80,6 +80,25 @@ impl Driver for Android {
 		app: &crate::package::CompiledApp,
 	) -> Result<()> {
 		std::fs::create_dir(staging)?;
+		let shell = source.join("crates").join(SHELL_PACKAGE);
+		let mut name = app.escaped_name();
+		// リソースへの参照を表す記号は、ラベルでは文字そのものとして扱う。
+		if name.starts_with(['@', '?']) {
+			name.insert(0, '\\');
+		}
+		let manifest = std::fs::read_to_string(shell.join("packaged/AndroidManifest.xml"))?
+			.replace(
+				"package=\"dev.velix.app.local\"",
+				&format!("package=\"{}\"", app.identifier),
+			)
+			.replace(
+				"android:versionName=\"0.1.0\"",
+				&format!("android:versionName=\"{}\"", app.version),
+			)
+			.replace(
+				"android:label=\"Velix\"",
+				&format!("android:label=\"{name}\""),
+			);
 		self.sdk.package_app(
 			&ApkInputs {
 				shell: &source.join("crates").join(SHELL_PACKAGE),
@@ -89,8 +108,11 @@ impl Driver for Android {
 				}],
 				output: &staging.join("Velix.apk"),
 			},
-			app.js.as_bytes(),
-			&app.resources,
+			PackagedApp {
+				script: app.js.as_bytes(),
+				resources: &app.resources,
+				manifest: &manifest,
+			},
 		)?;
 		println!(
 			"{} 用 APK はローカル確認用の鍵で署名しています",

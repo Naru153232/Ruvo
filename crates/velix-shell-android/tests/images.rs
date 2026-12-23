@@ -70,6 +70,7 @@ fn show(source: &str, data: &[u8]) -> ([u8; 4], Vec<String>) {
 			['prop',2,'src','{source}'],['insert',1,2,null],['root',1]]);"
 	);
 	let update = ServerMessage::Update(Update {
+		reset_state: false,
 		rev: 1,
 		entry: "src/App.tsx".into(),
 		modules: vec![Module {

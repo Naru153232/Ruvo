@@ -56,6 +56,10 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 		name.to_ascii_lowercase()
 	);
 	for (file, text) in [
+		(
+			"types/velix/config.ts",
+			include_str!("../../../packages/velix/src/config.ts"),
+		),
 		("src/App.tsx", APP),
 		("src/App.css", CSS),
 		("src/velix.d.ts", DECLARATIONS),
@@ -118,6 +122,7 @@ pub fn has_typescript(root: &Path, source: &Path) -> bool {
 
 /// 依存解決と CSS を Rust で検査し、型検査ではユーザーのビルド成果物を生成しない。
 pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
+	crate::config::Config::load(root)?;
 	checked(root, source, entry).map(|_| ())
 }
 

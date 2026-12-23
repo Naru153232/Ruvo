@@ -111,6 +111,7 @@ fn removed_modules_can_return() {
 	all.push(module("src/App.tsx", main));
 	app.update(all, "");
 	app.engine.apply_update(Update {
+		reset_state: false,
 		rev: 100,
 		entry: "src/App.tsx".into(),
 		modules: vec![module("src/App.tsx", "")],

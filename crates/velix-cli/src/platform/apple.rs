@@ -63,15 +63,22 @@ pub(super) fn package(
 		(app.clone(), app.clone())
 	};
 	let plist = contents.join("Info.plist");
-	let info = fs::read_to_string(&plist)?;
-	ensure!(
-		info.contains("dev.velix.shell"),
-		"Info.plist に開発ホストの識別子がありません"
-	);
-	fs::write(
-		plist,
-		info.replace("dev.velix.shell", "dev.velix.app.local"),
-	)?;
+	for (key, value) in [
+		("CFBundleIdentifier", data.identifier),
+		("CFBundleShortVersionString", data.version),
+		("CFBundleName", data.name),
+		("CFBundleDisplayName", data.name),
+	] {
+		let result = Command::new("plutil")
+			.args(["-replace", key, "-string", value])
+			.arg(&plist)
+			.output()
+			.context("plutil を実行できません")?;
+		ensure!(
+			result.status.success(),
+			"Info.plist の {key} を設定できません"
+		);
+	}
 	data.write(&resources)?;
 	sign(&app)
 }

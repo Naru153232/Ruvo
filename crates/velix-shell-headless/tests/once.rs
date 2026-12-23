@@ -20,6 +20,7 @@ fn update(click: &str) -> String {
 		onEvent((id, type) => {{ if (type === 'click') {{ {click} }} }});"
 	);
 	ServerMessage::Update(Update {
+		reset_state: false,
 		rev: 1,
 		entry: "src/App.js".into(),
 		modules: vec![Module {
@@ -105,6 +106,7 @@ fn imported_images_are_drawn() {
 	writer.write_image_data(&[0, 255, 0, 128]).unwrap();
 	writer.finish().unwrap();
 	let update = ServerMessage::Update(Update {
+		reset_state: false,
 		rev: 1,
 		entry: "src/App.js".into(),
 		modules: vec![Module {

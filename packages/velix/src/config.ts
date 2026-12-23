@@ -1,0 +1,27 @@
+// velix.config.ts 専用の型。実行用 SDK には含めない。
+
+/** 対象を絞り込むためのプラットフォーム名。ホストの対応状況は velix doctor で確認する。 */
+export type Platform = "ios" | "android" | "web" | "macos" | "windows" | "linux" | "headless";
+
+/** 秘密鍵や署名情報を含めず、リテラルだけで共有できるプロジェクトの設定。 */
+export interface Config {
+	name?: string;
+	version?: string;
+	appId?: string;
+	platforms?: readonly Platform[];
+	development?: {
+		hotReload?: boolean;
+		preserveState?: boolean;
+		openBrowser?: boolean;
+	};
+	build?: {
+		optimize?: "balanced" | "size" | "speed";
+		treeShaking?: boolean;
+		minify?: boolean;
+	};
+}
+
+/** エディターで型補完を有効にする。CLI は構文木から引数を読み取る。 */
+export function defineConfig(config: Config): Config {
+	return config;
+}

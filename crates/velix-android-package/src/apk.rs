@@ -29,6 +29,14 @@ pub struct ApkInputs<'a> {
 	pub output: &'a Path,
 }
 
+/// ローカルで起動する APK に含めるアプリ固有のファイル。
+#[derive(Debug, Clone, Copy)]
+pub struct PackagedApp<'a> {
+	pub script: &'a [u8],
+	pub resources: &'a [u8],
+	pub manifest: &'a str,
+}
+
 impl AndroidSdk {
 	/// APK を作って署名する。
 	pub fn package(&self, inputs: &ApkInputs) -> Result<(), PackageError> {
@@ -39,17 +47,16 @@ impl AndroidSdk {
 	pub fn package_app(
 		&self,
 		inputs: &ApkInputs,
-		script: &[u8],
-		resources: &[u8],
+		app: PackagedApp<'_>,
 	) -> Result<(), PackageError> {
-		self.build_apk(inputs, Some((script, resources)))
+		self.build_apk(inputs, Some(app))
 	}
 
 	/// ライブラリのページ境界を確認した後、一時領域で組み立てて出力先に移す。
 	fn build_apk(
 		&self,
 		inputs: &ApkInputs,
-		files: Option<(&[u8], &[u8])>,
+		files: Option<PackagedApp<'_>>,
 	) -> Result<(), PackageError> {
 		for library in inputs.libraries {
 			let bytes = fs::read(library.path).map_err(PackageError::io(library.path))?;
@@ -77,20 +84,30 @@ impl AndroidSdk {
 		&self,
 		inputs: &ApkInputs,
 		work: &Path,
-		files: Option<(&[u8], &[u8])>,
+		files: Option<PackagedApp<'_>>,
 	) -> Result<PathBuf, PackageError> {
 		let contents = work.join("contents");
 		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
-		let (source, manifest) = if let Some((script, resources)) = files {
+		let (source, manifest) = if let Some(PackagedApp {
+			script,
+			resources,
+			manifest,
+		}) = files
+		{
 			let dir = contents.join("assets");
 			fs::create_dir(&dir).map_err(PackageError::io(&dir))?;
 			for (name, bytes) in [("application.js", script), ("resources.json", resources)] {
 				let path = dir.join(name);
 				fs::write(&path, bytes).map_err(PackageError::io(&path))?;
 			}
-			("packaged/AppSource.java", "packaged/AndroidManifest.xml")
+			let path = work.join("AndroidManifest.xml");
+			fs::write(&path, manifest).map_err(PackageError::io(&path))?;
+			("packaged/AppSource.java", path)
 		} else {
-			("development/AppSource.java", "AndroidManifest.xml")
+			(
+				"development/AppSource.java",
+				inputs.shell.join("AndroidManifest.xml"),
+			)
 		};
 		self.compile_java(
 			&inputs.shell.join("java"),
@@ -110,7 +127,7 @@ impl AndroidSdk {
 			"aapt2",
 			Command::new(self.build_tool("aapt2"))
 				.args(["link", "--manifest"])
-				.arg(inputs.shell.join(manifest))
+				.arg(&manifest)
 				.arg("-I")
 				.arg(self.android_jar())
 				.arg("-o")

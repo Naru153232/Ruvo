@@ -247,6 +247,7 @@ impl<J: JsEngine> App<J> {
 			}],
 		};
 		self.engine.apply_update(Update {
+			reset_state: false,
 			rev: self.rev,
 			entry: "src/App.tsx".into(),
 			modules,
@@ -261,6 +262,7 @@ impl<J: JsEngine> App<J> {
 	pub fn update_asset(&mut self, id: &str, data: &[u8]) {
 		self.rev += 1;
 		self.engine.apply_update(Update {
+			reset_state: false,
 			rev: self.rev,
 			entry: "src/App.tsx".into(),
 			assets: vec![Asset {

@@ -24,6 +24,7 @@ fn hello_carries_protocol_token_and_platform() {
 #[test]
 fn update_is_flat_and_omits_a_missing_map() {
 	let message = ServerMessage::Update(Update {
+		reset_state: false,
 		rev: 3,
 		entry: "src/main.tsx".into(),
 		modules: vec![Module {

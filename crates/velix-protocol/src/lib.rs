@@ -51,6 +51,9 @@ pub struct Resources {
 pub struct Update {
 	/// 更新ごとに増え、Engineの返事に同じ値が入る。
 	pub rev: u64,
+	/// スクリプト更新時に既存の state を引き継がずアプリを再評価する。
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub reset_state: bool,
 	/// アプリを開始するモジュールのid。
 	pub entry: String,
 	#[serde(default)]

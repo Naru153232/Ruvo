@@ -6,6 +6,7 @@
 	"private": true,
 	"exports": {
 		".": "./src/index.ts",
+		"./config": "./src/config.ts",
 		"./app": "./src/app.ts",
 		"./jsx-runtime": "./src/jsx-runtime.ts",
 		"./props": "./src/props.ts",

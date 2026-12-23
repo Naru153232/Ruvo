@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod assets;
+mod config;
 mod css_import;
 mod css_modules;
 mod diagnostics;
@@ -32,6 +33,7 @@ mod update;
 
 use update::State;
 
+pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
 pub use sdk::SDK_SOURCES;
 pub use types::*;
 pub use velix_protocol::{Asset, Module, Style};

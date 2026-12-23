@@ -33,7 +33,8 @@ pub fn velix_home() -> Result<PathBuf> {
 }
 
 /// 配布用 Rust バイナリの最適化。標準は Cargo の release 設定。
-#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, clap::ValueEnum, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Optimization {
 	Balanced,
 	Size,

@@ -32,14 +32,18 @@ pub fn run(
 	entry: &str,
 	targets: &[Target],
 	options: &LaunchOptions,
+	development: crate::config::Development,
 ) -> Result<()> {
 	let stop = Arc::new(AtomicBool::new(false));
 	let flag = stop.clone();
 	ctrlc::set_handler(move || flag.store(true, Ordering::SeqCst))?;
 
 	// 最初の変換中の保存を取りこぼさないように、監視を先に始める。
-	let mut changes = Changes::watch(root)?;
-	let mut state = State::new(root, source, entry);
+	let mut changes = development
+		.hot_reload
+		.then(|| Changes::watch(root))
+		.transpose()?;
+	let mut state = State::new(root, source, entry, development.preserve_state);
 	state.compile(&[]);
 
 	let mut server = Server::start()?;
@@ -62,7 +66,17 @@ pub fn run(
 		} else {
 			TICK
 		};
-		if let Some(paths) = changes.poll(interval)? {
+		let paths = match &mut changes {
+			Some(watcher) => watcher.poll(interval)?,
+			None => {
+				std::thread::sleep(interval);
+				None
+			}
+		};
+		if let Some(paths) = paths {
+			if paths.contains(&root.join(velix_compiler::CONFIG_FILE)) {
+				eprintln!("velix.config.ts の設定を読み直すには velix dev を再起動してください");
+			}
 			send_changes(&mut state, &mut server, &paths);
 			updated = Instant::now();
 		}
@@ -150,16 +164,18 @@ struct State {
 	diagnostic: Option<String>,
 	compiler: Compiler,
 	checker: Checker,
+	preserve_state: bool,
 	rev: u64,
 }
 
 impl State {
 	/// 検査と変換を同じプロジェクトのルートで開始する。
-	fn new(root: &Path, source: &Path, entry: &str) -> Self {
+	fn new(root: &Path, source: &Path, entry: &str, preserve_state: bool) -> Self {
 		Self {
 			root: root.to_owned(),
 			diagnostic: None,
 			compiler: Compiler::new(root, entry),
+			preserve_state,
 			checker: Checker::new(root, source),
 			rev: 0,
 		}
@@ -185,7 +201,10 @@ impl State {
 			Ok(set) if set.is_empty() => None,
 			Ok(set) => {
 				self.rev += 1;
-				Some(set.into_update(self.rev))
+				let mut update = set.into_update(self.rev);
+				update.reset_state =
+					!self.preserve_state && self.rev > 1 && !update.modules.is_empty();
+				Some(update)
 			}
 			Err(error) => {
 				self.diagnostic = Some(crate::diagnostic::describe(&self.root, &error));
@@ -244,7 +263,7 @@ mod tests {
 		.unwrap();
 		fs::write(&dep, "export const x = 42;").unwrap();
 		fs::write(&style, "text { color: red; }").unwrap();
-		let mut state = State::new(root, &source, "app.ts");
+		let mut state = State::new(root, &source, "app.ts", true);
 		let initial = state.compile(&[]).unwrap();
 		let last = state.compiler.snapshot();
 		fs::write(&dep, "export const x = '文字';").unwrap();

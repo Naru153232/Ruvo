@@ -19,7 +19,8 @@ use anyhow::{Result, bail};
 use crate::cache::{Build, Toolchain};
 
 /// `velix dev <platform>` の指定。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Platform {
 	Ios,
 	Android,
@@ -43,6 +44,9 @@ pub struct LaunchOptions {
 	/// Web のブラウザや iOS のシミュレーター画面を開かずに起動する
 	#[arg(long)]
 	pub no_open: bool,
+	/// 設定でブラウザだけの自動起動を止める。
+	#[arg(skip)]
+	pub skip_browser: bool,
 	/// web: 開くブラウザ（chrome、safari、firefox、edge）
 	#[arg(long, value_parser = ["chrome", "safari", "firefox", "edge"])]
 	pub browser: Option<String>,
@@ -118,12 +122,10 @@ impl Platform {
 }
 
 /// このマシンで普通に動かすプラットフォーム。
-pub fn host_platform() -> Result<Platform> {
+pub fn host_platform() -> Platform {
 	if cfg!(target_os = "macos") {
-		Ok(Platform::Macos)
+		Platform::Macos
 	} else {
-		bail!(
-			"このOSの画面表示はまだ対応していません。プラットフォームを指定してください（例: web）"
-		)
+		Platform::Web
 	}
 }

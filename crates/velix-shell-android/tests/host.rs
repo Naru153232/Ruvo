@@ -164,6 +164,7 @@ onEvent((id, type, payload) => {
 /// 開発サーバーが送る形の更新を作る。
 fn update(code: &str) -> String {
 	ServerMessage::Update(Update {
+		reset_state: false,
 		rev: 1,
 		entry: "src/App.tsx".into(),
 		modules: vec![Module {

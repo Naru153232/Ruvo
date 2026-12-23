@@ -100,6 +100,10 @@ fn is_source(root: &Path, path: &Path) -> bool {
 	let Ok(rel) = path.strip_prefix(root) else {
 		return false;
 	};
+	// FSEvents は監視開始時にルート自体の変更も通知する。全ファイルの再変換を避ける。
+	if rel.as_os_str().is_empty() {
+		return false;
+	}
 	let ignored = rel.components().any(|c| {
 		let name = c.as_os_str().to_string_lossy();
 		name.starts_with('.') || IGNORED_DIRS.contains(&name.as_ref())
@@ -124,6 +128,7 @@ mod tests {
 	#[test]
 	fn filters_non_sources() {
 		let root = Path::new("/p");
+		assert!(!is_source(root, root));
 		for ok in [
 			"src/App.tsx",
 			"src/a.css",

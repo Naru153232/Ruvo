@@ -27,6 +27,7 @@ impl UpdateSet {
 	pub fn into_update(self, rev: u64) -> Update {
 		Update {
 			rev,
+			reset_state: false,
 			entry: self.entry,
 			modules: self.modules,
 			styles: self.styles,
