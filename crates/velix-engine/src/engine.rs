@@ -12,7 +12,6 @@ use velix_protocol::{EngineError, EngineMessage, Update};
 use crate::css::cascade::StyleSet;
 use crate::css::style::TextScale;
 use crate::device::Gesture;
-use crate::hit;
 use crate::input::Input;
 use crate::layout::layout;
 use crate::paint::{Painter, paint};
@@ -262,6 +261,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Event::Viewport(viewport) => self.set_viewport(viewport),
 			Event::Pointer(pointer) => self.pointer(pointer),
 			Event::Wheel(wheel) => self.wheel(wheel),
+			Event::WheelPhase(phase) => {
+				self.wheel_phase(phase);
+				true
+			}
 			Event::Key(key) => self.key(&key),
 			Event::WindowFocus(focused) => self.window_focus(focused),
 			Event::Lifecycle(state) => self.lifecycle(state),
@@ -628,7 +631,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				|| self.tree.needs_layout
 				|| !self.tree.restyle.is_empty()
 				|| !self.tree.moving.is_empty()
-				|| self.input.is_flinging())
+				|| self.input.scrolling.is_moving())
 	}
 
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
@@ -680,10 +683,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.collect_and_report(false);
 			}
 
-			self.fling(now);
+			self.advance_scroll(now);
 		}
 
 		self.update_layout(now);
+		self.report_clamped();
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
 		self.update_layout(now);
@@ -692,6 +696,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			text: &mut self.text,
 			viewport: &self.viewport,
 			caret_visible: self.input.caret_visible(now),
+			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),
 			commands: Vec::new(),
 		});
@@ -719,29 +724,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if self.tree.needs_layout {
 			layout(&mut self.tree, &mut self.text, &self.viewport);
 			self.clamp_scroll();
-		}
-	}
-
-	/// 中身が縮んだときに、行き過ぎたスクロールを戻す。
-	fn clamp_scroll(&mut self) {
-		let scrolled = self
-			.tree
-			.nodes
-			.iter()
-			.filter(|(_, node)| node.layout.scroll != velix_platform::Point::default());
-
-		for id in scrolled.map(|(id, _)| *id).collect::<Vec<_>>() {
-			let range = hit::scroll_range(&self.tree, id, &self.viewport);
-			let scroll = &mut self
-				.tree
-				.nodes
-				.get_mut(&id)
-				.expect("確認済み")
-				.layout
-				.scroll;
-
-			scroll.x = scroll.x.min(range.x);
-			scroll.y = scroll.y.min(range.y);
 		}
 	}
 }

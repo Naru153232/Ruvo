@@ -25,6 +25,7 @@ mod paint;
 mod restyle;
 mod screen;
 mod script;
+mod scroll;
 mod selection;
 mod semantics;
 mod service;

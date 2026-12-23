@@ -67,11 +67,25 @@ pub struct NodeLayout {
 	/// 自分の枠の左上を原点とする、中身の右下。
 	pub extent: Size,
 	pub scroll: Point,
+	/// 端より先へ引いて、中身をずらした量。スクロールと同じ向きに数える。
+	pub shift: Point,
+	/// 端より先へ引いて、中身を伸ばした量。
+	pub stretch: Point,
 	/// 文字の並び。隣り合う文字列を1つの段落にまとめたもの。
 	pub runs: Vec<Run>,
 	pub cache: LayoutCache,
 	/// 余白の計算結果。描画で使う。
 	pub padding: [f32; 4],
+}
+
+impl NodeLayout {
+	/// 中身の表示位置を返す。スクロールの位置に、端より先へ引いた分を加える。
+	pub fn offset(&self) -> Point {
+		Point {
+			x: self.scroll.x + self.shift.x,
+			y: self.scroll.y + self.shift.y,
+		}
+	}
 }
 
 /// ポインターとフォーカスの状態。

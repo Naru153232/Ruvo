@@ -13,6 +13,7 @@ use velix_platform::{
 
 use crate::css::style::{Display, Position, Style};
 use crate::edit::Editor;
+use crate::scroll::Bar;
 use crate::selection::RunKey;
 use crate::text::Run;
 use crate::tree::{Node, Tree};
@@ -21,6 +22,8 @@ use crate::tree::{Node, Tree};
 const SELECTION: Color = Color::rgba(0.23, 0.51, 0.96, 0.3);
 /// 入力前の案内の濃さ。
 const PLACEHOLDER_ALPHA: f32 = 0.5;
+/// 端より先へ引いた量に対する、中身の伸び。
+const STRETCH: f32 = 0.3;
 
 /// 描画命令を作る途中の状態。
 pub struct Painter<'a> {
@@ -29,6 +32,8 @@ pub struct Painter<'a> {
 	pub viewport: &'a Viewport,
 	/// キャレットを見せるか。点滅の途中では消える。
 	pub caret_visible: bool,
+	/// 今見せるスクロールバー。
+	pub bars: &'a [Bar],
 	/// 表示した文字のうち、選ばれている範囲。
 	pub selected: HashMap<RunKey, Range<usize>>,
 	pub commands: Vec<Command>,
@@ -184,9 +189,16 @@ impl Painter<'_> {
 			self.commands.push(Command::PushClip(clip));
 		}
 
+		let stretch = clip.and_then(|clip| stretch(node.layout.stretch, clip.rect));
+
+		if let Some(stretch) = stretch {
+			self.commands.push(Command::PushTransform(stretch));
+		}
+
+		let offset = node.layout.offset();
 		let origin = Point {
-			x: at.x - node.layout.scroll.x,
-			y: at.y - node.layout.scroll.y,
+			x: at.x - offset.x,
+			y: at.y - offset.y,
 		};
 
 		// 隠した文字は透明になっている。見える部分だけを含むこともあるので、段落ごとは省かない。
@@ -215,7 +227,12 @@ impl Painter<'_> {
 			}
 		}
 
-		if clip.is_some() {
+		if stretch.is_some() {
+			self.commands.push(Command::PopTransform);
+		}
+
+		if let Some(clip) = clip {
+			self.scrollbars(id, node, clip.rect);
 			self.commands.push(Command::PopClip);
 		}
 	}
@@ -367,6 +384,27 @@ impl Painter<'_> {
 	}
 }
 
+/// 端より先へ引いたときの、伸びる変形を返す。動かした先の端を固定して広げる。
+fn stretch(by: Point, view: Rect) -> Option<Transform> {
+	if by == Point::default() {
+		return None;
+	}
+
+	let grow = |by: f32, size: f32| 1.0 + by.abs() * STRETCH / size.max(1.0);
+	let anchor = |by: f32, start: f32, end: f32| if by > 0.0 { end } else { start };
+	let (x, y) = (
+		anchor(by.x, view.x, view.right()),
+		anchor(by.y, view.y, view.bottom()),
+	);
+	let scale = Transform::scale(grow(by.x, view.width), grow(by.y, view.height));
+
+	Some(
+		Transform::translate(x, y)
+			.then_inner(&scale)
+			.then_inner(&Transform::translate(-x, -y)),
+	)
+}
+
 /// 余白と枠線の内側を返す。
 pub fn content_rect(node: &Node, rect: Rect) -> Rect {
 	let [top, right, bottom, left] = node.layout.padding;
@@ -384,8 +422,8 @@ pub fn content_rect(node: &Node, rect: Rect) -> Rect {
 pub fn text_origin(node: &Node, editor: &Editor, inner: Rect, height: f32) -> Point {
 	match editor.is_multiline() {
 		true => Point {
-			x: inner.x - node.layout.scroll.x,
-			y: inner.y - node.layout.scroll.y,
+			x: inner.x - node.layout.offset().x,
+			y: inner.y - node.layout.offset().y,
 		},
 		false => Point {
 			x: inner.x - editor.scroll,
