@@ -16,6 +16,7 @@ export type Engine = {
 		notifications?: boolean;
 		camera?: boolean;
 		location?: boolean;
+		screen?: Readonly<{ statusBar: boolean; orientation: boolean; keepAwake: boolean }>;
 		network?: boolean;
 		secrets?: boolean;
 		biometrics?: boolean;
