@@ -52,6 +52,7 @@ cargo clippy -p velix-shell-ios --target aarch64-apple-ios-sim -- -D warnings
 - 描画は Engine が求めたときだけ行う。`CADisplayLink` は、それ以外の間は止めておく。
 - Engine の処理中は UIKit を動かさない。依頼をためておき、処理が終わってから反映する。
   UIKit がキーボードを出す途中で文字を読み返しても、Engine を二重に借用しないためである。
+- 取り消しとやり直しは、OS の窓口 (`NSUndoManager`) を通して Engine の履歴を使う。OS 側には記録しない。
 - トラックパッド、ホイール、ポインターの重なりは、指とは別に受け取る。
 - 通知センターなどが重なっている間 (Inactive) は描画を続ける。背面では描画と通信を止める。
 - iOS は背面のソケットを予告なく切るため、背面へ回るときに自分で閉じ、前面に戻ると再接続する。
