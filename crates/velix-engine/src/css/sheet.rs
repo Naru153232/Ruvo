@@ -1,0 +1,339 @@
+//! スタイルシートの解析。読めない部分は飛ばし、行番号付きの警告として返す。
+
+use std::rc::Rc;
+
+use cssparser::{Delimiter, ParseError, Parser, Token};
+use velix_platform::Viewport;
+
+use super::apply::{Applied, Context, apply};
+use super::media::Media;
+use super::selector::{Selector, parse_list};
+use super::style::Style;
+use super::token::{Tok, has_var, read_tokens, tokenize};
+use super::value::Units;
+
+type Result<T> = std::result::Result<T, ParseError<()>>;
+
+/// 1つのCSSファイル。
+#[derive(Debug, Default)]
+pub struct Sheet {
+	pub rules: Vec<Rule>,
+	pub keyframes: Vec<Keyframes>,
+	pub warnings: Vec<Warning>,
+}
+
+#[derive(Debug)]
+pub struct Rule {
+	pub selectors: Rc<[Selector]>,
+	/// すべて成り立つときだけ使う。
+	pub media: Vec<Rc<Media>>,
+	pub declarations: Rc<[Declaration]>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Declaration {
+	pub name: Rc<str>,
+	pub value: Vec<Tok>,
+	pub important: bool,
+	pub has_var: bool,
+}
+
+#[derive(Debug)]
+pub struct Keyframes {
+	pub name: Rc<str>,
+	/// 位置(0から1)の昇順。
+	pub frames: Vec<(f32, Rc<[Declaration]>)>,
+}
+
+/// 読めなかった部分の説明。行は1から数える。
+#[derive(Debug, Clone, PartialEq)]
+pub struct Warning {
+	pub line: u32,
+	pub message: String,
+}
+
+/// 入れ子の外側から受け継ぐ条件。
+#[derive(Clone, Default)]
+struct Scope {
+	outer: Option<Rc<[Selector]>>,
+	media: Vec<Rc<Media>>,
+}
+
+/// CSSを読む。失敗はせず、読めなかった部分は警告に入る。
+pub fn parse_sheet(css: &str) -> Sheet {
+	let mut sheet = Sheet::default();
+	sheet.parse_rules(&mut Parser::new(css), &Scope::default());
+	sheet
+}
+
+/// `style` 属性の宣言を読む。
+pub fn parse_inline(css: &str) -> (Rc<[Declaration]>, Vec<Warning>) {
+	let mut sheet = Sheet::default();
+	let declarations = sheet.parse_body(&mut Parser::new(css), None);
+	(declarations.into(), sheet.warnings)
+}
+
+impl Sheet {
+	/// 警告を加える。
+	fn warn(&mut self, line: u32, message: impl Into<String>) {
+		self.warnings.push(Warning {
+			line: line + 1,
+			message: message.into(),
+		});
+	}
+
+	/// ルールの並びを終わりまで読む。
+	fn parse_rules(&mut self, parser: &mut Parser<'_>, scope: &Scope) {
+		while !parser.is_exhausted() {
+			let at_rule = parser.try_parse(|parser| match parser.next()? {
+				Token::AtKeyword(name) => Ok(name.to_ascii_lowercase()),
+				_ => Err(ParseError::<()>::unexpected_token()),
+			});
+			match at_rule {
+				Ok(name) => self.parse_at_rule(&name, parser, scope),
+				Err(_) => self.parse_style_rule(parser, scope),
+			}
+		}
+	}
+
+	/// `@media` などを読む。
+	fn parse_at_rule(&mut self, name: &str, parser: &mut Parser<'_>, scope: &Scope) {
+		let line = parser.current_source_location().line;
+		let delimiters = Delimiter::CurlyBracketBlock | Delimiter::Semicolon;
+		let prelude = parser
+			.parse_until_before(delimiters, |parser| {
+				let start = parser.position();
+				while parser.next().is_ok() {}
+				Ok::<_, ParseError<()>>(parser.slice_from(start).trim().to_owned())
+			})
+			.unwrap_or_default();
+		let has_block = matches!(parser.next(), Ok(Token::CurlyBracketBlock));
+		match (name, has_block) {
+			// `:` は字句に含めないので、読む前に空白へ置き換える。
+			("media", true) => {
+				let media = tokenize(&prelude.replace(':', " ")).and_then(|t| Media::parse(&t));
+				let Some(media) = media else {
+					return self.warn(line, format!("未対応の条件です: @media {prelude}"));
+				};
+				let mut scope = scope.clone();
+				scope.media.push(Rc::new(media));
+				self.parse_block(parser, &scope);
+			}
+			("keyframes", true) => {
+				let keyframes = parser.parse_nested_block(|parser| {
+					Ok::<_, ParseError<()>>(self.parse_keyframes(&prelude, parser))
+				});
+				self.keyframes.extend(keyframes);
+			}
+			("charset", false) => {}
+			_ => self.warn(line, format!("未対応のルールです: @{name}")),
+		}
+	}
+
+	/// 条件付きのブロックの中を読む。入れ子の中なら宣言も書ける。
+	fn parse_block(&mut self, parser: &mut Parser<'_>, scope: &Scope) {
+		let _ = parser.parse_nested_block(|parser| {
+			match scope.outer.clone() {
+				Some(outer) => {
+					let declarations = self.parse_body(parser, Some(scope));
+					self.push_rule(outer, scope, declarations);
+				}
+				None => self.parse_rules(parser, scope),
+			}
+			Ok::<_, ParseError<()>>(())
+		});
+	}
+
+	/// 通常のルールを読む。
+	fn parse_style_rule(&mut self, parser: &mut Parser<'_>, scope: &Scope) {
+		parser.skip_whitespace();
+		let line = parser.current_source_location().line;
+		let start = parser.position();
+		let selectors = parser.parse_until_before(Delimiter::CurlyBracketBlock, |parser| {
+			parse_list(parser, scope.outer.as_ref())
+		});
+		let text = parser.slice_from(start).trim().to_owned();
+		if !matches!(parser.next(), Ok(Token::CurlyBracketBlock)) {
+			return self.warn(line, format!("ルールの形が正しくありません: {text}"));
+		}
+		let Ok(selectors) = selectors else {
+			return self.warn(line, format!("未対応のセレクターです: {text}"));
+		};
+		let inner = Scope {
+			outer: Some(selectors.into()),
+			media: scope.media.clone(),
+		};
+		self.parse_block(parser, &inner);
+	}
+
+	/// 宣言があるときだけルールを加える。
+	fn push_rule(
+		&mut self,
+		selectors: Rc<[Selector]>,
+		scope: &Scope,
+		declarations: Vec<Declaration>,
+	) {
+		if !declarations.is_empty() {
+			self.rules.push(Rule {
+				selectors,
+				media: scope.media.clone(),
+				declarations: declarations.into(),
+			});
+		}
+	}
+
+	/// 宣言の並びを読む。`scope` があれば入れ子のルールも読む。
+	///
+	/// 入れ子のルールは外側より後に効くよう、それまでの宣言を先に登録する。
+	fn parse_body(&mut self, parser: &mut Parser<'_>, scope: Option<&Scope>) -> Vec<Declaration> {
+		let mut declarations = Vec::new();
+		loop {
+			while parser.try_parse(|parser| parser.expect_semicolon()).is_ok() {}
+			if parser.is_exhausted() {
+				return declarations;
+			}
+			let start = parser.state();
+			let is_declaration = matches!(parser.next(), Ok(Token::Ident(_)));
+			parser.reset(&start);
+			match scope {
+				Some(scope) if !is_declaration => {
+					if let Some(outer) = &scope.outer {
+						let done = std::mem::take(&mut declarations);
+						self.push_rule(outer.clone(), scope, done);
+					}
+					self.parse_nested_rule(parser, scope);
+				}
+				_ => declarations.extend(self.parse_declaration(parser)),
+			}
+		}
+	}
+
+	/// 入れ子のルールを1つ読む。
+	fn parse_nested_rule(&mut self, parser: &mut Parser<'_>, scope: &Scope) {
+		let at_rule = parser.try_parse(|parser| match parser.next()? {
+			Token::AtKeyword(name) => Ok(name.to_ascii_lowercase()),
+			_ => Err(ParseError::<()>::unexpected_token()),
+		});
+		match at_rule {
+			Ok(name) => self.parse_at_rule(&name, parser, scope),
+			Err(_) => self.parse_style_rule(parser, scope),
+		}
+	}
+
+	/// `name: value;` を1つ読む。使えない宣言は警告にする。
+	fn parse_declaration(&mut self, parser: &mut Parser<'_>) -> Option<Declaration> {
+		parser.skip_whitespace();
+		let line = parser.current_source_location().line;
+		let start = parser.position();
+		let read = parser.parse_until_after(Delimiter::Semicolon, read_declaration);
+		let text = parser
+			.slice_from(start)
+			.trim()
+			.trim_end_matches(';')
+			.to_owned();
+		let Ok(declaration) = read else {
+			self.warn(line, format!("宣言を読めません: {text}"));
+			return None;
+		};
+		match check(&declaration) {
+			Applied::Yes => return Some(declaration),
+			Applied::InvalidValue => self.warn(line, format!("未対応の値です: {text}")),
+			Applied::UnknownProperty => {
+				self.warn(
+					line,
+					format!("未対応のプロパティです: {}", declaration.name),
+				);
+			}
+		}
+		None
+	}
+
+	/// `@keyframes` の中を読む。
+	fn parse_keyframes(&mut self, name: &str, parser: &mut Parser<'_>) -> Keyframes {
+		let mut frames: Vec<(f32, Rc<[Declaration]>)> = Vec::new();
+		while !parser.is_exhausted() {
+			let line = parser.current_source_location().line;
+			let positions = parser.parse_until_before(Delimiter::CurlyBracketBlock, |parser| {
+				parser.parse_comma_separated(keyframe_position)
+			});
+			if !matches!(parser.next(), Ok(Token::CurlyBracketBlock)) {
+				self.warn(line, format!("@keyframes {name} の形が正しくありません"));
+				break;
+			}
+			let body: Rc<[Declaration]> = parser
+				.parse_nested_block(|parser| Ok::<_, ParseError<()>>(self.parse_body(parser, None)))
+				.unwrap_or_default()
+				.into();
+			match positions {
+				Ok(list) => frames.extend(list.into_iter().map(|at| (at, body.clone()))),
+				Err(_) => self.warn(line, format!("@keyframes {name} の位置を読めません")),
+			}
+		}
+		frames.sort_by(|a, b| a.0.total_cmp(&b.0));
+		Keyframes {
+			name: name.into(),
+			frames,
+		}
+	}
+}
+
+/// `from`、`to`、割合を読む。
+fn keyframe_position(parser: &mut Parser<'_>) -> Result<f32> {
+	match parser.next()? {
+		Token::Ident(word) if word.eq_ignore_ascii_case("from") => Ok(0.0),
+		Token::Ident(word) if word.eq_ignore_ascii_case("to") => Ok(1.0),
+		Token::Percentage { unit_value, .. } if (0.0..=1.0).contains(unit_value) => Ok(*unit_value),
+		_ => Err(ParseError::unexpected_token()),
+	}
+}
+
+/// 宣言の名前、値、`!important` を読む。
+fn read_declaration(parser: &mut Parser<'_>) -> Result<Declaration> {
+	let name = parser.expect_ident_cloned()?;
+	parser.expect_colon()?;
+	let custom = name.starts_with("--");
+	let value = parser.parse_until_before(Delimiter::Bang, |parser| {
+		read_tokens(parser).ok_or_else(ParseError::<()>::unexpected_token)
+	})?;
+	let important = parser.try_parse(cssparser::parse_important).is_ok();
+	if !custom && value.is_empty() {
+		return Err(ParseError::unexpected_token());
+	}
+	Ok(Declaration {
+		name: match custom {
+			true => (&*name).into(),
+			false => name.to_ascii_lowercase().into(),
+		},
+		has_var: has_var(&value),
+		value,
+		important,
+	})
+}
+
+/// 宣言が使えるかを、仮のスタイルに反映して確かめる。
+fn check(declaration: &Declaration) -> Applied {
+	if declaration.name.starts_with("--") {
+		return Applied::Yes;
+	}
+	let viewport = Viewport::new(1000.0, 1000.0, 1.0);
+	let parent = Style::default();
+	let cx = Context {
+		units: Units {
+			font_size: 16.0,
+			root_font_size: 16.0,
+			viewport: &viewport,
+		},
+		parent: &parent,
+	};
+	let result = apply(
+		&mut Style::default(),
+		&declaration.name,
+		&declaration.value,
+		&cx,
+	);
+	// 変数を含む値は、展開するまで正しいかわからない。
+	match (result, declaration.has_var) {
+		(Applied::InvalidValue, true) => Applied::Yes,
+		(result, _) => result,
+	}
+}
