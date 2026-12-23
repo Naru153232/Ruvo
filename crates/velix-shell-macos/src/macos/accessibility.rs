@@ -8,13 +8,15 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_app_kit::{
-	NSAccessibility, NSAccessibilityButtonRole, NSAccessibilityElement, NSAccessibilityImageRole,
+	NSAccessibility, NSAccessibilityButtonRole, NSAccessibilityElement,
+	NSAccessibilityFocusedUIElementChangedNotification, NSAccessibilityImageRole,
 	NSAccessibilityLayoutChangedNotification, NSAccessibilityPostNotification,
 	NSAccessibilityStaticTextRole, NSAccessibilityTextFieldRole,
 	NSAccessibilityValueChangedNotification,
 };
 use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize, NSString};
 use velix_platform::{NodeId, Role, SemanticsNode};
+use velix_shell_macos::focus;
 
 use super::view::HostView;
 
@@ -126,6 +128,7 @@ impl HostView {
 			.iter()
 			.map(|n| (n.id, n.role))
 			.ne(nodes.iter().map(|n| (n.id, n.role)));
+		let moved = focus::moved(&previous, &nodes);
 		let mut changed = Vec::new();
 		for node in &nodes {
 			let before = by_id.get(&node.id).copied().filter(|n| n.role == node.role);
@@ -151,6 +154,24 @@ impl HostView {
 				NSAccessibilityPostNotification(&item, NSAccessibilityValueChangedNotification)
 			};
 		}
+		if moved.is_some() {
+			let target = self.focused_element();
+			// SAFETY: メインスレッドで、生存中の要素かこのビューと、AppKit の定数を渡す。
+			unsafe {
+				NSAccessibilityPostNotification(
+					&target,
+					NSAccessibilityFocusedUIElementChangedNotification,
+				);
+			}
+		}
+	}
+
+	/// キーボードの操作を受ける要素を返す。どの要素も受けていなければ、このビューを返す。
+	pub fn focused_element(&self) -> Retained<AnyObject> {
+		let state = self.ivars().accessibility.borrow();
+		focus::focused(&state.nodes)
+			.and_then(|id| state.items.get(&id).cloned())
+			.map_or_else(|| self.retain().into(), Into::into)
 	}
 
 	/// ネイティブの診断ラベルがあれば、アプリの要素より前に読み上げる。
