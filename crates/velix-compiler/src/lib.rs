@@ -134,7 +134,9 @@ impl Compiler {
             errors: Vec::new(),
         };
         let entry = self.entry.clone();
-        if self.root.join(&entry).is_file() {
+        if !resolve::is_script(&entry) {
+            walk.errors.push(diagnostics::whole_file(&entry, "エントリには .ts / .tsx / .js / .jsx を指定してください"));
+        } else if self.root.join(&entry).is_file() {
             self.visit(&entry, &mut walk);
         } else {
             walk.errors.push(diagnostics::whole_file(
@@ -142,6 +144,9 @@ impl Compiler {
                 "the entry file does not exist",
             ));
         }
+        // エントリから到達できなくなった依存を次の保存まで保持しない。
+        self.scripts.retain(|id, _| walk.seen.contains(id));
+        self.styles.retain(|id, _| walk.seen.contains(id));
         if walk.errors.is_empty() {
             Ok(walk.state)
         } else {
@@ -151,6 +156,12 @@ impl Compiler {
 
     fn visit(&mut self, id: &str, walk: &mut Walk) {
         if !walk.seen.insert(id.to_string()) {
+            return;
+        }
+        if let Err(reason) = resolve::local_file(&self.root, id) {
+            self.scripts.remove(id);
+            self.styles.remove(id);
+            walk.errors.push(diagnostics::whole_file(id, reason));
             return;
         }
         if resolve::is_css(id) {
@@ -222,6 +233,7 @@ struct Walk {
 }
 
 fn read(root: &Path, id: &str) -> Result<String, Diagnostic> {
-    fs::read_to_string(root.join(id))
+    let path = resolve::local_file(root, id).map_err(|reason| diagnostics::whole_file(id, reason))?;
+    fs::read_to_string(path)
         .map_err(|e| diagnostics::whole_file(id, format!("cannot read: {e}")))
 }

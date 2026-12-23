@@ -92,3 +92,22 @@ pub(crate) fn id_of(root: &Path, path: &Path) -> Option<String> {
         .collect();
     Some(parts?.join("/"))
 }
+
+/// 入口と依存の両方で、正規化した実体がルート内の通常ファイルかを調べる。
+/// キャッシュ済みでも、保存操作でリンクに差し替わる可能性がある。
+pub(crate) fn local_file(root: &Path, id: &str) -> Result<PathBuf, String> {
+	let relative = Path::new(id);
+	if id.contains('\\') || relative.components().any(|c| !matches!(c, Component::Normal(_))) {
+		return Err("プロジェクト内の相対パスを指定してください".into());
+	}
+	let path = root.join(relative).canonicalize().map_err(|e| format!("ファイルを確認できません ({e})"))?;
+	if !path.starts_with(root) || !path.is_file() {
+		return Err("プロジェクト外のファイルやディレクトリは読み込めません".into());
+	}
+	Ok(path)
+}
+
+/// エントリにはスクリプトだけを許可する。スタイルは import を通して読み込む。
+pub(crate) fn is_script(id: &str) -> bool {
+	id.rsplit_once('.').is_some_and(|(_, ext)| SCRIPTS.contains(&ext))
+}
