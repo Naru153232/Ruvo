@@ -103,11 +103,7 @@ define_class!(
 		fn did_appear(&self, animated: bool) {
 			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
 			let _: () = unsafe { msg_send![super(self), viewDidAppear: animated] };
-			if self.text_view().canBecomeFirstResponder() {
-				self.text_view().show_keyboard();
-			} else {
-				self.becomeFirstResponder();
-			}
+			self.restore_input();
 		}
 
 		/// メモリが足りない。
@@ -250,6 +246,15 @@ impl RootController {
 		self.ivars()
 			.text_view
 			.get_or_init(|| TextView::new(self, self.mtm()))
+	}
+
+	/// 編集中の欄か、物理キーボードの受け手に入力先を返す。
+	pub fn restore_input(&self) {
+		if self.text_view().canBecomeFirstResponder() {
+			self.text_view().show_keyboard();
+		} else {
+			self.becomeFirstResponder();
+		}
 	}
 
 	/// 物理キーの状態を Engine に渡す。

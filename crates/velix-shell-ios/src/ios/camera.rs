@@ -91,7 +91,13 @@ define_class!(
 		/// 吹き出しの外を押すか、下へ払って閉じた。取り消しの通知は別に届かない。
 		#[unsafe(method(presentationControllerDidDismiss:))]
 		fn dismissed(&self, _presentation: &UIPresentationController) {
+			let controller = self.ivars().load();
+
 			self.finish(Err(DeviceError::Cancelled));
+
+			if let Some(controller) = controller {
+				controller.restore_input();
+			}
 		}
 	}
 
@@ -285,9 +291,17 @@ impl RootController {
 			return;
 		};
 		if let Some(screen) = capture.screen {
+			// 吹き出しでは下の画面が消えず、viewDidAppear が届かないため、ここで入力先を返す。
+			let controller = Weak::from_retained(&self.retain());
+			let restore = RcBlock::new(move || {
+				if let Some(controller) = controller.load() {
+					controller.restore_input();
+				}
+			});
+
 			screen
 				.picker
-				.dismissViewControllerAnimated_completion(true, None);
+				.dismissViewControllerAnimated_completion(true, Some(&restore));
 		}
 
 		self.reply_capture(capture.token, result);
