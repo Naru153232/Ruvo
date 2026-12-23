@@ -68,6 +68,22 @@ pub trait Platform {
 	/// 画面の設定を丸ごと置き換える。対応しない項目は無視する。
 	fn set_screen(&mut self, _options: crate::ScreenOptions) {}
 
+	/// アプリがウィンドウの題名、大きさ、全画面を変えられるかを返す。
+	fn supports_window(&self) -> bool {
+		false
+	}
+
+	/// ウィンドウの設定を丸ごと置き換える。
+	fn set_window(&mut self, _options: crate::WindowOptions) {}
+
+	/// アプリがメニューバーにメニューを加えられるかを返す。
+	fn supports_menu(&self) -> bool {
+		false
+	}
+
+	/// アプリが加えるメニューを丸ごと置き換える。選ばれたら Engine の `select_menu` を呼ぶ。
+	fn set_menu(&mut self, _menus: Vec<crate::Menu>) {}
+
 	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
 	fn service_support(&self) -> crate::ServiceSupport {
 		crate::ServiceSupport::default()

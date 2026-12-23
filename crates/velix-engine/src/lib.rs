@@ -19,6 +19,7 @@ mod layout;
 mod lines;
 mod location;
 mod log;
+mod menu;
 mod motion;
 mod notifications;
 mod paint;
@@ -33,6 +34,7 @@ mod storage;
 mod text;
 mod text_input;
 mod tree;
+mod window;
 
 pub use edit::{EditCommand, Motion, TextInputState};
 pub use engine::Engine;

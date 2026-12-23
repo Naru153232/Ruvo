@@ -4,6 +4,7 @@
 //! - 次の描画と、指定時刻の呼び出しの予約
 //! - IME とカーソルへの変更の通知
 //! - 画像の読み込み結果の返答
+//! - ウィンドウとメニューの設定の反映
 
 use std::ptr::NonNull;
 
@@ -78,6 +79,14 @@ impl HostView {
 		#[cfg(feature = "location")]
 		if let Some(token) = requests.location {
 			self.start_location(token);
+		}
+
+		if let Some(options) = requests.window {
+			self.set_window(options);
+		}
+
+		if let Some(menus) = requests.menu {
+			self.set_menu(&menus);
 		}
 
 		if let Some(time) = requests.wake {
