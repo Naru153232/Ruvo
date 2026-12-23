@@ -8,6 +8,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use velix_platform::{Paragraph, Span, TextAlign};
 
 use crate::css::style::Style;
+use crate::history::History;
 
 /// 1行の入力欄。
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -17,6 +18,7 @@ pub struct Editor {
 	anchor: usize,
 	caret: usize,
 	composing: Option<Range<usize>>,
+	history: History,
 	/// はみ出した文字を左へずらした長さ。
 	pub scroll: f32,
 }
@@ -46,6 +48,8 @@ pub enum EditCommand {
 	Copy,
 	Cut,
 	Paste,
+	Undo,
+	Redo,
 }
 
 /// キャレットの行き先。
@@ -99,11 +103,33 @@ impl Editor {
 			return;
 		}
 		let at_end = self.caret == self.text.len();
-		text.clone_into(&mut self.text);
+		let old = std::mem::replace(&mut self.text, text.to_owned());
 		self.composing = None;
 		let caret = if at_end { text.len() } else { self.caret };
 		self.caret = self.boundary(caret);
 		self.anchor = self.caret;
+		self.history
+			.replaced_by_app(&old, text, (self.anchor, self.caret));
+	}
+
+	/// 直前の編集をアプリに知らせ終えたことを伝える。この後のアプリの変更は、編集とは別に扱う。
+	pub fn reported(&mut self) {
+		self.history.reported();
+	}
+
+	/// 履歴を忘れる。隠す文字を残さないために使う。
+	pub fn forget_history(&mut self) {
+		self.history.forget();
+	}
+
+	/// 元に戻せるかを返す。
+	pub fn can_undo(&self) -> bool {
+		self.history.can_undo()
+	}
+
+	/// やり直せるかを返す。
+	pub fn can_redo(&self) -> bool {
+		self.history.can_redo()
 	}
 
 	/// 文字の途中を指さないように、位置を前へずらす。
@@ -117,19 +143,41 @@ impl Editor {
 
 	/// 範囲を選ぶ。`caret` が動く側。
 	pub fn select(&mut self, anchor: usize, caret: usize) {
-		self.anchor = self.boundary(anchor);
-		self.caret = self.boundary(caret);
+		let new = (self.boundary(anchor), self.boundary(caret));
+		if new != (self.anchor, self.caret) {
+			(self.anchor, self.caret) = new;
+			// 変換中は、変換が終わるまでを1つの単位にする。
+			if self.composing.is_none() {
+				self.history.close();
+			}
+		}
 	}
 
 	/// 範囲を `text` に置き換え、その末尾にキャレットを置く。範囲がなければ、変換中か選択中の
 	/// 文字を置き換える。
 	pub fn replace(&mut self, range: Option<Range<usize>>, text: &str) {
+		self.replace_with(range, text, false);
+	}
+
+	/// 選択範囲を、ほかの入力とまとめずに置き換える。
+	pub fn paste(&mut self, text: &str) {
+		self.finish_composing();
+		self.history.close();
+		self.replace(None, text);
+		self.history.close();
+	}
+
+	/// 範囲を置き換え、履歴に残す。`composing` は、続きのある変換の文字か。
+	fn replace_with(&mut self, range: Option<Range<usize>>, text: &str, composing: bool) {
 		let range = range
 			.or(self.composing.take())
 			.unwrap_or_else(|| self.selection());
 		let range = self.boundary(range.start)..self.boundary(range.end.max(range.start));
 		// 1行の欄なので改行は入れない。
 		let text = text.replace(['\n', '\r'], " ");
+		let before = (self.anchor, self.caret);
+		self.history
+			.record(&self.text, range.clone(), &text, before, composing);
 		self.text.replace_range(range.clone(), &text);
 		self.composing = None;
 		self.caret = range.start + text.len();
@@ -143,7 +191,7 @@ impl Editor {
 			.clone()
 			.unwrap_or_else(|| self.selection())
 			.start;
-		self.replace(None, text);
+		self.replace_with(None, text, !text.is_empty());
 		if !text.is_empty() {
 			self.composing = Some(start..start + text.len());
 			self.select(start + selection.start, start + selection.end);
@@ -152,7 +200,9 @@ impl Editor {
 
 	/// 変換中の文字を、そのまま確定する。
 	pub fn finish_composing(&mut self) {
-		self.composing = None;
+		if self.composing.take().is_some() {
+			self.history.close();
+		}
 	}
 
 	/// 移動か削除を行う。文字が変わったかを返す。クリップボードを使う命令は何もしない。
@@ -164,26 +214,36 @@ impl Editor {
 			EditCommand::DeleteToStart => Motion::Start,
 			EditCommand::Move { to, extend } => {
 				let selection = self.selection();
-				self.caret = match to {
+				let caret = match to {
 					Motion::Left if !extend && !selection.is_empty() => selection.start,
 					Motion::Right if !extend && !selection.is_empty() => selection.end,
 					_ => self.target(to),
 				};
-				if !extend {
-					self.anchor = self.caret;
-				}
+				self.select(if extend { self.anchor } else { caret }, caret);
 				return false;
 			}
 			EditCommand::SelectAll => {
 				self.select(0, self.text.len());
 				return false;
 			}
+			EditCommand::Undo | EditCommand::Redo => {
+				self.finish_composing();
+				let selection = match command {
+					EditCommand::Undo => self.history.undo(&mut self.text),
+					_ => self.history.redo(&mut self.text),
+				};
+				if let Some(selection) = selection {
+					(self.anchor, self.caret) = selection;
+				}
+				return selection.is_some();
+			}
 			_ => return false,
 		};
-		if self.selection().is_empty() {
-			self.anchor = self.target(target);
+		let mut range = self.selection();
+		if range.is_empty() {
+			let end = self.target(target);
+			range = end.min(self.caret)..end.max(self.caret);
 		}
-		let range = self.selection();
 		if range.is_empty() {
 			return false;
 		}

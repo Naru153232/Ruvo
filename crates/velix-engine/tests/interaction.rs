@@ -356,3 +356,40 @@ fn only_real_changes_reach_the_ime() {
 	app.update(vec![common::module("src/App.tsx", code)], "");
 	assert_eq!(app.record.borrow().text_input_changes, 1);
 }
+
+/// 元に戻した文字がアプリに届き、書き戻しで履歴を失わないことを確認する。
+#[test]
+fn undo_reaches_the_app() {
+	let mut app = input("");
+	assert!(!app.engine.can_undo());
+	app.engine.set_composing("に", 1..1);
+	app.engine.replace_text(None, "日");
+	app.engine.replace_text(None, "a");
+	assert!(app.engine.edit(EditCommand::Undo));
+	assert_eq!(app.texts(), ["日", "<日>"]);
+	assert!(app.engine.can_undo() && app.engine.can_redo());
+	app.engine.edit(EditCommand::Undo);
+	assert_eq!(app.engine.text_input_state(), state("", 0..0));
+	app.engine.edit(EditCommand::Redo);
+	app.engine.edit(EditCommand::Redo);
+	assert_eq!(app.texts(), ["日a", "<日a>"]);
+	// 切り取りと貼り付けは、打った文字とは別に戻る。
+	app.engine.edit(EditCommand::SelectAll);
+	app.engine.edit(EditCommand::Cut);
+	app.engine.edit(EditCommand::Paste);
+	app.engine.edit(EditCommand::Undo);
+	assert_eq!(app.engine.text_input_state(), state("", 0..0));
+	app.engine.edit(EditCommand::Undo);
+	assert_eq!(app.engine.text_input_state(), state("日a", 0..2));
+}
+
+/// 隠す入力欄では、消した文字を履歴に残さないことを確認する。
+#[test]
+fn passwords_have_no_history() {
+	let mut app = input("['prop',2,'type','password'],");
+	app.engine.replace_text(None, "secret");
+	app.engine.edit(EditCommand::Backspace);
+	assert!(!app.engine.can_undo());
+	app.engine.edit(EditCommand::Undo);
+	assert_eq!(app.engine.text_input_state(), state("secre", 5..5));
+}

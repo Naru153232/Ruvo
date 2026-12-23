@@ -140,6 +140,28 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.tree.get_mut(id)?.element_mut()?.editor.as_deref_mut()
 	}
 
+	/// 文字を隠す入力欄かを返す。隠した文字は、履歴とクリップボードに残さない。
+	fn is_secret(&self, id: NodeId) -> bool {
+		let element = self.tree.get(id).and_then(|node| node.element());
+		element.is_some_and(|element| element.text("type") == Some("password"))
+	}
+
+	/// 元に戻せるかを返す。メニューの表示に使う。
+	pub fn can_undo(&self) -> bool {
+		self.focused_editor().is_some_and(Editor::can_undo)
+	}
+
+	/// やり直せるかを返す。メニューの表示に使う。
+	pub fn can_redo(&self) -> bool {
+		self.focused_editor().is_some_and(Editor::can_redo)
+	}
+
+	/// 編集中の入力欄の、読み取り用の状態を返す。隠す入力欄は履歴を持たない。
+	fn focused_editor(&self) -> Option<&Editor> {
+		let id = self.focused_input()?;
+		self.tree.get(id)?.element()?.editor.as_deref()
+	}
+
 	/// フォーカスした入力欄を編集し、変わったことをアプリに伝える。
 	fn edit_focused(&mut self, edit: impl FnOnce(&mut Editor)) -> bool {
 		self.refresh_input_focus();
@@ -147,9 +169,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.settle();
 			return false;
 		};
+		let secret = self.is_secret(id);
 		let editor = self.editor(id).expect("確認済み");
+		if secret {
+			editor.forget_history();
+		}
 		let before = editor.text().to_owned();
 		edit(editor);
+		if secret {
+			editor.forget_history();
+		}
 		let text = editor.text().to_owned();
 		self.input.caret.restart(self.platform.now());
 		self.dirty = true;
@@ -159,6 +188,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let props = &mut element.expect("確認済み").props;
 			props.insert("value".to_owned(), Value::String(text.clone()));
 			self.emit(id, "input", json!({ "value": text }));
+			if let Some(editor) = self.editor(id) {
+				editor.reported();
+			}
 		}
 		self.settle();
 		true
@@ -166,9 +198,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 編集中の文字と選択範囲を返す。入力欄にフォーカスがなければ `None`。
 	pub fn text_input_state(&self) -> Option<TextInputState> {
-		let id = self.focused_input()?;
-		let element = self.tree.get(id)?.element()?;
-		Some(element.editor.as_ref()?.state())
+		self.focused_editor().map(Editor::state)
 	}
 
 	/// 文字を置き換え、末尾にキャレットを置く。範囲がなければ、変換中か選択中の文字を置き換える。
@@ -209,7 +239,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let element = element.expect("確認済み");
 		let editor = element.editor.as_ref().expect("確認済み");
 		let selected = editor.text()[editor.selection()].to_owned();
-		let secret = element.text("type") == Some("password");
+		let secret = self.is_secret(id);
 		match command {
 			EditCommand::Copy | EditCommand::Cut => {
 				if selected.is_empty() || secret {
@@ -219,10 +249,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				if command == EditCommand::Copy {
 					return true;
 				}
-				self.edit_focused(|editor| editor.replace(None, ""))
+				self.edit_focused(|editor| editor.paste(""))
 			}
 			EditCommand::Paste => match self.platform.read_clipboard() {
-				Some(text) => self.edit_focused(|editor| editor.replace(None, &text)),
+				Some(text) => self.edit_focused(|editor| editor.paste(&text)),
 				None => true,
 			},
 			_ => self.edit_focused(|editor| {
