@@ -1,11 +1,12 @@
-//! Pins the JSON on the wire. The CLI and the engine may be built at different
-//! times (the engine is cached), so a change here is a protocol change.
+//! 通信のJSONの形を固定する。CLIとEngineは別々にビルドされる(Engineはキャッシュされる)ため、
+//! ここが変わる変更はプロトコルの変更にあたる。
 
 use serde_json::json;
 use velix_protocol::{
 	EngineError, EngineMessage, Module, PROTOCOL_VERSION, ServerMessage, Style, Update,
 };
 
+/// 接続開始の形を確認する。
 #[test]
 fn hello_carries_protocol_token_and_platform() {
 	let message = EngineMessage::hello("secret", "macos");
@@ -19,6 +20,7 @@ fn hello_carries_protocol_token_and_platform() {
 	);
 }
 
+/// 更新の形と、ソースマップの省略を確認する。
 #[test]
 fn update_is_flat_and_omits_a_missing_map() {
 	let message = ServerMessage::Update(Update {
@@ -48,6 +50,7 @@ fn update_is_flat_and_omits_a_missing_map() {
 	);
 }
 
+/// 省略した一覧が空になることを確認する。
 #[test]
 fn update_lists_default_to_empty() {
 	let message = ServerMessage::from_json(r#"{"type":"update","rev":1,"entry":"a.js"}"#).unwrap();
@@ -55,6 +58,7 @@ fn update_lists_default_to_empty() {
 	assert!(update.modules.is_empty() && update.styles.is_empty() && update.removed.is_empty());
 }
 
+/// 知らない項目を無視することを確認する。
 #[test]
 fn unknown_fields_are_ignored() {
 	let json = r#"{"type":"applied","rev":1,"ms":2.0,"later":true}"#;
@@ -64,6 +68,7 @@ fn unknown_fields_are_ignored() {
 	);
 }
 
+/// Engineの返事の形を確認する。
 #[test]
 fn engine_messages_have_the_documented_shape() {
 	let applied = EngineMessage::Applied { rev: 2, ms: 1.5 };

@@ -1,0 +1,184 @@
+//! EngineがOSに頼む処理と、画面の状態を定義する。
+
+use velix_protocol::EngineMessage;
+
+use crate::{Insets, LogLevel, Rect, Scene};
+
+/// 単調に増える時計の値。単位はミリ秒で、原点はホストが決める。
+pub type Time = f64;
+
+/// Engineが読み込んだ画像の番号。画素はホストが持つ。
+pub type ImageId = u64;
+
+/// Engineがホストに頼む処理。Engineの処理中に呼ばれるので、ここからEngineを呼び返さない。
+pub trait Platform {
+	/// `velix dev <名前>` で使う名前を返す。例: `macos`、`ios`。
+	fn name(&self) -> &str;
+
+	/// 現在の時刻を返す。
+	fn now(&self) -> Time;
+
+	/// 次の画面更新で1回だけ描くよう頼む。重複した依頼はまとめてよい。
+	fn request_frame(&mut self);
+
+	/// `time` に [`Event::Wake`](crate::Event::Wake) を1回送るよう頼む。前の依頼は置き換える。
+	/// `None` は取り消し。
+	fn wake_at(&mut self, time: Option<Time>);
+
+	/// 開発サーバーへ送る。接続がなければ捨てる。
+	fn send(&mut self, message: EngineMessage);
+
+	/// 開発者向けの記録を出す。
+	fn log(&mut self, level: LogLevel, message: &str);
+
+	/// マウスカーソルの形を変える。
+	fn set_cursor(&mut self, _cursor: Cursor) {}
+
+	/// 文字入力の開始、位置の変化、終了(`None`)を伝える。
+	/// モバイルはキーボードを出し入れし、デスクトップはIMEの候補の位置を合わせる。
+	fn set_text_input(&mut self, _input: Option<TextInput>) {}
+
+	/// ホスト以外が編集中の文字や選択範囲を変えたことを伝える。
+	fn text_input_changed(&mut self) {}
+
+	/// クリップボードの文字列を読む。
+	fn read_clipboard(&mut self) -> Option<String> {
+		None
+	}
+
+	/// クリップボードへ文字列を書く。
+	fn write_clipboard(&mut self, _text: &str) {}
+
+	/// 画像を読み込む。結果は、後から [`Event::ImageLoaded`](crate::Event::ImageLoaded) で返す。
+	/// デコードした画素は、[`Self::release_image`] が呼ばれるまでホストが保持する。
+	fn load_image(&mut self, _id: ImageId, _source: &str) {}
+
+	/// 使わなくなった画像を解放する。
+	fn release_image(&mut self, _id: ImageId) {}
+}
+
+/// [`Scene`] を1つの描画面に描く。
+pub trait Renderer {
+	/// 描画面の大きさを物理ピクセルで設定する。
+	fn resize(&mut self, width: u32, height: u32);
+
+	/// 描いて表示する。失敗したら、ホストは描画面を作り直して同じ `scene` を描く。
+	fn render(&mut self, scene: &Scene) -> Result<(), RenderError>;
+
+	/// 作り直せるキャッシュを捨てる。メモリ警告のときに呼ぶ。
+	fn trim(&mut self) {}
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenderError(pub String);
+
+impl std::fmt::Display for RenderError {
+	/// 理由をそのまま表示する。
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.write_str(&self.0)
+	}
+}
+
+impl std::error::Error for RenderError {}
+
+/// 画面に関する値。どれも実行中に変わりうるので、変わるたびに全体を渡す。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Viewport {
+	pub width: f32,
+	pub height: f32,
+	/// 論理ピクセル1つあたりの物理ピクセル数。
+	pub scale: f32,
+	/// ノッチ、角、システムバーに隠れる幅。
+	pub safe_area: Insets,
+	/// 画面下のソフトウェアキーボードに隠れる高さ。
+	pub keyboard_height: f32,
+	pub color_scheme: ColorScheme,
+	/// OSの「視差効果を減らす」設定。
+	pub reduced_motion: bool,
+}
+
+impl Viewport {
+	/// 隠れる部分のない画面を作る。
+	pub fn new(width: f32, height: f32, scale: f32) -> Self {
+		Self {
+			width,
+			height,
+			scale,
+			safe_area: Insets::default(),
+			keyboard_height: 0.0,
+			color_scheme: ColorScheme::Light,
+			reduced_motion: false,
+		}
+	}
+
+	/// 横長かを返す。
+	pub fn is_landscape(&self) -> bool {
+		self.width > self.height
+	}
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ColorScheme {
+	#[default]
+	Light,
+	Dark,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Cursor {
+	#[default]
+	Default,
+	Pointer,
+	Text,
+	Grab,
+	Grabbing,
+	NotAllowed,
+	Move,
+	Crosshair,
+	Wait,
+	ColResize,
+	RowResize,
+	None,
+}
+
+/// 編集中の入力欄。文字と選択範囲はEngineの `text_input_state` で読む。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextInput {
+	/// キャレットの位置。ウィンドウの左上が原点。
+	pub caret: Rect,
+	pub kind: TextInputKind,
+	/// 入力した文字を隠す欄か。
+	pub secure: bool,
+}
+
+/// 適したソフトウェアキーボードの種類。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TextInputKind {
+	#[default]
+	Text,
+	Number,
+	Email,
+	Url,
+	Phone,
+	Search,
+}
+
+/// 支援技術に見せる要素。ホストが一覧をOSの形式に直す。
+#[derive(Debug, Clone, PartialEq)]
+pub struct SemanticsNode {
+	pub id: crate::NodeId,
+	pub role: Role,
+	pub label: String,
+	pub value: Option<String>,
+	pub bounds: Rect,
+	pub focused: bool,
+	pub disabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+	Button,
+	TextInput,
+	Text,
+	Image,
+}
