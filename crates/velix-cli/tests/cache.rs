@@ -187,7 +187,8 @@ fn active_session_prevents_pruning() {
 
 	assert!(!result.status.success() && old.exists());
 	assert!(String::from_utf8_lossy(&result.stderr).contains("使用中"));
-	drop(lease);
+	// 並列の試験が fork した子にもハンドルが一瞬残るため、閉じるのではなくロックを外す。
+	lease.unlock().unwrap();
 	report(h, &["--prune", "--limit-mib", "0", "--apply"]);
 	assert!(!old.exists());
 }
