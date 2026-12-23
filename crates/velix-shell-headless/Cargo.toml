@@ -1,0 +1,17 @@
+[package]
+name = "velix-shell-headless"
+description = "ウィンドウを使わずにアプリを動かし、画面を画像にする"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+velix-dev-client.workspace = true
+velix-engine.workspace = true
+velix-js-quickjs.workspace = true
+velix-platform.workspace = true
+velix-protocol.workspace = true
+velix-render-cpu.workspace = true
+velix-text-parley.workspace = true
+png = "0.18"

@@ -1,0 +1,16 @@
+[package]
+name = "velix-render-cpu"
+description = "描画命令をCPUで画素にする"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+velix-platform.workspace = true
+vello_cpu = "0.5"
+# vello_cpuが公開していない、合成太字と可変フォントの型に使う。
+glifo = "0.6"
+
+[dev-dependencies]
+velix-text-parley.workspace = true
