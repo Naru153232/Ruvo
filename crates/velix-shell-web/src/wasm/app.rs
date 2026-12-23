@@ -192,6 +192,21 @@ impl App {
 		self.engine.platform_mut().is_text_input_stale |= has_changed;
 	}
 
+	/// 画面で選んだ文字があるかを返す。
+	pub fn has_selected_text(&self) -> bool {
+		self.engine.selected_text().is_some()
+	}
+
+	/// 画面で選んだ文字をコピーし、できたかを返す。
+	pub fn copy_selected_text(&mut self) -> bool {
+		self.engine.edit(EditCommand::Copy)
+	}
+
+	/// 画面の文字をすべて選び、選べたかを返す。
+	pub fn select_all_text(&mut self) -> bool {
+		self.engine.edit(EditCommand::SelectAll)
+	}
+
 	/// 複数行の入力欄のキャレットを動かす。
 	pub fn move_caret(&mut self, to: Motion, extend: bool) {
 		let has_moved = self.engine.edit(EditCommand::Move { to, extend });

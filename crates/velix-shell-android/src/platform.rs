@@ -110,17 +110,19 @@ impl Platform for AndroidPlatform {
 		self.requests.borrow_mut().wake = Some(time);
 	}
 
-	/// 開発サーバーへ送る。
+	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
+	#[cfg(feature = "development")]
 	fn send(&mut self, message: EngineMessage) {
-		if let Some(result) = message.update_result() {
-			self.requests.borrow_mut().update = Some(result);
-		}
+		message.update_diagnostic(&mut self.requests.borrow_mut().update);
 
-		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}
 	}
+
+	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
+	#[cfg(not(feature = "development"))]
+	fn send(&mut self, _: EngineMessage) {}
 
 	/// logcat に出す。
 	fn log(&mut self, level: LogLevel, message: &str) {
@@ -145,6 +147,20 @@ impl Platform for AndroidPlatform {
 	/// Android 側に利用可能な操作を問い合わせる。
 	fn device_support(&self) -> velix_platform::DeviceSupport {
 		self.services.device_support()
+	}
+
+	/// Activity があるので、どの項目も変えられる。
+	fn screen_support(&self) -> velix_platform::ScreenSupport {
+		velix_platform::ScreenSupport {
+			status_bar: true,
+			orientation: true,
+			keep_awake: true,
+		}
+	}
+
+	/// 画面の設定を Java に渡す。
+	fn set_screen(&mut self, options: velix_platform::ScreenOptions) {
+		self.services.set_screen(options);
 	}
 
 	/// クリップボードに書き、OS の拒否を SDK へ伝える。

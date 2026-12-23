@@ -1567,6 +1567,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-image-io"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32b0446e98cf4a784cc7a0177715ff317eeaa8463841c616cfc78aa4f953c4ea"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+]
+
+[[package]]
 name = "objc2-io-surface"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2903,6 +2915,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
+name = "unicode-bidi"
+version = "0.3.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5"
+
+[[package]]
 name = "unicode-id-start"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2991,6 +3009,21 @@ dependencies = [
  "serde_json",
  "tempfile",
  "velix-protocol",
+]
+
+[[package]]
+name = "velix-desktop"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "velix-dev-client",
+ "velix-engine",
+ "velix-js-quickjs",
+ "velix-platform",
+ "velix-protocol",
+ "velix-render-cpu",
+ "velix-storage",
+ "velix-text-parley",
 ]
 
 [[package]]
@@ -3153,6 +3186,7 @@ dependencies = [
  "velix-dev-client",
  "velix-engine",
  "velix-js-jsc",
+ "velix-location-apple",
  "velix-notifications-apple",
  "velix-platform",
  "velix-protocol",
@@ -3173,6 +3207,7 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation",
+ "objc2-image-io",
  "objc2-quartz-core",
  "velix-dev-client",
  "velix-engine",
@@ -3193,6 +3228,7 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "ttf-parser",
+ "unicode-bidi",
  "unicode-linebreak",
  "unicode-segmentation",
  "velix-engine",

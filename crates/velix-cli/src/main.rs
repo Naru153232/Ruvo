@@ -1,6 +1,7 @@
 //! `velix` コマンドの入口と引数の定義。
 
 mod args;
+mod branding;
 mod cache;
 mod config;
 mod dev;
@@ -14,6 +15,7 @@ mod output;
 mod package;
 mod platform;
 mod project;
+mod report;
 mod server;
 mod styles;
 mod typecheck;
@@ -30,7 +32,23 @@ use platform::{LaunchOptions, Platform};
 
 /// 失敗は1行で表示して終了コード 1 にする。
 fn main() {
-	if let Err(error) = run(Cli::parse()) {
+	let cli = Cli::parse();
+	let json = cli.command.json_name();
+
+	if let Err(error) = run(cli) {
+		if let Some(types) = error.downcast_ref::<report::TypeErrors>() {
+			// 読み取れない形の出力でも失われないように、JSON の場合も原文を残す。
+			if json.is_some() {
+				eprint!("{}", types.output);
+			} else {
+				print!("{}", types.output);
+			}
+		}
+
+		if let Some(command) = json {
+			report::failure(command, &error);
+		}
+
 		eprintln!("エラー: {error:#}");
 		std::process::exit(1);
 	}
@@ -63,7 +81,15 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Cache(options) => return options.run(&cache::velix_home()?),
 		Command::Format { root, check } => return project::format(&root, &source, check),
 		Command::Upgrade { root } => return project::upgrade(&root),
-		Command::Lint(project) => return project::lint(&project.root, &source, &project.entry),
+		Command::Lint { project, json } => {
+			project::lint(&project.root, &source, &project.entry)?;
+
+			if json {
+				report::success("lint", serde_json::json!({}));
+			}
+
+			return Ok(());
+		}
 		Command::Init { root } => return project::init(&root, &source),
 		Command::Test(test) => {
 			let (source, home, toolchain, _lease) = build_env()?;
@@ -85,7 +111,15 @@ fn run(cli: Cli) -> Result<()> {
 			iterations,
 			json,
 		} => return project.benchmark(&source, iterations, json),
-		Command::Check { root, entry } => return project::check(&root, &source, &entry),
+		Command::Check { root, entry, json } => {
+			project::check(&root, &source, &entry)?;
+
+			if json {
+				report::success("check", serde_json::json!({}));
+			}
+
+			return Ok(());
+		}
 		Command::Devices { platform, json } => return devices::list(platform, json),
 		Command::Doctor { platform, json } => return doctor::run(&source, platform, json),
 		Command::Build {
@@ -95,6 +129,7 @@ fn run(cli: Cli) -> Result<()> {
 			out_dir,
 			optimize,
 			format,
+			json,
 		} => {
 			let mut config = config::Config::load(&root)?;
 
@@ -114,7 +149,24 @@ fn run(cli: Cli) -> Result<()> {
 				config,
 			};
 
-			request.build(&source, &home, &toolchain)?;
+			let (bytes, path) = request.build(&source, &home, &toolchain)?;
+
+			if json {
+				report::success(
+					"build",
+					serde_json::json!({
+						"platform": platform.name(),
+						"path": path.to_string_lossy(),
+						"bytes": bytes,
+					}),
+				);
+			} else {
+				println!(
+					"{} を作成しました（{bytes} バイト） {}",
+					platform.name(),
+					path.display()
+				);
+			}
 		}
 		Command::Version => println!("velix {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {

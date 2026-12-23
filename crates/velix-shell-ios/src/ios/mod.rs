@@ -14,6 +14,7 @@ mod camera;
 mod controller;
 mod host;
 mod indirect;
+mod input_traits;
 mod keyboard;
 mod picture;
 mod platform;
@@ -23,6 +24,7 @@ mod text_query;
 mod text_types;
 mod text_view;
 mod touch;
+mod undo;
 mod viewport;
 
 use objc2::{ClassType, MainThreadMarker};

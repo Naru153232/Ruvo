@@ -18,6 +18,20 @@ fn available(program: &str, args: &[&str]) -> bool {
 		.is_ok_and(|out| out.status.success())
 }
 
+/// ホストのビルドと同じ版を調べるため、ソースがあればその場所で版を表示させる。
+fn available_at(source: &Path, program: &str) -> bool {
+	let mut command = Command::new(program);
+
+	if source.is_dir() {
+		command.current_dir(source);
+	}
+
+	command
+		.arg("-V")
+		.output()
+		.is_ok_and(|out| out.status.success())
+}
+
 /// ユーザー指定の SDK を優先し、未指定時は OS 標準のパスを利用する。
 pub fn android_home() -> Option<PathBuf> {
 	env::var_os("ANDROID_HOME")
@@ -97,14 +111,14 @@ fn common_checks(root: &Path, source: &Path) -> Vec<Check> {
 		Check::new(
 			"common",
 			"Rust",
-			available("rustc", &["-V"]),
+			available_at(source, "rustc"),
 			"開発ホストのコンパイルに使います",
 			"Rust の stable ツールチェーンを導入してください",
 		),
 		Check::new(
 			"common",
 			"Cargo",
-			available("cargo", &["-V"]),
+			available_at(source, "cargo"),
 			"開発ホストのビルドに使います",
 			"Cargo の PATH を確認してください",
 		),
@@ -150,7 +164,7 @@ fn apple_checks(target: Platform, source: &Path) -> Vec<Check> {
 		"Rust / iOS",
 		rust_target(source, rust),
 		"シミュレーターの CPU 向けにコンパイルします",
-		"rustup target add でホスト CPU 用の iOS シミュレーターターゲットを追加してください",
+		"Velix のソースの場所で rustup target add でホスト CPU 用の iOS シミュレーターターゲットを追加してください",
 	));
 	checks.push(Check::new(
 		name,
@@ -186,7 +200,7 @@ fn android_checks(source: &Path) -> Vec<Check> {
 			"Rust / Android",
 			rust_target(source, abi.rust_target()),
 			"仮想端末の CPU 向けにコンパイルします",
-			"rustup target add で仮想端末の CPU 用の Android ターゲットを追加してください",
+			"Velix のソースの場所で rustup target add で仮想端末の CPU 用の Android ターゲットを追加してください",
 		),
 		check(
 			"Android Emulator",
@@ -284,7 +298,7 @@ fn web_checks(source: &Path) -> Vec<Check> {
 			"WebAssembly",
 			rust_target(source, "wasm32-unknown-unknown"),
 			"Web 向けのホストは WebAssembly にコンパイルします",
-			"rustup target add wasm32-unknown-unknown を実行してください",
+			"Velix のソースの場所で rustup target add wasm32-unknown-unknown を実行してください",
 		),
 		Check {
 			required: false,
@@ -309,7 +323,14 @@ fn target_checks(target: Platform, source: &Path) -> Vec<Check> {
 		Platform::Ios | Platform::Macos => apple_checks(target, source),
 		Platform::Android => android_checks(source),
 		Platform::Web => web_checks(source),
-		Platform::Linux | Platform::Windows => vec![Check::new(
+		Platform::Linux => vec![Check::new(
+			target.name(),
+			"Linux ホスト",
+			false,
+			"dev と build に使うネイティブホストがまだありません",
+			"Linux では velix dev web か velix dev headless を使ってください",
+		)],
+		Platform::Windows => vec![Check::new(
 			target.name(),
 			"OS",
 			target.name() == env::consts::OS,

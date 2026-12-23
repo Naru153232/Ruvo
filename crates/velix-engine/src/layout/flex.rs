@@ -59,12 +59,12 @@ struct Line {
 }
 
 /// 余白の合計を返す。`auto` は0とみなす。
-fn sum(margin: [Option<f32>; 2]) -> f32 {
+pub(super) fn sum(margin: [Option<f32>; 2]) -> f32 {
 	margin.into_iter().flatten().sum()
 }
 
 /// 最小と最大の範囲に収める。両方が矛盾するときは、CSSの仕様どおり最小を優先する。
-fn limit(size: f32, (min, max): (Option<f32>, Option<f32>)) -> f32 {
+pub(super) fn limit(size: f32, (min, max): (Option<f32>, Option<f32>)) -> f32 {
 	size.min(max.unwrap_or(f32::INFINITY))
 		.max(min.unwrap_or(0.0))
 }
@@ -351,9 +351,29 @@ impl Layouter<'_> {
 		flow: &Flow,
 		place: bool,
 	) -> Output {
-		match child.item {
+		self.item_height(
+			id,
+			child.item,
+			&child.style,
+			(width, height),
+			flow.inner,
+			place,
+		)
+	}
+
+	/// 大きさを決めた子の高さと基線を返す。`inner` は、割合の基準になる幅と高さ。
+	pub(super) fn item_height(
+		&mut self,
+		id: NodeId,
+		item: Item,
+		style: &LayoutStyle,
+		(width, height): (f32, Option<f32>),
+		inner: [Option<f32>; 2],
+		place: bool,
+	) -> Output {
+		match item {
 			Item::Node(node) => {
-				let constraint = self.constraint(&child.style, width, height, flow.inner);
+				let constraint = self.constraint(style, width, height, inner);
 				match place {
 					true => self.place(node, constraint),
 					false => self.measure(node, constraint),
@@ -478,25 +498,40 @@ impl Layouter<'_> {
 	}
 
 	/// 決まった大きさで子の中身を配置し、はみ出す右下を返す。
-	fn finish_child(&mut self, id: NodeId, child: &Child, mut rect: Rect, flow: &Flow) -> Size {
+	fn finish_child(&mut self, id: NodeId, child: &Child, rect: Rect, flow: &Flow) -> Size {
 		let height = match flow.row {
 			true if child.stretches() => Some(rect.height),
 			true => child.fixed_cross,
 			false => self.definite_height(child),
 		};
-		let output = self.child_height(id, child, rect.width, height, flow, true);
-		let mut reach = Size {
-			width: rect.right() + child.style.margin[1].map_or(0.0, |m| m.resolve(flow.width())),
-			height: rect.bottom() + child.style.margin[2].map_or(0.0, |m| m.resolve(flow.width())),
+		self.finish_item(id, child.item, &child.style, (rect, height), flow.inner)
+	}
+
+	/// `rect` の位置に子を置き、はみ出す右下を返す。`height` は、中身に合わせるなら `None`。
+	pub(super) fn finish_item(
+		&mut self,
+		id: NodeId,
+		item: Item,
+		style: &LayoutStyle,
+		(mut rect, height): (Rect, Option<f32>),
+		inner: [Option<f32>; 2],
+	) -> Size {
+		let output = self.item_height(id, item, style, (rect.width, height), inner, true);
+		let margin = |side: usize| {
+			style.margin[side].map_or(0.0, |margin| margin.resolve(inner[0].unwrap_or(0.0)))
 		};
-		match child.item {
+		let mut reach = Size {
+			width: rect.right() + margin(1),
+			height: rect.bottom() + margin(2),
+		};
+		match item {
 			Item::Run(index) => self.node(id).layout.runs[index].rect = rect,
 			Item::Node(node) => {
 				rect.height = output.height;
-				(rect.x, rect.y) = relative_offset(&child.style, rect, flow);
+				(rect.x, rect.y) = relative_offset(style, rect, inner);
 				let layout = &mut self.node(node).layout;
 				layout.rect = rect;
-				if child.style.overflow_x == Overflow::Visible {
+				if style.overflow_x == Overflow::Visible {
 					reach.width = reach.width.max(rect.x + layout.extent.width);
 					reach.height = reach.height.max(rect.y + layout.extent.height);
 				}
@@ -507,12 +542,12 @@ impl Layouter<'_> {
 }
 
 /// `position: relative` でずらした位置を返す。
-fn relative_offset(style: &LayoutStyle, rect: Rect, flow: &Flow) -> (f32, f32) {
+fn relative_offset(style: &LayoutStyle, rect: Rect, inner: [Option<f32>; 2]) -> (f32, f32) {
 	if style.position != crate::css::style::Position::Relative {
 		return (rect.x, rect.y);
 	}
 	let shift = |start: usize, end: usize, axis: usize| {
-		let at = |side: usize| style.inset[side]?.resolve_maybe(flow.inner[axis]);
+		let at = |side: usize| style.inset[side]?.resolve_maybe(inner[axis]);
 		at(start).or_else(|| Some(-at(end)?)).unwrap_or(0.0)
 	};
 	(rect.x + shift(3, 1, 0), rect.y + shift(0, 2, 1))
@@ -646,7 +681,7 @@ fn size_lines(children: &[Child], lines: &mut [Line], flow: &mut Flow) {
 }
 
 /// 余った長さを配り、最初の位置と、間に加える長さを返す。
-fn distribute(justify: Justify, free: f32, count: usize) -> (f32, f32) {
+pub(super) fn distribute(justify: Justify, free: f32, count: usize) -> (f32, f32) {
 	let count = count as f32;
 	// 収まらないときは、間隔を空ける指定を使わない。
 	let spread = free.max(0.0);

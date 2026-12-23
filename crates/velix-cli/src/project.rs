@@ -2,8 +2,8 @@
 
 use std::fs::{self, File};
 use std::io::Write;
-use std::path::Path;
-use std::process::Command;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 
 use anyhow::{Context, Result, bail, ensure};
 use velix_compiler::Compiler;
@@ -185,6 +185,25 @@ pub fn lint(root: &Path, source: &Path, entry: &str) -> Result<()> {
 	.map(drop)
 }
 
+/// 変換結果の保存先。消しても次の変換で作り直す。
+pub fn compiler_cache(root: &Path) -> PathBuf {
+	root.join(".velix/cache/compiler")
+}
+
+/// 設定ファイルの構文が壊れていると、後に並ぶ型エラーは原因ではないので、設定の行だけを返す。
+fn type_errors(output: &str) -> String {
+	let config: Vec<&str> = output
+		.lines()
+		.filter(|line| line.contains("tsconfig.json(") && line.contains(": error TS1"))
+		.collect();
+
+	if config.is_empty() {
+		return output.to_string();
+	}
+
+	config.join("\n") + "\n"
+}
+
 /// CSS、依存グラフと TypeScript を検査し、変換済みモジュールを返す。
 fn validate(
 	root: &Path,
@@ -202,22 +221,50 @@ fn validate(
 		"{} がありません。--root でアプリを指定してください",
 		config.display()
 	);
-	let (update, ui) = {
-		let mut compiler = Compiler::new(&root, entry);
-		let update = compiler.build_all()?;
-
-		(update, compiler.ui_summary().cloned().unwrap_or_default())
-	};
-	let status = typescript(&root, source)
+	// 型検査は別プロセスで進むので、先に起動して変換と重ねる。
+	let checker = typescript(&root, source)
 		.args(flags)
 		.args(["--noEmit", "--pretty", "false", "-p"])
 		.arg(config)
-		.status()
+		.stdout(Stdio::piped())
+		.spawn();
+	let mut compiler = Compiler::new(&root, entry).with_cache(compiler_cache(&root));
+	let update = match compiler.build_all() {
+		Ok(update) => update,
+		Err(error) => {
+			// 変換の失敗を先に知らせるため、型検査は待たずに終了させる。
+			if let Ok(mut checker) = checker {
+				let _ = checker.kill();
+				let _ = checker.wait();
+			}
+
+			return Err(error.into());
+		}
+	};
+
+	// 変換できても、入口が画面を返さなければ空の画面になるため、ここで止める。
+	if let Some(problem) = compiler.entry_problem() {
+		if let Ok(mut checker) = checker {
+			let _ = checker.kill();
+			let _ = checker.wait();
+		}
+
+		return Err(velix_compiler::Diagnostics(vec![problem]).into());
+	}
+
+	let ui = compiler.ui_summary().cloned().unwrap_or_default();
+	let checked = checker
+		.and_then(Child::wait_with_output)
 		.context("TypeScript を起動できません。Node.js と npm install を確認してください")?;
 
-	if !status.success() {
-		bail!("TypeScript の型検査に失敗しました。上記の箇所を修正してください");
+	let output = type_errors(&String::from_utf8_lossy(&checked.stdout));
+
+	if !checked.status.success() {
+		// 表示は呼び出し元で行う。`--json` では位置を分けて返す。
+		return Err(crate::report::TypeErrors::parse(&root, output).into());
 	}
+
+	eprint!("{output}");
 
 	crate::styles::report(&root, &update.styles);
 	eprintln!(

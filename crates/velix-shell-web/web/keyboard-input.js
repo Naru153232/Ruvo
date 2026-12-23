@@ -6,7 +6,7 @@
  * - IME が処理中のキーの除外
  * - ブラウザのショートカットの維持
  * - 複数行の入力欄でのキャレットの移動先の判断
- * - 元に戻すキーと、やり直すキーの判断
+ * - 元に戻す、やり直す、すべて選ぶキーの判断
  */
 
 const SHIFT = 1;
@@ -60,6 +60,17 @@ export function caretMotion(event, isApple) {
 	}
 
 	return MOTIONS.indexOf(tables.get(bits)?.get(event.key) ?? "");
+}
+
+/**
+ * すべてを選ぶキーかを返す。
+ *
+ * @param {KeyboardEvent} event 元のイベント
+ * @param {boolean} isApple macOS か iOS か
+ * @returns {boolean} 選ぶキーなら true
+ */
+export function isSelectAll(event, isApple) {
+	return event.key.toLowerCase() === "a" && modifierBits(event) === (isApple ? META : CTRL);
 }
 
 /**

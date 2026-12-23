@@ -16,7 +16,15 @@ import { call, encodeError } from "./script-host.js";
 import { WasmMemory } from "./wasm-memory.js";
 
 const SHAPE_LENGTH = 8;
-const LOG_METHODS = /** @type {const} */ (["debug", "info", "warn", "error"]);
+/**
+ * Engine の記録を書く関数。番号は src/wasm/platform.rs と一致させること。
+ *
+ * 開発中は共通の JS が console を包み、書いた記録を開発サーバーにも送る。Engine の記録は Engine が
+ * 自分で送るので、2 回届かないように、包まれる前の関数を覚えておく。
+ */
+const LOG_METHODS = [console.debug, console.info, console.warn, console.error].map((method) =>
+	method.bind(console),
+);
 
 /**
  * @typedef {object} HostServices ページ側が用意する機能
@@ -53,6 +61,8 @@ export class WasmHost {
 		this.isFrameRequested = false;
 		this.wakeTimer = 0;
 		this.hasFailed = false;
+		/** @type {DataTransfer | null} コピーの操作中だけ、書き込み先になる。 */
+		this.copyTarget = null;
 	}
 
 	/**
@@ -101,6 +111,25 @@ export class WasmHost {
 			}
 
 			return 0;
+		}
+	}
+
+	/**
+	 * コピーの操作の間だけ、文字の書き込み先をイベントのデータにする。
+	 *
+	 * 許可を求めずに書け、HTTPS でないページでも使える。
+	 *
+	 * @param {DataTransfer} target 書き込み先
+	 * @param {() => boolean} copy コピーの処理
+	 * @returns {boolean} 処理の戻り値
+	 */
+	copyInto(target, copy) {
+		this.copyTarget = target;
+
+		try {
+			return copy();
+		} finally {
+			this.copyTarget = null;
 		}
 	}
 
@@ -171,7 +200,7 @@ export class WasmHost {
 			request_frame: () => this.requestFrame(),
 			wake_after: (delay) => this.wakeAfter(delay),
 			log: (level, text, length) => {
-				console[LOG_METHODS[level] ?? "log"](read(text, length));
+				(LOG_METHODS[level] ?? LOG_METHODS[1])(read(text, length));
 			},
 			semantics: (text, length) => this.accessibility.update(read(text, length)),
 			diagnostic: (text, length) => {
@@ -181,6 +210,11 @@ export class WasmHost {
 				this.canvas.style.cursor = read(name, length);
 			},
 			write_clipboard: (text, length) => {
+				if (this.copyTarget) {
+					this.copyTarget.setData("text/plain", read(text, length));
+					return;
+				}
+
 				navigator.clipboard?.writeText(read(text, length)).catch((error) => {
 					console.warn(`クリップボードに書けません: ${error}`);
 				});

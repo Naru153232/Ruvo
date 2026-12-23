@@ -11,6 +11,8 @@
 use std::cell::Cell;
 use std::io::{self, ErrorKind};
 use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -57,6 +59,8 @@ pub struct DevLink {
 	commands: Sender<Command>,
 	/// UI スレッドが適用を終え、まだ描画先へ提出していない最新の版。
 	pending_frame: Cell<Option<u64>>,
+	/// `hello` を送り終え、まだ切れていないか。
+	is_connected: Arc<AtomicBool>,
 }
 
 /// 1 回の接続が終わった理由。
@@ -74,14 +78,22 @@ impl DevLink {
 		on_event: impl Fn(LinkEvent) + Send + 'static,
 	) -> io::Result<Self> {
 		let (commands, receiver) = mpsc::channel();
+		let is_connected = Arc::new(AtomicBool::new(false));
+		let connected = is_connected.clone();
 
 		thread::Builder::new()
 			.name("velix-dev-link".into())
-			.spawn(move || run(&config, platform, &receiver, &on_event))?;
+			.spawn(move || run(&config, platform, &receiver, &connected, &on_event))?;
 		Ok(Self {
 			commands,
 			pending_frame: Cell::new(None),
+			is_connected,
 		})
+	}
+
+	/// つながっているかを返す。送ったものを開発サーバーが表示するなら、ホストは重ねて表示しない。
+	pub fn is_connected(&self) -> bool {
+		self.is_connected.load(Ordering::Relaxed)
 	}
 
 	/// メッセージを送る。切断中のものは捨てる（再接続時に全件が届き直すため）。
@@ -117,6 +129,7 @@ fn run(
 	config: &DevConfig,
 	platform: &str,
 	commands: &Receiver<Command>,
+	is_connected: &AtomicBool,
 	on_event: &impl Fn(LinkEvent),
 ) {
 	let mut retry = RETRY_MIN;
@@ -126,8 +139,12 @@ fn run(
 		let ended = match connect(config, platform) {
 			Ok(mut socket) => {
 				(retry, reported) = (RETRY_MIN, false);
+				is_connected.store(true, Ordering::Relaxed);
 				on_event(LinkEvent::Connected);
-				serve(&mut socket, commands, on_event)
+				let ended = serve(&mut socket, commands, on_event);
+
+				is_connected.store(false, Ordering::Relaxed);
+				ended
 			}
 			Err(reason) => Ended::Lost(reason),
 		};

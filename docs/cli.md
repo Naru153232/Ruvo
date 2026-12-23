@@ -43,7 +43,17 @@ velix dev headless
 | `--browser` | chrome、safari、firefox、edge から指定する。対象ブラウザの導入が必要 |
 | `--port` | Web の HTTP ポート。省略すると未使用のポートを選ぶ |
 
-`dev` は最初に接続する端末へ全件を送り、保存後は変更分を共有します。複数の画面は独立した状態を持ちます。Ctrl+C で開発サーバーを止めます。ブラウザと仮想端末本体は自動終了しません。
+`dev` は最初に接続する端末へ全件を送り、保存後は変更分を共有します。複数の画面は独立した状態を持ちます。アプリの `console` と例外は[端末の名前を付けて表示](dev-update-flow.md#ログと例外)します。Ctrl+C で開発サーバーを止めます。ブラウザと仮想端末本体は自動終了しません。
+
+## JSON 出力
+
+`check`、`lint`、`test`、`build` に `--json` を付けると、標準出力に 1 つの JSON を書きます。途中経過、警告、ホストの出力、型エラーの原文は標準エラーに出ます。終了コードは指定しない場合と同じです。CSS の警告は `diagnostics` に含みません。引数の誤りは JSON にせず、終了コード 2 になります。
+
+```json
+{"ok":false,"command":"check","error":"…","diagnostics":[{"file":"src/App.tsx","line":12,"column":5,"code":"VELIX-TS-2322","message":"TS2322 …"}]}
+```
+
+ソースに原因がない失敗では `diagnostics` が空になり、`error` に理由が入ります。成功時は `ok` が true で、`build` は `platform`、`path`、`bytes`、`test` は `presses`、`expects`、`snapshot` を加えます。
 
 ## 開発環境の診断
 

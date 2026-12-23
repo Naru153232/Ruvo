@@ -21,7 +21,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				if let Err(error) = self.add_font(data) {
 					let message = format!("フォントを読み込めません: {id}: {error}");
 
-					self.platform.log(LogLevel::Error, &message);
+					self.log(LogLevel::Error, &message);
 				}
 			} else if self.assets.get(&id) != Some(&data) {
 				let source = format!("{ASSET_PREFIX}{id}");
@@ -108,7 +108,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		let message = format!("画像を読み込めません: {asset}: {problem}");
 
-		self.platform.log(LogLevel::Error, &message);
+		self.log(LogLevel::Error, &message);
 	}
 
 	/// 読み込んだ画像の大きさを記録する。
@@ -142,7 +142,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					format!("画像を読み込めません: {}: {error}", image.source)
 				};
 
-				self.platform.log(LogLevel::Error, &message);
+				self.log(LogLevel::Error, &message);
 			}
 		}
 

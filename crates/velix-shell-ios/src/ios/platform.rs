@@ -29,6 +29,9 @@ pub struct Requests {
 	/// OS への依頼を Engine が返るまで保留する。
 	#[cfg(feature = "notifications")]
 	pub notification: Option<velix_platform::NotificationRequest>,
+	/// 位置を求める依頼。
+	#[cfg(feature = "location")]
+	pub location: Option<u64>,
 	/// 新しい撮影の依頼と、許可待ちの撮影の中止。
 	#[cfg(feature = "camera")]
 	pub capture: Option<u64>,
@@ -143,28 +146,29 @@ impl Platform for IosPlatform {
 		self.requests.borrow_mut().wake = Some(time);
 	}
 
-	/// 開発サーバーへ送る。
+	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
+	#[cfg(feature = "development")]
 	fn send(&mut self, message: EngineMessage) {
-		if let Some(result) = message.update_result() {
-			self.requests.borrow_mut().update = Some(result);
-		}
+		message.update_diagnostic(&mut self.requests.borrow_mut().update);
 
-		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}
 	}
 
-	/// 標準エラー出力に書く。`simctl launch --console-pty` で開発者に届く。
-	fn log(&mut self, level: LogLevel, message: &str) {
-		let level = match level {
-			LogLevel::Debug => "debug",
-			LogLevel::Info => "info",
-			LogLevel::Warn => "warn",
-			LogLevel::Error => "error",
-		};
+	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
+	#[cfg(not(feature = "development"))]
+	fn send(&mut self, _: EngineMessage) {}
 
-		eprintln!("[{level}] {message}");
+	/// 標準エラー出力に書く。`velix dev` につないでいる間は、同じ内容を CLI が端末の名前を
+	/// 付けて表示するので書かない。
+	fn log(&mut self, level: LogLevel, message: &str) {
+		#[cfg(feature = "development")]
+		if self.link.as_ref().is_some_and(|link| link.is_connected()) {
+			return;
+		}
+
+		eprintln!("[{}] {message}", level.name());
 	}
 
 	/// 編集中の欄の変化を記録する。
@@ -243,6 +247,37 @@ impl Platform for IosPlatform {
 		};
 
 		self.requests.borrow_mut().images.push((id, Ok(picture)));
+	}
+
+	/// 目的の説明を持つ同梱版だけが対応する。共用の開発ホストには説明を入れない。
+	#[cfg(feature = "location")]
+	fn supports_location(&self) -> bool {
+		velix_location_apple::available()
+	}
+
+	/// 許可画面も測位も始めずに、今の許可状態だけを返す。
+	#[cfg(feature = "location")]
+	fn location_permission(
+		&self,
+	) -> Result<velix_platform::LocationPermission, velix_platform::DeviceError> {
+		velix_location_apple::permission()
+	}
+
+	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
+	#[cfg(feature = "location")]
+	fn start_location(&mut self, token: u64) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().location = Some(token);
+		Ok(())
+	}
+
+	/// 預かったままの依頼も、許可待ちや測位中の依頼も取り消す。
+	#[cfg(feature = "location")]
+	fn cancel_location(&mut self, token: u64) {
+		self.requests
+			.borrow_mut()
+			.location
+			.take_if(|waiting| *waiting == token);
+		velix_location_apple::cancel(token);
 	}
 
 	/// 実機の機能を知らせる。シミュレーターでは触覚を提供しない。

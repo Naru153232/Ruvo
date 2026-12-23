@@ -18,7 +18,9 @@ use objc2_ui_kit::{
 	UITextSelectionRect, UIViewAutoresizing,
 };
 use velix_engine::{EditCommand, TextInputState};
-use velix_platform::{Event, KeyEvent, Modifiers, Point, Rect, TextInput};
+use velix_platform::{
+	Event, InputHints, KeyEvent, Modifiers, Point, Rect, TextInput, TextInputKind,
+};
 
 use super::host::{Host, IosEngine};
 use super::text_types::SelectionRect;
@@ -67,16 +69,8 @@ impl TextView {
 
 	/// 確定した文字を入れる。
 	pub fn insert(&self, text: &str) {
-		// 画面のキーボードの改行キーは文字としてしか届かない。Engine が欄の種類に応じて
-		// 送信か改行かを選べるよう、キーとして渡す。物理キーなら既に渡してある。
 		if text == "\n" {
-			if !self.ivars().enter_down.get() {
-				self.edit(|engine| {
-					engine.handle(Event::Key(enter(true)));
-					engine.handle(Event::Key(enter(false)));
-				});
-			}
-
+			self.insert_newline();
 			return;
 		}
 
@@ -84,6 +78,41 @@ impl TextView {
 		if text != "\t" {
 			self.edit(|engine| engine.replace_text(None, text));
 		}
+	}
+
+	/// 改行キーを処理する。複数行の欄では改行を入れ、1行の欄ではキーだけを伝える。
+	///
+	/// 画面のキーボードの改行キーは文字としてしか届かないので、アプリが送信などに使えるよう、
+	/// 先にキーとして渡す。物理キーなら既に渡してある。どちらも、アプリが使えば改行しない。
+	fn insert_newline(&self) {
+		let is_physical = self.ivars().enter_down.get();
+		let used = self.ivars().enter_used.get();
+
+		self.edit(|engine| {
+			if is_physical {
+				if !used {
+					engine.edit(EditCommand::InsertNewline);
+				}
+
+				return;
+			}
+
+			if !engine.handle(Event::Key(enter(true))) {
+				engine.edit(EditCommand::InsertNewline);
+			}
+
+			engine.handle(Event::Key(enter(false)));
+		});
+	}
+
+	/// 編集中の欄で、1段取り消せるかを返す。
+	pub fn can_undo(&self) -> bool {
+		self.read(|host| host.engine.can_undo()).unwrap_or(false)
+	}
+
+	/// 編集中の欄で、1段やり直せるかを返す。
+	pub fn can_redo(&self) -> bool {
+		self.read(|host| host.engine.can_redo()).unwrap_or(false)
 	}
 
 	/// 編集の命令を行い、IME にも変更を伝える。
@@ -169,7 +198,9 @@ impl TextView {
 		Some(index)
 	}
 
-	/// 上か下の行の、同じ横位置に最も近い位置を返す。行がなければ `None`。
+	/// 上か下の行の、同じ横位置に最も近い位置を返す。
+	///
+	/// 上に行がなければ文字の先頭、下になければ末尾へ移る。既に端にいれば `None`。
 	fn line_step(&self, index: usize, up: bool) -> Option<usize> {
 		let caret = self.first_rect_of(index..index);
 		let height = caret.size.height;
@@ -178,7 +209,13 @@ impl TextView {
 		let moved = self.first_rect_of(next..next).origin.y - caret.origin.y;
 		let expected = if up { moved < -0.5 } else { moved > 0.5 };
 
-		expected.then_some(next)
+		if expected {
+			return Some(next);
+		}
+
+		let end = if up { 0 } else { self.length() };
+
+		(index != end).then_some(end)
 	}
 
 	/// 点に最も近い位置を返す。ビューとウィンドウの左上は一致している。
@@ -228,9 +265,7 @@ impl TextView {
 
 		if !self.isFirstResponder() {
 			self.becomeFirstResponder();
-		} else if previous
-			.is_none_or(|previous| (previous.kind, previous.secure) != (input.kind, input.secure))
-		{
+		} else if previous.is_none_or(|previous| traits(previous) != traits(input)) {
 			self.reloadInputViews();
 		}
 	}
@@ -315,6 +350,11 @@ impl TextView {
 			CGSize::new(width, height),
 		)
 	}
+}
+
+/// キーボードの形を決める項目。これが変わったときだけ、キーボードを作り直す。
+fn traits(input: TextInput) -> (TextInputKind, bool, bool, InputHints) {
+	(input.kind, input.secure, input.multiline, input.hints)
 }
 
 /// 改行キーのイベントを作る。

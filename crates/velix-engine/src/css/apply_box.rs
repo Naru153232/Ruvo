@@ -8,6 +8,7 @@ use super::value::Length;
 const DISPLAY: &[(&str, Display)] = &[
 	("block", Display::Block),
 	("flex", Display::Flex),
+	("grid", Display::Grid),
 	("none", Display::None),
 ];
 const DIRECTION: &[(&str, Direction)] = &[
@@ -21,7 +22,7 @@ const WRAP: &[(&str, Wrap)] = &[
 	("wrap", Wrap::Wrap),
 	("wrap-reverse", Wrap::WrapReverse),
 ];
-const JUSTIFY: &[(&str, Justify)] = &[
+pub(super) const JUSTIFY: &[(&str, Justify)] = &[
 	("normal", Justify::Stretch),
 	("stretch", Justify::Stretch),
 	("start", Justify::Start),
@@ -35,7 +36,7 @@ const JUSTIFY: &[(&str, Justify)] = &[
 	("space-around", Justify::Around),
 	("space-evenly", Justify::Evenly),
 ];
-const ALIGN: &[(&str, Align)] = &[
+pub(super) const ALIGN: &[(&str, Align)] = &[
 	("normal", Align::Stretch),
 	("stretch", Align::Stretch),
 	("start", Align::Start),
