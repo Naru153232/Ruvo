@@ -129,10 +129,15 @@ extern "C" fn velix_viewport(
 }
 
 /// 開発サーバーに接続した。
+///
+/// # Safety
+/// `token` は `velix_alloc(len)` が返し、まだ渡していない領域であること。
 #[cfg(not(feature = "packaged"))]
 #[unsafe(no_mangle)]
-extern "C" fn velix_connected() {
-	with_app(false, App::connected);
+unsafe extern "C" fn velix_connected(token: *mut u8, len: usize) {
+	// SAFETY: 呼び出し条件と同じ。
+	let token = unsafe { ffi::take_string(token, len) };
+	with_app(false, |app| app.connected(token));
 }
 
 /// 開発サーバーからメッセージが届いた。

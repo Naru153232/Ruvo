@@ -66,7 +66,16 @@ impl Driver for Ios {
 		token: &str,
 		options: &LaunchOptions,
 	) -> Result<Box<dyn App>> {
-		let udid = pick_device(simulators()?, options.device.as_deref())?;
+		let list = simulators()?;
+		// 前回の端末は、今もある場合だけ使う。
+		let wanted = options.device.as_deref().or_else(|| {
+			options
+				.previous_devices
+				.get("ios")
+				.map(String::as_str)
+				.filter(|name| list.iter().any(|d| d.id == *name || d.name == *name))
+		});
+		let udid = pick_device(list, wanted)?;
 		// 起動していなければ起動して、使えるようになるまで待つ。
 		output(&["simctl", "bootstatus", &udid, "-b"])?;
 		if !options.no_open {
