@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use velix_platform::{
-	Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextPosition, TextSystem,
+	Brush, Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextPosition, TextSystem,
 	Transform, Viewport,
 };
 
@@ -83,6 +83,16 @@ pub fn fixed_origin(tree: &Tree, id: NodeId) -> Point {
 			y: point.y + rect.y,
 		}
 	})
+}
+
+/// 文字の配置が作った命令の色を変える。
+fn tint(command: &mut Command, color: Color) {
+	match command {
+		Command::Glyphs(run) => run.color = color,
+		Command::Text(run) => run.style.color = color,
+		Command::Fill { brush, .. } => *brush = Brush::Solid(color),
+		_ => {}
+	}
 }
 
 /// 画面全体の描画命令を作る。
@@ -249,7 +259,15 @@ impl Painter<'_> {
 				}
 			}
 
+			let start = self.commands.len();
+
 			layout.draw(at, &mut self.commands);
+
+			if let Some(color) = run.tint {
+				for command in &mut self.commands[start..] {
+					tint(command, color);
+				}
+			}
 		}
 	}
 

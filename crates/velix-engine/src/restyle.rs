@@ -1,14 +1,16 @@
 //! 印の付いた要素のスタイルを計算し直し、動きを始め、進める。
 
-use std::collections::HashSet;
+use std::cmp::Reverse;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use velix_platform::{NodeId, Time, Viewport};
 
 use crate::css::cascade::{StyleSet, apply_one};
+use crate::css::sheet::Rule;
 use crate::css::style::Style;
 use crate::motion::{Frame, PROPERTIES, covers};
-use crate::tree::{Content, ElementRef, Tree};
+use crate::tree::{Content, ElementRef, Reach, Tree};
 
 /// スタイルの計算に使うもの。
 pub struct Restyler<'a> {
@@ -18,21 +20,70 @@ pub struct Restyler<'a> {
 	pub now: Time,
 }
 
+/// 変わったルールのどれかに一致する要素に、計算し直す印を付ける。
+///
+/// 他の要素の宣言は変わらない。継承による変化は、計算した結果が変わった要素から子へ伝わる。
+pub fn mark_matching(tree: &mut Tree, rules: &[Rule]) {
+	let mut found = Vec::new();
+
+	for (id, node) in &tree.nodes {
+		if node.element().is_none() {
+			continue;
+		}
+
+		let element = ElementRef { tree, id: *id };
+		let mut selectors = rules.iter().flat_map(|rule| rule.selectors.iter());
+
+		if selectors.any(|selector| selector.matches(element)) {
+			found.push((*id, Reach::Own));
+		}
+	}
+
+	tree.restyle.extend(found);
+}
+
 impl Restyler<'_> {
-	/// 印の付いた要素と、その子孫を計算し直す。
+	/// 印の付いた要素と、影響を受ける子孫を計算し直す。
 	pub fn run(&mut self) {
 		let marked = std::mem::take(&mut self.tree.restyle).into_iter();
 		let mut marked: Vec<_> = marked
-			.filter(|id| self.tree.is_shown(*id))
-			.map(|id| (self.tree.path(id).count(), id))
+			.filter(|(id, _)| self.tree.is_shown(*id))
+			.map(|(id, reach)| (self.tree.path(id).count(), Reverse(reach), id))
 			.collect();
 
-		// 子は親の値を継承するので、根に近いものから計算する。
+		// 子は親の値を継承するので、根に近いものから、範囲の広いものを先に計算する。
 		marked.sort_unstable();
-		let mut done = HashSet::new();
+		let mut done = HashMap::new();
 
-		for (_, id) in marked {
-			self.subtree(id, &mut done);
+		for (_, Reverse(reach), id) in marked {
+			self.subtree(id, reach, &mut done);
+		}
+
+		self.recolor();
+	}
+
+	/// 色だけが変わった段落の色を合わせる。合わせられない段落は作り直す。
+	fn recolor(&mut self) {
+		for id in std::mem::take(&mut self.tree.recolor) {
+			let Some(node) = self.tree.get_mut(id) else {
+				continue;
+			};
+
+			// 作り直す印があれば、配置のときに新しい色になる。
+			if node.layout.cache.items.is_none() {
+				continue;
+			}
+
+			let mut runs = std::mem::take(&mut node.layout.runs);
+			let done = runs.iter_mut().all(|run| run.recolor(self.tree));
+			let node = self.tree.nodes.get_mut(&id).expect("確認済み");
+
+			node.layout.runs = runs;
+
+			if !done {
+				node.layout.cache.items = None;
+				self.tree.mark_layout(id);
+			}
 		}
 	}
 
@@ -46,13 +97,16 @@ impl Restyler<'_> {
 			};
 			let (shown, continues) = node.motion.sample(&node.base, self.now);
 			let inherited = node.style.text != shown.text;
-			let children = node.children.clone();
+			let resized = node.style.text.font.size != shown.text.font.size;
+			let children = if inherited {
+				node.children.clone()
+			} else {
+				Vec::new()
+			};
+			let reach = self.reach_below(id, resized);
 
 			self.show(id, shown);
-
-			if inherited {
-				self.tree.restyle.extend(children);
-			}
+			(self.tree.restyle).extend(children.into_iter().map(|child| (child, reach)));
 
 			if !continues {
 				self.tree.moving.remove(&id);
@@ -64,21 +118,46 @@ impl Restyler<'_> {
 		running
 	}
 
-	/// 1つの要素と子孫を計算し直す。
-	fn subtree(&mut self, id: NodeId, done: &mut HashSet<NodeId>) {
-		let mut stack = vec![id];
+	/// 値が変わった要素の子を、どの範囲まで計算し直すかを返す。`resized` は文字の大きさの変化。
+	/// 根の文字の大きさは `rem` の基準なので、すべての子孫に影響する。
+	fn reach_below(&self, id: NodeId, resized: bool) -> Reach {
+		if resized && self.tree.root == Some(id) {
+			Reach::Subtree
+		} else {
+			Reach::Own
+		}
+	}
 
-		while let Some(id) = stack.pop() {
+	/// 1つの要素と、範囲に含まれるか影響を受ける子孫を計算し直す。
+	/// `done` には、済んだ要素と、その範囲を記録する。
+	fn subtree(&mut self, id: NodeId, reach: Reach, done: &mut HashMap<NodeId, Reach>) {
+		let mut stack = vec![(id, reach)];
+
+		while let Some((id, reach)) = stack.pop() {
 			let Some(node) = self.tree.get(id) else {
 				continue;
 			};
+			let known = done.get(&id).is_some_and(|known| *known >= reach);
 
-			if matches!(node.content, Content::Text(_)) || !done.insert(id) {
+			if matches!(node.content, Content::Text(_)) || known {
 				continue;
 			}
 
-			stack.extend(node.children.iter().rev());
+			let old = node.style.clone();
+
+			done.insert(id, reach);
 			self.element(id);
+			let node = &self.tree.nodes[&id];
+			let changed = !Rc::ptr_eq(&old, &node.style) && *old != *node.style;
+
+			if !changed && reach == Reach::Own {
+				continue;
+			}
+
+			let resized = old.text.font.size != node.style.text.font.size;
+			let below = reach.max(self.reach_below(id, resized));
+
+			stack.extend(node.children.iter().rev().map(|child| (*child, below)));
 		}
 	}
 
@@ -186,7 +265,14 @@ impl Restyler<'_> {
 			self.tree.out_of_flow.remove(&id);
 		}
 
-		if old.text != shown.text || old.paint.ellipsis != shown.paint.ellipsis {
+		let reshaped =
+			!old.text.has_same_shape(&shown.text) || old.paint.ellipsis != shown.paint.ellipsis;
+
+		if !reshaped && old.text.visible_color() != shown.text.visible_color() {
+			self.mark_recolor(id);
+		}
+
+		if reshaped {
 			let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 
 			node.layout.cache.items = None;
@@ -203,6 +289,19 @@ impl Restyler<'_> {
 			self.tree.invalidate_runs(id);
 		} else if old.layout != shown.layout {
 			self.tree.mark_layout(id);
+		}
+	}
+
+	/// 要素の文字を含みうる段落に、色を合わせる印を付ける。
+	/// 段落は、その要素か、外側に続く `text` のどれかが持つ。
+	fn mark_recolor(&mut self, id: NodeId) {
+		let mut next = Some(id);
+
+		while let Some(id) = next {
+			let node = &self.tree.nodes[&id];
+
+			next = node.parent.filter(|_| node.tag() == "text");
+			self.tree.recolor.insert(id);
 		}
 	}
 }

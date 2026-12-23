@@ -19,6 +19,14 @@
 4. [当たり判定](../crates/velix-engine/src/hit.rs) と [入力](../crates/velix-engine/src/input.rs) が操作先を決めます。[同時に押した指](../crates/velix-engine/tests/multitouch.rs) ごとに座標と押下先を記録し、どれかが押している要素と祖先に `:active` を適用します。テキストの選択と変換には [編集処理](../crates/velix-engine/src/edit.rs) を使います。
 5. [支援技術向けの一覧](../crates/velix-engine/src/semantics.rs) はラベル、役割、表示領域と状態を返します。非表示や `aria-hidden` の要素は除外し、パスワード入力の値は公開しません。 `role` と `aria-*` の扱いは「[支援技術に伝える役割と状態](#支援技術に伝える役割と状態)」に示します。
 
+## 計算し直す範囲
+
+- スタイルシートが変わったときは、前後の[ルールの並び](../crates/velix-engine/src/css/cascade.rs)を比べ、変わったルールのセレクターに一致する要素だけを計算し直します。結果が変わった要素の子へ、継承による変化を伝えます。キーフレーム、画面の大きさ、OS の設定が変わったときは全体を計算し直します。
+- 文字の色、`cursor`、`pointer-events`、`user-select`、`visibility` だけの変化では、レイアウトをやり直しません。段落の色が 1 つなら、覚えている配置を使って色だけを替えます。段落の途中で色が違うときは、その段落を並べ直します。
+- 背景色など、[描画だけの値](../crates/velix-engine/src/css/style.rs)の変化でもレイアウトをやり直しません。
+
+この範囲の絞り込みは、ソースの差分だけで確かめました。ビルド、テスト、測定は行っていません。
+
 ## 置き換えられる部分
 
 JS 実行、フォント、最終的な描画先、OS との通信は [Platform](platform-abstraction.md) の境界にあります。文字の字形が決まっている環境では Glyphs 命令、ブラウザの文字描画に渡す場合は Text 命令を使えます。現時点でネイティブの描画は CPU を使用します。

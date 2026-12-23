@@ -16,10 +16,10 @@ use crate::hit;
 use crate::input::Input;
 use crate::layout::layout;
 use crate::paint::{Painter, paint};
-use crate::restyle::Restyler;
+use crate::restyle::{Restyler, mark_matching};
 use crate::script::{self, Scripts};
 use crate::selection::selected_ranges;
-use crate::tree::Tree;
+use crate::tree::{Reach, Tree};
 
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
 const MAX_DRAINS: usize = 16;
@@ -226,6 +226,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// スタイルを入れ替える。JSは動かさない。
 	fn apply_styles(&mut self, styles: Vec<velix_protocol::Style>, removed: &[String]) {
+		let before = self.styles.snapshot();
 		let mut changed = self.styles.remove(removed);
 
 		if !styles.is_empty() {
@@ -239,13 +240,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if changed {
 			self.tree.depends_on_siblings = self.styles.depends_on_siblings;
-			self.restyle_all();
+
+			match self.styles.changed_since(&before) {
+				Some(rules) => mark_matching(&mut self.tree, &rules),
+				None => self.restyle_all(),
+			}
 		}
 	}
 
 	/// すべての要素のスタイルを計算し直す印を付ける。
 	fn restyle_all(&mut self) {
-		self.tree.restyle.extend(self.tree.root);
+		let root = self.tree.root.map(|root| (root, Reach::Subtree));
+
+		self.tree.restyle.extend(root);
 		self.dirty = true;
 	}
 
