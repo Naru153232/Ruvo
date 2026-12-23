@@ -5,7 +5,7 @@ use std::ops::Range;
 use parley::{Affinity, BoundingBox, Cursor, GlyphRun, Layout, PositionedLayoutItem, Selection};
 use velix_platform::{
 	Brush, Color, Command, FontData, Glyph, GlyphRun as Glyphs, Point, Rect, Size, TextLayout,
-	TextPosition,
+	TextPosition, TextStep,
 };
 
 /// 配置の結果。
@@ -19,6 +19,16 @@ impl ParleyLayout {
 	/// 行に分け終えた配置から作る。
 	pub fn new(layout: Layout<Color>, length: usize) -> Self {
 		Self { layout, length }
+	}
+
+	/// 位置を Parley のカーソルにする。
+	fn cursor(&self, position: TextPosition) -> Cursor {
+		let affinity = match position.line_end {
+			true => Affinity::Upstream,
+			false => Affinity::Downstream,
+		};
+
+		Cursor::from_byte_index(&self.layout, position.offset, affinity)
 	}
 }
 
@@ -129,13 +139,7 @@ impl TextLayout for ParleyLayout {
 
 	/// 折り返した位置では、指定した側の行にあるキャレットの矩形を返す。
 	fn caret_at(&self, position: TextPosition) -> Rect {
-		let affinity = match position.line_end {
-			true => Affinity::Upstream,
-			false => Affinity::Downstream,
-		};
-		let cursor = Cursor::from_byte_index(&self.layout, position.offset, affinity);
-
-		rect(cursor.geometry(&self.layout, 0.0))
+		rect(self.cursor(position).geometry(&self.layout, 0.0))
 	}
 
 	/// 点に近い境界を、どちらの行かも含めて返す。
@@ -146,6 +150,26 @@ impl TextLayout for ParleyLayout {
 			offset: self.offset_at(point),
 			line_end: cursor.affinity() == Affinity::Upstream,
 		}
+	}
+
+	/// 見た目の左右か、行の端へ動かす。
+	fn step(&self, from: TextPosition, step: TextStep) -> Option<TextPosition> {
+		let cursor = self.cursor(from);
+		let selection = Selection::new(cursor, cursor);
+
+		let moved = match step {
+			TextStep::Left => cursor.previous_visual(&self.layout),
+			TextStep::Right => cursor.next_visual(&self.layout),
+			TextStep::WordLeft => cursor.previous_visual_word(&self.layout),
+			TextStep::WordRight => cursor.next_visual_word(&self.layout),
+			TextStep::LineStart => selection.line_start(&self.layout, false).focus(),
+			TextStep::LineEnd => selection.line_end(&self.layout, false).focus(),
+		};
+
+		Some(TextPosition {
+			offset: moved.index().min(self.length),
+			line_end: moved.affinity() == Affinity::Upstream,
+		})
 	}
 
 	/// 範囲を覆う矩形を行ごとに返す。

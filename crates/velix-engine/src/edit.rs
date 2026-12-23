@@ -21,7 +21,7 @@ pub struct Editor {
 	history: History,
 	/// 改行と折り返しのある欄か。
 	multiline: bool,
-	/// 折り返す幅。配置のときに決まる。
+	/// 文字を並べる幅。配置のときに決まる。
 	pub width: f32,
 	/// 折り返した行の中での、キャレットの置き方。
 	place: Place,
@@ -84,7 +84,7 @@ pub enum Motion {
 /// 文字の位置だけでは決まらない、キャレットの置き方。文字か位置が変わると初めに戻る。
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 struct Place {
-	/// 折り返しの位置で、前の行の末尾に置くか。
+	/// 折り返しや書く向きの変わる位置で、前の文字の側に置くか。
 	line_end: bool,
 	/// 上下に続けて動くときに保つ、横の位置。
 	column: Option<f32>,
@@ -103,6 +103,24 @@ pub fn paragraph(text: &str, style: &Style, wrap: bool) -> Paragraph {
 	}
 }
 
+/// 右から左へ書く文字か、その向きを指定する制御文字があるかを返す。
+pub fn has_right_to_left(text: &str) -> bool {
+	text.chars().any(|character| {
+		matches!(
+			character,
+			'\u{0590}'..='\u{08ff}'
+				| '\u{200f}'
+				| '\u{202b}'
+				| '\u{202e}'
+				| '\u{2067}'
+				| '\u{fb1d}'..='\u{fdff}'
+				| '\u{fe70}'..='\u{fefc}'
+				| '\u{10800}'..='\u{10fff}'
+				| '\u{1e800}'..='\u{1efff}'
+		)
+	})
+}
+
 impl Editor {
 	/// 改行と折り返しのある欄を作る。
 	pub fn multiline() -> Self {
@@ -117,14 +135,13 @@ impl Editor {
 		self.multiline
 	}
 
-	/// 配置に使う段落と、折り返す幅を返す。`shown` は画面に出す文字。
+	/// 配置に使う段落と、並べる幅を返す。1行の欄でも、右から左へ書く文字を右に寄せるために幅を使う。
+	/// `shown` は画面に出す文字。
 	pub fn paragraph(&self, shown: &str, style: &Style) -> (Paragraph, Option<f32>) {
-		let width = self.multiline.then_some(self.width);
-
-		(paragraph(shown, style, self.multiline), width)
+		(paragraph(shown, style, self.multiline), Some(self.width))
 	}
 
-	/// 折り返しの位置で、キャレットを前の行の末尾に置くかを返す。
+	/// 折り返しや書く向きの変わる位置で、キャレットを前の文字の側に置くかを返す。
 	pub fn at_line_end(&self) -> bool {
 		self.place.line_end
 	}
@@ -337,7 +354,8 @@ impl Editor {
 		true
 	}
 
-	/// 配置を使わずに、移動した先の位置を返す。複数行の欄の行ごとの移動は [`crate::lines`] が扱う。
+	/// 配置を使わずに、移動した先の位置を返す。行ごとの移動と、右から左へ書く文字の移動は
+	/// [`crate::lines`] が扱う。
 	fn target(&self, motion: Motion) -> usize {
 		let (before, after) = self.text.split_at(self.caret);
 		let len = self.text.len();
