@@ -106,6 +106,7 @@ pub(super) fn draw(
 	CGContext::translate_ctm(Some(&context), 0.0, height);
 	CGContext::scale_ctm(Some(&context), 1.0, -1.0);
 	let rect = CGRect::new(CGPoint::ZERO, CGSize::new(width, height));
+
 	// SAFETY: 有効な context を積み、描いた直後に必ず降ろす。積む先はスレッドごとに分かれ、
 	// UIKit はこの2つの関数を、メイン以外のスレッドからも呼べると定めている。
 	unsafe { UIGraphicsPushContext(&context) };

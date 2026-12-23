@@ -159,7 +159,7 @@ export function byteLength(text: string, limit: number): number {
 type Pending = {
 	finish: Finish<string | null>;
 	fail: Fail;
-	kind: "storage" | "device" | "notification" | "camera" | "location";
+	kind: "storage" | "device" | "notification" | "camera" | "location" | "service";
 };
 const pending = new Map<number, Pending>();
 

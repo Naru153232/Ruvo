@@ -67,6 +67,7 @@ fn only_changed_places_are_redrawn() {
 fn inserted_commands_do_not_disturb_the_rest() {
 	let row = |index: usize| {
 		let y = 4.0 + index as f32 * 10.0;
+
 		fill(Rect::new(4.0, y, 100.0, 8.0), INK)
 	};
 	let all: Vec<Command> = (0..10).map(row).collect();
@@ -77,6 +78,7 @@ fn inserted_commands_do_not_disturb_the_rest() {
 
 	for (before, after) in [(&all, &fewer), (&fewer, &all)] {
 		let areas = step(before.clone(), after.clone(), 1.0);
+
 		assert_eq!(areas.len(), 2, "{areas:?}");
 		assert!(pixels(&areas) <= 2 * 160 * 10, "{areas:?}");
 	}
@@ -233,6 +235,7 @@ impl Random {
 	/// 半透明を含む色を返す。
 	fn color(&mut self) -> Color {
 		let mut part = || self.below(256) as u8;
+
 		Color::from_rgba8(part(), part(), part(), part().max(40))
 	}
 
@@ -277,6 +280,7 @@ impl Random {
 			},
 			5 => {
 				let mut run = text(shape.rect.x, shape.rect.y, self.length(24) + 6.0, color);
+
 				run.embolden = self.below(3) == 0;
 				run.skew = [0.0, 14.0][self.below(2)];
 				Command::Glyphs(run)
@@ -316,6 +320,7 @@ impl Random {
 				let turn = Transform::translate(self.length(80), self.length(60))
 					.then_inner(&Transform::rotate(self.length(6)))
 					.then_inner(&Transform::scale(0.5 + self.length(2), 0.5));
+
 				(Command::PushTransform(turn), Command::PopTransform)
 			}
 			_ => return inside,
@@ -352,6 +357,7 @@ fn random_changes_match_a_full_redraw() {
 
 		for turn in 0..12 {
 			let now = scene(scale, groups.concat());
+
 			assert_same(&mut kept, &now, &format!("種 {seed}、{turn} 回目"));
 
 			let whole = usize::from(CpuRenderer::dimensions(&now).0)
