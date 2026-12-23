@@ -30,6 +30,7 @@
 - 画面を隠したときにフォーカスを解除し、以前のボタンや入力欄にキー操作、長押しや変換中の文字が届く問題を修正しました。
 - レイアウト部品の `Row`、`Column`、`ScrollView`、`SafeAreaView`、`Container`、`Spacer`、`Divider` を追加しました。
 - `Modal`、`Dialog`、`Sheet`、`Drawer`、`Tabs`、`Select`、`DatePicker`、`TimePicker`、`Icon`、`Slider`、`Stack` を追加しました。ポインターのイベントに、通知先からの位置 `offsetX`、`offsetY` と大きさを加えました。
+- `Slider` が複数の指の操作を取り違える問題、`Select` で選ぶとフォーカスが失われる問題と読み上げに選んだ値が伝わらない問題、CSS の変形をした要素で `offsetX`、`offsetY` がずれる問題を直しました。テストは行っていません。
 - 複数行の入力欄の `TextArea` を追加しました。
 - 四角形、円、線、文字、画像を座標で置く [Canvas](docs/use/canvas.md) を追加しました。
 - `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。

@@ -55,6 +55,8 @@ export const Select: Component<SelectProps> = (props) => {
 	const trigger = jsx("button", {
 		class: "velix-select-trigger",
 		"aria-label": props["aria-label"],
+		// `aria-label` があると表示の文字は読まれないので、選んだ値を別に伝える。
+		"aria-valuetext": selected?.label,
 		"aria-expanded": open,
 		disabled,
 		onPress: () => setOpen((now) => !now),
@@ -80,7 +82,10 @@ export const Select: Component<SelectProps> = (props) => {
 	const list =
 		open && !disabled ? view("velix-select-list", { children: options.map(row) }) : null;
 
-	return view("velix-select", { ...rest, children: [trigger, list] });
+	// 候補を選ぶと一覧が消えるので、フォーカスを開くボタンへ戻してもらう。
+	const scope: Record<string, unknown> = { velixFocusScope: true };
+
+	return view("velix-select", { ...rest, ...scope, children: [trigger, list] });
 };
 
 /** 見出しを押して、表示する内容を切り替える。子には選んでいる内容を渡す。 */

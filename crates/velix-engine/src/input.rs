@@ -10,7 +10,7 @@ use velix_platform::{
 
 use crate::css::style::{Display, Overflow, Position};
 use crate::engine::Engine;
-use crate::hit::{hit, hit_front, screen_rect, scroll_range};
+use crate::hit::{hit, hit_front, local_point, screen_rect, scroll_range};
 use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable};
 use crate::text_input::Caret;
@@ -101,9 +101,22 @@ impl Input {
 /// ポインターのイベントをSDKの形にする。
 fn pointer_payload(tree: &Tree, target: NodeId, event: &PointerEvent) -> Value {
 	// 通知の処理中に消えた要素は、大きさを 0 として扱う。
-	let bounds = (tree.get(target).is_some())
-		.then(|| screen_rect(tree, target))
-		.unwrap_or_default();
+	let (offset, width, height) = match tree.get(target) {
+		Some(node) => {
+			// 変形で潰れて逆にたどれないときは、変形前の位置から求める。
+			let offset = local_point(tree, target, position(event)).unwrap_or_else(|| {
+				let bounds = screen_rect(tree, target);
+
+				Point {
+					x: event.x - bounds.x,
+					y: event.y - bounds.y,
+				}
+			});
+
+			(offset, node.layout.rect.width, node.layout.rect.height)
+		}
+		None => (position(event), 0.0, 0.0),
+	};
 
 	json!({
 		"pointerId": event.id,
@@ -114,10 +127,10 @@ fn pointer_payload(tree: &Tree, target: NodeId, event: &PointerEvent) -> Value {
 		},
 		"x": event.x,
 		"y": event.y,
-		"offsetX": event.x - bounds.x,
-		"offsetY": event.y - bounds.y,
-		"width": bounds.width,
-		"height": bounds.height,
+		"offsetX": offset.x,
+		"offsetY": offset.y,
+		"width": width,
+		"height": height,
 		"button": match event.button {
 			PointerButton::Primary => 0,
 			PointerButton::Middle => 1,
@@ -601,12 +614,39 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 切り替え前の画面や無効になった要素がキー入力を受け続けないようにする。
 	fn release_hidden_focus(&mut self) {
+		self.return_focus();
+
 		let Some(id) = self.tree.interaction.focus else {
 			return;
 		};
 
 		if !input_available(&self.tree, id) {
 			self.focus(None, false);
+		}
+	}
+
+	/// フォーカスした要素が消えた範囲に残る、最初の操作できる要素へフォーカスを移す。
+	fn return_focus(&mut self) {
+		let Some(scope) = self.tree.focus_return.take() else {
+			return;
+		};
+
+		// アプリが別の要素へ移していたら、そちらを残す。
+		if self.tree.interaction.focus.is_some() || self.tree.get(scope).is_none() {
+			return;
+		}
+
+		let mut stack = vec![scope];
+
+		while let Some(id) = stack.pop() {
+			if is_focusable(&self.tree, id) && input_available(&self.tree, id) {
+				let by_keyboard = self.tree.interaction.focus_visible;
+
+				self.focus(Some(id), by_keyboard);
+				return;
+			}
+
+			stack.extend(self.tree.nodes[&id].children.iter().rev());
 		}
 	}
 
