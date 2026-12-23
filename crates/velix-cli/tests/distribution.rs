@@ -217,8 +217,8 @@ fn web_package_has_no_development_data() {
 
 /// 圧縮を止めても、依存パッケージのソースマップ指定などが配布されない。
 #[test]
-#[ignore = "コンパイラの修正待ち。minify: false では sourceMappingURL が残る"]
-fn pending_unminified_web_package_has_no_development_data() {
+#[ignore = "実際の wasm をビルドする"]
+fn unminified_web_package_has_no_development_data() {
 	let sandbox = Sandbox::new();
 
 	sandbox.write(
@@ -256,8 +256,8 @@ fn web_package_has_no_cargo_paths() {
 
 /// ホットリロードで状態を引き継ぐためのキーは、配布用の JS に不要。
 #[test]
-#[ignore = "コンパイラの修正待ち。コンポーネント名と state の変数名のキーが残る"]
-fn pending_web_package_has_no_hot_reload_keys() {
+#[ignore = "実際の wasm をビルドする"]
+fn web_package_has_no_hot_reload_keys() {
 	let sandbox = Sandbox::new();
 
 	success(&sandbox.build());

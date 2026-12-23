@@ -290,7 +290,6 @@ fn implementation(
 		("velix", "Checkbox" | "Icon" | "Progress" | "Radio" | "Slider" | "Spinner" | "Switch") => {
 			Some("velix/controls")
 		}
-		("velix", "createForm") => Some("velix/form"),
 		("velix", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("velix/overlay"),
 		("velix", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("velix/picker"),
 		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
