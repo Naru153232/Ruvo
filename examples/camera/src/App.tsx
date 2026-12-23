@@ -123,11 +123,13 @@ export default function App() {
 					<Text className="body">このアプリは写真を保存・送信しません。</Text>
 					<Text className={message.value ? "notice" : "hint"}>{message.value || hint}</Text>
 					{available && (
-						<Button className="primary" onPress={() => { if (job) {
-							job.cancel();
-						} else {
-							void capture();
-						} }}>
+						<Button className="primary" onPress={() => {
+							if (job) {
+								job.cancel();
+							} else {
+								void capture();
+							}
+						}}>
 							{job ? "中止する" : label}
 						</Button>
 					)}

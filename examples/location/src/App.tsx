@@ -134,11 +134,13 @@ export default function App() {
 					<Text className="body">このアプリは位置を保存・送信しません。</Text>
 					<Text className={message.value ? "notice" : "hint"}>{message.value || hint}</Text>
 					{supported && (
-						<Button className="primary" onPress={() => { if (task) {
-							task.cancel();
-						} else {
-							void locate();
-						} }}>
+						<Button className="primary" onPress={() => {
+							if (task) {
+								task.cancel();
+							} else {
+								void locate();
+							}
+						}}>
 							{task ? "中止する" : value ? "もう一度確認" : "現在地を確認"}
 						</Button>
 					)}
