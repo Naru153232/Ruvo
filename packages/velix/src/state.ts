@@ -1,5 +1,5 @@
 // state、useState、useEffect と、コンポーネントを呼び出す処理。
-import { invalidate, read, subscribe } from "velix/reactive";
+import { invalidate, raise, read, runAll, subscribe } from "velix/reactive";
 import type { Source } from "velix/reactive";
 import { batch, runtime, schedule } from "velix/runtime";
 import type { Child } from "velix/jsx-runtime";
@@ -16,8 +16,9 @@ let current: {
 	effects: Array<() => void>;
 } | null = null;
 
-/** 値の種類。null は区別する。 */
-const typeName = (value: unknown) => (value === null ? "null" : typeof value);
+/** 値の種類。null、配列、日付などは、普通のオブジェクトと区別する。 */
+const typeName = (value: unknown) =>
+	typeof value === "object" ? Object.prototype.toString.call(value) : typeof value;
 
 /** state の入れ物を作る。 */
 function createState(initial: unknown, lazy: boolean): StateCell {
@@ -37,8 +38,9 @@ function createState(initial: unknown, lazy: boolean): StateCell {
 			if (Object.is(next, value)) return;
 			value = next;
 			batch(() => {
-				invalidate(source);
-				if (runtime.dependencies.has(source)) schedule();
+				if (invalidate(source)) {
+					schedule();
+				}
 			});
 		},
 		set: (next) => {
@@ -102,10 +104,14 @@ export function useEffect(effect: () => Cleanup, deps?: unknown[]): void {
 		deps.every((d, i) => Object.is(d, cell.deps![i]));
 	if (unchanged) return;
 	current.effects.push(() => {
-		cell.cleanup?.();
+		const errors: unknown[] = [];
+		const cleanup = cell.cleanup;
+		cell.cleanup = undefined;
 		cell.ran = true;
 		cell.deps = deps;
-		cell.cleanup = effect();
+
+		runAll([() => cleanup?.(), () => { cell.cleanup = effect(); }], errors);
+		raise(errors);
 	});
 }
 

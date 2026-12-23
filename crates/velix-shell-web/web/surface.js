@@ -92,7 +92,7 @@ function connectLifecycle(host, canvas, onResume) {
 /**
  * 画面の初期値を渡した後、一度だけアプリを開始する。
  *
- * @param {string} initial 初期データ
+ * @param {string} initial 同梱版の素材。開発版では使わない
  * @param {Pick<import("./wasm-host.js").HostServices, "imports" | "afterFrame">} [services] 追加の機能
  * @param {() => void} [onResume] 表示時の処理
  * @returns {Promise<WasmHost | null>} 動作中のホスト

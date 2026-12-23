@@ -38,6 +38,9 @@ pub struct LaunchOptions {
 	/// iOS のシミュレーター名・UDID または Android の AVD 名・エミュレーターの ID
 	#[arg(long)]
 	pub device: Option<String>,
+	/// 前回 `--device` で選んだ端末。対象の名前ごとに持つ。
+	#[arg(skip)]
+	pub previous_devices: std::collections::BTreeMap<String, String>,
 	/// web: 配信するポート（省略時は空いているポート）
 	#[arg(long, default_value_t = 0)]
 	pub port: u16,

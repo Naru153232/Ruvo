@@ -1,7 +1,7 @@
 // Engine とのつなぎ: 接続、イベント、viewport、render の入口。
 import { jsx } from "velix/jsx-runtime";
 import type { Child, Component } from "velix/jsx-runtime";
-import { flush } from "velix/render";
+import { flush, recheck } from "velix/render";
 import { batch, runtime } from "velix/runtime";
 import type { AppEvent, Engine, Instance, Viewport } from "velix/runtime";
 import { useEffect, useState } from "velix/state";
@@ -143,10 +143,13 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 			}
 		} finally {
 			runtime.gesture = previous;
+
+			// 制御された input は、state が変わらない場合や処理が失敗した場合も比較し直す。
+			if (type === "input") {
+				recheck(id);
+			}
 		}
 		if (!stopped && !handled && (type === "keydown" || type === "keyup")) notifyApp(event);
-		// 制御された input は state が変わらなくても比較し直す。
-		if (type === "input") runtime.dirty = true;
 	});
 	return handled || undefined;
 }

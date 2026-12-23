@@ -1,18 +1,63 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { Fragment } from "velix/jsx-runtime";
 import type { Child, VNode } from "velix/jsx-runtime";
-import { observe, stale as changedWhileRendering } from "velix/reactive";
+import { observe, outdated, raise, read, retain, runAll, unwatch, watch } from "velix/reactive";
+import type { Dependencies, Scope } from "velix/reactive";
 import { diffProps } from "velix/props";
 import { runtime, setFlush } from "velix/runtime";
 import type { Hooks, Instance, Pass } from "velix/runtime";
 import { runComponent } from "velix/state";
 
-/** ツリー全体を描き、差分を commit する。コンポーネントが例外を出せば何も変えない。 */
-export function flush(): void {
+type Group = Extract<Instance, { kind: "group" }>;
+
+/** 予約された範囲と、そこへたどる祖先を集める。 */
+function createPass(full: boolean): Pass {
+	const stale = new Set(outdated);
+	const path = new Set<Scope>();
+
+	for (const scope of stale) {
+		let above = scope.parent;
+
+		while (above && !path.has(above)) {
+			path.add(above);
+			above = above.parent;
+		}
+	}
+
+	return {
+		ops: [],
+		effects: [],
+		cleanups: [],
+		full,
+		stale,
+		path,
+		scope: runtime.scope,
+		evaluated: [],
+		released: [],
+	};
+}
+
+/**
+ * 差分を commit する。コンポーネントが例外を出せば何も変えない。
+ * 状態の変更では依存する範囲だけを、render とコードの保存では全体を評価する。
+ */
+export function flush(full = true): void {
 	runtime.dirty = false;
-	const pass: Pass = { ops: [], effects: [], cleanups: [] };
+	const pass = createPass(full);
+
+	if (!full && !pass.stale.size) {
+		return;
+	}
+
 	const old = runtime.tree;
-	const { value: tree, dependencies } = observe(() => reconcile(pass, old, runtime.element));
+	let tree: Instance;
+
+	if (full || !old || pass.stale.has(runtime.scope)) {
+		tree = track(pass, runtime.scope, true, () => reconcile(pass, old, runtime.element));
+	} else {
+		tree = revisit(pass, old);
+	}
+
 	const roots = hostIds(tree);
 	if (roots.length !== 1) throw new Error("velix: render() needs a single element at the root");
 	if (!old || hostIds(old)[0] !== roots[0]) {
@@ -25,10 +70,76 @@ export function flush(): void {
 	if (old && !sameKind(old, toVNode(runtime.element))) collectCleanups(pass, old);
 	if (pass.ops.length) runtime.engine!.commit(pass.ops);
 	runtime.tree = tree;
-	runtime.dependencies = dependencies;
-	if (changedWhileRendering(dependencies)) runtime.dirty = true;
-	pass.cleanups.forEach((run) => run());
-	pass.effects.forEach((run) => run());
+	pass.released.forEach(unwatch);
+
+	for (const [scope, dependencies] of pass.evaluated) {
+		if (watch(scope, dependencies)) {
+			runtime.dirty = true;
+		}
+	}
+
+	const errors: unknown[] = [];
+	runAll([...pass.cleanups, ...pass.effects], errors);
+	raise(errors);
+}
+
+/**
+ * 範囲の評価中に読んだ状態を記録する。失敗したときは、表示中の範囲の購読に加える。
+ * まだ画面にない範囲の依存は、それを表示しようとした親に渡す。
+ */
+function track(pass: Pass, scope: Scope, shown: boolean, work: () => Instance): Instance {
+	const dependencies: Dependencies = new Map();
+
+	try {
+		const { value } = observe(work, dependencies);
+		pass.evaluated.push([scope, dependencies]);
+
+		return value;
+	} catch (error) {
+		if (shown) {
+			retain(scope, dependencies);
+		} else {
+			for (const source of dependencies.keys()) {
+				read(source);
+			}
+		}
+
+		throw error;
+	}
+}
+
+/**
+ * 入力欄を含むコンポーネントを予約する。値が状態でない変数でも、変更を受け付けなかった
+ * 場合でも表示を合わせられるよう、祖先をすべて評価して現在の値と比べ直す。
+ */
+export function recheck(id: number): void {
+	/** 目的のノードを含む枝の範囲だけを予約する。 */
+	function find(instance: Instance): boolean {
+		if (instance.kind === "empty") {
+			return false;
+		}
+
+		if (instance.kind !== "group" && instance.id === id) {
+			return true;
+		}
+
+		if (instance.kind === "text" || !instance.children.some(find)) {
+			return false;
+		}
+
+		if (instance.kind === "group" && instance.scope) {
+			outdated.add(instance.scope);
+		}
+
+		return true;
+	}
+
+	if (!runtime.tree || !find(runtime.tree)) {
+		return;
+	}
+
+	outdated.add(runtime.scope);
+	runtime.dirty = true;
 }
 
 /** 子の指定を要素、文字列、空のいずれかにする。 */
@@ -88,6 +199,108 @@ function reuseLeaf(
 	return { ...before, props: { ...props }, children };
 }
 
+/**
+ * 同じ関数に同じ文字や数などを渡す場合だけ true を返す。オブジェクトと関数は中身の変更を
+ * 判断できない。アクセサーは前回と異なる値を返し得るため、どちらにあっても評価する。
+ */
+function sameProps(before: VNode["props"], props: VNode["props"]): boolean {
+	if (Object.getPrototypeOf(props) !== Object.prototype) {
+		return false;
+	}
+
+	const names = Reflect.ownKeys(props);
+
+	if (names.length !== Reflect.ownKeys(before).length) {
+		return false;
+	}
+
+	return names.every((name) => {
+		const old = Object.getOwnPropertyDescriptor(before, name);
+		const own = Object.getOwnPropertyDescriptor(props, name)!;
+
+		if (!old || !("value" in old) || !("value" in own)) {
+			return false;
+		}
+
+		if (typeof own.value === "function") {
+			return false;
+		}
+
+		if (typeof own.value === "object" && own.value !== null) {
+			return false;
+		}
+
+		return Object.is(own.value, old.value);
+	});
+}
+
+/** コンポーネントを呼び出し、その要素の getter も含めて読んだ状態を記録する。 */
+function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
+	const outer = pass.scope;
+	const scope: Scope = before?.scope ?? { parent: outer, dependencies: new Map() };
+	pass.scope = scope;
+
+	const instance = track(pass, scope, before !== null, () => {
+		const old: Hooks = before?.hooks ?? new Map();
+		// 同じ識別子で関数が別物なら、ファイルが編集されている。
+		const reloaded = before !== null && before.type !== node.type;
+		const component = node.type as (props: any) => Child;
+		const { hooks, rendered } = runComponent(component, node.props, old, reloaded, pass.effects);
+
+		// なくなった、または編集前の effect を片付ける。
+		for (const [name, hook] of old) {
+			if (hook.kind === "effect" && hook.cleanup && hooks.get(name) !== hook) {
+				pass.cleanups.push(hook.cleanup);
+			}
+
+			if (hook.kind === "state" && (reloaded || hooks.get(name) !== hook)) {
+				const cancel = runtime.motion?.cleanup(hook);
+
+				if (cancel) {
+					pass.cleanups.push(cancel);
+				}
+			}
+		}
+
+		const children = reconcileList(pass, before?.children ?? [], [rendered]);
+		return { kind: "group", type: node.type, key: node.key, hooks, children, node, scope };
+	});
+
+	pass.scope = outer;
+
+	return instance;
+}
+
+/** 要素の指定が変わらない部分から、予約された範囲だけを探して評価する。 */
+function revisit(pass: Pass, instance: Instance): Instance {
+	if (instance.kind === "empty" || instance.kind === "text") {
+		return instance;
+	}
+
+	if (instance.kind === "group" && instance.scope) {
+		if (pass.stale.has(instance.scope)) {
+			return evaluate(pass, instance.node, instance);
+		}
+
+		if (!pass.path.has(instance.scope)) {
+			return instance;
+		}
+	}
+
+	const before = instance.children;
+	const children = before.map((child) => revisit(pass, child));
+
+	if (children.every((child, i) => child === before[i])) {
+		return instance;
+	}
+
+	if (instance.kind === "host" && !sameOrder(before, children)) {
+		placeChildren(pass, instance.id, before.flatMap(hostIds), children.flatMap(hostIds));
+	}
+
+	return { ...instance, children };
+}
+
 /** 前回と次の指定を比べてインスタンスを作る。 */
 function reconcile(pass: Pass, previous: Instance | null, child: Child): Instance {
 	const node = toVNode(child);
@@ -108,35 +321,23 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 
 	if (typeof node.type !== "string") {
 		const before = old?.kind === "group" ? old : null;
-		let hooks: Hooks = new Map();
-		let rendered: Child[];
+
 		if (node.type === Fragment) {
-			rendered = toList(node.props.children);
-		} else {
-			// 同じ識別子で関数が別物なら、ファイルが編集されている。
-			const reloaded = before !== null && before.type !== node.type;
-			const component = node.type as (props: any) => Child;
-			const run = runComponent(
-				component,
-				node.props,
-				before?.hooks ?? new Map(),
-				reloaded,
-				pass.effects,
-			);
-			hooks = run.hooks;
-			rendered = [run.rendered];
-			// なくなった、または編集前の effect を片付ける。
-			for (const [name, hook] of before?.hooks ?? []) {
-				if (hook.kind === "effect" && hook.cleanup && hooks.get(name) !== hook)
-					pass.cleanups.push(hook.cleanup);
-				if (hook.kind === "state" && (reloaded || hooks.get(name) !== hook)) {
-					const cancel = runtime.motion?.cleanup(hook);
-					if (cancel) pass.cleanups.push(cancel);
-				}
-			}
+			const children = reconcileList(pass, before?.children ?? [], toList(node.props.children));
+			const { type, key } = node;
+
+			return { kind: "group", type, key, hooks: new Map(), children, node, scope: null };
 		}
-		const children = reconcileList(pass, before?.children ?? [], rendered);
-		return { kind: "group", type: node.type, key: node.key, hooks, children };
+
+		// 同じ要素か、変わらない値だけを渡された部品は、子孫の予約だけを処理する。
+		const kept =
+			before?.scope &&
+			!pass.full &&
+			!pass.stale.has(before.scope) &&
+			(before.node === node ||
+				(before.type === node.type && sameProps(before.node.props, node.props)));
+
+		return kept ? revisit(pass, before) : evaluate(pass, node, before);
 	}
 
 	const before = old?.kind === "host" ? old : null;
@@ -165,6 +366,14 @@ function sameOrder(before: Instance[], next: Instance[]): boolean {
 		const a = before[i];
 		const b = next[i];
 		if (a === b) continue;
+		if (a?.kind === "group" && b?.kind === "group") {
+			if (sameOrder(a.children, b.children)) {
+				continue;
+			}
+
+			return false;
+		}
+
 		if (!a || !b || !("id" in a && "id" in b) || a.id !== b.id) return false;
 	}
 	return true;
@@ -292,6 +501,11 @@ function collectCleanups(pass: Pass, instance: Instance): void {
 	if (instance.kind === "empty" || instance.kind === "text") return;
 	instance.children.forEach((child) => collectCleanups(pass, child));
 	if (instance.kind !== "group") return;
+
+	if (instance.scope) {
+		pass.released.push(instance.scope);
+	}
+
 	for (const hook of instance.hooks.values()) {
 		if (hook.kind === "effect" && hook.cleanup) pass.cleanups.push(hook.cleanup);
 		if (hook.kind === "state") {
@@ -301,4 +515,4 @@ function collectCleanups(pass: Pass, instance: Instance): void {
 	}
 }
 
-setFlush(flush);
+setFlush(() => flush(false));
