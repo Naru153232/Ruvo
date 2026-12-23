@@ -2292,6 +2292,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "velix-js-jsc"
+version = "0.1.0"
+dependencies = [
+ "velix-platform",
+]
+
+[[package]]
 name = "velix-platform"
 version = "0.1.0"
 dependencies = [
@@ -2331,6 +2338,8 @@ dependencies = [
  "objc2-quartz-core",
  "objc2-ui-kit",
  "tungstenite",
+ "velix-engine",
+ "velix-js-jsc",
  "velix-platform",
  "velix-protocol",
 ]

@@ -237,7 +237,8 @@ impl RootController {
 			// 背面にいる間に見送った描画を行う。
 			self.request_frame();
 		}
-		self.drive(|host| host.engine.handle(Event::Lifecycle(state)));
+		self.send(Event::Lifecycle(state));
+		self.send(Event::WindowFocus(state == Lifecycle::Active));
 	}
 
 	/// 通信、タイマー、描画を止め、Engine を破棄する。

@@ -54,6 +54,13 @@ impl RootController {
 		}
 	}
 
+	/// イベントを1つ Engine に渡す。
+	pub fn send(&self, event: Event) {
+		self.drive(|host| {
+			host.engine.handle(event);
+		});
+	}
+
 	/// 次の画面更新で描く。背面では描かず、前面に戻ったときに描く。
 	pub fn request_frame(&self) {
 		if self.ivars().lifecycle.get() == Lifecycle::Background {
@@ -80,7 +87,7 @@ impl RootController {
 		let controller = Weak::from_retained(&self.retain());
 		let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
 			if let Some(controller) = controller.load() {
-				controller.drive(|host| host.engine.handle(Event::Wake));
+				controller.send(Event::Wake);
 			}
 		});
 		let delay = (time - now).max(0.0) / 1000.0;

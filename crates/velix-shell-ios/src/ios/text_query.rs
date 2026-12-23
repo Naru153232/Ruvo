@@ -17,7 +17,7 @@ use objc2_ui_kit::{
 	NSTextAlignment, UIColor, UILabel, UITextInputDelegate, UITextLayoutDirection,
 	UITextSelectionRect, UIViewAutoresizing,
 };
-use velix_engine::TextInputState;
+use velix_engine::{EditCommand, TextInputState};
 use velix_platform::{Event, KeyEvent, Modifiers, Point, Rect, TextInput};
 
 use super::host::{Host, IosEngine};
@@ -76,7 +76,18 @@ impl TextView {
 			}
 			return;
 		}
-		self.edit(|engine| engine.replace_text(None, text));
+		// 物理キーの Tab は、Engine が欄の移動に使う。
+		if text != "\t" {
+			self.edit(|engine| engine.replace_text(None, text));
+		}
+	}
+
+	/// 編集の命令を行い、IME にも変更を伝える。
+	pub fn command(&self, command: EditCommand) {
+		self.edit(|engine| {
+			engine.edit(command);
+		});
+		self.notify_changed();
 	}
 
 	/// 物理キーボードの Enter が押されているかを覚える。
