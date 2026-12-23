@@ -1,9 +1,9 @@
 //! Engine と描画、ブラウザの入力欄をまとめて持つ。
 
-use velix_engine::{EditCommand, Engine, Motion};
+use velix_engine::{EditCommand, Engine, Motion, SelectionEnd};
 use velix_platform::{
-	AutoFill, Capitalize, EnterKey, Event, InputHints, Renderer, ScriptError, TextInput,
-	TextInputKind, Viewport,
+	AutoFill, Capitalize, EnterKey, Event, InputHints, Point, Renderer, ScriptError, TextInput,
+	TextInputKind, TextSelection, Viewport,
 };
 #[cfg(not(feature = "packaged"))]
 use velix_protocol::{EngineMessage, ServerMessage};
@@ -193,6 +193,21 @@ impl App {
 		let has_changed = self.engine.edit(command);
 
 		self.engine.platform_mut().is_text_input_stale |= has_changed;
+	}
+
+	/// ブラウザに伝えていない選択範囲があれば取り出す。
+	pub fn take_text_selection(&mut self) -> Option<Option<TextSelection>> {
+		self.engine.platform_mut().text_selection.take()
+	}
+
+	/// つまみで動かす、選択範囲の端を決める。
+	pub fn hold_selection(&mut self, end: SelectionEnd) {
+		self.engine.hold_selection(end);
+	}
+
+	/// 決めた端を、点に最も近い文字まで動かす。
+	pub fn extend_selection(&mut self, point: Point) {
+		self.engine.extend_selection(point);
 	}
 
 	/// 画面で選んだ文字があるかを返す。

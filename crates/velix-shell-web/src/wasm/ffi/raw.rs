@@ -29,6 +29,8 @@ unsafe extern "C" {
 	pub fn impact(style: u32) -> u32;
 	/// 画面の向きと、画面を消さない設定を変える。
 	pub fn set_screen(orientation: u32, keep_awake: u32);
+	/// 入力欄の外の選択範囲の両端を渡す。選択が終わったら空の配列にする。
+	pub fn text_selection(numbers: *const f32, count: usize);
 	/// 入力欄を開始し、テキストと位置情報を反映する。
 	pub fn text_input_start(
 		text: *const u8,

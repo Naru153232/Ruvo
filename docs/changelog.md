@@ -7,6 +7,7 @@
 ### アプリを作る人向け
 
 - Wayland と X11 で動く [Linux のホスト](../crates/velix-shell-linux/README.md) を追加し、`velix dev linux` と `velix build linux` につなぎました。ビルド、テスト、画面の確認は行っていません。
+- iOS で、指の長押しによる[文字の選択とコピー](use/text-selection.md)に対応しました。ビルドとテストは行っていません。
 - ステータスバー、画面の向き、自動消灯を変える [Screen](use/screen.md) を iOS につなぎました。ビルドとテストは行っていません。
 - 入力欄ごとに自動入力、確定キーの表示、大文字化、自動修正を指定できる[入力欄の補助](use/input-hints.md)を追加しました。今は iOS だけが対応します。ビルドとテストは行っていません。
 - 長い一覧の見えている行だけを作る [`VirtualList`](api/README.md) を追加しました。行の高さは固定で、縦向きだけです。テストと画面確認は未実施です。
@@ -18,8 +19,10 @@
 - 共通エンジンに[複数行の入力欄](decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。macOS の改行と行の移動のキーから使えます。
 - Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
 - [機密情報の保存](use/secure-storage.md)、[生体認証](use/biometrics.md)、[共有](use/share.md)の SDK とテスト用の代役を追加しました。今は Web の共有だけがつながります。
+- Android の同梱版で、`View` と `Text` で書いた内容を[ホーム画面のウィジェット](use/widgets.md)に表示できるようにしました。押すとアプリが開きます。ビルドと表示の確認は行っていません。
 - [Network.request()](use/network.md) を追加しました。https の宛先と文字列をやり取りでき、中止、時間切れ、大きさの上限に対応します。今は Web だけで使えます。
 - [Location.current()](api/location.md) と[いまの座標](../examples/location/src/App.tsx) を追加しました。Web と、Android・iOS・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
+- `require` と `module.exports` で書かれた [CommonJS のファイルと npm パッケージ](compiler.md)を読み込めます。文字列をそのまま書いた `require` が対象です。テストと実行は行っていません。
 - 文字列を指定した [`import()`](compiler.md) で同梱モジュールを遅延評価できます。`velix inspect --json` の `lazyModules` に対象を表示します。
 - 標準の TypeScript、TSX、CSS と独自の JSX ランタイムで画面を記述できます。実行時の npm 依存はありません。
 - `View`、`Text`、`Button`、`Input`、`Image` と、`state`、`computed`、`batch`、`effect`、フックと画面情報の購読を [SDK](api/README.md) に追加しました。
@@ -47,6 +50,7 @@
 - macOS の支援技術に伝わる要素の位置が上下逆になる問題を修正しました。
 - macOS の支援技術に、チェック、選択、開閉、量などの状態を伝えるようにしました。スライダーの増減、内容が変わったときの読み上げ、OS の「コントラストを上げる」設定にも対応します。
 - macOS の入力欄で、「編集」メニューとキーから取り消しとやり直しができるようにしました。複数行の欄の改行と行の移動にも対応します。
+- macOS のウィンドウの題名、大きさ、全画面を変える [Window](docs/use/window.md) と、メニューバーにメニューを加える [MenuBar](docs/use/menu-bar.md) を追加しました。
 - macOS で、横向きに記録された写真が回転したまま表示される問題を修正しました。
 - Web で読み上げ用の入力欄から編集を始めると、最初の文字を取りこぼす問題を修正しました。直接入力、選択範囲の変更、Tab 移動で同じ欄を使います。
 - [読書ノート](../examples/navigation/src/App.tsx) のメモを再起動後も読めるようにしました。読み込みの再試行、失敗時の下書き保持、削除前の確認を追加しました。

@@ -17,6 +17,12 @@ VELIX_DEV_URL=ws://127.0.0.1:ポート VELIX_TOKEN=トークン target/release/v
 ビルドには C コンパイラーが要る。Wayland、X11、キー配列のライブラリは実行時に読み込む。
 `velix build linux` は、開発サーバーにつながない実行ファイルと `resources` を1つのフォルダに出力する。
 
+出力したフォルダは次のスクリプトで検査できる。まだ実行していない。`--window` を付けると、ウィンドウも開く。
+
+```bash
+node --experimental-strip-types scripts/verify-linux.ts dist/linux --window
+```
+
 ## 構成
 
 Engine の組み立て、依頼の取りまとめ、キーの繰り返し、編集のショートカットは、Windows と共有する

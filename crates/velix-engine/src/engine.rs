@@ -154,8 +154,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				"statusBar": screen.status_bar, "orientation": screen.orientation,
 				"keepAwake": screen.keep_awake,
 			},
+			"window": engine.platform.supports_window(),
+			"menu": engine.platform.supports_menu(),
 			"network": services.network, "secrets": services.secrets,
 			"biometrics": services.biometrics, "share": services.share,
+			"widgets": engine.platform.supports_widgets(),
 		});
 
 		engine.emit(0, "hostInfo", host);
@@ -438,7 +441,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				false
 			}
 		};
-		let pressed = id != 0 && !self.background && matches!(kind, "click" | "longpress");
+		let is_press = id != 0 && matches!(kind, "click" | "longpress") || kind == "menu";
+		let pressed = is_press && !self.background;
 
 		self.collect_and_report(pressed);
 		handled
@@ -515,6 +519,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		if kind == "window" {
+			if let Some(options) = op.get(2).and_then(crate::window::parse) {
+				self.platform.set_window(options);
+			}
+
+			return;
+		}
+
+		if kind == "menu" {
+			if let Some(menus) = op.get(2).and_then(crate::menu::parse) {
+				self.platform.set_menu(menus);
+			}
+
+			return;
+		}
+
 		if kind == "location" {
 			if let Err(error) =
 				self.location
@@ -552,6 +572,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				&mut self.platform,
 				&mut self.js,
 				gesture,
+				target,
+				&op[2..],
+			) {
+				self.report(&error, None);
+			}
+
+			return;
+		}
+
+		if kind == "widget" {
+			if let Err(error) = crate::widgets::request(
+				&mut self.platform,
+				&mut self.js,
+				&self.styles,
 				target,
 				&op[2..],
 			) {

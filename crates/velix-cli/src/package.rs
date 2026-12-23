@@ -95,6 +95,11 @@ impl Request {
 			notifications: features.notifications,
 			location: features.location,
 			camera: features.camera,
+			widgets: if features.widgets {
+				&self.config.widgets
+			} else {
+				&[]
+			},
 			resources,
 			name: &self.config.name,
 			version: &self.config.version,
@@ -151,20 +156,26 @@ pub struct CompiledApp<'a> {
 	pub notifications: bool,
 	pub location: bool,
 	pub camera: bool,
+	/// 中身を送る処理を含むアプリのウィジェット。
+	pub widgets: &'a [crate::config::Widget],
 	pub resources: Vec<u8>,
 	/// Apple と Android の配布版に入れるアイコンと起動画面。
 	pub branding: Branding,
 }
 
+/// 文字列を HTML と XML のテキストや属性に埋め込めるようにする。
+pub fn escape(text: &str) -> String {
+	text.replace('&', "&amp;")
+		.replace('<', "&lt;")
+		.replace('>', "&gt;")
+		.replace('"', "&quot;")
+		.replace('\'', "&apos;")
+}
+
 impl CompiledApp<'_> {
 	/// アプリ名を HTML と XML のテキストや属性に埋め込めるようにする。
 	pub fn escaped_name(&self) -> String {
-		self.name
-			.replace('&', "&amp;")
-			.replace('<', "&lt;")
-			.replace('>', "&gt;")
-			.replace('"', "&quot;")
-			.replace('\'', "&apos;")
+		escape(self.name)
 	}
 
 	/// 画面コードと、スタイル・素材のデータを別のファイルとして保存する。
@@ -216,6 +227,7 @@ mod tests {
 			notifications: false,
 			location: false,
 			camera: false,
+			widgets: &[],
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",
