@@ -238,6 +238,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/jsx-runtime.ts"),
 	),
 	(
+		"velix/canvas",
+		"canvas.ts",
+		include_str!("../../../packages/velix/src/canvas.ts"),
+	),
+	(
 		"velix/controls",
 		"controls.ts",
 		include_str!("../../../packages/velix/src/controls.ts"),
@@ -330,6 +335,7 @@ fn implementation(
 
 	match (source, crate::module::name_of(&item.imported).as_str()) {
 		("velix", "animate" | "spring") => Some("velix/animation"),
+		("velix", "Canvas") => Some("velix/canvas"),
 		("velix", "createForm") => Some("velix/form"),
 		(
 			"velix",

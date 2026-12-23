@@ -31,6 +31,19 @@ pub(super) fn inner_shape(style: &Style, rect: Rect) -> RoundedRect {
 	inset(outer_shape(style, rect), style.layout.border_insets())
 }
 
+/// 枠線と余白の内側の形を返す。
+pub(super) fn content_shape(node: &Node, style: &Style, rect: Rect) -> RoundedRect {
+	let [top, right, bottom, left] = node.layout.padding;
+	let padding = Insets {
+		top,
+		right,
+		bottom,
+		left,
+	};
+
+	inset(inner_shape(style, rect), padding)
+}
+
 /// 角丸の形を内側へ縮める。負の値なら広げる。
 fn inset(shape: RoundedRect, by: Insets) -> RoundedRect {
 	let sides = [
@@ -180,18 +193,11 @@ impl Painter<'_> {
 				height,
 			)
 		});
-		let [top, right, bottom, left] = node.layout.padding;
-		let padding = Insets {
-			top,
-			right,
-			bottom,
-			left,
-		};
 
 		self.commands.push(Command::Image {
 			id: image.id,
 			rect: target,
-			clip: inset(inner_shape(style, rect), padding),
+			clip: content_shape(node, style, rect),
 		});
 	}
 }
