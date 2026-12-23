@@ -28,6 +28,11 @@ impl Measure for Recorder {
 	/// 渡された内容が単独のフォントであることも確かめる。
 	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
 		assert_eq!(FontFile::parse(bytes).as_ref(), Ok(file));
+
+		if file.families == ["Broken"] {
+			return Err("読めません".to_owned());
+		}
+
 		self.0.borrow_mut().push(file.families.concat());
 		Ok(())
 	}
@@ -223,4 +228,21 @@ fn registers_every_face() {
 
 	assert_eq!(text.register_font(file).unwrap(), ["Mincho", "Gothic"]);
 	assert_eq!(*added.borrow(), ["Mincho", "Mincho", "Gothic"]);
+}
+
+/// 一部を断られても残りの名前を返して再配置させ、すべて断られたときだけ失敗にする。
+#[test]
+fn keeps_accepted_faces() {
+	let added = Rc::new(RefCell::new(Vec::new()));
+	let mut text = BrowserText::new(Recorder(added.clone()));
+	let broken = font(&[(1, "Broken")], 400);
+	let file = collection(&[
+		font(&[(1, "Mincho")], 400),
+		broken.clone(),
+		font(&[(1, "Gothic")], 400),
+	]);
+
+	assert_eq!(text.register_font(file).unwrap(), ["Mincho", "Gothic"]);
+	assert_eq!(*added.borrow(), ["Mincho", "Gothic"]);
+	assert!(text.register_font(broken).is_err());
 }

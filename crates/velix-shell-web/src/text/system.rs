@@ -49,15 +49,19 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 
 		let files = split_collection(&bytes)?;
 		// 一部だけを登録した状態にならないよう、先にすべてを読む。
-		// ブラウザが途中の書体だけを断ったときは、それより前の書体が残る。
 		let faces = files
 			.iter()
 			.map(|bytes| FontFile::parse(bytes))
 			.collect::<Result<Vec<_>, _>>()?;
 		let mut families = Vec::new();
+		let mut failure = None;
 
 		for (face, bytes) in faces.into_iter().zip(&files) {
-			self.measure.add_font(&face, bytes)?;
+			// ブラウザが一部の書体だけを断っても、残りは使える。理由はブラウザの記録に残る。
+			if let Err(error) = self.measure.add_font(&face, bytes) {
+				failure = Some(error);
+				continue;
+			}
 
 			for family in face.families {
 				if !families.contains(&family) {
@@ -66,7 +70,10 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 			}
 		}
 
-		Ok(families)
+		match failure {
+			Some(error) if families.is_empty() => Err(error),
+			_ => Ok(families),
+		}
 	}
 
 	/// 計測結果を捨てる。
