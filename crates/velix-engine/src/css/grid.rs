@@ -1,9 +1,17 @@
 //! Gridの計算済みの値。
 
+use std::rc::Rc;
+
 use super::value::Length;
 
 /// 1つの方向に作る列や行、線の番号の上限。壊れた値でメモリを使い切らないようにする。
 pub const MAX_TRACKS: usize = 1000;
+
+/// 1つの一覧で覚える線の名前の上限。
+pub const MAX_NAMES: usize = 10_000;
+
+/// 名前と、その線の番号。番号は0から数える。
+pub type LineName = (usize, Rc<str>);
 
 /// 列か行の大きさの、片方の端。
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,6 +37,8 @@ pub struct TrackSize {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TrackList {
 	pub tracks: Vec<TrackSize>,
+	/// 線の名前。`repeat` の分を除いた番号で、小さい順に並べる。
+	pub names: Vec<LineName>,
 	pub repeat: Option<AutoRepeat>,
 }
 
@@ -37,9 +47,22 @@ pub struct TrackList {
 pub struct AutoRepeat {
 	/// `TrackList::tracks` の中の、挿入する位置。
 	pub at: usize,
+	/// `TrackList::names` のうち、挿入する位置より前に書かれた数。
+	pub names_before: usize,
 	pub tracks: Vec<TrackSize>,
+	/// 1回分の中の線の名前。
+	pub names: Vec<LineName>,
 	/// 子のない列や行を消す(`auto-fit`)か。
 	pub fit: bool,
+}
+
+/// `grid-template-areas`。どの組も、列、行の順に並べる。
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Areas {
+	/// 名前と、始まりと終わりの線の番号。番号は0から数える。
+	pub named: Vec<(Rc<str>, [[usize; 2]; 2])>,
+	/// 列と行の数。
+	pub size: [usize; 2],
 }
 
 /// Gridにする要素の指定。
@@ -47,6 +70,7 @@ pub struct AutoRepeat {
 pub struct GridStyle {
 	pub columns: TrackList,
 	pub rows: TrackList,
+	pub areas: Areas,
 	/// 足りないときに増やす列と行。空にはならない。
 	pub auto_columns: Vec<TrackSize>,
 	pub auto_rows: Vec<TrackSize>,
@@ -57,13 +81,19 @@ pub struct GridStyle {
 }
 
 /// 子を置く範囲の、片方の端。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum GridLine {
 	#[default]
 	Auto,
 	/// 1から数える線の番号。負の番号は終わりから数える。
 	Line(i32),
 	Span(u16),
+	/// 領域の名前。その名前の領域がなければ、同じ名前の最初の線。
+	Area(Rc<str>),
+	/// 同じ名前の線の中で数えた番号。負の番号は終わりから数える。
+	Named(Rc<str>, i32),
+	/// 反対側の線から数えて、同じ名前の線がこの数だけ現れるところまで。
+	NamedSpan(Rc<str>, u16),
 }
 
 impl TrackSize {
@@ -90,6 +120,7 @@ impl Default for GridStyle {
 		Self {
 			columns: TrackList::default(),
 			rows: TrackList::default(),
+			areas: Areas::default(),
 			auto_columns: vec![TrackSize::AUTO],
 			auto_rows: vec![TrackSize::AUTO],
 			column_flow: false,

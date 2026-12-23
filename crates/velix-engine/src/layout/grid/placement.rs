@@ -2,8 +2,6 @@
 
 use std::collections::HashMap;
 
-use crate::css::grid::GridLine;
-
 /// 1つの方向で、子がまたがる数の合計の上限。壊れた値でメモリと時間を使い切らないようにする。
 const MAX_SPANS: usize = 1_000_000;
 
@@ -31,6 +29,15 @@ pub struct Flow {
 	pub dense: bool,
 }
 
+/// 名前と負の番号を解いた、子の範囲の片方の端。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Edge {
+	Auto,
+	/// 指定された範囲の最初の線を0とする番号。
+	Line(i32),
+	Span(usize),
+}
+
 /// 線の番号を解いた範囲。`start` は、指定された範囲の最初の線を0とする。
 #[derive(Clone, Copy)]
 struct Request {
@@ -56,26 +63,18 @@ impl Span {
 }
 
 impl Request {
-	/// 始まりと終わりの線から範囲を作る。`explicit` は指定された列や行の数。
-	fn new(lines: [GridLine; 2], explicit: usize) -> Self {
-		let index = |line: i32| match line > 0 {
-			true => line - 1,
-			false => explicit as i32 + 1 + line,
+	/// 始まりと終わりの線から範囲を作る。
+	fn new(edges: [Edge; 2]) -> Self {
+		let (start, len) = match edges {
+			[Edge::Line(a), Edge::Line(b)] => (Some(a.min(b)), a.abs_diff(b).max(1) as usize),
+			[Edge::Line(a), Edge::Span(len)] => (Some(a), len),
+			[Edge::Line(a), Edge::Auto] => (Some(a), 1),
+			[Edge::Span(len), Edge::Line(b)] => (Some(b - len as i32), len),
+			[Edge::Auto, Edge::Line(b)] => (Some(b - 1), 1),
+			[Edge::Span(len), _] | [Edge::Auto, Edge::Span(len)] => (None, len),
+			[Edge::Auto, Edge::Auto] => (None, 1),
 		};
-		let (start, len) = match lines {
-			[GridLine::Line(a), GridLine::Line(b)] => {
-				let (a, b) = (index(a), index(b));
-				(Some(a.min(b)), a.abs_diff(b).max(1) as usize)
-			}
-			[GridLine::Line(a), GridLine::Span(len)] => (Some(index(a)), len.into()),
-			[GridLine::Line(a), GridLine::Auto] => (Some(index(a)), 1),
-			[GridLine::Span(len), GridLine::Line(b)] => {
-				(Some(index(b) - i32::from(len)), len.into())
-			}
-			[GridLine::Auto, GridLine::Line(b)] => (Some(index(b) - 1), 1),
-			[GridLine::Span(len), _] | [GridLine::Auto, GridLine::Span(len)] => (None, len.into()),
-			[GridLine::Auto, GridLine::Auto] => (None, 1),
-		};
+
 		Self { start, len }
 	}
 
@@ -270,10 +269,10 @@ fn limit_spans(requests: &mut [[Request; 2]]) {
 }
 
 /// 子の `[列, 行]` の線から、置く範囲を決める。並びは子の順のまま返す。
-pub fn place_items(items: &[[[GridLine; 2]; 2]], explicit: [usize; 2], flow: Flow) -> Placement {
+pub fn place_items(items: &[[[Edge; 2]; 2]], explicit: [usize; 2], flow: Flow) -> Placement {
 	let (minor, major) = (usize::from(flow.column), usize::from(!flow.column));
 	let mut requests: Vec<[Request; 2]> = (items.iter())
-		.map(|lines| [0, 1].map(|axis| Request::new(lines[axis], explicit[axis])))
+		.map(|edges| edges.map(Request::new))
 		.collect();
 	limit_spans(&mut requests);
 	let before = [0, 1].map(|axis| {
