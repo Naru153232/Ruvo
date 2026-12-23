@@ -11,6 +11,7 @@
 - 入力欄で右から左へ書く文字を右に寄せ、左右のキーで見た目の向きにキャレットが動くようにしました。Web は未対応です。
 - 共通エンジンに[複数行の入力欄](docs/decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。SDK の部品と各ホストの改行キーへの接続は未対応です。
 - Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
+- [機密情報の保存](docs/use/secure-storage.md)、[生体認証](docs/use/biometrics.md)、[共有](docs/use/share.md)の SDK とテスト用の代役を追加しました。今は Web の共有だけがつながります。
 - [Network.request()](docs/use/network.md) を追加しました。https の宛先と文字列をやり取りでき、中止、時間切れ、大きさの上限に対応します。今は Web だけで使えます。
 - [Location.current()](docs/api/location.md) と[いまの座標](examples/location/src/App.tsx) を追加しました。Web と、Android・iOS・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
 - 文字列を指定した [`import()`](docs/compiler.md) で同梱モジュールを遅延評価できます。`velix inspect --json` の `lazyModules` に対象を表示します。
