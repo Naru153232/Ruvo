@@ -3153,6 +3153,7 @@ dependencies = [
  "velix-dev-client",
  "velix-engine",
  "velix-js-jsc",
+ "velix-location-apple",
  "velix-notifications-apple",
  "velix-platform",
  "velix-protocol",
