@@ -2,8 +2,8 @@
 
 use oxc::allocator::{Allocator, TakeIn, Vec as ArenaVec};
 use oxc::ast::ast::{
-	Argument, ArrowFunctionExpression, AwaitExpression, BindingIdentifier, Expression, Function,
-	ImportMeta, Program, StringLiteral,
+	Argument, ArrowFunctionExpression, AwaitExpression, BindingIdentifier, Decorator, Expression,
+	ForOfStatement, Function, ImportMeta, Program, StringLiteral,
 };
 use oxc::ast::builder::AstBuilder;
 use oxc::ast_visit::{VisitMut, walk_mut};
@@ -28,6 +28,13 @@ pub(crate) fn rewrite<'a>(
 		lazy: false,
 		shadow: None,
 	};
+	// 先頭の `#!` は関数の本体に入れると構文エラーになる。
+	if let Some(hashbang) = &program.hashbang {
+		visitor.found.push((
+			hashbang.span.start as usize,
+			"先頭の #! の行には対応していません。削除してください",
+		));
+	}
 
 	visitor.visit_program(program);
 
@@ -117,6 +124,27 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		}
 
 		walk_mut::walk_await_expression(self, expression);
+	}
+
+	/// モジュール直下の `for await` も、直下の `await` と同じく使えない。
+	fn visit_for_of_statement(&mut self, statement: &mut ForOfStatement<'a>) {
+		if statement.r#await && self.depth == 0 {
+			self.found.push((
+				statement.span.start as usize,
+				"モジュール直下の for await には対応していません。async 関数の中に書いてください",
+			));
+		}
+
+		walk_mut::walk_for_of_statement(self, statement);
+	}
+
+	/// デコレーターは変換せずに残り、実行時に構文エラーになるため、ここで知らせる。
+	fn visit_decorator(&mut self, decorator: &mut Decorator<'a>) {
+		self.found.push((
+			decorator.span.start as usize,
+			"デコレーターには対応していません",
+		));
+		walk_mut::walk_decorator(self, decorator);
 	}
 
 	/// 関数の中かどうかを数える。

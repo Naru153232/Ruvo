@@ -31,6 +31,7 @@ fn name_of(root: &Path) -> Result<&str> {
 				.strip_prefix(prefix)
 				.is_some_and(|s| matches!(s.as_bytes(), [b'1'..=b'9']))
 		});
+
 	ensure!(
 		valid && !reserved,
 		"プロジェクト名には英数字で始まる英数字・-・_（100 字まで）を使い、予約名を避けてください"
@@ -41,6 +42,7 @@ fn name_of(root: &Path) -> Result<&str> {
 /// 既存のディレクトリやリンクは上書きしない。生成した型情報は IDE からも直接参照できる。
 pub fn create(root: &Path, source: &Path) -> Result<()> {
 	let name = name_of(root)?;
+
 	fs::create_dir(root).with_context(|| {
 		format!(
 			"{} を作成できません。存在するファイルを避け、親ディレクトリを確認してください",
@@ -55,7 +57,9 @@ pub fn init(root: &Path, source: &Path) -> Result<()> {
 	let root = root
 		.canonicalize()
 		.context("既存のディレクトリを指定してください")?;
+
 	ensure!(root.is_dir(), "ディレクトリを指定してください");
+
 	for name in ["src", "types", "tsconfig.json", "package.json"] {
 		match root.join(name).symlink_metadata() {
 			Err(err) if err.kind() == std::io::ErrorKind::NotFound => (),
@@ -63,7 +67,9 @@ pub fn init(root: &Path, source: &Path) -> Result<()> {
 			Err(err) => return Err(err.into()),
 		}
 	}
+
 	let name = name_of(&root).unwrap_or("velix-app");
+
 	populate(&root, name, source)
 }
 
@@ -76,6 +82,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
 		name.to_ascii_lowercase()
 	);
+
 	for (file, text) in [
 		("src/App.tsx", APP),
 		("src/App.css", CSS),
@@ -90,16 +97,21 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		if file == ".gitignore" && root.join(file).symlink_metadata().is_ok() {
 			continue;
 		}
+
 		File::create_new(root.join(file))?.write_all(text.as_bytes())?;
 	}
+
 	write_sdk(root)?;
 	println!("{} を作成しました。", root.display());
+
 	crate::doctor::report_missing(root, source);
+
 	let target = if cfg!(target_os = "macos") {
 		"macos"
 	} else {
 		"web"
 	};
+
 	println!(
 		"次は {} に移動し、velix check と velix dev {target} を実行します。",
 		root.display()
@@ -120,9 +132,11 @@ pub fn typescript_module(root: &Path, source: &Path) -> Option<std::path::PathBu
 pub fn typescript(root: &Path, source: &Path) -> Command {
 	if let Some(module) = typescript_module(root, source) {
 		let mut node = Command::new("node");
+
 		node.arg(module.join("bin/tsc"));
 		return node;
 	}
+
 	Command::new(if cfg!(windows) { "tsc.cmd" } else { "tsc" })
 }
 
@@ -182,6 +196,7 @@ fn validate(
 		.canonicalize()
 		.context("アプリのディレクトリを指定してください")?;
 	let config = root.join("tsconfig.json");
+
 	ensure!(
 		config.is_file(),
 		"{} がありません。--root でアプリを指定してください",
@@ -190,6 +205,7 @@ fn validate(
 	let (update, ui) = {
 		let mut compiler = Compiler::new(&root, entry);
 		let update = compiler.build_all()?;
+
 		(update, compiler.ui_summary().cloned().unwrap_or_default())
 	};
 	let status = typescript(&root, source)
@@ -198,9 +214,11 @@ fn validate(
 		.arg(config)
 		.status()
 		.context("TypeScript を起動できません。Node.js と npm install を確認してください")?;
+
 	if !status.success() {
 		bail!("TypeScript の型検査に失敗しました。上記の箇所を修正してください");
 	}
+
 	crate::styles::report(&update.styles);
 	eprintln!(
 		"検査成功 • モジュール {} 件、CSS {} 件",
@@ -214,14 +232,17 @@ fn validate(
 fn write_sdk(root: &Path) -> Result<()> {
 	let output = crate::output::Output::new(root, Path::new("types/velix"))?;
 	let stage = output.staging();
+
 	fs::create_dir(&stage)?;
 	fs::write(
 		stage.join("config.ts"),
 		include_str!("../../../packages/velix/src/config.ts"),
 	)?;
+
 	for (_, file, text) in velix_compiler::SDK_SOURCES {
 		File::create_new(stage.join(file))?.write_all(text.as_bytes())?;
 	}
+
 	output.publish()?;
 	Ok(())
 }
@@ -229,6 +250,7 @@ fn write_sdk(root: &Path) -> Result<()> {
 /// インストール済み CLI とアプリの型をそろえる。アプリの実装や npm の依存には触れない。
 pub fn upgrade(root: &Path) -> Result<()> {
 	let root = root.canonicalize()?;
+
 	ensure!(
 		root.join("tsconfig.json").is_file() && root.join("types/.velix.velix-sha256").is_file(),
 		"このプロジェクトには SDK の生成記録がありません。velix create / init で作成したプロジェクトを指定してください"
@@ -252,6 +274,7 @@ pub fn format(root: &Path, source: &Path, check: bool) -> Result<()> {
 		.current_dir(root)
 		.status()
 		.context("Node.js を起動できません")?;
+
 	ensure!(status.success(), "整形結果を確認してください");
 	Ok(())
 }
