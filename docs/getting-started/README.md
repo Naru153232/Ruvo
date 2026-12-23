@@ -2,7 +2,7 @@
 
 ## 1. 開発ツールを準備する
 
-リポジトリのルートで以下を実行します。Rust は stable 1.97 以上を使います。CLI とコンパイラは新しい Rust を必要とします。Node.js 24 と npm は型検査と SDK 開発に使います。
+リポジトリのルートで以下を実行します。Rust は [rustup](https://rustup.rs) で導入します。このリポジトリは [`rust-toolchain.toml`](../../rust-toolchain.toml) で版と対象ターゲットを固定しているため、最初の `cargo` の実行時に自動で取得します。Node.js 24 と npm は型検査と SDK 開発に使います。
 
 ```sh
 rustc --version
