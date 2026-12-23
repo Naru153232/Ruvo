@@ -9,6 +9,7 @@
  */
 package dev.velix.shell;
 
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
@@ -18,6 +19,7 @@ final class JniTest implements HostCallbacks {
 
 	private final Semaphore events = new Semaphore(0);
 	private String clipboard;
+	private String decoded;
 
 	/** 通信用のスレッドからの知らせを数える。 */
 	@Override
@@ -35,6 +37,15 @@ final class JniTest implements HostCallbacks {
 	@Override
 	public void writeClipboard(String text) {
 		clipboard = text;
+	}
+
+	/** 届いた中身を覚え、1画素の画像を返す。 */
+	@Override
+	public byte[] decodeImage(byte[] data, int[] size) {
+		decoded = new String(data, StandardCharsets.UTF_8);
+		size[0] = 1;
+		size[1] = 1;
+		return new byte[] {1, 2, 3, (byte) 255};
 	}
 
 	/** 値が同じかを確かめる。 */
@@ -94,6 +105,7 @@ final class JniTest implements HostCallbacks {
 			check("サーバーから届く", true, events.tryAcquire(20, TimeUnit.SECONDS));
 			Native.receive(id);
 		}
+		check("画像の中身", "画像", decoded);
 		int[] output = new int[Native.OUTPUT_SIZE];
 		Native.takeOutput(id, output);
 		check("描画の依頼", true, (output[Native.OUT_FLAGS] & Native.FRAME) != 0);

@@ -4,6 +4,7 @@
  * 主な機能
  * - 開発サーバーから届いたことの通知
  * - クリップボードの読み書き
+ * - 画像の読み込み
  */
 package dev.velix.shell;
 
@@ -17,4 +18,12 @@ interface HostCallbacks {
 
 	/** クリップボードへ文字列を書く。 */
 	void writeClipboard(String text);
+
+	/**
+	 * 画像ファイルの中身を読む。
+	 *
+	 * @param size 幅と高さを書き込む、長さ2の配列
+	 * @return アルファを乗算済みの RGBA。読めなければ null
+	 */
+	byte[] decodeImage(byte[] data, int[] size);
 }

@@ -1,0 +1,107 @@
+//! `import` した画像が、OS での読み込みを経て画面に描かれることを確認する。
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use velix_platform::{LogLevel, RenderError};
+use velix_protocol::{Asset, Module, ServerMessage, Update};
+use velix_render_cpu::Frame;
+use velix_shell_android::host::Host;
+use velix_shell_android::services::{Image, Services, Surface};
+use velix_shell_android::viewport::WindowMetrics;
+
+/// `red` だけを、幅2、高さ1の赤い画像として読む OS。
+#[derive(Default)]
+struct FakeOs {
+	logs: RefCell<Vec<String>>,
+}
+
+impl Services for FakeOs {
+	/// 記録をためる。
+	fn log(&self, _level: LogLevel, message: &str) {
+		self.logs.borrow_mut().push(message.to_owned());
+	}
+	/// 使わない。
+	fn read_clipboard(&self) -> Option<String> {
+		None
+	}
+	/// 使わない。
+	fn write_clipboard(&self, _text: &str) {}
+	/// 決まった画像を返す。
+	fn decode_image(&self, data: &[u8]) -> Option<Image> {
+		(data == b"red").then(|| Image {
+			width: 2,
+			height: 1,
+			pixels: [255, 0, 0, 255].repeat(2),
+		})
+	}
+}
+
+/// 最後に表示した画素を覚える描画面。
+struct FakeSurface(Rc<RefCell<Vec<u8>>>);
+
+impl Surface for FakeSurface {
+	/// 画素を写す。
+	fn present(&mut self, frame: Frame<'_>) -> Result<(), RenderError> {
+		*self.0.borrow_mut() = frame.pixels.to_vec();
+		Ok(())
+	}
+}
+
+/// 左上に `source` の画像を1つ置いたアプリへ `data` を送り、左上の画素と記録を返す。
+fn show(source: &str, data: &[u8]) -> ([u8; 4], Vec<String>) {
+	let metrics = WindowMetrics {
+		width: 20.0,
+		height: 20.0,
+		density: 1.0,
+		bars: [0.0; 4],
+		ime_bottom: 0.0,
+		dark: false,
+		reduced_motion: false,
+	};
+	let os = Rc::new(FakeOs::default());
+	let mut host = Host::new(os.clone(), None, &metrics, "ja-JP", || {}).unwrap();
+	let pixels = Rc::default();
+	host.set_surface(Some(Box::new(FakeSurface(Rc::clone(&pixels)))));
+	let code = format!(
+		"globalThis.__velix.commit([['create',1,'view'],['create',2,'image'],
+			['prop',2,'src','{source}'],['insert',1,2,null],['root',1]]);"
+	);
+	let update = ServerMessage::Update(Update {
+		rev: 1,
+		entry: "src/App.tsx".into(),
+		modules: vec![Module {
+			id: "src/App.tsx".into(),
+			code,
+			map: None,
+		}],
+		assets: vec![Asset {
+			id: "src/logo.png".into(),
+			data: data.to_vec(),
+		}],
+		..Update::default()
+	});
+	host.receive(&update.to_json());
+	assert!(host.take_output().frame);
+	host.draw();
+	let pixel = pixels.borrow()[..4].try_into().unwrap();
+	(pixel, os.logs.take())
+}
+
+/// 読み込んだ画像の画素が、そのまま画面に出る。
+#[test]
+fn shows_imported_images() {
+	let (pixel, logs) = show("velix-asset:src/logo.png", b"red");
+	assert_eq!(pixel, [255, 0, 0, 255], "{logs:?}");
+}
+
+/// OS が読めない画像は、ファイル名の分かる記録になる。
+#[test]
+fn reports_unreadable_images() {
+	let (pixel, logs) = show("velix-asset:src/logo.png", b"broken");
+	assert_ne!(pixel, [255, 0, 0, 255]);
+	assert!(
+		logs.iter().any(|log| log.contains("src/logo.png")),
+		"{logs:?}"
+	);
+}

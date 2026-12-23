@@ -1,13 +1,21 @@
 //! ホストの共通部分が、OS に頼む処理の境界を定義する。
 //!
 //! 主な機能
-//! - 記録とクリップボード
+//! - 記録とクリップボード、画像の読み込み
 //! - 描画面への表示
 //!
 //! Android では bridge.rs と window.rs が、テストでは記録するだけの代役が実装する。
 
 use velix_platform::{LogLevel, RenderError};
 use velix_render_cpu::Frame;
+
+/// 読み込んだ画像。画素はアルファを乗算済みの RGBA8 で、上の行から並ぶ。
+#[derive(Debug, Clone, PartialEq)]
+pub struct Image {
+	pub width: u16,
+	pub height: u16,
+	pub pixels: Vec<u8>,
+}
 
 /// OS に頼む処理。Engine の処理中に呼ばれるので、ここから Engine を呼び返さない。
 pub trait Services {
@@ -19,6 +27,9 @@ pub trait Services {
 
 	/// クリップボードへ文字列を書く。
 	fn write_clipboard(&self, text: &str);
+
+	/// 画像ファイルの中身を読む。OS が読めない形式なら `None`。
+	fn decode_image(&self, data: &[u8]) -> Option<Image>;
 }
 
 /// OS が用意した描画面。破棄すると OS に返す。

@@ -15,8 +15,8 @@ use velix_dev_client::{DevLink, LinkEvent};
 use velix_engine::{EditCommand, Engine};
 use velix_js_quickjs::QuickJsEngine;
 use velix_platform::{
-	Event, KeyEvent, Lifecycle, LogLevel, Platform, PointerKind, PointerPhase, TextInput, Viewport,
-	WheelEvent,
+	Event, KeyEvent, Lifecycle, LogLevel, Platform, PointerKind, PointerPhase, Size, TextInput,
+	Viewport, WheelEvent,
 };
 use velix_protocol::ServerMessage;
 use velix_render_cpu::CpuRenderer;
@@ -27,7 +27,7 @@ use crate::keys;
 use crate::motion::{Motion, Pointers};
 use crate::output::Output;
 use crate::platform::{AndroidPlatform, Requests};
-use crate::services::{Services, Surface};
+use crate::services::{Image, Services, Surface};
 use crate::text::{ImeSession, TextState};
 use crate::viewport::WindowMetrics;
 
@@ -359,20 +359,42 @@ impl Host {
 		crate::text::TextEditor::state(&self.engine)
 	}
 
+	/// 読み込んだ画像を描画に渡し、大きさを Engine に知らせる。
+	fn load_images(&mut self) {
+		let mut requests = self.requests.borrow_mut();
+		let images = std::mem::take(&mut requests.images);
+		let released = std::mem::take(&mut requests.released);
+		drop(requests);
+		for (id, result) in images {
+			let result = result.and_then(|image| {
+				let Image {
+					width,
+					height,
+					pixels,
+				} = image;
+				if !self.renderer.set_image(id, width, height, &pixels) {
+					return Err("画素の数が画像の大きさと合いません".to_owned());
+				}
+				Ok(Size {
+					width: width.into(),
+					height: height.into(),
+				})
+			});
+			self.engine.handle(Event::ImageLoaded { id, result });
+		}
+		for id in released {
+			self.renderer.remove_image(id);
+		}
+		// 知らせを受けたアプリが別の画像を頼んだら、次の画面更新で続きを行う。
+		let mut requests = self.requests.borrow_mut();
+		requests.frame |= !requests.images.is_empty();
+	}
+
 	/// ここまでの処理で、Java 側に頼むことになったものを取り出す。
 	pub fn take_output(&mut self) -> Output {
+		self.load_images();
 		let mut requests = self.requests.take();
-		if !requests.images.is_empty() {
-			for id in std::mem::take(&mut requests.images) {
-				let result = Err("Android ではまだ画像を読み込めません".to_owned());
-				self.engine.handle(Event::ImageLoaded { id, result });
-			}
-			let more = self.requests.take();
-			requests.frame |= more.frame;
-			requests.wake = more.wake.or(requests.wake);
-			requests.text_input = more.text_input.or(requests.text_input);
-			requests.text_changed |= more.text_changed;
-		}
+		self.requests.borrow_mut().images = std::mem::take(&mut requests.images);
 		self.dirty |= requests.frame;
 		let now = self.engine.platform_mut().now();
 		let wake = requests

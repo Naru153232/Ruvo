@@ -10,7 +10,7 @@ use velix_shell_android::host::Host;
 use velix_shell_android::keys;
 use velix_shell_android::motion::{Motion, Pointer};
 use velix_shell_android::output::Output;
-use velix_shell_android::services::{Services, Surface};
+use velix_shell_android::services::{Image, Services, Surface};
 use velix_shell_android::viewport::WindowMetrics;
 
 /// 記録とクリップボードを覚えるだけの OS。
@@ -32,6 +32,10 @@ impl Services for FakeOs {
 	/// クリップボードに書く。
 	fn write_clipboard(&self, text: &str) {
 		*self.clipboard.borrow_mut() = Some(text.to_owned());
+	}
+	/// 画像は読めない。
+	fn decode_image(&self, _data: &[u8]) -> Option<Image> {
+		None
 	}
 }
 

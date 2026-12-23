@@ -9,12 +9,13 @@ use std::process::{Command, Stdio};
 use std::thread;
 
 use tungstenite::Message;
-use velix_protocol::{EngineMessage, Module, ServerMessage, Style, Update};
+use velix_protocol::{Asset, EngineMessage, Module, ServerMessage, Style, Update};
 
-/// 画面の上端に入力欄が1つあるアプリ。
+/// 画面の上端に入力欄が1つ、その下に画像があるアプリ。
 const APP: &str = "
 const { commit } = globalThis.__velix;
-commit([['create',1,'view'],['create',2,'input'],['insert',1,2,null],['root',1]]);
+commit([['create',1,'view'],['create',2,'input'],['insert',1,2,null],
+	['create',3,'image'],['prop',3,'src','velix-asset:src/logo.png'],['insert',1,3,null],['root',1]]);
 ";
 
 /// JDK のコマンドの場所を返す。`JAVA_HOME` がなければ `PATH` から探す。
@@ -59,6 +60,10 @@ fn serve(listener: &TcpListener) {
 		styles: vec![Style {
 			id: "src/App.css".into(),
 			css: "input { height: 50px; width: 200px }".into(),
+		}],
+		assets: vec![Asset {
+			id: "src/logo.png".into(),
+			data: "画像".into(),
 		}],
 		..Update::default()
 	});

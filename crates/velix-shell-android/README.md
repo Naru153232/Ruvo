@@ -55,7 +55,7 @@ adb shell "run-as dev.velix.shell sh -c 'umask 077; mkdir -p files; cat > files/
 
 ## まだできないこと
 
-- 画像の表示。読み込みに失敗したものとして扱う。
+- `import` していない画像(URL やパス)の表示。JPEG の撮影方向も反映しない。
 - 選択範囲のハンドルと、コピーなどのメニューの表示。
 - TalkBack への対応。
 - IME への文字の位置の通知(CursorAnchorInfo)と、戻る操作の途中の予告表示。
