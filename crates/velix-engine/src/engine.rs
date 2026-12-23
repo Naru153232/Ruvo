@@ -670,6 +670,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				|| !self.tree.restyle.is_empty()
 				|| !self.tree.moving.is_empty()
 				|| self.input.scrolling.is_moving()
+				|| self.input.auto_scroll.is_some()
 				|| self.measures.is_pending())
 	}
 
@@ -723,6 +724,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 
 			self.advance_scroll(now);
+			self.auto_scroll(now);
 		}
 
 		self.update_layout(now);
