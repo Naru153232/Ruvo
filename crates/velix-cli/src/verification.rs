@@ -153,13 +153,17 @@ impl Project {
 		} else {
 			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
 			println!(
-				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {}",
+				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {}",
 				bundle.features.storage,
 				bundle.features.files,
 				bundle.features.haptics,
 				bundle.features.notifications,
 				bundle.features.camera,
-				bundle.features.location
+				bundle.features.location,
+				bundle.features.network,
+				bundle.features.secrets,
+				bundle.features.biometrics,
+				bundle.features.share
 			);
 
 			match &bundle.lazy_modules {

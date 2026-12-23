@@ -49,6 +49,11 @@ impl Build {
 			location: requested.location && matches!(self.platform, "android" | "macos"),
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
+			// 対応するホストを追加するまで、使われない Cargo features を渡さない。
+			network: false,
+			secrets: false,
+			biometrics: false,
+			share: false,
 		};
 		let strip = if matches!(mode, Optimization::Size) {
 			"symbols"

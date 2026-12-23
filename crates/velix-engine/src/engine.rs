@@ -48,6 +48,8 @@ pub struct Engine<P, J, T> {
 	notifications: crate::notifications::Notifications,
 	/// 前面で一件だけ受け付ける位置の取得。
 	location: crate::location::Location,
+	/// 通信、機密情報、本人確認と共有の結果待ち。
+	services: crate::service::Services,
 	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
 	pub(crate) camera: crate::camera::Camera,
 	/// 受け取った画像ファイルの中身。
@@ -129,6 +131,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			storage_wake: None,
 			notifications: Default::default(),
 			location: Default::default(),
+			services: Default::default(),
 			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
@@ -137,12 +140,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			(s.supports_settings(), s.supports_files())
 		});
 		let support = engine.platform.device_support();
+		let services = engine.platform.service_support();
 		let host = json!({
 			"name": engine.platform.name(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
 			"notifications": engine.platform.supports_notifications(),
 			"location": engine.platform.supports_location(),
 			"camera": engine.platform.supports_camera(),
+			"network": services.network, "secrets": services.secrets,
+			"biometrics": services.biometrics, "share": services.share,
 		});
 
 		engine.emit(0, "hostInfo", host);
@@ -275,6 +281,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Err(error) => self.report(&error, None),
 		}
 
+		self.collect_and_report(false);
+		self.settle();
+	}
+
+	/// ホストが UI スレッドで通信や保存などの結果を返す。中止した依頼の結果は捨てる。
+	pub fn complete_service(
+		&mut self,
+		token: u64,
+		result: Result<velix_platform::ServiceReply, velix_platform::DeviceError>,
+	) {
+		match self
+			.services
+			.complete(&mut self.js, self.platform.now(), token, result)
+		{
+			Ok(false) => return,
+			Ok(true) => (),
+			Err(error) => self.report(&error, None),
+		}
 		self.collect_and_report(false);
 		self.settle();
 	}
@@ -467,6 +491,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.report(&error, None);
 			}
 
+			return;
+		}
+
+		if kind == "service" {
+			if let Err(error) =
+				self.services
+					.request(&mut self.platform, &mut self.js, gesture, target, &op[2..])
+			{
+				self.report(&error, None);
+			}
 			return;
 		}
 
