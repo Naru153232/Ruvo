@@ -73,6 +73,8 @@ fn metrics() -> WindowMetrics {
 		ime_bottom: 0.0,
 		dark: false,
 		reduced_motion: false,
+		font_scale: 1.0,
+		high_contrast: false,
 	}
 }
 

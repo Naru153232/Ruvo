@@ -17,8 +17,12 @@ pub struct WindowMetrics {
 	pub bars: [f32; 4],
 	/// キーボードが下端から隠す高さ。ナビゲーションバーの高さを含む。
 	pub ime_bottom: f32,
+	/// OS の文字サイズの設定。標準を 1 とする倍率で、Engine が文字に掛ける。
+	pub font_scale: f32,
 	pub dark: bool,
 	pub reduced_motion: bool,
+	/// 高コントラスト文字の設定。
+	pub high_contrast: bool,
 }
 
 impl WindowMetrics {
@@ -42,6 +46,9 @@ impl WindowMetrics {
 		};
 		viewport.keyboard_height = logical(self.ime_bottom).min(viewport.height);
 		viewport.reduced_motion = self.reduced_motion;
+		viewport.font_scale = self.font_scale;
+		viewport.high_contrast = self.high_contrast;
+
 		if self.dark {
 			viewport.color_scheme = ColorScheme::Dark;
 		}

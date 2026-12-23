@@ -550,6 +550,11 @@ impl Host {
 		self.engine.accessibility_activate(node)
 	}
 
+	/// 支援技術からスライダーを1段階だけ動かし、アプリが受け取ったかを返す。
+	pub fn adjust(&mut self, node: u64, increase: bool) -> bool {
+		self.engine.accessibility_adjust(node, increase)
+	}
+
 	/// 画面の代わりに表示する説明を返す。
 	pub fn status(&self) -> Option<&str> {
 		self.status.as_deref()
