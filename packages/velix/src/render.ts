@@ -119,15 +119,21 @@ function toList(children: Child): Child[] {
 function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instance[] {
 	/** key があれば key、なければ位置で枠の名前を作る。 */
 	const slot = (key: unknown, index: number) =>
-		key === null || key === undefined ? `#${index}` : `k${key}`;
+		key === null || key === undefined ? `#${index}` : `k${typeof key}:${key}`;
 	const old = new Map<string, Instance>();
 	previous.forEach((instance, i) =>
 		old.set(slot("key" in instance ? instance.key : null, i), instance),
 	);
 
+	const keys = new Set<string>();
+	// 同じ兄弟に同じ key が二度あると、次の描画で古い要素の所有者を見失う。
 	const result = next.map((child, i) => {
 		const node = toVNode(child);
 		const name = slot(node && typeof node !== "string" ? node.key : null, i);
+		if (name.startsWith("k")) {
+			if (keys.has(name)) throw new Error("Velix: 同じ親の中で key が重複しています");
+			keys.add(name);
+		}
 		const match = old.get(name);
 		if (match && sameKind(match, node)) {
 			old.delete(name);
@@ -150,21 +156,49 @@ export function hostIds(instance: Instance): number[] {
 	return [instance.id];
 }
 
-/** `previous` を `next` にする insert を出す。 */
-function placeChildren(pass: Pass, parent: number, previous: number[], next: number[]): void {
-	const wanted = new Set(next);
-	const order = previous.filter((id) => wanted.has(id));
-	let before: number | null = null;
-	for (let i = next.length - 1; i >= 0; i--) {
-		const id = next[i]!;
-		const at = order.indexOf(id);
-		const follows = at < 0 ? null : (order[at + 1] ?? null);
-		if (at < 0 || follows !== before) {
-			if (at >= 0) order.splice(at, 1);
-			order.splice(before === null ? order.length : order.indexOf(before), 0, id);
-			pass.ops.push(["insert", parent, id, before]);
+/**
+ * 旧位置の最長増加部分列を求め、その順序を維持できる要素を返す。
+ * 兄弟ごとに配列を繰り返し検索せず、O(n log n) で移動対象を決める。
+ */
+function stationary(previous: number[], next: number[]): Set<number> {
+	const position = new Map<number, number>();
+	previous.forEach((id, index) => position.set(id, index));
+	const tails: number[] = [];
+	const indices: number[] = [];
+	const parent = new Int32Array(next.length);
+	for (let i = 0; i < next.length; i++) {
+		const old = position.get(next[i]!);
+		if (old === undefined) continue;
+		let low = 0;
+		let high = tails.length;
+		while (low < high) {
+			const mid = (low + high) >>> 1;
+			if (tails[mid]! < old) low = mid + 1;
+			else high = mid;
 		}
-		before = id;
+		tails[low] = old;
+		parent[i] = low === 0 ? -1 : indices[low - 1]!;
+		indices[low] = i;
+	}
+	const keep = new Set<number>();
+	for (let i = indices.at(-1) ?? -1; i >= 0; i = parent[i]!) keep.add(next[i]!);
+	return keep;
+}
+
+/** 末尾への追加は順番に行う。移動時は挿入先が先に確定するよう後ろから並べる。 */
+function placeChildren(pass: Pass, parent: number, previous: number[], next: number[]): void {
+	if (next.length === 0) return;
+	if (previous.length <= next.length && previous.every((id, i) => next[i] === id)) {
+		for (let i = previous.length; i < next.length; i++) {
+			pass.ops.push(["insert", parent, next[i], null]);
+		}
+		return;
+	}
+	const keep = stationary(previous, next);
+	for (let i = next.length - 1; i >= 0; i--) {
+		if (!keep.has(next[i]!)) {
+			pass.ops.push(["insert", parent, next[i], next[i + 1] ?? null]);
+		}
 	}
 }
 
