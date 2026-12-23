@@ -1,0 +1,17 @@
+[package]
+name = "velix-shell-web"
+description = "The Web host: runs the shared engine as WebAssembly and draws on a canvas"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+velix-engine.workspace = true
+velix-platform.workspace = true
+velix-protocol.workspace = true
+unicode-linebreak = "0.1"
+unicode-segmentation = "1"

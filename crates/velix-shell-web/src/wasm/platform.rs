@@ -1,0 +1,117 @@
+//! Engine がブラウザに頼む処理。
+
+use velix_platform::{Cursor, ImageId, LogLevel, Platform, TextInput, Time};
+use velix_protocol::{EngineError, EngineMessage};
+
+use super::ffi;
+
+/// ブラウザのページを1つのアプリとして扱う。
+#[derive(Default)]
+pub struct BrowserPlatform {
+	pub text_input: Option<TextInput>,
+	/// 入力欄の状態がブラウザ側とずれている可能性がある。
+	///
+	/// 要素のフォーカスを変えるとイベントが同期で届くので、Engine の処理中には反映せず、
+	/// 処理が終わってから [`App`](super::app::App) が反映する。
+	pub is_text_input_stale: bool,
+}
+
+impl Platform for BrowserPlatform {
+	/// `velix dev web` の名前を返す。
+	fn name(&self) -> &str {
+		"web"
+	}
+
+	/// `performance.now()` を返す。
+	fn now(&self) -> Time {
+		ffi::now()
+	}
+
+	/// 重複した依頼はブラウザ側でまとめる。
+	fn request_frame(&mut self) {
+		ffi::request_frame();
+	}
+
+	/// タイマーを1つだけ使う。
+	fn wake_at(&mut self, time: Option<Time>) {
+		ffi::wake_after(time.map_or(-1.0, |time| (time - ffi::now()).max(0.0)));
+	}
+
+	/// 送るとともに、エラーは画面にも出し、更新が成功したら消す。
+	fn send(&mut self, message: EngineMessage) {
+		match &message {
+			EngineMessage::Applied { .. } => ffi::diagnostic(""),
+			EngineMessage::Error(error) => ffi::diagnostic(&describe(error)),
+			_ => {}
+		}
+		ffi::send(&message.to_json());
+	}
+
+	/// ブラウザのコンソールに書く。
+	fn log(&mut self, level: LogLevel, message: &str) {
+		let level = match level {
+			LogLevel::Debug => 0,
+			LogLevel::Info => 1,
+			LogLevel::Warn => 2,
+			LogLevel::Error => 3,
+		};
+		ffi::log(level, message);
+	}
+
+	/// CSS のカーソルに直す。
+	fn set_cursor(&mut self, cursor: Cursor) {
+		ffi::set_cursor(match cursor {
+			Cursor::Default => "default",
+			Cursor::Pointer => "pointer",
+			Cursor::Text => "text",
+			Cursor::Grab => "grab",
+			Cursor::Grabbing => "grabbing",
+			Cursor::NotAllowed => "not-allowed",
+			Cursor::Move => "move",
+			Cursor::Crosshair => "crosshair",
+			Cursor::Wait => "wait",
+			Cursor::ColResize => "col-resize",
+			Cursor::RowResize => "row-resize",
+			Cursor::None => "none",
+		});
+	}
+
+	/// 後で反映するために覚える。
+	fn set_text_input(&mut self, input: Option<TextInput>) {
+		self.text_input = input;
+		self.is_text_input_stale = true;
+	}
+
+	/// 後で反映するために覚える。
+	fn text_input_changed(&mut self) {
+		self.is_text_input_stale = true;
+	}
+
+	/// 非同期で書く。利用者の操作の処理中でないと、ブラウザが拒むことがある。
+	fn write_clipboard(&mut self, text: &str) {
+		ffi::write_clipboard(text);
+	}
+
+	/// 読み込みを始める。
+	fn load_image(&mut self, id: ImageId, source: &str) {
+		ffi::load_image(id, source);
+	}
+
+	/// 画像を手放す。
+	fn release_image(&mut self, id: ImageId) {
+		ffi::release_image(id);
+	}
+}
+
+/// エラーを、位置を先に書いた1つの文にする。
+fn describe(error: &EngineError) -> String {
+	let mut place = error.module.clone().unwrap_or_default();
+	for number in [error.line, error.column].into_iter().flatten() {
+		place.push_str(&format!(":{number}"));
+	}
+	if place.is_empty() {
+		error.message.clone()
+	} else {
+		format!("{place}\n{}", error.message)
+	}
+}
