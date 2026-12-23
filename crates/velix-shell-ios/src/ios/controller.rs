@@ -166,7 +166,7 @@ define_class!(
 			self.update_viewport();
 		}
 
-		/// 「視差効果を減らす」の設定が変わった。
+		/// 視差効果、コントラスト、文字の大きさのどれかの設定が変わった。
 		#[unsafe(method(accessibilityChanged:))]
 		fn accessibility_changed(&self, _notification: &NSNotification) {
 			self.update_viewport();
