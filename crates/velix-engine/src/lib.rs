@@ -1,2 +1,24 @@
-//! OSとJSエンジンに依存しない、Velixの共通Engine。
+//! Velixの共通Engine。UIツリー、CSS、配置、入力、動きを持ち、描画命令を作る。
+//!
+//! OS、JSエンジン、描画方法には依存しない。ホストは [`Engine::new`] に自分の実装を渡し、
+//! 更新を [`Engine::apply_update`]、OSのイベントを [`Engine::handle`] に渡す。描画を頼まれたら
+//! [`Engine::frame`] が返す画面を描く。
+
 pub mod css;
+mod edit;
+mod engine;
+mod hit;
+mod input;
+mod layout;
+mod motion;
+mod paint;
+mod restyle;
+mod script;
+mod semantics;
+mod sourcemap;
+mod text;
+mod text_input;
+mod tree;
+
+pub use edit::{EditCommand, Motion, TextInputState};
+pub use engine::Engine;
