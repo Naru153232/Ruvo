@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod assets;
+mod cache;
 mod config;
 mod css_import;
 mod css_modules;
@@ -35,6 +36,7 @@ mod update;
 
 use update::State;
 
+pub use cache::{CacheStats, DEFAULT_CACHE_LIMIT};
 pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
 pub use sdk::SDK_SOURCES;
 pub use types::*;
@@ -47,6 +49,8 @@ pub struct Compiler {
 	scripts: HashMap<String, script::Script>,
 	styles: HashMap<String, Sheet>,
 	assets: HashMap<String, Asset>,
+	/// 変換結果のディスク上の保存先。指定しなければ保存しない。
+	cache: Option<cache::Store>,
 	/// 最後に成功した呼び出しで返した内容。
 	sent: Option<State>,
 }
@@ -61,6 +65,7 @@ impl Compiler {
 			scripts: HashMap::new(),
 			styles: HashMap::new(),
 			assets: HashMap::new(),
+			cache: None,
 			sent: None,
 		}
 	}
@@ -72,6 +77,9 @@ impl Compiler {
 		self.assets.clear();
 		let state = self.collect()?;
 		self.sent = Some(state);
+		if let Some(cache) = &self.cache {
+			cache.prune();
+		}
 		Ok(self.snapshot().expect("just stored"))
 	}
 
@@ -203,28 +211,8 @@ impl Compiler {
 			return;
 		}
 
-		// ファイルの追加や削除で、import の解決先が変わることがある。
-		let moved = self.scripts.get(id).is_some_and(|cached| {
-			let now = |i: &script::Import| resolve::resolve(&self.root, id, &i.specifier);
-			cached
-				.imports
-				.iter()
-				.any(|i| now(i).ok().as_ref() != Some(&i.id))
-		});
-		if moved {
-			self.scripts.remove(id);
-		}
-		if !self.scripts.contains_key(id) {
-			let entry = id == self.entry;
-			let compiled = read(&self.root, id)
-				.map_err(|e| vec![e])
-				.and_then(|source| script::compile_as(&self.root, id, &source, entry));
-			match compiled {
-				Ok(script) => {
-					self.scripts.insert(id.to_string(), script);
-				}
-				Err(errors) => return walk.errors.extend(errors),
-			}
+		if let Err(errors) = self.prepare_script(id) {
+			return walk.errors.extend(errors);
 		}
 
 		let imports: Vec<String> = self.scripts[id]
