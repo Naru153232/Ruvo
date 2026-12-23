@@ -7,9 +7,14 @@ use std::borrow::Cow;
 
 use ttf_parser::{RawFace, Tag};
 
-/// 1ファイルに入る書体の上限。共有する表も書体の数だけ写すため、壊れたファイルの
-/// 大きな数でメモリを使い切らないようにする。
+/// 1ファイルに入る書体の上限。
 const MAX_FACES: u32 = 64;
+
+/// 分けた後の大きさの合計の上限。
+///
+/// 書体や表は同じ範囲を共有でき、分けると指された数だけ写すことになる。壊れた小さな
+/// ファイルでメモリを使い切らないよう、写す前に調べる。
+const MAX_TOTAL_LENGTH: usize = 64 * 1024 * 1024;
 
 /// ファイルの先頭にある、版と表の数などの長さ。
 const HEADER_LENGTH: usize = 12;
@@ -28,13 +33,35 @@ pub fn split_collection(bytes: &[u8]) -> Result<Vec<Cow<'_, [u8]>>, String> {
 		));
 	}
 
-	(0..count)
-		.map(|index| {
-			let face = RawFace::parse(bytes, index).map_err(|error| error.to_string())?;
+	let faces = (0..count)
+		.map(|index| RawFace::parse(bytes, index).map_err(|error| error.to_string()))
+		.collect::<Result<Vec<_>, _>>()?;
+	let total = faces
+		.iter()
+		.map(rebuilt_length)
+		.fold(0, usize::saturating_add);
 
-			rebuild(&face).map(Cow::Owned)
-		})
+	if total > MAX_TOTAL_LENGTH {
+		return Err(format!(
+			"書体ごとに分けると {MAX_TOTAL_LENGTH} バイトを超えます"
+		));
+	}
+
+	faces
+		.iter()
+		.map(|face| rebuild(face).map(Cow::Owned))
 		.collect()
+}
+
+/// 組み直した後の大きさを、写さずに求める。
+fn rebuilt_length(face: &RawFace<'_>) -> usize {
+	let tables = face
+		.table_records
+		.into_iter()
+		.map(|record| (record.length as usize).saturating_add(3) / 4 * 4);
+	let directory = HEADER_LENGTH + usize::from(face.table_records.len()) * RECORD_LENGTH;
+
+	tables.fold(directory, usize::saturating_add)
 }
 
 /// 1つの書体が使う表だけを持つファイルを作る。

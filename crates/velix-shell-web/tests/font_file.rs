@@ -1,6 +1,37 @@
 //! フォントファイルから、CSS で選ぶための情報を読めることを確かめる。
 
-use velix_shell_web::text::{FontFile, css_string, split_collection};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use velix_platform::TextSystem;
+use velix_shell_web::text::{
+	BrowserText, FontFile, FontKey, FontMetrics, Measure, css_string, split_collection,
+};
+
+/// 登録された書体の名前を記録する。文字の計測には使わない。
+struct Recorder(Rc<RefCell<Vec<String>>>);
+
+impl Measure for Recorder {
+	/// この検査では測らない。
+	fn width(&self, _: &FontKey, _: f32, _: &str) -> f32 {
+		0.0
+	}
+
+	/// この検査では測らない。
+	fn metrics(&self, _: &FontKey) -> FontMetrics {
+		FontMetrics {
+			ascent: 0.0,
+			descent: 0.0,
+		}
+	}
+
+	/// 渡された内容が単独のフォントであることも確かめる。
+	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
+		assert_eq!(FontFile::parse(bytes).as_ref(), Ok(file));
+		self.0.borrow_mut().push(file.families.concat());
+		Ok(())
+	}
+}
 
 /// 必須の表と名前だけを持つ、字形のないフォントを組み立てる。
 fn font(names: &[(u16, &str)], weight: u16) -> Vec<u8> {
@@ -140,4 +171,56 @@ fn keeps_single_fonts_and_rejects_broken_collections() {
 
 	let many = vec![font(&[(1, "Mincho")], 400); 65];
 	assert!(split_collection(&collection(&many)).is_err());
+}
+
+/// 先頭の版と、表の数から決まる値を、形式の規則どおりに書く。
+#[test]
+fn writes_the_header() {
+	let truetype = collection(&[font(&[(1, "Mincho")], 400)]);
+	let parts = split_collection(&truetype).unwrap();
+	// 表が5つなら、4つ分の大きさが 64、その対数が 2、残りが 16。
+	assert_eq!(parts[0][..12], [0, 1, 0, 0, 0, 5, 0, 64, 0, 2, 0, 16]);
+
+	let mut cff = font(&[(1, "Mincho")], 400);
+	cff[12..16].copy_from_slice(b"CFF ");
+	let cff = collection(&[cff]);
+	assert_eq!(split_collection(&cff).unwrap()[0][..4], *b"OTTO");
+}
+
+/// 同じ範囲を何度も指す小さなファイルを、写す前に断る。
+#[test]
+fn rejects_collections_that_expand_too_much() {
+	const LENGTH: u32 = 1024 * 1024;
+	let mut file = [b"ttcf", &[0, 1, 0, 0][..], &64u32.to_be_bytes()].concat();
+	let directory = 12 + 64 * 4u32;
+
+	for _ in 0..64 {
+		file.extend(directory.to_be_bytes());
+	}
+
+	file.extend([0, 1, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0]);
+
+	for index in 0..20u8 {
+		file.extend([b'T', b'A', b'B', b'A' + index]);
+		file.extend([0; 8]);
+		file.extend(LENGTH.to_be_bytes());
+	}
+
+	file.resize(LENGTH as usize, 0);
+	assert!(split_collection(&file).is_err());
+}
+
+/// まとめたファイルのすべての書体を登録し、同じ名前は一度だけ返す。
+#[test]
+fn registers_every_face() {
+	let added = Rc::new(RefCell::new(Vec::new()));
+	let mut text = BrowserText::new(Recorder(added.clone()));
+	let file = collection(&[
+		font(&[(1, "Mincho")], 400),
+		font(&[(1, "Mincho")], 700),
+		font(&[(1, "Gothic")], 400),
+	]);
+
+	assert_eq!(text.register_font(file).unwrap(), ["Mincho", "Gothic"]);
+	assert_eq!(*added.borrow(), ["Mincho", "Mincho", "Gothic"]);
 }

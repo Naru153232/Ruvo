@@ -49,6 +49,7 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 
 		let files = split_collection(&bytes)?;
 		// 一部だけを登録した状態にならないよう、先にすべてを読む。
+		// ブラウザが途中の書体だけを断ったときは、それより前の書体が残る。
 		let faces = files
 			.iter()
 			.map(|bytes| FontFile::parse(bytes))
