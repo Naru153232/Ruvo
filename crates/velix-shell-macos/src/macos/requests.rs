@@ -12,7 +12,7 @@ use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, Message};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
-use velix_platform::{Event, Lifecycle, Platform, Time};
+use velix_platform::{Event, Lifecycle, Platform, Time, WindowOptions};
 
 use super::cursor;
 use super::host::Host;
@@ -82,7 +82,7 @@ impl HostView {
 		}
 
 		if let Some(options) = requests.window {
-			self.set_window(options);
+			self.schedule_window(options);
 		}
 
 		if let Some(menus) = requests.menu {
@@ -169,6 +169,22 @@ impl HostView {
 
 			*ivars.image.borrow_mut() = Some(image);
 			self.sync_accessibility();
+		}
+	}
+
+	/// ウィンドウの設定を、いまの処理が終わった後で反映する。
+	///
+	/// 大きさを変えると、その場で描き直しが起きる。依頼の反映の途中で行うと、新しい画面の上に
+	/// 古い依頼と画面を重ねてしまう。
+	fn schedule_window(&self, options: WindowOptions) {
+		let waiting = self.ivars().next_window.replace(Some(options));
+
+		if waiting.is_none() {
+			self.timer(0.0, |view| {
+				if let Some(options) = view.ivars().next_window.take() {
+					view.set_window(options);
+				}
+			});
 		}
 	}
 

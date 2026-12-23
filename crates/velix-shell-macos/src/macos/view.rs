@@ -66,6 +66,8 @@ pub struct Ivars {
 	pub status: RefCell<Option<Retained<NSTextField>>>,
 	/// 最後に反映した、アプリが決めたウィンドウの設定。
 	pub window: RefCell<WindowOptions>,
+	/// まだ反映していない、アプリが決めたウィンドウの設定。
+	pub next_window: RefCell<Option<WindowOptions>>,
 	/// アプリがメニューバーに加えた項目。
 	pub menus: RefCell<Vec<Retained<NSMenuItem>>>,
 	/// アプリの画面を一度でも表示したか。
@@ -418,6 +420,7 @@ impl HostView {
 			accessibility: RefCell::default(),
 			status: RefCell::new(None),
 			window: RefCell::default(),
+			next_window: RefCell::new(None),
 			menus: RefCell::default(),
 			shown: Cell::new(false),
 		});

@@ -65,6 +65,10 @@ function prepareItem(item: MenuItem | "separator", handlers: Handler[]): unknown
 		return null;
 	}
 
+	if (typeof item !== "object" || item === null) {
+		throw new DeviceError("invalid");
+	}
+
 	const { title, key, onSelect } = item;
 	const isKey = key === undefined || (typeof key === "string" && /^[!-~]$/.test(key));
 
@@ -88,7 +92,13 @@ function prepare(menus: readonly Menu[]): Prepared {
 		throw new DeviceError("invalid");
 	}
 
-	const prepared = menus.map(({ title, beforeEdit, items }: Menu) => {
+	const prepared = menus.map((menu: Menu) => {
+		if (typeof menu !== "object" || menu === null) {
+			throw new DeviceError("invalid");
+		}
+
+		const { title, beforeEdit, items } = menu;
+
 		if (!isTitle(title) || !Array.isArray(items) || items.length > MAX_ITEMS) {
 			throw new DeviceError("invalid");
 		}
