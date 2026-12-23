@@ -52,19 +52,21 @@ pub(crate) fn compile_as(
 		.with_module(true);
 	// SDK には印を付けない。
 	let marked = if resolve::is_sdk(id) || root.as_os_str().is_empty() {
-		original.to_string()
+		keys::Marked::unchanged(original)
 	} else {
 		keys::mark(id, original, source_type, entry)
 	};
-	let source = marked.as_str();
+	let source = marked.text.as_str();
+	// 印を付けた後の位置を、利用者が書いたソースの行と列に戻して診断にする。
+	let at = |offset: usize, message: String| -> Diagnostic {
+		diagnostics::at(id, original, marked.original(offset), message)
+	};
 
 	let fail = |errors: &[OxcDiagnostic]| -> Vec<Diagnostic> {
 		errors
 			.iter()
 			.map(|e| match e.labels.iter().next() {
-				Some(label) => {
-					diagnostics::at(id, source, label.offset() as usize, e.message.to_string())
-				}
+				Some(label) => at(label.offset() as usize, e.message.to_string()),
 				None => diagnostics::whole_file(id, e.message.to_string()),
 			})
 			.collect()
@@ -110,7 +112,7 @@ pub(crate) fn compile_as(
 	}
 
 	crate::sdk::split_imports(&allocator, &mut program);
-	let imports = rewrite_imports(&allocator, root, id, source, &mut program)?;
+	let imports = rewrite_imports(&allocator, root, id, &at, &mut program)?;
 
 	let generated = Codegen::new()
 		.with_options(CodegenOptions {
@@ -141,7 +143,7 @@ fn rewrite_imports<'a>(
 	allocator: &'a Allocator,
 	root: &Path,
 	id: &str,
-	source: &str,
+	at: &dyn Fn(usize, String) -> Diagnostic,
 	program: &mut Program<'a>,
 ) -> Result<Vec<Import>, Vec<Diagnostic>> {
 	let mut errors = Vec::new();
@@ -162,12 +164,7 @@ fn rewrite_imports<'a>(
 				Some(target)
 			}
 			Err(message) => {
-				errors.push(diagnostics::at(
-					id,
-					source,
-					literal.span.start as usize,
-					message,
-				));
+				errors.push(at(literal.span.start as usize, message));
 				None
 			}
 		}
@@ -217,28 +214,23 @@ fn rewrite_imports<'a>(
 
 	// 静的な import の後に、必要になったときだけ評価する依存先をたどる。
 	for (offset, message) in crate::expressions::rewrite(allocator, program, rewrite) {
-		errors.push(diagnostics::at(id, source, offset, message));
+		errors.push(at(offset, message.to_string()));
 	}
 
 	for offset in named_css {
 		let message = "CSS modules have only a default export; write `import styles from`";
-
-		errors.push(diagnostics::at(id, source, offset, message));
+		errors.push(at(offset, message.to_string()));
 	}
 
 	for offset in named_data {
 		let message = "data and asset files have only a default export; write `import value from`";
-
-		errors.push(diagnostics::at(id, source, offset, message));
+		errors.push(at(offset, message.to_string()));
 	}
 
 	for offset in css_bindings {
-		errors.push(diagnostics::at(
-			id,
-			source,
-			offset,
-			"only *.module.css files can be imported by name; write `import \"./file.css\"`",
-		));
+		let message =
+			"only *.module.css files can be imported by name; write `import \"./file.css\"`";
+		errors.push(at(offset, message.to_string()));
 	}
 
 	if errors.is_empty() {

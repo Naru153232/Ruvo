@@ -173,8 +173,11 @@ export function unwatch(scope: Scope): void {
 /** 計算後に依存が一つでも変更されたかを調べる。 */
 export function stale(dependencies: Dependencies): boolean {
 	for (const [source, version] of dependencies) {
-		if (source.version !== version) return true;
+		if (source.version !== version) {
+			return true;
+		}
 	}
+
 	return false;
 }
 
@@ -189,9 +192,13 @@ export function computed<T>(evaluate: () => T): Computed<T> {
 	const item: Computed<T> = {
 		/** 計算中の自分自身への参照は循環とみなす。 */
 		get value(): T {
-			if (evaluating) throw new Error("Velix: computed に循環依存があります");
+			if (evaluating) {
+				throw new Error("Velix: computed に循環依存があります");
+			}
+
 			if (!cache || stale(cache.dependencies)) {
 				const dependencies: Dependencies = new Map();
+
 				evaluating = true;
 
 				try {
@@ -334,6 +341,7 @@ export function subscribe(work: () => Cleanup): Run {
 	/** 新しい依存を一度だけ購読する。失敗しても、依存が変わればもう一度実行する。 */
 	function execute(): void {
 		const errors: unknown[] = [];
+
 		runAll([release], errors);
 
 		if (active) {

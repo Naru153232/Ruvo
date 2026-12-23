@@ -32,9 +32,11 @@ unsafe impl GlobalAlloc for Counting {
 	unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
 		// SAFETY: 呼び出し元が守る条件をそのまま `System` に渡す。
 		let pointer = unsafe { System.alloc(layout) };
+
 		if !pointer.is_null() {
 			LIVE.fetch_add(layout.size(), Ordering::Relaxed);
 		}
+
 		pointer
 	}
 	/// 解放した量を引く。
@@ -67,6 +69,7 @@ fn count() -> usize {
 fn rss() -> Option<usize> {
 	let status = fs::read_to_string("/proc/self/status").ok()?;
 	let line = status.lines().find(|line| line.starts_with("VmRSS:"))?;
+
 	Some(line.split_whitespace().nth(1)?.parse::<usize>().ok()? * 1024)
 }
 
@@ -93,8 +96,10 @@ fn sample(app: &mut App, at: usize) -> Sample {
 /// テスト用ホストの記録が増える分は、製品のメモリではないので毎回捨てる。
 fn forget_host_records(app: &mut App) {
 	let errors = app.errors();
+
 	assert!(errors.is_empty(), "{errors:?}");
 	let mut record = app.record.borrow_mut();
+
 	record.sent = Vec::new();
 	record.logs = Vec::new();
 }
@@ -105,19 +110,24 @@ fn measure(name: &str, app: &mut App, mut step: impl FnMut(&mut App, usize)) {
 	let every = (total / 10).max(1);
 	let mut samples = Vec::with_capacity(16);
 	let start = Instant::now();
+
 	for index in 1..=total {
 		step(app, index);
 		forget_host_records(app);
+
 		if index % every == 0 {
 			samples.push(sample(app, index));
 		}
 	}
+
 	let elapsed = start.elapsed();
+
 	println!(
 		"[{name}] {total} 回、{:.1} 秒、1回 {:.3} ms",
 		elapsed.as_secs_f64(),
 		elapsed.as_secs_f64() * 1000.0 / total as f64
 	);
+
 	for sample in &samples {
 		println!(
 			"[{name}] {:>7} 回後: Rust {:>10} B、RSS {} KiB",
@@ -126,14 +136,18 @@ fn measure(name: &str, app: &mut App, mut step: impl FnMut(&mut App, usize)) {
 			sample.rss.map_or(0, |bytes| bytes / 1024)
 		);
 	}
+
 	let (first, last) = (samples[0], samples[samples.len() - 1]);
 	let rust = last.rust.saturating_sub(first.rust);
+
 	assert!(
 		rust <= RUST_LIMIT,
 		"{name}: Rust 側が {rust} バイト増えました"
 	);
+
 	if let (Some(before), Some(after)) = (first.rss, last.rss) {
 		let grown = after.saturating_sub(before);
+
 		assert!(
 			grown <= RSS_LIMIT,
 			"{name}: RSS が {grown} バイト増えました"
@@ -145,16 +159,19 @@ fn measure(name: &str, app: &mut App, mut step: impl FnMut(&mut App, usize)) {
 fn compile(source: &str, css: &str) -> Update {
 	let dir = tempfile::tempdir().unwrap();
 	let root = dir.path();
+
 	fs::create_dir(root.join("src")).unwrap();
 	fs::write(root.join(ENTRY), source).unwrap();
 	fs::write(root.join(STYLE), css).unwrap();
 	let mut compiler = Compiler::new(root, ENTRY);
+
 	compiler.build_all().unwrap().into_update(1)
 }
 
 /// ソースを読み込んだアプリを作る。
 fn start(source: &str, css: &str) -> App {
 	let mut app = App::new();
+
 	app.engine.apply_update(compile(source, css));
 	app.engine.frame();
 	forget_host_records(&mut app);
@@ -169,6 +186,7 @@ fn press(app: &mut App, label: &str) {
 		.find(|node| node.label == label)
 		.unwrap_or_else(|| panic!("{label} がありません"));
 	let id = node.id;
+
 	assert!(
 		app.engine.accessibility_activate(id),
 		"{label} を押せません"
@@ -195,6 +213,7 @@ const COUNTER_CSS: &str = ".page{padding:8px;gap:4px}";
 fn state_updates() {
 	let _serial = SERIAL.lock().unwrap_or_else(|error| error.into_inner());
 	let mut app = start(COUNTER, COUNTER_CSS);
+
 	measure("state", &mut app, |app, _| press(app, "増やす"));
 	assert_eq!(app.texts()[0], format!("値 {}", count()));
 }
@@ -226,9 +245,11 @@ fn node_churn() {
 		}
 	"#;
 	let mut app = start(source, ".row{flex-direction:row;gap:4px}");
+
 	measure("churn", &mut app, |app, index| {
 		press(app, "切替");
 		let rows = app.engine.semantics().len();
+
 		assert_eq!(rows > 100, index % 2 == 1, "{index} 回目の要素数 {rows}");
 	});
 }
@@ -251,12 +272,15 @@ fn hot_reloads() {
 		compile(&source.replace("値 ", "数 "), COUNTER_CSS),
 	];
 	let mut app = start(&source, COUNTER_CSS);
+
 	press(&mut app, "増やす");
 	measure("reload", &mut app, |app, index| {
 		let mut update = versions[index % 2].clone();
+
 		update.rev = index as u64 + 1;
 		app.engine.apply_update(update);
 		let expected = ["値 1", "数 1"][index % 2];
+
 		assert_eq!(app.texts()[0], expected, "{index} 回目");
 	});
 }
@@ -267,6 +291,7 @@ fn hot_reloads() {
 fn style_reloads() {
 	let _serial = SERIAL.lock().unwrap_or_else(|error| error.into_inner());
 	let mut app = start(COUNTER, COUNTER_CSS);
+
 	press(&mut app, "増やす");
 	measure("css", &mut app, |app, index| {
 		let css = format!(".page{{padding:{}px;gap:4px}}", index % 17);
@@ -275,6 +300,7 @@ fn style_reloads() {
 			entry: ENTRY.into(),
 			..Update::default()
 		};
+
 		update.styles = style_update(&css);
 		app.engine.apply_update(update);
 		assert_eq!(app.texts()[0], "値 1");
@@ -306,5 +332,6 @@ fn detector_reports_a_deliberate_leak() {
 		"const count = state(0);\n\tconst kept: number[][] = [];",
 	);
 	let mut app = start(&source, COUNTER_CSS);
+
 	measure("leak", &mut app, |app, _| press(app, "増やす"));
 }

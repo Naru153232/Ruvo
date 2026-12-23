@@ -458,9 +458,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		let is_multiline = self.editor(id).expect("確認済み").is_multiline();
 
-		match is_multiline {
-			true => self.reveal_caret(id),
-			false => self.shift_line(id),
+		let reveals = std::mem::take(&mut self.input.reveal_caret);
+
+		if !is_multiline {
+			self.shift_line(id);
+		} else if reveals {
+			self.reveal_caret(id);
+		}
+
+		// 欄が画面より高いときや、画面のキーボードに隠れるときは、欄の外側も動かす。
+		if reveals {
+			self.reveal_area(id, Self::caret_rect);
 		}
 
 		// `scroll` の通知を受けたアプリが、欄を消していることがある。

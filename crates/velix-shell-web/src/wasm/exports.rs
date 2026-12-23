@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 
+use velix_engine::Motion;
 use velix_platform::{
 	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent,
 	PointerKind, PointerPhase, Size, Viewport, WheelEvent,
@@ -143,6 +144,7 @@ extern "C" fn velix_viewport(
 unsafe extern "C" fn velix_connected(token: *mut u8, len: usize) {
 	// SAFETY: 呼び出し条件と同じ。
 	let token = unsafe { ffi::take_string(token, len) };
+
 	with_app(false, |app| app.connected(token));
 }
 
@@ -334,6 +336,32 @@ unsafe extern "C" fn velix_edit(
 	};
 
 	with_app(false, |app| app.edit(&state));
+}
+
+/// 入力欄の編集を元に戻す。`is_redo` が0でなければやり直す。
+#[unsafe(no_mangle)]
+extern "C" fn velix_restore_edit(is_redo: u32) {
+	with_app(false, |app| app.restore_edit(is_redo != 0));
+}
+
+/// 複数行の入力欄でキャレットを動かす。`to` は keyboard-input.js の並びの番号。
+#[unsafe(no_mangle)]
+extern "C" fn velix_move_caret(to: u32, extend: u32) {
+	let to = match to {
+		0 => Motion::Left,
+		1 => Motion::Right,
+		2 => Motion::WordLeft,
+		3 => Motion::WordRight,
+		4 => Motion::Start,
+		5 => Motion::End,
+		6 => Motion::Up,
+		7 => Motion::Down,
+		8 => Motion::TextStart,
+		9 => Motion::TextEnd,
+		_ => return,
+	};
+
+	with_app(false, |app| app.move_caret(to, extend != 0));
 }
 
 /// 入力欄がフォーカスを失った。
