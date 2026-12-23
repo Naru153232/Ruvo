@@ -1,6 +1,7 @@
 //! `velix` コマンドの入口と引数の定義。
 
 mod args;
+mod branding;
 mod cache;
 mod config;
 mod dev;

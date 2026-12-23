@@ -113,6 +113,7 @@ pub(super) fn package(
 	}
 
 	data.write(&resources)?;
+	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos)?;
 	sign(&app)
 }
 
@@ -133,6 +134,7 @@ mod tests {
 				location,
 				camera,
 				resources: Vec::new(),
+				branding: Default::default(),
 			};
 			let values = settings(&app, macos);
 

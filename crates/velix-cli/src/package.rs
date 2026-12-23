@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, ensure};
 use velix_protocol::Resources;
 
+use crate::branding::Branding;
 use crate::cache::{self, Setup, Toolchain};
 use crate::config::Config;
 use crate::platform::Platform;
@@ -40,6 +41,8 @@ impl Request {
 			.out_dir
 			.clone()
 			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
+		// 素材の指定の誤りは、時間のかかる処理の前に知らせる。
+		let branding = Branding::resolve(&root, &self.config)?;
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;
 		let bundle = files.package(build.tree_shaking, build.minify)?;
@@ -69,6 +72,7 @@ impl Request {
 			name: &self.config.name,
 			version: &self.config.version,
 			identifier: self.config.identifier(platform),
+			branding,
 		};
 
 		driver.package(source, &artifact, &staging, &app)?;
@@ -126,6 +130,8 @@ pub struct CompiledApp<'a> {
 	pub location: bool,
 	pub camera: bool,
 	pub resources: Vec<u8>,
+	/// Apple と Android の配布版に入れるアイコンと起動画面。
+	pub branding: Branding,
 }
 
 impl CompiledApp<'_> {
@@ -191,6 +197,7 @@ mod tests {
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",
 			identifier: "com.example.app",
+			branding: Default::default(),
 		};
 
 		assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
