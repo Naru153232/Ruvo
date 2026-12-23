@@ -10,6 +10,7 @@ Velix のソースのルートで実行します。開発を終えるときは C
 | [動きを比べる](../../examples/motion/src/App.tsx) | 時間指定、ばね、再生中のリセット、動きの軽減 | `velix dev macos --root examples/motion` |
 | [読書ノート](../../examples/navigation/src/App.tsx) | [画面遷移](../api/router.md)、タブ、検索、メモの保存とキャンセル | `velix dev web --root examples/navigation` |
 | [画面の配色](../../examples/preferences/src/App.tsx) | [設定の保存](../api/storage.md)、再起動時の復元と初期化 | `velix dev macos --root examples/preferences` |
+| [和の色見本](../../examples/device/src/App.tsx) | [色コードのコピーと触覚](../api/device.md)、非対応時も使える選色 | `velix dev ios --root examples/device` |
 
 ## 画面なしで操作する
 
@@ -21,6 +22,7 @@ velix test --root examples/input --expect こんにちは --expect 表示名
 velix test --root examples/motion --press 再生 --expect '100 %'
 velix test --root examples/navigation --press 波の手紙 --press メモを書く --expect メモを編集
 velix test --root examples/preferences --press ダーク --expect ダーク表示
+velix test --root examples/device --press 常磐色 --expect '#24634F'
 ```
 
 名前の入力例では実際の画面で「なぎさ」と打ち、挨拶が変わることを確認できます。Tab で「入力を消す」へ移り Enter を押すと初期状態に戻ります。未入力時はこのボタンを押せません。

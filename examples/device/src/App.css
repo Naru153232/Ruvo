@@ -1,0 +1,209 @@
+/* 和紙色の地に見本と色名を並べる。選択は色のほかに下線で示す。 */
+.page {
+	background: #f7f5ef;
+	color: #242c31;
+	width: 100%;
+	height: 100%;
+	flex-direction: column;
+	align-items: center;
+	overflow: auto;
+	padding-top: env(safe-area-inset-top);
+	padding-bottom: env(safe-area-inset-bottom);
+}
+
+.content {
+	flex-direction: column;
+	flex-shrink: 0;
+	width: 88%;
+	max-width: 430px;
+	padding: 40px 0 24px;
+	gap: 24px;
+}
+
+.heading {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.title {
+	font-size: 26px;
+	font-weight: 700;
+}
+
+.counter {
+	font-size: 14px;
+	color: #626565;
+}
+
+.sample {
+	position: relative;
+	flex-direction: column;
+	justify-content: space-between;
+	height: 244px;
+	padding: 26px;
+	color: #ffffff;
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.waves {
+	position: absolute;
+	right: -78px;
+	bottom: -83px;
+	width: 282px;
+	height: 282px;
+}
+
+.wave {
+	position: absolute;
+	border: 1px solid #ffffff;
+	border-radius: 50%;
+	opacity: 0.42;
+}
+
+.caption {
+	flex-direction: column;
+	gap: 4px;
+}
+
+.name {
+	font-size: 36px;
+	font-weight: 600;
+}
+
+.kana {
+	font-size: 15px;
+}
+
+.code {
+	font-size: 23px;
+	font-weight: 600;
+}
+
+.palette {
+	flex-direction: row;
+	gap: 12px;
+}
+
+button {
+	background: transparent;
+	color: #242c31;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+}
+
+button:focus-visible {
+	outline: 2px solid #214e69;
+	outline-offset: 3px;
+}
+
+button:disabled {
+	cursor: default;
+}
+
+button:active {
+	opacity: 0.72;
+}
+
+.choice {
+	flex: 1;
+	gap: 9px;
+	border-radius: 4px;
+	padding: 0;
+}
+
+.swatch {
+	width: 100%;
+	height: 44px;
+	border-radius: 4px;
+}
+
+.label {
+	font-size: 15px;
+}
+
+.mark {
+	width: 26px;
+	height: 3px;
+	border-radius: 2px;
+}
+
+.choice.selected {
+	opacity: 1;
+}
+
+.selected .label {
+	font-weight: 700;
+}
+
+.selected .mark {
+	background: #242c31;
+}
+
+.actions {
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+}
+
+.copy {
+	width: 100%;
+	height: 52px;
+	background: #242c31;
+	color: #ffffff;
+	font-size: 16px;
+	font-weight: 600;
+	border-radius: 8px;
+}
+
+.copy:disabled {
+	background: #60676c;
+	opacity: 1;
+}
+
+.status {
+	color: #545b60;
+	font-size: 14px;
+	text-align: center;
+	min-height: 22px;
+}
+
+@media (min-height: 740px) {
+	.content {
+		padding-top: 76px;
+		gap: 30px;
+	}
+
+	.sample {
+		height: 288px;
+	}
+}
+
+@media (max-height: 550px) {
+	.content {
+		padding: 18px 0;
+		gap: 16px;
+	}
+
+	.sample {
+		padding: 20px;
+		height: 186px;
+	}
+}
+
+@media (max-width: 380px) {
+	.palette {
+		gap: 8px;
+	}
+
+	.waves {
+		right: -126px;
+	}
+
+	.label {
+		font-size: 14px;
+	}
+}

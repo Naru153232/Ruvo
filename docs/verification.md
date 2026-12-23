@@ -15,6 +15,8 @@
 | Phase 6・8 | 仮想端末の準備、同時起動、保存後の更新と描画通知 | iOS では縦横表示と診断からの復旧を目視。Android はエミュレーターで起動と描画の提出を確認。実機は対象外 |
 | 入力 | `velix dev web --root examples/input` | 「なぎさ」を入力、Tab と Enter で消去。空になった後は消去ボタンが無効 |
 | Phase 7 | [画面の配色](../examples/preferences/src/App.tsx) と [設定の読み書き](../crates/velix-engine/tests/storage.rs) | Mac、iOS シミュレーター、Android エミュレーターで開発用と同梱版を各 2 回起動し、日本語と絵文字の保存・確認・削除と前回の値の復元を検査。Web で再読み込み、設定の初期化、同じポートを使った別プロジェクトとの分離を確認 |
+| Phase 7 | [和の色見本](../examples/device/src/App.tsx) と [端末操作](../crates/velix-engine/tests/device.rs) | Android の APK で「茜色」をタップし、ホームから復帰後も色コードと選択が一致。コピーと触覚の要求はテスト用の記録先で確認 |
+| 機能の選択 | `velix inspect --json` と [同梱版の検査](../scripts/verify-runtime.mjs) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
 | 文字揃え | [ネイティブ版](../crates/velix-text-parley/tests/layout.rs) と [Web](../crates/velix-shell-web/tests/text.rs) | 中央と末尾の位置、折り返しと両端揃え、ネイティブの字形・選択範囲・キャレットの位置を検査 |
 | 画面遷移 | [読書ノート](../examples/navigation/src/App.tsx) と [エンジンのテスト](../crates/velix-engine/tests/navigation.rs) | Web で日本語検索、メモの編集、戻る・進む、直接リンクと再読み込み、横画面でのスクロールを確認。QuickJS と JavaScriptCore で GoBack、Escape と TSX 更新時の入力保持を検査 |
 | 配布形式 | `scripts/verify-packages.sh web macos ios android` | Web の JS と WASM、Apple の署名と素材、APK の署名、ZIP 整列、開発用の通信設定の有無を検査 |
@@ -34,12 +36,22 @@
 | 検証 | 結果 |
 |---|---|
 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | 成功 |
-| `cargo test --locked --workspace` | 通常 324 件成功。標準で保留の 5 件も個別に実行して成功 |
+| `cargo test --locked --workspace` | 通常 331 件成功。標準で保留の 5 件も個別に実行して成功 |
 | 個別に実行した 5 件 | Node.js を使う型エラーからの復帰と再整形、AVD 接続、QuickJS と JavaScriptCore の反復更新 |
-| SDK と Web | TypeScript の厳密な型検査、SDK 57 件、Web 7 件、SDK 単体の Hello とカウンター例が成功 |
-| サンプル | 6 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
-| ホストの追加検査 | iOS シミュレーター向けの開発用と同梱用の Clippy、Android 同梱版の JNI 試験が成功 |
+| SDK と Web | TypeScript の厳密な型検査、SDK 63 件、Web 7 件、SDK 単体の Hello とカウンター例が成功 |
+| サンプル | 7 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
+| ホストの追加検査 | iOS シミュレーター向けの開発用と同梱用の Clippy、Android は開発版と保存・触覚の 4 通りの同梱版で JNI 試験が成功 |
 | 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.mjs) と [ネイティブ](../scripts/verify-runtime.mjs) の既知の開発用識別子の照合を含む |
+
+## 機能を省いたときの容量
+
+`velix build` の `--optimize size` で同じカウンターを比較しました。端末操作の追加直後（`f19025b`）から、配布する SDK に合わせてネイティブ処理を選択する変更までの比較です。容量は CLI が報告したファイル合計で、Android はローカル署名と整列後の APK です。
+
+| 対象 | 選択前 | 選択後 | 減少量 |
+|---|---:|---:|---:|
+| macOS | 2,542,255 B | 2,475,359 B | 66,896 B |
+| iOS シミュレーター | 2,524,203 B | 2,440,763 B | 83,440 B |
+| Android arm64 | 4,739,700 B | 4,629,108 B | 110,592 B |
 
 ## 対象外
 

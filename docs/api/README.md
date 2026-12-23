@@ -86,6 +86,8 @@ function play(): void {
 
 [設定の保存と端末情報](storage.md) に `velix/storage` の `Storage`、テスト用の `createMemoryStorage` と、`velix/device` の `Platform`、`SystemTheme`、`Keyboard` の使い方があります。
 
+`velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
+
 ## イベント
 
 - 押下に `onPress` または `onClick` を使います。長押しは `onLongPress` です。

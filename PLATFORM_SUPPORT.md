@@ -6,7 +6,7 @@
 |---|---|---|---|
 | macOS | Apple Silicon、AppKit、JavaScriptCore、CPU 描画と Core Graphics | Hello Velix、カウンター、日本語、ボタン、キーボード、状態を保った更新、診断からの復旧、ウインドウの拡大と復元、終了、単独起動 | Intel、複数ウインドウ、異なる倍率の画面間の移動、IME の候補位置 |
 | iOS | Apple Silicon 上の iPhone 18 Pro シミュレーター、iOS 27.2、UIKit、JavaScriptCore | インストール、起動、画面の回転と復元、CSS 色・TSX 見出しの更新、日本語と診断、復旧、レイヤーへの描画通知 | 実機、タッチと複数指操作、実際のかな漢字変換、選択メニュー、全機種のセーフエリア |
-| Android | Pixel 10 Pro 相当の AVD、API 37、arm64-v8a、16 KB ページ、Java・JNI・QuickJS | APK の生成と起動、開発接続、CSS・TSX の差分と描画面への提出、JVM での描画・入力・画像のテスト | 実機、端末上の目視とタッチ操作、実際のキーボード、x86_64。API 26〜36 の実行も未検証 |
+| Android | Pixel 10 Pro 相当の AVD、API 37、arm64-v8a、16 KB ページ、Java・JNI・QuickJS | APK の生成と起動、開発接続、CSS・TSX の差分と描画面への提出、JVM での描画・入力・画像のテスト、AVD で色見本の表示、タップと復帰 | 実機、実際のキーボード、x86_64。API 26〜36 の実行も未検証 |
 | Web | ブラウザの JS、Rust の WebAssembly、Canvas | カウンター、ボタンとキーボード、縦横と狭い画面、入力、状態保持の有効・無効、診断と復帰、静的ビルド | Safari・Firefox・Edge の網羅試験、スマートフォン上のソフトキーボード、IME の候補位置 |
 | headless | QuickJS、CPU 描画と PNG | CLI の操作と表示検査、スナップショット、訂正前後の更新、JS エンジン間のカウンター比較 | OS の入力メソッド、実際のウインドウ、端末上の支援技術は含まない |
 | Windows / Linux | 専用のネイティブホストは未実装 | 未対応ターゲットを指定したときの診断 | Windows / Linux のネイティブアプリ生成 |
@@ -18,6 +18,10 @@
 ## 設定と端末情報
 
 macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、非機密の文字列の保存、読み込みと削除を確認しました。画面なしの検査ではテスト用の領域を明示的に作成します。[端末情報と保存先の制限](docs/api/storage.md) を参照してください。
+
+## コピーと触覚
+
+[端末操作](docs/api/device.md) の文字列コピーは macOS、iOS、Android と対応するブラウザに実装しました。触覚は対応する iOS・Android 端末に限定します。iOS シミュレーターは非対応です。テストでは代替の書き込み先に届く文字列と触覚の要求、拒否と中止を検証しました。実機での振動とシステムのクリップボードの書き換えは未検証です。
 
 ## 入力とアクセシビリティ
 
