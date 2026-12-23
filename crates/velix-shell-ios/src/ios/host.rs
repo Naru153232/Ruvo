@@ -53,6 +53,22 @@ impl Host {
 		self.requests.take()
 	}
 
+	/// 頼まれた画像に、読み込めないと答える。
+	///
+	/// 答えた結果でさらに画像を頼まれることがあるので、なくなるまで続ける。
+	pub fn reject_images(&mut self) {
+		loop {
+			let images = std::mem::take(&mut self.requests.borrow_mut().images);
+			if images.is_empty() {
+				return;
+			}
+			for id in images {
+				let result = Err("iOS ではまだ画像を読み込めません".to_owned());
+				self.engine.handle(Event::ImageLoaded { id, result });
+			}
+		}
+	}
+
 	/// 開発サーバーから届いた更新を適用する。
 	pub fn receive(&mut self, json: &str) {
 		match ServerMessage::from_json(json) {

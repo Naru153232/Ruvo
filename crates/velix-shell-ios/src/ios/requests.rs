@@ -25,6 +25,7 @@ impl RootController {
 				return;
 			};
 			action(host);
+			host.reject_images();
 			host.take_requests()
 		};
 		// ここからは UIKit が Engine を読み返してもよい。
@@ -43,14 +44,6 @@ impl RootController {
 		}
 		if requests.frame {
 			self.request_frame();
-		}
-		if !requests.images.is_empty() {
-			self.drive(|host| {
-				for id in requests.images {
-					let result = Err("iOS ではまだ画像を読み込めません".to_owned());
-					host.engine.handle(Event::ImageLoaded { id, result });
-				}
-			});
 		}
 	}
 
