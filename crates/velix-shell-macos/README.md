@@ -1,0 +1,59 @@
+# velix-shell-macos
+
+共通 Engine を AppKit の上で動かす、macOS 用の開発ホスト。Xcode プロジェクトも WebView も使わない。
+JS は JavaScriptCore で動かし、Engine の描画命令を CPU で描いて `CALayer` に表示する。
+
+開発サーバーから受け取ったコードを動かすもので、配布用のアプリには使わない。
+
+## ビルドと起動
+
+普段は `velix dev macos` を使う。手で動かす場合は、リポジトリのルートで次を実行する。
+
+```bash
+cargo build --release --package velix-shell-macos
+VELIX_DEV_URL=ws://127.0.0.1:ポート VELIX_TOKEN=トークン target/release/velix-shell-macos
+```
+
+実行ファイルをそのまま起動する。.app にまとめる必要はない。接続先として受け付けるのは、
+この Mac 自身を指す `ws://` のアドレスだけである。
+
+## 構成
+
+| 場所 | 役割 |
+|---|---|
+| `src/keys.rs`、`src/keyboard.rs` | 物理キーの名前と、押されているキーの管理 |
+| `src/commands.rs` | AppKit の編集コマンドと Engine の命令の対応 |
+| `src/mouse.rs` | マウスのボタンとスクロール量の解釈 |
+| `src/macos/` | AppKit との接続。macOS 向けのときだけビルドする |
+
+`src/macos/` 以外は、どの OS でも `cargo test -p velix-shell-macos` で確認できる。
+`src/macos/` は、Mac がなくても次のコマンドで型を検査できる。
+
+```bash
+cargo clippy -p velix-shell-macos --target aarch64-apple-darwin -- -D warnings
+```
+
+## 動き
+
+- 描画は Engine が求めたときだけ行う。`CADisplayLink`（macOS 14 より前ではタイマー）は、
+  それ以外の間は止めておく。ウィンドウの大きさを変えている間は、変わるたびにすぐ描く。
+- Engine の処理中は AppKit を動かさない。依頼をためておき、処理が終わってから反映する。
+  IME が処理の途中で文字を読み返しても、Engine を二重に借用しないためである。
+- キーは、アプリの `onKeyDown`、AppKit の編集コマンドの順に渡す。変換中のキーは IME だけに渡すので、
+  確定の Enter はアプリに届かない。
+- アプリが変換中の文字を同じ値で書き戻しても、変換は続く。違う値にしたときだけ変換を終える。
+- 最小化や非表示、ほかのウィンドウに完全に隠れた状態を背面とみなし、描画とタイマーを止める。
+  開発サーバーとの接続は保つので、見えない間の変更も反映される。
+- ウィンドウを閉じると終了する。
+- panic は AppKit に伝えず、内容を表示して終了する。
+
+## 依存
+
+| クレート | 理由 |
+|---|---|
+| `objc2`、`objc2-*`、`block2`、`dispatch2` | AppKit などを、参照カウントとスレッドの条件を型で確かめながら呼ぶ。実行時に追加のライブラリは要らない |
+
+## 制限
+
+- 画像の読み込み、VoiceOver、複数のウィンドウは未対応。
+- 毎回画面全体を CPU で描く。いずれ Metal の描画に置き換える。

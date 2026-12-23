@@ -1,0 +1,207 @@
+//! アプリとウィンドウの始まりから終わりまでを AppKit から受け取る。
+//!
+//! 主な機能
+//! - ウィンドウの作成と、閉じたときの終了
+//! - 前面、非アクティブ、背面の切り替わりの通知
+//! - 大きさとフォーカスの変化の通知
+
+use std::cell::OnceCell;
+
+use objc2::rc::Retained;
+use objc2::runtime::ProtocolObject;
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2_app_kit::{
+	NSApplication, NSApplicationDelegate, NSBackingStoreType, NSWindow, NSWindowDelegate,
+	NSWindowOcclusionState, NSWindowStyleMask,
+};
+use objc2_foundation::{
+	NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+};
+use velix_platform::{Event, Lifecycle};
+
+use super::menu;
+use super::view::HostView;
+
+/// 最初のウィンドウの、中身の大きさと最小の大きさ。
+const SIZE: NSSize = NSSize::new(800.0, 600.0);
+const MIN_SIZE: NSSize = NSSize::new(200.0, 150.0);
+
+/// 表示中のウィンドウと、その中身。
+pub struct Screen {
+	window: Retained<NSWindow>,
+	view: Retained<HostView>,
+}
+
+define_class!(
+	/// アプリとウィンドウの代理。ウィンドウを所有する。
+	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
+	#[unsafe(super(NSObject))]
+	#[thread_kind = MainThreadOnly]
+	#[ivars = OnceCell<Screen>]
+	pub struct AppDelegate;
+
+	unsafe impl NSObjectProtocol for AppDelegate {}
+
+	unsafe impl NSApplicationDelegate for AppDelegate {
+		/// 起動が終わったら、メニューとウィンドウを出す。
+		#[unsafe(method(applicationDidFinishLaunching:))]
+		fn did_finish_launching(&self, _notification: &NSNotification) {
+			menu::install(self.mtm());
+			self.open_window();
+		}
+
+		/// ウィンドウを閉じたら終了する。開発用の CLI も、これを見て終わる。
+		#[unsafe(method(applicationShouldTerminateAfterLastWindowClosed:))]
+		fn terminates_after_last_window(&self, _app: &NSApplication) -> bool {
+			true
+		}
+
+		/// 状態の復元に、安全な形式だけを使うことを伝える。
+		#[unsafe(method(applicationSupportsSecureRestorableState:))]
+		fn supports_secure_state(&self, _app: &NSApplication) -> bool {
+			true
+		}
+
+		/// ほかのアプリから切り替わった。
+		#[unsafe(method(applicationDidBecomeActive:))]
+		fn did_become_active(&self, _notification: &NSNotification) {
+			self.update_lifecycle();
+		}
+
+		/// ほかのアプリへ切り替わった。
+		#[unsafe(method(applicationDidResignActive:))]
+		fn did_resign_active(&self, _notification: &NSNotification) {
+			self.update_lifecycle();
+		}
+
+		/// 終了する前に、Engine と通信を片付ける。
+		#[unsafe(method(applicationWillTerminate:))]
+		fn will_terminate(&self, _notification: &NSNotification) {
+			self.shut_down();
+		}
+	}
+
+	unsafe impl NSWindowDelegate for AppDelegate {
+		/// 大きさが変わった。利用者が端を動かしている間も続けて呼ばれる。
+		#[unsafe(method(windowDidResize:))]
+		fn did_resize(&self, _notification: &NSNotification) {
+			if let Some(screen) = self.ivars().get() {
+				screen.view.resized();
+			}
+		}
+
+		/// 最小化、非表示、ほかのウィンドウの重なりなどで、見えるかどうかが変わった。
+		#[unsafe(method(windowDidChangeOcclusionState:))]
+		fn did_change_occlusion(&self, _notification: &NSNotification) {
+			self.update_lifecycle();
+		}
+
+		/// キーボードの入力を受けられるようになった。
+		#[unsafe(method(windowDidBecomeKey:))]
+		fn did_become_key(&self, _notification: &NSNotification) {
+			self.window_focus(true);
+		}
+
+		/// キーボードの入力を受けられなくなった。
+		#[unsafe(method(windowDidResignKey:))]
+		fn did_resign_key(&self, _notification: &NSNotification) {
+			self.window_focus(false);
+		}
+
+		/// 閉じられる。
+		#[unsafe(method(windowWillClose:))]
+		fn will_close(&self, _notification: &NSNotification) {
+			self.shut_down();
+		}
+	}
+);
+
+impl AppDelegate {
+	/// 作成する。
+	pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
+		let this = Self::alloc(mtm).set_ivars(OnceCell::new());
+		// SAFETY: NSObject の init の形と一致する。
+		unsafe { msg_send![super(this), init] }
+	}
+
+	/// ウィンドウを作って前面に出し、Engine を始める。
+	fn open_window(&self) {
+		let mtm = self.mtm();
+		let style = NSWindowStyleMask::Titled
+			| NSWindowStyleMask::Closable
+			| NSWindowStyleMask::Miniaturizable
+			| NSWindowStyleMask::Resizable;
+		let frame = NSRect::new(NSPoint::ZERO, SIZE);
+		// SAFETY: 大きさは有限の正の値である。
+		let window = unsafe {
+			NSWindow::initWithContentRect_styleMask_backing_defer(
+				NSWindow::alloc(mtm),
+				frame,
+				style,
+				NSBackingStoreType::Buffered,
+				false,
+			)
+		};
+		// SAFETY: 閉じたときの解放を止める。Retained が所有しており、二重に解放しないためである。
+		unsafe { window.setReleasedWhenClosed(false) };
+		window.setTitle(&NSString::from_str("Velix"));
+		window.setContentMinSize(MIN_SIZE);
+		window.center();
+
+		let view = HostView::new(frame, mtm);
+		window.setContentView(Some(&view));
+		window.makeFirstResponder(Some(&view));
+		let screen = Screen {
+			window: window.clone(),
+			view: view.clone(),
+		};
+		if self.ivars().set(screen).is_err() {
+			return;
+		}
+		// 代理は、表示した結果の通知から受け取れるように、中身を用意した後で設定する。
+		window.setDelegate(Some(ProtocolObject::from_ref(self)));
+		window.makeKeyAndOrderFront(None);
+		// 端末から起動した場合も、ウィンドウを端末の手前に出す。
+		#[allow(deprecated)]
+		NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+		view.start();
+	}
+
+	/// 見えているか、操作できるかを調べて Engine に伝える。
+	fn update_lifecycle(&self) {
+		let Some(screen) = self.ivars().get() else {
+			return;
+		};
+		let visible = screen
+			.window
+			.occlusionState()
+			.contains(NSWindowOcclusionState::Visible);
+		screen.view.lifecycle(if !visible {
+			Lifecycle::Background
+		} else if NSApplication::sharedApplication(self.mtm()).isActive() {
+			Lifecycle::Active
+		} else {
+			Lifecycle::Inactive
+		});
+	}
+
+	/// キーボードの入力を受けられるかを Engine に伝える。
+	fn window_focus(&self, focused: bool) {
+		let Some(screen) = self.ivars().get() else {
+			return;
+		};
+		if !focused {
+			screen.view.release_keys();
+		}
+		screen
+			.view
+			.drive(|host| host.engine.handle(Event::WindowFocus(focused)));
+	}
+
+	/// Engine と通信を終わらせる。
+	fn shut_down(&self) {
+		if let Some(screen) = self.ivars().get() {
+			screen.view.shut_down();
+		}
+	}
+}
