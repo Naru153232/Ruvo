@@ -3,13 +3,18 @@
 //! Java 側の確認は tests/java にある。JDK がなければ、そのことを表示して飛ばす。
 //! Android の描画面と logcat は、この方法では確認できない。
 
+#[cfg(feature = "development")]
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+#[cfg(feature = "development")]
 use std::thread;
 
+#[cfg(feature = "development")]
 use tungstenite::Message;
-use velix_protocol::{Asset, EngineMessage, Module, ServerMessage, Style, Update};
+use velix_protocol::{Asset, Module, Style};
+#[cfg(feature = "development")]
+use velix_protocol::{EngineMessage, ServerMessage};
 
 /// 画面の上端に入力欄が1つ、その下に画像があるアプリ。
 const APP: &str = "
@@ -36,7 +41,7 @@ fn library_folder() -> PathBuf {
 		std::env::consts::DLL_PREFIX,
 		std::env::consts::DLL_SUFFIX
 	);
-	if dir.join(&name).is_file() {
+	if cfg!(feature = "development") && dir.join(&name).is_file() {
 		return dir.to_owned();
 	}
 	let mut cargo = Command::new(env!("CARGO"));
@@ -48,6 +53,9 @@ fn library_folder() -> PathBuf {
 		"velix-shell-android",
 		"--message-format=json",
 	]);
+	if !cfg!(feature = "development") {
+		cargo.args(["--no-default-features", "--features", "packaged"]);
+	}
 	if !cfg!(debug_assertions) {
 		cargo.arg("--release");
 	}
@@ -92,14 +100,9 @@ fn run(command: &mut Command) {
 	);
 }
 
-/// 開発サーバーの代わりに1回だけ接続を受け、トークンを確かめて画面を送る。
-fn serve(listener: &TcpListener) {
-	let mut socket = tungstenite::accept(listener.accept().unwrap().0).unwrap();
-	let hello = socket.read().unwrap().into_text().unwrap();
-	let expected = EngineMessage::hello("secret", "android");
-	assert_eq!(EngineMessage::from_json(&hello).unwrap(), expected);
-	let update = ServerMessage::Update(Update {
-		rev: 1,
+/// 開発接続と同梱ファイルでまったく同じアプリを試す。
+fn application() -> velix_compiler::UpdateSet {
+	velix_compiler::UpdateSet {
 		entry: "src/App.tsx".into(),
 		modules: vec![Module {
 			id: "src/App.tsx".into(),
@@ -114,8 +117,18 @@ fn serve(listener: &TcpListener) {
 			id: "src/logo.png".into(),
 			data: "画像".into(),
 		}],
-		..Update::default()
-	});
+		..Default::default()
+	}
+}
+
+/// 開発サーバーの代わりに1回だけ接続を受け、トークンを確かめて画面を送る。
+#[cfg(feature = "development")]
+fn serve(listener: &TcpListener) {
+	let mut socket = tungstenite::accept(listener.accept().unwrap().0).unwrap();
+	let hello = socket.read().unwrap().into_text().unwrap();
+	let expected = EngineMessage::hello("secret", "android");
+	assert_eq!(EngineMessage::from_json(&hello).unwrap(), expected);
+	let update = ServerMessage::Update(application().into_update(1));
 	socket.send(Message::text(update.to_json())).unwrap();
 	// アプリが終わって切れるまで待つ。
 	while socket.read().is_ok() {}
@@ -143,17 +156,38 @@ fn java_drives_the_host() {
 		.arg(shell.join("java/dev/velix/shell/Native.java"))
 		.arg(shell.join("tests/java/dev/velix/shell/JniTest.java")));
 
-	let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-	let url = format!("ws://{}", listener.local_addr().unwrap());
-	let config = serde_json::json!({ "url": url, "token": "secret" }).to_string();
-	let server = thread::spawn(move || serve(&listener));
+	let mut java = Command::new(java_tool("java"));
 	let mut library = std::ffi::OsString::from("-Djava.library.path=");
 	library.push(library_folder());
-	run(Command::new(java_tool("java"))
-		.args(["-Xcheck:jni", "-Dstderr.encoding=UTF-8"])
+	java.args(["-Xcheck:jni", "-Dstderr.encoding=UTF-8"])
 		.arg(library)
 		.arg("-cp")
 		.arg(classes.path())
-		.args(["dev.velix.shell.JniTest", &config]));
-	server.join().unwrap();
+		.arg("dev.velix.shell.JniTest");
+	#[cfg(feature = "development")]
+	{
+		let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+		let url = format!("ws://{}", listener.local_addr().unwrap());
+		let config = serde_json::json!({ "url": url, "token": "secret" }).to_string();
+		let server = thread::spawn(move || serve(&listener));
+		run(java.arg(config));
+		server.join().unwrap();
+	}
+	#[cfg(not(feature = "development"))]
+	{
+		let files = application();
+		let script = classes.path().join("application.js");
+		let resources = classes.path().join("resources.json");
+		std::fs::write(&script, files.bundle().unwrap()).unwrap();
+		std::fs::write(
+			&resources,
+			serde_json::to_vec(&velix_protocol::Resources {
+				styles: files.styles,
+				assets: files.assets,
+			})
+			.unwrap(),
+		)
+		.unwrap();
+		run(java.arg(script).arg(resources));
+	}
 }

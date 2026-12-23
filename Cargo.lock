@@ -3041,6 +3041,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tungstenite",
+ "velix-compiler",
  "velix-dev-client",
  "velix-engine",
  "velix-js-quickjs",

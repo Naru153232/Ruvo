@@ -179,6 +179,7 @@ fn metrics(
 	})
 }
 
+#[cfg(feature = "development")]
 /// ホストを作り、番号を返す。失敗したら、理由を持つ RuntimeException を投げる。
 #[jni_mangle("dev.velix.shell.Native")]
 pub extern "system" fn create<'a>(
@@ -217,10 +218,46 @@ pub extern "system" fn create<'a>(
 			});
 		};
 		let host = Host::new(services, config.as_deref(), &metrics, &language, notify)?;
-		let id = LAST_ID.get() + 1;
-		LAST_ID.set(id);
-		HOSTS.with_borrow_mut(|hosts| hosts.insert(id, Rc::new(RefCell::new(host))));
-		Ok(id)
+		Ok(register(host))
+	})
+	.resolve::<ThrowText>()
+}
+
+/// 作成したホストをこの UI スレッドに登録し、Java 側には番号だけを渡す。
+fn register(host: Host) -> jlong {
+	let id = LAST_ID.get() + 1;
+	LAST_ID.set(id);
+	HOSTS.with_borrow_mut(|hosts| hosts.insert(id, Rc::new(RefCell::new(host))));
+	id
+}
+
+/// APK の assets から読み込んだ内容で起動する。開発用の設定や通知は受け取らない。
+#[cfg(not(feature = "development"))]
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn create_app<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	callbacks: JObject<'a>,
+	script: JByteArray<'a>,
+	resources: JByteArray<'a>,
+	values: JFloatArray<'a>,
+	dark: jboolean,
+	reduced_motion: jboolean,
+	language: JString<'a>,
+) -> jlong {
+	env.with_env(|env| -> std::result::Result<jlong, CreateError> {
+		install_panic_hook();
+		let metrics = metrics(env, &values, dark, reduced_motion)?;
+		let language = language.try_to_string(env)?;
+		let services = Rc::new(JavaServices {
+			vm: env.get_java_vm()?,
+			callbacks: env.new_global_ref(&callbacks)?,
+		});
+		let script = String::from_utf8(env.convert_byte_array(script)?)
+			.map_err(|_| CreateError("application.js の文字コードが不正です".to_owned()))?;
+		let resources = env.convert_byte_array(resources)?;
+		let host = Host::from_files(services, &metrics, &language, &script, &resources)?;
+		Ok(register(host))
 	})
 	.resolve::<ThrowText>()
 }
@@ -298,6 +335,7 @@ macro_rules! simple_entries {
 
 simple_entries! {
 	/// 開発サーバーから届いたものを処理する。
+	#[cfg(feature = "development")]
 	fn receive() |host| host.receive_pending();
 	/// アプリの状態を伝える。
 	fn lifecycle(state: jint) |host| host.lifecycle(match state {

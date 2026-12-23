@@ -10,6 +10,8 @@
 package dev.velix.shell;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
@@ -58,6 +60,11 @@ final class JniTest implements HostCallbacks {
 	/** すべての確認を行う。 */
 	public static void main(String[] arguments) {
 		try {
+			if (arguments.length == 2) {
+				new JniTest().runsPackage(Files.readAllBytes(Paths.get(arguments[0])),
+						Files.readAllBytes(Paths.get(arguments[1])));
+				return;
+			}
 			new JniTest().rejectsBadMetrics();
 			new JniTest().ignoresUnknownHost();
 			new JniTest().runsApp(arguments[0]);
@@ -105,6 +112,27 @@ final class JniTest implements HostCallbacks {
 			check("サーバーから届く", true, events.tryAcquire(20, TimeUnit.SECONDS));
 			Native.receive(id);
 		}
+		exerciseInput(id);
+	}
+
+	/** 同梱アプリの読み込み、不正なデータの拒否、開発接続を使わない起動を確かめる。 */
+	private void runsPackage(byte[] script, byte[] resources) {
+		try {
+			Native.createApp(this, script, new byte[0], METRICS, false, false, "ja-JP");
+			throw new AssertionError("空の素材ファイルを受け入れた");
+		} catch (RuntimeException error) {
+			check("素材のエラー", true, error.getMessage().contains("resources.json"));
+		}
+		long id = Native.createApp(this, script, resources, METRICS, false, false, "ja-JP");
+		Native.lifecycle(id, Native.ACTIVE);
+		Native.surface(id, this);
+		check("通信の説明なし", null, Native.status(id));
+		exerciseInput(id);
+		check("通信の通知なし", 0, events.availablePermits());
+	}
+
+	/** 描画、タッチ入力、文字の変換とクリップボードの流れを両モードで共有する。 */
+	private void exerciseInput(long id) {
 		check("画像の中身", "画像", decoded);
 		int[] output = new int[Native.OUTPUT_SIZE];
 		Native.takeOutput(id, output);

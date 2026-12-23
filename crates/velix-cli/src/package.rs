@@ -26,7 +26,10 @@ impl Request {
 	pub fn build(&self, source: &Path, home: &Path, toolchain: &Toolchain) -> Result<()> {
 		let platform = self.platform;
 		ensure!(
-			matches!(platform, Platform::Web | Platform::Macos | Platform::Ios),
+			matches!(
+				platform,
+				Platform::Web | Platform::Macos | Platform::Ios | Platform::Android
+			),
 			"{} の配布ビルドにはまだ対応していません",
 			platform.name()
 		);

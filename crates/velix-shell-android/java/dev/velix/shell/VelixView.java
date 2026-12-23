@@ -35,7 +35,6 @@ final class VelixView extends SurfaceView
 		void onStatus(String message);
 	}
 
-	private final String config;
 	private final StatusListener listener;
 	private final Keyboard keyboard;
 	private final Handler handler = new Handler(Looper.getMainLooper());
@@ -60,10 +59,9 @@ final class VelixView extends SurfaceView
 	/** 直前に押した、濁点のように次の文字と組み合わさるキー。なければ 0。 */
 	private int deadKey;
 
-	/** 接続設定の中身（なければ null）と、説明の表示先を受け取って作る。 */
-	VelixView(Context context, String config, StatusListener listener) {
+	/** 描画面と説明の表示先を用意する。 */
+	VelixView(Context context, StatusListener listener) {
 		super(context);
-		this.config = config;
 		this.listener = listener;
 		keyboard = new Keyboard(this);
 		setFocusable(true);
@@ -121,14 +119,7 @@ final class VelixView extends SurfaceView
 		String language =
 				getResources().getConfiguration().getLocales().get(0).toLanguageTag();
 		try {
-			host =
-					Native.create(
-							this,
-							config,
-							metrics.values,
-							metrics.dark,
-							metrics.reducedMotion,
-							language);
+			host = AppSource.create(getContext(), this, metrics, language);
 		} catch (RuntimeException error) {
 			finished = true;
 			listener.onStatus(error.getMessage());

@@ -9,8 +9,10 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+#[cfg(feature = "development")]
 use std::sync::mpsc::{Receiver, channel};
 
+#[cfg(feature = "development")]
 use velix_dev_client::{DevLink, LinkEvent};
 use velix_engine::{EditCommand, Engine};
 use velix_js_quickjs::QuickJsEngine;
@@ -18,10 +20,12 @@ use velix_platform::{
 	Event, KeyEvent, Lifecycle, LogLevel, Platform, PointerKind, PointerPhase, Size, TextInput,
 	Viewport, WheelEvent,
 };
+#[cfg(feature = "development")]
 use velix_protocol::ServerMessage;
 use velix_render_cpu::CpuRenderer;
 use velix_text_parley::ParleyText;
 
+#[cfg(feature = "development")]
 use crate::config;
 use crate::keys;
 use crate::motion::{Motion, Pointers};
@@ -44,6 +48,7 @@ const TRIM_MEMORY_UI_HIDDEN: i32 = 20;
 const TRIM_MEMORY_RUNNING_LOW: i32 = 10;
 
 /// 接続設定がないときに表示する説明。
+#[cfg(feature = "development")]
 const NO_SERVER: &str =
 	"開発サーバーの接続先がありません。\nvelix dev android から起動してください";
 
@@ -52,7 +57,9 @@ pub struct Host {
 	engine: AndroidEngine,
 	requests: Rc<RefCell<Requests>>,
 	services: Rc<dyn Services>,
+	#[cfg(feature = "development")]
 	link: Option<Rc<DevLink>>,
+	#[cfg(feature = "development")]
 	inbox: Receiver<LinkEvent>,
 	renderer: CpuRenderer,
 	surface: Option<Box<dyn Surface>>,
@@ -82,6 +89,7 @@ impl Host {
 	///
 	/// `config` は接続設定のファイルの中身、`language` は `ja-JP` のような OS の言語。`notify` は、開発サーバーから何か届いたときに
 	/// 通信用のスレッドから呼ばれるので、UI スレッドで [`Self::receive_pending`] を呼ぶ。
+	#[cfg(feature = "development")]
 	pub fn new(
 		services: Rc<dyn Services>,
 		config: Option<&str>,
@@ -118,11 +126,54 @@ impl Host {
 		let engine = QuickJsEngine::new()
 			.and_then(|js| Engine::new(platform, js, text, viewport))
 			.map_err(|error| format!("Engineを起動できません: {}", error.message))?;
-		Ok(Self {
+		Ok(Self::assemble(
 			engine,
 			requests,
 			services,
+			viewport,
 			link,
+			inbox,
+			Some(status),
+		))
+	}
+
+	/// APK の中のファイルを一度だけ評価し、開発サーバーを持たないホストを作る。
+	#[cfg(not(feature = "development"))]
+	pub fn from_files(
+		services: Rc<dyn Services>,
+		metrics: &WindowMetrics,
+		language: &str,
+		script: &str,
+		resources: &[u8],
+	) -> Result<Self, String> {
+		let viewport = metrics.viewport().ok_or("画面の大きさが決まっていません")?;
+		let requests = Rc::<RefCell<Requests>>::default();
+		let platform = AndroidPlatform::new(requests.clone(), services.clone());
+		let mut text = ParleyText::new();
+		text.set_language(language);
+		let engine = QuickJsEngine::new()
+			.and_then(|js| Engine::from_files(platform, js, text, viewport, script, resources))
+			.map_err(|error| format!("Engineを起動できません: {}", error.message))?;
+		Ok(Self::assemble(engine, requests, services, viewport, None))
+	}
+
+	/// 起動方法によらず、最初の描画と入力の準備を共通にする。
+	fn assemble(
+		engine: AndroidEngine,
+		requests: Rc<RefCell<Requests>>,
+		services: Rc<dyn Services>,
+		viewport: Viewport,
+		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
+		#[cfg(feature = "development")] inbox: Receiver<LinkEvent>,
+		status: Option<String>,
+	) -> Self {
+		Self {
+			engine,
+			requests,
+			services,
+			#[cfg(feature = "development")]
+			link,
+			#[cfg(feature = "development")]
 			inbox,
 			renderer: CpuRenderer::default(),
 			surface: None,
@@ -138,12 +189,13 @@ impl Host {
 			known_selection: [-1; 4],
 			restart_input: false,
 			show_keyboard: false,
-			status: Some(status),
+			status,
 			status_changed: true,
-		})
+		}
 	}
 
 	/// 開発サーバーから届いたものをすべて処理する。
+	#[cfg(feature = "development")]
 	pub fn receive_pending(&mut self) {
 		while let Ok(event) = self.inbox.try_recv() {
 			match event {
@@ -163,6 +215,7 @@ impl Host {
 	}
 
 	/// 開発サーバーから届いた更新を適用する。
+	#[cfg(feature = "development")]
 	pub fn receive(&mut self, json: &str) {
 		match ServerMessage::from_json(json) {
 			Ok(ServerMessage::Diagnostic { message }) => {
@@ -197,6 +250,7 @@ impl Host {
 		if previous == state {
 			return;
 		}
+		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			if state == Lifecycle::Background {
 				link.pause();

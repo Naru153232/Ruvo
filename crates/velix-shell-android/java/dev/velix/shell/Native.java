@@ -64,6 +64,16 @@ final class Native {
 			boolean reducedMotion,
 			String language);
 
+	/** APK に同梱したアプリを起動する。開発用 JNI にはこの入口を含めない。 */
+	static native long createApp(
+			HostCallbacks callbacks,
+			byte[] script,
+			byte[] resources,
+			float[] metrics,
+			boolean dark,
+			boolean reducedMotion,
+			String language);
+
 	/** ホストを終わらせる。 */
 	static native void destroy(long id);
 

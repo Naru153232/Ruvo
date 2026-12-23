@@ -1,5 +1,7 @@
 //! 本物の Engine と QuickJS を使い、Android なしでホスト全体を動かす。
 
+#![cfg(feature = "development")]
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

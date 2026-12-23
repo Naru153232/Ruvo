@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
+#[cfg(feature = "development")]
 use velix_dev_client::DevLink;
 use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
 use velix_protocol::EngineMessage;
@@ -36,6 +37,7 @@ pub struct AndroidPlatform {
 	started: Instant,
 	requests: Rc<RefCell<Requests>>,
 	services: Rc<dyn Services>,
+	#[cfg(feature = "development")]
 	link: Option<Rc<DevLink>>,
 }
 
@@ -44,12 +46,13 @@ impl AndroidPlatform {
 	pub fn new(
 		requests: Rc<RefCell<Requests>>,
 		services: Rc<dyn Services>,
-		link: Option<Rc<DevLink>>,
+		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
 	) -> Self {
 		Self {
 			started: Instant::now(),
 			requests,
 			services,
+			#[cfg(feature = "development")]
 			link,
 		}
 	}
@@ -81,6 +84,7 @@ impl Platform for AndroidPlatform {
 		if let Some(result) = message.update_result() {
 			self.requests.borrow_mut().update = Some(result);
 		}
+		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}

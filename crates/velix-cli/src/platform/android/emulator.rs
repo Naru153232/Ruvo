@@ -135,7 +135,11 @@ fn start(adb: &std::path::Path, requested: Option<&str>) -> Result<Device> {
 		.find(|name| requested.is_none_or(|s| s == name.as_str()))
 		.context("指定できる仮想端末がありません。velix devices android で確認してください")?;
 	eprintln!("Android 仮想端末 {name} を起動します");
-	let mut child = Command::new(tool("emulator", "emulator")?)
+	let mut emulator = Command::new(tool("emulator", "emulator")?);
+	// dev を Ctrl-C で終えても、端末が巻き添えで停止しないようにする。
+	#[cfg(unix)]
+	std::os::unix::process::CommandExt::process_group(&mut emulator, 0);
+	let mut child = emulator
 		.args(["-avd", name])
 		.stdin(Stdio::null())
 		.stdout(Stdio::null())

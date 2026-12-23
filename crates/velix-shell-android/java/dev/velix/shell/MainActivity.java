@@ -2,7 +2,6 @@
  * アプリの始まりから終わりまでを Android から受け取る。
  *
  * 主な機能
- * - 開発サーバーの接続設定の読み込み
  * - 端まで広げた画面の用意と、説明の表示
  * - 前面、非アクティブ、背面の切り替わりと、戻る操作、メモリ警告の通知
  */
@@ -23,19 +22,9 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
 /** 画面全体を1つの VelixView で表示する。 */
 public final class MainActivity extends Activity implements VelixView.StatusListener {
-	/** velix dev android が run-as で書く、アプリ専用領域のファイル。 */
-	private static final String CONFIG_FILE = "velix-dev.json";
-
-	/** 読み込む設定の大きさの上限。正しい設定は数百バイトに収まる。 */
-	private static final int CONFIG_LIMIT = 16 * 1024;
-
 	private VelixView view;
 	private TextView status;
 
@@ -43,7 +32,7 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 	@Override
 	protected void onCreate(Bundle state) {
 		super.onCreate(state);
-		view = new VelixView(this, readConfig(), this);
+		view = new VelixView(this, this);
 		status = new TextView(this);
 		status.setGravity(Gravity.START);
 		status.setMaxLines(6);
@@ -68,25 +57,6 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 			getOnBackInvokedDispatcher()
 					.registerOnBackInvokedCallback(
 							OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
-		}
-	}
-
-	/** 接続設定を読む。なければ null。中身と失敗の理由は記録しない。 */
-	private String readConfig() {
-		File file = new File(getFilesDir(), CONFIG_FILE);
-		if (!file.isFile() || file.length() > CONFIG_LIMIT) {
-			return null;
-		}
-		byte[] bytes = new byte[(int) file.length()];
-		try (FileInputStream input = new FileInputStream(file)) {
-			int length = 0;
-			int read;
-			while ((read = input.read(bytes, length, bytes.length - length)) > 0) {
-				length += read;
-			}
-			return new String(bytes, 0, length, StandardCharsets.UTF_8);
-		} catch (IOException error) {
-			return null;
 		}
 	}
 

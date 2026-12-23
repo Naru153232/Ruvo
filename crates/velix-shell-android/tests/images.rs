@@ -1,5 +1,7 @@
 //! `import` した画像が、OS での読み込みを経て画面に描かれることを確認する。
 
+#![cfg(feature = "development")]
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

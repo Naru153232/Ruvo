@@ -66,6 +66,39 @@ impl Driver for Android {
 		Ok(output)
 	}
 
+	/// アプリを作り直すたびに Rust をコンパイルしないよう、共有ライブラリだけを保存する。
+	fn collect_packaged(&self, _source: &Path, release_dir: &Path) -> Result<PathBuf> {
+		Ok(release_dir.join(LIBRARY_FILE))
+	}
+
+	/// 標準の Java 起動処理とアプリを同梱し、開発鍵でローカル確認用 APK に署名する。
+	fn package(
+		&self,
+		source: &Path,
+		artifact: &Path,
+		staging: &Path,
+		app: &crate::package::CompiledApp,
+	) -> Result<()> {
+		std::fs::create_dir(staging)?;
+		self.sdk.package_app(
+			&ApkInputs {
+				shell: &source.join("crates").join(SHELL_PACKAGE),
+				libraries: &[NativeLibrary {
+					abi: self.abi,
+					path: artifact,
+				}],
+				output: &staging.join("Velix.apk"),
+			},
+			app.js.as_bytes(),
+			&app.resources,
+		)?;
+		println!(
+			"{} 用 APK はローカル確認用の鍵で署名しています",
+			self.abi.android_name()
+		);
+		Ok(())
+	}
+
 	/// 準備した端末に APK と今回の接続設定を渡す。
 	fn launch(
 		&self,

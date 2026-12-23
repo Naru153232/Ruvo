@@ -1,5 +1,7 @@
 //! 開発サーバーの接続設定の読み取りを確認する。
 
+#![cfg(feature = "development")]
+
 use velix_shell_android::config;
 
 /// CLI が書く形を受け付ける。

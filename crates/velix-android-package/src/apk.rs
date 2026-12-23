@@ -5,9 +5,9 @@
 //! - マニフェスト、dex、共有ライブラリのまとめ
 //! - 16 KB の整列と、開発用の署名
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::{fs, process};
 
 use crate::{Abi, AndroidSdk, MIN_SDK, PackageError, elf, keystore, tool};
 
@@ -32,6 +32,25 @@ pub struct ApkInputs<'a> {
 impl AndroidSdk {
 	/// APK を作って署名する。
 	pub fn package(&self, inputs: &ApkInputs) -> Result<(), PackageError> {
+		self.build_apk(inputs, None)
+	}
+
+	/// 接続先や通信権限を持たず、組み込みファイルで起動するローカル確認用 APK を作る。
+	pub fn package_app(
+		&self,
+		inputs: &ApkInputs,
+		script: &[u8],
+		resources: &[u8],
+	) -> Result<(), PackageError> {
+		self.build_apk(inputs, Some((script, resources)))
+	}
+
+	/// ライブラリのページ境界を確認した後、一時領域で組み立てて出力先に移す。
+	fn build_apk(
+		&self,
+		inputs: &ApkInputs,
+		files: Option<(&[u8], &[u8])>,
+	) -> Result<(), PackageError> {
 		for library in inputs.libraries {
 			let bytes = fs::read(library.path).map_err(PackageError::io(library.path))?;
 			elf::check(&bytes, library.abi).map_err(|reason| PackageError::Library {
@@ -40,22 +59,45 @@ impl AndroidSdk {
 			})?;
 		}
 		// 完成後に rename で移せるよう、出力先と同じ場所で作業する。
-		let mut name = inputs.output.as_os_str().to_owned();
-		name.push(format!(".{}.tmp", process::id()));
-		let work = PathBuf::from(name);
-		let _ = fs::remove_dir_all(&work);
-		fs::create_dir_all(work.join("contents")).map_err(PackageError::io(&work))?;
-		let result = self.assemble(inputs, &work).and_then(|apk| {
-			fs::rename(&apk, inputs.output).map_err(PackageError::io(inputs.output))
-		});
-		let _ = fs::remove_dir_all(&work);
-		result
+		let parent = inputs
+			.output
+			.parent()
+			.filter(|p| !p.as_os_str().is_empty())
+			.unwrap_or(Path::new("."));
+		let work = tempfile::Builder::new()
+			.prefix(".velix-apk-")
+			.tempdir_in(parent)
+			.map_err(PackageError::io(parent))?;
+		let apk = self.assemble(inputs, work.path(), files)?;
+		fs::rename(apk, inputs.output).map_err(PackageError::io(inputs.output))
 	}
 
-	/// 作業用の場所で APK を作り、その場所を返す。
-	fn assemble(&self, inputs: &ApkInputs, work: &Path) -> Result<PathBuf, PackageError> {
+	/// 開発用と同梱用で、起動処理とマニフェストを明示的に分ける。
+	fn assemble(
+		&self,
+		inputs: &ApkInputs,
+		work: &Path,
+		files: Option<(&[u8], &[u8])>,
+	) -> Result<PathBuf, PackageError> {
 		let contents = work.join("contents");
-		self.compile_java(&inputs.shell.join("java"), work, &contents)?;
+		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
+		let (source, manifest) = if let Some((script, resources)) = files {
+			let dir = contents.join("assets");
+			fs::create_dir(&dir).map_err(PackageError::io(&dir))?;
+			for (name, bytes) in [("application.js", script), ("resources.json", resources)] {
+				let path = dir.join(name);
+				fs::write(&path, bytes).map_err(PackageError::io(&path))?;
+			}
+			("packaged/AppSource.java", "packaged/AndroidManifest.xml")
+		} else {
+			("development/AppSource.java", "AndroidManifest.xml")
+		};
+		self.compile_java(
+			&inputs.shell.join("java"),
+			&inputs.shell.join(source),
+			work,
+			&contents,
+		)?;
 		for library in inputs.libraries {
 			let folder = contents.join("lib").join(library.abi.android_name());
 			fs::create_dir_all(&folder).map_err(PackageError::io(&folder))?;
@@ -68,7 +110,7 @@ impl AndroidSdk {
 			"aapt2",
 			Command::new(self.build_tool("aapt2"))
 				.args(["link", "--manifest"])
-				.arg(inputs.shell.join("AndroidManifest.xml"))
+				.arg(inputs.shell.join(manifest))
 				.arg("-I")
 				.arg(self.android_jar())
 				.arg("-o")
@@ -107,6 +149,7 @@ impl AndroidSdk {
 	fn compile_java(
 		&self,
 		sources: &Path,
+		entry: &Path,
 		work: &Path,
 		contents: &Path,
 	) -> Result<(), PackageError> {
@@ -121,6 +164,7 @@ impl AndroidSdk {
 				.arg(self.android_jar())
 				.arg("-d")
 				.arg(&folder)
+				.arg(entry)
 				.args(find_files(sources, "java")?),
 		)?;
 		tool::run(
