@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 use velix_platform::{
 	Cursor, Event, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, TextSystem, Time, WheelEvent,
+	PointerKind, PointerPhase, Role, TextSystem, Time, WheelEvent,
 };
 
 use crate::css::style::{Display, Overflow, Position};
@@ -86,7 +86,12 @@ impl Input {
 }
 
 /// ポインターのイベントをSDKの形にする。
-fn pointer_payload(event: &PointerEvent) -> Value {
+fn pointer_payload(tree: &Tree, target: NodeId, event: &PointerEvent) -> Value {
+	// 通知の処理中に消えた要素は、大きさを 0 として扱う。
+	let bounds = (tree.get(target).is_some())
+		.then(|| screen_rect(tree, target))
+		.unwrap_or_default();
+
 	json!({
 		"pointerId": event.id,
 		"pointerType": match event.kind {
@@ -96,6 +101,10 @@ fn pointer_payload(event: &PointerEvent) -> Value {
 		},
 		"x": event.x,
 		"y": event.y,
+		"offsetX": event.x - bounds.x,
+		"offsetY": event.y - bounds.y,
+		"width": bounds.width,
+		"height": bounds.height,
 		"button": match event.button {
 			PointerButton::Primary => 0,
 			PointerButton::Middle => 1,
@@ -216,7 +225,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.press_text(event.id, target, point, now);
 		}
 		if enabled {
-			self.emit(target, "pointerdown", pointer_payload(&event));
+			self.emit(
+				target,
+				"pointerdown",
+				pointer_payload(&self.tree, target, &event),
+			);
 		}
 		true
 	}
@@ -244,7 +257,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let target = hit(&self.tree, point);
 			return match target {
 				Some(target) if !is_disabled(&self.tree, target) => {
-					self.emit(target, "pointermove", pointer_payload(&event));
+					self.emit(
+						target,
+						"pointermove",
+						pointer_payload(&self.tree, target, &event),
+					);
 					true
 				}
 				target => target.is_some(),
@@ -260,7 +277,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			press.long_press = None;
 		}
 		let starts = event.kind == PointerKind::Touch && !press.scrolls && distance > TOUCH_SLOP;
-		if starts && self.can_scroll(target, delta) {
+		// スライダーの上のドラッグは、値の変更に使う。
+		let slides =
+			(self.tree.get(target)).is_some_and(|node| has_role(node, |role| role == Role::Slider));
+		if starts && !slides && self.can_scroll(target, delta) {
 			self.start_scroll(&event);
 		}
 		let Some(press) = self.input.presses.get_mut(&event.id) else {
@@ -283,7 +303,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.place_caret(input, point, true);
 		}
 		if self.tree.get(target).is_some() && !is_disabled(&self.tree, target) {
-			self.emit(target, "pointermove", pointer_payload(&event));
+			self.emit(
+				target,
+				"pointermove",
+				pointer_payload(&self.tree, target, &event),
+			);
 		}
 		true
 	}
@@ -296,7 +320,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		(press.scrolls, press.clicks, press.long_press) = (true, false, None);
 		let target = press.target;
 		self.set_active(event.id, None);
-		self.emit(target, "pointercancel", pointer_payload(event));
+		self.emit(
+			target,
+			"pointercancel",
+			pointer_payload(&self.tree, target, event),
+		);
 	}
 
 	/// 離したときの処理をする。
@@ -321,7 +349,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if !input_available(&self.tree, press.target) {
 			return true;
 		}
-		self.emit(press.target, "pointerup", pointer_payload(&event));
+		self.emit(
+			press.target,
+			"pointerup",
+			pointer_payload(&self.tree, press.target, &event),
+		);
 		if !press.clicks {
 			return true;
 		}
@@ -359,7 +391,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		self.set_active(event.id, None);
 		if !press.scrolls && self.tree.get(press.target).is_some() {
-			self.emit(press.target, "pointercancel", pointer_payload(&event));
+			let payload = pointer_payload(&self.tree, press.target, &event);
+			self.emit(press.target, "pointercancel", payload);
 		}
 		true
 	}

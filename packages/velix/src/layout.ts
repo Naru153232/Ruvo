@@ -54,3 +54,6 @@ export const Spacer: Component<ViewProps> = (props) =>
 /** 区切りの線。Row の中では縦線になる。 */
 export const Divider: Component<ViewProps> = (props) =>
 	view("velix-divider", { "aria-hidden": true, ...props });
+
+/** 子を同じ場所に重ねる。大きさは中身から決まらないので、CSS か親で指定する。 */
+export const Stack: Component<ViewProps> = (props) => view("velix-stack", props);
