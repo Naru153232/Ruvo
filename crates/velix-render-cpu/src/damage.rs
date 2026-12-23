@@ -214,7 +214,7 @@ impl Side<'_> {
 					self.commands[mark.index],
 					Command::Shadow { .. }
 						| Command::Image { .. }
-						| Command::Glyphs { .. }
+						| Command::Glyphs(_)
 						| Command::Fill {
 							brush: Brush::Linear { .. },
 							..
