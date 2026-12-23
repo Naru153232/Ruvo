@@ -1,0 +1,337 @@
+//! 背景、枠線、影、変形など、見た目のプロパティ。
+
+use velix_platform::{Color, Transform};
+
+use super::apply::{Applied, Context, color, four, keyword, side, single};
+use super::style::{Gradient, ObjectFit, Shadow, Style, TransformOp};
+use super::token::Tok;
+use super::value::{Length, angle};
+
+const OBJECT_FIT: &[(&str, ObjectFit)] = &[
+	("fill", ObjectFit::Fill),
+	("contain", ObjectFit::Contain),
+	("cover", ObjectFit::Cover),
+	("none", ObjectFit::None),
+	("scale-down", ObjectFit::ScaleDown),
+];
+
+/// このファイルが扱うプロパティなら反映する。
+pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
+	if name.starts_with("border") {
+		return border(style, name, value, cx);
+	}
+	let done = match name {
+		"background" => background(style, value),
+		"background-color" => single(value)
+			.and_then(|token| color(style, token))
+			.map(|value| style.paint.background = value),
+		"background-image" => match value {
+			[token] if token.is("none") => Some(None),
+			[token] => gradient(style, token).map(Some),
+			_ => None,
+		}
+		.map(|value| style.paint.gradient = value),
+		"box-shadow" => shadows(style, value, cx).map(|value| style.paint.shadows = value),
+		"opacity" => match value {
+			[Tok::Percent(value)] => Some(*value),
+			[token] => cx.units.number(token),
+			_ => None,
+		}
+		.map(|value| style.paint.opacity = value.clamp(0.0, 1.0)),
+		"transform" => transform(value, cx).map(|value| style.paint.transform = value),
+		"transform-origin" => origin(value, cx).map(|value| style.paint.origin = value),
+		"z-index" => match value {
+			[token] if token.is("auto") => Some(0),
+			[token] => cx.units.number(token).map(|value| value as i32),
+			_ => None,
+		}
+		.map(|value| style.paint.z_index = value),
+		"object-fit" => keyword(value, OBJECT_FIT).map(|value| style.paint.object_fit = value),
+		_ => return None,
+	};
+	Some(done.into())
+}
+
+/// `background` の省略形を読む。色と線形グラデーションだけに対応する。
+fn background(style: &mut Style, value: &[Tok]) -> Option<()> {
+	let (mut fill, mut image) = (Color::TRANSPARENT, None);
+	for token in value {
+		if token.is("none") {
+			continue;
+		}
+		match color(style, token) {
+			Some(value) => fill = value,
+			None => image = Some(gradient(style, token)?),
+		}
+	}
+	style.paint.background = fill;
+	style.paint.gradient = image;
+	(!value.is_empty()).then_some(())
+}
+
+/// `linear-gradient()` を読む。
+fn gradient(style: &Style, token: &Tok) -> Option<Gradient> {
+	let Tok::Func(name, args) = token else {
+		return None;
+	};
+	if &**name != "linear-gradient" {
+		return None;
+	}
+	let mut parts = args.split(|token| *token == Tok::Comma).peekable();
+	let direction = parts.peek().and_then(|part| gradient_angle(part));
+	if direction.is_some() {
+		parts.next();
+	}
+	let mut stops: Vec<(Option<f32>, Color)> = Vec::new();
+	for part in parts {
+		let (first, positions) = part.split_first()?;
+		let color = color(style, first)?;
+		if positions.is_empty() {
+			stops.push((None, color));
+		}
+		for position in positions {
+			let Tok::Percent(position) = position else {
+				return None;
+			};
+			stops.push((Some(*position), color));
+		}
+	}
+	Some(Gradient {
+		angle: direction.unwrap_or(std::f32::consts::PI),
+		stops: fill_stops(stops)?,
+	})
+}
+
+/// `to right` や `45deg` を角度にする。
+fn gradient_angle(tokens: &[Tok]) -> Option<f32> {
+	if let [token] = tokens {
+		return angle(token);
+	}
+	let (first, sides) = tokens.split_first()?;
+	if !first.is("to") {
+		return None;
+	}
+	let has = |name: &str| sides.iter().any(|token| token.is(name));
+	let degrees = match (has("top"), has("right"), has("bottom"), has("left")) {
+		(true, true, false, false) => 45.0,
+		(false, true, true, false) => 135.0,
+		(false, false, true, true) => 225.0,
+		(true, false, false, true) => 315.0,
+		(true, false, false, false) => 0.0,
+		(false, true, false, false) => 90.0,
+		(false, false, true, false) => 180.0,
+		(false, false, false, true) => 270.0,
+		_ => return None,
+	};
+	Some(f32::to_radians(degrees))
+}
+
+/// 省略された位置を等間隔に埋め、昇順にそろえる。
+fn fill_stops(mut stops: Vec<(Option<f32>, Color)>) -> Option<Vec<(f32, Color)>> {
+	if stops.len() < 2 {
+		return None;
+	}
+	let last = stops.len() - 1;
+	stops[0].0.get_or_insert(0.0);
+	stops[last].0.get_or_insert(1.0);
+	let mut out: Vec<(f32, Color)> = Vec::with_capacity(stops.len());
+	for (index, (position, color)) in stops.iter().enumerate() {
+		let previous = out.last().map_or(0.0, |stop| stop.0);
+		let position = position.unwrap_or_else(|| {
+			let (ahead, end) = stops[index..]
+				.iter()
+				.enumerate()
+				.find_map(|(ahead, stop)| Some((ahead, stop.0?)))
+				.unwrap_or((1, 1.0));
+			previous + (end - previous) / (ahead + 1) as f32
+		});
+		out.push((position.max(previous), *color));
+	}
+	Some(out)
+}
+
+/// 枠線と角丸のプロパティ。
+fn border(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
+	const CORNERS: [&str; 4] = ["top-left", "top-right", "bottom-right", "bottom-left"];
+	let part = name.strip_prefix("border").unwrap_or_default();
+	let part = part.strip_prefix('-').unwrap_or(part);
+	if let Some(corner) = part.strip_suffix("radius") {
+		let done = match CORNERS
+			.iter()
+			.position(|name| corner.strip_suffix('-') == Some(name))
+		{
+			Some(corner) => single(value)
+				.and_then(|token| cx.positive(token))
+				.map(|radius| style.paint.radius[corner] = radius),
+			None if corner.is_empty() => corners(value, cx).map(|all| style.paint.radius = all),
+			None => return None,
+		};
+		return Some(done.into());
+	}
+	let (sides, kind) = match part.split_once('-') {
+		Some((first, kind)) => (vec![side(first)?], kind),
+		None => match side(part) {
+			Some(side) => (vec![side], ""),
+			None => (vec![0, 1, 2, 3], part),
+		},
+	};
+	let done = match kind {
+		"" => border_shorthand(style, &sides, value, cx),
+		"width" => four(value, |token| cx.line_width(token))
+			.map(|all| sides.iter().for_each(|s| style.layout.border[*s] = all[*s])),
+		"color" => four(value, |token| color(style, token)).map(|all| {
+			sides
+				.iter()
+				.for_each(|s| style.paint.border_color[*s] = Some(all[*s]));
+		}),
+		// 線の種類は実線だけを描く。`none` は幅を0にする。
+		"style" => four(value, line_visible).map(|all| {
+			for side in sides {
+				match (all[side], style.layout.border[side]) {
+					(false, _) => style.layout.border[side] = 0.0,
+					(true, 0.0) => style.layout.border[side] = 3.0,
+					_ => {}
+				}
+			}
+		}),
+		_ => return None,
+	};
+	Some(done.into())
+}
+
+/// 角丸の半径を、左上から時計回りに読む。縦横で違う半径には対応しない。
+fn corners(value: &[Tok], cx: &Context<'_>) -> Option<[Length; 4]> {
+	four(value, |token| cx.positive(token))
+}
+
+/// 線の種類を、描くかどうかにする。
+fn line_visible(token: &Tok) -> Option<bool> {
+	match token.ident()? {
+		"none" | "hidden" => Some(false),
+		"solid" => Some(true),
+		_ => None,
+	}
+}
+
+/// `border: 1px solid 色` を読む。
+fn border_shorthand(
+	style: &mut Style,
+	sides: &[usize],
+	value: &[Tok],
+	cx: &Context<'_>,
+) -> Option<()> {
+	let (mut width, mut line, mut paint) = (None, None, None);
+	for token in value {
+		if let Some(visible) = line_visible(token) {
+			line = Some(visible);
+		} else if let Some(value) = cx.line_width(token) {
+			width = Some(value);
+		} else {
+			paint = Some(color(style, token)?);
+		}
+	}
+	let width = match line {
+		Some(true) => width.unwrap_or(3.0),
+		_ => 0.0,
+	};
+	for side in sides {
+		style.layout.border[*side] = width;
+		style.paint.border_color[*side] = paint;
+	}
+	(!value.is_empty()).then_some(())
+}
+
+/// 影の一覧を読む。`inset` には対応しない。
+fn shadows(style: &Style, value: &[Tok], cx: &Context<'_>) -> Option<Vec<Shadow>> {
+	if single(value).is_some_and(|token| token.is("none")) {
+		return Some(Vec::new());
+	}
+	value
+		.split(|token| *token == Tok::Comma)
+		.map(|part| {
+			let mut lengths = Vec::new();
+			let mut paint = style.color();
+			for token in part {
+				match cx.units.pixels(token) {
+					Some(length) => lengths.push(length),
+					None => paint = color(style, token)?,
+				}
+			}
+			let at = |index: usize| lengths.get(index).copied().unwrap_or(0.0);
+			((2..=4).contains(&lengths.len()) && at(2) >= 0.0).then(|| Shadow {
+				x: at(0),
+				y: at(1),
+				blur: at(2),
+				spread: at(3),
+				color: paint,
+			})
+		})
+		.collect()
+}
+
+/// `transform` の関数の並びを読む。3次元の変形には対応しない。
+fn transform(value: &[Tok], cx: &Context<'_>) -> Option<Vec<TransformOp>> {
+	if single(value).is_some_and(|token| token.is("none")) {
+		return Some(Vec::new());
+	}
+	value
+		.iter()
+		.map(|token| match token {
+			Tok::Func(name, args) => transform_op(name, args, cx),
+			_ => None,
+		})
+		.collect()
+}
+
+/// 変形の関数を1つ読む。
+fn transform_op(name: &str, args: &[Tok], cx: &Context<'_>) -> Option<TransformOp> {
+	let args: Vec<&Tok> = args.iter().filter(|token| **token != Tok::Comma).collect();
+	let length = |index: usize| {
+		args.get(index)
+			.map_or(Some(Length::ZERO), |t| cx.units.length(t))
+	};
+	let number = |index: usize| {
+		args.get(index).and_then(|token| match token {
+			Tok::Percent(value) => Some(*value),
+			token => cx.units.number(token),
+		})
+	};
+	let first_angle = || args.first().and_then(|token| angle(token));
+	Some(match (name, args.len()) {
+		("translate", 1 | 2) => TransformOp::Translate(length(0)?, length(1)?),
+		("translatex", 1) => TransformOp::Translate(length(0)?, Length::ZERO),
+		("translatey", 1) => TransformOp::Translate(Length::ZERO, length(0)?),
+		("scale", 1) => TransformOp::Scale(number(0)?, number(0)?),
+		("scale", 2) => TransformOp::Scale(number(0)?, number(1)?),
+		("scalex", 1) => TransformOp::Scale(number(0)?, 1.0),
+		("scaley", 1) => TransformOp::Scale(1.0, number(0)?),
+		("rotate" | "rotatez", 1) => TransformOp::Rotate(first_angle()?),
+		("skewx", 1) => TransformOp::Skew(first_angle()?, 0.0),
+		("skewy", 1) => TransformOp::Skew(0.0, first_angle()?),
+		("matrix", 6) => {
+			let mut matrix = [0.0; 6];
+			for (index, value) in matrix.iter_mut().enumerate() {
+				*value = number(index)?;
+			}
+			TransformOp::Matrix(Transform(matrix))
+		}
+		_ => return None,
+	})
+}
+
+/// `transform-origin` を読む。
+fn origin(value: &[Tok], cx: &Context<'_>) -> Option<[Length; 2]> {
+	let mut origin = [Length::percent(0.5); 2];
+	for (index, token) in value.iter().enumerate() {
+		let (axis, length) = match token.ident() {
+			Some("left") => (0, Length::ZERO),
+			Some("right") => (0, Length::percent(1.0)),
+			Some("top") => (1, Length::ZERO),
+			Some("bottom") => (1, Length::percent(1.0)),
+			Some("center") => continue,
+			_ => (index, cx.units.length(token)?),
+		};
+		*origin.get_mut(axis)? = length;
+	}
+	(!value.is_empty()).then_some(origin)
+}
