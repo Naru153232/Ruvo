@@ -21,7 +21,9 @@ const APP: &str = "
 const { commit, onEvent, hostInfo } = globalThis.__velix;
 commit([['create',1,'view'],['create',2,'input'],['insert',1,2,null],
 	['create',3,'image'],['prop',3,'src','velix-asset:src/logo.png'],['insert',1,3,null],
-	['create',4,'button'],['text',5,'送信'],['insert',4,5,null],['insert',1,4,null],['root',1]]);
+	['create',4,'button'],['text',5,'送信'],['insert',4,5,null],['insert',1,4,null],
+	['create',10,'view'],['prop',10,'role','slider'],['prop',10,'aria-label','音量'],
+	['prop',10,'aria-valuenow',5],['prop',10,'aria-valuemax',10],['insert',1,10,null],['root',1]]);
 // カメラを組み込んだホストでは、受け取った結果をボタンの文字で示す。
 let presses = 0;
 if (hostInfo.camera) {
@@ -45,7 +47,17 @@ if (hostInfo.location) {
 }
 // 起動時は拒否される。同じ要求を支援技術によるボタン操作から行う。
 commit([['device',1,'copy','未操作'],['device',2,'impact','light']]);
-onEvent((id, type) => {
+let volume = 5;
+onEvent((id, type, payload) => {
+	if (id === 10 && type === 'keydown') {
+		const step = { ArrowUp: 1, ArrowDown: -1 }[payload.key];
+
+		if (step) {
+			volume += step;
+			commit([['prop',10,'aria-valuenow',volume]]);
+			return true;
+		}
+	}
 	if (id === 8 && type === 'click') {
 		if (fixes++ === 0) commit([['location',11,'query'],['location',12,'current'],['location',12,'cancel']]);
 		else commit([['location',12,'current']]);

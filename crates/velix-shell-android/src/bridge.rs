@@ -919,3 +919,19 @@ pub extern "system" fn activate<'a>(
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
 }
+
+/// 支援技術の増減の操作を、指定したホストが現在も持つスライダーにだけ渡す。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn adjust<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+	increase: jboolean,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> {
+		let adjusted = with_host(id, |host| host.adjust(node as u64, increase));
+		Ok(adjusted.unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}

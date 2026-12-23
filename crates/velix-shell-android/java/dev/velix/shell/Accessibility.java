@@ -5,24 +5,36 @@
 package dev.velix.shell;
 
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewParent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeProvider;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** SurfaceView の内側にあるボタン、入力欄、文字、画像を扱う。 */
+/** SurfaceView の内側にあるボタン、入力欄、選択の部品、文字、画像を扱う。 */
 @SuppressWarnings("deprecation")
 final class Accessibility extends AccessibilityNodeProvider {
 	private static final int NONE = Integer.MIN_VALUE;
+
+	/** 標準の部品にない役割の呼び名を渡すキー。AndroidX と TalkBack が使う。 */
+	private static final String ROLE_DESCRIPTION =
+			"AccessibilityNodeInfo.roleDescription";
+
 	private final VelixView view;
 	private final AccessibilityManager manager;
 	private Map<Integer, Item> items = new LinkedHashMap<>();
@@ -31,6 +43,9 @@ final class Accessibility extends AccessibilityNodeProvider {
 	private int hovered = NONE;
 	private String previous;
 	private boolean dirty = true;
+
+	/** 直前の更新で、支援技術に個別に知らせる要素の番号。 */
+	private final List<Integer> announced = new ArrayList<>();
 
 	/** NodeId は 64 ビットなので、プラットフォーム用には別に 32 ビットの番号を割り当てる。 */
 	private static final class Item {
@@ -41,6 +56,22 @@ final class Accessibility extends AccessibilityNodeProvider {
 		final Rect bounds;
 		final boolean disabled;
 		final boolean focused;
+		final boolean pressable;
+
+		/** オン、オフ、一部だけオンの状態。その状態を持たなければ null。 */
+		final String checked;
+
+		/** 開いているか。開閉しない要素では null。 */
+		final Boolean expanded;
+
+		final boolean selected;
+		final String description;
+
+		/** 自動の読み上げの指定。なければ空。 */
+		final String live;
+
+		/** 値の範囲と今の値。伝えるものがなければ null。 */
+		final float[] range;
 
 		/** Engine の論理ピクセルを、Android の画面上のピクセルに直す。 */
 		Item(JSONObject json, float density) throws JSONException {
@@ -50,6 +81,14 @@ final class Accessibility extends AccessibilityNodeProvider {
 			value = json.isNull("value") ? null : json.getString("value");
 			disabled = json.getBoolean("disabled");
 			focused = json.getBoolean("focused");
+			pressable = json.getBoolean("pressable");
+			checked = json.has("checked") ? json.getString("checked") : null;
+			expanded = json.has("expanded") ? json.getBoolean("expanded") : null;
+			selected = json.optBoolean("selected");
+			description = json.optString("description");
+			live = json.optString("live");
+			range = range(json.optJSONObject("range"));
+
 			JSONArray box = json.getJSONArray("bounds");
 			float x = (float) box.getDouble(0) * density;
 			float y = (float) box.getDouble(1) * density;
@@ -58,15 +97,76 @@ final class Accessibility extends AccessibilityNodeProvider {
 					Math.round(y + (float) box.getDouble(3) * density));
 		}
 
+		/** 今の値が分からない範囲は伝えない。 */
+		private static float[] range(JSONObject json) throws JSONException {
+			if (json == null || json.isNull("now")) {
+				return null;
+			}
+
+			return new float[] {
+				(float) json.getDouble("min"),
+				(float) json.getDouble("max"),
+				(float) json.getDouble("now"),
+			};
+		}
+
 		/** 操作できない要素にクリックを提供しない。 */
-		boolean actionable() {
-			return !disabled && (role.equals("button") || role.equals("textbox"));
+		boolean clickable() {
+			return !disabled && (pressable || role.equals("textbox"));
+		}
+
+		/** スライダーとして増減できるかを返す。 */
+		boolean adjustable() {
+			return !disabled && role.equals("slider");
+		}
+
+		/** 名前とは別に読み上げる今の状態を返す。なければ null。 */
+		String state() {
+			if (!role.equals("textbox") && value != null && !value.isEmpty()) {
+				return value;
+			}
+
+			return "mixed".equals(checked) ? localized("一部を選択", "Partially checked") : null;
+		}
+
+		/** 標準の部品にない役割の呼び名を返す。なければ null。 */
+		String roleDescription() {
+			switch (role) {
+				case "link": return localized("リンク", "Link");
+				case "tab": return localized("タブ", "Tab");
+				default: return null;
+			}
+		}
+
+		/** 端末の言語に合わせる。日本語以外では英語にする。 */
+		private static String localized(String japanese, String english) {
+			boolean isJapanese = Locale.getDefault().getLanguage().equals("ja");
+
+			return isJapanese ? japanese : english;
+		}
+
+		/** 前と比べて、読み上げる内容が変わったかを返す。 */
+		boolean soundsDifferent(Item old) {
+			return !label.equals(old.label)
+					|| !Objects.equals(value, old.value)
+					|| !Objects.equals(checked, old.checked)
+					|| !Objects.equals(expanded, old.expanded)
+					|| selected != old.selected
+					|| !Arrays.equals(range, old.range);
 		}
 
 		/** 読み上げ時に Android が識別できる、標準部品の種類を返す。 */
 		String className() {
 			switch (role) {
-				case "button": return "android.widget.Button";
+				case "button":
+					return checked == null
+							? "android.widget.Button"
+							: "android.widget.ToggleButton";
+				case "checkbox": return "android.widget.CheckBox";
+				case "radio": return "android.widget.RadioButton";
+				case "switch": return "android.widget.Switch";
+				case "slider": return "android.widget.SeekBar";
+				case "progressbar": return "android.widget.ProgressBar";
 				case "textbox": return "android.widget.EditText";
 				case "img": return "android.widget.ImageView";
 				default: return "android.widget.TextView";
@@ -85,6 +185,30 @@ final class Accessibility extends AccessibilityNodeProvider {
 		dirty = true;
 		if (manager != null && manager.isEnabled() && refresh()) {
 			view.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+
+			for (int id : announced) {
+				notifyNode(id, AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+			}
+		}
+	}
+
+	/** 自動の読み上げを指定した要素と、読み上げ中の要素について、内容の変化を集める。 */
+	private void collectAnnounced(Map<Integer, Item> next) {
+		announced.clear();
+		// 最初の画面はすべてが新しいので、変化として読み上げない。
+		if (items.isEmpty()) {
+			return;
+		}
+
+		for (Map.Entry<Integer, Item> entry : next.entrySet()) {
+			int id = entry.getKey();
+			Item item = entry.getValue();
+			Item old = items.get(id);
+
+			if ((!item.live.isEmpty() || id == focused)
+					&& (old == null || item.soundsDifferent(old))) {
+				announced.add(id);
+			}
 		}
 	}
 
@@ -114,6 +238,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 			// 壊れたデータは読み上げず、古いボタン操作も残さない。
 			next.clear();
 		}
+		collectAnnounced(next);
 		items = next;
 		previous = json;
 		if (!items.containsKey(focused)) focused = NONE;
@@ -145,7 +270,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 		info.setBoundsInScreen(screen);
 		info.setVisibleToUser(view.isShown() && Rect.intersects(item.bounds, new Rect(0, 0, view.getWidth(), view.getHeight())));
 		info.setEnabled(!item.disabled);
-		info.setFocusable(item.actionable());
+		info.setFocusable(item.clickable() || item.adjustable());
 		info.setFocused(item.focused);
 		info.setAccessibilityFocused(id == focused);
 		info.addAction(id == focused ? AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS
@@ -162,11 +287,75 @@ final class Accessibility extends AccessibilityNodeProvider {
 		} else {
 			info.setText(item.label);
 		}
-		if (item.actionable()) {
+		describe(info, item);
+		if (item.clickable()) {
 			info.setClickable(true);
 			info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
 		}
 		return info;
+	}
+
+	/** 役割に応じた状態、値の範囲、補足と、開閉や増減の操作を加える。 */
+	private static void describe(AccessibilityNodeInfo info, Item item) {
+		String state = item.state();
+		String role = item.roleDescription();
+
+		info.setSelected(item.selected);
+		info.setCheckable(item.checked != null);
+		info.setChecked("true".equals(item.checked));
+
+		if (role != null) {
+			info.getExtras().putCharSequence(ROLE_DESCRIPTION, role);
+		}
+
+		if (state != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			info.setStateDescription(state);
+		} else if (state != null) {
+			info.setText(item.label + "、" + state);
+		}
+
+		if (!item.description.isEmpty()) {
+			boolean named = item.role.equals("textbox") && !item.label.isEmpty();
+			info.setHintText(named ? item.label + "、" + item.description : item.description);
+		}
+
+		if (item.role.equals("heading") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+			info.setHeading(true);
+		}
+
+		if (item.live.equals("polite")) {
+			info.setLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+		} else if (item.live.equals("assertive")) {
+			info.setLiveRegion(View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE);
+		}
+
+		if (item.range != null) {
+			info.setRangeInfo(AccessibilityNodeInfo.RangeInfo.obtain(
+					AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_FLOAT,
+					item.range[0], item.range[1], item.range[2]));
+		}
+
+		if (item.adjustable()) {
+			info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+			info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+		}
+
+		if (item.expanded != null && item.clickable()) {
+			info.addAction(item.expanded
+					? AccessibilityNodeInfo.ACTION_COLLAPSE
+					: AccessibilityNodeInfo.ACTION_EXPAND);
+		}
+	}
+
+	/** 今の状態から変わる向きの開閉だけを、押す操作として受け付ける。 */
+	private static boolean toggles(Item item, int action) {
+		if (item.expanded == null) {
+			return false;
+		}
+
+		return action == (item.expanded
+				? AccessibilityNodeInfo.ACTION_COLLAPSE
+				: AccessibilityNodeInfo.ACTION_EXPAND);
 	}
 
 	/** 読み上げ用と入力用のフォーカスは別々に返す。 */
@@ -198,9 +387,16 @@ final class Accessibility extends AccessibilityNodeProvider {
 			notifyNode(id, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
 			return true;
 		}
-		if (!item.actionable()) return false;
 		long host = view.hostId();
-		if (action == AccessibilityNodeInfo.ACTION_CLICK) {
+		boolean forward = action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
+		if (item.adjustable()
+				&& (forward || action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+			boolean adjusted = Native.adjust(host, item.node, forward);
+			view.flush();
+			return adjusted;
+		}
+		if (!item.clickable()) return false;
+		if (action == AccessibilityNodeInfo.ACTION_CLICK || toggles(item, action)) {
 			if (!Native.activate(host, item.node)) return false;
 			view.flush();
 			notifyNode(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
@@ -237,6 +433,17 @@ final class Accessibility extends AccessibilityNodeProvider {
 		return true;
 	}
 
+	/** 文字と状態のどちらが変わっても読み直される種類を返す。 */
+	private static int contentChanges() {
+		int types = AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT;
+
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			types |= AccessibilityEvent.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION;
+		}
+
+		return types;
+	}
+
 	/** 変化した要素を親に知らせる。入力値は通知に含めない。 */
 	private void notifyNode(int id, int type) {
 		Item item = items.get(id);
@@ -247,6 +454,10 @@ final class Accessibility extends AccessibilityNodeProvider {
 		event.setClassName(item.className());
 		event.setPackageName(view.getContext().getPackageName());
 		event.setEnabled(!item.disabled);
+		event.setChecked("true".equals(item.checked));
+		if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+			event.setContentChangeTypes(contentChanges());
+		}
 		event.setContentDescription(item.label);
 		parent.requestSendAccessibilityEvent(view, event);
 	}

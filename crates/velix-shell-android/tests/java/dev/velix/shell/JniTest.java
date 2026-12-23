@@ -190,6 +190,7 @@ final class JniTest implements HostCallbacks {
 		check("文字", null, Native.text(id, new int[4]));
 		check("説明", null, Native.status(id));
 		check("古い読み上げ要素", false, Native.activate(id, 2));
+		check("古いスライダー", false, Native.adjust(id, 10, true));
 		check("古い読み上げ一覧", null, Native.semantics(id));
 		check("戻る", false, Native.goBack(id));
 		Native.surface(id, null);
@@ -271,6 +272,19 @@ final class JniTest implements HostCallbacks {
 		checkLabel(id, "velix-photo:5");
 	}
 
+	/** 支援技術からスライダーを上げ下げし、アプリが変えた値を読めることを確かめる。 */
+	private static void checkSlider(long id) {
+		checkLabel(id, "\"role\":\"slider\"");
+
+		check("上げる", true, Native.adjust(id, 10, true));
+		checkLabel(id, "\"now\":6");
+
+		check("下げる", true, Native.adjust(id, 10, false));
+		checkLabel(id, "\"now\":5");
+
+		check("ボタンは増減できない", false, Native.adjust(id, 4, true));
+	}
+
 	/** 描画後に支援技術から読める文字を検査する。 */
 	private static void checkLabel(long id, String label) {
 		Native.draw(id);
@@ -333,6 +347,8 @@ final class JniTest implements HostCallbacks {
 		Native.edit(id, Native.PASTE);
 		check("貼り付け", "貼り付け", Native.text(id, ranges));
 		check("支援技術から入力欄へ移動", true, Native.activate(id, 2));
+		checkSlider(id);
+		check("入力欄へ戻る", true, Native.activate(id, 2));
 		check("読み上げの値", true, Native.semantics(id).contains("貼り付け"));
 		check("ホイール", false, Native.scroll(id, new float[] {1, 1, 0, 1, 64, 64, 2}));
 		Native.resize(id, new float[] {800, 400, 2, 0, 0, 0, 0, 100}, true, false);

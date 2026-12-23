@@ -80,6 +80,9 @@ final class Native {
 	/** 画面上の対象を押す。非表示、無効、破棄済みなら false。 */
 	static native boolean activate(long id, long node);
 
+	/** スライダーを1段階だけ上げるか下げる。アプリが受け取らなければ false。 */
+	static native boolean adjust(long id, long node, boolean increase);
+
 	/** 検査対象の一回分の観測値を当該ホストへ返す。失敗時に位置は渡さない。 */
 	static native void locationResult(long id, long token, int code, double latitude,
 			double longitude, double accuracy, long timestamp);
