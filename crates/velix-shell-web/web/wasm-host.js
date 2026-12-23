@@ -47,6 +47,8 @@ export class WasmHost {
 		this.isFrameRequested = false;
 		this.wakeTimer = 0;
 		this.hasFailed = false;
+		/** @type {number | null} 次に描く画面に含まれる最新の更新。 */
+		this.pendingRevision = null;
 	}
 
 	/**
@@ -100,7 +102,15 @@ export class WasmHost {
 		this.isFrameRequested = true;
 		requestAnimationFrame(() => {
 			this.isFrameRequested = false;
+			const revision = this.pendingRevision;
+			this.pendingRevision = null;
 			this.run("velix_frame");
+			if (revision !== null && !this.hasFailed) {
+				// Canvas への描画命令を発行した後、ブラウザに表示機会が一度あったことを伝える。
+				requestAnimationFrame(() => {
+					this.services.send(JSON.stringify({ type: "presented", rev: revision }));
+				});
+			}
 		});
 	}
 
@@ -151,7 +161,10 @@ export class WasmHost {
 			request_frame: () => this.requestFrame(),
 			wake_after: (delay) => this.wakeAfter(delay),
 			send: (text, length) => {
-				services.send(read(text, length));
+				const message = read(text, length);
+				const event = JSON.parse(message);
+				if (event.type === "applied") this.pendingRevision = event.rev;
+				services.send(message);
 			},
 			log: (level, text, length) => {
 				console[LOG_METHODS[level] ?? "log"](read(text, length));

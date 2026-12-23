@@ -190,7 +190,10 @@ impl State {
 fn report(platform: &str, message: EngineMessage) {
 	match message {
 		EngineMessage::Applied { rev, ms } => {
-			eprintln!("#{rev} 画面を更新しました: {platform}（{ms:.0} ms）")
+			eprintln!("#{rev} エンジンに反映しました: {platform}（{ms:.2} ms）")
+		}
+		EngineMessage::Presented { rev } => {
+			eprintln!("#{rev} 描画確認: {platform}")
 		}
 		EngineMessage::Error(error) => {
 			let mut place = error.module.unwrap_or_default();

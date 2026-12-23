@@ -81,6 +81,10 @@ pub enum EngineMessage {
 		rev: u64,
 		ms: f64,
 	},
+	/// 更新内容を含むフレームを描画した後、次の表示機会に通知する。
+	Presented {
+		rev: u64,
+	},
 	Error(EngineError),
 }
 
