@@ -39,21 +39,25 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 		status.setMaxLines(6);
 		status.setTextSize(14);
 		int margin = Math.round(getResources().getDisplayMetrics().density * 8);
+
 		status.setPadding(margin, margin, margin, margin);
 		status.setOnApplyWindowInsetsListener((label, insets) -> {
 			WindowMetrics metrics = new WindowMetrics(label, insets);
+
 			label.setPadding(margin + (int) metrics.values[3], margin + (int) metrics.values[4],
 					margin + (int) metrics.values[5], margin);
 			return insets;
 		});
 		status.setVisibility(View.GONE);
 		FrameLayout root = new FrameLayout(this);
+
 		root.addView(view);
 		root.addView(status, new FrameLayout.LayoutParams(
 				FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 		setContentView(root);
 		drawBehindBars();
 		view.requestFocus();
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 			getOnBackInvokedDispatcher()
 					.registerOnBackInvokedCallback(
@@ -65,11 +69,14 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 	@SuppressWarnings("deprecation")
 	private void drawBehindBars() {
 		Window window = getWindow();
+
 		window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 		window.setStatusBarColor(Color.TRANSPARENT);
 		window.setNavigationBarColor(Color.TRANSPARENT);
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			WindowManager.LayoutParams attributes = window.getAttributes();
+
 			attributes.layoutInDisplayCutoutMode =
 					Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 							? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -77,9 +84,11 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 									.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 			window.setAttributes(attributes);
 		}
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			window.setDecorFitsSystemWindows(false);
 		}
+
 		updateColors();
 	}
 
@@ -87,35 +96,43 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 	@SuppressWarnings("deprecation")
 	private void updateColors() {
 		int background = isDark() ? Color.BLACK : Color.WHITE;
+
 		getWindow().setBackgroundDrawable(new ColorDrawable(background));
 		status.setBackgroundColor(background);
 		status.setTextColor(isDark() ? Color.WHITE : Color.BLACK);
 		View decor = getWindow().getDecorView();
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			int mask =
 					WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 							| WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
 			WindowInsetsController controller = decor.getWindowInsetsController();
+
 			if (controller != null) {
 				controller.setSystemBarsAppearance(isDark() ? 0 : mask, mask);
 			}
+
 			return;
 		}
+
 		int flags =
 				View.SYSTEM_UI_FLAG_LAYOUT_STABLE
 						| View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
 						| View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+
 		if (!isDark()) {
 			flags |=
 					View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
 							| View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
 		}
+
 		decor.setSystemUiVisibility(flags);
 	}
 
 	/** 暗い配色かを返す。 */
 	private boolean isDark() {
 		int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+
 		return night == Configuration.UI_MODE_NIGHT_YES;
 	}
 
