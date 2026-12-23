@@ -13,7 +13,6 @@ const MAX_CLIENTS: usize = 32;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 /// 受け取らなくなった Engine（一時停止中のアプリなど）は切る。再接続すれば全件が届く。
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
-const POLL_TIMEOUT: Duration = Duration::from_millis(1);
 
 /// 開発サーバー。
 pub struct Server {
@@ -29,6 +28,16 @@ struct Client {
 	id: u32,
 	platform: String,
 	socket: WebSocket<TcpStream>,
+}
+
+impl Client {
+	/// 受信は待たず、素材を含む送信の間だけ書き込みの期限まで待てるようにする。
+	fn send(&mut self, json: &str) -> Result<()> {
+		self.socket.get_ref().set_nonblocking(false)?;
+		self.socket.send(Message::text(json))?;
+		self.socket.get_ref().set_nonblocking(true)?;
+		Ok(())
+	}
 }
 
 /// dev ループに渡す出来事。
@@ -111,9 +120,7 @@ impl Server {
 	pub fn send(&mut self, only: Option<u32>, json: &str) {
 		// 送れなかった接続は閉じる。次の poll で取り除かれる。
 		for client in &mut self.clients {
-			if only.is_none_or(|id| id == client.id)
-				&& client.socket.send(Message::text(json)).is_err()
-			{
+			if only.is_none_or(|id| id == client.id) && client.send(json).is_err() {
 				let _ = client.socket.get_ref().shutdown(std::net::Shutdown::Both);
 			}
 		}
@@ -127,6 +134,7 @@ impl Server {
 
 /// hello のトークンと版が合う接続だけを返す。
 fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
+	stream.set_nodelay(true).ok()?;
 	stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT)).ok()?;
 	stream.set_write_timeout(Some(WRITE_TIMEOUT)).ok()?;
 	let mut socket = tungstenite::accept(stream).ok()?;
@@ -139,7 +147,8 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 			token: got,
 			platform,
 		}) if protocol == PROTOCOL_VERSION && got == token => {
-			socket.get_ref().set_read_timeout(Some(POLL_TIMEOUT)).ok()?;
+			// 未着の端末を待つと、その台数に比例して保存の受け付けが遅れる。
+			socket.get_ref().set_nonblocking(true).ok()?;
 			Some(Client {
 				id: 0,
 				platform,

@@ -114,6 +114,30 @@ fn closes_on_drop() {
 	assert!(matches!(socket.read(), Ok(Message::Close(_)) | Err(_)));
 }
 
+/// 返信の待ち時間を短くする区間を何度またいでも、適用と描画の通知順は変わらない。
+#[test]
+fn receives_updates_after_idle_and_while_active() {
+	let (listener, link, events) = start();
+	let mut socket = accept(&listener);
+	socket.get_mut().set_read_timeout(Some(WAIT)).unwrap();
+	assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Connected));
+	for rev in 1..=4 {
+		if rev == 3 {
+			std::thread::sleep(Duration::from_millis(160));
+		}
+		let label = format!("更新{rev}");
+		socket.send(Message::text(label.clone())).unwrap();
+		assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Message(label)));
+		let applied = EngineMessage::Applied { rev, ms: 0.1 };
+		link.send(&applied);
+		link.presented();
+		for message in [applied, EngineMessage::Presented { rev }] {
+			let reply = socket.read().unwrap().into_text().unwrap();
+			assert_eq!(EngineMessage::from_json(&reply).unwrap(), message);
+		}
+	}
+}
+
 /// アセットを多く含む大きな更新も受け取れる。
 #[test]
 fn receives_large_updates() {

@@ -13,7 +13,7 @@ use std::io::{self, ErrorKind};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tungstenite::client::client_with_config;
 use tungstenite::protocol::WebSocketConfig;
@@ -26,8 +26,10 @@ use crate::config::DevConfig;
 const MAX_UPDATE: usize = 512 << 20;
 /// 接続と最初のやり取りに許す時間。
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-/// 受信を待つ間隔。送信はこの時間だけ遅れることがある。受信は届き次第処理する。
-const POLL_INTERVAL: Duration = Duration::from_millis(15);
+/// 受信時はいつでもすぐ起きる。更新直後だけ UI からの返信を短い間隔で確認する。
+const IDLE_INTERVAL: Duration = Duration::from_millis(40);
+const ACTIVE_INTERVAL: Duration = Duration::from_millis(2);
+const RESPONSE_WINDOW: Duration = Duration::from_millis(80);
 /// 再接続までの待ち時間の初期値と上限。
 const RETRY_MIN: Duration = Duration::from_millis(250);
 const RETRY_MAX: Duration = Duration::from_secs(4);
@@ -177,7 +179,7 @@ fn connect(config: &DevConfig, platform: &str) -> Result<WebSocket<TcpStream>, S
 			.map_err(|e| e.to_string())?;
 		socket
 			.get_ref()
-			.set_read_timeout(Some(POLL_INTERVAL))
+			.set_read_timeout(Some(IDLE_INTERVAL))
 			.map_err(text)?;
 		return Ok(socket);
 	}
@@ -190,6 +192,8 @@ fn serve(
 	commands: &Receiver<Command>,
 	on_event: &impl Fn(LinkEvent),
 ) -> Ended {
+	let mut last_update: Option<Instant> = None;
+	let mut interval = IDLE_INTERVAL;
 	loop {
 		match commands.try_recv() {
 			Ok(Command::Send(json)) => {
@@ -208,8 +212,22 @@ fn serve(
 				return Ended::Dropped;
 			}
 		}
+		let desired = if last_update.is_some_and(|time| time.elapsed() < RESPONSE_WINDOW) {
+			ACTIVE_INTERVAL
+		} else {
+			IDLE_INTERVAL
+		};
+		if interval != desired {
+			if let Err(e) = socket.get_ref().set_read_timeout(Some(desired)) {
+				return Ended::Lost(e.to_string());
+			}
+			interval = desired;
+		}
 		match socket.read() {
-			Ok(Message::Text(text)) => on_event(LinkEvent::Message(text.to_string())),
+			Ok(Message::Text(text)) => {
+				last_update = Some(Instant::now());
+				on_event(LinkEvent::Message(text.to_string()));
+			}
 			Ok(_) => {}
 			Err(tungstenite::Error::Io(e))
 				if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}

@@ -24,17 +24,34 @@ let server;
 /** 受信確認のログを順に処理して、タイムアウトや途中の終了を明示する。 */
 async function waitForFrame(lines, rev, timeout) {
 	const timer = setTimeout(() => server.kill("SIGTERM"), timeout);
+	let send;
+	let applied;
 	try {
 		while (true) {
 			const { value, done } = await lines.next();
 			if (done) throw new Error("描画確認が届く前にサーバーが終了しました #" + rev);
 			if (value.includes("http://127.0.0.1:")) console.error(value);
 			if (value.includes("エラー")) throw new Error(value);
-			if (value === "#" + rev + " 描画確認: " + platform) return performance.now();
+			if (value.startsWith("#" + rev + " 送信: ")) send = performance.now();
+			if (value.startsWith("#" + rev + " エンジンに反映しました: " + platform)) applied = performance.now();
+			if (value === "#" + rev + " 描画確認: " + platform) {
+				return { send, applied, frame: performance.now() };
+			}
 		}
 	} finally {
 		clearTimeout(timer);
 	}
+}
+
+/** 送信、適用、描画確認の各段階を同じ回数と集計方法で比べる。 */
+function summarize(times) {
+	assert.equal(times.length, repeat);
+	times.sort((a, b) => a - b);
+	return {
+		mean: times.reduce((sum, item) => sum + item, 0) / repeat,
+		median: (times[Math.floor((repeat - 1) / 2)] + times[Math.floor(repeat / 2)]) / 2,
+		p95: times[Math.ceil(repeat * 0.95) - 1],
+	};
 }
 
 /** 測定対象のソースに必ず差分が出ることを確認し、表示確認後に次の変更を行う。 */
@@ -44,18 +61,22 @@ async function measure(name, file, before, after, lines, startRevision) {
 	const changed = source.replaceAll(before, after);
 	assert.notEqual(changed, source);
 	const times = [];
+	const sends = [];
+	const applications = [];
 	for (let i = 0; i < repeat + warmup; i++) {
 		const start = performance.now();
 		writeFileSync(path, i % 2 ? source : changed);
 		const end = await waitForFrame(lines, startRevision + i, 15000);
-		if (i >= warmup) times.push(end - start);
+		assert(start <= end.send && end.send <= end.applied && end.applied <= end.frame);
+		if (i >= warmup) {
+			times.push(end.frame - start);
+			sends.push(end.send - start);
+			applications.push(end.applied - start);
+		}
 	}
-	times.sort((a, b) => a - b);
 	console.log(JSON.stringify({
 		name, platform, repeat, unit: "ms",
-		mean: times.reduce((sum, item) => sum + item, 0) / repeat,
-		median: (times[Math.floor((repeat - 1) / 2)] + times[Math.floor(repeat / 2)]) / 2,
-		p95: times[Math.ceil(repeat * 0.95) - 1],
+		...summarize(times), saveToSend: summarize(sends), saveToApplied: summarize(applications),
 	}));
 }
 
@@ -63,7 +84,8 @@ try {
 	execFileSync(cli, ["create", project]);
 	const options = process.argv.includes("--no-open") ? ["--no-open"] : [];
 	server = spawn(cli, ["dev", platform, "--root", project, ...options], {
-		stdio: ["ignore", "inherit", "pipe"],
+		// シミュレーターの標準出力は測定結果の JSON に混ぜない。
+		stdio: ["ignore", "ignore", "pipe"],
 	});
 	const lines = createInterface({ input: server.stderr })[Symbol.asyncIterator]();
 	await waitForFrame(lines, 1, 180000);
