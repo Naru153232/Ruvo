@@ -54,6 +54,7 @@ fn locates_once_and_cleans_up() {
 
 	let classes = tempfile::tempdir().unwrap();
 	let mut files = vec![shell.join("location/ApproximateLocation.java")];
+
 	collect(&shell.join("tests/location"), &mut files);
 
 	run(Command::new(javac)
