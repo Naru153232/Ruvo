@@ -13,6 +13,7 @@ export type Engine = {
 		files?: boolean;
 		clipboardWrite?: boolean;
 		haptics?: boolean;
+		notifications?: boolean;
 	}>;
 	deviceId?: number;
 	storageScope?: string;
@@ -91,7 +92,7 @@ export type Runtime = {
 	listeners: Map<string, Set<(payload: any) => void>>;
 	viewport: Viewport;
 	/** 押下を処理する間に呼ばれた端末操作だけを受け付ける。 */
-	gesture?: { copy?: boolean; impact?: boolean };
+	gesture?: { copy?: boolean; impact?: boolean; notifications?: boolean };
 	/** コンポーネント外で宣言した state。キーは compiler が付ける。 */
 	states: Map<string, StateCell>;
 	engine: Engine | null;

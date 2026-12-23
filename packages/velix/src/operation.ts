@@ -102,7 +102,7 @@ export function byteLength(text: string, limit: number): number {
 	return bytes;
 }
 
-type Pending = { finish: Finish<string | null>; fail: Fail; kind: "storage" | "device" };
+type Pending = { finish: Finish<string | null>; fail: Fail; kind: "storage" | "device" | "notification" };
 const pending = new Map<number, Pending>();
 
 /** native ホストが完了した操作だけを解決する。中止後に届いた結果は無視する。 */
@@ -130,7 +130,7 @@ export function submit(
 		throw error;
 	}
 	return () => {
-		if (pending.delete(id) && kind === "storage") engine.commit([["storage", id, "cancel"]]);
+		if (pending.delete(id) && kind !== "device") engine.commit([[kind, id, "cancel"]]);
 	};
 }
 
@@ -140,14 +140,14 @@ function cleanup(): void {
 	if (engine?.deviceResult === receive) engine.deviceResult = undefined;
 	for (const [id, item] of pending) {
 		pending.delete(id);
-		if (item.kind === "storage") engine?.commit([["storage", id, "cancel"]]);
+		if (item.kind !== "device") engine?.commit([[item.kind, id, "cancel"]]);
 		item.fail(new DeviceError("cancelled"));
 	}
 }
 host()?.onDispose?.(cleanup);
 
 /** 同じ押下に対して一度だけ要求を受け付ける。中止した要求は枠を消費しない。 */
-export function takeGesture(gesture: Runtime["gesture"], method: "copy" | "impact"): void {
+export function takeGesture(gesture: Runtime["gesture"], method: "copy" | "impact" | "notifications"): void {
 	if (!gesture || gesture[method]) throw new DeviceError("denied");
 	gesture[method] = true;
 }

@@ -51,6 +51,22 @@ pub trait Platform {
 		crate::DeviceSupport::default()
 	}
 
+	/// 通知を組み込んだホストかを返す。許可状態はアプリごとに別途照会する。
+	fn supports_notifications(&self) -> bool {
+		false
+	}
+
+	/// Engine を呼び返さずに操作を開始する。返答は OS のイベントループに戻ってから渡す。
+	fn start_notification(
+		&mut self,
+		_request: crate::NotificationRequest,
+	) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
+	/// まだ送っていない通知を取り消す。表示済みの許可画面は OS の判断に委ねる。
+	fn cancel_notification(&mut self, _token: u64) {}
+
 	/// 利用者の操作に応じてクリップボードに書き、OS が通知した失敗を返す。
 	fn copy_text(&mut self, _text: &str) -> Result<(), crate::DeviceError> {
 		Err(crate::DeviceError::Unavailable)

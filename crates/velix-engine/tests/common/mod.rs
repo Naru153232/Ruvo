@@ -26,6 +26,8 @@ pub struct Record {
 	pub copies: usize,
 	pub impacts: Vec<Impact>,
 	pub deny_copy: bool,
+	pub notifications: Vec<NotificationRequest>,
+	pub cancelled_notifications: Vec<u64>,
 	/// 画像として渡された番号とバイト列。
 	pub images: Vec<(ImageId, Vec<u8>)>,
 	pub released_images: Vec<ImageId>,
@@ -82,6 +84,19 @@ impl Platform for TestPlatform {
 	/// 編集中の文字が変わった知らせを数える。
 	fn text_input_changed(&mut self) {
 		self.0.borrow_mut().text_input_changes += 1;
+	}
+	/// 実際の OS に通知を送らず、依頼と中止の番号を記録する。
+	fn supports_notifications(&self) -> bool {
+		true
+	}
+	/// 完了のタイミングは各テストで決定する。
+	fn start_notification(&mut self, request: NotificationRequest) -> Result<(), DeviceError> {
+		self.0.borrow_mut().notifications.push(request);
+		Ok(())
+	}
+	/// OS に中止を伝えたことを記録する。
+	fn cancel_notification(&mut self, token: u64) {
+		self.0.borrow_mut().cancelled_notifications.push(token);
 	}
 	/// クリップボードを読む。
 	fn read_clipboard(&mut self) -> Option<String> {

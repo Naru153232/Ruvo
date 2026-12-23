@@ -78,6 +78,21 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/haptics.ts"),
 	),
 	(
+		"velix/notification-data",
+		"notification-data.ts",
+		include_str!("../../../packages/velix/src/notification-data.ts"),
+	),
+	(
+		"velix/notifications",
+		"notifications.ts",
+		include_str!("../../../packages/velix/src/notifications.ts"),
+	),
+	(
+		"velix/notification-mock",
+		"notification-mock.ts",
+		include_str!("../../../packages/velix/src/notification-mock.ts"),
+	),
+	(
 		"velix/file-data",
 		"file-data.ts",
 		include_str!("../../../packages/velix/src/file-data.ts"),
