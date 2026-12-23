@@ -19,14 +19,18 @@ pub fn role_of(element: &ElementData) -> Option<Role> {
 		_ => None,
 	};
 	let role = match element.text("role") {
-		// 飾りの画像だけを外す。文字は飾りと書かれていても読める必要がある。
-		Some("none" | "presentation") if native == Some(Role::Image) => return None,
+		_ if is_decorative(element) => return None,
 		Some(name) => named_role(name),
 		None => None,
 	};
 	// 押せる標準の部品を、操作できない役割で隠さない。
 	let role = role.filter(|role| native != Some(Role::Button) || is_operable(*role));
 	role.or(native)
+}
+
+/// 飾りの画像かを返す。文字は飾りと書かれていても読める必要があるので、画像だけに限る。
+pub fn is_decorative(element: &ElementData) -> bool {
+	&*element.tag == "image" && matches!(element.text("role"), Some("none" | "presentation"))
 }
 
 /// `role` 属性の名前を役割にする。

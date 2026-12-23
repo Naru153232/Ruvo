@@ -36,7 +36,9 @@ fn text_of(tree: &Tree, id: NodeId) -> String {
 			}
 		}
 		Content::Element(element)
-			if element.flag("aria-hidden") || node.style.layout.display == Display::None =>
+			if element.flag("aria-hidden")
+				|| attributes::is_decorative(element)
+				|| node.style.layout.display == Display::None =>
 		{
 			String::new()
 		}

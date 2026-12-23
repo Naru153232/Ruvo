@@ -255,6 +255,13 @@ fn presentation_hides_only_images() {
 		(Role::Text, "保存".into())
 	);
 	assert_eq!(node("button").role, Role::Button);
+	// 操作の名前にも、飾りの画像の文を混ぜない。
+	let button = only(
+		"button",
+		"['create',3,'image'],['prop',3,'alt','飾り'],['prop',3,'role','none'],['insert',2,3,null],
+		['text',4,'保存'],['insert',2,4,null],",
+	);
+	assert_eq!(button.label, "保存");
 }
 
 /// 押せる役割を付けた要素は、支援技術でもキーボードでもボタンと同じように押せる。
