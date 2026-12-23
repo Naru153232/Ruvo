@@ -31,106 +31,106 @@ pub const TOKEN_ENV: &str = "VELIX_TOKEN";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ServerMessage {
-    Update(Update),
+	Update(Update),
 }
 
 /// A set of changed files. Ids are POSIX paths relative to the project root.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Update {
-    /// Increases with every update, and comes back in the engine's answer.
-    pub rev: u64,
-    /// Id of the module that starts the app.
-    pub entry: String,
-    #[serde(default)]
-    pub modules: Vec<Module>,
-    #[serde(default)]
-    pub styles: Vec<Style>,
-    /// Ids of modules and styles that no longer exist.
-    #[serde(default)]
-    pub removed: Vec<String>,
+	/// Increases with every update, and comes back in the engine's answer.
+	pub rev: u64,
+	/// Id of the module that starts the app.
+	pub entry: String,
+	#[serde(default)]
+	pub modules: Vec<Module>,
+	#[serde(default)]
+	pub styles: Vec<Style>,
+	/// Ids of modules and styles that no longer exist.
+	#[serde(default)]
+	pub removed: Vec<String>,
 }
 
 /// A transformed ES module, whose relative imports are already resolved to ids.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Module {
-    pub id: String,
-    pub code: String,
-    /// Source map (version 3) as a JSON string.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub map: Option<String>,
+	pub id: String,
+	pub code: String,
+	/// Source map (version 3) as a JSON string.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub map: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Style {
-    pub id: String,
-    pub css: String,
+	pub id: String,
+	pub css: String,
 }
 
 /// Messages sent by the engine.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum EngineMessage {
-    Hello {
-        protocol: u32,
-        token: String,
-        /// Name used by `velix dev <platform>`, such as `macos` or `ios`.
-        platform: String,
-    },
-    Applied {
-        rev: u64,
-        ms: f64,
-    },
-    Error(EngineError),
+	Hello {
+		protocol: u32,
+		token: String,
+		/// Name used by `velix dev <platform>`, such as `macos` or `ios`.
+		platform: String,
+	},
+	Applied {
+		rev: u64,
+		ms: f64,
+	},
+	Error(EngineError),
 }
 
 /// Something went wrong in the engine. Lines and columns start at 1 and, when
 /// the module came with a source map, refer to the original source.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct EngineError {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rev: Option<u64>,
-    pub message: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub module: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub line: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub column: Option<u32>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub rev: Option<u64>,
+	pub message: String,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub module: Option<String>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub line: Option<u32>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub column: Option<u32>,
 }
 
 impl ServerMessage {
-    pub fn from_json(json: &str) -> serde_json::Result<Self> {
-        serde_json::from_str(json)
-    }
+	pub fn from_json(json: &str) -> serde_json::Result<Self> {
+		serde_json::from_str(json)
+	}
 
-    pub fn to_json(&self) -> String {
-        serde_json::to_string(self).expect("messages always serialize")
-    }
+	pub fn to_json(&self) -> String {
+		serde_json::to_string(self).expect("messages always serialize")
+	}
 }
 
 impl EngineMessage {
-    pub fn hello(token: impl Into<String>, platform: impl Into<String>) -> Self {
-        Self::Hello {
-            protocol: PROTOCOL_VERSION,
-            token: token.into(),
-            platform: platform.into(),
-        }
-    }
+	pub fn hello(token: impl Into<String>, platform: impl Into<String>) -> Self {
+		Self::Hello {
+			protocol: PROTOCOL_VERSION,
+			token: token.into(),
+			platform: platform.into(),
+		}
+	}
 
-    pub fn from_json(json: &str) -> serde_json::Result<Self> {
-        serde_json::from_str(json)
-    }
+	pub fn from_json(json: &str) -> serde_json::Result<Self> {
+		serde_json::from_str(json)
+	}
 
-    pub fn to_json(&self) -> String {
-        serde_json::to_string(self).expect("messages always serialize")
-    }
+	pub fn to_json(&self) -> String {
+		serde_json::to_string(self).expect("messages always serialize")
+	}
 }
 
 impl EngineError {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-            ..Self::default()
-        }
-    }
+	pub fn new(message: impl Into<String>) -> Self {
+		Self {
+			message: message.into(),
+			..Self::default()
+		}
+	}
 }
