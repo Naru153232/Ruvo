@@ -360,6 +360,11 @@ final class VelixView extends SurfaceView
 			positioning.resume();
 		}
 
+		// 通知領域から変えた設定は、アプリが止まらずに変わるので、戻ったときに読み直す。
+		if (focused) {
+			updateMetrics();
+		}
+
 		flush();
 	}
 

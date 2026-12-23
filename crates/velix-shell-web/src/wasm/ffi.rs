@@ -125,7 +125,7 @@ pub fn write_clipboard(text: &str) {
 /// 文字入力を始めるか、続いている入力の値と位置を更新する。
 ///
 /// `numbers` は、選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか。
-pub fn text_input_start(id: u64, text: &str, numbers: &[f32; 8]) {
+pub fn text_input_start(id: u64, text: &str, numbers: &[f32; 9]) {
 	let (pointer, len) = slice!(text);
 
 	// SAFETY: UI スレッドで同期中だけ借用する。JS は本文と配列を複製してから操作する。

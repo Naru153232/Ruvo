@@ -114,6 +114,8 @@ function main() {
 
 	const service = ts.createLanguageService({
 		...ts.sys,
+		// ts.sys は真偽値、サービスは関数を求める。大文字小文字を区別する OS で呼ばれて失敗する。
+		useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
 		getCurrentDirectory: () => root,
 		getCompilationSettings: () => ({ allowJs: true, noLib: true, jsx: ts.JsxEmit.Preserve }),
 		getDefaultLibFileName: ts.getDefaultLibFilePath,

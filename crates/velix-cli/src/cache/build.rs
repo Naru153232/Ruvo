@@ -58,8 +58,10 @@ impl Build {
 			Optimization::Size => "symbols",
 			Optimization::Balanced | Optimization::Speed => "debuginfo",
 		};
+
 		self.env
 			.push(("CARGO_PROFILE_RELEASE_STRIP".into(), strip.into()));
+
 		match mode {
 			// 出力先を変えないように release のまま、調べるための設定だけを足す。
 			Optimization::Debug => {
@@ -99,25 +101,33 @@ impl Build {
 		if self.optimize.is_none() {
 			return "development".into();
 		}
+
 		let mut features = String::from("packaged");
+
 		if self.features.storage {
 			features.push_str(",storage");
 		}
+
 		if self.features.files {
 			features.push_str(",files");
 		}
+
 		if self.features.haptics {
 			features.push_str(",haptics");
 		}
+
 		if self.features.notifications {
 			features.push_str(",notifications");
 		}
+
 		if self.features.camera {
 			features.push_str(",camera");
 		}
+
 		if self.features.location {
 			features.push_str(",location");
 		}
+
 		features
 	}
 }

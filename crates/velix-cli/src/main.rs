@@ -49,6 +49,7 @@ fn run(cli: Cli) -> Result<()> {
 		let toolchain = cache::Toolchain::detect(&source)?;
 		let home = cache::velix_home()?;
 		let lease = cache::active(&home)?;
+
 		Ok((source, home, toolchain, lease))
 	};
 
@@ -75,6 +76,7 @@ fn run(cli: Cli) -> Result<()> {
 				test.frozen,
 				&LaunchOptions::default(),
 			)?;
+
 			return test.run(&target.artifact, files);
 		}
 		Command::Inspect { project, json } => return project.inspect(&source, json),
@@ -95,11 +97,14 @@ fn run(cli: Cli) -> Result<()> {
 			format,
 		} => {
 			let mut config = config::Config::load(&root)?;
+
 			config.check_platform(platform)?;
 			package::check_format(platform, format.as_deref())?;
+
 			if let Some(optimize) = optimize {
 				config.build.optimize = optimize;
 			}
+
 			let (source, home, toolchain, _lease) = build_env()?;
 			let request = package::Request {
 				platform,
@@ -108,13 +113,16 @@ fn run(cli: Cli) -> Result<()> {
 				out_dir,
 				config,
 			};
+
 			request.build(&source, &home, &toolchain)?;
 		}
 		Command::Version => println!("velix {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {
 			let (source, home, toolchain, _lease) = build_env()?;
+
 			for platform in config::Config::default().targets(platforms)? {
 				let driver = platform.driver(None)?;
+
 				match cache::setup(&home, &source, &toolchain, driver.as_ref())? {
 					cache::Setup::Cached(path) => println!("準備済みです: {}", path.display()),
 					cache::Setup::Built(path) => println!("保存しました: {}", path.display()),
@@ -129,8 +137,10 @@ fn run(cli: Cli) -> Result<()> {
 			mut options,
 		} => {
 			let config = config::Config::load(&root)?;
+
 			options.skip_browser = !config.development.open_browser && options.browser.is_none();
 			let mut last = last::Last::load(cache::velix_home().ok(), &root);
+
 			last.apply(&mut options);
 			let platforms = config.targets(last.platforms(platforms, &config))?;
 			let (source, home, toolchain, _lease) = build_env()?;
@@ -138,10 +148,12 @@ fn run(cli: Cli) -> Result<()> {
 				.iter()
 				.map(|&platform| prepare(&home, &source, &toolchain, platform, frozen, &options))
 				.collect::<Result<Vec<_>>>()?;
+
 			last.save(&platforms, options.device.as_deref());
 			let root = root
 				.canonicalize()
 				.with_context(|| format!("{} がありません", root.display()))?;
+
 			dev::run(
 				&root,
 				&source,
@@ -152,6 +164,7 @@ fn run(cli: Cli) -> Result<()> {
 			)?;
 		}
 	}
+
 	Ok(())
 }
 
@@ -175,10 +188,12 @@ fn prepare(
 		),
 		None => {
 			eprintln!("{} のエンジンを準備します", platform.name());
+
 			match cache::setup(home, source, toolchain, driver.as_ref())? {
 				cache::Setup::Cached(path) | cache::Setup::Built(path) => path,
 			}
 		}
 	};
+
 	Ok(dev::Target { driver, artifact })
 }

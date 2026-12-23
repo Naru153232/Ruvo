@@ -163,6 +163,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/controls.ts"),
 	),
 	(
+		"velix/form",
+		"form.ts",
+		include_str!("../../../packages/velix/src/form.ts"),
+	),
+	(
 		"velix/overlay",
 		"overlay.ts",
 		include_str!("../../../packages/velix/src/overlay.ts"),
@@ -245,22 +250,17 @@ fn implementation(
 
 	match (source, crate::module::name_of(&item.imported).as_str()) {
 		("velix", "animate" | "spring") => Some("velix/animation"),
+		("velix", "createForm") => Some("velix/form"),
 		(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
-			| "batch" | "computed" | "effect" | "state" | "useEffect" | "useState" | "View"
-			| "Text" | "Button" | "Input" | "TextArea" | "Image",
+			| "createElement" | "batch" | "computed" | "effect" | "state" | "useEffect"
+			| "useState" | "View" | "Text" | "Button" | "Input" | "TextArea" | "Image",
 		) => Some("velix/core"),
 		(
 			"velix",
-			"Column"
-				| "Container"
-				| "Divider"
-				| "Row"
-				| "SafeAreaView"
-				| "ScrollView"
-				| "Spacer"
-				| "Stack",
+			"Column" | "Container" | "Divider" | "Row" | "SafeAreaView" | "ScrollView" | "Spacer"
+			| "Stack",
 		) => Some("velix/layout"),
 		("velix", "Checkbox" | "Icon" | "Progress" | "Radio" | "Slider" | "Spinner" | "Switch") => {
 			Some("velix/controls")

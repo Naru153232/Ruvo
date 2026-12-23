@@ -34,8 +34,10 @@ mod tests {
 			id: "src/App.css".into(),
 			css: css.into(),
 		};
+
 		assert!(warnings(&[style("text { color: red; }")]).is_empty());
 		let found = warnings(&[style("text {\n\tfloat: left;\n}")]);
+
 		assert_eq!(found.len(), 1);
 		assert!(found[0].starts_with("警告 src/App.css:2 "), "{found:?}");
 	}

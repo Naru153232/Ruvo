@@ -74,6 +74,7 @@ impl Start<'_> {
 		let at = |x, y| self.layout.position_at(Point { x, y });
 		let line_edge = |step, outside| {
 			let known = self.layout.step(self.caret, step);
+
 			known.unwrap_or_else(|| at(outside, middle))
 		};
 
@@ -172,10 +173,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 編集した後に、キャレットが見えるまで欄の中をスクロールする。
 	pub(crate) fn reveal_caret(&mut self, id: NodeId) {
-		if !std::mem::take(&mut self.input.reveal_caret) {
-			return;
-		}
-
 		let Some(caret) = self.caret_rect(id) else {
 			return;
 		};
