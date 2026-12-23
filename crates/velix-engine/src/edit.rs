@@ -121,6 +121,13 @@ pub fn has_right_to_left(text: &str) -> bool {
 	})
 }
 
+/// 位置の前後にある単語の範囲を返す。文字がなければ `None`。
+pub fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
+	text.split_word_bound_indices()
+		.map(|(start, word)| start..start + word.len())
+		.find(|word| word.contains(&offset) || word.end == text.len())
+}
+
 impl Editor {
 	/// 改行と折り返しのある欄を作る。
 	pub fn multiline() -> Self {
@@ -402,12 +409,7 @@ impl Editor {
 
 	/// 位置の前後にある単語を選ぶ。
 	pub fn select_word(&mut self, offset: usize) {
-		let words = self.text.split_word_bound_indices();
-		let found = words
-			.map(|(start, word)| start..start + word.len())
-			.find(|word| word.contains(&offset) || word.end == self.text.len());
-
-		if let Some(word) = found {
+		if let Some(word) = word_at(&self.text, offset) {
 			self.select(word.start, word.end);
 		}
 	}

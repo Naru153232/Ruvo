@@ -16,7 +16,15 @@ import { call, encodeError } from "./script-host.js";
 import { WasmMemory } from "./wasm-memory.js";
 
 const SHAPE_LENGTH = 8;
-const LOG_METHODS = /** @type {const} */ (["debug", "info", "warn", "error"]);
+/**
+ * Engine の記録を書く関数。番号は src/wasm/platform.rs と一致させること。
+ *
+ * 開発中は共通の JS が console を包み、書いた記録を開発サーバーにも送る。Engine の記録は Engine が
+ * 自分で送るので、2 回届かないように、包まれる前の関数を覚えておく。
+ */
+const LOG_METHODS = [console.debug, console.info, console.warn, console.error].map((method) =>
+	method.bind(console),
+);
 
 /**
  * @typedef {object} HostServices ページ側が用意する機能
@@ -171,7 +179,7 @@ export class WasmHost {
 			request_frame: () => this.requestFrame(),
 			wake_after: (delay) => this.wakeAfter(delay),
 			log: (level, text, length) => {
-				console[LOG_METHODS[level] ?? "log"](read(text, length));
+				(LOG_METHODS[level] ?? LOG_METHODS[1])(read(text, length));
 			},
 			semantics: (text, length) => this.accessibility.update(read(text, length)),
 			diagnostic: (text, length) => {

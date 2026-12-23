@@ -8,9 +8,11 @@
 
 - `.velix/cache/compiler` に変換結果を保存し、`dev`、`check`、`build` の次の起動で同じ入力の変換を省きます。`check` と `build` は型検査と変換を同時に進めます。
 - 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](docs/decisions/text-editing.md)を追加しました。各ホストのキーとメニューへの接続は未対応です。
+- 共通エンジンで、[表示した文字の選択とコピー](docs/use/text-selection.md)に対応しました。CSS の `user-select` で選べないようにできます。指での選択と各ホストのメニューへの接続は未対応です。ビルドとテストは行っていません。
 - 入力欄で右から左へ書く文字を右に寄せ、左右のキーで見た目の向きにキャレットが動くようにしました。Web は未対応です。
 - 共通エンジンに[複数行の入力欄](docs/decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。SDK の部品と各ホストの改行キーへの接続は未対応です。
 - Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
+- [機密情報の保存](docs/use/secure-storage.md)、[生体認証](docs/use/biometrics.md)、[共有](docs/use/share.md)の SDK とテスト用の代役を追加しました。今は Web の共有だけがつながります。
 - [Network.request()](docs/use/network.md) を追加しました。https の宛先と文字列をやり取りでき、中止、時間切れ、大きさの上限に対応します。今は Web だけで使えます。
 - [Location.current()](docs/api/location.md) と[いまの座標](examples/location/src/App.tsx) を追加しました。Web と、Android・iOS・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
 - 文字列を指定した [`import()`](docs/compiler.md) で同梱モジュールを遅延評価できます。`velix inspect --json` の `lazyModules` に対象を表示します。
@@ -25,12 +27,14 @@
 - レイアウト部品の `Row`、`Column`、`ScrollView`、`SafeAreaView`、`Container`、`Spacer`、`Divider` を追加しました。
 - `Modal`、`Dialog`、`Sheet`、`Drawer`、`Tabs`、`Select`、`DatePicker`、`TimePicker`、`Icon`、`Slider`、`Stack` を追加しました。ポインターのイベントに、通知先からの位置 `offsetX`、`offsetY` と大きさを加えました。
 - 複数行の入力欄の `TextArea` を追加しました。
+- 四角形、円、線、文字、画像を座標で置く [Canvas](docs/use/canvas.md) を追加しました。
 - `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。
 - 要素に `center`、`gap`、`padding`、`size`、`weight` を直接指定できるようにしました。優先順位は [SDK の仕組み](docs/runtime-sdk.md) にあります。
 - 数値の状態を動かす `animate` と `spring` を追加しました。停止、再開、途中終了と動きの軽減に対応します。
 - [Velix Router](docs/api/router.md) を追加しました。履歴、タブ、全画面のモーダル、型付き引数、Web のリンクと履歴、戻る操作と復元に対応します。
 - macOS でウィンドウとメニューにアプリの名前を表示するようにしました。Tab で移したフォーカスを VoiceOver に知らせ、診断の文字を選択した後にキー入力が届かなくなる問題を修正しました。
 - iOS で、部品のオンとオフ、選択、開閉、割合と、内容の変化を VoiceOver に伝え、スライダーを増減できるようにしました。文字の大きさとコントラストの設定も画面に反映します（未検証）。
+- iOS で `textarea` に改行を入れ、外付けキーボードの ⌘Z と ⇧⌘Z、3本指の操作で入力を取り消し、やり直せるようにしました（未検証）。
 - iPad のトラックパッドとマウスで、スクロールと `:hover` を使えるようにしました。iOS で大きな画像を読み込む間に画面が止まらないようにしました（どちらも未検証）。
 - macOS の支援技術に伝わる要素の位置が上下逆になる問題を修正しました。
 - Web で読み上げ用の入力欄から編集を始めると、最初の文字を取りこぼす問題を修正しました。直接入力、選択範囲の変更、Tab 移動で同じ欄を使います。
@@ -41,6 +45,7 @@
 - [通知](docs/api/notifications.md) の許可確認、申請、即時投稿を追加しました。
 - [撮影とプレビュー](docs/api/camera.md) を追加しました。Android と iOS の撮影画面、またはブラウザの画像選択から一枚を表示できます。iOS は現在シミュレーター版だけを作れるため、OS の写真選択を開きます。
 - [初期サンプル](docs/examples/README.md) としてあいさつ、カウンター、文字入力、動きの比較、読書ノート、画面の配色、和の色見本、星を結ぶ、お茶の時間、旅の一枚を用意しました。
+- `velix dev` のターミナルに、各端末の `console` と例外を[端末の名前付き](docs/dev-update-flow.md)で表示するようにしました。例外には元のソースの位置と呼び出しの一覧を付け、ボタンを押したときなどの例外も開発中の画面に表示します。
 - 状態を変えたとき、その値を読んだコンポーネントだけを[再評価](docs/decisions/partial-update.md)するようにしました。描画中に状態ではない変数を読む部品は、ほかの状態の変更では更新されなくなります。
 - 描画、計算値、`effect` が失敗した後、原因の状態を直すと更新が再開するようにしました。後始末や副作用の一つが失敗しても、残りを実行します。
 - `computed` の結果が変わらないとき、それだけを読む `effect` を再実行しないようにしました。

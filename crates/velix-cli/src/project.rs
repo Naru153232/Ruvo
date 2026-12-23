@@ -3,7 +3,7 @@
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 
 use anyhow::{Context, Result, bail, ensure};
 use velix_compiler::Compiler;
@@ -190,6 +190,20 @@ pub fn compiler_cache(root: &Path) -> PathBuf {
 	root.join(".velix/cache/compiler")
 }
 
+/// 設定ファイルの構文が壊れていると、後に並ぶ型エラーは原因ではないので、設定の行だけを返す。
+fn type_errors(output: &str) -> String {
+	let config: Vec<&str> = output
+		.lines()
+		.filter(|line| line.contains("tsconfig.json(") && line.contains(": error TS1"))
+		.collect();
+
+	if config.is_empty() {
+		return output.to_string();
+	}
+
+	config.join("\n") + "\n"
+}
+
 /// CSS、依存グラフと TypeScript を検査し、変換済みモジュールを返す。
 fn validate(
 	root: &Path,
@@ -212,6 +226,7 @@ fn validate(
 		.args(flags)
 		.args(["--noEmit", "--pretty", "false", "-p"])
 		.arg(config)
+		.stdout(Stdio::piped())
 		.spawn();
 	let mut compiler = Compiler::new(&root, entry).with_cache(compiler_cache(&root));
 	let update = match compiler.build_all() {
@@ -238,11 +253,13 @@ fn validate(
 	}
 
 	let ui = compiler.ui_summary().cloned().unwrap_or_default();
-	let status = checker
-		.and_then(|mut checker| checker.wait())
+	let checked = checker
+		.and_then(Child::wait_with_output)
 		.context("TypeScript を起動できません。Node.js と npm install を確認してください")?;
 
-	if !status.success() {
+	print!("{}", type_errors(&String::from_utf8_lossy(&checked.stdout)));
+
+	if !checked.status.success() {
 		bail!("TypeScript の型検査に失敗しました。上記の箇所を修正してください");
 	}
 

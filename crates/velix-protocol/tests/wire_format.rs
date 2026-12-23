@@ -114,6 +114,7 @@ fn engine_messages_have_the_documented_shape() {
 		module: Some("a.tsx".into()),
 		line: Some(4),
 		column: Some(7),
+		..EngineError::default()
 	});
 	let value = json!({
 		"type": "error", "rev": 2, "message": "boom",
@@ -136,6 +137,7 @@ fn update_diagnostic_preserves_source_location() {
 		line: Some(3),
 		column: Some(5),
 		message: "式を確認してください".into(),
+		..EngineError::default()
 	});
 
 	assert_eq!(
