@@ -13,8 +13,10 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.text.Layout;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.style.AlignmentSpan;
 import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -91,7 +93,6 @@ final class WidgetViews {
 
 		// ホーム画面は同じ部品に続けて適用することがあるので、前回の中身を先に外す。
 		views.removeAllViews(ROOT);
-		color(views, ROOT, "setBackgroundColor", content.optJSONArray("background"));
 		content.put("grow", true).put("cross", "stretch");
 		views.addView(ROOT, item(content, "column"));
 
@@ -164,8 +165,12 @@ final class WidgetViews {
 	private void text(RemoteViews views, JSONObject data) throws JSONException {
 		SpannableString text = new SpannableString(data.getString("text"));
 		String align = data.optString("align");
-		int gravity = align.equals("center") ? Gravity.CENTER_HORIZONTAL
-				: align.equals("end") ? Gravity.END : Gravity.START;
+		Layout.Alignment alignment = align.equals("center") ? Layout.Alignment.ALIGN_CENTER
+				: align.equals("end") ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
+
+		// TextView の setGravity は、API 30 以前の RemoteViews では呼べない。
+		text.setSpan(new AlignmentSpan.Standard(alignment), 0, text.length(),
+				Spanned.SPAN_INCLUSIVE_INCLUSIVE);
 
 		if (data.optBoolean("bold")) {
 			text.setSpan(new StyleSpan(Typeface.BOLD), 0, text.length(),
@@ -175,7 +180,6 @@ final class WidgetViews {
 		views.setTextViewText(ITEM, text);
 		views.setTextViewTextSize(
 				ITEM, TypedValue.COMPLEX_UNIT_SP, (float) data.getDouble("size"));
-		views.setInt(ITEM, "setGravity", gravity | Gravity.TOP);
 		color(views, ITEM, "setTextColor", data.optJSONArray("color"));
 
 		if (data.has("lines")) {

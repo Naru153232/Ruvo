@@ -47,7 +47,7 @@
 
 [配置ファイル](../../crates/velix-android-package/src/widgets.rs)は、部品が 1 つだけのものを向きと揃え方の組み合わせごとに作り、[RemoteViews](../../crates/velix-shell-android/widgets/WidgetViews.java) の入れ子で木を組み立てます。Gradle と AndroidX は加えません。
 
-種類は OS がクラスで見分けます。アプリごとに Java を変換し直さないよう、8 個の受け口を先に変換し、マニフェストで使う分だけを登録します。`velix/widgets` を使わないアプリには、Java も配置ファイルも入りません。共用の開発用アプリにも含めません。
+種類は OS がクラスで見分けます。アプリごとに Java を変換し直さないよう、8 個の受け口を先に変換し、マニフェストで使う分だけを登録します。番号は設定の並び順なので、公開後の並べ替えには対応しません。`velix/widgets` を使わないアプリには、Java も配置ファイルも入りません。共用の開発用アプリにも含めません。
 
 ### iOS と macOS（提案）
 

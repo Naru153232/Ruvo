@@ -111,12 +111,11 @@ fn layouts() -> Vec<(String, Vec<u8>)> {
 		files.push((format!("layout/velix_widget_{name}.xml"), text.into_bytes()));
 	};
 
-	// 角の丸みは、OS がこの id を目印にして全体に掛ける。
+	// ホーム画面がこの id を目印に角を丸める。clipToOutline を付けると対象から外れる。
 	add(
 		"root".into(),
 		"LinearLayout",
 		"android:id=\"@android:id/background\"\n\tandroid:orientation=\"vertical\"\n\
-		 \tandroid:clipToOutline=\"true\"\n\
 		 \tandroid:layout_width=\"match_parent\"\n\tandroid:layout_height=\"match_parent\"",
 	);
 	// 間隔は、余白だけを持つ空の部品で空ける。
