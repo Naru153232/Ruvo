@@ -27,16 +27,21 @@ final class AppSource {
 	/** 接続設定を読む。なければ null。中身と失敗の理由は記録しない。 */
 	private static String readConfig(Context context) {
 		File file = new File(context.getFilesDir(), CONFIG_FILE);
+
 		if (!file.isFile() || file.length() > CONFIG_LIMIT) {
 			return null;
 		}
+
 		byte[] bytes = new byte[(int) file.length()];
+
 		try (FileInputStream input = new FileInputStream(file)) {
 			int length = 0;
 			int read;
+
 			while ((read = input.read(bytes, length, bytes.length - length)) > 0) {
 				length += read;
 			}
+
 			return new String(bytes, 0, length, StandardCharsets.UTF_8);
 		} catch (IOException error) {
 			return null;

@@ -16,6 +16,7 @@ final class AppSource {
 	static long create(Context context, HostCallbacks callbacks, WindowMetrics metrics, String language) {
 		try {
 			AssetManager assets = context.getAssets();
+
 			return Native.createApp(callbacks, read(assets, "application.js"), read(assets, "resources.json"),
 					metrics.values, metrics.dark, metrics.reducedMotion, language);
 		} catch (IOException error) {
@@ -29,9 +30,11 @@ final class AppSource {
 			ByteArrayOutputStream result = new ByteArrayOutputStream();
 			byte[] chunk = new byte[16384];
 			int length;
+
 			while ((length = stream.read(chunk)) != -1) {
 				result.write(chunk, 0, length);
 			}
+
 			return result.toByteArray();
 		}
 	}

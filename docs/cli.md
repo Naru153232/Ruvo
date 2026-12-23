@@ -31,6 +31,8 @@ velix dev android --device Pixel_10_Pro
 velix dev headless
 ```
 
+起動先を省略した `velix dev` は、そのプロジェクトで前回使った起動先を使います。記録がなければ、Mac では macOS、ほかでは Web を起動し、設定の `platforms` に含まれない場合はその先頭を使います。`--device` で選んだ iOS と Android の端末も覚え、次の起動でその端末があれば使います。`emulator-5554` のような ID は起動順で変わるので覚えません。記録は `VELIX_HOME` の `last/` に置き、プロジェクトには書きません。
+
 端末名は例です。手元で `velix devices` の結果を確認してください。`--device` は起動対象に共通の値なので、異なるモバイル端末名を同時に指定することはできません。
 
 | 引数 | 意味 |
