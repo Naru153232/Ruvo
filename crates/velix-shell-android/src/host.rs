@@ -250,6 +250,10 @@ impl Host {
 		if previous == state {
 			return;
 		}
+		// OS からメモリ警告が来ないときも、背面で次の描画用の領域を手放す。
+		if state == Lifecycle::Background {
+			self.renderer.trim();
+		}
 		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			if state == Lifecycle::Background {

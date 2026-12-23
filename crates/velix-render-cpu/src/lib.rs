@@ -76,6 +76,8 @@ impl CpuRenderer {
 	pub fn trim(&mut self) {
 		self.resources = Resources::new();
 		self.context = RenderContext::new(1, 1);
+		// draw は context と出力面が同じ大きさであることを前提に再利用する。
+		self.target = Pixmap::new(1, 1);
 	}
 
 	/// 画面を描く。大きさは `scene` の大きさと倍率から決まる。

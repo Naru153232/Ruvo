@@ -28,6 +28,34 @@ fn draw(scale: f32, commands: Vec<Command>) -> impl Fn(u32, u32) -> [u8; 4] {
 const WHITE: [u8; 4] = [255; 4];
 const BLACK: [u8; 4] = [0, 0, 0, 255];
 
+/// メモリ解放後の最小画面でも、画素数と色が一致し、次の拡大にも追従する。
+#[test]
+fn trim_then_draw_a_single_pixel() {
+	let mut renderer = CpuRenderer::new();
+	let mut scene = Scene {
+		size: Size {
+			width: 32.0,
+			height: 24.0,
+		},
+		scale: 1.0,
+		background: Color::WHITE,
+		commands: Vec::new(),
+	};
+	assert_eq!(renderer.draw(&scene).pixels.len(), 32 * 24 * 4);
+	renderer.trim();
+	scene.size = Size {
+		width: 1.0,
+		height: 1.0,
+	};
+	scene.background = Color::BLACK;
+	let frame = renderer.draw(&scene);
+	assert_eq!((frame.width, frame.height), (1, 1));
+	assert_eq!(frame.pixels.len(), 4);
+	assert_eq!(frame.pixels, BLACK);
+	scene.scale = 2.0;
+	assert_eq!(renderer.draw(&scene).pixels.len(), 16);
+}
+
 /// 黒い四角形を作る。
 fn black(x: f32, y: f32, width: f32, height: f32) -> Command {
 	Command::Fill {

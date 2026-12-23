@@ -418,7 +418,12 @@ impl HostView {
 	/// アプリの状態を伝える。見えない間は描画を止めるが、更新は受け取り続ける。
 	pub fn lifecycle(&self, state: Lifecycle) {
 		if self.ivars().lifecycle.replace(state) != state {
-			self.drive(|host| host.engine.handle(Event::Lifecycle(state)));
+			self.drive(|host| {
+				host.engine.handle(Event::Lifecycle(state));
+				if state == Lifecycle::Background {
+					host.release_drawing_buffers();
+				}
+			});
 		}
 	}
 }

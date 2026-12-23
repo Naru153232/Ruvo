@@ -251,6 +251,7 @@ impl RootController {
 			if let Some(display_link) = &*self.ivars().display_link.borrow() {
 				display_link.setPaused(true);
 			}
+			self.drive(Host::release_drawing_buffers);
 		} else if previous == Lifecycle::Background {
 			#[cfg(feature = "development")]
 			if let Some(link) = link {

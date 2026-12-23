@@ -117,6 +117,11 @@ impl Host {
 	/// 作り直せるものを捨てる。
 	pub fn release_memory(&mut self) {
 		self.engine.handle(Event::MemoryWarning);
+		self.release_drawing_buffers();
+	}
+
+	/// レイヤーが最後の画像を保持するため、背面で描画用の作業領域を手放せる。
+	pub fn release_drawing_buffers(&mut self) {
 		self.renderer.trim();
 	}
 }

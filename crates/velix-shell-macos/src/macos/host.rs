@@ -107,6 +107,11 @@ impl Host {
 		}
 	}
 
+	/// レイヤー上の画像と読み込み済みの素材を残し、再生成できる描画領域を手放す。
+	pub fn release_drawing_buffers(&mut self) {
+		self.renderer.trim();
+	}
+
 	/// 今の画面を描く。
 	pub fn draw(&mut self) -> Option<CFRetained<CGImage>> {
 		let frame = self.renderer.draw(self.engine.snapshot_frame());
