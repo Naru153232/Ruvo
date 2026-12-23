@@ -71,8 +71,19 @@ impl Host {
 		})
 	}
 
-	/// たまった依頼を取り出す。
-	pub fn take_requests(&self) -> Requests {
+	/// 初回起動で画面が操作可能になるまで、通知センターへの設定照会を保留する。
+	/// 照会は元の待ち行列に残すので、前面に出る前の中止にも同じ番号を使える。
+	pub fn take_requests(&self, active: bool) -> Requests {
+		#[cfg(feature = "notifications")]
+		if !active {
+			let mut ready = self.requests.take();
+			self.requests.borrow_mut().notification = ready
+				.notification
+				.take_if(|item| matches!(item.action, velix_platform::NotificationAction::Query));
+			return ready;
+		}
+		#[cfg(not(feature = "notifications"))]
+		let _ = active;
 		self.requests.take()
 	}
 

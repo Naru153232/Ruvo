@@ -29,7 +29,7 @@ impl RootController {
 			};
 			action(host);
 			host.deliver_images();
-			host.take_requests()
+			host.take_requests(self.ivars().lifecycle.get() == Lifecycle::Active)
 		};
 		// ここからは UIKit が Engine を読み返してもよい。
 		#[cfg(feature = "notifications")]
