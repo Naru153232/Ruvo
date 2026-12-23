@@ -124,6 +124,8 @@ pub struct InheritedStyle {
 	pub cursor: Option<Cursor>,
 	pub hidden: bool,
 	pub no_pointer: bool,
+	/// 文字を選べないようにするか。
+	pub no_select: bool,
 	pub vars: Vars,
 	pub scale: TextScale,
 }
