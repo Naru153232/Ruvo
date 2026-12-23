@@ -242,23 +242,3 @@ pub enum TextInputKind {
 	Phone,
 	Search,
 }
-
-/// 支援技術に見せる要素。ホストが一覧をOSの形式に直す。
-#[derive(Debug, Clone, PartialEq)]
-pub struct SemanticsNode {
-	pub id: crate::NodeId,
-	pub role: Role,
-	pub label: String,
-	pub value: Option<String>,
-	pub bounds: Rect,
-	pub focused: bool,
-	pub disabled: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-	Button,
-	TextInput,
-	Text,
-	Image,
-}
