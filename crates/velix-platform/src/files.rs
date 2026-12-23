@@ -38,9 +38,11 @@ impl FileOp {
 		{
 			return Err(DeviceError::Invalid);
 		}
+
 		if name.len() > FILE_NAME_BYTES || text.len() > FILE_TEXT_BYTES {
 			return Err(DeviceError::TooLarge);
 		}
+
 		Ok(())
 	}
 }

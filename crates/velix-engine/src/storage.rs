@@ -15,13 +15,16 @@ fn operation(args: &[Value]) -> Result<StorageOp, StorageError> {
 			.ok_or(StorageError::Invalid)
 	};
 	let method = strings(0)?;
+
 	if method == "listFiles" && args.len() == 1 {
 		return Ok(StorageOp::File(FileOp::List));
 	}
+
 	let key = strings(1)?;
 	let file = match (method, args.len()) {
 		("readText" | "removeFile", 2) => {
 			FileOp::validate_text(key, "")?;
+
 			if method == "readText" {
 				FileOp::Read(key.to_owned())
 			} else {
@@ -30,6 +33,7 @@ fn operation(args: &[Value]) -> Result<StorageOp, StorageError> {
 		}
 		("writeText" | "overwriteText", 3) => {
 			let text = strings(2)?;
+
 			FileOp::validate_text(key, text)?;
 			FileOp::Write {
 				name: key.to_owned(),
@@ -39,6 +43,7 @@ fn operation(args: &[Value]) -> Result<StorageOp, StorageError> {
 		}
 		_ => return settings(method, key, args),
 	};
+
 	Ok(StorageOp::File(file))
 }
 
@@ -51,7 +56,9 @@ fn settings(method: &str, key: &str, args: &[Value]) -> Result<StorageOp, Storag
 	} else {
 		""
 	};
+
 	StorageOp::validate_pair(key, value)?;
+
 	match (method, args.len()) {
 		("get", 2) => Ok(StorageOp::Get(key.to_owned())),
 		("set", 3) => Ok(StorageOp::Set(key.to_owned(), value.to_owned())),
@@ -70,23 +77,28 @@ pub(super) fn request(
 	if id == 0 || id > (1 << 53) - 1 {
 		return Ok(());
 	}
+
 	if let [Value::String(method)] = args
 		&& method == "cancel"
 	{
 		if let Some(store) = platform.storage() {
 			store.cancel(id);
 		}
+
 		return Ok(());
 	}
+
 	let result = operation(args).and_then(|op| {
 		platform
 			.storage()
 			.ok_or(StorageError::Unavailable)?
 			.submit(id, op)
 	});
+
 	if let Err(error) = result {
 		reply(js, platform.now(), id, Err(error))?;
 	}
+
 	Ok(())
 }
 
@@ -108,7 +120,9 @@ pub(super) fn poll(
 		let Some((id, result)) = platform.storage().and_then(|store| store.poll()) else {
 			break;
 		};
+
 		reply(js, platform.now(), id, result)?;
 	}
+
 	Ok(())
 }

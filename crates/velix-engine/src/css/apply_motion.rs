@@ -14,6 +14,7 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok]) -> Option<Applied> {
 		"animation" => list(value, animation).map(|value| style.motion.animations = value),
 		_ => return None,
 	};
+
 	Some(done.into())
 }
 
@@ -22,6 +23,7 @@ fn list<T>(value: &[Tok], read: fn(&[Tok]) -> Option<T>) -> Option<Vec<T>> {
 	if matches!(value, [token] if token.is("none")) {
 		return Some(Vec::new());
 	}
+
 	value
 		.split(|token| *token == Tok::Comma)
 		.map(read)
@@ -44,13 +46,17 @@ impl TimingParts {
 				None => &mut self.duration,
 				Some(_) => &mut self.delay,
 			};
+
 			*slot = Some(value);
 			return true;
 		}
+
 		let easing = easing(token);
+
 		if easing.is_some() {
 			self.easing = easing;
 		}
+
 		easing.is_some()
 	}
 
@@ -96,6 +102,7 @@ fn easing(token: &Tok) -> Option<Easing> {
 			let start = args
 				.get(2)
 				.is_some_and(|token| token.is("start") || token.is("jump-start"));
+
 			(*count >= 1.0).then_some(Easing::Steps(*count as u32, start))
 		}
 		_ => None,
@@ -106,11 +113,13 @@ fn easing(token: &Tok) -> Option<Easing> {
 fn transition(value: &[Tok]) -> Option<Transition> {
 	let mut parts = TimingParts::default();
 	let mut property = None;
+
 	for token in value {
 		if !parts.take(token) {
 			property = Some(token.ident()?.into());
 		}
 	}
+
 	(!value.is_empty()).then(|| Transition {
 		property: property.unwrap_or_else(|| "all".into()),
 		timing: parts.finish(),
@@ -131,10 +140,12 @@ fn animation(value: &[Tok]) -> Option<AnimationSpec> {
 		fill_forwards: false,
 		paused: false,
 	};
+
 	for token in value {
 		if parts.take(token) {
 			continue;
 		}
+
 		match token {
 			Tok::Number(count) => spec.iterations = count.max(0.0),
 			Tok::Ident(word) => match &**word {
@@ -152,6 +163,7 @@ fn animation(value: &[Tok]) -> Option<AnimationSpec> {
 			_ => return None,
 		}
 	}
+
 	spec.name = name?;
 	spec.timing = parts.finish();
 	Some(spec)

@@ -98,6 +98,7 @@ impl Rect {
 	pub fn intersect(&self, other: &Self) -> Self {
 		let x = self.x.max(other.x);
 		let y = self.y.max(other.y);
+
 		Self {
 			x,
 			y,
@@ -130,6 +131,7 @@ impl Color {
 	/// 8ビットの成分から作る。
 	pub fn from_rgba8(r: u8, g: u8, b: u8, a: u8) -> Self {
 		let unit = |value: u8| f32::from(value) / 255.0;
+
 		Self::rgba(unit(r), unit(g), unit(b), unit(a))
 	}
 
@@ -167,6 +169,7 @@ impl Transform {
 	/// 回転を作る。角度はラジアン。
 	pub fn rotate(angle: f32) -> Self {
 		let (sin, cos) = angle.sin_cos();
+
 		Self([cos, sin, -sin, cos, 0.0, 0.0])
 	}
 
@@ -174,6 +177,7 @@ impl Transform {
 	pub fn then_inner(&self, inner: &Self) -> Self {
 		let [a, b, c, d, e, f] = self.0;
 		let [g, h, i, j, k, l] = inner.0;
+
 		Self([
 			a * g + c * h,
 			b * g + d * h,
@@ -187,6 +191,7 @@ impl Transform {
 	/// 点を変形する。
 	pub fn apply(&self, point: Point) -> Point {
 		let [a, b, c, d, e, f] = self.0;
+
 		Point {
 			x: a * point.x + c * point.y + e,
 			y: b * point.x + d * point.y + f,
@@ -197,9 +202,11 @@ impl Transform {
 	pub fn invert(&self) -> Option<Self> {
 		let [a, b, c, d, e, f] = self.0;
 		let det = a * d - b * c;
+
 		if det.abs() < 1e-9 {
 			return None;
 		}
+
 		Some(Self([
 			d / det,
 			-b / det,
@@ -223,6 +230,7 @@ mod tests {
 			.then_inner(&Transform::scale(2.0, 3.0));
 		let point = Point { x: 7.0, y: -2.0 };
 		let back = transform.invert().unwrap().apply(transform.apply(point));
+
 		assert!((back.x - point.x).abs() < 1e-3 && (back.y - point.y).abs() < 1e-3);
 		assert_eq!(Transform::scale(0.0, 1.0).invert(), None);
 	}

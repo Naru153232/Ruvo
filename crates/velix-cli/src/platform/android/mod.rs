@@ -34,6 +34,7 @@ impl Android {
 			} else {
 				Abi::X86_64
 			});
+
 		Ok(Self { sdk, device, abi })
 	}
 }
@@ -42,6 +43,7 @@ impl Driver for Android {
 	/// 端末と SDK の組み合わせごとに成果物をキャッシュする。
 	fn build(&self, _toolchain: &Toolchain) -> Result<Build> {
 		let mut env = self.sdk.cargo_env(self.abi);
+
 		env.push(("VELIX_ANDROID_SDK".into(), self.sdk.fingerprint().into()));
 		Ok(Build {
 			optimize: None,
@@ -56,6 +58,7 @@ impl Driver for Android {
 	/// Java 側の Activity とネイティブライブラリを開発用 APK にまとめる。
 	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
 		let output = release_dir.join("Velix.apk");
+
 		self.sdk.package(&ApkInputs {
 			shell: &source.join("crates").join(SHELL_PACKAGE),
 			libraries: &[NativeLibrary {
@@ -98,10 +101,12 @@ impl Driver for Android {
 		std::fs::create_dir(staging)?;
 		let shell = source.join("crates").join(SHELL_PACKAGE);
 		let mut name = app.escaped_name();
+
 		// リソースへの参照を表す記号は、ラベルでは文字そのものとして扱う。
 		if name.starts_with(['@', '?']) {
 			name.insert(0, '\\');
 		}
+
 		let manifest = std::fs::read_to_string(shell.join("packaged/AndroidManifest.xml"))?
 			.replace(
 				"<!-- VELIX_APPROXIMATE_LOCATION -->",
@@ -131,6 +136,7 @@ impl Driver for Android {
 				"android:label=\"Velix\"",
 				&format!("android:label=\"{name}\""),
 			);
+
 		self.sdk.package_app(
 			&ApkInputs {
 				shell: &source.join("crates").join(SHELL_PACKAGE),
@@ -166,6 +172,7 @@ impl Driver for Android {
 			.device
 			.clone()
 			.context("Android 仮想端末の指定が必要です")?;
+
 		session::launch(device, artifact, url, token, &options.storage_scope)
 	}
 }
@@ -179,6 +186,7 @@ mod tests {
 	#[ignore = "Android SDK と作成済みの AVD が必要"]
 	fn connect_to_avd() {
 		let device = emulator::Device::connect(None).unwrap();
+
 		assert!(matches!(
 			device.abi.rust_target(),
 			"aarch64-linux-android" | "x86_64-linux-android"

@@ -36,6 +36,7 @@ impl TextView {
 	fn read<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
 		let controller = self.ivars().controller.load()?;
 		let mut host = controller.ivars().host.borrow_mut();
+
 		host.as_mut().map(action)
 	}
 
@@ -60,6 +61,7 @@ impl TextView {
 		let text = self.document();
 		let end = range.end.min(text.length());
 		let start = range.start.min(end);
+
 		text.substringWithRange(NSRange::new(start, end - start))
 	}
 
@@ -74,8 +76,10 @@ impl TextView {
 					engine.handle(Event::Key(enter(false)));
 				});
 			}
+
 			return;
 		}
+
 		// 物理キーの Tab は、Engine が欄の移動に使う。
 		if text != "\t" {
 			self.edit(|engine| engine.replace_text(None, text));
@@ -103,12 +107,15 @@ impl TextView {
 			return;
 		};
 		let mut range = state.selection;
+
 		if range.is_empty() {
 			let Some(start) = self.step(range.start, true) else {
 				return;
 			};
+
 			range.start = start;
 		}
+
 		self.edit(|engine| engine.replace_text(Some(range), ""));
 	}
 
@@ -117,10 +124,13 @@ impl TextView {
 	/// 絵文字や結合文字は、複数の UTF-16 で1文字になる。
 	pub fn character_range(&self, index: usize) -> Option<Range<usize>> {
 		let text = self.document();
+
 		if index >= text.length() {
 			return None;
 		}
+
 		let range = text.rangeOfComposedCharacterSequenceAtIndex(index);
+
 		Some(range.location..range.location + range.length)
 	}
 
@@ -147,6 +157,7 @@ impl TextView {
 			UITextLayoutDirection::Up | UITextLayoutDirection::Down
 		);
 		let mut index = index;
+
 		for _ in 0..count.unsigned_abs() {
 			index = if vertical {
 				self.line_step(index, backward)?
@@ -154,6 +165,7 @@ impl TextView {
 				self.step(index, backward)?
 			};
 		}
+
 		Some(index)
 	}
 
@@ -165,6 +177,7 @@ impl TextView {
 		let next = self.index_at(CGPoint::new(caret.origin.x, y));
 		let moved = self.first_rect_of(next..next).origin.y - caret.origin.y;
 		let expected = if up { moved < -0.5 } else { moved > 0.5 };
+
 		expected.then_some(next)
 	}
 
@@ -174,6 +187,7 @@ impl TextView {
 			x: point.x as f32,
 			y: point.y as f32,
 		};
+
 		self.read(|host| host.engine.text_position_at(point))
 			.unwrap_or(0)
 	}
@@ -200,6 +214,7 @@ impl TextView {
 			.enumerate()
 			.map(|(i, rect)| SelectionRect::create(to_cg(rect), i == 0, i == last, self.mtm()))
 			.collect();
+
 		NSArray::from_retained_slice(&rects)
 	}
 
@@ -210,6 +225,7 @@ impl TextView {
 			self.resignFirstResponder();
 			return;
 		};
+
 		if !self.isFirstResponder() {
 			self.becomeFirstResponder();
 		} else if previous
@@ -234,6 +250,7 @@ impl TextView {
 			return;
 		};
 		let this = ProtocolObject::from_ref(self);
+
 		delegate.textWillChange(Some(this));
 		delegate.textDidChange(Some(this));
 		delegate.selectionWillChange(Some(this));
@@ -255,10 +272,12 @@ impl TextView {
 				drop(status);
 				self.refresh_accessibility();
 			}
+
 			return;
 		};
 		let label = status.get_or_insert_with(|| {
 			let label = UILabel::new(self.mtm());
+
 			label.setFrame(self.status_frame());
 			label.setAutoresizingMask(
 				UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleBottomMargin,
@@ -271,6 +290,7 @@ impl TextView {
 			self.addSubview(&label);
 			label
 		});
+
 		label.setText(Some(&NSString::from_str(message)));
 		drop(status);
 		self.refresh_accessibility();
@@ -289,6 +309,7 @@ impl TextView {
 		let insets = self.safeAreaInsets();
 		let width = (size.width - insets.left - insets.right - 16.0).max(0.0);
 		let height = (size.height * 0.28).min(116.0);
+
 		CGRect::new(
 			CGPoint::new(insets.left + 8.0, insets.top + 4.0),
 			CGSize::new(width, height),

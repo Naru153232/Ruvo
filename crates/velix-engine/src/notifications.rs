@@ -28,6 +28,7 @@ struct Pending {
 /// JS の型定義を経由しない呼び出しでも、文字列の長さと制御文字を確認する。
 fn parse(args: &[Value]) -> Result<NotificationAction, DeviceError> {
 	use NotificationAction::*;
+
 	match args {
 		[Value::String(method)] if method == "query" => Ok(Query),
 		[Value::String(method)] if method == "request" => Ok(Request),
@@ -39,6 +40,7 @@ fn parse(args: &[Value]) -> Result<NotificationAction, DeviceError> {
 			if title.len() > 256 || body.len() > 1024 {
 				return Err(DeviceError::TooLarge);
 			}
+
 			if title
 				.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 				.is_empty()
@@ -49,6 +51,7 @@ fn parse(args: &[Value]) -> Result<NotificationAction, DeviceError> {
 			{
 				return Err(DeviceError::Invalid);
 			}
+
 			Ok(Show {
 				title: title.clone(),
 				body: body.clone(),
@@ -71,18 +74,23 @@ impl Notifications {
 		if id == 0 || id > (1 << 53) - 1 {
 			return Ok(());
 		}
+
 		let same = self.pending.as_ref().is_some_and(|p| p.id == id);
+
 		if let [Value::String(method)] = args
 			&& method == "cancel"
 		{
 			if same && let Some(old) = self.pending.take() {
 				platform.cancel_notification(old.token);
 			}
+
 			return Ok(());
 		}
+
 		if !same && let Err(error) = self.start(platform, gesture, id, args) {
 			reply(js, platform.now(), id, Err(error))?;
 		}
+
 		Ok(())
 	}
 
@@ -97,17 +105,22 @@ impl Notifications {
 		if !platform.supports_notifications() {
 			return Err(DeviceError::Unavailable);
 		}
+
 		let action = parse(args)?;
+
 		if action != NotificationAction::Query && !gesture.take_prompt() {
 			return Err(DeviceError::Denied);
 		}
+
 		if self.pending.is_some() || self.last_token >= i64::MAX as u64 {
 			return Err(DeviceError::Busy);
 		}
+
 		self.last_token += 1;
 		let token = self.last_token;
 		let posting = matches!(action, NotificationAction::Show { .. });
 		let owner = Arc::new(());
+
 		platform.start_notification(NotificationRequest {
 			token,
 			action,
@@ -142,6 +155,7 @@ impl Notifications {
 			(true, Denied) => Err(DeviceError::Denied),
 			_ => Err(DeviceError::Io),
 		});
+
 		reply(js, now, job.id, result)?;
 		Ok(true)
 	}

@@ -78,12 +78,16 @@ impl fmt::Display for Diagnostics {
 			if i > 0 {
 				writeln!(f)?;
 			}
+
 			write!(f, "{}", d.file)?;
+
 			if let (Some(l), Some(c)) = (d.line, d.column) {
 				write!(f, ":{l}:{c}")?;
 			}
+
 			write!(f, ": {}", d.message)?;
 		}
+
 		Ok(())
 	}
 }

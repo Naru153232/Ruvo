@@ -9,10 +9,13 @@ pub const MAX_SIDE: u16 = 4096;
 /// 上限に収まる大きさを返す。どちらかが0なら `None`。
 pub fn fit(width: usize, height: usize) -> Option<(u16, u16)> {
 	let longest = width.max(height);
+
 	if width == 0 || height == 0 {
 		return None;
 	}
+
 	let ratio = (f64::from(MAX_SIDE) / longest as f64).min(1.0);
 	let side = |length: usize| (length as f64 * ratio).round().max(1.0) as u16;
+
 	Some((side(width), side(height)))
 }

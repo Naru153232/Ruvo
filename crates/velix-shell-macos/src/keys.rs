@@ -64,6 +64,7 @@ pub fn key(keycode: u16, characters: &str) -> String {
 		_ if characters.is_empty() => "Dead",
 		_ => characters,
 	};
+
 	name.to_owned()
 }
 

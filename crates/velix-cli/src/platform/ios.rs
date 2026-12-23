@@ -26,6 +26,7 @@ impl Driver for Ios {
 			"x86_64-apple-ios"
 		};
 		let sdk = output(&["--sdk", "iphonesimulator", "--show-sdk-version"])?;
+
 		Ok(Build {
 			optimize: None,
 			features: Default::default(),
@@ -67,14 +68,18 @@ impl Driver for Ios {
 		options: &LaunchOptions,
 	) -> Result<Box<dyn App>> {
 		let udid = pick_device(simulators()?, options.device.as_deref())?;
+
 		// 起動していなければ起動して、使えるようになるまで待つ。
 		output(&["simctl", "bootstatus", &udid, "-b"])?;
+
 		if !options.no_open {
 			show_simulator();
 		}
+
 		let app = artifact
 			.to_str()
 			.context("キャッシュのパスが UTF-8 ではありません")?;
+
 		output(&["simctl", "install", &udid, app])?;
 
 		// --console-pty はアプリが終わるまで戻らず、ログも流れる。
@@ -90,6 +95,7 @@ impl Driver for Ios {
 			.stdin(Stdio::null())
 			.spawn()
 			.context("アプリを起動できません")?;
+
 		Ok(Box::new(Simulated { child, udid }))
 	}
 }
@@ -98,6 +104,7 @@ impl Driver for Ios {
 fn display_app(developer: &Path) -> Option<PathBuf> {
 	let hub = developer.parent()?.join("Applications/DeviceHub.app");
 	let simulator = developer.join("Applications/Simulator.app");
+
 	[hub, simulator].into_iter().find(|app| app.is_dir())
 }
 
@@ -111,11 +118,13 @@ fn show_simulator() {
 		.and_then(|value| String::from_utf8(value.stdout).ok())
 		.and_then(|path| display_app(Path::new(path.trim())));
 	let mut command = Command::new("open");
+
 	if let Some(path) = selected {
 		command.arg(path);
 	} else {
 		command.args(["-a", "Simulator"]);
 	}
+
 	if !command.output().is_ok_and(|value| value.status.success()) {
 		eprintln!("シミュレーターの画面は Xcode の Device Hub または Simulator で開いてください");
 	}
@@ -127,10 +136,13 @@ fn output(args: &[&str]) -> Result<String> {
 		.args(args)
 		.output()
 		.context("xcrun を実行できません。Xcode をインストールしてください")?;
+
 	if !out.status.success() {
 		let error = String::from_utf8_lossy(&out.stderr);
+
 		bail!("xcrun {} が失敗しました: {}", args.join(" "), error.trim());
 	}
+
 	Ok(String::from_utf8(out.stdout)?)
 }
 
@@ -180,11 +192,14 @@ mod tests {
 	fn picks_device_hub_or_simulator() {
 		let dir = tempfile::tempdir().unwrap();
 		let developer = dir.path().join("Developer");
+
 		assert_eq!(display_app(&developer), None);
 		let old = developer.join("Applications/Simulator.app");
+
 		std::fs::create_dir_all(&old).unwrap();
 		assert_eq!(display_app(&developer), Some(old));
 		let hub = dir.path().join("Applications/DeviceHub.app");
+
 		std::fs::create_dir_all(&hub).unwrap();
 		assert_eq!(display_app(&developer), Some(hub));
 	}
@@ -201,6 +216,7 @@ mod tests {
 				{"name": "iPhone 16 Pro", "udid": "pro", "state": "Shutdown"}],
 			"com.apple.CoreSimulator.SimRuntime.watchOS-11-0": [],
 		}});
+
 		assert_eq!(
 			pick_device(crate::devices::ios_devices(&list).unwrap(), None).unwrap(),
 			"new"

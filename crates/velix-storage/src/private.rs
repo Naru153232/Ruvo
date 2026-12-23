@@ -20,11 +20,13 @@ pub(super) fn io_error(error: io::Error) -> Error {
 pub(super) fn directory(parent: &Path, name: &str) -> Result<PathBuf, Error> {
 	let path = parent.join(name);
 	let mut builder = fs::DirBuilder::new();
+
 	#[cfg(unix)]
 	{
 		use std::os::unix::fs::DirBuilderExt;
 		builder.mode(0o700);
 	}
+
 	match builder.create(&path) {
 		Ok(()) => {}
 		Err(error) if error.kind() == ErrorKind::AlreadyExists => {
@@ -34,6 +36,7 @@ pub(super) fn directory(parent: &Path, name: &str) -> Result<PathBuf, Error> {
 		}
 		Err(error) => return Err(io_error(error)),
 	}
+
 	Ok(path)
 }
 
@@ -44,6 +47,7 @@ pub(super) fn exists(path: &Path) -> Result<bool, Error> {
 			#[cfg(unix)]
 			{
 				use std::os::unix::fs::MetadataExt;
+
 				if meta.nlink() != 1 {
 					return Err(Error::Denied);
 				}
@@ -68,6 +72,7 @@ fn lock(path: &Path) -> Result<File, Error> {
 			ErrorKind::AlreadyExists => Error::Busy,
 			_ => io_error(e),
 		})?;
+
 	file.try_lock().map_err(|e| match e {
 		fs::TryLockError::WouldBlock => Error::Busy,
 		fs::TryLockError::Error(error) => io_error(error),
@@ -79,18 +84,23 @@ fn lock(path: &Path) -> Result<File, Error> {
 #[cfg(any(feature = "settings", feature = "files"))]
 pub(super) fn read(path: &Path, limit: usize) -> Result<Option<Vec<u8>>, Error> {
 	use std::io::Read;
+
 	if !exists(path)? {
 		return Ok(None);
 	}
+
 	let mut bytes = Vec::new();
+
 	File::open(path)
 		.map_err(io_error)?
 		.take(limit as u64 + 1)
 		.read_to_end(&mut bytes)
 		.map_err(io_error)?;
+
 	if bytes.len() > limit {
 		return Err(Error::Corrupt);
 	}
+
 	Ok(Some(bytes))
 }
 
@@ -99,6 +109,7 @@ pub(super) fn check(cancelled: &AtomicBool) -> Result<(), Error> {
 	if cancelled.load(Ordering::Acquire) {
 		return Err(Error::Cancelled);
 	}
+
 	Ok(())
 }
 
@@ -107,10 +118,12 @@ pub(super) fn check(cancelled: &AtomicBool) -> Result<(), Error> {
 pub(super) fn replace(path: &Path, bytes: &[u8], cancelled: &AtomicBool) -> Result<(), Error> {
 	use std::io::Write;
 	let staging = path.with_file_name("write-v1.pending");
+
 	// 領域ごとのロック取得後なので、残っていれば前回の中断で残った一時ファイル。
 	if exists(&staging)? {
 		fs::remove_file(&staging).map_err(io_error)?;
 	}
+
 	let mut file = File::create_new(&staging).map_err(io_error)?;
 	let result = (|| {
 		file.write_all(bytes).map_err(io_error)?;
@@ -119,9 +132,11 @@ pub(super) fn replace(path: &Path, bytes: &[u8], cancelled: &AtomicBool) -> Resu
 		check(cancelled)?;
 		fs::rename(&staging, path).map_err(io_error)
 	})();
+
 	if result.is_err() {
 		let _ = fs::remove_file(staging);
 	}
+
 	result
 }
 
@@ -137,6 +152,7 @@ pub(super) fn execute(
 	let root = directory(base, "VelixStorage")?;
 	let folder = directory(&root, scope)?;
 	let _guard = lock(&folder.join("store.lock"))?;
+
 	match op {
 		#[cfg(feature = "files")]
 		StorageOp::File(file) => super::files::execute(&folder, file, cancelled),
@@ -156,8 +172,10 @@ mod tests {
 	fn cancelled_before_rename() {
 		let temp = tempfile::tempdir().unwrap();
 		let path = temp.path().join("test.txt");
+
 		fs::write(&path, b"original").unwrap();
 		let cancelled = AtomicBool::new(true);
+
 		assert_eq!(replace(&path, b"new", &cancelled), Err(Error::Cancelled));
 		assert_eq!(fs::read(path).unwrap(), b"original");
 		assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 1);
@@ -169,6 +187,7 @@ mod tests {
 		let temp = tempfile::tempdir().unwrap();
 		let path = temp.path().join("store.lock");
 		let owner = lock(&path).unwrap();
+
 		assert!(matches!(lock(&path), Err(Error::Busy)));
 		drop(owner);
 		assert!(lock(&path).is_ok());

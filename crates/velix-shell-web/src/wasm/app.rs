@@ -47,6 +47,7 @@ impl App {
 				message: format!("アプリの素材を読めません。{error}"),
 				..Default::default()
 			})?;
+
 			Engine::from_package(
 				BrowserPlatform::default(),
 				BrowserJs,
@@ -62,6 +63,7 @@ impl App {
 			#[cfg(not(feature = "packaged"))]
 			token: initial,
 		};
+
 		app.resize(viewport);
 		Ok(app)
 	}
@@ -106,6 +108,7 @@ impl App {
 	/// 描画面を物理ピクセルの大きさに合わせる。
 	fn resize(&mut self, viewport: Viewport) {
 		let pixels = |length: f32| (length * viewport.scale).round().max(1.0) as u32;
+
 		self.renderer
 			.resize(pixels(viewport.width), pixels(viewport.height));
 	}
@@ -123,10 +126,13 @@ impl App {
 	/// 今の画面を描く。
 	pub fn draw(&mut self) {
 		let scene = self.engine.frame();
+
 		if let Err(error) = self.renderer.render(scene) {
 			ffi::log(3, &error.to_string());
 		}
+
 		let nodes = self.engine.semantics();
+
 		if nodes != self.last_semantics {
 			match velix_engine::encode_semantics(&nodes) {
 				Ok(json) => {
@@ -141,9 +147,11 @@ impl App {
 	/// 読み上げ要素の押下を共通の入力処理へ渡し、入力欄なら同じイベント内で準備する。
 	pub fn activate(&mut self, id: u64) -> bool {
 		let handled = self.engine.accessibility_activate(id);
+
 		if handled {
 			self.prepare_text_input();
 		}
+
 		handled
 	}
 
@@ -152,6 +160,7 @@ impl App {
 		let Some(current) = self.edit_state() else {
 			return;
 		};
+
 		for step in plan_edit(&current, next) {
 			match step {
 				EditStep::FinishComposing => self.engine.finish_composing(),
@@ -160,6 +169,7 @@ impl App {
 				EditStep::Compose(text, selection) => self.engine.set_composing(&text, selection),
 			}
 		}
+
 		// アプリが値を書き換えたときだけ、ブラウザ側を直す。
 		// キャレットの移動に合わせて、変換候補の位置も動かす。
 		self.engine.platform_mut().is_text_input_stale = true;
@@ -173,6 +183,7 @@ impl App {
 	/// 編集中の状態を読む。
 	fn edit_state(&self) -> Option<EditState> {
 		let state = self.engine.text_input_state()?;
+
 		Some(EditState {
 			text: state.text,
 			selection: state.selection,
@@ -189,12 +200,15 @@ impl App {
 		let state = self.edit_state();
 		let platform = self.engine.platform_mut();
 		let is_stale = std::mem::take(&mut platform.is_text_input_stale);
+
 		if !is_stale && !(force && platform.text_input.is_some()) {
 			return None;
 		}
+
 		let Some(((input, state), id)) = platform.text_input.zip(state).zip(id) else {
 			return Some(TextInputUpdate::Stop);
 		};
+
 		Some(TextInputUpdate::Start {
 			id,
 			numbers: describe_input(&input, &state),
@@ -224,6 +238,7 @@ fn describe_input(input: &TextInput, state: &EditState) -> [f32; 8] {
 		TextInputKind::Search => 5.0,
 	};
 	let caret = input.caret;
+
 	[
 		state.selection.start as f32,
 		state.selection.end as f32,

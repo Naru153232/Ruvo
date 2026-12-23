@@ -36,6 +36,7 @@ impl RootController {
 		if self.ivars().display_link.borrow().is_some() {
 			return;
 		}
+
 		self.start_display_link();
 		#[cfg(feature = "development")]
 		let link = match self.connect() {
@@ -45,6 +46,7 @@ impl RootController {
 				None
 			}
 		};
+
 		match Host::new(
 			viewport,
 			#[cfg(feature = "development")]
@@ -57,6 +59,7 @@ impl RootController {
 					*self.ivars().link.borrow_mut() = link;
 				}
 				let state = self.ivars().lifecycle.get();
+
 				self.send(Event::Lifecycle(state));
 			}
 			Err(error) => {
@@ -69,6 +72,7 @@ impl RootController {
 	fn start_display_link(&self) {
 		// SAFETY: tick: は CADisplayLink を1つ受け取る、このクラスのメソッドである。
 		let link = unsafe { CADisplayLink::displayLinkWithTarget_selector(self, sel!(tick:)) };
+
 		link.setPaused(true);
 		// SAFETY: メインスレッドの実行ループに登録する。定数の参照は変更されない。
 		unsafe { link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
@@ -79,14 +83,18 @@ impl RootController {
 	#[cfg(feature = "development")]
 	fn connect(&self) -> Result<DevLink, String> {
 		let config = DevConfig::from_env().map_err(|e| e.to_string())?;
+
 		self.show_status(Some("開発サーバーに接続しています…"));
 		// 別スレッドには弱参照だけを渡し、使うのも解放するのもメインスレッドに限る。
 		let controller = Weak::from_retained(&self.retain());
 		let controller = Arc::new(MainThreadBound::new(controller, self.mtm()));
+
 		DevLink::start(config, "ios", move |event| {
 			let controller = controller.clone();
+
 			DispatchQueue::main().exec_async(move || {
 				let mtm = MainThreadMarker::new().expect("メインキューの処理");
+
 				if let Some(controller) = controller.get(mtm).load() {
 					controller.link_event(event);
 				}

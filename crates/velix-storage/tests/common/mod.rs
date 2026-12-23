@@ -14,11 +14,13 @@ pub fn store(temp: &TempDir, name: &str) -> FileStorage {
 /// 本番のイベントループに代わって完了を待つ。失敗時に無限待ちしない。
 pub fn result(storage: &mut FileStorage, expected: u64) -> StorageResult {
 	let start = Instant::now();
+
 	loop {
 		if let Some((id, reply)) = storage.poll() {
 			assert_eq!(id, expected);
 			return reply;
 		}
+
 		assert!(start.elapsed() < Duration::from_secs(5));
 		std::thread::sleep(Duration::from_millis(1));
 	}
@@ -28,6 +30,7 @@ pub fn result(storage: &mut FileStorage, expected: u64) -> StorageResult {
 pub fn run(storage: &mut FileStorage, op: StorageOp) -> StorageResult {
 	storage.submit(1, op)?;
 	let reply = result(storage, 1);
+
 	assert!(!storage.pending());
 	reply
 }

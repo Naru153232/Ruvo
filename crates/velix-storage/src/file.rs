@@ -18,6 +18,7 @@ fn load(path: &Path) -> Result<Settings, Error> {
 		return Ok(Settings::new());
 	};
 	let settings: Settings = serde_json::from_slice(&bytes).map_err(|_| Error::Corrupt)?;
+
 	if settings.len() > MAX_KEYS
 		|| settings
 			.iter()
@@ -25,6 +26,7 @@ fn load(path: &Path) -> Result<Settings, Error> {
 	{
 		return Err(Error::Corrupt);
 	}
+
 	Ok(settings)
 }
 
@@ -33,10 +35,13 @@ fn save(path: &Path, settings: &Settings, cancelled: &AtomicBool) -> Result<(), 
 	if settings.len() > MAX_KEYS {
 		return Err(Error::TooLarge);
 	}
+
 	let bytes = serde_json::to_vec(settings).map_err(|_| Error::Io)?;
+
 	if bytes.len() > MAX_BYTES {
 		return Err(Error::TooLarge);
 	}
+
 	replace(path, &bytes, cancelled)
 }
 
@@ -44,7 +49,9 @@ fn save(path: &Path, settings: &Settings, cancelled: &AtomicBool) -> Result<(), 
 pub(super) fn execute(folder: &Path, op: StorageOp, cancelled: &AtomicBool) -> StorageResult {
 	let path = folder.join(FILE);
 	let mut settings = load(&path)?;
+
 	check(cancelled)?;
+
 	match op {
 		StorageOp::File(_) => return Err(Error::Unavailable),
 		StorageOp::Get(key) => return Ok(settings.remove(&key)),
@@ -52,6 +59,7 @@ pub(super) fn execute(folder: &Path, op: StorageOp, cancelled: &AtomicBool) -> S
 			if settings.get(&key) == Some(&value) {
 				return Ok(None);
 			}
+
 			settings.insert(key, value);
 		}
 		StorageOp::Remove(key) => {
@@ -60,6 +68,7 @@ pub(super) fn execute(folder: &Path, op: StorageOp, cancelled: &AtomicBool) -> S
 			}
 		}
 	}
+
 	save(&path, &settings, cancelled)?;
 	Ok(None)
 }

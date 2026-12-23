@@ -19,6 +19,7 @@ fn persists_per_application() {
 	let temp = tempdir().unwrap();
 	let mut first = store(&temp, "app-a");
 	let key = "本/../の題名".to_owned();
+
 	assert_eq!(run(&mut first, Get(key.clone())), Ok(None));
 	assert_eq!(
 		run(&mut first, Set(key.clone(), "波の手紙📘".into())),
@@ -26,8 +27,10 @@ fn persists_per_application() {
 	);
 	drop(first);
 	let mut second = store(&temp, "app-b");
+
 	assert_eq!(run(&mut second, Get(key.clone())), Ok(None));
 	let mut reopened = store(&temp, "app-a");
+
 	assert_eq!(
 		run(&mut reopened, Get(key.clone())),
 		Ok(Some("波の手紙📘".into()))
@@ -42,16 +45,21 @@ fn persists_per_application() {
 fn ordered_results_and_backpressure() {
 	let temp = tempdir().unwrap();
 	let mut storage = store(&temp, "ordered");
+
 	storage.submit(1, Set("key".into(), "a".into())).unwrap();
 	assert_eq!(storage.submit(1, Get("key".into())), Err(Error::Invalid));
+
 	for id in 2..=STORAGE_IN_FLIGHT {
 		storage.submit(id as u64, Get("key".into())).unwrap();
 	}
+
 	assert_eq!(storage.submit(0, Get("key".into())), Err(Error::Busy));
 	assert_eq!(result(&mut storage, 1), Ok(None));
+
 	for id in 2..=STORAGE_IN_FLIGHT {
 		assert_eq!(result(&mut storage, id as u64), Ok(Some("a".into())));
 	}
+
 	assert!(!storage.pending());
 	assert!(storage.poll().is_none());
 	assert_eq!(run(&mut storage, Set("key".into(), "".into())), Ok(None));
@@ -62,23 +70,29 @@ fn ordered_results_and_backpressure() {
 #[test]
 fn validates_before_opening() {
 	let temp = tempdir().unwrap();
+
 	for scope in ["", ".", "..", "../app", "app/sub", "設定", "/test"] {
 		assert!(FileStorage::new(temp.path().to_owned(), scope).is_none());
 		assert!(FileStorage::for_project(temp.path().to_owned(), scope).is_none());
 	}
+
 	for scope in ["a".repeat(63), "b".repeat(65), "z".repeat(64)] {
 		assert!(FileStorage::for_project(temp.path().to_owned(), &scope).is_none());
 	}
+
 	assert!(FileStorage::for_project(temp.path().to_owned(), &"9f".repeat(32)).is_some());
 	let mut storage = store(&temp, "app-a");
+
 	for key in ["", "  ", "bad\0key"] {
 		assert_eq!(run(&mut storage, Get(key.into())), Err(Error::Invalid));
 	}
+
 	assert_eq!(
 		run(&mut storage, Get("波".repeat(33))),
 		Err(Error::TooLarge)
 	);
 	let huge = Set("ok".into(), "a".repeat(STORAGE_VALUE_BYTES + 1));
+
 	assert_eq!(run(&mut storage, huge), Err(Error::TooLarge));
 	assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
 }
@@ -89,6 +103,7 @@ fn preserves_original_on_error() {
 	let temp = tempdir().unwrap();
 	let mut storage = store(&temp, "capacity");
 	let path = temp.path().join("VelixStorage/capacity/settings-v1.json");
+
 	run(&mut storage, Set("key".into(), "a".into())).unwrap();
 	fs::write(&path, b"not json").unwrap();
 	assert_eq!(
@@ -98,6 +113,7 @@ fn preserves_original_on_error() {
 	assert_eq!(fs::read(&path).unwrap(), b"not json");
 	let items: std::collections::BTreeMap<_, _> = (0..256).map(|i| (i.to_string(), "a")).collect();
 	let bytes = serde_json::to_vec(&items).unwrap();
+
 	fs::write(&path, &bytes).unwrap();
 	assert_eq!(
 		run(&mut storage, Set("more".into(), "b".into())),
@@ -112,8 +128,10 @@ fn preserves_original_on_error() {
 fn rejects_linked_directory() {
 	let temp = tempdir().unwrap();
 	let another = tempdir().unwrap();
+
 	std::os::unix::fs::symlink(another.path(), temp.path().join("VelixStorage")).unwrap();
 	let mut storage = store(&temp, "app");
+
 	assert_eq!(
 		run(&mut storage, Set("key".into(), "b".into())),
 		Err(Error::Denied)

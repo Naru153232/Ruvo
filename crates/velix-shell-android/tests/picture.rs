@@ -42,5 +42,6 @@ fn keeps_unknown_images() {
 	}
 
 	let broken = image(2, 2, &[1, 2, 3]);
+
 	assert_eq!(upright(broken.clone(), 6), broken);
 }

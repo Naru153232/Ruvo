@@ -12,9 +12,11 @@ pub fn listen(
 ) -> io::Result<()> {
 	let handle = Arc::new(handle);
 	let listener = Arc::new(listener);
+
 	for _ in 0..4 {
 		let handle = handle.clone();
 		let listener = listener.clone();
+
 		thread::Builder::new()
 			.name("velix-dev".to_string())
 			.spawn(move || {
@@ -27,5 +29,6 @@ pub fn listen(
 				}
 			})?;
 	}
+
 	Ok(())
 }
