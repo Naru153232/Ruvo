@@ -93,6 +93,7 @@ impl App {
 	pub fn handle(&mut self, event: Event) -> bool {
 		self.engine.handle(event)
 	}
+
 	/// 最後の右クリックで、アプリがメニューを開いたかを返す。
 	pub fn context_menu_used(&self) -> bool {
 		self.engine.context_menu_used()

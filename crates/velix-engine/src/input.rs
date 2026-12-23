@@ -221,6 +221,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.pointer_cancel(previous.last);
 		}
 
+		// 要素のない所を押したときに、前の結果を残さない。
+		self.input.menu_used = false;
 		self.update_layout(now);
 		self.stop_scroll();
 		let Some(target) = hit(&self.tree, point) else {
@@ -266,7 +268,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		if event.button == PointerButton::Secondary {
-			self.input.menu_used = false;
 			self.open_menu(target, point);
 		}
 
