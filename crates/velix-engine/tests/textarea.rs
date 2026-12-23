@@ -20,6 +20,7 @@ fn textarea(value: &str) -> App {
 		}});"
 	);
 	let css = "textarea{padding:0;border:none;height:60px;width:100px}";
+
 	app.update(vec![common::module("src/App.tsx", &code)], css);
 	app.click(1.0, 10.0);
 	app
@@ -28,6 +29,7 @@ fn textarea(value: &str) -> App {
 /// 文字とキャレットの位置を返す。
 fn caret(app: &App) -> (String, usize) {
 	let state = app.engine.text_input_state().unwrap();
+
 	(state.text, state.selection.end)
 }
 
@@ -50,6 +52,7 @@ fn caret_point(app: &mut App) -> (f32, f32) {
 #[test]
 fn newlines_are_kept() {
 	let mut app = textarea("");
+
 	app.engine.replace_text(None, "ab");
 	assert!(app.engine.edit(EditCommand::InsertNewline));
 	assert_eq!(caret_point(&mut app), (0.0, 20.0));
@@ -68,6 +71,7 @@ fn newlines_are_kept() {
 #[test]
 fn vertical_moves_keep_the_column() {
 	let mut app = textarea("abcdef\ngh\nijklmn");
+
 	app.engine.set_selection(5..5);
 	assert_eq!(go(&mut app, Motion::Down), 9);
 	assert_eq!(go(&mut app, Motion::Down), 15);
@@ -79,8 +83,10 @@ fn vertical_moves_keep_the_column() {
 	assert_eq!(go(&mut app, Motion::TextEnd), 16);
 
 	let to = Motion::Up;
+
 	app.engine.edit(EditCommand::Move { to, extend: true });
 	let state = app.engine.text_input_state().unwrap();
+
 	assert_eq!(state.selection, 9..16);
 }
 
@@ -88,6 +94,7 @@ fn vertical_moves_keep_the_column() {
 #[test]
 fn line_edges_stay_on_the_wrapped_line() {
 	let mut app = textarea("hello world\nab");
+
 	app.engine.set_selection(2..2);
 	assert_eq!(go(&mut app, Motion::End), 6);
 	assert_eq!(caret_point(&mut app), (60.0, 0.0));
@@ -105,6 +112,7 @@ fn line_edges_stay_on_the_wrapped_line() {
 #[test]
 fn deleting_at_the_line_start_joins_lines() {
 	let mut app = textarea("ab\ncd");
+
 	app.engine.set_selection(3..3);
 	app.engine.edit(EditCommand::DeleteToStart);
 	assert_eq!(caret(&app), ("abcd".into(), 2));
@@ -114,6 +122,7 @@ fn deleting_at_the_line_start_joins_lines() {
 #[test]
 fn clicks_choose_the_line() {
 	let mut app = textarea("hello world\nab");
+
 	// ダブルクリックにならないように、間を空ける。
 	app.advance(1000.0);
 	app.click(12.0, 30.0);
@@ -131,6 +140,7 @@ fn clicks_choose_the_line() {
 #[test]
 fn the_field_scrolls_to_the_caret() {
 	let mut app = textarea("1\n2\n3\n4\n5");
+
 	assert_eq!(go(&mut app, Motion::TextEnd), 9);
 	assert_eq!(caret_point(&mut app), (10.0, 40.0));
 
@@ -160,6 +170,7 @@ fn rows_decide_the_height() {
 		['insert',1,3,null],['root',1]";
 	let css = "view{align-items:flex-start} textarea{padding:5px;border:none;width:110px;background:#fff}";
 	let mut app = App::with_ops(ops, css);
+
 	assert_eq!(
 		app.boxes(),
 		[[0.0, 0.0, 110.0, 50.0], [0.0, 50.0, 110.0, 90.0]]
@@ -168,6 +179,7 @@ fn rows_decide_the_height() {
 
 	let clips = |command: &&Command| matches!(command, Command::PushClip(_));
 	let scene = app.engine.frame();
+
 	// 画面全体と、2つの欄。
 	assert_eq!(scene.commands.iter().filter(clips).count(), 3);
 }

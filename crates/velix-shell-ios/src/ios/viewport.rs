@@ -10,8 +10,10 @@ use objc2::{DefinedClass, sel};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSValue};
 use objc2_ui_kit::{
-	NSValueUIGeometryExtensions, UIAccessibilityIsReduceMotionEnabled,
-	UIAccessibilityReduceMotionStatusDidChangeNotification, UICoordinateSpace,
+	NSValueUIGeometryExtensions, UIAccessibilityDarkerSystemColorsEnabled,
+	UIAccessibilityDarkerSystemColorsStatusDidChangeNotification,
+	UIAccessibilityIsReduceMotionEnabled, UIAccessibilityReduceMotionStatusDidChangeNotification,
+	UIContentSizeCategoryDidChangeNotification, UICoordinateSpace, UIFontMetrics,
 	UIKeyboardFrameEndUserInfoKey, UIKeyboardWillChangeFrameNotification, UITraitEnvironment,
 	UIUserInterfaceStyle,
 };
@@ -24,6 +26,7 @@ impl RootController {
 	/// キーボードと、アクセシビリティ設定の変化を受け取り始める。
 	pub fn observe_notifications(&self) {
 		let center = NSNotificationCenter::defaultCenter();
+
 		// SAFETY: 登録するメソッドはどれも NSNotification を1つ受け取る。通知は
 		// メインスレッドから送られ、解放された相手への通知は OS が自動で止める。
 		unsafe {
@@ -33,12 +36,19 @@ impl RootController {
 				Some(UIKeyboardWillChangeFrameNotification),
 				None,
 			);
-			center.addObserver_selector_name_object(
-				self,
-				sel!(accessibilityChanged:),
-				Some(UIAccessibilityReduceMotionStatusDidChangeNotification),
-				None,
-			);
+
+			for name in [
+				UIAccessibilityReduceMotionStatusDidChangeNotification,
+				UIAccessibilityDarkerSystemColorsStatusDidChangeNotification,
+				UIContentSizeCategoryDidChangeNotification,
+			] {
+				center.addObserver_selector_name_object(
+					self,
+					sel!(accessibilityChanged:),
+					Some(name),
+					None,
+				);
+			}
 		}
 	}
 
@@ -47,9 +57,11 @@ impl RootController {
 		let Some(viewport) = self.measure() else {
 			return;
 		};
+
 		if self.ivars().viewport.replace(Some(viewport)) == Some(viewport) {
 			return;
 		}
+
 		if self.ivars().host.borrow().is_none() {
 			self.start(viewport);
 		} else {
@@ -62,9 +74,11 @@ impl RootController {
 		let view = self.text_view();
 		let screen = view.window()?.windowScene()?.screen();
 		let bounds = view.bounds();
+
 		if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
 			return None;
 		}
+
 		let keyboard = view.convertRect_fromCoordinateSpace(
 			self.ivars().keyboard.get(),
 			&screen.coordinateSpace(),
@@ -72,6 +86,7 @@ impl RootController {
 		let insets = view.safeAreaInsets();
 		// SAFETY: 引数のないプロパティを、メインスレッドで読むだけである。
 		let style = unsafe { self.traitCollection().userInterfaceStyle() };
+
 		Some(Viewport {
 			width: bounds.size.width as f32,
 			height: bounds.size.height as f32,
@@ -88,15 +103,26 @@ impl RootController {
 				_ => ColorScheme::Light,
 			},
 			reduced_motion: UIAccessibilityIsReduceMotionEnabled(),
-			..Viewport::new(0.0, 0.0, 1.0)
+			font_scale: font_scale(),
+			high_contrast: UIAccessibilityDarkerSystemColorsEnabled(),
 		})
 	}
+}
+
+/// 利用者が選んだ文字の大きさを、標準を1とする倍率で返す。
+///
+/// UIKit は結果を画素の単位に丸めるので、大きな値で求めて誤差を小さくする。
+fn font_scale() -> f32 {
+	const BASE: f64 = 1000.0;
+
+	(UIFontMetrics::defaultMetrics().scaledValueForValue(BASE) / BASE) as f32
 }
 
 /// 通知から、変化が終わった後のキーボードの位置を取り出す。
 pub fn keyboard_frame(notification: &NSNotification) -> CGRect {
 	// SAFETY: 定数の参照は UIKit が用意し、変更されない。
 	let key: &AnyObject = unsafe { UIKeyboardFrameEndUserInfoKey };
+
 	notification
 		.userInfo()
 		.and_then(|info| info.objectForKey(key))

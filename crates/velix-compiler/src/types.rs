@@ -14,6 +14,12 @@ pub struct NativeFeatures {
 	pub camera: bool,
 	/// アプリ側の設定と合わせて必要な場合だけホストに組み込む。
 	pub location: bool,
+	/// 通信を行う実装を使うか。
+	pub network: bool,
+	/// OS の鍵の保管場所を使うか。
+	pub secrets: bool,
+	pub biometrics: bool,
+	pub share: bool,
 	/// 設定にウィジェットがある場合だけホストに組み込む。
 	pub widgets: bool,
 }
@@ -80,12 +86,16 @@ impl fmt::Display for Diagnostics {
 			if i > 0 {
 				writeln!(f)?;
 			}
+
 			write!(f, "{}", d.file)?;
+
 			if let (Some(l), Some(c)) = (d.line, d.column) {
 				write!(f, ":{l}:{c}")?;
 			}
+
 			write!(f, ": {}", d.message)?;
 		}
+
 		Ok(())
 	}
 }

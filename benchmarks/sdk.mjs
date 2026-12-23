@@ -20,23 +20,31 @@ const { jsx } = await import("../packages/velix/src/jsx-runtime.ts");
 /** ウォームアップ後の時間をミリ秒で集計する。 */
 function measure(name, action, repeat = 30) {
 	const samples = [];
+
 	for (let i = 0; i < repeat + 3; i++) {
 		commands = 0;
 		const start = performance.now();
+
 		action(i);
 		const elapsed = performance.now() - start;
-		if (i >= 3) samples.push(elapsed);
+
+		if (i >= 3) {
+			samples.push(elapsed);
+		}
 	}
+
 	samples.sort((a, b) => a - b);
 	const mean = samples.reduce((total, n) => total + n, 0) / repeat;
 	const median = (samples[Math.floor((repeat - 1) / 2)] + samples[Math.floor(repeat / 2)]) / 2;
 	const p95 = samples[Math.ceil(repeat * 0.95) - 1];
+
 	console.log(JSON.stringify({ name, repeat, mean, median, p95, commands }));
 }
 
 for (const count of [1000, 10000]) {
 	const items = Array.from({ length: count }, (_, i) => jsx(Text, { children: i }, i));
 	const reversed = items.toReversed();
+
 	measure("mount-unmount-" + count, () => {
 		render(jsx(View, { children: items }));
 		render(jsx(View, {}));
@@ -55,7 +63,9 @@ function Counter() {
 render(jsx(Counter, {}));
 measure("batch-10000", () => {
 	batch(() => {
-		for (let i = 0; i < 10000; i++) n.value++;
+		for (let i = 0; i < 10000; i++) {
+			n.value++;
+		}
 	});
 	assert.equal(commands, 1);
 });
@@ -65,6 +75,7 @@ function fixedLabels(count, value) {
 	const labels = Array.from({ length: count }, (_, index) =>
 		jsx(Text, { className: "label", children: "項目 " + index }, index),
 	);
+
 	labels.push(jsx(Text, { className: "value", children: value }, count));
 	return jsx(View, { children: labels });
 }

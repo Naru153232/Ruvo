@@ -193,6 +193,7 @@ impl History {
 	/// 一部とみなす。それ以外の変更では、前の履歴が合わなくなるので忘れる。
 	pub fn replaced_by_app(&mut self, old: &str, new: &str, after: Selection) {
 		let last = self.undo.pop_back().filter(|_| self.reporting);
+
 		self.group = Group::Closed;
 
 		let Some(last) = last else {
@@ -201,6 +202,7 @@ impl History {
 		};
 
 		let mut base = old.to_owned();
+
 		last.revert(&mut base);
 
 		if let Some((range, inserted)) = difference(&base, new) {
@@ -238,6 +240,7 @@ impl History {
 
 		change.revert(text);
 		let selection = change.before;
+
 		self.redo.push(change);
 
 		Some(selection)
@@ -251,6 +254,7 @@ impl History {
 
 		change.apply(text);
 		let selection = change.after;
+
 		self.undo.push_back(change);
 
 		Some(selection)
@@ -277,6 +281,7 @@ fn difference<'a>(old: &str, new: &'a str) -> Option<(Range<usize>, &'a str)> {
 			.zip(new_rest.chars().rev())
 			.take_while(same),
 	);
+
 	Some((start..old.len() - end, &new_rest[..new_rest.len() - end]))
 }
 
@@ -305,6 +310,7 @@ mod tests {
 	#[test]
 	fn typing_is_undone_by_words() {
 		let mut editor = Editor::default();
+
 		type_text(&mut editor, "one two  三");
 		assert_eq!(undo_all(&mut editor), ["one two  ", "one ", ""]);
 		assert!(editor.run(EditCommand::Redo) && editor.run(EditCommand::Redo));
@@ -320,6 +326,7 @@ mod tests {
 	#[test]
 	fn deletions_restore_the_selection() {
 		let mut editor = Editor::default();
+
 		type_text(&mut editor, "a日😀b");
 		editor.run(EditCommand::Backspace);
 		editor.run(EditCommand::Backspace);
@@ -344,10 +351,13 @@ mod tests {
 	#[test]
 	fn a_composition_is_one_step() {
 		let mut editor = Editor::default();
+
 		type_text(&mut editor, "a");
+
 		for text in ["に", "にほ", "日本"] {
 			editor.compose(text, text.len()..text.len());
 		}
+
 		editor.replace(None, "日本");
 		editor.compose("ご", 3..3);
 		editor.compose("語", 3..3);
@@ -371,12 +381,14 @@ mod tests {
 	#[test]
 	fn moving_the_caret_starts_a_new_step() {
 		let mut editor = Editor::default();
+
 		type_text(&mut editor, "ab");
 
 		// 同じ位置を選び直しても、ホストが入力のたびに行うことがあるので分けない。
 		editor.select(2, 2);
 		type_text(&mut editor, "c");
 		let to = Motion::Left;
+
 		editor.run(EditCommand::Move { to, extend: false });
 		type_text(&mut editor, "x");
 		assert_eq!(undo_all(&mut editor), ["abc", ""]);
@@ -386,6 +398,7 @@ mod tests {
 	#[test]
 	fn app_changes_keep_the_history_consistent() {
 		let mut editor = Editor::default();
+
 		type_text(&mut editor, "12 ");
 		editor.reported();
 		type_text(&mut editor, "34");
@@ -410,6 +423,7 @@ mod tests {
 	#[test]
 	fn empty_edits_keep_redo() {
 		let mut editor = Editor::default();
+
 		type_text(&mut editor, "one two");
 		editor.run(EditCommand::Undo);
 		editor.compose("", 0..0);
@@ -423,12 +437,15 @@ mod tests {
 	#[test]
 	fn the_history_is_bounded() {
 		let mut editor = Editor::default();
+
 		type_text(&mut editor, &"a ".repeat(300));
 		assert_eq!(undo_all(&mut editor).len(), super::MAX_CHANGES);
 		let mut editor = Editor::default();
+
 		for _ in 0..4 {
 			editor.paste(&"x".repeat(super::MAX_BYTES / 2));
 		}
+
 		assert_eq!(undo_all(&mut editor).len(), 2);
 	}
 }

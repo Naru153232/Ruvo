@@ -45,6 +45,12 @@ export default function App(): JSX.Element {
 | `Checkbox` / `Radio` / `Switch` | `checked` を表示し、押されると `onChange(次の値)` を呼ぶ。子は印の右に置く。[使い方](../use/toggles.md) |
 | `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
 | `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
+| `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
+| `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
+| `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
+| `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
+| `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |
+| `Stack` | 子を同じ場所に重ねる。[使い方](../use/layout.md) |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
 
 `className` または `class`、`style`、`key`、`aria-label`、`aria-hidden` は共通です。`style` には CSS の文字列かプロパティのオブジェクトを指定できます。`center`、`gap`、`padding`、`size`、`weight` は[簡略化した指定](../runtime-sdk.md#簡略化した指定)です。
@@ -58,16 +64,20 @@ export default function App(): JSX.Element {
 | `state(initial)` | `.value` を読み書きする。コンポーネント内またはモジュール直下で宣言する |
 | `computed(read)` | 読み取った依存先を追跡し、必要になったとき派生値を評価する。`.value` は読み取り専用 |
 | `batch(work)` | 複数の変更をまとめる。イベントハンドラー内では自動でまとめる |
-| `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる |
+| `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる。`computed` だけを読む場合、計算の結果が同じ（`Object.is`）なら再実行しない |
 | `useState(initial)` | コンポーネント内で値と更新関数を返す。更新関数には次の値か、直前の値から計算する関数を渡す |
 | `useEffect(work, deps)` | 描画後に実行する。依存の変更時や破棄時の後処理は work から返す |
-| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さを参照する。後者は変化を購読する |
+| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さ・文字サイズの倍率 `fontScale`・高コントラスト `highContrast` を参照する。後者は変化を購読する |
 | `onAppEvent(type, listener)` | アプリのイベントを購読し、解除する関数を返す |
 | `render(child)` | ルートを直接表示する低水準の入口。通常は default export だけでよい |
 
 状態を変えると、その値を読んだコンポーネントだけが再評価されます。親が再評価されても、同じ文字や数だけを受け取る子は再評価されません。画面に出す値を状態ではない変数に置くと、変更しても表示に反映されない場合があります。
 
 オブジェクトの一部分だけを直接書き換えても通知されません。新しい値を `.value` に代入してください。フックは各描画で同じ順序になるように呼びます。再評価や画面破棄に備え、購読は `useEffect` の後処理で解除します。
+
+## フォーム
+
+`createForm` で値、変更の有無、検証エラー、送信中の状態をまとめて管理します。[使い方](../use/forms.md)
 
 ## 数値を動かす
 
@@ -104,7 +114,13 @@ function play(): void {
 
 `velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
 
+`velix/device` の [Screen](../use/screen.md) で、ステータスバーの表示、画面の向き、自動消灯を、部品を表示している間だけ変えられます。
+
 [おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
+
+[外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。
+
+[ウィジェット](../use/widgets.md) に `Widgets`、[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
 
 [撮影とプレビュー](camera.md) では `velix/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
 
@@ -116,6 +132,7 @@ function play(): void {
 - ポインターの開始・移動・終了・中断、フォーカス、キー、スクロールを受け取れます。コールバックの型は [jsx-runtime.ts](../../packages/velix/src/jsx-runtime.ts) にあります。
 - 同時に触れた指は `pointerId` で区別します。開始時に番号を記録し、`onPointerUp` と `onPointerCancel` の両方でその番号を外します。スクロールへの切り替え、ウィンドウのフォーカス喪失やアプリの中断で取り消しが届きます。指を離すと同じ番号が再利用される場合があります。
 - イベントは対象から親に伝わります。`stopPropagation()` で親への伝播を止め、`preventDefault()` でエンジンの既定の動作を抑制します。
+- 表示した文字は選択してコピーできます。止め方は[文字の選択](../use/text-selection.md)にあります。
 - キーイベントは、画面内で伝播が止まらず既定の動作も抑制されなかったときに、アプリの購読先に届きます。処理する購読先は `preventDefault()` でキーを消費できます。
 - アプリのイベント名は `pause`、`resume`、`viewport`、`memorywarning`、`keydown`、`keyup` です。どの通知が届くかはホストと OS に依存します。
 

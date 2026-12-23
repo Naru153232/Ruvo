@@ -1,0 +1,177 @@
+//! OS のサービスへの依頼を検査し、後から届く結果を一つの Promise にだけ返す。
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value, json};
+use velix_platform::{
+	DeviceError, HttpRequest, HttpResponse, JsEngine, Platform, SERVICE_IN_FLIGHT, ScriptError,
+	SecretOp, ServiceReply, ServiceRequest, ShareContent, Time,
+};
+
+use crate::device::{Gesture, reply};
+
+/// JS の Promise の番号。内容や秘密の値は、ホストに渡した後は保持しない。
+struct Pending {
+	id: u64,
+	prompt: bool,
+}
+
+/// ホスト用の番号ごとに待機中の依頼を管理する。
+#[derive(Default)]
+pub(super) struct Services {
+	last_token: u64,
+	pending: BTreeMap<u64, Pending>,
+}
+
+/// 通信の内容を取り出す。知らない項目や文字列以外の値を拒否する。
+fn http(source: &str) -> Result<HttpRequest, DeviceError> {
+	let value: Value = serde_json::from_str(source).map_err(|_| DeviceError::Invalid)?;
+	let text = |name: &str| value.get(name).and_then(Value::as_str);
+	let headers = value
+		.get("headers")
+		.and_then(Value::as_object)
+		.ok_or(DeviceError::Invalid)?
+		.iter()
+		.map(|(name, value)| {
+			let value = value.as_str().ok_or(DeviceError::Invalid)?;
+			Ok((name.clone(), value.to_owned()))
+		})
+		.collect::<Result<Vec<_>, DeviceError>>()?;
+	let body = match value.get("body") {
+		None | Some(Value::Null) => None,
+		Some(Value::String(body)) => Some(body.clone()),
+		Some(_) => return Err(DeviceError::Invalid),
+	};
+	Ok(HttpRequest {
+		method: text("method").ok_or(DeviceError::Invalid)?.to_owned(),
+		url: text("url").ok_or(DeviceError::Invalid)?.to_owned(),
+		headers,
+		body,
+	})
+}
+
+/// 引数の数と型を確かめ、ホストが所有できる形に変換する。
+fn parse(args: &[Value]) -> Result<ServiceRequest, DeviceError> {
+	let texts = args
+		.iter()
+		.map(|value| value.as_str().ok_or(DeviceError::Invalid))
+		.collect::<Result<Vec<_>, _>>()?;
+	let request = match texts[..] {
+		["network", source] => ServiceRequest::Http(http(source)?),
+		["secret", "get", key] => ServiceRequest::Secret(SecretOp::Get(key.to_owned())),
+		["secret", "set", key, value] => {
+			ServiceRequest::Secret(SecretOp::Set(key.to_owned(), value.to_owned()))
+		}
+		["secret", "remove", key] => ServiceRequest::Secret(SecretOp::Remove(key.to_owned())),
+		["biometrics", reason] => ServiceRequest::Authenticate(reason.to_owned()),
+		["share", title, text, url] => ServiceRequest::Share(ShareContent {
+			title: title.to_owned(),
+			text: text.to_owned(),
+			url: url.to_owned(),
+		}),
+		_ => return Err(DeviceError::Invalid),
+	};
+	request.validate()?;
+	Ok(request)
+}
+
+/// 応答を SDK が検査する一つの文字列にまとめる。
+fn response(response: HttpResponse) -> String {
+	let headers: Map<String, Value> = response
+		.headers
+		.into_iter()
+		.map(|(name, value)| (name, Value::String(value)))
+		.collect();
+	json!({"status": response.status, "headers": headers, "body": response.body}).to_string()
+}
+
+impl Services {
+	/// 一件を受理するか、すぐに理由を返す。中止はホストにも伝え、遅い結果を捨てる。
+	pub(super) fn request(
+		&mut self,
+		platform: &mut impl Platform,
+		js: &mut impl JsEngine,
+		gesture: &mut Gesture,
+		id: u64,
+		args: &[Value],
+	) -> Result<(), ScriptError> {
+		if id == 0 || id > (1 << 53) - 1 {
+			return Ok(());
+		}
+
+		let same = self
+			.pending
+			.iter()
+			.find_map(|(token, item)| (item.id == id).then_some(*token));
+		if matches!(args, [Value::String(method)] if method == "cancel") {
+			if let Some(token) = same {
+				self.pending.remove(&token);
+				platform.cancel_service(token);
+			}
+
+			return Ok(());
+		}
+
+		if same.is_none()
+			&& let Err(error) = self.start(platform, gesture, id, args)
+		{
+			reply(js, platform.now(), id, Err(error))?;
+		}
+
+		Ok(())
+	}
+
+	/// 画面を開く依頼は、押下一回につき一度だけ、同時に一件に限る。
+	fn start(
+		&mut self,
+		platform: &mut impl Platform,
+		gesture: &mut Gesture,
+		id: u64,
+		args: &[Value],
+	) -> Result<(), DeviceError> {
+		let request = parse(args)?;
+
+		if !platform.service_support().accepts(&request) {
+			return Err(DeviceError::Unavailable);
+		}
+
+		let prompt = request.is_prompt();
+
+		if prompt && !gesture.take_prompt() {
+			return Err(DeviceError::Denied);
+		}
+
+		if self.pending.len() >= SERVICE_IN_FLIGHT
+			|| self.last_token >= i64::MAX as u64
+			|| (prompt && self.pending.values().any(|item| item.prompt))
+		{
+			return Err(DeviceError::Busy);
+		}
+
+		self.last_token += 1;
+		let token = self.last_token;
+		platform.start_service(token, request)?;
+		self.pending.insert(token, Pending { id, prompt });
+		Ok(())
+	}
+
+	/// 番号の合う一件だけを完了する。中止後や重複した結果では JS を起こさない。
+	pub(super) fn complete(
+		&mut self,
+		js: &mut impl JsEngine,
+		now: Time,
+		token: u64,
+		result: Result<ServiceReply, DeviceError>,
+	) -> Result<bool, ScriptError> {
+		let Some(item) = self.pending.remove(&token) else {
+			return Ok(false);
+		};
+		let result = result.map(|answer| match answer {
+			ServiceReply::Http(value) => Some(response(value)),
+			ServiceReply::Secret(value) => value,
+			ServiceReply::Done => None,
+		});
+		reply(js, now, item.id, result)?;
+		Ok(true)
+	}
+}

@@ -7,15 +7,19 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSArray, NSString};
-use objc2_ui_kit::{
-	NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, UIAccessibilityElement,
-	UIAccessibilityLayoutChangedNotification, UIAccessibilityPostNotification,
-	UIAccessibilityTraitButton, UIAccessibilityTraitHeader, UIAccessibilityTraitImage,
-	UIAccessibilityTraitLink, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitStaticText,
-	UIView,
+use objc2_foundation::{
+	NSArray, NSAttributedString, NSAttributedStringKey, NSDictionary, NSNumber, NSString,
 };
-use velix_platform::{Lifecycle, NodeId, Role, SemanticsNode};
+use objc2_ui_kit::{
+	NSObjectUIAccessibility, NSObjectUIAccessibilityContainer,
+	UIAccessibilityAnnouncementNotification, UIAccessibilityElement,
+	UIAccessibilityLayoutChangedNotification, UIAccessibilityPostNotification,
+	UIAccessibilityTraitAdjustable, UIAccessibilityTraitButton, UIAccessibilityTraitHeader,
+	UIAccessibilityTraitImage, UIAccessibilityTraitLink, UIAccessibilityTraitNotEnabled,
+	UIAccessibilityTraitSelected, UIAccessibilityTraitStaticText, UIView,
+};
+use velix_platform::{Lifecycle, Live, NodeId, Role, SemanticsNode};
+use velix_shell_ios::speech;
 
 use super::host::IosEngine;
 use super::text_view::TextView;
@@ -36,12 +40,36 @@ impl Target {
 		else {
 			return false;
 		};
+
 		if controller.ivars().lifecycle.get() != Lifecycle::Active {
 			return false;
 		}
+
 		let mut handled = false;
+
 		controller.drive(|host| handled = action(&mut host.engine, self.id));
 		handled
+	}
+
+	/// 値を1段階動かす。VoiceOver はこの直後に値を読むので、次の描画を待たずに伝える。
+	fn adjust(&self, action: fn(&mut IosEngine, NodeId) -> bool) {
+		if !self.perform(action) {
+			return;
+		}
+
+		let Some(view) = self.view.load() else {
+			return;
+		};
+		let Some(controller) = view.ivars().controller.load() else {
+			return;
+		};
+		let mut nodes = None;
+
+		controller.drive(|host| nodes = Some(host.engine.semantics()));
+
+		if let Some(nodes) = nodes {
+			view.sync_accessibility(nodes);
+		}
 	}
 }
 
@@ -68,6 +96,20 @@ define_class!(
 		#[unsafe(method(accessibilityPerformEscape))]
 		fn escape(&self) -> bool {
 			self.ivars().perform(IosEngine::accessibility_escape)
+		}
+
+		/// スライダーの上へのスワイプ。値を1段階増やす。
+		// SAFETY: 引数も戻り値もない UIKit の操作。借用の条件は accessibilityActivate と同じ。
+		#[unsafe(method(accessibilityIncrement))]
+		fn increment(&self) {
+			self.ivars().adjust(|engine, id| engine.accessibility_adjust(id, true));
+		}
+
+		/// スライダーの下へのスワイプ。値を1段階減らす。
+		// SAFETY: accessibilityIncrement と同じ。
+		#[unsafe(method(accessibilityDecrement))]
+		fn decrement(&self) {
+			self.ivars().adjust(|engine, id| engine.accessibility_adjust(id, false));
 		}
 	}
 );
@@ -98,6 +140,7 @@ fn create(
 	// 生成した要素の所有権は Retained が受け取り、ビューが表示している間だけ保持する。
 	let item: Retained<ActionElement> =
 		unsafe { msg_send![super(this), initWithAccessibilityContainer: container] };
+
 	item.into_super()
 }
 
@@ -105,9 +148,14 @@ fn create(
 fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 	item.setIsAccessibilityElement(true);
 	item.setAccessibilityLabel(Some(&NSString::from_str(&node.label)));
-	let value = node.value.as_deref().map(NSString::from_str);
+	let value = speech::value(node).map(|value| NSString::from_str(&value));
+
 	item.setAccessibilityValue(value.as_deref());
+	let hint = speech::hint(node).map(|hint| NSString::from_str(&hint));
+
+	item.setAccessibilityHint(hint.as_deref());
 	let rect = node.bounds;
+
 	item.setAccessibilityFrameInContainerSpace(CGRect::new(
 		CGPoint::new(rect.x.into(), rect.y.into()),
 		CGSize::new(rect.width.into(), rect.height.into()),
@@ -123,19 +171,44 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 			| Role::Tab => UIAccessibilityTraitButton,
 			Role::Link => UIAccessibilityTraitLink,
 			Role::Heading => UIAccessibilityTraitHeader,
-			// 増減の操作を受け取るまでは、調整できる部品として公開しない。
-			Role::Text | Role::Slider | Role::ProgressBar => UIAccessibilityTraitStaticText,
+			Role::Slider => UIAccessibilityTraitAdjustable,
+			Role::Text | Role::ProgressBar => UIAccessibilityTraitStaticText,
 			Role::Image => UIAccessibilityTraitImage,
 		};
-		if node.disabled {
-			role | UIAccessibilityTraitNotEnabled
+		let disabled = if node.disabled {
+			UIAccessibilityTraitNotEnabled
 		} else {
-			role
-		}
+			0
+		};
+		let selected = if speech::is_selected(node) {
+			UIAccessibilityTraitSelected
+		} else {
+			0
+		};
+
+		role | disabled | selected
 	};
+
 	item.setAccessibilityTraits(traits);
-	if node.role == Role::TextInput {
-		item.setAccessibilityHint(Some(&NSString::from_str("ダブルタップで編集")));
+}
+
+/// フォーカスを動かさずに読み上げる。急ぎでなければ、いまの読み上げの後に続ける。
+///
+/// 新しい優先度の指定は iOS 17 以降にしかないため、iOS 15 から使える指定を選ぶ。
+#[allow(deprecated)]
+fn announce(text: &str, live: Live) {
+	// SAFETY: 定数の参照は UIKit が用意し、変更されない。
+	let key = unsafe { objc2_ui_kit::UIAccessibilitySpeechAttributeQueueAnnouncement };
+	let queue = NSNumber::new_bool(live == Live::Polite);
+	let attributes =
+		NSDictionary::<NSAttributedStringKey, AnyObject>::from_slices(&[key], &[queue.as_ref()]);
+	// SAFETY: このキーの値は真偽値の NSNumber と決められており、そのとおりに渡している。
+	let text =
+		unsafe { NSAttributedString::new_with_attributes(&NSString::from_str(text), &attributes) };
+
+	// SAFETY: この通知の引数は文字列か属性付き文字列で、メインスレッドから呼ぶ。
+	unsafe {
+		UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, Some(&text));
 	}
 }
 
@@ -145,11 +218,14 @@ impl TextView {
 		let Some(container) = self.superview() else {
 			return;
 		};
+
 		nodes.retain(|n| n.role != Role::Image || !n.label.is_empty());
 		let mut state = self.ivars().accessibility.borrow_mut();
+
 		if nodes == state.last {
 			return;
 		}
+
 		let last = std::mem::take(&mut state.last);
 		let mut items = std::mem::take(&mut state.items);
 		let changed = nodes
@@ -157,6 +233,8 @@ impl TextView {
 			.map(|n| (n.id, n.role, editing(n)))
 			.ne(last.iter().map(|n| (n.id, n.role, editing(n))));
 		let previous: HashMap<_, _> = last.iter().map(|n| (n.id, n)).collect();
+		let mut news = Vec::new();
+
 		for node in &nodes {
 			let before = previous
 				.get(&node.id)
@@ -165,28 +243,46 @@ impl TextView {
 			let item = before
 				.and_then(|_| items.remove(&node.id))
 				.unwrap_or_else(|| create(&container, self, node));
+
 			if before != Some(node) {
 				update(&item, node);
 			}
+
+			// 最初の画面は、変化ではないので知らせない。
+			if !last.is_empty()
+				&& let Some(text) = speech::announcement(before, node)
+			{
+				news.push((text, node.state.live));
+			}
+
 			state.items.insert(node.id, item);
 		}
+
 		let editor = nodes
 			.iter()
 			.find(|n| editing(n))
 			.map(|n| state.items[&n.id].clone());
+
 		state.last = nodes;
 		drop(state);
+
 		if editor.is_some() || last.iter().any(editing) {
 			self.expose_editor(editor.as_deref());
 		}
+
 		if changed {
 			self.refresh_accessibility();
+		}
+
+		for (text, live) in news {
+			announce(&text, live);
 		}
 	}
 
 	/// 編集中はキーボードの入力先と同じビューに、対象欄の範囲、名前、公開可能な値を与える。
 	fn expose_editor(&self, editor: Option<&UIAccessibilityElement>) {
 		let mtm = self.mtm();
+
 		self.setIsAccessibilityElement(editor.is_some(), mtm);
 		self.setAccessibilityLabel(
 			editor.and_then(|item| item.accessibilityLabel()).as_deref(),
@@ -196,6 +292,7 @@ impl TextView {
 			editor.and_then(|item| item.accessibilityValue()).as_deref(),
 			mtm,
 		);
+
 		if let Some(item) = editor {
 			self.setAccessibilityFrame(item.accessibilityFrame(), mtm);
 		}
@@ -210,9 +307,11 @@ impl TextView {
 			let state = self.ivars().accessibility.borrow();
 			let status = self.ivars().status.borrow();
 			let mut items: Vec<&AnyObject> = Vec::with_capacity(state.last.len() + 1);
+
 			if let Some(label) = status.as_ref() {
 				items.push(label);
 			}
+
 			for node in &state.last {
 				if editing(node) {
 					items.push(self);
@@ -220,8 +319,10 @@ impl TextView {
 					items.push(&state.items[&node.id]);
 				}
 			}
+
 			NSArray::from_slice(&items)
 		};
+
 		// SAFETY: メインスレッドで配列が保持する UIKit 要素だけを渡す。通知は引数なしでよい。
 		unsafe {
 			container.setAccessibilityElements(Some(&elements), self.mtm());

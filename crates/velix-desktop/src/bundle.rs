@@ -1,0 +1,43 @@
+//! 配布版に同梱したファイルを読む。
+//!
+//! 主な機能
+//! - アプリの名前、識別子、画面のコードと素材の読み込み
+//!
+//! 開発サーバーから届くコードは、ここでは扱わない。
+
+use std::fs;
+use std::io;
+use std::path::Path;
+
+use serde_json::Value;
+
+/// 同梱したアプリ。
+pub struct Bundle {
+	/// 利用者に見せる名前。
+	pub name: String,
+	/// 保存先を分ける識別子。
+	pub identifier: String,
+	pub script: String,
+	pub resources: Vec<u8>,
+}
+
+impl Bundle {
+	/// `root` のファイルだけを読む。作業ディレクトリや環境変数は参照しない。
+	pub fn read(root: &Path) -> io::Result<Self> {
+		let data: Value = serde_json::from_slice(&fs::read(root.join("application.json"))?)?;
+		let text = |name: &str| {
+			data[name]
+				.as_str()
+				.filter(|value| !value.is_empty())
+				.map(str::to_owned)
+				.ok_or_else(|| io::Error::other(format!("application.json に {name} がありません")))
+		};
+
+		Ok(Self {
+			name: text("name")?,
+			identifier: text("identifier")?,
+			script: fs::read_to_string(root.join("application.js"))?,
+			resources: fs::read(root.join("resources.json"))?,
+		})
+	}
+}

@@ -51,14 +51,17 @@ impl Test {
 	pub fn run(&self, host: &Path, files: UpdateSet) -> Result<()> {
 		let dir = tempfile::tempdir()?;
 		let data = dir.path().join("update.json");
+
 		fs::write(&data, ServerMessage::Update(files.into_update(1)).to_json())?;
 		let mut command = Command::new(host);
+
 		command
 			.arg(data)
 			.env("VELIX_HEADLESS_SIZE", &self.size)
 			.env("VELIX_HEADLESS_SCALE", "1")
 			.env_remove("VELIX_HEADLESS_OUT");
 		let image = dir.path().join("output.png");
+
 		if let Some(path) = &self.snapshot {
 			ensure!(
 				path.extension().is_some_and(|s| s == "png"),
@@ -67,16 +70,21 @@ impl Test {
 			ensure!(!path.try_exists()?, "{} は既に存在します", path.display());
 			command.env("VELIX_HEADLESS_OUT", &image);
 		}
+
 		for label in &self.press {
 			command.arg("--press").arg(label);
 		}
+
 		for label in &self.expect {
 			command.arg("--expect").arg(label);
 		}
+
 		let status = command
 			.status()
 			.context("headless ホストを実行できません")?;
+
 		ensure!(status.success(), "画面テストに失敗しました");
+
 		if let Some(path) = &self.snapshot {
 			let parent = path
 				.parent()
@@ -84,10 +92,12 @@ impl Test {
 				.unwrap_or(Path::new("."));
 			let mut file = tempfile::NamedTempFile::new_in(parent)?;
 			let mut frame = fs::File::open(image).context("画面が描画されませんでした")?;
+
 			ensure!(std::io::copy(&mut frame, &mut file)? > 0, "画面が空です");
 			file.persist_noclobber(path)?;
 			println!("画像を保存しました {}", path.display());
 		}
+
 		println!(
 			"テスト成功 • 操作 {} 件、表示確認 {} 件",
 			self.press.len(),
@@ -101,6 +111,7 @@ impl Project {
 	/// 通常のビルドと同じ手順で設定と依存関係を検査する。
 	pub fn checked(&self, source: &Path) -> Result<(Config, UpdateSet)> {
 		let config = Config::load(&self.root)?;
+
 		Ok((config, project::checked(&self.root, source, &self.entry)?))
 	}
 
@@ -110,6 +121,7 @@ impl Project {
 		let build = config.build;
 		let (files, ui) = project::inspected(&self.root, source, &self.entry)?;
 		let mut bundle = files.package(build.tree_shaking, build.minify)?;
+
 		bundle.features = config.features(bundle.features);
 		let bytes = bundle.code.len();
 		let report = |id: &str, size: usize| json!({ "id": id, "bytes": size });
@@ -128,6 +140,7 @@ impl Project {
 			.iter()
 			.map(|a| report(&a.id, a.data.len()))
 			.collect();
+
 		if json {
 			println!(
 				"{}",
@@ -140,15 +153,20 @@ impl Project {
 		} else {
 			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
 			println!(
-				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • ウィジェット {}",
+				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {}",
 				bundle.features.storage,
 				bundle.features.files,
 				bundle.features.haptics,
 				bundle.features.notifications,
 				bundle.features.camera,
 				bundle.features.location,
+				bundle.features.network,
+				bundle.features.secrets,
+				bundle.features.biometrics,
+				bundle.features.share,
 				bundle.features.widgets
 			);
+
 			match &bundle.lazy_modules {
 				Some(ids) if !ids.is_empty() => {
 					println!("遅延評価 {} 件 • {}", ids.len(), ids.join(", "))
@@ -156,13 +174,16 @@ impl Project {
 				None => println!("遅延評価の対象を判定できません"),
 				_ => {}
 			}
+
 			for (id, counts) in ui {
 				println!(
 					"JSX {id} • 固定 {}（末端 {}）• 動的 {}",
 					counts.static_elements, counts.static_leaves, counts.dynamic_elements
 				);
 			}
+
 			println!("変換後、圧縮前の各ファイル");
+
 			for item in modules.iter().chain(&styles).chain(&assets) {
 				println!(
 					"{:>10}  {}",
@@ -171,6 +192,7 @@ impl Project {
 				);
 			}
 		}
+
 		Ok(())
 	}
 
@@ -179,34 +201,44 @@ impl Project {
 		self.checked(source)?;
 		let root = self.root.canonicalize()?;
 		let mut compiler = Compiler::new(&root, &self.entry);
+
 		compiler.build_all()?;
 		let entry = [root.join(&self.entry)];
 		let mut reports = Vec::new();
+
 		for name in ["full", "entry-unchanged"] {
 			let mut samples = Vec::new();
+
 			for _ in 0..iterations + 5 {
 				let start = Instant::now();
+
 				if name == "full" {
 					compiler.build_all()?;
 				} else {
 					compiler.apply_changes(&entry)?;
 				}
+
 				samples.push(start.elapsed().as_secs_f64() * 1000.0);
 			}
+
 			let (mean, median, p95) = summarize(&mut samples[5..]);
+
 			reports.push(
 				json!({ "name": name, "iterations": iterations, "unit": "ms",
 				"mean": mean, "median": median, "p95": p95 }),
 			);
+
 			if !json {
 				println!(
 					"{name}  {iterations} 回  平均 {mean:.3} ms  中央値 {median:.3} ms  p95 {p95:.3} ms"
 				);
 			}
 		}
+
 		if json {
 			println!("{}", serde_json::to_string(&reports)?);
 		}
+
 		Ok(())
 	}
 }
@@ -216,6 +248,7 @@ fn summarize(samples: &mut [f64]) -> (f64, f64, f64) {
 	samples.sort_by(f64::total_cmp);
 	let n = samples.len();
 	let median = (samples[(n - 1) / 2] + samples[n / 2]) / 2.0;
+
 	(
 		samples.iter().sum::<f64>() / n as f64,
 		median,
@@ -233,6 +266,7 @@ mod tests {
 		assert_eq!(summarize(&mut [3.0]), (3.0, 3.0, 3.0));
 		assert_eq!(summarize(&mut [4.0, 1.0, 3.0, 2.0]), (2.5, 2.5, 4.0));
 		let mut times: Vec<_> = (1..=100).rev().map(f64::from).collect();
+
 		assert_eq!(summarize(&mut times), (50.5, 50.5, 95.0));
 	}
 }

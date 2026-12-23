@@ -35,10 +35,12 @@ impl JsEngine for BrowserJs {
 fn parse_error(text: &str) -> ScriptError {
 	let mut fields = text.split(SEPARATOR);
 	let mut next = || fields.next().filter(|field| !field.is_empty());
+
 	ScriptError {
 		message: next().unwrap_or("不明なエラー").to_owned(),
 		module: next().map(str::to_owned),
 		line: next().and_then(|line| line.parse().ok()),
 		column: next().and_then(|column| column.parse().ok()),
+		..ScriptError::default()
 	}
 }

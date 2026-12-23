@@ -2,8 +2,8 @@
 
 use oxc::allocator::{Allocator, TakeIn, Vec as ArenaVec};
 use oxc::ast::ast::{
-	Argument, ArrowFunctionExpression, AwaitExpression, BindingIdentifier, Expression, Function,
-	ImportMeta, Program, StringLiteral,
+	Argument, ArrowFunctionExpression, AwaitExpression, BindingIdentifier, Decorator, Expression,
+	ForOfStatement, Function, ImportMeta, Program, StringLiteral,
 };
 use oxc::ast::builder::AstBuilder;
 use oxc::ast_visit::{VisitMut, walk_mut};
@@ -28,7 +28,17 @@ pub(crate) fn rewrite<'a>(
 		lazy: false,
 		shadow: None,
 	};
+
+	// 先頭の `#!` は関数の本体に入れると構文エラーになる。
+	if let Some(hashbang) = &program.hashbang {
+		visitor.found.push((
+			hashbang.span.start as usize,
+			"先頭の #! の行には対応していません。削除してください",
+		));
+	}
+
 	visitor.visit_program(program);
+
 	if visitor.lazy
 		&& let Some(offset) = visitor.shadow
 	{
@@ -37,6 +47,7 @@ pub(crate) fn rewrite<'a>(
 			"rename __importAsync; it is reserved for dynamic import()",
 		));
 	}
+
 	visitor.found
 }
 
@@ -57,6 +68,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		};
 		let span = import.span;
 		let offset = span.start as usize;
+
 		if import.options.is_some() || import.phase.is_some() {
 			self.found.push((
 				offset,
@@ -64,6 +76,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 			));
 			return;
 		}
+
 		let Expression::StringLiteral(literal) = &mut import.source else {
 			self.found
 				.push((offset, "dynamic import() requires a string literal"));
@@ -72,17 +85,20 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		let Some(target) = (self.resolve)(literal) else {
 			return;
 		};
+
 		if is_css(&target) && !is_css_module(&target) {
 			self.found
 				.push((offset, "use a static import for global CSS"));
 			return;
 		}
+
 		self.lazy = true;
 		let builder = &self.builder;
 		let callee =
 			Expression::new_identifier(Span::new(span.start, span.start + 6), LOADER, builder);
 		let argument = Argument::from(import.source.take_in(builder));
 		let args = ArenaVec::from_array_in([argument], builder);
+
 		*expression = Expression::new_call_expression(span, callee, None, args, false, builder);
 	}
 
@@ -107,7 +123,29 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 				"top-level await is not supported",
 			));
 		}
+
 		walk_mut::walk_await_expression(self, expression);
+	}
+
+	/// モジュール直下の `for await` も、直下の `await` と同じく使えない。
+	fn visit_for_of_statement(&mut self, statement: &mut ForOfStatement<'a>) {
+		if statement.r#await && self.depth == 0 {
+			self.found.push((
+				statement.span.start as usize,
+				"モジュール直下の for await には対応していません。async 関数の中に書いてください",
+			));
+		}
+
+		walk_mut::walk_for_of_statement(self, statement);
+	}
+
+	/// デコレーターは変換せずに残り、実行時に構文エラーになるため、ここで知らせる。
+	fn visit_decorator(&mut self, decorator: &mut Decorator<'a>) {
+		self.found.push((
+			decorator.span.start as usize,
+			"デコレーターには対応していません",
+		));
+		walk_mut::walk_decorator(self, decorator);
 	}
 
 	/// 関数の中かどうかを数える。

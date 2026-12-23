@@ -29,6 +29,9 @@ pub struct Requests {
 	/// OS への依頼を Engine が返るまで保留する。
 	#[cfg(feature = "notifications")]
 	pub notification: Option<velix_platform::NotificationRequest>,
+	/// 位置を求める依頼。
+	#[cfg(feature = "location")]
+	pub location: Option<u64>,
 	/// 新しい撮影の依頼と、許可待ちの撮影の中止。
 	#[cfg(feature = "camera")]
 	pub capture: Option<u64>,
@@ -42,6 +45,8 @@ pub struct Requests {
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
+	/// これから展開する、同梱画像のファイルの中身。
+	pub encoded: Vec<(ImageId, Vec<u8>)>,
 	/// 展開した画像。
 	pub images: Vec<(ImageId, Result<Picture, String>)>,
 	pub released: Vec<ImageId>,
@@ -65,14 +70,17 @@ pub struct IosPlatform {
 fn storage() -> Option<velix_storage::FileStorage> {
 	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
 		.join("Library/Application Support");
+
 	#[cfg(feature = "development")]
 	{
 		let scope = std::env::var(velix_protocol::STORAGE_SCOPE_ENV).ok()?;
+
 		velix_storage::FileStorage::for_project(base, &scope)
 	}
 	#[cfg(not(feature = "development"))]
 	{
 		let id = objc2_foundation::NSBundle::mainBundle().bundleIdentifier()?;
+
 		velix_storage::FileStorage::new(base, &format!("app-{id}"))
 	}
 }
@@ -90,6 +98,7 @@ impl IosPlatform {
 			&& unsafe { CHHapticEngine::capabilitiesForHardware().supportsHaptics() };
 		#[cfg(not(feature = "haptics"))]
 		let haptics = false;
+
 		Self {
 			started: Instant::now(),
 			haptics,
@@ -129,26 +138,29 @@ impl Platform for IosPlatform {
 		self.requests.borrow_mut().wake = Some(time);
 	}
 
-	/// 開発サーバーへ送る。
+	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
+	#[cfg(feature = "development")]
 	fn send(&mut self, message: EngineMessage) {
-		if let Some(result) = message.update_result() {
-			self.requests.borrow_mut().update = Some(result);
-		}
-		#[cfg(feature = "development")]
+		message.update_diagnostic(&mut self.requests.borrow_mut().update);
+
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}
 	}
 
-	/// 標準エラー出力に書く。`simctl launch --console-pty` で開発者に届く。
+	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
+	#[cfg(not(feature = "development"))]
+	fn send(&mut self, _: EngineMessage) {}
+
+	/// 標準エラー出力に書く。`velix dev` につないでいる間は、同じ内容を CLI が端末の名前を
+	/// 付けて表示するので書かない。
 	fn log(&mut self, level: LogLevel, message: &str) {
-		let level = match level {
-			LogLevel::Debug => "debug",
-			LogLevel::Info => "info",
-			LogLevel::Warn => "warn",
-			LogLevel::Error => "error",
-		};
-		eprintln!("[{level}] {message}");
+		#[cfg(feature = "development")]
+		if self.link.as_ref().is_some_and(|link| link.is_connected()) {
+			return;
+		}
+
+		eprintln!("[{}] {message}", level.name());
 	}
 
 	/// 編集中の欄の変化を記録する。
@@ -165,6 +177,7 @@ impl Platform for IosPlatform {
 	fn read_clipboard(&mut self) -> Option<String> {
 		// SAFETY: 引数のないプロパティを、メインスレッドで読むだけである。
 		let text = unsafe { UIPasteboard::generalPasteboard().string() };
+
 		text.map(|text| text.to_string())
 	}
 
@@ -210,6 +223,7 @@ impl Platform for IosPlatform {
 	#[cfg(feature = "camera")]
 	fn cancel_capture(&mut self, token: u64) {
 		let mut requests = self.requests.borrow_mut();
+
 		if requests.capture.take_if(|item| *item == token).is_none() {
 			requests.capture_cancelled = Some(token);
 		}
@@ -223,7 +237,39 @@ impl Platform for IosPlatform {
 			height: frame.height(),
 			pixels: frame.pixels().to_vec(),
 		};
+
 		self.requests.borrow_mut().images.push((id, Ok(picture)));
+	}
+
+	/// 目的の説明を持つ同梱版だけが対応する。共用の開発ホストには説明を入れない。
+	#[cfg(feature = "location")]
+	fn supports_location(&self) -> bool {
+		velix_location_apple::available()
+	}
+
+	/// 許可画面も測位も始めずに、今の許可状態だけを返す。
+	#[cfg(feature = "location")]
+	fn location_permission(
+		&self,
+	) -> Result<velix_platform::LocationPermission, velix_platform::DeviceError> {
+		velix_location_apple::permission()
+	}
+
+	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
+	#[cfg(feature = "location")]
+	fn start_location(&mut self, token: u64) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().location = Some(token);
+		Ok(())
+	}
+
+	/// 預かったままの依頼も、許可待ちや測位中の依頼も取り消す。
+	#[cfg(feature = "location")]
+	fn cancel_location(&mut self, token: u64) {
+		self.requests
+			.borrow_mut()
+			.location
+			.take_if(|waiting| *waiting == token);
+		velix_location_apple::cancel(token);
 	}
 
 	/// 実機の機能を知らせる。シミュレーターでは触覚を提供しない。
@@ -240,6 +286,7 @@ impl Platform for IosPlatform {
 		if !self.haptics {
 			return Err(velix_platform::DeviceError::Unavailable);
 		}
+
 		self.requests.borrow_mut().impact = Some(style);
 		Ok(())
 	}
@@ -247,6 +294,7 @@ impl Platform for IosPlatform {
 	/// クリップボードに書く。UIKit は書き込みの成否を返さない。
 	fn copy_text(&mut self, text: &str) -> Result<(), velix_platform::DeviceError> {
 		let text = NSString::from_str(text);
+
 		// SAFETY: メインスレッドで呼び、所有する文字列を呼び出し終了まで保持する。
 		// クリップボードは文字列を複製する。
 		unsafe { UIPasteboard::generalPasteboard().setString(Some(&text)) };
@@ -256,13 +304,13 @@ impl Platform for IosPlatform {
 	/// アプリに含まれない画像を断る。
 	fn load_image(&mut self, id: ImageId, source: &str) {
 		let result = Err(format!("{source}: 画像は import して使ってください"));
+
 		self.requests.borrow_mut().images.push((id, result));
 	}
 
-	/// アプリに含まれる画像を展開する。
+	/// アプリに含まれる画像の展開を頼む。結果は後で Engine に届く。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		let result = Picture::decode(data);
-		self.requests.borrow_mut().images.push((id, result));
+		self.requests.borrow_mut().encoded.push((id, data.to_vec()));
 		true
 	}
 

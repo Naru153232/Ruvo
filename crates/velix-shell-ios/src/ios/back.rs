@@ -27,6 +27,7 @@ impl RootController {
 		let pan = unsafe {
 			Pan::initWithTarget_action(Pan::alloc(self.mtm()), Some(self), Some(sel!(velixBack:)))
 		};
+
 		pan.setEdges(edge);
 		pan.setMaximumNumberOfTouches(1);
 		pan.setCancelsTouchesInView(true);
@@ -41,9 +42,11 @@ impl RootController {
 	/// 一覧の先頭やルーターを使わないアプリでは、端で始まる通常の操作を妨げない。
 	pub(super) fn sync_back(&self, target: Option<NodeId>) {
 		let back = &self.ivars().back;
+
 		if target.is_none() && back.get().is_none() {
 			return;
 		}
+
 		let rtl = self.text_view().effectiveUserInterfaceLayoutDirection()
 			== UIUserInterfaceLayoutDirection::RightToLeft;
 		let edge = if rtl {
@@ -52,15 +55,19 @@ impl RootController {
 			UIRectEdge::Left
 		};
 		let back = back.get_or_init(|| self.create_back(edge));
+
 		if back.target.get() != target || back.pan.edges() != edge {
 			back.target.set(None);
 			back.pan.setEnabled(false);
+
 			if back.pan.edges() != edge {
 				let view = self.text_view();
+
 				view.removeGestureRecognizer(&back.pan);
 				back.pan.setEdges(edge);
 				view.addGestureRecognizer(&back.pan);
 			}
+
 			back.target.set(target);
 			back.pan.setEnabled(target.is_some());
 		}
@@ -73,6 +80,7 @@ impl RootController {
 		{
 			return;
 		}
+
 		let Some(target) = self.ivars().back.get().and_then(|back| back.target.get()) else {
 			return;
 		};
@@ -80,6 +88,7 @@ impl RootController {
 		let delta = pan.translationInView(Some(view));
 		let velocity = pan.velocityInView(Some(view));
 		let width = view.bounds().size.width;
+
 		if !completed(
 			width,
 			pan.edges() == UIRectEdge::Right,
@@ -89,6 +98,7 @@ impl RootController {
 		) {
 			return;
 		}
+
 		self.drive(|host| {
 			if host.engine.back_target() == Some(target) {
 				host.engine.go_back();

@@ -14,6 +14,7 @@ use crate::css::style::Style;
 use crate::edit::Editor;
 use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
+use crate::selection::Selection;
 use crate::text::Run;
 
 /// 1つの要素、または文字列。
@@ -80,6 +81,8 @@ pub struct Interaction {
 	pub focus: Option<NodeId>,
 	/// キーボードで移したフォーカスか。
 	pub focus_visible: bool,
+	/// 入力欄の外で選んだ文字。
+	pub selection: Option<Selection>,
 }
 
 #[derive(Default)]
@@ -87,8 +90,8 @@ pub struct Tree {
 	pub nodes: HashMap<NodeId, Node>,
 	pub root: Option<NodeId>,
 	pub interaction: Interaction,
-	/// ルーターが履歴を持つ間だけ、表示中の画面のノードを覚える。
-	pub back_target: Option<NodeId>,
+	/// 戻る操作を受ける画面や重ねた部品。後に指定したものほど手前とみなす。
+	pub back_targets: Vec<NodeId>,
 	/// 子孫も含めてスタイルを計算し直す要素。
 	pub restyle: Vec<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
@@ -190,7 +193,14 @@ impl Tree {
 	/// 自分から根までの番号を順に返す。
 	pub fn path(&self, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 		let start = self.get(id).map(|_| id);
+
 		std::iter::successors(start, |id| self.get(*id)?.parent)
+	}
+
+	/// 画面の根か、その子孫かを返す。根がほかの要素の中へ移されていても、根から内側だけを見せる。
+	pub fn is_shown(&self, id: NodeId) -> bool {
+		self.root
+			.is_some_and(|root| self.path(id).any(|node| node == root))
 	}
 
 	/// 要素を作る。
@@ -246,14 +256,15 @@ impl Tree {
 		match name {
 			"class" => element.classes = text.split_whitespace().map(Rc::from).collect(),
 			"velixBack" => {
+				self.back_targets.retain(|target| *target != id);
+
 				if value.as_bool() == Some(true) {
-					self.back_target = Some(id);
-				} else if self.back_target == Some(id) {
-					self.back_target = None;
+					self.back_targets.push(id);
 				}
 			}
 			"style" => {
 				let (declarations, warnings) = parse_inline(text);
+
 				element.inline = declarations;
 				self.warnings.extend(
 					warnings
@@ -274,6 +285,7 @@ impl Tree {
 			}
 			_ => {}
 		}
+
 		match value.is_null() {
 			true => element.props.remove(name),
 			false => element.props.insert(name.to_owned(), value.clone()),
@@ -289,6 +301,7 @@ impl Tree {
 	/// `child` を `parent` の中の `before` の前へ入れる。すでにどこかにあれば動かす。
 	pub fn insert(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
 		let is_element = |node: &Node| node.element().is_some();
+
 		// 自分の子孫の中へは入れられない。
 		if !self.nodes.contains_key(&child)
 			|| !self.get(parent).is_some_and(is_element)
@@ -296,9 +309,11 @@ impl Tree {
 		{
 			return;
 		}
+
 		self.detach(child);
 		let siblings = &mut self.nodes.get_mut(&parent).expect("確認済み").children;
 		let at = before.and_then(|before| siblings.iter().position(|id| *id == before));
+
 		siblings.insert(at.unwrap_or(siblings.len()), child);
 		self.nodes.get_mut(&child).expect("確認済み").parent = Some(parent);
 		self.mark_restyle(child);
@@ -309,10 +324,12 @@ impl Tree {
 	pub fn remove(&mut self, id: NodeId) {
 		self.detach(id);
 		let mut stack = vec![id];
+
 		while let Some(id) = stack.pop() {
 			let Some(node) = self.nodes.remove(&id) else {
 				continue;
 			};
+
 			stack.extend(node.children);
 
 			// 根が別の要素の中へ移された後に、その要素ごと消えることもある。
@@ -321,24 +338,27 @@ impl Tree {
 				self.needs_layout = true;
 			}
 
-			if self.back_target == Some(id) {
-				self.back_target = None;
-			}
+			self.back_targets.retain(|target| *target != id);
+
 			self.out_of_flow.remove(&id);
 			self.moving.remove(&id);
+
 			if let Content::Element(ElementData {
 				image: Some(image), ..
 			}) = node.content
 			{
 				self.released_images.push(image.id);
 			}
+
 			let Interaction {
 				hover,
 				active,
 				focus,
 				..
 			} = &mut self.interaction;
+
 			active.retain(|_, target| *target != id);
+
 			for slot in [hover, focus] {
 				if *slot == Some(id) {
 					*slot = None;
@@ -362,10 +382,13 @@ impl Tree {
 		let Some(parent) = self.nodes.get(&id).and_then(|node| node.parent) else {
 			return;
 		};
+
 		self.invalidate_runs(id);
 		self.nodes.get_mut(&id).expect("確認済み").parent = None;
+
 		if let Some(node) = self.nodes.get_mut(&parent) {
 			node.children.retain(|child| *child != id);
+
 			if self.depends_on_siblings {
 				self.restyle.push(parent);
 			}
@@ -375,8 +398,10 @@ impl Tree {
 	/// 子孫も含めて、スタイルを計算し直す印を付ける。
 	pub fn mark_restyle(&mut self, id: NodeId) {
 		let parent = self.get(id).and_then(|node| node.parent);
+
 		self.restyle.push(match parent {
-			Some(parent) if self.depends_on_siblings => parent,
+			// 根の外側は見せないので、計算し直さない。
+			Some(parent) if self.depends_on_siblings && self.root != Some(id) => parent,
 			_ => id,
 		});
 	}
@@ -385,6 +410,7 @@ impl Tree {
 	pub fn mark_layout(&mut self, id: NodeId) {
 		self.needs_layout = true;
 		let mut next = Some(id);
+
 		while let Some(node) = next.and_then(|id| self.nodes.get_mut(&id)) {
 			node.layout.cache.clear();
 			next = node.parent;
@@ -394,13 +420,17 @@ impl Tree {
 	/// 文字列の並びを作り直す印を付ける。並びは、`text` でない祖先か一番外側の `text` が持つ。
 	pub fn invalidate_runs(&mut self, id: NodeId) {
 		let mut next = self.get(id).and_then(|node| node.parent);
+
 		while let Some(node) = next.and_then(|id| self.nodes.get_mut(&id)) {
 			node.layout.cache.items = None;
+
 			if node.tag() != "text" {
 				break;
 			}
+
 			next = node.parent;
 		}
+
 		self.mark_layout(id);
 	}
 }
@@ -416,6 +446,7 @@ impl<'a> ElementRef<'a> {
 		let parent = self.node().parent.and_then(|id| self.tree.get(id));
 		let children: &[NodeId] = parent.map_or(&[], |parent| &parent.children);
 		let is_element = move |id: &NodeId| self.tree.nodes[id].element().is_some();
+
 		children.iter().copied().filter(is_element)
 	}
 
@@ -446,6 +477,7 @@ impl Element for ElementRef<'_> {
 	/// 属性の有無と値を調べる。
 	fn has_attribute(self, name: &str, value: Option<&str>) -> bool {
 		let own = self.node().element().and_then(|e| e.props.get(name));
+
 		match (own, value) {
 			(Some(Value::String(own)), Some(value)) => own == value,
 			(Some(own), Some(value)) => *own.to_string() == *value,
@@ -458,6 +490,7 @@ impl Element for ElementRef<'_> {
 	fn is_state(self, state: State) -> bool {
 		let interaction = &self.tree.interaction;
 		let focused = interaction.focus == Some(self.id);
+
 		match state {
 			State::Hover => self.contains(interaction.hover),
 			State::Active => interaction
@@ -475,18 +508,21 @@ impl Element for ElementRef<'_> {
 	/// 親を返す。
 	fn parent(self) -> Option<Self> {
 		let id = self.node().parent?;
+
 		Some(Self { id, ..self })
 	}
 
 	/// 1つ前の要素を返す。
 	fn previous(self) -> Option<Self> {
 		let id = self.family().take_while(|id| *id != self.id).last()?;
+
 		Some(Self { id, ..self })
 	}
 
 	/// 前後の要素の数を返す。
 	fn siblings(self) -> (usize, usize) {
 		let before = self.family().take_while(|id| *id != self.id).count();
+
 		(before, self.family().count().saturating_sub(before + 1))
 	}
 }

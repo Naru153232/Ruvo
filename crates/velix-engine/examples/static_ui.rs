@@ -84,6 +84,7 @@ fn bundle(count: usize, screen: Screen) -> String {
 	let source = app
 		.replace("COUNT", &count.to_string())
 		.replace("OFFSET", offset);
+
 	fs::write(tmp.path().join("App.tsx"), source).unwrap();
 	Compiler::new(tmp.path(), "App.tsx")
 		.build_all()
@@ -95,6 +96,7 @@ fn bundle(count: usize, screen: Screen) -> String {
 /// JS の結果を回収する。エラーが一件でもあれば記録しない。
 fn output(js: &mut impl JsEngine) -> Value {
 	let result: Value = serde_json::from_str(&js.call("drain", "").unwrap()).unwrap();
+
 	assert_eq!(result["errors"], json!([]));
 	result
 }
@@ -109,23 +111,29 @@ fn measure(name: &str, mut js: impl JsEngine, source: &str, count: usize, screen
 		Screen::Last | Screen::Parts => 1,
 	};
 	let mut samples = Vec::new();
+
 	for index in 0..WARMUP + SAMPLES {
 		let event = r#"{"now":0,"id":0,"type":"keydown","payload":{}}"#;
 		let start = Instant::now();
+
 		js.call("event", event).unwrap();
 		let elapsed = start.elapsed().as_secs_f64() * 1000.0;
 		let result = output(&mut js);
 		let ops = result["ops"].as_array().unwrap();
+
 		assert_eq!(ops.len(), expected);
 		assert!(ops.iter().all(|op| op[0] == "setText"));
 		assert_eq!(ops.last().unwrap()[2], (index + 1).to_string());
+
 		if index >= WARMUP {
 			samples.push(elapsed);
 		}
 	}
+
 	samples.sort_by(f64::total_cmp);
 	let median = (samples[SAMPLES / 2 - 1] + samples[SAMPLES / 2]) / 2.0;
 	let p95 = samples[(SAMPLES * 95).div_ceil(100) - 1];
+
 	println!(
 		"{}",
 		json!({
@@ -145,6 +153,7 @@ fn main() {
 		(10000, Screen::Parts),
 	] {
 		let source = bundle(count, screen);
+
 		measure(
 			"QuickJS",
 			QuickJsEngine::new().unwrap(),

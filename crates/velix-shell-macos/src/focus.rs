@@ -13,5 +13,6 @@ pub fn focused(nodes: &[SemanticsNode]) -> Option<NodeId> {
 /// フォーカスが移っていれば、移った先を返す。`Some(None)` は、どの要素にもなくなったことを表す。
 pub fn moved(before: &[SemanticsNode], after: &[SemanticsNode]) -> Option<Option<NodeId>> {
 	let now = focused(after);
+
 	(focused(before) != now).then_some(now)
 }

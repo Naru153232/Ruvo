@@ -17,6 +17,8 @@ pub struct Requests {
 	pub frame: bool,
 	pub wake: Option<Time>,
 	pub messages: Vec<EngineMessage>,
+	/// 開発サーバーにつながっていて、記録をCLIが表示するか。
+	pub is_connected: bool,
 	/// 読み込みが済んだ画像と、解放してよい画像。
 	pub images: Vec<(ImageId, Result<Pixels, String>)>,
 	pub released: Vec<ImageId>,
@@ -49,6 +51,7 @@ impl Platform for HeadlessPlatform {
 	/// 決められた時刻か、起動からの時間を返す。
 	fn now(&self) -> Time {
 		let fixed = self.requests.borrow().fixed_time;
+
 		fixed.unwrap_or_else(|| self.start.elapsed().as_secs_f64() * 1000.0)
 	}
 
@@ -67,21 +70,18 @@ impl Platform for HeadlessPlatform {
 		self.requests.borrow_mut().messages.push(message);
 	}
 
-	/// 記録を標準エラー出力に出す。
+	/// 記録を標準エラー出力に出す。CLIが同じ内容を表示する間は出さない。
 	fn log(&mut self, level: LogLevel, message: &str) {
-		let level = match level {
-			LogLevel::Debug => "debug",
-			LogLevel::Info => "info",
-			LogLevel::Warn => "warn",
-			LogLevel::Error => "error",
-		};
-		eprintln!("[{level}] {message}");
+		if !self.requests.borrow().is_connected {
+			eprintln!("[{}] {message}", level.name());
+		}
 	}
 
 	/// PNGのファイルを読む。結果は次に処理が回ったときに渡す。
 	fn load_image(&mut self, id: ImageId, source: &str) {
 		let file = File::open(source).map_err(|error| error.to_string());
 		let result = file.and_then(|file| read_png(BufReader::new(file)));
+
 		self.requests.borrow_mut().images.push((id, result));
 	}
 
@@ -90,7 +90,9 @@ impl Platform for HeadlessPlatform {
 		if !data.starts_with(b"\x89PNG") {
 			return false;
 		}
+
 		let result = read_png(Cursor::new(data));
+
 		self.requests.borrow_mut().images.push((id, result));
 		true
 	}

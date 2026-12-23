@@ -18,7 +18,7 @@ use objc2_ui_kit::{
 	UITextSelectionRect, UIViewAutoresizing,
 };
 use velix_engine::{EditCommand, TextInputState};
-use velix_platform::{Event, KeyEvent, Modifiers, Point, Rect, TextInput};
+use velix_platform::{Event, KeyEvent, Modifiers, Point, Rect, TextInput, TextInputKind};
 
 use super::host::{Host, IosEngine};
 use super::text_types::SelectionRect;
@@ -36,6 +36,7 @@ impl TextView {
 	fn read<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
 		let controller = self.ivars().controller.load()?;
 		let mut host = controller.ivars().host.borrow_mut();
+
 		host.as_mut().map(action)
 	}
 
@@ -60,26 +61,56 @@ impl TextView {
 		let text = self.document();
 		let end = range.end.min(text.length());
 		let start = range.start.min(end);
+
 		text.substringWithRange(NSRange::new(start, end - start))
 	}
 
 	/// 確定した文字を入れる。
 	pub fn insert(&self, text: &str) {
-		// 画面のキーボードの改行キーは文字としてしか届かない。Engine が欄の種類に応じて
-		// 送信か改行かを選べるよう、キーとして渡す。物理キーなら既に渡してある。
 		if text == "\n" {
-			if !self.ivars().enter_down.get() {
-				self.edit(|engine| {
-					engine.handle(Event::Key(enter(true)));
-					engine.handle(Event::Key(enter(false)));
-				});
-			}
+			self.insert_newline();
 			return;
 		}
+
 		// 物理キーの Tab は、Engine が欄の移動に使う。
 		if text != "\t" {
 			self.edit(|engine| engine.replace_text(None, text));
 		}
+	}
+
+	/// 改行キーを処理する。複数行の欄では改行を入れ、1行の欄ではキーだけを伝える。
+	///
+	/// 画面のキーボードの改行キーは文字としてしか届かないので、アプリが送信などに使えるよう、
+	/// 先にキーとして渡す。物理キーなら既に渡してある。どちらも、アプリが使えば改行しない。
+	fn insert_newline(&self) {
+		let is_physical = self.ivars().enter_down.get();
+		let used = self.ivars().enter_used.get();
+
+		self.edit(|engine| {
+			if is_physical {
+				if !used {
+					engine.edit(EditCommand::InsertNewline);
+				}
+
+				return;
+			}
+
+			if !engine.handle(Event::Key(enter(true))) {
+				engine.edit(EditCommand::InsertNewline);
+			}
+
+			engine.handle(Event::Key(enter(false)));
+		});
+	}
+
+	/// 編集中の欄で、1段取り消せるかを返す。
+	pub fn can_undo(&self) -> bool {
+		self.read(|host| host.engine.can_undo()).unwrap_or(false)
+	}
+
+	/// 編集中の欄で、1段やり直せるかを返す。
+	pub fn can_redo(&self) -> bool {
+		self.read(|host| host.engine.can_redo()).unwrap_or(false)
 	}
 
 	/// 編集の命令を行い、IME にも変更を伝える。
@@ -103,12 +134,15 @@ impl TextView {
 			return;
 		};
 		let mut range = state.selection;
+
 		if range.is_empty() {
 			let Some(start) = self.step(range.start, true) else {
 				return;
 			};
+
 			range.start = start;
 		}
+
 		self.edit(|engine| engine.replace_text(Some(range), ""));
 	}
 
@@ -117,10 +151,13 @@ impl TextView {
 	/// 絵文字や結合文字は、複数の UTF-16 で1文字になる。
 	pub fn character_range(&self, index: usize) -> Option<Range<usize>> {
 		let text = self.document();
+
 		if index >= text.length() {
 			return None;
 		}
+
 		let range = text.rangeOfComposedCharacterSequenceAtIndex(index);
+
 		Some(range.location..range.location + range.length)
 	}
 
@@ -147,6 +184,7 @@ impl TextView {
 			UITextLayoutDirection::Up | UITextLayoutDirection::Down
 		);
 		let mut index = index;
+
 		for _ in 0..count.unsigned_abs() {
 			index = if vertical {
 				self.line_step(index, backward)?
@@ -154,10 +192,13 @@ impl TextView {
 				self.step(index, backward)?
 			};
 		}
+
 		Some(index)
 	}
 
-	/// 上か下の行の、同じ横位置に最も近い位置を返す。行がなければ `None`。
+	/// 上か下の行の、同じ横位置に最も近い位置を返す。
+	///
+	/// 上に行がなければ文字の先頭、下になければ末尾へ移る。既に端にいれば `None`。
 	fn line_step(&self, index: usize, up: bool) -> Option<usize> {
 		let caret = self.first_rect_of(index..index);
 		let height = caret.size.height;
@@ -165,7 +206,14 @@ impl TextView {
 		let next = self.index_at(CGPoint::new(caret.origin.x, y));
 		let moved = self.first_rect_of(next..next).origin.y - caret.origin.y;
 		let expected = if up { moved < -0.5 } else { moved > 0.5 };
-		expected.then_some(next)
+
+		if expected {
+			return Some(next);
+		}
+
+		let end = if up { 0 } else { self.length() };
+
+		(index != end).then_some(end)
 	}
 
 	/// 点に最も近い位置を返す。ビューとウィンドウの左上は一致している。
@@ -174,6 +222,7 @@ impl TextView {
 			x: point.x as f32,
 			y: point.y as f32,
 		};
+
 		self.read(|host| host.engine.text_position_at(point))
 			.unwrap_or(0)
 	}
@@ -200,6 +249,7 @@ impl TextView {
 			.enumerate()
 			.map(|(i, rect)| SelectionRect::create(to_cg(rect), i == 0, i == last, self.mtm()))
 			.collect();
+
 		NSArray::from_retained_slice(&rects)
 	}
 
@@ -210,11 +260,10 @@ impl TextView {
 			self.resignFirstResponder();
 			return;
 		};
+
 		if !self.isFirstResponder() {
 			self.becomeFirstResponder();
-		} else if previous
-			.is_none_or(|previous| (previous.kind, previous.secure) != (input.kind, input.secure))
-		{
+		} else if previous.is_none_or(|previous| traits(previous) != traits(input)) {
 			self.reloadInputViews();
 		}
 	}
@@ -234,6 +283,7 @@ impl TextView {
 			return;
 		};
 		let this = ProtocolObject::from_ref(self);
+
 		delegate.textWillChange(Some(this));
 		delegate.textDidChange(Some(this));
 		delegate.selectionWillChange(Some(this));
@@ -255,10 +305,12 @@ impl TextView {
 				drop(status);
 				self.refresh_accessibility();
 			}
+
 			return;
 		};
 		let label = status.get_or_insert_with(|| {
 			let label = UILabel::new(self.mtm());
+
 			label.setFrame(self.status_frame());
 			label.setAutoresizingMask(
 				UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleBottomMargin,
@@ -271,6 +323,7 @@ impl TextView {
 			self.addSubview(&label);
 			label
 		});
+
 		label.setText(Some(&NSString::from_str(message)));
 		drop(status);
 		self.refresh_accessibility();
@@ -289,11 +342,17 @@ impl TextView {
 		let insets = self.safeAreaInsets();
 		let width = (size.width - insets.left - insets.right - 16.0).max(0.0);
 		let height = (size.height * 0.28).min(116.0);
+
 		CGRect::new(
 			CGPoint::new(insets.left + 8.0, insets.top + 4.0),
 			CGSize::new(width, height),
 		)
 	}
+}
+
+/// キーボードの形を決める項目。これが変わったときだけ、キーボードを作り直す。
+fn traits(input: TextInput) -> (TextInputKind, bool, bool) {
+	(input.kind, input.secure, input.multiline)
 }
 
 /// 改行キーのイベントを作る。

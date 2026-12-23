@@ -1,0 +1,302 @@
+//! OS のサービスに渡し、後から結果を受け取る依頼。通信、機密情報、本人確認と共有に使う。
+//!
+//! 送信する内容や秘密の値を含むため、どの型にも Debug を実装しない。
+
+use crate::DeviceError;
+
+/// 同時に待てる依頼の数。
+pub const SERVICE_IN_FLIGHT: usize = 16;
+/// 通信の大きさの上限。本文は UTF-8 のバイト数で数える。
+pub const HTTP_URL_BYTES: usize = 8 * 1024;
+pub const HTTP_HEADER_BYTES: usize = 16 * 1024;
+pub const HTTP_HEADERS: usize = 64;
+pub const HTTP_REQUEST_BYTES: usize = 1024 * 1024;
+pub const HTTP_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+/// 機密情報一件の上限。鍵やトークンを想定し、大きなデータの保存には使わない。
+pub const SECRET_VALUE_BYTES: usize = 8 * 1024;
+/// 本人確認の理由と、共有する題名、文字列、リンクの上限。
+pub const REASON_BYTES: usize = 256;
+pub const SHARE_TITLE_BYTES: usize = 256;
+pub const SHARE_TEXT_BYTES: usize = 64 * 1024;
+
+/// ホストが結果を返せる種類。許可や端末の設定は操作時にも確かめる。
+#[derive(Clone, Copy, Default)]
+pub struct ServiceSupport {
+	pub network: bool,
+	pub secrets: bool,
+	pub biometrics: bool,
+	pub share: bool,
+}
+
+/// 認証情報を暗黙に付けず、転送もたどらない一回の通信。
+pub struct HttpRequest {
+	pub method: String,
+	pub url: String,
+	pub headers: Vec<(String, String)>,
+	pub body: Option<String>,
+}
+
+/// 上限まで読み終えた応答。ヘッダー名は小文字にする。
+pub struct HttpResponse {
+	pub status: u16,
+	pub headers: Vec<(String, String)>,
+	pub body: String,
+}
+
+/// OS の鍵の保管場所に対する操作。
+pub enum SecretOp {
+	Get(String),
+	Set(String, String),
+	Remove(String),
+}
+
+/// OS の共有画面に渡す内容。空の項目は使わない。
+pub struct ShareContent {
+	pub title: String,
+	pub text: String,
+	pub url: String,
+}
+
+/// ホストが受け付ける依頼。渡す前に Engine が [`Self::validate`] で検査する。
+pub enum ServiceRequest {
+	Http(HttpRequest),
+	Secret(SecretOp),
+	/// 理由を表示して、生体認証で本人かを確かめる。
+	Authenticate(String),
+	Share(ShareContent),
+}
+
+/// 依頼に対応する結果。値のない成功は Done。
+pub enum ServiceReply {
+	Http(HttpResponse),
+	/// 読み取った値。未登録のキーは None。
+	Secret(Option<String>),
+	Done,
+}
+
+impl HttpRequest {
+	/// https の宛先だけを許す。利用者情報、断片、エスケープしていない文字は受け付けない。
+	fn valid_url(url: &str) -> bool {
+		let Some(rest) = url.strip_prefix("https://") else {
+			return false;
+		};
+		let end = rest.find(['/', '?']).unwrap_or(rest.len());
+		let (authority, path) = rest.split_at(end);
+		!authority.is_empty()
+			&& authority
+				.bytes()
+				.all(|b| b.is_ascii_alphanumeric() || b"-.:[]".contains(&b))
+			&& path
+				.bytes()
+				.all(|b| b.is_ascii_graphic() && !b"#\\".contains(&b))
+	}
+
+	/// 接続の管理に使う名前と、ブラウザが設定を認めない名前を除く。
+	fn valid_header(name: &str, value: &str) -> bool {
+		const RESERVED: [&str; 20] = [
+			"accept-charset",
+			"accept-encoding",
+			"connection",
+			"content-length",
+			"cookie",
+			"cookie2",
+			"date",
+			"dnt",
+			"expect",
+			"host",
+			"keep-alive",
+			"origin",
+			"permissions-policy",
+			"referer",
+			"set-cookie",
+			"te",
+			"trailer",
+			"transfer-encoding",
+			"upgrade",
+			"via",
+		];
+		!name.is_empty()
+			&& name.bytes().all(|b| {
+				b.is_ascii_lowercase() || b.is_ascii_digit() || b"!#$%&'*+-.^_`|~".contains(&b)
+			})
+			&& !RESERVED.contains(&name)
+			&& !["access-control-", "proxy-", "sec-"]
+				.iter()
+				.any(|prefix| name.starts_with(prefix))
+			&& value.trim() == value
+			&& value
+				.bytes()
+				.all(|b| b == b'\t' || (b' '..=b'~').contains(&b))
+	}
+
+	/// 行の区切りの混入や、同じヘッダーの重複を OS に渡す前に拒否する。
+	fn validate(&self) -> Result<(), DeviceError> {
+		let size: usize = self.headers.iter().map(|(k, v)| k.len() + v.len()).sum();
+
+		if self.url.len() > HTTP_URL_BYTES
+			|| self.headers.len() > HTTP_HEADERS
+			|| size > HTTP_HEADER_BYTES
+			|| self
+				.body
+				.as_ref()
+				.is_some_and(|b| b.len() > HTTP_REQUEST_BYTES)
+		{
+			return Err(DeviceError::TooLarge);
+		}
+
+		let bodiless = matches!(self.method.as_str(), "GET" | "HEAD");
+
+		if !matches!(
+			self.method.as_str(),
+			"GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"
+		) || (bodiless && self.body.is_some())
+			|| !Self::valid_url(&self.url)
+		{
+			return Err(DeviceError::Invalid);
+		}
+
+		for (index, (name, value)) in self.headers.iter().enumerate() {
+			let repeated = self.headers[..index].iter().any(|(other, _)| other == name);
+
+			if repeated || !Self::valid_header(name, value) {
+				return Err(DeviceError::Invalid);
+			}
+		}
+
+		Ok(())
+	}
+}
+
+impl HttpResponse {
+	/// ホストの値を検査し、画面側で使わない cookie を取り除く。
+	pub fn new(
+		status: u16,
+		headers: impl IntoIterator<Item = (String, String)>,
+		body: Vec<u8>,
+	) -> Result<Self, DeviceError> {
+		// 転送は認証用のヘッダーを別の宛先に渡しうるため、たどらずに失敗とする。
+		if !(200..=599).contains(&status) || matches!(status, 301 | 302 | 303 | 307 | 308) {
+			return Err(DeviceError::Io);
+		}
+
+		if body.len() > HTTP_RESPONSE_BYTES {
+			return Err(DeviceError::TooLarge);
+		}
+
+		let mut kept: Vec<(String, String)> = Vec::new();
+		let mut size = 0;
+
+		for (name, value) in headers {
+			let name = name.to_ascii_lowercase();
+
+			if matches!(name.as_str(), "set-cookie" | "set-cookie2") {
+				continue;
+			}
+
+			size += name.len() + value.len();
+
+			if size > HTTP_HEADER_BYTES * 4 {
+				return Err(DeviceError::TooLarge);
+			}
+
+			match kept.iter_mut().find(|(other, _)| *other == name) {
+				Some((_, current)) => {
+					current.push_str(", ");
+					current.push_str(&value);
+				}
+				None => kept.push((name, value)),
+			}
+		}
+
+		let mut body = String::from_utf8(body).map_err(|_| DeviceError::Corrupt)?;
+
+		if body.starts_with('\u{feff}') {
+			body.replace_range(..'\u{feff}'.len_utf8(), "");
+		}
+
+		Ok(Self {
+			status,
+			headers: kept,
+			body,
+		})
+	}
+}
+
+impl SecretOp {
+	/// 設定と同じ名前の規則に、秘密用の小さな上限を重ねる。
+	fn validate(&self) -> Result<(), DeviceError> {
+		let (key, value) = match self {
+			Self::Get(key) | Self::Remove(key) => (key, ""),
+			Self::Set(key, value) => (key, value.as_str()),
+		};
+		crate::StorageOp::validate_pair(key, value)?;
+
+		if value.len() > SECRET_VALUE_BYTES {
+			return Err(DeviceError::TooLarge);
+		}
+
+		Ok(())
+	}
+}
+
+impl ShareContent {
+	/// 文字列かリンクのどちらかを必須とし、アプリ内の経路やファイルは渡さない。
+	fn validate(&self) -> Result<(), DeviceError> {
+		if self.title.len() > SHARE_TITLE_BYTES
+			|| self.text.len() > SHARE_TEXT_BYTES
+			|| self.url.len() > HTTP_URL_BYTES
+		{
+			return Err(DeviceError::TooLarge);
+		}
+
+		let (address, _) = self.url.split_once('#').unwrap_or((self.url.as_str(), ""));
+
+		if (self.text.is_empty() && self.url.is_empty())
+			|| self.title.chars().any(char::is_control)
+			|| self.text.contains('\0')
+			|| (!self.url.is_empty()
+				&& (!HttpRequest::valid_url(address)
+					|| !self.url.bytes().all(|b| b.is_ascii_graphic())))
+		{
+			return Err(DeviceError::Invalid);
+		}
+
+		Ok(())
+	}
+}
+
+impl ServiceRequest {
+	/// SDK を経由しない依頼も含めて、OS に渡す前に大きさと形式を確かめる。
+	pub fn validate(&self) -> Result<(), DeviceError> {
+		match self {
+			Self::Http(request) => request.validate(),
+			Self::Secret(op) => op.validate(),
+			Self::Authenticate(reason) if reason.len() > REASON_BYTES => Err(DeviceError::TooLarge),
+			Self::Authenticate(reason) => {
+				if reason.trim().is_empty() || reason.chars().any(char::is_control) {
+					return Err(DeviceError::Invalid);
+				}
+
+				Ok(())
+			}
+			Self::Share(content) => content.validate(),
+		}
+	}
+
+	/// 画面を開くため、押下を必要とし、同時に一件だけ受け付ける依頼か。
+	pub fn is_prompt(&self) -> bool {
+		matches!(self, Self::Authenticate(_) | Self::Share(_))
+	}
+}
+
+impl ServiceSupport {
+	/// 依頼の種類にホストが対応しているかを返す。
+	pub fn accepts(self, request: &ServiceRequest) -> bool {
+		match request {
+			ServiceRequest::Http(_) => self.network,
+			ServiceRequest::Secret(_) => self.secrets,
+			ServiceRequest::Authenticate(_) => self.biometrics,
+			ServiceRequest::Share(_) => self.share,
+		}
+	}
+}

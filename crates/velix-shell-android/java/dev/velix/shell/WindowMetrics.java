@@ -4,7 +4,7 @@
  * 主な機能
  * - 大きさと倍率
  * - システムバー、切り欠き、キーボードに隠れる幅
- * - 配色と、動きを減らす設定
+ * - 配色、文字サイズと、動きを減らす設定、高コントラスト文字の設定
  */
 package dev.velix.shell;
 
@@ -15,6 +15,7 @@ import android.provider.Settings;
 import android.view.DisplayCutout;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.accessibility.AccessibilityManager;
 
 /** ある時点のウィンドウの状態。 */
 final class WindowMetrics {
@@ -37,10 +38,12 @@ final class WindowMetrics {
 						1);
 
 		reducedMotion = animation == 0;
-		values = new float[8];
+		values = new float[10];
 		values[0] = view.getWidth();
 		values[1] = view.getHeight();
 		values[2] = view.getResources().getDisplayMetrics().density;
+		values[8] = configuration.fontScale;
+		values[9] = isHighContrast(view) ? 1 : 0;
 
 		if (insets == null) {
 			return;
@@ -49,7 +52,32 @@ final class WindowMetrics {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			readInsets(insets);
 		} else {
-			readLegacyInsets(insets);
+			readLegacyInsets(view, insets);
+		}
+	}
+
+	/**
+	 * 高コントラスト文字の設定を返す。公開 API のない Android 15 以前では false。
+	 *
+	 * API 35 の SDK でもビルドできるように、名前で呼び出す。
+	 */
+	private static boolean isHighContrast(View view) {
+		AccessibilityManager manager =
+				view.getContext().getSystemService(AccessibilityManager.class);
+
+		if (manager == null || Build.VERSION.SDK_INT < 36) {
+			return false;
+		}
+
+		try {
+			Object enabled =
+					AccessibilityManager.class
+							.getMethod("isHighContrastTextEnabled")
+							.invoke(manager);
+
+			return Boolean.TRUE.equals(enabled);
+		} catch (ReflectiveOperationException missing) {
+			return false;
 		}
 	}
 
@@ -64,14 +92,20 @@ final class WindowMetrics {
 
 	/** Android 10 以前の値を読む。キーボードは、下のバーより広く隠れることで見分ける。 */
 	@SuppressWarnings("deprecation")
-	private void readLegacyInsets(WindowInsets insets) {
+	private void readLegacyInsets(View view, WindowInsets insets) {
 		int left = insets.getStableInsetLeft();
 		int top = insets.getStableInsetTop();
 		int right = insets.getStableInsetRight();
 		int bottom = insets.getStableInsetBottom();
 		int hidden = insets.getSystemWindowInsetBottom();
+		int flags = view.getRootView().getSystemUiVisibility();
 
 		values[7] = hidden > bottom ? hidden : 0;
+
+		// この値は隠したバーの幅も含むので、アプリが隠した上のバーを除く。
+		if ((flags & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0) {
+			top = 0;
+		}
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			DisplayCutout cutout = insets.getDisplayCutout();

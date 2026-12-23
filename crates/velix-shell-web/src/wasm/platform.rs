@@ -1,7 +1,7 @@
 //! Engine がブラウザに頼む処理。
 
 use velix_platform::{Cursor, ImageId, LogLevel, Platform, TextInput, Time};
-use velix_protocol::{EngineError, EngineMessage};
+use velix_protocol::EngineMessage;
 
 use super::ffi;
 
@@ -41,9 +41,10 @@ impl Platform for BrowserPlatform {
 	fn send(&mut self, message: EngineMessage) {
 		match &message {
 			EngineMessage::Applied { .. } => ffi::diagnostic(""),
-			EngineMessage::Error(error) => ffi::diagnostic(&describe(error)),
+			EngineMessage::Error(error) => ffi::diagnostic(&error.describe()),
 			_ => {}
 		}
+
 		#[cfg(not(feature = "packaged"))]
 		ffi::send(&message.to_json());
 	}
@@ -56,6 +57,7 @@ impl Platform for BrowserPlatform {
 			LogLevel::Warn => 2,
 			LogLevel::Error => 3,
 		};
+
 		ffi::log(level, message);
 	}
 
@@ -107,18 +109,5 @@ impl Platform for BrowserPlatform {
 	/// 画像を手放す。
 	fn release_image(&mut self, id: ImageId) {
 		ffi::release_image(id);
-	}
-}
-
-/// エラーを、位置を先に書いた1つの文にする。
-fn describe(error: &EngineError) -> String {
-	let mut place = error.module.clone().unwrap_or_default();
-	for number in [error.line, error.column].into_iter().flatten() {
-		place.push_str(&format!(":{number}"));
-	}
-	if place.is_empty() {
-		error.message.clone()
-	} else {
-		format!("{place}\n{}", error.message)
 	}
 }

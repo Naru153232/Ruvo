@@ -39,13 +39,17 @@ impl Run {
 		max_width: Option<f32>,
 	) -> Rc<dyn TextLayout> {
 		let key = max_width.map(f32::to_bits);
+
 		if let Some((_, layout)) = self.layouts.iter().find(|(width, _)| *width == key) {
 			return layout.clone();
 		}
+
 		let layout = text.layout(&self.paragraph, max_width);
+
 		if self.layouts.len() == KEPT_LAYOUTS {
 			self.layouts.remove(0);
 		}
+
 		self.layouts.push((key, layout.clone()));
 		layout
 	}
@@ -53,6 +57,7 @@ impl Run {
 	/// 折り返さないときの大きさを返す。
 	pub fn natural_size(&mut self, text: &mut dyn TextSystem) -> Size {
 		let size = self.layout(text, None).size();
+
 		Size {
 			// 端数の誤差で折り返さないように切り上げる。
 			width: (size.width * 64.0).ceil() / 64.0,
@@ -60,9 +65,19 @@ impl Run {
 		}
 	}
 
+	/// 段落の文字をつなげて返す。
+	pub fn text(&self) -> String {
+		self.paragraph
+			.spans
+			.iter()
+			.map(|span| span.text.as_str())
+			.collect()
+	}
+
 	/// 段落の中の位置にある文字列の、元の要素を返す。
 	pub fn source_at(&self, offset: usize) -> Option<NodeId> {
 		let found = self.sources.iter().find(|(_, end)| offset < *end);
+
 		found.or(self.sources.last()).map(|(id, _)| *id)
 	}
 }
@@ -79,8 +94,10 @@ pub fn build_items(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>) {
 			runs.push(run);
 		}
 	};
+
 	for child in &node.children {
 		let child_node = &tree.nodes[child];
+
 		if is_inline(tree, node, child_node) {
 			collect(tree, *child, &node.style, id, &mut segments);
 		} else if child_node.style.layout.display != Display::None {
@@ -88,6 +105,7 @@ pub fn build_items(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>) {
 			items.push(Item::Node(*child));
 		}
 	}
+
 	finish(&mut segments, &mut items);
 	(items, runs)
 }
@@ -114,6 +132,7 @@ fn collect(
 	segments: &mut Vec<Segment>,
 ) {
 	let node = &tree.nodes[&id];
+
 	match &node.content {
 		Content::Text(text) => segments.push(Segment {
 			id: source,
@@ -136,19 +155,25 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 	let mut end = 0;
 	// 行の先頭では空白を捨てるので、空白の直後と同じに扱う。
 	let mut after_space = true;
+
 	for Segment { id, text, style } in segments {
 		let text = collapse(&text, style.text.white_space, &mut after_space);
+
 		end += text.len();
 		sources.push((id, end));
 		let mut font = style.text.scaled_font();
+
 		if style.text.hidden {
 			// 場所は残すので、文字は取り除かずに透明にする。
 			font.color = Color::TRANSPARENT;
 		}
+
 		spans.push(Span { text, style: font });
 	}
+
 	if !keeps_spaces(container.text.white_space) {
 		let last = spans.iter_mut().rev().find(|span| !span.text.is_empty())?;
+
 		if last.text.ends_with(' ') {
 			last.text.pop();
 			end -= 1;
@@ -157,14 +182,18 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 				.for_each(|source| source.1 = source.1.min(end));
 		}
 	}
+
 	spans.retain(|span| !span.text.is_empty());
+
 	if spans.is_empty() {
 		return None;
 	}
+
 	let wrap = !matches!(
 		container.text.white_space,
 		WhiteSpace::NoWrap | WhiteSpace::Pre
 	);
+
 	Some(Run {
 		sources,
 		paragraph: Paragraph {
@@ -190,13 +219,16 @@ fn collapse(text: &str, white_space: WhiteSpace, after_space: &mut bool) -> Stri
 		*after_space = text.ends_with([' ', '\n', '\t']);
 		return text.to_owned();
 	}
+
 	let mut result = String::with_capacity(text.len());
+
 	for character in text.chars() {
 		match character {
 			'\n' if white_space == WhiteSpace::PreLine => {
 				if result.ends_with(' ') {
 					result.pop();
 				}
+
 				result.push('\n');
 				*after_space = true;
 			}
@@ -204,6 +236,7 @@ fn collapse(text: &str, white_space: WhiteSpace, after_space: &mut bool) -> Stri
 				if !*after_space {
 					result.push(' ');
 				}
+
 				*after_space = true;
 			}
 			_ => {
@@ -212,6 +245,7 @@ fn collapse(text: &str, white_space: WhiteSpace, after_space: &mut bool) -> Stri
 			}
 		}
 	}
+
 	result
 }
 
@@ -223,6 +257,7 @@ mod tests {
 	#[test]
 	fn whitespace_is_collapsed_by_mode() {
 		let run = |text: &str, mode| collapse(text, mode, &mut true);
+
 		assert_eq!(run("  a \n b ", WhiteSpace::Normal), "a b ");
 		assert_eq!(run(" a \n  b", WhiteSpace::PreLine), "a\nb");
 		assert_eq!(run(" a \n b", WhiteSpace::PreWrap), " a \n b");

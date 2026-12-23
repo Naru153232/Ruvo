@@ -41,6 +41,15 @@ pub trait Platform {
 	/// ホスト以外が編集中の文字や選択範囲を変えたことを伝える。
 	fn text_input_changed(&mut self) {}
 
+	/// 入力欄の外で選んだ文字の、両端の位置を伝える。スクロールで動いたときも呼び、選択が終わると
+	/// `None` を渡す。モバイルはつまみとコピーのメニューを出すために使う。
+	fn set_text_selection(&mut self, _selection: Option<TextSelection>) {}
+
+	/// 指の長押しで文字を選ぶか。つまみとコピーのメニューを出せるホストだけが `true` を返す。
+	fn selects_text_by_touch(&self) -> bool {
+		false
+	}
+
 	/// このホストのアプリ専用ストレージ。利用できないホストでは None。
 	fn storage(&mut self) -> Option<&mut dyn crate::StorageBackend> {
 		None
@@ -50,6 +59,32 @@ pub trait Platform {
 	fn device_support(&self) -> crate::DeviceSupport {
 		crate::DeviceSupport::default()
 	}
+
+	/// アプリが変えられる画面の設定。
+	fn screen_support(&self) -> crate::ScreenSupport {
+		crate::ScreenSupport::default()
+	}
+
+	/// 画面の設定を丸ごと置き換える。対応しない項目は無視する。
+	fn set_screen(&mut self, _options: crate::ScreenOptions) {}
+
+	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
+	fn service_support(&self) -> crate::ServiceSupport {
+		crate::ServiceSupport::default()
+	}
+
+	/// 検査済みの依頼を受け付ける。結果は Engine の処理が終わった後、UI スレッドで
+	/// 同じ番号を付けて一度だけ返す。内容や失敗の詳細を記録に出さない。
+	fn start_service(
+		&mut self,
+		_token: u64,
+		_request: crate::ServiceRequest,
+	) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
+	/// 未完了の依頼を止める。既に OS が確定した変更は戻さなくてよい。
+	fn cancel_service(&mut self, _token: u64) {}
 
 	/// このホストが概算の位置を返す仕組みを持つか調べる。
 	fn supports_location(&self) -> bool {
@@ -247,6 +282,15 @@ pub struct TextInput {
 	pub secure: bool,
 	/// 改行を入れられる欄か。
 	pub multiline: bool,
+}
+
+/// 入力欄の外で選んだ文字の両端。文字はEngineの `selected_text` で読む。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextSelection {
+	/// 先頭の文字の前に置いたキャレットの矩形。ウィンドウの左上が原点。
+	pub start: Rect,
+	/// 末尾の文字の後に置いたキャレットの矩形。
+	pub end: Rect,
 }
 
 /// 適したソフトウェアキーボードの種類。

@@ -8,13 +8,16 @@ use common::App;
 fn place(root: &str, children: &[&str]) -> Vec<[f32; 4]> {
 	let mut ops = String::from("['create',1,'view'],['prop',1,'class','root'],['root',1]");
 	let mut css = format!(".root{{{root}}} .item{{background:red}}");
+
 	for (index, style) in children.iter().enumerate() {
 		let id = index + 2;
+
 		ops += &format!(
 			",['create',{id},'view'],['prop',{id},'class','item c{id}'],['insert',1,{id},null]"
 		);
 		css += &format!(".c{id}{{{style}}}");
 	}
+
 	App::with_ops(&ops, &css).boxes()
 }
 
@@ -26,8 +29,10 @@ fn main_axis_alignment() {
 	let x = |justify: &str| {
 		let root = format!("display:flex;align-items:flex-start;justify-content:{justify}");
 		let boxes = place(&root, &[BOX, BOX]);
+
 		(boxes[0][0], boxes[1][0])
 	};
+
 	assert_eq!(x("flex-start"), (0.0, 50.0));
 	assert_eq!(x("flex-end"), (300.0, 350.0));
 	assert_eq!(x("center"), (150.0, 200.0));
@@ -38,6 +43,7 @@ fn main_axis_alignment() {
 		"display:flex;gap:10px;flex-direction:row-reverse",
 		&[BOX, BOX],
 	);
+
 	assert_eq!((boxes[0][0], boxes[1][0]), (350.0, 290.0));
 }
 
@@ -46,8 +52,10 @@ fn main_axis_alignment() {
 fn items_grow_and_shrink() {
 	let widths = |children: &[&str]| -> Vec<f32> {
 		let boxes = place("display:flex", children);
+
 		boxes.iter().map(|rect| rect[2]).collect()
 	};
+
 	assert_eq!(widths(&["flex:1", "flex:3"]), [100.0, 300.0]);
 	assert_eq!(
 		widths(&["width:100px;flex-grow:1", "width:200px"]),
@@ -78,6 +86,7 @@ fn cross_axis_alignment() {
 			"width:10px;height:20px;margin:auto 0",
 		],
 	);
+
 	assert_eq!(boxes[0], [0.0, 0.0, 10.0, 300.0]);
 	assert_eq!(boxes[1][1], 140.0);
 	assert_eq!(boxes[2][1], 280.0);
@@ -91,6 +100,7 @@ fn columns_fill_the_height() {
 		"padding:10px;gap:5px",
 		&["height:20px", "flex:1", "height:10%"],
 	);
+
 	assert_eq!(boxes[0], [10.0, 10.0, 380.0, 20.0]);
 	assert_eq!(boxes[1], [10.0, 35.0, 380.0, 222.0]);
 	assert_eq!(boxes[2], [10.0, 262.0, 380.0, 28.0]);
@@ -102,6 +112,7 @@ fn rows_wrap() {
 	let item = "width:150px;height:20px";
 	let root = "display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start";
 	let boxes = place(root, &[item, item, item]);
+
 	assert_eq!(boxes[1], [160.0, 0.0, 150.0, 20.0]);
 	assert_eq!(boxes[2], [0.0, 30.0, 150.0, 20.0]);
 }
@@ -119,6 +130,7 @@ fn absolute_boxes_use_their_insets() {
 			"height:30px",
 		],
 	);
+
 	// 配置された要素は、そうでない兄弟より手前に描く。
 	assert_eq!(boxes[0], [0.0, 0.0, 400.0, 30.0]);
 	assert_eq!(boxes[1], [20.0, 10.0, 360.0, 280.0]);
@@ -135,9 +147,11 @@ fn text_wraps_to_the_available_width() {
 		['insert',2,3,null],['insert',2,4,null],['insert',1,2,null]";
 	let css = ".root{align-items:flex-start} .t{background:red;padding:5px;max-width:100px}";
 	let mut app = App::with_ops(ops, css);
+
 	assert_eq!(app.boxes(), [[0.0, 0.0, 100.0, 50.0]]);
 	assert_eq!(app.texts(), ["aaaa bbbb", "cccc"]);
 	let mut app = App::with_ops(ops, &css.replace("max-width:100px", ""));
+
 	assert_eq!(app.boxes(), [[0.0, 0.0, 150.0, 30.0]]);
 }
 
@@ -147,6 +161,7 @@ fn grow_inside_min_height() {
 	let ops = "['create',1,'view'],['root',1],['create',2,'view'],['prop',2,'class','p'],
 		['insert',1,2,null],['create',3,'view'],['prop',3,'class','c'],['insert',2,3,null]";
 	let css = ".p{min-height:200px} .c{flex:1;background:red}";
+
 	assert_eq!(App::with_ops(ops, css).boxes(), [[0.0, 0.0, 400.0, 200.0]]);
 }
 
@@ -157,12 +172,14 @@ fn stretched_items_respect_their_limits() {
 		"",
 		&["height:10px;max-width:100px", "height:10px;max-width:50%"],
 	);
+
 	assert_eq!(column[0], [0.0, 0.0, 100.0, 10.0]);
 	assert_eq!(column[1], [0.0, 10.0, 200.0, 10.0]);
 	let row = place(
 		"flex-direction:row",
 		&["width:10px;max-height:40px", "width:10px;min-height:320px"],
 	);
+
 	assert_eq!(row[0], [0.0, 0.0, 10.0, 40.0]);
 	assert_eq!(row[1], [10.0, 0.0, 10.0, 320.0]);
 }
@@ -171,8 +188,10 @@ fn stretched_items_respect_their_limits() {
 #[test]
 fn block_children_keep_their_height() {
 	let boxes = place("display:block", &["height:200px", "height:200px"]);
+
 	assert_eq!(boxes[0], [0.0, 0.0, 400.0, 200.0]);
 	assert_eq!(boxes[1], [0.0, 200.0, 400.0, 200.0]);
 	let boxes = place("display:block", &["height:20px;flex-grow:1"]);
+
 	assert_eq!(boxes[0], [0.0, 0.0, 400.0, 20.0]);
 }

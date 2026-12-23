@@ -18,8 +18,10 @@ impl QuickJsEngine {
 	/// 空の実行環境を作る。
 	pub fn new() -> Result<Self, ScriptError> {
 		let runtime = Runtime::new().map_err(|error| failure(&error))?;
+
 		runtime.set_max_stack_size(STACK_SIZE);
 		let context = Context::full(&runtime).map_err(|error| failure(&error))?;
+
 		Ok(Self { runtime, context })
 	}
 
@@ -38,12 +40,14 @@ impl JsEngine for QuickJsEngine {
 	fn eval(&mut self, name: &str, source: &str) -> Result<(), ScriptError> {
 		let result = self.context.with(|ctx| {
 			let mut options = EvalOptions::default();
+
 			options.strict = false;
 			options.filename = Some(name.to_owned());
 			ctx.eval_with_options::<(), _>(source, options)
 				.catch(&ctx)
 				.map_err(|error| script_error(name, &error))
 		});
+
 		self.drain_jobs();
 		result
 	}
@@ -55,6 +59,7 @@ impl JsEngine for QuickJsEngine {
 				.catch(&ctx)
 				.map_err(|error| script_error("velix:bootstrap", &error))
 		});
+
 		self.drain_jobs();
 		result
 	}
@@ -69,6 +74,7 @@ impl JsEngine for QuickJsEngine {
 fn call_host(ctx: &Ctx<'_>, function: &str, argument: &str) -> rquickjs::Result<String> {
 	let host: Object = ctx.globals().get("__velixHost")?;
 	let function: Function = host.get(function)?;
+
 	function.call((argument,))
 }
 
@@ -93,11 +99,13 @@ fn script_error(name: &str, error: &CaughtError<'_>) -> ScriptError {
 	let message = exception.message().unwrap_or_default();
 	let stack = exception.stack().unwrap_or_default();
 	let position = stack.lines().find_map(|line| position_in(line, name));
+
 	ScriptError {
 		message: format!("{kind}: {message}"),
 		module: Some(name.to_owned()),
 		line: position.map(|(line, _)| line),
 		column: position.map(|(_, column)| column),
+		..ScriptError::default()
 	}
 }
 
@@ -107,5 +115,6 @@ fn position_in(frame: &str, name: &str) -> Option<(u32, u32)> {
 	let mut numbers = frame[start..].trim_end_matches(')').split(':');
 	let line = numbers.next()?.parse().ok()?;
 	let column = numbers.next().and_then(|text| text.parse().ok());
+
 	Some((line, column.unwrap_or(1)))
 }

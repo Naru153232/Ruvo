@@ -53,11 +53,14 @@ impl<'a> Source<'a> {
 	pub fn new(paragraph: &'a Paragraph) -> Self {
 		let mut text = String::new();
 		let mut spans = Vec::with_capacity(paragraph.spans.len());
+
 		for span in &paragraph.spans {
 			let start = text.len();
+
 			text.push_str(&span.text);
 			spans.push(start..text.len());
 		}
+
 		Self {
 			text,
 			spans,
@@ -69,6 +72,7 @@ impl<'a> Source<'a> {
 	/// スパンの書式を返す。スパンのない段落では初期値を返す。
 	fn style(&self, span: usize) -> &TextStyle {
 		let span = self.paragraph.spans.get(span);
+
 		span.map_or(&self.fallback, |span| &span.style)
 	}
 
@@ -80,6 +84,7 @@ impl<'a> Source<'a> {
 			.filter_map(move |(index, span)| {
 				let start = span.start.max(range.start);
 				let end = span.end.min(range.end);
+
 				(start < end).then_some((index, start..end))
 			})
 	}
@@ -87,6 +92,7 @@ impl<'a> Source<'a> {
 	/// 位置を含むスパンを返す。末尾の位置には最後のスパンを使う。
 	fn span_at(&self, offset: usize) -> usize {
 		let found = self.spans.iter().position(|span| offset < span.end);
+
 		found.unwrap_or(self.spans.len().saturating_sub(1))
 	}
 
@@ -108,11 +114,14 @@ pub(super) fn break_lines<M: Measure>(
 	let ranges = split(source, measure, limit);
 	let mut lines = Vec::with_capacity(ranges.len());
 	let mut top = 0.0;
+
 	for full_range in ranges {
 		let line = place_line(source, measure, full_range, top);
+
 		top += line.height;
 		lines.push(line);
 	}
+
 	if let Some(max_width) = max_width
 		&& source.paragraph.ellipsis
 		&& !source.paragraph.wrap
@@ -121,6 +130,7 @@ pub(super) fn break_lines<M: Measure>(
 			truncate(source, measure, line, max_width);
 		}
 	}
+
 	align(source, measure, &mut lines, max_width);
 	lines
 }
@@ -136,20 +146,26 @@ fn split<M: Measure>(
 	let mut line_start = 0;
 	let mut segment_start = 0;
 	let mut width = 0.0;
+
 	for (end, opportunity) in linebreaks(text) {
 		let segment = &text[segment_start..end];
 		let visible_end = segment_start + segment.trim_end().len();
+
 		if let Some(limit) = limit {
 			let visible = source.width(measure, segment_start..visible_end);
+
 			if segment_start > line_start && width + visible > limit + TOLERANCE {
 				lines.push(line_start..segment_start);
 				line_start = segment_start;
 				width = 0.0;
 			}
+
 			width +=
 				visible + source.width(measure, visible_end..trim_newline(text, visible_end..end));
 		}
+
 		segment_start = end;
+
 		// 文字列の末尾も Mandatory になるが、改行文字で終わるときだけ次の行がある。
 		if opportunity == BreakOpportunity::Mandatory && ends_with_newline(&text[..end]) {
 			lines.push(line_start..end);
@@ -157,6 +173,7 @@ fn split<M: Measure>(
 			width = 0.0;
 		}
 	}
+
 	lines.push(line_start..text.len());
 	lines
 }
@@ -198,8 +215,10 @@ fn place_line<M: Measure>(
 	let range = full_range.start..end;
 	let mut runs = Vec::new();
 	let mut x = 0.0;
+
 	for (span, part) in source.pieces(range.clone()) {
 		let width = measure.width(source.style(span), &source.text[part.clone()]);
+
 		runs.push(Run {
 			span,
 			range: part,
@@ -209,7 +228,9 @@ fn place_line<M: Measure>(
 		});
 		x += width;
 	}
+
 	let (above, below) = line_extent(source, measure, &runs, range.start);
+
 	Line {
 		range,
 		full_range,
@@ -232,12 +253,14 @@ fn line_extent<M: Measure>(
 	let empty = [source.span_at(offset)];
 	let spans = runs.iter().map(|run| run.span);
 	let spans = spans.chain(empty.into_iter().filter(|_| runs.is_empty()));
+
 	spans.fold((0.0, 0.0), |(above, below): (f32, f32), span| {
 		let style = source.style(span);
 		let metrics = measure.metrics(style);
 		let content = metrics.ascent + metrics.descent;
 		// CSS と同じく、行の高さとの差を上下に半分ずつ分ける。
 		let leading = style.line_height.map_or(0.0, |height| height - content) / 2.0;
+
 		(
 			above.max(metrics.ascent + leading),
 			below.max(metrics.descent + leading),
@@ -255,17 +278,21 @@ fn truncate<M: Measure>(
 	if line.width <= max_width + TOLERANCE {
 		return;
 	}
+
 	while let Some(run) = line.runs.pop() {
 		let style = source.style(run.span);
 		let mark = measure.width(style, ELLIPSIS);
 		let room = max_width - run.x - mark;
 		let text = &source.text[run.range.clone()];
 		let kept = fitting_prefix(text, room, |part| measure.width_once(style, part));
+
 		if kept == 0 && !line.runs.is_empty() {
 			continue;
 		}
+
 		let end = run.range.start + kept;
 		let width = measure.width_once(style, &text[..kept]);
+
 		if kept > 0 {
 			line.runs.push(Run {
 				range: run.range.start..end,
@@ -273,6 +300,7 @@ fn truncate<M: Measure>(
 				..run.clone()
 			});
 		}
+
 		line.runs.push(Run {
 			range: end..end,
 			x: run.x + width,
@@ -292,8 +320,10 @@ fn fitting_prefix(text: &str, room: f32, width: impl Fn(&str) -> f32) -> usize {
 		.grapheme_indices(true)
 		.map(|(start, _)| start)
 		.collect();
+
 	ends.push(text.len());
 	let count = ends.partition_point(|&end| width(&text[..end]) <= room + TOLERANCE);
+
 	ends[count.saturating_sub(1)]
 }
 
@@ -307,6 +337,7 @@ fn align<M: Measure>(
 	let widest = lines.iter().map(|line| line.width).fold(0.0, f32::max);
 	let container = max_width.unwrap_or(widest).max(widest);
 	let text_len = source.text.len();
+
 	for line in lines {
 		let free = container - line.width;
 		let offset = match source.paragraph.align {
@@ -318,13 +349,17 @@ fn align<M: Measure>(
 					line.range.end < line.full_range.end || line.full_range.end < text_len;
 				let ends_paragraph =
 					ends_with_newline(&source.text[line.full_range.clone()]) || !wrapped;
+
 				if !ends_paragraph && max_width.is_some() {
 					justify(source, measure, line, free);
 				}
+
 				0.0
 			}
 		};
+
 		line.x = offset;
+
 		for run in &mut line.runs {
 			run.x += offset;
 		}
@@ -342,18 +377,24 @@ fn justify<M: Measure>(
 	let mut starts: Vec<usize> = linebreaks(text)
 		.map(|(end, _)| line.range.start + end)
 		.collect();
+
 	starts.pop();
+
 	if starts.is_empty() || free <= 0.0 {
 		return;
 	}
+
 	let gap = free / starts.len() as f32;
 	let mut runs = Vec::new();
 	let mut x = 0.0;
 	let mut start = line.range.start;
+
 	starts.push(line.range.end);
+
 	for end in starts {
 		for (span, range) in source.pieces(start..end) {
 			let width = measure.width(source.style(span), &source.text[range.clone()]);
+
 			runs.push(Run {
 				span,
 				range,
@@ -363,9 +404,11 @@ fn justify<M: Measure>(
 			});
 			x += width;
 		}
+
 		x += gap;
 		start = end;
 	}
+
 	line.runs = runs;
 	line.width += free;
 }

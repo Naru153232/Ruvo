@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Android の代わりに Native を呼ぶ。 */
 final class JniTest implements HostCallbacks {
-	private static final float[] METRICS = {400, 800, 2, 0, 0, 0, 0, 0};
+	private static final float[] METRICS = {400, 800, 2, 0, 0, 0, 0, 0, 1, 0};
 
 	private final Semaphore events = new Semaphore(0);
 	private String clipboard;
@@ -138,6 +138,12 @@ final class JniTest implements HostCallbacks {
 		stopped = token;
 	}
 
+	/** 画面の設定は使わない。 */
+	@Override
+	public void setScreen(boolean statusBarHidden, int statusBarContent, int orientation,
+			boolean keepAwake) {
+	}
+
 	/** 振動を出さず、種別を記録する。 */
 	@Override
 	public boolean impact(int style) {
@@ -171,6 +177,7 @@ final class JniTest implements HostCallbacks {
 						Files.readAllBytes(Paths.get(arguments[1])));
 				return;
 			}
+
 			new JniTest().rejectsBadMetrics();
 			new JniTest().ignoresUnknownHost();
 			new JniTest().runsApp(arguments[0]);
@@ -184,26 +191,30 @@ final class JniTest implements HostCallbacks {
 	/** 起動できない理由が例外の文になる。 */
 	private void rejectsBadMetrics() {
 		try {
-			Native.create(this, null, new float[8], false, false, "ja-JP");
+			Native.create(this, null, new float[10], false, false, "ja-JP");
 		} catch (RuntimeException error) {
 			check("理由", "画面の大きさが決まっていません", error.getMessage());
 			return;
 		}
+
 		throw new AssertionError("大きさのない画面で起動した");
 	}
 
 	/** 終わったホストへの呼び出しは、何もせずに戻る。 */
 	private void ignoresUnknownHost() {
 		long id = Native.create(this, null, METRICS, true, true, "en-US");
+
 		check("説明がある", true, Native.status(id).contains("velix dev android"));
 		Native.destroy(id);
 		int[] output = {9, 9, 9, 9, 9, 9, 9, 9};
+
 		Native.takeOutput(id, output);
 		check("依頼", 0, output[Native.OUT_FLAGS]);
 		check("文字", null, Native.text(id, new int[4]));
 		check("説明", null, Native.status(id));
 		check("古い読み上げ要素", false, Native.activate(id, 2));
 		check("古い入力欄", false, Native.startEditing(id, 2));
+		check("古いスライダー", false, Native.adjust(id, 10, true));
 		check("古い読み上げ一覧", null, Native.semantics(id));
 		check("戻る", false, Native.goBack(id));
 		Native.surface(id, null);
@@ -214,13 +225,16 @@ final class JniTest implements HostCallbacks {
 	/** 接続し、届いた画面の入力欄に触れて、日本語と絵文字を入力する。 */
 	private void runsApp(String config) throws InterruptedException {
 		long id = Native.create(this, config, METRICS, false, false, "ja-JP");
+
 		Native.lifecycle(id, Native.ACTIVE);
 		// Android 以外では、空でなければ何でも描画面として扱われる。
 		Native.surface(id, this);
+
 		while (Native.status(id) != null) {
 			check("サーバーから届く", true, events.tryAcquire(20, TimeUnit.SECONDS));
 			Native.receive(id);
 		}
+
 		exerciseInput(id);
 	}
 
@@ -232,7 +246,9 @@ final class JniTest implements HostCallbacks {
 		} catch (RuntimeException error) {
 			check("素材のエラー", true, error.getMessage().contains("resources.json"));
 		}
+
 		long id = Native.createApp(this, script, resources, METRICS, false, false, "ja-JP");
+
 		Native.lifecycle(id, Native.ACTIVE);
 		Native.surface(id, this);
 		check("通信の説明なし", null, Native.status(id));
@@ -243,14 +259,18 @@ final class JniTest implements HostCallbacks {
 	/** 架空の座標だけを送り、番号の照合、境界の検査、拒否と正常な値を試す。 */
 	private void checkLocation(long id) {
 		check("位置ボタンの有無", Boolean.getBoolean("velix.location"), Native.activate(id, 8));
-		if (!Boolean.getBoolean("velix.location")) return;
+
+		if (!Boolean.getBoolean("velix.location")) {
+			return;
+		}
+
 		checkLabel(id, "prompt");
 		check("位置を中止", 1, cancelledLocation);
 		check("二度目の測位", true, Native.activate(id, 8));
 		check("二回目の番号", 2, location);
 		Native.locationResult(id, cancelledLocation, 0, 1, 2, 3, 4);
 		Native.locationResult(id, location, 0, 0, Double.NaN, 3, 4);
-		checkLabel(id, "corrupt");
+		checkLabel(id, "io");
 		check("三度目の測位", true, Native.activate(id, 8));
 		Native.locationResult(id, location, 2, 0, 0, 0, 0);
 		checkLabel(id, "denied");
@@ -266,7 +286,11 @@ final class JniTest implements HostCallbacks {
 	/** 合成画像と異常な寸法を順に送り、重複した結果と中止済みの結果が混ざらないか試す。 */
 	private void checkCapture(long id) {
 		check("撮影ボタンの有無", Boolean.getBoolean("velix.camera"), Native.activate(id, 6));
-		if (!Boolean.getBoolean("velix.camera")) return;
+
+		if (!Boolean.getBoolean("velix.camera")) {
+			return;
+		}
+
 		check("撮影を中止", 1, stopped);
 		check("再度撮影", true, Native.activate(id, 6));
 		check("二回目の番号", 2, capture);
@@ -285,6 +309,19 @@ final class JniTest implements HostCallbacks {
 		checkLabel(id, "velix-photo:5");
 	}
 
+	/** 支援技術からスライダーを上げ下げし、アプリが変えた値を読めることを確かめる。 */
+	private static void checkSlider(long id) {
+		checkLabel(id, "\"role\":\"slider\"");
+
+		check("上げる", true, Native.adjust(id, 10, true));
+		checkLabel(id, "\"now\":6");
+
+		check("下げる", true, Native.adjust(id, 10, false));
+		checkLabel(id, "\"now\":5");
+
+		check("ボタンは増減できない", false, Native.adjust(id, 4, true));
+	}
+
 	/** 描画後に支援技術から読める文字を検査する。 */
 	private static void checkLabel(long id, String label) {
 		Native.draw(id);
@@ -295,6 +332,7 @@ final class JniTest implements HostCallbacks {
 	private void exerciseInput(long id) {
 		check("画像の中身", "画像", decoded);
 		int[] output = new int[Native.OUTPUT_SIZE];
+
 		Native.takeOutput(id, output);
 		check("描画の依頼", true, (output[Native.OUT_FLAGS] & Native.FRAME) != 0);
 		Native.draw(id);
@@ -310,6 +348,7 @@ final class JniTest implements HostCallbacks {
 		check("ボタンを押す", true, Native.activate(id, 4));
 		check("アプリからコピー", "日本語🌸", clipboard);
 		check("強い触覚", Boolean.getBoolean("velix.haptics") ? 2 : -1, lastImpact);
+
 		if (Boolean.getBoolean("velix.notifications")) {
 			check("中止した照会", 1, cancelled);
 			check("通知の番号", 2, notification);
@@ -319,18 +358,23 @@ final class JniTest implements HostCallbacks {
 		} else {
 			check("通知なし", 0, notification);
 		}
+
 		checkCapture(id);
 		checkLocation(id);
+
 		for (int action = 0; action < 2; action++) {
 			int[] header = {action, 0, 0, 0, 0, 0};
+
 			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});
 		}
+
 		Native.draw(id);
 		Native.takeOutput(id, output);
 		check("入力の依頼", true, (output[Native.OUT_FLAGS] & Native.INPUT) != 0);
 		check("欄の種類", 0, output[Native.OUT_INPUT_KIND]);
 
 		int[] ranges = new int[4];
+
 		Native.composeText(id, "にほん", 1);
 		check("変換中", "にほん", Native.text(id, ranges));
 		check("変換中の範囲", "3 3 0 3", join(ranges));
@@ -349,9 +393,11 @@ final class JniTest implements HostCallbacks {
 		Native.edit(id, Native.PASTE);
 		check("貼り付け", "貼り付け", Native.text(id, ranges));
 		check("支援技術から入力欄へ移動", true, Native.activate(id, 2));
+		checkSlider(id);
+		check("入力欄へ戻る", true, Native.activate(id, 2));
 		check("読み上げの値", true, Native.semantics(id).contains("貼り付け"));
 		check("ホイール", false, Native.scroll(id, new float[] {1, 1, 0, 1, 64, 64, 2}));
-		Native.resize(id, new float[] {800, 400, 2, 0, 0, 0, 0, 100}, true, false);
+		Native.resize(id, new float[] {800, 400, 2, 0, 0, 0, 0, 100, 1, 0}, true, false);
 		Native.destroy(id);
 	}
 

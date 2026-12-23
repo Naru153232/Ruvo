@@ -56,7 +56,7 @@ import { Location } from "velix/device";
 |---|---|
 | `denied` | 許可がない、利用者の操作がない、または背面での要求 |
 | `unavailable` | 非対応、または位置を取得できない |
-| `cancelled` | 中止、画面の終了や再読み込み |
+| `cancelled` | 中止、画面の終了や再読み込み。Android では、測位が終わったときに通知欄などでアプリがフォーカスを失っている場合も含む |
 | `timeout` | 測位の時間切れ、照会が 5 秒、または許可待ちを含む取得が 30 秒を超えた |
 | `busy` | 先に開始した要求が未完了 |
 | `io` | 測位元の応答が不正、その他の失敗 |
@@ -85,7 +85,13 @@ velix build android --root examples/location --optimize size
 
 Android 11（API 30）以降の同梱版で、アプリが `Location` の実装を含み、この設定がある場合にだけ、概算の位置を取得できます。位置情報を求めることをアプリ内で説明した上で、確認ボタンから `current()` を使ってください。端末で位置情報がオフの場合や利用できる測位元がない場合は `unavailable` を返します。OS が未選択と再確認可能な状態を区別できない場合があります。
 
-共用の開発用 APK はアプリ間で権限を共有しないよう非対応です。`velix dev android` で試すには代役を使います。[理由と比べた方法](../decisions/location.md#android-の開発版での扱い) を記録しています。現在の Apple ホストとヘッドレスでは `isAvailable()` が `false` になります。
+共用の開発用 APK はアプリ間で権限を共有しないよう非対応です。`velix dev android` で試すには代役を使います。[理由と比べた方法](../decisions/location.md#android-の開発版での扱い) を記録しています。ヘッドレスでも `isAvailable()` が `false` になります。
+
+## macOS と iOS のアプリに組み込む
+
+設定は Android と同じです。`velix build macos --root examples/location`（iOS は `velix build ios`）で作った同梱版だけが位置を取得できます。初めて `current()` を呼ぶと OS の許可画面が開きます。iOS ではおおよその位置だけを求め、正確な位置は頼みません。後から変えるには、iOS では「設定」、macOS では「システム設定」の「プライバシーとセキュリティ」にある「位置情報サービス」を使います。位置情報サービス全体がオフの場合も `denied` になります。
+
+共用の開発用アプリは目的の説明を持たないため、`velix dev macos` と `velix dev ios` では `isAvailable()` が `false` になります。代役で試してください。iOS と macOS の許可画面と測位は未確認です。
 
 ## 実際の位置を使わず Web 画面を試す
 

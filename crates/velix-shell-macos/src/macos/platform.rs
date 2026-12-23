@@ -27,6 +27,9 @@ pub struct Requests {
 	/// OS への依頼を Engine が返るまで保留する。
 	#[cfg(feature = "notifications")]
 	pub notification: Option<velix_platform::NotificationRequest>,
+	/// 一回だけの位置取得を、Engine が返るまで保留する。
+	#[cfg(feature = "location")]
+	pub location: Option<u64>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
 	/// `Some(None)` は入力の終了。
@@ -55,14 +58,17 @@ pub struct MacPlatform {
 fn storage() -> Option<velix_storage::FileStorage> {
 	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
 		.join("Library/Application Support");
+
 	#[cfg(feature = "development")]
 	{
 		let scope = std::env::var(velix_protocol::STORAGE_SCOPE_ENV).ok()?;
+
 		velix_storage::FileStorage::for_project(base, &scope)
 	}
 	#[cfg(not(feature = "development"))]
 	{
 		let id = objc2_foundation::NSBundle::mainBundle().bundleIdentifier()?;
+
 		velix_storage::FileStorage::new(base, &format!("app-{id}"))
 	}
 }
@@ -111,26 +117,29 @@ impl Platform for MacPlatform {
 		self.requests.borrow_mut().wake = Some(time);
 	}
 
-	/// 開発サーバーへ送る。更新の結果は、説明の表示にも使う。
+	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
+	#[cfg(feature = "development")]
 	fn send(&mut self, message: EngineMessage) {
-		if let Some(result) = message.update_result() {
-			self.requests.borrow_mut().update = Some(result);
-		}
-		#[cfg(feature = "development")]
+		message.update_diagnostic(&mut self.requests.borrow_mut().update);
+
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}
 	}
 
-	/// 標準エラー出力に書く。起動した端末に届く。
+	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
+	#[cfg(not(feature = "development"))]
+	fn send(&mut self, _: EngineMessage) {}
+
+	/// 標準エラー出力に書く。`velix dev` につないでいる間は、同じ内容を CLI が端末の名前を
+	/// 付けて表示するので書かない。
 	fn log(&mut self, level: LogLevel, message: &str) {
-		let level = match level {
-			LogLevel::Debug => "debug",
-			LogLevel::Info => "info",
-			LogLevel::Warn => "warn",
-			LogLevel::Error => "error",
-		};
-		eprintln!("[{level}] {message}");
+		#[cfg(feature = "development")]
+		if self.link.as_ref().is_some_and(|link| link.is_connected()) {
+			return;
+		}
+
+		eprintln!("[{}] {message}", level.name());
 	}
 
 	/// カーソルの形を記録する。
@@ -148,6 +157,7 @@ impl Platform for MacPlatform {
 		// SAFETY: AppKit が用意する定数で、変更されない。
 		let kind = unsafe { NSPasteboardTypeString };
 		let text = NSPasteboard::generalPasteboard().stringForType(kind)?;
+
 		Some(text.to_string())
 	}
 
@@ -176,6 +186,37 @@ impl Platform for MacPlatform {
 			.take_if(|request| request.token == token);
 	}
 
+	/// 目的の説明を持つ同梱版だけが対応する。共用の開発ホストには説明を入れない。
+	#[cfg(feature = "location")]
+	fn supports_location(&self) -> bool {
+		velix_location_apple::available()
+	}
+
+	/// 許可画面も測位も始めずに、今の許可状態だけを返す。
+	#[cfg(feature = "location")]
+	fn location_permission(
+		&self,
+	) -> Result<velix_platform::LocationPermission, velix_platform::DeviceError> {
+		velix_location_apple::permission()
+	}
+
+	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
+	#[cfg(feature = "location")]
+	fn start_location(&mut self, token: u64) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().location = Some(token);
+		Ok(())
+	}
+
+	/// 預かったままの依頼も、許可待ちや測位中の依頼も取り消す。
+	#[cfg(feature = "location")]
+	fn cancel_location(&mut self, token: u64) {
+		self.requests
+			.borrow_mut()
+			.location
+			.take_if(|waiting| *waiting == token);
+		velix_location_apple::cancel(token);
+	}
+
 	/// キーボード操作と SDK の両方から標準の書き込みを使う。
 	fn device_support(&self) -> velix_platform::DeviceSupport {
 		velix_platform::DeviceSupport {
@@ -189,6 +230,7 @@ impl Platform for MacPlatform {
 		// SAFETY: AppKit が用意する定数で、変更されない。
 		let kind = unsafe { NSPasteboardTypeString };
 		let board = NSPasteboard::generalPasteboard();
+
 		board.clearContents();
 		board
 			.setString_forType(&NSString::from_str(text), kind)
@@ -199,6 +241,7 @@ impl Platform for MacPlatform {
 	/// `import` していない画像は、まだ読み込めないことを返す。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let reason = "macOS では、import した画像だけを表示できます".to_owned();
+
 		self.requests.borrow_mut().images.push((id, Err(reason)));
 	}
 
@@ -207,6 +250,7 @@ impl Platform for MacPlatform {
 		let Some(picture) = decode(data) else {
 			return false;
 		};
+
 		self.requests.borrow_mut().images.push((id, Ok(picture)));
 		true
 	}

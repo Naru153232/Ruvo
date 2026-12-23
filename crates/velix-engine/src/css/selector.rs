@@ -95,6 +95,7 @@ fn parse_one(parser: &mut Parser<'_>, outer: Option<&Rc<[Selector]>>) -> Result<
 	let mut combinators: Vec<Combinator> = Vec::new();
 	let mut uses_outer = false;
 	let leading = parser.try_parse(parse_combinator_symbol).ok();
+
 	if let (Some(combinator), Some(outer)) = (leading, outer) {
 		compounds.push(vec![Simple::Is(outer.clone())]);
 		combinators.push(combinator);
@@ -102,23 +103,28 @@ fn parse_one(parser: &mut Parser<'_>, outer: Option<&Rc<[Selector]>>) -> Result<
 	} else if leading.is_some() {
 		return Err(ParseError::unexpected_token());
 	}
+
 	loop {
 		compounds.push(parse_compound(parser, outer, &mut uses_outer)?);
+
 		match parse_combinator(parser)? {
 			Some(combinator) => combinators.push(combinator),
 			None => break,
 		}
 	}
+
 	if let (Some(outer), false) = (outer, uses_outer) {
 		compounds.insert(0, vec![Simple::Is(outer.clone())]);
 		combinators.insert(0, Combinator::Descendant);
 	}
+
 	combinators.push(Combinator::Subject);
 	let specificity = compounds
 		.iter()
 		.flatten()
 		.fold((0, 0, 0), |total, simple| add(total, simple.specificity()));
 	let parts = combinators.into_iter().zip(compounds).rev().collect();
+
 	Ok(Selector { parts, specificity })
 }
 
@@ -130,6 +136,7 @@ fn parse_combinator_symbol(parser: &mut Parser<'_>) -> Result<Combinator> {
 		Token::Delim('~') => Combinator::LaterSibling,
 		_ => return Err(ParseError::unexpected_token()),
 	};
+
 	parser.skip_whitespace();
 	Ok(combinator)
 }
@@ -138,13 +145,17 @@ fn parse_combinator_symbol(parser: &mut Parser<'_>) -> Result<Combinator> {
 fn parse_combinator(parser: &mut Parser<'_>) -> Result<Option<Combinator>> {
 	let start = parser.state();
 	let spaced = matches!(parser.next_including_whitespace(), Ok(Token::WhiteSpace(_)));
+
 	parser.reset(&start);
+
 	if let Ok(symbol) = parser.try_parse(parse_combinator_symbol) {
 		return Ok(Some(symbol));
 	}
+
 	if parser.is_exhausted() {
 		return Ok(None);
 	}
+
 	match spaced {
 		true => {
 			parser.skip_whitespace();
@@ -161,17 +172,20 @@ fn parse_compound(
 	uses_outer: &mut bool,
 ) -> Result<Compound> {
 	let mut compound = Vec::new();
+
 	loop {
 		let start = parser.state();
 		let token = match parser.next_including_whitespace() {
 			Ok(token) => token.clone(),
 			Err(_) => break,
 		};
+
 		compound.push(match token {
 			Token::Ident(tag) if compound.is_empty() => Simple::Tag((&*tag).into()),
 			Token::Delim('*') if compound.is_empty() => Simple::Any,
 			Token::Delim('&') => {
 				*uses_outer = true;
+
 				match outer {
 					Some(outer) => Simple::Is(outer.clone()),
 					None => Simple::Root,
@@ -190,6 +204,7 @@ fn parse_compound(
 			}
 		});
 	}
+
 	match compound.is_empty() {
 		true => Err(ParseError::unexpected_token()),
 		false => Ok(compound),
@@ -199,17 +214,21 @@ fn parse_compound(
 /// `[name]` と `[name="value"]` を読む。
 fn parse_attribute(parser: &mut Parser<'_>) -> Result<Simple> {
 	let name = parser.expect_ident_cloned()?;
+
 	if parser.is_exhausted() {
 		return Ok(Simple::Attribute((&*name).into(), None));
 	}
+
 	parser.expect_delim('=')?;
 	let value = parser.expect_ident_or_string()?;
+
 	Ok(Simple::Attribute((&*name).into(), Some((&**value).into())))
 }
 
 /// コロンの後の擬似クラスを読む。
 fn parse_pseudo_class(parser: &mut Parser<'_>) -> Result<Simple> {
 	let token = parser.next_including_whitespace()?.clone();
+
 	Ok(match token {
 		Token::Ident(name) => match &*name.to_ascii_lowercase() {
 			"hover" => Simple::State(State::Hover),
@@ -226,9 +245,11 @@ fn parse_pseudo_class(parser: &mut Parser<'_>) -> Result<Simple> {
 		},
 		Token::Function(name) => {
 			let name = name.to_ascii_lowercase();
+
 			parser.parse_nested_block(|parser| match &*name {
 				"nth-child" | "nth-last-child" => {
 					let (a, b) = cssparser::parse_nth(parser)?;
+
 					Ok(Simple::Nth(a, b, name == "nth-last-child"))
 				}
 				"not" => Ok(Simple::Not(parse_list(parser, None)?.into())),
@@ -274,6 +295,7 @@ impl Simple {
 			Self::Nth(a, b, from_end) => {
 				let (before, after) = element.siblings();
 				let index = 1 + if *from_end { after } else { before } as i32;
+
 				match *a {
 					0 => index == *b,
 					a => (index - b) % a == 0 && (index - b) / a >= 0,
@@ -292,6 +314,7 @@ impl Selector {
 	/// 要素に一致するかを返す。
 	pub fn matches<E: Element>(&self, element: E) -> bool {
 		let all = |compound: &Compound, element: E| compound.iter().all(|s| s.matches(element));
+
 		all(&self.parts[0].1, element) && Self::match_rest(&self.parts[1..], element)
 	}
 
@@ -306,14 +329,17 @@ impl Selector {
 		};
 		let once = matches!(combinator, Combinator::Child | Combinator::NextSibling);
 		let mut candidate = step(element);
+
 		while let Some(current) = candidate {
 			if compound.iter().all(|simple| simple.matches(current))
 				&& Self::match_rest(rest, current)
 			{
 				return true;
 			}
+
 			candidate = if once { None } else { step(current) };
 		}
+
 		false
 	}
 

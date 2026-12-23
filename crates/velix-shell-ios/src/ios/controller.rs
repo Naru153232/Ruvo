@@ -10,14 +10,15 @@ use std::cell::{Cell, OnceCell, RefCell};
 #[cfg(feature = "development")]
 use std::rc::Rc;
 
+use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSObjectProtocol, NSSet, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-	UIEvent, UIPress, UIPressesEvent, UITouch, UITraitCollection, UITraitEnvironment, UIView,
-	UIViewAutoresizing, UIViewController,
+	UIEvent, UIGestureRecognizer, UIGestureRecognizerDelegate, UIPress, UIPressesEvent, UITouch,
+	UITraitCollection, UITraitEnvironment, UIView, UIViewAutoresizing, UIViewController,
 };
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
@@ -42,6 +43,8 @@ pub struct Ivars {
 	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
 	#[cfg(feature = "camera")]
 	pub capture: RefCell<Option<super::camera::Capture>>,
+	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
+	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
 	/// 最後に通知されたキーボードの位置。画面全体の座標で表す。
 	pub keyboard: Cell<CGRect>,
 	/// 最後に Engine へ渡した画面の状態。
@@ -71,6 +74,7 @@ define_class!(
 			);
 			container.addSubview(canvas);
 			self.setView(Some(&container));
+			self.watch_indirect_input();
 			self.observe_notifications();
 		}
 
@@ -143,6 +147,21 @@ define_class!(
 			self.finish_back(pan);
 		}
 
+		/// トラックパッドかホイールで動かした。
+		// SAFETY: 登録した認識器の型に合わせた引数一個のセレクター。メインスレッドの
+		// 呼び出し中だけ借りる。
+		#[unsafe(method(velixScroll:))]
+		fn scroll_changed(&self, pan: &objc2_ui_kit::UIPanGestureRecognizer) {
+			self.scrolled(pan);
+		}
+
+		/// ポインターを重ねた、動かした、外した。
+		// SAFETY: velixScroll: と同じ。
+		#[unsafe(method(velixHover:))]
+		fn hover_changed(&self, hover: &objc2_ui_kit::UIHoverGestureRecognizer) {
+			self.hovered(hover);
+		}
+
 		/// キーボードが現れる、消える、大きさを変える。
 		#[unsafe(method(keyboardWillChangeFrame:))]
 		fn keyboard_changed(&self, notification: &NSNotification) {
@@ -150,7 +169,7 @@ define_class!(
 			self.update_viewport();
 		}
 
-		/// 「視差効果を減らす」の設定が変わった。
+		/// 視差効果、コントラスト、文字の大きさのどれかの設定が変わった。
 		#[unsafe(method(accessibilityChanged:))]
 		fn accessibility_changed(&self, _notification: &NSNotification) {
 			self.update_viewport();
@@ -208,6 +227,19 @@ define_class!(
 
 	unsafe impl NSObjectProtocol for RootController {}
 
+	// SAFETY: 引数の型は UIKit の宣言に合わせた。引数は呼び出しの間だけ借りる。
+	unsafe impl UIGestureRecognizerDelegate for RootController {
+		/// ポインターの重なりは、スクロールなど、どの操作とも同時に受け取る。
+		#[unsafe(method(gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:))]
+		fn recognizes_together(
+			&self,
+			_recognizer: &UIGestureRecognizer,
+			_other: &UIGestureRecognizer,
+		) -> bool {
+			true
+		}
+	}
+
 	unsafe impl UITraitEnvironment for RootController {
 		/// 配色や倍率が変わった。
 		#[unsafe(method(traitCollectionDidChange:))]
@@ -233,10 +265,12 @@ impl RootController {
 			back: OnceCell::new(),
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
+			decoder: OnceCell::new(),
 			keyboard: Cell::new(CGRect::ZERO),
 			viewport: Cell::new(None),
 			text_view: OnceCell::new(),
 		});
+
 		// SAFETY: UIViewController の init の形と一致する。
 		unsafe { msg_send![super(this), init] }
 	}
@@ -260,39 +294,58 @@ impl RootController {
 	/// 物理キーの状態を Engine に渡す。
 	fn keys(&self, presses: &NSSet<UIPress>, down: bool) {
 		let events = keyboard::events(presses, down, self.mtm());
+
+		let mut enter_used = None;
+
 		self.text_view().track_enter(&events);
 		self.drive(|host| {
 			for event in events {
-				host.engine.handle(Event::Key(event));
+				let is_enter = event.down && event.code == "Enter";
+				let used = host.engine.handle(Event::Key(event));
+
+				if is_enter {
+					enter_used = Some(used);
+				}
 			}
 		});
+
+		if let Some(used) = enter_used {
+			self.text_view().ivars().enter_used.set(used);
+		}
 	}
 
 	/// アプリの状態を伝え、背面では通信と描画を止める。
 	pub fn lifecycle(&self, state: Lifecycle) {
 		let previous = self.ivars().lifecycle.replace(state);
+
 		if previous == state {
 			return;
 		}
+
 		#[cfg(feature = "development")]
 		let link = self.ivars().link.borrow().clone();
+
 		if state == Lifecycle::Background {
 			#[cfg(feature = "development")]
 			if let Some(link) = link {
 				link.pause();
 			}
+
 			if let Some(display_link) = &*self.ivars().display_link.borrow() {
 				display_link.setPaused(true);
 			}
+
 			self.drive(Host::release_drawing_buffers);
 		} else if previous == Lifecycle::Background {
 			#[cfg(feature = "development")]
 			if let Some(link) = link {
 				link.resume();
 			}
+
 			// 背面にいる間に見送った描画を行う。
 			self.request_frame();
 		}
+
 		self.send(Event::Lifecycle(state));
 		self.send(Event::WindowFocus(state == Lifecycle::Active));
 	}
@@ -303,12 +356,15 @@ impl RootController {
 	pub fn shut_down(&self) {
 		#[cfg(feature = "camera")]
 		self.abandon_camera();
+
 		if let Some(link) = self.ivars().display_link.take() {
 			link.invalidate();
 		}
+
 		if let Some(timer) = self.ivars().wake.take() {
 			timer.invalidate();
 		}
+
 		#[cfg(feature = "development")]
 		self.ivars().link.take();
 		self.ivars().host.take();

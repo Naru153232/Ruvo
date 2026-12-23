@@ -12,6 +12,7 @@ pub(crate) fn is_json(id: &str) -> bool {
 /// リテラルとして埋め込むと `__proto__` キーの意味が変わるため、文字列で渡す。
 pub(crate) fn compile(id: &str, source: &str) -> Result<Script, Vec<Diagnostic>> {
 	let text = source.strip_prefix('\u{feff}').unwrap_or(source);
+
 	if let Err(error) = serde_json::from_str::<serde::de::IgnoredAny>(text) {
 		return Err(vec![Diagnostic {
 			line: Some(error.line() as u32),
@@ -19,7 +20,9 @@ pub(crate) fn compile(id: &str, source: &str) -> Result<Script, Vec<Diagnostic>>
 			..diagnostics::whole_file(id, error.to_string())
 		}]);
 	}
+
 	let code = format!("export default JSON.parse({});\n", module::quote(text));
+
 	Ok(Script {
 		code: module::to_function_body(&code),
 		ui: None,

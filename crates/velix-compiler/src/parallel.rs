@@ -13,6 +13,10 @@ use crate::{Compiler, assets, cache, resolve, sdk};
 /// 同時に動かすスレッドの上限。構文木を同時に持つ数を抑える。
 const MAX_THREADS: usize = 8;
 
+/// 追加するスレッドのスタックの大きさ。既定の 2 MiB では、入れ子の深いファイルの
+/// 構文解析が逐次のときより先に溢れるため、主スレッドと同じ程度にする。
+const STACK_SIZE: usize = 8 * 1024 * 1024;
+
 /// 1 スレッドに割り当てる最小のファイル数。少なければスレッドを増やさない。
 const FILES_PER_THREAD: usize = 4;
 
@@ -54,7 +58,14 @@ pub(crate) fn map<T: Sync, R: Send>(
 		done
 	};
 	let mut results: Vec<(usize, R)> = thread::scope(|scope| {
-		let workers: Vec<_> = (1..count).map(|_| scope.spawn(run)).collect();
+		// スレッドを作れなかった分は、残りのスレッドと呼び出し元が引き受ける。
+		let workers: Vec<_> = (1..count)
+			.filter_map(|_| {
+				let builder = thread::Builder::new().stack_size(STACK_SIZE);
+
+				builder.spawn_scoped(scope, run).ok()
+			})
+			.collect();
 		let mut all = run();
 
 		for worker in workers {
@@ -113,6 +124,7 @@ impl Compiler {
 				}
 
 				let script = cache::load_script(root, entry, store, id).ok()?;
+
 				Some(Loaded::Script(script))
 			});
 			let mut next = Vec::new();

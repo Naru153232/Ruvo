@@ -2,7 +2,7 @@
 import type { Component, ElementProps } from "velix/jsx-runtime";
 
 export { __velixStart, getViewport, onAppEvent, render, useViewport } from "velix/app";
-export { Fragment } from "velix/jsx-runtime";
+export { createElement, Fragment } from "velix/jsx-runtime";
 export type {
 	Child,
 	ClickEvent,
@@ -12,13 +12,14 @@ export type {
 	Key,
 	KeyEvent,
 	PointerEvent,
+	Role,
 	ScrollEvent,
 	Style,
 	VNode,
 } from "velix/jsx-runtime";
 export type { AppEvent, Insets, State, Viewport } from "velix/runtime";
 export { batch } from "velix/runtime";
-export { computed } from "velix/reactive";
+export { computed } from "velix/state";
 export type { Computed } from "velix/reactive";
 export { effect, state, useEffect, useState } from "velix/state";
 

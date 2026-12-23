@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use velix_platform::{JsEngine, NodeId, ScriptError, Time};
-use velix_protocol::Module;
+use velix_protocol::{Module, StackFrame};
 
 use crate::sourcemap::original_position;
 
@@ -21,6 +21,9 @@ pub struct Output {
 	/// 画面の変更。1つ目が命令の名前。
 	pub ops: Vec<Vec<Value>>,
 	pub logs: Vec<(String, String)>,
+	/// ブラウザの開発者ツールのように、記録をJSの側で表示し終えているか。
+	#[serde(rename = "isShown")]
+	pub is_shown: bool,
 	errors: Vec<Failure>,
 	/// 次のタイマーの時刻。
 	pub wake: Option<Time>,
@@ -35,6 +38,7 @@ struct Failure {
 	module: Option<String>,
 	line: Option<u32>,
 	column: Option<u32>,
+	stack: Vec<StackFrame>,
 }
 
 /// 読み込んだモジュールを管理する。
@@ -54,6 +58,7 @@ pub fn start(js: &mut impl JsEngine) -> Result<(), ScriptError> {
 		include_str!("development.js"),
 		"installVelixRuntime(developmentModules);\n})();"
 	);
+
 	js.eval("velix:bootstrap", source)
 }
 
@@ -71,6 +76,7 @@ pub fn dispatch(
 	payload: &Value,
 ) -> Result<bool, ScriptError> {
 	let event = json!({ "now": now, "id": id, "type": kind, "payload": payload });
+
 	Ok(call(js, "event", &event)? == "true")
 }
 
@@ -90,12 +96,14 @@ impl Scripts {
 		reset_state: bool,
 	) -> Result<bool, ScriptError> {
 		let mut waiting = std::mem::take(&mut self.failed);
+
 		waiting.retain(|old| {
 			!removed.contains(&old.id) && !modules.iter().any(|new| new.id == old.id)
 		});
 		waiting.extend(modules);
 		let mut first_error = None;
 		let mut changed = false;
+
 		for module in waiting {
 			// 同じコードなら評価し直さない。再接続で全件が届いても状態が残る。
 			if self
@@ -105,12 +113,14 @@ impl Scripts {
 			{
 				continue;
 			}
+
 			let name = serde_json::to_string(&module.id).expect("文字列は必ずJSONにできる");
 			let source = format!(
 				"globalThis.__velixHost.define({name},{PREFIX}{}\n}}));",
 				module.code
 			);
 			let shift = source.find(PREFIX).unwrap_or(0) + PREFIX.len();
+
 			match js.eval(&module.id, &source) {
 				Ok(()) => {
 					changed = true;
@@ -118,23 +128,35 @@ impl Scripts {
 				}
 				Err(mut error) => {
 					error.module = Some(module.id.clone());
-					unshift(&mut error, shift as u32);
-					locate(&mut error, module.map.as_deref());
+
+					if let Some(line) = error.line {
+						let map = module.map.as_deref();
+						let place = restore((line, error.column), shift as u32, map);
+
+						(error.line, error.column) = (Some(place.0), place.1);
+					}
+
 					first_error.get_or_insert(error);
 					self.failed.push(module);
 				}
 			}
 		}
+
 		if let Some(error) = first_error {
 			return Err(error);
 		}
+
 		let before = self.current.len();
+
 		self.current.retain(|id, _| !removed.contains(id));
 		let known = self.current.len() != before;
+
 		if !reset_state && !changed && !known && !self.has_pending_retry(js, entry)? {
 			return Ok(true);
 		}
+
 		let argument = json!({ "entry": entry, "removed": removed, "reset": reset_state });
+
 		Ok(call(js, "apply", &argument)? == "true")
 	}
 
@@ -153,44 +175,59 @@ impl Scripts {
 		let errors = std::mem::take(&mut output.errors);
 		let errors = errors.into_iter().map(|failure| self.resolve(failure));
 		let errors = errors.collect();
+
 		Ok((output, errors))
 	}
 
-	/// 例外の位置を、元のソースの位置にする。
+	/// 例外と呼び出しの位置を、元のソースの位置にする。
 	fn resolve(&self, failure: Failure) -> ScriptError {
 		let mut error = ScriptError {
 			message: failure.message,
 			module: failure.module,
 			line: failure.line,
 			column: failure.column,
+			stack: failure.stack,
 		};
-		let module = error.module.as_ref().and_then(|id| self.current.get(id));
-		if let Some(module) = module {
-			let name = serde_json::to_string(&module.id).expect("文字列は必ずJSONにできる");
-			let shift = "globalThis.__velixHost.define(,".len() + name.len() + PREFIX.len();
-			unshift(&mut error, shift as u32);
-			locate(&mut error, module.map.as_deref());
+
+		if let (Some(module), Some(line)) = (&error.module, error.line) {
+			let place = self.source_place(module, (line, error.column));
+
+			(error.line, error.column) = (Some(place.0), place.1);
 		}
+
+		for frame in &mut error.stack {
+			let place = self.source_place(&frame.module, (frame.line, frame.column));
+
+			(frame.line, frame.column) = place;
+		}
+
 		error
 	}
-}
 
-/// 1行目の列から、前に付けた文字列の長さを引く。
-fn unshift(error: &mut ScriptError, shift: u32) {
-	if error.line == Some(1)
-		&& let Some(column) = &mut error.column
-	{
-		*column = column.saturating_sub(shift).max(1);
+	/// 評価したコードの中の行と列を、元のソースの行と列にする。
+	fn source_place(&self, id: &str, place: Place) -> Place {
+		let Some(module) = self.current.get(id) else {
+			return place;
+		};
+		let name = serde_json::to_string(id).expect("文字列は必ずJSONにできる");
+		let shift = "globalThis.__velixHost.define(,".len() + name.len() + PREFIX.len();
+
+		restore(place, shift as u32, module.map.as_deref())
 	}
 }
 
-/// ソースマップで位置を置き換える。対応する位置がなければそのまま残す。
-fn locate(error: &mut ScriptError, map: Option<&str>) {
-	let position = error
-		.line
-		.and_then(|line| original_position(map?, line, error.column));
-	if let Some((line, column)) = position {
-		error.line = Some(line);
-		error.column = Some(column);
-	}
+/// 行と、分かっていれば列。1から数える。
+type Place = (u32, Option<u32>);
+
+/// 1行目の前に付けた文字列の長さを引き、ソースマップで置き換える。
+/// ソースマップに対応する位置がなければ、変換後の位置を残す。
+fn restore((line, column): Place, shift: u32, map: Option<&str>) -> Place {
+	let column = if line == 1 {
+		column.map(|column| column.saturating_sub(shift).max(1))
+	} else {
+		column
+	};
+	let position = map.and_then(|map| original_position(map, line, column));
+
+	position.map_or((line, column), |(line, column)| (line, Some(column)))
 }

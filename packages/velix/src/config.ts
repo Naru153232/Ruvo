@@ -8,6 +8,15 @@ export interface Config {
 	name?: string;
 	version?: string;
 	appId?: string;
+	/** 配布版のアイコン。プロジェクトからの相対パスで指定する正方形の PNG (192 画素以上、1024 を推奨)。 */
+	icon?: string;
+	/** iOS と Android の配布版の起動画面。 */
+	splash?: {
+		/** 中央に置く PNG。3 倍の解像度として扱う。 */
+		image?: string;
+		/** `#RRGGBB` の形の背景色。省略時は白。 */
+		backgroundColor?: string;
+	};
 	platforms?: readonly Platform[];
 	permissions?: {
 		/** Android の同梱版で概算の位置を使う。アプリ専用の appId が必要。 */
@@ -28,7 +37,7 @@ export interface Config {
 		openBrowser?: boolean;
 	};
 	build?: {
-		optimize?: "balanced" | "size" | "speed";
+		optimize?: "debug" | "balanced" | "size" | "speed";
 		treeShaking?: boolean;
 		minify?: boolean;
 	};

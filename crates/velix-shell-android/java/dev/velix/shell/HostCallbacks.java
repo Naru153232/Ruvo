@@ -5,6 +5,7 @@
  * - 開発サーバーから届いたことの通知
  * - クリップボードの読み書き
  * - 画像の読み込み
+ * - 画面の設定
  */
 package dev.velix.shell;
 
@@ -24,6 +25,15 @@ interface HostCallbacks {
 
 	/** クリップボードへ文字列を書く。OS に拒否されたら false。 */
 	boolean writeClipboard(String text);
+
+	/**
+	 * 画面の設定を置き換える。
+	 *
+	 * @param statusBarContent バーの文字の色。0 は OS の配色、1 は明るい文字、2 は暗い文字
+	 * @param orientation 0 は端末に従う、1 は縦、2 は横
+	 */
+	void setScreen(boolean statusBarHidden, int statusBarContent, int orientation,
+			boolean keepAwake);
 
 	/** 概算の位置を取得できる構成と OS かを調べる。 */
 	boolean supportsLocation();

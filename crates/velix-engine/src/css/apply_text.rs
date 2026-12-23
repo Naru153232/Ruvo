@@ -86,29 +86,36 @@ fn font(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Optio
 					.iter()
 					.any(|name| token.is(name))
 			});
+
 			known.then_some(())
 		}
 		_ => return None,
 	};
+
 	Some(done.into())
 }
 
 /// 文字の大きさを読む。`em` と割合は親の大きさが基準になる。
 fn font_size(token: &Tok, cx: &Context<'_>) -> Option<f32> {
 	let parent = cx.parent.text.font.size;
+
 	if let Some((_, size)) = SIZES.iter().find(|(name, _)| token.is(name)) {
 		return Some(*size);
 	}
+
 	if token.is("larger") {
 		return Some(parent * 1.2);
 	}
+
 	if token.is("smaller") {
 		return Some(parent / 1.2);
 	}
+
 	let units = super::value::Units {
 		font_size: parent,
 		..cx.units
 	};
+
 	units
 		.length(token)
 		.map(|length| length.resolve(parent))
@@ -130,16 +137,19 @@ fn font_weight(token: &Tok, parent: u16) -> Option<u16> {
 /// フォント名の一覧を、引用符を付けた1つの文字列にする。
 fn family(value: &[Tok]) -> Option<String> {
 	let mut names = Vec::new();
+
 	for part in value.split(|token| *token == Tok::Comma) {
 		names.push(match part {
 			[Tok::Str(name)] => format!("\"{name}\""),
 			[] => return None,
 			words => {
 				let words: Option<Vec<&str>> = words.iter().map(Tok::ident).collect();
+
 				words?.join(" ")
 			}
 		});
 	}
+
 	Some(names.join(", "))
 }
 
@@ -153,9 +163,11 @@ fn line_height(style: &mut Style, token: &Tok, cx: &Context<'_>) -> Option<()> {
 	} else {
 		(Some(cx.units.length(token)?.resolve(size)), None)
 	};
+
 	if height.is_some_and(|height| height < 0.0) {
 		return None;
 	}
+
 	style.text.font.line_height = height;
 	style.text.line_height_factor = factor;
 	Some(())
@@ -174,6 +186,16 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		.map(|value| style.text.hidden = value),
 		"pointer-events" => keyword(value, &[("auto", false), ("none", true)])
 			.map(|value| style.text.no_pointer = value),
+		// 継承するので、`auto` は親の値に戻す。
+		"user-select" => {
+			let inherited = cx.parent.text.no_select;
+
+			keyword(
+				value,
+				&[("auto", inherited), ("text", false), ("none", true)],
+			)
+			.map(|value| style.text.no_select = value)
+		}
 		"text-overflow" => keyword(value, &[("clip", false), ("ellipsis", true)])
 			.map(|value| style.paint.ellipsis = value),
 		"outline" => outline(style, value, cx),
@@ -186,6 +208,7 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			}),
 		_ => return None,
 	};
+
 	Some(done.into())
 }
 
@@ -197,6 +220,7 @@ fn outline(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
 		color: style.color(),
 	};
 	let mut visible = false;
+
 	for token in value {
 		if token.is("none") {
 			visible = false;
@@ -209,6 +233,7 @@ fn outline(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
 			outline.color = color(style, token)?;
 		}
 	}
+
 	style.paint.outline = (visible && outline.width > 0.0).then_some(outline);
 	Some(())
 }

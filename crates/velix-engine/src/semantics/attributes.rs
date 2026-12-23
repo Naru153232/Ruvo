@@ -25,6 +25,7 @@ pub fn role_of(element: &ElementData) -> Option<Role> {
 	};
 	// 押せる標準の部品を、操作できない役割で隠さない。
 	let role = role.filter(|role| native != Some(Role::Button) || is_operable(*role));
+
 	role.or(native)
 }
 
@@ -76,6 +77,7 @@ pub fn has_role(node: &Node, matches: fn(Role) -> bool) -> bool {
 /// 属性から状態を読む。
 pub fn state_of(element: &ElementData, role: Role, live: Live) -> SemanticsState {
 	let flag = |name: &str| given(element, name).map(|_| element.flag(name));
+
 	SemanticsState {
 		checked: checked(element, role),
 		selected: flag("aria-selected").or((role == Role::Tab).then_some(false)),
@@ -86,6 +88,7 @@ pub fn state_of(element: &ElementData, role: Role, live: Live) -> SemanticsState
 			.flatten(),
 		description: element.text("aria-description").map(str::to_owned),
 		live,
+		multiline: &*element.tag == "textarea",
 	}
 }
 
@@ -117,6 +120,7 @@ fn checked(element: &ElementData, role: Role) -> Option<Checked> {
 		}
 		_ => return None,
 	};
+
 	Some(match element.text(name) {
 		Some("mixed") => Checked::Mixed,
 		_ if element.flag(name) => Checked::True,
@@ -131,6 +135,7 @@ fn number(element: &ElementData, name: &str) -> Option<f32> {
 		Value::String(value) => value.trim().parse().ok()?,
 		_ => return None,
 	};
+
 	number.is_finite().then_some(number)
 }
 
@@ -145,6 +150,7 @@ fn level(element: &ElementData) -> u8 {
 fn range(element: &ElementData) -> Option<ValueRange> {
 	let min = number(element, "aria-valuemin").unwrap_or(0.0);
 	let max = number(element, "aria-valuemax").unwrap_or(100.0);
+
 	(min <= max).then(|| ValueRange {
 		min,
 		max,

@@ -13,12 +13,14 @@ velix-protocol = { path = "crates/velix-protocol" }
 velix-platform = { path = "crates/velix-platform" }
 velix-storage = { path = "crates/velix-storage", default-features = false }
 velix-notifications-apple = { path = "crates/velix-notifications-apple" }
+velix-location-apple = { path = "crates/velix-location-apple" }
 velix-engine = { path = "crates/velix-engine" }
 velix-js-jsc = { path = "crates/velix-js-jsc" }
 velix-js-quickjs = { path = "crates/velix-js-quickjs" }
 velix-text-parley = { path = "crates/velix-text-parley" }
 velix-render-cpu = { path = "crates/velix-render-cpu" }
 velix-render-apple = { path = "crates/velix-render-apple" }
+velix-desktop = { path = "crates/velix-desktop", default-features = false }
 velix-dev-client = { path = "crates/velix-dev-client" }
 
 serde = { version = "1", features = ["derive"] }

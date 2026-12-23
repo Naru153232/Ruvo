@@ -27,6 +27,8 @@ pub struct Server {
 struct Client {
 	id: u32,
 	platform: String,
+	/// 表示に使う名前。同じプラットフォームが並ぶときは、2つ目から番号を付ける。
+	name: String,
 	socket: WebSocket<TcpStream>,
 }
 
@@ -54,11 +56,13 @@ impl Server {
 		let listener = TcpListener::bind(("127.0.0.1", 0)).context("開発サーバーを開けません")?;
 		let address = listener.local_addr()?;
 		let mut bytes = [0u8; 32];
+
 		getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("乱数を作れません: {e}"))?;
 		let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
 
 		let (tx, joined) = mpsc::sync_channel(MAX_CLIENTS);
 		let expected = token.clone();
+
 		crate::listener::listen(listener, move |stream| {
 			if let Some(client) = handshake(stream, &expected) {
 				let _ = tx.try_send(client);
@@ -81,22 +85,14 @@ impl Server {
 	/// 新しい接続と、届いているメッセージを集める。待たない。
 	pub fn poll(&mut self) -> Vec<Event> {
 		let mut events = Vec::new();
-		while let Ok(mut client) = self.joined.try_recv() {
-			if self.clients.len() == MAX_CLIENTS {
-				continue;
-			}
-			self.next_id += 1;
-			client.id = self.next_id;
-			events.push(Event::Joined(client.id, client.platform.clone()));
-			self.clients.push(client);
-		}
+
 		self.clients.retain_mut(|client| {
 			// 連続して届いても、ファイルの監視と他の端末を待たせない。
 			for _ in 0..64 {
 				match client.socket.read() {
 					Ok(Message::Text(text)) => {
 						if let Ok(message) = EngineMessage::from_json(&text) {
-							events.push(Event::Message(client.platform.clone(), message));
+							events.push(Event::Message(client.name.clone(), message));
 						}
 					}
 					Ok(_) => {}
@@ -106,14 +102,42 @@ impl Server {
 						return true;
 					}
 					Err(_) => {
-						events.push(Event::Left(client.platform.clone()));
+						events.push(Event::Left(client.name.clone()));
 						return false;
 					}
 				}
 			}
+
 			true
 		});
+
+		// つなぎ直した端末が元の名前を使えるように、切れた接続を外してから加える。
+		while let Ok(mut client) = self.joined.try_recv() {
+			if self.clients.len() == MAX_CLIENTS {
+				continue;
+			}
+
+			self.next_id += 1;
+			client.id = self.next_id;
+			client.name = self.unused_name(&client.platform);
+			events.push(Event::Joined(client.id, client.name.clone()));
+			self.clients.push(client);
+		}
+
 		events
+	}
+
+	/// 接続中の端末と重ならない名前を決める。例: `web`、`web 2`。
+	fn unused_name(&self, platform: &str) -> String {
+		let mut name = platform.to_owned();
+		let mut number = 2;
+
+		while self.clients.iter().any(|client| client.name == name) {
+			name = format!("{platform} {number}");
+			number += 1;
+		}
+
+		name
 	}
 
 	/// `only` を指定すればその接続だけ、なければ全部に送る。
@@ -141,6 +165,7 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 	let Message::Text(text) = socket.read().ok()? else {
 		return None;
 	};
+
 	match EngineMessage::from_json(&text) {
 		Ok(EngineMessage::Hello {
 			protocol,
@@ -151,6 +176,7 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 			socket.get_ref().set_nonblocking(true).ok()?;
 			Some(Client {
 				id: 0,
+				name: String::new(),
 				platform,
 				socket,
 			})
@@ -159,8 +185,10 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 			if let Ok(EngineMessage::Hello { protocol, .. }) = other {
 				eprintln!("接続を拒否しました（protocol {protocol} またはトークンが違います）");
 			}
+
 			let _ = socket.close(None);
 			let _ = socket.flush();
+
 			None
 		}
 	}

@@ -4,7 +4,7 @@
 //! - アプリの起動
 //! - UIKit に依存する各モジュールの取りまとめ
 //!
-//! UIKit、Engine、JS はすべてメインスレッドで動く。例外は開発サーバーとの通信だけ。
+//! UIKit、Engine、JS はすべてメインスレッドで動く。例外は、開発サーバーとの通信と画像の展開だけ。
 
 mod accessibility;
 mod app;
@@ -13,6 +13,7 @@ mod back;
 mod camera;
 mod controller;
 mod host;
+mod indirect;
 mod keyboard;
 mod picture;
 mod platform;
@@ -22,6 +23,7 @@ mod text_query;
 mod text_types;
 mod text_view;
 mod touch;
+mod undo;
 mod viewport;
 
 use objc2::{ClassType, MainThreadMarker};
@@ -37,6 +39,7 @@ pub fn run() {
 		return;
 	};
 	let delegate = NSString::from_class(app::AppDelegate::class());
+
 	UIApplication::main(None, Some(&delegate), mtm);
 }
 
@@ -46,6 +49,7 @@ pub fn run() {
 /// 巻き戻しが始まる前に止める。
 fn abort_on_panic() {
 	let report = std::panic::take_hook();
+
 	std::panic::set_hook(Box::new(move |info| {
 		report(info);
 		std::process::abort();

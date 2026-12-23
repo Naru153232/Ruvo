@@ -51,6 +51,7 @@ impl ImeSession {
 		let Some(start) = self.prepare(editor) else {
 			return;
 		};
+
 		editor.replace_text(None, text);
 		place_cursor(editor, start, utf16_len(text), cursor);
 	}
@@ -61,15 +62,18 @@ impl ImeSession {
 			self.commit(editor, text, cursor);
 			return;
 		}
+
 		if self.prepare(editor).is_none() {
 			return;
 		}
+
 		// 変換中の文字の外にはキャレットを置けないので、端に寄せる。
 		let length = utf16_len(text);
 		let caret = snap(
 			text,
 			cursor_offset(0, length, cursor).clamp(0, length as i64),
 		);
+
 		editor.set_composing(text, caret..caret);
 	}
 
@@ -116,19 +120,25 @@ impl ImeSession {
 		};
 		let start = back(&state.text, keep.start, before, code_points);
 		let end = forward(&state.text, keep.end, after, code_points);
+
 		if (start, end) == (keep.start, keep.end) {
 			return;
 		}
+
 		editor.finish_composing();
+
 		// 後ろから消し、前の位置がずれないようにする。
 		if end > keep.end {
 			editor.replace_text(Some(keep.end..end), "");
 		}
+
 		if start < keep.start {
 			editor.replace_text(Some(start..keep.start), "");
 		}
+
 		let removed = keep.start - start;
 		let shift = |range: Range<usize>| range.start - removed..range.end - removed;
+
 		editor.set_selection(shift(state.selection));
 		self.region = composing.map(shift);
 	}
@@ -148,6 +158,7 @@ impl ImeSession {
 		let [start, end] = pair(state.selection);
 		let composing = self.region.clone().or(state.composing);
 		let [from, to] = composing.map_or([-1, -1], pair);
+
 		[start, end, from, to]
 	}
 
@@ -157,7 +168,9 @@ impl ImeSession {
 			editor.finish_composing();
 			editor.set_selection(region);
 		}
+
 		let state = editor.state()?;
+
 		Some(state.composing.unwrap_or(state.selection).start)
 	}
 }
@@ -168,10 +181,12 @@ fn place_cursor(editor: &mut impl TextEditor, start: usize, length: usize, curso
 	if cursor == 1 {
 		return;
 	}
+
 	let Some(state) = editor.state() else {
 		return;
 	};
 	let caret = snap(&state.text, cursor_offset(start, length, cursor));
+
 	editor.set_selection(caret..caret);
 }
 
@@ -182,12 +197,14 @@ fn cursor_offset(start: usize, length: usize, cursor: i32) -> i64 {
 	} else {
 		start as i64
 	};
+
 	base + i64::from(cursor)
 }
 
 /// 逆向きや範囲外の指定を、文書の中の範囲に直す。
 fn ordered(text: &str, start: i32, end: i32) -> Range<usize> {
 	let (start, end) = (start.min(end), start.max(end));
+
 	snap(text, start.into())..snap(text, end.into())
 }
 
@@ -199,22 +216,28 @@ fn utf16_len(text: &str) -> usize {
 /// 文書の中の位置に直す。絵文字などの途中なら、その文字の前に寄せる。
 fn snap(text: &str, position: i64) -> usize {
 	let mut offset = 0;
+
 	for character in text.chars() {
 		let next = offset + character.len_utf16();
+
 		if next as i64 > position {
 			break;
 		}
+
 		offset = next;
 	}
+
 	offset
 }
 
 /// `from` から前へ `count` だけ戻った位置を返す。文字の途中なら、その文字も含める。
 fn back(text: &str, from: usize, count: i32, code_points: bool) -> usize {
 	let count = usize::try_from(count).unwrap_or(0);
+
 	if !code_points {
 		return snap(text, from.saturating_sub(count) as i64);
 	}
+
 	let units: Vec<u16> = text.encode_utf16().take(from).collect();
 	let removed: usize = char::decode_utf16(units)
 		.map(|c| c.map_or(1, char::len_utf16))
@@ -223,6 +246,7 @@ fn back(text: &str, from: usize, count: i32, code_points: bool) -> usize {
 		.rev()
 		.take(count)
 		.sum();
+
 	from - removed
 }
 
@@ -231,19 +255,24 @@ fn forward(text: &str, from: usize, count: i32, code_points: bool) -> usize {
 	let count = usize::try_from(count).unwrap_or(0);
 	let mut offset = 0;
 	let mut passed = 0;
+
 	for character in text.chars() {
 		let enough = if code_points {
 			passed >= count
 		} else {
 			offset >= from.saturating_add(count)
 		};
+
 		if offset >= from {
 			if enough {
 				break;
 			}
+
 			passed += 1;
 		}
+
 		offset += character.len_utf16();
 	}
+
 	offset.max(from)
 }

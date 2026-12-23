@@ -47,8 +47,8 @@ pub struct PackagedApp<'a> {
 	pub resources: &'a [u8],
 	pub manifest: &'a str,
 	pub dex: &'a Path,
-	/// APK の `res/` に入れるファイル。`layout/name.xml` のような相対パスと中身の組。
-	pub res: &'a [(String, Vec<u8>)],
+	/// アイコンなどのリソースのフォルダ。指定がなければリソースを入れない。
+	pub res: Option<&'a Path>,
 }
 
 impl AndroidSdk {
@@ -66,6 +66,7 @@ impl AndroidSdk {
 	) -> Result<PathBuf, PackageError> {
 		let work = tempfile::tempdir_in(release).map_err(PackageError::io(release))?;
 		let contents = work.path().join("host");
+
 		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
 		self.compile_java(
 			&shell.join("java"),
@@ -75,19 +76,24 @@ impl AndroidSdk {
 			&contents,
 		)?;
 		let dex = contents.join("classes.dex");
+
 		if !dex.is_file() || contents.join("classes2.dex").exists() {
 			return Err(PackageError::missing(
 				"単一の classes.dex",
 				"ホストの Java ソースを確認してください。",
 			));
 		}
+
 		let library = release.join(crate::LIBRARY_FILE);
+
 		fs::copy(&library, contents.join(crate::LIBRARY_FILE))
 			.map_err(PackageError::io(&library))?;
 		let host = release.join("velix-android");
+
 		if host.try_exists().map_err(PackageError::io(&host))? {
 			fs::remove_dir_all(&host).map_err(PackageError::io(&host))?;
 		}
+
 		fs::rename(&contents, &host).map_err(PackageError::io(&host))?;
 		Ok(host)
 	}
@@ -109,11 +115,13 @@ impl AndroidSdk {
 	) -> Result<(), PackageError> {
 		for library in inputs.libraries {
 			let bytes = fs::read(library.path).map_err(PackageError::io(library.path))?;
+
 			elf::check(&bytes, library.abi).map_err(|reason| PackageError::Library {
 				path: library.path.to_owned(),
 				reason,
 			})?;
 		}
+
 		// 完成後に rename で移せるよう、出力先と同じ場所で作業する。
 		let parent = inputs
 			.output
@@ -125,6 +133,7 @@ impl AndroidSdk {
 			.tempdir_in(parent)
 			.map_err(PackageError::io(parent))?;
 		let apk = self.assemble(inputs, work.path(), files)?;
+
 		fs::rename(apk, inputs.output).map_err(PackageError::io(inputs.output))
 	}
 
@@ -136,6 +145,7 @@ impl AndroidSdk {
 		files: Option<PackagedApp<'_>>,
 	) -> Result<PathBuf, PackageError> {
 		let contents = work.join("contents");
+
 		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
 		let mut compiled = None;
 		let manifest = if let Some(PackagedApp {
@@ -146,16 +156,24 @@ impl AndroidSdk {
 			res,
 		}) = files
 		{
+			if let Some(res) = res {
+				compiled = Some(self.compile_resources(res, work)?);
+			}
+
 			let dir = contents.join("assets");
+
 			fs::create_dir(&dir).map_err(PackageError::io(&dir))?;
+
 			for (name, bytes) in [("application.js", script), ("resources.json", resources)] {
 				let path = dir.join(name);
+
 				fs::write(&path, bytes).map_err(PackageError::io(&path))?;
 			}
+
 			let path = work.join("AndroidManifest.xml");
+
 			fs::write(&path, manifest).map_err(PackageError::io(&path))?;
 			fs::copy(dex, contents.join("classes.dex")).map_err(PackageError::io(dex))?;
-			compiled = self.compile_resources(res, work)?;
 			path
 		} else {
 			self.compile_java(
@@ -176,14 +194,18 @@ impl AndroidSdk {
 			)?;
 			inputs.shell.join("AndroidManifest.xml")
 		};
+
 		for library in inputs.libraries {
 			let folder = contents.join("lib").join(library.abi.android_name());
+
 			fs::create_dir_all(&folder).map_err(PackageError::io(&folder))?;
 			let target = folder.join(crate::LIBRARY_FILE);
+
 			fs::copy(library.path, &target).map_err(PackageError::io(library.path))?;
 		}
 
 		let unaligned = work.join("unaligned.apk");
+
 		tool::run(
 			"aapt2",
 			Command::new(self.build_tool("aapt2"))
@@ -193,7 +215,7 @@ impl AndroidSdk {
 				.arg(self.android_jar())
 				.arg("-o")
 				.arg(&unaligned)
-				.args(compiled),
+				.args(&compiled),
 		)?;
 		// 共有ライブラリは展開せずに APK から直接読み込むので、圧縮しない（0）。
 		tool::run(
@@ -208,6 +230,7 @@ impl AndroidSdk {
 
 		let apk = work.join("aligned.apk");
 		let zipalign = self.build_tool("zipalign");
+
 		tool::run(
 			"zipalign",
 			Command::new(&zipalign)
@@ -224,37 +247,19 @@ impl AndroidSdk {
 		Ok(apk)
 	}
 
-	/// `res/` のファイルを aapt2 の中間形式にまとめる。ファイルがなければ何もしない。
-	fn compile_resources(
-		&self,
-		files: &[(String, Vec<u8>)],
-		work: &Path,
-	) -> Result<Option<PathBuf>, PackageError> {
-		if files.is_empty() {
-			return Ok(None);
-		}
-
-		let folder = work.join("res");
-		let output = work.join("res.zip");
-
-		for (name, bytes) in files {
-			let path = folder.join(name);
-			let parent = path.parent().unwrap_or(&folder);
-
-			fs::create_dir_all(parent).map_err(PackageError::io(parent))?;
-			fs::write(&path, bytes).map_err(PackageError::io(&path))?;
-		}
+	/// リソースを aapt2 の中間形式にまとめる。
+	fn compile_resources(&self, res: &Path, work: &Path) -> Result<PathBuf, PackageError> {
+		let output = work.join("resources.zip");
 
 		tool::run(
-			"aapt2 compile",
+			"aapt2",
 			Command::new(self.build_tool("aapt2"))
 				.args(["compile", "--dir"])
-				.arg(&folder)
+				.arg(res)
 				.arg("-o")
 				.arg(&output),
 		)?;
-
-		Ok(Some(output))
+		Ok(output)
 	}
 
 	/// Java のソースを `classes.dex` に変換し、`contents` に置く。
@@ -317,9 +322,11 @@ impl AndroidSdk {
 			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n}}\n",
 			features.storage, features.haptics
 		);
+
 		fs::write(&flags, definitions).map_err(PackageError::io(&flags))?;
 		let classes = work.join("classes.jar");
 		let folder = work.join("classes");
+
 		fs::create_dir_all(&folder).map_err(PackageError::io(&folder))?;
 		tool::run(
 			"javac",
@@ -361,6 +368,7 @@ impl AndroidSdk {
 	fn sign(&self, apk: &Path) -> Result<(), PackageError> {
 		let keystore = keystore::ensure(&self.java_tool("keytool"))?;
 		let password = format!("pass:{}", keystore::PASSWORD);
+
 		tool::run(
 			"apksigner",
 			Command::new(self.java_tool("java"))
@@ -383,9 +391,11 @@ impl AndroidSdk {
 fn find_files(folder: &Path, extension: &str) -> Result<Vec<PathBuf>, PackageError> {
 	let mut found = Vec::new();
 	let mut pending = vec![folder.to_owned()];
+
 	while let Some(folder) = pending.pop() {
 		for entry in fs::read_dir(&folder).map_err(PackageError::io(&folder))? {
 			let path = entry.map_err(PackageError::io(&folder))?.path();
+
 			if path.is_dir() {
 				pending.push(path);
 			} else if path.extension().is_some_and(|e| e == extension) {
@@ -393,6 +403,7 @@ fn find_files(folder: &Path, extension: &str) -> Result<Vec<PathBuf>, PackageErr
 			}
 		}
 	}
+
 	found.sort();
 	Ok(found)
 }

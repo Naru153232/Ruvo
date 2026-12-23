@@ -26,6 +26,7 @@ impl HostView {
 			.buttons
 			.borrow_mut()
 			.press(event.buttonNumber(), control);
+
 		if button.is_some() {
 			// 変換中に別の場所を押したら、macOS の入力欄と同じく、その時点の文字で確定する。
 			self.commit_marked_text();
@@ -41,16 +42,20 @@ impl HostView {
 			.buttons
 			.borrow_mut()
 			.release(event.buttonNumber());
+
 		if released.is_none() {
 			return;
 		}
+
 		let pointer = PointerEvent {
 			button: held,
 			..self.pointer_event(event, PointerPhase::Up)
 		};
+
 		self.drive(|host| host.engine.handle(Event::Pointer(pointer)));
 		// 外で離した場合、押している間に見送った「外へ出た」をここで伝える。
 		let point = self.convertPoint_fromView(event.locationInWindow(), None);
+
 		if !NSPointInRect(point, self.bounds()) {
 			self.pointer(event, PointerPhase::Leave);
 		}
@@ -59,12 +64,14 @@ impl HostView {
 	/// マウスのイベントを渡す。
 	pub fn pointer(&self, event: &NSEvent, phase: PointerPhase) {
 		let pointer = self.pointer_event(event, phase);
+
 		self.drive(|host| host.engine.handle(Event::Pointer(pointer)));
 	}
 
 	/// マウスのイベントを Engine の形にする。
 	fn pointer_event(&self, event: &NSEvent, phase: PointerPhase) -> PointerEvent {
 		let point = self.convertPoint_fromView(event.locationInWindow(), None);
+
 		PointerEvent {
 			id: MOUSE,
 			kind: PointerKind::Mouse,
@@ -84,16 +91,19 @@ impl HostView {
 			event.scrollingDeltaY(),
 			event.hasPreciseScrollingDeltas(),
 		);
+
 		// トラックパッドは、指を置いただけでも移動のないイベントを送る。
 		if (delta_x, delta_y) == (0.0, 0.0) {
 			return;
 		}
+
 		let wheel = WheelEvent {
 			x: point.x as f32,
 			y: point.y as f32,
 			delta_x,
 			delta_y,
 		};
+
 		self.drive(|host| host.engine.handle(Event::Wheel(wheel)));
 	}
 
@@ -102,6 +112,7 @@ impl HostView {
 		if event.r#type() != NSEventType::KeyDown || !modifiers(event).meta || self.is_composing() {
 			return false;
 		}
+
 		// 使われなければ、同じイベントが keyDown: にも届くことがある。
 		self.ivars().sent_key.set(event.timestamp());
 		self.send_key_down(event)
@@ -112,10 +123,12 @@ impl HostView {
 		// 変換中のキーは IME のものである。確定の Enter などをアプリに見せない。
 		if !self.is_composing() {
 			let sent = self.ivars().sent_key.get() == event.timestamp();
+
 			if !sent && self.send_key_down(event) {
 				return;
 			}
 		}
+
 		// アプリの処理で編集中の欄が変わることがあるので、ここで調べる。
 		if self.ivars().input.get().is_some() {
 			self.interpretKeyEvents(&NSArray::from_slice(&[event]));
@@ -138,6 +151,7 @@ impl HostView {
 			event.isARepeat(),
 			modifiers,
 		);
+
 		self.drive(|host| host.engine.handle(Event::Key(key)))
 			.unwrap_or(false)
 	}
@@ -149,6 +163,7 @@ impl HostView {
 			.keyboard
 			.borrow_mut()
 			.release(event.keyCode(), modifiers(event));
+
 		self.send_keys(key);
 	}
 
@@ -159,12 +174,14 @@ impl HostView {
 			.keyboard
 			.borrow_mut()
 			.change_modifier(event.keyCode(), modifiers(event));
+
 		self.send_keys(keys);
 	}
 
 	/// 押されているキーをすべて離す。
 	pub fn release_keys(&self) {
 		let keys = self.ivars().keyboard.borrow_mut().release_all();
+
 		self.send_keys(keys);
 	}
 
@@ -181,6 +198,7 @@ impl HostView {
 /// 押されている修飾キーを Engine の形にする。
 fn modifiers(event: &NSEvent) -> Modifiers {
 	let flags = event.modifierFlags();
+
 	Modifiers {
 		shift: flags.contains(NSEventModifierFlags::Shift),
 		ctrl: flags.contains(NSEventModifierFlags::Control),

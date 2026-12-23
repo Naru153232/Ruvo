@@ -49,8 +49,10 @@ impl Tok {
 /// 区切り文字または終わりまでを字句にする。読めない字句があれば `None`。
 pub fn read_tokens(parser: &mut Parser<'_>) -> Option<Vec<Tok>> {
 	let mut out = Vec::new();
+
 	while let Ok(token) = parser.next() {
 		let token = token.clone();
+
 		out.push(match token {
 			Token::Ident(name) => Tok::Ident((&*name).into()),
 			Token::QuotedString(text) => Tok::Str((&*text).into()),
@@ -70,6 +72,7 @@ pub fn read_tokens(parser: &mut Parser<'_>) -> Option<Vec<Tok>> {
 			_ => return None,
 		});
 	}
+
 	Some(out)
 }
 
@@ -98,6 +101,7 @@ pub fn has_var(tokens: &[Tok]) -> bool {
 /// `var()` を展開する。定義も代わりの値もない、または循環しているときは `None`。
 pub fn expand_vars(tokens: &[Tok], vars: &Vars) -> Option<Vec<Tok>> {
 	let mut out = Vec::new();
+
 	expand_into(tokens, vars, 0, &mut out)?;
 	Some(out)
 }
@@ -107,35 +111,43 @@ fn expand_into(tokens: &[Tok], vars: &Vars, depth: usize, out: &mut Vec<Tok>) ->
 	if depth > MAX_DEPTH {
 		return None;
 	}
+
 	for token in tokens {
 		if out.len() > MAX_EXPANDED {
 			return None;
 		}
+
 		match token {
 			Tok::Func(name, args) if &**name == "var" => {
 				expand_var(args, vars, depth, out)?;
 			}
 			Tok::Func(name, args) => {
 				let mut inner = Vec::new();
+
 				expand_into(args, vars, depth, &mut inner)?;
 				out.push(Tok::Func(name.clone(), inner));
 			}
 			other => out.push(other.clone()),
 		}
 	}
+
 	Some(())
 }
 
 /// 1つの `var(--name, 代わりの値)` を展開する。
 fn expand_var(args: &[Tok], vars: &Vars, depth: usize, out: &mut Vec<Tok>) -> Option<()> {
 	let name = args.first()?.ident()?;
+
 	if let Some(value) = vars.get(name) {
 		let start = out.len();
+
 		if expand_into(value, vars, depth + 1, out).is_some() {
 			return Some(());
 		}
+
 		out.truncate(start);
 	}
+
 	match args.get(1) {
 		Some(Tok::Comma) => expand_into(&args[2..], vars, depth + 1, out),
 		_ => None,
@@ -158,6 +170,7 @@ mod tests {
 	/// 展開した結果が `expected` と同じかを確認する。
 	fn check(input: &str, vars: &Vars, expected: Option<&str>) {
 		let expanded = expand_vars(&tokenize(input).unwrap(), vars);
+
 		assert_eq!(
 			expanded,
 			expected.map(|text| tokenize(text).unwrap()),
@@ -169,6 +182,7 @@ mod tests {
 	#[test]
 	fn vars_expand_with_nesting_and_fallbacks() {
 		let vars = vars(&[("--a", "4px"), ("--b", "calc(var(--a) * 2)")]);
+
 		check("var(--b) solid", &vars, Some("calc(4px * 2) solid"));
 		check("var(--none, 1px 2px)", &vars, Some("1px 2px"));
 		check("var(--none, var(--a))", &vars, Some("4px"));
@@ -195,6 +209,7 @@ mod tests {
 			.zip(&values)
 			.map(|(name, value)| (name.as_str(), value.as_str()))
 			.collect();
+
 		check("var(--v29)", &vars(&list), None);
 	}
 }

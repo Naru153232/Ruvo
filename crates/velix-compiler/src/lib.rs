@@ -27,9 +27,11 @@ mod package;
 mod packages;
 mod parallel;
 mod references;
+mod release;
 mod resolve;
 mod script;
 mod sdk;
+mod stable;
 mod style;
 mod types;
 mod ui;
@@ -62,6 +64,7 @@ impl Compiler {
 	/// `root` はプロジェクトのディレクトリ、`entry` は `root` から見たアプリの開始モジュール。
 	pub fn new(root: impl AsRef<Path>, entry: &str) -> Self {
 		let root = root.as_ref();
+
 		Compiler {
 			root: root.canonicalize().unwrap_or_else(|_| root.to_path_buf()),
 			entry: entry.trim_start_matches("./").to_string(),
@@ -81,6 +84,7 @@ impl Compiler {
 		self.assets.clear();
 		self.prefetch();
 		let state = self.collect()?;
+
 		self.sent = Some(state);
 
 		if let Some(cache) = &self.cache {
@@ -97,11 +101,13 @@ impl Compiler {
 		if self.sent.is_none() {
 			return self.build_all();
 		}
+
 		self.invalidate(paths);
 
 		let state = self.collect()?;
 		let before = self.sent.take().unwrap_or_default();
 		let update = update::between(&self.entry, &before, &state);
+
 		self.sent = Some(state);
 		Ok(update)
 	}
@@ -114,8 +120,10 @@ impl Compiler {
 		let changed: Vec<PathBuf> = paths.iter().filter_map(|path| real(path)).collect();
 		let fresh = |id: &String| {
 			let here = real(Path::new(id));
+
 			!here.is_some_and(|here| changed.iter().any(|path| here.starts_with(path)))
 		};
+
 		self.scripts.retain(|id, _| fresh(id));
 		self.styles.retain(|id, _| fresh(id));
 		self.assets.retain(|id, _| fresh(id));
@@ -145,6 +153,7 @@ impl Compiler {
 			errors: Vec::new(),
 		};
 		let entry = self.entry.clone();
+
 		if !resolve::is_script(&entry) {
 			walk.errors.push(diagnostics::whole_file(
 				&entry,
@@ -158,10 +167,12 @@ impl Compiler {
 				"the entry file does not exist",
 			));
 		}
+
 		// 到達できなくなった依存をキャッシュから除く。
 		self.scripts.retain(|id, _| walk.seen.contains(id));
 		self.styles.retain(|id, _| walk.seen.contains(id));
 		self.assets.retain(|id, _| walk.seen.contains(id));
+
 		if walk.errors.is_empty() {
 			Ok(walk.state)
 		} else {
@@ -174,18 +185,22 @@ impl Compiler {
 		if !walk.seen.insert(id.to_string()) {
 			return;
 		}
+
 		if let Some(embedded) = sdk::lookup(id) {
 			match embedded {
 				Ok(source) => {
 					for import in &source.imports {
 						self.visit(&import.id, walk);
 					}
+
 					walk.state.sdk.push(&source.module);
 				}
 				Err(errors) => walk.errors.extend_from_slice(&errors.0),
 			}
+
 			return;
 		}
+
 		if let Err(reason) = resolve::local_file(&self.root, id) {
 			self.scripts.remove(id);
 			self.styles.remove(id);
@@ -193,6 +208,7 @@ impl Compiler {
 			walk.errors.push(diagnostics::whole_file(id, reason));
 			return;
 		}
+
 		if resolve::is_css(id) {
 			match self.style(id) {
 				Ok(sheet) => {
@@ -203,10 +219,12 @@ impl Compiler {
 							Err(message) => walk.errors.push(sheet.error(id, import, message)),
 						}
 					}
+
 					walk.style(id, sheet);
 				}
 				Err(error) => walk.errors.push(error),
 			}
+
 			return;
 		}
 
@@ -215,6 +233,7 @@ impl Compiler {
 				Ok(asset) => walk.asset(asset),
 				Err(error) => walk.errors.push(error),
 			}
+
 			return;
 		}
 
@@ -227,14 +246,18 @@ impl Compiler {
 			.iter()
 			.map(|i| i.id.clone())
 			.collect();
+
 		for import in &imports {
 			self.visit(import, walk);
 		}
+
 		// 依存先を先に登録する。import() の対象は実行時に呼び出した時点で評価する。
 		let script = &self.scripts[id];
+
 		if let Some(counts) = script.ui {
 			walk.state.ui.insert(id.to_string(), counts);
 		}
+
 		walk.state.modules.push(Module {
 			id: id.to_string(),
 			code: script.code.clone(),
@@ -247,7 +270,9 @@ impl Compiler {
 		if let Some(asset) = self.assets.get(id) {
 			return Ok(asset.clone());
 		}
+
 		let asset = assets::read(&self.root, id)?;
+
 		self.assets.insert(id.to_string(), asset.clone());
 		Ok(asset)
 	}
@@ -257,7 +282,9 @@ impl Compiler {
 		if let Some(sheet) = self.styles.get(id) {
 			return Ok(sheet.clone());
 		}
+
 		let sheet = load_sheet(&self.root, id)?;
+
 		self.styles.insert(id.to_string(), sheet.clone());
 		Ok(sheet)
 	}
@@ -267,10 +294,12 @@ impl Compiler {
 fn load_sheet(root: &Path, id: &str) -> Result<Sheet, Diagnostic> {
 	let source = read(root, id)?;
 	let (css, imports) = css_import::extract(&source);
+
 	style::check(id, &css)?;
 
 	let (css, exports) = if css_modules::is_css_module(id) {
 		let (css, exports) = css_modules::scope(id, &css);
+
 		(css, Some(exports))
 	} else {
 		(css, None)
@@ -316,6 +345,7 @@ impl Walk {
 	/// asset と、その id を表すモジュールを加える。
 	fn asset(&mut self, asset: Asset) {
 		let script = assets::script(&asset.id);
+
 		self.state.modules.push(Module {
 			id: asset.id.clone(),
 			code: script.code,
@@ -327,6 +357,7 @@ impl Walk {
 	/// スタイルを加える。CSS Modules なら対応表のモジュールも加える。
 	fn style(&mut self, id: &str, sheet: Sheet) {
 		let id = id.to_string();
+
 		if let Some(code) = sheet.exports {
 			self.state.modules.push(Module {
 				id: id.clone(),
@@ -334,6 +365,7 @@ impl Walk {
 				map: None,
 			});
 		}
+
 		self.state.styles.push(Style { id, css: sheet.css });
 	}
 }
@@ -342,5 +374,6 @@ impl Walk {
 fn read(root: &Path, id: &str) -> Result<String, Diagnostic> {
 	let path =
 		resolve::local_file(root, id).map_err(|reason| diagnostics::whole_file(id, reason))?;
+
 	fs::read_to_string(path).map_err(|e| diagnostics::whole_file(id, format!("cannot read: {e}")))
 }

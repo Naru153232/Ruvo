@@ -29,16 +29,19 @@ export default defineConfig({
 | 項目 | 省略時 | 用途 |
 |---|---|---|
 | `name` | Velix | 配布版のアプリ名、Web のタイトル。前後の空白や制御文字を除く 1〜60 字 |
-| `permissions.location` | なし | `"approximate"` で Android 同梱版の[概算の位置](location.md)を選択。アプリ専用の `appId` と対応する SDK の使用が必要 |
+| `permissions.location` | なし | `"approximate"` で Android と macOS の同梱版の[概算の位置](location.md)を選択。アプリ専用の `appId` と対応する SDK の使用が必要 |
 | `version` | 0.1.0 | Apple の短縮版番号と Android の versionName。0 を除き先頭ゼロのない 3 組の数字 |
+| `icon` | 各 OS の標準 | 配布版のアイコン。プロジェクト内の正方形の PNG（192 画素以上、1024 を推奨）。macOS、iOS、Android に使う |
+| `splash` | 空の起動画面 | iOS と Android の起動画面。`image` はプロジェクト内の PNG で 3 倍の解像度として中央に置く。`backgroundColor` は `#RRGGBB`（省略時は白）。Android 12 以降は画像が OS の起動画面の丸い枠に収まるので、余白を持たせる |
+| `widgets` | なし | Android の同梱版の[ウィジェット](../use/widgets.md)。`name`、`title`、`size` の一覧を 8 個まで |
 | `appId` | dev.velix.app.local、macOS は末尾に .macos | Apple と Android の識別子。英字で始まる英数字の区間を 2 個以上、ピリオドでつなぐ。開発ホストの ID は予約済み |
 | `platforms` | 全対象 | `dev` と `build` の対象を制限する。省略時の起動対象は Mac なら macOS、ほかは Web。対象外ならリスト先頭を使う |
 | `development.hotReload` | true | false で保存の監視を停止する。初回の変換と接続は行う |
 | `development.preserveState` | true | false でスクリプト更新時にアプリを再評価し、コンポーネントの状態を作り直す。CSS 単独では維持する |
 | `development.openBrowser` | true | false で Web の URL だけを表示する。`--browser` と `--no-open` の指定が優先 |
-| `build.optimize` | balanced | Rust の最適化設定を選ぶ。`size` と `speed` も指定可能。`--optimize` が優先 |
+| `build.optimize` | balanced | Rust の最適化設定を選ぶ。`debug`、`size`、`speed` も指定可能。`debug` は記号を残し、JS、CSS、画像を縮めない。`--optimize` が優先 |
 | `build.treeShaking` | true | JS の到達しないモジュールを外す。解析できない参照がある場合は残す。関数ごとの削除は今後の課題 |
-| `build.minify` | true | OXC のコード生成で同梱 JS のコメントや余分な空白を削減する。変数名の短縮は行わない |
+| `build.minify` | true | 同梱する JS と CSS のコメントや余分な空白を削減する。JS の変数名と CSS の値は書き換えない |
 
 配布物のファイル名は `Velix.app`、`Velix.apk` のままです。開発時のホスト名と署名情報には上の値を適用しません。`platforms` に将来の対象を記述できても、未実装のホストは起動できません。
 

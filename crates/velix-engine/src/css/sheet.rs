@@ -62,6 +62,7 @@ struct Scope {
 /// CSSを読む。失敗はせず、読めなかった部分は警告に入る。
 pub fn parse_sheet(css: &str) -> Sheet {
 	let mut sheet = Sheet::default();
+
 	sheet.parse_rules(&mut Parser::new(css), &Scope::default());
 	sheet
 }
@@ -70,6 +71,7 @@ pub fn parse_sheet(css: &str) -> Sheet {
 pub fn parse_inline(css: &str) -> (Rc<[Declaration]>, Vec<Warning>) {
 	let mut sheet = Sheet::default();
 	let declarations = sheet.parse_body(&mut Parser::new(css), None);
+
 	(declarations.into(), sheet.warnings)
 }
 
@@ -89,6 +91,7 @@ impl Sheet {
 				Token::AtKeyword(name) => Ok(name.to_ascii_lowercase()),
 				_ => Err(ParseError::<()>::unexpected_token()),
 			});
+
 			match at_rule {
 				Ok(name) => self.parse_at_rule(&name, parser, scope),
 				Err(_) => self.parse_style_rule(parser, scope),
@@ -103,11 +106,14 @@ impl Sheet {
 		let prelude = parser
 			.parse_until_before(delimiters, |parser| {
 				let start = parser.position();
+
 				while parser.next().is_ok() {}
+
 				Ok::<_, ParseError<()>>(parser.slice_from(start).trim().to_owned())
 			})
 			.unwrap_or_default();
 		let has_block = matches!(parser.next(), Ok(Token::CurlyBracketBlock));
+
 		match (name, has_block) {
 			// `:` は字句に含めないので、読む前に空白へ置き換える。
 			("media", true) => {
@@ -116,6 +122,7 @@ impl Sheet {
 					return self.warn(line, format!("未対応の条件です: @media {prelude}"));
 				};
 				let mut scope = scope.clone();
+
 				scope.media.push(Rc::new(media));
 				self.parse_block(parser, &scope);
 			}
@@ -123,6 +130,7 @@ impl Sheet {
 				let keyframes = parser.parse_nested_block(|parser| {
 					Ok::<_, ParseError<()>>(self.parse_keyframes(&prelude, parser))
 				});
+
 				self.keyframes.extend(keyframes);
 			}
 			("charset", false) => {}
@@ -136,10 +144,12 @@ impl Sheet {
 			match scope.outer.clone() {
 				Some(outer) => {
 					let declarations = self.parse_body(parser, Some(scope));
+
 					self.push_rule(outer, scope, declarations);
 				}
 				None => self.parse_rules(parser, scope),
 			}
+
 			Ok::<_, ParseError<()>>(())
 		});
 	}
@@ -153,9 +163,11 @@ impl Sheet {
 			parse_list(parser, scope.outer.as_ref())
 		});
 		let text = parser.slice_from(start).trim().to_owned();
+
 		if !matches!(parser.next(), Ok(Token::CurlyBracketBlock)) {
 			return self.warn(line, format!("ルールの形が正しくありません: {text}"));
 		}
+
 		let Ok(selectors) = selectors else {
 			return self.warn(line, format!("未対応のセレクターです: {text}"));
 		};
@@ -163,6 +175,7 @@ impl Sheet {
 			outer: Some(selectors.into()),
 			media: scope.media.clone(),
 		};
+
 		self.parse_block(parser, &inner);
 	}
 
@@ -187,20 +200,27 @@ impl Sheet {
 	/// 入れ子のルールは外側より後に効くよう、それまでの宣言を先に登録する。
 	fn parse_body(&mut self, parser: &mut Parser<'_>, scope: Option<&Scope>) -> Vec<Declaration> {
 		let mut declarations = Vec::new();
+
 		loop {
 			while parser.try_parse(|parser| parser.expect_semicolon()).is_ok() {}
+
 			if parser.is_exhausted() {
 				return declarations;
 			}
+
 			let start = parser.state();
 			let is_declaration = matches!(parser.next(), Ok(Token::Ident(_)));
+
 			parser.reset(&start);
+
 			match scope {
 				Some(scope) if !is_declaration => {
 					if let Some(outer) = &scope.outer {
 						let done = std::mem::take(&mut declarations);
+
 						self.push_rule(outer.clone(), scope, done);
 					}
+
 					self.parse_nested_rule(parser, scope);
 				}
 				_ => declarations.extend(self.parse_declaration(parser)),
@@ -214,6 +234,7 @@ impl Sheet {
 			Token::AtKeyword(name) => Ok(name.to_ascii_lowercase()),
 			_ => Err(ParseError::<()>::unexpected_token()),
 		});
+
 		match at_rule {
 			Ok(name) => self.parse_at_rule(&name, parser, scope),
 			Err(_) => self.parse_style_rule(parser, scope),
@@ -235,6 +256,7 @@ impl Sheet {
 			self.warn(line, format!("宣言を読めません: {text}"));
 			return None;
 		};
+
 		match check(&declaration) {
 			Applied::Yes => return Some(declaration),
 			Applied::InvalidValue => self.warn(line, format!("未対応の値です: {text}")),
@@ -245,30 +267,36 @@ impl Sheet {
 				);
 			}
 		}
+
 		None
 	}
 
 	/// `@keyframes` の中を読む。
 	fn parse_keyframes(&mut self, name: &str, parser: &mut Parser<'_>) -> Keyframes {
 		let mut frames: Vec<(f32, Rc<[Declaration]>)> = Vec::new();
+
 		while !parser.is_exhausted() {
 			let line = parser.current_source_location().line;
 			let positions = parser.parse_until_before(Delimiter::CurlyBracketBlock, |parser| {
 				parser.parse_comma_separated(keyframe_position)
 			});
+
 			if !matches!(parser.next(), Ok(Token::CurlyBracketBlock)) {
 				self.warn(line, format!("@keyframes {name} の形が正しくありません"));
 				break;
 			}
+
 			let body: Rc<[Declaration]> = parser
 				.parse_nested_block(|parser| Ok::<_, ParseError<()>>(self.parse_body(parser, None)))
 				.unwrap_or_default()
 				.into();
+
 			match positions {
 				Ok(list) => frames.extend(list.into_iter().map(|at| (at, body.clone()))),
 				Err(_) => self.warn(line, format!("@keyframes {name} の位置を読めません")),
 			}
 		}
+
 		frames.sort_by(|a, b| a.0.total_cmp(&b.0));
 		Keyframes {
 			name: name.into(),
@@ -290,15 +318,18 @@ fn keyframe_position(parser: &mut Parser<'_>) -> Result<f32> {
 /// 宣言の名前、値、`!important` を読む。
 fn read_declaration(parser: &mut Parser<'_>) -> Result<Declaration> {
 	let name = parser.expect_ident_cloned()?;
+
 	parser.expect_colon()?;
 	let custom = name.starts_with("--");
 	let value = parser.parse_until_before(Delimiter::Bang, |parser| {
 		read_tokens(parser).ok_or_else(ParseError::<()>::unexpected_token)
 	})?;
 	let important = parser.try_parse(cssparser::parse_important).is_ok();
+
 	if !custom && value.is_empty() {
 		return Err(ParseError::unexpected_token());
 	}
+
 	Ok(Declaration {
 		name: match custom {
 			true => (&*name).into(),
@@ -315,6 +346,7 @@ fn check(declaration: &Declaration) -> Applied {
 	if declaration.name.starts_with("--") {
 		return Applied::Yes;
 	}
+
 	let viewport = Viewport::new(1000.0, 1000.0, 1.0);
 	let parent = Style::default();
 	let cx = Context {
@@ -331,6 +363,7 @@ fn check(declaration: &Declaration) -> Applied {
 		&declaration.value,
 		&cx,
 	);
+
 	// 変数を含む値は、展開するまで正しいかわからない。
 	match (result, declaration.has_var) {
 		(Applied::InvalidValue, true) => Applied::Yes,
