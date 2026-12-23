@@ -263,6 +263,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/picker.ts"),
 	),
 	(
+		"velix/list",
+		"list.ts",
+		include_str!("../../../packages/velix/src/list.ts"),
+	),
+	(
 		"velix/layout",
 		"layout.ts",
 		include_str!("../../../packages/velix/src/layout.ts"),
@@ -337,6 +342,7 @@ fn implementation(
 		("velix", "animate" | "spring") => Some("velix/animation"),
 		("velix", "Canvas") => Some("velix/canvas"),
 		("velix", "createForm") => Some("velix/form"),
+		("velix", "VirtualList") => Some("velix/list"),
 		(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"

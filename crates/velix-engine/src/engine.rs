@@ -758,6 +758,14 @@ fn viewport_payload(viewport: &Viewport) -> Value {
 		"reducedMotion": viewport.reduced_motion,
 		"fontScale": TextScale::new(viewport.font_scale).factor(),
 		"highContrast": viewport.high_contrast,
+		"fold": viewport.fold.map(|fold| json!({
+			"x": fold.bounds.x,
+			"y": fold.bounds.y,
+			"width": fold.bounds.width,
+			"height": fold.bounds.height,
+			"posture": if fold.half_opened { "half-opened" } else { "flat" },
+			"separating": fold.separating,
+		})),
 		"colorScheme": if viewport.color_scheme == velix_platform::ColorScheme::Dark { "dark" } else { "light" },
 	})
 }

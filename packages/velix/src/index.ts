@@ -26,5 +26,7 @@ export type {
 	TabsProps,
 	TimePickerProps,
 } from "velix/picker";
+export { VirtualList } from "velix/list";
+export type { VirtualListProps } from "velix/list";
 export { createForm } from "velix/form";
 export type { Form, FormErrors, FormOptions } from "velix/form";

@@ -3,8 +3,9 @@
 //! 主な機能
 //! - 物理ピクセルから論理ピクセルへの変換
 //! - セーフエリアと、キーボードに隠れる高さの計算
+//! - 折り目の位置の変換
 
-use velix_platform::{ColorScheme, Insets, Viewport};
+use velix_platform::{ColorScheme, Fold, Insets, Rect, Viewport};
 
 /// Java 側が集めたウィンドウの状態。長さは物理ピクセル。
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,6 +24,8 @@ pub struct WindowMetrics {
 	pub reduced_motion: bool,
 	/// 高コントラスト文字の設定。
 	pub high_contrast: bool,
+	/// 折り目。長さは物理ピクセル。
+	pub fold: Option<Fold>,
 }
 
 impl WindowMetrics {
@@ -51,6 +54,15 @@ impl WindowMetrics {
 		viewport.reduced_motion = self.reduced_motion;
 		viewport.font_scale = self.font_scale;
 		viewport.high_contrast = self.high_contrast;
+		viewport.fold = self.fold.map(|fold| Fold {
+			bounds: Rect {
+				x: fold.bounds.x / self.density,
+				y: fold.bounds.y / self.density,
+				width: logical(fold.bounds.width),
+				height: logical(fold.bounds.height),
+			},
+			..fold
+		});
 
 		if self.dark {
 			viewport.color_scheme = ColorScheme::Dark;
