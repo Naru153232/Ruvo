@@ -96,6 +96,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 		id,
 		source,
 		hooks,
+		stable: crate::stable::Stable::new(&parsed.program),
 		edits: Vec::new(),
 	};
 	let mut default = None;
@@ -249,6 +250,8 @@ struct Marker<'s> {
 	id: &'s str,
 	source: &'s str,
 	hooks: HashSet<&'s str>,
+	/// effect と computed を取り込んでいるファイルだけ、使い回せる呼び出しを調べる。
+	stable: Option<crate::stable::Stable>,
 	/// ソースへの置換 `(開始, 終了, 文字列)`。
 	edits: Vec<(usize, usize, String)>,
 }
@@ -300,12 +303,19 @@ impl<'s> Marker<'s> {
 		}
 	}
 
-	/// コンポーネント直下の state 宣言に変数名のキーを付ける。
+	/// コンポーネント直下の state 宣言に変数名のキーを、使い回せる effect と computed に
+	/// 通し番号のキーを付ける。
 	fn component_body(&mut self, body: &[Statement<'s>]) {
 		for statement in body {
 			if let Statement::VariableDeclaration(declaration) = statement {
 				self.keys(declaration, "");
 			}
+		}
+
+		let reusable = self.stable.as_ref().map(|stable| stable.keys(body));
+
+		for (at, key) in reusable.into_iter().flatten() {
+			self.insert(at, key);
 		}
 	}
 
