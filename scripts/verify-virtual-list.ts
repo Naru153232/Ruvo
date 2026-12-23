@@ -43,7 +43,7 @@ assert.equal(label(rows().at(-1)!), "item 9");
 
 const variable = { items, estimatedItemSize: 50, height: 100, renderItem };
 
-render(jsx(VirtualList<string>, { ...variable, key: "variable" }));
+render(jsx(VirtualList<string>, variable, "variable"));
 assert.equal(host.root!.props["data-velix-anchor"], "y");
 
 host.emit(rows()[0]!.id, "measure", { width: 300, height: 100 });
@@ -58,8 +58,7 @@ render(jsx(VirtualList<string>, {
 	width: 200,
 	horizontal: true,
 	renderItem,
-	key: "horizontal",
-}));
+}, "horizontal"));
 host.emit(host.root!.id, "scroll", { left: 4000, top: 0 });
 assert.equal(label(rows()[0]!), "item 96");
 assert.equal(host.root!.children[0]!.props.style, "width: 3840px");
