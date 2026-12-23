@@ -45,4 +45,4 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 部分対応 | `transition` `animation` は 一括指定だけ。個別の `transition-*` `animation-*` は未対応 |
 | 未対応 | `grid*` `float` `filter` `backdrop-filter` `clip-path` `mask` `text-shadow` `text-transform` `border-style` の破線 |
 
-`import` した `.ttf` と `.otf` は、フォントの中の書体名を `font-family` に書いて使う。
+`import` した `.ttf`、`.otf`、`.ttc` は、フォントの中の書体名を `font-family` に書いて使う。
