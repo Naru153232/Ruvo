@@ -14,11 +14,15 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
 use std::time::Duration;
 
+use tungstenite::client::client_with_config;
+use tungstenite::protocol::WebSocketConfig;
 use tungstenite::{Message, WebSocket};
 use velix_protocol::EngineMessage;
 
 use crate::config::DevConfig;
 
+/// 1回の更新の上限。画像とフォントをまとめて受け取れる大きさにする。
+const MAX_UPDATE: usize = 512 << 20;
 /// 接続と最初のやり取りに許す時間。
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// 受信を待つ間隔。送信はこの時間だけ遅れることがある。受信は届き次第処理する。
@@ -145,7 +149,11 @@ fn connect(config: &DevConfig, platform: &str) -> Result<WebSocket<TcpStream>, S
 			.set_write_timeout(Some(CONNECT_TIMEOUT))
 			.map_err(text)?;
 		let url = format!("ws://{}/", config.authority);
-		let (mut socket, _) = tungstenite::client(url, stream).map_err(|e| e.to_string())?;
+		let limits = WebSocketConfig::default()
+			.max_message_size(Some(MAX_UPDATE))
+			.max_frame_size(Some(MAX_UPDATE));
+		let (mut socket, _) =
+			client_with_config(url, stream, Some(limits)).map_err(|e| e.to_string())?;
 		let hello = EngineMessage::hello(&*config.token, platform).to_json();
 		socket
 			.send(Message::text(hello))

@@ -88,3 +88,17 @@ fn closes_on_drop() {
 	drop(link);
 	assert!(matches!(socket.read(), Ok(Message::Close(_)) | Err(_)));
 }
+
+/// アセットを多く含む大きな更新も受け取れる。
+#[test]
+fn receives_large_updates() {
+	let (listener, _link, events) = start();
+	let mut socket = accept(&listener);
+	assert_eq!(events.recv_timeout(WAIT), Ok(LinkEvent::Connected));
+	let length = 80 << 20;
+	socket.send(Message::text("a".repeat(length))).unwrap();
+	match events.recv_timeout(WAIT) {
+		Ok(LinkEvent::Message(text)) => assert_eq!(text.len(), length),
+		other => panic!("受け取れない: {:?}", other.map(|_| "別のイベント")),
+	}
+}
