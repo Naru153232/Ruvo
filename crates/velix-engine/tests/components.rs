@@ -8,12 +8,15 @@ use velix_platform::{Event, Insets, Viewport, WheelEvent};
 /// 根の下に `class` を持つ要素を順に置き、色の付いた要素の位置を返す。
 fn place(root: &str, children: &[&str], css: &str) -> Vec<[f32; 4]> {
 	let mut ops = format!("['create',1,'view'],['prop',1,'class','{root}'],['root',1]");
+
 	for (index, class) in children.iter().enumerate() {
 		let id = index + 2;
+
 		ops += &format!(
 			",['create',{id},'view'],['prop',{id},'class','{class}'],['insert',1,{id},null]"
 		);
 	}
+
 	App::with_ops(&ops, &format!(".item{{background:red;flex-shrink:0}}{css}")).boxes()
 }
 
@@ -22,6 +25,7 @@ fn place(root: &str, children: &[&str], css: &str) -> Vec<[f32; 4]> {
 fn row_and_spacer() {
 	let css = ".item{width:50px;height:20px}";
 	let boxes = place("velix-row", &["item", "velix-spacer", "item"], css);
+
 	assert_eq!(boxes, [[0.0, 0.0, 50.0, 20.0], [350.0, 0.0, 50.0, 20.0]]);
 }
 
@@ -30,8 +34,10 @@ fn row_and_spacer() {
 fn divider_follows_the_direction() {
 	// 根の要素は画面全体の高さになる。
 	let column = place("", &["velix-divider"], "");
+
 	assert_eq!(column, [[0.0, 0.0, 400.0, 1.0]]);
 	let row = place("velix-row", &["velix-divider"], "");
+
 	assert_eq!(row, [[0.0, 0.0, 1.0, 300.0]]);
 }
 
@@ -43,12 +49,14 @@ fn scroll_view_keeps_child_sizes() {
 		['create',3,'view'],['prop',3,'class','a'],['insert',1,3,null]";
 	let css = ".root{height:100px}.a{height:80px;width:300px;background:red}";
 	let column = App::with_ops(ops, css).boxes();
+
 	assert_eq!([column[0][3], column[1][1]], [80.0, 80.0]);
 	let row = ops.replace(
 		"velix-scroll-view root",
 		"velix-scroll-view velix-horizontal root",
 	);
 	let row = App::with_ops(&row, css).boxes();
+
 	assert_eq!([row[0][2], row[1][0]], [300.0, 300.0]);
 }
 
@@ -57,6 +65,7 @@ fn scroll_view_keeps_child_sizes() {
 fn container_is_centered() {
 	let css = ".velix-container{max-width:100px;height:20px;background:red}";
 	let boxes = place("", &["velix-container"], css);
+
 	assert_eq!(boxes, [[150.0, 0.0, 100.0, 20.0]]);
 }
 
@@ -118,9 +127,11 @@ fn safe_area_view_adds_app_padding() {
 fn safe_area_view_edges() {
 	let ops = safe_screen("velix-safe-area velix-safe-top");
 	let boxes = on_phone(&ops, FILL, 0.0).boxes();
+
 	assert_eq!(boxes, [[0.0, 40.0, 400.0, 260.0]]);
 
 	let plain = App::with_ops(&safe_screen(SAFE), FILL).boxes();
+
 	assert_eq!(plain, [[0.0, 0.0, 400.0, 300.0]]);
 }
 
@@ -128,6 +139,7 @@ fn safe_area_view_edges() {
 #[test]
 fn safe_area_view_avoids_the_keyboard_once() {
 	let mut app = on_phone(&safe_screen(SAFE), FILL, 150.0);
+
 	assert_eq!(app.boxes(), [[5.0, 40.0, 385.0, 110.0]]);
 
 	app.engine.handle(Event::Wheel(WheelEvent {
@@ -159,10 +171,7 @@ fn nested_safe_area_views_do_not_double() {
 fn divider_stays_visible_when_centered() {
 	let css = ".root{align-items:center;justify-content:center}";
 
-	assert_eq!(
-		place("root", &["velix-divider"], css)[0][2..],
-		[400.0, 1.0]
-	);
+	assert_eq!(place("root", &["velix-divider"], css)[0][2..], [400.0, 1.0]);
 	assert_eq!(
 		place("velix-row root", &["velix-divider"], css)[0][2..],
 		[1.0, 300.0]

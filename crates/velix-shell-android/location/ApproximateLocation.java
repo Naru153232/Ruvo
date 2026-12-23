@@ -51,7 +51,10 @@ final class ApproximateLocation implements VelixView.Positioning {
 	@Override
 	public int permission() {
 		try {
-			if (granted()) return 1;
+			if (granted()) {
+				return 1;
+			}
+
 			return denied || activity.shouldShowRequestPermissionRationale(COARSE) ? 2 : 0;
 		} catch (RuntimeException error) {
 			return 3;
@@ -66,16 +69,26 @@ final class ApproximateLocation implements VelixView.Positioning {
 	/** JNI の呼び出しから戻った後に操作を開始する。前の許可画面とは重ねない。 */
 	@Override
 	public boolean start(long token) {
-		if (token <= 0 || pending != 0 || asking != 0) return false;
+		if (token <= 0 || pending != 0 || asking != 0) {
+			return false;
+		}
+
 		pending = token;
-		if (handler.post(() -> begin(token))) return true;
+
+		if (handler.post(() -> begin(token))) {
+			return true;
+		}
+
 		pending = 0;
 		return false;
 	}
 
 	/** 画面が切り替わった後の予約から端末の許可画面を開かない。 */
 	private void begin(long token) {
-		if (pending != token) return;
+		if (pending != token) {
+			return;
+		}
+
 		try {
 			if (!view.activeForLocation()) {
 				finish(token, CANCELLED, null);
@@ -94,10 +107,18 @@ final class ApproximateLocation implements VelixView.Positioning {
 	/** 他の要求や中止済みの許可画面の結果から、新しい測位を始めない。 */
 	@Override
 	public boolean receive(int code, String[] permissions, int[] results) {
-		if (code != REQUEST || asking == 0) return false;
+		if (code != REQUEST || asking == 0) {
+			return false;
+		}
+
 		long token = asking;
+
 		asking = 0;
-		if (pending != token) return true;
+
+		if (pending != token) {
+			return true;
+		}
+
 		try {
 			if (results.length == 0) {
 				finish(token, CANCELLED, null);
@@ -114,38 +135,51 @@ final class ApproximateLocation implements VelixView.Positioning {
 		} catch (RuntimeException error) {
 			finish(token, FAILED, null);
 		}
+
 		return true;
 	}
 
 	/** 許可後に画面とフォーカスが両方戻ったら、同じ番号の依頼を一回だけ進める。 */
 	@Override
 	public void resume() {
-		if (!authorized || !view.activeForLocation()) return;
+		if (!authorized || !view.activeForLocation()) {
+			return;
+		}
+
 		authorized = false;
 		measure(pending);
 	}
 
 	/** 有効な測位元を一つ選び、新しい測位を一回だけ依頼する。 */
 	private void measure(long token) {
-		if (token <= 0 || token != pending) return;
+		if (token <= 0 || token != pending) {
+			return;
+		}
+
 		try {
 			if (!granted()) {
 				finish(token, DENIED, null);
 				return;
 			}
+
 			LocationManager manager = activity.getSystemService(LocationManager.class);
+
 			if (manager == null || !manager.isLocationEnabled()) {
 				finish(token, UNAVAILABLE, null);
 				return;
 			}
+
 			String provider = LocationManager.NETWORK_PROVIDER;
+
 			if (Build.VERSION.SDK_INT >= 31 && manager.isProviderEnabled(LocationManager.FUSED_PROVIDER)) {
 				provider = LocationManager.FUSED_PROVIDER;
 			}
+
 			if (!manager.isProviderEnabled(provider)) {
 				finish(token, UNAVAILABLE, null);
 				return;
 			}
+
 			signal = new CancellationSignal();
 			expiry = () -> finish(token, TIMEOUT, null);
 			handler.postDelayed(expiry, 15000);
@@ -162,12 +196,20 @@ final class ApproximateLocation implements VelixView.Positioning {
 
 	/** 失効した要求の座標を読まず、水平精度を持つ一件だけを渡す。 */
 	private void received(long token, Location fix) {
-		if (pending != token) return;
+		if (pending != token) {
+			return;
+		}
+
 		try {
-			if (!view.activeForLocation()) finish(token, CANCELLED, null);
-			else if (!granted()) finish(token, DENIED, null);
-			else if (fix == null || !fix.hasAccuracy()) finish(token, UNAVAILABLE, null);
-			else finish(token, OK, fix);
+			if (!view.activeForLocation()) {
+				finish(token, CANCELLED, null);
+			} else if (!granted()) {
+				finish(token, DENIED, null);
+			} else if (fix == null || !fix.hasAccuracy()) {
+				finish(token, UNAVAILABLE, null);
+			} else {
+				finish(token, OK, fix);
+			}
 		} catch (RuntimeException error) {
 			finish(token, FAILED, null);
 		}
@@ -176,13 +218,22 @@ final class ApproximateLocation implements VelixView.Positioning {
 	/** 停止処理からの応答があっても再入しないように、先に待機中の番号を解放する。 */
 	@Override
 	public void cancel(long token) {
-		if (token <= 0 || pending != token) return;
+		if (token <= 0 || pending != token) {
+			return;
+		}
+
 		pending = 0;
 		authorized = false;
-		if (expiry != null) handler.removeCallbacks(expiry);
+
+		if (expiry != null) {
+			handler.removeCallbacks(expiry);
+		}
+
 		expiry = null;
 		CancellationSignal stop = signal;
+
 		signal = null;
+
 		if (stop != null) {
 			try {
 				stop.cancel();
@@ -194,15 +245,23 @@ final class ApproximateLocation implements VelixView.Positioning {
 
 	/** エラー時は端末の測定値も OS のメッセージも外に出さない。 */
 	private void finish(long token, int code, Location fix) {
-		if (pending != token || token <= 0) return;
+		if (pending != token || token <= 0) {
+			return;
+		}
+
 		cancel(token);
-		if (view.hostId() == 0) return;
+
+		if (view.hostId() == 0) {
+			return;
+		}
+
 		if (code == OK && fix != null) {
 			Native.locationResult(view.hostId(), token, code, fix.getLatitude(), fix.getLongitude(),
 					fix.getAccuracy(), fix.getTime());
 		} else {
 			Native.locationResult(view.hostId(), token, code, 0, 0, 0, 0);
 		}
+
 		view.flush();
 	}
 

@@ -23,6 +23,7 @@ fn click<J: JsEngine>(app: &mut App<J>, label: &str) {
 			_ => None,
 		})
 		.unwrap_or_else(|| panic!("描画命令に {label} がありません"));
+
 	app.click(point.x + 3.0, point.y - 4.0);
 }
 
@@ -30,11 +31,13 @@ fn click<J: JsEngine>(app: &mut App<J>, label: &str) {
 fn counter<J: JsEngine>(js: J) {
 	let dir = tempfile::tempdir().unwrap();
 	let root = dir.path();
+
 	fs::create_dir(root.join("src")).unwrap();
 	fs::write(root.join(ENTRY), APP).unwrap();
 	fs::write(root.join(STYLE), CSS).unwrap();
 	let mut compiler = Compiler::new(root, ENTRY);
 	let mut app = App::from_js(js);
+
 	app.engine
 		.apply_update(compiler.build_all().unwrap().into_update(1));
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
@@ -44,6 +47,7 @@ fn counter<J: JsEngine>(js: J) {
 	);
 	// 支援技術でも同じ要素を一度だけ操作でき、表示専用の文字は押せない。
 	let nodes = app.engine.semantics();
+
 	assert_eq!(nodes.len(), 6);
 	assert!(!app.engine.accessibility_activate(nodes[0].id));
 	assert!(!app.engine.accessibility_activate(u64::MAX));
@@ -58,11 +62,13 @@ fn counter<J: JsEngine>(js: J) {
 	assert_eq!(app.texts()[2], "1");
 
 	let phone = Viewport::new(390.0, 844.0, 3.0);
+
 	app.engine.handle(Event::Viewport(phone));
 	click(&mut app, "＋");
 	assert_eq!(app.texts()[2], "2");
 	fs::write(root.join(STYLE), CSS.replace("#2563eb", "#047857")).unwrap();
 	let css = compiler.apply_changes(&[STYLE.into()]).unwrap();
+
 	assert!(css.modules.is_empty());
 	app.engine.apply_update(css.into_update(2));
 	assert_eq!(app.texts()[2], "2");
@@ -73,8 +79,10 @@ fn counter<J: JsEngine>(js: J) {
 	let edited = APP
 		.replace("My first Velix app", "カウンター")
 		.replace("count.value++", "count.value += 2");
+
 	fs::write(root.join(ENTRY), &edited).unwrap();
 	let change = compiler.apply_changes(&[ENTRY.into()]).unwrap();
+
 	assert_eq!(change.modules.len(), 1);
 	app.engine.apply_update(change.into_update(3));
 	assert_eq!(app.texts()[1..=2], ["カウンター", "2"]);
@@ -85,8 +93,10 @@ fn counter<J: JsEngine>(js: J) {
 		"const count = state(0);",
 		"throw new Error('例外の確認'); const count = state(0);",
 	);
+
 	fs::write(root.join(ENTRY), broken).unwrap();
 	let bad = compiler.apply_changes(&[ENTRY.into()]).unwrap();
+
 	app.engine.apply_update(bad.into_update(4));
 	assert!(
 		app.errors().iter().any(|s| s.contains("例外の確認")),
@@ -128,6 +138,7 @@ fn resident_kib() -> Option<u64> {
 		.args(["-o", "rss=", "-p", &std::process::id().to_string()])
 		.output()
 		.ok()?;
+
 	String::from_utf8(result.stdout).ok()?.trim().parse().ok()
 }
 
@@ -138,6 +149,7 @@ fn repeated<J: JsEngine>(js: J, name: &str) {
 	let mut compiler = Compiler::new(root, ENTRY);
 	let mut app = App::from_js(js);
 	let full = compiler.build_all().unwrap();
+
 	app.engine.apply_update(full.clone().into_update(1));
 	let commands = app.engine.frame().commands.len();
 	let original = full
@@ -149,7 +161,9 @@ fn repeated<J: JsEngine>(js: J, name: &str) {
 		.ok()
 		.and_then(|v| v.parse::<u64>().ok())
 		.unwrap_or(1000);
+
 	assert!((1..=100_000).contains(&count));
+
 	for i in 0..=count {
 		if i > 0 {
 			let mut update = velix_compiler::UpdateSet {
@@ -159,18 +173,21 @@ fn repeated<J: JsEngine>(js: J, name: &str) {
 			// 同じ二つのコードを交互に使い回さず、毎回異なるモジュールを評価する。
 			let label = format!("カウンター {i}");
 			let mut module = original.clone();
+
 			module.code = original.code.replace("My first Velix app", &label);
 			update.modules.push(module);
 			app.engine.apply_update(update.into_update(i + 1));
 			click(&mut app, "＋");
 			app.advance(180.0);
 			let text = app.texts();
+
 			assert_eq!(text[1], label);
 			assert_eq!(text[2], i.to_string());
 			assert_eq!(app.engine.frame().commands.len(), commands);
 			assert!(app.errors().is_empty(), "{:?}", app.errors());
 			app.record.borrow_mut().sent.clear();
 		}
+
 		if i % 100 == 0 || i == count {
 			println!(
 				"engine={name} updates={i} rss_kib={:?}",
@@ -203,6 +220,7 @@ fn packaged<J: JsEngine>(mut js: J) {
 	let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/counter");
 	let files = Compiler::new(root, ENTRY).build_all().unwrap();
 	let source = files.bundle().unwrap();
+
 	assert!(!source.contains("collectStale"));
 	js.eval("application.js", &source).unwrap();
 	js.eval(
@@ -230,6 +248,7 @@ fn packaged<J: JsEngine>(mut js: J) {
 			_ => None,
 		})
 		.collect::<Vec<_>>();
+
 	assert_eq!(
 		texts,
 		["Velix", "My first Velix app", "0", "−", "＋", "リセット"]
@@ -254,6 +273,7 @@ fn packaged_javascriptcore() {
 fn reset_on_script_change_only() {
 	let dir = tempfile::tempdir().unwrap();
 	let root = dir.path();
+
 	fs::create_dir(root.join("src")).unwrap();
 	let src = r#"
 		import { Button, state } from "velix";
@@ -266,6 +286,7 @@ fn reset_on_script_change_only() {
 			</Button>;
 		}
 	"#;
+
 	fs::write(root.join(ENTRY), src).unwrap();
 	fs::write(root.join(STYLE), "").unwrap();
 	fs::write(
@@ -275,6 +296,7 @@ fn reset_on_script_change_only() {
 	.unwrap();
 	let mut compiler = Compiler::new(root, ENTRY);
 	let mut app = App::from_js(QuickJsEngine::new().unwrap());
+
 	app.engine
 		.apply_update(compiler.build_all().unwrap().into_update(1));
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
@@ -293,6 +315,7 @@ fn reset_on_script_change_only() {
 		.apply_changes(&[ENTRY.into()])
 		.unwrap()
 		.into_update(3);
+
 	assert_eq!(update.modules.len(), 1);
 	update.reset_state = true;
 	app.engine.apply_update(update);

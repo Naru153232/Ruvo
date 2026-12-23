@@ -26,6 +26,7 @@ impl Pixels {
 /// PNGを、アルファを乗算済みのRGBA8として読む。
 pub fn read_png(source: impl BufRead + Seek) -> Result<Pixels, String> {
 	let mut decoder = png::Decoder::new(source);
+
 	decoder.set_transformations(
 		png::Transformations::normalize_to_color8() | png::Transformations::ALPHA,
 	);
@@ -35,6 +36,7 @@ pub fn read_png(source: impl BufRead + Seek) -> Result<Pixels, String> {
 	let info = reader
 		.next_frame(&mut buffer)
 		.map_err(|error| error.to_string())?;
+
 	buffer.truncate(info.buffer_size());
 	let premultiply =
 		|value: u8, alpha: u8| ((u16::from(value) * u16::from(alpha) + 127) / 255) as u8;
@@ -58,12 +60,14 @@ pub fn read_png(source: impl BufRead + Seek) -> Result<Pixels, String> {
 			.iter()
 			.flat_map(|p| {
 				let gray = premultiply(p[0], p[1]);
+
 				[gray, gray, gray, p[1]]
 			})
 			.collect(),
 		other => return Err(format!("未対応の色の形式です: {other:?}")),
 	};
 	let side = |length: u32| u16::try_from(length).map_err(|_| "画像が大きすぎます".to_owned());
+
 	Ok(Pixels {
 		width: side(info.width)?,
 		height: side(info.height)?,
@@ -76,9 +80,11 @@ pub fn write_png(path: &Path, width: u32, height: u32, pixels: &[u8]) -> std::io
 	let partial = path.with_extension("png.part");
 	let file = BufWriter::new(File::create(&partial)?);
 	let mut encoder = png::Encoder::new(file, width, height);
+
 	encoder.set_color(png::ColorType::Rgba);
 	encoder.set_depth(png::BitDepth::Eight);
 	let mut writer = encoder.write_header()?;
+
 	writer.write_image_data(pixels)?;
 	writer.finish()?;
 	std::fs::rename(partial, path)

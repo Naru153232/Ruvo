@@ -46,6 +46,7 @@ pub(crate) fn rewrite<'a>(
 			"rename __importAsync; it is reserved for dynamic import()",
 		));
 	}
+
 	visitor.found
 }
 
@@ -66,6 +67,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		};
 		let span = import.span;
 		let offset = span.start as usize;
+
 		if import.options.is_some() || import.phase.is_some() {
 			self.found.push((
 				offset,
@@ -73,6 +75,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 			));
 			return;
 		}
+
 		let Expression::StringLiteral(literal) = &mut import.source else {
 			self.found
 				.push((offset, "dynamic import() requires a string literal"));
@@ -81,17 +84,20 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		let Some(target) = (self.resolve)(literal) else {
 			return;
 		};
+
 		if is_css(&target) && !is_css_module(&target) {
 			self.found
 				.push((offset, "use a static import for global CSS"));
 			return;
 		}
+
 		self.lazy = true;
 		let builder = &self.builder;
 		let callee =
 			Expression::new_identifier(Span::new(span.start, span.start + 6), LOADER, builder);
 		let argument = Argument::from(import.source.take_in(builder));
 		let args = ArenaVec::from_array_in([argument], builder);
+
 		*expression = Expression::new_call_expression(span, callee, None, args, false, builder);
 	}
 
@@ -116,6 +122,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 				"top-level await is not supported",
 			));
 		}
+
 		walk_mut::walk_await_expression(self, expression);
 	}
 

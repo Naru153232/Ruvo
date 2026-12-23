@@ -17,8 +17,8 @@ use velix_dev_client::{DevLink, LinkEvent};
 use velix_engine::{EditCommand, Engine};
 use velix_js_quickjs::QuickJsEngine;
 use velix_platform::{
-	Event, KeyEvent, Lifecycle, LogLevel, Platform, PointerKind, PointerPhase, Size, TextInput,
-	Viewport, WheelEvent,
+	Event, KeyEvent, Lifecycle, LogLevel, Platform, PointerEvent, PointerKind, PointerPhase, Size,
+	TextInput, Viewport, WheelEvent,
 };
 #[cfg(feature = "development")]
 use velix_protocol::ServerMessage;
@@ -28,7 +28,7 @@ use velix_text_parley::ParleyText;
 #[cfg(feature = "development")]
 use crate::config;
 use crate::keys;
-use crate::motion::{Motion, Pointers};
+use crate::motion::{ACTION_DOWN, Motion, Pointers};
 use crate::output::Output;
 use crate::platform::{AndroidPlatform, Requests};
 use crate::services::{Image, Services, Surface};
@@ -47,10 +47,22 @@ const TRIM_MEMORY_UI_HIDDEN: i32 = 20;
 /// `onTrimMemory` の値。これ以上はメモリが足りない。
 const TRIM_MEMORY_RUNNING_LOW: i32 = 10;
 
+/// 触れただけとみなす動きの上限。Engine がスクロールを始める距離と同じ論理ピクセル。
+const TAP_SLOP: f32 = 8.0;
+
 /// 接続設定がないときに表示する説明。
 #[cfg(feature = "development")]
 const NO_SERVER: &str =
 	"開発サーバーの接続先がありません。\nvelix dev android から起動してください";
+
+/// 触れている指かペン。
+struct Touch {
+	id: u64,
+	/// 触れ始めた位置。
+	start: (f32, f32),
+	/// 触れただけとみなす範囲を一度でも出たか。
+	moved: bool,
+}
 
 /// 動いている Engine と、その入出力。UI スレッドだけで使う。
 pub struct Host {
@@ -71,6 +83,8 @@ pub struct Host {
 	viewport: Viewport,
 	lifecycle: Lifecycle,
 	pointers: Pointers,
+	/// 触れている指とペン。
+	touches: Vec<Touch>,
 	ime: ImeSession,
 	/// Java 側に伝えた、編集中の欄。
 	input: Option<TextInput>,
@@ -129,10 +143,12 @@ impl Host {
 			storage_scope.as_deref(),
 		);
 		let mut text = ParleyText::new();
+
 		text.set_language(language);
 		let engine = QuickJsEngine::new()
 			.and_then(|js| Engine::new(platform, js, text, viewport))
 			.map_err(|error| format!("Engineを起動できません: {}", error.message))?;
+
 		Ok(Self::assemble(
 			engine,
 			requests,
@@ -157,10 +173,12 @@ impl Host {
 		let requests = Rc::<RefCell<Requests>>::default();
 		let platform = AndroidPlatform::new(requests.clone(), services.clone());
 		let mut text = ParleyText::new();
+
 		text.set_language(language);
 		let engine = QuickJsEngine::new()
 			.and_then(|js| Engine::from_files(platform, js, text, viewport, script, resources))
 			.map_err(|error| format!("Engineを起動できません: {}", error.message))?;
+
 		Ok(Self::assemble(engine, requests, services, viewport, None))
 	}
 
@@ -190,6 +208,7 @@ impl Host {
 			viewport,
 			lifecycle: Lifecycle::Inactive,
 			pointers: Pointers::default(),
+			touches: Vec::new(),
 			ime: ImeSession::default(),
 			input: None,
 			known_text: None,
@@ -208,6 +227,7 @@ impl Host {
 			match event {
 				LinkEvent::Connected if self.status.is_some() => {
 					let message = "最初の画面を待っています…\nエラーはターミナルに表示されます";
+
 					self.set_status(Some(message.to_owned()));
 				}
 				LinkEvent::Connected => {}
@@ -215,6 +235,7 @@ impl Host {
 				// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
 				LinkEvent::Disconnected(reason) => {
 					let message = format!("開発サーバーと切れました: {reason}");
+
 					self.services.log(LogLevel::Warn, &message);
 				}
 			}
@@ -235,6 +256,7 @@ impl Host {
 			}
 			Err(error) => {
 				let message = format!("開発サーバーのメッセージを読めません: {error}");
+
 				self.services.log(LogLevel::Error, &message);
 			}
 		}
@@ -245,6 +267,7 @@ impl Host {
 		let Some(viewport) = metrics.viewport() else {
 			return;
 		};
+
 		if self.viewport != viewport {
 			self.viewport = viewport;
 			self.engine.handle(Event::Viewport(viewport));
@@ -254,13 +277,16 @@ impl Host {
 	/// アプリの状態を伝え、背面では通信を止める。
 	pub fn lifecycle(&mut self, state: Lifecycle) {
 		let previous = std::mem::replace(&mut self.lifecycle, state);
+
 		if previous == state {
 			return;
 		}
+
 		// OS からメモリ警告が来ないときも、背面で次の描画用の領域を手放す。
 		if state == Lifecycle::Background {
 			self.renderer.trim();
 		}
+
 		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			if state == Lifecycle::Background {
@@ -269,6 +295,7 @@ impl Host {
 				link.resume();
 			}
 		}
+
 		self.engine.handle(Event::Lifecycle(state));
 	}
 
@@ -293,6 +320,7 @@ impl Host {
 		if !self.can_draw() {
 			return;
 		}
+
 		// 描いている間に出た次の描画の依頼を残せるよう、先に下ろす。
 		self.dirty = false;
 		let frame = self.renderer.draw(self.engine.frame());
@@ -301,17 +329,21 @@ impl Host {
 		};
 		let Err(error) = surface.present(frame) else {
 			self.surface_failures = 0;
+
 			#[cfg(feature = "development")]
 			if let Some(link) = &self.link {
 				link.presented();
 			}
+
 			return;
 		};
+
 		self.surface = None;
 		self.dirty = true;
 		self.surface_failures += 1;
 		self.recreate_surface = self.surface_failures <= MAX_SURFACE_RETRIES;
 		let message = format!("画面を表示できません: {error}");
+
 		self.services.log(LogLevel::Error, &message);
 	}
 
@@ -325,7 +357,9 @@ impl Host {
 		if level < TRIM_MEMORY_RUNNING_LOW {
 			return;
 		}
+
 		self.renderer.trim();
+
 		if level != TRIM_MEMORY_UI_HIDDEN {
 			self.engine.handle(Event::MemoryWarning);
 		}
@@ -333,12 +367,59 @@ impl Host {
 
 	/// 指、ペン、マウスの操作を伝える。
 	pub fn motion(&mut self, motion: &Motion) {
+		// 離した知らせが届かないまま新しい操作が始まっても、前の指の動きを残さない。
+		if motion.action == ACTION_DOWN {
+			self.touches.clear();
+		}
+
 		for event in self.pointers.translate(motion) {
 			self.engine.handle(Event::Pointer(event));
 			// 利用者がキーボードだけを閉じていた場合に、触れると出し直す。
-			self.show_keyboard |=
-				event.phase == PointerPhase::Up && event.kind != PointerKind::Mouse;
+			self.show_keyboard |= self.track_tap(&event);
 		}
+	}
+
+	/// 指かペンで触れてほとんど動かさずに離したときだけ `true` を返す。スクロールと区別するため、
+	/// ほかの指が動いている間も `false` にする。
+	fn track_tap(&mut self, event: &PointerEvent) -> bool {
+		if event.kind == PointerKind::Mouse {
+			return false;
+		}
+
+		let index = self.touches.iter().position(|touch| touch.id == event.id);
+
+		match (event.phase, index) {
+			(PointerPhase::Move, Some(index)) => {
+				let touch = &mut self.touches[index];
+				let (x, y) = touch.start;
+
+				touch.moved |= (event.x - x).hypot(event.y - y) > TAP_SLOP;
+			}
+			(PointerPhase::Up, Some(index)) => {
+				let moved = self.touches.iter().any(|touch| touch.moved);
+
+				self.touches.remove(index);
+
+				return !moved;
+			}
+			(PointerPhase::Down, index) => {
+				if let Some(index) = index {
+					self.touches.remove(index);
+				}
+
+				self.touches.push(Touch {
+					id: event.id,
+					start: (event.x, event.y),
+					moved: false,
+				});
+			}
+			(PointerPhase::Cancel, Some(index)) => {
+				self.touches.remove(index);
+			}
+			_ => {}
+		}
+
+		false
 	}
 
 	/// ホイールの回転を伝える。
@@ -350,27 +431,36 @@ impl Host {
 	pub fn key(&mut self, event: KeyEvent, unicode: i32) -> bool {
 		let (down, modifiers) = (event.down, event.modifiers);
 		let command = keys::edit_command(&event);
+
 		if self.engine.handle(Event::Key(event)) {
 			return true;
 		}
+
 		let state = self.text_state_of_engine();
+
 		if state.is_none() {
 			return false;
 		}
+
 		let character = u32::try_from(unicode).ok().and_then(char::from_u32);
 		let character = character.filter(|c| !c.is_control());
 		let typed = character.filter(|_| !modifiers.ctrl && !modifiers.meta);
+
 		if !down {
 			return command.is_some() || typed.is_some();
 		}
+
 		// IME は、ここまでの処理が変えた文字をまだ知らない。
 		self.restart_input |= self.known_text != state;
+
 		if let Some(command) = command {
 			return self.edit(command);
 		}
+
 		let Some(character) = typed else {
 			return false;
 		};
+
 		self.ime
 			.commit(&mut self.engine, character.encode_utf8(&mut [0; 4]), 1);
 		self.sync_known_text();
@@ -381,6 +471,7 @@ impl Host {
 	pub fn edit(&mut self, command: EditCommand) -> bool {
 		self.ime.reset();
 		let edited = self.engine.edit(command);
+
 		self.sync_known_text();
 		edited
 	}
@@ -399,6 +490,7 @@ impl Host {
 	/// IME の操作を行う。変わった範囲だけを IME に返す。
 	pub fn ime<R>(&mut self, action: impl FnOnce(&mut ImeSession, &mut AndroidEngine) -> R) -> R {
 		let result = action(&mut self.ime, &mut self.engine);
+
 		self.sync_known_text();
 		result
 	}
@@ -406,6 +498,7 @@ impl Host {
 	/// 編集中の欄の文字と範囲を返す。覚えてある、変換中に戻した範囲も含む。
 	pub fn text_state(&self) -> Option<(String, [i32; 4])> {
 		let state = self.engine.text_input_state()?;
+
 		Some((state.text, self.ime.report(&self.engine)))
 	}
 
@@ -432,9 +525,11 @@ impl Host {
 		timestamp: i64,
 	) {
 		use velix_platform::{DeviceError, LocationFix};
+
 		if token <= 0 {
 			return;
 		}
+
 		let result = match code {
 			0 => LocationFix::new(latitude, longitude, accuracy, timestamp),
 			1 => Err(DeviceError::Cancelled),
@@ -443,6 +538,7 @@ impl Host {
 			4 => Err(DeviceError::Timeout),
 			_ => Err(DeviceError::Io),
 		};
+
 		self.engine.complete_location(token as u64, result);
 	}
 
@@ -469,13 +565,24 @@ impl Host {
 			5 => Err(DeviceError::Busy),
 			_ => Err(DeviceError::Io),
 		};
+
 		if token > 0 {
 			self.engine.complete_notification(token as u64, result);
 		}
 	}
 
-	/// 仮想要素が現在も有効かを確認し、ボタンの押下か入力欄の編集を始める。
+	/// 支援技術から、ボタンを押すか入力欄の編集を始める。閉じたキーボードも出し直す。
 	pub fn activate(&mut self, node: u64) -> bool {
+		let activated = self.engine.accessibility_activate(node);
+
+		// ボタンなら編集が終わるので、この依頼は使われない。
+		self.show_keyboard |= activated;
+
+		activated
+	}
+
+	/// 支援技術が文字を設定する前に、入力欄の編集を始める。キーボードは出し直さない。
+	pub fn start_editing(&mut self, node: u64) -> bool {
 		self.engine.accessibility_activate(node)
 	}
 
@@ -505,7 +612,9 @@ impl Host {
 		let mut requests = self.requests.borrow_mut();
 		let images = std::mem::take(&mut requests.images);
 		let released = std::mem::take(&mut requests.released);
+
 		drop(requests);
+
 		for (id, result) in images {
 			let result = result.and_then(|image| {
 				let Image {
@@ -513,21 +622,27 @@ impl Host {
 					height,
 					pixels,
 				} = image;
+
 				if !self.renderer.set_image(id, width, height, &pixels) {
 					return Err("画素の数が画像の大きさと合いません".to_owned());
 				}
+
 				Ok(Size {
 					width: width.into(),
 					height: height.into(),
 				})
 			});
+
 			self.engine.handle(Event::ImageLoaded { id, result });
 		}
+
 		for id in released {
 			self.renderer.remove_image(id);
 		}
+
 		// 知らせを受けたアプリが別の画像を頼んだら、次の画面更新で続きを行う。
 		let mut requests = self.requests.borrow_mut();
+
 		requests.frame |= !requests.images.is_empty();
 	}
 
@@ -535,9 +650,11 @@ impl Host {
 	pub fn take_output(&mut self) -> Output {
 		self.load_images();
 		let mut requests = self.requests.take();
+
 		if let Some(result) = requests.update {
 			self.set_status(result.err());
 		}
+
 		self.requests.borrow_mut().images = std::mem::take(&mut requests.images);
 		self.dirty |= requests.frame;
 		let now = self.engine.platform_mut().now();
@@ -552,6 +669,7 @@ impl Host {
 			recreate_surface: std::mem::take(&mut self.recreate_surface),
 			..Output::default()
 		};
+
 		self.text_output(requests.text_input, requests.text_changed, &mut output);
 		output
 	}
@@ -564,21 +682,26 @@ impl Host {
 		output: &mut Output,
 	) {
 		let kind = |input: &TextInput| (input.kind, input.secure, input.multiline);
+
 		if let Some(input) = input {
 			// キャレットが動いただけでは、キーボードを作り直さない。
 			if self.input.as_ref().map(kind) != input.as_ref().map(kind) {
 				output.input = Some(input);
 			}
+
 			self.input = input;
 		}
+
 		let show = std::mem::take(&mut self.show_keyboard);
 		let restart = std::mem::take(&mut self.restart_input);
+
 		if self.input.is_none() {
 			self.ime.reset();
 			self.known_text = None;
 			self.known_selection = [-1; 4];
 			return;
 		}
+
 		output.show_keyboard = show && output.input.is_none();
 		let state = self.text_state_of_engine();
 		// アプリが入力された値をそのまま書き戻したときも通知が来るが、変換は続いている。
@@ -587,13 +710,16 @@ impl Host {
 			&& state
 				.as_ref()
 				.is_some_and(|state| state.composing.is_none());
+
 		if restart || changed || state != self.known_text || output.input.is_some() {
 			// アプリが値を変えたか、別の欄に移った。
 			self.ime.reset();
 			self.known_text = state;
 			output.restart_input = true;
 		}
+
 		let selection = self.ime.report(&self.engine);
+
 		if selection != self.known_selection || output.restart_input {
 			self.known_selection = selection;
 			output.selection = Some(selection);
@@ -605,6 +731,7 @@ impl crate::text::TextEditor for AndroidEngine {
 	/// 編集中の欄の状態を返す。
 	fn state(&self) -> Option<TextState> {
 		let state = self.text_input_state()?;
+
 		Some(TextState {
 			text: state.text,
 			selection: state.selection,

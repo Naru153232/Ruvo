@@ -23,12 +23,14 @@ impl Restyler<'_> {
 	pub fn run(&mut self) {
 		let marked = std::mem::take(&mut self.tree.restyle).into_iter();
 		let mut marked: Vec<_> = marked
-			.filter(|id| self.tree.path(*id).last() == self.tree.root)
+			.filter(|id| self.tree.is_shown(*id))
 			.map(|id| (self.tree.path(id).count(), id))
 			.collect();
+
 		// 子は親の値を継承するので、根に近いものから計算する。
 		marked.sort_unstable();
 		let mut done = HashSet::new();
+
 		for (_, id) in marked {
 			self.subtree(id, &mut done);
 		}
@@ -37,6 +39,7 @@ impl Restyler<'_> {
 	/// 動いている要素を、いまの時刻まで進める。まだ続くものがあるかを返す。
 	pub fn advance(&mut self) -> bool {
 		let mut running = false;
+
 		for id in self.tree.moving.clone() {
 			let Some(node) = self.tree.get_mut(id) else {
 				continue;
@@ -44,28 +47,36 @@ impl Restyler<'_> {
 			let (shown, continues) = node.motion.sample(&node.base, self.now);
 			let inherited = node.style.text != shown.text;
 			let children = node.children.clone();
+
 			self.show(id, shown);
+
 			if inherited {
 				self.tree.restyle.extend(children);
 			}
+
 			if !continues {
 				self.tree.moving.remove(&id);
 			}
+
 			running |= continues;
 		}
+
 		running
 	}
 
 	/// 1つの要素と子孫を計算し直す。
 	fn subtree(&mut self, id: NodeId, done: &mut HashSet<NodeId>) {
 		let mut stack = vec![id];
+
 		while let Some(id) = stack.pop() {
 			let Some(node) = self.tree.get(id) else {
 				continue;
 			};
+
 			if matches!(node.content, Content::Text(_)) || !done.insert(id) {
 				continue;
 			}
+
 			stack.extend(node.children.iter().rev());
 			self.element(id);
 		}
@@ -89,32 +100,39 @@ impl Restyler<'_> {
 			.compute(element, inline, &parent, root_size, self.viewport);
 		// `@keyframes` だけが変わることもあるので、アニメーションのある要素は続ける。
 		let animates = !new.motion.animations.is_empty();
+
 		if node.styled && !animates && *node.base == new {
 			return;
 		}
+
 		let new = Rc::new(new);
 		let (old, shown, styled) = (node.base.clone(), node.style.clone(), node.styled);
 		let mut motion =
 			std::mem::take(&mut self.tree.nodes.get_mut(&id).expect("確認済み").motion);
 		let reduced = self.viewport.reduced_motion;
+
 		if styled && !reduced {
 			motion.start_transitions(&old, &new, &shown, self.now);
 		}
+
 		let animations = if reduced {
 			&[][..]
 		} else {
 			&new.motion.animations[..]
 		};
+
 		motion.set_animations(animations, self.now, |name| {
 			self.frames(name, &new, &parent, root_size)
 		});
 		let (shown, continues) = motion.sample(&new, self.now);
+
 		// 終わったアニメーションは、`forwards` の結果を保つために `motion` には残る。
 		match continues {
 			true => self.tree.moving.insert(id),
 			false => self.tree.moving.remove(&id),
 		};
 		let node = self.tree.nodes.get_mut(&id).expect("確認済み");
+
 		(node.motion, node.base, node.styled) = (motion, new, true);
 		self.show(id, shown);
 	}
@@ -122,6 +140,7 @@ impl Restyler<'_> {
 	/// 根の文字の大きさを返す。根自身を計算しているときは `None`。
 	fn root_font_size(&self, id: NodeId) -> Option<f32> {
 		let root = self.tree.root.filter(|root| *root != id)?;
+
 		Some(self.tree.nodes[&root].style.text.font.size)
 	}
 
@@ -136,19 +155,23 @@ impl Restyler<'_> {
 		let keyframes = self.styles.keyframes(name)?;
 		let frames = keyframes.frames.iter().map(|(at, declarations)| {
 			let mut style = base.clone();
+
 			for declaration in declarations.iter() {
 				apply_one(&mut style, declaration, parent, root_size, self.viewport);
 			}
+
 			let written = |property: &str| declarations.iter().any(|d| covers(&d.name, property));
 			let properties = (0..PROPERTIES.len())
 				.filter(|index| written(PROPERTIES[*index].name))
 				.collect();
+
 			Frame {
 				at: *at,
 				style,
 				properties,
 			}
 		});
+
 		Some(frames.collect())
 	}
 
@@ -156,19 +179,24 @@ impl Restyler<'_> {
 	fn show(&mut self, id: NodeId, shown: Rc<Style>) {
 		let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 		let old = std::mem::replace(&mut node.style, shown.clone());
+
 		if shown.layout.is_out_of_flow() {
 			self.tree.out_of_flow.insert(id);
 		} else {
 			self.tree.out_of_flow.remove(&id);
 		}
+
 		if old.text != shown.text || old.paint.ellipsis != shown.paint.ellipsis {
 			let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
+
 			node.layout.cache.items = None;
+
 			match node.tag() == "text" {
 				true => self.tree.invalidate_runs(id),
 				false => self.tree.mark_layout(id),
 			}
 		}
+
 		if old.layout.display != shown.layout.display
 			|| old.layout.is_out_of_flow() != shown.layout.is_out_of_flow()
 		{

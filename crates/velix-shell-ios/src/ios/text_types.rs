@@ -31,6 +31,7 @@ impl TextPosition {
 		let this = Self::alloc(mtm).set_ivars(index);
 		// SAFETY: UITextPosition の init の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+
 		this.into_super()
 	}
 
@@ -79,6 +80,7 @@ impl TextRange {
 		let this = Self::alloc(mtm).set_ivars(range);
 		// SAFETY: UITextRange の init の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+
 		this.into_super()
 	}
 
@@ -157,6 +159,7 @@ impl SelectionRect {
 		let this = Self::alloc(mtm).set_ivars(SelectionRectIvars { rect, first, last });
 		// SAFETY: UITextSelectionRect の init の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+
 		this.into_super()
 	}
 }

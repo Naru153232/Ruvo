@@ -67,6 +67,7 @@ impl Output {
 		let delay = delay.map_or(-1, |ms| i32::try_from(ms).unwrap_or(i32::MAX));
 		let kind = self.input.flatten().map_or(-1, |input| encode_kind(&input));
 		let [start, end, from, to] = self.selection.unwrap_or([-1; 4]);
+
 		[flags, delay, kind, start, end, from, to, 0]
 	}
 }
@@ -83,6 +84,7 @@ fn encode_kind(input: &TextInput) -> i32 {
 	};
 	let secure = if input.secure { SECURE } else { 0 };
 	let multiline = if input.multiline { MULTILINE } else { 0 };
+
 	kind | secure | multiline
 }
 
@@ -104,6 +106,7 @@ mod tests {
 			input: Some(None),
 			..Output::default()
 		};
+
 		assert_eq!(output.encode()[..3], [WAKE | INPUT, -1, -1]);
 	}
 
@@ -123,6 +126,7 @@ mod tests {
 			..Output::default()
 		};
 		let expected = [WAKE | INPUT | SELECTION, 16, 2 | SECURE, 1, 2, 3, 4, 0];
+
 		assert_eq!(output.encode(), expected);
 	}
 }

@@ -64,20 +64,25 @@ impl Marked {
 pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool) -> Marked {
 	let allocator = Allocator::default();
 	let parsed = Parser::new(&allocator, source, source_type).parse();
+
 	if !parsed.diagnostics.is_empty() {
 		return Marked::unchanged(source);
 	}
+
 	let body = &parsed.program.body;
 
 	// `state` と `useState` が取り込まれたローカル名。
 	let mut hooks = HashSet::new();
+
 	for statement in body {
 		let Statement::ImportDeclaration(import) = statement else {
 			continue;
 		};
+
 		if import.source.value.as_str() != Some("velix") {
 			continue;
 		}
+
 		for specifier in import.specifiers.iter().flatten() {
 			if let ImportDeclarationSpecifier::ImportSpecifier(named) = specifier
 				&& matches!(export_name(&named.imported), "state" | "useState")
@@ -94,6 +99,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 		edits: Vec::new(),
 	};
 	let mut default = None;
+
 	for statement in body {
 		match statement {
 			Statement::VariableDeclaration(declaration) => marker.variables(declaration),
@@ -121,10 +127,12 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 								.type_parameters
 								.as_ref()
 								.map_or(function.params.span, |t| t.span);
+
 							marker.insert(params.start, format!(" {ANONYMOUS}"));
 							ANONYMOUS
 						}
 					};
+
 					marker.component_body(&body.statements);
 					// default export は名前に関係なくコンポーネントとして扱う。
 					marker.tag(name, function.span.end);
@@ -164,13 +172,16 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 					// entry 以外でも、無名のコンポーネントには識別子が要る。
 					if entry || function {
 						let start = expression.span().start;
+
 						marker.replace(
 							Span::new(export.span.start, start),
 							format!("const {ANONYMOUS} = "),
 						);
+
 						if function {
 							marker.tag(ANONYMOUS, export.span.end);
 						}
+
 						marker.insert(export.span.end, format!(";export default {ANONYMOUS};"));
 						default = Some(ANONYMOUS.to_string());
 					}
@@ -182,6 +193,7 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 						// 再エクスポートは束縛を作らないので、表示用に取り込み直す。
 						let local = quote(export_name(&specifier.local));
 						let from = quote(export.source.value.as_str().unwrap_or_default());
+
 						marker.insert(
 							export.span.end,
 							format!(";import {{ {local} as {ANONYMOUS} }} from {from};"),
@@ -202,12 +214,14 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 	}
 
 	let mut marked = marker.apply();
+
 	if entry && let Some(name) = default {
 		marked.text.push_str(&format!(
 			"\nimport {{ __velixStart }} from \"velix\";\n__velixStart({name}, {});\n",
 			quote(id)
 		));
 	}
+
 	marked
 }
 
@@ -227,6 +241,7 @@ fn quote(text: &str) -> String {
 		.replace('"', "\\\"")
 		.replace('\n', "\\n")
 		.replace('\r', "\\r");
+
 	format!("\"{escaped}\"")
 }
 
@@ -273,6 +288,7 @@ impl<'s> Marker<'s> {
 	/// コンポーネントに識別子を付ける。
 	fn tag(&mut self, name: &str, at: u32) {
 		let value = quote(&format!("{}#{name}", self.id));
+
 		self.insert(at, format!(";{name}.$$velix = {value};"));
 	}
 
@@ -296,7 +312,9 @@ impl<'s> Marker<'s> {
 	/// モジュール直下の変数宣言を調べる。
 	fn variables(&mut self, declaration: &VariableDeclaration<'s>) {
 		let prefix = format!("{}#", self.id);
+
 		self.keys(declaration, &prefix);
+
 		for declarator in &declaration.declarations {
 			let BindingPattern::BindingIdentifier(name) = &declarator.id else {
 				continue;
@@ -313,6 +331,7 @@ impl<'s> Marker<'s> {
 				},
 				_ => continue,
 			};
+
 			self.component(name.name.as_str(), declaration.span, statements);
 		}
 	}
@@ -332,9 +351,11 @@ impl<'s> Marker<'s> {
 			let Expression::Identifier(callee) = &call.callee else {
 				continue;
 			};
+
 			if !self.hooks.contains(callee.name.as_str()) || call.arguments.len() > 1 {
 				continue;
 			}
+
 			let name = match &declarator.id {
 				BindingPattern::BindingIdentifier(name) => name.name.as_str(),
 				BindingPattern::ArrayPattern(array) => match array.elements.first() {
@@ -344,6 +365,7 @@ impl<'s> Marker<'s> {
 				_ => continue,
 			};
 			let key = quote(&format!("{prefix}{name}"));
+
 			match call.arguments.first().map(Argument::span) {
 				Some(argument) => self.insert(argument.end, format!(", {key}")),
 				// `state()` は閉じ括弧の前に入れる。

@@ -40,7 +40,9 @@ impl Driver for Desktop {
 		if self.platform == "macos" {
 			return super::apple::bundle(source, release_dir, self.package);
 		}
+
 		let name = format!("{}{}", self.package, std::env::consts::EXE_SUFFIX);
+
 		Ok(release_dir.join(name))
 	}
 
@@ -79,6 +81,7 @@ impl Driver for Desktop {
 			.stdin(Stdio::null())
 			.spawn()
 			.with_context(|| format!("{} を起動できません", artifact.display()))?;
+
 		Ok(Box::new(Process(child)))
 	}
 }

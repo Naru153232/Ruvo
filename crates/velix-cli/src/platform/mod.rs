@@ -38,6 +38,9 @@ pub struct LaunchOptions {
 	/// iOS のシミュレーター名・UDID または Android の AVD 名・エミュレーターの ID
 	#[arg(long)]
 	pub device: Option<String>,
+	/// 前回 `--device` で選んだ端末。対象の名前ごとに持つ。
+	#[arg(skip)]
+	pub previous_devices: std::collections::BTreeMap<String, String>,
 	/// web: 配信するポート（省略時は空いているポート）
 	#[arg(long, default_value_t = 0)]
 	pub port: u16,
@@ -113,6 +116,7 @@ impl Platform {
 	/// 対応していればドライバーを返す。
 	pub fn driver(self, options: Option<&LaunchOptions>) -> Result<Box<dyn Driver>> {
 		let desktop = |package| Box::new(desktop::Desktop::new(self.name(), package));
+
 		match self {
 			Platform::Macos if cfg!(target_os = "macos") => Ok(desktop("velix-shell-macos")),
 			Platform::Macos => bail!("macos は macOS 上でのみ実行できます"),

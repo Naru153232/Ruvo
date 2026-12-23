@@ -34,6 +34,7 @@ export default function App(): JSX.Element {
 | `Text` | 文字列や数値を表示する |
 | `Button` | `onPress` が押下を受ける。`disabled` で操作を停止する |
 | `Input` | `value` と `onInput` で入力を管理する。`event.value` が編集後の値。`type`、`placeholder`、`disabled` を指定できる |
+| `TextArea` | 複数行の入力欄。[使い方](../use/text-area.md) |
 | `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
 | `Row` / `Column` | 子を横、縦に並べる |
 | `ScrollView` | 収まらない中身をスクロールする。`horizontal` で横向き。大きさは親か CSS で決める |
@@ -60,9 +61,11 @@ export default function App(): JSX.Element {
 | `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる |
 | `useState(initial)` | コンポーネント内で値と更新関数を返す。更新関数には次の値か、直前の値から計算する関数を渡す |
 | `useEffect(work, deps)` | 描画後に実行する。依存の変更時や破棄時の後処理は work から返す |
-| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さを参照する。後者は変化を購読する |
+| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さ・文字サイズの倍率 `fontScale`・高コントラスト `highContrast` を参照する。後者は変化を購読する |
 | `onAppEvent(type, listener)` | アプリのイベントを購読し、解除する関数を返す |
 | `render(child)` | ルートを直接表示する低水準の入口。通常は default export だけでよい |
+
+状態を変えると、その値を読んだコンポーネントだけが再評価されます。親が再評価されても、同じ文字や数だけを受け取る子は再評価されません。画面に出す値を状態ではない変数に置くと、変更しても表示に反映されない場合があります。
 
 オブジェクトの一部分だけを直接書き換えても通知されません。新しい値を `.value` に代入してください。フックは各描画で同じ順序になるように呼びます。再評価や画面破棄に備え、購読は `useEffect` の後処理で解除します。
 

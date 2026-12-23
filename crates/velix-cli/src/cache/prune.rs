@@ -42,35 +42,44 @@ fn known(platform: &str, artifact: &str) -> bool {
 /// 保存したホストと記録以外のファイルが一つでもあれば、その場所は整理しない。
 fn checked(folder: &Folder) -> Result<(Manifest, SystemTime)> {
 	let dir = &folder.path;
+
 	ensure!(dir.symlink_metadata()?.is_dir(), "保存先を確認できません");
 	let manifest = Manifest::read(dir, true)?;
+
 	ensure!(
 		known(folder.platform, &manifest.artifact),
 		"管理外の成果物です"
 	);
+
 	for child in fs::read_dir(dir)? {
 		let name = child?.file_name();
+
 		ensure!(
 			name == "manifest.json" || name == manifest.artifact.as_str(),
 			"管理外のファイルがあります"
 		);
 	}
+
 	let created = dir.join("manifest.json").symlink_metadata()?.modified()?;
+
 	Ok((manifest, created))
 }
 
 /// 整理の前に対象全体を検査する。破損があったときは、正常なホストも含めて残す。
 fn inspect(base: &Path, only: Option<Platform>) -> Result<Vec<Entry>> {
 	let mut items = Vec::new();
+
 	for folder in folders(base, only)? {
 		let (manifest, created) = checked(&folder)
 			.with_context(|| format!("{} {} を整理できません", folder.platform, folder.key))?;
+
 		items.push(Entry {
 			folder,
 			manifest,
 			created,
 		});
 	}
+
 	Ok(items)
 }
 
@@ -101,8 +110,10 @@ fn select(items: &mut [Entry], limit: u64) -> Result<Plan> {
 	let mut groups = HashSet::new();
 	let mut eligible = Vec::new();
 	let mut total = 0u64;
+
 	for item in items.iter().rev() {
 		let data = &item.manifest;
+
 		total = total
 			.checked_add(data.size)
 			.context("合計容量が上限を超えました")?;
@@ -113,10 +124,12 @@ fn select(items: &mut [Entry], limit: u64) -> Result<Plan> {
 			&data.features,
 			&data.optimize,
 		);
+
 		if !groups.insert(group) {
 			eligible.push(item);
 		}
 	}
+
 	let mut plan = Plan {
 		limit_bytes: limit,
 		before_bytes: total,
@@ -124,10 +137,12 @@ fn select(items: &mut [Entry], limit: u64) -> Result<Plan> {
 		protected: groups.len(),
 		candidates: Vec::new(),
 	};
+
 	for item in eligible.into_iter().rev() {
 		if plan.after_bytes <= limit {
 			break;
 		}
+
 		plan.candidates.push(Candidate {
 			platform: item.folder.platform,
 			key: item.folder.key.clone(),
@@ -139,19 +154,24 @@ fn select(items: &mut [Entry], limit: u64) -> Result<Plan> {
 		});
 		plan.after_bytes -= item.manifest.size;
 	}
+
 	Ok(plan)
 }
 
 /// 排他ロック中に候補を再検査し、記録が変わっていない場合だけ削除する。
 fn apply(plan: &Plan, items: &[Entry]) -> Result<()> {
 	let mut candidates = plan.candidates.iter().peekable();
+
 	for item in items {
 		let Some(next) = candidates.peek() else { break };
 		let dir = &item.folder;
+
 		if (dir.platform, &dir.key) != (next.platform, &next.key) {
 			continue;
 		}
+
 		let (data, time) = checked(dir)?;
+
 		ensure!(
 			item.manifest == data && item.created == time,
 			"検査中にホストが変更されました"
@@ -160,6 +180,7 @@ fn apply(plan: &Plan, items: &[Entry]) -> Result<()> {
 			.with_context(|| format!("{} {} の削除に失敗しました", dir.platform, dir.key))?;
 		candidates.next();
 	}
+
 	ensure!(candidates.next().is_none(), "整理候補が見つかりません");
 	Ok(())
 }
@@ -175,14 +196,17 @@ pub(super) fn run(
 	// 開始時に保存先がなければ、その直後に別のプロセスが作っても今回の対象にはしない。
 	let (_lease, mut items) = if guard::directory(base)? {
 		let lease = guard::lock(base, execute)?;
+
 		(Some(lease), inspect(base, only)?)
 	} else {
 		(None, Vec::new())
 	};
 	let plan = select(&mut items, limit)?;
+
 	if execute {
 		apply(&plan, &items)?;
 	}
+
 	show(&plan, execute, json)
 }
 
@@ -190,13 +214,16 @@ pub(super) fn run(
 fn show(plan: &Plan, execute: bool, json: bool) -> Result<()> {
 	let limit = plan.limit_bytes;
 	let over = plan.after_bytes.saturating_sub(limit);
+
 	if json {
 		let mut report = serde_json::to_value(plan)?;
+
 		report["applied"] = execute.into();
 		report["overLimitBytes"] = over.into();
 		println!("{report}");
 	} else {
 		let action = if execute { "削除済み" } else { "候補" };
+
 		for item in &plan.candidates {
 			println!(
 				"{action} {:<9} {}  {:>11}  {} {}",
@@ -207,6 +234,7 @@ fn show(plan: &Plan, execute: bool, json: bool) -> Result<()> {
 				item.optimize.as_deref().unwrap_or("")
 			);
 		}
+
 		println!(
 			"ホスト合計 {} → {} • 目標 {} • 最新 {} 件を保護",
 			display(plan.before_bytes),
@@ -220,12 +248,15 @@ fn show(plan: &Plan, execute: bool, json: bool) -> Result<()> {
 			display(plan.before_bytes - plan.after_bytes),
 			plan.before_bytes - plan.after_bytes
 		);
+
 		if over > 0 {
 			println!("最新のホストを残すため {over} バイト超過します");
 		}
+
 		if !execute {
 			println!("削除は行っていません。実行時は同じ指定に --apply を加えます。");
 		}
 	}
+
 	Ok(())
 }

@@ -54,6 +54,7 @@ pub fn start(js: &mut impl JsEngine) -> Result<(), ScriptError> {
 		include_str!("development.js"),
 		"installVelixRuntime(developmentModules);\n})();"
 	);
+
 	js.eval("velix:bootstrap", source)
 }
 
@@ -71,6 +72,7 @@ pub fn dispatch(
 	payload: &Value,
 ) -> Result<bool, ScriptError> {
 	let event = json!({ "now": now, "id": id, "type": kind, "payload": payload });
+
 	Ok(call(js, "event", &event)? == "true")
 }
 
@@ -90,12 +92,14 @@ impl Scripts {
 		reset_state: bool,
 	) -> Result<bool, ScriptError> {
 		let mut waiting = std::mem::take(&mut self.failed);
+
 		waiting.retain(|old| {
 			!removed.contains(&old.id) && !modules.iter().any(|new| new.id == old.id)
 		});
 		waiting.extend(modules);
 		let mut first_error = None;
 		let mut changed = false;
+
 		for module in waiting {
 			// 同じコードなら評価し直さない。再接続で全件が届いても状態が残る。
 			if self
@@ -105,12 +109,14 @@ impl Scripts {
 			{
 				continue;
 			}
+
 			let name = serde_json::to_string(&module.id).expect("文字列は必ずJSONにできる");
 			let source = format!(
 				"globalThis.__velixHost.define({name},{PREFIX}{}\n}}));",
 				module.code
 			);
 			let shift = source.find(PREFIX).unwrap_or(0) + PREFIX.len();
+
 			match js.eval(&module.id, &source) {
 				Ok(()) => {
 					changed = true;
@@ -125,16 +131,22 @@ impl Scripts {
 				}
 			}
 		}
+
 		if let Some(error) = first_error {
 			return Err(error);
 		}
+
 		let before = self.current.len();
+
 		self.current.retain(|id, _| !removed.contains(id));
 		let known = self.current.len() != before;
+
 		if !reset_state && !changed && !known && !self.has_pending_retry(js, entry)? {
 			return Ok(true);
 		}
+
 		let argument = json!({ "entry": entry, "removed": removed, "reset": reset_state });
+
 		Ok(call(js, "apply", &argument)? == "true")
 	}
 
@@ -153,6 +165,7 @@ impl Scripts {
 		let errors = std::mem::take(&mut output.errors);
 		let errors = errors.into_iter().map(|failure| self.resolve(failure));
 		let errors = errors.collect();
+
 		Ok((output, errors))
 	}
 
@@ -165,12 +178,15 @@ impl Scripts {
 			column: failure.column,
 		};
 		let module = error.module.as_ref().and_then(|id| self.current.get(id));
+
 		if let Some(module) = module {
 			let name = serde_json::to_string(&module.id).expect("文字列は必ずJSONにできる");
 			let shift = "globalThis.__velixHost.define(,".len() + name.len() + PREFIX.len();
+
 			unshift(&mut error, shift as u32);
 			locate(&mut error, module.map.as_deref());
 		}
+
 		error
 	}
 }
@@ -189,6 +205,7 @@ fn locate(error: &mut ScriptError, map: Option<&str>) {
 	let position = error
 		.line
 		.and_then(|line| original_position(map?, line, error.column));
+
 	if let Some((line, column)) = position {
 		error.line = Some(line);
 		error.column = Some(column);

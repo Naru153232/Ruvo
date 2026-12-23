@@ -16,17 +16,20 @@ pub struct FontFile {
 }
 
 impl FontFile {
-	/// ファイルを読む。フォントとして読めないか、名前がなければ理由を返す。
-	pub fn parse(bytes: &[u8]) -> Result<Self, String> {
-		let face = Face::parse(bytes, 0).map_err(|error| error.to_string())?;
+	/// ファイルの `index` 番目の書体を読む。フォントとして読めないか、名前がなければ理由を返す。
+	pub fn parse(bytes: &[u8], index: u32) -> Result<Self, String> {
+		let face = Face::parse(bytes, index).map_err(|error| error.to_string())?;
 		// 太さごとに書体名を分けた古い名前より、まとまり全体の名前を優先する。
 		let mut families = names(&face, name_id::TYPOGRAPHIC_FAMILY);
+
 		if families.is_empty() {
 			families = names(&face, name_id::FAMILY);
 		}
+
 		if families.is_empty() {
 			return Err("書体の名前がありません".to_owned());
 		}
+
 		let axes = face.variation_axes();
 		let range = axes
 			.into_iter()
@@ -35,6 +38,7 @@ impl FontFile {
 			Some(axis) => format!("{} {}", axis.min_value, axis.max_value),
 			None => face.weight().to_number().to_string(),
 		};
+
 		Ok(Self {
 			families,
 			weight,
@@ -46,6 +50,7 @@ impl FontFile {
 /// 指定した種類の名前を、重複を除いて集める。
 fn names(face: &Face<'_>, id: u16) -> Vec<String> {
 	let mut found = Vec::new();
+
 	for name in face.names().into_iter().filter(|name| name.name_id == id) {
 		if let Some(name) = name.to_string().filter(|name| !name.is_empty())
 			&& !found.contains(&name)
@@ -53,12 +58,14 @@ fn names(face: &Face<'_>, id: u16) -> Vec<String> {
 			found.push(name);
 		}
 	}
+
 	found
 }
 
 /// 書体の名前を CSS の文字列にする。
 pub fn css_string(name: &str) -> String {
 	let mut quoted = String::from("\"");
+
 	for character in name.chars() {
 		match character {
 			'"' | '\\' => quoted.extend(['\\', character]),
@@ -69,6 +76,7 @@ pub fn css_string(name: &str) -> String {
 			character => quoted.push(character),
 		}
 	}
+
 	quoted.push('"');
 	quoted
 }

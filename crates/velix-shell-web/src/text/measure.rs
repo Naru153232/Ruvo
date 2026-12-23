@@ -39,6 +39,7 @@ impl FontKey {
 	/// CSS の `font` に直す。
 	pub fn to_css(&self) -> String {
 		let slant = if self.italic { "italic " } else { "" };
+
 		format!("{slant}{} {}px {}", self.weight, self.size(), self.family)
 	}
 }
@@ -103,16 +104,22 @@ impl<M: Measure> CachedMeasure<M> {
 		if text.is_empty() {
 			return 0.0;
 		}
+
 		let key = (FontKey::new(style), style.letter_spacing.to_bits());
+
 		if let Some(width) = self.widths.borrow().get(&key).and_then(|map| map.get(text)) {
 			return *width;
 		}
+
 		let width = self.inner.width(&key.0, style.letter_spacing, text);
+
 		if *self.width_count.borrow() >= MAX_CACHED_WIDTHS {
 			self.clear();
 		}
+
 		*self.width_count.borrow_mut() += 1;
 		let mut widths = self.widths.borrow_mut();
+
 		widths.entry(key).or_default().insert(text.into(), width);
 		width
 	}
@@ -122,6 +129,7 @@ impl<M: Measure> CachedMeasure<M> {
 		if text.is_empty() {
 			return 0.0;
 		}
+
 		self.inner
 			.width(&FontKey::new(style), style.letter_spacing, text)
 	}
@@ -129,10 +137,13 @@ impl<M: Measure> CachedMeasure<M> {
 	/// フォントの高さを返す。
 	pub fn metrics(&self, style: &TextStyle) -> FontMetrics {
 		let key = FontKey::new(style);
+
 		if let Some(metrics) = self.metrics.borrow().get(&key) {
 			return *metrics;
 		}
+
 		let metrics = self.inner.metrics(&key);
+
 		self.metrics.borrow_mut().insert(key, metrics);
 		metrics
 	}

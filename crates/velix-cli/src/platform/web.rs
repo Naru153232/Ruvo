@@ -35,6 +35,7 @@ impl Driver for Web {
 	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
 		let out = release_dir.join("velix-web");
 		let _ = fs::remove_dir_all(&out);
+
 		copy_dir(&source.join("crates").join(PACKAGE).join("web"), &out)?;
 		// bin と cdylib では出力名が違う。
 		let wasm = [WASM, "velix_shell_web.wasm"]
@@ -42,6 +43,7 @@ impl Driver for Web {
 			.map(|name| release_dir.join(name))
 			.find(|path| path.is_file())
 			.context("ビルドした wasm がありません")?;
+
 		fs::copy(wasm, out.join(WASM))?;
 		Ok(out)
 	}
@@ -54,11 +56,14 @@ impl Driver for Web {
 		_features: velix_compiler::NativeFeatures,
 	) -> Result<PathBuf> {
 		let out = release_dir.join("velix-web");
+
 		if out.try_exists()? {
 			fs::remove_dir_all(&out)?;
 		}
+
 		fs::create_dir(&out)?;
 		let shell = source.join("crates").join(PACKAGE);
+
 		for name in [
 			"accessibility.js",
 			"canvas-renderer.js",
@@ -80,6 +85,7 @@ impl Driver for Web {
 			fs::copy(shell.join("web").join(name), out.join(name))
 				.with_context(|| format!("Web ホストの {name} がありません"))?;
 		}
+
 		fs::copy(shell.join("packaged/main.js"), out.join("main.js"))?;
 		fs::copy(release_dir.join("velix_shell_web.wasm"), out.join(WASM))?;
 		Ok(out)
@@ -100,6 +106,7 @@ impl Driver for Web {
 		let html = html
 			.replace("<title>Velix</title>", &format!("<title>{name}</title>"))
 			.replace("aria-label=\"Velix\"", &format!("aria-label=\"{name}\""));
+
 		fs::write(index, html)?;
 		app.write(staging)
 	}
@@ -120,6 +127,7 @@ impl Driver for Web {
 			&options.storage_scope,
 		)?;
 		let page = format!("http://{address}/");
+
 		if options.no_open || options.skip_browser {
 			eprintln!("ブラウザで開いてください: {page}");
 		} else if let Err(error) = open(&page, options.browser.as_deref()) {
@@ -127,6 +135,7 @@ impl Driver for Web {
 		} else {
 			eprintln!("ブラウザを開きました: http://{address}/");
 		}
+
 		Ok(Box::new(Browser))
 	}
 }
@@ -144,30 +153,37 @@ impl App for Browser {
 /// ディレクトリの中身をコピーする。
 fn copy_dir(from: &Path, to: &Path) -> Result<()> {
 	fs::create_dir_all(to)?;
+
 	for entry in fs::read_dir(from).with_context(|| format!("{} がありません", from.display()))?
 	{
 		let entry = entry?;
 		let kind = entry.file_type()?;
+
 		if !kind.is_dir() && !kind.is_file() {
 			anyhow::bail!("Web 配信元には通常ファイルとディレクトリだけを置いてください");
 		}
+
 		if kind.is_dir() {
 			copy_dir(&entry.path(), &to.join(entry.file_name()))?;
 		} else {
 			fs::copy(entry.path(), to.join(entry.file_name()))?;
 		}
 	}
+
 	Ok(())
 }
 
 /// OS の方法でブラウザを開く。
 fn open(url: &str, browser: Option<&str>) -> Result<()> {
 	let mut command;
+
 	if cfg!(target_os = "macos") {
 		command = Command::new("open");
+
 		if let Some(name) = browser {
 			command.args(["-a", app_name(name)]);
 		}
+
 		command.arg(url);
 	} else if cfg!(windows) {
 		if let Some(name) = browser {
@@ -186,10 +202,12 @@ fn open(url: &str, browser: Option<&str>) -> Result<()> {
 		});
 		command.arg(url);
 	}
+
 	let mut child = command
 		.stdout(Stdio::null())
 		.stderr(Stdio::null())
 		.spawn()?;
+
 	// 終了を回収するだけ。ブラウザ本体が起動し続けても dev は止めない。
 	std::thread::spawn(move || child.wait());
 	Ok(())

@@ -24,6 +24,7 @@ impl RootController {
 	/// キーボードと、アクセシビリティ設定の変化を受け取り始める。
 	pub fn observe_notifications(&self) {
 		let center = NSNotificationCenter::defaultCenter();
+
 		// SAFETY: 登録するメソッドはどれも NSNotification を1つ受け取る。通知は
 		// メインスレッドから送られ、解放された相手への通知は OS が自動で止める。
 		unsafe {
@@ -47,9 +48,11 @@ impl RootController {
 		let Some(viewport) = self.measure() else {
 			return;
 		};
+
 		if self.ivars().viewport.replace(Some(viewport)) == Some(viewport) {
 			return;
 		}
+
 		if self.ivars().host.borrow().is_none() {
 			self.start(viewport);
 		} else {
@@ -62,9 +65,11 @@ impl RootController {
 		let view = self.text_view();
 		let screen = view.window()?.windowScene()?.screen();
 		let bounds = view.bounds();
+
 		if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
 			return None;
 		}
+
 		let keyboard = view.convertRect_fromCoordinateSpace(
 			self.ivars().keyboard.get(),
 			&screen.coordinateSpace(),
@@ -72,6 +77,7 @@ impl RootController {
 		let insets = view.safeAreaInsets();
 		// SAFETY: 引数のないプロパティを、メインスレッドで読むだけである。
 		let style = unsafe { self.traitCollection().userInterfaceStyle() };
+
 		Some(Viewport {
 			width: bounds.size.width as f32,
 			height: bounds.size.height as f32,
@@ -97,6 +103,7 @@ impl RootController {
 pub fn keyboard_frame(notification: &NSNotification) -> CGRect {
 	// SAFETY: 定数の参照は UIKit が用意し、変更されない。
 	let key: &AnyObject = unsafe { UIKeyboardFrameEndUserInfoKey };
+
 	notification
 		.userInfo()
 		.and_then(|info| info.objectForKey(key))

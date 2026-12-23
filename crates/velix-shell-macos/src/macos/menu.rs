@@ -30,10 +30,12 @@ pub fn install(mtm: MainThreadMarker, name: &str) {
 		("しまう", sel!(performMiniaturize:), "m"),
 		("閉じる", sel!(performClose:), "w"),
 	];
+
 	add(&bar, name, &app, mtm);
 	add(&bar, "編集", &edit, mtm);
 	let window = add(&bar, "ウインドウ", &window, mtm);
 	let app = NSApplication::sharedApplication(mtm);
+
 	app.setMainMenu(Some(&bar));
 	app.setWindowsMenu(Some(&window));
 }
@@ -41,12 +43,16 @@ pub fn install(mtm: MainThreadMarker, name: &str) {
 /// 1つのメニューを加える。
 fn add(bar: &NSMenu, title: &str, items: &[Item], mtm: MainThreadMarker) -> Retained<NSMenu> {
 	let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
+
 	for (title, action, key) in items {
 		let (title, key) = (NSString::from_str(title), NSString::from_str(key));
+
 		// SAFETY: どのメソッドも送り手を1つ受け取る形で、存在しなければ項目が無効になる。
 		unsafe { menu.addItemWithTitle_action_keyEquivalent(&title, Some(*action), &key) };
 	}
+
 	let holder = NSMenuItem::new(mtm);
+
 	holder.setSubmenu(Some(&menu));
 	bar.addItem(&holder);
 	menu

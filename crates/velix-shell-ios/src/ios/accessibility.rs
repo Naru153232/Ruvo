@@ -36,10 +36,13 @@ impl Target {
 		else {
 			return false;
 		};
+
 		if controller.ivars().lifecycle.get() != Lifecycle::Active {
 			return false;
 		}
+
 		let mut handled = false;
+
 		controller.drive(|host| handled = action(&mut host.engine, self.id));
 		handled
 	}
@@ -98,6 +101,7 @@ fn create(
 	// 生成した要素の所有権は Retained が受け取り、ビューが表示している間だけ保持する。
 	let item: Retained<ActionElement> =
 		unsafe { msg_send![super(this), initWithAccessibilityContainer: container] };
+
 	item.into_super()
 }
 
@@ -106,8 +110,10 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 	item.setIsAccessibilityElement(true);
 	item.setAccessibilityLabel(Some(&NSString::from_str(&node.label)));
 	let value = node.value.as_deref().map(NSString::from_str);
+
 	item.setAccessibilityValue(value.as_deref());
 	let rect = node.bounds;
+
 	item.setAccessibilityFrameInContainerSpace(CGRect::new(
 		CGPoint::new(rect.x.into(), rect.y.into()),
 		CGSize::new(rect.width.into(), rect.height.into()),
@@ -127,13 +133,16 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 			Role::Text | Role::Slider | Role::ProgressBar => UIAccessibilityTraitStaticText,
 			Role::Image => UIAccessibilityTraitImage,
 		};
+
 		if node.disabled {
 			role | UIAccessibilityTraitNotEnabled
 		} else {
 			role
 		}
 	};
+
 	item.setAccessibilityTraits(traits);
+
 	if node.role == Role::TextInput {
 		item.setAccessibilityHint(Some(&NSString::from_str("ダブルタップで編集")));
 	}
@@ -145,11 +154,14 @@ impl TextView {
 		let Some(container) = self.superview() else {
 			return;
 		};
+
 		nodes.retain(|n| n.role != Role::Image || !n.label.is_empty());
 		let mut state = self.ivars().accessibility.borrow_mut();
+
 		if nodes == state.last {
 			return;
 		}
+
 		let last = std::mem::take(&mut state.last);
 		let mut items = std::mem::take(&mut state.items);
 		let changed = nodes
@@ -157,6 +169,7 @@ impl TextView {
 			.map(|n| (n.id, n.role, editing(n)))
 			.ne(last.iter().map(|n| (n.id, n.role, editing(n))));
 		let previous: HashMap<_, _> = last.iter().map(|n| (n.id, n)).collect();
+
 		for node in &nodes {
 			let before = previous
 				.get(&node.id)
@@ -165,20 +178,26 @@ impl TextView {
 			let item = before
 				.and_then(|_| items.remove(&node.id))
 				.unwrap_or_else(|| create(&container, self, node));
+
 			if before != Some(node) {
 				update(&item, node);
 			}
+
 			state.items.insert(node.id, item);
 		}
+
 		let editor = nodes
 			.iter()
 			.find(|n| editing(n))
 			.map(|n| state.items[&n.id].clone());
+
 		state.last = nodes;
 		drop(state);
+
 		if editor.is_some() || last.iter().any(editing) {
 			self.expose_editor(editor.as_deref());
 		}
+
 		if changed {
 			self.refresh_accessibility();
 		}
@@ -187,6 +206,7 @@ impl TextView {
 	/// 編集中はキーボードの入力先と同じビューに、対象欄の範囲、名前、公開可能な値を与える。
 	fn expose_editor(&self, editor: Option<&UIAccessibilityElement>) {
 		let mtm = self.mtm();
+
 		self.setIsAccessibilityElement(editor.is_some(), mtm);
 		self.setAccessibilityLabel(
 			editor.and_then(|item| item.accessibilityLabel()).as_deref(),
@@ -196,6 +216,7 @@ impl TextView {
 			editor.and_then(|item| item.accessibilityValue()).as_deref(),
 			mtm,
 		);
+
 		if let Some(item) = editor {
 			self.setAccessibilityFrame(item.accessibilityFrame(), mtm);
 		}
@@ -210,9 +231,11 @@ impl TextView {
 			let state = self.ivars().accessibility.borrow();
 			let status = self.ivars().status.borrow();
 			let mut items: Vec<&AnyObject> = Vec::with_capacity(state.last.len() + 1);
+
 			if let Some(label) = status.as_ref() {
 				items.push(label);
 			}
+
 			for node in &state.last {
 				if editing(node) {
 					items.push(self);
@@ -220,8 +243,10 @@ impl TextView {
 					items.push(&state.items[&node.id]);
 				}
 			}
+
 			NSArray::from_slice(&items)
 		};
+
 		// SAFETY: メインスレッドで配列が保持する UIKit 要素だけを渡す。通知は引数なしでよい。
 		unsafe {
 			container.setAccessibilityElements(Some(&elements), self.mtm());

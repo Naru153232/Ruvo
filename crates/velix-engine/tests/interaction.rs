@@ -11,11 +11,14 @@ use velix_platform::{Event, PointerKind, PointerPhase, TextInputKind, WheelEvent
 /// 高さ100の一覧の中に、高さ50の項目が10個ある画面を作る。
 fn list() -> App {
 	let mut ops = String::from("['create',1,'view'],['prop',1,'class','list'],['root',99]");
+
 	ops.insert_str(0, "['create',99,'view'],");
 	ops += ",['insert',99,1,null]";
+
 	for id in 2..12 {
 		ops += &format!(",['create',{id},'button'],['insert',1,{id},null]");
 	}
+
 	App::with_ops(
 		&ops,
 		".list{height:100px;overflow:auto} button{height:50px;flex-shrink:0;background:red}",
@@ -34,6 +37,7 @@ fn wheel_scrolls_within_the_range() {
 			delta_y,
 		}))
 	};
+
 	assert!(wheel(&mut app, 30.0));
 	assert_eq!(app.boxes()[0][1], -30.0);
 	assert!(wheel(&mut app, 9999.0));
@@ -47,7 +51,9 @@ fn wheel_scrolls_within_the_range() {
 #[test]
 fn touch_scrolls_and_keeps_moving() {
 	let mut app = list();
+
 	app.pointer(PointerKind::Touch, PointerPhase::Down, 10.0, 90.0);
+
 	for step in 1..5 {
 		app.advance(16.0);
 		app.pointer(
@@ -57,15 +63,20 @@ fn touch_scrolls_and_keeps_moving() {
 			90.0 - 15.0 * step as f32,
 		);
 	}
+
 	let before = app.engine.semantics()[0].bounds.y;
+
 	app.pointer(PointerKind::Touch, PointerPhase::Up, 10.0, 30.0);
 	assert!(app.record.borrow().frame_requested);
 	app.advance(50.0);
 	let after = app.engine.semantics()[0].bounds.y;
+
 	assert!(after < before, "{after} {before}");
+
 	for _ in 0..300 {
 		app.advance(16.0);
 	}
+
 	app.record.borrow_mut().frame_requested = false;
 	app.engine.frame();
 	assert!(!app.record.borrow().frame_requested);
@@ -83,6 +94,7 @@ fn input(props: &str) -> App {
 		}});"
 	);
 	let css = "input{padding:0;border:none;height:20px;width:100px}";
+
 	app.update(vec![common::module("src/App.tsx", &code)], css);
 	app.click(1.0, 10.0);
 	app
@@ -102,6 +114,7 @@ fn state(text: &str, selection: Range<usize>) -> Option<TextInputState> {
 fn composition_reaches_the_app() {
 	let mut app = input("['prop',2,'type','email'],");
 	let reported = app.record.borrow().text_input.unwrap();
+
 	assert_eq!(reported.kind, TextInputKind::Email);
 	app.engine.set_composing("にほ", 2..2);
 	assert_eq!(app.texts(), ["にほ", "<にほ>"]);
@@ -124,6 +137,7 @@ fn composition_reaches_the_app() {
 #[test]
 fn edit_commands_change_the_text() {
 	let mut app = input("");
+
 	app.engine.replace_text(None, "ab cd");
 	assert!(app.engine.edit(EditCommand::Backspace));
 	app.engine.edit(EditCommand::Move {
@@ -154,6 +168,7 @@ fn passwords_stay_hidden() {
 	let mut app = App::new();
 	let code = "globalThis.__velix.commit([['create',1,'view'],['create',2,'input'],
 		['prop',2,'type','password'],['prop',2,'aria-label','合言葉'],['insert',1,2,null],['root',1]]);";
+
 	app.update(
 		vec![common::module("src/App.tsx", code)],
 		"input{height:32px;width:200px}",
@@ -165,6 +180,7 @@ fn passwords_stay_hidden() {
 	app.engine.edit(EditCommand::Copy);
 	assert_eq!(app.record.borrow().clipboard, "");
 	let nodes = app.engine.semantics();
+
 	assert_eq!(nodes[0].label, "合言葉");
 	assert_eq!(nodes[0].value, None);
 	assert!(
@@ -178,6 +194,7 @@ fn passwords_stay_hidden() {
 #[test]
 fn keyboard_moves_the_focus() {
 	let mut app = list();
+
 	assert!(app.key("Tab"));
 	assert!(app.key("Tab"));
 	assert!(app.key("Tab"));
@@ -193,6 +210,7 @@ fn keyboard_moves_the_focus() {
 #[test]
 fn hidden_controls_release_the_keyboard() {
 	let mut buttons = list();
+
 	assert!(buttons.key("Tab"));
 	buttons.update(vec![], ".list{display:none}");
 	buttons.engine.frame();
@@ -205,6 +223,7 @@ fn hidden_controls_release_the_keyboard() {
 	assert!(buttons.key("Enter"));
 
 	let mut editor = input("");
+
 	assert!(editor.engine.text_input_state().is_some());
 	editor.update(vec![], "view{display:none}");
 	editor.engine.frame();
@@ -216,6 +235,7 @@ fn hidden_controls_release_the_keyboard() {
 #[test]
 fn pending_style_cancels_input_before_the_next_frame() {
 	let mut editor = input("");
+
 	editor.engine.apply_update(velix_protocol::Update {
 		rev: 2,
 		reset_state: false,
@@ -246,6 +266,7 @@ fn switching_screens_during_keydown_cancels_click() {
 			if (type === 'blur' || type === 'click') console.log(type);
 		});
 	"#;
+
 	app.update(
 		vec![common::module("src/App.tsx", code)],
 		"button{height:40px}",
@@ -271,6 +292,7 @@ fn switched_screens_cancel_pending_gestures() {
 			}});
 		"#
 		);
+
 		app.update(
 			vec![common::module("src/App.tsx", &code)],
 			"button{height:40px}",
@@ -294,15 +316,18 @@ fn visible_gestures_still_fire_once() {
 			if (type === 'click' || type === 'longpress') console.log(type);
 		});
 	"#;
+
 	app.update(
 		vec![common::module("src/App.tsx", code)],
 		"button{height:40px}",
 	);
+
 	for delay in [10.0, 1000.0] {
 		app.pointer(PointerKind::Touch, PointerPhase::Down, 5.0, 5.0);
 		app.advance(delay);
 		app.pointer(PointerKind::Touch, PointerPhase::Up, 5.0, 5.0);
 	}
+
 	assert_eq!(app.record.borrow().logs, ["click", "longpress"]);
 }
 
@@ -318,6 +343,7 @@ fn disabled_parent_blocks_pointer_and_keyboard() {
 			if (type === 'focus' || type === 'click') console.log(type);
 		});
 	"#;
+
 	app.update(
 		vec![common::module("src/App.tsx", code)],
 		"button{height:40px}",
@@ -335,9 +361,11 @@ fn disabled_parent_blocks_pointer_and_keyboard() {
 #[test]
 fn selection_can_be_reversed() {
 	let mut app = input("['prop',2,'value','abcd'],");
+
 	app.engine.set_selection(Range { start: 3, end: 1 });
 	assert_eq!(app.engine.text_input_state(), state("abcd", 1..3));
 	let to = Motion::Left;
+
 	app.engine.edit(EditCommand::Move { to, extend: true });
 	assert_eq!(app.engine.text_input_state(), state("abcd", 0..3));
 }
@@ -346,6 +374,7 @@ fn selection_can_be_reversed() {
 #[test]
 fn only_real_changes_reach_the_ime() {
 	let mut app = input("");
+
 	// 入力欄を押してキャレットを置いた分は数えない。
 	app.record.borrow_mut().text_input_changes = 0;
 	app.engine.set_composing("に", 1..1);
@@ -353,6 +382,7 @@ fn only_real_changes_reach_the_ime() {
 	assert_eq!(app.engine.text_input_state(), state("日", 1..1));
 	assert_eq!(app.record.borrow().text_input_changes, 0);
 	let code = "globalThis.__velix.commit([['prop',2,'value','本']]);";
+
 	app.update(vec![common::module("src/App.tsx", code)], "");
 	assert_eq!(app.record.borrow().text_input_changes, 1);
 }
@@ -361,6 +391,7 @@ fn only_real_changes_reach_the_ime() {
 #[test]
 fn undo_reaches_the_app() {
 	let mut app = input("");
+
 	assert!(!app.engine.can_undo());
 	app.engine.set_composing("に", 1..1);
 	app.engine.replace_text(None, "日");
@@ -387,6 +418,7 @@ fn undo_reaches_the_app() {
 #[test]
 fn passwords_have_no_history() {
 	let mut app = input("['prop',2,'type','password'],");
+
 	app.engine.replace_text(None, "secret");
 	app.engine.edit(EditCommand::Backspace);
 	assert!(!app.engine.can_undo());
@@ -397,6 +429,7 @@ fn passwords_have_no_history() {
 /// 欄の属性をアプリの更新で変える。
 fn set_prop(app: &mut App, name: &str, value: &str) {
 	let code = format!("globalThis.__velix.commit([['prop',2,'{name}','{value}']]);");
+
 	app.update(vec![common::module("src/App.tsx", &code)], "");
 }
 
@@ -404,6 +437,7 @@ fn set_prop(app: &mut App, name: &str, value: &str) {
 #[test]
 fn unchanged_input_ends_before_app_changes() {
 	let mut app = input("");
+
 	app.engine.set_composing("日", 1..1);
 	app.engine.replace_text(None, "日");
 	set_prop(&mut app, "value", "別の文書");
@@ -416,6 +450,7 @@ fn unchanged_input_ends_before_app_changes() {
 #[test]
 fn becoming_a_password_forgets_the_history() {
 	let mut app = input("");
+
 	app.engine.replace_text(None, "secret");
 	assert!(app.engine.can_undo());
 	set_prop(&mut app, "type", "password");
@@ -426,6 +461,7 @@ fn becoming_a_password_forgets_the_history() {
 #[test]
 fn single_line_inputs_ignore_newlines() {
 	let mut app = input("");
+
 	app.engine.replace_text(None, "a");
 	assert!(!app.engine.edit(EditCommand::InsertNewline));
 	assert_eq!(app.engine.text_input_state(), state("a", 1..1));
