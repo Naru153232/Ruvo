@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use crate::platform::{App, Driver, LaunchOptions};
 use crate::server::{Event, Server};
+use crate::typecheck::Checker;
 use crate::watch::Changes;
 use anyhow::{Result, bail};
 use velix_compiler::Compiler;
@@ -23,7 +24,13 @@ pub struct Target {
 }
 
 /// アプリを起動し、全部終了するか Ctrl+C まで、保存のたびに差分を送る。
-pub fn run(root: &Path, entry: &str, targets: &[Target], options: &LaunchOptions) -> Result<()> {
+pub fn run(
+	root: &Path,
+	source: &Path,
+	entry: &str,
+	targets: &[Target],
+	options: &LaunchOptions,
+) -> Result<()> {
 	let stop = Arc::new(AtomicBool::new(false));
 	let flag = stop.clone();
 	ctrlc::set_handler(move || flag.store(true, Ordering::SeqCst))?;
@@ -32,9 +39,14 @@ pub fn run(root: &Path, entry: &str, targets: &[Target], options: &LaunchOptions
 	let mut changes = Changes::watch(root)?;
 	let mut state = State {
 		compiler: Compiler::new(root, entry),
+		checker: Checker::new(root, source),
 		rev: 1,
 	};
-	if let Err(error) = state.compiler.build_all() {
+	if let Err(error) = state
+		.checker
+		.validate(&[])
+		.and_then(|_| state.compiler.build_all())
+	{
 		eprintln!("変換エラー:\n{error}");
 	}
 
@@ -127,6 +139,7 @@ fn reap(
 /// コンパイラと、Engine に送った更新の番号。
 struct State {
 	compiler: Compiler,
+	checker: Checker,
 	rev: u64,
 }
 
@@ -134,7 +147,11 @@ impl State {
 	/// 変更を変換して、Engine に送る差分があれば返す。
 	/// 失敗した変更は、次に成功したときの差分にコンパイラが含める。
 	fn compile(&mut self, paths: &[PathBuf]) -> Option<Update> {
-		match self.compiler.apply_changes(paths) {
+		match self
+			.checker
+			.validate(paths)
+			.and_then(|pending| self.compiler.apply_changes(&pending))
+		{
 			Ok(set) if set.is_empty() => None,
 			Ok(set) => {
 				self.rev += 1;
@@ -165,5 +182,57 @@ fn report(platform: &str, message: EngineMessage) {
 			eprintln!("エラー ({platform}) {place} {}", error.message);
 		}
 		EngineMessage::Hello { .. } => {}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use std::fs;
+
+	/// 型エラーがあった保存と修正が別ファイルでも、修正後に両方を反映する。
+	#[test]
+	#[ignore = "Node.js と packages/velix の開発依存が必要"]
+	fn typed_updates_recover_across_files() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+		let config =
+			r#"{"compilerOptions":{"target":"es2022","strict":true,"types":[],"lib":["es2022"]}}"#;
+		fs::write(root.join("tsconfig.json"), config).unwrap();
+		let app = root.join("app.ts");
+		let dep = root.join("data.ts");
+		let style = root.join("theme.css");
+		fs::write(
+			&app,
+			"import './theme.css'; import { x } from './data'; export const y: number = x;",
+		)
+		.unwrap();
+		fs::write(&dep, "export const x = 42;").unwrap();
+		fs::write(&style, "text { color: red; }").unwrap();
+		let mut state = State {
+			compiler: Compiler::new(root, "app.ts"),
+			checker: Checker::new(root, &source),
+			rev: 0,
+		};
+		let initial = state.compile(&[]).unwrap();
+		let last = state.compiler.snapshot();
+		fs::write(&dep, "export const x = '文字';").unwrap();
+		assert!(state.compile(&[dep]).is_none());
+		assert_eq!(state.compiler.snapshot(), last);
+		assert_eq!(state.rev, initial.rev);
+		fs::write(&style, "text { color: blue; }").unwrap();
+		assert!(state.compile(&[style]).is_none());
+		fs::write(
+			&app,
+			"import './theme.css'; import { x } from './data'; export const y: string = x.trim();",
+		)
+		.unwrap();
+		let update = state.compile(&[app]).unwrap();
+		assert_eq!(update.rev, initial.rev + 1);
+		assert_eq!(update.modules.len(), 2);
+		assert_eq!(update.styles.len(), 1);
+		assert!(update.styles[0].css.contains("blue"));
+		assert!(state.compile(&[]).is_none());
 	}
 }

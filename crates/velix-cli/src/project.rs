@@ -89,15 +89,21 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 	Ok(())
 }
 
-/// アプリ側、Velix 開発環境、PATH の順に公式コンパイラを探す。自動ダウンロードは行わない。
+/// 検査用の公式 TypeScript をアプリ側、Velix の開発環境の順に探す。
+pub fn typescript_module(root: &Path, source: &Path) -> Option<std::path::PathBuf> {
+	[root.to_path_buf(), source.join("packages/velix")]
+		.into_iter()
+		.map(|base| base.join("node_modules/typescript"))
+		.find(|module| module.join("bin/tsc").is_file())
+		.and_then(|module| module.canonicalize().ok())
+}
+
+/// ローカルに TypeScript がなければ PATH の tsc を使う。自動ダウンロードは行わない。
 pub fn typescript(root: &Path, source: &Path) -> Command {
-	for base in [root.to_path_buf(), source.join("packages/velix")] {
-		let script = base.join("node_modules/typescript/bin/tsc");
-		if script.is_file() {
-			let mut node = Command::new("node");
-			node.arg(script);
-			return node;
-		}
+	if let Some(module) = typescript_module(root, source) {
+		let mut node = Command::new("node");
+		node.arg(module.join("bin/tsc"));
+		return node;
 	}
 	Command::new(if cfg!(windows) { "tsc.cmd" } else { "tsc" })
 }

@@ -8,6 +8,7 @@ mod listener;
 mod platform;
 mod project;
 mod server;
+mod typecheck;
 mod watch;
 
 use std::path::{Path, PathBuf};
@@ -127,7 +128,7 @@ fn run(cli: Cli) -> Result<()> {
 			let root = root
 				.canonicalize()
 				.with_context(|| format!("{} がありません", root.display()))?;
-			dev::run(&root, &entry, &targets, &options)?;
+			dev::run(&root, &source, &entry, &targets, &options)?;
 		}
 	}
 	Ok(())
