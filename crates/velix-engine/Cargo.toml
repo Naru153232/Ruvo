@@ -16,3 +16,8 @@ unicode-segmentation = "1"
 
 [dev-dependencies]
 velix-js-quickjs.workspace = true
+velix-compiler = { path = "../velix-compiler" }
+tempfile = "3"
+
+[target.'cfg(target_vendor = "apple")'.dev-dependencies]
+velix-js-jsc.workspace = true

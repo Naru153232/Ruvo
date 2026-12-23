@@ -154,8 +154,8 @@ impl TextLayout for Lines {
 }
 
 /// 動いているアプリ。
-pub struct App {
-	pub engine: Engine<TestPlatform, QuickJsEngine, TestText>,
+pub struct App<J = QuickJsEngine> {
+	pub engine: Engine<TestPlatform, J, TestText>,
 	pub record: Rc<RefCell<Record>>,
 	rev: u64,
 }
@@ -172,18 +172,7 @@ pub fn module(id: &str, code: &str) -> Module {
 impl App {
 	/// 幅400、高さ300の空の画面を作る。
 	pub fn new() -> Self {
-		let record = Rc::new(RefCell::new(Record::default()));
-		let engine = Engine::new(
-			TestPlatform(record.clone()),
-			QuickJsEngine::new().unwrap(),
-			TestText,
-			Viewport::new(400.0, 300.0, 1.0),
-		);
-		Self {
-			engine: engine.unwrap(),
-			record,
-			rev: 0,
-		}
+		Self::from_js(QuickJsEngine::new().unwrap())
 	}
 
 	/// 要素を作る命令とCSSから画面を作る。命令は `commit` に渡す配列の中身。
@@ -193,6 +182,24 @@ impl App {
 		app.update(vec![module("src/App.tsx", &code)], css);
 		assert_eq!(app.errors(), Vec::<String>::new());
 		app
+	}
+}
+
+impl<J: JsEngine> App<J> {
+	/// 同じ検証を各 OS の JavaScript 実装でも行えるようにする。
+	pub fn from_js(js: J) -> Self {
+		let record = Rc::new(RefCell::new(Record::default()));
+		let engine = Engine::new(
+			TestPlatform(record.clone()),
+			js,
+			TestText,
+			Viewport::new(400.0, 300.0, 1.0),
+		);
+		Self {
+			engine: engine.unwrap(),
+			record,
+			rev: 0,
+		}
 	}
 
 	/// 更新を送って描く。

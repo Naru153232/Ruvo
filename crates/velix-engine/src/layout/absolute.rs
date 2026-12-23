@@ -102,11 +102,12 @@ impl Layouter<'_> {
 					let free =
 						(room - before - after - size - margin(start) - margin(end)).max(0.0);
 					base + before
-						+ margin(start) + match autos {
-						[true, true] => free / 2.0,
-						[true, false] => free,
-						_ => 0.0,
-					}
+						+ margin(start)
+						+ match autos {
+							[true, true] => free / 2.0,
+							[true, false] => free,
+							_ => 0.0,
+						}
 				}
 				(Some(before), None) => base + before + margin(start),
 				(None, Some(after)) => base + room - after - margin(end) - size,
