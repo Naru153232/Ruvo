@@ -47,6 +47,20 @@ pub(crate) fn sign(app: &Path) -> Result<()> {
 	Ok(())
 }
 
+/// 許可画面に出す目的の説明を返す。使わないアプリには加えず、OS からも権限のない状態に見せる。
+fn purposes(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static str, &'static str)> {
+	let mut purposes = Vec::new();
+
+	if data.location && macos {
+		purposes.push((
+			"NSLocationUsageDescription",
+			"操作したときに、おおよその位置を一度だけ確認します。",
+		));
+	}
+
+	purposes
+}
+
 /// 開発用アプリとは別の識別子を割り当て、リソース追加後に署名し直す。
 pub(super) fn package(
 	artifact: &Path,
@@ -63,12 +77,14 @@ pub(super) fn package(
 		(app.clone(), app.clone())
 	};
 	let plist = contents.join("Info.plist");
-	for (key, value) in [
+	let names = [
 		("CFBundleIdentifier", data.identifier),
 		("CFBundleShortVersionString", data.version),
 		("CFBundleName", data.name),
 		("CFBundleDisplayName", data.name),
-	] {
+	];
+
+	for (key, value) in names.into_iter().chain(purposes(data, macos)) {
 		let result = Command::new("plutil")
 			.args(["-replace", key, "-string", value])
 			.arg(&plist)
@@ -81,4 +97,34 @@ pub(super) fn package(
 	}
 	data.write(&resources)?;
 	sign(&app)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::package::CompiledApp;
+
+	/// 位置の利用だけを切り替えたアプリを作る。
+	fn app(location: bool) -> CompiledApp<'static> {
+		CompiledApp {
+			name: "座標",
+			version: "1.0.0",
+			identifier: "app.sample",
+			js: String::new(),
+			notifications: false,
+			location,
+			resources: Vec::new(),
+		}
+	}
+
+	/// 位置を使う macOS アプリだけに説明を入れる。iOS のホストはまだ位置に対応していない。
+	#[test]
+	fn location_purpose_requires_the_feature() {
+		assert_eq!(
+			purposes(&app(true), true)[0].0,
+			"NSLocationUsageDescription"
+		);
+		assert!(purposes(&app(false), true).is_empty());
+		assert!(purposes(&app(true), false).is_empty());
+	}
 }

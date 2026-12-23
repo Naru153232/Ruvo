@@ -22,6 +22,13 @@ Web の `getCurrentPosition` は一件だけ必要な場合に簡単に使えま
 - [Android の測位](../../crates/velix-shell-android/location/ApproximateLocation.java) は許可後に操作可能な画面へ復帰してから測位を始めます。API 30 以降の `getCurrentLocation` と `CancellationSignal` を使用します。API 31 以降では有効な統合測位元を優先し、それ以外では有効なネットワーク測位元を使います。[Android LocationManager](https://developer.android.com/reference/android/location/LocationManager)
 - [同梱ファイルの検査](../../scripts/verify-android-location.mjs) で利用の有無と明示設定を独立して確認します。共有の開発用ホストは位置の許可を持ちません。
 
+## macOS の実装
+
+- [Apple 用のクレート](../../crates/velix-location-apple/src/service.rs) は Core Location の `requestLocation` を使い、応答を一件だけ受け取ります。精度には `kCLLocationAccuracyReduced` を指定します。[CLLocationManager](https://developer.apple.com/documentation/corelocation/cllocationmanager)
+- 許可待ちから測位までの[順序](../../crates/velix-location-apple/src/flow.rs) は OS の呼び出しから切り離し、どの環境でも試験します。許可待ちの間に中止した依頼は、後から許可されても測位を始めません。
+- 許可画面が出ると、アプリは前面にあっても非アクティブになります。それだけでは中止せず、背面に移ったときと、SDK からの中止で破棄します。
+- Android と同じ条件がそろうときだけ、[CLI](../../crates/velix-cli/src/platform/apple.rs) が Info.plist に目的の説明を加えます。説明のないアプリは非対応とみなすため、共用の開発用ホストからは許可を求めません。
+
 ## 制約と見直す条件
 
 Web のアプリは自分でブラウザの API を呼び出すこともできます。SDK は信頼するアプリのための補助で、同じ JS 実行環境の任意のコードを隔離する機能は持ちません。より詳しい位置、連続測位、背面での測位を導入する場合、目的の提示、利用者の選択、停止手段、保存期間、個別の OS 権限を再検討します。

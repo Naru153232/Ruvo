@@ -3021,6 +3021,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "velix-location-apple"
+version = "0.1.0"
+dependencies = [
+ "dispatch2",
+ "objc2",
+ "objc2-core-location",
+ "objc2-foundation",
+ "velix-platform",
+]
+
+[[package]]
 name = "velix-notifications-apple"
 version = "0.1.0"
 dependencies = [
@@ -3148,6 +3159,7 @@ dependencies = [
  "velix-dev-client",
  "velix-engine",
  "velix-js-jsc",
+ "velix-location-apple",
  "velix-notifications-apple",
  "velix-platform",
  "velix-protocol",
