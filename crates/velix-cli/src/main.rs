@@ -14,6 +14,7 @@ mod package;
 mod platform;
 mod project;
 mod server;
+mod styles;
 mod typecheck;
 mod verification;
 mod watch;

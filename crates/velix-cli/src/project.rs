@@ -205,6 +205,7 @@ fn validate(
 	if !status.success() {
 		bail!("TypeScript の型検査に失敗しました。上記の箇所を修正してください");
 	}
+	crate::styles::report(&update.styles);
 	eprintln!(
 		"検査成功 • モジュール {} 件、CSS {} 件",
 		update.modules.len(),
