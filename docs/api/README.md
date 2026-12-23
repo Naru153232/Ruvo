@@ -38,7 +38,7 @@ export default function App(): JSX.Element {
 | `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
 | `Row` / `Column` | 子を横、縦に並べる |
 | `ScrollView` | 収まらない中身をスクロールする。`horizontal` で横向き。大きさは親か CSS で決める |
-| `VirtualList` | 長い一覧の見えている行だけを作る。`items`、行の高さ `itemHeight`(px、全行同じ)、`renderItem` を渡す。`height` か CSS で大きさを決める。行には `gap` を使わず、画面外へ出た行の中の状態は残らない |
+| `VirtualList` | 長い一覧の見えている行だけを作る。[使い方](../use/virtual-list.md) |
 | `SafeAreaView` | 切り欠き、システムバー、キーボードを自動で避ける。[使い方](../use/safe-area-view.md) |
 | `Container` | 中身の幅を 960px までにして中央に置く。`max-width` で変えられる |
 | `Spacer` | 並びの残りの空間を埋める |
@@ -46,6 +46,7 @@ export default function App(): JSX.Element {
 | `Checkbox` / `Radio` / `Switch` | `checked` を表示し、押されると `onChange(次の値)` を呼ぶ。子は印の右に置く。[使い方](../use/toggles.md) |
 | `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
 | `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
+| `ContextMenu` | 右クリックか長押しでメニューを開く。[使い方](../use/context-menu.md) |
 | `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
