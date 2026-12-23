@@ -1,136 +1,139 @@
-//! Messages exchanged between `velix dev` (the server) and running engines.
+//! `velix dev`(サーバー)と実行中のEngine(クライアント)の間で送るメッセージ。
 //!
-//! Browsers and phones cannot listen for connections, so the CLI runs the
-//! WebSocket server and every engine connects to it as a client. Several
-//! engines may be connected at once. Every message is one text frame holding a
-//! JSON object, told apart by its `type` field.
+//! ブラウザとモバイルのアプリは接続を待ち受けられないため、CLIがWebSocketサーバーになり、
+//! Engineが接続する。複数のEngineが同時に接続できる。1つのテキストフレームに1つのJSONを入れ、
+//! `type` で種類を区別する。
 //!
-//! 1. The shell learns the server's address and token at startup. On desktop
-//!    they come from [`DEV_URL_ENV`] and [`TOKEN_ENV`].
-//! 2. The engine connects and sends [`EngineMessage::Hello`]. The server closes
-//!    the connection if the token or the protocol version does not match.
-//! 3. The server sends [`ServerMessage::Update`]: everything right after each
-//!    (re)connection, only what changed afterwards. The engine answers each one
-//!    with [`EngineMessage::Applied`] or [`EngineMessage::Error`].
+//! 1. ホストは起動時に接続先とトークンを受け取る。デスクトップは環境変数 [`DEV_URL_ENV`] と
+//!    [`TOKEN_ENV`] を使う。
+//! 2. Engineは接続して [`EngineMessage::Hello`] を送る。トークンかバージョンが違えば、
+//!    サーバーは切断する。
+//! 3. サーバーは [`ServerMessage::Update`] を送る。接続と再接続の直後は全件、以後は変更分だけ。
+//!    Engineは1件ごとに [`EngineMessage::Applied`] か [`EngineMessage::Error`] を返す。
 //!
-//! An error without a `rev` was not caused by an update, for example an
-//! exception thrown by an event handler.
+//! `rev` のないエラーは、イベント処理中の例外など、更新が原因ではないものを表す。
 
 use serde::{Deserialize, Serialize};
 
-/// Version sent in `hello`. Bump it on any incompatible change.
+/// `hello` で送るバージョン。互換性のない変更をしたら上げる。
 pub const PROTOCOL_VERSION: u32 = 1;
 
-/// WebSocket URL of the dev server, for shells started as a desktop process.
+/// 開発サーバーのURLを、デスクトップのホストに渡す環境変数。
 pub const DEV_URL_ENV: &str = "VELIX_DEV_URL";
 
-/// Token of the dev server, for shells started as a desktop process.
+/// 開発サーバーのトークンを、デスクトップのホストに渡す環境変数。
 pub const TOKEN_ENV: &str = "VELIX_TOKEN";
 
-/// Messages sent by the CLI.
+/// CLIが送るメッセージ。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ServerMessage {
-    Update(Update),
+	Update(Update),
 }
 
-/// A set of changed files. Ids are POSIX paths relative to the project root.
+/// 変更されたファイルの集まり。idはプロジェクトルートからのPOSIX形式の相対パス。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Update {
-    /// Increases with every update, and comes back in the engine's answer.
-    pub rev: u64,
-    /// Id of the module that starts the app.
-    pub entry: String,
-    #[serde(default)]
-    pub modules: Vec<Module>,
-    #[serde(default)]
-    pub styles: Vec<Style>,
-    /// Ids of modules and styles that no longer exist.
-    #[serde(default)]
-    pub removed: Vec<String>,
+	/// 更新ごとに増え、Engineの返事に同じ値が入る。
+	pub rev: u64,
+	/// アプリを開始するモジュールのid。
+	pub entry: String,
+	#[serde(default)]
+	pub modules: Vec<Module>,
+	#[serde(default)]
+	pub styles: Vec<Style>,
+	/// なくなったモジュールとスタイルのid。
+	#[serde(default)]
+	pub removed: Vec<String>,
 }
 
-/// A transformed ES module, whose relative imports are already resolved to ids.
+/// 変換済みのモジュール。`code` は `__import` と `__export` を使う関数の本体。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Module {
-    pub id: String,
-    pub code: String,
-    /// Source map (version 3) as a JSON string.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub map: Option<String>,
+	pub id: String,
+	pub code: String,
+	/// ソースマップ(バージョン3)のJSON文字列。
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub map: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Style {
-    pub id: String,
-    pub css: String,
+	pub id: String,
+	pub css: String,
 }
 
-/// Messages sent by the engine.
+/// Engineが送るメッセージ。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum EngineMessage {
-    Hello {
-        protocol: u32,
-        token: String,
-        /// Name used by `velix dev <platform>`, such as `macos` or `ios`.
-        platform: String,
-    },
-    Applied {
-        rev: u64,
-        ms: f64,
-    },
-    Error(EngineError),
+	Hello {
+		protocol: u32,
+		token: String,
+		/// `velix dev <名前>` で使う名前。例: `macos`、`ios`。
+		platform: String,
+	},
+	Applied {
+		rev: u64,
+		ms: f64,
+	},
+	Error(EngineError),
 }
 
-/// Something went wrong in the engine. Lines and columns start at 1 and, when
-/// the module came with a source map, refer to the original source.
+/// Engineで起きたエラー。行と列は1から数える。モジュールにソースマップがあれば、
+/// 元のソースの位置を表す。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct EngineError {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rev: Option<u64>,
-    pub message: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub module: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub line: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub column: Option<u32>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub rev: Option<u64>,
+	pub message: String,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub module: Option<String>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub line: Option<u32>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub column: Option<u32>,
 }
 
 impl ServerMessage {
-    pub fn from_json(json: &str) -> serde_json::Result<Self> {
-        serde_json::from_str(json)
-    }
+	/// JSONから読み取る。
+	pub fn from_json(json: &str) -> serde_json::Result<Self> {
+		serde_json::from_str(json)
+	}
 
-    pub fn to_json(&self) -> String {
-        serde_json::to_string(self).expect("messages always serialize")
-    }
+	/// JSONにする。
+	pub fn to_json(&self) -> String {
+		serde_json::to_string(self).expect("文字列と数値だけなので失敗しない")
+	}
 }
 
 impl EngineMessage {
-    pub fn hello(token: impl Into<String>, platform: impl Into<String>) -> Self {
-        Self::Hello {
-            protocol: PROTOCOL_VERSION,
-            token: token.into(),
-            platform: platform.into(),
-        }
-    }
+	/// 現在のバージョンで接続開始のメッセージを作る。
+	pub fn hello(token: impl Into<String>, platform: impl Into<String>) -> Self {
+		Self::Hello {
+			protocol: PROTOCOL_VERSION,
+			token: token.into(),
+			platform: platform.into(),
+		}
+	}
 
-    pub fn from_json(json: &str) -> serde_json::Result<Self> {
-        serde_json::from_str(json)
-    }
+	/// JSONから読み取る。
+	pub fn from_json(json: &str) -> serde_json::Result<Self> {
+		serde_json::from_str(json)
+	}
 
-    pub fn to_json(&self) -> String {
-        serde_json::to_string(self).expect("messages always serialize")
-    }
+	/// JSONにする。
+	pub fn to_json(&self) -> String {
+		serde_json::to_string(self).expect("文字列と数値だけなので失敗しない")
+	}
 }
 
 impl EngineError {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-            ..Self::default()
-        }
-    }
+	/// 位置のないエラーを作る。
+	pub fn new(message: impl Into<String>) -> Self {
+		Self {
+			message: message.into(),
+			..Self::default()
+		}
+	}
 }

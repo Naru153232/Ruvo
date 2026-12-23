@@ -1,0 +1,25 @@
+//! 共通Engineと各プラットフォームの境界を定義する。
+//!
+//! ホスト(velix-shell-*)はウィンドウ、描画面、通信、イベントループを持ち、Engineを呼び出す。
+//!
+//! 1. ホストは [`Platform`]、[`TextSystem`]、[`JsEngine`] を実装してEngineに渡す。
+//! 2. OSの入力を [`Event`] に直してEngineに渡す。
+//! 3. Engineが [`Platform::request_frame`] を呼んだら、次の画面更新でEngineから
+//!    [`Scene`] を受け取り、[`Renderer`] で描く。要求がなければ何も描かない。
+//!
+//! Engineは描画面を持たない。描画面を失ったホストは、作り直してから同じ [`Scene`] を描けばよい。
+//! ここにはOS、JSエンジン、スレッド、時計に依存するものを置かない。どのtraitもSendを求めない。
+
+mod event;
+mod geometry;
+mod host;
+mod js;
+mod scene;
+mod text;
+
+pub use event::*;
+pub use geometry::*;
+pub use host::*;
+pub use js::*;
+pub use scene::*;
+pub use text::*;
