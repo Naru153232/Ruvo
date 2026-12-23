@@ -26,6 +26,9 @@ use super::picture::Picture;
 #[derive(Default)]
 pub struct Requests {
 	pub frame: bool,
+	/// OS への依頼を Engine が返るまで保留する。
+	#[cfg(feature = "notifications")]
+	pub notification: Option<velix_platform::NotificationRequest>,
 	/// 処理中に UIKit から再入しないよう、後で触覚を再生する。
 	#[cfg(feature = "haptics")]
 	pub impact: Option<velix_platform::Impact>,
@@ -158,6 +161,31 @@ impl Platform for IosPlatform {
 		// SAFETY: 引数のないプロパティを、メインスレッドで読むだけである。
 		let text = unsafe { UIPasteboard::generalPasteboard().string() };
 		text.map(|text| text.to_string())
+	}
+
+	/// 通知センターを利用できるバンドルかを調べる。許可確認は行わない。
+	#[cfg(feature = "notifications")]
+	fn supports_notifications(&self) -> bool {
+		velix_notifications_apple::available()
+	}
+
+	/// OS からの再入を避けるため、ほかの画面操作と同じように一度預かる。
+	#[cfg(feature = "notifications")]
+	fn start_notification(
+		&mut self,
+		request: velix_platform::NotificationRequest,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().notification = Some(request);
+		Ok(())
+	}
+
+	/// OS に届く前の中止。処理開始後も所有者の消滅を確認する。
+	#[cfg(feature = "notifications")]
+	fn cancel_notification(&mut self, token: u64) {
+		self.requests
+			.borrow_mut()
+			.notification
+			.take_if(|request| request.token == token);
 	}
 
 	/// 実機の機能を知らせる。シミュレーターでは触覚を提供しない。

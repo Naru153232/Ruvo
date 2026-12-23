@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 34 件
+## Rust の直接依存 35 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -29,6 +29,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | objc2-foundation | 0.3.2 | MIT | 7 |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 12 |
 | objc2-ui-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 19 |
+| objc2-user-notifications | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2 | 0.6.5 | MIT | 1 |
 | oxc | 0.155.0 | MIT | 124 |
 | oxc_codegen | 0.155.0 | MIT | 92 |
@@ -45,7 +46,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | 0 |
 | vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 53 |
 
-## Rust の間接依存 303 件
+## Rust の間接依存 302 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -195,7 +196,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | objc2-encode | 4.1.0 | MIT | 0 |
 | objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 7 |
 | objc2-metal | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
-| objc2-user-notifications | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | 0 |
 | once_cell_polyfill | 1.70.2 | MIT OR Apache-2.0 | 0 |
 | outref | 0.5.2 | MIT | 0 |

@@ -32,6 +32,15 @@ impl RootController {
 			host.take_requests()
 		};
 		// ここからは UIKit が Engine を読み返してもよい。
+		#[cfg(feature = "notifications")]
+		if let Some(request) = requests.notification {
+			velix_notifications_apple::start(
+				self,
+				request,
+				|view| view.ivars().lifecycle.get() == Lifecycle::Active,
+				Self::notification_result,
+			);
+		}
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);
 		}
@@ -56,6 +65,16 @@ impl RootController {
 		if requests.frame {
 			self.request_frame();
 		}
+	}
+
+	/// 非同期の返答を独立した関数から渡し、drive の型を再帰的に展開しない。
+	#[cfg(feature = "notifications")]
+	fn notification_result(
+		&self,
+		token: u64,
+		result: Result<velix_platform::NotificationOutcome, velix_platform::DeviceError>,
+	) {
+		self.drive(|host| host.engine.complete_notification(token, result));
 	}
 
 	/// 現在のビューに結び付けた短いフィードバックを使い、OS の設定に従う。

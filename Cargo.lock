@@ -1620,6 +1620,8 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9df9128cbbfef73cda168416ccf7f837b62737d748333bfe9ab71c245d76613e"
 dependencies = [
+ "bitflags",
+ "block2",
  "objc2",
  "objc2-foundation",
 ]
@@ -3019,6 +3021,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "velix-notifications-apple"
+version = "0.1.0"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "objc2",
+ "objc2-foundation",
+ "objc2-user-notifications",
+ "velix-platform",
+]
+
+[[package]]
 name = "velix-platform"
 version = "0.1.0"
 dependencies = [
@@ -3105,6 +3119,7 @@ dependencies = [
  "velix-dev-client",
  "velix-engine",
  "velix-js-jsc",
+ "velix-notifications-apple",
  "velix-platform",
  "velix-protocol",
  "velix-render-apple",
@@ -3128,6 +3143,7 @@ dependencies = [
  "velix-dev-client",
  "velix-engine",
  "velix-js-jsc",
+ "velix-notifications-apple",
  "velix-platform",
  "velix-protocol",
  "velix-render-apple",

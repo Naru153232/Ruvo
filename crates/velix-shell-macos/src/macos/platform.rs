@@ -24,6 +24,9 @@ use super::picture::{Picture, decode};
 #[derive(Default)]
 pub struct Requests {
 	pub frame: bool,
+	/// OS への依頼を Engine が返るまで保留する。
+	#[cfg(feature = "notifications")]
+	pub notification: Option<velix_platform::NotificationRequest>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
 	/// `Some(None)` は入力の終了。
@@ -146,6 +149,31 @@ impl Platform for MacPlatform {
 		let kind = unsafe { NSPasteboardTypeString };
 		let text = NSPasteboard::generalPasteboard().stringForType(kind)?;
 		Some(text.to_string())
+	}
+
+	/// 通知センターを利用できるバンドルかを調べる。許可確認は行わない。
+	#[cfg(feature = "notifications")]
+	fn supports_notifications(&self) -> bool {
+		velix_notifications_apple::available()
+	}
+
+	/// OS からの再入を避けるため、ほかの画面操作と同じように一度預かる。
+	#[cfg(feature = "notifications")]
+	fn start_notification(
+		&mut self,
+		request: velix_platform::NotificationRequest,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().notification = Some(request);
+		Ok(())
+	}
+
+	/// OS に届く前の中止。処理開始後も所有者の消滅を確認する。
+	#[cfg(feature = "notifications")]
+	fn cancel_notification(&mut self, token: u64) {
+		self.requests
+			.borrow_mut()
+			.notification
+			.take_if(|request| request.token == token);
 	}
 
 	/// キーボード操作と SDK の両方から標準の書き込みを使う。

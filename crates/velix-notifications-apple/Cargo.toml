@@ -1,0 +1,19 @@
+# Apple の通知センターへの接続を iOS と macOS で共用する。
+[package]
+name = "velix-notifications-apple"
+description = "Velix のローカル通知と許可確認を UserNotifications に渡す"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSBundle", "NSError", "NSObject", "NSString"] }
+objc2-user-notifications = { version = "0.3", default-features = false, features = [
+	"std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest",
+	"UNNotificationSettings", "UNNotificationTrigger", "UNUserNotificationCenter",
+] }
+velix-platform.workspace = true

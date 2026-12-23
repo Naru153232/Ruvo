@@ -57,6 +57,17 @@ impl HostView {
 
 	/// 依頼を AppKit に反映する。Engine を借りていないので、AppKit が読み返してもよい。
 	fn apply(&self, requests: Requests) {
+		#[cfg(feature = "notifications")]
+		if let Some(request) = requests.notification {
+			velix_notifications_apple::start(
+				self,
+				request,
+				|view| view.ivars().lifecycle.get() == Lifecycle::Active,
+				|view, token, result| {
+					view.drive(|host| host.engine.complete_notification(token, result));
+				},
+			);
+		}
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);
 		}
