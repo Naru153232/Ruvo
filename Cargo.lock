@@ -561,6 +561,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "velix-js-jsc"
+version = "0.1.0"
+dependencies = [
+ "velix-platform",
+]
+
+[[package]]
 name = "velix-platform"
 version = "0.1.0"
 dependencies = [
