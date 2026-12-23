@@ -19,6 +19,7 @@
 - 標準の TypeScript、TSX、CSS と独自の JSX ランタイムで画面を記述できます。実行時の npm 依存はありません。
 - `View`、`Text`、`Button`、`Input`、`Image` と、`state`、`computed`、`batch`、`effect`、フックと画面情報の購読を [SDK](docs/api/README.md) に追加しました。
 - [CSS](CSS_COMPATIBILITY.md) の基本的な Flexbox、変数、擬似クラス、メディアクエリ、トランジション、キーフレームと CSS Modules に対応しました。
+- `display: grid` に対応しました。`fr`、`repeat()`、`minmax()`、`auto-fill` による列と行、線の番号と `span` での配置、`dense`、揃え方を使えます。範囲は [CSS 対応表](CSS_COMPATIBILITY.md) にあります。
 - 画面を複数の指で押したとき、各要素の `:active` が最後の指を離すまで続きます。画面の中断やフォーカス喪失で残った押下を取り消します。
 - 根の要素を別の要素に移し、その要素ごと削除すると、次の描画でエンジンが異常終了する問題を修正しました。
 - `:where()` の引数がスタイルの優先順位を引き上げる問題を修正しました。
