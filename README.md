@@ -6,7 +6,7 @@ TypeScript、TSX、CSS で書いた同じ画面を、macOS、iOS シミュレー
 
 ## カウンターを動かす
 
-Mac でこのリポジトリを開き、Rust 1.97 以上、Node.js と npm、Xcode のコマンドラインツールが使えることを確認します。開発時の動作確認には Node.js 24 を使っています。
+Mac でこのリポジトリを開き、[rustup](https://rustup.rs)（Rust の版は `rust-toolchain.toml` で固定しています）、Node.js と npm、Xcode のコマンドラインツールが使えることを確認します。開発時の動作確認には Node.js 24 を使っています。
 
 ```sh
 npm ci --prefix packages/velix
