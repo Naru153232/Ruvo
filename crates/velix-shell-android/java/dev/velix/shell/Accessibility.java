@@ -92,6 +92,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 			JSONArray box = json.getJSONArray("bounds");
 			float x = (float) box.getDouble(0) * density;
 			float y = (float) box.getDouble(1) * density;
+
 			bounds = new Rect(Math.round(x), Math.round(y),
 					Math.round(x + (float) box.getDouble(2) * density),
 					Math.round(y + (float) box.getDouble(3) * density));
@@ -184,6 +185,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 	/** 利用されていない間は、描画ごとの JSON 作成や JNI 呼び出しを避ける。 */
 	void afterDraw() {
 		dirty = true;
+
 		if (manager != null && manager.isEnabled() && refresh()) {
 			view.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
 
@@ -196,6 +198,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 	/** 自動の読み上げを指定した要素と、読み上げ中の要素について、内容の変化を集める。 */
 	private void collectAnnounced(Map<Integer, Item> next) {
 		announced.clear();
+
 		// 最初の画面はすべてが新しいので、変化として読み上げない。
 		if (items.isEmpty()) {
 			return;
@@ -220,35 +223,62 @@ final class Accessibility extends AccessibilityNodeProvider {
 
 	/** 変更があれば表示順に作り直す。削除された番号を別の操作に再利用しない。 */
 	private boolean refresh() {
-		if (!dirty) return false;
+		if (!dirty) {
+			return false;
+		}
+
 		dirty = false;
 		String json = Native.semantics(view.hostId());
-		if (json == null) json = "[]";
-		if (json.equals(previous)) return false;
+
+		if (json == null) {
+			json = "[]";
+		}
+
+		if (json.equals(previous)) {
+			return false;
+		}
+
 		Map<Long, Integer> ids = new HashMap<>();
+
 		for (Map.Entry<Integer, Item> entry : items.entrySet()) {
 			ids.put(entry.getValue().node, entry.getKey());
 		}
+
 		Map<Integer, Item> next = new LinkedHashMap<>();
+
 		try {
 			float density = view.getResources().getDisplayMetrics().density;
 			JSONArray nodes = new JSONArray(json);
+
 			for (int i = 0; i < nodes.length(); i++) {
 				Item item = new Item(nodes.getJSONObject(i), density);
-				if (item.role.equals("img") && item.label.isEmpty()) continue;
+
+				if (item.role.equals("img") && item.label.isEmpty()) {
+					continue;
+				}
+
 				Integer old = ids.get(item.node);
 				int key = old != null && items.get(old).role.equals(item.role) ? old : nextId++;
+
 				next.put(key, item);
 			}
 		} catch (JSONException | NumberFormatException error) {
 			// 壊れたデータは読み上げず、古いボタン操作も残さない。
 			next.clear();
 		}
+
 		collectAnnounced(next);
 		items = next;
 		previous = json;
-		if (!items.containsKey(focused)) focused = NONE;
-		if (!items.containsKey(hovered)) hovered = NONE;
+
+		if (!items.containsKey(focused)) {
+			focused = NONE;
+		}
+
+		if (!items.containsKey(hovered)) {
+			hovered = NONE;
+		}
+
 		return true;
 	}
 
@@ -256,22 +286,36 @@ final class Accessibility extends AccessibilityNodeProvider {
 	@Override
 	public AccessibilityNodeInfo createAccessibilityNodeInfo(int id) {
 		refresh();
+
 		if (id == HOST_VIEW_ID) {
 			AccessibilityNodeInfo root = AccessibilityNodeInfo.obtain(view);
+
 			view.onInitializeAccessibilityNodeInfo(root);
-			for (int child : items.keySet()) root.addChild(view, child);
+
+			for (int child : items.keySet()) {
+				root.addChild(view, child);
+			}
+
 			return root;
 		}
+
 		Item item = items.get(id);
-		if (item == null) return null;
+
+		if (item == null) {
+			return null;
+		}
+
 		AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain(view, id);
+
 		info.setParent(view);
 		info.setPackageName(view.getContext().getPackageName());
 		info.setClassName(item.className());
 		info.setBoundsInParent(item.bounds);
 		int[] position = new int[2];
+
 		view.getLocationOnScreen(position);
 		Rect screen = new Rect(item.bounds);
+
 		screen.offset(position[0], position[1]);
 		info.setBoundsInScreen(screen);
 		info.setVisibleToUser(view.isShown() && Rect.intersects(item.bounds, new Rect(0, 0, view.getWidth(), view.getHeight())));
@@ -281,23 +325,30 @@ final class Accessibility extends AccessibilityNodeProvider {
 		info.setAccessibilityFocused(id == focused);
 		info.addAction(id == focused ? AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS
 				: AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
+
 		if (item.role.equals("textbox")) {
 			info.setEditable(!item.disabled);
 			info.setPassword(item.value == null);
 			info.setHintText(item.label);
 			info.setShowingHintText(item.value == null || item.value.isEmpty());
 			info.setText(item.value);
-			if (!item.disabled) info.addAction(AccessibilityNodeInfo.ACTION_SET_TEXT);
+
+			if (!item.disabled) {
+				info.addAction(AccessibilityNodeInfo.ACTION_SET_TEXT);
+			}
 		} else if (item.role.equals("img")) {
 			info.setContentDescription(item.label);
 		} else {
 			info.setText(item.label);
 		}
+
 		describe(info, item);
+
 		if (item.clickable()) {
 			info.setClickable(true);
 			info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
 		}
+
 		return info;
 	}
 
@@ -322,6 +373,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 
 		if (!item.description.isEmpty()) {
 			boolean named = item.role.equals("textbox") && !item.label.isEmpty();
+
 			info.setHintText(named ? item.label + "、" + item.description : item.description);
 		}
 
@@ -368,54 +420,85 @@ final class Accessibility extends AccessibilityNodeProvider {
 	@Override
 	public AccessibilityNodeInfo findFocus(int focus) {
 		refresh();
-		if (focus == AccessibilityNodeInfo.FOCUS_ACCESSIBILITY) return createAccessibilityNodeInfo(focused);
-		for (Map.Entry<Integer, Item> entry : items.entrySet()) {
-			if (entry.getValue().focused) return createAccessibilityNodeInfo(entry.getKey());
+
+		if (focus == AccessibilityNodeInfo.FOCUS_ACCESSIBILITY) {
+			return createAccessibilityNodeInfo(focused);
 		}
+
+		for (Map.Entry<Integer, Item> entry : items.entrySet()) {
+			if (entry.getValue().focused) {
+				return createAccessibilityNodeInfo(entry.getKey());
+			}
+		}
+
 		return null;
 	}
 
 	/** フォーカス変更またはクリックを処理し、必要な入力欄の更新を同じスレッドで行う。 */
 	@Override
 	public boolean performAction(int id, int action, Bundle arguments) {
-		if (id == HOST_VIEW_ID) return view.performAccessibilityAction(action, arguments);
+		if (id == HOST_VIEW_ID) {
+			return view.performAccessibilityAction(action, arguments);
+		}
+
 		refresh();
 		Item item = items.get(id);
-		if (item == null) return false;
+
+		if (item == null) {
+			return false;
+		}
+
 		if (action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS && id != focused) {
 			notifyNode(focused, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
 			focused = id;
 			notifyNode(id, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
 			return true;
 		}
+
 		if (action == AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS && id == focused) {
 			focused = NONE;
 			notifyNode(id, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
 			return true;
 		}
+
 		long host = view.hostId();
 		boolean forward = action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
+
 		if (item.adjustable()
 				&& (forward || action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
 			boolean adjusted = Native.adjust(host, item.node, forward);
+
 			view.flush();
 			return adjusted;
 		}
-		if (!item.clickable()) return false;
+
+		if (!item.clickable()) {
+			return false;
+		}
+
 		if (action == AccessibilityNodeInfo.ACTION_CLICK || toggles(item, action)) {
-			if (!Native.activate(host, item.node)) return false;
+			if (!Native.activate(host, item.node)) {
+				return false;
+			}
+
 			view.flush();
 			notifyNode(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
 			return true;
 		}
+
 		if (action == AccessibilityNodeInfo.ACTION_SET_TEXT && item.role.equals("textbox") && arguments != null) {
 			CharSequence text = arguments.getCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE);
-			if (text == null || !Native.startEditing(host, item.node)) return false;
+
+			if (text == null || !Native.startEditing(host, item.node)) {
+				return false;
+			}
+
 			Native.edit(host, Native.SELECT_ALL);
 			Native.commitText(host, text.toString(), 1);
 			view.flush();
 			return true;
 		}
+
 		return false;
 	}
 
@@ -429,9 +512,13 @@ final class Accessibility extends AccessibilityNodeProvider {
 
 	/** タッチ探索では、最後に描いた手前の要素を優先して通知する。中のリンクへは左右の移動で進む。 */
 	boolean explore(MotionEvent event) {
-		if (manager == null || !manager.isTouchExplorationEnabled()) return false;
+		if (manager == null || !manager.isTouchExplorationEnabled()) {
+			return false;
+		}
+
 		refresh();
 		int next = NONE;
+
 		if (event.getActionMasked() != MotionEvent.ACTION_HOVER_EXIT) {
 			for (Map.Entry<Integer, Item> entry : items.entrySet()) {
 				Item item = entry.getValue();
@@ -442,11 +529,13 @@ final class Accessibility extends AccessibilityNodeProvider {
 				}
 			}
 		}
+
 		if (next != hovered) {
 			notifyNode(next, AccessibilityEvent.TYPE_VIEW_HOVER_ENTER);
 			notifyNode(hovered, AccessibilityEvent.TYPE_VIEW_HOVER_EXIT);
 			hovered = next;
 		}
+
 		return true;
 	}
 
@@ -465,16 +554,23 @@ final class Accessibility extends AccessibilityNodeProvider {
 	private void notifyNode(int id, int type) {
 		Item item = items.get(id);
 		ViewParent parent = view.getParent();
-		if (item == null || manager == null || !manager.isEnabled() || parent == null) return;
+
+		if (item == null || manager == null || !manager.isEnabled() || parent == null) {
+			return;
+		}
+
 		AccessibilityEvent event = AccessibilityEvent.obtain(type);
+
 		event.setSource(view, id);
 		event.setClassName(item.className());
 		event.setPackageName(view.getContext().getPackageName());
 		event.setEnabled(!item.disabled);
 		event.setChecked("true".equals(item.checked));
+
 		if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
 			event.setContentChangeTypes(contentChanges());
 		}
+
 		event.setContentDescription(item.label);
 		parent.requestSendAccessibilityEvent(view, event);
 	}

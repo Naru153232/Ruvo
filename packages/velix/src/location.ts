@@ -1,20 +1,14 @@
 // 位置を求める操作を一回に限り、終了、中止、時間切れで待機を解く。
 import { onAppEvent } from "velix/app";
-import {
-	DeviceError, deviceError, host, submit, takeGesture, task, whenSettled,
-} from "velix/operation";
+import { bounded } from "velix/deadline";
+import { DeviceError, host, submit, takeGesture, task, whenSettled } from "velix/operation";
 import type { DeviceTask, Fail, Finish } from "velix/operation";
 import { runtime } from "velix/runtime";
 import { geolocation, locate, query } from "velix/location-web";
 import { approximate, permissionState } from "velix/location-data";
 import type { LocationPermission, LocationService, Position } from "velix/location-data";
 
-type Timer = {
-	setTimeout(callback: () => void, delay: number): number;
-	clearTimeout(id: number): void;
-};
 type Start<T> = (finish: Finish<T>, fail: Fail) => void | (() => void);
-const clock = globalThis as unknown as Timer;
 let pending: DeviceTask<Position> | undefined;
 let checking: DeviceTask<LocationPermission> | undefined;
 
@@ -29,51 +23,14 @@ function available(): boolean {
 	}
 }
 
-/** 許可画面の応答待ちにも上限を設け、途中で例外が起きてもタイマーを残さない。 */
-function bounded<T>(limit: number, start: Start<T>): DeviceTask<T> {
-	return task<T>((finish, fail) => {
+/** 対応を確かめてから始める。応答がなければ、時間切れで待機を解く。 */
+function limited<T>(limit: number, start: Start<T>): DeviceTask<T> {
+	return bounded<T>(limit, (finish, fail) => {
 		if (!available()) {
 			throw new DeviceError("unavailable");
 		}
 
-		let stop: void | (() => void);
-		let done = false;
-		const timer = clock.setTimeout(() => {
-			if (done) {
-				return;
-			}
-
-			fail(new DeviceError("timeout"));
-			cancel();
-		}, limit);
-
-		/** 実行中の待機を中止する。 */
-		function cancel(): void {
-			done = true;
-			clock.clearTimeout(timer);
-			stop?.();
-		}
-		/** 遅い応答は捨てて、現在の処理に対応する制限時間だけを解除する。 */
-		function settle<R>(complete: Finish<R>): Finish<R> {
-			return (value) => {
-				if (done) {
-					return;
-				}
-
-				done = true;
-				clock.clearTimeout(timer);
-				complete(value);
-			};
-		}
-		const reject = settle(fail);
-
-		try {
-			stop = start(settle(finish), reject);
-		} catch (error) {
-			reject(deviceError(error));
-		}
-
-		return cancel;
+		return start(finish, fail);
 	});
 }
 
@@ -110,7 +67,7 @@ function permission(): DeviceTask<LocationPermission> {
 		return task(() => { throw new DeviceError("busy"); });
 	}
 
-	const request = bounded<LocationPermission>(5_000, (finish, fail) => {
+	const request = limited<LocationPermission>(5_000, (finish, fail) => {
 		if (host()?.hostInfo?.name === "web") {
 			return query(finish, fail);
 		}
@@ -135,7 +92,7 @@ function current(): DeviceTask<Position> {
 	}
 
 	const gesture = runtime.gesture;
-	const request = bounded<Position>(30_000, (finish, fail) => {
+	const request = limited<Position>(30_000, (finish, fail) => {
 		if (runtime.background) {
 			throw new DeviceError("denied");
 		}

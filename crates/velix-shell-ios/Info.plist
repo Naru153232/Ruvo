@@ -37,6 +37,12 @@
 	<!-- これがないと、古い画面サイズの互換表示になる。 -->
 	<key>UILaunchScreen</key>
 	<dict/>
+	<!-- 位置の許可を求めるとき、おおよその位置だけを頼む。正確な位置は使わない。 -->
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
+	<!-- マウスを指と区別し、右ボタンを受け取る。 -->
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

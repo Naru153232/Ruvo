@@ -40,9 +40,9 @@ struct Requests {
 pub struct Host(Rc<RefCell<Requests>>);
 
 impl Platform for Host {
-	/// 名前を返す。
+	/// OSの機能がないホストとして名乗る。設定のサンプルは、この名前でメモリ上の保存先を選ぶ。
 	fn name(&self) -> &str {
-		"test"
+		"headless"
 	}
 	/// 手で進める時計を返す。
 	fn now(&self) -> Time {
@@ -84,9 +84,11 @@ impl App {
 			viewport,
 		)
 		.unwrap();
+
 		engine.apply_update(update.into_update(1));
 
 		let errors = requests.borrow().errors.clone();
+
 		assert!(errors.is_empty(), "{errors:?}");
 
 		Self { engine, requests }
@@ -95,6 +97,7 @@ impl App {
 	/// リポジトリのサンプルを読み込む。
 	pub fn example(name: &str, viewport: Viewport) -> Self {
 		let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+
 		Self::load(&examples.join(name), viewport)
 	}
 
@@ -118,6 +121,7 @@ impl App {
 		}
 
 		let errors = &self.requests.borrow().errors;
+
 		assert!(errors.is_empty(), "{errors:?}");
 	}
 

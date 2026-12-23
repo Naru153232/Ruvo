@@ -23,6 +23,7 @@ mod restyle;
 mod screen;
 mod script;
 mod semantics;
+mod service;
 mod sourcemap;
 mod storage;
 mod text;

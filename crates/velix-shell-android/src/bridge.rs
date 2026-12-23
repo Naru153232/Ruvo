@@ -1041,6 +1041,7 @@ pub extern "system" fn adjust<'a>(
 ) -> jboolean {
 	env.with_env(|_| -> Result<jboolean> {
 		let adjusted = with_host(id, |host| host.adjust(node as u64, increase));
+
 		Ok(adjusted.unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()

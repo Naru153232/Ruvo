@@ -5,6 +5,10 @@ export { DeviceError } from "velix/operation";
 export type { DeviceTask, DeviceErrorCode } from "velix/operation";
 export { Location } from "velix/location";
 export type { LocationPermission, LocationService, Position } from "velix/location-data";
+export { Network } from "velix/network";
+export type {
+	NetworkMethod, NetworkOptions, NetworkResponse, NetworkService,
+} from "velix/network-data";
 export { Camera } from "velix/camera";
 export type { CameraService, Photo } from "velix/camera";
 export { Clipboard } from "velix/clipboard";

@@ -16,7 +16,94 @@ import { createEditor } from "./text-input.js";
  * @property {boolean} disabled 操作不可か
  * @property {boolean} focused Engine にフォーカスがあるか
  * @property {boolean} [multiline] 改行を入れられる入力欄か
+ * @property {"true" | "false" | "mixed"} [checked] チェックの状態
+ * @property {boolean} [selected] 選ばれているか
+ * @property {boolean} [expanded] 開いているか
+ * @property {number} [level] 見出しの段階
+ * @property {{ min: number, max: number, now: number | null }} [range] スライダーと進み具合の値
+ * @property {string} [description] 名前の後に読み上げる補足
+ * @property {"polite" | "assertive"} [live] 変わったときに読み上げる方法
  */
+
+/**
+ * @typedef {object} Actions 押下のほかの操作の通知先
+ * @property {(low: number, high: number, isIncrease: boolean) => void} [adjust] スライダーの増減
+ * @property {() => void} [releaseFocus] フォーカスのある要素がなくなったとき
+ */
+
+/** スライダーの今の値が分からないときに使う範囲。増やす操作も減らす操作も受けられる。 */
+const UNKNOWN_RANGE = { min: 0, max: 2, now: 1 };
+
+/**
+ * 状態を表す aria 属性を求める。
+ *
+ * @param {Item} item 読み上げ要素
+ * @returns {Record<string, string | number | boolean | null | undefined>} 値のない属性は外す
+ */
+function describeStates(item) {
+	const isTab = item.role === "tab";
+	const isToggle = item.role === "button";
+	// スライダーは、標準の部品の min、max、value が同じ情報を伝える。
+	const range = item.role === "slider" ? undefined : item.range;
+	const hasRange = item.role === "slider" || item.range !== undefined;
+
+	return {
+		"aria-pressed": isToggle ? item.checked : null,
+		"aria-checked": isToggle ? null : item.checked,
+		"aria-selected": isTab ? item.selected : null,
+		// aria-selected を使えない役割では、今の項目として伝える。
+		"aria-current": !isTab && item.selected ? true : null,
+		"aria-expanded": item.expanded,
+		"aria-level": item.level,
+		"aria-valuemin": range?.min,
+		"aria-valuemax": range?.max,
+		"aria-valuenow": range?.now,
+		"aria-valuetext": hasRange ? item.value : null,
+		"aria-description": item.description,
+		"aria-live": item.live,
+	};
+}
+
+/**
+ * 状態の属性をそろえる。同じ値は書き直さず、読み上げの繰り返しを防ぐ。
+ *
+ * @param {HTMLElement} element 対象の要素
+ * @param {Item} item 読み上げ要素
+ */
+function updateStates(element, item) {
+	for (const [name, value] of Object.entries(describeStates(item))) {
+		if (value === null || value === undefined || value === "") {
+			element.removeAttribute(name);
+			continue;
+		}
+
+		if (element.getAttribute(name) !== String(value)) {
+			element.setAttribute(name, String(value));
+		}
+	}
+}
+
+/**
+ * 読み上げ要素に合う DOM の要素を作る。
+ *
+ * @param {Item} item 読み上げ要素
+ * @returns {HTMLElement} 属性を付ける前の要素
+ */
+function createElement(item) {
+	if (item.role === "textbox") {
+		return createEditor(item.multiline);
+	}
+
+	if (item.role === "slider") {
+		const slider = document.createElement("input");
+
+		slider.type = "range";
+		slider.step = "any";
+		return slider;
+	}
+
+	return document.createElement(item.pressable ? "button" : "span");
+}
 
 /**
  * 数値への変換で桁を失わずに、WASM 引数の 2 つの整数へ分ける。
@@ -36,9 +123,13 @@ export class Accessibility {
 	 * 描画用 Canvas と同じ座標系に、操作を受け付ける要素を並べる。
 	 *
 	 * @param {(low: number, high: number) => void} activate 押下の通知先
+	 * @param {Actions} [actions] ほかの操作の通知先
 	 */
-	constructor(activate) {
+	constructor(activate, actions = {}) {
 		this.activate = activate;
+		this.actions = actions;
+		/** @type {HTMLElement | null} Engine に合わせてフォーカスした要素。 */
+		this.focused = null;
 		this.root = document.createElement("div");
 		this.root.id = "velix-accessibility";
 		document.body.append(this.root);
@@ -93,8 +184,7 @@ export class Accessibility {
 	 * @returns {HTMLElement} 作成した要素
 	 */
 	create(item) {
-		const element = item.role === "textbox" ? createEditor(item.multiline)
-			: document.createElement(item.pressable ? "button" : "span");
+		const element = createElement(item);
 
 		if (!["button", "textbox", "text"].includes(item.role)) {
 			element.setAttribute("role", item.role);
@@ -120,7 +210,53 @@ export class Accessibility {
 			}
 		}
 
+		if (item.role === "slider") {
+			this.watchSlider(/** @type {HTMLInputElement} */ (element), splitId(item.id));
+		}
+
 		return element;
+	}
+
+	/**
+	 * 支援技術がスライダーの値を変えたら、増減の向きだけを伝える。値はアプリが決める。
+	 *
+	 * @param {HTMLInputElement} slider スライダー
+	 * @param {[number, number]} id 要素番号の下位と上位
+	 */
+	watchSlider(slider, id) {
+		slider.addEventListener("input", () => {
+			const before = Number(slider.defaultValue);
+			const after = Number(slider.value);
+
+			// アプリが受け付けなかった値を残さない。受け付けた値は次の更新で届く。
+			slider.value = slider.defaultValue;
+
+			if (after !== before) {
+				this.actions.adjust?.(...id, after > before);
+			}
+		});
+	}
+
+	/**
+	 * スライダーの範囲と値をそろえる。
+	 *
+	 * @param {HTMLInputElement} slider スライダー
+	 * @param {Item} item 読み上げ要素
+	 */
+	updateSlider(slider, item) {
+		const { min, max, now } = item.range ?? UNKNOWN_RANGE;
+		const value = String(now ?? (min + max) / 2);
+
+		slider.disabled = item.disabled;
+		// 範囲の外の値は切り詰められるため、範囲を先に変える。
+		slider.min = String(min);
+		slider.max = String(max);
+		// 増減の向きを判断するときに、変わる前の値として読む。
+		slider.defaultValue = value;
+
+		if (slider.value !== value) {
+			slider.value = value;
+		}
 	}
 
 	/**
@@ -156,6 +292,7 @@ export class Accessibility {
 		const next = new Map();
 		/** @type {HTMLElement | null} */
 		let focused = null;
+		let isEditing = false;
 
 		for (const item of items) {
 			if (item.role === "img" && !item.label) {
@@ -173,7 +310,11 @@ export class Accessibility {
 			element.style.width = Math.max(0, width) + "px";
 			element.style.height = Math.max(0, height) + "px";
 
-			if (item.pressable || item.role === "text" || item.role === "heading") {
+			// 変化を読み上げる指定は、文字を変える前に付ける。
+			updateStates(element, item);
+
+			if (item.role !== "slider"
+				&& (item.pressable || item.role === "text" || item.role === "heading")) {
 				if (element.textContent !== item.label) {
 					element.textContent = item.label;
 				}
@@ -184,9 +325,13 @@ export class Accessibility {
 				if (item.role === "textbox") {
 					this.updateField(/** @type {HTMLInputElement} */ (element), item);
 				}
+
+				if (item.role === "slider") {
+					this.updateSlider(/** @type {HTMLInputElement} */ (element), item);
+				}
 			}
 
-			if (item.pressable || item.role === "textbox") {
+			if (item.pressable || item.role === "slider" || item.role === "textbox") {
 				element.setAttribute("aria-disabled", String(item.disabled));
 
 				if (element instanceof HTMLButtonElement) {
@@ -198,6 +343,8 @@ export class Accessibility {
 			if (item.role !== "textbox" && item.focused && !item.disabled) {
 				focused = element;
 			}
+
+			isEditing ||= item.role === "textbox" && item.focused;
 		}
 
 		for (const [key, element] of this.elements) {
@@ -220,6 +367,13 @@ export class Accessibility {
 		}
 
 		this.elements = next;
+
+		// 支援技術が自分で移したフォーカスは奪わない。Engine に合わせて移したものだけを外す。
+		if (!focused && !isEditing && this.focused && this.focused === document.activeElement) {
+			this.actions.releaseFocus?.();
+		}
+
+		this.focused = focused;
 
 		if (focused && focused !== document.activeElement && document.hasFocus()) {
 			focused.focus({ preventScroll: true });
