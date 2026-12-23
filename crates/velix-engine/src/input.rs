@@ -8,6 +8,7 @@ use velix_platform::{
 	PointerKind, PointerPhase, Rect, Role, TextSelection, TextSystem, Time, WheelEvent,
 };
 
+use crate::autoscroll;
 use crate::css::style::{Display, Overflow, Position};
 use crate::engine::Engine;
 use crate::hit::{hit, hit_front, local_point, screen_rect, scroll_range};
@@ -24,6 +25,8 @@ const LONG_PRESS: Time = 500.0;
 const FLING_DECAY: f32 = 325.0;
 /// これより遅くなったら止める速さ(1ミリ秒あたりのピクセル数)。
 const FLING_STOP: f32 = 0.02;
+/// 自動スクロールの1回で進める時間の上限。描画が遅れても、大きく飛ばない。
+const AUTO_SCROLL_STEP: Time = 64.0;
 /// 連続した2回の押下をダブルクリックとみなす時間。
 const DOUBLE_CLICK: Time = 400.0;
 
@@ -35,6 +38,8 @@ pub struct Input {
 	/// マウスの位置。画面が変わったときにホバーを調べ直す。
 	mouse: Option<Point>,
 	fling: Option<Fling>,
+	/// 選択のドラッグで自動スクロールしている間の、前に進めた時刻。
+	pub auto_scroll: Option<Time>,
 	cursor: Cursor,
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
@@ -70,6 +75,16 @@ enum Selecting {
 	Input(NodeId),
 	/// 表示した文字。
 	Text,
+}
+
+/// 選択のドラッグで動かす要素と速さ。
+struct AutoScroll {
+	target: NodeId,
+	/// 1ミリ秒あたりのピクセル数。
+	speed: Point,
+	selecting: Selecting,
+	/// 押している点の位置。
+	point: Point,
 }
 
 /// 指を離した後に続くスクロール。
@@ -368,6 +383,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.extend_selection(point);
 			}
 			_ => {}
+		}
+
+		if self.input.auto_scroll.is_none() && self.next_auto_scroll().is_some() {
+			self.input.auto_scroll = Some(now);
 		}
 
 		if self.tree.get(target).is_some() && !is_disabled(&self.tree, target) {
@@ -842,6 +861,79 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// 時間が進んでいなければ、動かなくても続ける。
 		if fast && (moved || elapsed <= 0.0) {
 			self.input.fling = Some(fling);
+		}
+	}
+
+	/// 選択のドラッグが端に近いとき、動かす要素を返す。押しただけで動かしていなければ `None`。
+	fn next_auto_scroll(&self) -> Option<AutoScroll> {
+		let press = self.input.presses.values().find(|press| {
+			let moved = (press.last.x - press.start.x).hypot(press.last.y - press.start.y);
+
+			press.selecting.is_some() && moved > TOUCH_SLOP
+		})?;
+		let (selecting, point) = (press.selecting?, position(&press.last));
+		let from = match selecting {
+			Selecting::Input(id) => id,
+			Selecting::Text => self.tree.interaction.selection.as_ref()?.anchor_owner(),
+		};
+		let is_fixed = |id: &NodeId| self.tree.nodes[id].style.layout.position == Position::Fixed;
+		// 画面に固定した要素の中からは、後ろの画面を動かさない。
+		let inside = self.tree.path(from).take_while(|id| !is_fixed(id)).count();
+
+		self.tree.path(from).take(inside + 1).find_map(|target| {
+			let speed = autoscroll::speed(self.visible_area(target), point);
+			let moves = self.scroll_target(target, speed) != self.tree.nodes[&target].layout.scroll;
+
+			moves.then_some(AutoScroll {
+				target,
+				speed,
+				selecting,
+				point,
+			})
+		})
+	}
+
+	/// 要素の枠のうち、画面とキーボードに隠れていない部分を返す。
+	fn visible_area(&self, id: NodeId) -> Rect {
+		let rect = screen_rect(&self.tree, id);
+		let height = self.viewport.height - self.viewport.keyboard_height;
+		let (left, top) = (rect.x.max(0.0), rect.y.max(0.0));
+		let right = rect.right().min(self.viewport.width);
+		let bottom = rect.bottom().min(height);
+
+		Rect::new(left, top, (right - left).max(0.0), (bottom - top).max(0.0))
+	}
+
+	/// 選択のドラッグが端にある間、スクロールを進めて選択を広げる。
+	pub(crate) fn auto_scroll(&mut self, now: Time) {
+		let Some(last) = self.input.auto_scroll.take() else {
+			return;
+		};
+		let Some(step) = self.next_auto_scroll() else {
+			return;
+		};
+		let elapsed = (now - last).clamp(0.0, AUTO_SCROLL_STEP) as f32;
+		let delta = Point {
+			x: step.speed.x * elapsed,
+			y: step.speed.y * elapsed,
+		};
+
+		self.input.auto_scroll = Some(now);
+		let scroll = self.scroll_target(step.target, delta);
+
+		if scroll == self.tree.nodes[&step.target].layout.scroll {
+			return;
+		}
+
+		self.set_scroll(step.target, scroll);
+
+		match step.selecting {
+			// `scroll` の通知の中で、アプリがフォーカスを移すことがある。
+			Selecting::Input(input) if self.focused_input() == Some(input) => {
+				self.place_caret(input, step.point, true);
+			}
+			Selecting::Input(_) => {}
+			Selecting::Text => self.extend_selection(step.point),
 		}
 	}
 

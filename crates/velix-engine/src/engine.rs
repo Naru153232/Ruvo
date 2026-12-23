@@ -621,7 +621,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				|| self.tree.needs_layout
 				|| !self.tree.restyle.is_empty()
 				|| !self.tree.moving.is_empty()
-				|| self.input.is_flinging())
+				|| self.input.is_flinging()
+				|| self.input.auto_scroll.is_some())
 	}
 
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
@@ -674,6 +675,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 
 			self.fling(now);
+			self.auto_scroll(now);
 		}
 
 		self.update_layout(now);

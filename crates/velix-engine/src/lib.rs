@@ -5,6 +5,7 @@
 //! [`Engine::frame`] が返す画面を描く。
 
 mod assets;
+mod autoscroll;
 mod camera;
 mod canvas;
 pub mod css;
