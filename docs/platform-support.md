@@ -9,7 +9,8 @@
 | Android | Pixel 10 Pro 相当の AVD、API 37、arm64-v8a、16 KB ページ、Java・JNI・QuickJS | APK の生成と起動、開発接続、CSS・TSX の差分と描画面への提出、JVM での描画・入力・画像のテスト、AVD でタップ、回転、英数字入力、システムの戻る操作、背面での更新と復帰、2 本指の移動・解放・中断、`InputConnection` による日本語変換と絵文字の削除 | 実機、日本語キーボードでの候補選択、x86_64。API 26〜36 の実行も未検証 |
 | Web | ブラウザの JS、Rust の WebAssembly、Canvas | カウンター、ボタンとキーボード、縦横と狭い画面、入力、状態保持の有効・無効、診断と復帰、静的ビルド | Safari・Firefox・Edge の網羅試験、スマートフォン上のソフトキーボード、IME の候補位置 |
 | headless | QuickJS、CPU 描画と PNG | CLI の操作と表示検査、スナップショット、訂正前後の更新、JS エンジン間のカウンター比較 | OS の入力メソッド、実際のウインドウ、端末上の支援技術は含まない |
-| Windows / Linux | 専用のネイティブホストは未実装 | 未対応ターゲットを指定したときの診断 | Windows / Linux のネイティブアプリ生成 |
+| Linux | Wayland と X11、winit、QuickJS、CPU 描画、AT-SPI | なし。実装だけを行い、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/velix-shell-linux/README.md) |
+| Windows | 専用のネイティブホストは未実装 | 未対応ターゲットを指定したときの診断 | Windows のネイティブアプリ生成 |
 
 ## 同一ソースと更新
 

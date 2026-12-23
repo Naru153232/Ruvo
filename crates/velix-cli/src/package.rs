@@ -39,7 +39,11 @@ impl Request {
 		ensure!(
 			matches!(
 				platform,
-				Platform::Web | Platform::Macos | Platform::Ios | Platform::Android
+				Platform::Web
+					| Platform::Macos
+					| Platform::Linux
+					| Platform::Ios
+					| Platform::Android
 			),
 			"{} の配布ビルドにはまだ対応していません",
 			platform.name()
@@ -118,6 +122,7 @@ pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
 	for platform in [
 		Platform::Web,
 		Platform::Macos,
+		Platform::Linux,
 		Platform::Ios,
 		Platform::Android,
 	] {
@@ -192,6 +197,7 @@ pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
 		Platform::Android => "apk",
 		Platform::Ios | Platform::Macos => "app",
 		Platform::Web => "html",
+		Platform::Linux => "folder",
 		_ => anyhow::bail!("{} には配布ホストがありません", platform.name()),
 	};
 

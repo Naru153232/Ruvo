@@ -33,6 +33,10 @@ velix doctor web
 
 既定のブラウザが開きます。開く先を自分で選ぶときは `velix dev web --no-open` を使い、表示されたローカル URL に接続してください。`--port 8080` でポートを固定できます。
 
+### Linux
+
+C コンパイラーと、Wayland か X11 のデスクトップが必要です。`velix doctor linux` で確認し、`velix dev linux` で起動します。引数なしの `velix dev` は Web を開きます。このホストはまだビルドと動作の確認をしていません。[対応の範囲](../../crates/velix-shell-linux/README.md) を参照してください。
+
 ### iOS シミュレーター
 
 Mac に Xcode と iOS シミュレーターのランタイムを用意します。次は Apple Silicon の例です。Intel Mac の Rust ターゲットは `x86_64-apple-ios` です。

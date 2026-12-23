@@ -1,0 +1,29 @@
+[package]
+name = "velix-shell-linux"
+description = "Velix を Wayland と X11 の上で動かす Linux 用のホスト"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+default = ["development"]
+development = ["storage", "files", "velix-desktop/development"]
+packaged = []
+storage = ["velix-desktop/storage"]
+files = ["velix-desktop/files"]
+
+# ウィンドウとの接続。Linux 以外では使わない。
+[target.'cfg(target_os = "linux")'.dependencies]
+accesskit = "0.25"
+accesskit_winit = "0.34"
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+softbuffer = { version = "0.4.8", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "x11-dlopen"] }
+velix-desktop.workspace = true
+velix-engine.workspace = true
+velix-platform.workspace = true
+velix-render-cpu.workspace = true
+velix-text-parley.workspace = true
+winit = "0.30.13"
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
