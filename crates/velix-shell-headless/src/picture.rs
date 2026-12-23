@@ -40,7 +40,9 @@ pub fn read_png(source: impl BufRead + Seek) -> Result<Pixels, String> {
 		|value: u8, alpha: u8| ((u16::from(value) * u16::from(alpha) + 127) / 255) as u8;
 	let data = match info.color_type {
 		png::ColorType::Rgba => buffer
-			.chunks_exact(4)
+			.as_chunks::<4>()
+			.0
+			.iter()
 			.flat_map(|p| {
 				[
 					premultiply(p[0], p[3]),
@@ -51,7 +53,9 @@ pub fn read_png(source: impl BufRead + Seek) -> Result<Pixels, String> {
 			})
 			.collect(),
 		png::ColorType::GrayscaleAlpha => buffer
-			.chunks_exact(2)
+			.as_chunks::<2>()
+			.0
+			.iter()
 			.flat_map(|p| {
 				let gray = premultiply(p[0], p[1]);
 				[gray, gray, gray, p[1]]

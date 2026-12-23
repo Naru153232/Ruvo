@@ -59,7 +59,7 @@ impl CpuRenderer {
 			return false;
 		}
 		let metadata = PixelMetadata {
-			may_have_transparency: pixels.chunks_exact(4).any(|pixel| pixel[3] < 255),
+			may_have_transparency: pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] < 255),
 			alpha_type: ImageAlphaType::AlphaPremultiplied,
 		};
 		let pixmap = Pixmap::from_parts(pixels.to_vec(), width, height, metadata);
