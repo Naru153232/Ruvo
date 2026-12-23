@@ -8,7 +8,11 @@ publish.workspace = true
 
 [features]
 # Linux で WebKitGTK 版の JavaScriptCore を使ってテストする。配布には使わない。
-gtk = []
+gtk = ["dep:velix-platform"]
 
-[dependencies]
+# 中身のない Linux のビルドでは、未使用の依存にしない。
+[target.'cfg(target_vendor = "apple")'.dependencies]
 velix-platform.workspace = true
+
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+velix-platform = { workspace = true, optional = true }
