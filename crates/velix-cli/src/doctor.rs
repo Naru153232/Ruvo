@@ -307,6 +307,44 @@ fn web_checks(source: &Path) -> Vec<Check> {
 	]
 }
 
+/// ウィンドウの接続部分は実行時に読み込むので、ビルドには C のコンパイラーだけを必須とする。
+fn linux_checks() -> Vec<Check> {
+	if !cfg!(target_os = "linux") {
+		return vec![Check::new(
+			"linux",
+			"OS",
+			false,
+			"Linux のホストは Linux 上でだけビルドして動かせます",
+			"この OS では使えません。Linux で診断してください",
+		)];
+	}
+
+	let connected = ["WAYLAND_DISPLAY", "DISPLAY"]
+		.iter()
+		.any(|name| env::var_os(name).is_some_and(|value| !value.is_empty()));
+	let screen = Check::new(
+		"linux",
+		"Wayland / X11",
+		connected,
+		"velix dev linux がウィンドウを表示します",
+		"デスクトップにログインした端末で実行してください",
+	);
+
+	vec![
+		Check::new(
+			"linux",
+			"C コンパイラー",
+			available("cc", &["--version"]),
+			"JavaScript のエンジン QuickJS をコンパイルします",
+			"gcc か clang を導入してください。Debian と Ubuntu では build-essential に含まれます",
+		),
+		Check {
+			required: false,
+			..screen
+		},
+	]
+}
+
 /// 1 つの対象に固有の項目を調べる。
 fn target_checks(target: Platform, source: &Path) -> Vec<Check> {
 	if !usable(target) {
@@ -323,13 +361,7 @@ fn target_checks(target: Platform, source: &Path) -> Vec<Check> {
 		Platform::Ios | Platform::Macos => apple_checks(target, source),
 		Platform::Android => android_checks(source),
 		Platform::Web => web_checks(source),
-		Platform::Linux => vec![Check::new(
-			target.name(),
-			"Linux ホスト",
-			false,
-			"dev と build に使うネイティブホストがまだありません",
-			"Linux では velix dev web か velix dev headless を使ってください",
-		)],
+		Platform::Linux => linux_checks(),
 		Platform::Windows => vec![Check::new(
 			target.name(),
 			"OS",

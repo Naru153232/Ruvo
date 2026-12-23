@@ -16,6 +16,7 @@
 - [iOS](../crates/velix-shell-ios/src/ios) は UIKit と JavaScriptCore を使用します。指ごとの識別子、安全領域、回転、キーボードが覆う高さを処理します。
 - [Android](../crates/velix-shell-android) は Java の Activity と JNI、Rust、QuickJS を接続します。Java 側がライフサイクル、入力メソッド、支援技術などを受け持ちます。JNI では所有者とスレッドを保ち、画面終了後の呼び出しを区別します。
 - [Web](../crates/velix-shell-web) は Rust を WASM にビルドし、ブラウザの JavaScript と Canvas を使用します。DOM は入力や読み上げ、診断にも利用します。[公開する入力欄](../crates/velix-shell-web/web/accessibility.js) は編集と読み上げで共有し、Engine から渡した 64 ビットの番号で対応付けます。[入力の監視](../crates/velix-shell-web/web/text-input.js) は編集先を切り替えるときに解除します。
+- [Linux](../crates/velix-shell-linux) は winit で Wayland と X11 のウィンドウを扱い、QuickJS と CPU レンダラーをメインスレッドで使います。Engine の組み立てとキーの扱いは、Windows と共有する [velix-desktop](../crates/velix-desktop) にあります。
 - [Headless](../crates/velix-shell-headless) は QuickJS、Parley と CPU レンダラーで PNG を作成します。単発テスト時には時計を明示的に進めます。
 
 ## 新しいホストを追加するとき
