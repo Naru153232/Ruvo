@@ -40,6 +40,8 @@ pub struct Engine<P, J, T> {
 	js_frame: bool,
 	/// ホストに頼んである時刻。
 	requested_wake: Option<Time>,
+	/// ストレージに未完了の要求があるときだけ結果を確認する時刻。
+	storage_wake: Option<Time>,
 	/// 受け取った画像ファイルの中身。
 	pub(crate) assets: HashMap<String, Vec<u8>>,
 	pub(crate) next_image: u64,
@@ -111,9 +113,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			js_wake: None,
 			js_frame: false,
 			requested_wake: None,
+			storage_wake: None,
 			assets: HashMap::new(),
 			next_image: 1,
 		};
+		let storage = engine.platform.storage().is_some();
+		let host = json!({ "name": engine.platform.name(), "storage": storage });
+		engine.emit(0, "hostInfo", host);
 		engine.emit(0, "viewport", viewport_payload(&viewport));
 		engine.settle();
 		engine
@@ -250,6 +256,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if self.js_wake.is_some_and(|at| at <= now) && !self.background {
 			self.run_script("tick", now);
 		}
+		if !self.background && self.storage_wake.is_some_and(|at| at <= now) {
+			self.storage_wake = None;
+			if let Err(error) = crate::storage::poll(&mut self.platform, &mut self.js) {
+				self.report(&error, None);
+			}
+		}
 		self.input_wake(now);
 		self.collect_and_report();
 	}
@@ -316,6 +328,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let (Some(kind), Some(target)) = (text(0), id(1)) else {
 			return;
 		};
+		if kind == "storage" {
+			if let Err(error) =
+				crate::storage::request(&mut self.platform, &mut self.js, target, &op[2..])
+			{
+				self.report(&error, None);
+			}
+			return;
+		}
 		self.dirty = true;
 		match (kind, text(2)) {
 			("create", Some(tag)) => self.tree.create(target, tag),
@@ -390,7 +410,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.platform.request_frame();
 		}
 		let js_wake = self.js_wake.filter(|_| !self.background);
-		let wakes = [js_wake, self.input.next_wake()];
+		self.storage_wake = crate::storage::next_wake(&mut self.platform, self.storage_wake);
+		let storage_wake = self.storage_wake.filter(|_| !self.background);
+		let wakes = [js_wake, self.input.next_wake(), storage_wake];
 		let wake = wakes.into_iter().flatten().reduce(f64::min);
 		if wake != self.requested_wake {
 			self.requested_wake = wake;
@@ -488,6 +510,7 @@ fn viewport_payload(viewport: &Viewport) -> Value {
 		},
 		"keyboardHeight": viewport.keyboard_height,
 		"reducedMotion": viewport.reduced_motion,
+		"colorScheme": if viewport.color_scheme == velix_platform::ColorScheme::Dark { "dark" } else { "light" },
 	})
 }
 

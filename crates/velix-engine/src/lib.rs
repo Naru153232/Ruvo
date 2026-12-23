@@ -17,6 +17,7 @@ mod restyle;
 mod script;
 mod semantics;
 mod sourcemap;
+mod storage;
 mod text;
 mod text_input;
 mod tree;

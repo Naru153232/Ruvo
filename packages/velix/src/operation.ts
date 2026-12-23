@@ -1,0 +1,90 @@
+// 端末 API が共有するエラーと、実行前や完了待ちに中止できる Promise。
+import type { Engine } from "velix/runtime";
+
+const messages = {
+	unavailable: "この環境では利用できません",
+	denied: "利用が許可されていません",
+	invalid: "指定した引数が不正です",
+	too_large: "保存できるデータ量を超えました",
+	busy: "処理が混み合っています",
+	cancelled: "操作を中止しました",
+	corrupt: "保存されたデータの形式が不正です",
+	io: "端末の処理に失敗しました",
+};
+
+export type DeviceErrorCode = keyof typeof messages;
+
+/** アプリが code で判定できる失敗。データや保存先をエラー文に埋め込まない。 */
+export class DeviceError extends Error {
+	readonly code: DeviceErrorCode;
+
+	/** OS に依存しない理由と表示用の説明を設定する。 */
+	constructor(code: DeviceErrorCode) {
+		const reason = Object.prototype.hasOwnProperty.call(messages, code) ? code : "io";
+		super(messages[reason]);
+		this.name = "DeviceError";
+		this.code = reason;
+	}
+}
+
+/** 通常の await に加えて、結果をまだ受け取っていない間は中止できる。 */
+export type DeviceTask<T> = Promise<T> & { cancel(): void };
+export type Finish<T> = (value: T) => void;
+export type Fail = (error: DeviceError) => void;
+type Start<T> = (finish: Finish<T>, fail: Fail) => void | (() => void);
+
+/** ホストが用意した機能を取得する。テスト時や非対応環境では未定義の場合がある。 */
+export function host(): Engine | undefined {
+	return (globalThis as unknown as { __velix?: Engine }).__velix;
+}
+
+/** ブラウザや OS が通知する失敗を共通のエラーに変換する。 */
+export function deviceError(error: unknown): DeviceError {
+	if (error instanceof DeviceError) return error;
+	const name = error instanceof Error ? error.name : "";
+	if (name === "SecurityError" || name === "NotAllowedError") return new DeviceError("denied");
+	if (name === "QuotaExceededError") return new DeviceError("too_large");
+	if (name === "AbortError") return new DeviceError("cancelled");
+	return new DeviceError("io");
+}
+
+/** その場での中止は実行前に反映し、完了と中止が重なっても結果を一度だけ返す。 */
+export function task<T>(start: Start<T>): DeviceTask<T> {
+	let done = false;
+	let stop: void | (() => void);
+	let rejectTask: Fail;
+	const promise = new Promise<T>((resolve, reject) => {
+		/** 成功結果を確定する。 */
+		function finish(value: T): void {
+			if (done) return;
+			done = true;
+			stop = undefined;
+			resolve(value);
+		}
+		/** 失敗を確定する。 */
+		function fail(error: DeviceError): void {
+			if (done) return;
+			done = true;
+			stop = undefined;
+			reject(error);
+		}
+		rejectTask = fail;
+		Promise.resolve().then(() => {
+			if (done) return;
+			try {
+				const release = start(finish, fail);
+				if (!done) stop = release;
+			} catch (error) {
+				fail(deviceError(error));
+			}
+		});
+	});
+	/** 中止後に届く遅い結果は捨てる。確定済みの更新は巻き戻さない。 */
+	function cancel(): void {
+		if (done) return;
+		const release = stop;
+		rejectTask(new DeviceError("cancelled"));
+		release?.();
+	}
+	return Object.assign(promise, { cancel });
+}

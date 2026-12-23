@@ -211,7 +211,7 @@ fn packaged<J: JsEngine>(mut js: J) {
 	)
 	.unwrap();
 	let mut engine = velix_engine::Engine::from_package(
-		TestPlatform(Rc::new(RefCell::new(Record::default()))),
+		TestPlatform(Rc::new(RefCell::new(Record::default())), None),
 		js,
 		TestText,
 		Viewport::new(390.0, 844.0, 2.0),

@@ -198,6 +198,15 @@ function installVelixRuntime(provideModules) {
 		event(json) {
 			const { now, id, type, payload } = JSON.parse(json);
 			setTime(now);
+			// ホストの能力とストレージの完了通知は画面のイベントとして伝播させない。
+			if (id === 0 && type === "hostInfo") {
+				global.__velix.hostInfo = Object.freeze(payload);
+				return "true";
+			}
+			if (id === 0 && type === "storageResult") {
+				guard(() => global.__velix.storageResult?.(payload));
+				return "true";
+			}
 			if (id === 0 && type === "viewport") global.__velix.viewport = payload;
 			let handled = false;
 			guard(() => {

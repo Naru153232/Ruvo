@@ -15,6 +15,7 @@ cssparser = { version = "0.38", default-features = false }
 unicode-segmentation = "1"
 
 [dev-dependencies]
+velix-storage.workspace = true
 velix-js-quickjs.workspace = true
 velix-compiler = { path = "../velix-compiler" }
 tempfile = "3"

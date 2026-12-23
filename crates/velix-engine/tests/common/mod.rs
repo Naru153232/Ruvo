@@ -29,9 +29,16 @@ pub struct Record {
 }
 
 /// 頼まれたことを記録するだけのホスト。
-pub struct TestPlatform(pub Rc<RefCell<Record>>);
+pub struct TestPlatform(
+	pub Rc<RefCell<Record>>,
+	pub Option<velix_storage::FileStorage>,
+);
 
 impl Platform for TestPlatform {
+	/// 保存のテストだけが専用ディレクトリを割り当てる。
+	fn storage(&mut self) -> Option<&mut dyn StorageBackend> {
+		Some(self.1.as_mut()?)
+	}
 	/// 名前を返す。
 	fn name(&self) -> &str {
 		"test"
@@ -222,9 +229,14 @@ impl App {
 impl<J: JsEngine> App<J> {
 	/// 同じ検証を各 OS の JavaScript 実装でも行えるようにする。
 	pub fn from_js(js: J) -> Self {
+		Self::with_storage(js, None)
+	}
+
+	/// 指定されたストレージを使う。テストの実行環境のユーザー設定には触れない。
+	pub fn with_storage(js: J, storage: Option<velix_storage::FileStorage>) -> Self {
 		let record = Rc::new(RefCell::new(Record::default()));
 		let engine = Engine::new(
-			TestPlatform(record.clone()),
+			TestPlatform(record.clone(), storage),
 			js,
 			TestText,
 			Viewport::new(400.0, 300.0, 1.0),
@@ -294,6 +306,8 @@ impl<J: JsEngine> App<J> {
 		self.record.borrow_mut().now += ms;
 		let now = self.record.borrow().now;
 		if self.record.borrow().wake.is_some_and(|wake| wake <= now) {
+			// wake_at は一度だけ。次回分は Engine が必要な場合に改めて登録する。
+			self.record.borrow_mut().wake = None;
 			self.engine.handle(Event::Wake);
 		}
 		self.engine.frame();

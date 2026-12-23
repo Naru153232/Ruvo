@@ -6,6 +6,11 @@ import type { Child } from "velix/jsx-runtime";
 /** Engine が `globalThis` に置くオブジェクト。 */
 export type Engine = {
 	commit(ops: unknown[][]): void;
+	/** ホストが起動時に知らせる機能。端末のパスや識別番号は含まない。 */
+	hostInfo?: Readonly<{ name: string; storage: boolean }>;
+	storageId?: number;
+	storageScope?: string;
+	storageResult?(payload: { id: number; value: string | null; error?: string }): void;
 	onEvent(handler: (id: number, type: string, payload: any) => unknown): void;
 	/** 起動時の viewport。以後の変化は `viewport` イベントで届く。 */
 	viewport?: Partial<Viewport>;
@@ -30,6 +35,8 @@ export type Viewport = {
 	keyboardHeight: number;
 	/** OS またはブラウザで視覚的な動きを減らす設定が有効か。 */
 	reducedMotion: boolean;
+	/** OS またはブラウザが選択している配色。 */
+	colorScheme?: "light" | "dark";
 };
 
 export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup";
@@ -103,6 +110,7 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 		safeArea: NO_INSETS,
 		keyboardHeight: 0,
 		reducedMotion: false,
+		colorScheme: "light",
 	},
 	engine: null,
 	states: new Map(),
