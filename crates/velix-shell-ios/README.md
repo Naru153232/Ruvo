@@ -42,6 +42,8 @@ SIMCTL_CHILD_VELIX_DEV_URL=ws://127.0.0.1:ポート SIMCTL_CHILD_VELIX_TOKEN=ト
 cargo clippy -p velix-shell-ios --target aarch64-apple-ios-sim -- -D warnings
 ```
 
+型の検査だけでは、ジェネリックな関数を実体化したときのエラーは見つからない。変更後は Mac でビルドも確認する。
+
 ## 動き
 
 - 描画は Engine が求めたときだけ行う。`CADisplayLink` は、それ以外の間は止めておく。
