@@ -289,7 +289,7 @@ fn unsupported_imports_and_bad_css_are_diagnosed() {
 	for (src, needle) in [
 		("import x from \"react\";\nx;\n", "react"),
 		("const m = import(\"./main\");\n", "dynamic import"),
-		("import s from \"./a.css\";\ns;\n", "CSS modules"),
+		("import s from \"./a.css\";\ns;\n", ".module.css"),
 		("import \"../outside\";\n", "outside"),
 	] {
 		let dir = project(&[("main.ts", src), ("a.css", ".a{}")]);
@@ -492,4 +492,76 @@ fn a_change_to_the_target_of_a_symlinked_import_is_picked_up() {
 		let u = t.apply_changes(&[PathBuf::from(reported)]).unwrap();
 		assert!(code(&u, "alias.ts").contains(value), "{reported}");
 	}
+}
+
+/// `*.module.css` のクラス名はファイルごとに別名になり、対応表を import できる。
+#[test]
+fn css_modules_scope_class_names() {
+	let css = "/* .note */\n.title, .a.b-c:hover { color: red; width: 1.5px; }\n@media (max-width: 10px) {\n  .title { content: \".x\"; }\n}\n";
+	let dir = project(&[
+		(
+			"main.ts",
+			"import s from \"./A.module.css\";\nimport \"./B.module.css\";\nconsole.log(s.title);\n",
+		),
+		("A.module.css", css),
+		("B.module.css", ".title {}\n"),
+	]);
+	let mut t = Compiler::new(dir.path(), "main.ts");
+	let u = t.build_all().unwrap();
+	let style = |id: &str| u.styles.iter().find(|s| s.id == id).unwrap().css.clone();
+	let a = style("A.module.css");
+	let title = a
+		.split(".title_")
+		.nth(1)
+		.unwrap()
+		.split(',')
+		.next()
+		.unwrap()
+		.to_string();
+	assert_eq!(title.len(), 8, "{a}");
+	let expected = css
+		.replace("\n.title,", &format!("\n.title_{title},"))
+		.replace(".a.b-c:hover", &format!(".a_{title}.b-c_{title}:hover"))
+		.replace("  .title {", &format!("  .title_{title} {{"));
+	assert_eq!(a, expected);
+	assert!(!style("B.module.css").contains(&title));
+	let module = code(&u, "A.module.css");
+	for name in ["title", "a", "b-c"] {
+		assert!(module.contains(&format!("\"{name}_{title}\"")), "{module}");
+	}
+	assert!(
+		!module.contains("note") && !module.contains("\"x_"),
+		"{module}"
+	);
+	assert!(code(&u, "main.ts").contains("__import(\"A.module.css\")"));
+
+	// クラス名が同じままなら、JavaScript は送り直さない。
+	write(&dir, "A.module.css", &css.replace("red", "blue"));
+	let u = t.apply_changes(&[PathBuf::from("A.module.css")]).unwrap();
+	assert!(u.modules.is_empty(), "{:?}", module_ids(&u));
+	assert_eq!(u.styles.len(), 1);
+	// クラスが増えれば対応表も送る。
+	write(&dir, "A.module.css", ".title {}\n.added {}\n");
+	let u = t.apply_changes(&[PathBuf::from("A.module.css")]).unwrap();
+	assert_eq!(module_ids(&u), ["A.module.css"]);
+	// 参照をやめたら removed には 1 回だけ出る。
+	write(&dir, "main.ts", "export {};\n");
+	let u = t.apply_changes(&[PathBuf::from("main.ts")]).unwrap();
+	assert_eq!(u.removed, ["A.module.css", "B.module.css"]);
+}
+
+/// 名前付き import は黙って undefined になるので診断する。
+#[test]
+fn named_imports_from_css_modules_are_rejected() {
+	let dir = project(&[
+		(
+			"main.ts",
+			"import { title } from \"./A.module.css\";\ntitle;\n",
+		),
+		("A.module.css", ".title {}\n"),
+	]);
+	let err = Compiler::new(dir.path(), "main.ts")
+		.build_all()
+		.unwrap_err();
+	assert!(err.0[0].message.contains("default"), "{err}");
 }
