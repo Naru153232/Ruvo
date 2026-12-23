@@ -14,6 +14,8 @@
 | Phase 5 | `velix test --root examples/motion --press 再生 --expect '100 %'`、[JS エンジンのテスト](../crates/velix-engine/tests/animation.rs) | 指定時間の補間と減衰ばねを実行。SDK のテストで一時停止、再開、キャンセル、動きの軽減も確認 |
 | Phase 6・8 | 仮想端末の準備、同時起動、保存後の更新と描画通知 | iOS では縦横表示と診断からの復旧を目視。Android はエミュレーターで起動と描画の提出を確認。実機は対象外 |
 | 入力 | `velix dev web --root examples/input` | 「なぎさ」を入力、Tab と Enter で消去。空になった後は消去ボタンが無効 |
+| Phase 7 | [画面の配色](../examples/preferences/src/App.tsx) と [設定の読み書き](../crates/velix-engine/tests/storage.rs) | Mac、iOS シミュレーター、Android エミュレーターで開発用と同梱版を各 2 回起動し、日本語と絵文字の保存・確認・削除と前回の値の復元を検査。Web で再読み込み、設定の初期化、同じポートを使った別プロジェクトとの分離を確認 |
+| 文字揃え | [ネイティブ版](../crates/velix-text-parley/tests/layout.rs) と [Web](../crates/velix-shell-web/tests/text.rs) | 中央と末尾の位置、折り返しと両端揃え、ネイティブの字形・選択範囲・キャレットの位置を検査 |
 | 画面遷移 | [読書ノート](../examples/navigation/src/App.tsx) と [エンジンのテスト](../crates/velix-engine/tests/navigation.rs) | Web で日本語検索、メモの編集、戻る・進む、直接リンクと再読み込み、横画面でのスクロールを確認。QuickJS と JavaScriptCore で GoBack、Escape と TSX 更新時の入力保持を検査 |
 | 配布形式 | `scripts/verify-packages.sh web macos ios android` | Web の JS と WASM、Apple の署名と素材、APK の署名、ZIP 整列、開発用の通信設定の有無を検査 |
 
@@ -32,10 +34,10 @@
 | 検証 | 結果 |
 |---|---|
 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | 成功 |
-| `cargo test --locked --workspace` | 通常 310 件成功。標準で保留の 5 件も個別に実行して成功 |
+| `cargo test --locked --workspace` | 通常 324 件成功。標準で保留の 5 件も個別に実行して成功 |
 | 個別に実行した 5 件 | Node.js を使う型エラーからの復帰と再整形、AVD 接続、QuickJS と JavaScriptCore の反復更新 |
-| SDK と Web | TypeScript の厳密な型検査、SDK 48 件、Web 7 件、SDK 単体の Hello とカウンター例が成功 |
-| サンプル | 5 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
+| SDK と Web | TypeScript の厳密な型検査、SDK 57 件、Web 7 件、SDK 単体の Hello とカウンター例が成功 |
+| サンプル | 6 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
 | ホストの追加検査 | iOS シミュレーター向けの開発用と同梱用の Clippy、Android 同梱版の JNI 試験が成功 |
 | 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.mjs) と [ネイティブ](../scripts/verify-runtime.mjs) の既知の開発用識別子の照合を含む |
 

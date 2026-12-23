@@ -69,6 +69,14 @@ velix dev web --root examples/navigation
 
 「読書ノート」で本を選び、メモを書いて一覧に戻れます。[画面遷移のガイド](docs/api/router.md) に、`velix/router` で画面を登録して引数を受け取る例があります。
 
+## 配色を保存する
+
+```sh
+velix dev macos --root examples/preferences
+```
+
+「ダーク」を選び、保存完了後にアプリを終了して同じコマンドで開き直します。「初期設定に戻す」を押すと端末の配色に戻ります。[設定の保存と端末情報](docs/api/storage.md) に Web での保存範囲と制限もまとめています。
+
 ## 目的から探す
 
 | 目的 | 読むもの |

@@ -82,6 +82,10 @@ function play(): void {
 
 [Velix Router](router.md) で画面を登録し、履歴、タブ、全画面モーダルや Web の URL を扱えます。`import { Router, Screen, router } from "velix/router"` で利用します。
 
+## 設定と端末情報
+
+[設定の保存と端末情報](storage.md) に `velix/storage` の `Storage`、テスト用の `createMemoryStorage` と、`velix/device` の `Platform`、`SystemTheme`、`Keyboard` の使い方があります。
+
 ## イベント
 
 - 押下に `onPress` または `onClick` を使います。長押しは `onLongPress` です。

@@ -26,7 +26,7 @@ node --test crates/velix-shell-web/tests/web/*.mjs
 cargo build --locked --release -p velix-cli
 cli="${CARGO_TARGET_DIR:-target}/release/velix"
 "$cli" setup headless
-for sample in hello counter input motion navigation; do
+for sample in hello counter input motion navigation preferences; do
 	"$cli" lint --root "examples/$sample"
 	"$cli" format --check --root "examples/$sample"
 done
@@ -41,4 +41,7 @@ done
 "$cli" test --frozen --root examples/navigation --press 光の地図 --press メモを書く --expect メモを編集
 "$cli" test --frozen --root examples/navigation --press 森の時計 --press メモを書く \
 	--press キャンセル --press 一覧に戻る --expect 読書ノート
+"$cli" test --frozen --root examples/preferences --press ダーク --expect ダーク表示
+"$cli" test --frozen --root examples/preferences --press ダーク --press 初期設定に戻す \
+	--expect ライト表示 --expect 初期設定に戻しました
 node scripts/verify-examples.mjs "$cli"
