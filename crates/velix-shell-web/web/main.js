@@ -13,7 +13,7 @@ const FAILURES_BEFORE_NOTICE = 3;
 
 /** ページを開始する。 */
 async function start() {
-	const settings = await loadSettings();
+	let settings = await loadSettings();
 
 	if (!settings) {
 		showDiagnostic("接続先がありません。`velix dev web` が開いた URL から開いてください。");
@@ -25,17 +25,55 @@ async function start() {
 	let host = null;
 	/** @type {number | null} */
 	let pending = null;
-	const connection = new Connection(settings.url, {
-		onOpen: () => host?.run("velix_connected"),
-		onMessage: (text) => host?.run("velix_message", ...host.memory.writeString(text)),
+	let hasNotice = false;
+	const { storageScope } = settings;
+
+	/**
+	 * 接続先を取り直す。サーバーを起動し直すと、接続先とトークンが変わる。
+	 *
+	 * @returns {Promise<string | null>} 接続先。今はつなげなければ null
+	 */
+	const findUrl = async () => {
+		const next = await loadSettings();
+
+		if (!next) {
+			return null;
+		}
+
+		// 同じポートで別のプロジェクトが始まった。状態と保存先を引き継がずに開き直す。
+		if (next.storageScope !== storageScope) {
+			location.reload();
+			return null;
+		}
+
+		settings = next;
+		return next.url;
+	};
+
+	const connection = new Connection(findUrl, {
+		onOpen: () => {
+			if (host && settings) {
+				host.run("velix_connected", ...host.memory.writeString(settings.token));
+			}
+		},
+		onMessage: (text) => {
+			// 診断が届いているかもしれないので、消すのは先に行う。
+			if (hasNotice) {
+				hasNotice = false;
+				showDiagnostic(null);
+			}
+
+			host?.run("velix_message", ...host.memory.writeString(text));
+		},
 		onClose: (failures) => {
 			if (failures === FAILURES_BEFORE_NOTICE) {
+				hasNotice = true;
 				showDiagnostic("開発サーバーにつながりません。`velix dev web` が動いているか確認してください。");
 			}
 		},
 	});
 
-	host = await mount(settings.token, {
+	host = await mount("", {
 		/** 開発用の wasm にだけ送信とモジュールの評価を提供する。 */
 		imports(engine) {
 			return {
@@ -79,8 +117,8 @@ async function start() {
 
 	if (host) {
 		// 同じポートを別のプロジェクトに再利用しても、以前の設定を引き継がない。
-		if (settings.storageScope) {
-			/** @type {any} */ (globalThis).__velix.storageScope = settings.storageScope;
+		if (storageScope) {
+			/** @type {any} */ (globalThis).__velix.storageScope = storageScope;
 		}
 
 		connection.connect();
