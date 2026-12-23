@@ -126,6 +126,12 @@ final class JniTest implements HostCallbacks {
 		stopped = token;
 	}
 
+	/** 画面の設定は使わない。 */
+	@Override
+	public void setScreen(boolean statusBarHidden, int statusBarContent, int orientation,
+			boolean keepAwake) {
+	}
+
 	/** 振動を出さず、種別を記録する。 */
 	@Override
 	public boolean impact(int style) {

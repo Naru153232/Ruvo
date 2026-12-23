@@ -10,5 +10,7 @@ export type { CameraService, Photo } from "velix/camera";
 export { Clipboard } from "velix/clipboard";
 export { Haptics } from "velix/haptics";
 export type { ImpactStyle } from "velix/haptics";
+export { Screen } from "velix/screen";
+export type { ScreenOptions, ScreenOrientation, StatusBarContent } from "velix/screen";
 export { FileSystem, createMemoryFileSystem } from "velix/files";
 export type { TextFileSystem, WriteOptions } from "velix/files";

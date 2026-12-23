@@ -51,6 +51,14 @@ pub trait Platform {
 		crate::DeviceSupport::default()
 	}
 
+	/// アプリが変えられる画面の設定。
+	fn screen_support(&self) -> crate::ScreenSupport {
+		crate::ScreenSupport::default()
+	}
+
+	/// 画面の設定を丸ごと置き換える。対応しない項目は無視する。
+	fn set_screen(&mut self, _options: crate::ScreenOptions) {}
+
 	/// このホストが概算の位置を返す仕組みを持つか調べる。
 	fn supports_location(&self) -> bool {
 		false

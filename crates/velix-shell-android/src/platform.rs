@@ -139,6 +139,20 @@ impl Platform for AndroidPlatform {
 		self.services.device_support()
 	}
 
+	/// Activity があるので、どの項目も変えられる。
+	fn screen_support(&self) -> velix_platform::ScreenSupport {
+		velix_platform::ScreenSupport {
+			status_bar: true,
+			orientation: true,
+			keep_awake: true,
+		}
+	}
+
+	/// 画面の設定を Java に渡す。
+	fn set_screen(&mut self, options: velix_platform::ScreenOptions) {
+		self.services.set_screen(options);
+	}
+
 	/// クリップボードに書き、OS の拒否を SDK へ伝える。
 	fn copy_text(&mut self, text: &str) -> Result<(), velix_platform::DeviceError> {
 		self.services.write_clipboard(text)

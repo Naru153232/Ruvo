@@ -123,6 +123,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/haptics.ts"),
 	),
 	(
+		"velix/screen",
+		"screen.ts",
+		include_str!("../../../packages/velix/src/screen.ts"),
+	),
+	(
 		"velix/notification-data",
 		"notification-data.ts",
 		include_str!("../../../packages/velix/src/notification-data.ts"),
@@ -273,6 +278,7 @@ fn implementation(
 		("velix/device", "Camera") => Some("velix/camera"),
 		("velix/device", "Clipboard") => Some("velix/clipboard"),
 		("velix/device", "Haptics") => Some("velix/haptics"),
+		("velix/device", "Screen") => Some("velix/screen"),
 		("velix/device", "FileSystem" | "createMemoryFileSystem") => Some("velix/files"),
 		_ => None,
 	}

@@ -20,6 +20,7 @@ mod motion;
 mod notifications;
 mod paint;
 mod restyle;
+mod screen;
 mod script;
 mod semantics;
 mod sourcemap;
