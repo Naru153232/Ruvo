@@ -1,0 +1,80 @@
+# 全体構成
+
+> 状態: 設計段階（未実装）。この文書の内容は予定です。
+
+## Velix とは
+
+Velix は、TypeScript、TSX、CSS で書いたアプリを、複数の OS と Web で動かすためのフレームワークです。
+
+- 1 つのソースコードから iOS、iPadOS、Android、macOS、Windows、Linux、Web 向けのアプリを作ります。
+- 将来的には watchOS、Wear OS、tvOS、Android TV、visionOS、車載ディスプレイ、組み込みデバイスにも広げる予定です。
+- 描画、レイアウト、状態管理などは共通の Rust Engine が担い、OS ごとの違いは Platform Abstraction の裏に隠します。
+
+## 層の構成
+
+```
+TypeScript / TSX / CSS
+        ↓
+  Velix Compiler        ... 変換（ファイル単位）
+        ↓
+  Velix Runtime         ... JS の実行、SDK、JS と Engine の境界
+        ↓
+  Velix Rust Engine     ... UI ツリー、CSS、レイアウト、描画命令、イベント
+        ↓
+  Platform Abstraction  ... OS 固有の処理を trait で分離
+        ↓
+  iOS / Android / macOS / Windows / Linux / Web (WebAssembly)
+```
+
+各層の詳細は次のページにあります。
+
+- [Rust Engine](rust-engine.md)
+- [Platform Abstraction](platform-abstraction.md)
+- [Compiler](compiler.md)
+- [Runtime と SDK](runtime-sdk.md)
+
+## 共通化する部分と、OS ごとに分ける部分
+
+予定では、次を共通化します。
+
+- UI ツリー
+- レイアウト計算
+- CSS エンジン
+- 状態管理
+- アニメーション
+- 描画命令
+- イベントシステム
+- メモリ管理
+- リソース管理
+- TypeScript SDK
+- コンパイラ
+
+次は、プラットフォームごとの実装に分けます。
+
+- ウィンドウ管理
+- GPU バックエンド
+- OS 標準 API
+- タッチ、マウス、キーボード入力
+- IME
+- アプリケーションのライフサイクル
+- 権限管理
+- アクセシビリティ
+- ビルドとパッケージング
+
+## 設計の原則
+
+最初の動作確認は macOS で行います。ただし、設計の初期段階から iOS、Android、Web への対応を前提にします。後からモバイル対応するためにコアエンジン全体を書き直す必要がある設計は避けます。
+
+特に次の条件を初期から考慮します。
+
+- モバイル端末のメモリ制約とバッテリー消費
+- タッチイベント、マルチタッチ、ジェスチャー
+- セーフエリア、画面回転、ソフトウェアキーボード
+- バックグラウンド処理、アプリの一時停止と復帰
+- OS ごとの JavaScript 実行の制約（iOS では JIT を使えない）
+- WebAssembly との互換性
+
+## 関連ページ
+
+- [対応プラットフォームと開発順](platforms.md)
+- [CLI](cli.md)

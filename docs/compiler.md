@@ -1,0 +1,40 @@
+# Compiler
+
+> 状態: 設計段階（未実装）。公開 API の形は予定です。
+
+## 役割
+
+Velix Compiler は、TypeScript、TSX、CSS を Engine が読める形に変換します。出力は全プラットフォーム共通です。
+
+Compiler は `crates/velix-compiler` に置きます。v0 の `velix-transform` から名前を変えました。
+
+## 公開 API（予定）
+
+```text
+Compiler::new(root, entry)     プロジェクトのルートと起点のファイルを指定して作成する
+build_all()   -> UpdateSet     すべてのモジュールを変換する（初回、再接続時）
+apply_changes(paths) -> UpdateSet
+                               変更されたファイルだけを変換する（開発中）
+```
+
+`UpdateSet` は、後述の `update` メッセージから `rev` を除いたものです。
+
+## 変換の出力
+
+- **モジュール**: ES モジュールの形にします。相対 import は、プロジェクトルートからの相対パス（id）に解決済みにします。
+- **CSS**: CSS の import はモジュールに残さず、`styles` として分けて送ります。
+- **SDK**: `velix` と `velix/jsx-runtime` は SDK の JS を、同じ id のモジュールとして送ります。
+- **診断**: エラーには、ファイル、行、列の情報を付けます。
+
+## id の決め方
+
+id はプロジェクトルートからの POSIX 形式の相対パスです（例: `src/App.tsx`）。Windows でも `/` を使います。
+
+## 開発中の変換
+
+開発中は、変更されたファイルだけを変換します。`apply_changes` は、変更されたモジュールと、そのモジュールに依存している側のモジュールを含めて返す予定です。詳しくは [開発中の更新の流れ](dev-update-flow.md) を参照してください。
+
+## 関連ページ
+
+- [Runtime と SDK](runtime-sdk.md)
+- [開発中の更新の流れ](dev-update-flow.md)
