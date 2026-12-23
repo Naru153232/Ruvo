@@ -5,9 +5,9 @@ use std::rc::Rc;
 
 use velix_platform::Viewport;
 
-use super::apply::{Context, apply};
+use super::apply::{Applied, Context, apply};
 use super::selector::{Element, Specificity};
-use super::sheet::{Declaration, Keyframes, Sheet, parse_sheet};
+use super::sheet::{Declaration, Keyframes, Rule, Sheet, parse_sheet};
 use super::style::{Display, Style, TextScale};
 use super::token::{Vars, expand_vars};
 use super::value::Units;
@@ -26,6 +26,12 @@ struct Source {
 	id: String,
 	css: String,
 	sheet: Sheet,
+}
+
+/// ある時点の、アプリのルールとキーフレーム。中身は共有するので写しは小さい。
+pub struct Snapshot {
+	rules: Vec<Rule>,
+	keyframes: Vec<Keyframes>,
 }
 
 /// 並べ替えのキー。`!important`、作者、`style` 属性、詳細度、順番。
@@ -79,6 +85,40 @@ impl StyleSet {
 		self.sheets.retain(|source| !ids.contains(&source.id));
 		self.update_flags();
 		self.sheets.len() != before
+	}
+
+	/// いまのルールとキーフレームを控える。
+	pub fn snapshot(&self) -> Snapshot {
+		let sheets = || self.sheets.iter().map(|source| &source.sheet);
+
+		Snapshot {
+			rules: sheets().flat_map(|sheet| &sheet.rules).cloned().collect(),
+			keyframes: (sheets().flat_map(|sheet| &sheet.keyframes))
+				.cloned()
+				.collect(),
+		}
+	}
+
+	/// 控えた時点から変わったルールを、変わる前と後の両方とも返す。
+	/// キーフレームが変わったときは、使う要素をルールから決められないので `None`。
+	///
+	/// 前後の同じ部分を除いた残りをすべて返す。残りの外側では順番の関係が変わらない。
+	pub fn changed_since(&self, before: &Snapshot) -> Option<Vec<Rule>> {
+		let now = self.snapshot();
+
+		if now.keyframes != before.keyframes {
+			return None;
+		}
+
+		let start = (before.rules.iter().zip(&now.rules))
+			.take_while(|(old, new)| old == new)
+			.count();
+		let (old, new) = (&before.rules[start..], &now.rules[start..]);
+		let end = (old.iter().rev().zip(new.iter().rev()))
+			.take_while(|(old, new)| old == new)
+			.count();
+
+		Some([&old[..old.len() - end], &new[..new.len() - end]].concat())
 	}
 
 	/// 兄弟に依存するセレクターの有無を調べ直す。
@@ -238,7 +278,18 @@ pub fn apply_one(
 		parent,
 	};
 
-	apply(style, &declaration.name, value, &cx);
+	if !declaration.has_var {
+		// 読めるかは解析のときに確かめたので、写しを作らずに直接書き換える。
+		apply(style, &declaration.name, value, &cx);
+		return;
+	}
+
+	// 変数を展開した値は読めないこともあるので、読めたときだけ使う。
+	let mut next = style.clone();
+
+	if apply(&mut next, &declaration.name, value, &cx) == Applied::Yes {
+		*style = next;
+	}
 }
 
 /// 親の変数に、この要素の変数を重ねる。なければ親と共有する。

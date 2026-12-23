@@ -87,6 +87,15 @@ pub struct Interaction {
 	pub selection: Option<Selection>,
 }
 
+/// スタイルを計算し直す範囲。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Reach {
+	/// その要素だけ。結果が変わったときだけ、継承する子へ進む。
+	Own,
+	/// 子孫もすべて。クラスや状態が変わると、子孫のセレクターの結果も変わりうる。
+	Subtree,
+}
+
 #[derive(Default)]
 pub struct Tree {
 	pub nodes: HashMap<NodeId, Node>,
@@ -96,8 +105,10 @@ pub struct Tree {
 	pub back_targets: Vec<NodeId>,
 	/// フォーカスした要素が消えたときに、代わりを探す範囲。次の確認で使う。
 	pub focus_return: Option<NodeId>,
-	/// 子孫も含めてスタイルを計算し直す要素。
-	pub restyle: Vec<NodeId>,
+	/// スタイルを計算し直す要素と、その範囲。
+	pub restyle: Vec<(NodeId, Reach)>,
+	/// 文字の色だけが変わったので、段落の色を合わせる要素。
+	pub recolor: BTreeSet<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
 	pub out_of_flow: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
@@ -364,6 +375,7 @@ impl Tree {
 
 			self.out_of_flow.remove(&id);
 			self.moving.remove(&id);
+			self.recolor.remove(&id);
 
 			if let Content::Element(ElementData {
 				image: Some(image), ..
@@ -421,7 +433,7 @@ impl Tree {
 			node.children.retain(|child| *child != id);
 
 			if self.depends_on_siblings {
-				self.restyle.push(parent);
+				self.restyle.push((parent, Reach::Subtree));
 			}
 		}
 	}
@@ -440,11 +452,13 @@ impl Tree {
 	pub fn mark_restyle(&mut self, id: NodeId) {
 		let parent = self.get(id).and_then(|node| node.parent);
 
-		self.restyle.push(match parent {
+		let target = match parent {
 			// 根の外側は見せないので、計算し直さない。
 			Some(parent) if self.depends_on_siblings && self.root != Some(id) => parent,
 			_ => id,
-		});
+		};
+
+		self.restyle.push((target, Reach::Subtree));
 	}
 
 	/// 配置の結果が古くなった印を、根まで付ける。
