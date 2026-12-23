@@ -1,6 +1,7 @@
 # velix-shell-android
 
-Velix のアプリを Android の1つの Activity で動かす、開発用のホスト。WebView は使わない。
+Velix のアプリを Android の1つの Activity で動かす、開発版と同梱版のホスト。WebView は使わない。
+以下の表と手順は開発版のもの。同梱版は `velix build android` で作り、アプリ ID はアプリごとに決まる。[違い](../../docs/decisions/packaging.md) を参照。
 
 | 項目 | 値 |
 |---|---|
@@ -15,9 +16,11 @@ Velix のアプリを Android の1つの Activity で動かす、開発用のホ
 - `location/` は概算の位置を明示し SDK も使用する同梱版だけに加える。API 30 以降で押下からの一件だけを受け付ける。[設計と制限](../../docs/decisions/location.md) を参照。
 - `camera/` は撮影機能を使うアプリと開発用ホストに加える。端末の撮影画面が返した小さな画像だけを受け取り、読み取り権限やカメラ権限を追加しない。[設計と制限](../../docs/decisions/camera.md) を参照。
 - `notifications/` は通知を使うアプリと開発用ホストに加える。許可照会、OS の確認画面、即時投稿を担当する。
-- `java/`: Android の API に触れる薄い層。Activity、描画面、IME の接続、値の読み取りだけを行う。
+- `java/`: Android の API に触れる薄い層。Activity、描画面、IME の接続、TalkBack への要素の公開、値の読み取りを行う。
+- `development/` と `packaged/`: アプリのコードの入手方法。前者は開発サーバーに接続し、後者は APK の中のファイルを読む。
 - `src/bridge.rs`: `Native.java` に対応する JNI の入口。
 - `src/host.rs`: Engine、QuickJS、文字、CPU 描画、開発サーバーとの接続を組み合わせる。JNI に依存しない。
+- `src/picture.rs`: 写真に記録された撮影方向の反映。
 - `src/window.rs`: ANativeWindow への転送と logcat。Android だけでコンパイルする。
 - ほかの `src/`: タッチ、キー、IME、画面の大きさの変換。
 
@@ -58,9 +61,9 @@ adb shell "run-as dev.velix.shell sh -c 'umask 077; mkdir -p files; cat > files/
 
 ## まだできないこと
 
-- `import` していない画像(URL やパス)の表示。JPEG の撮影方向も反映しない。
+- `import` していない画像(URL やパス)の表示。
 - 選択範囲のハンドルと、コピーなどのメニューの表示。
-- TalkBack への対応。
 - IME への文字の位置の通知(CursorAnchorInfo)と、戻る操作の途中の予告表示。
-- アプリが戻る操作を使うための SDK の API。今は背面へ回る。
-- 配布用のアプリ。`debuggable` で、開発時のコード更新を含むので、配布しない。
+- 開発版での位置の取得。共用のアプリ ID に権限が付くため、対応させない。
+  [理由と試し方](../../docs/decisions/location.md) を参照。
+- 配布用の鍵による署名と AAB。今の APK はローカルの開発用の鍵で署名する。

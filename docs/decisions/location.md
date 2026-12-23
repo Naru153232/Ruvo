@@ -22,6 +22,18 @@ Web の `getCurrentPosition` は一件だけ必要な場合に簡単に使えま
 - [Android の測位](../../crates/velix-shell-android/location/ApproximateLocation.java) は許可後に操作可能な画面へ復帰してから測位を始めます。API 30 以降の `getCurrentLocation` と `CancellationSignal` を使用します。API 31 以降では有効な統合測位元を優先し、それ以外では有効なネットワーク測位元を使います。[Android LocationManager](https://developer.android.com/reference/android/location/LocationManager)
 - [同梱ファイルの検査](../../scripts/verify-android-location.mjs) で利用の有無と明示設定を独立して確認します。共有の開発用ホストは位置の許可を持ちません。
 
+## Android の開発版での扱い
+
+`velix dev android` の開発用アプリは、どのプロジェクトでも同じ ID `dev.velix.shell` を使います。Android の許可はアプリの ID ごとに記録されるため、ここに位置の権限を加えると、あるアプリのために許可した位置を、次に起動した別のプロジェクトも確認なしで読めます。位置を使わないアプリも権限を持つことになり、[初期仕様の第 37 章](../initial-specification.md) の「不要なネイティブ権限を要求しない」に反します。
+
+次の三つを比べ、一つ目を選びました。
+
+1. 開発版は非対応のままにし、[代役](../../packages/velix/src/location-mock.ts) で画面と失敗時の処理を試す。許可画面は同梱版をエミュレーターに入れて確かめる。
+2. 共用の開発版に権限を加える。手軽だが、上の問題がある。
+3. 位置を使うアプリだけ、専用の ID を持つ開発版を作る。権限は混ざらないが、アプリごとに APK の作成と導入が増え、保存領域の分け方と接続設定の渡し方も変わる。
+
+開発版では `Location.isAvailable()` が `false`、許可の照会と取得は `unavailable` になります。値を偽って成功させることはありません。通知は開発版でも試せますが、許可は共用アプリ全体に対するものです。測位の実装を保存のたびに確かめる必要が出たら、三つ目を検討します。
+
 ## 制約と見直す条件
 
 Web のアプリは自分でブラウザの API を呼び出すこともできます。SDK は信頼するアプリのための補助で、同じ JS 実行環境の任意のコードを隔離する機能は持ちません。より詳しい位置、連続測位、背面での測位を導入する場合、目的の提示、利用者の選択、停止手段、保存期間、個別の OS 権限を再検討します。
