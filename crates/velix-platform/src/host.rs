@@ -60,6 +60,14 @@ pub trait Platform {
 		crate::DeviceSupport::default()
 	}
 
+	/// アプリが変えられる画面の設定。
+	fn screen_support(&self) -> crate::ScreenSupport {
+		crate::ScreenSupport::default()
+	}
+
+	/// 画面の設定を丸ごと置き換える。対応しない項目は無視する。
+	fn set_screen(&mut self, _options: crate::ScreenOptions) {}
+
 	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
 	fn service_support(&self) -> crate::ServiceSupport {
 		crate::ServiceSupport::default()

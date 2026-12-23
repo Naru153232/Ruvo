@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use velix_dev_client::{DevConfig, DevLink, LinkEvent};
 use velix_platform::Viewport;
-use velix_protocol::ServerMessage;
+use velix_protocol::{EngineMessage, ServerMessage};
 
 use app::App;
 
@@ -73,8 +73,12 @@ fn run_live() -> Result<()> {
 				}
 				Err(error) => eprintln!("更新を読めません: {error}"),
 			},
-			Ok(LinkEvent::Connected) => println!("開発サーバーに接続しました"),
+			Ok(LinkEvent::Connected) => {
+				app.set_connected(true);
+				println!("開発サーバーに接続しました");
+			}
 			Ok(LinkEvent::Disconnected(reason)) => {
+				app.set_connected(false);
 				eprintln!("開発サーバーとの接続が切れました: {reason}");
 			}
 			Err(RecvTimeoutError::Timeout) => {}
@@ -100,9 +104,13 @@ fn run_once(file: &str, arguments: &[String]) -> Result<()> {
 	app.engine.apply_update(update);
 	app.finish_motion()?;
 	let result = actions::execute(&mut app, arguments);
-	let failed = app.take_messages().into_iter().any(|message| {
+	let mut messages = app.take_messages();
+
+	// 記録は標準エラー出力に出してあるので、結果には混ぜない。
+	messages.retain(|message| !matches!(message, EngineMessage::Log { .. }));
+	let failed = messages.into_iter().any(|message| {
 		println!("{}", message.to_json());
-		matches!(message, velix_protocol::EngineMessage::Error(_))
+		matches!(message, EngineMessage::Error(_))
 	});
 
 	if failed {

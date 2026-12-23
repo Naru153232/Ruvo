@@ -138,28 +138,29 @@ impl Platform for IosPlatform {
 		self.requests.borrow_mut().wake = Some(time);
 	}
 
-	/// 開発サーバーへ送る。
+	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
+	#[cfg(feature = "development")]
 	fn send(&mut self, message: EngineMessage) {
-		if let Some(result) = message.update_result() {
-			self.requests.borrow_mut().update = Some(result);
-		}
+		message.update_diagnostic(&mut self.requests.borrow_mut().update);
 
-		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}
 	}
 
-	/// 標準エラー出力に書く。`simctl launch --console-pty` で開発者に届く。
-	fn log(&mut self, level: LogLevel, message: &str) {
-		let level = match level {
-			LogLevel::Debug => "debug",
-			LogLevel::Info => "info",
-			LogLevel::Warn => "warn",
-			LogLevel::Error => "error",
-		};
+	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
+	#[cfg(not(feature = "development"))]
+	fn send(&mut self, _: EngineMessage) {}
 
-		eprintln!("[{level}] {message}");
+	/// 標準エラー出力に書く。`velix dev` につないでいる間は、同じ内容を CLI が端末の名前を
+	/// 付けて表示するので書かない。
+	fn log(&mut self, level: LogLevel, message: &str) {
+		#[cfg(feature = "development")]
+		if self.link.as_ref().is_some_and(|link| link.is_connected()) {
+			return;
+		}
+
+		eprintln!("[{}] {message}", level.name());
 	}
 
 	/// 編集中の欄の変化を記録する。
