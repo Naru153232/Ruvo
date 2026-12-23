@@ -14,9 +14,8 @@ use objc2::rc::Weak;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, sel};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::CADisplayLink;
+use velix_dev_client::{DevConfig, DevLink, LinkEvent};
 use velix_platform::{Event, Viewport};
-use velix_shell_ios::config::DevConfig;
-use velix_shell_ios::dev_link::{DevLink, LinkEvent};
 
 use super::controller::RootController;
 use super::host::Host;
@@ -61,7 +60,7 @@ impl RootController {
 
 	/// 開発サーバーへの接続を始める。
 	fn connect(&self) -> Result<DevLink, String> {
-		let config = DevConfig::read(|name| std::env::var(name).ok()).map_err(|e| e.to_string())?;
+		let config = DevConfig::from_env().map_err(|e| e.to_string())?;
 		self.show_status(Some("開発サーバーに接続しています…"));
 		// 別スレッドには弱参照だけを渡し、使うのも解放するのもメインスレッドに限る。
 		let controller = Weak::from_retained(&self.retain());

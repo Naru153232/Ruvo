@@ -1,0 +1,135 @@
+//! Engineを動かし、依頼された描画と時刻を処理する。
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use velix_engine::Engine;
+use velix_js_quickjs::QuickJsEngine;
+use velix_platform::{
+	Event, Modifiers, Platform, Point, PointerButton, PointerEvent, PointerKind, PointerPhase,
+	Time, Viewport,
+};
+use velix_protocol::EngineMessage;
+use velix_render_cpu::CpuRenderer;
+use velix_text_parley::ParleyText;
+
+use crate::Result;
+use crate::host::{HeadlessPlatform, Pixels, Requests, write_png};
+
+/// 描画の間隔。
+const FRAME: Duration = Duration::from_millis(16);
+/// 終わらないアニメーションを待つのをやめるまでの、描く回数。
+const MAX_FRAMES: usize = 600;
+
+/// 動いているアプリ。
+pub struct App {
+	pub engine: Engine<HeadlessPlatform, QuickJsEngine, ParleyText>,
+	requests: Rc<RefCell<Requests>>,
+	renderer: CpuRenderer,
+	output: Option<PathBuf>,
+	last_frame: Instant,
+}
+
+impl App {
+	/// 空の画面で始める。`fixed_time` があれば、時計をその時刻から手で進める。
+	pub fn new(viewport: Viewport, fixed_time: Option<Time>) -> Result<Self> {
+		let requests = Rc::new(RefCell::new(Requests {
+			fixed_time,
+			..Requests::default()
+		}));
+		let platform = HeadlessPlatform::new(requests.clone());
+		let js = QuickJsEngine::new().map_err(|error| error.message)?;
+		let engine = Engine::new(platform, js, ParleyText::new(), viewport);
+		Ok(Self {
+			engine: engine.map_err(|error| error.message)?,
+			requests,
+			renderer: CpuRenderer::new(),
+			output: std::env::var_os("VELIX_HEADLESS_OUT").map(PathBuf::from),
+			last_frame: Instant::now(),
+		})
+	}
+
+	/// 次に処理が必要になるまでの時間を返す。
+	pub fn time_to_wait(&mut self) -> Duration {
+		let now = self.engine.platform_mut().now();
+		let requests = self.requests.borrow();
+		if requests.frame {
+			return FRAME.saturating_sub(self.last_frame.elapsed());
+		}
+		let wait = requests
+			.wake
+			.map_or(3_600_000.0, |wake| (wake - now).max(0.0));
+		Duration::from_secs_f64(wait / 1000.0)
+	}
+
+	/// 手で進める時計なら `step` だけ進め、頼まれたことを処理する。
+	pub fn advance(&mut self, step: Duration) -> Result<()> {
+		if let Some(time) = &mut self.requests.borrow_mut().fixed_time {
+			*time += step.as_secs_f64() * 1000.0;
+		}
+		let now = self.engine.platform_mut().now();
+		if self.requests.borrow().wake.is_some_and(|wake| wake <= now) {
+			self.engine.handle(Event::Wake);
+		}
+		let images = std::mem::take(&mut self.requests.borrow_mut().images);
+		for (id, result) in images {
+			let result = result.map(|pixels| {
+				self.renderer
+					.set_image(id, pixels.width, pixels.height, &pixels.data);
+				pixels.size()
+			});
+			self.engine.handle(Pixels::loaded(id, result));
+		}
+		for id in std::mem::take(&mut self.requests.borrow_mut().released) {
+			self.renderer.remove_image(id);
+		}
+		if std::mem::take(&mut self.requests.borrow_mut().frame) {
+			self.draw()?;
+		}
+		Ok(())
+	}
+
+	/// 描いて、保存先があれば画像にする。
+	fn draw(&mut self) -> Result<()> {
+		self.last_frame = Instant::now();
+		let frame = self.renderer.draw(self.engine.frame());
+		if let Some(path) = &self.output {
+			write_png(path, frame.width, frame.height, frame.pixels)?;
+		}
+		Ok(())
+	}
+
+	/// 動きが終わるまで時計を進めて描く。
+	pub fn finish_motion(&mut self) -> Result<()> {
+		for _ in 0..MAX_FRAMES {
+			self.advance(FRAME)?;
+			let requests = self.requests.borrow();
+			if !requests.frame && requests.images.is_empty() {
+				break;
+			}
+		}
+		Ok(())
+	}
+
+	/// 指で押して離す。
+	pub fn tap(&mut self, point: Point) {
+		for phase in [PointerPhase::Down, PointerPhase::Up] {
+			self.engine.handle(Event::Pointer(PointerEvent {
+				id: 1,
+				kind: PointerKind::Touch,
+				phase,
+				x: point.x,
+				y: point.y,
+				button: PointerButton::Primary,
+				modifiers: Modifiers::default(),
+			}));
+		}
+	}
+
+	/// 開発サーバーに送る返事を取り出す。
+	pub fn take_messages(&mut self) -> Vec<EngineMessage> {
+		std::mem::take(&mut self.requests.borrow_mut().messages)
+	}
+}

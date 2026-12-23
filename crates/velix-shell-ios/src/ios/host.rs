@@ -8,13 +8,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use objc2_foundation::NSLocale;
 use objc2_quartz_core::CALayer;
+use velix_dev_client::DevLink;
 use velix_engine::Engine;
 use velix_js_jsc::JscEngine;
 use velix_platform::{Event, ScriptError, Viewport};
 use velix_protocol::ServerMessage;
 use velix_render_cpu::CpuRenderer;
-use velix_shell_ios::dev_link::DevLink;
 use velix_text_parley::ParleyText;
 
 use super::platform::{IosPlatform, Requests};
@@ -34,11 +35,16 @@ impl Host {
 	pub fn new(viewport: Viewport, link: Option<Rc<DevLink>>) -> Result<Self, ScriptError> {
 		let requests = Rc::<RefCell<Requests>>::default();
 		let platform = IosPlatform::new(requests.clone(), link);
-		let engine = Engine::new(platform, JscEngine::new()?, ParleyText::new(), viewport)?;
+		let mut text = ParleyText::new();
+		// 漢字だけの文字列でも、利用者の言語の字形で表示する。
+		if let Some(language) = NSLocale::preferredLanguages().firstObject() {
+			text.set_language(&language.to_string());
+		}
+		let engine = Engine::new(platform, JscEngine::new()?, text, viewport)?;
 		Ok(Self {
 			engine,
 			requests,
-			renderer: CpuRenderer::default(),
+			renderer: CpuRenderer::new(),
 		})
 	}
 

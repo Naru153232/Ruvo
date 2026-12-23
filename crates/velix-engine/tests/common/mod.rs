@@ -1,0 +1,296 @@
+//! 本物のJSエンジンと、幅の決まった文字を使って、Engineを画面なしで動かす。
+
+#![allow(dead_code, reason = "テストごとに使う部分が違う")]
+
+use std::cell::RefCell;
+use std::ops::Range;
+use std::rc::Rc;
+
+use velix_engine::Engine;
+use velix_js_quickjs::QuickJsEngine;
+use velix_platform::*;
+use velix_protocol::{EngineMessage, Module, Style, Update};
+
+/// Engineがホストに頼んだこと。
+#[derive(Default)]
+pub struct Record {
+	pub now: Time,
+	pub frame_requested: bool,
+	pub wake: Option<Time>,
+	pub sent: Vec<EngineMessage>,
+	pub logs: Vec<String>,
+	pub text_input: Option<TextInput>,
+	pub clipboard: String,
+}
+
+/// 頼まれたことを記録するだけのホスト。
+pub struct TestPlatform(pub Rc<RefCell<Record>>);
+
+impl Platform for TestPlatform {
+	/// 名前を返す。
+	fn name(&self) -> &str {
+		"test"
+	}
+	/// テストが決めた時刻を返す。
+	fn now(&self) -> Time {
+		self.0.borrow().now
+	}
+	/// 描画の依頼を記録する。
+	fn request_frame(&mut self) {
+		self.0.borrow_mut().frame_requested = true;
+	}
+	/// 時刻の依頼を記録する。
+	fn wake_at(&mut self, time: Option<Time>) {
+		self.0.borrow_mut().wake = time;
+	}
+	/// 開発サーバーへの返事を記録する。
+	fn send(&mut self, message: EngineMessage) {
+		self.0.borrow_mut().sent.push(message);
+	}
+	/// 記録をためる。
+	fn log(&mut self, _: LogLevel, message: &str) {
+		self.0.borrow_mut().logs.push(message.to_owned());
+	}
+	/// 入力欄の状態を記録する。
+	fn set_text_input(&mut self, input: Option<TextInput>) {
+		self.0.borrow_mut().text_input = input;
+	}
+	/// クリップボードを読む。
+	fn read_clipboard(&mut self) -> Option<String> {
+		Some(self.0.borrow().clipboard.clone())
+	}
+	/// クリップボードに書く。
+	fn write_clipboard(&mut self, text: &str) {
+		text.clone_into(&mut self.0.borrow_mut().clipboard);
+	}
+}
+
+/// どの文字も幅が10で、1行の高さが20のフォント。
+pub struct TestText;
+
+/// 行に分けた文字。
+struct Lines {
+	/// 各行のバイトの範囲。
+	lines: Vec<Range<usize>>,
+	text: String,
+	style: TextStyle,
+}
+
+const ADVANCE: f32 = 10.0;
+const LINE: f32 = 20.0;
+
+impl TextSystem for TestText {
+	/// 空白の位置で折り返す。
+	fn layout(&mut self, paragraph: &Paragraph, max_width: Option<f32>) -> Rc<dyn TextLayout> {
+		let text: String = paragraph.spans.iter().map(|span| &*span.text).collect();
+		let max = max_width
+			.filter(|_| paragraph.wrap)
+			.map_or(usize::MAX, |width| (width / ADVANCE) as usize);
+		let mut lines = vec![Range::default()];
+		for word in text.split_inclusive(' ') {
+			let line = lines.last_mut().expect("必ず1行ある");
+			let used = text[line.clone()].chars().count();
+			if used > 0 && used + word.trim_end().chars().count() > max {
+				let start = line.end;
+				lines.push(start..start + word.len());
+			} else {
+				line.end += word.len();
+			}
+		}
+		Rc::new(Lines {
+			lines,
+			text,
+			style: paragraph.spans[0].style.clone(),
+		})
+	}
+	/// フォントは増やせない。
+	fn register_font(&mut self, _: Vec<u8>) -> Result<Vec<String>, String> {
+		Err("使えません".into())
+	}
+}
+
+impl TextLayout for Lines {
+	/// 一番長い行の幅と、行数分の高さを返す。
+	fn size(&self) -> Size {
+		let width = |line: &Range<usize>| self.text[line.clone()].trim_end().chars().count();
+		Size {
+			width: self.lines.iter().map(width).max().unwrap_or(0) as f32 * ADVANCE,
+			height: self.lines.len() as f32 * LINE,
+		}
+	}
+	/// 1行目の基線を返す。
+	fn baseline(&self) -> f32 {
+		15.0
+	}
+	/// 行ごとに文字列のまま描く。
+	fn draw(&self, origin: Point, commands: &mut Vec<Command>) {
+		for (index, line) in self.lines.iter().enumerate() {
+			commands.push(Command::Text(TextRun {
+				text: self.text[line.clone()].trim_end().to_owned(),
+				style: self.style.clone(),
+				origin: Point {
+					x: origin.x,
+					y: origin.y + index as f32 * LINE,
+				},
+			}));
+		}
+	}
+	/// 文字数から位置を求める。1行だけに対応する。
+	fn caret(&self, offset: usize) -> Rect {
+		let x = self.text[..offset].chars().count() as f32 * ADVANCE;
+		Rect::new(x, 0.0, 0.0, LINE)
+	}
+	/// 一番近い境界を返す。1行だけに対応する。
+	fn offset_at(&self, point: Point) -> usize {
+		let count = (point.x / ADVANCE).round().max(0.0) as usize;
+		let mut offsets = self.text.char_indices().map(|(index, _)| index);
+		offsets.nth(count).unwrap_or(self.text.len())
+	}
+	/// 範囲を1つの矩形で返す。
+	fn selection(&self, range: Range<usize>) -> Vec<Rect> {
+		let (start, end) = (self.caret(range.start).x, self.caret(range.end).x);
+		vec![Rect::new(start, 0.0, end - start, LINE)]
+	}
+}
+
+/// 動いているアプリ。
+pub struct App {
+	pub engine: Engine<TestPlatform, QuickJsEngine, TestText>,
+	pub record: Rc<RefCell<Record>>,
+	rev: u64,
+}
+
+/// 更新に入れるモジュールを作る。
+pub fn module(id: &str, code: &str) -> Module {
+	Module {
+		id: id.into(),
+		code: code.into(),
+		map: None,
+	}
+}
+
+impl App {
+	/// 幅400、高さ300の空の画面を作る。
+	pub fn new() -> Self {
+		let record = Rc::new(RefCell::new(Record::default()));
+		let engine = Engine::new(
+			TestPlatform(record.clone()),
+			QuickJsEngine::new().unwrap(),
+			TestText,
+			Viewport::new(400.0, 300.0, 1.0),
+		);
+		Self {
+			engine: engine.unwrap(),
+			record,
+			rev: 0,
+		}
+	}
+
+	/// 要素を作る命令とCSSから画面を作る。命令は `commit` に渡す配列の中身。
+	pub fn with_ops(ops: &str, css: &str) -> Self {
+		let mut app = Self::new();
+		let code = format!("globalThis.__velix.commit([{ops}]);");
+		app.update(vec![module("src/App.tsx", &code)], css);
+		assert_eq!(app.errors(), Vec::<String>::new());
+		app
+	}
+
+	/// 更新を送って描く。
+	pub fn update(&mut self, modules: Vec<Module>, css: &str) {
+		self.rev += 1;
+		let styles = match css.is_empty() {
+			true => Vec::new(),
+			false => vec![Style {
+				id: "src/App.css".into(),
+				css: css.into(),
+			}],
+		};
+		self.engine.apply_update(Update {
+			rev: self.rev,
+			entry: "src/App.tsx".into(),
+			modules,
+			styles,
+			removed: Vec::new(),
+		});
+		self.engine.frame();
+	}
+
+	/// 開発サーバーへ送ったエラーを、`ファイル:行: 説明` の形で返す。
+	pub fn errors(&self) -> Vec<String> {
+		let record = self.record.borrow();
+		let errors = record.sent.iter().filter_map(|message| match message {
+			EngineMessage::Error(error) => Some(format!(
+				"{}:{}: {}",
+				error.module.as_deref().unwrap_or("?"),
+				error.line.unwrap_or(0),
+				error.message
+			)),
+			_ => None,
+		});
+		errors.collect()
+	}
+
+	/// 時刻を進め、頼まれていれば知らせてから描く。
+	pub fn advance(&mut self, ms: Time) {
+		self.record.borrow_mut().now += ms;
+		let now = self.record.borrow().now;
+		if self.record.borrow().wake.is_some_and(|wake| wake <= now) {
+			self.engine.handle(Event::Wake);
+		}
+		self.engine.frame();
+	}
+
+	/// ポインターのイベントを送る。
+	pub fn pointer(&mut self, kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> bool {
+		self.engine.handle(Event::Pointer(PointerEvent {
+			id: 1,
+			kind,
+			phase,
+			x,
+			y,
+			button: PointerButton::Primary,
+			modifiers: Modifiers::default(),
+		}))
+	}
+
+	/// マウスで押して離す。
+	pub fn click(&mut self, x: f32, y: f32) {
+		self.pointer(PointerKind::Mouse, PointerPhase::Down, x, y);
+		self.pointer(PointerKind::Mouse, PointerPhase::Up, x, y);
+		self.engine.frame();
+	}
+
+	/// キーを押す。
+	pub fn key(&mut self, key: &str) -> bool {
+		self.engine.handle(Event::Key(KeyEvent {
+			down: true,
+			key: key.into(),
+			code: key.into(),
+			repeat: false,
+			modifiers: Modifiers::default(),
+		}))
+	}
+
+	/// 画面にある文字列を、描く順に返す。
+	pub fn texts(&mut self) -> Vec<String> {
+		let scene = self.engine.frame();
+		let texts = scene.commands.iter().filter_map(|command| match command {
+			Command::Text(run) => Some(run.text.clone()),
+			_ => None,
+		});
+		texts.collect()
+	}
+
+	/// 塗った四角形の位置と大きさを、描く順に返す。
+	pub fn boxes(&mut self) -> Vec<[f32; 4]> {
+		let scene = self.engine.frame();
+		let fills = scene.commands.iter().filter_map(|command| match command {
+			Command::Fill { shape, .. } => {
+				let rect = shape.rect;
+				Some([rect.x, rect.y, rect.width, rect.height])
+			}
+			_ => None,
+		});
+		fills.collect()
+	}
+}

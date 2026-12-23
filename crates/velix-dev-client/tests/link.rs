@@ -5,9 +5,8 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use tungstenite::{Message, WebSocket};
+use velix_dev_client::{DevConfig, DevLink, LinkEvent};
 use velix_protocol::EngineMessage;
-use velix_shell_ios::config::DevConfig;
-use velix_shell_ios::dev_link::{DevLink, LinkEvent};
 
 const WAIT: Duration = Duration::from_secs(10);
 

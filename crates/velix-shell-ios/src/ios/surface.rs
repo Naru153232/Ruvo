@@ -1,7 +1,7 @@
 //! 描いた画素を画面に出す。
 //!
 //! 主な機能
-//! - 画素を複製せずに CGImage へ渡す
+//! - 画素を CGImage へ渡す
 //! - CALayer の表示内容の差し替え
 
 use std::ffi::c_void;
@@ -15,8 +15,8 @@ use objc2_core_graphics::{
 use objc2_quartz_core::{CALayer, CATransaction};
 
 /// RGBA8（アルファ乗算済み）の画素をレイヤーに表示する。作れなければ false を返す。
-pub fn present(layer: &CALayer, pixels: Vec<u8>, width: u32, height: u32) -> bool {
-	let Some(image) = image(pixels, width as usize, height as usize) else {
+pub fn present(layer: &CALayer, pixels: &[u8], width: u32, height: u32) -> bool {
+	let Some(image) = image(pixels.to_vec(), width as usize, height as usize) else {
 		return false;
 	};
 	// レイヤーの差し替えには既定でフェードが付くため、止める。

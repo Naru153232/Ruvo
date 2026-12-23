@@ -1,7 +1,7 @@
 //! 開発サーバーへの接続情報の読み取りと検証を担当する。
 //!
 //! 主な機能
-//! - 起動時の環境変数から接続先とトークンを読む
+//! - 環境変数か引数から、接続先とトークンを受け取る
 //! - 接続先をこの端末自身（ループバック）に限定する
 
 use std::fmt;
@@ -34,9 +34,9 @@ impl fmt::Display for ConfigError {
 	/// 開発者が次に取る行動の分かる文を書く。
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.write_str(match self {
-			Self::Missing => "開発サーバーの接続先がありません。velix dev ios から起動してください",
-			Self::InvalidUrl => "VELIX_DEV_URL は ws://127.0.0.1:ポート の形で指定してください",
-			Self::NotLocal => "VELIX_DEV_URL に指定できるのは、この端末自身のアドレスだけです",
+			Self::Missing => "開発サーバーの接続先がありません。velix dev から起動してください",
+			Self::InvalidUrl => "接続先は ws://127.0.0.1:ポート の形で指定してください",
+			Self::NotLocal => "接続先に指定できるのは、この端末自身のアドレスだけです",
 		})
 	}
 }
@@ -44,20 +44,21 @@ impl fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {}
 
 impl DevConfig {
-	/// 環境変数を読む関数から接続情報を作る。
-	///
-	/// シミュレーターでは `SIMCTL_CHILD_` を付けて渡した変数が、接頭辞なしで届く。
-	pub fn read(get: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-		let value = |name| {
-			get(name)
-				.filter(|v| !v.is_empty())
-				.ok_or(ConfigError::Missing)
-		};
-		let (url, token) = (value(DEV_URL_ENV)?, value(TOKEN_ENV)?);
+	/// 接続先のURLとトークンから作る。
+	pub fn new(url: &str, token: &str) -> Result<Self, ConfigError> {
+		if url.is_empty() || token.is_empty() {
+			return Err(ConfigError::Missing);
+		}
 		Ok(Self {
-			authority: local_authority(&url)?.to_owned(),
-			token,
+			authority: local_authority(url)?.to_owned(),
+			token: token.to_owned(),
 		})
+	}
+
+	/// CLIが渡す環境変数から作る。
+	pub fn from_env() -> Result<Self, ConfigError> {
+		let value = |name| std::env::var(name).unwrap_or_default();
+		Self::new(&value(DEV_URL_ENV), &value(TOKEN_ENV))
 	}
 }
 
@@ -81,8 +82,7 @@ mod tests {
 
 	/// 指定した接続先で読み取った結果を返す。
 	fn read(url: &str) -> Result<String, ConfigError> {
-		DevConfig::read(|name| Some(if name == DEV_URL_ENV { url } else { "t" }.to_owned()))
-			.map(|config| config.authority)
+		DevConfig::new(url, "t").map(|config| config.authority)
 	}
 
 	/// CLI が渡す形を受け付ける。
@@ -109,9 +109,11 @@ mod tests {
 		assert_eq!(read("ws://127.0.0.1:80/path"), Err(ConfigError::InvalidUrl));
 	}
 
-	/// 変数がない場合は、直接起動されたと判断できる。
+	/// 接続先かトークンがない場合は、直接起動されたと判断できる。
 	#[test]
 	fn reports_missing() {
-		assert!(DevConfig::read(|_| None).is_err_and(|e| e == ConfigError::Missing));
+		assert_eq!(read(""), Err(ConfigError::Missing));
+		let missing = DevConfig::new("ws://127.0.0.1:1", "").err();
+		assert_eq!(missing, Some(ConfigError::Missing));
 	}
 }

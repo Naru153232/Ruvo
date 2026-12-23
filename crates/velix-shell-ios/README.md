@@ -30,7 +30,6 @@ SIMCTL_CHILD_VELIX_DEV_URL=ws://127.0.0.1:ポート SIMCTL_CHILD_VELIX_TOKEN=ト
 
 | 場所 | 役割 |
 |---|---|
-| `src/config.rs` | 接続先とトークンの検証 |
 | `src/viewport.rs` | キーボードに隠れる高さの計算 |
 | `src/pointers.rs` | 指と pointerId の対応 |
 | `src/keys.rs` | 物理キーの名前 |

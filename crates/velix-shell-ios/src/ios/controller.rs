@@ -18,8 +18,8 @@ use objc2_ui_kit::{
 	UIEvent, UIPress, UIPressesEvent, UITouch, UITraitCollection, UITraitEnvironment,
 	UIViewController,
 };
+use velix_dev_client::DevLink;
 use velix_platform::{Event, Lifecycle, PointerPhase, Viewport};
-use velix_shell_ios::dev_link::DevLink;
 use velix_shell_ios::pointers::Pointers;
 
 use super::host::Host;
