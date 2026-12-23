@@ -1,8 +1,9 @@
 //! アプリの画像とフォントを受け取り、画像の読み込みをホストに頼む。
 
 use std::path::Path;
+use std::rc::Rc;
 
-use velix_platform::{JsEngine, LogLevel, NodeId, Platform, TextSystem};
+use velix_platform::{JsEngine, LogLevel, NodeId, Platform, TextSystem, VectorImage};
 use velix_protocol::{ASSET_PREFIX, Asset};
 
 use crate::engine::Engine;
@@ -87,6 +88,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			id,
 			source: source.to_owned(),
 			size: None,
+			vector: None,
 		});
 
 		// 期限切れや別の撮影の名前は外部の URL として読み込まない。
@@ -101,6 +103,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(asset) = source.strip_prefix(ASSET_PREFIX) else {
 			return self.platform.load_image(id, source);
 		};
+
+		if is_svg(asset)
+			&& let Some(data) = self.assets.get(asset)
+			&& let Some(result) = self.platform.read_svg(data)
+		{
+			return self.show_vector(node, asset, result);
+		}
+
 		let problem = match self.assets.get(asset) {
 			Some(data) if self.platform.load_image_data(id, data) => return,
 			Some(_) => "この形式には対応していません",
@@ -109,6 +119,33 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let message = format!("画像を読み込めません: {asset}: {problem}");
 
 		self.log(LogLevel::Error, &message);
+	}
+
+	/// SVG から作った描画命令を要素に持たせる。描けない部分があれば警告する。
+	fn show_vector(&mut self, node: NodeId, asset: &str, result: Result<VectorImage, String>) {
+		let image = match result {
+			Ok(image) => image,
+			Err(error) => {
+				let message = format!("画像を読み込めません: {asset}: {error}");
+
+				return self.log(LogLevel::Error, &message);
+			}
+		};
+
+		if !image.unsupported.is_empty() {
+			let names = image.unsupported.join("、");
+			let message = format!("SVG の未対応の機能を省いて表示します: {asset}: {names}");
+
+			self.log(LogLevel::Warn, &message);
+		}
+
+		let element = self.tree.get_mut(node).and_then(|node| node.element_mut());
+
+		if let Some(state) = element.and_then(|element| element.image.as_mut()) {
+			state.size = Some(image.size);
+			state.vector = Some(Rc::new(image));
+			self.tree.mark_layout(node);
+		}
 	}
 
 	/// 読み込んだ画像の大きさを記録する。
@@ -148,6 +185,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		true
 	}
+}
+
+/// ファイル名が SVG のものかを返す。
+fn is_svg(id: &str) -> bool {
+	let extension = Path::new(id).extension().unwrap_or_default();
+
+	extension.eq_ignore_ascii_case("svg")
 }
 
 /// ファイル名がフォントのものかを返す。
