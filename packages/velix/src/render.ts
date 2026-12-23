@@ -1,8 +1,8 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { Fragment } from "velix/jsx-runtime";
 import type { Child, VNode } from "velix/jsx-runtime";
-import { observe, outdated, unwatch, watch } from "velix/reactive";
-import type { Scope } from "velix/reactive";
+import { observe, outdated, raise, read, retain, runAll, unwatch, watch } from "velix/reactive";
+import type { Dependencies, Scope } from "velix/reactive";
 import { diffProps } from "velix/props";
 import { runtime, setFlush } from "velix/runtime";
 import type { Hooks, Instance, Pass } from "velix/runtime";
@@ -53,9 +53,7 @@ export function flush(full = true): void {
 	let tree: Instance;
 
 	if (full || !old || pass.stale.has(runtime.scope)) {
-		const root = observe(() => reconcile(pass, old, runtime.element));
-		tree = root.value;
-		pass.evaluated.push([runtime.scope, root.dependencies]);
+		tree = track(pass, runtime.scope, true, () => reconcile(pass, old, runtime.element));
 	} else {
 		tree = revisit(pass, old);
 	}
@@ -80,8 +78,34 @@ export function flush(full = true): void {
 		}
 	}
 
-	pass.cleanups.forEach((run) => run());
-	pass.effects.forEach((run) => run());
+	const errors: unknown[] = [];
+	runAll([...pass.cleanups, ...pass.effects], errors);
+	raise(errors);
+}
+
+/**
+ * 範囲の評価中に読んだ状態を記録する。失敗したときは、表示中の範囲の購読に加える。
+ * まだ画面にない範囲の依存は、それを表示しようとした親に渡す。
+ */
+function track(pass: Pass, scope: Scope, shown: boolean, work: () => Instance): Instance {
+	const dependencies: Dependencies = new Map();
+
+	try {
+		const { value } = observe(work, dependencies);
+		pass.evaluated.push([scope, dependencies]);
+
+		return value;
+	} catch (error) {
+		if (shown) {
+			retain(scope, dependencies);
+		} else {
+			for (const source of dependencies.keys()) {
+				read(source);
+			}
+		}
+
+		throw error;
+	}
 }
 
 /**
@@ -216,7 +240,7 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 	const scope: Scope = before?.scope ?? { parent: outer, dependencies: new Map() };
 	pass.scope = scope;
 
-	const { value, dependencies } = observe((): Instance => {
+	const instance = track(pass, scope, before !== null, () => {
 		const old: Hooks = before?.hooks ?? new Map();
 		// 同じ識別子で関数が別物なら、ファイルが編集されている。
 		const reloaded = before !== null && before.type !== node.type;
@@ -243,8 +267,8 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 	});
 
 	pass.scope = outer;
-	pass.evaluated.push([scope, dependencies]);
-	return value;
+
+	return instance;
 }
 
 /** 要素の指定が変わらない部分から、予約された範囲だけを探して評価する。 */
