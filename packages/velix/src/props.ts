@@ -14,6 +14,11 @@ const UNITLESS = new Set([
 	"zIndex",
 ]);
 
+/** 簡略化した属性(仕様書14章)。`style` の宣言へ変えるので、そのままは送らない。 */
+const SHORTHANDS = ["center", "gap", "padding", "size", "weight"];
+
+const WEIGHTS: Record<string, number> = { medium: 500, semibold: 600 };
+
 /** 属性値を Engine に送れる値にする。 */
 function propValue(name: string, value: unknown): PropValue {
 	if (value === null || value === undefined) return null;
@@ -45,6 +50,30 @@ function withClass(props: Record<string, any>): Record<string, any> {
 	return "className" in props ? { ...props, class: props.className ?? props.class } : props;
 }
 
+/**
+ * 簡略化した属性を `style` の先頭へ足す。後の宣言が勝つので、優先順位は
+ * CSS ファイル(`!important` を除く) < 簡略化した属性 < `style` になる。
+ */
+function withShorthand(props: Record<string, any>): Record<string, any> {
+	if (!SHORTHANDS.some((name) => name in props)) {
+		return props;
+	}
+
+	const { center, gap, padding, size, weight, style, ...rest } = props;
+	const layout = propValue("style", {
+		justifyContent: center ? "center" : null,
+		alignItems: center ? "center" : null,
+		textAlign: center ? "center" : null,
+		gap,
+		padding,
+		fontSize: size,
+		fontWeight: WEIGHTS[weight] ?? weight,
+	});
+	const merged = [layout, propValue("style", style)].filter(Boolean).join("; ");
+
+	return merged ? { ...rest, style: merged } : rest;
+}
+
 /** 変わった属性の op を出す。 */
 export function diffProps(
 	pass: Pass,
@@ -52,8 +81,8 @@ export function diffProps(
 	previous: Record<string, any>,
 	next: Record<string, any>,
 ): void {
-	const before = withClass(previous);
-	const after = withClass(next);
+	const before = withShorthand(withClass(previous));
+	const after = withShorthand(withClass(next));
 	for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
 		if (!isProp(name)) continue;
 		const value = propValue(name, after[name]);

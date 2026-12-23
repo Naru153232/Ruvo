@@ -53,28 +53,48 @@ const FORBIDDEN = /[\u0000-\u001f\u007f\\]/;
 /** 区切りを分けてから復号する。%2F を含む値も 1 区間として扱う。 */
 function decode(value: string): string {
 	const result = decodeURIComponent(value);
-	if (FORBIDDEN.test(result)) throw new RangeError("パスに使用できない文字があります");
+
+	if (FORBIDDEN.test(result)) {
+		throw new RangeError("パスに使用できない文字があります");
+	}
+
 	return result;
 }
 
 /** 絶対パスの各区間を調べる。上位階層や空の区間は許可しない。 */
 function segments(path: string): string[] {
-	if (!path.startsWith("/") || /[?#]/.test(path)) throw new RangeError("パスが不正です");
-	if (path === "/") return [];
+	if (!path.startsWith("/") || /[?#]/.test(path)) {
+		throw new RangeError("パスが不正です");
+	}
+
+	if (path === "/") {
+		return [];
+	}
+
 	const parts = path.slice(1).split("/").map(decode);
-	if (parts.some((part) => !part || part === "." || part === ".."))
+
+	if (parts.some((part) => !part || part === "." || part === "..")) {
 		throw new RangeError("空の区間、. と .. は使えません");
+	}
+
 	return parts;
 }
 
 /** 変数名の誤りや同じ名前の繰り返しを宣言時に知らせる。 */
 function patternParts(pattern: string): Segment[] {
 	const names = new Set<string>();
+
 	return segments(pattern).map((part) => {
-		if (!part.startsWith(":")) return { literal: part };
+		if (!part.startsWith(":")) {
+			return { literal: part };
+		}
+
 		const name = part.slice(1);
-		if (!/^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name) || names.has(name))
+
+		if (!/^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name) || names.has(name)) {
 			throw new RangeError("パスの引数名が不正または重複しています");
+		}
+
 		names.add(name);
 		return { name };
 	});
@@ -83,20 +103,32 @@ function patternParts(pattern: string): Segment[] {
 /** 引数を必ず 1 区間ずつ符号化し、不足した名前や余分な名前も検出する。 */
 export function formatPath(pattern: string, params?: Readonly<Record<string, string>>): string {
 	if (!params) {
-		if (pattern.split("?")[0].split("/").some((part) => part.startsWith(":")))
+		if (pattern.split("?")[0].split("/").some((part) => part.startsWith(":"))) {
 			throw new TypeError("パス引数がありません");
+		}
+
 		return pattern;
 	}
+
 	let used = 0;
 	const parts = patternParts(pattern).map((part) => {
-		if ("literal" in part) return part.literal;
+		if ("literal" in part) {
+			return part.literal;
+		}
+
 		if (!Object.prototype.hasOwnProperty.call(params, part.name)
-			|| typeof params[part.name] !== "string")
+			|| typeof params[part.name] !== "string") {
 			throw new TypeError("必要なパス引数がありません " + part.name);
+		}
+
 		used++;
 		return params[part.name];
 	});
-	if (used !== Object.keys(params).length) throw new TypeError("余分なパス引数があります");
+
+	if (used !== Object.keys(params).length) {
+		throw new TypeError("余分なパス引数があります");
+	}
+
 	return "/" + parts.map(encodeURIComponent).join("/");
 }
 
@@ -104,58 +136,102 @@ export function formatPath(pattern: string, params?: Readonly<Record<string, str
 export function definitions(children: Child): Definition[] {
 	const result: Definition[] = [];
 	const known = new Set<string>();
+
 	/** 条件付きの画面、配列、フラグメントを宣言順に展開する。 */
 	function add(child: Child): void {
-		if (child == null || typeof child === "boolean") return;
-		if (Array.isArray(child)) return child.forEach(add);
-		if (typeof child === "object" && child.type === Fragment) return add(child.props.children);
-		if (typeof child !== "object" || child.type !== Screen)
+		if (child == null || typeof child === "boolean") {
+			return;
+		}
+
+		if (Array.isArray(child)) {
+			return child.forEach(add);
+		}
+
+		if (typeof child === "object" && child.type === Fragment) {
+			return add(child.props.children);
+		}
+
+		if (typeof child !== "object" || child.type !== Screen) {
 			throw new TypeError("Router の子は Screen にしてください");
+		}
+
 		const { path, component, animation } = child.props;
-		if (typeof path !== "string" || typeof component !== "function")
+
+		if (typeof path !== "string" || typeof component !== "function") {
 			throw new TypeError("Screen には path と component が必要です");
+		}
+
 		const parts = patternParts(path);
 		const key = JSON.stringify(parts.map((part) => "literal" in part ? part.literal : null));
-		if (known.has(key)) throw new RangeError("重複した画面です " + path);
+
+		if (known.has(key)) {
+			throw new RangeError("重複した画面です " + path);
+		}
+
 		known.add(key);
 		const score = parts.map((part) => "literal" in part ? "1" : "0").join("");
+
 		result.push({ pattern: path, component, animation, parts, score });
 	}
 	add(children);
-	if (!result.length) throw new RangeError("Router には画面が必要です");
+
+	if (!result.length) {
+		throw new RangeError("Router には画面が必要です");
+	}
+
 	return result.sort((a, b) => a.score < b.score ? 1 : a.score === b.score ? 0 : -1);
 }
 
 /** クエリは同名の最後の値を使用する。プロトタイプのない辞書で受け取る。 */
 function readQuery(search: string): Record<string, string> {
 	const query: Record<string, string> = Object.create(null);
+
 	for (const pair of search.split("&")) {
-		if (!pair) continue;
+		if (!pair) {
+			continue;
+		}
+
 		const [name, ...value] = pair.replace(/\+/g, " ").split("=");
+
 		query[decode(name)] = decode(value.join("="));
 	}
+
 	return query;
 }
 
 /** 外部 URL や保存された履歴は、登録済みの画面と一致する場合だけ受け入れる。 */
 export function match(routes: Definition[], input: string): Match | undefined {
-	if (typeof input !== "string" || input.length > 4096 || input.includes("#")) return;
+	if (typeof input !== "string" || input.length > 4096 || input.includes("#")) {
+		return;
+	}
+
 	try {
 		const [raw, ...search] = input.split("?");
 		const parts = segments(raw);
 		const definition = routes.find((item) => item.parts.length === parts.length
 			&& item.parts.every((part, i) => "name" in part || parts[i] === part.literal));
-		if (!definition) return;
+
+		if (!definition) {
+			return;
+		}
+
 		const params: Record<string, string> = Object.create(null);
+
 		definition.parts.forEach((part, i) => {
-			if ("name" in part) params[part.name] = parts[i];
+			if ("name" in part) {
+				params[part.name] = parts[i];
+			}
 		});
 		const query = readQuery(search.join("?"));
 		const pairs = Object.entries(query)
 			.map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v));
 		const suffix = pairs.length ? "?" + pairs.join("&") : "";
 		const path = "/" + parts.map(encodeURIComponent).join("/") + suffix;
-		if (path.length > 4096) return;
+
+		if (path.length > 4096) {
+			return;
+		}
+
 		return { definition, path, params: Object.freeze(params), query: Object.freeze(query) };
 	} catch {
 		return;
@@ -164,15 +240,35 @@ export function match(routes: Definition[], input: string): Match | undefined {
 
 /** 外部のリンクは、アプリが許可した接頭辞とパスの境界が一致する場合だけ解決する。 */
 export function linkPath(url: string, prefixes: readonly string[]): string | undefined {
-	if (typeof url !== "string") return;
-	if (url.startsWith("/")) return url;
-	if (url.startsWith("#/")) return url.slice(1);
+	if (typeof url !== "string") {
+		return;
+	}
+
+	if (url.startsWith("/")) {
+		return url;
+	}
+
+	if (url.startsWith("#/")) {
+		return url.slice(1);
+	}
+
 	for (const prefix of prefixes) {
-		if (!/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#\\\s]+(?:\/[^?#\\\s]+)*$/.test(prefix)) continue;
-		if (url === prefix) return "/";
-		if (!url.startsWith(prefix + "/")) continue;
+		if (!/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#\\\s]+(?:\/[^?#\\\s]+)*$/.test(prefix)) {
+			continue;
+		}
+
+		if (url === prefix) {
+			return "/";
+		}
+
+		if (!url.startsWith(prefix + "/")) {
+			continue;
+		}
+
 		const path = url.slice(prefix.length);
+
 		return path.startsWith("/#/") ? path.slice(2) : path;
 	}
+
 	return;
 }

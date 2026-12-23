@@ -75,6 +75,16 @@ type BaseProps = {
 	"aria-label"?: string;
 	/** 装飾目的の部分を読み上げ対象から外す。 */
 	"aria-hidden"?: boolean;
+	/**
+	 * 簡略化した指定。優先順位は CSS ファイル(`!important` を除く) < 簡略化した指定 < `style`。
+	 * 数値の長さは px。
+	 */
+	center?: boolean;
+	gap?: number | string;
+	padding?: number | string;
+	/** 文字の大きさ。子の文字にも継承する。 */
+	size?: number | string;
+	weight?: "normal" | "medium" | "semibold" | "bold" | number;
 	style?: Style;
 	children?: Child;
 	/** クリックまたはタップ。 */

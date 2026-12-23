@@ -84,7 +84,7 @@ pub struct GlyphRun {
 	pub color: Color,
 	/// 可変フォントの正規化した座標(2.14固定小数点)。
 	pub coords: Arc<[i16]>,
-	/// 斜体のないフォントを傾ける角度(度)。
+	/// 斜体のないフォントを傾ける角度(度)。正の値で文字の上側が右へ寄る。
 	pub skew: f32,
 	/// 太字のないフォントを太らせるか。
 	pub embolden: bool,
