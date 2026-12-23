@@ -14,6 +14,14 @@ crate-type = ["cdylib", "rlib"]
 jni = "0.22"
 serde = { workspace = true }
 serde_json = { workspace = true }
-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+velix-dev-client.workspace = true
+velix-engine.workspace = true
+velix-js-quickjs.workspace = true
 velix-platform.workspace = true
 velix-protocol.workspace = true
+velix-render-cpu.workspace = true
+velix-text-parley.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

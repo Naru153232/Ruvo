@@ -51,3 +51,13 @@
 |---|---|---|---|---|---|
 | objc2 0.6 / objc2-foundation、-ui-kit、-quartz-core、-core-graphics、-core-foundation 0.3 | velix-shell-ios: UIKitなどOSの機能の呼び出し | SwiftやXcodeプロジェクトを足さず、cargoだけでビルドできる。型とスレッドの条件をコンパイラーが確かめるので `unsafe` が減る | MIT(objc2)、Zlib / Apache-2.0 / MIT(ほか) | 同じ配布元の10個ほど | `src/ios/` の中だけで使うので可能 |
 | block2 0.6 / dispatch2 0.3 | velix-shell-ios: タイマーの処理と、通信スレッドからメインスレッドへの受け渡し | 上と同じ配布元で、objc2-foundationなども使う | MIT、Zlib / Apache-2.0 / MIT | 0 | 可能 |
+
+## Androidホスト
+
+| 依存 | 使う場所と目的 | 採用した理由 | ライセンス | 間接依存 | 置き換え |
+|---|---|---|---|---|---|
+| jni 0.22 | velix-shell-android: Javaとの受け渡し | 参照の寿命、例外、panicの扱いを型で守り、手書きの `unsafe` を減らすため | MIT / Apache-2.0 | 18 | `bridge.rs` の中だけで使うので可能 |
+| tempfile 3 | velix-shell-android、velix-android-package: テストの作業場所 | 失敗しても片付くため | MIT / Apache-2.0 | テストだけで使う | 容易 |
+
+描画面とlogcatは、NDKの公開APIを `window.rs` で直接宣言して使う。JavaのライブラリとGradleは使わない。
+APKの作成には、開発者の環境にあるAndroid SDK、NDK、JDKを使う。

@@ -1,0 +1,395 @@
+/**
+ * アプリの画面を1枚の描画面として表示し、入力を受け取る。
+ *
+ * 主な機能
+ * - ホストの作成と終了
+ * - 描画面の受け渡しと、画面更新に合わせた描画
+ * - 画面の状態、タッチ、キー、IME の受け渡し
+ * - Rust 側の依頼の反映
+ *
+ * Rust 側を呼んだ後は必ず flush を呼び、その間に出た依頼を反映する。
+ */
+package dev.velix.shell;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Choreographer;
+import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+
+/** 描画面と入力。UI スレッドだけで使う。 */
+final class VelixView extends SurfaceView
+		implements SurfaceHolder.Callback2, HostCallbacks, Choreographer.FrameCallback {
+	/** 説明の表示を受け持つ相手。 */
+	interface StatusListener {
+		/** 表示する説明を受け取る。消すときは null。 */
+		void onStatus(String message);
+	}
+
+	private final String config;
+	private final StatusListener listener;
+	private final Keyboard keyboard;
+	private final Handler handler = new Handler(Looper.getMainLooper());
+	private final Runnable wake = this::onWake;
+	private final int[] output = new int[Native.OUTPUT_SIZE];
+
+	/** ホストの番号。大きさが決まるまでと、終了した後は 0。 */
+	private long host;
+
+	/** 起動に失敗したか終了した。もう一度は作らない。 */
+	private boolean finished;
+
+	private int lifecycle = Native.INACTIVE;
+	private WindowInsets insets;
+	private boolean frameScheduled;
+	private boolean flushing;
+	private boolean hasSurface;
+
+	/** 描画面を作り直すために、隠している。 */
+	private boolean recreating;
+
+	/** 直前に押した、濁点のように次の文字と組み合わさるキー。なければ 0。 */
+	private int deadKey;
+
+	/** 接続設定の中身（なければ null）と、説明の表示先を受け取って作る。 */
+	VelixView(Context context, String config, StatusListener listener) {
+		super(context);
+		this.config = config;
+		this.listener = listener;
+		keyboard = new Keyboard(this);
+		setFocusable(true);
+		setFocusableInTouchMode(true);
+		// 画面全体を1つの要素として扱うので、OS のフォーカスの枠は出さない。
+		setDefaultFocusHighlightEnabled(false);
+		getHolder().addCallback(this);
+	}
+
+	/** ホストの番号を返す。0 は「なし」で、渡しても無視される。 */
+	long hostId() {
+		return host;
+	}
+
+	/** アプリの状態を伝える。 */
+	void setLifecycle(int state) {
+		lifecycle = state;
+		Native.lifecycle(host, state);
+		flush();
+	}
+
+	/** メモリの不足を伝える。 */
+	void trimMemory(int level) {
+		Native.trimMemory(host, level);
+		flush();
+	}
+
+	/** 戻る操作を伝え、アプリが使ったかを返す。 */
+	boolean goBack() {
+		boolean used = Native.goBack(host);
+		flush();
+		return used;
+	}
+
+	/** ホストを終わらせる。 */
+	void shutDown() {
+		finished = true;
+		handler.removeCallbacksAndMessages(null);
+		Choreographer.getInstance().removeFrameCallback(this);
+		Native.destroy(host);
+		host = 0;
+	}
+
+	/** 画面の状態を伝える。最初に大きさが決まったときは、ホストを作る。 */
+	void updateMetrics() {
+		if (finished || getWidth() == 0 || getHeight() == 0) {
+			return;
+		}
+		WindowMetrics metrics = new WindowMetrics(this, insets);
+		if (host != 0) {
+			Native.resize(host, metrics.values, metrics.dark, metrics.reducedMotion);
+			flush();
+			return;
+		}
+		String language =
+				getResources().getConfiguration().getLocales().get(0).toLanguageTag();
+		try {
+			host =
+					Native.create(
+							this,
+							config,
+							metrics.values,
+							metrics.dark,
+							metrics.reducedMotion,
+							language);
+		} catch (RuntimeException error) {
+			finished = true;
+			listener.onStatus(error.getMessage());
+			return;
+		}
+		Native.lifecycle(host, lifecycle);
+		if (hasSurface) {
+			Native.surface(host, getHolder().getSurface());
+		}
+		flush();
+	}
+
+	/**
+	 * Rust 側の依頼を反映する。
+	 *
+	 * IME への通知は同期で問い合わせを返すことがある。その中で再び呼ばれたら、外側が続きを行う。
+	 */
+	void flush() {
+		if (host == 0 || flushing || keyboard.isBatching()) {
+			return;
+		}
+		flushing = true;
+		try {
+			do {
+				Native.takeOutput(host, output);
+				apply(output[Native.OUT_FLAGS]);
+				// 描画の依頼は描くまで残るので、繰り返す理由にしない。
+			} while (host != 0 && (output[Native.OUT_FLAGS] & ~Native.FRAME) != 0);
+		} finally {
+			flushing = false;
+		}
+	}
+
+	/** 1回分の依頼を反映する。 */
+	private void apply(int flags) {
+		if ((flags & Native.FRAME) != 0 && !frameScheduled) {
+			frameScheduled = true;
+			Choreographer.getInstance().postFrameCallback(this);
+		}
+		if ((flags & Native.WAKE) != 0) {
+			handler.removeCallbacks(wake);
+			int delay = output[Native.OUT_WAKE_DELAY];
+			if (delay >= 0) {
+				handler.postDelayed(wake, delay);
+			}
+		}
+		if ((flags & Native.STATUS) != 0) {
+			listener.onStatus(Native.status(host));
+		}
+		if ((flags & Native.RECREATE_SURFACE) != 0) {
+			recreateSurface();
+		}
+		keyboard.apply(flags, output);
+	}
+
+	/** 描画面を作り直す。隠すと OS が捨てるので、捨てられてから出し直す。 */
+	private void recreateSurface() {
+		if (hasSurface) {
+			recreating = true;
+			setVisibility(INVISIBLE);
+		}
+	}
+
+	/** 作り直すために隠した画面を出し直す。隠すと外れるフォーカスも戻す。 */
+	private void showAgain() {
+		setVisibility(VISIBLE);
+		requestFocus();
+	}
+
+	/** 頼まれていた時刻になった。 */
+	private void onWake() {
+		Native.wake(host);
+		flush();
+	}
+
+	/** 画面更新に合わせて1回描く。続きが必要なら、描いた後の依頼で再び予約される。 */
+	@Override
+	public void doFrame(long frameTimeNanos) {
+		frameScheduled = false;
+		Native.draw(host);
+		flush();
+	}
+
+	/** 描画面ができた。 */
+	@Override
+	public void surfaceCreated(SurfaceHolder holder) {
+		hasSurface = true;
+		Native.surface(host, holder.getSurface());
+		flush();
+	}
+
+	/** 描画面の大きさが変わった。画素の大きさは描くときに合わせる。 */
+	@Override
+	public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+		updateMetrics();
+	}
+
+	/** OS が画面を表示する前に、新しい大きさの内容を求めている。回転中の乱れを防ぐ。 */
+	@Override
+	public void surfaceRedrawNeeded(SurfaceHolder holder) {
+		updateMetrics();
+		Native.draw(host);
+		flush();
+	}
+
+	/** 描画面がなくなる。戻った後は触れてはならないので、すぐに手放す。 */
+	@Override
+	public void surfaceDestroyed(SurfaceHolder holder) {
+		hasSurface = false;
+		Native.surface(host, null);
+		flush();
+		if (recreating) {
+			recreating = false;
+			handler.post(this::showAgain);
+		}
+	}
+
+	/** 大きさが変わった。 */
+	@Override
+	protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+		super.onSizeChanged(width, height, oldWidth, oldHeight);
+		// 配置の途中で説明の表示などを変えると反映されないので、終わってから伝える。
+		handler.post(this::updateMetrics);
+	}
+
+	/** バー、切り欠き、キーボードに隠れる幅が変わった。 */
+	@Override
+	public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+		this.insets = insets;
+		updateMetrics();
+		return insets;
+	}
+
+	/** ウィンドウのフォーカスが変わった。 */
+	@Override
+	public void onWindowFocusChanged(boolean focused) {
+		super.onWindowFocusChanged(focused);
+		Native.windowFocus(host, focused);
+		flush();
+	}
+
+	/** 指とペン、押している間のマウスの操作。 */
+	@Override
+	public boolean onTouchEvent(MotionEvent event) {
+		if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+			requestFocus();
+		}
+		MotionReader.send(host, this, event);
+		flush();
+		return true;
+	}
+
+	/** マウスのホバー。 */
+	@Override
+	public boolean onHoverEvent(MotionEvent event) {
+		MotionReader.send(host, this, event);
+		flush();
+		return true;
+	}
+
+	/** マウスのボタンとホイール。 */
+	@Override
+	public boolean onGenericMotionEvent(MotionEvent event) {
+		boolean used;
+		switch (event.getActionMasked()) {
+			case MotionEvent.ACTION_SCROLL:
+				used = MotionReader.scroll(host, this, event);
+				break;
+			case MotionEvent.ACTION_BUTTON_PRESS:
+			case MotionEvent.ACTION_BUTTON_RELEASE:
+				MotionReader.send(host, this, event);
+				used = true;
+				break;
+			default:
+				return super.onGenericMotionEvent(event);
+		}
+		flush();
+		return used;
+	}
+
+	/** キーが押された。 */
+	@Override
+	public boolean onKeyDown(int keyCode, KeyEvent event) {
+		return key(keyCode, event, true) || super.onKeyDown(keyCode, event);
+	}
+
+	/** キーが離された。 */
+	@Override
+	public boolean onKeyUp(int keyCode, KeyEvent event) {
+		return key(keyCode, event, false) || super.onKeyUp(keyCode, event);
+	}
+
+	/** キーを伝え、使われたかを返す。 */
+	private boolean key(int keyCode, KeyEvent event, boolean down) {
+		int unicode = event.getUnicodeChar();
+		if ((unicode & KeyCharacterMap.COMBINING_ACCENT) != 0) {
+			if (down) {
+				deadKey = unicode & KeyCharacterMap.COMBINING_ACCENT_MASK;
+			}
+			return true;
+		}
+		if (deadKey != 0 && unicode != 0) {
+			int combined = KeyCharacterMap.getDeadChar(deadKey, unicode);
+			unicode = combined != 0 ? combined : unicode;
+			if (!down) {
+				deadKey = 0;
+			}
+		}
+		boolean used =
+				Native.key(
+						host,
+						keyCode,
+						unicode,
+						event.getMetaState(),
+						down,
+						event.getRepeatCount());
+		flush();
+		return used;
+	}
+
+	/** 編集中の欄がある間だけ、文字の入力先になる。 */
+	@Override
+	public boolean onCheckIsTextEditor() {
+		return keyboard.isEditing();
+	}
+
+	/** IME の接続を作る。 */
+	@Override
+	public InputConnection onCreateInputConnection(EditorInfo info) {
+		return keyboard.connect(info);
+	}
+
+	/** 開発サーバーから届いたものを、UI スレッドで処理する。 */
+	@Override
+	public void onServerEvent() {
+		handler.post(
+				() -> {
+					Native.receive(host);
+					flush();
+				});
+	}
+
+	/** クリップボードの文字列を返す。 */
+	@Override
+	public String readClipboard() {
+		ClipData clip = clipboard().getPrimaryClip();
+		if (clip == null || clip.getItemCount() == 0) {
+			return null;
+		}
+		CharSequence text = clip.getItemAt(0).coerceToText(getContext());
+		return text == null ? null : text.toString();
+	}
+
+	/** クリップボードへ文字列を書く。 */
+	@Override
+	public void writeClipboard(String text) {
+		clipboard().setPrimaryClip(ClipData.newPlainText("Velix", text));
+	}
+
+	/** クリップボードの窓口を返す。 */
+	private ClipboardManager clipboard() {
+		return (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+	}
+}

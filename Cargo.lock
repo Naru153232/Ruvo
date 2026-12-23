@@ -3033,9 +3033,15 @@ dependencies = [
  "jni",
  "serde",
  "serde_json",
+ "tempfile",
  "tungstenite",
+ "velix-dev-client",
+ "velix-engine",
+ "velix-js-quickjs",
  "velix-platform",
  "velix-protocol",
+ "velix-render-cpu",
+ "velix-text-parley",
 ]
 
 [[package]]

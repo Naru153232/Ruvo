@@ -1,0 +1,128 @@
+//! ホストの処理の結果として、Java 側に頼むことを表す。
+//!
+//! 主な機能
+//! - 描画、タイマー、キーボード、IME への通知の依頼
+//! - JNI で渡す整数の配列への変換
+//!
+//! Engine の処理中に Java を動かすと、IME が文字を読み返して処理が重なる。そのため依頼は
+//! すべてこの値にまとめ、Java 側が処理の後に受け取って反映する。
+
+use velix_platform::{TextInput, TextInputKind};
+
+/// Java 側に頼むこと。
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Output {
+	/// 次の画面更新で描く。
+	pub frame: bool,
+	/// 何ミリ秒後に起こすか。`Some(None)` は取り消し。
+	pub wake: Option<Option<u32>>,
+	/// 編集中の欄の切り替え。`Some(None)` は編集の終了。
+	pub input: Option<Option<TextInput>>,
+	/// 閉じられたキーボードを出し直す。
+	pub show_keyboard: bool,
+	/// IME の状態を作り直す。
+	pub restart_input: bool,
+	/// IME に伝える選択範囲と変換中の範囲。
+	pub selection: Option<[i32; 4]>,
+	/// 説明の文が変わった。
+	pub status: bool,
+	/// 描画面を作り直す。
+	pub recreate_surface: bool,
+}
+
+/// JNI で渡す配列の長さ。Native.java の OUTPUT_SIZE と同じ値にする。
+pub const ENCODED_SIZE: usize = 8;
+
+const FRAME: i32 = 1;
+const WAKE: i32 = 1 << 1;
+const INPUT: i32 = 1 << 2;
+const SHOW_KEYBOARD: i32 = 1 << 3;
+const RESTART_INPUT: i32 = 1 << 4;
+const SELECTION: i32 = 1 << 5;
+const STATUS: i32 = 1 << 6;
+const RECREATE_SURFACE: i32 = 1 << 7;
+
+/// `kind` に重ねる、文字を隠す欄と複数行の欄の印。
+const SECURE: i32 = 1 << 8;
+const MULTILINE: i32 = 1 << 9;
+
+impl Output {
+	/// 配列に直す。並びは、印、待ち時間、欄の種類、範囲の4つ、予備の順。値がないものは -1。
+	pub fn encode(&self) -> [i32; ENCODED_SIZE] {
+		let flags = [
+			(self.frame, FRAME),
+			(self.wake.is_some(), WAKE),
+			(self.input.is_some(), INPUT),
+			(self.show_keyboard, SHOW_KEYBOARD),
+			(self.restart_input, RESTART_INPUT),
+			(self.selection.is_some(), SELECTION),
+			(self.status, STATUS),
+			(self.recreate_surface, RECREATE_SURFACE),
+		];
+		let flags = flags
+			.iter()
+			.filter(|(set, _)| *set)
+			.fold(0, |all, (_, flag)| all | flag);
+		let delay = self.wake.flatten();
+		let delay = delay.map_or(-1, |ms| i32::try_from(ms).unwrap_or(i32::MAX));
+		let kind = self.input.flatten().map_or(-1, |input| encode_kind(&input));
+		let [start, end, from, to] = self.selection.unwrap_or([-1; 4]);
+		[flags, delay, kind, start, end, from, to, 0]
+	}
+}
+
+/// 欄の種類を整数に直す。Java 側の inputType の表と同じ番号にする。
+fn encode_kind(input: &TextInput) -> i32 {
+	let kind = match input.kind {
+		TextInputKind::Text => 0,
+		TextInputKind::Number => 1,
+		TextInputKind::Email => 2,
+		TextInputKind::Url => 3,
+		TextInputKind::Phone => 4,
+		TextInputKind::Search => 5,
+	};
+	let secure = if input.secure { SECURE } else { 0 };
+	let multiline = if input.multiline { MULTILINE } else { 0 };
+	kind | secure | multiline
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 何も頼まない結果は、印が 0 になる。
+	#[test]
+	fn encodes_nothing() {
+		assert_eq!(Output::default().encode(), [0, -1, -1, -1, -1, -1, -1, 0]);
+	}
+
+	/// 取り消しと終了は、印だけが立つ。
+	#[test]
+	fn distinguishes_cancellation() {
+		let output = Output {
+			wake: Some(None),
+			input: Some(None),
+			..Output::default()
+		};
+		assert_eq!(output.encode()[..3], [WAKE | INPUT, -1, -1]);
+	}
+
+	/// 欄の種類と範囲を決まった場所に入れる。
+	#[test]
+	fn encodes_values() {
+		let input = TextInput {
+			caret: velix_platform::Rect::default(),
+			kind: TextInputKind::Email,
+			secure: true,
+			multiline: false,
+		};
+		let output = Output {
+			wake: Some(Some(16)),
+			input: Some(Some(input)),
+			selection: Some([1, 2, 3, 4]),
+			..Output::default()
+		};
+		let expected = [WAKE | INPUT | SELECTION, 16, 2 | SECURE, 1, 2, 3, 4, 0];
+		assert_eq!(output.encode(), expected);
+	}
+}

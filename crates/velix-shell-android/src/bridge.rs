@@ -1,0 +1,582 @@
+//! Java の Native クラスから呼ばれる JNI の入口。
+//!
+//! 主な機能
+//! - Java に渡す番号と [`Host`] の対応
+//! - 引数と戻り値の変換
+//! - Java のクリップボードと、UI スレッドへの通知の呼び出し
+//!
+//! Java にはポインターではなく番号を渡す。知らない番号や、作ったのと別のスレッドからの
+//! 呼び出しは、何もせずに戻る。panic は Java の例外になり、JNI の境界を越えない。
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::Once;
+
+use jni::errors::{Error, Result, ThrowRuntimeExAndDefault};
+use jni::objects::{JClass, JFloatArray, JIntArray, JObject, JString};
+use jni::refs::Global;
+use jni::sys::{jboolean, jint, jlong};
+use jni::{Env, EnvUnowned, JValue, JavaVM, jni_mangle, jni_sig, jni_str};
+use velix_engine::EditCommand;
+use velix_platform::{Lifecycle, LogLevel};
+
+use crate::host::Host;
+use crate::keys;
+use crate::motion::{Motion, Pointer, wheel};
+use crate::output::ENCODED_SIZE;
+use crate::services::{Services, Surface};
+use crate::viewport::WindowMetrics;
+
+/// Java の HostCallbacks への参照。
+type Callbacks = Global<JObject<'static>>;
+
+thread_local! {
+	/// 動いているホスト。UI スレッドにだけある。
+	static HOSTS: RefCell<HashMap<jlong, Rc<RefCell<Host>>>> = RefCell::default();
+	/// 最後に渡した番号。0 は「なし」を表す。
+	static LAST_ID: Cell<jlong> = const { Cell::new(0) };
+}
+
+/// 番号のホストに処理をさせる。ホストがないか、既に処理中なら `None`。
+fn with_host<R>(id: jlong, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
+	let host = HOSTS.with_borrow(|hosts| hosts.get(&id).cloned())?;
+	let mut host = host.try_borrow_mut().ok()?;
+	Some(action(&mut host))
+}
+
+/// 記録を出す。Android 以外（テスト）では標準エラー出力に書く。
+fn write_log(level: LogLevel, message: &str) {
+	#[cfg(target_os = "android")]
+	crate::window::log(level, message);
+	#[cfg(not(target_os = "android"))]
+	eprintln!("[{level:?}] {message}");
+}
+
+/// Java を通して OS の機能を使う。
+struct JavaServices {
+	vm: JavaVM,
+	callbacks: Callbacks,
+}
+
+impl JavaServices {
+	/// Java のメソッドを呼ぶ。例外は記録して捨て、`None` を返す。
+	fn call<R>(&self, action: impl FnOnce(&mut Env, &JObject<'static>) -> Result<R>) -> Option<R> {
+		let result = self
+			.vm
+			.attach_current_thread(|env| action(env, self.callbacks.as_ref()));
+		result
+			.inspect_err(|error: &Error| {
+				write_log(
+					LogLevel::Error,
+					&format!("Java の呼び出しに失敗しました: {error}"),
+				);
+			})
+			.ok()
+	}
+}
+
+impl Services for JavaServices {
+	/// logcat に出す。
+	fn log(&self, level: LogLevel, message: &str) {
+		write_log(level, message);
+	}
+
+	/// クリップボードを読む。OS が利用者に読み取りを知らせることがある。
+	fn read_clipboard(&self) -> Option<String> {
+		self.call(|env, callbacks| {
+			let value = env.call_method(
+				callbacks,
+				jni_str!("readClipboard"),
+				jni_sig!(() -> java.lang.String),
+				&[],
+			)?;
+			let object = value.l()?;
+			if object.is_null() {
+				return Ok(None);
+			}
+			let text = env.cast_local::<JString>(object)?;
+			text.try_to_string(env).map(Some)
+		})?
+	}
+
+	/// クリップボードに書く。
+	fn write_clipboard(&self, text: &str) {
+		self.call(|env, callbacks| {
+			let text = env.new_string(text)?;
+			env.call_method(
+				callbacks,
+				jni_str!("writeClipboard"),
+				jni_sig!((java.lang.String) -> void),
+				&[JValue::Object(&text)],
+			)?;
+			Ok(())
+		});
+	}
+}
+
+/// panic の場所を logcat に出す。Android では標準エラー出力が捨てられる。
+fn install_panic_hook() {
+	static INSTALLED: Once = Once::new();
+	INSTALLED.call_once(|| {
+		std::panic::set_hook(Box::new(|info| {
+			write_log(LogLevel::Error, &format!("内部エラー: {info}"));
+		}));
+	});
+}
+
+/// 配列をすべて読む。
+fn floats<const N: usize>(env: &Env, array: &JFloatArray) -> Result<[f32; N]> {
+	let mut values = [0.0; N];
+	array.get_region(env, 0, &mut values)?;
+	Ok(values)
+}
+
+/// ウィンドウの状態を読む。並びは Native.java の metrics と同じ。
+fn metrics(
+	env: &Env,
+	array: &JFloatArray,
+	dark: jboolean,
+	reduced_motion: jboolean,
+) -> Result<WindowMetrics> {
+	let [width, height, density, left, top, right, bottom, ime_bottom] = floats(env, array)?;
+	Ok(WindowMetrics {
+		width,
+		height,
+		density,
+		bars: [left, top, right, bottom],
+		ime_bottom,
+		dark,
+		reduced_motion,
+	})
+}
+
+/// ホストを作り、番号を返す。失敗したら、理由を持つ RuntimeException を投げる。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn create<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	callbacks: JObject<'a>,
+	config: JString<'a>,
+	values: JFloatArray<'a>,
+	dark: jboolean,
+	reduced_motion: jboolean,
+	language: JString<'a>,
+) -> jlong {
+	env.with_env(|env| -> std::result::Result<jlong, CreateError> {
+		install_panic_hook();
+		let metrics = metrics(env, &values, dark, reduced_motion)?;
+		let config = match config.is_null() {
+			true => None,
+			false => Some(config.try_to_string(env)?),
+		};
+		let language = language.try_to_string(env)?;
+		let vm = env.get_java_vm()?;
+		let services = Rc::new(JavaServices {
+			vm: vm.clone(),
+			callbacks: env.new_global_ref(&callbacks)?,
+		});
+		let notifier = JavaServices {
+			vm,
+			callbacks: env.new_global_ref(&callbacks)?,
+		};
+		// 通信用のスレッドから呼ばれる。Java 側が UI スレッドに渡し直す。
+		let notify = move || {
+			notifier.call(|env, callbacks| {
+				let name = jni_str!("onServerEvent");
+				env.call_method(callbacks, name, jni_sig!(() -> void), &[])?;
+				Ok(())
+			});
+		};
+		let host = Host::new(services, config.as_deref(), &metrics, &language, notify)?;
+		let id = LAST_ID.get() + 1;
+		LAST_ID.set(id);
+		HOSTS.with_borrow_mut(|hosts| hosts.insert(id, Rc::new(RefCell::new(host))));
+		Ok(id)
+	})
+	.resolve::<ThrowText>()
+}
+
+/// ホストを作れない理由。画面に表示する文になる。
+struct CreateError(String);
+
+impl From<Error> for CreateError {
+	/// JNI の失敗を文にする。
+	fn from(error: Error) -> Self {
+		Self(error.to_string())
+	}
+}
+
+impl From<String> for CreateError {
+	/// ホストが返した理由をそのまま使う。
+	fn from(error: String) -> Self {
+		Self(error)
+	}
+}
+
+/// 理由の文をそのまま RuntimeException にする。
+struct ThrowText;
+
+impl jni::errors::ErrorPolicy<jlong, CreateError> for ThrowText {
+	type Captures<'unowned: 'method, 'method> = ();
+
+	/// 理由を例外にして投げる。
+	fn on_error<'unowned: 'method, 'method>(
+		env: &mut Env<'unowned>,
+		_captures: &mut (),
+		error: CreateError,
+	) -> Result<jlong> {
+		let message = jni::strings::JNIString::new(error.0);
+		// 投げることに成功しても Err が返るので、結果は使わない。
+		let _ = env.throw_new(jni_str!("java/lang/RuntimeException"), message);
+		Ok(0)
+	}
+
+	/// panic を例外にして投げる。内容は panic の処理が logcat に出している。
+	fn on_panic<'unowned: 'method, 'method>(
+		env: &mut Env<'unowned>,
+		captures: &mut (),
+		_payload: Box<dyn std::any::Any + Send>,
+	) -> Result<jlong> {
+		Self::on_error(
+			env,
+			captures,
+			CreateError("Engineの起動中に内部エラーが起きました".to_owned()),
+		)
+	}
+}
+
+/// 値を返さず、JNI も使わない入口をまとめて定義する。
+macro_rules! simple_entries {
+	($($(#[$doc:meta])* fn $name:ident($($arg:ident: $kind:ty),*) |$host:ident| $body:expr;)*) => {
+		$(
+			$(#[$doc])*
+			#[jni_mangle("dev.velix.shell.Native")]
+			pub extern "system" fn $name<'a>(
+				mut env: EnvUnowned<'a>,
+				_class: JClass<'a>,
+				id: jlong,
+				$($arg: $kind),*
+			) {
+				env.with_env(|_| -> Result<()> {
+					with_host(id, |$host| { $body; });
+					Ok(())
+				})
+				.resolve::<ThrowRuntimeExAndDefault>()
+			}
+		)*
+	};
+}
+
+simple_entries! {
+	/// 開発サーバーから届いたものを処理する。
+	fn receive() |host| host.receive_pending();
+	/// アプリの状態を伝える。
+	fn lifecycle(state: jint) |host| host.lifecycle(match state {
+		0 => Lifecycle::Active,
+		1 => Lifecycle::Inactive,
+		_ => Lifecycle::Background,
+	});
+	/// ウィンドウのフォーカスを伝える。
+	fn window_focus(focused: jboolean) |host| host.window_focus(focused);
+	/// 頼まれていた時刻になったことを伝える。
+	fn wake() |host| host.wake();
+	/// 描いて表示する。
+	fn draw() |host| host.draw();
+	/// メモリの不足を伝える。
+	fn trim_memory(level: jint) |host| host.trim_memory(level);
+	/// 画面のキーボードの改行キーか実行キーを伝える。
+	fn enter() |host| host.enter();
+	/// 確定済みの範囲を変換中に戻す。
+	fn set_composing_region(start: jint, end: jint) |host| {
+		host.ime(|ime, engine| ime.set_region(engine, start, end))
+	};
+	/// 変換を確定する。
+	fn finish_composing() |host| host.ime(|ime, engine| ime.finish(engine));
+	/// 選択範囲を変える。
+	fn set_selection(start: jint, end: jint) |host| {
+		host.ime(|ime, engine| ime.select(engine, start, end))
+	};
+	/// キャレットの前後を消す。
+	fn delete_surrounding(before: jint, after: jint, code_points: jboolean) |host| {
+		host.ime(|ime, engine| ime.delete_surrounding(engine, before, after, code_points))
+	};
+}
+
+/// ホストを終わらせ、通信と描画面を手放す。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn destroy<'a>(mut env: EnvUnowned<'a>, _class: JClass<'a>, id: jlong) {
+	env.with_env(|_| -> Result<()> {
+		let host = HOSTS.with_borrow_mut(|hosts| hosts.remove(&id));
+		// 一覧を借りたまま破棄しないよう、取り出してから落とす。
+		drop(host);
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 画面の状態を伝える。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn resize<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	values: JFloatArray<'a>,
+	dark: jboolean,
+	reduced_motion: jboolean,
+) {
+	env.with_env(|env| -> Result<()> {
+		let metrics = metrics(env, &values, dark, reduced_motion)?;
+		with_host(id, |host| host.resize(&metrics));
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 描画面を渡す。null は、OS に返すことを表す。戻った後は前の描画面に触れない。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn surface<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	surface: JObject<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let window = match surface.is_null() {
+			true => None,
+			false => window(env, &surface),
+		};
+		with_host(id, |host| host.set_surface(window));
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Surface から描画面を作る。
+#[cfg(target_os = "android")]
+fn window(env: &Env, surface: &JObject) -> Option<Box<dyn Surface>> {
+	// SAFETY: env は今のスレッドのもので、surface は呼び出し元が渡した有効な参照である。
+	// Native.java がこの引数の型を android.view.Surface に限定している。
+	let window = unsafe { crate::window::Window::from_surface(env.get_raw(), surface.as_raw()) };
+	Some(Box::new(window?))
+}
+
+/// 画素を捨てる描画面。Android 以外の JVM で、描画までの流れを試験するために使う。
+#[cfg(not(target_os = "android"))]
+struct Discard;
+
+#[cfg(not(target_os = "android"))]
+impl Surface for Discard {
+	/// 何もしない。
+	fn present(
+		&mut self,
+		_frame: velix_render_cpu::Frame<'_>,
+	) -> std::result::Result<(), velix_platform::RenderError> {
+		Ok(())
+	}
+}
+
+/// Android 以外では、画素を捨てる描画面を返す。
+#[cfg(not(target_os = "android"))]
+fn window(_env: &Env, _surface: &JObject) -> Option<Box<dyn Surface>> {
+	Some(Box::new(Discard))
+}
+
+/// 指、ペン、マウスの操作を伝える。並びは Native.java の motion と同じ。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn motion<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	header: JIntArray<'a>,
+	pointers: JIntArray<'a>,
+	values: JFloatArray<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let mut head = [0; 6];
+		header.get_region(env, 0, &mut head)?;
+		let [action, index, buttons, action_button, canceled, meta] = head;
+		let mut kinds = vec![0; pointers.len(env)?];
+		pointers.get_region(env, 0, &mut kinds)?;
+		let mut numbers = vec![0.0; values.len(env)?];
+		values.get_region(env, 0, &mut numbers)?;
+		let [density, width, height, positions @ ..] = numbers.as_slice() else {
+			return Ok(());
+		};
+		let pointers = kinds.chunks_exact(2).zip(positions.chunks_exact(2));
+		let motion = Motion {
+			action,
+			index: usize::try_from(index).unwrap_or(usize::MAX),
+			buttons,
+			action_button,
+			canceled: canceled != 0,
+			modifiers: keys::modifiers(meta),
+			density: *density,
+			size: (*width, *height),
+			pointers: pointers
+				.map(|(kind, position)| Pointer {
+					id: kind[0],
+					tool: kind[1],
+					x: position[0],
+					y: position[1],
+				})
+				.collect(),
+		};
+		with_host(id, |host| host.motion(&motion));
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// ホイールの回転を伝え、使ったかを返す。並びは位置、回転、1回転の長さ、倍率。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn scroll<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	values: JFloatArray<'a>,
+) -> jboolean {
+	env.with_env(|env| -> Result<jboolean> {
+		let [x, y, h, v, factor_x, factor_y, density] = floats(env, &values)?;
+		let event = wheel((x, y), (h, v), (factor_x, factor_y), density);
+		Ok(with_host(id, |host| host.wheel(event)).unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 物理キーを伝え、使ったかを返す。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn key<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	key_code: jint,
+	unicode: jint,
+	meta: jint,
+	down: jboolean,
+	repeat: jint,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> {
+		let used = keys::event(key_code, unicode, meta, down, repeat)
+			.and_then(|event| with_host(id, |host| host.key(event, unicode)));
+		Ok(used.unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 戻る操作を伝え、アプリが使ったかを返す。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn go_back<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> { Ok(with_host(id, Host::go_back).unwrap_or(false)) })
+		.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 編集メニューの命令を行い、編集中の欄があったかを返す。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn edit<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	command: jint,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> {
+		let command = match command {
+			0 => EditCommand::SelectAll,
+			1 => EditCommand::Copy,
+			2 => EditCommand::Cut,
+			3 => EditCommand::Paste,
+			_ => return Ok(false),
+		};
+		Ok(with_host(id, |host| host.edit(command)).unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 文字を確定する。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn commit_text<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	text: JString<'a>,
+	cursor: jint,
+) {
+	env.with_env(|env| -> Result<()> {
+		let text = text.try_to_string(env)?;
+		with_host(id, |host| {
+			host.ime(|ime, engine| ime.commit(engine, &text, cursor));
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 変換中の文字を設定する。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn compose_text<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	text: JString<'a>,
+	cursor: jint,
+) {
+	env.with_env(|env| -> Result<()> {
+		let text = text.try_to_string(env)?;
+		with_host(id, |host| {
+			host.ime(|ime, engine| ime.compose(engine, &text, cursor));
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 編集中の欄の文字を返し、範囲を `ranges` に書く。編集中でなければ null。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn text<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	ranges: JIntArray<'a>,
+) -> JString<'a> {
+	env.with_env(|env| -> Result<JString<'a>> {
+		let Some((text, values)) = with_host(id, |host| host.text_state()).flatten() else {
+			return Ok(JString::null());
+		};
+		ranges.set_region(env, 0, &values)?;
+		env.new_string(text)
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Java 側に頼むことを取り出し、`output` に書く。ホストがなければすべて 0 にする。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn take_output<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	output: JIntArray<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let values = with_host(id, |host| host.take_output().encode());
+		output.set_region(env, 0, &values.unwrap_or([0; ENCODED_SIZE]))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 画面の代わりに表示する説明を返す。なければ null。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn status<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+) -> JString<'a> {
+	env.with_env(|env| -> Result<JString<'a>> {
+		let status = with_host(id, |host| host.status().map(str::to_owned)).flatten();
+		status.map_or(Ok(JString::null()), |text| env.new_string(text))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}

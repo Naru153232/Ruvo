@@ -1,0 +1,63 @@
+# velix-shell-android
+
+Velix のアプリを Android の1つの Activity で動かす、開発用のホスト。WebView は使わない。
+
+| 項目 | 値 |
+|---|---|
+| アプリ ID / Activity | `dev.velix.shell` / `dev.velix.shell/.MainActivity` |
+| 共有ライブラリ | `libvelix_shell_android.so`(16 KB ページに整列) |
+| 対応 | Android 8.0(API 26)以降、`arm64-v8a` と `x86_64` |
+| `hello` の platform | `android` |
+| logcat のタグ | `Velix` |
+
+## 構成
+
+- `java/`: Android の API に触れる薄い層。Activity、描画面、IME の接続、値の読み取りだけを行う。
+- `src/bridge.rs`: `Native.java` に対応する JNI の入口。
+- `src/host.rs`: Engine、QuickJS、文字、CPU 描画、開発サーバーとの接続を組み合わせる。JNI に依存しない。
+- `src/window.rs`: ANativeWindow への転送と logcat。Android だけでコンパイルする。
+- ほかの `src/`: タッチ、キー、IME、画面の大きさの変換。
+
+Engine と JNI は UI スレッドだけで動く。通信用のスレッドは、届いたことを UI スレッドに知らせるだけである。
+Rust から Java への依頼は `takeOutput` でまとめて受け取る。Engine の処理中に IME が文字を読み返して、
+処理が重なるのを防ぐためである。
+
+## APK の作成と起動
+
+JDK 17 以降、Android SDK(API 35 以降の platform、build-tools 35 以降)、NDK、libclang(QuickJS の
+bindgen が使う)が要る。普段は CLI が `velix-android-package` の Rust API を呼ぶ。手で作る場合:
+
+```sh
+rustup target add aarch64-linux-android
+cargo run -p velix-android-package -- arm64-v8a /tmp/Velix.apk
+adb install -r /tmp/Velix.apk
+adb shell am start -W -n dev.velix.shell/.MainActivity
+```
+
+### 開発サーバーの接続設定
+
+起動する前に、アプリ専用領域の `files/velix-dev.json` へ標準入力で書く。引数、Intent、環境変数、ログには
+接続先もトークンも出さない。
+
+```sh
+adb reverse tcp:PORT tcp:PORT
+adb shell "run-as dev.velix.shell sh -c 'umask 077; mkdir -p files; cat > files/velix-dev.json'" < 設定ファイル
+```
+
+中身は `{"url":"ws://127.0.0.1:PORT","token":"..."}`。接続先は端末自身(ループバック)に限る。
+アプリは起動時に1回だけ読む。設定を変えたら `am force-stop dev.velix.shell` の後に起動し直す。
+
+## 試験
+
+`cargo test -p velix-shell-android` は、本物の Engine と QuickJS を Android なしで動かす。JDK があれば
+`tests/jni.rs` がデスクトップの JVM から共有ライブラリを読み込み、接続、描画の依頼、文字の入力まで確かめる。
+描画面、logcat、実際の IME と回転は、端末での確認が要る。
+
+## まだできないこと
+
+- 画像の表示。読み込みに失敗したものとして扱う。
+- 選択範囲のハンドルと、コピーなどのメニューの表示。
+- TalkBack への対応。
+- IME への文字の位置の通知(CursorAnchorInfo)と、戻る操作の途中の予告表示。
+- アプリが戻る操作を使うための SDK の API。今は背面へ回る。
+- 配布用のアプリ。`debuggable` で、開発時のコード更新を含むので、配布しない。
