@@ -15,10 +15,11 @@ use std::rc::Rc;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{
-	AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
+	AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
 };
 use objc2_app_kit::{
-	NSEvent, NSTextField, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView,
+	NSEvent, NSMenuItem, NSMenuItemValidation, NSTextField, NSTextInputClient, NSTrackingArea,
+	NSTrackingAreaOptions, NSView,
 };
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::CGImage;
@@ -125,7 +126,7 @@ define_class!(
 			self.update_viewport();
 		}
 
-		/// 「視差効果を減らす」の設定が変わった。
+		/// 「視差効果を減らす」か「コントラストを上げる」の設定が変わった。
 		#[unsafe(method(settingsChanged:))]
 		fn settings_changed(&self, _notification: &NSNotification) {
 			self.update_viewport();
@@ -258,6 +259,18 @@ define_class!(
 			self.change_modifier(event);
 		}
 
+		/// 直前の編集を元に戻す。
+		#[unsafe(method(undo:))]
+		fn undo(&self, _sender: Option<&AnyObject>) {
+			self.edit(EditCommand::Undo);
+		}
+
+		/// 元に戻した編集をやり直す。
+		#[unsafe(method(redo:))]
+		fn redo(&self, _sender: Option<&AnyObject>) {
+			self.edit(EditCommand::Redo);
+		}
+
 		/// 選択中の文字を切り取る。
 		#[unsafe(method(cut:))]
 		fn cut(&self, _sender: Option<&AnyObject>) {
@@ -284,6 +297,18 @@ define_class!(
 	}
 
 	unsafe impl NSObjectProtocol for HostView {}
+
+	unsafe impl NSMenuItemValidation for HostView {
+		/// メニューを開くときとキーを押したときに、項目を使えるかを返す。
+		#[unsafe(method(validateMenuItem:))]
+		fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+			match item.action() {
+				Some(action) if action == sel!(undo:) => self.can_undo(),
+				Some(action) if action == sel!(redo:) => self.can_redo(),
+				_ => true,
+			}
+		}
+	}
 
 	unsafe impl NSTextInputClient for HostView {
 		/// 確定した文字を入れる。範囲があれば、そこを置き換える。
