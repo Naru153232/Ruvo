@@ -13,9 +13,9 @@ use std::time::Instant;
 
 use objc2_foundation::NSString;
 use objc2_ui_kit::UIPasteboard;
+use velix_dev_client::DevLink;
 use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
 use velix_protocol::EngineMessage;
-use velix_shell_ios::dev_link::DevLink;
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
 #[derive(Default)]

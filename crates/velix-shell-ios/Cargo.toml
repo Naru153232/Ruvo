@@ -7,8 +7,6 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-velix-protocol.workspace = true
-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 velix-platform.workspace = true
 
 # UIKit との接続。iOS 以外では使わない。
@@ -23,5 +21,7 @@ objc2-quartz-core = "0.3"
 objc2-ui-kit = "0.3"
 velix-engine.workspace = true
 velix-js-jsc.workspace = true
+velix-dev-client.workspace = true
 velix-render-cpu.workspace = true
 velix-text-parley.workspace = true
+velix-protocol.workspace = true
