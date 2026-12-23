@@ -118,6 +118,7 @@ mod tests {
 			kind: TextInputKind::Email,
 			secure: true,
 			multiline: false,
+			hints: Default::default(),
 		};
 		let output = Output {
 			wake: Some(Some(16)),

@@ -18,7 +18,9 @@ use objc2_ui_kit::{
 	UITextSelectionRect, UIViewAutoresizing,
 };
 use velix_engine::{EditCommand, TextInputState};
-use velix_platform::{Event, KeyEvent, Modifiers, Point, Rect, TextInput, TextInputKind};
+use velix_platform::{
+	Event, InputHints, KeyEvent, Modifiers, Point, Rect, TextInput, TextInputKind,
+};
 
 use super::host::{Host, IosEngine};
 use super::text_types::SelectionRect;
@@ -351,8 +353,8 @@ impl TextView {
 }
 
 /// キーボードの形を決める項目。これが変わったときだけ、キーボードを作り直す。
-fn traits(input: TextInput) -> (TextInputKind, bool, bool) {
-	(input.kind, input.secure, input.multiline)
+fn traits(input: TextInput) -> (TextInputKind, bool, bool, InputHints) {
+	(input.kind, input.secure, input.multiline, input.hints)
 }
 
 /// 改行キーのイベントを作る。
