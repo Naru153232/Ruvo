@@ -71,6 +71,7 @@ define_class!(
 			);
 			container.addSubview(canvas);
 			self.setView(Some(&container));
+			self.watch_indirect_input();
 			self.observe_notifications();
 		}
 
@@ -141,6 +142,21 @@ define_class!(
 		#[unsafe(method(velixBack:))]
 		fn back_changed(&self, pan: &objc2_ui_kit::UIScreenEdgePanGestureRecognizer) {
 			self.finish_back(pan);
+		}
+
+		/// トラックパッドかホイールで動かした。
+		// SAFETY: 登録した認識器の型に合わせた引数一個のセレクター。メインスレッドの
+		// 呼び出し中だけ借りる。
+		#[unsafe(method(velixScroll:))]
+		fn scroll_changed(&self, pan: &objc2_ui_kit::UIPanGestureRecognizer) {
+			self.scrolled(pan);
+		}
+
+		/// ポインターを重ねた、動かした、外した。
+		// SAFETY: velixScroll: と同じ。
+		#[unsafe(method(velixHover:))]
+		fn hover_changed(&self, hover: &objc2_ui_kit::UIHoverGestureRecognizer) {
+			self.hovered(hover);
 		}
 
 		/// キーボードが現れる、消える、大きさを変える。

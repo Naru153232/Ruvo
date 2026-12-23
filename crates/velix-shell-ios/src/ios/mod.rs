@@ -13,6 +13,7 @@ mod back;
 mod camera;
 mod controller;
 mod host;
+mod indirect;
 mod keyboard;
 mod picture;
 mod platform;
