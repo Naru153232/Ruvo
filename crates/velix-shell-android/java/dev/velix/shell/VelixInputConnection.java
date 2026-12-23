@@ -179,7 +179,7 @@ final class VelixInputConnection extends BaseInputConnection {
 		return edited();
 	}
 
-	/** 全選択、コピー、切り取り、貼り付けを行う。 */
+	/** 全選択、コピー、切り取り、貼り付け、取り消し、やり直しを行う。 */
 	@Override
 	public boolean performContextMenuAction(int id) {
 		int command;
@@ -192,6 +192,10 @@ final class VelixInputConnection extends BaseInputConnection {
 			command = Native.CUT;
 		} else if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
 			command = Native.PASTE;
+		} else if (id == android.R.id.undo) {
+			command = Native.UNDO;
+		} else if (id == android.R.id.redo) {
+			command = Native.REDO;
 		} else {
 			return false;
 		}

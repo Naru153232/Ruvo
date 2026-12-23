@@ -166,7 +166,7 @@ pub fn enter(down: bool) -> KeyEvent {
 	named("Enter", "Enter", down)
 }
 
-/// 編集中の欄で、キーに対応する編集の命令を返す。
+/// 編集中の欄で、キーに対応する編集の命令を返す。改行は、複数行の欄だけで使える。
 pub fn edit_command(event: &KeyEvent) -> Option<EditCommand> {
 	let Modifiers { shift, ctrl, .. } = event.modifiers;
 	let to = |to| Some(EditCommand::Move { to, extend: shift });
@@ -179,12 +179,20 @@ pub fn edit_command(event: &KeyEvent) -> Option<EditCommand> {
 		("ArrowRight", false) => to(Motion::Right),
 		("ArrowLeft", true) => to(Motion::WordLeft),
 		("ArrowRight", true) => to(Motion::WordRight),
-		("Home", _) => to(Motion::Start),
-		("End", _) => to(Motion::End),
+		("ArrowUp", false) => to(Motion::Up),
+		("ArrowDown", false) => to(Motion::Down),
+		("Home", false) => to(Motion::Start),
+		("End", false) => to(Motion::End),
+		("Home", true) => to(Motion::TextStart),
+		("End", true) => to(Motion::TextEnd),
+		("Enter" | "NumpadEnter", false) => Some(EditCommand::InsertNewline),
 		("KeyA", true) => Some(EditCommand::SelectAll),
 		("KeyC", true) => Some(EditCommand::Copy),
 		("KeyX", true) => Some(EditCommand::Cut),
 		("KeyV", true) => Some(EditCommand::Paste),
+		("KeyZ", true) if shift => Some(EditCommand::Redo),
+		("KeyZ", true) => Some(EditCommand::Undo),
+		("KeyY", true) => Some(EditCommand::Redo),
 		_ => None,
 	}
 }
