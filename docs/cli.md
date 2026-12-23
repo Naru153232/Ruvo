@@ -82,7 +82,13 @@ velix clean --dry-run
 velix clean macos
 ```
 
-`--optimize` は balanced、size、speed を選べます。Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。iOS 用の .app はシミュレーター用です。APK は選択された 1 種類の ABI 用です。IPA、AAB、ストアへの公開は未対応です。
+`--optimize` は debug、balanced、size、speed を選べます。仕様 21.5 のプロファイルとは、development が `velix dev` の開発用ホスト、debug が `debug`、release が `balanced`、release-size が `size`、release-speed が `speed` に対応します。
+
+debug は開発接続を含まない配布版のまま、Rust の記号と行の情報を残し、オーバーフローなどの検査を有効にします。JS、CSS、画像は縮めません。容量が大きくなるので配布には使わないでください。macOS と iOS の行の情報は、ビルドした端末の `VELIX_HOME` の中間生成物を参照します。
+
+それ以外の設定では、`build.minify` が true なら CSS のコメントと余分な空白を削ります。画像は、PNG の文字情報と更新日時、JPEG のコメントと編集ソフトの情報を外します。画素は変えず、再圧縮もしません。
+
+Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。iOS 用の .app はシミュレーター用です。APK は選択された 1 種類の ABI 用です。IPA、AAB、ストアへの公開は未対応です。
 
 既定の出力先は `dist/<対象>` です。`--out-dir` にはプロジェクト内の相対パスを指定します。`clean` は標準出力先の生成記録を照合して、未変更のディレクトリだけを削除します。別の出力先、エンジンキャッシュ、アプリのソースは削除しません。
 
