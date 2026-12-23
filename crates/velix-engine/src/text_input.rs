@@ -11,6 +11,7 @@ use velix_platform::{
 
 use crate::edit::{EditCommand, Editor, TextInputState};
 use crate::engine::Engine;
+use crate::hints::input_hints;
 use crate::hit::screen_rect;
 use crate::paint::{content_rect, shown_range, shown_text, text_origin};
 use crate::tree::ElementData;
@@ -482,6 +483,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			kind: input_kind(element),
 			secure: element.text("type") == Some("password"),
 			multiline: is_multiline,
+			hints: input_hints(element),
 		};
 
 		if self.input.caret.reported != Some(input) {

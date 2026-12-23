@@ -14,6 +14,7 @@ mod camera;
 mod controller;
 mod host;
 mod indirect;
+mod input_traits;
 mod keyboard;
 mod picture;
 mod platform;

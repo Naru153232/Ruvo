@@ -285,6 +285,8 @@ pub struct TextInput {
 	pub secure: bool,
 	/// 改行を入れられる欄か。
 	pub multiline: bool,
+	/// OS の入力の補助への希望。
+	pub hints: crate::InputHints,
 }
 
 /// 入力欄の外で選んだ文字の両端。文字はEngineの `selected_text` で読む。
