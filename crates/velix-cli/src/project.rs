@@ -226,6 +226,17 @@ fn validate(
 			return Err(error.into());
 		}
 	};
+
+	// 変換できても、入口が画面を返さなければ空の画面になるため、ここで止める。
+	if let Some(problem) = compiler.entry_problem() {
+		if let Ok(mut checker) = checker {
+			let _ = checker.kill();
+			let _ = checker.wait();
+		}
+
+		return Err(velix_compiler::Diagnostics(vec![problem]).into());
+	}
+
 	let ui = compiler.ui_summary().cloned().unwrap_or_default();
 	let status = checker
 		.and_then(|mut checker| checker.wait())

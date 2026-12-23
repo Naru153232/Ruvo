@@ -1,0 +1,65 @@
+//! エントリが、画面を返す関数を default export しているかを調べる。
+//!
+//! default export がなくても、クラスでも、変換は成功して空の画面になる。変換そのものは
+//! 画面を持たないモジュールにも使うため失敗にはせず、CLI が開発者に知らせるための診断を返す。
+
+use oxc::allocator::Allocator;
+use oxc::ast::ast::{ExportDefaultDeclarationKind, Statement};
+use oxc::parser::Parser;
+use oxc::span::SourceType;
+
+use crate::module::name_of;
+use crate::{Compiler, Diagnostic, diagnostics};
+
+const NO_DEFAULT: &str = "画面を返す関数の default export がありません。`export default function App() { … }` を書いてください";
+const CLASS_DEFAULT: &str =
+	"default export がクラスです。画面を返す関数を default export してください";
+
+/// ソースを調べ、問題があれば診断を返す。構文エラーは変換時の診断に任せる。
+fn problem(id: &str, source: &str) -> Option<Diagnostic> {
+	let source_type = SourceType::from_path(id).ok()?.with_module(true);
+	let allocator = Allocator::default();
+	let parsed = Parser::new(&allocator, source, source_type).parse();
+
+	if !parsed.diagnostics.is_empty() {
+		return None;
+	}
+
+	for statement in &parsed.program.body {
+		match statement {
+			Statement::ExportDefaultDeclaration(export) => match &export.declaration {
+				ExportDefaultDeclarationKind::ClassDeclaration(_) => {
+					let offset = export.span.start as usize;
+
+					return Some(diagnostics::at(id, source, offset, CLASS_DEFAULT));
+				}
+				// 型だけの default export は、実行時には何も公開しない。
+				ExportDefaultDeclarationKind::TSInterfaceDeclaration(_) => {}
+				_ => return None,
+			},
+			Statement::ExportFromDeclaration(export) => {
+				if (export.specifiers.iter()).any(|item| name_of(&item.exported) == "default") {
+					return None;
+				}
+			}
+			Statement::ExportNamedDeclaration(export) => {
+				if (export.specifiers.iter()).any(|item| name_of(&item.exported) == "default") {
+					return None;
+				}
+			}
+			_ => {}
+		}
+	}
+
+	Some(diagnostics::whole_file(id, NO_DEFAULT))
+}
+
+impl Compiler {
+	/// エントリが画面を返す関数を default export していなければ、その診断を返す。
+	/// ファイルを読めない場合と構文エラーの場合は None で、変換時の診断に任せる。
+	pub fn entry_problem(&self) -> Option<Diagnostic> {
+		let source = crate::read(&self.root, &self.entry).ok()?;
+
+		problem(&self.entry, &source)
+	}
+}
