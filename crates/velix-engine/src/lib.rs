@@ -6,6 +6,7 @@
 
 mod assets;
 mod camera;
+mod canvas;
 pub mod css;
 mod device;
 mod edit;

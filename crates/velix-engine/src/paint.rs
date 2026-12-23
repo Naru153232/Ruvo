@@ -1,6 +1,7 @@
 //! UIツリーから描画命令を作る。
 
 mod boxes;
+mod canvas;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -187,6 +188,7 @@ impl Painter<'_> {
 			match node.tag() {
 				"input" | "textarea" => self.input(id, node, style, rect),
 				"image" => self.image(node, style, rect),
+				"canvas" => self.canvas(node, style, rect),
 				_ => {}
 			}
 		}
