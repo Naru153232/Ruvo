@@ -12,6 +12,7 @@ const { jsx } = await import("velix/jsx-runtime");
 test("失敗した描画だけが読んだ状態を直しても、画面が復旧する", () => {
 	const shown = state(false);
 	const book = state<{ title: string } | null>(null);
+
 	/** 値がなければ例外になる。 */
 	function App(): VNode {
 		return jsx(Text, { children: shown.value ? book.value!.title : "一覧" });
@@ -28,6 +29,7 @@ test("失敗した描画だけが読んだ状態を直しても、画面が復�
 test("初めて表示する子が失敗しても、その子が読んだ状態を直すと表示される", () => {
 	const shown = state(false);
 	const book = state<{ title: string } | null>(null);
+
 	/** 表示されるまで評価されない。 */
 	function Detail(): VNode {
 		return jsx(Text, { children: book.value!.title });
@@ -55,6 +57,7 @@ test("例外を捕捉した描画と副作用も、計算値の元の状態を�
 
 		return String(source.value);
 	});
+
 	/** 計算値が使えない間は代わりの文字を返す。 */
 	function read(): string {
 		try {
@@ -109,6 +112,7 @@ test("最初の実行で失敗した副作用は、解除できない購読を�
 test("後始末や副作用が失敗しても、同じ描画の残りを実行する", () => {
 	const shown = state(true);
 	const log: string[] = [];
+
 	/** 後始末で失敗する。 */
 	function Broken(): VNode {
 		useEffect(() => () => { throw new Error("後始末"); }, []);
@@ -150,9 +154,11 @@ test("後始末や副作用が失敗しても、同じ描画の残りを実行�
 test("前回の後始末が失敗しても、次の副作用を始め、後始末を繰り返さない", () => {
 	const value = state(0);
 	const log: string[] = [];
+
 	/** 値ごとに副作用をやり直す。 */
 	function App(): VNode {
 		const current = value.value;
+
 		useEffect(() => {
 			log.push(`開始${current}`);
 			return () => {
@@ -176,6 +182,7 @@ test("一つの購読が失敗しても、ほかの購読と画面の更新を�
 	const source = state(0);
 	const copy = state(0);
 	const log: number[] = [];
+
 	/** 二つ目の購読が書いた値を表示する。 */
 	function App(): VNode {
 		return jsx(Text, { children: copy.value });
@@ -201,6 +208,7 @@ test("一つの購読が失敗しても、ほかの購読と画面の更新を�
 
 test("batch の処理が失敗しても、それまでの変更を反映して元の例外を伝える", () => {
 	const value = state("前");
+
 	/** 値を表示する。 */
 	function App(): VNode {
 		return jsx(Text, { children: value.value });
@@ -221,6 +229,7 @@ test("onInput が失敗しても、入力欄をアプリの値に戻す", () => 
 	}
 	render(jsx(App, {}));
 	const input = host.root!;
+
 	input.props.value = "元の";
 
 	assert.throws(() => host.emit(input.id, "input", { value: "元の" }), /入力/);
@@ -233,9 +242,11 @@ test("初期値の種類が配列、オブジェクト、日付の間で変わ�
 		const App = () => {
 			const changed = state<unknown>(initial, "changed");
 			const kept = state(0, "kept");
+
 			kept.value ||= 7;
 			return jsx(Text, { children: `${show(changed.value)} ${kept.value}` });
 		};
+
 		__velixStart(Object.assign(App, { $$velix: "recovery#App" }), "recovery");
 	}
 	load([1, 2], (value) => value.join("・"));

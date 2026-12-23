@@ -10,8 +10,10 @@ use objc2::{DefinedClass, sel};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSValue};
 use objc2_ui_kit::{
-	NSValueUIGeometryExtensions, UIAccessibilityIsReduceMotionEnabled,
-	UIAccessibilityReduceMotionStatusDidChangeNotification, UICoordinateSpace,
+	NSValueUIGeometryExtensions, UIAccessibilityDarkerSystemColorsEnabled,
+	UIAccessibilityDarkerSystemColorsStatusDidChangeNotification,
+	UIAccessibilityIsReduceMotionEnabled, UIAccessibilityReduceMotionStatusDidChangeNotification,
+	UIContentSizeCategoryDidChangeNotification, UICoordinateSpace, UIFontMetrics,
 	UIKeyboardFrameEndUserInfoKey, UIKeyboardWillChangeFrameNotification, UITraitEnvironment,
 	UIUserInterfaceStyle,
 };
@@ -34,12 +36,19 @@ impl RootController {
 				Some(UIKeyboardWillChangeFrameNotification),
 				None,
 			);
-			center.addObserver_selector_name_object(
-				self,
-				sel!(accessibilityChanged:),
-				Some(UIAccessibilityReduceMotionStatusDidChangeNotification),
-				None,
-			);
+
+			for name in [
+				UIAccessibilityReduceMotionStatusDidChangeNotification,
+				UIAccessibilityDarkerSystemColorsStatusDidChangeNotification,
+				UIContentSizeCategoryDidChangeNotification,
+			] {
+				center.addObserver_selector_name_object(
+					self,
+					sel!(accessibilityChanged:),
+					Some(name),
+					None,
+				);
+			}
 		}
 	}
 
@@ -94,9 +103,19 @@ impl RootController {
 				_ => ColorScheme::Light,
 			},
 			reduced_motion: UIAccessibilityIsReduceMotionEnabled(),
-			..Viewport::new(0.0, 0.0, 1.0)
+			font_scale: font_scale(),
+			high_contrast: UIAccessibilityDarkerSystemColorsEnabled(),
 		})
 	}
+}
+
+/// 利用者が選んだ文字の大きさを、標準を1とする倍率で返す。
+///
+/// UIKit は結果を画素の単位に丸めるので、大きな値で求めて誤差を小さくする。
+fn font_scale() -> f32 {
+	const BASE: f64 = 1000.0;
+
+	(UIFontMetrics::defaultMetrics().scaledValueForValue(BASE) / BASE) as f32
 }
 
 /// 通知から、変化が終わった後のキーボードの位置を取り出す。

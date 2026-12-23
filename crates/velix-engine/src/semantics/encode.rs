@@ -30,6 +30,8 @@ struct AccessibleElement<'a> {
 	description: Option<&'a str>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	live: Option<&'static str>,
+	#[serde(skip_serializing_if = "std::ops::Not::not")]
+	multiline: bool,
 }
 
 /// スライダーと進み具合の値。
@@ -81,6 +83,7 @@ fn element(node: &SemanticsNode) -> AccessibleElement<'_> {
 			Live::Polite => Some("polite"),
 			Live::Assertive => Some("assertive"),
 		},
+		multiline: state.multiline,
 	}
 }
 

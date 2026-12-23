@@ -59,7 +59,8 @@ impl UpdateSet {
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));
 			output.push_str(", function(__import, __export, __exportStar, __importAsync) {\n");
-			output.push_str(&module.code);
+			// 再読み込み用のキーと識別子は、配布するコードに残さない。
+			output.push_str(&crate::release::strip(&module.code));
 			output.push_str("\n}],\n");
 		}
 

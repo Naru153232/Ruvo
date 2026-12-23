@@ -17,7 +17,7 @@ pub struct Scene {
 	pub commands: Vec<Command>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Command {
 	Fill {
 		shape: RoundedRect,
@@ -77,7 +77,7 @@ pub enum Brush {
 }
 
 /// 同じフォントと色の、位置が決まった字形の並び。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GlyphRun {
 	pub font: FontData,
 	pub font_size: f32,
@@ -106,6 +106,13 @@ pub struct FontData {
 	/// フォントコレクションの中の番号。
 	pub index: u32,
 	pub bytes: Arc<dyn AsRef<[u8]> + Send + Sync>,
+}
+
+impl PartialEq for FontData {
+	/// 番号が同じなら中身も同じなので、大きなファイルは比べない。
+	fn eq(&self, other: &Self) -> bool {
+		(self.id, self.index) == (other.id, other.index)
+	}
 }
 
 impl std::fmt::Debug for FontData {

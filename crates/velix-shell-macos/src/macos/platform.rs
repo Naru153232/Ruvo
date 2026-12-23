@@ -58,14 +58,17 @@ pub struct MacPlatform {
 fn storage() -> Option<velix_storage::FileStorage> {
 	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
 		.join("Library/Application Support");
+
 	#[cfg(feature = "development")]
 	{
 		let scope = std::env::var(velix_protocol::STORAGE_SCOPE_ENV).ok()?;
+
 		velix_storage::FileStorage::for_project(base, &scope)
 	}
 	#[cfg(not(feature = "development"))]
 	{
 		let id = objc2_foundation::NSBundle::mainBundle().bundleIdentifier()?;
+
 		velix_storage::FileStorage::new(base, &format!("app-{id}"))
 	}
 }
@@ -119,6 +122,7 @@ impl Platform for MacPlatform {
 		if let Some(result) = message.update_result() {
 			self.requests.borrow_mut().update = Some(result);
 		}
+
 		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
@@ -133,6 +137,7 @@ impl Platform for MacPlatform {
 			LogLevel::Warn => "warn",
 			LogLevel::Error => "error",
 		};
+
 		eprintln!("[{level}] {message}");
 	}
 
@@ -151,6 +156,7 @@ impl Platform for MacPlatform {
 		// SAFETY: AppKit が用意する定数で、変更されない。
 		let kind = unsafe { NSPasteboardTypeString };
 		let text = NSPasteboard::generalPasteboard().stringForType(kind)?;
+
 		Some(text.to_string())
 	}
 
@@ -223,6 +229,7 @@ impl Platform for MacPlatform {
 		// SAFETY: AppKit が用意する定数で、変更されない。
 		let kind = unsafe { NSPasteboardTypeString };
 		let board = NSPasteboard::generalPasteboard();
+
 		board.clearContents();
 		board
 			.setString_forType(&NSString::from_str(text), kind)
@@ -233,6 +240,7 @@ impl Platform for MacPlatform {
 	/// `import` していない画像は、まだ読み込めないことを返す。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let reason = "macOS では、import した画像だけを表示できます".to_owned();
+
 		self.requests.borrow_mut().images.push((id, Err(reason)));
 	}
 
@@ -241,6 +249,7 @@ impl Platform for MacPlatform {
 		let Some(picture) = decode(data) else {
 			return false;
 		};
+
 		self.requests.borrow_mut().images.push((id, Ok(picture)));
 		true
 	}

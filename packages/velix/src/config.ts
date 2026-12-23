@@ -19,7 +19,7 @@ export interface Config {
 		openBrowser?: boolean;
 	};
 	build?: {
-		optimize?: "balanced" | "size" | "speed";
+		optimize?: "debug" | "balanced" | "size" | "speed";
 		treeShaking?: boolean;
 		minify?: boolean;
 	};

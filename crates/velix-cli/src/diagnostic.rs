@@ -11,7 +11,7 @@ pub fn describe(root: &Path, diagnostics: &Diagnostics) -> String {
 	let Some(first) = diagnostics.0.first() else {
 		return String::new();
 	};
-	let mut text = first.file.clone();
+	let mut text = format!("{} {}", code(first), first.file);
 
 	if let Some(line) = first.line {
 		let _ = write!(text, ":{line}");
@@ -72,6 +72,27 @@ fn excerpt(root: &Path, error: &Diagnostic) -> Option<String> {
 		.collect::<String>();
 
 	Some(format!("{visible}\n{before}^"))
+}
+
+/// 仕様書 33 章のエラーコード。型のエラーは TypeScript の番号を引き継ぐ。
+pub fn code(error: &Diagnostic) -> String {
+	let message = error.message.as_str();
+
+	if let Some(number) = message
+		.strip_prefix("TS")
+		.and_then(|rest| rest.split(' ').next())
+		.filter(|number| !number.is_empty() && number.bytes().all(|c| c.is_ascii_digit()))
+	{
+		return format!("VELIX-TS-{number}");
+	}
+
+	if message.starts_with("invalid CSS") || message.starts_with("@import") {
+		"VELIX-CSS-100".to_string()
+	} else if message.contains("cannot find") || message.contains("cannot @import") {
+		"VELIX-BUILD-001".to_string()
+	} else {
+		"VELIX-BUILD-000".to_string()
+	}
 }
 
 /// 診断コードに応じ、原因に沿った修正のヒントを付ける。

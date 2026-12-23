@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 use velix_platform::{
 	Cursor, Event, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, TextSystem, Time, WheelEvent,
+	PointerKind, PointerPhase, Rect, Role, TextSystem, Time, WheelEvent,
 };
 
 use crate::css::style::{Display, Overflow, Position};
@@ -38,7 +38,7 @@ pub struct Input {
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
 	pub reveal_focus: bool,
-	/// 次の配置の後に、キャレットが見えるまで複数行の欄をスクロールするか。
+	/// 次の配置の後に、キャレットが見えるまで欄と祖先をスクロールするか。
 	pub reveal_caret: bool,
 	pub caret: Caret,
 }
@@ -87,7 +87,12 @@ impl Input {
 }
 
 /// ポインターのイベントをSDKの形にする。
-fn pointer_payload(event: &PointerEvent) -> Value {
+fn pointer_payload(tree: &Tree, target: NodeId, event: &PointerEvent) -> Value {
+	// 通知の処理中に消えた要素は、大きさを 0 として扱う。
+	let bounds = (tree.get(target).is_some())
+		.then(|| screen_rect(tree, target))
+		.unwrap_or_default();
+
 	json!({
 		"pointerId": event.id,
 		"pointerType": match event.kind {
@@ -97,6 +102,10 @@ fn pointer_payload(event: &PointerEvent) -> Value {
 		},
 		"x": event.x,
 		"y": event.y,
+		"offsetX": event.x - bounds.x,
+		"offsetY": event.y - bounds.y,
+		"width": bounds.width,
+		"height": bounds.height,
 		"button": match event.button {
 			PointerButton::Primary => 0,
 			PointerButton::Middle => 1,
@@ -166,9 +175,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// OS の戻る操作を始められる画面を返す。非表示、無効、切り離された画面は対象外。
 	pub fn back_target(&self) -> Option<NodeId> {
-		let id = self.tree.back_target?;
-
-		input_available(&self.tree, id).then_some(id)
+		(self.tree.back_targets.iter().rev().copied()).find(|id| input_available(&self.tree, *id))
 	}
 
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
@@ -227,7 +234,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		if enabled {
-			self.emit(target, "pointerdown", pointer_payload(&event));
+			self.emit(
+				target,
+				"pointerdown",
+				pointer_payload(&self.tree, target, &event),
+			);
 		}
 
 		true
@@ -260,7 +271,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			return match target {
 				Some(target) if !is_disabled(&self.tree, target) => {
-					self.emit(target, "pointermove", pointer_payload(&event));
+					self.emit(
+						target,
+						"pointermove",
+						pointer_payload(&self.tree, target, &event),
+					);
 					true
 				}
 				target => target.is_some(),
@@ -279,7 +294,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		let starts = event.kind == PointerKind::Touch && !press.scrolls && distance > TOUCH_SLOP;
 
-		if starts && self.can_scroll(target, delta) {
+		// スライダーの上のドラッグは、値の変更に使う。
+		let slides =
+			(self.tree.get(target)).is_some_and(|node| has_role(node, |role| role == Role::Slider));
+
+		if starts && !slides && self.can_scroll(target, delta) {
 			self.start_scroll(&event);
 		}
 
@@ -308,7 +327,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		if self.tree.get(target).is_some() && !is_disabled(&self.tree, target) {
-			self.emit(target, "pointermove", pointer_payload(&event));
+			self.emit(
+				target,
+				"pointermove",
+				pointer_payload(&self.tree, target, &event),
+			);
 		}
 
 		true
@@ -324,7 +347,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let target = press.target;
 
 		self.set_active(event.id, None);
-		self.emit(target, "pointercancel", pointer_payload(event));
+		self.emit(
+			target,
+			"pointercancel",
+			pointer_payload(&self.tree, target, event),
+		);
 	}
 
 	/// 離したときの処理をする。
@@ -356,7 +383,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return true;
 		}
 
-		self.emit(press.target, "pointerup", pointer_payload(&event));
+		self.emit(
+			press.target,
+			"pointerup",
+			pointer_payload(&self.tree, press.target, &event),
+		);
 
 		if !press.clicks {
 			return true;
@@ -406,7 +437,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.set_active(event.id, None);
 
 		if !press.scrolls && self.tree.get(press.target).is_some() {
-			self.emit(press.target, "pointercancel", pointer_payload(&event));
+			let payload = pointer_payload(&self.tree, press.target, &event);
+
+			self.emit(press.target, "pointercancel", payload);
 		}
 
 		true
@@ -543,6 +576,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 要素が見えるように、祖先をスクロールする。
 	fn reveal(&mut self, id: NodeId) {
+		self.reveal_area(id, |engine, id| Some(screen_rect(&engine.tree, id)));
+	}
+
+	/// 要素の中の `area` が見えるように、祖先をスクロールする。祖先が動くたびに位置を求め直す。
+	pub(crate) fn reveal_area(
+		&mut self,
+		id: NodeId,
+		area: impl Fn(&mut Self, NodeId) -> Option<Rect>,
+	) {
 		let is_fixed = |id: &NodeId| self.tree.nodes[id].style.layout.position == Position::Fixed;
 		// 画面に固定した要素より外側は、スクロールしても見え方が変わらない。
 		let inside = self.tree.path(id).take_while(|id| !is_fixed(id)).count();
@@ -565,10 +607,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				continue;
 			}
 
-			let (item, view) = (
-				screen_rect(&self.tree, id),
-				screen_rect(&self.tree, ancestor),
-			);
+			let Some(item) = area(self, id) else {
+				return;
+			};
+			let view = screen_rect(&self.tree, ancestor);
 			let is_root = Some(ancestor) == self.tree.root;
 			let hidden = if is_root {
 				self.viewport.keyboard_height
@@ -723,7 +765,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// キーを処理する。文字の編集はしない。使ったかを返す。
 	pub(crate) fn key(&mut self, event: &KeyEvent) -> bool {
 		self.refresh_input_focus();
-		let target = self.tree.interaction.focus.or(self.tree.root);
+		let mut target = self.tree.interaction.focus.or(self.tree.root);
+
+		// 閉じる操作は、フォーカスが外にあっても一番手前の画面や重ねた部品へ届ける。
+		if matches!(&*event.key, "Escape" | "GoBack")
+			&& let Some(top) = self.back_target()
+			&& !target.is_some_and(|id| self.tree.path(id).any(|node| node == top))
+		{
+			target = Some(top);
+		}
+
 		let payload = json!({
 			"key": event.key,
 			"code": event.code,

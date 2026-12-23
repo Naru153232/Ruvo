@@ -42,6 +42,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | serde | 1.0.230 | MIT OR Apache-2.0 | 6 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | 10 |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 | 9 |
+| skrifa | 0.50.0 | MIT OR Apache-2.0 | 20 |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | 31 |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | 0 |
 | tungstenite | 0.30.0 | MIT OR Apache-2.0 | 39 |
@@ -286,7 +287,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | simd_cesu8 | 1.2.1 | Apache-2.0 OR MIT | 1 |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | 0 |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 | 0 |
-| skrifa | 0.50.0 | MIT OR Apache-2.0 | 20 |
 | slab | 0.4.12 | MIT | 0 |
 | smallvec | 1.16.7 | MIT OR Apache-2.0 | 7 |
 | smawk | 0.3.3 | MIT | 0 |

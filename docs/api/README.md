@@ -45,6 +45,12 @@ export default function App(): JSX.Element {
 | `Checkbox` / `Radio` / `Switch` | `checked` を表示し、押されると `onChange(次の値)` を呼ぶ。子は印の右に置く。[使い方](../use/toggles.md) |
 | `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
 | `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
+| `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
+| `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
+| `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
+| `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
+| `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |
+| `Stack` | 子を同じ場所に重ねる。[使い方](../use/layout.md) |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
 
 `className` または `class`、`style`、`key`、`aria-label`、`aria-hidden` は共通です。`style` には CSS の文字列かプロパティのオブジェクトを指定できます。`center`、`gap`、`padding`、`size`、`weight` は[簡略化した指定](../runtime-sdk.md#簡略化した指定)です。
@@ -58,7 +64,7 @@ export default function App(): JSX.Element {
 | `state(initial)` | `.value` を読み書きする。コンポーネント内またはモジュール直下で宣言する |
 | `computed(read)` | 読み取った依存先を追跡し、必要になったとき派生値を評価する。`.value` は読み取り専用 |
 | `batch(work)` | 複数の変更をまとめる。イベントハンドラー内では自動でまとめる |
-| `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる |
+| `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる。`computed` だけを読む場合、計算の結果が同じ（`Object.is`）なら再実行しない |
 | `useState(initial)` | コンポーネント内で値と更新関数を返す。更新関数には次の値か、直前の値から計算する関数を渡す |
 | `useEffect(work, deps)` | 描画後に実行する。依存の変更時や破棄時の後処理は work から返す |
 | `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さ・文字サイズの倍率 `fontScale`・高コントラスト `highContrast` を参照する。後者は変化を購読する |
@@ -68,6 +74,10 @@ export default function App(): JSX.Element {
 状態を変えると、その値を読んだコンポーネントだけが再評価されます。親が再評価されても、同じ文字や数だけを受け取る子は再評価されません。画面に出す値を状態ではない変数に置くと、変更しても表示に反映されない場合があります。
 
 オブジェクトの一部分だけを直接書き換えても通知されません。新しい値を `.value` に代入してください。フックは各描画で同じ順序になるように呼びます。再評価や画面破棄に備え、購読は `useEffect` の後処理で解除します。
+
+## フォーム
+
+`createForm` で値、変更の有無、検証エラー、送信中の状態をまとめて管理します。[使い方](../use/forms.md)
 
 ## 数値を動かす
 
