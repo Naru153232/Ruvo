@@ -2,7 +2,7 @@
 
 use std::fs::{self, File};
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -185,6 +185,11 @@ pub fn lint(root: &Path, source: &Path, entry: &str) -> Result<()> {
 	.map(drop)
 }
 
+/// 変換結果の保存先。消しても次の変換で作り直す。
+pub fn compiler_cache(root: &Path) -> PathBuf {
+	root.join(".velix/cache/compiler")
+}
+
 /// CSS、依存グラフと TypeScript を検査し、変換済みモジュールを返す。
 fn validate(
 	root: &Path,
@@ -202,17 +207,28 @@ fn validate(
 		"{} がありません。--root でアプリを指定してください",
 		config.display()
 	);
-	let (update, ui) = {
-		let mut compiler = Compiler::new(&root, entry);
-		let update = compiler.build_all()?;
-
-		(update, compiler.ui_summary().cloned().unwrap_or_default())
-	};
-	let status = typescript(&root, source)
+	// 型検査は別プロセスで進むので、先に起動して変換と重ねる。
+	let checker = typescript(&root, source)
 		.args(flags)
 		.args(["--noEmit", "--pretty", "false", "-p"])
 		.arg(config)
-		.status()
+		.spawn();
+	let mut compiler = Compiler::new(&root, entry).with_cache(compiler_cache(&root));
+	let update = match compiler.build_all() {
+		Ok(update) => update,
+		Err(error) => {
+			// 変換の失敗を先に知らせるため、型検査は待たずに終了させる。
+			if let Ok(mut checker) = checker {
+				let _ = checker.kill();
+				let _ = checker.wait();
+			}
+
+			return Err(error.into());
+		}
+	};
+	let ui = compiler.ui_summary().cloned().unwrap_or_default();
+	let status = checker
+		.and_then(|mut checker| checker.wait())
 		.context("TypeScript を起動できません。Node.js と npm install を確認してください")?;
 
 	if !status.success() {
