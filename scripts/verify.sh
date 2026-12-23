@@ -26,7 +26,7 @@ node --test crates/velix-shell-web/tests/web/*.mjs
 cargo build --locked --release -p velix-cli
 cli="${CARGO_TARGET_DIR:-target}/release/velix"
 "$cli" setup headless
-for sample in hello counter input touch motion navigation preferences device notifications; do
+for sample in hello counter input touch motion navigation preferences device notifications camera; do
 	"$cli" lint --root "examples/$sample"
 	"$cli" format --check --root "examples/$sample"
 done
@@ -48,4 +48,5 @@ done
 "$cli" test --frozen --root examples/device --press 常磐色 --press 茜色 \
 	--expect '#AC3546' --expect この環境ではコピーを利用できません
 "$cli" test --frozen --root examples/notifications --expect お茶の時間 --expect 非対応
+"$cli" test --frozen --root examples/camera --expect 旅の一枚 --expect この環境では利用できません
 node scripts/verify-examples.mjs "$cli"

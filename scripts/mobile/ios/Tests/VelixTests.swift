@@ -248,6 +248,16 @@ final class VelixTests: XCTestCase {
 		visible(app.staticTexts["初期設定に戻しました"])
 	}
 
+	/// 撮影を使えない環境では理由だけを伝え、許可の画面も操作ボタンも出さない。
+	func testCameraFallback() {
+		let app = openSample("camera")
+		visible(app.staticTexts["旅の一枚"])
+		visible(app.staticTexts["この環境では利用できません"])
+		XCTAssertFalse(app.buttons["写真を撮る"].exists)
+		XCTAssertFalse(app.buttons["写真を選ぶ"].exists)
+		XCTAssertFalse(app.alerts.firstMatch.exists)
+	}
+
 	/// 色の変更を文字列と選択状態で検査する。クリップボードは変更しない。
 	func testPalette() {
 		let app = openSample("device")

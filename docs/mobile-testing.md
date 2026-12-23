@@ -1,6 +1,6 @@
 # iOS と Android の画面を検査する
 
-CLI で同梱版をビルドし、OS が公開した要素の名前や座標から画面を操作します。ホストの実装をテスト用に差し替えません。カウンター、文字入力、星を結ぶ、読書ノート、配色設定、和の色見本、お茶の時間の 7 本を使います。
+CLI で同梱版をビルドし、OS が公開した要素の名前や座標から画面を操作します。ホストの実装をテスト用に差し替えません。カウンター、文字入力、星を結ぶ、読書ノート、配色設定、和の色見本、お茶の時間、旅の一枚の 8 本を使います。
 
 [開発環境](getting-started/README.md) を準備し、リポジトリ直下で次のコマンドを実行します。
 
@@ -40,9 +40,15 @@ node scripts/verify-android.mjs emulator-5554 input touch
 
 `emulator-5554` を起動済みの検査用 AVD のシリアル番号に置き換えます。`adb` が PATH にない場合は `ADB` に実行ファイルの場所を指定します。[実行スクリプト](../scripts/verify-android.mjs) は仮想端末であることを確認し、検査ごとに異なるアプリ ID を使います。入力の直前に対象のウィンドウを照合します。実行中は端末をほかの作業に使わないでください。
 
-末尾に `counter`、`input`、`touch`、`navigation`、`preferences`、`device`、`notifications`、`denied` の名前を並べると対象を絞れます。横画面の検査を有効にするときは自動回転を有効にした AVD を使います。検査はエミュレーターを 90 度ずつ合計 4 回回し、元の向きに戻します。検査のためにインストールした APK は終了時にアンインストールします。
+末尾に `counter`、`input`、`touch`、`navigation`、`preferences`、`device`、`notifications`、`denied`、`camera` の名前を並べると対象を絞れます。横画面の検査を有効にするときは自動回転を有効にした AVD を使います。検査はエミュレーターを 90 度ずつ合計 4 回回し、元の向きに戻します。検査のためにインストールした APK は終了時にアンインストールします。
 
-`input`、`touch`、`notifications` と `denied` では [検査用 APK](../scripts/mobile/android.mjs) を一時作成し、[Instrumentation](../scripts/mobile/android/VelixChecks.java) を起動します。アプリと同じローカル開発用の鍵で署名し、操作ごとに前面と検査用 ID を照合します。タッチイベントと文字入力は対象アプリのビューだけに送り、検査用 APK も終了時に取り除きます。
+`input`、`touch`、`notifications`、`denied` と `camera` では [検査用 APK](../scripts/mobile/android.mjs) を一時作成し、[Instrumentation](../scripts/mobile/android/VelixChecks.java) を起動します。アプリと同じローカル開発用の鍵で署名し、操作ごとに前面と検査用 ID を照合します。タッチイベントと文字入力は対象アプリのビューだけに送り、検査用 APK も終了時に取り除きます。
+
+## 合成画像でプレビューを検査する
+
+`camera` の通常起動では、Android は「写真を撮る」と最初の絵、iOS は非対応の案内を検査します。Android はカメラ機能を備えた AVD を使います。
+
+[撮影専用の検査](../scripts/mobile/android/CameraChecks.java) はアプリ内から開く画面を [ActivityMonitor](https://developer.android.com/reference/android/app/Instrumentation.ActivityMonitor) で受け止め、撮影用の Intent にもう一つ起動を止める処理を登録してからボタンを押します。OS のカメラ画面は開きません。外部への要求にデータ、URI や読み書きの許可が含まれないことを確認します。合成した二色の画像を返し、検査用アプリの描画面だけを `PixelCopy` で読み、左右の色と消去を調べます。画像をディスクに保存しません。
 
 ## 両環境での通知の検査
 
@@ -60,5 +66,6 @@ node scripts/verify-android.mjs emulator-5554 input touch
 | 配色設定 | ダークを選び、保存後にアプリを再起動して設定を復元し、初期化 |
 | 和の色見本 | 藍色から茜色への変更、`#AC3546`、読み仮名と選択中の状態を照合。コピー操作は行わない |
 | お茶の時間 | 許可と拒否、設定の再確認、許可後の明示的な投稿。Android は登録された件数、識別子、題名と本文も検査 |
+| 旅の一枚 | Android は 800 × 400 → 640 × 320 の縮小、撮り直しの中止、壊れた結果と大きすぎる画像の拒否、前の画像の維持、消去と再試行。iOS は案内だけが表示されること |
 
 日本語の検査は OS の入力 API に候補と確定文字を送る方式です。キーボードの設定や辞書は変更しません。実際の日本語キーボードでの候補選択、実機での触感や音声読み上げは別に検証します。開発中の差し替えと復旧については [確認記録](verification.md) を参照してください。

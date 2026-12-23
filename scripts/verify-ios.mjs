@@ -33,7 +33,7 @@ function configuration(reference) {
 const cases = {
 	counter: "testCounter", input: "testTyping", touch: "testTouches",
 	navigation: "testNavigation", device: "testPalette", preferences: "testStorage",
-	notifications: "testNotifications", denied: "testDenial",
+	notifications: "testNotifications", denied: "testDenial", camera: "testCameraFallback",
 };
 const selected = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(cases);
 assert(selected.every((name) => Object.hasOwn(cases, name)), "サンプルの名前を確認してください");

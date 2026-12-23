@@ -38,7 +38,7 @@ function compile(dir, id, target) {
 	<instrumentation android:name="${runner}" android:targetPackage="${target}" />
 </manifest>`);
 	run(join(java, "javac"), "-encoding", "UTF-8", "--release", "11", "-Xlint:-options",
-		"-classpath", lib, "-d", "classes", source);
+		"-classpath", lib, "-d", "classes", source, resolve("scripts/mobile/android/CameraChecks.java"));
 	run(join(java, "jar"), "cf0M", "tests.jar", "-C", "classes", ".");
 	run(join(java, "java"), "-cp", join(tools, "lib/d8.jar"), "com.android.tools.r8.D8",
 		"--min-api", "26", "--lib", lib, "--output", ".", "tests.jar");
@@ -55,7 +55,7 @@ function compile(dir, id, target) {
 
 /** 検査専用のアプリ ID と実行結果を照合し、成功・失敗にかかわらずテスト APK を外す。 */
 export function verifyInput(root, target, adb) {
-	assert.match(target, /^dev\.velix\.verify\.v\d+\.(input|touch|notifications|denied)$/);
+	assert.match(target, /^dev\.velix\.verify\.v\d+\.(input|touch|notifications|denied|camera)$/);
 	const id = target + ".tests";
 	const apk = compile(join(root, id), id, target);
 	assert.equal(adb("shell", "pm", "list", "packages", id).trim(), "");

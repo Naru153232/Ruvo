@@ -20,6 +20,7 @@
 | Phase 7 | [和の色見本](../examples/device/src/App.tsx) と [端末操作](../crates/velix-engine/tests/device.rs) | Android の APK で「茜色」をタップし、ホームから復帰後も色コードと選択が一致。コピーと触覚の要求はテスト用の記録先で確認 |
 | Phase 7 | [テキストファイル](api/files.md) と [実ファイルの検査](../crates/velix-storage/tests/files.rs) | 同梱版を Mac、iOS シミュレーター、Android エミュレーター、ローカルの Web で 2 回開き、同名作成の拒否、先頭の BOM、改行、NUL、日本語と絵文字の復元、一覧、中止、削除、起動回数 1 → 2 を確認 |
 | Phase 7 | [お茶の時間](../examples/notifications/src/App.tsx) と [許可と中止の試験](../crates/velix-engine/tests/notifications.rs) | iOS と Android の仮想端末で許可と拒否、投稿を確認。iOS は再起動後の許可状態、Android は登録された日本語の題名と本文、一件への置き換えも確認。Mac と Web は設定の照会だけを行い、利用者の通知設定は変更せず。Web の許可と投稿は代役で検査 |
+| Phase 7 | [旅の一枚](../examples/camera/src/App.tsx) と [合成画像の検査](../scripts/mobile/android/CameraChecks.java) | Android の描画面で横長画像の色と消去、撮り直しの中止・不正な形式・サイズ上限を確認。Web で 320 × 568 と 640 × 360 の画面を使い、横長 PNG の表示、中止、壊れた JPEG の拒否、縦長 JPEG への置換と消去を確認。実際のカメラと個人の写真は未使用 |
 | 機能の選択 | `velix inspect --json` と [同梱版の検査](../scripts/verify-runtime.mjs) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
 | 文字揃え | [ネイティブ版](../crates/velix-text-parley/tests/layout.rs) と [Web](../crates/velix-shell-web/tests/text.rs) | 中央と末尾の位置、折り返しと両端揃え、ネイティブの字形・選択範囲・キャレットの位置を検査 |
 | 読書メモ | [読書ノートの保存試験](../crates/velix-engine/tests/navigation.rs) | iOS と Android で入力、保存、再起動後の復元、削除の取り消しと確定、再起動後の空の一覧を確認。Web は日本語の保存と再読み込み、削除を確認。QuickJS で排他制御の競合を再現し、読み込みの再試行と保存失敗時の下書き保持を検査 |
@@ -43,12 +44,12 @@
 | 検証 | 結果 |
 |---|---|
 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | 成功 |
-| `cargo test --locked --workspace` | 通常 362 件成功。標準で保留の 5 件も個別に実行して成功 |
+| `cargo test --locked --workspace` | 通常 368 件成功。標準で保留の 5 件も個別に実行して成功 |
 | 個別に実行した 5 件 | Node.js を使う型エラーからの復帰と再整形、AVD 接続、QuickJS と JavaScriptCore の反復更新 |
-| SDK と Web | TypeScript の厳密な型検査、SDK 78 件、Web 11 件、SDK 単体の Hello とカウンター例が成功 |
-| サンプル | 9 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
+| SDK と Web | TypeScript の厳密な型検査、SDK 85 件、Web 12 件、SDK 単体の Hello とカウンター例が成功 |
+| サンプル | 10 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
 | モバイルの画面 | [同梱版の統合テスト](mobile-testing.md) で iOS と Android の各 7 サンプルが成功。文字とボタンの識別、画面の回転、復帰、英数字入力、消去、遷移、保存の復元、選色、2 本指の操作、日本語の編集、通知の許可と拒否を確認。iOS は画面操作 8 件とテストホスト 2 件、Android は画面操作 8 件とアプリ内の API 検査 4 件 |
-| ホストの追加検査 | macOS は 8 通り、iOS と Android は 16 通りの同梱用 feature で Clippy が成功。Android は開発版と同梱版 16 通りの JNI 試験も成功 |
+| ホストの追加検査 | macOS は 8 通り、iOS は 16 通り、Android は 32 通りの同梱用 feature で Clippy が成功。Android は開発版と同梱版 32 通りの JNI 試験も成功 |
 | 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.mjs) と [ネイティブ](../scripts/verify-runtime.mjs) の既知の開発用識別子の照合を含む |
 
 ## 履歴と戻る操作の検査
@@ -67,6 +68,19 @@
 | Web | 0.76 秒 | 174,997,504 B | 840,036 B | 868 KiB |
 
 同梱版には開発用通信がないため、画面操作時の差し替え時間は測っていません。反復検査はカウンターで各 1 万回実行し、最後に読み取ったテストプロセスの RSS は QuickJS で 14,000 KiB、JavaScriptCore で 59,424 KiB でした。アプリ起動時の常駐メモリと測定条件が異なります。
+
+## 写真のプレビューを使うアプリの計測
+
+[旅の一枚](../examples/camera/src/App.tsx) を `/usr/bin/time -lp target/release/velix build android --root examples/camera --optimize size` で作成し、対象名を替えて各環境で一回ずつ測りました。二回目はビルド済みホストを再利用しました。各時間には型検査と梱包が含まれます。初回にも Cargo の中間生成物があり、別のビルドと同時に走っています。クリーンビルドや統計上の代表値としては使えません。
+
+| 対象 | ホスト再構築時 | 再利用時 | 再利用時の最大 RSS | 成果物 | ディスク使用量 |
+|---|---:|---:|---:|---:|---:|
+| macOS | 15.21 秒 | 0.64 秒 | 173,850,624 B | 2,491,628 B | 2,444 KiB |
+| iOS シミュレーター | 14.36 秒 | 0.44 秒 | 171,311,104 B | 2,473,534 B | 2,424 KiB |
+| Android arm64 | 5.73 秒 | 0.77 秒 | 167,460,864 B | 4,670,069 B | 4,564 KiB |
+| Web | 16.53 秒 | 0.34 秒 | 165,445,632 B | 821,333 B | 848 KiB |
+
+`aapt2 dump permissions` で同梱版の APK に権限要求がないことを確認しました。iOS と macOS は非対応時の表示を含む同梱版です。実際の撮影中のメモリはカメラを開いていないため未測定です。同梱版では保存時の差し替えを行いません。開発用のカウンターを別途 1 万回更新し、テストプロセスの最終 RSS は QuickJS で 13,984 KiB、JavaScriptCore で 60,000 KiB でした。
 
 ## 通知サービスの応答がない場合
 

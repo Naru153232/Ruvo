@@ -1,4 +1,4 @@
-/** 検査用同梱版の画面に複数指、IME、通知の操作を送り、結果を確かめる。 */
+/** 検査用同梱版の画面に複数指、IME、通知と撮影の操作を送り、結果を確かめる。 */
 package dev.velix.checks;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
@@ -41,13 +41,14 @@ public final class VelixChecks extends Instrumentation {
 		int code = Activity.RESULT_CANCELED;
 		try {
 			target = getTargetContext().getPackageName();
-			check(target.matches("dev\\.velix\\.verify\\.v[0-9]+\\.(touch|input|notifications|denied)"), "対象の識別子");
+			check(target.matches("dev\\.velix\\.verify\\.v[0-9]+\\.(touch|input|notifications|denied|camera)"), "対象の識別子");
 			window = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
 			activity = startActivitySync(new Intent()
 					.setClassName(target, "dev.velix.shell.MainActivity")
 					.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
 			if (target.endsWith(".touch")) touches();
 			else if (target.endsWith(".input")) composition();
+			else if (target.endsWith(".camera")) new CameraChecks(this).exercise();
 			else notifications(target.endsWith(".notifications"));
 			result.putString("stream", "OK " + target + "\n");
 			code = Activity.RESULT_OK;
@@ -78,7 +79,7 @@ public final class VelixChecks extends Instrumentation {
 	}
 
 	/** 描画と読み上げ用の要素の更新を待つ。 */
-	private AccessibilityNodeInfo visible(String label) {
+	AccessibilityNodeInfo visible(String label) {
 		long limit = SystemClock.uptimeMillis() + 5000;
 		do {
 			AccessibilityNodeInfo match = find(window.getRootInActiveWindow(), label);
@@ -163,7 +164,7 @@ public final class VelixChecks extends Instrumentation {
 	}
 
 	/** メインスレッドで前面の画面を照合する。検査用ビューの外に入力を送らない。 */
-	private View focused() {
+	View focused() {
 		check(activity.hasWindowFocus(), "ウィンドウのフォーカス");
 		View view = activity.getCurrentFocus();
 		check(view != null && view.isShown() && view.getWidth() > 0, "描画面のフォーカス");
@@ -171,7 +172,7 @@ public final class VelixChecks extends Instrumentation {
 	}
 
 	/** メインスレッドでの失敗も検査の呼び出し元へ伝える。 */
-	private void main(Runnable run) throws Exception {
+	void main(Runnable run) throws Exception {
 		FutureTask<Void> job = new FutureTask<>(run, null);
 		runOnMainSync(job);
 		job.get(5, TimeUnit.SECONDS);

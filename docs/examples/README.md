@@ -13,6 +13,7 @@ Velix のソースのルートで実行します。開発を終えるときは C
 | [画面の配色](../../examples/preferences/src/App.tsx) | [設定の保存](../api/storage.md)、再起動時の復元と初期化 | `velix dev macos --root examples/preferences` |
 | [和の色見本](../../examples/device/src/App.tsx) | [色コードのコピーと触覚](../api/device.md)、非対応時も使える選色 | `velix dev ios --root examples/device` |
 | [お茶の時間](../../examples/notifications/src/App.tsx) | [許可の確認と通知の投稿](../api/notifications.md) | `velix dev ios android --root examples/notifications` |
+| [旅の一枚](../../examples/camera/src/App.tsx) | [写真のプレビュー](../api/camera.md)、撮り直し、消去 | `velix dev android web --root examples/camera` |
 
 ## 画面なしで操作する
 

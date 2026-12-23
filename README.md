@@ -102,6 +102,14 @@ open examples/notifications/dist/macos/Velix.app
 
 [お茶の時間](examples/notifications/src/App.tsx) は起動時に通知の設定を読みます。「通知の許可を求める」と「通知を送る」は別々の操作です。[通知のガイド](docs/api/notifications.md) では、実際の通知を出さずに試す方法も紹介しています。
 
+## 一枚の写真を表示する
+
+```sh
+velix dev android web --root examples/camera
+```
+
+[旅の一枚](examples/camera/src/App.tsx) は押下後に Android の撮影画面か Web の画像選択を開きます。写真は長辺 640 画素までのプレビューとして画面に置きます。[撮影のガイド](docs/api/camera.md) で実際のカメラや写真を使わない試し方も説明します。
+
 ## 目的から探す
 
 | 目的 | 読むもの |
