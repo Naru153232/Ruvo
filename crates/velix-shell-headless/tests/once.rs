@@ -33,6 +33,7 @@ fn update(click: &str) -> String {
 				button.on { background: #ff0000 }"
 				.into(),
 		}],
+		assets: Vec::new(),
 		removed: Vec::new(),
 	})
 	.to_json()

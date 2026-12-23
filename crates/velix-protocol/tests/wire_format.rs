@@ -3,7 +3,7 @@
 
 use serde_json::json;
 use velix_protocol::{
-	EngineError, EngineMessage, Module, PROTOCOL_VERSION, ServerMessage, Style, Update,
+	Asset, EngineError, EngineMessage, Module, PROTOCOL_VERSION, ServerMessage, Style, Update,
 };
 
 /// 接続開始の形を確認する。
@@ -35,6 +35,10 @@ fn update_is_flat_and_omits_a_missing_map() {
 			id: "src/app.css".into(),
 			css: ".a{}".into(),
 		}],
+		assets: vec![Asset {
+			id: "src/logo.png".into(),
+			data: vec![0, 255, 16, 7],
+		}],
 		removed: vec!["src/old.ts".into()],
 	});
 	assert_eq!(
@@ -45,8 +49,13 @@ fn update_is_flat_and_omits_a_missing_map() {
 			"entry": "src/main.tsx",
 			"modules": [{"id": "src/main.tsx", "code": "export {}"}],
 			"styles": [{"id": "src/app.css", "css": ".a{}"}],
+			"assets": [{"id": "src/logo.png", "data": "AP8QBw=="}],
 			"removed": ["src/old.ts"],
 		})
+	);
+	assert_eq!(
+		ServerMessage::from_json(&message.to_json()).unwrap(),
+		message
 	);
 }
 
@@ -58,6 +67,14 @@ fn update_lists_default_to_empty() {
 		panic!("更新が必要です")
 	};
 	assert!(update.modules.is_empty() && update.styles.is_empty() && update.removed.is_empty());
+	assert!(update.assets.is_empty());
+}
+
+/// 壊れたアセットを、空として扱わずに断ることを確認する。
+#[test]
+fn broken_asset_data_is_rejected() {
+	let json = r#"{"type":"update","rev":1,"entry":"a.js","assets":[{"id":"a.png","data":"?"}]}"#;
+	assert!(ServerMessage::from_json(json).is_err());
 }
 
 /// 知らない項目を無視することを確認する。
