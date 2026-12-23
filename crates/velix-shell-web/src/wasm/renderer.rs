@@ -28,9 +28,11 @@ impl FontTable {
 		if let Some(id) = self.0.borrow().ids.get(font) {
 			return *id;
 		}
+
 		let mut fonts = self.0.borrow_mut();
 		// 指定した書体にない文字は、OS のフォントより先にアプリの書体で探す。
 		let id = ffi::font_register(&format!("{}{}", font.to_css(), fonts.fallback));
+
 		fonts.ids.insert(font.clone(), id);
 		id
 	}
@@ -45,6 +47,7 @@ impl Measure for FontTable {
 	/// フォントが持つ高さを読む。
 	fn metrics(&self, font: &FontKey) -> FontMetrics {
 		let (ascent, descent) = ffi::font_metrics(self.id(font));
+
 		FontMetrics { ascent, descent }
 	}
 
@@ -55,13 +58,16 @@ impl Measure for FontTable {
 				return Err("ブラウザがこのフォントを読めません".to_owned());
 			}
 		}
+
 		let mut fonts = self.0.borrow_mut();
 		// 別名はどれも同じ書体なので、候補には1つだけ加える。
 		let name = format!(", {}", css_string(&file.families[0]));
+
 		if !fonts.fallback.contains(&name) {
 			fonts.fallback.push_str(&name);
 			fonts.ids.clear();
 		}
+
 		Ok(())
 	}
 }
@@ -88,6 +94,7 @@ impl CanvasRenderer {
 			Command::Quad { points, color } => {
 				let [a, b, c, d] = points;
 				let points = [a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y];
+
 				ffi::draw_quad(&points, pack(*color));
 			}
 			Command::Shadow {
@@ -97,6 +104,7 @@ impl CanvasRenderer {
 				cutout,
 			} => {
 				let cutout = cutout.as_ref().map(flatten);
+
 				ffi::draw_shadow(&flatten(shape), *blur, pack(*color), cutout.as_ref());
 			}
 			// 字形を直接描く方法が Canvas にはなく、Web の文字の配置もこの命令を作らない。
@@ -104,6 +112,7 @@ impl CanvasRenderer {
 			Command::Text(run) => self.draw_text(run),
 			Command::Image { id, rect, clip } => {
 				let rect = [rect.x, rect.y, rect.width, rect.height];
+
 				ffi::draw_image(*id, &rect, &flatten(clip));
 			}
 			Command::PushClip(shape) => ffi::draw_push_clip(&flatten(shape)),
@@ -120,19 +129,25 @@ impl CanvasRenderer {
 		let color = pack(style.color);
 		let font = self.fonts.id(&FontKey::new(style));
 		let (x, y) = (run.origin.x, run.origin.y);
+
 		ffi::draw_text(font, &run.text, x, y, color, style.letter_spacing);
+
 		if !style.underline && !style.strikethrough {
 			return;
 		}
+
 		let width = ffi::font_width(font, style.letter_spacing, &run.text);
 		let thickness = (style.size / 16.0).max(1.0);
 		let line = |top: f32| {
 			let rect = Rect::new(x, top, width, thickness);
+
 			ffi::draw_fill(&flatten(&rect.into()), color);
 		};
+
 		if style.underline {
 			line(y + style.size * 0.1);
 		}
+
 		if style.strikethrough {
 			line(y - style.size * 0.3);
 		}
@@ -148,9 +163,11 @@ impl Renderer for CanvasRenderer {
 	/// 命令を順に描く。Canvas 2D は失敗を返さず、失われた描画面には何も描かない。
 	fn render(&mut self, scene: &Scene) -> Result<(), RenderError> {
 		ffi::draw_begin(scene.scale, pack(scene.background));
+
 		for command in &scene.commands {
 			self.draw(command);
 		}
+
 		Ok(())
 	}
 
@@ -163,12 +180,14 @@ impl Renderer for CanvasRenderer {
 /// 図形を単色かグラデーションで塗る。
 fn draw_fill(shape: &RoundedRect, brush: &Brush) {
 	let shape = flatten(shape);
+
 	match brush {
 		Brush::Solid(color) => ffi::draw_fill(&shape, pack(*color)),
 		Brush::Linear { from, to, stops } => {
 			let offsets: Vec<f32> = stops.iter().map(|stop| stop.0).collect();
 			let colors: Vec<u32> = stops.iter().map(|stop| pack(stop.1)).collect();
 			let line = [from.x, from.y, to.x, to.y];
+
 			ffi::draw_gradient(&shape, &line, &offsets, &colors);
 		}
 	}
@@ -178,6 +197,7 @@ fn draw_fill(shape: &RoundedRect, brush: &Brush) {
 fn flatten(shape: &RoundedRect) -> Shape {
 	let RoundedRect { rect, radii } = shape;
 	let [a, b, c, d] = *radii;
+
 	[rect.x, rect.y, rect.width, rect.height, a, b, c, d]
 }
 

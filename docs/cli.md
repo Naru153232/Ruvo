@@ -31,6 +31,8 @@ velix dev android --device Pixel_10_Pro
 velix dev headless
 ```
 
+起動先を省略した `velix dev` は、そのプロジェクトで前回使った起動先を使います。記録がなければ、Mac では macOS、ほかでは Web を起動し、設定の `platforms` に含まれない場合はその先頭を使います。`--device` で選んだ iOS と Android の端末も覚え、次の起動でその端末があれば使います。`emulator-5554` のような ID は起動順で変わるので覚えません。記録は `VELIX_HOME` の `last/` に置き、プロジェクトには書きません。
+
 端末名は例です。手元で `velix devices` の結果を確認してください。`--device` は起動対象に共通の値なので、異なるモバイル端末名を同時に指定することはできません。
 
 | 引数 | 意味 |
@@ -55,7 +57,7 @@ velix inspect --json
 velix benchmark --iterations 100 --json
 ```
 
-- `check` は OXC、CSS、依存解決、公式 TypeScript による型検査を行います。`lint` は未使用の宣言、引数、戻り値の漏れや switch のフォールスルーも検査します。
+- `check` は OXC、CSS、依存解決、公式 TypeScript による型検査を行います。Engine が読めない CSS は `警告 src/App.css:3 …` の形で表示し、検査は成功します。`lint` は未使用の宣言、引数、戻り値の漏れや switch のフォールスルーも検査します。
 - `format` は公式 TypeScript の言語サービスで `src` 内の TS、TSX、JS、JSX とルートの `velix.config.ts` を整形します。CSS、生成済みの型、宣言ファイル、隠しディレクトリ、シンボリックリンクは対象外です。`--check` は書き込まず、差分があれば失敗します。
 - `test` は型検査後に headless ホストで実際のアプリを動かします。`--press` を記述順に行った後、`--expect` をすべて検査します。名前が同じ複数のボタン、無効なボタン、存在しないラベルは失敗です。`--snapshot 画面.png` は成功した場合に新規保存します。
 - `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。`--json` の `nativeFeatures` は、同梱する SDK が必要とする `storage`、`files`、`haptics`、`notifications`、`camera`、[明示設定を反映した `location`](api/location.md) を示します。[対象 OS が実装する機能](decisions/features.md) だけをビルドします。ネイティブホストの容量は別です。

@@ -27,6 +27,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | objc2-core-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 6 |
 | objc2-core-graphics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 10 |
 | objc2-core-haptics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
+| objc2-core-location | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-foundation | 0.3.2 | MIT | 7 |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 12 |
 | objc2-ui-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 19 |
@@ -191,7 +192,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | objc2-cloud-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-core-data | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-core-image | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
-| objc2-core-location | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-core-services | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 7 |
 | objc2-core-text | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 11 |
 | objc2-core-video | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 11 |

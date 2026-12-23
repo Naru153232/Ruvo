@@ -1,6 +1,8 @@
 // 位置を求める操作を一回に限り、終了、中止、時間切れで待機を解く。
 import { onAppEvent } from "velix/app";
-import { DeviceError, deviceError, host, submit, takeGesture, task } from "velix/operation";
+import {
+	DeviceError, deviceError, host, submit, takeGesture, task, whenSettled,
+} from "velix/operation";
 import type { DeviceTask, Fail, Finish } from "velix/operation";
 import { runtime } from "velix/runtime";
 import { geolocation, locate, query } from "velix/location-web";
@@ -123,8 +125,7 @@ function permission(): DeviceTask<LocationPermission> {
 			checking = undefined;
 		}
 	}
-	void request.then(done, done);
-	return request;
+	return whenSettled(request, done);
 }
 
 /** 利用者が押した瞬間の操作を一度だけ使う。取得結果は SDK に保存しない。 */
@@ -155,8 +156,7 @@ function current(): DeviceTask<Position> {
 			pending = undefined;
 		}
 	}
-	void request.then(done, done);
-	return request;
+	return whenSettled(request, done);
 }
 
 /** 画面の背面移行と開発中のモジュール差し替えで値を受け取らないようにする。 */

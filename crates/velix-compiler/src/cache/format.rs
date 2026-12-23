@@ -45,6 +45,7 @@ fn field(out: &mut Vec<u8>, value: &str) {
 pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 	let size = input.source.len() + script.code.len() + script.map.as_ref().map_or(0, String::len);
 	let mut body = Vec::with_capacity(size + 256);
+
 	field(&mut body, input.id);
 	field(&mut body, if input.entry { "1" } else { "0" });
 	field(&mut body, input.source);
@@ -57,6 +58,7 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 			ui.static_elements, ui.dynamic_elements, ui.static_leaves
 		)
 	});
+
 	field(&mut body, &ui);
 	field(&mut body, &script.imports.len().to_string());
 
@@ -67,6 +69,7 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 
 	let head = format!("{MAGIC}\n{}\n{:016x}\n", input.version, checksum(&body));
 	let mut out = Vec::with_capacity(head.len() + body.len());
+
 	out.extend_from_slice(head.as_bytes());
 	out.append(&mut body);
 	out
@@ -82,6 +85,7 @@ impl<'a> Reader<'a> {
 	fn line(&mut self) -> Option<&'a str> {
 		let end = self.rest.iter().position(|byte| *byte == b'\n')?;
 		let (line, rest) = self.rest.split_at(end);
+
 		self.rest = &rest[1..];
 		std::str::from_utf8(line).ok()
 	}
@@ -95,6 +99,7 @@ impl<'a> Reader<'a> {
 		}
 
 		let (value, rest) = self.rest.split_at(length);
+
 		self.rest = &rest[1..];
 		std::str::from_utf8(value).ok()
 	}
@@ -151,6 +156,7 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 	let map = reader.field()?;
 	let ui = ui(reader.field()?)?;
 	let count: usize = reader.field()?.parse().ok()?;
+
 	// 1 件は指定子と解決先で 6 バイト以上になる。件数が壊れていれば確保せずに外す。
 	if count > reader.rest.len() / 6 {
 		return None;

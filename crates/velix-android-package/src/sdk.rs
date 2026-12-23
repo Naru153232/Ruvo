@@ -52,6 +52,7 @@ impl AndroidSdk {
 					"Android Studio で SDK を入れるか、ANDROID_HOME に場所を設定してください。",
 				)
 			})?;
+
 		Self::open(&root, variable("ANDROID_NDK_HOME"), variable("JAVA_HOME"))
 	}
 
@@ -78,6 +79,7 @@ impl AndroidSdk {
 			.ok_or_else(|| install("Android NDK", "ndk;28.2.13676358"))?;
 		let toolchain =
 			toolchain(&ndk).ok_or_else(|| install("Android NDK の clang", "ndk;28.2.13676358"))?;
+
 		Ok(Self {
 			root: root.to_owned(),
 			platform,
@@ -122,6 +124,7 @@ impl AndroidSdk {
 		{
 			return version.trim_matches('"').to_owned();
 		}
+
 		std::process::Command::new(self.java_tool("javac"))
 			.arg("-version")
 			.output()
@@ -140,6 +143,7 @@ impl AndroidSdk {
 			.lines()
 			.find_map(|line| line.strip_prefix("Pkg.Revision")?.split('=').nth(1))
 			.unwrap_or("unknown");
+
 		format!(
 			"platform={:?} build-tools={:?} ndk={} min-sdk={MIN_SDK} package={} jdk={}",
 			self.platform.0,
@@ -167,6 +171,7 @@ impl AndroidSdk {
 			"--target={target}{MIN_SDK} '--sysroot={}'",
 			sysroot.display()
 		);
+
 		vec![
 			(
 				format!("CARGO_TARGET_{}_LINKER", lower.to_uppercase()),
@@ -219,11 +224,13 @@ fn default_root() -> Option<PathBuf> {
 	if cfg!(windows) {
 		return Some(PathBuf::from(env::var_os("LOCALAPPDATA")?).join("Android/Sdk"));
 	}
+
 	let folder = if cfg!(target_os = "macos") {
 		"Library/Android/sdk"
 	} else {
 		"Android/Sdk"
 	};
+
 	Some(env::home_dir()?.join(folder))
 }
 

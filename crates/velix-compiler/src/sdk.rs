@@ -163,6 +163,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/controls.ts"),
 	),
 	(
+		"velix/overlay",
+		"overlay.ts",
+		include_str!("../../../packages/velix/src/overlay.ts"),
+	),
+	(
+		"velix/picker",
+		"picker.ts",
+		include_str!("../../../packages/velix/src/picker.ts"),
+	),
+	(
 		"velix/layout",
 		"layout.ts",
 		include_str!("../../../packages/velix/src/layout.ts"),
@@ -209,6 +219,7 @@ pub(crate) fn lookup(name: &str) -> Option<Result<&'static Embedded, &'static Di
 	let result = CACHE[index].get_or_init(|| {
 		// SDK 内の import は組み込み ID だけなのでプロジェクトのルートは不要。
 		let compiled = script::compile(Path::new(""), file, source).map_err(Diagnostics)?;
+
 		Ok(Embedded {
 			module: Module {
 				id: id.to_string(),
@@ -218,6 +229,7 @@ pub(crate) fn lookup(name: &str) -> Option<Result<&'static Embedded, &'static Di
 			imports: compiled.imports,
 		})
 	});
+
 	Some(result.as_ref())
 }
 
@@ -230,27 +242,25 @@ fn implementation(
 	let ImportSpecifier(item) = name else {
 		return None;
 	};
+
 	match (source, crate::module::name_of(&item.imported).as_str()) {
 		("velix", "animate" | "spring") => Some("velix/animation"),
 		(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
-			| "batch" | "computed" | "effect" | "state" | "useEffect" | "useState" | "View"
-			| "Text" | "Button" | "Input" | "TextArea" | "Image",
+			| "createElement" | "batch" | "computed" | "effect" | "state" | "useEffect"
+			| "useState" | "View" | "Text" | "Button" | "Input" | "TextArea" | "Image",
 		) => Some("velix/core"),
 		(
 			"velix",
-			"Column"
-				| "Container"
-				| "Divider"
-				| "Row"
-				| "SafeAreaView"
-				| "ScrollView"
-				| "Spacer",
+			"Column" | "Container" | "Divider" | "Row" | "SafeAreaView" | "ScrollView" | "Spacer"
+			| "Stack",
 		) => Some("velix/layout"),
-		("velix", "Checkbox" | "Progress" | "Radio" | "Spinner" | "Switch") => {
+		("velix", "Checkbox" | "Icon" | "Progress" | "Radio" | "Slider" | "Spinner" | "Switch") => {
 			Some("velix/controls")
 		}
+		("velix", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("velix/overlay"),
+		("velix", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("velix/picker"),
 		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
 		("velix/device", "DeviceError") => Some("velix/operation"),
 		("velix/device", "Location") => Some("velix/location"),
@@ -275,10 +285,13 @@ pub(crate) fn split_imports<'a>(
 		if matches!(import.source.value.as_str(), Some("velix" | "velix/device"))
 			&& import.with_clause.is_none())
 	};
+
 	if !program.body.iter().any(candidate) {
 		return;
 	}
+
 	let new_body = ArenaVec::with_capacity_in(program.body.len(), &allocator);
+
 	for statement in std::mem::replace(&mut program.body, new_body) {
 		if candidate(&statement)
 			&& let Statement::ImportDeclaration(import) = &statement
@@ -293,20 +306,26 @@ pub(crate) fn split_imports<'a>(
 			// 画面の接続は従来どおり補間の前に一度行う。補間だけを使う場合も必要。
 			let mut used = Vec::new();
 			let init = (source == "velix").then_some("velix/core");
+
 			for target in init.into_iter().chain(targets) {
 				if used.contains(&target) {
 					continue;
 				}
+
 				used.push(target);
 				let mut part = import.clone_in(allocator);
+
 				part.source.value = target.into();
 				part.source.raw = None;
+
 				if let Some(names) = &mut part.specifiers {
 					names.retain(|item| implementation(source, item) == Some(target));
+
 					if names.is_empty() {
 						part.specifiers = None;
 					}
 				}
+
 				program.body.push(Statement::ImportDeclaration(part));
 			}
 		} else {

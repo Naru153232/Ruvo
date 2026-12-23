@@ -30,6 +30,8 @@ struct AccessibleElement<'a> {
 	description: Option<&'a str>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	live: Option<&'static str>,
+	#[serde(skip_serializing_if = "std::ops::Not::not")]
+	multiline: bool,
 }
 
 /// スライダーと進み具合の値。
@@ -44,6 +46,7 @@ struct Range {
 pub fn encode_semantics(nodes: &[SemanticsNode]) -> serde_json::Result<String> {
 	let mut output = Vec::new();
 	let mut writer = serde_json::Serializer::new(&mut output);
+
 	writer.collect_seq(nodes.iter().map(element))?;
 	Ok(String::from_utf8(output).expect("serde_json の出力は UTF-8"))
 }
@@ -51,6 +54,7 @@ pub fn encode_semantics(nodes: &[SemanticsNode]) -> serde_json::Result<String> {
 /// 1つの要素を渡す形にする。
 fn element(node: &SemanticsNode) -> AccessibleElement<'_> {
 	let (rect, state) = (node.bounds, &node.state);
+
 	AccessibleElement {
 		id: node.id.to_string(),
 		role: role_name(node.role),
@@ -79,6 +83,7 @@ fn element(node: &SemanticsNode) -> AccessibleElement<'_> {
 			Live::Polite => Some("polite"),
 			Live::Assertive => Some("assertive"),
 		},
+		multiline: state.multiline,
 	}
 }
 
@@ -120,6 +125,7 @@ mod tests {
 		};
 		let data: serde_json::Value =
 			serde_json::from_str(&encode_semantics(&[node]).unwrap()).unwrap();
+
 		assert_eq!(data[0]["id"], u64::MAX.to_string());
 		assert_eq!(data[0]["role"], "button");
 		assert_eq!(data[0]["label"], "増やす <＋>");

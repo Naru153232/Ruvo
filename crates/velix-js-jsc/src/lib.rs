@@ -28,9 +28,11 @@ impl JscEngine {
 	pub fn new() -> Result<Self, ScriptError> {
 		// SAFETY: null を渡すと、標準のグローバルを持つ実行環境が作られる。
 		let context = unsafe { ffi::JSGlobalContextCreate(ptr::null_mut()) };
+
 		if context.is_null() {
 			return Err(message("JavaScriptCore の実行環境を作れません"));
 		}
+
 		Ok(Self { context })
 	}
 
@@ -40,6 +42,7 @@ impl JscEngine {
 	fn run(&self, action: impl FnOnce(*mut ValueRef) -> ValueRef) -> Result<ValueRef, ValueRef> {
 		let mut exception = NO_VALUE;
 		let value = action(&mut exception);
+
 		if exception.is_null() {
 			Ok(value)
 		} else {
@@ -50,6 +53,7 @@ impl JscEngine {
 	/// プロパティを読む。読む途中で例外が起きたら、その値を `Err` で返す。
 	fn property(&self, object: ValueRef, name: &str) -> Result<ValueRef, ValueRef> {
 		let name = OwnedText::new(name);
+
 		// SAFETY: object はこの実行環境のオブジェクトで、name は呼び出しの間有効である。
 		self.run(|exception| unsafe {
 			ffi::JSObjectGetProperty(self.context, object, name.as_ptr(), exception)
@@ -73,6 +77,7 @@ impl JscEngine {
 				&mut exception,
 			))
 		};
+
 		text.filter(|_| exception.is_null())
 			.map(|text| text.to_string())
 	}
@@ -85,8 +90,10 @@ impl JscEngine {
 			if !ffi::JSValueIsNumber(self.context, value) {
 				return None;
 			}
+
 			ffi::JSValueToNumber(self.context, value, ptr::null_mut())
 		};
+
 		(number >= 1.0).then_some(number as u32)
 	}
 
@@ -97,6 +104,7 @@ impl JscEngine {
 				.filter(|text| !text.is_empty())
 				.unwrap_or_else(|| "内容を読めない例外が起きました".into()),
 		);
+
 		if self.is_object(exception) {
 			error.line = self.position(exception, "line");
 			error.column = self.position(exception, "column");
@@ -108,6 +116,7 @@ impl JscEngine {
 				.and_then(|value| self.text(value))
 				.filter(|text| !text.is_empty());
 		}
+
 		error.module = error.module.or_else(|| name.map(str::to_owned));
 		error
 	}
@@ -117,6 +126,7 @@ impl JsEngine for JscEngine {
 	/// グローバルで評価する。
 	fn eval(&mut self, name: &str, source: &str) -> Result<(), ScriptError> {
 		let (script, url) = (OwnedText::new(source), OwnedText::new(name));
+
 		// SAFETY: 文字列は呼び出しの間有効である。this の null はグローバルを表す。
 		self.run(|exception| unsafe {
 			ffi::JSEvaluateScript(
@@ -140,16 +150,20 @@ impl JsEngine for JscEngine {
 		// SAFETY: context は有効で、グローバルは context と同じだけ生きる。
 		let global = unsafe { ffi::JSContextGetGlobalObject(self.context) };
 		let host = self.property(global, "__velixHost").map_err(fail)?;
+
 		if !self.is_object(host) {
 			return Err(message("共通の JS (__velixHost) が読み込まれていません"));
 		}
+
 		let callee = self.property(host, function).map_err(fail)?;
+
 		// SAFETY: オブジェクトと確かめた、この実行環境の値を渡している。
 		if !self.is_object(callee) || !unsafe { ffi::JSObjectIsFunction(self.context, callee) } {
 			return Err(message(format!(
 				"__velixHost.{function} は関数ではありません"
 			)));
 		}
+
 		let argument = OwnedText::new(argument);
 		// SAFETY: 文字列の内容は値が参照を持つため、argument を破棄した後も有効である。
 		let arguments = [unsafe { ffi::JSValueMakeString(self.context, argument.as_ptr()) }];
@@ -166,10 +180,12 @@ impl JsEngine for JscEngine {
 				)
 			})
 			.map_err(fail)?;
+
 		// SAFETY: 例外がなければ、この実行環境の値が返る。
 		if !unsafe { ffi::JSValueIsString(self.context, result) } {
 			return Ok(String::new());
 		}
+
 		Ok(self.text(result).unwrap_or_default())
 	}
 

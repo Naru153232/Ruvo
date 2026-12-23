@@ -56,9 +56,11 @@ impl Caret {
 	/// 点滅の時刻になっていれば、次の時刻を決めて `true` を返す。
 	pub fn blink(&mut self, now: Time) -> bool {
 		let due = self.next.is_some_and(|next| next <= now);
+
 		if due {
 			self.next = Some(now + BLINK);
 		}
+
 		due
 	}
 }
@@ -79,20 +81,26 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// フォーカスを移し、アプリに伝える。
 	pub(crate) fn focus(&mut self, id: Option<NodeId>, by_keyboard: bool) {
 		let old = self.tree.interaction.focus;
+
 		self.tree.interaction.focus_visible = by_keyboard;
+
 		if old == id {
 			return;
 		}
+
 		if let Some(editor) = old.and_then(|id| self.editor(id)) {
 			editor.finish_composing();
 		}
+
 		self.tree.interaction.focus = id;
 		self.mark_changed_state(old, id);
 		self.input.reveal_focus = id.is_some();
 		self.input.reveal_caret = id.is_some();
+
 		if let Some(old) = old {
 			self.emit(old, "blur", Value::Null);
 		}
+
 		if let Some(id) = id {
 			self.emit(id, "focus", Value::Null);
 		}
@@ -103,11 +111,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if !focused {
 			self.cancel_pointers();
 		}
+
 		if focused && self.focused_input().is_some() {
 			self.input.caret.restart(self.platform.now());
 		} else {
 			self.input.caret.stop();
 		}
+
 		self.dirty = true;
 		true
 	}
@@ -115,11 +125,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// フォーカスした要素が変わったか消えたときに、ホストに知らせる。
 	pub(crate) fn sync_focus(&mut self) {
 		let focus = self.focused_input();
+
 		if focus == self.input.caret.focus {
 			return;
 		}
+
 		self.input.caret.focus = focus;
 		self.dirty = true;
+
 		if focus.is_some() {
 			self.input.caret.restart(self.platform.now());
 			self.input.caret.reported = None;
@@ -134,6 +147,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub fn focused_input(&self) -> Option<NodeId> {
 		let id = self.tree.interaction.focus?;
 		let element = self.tree.get(id)?.element()?;
+
 		element.editor.is_some().then_some(id)
 	}
 
@@ -145,6 +159,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 文字を隠す入力欄かを返す。隠した文字は、履歴とクリップボードに残さない。
 	fn is_secret(&self, id: NodeId) -> bool {
 		let element = self.tree.get(id).and_then(|node| node.element());
+
 		element.is_some_and(|element| element.text("type") == Some("password"))
 	}
 
@@ -161,6 +176,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 編集中の入力欄の、読み取り用の状態を返す。隠す入力欄は履歴を持たない。
 	fn focused_editor(&self) -> Option<&Editor> {
 		let id = self.focused_input()?;
+
 		self.tree.get(id)?.element()?.editor.as_deref()
 	}
 
@@ -180,6 +196,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		let before = editor.text().to_owned();
+
 		edit(editor);
 
 		if secret {
@@ -188,13 +205,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		let text = editor.text().to_owned();
 		let is_multiline = editor.is_multiline();
+
 		self.input.reveal_caret = true;
 		self.input.caret.restart(self.platform.now());
 		self.dirty = true;
+
 		if text != before {
 			// 同じ値が属性として戻ってきたときに、選択範囲を失わないようにする。
 			let element = self.tree.get_mut(id).and_then(|node| node.element_mut());
 			let props = &mut element.expect("確認済み").props;
+
 			props.insert("value".to_owned(), Value::String(text.clone()));
 
 			if is_multiline {
@@ -221,6 +241,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub fn replace_text(&mut self, range: Option<Range<usize>>, text: &str) {
 		self.edit_focused(|editor| {
 			let range = range.map(|range| editor.to_utf8(range));
+
 			editor.replace(range, text);
 		});
 	}
@@ -229,6 +250,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub fn set_composing(&mut self, text: &str, selection: Range<usize>) {
 		let convert = |offset| crate::edit::utf8_offset(text, offset);
 		let selection = convert(selection.start)..convert(selection.end);
+
 		self.edit_focused(|editor| editor.compose(text, selection));
 	}
 
@@ -242,6 +264,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub fn set_selection(&mut self, selection: Range<usize>) {
 		self.edit_focused(|editor| {
 			let selection = editor.to_utf8(selection);
+
 			editor.select(selection.start, selection.end);
 		});
 	}
@@ -263,10 +286,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				if selected.is_empty() || secret {
 					return true;
 				}
+
 				self.platform.write_clipboard(&selected);
+
 				if command == EditCommand::Copy {
 					return true;
 				}
+
 				self.edit_focused(|editor| editor.paste(""))
 			}
 			EditCommand::Paste => match self.platform.read_clipboard() {
@@ -300,6 +326,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn to_shown(&self, id: NodeId, range: Range<usize>) -> Range<usize> {
 		let element = self.tree.nodes[&id].element().expect("入力欄は要素");
 		let editor = element.editor.as_ref().expect("入力欄は編集の状態を持つ");
+
 		shown_range(element, editor.text(), editor.to_utf8(range))
 	}
 
@@ -335,6 +362,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		let offset = self.position_at(id, point).offset;
 		let editor = self.editor(id).expect("確認済み");
+
 		editor.to_utf16(0..offset).end
 	}
 
@@ -364,6 +392,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 点の位置にキャレットを置く。`extend` なら選択範囲を広げる。
 	pub(crate) fn place_caret(&mut self, id: NodeId, point: Point, extend: bool) {
 		let position = self.position_at(id, point);
+
 		self.edit_focused(|editor| {
 			editor.finish_composing();
 			editor.move_to(position, extend, None);
@@ -429,9 +458,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		let is_multiline = self.editor(id).expect("確認済み").is_multiline();
 
-		match is_multiline {
-			true => self.reveal_caret(id),
-			false => self.shift_line(id),
+		let reveals = std::mem::take(&mut self.input.reveal_caret);
+
+		if !is_multiline {
+			self.shift_line(id);
+		} else if reveals {
+			self.reveal_caret(id);
+		}
+
+		// 欄が画面より高いときや、画面のキーボードに隠れるときは、欄の外側も動かす。
+		if reveals {
+			self.reveal_area(id, Self::caret_rect);
 		}
 
 		// `scroll` の通知を受けたアプリが、欄を消していることがある。

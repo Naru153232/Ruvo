@@ -16,21 +16,26 @@ pub(crate) fn scope(id: &str, css: &str) -> (String, String) {
 	let mut names: Vec<String> = Vec::new();
 	let mut scoped = String::with_capacity(css.len());
 	let mut copied = 0;
+
 	for class in classes(css) {
 		let name = unescape(&css[class.0..class.1]);
+
 		if !names.contains(&name) {
 			names.push(name);
 		}
+
 		scoped.push_str(&css[copied..class.1]);
 		scoped.push_str(&suffix);
 		copied = class.1;
 	}
+
 	scoped.push_str(&css[copied..]);
 
 	let entries: Vec<String> = (names.iter())
 		.map(|name| format!("{}: {}", quote(name), quote(&format!("{name}{suffix}"))))
 		.collect();
 	let source = format!("export default {{ {} }};", entries.join(", "));
+
 	(scoped, to_function_body(&source))
 }
 
@@ -42,6 +47,7 @@ fn classes(css: &str) -> Vec<(usize, usize)> {
 	let mut pending = Vec::new();
 	let mut at_rule = None;
 	let mut i = 0;
+
 	while i < bytes.len() {
 		match bytes[i] {
 			b'/' if bytes.get(i + 1) == Some(&b'*') => {
@@ -59,17 +65,20 @@ fn classes(css: &str) -> Vec<(usize, usize)> {
 				if at_rule != Some(true) {
 					found.append(&mut pending);
 				}
+
 				(at_rule, _) = (None, pending.clear());
 			}
 			b';' | b'}' => (at_rule, _) = (None, pending.clear()),
 			byte if !byte.is_ascii_whitespace() => {
 				at_rule.get_or_insert(byte == b'@');
+
 				if byte == b'.'
 					&& bytes
 						.get(i + 1)
 						.is_some_and(|&b| starts_name(b) || b == b'\\')
 				{
 					let end = name_end(css, i + 1);
+
 					pending.push((i + 1, end));
 					i = end;
 					continue;
@@ -77,17 +86,21 @@ fn classes(css: &str) -> Vec<(usize, usize)> {
 			}
 			_ => {}
 		}
+
 		i += 1;
 	}
+
 	found
 }
 
 /// 引用符で始まる文字列の次の位置。
 fn string_end(bytes: &[u8], start: usize, quote: u8) -> usize {
 	let mut i = start + 1;
+
 	while i < bytes.len() && bytes[i] != quote {
 		i += if bytes[i] == b'\\' { 2 } else { 1 };
 	}
+
 	i + 1
 }
 
@@ -95,6 +108,7 @@ fn string_end(bytes: &[u8], start: usize, quote: u8) -> usize {
 fn name_end(css: &str, start: usize) -> usize {
 	let bytes = css.as_bytes();
 	let mut i = start;
+
 	while i < bytes.len() {
 		if continues_name(bytes[i]) {
 			i += 1;
@@ -104,6 +118,7 @@ fn name_end(css: &str, start: usize) -> usize {
 			break;
 		}
 	}
+
 	i
 }
 
@@ -113,13 +128,17 @@ fn escape(rest: &str) -> (char, usize) {
 	let digits = (rest.bytes().take(6))
 		.take_while(u8::is_ascii_hexdigit)
 		.count();
+
 	if digits == 0 {
 		let next = rest.chars().next();
+
 		return (next.unwrap_or('\u{fffd}'), next.map_or(0, char::len_utf8));
 	}
+
 	let code = u32::from_str_radix(&rest[..digits], 16).ok();
 	let space = rest[digits..].starts_with([' ', '\t', '\n']);
 	let value = code.and_then(char::from_u32).filter(|&c| c != '\0');
+
 	(value.unwrap_or('\u{fffd}'), digits + usize::from(space))
 }
 
@@ -127,12 +146,15 @@ fn escape(rest: &str) -> (char, usize) {
 fn unescape(name: &str) -> String {
 	let mut decoded = String::new();
 	let mut rest = name;
+
 	while let Some(at) = rest.find('\\') {
 		decoded.push_str(&rest[..at]);
 		let (value, used) = escape(&rest[at + 1..]);
+
 		decoded.push(value);
 		rest = &rest[at + 1 + used..];
 	}
+
 	decoded + rest
 }
 

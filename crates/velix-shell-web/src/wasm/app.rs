@@ -1,6 +1,6 @@
 //! Engine と描画、ブラウザの入力欄をまとめて持つ。
 
-use velix_engine::Engine;
+use velix_engine::{EditCommand, Engine, Motion};
 use velix_platform::{Event, Renderer, ScriptError, TextInput, TextInputKind, Viewport};
 #[cfg(not(feature = "packaged"))]
 use velix_protocol::{EngineMessage, ServerMessage};
@@ -17,8 +17,6 @@ pub struct App {
 	engine: Engine<BrowserPlatform, BrowserJs, BrowserText<FontTable>>,
 	renderer: CanvasRenderer,
 	last_semantics: Vec<velix_platform::SemanticsNode>,
-	#[cfg(not(feature = "packaged"))]
-	token: String,
 }
 
 /// Engine の処理が終わった後に、ブラウザの入力欄へ反映する内容。
@@ -29,13 +27,17 @@ pub enum TextInputUpdate {
 	Start {
 		id: u64,
 		text: String,
-		numbers: [f32; 8],
+		numbers: [f32; 9],
 	},
 	Stop,
 }
 
 impl App {
-	/// 初期データとして開発時は接続用の値、配布時は同梱のスタイルと素材を受け取る。
+	/// 配布時は、同梱のスタイルと素材を初期データとして受け取る。
+	#[cfg_attr(
+		not(feature = "packaged"),
+		allow(unused_variables, reason = "開発時は接続後に届く")
+	)]
 	pub fn new(initial: String, viewport: Viewport) -> Result<Self, ScriptError> {
 		let fonts = FontTable::default();
 		let text = BrowserText::new(fonts.clone());
@@ -47,6 +49,7 @@ impl App {
 				message: format!("アプリの素材を読めません。{error}"),
 				..Default::default()
 			})?;
+
 			Engine::from_package(
 				BrowserPlatform::default(),
 				BrowserJs,
@@ -59,17 +62,16 @@ impl App {
 			engine,
 			renderer: CanvasRenderer::new(fonts),
 			last_semantics: Vec::new(),
-			#[cfg(not(feature = "packaged"))]
-			token: initial,
 		};
+
 		app.resize(viewport);
 		Ok(app)
 	}
 
-	/// 開発サーバーに接続したので名乗る。応答として全件が届く。
+	/// 開発サーバーに接続したので、起動ごとに変わるトークンを添えて名乗る。応答として全件が届く。
 	#[cfg(not(feature = "packaged"))]
-	pub fn connected(&mut self) {
-		ffi::send(&EngineMessage::hello(self.token.clone(), "web").to_json());
+	pub fn connected(&mut self, token: String) {
+		ffi::send(&EngineMessage::hello(token, "web").to_json());
 	}
 
 	/// 開発サーバーからのメッセージを処理する。
@@ -106,6 +108,7 @@ impl App {
 	/// 描画面を物理ピクセルの大きさに合わせる。
 	fn resize(&mut self, viewport: Viewport) {
 		let pixels = |length: f32| (length * viewport.scale).round().max(1.0) as u32;
+
 		self.renderer
 			.resize(pixels(viewport.width), pixels(viewport.height));
 	}
@@ -123,10 +126,13 @@ impl App {
 	/// 今の画面を描く。
 	pub fn draw(&mut self) {
 		let scene = self.engine.frame();
+
 		if let Err(error) = self.renderer.render(scene) {
 			ffi::log(3, &error.to_string());
 		}
+
 		let nodes = self.engine.semantics();
+
 		if nodes != self.last_semantics {
 			match velix_engine::encode_semantics(&nodes) {
 				Ok(json) => {
@@ -141,9 +147,11 @@ impl App {
 	/// 読み上げ要素の押下を共通の入力処理へ渡し、入力欄なら同じイベント内で準備する。
 	pub fn activate(&mut self, id: u64) -> bool {
 		let handled = self.engine.accessibility_activate(id);
+
 		if handled {
 			self.prepare_text_input();
 		}
+
 		handled
 	}
 
@@ -152,6 +160,7 @@ impl App {
 		let Some(current) = self.edit_state() else {
 			return;
 		};
+
 		for step in plan_edit(&current, next) {
 			match step {
 				EditStep::FinishComposing => self.engine.finish_composing(),
@@ -160,9 +169,29 @@ impl App {
 				EditStep::Compose(text, selection) => self.engine.set_composing(&text, selection),
 			}
 		}
+
 		// アプリが値を書き換えたときだけ、ブラウザ側を直す。
 		// キャレットの移動に合わせて、変換候補の位置も動かす。
 		self.engine.platform_mut().is_text_input_stale = true;
+	}
+
+	/// 入力欄の編集を元に戻すか、やり直す。
+	pub fn restore_edit(&mut self, is_redo: bool) {
+		let command = if is_redo {
+			EditCommand::Redo
+		} else {
+			EditCommand::Undo
+		};
+		let has_changed = self.engine.edit(command);
+
+		self.engine.platform_mut().is_text_input_stale |= has_changed;
+	}
+
+	/// 複数行の入力欄のキャレットを動かす。
+	pub fn move_caret(&mut self, to: Motion, extend: bool) {
+		let has_moved = self.engine.edit(EditCommand::Move { to, extend });
+
+		self.engine.platform_mut().is_text_input_stale |= has_moved;
 	}
 
 	/// 入力欄がフォーカスを失ったので、変換中の文字を確定する。
@@ -173,6 +202,7 @@ impl App {
 	/// 編集中の状態を読む。
 	fn edit_state(&self) -> Option<EditState> {
 		let state = self.engine.text_input_state()?;
+
 		Some(EditState {
 			text: state.text,
 			selection: state.selection,
@@ -189,12 +219,15 @@ impl App {
 		let state = self.edit_state();
 		let platform = self.engine.platform_mut();
 		let is_stale = std::mem::take(&mut platform.is_text_input_stale);
+
 		if !is_stale && !(force && platform.text_input.is_some()) {
 			return None;
 		}
+
 		let Some(((input, state), id)) = platform.text_input.zip(state).zip(id) else {
 			return Some(TextInputUpdate::Stop);
 		};
+
 		Some(TextInputUpdate::Start {
 			id,
 			numbers: describe_input(&input, &state),
@@ -214,7 +247,7 @@ impl TextInputUpdate {
 }
 
 /// 入力欄の状態を数値の並びにする。
-fn describe_input(input: &TextInput, state: &EditState) -> [f32; 8] {
+fn describe_input(input: &TextInput, state: &EditState) -> [f32; 9] {
 	let kind = match input.kind {
 		TextInputKind::Text => 0.0,
 		TextInputKind::Number => 1.0,
@@ -224,6 +257,7 @@ fn describe_input(input: &TextInput, state: &EditState) -> [f32; 8] {
 		TextInputKind::Search => 5.0,
 	};
 	let caret = input.caret;
+
 	[
 		state.selection.start as f32,
 		state.selection.end as f32,
@@ -233,5 +267,6 @@ fn describe_input(input: &TextInput, state: &EditState) -> [f32; 8] {
 		caret.height,
 		kind,
 		f32::from(u8::from(input.secure)),
+		f32::from(u8::from(input.multiline)),
 	]
 }

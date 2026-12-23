@@ -29,13 +29,17 @@ impl HostView {
 	/// クロージャの中から呼び直すと、型の実体化が終わらずコンパイルできない。
 	pub fn drive<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
 		let (result, mut requests) = self.run(action)?;
+
 		loop {
 			let images = std::mem::take(&mut requests.images);
 			let released = std::mem::take(&mut requests.released);
+
 			self.apply(requests);
+
 			if images.is_empty() && released.is_empty() {
 				return Some(result);
 			}
+
 			let reply = self.run(|host| {
 				host.finish_images(images);
 				// 読み込みと解放が同時に届くことがあるので、解放を後にする。
@@ -44,6 +48,7 @@ impl HostView {
 			let Some(((), next)) = reply else {
 				return Some(result);
 			};
+
 			requests = next;
 		}
 	}
@@ -52,6 +57,7 @@ impl HostView {
 	fn run<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<(R, Requests)> {
 		let mut host = self.ivars().host.borrow_mut();
 		let host = host.as_mut()?;
+
 		Some((action(host), host.take_requests()))
 	}
 
@@ -68,37 +74,63 @@ impl HostView {
 				},
 			);
 		}
+
+		#[cfg(feature = "location")]
+		if let Some(token) = requests.location {
+			self.start_location(token);
+		}
+
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);
 		}
+
 		if let Some(input) = requests.text_input {
 			self.set_input(input);
 		}
+
 		self.sync_marked_text();
+
 		if let Some(cursor) = requests.cursor {
 			self.ivars().cursor.set(cursor);
 			cursor::native(cursor).set();
 		}
+
 		match requests.update {
 			Some(Ok(())) => self.show_status(None),
 			Some(Err(reason)) => self.show_error(&reason),
 			None => {}
 		}
+
 		if requests.frame {
 			self.request_frame();
+		}
+	}
+
+	/// 位置を一度だけ求め、結果を Engine に返す。始められなければ、その理由を返す。
+	#[cfg(feature = "location")]
+	fn start_location(&self, token: u64) {
+		let started = velix_location_apple::start(self, token, |view, token, result| {
+			view.drive(|host| host.engine.complete_location(token, result));
+		});
+
+		if let Err(error) = started {
+			self.drive(|host| host.engine.complete_location(token, Err(error)));
 		}
 	}
 
 	/// 次の画面更新で描く。背面では描かず、前面に戻ったときに描く。
 	pub fn request_frame(&self) {
 		let ivars = self.ivars();
+
 		if ivars.lifecycle.get() == Lifecycle::Background {
 			return;
 		}
+
 		if let Some(link) = &*ivars.display_link.borrow() {
 			link.setPaused(false);
 			return;
 		}
+
 		if ivars.frame_timer.borrow().is_none() {
 			*ivars.frame_timer.borrow_mut() = Some(self.timer(FRAME, Self::draw));
 		}
@@ -107,20 +139,25 @@ impl HostView {
 	/// 今の画面を描いて表示する。続きが必要なら、Engine の依頼で次の描画が決まる。
 	pub fn draw(&self) {
 		let ivars = self.ivars();
+
 		if let Some(link) = &*ivars.display_link.borrow() {
 			link.setPaused(true);
 		}
+
 		if let Some(timer) = ivars.frame_timer.take() {
 			timer.invalidate();
 		}
+
 		if let Some(image) = self.drive(Host::draw).flatten() {
 			if let Some(layer) = self.layer() {
 				surface::present(&layer, &image);
+
 				#[cfg(feature = "development")]
 				if let Some(link) = ivars.link.borrow().as_ref() {
 					link.presented();
 				}
 			}
+
 			*ivars.image.borrow_mut() = Some(image);
 			self.sync_accessibility();
 		}
@@ -131,16 +168,20 @@ impl HostView {
 		if let Some(timer) = self.ivars().wake.take() {
 			timer.invalidate();
 		}
+
 		let Some(time) = time else {
 			return;
 		};
 		let mut now = time;
+
 		if let Some(host) = self.ivars().host.borrow_mut().as_mut() {
 			now = host.engine.platform_mut().now();
 		}
+
 		let timer = self.timer((time - now).max(0.0) / 1000.0, |view| {
 			view.drive(|host| host.engine.handle(Event::Wake));
 		});
+
 		*self.ivars().wake.borrow_mut() = Some(timer);
 	}
 
@@ -152,10 +193,12 @@ impl HostView {
 				action(&view);
 			}
 		});
+
 		// SAFETY: タイマーはメインスレッドの実行ループに登録され、block もそこだけで動く。
 		// 実行ループのモードは、AppKit が用意する定数で変更されない。
 		unsafe {
 			let timer = NSTimer::timerWithTimeInterval_repeats_block(delay, false, &block);
+
 			NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes);
 			timer
 		}

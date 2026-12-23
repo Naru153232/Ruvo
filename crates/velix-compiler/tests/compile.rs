@@ -8,15 +8,18 @@ use velix_compiler::{Compiler, UpdateSet};
 /// 指定したファイルを持つ一時プロジェクトを作る。
 fn project(files: &[(&str, &str)]) -> TempDir {
 	let dir = tempfile::tempdir().unwrap();
+
 	for (path, body) in files {
 		write(&dir, path, body);
 	}
+
 	dir
 }
 
 /// プロジェクト内にファイルを書く。
 fn write(dir: &TempDir, path: &str, body: &str) {
 	let full = dir.path().join(path);
+
 	fs::create_dir_all(full.parent().unwrap()).unwrap();
 	fs::write(full, body).unwrap();
 }
@@ -60,8 +63,10 @@ fn first_build_sends_reachable_modules_styles_and_sdk() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
 	let u = t.build_all().unwrap();
+
 	assert_eq!(u.entry, "src/main.tsx");
 	let mut ids = module_ids(&u);
+
 	ids.sort();
 	assert_eq!(
 		ids[..3],
@@ -89,11 +94,13 @@ fn strips_types_compiles_jsx_and_resolves_imports_to_ids() {
 		.build_all()
 		.unwrap();
 	let main = code(&u, "src/main.tsx");
+
 	assert!(main.contains("__import(\"src/App.tsx\")"), "{main}");
 	assert!(main.contains("__import(\"velix/jsx-runtime\")"), "{main}");
 	assert!(!main.contains("app.css"), "{main}");
 	assert!(!main.contains("<App"), "{main}");
 	let app = code(&u, "src/App.tsx");
+
 	assert!(app.contains("__import(\"src/util/index.ts\")"), "{app}");
 	assert!(!app.contains(": unknown"), "{app}");
 	assert!(!code(&u, "src/util/index.ts").contains(": string"));
@@ -105,6 +112,7 @@ fn strips_types_compiles_jsx_and_resolves_imports_to_ids() {
 		.map
 		.clone()
 		.unwrap();
+
 	assert!(map.contains("\"mappings\""), "{map}");
 }
 
@@ -122,6 +130,7 @@ fn type_only_imports_and_reexports() {
 	]);
 	let u = Compiler::new(dir.path(), "main.ts").build_all().unwrap();
 	let main = code(&u, "main.ts");
+
 	assert!(
 		main.contains("__import(\"a.ts\")") && main.contains("__import(\"b.js\")"),
 		"{main}"
@@ -138,6 +147,7 @@ fn type_only_imports_and_reexports() {
 fn only_the_changed_module_is_sent() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
+
 	t.build_all().unwrap();
 	write(&dir, "src/util/index.ts", "export const label = \"bye\";\n");
 	// ディスク上は変えたが通知していないので、読み直してはいけない。
@@ -149,6 +159,7 @@ fn only_the_changed_module_is_sent() {
 	let u = t
 		.apply_changes(&[PathBuf::from("src/util/index.ts")])
 		.unwrap();
+
 	assert_eq!(module_ids(&u), ["src/util/index.ts"]);
 	assert!(u.styles.is_empty() && u.removed.is_empty());
 }
@@ -158,9 +169,11 @@ fn only_the_changed_module_is_sent() {
 fn absolute_paths_and_css_only_change() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
+
 	t.build_all().unwrap();
 	write(&dir, "src/app.css", ".a { color: blue; }\n");
 	let u = t.apply_changes(&[dir.path().join("src/app.css")]).unwrap();
+
 	assert!(u.modules.is_empty(), "{:?}", module_ids(&u));
 	assert_eq!(u.styles[0].css, ".a { color: blue; }\n");
 }
@@ -170,6 +183,7 @@ fn absolute_paths_and_css_only_change() {
 fn unchanged_output_and_unrelated_files_send_nothing() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
+
 	t.build_all().unwrap();
 	write(&dir, "notes.txt", "x");
 	let u = t
@@ -178,6 +192,7 @@ fn unchanged_output_and_unrelated_files_send_nothing() {
 			PathBuf::from("notes.txt"),
 		])
 		.unwrap();
+
 	assert!(u.modules.is_empty() && u.styles.is_empty() && u.removed.is_empty());
 }
 
@@ -186,6 +201,7 @@ fn unchanged_output_and_unrelated_files_send_nothing() {
 fn added_and_no_longer_imported_files() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
+
 	t.build_all().unwrap();
 	write(&dir, "src/Other.tsx", "export const label = \"o\";\n");
 	write(
@@ -197,6 +213,7 @@ fn added_and_no_longer_imported_files() {
 		.apply_changes(&[PathBuf::from("src/Other.tsx"), PathBuf::from("src/App.tsx")])
 		.unwrap();
 	let mut ids = module_ids(&u);
+
 	ids.sort();
 	assert_eq!(ids, ["src/App.tsx", "src/Other.tsx"]);
 	assert_eq!(u.removed, ["src/util/index.ts"]);
@@ -207,6 +224,7 @@ fn added_and_no_longer_imported_files() {
 fn syntax_error_reports_position_and_recovers() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
+
 	t.build_all().unwrap();
 	write(
 		&dir,
@@ -216,6 +234,7 @@ fn syntax_error_reports_position_and_recovers() {
 	let err = t
 		.apply_changes(&[PathBuf::from("src/util/index.ts")])
 		.unwrap_err();
+
 	assert_eq!(err.0[0].file, "src/util/index.ts");
 	assert_eq!(err.0[0].line, Some(2));
 	assert_eq!(err.0[0].column, Some(7));
@@ -227,6 +246,7 @@ fn syntax_error_reports_position_and_recovers() {
 	let u = t
 		.apply_changes(&[PathBuf::from("src/util/index.ts")])
 		.unwrap();
+
 	assert_eq!(module_ids(&u), ["src/util/index.ts"]);
 }
 
@@ -235,6 +255,7 @@ fn syntax_error_reports_position_and_recovers() {
 fn a_change_made_during_a_failed_update_is_sent_after_the_fix() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
+
 	t.build_all().unwrap();
 	write(&dir, "src/app.css", ".a { color: blue; }\n");
 	write(&dir, "src/util/index.ts", "const = ;\n");
@@ -251,6 +272,7 @@ fn a_change_made_during_a_failed_update_is_sent_after_the_fix() {
 	let u = t
 		.apply_changes(&[PathBuf::from("src/util/index.ts")])
 		.unwrap();
+
 	assert_eq!(u.styles[0].css, ".a { color: blue; }\n");
 }
 
@@ -260,6 +282,7 @@ fn missing_import_is_an_error_until_the_file_appears() {
 	let dir = project(&[("main.ts", "import { a } from \"./a\";\nconsole.log(a);\n")]);
 	let mut t = Compiler::new(dir.path(), "main.ts");
 	let err = t.build_all().unwrap_err();
+
 	assert_eq!(
 		(err.0[0].file.as_str(), err.0[0].line, err.0[0].column),
 		("main.ts", Some(1), Some(19))
@@ -267,6 +290,7 @@ fn missing_import_is_an_error_until_the_file_appears() {
 	write(&dir, "a.ts", "export const a = 1;\n");
 	// まだ何も送っていないので、全件が初回の update になる。
 	let u = t.apply_changes(&[PathBuf::from("a.ts")]).unwrap();
+
 	assert!(module_ids(&u).contains(&"main.ts") && module_ids(&u).contains(&"a.ts"));
 }
 
@@ -275,11 +299,13 @@ fn missing_import_is_an_error_until_the_file_appears() {
 fn deleting_an_imported_file_is_an_error() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
+
 	t.build_all().unwrap();
 	fs::remove_file(dir.path().join("src/util/index.ts")).unwrap();
 	let err = t
 		.apply_changes(&[PathBuf::from("src/util/index.ts")])
 		.unwrap_err();
+
 	assert_eq!(err.0[0].file, "src/App.tsx");
 }
 
@@ -296,12 +322,14 @@ fn unsupported_imports_and_bad_css_are_diagnosed() {
 		let err = Compiler::new(dir.path(), "main.ts")
 			.build_all()
 			.unwrap_err();
+
 		assert!(
 			err.0[0].message.contains(needle),
 			"{needle}: {}",
 			err.0[0].message
 		);
 	}
+
 	let dir = project(&[
 		("main.ts", "import \"./a.css\";\n"),
 		("a.css", ".a { color: red; }\n}}}{ ;"),
@@ -309,6 +337,7 @@ fn unsupported_imports_and_bad_css_are_diagnosed() {
 	let err = Compiler::new(dir.path(), "main.ts")
 		.build_all()
 		.unwrap_err();
+
 	assert_eq!(err.0[0].file, "a.css");
 	assert!(err.0[0].line.is_some());
 }
@@ -318,8 +347,10 @@ fn unsupported_imports_and_bad_css_are_diagnosed() {
 fn snapshot_is_the_whole_last_good_state_for_a_reconnect() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
+
 	assert!(t.snapshot().is_none());
 	let first = t.build_all().unwrap();
+
 	assert_eq!(t.snapshot().unwrap(), first);
 	write(&dir, "src/util/index.ts", "const = ;\n");
 	t.apply_changes(&[PathBuf::from("src/util/index.ts")])
@@ -333,9 +364,11 @@ fn snapshot_is_the_whole_last_good_state_for_a_reconnect() {
 fn a_new_file_that_takes_over_an_import_is_picked_up() {
 	let dir = app();
 	let mut t = Compiler::new(dir.path(), "src/main.tsx");
+
 	t.build_all().unwrap();
 	write(&dir, "src/util.ts", "export const label = \"file\";\n");
 	let u = t.apply_changes(&[PathBuf::from("src/util.ts")]).unwrap();
+
 	assert!(code(&u, "src/App.tsx").contains("__import(\"src/util.ts\")"));
 	assert_eq!(u.removed, ["src/util/index.ts"]);
 }
@@ -351,6 +384,7 @@ fn late_css_import_is_rejected() {
 	let err = Compiler::new(dir.path(), "main.ts")
 		.build_all()
 		.unwrap_err();
+
 	assert!(err.0[0].message.contains("@import"), "{err}");
 }
 
@@ -363,6 +397,7 @@ fn typescript_runtime_features_compile() {
 	)]);
 	let u = Compiler::new(dir.path(), "main.ts").build_all().unwrap();
 	let main = code(&u, "main.ts");
+
 	assert!(
 		!main.contains("enum") && !main.contains("private") && main.contains("this.x = x"),
 		"{main}"
@@ -380,6 +415,7 @@ fn state_declarations_and_components_get_stable_keys() {
 		.build_all()
 		.unwrap();
 	let app = code(&u, "src/App.tsx");
+
 	assert!(app.contains("(0, \"src/App.tsx#count\")"), "{app}");
 	assert!(app.contains("(1, \"n\")"), "{app}");
 	assert!(
@@ -410,16 +446,19 @@ fn the_default_export_of_the_entry_is_mounted() {
 			.build_all()
 			.unwrap();
 		let app = code(&u, "src/App.tsx");
+
 		assert!(
 			app.contains("__velixStart)(") && app.contains("\"src/App.tsx\")"),
 			"{source}: {app}"
 		);
 		assert!(app.contains("\"default\": () =>"), "{app}");
 	}
+
 	let dir = app();
 	let u = Compiler::new(dir.path(), "src/main.tsx")
 		.build_all()
 		.unwrap();
+
 	assert!(
 		u.modules
 			.iter()
@@ -441,6 +480,7 @@ fn modules_are_function_bodies() {
 	let u = Compiler::new(dir.path(), "src/App.tsx")
 		.build_all()
 		.unwrap();
+
 	for m in &u.modules {
 		assert!(
 			!m.code.contains("\nimport ")
@@ -450,7 +490,9 @@ fn modules_are_function_bodies() {
 			m.code
 		);
 	}
+
 	let app = code(&u, "src/App.tsx");
+
 	assert!(app.starts_with("__export({"), "{app}");
 	assert!(
 		app.contains("__import(\"src/x.ts\")") && app.contains("(0, __m0.a)(1)"),
@@ -470,6 +512,7 @@ fn top_level_await_and_import_meta_are_diagnosed() {
 		let err = Compiler::new(dir.path(), "main.ts")
 			.build_all()
 			.unwrap_err();
+
 		assert!(err.0[0].message.contains(needle), "{err}");
 	}
 }
@@ -485,12 +528,16 @@ fn a_change_to_the_target_of_a_symlinked_import_is_picked_up() {
 		),
 		("actual.ts", "export const a = 1;\n"),
 	]);
+
 	std::os::unix::fs::symlink("actual.ts", dir.path().join("alias.ts")).unwrap();
 	let mut t = Compiler::new(dir.path(), "main.ts");
+
 	t.build_all().unwrap();
+
 	for (reported, value) in [("actual.ts", "2"), ("alias.ts", "3")] {
 		write(&dir, "actual.ts", &format!("export const a = {value};\n"));
 		let u = t.apply_changes(&[PathBuf::from(reported)]).unwrap();
+
 		assert!(code(&u, "alias.ts").contains(value), "{reported}");
 	}
 }
@@ -519,17 +566,21 @@ fn css_modules_scope_class_names() {
 		.next()
 		.unwrap()
 		.to_string();
+
 	assert_eq!(title.len(), 8, "{a}");
 	let expected = css
 		.replace("\n.title,", &format!("\n.title_{title},"))
 		.replace(".a.b-c:hover", &format!(".a_{title}.b-c_{title}:hover"))
 		.replace("  .title {", &format!("  .title_{title} {{"));
+
 	assert_eq!(a, expected);
 	assert!(!style("B.module.css").contains(&title));
 	let module = code(&u, "A.module.css");
+
 	for name in ["title", "a", "b-c"] {
 		assert!(module.contains(&format!("\"{name}_{title}\"")), "{module}");
 	}
+
 	assert!(
 		!module.contains("note") && !module.contains("\"x_"),
 		"{module}"
@@ -539,15 +590,18 @@ fn css_modules_scope_class_names() {
 	// クラス名が同じままなら、JavaScript は送り直さない。
 	write(&dir, "A.module.css", &css.replace("red", "blue"));
 	let u = t.apply_changes(&[PathBuf::from("A.module.css")]).unwrap();
+
 	assert!(u.modules.is_empty(), "{:?}", module_ids(&u));
 	assert_eq!(u.styles.len(), 2);
 	// クラスが増えれば対応表も送る。
 	write(&dir, "A.module.css", ".title {}\n.added {}\n");
 	let u = t.apply_changes(&[PathBuf::from("A.module.css")]).unwrap();
+
 	assert_eq!(module_ids(&u), ["A.module.css"]);
 	// 参照をやめたら removed には 1 回だけ出る。
 	write(&dir, "main.ts", "export {};\n");
 	let u = t.apply_changes(&[PathBuf::from("main.ts")]).unwrap();
+
 	assert_eq!(u.removed, ["A.module.css", "B.module.css"]);
 }
 
@@ -564,6 +618,7 @@ fn named_imports_from_css_modules_are_rejected() {
 	let err = Compiler::new(dir.path(), "main.ts")
 		.build_all()
 		.unwrap_err();
+
 	assert!(err.0[0].message.contains("default"), "{err}");
 }
 
@@ -576,12 +631,14 @@ fn styles_are_sent_as_the_whole_ordered_list() {
 		("b.css", ".x { color: blue; }\n"),
 	]);
 	let mut t = Compiler::new(dir.path(), "main.ts");
+
 	t.build_all().unwrap();
 	let ids = |u: &UpdateSet| u.styles.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
 	let mut change = |path: &str, body: &str| {
 		write(&dir, path, body);
 		t.apply_changes(&[PathBuf::from(path)]).unwrap()
 	};
+
 	// 1 つの変更でも全部を送る。
 	assert_eq!(
 		ids(&change("b.css", ".x { color: green; }\n")),
@@ -589,9 +646,11 @@ fn styles_are_sent_as_the_whole_ordered_list() {
 	);
 	// 順序だけの変更も届く。
 	let u = change("main.ts", "import \"./b.css\";\nimport \"./a.css\";\n");
+
 	assert_eq!(ids(&u), ["b.css", "a.css"]);
 	// 外すだけなら removed で足りる。
 	let u = change("main.ts", "import \"./a.css\";\n");
+
 	assert!(u.styles.is_empty(), "{:?}", ids(&u));
 	assert_eq!(u.removed, ["b.css"]);
 }
@@ -606,6 +665,7 @@ fn escaped_class_names_in_css_modules() {
 	let u = Compiler::new(dir.path(), "main.ts").build_all().unwrap();
 	let module = code(&u, "A.module.css");
 	let css = &u.styles[0].css;
+
 	for name in ["foo-bar", "a:b", "1x"] {
 		assert!(
 			module.contains(&format!("\"{name}\": () =>"))
@@ -613,6 +673,7 @@ fn escaped_class_names_in_css_modules() {
 			"{module}"
 		);
 	}
+
 	assert!(
 		css.starts_with(".foo\\-bar_") && css.contains(".a\\:b_") && css.contains(".\\31 x_"),
 		"{css}"
@@ -631,6 +692,7 @@ fn anonymous_default_components_in_imported_modules_are_tagged() {
 		("b.ts", "export default { n: 1 };\n"),
 	]);
 	let u = Compiler::new(dir.path(), "main.ts").build_all().unwrap();
+
 	assert!(
 		code(&u, "A.ts").contains("$$velix = \"A.ts#__velixApp\""),
 		"{}",
@@ -657,6 +719,7 @@ fn a_forwarded_default_export_of_the_entry_is_mounted() {
 			.build_all()
 			.unwrap();
 		let app = code(&u, "src/App.tsx");
+
 		assert!(app.contains("__velixStart)("), "{source}: {app}");
 	}
 }
@@ -677,6 +740,7 @@ fn json_files_are_modules() {
 	let mut compiler = Compiler::new(dir.path(), "main.ts");
 	let all = compiler.build_all().unwrap();
 	let json = code(&all, "data.json");
+
 	assert!(
 		json.contains("__export") && json.contains("JSON.parse("),
 		"{json}"
@@ -685,6 +749,7 @@ fn json_files_are_modules() {
 
 	write(&dir, "data.json", "[1, 2]");
 	let changed = compiler.apply_changes(&["data.json".into()]).unwrap();
+
 	assert_eq!(module_ids(&changed), ["data.json"]);
 }
 
@@ -698,6 +763,7 @@ fn invalid_json_is_reported_with_its_position() {
 	let err = Compiler::new(dir.path(), "main.ts")
 		.build_all()
 		.unwrap_err();
+
 	assert_eq!(err.0[0].file, "data.json");
 	assert_eq!(err.0[0].line, Some(2), "{err}");
 }
@@ -712,6 +778,7 @@ fn named_imports_from_json_are_rejected() {
 	let err = Compiler::new(dir.path(), "main.ts")
 		.build_all()
 		.unwrap_err();
+
 	assert!(err.0[0].message.contains("default"), "{err}");
 }
 
@@ -740,11 +807,13 @@ fn css_imports_are_followed_and_removed() {
 	]);
 	let mut compiler = Compiler::new(dir.path(), "main.ts");
 	let all = compiler.build_all().unwrap();
+
 	assert_eq!(
 		style_ids(&all),
 		["styles/theme/a;b.css", "styles/base.css", "styles/app.css"]
 	);
 	let app = &all.styles[2].css;
+
 	assert!(!app.to_lowercase().contains("@import url"), "{app}");
 	assert!(!app.contains("\"base.css\""), "{app}");
 	// 行番号は変わらない。
@@ -752,6 +821,7 @@ fn css_imports_are_followed_and_removed() {
 
 	write(&dir, "styles/base.css", ".base { color: blue; }\n");
 	let changed = compiler.apply_changes(&["styles/base.css".into()]).unwrap();
+
 	assert_eq!(style_ids(&changed).len(), 3);
 }
 
@@ -774,6 +844,7 @@ fn unsupported_css_imports_are_reported() {
 		let err = Compiler::new(dir.path(), "main.ts")
 			.build_all()
 			.unwrap_err();
+
 		assert_eq!(
 			(err.0[0].file.as_str(), err.0[0].line),
 			("a.css", Some(2)),
@@ -819,6 +890,7 @@ fn npm_packages_are_resolved_from_node_modules() {
 	let all = Compiler::new(dir.path(), "src/main.ts")
 		.build_all()
 		.unwrap();
+
 	for id in [
 		"node_modules/plain/lib/main.js",
 		"node_modules/plain/extra.js",
@@ -860,6 +932,7 @@ fn unusable_npm_packages_are_reported() {
 		let err = Compiler::new(dir.path(), "main.ts")
 			.build_all()
 			.unwrap_err();
+
 		assert!(err.0[0].message.contains(word), "{specifier}: {err}");
 	}
 }
@@ -877,8 +950,10 @@ fn assets_are_sent_with_their_bytes() {
 	]);
 	let mut compiler = Compiler::new(dir.path(), "main.ts");
 	let all = compiler.build_all().unwrap();
+
 	assert!(code(&all, "Logo.PNG").contains("\"velix-asset:Logo.PNG\""));
 	let ids: Vec<&str> = all.assets.iter().map(|a| a.id.as_str()).collect();
+
 	assert_eq!(ids, ["Logo.PNG", "a.ttf"]);
 	assert_eq!(all.assets[0].data, b"one");
 	assert_eq!(compiler.snapshot().unwrap().assets.len(), 2);
@@ -886,6 +961,7 @@ fn assets_are_sent_with_their_bytes() {
 	// 中身だけの変更では、その asset だけを送る。
 	write(&dir, "Logo.PNG", "two");
 	let changed = compiler.apply_changes(&["Logo.PNG".into()]).unwrap();
+
 	assert_eq!(changed.assets.len(), 1);
 	assert_eq!(changed.assets[0].data, b"two");
 	assert!(changed.modules.is_empty() && changed.removed.is_empty());
@@ -893,6 +969,7 @@ fn assets_are_sent_with_their_bytes() {
 
 	write(&dir, "main.ts", "import logo from \"./Logo.PNG\";\nlogo;\n");
 	let removed = compiler.apply_changes(&["main.ts".into()]).unwrap();
+
 	assert_eq!(removed.removed, ["a.ttf"]);
 	assert!(removed.assets.is_empty());
 }
@@ -921,13 +998,16 @@ fn unusable_assets_are_reported() {
 	let err = Compiler::new(dir.path(), "main.ts")
 		.build_all()
 		.unwrap_err();
+
 	assert!(err.0[0].message.contains("default"), "{err}");
 
 	write(&dir, "main.ts", "import a from \"./a.png\";\na;\n");
 	let big = fs::File::create(dir.path().join("a.png")).unwrap();
+
 	big.set_len(8 * 1024 * 1024 + 1).unwrap();
 	let err = Compiler::new(dir.path(), "main.ts")
 		.build_all()
 		.unwrap_err();
+
 	assert!(err.0[0].message.contains("8 MiB"), "{err}");
 }

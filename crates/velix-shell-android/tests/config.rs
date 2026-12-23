@@ -9,6 +9,7 @@ use velix_shell_android::config;
 fn reads_the_file() {
 	let config = config::parse(r#"{"url":"ws://127.0.0.1:4000","token":"secret"}"#);
 	let config = config.ok().unwrap();
+
 	assert_eq!(
 		(&*config.authority, &*config.token),
 		("127.0.0.1:4000", "secret")
@@ -26,6 +27,7 @@ fn rejects_bad_files_without_leaking() {
 		"",
 	] {
 		let error = config::parse(json).err().expect(json);
+
 		assert!(
 			!error.contains("secret") && !error.contains("10.0.2.2"),
 			"{error}"

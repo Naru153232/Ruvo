@@ -48,7 +48,7 @@ import { Location } from "velix/device";
 | `await Location.permission()` | 位置を取得せず、`granted`、`denied`、`prompt`、照会できない場合は `unknown` を返します |
 | `await Location.current()` | 操作時に必要なら許可を求め、一件の `Position` を返します |
 
-`current()` は `onPress` などの操作の中から、他の非同期処理を待つ前に呼びます。照会と取得はそれぞれ一件だけ待機でき、どちらも返された `DeviceTask` の `cancel()` で中止できます。OS やブラウザの許可画面がすでに開いている場合、その画面を閉じたり決定を取り消したりすることはできません。
+`current()` は `onPress` などの操作の中から、他の非同期処理を待つ前に呼びます。照会と取得はそれぞれ一件だけ待機でき、どちらも返された `DeviceTask` の `cancel()` で中止できます。中止した直後から、同じ操作の中でも次の要求を始められます。OS やブラウザの許可画面がすでに開いている場合、その画面を閉じたり決定を取り消したりすることはできません。
 
 `Position` の `latitude` は北を正、`longitude` は東を正とした 0.01 度単位の値です。`accuracy` は測位元の水平精度に座標を丸める分の余裕を加えたメートル数、`timestamp` は取得時の Unix 時刻（ミリ秒）です。位置は概算です。丸めた値でも個人の行動に関わる情報なので、必要がなくなったら手放してください。
 
@@ -56,7 +56,7 @@ import { Location } from "velix/device";
 |---|---|
 | `denied` | 許可がない、利用者の操作がない、または背面での要求 |
 | `unavailable` | 非対応、または位置を取得できない |
-| `cancelled` | 中止、画面の終了や再読み込み |
+| `cancelled` | 中止、画面の終了や再読み込み。Android では、測位が終わったときに通知欄などでアプリがフォーカスを失っている場合も含む |
 | `timeout` | 測位の時間切れ、照会が 5 秒、または許可待ちを含む取得が 30 秒を超えた |
 | `busy` | 先に開始した要求が未完了 |
 | `io` | 測位元の応答が不正、その他の失敗 |
@@ -85,7 +85,13 @@ velix build android --root examples/location --optimize size
 
 Android 11（API 30）以降の同梱版で、アプリが `Location` の実装を含み、この設定がある場合にだけ、概算の位置を取得できます。位置情報を求めることをアプリ内で説明した上で、確認ボタンから `current()` を使ってください。端末で位置情報がオフの場合や利用できる測位元がない場合は `unavailable` を返します。OS が未選択と再確認可能な状態を区別できない場合があります。
 
-共用の開発用 APK はアプリ間で権限を共有しないよう非対応です。`velix dev android` で試すには代役を使います。[理由と比べた方法](../decisions/location.md#android-の開発版での扱い) を記録しています。現在の Apple ホストとヘッドレスでは `isAvailable()` が `false` になります。
+共用の開発用 APK はアプリ間で権限を共有しないよう非対応です。`velix dev android` で試すには代役を使います。[理由と比べた方法](../decisions/location.md#android-の開発版での扱い) を記録しています。iOS とヘッドレスでは `isAvailable()` が `false` になります。
+
+## macOS のアプリに組み込む
+
+設定は Android と同じです。`velix build macos --root examples/location` で作った同梱版だけが位置を取得できます。初めて `current()` を呼ぶと OS の許可画面が開きます。後から変えるには「システム設定」の「プライバシーとセキュリティ」にある「位置情報サービス」を使います。位置情報サービス全体がオフの場合も `denied` になります。
+
+共用の開発用アプリは目的の説明を持たないため、`velix dev macos` では `isAvailable()` が `false` になります。代役で試してください。
 
 ## 実際の位置を使わず Web 画面を試す
 

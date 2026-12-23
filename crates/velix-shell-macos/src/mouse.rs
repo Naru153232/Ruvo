@@ -26,6 +26,7 @@ impl Buttons {
 		if self.held.is_some() {
 			return None;
 		}
+
 		let button = match number {
 			0 if control => PointerButton::Secondary,
 			0 => PointerButton::Primary,
@@ -33,6 +34,7 @@ impl Buttons {
 			2 => PointerButton::Middle,
 			_ => return None,
 		};
+
 		self.held = Some((number, button));
 		Some(button)
 	}
@@ -65,5 +67,6 @@ pub fn wheel_delta(x: f64, y: f64, precise: bool) -> (f32, f32) {
 			(-delta * unit) as f32
 		}
 	};
+
 	(convert(x), convert(y))
 }

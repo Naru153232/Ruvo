@@ -101,6 +101,7 @@ impl OwnedText {
 	/// 複製して作る。
 	pub fn new(text: &str) -> Self {
 		let units: Vec<u16> = text.encode_utf16().collect();
+
 		// SAFETY: units は呼び出しの間だけ有効であればよく、内容は複製される。
 		Self(unsafe { JSStringCreateWithCharacters(units.as_ptr(), units.len()) })
 	}
@@ -126,11 +127,14 @@ impl std::fmt::Display for OwnedText {
 		// SAFETY: 文字列は self が所有しているので有効である。
 		let (data, length) =
 			unsafe { (JSStringGetCharactersPtr(self.0), JSStringGetLength(self.0)) };
+
 		if data.is_null() || length == 0 {
 			return Ok(());
 		}
+
 		// SAFETY: data は length 個の UTF-16 を指し、文字列は作成後に変化しない。
 		let units = unsafe { std::slice::from_raw_parts(data, length) };
+
 		f.write_str(&String::from_utf16_lossy(units))
 	}
 }

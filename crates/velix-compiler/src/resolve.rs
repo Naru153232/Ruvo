@@ -25,6 +25,7 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 	if is_sdk(specifier) {
 		return Ok(specifier.to_string());
 	}
+
 	if !(specifier.starts_with("./")
 		|| specifier.starts_with("../")
 		|| specifier == "."
@@ -35,12 +36,14 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 				"cannot import \"{specifier}\": this form is not supported"
 			));
 		}
+
 		return packages::resolve(root, importer, specifier).and_then(supported);
 	}
 
 	let folder = importer.rsplit_once('/').map_or("", |(folder, _)| folder);
 	let base = join(folder, specifier)
 		.ok_or_else(|| format!("\"{specifier}\" points outside the project"))?;
+
 	probe(root, &base)
 		.ok_or_else(|| format!("cannot find \"{specifier}\""))
 		.and_then(supported)
@@ -49,6 +52,7 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 /// `base` に `path` をつなぐ。プロジェクトの外に出るなら None。
 pub(crate) fn join(base: &str, path: &str) -> Option<String> {
 	let mut parts: Vec<&str> = base.split('/').filter(|part| !part.is_empty()).collect();
+
 	for part in path.split('/') {
 		match part {
 			"" | "." => {}
@@ -58,22 +62,27 @@ pub(crate) fn join(base: &str, path: &str) -> Option<String> {
 			name => parts.push(name),
 		}
 	}
+
 	Some(parts.join("/"))
 }
 
 /// `base` そのもの、拡張子を補ったもの、ディレクトリの index の順に、あるファイルを返す。
 pub(crate) fn probe(root: &Path, base: &str) -> Option<String> {
 	let mut candidates = vec![base.to_string()];
+
 	candidates.extend(SCRIPTS.iter().map(|ext| format!("{base}.{ext}")));
+
 	// TypeScript では `a.ts` を `./a.js` と書くことがある。
 	if let Some(stem) = base.strip_suffix(".js") {
 		candidates.extend([format!("{stem}.ts"), format!("{stem}.tsx")]);
 	}
+
 	let index = if base.is_empty() {
 		"index".to_string()
 	} else {
 		format!("{base}/index")
 	};
+
 	candidates.extend(SCRIPTS.iter().map(|ext| format!("{index}.{ext}")));
 	candidates.into_iter().find(|id| root.join(id).is_file())
 }
@@ -84,6 +93,7 @@ fn supported(id: String) -> Result<String, String> {
 		.iter()
 		.chain(SCRIPTS.iter())
 		.any(|ext| id.ends_with(&format!(".{ext}")));
+
 	if script || is_css(&id) || is_asset(&id) || id.ends_with(DATA) {
 		Ok(id)
 	} else {
@@ -103,9 +113,11 @@ pub(crate) fn real_path(root: &Path, path: &Path) -> Option<PathBuf> {
 		if let Ok(real) = existing.canonicalize() {
 			break real;
 		}
+
 		missing.push(existing.file_name()?);
 		existing = existing.parent()?;
 	};
+
 	Some(missing.iter().rev().fold(real, |mut path, name| {
 		path.push(name);
 		path
@@ -116,6 +128,7 @@ pub(crate) fn real_path(root: &Path, path: &Path) -> Option<PathBuf> {
 /// キャッシュ済みでも、保存操作でリンクに差し替わる可能性がある。
 pub(crate) fn local_file(root: &Path, id: &str) -> Result<PathBuf, String> {
 	let relative = Path::new(id);
+
 	if id.contains('\\')
 		|| relative
 			.components()
@@ -123,13 +136,16 @@ pub(crate) fn local_file(root: &Path, id: &str) -> Result<PathBuf, String> {
 	{
 		return Err("プロジェクト内の相対パスを指定してください".into());
 	}
+
 	let path = root
 		.join(relative)
 		.canonicalize()
 		.map_err(|e| format!("ファイルを確認できません ({e})"))?;
+
 	if !path.starts_with(root) || !path.is_file() {
 		return Err("プロジェクト外のファイルやディレクトリは読み込めません".into());
 	}
+
 	Ok(path)
 }
 

@@ -71,7 +71,9 @@ final class InputTests: AppTestCase {
 	private func activeInput() async throws -> UITextInput {
 		for _ in 0..<80 {
 			let item = try await waitFor("表示名")
-			if let editor = item as? UITextInput { return editor }
+			if let editor = item as? UITextInput {
+				return editor
+			}
 			try await Task.sleep(nanoseconds: 50_000_000)
 		}
 		throw NSError(domain: "VelixTests", code: 2)

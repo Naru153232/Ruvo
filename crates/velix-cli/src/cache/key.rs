@@ -25,6 +25,9 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 			(build.optimize.is_none() || build.features.notifications)
 				&& matches!(build.platform, "macos" | "ios")
 		}
+		"velix-location-apple" => {
+			(build.optimize.is_none() || build.features.location) && build.platform == "macos"
+		}
 		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),
 		"velix-js-quickjs" => matches!(build.platform, "headless" | "android"),
 		"velix-text-parley" | "velix-render-cpu" => build.platform != "web",
@@ -49,18 +52,21 @@ impl Toolchain {
 			.current_dir(source)
 			.output()
 			.context("rustc を実行できません。Rust をインストールしてください")?;
+
 		if !out.status.success() {
 			bail!(
 				"rustc -Vv が失敗しました: {}",
 				String::from_utf8_lossy(&out.stderr)
 			);
 		}
+
 		let version = String::from_utf8(out.stdout)?;
 		let target = version
 			.lines()
 			.find_map(|l| l.strip_prefix("host: "))
 			.context("rustc -Vv に host がありません")?
 			.to_string();
+
 		Ok(Self { version, target })
 	}
 }
@@ -73,7 +79,9 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 			source.display()
 		);
 	}
+
 	let mut files = BTreeMap::new();
+
 	for name in [
 		"Cargo.toml",
 		"Cargo.lock",
@@ -82,13 +90,16 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 		".cargo/config.toml",
 	] {
 		let path = source.join(name);
+
 		if path.is_file() {
 			files.insert(name.to_string(), path);
 		}
 	}
+
 	for entry in fs::read_dir(source.join("crates"))? {
 		let entry = entry?;
 		let name = entry.file_name().to_string_lossy().into_owned();
+
 		if entry.file_type()?.is_dir() && uses_crate(&name, build) {
 			collect(&entry.path(), &format!("crates/{name}"), &mut files)?;
 		}
@@ -100,16 +111,20 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 		hash.update((data.len() as u64).to_le_bytes());
 		hash.update(data);
 	};
+
 	feed(toolchain.version.as_bytes());
 	feed(build.target.as_bytes());
 	feed(build.package.as_bytes());
 	feed(PROFILE.as_bytes());
+
 	if let Some(optimize) = build.optimize {
 		feed(build.cargo_features().as_bytes());
 		feed(optimize.name().as_bytes());
 	}
+
 	// 同じ Rust バージョンでも追加のコンパイルフラグで異なる実行ファイルになる。
 	let target = build.target.to_ascii_uppercase().replace('-', "_");
+
 	for name in [
 		"RUSTFLAGS",
 		"CARGO_ENCODED_RUSTFLAGS",
@@ -123,14 +138,17 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 			feed(value.as_encoded_bytes());
 		}
 	}
+
 	for (name, value) in &build.env {
 		feed(name.as_bytes());
 		feed(value.as_encoded_bytes());
 	}
+
 	for (name, path) in files {
 		feed(name.as_bytes());
 		feed(&fs::read(&path).with_context(|| format!("{} を読めません", path.display()))?);
 	}
+
 	Ok(hash
 		.finalize()
 		.iter()
@@ -146,6 +164,7 @@ fn collect(dir: &Path, prefix: &str, files: &mut BTreeMap<String, PathBuf>) -> R
 		let name = entry.file_name().to_string_lossy().into_owned();
 		let kind = entry.file_type()?;
 		let crate_root = prefix.matches('/').count() == 1;
+
 		if name == "target"
 			|| name.starts_with('.')
 			|| name.ends_with('~')
@@ -156,15 +175,19 @@ fn collect(dir: &Path, prefix: &str, files: &mut BTreeMap<String, PathBuf>) -> R
 				)) {
 			continue;
 		}
+
 		let rel = format!("{prefix}/{name}");
+
 		if kind.is_symlink() {
 			bail!("ビルド元のリンクはキャッシュできません: {rel}");
 		}
+
 		if kind.is_dir() {
 			collect(&entry.path(), &rel, files)?;
 		} else {
 			files.insert(rel, entry.path());
 		}
 	}
+
 	Ok(())
 }

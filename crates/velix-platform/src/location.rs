@@ -32,9 +32,11 @@ impl LocationFix {
 			|| !(0.0..=41_000_000.0).contains(&accuracy)
 			|| !(0..=8_640_000_000_000_000).contains(&timestamp)
 		{
-			return Err(DeviceError::Corrupt);
+			return Err(DeviceError::Io);
 		}
+
 		let rounded = |v: f64| (v * 100.0 + 0.5).floor() / 100.0;
+
 		Ok(Self {
 			latitude: rounded(latitude),
 			longitude: rounded(longitude),
@@ -58,6 +60,7 @@ mod tests {
 	fn bounds_and_rounding() {
 		assert!(LocationFix::new(-90.0, 180.0, 0.0, 0).is_ok());
 		assert!(LocationFix::new(90.0, -180.0, 0.0, 0).is_ok());
+
 		for (lat, lon, accuracy, timestamp) in [
 			(90.01, 0.0, 0.0, 0),
 			(0.0, -181.0, 0.0, 0),
@@ -70,7 +73,9 @@ mod tests {
 		] {
 			assert!(LocationFix::new(lat, lon, accuracy, timestamp).is_err());
 		}
+
 		let fix = LocationFix::new(-3.125, 22.456, 345.0, 123).unwrap();
+
 		assert_eq!(fix.into_parts(), (-3.12, 22.46, 345.0, 123));
 	}
 }

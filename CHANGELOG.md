@@ -7,8 +7,10 @@
 ### アプリを作る人向け
 
 - 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](docs/decisions/text-editing.md)を追加しました。各ホストのキーとメニューへの接続は未対応です。
+- 入力欄で右から左へ書く文字を右に寄せ、左右のキーで見た目の向きにキャレットが動くようにしました。Web は未対応です。
 - 共通エンジンに[複数行の入力欄](docs/decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。SDK の部品と各ホストの改行キーへの接続は未対応です。
-- [Location.current()](docs/api/location.md) と[いまの座標](examples/location/src/App.tsx) を追加しました。Web と Android 同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
+- Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
+- [Location.current()](docs/api/location.md) と[いまの座標](examples/location/src/App.tsx) を追加しました。Web と、Android・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
 - 文字列を指定した [`import()`](docs/compiler.md) で同梱モジュールを遅延評価できます。`velix inspect --json` の `lazyModules` に対象を表示します。
 - 標準の TypeScript、TSX、CSS と独自の JSX ランタイムで画面を記述できます。実行時の npm 依存はありません。
 - `View`、`Text`、`Button`、`Input`、`Image` と、`state`、`computed`、`batch`、`effect`、フックと画面情報の購読を [SDK](docs/api/README.md) に追加しました。
@@ -19,6 +21,7 @@
 - ネイティブ版とヘッドレスで `text-align` の中央揃え、末尾揃え、両端揃えが文字や選択位置に反映されない問題を修正しました。
 - 画面を隠したときにフォーカスを解除し、以前のボタンや入力欄にキー操作、長押しや変換中の文字が届く問題を修正しました。
 - レイアウト部品の `Row`、`Column`、`ScrollView`、`SafeAreaView`、`Container`、`Spacer`、`Divider` を追加しました。
+- `Modal`、`Dialog`、`Sheet`、`Drawer`、`Tabs`、`Select`、`DatePicker`、`TimePicker`、`Icon`、`Slider`、`Stack` を追加しました。ポインターのイベントに、通知先からの位置 `offsetX`、`offsetY` と大きさを加えました。
 - 複数行の入力欄の `TextArea` を追加しました。
 - `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。
 - 要素に `center`、`gap`、`padding`、`size`、`weight` を直接指定できるようにしました。優先順位は [SDK の仕組み](docs/runtime-sdk.md) にあります。
@@ -35,6 +38,14 @@
 - [撮影とプレビュー](docs/api/camera.md) を追加しました。Android と iOS の撮影画面、またはブラウザの画像選択から一枚を表示できます。iOS は現在シミュレーター版だけを作れるため、OS の写真選択を開きます。
 - [初期サンプル](docs/examples/README.md) としてあいさつ、カウンター、文字入力、動きの比較、読書ノート、画面の配色、和の色見本、星を結ぶ、お茶の時間、旅の一枚を用意しました。
 - 状態を変えたとき、その値を読んだコンポーネントだけを[再評価](docs/decisions/partial-update.md)するようにしました。描画中に状態ではない変数を読む部品は、ほかの状態の変更では更新されなくなります。
+- 描画、計算値、`effect` が失敗した後、原因の状態を直すと更新が再開するようにしました。後始末や副作用の一つが失敗しても、残りを実行します。
+- `onInput` が失敗したとき、入力欄がアプリの値に戻らない問題を修正しました。
+- `useViewport()` から OS の文字サイズの倍率と高コントラストの設定を読めるようにしました。
+
+- `<Text {...props} key="a">` のように、属性の展開より後に `key` を書いても表示できるようにしました。
+- 名前のない `export default () => { … }` の中の `state` と、`state(0) as any`、`satisfies`、`!` を付けた `state` も、保存後に値を引き継ぎます。
+- モジュール直下の `for await`、デコレーター、先頭の `#!` を、実行時ではなく変換時のエラーとして知らせます。`state` と同じ行にあるエラーの列のずれを直しました。
+- 配布用の JavaScript から、再読み込み用のコンポーネント識別子、`state` の変数名キー、依存パッケージの `sourceMappingURL` を除きました。
 
 ### 開発・検証向け
 

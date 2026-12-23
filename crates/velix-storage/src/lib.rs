@@ -41,6 +41,7 @@ impl FileStorage {
 		if scope.len() != 64 || !scope.bytes().all(|b| b.is_ascii_hexdigit()) {
 			return None;
 		}
+
 		Self::new(base, &format!("dev-{scope}"))
 	}
 
@@ -55,6 +56,7 @@ impl FileStorage {
 		{
 			return None;
 		}
+
 		Some(Self {
 			base,
 			scope: scope.to_owned(),
@@ -69,11 +71,13 @@ impl FileStorage {
 		let (replies, done) = mpsc::channel();
 		let base = self.base.clone();
 		let scope = self.scope.clone();
+
 		thread::Builder::new()
 			.name("velix-storage".to_owned())
 			.spawn(move || {
 				for job in inbox {
 					let result = private::execute(&base, &scope, job.op, &job.cancelled);
+
 					if replies.send((job.id, result)).is_err() {
 						break;
 					}
@@ -103,16 +107,21 @@ impl StorageBackend for FileStorage {
 			_ if !self.supports_settings() => return Err(StorageError::Unavailable),
 			_ => {}
 		}
+
 		op.validate()?;
+
 		if self.pending.contains_key(&id) {
 			return Err(StorageError::Invalid);
 		}
+
 		if self.pending.len() >= STORAGE_IN_FLIGHT {
 			return Err(StorageError::Busy);
 		}
+
 		if self.worker.is_none() {
 			self.worker = Some(self.start()?);
 		}
+
 		let cancelled = Arc::new(AtomicBool::new(false));
 		let job = Job {
 			id,
@@ -120,6 +129,7 @@ impl StorageBackend for FileStorage {
 			cancelled: cancelled.clone(),
 		};
 		let worker = self.worker.as_ref().ok_or(StorageError::Unavailable)?;
+
 		worker.send.try_send(job).map_err(|error| match error {
 			TrySendError::Full(_) => StorageError::Busy,
 			TrySendError::Disconnected(_) => StorageError::Unavailable,
@@ -138,6 +148,7 @@ impl StorageBackend for FileStorage {
 	/// 先に終わった要求から一度だけ返す。異常終了時も相手を待たせ続けない。
 	fn poll(&mut self) -> Option<(u64, StorageResult)> {
 		let worker = self.worker.as_ref()?;
+
 		match worker.done.try_recv() {
 			Ok((id, result)) => {
 				self.pending.remove(&id);
@@ -146,9 +157,11 @@ impl StorageBackend for FileStorage {
 			Err(TryRecvError::Empty) => None,
 			Err(TryRecvError::Disconnected) => {
 				let (id, _) = self.pending.pop_first()?;
+
 				if self.pending.is_empty() {
 					self.worker = None;
 				}
+
 				Some((id, Err(StorageError::Unavailable)))
 			}
 		}

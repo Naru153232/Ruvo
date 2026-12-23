@@ -1,5 +1,5 @@
 /**
- * IME を含む文字入力を、見えない input 要素を通して受け取る。
+ * IME を含む文字入力を、見えない input か textarea を通して受け取る。
  *
  * canvas は IME の入力先になれない。Engine の input がフォーカスされている間だけ要素を
  * 同じ位置に重ね、値と選択範囲を双方向にそろえる。
@@ -8,6 +8,7 @@
  * - 変換中の文字列、確定、選択範囲の通知
  * - 変換候補とソフトウェアキーボードを出す位置の調整
  * - アプリ側での値の変更の反映
+ * - メニューなどから元に戻す操作の通知
  */
 
 /**
@@ -18,6 +19,13 @@
  * @property {boolean} isBackward キャレットが選択の始まりにあるか
  * @property {number} compositionStart 変換中の範囲の始まり。変換中でなければ -1
  * @property {number} compositionEnd 変換中の範囲の終わり。変換中でなければ -1
+ */
+
+/**
+ * @typedef {object} TextInputHandlers
+ * @property {(edit: TextEdit) => void} onEdit 値か選択範囲が変わったとき
+ * @property {(isRedo: boolean) => void} onRestore 元に戻す操作か、やり直す操作をしたとき
+ * @property {() => void} onBlur 欄がフォーカスを失ったとき
  */
 
 /** Engine の TextInputKind の順に並べた inputmode。 */
@@ -55,9 +63,18 @@ function describeState(value, start, end) {
 	return `${start},${end},${value}`;
 }
 
-/** キーボードと読み上げで共用する欄を作る。操作と移動順は共通 Engine が扱う。 */
-export function createEditor() {
-	const element = document.createElement("input");
+/**
+ * キーボードと読み上げで共用する欄を作る。操作と移動順は共通 Engine が扱う。
+ *
+ * textarea も、ここで使う範囲では input と同じに扱える。違うのは種類を変えられないことだけ。
+ *
+ * @param {boolean} [isMultiline] 改行を入れられる欄か
+ * @returns {HTMLInputElement} 作った欄
+ */
+export function createEditor(isMultiline = false) {
+	const element = /** @type {HTMLInputElement} */ (
+		document.createElement(isMultiline ? "textarea" : "input")
+	);
 
 	element.autocomplete = "off";
 	element.spellcheck = false;
@@ -73,25 +90,50 @@ export class TextInput {
 	 * 要素を作り、監視を始める。
 	 *
 	 * @param {HTMLCanvasElement} canvas 編集していないときにフォーカスを戻す描画面
-	 * @param {{ onEdit: (edit: TextEdit) => void, onBlur: () => void }} handlers 通知先
+	 * @param {TextInputHandlers} handlers 通知先
 	 */
 	constructor(canvas, handlers) {
 		this.canvas = canvas;
 		this.handlers = handlers;
 		this.isEditing = false;
+		this.isMultiline = false;
 		this.isComposing = false;
 		this.compositionStart = 0;
 		this.compositionText = "";
 		/** Engine と最後に一致した値と選択範囲。どちらが先に変えたかを見分ける。 */
 		this.synced = "";
 		// aria-hidden の領域など、公開する要素がない場合だけ専用の入力先を使う。
-		this.fallback = createEditor();
-		this.fallback.hidden = true;
-		this.fallback.setAttribute("aria-hidden", "true");
-		document.body.append(this.fallback);
+		this.fallback = this.createFallback(false);
+		/** @type {HTMLInputElement | null} 複数行の欄に使うもの。必要になるまで作らない。 */
+		this.multilineFallback = null;
 		this.element = this.fallback;
 		/** @type {AbortController | undefined} */
 		this.events = undefined;
+	}
+
+	/**
+	 * 読み上げに使わない、専用の入力先を作る。
+	 *
+	 * @param {boolean} isMultiline 改行を入れられる欄か
+	 * @returns {HTMLInputElement} 隠した欄
+	 */
+	createFallback(isMultiline) {
+		const element = createEditor(isMultiline);
+
+		element.hidden = true;
+		element.setAttribute("aria-hidden", "true");
+		document.body.append(element);
+		return element;
+	}
+
+	/**
+	 * 専用の入力先かを返す。
+	 *
+	 * @param {HTMLInputElement} element 調べる欄
+	 * @returns {boolean} 読み上げと共用しない欄なら true
+	 */
+	isFallback(element) {
+		return element === this.fallback || element === this.multilineFallback;
 	}
 
 	/** この欄を編集中に限って IME、入力、選択範囲の変化を監視する。 */
@@ -112,6 +154,13 @@ export class TextInput {
 			this.isComposing = false;
 			// Safari は input の後に compositionend を出すので、確定をここでも伝える。
 			this.notify();
+		}, { signal });
+		element.addEventListener("beforeinput", (event) => {
+			// 履歴は Engine が持つ。ブラウザの履歴で戻すと、値が食い違う。
+			if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
+				event.preventDefault();
+				this.handlers.onRestore(event.inputType === "historyRedo");
+			}
 		}, { signal });
 		element.addEventListener("input", () => this.notify(), { signal });
 		element.addEventListener("blur", () => this.handleBlur(), { signal });
@@ -167,23 +216,29 @@ export class TextInput {
 	 * そのため、ポインター入力を Engine に渡した呼び出しの中で同期に呼ばれる必要がある。
 	 *
 	 * @param {string} value 値
-	 * @param {number[]} numbers 選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか
+	 * @param {number[]} numbers 選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか、複数行か
 	 * @param {HTMLInputElement | null} field 同じ要素番号で公開している編集欄
 	 */
 	start(value, numbers, field) {
-		const [selectionStart, selectionEnd, x, y, width, height, kind, isSecure] = numbers;
-		const next = field ?? this.fallback;
+		const [selectionStart, selectionEnd, x, y, width, height, kind, isSecure, isMultiline] = numbers;
+
+		if (isMultiline && !field) {
+			this.multilineFallback ??= this.createFallback(true);
+		}
+
+		const next = field ?? (isMultiline ? this.multilineFallback : null) ?? this.fallback;
 
 		if (!this.isEditing || this.element !== next) {
 			this.release();
 			this.element = next;
 			this.isEditing = true;
+			this.isMultiline = Boolean(isMultiline);
 			next.id = "velix-text-input";
 			next.hidden = false;
 			this.listen();
 		}
 
-		if (next === this.fallback) {
+		if (this.isFallback(next)) {
 			this.place(x, y, width, height);
 		}
 
@@ -192,7 +247,10 @@ export class TextInput {
 			return;
 		}
 
-		this.element.type = isSecure ? "password" : "text";
+		if (!this.isMultiline) {
+			this.element.type = isSecure ? "password" : "text";
+		}
+
 		this.element.inputMode = INPUT_MODES[kind] ?? "text";
 		this.applyValue(value, selectionStart, selectionEnd);
 
@@ -210,6 +268,7 @@ export class TextInput {
 		this.events?.abort();
 		this.events = undefined;
 		this.isEditing = false;
+		this.isMultiline = false;
 		this.isComposing = false;
 		this.compositionText = "";
 		this.synced = "";
@@ -217,11 +276,11 @@ export class TextInput {
 
 		field.removeAttribute("id");
 
-		if (field === this.fallback || field.type === "password") {
+		if (this.isFallback(field) || field.type === "password") {
 			field.value = "";
 		}
 
-		if (field === this.fallback) {
+		if (this.isFallback(field)) {
 			field.hidden = true;
 		}
 

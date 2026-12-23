@@ -2976,6 +2976,7 @@ dependencies = [
  "tungstenite",
  "velix-android-package",
  "velix-compiler",
+ "velix-engine",
  "velix-protocol",
 ]
 
@@ -3029,6 +3030,17 @@ name = "velix-js-quickjs"
 version = "0.1.0"
 dependencies = [
  "rquickjs",
+ "velix-platform",
+]
+
+[[package]]
+name = "velix-location-apple"
+version = "0.1.0"
+dependencies = [
+ "dispatch2",
+ "objc2",
+ "objc2-core-location",
+ "objc2-foundation",
  "velix-platform",
 ]
 
@@ -3112,6 +3124,9 @@ name = "velix-shell-headless"
 version = "0.1.0"
 dependencies = [
  "png",
+ "serde_json",
+ "tempfile",
+ "velix-compiler",
  "velix-dev-client",
  "velix-engine",
  "velix-js-quickjs",
@@ -3162,6 +3177,7 @@ dependencies = [
  "velix-dev-client",
  "velix-engine",
  "velix-js-jsc",
+ "velix-location-apple",
  "velix-notifications-apple",
  "velix-platform",
  "velix-protocol",

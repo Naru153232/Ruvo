@@ -2,7 +2,7 @@
  * 開発・配布で共通の描画面を作り、入力とウィンドウの変化を Engine に渡す。
  */
 
-import { modifierBits, watchKeyboard } from "./keyboard-input.js";
+import { caretMotion, historyAction, modifierBits, watchKeyboard } from "./keyboard-input.js";
 import { watchLifecycle } from "./lifecycle.js";
 import { watchPointer } from "./pointer-input.js";
 import { TextInput } from "./text-input.js";
@@ -49,8 +49,11 @@ function connectViewport(host, canvas) {
  *
  * @param {WasmHost} host Engine
  * @param {HTMLCanvasElement} canvas 描画面
+ * @param {TextInput} textInput 編集中の欄
  */
-function connectInput(host, canvas) {
+function connectInput(host, canvas, textInput) {
+	const isApple = /Mac|iPhone|iPad/.test(navigator.platform);
+
 	watchPointer(canvas, {
 		onPointer: ({ phase, id, kind, x, y, button, modifiers }) => {
 			host.run("velix_pointer", phase, id, kind, x, y, button, modifiers);
@@ -64,7 +67,34 @@ function connectInput(host, canvas) {
 		const code = host.memory.writeString(event.code);
 		const flags = [Number(isDown), Number(event.repeat), modifierBits(event)];
 
-		return host.run("velix_key", ...key, ...code, ...flags) !== 0;
+		if (host.run("velix_key", ...key, ...code, ...flags) !== 0) {
+			return true;
+		}
+
+		if (!isDown || !textInput.isEditing) {
+			return false;
+		}
+
+		const action = historyAction(event, isApple);
+
+		// Engine が値を書き換えるとブラウザの履歴とずれるため、戻せるものがないときも任せない。
+		if (action) {
+			host.run("velix_restore_edit", Number(action === "redo"));
+			return true;
+		}
+
+		if (!textInput.isMultiline) {
+			return false;
+		}
+
+		// 折り返しの位置はブラウザと違うため、複数行の欄では Engine がキャレットを動かす。
+		const motion = caretMotion(event, isApple);
+
+		if (motion >= 0) {
+			host.run("velix_move_caret", motion, Number(event.shiftKey));
+		}
+
+		return motion >= 0;
 	});
 	window.addEventListener("focus", () => host.run("velix_focus", 1));
 	window.addEventListener("blur", () => host.run("velix_focus", 0));
@@ -92,7 +122,7 @@ function connectLifecycle(host, canvas, onResume) {
 /**
  * 画面の初期値を渡した後、一度だけアプリを開始する。
  *
- * @param {string} initial 初期データ
+ * @param {string} initial 同梱版の素材。開発版では使わない
  * @param {Pick<import("./wasm-host.js").HostServices, "imports" | "afterFrame">} [services] 追加の機能
  * @param {() => void} [onResume] 表示時の処理
  * @returns {Promise<WasmHost | null>} 動作中のホスト
@@ -106,6 +136,7 @@ export async function mount(initial, services = {}, onResume) {
 
 			host.run("velix_edit", ...text, ...selection, edit.compositionStart, edit.compositionEnd);
 		},
+		onRestore: (isRedo) => host.run("velix_restore_edit", Number(isRedo)),
 		onBlur: () => host.run("velix_edit_end"),
 	});
 	const host = new WasmHost(canvas, {
@@ -123,7 +154,7 @@ export async function mount(initial, services = {}, onResume) {
 
 	// アプリの非同期処理が画面を変えたとき、共通の JS がこれを呼ぶ。
 	/** @type {any} */ (globalThis).__velixWake = () => host.wakeAfter(0);
-	connectInput(host, canvas);
+	connectInput(host, canvas, textInput);
 	connectLifecycle(host, canvas, onResume);
 	canvas.focus({ preventScroll: true });
 	return host;

@@ -27,6 +27,7 @@ struct Inherited {
 /// 要素に付けた名前を返す。画像では代わりの文も名前になる。
 fn own_name(element: &ElementData) -> Option<&str> {
 	let alternative = || (&*element.tag == "image").then(|| element.text("alt"));
+
 	element
 		.text("aria-label")
 		.or_else(|| alternative().flatten())
@@ -35,9 +36,11 @@ fn own_name(element: &ElementData) -> Option<&str> {
 /// 要素の中の、隠していない文字をつなげて返す。
 fn text_of(tree: &Tree, id: NodeId) -> String {
 	let node = &tree.nodes[&id];
+
 	match &node.content {
 		Content::Text(text) => {
 			let parent = node.parent.and_then(|parent| tree.get(parent));
+
 			match parent.is_some_and(|parent| parent.style.text.hidden) {
 				true => String::new(),
 				false => text.clone(),
@@ -54,7 +57,9 @@ fn text_of(tree: &Tree, id: NodeId) -> String {
 			if let Some(name) = own_name(element).filter(|_| !node.style.text.hidden) {
 				return name.to_owned();
 			}
+
 			let parts = node.children.iter().map(|child| text_of(tree, *child));
+
 			parts.collect::<String>()
 		}
 	}
@@ -67,11 +72,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(screen) = self.back_target() else {
 			return false;
 		};
+
 		if !self.tree.path(id).any(|ancestor| ancestor == screen)
 			|| !self.semantics().iter().any(|node| node.id == id)
 		{
 			return false;
 		}
+
 		self.go_back();
 		self.back_target() != Some(screen)
 	}
@@ -84,16 +91,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.into_iter()
 			.find(|node| node.id == id && !node.disabled && is_operable(node.role));
 		let mut activated = false;
+
 		if let Some(target) = target {
 			self.focus(Some(id), true);
 			// フォーカスの通知中にアプリが別の画面を表示する場合がある。
 			self.refresh_input_focus();
 			activated = self.tree.interaction.focus == Some(id)
 				&& self.semantics().iter().any(|node| node.id == id);
+
 			if activated && target.pressable {
 				self.press_button(id);
 			}
 		}
+
 		self.settle();
 		activated
 	}
@@ -103,6 +113,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub fn accessibility_adjust(&mut self, id: NodeId, increase: bool) -> bool {
 		self.refresh_input_focus();
 		let slider = |node: &SemanticsNode| node.id == id && node.role == Role::Slider;
+
 		if !self.semantics().iter().any(slider) || !self.accessibility_activate(id) {
 			return false;
 		}
@@ -120,6 +131,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		let handled = self.handle(event(true));
+
 		self.handle(event(false));
 
 		handled
@@ -151,6 +163,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if let Some(role) = role {
 				let node = self.semantics_node(id, element, role, &inherited);
 				let bounds = node.bounds;
+
 				result.push(node);
 
 				if !attributes::may_contain_controls(role) {
@@ -177,6 +190,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let label = match role {
 			Role::TextInput => {
 				let label = element.text("aria-label").or(element.text("placeholder"));
+
 				label.unwrap_or_default().to_owned()
 			}
 			_ => match element.text("aria-label") {

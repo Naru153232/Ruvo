@@ -44,6 +44,7 @@ fn tracks_two_fingers() {
 		1,
 		vec![finger(0, 10.0, 20.0), finger(1, 40.0, 40.0)],
 	));
+
 	assert_eq!(summary(&a), [(a[0].id, Down, 5.0, 10.0)]);
 	assert_eq!(summary(&b), [(b[0].id, Down, 20.0, 20.0)]);
 	assert_ne!(a[0].id, b[0].id);
@@ -53,6 +54,7 @@ fn tracks_two_fingers() {
 		0,
 		vec![finger(0, 10.0, 20.0), finger(1, 60.0, 40.0)],
 	));
+
 	assert_eq!(summary(&moved), [(b[0].id, Move, 30.0, 20.0)]);
 
 	let up = pointers.translate(&motion(
@@ -60,8 +62,10 @@ fn tracks_two_fingers() {
 		0,
 		vec![finger(0, 10.0, 20.0), finger(1, 60.0, 40.0)],
 	));
+
 	assert_eq!(summary(&up), [(a[0].id, Up, 5.0, 10.0)]);
 	let up = pointers.translate(&motion(1, 0, vec![finger(1, 60.0, 40.0)]));
+
 	assert_eq!(summary(&up), [(b[0].id, Up, 30.0, 20.0)]);
 }
 
@@ -70,8 +74,10 @@ fn tracks_two_fingers() {
 fn never_reuses_ids() {
 	let mut pointers = Pointers::default();
 	let first = pointers.translate(&motion(0, 0, vec![finger(0, 0.0, 0.0)]))[0].id;
+
 	pointers.translate(&motion(1, 0, vec![finger(0, 0.0, 0.0)]));
 	let second = pointers.translate(&motion(0, 0, vec![finger(0, 0.0, 0.0)]))[0].id;
+
 	assert_ne!(first, second);
 }
 
@@ -80,9 +86,11 @@ fn never_reuses_ids() {
 fn cancels_every_finger() {
 	let mut pointers = Pointers::default();
 	let both = vec![finger(0, 0.0, 0.0), finger(1, 2.0, 2.0)];
+
 	pointers.translate(&motion(0, 0, both[..1].to_vec()));
 	pointers.translate(&motion(5, 1, both.clone()));
 	let events = pointers.translate(&motion(3, 0, both.clone()));
+
 	assert_eq!(
 		events.iter().map(|e| e.phase).collect::<Vec<_>>(),
 		[Cancel, Cancel]
@@ -94,8 +102,10 @@ fn cancels_every_finger() {
 #[test]
 fn palm_rejection_cancels() {
 	let mut pointers = Pointers::default();
+
 	pointers.translate(&motion(0, 0, vec![finger(0, 0.0, 0.0)]));
 	let mut up = motion(1, 0, vec![finger(0, 0.0, 0.0)]);
+
 	up.canceled = true;
 	assert_eq!(pointers.translate(&up)[0].phase, Cancel);
 }
@@ -116,12 +126,14 @@ fn mouse_buttons() {
 	};
 	let mut pointers = Pointers::default();
 	let down = pointers.translate(&mouse(0, 1, 0));
+
 	assert_eq!(
 		(down.len(), down[0].phase, down[0].kind),
 		(1, Down, PointerKind::Mouse)
 	);
 	assert!(pointers.translate(&mouse(11, 1, 1)).is_empty());
 	let second = pointers.translate(&mouse(11, 3, 2));
+
 	assert_eq!(second[0].button, PointerButton::Secondary);
 	assert_eq!(pointers.translate(&mouse(12, 1, 2))[0].phase, Up);
 	assert_eq!(
@@ -147,6 +159,7 @@ fn mouse_leaves_only_outside() {
 		)
 	};
 	let mut pointers = Pointers::default();
+
 	assert_eq!(pointers.translate(&hover(7, 10.0))[0].phase, Move);
 	assert!(pointers.translate(&hover(10, 10.0)).is_empty());
 	assert_eq!(pointers.translate(&hover(10, 1000.0))[0].phase, Leave);
@@ -156,6 +169,7 @@ fn mouse_leaves_only_outside() {
 #[test]
 fn scrolls() {
 	let wheel = velix_shell_android::motion::wheel((20.0, 40.0), (1.0, 2.0), (64.0, 64.0), 2.0);
+
 	assert_eq!((wheel.x, wheel.y), (10.0, 20.0));
 	assert_eq!((wheel.delta_x, wheel.delta_y), (32.0, -64.0));
 }

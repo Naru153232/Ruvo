@@ -20,9 +20,11 @@ export class Fonts {
 		/** @type {Map<string, FontFace>} 名前、太さ、傾きごとの、使っているフォント。 */
 		this.faces = new Map();
 		const context = document.createElement("canvas").getContext("2d");
+
 		if (!context) {
 			throw new Error("このブラウザでは Canvas 2D を使えません");
 		}
+
 		this.context = context;
 		/** @type {string[]} */
 		this.list = [];
@@ -51,25 +53,31 @@ export class Fonts {
 		const style = isItalic ? "italic" : "normal";
 		// 名前は CSS の文字列ではなく、そのままの文字として扱われる。引用符を付けてはいけない。
 		const face = new FontFace(family, bytes, { weight, style });
+
 		if (face.status === "error") {
 			face.loaded.catch((error) => {
 				console.error(`フォントを読み込めません: ${family}: ${error}`);
 			});
 			return false;
 		}
+
 		const key = JSON.stringify([family, weight, style]);
 		const old = this.faces.get(key);
+
 		if (old) {
 			document.fonts.delete(old);
 		}
+
 		document.fonts.add(face);
 		this.faces.set(key, face);
+
 		// すぐに使えるかはブラウザによる。後から準備が終わったら測り直す。
 		if (face.status !== "loaded") {
 			face.load().then(this.onLoad, (error) => {
 				console.error(`フォントを読み込めません: ${family}: ${error}`);
 			});
 		}
+
 		return true;
 	}
 

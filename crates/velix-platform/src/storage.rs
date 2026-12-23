@@ -31,9 +31,11 @@ impl StorageOp {
 		if key.trim().is_empty() || key.chars().any(char::is_control) {
 			return Err(StorageError::Invalid);
 		}
+
 		if key.len() > STORAGE_KEY_BYTES || value.len() > STORAGE_VALUE_BYTES {
 			return Err(StorageError::TooLarge);
 		}
+
 		Ok(())
 	}
 }

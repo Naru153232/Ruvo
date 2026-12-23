@@ -384,6 +384,7 @@ impl HostView {
 		});
 		// SAFETY: NSView の initWithFrame: の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
+
 		this.setWantsLayer(true);
 		let options = NSTrackingAreaOptions::MouseMoved
 			| NSTrackingAreaOptions::MouseEnteredAndExited
@@ -402,6 +403,7 @@ impl HostView {
 				None,
 			)
 		};
+
 		this.addTrackingArea(&area);
 		this
 	}
@@ -411,6 +413,7 @@ impl HostView {
 		let Some(viewport) = self.read_viewport() else {
 			return;
 		};
+
 		if self.ivars().viewport.replace(Some(viewport)) != Some(viewport) {
 			self.drive(|host| host.engine.handle(Event::Viewport(viewport)));
 		}
@@ -419,6 +422,7 @@ impl HostView {
 	/// 大きさが変わった。次の画面更新を待つと前の画面が伸びて見えるので、すぐに描く。
 	pub fn resized(&self) {
 		self.update_viewport();
+
 		if self.ivars().lifecycle.get() != Lifecycle::Background {
 			self.draw();
 		}
@@ -429,6 +433,7 @@ impl HostView {
 		if self.ivars().lifecycle.replace(state) != state {
 			self.drive(|host| {
 				host.engine.handle(Event::Lifecycle(state));
+
 				if state == Lifecycle::Background {
 					host.release_drawing_buffers();
 				}

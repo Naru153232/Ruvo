@@ -14,6 +14,7 @@ fn moves(to: Motion, extend: bool) -> Vec<EditCommand> {
 #[test]
 fn maps_editing_selectors() {
 	let commands = |name| edit_commands(name, false);
+
 	assert_eq!(commands("deleteBackward:"), [EditCommand::Backspace]);
 	assert_eq!(commands("deleteForward:"), [EditCommand::Delete]);
 	assert_eq!(
@@ -51,6 +52,7 @@ fn vertical_moves_go_to_the_ends() {
 #[test]
 fn forward_deletes_select_first() {
 	let mut expected = moves(Motion::End, true);
+
 	expected.push(EditCommand::Delete);
 	assert_eq!(edit_commands("deleteToEndOfLine:", false), expected);
 	assert_eq!(
@@ -70,6 +72,7 @@ fn ignores_other_selectors() {
 #[test]
 fn one_button_at_a_time() {
 	let mut buttons = Buttons::default();
+
 	assert_eq!(buttons.press(0, false), Some(PointerButton::Primary));
 	assert!(buttons.is_held());
 	assert_eq!(buttons.press(1, false), None);
@@ -84,6 +87,7 @@ fn one_button_at_a_time() {
 #[test]
 fn control_click_is_secondary() {
 	let mut buttons = Buttons::default();
+
 	assert_eq!(buttons.press(0, true), Some(PointerButton::Secondary));
 	assert_eq!(buttons.current(), PointerButton::Secondary);
 	assert_eq!(buttons.release(0), Some(PointerButton::Secondary));

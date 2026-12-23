@@ -35,6 +35,7 @@ fn buttons() -> App {
 			if (type === 'click' || type === 'longpress') console.log(type);
 		});
 	"#;
+
 	app.update(
 		vec![common::module("src/App.tsx", code)],
 		"button{height:50px;background:transparent} \
@@ -47,11 +48,13 @@ fn buttons() -> App {
 #[test]
 fn both_targets_and_parent_stay_active() {
 	let mut app = buttons();
+
 	assert!(touch(&mut app, 1, Down, 20.0));
 	assert!(touch(&mut app, 2, Down, 70.0));
 	assert_eq!(app.boxes().len(), 3);
 	assert!(touch(&mut app, 1, Cancel, 20.0));
 	let boxes = app.boxes();
+
 	assert_eq!(boxes.len(), 2);
 	assert_eq!(boxes[1][1], 50.0);
 	assert!(touch(&mut app, 2, Up, 70.0));
@@ -63,6 +66,7 @@ fn both_targets_and_parent_stay_active() {
 #[test]
 fn same_target_waits_for_last_touch() {
 	let mut app = buttons();
+
 	assert!(app.boxes().is_empty());
 	touch(&mut app, 9, Down, 10.0);
 	touch(&mut app, 3, Down, 30.0);
@@ -82,6 +86,7 @@ fn interrupted_touches_never_fire_after_resume() {
 		Event::Lifecycle(Lifecycle::Background),
 	] {
 		let mut app = buttons();
+
 		touch(&mut app, 3, Down, 10.0);
 		touch(&mut app, 6, Down, 70.0);
 		touch(&mut app, 3, Move, 15.0);
@@ -103,11 +108,13 @@ fn interrupted_touches_never_fire_after_resume() {
 #[test]
 fn reused_pointer_id_cancels_before_new_press() {
 	let mut app = buttons();
+
 	touch(&mut app, 11, Down, 10.0);
 	touch(&mut app, 11, Move, 18.0);
 	touch(&mut app, 11, Down, 70.0);
 	assert_eq!(app.record.borrow().logs, ["2/11/touch/18"]);
 	let boxes = app.boxes();
+
 	assert_eq!(boxes.len(), 2);
 	assert_eq!(boxes[1][1], 50.0);
 	touch(&mut app, 11, Up, 70.0);
@@ -119,6 +126,7 @@ fn reused_pointer_id_cancels_before_new_press() {
 #[test]
 fn pending_style_survives_second_hit_test() {
 	let mut app = buttons();
+
 	assert!(app.boxes().is_empty());
 	touch(&mut app, 5, Down, 25.0);
 	assert!(!touch(&mut app, 8, Down, -100.0));
@@ -139,6 +147,7 @@ fn scroll_cancels_only_the_dragged_touch_once() {
 			if (type === 'pointercancel') console.log(String(data.pointerId));
 		});
 	"#;
+
 	app.update(
 		vec![common::module("src/App.tsx", code)],
 		"button{height:50px;flex-shrink:0;background:transparent} \
@@ -159,10 +168,12 @@ fn constellation<J: JsEngine>(js: J) {
 	let folder = tempfile::tempdir().unwrap();
 	let source = include_str!("../../../examples/touch/src/App.tsx");
 	let css = include_str!("../../../examples/touch/src/App.css");
+
 	std::fs::write(folder.path().join("App.tsx"), source).unwrap();
 	std::fs::write(folder.path().join("App.css"), css).unwrap();
 	let update = Compiler::new(folder.path(), "App.tsx").build_all().unwrap();
 	let mut app = App::from_js(js);
+
 	app.engine
 		.handle(Event::Viewport(Viewport::new(390.0, 844.0, 3.0)));
 	app.engine.apply_update(update.into_update(1));
@@ -173,6 +184,7 @@ fn constellation<J: JsEngine>(js: J) {
 	touch(&mut app, 8, Move, 300.0);
 	assert!(app.texts().contains(&"接触中 2 点".to_owned()));
 	let stars = app.boxes();
+
 	assert!(stars.contains(&[-4.0, 276.0, 48.0, 48.0]), "{stars:?}");
 	assert!(stars.contains(&[-4.0, 336.0, 48.0, 48.0]));
 	touch(&mut app, 8, Up, 300.0);
@@ -188,6 +200,7 @@ fn constellation<J: JsEngine>(js: J) {
 		.into_iter()
 		.find(|n| n.label == "リセット")
 		.unwrap();
+
 	assert!(app.engine.accessibility_activate(reset.id));
 	assert!(app.texts().contains(&"最大 0 点".to_owned()));
 	assert!(app.errors().is_empty(), "{:?}", app.errors());

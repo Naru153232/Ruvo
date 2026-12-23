@@ -1,5 +1,5 @@
 // state、useState、useEffect と、コンポーネントを呼び出す処理。
-import { invalidate, read, subscribe } from "velix/reactive";
+import { invalidate, raise, read, runAll, subscribe } from "velix/reactive";
 import type { Source } from "velix/reactive";
 import { batch, runtime, schedule } from "velix/runtime";
 import type { Child } from "velix/jsx-runtime";
@@ -16,8 +16,9 @@ let current: {
 	effects: Array<() => void>;
 } | null = null;
 
-/** 値の種類。null は区別する。 */
-const typeName = (value: unknown) => (value === null ? "null" : typeof value);
+/** 値の種類。null、配列、日付などは、普通のオブジェクトと区別する。 */
+const typeName = (value: unknown) =>
+	typeof value === "object" ? Object.prototype.toString.call(value) : typeof value;
 
 /** state の入れ物を作る。 */
 function createState(initial: unknown, lazy: boolean): StateCell {
@@ -34,7 +35,10 @@ function createState(initial: unknown, lazy: boolean): StateCell {
 		},
 		/** 値が変わったときだけ、現在の購読先を更新する。 */
 		set value(next) {
-			if (Object.is(next, value)) return;
+			if (Object.is(next, value)) {
+				return;
+			}
+
 			value = next;
 			batch(() => {
 				if (invalidate(source)) {
@@ -47,6 +51,7 @@ function createState(initial: unknown, lazy: boolean): StateCell {
 				typeof next === "function" ? (next as (previous: unknown) => unknown)(value) : next;
 		},
 	};
+
 	return cell;
 }
 
@@ -57,6 +62,7 @@ function componentState(initial: unknown, key: string | undefined, lazy = false)
 	const found = previous.get(name);
 	const kept = found?.kind === "state" && (!reloaded || found.initial === typeName(initial));
 	const cell = kept ? (found as StateCell) : createState(initial, lazy);
+
 	next.set(name, cell);
 	return cell;
 }
@@ -66,12 +72,26 @@ function componentState(initial: unknown, key: string | undefined, lazy = false)
  * オブジェクトの中身を変えるだけでは描き直さない。
  */
 export function state<T>(initial: T, key?: string): State<T> {
-	if (current) return componentState(initial, key) as State<T>;
-	if (key !== undefined) runtime.engine?.useStateKey?.(key);
+	if (current) {
+		return componentState(initial, key) as State<T>;
+	}
+
+	if (key !== undefined) {
+		runtime.engine?.useStateKey?.(key);
+	}
+
 	const found = key === undefined ? undefined : runtime.states.get(key);
-	if (found && found.initial === typeName(initial)) return found as State<T>;
+
+	if (found && found.initial === typeName(initial)) {
+		return found as State<T>;
+	}
+
 	const cell = createState(initial, false);
-	if (key !== undefined) runtime.states.set(key, cell);
+
+	if (key !== undefined) {
+		runtime.states.set(key, cell);
+	}
+
 	return cell as State<T>;
 }
 
@@ -80,20 +100,28 @@ export function useState<T>(
 	initial: T | (() => T),
 	key?: string,
 ): [T, (next: T | ((previous: T) => T)) => void] {
-	if (!current) throw new Error("velix: hooks can only be called while a component renders");
+	if (!current) {
+		throw new Error("velix: hooks can only be called while a component renders");
+	}
+
 	const cell = componentState(initial, key, true);
+
 	return [cell.value as T, cell.set as (next: T | ((previous: T) => T)) => void];
 }
 
 /** 描画の後に実行し、依存が変われば片付けてやり直す。 */
 export function useEffect(effect: () => Cleanup, deps?: unknown[]): void {
-	if (!current) throw new Error("velix: hooks can only be called while a component renders");
+	if (!current) {
+		throw new Error("velix: hooks can only be called while a component renders");
+	}
+
 	const name = `#${current.index++}`;
 	const found = current.reloaded ? undefined : current.previous.get(name);
 	const cell: EffectCell =
 		found?.kind === "effect"
 			? found
 			: { kind: "effect", ran: false, deps: undefined, cleanup: undefined };
+
 	current.next.set(name, cell);
 	const unchanged =
 		cell.ran &&
@@ -101,12 +129,21 @@ export function useEffect(effect: () => Cleanup, deps?: unknown[]): void {
 		cell.deps &&
 		deps.length === cell.deps.length &&
 		deps.every((d, i) => Object.is(d, cell.deps![i]));
-	if (unchanged) return;
+
+	if (unchanged) {
+		return;
+	}
+
 	current.effects.push(() => {
-		cell.cleanup?.();
+		const errors: unknown[] = [];
+		const cleanup = cell.cleanup;
+
+		cell.cleanup = undefined;
 		cell.ran = true;
 		cell.deps = deps;
-		cell.cleanup = effect();
+
+		runAll([() => cleanup?.(), () => { cell.cleanup = effect(); }], errors);
+		raise(errors);
 	});
 }
 
@@ -120,7 +157,9 @@ export function runComponent(
 ): { rendered: Child; hooks: Hooks } {
 	const hooks: Hooks = new Map();
 	const outer = current;
+
 	current = { previous, next: hooks, index: 0, reloaded, effects };
+
 	try {
 		return { rendered: component(props), hooks };
 	} finally {
@@ -147,14 +186,20 @@ export function effect(work: () => Cleanup): () => void {
 				throw error;
 			}
 		}
+
 		return () => stop?.();
 	}
 
-	if (current) useEffect(start, [work]);
-	else {
+	if (current) {
+		useEffect(start, [work]);
+	} else {
 		const cleanup = start();
-		if (!runtime.busy) runtime.engine?.onDispose?.(cleanup);
+
+		if (!runtime.busy) {
+			runtime.engine?.onDispose?.(cleanup);
+		}
 	}
+
 	return () => {
 		stopped = true;
 		stop?.();

@@ -100,6 +100,7 @@ pub fn event(
 	repeat_count: i32,
 ) -> Option<KeyEvent> {
 	let code = code(key_code)?;
+
 	Some(KeyEvent {
 		down,
 		key: key(key_code, unicode, &code),
@@ -126,6 +127,7 @@ fn key(key_code: i32, unicode: i32, code: &str) -> String {
 		// 左右を区別しない修飾キー。
 		57..=60 | 113 | 114 | 117 | 118 => {
 			let name = code.trim_end_matches("Left").trim_end_matches("Right");
+
 			return name.to_owned();
 		}
 		19..=23 | 61 | 66 | 67 | 92 | 93 | 111 | 112 | 115 | 122..=124 | 131..=143 => {
@@ -134,7 +136,9 @@ fn key(key_code: i32, unicode: i32, code: &str) -> String {
 		213..=215 => return code.to_owned(),
 		_ => {}
 	}
+
 	let character = u32::try_from(unicode).ok().and_then(char::from_u32);
+
 	match character.filter(|c| !c.is_control()) {
 		Some(character) => character.to_string(),
 		// Ctrl と一緒に押すと文字がなくなるが、ショートカットの判定には文字が要る。
@@ -162,10 +166,11 @@ pub fn enter(down: bool) -> KeyEvent {
 	named("Enter", "Enter", down)
 }
 
-/// 編集中の欄で、キーに対応する編集の命令を返す。
+/// 編集中の欄で、キーに対応する編集の命令を返す。改行は、複数行の欄だけで使える。
 pub fn edit_command(event: &KeyEvent) -> Option<EditCommand> {
 	let Modifiers { shift, ctrl, .. } = event.modifiers;
 	let to = |to| Some(EditCommand::Move { to, extend: shift });
+
 	match (event.code.as_str(), ctrl) {
 		("Backspace", false) => Some(EditCommand::Backspace),
 		("Backspace", true) => Some(EditCommand::DeleteWordBackward),
@@ -174,12 +179,20 @@ pub fn edit_command(event: &KeyEvent) -> Option<EditCommand> {
 		("ArrowRight", false) => to(Motion::Right),
 		("ArrowLeft", true) => to(Motion::WordLeft),
 		("ArrowRight", true) => to(Motion::WordRight),
-		("Home", _) => to(Motion::Start),
-		("End", _) => to(Motion::End),
+		("ArrowUp", false) => to(Motion::Up),
+		("ArrowDown", false) => to(Motion::Down),
+		("Home", false) => to(Motion::Start),
+		("End", false) => to(Motion::End),
+		("Home", true) => to(Motion::TextStart),
+		("End", true) => to(Motion::TextEnd),
+		("Enter" | "NumpadEnter", false) => Some(EditCommand::InsertNewline),
 		("KeyA", true) => Some(EditCommand::SelectAll),
 		("KeyC", true) => Some(EditCommand::Copy),
 		("KeyX", true) => Some(EditCommand::Cut),
 		("KeyV", true) => Some(EditCommand::Paste),
+		("KeyZ", true) if shift => Some(EditCommand::Redo),
+		("KeyZ", true) => Some(EditCommand::Undo),
+		("KeyY", true) => Some(EditCommand::Redo),
 		_ => None,
 	}
 }

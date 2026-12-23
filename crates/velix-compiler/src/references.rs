@@ -24,6 +24,7 @@ impl References<'_> {
 	fn target(&self, identifier: &IdentifierReference) -> Option<&String> {
 		let reference = identifier.reference_id.get()?;
 		let symbol = self.scoping.get_reference(reference).symbol_id()?;
+
 		self.bindings.get(&symbol)
 	}
 }
@@ -38,6 +39,7 @@ impl<'a> Visit<'a> for References<'_> {
 			} else {
 				target.clone()
 			};
+
 			self.edits.push((identifier.span, text));
 		}
 	}
@@ -47,6 +49,7 @@ impl<'a> Visit<'a> for References<'_> {
 		if let Expression::Identifier(callee) = &call.callee {
 			self.callees.insert(callee.span().start);
 		}
+
 		walk::walk_call_expression(self, call);
 	}
 
@@ -55,6 +58,7 @@ impl<'a> Visit<'a> for References<'_> {
 		if let Expression::Identifier(tag) = &tagged.tag {
 			self.callees.insert(tag.span.start);
 		}
+
 		walk::walk_tagged_template_expression(self, tagged);
 	}
 
@@ -68,6 +72,7 @@ impl<'a> Visit<'a> for References<'_> {
 				.push((property.span, format!("{}: {target}", identifier.name)));
 			return;
 		}
+
 		walk::walk_object_property(self, property);
 	}
 

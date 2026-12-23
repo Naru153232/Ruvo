@@ -12,6 +12,7 @@ pub(super) fn viewport(size: &str, scale: &str) -> Result<Viewport> {
 	let width: f32 = width.parse()?;
 	let height: f32 = height.parse()?;
 	let scale: f32 = scale.parse()?;
+
 	if !(1.0..=8192.0).contains(&width)
 		|| !(1.0..=8192.0).contains(&height)
 		|| !(0.1..=8.0).contains(&scale)
@@ -22,6 +23,7 @@ pub(super) fn viewport(size: &str, scale: &str) -> Result<Viewport> {
 				.into(),
 		);
 	}
+
 	Ok(Viewport::new(width, height, scale))
 }
 
@@ -35,14 +37,17 @@ fn press(app: &mut App, label: &str) -> Result<()> {
 	let button = matches
 		.next()
 		.ok_or_else(|| format!("ボタン「{label}」がありません"))?;
+
 	if matches.next().is_some() {
 		return Err(
 			format!("ボタン「{label}」が複数あります。aria-label を区別してください").into(),
 		);
 	}
+
 	if !app.engine.accessibility_activate(button.id) {
 		return Err(format!("ボタン「{label}」を操作できません").into());
 	}
+
 	Ok(())
 }
 
@@ -52,6 +57,7 @@ pub(super) fn execute(app: &mut App, arguments: &[String]) -> Result<()> {
 		let [flag, value] = pair else {
 			return Err(format!("{} の値がありません", pair[0]).into());
 		};
+
 		match flag.as_str() {
 			"--tap" => {
 				let (x, y) = value
@@ -61,9 +67,11 @@ pub(super) fn execute(app: &mut App, arguments: &[String]) -> Result<()> {
 					x: x.parse()?,
 					y: y.parse()?,
 				};
+
 				if !point.x.is_finite() || !point.y.is_finite() {
 					return Err("座標は有限の数値で指定してください".into());
 				}
+
 				app.tap(point);
 			}
 			"--press" => press(app, value)?,
@@ -79,8 +87,10 @@ pub(super) fn execute(app: &mut App, arguments: &[String]) -> Result<()> {
 			}
 			_ => return Err(format!("知らない引数です: {flag}").into()),
 		}
+
 		app.finish_motion()?;
 	}
+
 	Ok(())
 }
 
@@ -92,6 +102,7 @@ mod tests {
 	#[test]
 	fn restrict_viewport() {
 		assert!(viewport("390x844", "3").is_ok());
+
 		for (size, scale) in [
 			("0x1", "1"),
 			("8192x8192", "2"),

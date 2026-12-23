@@ -6,14 +6,17 @@ pub fn completed(width: f64, right: bool, dx: f64, dy: f64, velocity: f64) -> bo
 	if width <= 0.0 || ![width, dx, dy, velocity].iter().all(|n| n.is_finite()) {
 		return false;
 	}
+
 	let (distance, speed) = if right {
 		(-dx, -velocity)
 	} else {
 		(dx, velocity)
 	};
+
 	if distance <= dy.abs() || speed < -120.0 {
 		return false;
 	}
+
 	distance >= (width * 0.32).clamp(52.0, 144.0) || (distance >= 36.0 && speed >= 720.0)
 }
 

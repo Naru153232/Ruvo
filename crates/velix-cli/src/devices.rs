@@ -19,6 +19,7 @@ pub struct Simulator {
 /// 端末固有のランタイム識別子はバージョン比較の対象から外す。
 pub fn ios_devices(list: &Value) -> Result<Vec<Simulator>> {
 	let mut rows = Vec::new();
+
 	for (runtime, devices) in list["devices"]
 		.as_object()
 		.context("端末一覧の形式が違います")?
@@ -30,10 +31,12 @@ pub fn ios_devices(list: &Value) -> Result<Vec<Simulator>> {
 			.split('-')
 			.map_while(|part| part.parse().ok())
 			.collect();
+
 		for device in devices.as_array().into_iter().flatten() {
 			if device["isAvailable"] == false {
 				continue;
 			}
+
 			if let (Some(id), Some(name)) = (device["udid"].as_str(), device["name"].as_str()) {
 				rows.push(Simulator {
 					id: id.to_string(),
@@ -44,6 +47,7 @@ pub fn ios_devices(list: &Value) -> Result<Vec<Simulator>> {
 			}
 		}
 	}
+
 	rows.sort_by(|a, b| (b.booted, &b.version).cmp(&(a.booted, &a.version)));
 	Ok(rows)
 }
@@ -54,6 +58,7 @@ pub fn simulators() -> Result<Vec<Simulator>> {
 		.args(["simctl", "list", "devices", "available", "--json"])
 		.output()
 		.context("iOS の一覧取得には macOS と Xcode が必要です")?;
+
 	ensure!(
 		result.status.success(),
 		"simctl が失敗しました。velix doctor ios で確認してください"
@@ -73,6 +78,7 @@ pub fn avd_names() -> Result<Vec<String>> {
 		.arg("-list-avds")
 		.output()
 		.context("Android Emulator が見つかりません")?;
+
 	ensure!(
 		output.status.success(),
 		"Android の仮想端末を列挙できません"
@@ -93,6 +99,7 @@ fn row(simulator: Simulator) -> Value {
 		.map(u32::to_string)
 		.collect::<Vec<_>>()
 		.join(".");
+
 	json!({"platform":"ios","name":simulator.name,"id":simulator.id,
 		"kind":"simulator","booted":simulator.booted,"version":version})
 }
@@ -104,6 +111,7 @@ pub fn list(platform: Option<Platform>, machine: bool) -> Result<()> {
 		None => vec![Platform::Ios, Platform::Android],
 		Some(target) => vec![target],
 	};
+
 	for target in targets {
 		let result: Result<Vec<Value>> = match target {
 			Platform::Ios => simulators().map(|s| s.into_iter().map(row).collect()),
@@ -115,12 +123,14 @@ pub fn list(platform: Option<Platform>, machine: bool) -> Result<()> {
 			}),
 			_ => bail!("devices には ios または android を指定してください"),
 		};
+
 		match result {
 			Ok(devices) => rows.extend(devices),
 			Err(error) if platform.is_none() => eprintln!("{}: {error}", target.name()),
 			Err(error) => return Err(error),
 		}
 	}
+
 	if machine {
 		println!("{}", Value::Array(rows));
 	} else if rows.is_empty() {
@@ -136,8 +146,10 @@ pub fn list(platform: Option<Platform>, machine: bool) -> Result<()> {
 			} else {
 				""
 			};
+
 			println!("{os} {version}\t{name}{active}\t{id}");
 		}
 	}
+
 	Ok(())
 }
