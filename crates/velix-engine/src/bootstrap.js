@@ -178,6 +178,8 @@ function installVelixRuntime(provideModules) {
 	let handler = null;
 	global.__velix = {
 		viewport: undefined,
+		/** 描画コールバックと時間の原点を合わせる。QuickJS 自身の時計とは起点が異なる。 */
+		frameTime: isBrowser ? () => global.performance.now() : currentTime,
 		/** 画面の変更を、書かれた順にためる。 */
 		commit(ops) {
 			output.ops.push(...ops);

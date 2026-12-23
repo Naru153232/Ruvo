@@ -487,6 +487,7 @@ fn viewport_payload(viewport: &Viewport) -> Value {
 			"left": area.left,
 		},
 		"keyboardHeight": viewport.keyboard_height,
+		"reducedMotion": viewport.reduced_motion,
 	})
 }
 

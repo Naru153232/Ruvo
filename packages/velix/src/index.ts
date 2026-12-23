@@ -2,6 +2,8 @@
 import type { Component, ElementProps } from "velix/jsx-runtime";
 
 export { __velixStart, getViewport, onAppEvent, render, useViewport } from "velix/app";
+export { animate, spring } from "velix/animation";
+export type { AnimationHandle, AnimationOptions, Easing, SpringOptions } from "velix/animation";
 export { Fragment } from "velix/jsx-runtime";
 export type {
 	Child,

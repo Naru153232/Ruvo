@@ -1,5 +1,6 @@
 // Engine とのつなぎ: 接続、イベント、viewport、render の入口。
 import { jsx } from "velix/jsx-runtime";
+import { motionEvent } from "velix/animation";
 import type { Child, Component } from "velix/jsx-runtime";
 import { flush } from "velix/render";
 import { batch, runtime } from "velix/runtime";
@@ -102,6 +103,7 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 	batch(() => {
 		if (id === 0) {
 			if (type === "viewport") updateViewport(payload);
+			motionEvent(type);
 			const event = { ...payload, type, preventDefault };
 			for (const listener of [...(runtime.listeners.get(type) ?? [])]) listener(event);
 			return;

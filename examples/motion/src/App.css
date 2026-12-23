@@ -1,0 +1,90 @@
+/* 終点を線で示し、文字と色の両方で値の変化を伝える。 */
+.screen {
+	width: 100%;
+	height: 100%;
+	align-items: center;
+	justify-content: center;
+	background: #f5f6fa;
+}
+
+.panel {
+	width: 86%;
+	max-width: 376px;
+	flex-direction: column;
+	gap: 24px;
+}
+
+.heading {
+	color: #172238;
+	font-size: 28px;
+	font-weight: 700;
+}
+
+.row {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.track {
+	flex-direction: column;
+	gap: 12px;
+}
+
+.metric {
+	color: #334155;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.rail {
+	height: 12px;
+	background: #e1e6ef;
+	border-radius: 6px;
+	position: relative;
+}
+
+.bar {
+	height: 100%;
+	border-radius: 6px;
+}
+
+.finish {
+	position: absolute;
+	left: 80%;
+	top: -4px;
+	width: 2px;
+	height: 20px;
+	background: #172238;
+}
+
+.primary, .secondary {
+	flex: 1;
+	height: 48px;
+	align-items: center;
+	justify-content: center;
+	border-radius: 10px;
+	font-size: 16px;
+	font-weight: 600;
+	transition: opacity 120ms ease;
+}
+
+.primary {
+	background: #172238;
+	color: #ffffff;
+}
+
+.secondary {
+	background: #e1e6ef;
+	color: #172238;
+}
+
+.primary:active, .secondary:active {
+	opacity: 0.7;
+}
+
+.primary:focus-visible, .secondary:focus-visible {
+	outline: 2px solid #1d4ed8;
+	outline-offset: 3px;
+}

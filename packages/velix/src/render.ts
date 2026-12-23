@@ -1,5 +1,6 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { Fragment } from "velix/jsx-runtime";
+import { motionCleanup } from "velix/animation";
 import type { Child, VNode } from "velix/jsx-runtime";
 import { observe, stale as changedWhileRendering } from "velix/reactive";
 import { diffProps } from "velix/props";
@@ -95,6 +96,10 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 			for (const [name, hook] of before?.hooks ?? []) {
 				if (hook.kind === "effect" && hook.cleanup && hooks.get(name) !== hook)
 					pass.cleanups.push(hook.cleanup);
+				if (hook.kind === "state" && (reloaded || hooks.get(name) !== hook)) {
+					const cancel = motionCleanup(hook);
+					if (cancel) pass.cleanups.push(cancel);
+				}
 			}
 		}
 		const children = reconcileList(pass, before?.children ?? [], rendered);
@@ -209,6 +214,10 @@ function collectCleanups(pass: Pass, instance: Instance): void {
 	if (instance.kind !== "group") return;
 	for (const hook of instance.hooks.values()) {
 		if (hook.kind === "effect" && hook.cleanup) pass.cleanups.push(hook.cleanup);
+		if (hook.kind === "state") {
+			const cancel = motionCleanup(hook);
+			if (cancel) pass.cleanups.push(cancel);
+		}
 	}
 }
 

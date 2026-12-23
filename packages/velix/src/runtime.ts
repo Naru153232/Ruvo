@@ -9,6 +9,8 @@ export type Engine = {
 	onEvent(handler: (id: number, type: string, payload: any) => unknown): void;
 	/** 起動時の viewport。以後の変化は `viewport` イベントで届く。 */
 	viewport?: Partial<Viewport>;
+	/** requestAnimationFrame で受け取る時刻と同じ起点の現在時刻。 */
+	frameTime?(): number;
 };
 
 export type PropValue = string | number | boolean | null;
@@ -23,6 +25,8 @@ export type Viewport = {
 	safeArea: Insets;
 	/** ソフトウェアキーボードが覆う高さ。 */
 	keyboardHeight: number;
+	/** OS またはブラウザで視覚的な動きを減らす設定が有効か。 */
+	reducedMotion: boolean;
 };
 
 export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup";
@@ -95,6 +99,7 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 		orientation: "portrait",
 		safeArea: NO_INSETS,
 		keyboardHeight: 0,
+		reducedMotion: false,
 	},
 	engine: null,
 	states: new Map(),
