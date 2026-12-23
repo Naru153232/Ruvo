@@ -272,11 +272,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			("setText", Some(value)) => self.tree.set_text(target, value),
 			("prop", Some(name)) => {
 				let value = op.get(3).unwrap_or(&Value::Null);
+				let focus = self.tree.interaction.focus;
+				let edited = name == "value" && focus == Some(target);
+				let before = edited.then(|| self.text_input_state()).flatten();
 				self.tree.set_prop(target, name, value);
 				if name == "src" {
 					self.load_image(target, value.as_str());
 				}
-				if name == "value" && self.tree.interaction.focus == Some(target) {
+				// 入力のたびに同じ値を書き戻すアプリで知らせると、ホストがIMEの変換を中断する。
+				if edited && self.text_input_state() != before {
 					self.platform.text_input_changed();
 				}
 			}

@@ -184,3 +184,18 @@ fn selection_can_be_reversed() {
 	app.engine.edit(EditCommand::Move { to, extend: true });
 	assert_eq!(app.engine.text_input_state(), state("abcd", 0..3));
 }
+
+/// 同じ値の書き戻しではホストに知らせず、アプリが文字を変えたときだけ知らせることを確認する。
+#[test]
+fn only_real_changes_reach_the_ime() {
+	let mut app = input("");
+	// 入力欄を押してキャレットを置いた分は数えない。
+	app.record.borrow_mut().text_input_changes = 0;
+	app.engine.set_composing("に", 1..1);
+	app.engine.replace_text(None, "日");
+	assert_eq!(app.engine.text_input_state(), state("日", 1..1));
+	assert_eq!(app.record.borrow().text_input_changes, 0);
+	let code = "globalThis.__velix.commit([['prop',2,'value','本']]);";
+	app.update(vec![common::module("src/App.tsx", code)], "");
+	assert_eq!(app.record.borrow().text_input_changes, 1);
+}
