@@ -863,3 +863,57 @@ fn unusable_npm_packages_are_reported() {
 		assert!(err.0[0].message.contains(word), "{specifier}: {err}");
 	}
 }
+
+/// 画像とフォントは、id を表す文字列のモジュールと、中身の asset になる。
+#[test]
+fn assets_are_sent_with_their_bytes() {
+	let dir = project(&[
+		(
+			"main.ts",
+			"import logo from \"./Logo.PNG\";\nimport font from \"./a.ttf\";\nlogo; font;\n",
+		),
+		("Logo.PNG", "one"),
+		("a.ttf", "font"),
+	]);
+	let mut compiler = Compiler::new(dir.path(), "main.ts");
+	let all = compiler.build_all().unwrap();
+	assert!(code(&all, "Logo.PNG").contains("\"velix-asset:Logo.PNG\""));
+	let ids: Vec<&str> = all.assets.iter().map(|a| a.id.as_str()).collect();
+	assert_eq!(ids, ["Logo.PNG", "a.ttf"]);
+	assert_eq!(all.assets[0].data, b"one");
+	assert_eq!(compiler.snapshot().unwrap().assets.len(), 2);
+
+	// 中身だけの変更では、その asset だけを送る。
+	write(&dir, "Logo.PNG", "two");
+	let changed = compiler.apply_changes(&["Logo.PNG".into()]).unwrap();
+	assert_eq!(changed.assets.len(), 1);
+	assert_eq!(changed.assets[0].data, b"two");
+	assert!(changed.modules.is_empty() && changed.removed.is_empty());
+	assert_eq!(changed.into_update(2).assets.len(), 1);
+
+	write(&dir, "main.ts", "import logo from \"./Logo.PNG\";\nlogo;\n");
+	let removed = compiler.apply_changes(&["main.ts".into()]).unwrap();
+	assert_eq!(removed.removed, ["a.ttf"]);
+	assert!(removed.assets.is_empty());
+}
+
+/// asset の名前付き import と、大きすぎるファイルは知らせる。
+#[test]
+fn unusable_assets_are_reported() {
+	let dir = project(&[
+		("main.ts", "import { width } from \"./a.png\";\nwidth;\n"),
+		("a.png", "x"),
+	]);
+	let err = Compiler::new(dir.path(), "main.ts")
+		.build_all()
+		.unwrap_err();
+	assert!(err.0[0].message.contains("default"), "{err}");
+
+	write(&dir, "main.ts", "import a from \"./a.png\";\na;\n");
+	let big = fs::File::create(dir.path().join("a.png")).unwrap();
+	big.set_len(8 * 1024 * 1024 + 1).unwrap();
+	let err = Compiler::new(dir.path(), "main.ts")
+		.build_all()
+		.unwrap_err();
+	assert!(err.0[0].message.contains("8 MiB"), "{err}");
+}

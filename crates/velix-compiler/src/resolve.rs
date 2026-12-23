@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::assets::is_asset;
 use crate::packages;
 
 /// SDK が提供するモジュール。この名前で import する。
@@ -89,11 +90,11 @@ fn supported(id: String) -> Result<String, String> {
 		.iter()
 		.chain(SCRIPTS.iter())
 		.any(|ext| id.ends_with(&format!(".{ext}")));
-	if script || is_css(&id) || id.ends_with(DATA) {
+	if script || is_css(&id) || is_asset(&id) || id.ends_with(DATA) {
 		Ok(id)
 	} else {
 		Err(format!(
-			"cannot import \"{id}\": only TypeScript, JavaScript, CSS and JSON files are supported"
+			"cannot import \"{id}\": only scripts, CSS, JSON, images and fonts are supported"
 		))
 	}
 }

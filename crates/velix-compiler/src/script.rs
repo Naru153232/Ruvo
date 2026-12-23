@@ -16,6 +16,7 @@ use oxc::span::SourceType;
 use oxc::syntax::scope::ScopeFlags;
 use oxc::transformer::{TransformOptions, Transformer};
 
+use crate::assets::is_asset;
 use crate::css_modules::is_css_module;
 use crate::json::is_json;
 use crate::resolve::{self, is_css, resolve};
@@ -170,7 +171,7 @@ fn rewrite_imports<'a>(
 
 	let mut css_bindings = Vec::new();
 	let mut named_css = Vec::new();
-	let mut named_json = Vec::new();
+	let mut named_data = Vec::new();
 	program.body.retain_mut(|statement| match statement {
 		Statement::ImportDeclaration(import) => {
 			let offset = import.source.span.start as usize;
@@ -183,8 +184,8 @@ fn rewrite_imports<'a>(
 					named_css.push(offset);
 					true
 				}
-				Some(target) if named && is_json(&target) => {
-					named_json.push(offset);
+				Some(target) if named && (is_json(&target) || is_asset(&target)) => {
+					named_data.push(offset);
 					true
 				}
 				Some(target) if is_css(&target) && !is_css_module(&target) => {
@@ -210,8 +211,8 @@ fn rewrite_imports<'a>(
 		let message = "CSS modules have only a default export; write `import styles from`";
 		errors.push(diagnostics::at(id, source, offset, message));
 	}
-	for offset in named_json {
-		let message = "JSON files have only a default export; write `import data from`";
+	for offset in named_data {
+		let message = "data and asset files have only a default export; write `import value from`";
 		errors.push(diagnostics::at(id, source, offset, message));
 	}
 	for offset in css_bindings {
