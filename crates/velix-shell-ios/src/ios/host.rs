@@ -2,7 +2,6 @@
 //!
 //! 主な機能
 //! - JavaScriptCore、文字の配置、CPU 描画を渡して Engine を作る
-//! - 開発サーバーから届いたメッセージの解釈
 //! - 1画面分の描画
 
 use std::cell::RefCell;
@@ -12,7 +11,6 @@ use objc2_quartz_core::CALayer;
 use velix_engine::Engine;
 use velix_js_jsc::JscEngine;
 use velix_platform::{Event, ScriptError, Viewport};
-use velix_protocol::ServerMessage;
 use velix_render_cpu::CpuRenderer;
 use velix_shell_ios::dev_link::DevLink;
 use velix_text_parley::ParleyText;
@@ -45,14 +43,6 @@ impl Host {
 	/// たまった依頼を取り出す。
 	pub fn take_requests(&self) -> Requests {
 		self.requests.take()
-	}
-
-	/// 開発サーバーから届いた更新を適用する。
-	pub fn receive(&mut self, json: &str) {
-		match ServerMessage::from_json(json) {
-			Ok(ServerMessage::Update(update)) => self.engine.apply_update(update),
-			Err(error) => eprintln!("[error] 開発サーバーのメッセージを読めません: {error}"),
-		}
 	}
 
 	/// 今の画面を描いてレイヤーに表示する。

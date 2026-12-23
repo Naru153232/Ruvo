@@ -54,7 +54,9 @@ fn update_is_flat_and_omits_a_missing_map() {
 #[test]
 fn update_lists_default_to_empty() {
 	let message = ServerMessage::from_json(r#"{"type":"update","rev":1,"entry":"a.js"}"#).unwrap();
-	let ServerMessage::Update(update) = message;
+	let ServerMessage::Update(update) = message else {
+		panic!("更新が必要です")
+	};
 	assert!(update.modules.is_empty() && update.styles.is_empty() && update.removed.is_empty());
 }
 

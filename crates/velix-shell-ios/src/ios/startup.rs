@@ -15,6 +15,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, sel};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::CADisplayLink;
 use velix_platform::{Event, Viewport};
+use velix_protocol::ServerMessage;
 use velix_shell_ios::config::DevConfig;
 use velix_shell_ios::dev_link::{DevLink, LinkEvent};
 
@@ -88,10 +89,14 @@ impl RootController {
 					));
 				}
 			}
-			LinkEvent::Message(json) => {
-				self.show_status(None);
-				self.drive(|host| host.receive(&json));
-			}
+			LinkEvent::Message(json) => match ServerMessage::from_json(&json) {
+				Ok(ServerMessage::Update(update)) => {
+					self.show_status(None);
+					self.drive(|host| host.engine.apply_update(update));
+				}
+				Ok(ServerMessage::Diagnostic { message }) => self.show_status(message.as_deref()),
+				Err(error) => eprintln!("開発サーバーの応答を読み取れません。{error}"),
+			},
 			// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
 			LinkEvent::Disconnected(reason) => {
 				eprintln!("[warn] 開発サーバーと切れました: {reason}");

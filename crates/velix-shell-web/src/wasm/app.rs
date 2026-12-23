@@ -51,6 +51,9 @@ impl App {
 	pub fn receive(&mut self, text: &str) {
 		match ServerMessage::from_json(text) {
 			Ok(ServerMessage::Update(update)) => self.engine.apply_update(update),
+			Ok(ServerMessage::Diagnostic { message }) => {
+				ffi::diagnostic(message.as_deref().unwrap_or(""))
+			}
 			Err(error) => ffi::log(3, &format!("開発サーバーの応答を読めません: {error}")),
 		}
 	}

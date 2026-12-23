@@ -3,6 +3,7 @@
 mod cache;
 mod dev;
 mod devices;
+mod diagnostic;
 mod doctor;
 mod listener;
 mod platform;

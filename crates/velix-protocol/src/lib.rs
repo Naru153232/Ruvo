@@ -29,6 +29,10 @@ pub const TOKEN_ENV: &str = "VELIX_TOKEN";
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ServerMessage {
 	Update(Update),
+	/// 直前の正常な画面を維持したまま開発用の説明を重ねる。None は説明を消す。
+	Diagnostic {
+		message: Option<String>,
+	},
 }
 
 /// 変更されたファイルの集まり。idはプロジェクトルートからのPOSIX形式の相対パス。

@@ -174,11 +174,17 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 
 	// 壊れた保存は送らず、直した保存で、CSS の import を消した分も含めて届く。
 	write(&app, "src/App.tsx", "export default (");
-	std::thread::sleep(Duration::from_millis(300));
+	let diagnostic = wait_line(&log, |l| l.contains("\"type\":\"diagnostic\""));
+	assert!(diagnostic.contains("src/App.tsx"));
 	assert!(!fs::read_to_string(&log).unwrap().contains("\"rev\":3"));
 	write(&app, "src/App.tsx", "export default () => <text />;\n");
 	let fixed = wait_line(&log, |l| l.starts_with('{') && l.contains("\"rev\":3"));
 	assert!(fixed.contains("\"removed\":[\"src/app.css\"]"), "{fixed}");
+	assert!(
+		fs::read_to_string(&log)
+			.unwrap()
+			.contains("\"message\":null")
+	);
 	assert!(!marker.exists(), "dev が cargo を呼びました");
 }
 

@@ -37,18 +37,8 @@ pub fn run(
 
 	// 最初の変換中の保存を取りこぼさないように、監視を先に始める。
 	let mut changes = Changes::watch(root)?;
-	let mut state = State {
-		compiler: Compiler::new(root, entry),
-		checker: Checker::new(root, source),
-		rev: 1,
-	};
-	if let Err(error) = state
-		.checker
-		.validate(&[])
-		.and_then(|_| state.compiler.build_all())
-	{
-		eprintln!("変換エラー:\n{error}");
-	}
+	let mut state = State::new(root, source, entry);
+	state.compile(&[]);
 
 	let mut server = Server::start()?;
 	let mut apps = Vec::new();
@@ -79,7 +69,12 @@ pub fn run(
 /// 変更を変換し、接続中の全 Engine に送る。
 fn send_changes(state: &mut State, server: &mut Server, paths: &[PathBuf]) {
 	let started = Instant::now();
-	let Some(update) = state.compile(paths) else {
+	let before = state.diagnostic.take();
+	let next = state.compile(paths);
+	if before != state.diagnostic {
+		server.send(None, &state.diagnostic_json());
+	}
+	let Some(update) = next else {
 		return;
 	};
 	if !server.has_clients() {
@@ -105,6 +100,9 @@ fn handle_events(state: &State, server: &mut Server) {
 				if let Some(snapshot) = state.compiler.snapshot() {
 					let full = ServerMessage::Update(snapshot.into_update(state.rev));
 					server.send(Some(id), &full.to_json());
+				}
+				if state.diagnostic.is_some() {
+					server.send(Some(id), &state.diagnostic_json());
 				}
 			}
 			Event::Left(platform) => eprintln!("切断されました: {platform}"),
@@ -138,15 +136,37 @@ fn reap(
 
 /// コンパイラと、Engine に送った更新の番号。
 struct State {
+	root: PathBuf,
+	diagnostic: Option<String>,
 	compiler: Compiler,
 	checker: Checker,
 	rev: u64,
 }
 
 impl State {
+	/// 検査と変換を同じプロジェクトのルートで開始する。
+	fn new(root: &Path, source: &Path, entry: &str) -> Self {
+		Self {
+			root: root.to_owned(),
+			diagnostic: None,
+			compiler: Compiler::new(root, entry),
+			checker: Checker::new(root, source),
+			rev: 0,
+		}
+	}
+
+	/// 初回に失敗した場合にも、接続してきた端末に診断を送る。
+	fn diagnostic_json(&self) -> String {
+		ServerMessage::Diagnostic {
+			message: self.diagnostic.clone(),
+		}
+		.to_json()
+	}
+
 	/// 変更を変換して、Engine に送る差分があれば返す。
 	/// 失敗した変更は、次に成功したときの差分にコンパイラが含める。
 	fn compile(&mut self, paths: &[PathBuf]) -> Option<Update> {
+		self.diagnostic = None;
 		match self
 			.checker
 			.validate(paths)
@@ -158,6 +178,7 @@ impl State {
 				Some(set.into_update(self.rev))
 			}
 			Err(error) => {
+				self.diagnostic = Some(crate::diagnostic::describe(&self.root, &error));
 				eprintln!("変換エラー:\n{error}");
 				None
 			}
@@ -210,15 +231,12 @@ mod tests {
 		.unwrap();
 		fs::write(&dep, "export const x = 42;").unwrap();
 		fs::write(&style, "text { color: red; }").unwrap();
-		let mut state = State {
-			compiler: Compiler::new(root, "app.ts"),
-			checker: Checker::new(root, &source),
-			rev: 0,
-		};
+		let mut state = State::new(root, &source, "app.ts");
 		let initial = state.compile(&[]).unwrap();
 		let last = state.compiler.snapshot();
 		fs::write(&dep, "export const x = '文字';").unwrap();
 		assert!(state.compile(&[dep]).is_none());
+		assert!(state.diagnostic.as_deref().unwrap().contains("TS2322"));
 		assert_eq!(state.compiler.snapshot(), last);
 		assert_eq!(state.rev, initial.rev);
 		fs::write(&style, "text { color: blue; }").unwrap();
@@ -229,6 +247,7 @@ mod tests {
 		)
 		.unwrap();
 		let update = state.compile(&[app]).unwrap();
+		assert!(state.diagnostic.is_none());
 		assert_eq!(update.rev, initial.rev + 1);
 		assert_eq!(update.modules.len(), 2);
 		assert_eq!(update.styles.len(), 1);

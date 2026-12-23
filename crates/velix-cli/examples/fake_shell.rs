@@ -24,8 +24,10 @@ fn main() {
 		.unwrap();
 	while let Ok(message) = socket.read() {
 		let Ok(text) = message.into_text() else { break };
-		let ServerMessage::Update(update) = ServerMessage::from_json(&text).unwrap();
 		writeln!(log, "{text}").unwrap();
+		let ServerMessage::Update(update) = ServerMessage::from_json(&text).unwrap() else {
+			continue;
+		};
 		let applied = EngineMessage::Applied {
 			rev: update.rev,
 			ms: 0.0,
