@@ -4,7 +4,7 @@
 //! - アプリの起動
 //! - UIKit に依存する各モジュールの取りまとめ
 //!
-//! UIKit、Engine、JS はすべてメインスレッドで動く。例外は開発サーバーとの通信だけ。
+//! UIKit、Engine、JS はすべてメインスレッドで動く。例外は、開発サーバーとの通信と画像の展開だけ。
 
 mod accessibility;
 mod app;
@@ -13,6 +13,7 @@ mod back;
 mod camera;
 mod controller;
 mod host;
+mod indirect;
 mod keyboard;
 mod picture;
 mod platform;
