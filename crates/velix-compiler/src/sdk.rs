@@ -158,6 +158,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/jsx-runtime.ts"),
 	),
 	(
+		"velix/layout",
+		"layout.ts",
+		include_str!("../../../packages/velix/src/layout.ts"),
+	),
+	(
 		"velix/props",
 		"props.ts",
 		include_str!("../../../packages/velix/src/props.ts"),
@@ -228,6 +233,16 @@ fn implementation(
 			| "batch" | "computed" | "effect" | "state" | "useEffect" | "useState" | "View"
 			| "Text" | "Button" | "Input" | "Image",
 		) => Some("velix/core"),
+		(
+			"velix",
+			"Column"
+				| "Container"
+				| "Divider"
+				| "Row"
+				| "SafeAreaView"
+				| "ScrollView"
+				| "Spacer",
+		) => Some("velix/layout"),
 		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
 		("velix/device", "DeviceError") => Some("velix/operation"),
 		("velix/device", "Location") => Some("velix/location"),

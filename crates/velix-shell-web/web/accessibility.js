@@ -8,7 +8,8 @@ import { createEditor } from "./text-input.js";
 /**
  * @typedef {object} Item 共通 Engine の読み上げ要素
  * @property {string} id 64 ビットの十進文字列
- * @property {"button" | "textbox" | "text" | "img"} role 種類
+ * @property {string} role WAI-ARIA の役割。文字だけの要素では "text"
+ * @property {boolean} pressable 押すとクリックになるか
  * @property {string} label 表示名
  * @property {string | null} value 非公開の値には null
  * @property {[number, number, number, number]} bounds 左、上、幅、高さ
@@ -85,11 +86,16 @@ export class Accessibility {
 	 */
 	create(item) {
 		const element = item.role === "textbox" ? createEditor()
-			: document.createElement(item.role === "button" ? "button" : "span");
-		if (item.role === "img") element.setAttribute("role", item.role);
-		if (item.role === "button" || item.role === "textbox") {
+			: document.createElement(item.pressable ? "button" : "span");
+		if (!["button", "textbox", "text"].includes(item.role)) {
+			element.setAttribute("role", item.role);
+		}
+
+		// 押せない部品も、Engine と同じフォーカスを受け取れるようにする。
+		element.tabIndex = -1;
+
+		if (item.pressable || item.role === "textbox") {
 			const id = splitId(item.id);
-			element.tabIndex = -1;
 			/** 支援技術が読み上げ用の欄へ直接フォーカスを移した場合も編集を開始する。 */
 			const activate = () => {
 				if (element.isConnected && element.id !== "velix-text-input"
@@ -122,7 +128,7 @@ export class Accessibility {
 			element.style.top = y + "px";
 			element.style.width = Math.max(0, width) + "px";
 			element.style.height = Math.max(0, height) + "px";
-			if (item.role === "text" || item.role === "button") {
+			if (item.pressable || item.role === "text" || item.role === "heading") {
 				if (element.textContent !== item.label) element.textContent = item.label;
 			} else {
 				element.setAttribute("aria-label", item.label);
@@ -136,10 +142,14 @@ export class Accessibility {
 					}
 				}
 			}
-			if (item.role === "button" || item.role === "textbox") {
+			if (item.pressable || item.role === "textbox") {
 				element.setAttribute("aria-disabled", String(item.disabled));
 				if (element instanceof HTMLButtonElement) element.disabled = item.disabled;
-				if (item.role === "button" && item.focused && !item.disabled) focused = element;
+			}
+
+			// 前のボタンに残ると、空白キーでそのボタンが押される。
+			if (item.role !== "textbox" && item.focused && !item.disabled) {
+				focused = element;
 			}
 		}
 		for (const [key, element] of this.elements) {

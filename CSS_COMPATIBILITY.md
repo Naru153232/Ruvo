@@ -11,7 +11,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `:hover` `:active` `:focus` `:focus-visible` `:focus-within` `:disabled` `:checked` `:root` |
 | 対応 | `:first-child` `:last-child` `:nth-child()` `:nth-last-child()` `:not()` `:is()` `:where()` |
 | 対応 | `:where()` の詳細度は 0。`:is()` と `:not()` は引数のうち最大の詳細度を使う |
-| 部分対応 | `@media` は `width` `height` の `min-` `max-`、`orientation`、`prefers-color-scheme`、`prefers-reduced-motion` |
+| 部分対応 | `@media` は `width` `height` の `min-` `max-`、`orientation`、`prefers-color-scheme`、`prefers-reduced-motion`、`prefers-contrast` |
 | 対応 | `@keyframes`、`!important`、詳細度、継承、`var()` と独自プロパティ |
 | 部分対応 | ファイル冒頭の条件を付けないローカル CSS の `@import` をコンパイラが展開する。外部 URL や CSS Modules の読み込みには使えない |
 | 未対応 | 擬似要素、`[name^=]` などの部分一致、`@font-face` `@supports` `@layer` `@container` |
@@ -45,4 +45,4 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 部分対応 | `transition` `animation` は 一括指定だけ。個別の `transition-*` `animation-*` は未対応 |
 | 未対応 | `grid*` `float` `filter` `backdrop-filter` `clip-path` `mask` `text-shadow` `text-transform` `border-style` の破線 |
 
-`import` した `.ttf` と `.otf` は、フォントの中の書体名を `font-family` に書いて使う。
+`import` した `.ttf`、`.otf`、`.ttc` は、フォントの中の書体名を `font-family` に書いて使う。複数の書体をまとめた `.ttc` は、ブラウザが読めないため Web では使えない。

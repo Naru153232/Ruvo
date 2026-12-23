@@ -20,6 +20,7 @@ mod js;
 mod location;
 mod notifications;
 mod scene;
+mod semantics;
 mod storage;
 mod text;
 
@@ -33,5 +34,6 @@ pub use js::*;
 pub use location::*;
 pub use notifications::*;
 pub use scene::*;
+pub use semantics::*;
 pub use storage::*;
 pub use text::*;

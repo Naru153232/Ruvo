@@ -9,7 +9,9 @@ use crate::script::Script;
 use crate::{Diagnostic, diagnostics, module};
 
 /// asset として送る拡張子。大文字小文字は区別しない。
-const EXTENSIONS: [&str; 8] = ["png", "jpg", "jpeg", "webp", "gif", "svg", "ttf", "otf"];
+const EXTENSIONS: [&str; 9] = [
+	"png", "jpg", "jpeg", "webp", "gif", "svg", "ttf", "otf", "ttc",
+];
 
 /// 1 ファイルの上限。更新は 1 つの WebSocket フレームで送るため。
 const LIMIT: u64 = 8 * 1024 * 1024;
