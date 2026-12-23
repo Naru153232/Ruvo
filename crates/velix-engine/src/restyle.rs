@@ -23,7 +23,7 @@ impl Restyler<'_> {
 	pub fn run(&mut self) {
 		let marked = std::mem::take(&mut self.tree.restyle).into_iter();
 		let mut marked: Vec<_> = marked
-			.filter(|id| self.tree.path(*id).last() == self.tree.root)
+			.filter(|id| self.tree.is_shown(*id))
 			.map(|id| (self.tree.path(id).count(), id))
 			.collect();
 

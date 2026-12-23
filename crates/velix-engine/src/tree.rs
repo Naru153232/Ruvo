@@ -194,6 +194,12 @@ impl Tree {
 		std::iter::successors(start, |id| self.get(*id)?.parent)
 	}
 
+	/// 画面の根か、その子孫かを返す。根がほかの要素の中へ移されていても、根から内側だけを見せる。
+	pub fn is_shown(&self, id: NodeId) -> bool {
+		self.root
+			.is_some_and(|root| self.path(id).any(|node| node == root))
+	}
+
 	/// 要素を作る。
 	pub fn create(&mut self, id: NodeId, tag: &str) {
 		let editor = match tag {
@@ -393,7 +399,8 @@ impl Tree {
 		let parent = self.get(id).and_then(|node| node.parent);
 
 		self.restyle.push(match parent {
-			Some(parent) if self.depends_on_siblings => parent,
+			// 根の外側は見せないので、計算し直さない。
+			Some(parent) if self.depends_on_siblings && self.root != Some(id) => parent,
 			_ => id,
 		});
 	}

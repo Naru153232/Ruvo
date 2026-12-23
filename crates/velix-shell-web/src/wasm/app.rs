@@ -17,8 +17,6 @@ pub struct App {
 	engine: Engine<BrowserPlatform, BrowserJs, BrowserText<FontTable>>,
 	renderer: CanvasRenderer,
 	last_semantics: Vec<velix_platform::SemanticsNode>,
-	#[cfg(not(feature = "packaged"))]
-	token: String,
 }
 
 /// Engine の処理が終わった後に、ブラウザの入力欄へ反映する内容。
@@ -35,7 +33,11 @@ pub enum TextInputUpdate {
 }
 
 impl App {
-	/// 初期データとして開発時は接続用の値、配布時は同梱のスタイルと素材を受け取る。
+	/// 配布時は、同梱のスタイルと素材を初期データとして受け取る。
+	#[cfg_attr(
+		not(feature = "packaged"),
+		allow(unused_variables, reason = "開発時は接続後に届く")
+	)]
 	pub fn new(initial: String, viewport: Viewport) -> Result<Self, ScriptError> {
 		let fonts = FontTable::default();
 		let text = BrowserText::new(fonts.clone());
@@ -60,18 +62,16 @@ impl App {
 			engine,
 			renderer: CanvasRenderer::new(fonts),
 			last_semantics: Vec::new(),
-			#[cfg(not(feature = "packaged"))]
-			token: initial,
 		};
 
 		app.resize(viewport);
 		Ok(app)
 	}
 
-	/// 開発サーバーに接続したので名乗る。応答として全件が届く。
+	/// 開発サーバーに接続したので、起動ごとに変わるトークンを添えて名乗る。応答として全件が届く。
 	#[cfg(not(feature = "packaged"))]
-	pub fn connected(&mut self) {
-		ffi::send(&EngineMessage::hello(self.token.clone(), "web").to_json());
+	pub fn connected(&mut self, token: String) {
+		ffi::send(&EngineMessage::hello(token, "web").to_json());
 	}
 
 	/// 開発サーバーからのメッセージを処理する。

@@ -78,6 +78,15 @@ fn running(adb: &std::path::Path, requested: Option<&str>) -> Result<Option<Devi
 	Ok(None)
 }
 
+/// 指定の名前の端末が起動中か、同じ名前の AVD があるかを調べる。
+pub fn available(name: &str) -> bool {
+	let running = tool("platform-tools", "adb")
+		.and_then(|adb| running(&adb, Some(name)))
+		.is_ok_and(|device| device.is_some());
+
+	running || avd_names().is_ok_and(|names| names.iter().any(|avd| avd == name))
+}
+
 impl Device {
 	/// 指定した端末だけに adb コマンドを送る。
 	pub fn command(&self) -> Command {

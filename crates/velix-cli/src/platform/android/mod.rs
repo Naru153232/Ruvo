@@ -24,7 +24,17 @@ impl Android {
 	pub fn new(options: Option<&LaunchOptions>) -> Result<Self> {
 		let sdk = AndroidSdk::find()?;
 		let device = options
-			.map(|opt| emulator::Device::connect(opt.device.as_deref()))
+			.map(|opt| {
+				// 前回の端末は、今もある場合だけ使う。
+				let wanted = opt.device.as_deref().or_else(|| {
+					opt.previous_devices
+						.get("android")
+						.map(String::as_str)
+						.filter(|name| emulator::available(name))
+				});
+
+				emulator::Device::connect(wanted)
+			})
 			.transpose()?;
 		let abi = device
 			.as_ref()
