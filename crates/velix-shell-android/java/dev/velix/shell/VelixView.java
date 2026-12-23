@@ -110,6 +110,10 @@ final class VelixView extends SurfaceView
 	private final Camera camera;
 	private final Accessibility accessibility;
 	private final FoldObserver fold;
+	private final SelectionHandles selection = new SelectionHandles(this);
+
+	/** 最後に触れたのが、マウスではなく指かペンか。 */
+	private boolean touched;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable wake = this::onWake;
 	private final int[] output = new int[Native.OUTPUT_SIZE];
@@ -191,6 +195,7 @@ final class VelixView extends SurfaceView
 		}
 
 		fold.close();
+		selection.hide();
 		handler.removeCallbacksAndMessages(null);
 		Choreographer.getInstance().removeFrameCallback(this);
 		Native.destroy(host);
@@ -278,6 +283,10 @@ final class VelixView extends SurfaceView
 
 		if ((flags & Native.RECREATE_SURFACE) != 0) {
 			recreateSurface();
+		}
+
+		if ((flags & Native.TEXT_SELECTION) != 0) {
+			selection.update(touched);
 		}
 
 		keyboard.apply(flags, output);
@@ -385,12 +394,21 @@ final class VelixView extends SurfaceView
 	/** 指とペン、押している間のマウスの操作。 */
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+		int action = event.getActionMasked();
+
+		if (action == MotionEvent.ACTION_DOWN) {
 			requestFocus();
+			touched = event.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE;
+			selection.setPressing(true);
 		}
 
 		MotionReader.send(host, this, event);
 		flush();
+
+		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+			selection.setPressing(false);
+		}
+
 		return true;
 	}
 
