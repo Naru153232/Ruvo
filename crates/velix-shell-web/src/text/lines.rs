@@ -6,6 +6,7 @@ use unicode_linebreak::{BreakOpportunity, linebreaks};
 use unicode_segmentation::UnicodeSegmentation;
 use velix_platform::{Paragraph, TextAlign, TextStyle};
 
+use super::bidi::{Directions, is_right_to_left, visual_order};
 use super::measure::{CachedMeasure, Measure};
 
 const ELLIPSIS: &str = "…";
@@ -21,8 +22,17 @@ pub(super) struct Run {
 	/// 段落の左端からの位置。
 	pub x: f32,
 	pub width: f32,
+	/// 書く向きの深さ。奇数なら右から左へ書く。
+	pub level: u8,
 	/// 元の文字列の代わりに描く文字。省略記号だけに使う。
 	pub replacement: Option<&'static str>,
+}
+
+impl Run {
+	/// 右から左へ書くかを返す。
+	pub fn is_rtl(&self) -> bool {
+		is_right_to_left(self.level)
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -31,7 +41,10 @@ pub(super) struct Line {
 	pub range: Range<usize>,
 	/// 次の行の始まりまでを含む範囲。
 	pub full_range: Range<usize>,
+	/// 文字の順に並ぶ。見た目の順は `x` で決まる。
 	pub runs: Vec<Run>,
+	/// 段落の向きの深さ。奇数なら右から左へ読む。
+	pub level: u8,
 	pub x: f32,
 	pub width: f32,
 	pub top: f32,
@@ -40,12 +53,20 @@ pub(super) struct Line {
 	pub baseline: f32,
 }
 
+impl Line {
+	/// 右から左へ読む行かを返す。
+	pub fn is_rtl(&self) -> bool {
+		is_right_to_left(self.level)
+	}
+}
+
 /// 段落の文字列と、各スパンが占める範囲。
 pub(super) struct Source<'a> {
 	pub text: String,
 	pub spans: Vec<Range<usize>>,
 	pub paragraph: &'a Paragraph,
 	fallback: TextStyle,
+	directions: Option<Directions>,
 }
 
 impl<'a> Source<'a> {
@@ -62,6 +83,7 @@ impl<'a> Source<'a> {
 		}
 
 		Self {
+			directions: Directions::new(&text),
 			text,
 			spans,
 			paragraph,
@@ -87,6 +109,46 @@ impl<'a> Source<'a> {
 
 				(start < end).then_some((index, start..end))
 			})
+	}
+
+	/// 位置を含む段落の、書く向きの深さを返す。
+	fn level(&self, offset: usize) -> u8 {
+		(self.directions.as_ref()).map_or(0, |directions| directions.base(offset))
+	}
+
+	/// 行の中の範囲を、書式と向きが同じまとまりにして測る。横の位置はまだ決めない。
+	///
+	/// `line_end` は行の終わり。その手前の空白は、段落の向きで並べる。
+	fn runs<M: Measure>(
+		&self,
+		measure: &CachedMeasure<M>,
+		range: Range<usize>,
+		line_end: usize,
+	) -> Vec<Run> {
+		let visible_end = range.start + self.text[range.start..line_end].trim_end().len();
+		let mut runs = Vec::new();
+
+		for (span, part) in self.pieces(range) {
+			let parts = match &self.directions {
+				Some(directions) => directions.split(part, visible_end),
+				None => vec![(part, 0)],
+			};
+
+			for (range, level) in parts {
+				let width = measure.width(self.style(span), &self.text[range.clone()]);
+
+				runs.push(Run {
+					span,
+					range,
+					x: 0.0,
+					width,
+					level,
+					replacement: None,
+				});
+			}
+		}
+
+		runs
 	}
 
 	/// 位置を含むスパンを返す。末尾の位置には最後のスパンを使う。
@@ -213,34 +275,38 @@ fn place_line<M: Measure>(
 		end
 	};
 	let range = full_range.start..end;
-	let mut runs = Vec::new();
-	let mut x = 0.0;
-
-	for (span, part) in source.pieces(range.clone()) {
-		let width = measure.width(source.style(span), &source.text[part.clone()]);
-
-		runs.push(Run {
-			span,
-			range: part,
-			x,
-			width,
-			replacement: None,
-		});
-		x += width;
-	}
-
+	let mut runs = source.runs(measure, range.clone(), range.end);
+	let width = arrange(&mut runs, |_| 0.0);
 	let (above, below) = line_extent(source, measure, &runs, range.start);
 
 	Line {
+		level: source.level(range.start),
 		range,
 		full_range,
 		runs,
 		x: 0.0,
-		width: x,
+		width,
 		top,
 		height: above + below,
 		baseline: top + above,
 	}
+}
+
+/// まとまりを見た目の順に左から置き、全体の幅を返す。`gap` は、まとまりの後に空ける幅。
+fn arrange(runs: &mut [Run], gap: impl Fn(usize) -> f32) -> f32 {
+	let levels: Vec<u8> = runs.iter().map(|run| run.level).collect();
+	let mut x = 0.0;
+
+	for index in visual_order(&levels) {
+		let run = &mut runs[index];
+		let gap = gap(index);
+
+		// 右から左へ書くまとまりの後は、見た目では左にある。
+		run.x = if run.is_rtl() { x + gap } else { x };
+		x += run.width + gap;
+	}
+
+	x
 }
 
 /// 行の基線より上と下の長さを求める。文字のない行でも、その位置の書式の高さを持つ。
@@ -282,7 +348,8 @@ fn truncate<M: Measure>(
 	while let Some(run) = line.runs.pop() {
 		let style = source.style(run.span);
 		let mark = measure.width(style, ELLIPSIS);
-		let room = max_width - run.x - mark;
+		let used: f32 = line.runs.iter().map(|run| run.width).sum();
+		let room = max_width - used - mark;
 		let text = &source.text[run.range.clone()];
 		let kept = fitting_prefix(text, room, |part| measure.width_once(style, part));
 
@@ -303,12 +370,12 @@ fn truncate<M: Measure>(
 
 		line.runs.push(Run {
 			range: end..end,
-			x: run.x + width,
 			width: mark,
+			level: line.level,
 			replacement: Some(ELLIPSIS),
 			..run.clone()
 		});
-		line.width = run.x + width + mark;
+		line.width = arrange(&mut line.runs, |_| 0.0);
 		line.range.end = end;
 		return;
 	}
@@ -340,10 +407,16 @@ fn align<M: Measure>(
 
 	for line in lines {
 		let free = container - line.width;
+		// 読み始める側は、段落の向きで変わる。
+		let (start, end) = if line.is_rtl() {
+			(free, 0.0)
+		} else {
+			(0.0, free)
+		};
 		let offset = match source.paragraph.align {
-			TextAlign::Start => 0.0,
+			TextAlign::Start => start,
 			TextAlign::Center => free / 2.0,
-			TextAlign::End => free,
+			TextAlign::End => end,
 			TextAlign::Justify => {
 				let wrapped =
 					line.range.end < line.full_range.end || line.full_range.end < text_len;
@@ -354,7 +427,12 @@ fn align<M: Measure>(
 					justify(source, measure, line, free);
 				}
 
-				0.0
+				// 空きを配った行は、幅いっぱいに広がっている。
+				if line.is_rtl() {
+					container - line.width
+				} else {
+					0.0
+				}
 			}
 		};
 
@@ -386,28 +464,26 @@ fn justify<M: Measure>(
 
 	let gap = free / starts.len() as f32;
 	let mut runs = Vec::new();
-	let mut x = 0.0;
+	let mut last_runs = Vec::new();
 	let mut start = line.range.start;
 
 	starts.push(line.range.end);
 
 	for end in starts {
-		for (span, range) in source.pieces(start..end) {
-			let width = measure.width(source.style(span), &source.text[range.clone()]);
-
-			runs.push(Run {
-				span,
-				range,
-				x,
-				width,
-				replacement: None,
-			});
-			x += width;
-		}
-
-		x += gap;
+		runs.extend(source.runs(measure, start..end, line.range.end));
+		last_runs.push(runs.len() - 1);
 		start = end;
 	}
+
+	// 行の終わりには空きを置かない。
+	last_runs.pop();
+	arrange(&mut runs, |index| {
+		if last_runs.binary_search(&index).is_ok() {
+			gap
+		} else {
+			0.0
+		}
+	});
 
 	line.runs = runs;
 	line.width += free;

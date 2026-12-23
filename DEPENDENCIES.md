@@ -20,7 +20,7 @@
 | objc2-av-foundation | iOS で撮影画面を開く前にカメラの許可を照会し、未決定なら求める | 許可の照会に必要な型だけを利用。撮影は UIKit の標準画面が行う。撮影を使わない配布版には含めない | [iOS の撮影処理](crates/velix-shell-ios/src/ios/camera.rs) |
 | objc2-core-haptics | iOS で機器の触覚対応を Core Haptics に問い合わせる | 能力の照会に必要な型だけを利用。音声再生やパターン作成の機能は無効 | iOS ホストの機能判定。再生は UIKit が担当 |
 | jni | Android の Java と Rust 間で例外や参照の寿命を管理する | JNI 呼び出しコード、ローカル参照と必要なデータの複製 | Android の橋渡し部分 |
-| ttf-parser、unicode-linebreak | Web でフォントの属性を読み、改行候補を求める | WASM に解析コードと表を加える。フォント読み込み中は元データを保持する | Web の文字処理 |
+| ttf-parser、unicode-linebreak、unicode-bidi | Web でフォントの属性を読み、改行候補と、右から左へ書く文字の並びを求める | WASM に解析コードと表を加える。フォント読み込み中は元データを保持する | Web の文字処理 |
 | png | headless の画像入出力とスナップショットに使う | headless のみ。展開した画像、圧縮用領域を使う | 画像デコーダーと PNG 出力 |
 
 [velix-storage](crates/velix-storage) はワークスペース内のクレートです。既存の `serde_json` と標準ライブラリを再利用し、外部パッケージは増やしていません。最初の操作時にネイティブの作業スレッドを 1 本作ります。受理済みの要求は最大 64 件で、辞書を読み書きする間は最大 1 MiB の JSON のほかに解析済みの文字列と処理中の値を保持します。テキストファイルは 1 件 256 KiB までで、設定の処理とは別に有効化できます。Web とヘッドレスにこの Rust 実装は組み込みません。Web はブラウザ標準の保存領域とロックを利用します。

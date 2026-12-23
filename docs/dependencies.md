@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 36 件
+## Rust の直接依存 37 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -45,6 +45,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | 31 |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | 0 |
 | tungstenite | 0.30.0 | MIT OR Apache-2.0 | 39 |
+| unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | 0 |
 | unicode-linebreak | 0.1.5 | Apache-2.0 | 0 |
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | 0 |
 | vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 53 |
