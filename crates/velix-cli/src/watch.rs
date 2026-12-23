@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use notify::{EventKind, RecursiveMode, Watcher};
 
 /// 最後のイベントからこれだけ静かになったら、まとめて1回分にする。
-const QUIET: Duration = Duration::from_millis(8);
+const QUIET: Duration = Duration::from_millis(4);
 /// 書き込みが続いても、最初のイベントからこれ以上は待たない。
 const MAX_WAIT: Duration = Duration::from_millis(300);
 /// Compiler が読むファイル。2行目は画像とフォント。
