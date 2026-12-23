@@ -13,6 +13,8 @@ fn buttons(ids: &[u64], focus: Option<u64>) -> Vec<SemanticsNode> {
 		bounds: Rect::default(),
 		focused: focus == Some(*id),
 		disabled: false,
+		pressable: true,
+		state: Default::default(),
 	};
 	ids.iter().map(button).collect()
 }

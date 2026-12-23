@@ -897,6 +897,20 @@ fn assets_are_sent_with_their_bytes() {
 	assert!(removed.assets.is_empty());
 }
 
+/// 複数の書体をまとめた TTC も、ほかのフォントと同じく asset として送る。
+#[test]
+fn font_collections_are_assets() {
+	let dir = project(&[
+		("main.ts", "import fonts from \"./Sans.TTC\";\nfonts;\n"),
+		("Sans.TTC", "ttcf"),
+	]);
+	let all = Compiler::new(dir.path(), "main.ts").build_all().unwrap();
+
+	assert!(code(&all, "Sans.TTC").contains("\"velix-asset:Sans.TTC\""));
+	assert_eq!(all.assets.len(), 1);
+	assert_eq!(all.assets[0].data, b"ttcf");
+}
+
 /// asset の名前付き import と、大きすぎるファイルは知らせる。
 #[test]
 fn unusable_assets_are_reported() {

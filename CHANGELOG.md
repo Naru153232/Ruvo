@@ -32,6 +32,7 @@
 
 ### 開発・検証向け
 
+- コンパイラが変換結果を[ディスクに保存](docs/decisions/compiler-cache.md)できます。入力、エントリの指定、コンパイラが変わった結果や壊れた保存ファイルは使わずに変換し直します。
 - `velix inspect` に [固定・動的な JSX の内訳](docs/compiler.md) を追加しました。同じ表示を保つ末端の再利用とキー付きリストの照合を改善し、[両 JS エンジンでの測定](BENCHMARKS.md) を追加しました。
 
 - `velix` からの名前付き import を分け、数値補間を使わないサンプルから `velix/animation` を除きました。[機能の選択](docs/decisions/features.md) と [容量の測定](docs/verification.md) に条件を記載しています。

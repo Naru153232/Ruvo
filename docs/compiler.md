@@ -15,6 +15,8 @@
 | メソッド | 戻り値 |
 |---|---|
 | `Compiler::new(root, entry)` | アプリごとのコンパイラ |
+| `with_cache(dir)` | 変換結果を `dir` に保存し、次の起動で再利用するコンパイラ |
+| `cache_stats()` | 保存した結果の利用、不採用、保存の回数 |
 | `build_all()` | 初回または明示的な全変換の結果 |
 | `apply_changes(paths)` | 最後に成功した変換との差。エラー時は前回の成功状態を維持 |
 | `snapshot()` | 接続し直した端末に渡すための全件。最初の成功前は None |
@@ -23,6 +25,8 @@
 | `UpdateSet::package(tree_shaking, minify)` | 配布コード `code` と同じモジュール集合から判定した `features`、遅延評価の対象 `lazy_modules` |
 
 SDK は import をたどって必要なモジュールを初回に変換します。以後は変換結果をプロセス内で共有します。保存で参照先が変わると、追加した機能とその依存を転送し、使わなくなったモジュールは削除します。
+
+`with_cache` を指定すると、スクリプトの変換結果をモジュールごとに 1 ファイルで保存します。コンパイラ、ファイルの内容、エントリの指定、import の解決先のどれかが保存時と違う場合や、保存ファイルが壊れている場合は変換し直します。保存先はプロジェクトごとに分け、いつ消しても構いません。容量の上限は既定で 256 MiB、`with_cache_limit(dir, bytes)` で変更できます。[設計判断と測定](decisions/compiler-cache.md) を参照してください。
 
 `velix` の名前付き import を基本機能と数値補間に分けます。`animate` と `spring` を使わなければ、CSS アニメーションを使う画面でも `velix/animation` は不要です。`import * as ui from "velix"` や再公開、`import("velix")` は全体を残します。アプリでは従来どおり `from "velix"` と書けます。
 
