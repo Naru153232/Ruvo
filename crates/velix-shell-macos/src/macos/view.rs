@@ -132,6 +132,15 @@ define_class!(
 		}
 	}
 
+	/// 支援技術からの問い合わせ。
+	impl HostView {
+		/// キーボードでフォーカスを移したときに、読み上げの位置を追従させる。
+		#[unsafe(method_id(accessibilityFocusedUIElement))]
+		fn accessibility_focused_element(&self) -> Option<Retained<AnyObject>> {
+			Some(self.focused_element())
+		}
+	}
+
 	/// マウスとホイール。
 	impl HostView {
 		/// 左ボタンを押した。
