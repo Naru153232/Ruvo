@@ -103,7 +103,7 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 	write(&app, "src/app.css", "view { width: 1px }");
 
 	let early = velix(&source, &home)
-		.args(["dev", "headless", "--root"])
+		.args(["dev", "headless", "--frozen", "--root"])
 		.arg(&app)
 		.output()
 		.unwrap();
@@ -227,15 +227,7 @@ fn web_serves_cached_files_and_accepts_the_token() {
 	);
 	write(&app, "src/App.tsx", "export default () => <view />;\n");
 
-	let setup = velix(&source, &home)
-		.args(["setup", "web"])
-		.output()
-		.unwrap();
-	assert!(
-		setup.status.success(),
-		"{}",
-		String::from_utf8_lossy(&setup.stderr)
-	);
+	// setup を呼ばず、初回の dev だけで Web の成果物が準備される。
 	let mut child = velix(&source, &home)
 		.args(["dev", "web", "--no-open", "--root"])
 		.arg(&app)

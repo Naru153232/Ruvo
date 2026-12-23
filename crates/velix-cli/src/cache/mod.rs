@@ -3,6 +3,7 @@
 //! 保存先は `$VELIX_HOME/engines/<platform>/<key>/`。key はエンジンのソース、Cargo.lock、
 //! rustc のバージョン、target、profile のハッシュなので、どれかが変われば別の場所になる。
 
+mod integrity;
 mod key;
 #[cfg(test)]
 mod tests;
@@ -30,7 +31,6 @@ pub fn velix_home() -> Result<PathBuf> {
 	Ok(PathBuf::from(home).join(".velix"))
 }
 
-/// エンジンをビルドする rustc。
 /// 何を作るか。プラットフォームごとに異なる。
 #[derive(Debug, Clone)]
 pub struct Build {
@@ -53,22 +53,25 @@ pub fn lookup(home: &Path, build: &Build, key: &str) -> Option<PathBuf> {
 	let dir = entry_dir(home, build, key);
 	let manifest: serde_json::Value =
 		serde_json::from_slice(&fs::read(dir.join("manifest.json")).ok()?).ok()?;
-	let artifact = dir.join(manifest["artifact"].as_str()?);
-	(manifest["size"].as_u64() == Some(total_size(&artifact).ok()?)).then_some(artifact)
-}
-
-/// ファイル、またはディレクトリ全体の大きさ。
-fn total_size(path: &Path) -> std::io::Result<u64> {
-	let meta = path.metadata()?;
-	if !meta.is_dir() {
-		return Ok(meta.len());
-	}
-	fs::read_dir(path)?.try_fold(0, |sum, e| Ok(sum + total_size(&e?.path())?))
+	let artifact = integrity::child(&dir, manifest["artifact"].as_str()?)?;
+	let (size, digest) = integrity::fingerprint(&artifact).ok()?;
+	(manifest["size"].as_u64() == Some(size)
+		&& manifest["sha256"] == digest
+		&& manifest["target"] == build.target
+		&& manifest["profile"] == PROFILE)
+		.then_some(artifact)
 }
 
 /// ファイルかディレクトリをコピーする。
 fn copy_artifact(from: &Path, to: &Path) -> Result<()> {
-	if from.is_dir() {
+	let meta = from.symlink_metadata()?;
+	if !meta.is_dir() && !meta.is_file() {
+		bail!(
+			"リンクや特殊ファイルはキャッシュできません: {}",
+			from.display()
+		);
+	}
+	if meta.is_dir() {
 		fs::create_dir(to)?;
 		for entry in fs::read_dir(from)? {
 			let entry = entry?;
@@ -101,9 +104,11 @@ pub fn store(
 			.and_then(|n| n.to_str())
 			.context("成果物の名前が不正です")?;
 		copy_artifact(built, &tmp.join(name))?;
+		let (size, digest) = integrity::fingerprint(&tmp.join(name))?;
 		let manifest = serde_json::json!({
 			"artifact": name,
-			"size": total_size(&tmp.join(name))?,
+			"size": size,
+			"sha256": digest,
 			"target": build.target,
 			"profile": PROFILE,
 			"rustc": toolchain.version.lines().next(),

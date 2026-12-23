@@ -58,6 +58,9 @@ enum Command {
 		/// 最初に実行するファイル（プロジェクトからの相対パス）
 		#[arg(long, default_value = "src/App.tsx")]
 		entry: String,
+		/// 初回ビルドを禁止し、setup 済みの成果物だけを使う
+		#[arg(long)]
+		frozen: bool,
 		#[command(flatten)]
 		options: LaunchOptions,
 	},
@@ -104,12 +107,13 @@ fn run(cli: Cli) -> Result<()> {
 			platforms,
 			root,
 			entry,
+			frozen,
 			options,
 		} => {
 			let (source, home, toolchain) = build_env()?;
 			let targets = or_host(platforms)?
 				.into_iter()
-				.map(|platform| cached(&home, &source, &toolchain, platform))
+				.map(|platform| prepare(&home, &source, &toolchain, platform, frozen))
 				.collect::<Result<Vec<_>>>()?;
 			let root = root
 				.canonicalize()
@@ -128,21 +132,29 @@ fn or_host(platforms: Vec<Platform>) -> Result<Vec<Platform>> {
 	Ok(platforms)
 }
 
-/// キャッシュ済みの成果物を探す。ここでは絶対にビルドせず、なければ setup を案内する。
-fn cached(
+/// キャッシュが有効なら再利用し、明示的に禁止していなければ初回だけ準備する。
+fn prepare(
 	home: &Path,
 	source: &Path,
 	toolchain: &cache::Toolchain,
 	platform: Platform,
+	frozen: bool,
 ) -> Result<dev::Target> {
 	let driver = platform.driver()?;
 	let build = driver.build(toolchain)?;
 	let key = cache::engine_key(source, toolchain, &build)?;
-	let artifact = cache::lookup(home, &build, &key).with_context(|| {
-		format!(
-			"エンジンの準備ができていません。先に `velix setup {}` を実行してください",
+	let artifact = match cache::lookup(home, &build, &key) {
+		Some(path) => path,
+		None if frozen => anyhow::bail!(
+			"キャッシュがありません。velix setup {} を実行してください",
 			platform.name()
-		)
-	})?;
+		),
+		None => {
+			eprintln!("{} のエンジンを準備します", platform.name());
+			match cache::setup(home, source, toolchain, driver.as_ref())? {
+				cache::Setup::Cached(path) | cache::Setup::Built(path) => path,
+			}
+		}
+	};
 	Ok(dev::Target { driver, artifact })
 }

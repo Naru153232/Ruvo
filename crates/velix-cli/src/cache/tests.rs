@@ -115,3 +115,29 @@ fn directory_artifacts_are_cached() {
 	assert!(cached.join("Contents/MacOS/velix").is_file());
 	assert_eq!(lookup(home.path(), &build(), "k"), Some(cached));
 }
+
+/// ファイル長を保った破損、ディレクトリ外の参照、ファイルの差し替えを検出する。
+#[test]
+fn rejects_corruption_even_at_the_same_size() {
+	let home = tempfile::tempdir().unwrap();
+	let (h, b, t) = (home.path(), build(), toolchain());
+	let built = h.join("app");
+	write(h, "app/index.html", "first");
+	let cached = store(h, &b, "k", &built, &t).unwrap();
+	fs::write(cached.join("index.html"), "other").unwrap();
+	assert!(lookup(h, &b, "k").is_none());
+	for name in ["/app", "..", ".", "a/b", "x/../app", "app/"] {
+		assert_eq!(integrity::child(h, name), None);
+	}
+}
+
+/// 外部参照を含む成果物はそもそもキャッシュに登録しない。
+#[cfg(unix)]
+#[test]
+fn ignores_artifact_links() {
+	let home = tempfile::tempdir().unwrap();
+	let h = home.path();
+	write(h, "other", "data");
+	std::os::unix::fs::symlink(h.join("other"), h.join("link")).unwrap();
+	assert!(store(h, &build(), "k", &h.join("link"), &toolchain()).is_err());
+}
