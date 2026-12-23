@@ -18,6 +18,7 @@ class Element extends EventTarget {
 	/** 同じ親の次の要素を得る。 */
 	get nextElementSibling() {
 		const siblings = this.parent.children;
+
 		return siblings[siblings.indexOf(this) + 1] ?? null;
 	}
 
@@ -27,12 +28,14 @@ class Element extends EventTarget {
 			this.moves++;
 			this.parent.children.splice(this.parent.children.indexOf(this), 1);
 		}
+
 		this.parent = null;
 	}
 	/** 位置を指定して要素を移動する。 */
 	insertBefore(child, before) {
 		child.remove();
 		const index = before ? this.children.indexOf(before) : this.children.length;
+
 		this.children.splice(index, 0, child);
 		child.parent = this;
 	}
@@ -44,12 +47,18 @@ class Element extends EventTarget {
 	getAttribute(key) { return this.attributes.get(key) ?? null; }
 	/** 編集中を示す識別子を外す。 */
 	removeAttribute(key) {
-		if (key === "id") this.id = "";
+		if (key === "id") {
+			this.id = "";
+		}
+
 		this.attributes.delete(key);
 	}
 	/** 実際のブラウザと同じく、フォーカスを変えると同期で通知する。 */
 	focus() {
-		if (this.disabled || document.activeElement === this) return;
+		if (this.disabled || document.activeElement === this) {
+			return;
+		}
+
 		document.activeElement?.dispatchEvent(new Event("blur"));
 		document.activeElement = this;
 		this.dispatchEvent(new Event("focus"));
@@ -79,14 +88,20 @@ function setup(t) {
 			: type === "button" ? new Button() : new Element(),
 	});
 	const environment = { HTMLInputElement: Field, HTMLButtonElement: Button, document: page };
+
 	for (const [key, value] of Object.entries(environment)) {
 		const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+
 		Object.defineProperty(globalThis, key, { configurable: true, value });
 		t.after(() => {
-			if (previous) Object.defineProperty(globalThis, key, previous);
-			else Reflect.deleteProperty(globalThis, key);
+			if (previous) {
+				Object.defineProperty(globalThis, key, previous);
+			} else {
+				Reflect.deleteProperty(globalThis, key);
+			}
 		});
 	}
+
 	const edits = [];
 	const input = new TextInput(new Element(), {
 		onEdit: (edit) => edits.push(edit), onBlur: () => {},
@@ -95,8 +110,12 @@ function setup(t) {
 	const access = new Accessibility((low, high) => {
 		actions.push([low, high]);
 		const field = access.editor(low, high);
-		if (field) input.start(field.value, [0, 0, 0, 0, 1, 20, 0, 0], field);
+
+		if (field) {
+			input.start(field.value, [0, 0, 0, 0, 1, 20, 0, 0], field);
+		}
 	});
+
 	return { edits, input, actions, access };
 }
 
@@ -108,8 +127,10 @@ function field(id, label, value = "") {
 test("直接フォーカスした欄を再利用し、64 ビットの番号と未確定の入力を保つ", async (t) => {
 	const { access, input, edits, actions } = setup(t);
 	const item = field("18446744073709551615", "地名");
+
 	access.update(JSON.stringify([item]));
 	const target = access.editor(-1, -1);
+
 	assert.equal(target.getAttribute("aria-label"), "地名");
 	target.focus();
 	assert.equal(input.element, target);
@@ -136,9 +157,11 @@ test("直接フォーカスした欄を再利用し、64 ビットの番号と�
 test("入力先を替えたら前の欄の通知と無効な欄の操作を受け付けない", (t) => {
 	const { access, input, edits, actions } = setup(t);
 	const list = [field("1", "地名"), field("2", "時刻"), { ...field("3", "固定"), disabled: true }];
+
 	access.render(list);
 	const a = access.editor(1, 0);
 	const b = access.editor(2, 0);
+
 	a.focus();
 	b.focus();
 	assert.deepEqual(actions, [[1, 0], [2, 0]]);
@@ -163,10 +186,13 @@ test("前の説明文が変わっても編集中の欄を DOM から外さない
 	const a = field("1", "地名");
 	const b = field("2", "時刻");
 	const intro = { ...field("3", "前の説明"), role: "text" };
+
 	access.render([intro, a, b]);
 	const target = access.editor(1, 0);
+
 	target.focus();
 	const changed = { ...intro, id: "4", label: "更新した説明" };
+
 	access.render([changed, a, b]);
 	access.render([b, a, changed]);
 	assert.equal(target.moves, 0);
@@ -177,9 +203,11 @@ test("前の説明文が変わっても編集中の欄を DOM から外さない
 
 test("非公開の値を通常欄へ渡さず、編集を終えると一時的な値を消す", (t) => {
 	const { access, input, actions } = setup(t);
+
 	access.render([field("1", "非公開", null), field("2", "表示名")]);
 	const first = access.editor(1, 0);
 	const second = access.editor(2, 0);
+
 	assert.equal(first.type, "password");
 	input.start("仮", [1, 1, 0, 0, 1, 20, 0, 1], first);
 	assert.equal(first.type, "password");
@@ -189,6 +217,7 @@ test("非公開の値を通常欄へ渡さず、編集を終えると一時的�
 	assert.deepEqual(actions, []);
 	input.start("補助", [2, 2, 5, 6, 1, 20, 0, 0], null);
 	const fallback = input.element;
+
 	assert.notEqual(fallback, first);
 	assert.notEqual(fallback, second);
 	input.stop();
@@ -199,6 +228,7 @@ test("非公開の値を通常欄へ渡さず、編集を終えると一時的�
 test("押せる役割は種類が変わってもボタンとして操作でき、表示だけの役割は押せない", (t) => {
 	const { access, actions } = setup(t);
 	const item = (id, role, pressable) => ({ ...field(id, role + "の名前"), value: null, role, pressable });
+
 	access.render([
 		item("1", "checkbox", true),
 		item("2", "button", true),
@@ -228,6 +258,7 @@ test("スライダーへ移ったらブラウザのフォーカスも移し、�
 
 	access.render([item("1", "button", true, true), item("2", "slider", false, false)]);
 	const [button, slider] = access.root.children;
+
 	assert.equal(document.activeElement, button);
 
 	access.render([item("1", "button", true, false), item("2", "slider", false, true)]);

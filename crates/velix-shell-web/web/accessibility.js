@@ -25,6 +25,7 @@ import { createEditor } from "./text-input.js";
  */
 export function splitId(id) {
 	const value = BigInt(id);
+
 	return [Number(value & 0xffffffffn), Number(value >> 32n)];
 }
 
@@ -55,14 +56,19 @@ export class Accessibility {
 		if (this.pending === null) {
 			queueMicrotask(() => this.flush());
 		}
+
 		this.pending = json;
 	}
 
 	/** 通常は描画後に、入力を開始するときは Rust が借用を終えた直後に反映する。 */
 	flush() {
 		const latest = this.pending;
+
 		this.pending = null;
-		if (latest !== null) this.render(JSON.parse(latest));
+
+		if (latest !== null) {
+			this.render(JSON.parse(latest));
+		}
 	}
 
 	/**
@@ -75,6 +81,7 @@ export class Accessibility {
 		this.flush();
 		const id = (BigInt(high >>> 0) << 32n) | BigInt(low >>> 0);
 		const element = this.elements.get("textbox-" + id);
+
 		return element instanceof HTMLInputElement && !element.disabled ? element : null;
 	}
 
@@ -87,6 +94,7 @@ export class Accessibility {
 	create(item) {
 		const element = item.role === "textbox" ? createEditor()
 			: document.createElement(item.pressable ? "button" : "span");
+
 		if (!["button", "textbox", "text"].includes(item.role)) {
 			element.setAttribute("role", item.role);
 		}
@@ -103,9 +111,14 @@ export class Accessibility {
 					this.activate(...id);
 				}
 			};
+
 			element.addEventListener("click", activate);
-			if (item.role === "textbox") element.addEventListener("focus", activate);
+
+			if (item.role === "textbox") {
+				element.addEventListener("focus", activate);
+			}
 		}
+
 		return element;
 	}
 
@@ -118,33 +131,51 @@ export class Accessibility {
 		const next = new Map();
 		/** @type {HTMLElement | null} */
 		let focused = null;
+
 		for (const item of items) {
-			if (item.role === "img" && !item.label) continue;
+			if (item.role === "img" && !item.label) {
+				continue;
+			}
+
 			const key = item.role + "-" + item.id;
 			const element = this.elements.get(key) ?? this.create(item);
+
 			next.set(key, element);
 			const [x, y, width, height] = item.bounds;
+
 			element.style.left = x + "px";
 			element.style.top = y + "px";
 			element.style.width = Math.max(0, width) + "px";
 			element.style.height = Math.max(0, height) + "px";
+
 			if (item.pressable || item.role === "text" || item.role === "heading") {
-				if (element.textContent !== item.label) element.textContent = item.label;
+				if (element.textContent !== item.label) {
+					element.textContent = item.label;
+				}
 			} else {
 				element.setAttribute("aria-label", item.label);
+
 				// 編集中の値と選択、IME の変換範囲は TextInput が管理する。
 				if (element instanceof HTMLInputElement) {
 					element.disabled = item.disabled;
+
 					if (element.id !== "velix-text-input") {
 						element.type = item.value === null ? "password" : "text";
 						const value = item.value ?? "";
-						if (element.value !== value) element.value = value;
+
+						if (element.value !== value) {
+							element.value = value;
+						}
 					}
 				}
 			}
+
 			if (item.pressable || item.role === "textbox") {
 				element.setAttribute("aria-disabled", String(item.disabled));
-				if (element instanceof HTMLButtonElement) element.disabled = item.disabled;
+
+				if (element instanceof HTMLButtonElement) {
+					element.disabled = item.disabled;
+				}
 			}
 
 			// 前のボタンに残ると、空白キーでそのボタンが押される。
@@ -152,20 +183,28 @@ export class Accessibility {
 				focused = element;
 			}
 		}
+
 		for (const [key, element] of this.elements) {
-			if (!next.has(key)) element.remove();
+			if (!next.has(key)) {
+				element.remove();
+			}
 		}
+
 		// 編集中の欄を挿入し直すとフォーカスや変換範囲を失う。他の要素だけを後ろから並べる。
 		/** @type {HTMLElement | null} */
 		let before = null;
+
 		for (const element of Array.from(next.values()).reverse()) {
 			if (element !== document.activeElement
 				&& (!element.isConnected || element.nextElementSibling !== before)) {
 				this.root.insertBefore(element, before);
 			}
+
 			before = element;
 		}
+
 		this.elements = next;
+
 		if (focused && focused !== document.activeElement && document.hasFocus()) {
 			focused.focus({ preventScroll: true });
 		}

@@ -66,12 +66,14 @@ export class CanvasRenderer {
 		this.context = this.parents[0] ?? this.context;
 		this.parents = [];
 		const { context, canvas } = this;
+
 		// reset() は古い Safari にないため、大きさの代入で状態のスタックごと初期化する。
 		if (context.reset) {
 			context.reset();
 		} else {
 			canvas.width = canvas.width;
 		}
+
 		context.fillStyle = "#fff";
 		context.fillRect(0, 0, canvas.width, canvas.height);
 		context.fillStyle = this.color(background);
@@ -87,13 +89,16 @@ export class CanvasRenderer {
 	 */
 	color(packed) {
 		let css = this.colors.get(packed);
+
 		if (css === undefined) {
 			if (this.colors.size >= MAX_CACHED_COLORS) {
 				this.colors.clear();
 			}
+
 			css = `#${(packed >>> 0).toString(16).padStart(8, "0")}`;
 			this.colors.set(packed, css);
 		}
+
 		return css;
 	}
 
@@ -104,6 +109,7 @@ export class CanvasRenderer {
 	 */
 	addShape(shape) {
 		const [x, y, width, height, ...radii] = shape;
+
 		if (radii.every((radius) => radius === 0)) {
 			this.context.rect(x, y, width, height);
 		} else {
@@ -135,6 +141,7 @@ export class CanvasRenderer {
 	fillGradient(shape, line, offsets, colors) {
 		const [fromX, fromY, toX, toY] = line;
 		const gradient = this.context.createLinearGradient(fromX, fromY, toX, toY);
+
 		offsets.forEach((offset, index) => {
 			gradient.addColorStop(Math.min(Math.max(offset, 0), 1), this.color(colors[index]));
 		});
@@ -167,6 +174,7 @@ export class CanvasRenderer {
 	 */
 	quad(points, color) {
 		const { context } = this;
+
 		context.beginPath();
 		context.moveTo(points[0], points[1]);
 		context.lineTo(points[2], points[3]);
@@ -187,14 +195,18 @@ export class CanvasRenderer {
 	 */
 	shadow(shape, blur, color, cutout) {
 		const { context, canvas } = this;
+
 		context.save();
+
 		if (cutout) {
 			this.clipOutside(cutout);
 		}
+
 		const matrix = context.getTransform();
 		// 回転や拡大のかかった図形も確実に外へ出る距離。
 		const reach = (Math.abs(shape[2]) + Math.abs(shape[3]) + blur * 2) * matrixScale(matrix);
 		const distance = Math.ceil(canvas.width + Math.abs(matrix.e) + reach * 2);
+
 		context.shadowBlur = blur * matrixScale(matrix);
 		context.shadowColor = this.color(color);
 		context.shadowOffsetX = distance;
@@ -216,6 +228,7 @@ export class CanvasRenderer {
 	clipOutside(shape) {
 		const { context } = this;
 		const matrix = context.getTransform();
+
 		context.beginPath();
 		this.addShape(shape);
 		context.setTransform(1, 0, 0, 1, 0, 0);
@@ -236,6 +249,7 @@ export class CanvasRenderer {
 	 */
 	text(text, font, x, y, color, letterSpacing) {
 		const { context } = this;
+
 		context.font = font;
 		context.letterSpacing = `${letterSpacing}px`;
 		context.fillStyle = this.color(color);
@@ -251,6 +265,7 @@ export class CanvasRenderer {
 	 */
 	image(image, rect, clip) {
 		const { context } = this;
+
 		context.save();
 		context.beginPath();
 		this.addShape(clip);
@@ -278,6 +293,7 @@ export class CanvasRenderer {
 	 */
 	pushTransform(matrix) {
 		const [a, b, c, d, e, f] = matrix;
+
 		this.context.save();
 		this.context.transform(a, b, c, d, e, f);
 	}
@@ -294,10 +310,12 @@ export class CanvasRenderer {
 	 */
 	pushOpacity(opacity) {
 		const parent = this.context;
+
 		// 重ねるときの濃さは、外側の描画対象の状態として覚えさせる。
 		parent.save();
 		parent.globalAlpha = opacity;
 		const layer = this.layers.pop() ?? this.createLayer();
+
 		layer.save();
 		layer.setTransform(1, 0, 0, 1, 0, 0);
 		layer.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
@@ -309,10 +327,13 @@ export class CanvasRenderer {
 	/** まとめた描画を外側に重ねる。外側のクリップはここで効く。 */
 	popOpacity() {
 		const parent = this.parents.pop();
+
 		if (!parent) {
 			return;
 		}
+
 		const layer = this.context;
+
 		parent.setTransform(1, 0, 0, 1, 0, 0);
 		parent.drawImage(layer.canvas, 0, 0);
 		parent.restore();
@@ -328,6 +349,7 @@ export class CanvasRenderer {
 	 */
 	createLayer() {
 		const canvas = document.createElement("canvas");
+
 		canvas.width = this.canvas.width;
 		canvas.height = this.canvas.height;
 		return createContext(canvas, true);
@@ -343,9 +365,11 @@ export class CanvasRenderer {
  */
 function createContext(canvas, alpha) {
 	const context = canvas.getContext("2d", { alpha });
+
 	if (!context) {
 		throw new Error("このブラウザでは Canvas 2D を使えません");
 	}
+
 	return context;
 }
 

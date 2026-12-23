@@ -23,6 +23,7 @@ test("each component is a view with its own class", () => {
 
 test("the app's classes, props and events stay", () => {
 	let pressed = 0;
+
 	render(jsx(Row, { className: "bar", gap: 8, onPress: () => pressed++ }));
 	assert.equal(host.dump(), "<view class=velix-row bar style=gap: 8px></view>");
 	host.emit(host.root!.id, "click");

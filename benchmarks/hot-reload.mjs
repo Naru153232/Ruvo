@@ -26,14 +26,31 @@ async function waitForFrame(lines, rev, timeout) {
 	const timer = setTimeout(() => server.kill("SIGTERM"), timeout);
 	let send;
 	let applied;
+
 	try {
 		while (true) {
 			const { value, done } = await lines.next();
-			if (done) throw new Error("描画確認が届く前にサーバーが終了しました #" + rev);
-			if (value.includes("http://127.0.0.1:")) console.error(value);
-			if (value.includes("エラー")) throw new Error(value);
-			if (value.startsWith("#" + rev + " 送信: ")) send = performance.now();
-			if (value.startsWith("#" + rev + " エンジンに反映しました: " + platform)) applied = performance.now();
+
+			if (done) {
+				throw new Error("描画確認が届く前にサーバーが終了しました #" + rev);
+			}
+
+			if (value.includes("http://127.0.0.1:")) {
+				console.error(value);
+			}
+
+			if (value.includes("エラー")) {
+				throw new Error(value);
+			}
+
+			if (value.startsWith("#" + rev + " 送信: ")) {
+				send = performance.now();
+			}
+
+			if (value.startsWith("#" + rev + " エンジンに反映しました: " + platform)) {
+				applied = performance.now();
+			}
+
 			if (value === "#" + rev + " 描画確認: " + platform) {
 				return { send, applied, frame: performance.now() };
 			}
@@ -59,21 +76,27 @@ async function measure(name, file, before, after, lines, startRevision) {
 	const path = join(project, "src", file);
 	const source = readFileSync(path, "utf8");
 	const changed = source.replaceAll(before, after);
+
 	assert.notEqual(changed, source);
 	const times = [];
 	const sends = [];
 	const applications = [];
+
 	for (let i = 0; i < repeat + warmup; i++) {
 		const start = performance.now();
+
 		writeFileSync(path, i % 2 ? source : changed);
 		const end = await waitForFrame(lines, startRevision + i, 15000);
+
 		assert(start <= end.send && end.send <= end.applied && end.applied <= end.frame);
+
 		if (i >= warmup) {
 			times.push(end.frame - start);
 			sends.push(end.send - start);
 			applications.push(end.applied - start);
 		}
 	}
+
 	console.log(JSON.stringify({
 		name, platform, repeat, unit: "ms",
 		...summarize(times), saveToSend: summarize(sends), saveToApplied: summarize(applications),
@@ -83,19 +106,23 @@ async function measure(name, file, before, after, lines, startRevision) {
 try {
 	execFileSync(cli, ["create", project]);
 	const options = process.argv.includes("--no-open") ? ["--no-open"] : [];
+
 	server = spawn(cli, ["dev", platform, "--root", project, ...options], {
 		// シミュレーターの標準出力は測定結果の JSON に混ぜない。
 		stdio: ["ignore", "ignore", "pipe"],
 	});
 	const lines = createInterface({ input: server.stderr })[Symbol.asyncIterator]();
+
 	await waitForFrame(lines, 1, 180000);
 	await measure("save-to-frame-css", "App.css", "#2563eb", "#047857", lines, 2);
 	await measure("save-to-frame-tsx", "App.tsx", "My first Velix app", "カウンター", lines, 2 + repeat + warmup);
 } finally {
 	if (server && server.exitCode === null && server.signalCode === null) {
 		const exited = once(server, "exit");
+
 		server.kill("SIGTERM");
 		await exited;
 	}
+
 	rmSync(scratch, { recursive: true, force: true });
 }
