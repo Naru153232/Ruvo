@@ -33,19 +33,26 @@ function adb(...args: string[]): string {
 function foreground(id: string): void {
 	const focus = adb("shell", "dumpsys", "window", "displays")
 		.split("\n").find((line) => line.includes("mCurrentFocus="));
+
 	assert(focus?.includes(id + "/" + activity), "検査対象が前面にありません " + id);
 }
 
 /** UI Automator で検査対象の可視要素だけを取得する。 */
 function readScreen(id: string): Item[] {
 	foreground(id);
+
 	const xml = adb("exec-out", "uiautomator", "dump", "/dev/tty");
 	const result: Item[] = [];
+
 	for (const [tag] of xml.matchAll(/<node [^>]+>/g)) {
 		const item = Object.fromEntries(Array.from(tag.matchAll(/ ([\w-]+)="([^"]*)"/g),
 			([, name, value]) => [name, value]));
-		if (item.package === id) result.push(item);
+
+		if (item.package === id) {
+			result.push(item);
+		}
 	}
+
 	assert(result.length, "画面の情報が取得できません " + id);
 	return result;
 }
@@ -53,13 +60,19 @@ function readScreen(id: string): Item[] {
 /** 画面の内容を取得し直し、現在の要素から座標を求める。 */
 function screen(id: string) {
 	let items: Item[] = [];
+
 	/** レイアウトの更新を待ち、必要なテキストが現れたことを確認する。 */
 	async function expect(...labels: string[]): Promise<void> {
 		await delay(350);
+
 		for (let i = 0; i < 3; i++) {
 			items = readScreen(id);
-			if (labels.every((label) => items.some((item) => item.text === label))) return;
+
+			if (labels.every((label) => items.some((item) => item.text === label))) {
+				return;
+			}
 		}
+
 		assert.fail("表示を確認できません " + labels.join("、"));
 	}
 
@@ -68,10 +81,15 @@ function screen(id: string) {
 		const target = label === undefined
 			? items.filter((item) => item.class === "android.widget.EditText")
 			: items.filter((item) => item.text === label && item.class === "android.widget.Button");
+
 		assert.equal(target.length, 1, label ?? "入力欄");
+
 		const [node] = target;
+
 		assert.equal(node.enabled, "true");
+
 		const [x, y, right, bottom] = node.bounds.match(/-?\d+/g)!.map(Number);
+
 		assert(x >= 0 && y >= 0 && right > x && bottom > y);
 		input("tap", Math.floor((x + right) / 2), Math.floor((y + bottom) / 2));
 	}
@@ -90,6 +108,7 @@ function screen(id: string) {
 	/** 実際に描画した SurfaceView の境界を調べる。 */
 	function bounds(): number[] {
 		const item = items.find((node) => node.class === "android.view.SurfaceView");
+
 		assert(item);
 		return item.bounds.match(/-?\d+/g)!.map(Number);
 	}
@@ -97,20 +116,24 @@ function screen(id: string) {
 	/** 端末の縦横を返す。 */
 	function landscape(): boolean {
 		const [x, y, right, bottom] = bounds();
+
 		return right - x > bottom - y;
 	}
 
 	/** 見出しや記録の表示を避け、画面中央の星を操作する。 */
 	function center(): void {
 		const [x, y, right, bottom] = bounds();
+
 		input("tap", Math.floor((x + right) / 2), Math.floor((y + bottom) / 2));
 	}
+
 	return { expect, tap, input, disabled, landscape, center };
 }
 
 /** 検査アプリをインストールせずに再度前面へ戻す。 */
 async function launch(id: string): Promise<void> {
 	const result = adb("shell", "am", "start", "-W", "-n", id + "/" + activity);
+
 	assert.match(result, /^Status: ok\s*$/m);
 	await delay(500);
 	foreground(id);
@@ -122,14 +145,22 @@ type Exercise = (ui: Screen, id: string) => Promise<void>;
 /** インストールに成功した今回のアプリだけを検査終了時に削除する。 */
 async function verify(root: string, name: string, exercise: Exercise): Promise<void> {
 	const id = "dev.velix.verify." + runId + "." + name;
+
 	console.log("検査開始", id);
+
 	const apk = buildSample(root, "android", name, id);
+
 	assert.equal(adb("shell", "pm", "list", "packages", id).trim(), "");
 	assert.match(adb("install", apk), /Success/);
+
 	try {
 		await launch(id);
 		await exercise(screen(id), id);
-		if (["input", "touch", "notifications", "denied", "camera", "location"].includes(name)) verifyInput(root, id, adb);
+
+		if (["input", "touch", "notifications", "denied", "camera", "location"].includes(name)) {
+			verifyInput(root, id, adb);
+		}
+
 		console.log("成功", name);
 	} finally {
 		assert.match(adb("uninstall", id), /Success/);
@@ -141,12 +172,14 @@ async function counter({ expect, tap, input, landscape }: Screen, id: string): P
 	await expect("0", "＋", "−", "リセット");
 	tap("＋");
 	await expect("1");
+
 	if (process.env.VELIX_TEST_ROTATE === "1") {
 		await rotate(id, expect, tap, landscape);
 	} else {
 		tap("＋");
 		await expect("2");
 	}
+
 	input("keyevent", "KEYCODE_HOME");
 	await delay(750);
 	await launch(id);
@@ -165,9 +198,12 @@ async function rotate(
 	landscape: Screen["landscape"],
 ): Promise<void> {
 	assert.equal(adb("shell", "cmd", "window", "user-rotation").trim(), "free");
+
 	const before = landscape();
+
 	foreground(id);
 	assert.match(adb("emu", "rotate"), /OK/);
+
 	try {
 		await delay(1400);
 		await expect("1");
@@ -180,6 +216,7 @@ async function rotate(
 			await delay(900);
 		}
 	}
+
 	await expect("2");
 	assert.equal(landscape(), before);
 	console.log("回転中の操作と表示の復元を確認しました");
@@ -209,7 +246,10 @@ async function touch({ expect, tap, disabled, center }: Screen): Promise<void> {
 }
 
 /** 「戻る」でモーダル、詳細画面の順に閉じて本棚を復元する。 */
-async function navigate({ expect, tap, input }: Pick<Screen, "expect" | "tap" | "input">, id: string): Promise<void> {
+async function navigate(
+	{ expect, tap, input }: Pick<Screen, "expect" | "tap" | "input">,
+	id: string,
+): Promise<void> {
 	await expect("波の手紙");
 	tap("波の手紙");
 	await expect("メモを書く");
@@ -223,7 +263,10 @@ async function navigate({ expect, tap, input }: Pick<Screen, "expect" | "tap" | 
 }
 
 /** メモを書いて再起動し、復元、削除の取り消し、削除後の再起動まで調べる。 */
-async function notes({ expect, tap, input }: Pick<Screen, "expect" | "tap" | "input">, id: string): Promise<void> {
+async function notes(
+	{ expect, tap, input }: Pick<Screen, "expect" | "tap" | "input">,
+	id: string,
+): Promise<void> {
 	tap("波の手紙");
 	await expect("メモを書く");
 	tap("メモを書く");
@@ -274,6 +317,7 @@ async function preferences({ expect, tap }: Screen, id: string): Promise<void> {
 async function notifications({ expect, tap }: Screen): Promise<void> {
 	const modern = Number(adb("shell", "getprop", "ro.build.version.sdk").trim()) >= 33;
 	const state = modern ? "未設定" : "オン";
+
 	await expect("お茶の時間", state, "設定を再確認");
 	tap("設定を再確認");
 	await expect(state, modern ? "通知の許可を求める" : "通知を送る");
@@ -282,6 +326,7 @@ async function notifications({ expect, tap }: Screen): Promise<void> {
 /** 起動時は測位せず、対応 SDK の場合だけ確認ボタンを表示する。 */
 async function location({ expect }: Screen): Promise<void> {
 	const modern = Number(adb("shell", "getprop", "ro.build.version.sdk").trim()) >= 30;
+
 	await expect("いまの座標", modern ? "現在地を確認" : "この環境では利用できません");
 }
 
@@ -299,12 +344,21 @@ async function colors({ expect, tap, disabled }: Screen): Promise<void> {
 }
 
 assert.equal(adb("shell", "getprop", "ro.kernel.qemu").trim(), "1", "仮想端末を確認できません");
-const tests: Record<string, Exercise> = { counter, input: edit, touch, navigation: navigate, preferences, device: colors, notifications, denied: notifications, camera, location };
+
+const tests: Record<string, Exercise> = {
+	counter, input: edit, touch, navigation: navigate, preferences, device: colors,
+	notifications, denied: notifications, camera, location,
+};
 const names = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(tests);
+
 assert(names.every((name) => Object.hasOwn(tests, name)), "サンプルの名前を確認してください");
+
 const root = mkdtempSync(join(tmpdir(), "velix-android-"));
+
 try {
-	for (const name of new Set(names)) await verify(root, name, tests[name]);
+	for (const name of new Set(names)) {
+		await verify(root, name, tests[name]);
+	}
 } finally {
 	rmSync(root, { recursive: true, force: true });
 }

@@ -21,15 +21,23 @@ function simulator(...args: string[]): string {
 
 /** 選択した参照端末か、利用できる新しい iOS の iPhone を使う。 */
 function configuration(reference: string | undefined): [string, string] {
-	const { devices }: { devices: Record<string, Device[]> } = JSON.parse(simulator("list", "devices", "available", "--json"));
+	const list = simulator("list", "devices", "available", "--json");
+	const { devices }: { devices: Record<string, Device[]> } = JSON.parse(list);
 	const versions = Object.keys(devices).filter((runtime) =>
 		/\.iOS-(\d+)-/.test(runtime) && Number(runtime.split("-")[1]) >= 17);
+
 	versions.sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+
 	for (const runtime of versions) {
 		const match = devices[runtime].find((device) =>
-			device.deviceTypeIdentifier?.includes(".iPhone-") && (!reference || reference === device.udid));
-		if (match) return [match.deviceTypeIdentifier!, runtime];
+			device.deviceTypeIdentifier?.includes(".iPhone-") &&
+				(!reference || reference === device.udid));
+
+		if (match) {
+			return [match.deviceTypeIdentifier!, runtime];
+		}
 	}
+
 	throw Error("iOS 17 以降の iPhone シミュレーターを準備してください");
 }
 
@@ -39,7 +47,9 @@ const cases: Record<string, string> = {
 	notifications: "testNotifications", denied: "testDenial", camera: "testCameraFallback",
 };
 const selected = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(cases);
+
 assert(selected.every((name) => Object.hasOwn(cases, name)), "サンプルの名前を確認してください");
+
 const names = [...new Set(selected)];
 
 /** コードと設定だけを一時フォルダに移し、テスト専用プロジェクトを作る。 */
@@ -52,10 +62,19 @@ function prepare(root: string): string[] {
 /** 選択されたアプリを入れ、同じ端末を使って一つずつ操作する。 */
 function verify(root: string, id: string, apps: string[]): void {
 	simulator("bootstatus", id, "-b");
-	for (const app of apps) simulator("install", id, app);
-	test(root, id, "VelixUI", names.map((name) => "-only-testing:VelixUI/VelixTests/" + cases[name]));
+
+	for (const app of apps) {
+		simulator("install", id, app);
+	}
+
+	const filters = names.map((name) => "-only-testing:VelixUI/VelixTests/" + cases[name]);
+
+	test(root, id, "VelixUI", filters);
+
 	for (const [sample, target] of [["input", "InputTests"], ["navigation", "NavigationTests"]]) {
-		if (names.includes(sample)) test(root, id, "VelixAPI", ["-only-testing:VelixAPI/" + target], sample);
+		if (names.includes(sample)) {
+			test(root, id, "VelixAPI", ["-only-testing:VelixAPI/" + target], sample);
+		}
 	}
 }
 
@@ -63,6 +82,7 @@ function verify(root: string, id: string, apps: string[]): void {
 function test(root: string, id: string, scheme: string, filters: string[], sample?: string): void {
 	const report = join(root, (sample ?? "screens") + ".xcresult");
 	const settings = sample ? ["VELIX_TEST_SAMPLE=" + sample] : [];
+
 	execFileSync("xcodebuild", [
 		"-project", "VelixChecks.xcodeproj", "-scheme", scheme,
 		"-destination", "platform=iOS Simulator,id=" + id,
@@ -73,10 +93,12 @@ function test(root: string, id: string, scheme: string, filters: string[], sampl
 		"-maximum-test-execution-time-allowance", "240",
 		"-resultBundlePath", report, ...settings, ...filters, "test",
 	], { cwd: root, stdio: "inherit", timeout: 900000, killSignal: "SIGINT" });
+
 	// フィルターが古くなって 0 件で終了しても、検査の成功として扱わない。
 	const summary = JSON.parse(execFileSync("xcrun", [
 		"xcresulttool", "get", "test-results", "summary", "--path", report,
 	], { encoding: "utf8" }));
+
 	assert.equal(summary.totalTestCount, filters.length, "選んだ検査が実行されていません");
 	assert.equal(summary.passedTests, filters.length, "成功していない検査があります");
 	console.log("確認済み", sample ?? scheme, summary.passedTests, "件");
@@ -84,11 +106,14 @@ function test(root: string, id: string, scheme: string, filters: string[], sampl
 
 const model = configuration(process.argv[2]);
 const root = mkdtempSync(join(tmpdir(), "velix-ios-"));
+
 try {
 	const apps = prepare(root);
 	const id = simulator("create", "Velix Test " + process.pid, ...model);
+
 	assert.match(id, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
 	console.log("検査専用のシミュレーターを作成しました", id);
+
 	try {
 		verify(root, id, apps);
 	} finally {

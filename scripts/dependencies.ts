@@ -33,18 +33,23 @@ const graph = new Map(cargo.resolve.nodes.map(({ id, deps }) => [id, deps.map(de
 const local = new Set(cargo.workspace_members);
 const direct = new Set(cargo.workspace_members.flatMap(id => graph.get(id)!));
 const external = cargo.packages.filter(pkg => !local.has(pkg.id));
-const npm: { packages: Record<string, NpmPackage> } = JSON.parse(readFileSync(join(root, "packages/velix/package-lock.json"), "utf8"));
+const npmLock = readFileSync(join(root, "packages/velix/package-lock.json"), "utf8");
+const npm: { packages: Record<string, NpmPackage> } = JSON.parse(npmLock);
 const sdk = npm.packages[""];
 const modules = Object.entries(npm.packages).filter(([path]) => path !== "");
 
 /** 同じパッケージと版は何経路で到達しても一つとする。 */
 function countChildren(id: string): number {
 	const visited = new Set([id]);
+
 	for (const from of visited) {
 		for (const to of graph.get(from)!) {
-			if (!local.has(to)) visited.add(to);
+			if (!local.has(to)) {
+				visited.add(to);
+			}
 		}
 	}
+
 	return visited.size - 1;
 }
 
@@ -52,12 +57,16 @@ function countChildren(id: string): number {
 function compare(a: CargoPackage, b: CargoPackage): number {
 	const left = a.name + "@" + a.version;
 	const right = b.name + "@" + b.version;
+
 	return left === right ? 0 : left < right ? -1 : 1;
 }
 
 /** ライセンスのない新しい依存は自動で見落とさず、調査を促す。 */
 function license(pkg: { license?: string | null; name?: string }): string {
-	if (!pkg.license) throw new Error("ライセンス欄の確認が必要です " + pkg.name);
+	if (!pkg.license) {
+		throw new Error("ライセンス欄の確認が必要です " + pkg.name);
+	}
+
 	return pkg.license.replaceAll("|", "\\|");
 }
 
@@ -71,31 +80,48 @@ const rows = [
 	"同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。",
 	"",
 ];
+
 for (const kind of [true, false]) {
 	const group = external.filter(pkg => direct.has(pkg.id) === kind).sort(compare);
+
 	rows.push(
 		"## Rust の" + (kind ? "直接" : "間接") + "依存 " + group.length + " 件",
 		"",
 		"| 名前 | 版 | ライセンス | 下位 |",
 		"|---|---|---|---:|",
 	);
+
 	for (const pkg of group) {
-		rows.push(["", pkg.name, pkg.version, license(pkg), countChildren(pkg.id), ""].join(" | ").trim());
+		const row = ["", pkg.name, pkg.version, license(pkg), countChildren(pkg.id), ""];
+
+		rows.push(row.join(" | ").trim());
 	}
+
 	rows.push("");
 }
+
 rows.push("## TypeScript SDK", "", "| 名前 | 版 | ライセンス | 区分 |", "|---|---|---|---|");
+
 for (const [path, pkg] of modules) {
 	const name = path.slice("node_modules/".length);
 	const kind = sdk.devDependencies?.[name] || sdk.dependencies?.[name] ? "直接" : "間接";
-	rows.push(["", name, pkg.version, license(pkg), (pkg.dev ? "開発用" : "実行時") + kind, ""].join(" | ").trim());
+
+	const scope = (pkg.dev ? "開発用" : "実行時") + kind;
+	const row = ["", name, pkg.version, license(pkg), scope, ""];
+
+	rows.push(row.join(" | ").trim());
 }
+
 const contents = rows.join("\n") + "\n";
+
 if (process.argv.includes("--check")) {
 	if (contents !== readFileSync(destination, "utf8")) {
-		throw new Error("依存パッケージ一覧を node --experimental-strip-types scripts/dependencies.ts で更新してください");
+		throw new Error(
+			"依存パッケージ一覧を node --experimental-strip-types scripts/dependencies.ts で更新してください",
+		);
 	}
 } else {
 	writeFileSync(destination, contents);
 }
+
 console.log("依存パッケージを照合しました。Cargo " + external.length + " 件、npm " + modules.length + " 件");

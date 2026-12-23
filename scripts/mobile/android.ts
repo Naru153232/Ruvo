@@ -11,6 +11,7 @@ const runner = "dev.velix.checks.VelixChecks";
 function latest(parent: string, filter: RegExp, file: string): string {
 	const names = readdirSync(parent).filter((name) =>
 		filter.test(name) && existsSync(join(parent, name, file)));
+
 	names.sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
 	assert(names.length, parent + " に " + file + " が必要です");
 	return join(parent, names[0]);
@@ -24,12 +25,15 @@ function compile(dir: string, id: string, target: string): string {
 	const platform = latest(join(sdk, "platforms"), /^android-\d+(?:\.\d+)?$/, "android.jar");
 	const lib = join(platform, "android.jar");
 	const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin") : "";
-	const debug = join(process.env.ANDROID_USER_HOME ?? join(homedir(), ".android"), "debug.keystore");
+	const userHome = process.env.ANDROID_USER_HOME ?? join(homedir(), ".android");
+	const debug = join(userHome, "debug.keystore");
 	const source = resolve("scripts/mobile/android/VelixChecks.java");
+
 	/** 引数をシェルで展開せず、テスト専用の場所だけに出力する。 */
 	function run(command: string, ...args: string[]): void {
 		execFileSync(command, args, { cwd: dir, stdio: "inherit", timeout: 60000 });
 	}
+
 	mkdirSync(dir);
 	mkdirSync(join(dir, "classes"));
 	writeFileSync(join(dir, "AndroidManifest.xml"), `<!-- 今回の仮想端末検査用。権限を追加しない。 -->
@@ -38,7 +42,8 @@ function compile(dir: string, id: string, target: string): string {
 	<instrumentation android:name="${runner}" android:targetPackage="${target}" />
 </manifest>`);
 	run(join(java, "javac"), "-encoding", "UTF-8", "--release", "11", "-Xlint:-options",
-		"-classpath", lib, "-d", "classes", source, resolve("scripts/mobile/android/CameraChecks.java"));
+		"-classpath", lib, "-d", "classes", source,
+		resolve("scripts/mobile/android/CameraChecks.java"));
 	run(join(java, "jar"), "cf0M", "tests.jar", "-C", "classes", ".");
 	run(join(java, "java"), "-cp", join(tools, "lib/d8.jar"), "com.android.tools.r8.D8",
 		"--min-api", "26", "--lib", lib, "--output", ".", "tests.jar");
@@ -54,14 +59,25 @@ function compile(dir: string, id: string, target: string): string {
 }
 
 /** 検査専用のアプリ ID と実行結果を照合し、成功・失敗にかかわらずテスト APK を外す。 */
-export function verifyInput(root: string, target: string, adb: (...args: string[]) => string): void {
-	assert.match(target, /^dev\.velix\.verify\.v\d+\.(input|touch|notifications|denied|camera|location)$/);
+export function verifyInput(
+	root: string,
+	target: string,
+	adb: (...args: string[]) => string,
+): void {
+	assert.match(
+		target,
+		/^dev\.velix\.verify\.v\d+\.(input|touch|notifications|denied|camera|location)$/,
+	);
+
 	const id = target + ".tests";
 	const apk = compile(join(root, id), id, target);
+
 	assert.equal(adb("shell", "pm", "list", "packages", id).trim(), "");
 	assert.match(adb("install", "-t", apk), /Success/);
+
 	try {
 		const result = adb("shell", "am", "instrument", "-w", "-r", id + "/" + runner);
+
 		assert.match(result, /INSTRUMENTATION_CODE: -1\s*$/);
 		assert(result.includes("OK " + target), result);
 		console.log("端末 API の検査に成功しました", target);
