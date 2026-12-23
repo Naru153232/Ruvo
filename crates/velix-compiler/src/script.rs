@@ -97,7 +97,7 @@ pub(crate) fn compile_as(
 		return Err(fail(&transformed.diagnostics));
 	}
 
-	crate::sdk::split_device_imports(&allocator, &mut program);
+	crate::sdk::split_imports(&allocator, &mut program);
 	let imports = rewrite_imports(&allocator, root, id, source, &mut program)?;
 
 	let generated = Codegen::new()

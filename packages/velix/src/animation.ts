@@ -3,7 +3,7 @@
  * CSS のアニメーションはこの経路を通さず Rust が描画時に計算する。
  */
 import { batch, runtime } from "velix/runtime";
-import type { State } from "velix/runtime";
+import type { Engine, State } from "velix/runtime";
 
 export type Easing = "linear" | "easeIn" | "easeOut" | "easeInOut";
 export type AnimationOptions = { duration?: number; easing?: Easing };
@@ -34,9 +34,25 @@ type Motion = {
 
 const clock = globalThis as unknown as Clock;
 const active = new Set<Motion>();
-const current = new WeakMap<State<unknown>, Motion>();
+let current = new WeakMap<State<unknown>, Motion>();
 let pending: number | undefined;
-let background = false;
+let background = runtime.background;
+let disposed = false;
+
+const motion = { event: motionEvent, cleanup: motionCleanup };
+runtime.motion = motion;
+// 直接 import したときは、画面を接続する前にこのモジュールが評価されることもある。
+const host = (globalThis as typeof globalThis & { __velix?: Engine }).__velix;
+host?.onDispose?.(dispose);
+
+/** 補間が依存から消えたら、予約と停止中のハンドルの所有権を一緒に手放す。 */
+function dispose(): void {
+	disposed = true;
+	active.clear();
+	current = new WeakMap();
+	schedule();
+	if (runtime.motion === motion) runtime.motion = undefined;
+}
 
 /** フレームと同じ時計を使う。独立したテスト環境ではその環境の時計を参照する。 */
 function now(): number {
@@ -91,6 +107,7 @@ export function motionCleanup(value: State<unknown>): (() => void) | undefined {
 
 /** 同じ状態の古い動作を終了し、途中の値から新しい動作を始める。 */
 function start(value: State<number>, to: number, sample: Sample): AnimationHandle {
+	if (disposed) throw new Error("破棄されたモジュールからは補間を始められません");
 	const from = value.value;
 	if (![from, to, to - from].every(Number.isFinite)) {
 		throw new RangeError("アニメーションには有限の数値を指定してください");

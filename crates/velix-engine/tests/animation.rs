@@ -73,3 +73,71 @@ fn animation_quickjs() {
 fn animation_javascriptcore() {
 	check_motions(velix_js_jsc::JscEngine::new().unwrap());
 }
+
+/// 背面で初めて補間を読み込んだ場合も、復帰時点から数える。
+/// 保存時に機能を外したら古い状態の動作を中止し、もう一度追加できる。
+fn change_motion(js: impl JsEngine) {
+	let tmp = tempfile::tempdir().unwrap();
+	let file = tmp.path().join("App.tsx");
+	let plain = r#"
+		import { Button, state } from "velix";
+		const amount = state(0);
+		export default function App() {
+			return <Button onPress={() => amount.value++}>{Math.round(amount.value) + " %"}</Button>;
+		}
+	"#;
+	let moving = r#"
+		import { Button, state, onAppEvent } from "velix";
+		const amount = state(0);
+		async function play() {
+			const { animate } = await import("velix/animation");
+			animate(amount, 100, { duration: 1000 });
+		}
+		onAppEvent("pause", play);
+		export default function App() {
+			return <Button onPress={play}>{Math.round(amount.value) + " %"}</Button>;
+		}
+	"#;
+	let mut compiler = Compiler::new(tmp.path(), "App.tsx");
+	let mut apply = |rev, source: &str| {
+		std::fs::write(&file, source).unwrap();
+		compiler
+			.apply_changes(std::slice::from_ref(&file))
+			.unwrap()
+			.into_update(rev)
+	};
+	let mut app = App::from_js(js);
+	app.engine.apply_update(apply(1, moving));
+	assert_eq!(values(&mut app), [0]);
+	app.engine.handle(Event::Lifecycle(Lifecycle::Background));
+	app.advance(5000.0);
+	app.engine.handle(Event::Lifecycle(Lifecycle::Active));
+	app.advance(300.0);
+	let halfway = values(&mut app)[0];
+	assert!((29..=31).contains(&halfway), "{halfway}");
+	let without = apply(2, plain);
+	assert!(without.removed.iter().any(|id| id == "velix/animation"));
+	app.engine.apply_update(without);
+	app.advance(2000.0);
+	assert_eq!(values(&mut app), [halfway]);
+	press(&mut app, &format!("{halfway} %"));
+	app.engine.apply_update(apply(3, moving));
+	let label = format!("{} %", halfway + 1);
+	press(&mut app, &label);
+	app.advance(1500.0);
+	assert_eq!(values(&mut app), [100]);
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+}
+
+/// QuickJS で追加、削除、再追加を確認する。
+#[test]
+fn optional_animation_quickjs() {
+	change_motion(QuickJsEngine::new().unwrap());
+}
+
+/// Apple の JS エンジンでも遅延評価と解除を確認する。
+#[cfg(target_vendor = "apple")]
+#[test]
+fn optional_animation_javascriptcore() {
+	change_motion(velix_js_jsc::JscEngine::new().unwrap());
+}

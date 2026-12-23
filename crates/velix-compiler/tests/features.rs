@@ -176,3 +176,49 @@ fn features_follow_the_final_bundle() {
 		assert!(full.code.len() > trimmed.code.len());
 	}
 }
+
+/// 型、別名、組み込み UI だけの画面から数値補間の実装を外す。
+#[test]
+fn simple_screens_skip_numeric_motion() {
+	let update = compile(
+		r#"
+		import { Text as T, state, type AnimationHandle, type SpringOptions } from "velix";
+		export const view = T;
+		export const count = state(0);
+	"#,
+	);
+	assert!(contains(&update, "velix/core"));
+	assert!(contains(&update, "velix/app"));
+	assert!(!contains(&update, "velix"));
+	assert!(!contains(&update, "velix/animation"));
+	for tree_shaking in [false, true] {
+		let code = update.bundle_with_options(tree_shaking, true).unwrap();
+		assert!(!code.contains("velix/animation"));
+		assert!(!code.contains("Math.cos("));
+	}
+}
+
+/// 補間を利用する経路を残し、名前付き import の順序にかかわらず画面を先に接続する。
+#[test]
+fn numeric_motion_survives_alias_namespace_and_lazy_imports() {
+	for source in [
+		r#"import { animate as move } from "velix"; export const play = move;"#,
+		r#"import { spring as move, View } from "velix"; export const data = [move, View];"#,
+		r#"import * as ui from "velix"; export const play = ui.animate;"#,
+		r#"export { spring } from "velix";"#,
+		r#"export const api = () => import("velix");"#,
+	] {
+		let update = compile(source);
+		let order = |name| update.modules.iter().position(|m| m.id == name).unwrap();
+		assert!(order("velix/core") < order("velix/animation"), "{source}");
+		let bundle = update.package(true, true).unwrap();
+		assert!(bundle.code.contains("velix/animation"), "{source}");
+	}
+	let lazy = compile(
+		r#"import { Text } from "velix";
+		export const label = Text;
+		export const play = () => import("velix/animation");"#,
+	);
+	let bundle = lazy.package(true, true).unwrap();
+	assert_eq!(bundle.lazy_modules.unwrap(), ["velix/animation"]);
+}

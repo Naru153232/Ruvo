@@ -92,6 +92,13 @@ export type Runtime = {
 	busy: boolean;
 	listeners: Map<string, Set<(payload: any) => void>>;
 	viewport: Viewport;
+	/** 背面で補間を初めて読み込んでも、復帰までフレームを開始しない。 */
+	background: boolean;
+	/** 補間を使うアプリだけが、ライフサイクルと状態の解放を受け取る。 */
+	motion?: {
+		event(type: string): void;
+		cleanup(value: State<unknown>): (() => void) | undefined;
+	};
 	/** 押下を処理する間に呼ばれた端末操作だけを受け付ける。 */
 	gesture?: { copy?: boolean; impact?: boolean; prompt?: boolean };
 	/** コンポーネント外で宣言した state。キーは compiler が付ける。 */
@@ -111,6 +118,7 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 	dependencies: new Map(),
 	dirty: false,
 	busy: false,
+	background: false,
 	listeners: new Map(),
 	viewport: {
 		width: 0,

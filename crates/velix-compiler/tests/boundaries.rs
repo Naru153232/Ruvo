@@ -60,7 +60,8 @@ fn unchanged_sdk_is_sent_only_with_full_updates() {
 	let mut compiler = Compiler::new(tmp.path(), entry);
 	let all = compiler.apply_changes(&[]).unwrap();
 	assert_eq!(all, Compiler::new(tmp.path(), entry).build_all().unwrap());
-	assert!(all.modules.iter().any(|m| m.id == "velix"));
+	assert!(all.modules.iter().any(|m| m.id == "velix/core"));
+	assert!(!all.modules.iter().any(|m| m.id == "velix/animation"));
 	assert!(all.modules.iter().any(|m| m.id == "velix/state"));
 	assert!(!all.modules.iter().any(|m| m.id == "velix/router"));
 	fs::write(

@@ -86,6 +86,9 @@ try {
 	assert.deepEqual(colors.lazyModules, ["src/values.ts"]);
 	const deviceInfo = JSON.parse(run("inspect", "--json"));
 	assert.deepEqual(deviceInfo.lazyModules, []);
+	assert(!colors.modules.some((m) => m.id === "velix/animation"));
+	const motion = JSON.parse(run("inspect", "--json", "--root", resolve("examples/motion")));
+	assert(motion.modules.some((m) => m.id === "velix/animation"));
 	assert.deepEqual(deviceInfo.nativeFeatures, { storage: false, files: false, haptics: true, notifications: false, camera: false });
 	assert(deviceInfo.modules.some((item) => item.id === "velix/clipboard"));
 	assert(!deviceInfo.modules.some((item) => item.id === "velix/environment"));
@@ -120,7 +123,7 @@ try {
 	const info = JSON.parse(run("inspect", "--json"));
 	assert.equal(info.entry, "src/App.tsx");
 	assert.deepEqual(info.nativeFeatures, { storage: false, files: false, haptics: false, notifications: false, camera: false });
-	assert(!info.modules.some((item) => ["velix/router", "velix/storage", "velix/device"].includes(item.id)));
+	assert(!info.modules.some((item) => ["velix/router", "velix/storage", "velix/device", "velix/animation"].includes(item.id)));
 	assert(info.modules.length >= 2 && info.styles.length === 1 && info.bundleBytes > 0);
 	const times = JSON.parse(run("benchmark", "--iterations", "5", "--json"));
 	assert.equal(times.length, 2);

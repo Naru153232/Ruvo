@@ -13,6 +13,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/index.ts"),
 	),
 	(
+		"velix/core",
+		"core.ts",
+		include_str!("../../../packages/velix/src/core.ts"),
+	),
+	(
 		"velix/animation",
 		"animation.ts",
 		include_str!("../../../packages/velix/src/animation.ts"),
@@ -186,48 +191,65 @@ pub(crate) fn lookup(name: &str) -> Option<Result<&'static Embedded, &'static Di
 	Some(result.as_ref())
 }
 
-/// 副作用のない再公開専用モジュールに限り、公開名と実装の対応を返す。
-fn device_module(name: &oxc::ast::ast::ImportDeclarationSpecifier<'_>) -> Option<&'static str> {
+/// SDK で副作用と公開名を確認済みの窓口だけ、実装のモジュールへ振り分ける。
+fn implementation(
+	source: &str,
+	name: &oxc::ast::ast::ImportDeclarationSpecifier<'_>,
+) -> Option<&'static str> {
 	use oxc::ast::ast::ImportDeclarationSpecifier::ImportSpecifier;
 	let ImportSpecifier(item) = name else {
 		return None;
 	};
-	match crate::module::name_of(&item.imported).as_str() {
-		"Platform" | "Keyboard" | "SystemTheme" => Some("velix/environment"),
-		"DeviceError" => Some("velix/operation"),
-		"Camera" => Some("velix/camera"),
-		"Clipboard" => Some("velix/clipboard"),
-		"Haptics" => Some("velix/haptics"),
-		"FileSystem" | "createMemoryFileSystem" => Some("velix/files"),
+	match (source, crate::module::name_of(&item.imported).as_str()) {
+		("velix", "animate" | "spring") => Some("velix/animation"),
+		(
+			"velix",
+			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
+			| "batch" | "computed" | "effect" | "state" | "useEffect" | "useState" | "View"
+			| "Text" | "Button" | "Input" | "Image",
+		) => Some("velix/core"),
+		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
+		("velix/device", "DeviceError") => Some("velix/operation"),
+		("velix/device", "Camera") => Some("velix/camera"),
+		("velix/device", "Clipboard") => Some("velix/clipboard"),
+		("velix/device", "Haptics") => Some("velix/haptics"),
+		("velix/device", "FileSystem" | "createMemoryFileSystem") => Some("velix/files"),
 		_ => None,
 	}
 }
 
 /// 型を取り除いた後の名前付き import を実装ごとに分ける。
 /// 名前空間、未知の公開名、再公開では元のモジュールを残す。
-pub(crate) fn split_device_imports<'a>(
+pub(crate) fn split_imports<'a>(
 	allocator: &'a oxc::allocator::Allocator,
 	program: &mut oxc::ast::ast::Program<'a>,
 ) {
 	use oxc::allocator::{CloneIn, Vec as ArenaVec};
 	use oxc::ast::ast::Statement;
-	let is_device = |s: &Statement| {
+	let candidate = |s: &Statement| {
 		matches!(s, Statement::ImportDeclaration(import)
-		if import.source.value.as_str() == Some("velix/device") && import.with_clause.is_none())
+		if matches!(import.source.value.as_str(), Some("velix" | "velix/device"))
+			&& import.with_clause.is_none())
 	};
-	if !program.body.iter().any(is_device) {
+	if !program.body.iter().any(candidate) {
 		return;
 	}
 	let new_body = ArenaVec::with_capacity_in(program.body.len(), &allocator);
 	for statement in std::mem::replace(&mut program.body, new_body) {
-		if is_device(&statement)
+		if candidate(&statement)
 			&& let Statement::ImportDeclaration(import) = &statement
+			&& let Some(source) = import.source.value.as_str()
 			&& let Some(items) = &import.specifiers
 			&& !items.is_empty()
-			&& let Some(targets) = items.iter().map(device_module).collect::<Option<Vec<_>>>()
+			&& let Some(targets) = items
+				.iter()
+				.map(|item| implementation(source, item))
+				.collect::<Option<Vec<_>>>()
 		{
+			// 画面の接続は従来どおり補間の前に一度行う。補間だけを使う場合も必要。
 			let mut used = Vec::new();
-			for target in targets {
+			let init = (source == "velix").then_some("velix/core");
+			for target in init.into_iter().chain(targets) {
 				if used.contains(&target) {
 					continue;
 				}
@@ -236,7 +258,10 @@ pub(crate) fn split_device_imports<'a>(
 				part.source.value = target.into();
 				part.source.raw = None;
 				if let Some(names) = &mut part.specifiers {
-					names.retain(|item| device_module(item) == Some(target));
+					names.retain(|item| implementation(source, item) == Some(target));
+					if names.is_empty() {
+						part.specifiers = None;
+					}
 				}
 				program.body.push(Statement::ImportDeclaration(part));
 			}
