@@ -34,10 +34,22 @@ export default function App(): JSX.Element {
 | `Text` | 文字列や数値を表示する |
 | `Button` | `onPress` が押下を受ける。`disabled` で操作を停止する |
 | `Input` | `value` と `onInput` で入力を管理する。`event.value` が編集後の値。`type`、`placeholder`、`disabled` を指定できる |
+| `TextArea` | 複数行の入力欄。[使い方](../use/text-area.md) |
 | `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
+| `Row` / `Column` | 子を横、縦に並べる |
+| `ScrollView` | 収まらない中身をスクロールする。`horizontal` で横向き。大きさは親か CSS で決める |
+| `SafeAreaView` | 切り欠き、システムバー、キーボードを自動で避ける。[使い方](../use/safe-area-view.md) |
+| `Container` | 中身の幅を 960px までにして中央に置く。`max-width` で変えられる |
+| `Spacer` | 並びの残りの空間を埋める |
+| `Divider` | 区切りの線。`Row` の直下では縦線になる |
+| `Checkbox` / `Radio` / `Switch` | `checked` を表示し、押されると `onChange(次の値)` を呼ぶ。子は印の右に置く。[使い方](../use/toggles.md) |
+| `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
+| `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
 
-`className` または `class`、`style`、`key`、`aria-label`、`aria-hidden` は共通です。`style` には CSS の文字列かプロパティのオブジェクトを指定できます。リストの `key` は兄弟間で一意にし、並べ替えても同じ項目に同じ値を付けます。重複は実行時のエラーです。
+`className` または `class`、`style`、`key`、`aria-label`、`aria-hidden` は共通です。`style` には CSS の文字列かプロパティのオブジェクトを指定できます。`center`、`gap`、`padding`、`size`、`weight` は[簡略化した指定](../runtime-sdk.md#簡略化した指定)です。
+
+レイアウトの部品は `View` に `velix-row` のようなクラスを付けたものです。既定の見た目はアプリの CSS で上書きできます。リストの `key` は兄弟間で一意にし、並べ替えても同じ項目に同じ値を付けます。重複は実行時のエラーです。
 
 ## 状態と購読
 
@@ -52,6 +64,8 @@ export default function App(): JSX.Element {
 | `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さを参照する。後者は変化を購読する |
 | `onAppEvent(type, listener)` | アプリのイベントを購読し、解除する関数を返す |
 | `render(child)` | ルートを直接表示する低水準の入口。通常は default export だけでよい |
+
+状態を変えると、その値を読んだコンポーネントだけが再評価されます。親が再評価されても、同じ文字や数だけを受け取る子は再評価されません。画面に出す値を状態ではない変数に置くと、変更しても表示に反映されない場合があります。
 
 オブジェクトの一部分だけを直接書き換えても通知されません。新しい値を `.value` に代入してください。フックは各描画で同じ順序になるように呼びます。再評価や画面破棄に備え、購読は `useEffect` の後処理で解除します。
 
@@ -92,7 +106,7 @@ function play(): void {
 
 [おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
 
-[撮影とプレビュー](camera.md) では `velix/device` の `Camera.capture()` から、Android の撮影画面か Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
+[撮影とプレビュー](camera.md) では `velix/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
 
 [ローカル通知](notifications.md) は `velix/notifications` で使えます。許可を確認する操作と一件の投稿を分け、`velix/notification-mock` で設定を変えずに試せます。
 

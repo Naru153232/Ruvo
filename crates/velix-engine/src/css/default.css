@@ -30,7 +30,8 @@ button {
 	cursor: pointer;
 }
 
-input {
+input,
+textarea {
 	display: block;
 	width: 200px;
 	padding: 8px 12px;
@@ -39,6 +40,10 @@ input {
 	color: #111827;
 	background-color: #ffffff;
 	cursor: text;
+}
+
+textarea {
+	overflow: auto;
 }
 
 image {
@@ -51,6 +56,212 @@ image {
 }
 
 button:focus-visible,
-input:focus {
+input:focus,
+textarea:focus {
 	outline: 2px solid #3b82f6;
+}
+
+/* SDK の部品(packages/velix/src/layout.ts)が付けるクラス。 */
+.velix-row {
+	flex-direction: row;
+}
+
+.velix-scroll-view {
+	flex-shrink: 1;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+}
+
+.velix-scroll-view > * {
+	flex-shrink: 0;
+}
+
+.velix-horizontal {
+	flex-direction: row;
+}
+
+/*
+ * 避ける幅は透明な枠にする。アプリの余白はその内側に足され、背景は画面の端まで塗られる。
+ * アプリの CSS の一括指定で内容が隠れないよう、枠だけは !important にする。
+ */
+.velix-safe-area {
+	flex-grow: 1;
+	border-style: solid !important;
+	border-color: transparent !important;
+	border-width: 0 !important;
+}
+
+.velix-safe-top {
+	border-top-width: env(safe-area-inset-top) !important;
+}
+
+.velix-safe-right {
+	border-right-width: env(safe-area-inset-right) !important;
+}
+
+.velix-safe-bottom {
+	border-bottom-width: max(env(safe-area-inset-bottom), env(keyboard-inset-height)) !important;
+}
+
+.velix-safe-left {
+	border-left-width: env(safe-area-inset-left) !important;
+}
+
+/* 入れ子では、外側が空けた辺を重ねて空けない。 */
+.velix-safe-top .velix-safe-top {
+	border-top-width: 0 !important;
+}
+
+.velix-safe-right .velix-safe-right {
+	border-right-width: 0 !important;
+}
+
+.velix-safe-bottom .velix-safe-bottom {
+	border-bottom-width: 0 !important;
+}
+
+.velix-safe-left .velix-safe-left {
+	border-left-width: 0 !important;
+}
+
+.velix-container {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 960px;
+	margin-left: auto;
+	margin-right: auto;
+}
+
+.velix-spacer {
+	flex-grow: 1;
+}
+
+.velix-divider {
+	flex-shrink: 0;
+	/* 中央寄せの親でも、線の長さを保つ。 */
+	align-self: stretch;
+	height: 1px;
+	background-color: #d1d5db;
+}
+
+.velix-row > .velix-divider {
+	width: 1px;
+	height: auto;
+}
+
+/* SDK の部品(packages/velix/src/controls.ts)が付けるクラス。 */
+.velix-checkbox,
+.velix-radio,
+.velix-switch {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	cursor: pointer;
+}
+
+.velix-checkbox:disabled,
+.velix-radio:disabled,
+.velix-switch:disabled {
+	cursor: not-allowed;
+}
+
+.velix-checkbox-mark,
+.velix-radio-mark {
+	box-sizing: border-box;
+	width: 18px;
+	height: 18px;
+	border: 2px solid #6b7280;
+	border-radius: 4px;
+}
+
+.velix-radio-mark {
+	border-radius: 9px;
+}
+
+.velix-checkbox-mark {
+	align-items: center;
+	justify-content: center;
+}
+
+.velix-checked > .velix-checkbox-mark {
+	border-color: #2563eb;
+	background-color: #2563eb;
+}
+
+.velix-checked > .velix-checkbox-mark > .velix-checkbox-knob {
+	width: 5px;
+	height: 9px;
+	margin-bottom: 2px;
+	border-right: 2px solid #ffffff;
+	border-bottom: 2px solid #ffffff;
+	transform: rotate(45deg);
+}
+
+.velix-checked > .velix-radio-mark {
+	border: 5px solid #2563eb;
+}
+
+.velix-switch-mark {
+	flex-direction: row;
+	align-items: center;
+	box-sizing: border-box;
+	width: 44px;
+	height: 24px;
+	padding: 2px;
+	border-radius: 12px;
+	background-color: #9ca3af;
+}
+
+.velix-switch-knob {
+	width: 20px;
+	height: 20px;
+	border-radius: 10px;
+	background-color: #ffffff;
+}
+
+.velix-checked > .velix-switch-mark {
+	justify-content: flex-end;
+	background-color: #2563eb;
+}
+
+.velix-progress {
+	/* 中央寄せの親や Row でも、棒が消えないようにする。 */
+	align-self: stretch;
+	min-width: 100px;
+	height: 8px;
+	border-radius: 4px;
+	overflow: hidden;
+	background-color: #e5e7eb;
+}
+
+.velix-progress-bar {
+	height: 100%;
+	background-color: #2563eb;
+}
+
+.velix-spinner {
+	box-sizing: border-box;
+	width: 24px;
+	height: 24px;
+	align-items: center;
+	border: 3px solid #d1d5db;
+	border-radius: 12px;
+	animation: velix-spin 1s linear infinite;
+}
+
+/* 角丸の枠は1色で描くため、回る印は点にする。 */
+.velix-spinner-dot {
+	flex-shrink: 0;
+	width: 6px;
+	height: 6px;
+	margin-top: -3px;
+	border-radius: 3px;
+	background-color: #2563eb;
+}
+
+@keyframes velix-spin {
+	to {
+		transform: rotate(360deg);
+	}
 }

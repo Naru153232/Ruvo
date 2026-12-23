@@ -12,6 +12,15 @@ npm ci --prefix packages/velix
 scripts/verify.sh
 ```
 
+`scripts/` の TypeScript は Node.js 22.6 以上の `--experimental-strip-types` で直接実行します。
+実行時には型を検査しないため、変更後は次の型検査を通します。`scripts/verify.sh` にも含まれます。
+
+```sh
+packages/velix/node_modules/.bin/tsc -p scripts/tsconfig.json
+```
+
+`scripts/web/` の 2 ファイルはブラウザが直接読み込む検査用の代役のため、JavaScript のままです。
+
 `verify.sh` は整形、Clippy、Rust ワークスペース、Node.js が必要な追加テスト、ロックファイルと文書の照合、SDK・Web の型とテストを確認します。さらにリリース用 CLI と headless を作成し、サンプルとガイドのコードを実行します。カウンターの画像は同じ環境で複数回保存し、値が同じときの一致と、値を変えたときの違いを検査します。既存プロジェクトを検証用に書き換えることはありません。
 
 ## ホストと成果物
@@ -32,7 +41,7 @@ cargo clippy --locked -p velix-shell-ios --target aarch64-apple-ios-sim -- -D wa
 cargo clippy --locked -p velix-shell-ios --target aarch64-apple-ios-sim --no-default-features --features packaged -- -D warnings
 cargo test --locked -p velix-shell-android --no-default-features --features packaged --test jni
 cargo test --locked -p velix-shell-android --no-default-features --features packaged,location --test jni
-node scripts/verify-android-location.mjs target/release/velix "$ANDROID_BUILD_TOOLS"
+node --experimental-strip-types scripts/verify-android-location.ts target/release/velix "$ANDROID_BUILD_TOOLS"
 cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
 ```
 
@@ -54,6 +63,6 @@ cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
 ## 変更を提出する前に
 
 - 新しい挙動と不具合の再現をテストに加えます。Rust の整形には `cargo fmt --all` を使います。
-- 依存を変更した場合は [採用理由](DEPENDENCIES.md) と `node scripts/dependencies.mjs` の出力を更新します。API の影響は [変更履歴](CHANGELOG.md) とガイドに残します。
+- 依存を変更した場合は [採用理由](DEPENDENCIES.md) と `node --experimental-strip-types scripts/dependencies.ts` の出力を更新します。API の影響は [変更履歴](CHANGELOG.md) とガイドに残します。
 - `git diff --check` と `git status --short` を確認し、成果物、秘密情報、個人の設定を含めずに変更を機能ごとに分けます。重要な判断は [設計記録](docs/decisions/README.md) に記載します。
 - 速度の主張には再現手順、測定条件、回数、分布を添えます。未検証の環境と既知の制限は [対応表](PLATFORM_SUPPORT.md) に記載します。

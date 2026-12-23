@@ -28,20 +28,24 @@ final class WindowMetrics {
 	WindowMetrics(View view, WindowInsets insets) {
 		Configuration configuration = view.getResources().getConfiguration();
 		int night = configuration.uiMode & Configuration.UI_MODE_NIGHT_MASK;
+
 		dark = night == Configuration.UI_MODE_NIGHT_YES;
 		float animation =
 				Settings.Global.getFloat(
 						view.getContext().getContentResolver(),
 						Settings.Global.ANIMATOR_DURATION_SCALE,
 						1);
+
 		reducedMotion = animation == 0;
 		values = new float[8];
 		values[0] = view.getWidth();
 		values[1] = view.getHeight();
 		values[2] = view.getResources().getDisplayMetrics().density;
+
 		if (insets == null) {
 			return;
 		}
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			readInsets(insets);
 		} else {
@@ -53,6 +57,7 @@ final class WindowMetrics {
 	private void readInsets(WindowInsets insets) {
 		int types = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
 		Insets bars = insets.getInsets(types);
+
 		setBars(bars.left, bars.top, bars.right, bars.bottom);
 		values[7] = insets.getInsets(WindowInsets.Type.ime()).bottom;
 	}
@@ -65,9 +70,12 @@ final class WindowMetrics {
 		int right = insets.getStableInsetRight();
 		int bottom = insets.getStableInsetBottom();
 		int hidden = insets.getSystemWindowInsetBottom();
+
 		values[7] = hidden > bottom ? hidden : 0;
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			DisplayCutout cutout = insets.getDisplayCutout();
+
 			if (cutout != null) {
 				left = Math.max(left, cutout.getSafeInsetLeft());
 				top = Math.max(top, cutout.getSafeInsetTop());
@@ -75,6 +83,7 @@ final class WindowMetrics {
 				bottom = Math.max(bottom, cutout.getSafeInsetBottom());
 			}
 		}
+
 		setBars(left, top, right, bottom);
 	}
 

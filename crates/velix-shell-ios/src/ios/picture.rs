@@ -62,7 +62,12 @@ impl Picture {
 }
 
 /// 画像を画素の並びに描く。UIImage に描かせるので、写真の向きも正しくなる。
-fn draw(image: &UIImage, pixels: &mut [u8], width: u16, height: u16) -> Result<(), String> {
+pub(super) fn draw(
+	image: &UIImage,
+	pixels: &mut [u8],
+	width: u16,
+	height: u16,
+) -> Result<(), String> {
 	// SAFETY: 定数の参照は CoreGraphics が用意し、変更されない。
 	let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }));
 	let (columns, rows) = (usize::from(width), usize::from(height));

@@ -67,6 +67,21 @@ export type InputEvent = {
 
 export type Style = string | Record<string, string | number | null | undefined>;
 
+export type Role =
+	| "button"
+	| "link"
+	| "checkbox"
+	| "radio"
+	| "switch"
+	| "tab"
+	| "slider"
+	| "heading"
+	| "img"
+	| "progressbar"
+	| "alert"
+	| "status"
+	| "none";
+
 type BaseProps = {
 	key?: Key;
 	class?: string;
@@ -75,6 +90,22 @@ type BaseProps = {
 	"aria-label"?: string;
 	/** 装飾目的の部分を読み上げ対象から外す。 */
 	"aria-hidden"?: boolean;
+	/** 支援技術へ伝える役割と状態。 */
+	role?: Role;
+	"aria-checked"?: boolean | "mixed";
+	"aria-pressed"?: boolean;
+	"aria-selected"?: boolean;
+	"aria-expanded"?: boolean;
+	"aria-disabled"?: boolean;
+	"aria-level"?: number;
+	"aria-valuemin"?: number;
+	"aria-valuemax"?: number;
+	"aria-valuenow"?: number;
+	"aria-valuetext"?: string;
+	"aria-description"?: string;
+	"aria-live"?: "off" | "polite" | "assertive";
+	/** 操作を止める。子の要素も操作できなくなる。 */
+	disabled?: boolean;
 	/**
 	 * 簡略化した指定。優先順位は CSS ファイル(`!important` を除く) < 簡略化した指定 < `style`。
 	 * 数値の長さは px。
@@ -105,12 +136,19 @@ type BaseProps = {
 export type ElementProps = {
 	view: BaseProps;
 	text: BaseProps;
-	button: BaseProps & { disabled?: boolean };
+	button: BaseProps;
 	input: BaseProps & {
 		type?: "text" | "password" | "number" | "email" | "url" | "tel" | "search";
 		value?: string;
 		placeholder?: string;
-		disabled?: boolean;
+		onInput?: (event: InputEvent) => void;
+	};
+	textarea: BaseProps & {
+		value?: string;
+		placeholder?: string;
+		/** 初めの高さの行数。省略すると 2。 */
+		rows?: number;
+		/** 改行は `\n`。 */
 		onInput?: (event: InputEvent) => void;
 	};
 	image: BaseProps & { src: string; alt?: string };

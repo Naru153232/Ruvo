@@ -2,15 +2,22 @@
 
 type Run = () => void;
 type Cleanup = void | Run;
-export type Source = { version: number; listeners: Set<Run> };
+export type Source = { version: number; listeners: Set<Run>; viewers?: Set<Scope> };
 export type Dependencies = Map<Source, number>;
+/** 画面のうち単独で評価し直せる範囲。コンポーネントごとに一つ持ち、破棄まで使い続ける。 */
+export type Scope = { readonly parent: Scope | null; dependencies: Dependencies };
 export type Computed<T> = { readonly value: T };
 
 // SDK を再評価しても以前作った状態のアクセサと同じ追跡先・実行待ち集合を使う。
-type Graph = { tracking?: Dependencies; pending: Set<Run> };
+type Graph = { tracking?: Dependencies; pending: Set<Run>; outdated: Set<Scope> };
 const host = globalThis as typeof globalThis & { __velixGraph?: Graph };
-const graph: Graph = host.__velixGraph ??= { pending: new Set<Run>() };
+const graph: Graph = host.__velixGraph ??= {
+	pending: new Set<Run>(),
+	outdated: new Set<Scope>(),
+};
 const { pending } = graph;
+/** 評価し直す必要がある範囲。描画に失敗した場合は、次の描画まで残す。 */
+export const outdated: Set<Scope> = graph.outdated;
 
 /** 処理中に実際に読んだ依存だけを記録し、例外時も親の追跡を復元する。 */
 export function observe<T>(work: () => T): { value: T; dependencies: Dependencies } {
@@ -30,10 +37,60 @@ export function read(source: Source): void {
 	if (tracking && !tracking.has(source)) tracking.set(source, source.version);
 }
 
-/** 変更を通知する。同時に複数の依存が変わっても、同じ副作用は一度だけ予約する。 */
-export function invalidate(source: Source): void {
+/**
+ * 変更を通知し、画面の評価が必要かを返す。
+ * 同時に複数の依存が変わっても、同じ副作用と範囲は一度だけ予約する。
+ */
+export function invalidate(source: Source): boolean {
 	source.version++;
-	for (const run of source.listeners) pending.add(run);
+
+	for (const run of source.listeners) {
+		pending.add(run);
+	}
+
+	if (!source.viewers?.size) {
+		return false;
+	}
+
+	for (const scope of source.viewers) {
+		outdated.add(scope);
+	}
+
+	return true;
+}
+
+/** 確定した評価の依存だけを購読する。評価中に変わっていれば、もう一度予約して true を返す。 */
+export function watch(scope: Scope, dependencies: Dependencies): boolean {
+	for (const source of scope.dependencies.keys()) {
+		if (!dependencies.has(source)) {
+			source.viewers?.delete(scope);
+		}
+	}
+
+	for (const source of dependencies.keys()) {
+		source.viewers ??= new Set();
+		source.viewers.add(scope);
+	}
+
+	scope.dependencies = dependencies;
+
+	if (stale(dependencies)) {
+		outdated.add(scope);
+		return true;
+	}
+
+	outdated.delete(scope);
+	return false;
+}
+
+/** 画面から外れた範囲の購読と予約を取り消す。 */
+export function unwatch(scope: Scope): void {
+	for (const source of scope.dependencies.keys()) {
+		source.viewers?.delete(scope);
+	}
+
+	scope.dependencies = new Map();
+	outdated.delete(scope);
 }
 
 /** 計算後に依存が一つでも変更されたかを調べる。 */

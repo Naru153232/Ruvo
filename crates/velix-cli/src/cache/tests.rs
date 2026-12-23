@@ -309,7 +309,10 @@ fn packaged_features_match_the_platform_and_cache() {
 	let android = camera("android");
 	assert_eq!(android.cargo_features(), "packaged,camera");
 	assert_ne!(key(&android), key(&target("android", false, false)));
-	for platform in ["macos", "ios", "web", "headless"] {
+	let ios = camera("ios");
+	assert_eq!(ios.cargo_features(), "packaged,camera");
+	assert_ne!(key(&ios), key(&target("ios", false, false)));
+	for platform in ["macos", "web", "headless"] {
 		assert_eq!(camera(platform).cargo_features(), "packaged");
 		assert_eq!(key(&camera(platform)), key(&target(platform, false, false)));
 	}

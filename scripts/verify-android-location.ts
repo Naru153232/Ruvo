@@ -7,34 +7,48 @@ import { join, resolve } from "node:path";
 
 const cli = resolve(process.argv[2] ?? "target/release/velix");
 const tools = process.argv[3];
+
 assert(tools, "Android SDK の Build-Tools ディレクトリを指定してください");
+
 const work = mkdtempSync(join(tmpdir(), "velix-position-"));
 const app = join(work, "app");
 
 /** CLI と Android SDK にパスを別々の引数で渡す。 */
-function run(executable, ...args) {
+function run(executable: string, ...args: string[]): string {
 	return execFileSync(executable, args, { encoding: "utf8", timeout: 600000 });
 }
 
 /** 明示的な指定と使用の両方がそろった場合だけ概算の位置を許可する。 */
-function verify(name, optedIn, expected) {
+function verify(name: string, optedIn: boolean, expected: boolean): void {
 	const setting = optedIn ? ', permissions: {location: "approximate"}' : "";
+
 	writeFileSync(join(app, "velix.config.ts"),
 		'/** 権限の選択だけを確認する一時アプリ。 */\n' +
 		'export default { appId: "dev.velix.verify.position"' + setting + ' };\n');
+
 	const info = JSON.parse(run(cli, "inspect", "--root", app, "--json"));
+
 	assert.equal(info.nativeFeatures.location, expected);
 	run(cli, "build", "android", "--optimize", "size", "--root", app);
+
 	const apk = join(app, "dist/android/Velix.apk");
+
 	run(join(tools, "apksigner"), "verify", apk);
 	run(join(tools, "zipalign"), "-c", "-P", "16", "4", apk);
+
 	const manifest = run(join(tools, "aapt2"), "dump", "permissions", apk);
 	const entries = manifest.split("\n").filter((line) => line.startsWith("uses-permission"));
+
 	assert.deepEqual(entries, expected
 		? ["uses-permission: name='android.permission.ACCESS_COARSE_LOCATION'"] : []);
+
 	const dest = join(work, name);
+
 	run("unzip", "-q", apk, "assets/*", "lib/*", "classes.dex", "-d", dest);
-	run(process.execPath, "scripts/verify-runtime.mjs", dest, expected ? "location" : "base");
+
+	const feature = expected ? "location" : "base";
+
+	run(process.execPath, "--experimental-strip-types", "scripts/verify-runtime.ts", dest, feature);
 	console.log("位置権限と DEX の検査に成功しました", name, info.bundleBytes);
 }
 

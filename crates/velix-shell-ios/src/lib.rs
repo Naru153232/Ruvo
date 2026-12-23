@@ -8,6 +8,7 @@
 //! ここに置いたものは、iOS 以外の環境でもビルドとテストができる。
 
 pub mod back;
+pub mod capture;
 pub mod keys;
 pub mod pointers;
 pub mod viewport;

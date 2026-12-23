@@ -47,18 +47,29 @@ pub(crate) fn sign(app: &Path) -> Result<()> {
 	Ok(())
 }
 
-/// 許可画面に出す目的の説明を返す。使わないアプリには加えず、OS からも権限のない状態に見せる。
-fn purposes(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static str, &'static str)> {
-	let mut purposes = Vec::new();
-
-	if data.location && macos {
-		purposes.push((
-			"NSLocationUsageDescription",
-			"操作したときに、おおよその位置を一度だけ確認します。",
+/// アプリごとに変える Info.plist の値を並べる。
+///
+/// 利用目的の文は、許可の画面に OS が表示する。機能を使わないアプリには足さない。
+fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static str, String)> {
+	let mut values = vec![
+		("CFBundleIdentifier", data.identifier.to_owned()),
+		("CFBundleShortVersionString", data.version.to_owned()),
+		("CFBundleName", data.name.to_owned()),
+		("CFBundleDisplayName", data.name.to_owned()),
+	];
+	if data.camera && !macos {
+		values.push((
+			"NSCameraUsageDescription",
+			"ボタンを押したときに写真を一枚撮り、画面に表示します。".to_owned(),
 		));
 	}
-
-	purposes
+	if data.location && macos {
+		values.push((
+			"NSLocationUsageDescription",
+			"操作したときに、おおよその位置を一度だけ確認します。".to_owned(),
+		));
+	}
+	values
 }
 
 /// 開発用アプリとは別の識別子を割り当て、リソース追加後に署名し直す。
@@ -77,16 +88,9 @@ pub(super) fn package(
 		(app.clone(), app.clone())
 	};
 	let plist = contents.join("Info.plist");
-	let names = [
-		("CFBundleIdentifier", data.identifier),
-		("CFBundleShortVersionString", data.version),
-		("CFBundleName", data.name),
-		("CFBundleDisplayName", data.name),
-	];
-
-	for (key, value) in names.into_iter().chain(purposes(data, macos)) {
+	for (key, value) in settings(data, macos) {
 		let result = Command::new("plutil")
-			.args(["-replace", key, "-string", value])
+			.args(["-replace", key, "-string", &value])
 			.arg(&plist)
 			.output()
 			.context("plutil を実行できません")?;
@@ -102,29 +106,36 @@ pub(super) fn package(
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::package::CompiledApp;
 
-	/// 位置の利用だけを切り替えたアプリを作る。
-	fn app(location: bool) -> CompiledApp<'static> {
-		CompiledApp {
-			name: "座標",
-			version: "1.0.0",
-			identifier: "app.sample",
-			js: String::new(),
-			notifications: false,
-			location,
-			resources: Vec::new(),
-		}
-	}
-
-	/// 位置を使う macOS アプリだけに説明を入れる。iOS のホストはまだ位置に対応していない。
+	/// カメラを使う iOS と、位置を使う macOS の配布版だけに、利用目的の文を足す。
 	#[test]
-	fn location_purpose_requires_the_feature() {
+	fn explains_only_the_used_permissions() {
+		let keys = |camera, location, macos| {
+			let app = crate::package::CompiledApp {
+				name: "旅の一枚",
+				version: "1.0.0",
+				identifier: "com.example.app",
+				js: String::new(),
+				notifications: false,
+				location,
+				camera,
+				resources: Vec::new(),
+			};
+			let values = settings(&app, macos);
+			assert!(values.iter().all(|(_, value)| !value.is_empty()));
+			values.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
+		};
+		let base = keys(false, false, false);
+		assert!(!base.iter().any(|key| key.ends_with("UsageDescription")));
+		assert_eq!(keys(true, false, true), base);
+		assert_eq!(keys(false, true, false), base);
 		assert_eq!(
-			purposes(&app(true), true)[0].0,
-			"NSLocationUsageDescription"
+			keys(true, false, false).last(),
+			Some(&"NSCameraUsageDescription")
 		);
-		assert!(purposes(&app(false), true).is_empty());
-		assert!(purposes(&app(true), false).is_empty());
+		assert_eq!(
+			keys(false, true, true).last(),
+			Some(&"NSLocationUsageDescription")
+		);
 	}
 }

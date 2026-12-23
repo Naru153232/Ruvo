@@ -18,6 +18,7 @@ await once(processApp, "spawn");
 /** 観測値は並べ替えたコピーから集計する。 */
 function summarize(points) {
 	const sorted = [...points].sort((a, b) => a - b);
+
 	return {
 		mean: points.reduce((sum, value) => sum + value, 0) / repeat,
 		median: (sorted[repeat / 2 - 1] + sorted[repeat / 2]) / 2,
@@ -34,6 +35,7 @@ function observe() {
 	const env = { ...process.env, LC_ALL: "C" };
 	const output = execFileSync("ps", args, { encoding: "utf8", env });
 	const [rss, cpu] = output.trim().split(/\s+/).map(Number);
+
 	assert(rss > 0 && cpu >= 0);
 	return { rss, cpu };
 }
@@ -43,7 +45,11 @@ function footprint() {
 	const args = ["-p", String(processApp.pid), "-f", "bytes"];
 	const report = execFileSync("footprint", args, { encoding: "utf8" });
 	const match = report.match(/phys_footprint:\s+(\d+) B/);
-	if (!match) throw new Error("物理メモリの集計を読み取れません");
+
+	if (!match) {
+		throw new Error("物理メモリの集計を読み取れません");
+	}
+
 	return Number(match[1]);
 }
 
@@ -51,10 +57,12 @@ try {
 	await delay(5000);
 	const footprintBytes = footprint();
 	const samples = [];
+
 	for (let i = 0; i < repeat; i++) {
 		await delay(1000);
 		samples.push(observe());
 	}
+
 	console.log(JSON.stringify({
 		name: "macos-idle", repeat, footprintBytes, rssKiB: summarize(samples.map(s => s.rss)),
 		cpuPercent: summarize(samples.map(s => s.cpu)),
@@ -62,6 +70,7 @@ try {
 } finally {
 	if (processApp.exitCode === null && processApp.signalCode === null) {
 		const exited = once(processApp, "exit");
+
 		processApp.kill("SIGTERM");
 		await exited;
 	}
