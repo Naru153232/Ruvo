@@ -17,6 +17,8 @@ use velix_dev_client::DevLink;
 use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
 use velix_protocol::EngineMessage;
 
+use super::picture::Picture;
+
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
 #[derive(Default)]
 pub struct Requests {
@@ -26,8 +28,9 @@ pub struct Requests {
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
-	/// 読み込みを頼まれた画像。
-	pub images: Vec<ImageId>,
+	/// 展開した画像。
+	pub images: Vec<(ImageId, Result<Picture, String>)>,
+	pub released: Vec<ImageId>,
 	/// 更新に成功したか、表示するエラー。
 	pub update: Option<Result<(), String>>,
 }
@@ -116,8 +119,21 @@ impl Platform for IosPlatform {
 		unsafe { UIPasteboard::generalPasteboard().setString(Some(&text)) };
 	}
 
-	/// 画像の読み込みを記録する。
-	fn load_image(&mut self, id: ImageId, _source: &str) {
-		self.requests.borrow_mut().images.push(id);
+	/// アプリに含まれない画像を断る。
+	fn load_image(&mut self, id: ImageId, source: &str) {
+		let result = Err(format!("{source}: 画像は import して使ってください"));
+		self.requests.borrow_mut().images.push((id, result));
+	}
+
+	/// アプリに含まれる画像を展開する。
+	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
+		let result = Picture::decode(data);
+		self.requests.borrow_mut().images.push((id, result));
+		true
+	}
+
+	/// 解放する画像を記録する。
+	fn release_image(&mut self, id: ImageId) {
+		self.requests.borrow_mut().released.push(id);
 	}
 }

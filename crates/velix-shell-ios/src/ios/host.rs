@@ -2,6 +2,7 @@
 //!
 //! 主な機能
 //! - JavaScriptCore、文字の配置、CPU 描画を渡して Engine を作る
+//! - 開発サーバーから届いたメッセージの解釈
 //! - 1画面分の描画
 
 use std::cell::RefCell;
@@ -49,6 +50,31 @@ impl Host {
 	/// たまった依頼を取り出す。
 	pub fn take_requests(&self) -> Requests {
 		self.requests.take()
+	}
+
+	/// 展開した画像を描画側に渡し、結果を Engine に返す。
+	///
+	/// 結果を受けて Engine がさらに画像を頼むことがあるので、なくなるまで続ける。
+	pub fn deliver_images(&mut self) {
+		loop {
+			let images = std::mem::take(&mut self.requests.borrow_mut().images);
+			if images.is_empty() {
+				break;
+			}
+			for (id, result) in images {
+				let result = result.and_then(|picture| {
+					let (width, height) = (picture.width, picture.height);
+					self.renderer
+						.set_image(id, width, height, &picture.pixels)
+						.then(|| picture.size())
+						.ok_or_else(|| "画像を描画側に渡せません".to_owned())
+				});
+				self.engine.handle(Event::ImageLoaded { id, result });
+			}
+		}
+		for id in std::mem::take(&mut self.requests.borrow_mut().released) {
+			self.renderer.remove_image(id);
+		}
 	}
 
 	/// 今の画面を描いてレイヤーに表示する。

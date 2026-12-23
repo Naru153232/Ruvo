@@ -43,3 +43,10 @@
 |---|---|---|
 | unicode-linebreak 0.1 | UAX #14 の改行位置。日本語の禁則を含む。ブラウザは JS から使える同等の機能を持たない。 | 実行時の依存なし。表が wasm に入る。 |
 | unicode-segmentation 1 | 合成文字や絵文字の途中でキャレットと省略を止めないため。 | 実行時の依存なし。表が wasm に入る。 |
+
+## iOSホスト
+
+| 依存 | 使う場所と目的 | 採用した理由 | ライセンス | 間接依存 | 置き換え |
+|---|---|---|---|---|---|
+| objc2 0.6 / objc2-foundation、-ui-kit、-quartz-core、-core-graphics、-core-foundation 0.3 | velix-shell-ios: UIKitなどOSの機能の呼び出し | SwiftやXcodeプロジェクトを足さず、cargoだけでビルドできる。型とスレッドの条件をコンパイラーが確かめるので `unsafe` が減る | MIT(objc2)、Zlib / Apache-2.0 / MIT(ほか) | 同じ配布元の10個ほど | `src/ios/` の中だけで使うので可能 |
+| block2 0.6 / dispatch2 0.3 | velix-shell-ios: タイマーの処理と、通信スレッドからメインスレッドへの受け渡し | 上と同じ配布元で、objc2-foundationなども使う | MIT、Zlib / Apache-2.0 / MIT | 0 | 可能 |

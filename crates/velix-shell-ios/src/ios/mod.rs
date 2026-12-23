@@ -10,6 +10,7 @@ mod app;
 mod controller;
 mod host;
 mod keyboard;
+mod picture;
 mod platform;
 mod requests;
 mod startup;
