@@ -421,3 +421,12 @@ fn becoming_a_password_forgets_the_history() {
 	set_prop(&mut app, "type", "password");
 	assert!(!app.engine.can_undo());
 }
+
+/// 1行の欄では、改行の命令を使わずに返すことを確認する。
+#[test]
+fn single_line_inputs_ignore_newlines() {
+	let mut app = input("");
+	app.engine.replace_text(None, "a");
+	assert!(!app.engine.edit(EditCommand::InsertNewline));
+	assert_eq!(app.engine.text_input_state(), state("a", 1..1));
+}

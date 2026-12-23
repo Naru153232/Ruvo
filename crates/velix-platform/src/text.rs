@@ -36,8 +36,29 @@ pub trait TextLayout {
 	/// 点に最も近い文字の境界を返す。
 	fn offset_at(&self, point: Point) -> usize;
 
+	/// 折り返した位置では、指定した側の行にあるキャレットの矩形を返す。
+	fn caret_at(&self, position: TextPosition) -> Rect {
+		self.caret(position.offset)
+	}
+
+	/// 点に最も近い文字の境界を、どちらの行かも含めて返す。
+	fn position_at(&self, point: Point) -> TextPosition {
+		TextPosition {
+			offset: self.offset_at(point),
+			line_end: false,
+		}
+	}
+
 	/// 範囲を覆う矩形を行ごとに返す。
 	fn selection(&self, range: Range<usize>) -> Vec<Rect>;
+}
+
+/// 文字の境界の位置。折り返した所では、同じ境界が前の行の末尾と次の行の先頭の両方にある。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TextPosition {
+	pub offset: usize,
+	/// 前の行の末尾を指すか。折り返しでなければ、どちらでも同じ。
+	pub line_end: bool,
 }
 
 /// まとめて改行する文字列。空白の扱いはEngineが済ませている。

@@ -30,7 +30,8 @@ button {
 	cursor: pointer;
 }
 
-input {
+input,
+textarea {
 	display: block;
 	width: 200px;
 	padding: 8px 12px;
@@ -39,6 +40,10 @@ input {
 	color: #111827;
 	background-color: #ffffff;
 	cursor: text;
+}
+
+textarea {
+	overflow: auto;
 }
 
 image {
@@ -51,7 +56,8 @@ image {
 }
 
 button:focus-visible,
-input:focus {
+input:focus,
+textarea:focus {
 	outline: 2px solid #3b82f6;
 }
 
