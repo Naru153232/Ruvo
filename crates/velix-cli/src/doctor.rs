@@ -39,7 +39,7 @@ pub fn android_home() -> Option<PathBuf> {
 }
 
 /// SDK ディレクトリにインストール済みのツールがあるか調べる。
-fn android_checks(checks: &mut Vec<(&str, bool, &str)>) {
+fn android_checks(checks: &mut Vec<(&str, bool, &str)>, source: &Path) {
 	let root = android_home().unwrap_or_default();
 	let adb = if cfg!(windows) {
 		"platform-tools/adb.exe"
@@ -57,7 +57,7 @@ fn android_checks(checks: &mut Vec<(&str, bool, &str)>) {
 	checks.extend([
 		(
 			"Rust / Android",
-			rust_target(abi.rust_target()),
+			rust_target(source, abi.rust_target()),
 			"rustup target add で仮想端末の CPU 用の Android ターゲットを追加してください",
 		),
 		(
@@ -138,7 +138,7 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<(
 				};
 				checks.push((
 					"Rust / iOS",
-					rust_target(target),
+					rust_target(source, target),
 					"rustup target add でホスト CPU 用の iOS シミュレーターターゲットを追加してください",
 				));
 				checks.push((
@@ -148,10 +148,10 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<(
 				));
 			}
 		}
-		Platform::Android => android_checks(&mut checks),
+		Platform::Android => android_checks(&mut checks, source),
 		Platform::Web => checks.push((
 			"WebAssembly",
-			rust_target("wasm32-unknown-unknown"),
+			rust_target(source, "wasm32-unknown-unknown"),
 			"rustup target add wasm32-unknown-unknown を実行してください",
 		)),
 		Platform::Linux | Platform::Windows => checks.push((
@@ -185,9 +185,11 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<(
 }
 
 /// rustup を使っていない環境でも標準ライブラリの存在を検出する。
-fn rust_target(target: &str) -> bool {
+/// ホストのビルドと同じ版を調べるため、`source` の場所で rustc を呼ぶ。
+fn rust_target(source: &Path, target: &str) -> bool {
 	Command::new("rustc")
 		.args(["--target", target, "--print", "target-libdir"])
+		.current_dir(source)
 		.output()
 		.is_ok_and(|out| {
 			out.status.success() && Path::new(String::from_utf8_lossy(&out.stdout).trim()).is_dir()
