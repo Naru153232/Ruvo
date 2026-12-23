@@ -92,12 +92,18 @@ function pathTo(id: number, instance: Instance): HostInstance[] | null {
 	return null;
 }
 
-/** Engine のイベントをアプリか要素のハンドラーへ配る。 */
-function dispatch(id: number, type: string, payload: any): void {
+/**
+ * Engine のイベントをアプリか要素のハンドラーへ配る。
+ * ハンドラーが `preventDefault()` を呼んだら true を返し、Engine の既定の動作を止める。
+ */
+function dispatch(id: number, type: string, payload: any): true | undefined {
+	let handled = false;
+	const preventDefault = () => void (handled = true);
 	batch(() => {
 		if (id === 0) {
 			if (type === "viewport") updateViewport(payload);
-			for (const listener of [...(runtime.listeners.get(type) ?? [])]) listener(payload);
+			const event = { ...payload, type, preventDefault };
+			for (const listener of [...(runtime.listeners.get(type) ?? [])]) listener(event);
 			return;
 		}
 		const path = runtime.tree && pathTo(id, runtime.tree);
@@ -106,7 +112,8 @@ function dispatch(id: number, type: string, payload: any): void {
 		if (type === "input" && path[0]?.id === id && "value" in path[0].props)
 			path[0].props.value = payload?.value;
 		let stopped = false;
-		const event = { ...payload, type, stopPropagation: () => void (stopped = true) };
+		const stopPropagation = () => void (stopped = true);
+		const event = { ...payload, type, stopPropagation, preventDefault };
 		// `onPress` はクリックとタップの共通名。
 		const wanted = type === "click" ? ["onpress", "onclick"] : [`on${type}`];
 		for (const element of path) {
@@ -120,4 +127,5 @@ function dispatch(id: number, type: string, payload: any): void {
 		// 制御された input は state が変わらなくても比較し直す。
 		if (type === "input") runtime.dirty = true;
 	});
+	return handled || undefined;
 }

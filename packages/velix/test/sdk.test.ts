@@ -347,3 +347,21 @@ test("state() に渡した関数は、呼ばずに値として持つ", () => {
 	const double = state((n: number) => n * 2);
 	assert.equal(double.value(2), 4);
 });
+
+test("preventDefault() したイベントは、処理済みを Engine に返す", () => {
+	render(
+		jsx(View, {
+			onKeyDown: (e: { key: string; preventDefault(): void }) => {
+				if (e.key === "GoBack") e.preventDefault();
+			},
+		}),
+	);
+	const id = host.root!.id;
+	assert.equal(host.emit(id, "keydown", { key: "GoBack" }), true);
+	assert.equal(host.emit(id, "keydown", { key: "a" }), undefined);
+	// 画面に紐づかない形で届いても同じ。
+	const stop = onAppEvent("keydown", (e) => e.preventDefault());
+	assert.equal(host.emit(0, "keydown", { key: "GoBack" }), true);
+	stop();
+	assert.equal(host.emit(0, "keydown", { key: "GoBack" }), undefined);
+});

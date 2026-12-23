@@ -28,10 +28,17 @@ export type PointerEvent = {
 	pointerType: "mouse" | "touch" | "pen";
 	button: number;
 	stopPropagation(): void;
+	preventDefault(): void;
 };
 
-export type ClickEvent = { type: string; x: number; y: number; stopPropagation(): void };
-export type FocusEvent = { type: string; stopPropagation(): void };
+export type ClickEvent = {
+	type: string;
+	x: number;
+	y: number;
+	stopPropagation(): void;
+	preventDefault(): void;
+};
+export type FocusEvent = { type: string; stopPropagation(): void; preventDefault(): void };
 export type KeyEvent = {
 	type: string;
 	key: string;
@@ -42,9 +49,21 @@ export type KeyEvent = {
 	altKey: boolean;
 	metaKey: boolean;
 	stopPropagation(): void;
+	preventDefault(): void;
 };
-export type ScrollEvent = { type: string; left: number; top: number; stopPropagation(): void };
-export type InputEvent = { type: string; value: string; stopPropagation(): void };
+export type ScrollEvent = {
+	type: string;
+	left: number;
+	top: number;
+	stopPropagation(): void;
+	preventDefault(): void;
+};
+export type InputEvent = {
+	type: string;
+	value: string;
+	stopPropagation(): void;
+	preventDefault(): void;
+};
 
 export type Style = string | Record<string, string | number | null | undefined>;
 
