@@ -30,6 +30,7 @@ mod script;
 mod sdk;
 mod style;
 mod types;
+mod ui;
 mod update;
 
 use update::State;
@@ -37,6 +38,7 @@ use update::State;
 pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
 pub use sdk::SDK_SOURCES;
 pub use types::*;
+pub use ui::{UiCounts, UiReport};
 pub use velix_protocol::{Asset, Module, Style};
 
 pub struct Compiler {
@@ -102,6 +104,11 @@ impl Compiler {
 		self.scripts.retain(|id, _| fresh(id));
 		self.styles.retain(|id, _| fresh(id));
 		self.assets.retain(|id, _| fresh(id));
+	}
+
+	/// 直前に成功した変換の JSX 集計。型消去や関数への変換を行う前に解析する。
+	pub fn ui_summary(&self) -> Option<&UiReport> {
+		self.sent.as_ref().map(|state| &state.ui)
 	}
 
 	/// (再)接続した Engine に送る、最後に成功した内容の全件。
@@ -230,6 +237,9 @@ impl Compiler {
 		}
 		// 依存先を先に登録する。import() の対象は実行時に呼び出した時点で評価する。
 		let script = &self.scripts[id];
+		if let Some(counts) = script.ui {
+			walk.state.ui.insert(id.to_string(), counts);
+		}
 		walk.state.modules.push(Module {
 			id: id.to_string(),
 			code: script.code.clone(),

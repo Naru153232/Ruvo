@@ -44,6 +44,7 @@ pub(crate) fn script(id: &str) -> Script {
 	let value = module::quote(&format!("{ASSET_PREFIX}{id}"));
 	Script {
 		code: module::to_function_body(&format!("export default {value};\n")),
+		ui: None,
 		map: None,
 		imports: Vec::new(),
 	}

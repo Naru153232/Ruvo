@@ -9,6 +9,8 @@ use crate::UpdateSet;
 /// Engine が持つべき全内容。評価順に並ぶ。
 #[derive(Default)]
 pub(crate) struct State {
+	/// CLI 専用。更新プロトコルや配布ファイルに載せない。
+	pub ui: crate::UiReport,
 	/// SDK のうち import が到達したものだけを参照する。
 	pub sdk: Vec<&'static Module>,
 	pub modules: Vec<Module>,

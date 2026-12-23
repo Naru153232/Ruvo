@@ -122,6 +122,9 @@ try {
 	run("test", "--press", "＋", "--press", "リセット", "--expect", "0");
 	const info = JSON.parse(run("inspect", "--json"));
 	assert.equal(info.entry, "src/App.tsx");
+	assert.deepEqual(info.ui["src/App.tsx"], {
+		staticElements: 2, staticLeaves: 2, dynamicElements: 6,
+	});
 	assert.deepEqual(info.nativeFeatures, { storage: false, files: false, haptics: false, notifications: false, camera: false });
 	assert(!info.modules.some((item) => ["velix/router", "velix/storage", "velix/device", "velix/animation"].includes(item.id)));
 	assert(info.modules.length >= 2 && info.styles.length === 1 && info.bundleBytes > 0);

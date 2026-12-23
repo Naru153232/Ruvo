@@ -106,8 +106,8 @@ impl Project {
 
 	/// アプリを起動せず、依存ファイルとホストを除いた配布時の容量を報告する。
 	pub fn inspect(&self, source: &Path, json: bool) -> Result<()> {
-		let (config, files) = self.checked(source)?;
-		let build = config.build;
+		let build = Config::load(&self.root)?.build;
+		let (files, ui) = project::inspected(&self.root, source, &self.entry)?;
 		let bundle = files.package(build.tree_shaking, build.minify)?;
 		let bytes = bundle.code.len();
 		let report = |id: &str, size: usize| json!({ "id": id, "bytes": size });
@@ -131,7 +131,7 @@ impl Project {
 				"{}",
 				json!({
 					"entry": files.entry, "bundleBytes": bytes,
-					"nativeFeatures": bundle.features, "lazyModules": bundle.lazy_modules,
+					"nativeFeatures": bundle.features, "lazyModules": bundle.lazy_modules, "ui": ui,
 					"modules": modules, "styles": styles, "assets": assets,
 				})
 			);
@@ -151,6 +151,12 @@ impl Project {
 				}
 				None => println!("遅延評価の対象を判定できません"),
 				_ => {}
+			}
+			for (id, counts) in ui {
+				println!(
+					"JSX {id} • 固定 {}（末端 {}）• 動的 {}",
+					counts.static_elements, counts.static_leaves, counts.dynamic_elements
+				);
 			}
 			println!("変換後、圧縮前の各ファイル");
 			for item in modules.iter().chain(&styles).chain(&assets) {

@@ -23,6 +23,7 @@ pub(crate) struct Import {
 }
 
 pub(crate) struct Script {
+	pub ui: Option<crate::UiCounts>,
 	pub code: String,
 	pub map: Option<String>,
 	/// 静的な依存、遅延評価する依存の順。CSS も含む。
@@ -82,6 +83,9 @@ pub(crate) fn compile_as(
 		return Err(fail(&semantic.diagnostics));
 	}
 	let scoping = semantic.semantic.into_scoping();
+	let ui = source_type
+		.is_jsx()
+		.then(|| crate::ui::count(&program, &scoping));
 	if id.split('/').any(|part| part == "node_modules") && is_common_js(&program, &scoping) {
 		return Err(vec![diagnostics::whole_file(
 			id,
@@ -108,6 +112,7 @@ pub(crate) fn compile_as(
 		.build(&program);
 
 	Ok(Script {
+		ui,
 		code: module::to_function_body(&generated.code),
 		map: generated.map.map(|map| map.to_json_string()),
 		imports,

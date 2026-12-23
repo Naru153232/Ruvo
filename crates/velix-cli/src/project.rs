@@ -146,6 +146,15 @@ pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
 
 /// 配布処理でも、型検査した直後の変換結果をそのまま使う。
 pub fn checked(root: &Path, source: &Path, entry: &str) -> Result<velix_compiler::UpdateSet> {
+	Ok(inspected(root, source, entry)?.0)
+}
+
+/// inspect はビルドと同じ変換から得た UI の集計を使う。
+pub fn inspected(
+	root: &Path,
+	source: &Path,
+	entry: &str,
+) -> Result<(velix_compiler::UpdateSet, velix_compiler::UiReport)> {
 	validate(root, source, entry, &[])
 }
 
@@ -172,7 +181,7 @@ fn validate(
 	source: &Path,
 	entry: &str,
 	flags: &[&str],
-) -> Result<velix_compiler::UpdateSet> {
+) -> Result<(velix_compiler::UpdateSet, velix_compiler::UiReport)> {
 	let root = root
 		.canonicalize()
 		.context("アプリのディレクトリを指定してください")?;
@@ -182,7 +191,11 @@ fn validate(
 		"{} がありません。--root でアプリを指定してください",
 		config.display()
 	);
-	let update = Compiler::new(&root, entry).build_all()?;
+	let (update, ui) = {
+		let mut compiler = Compiler::new(&root, entry);
+		let update = compiler.build_all()?;
+		(update, compiler.ui_summary().cloned().unwrap_or_default())
+	};
 	let status = typescript(&root, source)
 		.args(flags)
 		.args(["--noEmit", "--pretty", "false", "-p"])
@@ -197,7 +210,7 @@ fn validate(
 		update.modules.len(),
 		update.styles.len()
 	);
-	Ok(update)
+	Ok((update, ui))
 }
 
 /// 配布物と同じ一括置換を使い、型の一部だけが新しくなる状態を避ける。

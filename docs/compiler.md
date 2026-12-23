@@ -50,6 +50,16 @@ async function rgb(code: string): Promise<string> {
 
 `velix inspect --root examples/device --json` の `lazyModules` で対象を確認できます。別の静的な参照からも読み込まれるファイルは含みません。必要なネイティブ機能は遅延先の依存も含めて判定します。CSS と素材は最初に用意し、JS もすべて同梱します。[設計判断](decisions/lazy.md) に更新中の振る舞いを記載しました。
 
+## 固定の JSX を調べる
+
+`velix inspect --root examples/counter --json` の `ui` は、到達した TSX / JSX ごとに記述中の要素数を返します。カウンターの `src/App.tsx` は固定 2、うち末端 2、動的 6 です。ループや条件による実行回数は含みません。
+
+- `staticElements` は、`View`、`Text`、`Button`、`Image` の名前付き import とその別名、対応する小文字のタグのうち、属性と子孫が固定のものです。文字、数、真偽値、`null` などのリテラルを認識します。
+- `staticLeaves` は固定要素のうち子要素を持たず、子の記述が最大一つのものです。
+- `dynamicElements` はそれ以外です。入力欄、独自コンポーネント、イベント、展開、変数の参照、オブジェクトを含みます。フラグメント自体は数えません。
+
+`Compiler::ui_summary()` は最後に変換が成功した依存グラフの集計を返します。実行時には [SDK が実際の値を照合](decisions/static-ui.md) するため、動的な式が前回と同じ文字を返した場合も再利用できます。
+
 ## 制限
 
 - CommonJS 専用パッケージ、`import.meta`、トップレベルの await には対応していません。
