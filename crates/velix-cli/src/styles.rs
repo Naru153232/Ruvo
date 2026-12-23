@@ -4,7 +4,7 @@ use velix_engine::css::sheet::parse_sheet;
 use velix_protocol::Style;
 
 /// Engine と同じ読み取りで警告を集める。コンパイラは行を保つので、行番号は元のファイルと一致する。
-fn warnings(styles: &[Style]) -> Vec<String> {
+pub fn warnings(styles: &[Style]) -> Vec<String> {
 	styles
 		.iter()
 		.flat_map(|style| {

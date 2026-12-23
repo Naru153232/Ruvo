@@ -172,6 +172,8 @@ fn reap(
 struct State {
 	root: PathBuf,
 	diagnostic: Option<String>,
+	/// 直近に送った CSS のうち、Engine が読めない箇所。
+	css_warnings: Vec<String>,
 	compiler: Compiler,
 	checker: Checker,
 	preserve_state: bool,
@@ -184,6 +186,7 @@ impl State {
 		Self {
 			root: root.to_owned(),
 			diagnostic: None,
+			css_warnings: Vec::new(),
 			compiler: Compiler::new(root, entry),
 			preserve_state,
 			checker: Checker::new(root, source),
@@ -212,7 +215,11 @@ impl State {
 			Ok(set) => {
 				self.rev += 1;
 				let mut update = set.into_update(self.rev);
-				crate::styles::report(&update.styles);
+				self.css_warnings = crate::styles::warnings(&update.styles);
+
+				for warning in &self.css_warnings {
+					eprintln!("{warning}");
+				}
 				update.reset_state =
 					!self.preserve_state && self.rev > 1 && !update.modules.is_empty();
 				Some(update)
@@ -296,7 +303,7 @@ mod tests {
 		assert_eq!(state.compiler.snapshot(), last);
 		assert_eq!(state.rev, initial.rev);
 		fs::write(&style, "text { color: blue; }").unwrap();
-		assert!(state.compile(&[style]).is_none());
+		assert!(state.compile(std::slice::from_ref(&style)).is_none());
 		fs::write(
 			&app,
 			"import './theme.css'; import { x } from './data'; export const y: string = x.trim();",
@@ -309,5 +316,13 @@ mod tests {
 		assert_eq!(update.styles.len(), 1);
 		assert!(update.styles[0].css.contains("blue"));
 		assert!(state.compile(&[]).is_none());
+		assert!(state.css_warnings.is_empty());
+
+		// 保存した CSS を Engine が読めないときは、CLI にもファイルと行を知らせる。
+		fs::write(&style, "text {\n\tfloat: left;\n}").unwrap();
+		state.compile(&[style]).unwrap();
+
+		assert_eq!(state.css_warnings.len(), 1);
+		assert!(state.css_warnings[0].starts_with("警告 theme.css:2 "));
 	}
 }
