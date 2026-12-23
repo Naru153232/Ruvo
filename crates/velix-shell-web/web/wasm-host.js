@@ -38,7 +38,7 @@ export class WasmHost {
 		this.canvas = canvas;
 		this.services = services;
 		this.renderer = new CanvasRenderer(canvas);
-		this.fonts = new Fonts();
+		this.fonts = new Fonts(() => this.run("velix_fonts_loaded"));
 		this.images = new Images((id, width, height, error) => {
 			this.run("velix_image_loaded", id, width, height, ...this.memory.writeString(error));
 		});
@@ -193,6 +193,11 @@ export class WasmHost {
 				return this.runScript("", () => call(method, value));
 			},
 			font_register: (css, length) => fonts.register(read(css, length)),
+			font_add: (family, familyLength, weight, weightLength, isItalic, data, length) => {
+				const bytes = this.memory.copyBytes(data, length);
+				const [name, range] = [read(family, familyLength), read(weight, weightLength)];
+				return Number(fonts.add(name, range, isItalic !== 0, bytes));
+			},
 			font_width: (font, letterSpacing, text, length) => fonts.width(font, read(text, length), letterSpacing),
 			font_ascent: (font) => fonts.ascent(font),
 			font_descent: (font) => fonts.descent(font),

@@ -6,6 +6,8 @@ use std::rc::Rc;
 
 use velix_platform::TextStyle;
 
+use super::font_file::FontFile;
+
 /// これを超えたら計測結果をすべて捨てる。長く動くアプリでメモリが増え続けるのを防ぐ。
 const MAX_CACHED_WIDTHS: usize = 20_000;
 
@@ -55,6 +57,9 @@ pub trait Measure {
 
 	/// フォントの高さを返す。
 	fn metrics(&self, font: &FontKey) -> FontMetrics;
+
+	/// フォントを使えるようにする。以後の計測と、名前が一致しない文字の表示にも使われる。
+	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String>;
 }
 
 /// 幅を決めるフォントと字間。
@@ -77,6 +82,13 @@ impl<M: Measure> CachedMeasure<M> {
 			metrics: RefCell::default(),
 			width_count: RefCell::new(0),
 		}
+	}
+
+	/// フォントを加え、古いフォントで測った結果を捨てる。
+	pub fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
+		self.inner.add_font(file, bytes)?;
+		self.clear();
+		Ok(())
 	}
 
 	/// 覚えた結果をすべて捨てる。

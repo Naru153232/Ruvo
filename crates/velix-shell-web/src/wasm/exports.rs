@@ -152,6 +152,12 @@ extern "C" fn velix_wake() {
 	with_app(false, |app| app.handle(Event::Wake));
 }
 
+/// 登録したフォントの準備が、後から終わった。
+#[unsafe(no_mangle)]
+extern "C" fn velix_fonts_loaded() {
+	with_app(false, App::fonts_loaded);
+}
+
 /// タブが見えるようになった、または隠れた。
 #[unsafe(no_mangle)]
 extern "C" fn velix_lifecycle(is_visible: u32) {

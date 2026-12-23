@@ -60,6 +60,13 @@ impl App {
 		self.engine.handle(event)
 	}
 
+	/// ブラウザがフォントの準備を終えたので、文字を測り直して配置し直す。
+	pub fn fonts_loaded(&mut self) {
+		if let Err(error) = self.engine.register_font(Vec::new()) {
+			ffi::log(3, &error);
+		}
+	}
+
 	/// 描画面の大きさなどを変え、消えた中身をその場で描き直す。
 	pub fn set_viewport(&mut self, viewport: Viewport) {
 		self.resize(viewport);

@@ -5,7 +5,7 @@ use std::rc::Rc;
 use velix_platform::{
 	Command, Paragraph, Point, Span, TextAlign, TextLayout, TextStyle, TextSystem,
 };
-use velix_shell_web::text::{BrowserText, FontKey, FontMetrics, Measure};
+use velix_shell_web::text::{BrowserText, FontFile, FontKey, FontMetrics, Measure};
 
 /// ASCII は大きさの半分、それ以外は大きさと同じ幅とみなす。
 struct Fixed;
@@ -24,6 +24,11 @@ impl Measure for Fixed {
 			ascent: font.size() * 0.8,
 			descent: font.size() * 0.2,
 		}
+	}
+
+	/// 計測には影響しない。
+	fn add_font(&self, _file: &FontFile, _bytes: &[u8]) -> Result<(), String> {
+		Ok(())
 	}
 }
 
