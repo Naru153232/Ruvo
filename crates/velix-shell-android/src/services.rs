@@ -104,6 +104,22 @@ pub trait Services {
 		Err(velix_platform::DeviceError::Unavailable)
 	}
 
+	/// 端末にウィジェットを置けるかを調べる。
+	#[cfg(feature = "widgets")]
+	fn supports_widgets(&self) -> bool {
+		false
+	}
+
+	/// 表示データを保存し、置かれているウィジェットを描き直す。
+	#[cfg(feature = "widgets")]
+	fn update_widget(
+		&self,
+		_name: &str,
+		_content: &str,
+	) -> Result<(), velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
+
 	/// 画像ファイルの中身を読む。OS が読めない形式なら `None`。
 	fn decode_image(&self, data: &[u8]) -> Option<Image>;
 }

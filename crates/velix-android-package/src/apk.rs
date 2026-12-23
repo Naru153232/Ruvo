@@ -19,6 +19,7 @@ pub struct AppFeatures {
 	pub notifications: bool,
 	pub camera: bool,
 	pub location: bool,
+	pub widgets: bool,
 }
 
 /// APK に入れる共有ライブラリ。
@@ -46,6 +47,8 @@ pub struct PackagedApp<'a> {
 	pub resources: &'a [u8],
 	pub manifest: &'a str,
 	pub dex: &'a Path,
+	/// APK の `res/` に入れるファイル。`layout/name.xml` のような相対パスと中身の組。
+	pub res: &'a [(String, Vec<u8>)],
 }
 
 impl AndroidSdk {
@@ -134,11 +137,13 @@ impl AndroidSdk {
 	) -> Result<PathBuf, PackageError> {
 		let contents = work.join("contents");
 		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
+		let mut compiled = None;
 		let manifest = if let Some(PackagedApp {
 			script,
 			resources,
 			manifest,
 			dex,
+			res,
 		}) = files
 		{
 			let dir = contents.join("assets");
@@ -150,6 +155,7 @@ impl AndroidSdk {
 			let path = work.join("AndroidManifest.xml");
 			fs::write(&path, manifest).map_err(PackageError::io(&path))?;
 			fs::copy(dex, contents.join("classes.dex")).map_err(PackageError::io(dex))?;
+			compiled = self.compile_resources(res, work)?;
 			path
 		} else {
 			self.compile_java(
@@ -162,6 +168,8 @@ impl AndroidSdk {
 					camera: true,
 					// 共用の開発用 APK でアプリ間の位置権限を共有しない。
 					location: false,
+					// ウィジェットの種類はアプリごとのマニフェストで決まる。
+					widgets: false,
 				},
 				work,
 				&contents,
@@ -184,7 +192,8 @@ impl AndroidSdk {
 				.arg("-I")
 				.arg(self.android_jar())
 				.arg("-o")
-				.arg(&unaligned),
+				.arg(&unaligned)
+				.args(compiled),
 		)?;
 		// 共有ライブラリは展開せずに APK から直接読み込むので、圧縮しない（0）。
 		tool::run(
@@ -213,6 +222,39 @@ impl AndroidSdk {
 				.arg(&apk),
 		)?;
 		Ok(apk)
+	}
+
+	/// `res/` のファイルを aapt2 の中間形式にまとめる。ファイルがなければ何もしない。
+	fn compile_resources(
+		&self,
+		files: &[(String, Vec<u8>)],
+		work: &Path,
+	) -> Result<Option<PathBuf>, PackageError> {
+		if files.is_empty() {
+			return Ok(None);
+		}
+
+		let folder = work.join("res");
+		let output = work.join("res.zip");
+
+		for (name, bytes) in files {
+			let path = folder.join(name);
+			let parent = path.parent().unwrap_or(&folder);
+
+			fs::create_dir_all(parent).map_err(PackageError::io(parent))?;
+			fs::write(&path, bytes).map_err(PackageError::io(&path))?;
+		}
+
+		tool::run(
+			"aapt2 compile",
+			Command::new(self.build_tool("aapt2"))
+				.args(["compile", "--dir"])
+				.arg(&folder)
+				.arg("-o")
+				.arg(&output),
+		)?;
+
+		Ok(Some(output))
 	}
 
 	/// Java のソースを `classes.dex` に変換し、`contents` に置く。
@@ -252,6 +294,12 @@ impl AndroidSdk {
 		} else {
 			"null"
 		};
+		let widgets = if features.widgets {
+			files.extend(find_files(&sources.with_file_name("widgets"), "java")?);
+			"new WidgetUpdater(activity)"
+		} else {
+			"null"
+		};
 		let flags = work.join("DeviceFeatures.java");
 		let definitions = format!(
 			"// このホストに組み込む機能。\npackage dev.velix.shell;\nfinal class DeviceFeatures {{\n\
@@ -264,7 +312,9 @@ impl AndroidSdk {
 			 \t\t\tandroid.os.Handler handler) {{ return {camera}; }}\n\
 			 \t/** 概算の位置を選択したアプリのみ測位の窓口を作る。 */\n\
 			 \tstatic VelixView.Positioning location(VelixView view, android.app.Activity activity,\n\
-			 \t\t\tandroid.os.Handler handler) {{ return {location}; }}\n}}\n",
+			 \t\t\tandroid.os.Handler handler) {{ return {location}; }}\n\
+			 \t/** ウィジェットを設定したアプリのみ表示を更新する。 */\n\
+			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n}}\n",
 			features.storage, features.haptics
 		);
 		fs::write(&flags, definitions).map_err(PackageError::io(&flags))?;

@@ -27,6 +27,7 @@ mod storage;
 mod text;
 mod text_input;
 mod tree;
+mod widgets;
 
 pub use edit::{EditCommand, Motion, TextInputState};
 pub use engine::Engine;

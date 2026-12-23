@@ -140,13 +140,14 @@ impl Project {
 		} else {
 			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
 			println!(
-				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {}",
+				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • ウィジェット {}",
 				bundle.features.storage,
 				bundle.features.files,
 				bundle.features.haptics,
 				bundle.features.notifications,
 				bundle.features.camera,
-				bundle.features.location
+				bundle.features.location,
+				bundle.features.widgets
 			);
 			match &bundle.lazy_modules {
 				Some(ids) if !ids.is_empty() => {

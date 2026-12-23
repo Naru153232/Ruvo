@@ -113,6 +113,7 @@ mod tests {
 				notifications: false,
 				location: false,
 				camera,
+				widgets: &[],
 				resources: Vec::new(),
 			};
 			let values = settings(&app, macos);

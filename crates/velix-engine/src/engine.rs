@@ -138,6 +138,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"notifications": engine.platform.supports_notifications(),
 			"location": engine.platform.supports_location(),
 			"camera": engine.platform.supports_camera(),
+			"widgets": engine.platform.supports_widgets(),
 		});
 		engine.emit(0, "hostInfo", host);
 		engine.emit(0, "viewport", viewport_payload(&viewport));
@@ -441,6 +442,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				&mut self.platform,
 				&mut self.js,
 				gesture,
+				target,
+				&op[2..],
+			) {
+				self.report(&error, None);
+			}
+			return;
+		}
+		if kind == "widget" {
+			if let Err(error) = crate::widgets::request(
+				&mut self.platform,
+				&mut self.js,
+				&self.styles,
 				target,
 				&op[2..],
 			) {

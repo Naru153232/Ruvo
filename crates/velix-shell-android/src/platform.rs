@@ -218,6 +218,22 @@ impl Platform for AndroidPlatform {
 		self.services.cancel_notification(token);
 	}
 
+	/// ウィジェットを含むアプリでだけ端末の対応を調べる。
+	#[cfg(feature = "widgets")]
+	fn supports_widgets(&self) -> bool {
+		self.services.supports_widgets()
+	}
+
+	/// 表示データを Java に渡す。Engine を呼び返さないので、その場で終える。
+	#[cfg(feature = "widgets")]
+	fn update_widget(
+		&mut self,
+		name: &str,
+		content: &str,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.services.update_widget(name, content)
+	}
+
 	/// UI スレッドからビューの触覚フィードバックを要求する。
 	#[cfg(feature = "haptics")]
 	fn impact(&mut self, style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {

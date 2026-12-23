@@ -42,7 +42,8 @@
 		"./router": "./src/router.ts",
 		"./routes": "./src/routes.ts",
 		"./runtime": "./src/runtime.ts",
-		"./state": "./src/state.ts"
+		"./state": "./src/state.ts",
+		"./widgets": "./src/widgets.ts"
 	},
 	"scripts": {
 		"test": "node --experimental-strip-types --test test/*.test.ts",

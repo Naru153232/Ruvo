@@ -47,6 +47,7 @@ impl Build {
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
 			camera: requested.camera && matches!(self.platform, "ios" | "android"),
 			location: requested.location && self.platform == "android",
+			widgets: requested.widgets && self.platform == "android",
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
 		};
@@ -99,6 +100,9 @@ impl Build {
 		}
 		if self.features.location {
 			features.push_str(",location");
+		}
+		if self.features.widgets {
+			features.push_str(",widgets");
 		}
 		features
 	}

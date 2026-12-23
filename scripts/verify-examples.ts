@@ -109,7 +109,7 @@ try {
 	assert(!storeInfo.modules.some((item) => item.id === "velix/router"));
 	assert.deepEqual(storeInfo.nativeFeatures, {
 		storage: true, files: false, haptics: false,
-		notifications: false, camera: false, location: false,
+		notifications: false, camera: false, location: false, widgets: false,
 	});
 
 	writeFileSync(entry, snippet("docs/api/files.md"));
@@ -119,7 +119,7 @@ try {
 
 	assert.deepEqual(files.nativeFeatures, {
 		storage: false, files: true, haptics: false,
-		notifications: false, camera: false, location: false,
+		notifications: false, camera: false, location: false, widgets: false,
 	});
 	assert(files.modules.some((item) => item.id === "velix/files"));
 	assert(!files.modules.some((item) => item.id === "velix/storage"));
@@ -146,7 +146,7 @@ try {
 	assert(motion.modules.some((m) => m.id === "velix/animation"));
 	assert.deepEqual(deviceInfo.nativeFeatures, {
 		storage: false, files: false, haptics: true,
-		notifications: false, camera: false, location: false,
+		notifications: false, camera: false, location: false, widgets: false,
 	});
 	assert(deviceInfo.modules.some((item) => item.id === "velix/clipboard"));
 	assert(!deviceInfo.modules.some((item) => item.id === "velix/environment"));
@@ -165,7 +165,7 @@ try {
 
 	assert.deepEqual(real.nativeFeatures, {
 		storage: false, files: false, haptics: false,
-		notifications: true, camera: false, location: false,
+		notifications: true, camera: false, location: false, widgets: false,
 	});
 	assert(!real.modules.some((item) => item.id === "velix/notification-mock"));
 
@@ -184,7 +184,7 @@ try {
 
 	assert.deepEqual(photo.nativeFeatures, {
 		storage: false, files: false, haptics: false,
-		notifications: false, camera: true, location: false,
+		notifications: false, camera: true, location: false, widgets: false,
 	});
 	assert(!photo.modules.some((item) => item.id === "velix/camera-mock"));
 
@@ -222,7 +222,7 @@ try {
 	});
 	assert.deepEqual(info.nativeFeatures, {
 		storage: false, files: false, haptics: false,
-		notifications: false, camera: false, location: false,
+		notifications: false, camera: false, location: false, widgets: false,
 	});
 
 	const unused = ["velix/router", "velix/storage", "velix/device", "velix/animation"];

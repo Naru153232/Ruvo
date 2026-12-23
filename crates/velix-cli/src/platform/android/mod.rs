@@ -11,6 +11,7 @@ use velix_android_package::{
 
 use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
+use crate::config::WidgetSize;
 
 /// setup はホスト CPU に対応した ABI を選び、dev は接続した仮想端末の ABI を使う。
 pub struct Android {
@@ -35,6 +36,15 @@ impl Android {
 				Abi::X86_64
 			});
 		Ok(Self { sdk, device, abi })
+	}
+}
+
+/// リソースへの参照を表す記号も、ラベルでは文字そのものとして扱う。
+fn label(escaped: &str) -> String {
+	if escaped.starts_with(['@', '?']) {
+		format!("\\{escaped}")
+	} else {
+		escaped.to_owned()
 	}
 }
 
@@ -83,6 +93,7 @@ impl Driver for Android {
 				notifications: features.notifications,
 				camera: features.camera,
 				location: features.location,
+				widgets: features.widgets,
 			},
 		)?)
 	}
@@ -97,11 +108,24 @@ impl Driver for Android {
 	) -> Result<()> {
 		std::fs::create_dir(staging)?;
 		let shell = source.join("crates").join(SHELL_PACKAGE);
-		let mut name = app.escaped_name();
-		// リソースへの参照を表す記号は、ラベルでは文字そのものとして扱う。
-		if name.starts_with(['@', '?']) {
-			name.insert(0, '\\');
-		}
+		let name = label(&app.escaped_name());
+		let widgets: Vec<_> = app
+			.widgets
+			.iter()
+			.map(|widget| (widget, label(&crate::package::escape(&widget.title))))
+			.collect();
+		let widgets: Vec<_> = widgets
+			.iter()
+			.map(|(widget, label)| velix_android_package::Widget {
+				name: &widget.name,
+				label,
+				size: match widget.size {
+					WidgetSize::Small => velix_android_package::WidgetSize::Small,
+					WidgetSize::Medium => velix_android_package::WidgetSize::Medium,
+					WidgetSize::Large => velix_android_package::WidgetSize::Large,
+				},
+			})
+			.collect();
 		let manifest = std::fs::read_to_string(shell.join("packaged/AndroidManifest.xml"))?
 			.replace(
 				"<!-- VELIX_APPROXIMATE_LOCATION -->",
@@ -118,6 +142,10 @@ impl Driver for Android {
 				} else {
 					""
 				},
+			)
+			.replace(
+				"<!-- VELIX_WIDGETS -->",
+				&velix_android_package::widget_receivers(&widgets),
 			)
 			.replace(
 				"package=\"dev.velix.app.local\"",
@@ -145,6 +173,7 @@ impl Driver for Android {
 				resources: &app.resources,
 				manifest: &manifest,
 				dex: &artifact.join("classes.dex"),
+				res: &velix_android_package::widget_resources(&widgets),
 			},
 		)?;
 		println!(

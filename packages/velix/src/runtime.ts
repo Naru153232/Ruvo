@@ -16,6 +16,7 @@ export type Engine = {
 		notifications?: boolean;
 		camera?: boolean;
 		location?: boolean;
+		widgets?: boolean;
 	}>;
 	deviceId?: number;
 	storageScope?: string;
