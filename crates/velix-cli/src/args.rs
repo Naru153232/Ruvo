@@ -69,7 +69,13 @@ pub enum Command {
 		root: PathBuf,
 	},
 	/// 未使用の宣言や戻り値の漏れも含めて TypeScript を検査する
-	Lint(verification::Project),
+	Lint {
+		#[command(flatten)]
+		project: verification::Project,
+		/// 結果と診断を JSON で出力する
+		#[arg(long)]
+		json: bool,
+	},
 	/// 利用可能な仮想端末の名前と識別子を表示する
 	Devices {
 		platform: Option<Platform>,
@@ -88,6 +94,9 @@ pub enum Command {
 		root: PathBuf,
 		#[arg(long, default_value = "src/App.tsx")]
 		entry: String,
+		/// 結果と診断を JSON で出力する
+		#[arg(long)]
+		json: bool,
 	},
 	/// 開発サーバーに接続しないアプリを作成する
 	Build {
@@ -104,6 +113,9 @@ pub enum Command {
 		/// 出力形式（Android は apk、macOS と iOS Simulator は app、Web は html）
 		#[arg(long)]
 		format: Option<String>,
+		/// 結果と診断を JSON で出力する
+		#[arg(long)]
+		json: bool,
 	},
 	/// CLI のバージョンを表示する
 	Version,
@@ -125,4 +137,17 @@ pub enum Command {
 		#[command(flatten)]
 		options: LaunchOptions,
 	},
+}
+
+impl Command {
+	/// 失敗も JSON で返すコマンドなら、その名前。
+	pub fn json_name(&self) -> Option<&'static str> {
+		match self {
+			Command::Check { json: true, .. } => Some("check"),
+			Command::Lint { json: true, .. } => Some("lint"),
+			Command::Build { json: true, .. } => Some("build"),
+			Command::Test(test) if test.json => Some("test"),
+			_ => None,
+		}
+	}
 }
