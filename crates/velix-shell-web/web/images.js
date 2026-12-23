@@ -6,6 +6,23 @@
  * - 使わなくなった画像の解放
  */
 
+/** SVG かを見分けるために読む長さ。 */
+const SNIFFED_BYTES = 1024;
+
+/**
+ * 画像の中身から、ブラウザに伝える種類を決める。
+ *
+ * ビットマップの形式はブラウザが中身で見分けるが、SVG だけは種類を伝えないと読まない。
+ *
+ * @param {Uint8Array} bytes ファイルの中身
+ * @returns {string} MIME タイプ。ブラウザに任せるなら空文字列
+ */
+export function imageType(bytes) {
+	const head = new TextDecoder().decode(bytes.subarray(0, SNIFFED_BYTES)).trimStart();
+	const isMarkup = head.startsWith("<");
+	return isMarkup && (head.includes("<svg") || head.startsWith("<?xml")) ? "image/svg+xml" : "";
+}
+
 /** Engine が付けた番号で画像を持つ。 */
 export class Images {
 	/**
@@ -28,15 +45,38 @@ export class Images {
 	 * @param {number} id 番号
 	 * @param {string} source 画像の場所
 	 */
-	async load(id, source) {
+	load(id, source) {
+		return this.decode(id, source, `画像を読み込めません: ${source}`);
+	}
+
+	/**
+	 * ファイルの中身から読み込む。
+	 *
+	 * @param {number} id 番号
+	 * @param {Uint8Array<ArrayBuffer>} bytes ファイルの中身
+	 */
+	async loadData(id, bytes) {
+		const url = URL.createObjectURL(new Blob([bytes], { type: imageType(bytes) }));
+		await this.decode(id, url, "このブラウザでは読めない形式か、壊れたファイルです");
+		URL.revokeObjectURL(url);
+	}
+
+	/**
+	 * デコードして保持し、結果を通知する。
+	 *
+	 * @param {number} id 番号
+	 * @param {string} url 画像の URL
+	 * @param {string} failure 失敗したときに伝える理由
+	 */
+	async decode(id, url, failure) {
 		this.pending.add(id);
 		const image = new Image();
 		let error = "";
 		try {
-			image.src = source;
+			image.src = url;
 			await image.decode();
 		} catch {
-			error = `画像を読み込めません: ${source}`;
+			error = failure;
 		}
 		if (!this.pending.delete(id)) {
 			return;

@@ -27,6 +27,7 @@ mod raw {
 		pub fn text_input_start(text: *const u8, len: usize, numbers: *const f32, count: usize);
 		pub fn text_input_stop();
 		pub fn load_image(id: f64, source: *const u8, len: usize);
+		pub fn load_image_data(id: f64, data: *const u8, len: usize);
 		pub fn release_image(id: f64);
 		pub fn js_eval(name: *const u8, name_len: usize, code: *const u8, code_len: usize) -> u32;
 		pub fn js_call(name: *const u8, name_len: usize, arg: *const u8, arg_len: usize) -> u32;
@@ -178,6 +179,13 @@ pub fn load_image(id: u64, source: &str) {
 	let (pointer, len) = slice!(source);
 	// SAFETY: 上記のとおり。番号は1から順に付くため、f64 で正確に表せる。
 	unsafe { raw::load_image(id as f64, pointer, len) }
+}
+
+/// 画像ファイルの中身から読み込みを始める。
+pub fn load_image_data(id: u64, data: &[u8]) {
+	let (pointer, len) = slice!(data);
+	// SAFETY: 上記のとおり。
+	unsafe { raw::load_image_data(id as f64, pointer, len) }
 }
 
 /// 画像を手放す。

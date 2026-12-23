@@ -175,6 +175,9 @@ export class WasmHost {
 			load_image: (id, source, length) => {
 				images.load(id, read(source, length));
 			},
+			load_image_data: (id, data, length) => {
+				images.loadData(id, this.memory.copyBytes(data, length));
+			},
 			release_image: (id) => images.release(id),
 			js_eval: (name, nameLength, code, codeLength) => {
 				const file = read(name, nameLength);

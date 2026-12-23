@@ -37,6 +37,17 @@ export class WasmMemory {
 	}
 
 	/**
+	 * バイト列を写し取る。呼び出しが終わった後も使える。
+	 *
+	 * @param {number} pointer 先頭の番地
+	 * @param {number} length バイト数
+	 * @returns {Uint8Array<ArrayBuffer>} 複製
+	 */
+	copyBytes(pointer, length) {
+		return new Uint8Array(this.exports.memory.buffer, pointer, length).slice();
+	}
+
+	/**
 	 * 32 ビット浮動小数点数の並びを読む。
 	 *
 	 * @param {number} pointer 先頭の番地
