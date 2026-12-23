@@ -2,7 +2,7 @@
  * 開発・配布で共通の描画面を作り、入力とウィンドウの変化を Engine に渡す。
  */
 
-import { caretMotion, historyAction, modifierBits, watchKeyboard } from "./keyboard-input.js";
+import { caretMotion, historyAction, isSelectAll, modifierBits, watchKeyboard } from "./keyboard-input.js";
 import { watchLifecycle } from "./lifecycle.js";
 import { watchPointer } from "./pointer-input.js";
 import { TextInput } from "./text-input.js";
@@ -82,8 +82,12 @@ function connectInput(host, canvas, textInput) {
 			return true;
 		}
 
-		if (!isDown || !textInput.isEditing) {
+		if (!isDown) {
 			return false;
+		}
+
+		if (!textInput.isEditing) {
+			return isSelectAll(event, isApple) && host.run("velix_select_all") !== 0;
 		}
 
 		const action = historyAction(event, isApple);
@@ -109,6 +113,40 @@ function connectInput(host, canvas, textInput) {
 	});
 	window.addEventListener("focus", () => host.run("velix_focus", 1));
 	window.addEventListener("blur", () => host.run("velix_focus", 0));
+}
+
+/**
+ * 画面の文字を選んでコピーする操作を Engine に渡す。
+ *
+ * @param {WasmHost} host Engine
+ * @param {TextInput} textInput 編集中の欄
+ */
+function connectCopy(host, textInput) {
+	/**
+	 * 入力欄や診断の文字のように、ブラウザ自身がコピーするものがあるかを返す。
+	 *
+	 * @returns {boolean} ブラウザに任せるなら true
+	 */
+	const isNative = () => textInput.isEditing || getSelection()?.isCollapsed === false;
+
+	// Safari は、ここで止めておかないと、DOM の選択がないときに copy を出さない。
+	document.addEventListener("beforecopy", (event) => {
+		if (!isNative() && host.run("velix_has_selection") !== 0) {
+			event.preventDefault();
+		}
+	});
+	document.addEventListener("copy", (event) => {
+		if (isNative() || !event.clipboardData) {
+			return;
+		}
+
+		const { clipboardData } = event;
+		const hasCopied = host.copyInto(clipboardData, () => host.run("velix_copy_selection") !== 0);
+
+		if (hasCopied) {
+			event.preventDefault();
+		}
+	});
 }
 
 /**
@@ -166,6 +204,7 @@ export async function mount(initial, services = {}, onResume) {
 	// アプリの非同期処理が画面を変えたとき、共通の JS がこれを呼ぶ。
 	/** @type {any} */ (globalThis).__velixWake = () => host.wakeAfter(0);
 	connectInput(host, canvas, textInput);
+	connectCopy(host, textInput);
 	connectLifecycle(host, canvas, onResume);
 	canvas.focus({ preventScroll: true });
 	return host;

@@ -6,9 +6,13 @@ use std::rc::Rc;
 use velix_platform::{NodeId, Time, Viewport};
 
 use crate::css::cascade::{StyleSet, apply_one};
-use crate::css::style::Style;
+use crate::css::style::{Display, Style};
 use crate::motion::{Frame, PROPERTIES, covers};
 use crate::tree::{Content, ElementRef, Tree};
+
+/// 根から数えて、表示する要素の深さの上限。配置、描画、当たり判定は子を再帰でたどるので、
+/// スタックの小さいスレッド(1 MiB)でもあふれない深さにする。
+const MAX_DEPTH: usize = 256;
 
 /// スタイルの計算に使うもの。
 pub struct Restyler<'a> {
@@ -22,17 +26,22 @@ impl Restyler<'_> {
 	/// 印の付いた要素と、その子孫を計算し直す。
 	pub fn run(&mut self) {
 		let marked = std::mem::take(&mut self.tree.restyle).into_iter();
+		let root = self.tree.root;
 		let mut marked: Vec<_> = marked
 			.filter(|id| self.tree.is_shown(*id))
-			.map(|id| (self.tree.path(id).count(), id))
+			.map(|id| {
+				let outer = self.tree.path(id).take_while(|id| Some(*id) != root);
+
+				(outer.count(), id)
+			})
 			.collect();
 
 		// 子は親の値を継承するので、根に近いものから計算する。
 		marked.sort_unstable();
 		let mut done = HashSet::new();
 
-		for (_, id) in marked {
-			self.subtree(id, &mut done);
+		for (depth, id) in marked {
+			self.subtree(id, depth, &mut done);
 		}
 	}
 
@@ -64,11 +73,11 @@ impl Restyler<'_> {
 		running
 	}
 
-	/// 1つの要素と子孫を計算し直す。
-	fn subtree(&mut self, id: NodeId, done: &mut HashSet<NodeId>) {
-		let mut stack = vec![id];
+	/// 1つの要素と子孫を計算し直す。`depth` は根からの深さ。
+	fn subtree(&mut self, id: NodeId, depth: usize, done: &mut HashSet<NodeId>) {
+		let mut stack = vec![(id, depth)];
 
-		while let Some(id) = stack.pop() {
+		while let Some((id, depth)) = stack.pop() {
 			let Some(node) = self.tree.get(id) else {
 				continue;
 			};
@@ -77,13 +86,15 @@ impl Restyler<'_> {
 				continue;
 			}
 
-			stack.extend(node.children.iter().rev());
-			self.element(id);
+			let children = node.children.iter().rev();
+
+			stack.extend(children.map(|child| (*child, depth + 1)));
+			self.element(id, depth);
 		}
 	}
 
-	/// 1つの要素を計算し直す。
-	fn element(&mut self, id: NodeId) {
+	/// 1つの要素を計算し直す。深すぎる要素は、異常終了を避けるために表示しない。
+	fn element(&mut self, id: NodeId, depth: usize) {
 		let node = &self.tree.nodes[&id];
 		let parent = node
 			.parent
@@ -95,9 +106,15 @@ impl Restyler<'_> {
 			tree: self.tree,
 			id,
 		};
-		let new = self
+		let mut new = self
 			.styles
 			.compute(element, inline, &parent, root_size, self.viewport);
+
+		if depth > MAX_DEPTH {
+			new.layout.display = Display::None;
+			self.tree.warn_too_deep(MAX_DEPTH);
+		}
+
 		// `@keyframes` だけが変わることもあるので、アニメーションのある要素は続ける。
 		let animates = !new.motion.animations.is_empty();
 
