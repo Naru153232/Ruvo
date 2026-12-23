@@ -3,11 +3,12 @@
 mod boxes;
 
 use velix_platform::{
-	Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextSystem, Transform, Viewport,
+	Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextPosition, TextSystem,
+	Transform, Viewport,
 };
 
 use crate::css::style::{Display, Position, Style};
-use crate::edit::paragraph;
+use crate::edit::Editor;
 use crate::text::Run;
 use crate::tree::{Node, Tree};
 
@@ -154,7 +155,7 @@ impl Painter<'_> {
 		}
 		if !style.text.hidden {
 			match node.tag() {
-				"input" => self.input(id, node, style, rect),
+				"input" | "textarea" => self.input(id, node, style, rect),
 				"image" => self.image(node, style, rect),
 				_ => {}
 			}
@@ -218,7 +219,7 @@ impl Painter<'_> {
 		let focused = self.tree.interaction.focus == Some(id);
 		let inner = content_rect(node, rect);
 		let shown = shown_text(element, editor.text());
-		let mut paragraph = paragraph(&shown, style);
+		let (mut paragraph, width) = editor.paragraph(&shown, style);
 		if shown.is_empty() {
 			let placeholder = element.text("placeholder").unwrap_or_default();
 			placeholder.clone_into(&mut paragraph.spans[0].text);
@@ -226,12 +227,14 @@ impl Painter<'_> {
 		} else if let (Some(range), true) = (editor.composing(), focused) {
 			underline(&mut paragraph, shown_range(element, editor.text(), range));
 		}
-		let layout = self.text.layout(&paragraph, None);
-		let origin = self.snap_point(Point {
-			x: inner.x - editor.scroll,
-			y: inner.y + (inner.height - layout.size().height) / 2.0,
-		});
-		self.commands.push(Command::PushClip(inner.into()));
+		let layout = self.text.layout(&paragraph, width);
+		let origin = self.snap_point(text_origin(node, editor, inner, layout.size().height));
+
+		// 複数行の欄は、`overflow` の指定で余白の外側を切り抜く。
+		if !editor.is_multiline() {
+			self.commands.push(Command::PushClip(inner.into()));
+		}
+
 		if focused {
 			let selection = shown_range(element, editor.text(), editor.selection());
 			for part in layout.selection(selection) {
@@ -242,14 +245,21 @@ impl Painter<'_> {
 		if focused && self.caret_visible && editor.selection().is_empty() {
 			let at = shown_range(element, editor.text(), editor.caret()..editor.caret()).start;
 			let at = if editor.text().is_empty() { 0 } else { at };
-			let mut caret = layout.caret(at).offset(origin.x, origin.y);
+			let position = TextPosition {
+				offset: at,
+				line_end: editor.at_line_end(),
+			};
+			let mut caret = layout.caret_at(position).offset(origin.x, origin.y);
 			caret.width = 1.5;
 			// 行の右端でも切れないようにする。
 			caret.x = caret.x.min(inner.right() - caret.width);
 			let caret = self.snap(caret);
 			self.fill(caret.into(), style.color());
 		}
-		self.commands.push(Command::PopClip);
+
+		if !editor.is_multiline() {
+			self.commands.push(Command::PopClip);
+		}
 	}
 
 	/// 四角形を1色で塗る。
@@ -294,6 +304,20 @@ pub fn content_rect(node: &Node, rect: Rect) -> Rect {
 			bottom,
 			left,
 		})
+}
+
+/// 入力欄の文字の左上の位置を返す。1行の欄は縦の中央に、複数行の欄は上から並べる。
+pub fn text_origin(node: &Node, editor: &Editor, inner: Rect, height: f32) -> Point {
+	match editor.is_multiline() {
+		true => Point {
+			x: inner.x - node.layout.scroll.x,
+			y: inner.y - node.layout.scroll.y,
+		},
+		false => Point {
+			x: inner.x - editor.scroll,
+			y: inner.y + (inner.height - height) / 2.0,
+		},
+	}
 }
 
 /// 画面に出す文字を返す。隠す欄では、1文字を1つの点にする。

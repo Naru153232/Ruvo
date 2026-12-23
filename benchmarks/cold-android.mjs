@@ -23,17 +23,25 @@ assert.equal(shell("getprop", "ro.kernel.qemu").trim(), "1", "仮想端末を確
 assert.match(shell("pm", "path", app), /^package:/);
 const samples = [];
 let firstMs;
+
 for (let i = 0; i <= repeat; i++) {
 	const output = shell("am", "start", "-W", "-S", "-n", app + "/dev.velix.shell.MainActivity");
+
 	assert.match(output, /^Status: ok\s*$/m);
 	assert.match(output, /^LaunchState: COLD\s*$/m);
 	assert.match(output, /^Activity: dev\.velix\.app\.local\/dev\.velix\.shell\.MainActivity\s*$/m);
 	const ms = Number(output.match(/^TotalTime: (\d+)\s*$/m)?.[1]);
+
 	assert(Number.isFinite(ms) && ms > 0);
 	assert.match(shell("pidof", app), /^\d+/);
-	if (i === 0) firstMs = ms;
-	else samples.push(ms);
+
+	if (i === 0) {
+		firstMs = ms;
+	} else {
+		samples.push(ms);
+	}
 }
+
 samples.sort((a, b) => a - b);
 await delay(5000);
 const report = shell("dumpsys", "meminfo", app);

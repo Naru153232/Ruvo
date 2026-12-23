@@ -78,6 +78,7 @@ export class LineMap {
 function run(name, code) {
 	// 変数に入れて呼ぶと、この関数のスコープではなくグローバルで評価される。
 	const globalEval = eval;
+
 	globalEval(`${code}\n//# sourceURL=${name}`);
 }
 

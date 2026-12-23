@@ -15,6 +15,9 @@
 | メソッド | 戻り値 |
 |---|---|
 | `Compiler::new(root, entry)` | アプリごとのコンパイラ |
+| `with_cache(dir)` | 変換結果を `dir` に保存し、次の起動で再利用するコンパイラ |
+| `with_max_threads(n)` | 全変換で使うスレッドの上限を指定したコンパイラ |
+| `cache_stats()` | 保存した結果の利用、不採用、保存の回数 |
 | `build_all()` | 初回または明示的な全変換の結果 |
 | `apply_changes(paths)` | 最後に成功した変換との差。エラー時は前回の成功状態を維持 |
 | `snapshot()` | 接続し直した端末に渡すための全件。最初の成功前は None |
@@ -24,11 +27,17 @@
 
 SDK は import をたどって必要なモジュールを初回に変換します。以後は変換結果をプロセス内で共有します。保存で参照先が変わると、追加した機能とその依存を転送し、使わなくなったモジュールは削除します。
 
+`with_cache` を指定すると、スクリプトの変換結果をモジュールごとに 1 ファイルで保存します。コンパイラ、ファイルの内容、エントリの指定、import の解決先のどれかが保存時と違う場合や、保存ファイルが壊れている場合は変換し直します。保存先はプロジェクトごとに分け、いつ消しても構いません。容量の上限は既定で 256 MiB、`with_cache_limit(dir, bytes)` で変更できます。[設計判断と測定](decisions/compiler-cache.md) を参照してください。
+
+全変換では、import をたどる前に、同じ深さにあるスクリプトと CSS をまとめて読み込み、変換します。[先行変換](../crates/velix-compiler/src/parallel.rs) は 1 スレッドに 4 ファイル以上を割り当てられるときだけスレッドを増やし、CPU の数と 8 の小さいほうを上限にします。`with_max_threads(n)` で上限を変えられ、1 なら並列にしません。評価順と診断の順は、その後の逐次の探索が決めるため、スレッドの数で変わりません。保存後の 1 ファイルの変更は、今までどおり逐次で変換します。
+
+2026 年 12 月 24 日に Linux x86_64 の 4 コアで測った値では、1,000 画面の合成プロジェクトの全変換は 169 ms から 74 ms になりました。ただしスレッドの上限を 1、2、4 にしても 74 ms 前後で変わらず、短くなった理由は並列化ではなく、変換を探索の前にまとめたことでした。その原因と、コアの多い Mac での効果は未確認です。10 画面以下と 1 ファイルの変更では差がありませんでした。
+
 `velix` の名前付き import を基本機能と数値補間に分けます。`animate` と `spring` を使わなければ、CSS アニメーションを使う画面でも `velix/animation` は不要です。`import * as ui from "velix"` や再公開、`import("velix")` は全体を残します。アプリでは従来どおり `from "velix"` と書けます。
 
 `velix/device` の名前付き import は型の消去後に実装単位に分けます。`Platform` の参照だけでは触覚を同梱しません。名前空間や再公開では安全のため全体を残します。[機能を選ぶ仕組み](decisions/features.md) と [変換テスト](../crates/velix-compiler/tests/features.rs) を参照してください。
 
-[撮影](api/camera.md) の `Camera` を名前付きで import すると、`nativeFeatures.camera` が有効になります。Android だけが撮影用のネイティブ実装を同梱します。`velix/camera-mock` や型だけの利用では無効です。`velix/device` の名前空間や再公開から間接的に使う場合は、撮影を含めた実装が対象になります。
+[撮影](api/camera.md) の `Camera` を名前付きで import すると、`nativeFeatures.camera` が有効になります。Android と iOS が撮影用のネイティブ実装を同梱します。`velix/camera-mock` や型だけの利用では無効です。`velix/device` の名前空間や再公開から間接的に使う場合は、撮影を含めた実装が対象になります。
 
 [ローカル通知](api/notifications.md) は `velix/notifications` を専用の入口にしています。`velix/device` の全体、型、テスト用の `velix/notification-mock` を読み込んでも、通知を使わない配布用アプリに権限は加わりません。
 

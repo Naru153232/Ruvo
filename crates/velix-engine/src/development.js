@@ -12,13 +12,19 @@ function developmentModules(modules, load, guard) {
 	/** 変わったモジュールと、それを読み込んでいるモジュールをすべて集める。 */
 	function collectStale() {
 		const stale = new Set(pending.keys());
+
 		for (let size = -1; size !== stale.size; ) {
 			size = stale.size;
+
 			for (const [id, record] of modules) {
 				const affected = [...record.deps].some((dep) => stale.has(dep) || !modules.has(dep));
-				if (affected) stale.add(id);
+
+				if (affected) {
+					stale.add(id);
+				}
 			}
 		}
+
 		return stale;
 	}
 
@@ -28,51 +34,87 @@ function developmentModules(modules, load, guard) {
 	 */
 	function apply({ entry, removed, reset }) {
 		const before = new Map(modules);
+
 		for (const id of removed) {
 			pending.delete(id);
 			deleted.add(id);
 		}
-		for (const id of deleted) modules.delete(id);
+
+		for (const id of deleted) {
+			modules.delete(id);
+		}
+
 		const stale = collectStale();
 		// 未変更の依存ファイルにもトップレベルの state があるため、アプリ全体を再評価する。
 		const restart = reset || retryReset;
 		const runtime = modules.get("velix/runtime")?.exports?.runtime;
 		const previous = runtime && { tree: runtime.tree, key: runtime.rootKey, states: runtime.states };
-		if (runtime) runtime.states = new Map(runtime.states);
+
+		if (runtime) {
+			runtime.states = new Map(runtime.states);
+		}
+
 		if (restart) {
 			for (const id of modules.keys()) {
-				if (!/^velix(\/|$)/.test(id)) stale.add(id);
+				if (!/^velix(\/|$)/.test(id)) {
+					stale.add(id);
+				}
 			}
+
 			if (runtime) {
 				runtime.states = new Map();
 				runtime.rootKey = runtime.nextId++;
 			}
 		}
+
 		for (const id of stale) {
 			const factory = pending.get(id) ?? modules.get(id)?.factory;
-			if (factory) modules.set(id, makeRecord(factory));
+
+			if (factory) {
+				modules.set(id, makeRecord(factory));
+			}
 		}
+
 		const done = guard(() => void load(entry));
+
 		retryReset = !done && restart;
+
 		if (!done) {
 			// 描画に失敗した更新では、以前の画面とその値を使い続ける。
 			if (previous && previous.tree === runtime.tree) {
 				runtime.states = previous.states;
 				runtime.rootKey = previous.key;
 			}
-			for (const id of stale) modules.get(id)?.dispose();
+
+			for (const id of stale) {
+				modules.get(id)?.dispose();
+			}
+
 			modules.clear();
-			for (const [id, record] of before) modules.set(id, record);
+
+			for (const [id, record] of before) {
+				modules.set(id, record);
+			}
+
 			return false;
 		}
+
 		for (const [id, old] of before) {
 			const next = modules.get(id);
-			if (old === next) continue;
+
+			if (old === next) {
+				continue;
+			}
+
 			old.dispose();
+
 			for (const key of old.keys) {
-				if (!next?.keys.has(key)) runtime?.states.delete(key);
+				if (!next?.keys.has(key)) {
+					runtime?.states.delete(key);
+				}
 			}
 		}
+
 		pending.clear();
 		deleted.clear();
 		return true;

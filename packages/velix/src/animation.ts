@@ -51,7 +51,10 @@ function dispose(): void {
 	active.clear();
 	current = new WeakMap();
 	schedule();
-	if (runtime.motion === motion) runtime.motion = undefined;
+
+	if (runtime.motion === motion) {
+		runtime.motion = undefined;
+	}
 }
 
 /** フレームと同じ時計を使う。独立したテスト環境ではその環境の時計を参照する。 */
@@ -62,7 +65,10 @@ function now(): number {
 /** 予約は全アニメーションで一件だけ持ち、最後の停止時に解除する。 */
 function schedule(): void {
 	if (!active.size || background) {
-		if (pending !== undefined) clock.cancelAnimationFrame(pending);
+		if (pending !== undefined) {
+			clock.cancelAnimationFrame(pending);
+		}
+
 		pending = undefined;
 	} else if (pending === undefined) {
 		pending = clock.requestAnimationFrame(tick);
@@ -72,12 +78,20 @@ function schedule(): void {
 /** 画面の更新間隔の違いにかかわらず、渡された時刻から位置を決める。 */
 function tick(now: number): void {
 	pending = undefined;
-	if (background) return;
+
+	if (background) {
+		return;
+	}
+
 	try {
 		batch(() => {
 			for (const motion of [...active]) {
-				if (!active.has(motion)) continue;
+				if (!active.has(motion)) {
+					continue;
+				}
+
 				const delta = Math.max(0, now - motion.previous);
+
 				motion.previous += delta;
 				motion.step(delta);
 			}
@@ -89,14 +103,23 @@ function tick(now: number): void {
 
 /** 背面の時間を進行に含めない。OS で動きの軽減を有効にしたら現在の動作も完了する。 */
 export function motionEvent(type: string): void {
-	if (type === "pause") background = true;
-	else if (type === "resume" && background) {
+	if (type === "pause") {
+		background = true;
+	} else if (type === "resume" && background) {
 		background = false;
 		const resumed = now();
-		for (const item of active) item.previous = resumed;
+
+		for (const item of active) {
+			item.previous = resumed;
+		}
 	} else if (type === "viewport" && runtime.viewport.reducedMotion) {
-		for (const item of [...active]) item.handle.finish();
-	} else return;
+		for (const item of [...active]) {
+			item.handle.finish();
+		}
+	} else {
+		return;
+	}
+
 	schedule();
 }
 
@@ -107,15 +130,22 @@ export function motionCleanup(value: State<unknown>): (() => void) | undefined {
 
 /** 同じ状態の古い動作を終了し、途中の値から新しい動作を始める。 */
 function start(value: State<number>, to: number, sample: Sample): AnimationHandle {
-	if (disposed) throw new Error("破棄されたモジュールからは補間を始められません");
+	if (disposed) {
+		throw new Error("破棄されたモジュールからは補間を始められません");
+	}
+
 	const from = value.value;
+
 	if (![from, to, to - from].every(Number.isFinite)) {
 		throw new RangeError("アニメーションには有限の数値を指定してください");
 	}
+
 	const immediate = runtime.viewport.reducedMotion || from === to || sample(0) === null;
+
 	if (!immediate && typeof clock.requestAnimationFrame !== "function") {
 		throw new Error("アニメーションには Velix の描画環境が必要です");
 	}
+
 	current.get(value)?.handle.cancel();
 	let last = from;
 
@@ -126,7 +156,10 @@ function start(value: State<number>, to: number, sample: Sample): AnimationHandl
 
 	/** 古いハンドルから新しい動作を止めないよう、参照を照合する。 */
 	function cancel(): void {
-		if (current.get(value) !== item) return;
+		if (current.get(value) !== item) {
+			return;
+		}
+
 		current.delete(value);
 		active.delete(item);
 		schedule();
@@ -135,8 +168,12 @@ function start(value: State<number>, to: number, sample: Sample): AnimationHandl
 	/** 終点は丸め誤差を残さず指定値に合わせる。 */
 	function finish(): void {
 		const write = owns();
+
 		cancel();
-		if (write) value.value = to;
+
+		if (write) {
+			value.value = to;
+		}
 	}
 
 	/** 明示的な停止では状態と対応だけを残す。 */
@@ -147,9 +184,18 @@ function start(value: State<number>, to: number, sample: Sample): AnimationHandl
 
 	/** 背面または停止中の経過時間は除外する。 */
 	function resume(): void {
-		if (!owns()) return cancel();
-		if (runtime.viewport.reducedMotion) return finish();
-		if (active.has(item)) return;
+		if (!owns()) {
+			return cancel();
+		}
+
+		if (runtime.viewport.reducedMotion) {
+			return finish();
+		}
+
+		if (active.has(item)) {
+			return;
+		}
+
 		item.previous = now();
 		active.add(item);
 		schedule();
@@ -157,23 +203,41 @@ function start(value: State<number>, to: number, sample: Sample): AnimationHandl
 
 	/** 状態が差し替えられるまで、開始点からの割合で進める。 */
 	function step(delta: number): void {
-		if (!owns()) return cancel();
+		if (!owns()) {
+			return cancel();
+		}
+
 		item.elapsed += delta;
 		const fraction = sample(item.elapsed);
-		if (fraction === null) return finish();
+
+		if (fraction === null) {
+			return finish();
+		}
+
 		last = from + (to - from) * fraction;
-		if (!Number.isFinite(last)) return finish();
+
+		if (!Number.isFinite(last)) {
+			return finish();
+		}
+
 		value.value = last;
 	}
 
 	const handle = { cancel, finish, pause, resume };
 	const item: Motion = { handle, elapsed: 0, previous: 0, step };
+
 	current.set(value, item);
-	if (immediate) finish();
-	else {
-		if (!runtime.busy) runtime.engine?.onDispose?.(cancel);
+
+	if (immediate) {
+		finish();
+	} else {
+		if (!runtime.busy) {
+			runtime.engine?.onDispose?.(cancel);
+		}
+
 		resume();
 	}
+
 	return handle;
 }
 
@@ -194,12 +258,15 @@ export function animate(
 	options: AnimationOptions = {},
 ): AnimationHandle {
 	const { duration = 300, easing = "linear" } = options;
+
 	if (!Number.isFinite(duration) || duration < 0) {
 		throw new RangeError("duration は 0 以上の有限のミリ秒で指定してください");
 	}
+
 	if (!["linear", "easeIn", "easeOut", "easeInOut"].includes(easing)) {
 		throw new RangeError("未対応の easing です");
 	}
+
 	return start(value, to, ms => ms >= duration ? null : ease(easing, ms / duration));
 }
 
@@ -212,24 +279,30 @@ export function spring(
 	const { stiffness = 120, damping = 14, mass = 1 } = options;
 	const alpha = damping / (2 * mass);
 	const frequency2 = stiffness / mass;
+
 	if (![stiffness, damping, mass, alpha, alpha ** 2, frequency2]
 		.every(n => n > 0 && Number.isFinite(n))) {
 		throw new RangeError("ばねの強さ、減衰、質量には正の有限値を指定してください");
 	}
+
 	const discriminant = alpha ** 2 - frequency2;
 	const rate = Math.sqrt(Math.abs(discriminant));
+
 	return start(value, to, ms => {
 		const t = ms / 1000;
 		let distance: number;
 		let velocity: number;
+
 		if (Math.abs(discriminant) <= 1e-9 * frequency2) {
 			// 臨界減衰では、ほぼ等しい根の差による除算を避ける。
 			const decay = Math.exp(-alpha * t);
+
 			distance = decay * (1 + alpha * t);
 			velocity = -frequency2 * t * decay;
 		} else if (discriminant < 0) {
 			const decay = Math.exp(-alpha * t);
 			const wave = Math.sin(rate * t) / rate;
+
 			distance = decay * (Math.cos(rate * t) + alpha * wave);
 			velocity = -frequency2 * decay * wave;
 		} else {
@@ -238,9 +311,11 @@ export function spring(
 			const slow = frequency2 / fast;
 			const a = Math.exp(slow * t);
 			const b = Math.exp(fast * t);
+
 			distance = (slow * b - fast * a) / (2 * rate);
 			velocity = frequency2 * (b - a) / (2 * rate);
 		}
+
 		return Math.abs(distance) < 0.001 && Math.abs(velocity) < 0.001 ? null : 1 - distance;
 	});
 }

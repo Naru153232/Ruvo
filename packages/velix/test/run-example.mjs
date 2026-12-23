@@ -14,6 +14,7 @@ const repo = fileURLToPath(new URL("../../..", import.meta.url));
 // `root` を velix-compiler にかけて update を受け取る。
 function compile(root) {
 	const args = ["run", "-q", "-p", "velix-compiler", "--example", "dump", "--", root];
+
 	return JSON.parse(execFileSync("cargo", args, { cwd: repo, encoding: "utf8" }));
 }
 
@@ -62,10 +63,12 @@ export default "first";
 	"src/odd.ts": `import { isEven } from "./even";
 import styles from "./a.module.css"; export const isOdd = (n: number): boolean => n !== 0 && isEven(n - 1);`,
 };
+
 for (const [path, body] of Object.entries(files)) {
 	mkdirSync(dirname(join(fixture, path)), { recursive: true });
 	writeFileSync(join(fixture, path), body);
 }
+
 const forms = compile(fixture);
 const app = createLoader(forms.modules, {})("src/App.tsx");
 assert.deepEqual(JSON.parse(JSON.stringify(app.result)), {

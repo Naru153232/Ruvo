@@ -6,11 +6,16 @@ function installPackage(entry, factories) {
 		for (const [id, run] of factories) {
 			modules.set(id, { run, exports: null });
 		}
+
 		let started = false;
+
 		return {
 			/** 最初の画面サイズが決まった後、一度だけエントリを評価する。 */
 			start() {
-				if (started) return "false";
+				if (started) {
+					return "false";
+				}
+
 				started = true;
 				return String(guard(() => load(entry)));
 			},
