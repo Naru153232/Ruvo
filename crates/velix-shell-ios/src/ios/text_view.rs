@@ -16,7 +16,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_clas
 use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{
 	NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSObjectProtocol,
-	NSRange, NSString,
+	NSRange, NSString, NSUndoManager,
 };
 use objc2_ui_kit::{
 	NSWritingDirection, UIKeyInput, UIKeyboardType, UILabel, UIReturnKeyType,
@@ -29,6 +29,7 @@ use velix_platform::{TextInput, TextInputKind};
 
 use super::controller::RootController;
 use super::text_types::{TextPosition, TextRange};
+use super::undo::UndoManager;
 
 /// [`TextView`] が持つ状態。
 pub struct Ivars {
@@ -38,10 +39,13 @@ pub struct Ivars {
 	pub input: Cell<Option<TextInput>>,
 	/// 物理キーボードの Enter が押されているか。
 	pub enter_down: Cell<bool>,
+	/// 押された物理キーボードの Enter を、アプリが使ったか。
+	pub enter_used: Cell<bool>,
 	/// UIKit 側の受け取り手。UIKit が所有するので弱参照で持つ。
 	pub delegate: RefCell<Weak<ProtocolObject<dyn UITextInputDelegate>>>,
 	pub status: RefCell<Option<Retained<UILabel>>>,
 	tokenizer: OnceCell<Retained<UITextInputStringTokenizer>>,
+	undo: OnceCell<Retained<UndoManager>>,
 }
 
 define_class!(
@@ -57,6 +61,14 @@ define_class!(
 		#[unsafe(method(canBecomeFirstResponder))]
 		fn can_become_first_responder(&self) -> bool {
 			self.ivars().input.get().is_some()
+		}
+
+		/// 取り消しとやり直しの窓口を返す。UIKit がキー、3本指の操作、メニューから使う。
+		#[unsafe(method_id(undoManager))]
+		fn undo_manager(&self) -> Option<Retained<NSUndoManager>> {
+			let manager = self.ivars().undo.get_or_init(|| UndoManager::new(self));
+
+			Some(manager.clone().into_super())
 		}
 
 		/// 選択範囲を切り取る。物理キーボードの Command + X からも呼ばれる。
@@ -388,10 +400,12 @@ impl TextView {
 			controller: Weak::from_retained(&controller.retain()),
 			input: Cell::new(None),
 			enter_down: Cell::new(false),
+			enter_used: Cell::new(false),
 			delegate: RefCell::default(),
 			status: RefCell::new(None),
 			accessibility: RefCell::default(),
 			tokenizer: OnceCell::new(),
+			undo: OnceCell::new(),
 		});
 		// SAFETY: UIView の initWithFrame: の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };
