@@ -10,10 +10,12 @@ use std::rc::Rc;
 
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::CGImage;
+#[cfg(feature = "development")]
 use velix_dev_client::DevLink;
 use velix_engine::Engine;
 use velix_js_jsc::JscEngine;
 use velix_platform::{Event, ImageId, ScriptError, Viewport};
+#[cfg(feature = "development")]
 use velix_protocol::ServerMessage;
 use velix_render_cpu::CpuRenderer;
 use velix_text_parley::ParleyText;
@@ -33,10 +35,34 @@ pub struct Host {
 
 impl Host {
 	/// Engine を作る。SDK が起動時に読むため、画面の大きさは決まっている必要がある。
-	pub fn new(viewport: Viewport, link: Option<Rc<DevLink>>) -> Result<Self, ScriptError> {
+	pub fn new(
+		viewport: Viewport,
+		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
+	) -> Result<Self, ScriptError> {
 		let requests = Rc::<RefCell<Requests>>::default();
-		let platform = MacPlatform::new(requests.clone(), link);
-		let engine = Engine::new(platform, JscEngine::new()?, ParleyText::new(), viewport)?;
+		let platform = MacPlatform::new(
+			requests.clone(),
+			#[cfg(feature = "development")]
+			link,
+		);
+		let text = ParleyText::new();
+		#[cfg(feature = "development")]
+		let engine = Engine::new(platform, JscEngine::new()?, text, viewport)?;
+		#[cfg(not(feature = "development"))]
+		let engine = {
+			let (script, resources) = read_bundle().map_err(|error| ScriptError {
+				message: format!("同梱ファイルを読み込めません。{error}"),
+				..Default::default()
+			})?;
+			Engine::from_files(
+				platform,
+				JscEngine::new()?,
+				text,
+				viewport,
+				&script,
+				&resources,
+			)?
+		};
 		Ok(Self {
 			engine,
 			requests,
@@ -50,6 +76,7 @@ impl Host {
 	}
 
 	/// 開発サーバーから届いた更新を適用する。
+	#[cfg(feature = "development")]
 	pub fn receive(&mut self, json: &str) {
 		match ServerMessage::from_json(json) {
 			Ok(ServerMessage::Update(update)) => self.engine.apply_update(update),
@@ -90,4 +117,17 @@ impl Host {
 		}
 		image
 	}
+}
+
+/// アプリのリソースだけを読み、作業ディレクトリや外部の設定は参照しない。
+#[cfg(not(feature = "development"))]
+fn read_bundle() -> std::io::Result<(String, Vec<u8>)> {
+	let path = objc2_foundation::NSBundle::mainBundle()
+		.resourcePath()
+		.ok_or_else(|| std::io::Error::other("アプリのリソースがありません"))?;
+	let root = std::path::PathBuf::from(path.to_string());
+	Ok((
+		std::fs::read_to_string(root.join("application.js"))?,
+		std::fs::read(root.join("resources.json"))?,
+	))
 }

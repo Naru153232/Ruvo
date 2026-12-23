@@ -46,3 +46,32 @@ pub(crate) fn sign(app: &Path) -> Result<()> {
 	}
 	Ok(())
 }
+
+/// 開発用アプリとは別の識別子を割り当て、リソース追加後に署名し直す。
+pub(super) fn package(
+	artifact: &Path,
+	staging: &Path,
+	data: &crate::package::CompiledApp,
+	macos: bool,
+) -> Result<()> {
+	fs::create_dir(staging)?;
+	let app = staging.join("Velix.app");
+	crate::cache::copy_artifact(artifact, &app)?;
+	let (contents, resources) = if macos {
+		(app.join("Contents"), app.join("Contents/Resources"))
+	} else {
+		(app.clone(), app.clone())
+	};
+	let plist = contents.join("Info.plist");
+	let info = fs::read_to_string(&plist)?;
+	ensure!(
+		info.contains("dev.velix.shell"),
+		"Info.plist に開発ホストの識別子がありません"
+	);
+	fs::write(
+		plist,
+		info.replace("dev.velix.shell", "dev.velix.app.local"),
+	)?;
+	data.write(&resources)?;
+	sign(&app)
+}

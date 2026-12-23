@@ -43,6 +43,21 @@ impl Driver for Desktop {
 		Ok(release_dir.join(name))
 	}
 
+	/// 開発接続のないホストと、型検査済みのアプリをまとめる。
+	fn package(
+		&self,
+		_source: &Path,
+		artifact: &Path,
+		staging: &Path,
+		app: &crate::package::CompiledApp,
+	) -> Result<()> {
+		anyhow::ensure!(
+			self.platform == "macos",
+			"この環境の配布には対応していません"
+		);
+		super::apple::package(artifact, staging, app, true)
+	}
+
 	/// 子プロセスとして起動する。環境変数は引き継ぐ。
 	fn launch(
 		&self,

@@ -9,6 +9,7 @@
 //! text_client.rs、Engine の依頼の反映は requests.rs に分けている。
 
 use std::cell::{Cell, RefCell};
+#[cfg(feature = "development")]
 use std::rc::Rc;
 
 use objc2::rc::Retained;
@@ -26,6 +27,7 @@ use objc2_foundation::{
 	NSRangePointer, NSRect, NSTimer, NSUInteger,
 };
 use objc2_quartz_core::CADisplayLink;
+#[cfg(feature = "development")]
 use velix_dev_client::DevLink;
 use velix_engine::EditCommand;
 use velix_platform::{Cursor, Event, Lifecycle, PointerPhase, TextInput, Viewport};
@@ -39,6 +41,7 @@ use super::surface;
 /// [`HostView`] が持つ状態。
 pub struct Ivars {
 	pub host: RefCell<Option<Host>>,
+	#[cfg(feature = "development")]
 	pub link: RefCell<Option<Rc<DevLink>>>,
 	/// macOS 14 より前では空。代わりに `frame_timer` を使う。
 	pub display_link: RefCell<Option<Retained<CADisplayLink>>>,
@@ -352,6 +355,7 @@ impl HostView {
 	pub fn new(frame: NSRect, mtm: MainThreadMarker) -> Retained<Self> {
 		let this = Self::alloc(mtm).set_ivars(Ivars {
 			host: RefCell::new(None),
+			#[cfg(feature = "development")]
 			link: RefCell::new(None),
 			display_link: RefCell::new(None),
 			frame_timer: RefCell::new(None),

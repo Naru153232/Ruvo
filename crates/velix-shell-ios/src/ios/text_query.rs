@@ -241,6 +241,7 @@ impl TextView {
 	}
 
 	/// 説明を表示中かを返す。
+	#[cfg(feature = "development")]
 	pub fn has_status(&self) -> bool {
 		self.ivars().status.borrow().is_some()
 	}

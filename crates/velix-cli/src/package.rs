@@ -26,7 +26,7 @@ impl Request {
 	pub fn build(&self, source: &Path, home: &Path, toolchain: &Toolchain) -> Result<()> {
 		let platform = self.platform;
 		ensure!(
-			platform == Platform::Web,
+			matches!(platform, Platform::Web | Platform::Macos | Platform::Ios),
 			"{} の配布ビルドにはまだ対応していません",
 			platform.name()
 		);
@@ -53,15 +53,30 @@ impl Request {
 			assets: files.assets,
 		})?;
 		let staging = output.staging();
-		cache::copy_artifact(&artifact, &staging)?;
-		fs::write(staging.join("application.js"), js)?;
-		fs::write(staging.join("resources.json"), resources)?;
+		let app = CompiledApp { js, resources };
+		driver.package(source, &artifact, &staging, &app)?;
 		let (size, path) = output.publish()?;
 		println!(
 			"{} を作成しました（{size} バイト） {}",
 			platform.name(),
 			path.display()
 		);
+		Ok(())
+	}
+}
+
+/// 配布ホストが解釈できるファイルだけを保持する。
+pub struct CompiledApp {
+	pub js: String,
+	pub resources: Vec<u8>,
+}
+
+impl CompiledApp {
+	/// 画面コードと、スタイル・素材のデータを別のファイルとして保存する。
+	pub fn write(&self, root: &Path) -> Result<()> {
+		fs::create_dir_all(root)?;
+		fs::write(root.join("application.js"), &self.js)?;
+		fs::write(root.join("resources.json"), &self.resources)?;
 		Ok(())
 	}
 }

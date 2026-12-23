@@ -6,29 +6,38 @@
 //! - 画面の更新に合わせた描画の準備
 //! - 表示できるものがない間の説明の表示
 
+#[cfg(feature = "development")]
 use std::rc::Rc;
+#[cfg(feature = "development")]
 use std::sync::Arc;
 
+#[cfg(feature = "development")]
 use dispatch2::{DispatchQueue, MainThreadBound};
+#[cfg(feature = "development")]
 use objc2::rc::Weak;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, sel};
+use objc2::{DefinedClass, sel};
+#[cfg(feature = "development")]
+use objc2::{MainThreadMarker, MainThreadOnly, Message};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::CADisplayLink;
+#[cfg(feature = "development")]
 use velix_dev_client::{DevConfig, DevLink, LinkEvent};
 use velix_platform::{Event, Viewport};
+#[cfg(feature = "development")]
 use velix_protocol::ServerMessage;
 
 use super::controller::RootController;
 use super::host::Host;
 
 impl RootController {
-	/// Engine を作り、開発サーバーにつなぐ。失敗しても、画面の大きさが変わるたびに
+	/// Engine を作り、開発時だけサーバーにつなぐ。失敗しても、画面の大きさが変わるたびに
 	/// やり直すことはしない。
 	pub fn start(&self, viewport: Viewport) {
 		if self.ivars().display_link.borrow().is_some() {
 			return;
 		}
 		self.start_display_link();
+		#[cfg(feature = "development")]
 		let link = match self.connect() {
 			Ok(link) => Some(Rc::new(link)),
 			Err(message) => {
@@ -36,10 +45,17 @@ impl RootController {
 				None
 			}
 		};
-		match Host::new(viewport, link.clone()) {
+		match Host::new(
+			viewport,
+			#[cfg(feature = "development")]
+			link.clone(),
+		) {
 			Ok(host) => {
 				*self.ivars().host.borrow_mut() = Some(host);
-				*self.ivars().link.borrow_mut() = link;
+				#[cfg(feature = "development")]
+				{
+					*self.ivars().link.borrow_mut() = link;
+				}
 				let state = self.ivars().lifecycle.get();
 				self.send(Event::Lifecycle(state));
 			}
@@ -60,6 +76,7 @@ impl RootController {
 	}
 
 	/// 開発サーバーへの接続を始める。
+	#[cfg(feature = "development")]
 	fn connect(&self) -> Result<DevLink, String> {
 		let config = DevConfig::from_env().map_err(|e| e.to_string())?;
 		self.show_status(Some("開発サーバーに接続しています…"));
@@ -79,6 +96,7 @@ impl RootController {
 	}
 
 	/// 接続の状態と、届いたメッセージを処理する。
+	#[cfg(feature = "development")]
 	fn link_event(&self, event: LinkEvent) {
 		match event {
 			LinkEvent::Connected => {

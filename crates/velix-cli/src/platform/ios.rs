@@ -46,6 +46,17 @@ impl Driver for Ios {
 		super::apple::bundle(source, release_dir, PACKAGE)
 	}
 
+	/// 開発接続のないホストと、型検査済みのアプリをまとめる。
+	fn package(
+		&self,
+		_source: &Path,
+		artifact: &Path,
+		staging: &Path,
+		app: &crate::package::CompiledApp,
+	) -> Result<()> {
+		super::apple::package(artifact, staging, app, false)
+	}
+
 	/// シミュレーターを起動し、インストールしてアプリを開く。
 	fn launch(
 		&self,

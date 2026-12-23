@@ -13,6 +13,7 @@ use std::time::Instant;
 
 use objc2_foundation::NSString;
 use objc2_ui_kit::UIPasteboard;
+#[cfg(feature = "development")]
 use velix_dev_client::DevLink;
 use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
 use velix_protocol::EngineMessage;
@@ -39,15 +40,20 @@ pub struct Requests {
 pub struct IosPlatform {
 	started: Instant,
 	requests: Rc<RefCell<Requests>>,
+	#[cfg(feature = "development")]
 	link: Option<Rc<DevLink>>,
 }
 
 impl IosPlatform {
 	/// 依頼の置き場と、開発サーバーへの接続を受け取って作る。
-	pub fn new(requests: Rc<RefCell<Requests>>, link: Option<Rc<DevLink>>) -> Self {
+	pub fn new(
+		requests: Rc<RefCell<Requests>>,
+		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
+	) -> Self {
 		Self {
 			started: Instant::now(),
 			requests,
+			#[cfg(feature = "development")]
 			link,
 		}
 	}
@@ -79,6 +85,7 @@ impl Platform for IosPlatform {
 		if let Some(result) = message.update_result() {
 			self.requests.borrow_mut().update = Some(result);
 		}
+		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}

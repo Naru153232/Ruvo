@@ -52,6 +52,23 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		Ok(Self::initialize(platform, js, text, viewport))
 	}
 
+	/// ネイティブアプリに同梱した JS とスタイル・素材を読み込む。受信したコードは扱わない。
+	pub fn from_files(
+		platform: P,
+		mut js: J,
+		text: T,
+		viewport: Viewport,
+		script: &str,
+		data: &[u8],
+	) -> Result<Self, ScriptError> {
+		let resources = serde_json::from_slice(data).map_err(|error| ScriptError {
+			message: format!("resources.json を開けません。{error}"),
+			..Default::default()
+		})?;
+		js.eval("application.js", script)?;
+		Self::from_package(platform, js, text, viewport, resources)
+	}
+
 	/// ビルド時に確定したモジュールを一度だけ起動する。配布ホストからソースを受け取らない。
 	pub fn from_package(
 		platform: P,

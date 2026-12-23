@@ -58,6 +58,16 @@ pub trait Driver {
 	fn collect_packaged(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
 		self.collect(source, release_dir)
 	}
+	/// 配布用本体のコピーにアプリを同梱し、必要な場合は署名する。
+	fn package(
+		&self,
+		_source: &Path,
+		_artifact: &Path,
+		_staging: &Path,
+		_app: &crate::package::CompiledApp,
+	) -> Result<()> {
+		bail!("この環境の配布には対応していません")
+	}
 	/// キャッシュ済みの成果物を起動し、開発サーバーにつながせる。
 	fn launch(
 		&self,

@@ -78,6 +78,18 @@ impl Driver for Web {
 		Ok(out)
 	}
 
+	/// 開発接続のないホストと、型検査済みのアプリをまとめる。
+	fn package(
+		&self,
+		_source: &Path,
+		artifact: &Path,
+		staging: &Path,
+		app: &crate::package::CompiledApp,
+	) -> Result<()> {
+		crate::cache::copy_artifact(artifact, staging)?;
+		app.write(staging)
+	}
+
 	/// 配信を始めて、ブラウザを開く。
 	fn launch(
 		&self,

@@ -6,15 +6,22 @@
 //! - 画面の更新に合わせた描画の準備
 //! - Engine と通信の終了
 
+#[cfg(feature = "development")]
 use std::rc::Rc;
+#[cfg(feature = "development")]
 use std::sync::Arc;
 
+#[cfg(feature = "development")]
 use dispatch2::{DispatchQueue, MainThreadBound};
+#[cfg(feature = "development")]
 use objc2::rc::Weak;
 use objc2::runtime::NSObjectProtocol;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, sel};
+use objc2::{DefinedClass, sel};
+#[cfg(feature = "development")]
+use objc2::{MainThreadMarker, MainThreadOnly, Message};
 use objc2_app_kit::{NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes};
+#[cfg(feature = "development")]
 use velix_dev_client::{DevConfig, DevLink, LinkEvent};
 use velix_platform::Event;
 
@@ -22,7 +29,7 @@ use super::host::Host;
 use super::view::HostView;
 
 impl HostView {
-	/// Engine を作り、開発サーバーにつなぐ。ウィンドウに入れてから一度だけ呼ぶ。
+	/// Engine を作り、開発時だけサーバーにつなぐ。ウィンドウに入れてから一度だけ呼ぶ。
 	pub fn start(&self) {
 		let Some(viewport) = self.read_viewport() else {
 			eprintln!("[error] ウィンドウの大きさを読めません");
@@ -30,6 +37,7 @@ impl HostView {
 		};
 		self.observe_settings();
 		self.start_display_link();
+		#[cfg(feature = "development")]
 		let link = match self.connect() {
 			Ok(link) => Some(Rc::new(link)),
 			Err(message) => {
@@ -38,11 +46,18 @@ impl HostView {
 				None
 			}
 		};
-		match Host::new(viewport, link.clone()) {
+		match Host::new(
+			viewport,
+			#[cfg(feature = "development")]
+			link.clone(),
+		) {
 			Ok(host) => {
 				let ivars = self.ivars();
 				*ivars.host.borrow_mut() = Some(host);
-				*ivars.link.borrow_mut() = link;
+				#[cfg(feature = "development")]
+				{
+					*ivars.link.borrow_mut() = link;
+				}
 				ivars.viewport.set(Some(viewport));
 				let state = ivars.lifecycle.get();
 				let focused = self.window().is_some_and(|window| window.isKeyWindow());
@@ -50,6 +65,10 @@ impl HostView {
 					host.engine.handle(Event::Lifecycle(state));
 					host.engine.handle(Event::WindowFocus(focused));
 				});
+				#[cfg(not(feature = "development"))]
+				if state != velix_platform::Lifecycle::Active {
+					self.draw();
+				}
 			}
 			Err(error) => {
 				let message = format!("Engineを起動できません: {}", error.message);
@@ -88,6 +107,7 @@ impl HostView {
 	}
 
 	/// 開発サーバーへの接続を始める。
+	#[cfg(feature = "development")]
 	fn connect(&self) -> Result<DevLink, String> {
 		let config = DevConfig::from_env().map_err(|e| e.to_string())?;
 		self.show_status(Some("開発サーバーに接続しています…"));
@@ -107,6 +127,7 @@ impl HostView {
 	}
 
 	/// 接続の状態と、届いたメッセージを処理する。
+	#[cfg(feature = "development")]
 	fn link_event(&self, event: LinkEvent) {
 		match event {
 			LinkEvent::Connected => self.show_status(Some("最初の画面を待っています…")),
@@ -139,6 +160,7 @@ impl HostView {
 		{
 			timer.invalidate();
 		}
+		#[cfg(feature = "development")]
 		ivars.link.take();
 		ivars.host.take();
 	}

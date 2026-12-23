@@ -7,6 +7,7 @@
 //! - タッチと物理キーボードの受け取り
 
 use std::cell::{Cell, OnceCell, RefCell};
+#[cfg(feature = "development")]
 use std::rc::Rc;
 
 use objc2::rc::Retained;
@@ -18,6 +19,7 @@ use objc2_ui_kit::{
 	UIEvent, UIPress, UIPressesEvent, UITouch, UITraitCollection, UITraitEnvironment,
 	UIViewController,
 };
+#[cfg(feature = "development")]
 use velix_dev_client::DevLink;
 use velix_platform::{Event, Lifecycle, PointerPhase, Viewport};
 use velix_shell_ios::pointers::Pointers;
@@ -30,6 +32,7 @@ use super::text_view::TextView;
 pub struct Ivars {
 	/// 画面の大きさが決まるまでは空。
 	pub host: RefCell<Option<Host>>,
+	#[cfg(feature = "development")]
 	pub link: RefCell<Option<Rc<DevLink>>>,
 	pub display_link: RefCell<Option<Retained<CADisplayLink>>>,
 	pub wake: RefCell<Option<Retained<NSTimer>>>,
@@ -187,6 +190,7 @@ impl RootController {
 	pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
 		let this = Self::alloc(mtm).set_ivars(Ivars {
 			host: RefCell::new(None),
+			#[cfg(feature = "development")]
 			link: RefCell::new(None),
 			display_link: RefCell::new(None),
 			wake: RefCell::new(None),
@@ -224,8 +228,10 @@ impl RootController {
 		if previous == state {
 			return;
 		}
+		#[cfg(feature = "development")]
 		let link = self.ivars().link.borrow().clone();
 		if state == Lifecycle::Background {
+			#[cfg(feature = "development")]
 			if let Some(link) = link {
 				link.pause();
 			}
@@ -233,6 +239,7 @@ impl RootController {
 				display_link.setPaused(true);
 			}
 		} else if previous == Lifecycle::Background {
+			#[cfg(feature = "development")]
 			if let Some(link) = link {
 				link.resume();
 			}
@@ -253,6 +260,7 @@ impl RootController {
 		if let Some(timer) = self.ivars().wake.take() {
 			timer.invalidate();
 		}
+		#[cfg(feature = "development")]
 		self.ivars().link.take();
 		self.ivars().host.take();
 	}

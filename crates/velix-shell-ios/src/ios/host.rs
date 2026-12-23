@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use objc2_foundation::NSLocale;
 use objc2_quartz_core::CALayer;
+#[cfg(feature = "development")]
 use velix_dev_client::DevLink;
 use velix_engine::Engine;
 use velix_js_jsc::JscEngine;
@@ -31,15 +32,38 @@ pub struct Host {
 
 impl Host {
 	/// Engine を作る。SDK が起動時に読むため、画面の大きさは決まっている必要がある。
-	pub fn new(viewport: Viewport, link: Option<Rc<DevLink>>) -> Result<Self, ScriptError> {
+	pub fn new(
+		viewport: Viewport,
+		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
+	) -> Result<Self, ScriptError> {
 		let requests = Rc::<RefCell<Requests>>::default();
-		let platform = IosPlatform::new(requests.clone(), link);
+		let platform = IosPlatform::new(
+			requests.clone(),
+			#[cfg(feature = "development")]
+			link,
+		);
 		let mut text = ParleyText::new();
 		// 漢字だけの文字列でも、利用者の言語の字形で表示する。
 		if let Some(language) = NSLocale::preferredLanguages().firstObject() {
 			text.set_language(&language.to_string());
 		}
+		#[cfg(feature = "development")]
 		let engine = Engine::new(platform, JscEngine::new()?, text, viewport)?;
+		#[cfg(not(feature = "development"))]
+		let engine = {
+			let (script, resources) = read_bundle().map_err(|error| ScriptError {
+				message: format!("同梱ファイルを読み込めません。{error}"),
+				..Default::default()
+			})?;
+			Engine::from_files(
+				platform,
+				JscEngine::new()?,
+				text,
+				viewport,
+				&script,
+				&resources,
+			)?
+		};
 		Ok(Self {
 			engine,
 			requests,
@@ -93,4 +117,17 @@ impl Host {
 		self.engine.handle(Event::MemoryWarning);
 		self.renderer.trim();
 	}
+}
+
+/// アプリのリソースだけを読み、作業ディレクトリや外部の設定は参照しない。
+#[cfg(not(feature = "development"))]
+fn read_bundle() -> std::io::Result<(String, Vec<u8>)> {
+	let path = objc2_foundation::NSBundle::mainBundle()
+		.resourcePath()
+		.ok_or_else(|| std::io::Error::other("アプリのリソースがありません"))?;
+	let root = std::path::PathBuf::from(path.to_string());
+	Ok((
+		std::fs::read_to_string(root.join("application.js"))?,
+		std::fs::read(root.join("resources.json"))?,
+	))
 }
