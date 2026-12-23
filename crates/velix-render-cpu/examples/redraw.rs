@@ -14,7 +14,7 @@ use app::{App, EXAMPLES};
 use velix_platform::{Scene, Viewport};
 use velix_render_cpu::CpuRenderer;
 
-/// 測定する画面。BENCHMARKS.md のmacOSの測定と同じ、800x600の2倍。
+/// 測定する画面。docs/benchmarks.md のmacOSの測定と同じ、800x600の2倍。
 const VIEWPORT: (f32, f32, f32) = (800.0, 600.0, 2.0);
 
 /// 小さい順に並べ、割合の位置にある値を返す。

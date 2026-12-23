@@ -79,7 +79,7 @@
 
 - コンパイラの全変換で、スクリプトと CSS を import の探索より前に[まとめて変換](compiler.md)します。複数のスレッドも使えますが、測定した 4 コアの環境ではスレッドの数による差はありませんでした。
 - コンパイラが変換結果を[ディスクに保存](decisions/compiler-cache.md)できます。入力、エントリの指定、コンパイラが変わった結果や壊れた保存ファイルは使わずに変換し直します。
-- `velix inspect` に [固定・動的な JSX の内訳](compiler.md) を追加しました。同じ表示を保つ末端の再利用とキー付きリストの照合を改善し、[両 JS エンジンでの測定](../BENCHMARKS.md) を追加しました。
+- `velix inspect` に [固定・動的な JSX の内訳](compiler.md) を追加しました。同じ表示を保つ末端の再利用とキー付きリストの照合を改善し、[両 JS エンジンでの測定](benchmarks.md) を追加しました。
 
 - `velix` からの名前付き import を分け、数値補間を使わないサンプルから `velix/animation` を除きました。[機能の選択](decisions/features.md) と [容量の測定](verification.md) に条件を記載しています。
 - iOS で描画面全体が入力欄として認識され、個々のボタンや文字が支援技術から見えなくなる問題を修正しました。編集中は入力先の位置と名前を公開します。
@@ -98,4 +98,4 @@
 
 初版のため、以前の公開版からの移行手順はありません。0.x 系では API、開発用プロトコル、キャッシュ形式が変わることがあります。破壊的な変更はこの履歴に記録します。`velix upgrade` は生成した SDK 型が対象です。CLI の更新は [導入手順](getting-started/README.md) に従います。
 
-[対応環境](platform-support.md) ・ [実測](../BENCHMARKS.md) ・ [今後の計画](roadmap.md)
+[対応環境](platform-support.md) ・ [実測](benchmarks.md) ・ [今後の計画](roadmap.md)
