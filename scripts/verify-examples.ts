@@ -23,6 +23,9 @@ type Inspection = {
 	ui: Record<string, unknown>;
 };
 
+/** 各ガイドの例では使わない、OS のサービスへの接続。 */
+const unusedServices = { network: false, secrets: false, biometrics: false, share: false };
+
 /** 最初の TypeScript または TSX コードブロックを抽出する。 */
 function snippet(file: string): string {
 	const text = readFileSync(file, "utf8");
@@ -110,6 +113,7 @@ try {
 	assert.deepEqual(storeInfo.nativeFeatures, {
 		storage: true, files: false, haptics: false,
 		notifications: false, camera: false, location: false,
+		...unusedServices,
 	});
 
 	writeFileSync(entry, snippet("docs/api/files.md"));
@@ -120,6 +124,7 @@ try {
 	assert.deepEqual(files.nativeFeatures, {
 		storage: false, files: true, haptics: false,
 		notifications: false, camera: false, location: false,
+		...unusedServices,
 	});
 	assert(files.modules.some((item) => item.id === "velix/files"));
 	assert(!files.modules.some((item) => item.id === "velix/storage"));
@@ -147,6 +152,7 @@ try {
 	assert.deepEqual(deviceInfo.nativeFeatures, {
 		storage: false, files: false, haptics: true,
 		notifications: false, camera: false, location: false,
+		...unusedServices,
 	});
 	assert(deviceInfo.modules.some((item) => item.id === "velix/clipboard"));
 	assert(!deviceInfo.modules.some((item) => item.id === "velix/environment"));
@@ -166,6 +172,7 @@ try {
 	assert.deepEqual(real.nativeFeatures, {
 		storage: false, files: false, haptics: false,
 		notifications: true, camera: false, location: false,
+		...unusedServices,
 	});
 	assert(!real.modules.some((item) => item.id === "velix/notification-mock"));
 
@@ -185,6 +192,7 @@ try {
 	assert.deepEqual(photo.nativeFeatures, {
 		storage: false, files: false, haptics: false,
 		notifications: false, camera: true, location: false,
+		...unusedServices,
 	});
 	assert(!photo.modules.some((item) => item.id === "velix/camera-mock"));
 
@@ -223,6 +231,7 @@ try {
 	assert.deepEqual(info.nativeFeatures, {
 		storage: false, files: false, haptics: false,
 		notifications: false, camera: false, location: false,
+		...unusedServices,
 	});
 
 	const unused = ["velix/router", "velix/storage", "velix/device", "velix/animation"];

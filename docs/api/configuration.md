@@ -38,9 +38,9 @@ export default defineConfig({
 | `development.hotReload` | true | false で保存の監視を停止する。初回の変換と接続は行う |
 | `development.preserveState` | true | false でスクリプト更新時にアプリを再評価し、コンポーネントの状態を作り直す。CSS 単独では維持する |
 | `development.openBrowser` | true | false で Web の URL だけを表示する。`--browser` と `--no-open` の指定が優先 |
-| `build.optimize` | balanced | Rust の最適化設定を選ぶ。`size` と `speed` も指定可能。`--optimize` が優先 |
+| `build.optimize` | balanced | Rust の最適化設定を選ぶ。`debug`、`size`、`speed` も指定可能。`debug` は記号を残し、JS、CSS、画像を縮めない。`--optimize` が優先 |
 | `build.treeShaking` | true | JS の到達しないモジュールを外す。解析できない参照がある場合は残す。関数ごとの削除は今後の課題 |
-| `build.minify` | true | OXC のコード生成で同梱 JS のコメントや余分な空白を削減する。変数名の短縮は行わない |
+| `build.minify` | true | 同梱する JS と CSS のコメントや余分な空白を削減する。JS の変数名と CSS の値は書き換えない |
 
 配布物のファイル名は `Velix.app`、`Velix.apk` のままです。開発時のホスト名と署名情報には上の値を適用しません。`platforms` に将来の対象を記述できても、未実装のホストは起動できません。
 

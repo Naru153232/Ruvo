@@ -26,7 +26,8 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 				&& matches!(build.platform, "macos" | "ios")
 		}
 		"velix-location-apple" => {
-			(build.optimize.is_none() || build.features.location) && build.platform == "macos"
+			(build.optimize.is_none() || build.features.location)
+				&& matches!(build.platform, "macos" | "ios")
 		}
 		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),
 		"velix-js-quickjs" => matches!(build.platform, "headless" | "android"),
@@ -69,6 +70,45 @@ impl Toolchain {
 
 		Ok(Self { version, target })
 	}
+}
+
+/// 依存ソースやツールチェーンの絶対パスを、配布物に残さないための rustc の引数。
+/// ビルドした人のユーザー名が含まれるため、固定の名前に置き換える。後の指定が優先される。
+pub fn path_remaps(source: &Path) -> Vec<String> {
+	let user = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+	let home_of = |variable: &str, default: &str| {
+		std::env::var_os(variable)
+			.map(PathBuf::from)
+			.or_else(|| user.as_ref().map(|home| Path::new(home).join(default)))
+	};
+	let prefixes = [
+		(home_of("CARGO_HOME", ".cargo"), "/cargo"),
+		(home_of("RUSTUP_HOME", ".rustup"), "/rustup"),
+		(Some(source.to_path_buf()), "/velix"),
+	];
+	let mut flags = Vec::new();
+
+	for (path, name) in prefixes {
+		let Some(path) = path else {
+			continue;
+		};
+
+		flags.push(remap(&path, name));
+
+		// リンクをたどった場所が記録される場合にも備える。
+		if let Ok(real) = fs::canonicalize(&path)
+			&& real != path
+		{
+			flags.push(remap(&real, name));
+		}
+	}
+
+	flags
+}
+
+/// 1 つの置き換え。
+pub(super) fn remap(from: &Path, to: &str) -> String {
+	format!("--remap-path-prefix={}={to}", from.display())
 }
 
 /// キャッシュキーを作る。ビルドは一切しない。
@@ -120,6 +160,12 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	if let Some(optimize) = build.optimize {
 		feed(build.cargo_features().as_bytes());
 		feed(optimize.name().as_bytes());
+	}
+
+	if build.remaps_paths() {
+		for flag in path_remaps(source) {
+			feed(flag.as_bytes());
+		}
 	}
 
 	// 同じ Rust バージョンでも追加のコンパイルフラグで異なる実行ファイルになる。

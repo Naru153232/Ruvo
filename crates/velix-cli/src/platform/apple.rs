@@ -71,9 +71,15 @@ fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static st
 		));
 	}
 
-	if data.location && macos {
+	if data.location {
+		let key = if macos {
+			"NSLocationUsageDescription"
+		} else {
+			"NSLocationWhenInUseUsageDescription"
+		};
+
 		values.push((
-			"NSLocationUsageDescription",
+			key,
 			"操作したときに、おおよその位置を一度だけ確認します。".to_owned(),
 		));
 	}
@@ -121,7 +127,7 @@ pub(super) fn package(
 mod tests {
 	use super::*;
 
-	/// カメラを使う iOS と、位置を使う macOS の配布版だけに、利用目的の文を足す。
+	/// カメラを使う iOS と、位置を使う iOS と macOS の配布版だけに、利用目的の文を足す。
 	#[test]
 	fn explains_only_the_used_permissions() {
 		let keys = |camera, location, macos| {
@@ -145,7 +151,6 @@ mod tests {
 
 		assert!(!base.iter().any(|key| key.ends_with("UsageDescription")));
 		assert_eq!(keys(true, false, true), base);
-		assert_eq!(keys(false, true, false), base);
 		assert_eq!(
 			keys(true, false, false).last(),
 			Some(&"NSCameraUsageDescription")
@@ -153,6 +158,10 @@ mod tests {
 		assert_eq!(
 			keys(false, true, true).last(),
 			Some(&"NSLocationUsageDescription")
+		);
+		assert_eq!(
+			keys(false, true, false).last(),
+			Some(&"NSLocationWhenInUseUsageDescription")
 		);
 	}
 }

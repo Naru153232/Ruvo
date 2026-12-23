@@ -7,9 +7,16 @@ export type Dependencies = Map<Source, number>;
 /** 画面のうち単独で評価し直せる範囲。コンポーネントごとに一つ持ち、破棄まで使い続ける。 */
 export type Scope = { readonly parent: Scope | null; dependencies: Dependencies };
 export type Computed<T> = { readonly value: T };
+/** 副作用が直接読んだ状態と、読んだ計算値の結果。計算値が同じなら再実行を省くために分けて持つ。 */
+type Reads = { direct: Set<Source>; derived: Map<Computed<unknown>, unknown> };
 
 // SDK を再評価しても以前作った状態のアクセサと同じ追跡先・実行待ち集合を使う。
-type Graph = { tracking?: Dependencies; pending: Set<Run>; outdated: Set<Scope> };
+type Graph = {
+	tracking?: Dependencies;
+	reads?: Reads;
+	pending: Set<Run>;
+	outdated: Set<Scope>;
+};
 const host = globalThis as typeof globalThis & { __velixGraph?: Graph };
 const graph: Graph = host.__velixGraph ??= {
 	pending: new Set<Run>(),
@@ -46,29 +53,53 @@ export function raise(errors: unknown[]): void {
 /**
  * 処理中に実際に読んだ依存だけを記録し、例外時も親の追跡を復元する。
  * 例外で中断した処理の依存が必要な場合は、記録先を渡す。
+ * `reads` を渡した処理だけが、直接の読み取りと計算値の結果を区別する。
  */
 export function observe<T>(
 	work: () => T,
 	dependencies: Dependencies = new Map(),
+	reads?: Reads,
 ): { value: T; dependencies: Dependencies } {
 	const parent = graph.tracking;
+	const parentReads = graph.reads;
 
 	graph.tracking = dependencies;
+	graph.reads = reads;
 
 	try {
 		return { value: work(), dependencies };
 	} finally {
 		graph.tracking = parent;
+		graph.reads = parentReads;
 	}
 }
 
 /** 読み取った時点の世代を記録し、同じ依存を二重登録しない。 */
-export function read(source: Source): void {
+function record(source: Source): void {
 	const { tracking } = graph;
 
 	if (tracking && !tracking.has(source)) {
 		tracking.set(source, source.version);
 	}
+}
+
+/** 状態を直接読んだことを記録する。 */
+export function read(source: Source): void {
+	record(source);
+	graph.reads?.direct.add(source);
+}
+
+/** 計算値の結果を記録する。一度の処理で違う結果を読んだら、次の比較では必ず変更とみなす。 */
+function recordValue(item: Computed<unknown>, value: unknown): void {
+	const derived = graph.reads?.derived;
+
+	if (!derived) {
+		return;
+	}
+
+	const changed = derived.has(item) && !Object.is(derived.get(item), value);
+
+	derived.set(item, changed ? {} : value);
 }
 
 /**
@@ -158,7 +189,7 @@ export function computed<T>(evaluate: () => T): Computed<T> {
 	let cache: { value: T; dependencies: Dependencies } | undefined;
 	let evaluating = false;
 
-	return {
+	const item: Computed<T> = {
 		/** 計算中の自分自身への参照は循環とみなす。 */
 		get value(): T {
 			if (evaluating) {
@@ -185,12 +216,15 @@ export function computed<T>(evaluate: () => T): Computed<T> {
 			}
 
 			for (const source of cache.dependencies.keys()) {
-				read(source);
+				record(source);
 			}
 
+			recordValue(item, cache.value);
 			return cache.value;
 		},
 	};
+
+	return item;
 }
 
 /** 変更のあった副作用だけを一巡させる。再予約分は次の巡回で処理する。 */
@@ -214,19 +248,29 @@ export function cancelEffects(): void {
 	pending.clear();
 }
 
-/** 副作用を購読し、解除関数を返す。条件分岐の切り替えで使わなくなった依存を外す。 */
+/**
+ * 副作用を購読し、解除関数を返す。条件分岐の切り替えで使わなくなった依存を外す。
+ * 変わった状態を計算値だけから読んでいて、計算の結果が同じなら再実行しない。
+ */
 export function subscribe(work: () => Cleanup): Run {
 	let dependencies: Dependencies = new Map();
+	let reads: Reads = { direct: new Set(), derived: new Map() };
 	let cleanup: Cleanup;
 	let active = true;
 
-	/** 前の購読と後処理を先に片付ける。解除と再評価が重なっても一度だけ実行する。 */
-	function release(): void {
+	/** 状態の購読だけを外す。 */
+	function unlisten(): void {
 		for (const source of dependencies.keys()) {
 			source.listeners.delete(run);
 		}
 
 		dependencies.clear();
+	}
+
+	/** 前の購読と後処理を先に片付ける。解除と再評価が重なっても一度だけ実行する。 */
+	function release(): void {
+		unlisten();
+
 		const previous = cleanup;
 
 		cleanup = undefined;
@@ -246,8 +290,56 @@ export function subscribe(work: () => Cleanup): Run {
 		}
 	}
 
-	/** 新しい依存を一度だけ購読する。失敗しても、依存が変わればもう一度実行する。 */
+	/** 前に読んだ計算値を読んだ順に求め直し、すべて同じ結果かを返す。 */
+	function sameValues(): boolean {
+		for (const [item, value] of reads.derived) {
+			if (!Object.is(item.value, value)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/** 前回と同じ値しか読めないなら、後処理をせずに購読だけを新しい依存へ移す。 */
+	function keep(): boolean {
+		const next: Dependencies = new Map();
+
+		for (const source of reads.direct) {
+			if (dependencies.get(source) !== source.version) {
+				return false;
+			}
+
+			next.set(source, source.version);
+		}
+
+		try {
+			if (!observe(sameValues, next).value) {
+				return false;
+			}
+		} catch {
+			// 計算の例外は、副作用がもう一度読んだときに扱う。
+			return false;
+		}
+
+		// 計算の途中で解除された場合は、購読を戻さない。
+		if (active) {
+			unlisten();
+			listen(next);
+		}
+
+		return true;
+	}
+
+	/** 予約された副作用を、読んだ値が変わったときだけ実行する。 */
 	function run(): void {
+		if (!keep()) {
+			execute();
+		}
+	}
+
+	/** 新しい依存を一度だけ購読する。失敗しても、依存が変わればもう一度実行する。 */
+	function execute(): void {
 		const errors: unknown[] = [];
 
 		runAll([release], errors);
@@ -255,7 +347,8 @@ export function subscribe(work: () => Cleanup): Run {
 		if (active) {
 			const next: Dependencies = new Map();
 
-			runAll([() => { cleanup = observe(work, next).value; }], errors);
+			reads = { direct: new Set(), derived: new Map() };
+			runAll([() => { cleanup = observe(work, next, reads).value; }], errors);
 
 			if (active) {
 				listen(next);
@@ -276,7 +369,7 @@ export function subscribe(work: () => Cleanup): Run {
 	}
 
 	try {
-		run();
+		execute();
 	} catch (error) {
 		// 呼び出し元は解除関数を受け取れないため、購読を残さない。
 		stop();

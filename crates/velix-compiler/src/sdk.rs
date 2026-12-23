@@ -58,6 +58,31 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/storage-data.ts"),
 	),
 	(
+		"velix/deadline",
+		"deadline.ts",
+		include_str!("../../../packages/velix/src/deadline.ts"),
+	),
+	(
+		"velix/network",
+		"network.ts",
+		include_str!("../../../packages/velix/src/network.ts"),
+	),
+	(
+		"velix/network-data",
+		"network-data.ts",
+		include_str!("../../../packages/velix/src/network-data.ts"),
+	),
+	(
+		"velix/network-mock",
+		"network-mock.ts",
+		include_str!("../../../packages/velix/src/network-mock.ts"),
+	),
+	(
+		"velix/network-web",
+		"network-web.ts",
+		include_str!("../../../packages/velix/src/network-web.ts"),
+	),
+	(
 		"velix/device",
 		"device.ts",
 		include_str!("../../../packages/velix/src/device.ts"),
@@ -270,6 +295,7 @@ fn implementation(
 		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
 		("velix/device", "DeviceError") => Some("velix/operation"),
 		("velix/device", "Location") => Some("velix/location"),
+		("velix/device", "Network") => Some("velix/network"),
 		("velix/device", "Camera") => Some("velix/camera"),
 		("velix/device", "Clipboard") => Some("velix/clipboard"),
 		("velix/device", "Haptics") => Some("velix/haptics"),

@@ -10,6 +10,7 @@ mod diagnostic;
 mod doctor;
 mod last;
 mod listener;
+mod optimize;
 mod output;
 mod package;
 mod platform;

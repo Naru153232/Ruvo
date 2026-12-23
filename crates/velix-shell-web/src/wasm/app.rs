@@ -155,6 +155,11 @@ impl App {
 		handled
 	}
 
+	/// 支援技術からスライダーを1段階動かす。
+	pub fn adjust(&mut self, id: u64, increase: bool) {
+		self.engine.accessibility_adjust(id, increase);
+	}
+
 	/// ブラウザの入力欄で行われた編集を反映する。
 	pub fn edit(&mut self, next: &EditState) {
 		let Some(current) = self.edit_state() else {

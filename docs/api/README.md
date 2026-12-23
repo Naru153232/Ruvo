@@ -64,7 +64,7 @@ export default function App(): JSX.Element {
 | `state(initial)` | `.value` を読み書きする。コンポーネント内またはモジュール直下で宣言する |
 | `computed(read)` | 読み取った依存先を追跡し、必要になったとき派生値を評価する。`.value` は読み取り専用 |
 | `batch(work)` | 複数の変更をまとめる。イベントハンドラー内では自動でまとめる |
-| `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる |
+| `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる。`computed` だけを読む場合、計算の結果が同じ（`Object.is`）なら再実行しない |
 | `useState(initial)` | コンポーネント内で値と更新関数を返す。更新関数には次の値か、直前の値から計算する関数を渡す |
 | `useEffect(work, deps)` | 描画後に実行する。依存の変更時や破棄時の後処理は work から返す |
 | `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さ・文字サイズの倍率 `fontScale`・高コントラスト `highContrast` を参照する。後者は変化を購読する |
@@ -115,6 +115,8 @@ function play(): void {
 `velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
 
 [おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
+
+[外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。
 
 [撮影とプレビュー](camera.md) では `velix/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
 

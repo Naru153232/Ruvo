@@ -31,6 +31,7 @@ mod release;
 mod resolve;
 mod script;
 mod sdk;
+mod stable;
 mod style;
 mod types;
 mod ui;

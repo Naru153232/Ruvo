@@ -74,6 +74,8 @@ impl RootController {
 			self.request_frame();
 		}
 
+		self.decode_images(requests.encoded);
+
 		// OS の機能はその場で返答し、この関数を入れ子で呼ぶことがある。先に反映すると、
 		// 返答の後に出た新しい予約や入力先を、ここにある古い依頼で上書きしてしまう。
 		#[cfg(feature = "notifications")]
@@ -84,6 +86,11 @@ impl RootController {
 				|view| view.ivars().lifecycle.get() == Lifecycle::Active,
 				Self::notification_result,
 			);
+		}
+
+		#[cfg(feature = "location")]
+		if let Some(token) = requests.location {
+			self.start_location(token);
 		}
 
 		#[cfg(feature = "camera")]
@@ -106,6 +113,26 @@ impl RootController {
 		result: Result<velix_platform::NotificationOutcome, velix_platform::DeviceError>,
 	) {
 		self.drive(|host| host.engine.complete_notification(token, result));
+	}
+
+	/// 位置を一度だけ求め、結果を Engine に返す。始められなければ、その理由を返す。
+	#[cfg(feature = "location")]
+	fn start_location(&self, token: u64) {
+		let started = velix_location_apple::start(self, token, Self::location_result);
+
+		if let Err(error) = started {
+			self.location_result(token, Err(error));
+		}
+	}
+
+	/// 位置の結果を独立した関数から渡し、drive の型を再帰的に展開しない。
+	#[cfg(feature = "location")]
+	fn location_result(
+		&self,
+		token: u64,
+		result: Result<velix_platform::LocationFix, velix_platform::DeviceError>,
+	) {
+		self.drive(|host| host.engine.complete_location(token, result));
 	}
 
 	/// 現在のビューに結び付けた短いフィードバックを使い、OS の設定に従う。
