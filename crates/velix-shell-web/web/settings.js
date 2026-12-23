@@ -1,64 +1,42 @@
 /**
- * 開発サーバーの接続先とトークンを受け取る。
- *
- * 主な機能
- * - URL のフラグメントの読み取りと検証
- * - 再読み込みに備えた保存
- * - アドレス欄からのトークンの除去
+ * 開発ページと同じ配信元からだけ接続先を取得する。
+ * ブラウザの履歴やストレージには保存せず、ページの再読み込み時に取り直す。
  */
-
-const STORAGE_KEY = "velix.dev";
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /** @typedef {{ url: string, token: string }} DevSettings */
 
 /**
- * 接続してよい WebSocket の URL かを調べる。
+ * CLI から返った接続先が開発用のローカル WebSocket かを検査する。
  *
- * 接続先から届くコードをそのまま実行するため、このマシンか、ページを配信した相手に限る。
- *
- * @param {string} url 接続先
- * @param {string} pageHost ページのホスト名
- * @returns {boolean} 接続してよければ true
+ * @param {unknown} input 設定の JSON
+ * @returns {DevSettings | null} 正しい場合だけ接続に必要な値を返す
  */
-export function isAllowedUrl(url, pageHost) {
+export function parseSettings(input) {
+	if (!input || typeof input !== "object" || !("url" in input) || !("token" in input)) return null;
+	const { url, token } = input;
+	if (typeof url !== "string" || typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) return null;
 	try {
-		const { protocol, hostname } = new URL(url);
-		const isSocket = protocol === "ws:" || protocol === "wss:";
-		return isSocket && (LOOPBACK_HOSTS.has(hostname) || hostname === pageHost);
+		const socket = new URL(url);
+		if (socket.protocol !== "ws:" || socket.hostname !== "127.0.0.1" || !socket.port) return null;
+		if (socket.username || socket.password || socket.search || socket.hash || socket.pathname !== "/") return null;
+		return { url, token };
 	} catch {
-		return false;
+		return null;
 	}
 }
 
 /**
- * `#url=…&token=…` を読む。
+ * 他のオリジンへのリダイレクトとキャッシュ利用を抑止する。
  *
- * @param {string} hash `location.hash` の値
- * @param {string} pageHost ページのホスト名
- * @returns {DevSettings | null} 値が欠けるか、許可しない接続先なら null
+ * @returns {Promise<DevSettings | null>} 配信中のセッションに限り有効な情報
  */
-export function parseFragment(hash, pageHost) {
-	const params = new URLSearchParams(hash.replace(/^#/, ""));
-	const url = params.get("url");
-	const token = params.get("token");
-	return url && token && isAllowedUrl(url, pageHost) ? { url, token } : null;
-}
-
-/**
- * フラグメント、なければ同じタブに保存した値から接続設定を得る。
- *
- * フラグメントを読んだときは保存したうえで、アドレス欄と履歴から取り除く。
- *
- * @returns {DevSettings | null} どちらにもなければ null
- */
-export function loadSettings() {
-	const given = parseFragment(location.hash, location.hostname);
-	if (given) {
-		sessionStorage.setItem(STORAGE_KEY, JSON.stringify(given));
-		history.replaceState(history.state, "", location.pathname + location.search);
-		return given;
-	}
-	const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
-	return saved && isAllowedUrl(saved.url, location.hostname) ? saved : null;
+export async function loadSettings() {
+	const response = await fetch("/__velix/dev.json", {
+		mode: "same-origin",
+		credentials: "omit",
+		cache: "no-store",
+		redirect: "error",
+		headers: { "X-Velix-Dev": "1" },
+	});
+	return response.ok ? parseSettings(await response.json()) : null;
 }

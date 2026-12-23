@@ -243,15 +243,35 @@ fn web_serves_cached_files_and_accepts_the_token() {
 				.map(|(_, url)| url.to_string())
 		})
 		.unwrap();
-	let (address, fragment) = page.split_once("/#url=").unwrap();
-	let (url, token) = fragment.split_once("&token=").unwrap();
-
+	assert!(!page.contains("token") && !page.contains('#'));
+	let address = page.strip_suffix('/').unwrap();
+	let path = "/__velix/dev.json";
+	assert!(get(address, address, path).starts_with("HTTP/1.1 404"));
+	for extra in [
+		"Origin: https://other.example",
+		"Sec-Fetch-Site: cross-site",
+	] {
+		let headers = format!("X-Velix-Dev: 1\r\n{extra}\r\n");
+		assert!(get_with_headers(address, address, path, &headers).starts_with("HTTP/1.1 404"));
+	}
+	let settings = get_with_headers(
+		address,
+		address,
+		path,
+		"X-Velix-Dev: 1\r\nSec-Fetch-Site: same-origin\r\n",
+	);
+	assert!(settings.contains("Cache-Control: no-store"));
+	assert!(settings.contains("Cross-Origin-Resource-Policy: same-origin"));
+	let (_, body) = settings.split_once("\r\n\r\n").unwrap();
+	let config: serde_json::Value = serde_json::from_str(body).unwrap();
+	let token = config["token"].as_str().unwrap();
+	let url = config["url"].as_str().unwrap();
+	assert!(!page.contains(token));
 	assert!(get(address, address, "/").ends_with("<p>velix</p>"));
 	assert!(get(address, address, "/velix-shell-web.wasm").contains("application/wasm"));
 	assert!(get(address, address, "/../manifest.json").starts_with("HTTP/1.1 404"));
 	assert!(get(address, "evil.example", "/").starts_with("HTTP/1.1 404"));
 
-	let url = url.replace("%3A", ":").replace("%2F", "/");
 	let (mut socket, _) = tungstenite::connect(url).unwrap();
 	let hello = velix_protocol::EngineMessage::hello(token, "web").to_json();
 	socket.send(hello.into()).unwrap();
@@ -261,8 +281,17 @@ fn web_serves_cached_files_and_accepts_the_token() {
 
 /// Host ヘッダーを指定して GET する。
 fn get(address: &str, host: &str, path: &str) -> String {
+	get_with_headers(address, host, path, "")
+}
+
+/// 開発専用の設定取得と、通常の GET の違いを検証する。
+fn get_with_headers(address: &str, host: &str, path: &str, headers: &str) -> String {
 	let mut stream = TcpStream::connect(address).unwrap();
-	write!(stream, "GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
+	write!(
+		stream,
+		"GET {path} HTTP/1.1\r\nHost: {host}\r\n{headers}\r\n"
+	)
+	.unwrap();
 	let mut response = Vec::new();
 	stream.read_to_end(&mut response).unwrap();
 	String::from_utf8_lossy(&response).into_owned()

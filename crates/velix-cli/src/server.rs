@@ -3,13 +3,13 @@
 use std::io::ErrorKind;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::mpsc::{self, Receiver};
-use std::thread;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
 use tungstenite::{Message, WebSocket};
 use velix_protocol::{EngineMessage, PROTOCOL_VERSION};
 
+const MAX_CLIENTS: usize = 32;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 /// 受け取らなくなった Engine（一時停止中のアプリなど）は切る。再接続すれば全件が届く。
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -48,19 +48,13 @@ impl Server {
 		getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("乱数を作れません: {e}"))?;
 		let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
 
-		let (tx, joined) = mpsc::channel();
+		let (tx, joined) = mpsc::sync_channel(MAX_CLIENTS);
 		let expected = token.clone();
-		thread::spawn(move || {
-			for stream in listener.incoming().flatten() {
-				// 黙ったままの接続が、他の Engine の接続を止めないようにする。
-				let (tx, expected) = (tx.clone(), expected.clone());
-				thread::spawn(move || {
-					if let Some(client) = handshake(stream, &expected) {
-						let _ = tx.send(client);
-					}
-				});
+		crate::listener::listen(listener, move |stream| {
+			if let Some(client) = handshake(stream, &expected) {
+				let _ = tx.try_send(client);
 			}
-		});
+		})?;
 		Ok(Self {
 			address,
 			token,
@@ -79,13 +73,17 @@ impl Server {
 	pub fn poll(&mut self) -> Vec<Event> {
 		let mut events = Vec::new();
 		while let Ok(mut client) = self.joined.try_recv() {
+			if self.clients.len() == MAX_CLIENTS {
+				continue;
+			}
 			self.next_id += 1;
 			client.id = self.next_id;
 			events.push(Event::Joined(client.id, client.platform.clone()));
 			self.clients.push(client);
 		}
 		self.clients.retain_mut(|client| {
-			loop {
+			// 連続して届いても、ファイルの監視と他の端末を待たせない。
+			for _ in 0..64 {
 				match client.socket.read() {
 					Ok(Message::Text(text)) => {
 						if let Ok(message) = EngineMessage::from_json(&text) {
@@ -96,14 +94,15 @@ impl Server {
 					Err(tungstenite::Error::Io(e))
 						if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
 					{
-						break true;
+						return true;
 					}
 					Err(_) => {
 						events.push(Event::Left(client.platform.clone()));
-						break false;
+						return false;
 					}
 				}
 			}
+			true
 		});
 		events
 	}

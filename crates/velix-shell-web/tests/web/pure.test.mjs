@@ -7,28 +7,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findLocation } from "../../web/script-host.js";
-import { isAllowedUrl, parseFragment } from "../../web/settings.js";
+import { parseSettings } from "../../web/settings.js";
 import { compositionRange } from "../../web/text-input.js";
 import { keyboardOverlap } from "../../web/viewport.js";
 
-test("接続先は自分のマシンか、ページの配信元に限る", () => {
-	assert.ok(isAllowedUrl("ws://127.0.0.1:4000", "127.0.0.1"));
-	assert.ok(isAllowedUrl("ws://[::1]:4000", "127.0.0.1"));
-	assert.ok(isAllowedUrl("ws://192.168.0.5:4000", "192.168.0.5"));
-	assert.ok(!isAllowedUrl("ws://example.com", "127.0.0.1"));
-	assert.ok(!isAllowedUrl("ws://127.0.0.1.example.com", "127.0.0.1"));
-	assert.ok(!isAllowedUrl("ws://127.0.0.1@example.com", "127.0.0.1"));
-	assert.ok(!isAllowedUrl("http://127.0.0.1", "127.0.0.1"));
-	assert.ok(!isAllowedUrl("壊れた値", "127.0.0.1"));
+test("設定は CLI が開いたローカルの WebSocket だけを受け付ける", () => {
+	const token = "a".repeat(64);
+	const url = "ws://127.0.0.1:41234";
+	assert.deepEqual(parseSettings({ url, token }), { url, token });
+	for (const value of [
+		"ws://127.0.0.1", "ws://127.0.0.1.example.com:4000", "ws://name@127.0.0.1:4000",
+		"ws://192.168.0.5:4000", "http://127.0.0.1:4000", url + "?data", "壊れた値",
+	]) {
+		assert.equal(parseSettings({ url: value, token }), null);
+	}
 });
 
-test("フラグメントから接続先とトークンを読む", () => {
-	const url = "ws://127.0.0.1:4000";
-	const hash = `#url=${encodeURIComponent(url)}&token=abc`;
-	assert.deepEqual(parseFragment(hash, "127.0.0.1"), { url, token: "abc" });
-	assert.equal(parseFragment("#token=abc", "127.0.0.1"), null);
-	assert.equal(parseFragment(`#url=${encodeURIComponent(url)}`, "127.0.0.1"), null);
-	assert.equal(parseFragment("", "127.0.0.1"), null);
+test("接続設定の欠落と形式不正を拒否する", () => {
+	const url = "ws://127.0.0.1:41234";
+	for (const value of [null, {}, { url }, { url, token: 1 }, { url, token: "abc" }]) {
+		assert.equal(parseSettings(value), null);
+	}
 });
 
 test("ブラウザごとのスタックから、アプリの最初の位置を探す", () => {

@@ -14,8 +14,9 @@ cargo build --release --package velix-shell-web --target wasm32-unknown-unknown
 同じ場所に置いて HTTP で配信する。wasm-bindgen などの追加ツールや JS のビルドは要らない。
 wasm の Content-Type は `application/wasm` にする。
 
-接続先は `#url=<WebSocket の URL>&token=<トークン>` で渡す。ページは読み取った後にアドレス欄から
-消し、再読み込みに備えて sessionStorage に残す。接続先は、このマシンかページの配信元に限る。
+開発時は `velix dev web` を使う。接続先は起動中の CLI が同一オリジンの
+`/__velix/dev.json` で提供する。ページは再読み込みのたびに設定を取得し、
+接続用トークンを URL、ログ、ブラウザのストレージに残さない。
 
 ## 構成
 

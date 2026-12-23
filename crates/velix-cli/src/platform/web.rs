@@ -1,6 +1,6 @@
 //! Web。wasm と静的ファイルを配信し、ブラウザを開く。
 //!
-//! 接続先とトークンは URL のフラグメントで渡す（HTTP の要求には含まれない）。
+//! 接続先とトークンは配信中だけ保持し、URL や標準エラーには出さない。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -52,9 +52,8 @@ impl Driver for Web {
 		token: &str,
 		options: &LaunchOptions,
 	) -> Result<Box<dyn App>> {
-		let address = http::serve(artifact.to_path_buf(), options.port)?;
-		let page = format!("http://{address}/#url={}&token={token}", encode(url));
-		// URL はトークンを含むので、手で開く必要があるときだけ表示する。
+		let address = http::serve(artifact.to_path_buf(), options.port, url, token)?;
+		let page = format!("http://{address}/");
 		if options.no_open {
 			eprintln!("ブラウザで開いてください: {page}");
 		} else if let Err(error) = open(&page, options.browser.as_deref()) {
@@ -82,26 +81,17 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
 	for entry in fs::read_dir(from).with_context(|| format!("{} がありません", from.display()))?
 	{
 		let entry = entry?;
-		if entry.file_type()?.is_dir() {
+		let kind = entry.file_type()?;
+		if !kind.is_dir() && !kind.is_file() {
+			anyhow::bail!("Web 配信元には通常ファイルとディレクトリだけを置いてください");
+		}
+		if kind.is_dir() {
 			copy_dir(&entry.path(), &to.join(entry.file_name()))?;
 		} else {
 			fs::copy(entry.path(), to.join(entry.file_name()))?;
 		}
 	}
 	Ok(())
-}
-
-/// URL の値として安全な形にする（encodeURIComponent 相当）。
-fn encode(value: &str) -> String {
-	value
-		.bytes()
-		.map(|b| match b {
-			b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-				(b as char).to_string()
-			}
-			_ => format!("%{b:02X}"),
-		})
-		.collect()
 }
 
 /// OS の方法でブラウザを開く。
@@ -115,8 +105,8 @@ fn open(url: &str, browser: Option<&str>) -> Result<()> {
 		command.arg(url);
 	} else if cfg!(windows) {
 		if let Some(name) = browser {
-			command = Command::new("cmd");
-			command.args(["/c", "start", "", name, &url.replace('&', "^&")]);
+			command = Command::new(if name == "edge" { "msedge" } else { name });
+			command.arg(url);
 		} else {
 			command = Command::new("rundll32");
 			command.args(["url.dll,FileProtocolHandler", url]);

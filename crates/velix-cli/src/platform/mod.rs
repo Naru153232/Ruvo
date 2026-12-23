@@ -42,7 +42,7 @@ pub struct LaunchOptions {
 	#[arg(long)]
 	pub no_open: bool,
 	/// web: 開くブラウザ（chrome、safari、firefox、edge）
-	#[arg(long)]
+	#[arg(long, value_parser = ["chrome", "safari", "firefox", "edge"])]
 	pub browser: Option<String>,
 }
 

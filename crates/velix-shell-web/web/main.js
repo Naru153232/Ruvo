@@ -92,7 +92,7 @@ function connectLifecycle(host, canvas, connection) {
 
 /** ページを開始する。 */
 async function start() {
-	const settings = loadSettings();
+	const settings = await loadSettings();
 	if (!settings) {
 		showDiagnostic("接続先がありません。`velix dev web` が開いた URL から開いてください。");
 		return;

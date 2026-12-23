@@ -4,7 +4,6 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
-use std::thread;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -13,54 +12,77 @@ use anyhow::{Context, Result};
 const MAX_REQUEST: u64 = 8 * 1024;
 
 /// `root` の配信を別スレッドで始める。
-pub fn serve(root: PathBuf, port: u16) -> Result<SocketAddr> {
+pub fn serve(root: PathBuf, port: u16, url: &str, token: &str) -> Result<SocketAddr> {
 	let listener = TcpListener::bind(("127.0.0.1", port))
 		.with_context(|| format!("ポート {port} を開けません"))?;
 	let address = listener.local_addr()?;
-	thread::spawn(move || {
-		for stream in listener.incoming().flatten() {
-			let root = root.clone();
-			thread::spawn(move || respond(stream, &root, address.port()));
-		}
-	});
+	let root = root.canonicalize()?;
+	let settings = serde_json::to_vec(&serde_json::json!({"url":url, "token":token}))?;
+	crate::listener::listen(listener, move |stream| {
+		respond(stream, &root, address.port(), &settings);
+	})?;
 	Ok(address)
 }
 
 /// 1つの要求に答えて閉じる。
-fn respond(stream: TcpStream, root: &Path, port: u16) -> Option<()> {
+fn respond(stream: TcpStream, root: &Path, port: u16, settings: &[u8]) -> Option<()> {
 	stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+	stream
+		.set_write_timeout(Some(Duration::from_secs(5)))
+		.ok()?;
 	let mut reader = BufReader::new(&stream).take(MAX_REQUEST);
 	let mut request = String::new();
 	reader.read_line(&mut request).ok()?;
-	let mut host_ok = false;
+	let mut host = None;
+	let mut dev_request = false;
+	let mut same_origin = true;
 	loop {
 		let mut line = String::new();
-		if reader.read_line(&mut line).ok()? == 0 || line.trim().is_empty() {
+		if reader.read_line(&mut line).ok()? == 0 || !line.ends_with("\r\n") {
+			return None;
+		}
+		if line == "\r\n" {
 			break;
 		}
-		if let Some((name, value)) = line.split_once(':')
-			&& name.eq_ignore_ascii_case("host")
-		{
-			// 別の名前を 127.0.0.1 に向ける攻撃（DNS rebinding）を断る。
-			let value = value.trim();
-			host_ok = value == format!("127.0.0.1:{port}") || value == format!("localhost:{port}");
+		let (name, value) = line.split_once(':')?;
+		let value = value.trim();
+		match name.to_ascii_lowercase().as_str() {
+			"host" if host.is_none() => host = Some(value.to_string()),
+			"host" => return None,
+			"x-velix-dev" => dev_request = value == "1",
+			"sec-fetch-site" => same_origin &= value == "same-origin",
+			"origin" => same_origin &= value == format!("http://127.0.0.1:{port}"),
+			_ => {}
 		}
 	}
 	let mut parts = request.split_whitespace();
 	let (method, target) = (parts.next()?, parts.next()?);
-	let file = (host_ok && matches!(method, "GET" | "HEAD"))
-		.then(|| resolve(root, target))
-		.flatten();
-	let body = file.as_ref().and_then(|path| fs::read(path).ok());
-	let (status, kind, body) = match (&file, body) {
-		(Some(path), Some(body)) => ("200 OK", content_type(path), body),
-		_ => ("404 Not Found", "text/plain", b"not found".to_vec()),
+	let allowed = host? == format!("127.0.0.1:{port}") && matches!(method, "GET" | "HEAD");
+	let response = if !allowed {
+		None
+	} else if target == "/__velix/dev.json" {
+		// 独自ヘッダーが必要な取得は同一オリジンの開発ページだけに認め、CORS は許可しない。
+		(dev_request && same_origin).then(|| ("application/json", settings.to_vec()))
+	} else {
+		resolve(root, target).and_then(|path| {
+			let canonical = path.canonicalize().ok()?;
+			if !canonical.starts_with(root) || !canonical.is_file() {
+				return None;
+			}
+			Some((content_type(&path), fs::read(canonical).ok()?))
+		})
+	};
+	let (status, kind, body) = match response {
+		Some((kind, body)) => ("200 OK", kind, body),
+		None => ("404 Not Found", "text/plain", b"not found".to_vec()),
 	};
 	let mut out = &stream;
 	write!(
 		out,
 		"HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\
-         Cache-Control: no-store\r\nConnection: close\r\n\r\n",
+         Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
+		 Cross-Origin-Resource-Policy: same-origin\r\nX-Frame-Options: DENY\r\n\
+		 Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n",
 		body.len()
 	)
 	.ok()?;
