@@ -28,6 +28,7 @@ pub(crate) fn rewrite<'a>(
 		lazy: false,
 		shadow: None,
 	};
+
 	// 先頭の `#!` は関数の本体に入れると構文エラーになる。
 	if let Some(hashbang) = &program.hashbang {
 		visitor.found.push((

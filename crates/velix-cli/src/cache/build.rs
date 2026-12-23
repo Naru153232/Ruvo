@@ -52,6 +52,11 @@ impl Build {
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
+			// 対応するホストを追加するまで、使われない Cargo features を渡さない。
+			network: false,
+			secrets: false,
+			biometrics: false,
+			share: false,
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
@@ -94,6 +99,11 @@ impl Build {
 			}
 			Optimization::Balanced => (),
 		}
+	}
+
+	/// 配布版はビルドした場所を残さない。debug は調べるために実際の場所を残す。
+	pub(super) fn remaps_paths(&self) -> bool {
+		!matches!(self.optimize, None | Some(Optimization::Debug))
 	}
 
 	/// Cargo とキャッシュの両方で同じ順序の機能名を使う。

@@ -11,6 +11,7 @@
 | unicode-segmentation | 合成文字や絵文字の途中で入力カーソルを止めない | Unicode 表と文字列をたどる処理 | 編集・省略・折り返しの試験が必要 |
 | parley | フォント検索、多言語の文字整形と改行をまとめて処理する | 文字処理コード、フォント情報、整形結果のキャッシュ | TextSystem |
 | vello_cpu、glifo | GPU の有無に左右されず、図形と字形を描く | ラスター化コード、画素バッファと字形キャッシュ。解像度に応じて増える | Scene を受ける Renderer |
+| skrifa | 描き直す範囲を決めるために、字形が収まる枠をフォントから読む | parley と glifo が既に使う版を直接参照する。フォントごとに枠を 1 つ保持する | velix-render-cpu の範囲の見積もり |
 | rquickjs | Android と headless に組み込める QuickJS を呼び出す | JS エンジン本体、ヒープと評価済みモジュール。C のビルドが必要 | JsEngine。Apple では OS の JavaScriptCore、Web ではブラウザの JS を使う |
 | objc2、objc2-app-kit、objc2-foundation、objc2-core-foundation、objc2-core-graphics、objc2-quartz-core、objc2-ui-kit | Apple のウィンドウ、入力、画像、アクセシビリティを型付きで扱う | バインディングと OS オブジェクトへの参照。システムのフレームワークは同梱しない | 各 Apple ホストの実装 |
 | block2、dispatch2 | Apple のコールバックとメインスレッドへの引き渡しを担う | クロージャーとキューに残る参照 | タイマー、通知、開発時の接続処理、iOS の画像の展開 |
@@ -35,6 +36,7 @@
 | notify | 各 OS の変更通知を受け取る | 開発サーバーの監視対象とイベントのキュー | ファイル監視 |
 | tungstenite | 開発用 WebSocket を同期 API で処理する | 開発ホストと CLI のソケット、メッセージ用バッファ。配布接続は作らない | サーバーと DevLink |
 | getrandom、sha2 | 開発接続の一時値の生成、キャッシュや成果物の内容の照合を行う | CLI の計算コードとファイル読み出し用の領域 | 接続準備とキャッシュ管理 |
+| fonttools（Python） | 画像比較用の自作フォントを作り直す | 作り直すときだけ手動で入れる。通常のビルド、テスト、アプリには不要 | [生成スクリプト](crates/velix-render-cpu/tests/golden/make_font.py) と保存した画像 |
 | tempfile | 一時プロジェクトや Android ビルドの作業場所を隔離する | 作業ファイルのディスク容量と管理用のパス | テストとパッケージ作成 |
 
 CLI はワークスペース内の `velix-engine` を参照し、Engine と同じ CSS の読み取りで未対応の箇所を `check` や `dev` の端末に表示します。判定の一覧を CLI に写さないためで、外部パッケージは増えません。リリース版の CLI は Linux x86_64 で 12,303,792 バイトから 12,584,672 バイトに 280,880 バイト増えました。ビルド時間と実行時のメモリは未測定です。

@@ -266,6 +266,7 @@ impl State {
 					.first()
 					.map(crate::diagnostic::code)
 					.unwrap_or_default();
+
 				eprintln!("変換エラー {code}:\n{error}");
 				None
 			}
