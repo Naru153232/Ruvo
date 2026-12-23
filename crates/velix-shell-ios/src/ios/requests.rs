@@ -3,7 +3,6 @@
 //! 主な機能
 //! - 次の描画と、指定時刻の呼び出しの予約
 //! - キーボードの表示と、IME への変更の通知
-//! - 画像の読み込み結果の返答
 
 use std::ptr::NonNull;
 
@@ -25,7 +24,7 @@ impl RootController {
 				return;
 			};
 			action(host);
-			host.reject_images();
+			host.deliver_images();
 			host.take_requests()
 		};
 		// ここからは UIKit が Engine を読み返してもよい。

@@ -23,3 +23,15 @@
   ほかのOSと長時間の実行では測っていない。
 - **MPL-2.0**: cssparserと、それが使うdtoa-shortが該当する。変更せずに使う限り、Velix側のソースの公開義務は
   生じないが、配布物に著作権表示とソースの入手先を載せる必要がある。
+
+## iOSホスト
+
+| 依存 | 使う場所と目的 | 採用した理由 | ライセンス | 間接依存 | 置き換え |
+|---|---|---|---|---|---|
+| objc2 0.6 / objc2-foundation、-ui-kit、-quartz-core、-core-graphics、-core-foundation 0.3 | velix-shell-ios: UIKitなどOSの機能の呼び出し | SwiftやXcodeプロジェクトを足さず、cargoだけでビルドできる。型とスレッドの条件をコンパイラーが確かめるので `unsafe` が減る | MIT(objc2)、Zlib / Apache-2.0 / MIT(ほか) | 同じ配布元の10個ほど | `src/ios/` の中だけで使うので可能 |
+| block2 0.6 / dispatch2 0.3 | velix-shell-ios: タイマーの処理と、通信スレッドからメインスレッドへの受け渡し | 上と同じ配布元で、objc2-foundationなども使う | MIT、Zlib / Apache-2.0 / MIT | 0 | 可能 |
+
+- **容量**: リリースビルドの実行ファイルは約6 MB、シンボルを除くと約4.6 MB(arm64シミュレーター向け。
+  LinuxでSDKの代わりに空の定義を使ってリンクした値で、Xcodeでの値ではない)。
+- **不要なフレームワーク**: objc2-ui-kitの既定の機能により、使っていないCloudKitやCoreLocationもリンクされる。
+  起動時間への影響は測っていない。機能を絞れば外せる。
