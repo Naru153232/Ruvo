@@ -351,8 +351,8 @@ fn implementation(
 		) => Some("velix/core"),
 		(
 			"velix",
-			"Column" | "Container" | "Divider" | "Row" | "SafeAreaView" | "ScrollView" | "Spacer"
-			| "Stack",
+			"Column" | "Container" | "Divider" | "Grid" | "List" | "Row" | "SafeAreaView"
+			| "ScrollView" | "Spacer" | "Stack",
 		) => Some("velix/layout"),
 		("velix", "Checkbox" | "Icon" | "Progress" | "Radio" | "Slider" | "Spinner" | "Switch") => {
 			Some("velix/controls")
