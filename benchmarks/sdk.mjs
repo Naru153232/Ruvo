@@ -59,3 +59,20 @@ measure("batch-10000", () => {
 	});
 	assert.equal(commands, 1);
 });
+
+/** 毎回新しい JSX の見出しと一つの可変値を渡す。変更命令は末尾の一つだけになる。 */
+function fixedLabels(count, value) {
+	const labels = Array.from({ length: count }, (_, index) =>
+		jsx(Text, { className: "label", children: "項目 " + index }, index),
+	);
+	labels.push(jsx(Text, { className: "value", children: value }, count));
+	return jsx(View, { children: labels });
+}
+
+for (const count of [1000, 10000]) {
+	render(fixedLabels(count, -1));
+	measure("fixed-labels-" + count, (i) => {
+		render(fixedLabels(count, i));
+		assert.equal(commands, 1);
+	});
+}

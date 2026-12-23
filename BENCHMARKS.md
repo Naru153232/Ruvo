@@ -125,6 +125,28 @@ node --experimental-strip-types benchmarks/sdk.mjs
 
 [変換](crates/velix-compiler/examples/benchmark.rs) は 5 回の準備後に 100 回実行します。ファイルの書き込み、公式 TypeScript の型検査、ホストへの送信と描画を含みません。[SDK](benchmarks/sdk.mjs) は 3 回の準備後に Node.js で 30 回実行します。リストを作成して破棄する処理、キー付きの逆順配置、1 万件の状態変更をまとめる処理の所要時間です。Rust 側の処理は含みません。
 
+### 4.1 同じラベルを含むリストの更新
+
+```sh
+cargo run --locked --release -p velix-engine --example static_ui
+node --experimental-strip-types benchmarks/sdk.mjs
+```
+
+[測定用の画面](crates/velix-engine/examples/static_ui.rs) はキー入力のたびに全行の JSX を新しく作ります。各ラベルの後にカウンターを一つ置き、末尾だけ変える場合と全行の文字を変える場合を比べました。`d16dc1f` に同じ計測コードを置いたものと [末端の再利用](docs/decisions/static-ui.md) を適用した版で各 3 回実行し、各回 5 回の準備後に 30 回記録しました。表は各回の中央値と p95 をそれぞれ 3 回分の中央値で示します。[各回の結果](benchmarks/results/static-ui.json)
+
+| エンジン | ラベル数 | 書き換え数 | 変更前の中央値 | 変更後の中央値 | 変更前の p95 | 変更後の p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| QuickJS | 1,000 | 1 | 4.987 | 1.850 | 5.184 | 1.940 |
+| JavaScriptCore | 1,000 | 1 | 2.955 | 0.883 | 3.696 | 0.974 |
+| QuickJS | 1,000 | 1,001 | 5.179 | 2.812 | 5.261 | 2.927 |
+| JavaScriptCore | 1,000 | 1,001 | 3.087 | 1.225 | 3.841 | 1.846 |
+| QuickJS | 10,000 | 1 | 52.386 | 18.997 | 53.533 | 19.627 |
+| JavaScriptCore | 10,000 | 1 | 37.892 | 10.732 | 38.794 | 11.165 |
+
+計測範囲は JS エンジンの `event` 呼び出しです。変更命令の回収と内容の照合、Rust のレイアウトと描画は含みません。QuickJS で 1 万行を作り直した場合はこの区間だけでも 60 Hz の 1 フレーム分（約 16.67 ms）を超えます。
+
+Node.js では準備を 3 回とし、同様に 30 回ずつ 3 回実行しました。1 万行で末尾だけを変える場合の中央値は 6.403 ms から 1.795 ms、逆順への変更は 5.775 ms から 2.591 ms、生成と破棄は 4.791 ms から 3.948 ms になりました。
+
 ## 5. 反復更新
 
 ```sh

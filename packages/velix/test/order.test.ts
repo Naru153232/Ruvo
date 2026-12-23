@@ -50,3 +50,19 @@ test("異なる長さと並びを連続して適用する", () => {
 	}
 	arrange([]);
 });
+
+test("同じ先頭を残してからの入れ替え、末尾の削除と再追加でキーの所有者を保つ", () => {
+	arrange([1, 2, 3, 4]);
+	const [first, second, third, fourth] = host.root!.children;
+	assert.equal(arrange([1, 2, 4, 3]), 1);
+	assert.equal(host.root!.children[2], fourth);
+	assert.equal(host.root!.children[3], third);
+	assert.equal(arrange([1, 2]), 0);
+	assert.equal(host.root!.children[0], first);
+	assert.equal(host.root!.children[1], second);
+	assert.equal(arrange([1, 2, 3]), 2);
+	assert.notEqual(host.root!.children[2], third);
+	const snapshot = host.dump();
+	assert.throws(() => arrange([1, 2, 3, 2]), /重複/);
+	assert.equal(host.dump(), snapshot);
+});

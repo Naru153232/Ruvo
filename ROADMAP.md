@@ -16,7 +16,7 @@
 | 7 ネイティブ API | 一部対応 | [設定の保存、実行環境、配色、キーボードの高さ](docs/api/storage.md)、[文字列コピーと触覚](docs/api/device.md)、[テキストファイル](docs/api/files.md)、[ローカル通知と許可確認](docs/api/notifications.md)、[Android での撮影と Web の画像選択](docs/api/camera.md)、入力とライフサイクル通知。4 環境で設定とファイルの復元を確認 | 実端末での触覚とコピーの検証、書類の選択、機密情報の保存、実機での撮影と iOS 対応、通知以外の権限や予約通知などを用途別に提供 |
 | 8 複数環境 | 一部対応 | [WebAssembly と Canvas](crates/velix-shell-web)、4 環境同時開発、[画面なしの検査](crates/velix-shell-headless) | Windows と Linux のネイティブホスト、機種ごとの描画比較 |
 | 9 描画 | 一部対応 | CPU 描画、文字の成形、画像、スクロール、支援技術への情報提供 | GPU、再描画範囲の限定、高度な配置、読み上げの実機試験 |
-| 10 最適化 | 一部対応 | 依存単位の再変換、[同梱コードの遅延評価](docs/decisions/lazy.md)、ホストと Android DEX の再利用、[容量測定と古い世代の整理](docs/setup-and-cache.md)、開発用通信の分離、容量優先ビルド、保存、触覚、通知、撮影、数値補間の使用判定 | 配布ファイルの分割、静的 UI 解析、使用機能の抽出と未使用コード削減の拡張 |
+| 10 最適化 | 一部対応 | 依存単位の再変換、[固定の JSX の集計と末端の再利用](docs/decisions/static-ui.md)、[同梱コードの遅延評価](docs/decisions/lazy.md)、ホストと Android DEX の再利用、[容量測定と古い世代の整理](docs/setup-and-cache.md)、開発用通信の分離、容量優先ビルド、保存、触覚、通知、撮影、数値補間の使用判定 | 配布ファイルの分割、静的な部分木全体の再利用、使用機能の抽出と未使用コード削減の拡張 |
 | 11 開発支援 | 一部対応 | [導入](docs/getting-started/README.md)、[例](docs/examples/README.md)、[API](docs/api/README.md)、inspect と benchmark | エディター拡張、対話式の検査・計測、拡張機構、配布と API 安定化 |
 
 ## 画面遷移

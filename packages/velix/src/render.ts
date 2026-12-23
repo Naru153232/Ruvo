@@ -55,16 +55,50 @@ function sameKind(previous: Instance, node: VNode | string | null): boolean {
 	);
 }
 
+/**
+ * 同じ組み込み要素の末端だけを再利用する。オブジェクトと関数は内部の変更や
+ * 購読の有無を判断できない。アクセサーも通常の差分処理で読み取る。
+ */
+function reuseLeaf(
+	pass: Pass,
+	before: Extract<Instance, { kind: "host" }>,
+	props: VNode["props"],
+): Instance | null {
+	if (before.type === "input" || before.children.length !== 1) return null;
+	const child = before.children[0];
+	if (child.kind !== "text" && child.kind !== "empty") return null;
+	if (Object.getPrototypeOf(props) !== Object.prototype) return null;
+	const names = Object.getOwnPropertyNames(props);
+	if (names.length !== Object.keys(before.props).length) return null;
+	let text: string | number | undefined;
+	for (const name of names) {
+		const own = Object.getOwnPropertyDescriptor(props, name);
+		if (!own?.enumerable || !("value" in own)) return null;
+		const value = own.value;
+		if (typeof value === "function" || (typeof value === "object" && value !== null)) return null;
+		if (!Object.hasOwn(before.props, name)) return null;
+		if (Object.is(value, before.props[name])) continue;
+		if (name !== "children" || child.kind !== "text") return null;
+		if (typeof value !== "string" && typeof value !== "number") return null;
+		text = value;
+	}
+	if (text === undefined) return before;
+	// 属性と並びは同じなので、既存のテキストノードだけを更新する。
+	const children = [reconcile(pass, child, text)];
+	return { ...before, props: { ...props }, children };
+}
+
 /** 前回と次の指定を比べてインスタンスを作る。 */
 function reconcile(pass: Pass, previous: Instance | null, child: Child): Instance {
 	const node = toVNode(child);
 	const old = previous && sameKind(previous, node) ? previous : null;
 
-	if (node === null) return { kind: "empty" };
+	if (node === null) return old ?? { kind: "empty" };
 
 	if (typeof node === "string") {
 		if (old?.kind === "text") {
-			if (old.text !== node) pass.ops.push(["setText", old.id, node]);
+			if (old.text === node) return old;
+			pass.ops.push(["setText", old.id, node]);
 			return { kind: "text", id: old.id, text: node };
 		}
 		const id = runtime.nextId++;
@@ -106,12 +140,34 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 	}
 
 	const before = old?.kind === "host" ? old : null;
+	if (before) {
+		const reused = reuseLeaf(pass, before, node.props);
+		if (reused) return reused;
+	}
 	const id = before ? before.id : runtime.nextId++;
 	if (!before) pass.ops.push(["create", id, node.type]);
-	diffProps(pass, id, before?.props ?? {}, node.props);
-	const children = reconcileList(pass, before?.children ?? [], toList(node.props.children));
-	placeChildren(pass, id, before?.children.flatMap(hostIds) ?? [], children.flatMap(hostIds));
-	return { kind: "host", id, type: node.type, key: node.key, props: { ...node.props }, children };
+	// getter の結果を一度だけ読み、差分と次回の照合に同じ値を使う。
+	const props = { ...node.props };
+	if (!Object.hasOwn(props, "children") && "children" in node.props)
+		props.children = node.props.children;
+	diffProps(pass, id, before?.props ?? {}, props);
+	const children = reconcileList(pass, before?.children ?? [], toList(props.children));
+	if (!before || !sameOrder(before.children, children)) {
+		placeChildren(pass, id, before?.children.flatMap(hostIds) ?? [], children.flatMap(hostIds));
+	}
+	return { kind: "host", id, type: node.type, key: node.key, props, children };
+}
+
+/** 表示中のノードが同じ順で残る場合は、配置用の ID 配列を作らない。 */
+function sameOrder(before: Instance[], next: Instance[]): boolean {
+	if (before.length !== next.length) return false;
+	for (let i = 0; i < before.length; i++) {
+		const a = before[i];
+		const b = next[i];
+		if (a === b) continue;
+		if (!a || !b || !("id" in a && "id" in b) || a.id !== b.id) return false;
+	}
+	return true;
 }
 
 /** 子の指定を配列にする。 */
@@ -121,13 +177,28 @@ function toList(children: Child): Child[] {
 
 /** 子を key で対応付ける。key がなければ位置で対応付ける。 */
 function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instance[] {
+	// 単一の文字列や数値には key の照合も、外れるコンポーネントの後処理もない。
+	if (next.length === 1 && previous.length <= 1) {
+		const child = next[0];
+		const old = previous[0] ?? null;
+		if ((typeof child === "string" || typeof child === "number") && (!old || old.kind === "text")) {
+			return [reconcile(pass, old, child)];
+		}
+	}
 	/** key があれば key、なければ位置で枠の名前を作る。 */
 	const slot = (key: unknown, index: number) =>
 		key === null || key === undefined ? `#${index}` : `k${typeof key}:${key}`;
 	const old = new Map<string, Instance>();
-	previous.forEach((instance, i) =>
-		old.set(slot("key" in instance ? instance.key : null, i), instance),
-	);
+	let prefix = 0;
+	let indexed = false;
+	/** 先頭から同じ順に確定した子は照合表に載せない。 */
+	function indexRemaining(): void {
+		indexed = true;
+		for (let i = prefix; i < previous.length; i++) {
+			const item = previous[i];
+			if (item) old.set(slot("key" in item ? item.key : null, i), item);
+		}
+	}
 
 	const keys = new Set<string>();
 	// 同じ兄弟に同じ key が二度あると、次の描画で古い要素の所有者を見失う。
@@ -138,6 +209,15 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 			if (keys.has(name)) throw new Error("Velix: 同じ親の中で key が重複しています");
 			keys.add(name);
 		}
+		if (!indexed) {
+			const prior = previous[i];
+			if (i === prefix && prior && sameKind(prior, node)) {
+				prefix++;
+				return reconcile(pass, prior, child);
+			}
+			if (prefix === previous.length) return reconcile(pass, null, child);
+			indexRemaining();
+		}
 		const match = old.get(name);
 		if (match && sameKind(match, node)) {
 			old.delete(name);
@@ -146,6 +226,7 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 		return reconcile(pass, null, child);
 	});
 
+	if (!indexed && prefix < previous.length) indexRemaining();
 	for (const gone of old.values()) {
 		for (const id of hostIds(gone)) pass.ops.push(["remove", id]);
 		collectCleanups(pass, gone);
