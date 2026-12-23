@@ -17,6 +17,9 @@ pub struct Config {
 	pub name: String,
 	pub version: String,
 	pub app_id: Option<String>,
+	/// プロジェクトからの相対パスで指定する、正方形の PNG。
+	pub icon: Option<String>,
+	pub splash: Option<SplashScreen>,
 	pub platforms: Option<Vec<Platform>>,
 	pub permissions: Permissions,
 	pub development: Development,
@@ -37,6 +40,14 @@ pub struct Build {
 	pub optimize: Optimization,
 	pub tree_shaking: bool,
 	pub minify: bool,
+}
+
+/// 起動画面の指定。
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct SplashScreen {
+	pub image: Option<String>,
+	pub background_color: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -80,6 +91,8 @@ impl Default for Config {
 			name: "Velix".to_owned(),
 			version: "0.1.0".to_owned(),
 			app_id: None,
+			icon: None,
+			splash: None,
 			platforms: None,
 			permissions: Permissions::default(),
 			development: Development::default(),
