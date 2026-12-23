@@ -1,0 +1,213 @@
+//! アプリの型検査、画面を開かない操作テスト、配布ファイルの内訳と変換時間の測定。
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
+
+use anyhow::{Context, Result, ensure};
+use serde_json::json;
+use velix_compiler::{Compiler, UpdateSet};
+use velix_protocol::ServerMessage;
+
+use crate::config::Config;
+use crate::project;
+
+/// アプリを入力とするコマンドの共通引数。
+#[derive(clap::Args)]
+pub struct Project {
+	/// アプリのルートディレクトリ
+	#[arg(long, default_value = ".")]
+	pub root: PathBuf,
+	/// 最初に実行するファイル
+	#[arg(long, default_value = "src/App.tsx")]
+	pub entry: String,
+}
+
+/// 画面操作と最終表示の確認条件。
+#[derive(clap::Args)]
+pub struct Test {
+	#[command(flatten)]
+	pub project: Project,
+	/// 表示名または aria-label が一致するボタンを順に押す（複数回指定可）
+	#[arg(long)]
+	press: Vec<String>,
+	/// 操作後の画面にあるテキストやラベルを完全一致で検査する（複数回指定可）
+	#[arg(long, allow_negative_numbers = true)]
+	expect: Vec<String>,
+	/// 論理画面サイズ
+	#[arg(long, default_value = "800x600")]
+	size: String,
+	/// 操作後の画面を新規 PNG に保存する
+	#[arg(long)]
+	snapshot: Option<PathBuf>,
+	/// setup 済みの headless ホストだけを使う
+	#[arg(long)]
+	pub frozen: bool,
+}
+
+impl Test {
+	/// アプリごとに専用の一時領域を使い、テストが成功した場合だけ画像を公開する。
+	pub fn run(&self, host: &Path, files: UpdateSet) -> Result<()> {
+		let dir = tempfile::tempdir()?;
+		let data = dir.path().join("update.json");
+		fs::write(&data, ServerMessage::Update(files.into_update(1)).to_json())?;
+		let mut command = Command::new(host);
+		command
+			.arg(data)
+			.env("VELIX_HEADLESS_SIZE", &self.size)
+			.env("VELIX_HEADLESS_SCALE", "1")
+			.env_remove("VELIX_HEADLESS_OUT");
+		let image = dir.path().join("output.png");
+		if let Some(path) = &self.snapshot {
+			ensure!(
+				path.extension().is_some_and(|s| s == "png"),
+				"保存先には .png を指定してください"
+			);
+			ensure!(!path.try_exists()?, "{} は既に存在します", path.display());
+			command.env("VELIX_HEADLESS_OUT", &image);
+		}
+		for label in &self.press {
+			command.arg("--press").arg(label);
+		}
+		for label in &self.expect {
+			command.arg("--expect").arg(label);
+		}
+		let status = command
+			.status()
+			.context("headless ホストを実行できません")?;
+		ensure!(status.success(), "画面テストに失敗しました");
+		if let Some(path) = &self.snapshot {
+			let parent = path
+				.parent()
+				.filter(|s| !s.as_os_str().is_empty())
+				.unwrap_or(Path::new("."));
+			let mut file = tempfile::NamedTempFile::new_in(parent)?;
+			let mut frame = fs::File::open(image).context("画面が描画されませんでした")?;
+			ensure!(std::io::copy(&mut frame, &mut file)? > 0, "画面が空です");
+			file.persist_noclobber(path)?;
+			println!("画像を保存しました {}", path.display());
+		}
+		println!(
+			"テスト成功 • 操作 {} 件、表示確認 {} 件",
+			self.press.len(),
+			self.expect.len()
+		);
+		Ok(())
+	}
+}
+
+impl Project {
+	/// 通常のビルドと同じ手順で設定と依存関係を検査する。
+	pub fn checked(&self, source: &Path) -> Result<(Config, UpdateSet)> {
+		let config = Config::load(&self.root)?;
+		Ok((config, project::checked(&self.root, source, &self.entry)?))
+	}
+
+	/// アプリを起動せず、依存ファイルとホストを除いた配布時の容量を報告する。
+	pub fn inspect(&self, source: &Path, json: bool) -> Result<()> {
+		let (config, files) = self.checked(source)?;
+		let build = config.build;
+		let bytes = files
+			.bundle_with_options(build.tree_shaking, build.minify)?
+			.len();
+		let report = |id: &str, size: usize| json!({ "id": id, "bytes": size });
+		let modules: Vec<_> = files
+			.modules
+			.iter()
+			.map(|m| report(&m.id, m.code.len()))
+			.collect();
+		let styles: Vec<_> = files
+			.styles
+			.iter()
+			.map(|s| report(&s.id, s.css.len()))
+			.collect();
+		let assets: Vec<_> = files
+			.assets
+			.iter()
+			.map(|a| report(&a.id, a.data.len()))
+			.collect();
+		if json {
+			println!(
+				"{}",
+				json!({
+					"entry": files.entry, "bundleBytes": bytes,
+					"modules": modules, "styles": styles, "assets": assets,
+				})
+			);
+		} else {
+			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
+			println!("変換後、圧縮前の各ファイル");
+			for item in modules.iter().chain(&styles).chain(&assets) {
+				println!(
+					"{:>10}  {}",
+					item["bytes"],
+					item["id"].as_str().unwrap_or_default()
+				);
+			}
+		}
+		Ok(())
+	}
+
+	/// 実ファイルを書き換えずに、型検査を除いた全変換と再変換を繰り返して測る。
+	pub fn benchmark(&self, source: &Path, iterations: u32, json: bool) -> Result<()> {
+		self.checked(source)?;
+		let root = self.root.canonicalize()?;
+		let mut compiler = Compiler::new(&root, &self.entry);
+		compiler.build_all()?;
+		let entry = [root.join(&self.entry)];
+		let mut reports = Vec::new();
+		for name in ["full", "entry-unchanged"] {
+			let mut samples = Vec::new();
+			for _ in 0..iterations + 5 {
+				let start = Instant::now();
+				if name == "full" {
+					compiler.build_all()?;
+				} else {
+					compiler.apply_changes(&entry)?;
+				}
+				samples.push(start.elapsed().as_secs_f64() * 1000.0);
+			}
+			let (mean, median, p95) = summarize(&mut samples[5..]);
+			reports.push(
+				json!({ "name": name, "iterations": iterations, "unit": "ms",
+				"mean": mean, "median": median, "p95": p95 }),
+			);
+			if !json {
+				println!(
+					"{name}  {iterations} 回  平均 {mean:.3} ms  中央値 {median:.3} ms  p95 {p95:.3} ms"
+				);
+			}
+		}
+		if json {
+			println!("{}", serde_json::to_string(&reports)?);
+		}
+		Ok(())
+	}
+}
+
+/// 1 件以上の試行から平均、中央値、上から 5% の境界を返す。
+fn summarize(samples: &mut [f64]) -> (f64, f64, f64) {
+	samples.sort_by(f64::total_cmp);
+	let n = samples.len();
+	let median = (samples[(n - 1) / 2] + samples[n / 2]) / 2.0;
+	(
+		samples.iter().sum::<f64>() / n as f64,
+		median,
+		samples[(n * 95).div_ceil(100) - 1],
+	)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 件数が偶数・奇数・1 件のときに丸め位置を確認する。
+	#[test]
+	fn statistics() {
+		assert_eq!(summarize(&mut [3.0]), (3.0, 3.0, 3.0));
+		assert_eq!(summarize(&mut [4.0, 1.0, 3.0, 2.0]), (2.5, 2.5, 4.0));
+		let mut times: Vec<_> = (1..=100).rev().map(f64::from).collect();
+		assert_eq!(summarize(&mut times), (50.5, 50.5, 95.0));
+	}
+}

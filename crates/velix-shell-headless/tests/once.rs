@@ -127,3 +127,31 @@ fn imported_images_are_drawn() {
 	let [red, green, blue, _] = center(&directory).1;
 	assert!((126..=128).contains(&red) && green == 255 && red == blue);
 }
+
+/// ボタンの名前で操作し、期待したラベルがない場合は失敗する。
+#[test]
+fn press_and_expect_labels() {
+	let folder = directory("labels");
+	let change = r#"commit([['prop',1,'aria-label','押しました']]);"#;
+	let labeled = update(change).replace("['root',1]", "['prop',1,'aria-label','試す'],['root',1]");
+	let output = run(
+		&folder,
+		&labeled,
+		&[
+			"--expect",
+			"試す",
+			"--press",
+			"試す",
+			"--expect",
+			"押しました",
+		],
+	);
+	assert!(output.status.success(), "{output:?}");
+	for args in [
+		["--expect", "押しました"],
+		["--press", "ない"],
+		["--tap", "NaN,10"],
+	] {
+		assert!(!run(&folder, &labeled, &args).status.success());
+	}
+}

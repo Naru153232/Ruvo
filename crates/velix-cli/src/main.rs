@@ -12,6 +12,7 @@ mod platform;
 mod project;
 mod server;
 mod typecheck;
+mod verification;
 mod watch;
 
 use std::path::{Path, PathBuf};
@@ -37,6 +38,29 @@ struct Cli {
 enum Command {
 	/// カウンター付きのプロジェクトを作成する
 	Create { name: PathBuf },
+	/// 既存ディレクトリにカウンター付きの雛形を作成する
+	Init {
+		#[arg(long, default_value = ".")]
+		root: PathBuf,
+	},
+	/// 型検査後、ウィンドウを開かずに画面を描いてボタンや表示をテストする
+	Test(verification::Test),
+	/// 変換したファイルと配布用 JavaScript の容量を表示する
+	Inspect {
+		#[command(flatten)]
+		project: verification::Project,
+		#[arg(long)]
+		json: bool,
+	},
+	/// 型検査と描画を除いたアプリの変換時間を計測する
+	Benchmark {
+		#[command(flatten)]
+		project: verification::Project,
+		#[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u32).range(1..=10000))]
+		iterations: u32,
+		#[arg(long)]
+		json: bool,
+	},
 	/// 利用可能な仮想端末の名前と識別子を表示する
 	Devices {
 		platform: Option<Platform>,
@@ -118,6 +142,26 @@ fn run(cli: Cli) -> Result<()> {
 
 	match cli.command {
 		Command::Create { name } => return project::create(&name, &source),
+		Command::Init { root } => return project::init(&root, &source),
+		Command::Test(test) => {
+			let (source, home, toolchain) = build_env()?;
+			let (_, files) = test.project.checked(&source)?;
+			let target = prepare(
+				&home,
+				&source,
+				&toolchain,
+				Platform::Headless,
+				test.frozen,
+				&LaunchOptions::default(),
+			)?;
+			return test.run(&target.artifact, files);
+		}
+		Command::Inspect { project, json } => return project.inspect(&source, json),
+		Command::Benchmark {
+			project,
+			iterations,
+			json,
+		} => return project.benchmark(&source, iterations, json),
 		Command::Check { root, entry } => return project::check(&root, &source, &entry),
 		Command::Devices { platform, json } => return devices::list(platform, json),
 		Command::Doctor { platform, json } => return doctor::run(&source, platform, json),

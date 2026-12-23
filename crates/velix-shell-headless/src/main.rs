@@ -10,6 +10,7 @@
 //! - `VELIX_HEADLESS_SIZE`: 画面の大きさ。例: `800x600`(既定)。
 //! - `VELIX_HEADLESS_SCALE`: 物理ピクセルの倍率。既定は1。
 
+mod actions;
 mod app;
 mod host;
 mod picture;
@@ -19,7 +20,7 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
 use velix_dev_client::{DevConfig, DevLink, LinkEvent};
-use velix_platform::{Point, Viewport};
+use velix_platform::Viewport;
 use velix_protocol::ServerMessage;
 
 use app::App;
@@ -47,15 +48,7 @@ fn main() -> ExitCode {
 fn viewport() -> Result<Viewport> {
 	let variable = |name, default: &str| std::env::var(name).unwrap_or_else(|_| default.to_owned());
 	let size = variable("VELIX_HEADLESS_SIZE", "800x600");
-	let (width, height) = size
-		.split_once('x')
-		.ok_or("VELIX_HEADLESS_SIZE は 800x600 の形で指定してください")?;
-	let scale = variable("VELIX_HEADLESS_SCALE", "1");
-	Ok(Viewport::new(
-		width.parse()?,
-		height.parse()?,
-		scale.parse()?,
-	))
+	actions::viewport(&size, &variable("VELIX_HEADLESS_SCALE", "1"))
 }
 
 /// 開発サーバーにつなぎ、止められるまで更新を反映する。
@@ -100,19 +93,7 @@ fn run_once(file: &str, arguments: &[String]) -> Result<()> {
 	let mut app = App::new(viewport()?, Some(0.0))?;
 	app.engine.apply_update(update);
 	app.finish_motion()?;
-	for pair in arguments.chunks(2) {
-		let ["--tap", position] = [&*pair[0], pair.get(1).map_or("", |text| text)] else {
-			return Err(format!("知らない引数です: {}", pair[0]).into());
-		};
-		let (x, y) = position
-			.split_once(',')
-			.ok_or("--tap は x,y で指定してください")?;
-		app.tap(Point {
-			x: x.parse()?,
-			y: y.parse()?,
-		});
-		app.finish_motion()?;
-	}
+	let result = actions::execute(&mut app, arguments);
 	let failed = app.take_messages().into_iter().any(|message| {
 		println!("{}", message.to_json());
 		matches!(message, velix_protocol::EngineMessage::Error(_))
@@ -120,5 +101,5 @@ fn run_once(file: &str, arguments: &[String]) -> Result<()> {
 	if failed {
 		return Err("アプリでエラーが起きました".into());
 	}
-	Ok(())
+	result
 }

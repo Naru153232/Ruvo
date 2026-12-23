@@ -93,3 +93,69 @@ fn check_reports_source_location() {
 	assert!(!out.status.success());
 	assert!(String::from_utf8_lossy(&out.stderr).contains("test.tsx:1:"));
 }
+
+/// 既存のフォルダで初期化しても、無関係なファイルと無視設定を変更しない。
+#[test]
+fn init_preserves_existing_files() {
+	let tmp = tempfile::tempdir().unwrap();
+	let root = tmp.path();
+	fs::write(root.join(".gitignore"), "custom\n").unwrap();
+	fs::write(root.join("notes.txt"), "手元のメモ").unwrap();
+	let first = run(root, &["init"]);
+	assert!(first.status.success(), "{first:?}");
+	assert!(root.join("types/velix/config.ts").is_file());
+	assert!(root.join("src/App.tsx").is_file());
+	assert_eq!(
+		fs::read_to_string(root.join(".gitignore")).unwrap(),
+		"custom\n"
+	);
+	assert_eq!(
+		fs::read_to_string(root.join("notes.txt")).unwrap(),
+		"手元のメモ"
+	);
+	fs::write(root.join("src/App.tsx"), "編集後").unwrap();
+	assert!(!run(root, &["init"]).status.success());
+	assert_eq!(
+		fs::read_to_string(root.join("src/App.tsx")).unwrap(),
+		"編集後"
+	);
+}
+
+/// 一部だけ雛形が作られてしまわないよう、衝突は最初に調べる。
+#[test]
+fn init_rejects_conflicts_before_writing() {
+	let tmp = tempfile::tempdir().unwrap();
+	let root = tmp.path();
+	fs::write(root.join("package.json"), "{}").unwrap();
+	assert!(!run(root, &["init"]).status.success());
+	assert!(!root.join("src").exists());
+	assert!(!root.join("types").exists());
+	assert!(!root.join("tsconfig.json").exists());
+}
+
+/// 実行環境や通信が必要になる前に、設定とオプションの矛盾を指摘する。
+#[test]
+fn configuration_precedes_launch() {
+	let tmp = tempfile::tempdir().unwrap();
+	let root = tmp.path();
+	fs::write(
+		root.join("velix.config.ts"),
+		"export default { platforms: ['web'] }",
+	)
+	.unwrap();
+	for action in ["dev", "build"] {
+		let rejected = run(root, &[action, "android"]);
+		assert!(!rejected.status.success());
+		assert!(String::from_utf8_lossy(&rejected.stderr).contains("platforms"));
+	}
+	assert!(
+		!run(root, &["benchmark", "--iterations", "0"])
+			.status
+			.success()
+	);
+	assert!(
+		!run(root, &["build", "web", "--format", "ipa"])
+			.status
+			.success()
+	);
+}

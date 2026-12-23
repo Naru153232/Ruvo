@@ -47,6 +47,28 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 			root.display()
 		)
 	})?;
+	populate(root, name, source)
+}
+
+/// 既存フォルダでは衝突をすべて確認してから生成し、既存の .gitignore には触れない。
+pub fn init(root: &Path, source: &Path) -> Result<()> {
+	let root = root
+		.canonicalize()
+		.context("既存のディレクトリを指定してください")?;
+	ensure!(root.is_dir(), "ディレクトリを指定してください");
+	for name in ["src", "types", "tsconfig.json", "package.json"] {
+		match root.join(name).symlink_metadata() {
+			Err(err) if err.kind() == std::io::ErrorKind::NotFound => (),
+			Ok(_) => bail!("{name} は既にあります。既存のファイルは上書きしません"),
+			Err(err) => return Err(err.into()),
+		}
+	}
+	let name = name_of(&root).unwrap_or("velix-app");
+	populate(&root, name, source)
+}
+
+/// 新しいプロジェクトのアプリと SDK の型を同じ版から生成する。
+fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	fs::create_dir(root.join("src"))?;
 	fs::create_dir(root.join("types"))?;
 	fs::create_dir(root.join("types/velix"))?;
@@ -70,6 +92,9 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 			".velix/\nnode_modules/\ndist/\n.DS_Store\n.env\n",
 		),
 	] {
+		if file == ".gitignore" && root.join(file).symlink_metadata().is_ok() {
+			continue;
+		}
 		File::create_new(root.join(file))?.write_all(text.as_bytes())?;
 	}
 	for (_, file, text) in velix_compiler::SDK_SOURCES {
@@ -146,7 +171,7 @@ pub fn checked(root: &Path, source: &Path, entry: &str) -> Result<velix_compiler
 	if !status.success() {
 		bail!("TypeScript の型検査に失敗しました。上記の箇所を修正してください");
 	}
-	println!(
+	eprintln!(
 		"検査成功 • モジュール {} 件、CSS {} 件",
 		update.modules.len(),
 		update.styles.len()
