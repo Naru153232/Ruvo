@@ -11,9 +11,7 @@ use anyhow::{Context, Result, ensure};
 use super::emulator::Device;
 use crate::platform::App;
 
-const ID: &str = "dev.velix.shell";
-const ACTIVITY: &str = "dev.velix.shell/.MainActivity";
-const SETTINGS: &str = "files/velix-dev.json";
+use velix_android_package::{ACTIVITY, APPLICATION_ID as ID, DEV_CONFIG_PATH as SETTINGS};
 const SAVE: &str =
 	"run-as dev.velix.shell sh -c 'umask 077 && mkdir -p files && cat > files/velix-dev.json'";
 

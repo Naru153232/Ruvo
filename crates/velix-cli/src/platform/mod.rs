@@ -4,7 +4,6 @@
 //! - `velix dev <platform>` の指定と、対応状況
 //! - iOS、Android などを足すときに実装する [`Driver`]
 
-#[cfg(test)]
 mod android;
 mod desktop;
 mod http;
@@ -34,7 +33,7 @@ pub enum Platform {
 /// 起動のときの指定。使わないプラットフォームは無視する。
 #[derive(Debug, Clone, Default, clap::Args)]
 pub struct LaunchOptions {
-	/// ios: シミュレーターの名前（例: "iPhone 16"）
+	/// iOS のシミュレーター名・UDID または Android の AVD 名・エミュレーターの ID
 	#[arg(long)]
 	pub device: Option<String>,
 	/// web: 配信するポート（省略時は空いているポート）
@@ -85,17 +84,18 @@ impl Platform {
 	}
 
 	/// 対応していればドライバーを返す。
-	pub fn driver(self) -> Result<Box<dyn Driver>> {
+	pub fn driver(self, options: Option<&LaunchOptions>) -> Result<Box<dyn Driver>> {
 		let desktop = |package| Box::new(desktop::Desktop::new(self.name(), package));
 		match self {
 			Platform::Macos if cfg!(target_os = "macos") => Ok(desktop("velix-shell-macos")),
 			Platform::Macos => bail!("macos は macOS 上でのみ実行できます"),
 			Platform::Headless => Ok(desktop("velix-shell-headless")),
 			Platform::Web => Ok(Box::new(web::Web)),
+			Platform::Android => Ok(Box::new(android::Android::new(options)?)),
 			Platform::Ios if cfg!(target_os = "macos") => Ok(Box::new(ios::Ios)),
 			Platform::Ios => bail!("ios は macOS 上でのみ実行できます"),
 			_ => bail!(
-				"{} はまだ対応していません。今使えるのは macos、ios、web、headless（画面なし）です",
+				"{} はまだ対応していません。今使えるのは macos、ios、android、web、headless（画面なし）です",
 				self.name()
 			),
 		}

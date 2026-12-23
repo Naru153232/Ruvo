@@ -32,8 +32,11 @@ impl Driver for Ios {
 			package: PACKAGE,
 			target: target.to_string(),
 			env: vec![
-				("IPHONEOS_DEPLOYMENT_TARGET", DEPLOYMENT_TARGET.to_string()),
-				("VELIX_IOS_SDK", sdk.trim().to_string()),
+				(
+					"IPHONEOS_DEPLOYMENT_TARGET".into(),
+					DEPLOYMENT_TARGET.into(),
+				),
+				("VELIX_IOS_SDK".into(), sdk.trim().into()),
 			],
 		})
 	}

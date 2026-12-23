@@ -73,6 +73,7 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 		if entry.file_type()?.is_dir()
 			&& !NON_ENGINE_CRATES.contains(&name.as_str())
 			&& (!name.starts_with("velix-shell-") || name == build.package)
+			&& (name != "velix-android-package" || build.platform == "android")
 		{
 			collect(&entry.path(), &format!("crates/{name}"), &mut files)?;
 		}
@@ -105,7 +106,7 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	}
 	for (name, value) in &build.env {
 		feed(name.as_bytes());
-		feed(value.as_bytes());
+		feed(value.as_encoded_bytes());
 	}
 	for (name, path) in files {
 		feed(name.as_bytes());

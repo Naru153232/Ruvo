@@ -2262,6 +2262,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "tungstenite",
+ "velix-android-package",
  "velix-compiler",
  "velix-protocol",
 ]

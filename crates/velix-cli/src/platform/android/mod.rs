@@ -3,6 +3,84 @@
 mod emulator;
 mod session;
 
+use anyhow::{Context, Result};
+use std::path::{Path, PathBuf};
+use velix_android_package::{
+	Abi, AndroidSdk, ApkInputs, LIBRARY_FILE, NativeLibrary, SHELL_PACKAGE,
+};
+
+use super::{App, Driver, LaunchOptions};
+use crate::cache::{Build, Toolchain};
+
+/// setup はホスト CPU に対応した ABI を選び、dev は接続した仮想端末の ABI を使う。
+pub struct Android {
+	sdk: AndroidSdk,
+	device: Option<emulator::Device>,
+	abi: Abi,
+}
+
+impl Android {
+	/// SDK を先に検査してから、dev のときだけ指定された仮想端末を起動する。
+	pub fn new(options: Option<&LaunchOptions>) -> Result<Self> {
+		let sdk = AndroidSdk::find()?;
+		let device = options
+			.map(|opt| emulator::Device::connect(opt.device.as_deref()))
+			.transpose()?;
+		let abi = device
+			.as_ref()
+			.map(|d| d.abi)
+			.unwrap_or(if cfg!(target_arch = "aarch64") {
+				Abi::Arm64
+			} else {
+				Abi::X86_64
+			});
+		Ok(Self { sdk, device, abi })
+	}
+}
+
+impl Driver for Android {
+	/// 端末と SDK の組み合わせごとに成果物をキャッシュする。
+	fn build(&self, _toolchain: &Toolchain) -> Result<Build> {
+		let mut env = self.sdk.cargo_env(self.abi);
+		env.push(("VELIX_ANDROID_SDK".into(), self.sdk.fingerprint().into()));
+		Ok(Build {
+			platform: "android",
+			package: SHELL_PACKAGE,
+			target: self.abi.rust_target().into(),
+			env,
+		})
+	}
+
+	/// Java 側の Activity とネイティブライブラリを開発用 APK にまとめる。
+	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
+		let output = release_dir.join("Velix.apk");
+		self.sdk.package(&ApkInputs {
+			shell: &source.join("crates").join(SHELL_PACKAGE),
+			libraries: &[NativeLibrary {
+				abi: self.abi,
+				path: &release_dir.join(LIBRARY_FILE),
+			}],
+			output: &output,
+		})?;
+		Ok(output)
+	}
+
+	/// 準備した端末に APK と今回の接続設定を渡す。
+	fn launch(
+		&self,
+		artifact: &Path,
+		url: &str,
+		token: &str,
+		_options: &LaunchOptions,
+	) -> Result<Box<dyn App>> {
+		let device = self
+			.device
+			.clone()
+			.context("Android 仮想端末の指定が必要です")?;
+		session::launch(device, artifact, url, token)
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -13,7 +91,7 @@ mod tests {
 	fn connect_to_avd() {
 		let device = emulator::Device::connect(None).unwrap();
 		assert!(matches!(
-			device.target,
+			device.abi.rust_target(),
 			"aarch64-linux-android" | "x86_64-linux-android"
 		));
 	}

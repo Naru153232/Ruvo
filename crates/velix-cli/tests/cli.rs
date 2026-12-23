@@ -193,7 +193,7 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 fn unsupported_platforms_say_so() {
 	let dir = tempfile::tempdir().unwrap();
 	fake_source(dir.path());
-	for platform in ["android", "windows", "linux"] {
+	for platform in ["windows", "linux"] {
 		let out = velix(dir.path(), dir.path())
 			.args(["dev", platform])
 			.output()

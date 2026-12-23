@@ -107,7 +107,7 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Setup { platforms } => {
 			let (source, home, toolchain) = build_env()?;
 			for platform in or_host(platforms)? {
-				let driver = platform.driver()?;
+				let driver = platform.driver(None)?;
 				match cache::setup(&home, &source, &toolchain, driver.as_ref())? {
 					cache::Setup::Cached(path) => println!("準備済みです: {}", path.display()),
 					cache::Setup::Built(path) => println!("保存しました: {}", path.display()),
@@ -124,7 +124,7 @@ fn run(cli: Cli) -> Result<()> {
 			let (source, home, toolchain) = build_env()?;
 			let targets = or_host(platforms)?
 				.into_iter()
-				.map(|platform| prepare(&home, &source, &toolchain, platform, frozen))
+				.map(|platform| prepare(&home, &source, &toolchain, platform, frozen, &options))
 				.collect::<Result<Vec<_>>>()?;
 			let root = root
 				.canonicalize()
@@ -150,8 +150,9 @@ fn prepare(
 	toolchain: &cache::Toolchain,
 	platform: Platform,
 	frozen: bool,
+	options: &LaunchOptions,
 ) -> Result<dev::Target> {
-	let driver = platform.driver()?;
+	let driver = platform.driver(Some(options))?;
 	let build = driver.build(toolchain)?;
 	let key = cache::engine_key(source, toolchain, &build)?;
 	let artifact = match cache::lookup(home, &build, &key) {

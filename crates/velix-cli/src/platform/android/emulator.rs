@@ -11,11 +11,11 @@ use crate::devices::avd_names;
 use crate::doctor::android_home;
 
 /// アプリを導入してよい、起動済みの仮想端末。すべての操作でシリアル番号を明示する。
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Device {
 	adb: PathBuf,
 	serial: String,
-	pub target: &'static str,
+	pub abi: velix_android_package::Abi,
 }
 
 /// SDK のインストール先からツールを探す。
@@ -42,13 +42,11 @@ fn serials(list: &str) -> impl Iterator<Item = &str> {
 	})
 }
 
-/// Android の ABI から Rust のターゲットを求める。
-pub fn target(abi: &str) -> Result<&'static str> {
-	match abi {
-		"arm64-v8a" => Ok("aarch64-linux-android"),
-		"x86_64" => Ok("x86_64-linux-android"),
-		_ => bail!("Android の CPU {abi} は未対応です。arm64-v8a または x86_64 を指定してください"),
-	}
+/// Android の ABI から対応するビルド種別を取得する。
+fn abi(name: &str) -> Result<velix_android_package::Abi> {
+	velix_android_package::Abi::from_device(name).with_context(|| {
+		format!("Android の CPU {name} は未対応です。arm64-v8a または x86_64 を指定してください")
+	})
 }
 
 /// 起動中なら AVD 名とシリアルの両方で選べる。無指定なら起動中の端末を優先する。
@@ -62,7 +60,7 @@ fn running(adb: &std::path::Path, requested: Option<&str>) -> Result<Option<Devi
 		let device = Device {
 			adb: adb.to_owned(),
 			serial: serial.to_string(),
-			target: "",
+			abi: velix_android_package::Abi::Arm64,
 		};
 		let Ok(name) = device.read(&["emu", "avd", "name"]) else {
 			continue;
@@ -115,11 +113,15 @@ impl Device {
 		let api: u32 = device
 			.read(&["shell", "getprop", "ro.build.version.sdk"])?
 			.parse()?;
-		ensure!(api >= 26, "Android 8.0 (API 26) 以上が必要です");
-		device.target = target(&device.read(&["shell", "getprop", "ro.product.cpu.abi"])?)?;
+		ensure!(
+			api >= velix_android_package::MIN_SDK,
+			"Android 8.0 (API 26) 以上が必要です"
+		);
+		device.abi = abi(&device.read(&["shell", "getprop", "ro.product.cpu.abi"])?)?;
 		eprintln!(
 			"Android 仮想端末 {} • API {api} • {}",
-			device.serial, device.target
+			device.serial,
+			device.abi.rust_target()
 		);
 		Ok(device)
 	}
@@ -162,7 +164,7 @@ pub fn test_device(binary: PathBuf) -> Device {
 	Device {
 		adb: binary,
 		serial: "emulator-5554".to_string(),
-		target: "aarch64-linux-android",
+		abi: velix_android_package::Abi::Arm64,
 	}
 }
 
@@ -180,8 +182,11 @@ mod tests {
 	/// 対応 ABI は二種類だけに限定する。
 	#[test]
 	fn targets_match_the_device() {
-		assert_eq!(target("arm64-v8a").unwrap(), "aarch64-linux-android");
-		assert_eq!(target("x86_64").unwrap(), "x86_64-linux-android");
-		assert!(target("armeabi-v7a").is_err());
+		assert_eq!(
+			abi("arm64-v8a").unwrap().rust_target(),
+			"aarch64-linux-android"
+		);
+		assert_eq!(abi("x86_64").unwrap().rust_target(), "x86_64-linux-android");
+		assert!(abi("armeabi-v7a").is_err());
 	}
 }

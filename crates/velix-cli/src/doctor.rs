@@ -49,7 +49,27 @@ fn android_checks(checks: &mut Vec<(&str, bool, &str)>) {
 	let ndk = root.join("ndk").read_dir().is_ok_and(|mut items| {
 		items.any(|entry| entry.is_ok_and(|e| e.path().join("source.properties").is_file()))
 	});
+	let abi = if cfg!(target_arch = "aarch64") {
+		velix_android_package::Abi::Arm64
+	} else {
+		velix_android_package::Abi::X86_64
+	};
 	checks.extend([
+		(
+			"Rust / Android",
+			rust_target(abi.rust_target()),
+			"rustup target add で仮想端末の CPU 用の Android ターゲットを追加してください",
+		),
+		(
+			"Android Emulator",
+			crate::devices::avd_names().is_ok_and(|items| !items.is_empty()),
+			"Android Studio の Device Manager で API 26 以上の仮想端末を作成してください",
+		),
+		(
+			"Android build-tools",
+			velix_android_package::AndroidSdk::find().is_ok(),
+			"JDK、SDK platform、build-tools、NDK の場所とバージョンを確認してください",
+		),
 		(
 			"Java",
 			available("java", &["-version"]),

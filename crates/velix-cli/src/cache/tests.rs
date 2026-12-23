@@ -75,7 +75,7 @@ fn key_changes_only_with_engine_inputs() {
 	}
 
 	let with_env = Build {
-		env: vec![("SDK", "18".into())],
+		env: vec![("SDK".into(), "18".into())],
 		..build()
 	};
 	assert_ne!(

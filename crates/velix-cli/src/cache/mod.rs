@@ -39,7 +39,7 @@ pub struct Build {
 	pub package: &'static str,
 	pub target: String,
 	/// cargo に渡す環境変数。キーにも含めるので、結果を変える値はここに置く。
-	pub env: Vec<(&'static str, String)>,
+	pub env: Vec<(String, std::ffi::OsString)>,
 }
 
 /// 1つのキャッシュのディレクトリ。
@@ -181,7 +181,7 @@ fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
 }
 
 /// ソースの場所で cargo を実行する。
-fn cargo(source: &Path, args: &[&str], env: &[(&str, String)]) -> Result<()> {
+fn cargo(source: &Path, args: &[&str], env: &[(String, std::ffi::OsString)]) -> Result<()> {
 	let status = Command::new("cargo")
 		.args(args)
 		.envs(env.iter().map(|(k, v)| (k, v)))
