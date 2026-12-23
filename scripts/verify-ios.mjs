@@ -65,8 +65,11 @@ function test(root, id, scheme, filters, sample) {
 		"-destination", "platform=iOS Simulator,id=" + id,
 		"-derivedDataPath", join(root, "Derived"),
 		"-parallel-testing-enabled", "NO", "-collect-test-diagnostics", "never",
+		// 終了処理の待機中にも失敗を検出する。初回の通知サービスの準備には 100 秒まで許す。
+		"-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "180",
+		"-maximum-test-execution-time-allowance", "240",
 		"-resultBundlePath", report, ...settings, ...filters, "test",
-	], { cwd: root, stdio: "inherit" });
+	], { cwd: root, stdio: "inherit", timeout: 900000, killSignal: "SIGINT" });
 	// フィルターが古くなって 0 件で終了しても、検査の成功として扱わない。
 	const summary = JSON.parse(execFileSync("xcrun", [
 		"xcresulttool", "get", "test-results", "summary", "--path", report,
