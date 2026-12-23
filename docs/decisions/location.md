@@ -13,7 +13,7 @@ Web の `getCurrentPosition` は一件だけ必要な場合に簡単に使えま
 - 位置を求める[操作](../../packages/velix/src/location.ts)は、通知や撮影と共通の押下の記録を消費します。許可状態の照会だけでは位置を取得しません。Web の監視は背面に移ったときも停止します。
 - Web では高精度を要求せず、過去の値の再利用を要求しません。測位に 15 秒、許可待ちを含む SDK の待機に 30 秒の上限を設けます。タイマーは実行環境の停止や負荷で遅れる場合があります。[Geolocation のオプション](https://www.w3.org/TR/geolocation/#position_options_interface)
 - [境界での検査](../../packages/velix/src/location-data.ts) は緯度、経度、水平精度、取得時刻を検証した上で 0.01 度単位に丸めます。緯度・経度のずれをそれぞれ最大 0.005 度と見込み、水平精度に 800 m を加えて目安として表示します。高度、方位、速度、識別子、測位元のエラー文は渡しません。SDK は履歴を保存しません。
-- [テスト用の代役](../../packages/velix/src/location-mock.ts) は OS に触れず、実際と同じ検査と丸めを使います。位置情報の型や代役だけを使うアプリにブラウザの測位処理は入りません。実行時 npm 依存や Rust 依存は追加していません。
+- [テスト用の代役](../../packages/velix/src/location-mock.ts) は OS に触れず、実際と同じ検査と丸めを使います。位置情報の型や代役だけを使うアプリにブラウザの測位処理は入りません。SDK に実行時 npm 依存は追加していません。Rust では、Apple 用のクレートだけが `objc2-core-location` を使います。
 
 ## Android の実装
 
