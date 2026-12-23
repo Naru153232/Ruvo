@@ -1,0 +1,22 @@
+<!doctype html>
+<!--
+	Web ホストの開発用ページ。画面はすべて canvas に描き、DOM は入力と診断だけに使う。
+-->
+<html lang="ja">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual"
+		/>
+		<title>Velix</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="host.css" />
+		<script type="module" src="main.js"></script>
+	</head>
+	<body>
+		<canvas id="velix-surface" tabindex="0"></canvas>
+		<div id="velix-safe-area"></div>
+		<div id="velix-diagnostics" role="alert" hidden></div>
+	</body>
+</html>

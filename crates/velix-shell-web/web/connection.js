@@ -1,0 +1,77 @@
+/**
+ * 開発サーバーとの WebSocket 接続を保つ。中身のメッセージは解釈しない。
+ *
+ * 主な機能
+ * - 接続と、間隔を広げながらの再接続
+ * - タブの復帰時の即時再接続
+ * - 接続状態の通知
+ */
+
+const FIRST_DELAY_MS = 250;
+const MAX_DELAY_MS = 5000;
+
+/**
+ * @typedef {object} ConnectionHandlers
+ * @property {() => void} onOpen 接続した。最初のメッセージを送ってよい
+ * @property {(text: string) => void} onMessage テキストを受け取った
+ * @property {(failures: number) => void} onClose 切れた。failures は連続して失敗した回数
+ */
+
+/** 切断されても自動でつなぎ直す接続。 */
+export class Connection {
+	/**
+	 * 接続を準備する。`connect` を呼ぶまで通信しない。
+	 *
+	 * @param {string} url 接続先
+	 * @param {ConnectionHandlers} handlers 通知先
+	 */
+	constructor(url, handlers) {
+		this.url = url;
+		this.handlers = handlers;
+		/** @type {WebSocket | null} */
+		this.socket = null;
+		this.failures = 0;
+		this.timer = 0;
+	}
+
+	/** まだつながっていなければ接続する。待機中の再接続は取り消してすぐに試す。 */
+	connect() {
+		clearTimeout(this.timer);
+		if (this.socket) {
+			return;
+		}
+		const socket = new WebSocket(this.url);
+		this.socket = socket;
+		socket.onopen = () => this.handlers.onOpen();
+		// メッセージが届くまでは成功とみなさない。トークン違いは接続直後に切られるため。
+		socket.onmessage = (event) => {
+			this.failures = 0;
+			if (typeof event.data === "string") {
+				this.handlers.onMessage(event.data);
+			}
+		};
+		socket.onclose = () => this.handleClose();
+	}
+
+	/** 切断を通知し、次の接続を予約する。 */
+	handleClose() {
+		this.socket = null;
+		this.failures += 1;
+		this.handlers.onClose(this.failures);
+		const delay = Math.min(FIRST_DELAY_MS * 2 ** (this.failures - 1), MAX_DELAY_MS);
+		this.timer = setTimeout(() => this.connect(), delay);
+	}
+
+	/**
+	 * テキストを送る。つながっていなければ捨てる。
+	 *
+	 * 再接続すると全件が届き直すため、古い応答を溜めておく必要はない。
+	 *
+	 * @param {string} text 送る内容
+	 */
+	send(text) {
+		if (this.socket?.readyState === WebSocket.OPEN) {
+			this.socket.send(text);
+		}
+	}
+}
