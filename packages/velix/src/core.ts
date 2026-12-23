@@ -12,6 +12,7 @@ export type {
 	Key,
 	KeyEvent,
 	PointerEvent,
+	Role,
 	ScrollEvent,
 	Style,
 	VNode,

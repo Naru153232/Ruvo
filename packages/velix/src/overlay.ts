@@ -7,7 +7,7 @@ type ViewProps = ElementProps["view"];
 
 export type ModalProps = Omit<ViewProps, "onPress" | "onClick"> & {
 	visible: boolean;
-	/** 背景を押すか、重ねた中で Escape か戻る操作をすると呼ぶ。閉じるのはアプリが行う。 */
+	/** 背景を押すか、Escape か戻る操作をすると呼ぶ。閉じるのはアプリが行う。 */
 	onClose?: () => void;
 };
 
@@ -31,6 +31,8 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 
 	return jsx("view", {
 		class: `velix-overlay velix-${kind}-overlay`,
+		// 閉じられる間は、Escape と OS の戻る操作の届け先になる。
+		velixBack: onClose ? true : undefined,
 		onPress: () => onClose?.(),
 		onKeyDown: (event: KeyEvent) => {
 			if (event.key === "Escape" || event.key === "GoBack") {
