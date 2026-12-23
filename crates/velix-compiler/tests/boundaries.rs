@@ -68,3 +68,31 @@ fn sdk_is_sent_only_with_full_updates() {
 	);
 	assert!(compiler.apply_changes(&[]).unwrap().is_empty());
 }
+
+/// パッケージ定義と公開ファイルは、対象のプロジェクトとパッケージ内に限定する。
+#[cfg(unix)]
+#[test]
+fn validates_package_locations() {
+	use std::os::unix::fs::symlink;
+
+	let tmp = tempfile::tempdir().unwrap();
+	let root = tmp.path().join("app");
+	let package = root.join("node_modules/ui");
+	let neighbour = root.join("node_modules/ui-extra");
+	fs::create_dir_all(&package).unwrap();
+	fs::create_dir_all(&neighbour).unwrap();
+	fs::write(root.join("app.ts"), "import 'ui';").unwrap();
+	fs::write(package.join("index.js"), "export const x = 1;").unwrap();
+	fs::write(neighbour.join("index.js"), "export const x = 2;").unwrap();
+	let outside = tmp.path().join("package.json");
+	fs::write(&outside, r#"{"main":"index.js"}"#).unwrap();
+	let manifest = package.join("package.json");
+	symlink(&outside, &manifest).unwrap();
+	let mut compiler = Compiler::new(&root, "app.ts");
+	assert!(compiler.build_all().is_err());
+	fs::remove_file(&manifest).unwrap();
+	fs::write(&manifest, r#"{"main":"../ui-extra/index.js"}"#).unwrap();
+	assert!(compiler.build_all().is_err());
+	fs::write(&manifest, r#"{"main":"./index.js"}"#).unwrap();
+	assert!(compiler.build_all().is_ok());
+}
