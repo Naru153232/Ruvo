@@ -42,11 +42,13 @@ const files = {
 import first, { count, bump as add } from "./lib";
 import * as all from "./barrel";
 import { isEven } from "./even";
+import styles from "./a.module.css";
 export { count } from "./lib";
 const before = count;
 add();
-export const result = { first, before, after: count, all: Object.keys(all).sort(), short: { count }, even: isEven(4) };
+export const result = { first, before, after: count, all: Object.keys(all).sort(), short: { count }, even: isEven(4), scoped: /^box_[0-9a-f]{8}$/.test(styles.box) };
 `,
+	"src/a.module.css": `.box { color: red; }`,
 	"src/lib.ts": `
 export let count = 1;
 export function bump() { count += 1; }
@@ -54,7 +56,8 @@ export default "first";
 `,
 	"src/barrel.ts": `export * from "./lib"; export * as parity from "./even";`,
 	"src/even.ts": `import { isOdd } from "./odd"; export const isEven = (n: number): boolean => n === 0 || isOdd(n - 1);`,
-	"src/odd.ts": `import { isEven } from "./even"; export const isOdd = (n: number): boolean => n !== 0 && isEven(n - 1);`,
+	"src/odd.ts": `import { isEven } from "./even";
+import styles from "./a.module.css"; export const isOdd = (n: number): boolean => n !== 0 && isEven(n - 1);`,
 };
 for (const [path, body] of Object.entries(files)) {
 	mkdirSync(dirname(join(fixture, path)), { recursive: true });
@@ -69,6 +72,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(app.result)), {
 	all: ["bump", "count", "parity"],
 	short: { count: 2 },
 	even: true,
+	scoped: true,
 });
 assert.equal(app.count, 2);
 console.log("module forms ok");

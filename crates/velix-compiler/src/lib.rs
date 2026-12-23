@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod css_modules;
 mod diagnostics;
 mod keys;
 mod module;
@@ -38,7 +39,7 @@ pub struct Compiler {
 	root: PathBuf,
 	entry: String,
 	scripts: HashMap<String, script::Script>,
-	styles: HashMap<String, String>,
+	styles: HashMap<String, Sheet>,
 	sdk: Vec<Module>,
 	/// 最後に成功した呼び出しで返した内容。
 	sent: Option<State>,
@@ -71,13 +72,7 @@ impl Compiler {
 	///
 	/// エラーのときは何も送ったことにせず、次に成功した呼び出しに変更が含まれる。
 	pub fn apply_changes(&mut self, paths: &[PathBuf]) -> Result<UpdateSet, Diagnostics> {
-		for id in paths.iter().filter_map(|p| resolve::id_of(&self.root, p)) {
-			// 名前変更や削除されたディレクトリのこともある。
-			let inside = format!("{id}/");
-			let stale = |key: &String| id.is_empty() || *key == id || key.starts_with(&inside);
-			self.scripts.retain(|key, _| !stale(key));
-			self.styles.retain(|key, _| !stale(key));
-		}
+		self.invalidate(paths);
 
 		let state = self.collect()?;
 		let before = self.sent.take().unwrap_or_default();
@@ -89,6 +84,8 @@ impl Compiler {
 			.chain(state.styles.iter().map(|s| s.id.as_str()))
 			.collect();
 
+		// CSS Modules は同じ id がモジュールとスタイルの両方にある。
+		let mut gone = HashSet::new();
 		let update = UpdateSet {
 			entry: self.entry.clone(),
 			// ソースマップだけの変化(コメントの編集など)では再読み込みしない。
@@ -106,12 +103,26 @@ impl Compiler {
 				.collect(),
 			removed: (before.modules.iter().map(|m| &m.id))
 				.chain(before.styles.iter().map(|s| &s.id))
-				.filter(|id| !alive.contains(id.as_str()))
+				.filter(|id| !alive.contains(id.as_str()) && gone.insert(id.as_str()))
 				.cloned()
 				.collect(),
 		};
 		self.sent = Some(state);
 		Ok(update)
+	}
+
+	/// 変更されたパスに当たるキャッシュを捨てる。別名の symlink でも実体で比べる。
+	/// パスは名前変更や削除されたディレクトリのこともある。
+	fn invalidate(&mut self, paths: &[PathBuf]) {
+		let root = &self.root;
+		let real = |path: &Path| resolve::real_path(root, path);
+		let changed: Vec<PathBuf> = paths.iter().filter_map(|path| real(path)).collect();
+		let fresh = |id: &String| {
+			let here = real(Path::new(id));
+			!here.is_some_and(|here| changed.iter().any(|path| here.starts_with(path)))
+		};
+		self.scripts.retain(|id, _| fresh(id));
+		self.styles.retain(|id, _| fresh(id));
 	}
 
 	/// (再)接続した Engine に送る、最後に成功した内容の全件。
@@ -174,10 +185,7 @@ impl Compiler {
 		}
 		if resolve::is_css(id) {
 			match self.style(id) {
-				Ok(css) => walk.state.styles.push(Style {
-					id: id.to_string(),
-					css,
-				}),
+				Ok(sheet) => walk.style(id, sheet),
 				Err(error) => walk.errors.push(error),
 			}
 			return;
@@ -225,21 +233,56 @@ impl Compiler {
 	}
 
 	/// CSS を読み、検査してキャッシュする。
-	fn style(&mut self, id: &str) -> Result<String, Diagnostic> {
-		if let Some(css) = self.styles.get(id) {
-			return Ok(css.clone());
+	fn style(&mut self, id: &str) -> Result<Sheet, Diagnostic> {
+		if let Some(sheet) = self.styles.get(id) {
+			return Ok(sheet.clone());
 		}
-		let css = read(&self.root, id)?;
-		style::check(id, &css)?;
-		self.styles.insert(id.to_string(), css.clone());
-		Ok(css)
+		let source = read(&self.root, id)?;
+		style::check(id, &source)?;
+		let sheet = if css_modules::is_css_module(id) {
+			let (css, exports) = css_modules::scope(id, &source);
+			Sheet {
+				css,
+				exports: Some(exports),
+			}
+		} else {
+			Sheet {
+				css: source,
+				exports: None,
+			}
+		};
+		self.styles.insert(id.to_string(), sheet.clone());
+		Ok(sheet)
 	}
+}
+
+/// 読み込んだスタイルシート。
+#[derive(Clone)]
+struct Sheet {
+	css: String,
+	/// CSS Modules のときの、対応表を公開するコード。
+	exports: Option<String>,
 }
 
 struct Walk {
 	state: State,
 	seen: HashSet<String>,
 	errors: Vec<Diagnostic>,
+}
+
+impl Walk {
+	/// スタイルを加える。CSS Modules なら対応表のモジュールも加える。
+	fn style(&mut self, id: &str, sheet: Sheet) {
+		let id = id.to_string();
+		if let Some(code) = sheet.exports {
+			self.state.modules.push(Module {
+				id: id.clone(),
+				code,
+				map: None,
+			});
+		}
+		self.state.styles.push(Style { id, css: sheet.css });
+	}
 }
 
 /// プロジェクト内のファイルを読む。

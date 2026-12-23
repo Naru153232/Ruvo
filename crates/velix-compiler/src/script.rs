@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{
-	ArrowFunctionExpression, AwaitExpression, Function, ImportExpression, ImportMeta, Program,
-	Statement, StringLiteral,
+	ArrowFunctionExpression, AwaitExpression, Function, ImportDeclarationSpecifier,
+	ImportExpression, ImportMeta, Program, Statement, StringLiteral,
 };
 use oxc::ast_visit::{Visit, walk};
 use oxc::codegen::{Codegen, CodegenOptions};
@@ -16,6 +16,7 @@ use oxc::span::SourceType;
 use oxc::syntax::scope::ScopeFlags;
 use oxc::transformer::{TransformOptions, Transformer};
 
+use crate::css_modules::is_css_module;
 use crate::resolve::{self, is_css, resolve};
 use crate::{Diagnostic, diagnostics, keys, module};
 
@@ -149,12 +150,20 @@ fn rewrite_imports<'a>(
 	};
 
 	let mut css_bindings = Vec::new();
+	let mut named_css = Vec::new();
 	program.body.retain_mut(|statement| match statement {
 		Statement::ImportDeclaration(import) => {
 			let offset = import.source.span.start as usize;
 			let bound = import.specifiers.as_ref().is_some_and(|s| !s.is_empty());
+			let named = import.specifiers.iter().flatten().any(|specifier| {
+				matches!(specifier, ImportDeclarationSpecifier::ImportSpecifier(_))
+			});
 			match rewrite(&mut import.source) {
-				Some(target) if is_css(&target) => {
+				Some(target) if named && is_css_module(&target) => {
+					named_css.push(offset);
+					true
+				}
+				Some(target) if is_css(&target) && !is_css_module(&target) => {
 					if bound {
 						css_bindings.push(offset);
 					}
@@ -173,12 +182,16 @@ fn rewrite_imports<'a>(
 		}
 		_ => true,
 	});
+	for offset in named_css {
+		let message = "CSS modules have only a default export; write `import styles from`";
+		errors.push(diagnostics::at(id, source, offset, message));
+	}
 	for offset in css_bindings {
 		errors.push(diagnostics::at(
 			id,
 			source,
 			offset,
-			"CSS modules are not supported yet; write `import \"./file.css\"`",
+			"only *.module.css files can be imported by name; write `import \"./file.css\"`",
 		));
 	}
 
