@@ -1,6 +1,10 @@
 //! UIツリーから描画命令を作る。
 
 mod boxes;
+mod canvas;
+
+use std::collections::HashMap;
+use std::ops::Range;
 
 use velix_platform::{
 	Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextPosition, TextSystem,
@@ -9,6 +13,7 @@ use velix_platform::{
 
 use crate::css::style::{Display, Position, Style};
 use crate::edit::Editor;
+use crate::selection::RunKey;
 use crate::text::Run;
 use crate::tree::{Node, Tree};
 
@@ -24,6 +29,8 @@ pub struct Painter<'a> {
 	pub viewport: &'a Viewport,
 	/// キャレットを見せるか。点滅の途中では消える。
 	pub caret_visible: bool,
+	/// 表示した文字のうち、選ばれている範囲。
+	pub selected: HashMap<RunKey, Range<usize>>,
 	pub commands: Vec<Command>,
 }
 
@@ -173,14 +180,15 @@ impl Painter<'_> {
 		};
 
 		// 隠した文字は透明になっている。見える部分だけを含むこともあるので、段落ごとは省かない。
-		for run in &node.layout.runs {
-			self.run(run, origin);
+		for (index, run) in node.layout.runs.iter().enumerate() {
+			self.run((id, index), run, origin);
 		}
 
 		if !style.text.hidden {
 			match node.tag() {
 				"input" | "textarea" => self.input(id, node, style, rect),
 				"image" => self.image(node, style, rect),
+				"canvas" => self.canvas(node, style, rect),
 				_ => {}
 			}
 		}
@@ -227,13 +235,19 @@ impl Painter<'_> {
 			&& at.y + height + spill > clip.rect.y
 	}
 
-	/// 段落を描く。
-	fn run(&mut self, run: &Run, origin: Point) {
+	/// 段落と、その中の選択範囲を描く。
+	fn run(&mut self, key: RunKey, run: &Run, origin: Point) {
 		if let Some(layout) = &run.shown {
 			let at = self.snap_point(Point {
 				x: origin.x + run.rect.x,
 				y: origin.y + run.rect.y,
 			});
+
+			if let Some(range) = self.selected.get(&key).cloned() {
+				for part in layout.selection(range) {
+					self.fill(part.offset(at.x, at.y).into(), SELECTION);
+				}
+			}
 
 			layout.draw(at, &mut self.commands);
 		}

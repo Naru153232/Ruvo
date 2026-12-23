@@ -12,6 +12,9 @@
 //!    Engineは1件ごとに [`EngineMessage::Applied`] か [`EngineMessage::Error`] を返す。
 //!
 //! `rev` のないエラーは、イベント処理中の例外など、更新が原因ではないものを表す。
+//! [`EngineMessage::Log`] は開発中の記録で、返事は要らない。同梱版は接続を持たないので送らない。
+
+use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
@@ -135,6 +138,33 @@ pub enum EngineMessage {
 		rev: u64,
 	},
 	Error(EngineError),
+	/// アプリとEngineの記録。端末ごとのログを、CLIが1つのターミナルに集める。
+	Log {
+		level: LogLevel,
+		message: String,
+	},
+}
+
+/// 記録の重要度。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LogLevel {
+	Debug,
+	Info,
+	Warn,
+	Error,
+}
+
+impl LogLevel {
+	/// 表示に使う名前を返す。
+	pub fn name(self) -> &'static str {
+		match self {
+			Self::Debug => "debug",
+			Self::Info => "info",
+			Self::Warn => "warn",
+			Self::Error => "error",
+		}
+	}
 }
 
 /// Engineで起きたエラー。行と列は1から数える。モジュールにソースマップがあれば、
@@ -150,6 +180,43 @@ pub struct EngineError {
 	pub line: Option<u32>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub column: Option<u32>,
+	/// 例外が起きるまでの呼び出し。内側から順に並ぶ。上の位置しか分からなければ空にする。
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub stack: Vec<StackFrame>,
+}
+
+/// 呼び出し1つ分の位置。行と列は1から数える。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StackFrame {
+	/// 関数の名前。名前のない関数にはない。
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub function: Option<String>,
+	pub module: String,
+	pub line: u32,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub column: Option<u32>,
+}
+
+impl fmt::Display for StackFrame {
+	/// `関数 (ファイル:行:列)` の形で書く。
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		let place = place(Some(&self.module), Some(self.line), self.column);
+
+		match &self.function {
+			Some(function) => write!(formatter, "{function} ({place})"),
+			None => formatter.write_str(&place),
+		}
+	}
+}
+
+/// 分かっている範囲で `ファイル:行:列` にする。ファイルが分からなければ空にする。
+fn place(module: Option<&str>, line: Option<u32>, column: Option<u32>) -> String {
+	match (module, line, column) {
+		(Some(module), Some(line), Some(column)) => format!("{module}:{line}:{column}"),
+		(Some(module), Some(line), None) => format!("{module}:{line}"),
+		(Some(module), None, _) => module.to_owned(),
+		(None, ..) => String::new(),
+	}
 }
 
 impl ServerMessage {
@@ -165,23 +232,23 @@ impl ServerMessage {
 }
 
 impl EngineMessage {
-	/// 更新に関係する成功と診断だけを画面用に取り出す。描画通知は診断を消さない。
+	/// 画面に重ねる診断と、診断を消す更新の成功を取り出す。描画通知は診断を消さない。
 	pub fn update_result(&self) -> Option<Result<(), String>> {
 		match self {
 			Self::Applied { .. } => Some(Ok(())),
-			Self::Error(error) if error.rev.is_some() => {
-				let place = match (&error.module, error.line, error.column) {
-					(Some(module), Some(line), Some(column)) => {
-						format!("{module}:{line}:{column}\n")
-					}
-					(Some(module), Some(line), _) => format!("{module}:{line}\n"),
-					(Some(module), _, _) => format!("{module}\n"),
-					_ => String::new(),
-				};
-
-				Some(Err(format!("{place}{}", error.message)))
-			}
+			Self::Error(error) => Some(Err(error.describe())),
 			_ => None,
+		}
+	}
+
+	/// 次に画面へ出す診断を更新する。1回の処理で例外が続いたときは、原因に近い最初のものを残す。
+	pub fn update_diagnostic(&self, pending: &mut Option<Result<(), String>>) {
+		let Some(result) = self.update_result() else {
+			return;
+		};
+
+		if result.is_ok() || !matches!(pending, Some(Err(_))) {
+			*pending = Some(result);
 		}
 	}
 
@@ -212,5 +279,29 @@ impl EngineError {
 			message: message.into(),
 			..Self::default()
 		}
+	}
+
+	/// 起きた位置を `ファイル:行:列` で返す。分からなければ空文字列を返す。
+	pub fn place(&self) -> String {
+		place(self.module.as_deref(), self.line, self.column)
+	}
+
+	/// 呼び出しの一覧を、1行に1つずつ書く。なければ空文字列を返す。
+	pub fn stack_text(&self) -> String {
+		let mut text = String::new();
+
+		for frame in &self.stack {
+			text.push_str(&format!("\n    at {frame}"));
+		}
+
+		text
+	}
+
+	/// 画面に出す文にする。位置、説明、呼び出しの順に並べる。
+	pub fn describe(&self) -> String {
+		let place = self.place();
+		let separator = if place.is_empty() { "" } else { "\n" };
+
+		format!("{place}{separator}{}{}", self.message, self.stack_text())
 	}
 }

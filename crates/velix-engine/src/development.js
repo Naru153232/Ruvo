@@ -1,8 +1,13 @@
 /**
  * 開発サーバーから届く変更だけを評価する。配布用のアプリには含めない。
  */
-function developmentModules(modules, load, guard) {
+function developmentModules(modules, load, guard, addLog) {
 	const makeRecord = moduleScopes(guard);
+
+	if (addLog) {
+		forwardConsole(addLog);
+	}
+
 	/** 受け取ったが、まだ反映していない関数。 */
 	const pending = new Map();
 	/** 削除も次回の成功時まで保留して、失敗前の処理を止めない。 */
@@ -132,4 +137,22 @@ function developmentModules(modules, load, guard) {
 		isStale: (json) =>
 			String(pending.size > 0 || deleted.size > 0 || retryReset || !modules.get(JSON.parse(json))?.exports),
 	};
+}
+
+/**
+ * ブラウザのconsoleに書いた記録を、開発サーバーにも渡す。開発者ツールへの表示は変えない。
+ *
+ * ただし、開発者ツールが示す呼び出し元はこの関数になる。
+ */
+function forwardConsole(addLog) {
+	const levels = { debug: "debug", log: "info", info: "info", warn: "warn", error: "error" };
+
+	for (const [name, level] of Object.entries(levels)) {
+		const show = console[name];
+
+		console[name] = (...values) => {
+			show.apply(console, values);
+			addLog(level, values);
+		};
+	}
 }

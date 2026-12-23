@@ -380,6 +380,11 @@ fn soak(total: usize) -> Result<()> {
 
 /// 引数で測る内容を選ぶ。
 fn main() -> Result<()> {
+	// ホストは保存先があると毎回 PNG を書くので、その時間を測定に混ぜない。
+	if std::env::var_os("VELIX_HEADLESS_OUT").is_some() {
+		return Err("VELIX_HEADLESS_OUT を外して実行してください".into());
+	}
+
 	let arguments: Vec<String> = std::env::args().skip(1).collect();
 	let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
 

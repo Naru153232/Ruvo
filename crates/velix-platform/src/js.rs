@@ -4,6 +4,9 @@
 //! そのためホストが実装するのは「評価する」「文字列で呼ぶ」の2つだけでよい。
 //! QuickJS、JavaScriptCore、ブラウザ自身のJSのどれでも同じ動きになる。
 
+pub use velix_protocol::LogLevel;
+use velix_protocol::StackFrame;
+
 /// JSが決める要素の番号。`0` はアプリ全体を表す。
 pub type NodeId = u64;
 
@@ -29,12 +32,6 @@ pub struct ScriptError {
 	pub module: Option<String>,
 	pub line: Option<u32>,
 	pub column: Option<u32>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LogLevel {
-	Debug,
-	Info,
-	Warn,
-	Error,
+	/// 内側から順に並べた呼び出し。分からなければ空にする。
+	pub stack: Vec<StackFrame>,
 }

@@ -37,6 +37,8 @@ export type Form<V> = {
 type FormData<V> = {
 	/** 基準の値。最初の呼び出しか、直前の `reset` で決まる。 */
 	initial: V;
+	/** `reset` で基準の値を置き換えた。以後は最初の指定で項目を補わない。 */
+	replaced: boolean;
 	/** 利用者が変えた項目だけを持つ。 */
 	changes: Partial<V>;
 	errors: FormErrors<V>;
@@ -49,9 +51,10 @@ type FormData<V> = {
 };
 
 /** 何も変えていない状態を作る。 */
-function emptyData<V>(initial: V, generation: number): FormData<V> {
+function emptyData<V>(initial: V, replaced: boolean, generation: number): FormData<V> {
 	return {
 		initial,
+		replaced,
 		changes: {},
 		errors: {},
 		validated: false,
@@ -66,11 +69,13 @@ function emptyData<V>(initial: V, generation: number): FormData<V> {
  * 毎回同じ順序で呼ぶ。
  */
 export function createForm<V extends object>(options: FormOptions<V>): Form<V> {
-	const data = state<FormData<V>>(emptyData<V>(options.initial, 0));
+	const data = state<FormData<V>>(emptyData<V>(options.initial, false, 0));
 
-	/** 基準の値。編集後の再読み込みで増えた項目は、指定の値で補う。 */
+	/** 基準の値。編集後の再読み込みで増えた項目は、置き換える前なら指定の値で補う。 */
 	function initialValues(): V {
-		return { ...options.initial, ...data.value.initial };
+		const { initial, replaced } = data.value;
+
+		return replaced ? initial : { ...options.initial, ...initial };
 	}
 
 	/** 基準の値に変更を重ねた今の値。 */
@@ -170,9 +175,10 @@ export function createForm<V extends object>(options: FormOptions<V>): Form<V> {
 			}
 		},
 		reset: (initial) => {
+			const { replaced, generation } = data.value;
 			const next = initial ?? initialValues();
 
-			data.value = emptyData(next, data.value.generation + 1);
+			data.value = emptyData(next, replaced || initial !== undefined, generation + 1);
 		},
 		validate,
 		submit,

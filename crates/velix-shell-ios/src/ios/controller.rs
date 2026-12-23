@@ -295,12 +295,23 @@ impl RootController {
 	fn keys(&self, presses: &NSSet<UIPress>, down: bool) {
 		let events = keyboard::events(presses, down, self.mtm());
 
+		let mut enter_used = None;
+
 		self.text_view().track_enter(&events);
 		self.drive(|host| {
 			for event in events {
-				host.engine.handle(Event::Key(event));
+				let is_enter = event.down && event.code == "Enter";
+				let used = host.engine.handle(Event::Key(event));
+
+				if is_enter {
+					enter_used = Some(used);
+				}
 			}
 		});
+
+		if let Some(used) = enter_used {
+			self.text_view().ivars().enter_used.set(used);
+		}
 	}
 
 	/// アプリの状態を伝え、背面では通信と描画を止める。

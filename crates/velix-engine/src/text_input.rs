@@ -269,10 +269,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		});
 	}
 
-	/// 編集の命令を行い、入力欄にフォーカスがあったかを返す。
+	/// 編集の命令を行い、処理したかを返す。
+	/// 入力欄にフォーカスがなければ、表示した文字のコピーとすべての選択だけを行う。
 	pub fn edit(&mut self, command: EditCommand) -> bool {
 		let Some(id) = self.focused_input() else {
-			return false;
+			return self.edit_selection(command);
 		};
 		let element = self.tree.get(id).and_then(|node| node.element());
 		let element = element.expect("確認済み");
