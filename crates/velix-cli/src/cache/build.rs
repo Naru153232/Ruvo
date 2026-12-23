@@ -101,6 +101,11 @@ impl Build {
 		}
 	}
 
+	/// 配布版はビルドした場所を残さない。debug は調べるために実際の場所を残す。
+	pub(super) fn remaps_paths(&self) -> bool {
+		!matches!(self.optimize, None | Some(Optimization::Debug))
+	}
+
 	/// Cargo とキャッシュの両方で同じ順序の機能名を使う。
 	pub(super) fn cargo_features(&self) -> String {
 		if self.optimize.is_none() {

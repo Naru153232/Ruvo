@@ -40,9 +40,9 @@ struct Requests {
 pub struct Host(Rc<RefCell<Requests>>);
 
 impl Platform for Host {
-	/// 名前を返す。
+	/// OSの機能がないホストとして名乗る。設定のサンプルは、この名前でメモリ上の保存先を選ぶ。
 	fn name(&self) -> &str {
-		"test"
+		"headless"
 	}
 	/// 手で進める時計を返す。
 	fn now(&self) -> Time {

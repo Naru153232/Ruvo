@@ -108,8 +108,10 @@ extern "C" fn velix_viewport(
 	bottom: f32,
 	left: f32,
 	keyboard_height: f32,
+	font_scale: f32,
 	is_dark: u32,
 	reduced_motion: u32,
+	high_contrast: u32,
 ) {
 	let viewport = Viewport {
 		width,
@@ -128,7 +130,8 @@ extern "C" fn velix_viewport(
 			ColorScheme::Light
 		},
 		reduced_motion: reduced_motion != 0,
-		..Viewport::new(width, height, scale)
+		font_scale,
+		high_contrast: high_contrast != 0,
 	};
 
 	VIEWPORT.set(viewport);

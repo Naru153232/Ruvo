@@ -51,14 +51,18 @@ fn point(point: api::Point) -> Point {
 	Point::new(point.x.into(), point.y.into())
 }
 
+/// 影が四角形の外側へ広がる長さを返す。標準偏差の3倍より外側は、ほとんど見えない。
+pub fn shadow_reach(deviation: f32) -> f64 {
+	f64::from(deviation) * 3.0 + 1.0
+}
+
 /// 影が見える範囲から、影を描かない部分を抜いたパスを返す。偶奇の規則で塗る。
 pub fn shadow_path(
 	shape: &api::RoundedRect,
 	deviation: f32,
 	cutout: Option<&api::RoundedRect>,
 ) -> BezPath {
-	// 標準偏差の3倍より外側は、ほとんど見えない。
-	let reach = f64::from(deviation) * 3.0 + 1.0;
+	let reach = shadow_reach(deviation);
 	let mut area = rect(shape.rect).inflate(reach, reach).to_path(TOLERANCE);
 	if let Some(cutout) = cutout {
 		area.extend(path(cutout));

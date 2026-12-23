@@ -5,6 +5,7 @@
  * - 大きさと表示倍率の変化の監視
  * - セーフエリアの計測
  * - ソフトウェアキーボードが覆う高さの計測
+ * - 利用者が設定した文字の大きさの計測
  */
 
 /**
@@ -17,6 +18,42 @@
  * @property {number[]} safeArea 上、右、下、左
  * @property {number} keyboardHeight キーボードが覆う高さ
  */
+
+/** ブラウザが初めに使う文字の大きさ。 */
+const BROWSER_FONT_SIZE = 16;
+
+/** iOS の本文が、標準の設定で使う大きさ。 */
+const IOS_BODY_FONT_SIZE = 17;
+
+/**
+ * 利用者が設定した文字の大きさの変化を監視する。最初の値も、測り終えると通知される。
+ *
+ * ページの拡大は CSS ピクセルの大きさを変えるだけなので、ここには含まれない。
+ *
+ * @param {(scale: number) => void} onChange 標準を 1 とした倍率の通知先
+ */
+export function watchFontScale(onChange) {
+	const probe = document.createElement("div");
+	const isIos = /iPhone|iPad/.test(navigator.platform)
+		|| (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+	const standard = isIos ? IOS_BODY_FONT_SIZE : BROWSER_FONT_SIZE;
+
+	probe.setAttribute("aria-hidden", "true");
+	probe.style.cssText = "position: fixed; visibility: hidden; pointer-events: none; font-size: medium";
+
+	if (isIos) {
+		// iOS の設定は medium に反映されず、本文用のシステムフォントだけに反映される。
+		probe.style.font = "-apple-system-body";
+	}
+
+	probe.style.width = "1em";
+	probe.style.height = "1em";
+	document.body.append(probe);
+
+	new ResizeObserver(() => {
+		onChange(parseFloat(getComputedStyle(probe).fontSize) / standard || 1);
+	}).observe(probe);
+}
 
 /**
  * キーボードが描画面の下端を覆う高さを求める。
