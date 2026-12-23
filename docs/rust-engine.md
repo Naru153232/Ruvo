@@ -1,80 +1,26 @@
 # Rust Engine
 
-> 状態: 実装あり（PR #6、main には未統合）。Linux でテスト 77 件が通過し、`velix dev headless` でカウンターを表示。Mac、iOS、Android では未確認です。
+[Engine](../crates/velix-engine/src/engine.rs) は、一つのアプリの UI ツリー、JS 実行環境、入力、文字、スタイル、画像と描画命令を保持します。OS のウィンドウはホストが所有します。
 
-## 実装されたクレート（PR #6）
-
-| クレート | 役割 |
+| 入口 | 処理 |
 |---|---|
-| `velix-platform` | ホストとの境界。描画命令、イベント、文字の配置、JS の型 |
-| `velix-engine` | UI ツリー、CSS、Flexbox とブロックのレイアウト、入力と日本語変換、アニメーション、差分の更新 |
-| `velix-js-quickjs` | QuickJS による JS の実行 |
-| `velix-text-parley` | OS のフォントを使う文字の配置 |
-| `velix-render-cpu` | GPU を使わない描画 |
-| `velix-dev-client` | 開発サーバーとの接続 |
-| `velix-shell-headless` | ウィンドウを使わずに動かし、画面を PNG に保存する |
+| `Engine::new` | 開発接続から更新を受け取る空のアプリを作る |
+| `Engine::from_files` / `from_package` | 同梱ファイルまたは登録済みの関数から開始する |
+| `apply_update` | 素材、スタイル、モジュールを更新し、適用結果やエラーを通知する |
+| `handle` | ウィンドウの大きさ、入力、時刻、画像の読み込み完了などを反映する |
+| `frame` | 次のフレームを進め、ホストが描画する Scene を返す |
+| `semantics` / `accessibility_activate` | 読み上げ対象を取得し、操作可能なノードを有効化する |
 
-制限: 入力欄は 1 行だけです。`display: grid` と `position: sticky` は未対応で、使うと警告が出ます。
+## データの流れ
 
-## 役割
+1. [script.rs](../crates/velix-engine/src/script.rs) は JS の呼び出し結果を受け取り、操作、ログ、エラーを分けます。[tree.rs](../crates/velix-engine/src/tree.rs) が要素、親子関係とテキストを保持します。
+2. [CSS](../crates/velix-engine/src/css) がプロパティを計算します。[restyle.rs](../crates/velix-engine/src/restyle.rs) は再計算の必要な要素を扱い、[motion.rs](../crates/velix-engine/src/motion.rs) が時刻から表示する値を決めます。
+3. [レイアウト](../crates/velix-engine/src/layout.rs) は制約と文字の計測結果から領域を決めます。[描画](../crates/velix-engine/src/paint.rs) は背景、境界、影、文字、画像、クリップと変形の命令を作ります。
+4. [当たり判定](../crates/velix-engine/src/hit.rs) と [入力](../crates/velix-engine/src/input.rs) が操作先を決めます。テキストの選択と変換には [編集処理](../crates/velix-engine/src/edit.rs) を使います。
+5. [支援技術向けの一覧](../crates/velix-engine/src/semantics.rs) はラベル、役割、表示領域と状態を返します。非表示や `aria-hidden` の要素は除外し、パスワード入力の値は公開しません。
 
-Rust Engine は、Velix の共通部分を担当します。プラットフォームに依存しない設計にし、次を扱います。
+## 置き換えられる部分
 
-- UI ツリー
-- レイアウト計算
-- CSS エンジン
-- 状態管理
-- アニメーション
-- 描画命令の生成
-- イベントの処理
-- メモリ管理
-- リソース管理（画像など）
+JS 実行、フォント、最終的な描画先、OS との通信は [Platform](platform-abstraction.md) の境界にあります。文字の字形が決まっている環境では Glyphs 命令、ブラウザの文字描画に渡す場合は Text 命令を使えます。現時点でネイティブの描画は CPU を使用します。
 
-Engine は、OS、ウィンドウ、JavaScript エンジン、ソケット、スレッド生成、時計に直接依存しません。そのため、macOS だけでなく iOS、Android、Web でも同じ Engine を使えます。
-
-## crate の分け方
-
-| crate | 役割 |
-|---|---|
-| `velix-engine` | 共通部。UI ツリー、CSS、レイアウト、アニメーション、描画命令、イベント、リソース管理 |
-| `velix-platform` | プラットフォームの trait を定義する。ウィンドウ、GPU、入力、IME、ライフサイクル、権限、アクセシビリティ、時計、通信、JS 実行 |
-| `velix-shell-<名前>` | OS ごとの実装。最初は macOS と画面なし（画像出力）。その後 iOS、Web、Android |
-| `velix-js-jsc` | JavaScriptCore の接続。macOS と iOS で共用する |
-| `velix-protocol` | CLI と Engine の間で使うメッセージの定義 |
-
-`velix-engine` は `wasm32-unknown-unknown` でもビルドできる状態を、最初から保つ予定です。
-
-## 描画の段階
-
-仕様書の構成では、描画は次の形で分けます。
-
-```text
-Render Tree → Display List → Renderer
-Renderer: Metal / Vulkan / Direct3D / WebGPU / Software Renderer
-```
-
-- 最初の macOS では、Rust が作った描画命令を AppKit と Core Graphics の側で描きます（仕様書 41 章）。
-- 将来は Metal などの GPU バックエンドに置き換えられるように、描画命令の境界を保ちます。
-
-## 初期から守る条件
-
-- **JS 実行は trait の裏に置く。** iOS は JIT を使えないため、インタープリターまたは JavaScriptCore を使う予定です。Web ではブラウザ自身の JS を使います。
-- **描画は要求があったときだけ行う。** 常時ループにはしません。一時停止、再開、メモリ警告を受け取り、描画面を失っても復元できるようにします。
-- **入力は共通のポインターイベントにする。** `pointerId` を持たせ、マウス、タッチ、マルチタッチを同じ形で扱います。ジェスチャーはその上に共通実装として作ります。
-- **画面の情報は実行中に変わる値として扱う。** 画面の大きさ、倍率、向き、セーフエリア、ソフトウェアキーボードの領域が対象です。CSS では `env(safe-area-inset-*)` などで参照する予定です。
-- **リソースには上限と解放手段を持たせる。** 画像などを扱うためです。モバイル端末のメモリ制約を考慮します。
-
-## 優先して作る機能
-
-次の機能を、早い段階で作る予定です。
-
-- CSS 変数
-- Flex レイアウト
-- 角丸
-- CSS と TSX の変更時の状態保持
-- エラーからの復旧
-
-## 他のページとの関係
-
-- OS ごとの実装の分け方は [Platform Abstraction](platform-abstraction.md) を参照してください。
-- Engine が受け取る更新の形は [Runtime と SDK](runtime-sdk.md) と [開発中の更新の流れ](dev-update-flow.md) を参照してください。
+[テスト](../crates/velix-engine/tests) ・ [CSS 対応状況](../CSS_COMPATIBILITY.md) ・ [性能上の課題](../PERFORMANCE.md)

@@ -1,0 +1,88 @@
+# TypeScript API
+
+アプリのエントリは既定で `src/App.tsx` です。関数を default export するとコンパイラが起動処理を追加します。`velix create` で生成した tsconfig と `types/velix` がエディターの型補完に使われます。
+
+```tsx
+/** 画面を押すと、値とその 2 倍を同時に更新する。 */
+import { Button, Text, View, computed, state } from "velix";
+import type { JSX } from "velix/jsx-runtime";
+
+/** 最初に表示する画面。 */
+export default function App(): JSX.Element {
+	const count = state(0);
+	const doubled = computed(() => count.value * 2);
+
+	/** 表示中の値を増やす。 */
+	function increment(): void {
+		count.value++;
+	}
+
+	return (
+		<View>
+			<Text>{count.value} の 2 倍は {doubled.value}</Text>
+			<Button onPress={increment}>増やす</Button>
+		</View>
+	);
+}
+```
+
+## UI 要素
+
+| 名前 | 主な使い方 |
+|---|---|
+| `View` | 子をまとめる。Flexbox、余白、スクロールなどを CSS で指定する |
+| `Text` | 文字列や数値を表示する |
+| `Button` | `onPress` が押下を受ける。`disabled` で操作を停止する |
+| `Input` | `value` と `onInput` で入力を管理する。`event.value` が編集後の値。`type`、`placeholder`、`disabled` を指定できる |
+| `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
+| `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
+
+`className` または `class`、`style`、`key`、`aria-label`、`aria-hidden` は共通です。`style` には CSS の文字列かプロパティのオブジェクトを指定できます。リストの `key` は兄弟間で一意にし、並べ替えても同じ項目に同じ値を付けます。重複は実行時のエラーです。
+
+## 状態と購読
+
+| API | 動作 |
+|---|---|
+| `state(initial)` | `.value` を読み書きする。コンポーネント内またはモジュール直下で宣言する |
+| `computed(read)` | 読み取った依存先を追跡し、必要になったとき派生値を評価する。`.value` は読み取り専用 |
+| `batch(work)` | 複数の変更をまとめる。イベントハンドラー内では自動でまとめる |
+| `effect(work)` | 依存値に応じて処理を実行し、購読を止める関数を返す。work の戻り値で後処理を指定できる |
+| `useState(initial)` | コンポーネント内で値と更新関数を返す。更新関数には次の値か、直前の値から計算する関数を渡す |
+| `useEffect(work, deps)` | 描画後に実行する。依存の変更時や破棄時の後処理は work から返す |
+| `getViewport()` / `useViewport()` | 幅・高さ・倍率・向き・安全領域・キーボードの高さを参照する。後者は変化を購読する |
+| `onAppEvent(type, listener)` | アプリのイベントを購読し、解除する関数を返す |
+| `render(child)` | ルートを直接表示する低水準の入口。通常は default export だけでよい |
+
+オブジェクトの一部分だけを直接書き換えても通知されません。新しい値を `.value` に代入してください。フックは各描画で同じ順序になるように呼びます。再評価や画面破棄に備え、購読は `useEffect` の後処理で解除します。
+
+## 数値を動かす
+
+幅や不透明度などを数値の状態から決めておき、ボタンの処理などで目標値を渡します。[動きを比べる例](../../examples/motion/src/App.tsx) では、一つのボタンで二つの棒を同時に動かします。
+
+```ts
+/** 数値を 0 から 100 に動かす。 */
+import { animate, spring, state } from "velix";
+
+const progress = state(0);
+const position = state(0);
+
+/** ボタンを押したときに実行する。 */
+function play(): void {
+	animate(progress, 100, { duration: 800, easing: "easeOut" });
+	spring(position, 100, { stiffness: 120, damping: 10 });
+}
+```
+
+- `animate(value, to, options)` は既定で 300 ms の `linear` です。イージングには `easeIn`、`easeOut`、`easeInOut` も指定できます。時間を 0 にすると即座に値が変わります。
+- `spring(value, to, options)` は強さ `stiffness`、減衰 `damping`、質量 `mass` を使います。既定値は順に 120、14、1 です。それぞれ正の有限の値を指定します。目標を通り過ぎることがあるため、値に上限を設ける場合は表示側で調整します。
+- 戻り値の `pause()` と `resume()` で停止と再開、`finish()` で目標値への移動、`cancel()` で現在位置のまま終了できます。同じ状態で次の動作を始めると前の動作は終了します。
+- 背景への移動が通知されると経過時間の加算を止めます。ホストから動きを減らす設定が届いているときは補間を省きます。
+
+## イベント
+
+- 押下に `onPress` または `onClick` を使います。長押しは `onLongPress` です。
+- ポインターの開始・移動・終了・中断、フォーカス、キー、スクロールを受け取れます。コールバックの型は [jsx-runtime.ts](../../packages/velix/src/jsx-runtime.ts) にあります。
+- イベントは対象から親に伝わります。`stopPropagation()` で親への伝播を止め、`preventDefault()` でエンジンの既定の動作を抑制します。
+- アプリのイベント名は `pause`、`resume`、`viewport`、`memorywarning`、`keydown`、`keyup` です。どの通知が届くかはホストと OS に依存します。
+
+[公開シンボル](../../packages/velix/src/index.ts) ・ [状態管理の実装](../runtime-sdk.md) ・ [設定ファイル](configuration.md) ・ [CSS](../../CSS_COMPATIBILITY.md)

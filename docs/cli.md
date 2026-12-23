@@ -1,75 +1,77 @@
-# CLI
+# Velix CLI 0.1.0
 
-> 状態: `setup` と `dev` は実装あり（PR #1、main には未統合）。対応は `macos`、`ios`、`web`、確認用の `headless`。Web は Chromium で確認済みです。`create`、`doctor`、`check` は統合担当（Codex）が実装中で、PR #1 には含みません。Mac とシミュレーターでの起動は未確認です。
+`velix help` でコマンド一覧、`velix help dev` などで個別の引数を確認できます。アプリを対象とするコマンドの既定は現在のディレクトリと `src/App.tsx` です。リポジトリから試す場合は `--root examples/counter` を追加します。
 
-CLI のバイナリ名は `velix` です。`crates/velix-cli` に置きます。
+## 作成・準備
 
-## コマンド
+| 実行例 | 内容 |
+|---|---|
+| `velix create my-app` | 新規フォルダに TSX、CSS、SDK 型、厳格な tsconfig、package.json を生成する |
+| `velix init` | 既存の空きディレクトリで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
+| `velix upgrade` | 生成記録と一致する `types/velix` をこの CLI の版に合わせる。CLI 本体、npm パッケージ、アプリの実装は変更しない |
+| `velix version` | 実行中のバージョンを表示する |
+| `velix doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
+| `velix devices ios --json` | 端末名と識別子を列挙する。android では AVD 名、引数なしでは両方を調べる |
+| `velix setup macos web` | 開発ホストをコンパイルしてキャッシュする |
+| `velix cache web --verify --json` | キャッシュ内のホスト一覧とサイズを出す。`--verify` でハッシュも照合する |
+
+CLI のソース参照先は `--source`、`VELIX_SOURCE`、CLI をコンパイルした場所の順です。保存先は `VELIX_HOME` で変更できます。`setup` はプロジェクトを指定せずに実行できます。
+
+## 起動
 
 ```sh
-velix setup [platform]          # 初回の準備（Engine の事前コンパイルとキャッシュ）
-velix dev <platform>            # 開発サーバーを起動し、Engine に接続する
+velix dev
+velix dev macos web --frozen
+velix dev web --port 8080 --browser safari
+velix dev web --no-open
+velix dev ios --device "iPhone 18 Pro"
+velix dev android --device Pixel_10_Pro
+velix dev headless
 ```
 
-共通のオプションは次のとおりです。
+端末名は例です。手元で `velix devices` の結果を確認してください。`--device` は起動対象に共通の値なので、異なるモバイル端末名を同時に指定することはできません。
 
-- `--source` または環境変数 `VELIX_SOURCE`: 元になるソースの場所を指定します。全コマンドで使えます。
-- `dev` のオプション:
-  - `--root`: プロジェクトのルート。既定は `.`（カレントディレクトリ）です。
-  - `--entry`: 起点のファイル。既定は `src/App.tsx` です。
-
-`setup` で platform を省略できるのは、macOS 上だけです。
-
-`dev` は、対応するキャッシュがない場合はビルドしません。`velix setup` を実行するよう案内して終了します（PR #1 の時点）。初回の `dev` で準備とキャッシュ検査を自動で行う機能は、Codex が手元で実装済みです（main には未統合）。
-
-動作確認用の platform として `headless` があります。画面を持たない環境で、接続と更新の流れを確かめるために使います。
-
-`<platform>` には次の値を指定します。
-
-- `ios`
-- `android`
-- `macos`
-- `windows`
-- `linux`
-- `web`
-
-## 各プラットフォームでの動き（予定）
-
-最終的に、次のように自動で起動します。
-
-| platform | 起動するもの |
+| 引数 | 意味 |
 |---|---|
-| `ios` | iOS シミュレーター |
-| `android` | Android エミュレーター |
-| `web` | ブラウザ |
-| `macos`、`windows`、`linux` | アプリ |
+| `--entry src/Main.tsx` | ルートからの相対パスで起点を変える。check、lint、test、inspect、benchmark、build も対応 |
+| `--frozen` | キャッシュがなければ準備せず終了する。test でも使用可能 |
+| `--no-open` | ブラウザやシミュレーターの GUI を自動で開かない |
+| `--browser` | chrome、safari、firefox、edge から指定する。対象ブラウザの導入が必要 |
+| `--port` | Web の HTTP ポート。省略すると未使用のポートを選ぶ |
 
-仕様書 23 章にある、ほかのコマンドは次のとおりです（予定）。
+`dev` は最初に接続する端末へ全件を送り、保存後は変更分を共有します。複数の画面は独立した状態を持ちます。Ctrl+C で開発サーバーを止めます。ブラウザと仮想端末本体は自動終了しません。
 
-| コマンド | 内容 | 担当 |
-|---|---|---|
-| `velix create <name>` | プロジェクトの作成（テンプレート、TypeScript 設定、SDK 設定） | 統合担当（Codex） |
-| `velix doctor [platform]` | 開発環境の診断。不足と解決手順を表示 | 統合担当（Codex） |
-| `velix check` | 型とコードの検査 | 統合担当（Codex）。Compiler 担当と連携 |
-| `velix devices [platform]` | 利用できるデバイスの一覧 | CLI 担当 |
-| `velix build <platform>` | 配布用の成果物の作成（`--optimize` に size または speed、`--format` に apk、aab、ipa など） | CLI 担当 |
-| `velix init`、`test`、`format`、`lint`、`clean`、`cache`、`inspect`、`benchmark`、`upgrade`、`version`、`help` | 補助のコマンド | 未定 |
+## 検査・整形
 
-仕様書の例では、`velix dev` を引数なしで実行すると、最後に使ったターゲットか利用できるターゲットを選べます。複数のターゲットは `velix dev ios web` のように並べます。
+```sh
+velix check
+velix lint
+velix format --check
+velix format
+velix test --size 390x844 --press ＋ --press − --expect 0
+velix inspect --json
+velix benchmark --iterations 100 --json
+```
 
-`velix dev ios` と `velix dev web` の準備と起動は CLI が担当します。ホストの担当は、ビルド方法と接続先・トークンの渡し方を CLI に伝えます。
+- `check` は OXC、CSS、依存解決、公式 TypeScript による型検査を行います。`lint` は未使用の宣言、引数、戻り値の漏れや switch のフォールスルーも検査します。
+- `format` は公式 TypeScript の言語サービスで `src` 内の TS、TSX、JS、JSX とルートの `velix.config.ts` を整形します。CSS、生成済みの型、宣言ファイル、隠しディレクトリ、シンボリックリンクは対象外です。`--check` は書き込まず、差分があれば失敗します。
+- `test` は型検査後に headless ホストで実際のアプリを動かします。`--press` を記述順に行った後、`--expect` をすべて検査します。名前が同じ複数のボタン、無効なボタン、存在しないラベルは失敗です。`--snapshot 画面.png` は成功した場合に新規保存します。
+- `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。ネイティブホストの容量は別です。
+- `benchmark` は初回 5 回を除外し、全変換と内容が同じエントリの再変換を 1〜10000 回測定します。保存から表示までの値は [別の計測](../BENCHMARKS.md) を参照してください。
 
-## 内部の構成
+## 開発サーバーなしで動くビルド
 
-プラットフォームごとに「準備」「起動」「接続」の処理があります。これらは差し替えられる形にします。
+```sh
+velix build macos --format app
+velix build ios --optimize size
+velix build android --format apk
+velix build web --format html --out-dir dist/preview
+velix clean --dry-run
+velix clean macos
+```
 
-監視、変換、送信は全プラットフォーム共通です。
+`--optimize` は balanced、size、speed を選べます。Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。iOS 用の .app はシミュレーター用です。APK は選択された 1 種類の ABI 用です。IPA、AAB、ストアへの公開は未対応です。
 
-## 通信
+既定の出力先は `dist/<対象>` です。`--out-dir` にはプロジェクト内の相対パスを指定します。`clean` は標準出力先の生成記録を照合して、未変更のディレクトリだけを削除します。別の出力先、エンジンキャッシュ、アプリのソースは削除しません。
 
-CLI は WebSocket サーバーになります。Engine は CLI に接続します。メッセージの形は [開発中の更新の流れ](dev-update-flow.md) を参照してください。
-
-## 関連ページ
-
-- [キャッシュと初回セットアップ](setup-and-cache.md)
-- [対応プラットフォームと開発順](platforms.md)
+コマンドが成功すると終了コード 0、実行時の失敗には 1、コマンドライン引数の形式エラーには 2 を返します。`dev` は編集時のエラーを表示し、修正と再保存を待ちます。

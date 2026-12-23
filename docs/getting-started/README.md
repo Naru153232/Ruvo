@@ -1,0 +1,95 @@
+# はじめての Velix
+
+## 1. 開発ツールを準備する
+
+リポジトリのルートで以下を実行します。Rust は stable 1.97 以上を使います。CLI とコンパイラは新しい Rust を必要とします。Node.js 24 と npm は型検査と SDK 開発に使います。
+
+```sh
+rustc --version
+cargo --version
+node --version
+npm --version
+npm ci --prefix packages/velix
+cargo install --locked --path crates/velix-cli
+velix version
+```
+
+`velix` が見つからないときは `$HOME/.cargo/bin` が PATH に入っているか確認します。インストールせずに使う場合は `cargo build --locked --release -p velix-cli` でビルドし、以下の `velix` をその実行ファイルの絶対パスに置き換えてください。
+
+## 2. 対象を準備する
+
+一つの環境から始められます。`doctor` は必要なツールの検出結果と足りない項目を表示します。`setup` は事前にコンパイルしておきたいときだけ使います。
+
+### macOS
+
+Xcode のコマンドラインツールと macOS SDK が必要です。`velix doctor macos` で確認します。開発用 .app の作成にはローカルの `codesign` が使われます。
+
+### Web
+
+```sh
+rustup target add wasm32-unknown-unknown
+velix doctor web
+```
+
+既定のブラウザが開きます。開く先を自分で選ぶときは `velix dev web --no-open` を使い、表示されたローカル URL に接続してください。`--port 8080` でポートを固定できます。
+
+### iOS シミュレーター
+
+Mac に Xcode と iOS シミュレーターのランタイムを用意します。次は Apple Silicon の例です。Intel Mac の Rust ターゲットは `x86_64-apple-ios` です。
+
+```sh
+rustup target add aarch64-apple-ios-sim
+velix doctor ios
+velix devices ios
+```
+
+端末がなければ Xcode でシミュレーターを作ります。起動先は `velix dev ios --device "端末名"` で指定できます。名前が重複するときは一覧の UDID を使います。
+
+### Android エミュレーター
+
+Android Studio の SDK Manager で SDK Platform 35 以上、Build-Tools 35 以上、Platform-Tools、Emulator、NDK を用意します。Device Manager で API 26 以上の仮想端末を作成します。JDK 17、NDK 28.2、ARM64 の環境で検証しました。
+
+```sh
+rustup target add aarch64-linux-android
+velix doctor android
+velix devices android
+```
+
+x86_64 の AVD は `x86_64-linux-android` を使います。SDK の場所を変更した場合は `ANDROID_HOME` を、JDK の場所を変更した場合は `JAVA_HOME` を確認します。`velix dev android --device AVD名` で対象を選びます。起動済みのエミュレーターも利用できます。
+
+## 3. アプリを作る
+
+```sh
+velix create counter-demo
+cd counter-demo
+velix check
+velix dev macos
+```
+
+既存のフォルダでは `velix init` を使えます。`src`、`types`、`tsconfig.json`、`package.json` が存在する場合は止まります。既存の `.gitignore` は維持するため、必要に応じて `node_modules/`、`dist/`、`*.velix-lock` を追加してください。
+
+開発中は `src/App.tsx` と `src/App.css` を編集します。型検査はプロジェクトの TypeScript、リポジトリの SDK の TypeScript、PATH にある tsc の順に探します。整形にはモジュール版の TypeScript が必要です。
+
+## 4. 最初の確認
+
+```sh
+velix test --size 390x844 --press ＋ --expect 1 --snapshot first.png
+velix test --press − --press リセット --expect 0
+velix build web --optimize size
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/web
+```
+
+Python 3 を使う最後の例では [ローカルの Web アプリ](http://127.0.0.1:8080/) を開きます。HTTP サーバーは Ctrl+C で終了します。`file://` から開くと JavaScript モジュールや WASM の読み込みに失敗する場合があります。
+
+## よくあるつまずき
+
+| 表示・症状 | 対処 |
+|---|---|
+| キャッシュがありません | `velix setup 対象名` を実行するか `--frozen` を外す |
+| TypeScript が見つからない | Node.js を確認し、作成したアプリで `npm install` を実行する |
+| 設定を変えたのに動作が同じ | `velix.config.ts` は起動時に読み込むので `dev` を再起動する |
+| 型や CSS のエラー | ファイル名、行と列を確認し修正して保存する。成功時に診断表示が消える |
+| 出力先に変更済みファイルがある | 必要な内容を残し、別の `--out-dir` を選ぶ |
+| ブラウザが切断された | 開発コマンドが生きているか確認する。再起動後は新しい URL を使う |
+
+次は [カウンターの操作を変える](../tutorials/counter.md) に進みます。

@@ -1,0 +1,559 @@
+{
+	"baseline": [
+		{
+			"name": "save-to-frame-css",
+			"platform": "macos",
+			"repeat": 30,
+			"unit": "ms",
+			"mean": 42.80117643333331,
+			"median": 39.18758349999996,
+			"p95": 43.27737499999989,
+			"saveToSend": {
+				"mean": 24.25631120000002,
+				"median": 20.942250000000058,
+				"p95": 22.06862500000011
+			},
+			"saveToApplied": {
+				"mean": 42.79571529999998,
+				"median": 39.182895999999914,
+				"p95": 43.274374999999964
+			}
+		},
+		{
+			"name": "save-to-frame-tsx",
+			"platform": "macos",
+			"repeat": 30,
+			"unit": "ms",
+			"mean": 59.63236516666663,
+			"median": 59.438041999999996,
+			"p95": 66.24754099999973,
+			"saveToSend": {
+				"mean": 40.44089856666663,
+				"median": 39.8693330000001,
+				"p95": 47.56637499999988
+			},
+			"saveToApplied": {
+				"mean": 59.62786520000001,
+				"median": 59.433583,
+				"p95": 66.24454100000003
+			}
+		},
+		{
+			"name": "save-to-frame-css",
+			"platform": "ios",
+			"repeat": 30,
+			"unit": "ms",
+			"mean": 43.12949170000006,
+			"median": 40.004917000000205,
+			"p95": 61.26112499999999,
+			"saveToSend": {
+				"mean": 21.107577800000065,
+				"median": 21.598604499999965,
+				"p95": 22.452334000000064
+			},
+			"saveToApplied": {
+				"mean": 40.36544446666676,
+				"median": 39.99479199999996,
+				"p95": 44.91454199999998
+			}
+		},
+		{
+			"name": "save-to-frame-tsx",
+			"platform": "ios",
+			"repeat": 30,
+			"unit": "ms",
+			"mean": 65.64042913333341,
+			"median": 61.27581199999986,
+			"p95": 88.03491599999961,
+			"saveToSend": {
+				"mean": 43.47027636666671,
+				"median": 40.902958499999386,
+				"p95": 68.95670799999971
+			},
+			"saveToApplied": {
+				"mean": 62.35060133333345,
+				"median": 60.7209170000001,
+				"p95": 88.0288329999994
+			}
+		},
+		{
+			"name": "save-to-frame-css",
+			"platform": "android",
+			"repeat": 30,
+			"unit": "ms",
+			"mean": 56.25025273333331,
+			"median": 52.640500499999916,
+			"p95": 72.04895899999974,
+			"saveToSend": {
+				"mean": 22.57618186666667,
+				"median": 21.21472900000026,
+				"p95": 29.313583000000108
+			},
+			"saveToApplied": {
+				"mean": 46.70436376666668,
+				"median": 45.215811999999914,
+				"p95": 58.552208000000064
+			}
+		},
+		{
+			"name": "save-to-frame-tsx",
+			"platform": "android",
+			"repeat": 30,
+			"unit": "ms",
+			"mean": 70.23463043333328,
+			"median": 68.17991649999976,
+			"p95": 88.10066600000027,
+			"saveToSend": {
+				"mean": 42.26166106666669,
+				"median": 42.08464599999979,
+				"p95": 50.46108400000048
+			},
+			"saveToApplied": {
+				"mean": 66.99722636666665,
+				"median": 66.76487499999985,
+				"p95": 75.92008299999998
+			}
+		}
+	],
+	"build": [
+		{
+			"name": "cli",
+			"bytes": 10119344,
+			"firstMs": 27598.639625,
+			"firstPeakRssKiB": 2580736,
+			"scratchKiB": 514732,
+			"repeat": 5,
+			"warmMeanMs": 110.64687480000066,
+			"warmMedianMs": 84.0982920000024,
+			"warmP95Ms": 216.4697500000002
+		},
+		{
+			"name": "setup-macos",
+			"firstMs": 25074.551333999996,
+			"firstPeakRssKiB": 2953520,
+			"scratchKiB": 1310040,
+			"repeat": 5,
+			"warmMeanMs": 42.145566400000824,
+			"warmMedianMs": 40.820082999998704,
+			"warmP95Ms": 49.55308299999888
+		},
+		{
+			"name": "setup-web",
+			"firstMs": 4776.373250000004,
+			"firstPeakRssKiB": 974448,
+			"scratchKiB": 1368332,
+			"repeat": 5,
+			"warmMeanMs": 31.439316999999573,
+			"warmMedianMs": 31.132708999997703,
+			"warmP95Ms": 33.13645899999392
+		},
+		{
+			"name": "setup-ios",
+			"firstMs": 23641.297124999997,
+			"firstPeakRssKiB": 3069280,
+			"scratchKiB": 2091240,
+			"repeat": 5,
+			"warmMeanMs": 44.20860000000103,
+			"warmMedianMs": 42.08408299999428,
+			"warmP95Ms": 52.35029200000281
+		},
+		{
+			"name": "setup-android",
+			"firstMs": 24740.250958999997,
+			"firstPeakRssKiB": 2665408,
+			"scratchKiB": 2545656,
+			"repeat": 5,
+			"warmMeanMs": 46.394541400001614,
+			"warmMedianMs": 46.36304100000416,
+			"warmP95Ms": 47.488083000003826
+		},
+		{
+			"name": "balanced-macos",
+			"bytes": 5613839,
+			"firstMs": 24168.315250000014,
+			"firstPeakRssKiB": 2995216,
+			"scratchKiB": 3313416,
+			"repeat": 5,
+			"warmMeanMs": 302.6935581999889,
+			"warmMedianMs": 299.10029099998064,
+			"warmP95Ms": 321.53658300000825
+		},
+		{
+			"name": "balanced-web",
+			"bytes": 1188393,
+			"firstMs": 4834.321875000023,
+			"firstPeakRssKiB": 935232,
+			"scratchKiB": 3372548,
+			"repeat": 5,
+			"warmMeanMs": 228.35613340000856,
+			"warmMedianMs": 227.1484160000109,
+			"warmP95Ms": 231.87095900002168
+		},
+		{
+			"name": "balanced-ios",
+			"bytes": 5528587,
+			"firstMs": 22896.200332999986,
+			"firstPeakRssKiB": 3107072,
+			"scratchKiB": 4070964,
+			"repeat": 5,
+			"warmMeanMs": 298.98631659999955,
+			"warmMedianMs": 295.2857919999806,
+			"warmP95Ms": 315.9348750000063
+		},
+		{
+			"name": "balanced-android",
+			"bytes": 8217204,
+			"firstMs": 24210.363083999982,
+			"firstPeakRssKiB": 2466464,
+			"scratchKiB": 4502140,
+			"repeat": 5,
+			"warmMeanMs": 624.6876502000028,
+			"warmMedianMs": 620.9575000000186,
+			"warmP95Ms": 639.1267090000038
+		},
+		{
+			"name": "size-macos",
+			"bytes": 2474783,
+			"firstMs": 31964.728124999994,
+			"firstPeakRssKiB": 3379232,
+			"scratchKiB": 5237164,
+			"repeat": 5,
+			"warmMeanMs": 270.3289248000016,
+			"warmMedianMs": 267.2689160000009,
+			"warmP95Ms": 285.487541999988
+		},
+		{
+			"name": "size-web",
+			"bytes": 782675,
+			"firstMs": 5486.490749999997,
+			"firstPeakRssKiB": 1000400,
+			"scratchKiB": 5294104,
+			"repeat": 5,
+			"warmMeanMs": 227.00442540000077,
+			"warmMedianMs": 224.44195900001796,
+			"warmP95Ms": 234.82729199997266
+		},
+		{
+			"name": "size-ios",
+			"bytes": 2440187,
+			"firstMs": 31132.787416999985,
+			"firstPeakRssKiB": 3311552,
+			"scratchKiB": 5977696,
+			"repeat": 5,
+			"warmMeanMs": 266.744799799996,
+			"warmMedianMs": 266.6259580000187,
+			"warmP95Ms": 269.59183300001314
+		},
+		{
+			"name": "size-android",
+			"bytes": 4604532,
+			"firstMs": 17888.57120799995,
+			"firstPeakRssKiB": 3030816,
+			"scratchKiB": 6395668,
+			"repeat": 5,
+			"warmMeanMs": 576.3296667999937,
+			"warmMedianMs": 579.4259999999776,
+			"warmP95Ms": 592.5250840000226
+		},
+		{
+			"name": "cache",
+			"enginesKiB": 51780,
+			"homeKiB": 5870696,
+			"cargoKiB": 514732,
+			"finalScratchKiB": 6395668
+		}
+	],
+	"frame": [
+		{
+			"name": "save-to-frame-css",
+			"platform": "macos",
+			"repeat": 60,
+			"unit": "ms",
+			"mean": 31.999197266666656,
+			"median": 32.90933299999995,
+			"p95": 36.463416999999936,
+			"saveToSend": {
+				"mean": 16.519628383333316,
+				"median": 16.664604000000054,
+				"p95": 17.29275000000007
+			},
+			"saveToApplied": {
+				"mean": 20.74273403333332,
+				"median": 20.932771000000002,
+				"p95": 21.729417000000012
+			}
+		},
+		{
+			"name": "save-to-frame-tsx",
+			"platform": "macos",
+			"repeat": 60,
+			"unit": "ms",
+			"mean": 49.708545216666735,
+			"median": 49.93595849999997,
+			"p95": 54.1767090000003,
+			"saveToSend": {
+				"mean": 35.326794500000084,
+				"median": 34.45162550000032,
+				"p95": 38.91662499999984
+			},
+			"saveToApplied": {
+				"mean": 39.627366016666684,
+				"median": 38.978709000000435,
+				"p95": 43.35366699999986
+			}
+		},
+		{
+			"name": "save-to-frame-css",
+			"platform": "web",
+			"repeat": 60,
+			"unit": "ms",
+			"mean": 31.2580139666666,
+			"median": 32.165437499999825,
+			"p95": 35.81129199999941,
+			"saveToSend": {
+				"mean": 16.620241016666636,
+				"median": 16.913500000000568,
+				"p95": 17.681667000000743
+			},
+			"saveToApplied": {
+				"mean": 20.931390316666565,
+				"median": 21.212062499999774,
+				"p95": 22.232042000000547
+			}
+		},
+		{
+			"name": "save-to-frame-tsx",
+			"platform": "web",
+			"repeat": 60,
+			"unit": "ms",
+			"mean": 45.54460900000016,
+			"median": 44.4393125000006,
+			"p95": 52.986917000000176,
+			"saveToSend": {
+				"mean": 36.591673550000074,
+				"median": 35.39381200000025,
+				"p95": 41.35074999999961
+			},
+			"saveToApplied": {
+				"mean": 40.96619020000004,
+				"median": 39.918979000000036,
+				"p95": 45.96166600000015
+			}
+		},
+		{
+			"name": "save-to-frame-css",
+			"platform": "ios",
+			"repeat": 60,
+			"unit": "ms",
+			"mean": 32.25932976666672,
+			"median": 33.35002050000003,
+			"p95": 36.068874999999935,
+			"saveToSend": {
+				"mean": 16.32093116666675,
+				"median": 16.89804200000026,
+				"p95": 17.897334000000228
+			},
+			"saveToApplied": {
+				"mean": 20.80590821666668,
+				"median": 21.422728999999663,
+				"p95": 22.570584000000053
+			}
+		},
+		{
+			"name": "save-to-frame-tsx",
+			"platform": "ios",
+			"repeat": 60,
+			"unit": "ms",
+			"mean": 57.559812483333324,
+			"median": 53.14358349999975,
+			"p95": 69.73454200000015,
+			"saveToSend": {
+				"mean": 39.54585761666667,
+				"median": 37.64408299999968,
+				"p95": 44.122957999999926
+			},
+			"saveToApplied": {
+				"mean": 44.08124094999992,
+				"median": 42.15577049999956,
+				"p95": 49.17462499999965
+			}
+		},
+		{
+			"name": "save-to-frame-css",
+			"platform": "android",
+			"repeat": 60,
+			"unit": "ms",
+			"mean": 41.92057016666667,
+			"median": 42.60306300000002,
+			"p95": 53.61129200000005,
+			"saveToSend": {
+				"mean": 18.53572008333335,
+				"median": 18.155520500000193,
+				"p95": 22.436375000000226
+			},
+			"saveToApplied": {
+				"mean": 29.929375050000058,
+				"median": 29.706375000000207,
+				"p95": 36.17741700000033
+			}
+		},
+		{
+			"name": "save-to-frame-tsx",
+			"platform": "android",
+			"repeat": 60,
+			"unit": "ms",
+			"mean": 58.87628128333329,
+			"median": 59.56337499999972,
+			"p95": 71.91662499999984,
+			"saveToSend": {
+				"mean": 38.91029036666667,
+				"median": 38.319312499999796,
+				"p95": 44.6426249999995
+			},
+			"saveToApplied": {
+				"mean": 49.38060419999992,
+				"median": 49.02170799999976,
+				"p95": 55.98725000000013
+			}
+		}
+	],
+	"runtime": [
+		{
+			"mean": 0.15966624,
+			"median": 0.15260400000000002,
+			"name": "counter-full",
+			"p95": 0.183,
+			"repeat": 100
+		},
+		{
+			"mean": 0.08408088,
+			"median": 0.0826665,
+			"name": "counter-css",
+			"p95": 0.08975,
+			"repeat": 100
+		},
+		{
+			"mean": 0.09647211000000003,
+			"median": 0.0960625,
+			"name": "counter-tsx",
+			"p95": 0.101791,
+			"repeat": 100
+		},
+		{
+			"mean": 0.09250827999999997,
+			"median": 0.089541,
+			"name": "counter-noop",
+			"p95": 0.103167,
+			"repeat": 100
+		},
+		{
+			"name": "mount-unmount-1000",
+			"repeat": 30,
+			"mean": 0.5343290666666672,
+			"median": 0.4926250000000003,
+			"p95": 0.8156660000000002,
+			"commands": 5000
+		},
+		{
+			"name": "reverse-1000",
+			"repeat": 30,
+			"mean": 0.5783179666666657,
+			"median": 0.5434164999999993,
+			"p95": 0.7954589999999939,
+			"commands": 999
+		},
+		{
+			"name": "mount-unmount-10000",
+			"repeat": 30,
+			"mean": 4.9256834,
+			"median": 4.927333500000003,
+			"p95": 6.292457999999982,
+			"commands": 50000
+		},
+		{
+			"name": "reverse-10000",
+			"repeat": 30,
+			"mean": 7.488093166666668,
+			"median": 6.004458999999997,
+			"p95": 16.205208000000027,
+			"commands": 9999
+		},
+		{
+			"name": "batch-10000",
+			"repeat": 30,
+			"mean": 0.4400959000000019,
+			"median": 0.4295420000000263,
+			"p95": 0.4922920000000204,
+			"commands": 1
+		}
+	],
+	"idle": {
+		"name": "macos-idle",
+		"repeat": 20,
+		"footprintBytes": 51496112,
+		"rssKiB": {
+			"mean": 118535.2,
+			"median": 119600,
+			"p95": 119728,
+			"peak": 119808
+		},
+		"cpuPercent": {
+			"mean": 0,
+			"median": 0,
+			"p95": 0,
+			"peak": 0
+		}
+	},
+	"android": [
+		{
+			"name": "android-cold",
+			"mode": "balanced",
+			"repeat": 30,
+			"firstMs": 396,
+			"unit": "ms",
+			"mean": 375.3,
+			"median": 377.5,
+			"p95": 453,
+			"peakMs": 476,
+			"pssKiB": 44781,
+			"rssKiB": 149680
+		},
+		{
+			"name": "android-cold",
+			"mode": "size",
+			"repeat": 30,
+			"firstMs": 515,
+			"unit": "ms",
+			"mean": 390.23333333333335,
+			"median": 396.5,
+			"p95": 481,
+			"peakMs": 520,
+			"pssKiB": 43126,
+			"rssKiB": 148064
+		}
+	],
+	"repeat": [
+		{
+			"engine": "quickjs",
+			"rssKiB": [
+				13696,
+				13984,
+				13984,
+				13984,
+				13984
+			],
+			"observedPeakKiB": 13984
+		},
+		{
+			"engine": "javascriptcore",
+			"rssKiB": [
+				16496,
+				24432,
+				46528,
+				59600,
+				59632
+			],
+			"observedPeakKiB": 59632
+		}
+	]
+}

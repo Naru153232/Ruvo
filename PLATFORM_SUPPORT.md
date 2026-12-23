@@ -1,0 +1,31 @@
+# 環境別の対応状況
+
+0.1.0 の初期開発版を Mac とブラウザ、モバイルの仮想端末で確認しました。環境の準備は [導入ガイド](docs/getting-started/README.md)、測定条件は [ベンチマーク](BENCHMARKS.md) を参照してください。
+
+| 対象 | 実行環境・描画 | 動作を確認した内容 | 未検証・制限 |
+|---|---|---|---|
+| macOS | Apple Silicon、AppKit、JavaScriptCore、CPU 描画と Core Graphics | Hello Velix、カウンター、日本語、ボタン、キーボード、状態を保った更新、診断からの復旧、ウインドウの拡大と復元、終了、単独起動 | Intel、複数ウインドウ、異なる倍率の画面間の移動、IME の候補位置 |
+| iOS | Apple Silicon 上の iPhone 18 Pro シミュレーター、iOS 27.2、UIKit、JavaScriptCore | インストール、起動、画面の回転と復元、CSS 色・TSX 見出しの更新、日本語と診断、復旧、レイヤーへの描画通知 | 実機、タッチと複数指操作、実際のかな漢字変換、選択メニュー、全機種のセーフエリア |
+| Android | Pixel 10 Pro 相当の AVD、API 37、arm64-v8a、16 KB ページ、Java・JNI・QuickJS | APK の生成と起動、開発接続、CSS・TSX の差分と描画面への提出、JVM での描画・入力・画像のテスト | 実機、端末上の目視とタッチ操作、実際のキーボード、x86_64。API 26〜36 の実行も未検証 |
+| Web | ブラウザの JS、Rust の WebAssembly、Canvas | カウンター、ボタンとキーボード、縦横と狭い画面、入力、状態保持の有効・無効、診断と復帰、静的ビルド | Safari・Firefox・Edge の網羅試験、スマートフォン上のソフトキーボード、IME の候補位置 |
+| headless | QuickJS、CPU 描画と PNG | CLI の操作と表示検査、スナップショット、訂正前後の更新、JS エンジン間のカウンター比較 | OS の入力メソッド、実際のウインドウ、端末上の支援技術は含まない |
+| Windows / Linux | 専用のネイティブホストは未実装 | 未対応ターゲットを指定したときの診断 | Windows / Linux のネイティブアプリ生成 |
+
+## 同一ソースと更新
+
+`velix dev macos ios android web` は 1 回の更新を全対象に届けます。カウンターで CSS の色、TSX の見出しと加算量の変更、型エラー、修正の順に実行しました。状態値は端末間で独立です。フォント、画素密度、ソフトキーボード、安全領域の違いがあります。JS の適用通知と描画通知の解釈は [開発時の流れ](docs/dev-update-flow.md) を参照してください。
+
+## 入力とアクセシビリティ
+
+Rust が意味情報を作り、ホストが OS やブラウザにラベル、役割、状態、操作を公開します。Mac の支援技術用ボタン操作と Web のキーボード操作を確認しました。VoiceOver と TalkBack の音声、読み上げ順、端末上での全操作は未検証です。テキスト入力は単一行が対象です。画像はホストごとに利用できるデコーダーが異なり、型宣言だけで全形式の表示は保証されません。
+
+## ビルド出力
+
+| コマンド | 出力先 | 用途 |
+|---|---|---|
+| `velix build macos` | `dist/macos/Velix.app` | この Mac でのテスト用。アドホック署名 |
+| `velix build ios` | `dist/ios/Velix.app` | シミュレーター用。実機用 IPA の生成は未対応 |
+| `velix build android` | `dist/android/Velix.apk` | 1 ABI のローカル署名 APK。AAB、ストア配布用の署名は未対応 |
+| `velix build web` | `dist/web/` | HTTP で提供する静的ファイル一式。WASM の MIME 型は `application/wasm` |
+
+開発版の接続は手元のアプリの確認に限ります。ストア用の署名、公証、端末のプロビジョニングは含みません。[安全上の制約](SECURITY.md) を読んでから配布の判断をしてください。

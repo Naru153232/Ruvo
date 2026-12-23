@@ -1,56 +1,73 @@
 # Velix
 
-Velix は、共通の TypeScript / TSX / CSS で書いたソースコードから、モバイル（iOS、iPadOS、Android）、デスクトップ（macOS、Windows、Linux）、Web（Chrome、Safari、Firefox、Edge）向けのアプリケーションを開発するためのクロスプラットフォームフレームワークです。React、React Native、Flutter の役割を一つのエコシステムに統合することを目指しています。
+TypeScript、TSX、CSS で書いた同じ画面を、macOS、iOS シミュレーター、Android エミュレーター、Web で動かすためのフレームワークです。0.1.0 は初期開発版です。
 
-最終的な目標は、開発者が TypeScript と CSS を習得するだけで、あらゆるプラットフォーム向けに高性能なアプリを作れることです。
+表示の順序、レイアウト、描画命令と当たり判定は Rust が計算します。ネイティブのウィンドウには各 OS の API を使います。アプリの実行に npm パッケージは不要です。
 
-正本の仕様書は [docs/initial-specification.md](docs/initial-specification.md) です。このドキュメントは、その仕様書を機能ごとに分けて説明したものです。
+## カウンターを動かす
 
-> **現在の状態: 実装の作業中（main には未統合）**
-> 各機能は PR で実装されています。main に入っているのは、Cargo ワークスペース、`velix-protocol`、仕様書、規約だけです。確認した範囲と未確認の範囲は [対応プラットフォームと開発順](docs/platforms.md) にまとめています。
-
-## 開発コマンド（予定）
+Mac でこのリポジトリを開き、Rust 1.97 以上、Node.js と npm、Xcode のコマンドラインツールが使えることを確認します。開発時の動作確認には Node.js 24 を使っています。
 
 ```sh
-velix dev ios        # iOS シミュレーターを自動起動して接続
-velix dev android    # Android エミュレーターを自動起動して接続
+npm ci --prefix packages/velix
+cargo install --locked --path crates/velix-cli
+velix doctor macos
+velix create my-app
+cd my-app
+velix check
 velix dev macos
-velix dev windows
-velix dev linux
-velix dev web        # ブラウザを自動起動して接続
 ```
 
-すべての環境でホットリロードに対応する予定です。
+「＋」「−」「リセット」を押してみてください。次に `src/App.css` の青色を変え、`src/App.tsx` の見出しを書き換えます。保存すると、互換性のある状態を引き継いで再描画します。終了はウィンドウを閉じるか、ターミナルで Ctrl+C です。
 
-## ドキュメント
+初回はホストのビルドに時間がかかります。次回からはキャッシュを使います。この版の CLI はホストの準備に Velix のソースが必要です。リポジトリを移した場合は `VELIX_SOURCE` を新しいルートに設定してください。プロジェクト単体で型検査するには作成先で `npm install` を実行します。
 
-| ページ | 内容 |
+## 同じコードを別の環境で試す
+
+```sh
+rustup target add wasm32-unknown-unknown
+velix dev macos web
+```
+
+Web はブラウザの Canvas と WebAssembly を使います。モバイルは [準備手順](docs/getting-started/README.md) に従って SDK と仮想端末を用意してください。
+
+```sh
+velix devices
+velix dev ios
+velix dev android
+velix dev macos ios android web
+```
+
+仮想端末は名前を指定して起動できます。複数ターゲットを選んでも起動する開発サーバーは 1 つです。Windows・Linux のネイティブホスト、実機への直接インストール、ストア署名は未対応です。
+
+## 動作確認とビルド
+
+```sh
+velix test --press ＋ --press ＋ --expect 2
+velix test --press − --press リセット --expect 0 --snapshot reset.png
+velix build web
+velix build macos --optimize size
+```
+
+`test` は QuickJS と Rust の描画処理を使い、表示名でボタンを探します。`build` は開発サーバーに依存しない成果物を `dist/<対象>` に作ります。Apple 向けの .app と Android の APK はローカル確認用です。配布の制限は [環境別の対応状況](PLATFORM_SUPPORT.md) にまとめています。
+
+## 動きの違いを試す
+
+Velix リポジトリのルートに戻って、次のサンプルを開きます。
+
+```sh
+velix dev macos --root examples/motion
+```
+
+「再生」を押すと、青い棒は指定した時間で目標に到達し、オレンジの棒は目標を行き過ぎてから戻ります。OS で視差効果を減らす設定を使っている場合は、両方ともすぐに終点を表示します。
+
+## 目的から探す
+
+| 目的 | 読むもの |
 |---|---|
-| [全体構成](docs/overview.md) | 層の構成、対応プラットフォーム、設計の原則 |
-| [Rust Engine](docs/rust-engine.md) | 共通エンジンの役割と crate の分け方 |
-| [Platform Abstraction](docs/platform-abstraction.md) | OS ごとに分ける部分と、その trait |
-| [Compiler](docs/compiler.md) | TypeScript / TSX / CSS の変換 |
-| [Runtime と SDK](docs/runtime-sdk.md) | JS 実行環境と JS と Engine の境界 |
-| [キャッシュと初回セットアップ](docs/setup-and-cache.md) | Engine の事前コンパイルとキャッシュ |
-| [開発中の更新の流れ](docs/dev-update-flow.md) | 変更ファイルだけを送って画面を更新する流れ |
-| [CLI](docs/cli.md) | `velix setup` と `velix dev` |
-| [対応プラットフォームと開発順](docs/platforms.md) | 対応状況と実装の順番 |
-
-## リポジトリの構成（予定）
-
-| ディレクトリ | 内容 |
-|---|---|
-| `crates/velix-protocol` | CLI と Engine のメッセージ定義 |
-| `crates/velix-engine` | 共通 Rust Engine |
-| `crates/velix-platform` | プラットフォーム trait の定義 |
-| `crates/velix-shell-*` | OS ごとの実装（macOS、iOS、Web など） |
-| `crates/velix-js-jsc` | JavaScriptCore の接続（macOS と iOS で共用） |
-| `crates/velix-compiler` | TypeScript / TSX / CSS の変換 |
-| `crates/velix-cli` | `velix` コマンド |
-| `packages/velix` | TypeScript SDK |
-| `examples/hello` | 最初のサンプルアプリ |
-| `docs/` | 機能別のドキュメント（このディレクトリ） |
-
-## 関連する設計文書
-
-担当間の取り決めは、設計文書 `velix-design-v1.md` にまとめています。ドキュメントはこの設計を基にしています。
+| まず試す | [導入](docs/getting-started/README.md) ・ [カウンターの作り方](docs/tutorials/counter.md) ・ [サンプル](docs/examples/README.md) |
+| アプリを書く | [SDK とイベント](docs/api/README.md) ・ [CSS 対応表](CSS_COMPATIBILITY.md) ・ [設定](docs/api/configuration.md) |
+| コマンドを調べる | [CLI](docs/cli.md) ・ [セットアップとキャッシュ](docs/setup-and-cache.md) ・ [更新と復旧](docs/dev-update-flow.md) |
+| 実装を理解する | [アーキテクチャ](ARCHITECTURE.md) ・ [設計判断](docs/decisions/README.md) ・ [依存関係](DEPENDENCIES.md) |
+| 動作と性能を検証する | [検証結果](docs/verification.md) ・ [検証手順](CONTRIBUTING.md) ・ [性能の考え方](PERFORMANCE.md) ・ [実測](BENCHMARKS.md) ・ [安全上の制約](SECURITY.md) |
+| 開発状況を追う | [ロードマップ](ROADMAP.md) ・ [変更履歴](CHANGELOG.md) ・ [初期仕様](docs/initial-specification.md) |

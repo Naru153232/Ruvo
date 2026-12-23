@@ -1,66 +1,33 @@
-# Compiler
+# コンパイラ
 
-> 状態: 実装あり（PR #3、#4、main には未統合）。モックホストでのテストまで。実際のエンジンと JavaScriptCore との結合は未確認です。
+[velix-compiler](../crates/velix-compiler/src/lib.rs) はプロジェクトのルートと開始ファイルを受け取り、Engine が実行できる関数の一覧、スタイルと素材を返します。型検査は CLI が公式 TypeScript を使って行います。開発中は [型検査プロセス](../crates/velix-cli/src/typecheck/worker.cjs) が前回の解析結果を再利用します。
 
-## 実装されたこと（PR #3、#4）
+## 変換の順序
 
-- TS と TSX のコンパイルに oxc、CSS の検査に lightningcss を使う
-- `Compiler::new(root, entry)`、`build_all()`、`apply_changes(paths)`、`snapshot()`
-- 診断はファイル、行、列つき
-- `state()` と `useState()` を変数名とコンポーネントの印で区別し、再評価のあとも値を残す
-- CSS Modules、CSS の `@import`、npm パッケージ（ES モジュールのみ。CommonJS はエラー）、JSON、画像とフォント（png、jpg、webp、gif、svg、ttf、otf。8 MiB まで）
+1. [依存解決](../crates/velix-compiler/src/resolve.rs) で、プロジェクト内の相対パス、組み込み SDK、利用できる ES モジュールを探します。
+2. [キーの追加](../crates/velix-compiler/src/keys.rs) でコンポーネントと状態宣言を識別し、エントリの default export を起動処理につなぎます。
+3. [スクリプト変換](../crates/velix-compiler/src/script.rs) で OXC が TSX、型構文と JSX を処理します。import / export は全ホスト共通の関数に変換します。開発時はソースマップで元のファイル位置を伝えます。
+4. CSS の構文を Lightning CSS で検査します。通常の CSS は副作用 import、`*.module.css` は default import で使います。条件のないローカルの `@import` は参照先を展開し、エンジンが受け取る順序を維持します。
+5. JSON、画像、フォントは default import で参照します。素材には ID を付けてデータを分離します。1 ファイルの上限は 8 MiB です。
 
-未実装: 動的な `import()`、CSS の `url()`、SVG の描画（送るが、エンジン側は未対応）。
+## 開発時の API
 
-## 役割
+| メソッド | 戻り値 |
+|---|---|
+| `Compiler::new(root, entry)` | アプリごとのコンパイラ |
+| `build_all()` | 初回または明示的な全変換の結果 |
+| `apply_changes(paths)` | 最後に成功した変換との差。エラー時は前回の成功状態を維持 |
+| `snapshot()` | 接続し直した端末に渡すための全件。最初の成功前は None |
+| `UpdateSet::into_update(rev)` | 通信で使う通し番号を持った更新 |
+| `UpdateSet::bundle_with_options(tree_shaking, minify)` | 固定された関数で構成した配布用 JavaScript |
 
-Velix Compiler は、TypeScript、TSX、CSS を Engine が読める形に変換します。出力は全プラットフォーム共通です。
+スクリプトは変換結果が変わったものだけを送信します。依存元の再評価を決めるのは受信側です。CSS の順序や中身が変わるとスタイル一覧を送り直し、削除は ID で通知します。アセットは変更したデータだけを送ります。
 
-Compiler は `crates/velix-compiler` に置きます。v0 の `velix-transform` から名前を変えました。
+## 制限
 
-## 仕様書での担当範囲
+- CommonJS 専用パッケージ、`import.meta`、トップレベルの await、動的な `import()` には対応していません。
+- Node.js や DOM の機能を必要とする npm パッケージがネイティブホストで動く保証はありません。
+- CSS の `url()` による背景画像指定は未対応です。画像の拡張子を解決できてもデコードの可否はホストによって異なります。
+- 未使用コードの削除はモジュール単位です。型検査と変換は別の処理なので、型検査を通過しても未対応の構文は変換エラーになる場合があります。
 
-仕様書 20 章では、Compiler が次を担当します。
-
-- TypeScript の解析、TSX の変換、CSS の解析と最適化
-- モジュール解決、依存関係の解析
-- 静的 UI と動的 UI の特定、使用機能の特定
-- 未使用コードの削除、アセットの最適化
-- コードの生成、ソースマップの生成
-
-使っていない機能（たとえばカメラ）は、リリースアプリに含めないようにします。Rust 側も Cargo features を使います。
-
-## 公開 API（予定）
-
-```text
-Compiler::new(root, entry)     プロジェクトのルートと起点のファイルを指定して作成する
-build_all()   -> UpdateSet     すべてのモジュールを変換する（初回、再接続時）
-apply_changes(paths) -> UpdateSet
-                               変更されたファイルだけを変換する（開発中）
-```
-
-`UpdateSet` は、後述の `update` メッセージから `rev` を除いたものです。
-
-## 変換の出力
-
-- **モジュール**: ES モジュールの形にします。相対 import は、プロジェクトルートからの相対パス（id）に解決済みにします。
-- **CSS**: CSS の import はモジュールに残さず、`styles` として分けて送ります。
-- **SDK**: `velix` と `velix/jsx-runtime` は SDK の JS を、同じ id のモジュールとして送ります。
-- **診断**: エラーには、ファイル、行、列の情報を付けます。
-
-## id の決め方
-
-id はプロジェクトルートからの POSIX 形式の相対パスです（例: `src/App.tsx`）。Windows でも `/` を使います。
-
-## 状態保持のためのキー
-
-ホットリロードで `state` の値を引き継ぐため、Compiler は各モジュールに安定したキーを付けます。キーにはモジュールの id と宣言の位置などを使います。形は Compiler・SDK 担当が決め、Engine 担当に伝えます。
-
-## 開発中の変換
-
-開発中は、変更されたファイルだけを変換します。`apply_changes` は、変更されたモジュールと、そのモジュールに依存している側のモジュールを含めて返す予定です。詳しくは [開発中の更新の流れ](dev-update-flow.md) を参照してください。
-
-## 関連ページ
-
-- [Runtime と SDK](runtime-sdk.md)
-- [開発中の更新の流れ](dev-update-flow.md)
+[変換テスト](../crates/velix-compiler/tests/compile.rs) ・ [境界のテスト](../crates/velix-compiler/tests/boundaries.rs) ・ [設定](api/configuration.md)

@@ -1,60 +1,25 @@
-# Platform Abstraction
+# ホストと共通エンジンの接続
 
-> 状態: 各ホストが実装済み（PR #5、#7、#8、#9。main には未統合）。trait の境界は `velix-platform` にあります。Web は Chromium で確認し、ほかのホストは実機やシミュレーターでの起動が未確認です。
+[velix-platform](../crates/velix-platform/src/lib.rs) が共通の契約を定義します。OS のイベントループ、スレッド制約、ウィンドウと入力機器の API は各ホストで処理します。
 
-## 役割
-
-Platform Abstraction は、Rust Engine と各 OS の間に置く層です。Engine は OS の API を直接呼ばず、ここで定義する trait を通して必要な機能を受け取ります。
-
-## trait の対象（予定）
-
-`velix-platform` に、次の機能の trait を定義する予定です。
-
-- ウィンドウと描画面
-- GPU
-- 入力（ポインター、タッチ、キーボード）
-- IME
-- アプリケーションのライフサイクル（一時停止、再開、メモリ警告）
-- 権限
-- アクセシビリティ
-- 時計
-- 通信
-- JavaScript の実行
-
-## OS ごとの実装
-
-`velix-shell-<名前>` が、trait を OS ごとに実装します。
-
-| shell | 位置づけ |
+| 契約 | ホストの役割 |
 |---|---|
-| macOS（`velix-shell-macos`） | 最初の動作確認に使う。AppKit で窓を作り、JavaScriptCore で JS を動かし、Rust の描画命令を描く。WebView は使わない。加えて、画面なしで画像を出力する形も用意する予定 |
-| iOS（`velix-shell-ios`） | iOS シミュレーターでの動作確認に使う。WebView は使わない |
-| Web（`velix-shell-web`） | WebAssembly と、ブラウザ自身の JS を使う |
-| Android | 後の段階 |
-| Windows、Linux | 最後の段階 |
+| `Platform` | 時刻、再描画、タイマー、IME、クリップボード、画像やログの要求に応える |
+| `JsEngine` | スクリプトの評価、登録関数の呼び出し、例外と位置の受け渡し |
+| `TextSystem` / `TextLayout` | 文字の計測、改行、カーソル位置、表示用のテキストや字形の決定 |
+| `Scene` / `Command` | 論理座標、倍率と順序付き描画命令を受け、実際の描画先に出力する |
+| `Event` / `Viewport` | 物理座標や OS の入力形式を共通の論理座標とイベントへ変換する |
 
-### JavaScriptCore の接続
+## 実装
 
-macOS と iOS は、JavaScriptCore の接続を共通のクレート `velix-js-jsc` に置きます。担当は Engine です。
+- [macOS](../crates/velix-shell-macos/src/macos/mod.rs) は AppKit と JavaScriptCore をメインスレッドで使います。描画結果は Core Graphics に渡し、テキスト入力やアクセシビリティは AppKit の API に接続します。
+- [iOS](../crates/velix-shell-ios/src/ios) は UIKit と JavaScriptCore を使用します。指ごとの識別子、安全領域、回転、キーボードが覆う高さを処理します。
+- [Android](../crates/velix-shell-android) は Java の Activity と JNI、Rust、QuickJS を接続します。Java 側がライフサイクル、入力メソッド、支援技術などを受け持ちます。JNI では所有者とスレッドを保ち、画面終了後の呼び出しを区別します。
+- [Web](../crates/velix-shell-web) は Rust を WASM にビルドし、ブラウザの JavaScript と Canvas を使用します。DOM は入力や読み上げ、診断にも利用します。
+- [Headless](../crates/velix-shell-headless) は QuickJS、Parley と CPU レンダラーで PNG を作成します。単発テスト時には時計を明示的に進めます。
 
-### 担当
+## 新しいホストを追加するとき
 
-macOS、iOS、Web のホストは Engine 担当が実装します。`velix dev ios` と `velix dev web` の準備と起動は CLI 担当です。ホスト担当は、ビルド方法と接続先・トークンの渡し方を CLI 担当に伝えます。
+ホストのライフサイクルと終了時の所有権を決め、イベントを共通型に変換します。次にテキスト計測、Scene の描画、IME、読み上げ、アセットを接続します。CLI の `Driver` でビルド対象、収集、配布と起動を定義します。開発接続と同梱版を分離し、共通のカウンターと入力例で比較します。
 
-## 通信は shell が持つ
-
-ブラウザやモバイルのアプリは、外部からの接続を待ち受けられません。そのため、通信の向きを次のように決めます。
-
-- CLI が WebSocket サーバーになります。
-- Engine が WebSocket クライアントとして接続します。
-- 接続先とトークンは、起動時に shell が受け取ります。デスクトップでは環境変数 `VELIX_DEV_URL` と `VELIX_TOKEN` を使う予定です。他の shell は、それぞれの方法で受け取ります。
-- 通信の実体は shell が持ち、Engine はメッセージだけを扱います。
-
-## 利用できるかどうかの判定
-
-プラットフォーム固有の機能を使うときは、利用できるかを明示的に判定できる API を提供します（仕様書 7 章）。たとえば、カメラがない端末では、その機能の利用可否を呼び出し側で確かめられるようにします。
-
-## 注意点
-
-- OS ごとの制約（例: iOS で JIT が使えないこと）は、trait の裏に閉じ込めます。Engine 側の設計を OS ごとに変えないようにします。
-- 描画は要求があったときだけ行います。描画面を失ったときに復元できる形にします。
+実装単位の進捗は [プラットフォーム対応表](../PLATFORM_SUPPORT.md) に記録します。

@@ -1,0 +1,48 @@
+# velix.config.ts
+
+設定ファイルの作成は任意です。`tsconfig.json` と同じ場所に置きます。`check`、`lint`、`dev`、`build`、`test`、`inspect`、`benchmark` で設定を検査します。変更後は開発コマンドを起動し直してください。
+
+```ts
+/** サンプルアプリの設定。 */
+import { defineConfig } from "velix/config";
+
+export default defineConfig({
+	name: "カウンター",
+	version: "1.0.0",
+	appId: "com.example.counter",
+	platforms: ["macos", "ios", "android", "web"],
+	development: {
+		hotReload: true,
+		preserveState: true,
+		openBrowser: true,
+	},
+	build: {
+		optimize: "balanced",
+		treeShaking: true,
+		minify: true,
+	},
+});
+```
+
+## 値の意味
+
+| 項目 | 省略時 | 用途 |
+|---|---|---|
+| `name` | Velix | 配布版のアプリ名、Web のタイトル。前後の空白や制御文字を除く 1〜60 字 |
+| `version` | 0.1.0 | Apple の短縮版番号と Android の versionName。0 を除き先頭ゼロのない 3 組の数字 |
+| `appId` | dev.velix.app.local、macOS は末尾に .macos | Apple と Android の識別子。英字で始まる英数字の区間を 2 個以上、ピリオドでつなぐ。開発ホストの ID は予約済み |
+| `platforms` | 全対象 | `dev` と `build` の対象を制限する。省略時の起動対象は Mac なら macOS、ほかは Web。対象外ならリスト先頭を使う |
+| `development.hotReload` | true | false で保存の監視を停止する。初回の変換と接続は行う |
+| `development.preserveState` | true | false でスクリプト更新時にアプリを再評価し、コンポーネントの状態を作り直す。CSS 単独では維持する |
+| `development.openBrowser` | true | false で Web の URL だけを表示する。`--browser` と `--no-open` の指定が優先 |
+| `build.optimize` | balanced | Rust の最適化設定を選ぶ。`size` と `speed` も指定可能。`--optimize` が優先 |
+| `build.treeShaking` | true | JS の到達しないモジュールを外す。解析できない参照がある場合は残す。関数ごとの削除は今後の課題 |
+| `build.minify` | true | OXC のコード生成で同梱 JS のコメントや余分な空白を削減する。変数名の短縮は行わない |
+
+配布物のファイル名は `Velix.app`、`Velix.apk` のままです。開発時のホスト名と署名情報には上の値を適用しません。`platforms` に将来の対象を記述できても、未実装のホストは起動できません。
+
+## 記述できる形式
+
+`defineConfig` の例のほかに `export default { ... }` も使えます。CLI は構文木から文字列、真偽値、配列、オブジェクトを取り出します。ファイル内の関数、別モジュールの読み込み、環境変数、スプレッド、計算式は実行しません。重複キー、未知の項目、64 KiB を超える設定や外部へのリンクはエラーになります。
+
+秘密鍵、トークン、署名パスワード、API キーをこのファイルに書かないでください。

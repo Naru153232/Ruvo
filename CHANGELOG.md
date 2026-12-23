@@ -1,0 +1,28 @@
+# 変更履歴
+
+## 0.1.0 初期開発版
+
+最初に公開対象とする API とコマンドをまとめた版です。ストアへの配布とパッケージレジストリへの公開は行っていません。
+
+### アプリを作る人向け
+
+- 標準の TypeScript、TSX、CSS と独自の JSX ランタイムで画面を記述できます。実行時の npm 依存はありません。
+- `View`、`Text`、`Button`、`Input`、`Image` と、`state`、`computed`、`batch`、`effect`、フックと画面情報の購読を [SDK](docs/api/README.md) に追加しました。
+- [CSS](CSS_COMPATIBILITY.md) の基本的な Flexbox、変数、擬似クラス、メディアクエリ、トランジション、キーフレームと CSS Modules に対応しました。
+- `:where()` の引数がスタイルの優先順位を引き上げる問題を修正しました。
+- 数値の状態を動かす `animate` と `spring` を追加しました。停止、再開、途中終了と動きの軽減に対応します。
+- [初期サンプル](docs/examples/README.md) としてあいさつ、カウンター、文字入力、動きの比較を用意しました。
+
+### 開発・検証向け
+
+- 開発時のモジュール更新が成功したときに、以前のタイマーと購読を解除し、削除した状態を処分します。失敗した場合は直前のモジュールを再利用します。
+- `create`、`init`、`dev`、`setup`、`doctor`、`devices` とホストのキャッシュを追加しました。macOS、Web、iOS シミュレーター、Android エミュレーターの同時起動に対応しました。
+- 型検査、差分変換、状態を保つ更新、診断表示、修正後の復帰に対応しました。設定は [velix.config.ts](docs/api/configuration.md) で指定できます。
+- `check`、`lint`、`format`、`test`、`inspect`、`benchmark`、`build`、`clean`、`cache`、`version`、`upgrade` の [CLI](docs/cli.md) を用意しました。
+- 開発接続を含まない Web 一式、Apple の .app、Android APK を作成できます。Android はローカルで Rust と Java のホストを再利用し、16 KB ページの整列を検査します。
+
+### 互換性
+
+初版のため、以前の公開版からの移行手順はありません。0.x 系では API、開発用プロトコル、キャッシュ形式が変わることがあります。破壊的な変更はこの履歴に記録します。`velix upgrade` は生成した SDK 型が対象です。CLI の更新は [導入手順](docs/getting-started/README.md) に従います。
+
+[対応環境](PLATFORM_SUPPORT.md) ・ [実測](BENCHMARKS.md) ・ [今後の計画](ROADMAP.md)

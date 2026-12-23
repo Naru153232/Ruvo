@@ -1,0 +1,26 @@
+# サンプルを試す
+
+Velix のソースのルートで実行します。開発を終えるときは Ctrl+C を押します。インストールの手順は [導入](../getting-started/README.md) にあります。
+
+| サンプル | 確認すること | コマンド |
+|---|---|---|
+| [Hello](../../examples/hello/src/App.tsx) | 論理画面の寸法、安全領域、モジュールの状態 | `velix dev macos --root examples/hello` |
+| [カウンター](../../examples/counter/src/App.tsx) | CSS、クリック、状態保持、日本語、リセット | `velix dev macos web --root examples/counter` |
+| [名前の入力](../../examples/input/src/App.tsx) | 入力欄、挨拶、フォーカス、無効なボタン | `velix dev web --root examples/input` |
+| [動きを比べる](../../examples/motion/src/App.tsx) | 時間指定、ばね、再生中のリセット、動きの軽減 | `velix dev macos --root examples/motion` |
+
+## 画面なしで操作する
+
+```sh
+velix setup headless
+velix test --root examples/hello --press "Count: 0" --expect "Count: 1"
+velix test --root examples/counter --press − --expect -1
+velix test --root examples/input --expect こんにちは --expect 表示名
+velix test --root examples/motion --press 再生 --expect '100 %'
+```
+
+名前の入力例では実際の画面で「なぎさ」と打ち、挨拶が変わることを確認できます。Tab で「入力を消す」へ移り Enter を押すと初期状態に戻ります。未入力時はこのボタンを押せません。
+
+## 手元で変更する
+
+例の `tsconfig.json` はリポジトリの SDK を参照します。外に持ち出す場合は `velix create my-example` を実行し、作成先の `src` に必要な例の TSX と CSS をコピーしてください。

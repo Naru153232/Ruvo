@@ -1,0 +1,53 @@
+# Velix の開発と検証
+
+[開発ルール](AGENTS.md)、[規約](CODING_STYLE.md)、[設計](ARCHITECTURE.md) と変更対象のテストを確認します。プロジェクトのルートを作業場所にし、手元の既存変更を残してください。
+
+## 初回
+
+[対象環境の準備](docs/getting-started/README.md) に加え、Rust の rustfmt と Clippy を用意してください。テストは SDK の開発用依存を使用します。
+
+```sh
+rustup component add rustfmt clippy
+npm ci --prefix packages/velix
+scripts/verify.sh
+```
+
+`verify.sh` は整形、Clippy、Rust ワークスペース、Node.js が必要な追加テスト、ロックファイルと文書の照合、SDK・Web の型とテストを確認します。さらにリリース用 CLI と headless を作成し、サンプルとガイドのコードを実行します。カウンターの画像は同じ環境で複数回保存し、値が同じときの一致と、値を変えたときの違いを検査します。既存プロジェクトを検証用に書き換えることはありません。
+
+## ホストと成果物
+
+必要な環境だけを指定できます。対象の SDK はあらかじめ準備してください。
+
+```sh
+scripts/verify-packages.sh web
+scripts/verify-packages.sh web macos ios android
+VELIX_OPTIMIZE=size scripts/verify-packages.sh web macos ios android
+VELIX_OPTIMIZE=speed scripts/verify-packages.sh web macos ios android
+```
+
+この検証は一時プロジェクトを作り、終了時に削除します。ホストのキャッシュは再利用します。Web は WASM の入出力と同梱 JS、Apple は署名と素材、Android は署名、ZIP の整列、実行用ファイルと権限を検証します。
+
+```sh
+cargo clippy --locked -p velix-shell-ios --target aarch64-apple-ios-sim -- -D warnings
+cargo clippy --locked -p velix-shell-ios --target aarch64-apple-ios-sim --no-default-features --features packaged -- -D warnings
+cargo test --locked -p velix-shell-android --no-default-features --features packaged --test jni
+cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
+```
+
+最後の検査には利用可能な Android 仮想端末が必要です。JDK がない環境では JNI の検査が省略されるため、出力も確認してください。反復更新とメモリの検査は [ベンチマーク](BENCHMARKS.md) に従い、JS エンジンごとにプロセスを分けます。
+
+## 画面を使った確認
+
+1. 一時フォルダで `velix create demo` を実行し、`cd demo` で移動します。
+2. `velix dev macos web` を起動し、「＋」「−」「リセット」で表示値を確かめます。キーボードでフォーカスを移動し、別の大きさでも内容を操作できるか確認します。
+3. 値を変えてから CSS の色と TSX の見出しを順に変えます。値、更新番号、変更対象を確認します。アプリファイルの保存時に Cargo は起動しません。
+4. `src/App.tsx` に一時的に `const invalid: number = "例";` を加え、診断にファイルと場所が出るか確認します。最後に正常だった画面の操作、修正後の表示と状態を確認します。
+5. 準備した端末でも同じ変更を試します。回転、入力、背面への移動と復帰、終了時の接続解放を確認し、実施できなかった条件を記録します。
+6. CLI を Ctrl+C で止め、同梱版を単独で起動します。開発中と同じ操作ができるか確認します。
+
+## 変更を提出する前に
+
+- 新しい挙動と不具合の再現をテストに加えます。Rust の整形には `cargo fmt --all` を使います。
+- 依存を変更した場合は [採用理由](DEPENDENCIES.md) と `node scripts/dependencies.mjs` の出力を更新します。API の影響は [変更履歴](CHANGELOG.md) とガイドに残します。
+- `git diff --check` と `git status --short` を確認し、成果物、秘密情報、個人の設定を含めずに変更を機能ごとに分けます。重要な判断は [設計記録](docs/decisions/README.md) に記載します。
+- 速度の主張には再現手順、測定条件、回数、分布を添えます。未検証の環境と既知の制限は [対応表](PLATFORM_SUPPORT.md) に記載します。

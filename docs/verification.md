@@ -1,0 +1,43 @@
+# 0.1.0 の動作確認
+
+## 何を動かしたか
+
+[初期仕様](initial-specification.md) 第 43 章の画面操作と開発の流れに沿って、サンプルと `velix create` 直後のプロジェクトを使いました。各段階の判定は [ロードマップ](../ROADMAP.md)、手順は [開発者ガイド](../CONTRIBUTING.md) にあります。
+
+| 範囲 | 実行した内容 | 判定に使った観察 |
+|---|---|---|
+| Phase 0〜1 | `velix doctor macos` と `velix dev macos --root examples/hello` | ネイティブウインドウで増加、800 × 600 から拡大して元に戻す間も値を保持。閉じる操作で終了コード 0 |
+| Phase 2 | `velix test --root examples/counter --press ＋ --press ＋ --expect 2`、Mac と Web の画面操作 | 見出し、日本語、加算、減算、リセット。Rust の計算した座標からハンドラーへ到達し、値が描画命令に反映 |
+| Phase 3 | `src/App.css` の色だけを保存し、構文エラーも別に試験 | スタイルだけが届き、JS の再評価を省略。テストで変数、詳細度、配置、無効な入力を確認 |
+| Phase 4 | `velix dev macos ios android web` で見出しと加算量を変更。型エラーを入れてから修正 | 4 対象が接続。更新で TSX の 1 モジュールだけが変化。TS2322 の位置が届き、修正後も端末ごとの値を保持 |
+| Phase 4 の設定 | Web で `preserveState: false` と `openBrowser: false` を設定 | CSS だけの変更では 1 を維持し、スクリプト変更時は 0 に戻る。自動起動を抑制 |
+| Phase 5 | `velix test --root examples/motion --press 再生 --expect '100 %'`、[JS エンジンのテスト](../crates/velix-engine/tests/animation.rs) | 指定時間の補間と減衰ばねを実行。SDK のテストで一時停止、再開、キャンセル、動きの軽減も確認 |
+| Phase 6・8 | 仮想端末の準備、同時起動、保存後の更新と描画通知 | iOS では縦横表示と診断からの復旧を目視。Android はエミュレーターで起動と描画の提出を確認。実機は対象外 |
+| 入力 | `velix dev web --root examples/input` | 「なぎさ」を入力、Tab と Enter で消去。空になった後は消去ボタンが無効 |
+| 配布形式 | `scripts/verify-packages.sh web macos ios android` | Web の JS と WASM、Apple の署名と素材、APK の署名、ZIP 整列、開発用の通信設定の有無を検査 |
+
+## エラーを挟んだ操作
+
+テスト用のアプリで Mac と Web の表示をそれぞれ −1 と 1 にしました。CSS の背景色、TSX の日本語見出しと加算量を更新し、変更後は 1 回の加算でそれぞれ 1 と 3 になりました。型エラー中は直前の画面が操作でき、3 と 5 になりました。修正して元の加算量に戻した後の 1 回で 4 と 6 になりました。
+
+通信の待ち時間を変更した後にも、インストールした CLI から 4 環境を同時起動しました。CSS のみ、TSX のみ、両方の変更に対し、毎回 4 環境の描画確認が届きました。Mac と Web では型エラーを入れる前の 1 と −1 がエラー表示中の加算で 3 と 1 になり、修正後にもその値を保ちました。元のサンプルに戻してリセットし、Ctrl+C による終了コード 0 を確認しました。
+
+別の [反復検査](../crates/velix-engine/tests/counter.rs) は、モジュールごとに異なる文字列を使って 1 万回差し替えます。毎回ボタンを押し、見出し、累積値、命令数とエラーの有無を照合しました。[後処理の検査](../crates/velix-engine/tests/disposal.rs) では更新失敗時のタイマー、依存モジュール、同じ関数の再登録と状態宣言の削除を扱います。
+
+## 自動検査
+
+`scripts/verify.sh` が Rust の整形、警告、テスト、TypeScript の型とテスト、Web、サンプル、ドキュメントの例を検査します。外部ツールや仮想端末を必要とするテストは条件を満たした環境で個別に実行します。反復テストでは JS エンジンごとに独立したプロセスを使います。
+
+| 検証 | 結果 |
+|---|---|
+| `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | 成功 |
+| `cargo test --locked --workspace` | 通常 301 件成功。標準で保留の 5 件も個別に実行して成功 |
+| 個別に実行した 5 件 | Node.js を使う型エラーからの復帰と再整形、AVD 接続、QuickJS と JavaScriptCore の反復更新 |
+| SDK と Web | TypeScript の厳密な型検査、SDK 35 件、Web 7 件、SDK 単体の Hello とカウンター例が成功 |
+| サンプル | 4 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
+| ホストの追加検査 | iOS シミュレーター向けの開発用と同梱用の Clippy、Android 同梱版の JNI 試験が成功 |
+| 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.mjs) と [ネイティブ](../scripts/verify-runtime.mjs) の既知の開発用識別子の照合を含む |
+
+## 対象外
+
+実機のタッチと音声読み上げ、異なる機種での IME、長時間の温度変化は確認していません。安定版の Rust ツールチェーンで検証したため、Miri や nightly のサニタイザーによる判定は含みません。ホスト別の差は [対応表](../PLATFORM_SUPPORT.md)、処理時間とメモリの観測方法は [ベンチマーク](../BENCHMARKS.md) にまとめています。
