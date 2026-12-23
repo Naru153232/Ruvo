@@ -1,0 +1,256 @@
+//! 画面全体を管理する。
+//!
+//! 主な機能
+//! - Engine の作成と終了
+//! - 画面の大きさ、セーフエリア、回転、キーボード、配色の変化の通知
+//! - 前面と背面の切り替え、メモリ警告
+//! - タッチと物理キーボードの受け取り
+
+use std::cell::{Cell, OnceCell, RefCell};
+use std::rc::Rc;
+
+use objc2::rc::Retained;
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2_core_foundation::CGRect;
+use objc2_foundation::{NSNotification, NSObjectProtocol, NSSet, NSTimer};
+use objc2_quartz_core::CADisplayLink;
+use objc2_ui_kit::{
+	UIEvent, UIPress, UIPressesEvent, UITouch, UITraitCollection, UITraitEnvironment,
+	UIViewController,
+};
+use velix_platform::{Event, Lifecycle, PointerPhase, Viewport};
+use velix_shell_ios::dev_link::DevLink;
+use velix_shell_ios::pointers::Pointers;
+
+use super::host::Host;
+use super::keyboard;
+use super::text_view::TextView;
+
+/// [`RootController`] が持つ状態。
+pub struct Ivars {
+	/// 画面の大きさが決まるまでは空。
+	pub host: RefCell<Option<Host>>,
+	pub link: RefCell<Option<Rc<DevLink>>>,
+	pub display_link: RefCell<Option<Retained<CADisplayLink>>>,
+	pub wake: RefCell<Option<Retained<NSTimer>>>,
+	pub lifecycle: Cell<Lifecycle>,
+	pub pointers: RefCell<Pointers>,
+	/// 最後に通知されたキーボードの位置。画面全体の座標で表す。
+	pub keyboard: Cell<CGRect>,
+	/// 最後に Engine へ渡した画面の状態。
+	pub viewport: Cell<Option<Viewport>>,
+	text_view: OnceCell<Retained<TextView>>,
+}
+
+define_class!(
+	/// ウィンドウの中身を1枚の描画面として管理する。
+	// SAFETY: 上書きするメソッドでは、UIKit の求めに従い super を呼ぶ。Drop はない。
+	#[unsafe(super(UIViewController))]
+	#[thread_kind = MainThreadOnly]
+	#[ivars = Ivars]
+	pub struct RootController;
+
+	impl RootController {
+		/// 描画と文字入力を受け持つビューを、画面の中身にする。
+		#[unsafe(method(loadView))]
+		fn load_view(&self) {
+			self.setView(Some(self.text_view()));
+			self.observe_notifications();
+		}
+
+		/// 大きさが変わった。回転や画面分割でも呼ばれる。
+		#[unsafe(method(viewDidLayoutSubviews))]
+		fn did_layout(&self) {
+			// SAFETY: 引数も戻り値もない、親クラスのメソッドを呼ぶ。
+			let _: () = unsafe { msg_send![super(self), viewDidLayoutSubviews] };
+			self.update_viewport();
+		}
+
+		/// セーフエリアが変わった。
+		#[unsafe(method(viewSafeAreaInsetsDidChange))]
+		fn safe_area_changed(&self) {
+			// SAFETY: 引数も戻り値もない、親クラスのメソッドを呼ぶ。
+			let _: () = unsafe { msg_send![super(self), viewSafeAreaInsetsDidChange] };
+			self.update_viewport();
+		}
+
+		/// 物理キーボードの入力を受けられるようにする。
+		#[unsafe(method(canBecomeFirstResponder))]
+		fn can_become_first_responder(&self) -> bool {
+			true
+		}
+
+		/// 表示し終えた。
+		#[unsafe(method(viewDidAppear:))]
+		fn did_appear(&self, animated: bool) {
+			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+			let _: () = unsafe { msg_send![super(self), viewDidAppear: animated] };
+			self.becomeFirstResponder();
+		}
+
+		/// メモリが足りない。
+		#[unsafe(method(didReceiveMemoryWarning))]
+		fn memory_warning(&self) {
+			// SAFETY: 引数も戻り値もない、親クラスのメソッドを呼ぶ。
+			let _: () = unsafe { msg_send![super(self), didReceiveMemoryWarning] };
+			self.drive(Host::release_memory);
+		}
+
+		/// 画面更新に合わせて1回描く。続きが必要なら、Engine の依頼で再び動き出す。
+		#[unsafe(method(tick:))]
+		fn tick(&self, link: &CADisplayLink) {
+			link.setPaused(true);
+			let layer = self.text_view().layer();
+			self.drive(|host| host.draw(&layer));
+		}
+
+		/// キーボードが現れる、消える、大きさを変える。
+		#[unsafe(method(keyboardWillChangeFrame:))]
+		fn keyboard_changed(&self, notification: &NSNotification) {
+			self.ivars().keyboard.set(super::viewport::keyboard_frame(notification));
+			self.update_viewport();
+		}
+
+		/// 「視差効果を減らす」の設定が変わった。
+		#[unsafe(method(accessibilityChanged:))]
+		fn accessibility_changed(&self, _notification: &NSNotification) {
+			self.update_viewport();
+		}
+
+		/// 指が触れた。
+		#[unsafe(method(touchesBegan:withEvent:))]
+		fn touches_began(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+			self.touches(touches, event, PointerPhase::Down);
+		}
+
+		/// 指が動いた。
+		#[unsafe(method(touchesMoved:withEvent:))]
+		fn touches_moved(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+			self.touches(touches, event, PointerPhase::Move);
+		}
+
+		/// 指が離れた。
+		#[unsafe(method(touchesEnded:withEvent:))]
+		fn touches_ended(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+			self.touches(touches, event, PointerPhase::Up);
+		}
+
+		/// 着信やシステムのジェスチャーに取られた。
+		#[unsafe(method(touchesCancelled:withEvent:))]
+		fn touches_cancelled(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+			self.touches(touches, event, PointerPhase::Cancel);
+		}
+
+		/// キーが押された。
+		#[unsafe(method(pressesBegan:withEvent:))]
+		fn presses_began(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
+			self.keys(presses, true);
+			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+			let _: () = unsafe { msg_send![super(self), pressesBegan: presses, withEvent: event] };
+		}
+
+		/// キーが離された。
+		#[unsafe(method(pressesEnded:withEvent:))]
+		fn presses_ended(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
+			self.keys(presses, false);
+			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+			let _: () = unsafe { msg_send![super(self), pressesEnded: presses, withEvent: event] };
+		}
+
+		/// キー入力が中断された。押されたままにならないよう、離されたとみなす。
+		#[unsafe(method(pressesCancelled:withEvent:))]
+		fn presses_cancelled(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
+			self.keys(presses, false);
+			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+			let _: () =
+				unsafe { msg_send![super(self), pressesCancelled: presses, withEvent: event] };
+		}
+	}
+
+	unsafe impl NSObjectProtocol for RootController {}
+
+	unsafe impl UITraitEnvironment for RootController {
+		/// 配色や倍率が変わった。
+		#[unsafe(method(traitCollectionDidChange:))]
+		fn traits_changed(&self, previous: Option<&UITraitCollection>) {
+			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+			let _: () = unsafe { msg_send![super(self), traitCollectionDidChange: previous] };
+			self.update_viewport();
+		}
+	}
+);
+
+impl RootController {
+	/// 作成する。Engine は画面の大きさが決まってから作る。
+	pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
+		let this = Self::alloc(mtm).set_ivars(Ivars {
+			host: RefCell::new(None),
+			link: RefCell::new(None),
+			display_link: RefCell::new(None),
+			wake: RefCell::new(None),
+			lifecycle: Cell::new(Lifecycle::Inactive),
+			pointers: RefCell::default(),
+			keyboard: Cell::new(CGRect::ZERO),
+			viewport: Cell::new(None),
+			text_view: OnceCell::new(),
+		});
+		// SAFETY: UIViewController の init の形と一致する。
+		unsafe { msg_send![super(this), init] }
+	}
+
+	/// 描画と文字入力を受け持つビューを返す。
+	pub fn text_view(&self) -> &Retained<TextView> {
+		self.ivars()
+			.text_view
+			.get_or_init(|| TextView::new(self, self.mtm()))
+	}
+
+	/// 物理キーの状態を Engine に渡す。
+	fn keys(&self, presses: &NSSet<UIPress>, down: bool) {
+		let events = keyboard::events(presses, down, self.mtm());
+		self.text_view().track_enter(&events);
+		self.drive(|host| {
+			for event in events {
+				host.engine.handle(Event::Key(event));
+			}
+		});
+	}
+
+	/// アプリの状態を伝え、背面では通信と描画を止める。
+	pub fn lifecycle(&self, state: Lifecycle) {
+		let previous = self.ivars().lifecycle.replace(state);
+		if previous == state {
+			return;
+		}
+		let link = self.ivars().link.borrow().clone();
+		if state == Lifecycle::Background {
+			if let Some(link) = link {
+				link.pause();
+			}
+			if let Some(display_link) = &*self.ivars().display_link.borrow() {
+				display_link.setPaused(true);
+			}
+		} else if previous == Lifecycle::Background {
+			if let Some(link) = link {
+				link.resume();
+			}
+			// 背面にいる間に見送った描画を行う。
+			self.request_frame();
+		}
+		self.drive(|host| host.engine.handle(Event::Lifecycle(state)));
+	}
+
+	/// 通信、タイマー、描画を止め、Engine を破棄する。
+	///
+	/// CADisplayLink はこのオブジェクトを保持するので、止めないと解放されない。
+	pub fn shut_down(&self) {
+		if let Some(link) = self.ivars().display_link.take() {
+			link.invalidate();
+		}
+		if let Some(timer) = self.ivars().wake.take() {
+			timer.invalidate();
+		}
+		self.ivars().link.take();
+		self.ivars().host.take();
+	}
+}

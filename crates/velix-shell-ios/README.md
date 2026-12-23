@@ -1,0 +1,59 @@
+# velix-shell-ios
+
+共通 Engine を UIKit の上で動かす、iOS / iPadOS 用の開発ホスト。Xcode プロジェクトも WebView も使わない。
+JS は JavaScriptCore で動かし、Engine の描画命令を CPU で描いて `CALayer` に表示する。
+
+開発サーバーから受け取ったコードを動かすもので、配布用のアプリには使わない。
+
+## ビルドと起動
+
+普段は `velix dev ios` を使う。手で動かす場合は、macOS と Xcode を用意し、リポジトリのルートで次を実行する。
+
+```bash
+TARGET=aarch64-apple-ios-sim   # Intel の Mac では x86_64-apple-ios
+rustup target add $TARGET
+IPHONEOS_DEPLOYMENT_TARGET=15.0 cargo build --package velix-shell-ios --target $TARGET
+
+APP=target/$TARGET/debug/Velix.app
+mkdir -p $APP
+cp target/$TARGET/debug/velix-shell-ios crates/velix-shell-ios/Info.plist $APP/
+codesign --force --sign - $APP
+
+xcrun simctl install booted $APP
+SIMCTL_CHILD_VELIX_DEV_URL=ws://127.0.0.1:ポート SIMCTL_CHILD_VELIX_TOKEN=トークン \
+	xcrun simctl launch --console-pty --terminate-running-process booted dev.velix.shell
+```
+
+接続先として受け付けるのは、端末自身を指す `ws://` のアドレスだけである。
+
+## 構成
+
+| 場所 | 役割 |
+|---|---|
+| `src/config.rs` | 接続先とトークンの検証 |
+| `src/viewport.rs` | キーボードに隠れる高さの計算 |
+| `src/pointers.rs` | 指と pointerId の対応 |
+| `src/keys.rs` | 物理キーの名前 |
+| `src/ios/` | UIKit との接続。iOS 向けのときだけビルドする |
+
+`src/ios/` 以外は、どの OS でも `cargo test -p velix-shell-ios` で確認できる。
+`src/ios/` は、Mac がなくても次のコマンドで型を検査できる。
+
+```bash
+cargo clippy -p velix-shell-ios --target aarch64-apple-ios-sim -- -D warnings
+```
+
+## 動き
+
+- 描画は Engine が求めたときだけ行う。`CADisplayLink` は、それ以外の間は止めておく。
+- Engine の処理中は UIKit を動かさない。依頼をためておき、処理が終わってから反映する。
+  UIKit がキーボードを出す途中で文字を読み返しても、Engine を二重に借用しないためである。
+- 通知センターなどが重なっている間 (Inactive) は描画を続ける。背面では描画と通信を止める。
+- iOS は背面のソケットを予告なく切るため、背面へ回るときに自分で閉じ、前面に戻ると再接続する。
+- panic は UIKit に伝えず、内容を表示して終了する。
+
+## 制限
+
+- 画像の読み込み、VoiceOver、選択範囲のつまみと編集メニュー、トラックパッドのスクロールとホバーは未対応。
+- 実機は未対応。署名と、端末の外にある開発サーバーへの安全な接続が必要になる。
+- 毎回画面全体を CPU で描く。3倍の画面では1枚で約14MBを使う。いずれ Metal の描画に置き換える。
