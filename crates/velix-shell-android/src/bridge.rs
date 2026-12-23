@@ -354,16 +354,19 @@ impl Services for JavaServices {
 			}
 			let pixels = env.cast_local::<JByteArray>(pixels)?;
 			let pixels = env.convert_byte_array(pixels)?;
+
 			let mut values = [0; 3];
 			size.get_region(env, 0, &mut values)?;
 			let [width, height, orientation] = values;
 			let sides = u16::try_from(width).ok().zip(u16::try_from(height).ok());
+
 			Ok(sides.map(|(width, height)| {
 				let image = Image {
 					width,
 					height,
 					pixels,
 				};
+
 				upright(image, orientation)
 			}))
 		})?

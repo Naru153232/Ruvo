@@ -13,9 +13,11 @@ const PIXEL: usize = 4;
 /// 画像を正しい向きに直す。向きが分からないか、画素の数が合わなければ、そのまま返す。
 pub fn upright(image: Image, orientation: i32) -> Image {
 	let (width, height) = (usize::from(image.width), usize::from(image.height));
+
 	if !(2..=8).contains(&orientation) || image.pixels.len() != width * height * PIXEL {
 		return image;
 	}
+
 	// 5 以上は縦と横が入れ替わる。
 	let turned = orientation >= 5;
 	let (columns, rows) = if turned {
@@ -24,6 +26,7 @@ pub fn upright(image: Image, orientation: i32) -> Image {
 		(width, height)
 	};
 	let mut pixels = Vec::with_capacity(image.pixels.len());
+
 	for y in 0..rows {
 		for x in 0..columns {
 			let (from_x, from_y) = match orientation {
@@ -36,14 +39,17 @@ pub fn upright(image: Image, orientation: i32) -> Image {
 				_ => (width - 1 - y, x),
 			};
 			let start = (from_y * width + from_x) * PIXEL;
+
 			pixels.extend_from_slice(&image.pixels[start..start + PIXEL]);
 		}
 	}
+
 	let (width, height) = if turned {
 		(image.height, image.width)
 	} else {
 		(image.width, image.height)
 	};
+
 	Image {
 		width,
 		height,

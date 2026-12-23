@@ -308,10 +308,12 @@ fn reopens_the_keyboard() {
 fn keeps_the_keyboard_closed_after_a_drag() {
 	let mut app = App::new();
 	app.tap(20.0, 25.0);
+
 	// 元の位置に戻って離しても、触れただけとはみなさない。
 	for (action, y) in [(0, 25.0), (2, 45.0), (2, 25.0), (1, 25.0)] {
 		app.touch(action, 20.0, y);
 	}
+
 	let output = app.host.take_output();
 	assert_eq!(output.input, None);
 	assert!(!output.show_keyboard);
@@ -323,10 +325,12 @@ fn keeps_the_keyboard_closed_after_a_drag() {
 fn reopens_the_keyboard_for_accessibility() {
 	let mut app = App::new();
 	app.tap(20.0, 25.0);
+
 	assert!(app.host.activate(2));
 	let output = app.host.take_output();
 	assert_eq!(output.input, None);
 	assert!(output.show_keyboard);
+
 	assert!(app.host.activate(4));
 	assert!(!app.host.take_output().show_keyboard);
 }

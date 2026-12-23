@@ -26,6 +26,7 @@ fn restores_every_orientation() {
 		(7, image(2, 3, &[6, 3, 5, 2, 4, 1])),
 		(8, image(2, 3, &[4, 1, 5, 2, 6, 3])),
 	];
+
 	for (orientation, image) in stored {
 		assert_eq!(upright(image, orientation), expected, "{orientation}");
 	}
@@ -36,8 +37,10 @@ fn restores_every_orientation() {
 fn keeps_unknown_images() {
 	for orientation in [-1, 0, 9] {
 		let original = image(2, 1, &[1, 2]);
+
 		assert_eq!(upright(original.clone(), orientation), original);
 	}
+
 	let broken = image(2, 2, &[1, 2, 3]);
 	assert_eq!(upright(broken.clone(), 6), broken);
 }

@@ -361,6 +361,7 @@ impl Host {
 			PointerPhase::Up => return self.tap.take_if(|tap| tap.0 == event.id).is_some(),
 			PointerPhase::Cancel | PointerPhase::Leave => self.tap = None,
 		}
+
 		false
 	}
 
@@ -502,6 +503,7 @@ impl Host {
 		let activated = self.engine.accessibility_activate(node);
 		// ボタンなら編集が終わるので、この依頼は使われない。
 		self.show_keyboard |= activated;
+
 		activated
 	}
 
