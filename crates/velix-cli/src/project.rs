@@ -71,17 +71,12 @@ pub fn init(root: &Path, source: &Path) -> Result<()> {
 fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	fs::create_dir(root.join("src"))?;
 	fs::create_dir(root.join("types"))?;
-	fs::create_dir(root.join("types/velix"))?;
 	let config = CONFIG.replace("../../packages/velix/src/", "./types/velix/");
 	let package = format!(
 		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
 		name.to_ascii_lowercase()
 	);
 	for (file, text) in [
-		(
-			"types/velix/config.ts",
-			include_str!("../../../packages/velix/src/config.ts"),
-		),
 		("src/App.tsx", APP),
 		("src/App.css", CSS),
 		("src/velix.d.ts", DECLARATIONS),
@@ -89,7 +84,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		("package.json", package.as_str()),
 		(
 			".gitignore",
-			".velix/\nnode_modules/\ndist/\n.DS_Store\n.env\n",
+			".velix/\n*.velix-lock\nnode_modules/\ndist/\n.DS_Store\n.env\n",
 		),
 	] {
 		if file == ".gitignore" && root.join(file).symlink_metadata().is_ok() {
@@ -97,9 +92,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		}
 		File::create_new(root.join(file))?.write_all(text.as_bytes())?;
 	}
-	for (_, file, text) in velix_compiler::SDK_SOURCES {
-		File::create_new(root.join("types/velix").join(file))?.write_all(text.as_bytes())?;
-	}
+	write_sdk(root)?;
 	println!("{} を作成しました。", root.display());
 	if !has_typescript(root, source) {
 		eprintln!(
@@ -205,4 +198,50 @@ fn validate(
 		update.styles.len()
 	);
 	Ok(update)
+}
+
+/// 配布物と同じ一括置換を使い、型の一部だけが新しくなる状態を避ける。
+fn write_sdk(root: &Path) -> Result<()> {
+	let output = crate::output::Output::new(root, Path::new("types/velix"))?;
+	let stage = output.staging();
+	fs::create_dir(&stage)?;
+	fs::write(
+		stage.join("config.ts"),
+		include_str!("../../../packages/velix/src/config.ts"),
+	)?;
+	for (_, file, text) in velix_compiler::SDK_SOURCES {
+		File::create_new(stage.join(file))?.write_all(text.as_bytes())?;
+	}
+	output.publish()?;
+	Ok(())
+}
+
+/// インストール済み CLI とアプリの型をそろえる。アプリの実装や npm の依存には触れない。
+pub fn upgrade(root: &Path) -> Result<()> {
+	let root = root.canonicalize()?;
+	ensure!(
+		root.join("tsconfig.json").is_file() && root.join("types/.velix.velix-sha256").is_file(),
+		"このプロジェクトには SDK の生成記録がありません。velix create / init で作成したプロジェクトを指定してください"
+	);
+	write_sdk(&root)?;
+	println!(
+		"types/velix を SDK {} に更新しました",
+		env!("CARGO_PKG_VERSION")
+	);
+	Ok(())
+}
+
+/// TypeScript の言語サービスをローカルで起動する。
+pub fn format(root: &Path, source: &Path, check: bool) -> Result<()> {
+	let module =
+		typescript_module(root, source).context("npm install で TypeScript を導入してください")?;
+	let status = Command::new("node")
+		.args(["-e", include_str!("format.cjs")])
+		.arg(module)
+		.arg(if check { "check" } else { "write" })
+		.current_dir(root)
+		.status()
+		.context("Node.js を起動できません")?;
+	ensure!(status.success(), "整形結果を確認してください");
+	Ok(())
 }

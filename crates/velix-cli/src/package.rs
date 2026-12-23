@@ -1,6 +1,6 @@
 //! 型検査したアプリとオフライン用ホストを組み合わせ、完成したディレクトリだけを公開する。
 
-mod output;
+use crate::output;
 
 use std::fs;
 use std::path::{Path, PathBuf};

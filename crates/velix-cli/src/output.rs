@@ -14,7 +14,17 @@ pub(super) struct Output {
 	path: PathBuf,
 	record: PathBuf,
 	tray: TempDir,
-	_lock: File,
+	_lock: OutputLock,
+}
+
+/// 他スレッドで子プロセスを生成中でも、公開の終了時点で明示的にロックを解放する。
+struct OutputLock(File);
+
+impl Drop for OutputLock {
+	/// 子が一時的に同じファイル記述を持つ場合、close だけでは解放が遅れることがある。
+	fn drop(&mut self) {
+		let _ = self.0.unlock();
+	}
 }
 
 impl Output {
@@ -62,7 +72,7 @@ impl Output {
 			path: parent.join(name),
 			record: parent.join(format!(".{name}.velix-sha256")),
 			tray,
-			_lock: lock,
+			_lock: OutputLock(lock),
 		};
 		output.check()?;
 		Ok(output)

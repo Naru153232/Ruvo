@@ -1,5 +1,6 @@
 //! `velix` コマンドの入口と引数の定義。
 
+mod args;
 mod cache;
 mod config;
 mod dev;
@@ -7,6 +8,7 @@ mod devices;
 mod diagnostic;
 mod doctor;
 mod listener;
+mod output;
 mod package;
 mod platform;
 mod project;
@@ -15,128 +17,13 @@ mod typecheck;
 mod verification;
 mod watch;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::{Context, Result};
-use clap::{Parser, Subcommand};
+use args::{Cli, Command};
+use clap::Parser;
 
 use platform::{LaunchOptions, Platform};
-
-/// コマンドライン全体。
-#[derive(Parser)]
-#[command(name = "velix", version, about = "Velix の開発ツール")]
-struct Cli {
-	#[command(subcommand)]
-	command: Command,
-	/// Velix のソースの場所（省略時は、この velix をビルドした場所）
-	#[arg(long, env = "VELIX_SOURCE", global = true)]
-	source: Option<PathBuf>,
-}
-
-/// サブコマンド。
-#[derive(Subcommand)]
-enum Command {
-	/// カウンター付きのプロジェクトを作成する
-	Create { name: PathBuf },
-	/// 既存ディレクトリにカウンター付きの雛形を作成する
-	Init {
-		#[arg(long, default_value = ".")]
-		root: PathBuf,
-	},
-	/// 型検査後、ウィンドウを開かずに画面を描いてボタンや表示をテストする
-	Test(verification::Test),
-	/// 変換したファイルと配布用 JavaScript の容量を表示する
-	Inspect {
-		#[command(flatten)]
-		project: verification::Project,
-		#[arg(long)]
-		json: bool,
-	},
-	/// 型検査と描画を除いたアプリの変換時間を計測する
-	Benchmark {
-		#[command(flatten)]
-		project: verification::Project,
-		#[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u32).range(1..=10000))]
-		iterations: u32,
-		#[arg(long)]
-		json: bool,
-	},
-	/// 標準の配布先 dist のうち、生成後に変更されていないものを削除する
-	Clean {
-		platform: Option<Platform>,
-		#[arg(long, default_value = ".")]
-		root: PathBuf,
-		/// 削除せず、対象を表示する
-		#[arg(long)]
-		dry_run: bool,
-	},
-	/// キャッシュ済みのホストと容量を表示する
-	Cache {
-		platform: Option<Platform>,
-		/// すべての成果物を保存時のハッシュと照合する
-		#[arg(long)]
-		verify: bool,
-		#[arg(long)]
-		json: bool,
-	},
-	/// 未使用の宣言や戻り値の漏れも含めて TypeScript を検査する
-	Lint(verification::Project),
-	/// 利用可能な仮想端末の名前と識別子を表示する
-	Devices {
-		platform: Option<Platform>,
-		#[arg(long)]
-		json: bool,
-	},
-	/// 開発ツールと SDK を診断する
-	Doctor {
-		platform: Option<Platform>,
-		#[arg(long)]
-		json: bool,
-	},
-	/// TypeScript の型、TSX と CSS、依存ファイルを検査する
-	Check {
-		#[arg(long, default_value = ".")]
-		root: PathBuf,
-		#[arg(long, default_value = "src/App.tsx")]
-		entry: String,
-	},
-	/// 開発サーバーに接続しないアプリを作成する
-	Build {
-		platform: Platform,
-		#[arg(long, default_value = ".")]
-		root: PathBuf,
-		#[arg(long, default_value = "src/App.tsx")]
-		entry: String,
-		/// プロジェクト内の出力ディレクトリ（省略時は dist/<platform>）
-		#[arg(long)]
-		out_dir: Option<PathBuf>,
-		#[arg(long, value_enum)]
-		optimize: Option<cache::Optimization>,
-		/// 出力形式（Android は apk、macOS と iOS Simulator は app、Web は html）
-		#[arg(long)]
-		format: Option<String>,
-	},
-	/// CLI のバージョンを表示する
-	Version,
-	/// エンジンを事前コンパイルしてキャッシュに保存する
-	Setup { platforms: Vec<Platform> },
-	/// キャッシュのエンジンを起動し、保存のたびに画面を更新する
-	Dev {
-		/// 複数指定すると、1回の保存を全部に反映する
-		platforms: Vec<Platform>,
-		/// アプリのプロジェクト
-		#[arg(long, default_value = ".")]
-		root: PathBuf,
-		/// 最初に実行するファイル（プロジェクトからの相対パス）
-		#[arg(long, default_value = "src/App.tsx")]
-		entry: String,
-		/// 初回ビルドを禁止し、setup 済みの成果物だけを使う
-		#[arg(long)]
-		frozen: bool,
-		#[command(flatten)]
-		options: LaunchOptions,
-	},
-}
 
 /// 失敗は1行で表示して終了コード 1 にする。
 fn main() {
@@ -172,6 +59,8 @@ fn run(cli: Cli) -> Result<()> {
 			verify,
 			json,
 		} => return cache::list(&cache::velix_home()?, platform, verify, json),
+		Command::Format { root, check } => return project::format(&root, &source, check),
+		Command::Upgrade { root } => return project::upgrade(&root),
 		Command::Lint(project) => return project::lint(&project.root, &source, &project.entry),
 		Command::Init { root } => return project::init(&root, &source),
 		Command::Test(test) => {

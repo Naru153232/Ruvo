@@ -159,3 +159,57 @@ fn configuration_precedes_launch() {
 			.success()
 	);
 }
+
+/// SDK を更新しても src は維持し、生成後に人が手を入れた型の置換は止める。
+#[test]
+fn upgrade_only_generated_sdk() {
+	let tmp = tempfile::tempdir().unwrap();
+	let root = tmp.path();
+	assert!(!run(root, &["upgrade"]).status.success());
+	assert!(run(root, &["init"]).status.success());
+	fs::write(root.join("src/App.tsx"), "アプリ側の編集").unwrap();
+	assert!(run(root, &["upgrade"]).status.success());
+	assert_eq!(
+		fs::read_to_string(root.join("src/App.tsx")).unwrap(),
+		"アプリ側の編集"
+	);
+	let sdk = root.join("types/velix/index.ts");
+	fs::write(&sdk, "手元の型").unwrap();
+	assert!(!run(root, &["upgrade"]).status.success());
+	assert_eq!(fs::read_to_string(sdk).unwrap(), "手元の型");
+}
+
+/// 検査は書き込まず、整形は複数回実行しても結果が変わらない。構文エラー時は一括で中止する。
+#[test]
+#[ignore = "Node.js と packages/velix の開発依存が必要"]
+fn format_is_idempotent() {
+	let tmp = tempfile::tempdir().unwrap();
+	let root = tmp.path();
+	fs::create_dir(root.join("src")).unwrap();
+	let file = root.join("src/a.ts");
+	let broken = root.join("src/b.ts");
+	let source = "export const label='a  b'\n";
+	fs::write(&file, source).unwrap();
+	assert!(!run(root, &["format", "--check"]).status.success());
+	assert_eq!(fs::read_to_string(&file).unwrap(), source);
+	fs::write(&broken, "const =").unwrap();
+	assert!(!run(root, &["format"]).status.success());
+	assert_eq!(fs::read_to_string(&file).unwrap(), source);
+	fs::remove_file(broken).unwrap();
+	#[cfg(unix)]
+	let outside = {
+		let other = root.join("outside.ts");
+		fs::write(&other, source).unwrap();
+		std::os::unix::fs::symlink(&other, root.join("src/link.ts")).unwrap();
+		other
+	};
+	let output = run(root, &["format"]);
+	assert!(output.status.success(), "{output:?}");
+	assert_eq!(
+		fs::read_to_string(&file).unwrap(),
+		"export const label = 'a  b';\n"
+	);
+	assert!(run(root, &["format", "--check"]).status.success());
+	#[cfg(unix)]
+	assert_eq!(fs::read_to_string(outside).unwrap(), source);
+}
