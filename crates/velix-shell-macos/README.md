@@ -31,7 +31,11 @@ VELIX_DEV_URL=ws://127.0.0.1:ポート VELIX_TOKEN=トークン target/release/v
 
 ```bash
 cargo clippy -p velix-shell-macos --target aarch64-apple-darwin -- -D warnings
+cargo rustc -p velix-shell-macos --bin velix-shell-macos --target aarch64-apple-darwin -- --emit=obj
 ```
+
+2つ目は機械語の生成まで進める。ジェネリクスの実体化の失敗は、型の検査だけでは見つからないためである。
+Mac 以外では、最後のリンクだけが失敗する。
 
 ## 動き
 

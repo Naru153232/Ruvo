@@ -15,6 +15,7 @@ use velix_platform::{Event, Lifecycle, Platform, Time};
 
 use super::cursor;
 use super::host::Host;
+use super::platform::Requests;
 use super::surface;
 use super::view::HostView;
 
@@ -23,13 +24,39 @@ const FRAME: f64 = 1.0 / 60.0;
 
 impl HostView {
 	/// Engine に処理をさせ、その間に出た依頼を反映する。Engine がなければ `None`。
+	///
+	/// 画像の結果を返すと新しい依頼が出ることがあるので、なくなるまで繰り返す。`drive` を
+	/// クロージャの中から呼び直すと、型の実体化が終わらずコンパイルできない。
 	pub fn drive<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
-		let (result, requests) = {
-			let mut host = self.ivars().host.borrow_mut();
-			let host = host.as_mut()?;
-			(action(host), host.take_requests())
-		};
-		// ここからは AppKit が Engine を読み返してもよい。
+		let (result, mut requests) = self.run(action)?;
+		loop {
+			let images = std::mem::take(&mut requests.images);
+			self.apply(requests);
+			if images.is_empty() {
+				return Some(result);
+			}
+			let reply = self.run(|host| {
+				for id in images {
+					let result = Err("macOS ではまだ画像を読み込めません".to_owned());
+					host.engine.handle(Event::ImageLoaded { id, result });
+				}
+			});
+			let Some(((), next)) = reply else {
+				return Some(result);
+			};
+			requests = next;
+		}
+	}
+
+	/// Engine を借りて処理をさせ、その間に出た依頼と一緒に返す。
+	fn run<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<(R, Requests)> {
+		let mut host = self.ivars().host.borrow_mut();
+		let host = host.as_mut()?;
+		Some((action(host), host.take_requests()))
+	}
+
+	/// 依頼を AppKit に反映する。Engine を借りていないので、AppKit が読み返してもよい。
+	fn apply(&self, requests: Requests) {
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);
 		}
@@ -49,15 +76,6 @@ impl HostView {
 		if requests.frame {
 			self.request_frame();
 		}
-		if !requests.images.is_empty() {
-			self.drive(|host| {
-				for id in requests.images {
-					let result = Err("macOS ではまだ画像を読み込めません".to_owned());
-					host.engine.handle(Event::ImageLoaded { id, result });
-				}
-			});
-		}
-		Some(result)
 	}
 
 	/// 次の画面更新で描く。背面では描かず、前面に戻ったときに描く。
