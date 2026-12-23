@@ -55,7 +55,10 @@ function withClass(props: Record<string, any>): Record<string, any> {
  * CSS ファイル(`!important` を除く) < 簡略化した属性 < `style` になる。
  */
 function withShorthand(props: Record<string, any>): Record<string, any> {
-	if (!SHORTHANDS.some((name) => name in props)) return props;
+	if (!SHORTHANDS.some((name) => name in props)) {
+		return props;
+	}
+
 	const { center, gap, padding, size, weight, style, ...rest } = props;
 	const layout = propValue("style", {
 		justifyContent: center ? "center" : null,
@@ -67,6 +70,7 @@ function withShorthand(props: Record<string, any>): Record<string, any> {
 		fontWeight: WEIGHTS[weight] ?? weight,
 	});
 	const merged = [layout, propValue("style", style)].filter(Boolean).join("; ");
+
 	return merged ? { ...rest, style: merged } : rest;
 }
 
