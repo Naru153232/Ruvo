@@ -169,16 +169,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.settle();
 			return false;
 		};
+
 		let secret = self.is_secret(id);
 		let editor = self.editor(id).expect("確認済み");
+
 		if secret {
 			editor.forget_history();
 		}
+
 		let before = editor.text().to_owned();
 		edit(editor);
+
 		if secret {
 			editor.forget_history();
 		}
+
 		let text = editor.text().to_owned();
 		self.input.caret.restart(self.platform.now());
 		self.dirty = true;
@@ -188,10 +193,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let props = &mut element.expect("確認済み").props;
 			props.insert("value".to_owned(), Value::String(text.clone()));
 			self.emit(id, "input", json!({ "value": text }));
-			if let Some(editor) = self.editor(id) {
-				editor.reported();
-			}
 		}
+
+		if let Some(editor) = self.editor(id) {
+			editor.reported();
+		}
+
 		self.settle();
 		true
 	}

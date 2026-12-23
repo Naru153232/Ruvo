@@ -144,8 +144,10 @@ impl Editor {
 	/// 範囲を選ぶ。`caret` が動く側。
 	pub fn select(&mut self, anchor: usize, caret: usize) {
 		let new = (self.boundary(anchor), self.boundary(caret));
+
 		if new != (self.anchor, self.caret) {
 			(self.anchor, self.caret) = new;
+
 			// 変換中は、変換が終わるまでを1つの単位にする。
 			if self.composing.is_none() {
 				self.history.close();
@@ -175,6 +177,7 @@ impl Editor {
 		let range = self.boundary(range.start)..self.boundary(range.end.max(range.start));
 		// 1行の欄なので改行は入れない。
 		let text = text.replace(['\n', '\r'], " ");
+
 		let before = (self.anchor, self.caret);
 		self.history
 			.record(&self.text, range.clone(), &text, before, composing);
@@ -232,14 +235,18 @@ impl Editor {
 					EditCommand::Undo => self.history.undo(&mut self.text),
 					_ => self.history.redo(&mut self.text),
 				};
+
 				if let Some(selection) = selection {
 					(self.anchor, self.caret) = selection;
 				}
+
 				return selection.is_some();
 			}
 			_ => return false,
 		};
+
 		let mut range = self.selection();
+
 		if range.is_empty() {
 			let end = self.target(target);
 			range = end.min(self.caret)..end.max(self.caret);

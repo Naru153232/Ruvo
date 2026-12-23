@@ -73,9 +73,11 @@ impl Change {
 			let starts_word = self.inserted.ends_with(char::is_whitespace)
 				&& !next.inserted.starts_with(char::is_whitespace);
 			let follows = !self.inserted.is_empty() && self.inserted_range().end == next.at;
+
 			if !follows || starts_word || next.inserted.contains('\n') {
 				return false;
 			}
+
 			self.inserted.push_str(&next.inserted);
 		} else if next.inserted.is_empty() && self.inserted.is_empty() {
 			if next.at + next.removed.len() == self.at {
@@ -85,10 +87,12 @@ impl Change {
 			} else {
 				return false;
 			}
+
 			self.at = next.at;
 		} else {
 			return false;
 		}
+
 		self.after = next.after;
 		true
 	}
@@ -112,6 +116,7 @@ impl History {
 			before,
 			after: (caret, caret),
 		};
+
 		let group = std::mem::replace(
 			&mut self.group,
 			match composing {
@@ -119,12 +124,15 @@ impl History {
 				false => Group::Typing,
 			},
 		);
+
 		if group == Group::Composing && !composing {
 			// 確定した後の文字は、次の単位にする。
 			self.group = Group::Closed;
 		}
+
 		self.reporting = true;
 		self.redo.clear();
+
 		let last = self.undo.back_mut();
 		let merged = last.is_some_and(|last| match group {
 			Group::Composing if last.inserted_range() == range => {
@@ -135,9 +143,11 @@ impl History {
 			Group::Typing if !composing => last.merge(&next),
 			_ => false,
 		});
+
 		if !merged {
 			self.undo.push_back(next);
 		}
+
 		self.drop_empty();
 		self.trim();
 	}
@@ -155,6 +165,7 @@ impl History {
 	/// 上限を超えた分を、古いものから忘れる。
 	fn trim(&mut self) {
 		let mut bytes: usize = self.undo.iter().map(Change::bytes).sum();
+
 		while self.undo.len() > 1 && (self.undo.len() > MAX_CHANGES || bytes > MAX_BYTES) {
 			bytes -= self.undo.pop_front().map_or(0, |change| change.bytes());
 		}
@@ -176,12 +187,15 @@ impl History {
 	pub fn replaced_by_app(&mut self, old: &str, new: &str, after: Selection) {
 		let last = self.undo.pop_back().filter(|_| self.reporting);
 		self.group = Group::Closed;
+
 		let Some(last) = last else {
 			self.forget();
 			return;
 		};
+
 		let mut base = old.to_owned();
 		last.revert(&mut base);
+
 		if let Some((range, inserted)) = difference(&base, new) {
 			self.undo.push_back(Change {
 				at: range.start,
@@ -213,9 +227,11 @@ impl History {
 		self.close();
 		self.reporting = false;
 		let change = self.undo.pop_back()?;
+
 		change.revert(text);
 		let selection = change.before;
 		self.redo.push(change);
+
 		Some(selection)
 	}
 
@@ -224,9 +240,11 @@ impl History {
 		self.close();
 		self.reporting = false;
 		let change = self.redo.pop()?;
+
 		change.apply(text);
 		let selection = change.after;
 		self.undo.push_back(change);
+
 		Some(selection)
 	}
 }
@@ -236,10 +254,12 @@ fn difference<'a>(old: &str, new: &'a str) -> Option<(Range<usize>, &'a str)> {
 	if old == new {
 		return None;
 	}
+
 	let same = |(a, b): &(char, char)| a == b;
 	let length = |pairs: &mut dyn Iterator<Item = (char, char)>| -> usize {
 		pairs.map(|(character, _)| character.len_utf8()).sum()
 	};
+
 	let start = length(&mut old.chars().zip(new.chars()).take_while(same));
 	let (old_rest, new_rest) = (&old[start..], &new[start..]);
 	let end = length(
@@ -281,6 +301,7 @@ mod tests {
 		assert_eq!(undo_all(&mut editor), ["one two  ", "one ", ""]);
 		assert!(editor.run(EditCommand::Redo) && editor.run(EditCommand::Redo));
 		assert_eq!((editor.text(), editor.caret()), ("one two  ", 9));
+
 		// 新しく打つと、やり直しは消える。
 		type_text(&mut editor, "x");
 		assert!(!editor.can_redo() && !editor.run(EditCommand::Redo));
@@ -297,11 +318,13 @@ mod tests {
 		assert_eq!(editor.text(), "a日");
 		editor.run(EditCommand::Undo);
 		assert_eq!((editor.text(), editor.caret()), ("a日😀b", 9));
+
 		editor.select(1, 8);
 		type_text(&mut editor, "xy");
 		assert_eq!(editor.text(), "axyb");
 		editor.run(EditCommand::Undo);
 		assert_eq!((editor.text(), editor.selection()), ("a日😀b", 1..8));
+
 		editor.select(0, 0);
 		editor.run(EditCommand::Delete);
 		editor.run(EditCommand::Delete);
@@ -323,10 +346,12 @@ mod tests {
 		editor.finish_composing();
 		type_text(&mut editor, "!");
 		assert_eq!(undo_all(&mut editor), ["a日本語", "a日本", "a", ""]);
+
 		// 取り消した変換は残らない。
 		editor.compose("x", 1..1);
 		editor.compose("", 0..0);
 		assert!(!editor.can_undo());
+
 		// 変換中に戻すと、その変換だけが消える。
 		type_text(&mut editor, "a");
 		editor.compose("に", 3..3);
@@ -339,6 +364,7 @@ mod tests {
 	fn moving_the_caret_starts_a_new_step() {
 		let mut editor = Editor::default();
 		type_text(&mut editor, "ab");
+
 		// 同じ位置を選び直しても、ホストが入力のたびに行うことがあるので分けない。
 		editor.select(2, 2);
 		type_text(&mut editor, "c");
@@ -361,6 +387,7 @@ mod tests {
 		editor.run(EditCommand::Redo);
 		editor.run(EditCommand::Redo);
 		assert_eq!((editor.text(), editor.caret()), ("12-34", 5));
+
 		// アプリが断った文字は、履歴に残らない。
 		type_text(&mut editor, "x");
 		editor.set_text("12-34");
