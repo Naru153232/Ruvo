@@ -119,6 +119,7 @@ impl Platform for DesktopPlatform {
 	fn name(&self) -> &str {
 		self.os.name()
 	}
+
 	/// 端で止め、動かしている間だけスクロールバーを出す。
 	fn scroll_style(&self) -> ScrollStyle {
 		ScrollStyle {
