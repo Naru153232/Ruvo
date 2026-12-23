@@ -186,6 +186,7 @@ fn assert_clean(sandbox: &Sandbox) {
 		"sourceMappingURL".to_string(),
 		"sourcesContent".to_string(),
 	];
+
 	// macOS の一時ディレクトリのように、実体と表記が違う場所は両方を探す。
 	for path in [sandbox.dir.path().to_path_buf(), source()] {
 		forbidden.push(path.to_str().unwrap().to_string());
@@ -207,6 +208,7 @@ fn assert_clean(sandbox: &Sandbox) {
 #[ignore = "実際の wasm をビルドする"]
 fn web_package_has_no_development_data() {
 	let sandbox = Sandbox::new();
+
 	success(&sandbox.build());
 
 	assert_clean(&sandbox);
@@ -217,6 +219,7 @@ fn web_package_has_no_development_data() {
 #[ignore = "コンパイラの修正待ち。minify: false では sourceMappingURL が残る"]
 fn pending_unminified_web_package_has_no_development_data() {
 	let sandbox = Sandbox::new();
+
 	sandbox.write(
 		"velix.config.ts",
 		"export default { build: { minify: false } };\n",
@@ -231,9 +234,11 @@ fn pending_unminified_web_package_has_no_development_data() {
 #[ignore = "CLI の修正待ち。wasm に Cargo の依存ソースの絶対パスが残る"]
 fn pending_web_package_has_no_cargo_paths() {
 	let sandbox = Sandbox::new();
+
 	success(&sandbox.build());
 
 	let mut forbidden = Vec::new();
+
 	for (variable, default) in [("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")] {
 		let path = std::env::var(variable)
 			.unwrap_or_else(|_| format!("{}/{default}", std::env::var("HOME").unwrap()));
@@ -252,7 +257,9 @@ fn pending_web_package_has_no_cargo_paths() {
 #[ignore = "コンパイラの修正待ち。コンポーネント名と state の変数名のキーが残る"]
 fn pending_web_package_has_no_hot_reload_keys() {
 	let sandbox = Sandbox::new();
+
 	success(&sandbox.build());
+
 	let files = sandbox.package();
 	let application = &files["application.js"];
 
@@ -271,6 +278,7 @@ fn pending_web_package_has_no_hot_reload_keys() {
 #[ignore = "実際の wasm をビルドする"]
 fn failed_build_keeps_the_previous_package_and_can_be_retried() {
 	let sandbox = Sandbox::new();
+
 	success(&sandbox.build());
 
 	let first = sandbox.package();
@@ -294,6 +302,7 @@ fn failed_build_keeps_the_previous_package_and_can_be_retried() {
 	success(&sandbox.build());
 
 	let next = sandbox.package();
+
 	assert!(contains(&next["application.js"], "加える"));
 	assert!(!contains(&next["application.js"], "増やす"));
 
