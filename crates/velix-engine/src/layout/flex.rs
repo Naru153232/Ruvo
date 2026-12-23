@@ -45,6 +45,8 @@ struct Child {
 	frozen: bool,
 	/// 指定された交差軸の大きさ。
 	fixed_cross: Option<f32>,
+	/// 交差軸の最小と最大。
+	cross_limits: (Option<f32>, Option<f32>),
 	cross: f32,
 	baseline: f32,
 }
@@ -59,6 +61,12 @@ struct Line {
 /// 余白の合計を返す。`auto` は0とみなす。
 fn sum(margin: [Option<f32>; 2]) -> f32 {
 	margin.into_iter().flatten().sum()
+}
+
+/// 最小と最大の範囲に収める。両方が矛盾するときは、CSSの仕様どおり最小を優先する。
+fn limit(size: f32, (min, max): (Option<f32>, Option<f32>)) -> f32 {
+	size.min(max.unwrap_or(f32::INFINITY))
+		.max(min.unwrap_or(0.0))
 }
 
 impl Child {
@@ -234,10 +242,6 @@ impl Layouter<'_> {
 			(size(style.min_height, 1), size(style.max_height, 1)),
 		];
 		let (main, cross) = (flow.main(), 1 - flow.main());
-		let limit = |size: f32, (min, max): (Option<f32>, Option<f32>)| {
-			size.min(max.unwrap_or(f32::INFINITY))
-				.max(min.unwrap_or(0.0))
-		};
 		let fixed_cross = sizes[cross].map(|size| limit(size, limits[cross]));
 		let across = |ratio: f32, size: f32| if flow.row { size * ratio } else { size / ratio };
 		let explicit = size(style.basis, main)
@@ -251,7 +255,9 @@ impl Layouter<'_> {
 			align: style.align_self.unwrap_or(flow.align_items),
 			base: explicit.unwrap_or(0.0),
 			explicit: explicit.is_some(),
-			min: match style.overflow_x == Overflow::Visible {
+			min: match (style.overflow_x, style.overflow_y)
+				== (Overflow::Visible, Overflow::Visible)
+			{
 				true => limits[main].0,
 				false => Some(limits[main].0.unwrap_or(0.0)),
 			},
@@ -259,12 +265,13 @@ impl Layouter<'_> {
 			main: 0.0,
 			frozen: false,
 			fixed_cross,
+			cross_limits: limits[cross],
 			cross: fixed_cross.unwrap_or(0.0),
 			baseline: 0.0,
 			style,
 		};
 		if !flow.row {
-			child.cross = self.column_width(id, &child, flow, limits[0]);
+			child.cross = self.column_width(id, &child, flow);
 		}
 		if explicit.is_none() {
 			child.base = self.content_main(id, &child, flow);
@@ -278,13 +285,7 @@ impl Layouter<'_> {
 	}
 
 	/// 縦に並べる子の幅を決める。
-	fn column_width(
-		&mut self,
-		id: NodeId,
-		child: &Child,
-		flow: &Flow,
-		(min, max): (Option<f32>, Option<f32>),
-	) -> f32 {
+	fn column_width(&mut self, id: NodeId, child: &Child, flow: &Flow) -> f32 {
 		if let Some(width) = child.fixed_cross {
 			return width;
 		}
@@ -293,9 +294,7 @@ impl Layouter<'_> {
 			true => available,
 			false => self.fit_width(id, child.item, available),
 		};
-		width
-			.min(max.unwrap_or(f32::INFINITY))
-			.max(min.unwrap_or(0.0))
+		limit(width, child.cross_limits)
 	}
 
 	/// 中身で決まる主軸の大きさを返す。
@@ -455,17 +454,7 @@ impl Layouter<'_> {
 	/// 行の中での、交差軸の位置と大きさを返す。
 	fn align_child(&self, child: &Child, line: &Line) -> (f32, f32) {
 		let size = match child.stretches() {
-			true => {
-				let (min, max) = match child.item {
-					Item::Node(_) => (child.style.min_height, child.style.max_height),
-					Item::Run(_) => (None, None),
-				};
-				let limited = min.is_some() || max.is_some();
-				match limited && line.cross < child.cross {
-					true => child.cross,
-					false => (line.cross - sum(child.cross_margin)).max(0.0),
-				}
-			}
+			true => limit(line.cross - sum(child.cross_margin), child.cross_limits),
 			false => child.cross,
 		};
 		let free = line.cross - size - sum(child.cross_margin);

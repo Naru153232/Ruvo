@@ -22,7 +22,7 @@ function developmentModules(modules, load, guard) {
 
 	/**
 	 * 受け取ったモジュールを反映する。評価し直すのは、変わったものと、それを使うものだけ。
-	 * 失敗したら、画面で動いている前の状態に戻す。
+	 * 失敗時にはモジュールを戻す。確定済みの画面は SDK の状態と一致させるため維持する。
 	 */
 	function apply({ entry, removed }) {
 		const before = new Map(modules);

@@ -21,14 +21,16 @@ pub struct Restyler<'a> {
 impl Restyler<'_> {
 	/// 印の付いた要素と、その子孫を計算し直す。
 	pub fn run(&mut self) {
+		let marked = std::mem::take(&mut self.tree.restyle).into_iter();
+		let mut marked: Vec<_> = marked
+			.filter(|id| self.tree.path(*id).last() == self.tree.root)
+			.map(|id| (self.tree.path(id).count(), id))
+			.collect();
+		// 子は親の値を継承するので、根に近いものから計算する。
+		marked.sort_unstable();
 		let mut done = HashSet::new();
-		// 計算の途中で、継承する値が動いた子に印が付くことがある。
-		while !self.tree.restyle.is_empty() {
-			for id in std::mem::take(&mut self.tree.restyle) {
-				if self.tree.path(id).last() == self.tree.root {
-					self.subtree(id, &mut done);
-				}
-			}
+		for (_, id) in marked {
+			self.subtree(id, &mut done);
 		}
 	}
 
@@ -40,14 +42,13 @@ impl Restyler<'_> {
 				continue;
 			};
 			let (shown, continues) = node.motion.sample(&node.base, self.now);
-			let active = node.motion.is_active();
 			let inherited = node.style.text != shown.text;
 			let children = node.children.clone();
 			self.show(id, shown);
 			if inherited {
 				self.tree.restyle.extend(children);
 			}
-			if !continues && !active {
+			if !continues {
 				self.tree.moving.remove(&id);
 			}
 			running |= continues;
@@ -105,8 +106,9 @@ impl Restyler<'_> {
 		motion.set_animations(animations, self.now, |name| {
 			self.frames(name, &new, &parent, root_size)
 		});
-		let (shown, _) = motion.sample(&new, self.now);
-		match motion.is_active() {
+		let (shown, continues) = motion.sample(&new, self.now);
+		// 終わったアニメーションは、`forwards` の結果を保つために `motion` には残る。
+		match continues {
 			true => self.tree.moving.insert(id),
 			false => self.tree.moving.remove(&id),
 		};
