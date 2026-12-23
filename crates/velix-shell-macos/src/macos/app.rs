@@ -26,7 +26,7 @@ use super::view::HostView;
 
 /// 最初のウィンドウの、中身の大きさと最小の大きさ。
 const SIZE: NSSize = NSSize::new(800.0, 600.0);
-const MIN_SIZE: NSSize = NSSize::new(200.0, 150.0);
+pub const MIN_SIZE: NSSize = NSSize::new(200.0, 150.0);
 
 /// 表示中のウィンドウと、その中身。
 pub struct Screen {
@@ -43,7 +43,7 @@ pub struct Ivars {
 }
 
 /// 利用者に見せるアプリの名前。同梱版では `velix.config.ts` の名前が Info.plist に入る。
-fn app_name() -> String {
+pub fn app_name() -> String {
 	NSBundle::mainBundle()
 		.objectForInfoDictionaryKey(&NSString::from_str("CFBundleDisplayName"))
 		.and_then(|name| name.downcast::<NSString>().ok())

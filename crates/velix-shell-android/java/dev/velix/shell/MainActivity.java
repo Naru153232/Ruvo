@@ -3,6 +3,7 @@
  *
  * 主な機能
  * - 端まで広げた画面の用意と、説明の表示
+ * - ステータスバー、向き、自動消灯の設定
  * - 前面、非アクティブ、背面の切り替わりと、戻る操作、メモリ警告の通知
  * - アプリを開いたリンクの受け取り
  */
@@ -11,6 +12,7 @@ package dev.velix.shell;
 import android.app.Activity;
 import android.content.ComponentCallbacks2;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -19,6 +21,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -26,15 +29,20 @@ import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 
 /** 画面全体を1つの VelixView で表示する。 */
-public final class MainActivity extends Activity implements VelixView.StatusListener {
+public final class MainActivity extends Activity
+		implements VelixView.StatusListener, VelixView.ScreenListener {
 	private VelixView view;
 	private TextView status;
+	private boolean statusBarHidden;
+
+	/** バーの文字の色。番号の意味は HostCallbacks.setScreen と同じ。 */
+	private int statusBarContent;
 
 	/** 画面を作る。 */
 	@Override
 	protected void onCreate(Bundle state) {
 		super.onCreate(state);
-		view = new VelixView(this, this);
+		view = new VelixView(this, this, this);
 		status = new TextView(this);
 		status.setGravity(Gravity.START);
 		status.setMaxLines(6);
@@ -132,13 +140,14 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 		View decor = getWindow().getDecorView();
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-			int mask =
-					WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-							| WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+			int bar = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+			int navigation = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+			int appearance =
+					(isStatusBarTextDark() ? bar : 0) | (isDark() ? 0 : navigation);
 			WindowInsetsController controller = decor.getWindowInsetsController();
 
 			if (controller != null) {
-				controller.setSystemBarsAppearance(isDark() ? 0 : mask, mask);
+				controller.setSystemBarsAppearance(appearance, bar | navigation);
 			}
 
 			return;
@@ -150,12 +159,72 @@ public final class MainActivity extends Activity implements VelixView.StatusList
 						| View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
 
 		if (!isDark()) {
-			flags |=
-					View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-							| View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+			flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+		}
+
+		if (isStatusBarTextDark()) {
+			flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+		}
+
+		if (statusBarHidden) {
+			flags |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
 		}
 
 		decor.setSystemUiVisibility(flags);
+	}
+
+	/** ステータスバーの文字を暗くするかを返す。 */
+	private boolean isStatusBarTextDark() {
+		return statusBarContent == 0 ? !isDark() : statusBarContent == 2;
+	}
+
+	/** アプリが選んだ画面の設定を反映する。 */
+	@Override
+	public void onScreen(boolean statusBarHidden, int statusBarContent, int orientation,
+			boolean keepAwake) {
+		this.statusBarHidden = statusBarHidden;
+		this.statusBarContent = statusBarContent;
+		updateColors();
+
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			updateStatusBar();
+		}
+
+		if (keepAwake) {
+			getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+		} else {
+			getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+		}
+
+		switch (orientation) {
+			case 1:
+				setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+				break;
+			case 2:
+				setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
+				break;
+			default:
+				setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+				break;
+		}
+	}
+
+	/** Android 11 以降で、ステータスバーを隠すか出す。隠している間も、端から引けば一時的に出る。 */
+	private void updateStatusBar() {
+		WindowInsetsController controller =
+				getWindow().getDecorView().getWindowInsetsController();
+
+		if (controller == null) {
+			return;
+		}
+
+		if (statusBarHidden) {
+			controller.setSystemBarsBehavior(
+					WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+			controller.hide(WindowInsets.Type.statusBars());
+		} else {
+			controller.show(WindowInsets.Type.statusBars());
+		}
 	}
 
 	/** 暗い配色かを返す。 */

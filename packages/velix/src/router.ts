@@ -7,9 +7,11 @@ import { runtime } from "velix/runtime";
 import type { State } from "velix/runtime";
 import { connectHistory, initialPage } from "velix/history";
 import type { HistorySync } from "velix/history";
-import { back, modalSteps, navigate, restore, snapshot, stack, start, top } from "velix/navigation";
+import {
+	back, isFull, modalSteps, navigate, restore, snapshot, stack, start, top,
+} from "velix/navigation";
 import type { Action, Entry, Navigation, NavigationSnapshot } from "velix/navigation";
-import { keepHistory } from "velix/restore";
+import { forgetHistory, keepHistory } from "velix/restore";
 import type { Keeper } from "velix/restore";
 import { definitions, formatPath, linkPath, match } from "velix/routes";
 import type { ArgumentsFor, Definition, Match, Path } from "velix/routes";
@@ -34,6 +36,10 @@ type Session = {
 	prefixes: readonly string[];
 	web?: HistorySync;
 	keeper?: Keeper;
+	/** 一度でも表示したか。後から保存を有効にした場合は、以前の記録を読み戻さない。 */
+	started?: boolean;
+	/** 最後にリンクで開いた画面。続けて届いたリンクは、この画面を置き換える。 */
+	linked?: number;
 };
 /** 表示中の Router。先に描かれた部品も、表示が確定した時点でパスを読み直せるようにする。 */
 const active = state<Session | undefined>(undefined);
@@ -177,7 +183,8 @@ function handleKey(event: KeyEvent): void {
 
 /**
  * OS が渡したリンクを開く。ほかのアプリも送れるので、許可した接頭辞のない値は使わない。
- * 同じ画面を表示中なら、重ねて追加しない。
+ * 同じ画面を表示中なら、重ねて追加しない。リンクだけで画面を増やし続けられないよう、
+ * リンクで開いた画面が手前にある間と、画面数が上限のときは、手前の画面を置き換える。
  */
 function receiveLink(owner: Session): boolean {
 	const url = runtime.link;
@@ -197,8 +204,12 @@ function receiveLink(owner: Session): boolean {
 
 	owner.keeper?.skip();
 
-	if (top(owner.nav.value).path !== target.path) {
-		move("push", target.path);
+	const nav = owner.nav.value;
+	const shown = top(nav);
+
+	if (shown.path !== target.path) {
+		move(shown.key === owner.linked || isFull(nav) ? "replace" : "push", target.path);
+		owner.linked = top(owner.nav.value).key;
 	}
 
 	return true;
@@ -251,14 +262,23 @@ function bind(owner: Session, history: boolean): () => void {
 		);
 		const initial = owner.nav.value;
 
+		// 途中から有効にした場合は、いまの画面から保存を始める。
+		if (owner.started) {
+			runtime.historyRead = true;
+		}
+
 		// 読み取りを待つ間に利用者が移動していれば、その画面を保つ。
 		owner.keeper = keepHistory((value) => {
 			if (active.value === owner && owner.nav.value === initial) {
 				router.restore(value);
 			}
 		});
+	} else if (owner.started) {
+		// ログアウトなどで保存を止めたときは、前の利用者の履歴も残さない。
+		forgetHistory();
 	}
 
+	owner.started = true;
 	receiveLink(owner);
 
 	return () => {
@@ -302,6 +322,8 @@ export function Router(props: RouterProps): VNode {
 	useEffect(() => bind(owner, history), [owner, history]);
 	useEffect(() => {
 		owner.keeper?.save(JSON.stringify(snapshot(current)));
+	}, [current, history]);
+	useEffect(() => {
 		props.onChange?.(snapshot(current));
 	}, [current]);
 	const shown = top(current);

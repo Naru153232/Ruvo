@@ -1,5 +1,6 @@
 //! Android 仮想端末の起動とアプリ接続。
 
+mod branding;
 mod emulator;
 mod session;
 
@@ -117,7 +118,7 @@ impl Driver for Android {
 			name.insert(0, '\\');
 		}
 
-		let manifest = std::fs::read_to_string(shell.join("packaged/AndroidManifest.xml"))?
+		let mut manifest = std::fs::read_to_string(shell.join("packaged/AndroidManifest.xml"))?
 			.replace(
 				"<!-- VELIX_APPROXIMATE_LOCATION -->",
 				if app.location {
@@ -151,6 +152,12 @@ impl Driver for Android {
 				&format!("android:label=\"{name}\""),
 			);
 
+		let res = tempfile::tempdir()?;
+
+		branding::apply(&app.branding, res.path(), &mut manifest)?;
+
+		let has_resources = app.branding.icon.is_some() || app.branding.splash.is_some();
+
 		self.sdk.package_app(
 			&ApkInputs {
 				shell: &source.join("crates").join(SHELL_PACKAGE),
@@ -165,9 +172,10 @@ impl Driver for Android {
 				resources: &app.resources,
 				manifest: &manifest,
 				dex: &artifact.join("classes.dex"),
+				res: has_resources.then(|| res.path()),
 			},
 		)?;
-		println!(
+		eprintln!(
 			"{} 用 APK はローカル確認用の鍵で署名しています",
 			self.abi.android_name()
 		);

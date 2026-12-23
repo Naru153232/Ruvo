@@ -15,7 +15,9 @@ use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
 use objc2_foundation::NSString;
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{Cursor, ImageId, LogLevel, Platform, TextInput, Time};
+use velix_platform::{
+	Cursor, ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time,
+};
 use velix_protocol::EngineMessage;
 
 use super::picture::{Picture, decode};
@@ -27,6 +29,10 @@ pub struct Requests {
 	/// OS への依頼を Engine が返るまで保留する。
 	#[cfg(feature = "notifications")]
 	pub notification: Option<velix_platform::NotificationRequest>,
+	/// アプリが決めたウィンドウの設定。
+	pub window: Option<velix_platform::WindowOptions>,
+	/// アプリが加えるメニュー。
+	pub menu: Option<Vec<velix_platform::Menu>>,
 	/// 一回だけの位置取得を、Engine が返るまで保留する。
 	#[cfg(feature = "location")]
 	pub location: Option<u64>,
@@ -102,9 +108,37 @@ impl Platform for MacPlatform {
 		"macos"
 	}
 
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Bounce,
+			bars: true,
+		}
+	}
+
 	/// 起動からの時間を返す。Mac が眠っている間は進まない。
 	fn now(&self) -> Time {
 		self.started.elapsed().as_secs_f64() * 1000.0
+	}
+
+	/// ウィンドウの題名、大きさ、全画面を変えられる。
+	fn supports_window(&self) -> bool {
+		true
+	}
+
+	/// ウィンドウの設定を、Engine の処理が終わってから反映する。
+	fn set_window(&mut self, options: velix_platform::WindowOptions) {
+		self.requests.borrow_mut().window = Some(options);
+	}
+
+	/// メニューバーにメニューを加えられる。
+	fn supports_menu(&self) -> bool {
+		true
+	}
+
+	/// 加えるメニューを、Engine の処理が終わってから反映する。
+	fn set_menu(&mut self, menus: Vec<velix_platform::Menu>) {
+		self.requests.borrow_mut().menu = Some(menus);
 	}
 
 	/// 次の画面更新で描くよう記録する。
@@ -117,28 +151,29 @@ impl Platform for MacPlatform {
 		self.requests.borrow_mut().wake = Some(time);
 	}
 
-	/// 開発サーバーへ送る。更新の結果は、説明の表示にも使う。
+	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
+	#[cfg(feature = "development")]
 	fn send(&mut self, message: EngineMessage) {
-		if let Some(result) = message.update_result() {
-			self.requests.borrow_mut().update = Some(result);
-		}
+		message.update_diagnostic(&mut self.requests.borrow_mut().update);
 
-		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}
 	}
 
-	/// 標準エラー出力に書く。起動した端末に届く。
-	fn log(&mut self, level: LogLevel, message: &str) {
-		let level = match level {
-			LogLevel::Debug => "debug",
-			LogLevel::Info => "info",
-			LogLevel::Warn => "warn",
-			LogLevel::Error => "error",
-		};
+	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
+	#[cfg(not(feature = "development"))]
+	fn send(&mut self, _: EngineMessage) {}
 
-		eprintln!("[{level}] {message}");
+	/// 標準エラー出力に書く。`velix dev` につないでいる間は、同じ内容を CLI が端末の名前を
+	/// 付けて表示するので書かない。
+	fn log(&mut self, level: LogLevel, message: &str) {
+		#[cfg(feature = "development")]
+		if self.link.as_ref().is_some_and(|link| link.is_connected()) {
+			return;
+		}
+
+		eprintln!("[{}] {message}", level.name());
 	}
 
 	/// カーソルの形を記録する。

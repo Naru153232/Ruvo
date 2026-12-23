@@ -132,6 +132,8 @@ extern "C" fn velix_viewport(
 		reduced_motion: reduced_motion != 0,
 		font_scale,
 		high_contrast: high_contrast != 0,
+		// 折り目の位置はまだ受け取らない。
+		fold: None,
 	};
 
 	VIEWPORT.set(viewport);
@@ -347,6 +349,24 @@ unsafe extern "C" fn velix_edit(
 	};
 
 	with_app(false, |app| app.edit(&state));
+}
+
+/// 入力欄の外で選んだ文字があれば1を返す。
+#[unsafe(no_mangle)]
+extern "C" fn velix_has_selection() -> u32 {
+	with_app(false, |app| u32::from(app.has_selected_text()))
+}
+
+/// 入力欄の外で選んだ文字をクリップボードへ書く。書いたら1を返す。
+#[unsafe(no_mangle)]
+extern "C" fn velix_copy_selection() -> u32 {
+	with_app(false, |app| u32::from(app.copy_selected_text()))
+}
+
+/// 入力欄の外の文字をすべて選ぶ。選んだら1を返す。
+#[unsafe(no_mangle)]
+extern "C" fn velix_select_all() -> u32 {
+	with_app(false, |app| u32::from(app.select_all_text()))
 }
 
 /// 入力欄の編集を元に戻す。`is_redo` が0でなければやり直す。

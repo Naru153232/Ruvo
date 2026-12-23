@@ -1,14 +1,20 @@
 //! UIツリーから描画命令を作る。
 
 mod boxes;
+mod canvas;
+
+use std::collections::HashMap;
+use std::ops::Range;
 
 use velix_platform::{
-	Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextPosition, TextSystem,
+	Brush, Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextPosition, TextSystem,
 	Transform, Viewport,
 };
 
 use crate::css::style::{Display, Position, Style};
 use crate::edit::Editor;
+use crate::scroll::Bar;
+use crate::selection::RunKey;
 use crate::text::Run;
 use crate::tree::{Node, Tree};
 
@@ -16,6 +22,8 @@ use crate::tree::{Node, Tree};
 const SELECTION: Color = Color::rgba(0.23, 0.51, 0.96, 0.3);
 /// 入力前の案内の濃さ。
 const PLACEHOLDER_ALPHA: f32 = 0.5;
+/// 端より先へ引いた量に対する、中身の伸び。
+const STRETCH: f32 = 0.3;
 
 /// 描画命令を作る途中の状態。
 pub struct Painter<'a> {
@@ -24,6 +32,10 @@ pub struct Painter<'a> {
 	pub viewport: &'a Viewport,
 	/// キャレットを見せるか。点滅の途中では消える。
 	pub caret_visible: bool,
+	/// 今見せるスクロールバー。
+	pub bars: &'a [Bar],
+	/// 表示した文字のうち、選ばれている範囲。
+	pub selected: HashMap<RunKey, Range<usize>>,
 	pub commands: Vec<Command>,
 }
 
@@ -76,6 +88,16 @@ pub fn fixed_origin(tree: &Tree, id: NodeId) -> Point {
 			y: point.y + rect.y,
 		}
 	})
+}
+
+/// 文字の配置が作った命令の色を変える。
+fn tint(command: &mut Command, color: Color) {
+	match command {
+		Command::Glyphs(run) => run.color = color,
+		Command::Text(run) => run.style.color = color,
+		Command::Fill { brush, .. } => *brush = Brush::Solid(color),
+		_ => {}
+	}
 }
 
 /// 画面全体の描画命令を作る。
@@ -167,20 +189,28 @@ impl Painter<'_> {
 			self.commands.push(Command::PushClip(clip));
 		}
 
+		let stretch = clip.and_then(|clip| stretch(node.layout.stretch, clip.rect));
+
+		if let Some(stretch) = stretch {
+			self.commands.push(Command::PushTransform(stretch));
+		}
+
+		let offset = node.layout.offset();
 		let origin = Point {
-			x: at.x - node.layout.scroll.x,
-			y: at.y - node.layout.scroll.y,
+			x: at.x - offset.x,
+			y: at.y - offset.y,
 		};
 
 		// 隠した文字は透明になっている。見える部分だけを含むこともあるので、段落ごとは省かない。
-		for run in &node.layout.runs {
-			self.run(run, origin);
+		for (index, run) in node.layout.runs.iter().enumerate() {
+			self.run((id, index), run, origin);
 		}
 
 		if !style.text.hidden {
 			match node.tag() {
 				"input" | "textarea" => self.input(id, node, style, rect),
 				"image" => self.image(node, style, rect),
+				"canvas" => self.canvas(node, style, rect),
 				_ => {}
 			}
 		}
@@ -197,7 +227,12 @@ impl Painter<'_> {
 			}
 		}
 
-		if clip.is_some() {
+		if stretch.is_some() {
+			self.commands.push(Command::PopTransform);
+		}
+
+		if let Some(clip) = clip {
+			self.scrollbars(id, node, clip.rect);
 			self.commands.push(Command::PopClip);
 		}
 	}
@@ -227,15 +262,29 @@ impl Painter<'_> {
 			&& at.y + height + spill > clip.rect.y
 	}
 
-	/// 段落を描く。
-	fn run(&mut self, run: &Run, origin: Point) {
+	/// 段落と、その中の選択範囲を描く。
+	fn run(&mut self, key: RunKey, run: &Run, origin: Point) {
 		if let Some(layout) = &run.shown {
 			let at = self.snap_point(Point {
 				x: origin.x + run.rect.x,
 				y: origin.y + run.rect.y,
 			});
 
+			if let Some(range) = self.selected.get(&key).cloned() {
+				for part in layout.selection(range) {
+					self.fill(part.offset(at.x, at.y).into(), SELECTION);
+				}
+			}
+
+			let start = self.commands.len();
+
 			layout.draw(at, &mut self.commands);
+
+			if let Some(color) = run.tint {
+				for command in &mut self.commands[start..] {
+					tint(command, color);
+				}
+			}
 		}
 	}
 
@@ -335,6 +384,27 @@ impl Painter<'_> {
 	}
 }
 
+/// 端より先へ引いたときの、伸びる変形を返す。動かした先の端を固定して広げる。
+fn stretch(by: Point, view: Rect) -> Option<Transform> {
+	if by == Point::default() {
+		return None;
+	}
+
+	let grow = |by: f32, size: f32| 1.0 + by.abs() * STRETCH / size.max(1.0);
+	let anchor = |by: f32, start: f32, end: f32| if by > 0.0 { end } else { start };
+	let (x, y) = (
+		anchor(by.x, view.x, view.right()),
+		anchor(by.y, view.y, view.bottom()),
+	);
+	let scale = Transform::scale(grow(by.x, view.width), grow(by.y, view.height));
+
+	Some(
+		Transform::translate(x, y)
+			.then_inner(&scale)
+			.then_inner(&Transform::translate(-x, -y)),
+	)
+}
+
 /// 余白と枠線の内側を返す。
 pub fn content_rect(node: &Node, rect: Rect) -> Rect {
 	let [top, right, bottom, left] = node.layout.padding;
@@ -352,8 +422,8 @@ pub fn content_rect(node: &Node, rect: Rect) -> Rect {
 pub fn text_origin(node: &Node, editor: &Editor, inner: Rect, height: f32) -> Point {
 	match editor.is_multiline() {
 		true => Point {
-			x: inner.x - node.layout.scroll.x,
-			y: inner.y - node.layout.scroll.y,
+			x: inner.x - node.layout.offset().x,
+			y: inner.y - node.layout.offset().y,
 		},
 		false => Point {
 			x: inner.x - editor.scroll,

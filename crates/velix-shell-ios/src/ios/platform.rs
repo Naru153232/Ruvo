@@ -17,7 +17,7 @@ use objc2_foundation::NSString;
 use objc2_ui_kit::UIPasteboard;
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
+use velix_platform::{ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time};
 use velix_protocol::EngineMessage;
 
 use super::picture::Picture;
@@ -42,6 +42,8 @@ pub struct Requests {
 	pub impact: Option<velix_platform::Impact>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
+	/// アプリが選んだ画面の設定。
+	pub screen: Option<velix_platform::ScreenOptions>,
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
@@ -123,9 +125,31 @@ impl Platform for IosPlatform {
 		"ios"
 	}
 
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Bounce,
+			bars: true,
+		}
+	}
+
 	/// 起動からの時間を返す。端末が眠っている間は進まない。
 	fn now(&self) -> Time {
 		self.started.elapsed().as_secs_f64() * 1000.0
+	}
+
+	/// 変えられる画面の設定を返す。
+	fn screen_support(&self) -> velix_platform::ScreenSupport {
+		velix_platform::ScreenSupport {
+			status_bar: true,
+			orientation: true,
+			keep_awake: true,
+		}
+	}
+
+	/// 画面の設定を記録する。
+	fn set_screen(&mut self, options: velix_platform::ScreenOptions) {
+		self.requests.borrow_mut().screen = Some(options);
 	}
 
 	/// 次の画面更新で描くよう記録する。
@@ -138,28 +162,29 @@ impl Platform for IosPlatform {
 		self.requests.borrow_mut().wake = Some(time);
 	}
 
-	/// 開発サーバーへ送る。
+	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
+	#[cfg(feature = "development")]
 	fn send(&mut self, message: EngineMessage) {
-		if let Some(result) = message.update_result() {
-			self.requests.borrow_mut().update = Some(result);
-		}
+		message.update_diagnostic(&mut self.requests.borrow_mut().update);
 
-		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}
 	}
 
-	/// 標準エラー出力に書く。`simctl launch --console-pty` で開発者に届く。
-	fn log(&mut self, level: LogLevel, message: &str) {
-		let level = match level {
-			LogLevel::Debug => "debug",
-			LogLevel::Info => "info",
-			LogLevel::Warn => "warn",
-			LogLevel::Error => "error",
-		};
+	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
+	#[cfg(not(feature = "development"))]
+	fn send(&mut self, _: EngineMessage) {}
 
-		eprintln!("[{level}] {message}");
+	/// 標準エラー出力に書く。`velix dev` につないでいる間は、同じ内容を CLI が端末の名前を
+	/// 付けて表示するので書かない。
+	fn log(&mut self, level: LogLevel, message: &str) {
+		#[cfg(feature = "development")]
+		if self.link.as_ref().is_some_and(|link| link.is_connected()) {
+			return;
+		}
+
+		eprintln!("[{}] {message}", level.name());
 	}
 
 	/// 編集中の欄の変化を記録する。

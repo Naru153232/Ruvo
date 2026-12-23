@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use velix_platform::{Color, Cursor, Insets, Point, TextAlign, TextStyle, Transform};
 
+use super::grid::{GridLine, GridStyle};
 use super::token::Vars;
 use super::value::Length;
 
@@ -29,6 +30,14 @@ pub struct LayoutStyle {
 	pub align_items: Align,
 	/// `None` は親の `align-items` に従う。
 	pub align_self: Option<Align>,
+	/// 列の中での横の揃え方。Gridの子にだけ効く。
+	pub justify_items: Align,
+	pub justify_self: Option<Align>,
+	/// `None` は、Gridの指定がどれも初期値。
+	pub grid: Option<Rc<GridStyle>>,
+	/// 置く範囲の、始まりと終わりの線。
+	pub grid_column: [GridLine; 2],
+	pub grid_row: [GridLine; 2],
 	pub order: i32,
 	pub grow: f32,
 	pub shrink: f32,
@@ -59,6 +68,7 @@ pub enum Display {
 	/// 子を上から順に並べる。余白は相殺しない。
 	Block,
 	Flex,
+	Grid,
 	None,
 }
 
@@ -113,7 +123,7 @@ pub enum Overflow {
 }
 
 /// 子に継承する値。
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct InheritedStyle {
 	/// 色と字形。`line_height` は `line_height_factor` から求めた値も含む。
 	pub font: TextStyle,
@@ -124,6 +134,8 @@ pub struct InheritedStyle {
 	pub cursor: Option<Cursor>,
 	pub hidden: bool,
 	pub no_pointer: bool,
+	/// 文字を選べないようにするか。
+	pub no_select: bool,
 	pub vars: Vars,
 	pub scale: TextScale,
 }
@@ -155,7 +167,70 @@ impl TextScale {
 	}
 }
 
+impl PartialEq for InheritedStyle {
+	/// すべての値を比べる。変数は多くの要素で共有するので、同じ実体なら中身を比べない。
+	fn eq(&self, other: &Self) -> bool {
+		self.has_same_shape(other)
+			&& self.font.color == other.font.color
+			&& self.cursor == other.cursor
+			&& self.hidden == other.hidden
+			&& self.no_pointer == other.no_pointer
+			&& self.no_select == other.no_select
+			&& (Rc::ptr_eq(&self.vars, &other.vars) || self.vars == other.vars)
+	}
+}
+
 impl InheritedStyle {
+	/// 色や操作の違いを除いて、文字の並びが同じになるかを返す。
+	/// 値を足したときに見落とさないよう、すべての名前を書く。
+	pub fn has_same_shape(&self, other: &Self) -> bool {
+		let Self {
+			font,
+			line_height_factor,
+			align,
+			white_space,
+			scale,
+			cursor: _,
+			hidden: _,
+			no_pointer: _,
+			no_select: _,
+			vars: _,
+		} = self;
+		let TextStyle {
+			family,
+			size,
+			weight,
+			italic,
+			line_height,
+			letter_spacing,
+			color: _,
+			underline,
+			strikethrough,
+		} = font;
+
+		*line_height_factor == other.line_height_factor
+			&& *align == other.align
+			&& *white_space == other.white_space
+			&& *scale == other.scale
+			&& *family == other.font.family
+			&& *size == other.font.size
+			&& *weight == other.font.weight
+			&& *italic == other.font.italic
+			&& *line_height == other.font.line_height
+			&& *letter_spacing == other.font.letter_spacing
+			&& *underline == other.font.underline
+			&& *strikethrough == other.font.strikethrough
+	}
+
+	/// 実際に描く文字の色を返す。隠した文字は、場所を残すために透明にする。
+	pub fn visible_color(&self) -> Color {
+		if self.hidden {
+			Color::TRANSPARENT
+		} else {
+			self.font.color
+		}
+	}
+
 	/// OSの設定を掛けた、実際に並べる文字の書式を返す。
 	pub fn scaled_font(&self) -> TextStyle {
 		let scale = self.scale.factor();
@@ -293,10 +368,15 @@ impl Default for LayoutStyle {
 			display: Display::Block,
 			direction: Direction::Row,
 			wrap: Wrap::NoWrap,
-			justify_content: Justify::Start,
+			justify_content: Justify::Stretch,
 			align_content: Justify::Stretch,
 			align_items: Align::Stretch,
 			align_self: None,
+			justify_items: Align::Stretch,
+			justify_self: None,
+			grid: None,
+			grid_column: [GridLine::Auto; 2],
+			grid_row: [GridLine::Auto; 2],
 			order: 0,
 			grow: 0.0,
 			shrink: 1.0,
@@ -346,8 +426,10 @@ impl Style {
 	/// 親から継承する値だけを持つスタイルを作る。
 	pub fn inherit(parent: &Self) -> Self {
 		Self {
+			layout: LayoutStyle::default(),
 			text: parent.text.clone(),
-			..Self::default()
+			paint: PaintStyle::default(),
+			motion: Motion::default(),
 		}
 	}
 

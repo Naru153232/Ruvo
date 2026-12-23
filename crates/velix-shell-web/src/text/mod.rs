@@ -4,14 +4,16 @@
 //! - [`TextSystem`](velix_platform::TextSystem) の実装
 //! - 行の分割、揃え、省略
 //! - キャレットと選択範囲の計算
+//! - 書く向きの混ざった行の並びと、見た目の左右への移動
 //!
-//! 字形の選択と文字の並び替えは行わない。左から右へ書く文字を前提とし、
-//! 右から左へ書く文字はブラウザが描くものの、キャレットの位置は正しくならない。
+//! 字形はブラウザが選ぶ。右から左へ書く文字は、向きが同じまとまりに分けて並べる。
 
+mod bidi;
 mod font_collection;
 mod font_file;
 mod lines;
 mod measure;
+mod movement;
 mod query;
 mod system;
 

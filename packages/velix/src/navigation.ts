@@ -43,11 +43,14 @@ function withStack(nav: Navigation, screens: Entry[]): Navigation {
 	return { ...nav, tabs };
 }
 
+/** これ以上画面を追加できないかを返す。 */
+export function isFull(nav: Navigation): boolean {
+	return nav.tabs.reduce((n, tab) => n + tab.stack.length, 0) >= MAX_SCREENS;
+}
+
 /** 新しい画面を追加できるか調べる。戻る操作と置き換えは上限にかかわらず可能。 */
 function checkCapacity(nav: Navigation): void {
-	const count = nav.tabs.reduce((n, tab) => n + tab.stack.length, 0);
-
-	if (count >= MAX_SCREENS) {
+	if (isFull(nav)) {
 		throw new RangeError("保持できる画面数を超えました");
 	}
 }

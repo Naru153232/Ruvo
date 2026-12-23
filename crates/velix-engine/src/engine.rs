@@ -12,13 +12,13 @@ use velix_protocol::{EngineError, EngineMessage, Update};
 use crate::css::cascade::StyleSet;
 use crate::css::style::TextScale;
 use crate::device::Gesture;
-use crate::hit;
 use crate::input::Input;
 use crate::layout::layout;
 use crate::paint::{Painter, paint};
-use crate::restyle::Restyler;
+use crate::restyle::{Restyler, mark_matching};
 use crate::script::{self, Scripts};
-use crate::tree::Tree;
+use crate::selection::selected_ranges;
+use crate::tree::{Reach, Tree};
 
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
 const MAX_DRAINS: usize = 16;
@@ -58,6 +58,7 @@ pub struct Engine<P, J, T> {
 	/// 受け取った画像ファイルの中身。
 	pub(crate) assets: HashMap<String, Vec<u8>>,
 	pub(crate) next_image: u64,
+	pub(crate) log_limit: crate::log::LogLimit,
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
@@ -138,11 +139,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
+			log_limit: Default::default(),
 		};
 		let (storage, files) = engine.platform.storage().map_or((false, false), |s| {
 			(s.supports_settings(), s.supports_files())
 		});
 		let support = engine.platform.device_support();
+		let screen = engine.platform.screen_support();
 		let services = engine.platform.service_support();
 		let host = json!({
 			"name": engine.platform.name(), "storage": storage, "files": files,
@@ -150,6 +153,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"notifications": engine.platform.supports_notifications(),
 			"location": engine.platform.supports_location(),
 			"camera": engine.platform.supports_camera(),
+			"screen": {
+				"statusBar": screen.status_bar, "orientation": screen.orientation,
+				"keepAwake": screen.keep_awake,
+			},
+			"window": engine.platform.supports_window(),
+			"menu": engine.platform.supports_menu(),
 			"network": services.network, "secrets": services.secrets,
 			"biometrics": services.biometrics, "share": services.share,
 		});
@@ -221,11 +230,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// スタイルを入れ替える。JSは動かさない。
 	fn apply_styles(&mut self, styles: Vec<velix_protocol::Style>, removed: &[String]) {
+		let before = self.styles.snapshot();
 		let mut changed = self.styles.remove(removed);
 
 		if !styles.is_empty() {
 			changed = true;
 
+			// `velix dev` は同じ検査をして自分で表示するので、開発サーバーには送らない。
 			for warning in self.styles.replace(styles) {
 				self.platform.log(LogLevel::Warn, &warning);
 			}
@@ -233,13 +244,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if changed {
 			self.tree.depends_on_siblings = self.styles.depends_on_siblings;
-			self.restyle_all();
+
+			match self.styles.changed_since(&before) {
+				Some(rules) => mark_matching(&mut self.tree, &rules),
+				None => self.restyle_all(),
+			}
 		}
 	}
 
 	/// すべての要素のスタイルを計算し直す印を付ける。
 	fn restyle_all(&mut self) {
-		self.tree.restyle.extend(self.tree.root);
+		let root = self.tree.root.map(|root| (root, Reach::Subtree));
+
+		self.tree.restyle.extend(root);
 		self.dirty = true;
 	}
 
@@ -249,6 +266,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Event::Viewport(viewport) => self.set_viewport(viewport),
 			Event::Pointer(pointer) => self.pointer(pointer),
 			Event::Wheel(wheel) => self.wheel(wheel),
+			Event::WheelPhase(phase) => {
+				self.wheel_phase(phase);
+				true
+			}
 			Event::Key(key) => self.key(&key),
 			Event::WindowFocus(focused) => self.window_focus(focused),
 			Event::Lifecycle(state) => self.lifecycle(state),
@@ -437,7 +458,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				false
 			}
 		};
-		let pressed = id != 0 && !self.background && matches!(kind, "click" | "longpress");
+		let is_press = id != 0 && matches!(kind, "click" | "longpress") || kind == "menu";
+		let pressed = is_press && !self.background;
 
 		self.collect_and_report(pressed);
 		handled
@@ -470,7 +492,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			errors.extend(failures);
 
 			for (level, message) in output.logs {
-				self.platform.log(log_level(&level), &message);
+				if output.is_shown {
+					self.forward_log(log_level(&level), &message);
+				} else {
+					self.log(log_level(&level), &message);
+				}
 			}
 
 			for op in &output.ops {
@@ -497,6 +523,30 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if let Err(error) = gesture.request(&mut self.platform, &mut self.js, target, &op[2..])
 			{
 				self.report(&error, None);
+			}
+
+			return;
+		}
+
+		if kind == "screen" {
+			if let Some(options) = op.get(2).and_then(crate::screen::parse) {
+				self.platform.set_screen(options);
+			}
+
+			return;
+		}
+
+		if kind == "window" {
+			if let Some(options) = op.get(2).and_then(crate::window::parse) {
+				self.platform.set_window(options);
+			}
+
+			return;
+		}
+
+		if kind == "menu" {
+			if let Some(menus) = op.get(2).and_then(crate::menu::parse) {
+				self.platform.set_menu(menus);
 			}
 
 			return;
@@ -594,23 +644,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// アプリの例外を、開発サーバーと記録に出す。更新が原因なら `rev` を付ける。
 	fn report(&mut self, error: &ScriptError, rev: Option<u64>) {
-		let place = match (&error.module, error.line) {
-			(Some(module), Some(line)) => {
-				format!("{module}:{line}:{}: ", error.column.unwrap_or(1))
-			}
-			(Some(module), None) => format!("{module}: "),
-			_ => String::new(),
-		};
-		let message = format!("{place}{}", error.message);
-
-		self.platform.log(LogLevel::Error, &message);
-		self.platform.send(EngineMessage::Error(EngineError {
+		let error = EngineError {
 			rev,
 			message: error.message.clone(),
 			module: error.module.clone(),
 			line: error.line,
 			column: error.column,
-		}));
+			stack: error.stack.clone(),
+		};
+		let place = error.place();
+		let separator = if place.is_empty() { "" } else { ": " };
+		let message = format!("{place}{separator}{}{}", error.message, error.stack_text());
+
+		self.platform.log(LogLevel::Error, &message);
+		self.platform.send(EngineMessage::Error(error));
 	}
 
 	/// 描く必要があるかを返す。背面にいる間は描かない。
@@ -621,13 +668,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				|| self.tree.needs_layout
 				|| !self.tree.restyle.is_empty()
 				|| !self.tree.moving.is_empty()
-				|| self.input.is_flinging())
+				|| self.input.scrolling.is_moving())
 	}
 
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
 	pub(crate) fn settle(&mut self) {
 		for warning in std::mem::take(&mut self.tree.warnings) {
-			self.platform.log(LogLevel::Warn, &warning);
+			self.log(LogLevel::Warn, &warning);
 		}
 
 		for image in std::mem::take(&mut self.tree.released_images) {
@@ -673,10 +720,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.collect_and_report(false);
 			}
 
-			self.fling(now);
+			self.advance_scroll(now);
 		}
 
 		self.update_layout(now);
+		self.report_clamped();
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
 		self.update_layout(now);
@@ -685,6 +733,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			text: &mut self.text,
 			viewport: &self.viewport,
 			caret_visible: self.input.caret_visible(now),
+			bars: &self.input.scrolling.bars,
+			selected: selected_ranges(&self.tree),
 			commands: Vec::new(),
 		});
 		self.dirty = false;
@@ -713,29 +763,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.clamp_scroll();
 		}
 	}
-
-	/// 中身が縮んだときに、行き過ぎたスクロールを戻す。
-	fn clamp_scroll(&mut self) {
-		let scrolled = self
-			.tree
-			.nodes
-			.iter()
-			.filter(|(_, node)| node.layout.scroll != velix_platform::Point::default());
-
-		for id in scrolled.map(|(id, _)| *id).collect::<Vec<_>>() {
-			let range = hit::scroll_range(&self.tree, id, &self.viewport);
-			let scroll = &mut self
-				.tree
-				.nodes
-				.get_mut(&id)
-				.expect("確認済み")
-				.layout
-				.scroll;
-
-			scroll.x = scroll.x.min(range.x);
-			scroll.y = scroll.y.min(range.y);
-		}
-	}
 }
 
 /// SDKに渡す画面の値を作る。
@@ -757,6 +784,14 @@ fn viewport_payload(viewport: &Viewport) -> Value {
 		"reducedMotion": viewport.reduced_motion,
 		"fontScale": TextScale::new(viewport.font_scale).factor(),
 		"highContrast": viewport.high_contrast,
+		"fold": viewport.fold.map(|fold| json!({
+			"x": fold.bounds.x,
+			"y": fold.bounds.y,
+			"width": fold.bounds.width,
+			"height": fold.bounds.height,
+			"posture": if fold.half_opened { "half-opened" } else { "flat" },
+			"separating": fold.separating,
+		})),
 		"colorScheme": if viewport.color_scheme == velix_platform::ColorScheme::Dark { "dark" } else { "light" },
 	})
 }

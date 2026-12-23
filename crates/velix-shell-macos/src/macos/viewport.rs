@@ -1,7 +1,9 @@
 //! 画面の状態を AppKit から読む。
 //!
 //! 主な機能
-//! - 大きさ、倍率、配色、動きを減らす設定の読み取り
+//! - 大きさ、倍率、配色、動きを減らす設定、コントラストを上げる設定の読み取り
+//!
+//! macOS にはアプリ共通の文字サイズの倍率がないので、`font_scale` は1のままにする。
 
 use objc2_app_kit::{
 	NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSWorkspace,
@@ -30,8 +32,10 @@ impl HostView {
 			viewport.color_scheme = ColorScheme::Dark;
 		}
 
-		viewport.reduced_motion =
-			NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+		let workspace = NSWorkspace::sharedWorkspace();
+
+		viewport.reduced_motion = workspace.accessibilityDisplayShouldReduceMotion();
+		viewport.high_contrast = workspace.accessibilityDisplayShouldIncreaseContrast();
 		Some(viewport)
 	}
 

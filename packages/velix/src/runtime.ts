@@ -16,6 +16,9 @@ export type Engine = {
 		notifications?: boolean;
 		camera?: boolean;
 		location?: boolean;
+		screen?: Readonly<{ statusBar: boolean; orientation: boolean; keepAwake: boolean }>;
+		window?: boolean;
+		menu?: boolean;
 		network?: boolean;
 		secrets?: boolean;
 		biometrics?: boolean;
@@ -54,10 +57,25 @@ export type Viewport = {
 	fontScale?: number;
 	/** OS で高コントラストの表示が有効か。 */
 	highContrast?: boolean;
+	/** 折りたたみ端末の折り目。なければ null。 */
+	fold?: Fold | null;
+};
+
+/** ウィンドウを横切る折り目かヒンジ。位置はウィンドウの左上を原点とする論理ピクセル。 */
+export type Fold = {
+	x: number;
+	y: number;
+	/** 折り目に幅がなければ、`width` か `height` が 0 になる。 */
+	width: number;
+	height: number;
+	/** 平らに開いているか、途中まで開いて止まっているか。 */
+	posture: "flat" | "half-opened";
+	/** 折り目の両側を、別の領域として扱うべきか。 */
+	separating: boolean;
 };
 
 export type AppEvent =
-	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "link";
+	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu" | "link";
 
 export type Cleanup = void | (() => void);
 
@@ -127,7 +145,7 @@ export type Runtime = {
 	engine: Engine | null;
 	/** OS から届き、まだどの画面も開いていないリンク。最後の一件だけを保つ。 */
 	link?: string;
-	/** 保存した画面履歴の読み取りを始めたか。再評価では読み直さない。 */
+	/** 保存した画面履歴を読み終えたか。再評価では読み直さない。 */
 	historyRead?: boolean;
 	flush?: () => void;
 };
@@ -156,6 +174,7 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 		colorScheme: "light",
 		fontScale: 1,
 		highContrast: false,
+		fold: null,
 	},
 	engine: null,
 	states: new Map(),

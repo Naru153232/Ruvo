@@ -41,6 +41,13 @@ final class VelixView extends SurfaceView
 		void onStatus(String message);
 	}
 
+	/** ステータスバーや向きなど、ウィンドウの設定を受け持つ相手。 */
+	interface ScreenListener {
+		/** 引数の意味は HostCallbacks.setScreen と同じ。 */
+		void onScreen(boolean statusBarHidden, int statusBarContent, int orientation,
+				boolean keepAwake);
+	}
+
 	/** 明示的に有効にした同梱版だけが持つ、一回分の位置の窓口。 */
 	interface Positioning {
 		/** 構成と OS を調べる。 */
@@ -96,11 +103,17 @@ final class VelixView extends SurfaceView
 	}
 
 	private final StatusListener listener;
+	private final ScreenListener screen;
 	private final Keyboard keyboard;
 	private final Notifications notifications;
 	private final Positioning positioning;
 	private final Camera camera;
 	private final Accessibility accessibility;
+	private final FoldObserver fold;
+	private final SelectionHandles selection = new SelectionHandles(this);
+
+	/** 最後に触れたのが、マウスではなく指かペンか。 */
+	private boolean touched;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable wake = this::onWake;
 	private final int[] output = new int[Native.OUTPUT_SIZE];
@@ -126,15 +139,17 @@ final class VelixView extends SurfaceView
 	/** 直前に押した、濁点のように次の文字と組み合わさるキー。なければ 0。 */
 	private int deadKey;
 
-	/** 描画面と説明の表示先を用意する。 */
-	VelixView(Activity context, StatusListener listener) {
+	/** 描画面と、説明やウィンドウの設定を受け持つ相手を用意する。 */
+	VelixView(Activity context, StatusListener listener, ScreenListener screen) {
 		super(context);
 		this.listener = listener;
+		this.screen = screen;
 		keyboard = new Keyboard(this);
 		notifications = DeviceFeatures.notifications(this, context, handler);
 		camera = DeviceFeatures.camera(this, context, handler);
 		positioning = DeviceFeatures.location(this, context, handler);
 		accessibility = new Accessibility(this);
+		fold = new FoldObserver(context, handler, this::updateMetrics);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
 		setFocusable(true);
 		setFocusableInTouchMode(true);
@@ -193,6 +208,8 @@ final class VelixView extends SurfaceView
 			positioning.close();
 		}
 
+		fold.close();
+		selection.hide();
 		handler.removeCallbacksAndMessages(null);
 		Choreographer.getInstance().removeFrameCallback(this);
 		Native.destroy(host);
@@ -206,6 +223,8 @@ final class VelixView extends SurfaceView
 		}
 
 		WindowMetrics metrics = new WindowMetrics(this, insets);
+
+		fold.write(metrics.values);
 
 		if (host != 0) {
 			Native.resize(host, metrics.values, metrics.dark, metrics.reducedMotion);
@@ -283,6 +302,10 @@ final class VelixView extends SurfaceView
 
 		if ((flags & Native.RECREATE_SURFACE) != 0) {
 			recreateSurface();
+		}
+
+		if ((flags & Native.TEXT_SELECTION) != 0) {
+			selection.update(touched);
 		}
 
 		keyboard.apply(flags, output);
@@ -390,12 +413,21 @@ final class VelixView extends SurfaceView
 	/** 指とペン、押している間のマウスの操作。 */
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+		int action = event.getActionMasked();
+
+		if (action == MotionEvent.ACTION_DOWN) {
 			requestFocus();
+			touched = event.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE;
+			selection.setPressing(true);
 		}
 
 		MotionReader.send(host, this, event);
 		flush();
+
+		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+			selection.setPressing(false);
+		}
+
 		return true;
 	}
 
@@ -659,6 +691,17 @@ final class VelixView extends SurfaceView
 		}
 
 		return notifications != null && notifications.receive(code, permissions, results);
+	}
+
+	/** Engine の処理中に画面が変わって呼び返されないよう、処理が終わってから反映する。 */
+	@Override
+	public void setScreen(boolean statusBarHidden, int statusBarContent, int orientation,
+			boolean keepAwake) {
+		handler.post(() -> {
+			if (!finished) {
+				screen.onScreen(statusBarHidden, statusBarContent, orientation, keepAwake);
+			}
+		});
 	}
 
 	/** システムとビューの触覚設定に従う。強制するフラグや直接の振動制御は使わない。 */

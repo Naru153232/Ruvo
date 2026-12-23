@@ -176,7 +176,17 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 			runtime.motion?.event(type);
 			const event = { ...payload, type, preventDefault };
 
-			notifyApp(event);
+			const previous = runtime.gesture;
+
+			// メニューの項目を選ぶ操作も、押下と同じく端末操作を一度だけ許す。
+			runtime.gesture = type === "menu" ? {} : undefined;
+
+			try {
+				notifyApp(event);
+			} finally {
+				runtime.gesture = previous;
+			}
+
 			return;
 		}
 

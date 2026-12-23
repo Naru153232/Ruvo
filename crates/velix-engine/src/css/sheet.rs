@@ -22,7 +22,7 @@ pub struct Sheet {
 	pub warnings: Vec<Warning>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Rule {
 	pub selectors: Rc<[Selector]>,
 	/// すべて成り立つときだけ使う。
@@ -38,7 +38,7 @@ pub struct Declaration {
 	pub has_var: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Keyframes {
 	pub name: Rc<str>,
 	/// 位置(0から1)の昇順。

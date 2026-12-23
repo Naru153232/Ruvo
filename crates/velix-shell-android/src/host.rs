@@ -14,11 +14,11 @@ use std::sync::mpsc::{Receiver, channel};
 
 #[cfg(feature = "development")]
 use velix_dev_client::{DevLink, LinkEvent};
-use velix_engine::{EditCommand, Engine};
+use velix_engine::{EditCommand, Engine, SelectionEnd};
 use velix_js_quickjs::QuickJsEngine;
 use velix_platform::{
-	Event, KeyEvent, Lifecycle, LogLevel, Platform, PointerEvent, PointerKind, PointerPhase, Size,
-	TextInput, Viewport, WheelEvent,
+	Event, KeyEvent, Lifecycle, LogLevel, Platform, Point, PointerEvent, PointerKind, PointerPhase,
+	Size, TextInput, TextSelection, Viewport, WheelEvent,
 };
 #[cfg(feature = "development")]
 use velix_protocol::ServerMessage;
@@ -91,6 +91,8 @@ pub struct Host {
 	/// IME が知っている文字と範囲。
 	known_text: Option<TextState>,
 	known_selection: [i32; 4],
+	/// 入力欄の外で選んだ文字の位置。
+	text_selection: Option<TextSelection>,
 	restart_input: bool,
 	show_keyboard: bool,
 	/// 画面の代わりに表示する説明。
@@ -213,6 +215,7 @@ impl Host {
 			input: None,
 			known_text: None,
 			known_selection: [-1; 4],
+			text_selection: None,
 			restart_input: false,
 			show_keyboard: false,
 			status,
@@ -442,7 +445,12 @@ impl Host {
 		let state = self.text_state_of_engine();
 
 		if state.is_none() {
-			return false;
+			// 入力欄の外では、表示した文字のコピーと全選択だけを行う。
+			let command = command.filter(|command| {
+				down && matches!(command, EditCommand::Copy | EditCommand::SelectAll)
+			});
+
+			return command.is_some_and(|command| self.edit(command));
 		}
 
 		let character = u32::try_from(unicode).ok().and_then(char::from_u32);
@@ -604,6 +612,42 @@ impl Host {
 		self.engine.accessibility_activate(node)
 	}
 
+	/// 入力欄の外で選んだ文字の両端を、物理ピクセルで返す。
+	pub fn text_selection(&self) -> Option<[f32; 8]> {
+		let selection = self.text_selection?;
+		let [start, end] = [selection.start, selection.end]
+			.map(|rect| [rect.x, rect.y, rect.width, rect.height].map(|v| v * self.viewport.scale));
+
+		Some([
+			start[0], start[1], start[2], start[3], end[0], end[1], end[2], end[3],
+		])
+	}
+
+	/// 選択範囲のつまみを動かし始める。
+	pub fn hold_selection(&mut self, end: SelectionEnd) {
+		self.engine.hold_selection(end);
+		self.dirty = true;
+	}
+
+	/// つまみを、物理ピクセルの位置に最も近い文字まで動かす。
+	pub fn extend_selection(&mut self, x: f32, y: f32) {
+		let scale = self.viewport.scale;
+
+		if x.is_finite() && y.is_finite() {
+			self.engine.extend_selection(Point {
+				x: x / scale,
+				y: y / scale,
+			});
+			self.dirty = true;
+		}
+	}
+
+	/// 入力欄の外の選択をやめる。
+	pub fn clear_selection(&mut self) {
+		self.engine.clear_selection();
+		self.dirty = true;
+	}
+
 	/// 支援技術からスライダーを1段階だけ動かし、アプリが受け取ったかを返す。
 	pub fn adjust(&mut self, node: u64, increase: bool) -> bool {
 		self.engine.accessibility_adjust(node, increase)
@@ -692,6 +736,11 @@ impl Host {
 			recreate_surface: std::mem::take(&mut self.recreate_surface),
 			..Output::default()
 		};
+
+		if let Some(selection) = requests.text_selection {
+			self.text_selection = selection;
+			output.text_selection = true;
+		}
 
 		self.text_output(requests.text_input, requests.text_changed, &mut output);
 		output

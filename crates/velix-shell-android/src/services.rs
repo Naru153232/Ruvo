@@ -36,6 +36,9 @@ pub trait Services {
 		velix_platform::DeviceSupport::default()
 	}
 
+	/// 画面の設定を変える。OS への反映は、この呼び出しの後でよい。
+	fn set_screen(&self, _options: velix_platform::ScreenOptions) {}
+
 	/// クリップボードへ文字列を書く。
 	fn write_clipboard(&self, text: &str) -> Result<(), velix_platform::DeviceError>;
 

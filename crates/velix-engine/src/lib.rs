@@ -6,21 +6,28 @@
 
 mod assets;
 mod camera;
+mod canvas;
 pub mod css;
 mod device;
 mod edit;
 mod engine;
+mod hints;
 mod history;
 mod hit;
 mod input;
 mod layout;
 mod lines;
 mod location;
+mod log;
+mod menu;
 mod motion;
 mod notifications;
 mod paint;
 mod restyle;
+mod screen;
 mod script;
+mod scroll;
+mod selection;
 mod semantics;
 mod service;
 mod sourcemap;
@@ -28,7 +35,9 @@ mod storage;
 mod text;
 mod text_input;
 mod tree;
+mod window;
 
 pub use edit::{EditCommand, Motion, TextInputState};
 pub use engine::Engine;
+pub use selection::SelectionEnd;
 pub use semantics::encode_semantics;

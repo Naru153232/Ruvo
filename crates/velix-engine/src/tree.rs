@@ -14,6 +14,7 @@ use crate::css::style::Style;
 use crate::edit::Editor;
 use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
+use crate::selection::Selection;
 use crate::text::Run;
 
 /// 1つの要素、または文字列。
@@ -46,6 +47,8 @@ pub struct ElementData {
 	/// `input` と `textarea` の編集状態。
 	pub editor: Option<Box<Editor>>,
 	pub image: Option<ImageState>,
+	/// `canvas` に描く図形。
+	pub drawing: Vec<crate::canvas::Item>,
 }
 
 /// `image` が使う画像。
@@ -64,11 +67,25 @@ pub struct NodeLayout {
 	/// 自分の枠の左上を原点とする、中身の右下。
 	pub extent: Size,
 	pub scroll: Point,
+	/// 端より先へ引いて、中身をずらした量。スクロールと同じ向きに数える。
+	pub shift: Point,
+	/// 端より先へ引いて、中身を伸ばした量。
+	pub stretch: Point,
 	/// 文字の並び。隣り合う文字列を1つの段落にまとめたもの。
 	pub runs: Vec<Run>,
 	pub cache: LayoutCache,
 	/// 余白の計算結果。描画で使う。
 	pub padding: [f32; 4],
+}
+
+impl NodeLayout {
+	/// 中身の表示位置を返す。スクロールの位置に、端より先へ引いた分を加える。
+	pub fn offset(&self) -> Point {
+		Point {
+			x: self.scroll.x + self.shift.x,
+			y: self.scroll.y + self.shift.y,
+		}
+	}
 }
 
 /// ポインターとフォーカスの状態。
@@ -80,6 +97,17 @@ pub struct Interaction {
 	pub focus: Option<NodeId>,
 	/// キーボードで移したフォーカスか。
 	pub focus_visible: bool,
+	/// 入力欄の外で選んだ文字。
+	pub selection: Option<Selection>,
+}
+
+/// スタイルを計算し直す範囲。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Reach {
+	/// その要素だけ。結果が変わったときだけ、継承する子へ進む。
+	Own,
+	/// 子孫もすべて。クラスや状態が変わると、子孫のセレクターの結果も変わりうる。
+	Subtree,
 }
 
 #[derive(Default)]
@@ -89,8 +117,12 @@ pub struct Tree {
 	pub interaction: Interaction,
 	/// 戻る操作を受ける画面や重ねた部品。後に指定したものほど手前とみなす。
 	pub back_targets: Vec<NodeId>,
-	/// 子孫も含めてスタイルを計算し直す要素。
-	pub restyle: Vec<NodeId>,
+	/// フォーカスした要素が消えたときに、代わりを探す範囲。次の確認で使う。
+	pub focus_return: Option<NodeId>,
+	/// スタイルを計算し直す要素と、その範囲。
+	pub restyle: Vec<(NodeId, Reach)>,
+	/// 文字の色だけが変わったので、段落の色を合わせる要素。
+	pub recolor: BTreeSet<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
 	pub out_of_flow: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
@@ -98,6 +130,8 @@ pub struct Tree {
 	pub needs_layout: bool,
 	/// CSSで読めなかった `style` 属性の説明。
 	pub warnings: Vec<String>,
+	/// 深すぎる要素があることを、すでに知らせたか。
+	warned_too_deep: bool,
 	/// 使わなくなった画像。
 	pub released_images: Vec<ImageId>,
 	/// 兄弟の増減で他の要素のスタイルが変わりうるか。
@@ -248,6 +282,19 @@ impl Tree {
 			return;
 		};
 		let text = value.as_str().unwrap_or_default();
+
+		// 図形はスタイルにも配置にも影響しない。大きくなりうるので、元の文字列は残さない。
+		if name == "commands" && &*element.tag == "canvas" {
+			let (drawing, problem) = match value.is_null() {
+				true => Default::default(),
+				false => crate::canvas::read(text),
+			};
+
+			element.drawing = drawing;
+			self.warnings.extend(problem);
+			return;
+		}
+
 		let is_multiline = (element.editor.as_ref()).is_some_and(|editor| editor.is_multiline());
 
 		match name {
@@ -319,6 +366,9 @@ impl Tree {
 
 	/// 子孫ごと消す。
 	pub fn remove(&mut self, id: NodeId) {
+		let parent = self.nodes.get(&id).and_then(|node| node.parent);
+		let mut lost_focus = false;
+
 		self.detach(id);
 		let mut stack = vec![id];
 
@@ -339,6 +389,7 @@ impl Tree {
 
 			self.out_of_flow.remove(&id);
 			self.moving.remove(&id);
+			self.recolor.remove(&id);
 
 			if let Content::Element(ElementData {
 				image: Some(image), ..
@@ -355,12 +406,21 @@ impl Tree {
 			} = &mut self.interaction;
 
 			active.retain(|_, target| *target != id);
+			lost_focus |= *focus == Some(id);
 
 			for slot in [hover, focus] {
 				if *slot == Some(id) {
 					*slot = None;
 				}
 			}
+		}
+
+		if lost_focus && let Some(parent) = parent {
+			self.focus_return = self.path(parent).find(|id| {
+				let element = self.get(*id).and_then(Node::element);
+
+				element.is_some_and(|element| element.flag("velixFocusScope"))
+			});
 		}
 	}
 
@@ -387,8 +447,18 @@ impl Tree {
 			node.children.retain(|child| *child != id);
 
 			if self.depends_on_siblings {
-				self.restyle.push(parent);
+				self.restyle.push((parent, Reach::Subtree));
 			}
+		}
+	}
+
+	/// 深すぎて表示しない要素があることを、一度だけ知らせる。
+	pub fn warn_too_deep(&mut self, limit: usize) {
+		if !self.warned_too_deep {
+			self.warned_too_deep = true;
+			self.warnings.push(format!(
+				"要素の重なりが {limit} 段を超えたため、それより内側を表示しません"
+			));
 		}
 	}
 
@@ -396,11 +466,13 @@ impl Tree {
 	pub fn mark_restyle(&mut self, id: NodeId) {
 		let parent = self.get(id).and_then(|node| node.parent);
 
-		self.restyle.push(match parent {
+		let target = match parent {
 			// 根の外側は見せないので、計算し直さない。
 			Some(parent) if self.depends_on_siblings && self.root != Some(id) => parent,
 			_ => id,
-		});
+		};
+
+		self.restyle.push((target, Reach::Subtree));
 	}
 
 	/// 配置の結果が古くなった印を、根まで付ける。

@@ -10,7 +10,9 @@ use std::time::Instant;
 
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
+use velix_platform::{
+	ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, TextSelection, Time,
+};
 use velix_protocol::EngineMessage;
 
 use crate::services::{Image, Services};
@@ -24,6 +26,8 @@ pub struct Requests {
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
+	/// 入力欄の外で選んだ文字の位置。`Some(None)` は選択の終わり。
+	pub text_selection: Option<Option<TextSelection>>,
 	/// 更新の成否に応じて、表示する診断を変更する。
 	pub update: Option<Result<(), String>>,
 	/// 読み込みが終わり、まだ Engine に知らせていない画像。
@@ -87,6 +91,14 @@ impl Platform for AndroidPlatform {
 		"android"
 	}
 
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Stretch,
+			bars: true,
+		}
+	}
+
 	/// 起動からの時間を返す。
 	fn now(&self) -> Time {
 		self.started.elapsed().as_secs_f64() * 1000.0
@@ -102,17 +114,19 @@ impl Platform for AndroidPlatform {
 		self.requests.borrow_mut().wake = Some(time);
 	}
 
-	/// 開発サーバーへ送る。
+	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
+	#[cfg(feature = "development")]
 	fn send(&mut self, message: EngineMessage) {
-		if let Some(result) = message.update_result() {
-			self.requests.borrow_mut().update = Some(result);
-		}
+		message.update_diagnostic(&mut self.requests.borrow_mut().update);
 
-		#[cfg(feature = "development")]
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}
 	}
+
+	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
+	#[cfg(not(feature = "development"))]
+	fn send(&mut self, _: EngineMessage) {}
 
 	/// logcat に出す。
 	fn log(&mut self, level: LogLevel, message: &str) {
@@ -129,6 +143,16 @@ impl Platform for AndroidPlatform {
 		self.requests.borrow_mut().text_changed = true;
 	}
 
+	/// 選んだ文字の位置を記録する。
+	fn set_text_selection(&mut self, selection: Option<TextSelection>) {
+		self.requests.borrow_mut().text_selection = Some(selection);
+	}
+
+	/// SelectionHandles.java が、つまみとメニューを出す。
+	fn selects_text_by_touch(&self) -> bool {
+		true
+	}
+
 	/// クリップボードを読む。
 	fn read_clipboard(&mut self) -> Option<String> {
 		self.services.read_clipboard()
@@ -137,6 +161,20 @@ impl Platform for AndroidPlatform {
 	/// Android 側に利用可能な操作を問い合わせる。
 	fn device_support(&self) -> velix_platform::DeviceSupport {
 		self.services.device_support()
+	}
+
+	/// Activity があるので、どの項目も変えられる。
+	fn screen_support(&self) -> velix_platform::ScreenSupport {
+		velix_platform::ScreenSupport {
+			status_bar: true,
+			orientation: true,
+			keep_awake: true,
+		}
+	}
+
+	/// 画面の設定を Java に渡す。
+	fn set_screen(&mut self, options: velix_platform::ScreenOptions) {
+		self.services.set_screen(options);
 	}
 
 	/// クリップボードに書き、OS の拒否を SDK へ伝える。

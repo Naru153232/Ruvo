@@ -19,12 +19,15 @@ use std::sync::Once;
 use jni::errors::{Error, Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObject, JString};
 use jni::refs::Global;
-use jni::sys::{jboolean, jint, jlong};
+use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JavaVM, jni_mangle, jni_sig, jni_str};
-use velix_engine::EditCommand;
+use velix_engine::{EditCommand, SelectionEnd};
 #[cfg(feature = "haptics")]
 use velix_platform::Impact;
-use velix_platform::{DeviceError, DeviceSupport, Lifecycle, LogLevel};
+use velix_platform::{
+	DeviceError, DeviceSupport, Fold, Lifecycle, LogLevel, Rect, ScreenOptions, ScreenOrientation,
+	StatusBarContent,
+};
 
 use crate::host::Host;
 use crate::keys;
@@ -151,6 +154,35 @@ impl Services for JavaServices {
 			clipboard_write: bits & 1 != 0,
 			haptics: cfg!(feature = "haptics") && bits & 2 != 0,
 		}
+	}
+
+	/// 番号の意味は HostCallbacks.java の setScreen と同じ。
+	fn set_screen(&self, options: ScreenOptions) {
+		let content = match options.status_bar_content {
+			StatusBarContent::Auto => 0,
+			StatusBarContent::Light => 1,
+			StatusBarContent::Dark => 2,
+		};
+		let orientation = match options.orientation {
+			ScreenOrientation::Auto => 0,
+			ScreenOrientation::Portrait => 1,
+			ScreenOrientation::Landscape => 2,
+		};
+
+		self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("setScreen"),
+				jni_sig!((jboolean, jint, jint, jboolean) -> void),
+				&[
+					JValue::Bool(options.status_bar_hidden),
+					JValue::Int(content),
+					JValue::Int(orientation),
+					JValue::Bool(options.keep_awake),
+				],
+			)?
+			.v()
+		});
 	}
 
 	/// クリップボードに書く。Java が返す拒否と JNI の失敗を区別する。
@@ -433,7 +465,24 @@ fn metrics(
 		ime_bottom,
 		font_scale,
 		high_contrast,
+		fold_left,
+		fold_top,
+		fold_width,
+		fold_height,
+		fold_state,
+		fold_separating,
 	] = floats(env, array)?;
+
+	let fold = (fold_state != 0.0).then(|| Fold {
+		bounds: Rect {
+			x: fold_left,
+			y: fold_top,
+			width: fold_width,
+			height: fold_height,
+		},
+		half_opened: fold_state == 2.0,
+		separating: fold_separating != 0.0,
+	});
 
 	Ok(WindowMetrics {
 		width,
@@ -445,6 +494,7 @@ fn metrics(
 		dark,
 		reduced_motion,
 		high_contrast: high_contrast != 0.0,
+		fold,
 	})
 }
 
@@ -1013,6 +1063,76 @@ pub extern "system" fn start_editing<'a>(
 		Ok(with_host(id, |host| host.start_editing(node as u64)).unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 入力欄の外で選んだ文字の両端を `area` に書く。選んでいなければ false。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn text_selection<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	area: JFloatArray<'a>,
+) -> jboolean {
+	env.with_env(|env| -> Result<jboolean> {
+		let Some(values) = with_host(id, |host| host.text_selection()).flatten() else {
+			return Ok(false);
+		};
+
+		area.set_region(env, 0, &values)?;
+
+		Ok(true)
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 選択範囲のつまみを動かし始める。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn hold_selection<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	start: jboolean,
+) {
+	let end = if start {
+		SelectionEnd::Start
+	} else {
+		SelectionEnd::End
+	};
+
+	env.with_env(|_| -> Result<()> {
+		with_host(id, |host| host.hold_selection(end));
+
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 動かしているつまみの位置を伝える。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn extend_selection<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	x: jfloat,
+	y: jfloat,
+) {
+	env.with_env(|_| -> Result<()> {
+		with_host(id, |host| host.extend_selection(x, y));
+
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 入力欄の外の選択をやめる。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn clear_selection<'a>(mut env: EnvUnowned<'a>, _class: JClass<'a>, id: jlong) {
+	env.with_env(|_| -> Result<()> {
+		with_host(id, |host| host.clear_selection());
+
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// 支援技術の増減の操作を、指定したホストが現在も持つスライダーにだけ渡す。

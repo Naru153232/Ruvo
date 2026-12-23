@@ -46,6 +46,8 @@ pub struct PackagedApp<'a> {
 	pub resources: &'a [u8],
 	pub manifest: &'a str,
 	pub dex: &'a Path,
+	/// アイコンなどのリソースのフォルダ。指定がなければリソースを入れない。
+	pub res: Option<&'a Path>,
 }
 
 impl AndroidSdk {
@@ -144,13 +146,19 @@ impl AndroidSdk {
 		let contents = work.join("contents");
 
 		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
+		let mut compiled = None;
 		let manifest = if let Some(PackagedApp {
 			script,
 			resources,
 			manifest,
 			dex,
+			res,
 		}) = files
 		{
+			if let Some(res) = res {
+				compiled = Some(self.compile_resources(res, work)?);
+			}
+
 			let dir = contents.join("assets");
 
 			fs::create_dir(&dir).map_err(PackageError::io(&dir))?;
@@ -203,7 +211,8 @@ impl AndroidSdk {
 				.arg("-I")
 				.arg(self.android_jar())
 				.arg("-o")
-				.arg(&unaligned),
+				.arg(&unaligned)
+				.args(&compiled),
 		)?;
 		// 共有ライブラリは展開せずに APK から直接読み込むので、圧縮しない（0）。
 		tool::run(
@@ -233,6 +242,21 @@ impl AndroidSdk {
 				.arg(&apk),
 		)?;
 		Ok(apk)
+	}
+
+	/// リソースを aapt2 の中間形式にまとめる。
+	fn compile_resources(&self, res: &Path, work: &Path) -> Result<PathBuf, PackageError> {
+		let output = work.join("resources.zip");
+
+		tool::run(
+			"aapt2",
+			Command::new(self.build_tool("aapt2"))
+				.args(["compile", "--dir"])
+				.arg(res)
+				.arg("-o")
+				.arg(&output),
+		)?;
+		Ok(output)
 	}
 
 	/// Java のソースを `classes.dex` に変換し、`contents` に置く。

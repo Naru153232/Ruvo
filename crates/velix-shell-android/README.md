@@ -62,7 +62,8 @@ adb shell "run-as dev.velix.shell sh -c 'umask 077; mkdir -p files; cat > files/
 ## まだできないこと
 
 - `import` していない画像(URL やパス)の表示。
-- 選択範囲のハンドルと、コピーなどのメニューの表示。
+- 入力欄の選択範囲のハンドルと、コピーなどのメニューの表示。表示した文字の選択では出る。
+- 右から左へ書く文字での、選択のハンドルの向き。
 - IME への文字の位置の通知(CursorAnchorInfo)と、戻る操作の途中の予告表示。
 - 開発版での位置の取得。共用のアプリ ID に権限が付くため、対応させない。
   [理由と試し方](../../docs/decisions/location.md) を参照。

@@ -10,6 +10,26 @@ pub type Time = f64;
 /// Engineが読み込んだ画像の番号。画素はホストが持つ。
 pub type ImageId = u64;
 
+/// 端より先へスクロールしたときの見せ方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OverscrollStyle {
+	/// 端で止まる。
+	#[default]
+	None,
+	/// 中身がずれ、離すと戻る。iOSとmacOSの動き。
+	Bounce,
+	/// 中身が伸び、離すと戻る。Androidの動き。
+	Stretch,
+}
+
+/// スクロールの見せ方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScrollStyle {
+	pub overscroll: OverscrollStyle,
+	/// 動かしている間に、Engineがスクロールバーを描くか。
+	pub bars: bool,
+}
+
 /// Engineがホストに頼む処理。Engineの処理中に呼ばれるので、ここからEngineを呼び返さない。
 pub trait Platform {
 	/// `velix dev <名前>` で使う名前を返す。例: `macos`、`ios`。
@@ -38,8 +58,22 @@ pub trait Platform {
 	/// モバイルはキーボードを出し入れし、デスクトップはIMEの候補の位置を合わせる。
 	fn set_text_input(&mut self, _input: Option<TextInput>) {}
 
+	/// このOSでのスクロールの見せ方を返す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle::default()
+	}
+
 	/// ホスト以外が編集中の文字や選択範囲を変えたことを伝える。
 	fn text_input_changed(&mut self) {}
+
+	/// 入力欄の外で選んだ文字の、両端の位置を伝える。スクロールで動いたときも呼び、選択が終わると
+	/// `None` を渡す。モバイルはつまみとコピーのメニューを出すために使う。
+	fn set_text_selection(&mut self, _selection: Option<TextSelection>) {}
+
+	/// 指の長押しで文字を選ぶか。つまみとコピーのメニューを出せるホストだけが `true` を返す。
+	fn selects_text_by_touch(&self) -> bool {
+		false
+	}
 
 	/// このホストのアプリ専用ストレージ。利用できないホストでは None。
 	fn storage(&mut self) -> Option<&mut dyn crate::StorageBackend> {
@@ -50,6 +84,30 @@ pub trait Platform {
 	fn device_support(&self) -> crate::DeviceSupport {
 		crate::DeviceSupport::default()
 	}
+
+	/// アプリが変えられる画面の設定。
+	fn screen_support(&self) -> crate::ScreenSupport {
+		crate::ScreenSupport::default()
+	}
+
+	/// 画面の設定を丸ごと置き換える。対応しない項目は無視する。
+	fn set_screen(&mut self, _options: crate::ScreenOptions) {}
+
+	/// アプリがウィンドウの題名、大きさ、全画面を変えられるかを返す。
+	fn supports_window(&self) -> bool {
+		false
+	}
+
+	/// ウィンドウの設定を丸ごと置き換える。
+	fn set_window(&mut self, _options: crate::WindowOptions) {}
+
+	/// アプリがメニューバーにメニューを加えられるかを返す。
+	fn supports_menu(&self) -> bool {
+		false
+	}
+
+	/// アプリが加えるメニューを丸ごと置き換える。選ばれたら Engine の `select_menu` を呼ぶ。
+	fn set_menu(&mut self, _menus: Vec<crate::Menu>) {}
 
 	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
 	fn service_support(&self) -> crate::ServiceSupport {
@@ -196,6 +254,19 @@ pub struct Viewport {
 	pub font_scale: f32,
 	/// OSの「コントラストを上げる」設定。CSSの `prefers-contrast: more` になる。
 	pub high_contrast: bool,
+	/// 折りたたみ端末の折り目。なければ `None`。
+	pub fold: Option<Fold>,
+}
+
+/// ウィンドウを横切る折り目かヒンジ。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fold {
+	/// ウィンドウの左上を原点とする位置。折り目に幅がなければ、幅か高さが 0 になる。
+	pub bounds: Rect,
+	/// 途中まで開いて止まっているか。偽なら平らに開いている。
+	pub half_opened: bool,
+	/// 折り目の両側を、別の領域として扱うべきか。
+	pub separating: bool,
 }
 
 impl Viewport {
@@ -211,6 +282,7 @@ impl Viewport {
 			reduced_motion: false,
 			font_scale: 1.0,
 			high_contrast: false,
+			fold: None,
 		}
 	}
 
@@ -254,6 +326,17 @@ pub struct TextInput {
 	pub secure: bool,
 	/// 改行を入れられる欄か。
 	pub multiline: bool,
+	/// OS の入力の補助への希望。
+	pub hints: crate::InputHints,
+}
+
+/// 入力欄の外で選んだ文字の両端。文字はEngineの `selected_text` で読む。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextSelection {
+	/// 先頭の文字の前に置いたキャレットの矩形。ウィンドウの左上が原点。
+	pub start: Rect,
+	/// 末尾の文字の後に置いたキャレットの矩形。
+	pub end: Rect,
 }
 
 /// 適したソフトウェアキーボードの種類。

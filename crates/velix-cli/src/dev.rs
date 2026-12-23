@@ -231,7 +231,7 @@ impl State {
 	fn compile(&mut self, paths: &[PathBuf]) -> Option<Update> {
 		self.diagnostic = None;
 
-		match self
+		let update = match self
 			.checker
 			.validate(paths)
 			.and_then(|pending| self.compiler.apply_changes(&pending))
@@ -270,6 +270,21 @@ impl State {
 				eprintln!("変換エラー {code}:\n{error}");
 				None
 			}
+		};
+
+		self.report_entry();
+		update
+	}
+
+	/// 変換が成功しても、入口が画面を返さなければ空の画面になるため、端末に知らせる。
+	/// 画面を持たないモジュールを入口にした開発も続けられるよう、更新は止めない。
+	fn report_entry(&self) {
+		if self.diagnostic.is_some() {
+			return;
+		}
+
+		if let Some(problem) = self.compiler.entry_problem() {
+			eprintln!("注意: {}", velix_compiler::Diagnostics(vec![problem]));
 		}
 	}
 }
@@ -284,17 +299,12 @@ fn report(platform: &str, message: EngineMessage) {
 			eprintln!("#{rev} 描画確認: {platform}")
 		}
 		EngineMessage::Error(error) => {
-			let mut place = error.module.unwrap_or_default();
+			let (place, stack) = (error.place(), error.stack_text());
 
-			if let Some(line) = error.line {
-				place += &format!(":{line}");
-
-				if let Some(column) = error.column {
-					place += &format!(":{column}");
-				}
-			}
-
-			eprintln!("エラー ({platform}) {place} {}", error.message);
+			eprintln!("エラー ({platform}) {place} {}{stack}", error.message);
+		}
+		EngineMessage::Log { level, message } => {
+			eprintln!("[{platform}] {}: {message}", level.name());
 		}
 		EngineMessage::Hello { .. } => {}
 	}

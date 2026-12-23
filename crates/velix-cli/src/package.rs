@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, ensure};
 use velix_protocol::Resources;
 
+use crate::branding::Branding;
 use crate::cache::{self, Optimization, Setup, Toolchain};
 use crate::config::Config;
 use crate::optimize;
@@ -25,7 +26,14 @@ pub struct Request {
 
 impl Request {
 	/// アプリの再ビルドに Rust の再コンパイルを必要としないように本体を再利用する。
-	pub fn build(&self, source: &Path, home: &Path, toolchain: &Toolchain) -> Result<()> {
+	///
+	/// 作成した配布物の大きさと場所を返す。
+	pub fn build(
+		&self,
+		source: &Path,
+		home: &Path,
+		toolchain: &Toolchain,
+	) -> Result<(u64, PathBuf)> {
 		let platform = self.platform;
 
 		ensure!(
@@ -41,6 +49,8 @@ impl Request {
 			.out_dir
 			.clone()
 			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
+		// 素材の指定の誤りは、時間のかかる処理の前に知らせる。
+		let branding = Branding::resolve(&root, &self.config)?;
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;
 		// debug の配布版は、JS、CSS、画像を書いたとおりに残して原因を追えるようにする。
@@ -86,17 +96,12 @@ impl Request {
 			version: &self.config.version,
 			identifier: self.config.identifier(platform),
 			links: &self.config.links,
+			branding,
 		};
 
 		driver.package(source, &artifact, &staging, &app)?;
-		let (size, path) = output.publish()?;
 
-		println!(
-			"{} を作成しました（{size} バイト） {}",
-			platform.name(),
-			path.display()
-		);
-		Ok(())
+		output.publish()
 	}
 }
 
@@ -145,6 +150,8 @@ pub struct CompiledApp<'a> {
 	pub location: bool,
 	pub camera: bool,
 	pub resources: Vec<u8>,
+	/// Apple と Android の配布版に入れるアイコンと起動画面。
+	pub branding: Branding,
 }
 
 impl CompiledApp<'_> {
@@ -211,6 +218,7 @@ mod tests {
 			version: "1.0.0",
 			identifier: "com.example.app",
 			links: &[],
+			branding: Default::default(),
 		};
 
 		assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
