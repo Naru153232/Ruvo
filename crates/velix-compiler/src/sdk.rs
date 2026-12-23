@@ -236,7 +236,7 @@ fn implementation(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
 			| "batch" | "computed" | "effect" | "state" | "useEffect" | "useState" | "View"
-			| "Text" | "Button" | "Input" | "Image",
+			| "Text" | "Button" | "Input" | "TextArea" | "Image",
 		) => Some("velix/core"),
 		(
 			"velix",

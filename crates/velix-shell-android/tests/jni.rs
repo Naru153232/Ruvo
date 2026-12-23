@@ -170,7 +170,7 @@ fn application() -> velix_compiler::UpdateSet {
 		}],
 		styles: vec![Style {
 			id: "src/App.css".into(),
-			css: "input { height: 50px; width: 200px }".into(),
+			css: "input { height: 50px; width: 200px } image { width: 20px }".into(),
 		}],
 		assets: vec![Asset {
 			id: "src/logo.png".into(),

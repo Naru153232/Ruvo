@@ -37,8 +37,9 @@ function createState(initial: unknown, lazy: boolean): StateCell {
 			if (Object.is(next, value)) return;
 			value = next;
 			batch(() => {
-				invalidate(source);
-				if (runtime.dependencies.has(source)) schedule();
+				if (invalidate(source)) {
+					schedule();
+				}
 			});
 		},
 		set: (next) => {

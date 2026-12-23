@@ -11,7 +11,7 @@ use velix_platform::{
 	Modifiers, PointerButton, PointerEvent, PointerKind, PointerPhase, WheelEvent,
 };
 
-const ACTION_DOWN: i32 = 0;
+pub(crate) const ACTION_DOWN: i32 = 0;
 const ACTION_UP: i32 = 1;
 const ACTION_MOVE: i32 = 2;
 const ACTION_CANCEL: i32 = 3;

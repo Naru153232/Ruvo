@@ -133,9 +133,10 @@ pub(crate) fn is_disabled(tree: &Tree, id: NodeId) -> bool {
 	tree.path(id).any(|id| tree.nodes[&id].is_disabled())
 }
 
-/// 入力の途中で対象を削除したり、親ごと隠したり、無効にした場合を除く。
+/// 入力の途中で対象を削除したり、親ごと隠したり、無効にしたり、根を替えた場合を除く。
 fn input_available(tree: &Tree, id: NodeId) -> bool {
-	tree.get(id).is_some_and(|node| !node.style.text.hidden)
+	tree.is_shown(id)
+		&& tree.get(id).is_some_and(|node| !node.style.text.hidden)
 		&& tree.path(id).all(|ancestor| {
 			let node = &tree.nodes[&ancestor];
 			!node.is_disabled() && node.style.layout.display != Display::None
@@ -162,9 +163,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// OS の戻る操作を始められる画面を返す。非表示、無効、切り離された画面は対象外。
 	pub fn back_target(&self) -> Option<NodeId> {
 		let id = self.tree.back_target?;
-		let root = self.tree.root?;
-		(input_available(&self.tree, id) && self.tree.path(id).any(|node| node == root))
-			.then_some(id)
+
+		input_available(&self.tree, id).then_some(id)
 	}
 
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。

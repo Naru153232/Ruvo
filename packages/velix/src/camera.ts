@@ -1,5 +1,5 @@
 // ボタン操作から OS の撮影画面またはブラウザの画像選択を開き、プレビューを一枚返す。
-import { DeviceError, host, submit, takeGesture, task } from "velix/operation";
+import { DeviceError, host, submit, takeGesture, task, whenSettled } from "velix/operation";
 import type { DeviceTask } from "velix/operation";
 import type { Engine } from "velix/runtime";
 import { runtime } from "velix/runtime";
@@ -123,8 +123,7 @@ function capture(): DeviceTask<Photo> {
 			pending = undefined;
 		}
 	}
-	void request.then(done, done);
-	return request;
+	return whenSettled(request, done);
 }
 
 /** 開発時の差し替えで OS の返答やブラウザの URL を残さない。 */

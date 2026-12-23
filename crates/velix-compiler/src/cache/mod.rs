@@ -206,35 +206,44 @@ impl crate::Compiler {
 
 		self.scripts.remove(id);
 
-		let entry = id == self.entry;
-		let source = crate::read(&self.root, id).map_err(|error| vec![error])?;
-		// JSON は検査だけで変換が済むため保存しない。
-		let store = self.cache.as_ref().filter(|_| !crate::json::is_json(id));
-		let saved = store.and_then(|store| {
-			let script = store.load(id, entry, &source)?;
-
-			if resolves_same(&self.root, id, &script) {
-				return Some(script);
-			}
-
-			store.reject();
-			None
-		});
-
-		let script = match saved {
-			Some(script) => script,
-			None => {
-				let script = crate::script::compile_as(&self.root, id, &source, entry)?;
-
-				if let Some(store) = store {
-					store.save(id, entry, &source, &script);
-				}
-
-				script
-			}
-		};
-
+		let script = load_script(&self.root, &self.entry, self.cache.as_ref(), id)?;
 		self.scripts.insert(id.to_string(), script);
 		Ok(())
 	}
+}
+
+/// ファイルを読み、保存した結果が使えればそれを、使えなければ変換した結果を返す。
+/// 共有する状態を書き換えないので、複数のスレッドから同時に呼べる。
+pub(crate) fn load_script(
+	root: &Path,
+	entry: &str,
+	cache: Option<&Store>,
+	id: &str,
+) -> Result<Script, Vec<crate::Diagnostic>> {
+	let entry = id == entry;
+	let source = crate::read(root, id).map_err(|error| vec![error])?;
+	// JSON は検査だけで変換が済むため保存しない。
+	let store = cache.filter(|_| !crate::json::is_json(id));
+	let saved = store.and_then(|store| {
+		let script = store.load(id, entry, &source)?;
+
+		if resolves_same(root, id, &script) {
+			return Some(script);
+		}
+
+		store.reject();
+		None
+	});
+
+	if let Some(script) = saved {
+		return Ok(script);
+	}
+
+	let script = crate::script::compile_as(root, id, &source, entry)?;
+
+	if let Some(store) = store {
+		store.save(id, entry, &source, &script);
+	}
+
+	Ok(script)
 }

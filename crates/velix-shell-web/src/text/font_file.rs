@@ -16,9 +16,9 @@ pub struct FontFile {
 }
 
 impl FontFile {
-	/// ファイルを読む。フォントとして読めないか、名前がなければ理由を返す。
-	pub fn parse(bytes: &[u8]) -> Result<Self, String> {
-		let face = Face::parse(bytes, 0).map_err(|error| error.to_string())?;
+	/// ファイルの `index` 番目の書体を読む。フォントとして読めないか、名前がなければ理由を返す。
+	pub fn parse(bytes: &[u8], index: u32) -> Result<Self, String> {
+		let face = Face::parse(bytes, index).map_err(|error| error.to_string())?;
 		// 太さごとに書体名を分けた古い名前より、まとまり全体の名前を優先する。
 		let mut families = names(&face, name_id::TYPOGRAPHIC_FAMILY);
 		if families.is_empty() {
