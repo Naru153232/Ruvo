@@ -17,6 +17,7 @@ use oxc::syntax::scope::ScopeFlags;
 use oxc::transformer::{TransformOptions, Transformer};
 
 use crate::css_modules::is_css_module;
+use crate::json::is_json;
 use crate::resolve::{self, is_css, resolve};
 use crate::{Diagnostic, diagnostics, keys, module};
 
@@ -44,6 +45,9 @@ pub(crate) fn compile_as(
 	original: &str,
 	entry: bool,
 ) -> Result<Script, Vec<Diagnostic>> {
+	if is_json(id) {
+		return crate::json::compile(id, original);
+	}
 	let allocator = Allocator::default();
 	let source_type = SourceType::from_path(id)
 		.map_err(|e| vec![diagnostics::whole_file(id, e.to_string())])?
@@ -151,6 +155,7 @@ fn rewrite_imports<'a>(
 
 	let mut css_bindings = Vec::new();
 	let mut named_css = Vec::new();
+	let mut named_json = Vec::new();
 	program.body.retain_mut(|statement| match statement {
 		Statement::ImportDeclaration(import) => {
 			let offset = import.source.span.start as usize;
@@ -161,6 +166,10 @@ fn rewrite_imports<'a>(
 			match rewrite(&mut import.source) {
 				Some(target) if named && is_css_module(&target) => {
 					named_css.push(offset);
+					true
+				}
+				Some(target) if named && is_json(&target) => {
+					named_json.push(offset);
 					true
 				}
 				Some(target) if is_css(&target) && !is_css_module(&target) => {
@@ -184,6 +193,10 @@ fn rewrite_imports<'a>(
 	});
 	for offset in named_css {
 		let message = "CSS modules have only a default export; write `import styles from`";
+		errors.push(diagnostics::at(id, source, offset, message));
+	}
+	for offset in named_json {
+		let message = "JSON files have only a default export; write `import data from`";
 		errors.push(diagnostics::at(id, source, offset, message));
 	}
 	for offset in css_bindings {
