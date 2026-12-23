@@ -6,9 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[dependencies]
-velix-platform.workspace = true
-
 # UIKit との接続。iOS 以外では使わない。
 [target.'cfg(target_os = "ios")'.dependencies]
 block2 = "0.6"
@@ -19,6 +16,7 @@ objc2-core-graphics = "0.3"
 objc2-foundation = "0.3"
 objc2-quartz-core = "0.3"
 objc2-ui-kit = "0.3"
+velix-platform.workspace = true
 velix-engine.workspace = true
 velix-js-jsc.workspace = true
 velix-dev-client.workspace = true

@@ -431,7 +431,13 @@ pub extern "system" fn motion<'a>(
 		let [density, width, height, positions @ ..] = numbers.as_slice() else {
 			return Ok(());
 		};
-		let pointers = kinds.chunks_exact(2).zip(positions.chunks_exact(2));
+		// 端末 ID と座標を一対一で対応させ、途中で欠けた入力は捨てる。
+		let (kinds, tail) = kinds.as_chunks::<2>();
+		let (positions, unused) = positions.as_chunks::<2>();
+		if !tail.is_empty() || !unused.is_empty() || kinds.len() != positions.len() {
+			return Ok(());
+		}
+		let pointers = kinds.iter().zip(positions);
 		let motion = Motion {
 			action,
 			index: usize::try_from(index).unwrap_or(usize::MAX),
