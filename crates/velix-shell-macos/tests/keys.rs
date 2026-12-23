@@ -40,6 +40,7 @@ fn maps_codes() {
 		(52, ""),
 		(500, ""),
 	];
+
 	for (keycode, name) in expected {
 		assert_eq!(code(keycode), name, "{keycode}");
 	}
@@ -68,8 +69,10 @@ fn maps_keys() {
 fn releases_with_the_same_key() {
 	let mut keyboard = Keyboard::default();
 	let down = keyboard.press(0, "A", false, SHIFT);
+
 	assert_eq!((down.down, &*down.key, &*down.code), (true, "A", "KeyA"));
 	let up = keyboard.release(0, NONE).unwrap();
+
 	assert_eq!((up.down, &*up.key, up.modifiers), (false, "A", NONE));
 }
 
@@ -83,6 +86,7 @@ fn ignores_a_release_without_a_press() {
 #[test]
 fn repeats_are_released_once() {
 	let mut keyboard = Keyboard::default();
+
 	keyboard.press(0, "a", false, NONE);
 	assert!(keyboard.press(0, "a", true, NONE).repeat);
 	assert!(keyboard.release(0, NONE).is_some());
@@ -95,11 +99,13 @@ fn tracks_both_shift_keys() {
 	let mut keyboard = Keyboard::default();
 	let mut change = |keycode, modifiers| -> Vec<(String, bool)> {
 		let events = keyboard.change_modifier(keycode, modifiers);
+
 		events
 			.into_iter()
 			.map(|event| (event.code, event.down))
 			.collect()
 	};
+
 	assert_eq!(change(56, SHIFT), [("ShiftLeft".into(), true)]);
 	assert_eq!(change(60, SHIFT), [("ShiftRight".into(), true)]);
 	assert_eq!(change(56, SHIFT), [("ShiftLeft".into(), false)]);
@@ -110,6 +116,7 @@ fn tracks_both_shift_keys() {
 #[test]
 fn command_releases_the_other_keys() {
 	let mut keyboard = Keyboard::default();
+
 	keyboard.change_modifier(55, META);
 	keyboard.press(8, "c", false, META);
 	let events = keyboard.change_modifier(55, NONE);
@@ -117,6 +124,7 @@ fn command_releases_the_other_keys() {
 		.iter()
 		.map(|event| (&*event.code, event.down))
 		.collect();
+
 	assert_eq!(codes, [("KeyC", false), ("MetaLeft", false)]);
 }
 
@@ -124,9 +132,11 @@ fn command_releases_the_other_keys() {
 #[test]
 fn caps_lock_is_pressed_and_released() {
 	let mut keyboard = Keyboard::default();
+
 	for _ in 0..2 {
 		let events = keyboard.change_modifier(57, NONE);
 		let downs: Vec<_> = events.iter().map(|event| event.down).collect();
+
 		assert_eq!(downs, [true, false]);
 	}
 }
@@ -135,9 +145,11 @@ fn caps_lock_is_pressed_and_released() {
 #[test]
 fn releases_everything() {
 	let mut keyboard = Keyboard::default();
+
 	keyboard.change_modifier(56, SHIFT);
 	keyboard.press(0, "A", false, SHIFT);
 	let events = keyboard.release_all();
+
 	assert_eq!(events.len(), 2);
 	assert!(
 		events

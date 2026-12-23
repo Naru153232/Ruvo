@@ -36,9 +36,11 @@ impl Changes {
 		let mut watcher =
 			notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
 				let Ok(event) = event else { return };
+
 				if matches!(event.kind, EventKind::Access(_)) {
 					return;
 				}
+
 				for path in event.paths {
 					if is_source(&base, &path) {
 						let _ = tx.send(path);
@@ -46,10 +48,12 @@ impl Changes {
 				}
 			})
 			.context("ファイル監視を開始できません")?;
+
 		watcher
 			.watch(root, RecursiveMode::Recursive)
 			.with_context(|| format!("{} を監視できません", root.display()))?;
 		let now = Instant::now();
+
 		Ok(Self {
 			_watcher: watcher,
 			rx,
@@ -62,6 +66,7 @@ impl Changes {
 	/// 最大 `timeout` だけ待ち、まとまった変更があれば返す。
 	pub fn poll(&mut self, timeout: Duration) -> Result<Option<Vec<PathBuf>>> {
 		let until = Instant::now() + timeout;
+
 		loop {
 			// 次の定期確認よりも保存の集約期限が早ければ、期限に合わせて起こす。
 			let deadline = if self.pending.is_empty() {
@@ -70,18 +75,22 @@ impl Changes {
 				until.min(self.last + QUIET).min(self.first + MAX_WAIT)
 			};
 			let now = Instant::now();
+
 			if now >= deadline && !timeout.is_zero() {
 				break;
 			}
+
 			match self
 				.rx
 				.recv_timeout(deadline.saturating_duration_since(now))
 			{
 				Ok(path) => {
 					let now = Instant::now();
+
 					if self.pending.is_empty() {
 						self.first = now;
 					}
+
 					self.last = now;
 					self.pending.insert(path);
 				}
@@ -89,8 +98,10 @@ impl Changes {
 				Err(RecvTimeoutError::Disconnected) => anyhow::bail!("ファイル監視が止まりました"),
 			}
 		}
+
 		let due = !self.pending.is_empty()
 			&& (self.last.elapsed() >= QUIET || self.first.elapsed() >= MAX_WAIT);
+
 		Ok(due.then(|| std::mem::take(&mut self.pending).into_iter().collect()))
 	}
 }
@@ -100,17 +111,22 @@ fn is_source(root: &Path, path: &Path) -> bool {
 	let Ok(rel) = path.strip_prefix(root) else {
 		return false;
 	};
+
 	// FSEvents は監視開始時にルート自体の変更も通知する。全ファイルの再変換を避ける。
 	if rel.as_os_str().is_empty() {
 		return false;
 	}
+
 	let ignored = rel.components().any(|c| {
 		let name = c.as_os_str().to_string_lossy();
+
 		name.starts_with('.') || IGNORED_DIRS.contains(&name.as_ref())
 	});
+
 	if ignored {
 		return false;
 	}
+
 	match path.extension().and_then(|e| e.to_str()) {
 		// Compiler と同じく、大文字の拡張子も受け付ける。
 		Some(ext) => EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()),
@@ -128,7 +144,9 @@ mod tests {
 	#[test]
 	fn filters_non_sources() {
 		let root = Path::new("/p");
+
 		assert!(!is_source(root, root));
+
 		for ok in [
 			"src/App.tsx",
 			"src/a.css",
@@ -139,6 +157,7 @@ mod tests {
 		] {
 			assert!(is_source(root, &root.join(ok)), "{ok}");
 		}
+
 		for ng in [
 			"node_modules/x/i.js",
 			".git/a.ts",
@@ -159,11 +178,13 @@ mod tests {
 		let mut changes = Changes::watch(&root).unwrap();
 		let next = |changes: &mut Changes| {
 			let start = Instant::now();
+
 			while start.elapsed() < Duration::from_secs(5) {
 				if let Some(batch) = changes.poll(Duration::from_millis(10)).unwrap() {
 					return batch;
 				}
 			}
+
 			panic!("no change");
 		};
 

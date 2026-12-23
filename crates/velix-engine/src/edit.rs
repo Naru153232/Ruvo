@@ -154,6 +154,7 @@ impl Editor {
 	/// 配置から求めた位置へキャレットを動かす。`column` は、上下に動くときに保つ横の位置。
 	pub fn move_to(&mut self, position: TextPosition, extend: bool, column: Option<f32>) {
 		let caret = position.offset;
+
 		self.select(if extend { self.anchor } else { caret }, caret);
 
 		self.place = Place {
@@ -187,10 +188,13 @@ impl Editor {
 		if self.text == text {
 			return;
 		}
+
 		let at_end = self.caret == self.text.len();
 		let old = std::mem::replace(&mut self.text, text.to_owned());
+
 		self.composing = None;
 		let caret = if at_end { text.len() } else { self.caret };
+
 		self.caret = self.boundary(caret);
 		self.anchor = self.caret;
 		self.place = Place::default();
@@ -221,9 +225,11 @@ impl Editor {
 	/// 文字の途中を指さないように、位置を前へずらす。
 	fn boundary(&self, mut offset: usize) -> usize {
 		offset = offset.min(self.text.len());
+
 		while !self.text.is_char_boundary(offset) {
 			offset -= 1;
 		}
+
 		offset
 	}
 
@@ -269,6 +275,7 @@ impl Editor {
 		};
 
 		let before = (self.anchor, self.caret);
+
 		self.history
 			.record(&self.text, range.clone(), &text, before, composing);
 		self.text.replace_range(range.clone(), &text);
@@ -285,7 +292,9 @@ impl Editor {
 			.clone()
 			.unwrap_or_else(|| self.selection())
 			.start;
+
 		self.replace_with(None, text, !text.is_empty());
+
 		if !text.is_empty() {
 			self.composing = Some(start..start + text.len());
 			self.select(start + selection.start, start + selection.end);
@@ -313,6 +322,7 @@ impl Editor {
 					Motion::Right if !extend && !selection.is_empty() => selection.end,
 					_ => self.target(to),
 				};
+
 				self.select(if extend { self.anchor } else { caret }, caret);
 				return false;
 			}
@@ -345,11 +355,14 @@ impl Editor {
 
 		if range.is_empty() {
 			let end = self.target(target);
+
 			range = end.min(self.caret)..end.max(self.caret);
 		}
+
 		if range.is_empty() {
 			return false;
 		}
+
 		self.replace(Some(range), "");
 		true
 	}
@@ -360,21 +373,26 @@ impl Editor {
 		let (before, after) = self.text.split_at(self.caret);
 		let len = self.text.len();
 		let is_word = |(_, word): &(usize, &str)| !word.trim().is_empty();
+
 		match motion {
 			Motion::Left => {
 				let last = before.grapheme_indices(true).next_back();
+
 				last.map_or(0, |(index, _)| index)
 			}
 			Motion::Right => {
 				let next = after.graphemes(true).next();
+
 				self.caret + next.map_or(0, str::len)
 			}
 			Motion::WordLeft => {
 				let word = before.split_word_bound_indices().rev().find(is_word);
+
 				word.map_or(0, |(index, _)| index)
 			}
 			Motion::WordRight => {
 				let word = after.split_word_bound_indices().find(is_word);
+
 				word.map_or(len, |(index, word)| self.caret + index + word.len())
 			}
 			Motion::Start | Motion::Up | Motion::TextStart => 0,
@@ -388,6 +406,7 @@ impl Editor {
 		let found = words
 			.map(|(start, word)| start..start + word.len())
 			.find(|word| word.contains(&offset) || word.end == self.text.len());
+
 		if let Some(word) = found {
 			self.select(word.start, word.end);
 		}
@@ -405,6 +424,7 @@ impl Editor {
 	/// UTF-8の範囲をUTF-16にする。
 	pub fn to_utf16(&self, range: Range<usize>) -> Range<usize> {
 		let convert = |offset| self.text[..offset].encode_utf16().count();
+
 		convert(range.start)..convert(range.end)
 	}
 
@@ -417,12 +437,15 @@ impl Editor {
 /// UTF-16の位置をUTF-8の位置にする。文字の途中なら、その文字の前を返す。
 pub fn utf8_offset(text: &str, utf16: usize) -> usize {
 	let mut units = 0;
+
 	for (index, character) in text.char_indices() {
 		units += character.len_utf16();
+
 		if units > utf16 {
 			return index;
 		}
 	}
+
 	text.len()
 }
 
@@ -434,6 +457,7 @@ mod tests {
 	#[test]
 	fn composition_is_replaced_and_committed() {
 		let mut editor = Editor::default();
+
 		editor.set_text("ab");
 		editor.select(1, 1);
 		editor.compose("に", 3..3);
@@ -452,6 +476,7 @@ mod tests {
 	#[test]
 	fn editing_moves_by_visible_characters() {
 		let mut editor = Editor::default();
+
 		editor.set_text("hi 👨‍👩‍👧");
 		assert!(editor.run(EditCommand::Backspace));
 		assert_eq!(editor.text(), "hi ");
@@ -464,6 +489,7 @@ mod tests {
 	#[test]
 	fn utf16_offsets_round_trip() {
 		let mut editor = Editor::default();
+
 		editor.set_text("a😀b");
 		assert_eq!(editor.to_utf8(1..3), 1..5);
 		assert_eq!(editor.to_utf16(1..5), 1..3);

@@ -58,6 +58,7 @@ impl Query {
 			negated: false,
 			features: Vec::new(),
 		};
+
 		for token in tokens {
 			match token {
 				Tok::Func(name, args) if name.is_empty() => {
@@ -72,6 +73,7 @@ impl Query {
 				_ => return None,
 			}
 		}
+
 		(!tokens.is_empty()).then_some(query)
 	}
 }
@@ -84,8 +86,10 @@ impl Feature {
 		{
 			let low = Self::bound(name.ident()?, true, low)?;
 			let high = Self::bound(name.ident()?, false, skip_equal(high).first()?)?;
+
 			return Some(vec![low, high]);
 		}
+
 		let (name, rest) = tokens.split_first()?;
 		let name = name.ident()?.to_ascii_lowercase();
 		let word = |yes: &str, no: &str| match rest {
@@ -112,6 +116,7 @@ impl Feature {
 				_ => return None,
 			},
 		};
+
 		Some(vec![feature])
 	}
 
@@ -125,6 +130,7 @@ impl Feature {
 			viewport: &viewport,
 		};
 		let value = units.pixels(value)?;
+
 		Some(match (name, is_min) {
 			("width", true) => Self::MinWidth(value),
 			("width", false) => Self::MaxWidth(value),

@@ -28,29 +28,37 @@ fn persists_text_and_exact_names() {
 	let mut first = store(&dir, "a");
 	let name = "波🌊.txt";
 	let read = || File(Read(name.into()));
+
 	assert_eq!(run(&mut first, read()), Ok(None));
 	assert_eq!(run(&mut first, write(name, "", false)), Ok(None));
 	assert_eq!(run(&mut first, read()), Ok(Some("".into())));
 	assert_eq!(run(&mut first, write(name, "x", false)), Err(Error::Exists));
 	assert_eq!(run(&mut first, read()), Ok(Some("".into())));
 	let text = "\u{feff}雨の音\r\n\0🫧";
+
 	assert_eq!(run(&mut first, write(name, text, true)), Ok(None));
+
 	for key in ["が", "か\u{3099}", "a", "A", "\u{e000}", "🪟"] {
 		run(&mut first, write(key, key, false)).unwrap();
 	}
+
 	drop(first);
 	assert_eq!(run(&mut store(&dir, "b"), read()), Ok(None));
 	let mut app = store(&dir, "a");
+
 	assert_eq!(run(&mut app, read()), Ok(Some(text.into())));
 	let list = run(&mut app, File(List)).unwrap().unwrap();
 	let names: Vec<String> = serde_json::from_str(&list).unwrap();
+
 	assert_eq!(
 		names,
 		["A", "a", "か\u{3099}", "が", name, "🪟", "\u{e000}"]
 	);
+
 	for _ in 0..2 {
 		assert_eq!(run(&mut app, File(Remove(name.into()))), Ok(None));
 	}
+
 	assert_eq!(run(&mut app, read()), Ok(None));
 }
 
@@ -59,6 +67,7 @@ fn persists_text_and_exact_names() {
 fn invalid_names_and_limits() {
 	let dir = tempdir().unwrap();
 	let mut app = store(&dir, "app");
+
 	for key in [
 		"",
 		"..",
@@ -74,17 +83,20 @@ fn invalid_names_and_limits() {
 		assert_eq!(run(&mut app, write(key, "x", true)), Err(Error::Invalid));
 		assert_eq!(run(&mut app, File(Remove(key.into()))), Err(Error::Invalid));
 	}
+
 	assert_eq!(
 		run(&mut app, File(Read("波".repeat(33)))),
 		Err(Error::TooLarge)
 	);
 	let text = "🌊".repeat(FILE_TEXT_BYTES / 4);
+
 	assert_eq!(
 		run(&mut app, write("x", &(text.clone() + "x"), false)),
 		Err(Error::TooLarge)
 	);
 	assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
 	let key = "波".repeat(32);
+
 	run(&mut app, write(&key, &text, false)).unwrap();
 	assert_eq!(run(&mut app, File(Read(key))), Ok(Some(text)));
 }
@@ -94,9 +106,11 @@ fn invalid_names_and_limits() {
 fn full_directory() {
 	let dir = tempdir().unwrap();
 	let mut app = store(&dir, "app");
+
 	for i in 0..FILE_COUNT {
 		run(&mut app, write(&i.to_string(), "a", false)).unwrap();
 	}
+
 	assert_eq!(
 		run(&mut app, write("more", "x", true)),
 		Err(Error::TooLarge)
@@ -112,8 +126,10 @@ fn invalid_data_and_unknown_entries() {
 	let dir = tempdir().unwrap();
 	let mut app = store(&dir, "a");
 	let read = || File(Read("x".into()));
+
 	run(&mut app, write("x", "ok", false)).unwrap();
 	let folder = dir.path().join("VelixStorage/a/files-v1");
+
 	for key in [
 		"zzz.txt",
 		"ff.txt",
@@ -123,8 +139,10 @@ fn invalid_data_and_unknown_entries() {
 	] {
 		fs::write(folder.join(key), b"other").unwrap();
 	}
+
 	assert_eq!(run(&mut app, File(List)), Ok(Some(r#"["x"]"#.into())));
 	let path = folder.join("78.txt");
+
 	for bytes in [vec![0xff], vec![0; FILE_TEXT_BYTES + 1]] {
 		fs::write(&path, &bytes).unwrap();
 		assert_eq!(run(&mut app, read()), Err(Error::Corrupt));
@@ -140,15 +158,18 @@ fn refuses_links() {
 	let dir = tempdir().unwrap();
 	let mut app = store(&dir, "a");
 	let outside = dir.path().join("unrelated");
+
 	fs::write(&outside, b"unchanged").unwrap();
 	run(&mut app, File(List)).unwrap();
 	let path = dir.path().join("VelixStorage/a/files-v1/78.txt");
+
 	for hard in [true, false] {
 		if hard {
 			fs::hard_link(&outside, &path).unwrap();
 		} else {
 			std::os::unix::fs::symlink(&outside, &path).unwrap();
 		}
+
 		for op in [
 			File(List),
 			File(Read("x".into())),
@@ -157,6 +178,7 @@ fn refuses_links() {
 		] {
 			assert_eq!(run(&mut app, op), Err(Error::Denied));
 		}
+
 		assert_eq!(fs::read(&outside).unwrap(), b"unchanged");
 		fs::remove_file(&path).unwrap();
 	}
@@ -169,6 +191,7 @@ fn independent_of_settings() {
 	let dir = tempdir().unwrap();
 	let mut app = store(&dir, "a");
 	let key = "settings-v1.json";
+
 	run(&mut app, StorageOp::Set(key.into(), "settings".into())).unwrap();
 	run(&mut app, write(key, "file", false)).unwrap();
 	assert_eq!(

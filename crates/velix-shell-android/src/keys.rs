@@ -100,6 +100,7 @@ pub fn event(
 	repeat_count: i32,
 ) -> Option<KeyEvent> {
 	let code = code(key_code)?;
+
 	Some(KeyEvent {
 		down,
 		key: key(key_code, unicode, &code),
@@ -126,6 +127,7 @@ fn key(key_code: i32, unicode: i32, code: &str) -> String {
 		// 左右を区別しない修飾キー。
 		57..=60 | 113 | 114 | 117 | 118 => {
 			let name = code.trim_end_matches("Left").trim_end_matches("Right");
+
 			return name.to_owned();
 		}
 		19..=23 | 61 | 66 | 67 | 92 | 93 | 111 | 112 | 115 | 122..=124 | 131..=143 => {
@@ -134,7 +136,9 @@ fn key(key_code: i32, unicode: i32, code: &str) -> String {
 		213..=215 => return code.to_owned(),
 		_ => {}
 	}
+
 	let character = u32::try_from(unicode).ok().and_then(char::from_u32);
+
 	match character.filter(|c| !c.is_control()) {
 		Some(character) => character.to_string(),
 		// Ctrl と一緒に押すと文字がなくなるが、ショートカットの判定には文字が要る。
@@ -166,6 +170,7 @@ pub fn enter(down: bool) -> KeyEvent {
 pub fn edit_command(event: &KeyEvent) -> Option<EditCommand> {
 	let Modifiers { shift, ctrl, .. } = event.modifiers;
 	let to = |to| Some(EditCommand::Move { to, extend: shift });
+
 	match (event.code.as_str(), ctrl) {
 		("Backspace", false) => Some(EditCommand::Backspace),
 		("Backspace", true) => Some(EditCommand::DeleteWordBackward),

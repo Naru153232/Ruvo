@@ -27,6 +27,7 @@ impl HostView {
 	/// 編集中の文字と選択範囲を返す。
 	fn state(&self) -> Option<TextInputState> {
 		let host = self.ivars().host.borrow();
+
 		host.as_ref()?.engine.text_input_state()
 	}
 
@@ -46,6 +47,7 @@ impl HostView {
 			.state()
 			.is_some_and(|state| !state.selection.is_empty());
 		let name = selector.name().to_str().unwrap_or_default();
+
 		for command in edit_commands(name, selected) {
 			self.edit(command);
 		}
@@ -55,20 +57,24 @@ impl HostView {
 	pub fn commit_text(&self, string: &AnyObject, replacement: NSRange) {
 		self.ivars().marked.set(false);
 		let (text, range) = (plain_text(string), to_range(replacement));
+
 		self.drive(|host| host.engine.replace_text(range, &text));
 	}
 
 	/// 変換中の文字を差し替える。空の文字は、変換の取り消しになる。
 	pub fn compose_text(&self, string: &AnyObject, selected: NSRange, replacement: NSRange) {
 		let text = plain_text(string);
+
 		self.ivars().marked.set(!text.is_empty());
 		let selected = to_range(selected).unwrap_or(0..0);
 		// 確定済みの文字の再変換では、置き換える範囲が渡される。
 		let replacement = to_range(replacement).filter(|_| !self.is_composing());
+
 		self.drive(|host| {
 			if let Some(range) = replacement {
 				host.engine.set_selection(range);
 			}
+
 			host.engine.set_composing(&text, selected);
 		});
 	}
@@ -79,6 +85,7 @@ impl HostView {
 			if let Some(context) = self.inputContext() {
 				context.discardMarkedText();
 			}
+
 			self.drive(|host| host.engine.finish_composing());
 		}
 	}
@@ -90,6 +97,7 @@ impl HostView {
 	pub fn sync_marked_text(&self) {
 		if self.ivars().marked.get() && !self.is_composing() {
 			self.ivars().marked.set(false);
+
 			if let Some(context) = self.inputContext() {
 				context.discardMarkedText();
 			}
@@ -106,6 +114,7 @@ impl HostView {
 			// SAFETY: AppKit が用意する定数で、変更されない。
 			NSArray::from_slice(&[unsafe { NSAllRomanInputSourcesLocaleIdentifier }])
 		});
+
 		context.setAllowedInputSourceLocales(roman.as_deref());
 		context.invalidateCharacterCoordinates();
 	}
@@ -132,13 +141,16 @@ impl HostView {
 		if self.ivars().input.get()?.secure {
 			return None;
 		}
+
 		let text = NSString::from_str(&self.state()?.text);
 		let range = to_range(range)?;
 		let end = range.end.min(text.length());
 		let range = NSRange::new(range.start, end.checked_sub(range.start)?);
+
 		// SAFETY: AppKit は、null か、書き込める NSRange を渡す。
 		unsafe { write_range(actual, range) };
 		let text = text.substringWithRange(range);
+
 		Some(NSAttributedString::initWithString(
 			NSAttributedString::alloc(),
 			&text,
@@ -154,12 +166,14 @@ impl HostView {
 		let (Some(rect), Some(window)) = (rect, self.window()) else {
 			return NSRect::ZERO;
 		};
+
 		// SAFETY: AppKit は、null か、書き込める NSRange を渡す。
 		unsafe { write_range(actual, range) };
 		let rect = NSRect::new(
 			NSPoint::new(rect.x.into(), rect.y.into()),
 			NSSize::new(rect.width.into(), rect.height.into()),
 		);
+
 		window.convertRectToScreen(self.convertRect_toView(rect, None))
 	}
 
@@ -173,6 +187,7 @@ impl HostView {
 			x: point.x as f32,
 			y: point.y as f32,
 		};
+
 		self.drive(|host| host.engine.text_position_at(point))
 			.unwrap_or(NO_RANGE.location)
 	}
@@ -200,7 +215,9 @@ fn plain_text(string: &AnyObject) -> String {
 	if let Some(text) = string.downcast_ref::<NSAttributedString>() {
 		return text.string().to_string();
 	}
+
 	let text = string.downcast_ref::<NSString>();
+
 	text.map(ToString::to_string).unwrap_or_default()
 }
 

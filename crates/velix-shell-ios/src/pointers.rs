@@ -35,6 +35,7 @@ impl Pointers {
 	/// 離れた指の番号を返し、対応を消す。
 	pub fn end(&mut self, touch: usize) -> Option<u32> {
 		let index = self.active.iter().position(|(key, _)| *key == touch)?;
+
 		Some(self.active.swap_remove(index).1)
 	}
 }
@@ -48,6 +49,7 @@ mod tests {
 	fn keeps_ids_while_touching() {
 		let mut pointers = Pointers::default();
 		let (a, b) = (pointers.begin(0x10), pointers.begin(0x20));
+
 		assert_ne!(a, b);
 		assert_eq!(pointers.end(0x10), Some(a));
 		assert_eq!(pointers.get(0x20), Some(b));
@@ -60,6 +62,7 @@ mod tests {
 	fn reused_object_gets_new_id() {
 		let mut pointers = Pointers::default();
 		let first = pointers.begin(0x10);
+
 		pointers.end(0x10);
 		assert_ne!(pointers.begin(0x10), first);
 	}

@@ -14,6 +14,7 @@ const PAGE: &str = "src/page.ts";
 /// モジュールの中から複数回 import し、同じ評価結果への参照と更新後の値を読み取る。
 fn exercise(mut js: impl JsEngine, packaged: bool) {
 	let root = tempfile::tempdir().unwrap();
+
 	fs::write(
 		root.path().join("app.ts"),
 		r#"
@@ -41,11 +42,13 @@ fn exercise(mut js: impl JsEngine, packaged: bool) {
 	.unwrap();
 	let files = Compiler::new(root.path(), "app.ts").build_all().unwrap();
 	let expected = ["呼び出し後", "評価", "true 夕景 1"];
+
 	if packaged {
 		js.eval("application.js", &files.bundle().unwrap()).unwrap();
 		assert_eq!(js.call("start", "").unwrap(), "true");
 		let output: serde_json::Value =
 			serde_json::from_str(&js.call("drain", "").unwrap()).unwrap();
+
 		assert_eq!(output["errors"], serde_json::json!([]));
 		let logs: Vec<_> = output["logs"]
 			.as_array()
@@ -53,9 +56,11 @@ fn exercise(mut js: impl JsEngine, packaged: bool) {
 			.iter()
 			.map(|pair| pair[1].as_str().unwrap())
 			.collect();
+
 		assert_eq!(logs, expected);
 	} else {
 		let mut app = App::from_js(js);
+
 		app.engine.apply_update(files.into_update(1));
 		assert!(app.errors().is_empty(), "{:?}", app.errors());
 		assert_eq!(app.record.borrow().logs, expected);
@@ -78,6 +83,7 @@ fn replace(js: impl JsEngine) {
 			&format!("__export({{n:()=>{n}}}); console.log('評価');"),
 		)
 	};
+
 	app.update(vec![entry, page(1)], "");
 	app.update(vec![page(2)], "");
 	assert_eq!(app.record.borrow().logs, ["起動"]);
@@ -109,6 +115,7 @@ fn recover(js: impl JsEngine) {
 		throw 0;
 	"#,
 	);
+
 	app.update(vec![entry, broken], "");
 	app.advance(50.0);
 	assert_eq!(app.record.borrow().logs, ["開始", "true 0"]);
@@ -122,6 +129,7 @@ fn recover(js: impl JsEngine) {
 #[test]
 fn stale_callbacks_do_not_start_new_modules() {
 	let mut app = App::new();
+
 	app.update(
 		vec![module(
 			MAIN,
@@ -146,6 +154,7 @@ fn stale_callbacks_do_not_start_new_modules() {
 #[test]
 fn quickjs() {
 	let engine = || QuickJsEngine::new().unwrap();
+
 	exercise(engine(), false);
 	exercise(engine(), true);
 	replace(engine());
@@ -157,6 +166,7 @@ fn quickjs() {
 #[test]
 fn javascriptcore() {
 	let engine = || velix_js_jsc::JscEngine::new().unwrap();
+
 	exercise(engine(), false);
 	exercise(engine(), true);
 	replace(engine());

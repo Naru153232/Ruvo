@@ -107,6 +107,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			EditCommand::DeleteToStart => (Motion::Start, false),
 			_ => return false,
 		};
+
 		self.refresh_input_focus();
 
 		let Some(id) = self.focused_input() else {
@@ -174,6 +175,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if !std::mem::take(&mut self.input.reveal_caret) {
 			return;
 		}
+
 		let Some(caret) = self.caret_rect(id) else {
 			return;
 		};

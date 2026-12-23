@@ -36,6 +36,7 @@ pub(crate) fn between(entry: &str, before: &State, state: &State) -> UpdateSet {
 
 	// CSS Modules は同じ id がモジュールとスタイルの両方にある。
 	let mut gone = HashSet::new();
+
 	UpdateSet {
 		entry: entry.to_string(),
 		// ソースマップだけの変化(コメントの編集など)では再読み込みしない。
@@ -65,6 +66,7 @@ fn changed_styles(before: &[Style], now: &[Style]) -> Vec<Style> {
 	let kept = before
 		.iter()
 		.filter(|old| now.iter().any(|style| style.id == old.id));
+
 	if kept.eq(now.iter()) {
 		Vec::new()
 	} else {
@@ -75,6 +77,7 @@ fn changed_styles(before: &[Style], now: &[Style]) -> Vec<Style> {
 /// 新しい asset と、中身が変わった asset。
 fn changed_assets(before: &[Asset], now: &[Asset]) -> Vec<Asset> {
 	let old: HashMap<&str, &Asset> = before.iter().map(|a| (a.id.as_str(), a)).collect();
+
 	now.iter()
 		.filter(|asset| old.get(asset.id.as_str()) != Some(asset))
 		.cloned()

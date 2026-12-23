@@ -60,16 +60,21 @@ fn draw_run(run: &GlyphRun<'_, Color>, origin: Point, commands: &mut Vec<Command
 			brush: Brush::Solid(color),
 		});
 	};
+
 	if let Some(underline) = &style.underline {
 		let offset = underline.offset.unwrap_or(metrics.underline_offset);
 		let size = underline.size.unwrap_or(metrics.underline_size);
+
 		line(underline.brush, offset, size);
 	}
+
 	if let Some(strike) = &style.strikethrough {
 		let offset = strike.offset.unwrap_or(metrics.strikethrough_offset);
 		let size = strike.size.unwrap_or(metrics.strikethrough_size);
+
 		line(strike.brush, offset, size);
 	}
+
 	let font = shaped.font();
 	let (bytes, id) = font.data.clone().into_raw_parts();
 	let synthesis = shaped.synthesis();
@@ -82,6 +87,7 @@ fn draw_run(run: &GlyphRun<'_, Color>, origin: Point, commands: &mut Vec<Command
 		x: origin.x + glyph.x,
 		y: origin.y + glyph.y,
 	});
+
 	commands.push(Command::Glyphs(Glyphs {
 		font: FontData {
 			id,
@@ -125,12 +131,14 @@ impl TextLayout for ParleyLayout {
 	/// キャレットの矩形を返す。
 	fn caret(&self, offset: usize) -> Rect {
 		let cursor = Cursor::from_byte_index(&self.layout, offset, Affinity::Downstream);
+
 		rect(cursor.geometry(&self.layout, 0.0))
 	}
 
 	/// 点に近い境界を返す。
 	fn offset_at(&self, point: Point) -> usize {
 		let index = Cursor::from_point(&self.layout, point.x, point.y).index();
+
 		match self.length {
 			0 => index,
 			length => index.min(length),
@@ -177,6 +185,7 @@ impl TextLayout for ParleyLayout {
 		let cursor = |index| Cursor::from_byte_index(&self.layout, index, Affinity::Downstream);
 		let selection = Selection::new(cursor(range.start), cursor(range.end));
 		let parts = selection.geometry(&self.layout).into_iter();
+
 		parts.map(|(area, _)| rect(area)).collect()
 	}
 }

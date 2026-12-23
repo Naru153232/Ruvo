@@ -26,6 +26,7 @@ impl Request {
 	/// アプリの再ビルドに Rust の再コンパイルを必要としないように本体を再利用する。
 	pub fn build(&self, source: &Path, home: &Path, toolchain: &Toolchain) -> Result<()> {
 		let platform = self.platform;
+
 		ensure!(
 			matches!(
 				platform,
@@ -69,8 +70,10 @@ impl Request {
 			version: &self.config.version,
 			identifier: self.config.identifier(platform),
 		};
+
 		driver.package(source, &artifact, &staging, &app)?;
 		let (size, path) = output.publish()?;
+
 		println!(
 			"{} を作成しました（{size} バイト） {}",
 			platform.name(),
@@ -84,6 +87,7 @@ impl Request {
 pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
 	let root = root.canonicalize()?;
 	let mut outputs = Vec::new();
+
 	for platform in [
 		Platform::Web,
 		Platform::Macos,
@@ -93,17 +97,22 @@ pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
 		if only.is_some_and(|target| platform != target) {
 			continue;
 		}
+
 		let relative = Path::new("dist").join(platform.name());
+
 		if root.join(&relative).try_exists()? {
 			outputs.push(output::Output::new(&root, &relative)?);
 		}
 	}
+
 	if outputs.is_empty() {
 		println!("削除対象のビルドはありません");
 	}
+
 	for output in outputs {
 		output.remove(dry_run)?;
 	}
+
 	Ok(())
 }
 
@@ -148,6 +157,7 @@ pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
 		Platform::Web => "html",
 		_ => anyhow::bail!("{} には配布ホストがありません", platform.name()),
 	};
+
 	ensure!(
 		format == valid,
 		"{} のローカルビルドには --format {valid} を使用してください。ストア向けの AAB・IPA と配布証明書による署名は未対応です",
@@ -182,6 +192,7 @@ mod tests {
 			version: "1.0.0",
 			identifier: "com.example.app",
 		};
+
 		assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
 	}
 
@@ -190,12 +201,15 @@ mod tests {
 	fn clean_unchanged_outputs_only() -> Result<()> {
 		let base = tempfile::tempdir()?;
 		let root = base.path();
+
 		for dir in ["dist/web", "dist/ios"] {
 			let output = output::Output::new(root, Path::new(dir))?;
+
 			fs::create_dir(output.staging())?;
 			fs::write(output.staging().join("test"), dir)?;
 			output.publish()?;
 		}
+
 		clean(root, None, true)?;
 		assert!(root.join("dist/web/test").is_file());
 		fs::write(root.join("dist/ios/user"), "編集後")?;
