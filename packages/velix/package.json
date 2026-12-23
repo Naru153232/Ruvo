@@ -63,6 +63,8 @@
 		"./routes": "./src/routes.ts",
 		"./runtime": "./src/runtime.ts",
 		"./screen": "./src/screen.ts",
+		"./menu": "./src/menu.ts",
+		"./window": "./src/window.ts",
 		"./state": "./src/state.ts"
 	},
 	"scripts": {
