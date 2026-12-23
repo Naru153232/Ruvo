@@ -31,6 +31,39 @@
 /** Engine の TextInputKind の順に並べた inputmode。 */
 const INPUT_MODES = ["text", "decimal", "email", "url", "tel", "search"];
 
+/** 確定キーの表示、大文字化、自動入力の値。並びは src/wasm/app.rs の describe_hints と一致させること。 */
+const ENTER_KEYS = ["enter", "done", "go", "next", "previous", "search", "send"];
+const CAPITALIZE = ["none", "sentences", "words", "characters"];
+const AUTOFILL = [
+	"off", "username", "current-password", "new-password", "one-time-code", "name", "given-name",
+	"family-name", "email", "tel", "url", "organization", "street-address", "address-level1",
+	"address-level2", "postal-code", "country-name", "cc-number",
+];
+
+/**
+ * キーボードや自動入力への希望を欄に付ける。指定がない項目は、欄の種類に合わせる。
+ *
+ * @param {HTMLInputElement} element 編集する欄
+ * @param {number[]} hints 確定キー、大文字化、自動修正、自動入力の番号。指定がなければ -1
+ * @param {{ mode: string, isSecure: boolean }} field 欄の種類
+ */
+function applyHints(element, [enterKey, capitalize, autocorrect, autofill], field) {
+	const { mode, isSecure } = field;
+	const isAddress = mode === "email" || mode === "url";
+	const isCorrected = autocorrect === 1 || (autocorrect !== 0 && !isAddress && !isSecure);
+	const isSentence = mode === "text" && !isSecure;
+
+	element.enterKeyHint = ENTER_KEYS[enterKey] ?? (mode === "search" ? "search" : "");
+	element.setAttribute(
+		"autocapitalize",
+		CAPITALIZE[capitalize] ?? (isSentence ? "sentences" : "none"),
+	);
+	element.setAttribute("autocorrect", isCorrected ? "on" : "off");
+	// iOS は、綴りの確認を止めた欄では自動修正もしない。
+	element.spellcheck = isCorrected;
+	element.setAttribute("autocomplete", AUTOFILL[autofill] ?? "off");
+}
+
 /**
  * 変換中の文字列が占める範囲を求める。
  *
@@ -216,11 +249,14 @@ export class TextInput {
 	 * そのため、ポインター入力を Engine に渡した呼び出しの中で同期に呼ばれる必要がある。
 	 *
 	 * @param {string} value 値
-	 * @param {number[]} numbers 選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか、複数行か
+	 * @param {number[]} numbers 選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか、複数行か、
+	 *   確定キー、大文字化、自動修正、自動入力
 	 * @param {HTMLInputElement | null} field 同じ要素番号で公開している編集欄
 	 */
 	start(value, numbers, field) {
 		const [selectionStart, selectionEnd, x, y, width, height, kind, isSecure, isMultiline] = numbers;
+		const hints = numbers.slice(9);
+		const mode = INPUT_MODES[kind] ?? "text";
 
 		if (isMultiline && !field) {
 			this.multilineFallback ??= this.createFallback(true);
@@ -251,7 +287,8 @@ export class TextInput {
 			this.element.type = isSecure ? "password" : "text";
 		}
 
-		this.element.inputMode = INPUT_MODES[kind] ?? "text";
+		this.element.inputMode = mode;
+		applyHints(this.element, hints, { mode, isSecure: Boolean(isSecure) });
 		this.applyValue(value, selectionStart, selectionEnd);
 
 		if (document.activeElement !== this.element) {
