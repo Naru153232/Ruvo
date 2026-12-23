@@ -38,13 +38,17 @@ fn maps_editing_selectors() {
 	);
 }
 
-/// 1行の欄では、上は先頭、下は末尾へ移る。
+/// 上下は行の移動、文書の端は文字全体の端への移動になる。
 #[test]
-fn vertical_moves_go_to_the_ends() {
-	assert_eq!(edit_commands("moveUp:", false), moves(Motion::Start, false));
+fn vertical_moves_keep_their_meaning() {
+	assert_eq!(edit_commands("moveUp:", false), moves(Motion::Up, false));
 	assert_eq!(
 		edit_commands("moveDownAndModifySelection:", false),
-		moves(Motion::End, true)
+		moves(Motion::Down, true)
+	);
+	assert_eq!(
+		edit_commands("moveToEndOfDocument:", false),
+		moves(Motion::TextEnd, false)
 	);
 }
 
@@ -61,10 +65,13 @@ fn forward_deletes_select_first() {
 	);
 }
 
-/// 改行や知らないコマンドは何もしない。
+/// 改行は Engine に任せ、知らないコマンドは何もしない。
 #[test]
 fn ignores_other_selectors() {
-	assert!(edit_commands("insertNewline:", false).is_empty());
+	assert_eq!(
+		edit_commands("insertNewline:", false),
+		[EditCommand::InsertNewline]
+	);
 	assert!(edit_commands("noop:", false).is_empty());
 }
 
