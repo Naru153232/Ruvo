@@ -52,7 +52,9 @@ export class Fonts {
 		// 名前は CSS の文字列ではなく、そのままの文字として扱われる。引用符を付けてはいけない。
 		const face = new FontFace(family, bytes, { weight, style });
 		if (face.status === "error") {
-			face.loaded.catch(() => {});
+			face.loaded.catch((error) => {
+				console.error(`フォントを読み込めません: ${family}: ${error}`);
+			});
 			return false;
 		}
 		const key = JSON.stringify([family, weight, style]);
