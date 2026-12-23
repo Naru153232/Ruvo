@@ -44,7 +44,8 @@ pub struct Input {
 struct Press {
 	target: NodeId,
 	start: Point,
-	last: Point,
+	/// OS から中断の座標が届かない場合に備え、最後の入力を保存する。
+	last: PointerEvent,
 	last_time: Time,
 	/// 離したときにクリックになるか。
 	clicks: bool,
@@ -100,6 +101,14 @@ fn pointer_payload(event: &PointerEvent) -> Value {
 	})
 }
 
+/// ポインターの最新位置を共通の論理座標として取り出す。
+fn position(event: &PointerEvent) -> Point {
+	Point {
+		x: event.x,
+		y: event.y,
+	}
+}
+
 /// 位置だけのイベントを作る。
 fn point_payload(point: Point) -> Value {
 	json!({ "x": point.x, "y": point.y })
@@ -133,10 +142,7 @@ fn input_available(tree: &Tree, id: NodeId) -> bool {
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
 	pub(crate) fn pointer(&mut self, event: PointerEvent) -> bool {
-		let point = Point {
-			x: event.x,
-			y: event.y,
-		};
+		let point = position(&event);
 		if event.kind == PointerKind::Mouse {
 			self.input.mouse = (event.phase != PointerPhase::Leave).then_some(point);
 			self.update_hover();
@@ -153,6 +159,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 押し始めを処理する。
 	fn pointer_down(&mut self, event: PointerEvent, point: Point) -> bool {
 		let now = self.platform.now();
+		// ホストが終了を通知する前に番号を再利用しても、前の要素に押下状態を残さない。
+		if let Some(previous) = self.input.presses.get(&event.id) {
+			self.pointer_cancel(previous.last);
+		}
 		self.update_layout(now);
 		self.input.fling = None;
 		let Some(target) = hit(&self.tree, point) else {
@@ -163,7 +173,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let press = Press {
 			target,
 			start: point,
-			last: point,
+			last: event,
 			last_time: now,
 			clicks: primary && enabled,
 			long_press: (primary && enabled).then_some(now + LONG_PRESS),
@@ -172,9 +182,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			selecting: None,
 		};
 		self.input.presses.insert(event.id, press);
-		if primary && enabled {
-			self.set_active(Some(target));
-		}
+		self.set_active(event.id, (primary && enabled).then_some(target));
 		// 指ではスクロールかもしれないので、離すまでフォーカスを動かさない。
 		if event.kind != PointerKind::Touch && primary && enabled {
 			self.focus(focus_target(&self.tree, target), false);
@@ -239,11 +247,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				x: mix(press.velocity.x, delta.x),
 				y: mix(press.velocity.y, delta.y),
 			};
-			(press.last, press.last_time) = (point, now);
+			(press.last, press.last_time) = (event, now);
 			self.scroll(target, delta);
 			return true;
 		}
-		press.last = point;
+		press.last = event;
 		if let Some(input) = selecting {
 			self.place_caret(input, point, true);
 		}
@@ -260,7 +268,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		(press.scrolls, press.clicks, press.long_press) = (true, false, None);
 		let target = press.target;
-		self.set_active(None);
+		self.set_active(event.id, None);
 		self.emit(target, "pointercancel", pointer_payload(event));
 	}
 
@@ -269,7 +277,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(press) = self.input.presses.remove(&event.id) else {
 			return false;
 		};
-		self.set_active(None);
+		self.set_active(event.id, None);
 		let now = self.platform.now();
 		if press.scrolls {
 			let recent = now - press.last_time < 60.0;
@@ -323,7 +331,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(press) = self.input.presses.remove(&event.id) else {
 			return false;
 		};
-		self.set_active(None);
+		self.set_active(event.id, None);
 		if !press.scrolls && self.tree.get(press.target).is_some() {
 			self.emit(press.target, "pointercancel", pointer_payload(&event));
 		}
@@ -337,7 +345,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if press.long_press.is_some_and(|at| at <= now) {
 				press.long_press = None;
 				press.clicks = false;
-				targets.push((press.target, press.last));
+				targets.push((press.target, position(&press.last)));
 			}
 		}
 		for (target, point) in targets {
@@ -351,9 +359,28 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
-	/// 押している要素を変える。
-	fn set_active(&mut self, id: Option<NodeId>) {
-		let old = std::mem::replace(&mut self.tree.interaction.active, id);
+	/// フォーカスを失ったとき、離した通知の届かない指も番号順に一度だけ取り消す。
+	pub(crate) fn cancel_pointers(&mut self) {
+		self.input.fling = None;
+		let mut last: Vec<_> = self
+			.input
+			.presses
+			.values()
+			.map(|press| press.last)
+			.collect();
+		last.sort_unstable_by_key(|event| event.id);
+		for event in last {
+			self.pointer_cancel(event);
+		}
+	}
+
+	/// 対象の指だけを更新する。ほかの指が同じ要素を押していれば表示が変わらない。
+	fn set_active(&mut self, pointer: u64, id: Option<NodeId>) {
+		let active = &mut self.tree.interaction.active;
+		let old = match id {
+			Some(id) => active.insert(pointer, id),
+			None => active.remove(&pointer),
+		};
 		self.mark_changed_state(old, id);
 	}
 

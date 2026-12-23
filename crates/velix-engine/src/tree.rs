@@ -75,7 +75,8 @@ pub struct NodeLayout {
 #[derive(Default)]
 pub struct Interaction {
 	pub hover: Option<NodeId>,
-	pub active: Option<NodeId>,
+	/// 主ボタンまたは指で押している要素。複数の指で同じ要素を押す場合もある。
+	pub active: HashMap<u64, NodeId>,
 	pub focus: Option<NodeId>,
 	/// キーボードで移したフォーカスか。
 	pub focus_visible: bool,
@@ -301,7 +302,8 @@ impl Tree {
 				focus,
 				..
 			} = &mut self.interaction;
-			for slot in [hover, active, focus] {
+			active.retain(|_, target| *target != id);
+			for slot in [hover, focus] {
 				if *slot == Some(id) {
 					*slot = None;
 				}
@@ -422,7 +424,10 @@ impl Element for ElementRef<'_> {
 		let focused = interaction.focus == Some(self.id);
 		match state {
 			State::Hover => self.contains(interaction.hover),
-			State::Active => self.contains(interaction.active),
+			State::Active => interaction
+				.active
+				.values()
+				.any(|&id| self.contains(Some(id))),
 			State::Focus => focused,
 			State::FocusVisible => focused && interaction.focus_visible,
 			State::FocusWithin => self.contains(interaction.focus),

@@ -246,6 +246,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 前面と背面の切り替えを伝える。
 	fn lifecycle(&mut self, state: Lifecycle) -> bool {
+		if state != Lifecycle::Active {
+			self.cancel_pointers();
+		}
 		let background = state == Lifecycle::Background;
 		if background != self.background {
 			self.background = background;
@@ -473,6 +476,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// スタイルと配置を最新にする。
 	pub(crate) fn update_layout(&mut self, now: Time) {
+		// 次の入力の当たり判定が描画より先にスタイルを消費しても、描画の必要性を残す。
+		self.dirty |=
+			self.tree.needs_layout || !self.tree.restyle.is_empty() || !self.tree.moving.is_empty();
 		let mut restyler = Restyler {
 			tree: &mut self.tree,
 			styles: &self.styles,

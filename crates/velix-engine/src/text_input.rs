@@ -96,8 +96,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
-	/// ウィンドウのフォーカスに合わせて、キャレットを止めるか動かす。
+	/// フォーカスを失ったら押下とキャレットを止める。編集中の値と選択は維持する。
 	pub(crate) fn window_focus(&mut self, focused: bool) -> bool {
+		if !focused {
+			self.cancel_pointers();
+		}
 		if focused && self.focused_input().is_some() {
 			self.input.caret.restart(self.platform.now());
 		} else {
