@@ -1,108 +1,148 @@
-// 右クリックか長押しで開くメニュー。開閉の状態は部品が持つ。
-// 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
-import { useViewport } from "velix/app";
-import { jsx } from "velix/jsx-runtime";
-import type { ClickEvent, Component, ElementProps, KeyEvent, VNode } from "velix/jsx-runtime";
-import { useState } from "velix/state";
+// デスクトップのメニューバーに加えるメニュー。標準のメニューはホストが用意する。
+import { onAppEvent } from "velix/app";
+import { DeviceError, host } from "velix/operation";
+import { isTitle } from "velix/window";
 
 export type MenuItem = {
-	label: string;
-	onPress: () => void;
+	title: string;
+	/** Command（macOS 以外は Ctrl）と一緒に押すキー。英数字か記号の1文字。 */
+	key?: string;
+	shift?: boolean;
+	alt?: boolean;
 	disabled?: boolean;
-	/** 削除など、元に戻せない操作。赤い文字で表示する。 */
-	destructive?: boolean;
+	/** 選択中の印を付ける。 */
+	checked?: boolean;
+	onSelect(): void;
 };
 
-export type ContextMenuProps = ElementProps["view"] & {
-	items: readonly MenuItem[];
+export type Menu = {
+	title: string;
+	/** 「編集」より前に置く。省略すると「編集」の後に並べる。 */
+	beforeEdit?: boolean;
+	/** `"separator"` は区切り線になる。 */
+	items: ReadonlyArray<MenuItem | "separator">;
 };
 
-type Position = { x: number; y: number };
+type Handler = () => void;
+type Prepared = { menus: unknown[]; handlers: Handler[] };
 
-/** 画面の端とメニューの間に残す幅。 */
-const MARGIN = 8;
+const MAX_MENUS = 32;
+const MAX_ITEMS = 256;
+const EMPTY: Prepared = { menus: [], handlers: [] };
 
-/**
- * 開いた点から、画面の広いほうへ伸びる位置を決める。
- * メニューの大きさは配置するまで分からないので、近い端からの距離で指定する。
- */
-function place(at: Position, width: number, height: number): Record<string, string> {
-	const isRight = at.x > width / 2;
-	const isLower = at.y > height / 2;
-	const across = Math.max(isRight ? width - at.x : at.x, MARGIN);
-	const down = Math.max(isLower ? height - at.y : at.y, MARGIN);
+/** 解除されていない指定。最後のものだけを表示する。 */
+const requests: Prepared[] = [];
+let sent = "[]";
+
+/** いま表示するメニューを返す。 */
+function current(): Prepared {
+	return requests[requests.length - 1] ?? EMPTY;
+}
+
+/** 表示する内容が変わったときだけホストに渡す。処理だけの変更では作り直さない。 */
+function update(): void {
+	const { menus } = current();
+	const next = JSON.stringify(menus);
+
+	if (next !== sent) {
+		sent = next;
+		host()?.commit([["menu", 0, menus]]);
+	}
+}
+
+/** 省略できる真偽値を読む。 */
+function flag(value: unknown): boolean {
+	if (value !== undefined && typeof value !== "boolean") {
+		throw new DeviceError("invalid");
+	}
+
+	return value ?? false;
+}
+
+/** 項目を検査し、選んだときの処理に番号を付ける。 */
+function prepareItem(item: MenuItem | "separator", handlers: Handler[]): unknown {
+	if (item === "separator") {
+		return null;
+	}
+
+	if (typeof item !== "object" || item === null) {
+		throw new DeviceError("invalid");
+	}
+
+	const { title, key, onSelect } = item;
+	const isKey = key === undefined || (typeof key === "string" && /^[!-~]$/.test(key));
+
+	if (!isTitle(title) || !isKey || typeof onSelect !== "function") {
+		throw new DeviceError("invalid");
+	}
+
+	const id = handlers.push(onSelect) - 1;
 
 	return {
-		[isRight ? "right" : "left"]: `${across}px`,
-		[isLower ? "bottom" : "top"]: `${down}px`,
-		"max-height": `${Math.max(height - down - MARGIN, 0)}px`,
+		id, title, key: key?.toLowerCase() ?? null, shift: flag(item.shift), alt: flag(item.alt),
+		disabled: flag(item.disabled), checked: flag(item.checked),
 	};
 }
 
-/** 子の上で右クリックか長押しをすると、`items` のメニューを開く。 */
-export const ContextMenu: Component<ContextMenuProps> = (props) => {
-	const { items, children, onContextMenu, ...rest } = props;
-	const [at, setAt] = useState<Position | null>(null);
-	const { width, height } = useViewport();
-	const close = () => setAt(null);
+/** 型を通らない値を拒否し、後で書き換えられても変わらないように写す。 */
+function prepare(menus: readonly Menu[]): Prepared {
+	const handlers: Handler[] = [];
 
-	/** メニューの1行。 */
-	const row = (item: MenuItem, index: number): VNode =>
-		jsx(
-			"button",
-			{
-				class: item.destructive ? "velix-menu-item velix-menu-destructive" : "velix-menu-item",
-				disabled: item.disabled,
-				onPress: (event: ClickEvent) => {
-					event.stopPropagation();
-					close();
-					item.onPress();
-				},
-				children: item.label,
-			},
-			index,
-		);
+	if (!Array.isArray(menus) || menus.length > MAX_MENUS) {
+		throw new DeviceError("invalid");
+	}
 
-	const menu = at
-		&& jsx("view", {
-			class: "velix-overlay velix-menu-overlay",
-			velixBack: true,
-			// 外側の部品に、背景の操作を伝えない。
-			onPress: (event: ClickEvent) => {
-				event.stopPropagation();
-				close();
-			},
-			onContextMenu: (event: ClickEvent) => {
-				event.preventDefault();
-				event.stopPropagation();
-				close();
-			},
-			onKeyDown: (event: KeyEvent) => {
-				if (event.key === "Escape" || event.key === "GoBack") {
-					event.preventDefault();
-					event.stopPropagation();
-					close();
-				}
-			},
-			children: jsx("view", {
-				class: "velix-panel velix-menu-panel",
-				style: place(at, width, height),
-				onPress: (event: ClickEvent) => event.stopPropagation(),
-				children: items.map(row),
-			}),
-		});
+	const prepared = menus.map((menu: Menu) => {
+		if (typeof menu !== "object" || menu === null) {
+			throw new DeviceError("invalid");
+		}
 
-	return jsx("view", {
-		...rest,
-		onContextMenu: (event: ClickEvent) => {
-			onContextMenu?.(event);
+		const { title, beforeEdit, items } = menu;
 
-			if (items.length > 0) {
-				event.preventDefault();
-				event.stopPropagation();
-				setAt({ x: event.x, y: event.y });
-			}
-		},
-		children: [children, menu],
+		if (!isTitle(title) || !Array.isArray(items) || items.length > MAX_ITEMS) {
+			throw new DeviceError("invalid");
+		}
+
+		return {
+			title, beforeEdit: flag(beforeEdit),
+			items: items.map((item) => prepareItem(item, handlers)),
+		};
 	});
+
+	return { menus: prepared, handlers };
+}
+
+export const MenuBar = {
+	/** メニューを加えられるホストか。対応しない環境では指定を無視する。 */
+	isAvailable(): boolean {
+		return !!host()?.hostInfo?.menu;
+	},
+	/**
+	 * メニューを加え、取り消す関数を返す。重ねて指定したときは、最後のものだけを表示する。
+	 * `useEffect` から返せば、その部品を表示している間だけ有効になる。
+	 */
+	apply(menus: readonly Menu[]): () => void {
+		const request = prepare(menus);
+
+		requests.push(request);
+		update();
+
+		return () => {
+			const index = requests.indexOf(request);
+
+			if (index >= 0) {
+				requests.splice(index, 1);
+				update();
+			}
+		};
+	},
 };
+
+onAppEvent("menu", ({ id }: { id: number }) => current().handlers[id]?.());
+
+/** 開発時の再読み込みで前のコードが捨てられるとき、加えたメニューも消す。 */
+function cleanup(): void {
+	requests.length = 0;
+	update();
+}
+host()?.onDispose?.(cleanup);

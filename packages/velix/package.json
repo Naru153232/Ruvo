@@ -12,7 +12,7 @@
 		"./canvas": "./src/canvas.ts",
 		"./controls": "./src/controls.ts",
 		"./overlay": "./src/overlay.ts",
-		"./menu": "./src/menu.ts",
+		"./context-menu": "./src/context-menu.ts",
 		"./picker": "./src/picker.ts",
 		"./app": "./src/app.ts",
 		"./history": "./src/history.ts",
@@ -64,6 +64,8 @@
 		"./routes": "./src/routes.ts",
 		"./runtime": "./src/runtime.ts",
 		"./screen": "./src/screen.ts",
+		"./menu": "./src/menu.ts",
+		"./window": "./src/window.ts",
 		"./state": "./src/state.ts"
 	},
 	"scripts": {
