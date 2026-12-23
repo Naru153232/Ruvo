@@ -1,6 +1,6 @@
 //! フォントファイルから、CSS で選ぶための情報を読めることを確かめる。
 
-use velix_shell_web::text::{FontFile, css_string};
+use velix_shell_web::text::{FontFile, css_string, split_collection};
 
 /// 必須の表と名前だけを持つ、字形のないフォントを組み立てる。
 fn font(names: &[(u16, &str)], weight: u16) -> Vec<u8> {
@@ -73,4 +73,71 @@ fn rejects_unusable_files() {
 fn quotes_names_for_css() {
 	assert_eq!(css_string("ヒラギノ"), "\"ヒラギノ\"");
 	assert_eq!(css_string("a\"b\\c\n"), "\"a\\\"b\\\\c\\a \"");
+}
+
+/// 1書体ずつのファイルをつなぎ、位置をずらして1つのファイルにまとめる。
+fn collection(fonts: &[Vec<u8>]) -> Vec<u8> {
+	let mut start = 12 + fonts.len() * 4;
+	let mut file = [
+		b"ttcf",
+		&[0, 1, 0, 0][..],
+		&(fonts.len() as u32).to_be_bytes(),
+	]
+	.concat();
+	let mut body = Vec::new();
+
+	for font in fonts {
+		let mut font = font.clone();
+		let count = usize::from(font[5]);
+
+		for index in 0..count {
+			let place = 12 + index * 16 + 8;
+			let offset = u32::from_be_bytes(font[place..place + 4].try_into().unwrap());
+
+			font[place..place + 4].copy_from_slice(&(offset + start as u32).to_be_bytes());
+		}
+
+		file.extend((start as u32).to_be_bytes());
+		start += font.len();
+		body.extend(font);
+	}
+
+	file.extend(body);
+	file
+}
+
+/// まとめたファイルから、元の書体をすべて取り出す。
+#[test]
+fn splits_a_collection() {
+	let fonts = [font(&[(1, "Mincho")], 400), font(&[(1, "Gothic")], 700)];
+	let file = collection(&fonts);
+	let parts = split_collection(&file).unwrap();
+	let faces: Vec<_> = parts
+		.iter()
+		.map(|part| FontFile::parse(part).unwrap())
+		.map(|face| (face.families.concat(), face.weight))
+		.collect();
+
+	assert_eq!(
+		faces,
+		[
+			("Mincho".to_owned(), "400".to_owned()),
+			("Gothic".to_owned(), "700".to_owned())
+		]
+	);
+	assert_eq!(parts[0].len(), fonts[0].len());
+}
+
+/// まとめていないファイルは写さず、壊れたファイルと多すぎる書体は断る。
+#[test]
+fn keeps_single_fonts_and_rejects_broken_collections() {
+	let single = font(&[(1, "Mincho")], 400);
+	assert_eq!(split_collection(&single).unwrap(), [&single[..]]);
+
+	let mut file = collection(&[single]);
+	file.truncate(file.len() - 8);
+	assert!(split_collection(&file).is_err());
+
+	let many = vec![font(&[(1, "Mincho")], 400); 65];
+	assert!(split_collection(&collection(&many)).is_err());
 }

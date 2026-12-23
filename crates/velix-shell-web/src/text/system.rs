@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use velix_platform::{Paragraph, TextLayout, TextSystem};
 
+use super::font_collection::split_collection;
 use super::font_file::FontFile;
 use super::lines::{Source, break_lines};
 use super::measure::{CachedMeasure, Measure};
@@ -45,9 +46,26 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 			self.measure.clear();
 			return Ok(Vec::new());
 		}
-		let file = FontFile::parse(&bytes)?;
-		self.measure.add_font(&file, &bytes)?;
-		Ok(file.families)
+
+		let files = split_collection(&bytes)?;
+		// 一部だけを登録した状態にならないよう、先にすべてを読む。
+		let faces = files
+			.iter()
+			.map(|bytes| FontFile::parse(bytes))
+			.collect::<Result<Vec<_>, _>>()?;
+		let mut families = Vec::new();
+
+		for (face, bytes) in faces.into_iter().zip(&files) {
+			self.measure.add_font(&face, bytes)?;
+
+			for family in face.families {
+				if !families.contains(&family) {
+					families.push(family);
+				}
+			}
+		}
+
+		Ok(families)
 	}
 
 	/// 計測結果を捨てる。
