@@ -28,6 +28,8 @@ pub struct Requests {
 	pub text_changed: bool,
 	/// 読み込みを頼まれた画像。
 	pub images: Vec<ImageId>,
+	/// 更新に成功したか、表示するエラー。
+	pub update: Option<Result<(), String>>,
 }
 
 /// iOS で Engine の依頼を受ける。
@@ -71,6 +73,9 @@ impl Platform for IosPlatform {
 
 	/// 開発サーバーへ送る。
 	fn send(&mut self, message: EngineMessage) {
+		if let Some(result) = message.update_result() {
+			self.requests.borrow_mut().update = Some(result);
+		}
 		if let Some(link) = &self.link {
 			link.send(&message);
 		}

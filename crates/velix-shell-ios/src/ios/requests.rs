@@ -48,6 +48,10 @@ impl RootController {
 			if requests.text_changed {
 				self.text_view().notify_changed();
 			}
+			if let Some(result) = requests.update {
+				self.text_view()
+					.set_status(result.as_ref().err().map(String::as_str));
+			}
 			if requests.frame {
 				self.request_frame();
 			}

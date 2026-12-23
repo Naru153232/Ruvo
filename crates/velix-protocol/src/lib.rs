@@ -150,6 +150,25 @@ impl ServerMessage {
 }
 
 impl EngineMessage {
+	/// 更新に関係する成功と診断だけを画面用に取り出す。描画通知は診断を消さない。
+	pub fn update_result(&self) -> Option<Result<(), String>> {
+		match self {
+			Self::Applied { .. } => Some(Ok(())),
+			Self::Error(error) if error.rev.is_some() => {
+				let place = match (&error.module, error.line, error.column) {
+					(Some(module), Some(line), Some(column)) => {
+						format!("{module}:{line}:{column}\n")
+					}
+					(Some(module), Some(line), _) => format!("{module}:{line}\n"),
+					(Some(module), _, _) => format!("{module}\n"),
+					_ => String::new(),
+				};
+				Some(Err(format!("{place}{}", error.message)))
+			}
+			_ => None,
+		}
+	}
+
 	/// 現在のバージョンで接続開始のメッセージを作る。
 	pub fn hello(token: impl Into<String>, platform: impl Into<String>) -> Self {
 		Self::Hello {

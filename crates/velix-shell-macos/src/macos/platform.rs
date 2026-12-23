@@ -73,18 +73,8 @@ impl Platform for MacPlatform {
 
 	/// 開発サーバーへ送る。更新の結果は、説明の表示にも使う。
 	fn send(&mut self, message: EngineMessage) {
-		match &message {
-			EngineMessage::Applied { .. } => self.requests.borrow_mut().update = Some(Ok(())),
-			EngineMessage::Error(error) if error.rev.is_some() => {
-				let place = match (&error.module, error.line) {
-					(Some(module), Some(line)) => format!("{module}:{line}\n"),
-					(Some(module), None) => format!("{module}\n"),
-					_ => String::new(),
-				};
-				let reason = format!("{place}{}", error.message);
-				self.requests.borrow_mut().update = Some(Err(reason));
-			}
-			_ => {}
+		if let Some(result) = message.update_result() {
+			self.requests.borrow_mut().update = Some(result);
 		}
 		if let Some(link) = &self.link {
 			link.send(&message);

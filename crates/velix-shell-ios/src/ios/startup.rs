@@ -90,7 +90,6 @@ impl RootController {
 			}
 			LinkEvent::Message(json) => match ServerMessage::from_json(&json) {
 				Ok(ServerMessage::Update(update)) => {
-					self.show_status(None);
 					self.drive(|host| host.engine.apply_update(update));
 				}
 				Ok(ServerMessage::Diagnostic { message }) => self.show_status(message.as_deref()),

@@ -51,7 +51,7 @@ impl HostView {
 			}
 			match requests.update {
 				Some(Ok(())) => self.show_status(None),
-				Some(Err(reason)) => self.show_status(Some(&reason)),
+				Some(Err(reason)) => self.show_error(&reason),
 				None => {}
 			}
 			if requests.frame {

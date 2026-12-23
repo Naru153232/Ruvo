@@ -245,7 +245,7 @@ impl TextView {
 		self.ivars().status.borrow().is_some()
 	}
 
-	/// 説明を中央に表示する。`None` で消す。
+	/// 直前の画面を操作できるよう、説明をセーフエリアの上端だけに表示する。`None` で消す。
 	pub fn set_status(&self, message: Option<&str>) {
 		let mut status = self.ivars().status.borrow_mut();
 		let Some(message) = message else {
@@ -256,11 +256,11 @@ impl TextView {
 		};
 		let label = status.get_or_insert_with(|| {
 			let label = UILabel::new(self.mtm());
-			label.setFrame(self.bounds());
+			label.setFrame(self.status_frame());
 			label.setAutoresizingMask(
-				UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
+				UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleBottomMargin,
 			);
-			label.setNumberOfLines(0);
+			label.setNumberOfLines(5);
 			label.setTextAlignment(NSTextAlignment::Center);
 			// SAFETY: 有効な色を渡している。ラベルが参照を保持する。
 			unsafe { label.setTextColor(Some(&UIColor::labelColor())) };
@@ -269,6 +269,25 @@ impl TextView {
 			label
 		});
 		label.setText(Some(&NSString::from_str(message)));
+	}
+
+	/// 回転時にノッチやセンサーの下へ説明を移す。
+	pub fn layout_status(&self) {
+		if let Some(label) = self.ivars().status.borrow().as_ref() {
+			label.setFrame(self.status_frame());
+		}
+	}
+
+	/// 狭い画面にもアプリの操作領域を残す。
+	fn status_frame(&self) -> CGRect {
+		let size = self.bounds().size;
+		let insets = self.safeAreaInsets();
+		let width = (size.width - insets.left - insets.right - 16.0).max(0.0);
+		let height = (size.height * 0.28).min(116.0);
+		CGRect::new(
+			CGPoint::new(insets.left + 8.0, insets.top + 4.0),
+			CGSize::new(width, height),
+		)
 	}
 }
 

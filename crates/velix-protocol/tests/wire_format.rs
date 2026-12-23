@@ -117,3 +117,24 @@ fn engine_messages_have_the_documented_shape() {
 		located
 	);
 }
+
+/// 表示済みの通知で診断が消えず、次の成功でだけ消える。
+#[test]
+fn update_diagnostic_preserves_source_location() {
+	let error = EngineMessage::Error(EngineError {
+		rev: Some(2),
+		module: Some("src/App.tsx".into()),
+		line: Some(3),
+		column: Some(5),
+		message: "式を確認してください".into(),
+	});
+	assert_eq!(
+		error.update_result(),
+		Some(Err("src/App.tsx:3:5\n式を確認してください".into()))
+	);
+	assert_eq!(EngineMessage::Presented { rev: 1 }.update_result(), None);
+	assert_eq!(
+		EngineMessage::Applied { rev: 3, ms: 1.0 }.update_result(),
+		Some(Ok(()))
+	);
+}

@@ -1,9 +1,9 @@
-//! 表示できるものがない間の説明を担当する。
+//! 接続と更新の診断を AppKit のラベルで表示する。
 //!
 //! 主な機能
 //! - 接続の状況と、最初の画面を出せない理由の表示
 //!
-//! アプリの画面を一度でも表示したら、もう使わない。
+//! - 初回表示後もエラーを上部に出し、直前の画面は残す。
 
 use objc2::{DefinedClass, MainThreadOnly};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSColor, NSTextAlignment, NSTextField};
@@ -16,8 +16,21 @@ const MARGIN: f64 = 24.0;
 const HEIGHT: f64 = 160.0;
 
 impl HostView {
-	/// 説明を中央に表示する。`None` で消し、以後は表示しない。
+	/// 接続案内は初回のみ表示する。更新成功時には診断を消す。
 	pub fn show_status(&self, message: Option<&str>) {
+		if message.is_some() && self.ivars().shown.get() {
+			return;
+		}
+		self.display_message(message);
+	}
+
+	/// 最後の正常な画面を残し、その上端に診断を出す。
+	pub fn show_error(&self, message: &str) {
+		self.display_message(Some(message));
+	}
+
+	/// 表示中の案内を差し替え、成功したらラベルを取り外す。
+	fn display_message(&self, message: Option<&str>) {
 		let mut status = self.ivars().status.borrow_mut();
 		let Some(message) = message else {
 			if let Some(label) = status.take() {
@@ -26,23 +39,25 @@ impl HostView {
 			self.ivars().shown.set(true);
 			return;
 		};
-		if self.ivars().shown.get() {
-			return;
-		}
 		let label = status.get_or_insert_with(|| {
 			let label = NSTextField::wrappingLabelWithString(&NSString::new(), self.mtm());
 			let size = self.bounds().size;
 			label.setFrame(NSRect::new(
-				NSPoint::new(MARGIN, (size.height - HEIGHT) / 2.0),
-				NSSize::new((size.width - MARGIN * 2.0).max(0.0), HEIGHT),
+				NSPoint::new(MARGIN, 8.0),
+				NSSize::new(
+					(size.width - MARGIN * 2.0).max(0.0),
+					HEIGHT.min(size.height * 0.25),
+				),
 			));
 			label.setAutoresizingMask(
 				NSAutoresizingMaskOptions::ViewWidthSizable
-					| NSAutoresizingMaskOptions::ViewMinYMargin
+					| NSAutoresizingMaskOptions::ViewHeightSizable
 					| NSAutoresizingMaskOptions::ViewMaxYMargin,
 			);
 			label.setAlignment(NSTextAlignment::Center);
-			label.setTextColor(Some(&NSColor::secondaryLabelColor()));
+			label.setDrawsBackground(true);
+			label.setBackgroundColor(Some(&NSColor::windowBackgroundColor()));
+			label.setTextColor(Some(&NSColor::labelColor()));
 			self.addSubview(&label);
 			label
 		});

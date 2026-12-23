@@ -63,6 +63,7 @@ define_class!(
 		fn did_layout(&self) {
 			// SAFETY: 引数も戻り値もない、親クラスのメソッドを呼ぶ。
 			let _: () = unsafe { msg_send![super(self), viewDidLayoutSubviews] };
+			self.text_view().layout_status();
 			self.update_viewport();
 		}
 
@@ -71,6 +72,7 @@ define_class!(
 		fn safe_area_changed(&self) {
 			// SAFETY: 引数も戻り値もない、親クラスのメソッドを呼ぶ。
 			let _: () = unsafe { msg_send![super(self), viewSafeAreaInsetsDidChange] };
+			self.text_view().layout_status();
 			self.update_viewport();
 		}
 
