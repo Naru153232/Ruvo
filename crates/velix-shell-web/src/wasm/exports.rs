@@ -59,9 +59,9 @@ unsafe extern "C" fn velix_set_result(text: *mut u8, len: usize) {
 /// Engine を始める。先に `velix_viewport` を呼ぶこと。成功したら1を返す。
 ///
 /// # Safety
-/// `token` は `velix_alloc(len)` が返し、まだ渡していない領域であること。
+/// `initial` は `velix_alloc(len)` が返し、まだ渡していない領域であること。
 #[unsafe(no_mangle)]
-unsafe extern "C" fn velix_start(token: *mut u8, len: usize) -> u32 {
+unsafe extern "C" fn velix_start(initial: *mut u8, len: usize) -> u32 {
 	std::panic::set_hook(Box::new(|info| {
 		ffi::log(3, &info.to_string());
 		ffi::diagnostic(&format!(
@@ -69,8 +69,12 @@ unsafe extern "C" fn velix_start(token: *mut u8, len: usize) -> u32 {
 		));
 	}));
 	// SAFETY: 呼び出し条件と同じ。
-	let token = unsafe { ffi::take_string(token, len) };
-	match App::new(token, VIEWPORT.with_borrow(|viewport| *viewport)) {
+	let initial = unsafe { ffi::take_string(initial, len) };
+	// 二度目の起動では入力領域だけ解放して、動作中のアプリを維持する。
+	if APP.with(|slot| slot.try_borrow().map_or(true, |app| app.is_some())) {
+		return 0;
+	}
+	match App::new(initial, VIEWPORT.with_borrow(|viewport| *viewport)) {
 		Ok(app) => {
 			APP.set(Some(app));
 			ffi::request_frame();
@@ -124,6 +128,7 @@ extern "C" fn velix_viewport(
 }
 
 /// 開発サーバーに接続した。
+#[cfg(not(feature = "packaged"))]
 #[unsafe(no_mangle)]
 extern "C" fn velix_connected() {
 	with_app(false, App::connected);
@@ -133,6 +138,7 @@ extern "C" fn velix_connected() {
 ///
 /// # Safety
 /// `text` は `velix_alloc(len)` が返し、まだ渡していない領域であること。
+#[cfg(not(feature = "packaged"))]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn velix_message(text: *mut u8, len: usize) {
 	// SAFETY: 呼び出し条件と同じ。

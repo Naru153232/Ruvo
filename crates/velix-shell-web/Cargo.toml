@@ -9,10 +9,16 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+packaged = ["dep:serde_json"]
+
 [dependencies]
-velix-engine.workspace = true
 velix-platform.workspace = true
-velix-protocol.workspace = true
 ttf-parser = "0.25"
 unicode-linebreak = "0.1"
 unicode-segmentation = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+velix-engine.workspace = true
+velix-protocol.workspace = true
+serde_json = { workspace = true, optional = true }

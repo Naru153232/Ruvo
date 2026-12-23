@@ -19,6 +19,7 @@ mod raw {
 		pub fn now() -> f64;
 		pub fn request_frame();
 		pub fn wake_after(delay: f64);
+		#[cfg(not(feature = "packaged"))]
 		pub fn send(text: *const u8, len: usize);
 		pub fn log(level: u32, text: *const u8, len: usize);
 		pub fn diagnostic(text: *const u8, len: usize);
@@ -29,6 +30,7 @@ mod raw {
 		pub fn load_image(id: f64, source: *const u8, len: usize);
 		pub fn load_image_data(id: f64, data: *const u8, len: usize);
 		pub fn release_image(id: f64);
+		#[cfg(not(feature = "packaged"))]
 		pub fn js_eval(name: *const u8, name_len: usize, code: *const u8, code_len: usize) -> u32;
 		pub fn js_call(name: *const u8, name_len: usize, arg: *const u8, arg_len: usize) -> u32;
 		pub fn font_register(css: *const u8, len: usize) -> u32;
@@ -134,6 +136,7 @@ pub fn wake_after(delay: f64) {
 }
 
 /// 開発サーバーへ送る。
+#[cfg(not(feature = "packaged"))]
 pub fn send(text: &str) {
 	let (pointer, len) = slice!(text);
 	// SAFETY: 上記のとおり。
@@ -204,6 +207,7 @@ pub fn release_image(id: u64) {
 }
 
 /// グローバルで評価する。失敗したら、エラーを表す文字列を返す。
+#[cfg(not(feature = "packaged"))]
 pub fn js_eval(name: &str, code: &str) -> Result<(), String> {
 	let ((name, name_len), (code, code_len)) = (slice!(name), slice!(code));
 	// SAFETY: 上記のとおり。

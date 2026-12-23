@@ -1,0 +1,19 @@
+/**
+ * 配布用の起動処理。ビルドで確定したアプリと素材だけを読み込む。
+ */
+
+import { showDiagnostic } from "./diagnostics.js";
+import { mount } from "./surface.js";
+
+/** 同梱ファイルを同じディレクトリから読み込んで画面を表示する。 */
+async function start() {
+	const resources = fetch(new URL("resources.json", import.meta.url));
+	const [response] = await Promise.all([resources, import("./application.js")]);
+	if (!response.ok) throw new Error(`素材を読み込めません（${response.status}）`);
+	await mount(await response.text());
+}
+
+start().catch((error) => {
+	console.error(error);
+	showDiagnostic(String(error));
+});

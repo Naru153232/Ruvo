@@ -215,7 +215,10 @@ fn packaged<J: JsEngine>(mut js: J) {
 		js,
 		TestText,
 		Viewport::new(390.0, 844.0, 2.0),
-		files.styles,
+		velix_protocol::Resources {
+			styles: files.styles,
+			assets: files.assets,
+		},
 	)
 	.unwrap();
 	let texts = engine

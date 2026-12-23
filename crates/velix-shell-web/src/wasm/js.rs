@@ -11,8 +11,18 @@ pub struct BrowserJs;
 
 impl JsEngine for BrowserJs {
 	/// ページのグローバルで評価する。
+	#[cfg(not(feature = "packaged"))]
 	fn eval(&mut self, name: &str, source: &str) -> Result<(), ScriptError> {
 		ffi::js_eval(name, source).map_err(|error| parse_error(&error))
+	}
+
+	/// 配布時は同梱のモジュールだけを使い、外部のコードは評価しない。
+	#[cfg(feature = "packaged")]
+	fn eval(&mut self, _: &str, _: &str) -> Result<(), ScriptError> {
+		Err(ScriptError {
+			message: "同梱したアプリのみ実行できます".into(),
+			..Default::default()
+		})
 	}
 
 	/// 共通の JS の関数を呼ぶ。Promise の続きは、ここから戻った後にブラウザが進める。

@@ -11,7 +11,7 @@ import { CanvasRenderer } from "./canvas-renderer.js";
 import { showDiagnostic } from "./diagnostics.js";
 import { Fonts } from "./fonts.js";
 import { Images } from "./images.js";
-import { call, encodeError, evaluate } from "./script-host.js";
+import { call, encodeError } from "./script-host.js";
 import { WasmMemory } from "./wasm-memory.js";
 
 const SHAPE_LENGTH = 8;
@@ -19,7 +19,8 @@ const LOG_METHODS = /** @type {const} */ (["debug", "info", "warn", "error"]);
 
 /**
  * @typedef {object} HostServices ページ側が用意する機能
- * @property {(text: string) => void} send 開発サーバーへ送る
+ * @property {(host: WasmHost) => ImportTable} [imports] 起動方式が必要とする追加関数
+ * @property {() => void} [afterFrame] 描画に成功したときの通知
  * @property {(text: string, numbers: number[]) => void} startTextInput 文字入力を始める、または更新する
  * @property {() => void} stopTextInput 文字入力を終える
  */
@@ -47,8 +48,6 @@ export class WasmHost {
 		this.isFrameRequested = false;
 		this.wakeTimer = 0;
 		this.hasFailed = false;
-		/** @type {number | null} 次に描く画面に含まれる最新の更新。 */
-		this.pendingRevision = null;
 	}
 
 	/**
@@ -102,15 +101,8 @@ export class WasmHost {
 		this.isFrameRequested = true;
 		requestAnimationFrame(() => {
 			this.isFrameRequested = false;
-			const revision = this.pendingRevision;
-			this.pendingRevision = null;
 			this.run("velix_frame");
-			if (revision !== null && !this.hasFailed) {
-				// Canvas への描画命令を発行した後、ブラウザに表示機会が一度あったことを伝える。
-				requestAnimationFrame(() => {
-					this.services.send(JSON.stringify({ type: "presented", rev: revision }));
-				});
-			}
+			if (!this.hasFailed) this.services.afterFrame?.();
 		});
 	}
 
@@ -160,12 +152,6 @@ export class WasmHost {
 			now: () => performance.now(),
 			request_frame: () => this.requestFrame(),
 			wake_after: (delay) => this.wakeAfter(delay),
-			send: (text, length) => {
-				const message = read(text, length);
-				const event = JSON.parse(message);
-				if (event.type === "applied") this.pendingRevision = event.rev;
-				services.send(message);
-			},
 			log: (level, text, length) => {
 				console[LOG_METHODS[level] ?? "log"](read(text, length));
 			},
@@ -192,14 +178,6 @@ export class WasmHost {
 				images.loadData(id, this.memory.copyBytes(data, length));
 			},
 			release_image: (id) => images.release(id),
-			js_eval: (name, nameLength, code, codeLength) => {
-				const file = read(name, nameLength);
-				const source = read(code, codeLength);
-				return this.runScript(file, () => {
-					evaluate(file, source);
-					return "";
-				});
-			},
 			js_call: (name, nameLength, argument, argumentLength) => {
 				const method = read(name, nameLength);
 				const value = read(argument, argumentLength);
@@ -215,7 +193,7 @@ export class WasmHost {
 			font_ascent: (font) => fonts.ascent(font),
 			font_descent: (font) => fonts.descent(font),
 		};
-		return table;
+		return { ...table, ...services.imports?.(this) };
 	}
 
 	/**

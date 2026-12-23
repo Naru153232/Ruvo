@@ -44,6 +44,7 @@ impl Platform for BrowserPlatform {
 			EngineMessage::Error(error) => ffi::diagnostic(&describe(error)),
 			_ => {}
 		}
+		#[cfg(not(feature = "packaged"))]
 		ffi::send(&message.to_json());
 	}
 

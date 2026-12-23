@@ -1,0 +1,121 @@
+/**
+ * 開発・配布で共通の描画面を作り、入力とウィンドウの変化を Engine に渡す。
+ */
+
+import { modifierBits, watchKeyboard } from "./keyboard-input.js";
+import { watchLifecycle } from "./lifecycle.js";
+import { watchPointer } from "./pointer-input.js";
+import { TextInput } from "./text-input.js";
+import { watchViewport } from "./viewport.js";
+import { WasmHost } from "./wasm-host.js";
+
+/**
+ * 画面の大きさと利用者の設定の変化を Engine に渡す。最初の値もここで渡る。
+ *
+ * @param {WasmHost} host Engine
+ * @param {HTMLCanvasElement} canvas 描画面
+ * @returns {Promise<void>} 最初の値を渡したら完了する
+ */
+function connectViewport(host, canvas) {
+	const probe = /** @type {HTMLElement} */ (document.getElementById("velix-safe-area"));
+	const dark = matchMedia("(prefers-color-scheme: dark)");
+	const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+	return new Promise((resolve) => {
+		/** @type {import("./viewport.js").Viewport | null} */
+		let latest = null;
+		/** 覚えている値をまとめて渡す。 */
+		const send = () => {
+			if (latest) {
+				const { width, height, scale, safeArea, keyboardHeight } = latest;
+				const flags = [Number(dark.matches), Number(reduced.matches)];
+				host.run("velix_viewport", width, height, scale, ...safeArea, keyboardHeight, ...flags);
+				resolve();
+			}
+		};
+		dark.addEventListener("change", send);
+		reduced.addEventListener("change", send);
+		watchViewport(canvas, probe, (viewport) => {
+			latest = viewport;
+			send();
+		});
+	});
+}
+
+/**
+ * ポインター、キー、フォーカスを Engine に渡す。
+ *
+ * @param {WasmHost} host Engine
+ * @param {HTMLCanvasElement} canvas 描画面
+ */
+function connectInput(host, canvas) {
+	watchPointer(canvas, {
+		onPointer: ({ phase, id, kind, x, y, button, modifiers }) => {
+			host.run("velix_pointer", phase, id, kind, x, y, button, modifiers);
+		},
+		onWheel: ({ x, y, deltaX, deltaY }) => {
+			host.run("velix_wheel", x, y, deltaX, deltaY);
+		},
+	});
+	watchKeyboard((event, isDown) => {
+		const key = host.memory.writeString(event.key);
+		const code = host.memory.writeString(event.code);
+		const flags = [Number(isDown), Number(event.repeat), modifierBits(event)];
+		return host.run("velix_key", ...key, ...code, ...flags) !== 0;
+	});
+	window.addEventListener("focus", () => host.run("velix_focus", 1));
+	window.addEventListener("blur", () => host.run("velix_focus", 0));
+}
+
+/**
+ * タブの表示状態と描画面の喪失に対応する。
+ *
+ * @param {WasmHost} host Engine
+ * @param {HTMLCanvasElement} canvas 描画面
+ * @param {() => void} [onResume] 表示時の通知
+ */
+function connectLifecycle(host, canvas, onResume) {
+	watchLifecycle((isVisible) => {
+		host.run("velix_lifecycle", Number(isVisible));
+		if (isVisible) {
+			host.requestFrame();
+			onResume?.();
+		}
+	});
+	canvas.addEventListener("contextrestored", () => host.requestFrame());
+}
+
+/**
+ * 画面の初期値を渡した後、一度だけアプリを開始する。
+ *
+ * @param {string} initial 初期データ
+ * @param {Pick<import("./wasm-host.js").HostServices, "imports" | "afterFrame">} [services] 追加の機能
+ * @param {() => void} [onResume] 表示時の処理
+ * @returns {Promise<WasmHost | null>} 動作中のホスト
+ */
+export async function mount(initial, services = {}, onResume) {
+	const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("velix-surface"));
+	const textInput = new TextInput(canvas, {
+		onEdit: (edit) => {
+			const text = host.memory.writeString(edit.value);
+			const selection = [edit.selectionStart, edit.selectionEnd, Number(edit.isBackward)];
+			host.run("velix_edit", ...text, ...selection, edit.compositionStart, edit.compositionEnd);
+		},
+		onBlur: () => host.run("velix_edit_end"),
+	});
+	const host = new WasmHost(canvas, {
+		...services,
+		startTextInput: (text, numbers) => textInput.start(text, numbers),
+		stopTextInput: () => textInput.stop(),
+	});
+	await host.load(new URL("velix-shell-web.wasm", import.meta.url));
+	await connectViewport(host, canvas);
+	if (!host.run("velix_start", ...host.memory.writeString(initial))) {
+		return null;
+	}
+	// アプリの非同期処理が画面を変えたとき、共通の JS がこれを呼ぶ。
+	/** @type {any} */ (globalThis).__velixWake = () => host.wakeAfter(0);
+	connectInput(host, canvas);
+	connectLifecycle(host, canvas, onResume);
+	canvas.focus({ preventScroll: true });
+	return host;
+}

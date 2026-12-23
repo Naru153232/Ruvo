@@ -58,10 +58,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		js: J,
 		text: T,
 		viewport: Viewport,
-		styles: Vec<velix_protocol::Style>,
+		resources: velix_protocol::Resources,
 	) -> Result<Self, ScriptError> {
 		let mut engine = Self::initialize(platform, js, text, viewport);
-		engine.apply_styles(styles, &[]);
+		engine.apply_assets(resources.assets, &[]);
+		engine.apply_styles(resources.styles, &[]);
 		let started = engine.js.call("start", "")?;
 		if let Some(error) = engine.collect().into_iter().next() {
 			return Err(error);

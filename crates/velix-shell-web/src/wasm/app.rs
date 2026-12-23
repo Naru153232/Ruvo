@@ -2,6 +2,7 @@
 
 use velix_engine::Engine;
 use velix_platform::{Event, Renderer, ScriptError, TextInput, TextInputKind, Viewport};
+#[cfg(not(feature = "packaged"))]
 use velix_protocol::{EngineMessage, ServerMessage};
 
 use super::ffi;
@@ -15,6 +16,7 @@ use crate::text::BrowserText;
 pub struct App {
 	engine: Engine<BrowserPlatform, BrowserJs, BrowserText<FontTable>>,
 	renderer: CanvasRenderer,
+	#[cfg(not(feature = "packaged"))]
 	token: String,
 }
 
@@ -28,26 +30,44 @@ pub enum TextInputUpdate {
 }
 
 impl App {
-	/// Engine を作る。`token` は開発サーバーに名乗るときに使う。
-	pub fn new(token: String, viewport: Viewport) -> Result<Self, ScriptError> {
+	/// 初期データとして開発時は接続用の値、配布時は同梱のスタイルと素材を受け取る。
+	pub fn new(initial: String, viewport: Viewport) -> Result<Self, ScriptError> {
 		let fonts = FontTable::default();
 		let text = BrowserText::new(fonts.clone());
+		#[cfg(not(feature = "packaged"))]
 		let engine = Engine::new(BrowserPlatform::default(), BrowserJs, text, viewport)?;
+		#[cfg(feature = "packaged")]
+		let engine = {
+			let resources = serde_json::from_str(&initial).map_err(|error| ScriptError {
+				message: format!("アプリの素材を読めません。{error}"),
+				..Default::default()
+			})?;
+			Engine::from_package(
+				BrowserPlatform::default(),
+				BrowserJs,
+				text,
+				viewport,
+				resources,
+			)?
+		};
 		let mut app = Self {
 			engine,
 			renderer: CanvasRenderer::new(fonts),
-			token,
+			#[cfg(not(feature = "packaged"))]
+			token: initial,
 		};
 		app.resize(viewport);
 		Ok(app)
 	}
 
 	/// 開発サーバーに接続したので名乗る。応答として全件が届く。
+	#[cfg(not(feature = "packaged"))]
 	pub fn connected(&mut self) {
 		ffi::send(&EngineMessage::hello(self.token.clone(), "web").to_json());
 	}
 
 	/// 開発サーバーからのメッセージを処理する。
+	#[cfg(not(feature = "packaged"))]
 	pub fn receive(&mut self, text: &str) {
 		match ServerMessage::from_json(text) {
 			Ok(ServerMessage::Update(update)) => self.engine.apply_update(update),

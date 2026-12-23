@@ -38,6 +38,14 @@ pub enum ServerMessage {
 	},
 }
 
+/// 配布アプリの読み取り専用データ。実行コードや開発用接続先を受け付けない。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Resources {
+	pub styles: Vec<Style>,
+	pub assets: Vec<Asset>,
+}
+
 /// 変更されたファイルの集まり。idはプロジェクトルートからのPOSIX形式の相対パス。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Update {

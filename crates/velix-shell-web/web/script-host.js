@@ -2,10 +2,8 @@
  * アプリの JS をページのグローバルで動かし、エラーの位置を読み取る。
  *
  * 主な機能
- * - スクリプトの評価と、共通の JS の関数の呼び出し
+ * - 共通の JS の関数の呼び出し
  * - ブラウザごとに違うスタックの書式からの位置の取得
- *
- * 評価には eval を使う。CSP で eval を禁じたページでは動かないため、開発時専用とする。
  */
 
 /** エラーの項目を区切る文字。src/wasm/js.rs と一致させること。 */
@@ -45,18 +43,6 @@ export function encodeError(error, fallback) {
 	const place = isError ? findLocation(error.stack ?? "") : null;
 	const fields = [message, place?.module ?? fallback, place?.line ?? "", place?.column ?? ""];
 	return fields.map((field) => field.replaceAll(SEPARATOR, " ")).join(SEPARATOR);
-}
-
-/**
- * グローバルで評価する。
- *
- * @param {string} name エラーの位置と開発者ツールに出す名前
- * @param {string} code スクリプト
- */
-export function evaluate(name, code) {
-	// 変数に入れて呼ぶと、この関数のスコープではなくグローバルで評価される。
-	const globalEval = eval;
-	globalEval(`${code}\n//# sourceURL=${name}`);
 }
 
 /**

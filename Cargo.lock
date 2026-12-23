@@ -3110,6 +3110,7 @@ dependencies = [
 name = "velix-shell-web"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "ttf-parser",
  "unicode-linebreak",
  "unicode-segmentation",
