@@ -28,6 +28,8 @@ pub struct Output {
 	pub status: bool,
 	/// 描画面を作り直す。
 	pub recreate_surface: bool,
+	/// 入力欄の外で選んだ文字の位置が変わった。
+	pub text_selection: bool,
 }
 
 /// JNI で渡す配列の長さ。Native.java の OUTPUT_SIZE と同じ値にする。
@@ -41,6 +43,7 @@ const RESTART_INPUT: i32 = 1 << 4;
 const SELECTION: i32 = 1 << 5;
 const STATUS: i32 = 1 << 6;
 const RECREATE_SURFACE: i32 = 1 << 7;
+const TEXT_SELECTION: i32 = 1 << 8;
 
 /// `kind` に重ねる、文字を隠す欄と複数行の欄の印。
 const SECURE: i32 = 1 << 8;
@@ -58,6 +61,7 @@ impl Output {
 			(self.selection.is_some(), SELECTION),
 			(self.status, STATUS),
 			(self.recreate_surface, RECREATE_SURFACE),
+			(self.text_selection, TEXT_SELECTION),
 		];
 		let flags = flags
 			.iter()
@@ -118,6 +122,7 @@ mod tests {
 			kind: TextInputKind::Email,
 			secure: true,
 			multiline: false,
+			hints: Default::default(),
 		};
 		let output = Output {
 			wake: Some(Some(16)),

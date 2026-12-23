@@ -49,7 +49,7 @@ velix build web
 velix build macos --optimize size
 ```
 
-`test` は QuickJS と Rust の描画処理を使い、表示名でボタンを探します。`build` は開発サーバーに依存しない成果物を `dist/<対象>` に作ります。Apple 向けの .app と Android の APK はローカル確認用です。配布の制限は [環境別の対応状況](PLATFORM_SUPPORT.md) にまとめています。
+`test` は QuickJS と Rust の描画処理を使い、表示名でボタンを探します。`build` は開発サーバーに依存しない成果物を `dist/<対象>` に作ります。Apple 向けの .app と Android の APK はローカル確認用です。配布の制限は [環境別の対応状況](docs/platform-support.md) にまとめています。
 
 ## 動きの違いを試す
 
@@ -123,8 +123,8 @@ velix dev web --root examples/location
 | 目的 | 読むもの |
 |---|---|
 | まず試す | [導入](docs/getting-started/README.md) ・ [カウンターの作り方](docs/tutorials/counter.md) ・ [サンプル](docs/examples/README.md) |
-| アプリを書く | [SDK とイベント](docs/api/README.md) ・ [CSS 対応表](CSS_COMPATIBILITY.md) ・ [ファイル保存](docs/api/files.md) ・ [設定](docs/api/configuration.md) |
+| アプリを書く | [SDK とイベント](docs/api/README.md) ・ [CSS 対応表](docs/css-compatibility.md) ・ [ファイル保存](docs/api/files.md) ・ [設定](docs/api/configuration.md) |
 | コマンドを調べる | [CLI](docs/cli.md) ・ [セットアップとキャッシュ](docs/setup-and-cache.md) ・ [更新と復旧](docs/dev-update-flow.md) |
-| 実装を理解する | [アーキテクチャ](ARCHITECTURE.md) ・ [設計判断](docs/decisions/README.md) ・ [依存関係](DEPENDENCIES.md) |
-| 動作と性能を検証する | [検証結果](docs/verification.md) ・ [検証手順](CONTRIBUTING.md) ・ [性能の考え方](PERFORMANCE.md) ・ [実測](BENCHMARKS.md) ・ [安全上の制約](SECURITY.md) |
-| 開発状況を追う | [ロードマップ](ROADMAP.md) ・ [変更履歴](CHANGELOG.md) ・ [初期仕様](docs/initial-specification.md) |
+| 実装を理解する | [アーキテクチャ](docs/architecture.md) ・ [設計判断](docs/decisions/README.md) ・ [依存関係](DEPENDENCIES.md) |
+| 動作と性能を検証する | [検証結果](docs/verification.md) ・ [検証手順](docs/contributing.md) ・ [性能の考え方](docs/performance.md) ・ [実測](docs/benchmarks.md) ・ [安全上の制約](docs/security.md) |
+| 開発状況を追う | [ロードマップ](docs/roadmap.md) ・ [変更履歴](docs/changelog.md) ・ [初期仕様](docs/initial-specification.md) |

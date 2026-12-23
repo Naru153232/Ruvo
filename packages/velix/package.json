@@ -54,6 +54,7 @@
 		"./form": "./src/form.ts",
 		"./jsx-runtime": "./src/jsx-runtime.ts",
 		"./layout": "./src/layout.ts",
+		"./list": "./src/list.ts",
 		"./props": "./src/props.ts",
 		"./reactive": "./src/reactive.ts",
 		"./render": "./src/render.ts",
@@ -62,7 +63,10 @@
 		"./routes": "./src/routes.ts",
 		"./runtime": "./src/runtime.ts",
 		"./screen": "./src/screen.ts",
-		"./state": "./src/state.ts"
+		"./menu": "./src/menu.ts",
+		"./window": "./src/window.ts",
+		"./state": "./src/state.ts",
+		"./widgets": "./src/widgets.ts"
 	},
 	"scripts": {
 		"test": "node --experimental-strip-types --test test/*.test.ts",

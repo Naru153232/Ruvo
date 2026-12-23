@@ -157,6 +157,7 @@ mod tests {
 				location,
 				camera,
 				biometrics: false,
+				widgets: &[],
 				resources: Vec::new(),
 				branding: Default::default(),
 			};

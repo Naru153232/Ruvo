@@ -20,14 +20,15 @@ use objc2_foundation::{
 };
 use objc2_ui_kit::{
 	NSWritingDirection, UIKeyInput, UIKeyboardType, UILabel, UIReturnKeyType,
-	UITextAutocapitalizationType, UITextInput, UITextInputDelegate, UITextInputStringTokenizer,
-	UITextInputTokenizer, UITextInputTraits, UITextLayoutDirection, UITextPosition, UITextRange,
-	UITextSelectionRect, UITextStorageDirection, UIView,
+	UITextAutocapitalizationType, UITextAutocorrectionType, UITextInput, UITextInputDelegate,
+	UITextInputStringTokenizer, UITextInputTokenizer, UITextInputTraits, UITextLayoutDirection,
+	UITextPosition, UITextRange, UITextSelectionRect, UITextStorageDirection, UIView,
 };
 use velix_engine::EditCommand;
 use velix_platform::{TextInput, TextInputKind};
 
 use super::controller::RootController;
+use super::input_traits;
 use super::text_types::{TextPosition, TextRange};
 use super::undo::UndoManager;
 
@@ -112,22 +113,34 @@ define_class!(
 			}
 		}
 
-		/// 検索欄だけ、改行キーを検索の表示にする。
+		/// 確定キーの表示を返す。
 		#[unsafe(method(returnKeyType))]
 		fn return_key_type(&self) -> UIReturnKeyType {
-			match self.kind() {
-				TextInputKind::Search => UIReturnKeyType::Search,
-				_ => UIReturnKeyType::Default,
-			}
+			let input = self.ivars().input.get();
+
+			input.map_or(UIReturnKeyType::Default, input_traits::return_key)
 		}
 
-		/// 文章以外では、先頭の文字を自動で大文字にしない。
+		/// 自動で大文字にする所を返す。
 		#[unsafe(method(autocapitalizationType))]
 		fn autocapitalization_type(&self) -> UITextAutocapitalizationType {
-			match self.kind() {
-				TextInputKind::Text => UITextAutocapitalizationType::Sentences,
-				_ => UITextAutocapitalizationType::None,
-			}
+			let input = self.ivars().input.get();
+
+			input.map_or(UITextAutocapitalizationType::None, input_traits::capitalization)
+		}
+
+		/// 綴りを自動で直すかを返す。
+		#[unsafe(method(autocorrectionType))]
+		fn autocorrection_type(&self) -> UITextAutocorrectionType {
+			let input = self.ivars().input.get();
+
+			input.map_or(UITextAutocorrectionType::Default, input_traits::autocorrection)
+		}
+
+		/// 自動入力で入れてほしい値の種類を返す。指定がなければ nil。
+		#[unsafe(method_id(textContentType))]
+		fn text_content_type(&self) -> Option<Retained<NSString>> {
+			self.ivars().input.get().and_then(input_traits::content_type)
 		}
 
 		/// パスワードなどの欄かを返す。true の間、OS は変換候補の学習をしない。

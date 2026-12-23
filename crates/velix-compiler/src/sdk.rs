@@ -198,6 +198,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/haptics.ts"),
 	),
 	(
+		"velix/menu",
+		"menu.ts",
+		include_str!("../../../packages/velix/src/menu.ts"),
+	),
+	(
+		"velix/window",
+		"window.ts",
+		include_str!("../../../packages/velix/src/window.ts"),
+	),
+	(
 		"velix/screen",
 		"screen.ts",
 		include_str!("../../../packages/velix/src/screen.ts"),
@@ -216,6 +226,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"velix/notification-mock",
 		"notification-mock.ts",
 		include_str!("../../../packages/velix/src/notification-mock.ts"),
+	),
+	(
+		"velix/widgets",
+		"widgets.ts",
+		include_str!("../../../packages/velix/src/widgets.ts"),
 	),
 	(
 		"velix/file-data",
@@ -261,6 +276,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"velix/picker",
 		"picker.ts",
 		include_str!("../../../packages/velix/src/picker.ts"),
+	),
+	(
+		"velix/list",
+		"list.ts",
+		include_str!("../../../packages/velix/src/list.ts"),
 	),
 	(
 		"velix/layout",
@@ -337,6 +357,7 @@ fn implementation(
 		("velix", "animate" | "spring") => Some("velix/animation"),
 		("velix", "Canvas") => Some("velix/canvas"),
 		("velix", "createForm") => Some("velix/form"),
+		("velix", "VirtualList") => Some("velix/list"),
 		(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
@@ -345,8 +366,8 @@ fn implementation(
 		) => Some("velix/core"),
 		(
 			"velix",
-			"Column" | "Container" | "Divider" | "Row" | "SafeAreaView" | "ScrollView" | "Spacer"
-			| "Stack",
+			"Column" | "Container" | "Divider" | "Grid" | "List" | "Row" | "SafeAreaView"
+			| "ScrollView" | "Spacer" | "Stack",
 		) => Some("velix/layout"),
 		("velix", "Checkbox" | "Icon" | "Progress" | "Radio" | "Slider" | "Spinner" | "Switch") => {
 			Some("velix/controls")
@@ -364,6 +385,8 @@ fn implementation(
 		("velix/device", "Clipboard") => Some("velix/clipboard"),
 		("velix/device", "Haptics") => Some("velix/haptics"),
 		("velix/device", "Screen") => Some("velix/screen"),
+		("velix/device", "Window") => Some("velix/window"),
+		("velix/device", "MenuBar") => Some("velix/menu"),
 		("velix/device", "FileSystem" | "createMemoryFileSystem") => Some("velix/files"),
 		_ => None,
 	}

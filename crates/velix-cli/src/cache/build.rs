@@ -50,6 +50,7 @@ impl Build {
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
 			camera: requested.camera && matches!(self.platform, "ios" | "android"),
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),
+			widgets: requested.widgets && self.platform == "android",
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
 			network: requested.network && matches!(self.platform, "ios" | "macos"),
@@ -146,6 +147,10 @@ impl Build {
 			if used {
 				features.push_str(name);
 			}
+		}
+
+		if self.features.widgets {
+			features.push_str(",widgets");
 		}
 
 		features

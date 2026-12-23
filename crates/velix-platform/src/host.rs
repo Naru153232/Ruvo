@@ -10,6 +10,26 @@ pub type Time = f64;
 /// Engineが読み込んだ画像の番号。画素はホストが持つ。
 pub type ImageId = u64;
 
+/// 端より先へスクロールしたときの見せ方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OverscrollStyle {
+	/// 端で止まる。
+	#[default]
+	None,
+	/// 中身がずれ、離すと戻る。iOSとmacOSの動き。
+	Bounce,
+	/// 中身が伸び、離すと戻る。Androidの動き。
+	Stretch,
+}
+
+/// スクロールの見せ方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScrollStyle {
+	pub overscroll: OverscrollStyle,
+	/// 動かしている間に、Engineがスクロールバーを描くか。
+	pub bars: bool,
+}
+
 /// Engineがホストに頼む処理。Engineの処理中に呼ばれるので、ここからEngineを呼び返さない。
 pub trait Platform {
 	/// `velix dev <名前>` で使う名前を返す。例: `macos`、`ios`。
@@ -37,6 +57,11 @@ pub trait Platform {
 	/// 文字入力の開始、位置の変化、終了(`None`)を伝える。
 	/// モバイルはキーボードを出し入れし、デスクトップはIMEの候補の位置を合わせる。
 	fn set_text_input(&mut self, _input: Option<TextInput>) {}
+
+	/// このOSでのスクロールの見せ方を返す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle::default()
+	}
 
 	/// ホスト以外が編集中の文字や選択範囲を変えたことを伝える。
 	fn text_input_changed(&mut self) {}
@@ -67,6 +92,22 @@ pub trait Platform {
 
 	/// 画面の設定を丸ごと置き換える。対応しない項目は無視する。
 	fn set_screen(&mut self, _options: crate::ScreenOptions) {}
+
+	/// アプリがウィンドウの題名、大きさ、全画面を変えられるかを返す。
+	fn supports_window(&self) -> bool {
+		false
+	}
+
+	/// ウィンドウの設定を丸ごと置き換える。
+	fn set_window(&mut self, _options: crate::WindowOptions) {}
+
+	/// アプリがメニューバーにメニューを加えられるかを返す。
+	fn supports_menu(&self) -> bool {
+		false
+	}
+
+	/// アプリが加えるメニューを丸ごと置き換える。選ばれたら Engine の `select_menu` を呼ぶ。
+	fn set_menu(&mut self, _menus: Vec<crate::Menu>) {}
 
 	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
 	fn service_support(&self) -> crate::ServiceSupport {
@@ -135,6 +176,17 @@ pub trait Platform {
 
 	/// まだ送っていない通知を取り消す。表示済みの許可画面は OS の判断に委ねる。
 	fn cancel_notification(&mut self, _token: u64) {}
+
+	/// ホーム画面などのウィジェットを含むアプリかを返す。
+	fn supports_widgets(&self) -> bool {
+		false
+	}
+
+	/// 計算済みの表示データを保存し、置かれているウィジェットの描き直しを OS に頼む。
+	/// 設定にない名前は [`DeviceError::Invalid`](crate::DeviceError::Invalid) で断る。
+	fn update_widget(&mut self, _name: &str, _content: &str) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
 
 	/// 利用者の操作に応じてクリップボードに書き、OS が通知した失敗を返す。
 	fn copy_text(&mut self, _text: &str) -> Result<(), crate::DeviceError> {
@@ -285,6 +337,8 @@ pub struct TextInput {
 	pub secure: bool,
 	/// 改行を入れられる欄か。
 	pub multiline: bool,
+	/// OS の入力の補助への希望。
+	pub hints: crate::InputHints,
 }
 
 /// 入力欄の外で選んだ文字の両端。文字はEngineの `selected_text` で読む。

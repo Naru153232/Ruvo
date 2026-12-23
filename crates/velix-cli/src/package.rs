@@ -26,7 +26,14 @@ pub struct Request {
 
 impl Request {
 	/// アプリの再ビルドに Rust の再コンパイルを必要としないように本体を再利用する。
-	pub fn build(&self, source: &Path, home: &Path, toolchain: &Toolchain) -> Result<()> {
+	///
+	/// 作成した配布物の大きさと場所を返す。
+	pub fn build(
+		&self,
+		source: &Path,
+		home: &Path,
+		toolchain: &Toolchain,
+	) -> Result<(u64, PathBuf)> {
 		let platform = self.platform;
 
 		ensure!(
@@ -85,6 +92,11 @@ impl Request {
 			location: features.location,
 			camera: features.camera,
 			biometrics: features.biometrics,
+			widgets: if features.widgets {
+				&self.config.widgets
+			} else {
+				&[]
+			},
 			resources,
 			name: &self.config.name,
 			version: &self.config.version,
@@ -93,14 +105,8 @@ impl Request {
 		};
 
 		driver.package(source, &artifact, &staging, &app)?;
-		let (size, path) = output.publish()?;
 
-		println!(
-			"{} を作成しました（{size} バイト） {}",
-			platform.name(),
-			path.display()
-		);
-		Ok(())
+		output.publish()
 	}
 }
 
@@ -148,20 +154,26 @@ pub struct CompiledApp<'a> {
 	pub camera: bool,
 	/// 生体認証を使う。
 	pub biometrics: bool,
+	/// 中身を送る処理を含むアプリのウィジェット。
+	pub widgets: &'a [crate::config::Widget],
 	pub resources: Vec<u8>,
 	/// Apple と Android の配布版に入れるアイコンと起動画面。
 	pub branding: Branding,
 }
 
+/// 文字列を HTML と XML のテキストや属性に埋め込めるようにする。
+pub fn escape(text: &str) -> String {
+	text.replace('&', "&amp;")
+		.replace('<', "&lt;")
+		.replace('>', "&gt;")
+		.replace('"', "&quot;")
+		.replace('\'', "&apos;")
+}
+
 impl CompiledApp<'_> {
 	/// アプリ名を HTML と XML のテキストや属性に埋め込めるようにする。
 	pub fn escaped_name(&self) -> String {
-		self.name
-			.replace('&', "&amp;")
-			.replace('<', "&lt;")
-			.replace('>', "&gt;")
-			.replace('"', "&quot;")
-			.replace('\'', "&apos;")
+		escape(self.name)
 	}
 
 	/// 画面コードと、スタイル・素材のデータを別のファイルとして保存する。
@@ -213,6 +225,7 @@ mod tests {
 			location: false,
 			camera: false,
 			biometrics: false,
+			widgets: &[],
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",

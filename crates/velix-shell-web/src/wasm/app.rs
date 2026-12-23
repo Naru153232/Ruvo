@@ -1,7 +1,10 @@
 //! Engine と描画、ブラウザの入力欄をまとめて持つ。
 
-use velix_engine::{EditCommand, Engine, Motion};
-use velix_platform::{Event, Renderer, ScriptError, TextInput, TextInputKind, Viewport};
+use velix_engine::{EditCommand, Engine, Motion, SelectionEnd};
+use velix_platform::{
+	AutoFill, Capitalize, EnterKey, Event, InputHints, Point, Renderer, ScriptError, TextInput,
+	TextInputKind, TextSelection, Viewport,
+};
 #[cfg(not(feature = "packaged"))]
 use velix_protocol::{EngineMessage, ServerMessage};
 
@@ -27,7 +30,7 @@ pub enum TextInputUpdate {
 	Start {
 		id: u64,
 		text: String,
-		numbers: [f32; 9],
+		numbers: [f32; 13],
 	},
 	Stop,
 }
@@ -192,6 +195,36 @@ impl App {
 		self.engine.platform_mut().is_text_input_stale |= has_changed;
 	}
 
+	/// ブラウザに伝えていない選択範囲があれば取り出す。
+	pub fn take_text_selection(&mut self) -> Option<Option<TextSelection>> {
+		self.engine.platform_mut().text_selection.take()
+	}
+
+	/// つまみで動かす、選択範囲の端を決める。
+	pub fn hold_selection(&mut self, end: SelectionEnd) {
+		self.engine.hold_selection(end);
+	}
+
+	/// 決めた端を、点に最も近い文字まで動かす。
+	pub fn extend_selection(&mut self, point: Point) {
+		self.engine.extend_selection(point);
+	}
+
+	/// 画面で選んだ文字があるかを返す。
+	pub fn has_selected_text(&self) -> bool {
+		self.engine.selected_text().is_some()
+	}
+
+	/// 画面で選んだ文字をコピーし、できたかを返す。
+	pub fn copy_selected_text(&mut self) -> bool {
+		self.engine.edit(EditCommand::Copy)
+	}
+
+	/// 画面の文字をすべて選び、選べたかを返す。
+	pub fn select_all_text(&mut self) -> bool {
+		self.engine.edit(EditCommand::SelectAll)
+	}
+
 	/// 複数行の入力欄のキャレットを動かす。
 	pub fn move_caret(&mut self, to: Motion, extend: bool) {
 		let has_moved = self.engine.edit(EditCommand::Move { to, extend });
@@ -252,7 +285,7 @@ impl TextInputUpdate {
 }
 
 /// 入力欄の状態を数値の並びにする。
-fn describe_input(input: &TextInput, state: &EditState) -> [f32; 9] {
+fn describe_input(input: &TextInput, state: &EditState) -> [f32; 13] {
 	let kind = match input.kind {
 		TextInputKind::Text => 0.0,
 		TextInputKind::Number => 1.0,
@@ -262,6 +295,7 @@ fn describe_input(input: &TextInput, state: &EditState) -> [f32; 9] {
 		TextInputKind::Search => 5.0,
 	};
 	let caret = input.caret;
+	let [enter_key, capitalize, autocorrect, fill] = describe_hints(&input.hints);
 
 	[
 		state.selection.start as f32,
@@ -273,5 +307,57 @@ fn describe_input(input: &TextInput, state: &EditState) -> [f32; 9] {
 		kind,
 		f32::from(u8::from(input.secure)),
 		f32::from(u8::from(input.multiline)),
+		enter_key,
+		capitalize,
+		autocorrect,
+		fill,
+	]
+}
+
+/// 入力の補助への希望を数値にする。指定がなければ -1。番号は `web/text-input.js` の並びと
+/// 一致させること。
+fn describe_hints(hints: &InputHints) -> [f32; 4] {
+	let enter_key = hints.enter_key.map(|key| match key {
+		EnterKey::Enter => 0,
+		EnterKey::Done => 1,
+		EnterKey::Go => 2,
+		EnterKey::Next => 3,
+		EnterKey::Previous => 4,
+		EnterKey::Search => 5,
+		EnterKey::Send => 6,
+	});
+	let capitalize = hints.capitalize.map(|capitalize| match capitalize {
+		Capitalize::None => 0,
+		Capitalize::Sentences => 1,
+		Capitalize::Words => 2,
+		Capitalize::Characters => 3,
+	});
+	let fill = hints.fill.map(|fill| match fill {
+		AutoFill::Off => 0,
+		AutoFill::Username => 1,
+		AutoFill::CurrentPassword => 2,
+		AutoFill::NewPassword => 3,
+		AutoFill::OneTimeCode => 4,
+		AutoFill::Name => 5,
+		AutoFill::GivenName => 6,
+		AutoFill::FamilyName => 7,
+		AutoFill::Email => 8,
+		AutoFill::Phone => 9,
+		AutoFill::Url => 10,
+		AutoFill::Organization => 11,
+		AutoFill::StreetAddress => 12,
+		AutoFill::Region => 13,
+		AutoFill::City => 14,
+		AutoFill::PostalCode => 15,
+		AutoFill::Country => 16,
+		AutoFill::CardNumber => 17,
+	});
+	let number = |value: Option<u8>| value.map_or(-1.0, f32::from);
+
+	[
+		number(enter_key),
+		number(capitalize),
+		number(hints.autocorrect.map(u8::from)),
+		number(fill),
 	]
 }
