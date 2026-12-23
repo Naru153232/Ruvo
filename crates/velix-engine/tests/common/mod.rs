@@ -20,6 +20,8 @@ pub struct Record {
 	pub sent: Vec<EngineMessage>,
 	pub logs: Vec<String>,
 	pub text_input: Option<TextInput>,
+	/// アプリが編集中の文字を変えたと知らされた回数。
+	pub text_input_changes: usize,
 	pub clipboard: String,
 	/// 画像として渡された番号とバイト列。
 	pub images: Vec<(ImageId, Vec<u8>)>,
@@ -66,6 +68,10 @@ impl Platform for TestPlatform {
 	/// 解放された画像を記録する。
 	fn release_image(&mut self, id: ImageId) {
 		self.0.borrow_mut().released_images.push(id);
+	}
+	/// 編集中の文字が変わった知らせを数える。
+	fn text_input_changed(&mut self) {
+		self.0.borrow_mut().text_input_changes += 1;
 	}
 	/// クリップボードを読む。
 	fn read_clipboard(&mut self) -> Option<String> {
