@@ -50,6 +50,7 @@ export function wheelPixels(delta, mode, pageSize) {
 	if (mode === WheelEvent.DOM_DELTA_LINE) {
 		return delta * LINE_HEIGHT;
 	}
+
 	return mode === WheelEvent.DOM_DELTA_PAGE ? delta * pageSize : delta;
 }
 
@@ -70,6 +71,7 @@ export function watchPointer(canvas, handlers) {
 	 */
 	const locate = (event) => {
 		const bounds = canvas.getBoundingClientRect();
+
 		return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
 	};
 	/**
@@ -80,15 +82,19 @@ export function watchPointer(canvas, handlers) {
 	 */
 	const forward = (phase) => (event) => {
 		lastType = event.pointerType;
+
 		if (phase === POINTER_DOWN) {
 			// 描画面の外で離しても、解放が届くようにする。
 			canvas.setPointerCapture(event.pointerId);
 		}
+
 		const kind = KINDS[/** @type {keyof typeof KINDS} */ (event.pointerType)] ?? KINDS.mouse;
 		const { pointerId: id, button } = event;
 		const modifiers = modifierBits(event);
+
 		handlers.onPointer({ phase, id, kind, button, modifiers, ...locate(event) });
 	};
+
 	canvas.addEventListener("pointerdown", forward(POINTER_DOWN));
 	canvas.addEventListener("pointermove", forward(POINTER_MOVE));
 	canvas.addEventListener("pointerup", forward(POINTER_UP));
@@ -126,6 +132,7 @@ function watchWheel(canvas, locate, onWheel) {
 		if (event.ctrlKey) {
 			return;
 		}
+
 		event.preventDefault();
 		onWheel({
 			...locate(event),
@@ -133,5 +140,6 @@ function watchWheel(canvas, locate, onWheel) {
 			deltaY: wheelPixels(event.deltaY, event.deltaMode, canvas.clientHeight),
 		});
 	};
+
 	canvas.addEventListener("wheel", handleWheel, { passive: false });
 }

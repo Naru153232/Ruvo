@@ -9,7 +9,11 @@ import { mount } from "./surface.js";
 async function start() {
 	const resources = fetch(new URL("resources.json", import.meta.url));
 	const [response] = await Promise.all([resources, import("./application.js")]);
-	if (!response.ok) throw new Error(`素材を読み込めません（${response.status}）`);
+
+	if (!response.ok) {
+		throw new Error(`素材を読み込めません（${response.status}）`);
+	}
+
 	await mount(await response.text());
 }
 

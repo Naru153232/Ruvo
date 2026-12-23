@@ -15,22 +15,36 @@ let previous;
 function diagnostic(error) {
 	const message = "TS" + error.code + " " + ts.flattenDiagnosticMessageText(error.messageText, "\n");
 	const file = error.file ? path.relative(root, error.file.fileName).split(path.sep).join("/") : "tsconfig.json";
-	if (!error.file || error.start === undefined) return { file, message };
+
+	if (!error.file || error.start === undefined) {
+		return { file, message };
+	}
+
 	const { line, character } = error.file.getLineAndCharacterOfPosition(error.start);
 	const prefix = error.file.text.slice(error.start - character, error.start);
+
 	return { file, line: line + 1, column: [...prefix].length + 1, message };
 }
 
 /** 設定や対象ファイルの追加・削除も毎回確認し、変更したソースの型を検査する。 */
 function check() {
 	const parsed = ts.readConfigFile(config, ts.sys.readFile);
-	if (parsed.error) return [diagnostic(parsed.error)];
+
+	if (parsed.error) {
+		return [diagnostic(parsed.error)];
+	}
+
 	const project = ts.parseJsonConfigFileContent(parsed.config, ts.sys, root, { noEmit: true }, config);
-	if (project.errors.length) return project.errors.map(diagnostic);
+
+	if (project.errors.length) {
+		return project.errors.map(diagnostic);
+	}
+
 	const host = ts.createIncrementalCompilerHost(project.options);
 	const program = ts.createSemanticDiagnosticsBuilderProgram(
 		project.fileNames, project.options, host, previous, undefined, project.projectReferences,
 	);
+
 	previous = program;
 	const issues = [
 		...program.getConfigFileParsingDiagnostics(),
@@ -39,6 +53,7 @@ function check() {
 		...program.getSyntacticDiagnostics(),
 		...program.getSemanticDiagnostics(),
 	];
+
 	return issues.filter((d) => d.category === ts.DiagnosticCategory.Error).slice(0, 30).map(diagnostic);
 }
 

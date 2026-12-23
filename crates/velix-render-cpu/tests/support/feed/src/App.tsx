@@ -7,6 +7,7 @@ const names = Array.from({ length: 60 }, (_, index) => "項目 " + (index + 1));
 /** 上の見出しは固定し、押すと数だけが変わる。 */
 export default function App(): import("velix/jsx-runtime").JSX.Element {
 	const count = state(0);
+
 	return (
 		<View className="screen">
 			<View className="header">

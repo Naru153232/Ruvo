@@ -9,6 +9,7 @@ type ViewProps = ElementProps["view"];
 function view(name: string, props: ViewProps): VNode {
 	const { class: given, className, ...rest } = props;
 	const names = [name, className ?? given].filter(Boolean).join(" ");
+
 	return jsx("view", { ...rest, class: names });
 }
 
@@ -21,6 +22,7 @@ export const Column: Component<ViewProps> = (props) => view("velix-column", prop
 /** 中身が収まらないときにスクロールする。`horizontal` で横向きにする。 */
 export const ScrollView: Component<ViewProps & { horizontal?: boolean }> = (props) => {
 	const { horizontal, ...rest } = props;
+
 	return view(horizontal ? "velix-scroll-view velix-horizontal" : "velix-scroll-view", rest);
 };
 

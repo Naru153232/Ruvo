@@ -20,6 +20,7 @@ const SNIFFED_BYTES = 1024;
 export function imageType(bytes) {
 	const head = new TextDecoder().decode(bytes.subarray(0, SNIFFED_BYTES)).trimStart();
 	const isMarkup = head.startsWith("<");
+
 	return isMarkup && (head.includes("<svg") || head.startsWith("<?xml")) ? "image/svg+xml" : "";
 }
 
@@ -48,6 +49,7 @@ export class Images {
 	load(id, source) {
 		const message = source.startsWith("blob:") ? "一時画像を読み込めません"
 			: `画像を読み込めません: ${source}`;
+
 		return this.decode(id, source, message);
 	}
 
@@ -59,6 +61,7 @@ export class Images {
 	 */
 	async loadData(id, bytes) {
 		const url = URL.createObjectURL(new Blob([bytes], { type: imageType(bytes) }));
+
 		await this.decode(id, url, "このブラウザでは読めない形式か、壊れたファイルです");
 		URL.revokeObjectURL(url);
 	}
@@ -74,18 +77,22 @@ export class Images {
 		this.pending.add(id);
 		const image = new Image();
 		let error = "";
+
 		try {
 			image.src = url;
 			await image.decode();
 		} catch {
 			error = failure;
 		}
+
 		if (!this.pending.delete(id)) {
 			return;
 		}
+
 		if (!error) {
 			this.loaded.set(id, image);
 		}
+
 		this.onLoad(id, image.naturalWidth, image.naturalHeight, error);
 	}
 

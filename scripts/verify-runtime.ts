@@ -74,6 +74,7 @@ function checkFeatures(name: string, bytes: Buffer): void {
 
 	if (name === "velix-shell-ios") {
 		assert.equal(bytes.includes("CoreHaptics.framework"), haptics, "iOS の触覚 API");
+		assert.equal(bytes.includes("imagePickerControllerDidCancel:"), camera, "iOS の撮影処理");
 	}
 
 	if (["velix-shell-macos", "velix-shell-ios", "libvelix_shell_android.so"].includes(name)) {
