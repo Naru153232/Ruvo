@@ -63,6 +63,12 @@ fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static st
 			"ボタンを押したときに写真を一枚撮り、画面に表示します。".to_owned(),
 		));
 	}
+	if data.location && macos {
+		values.push((
+			"NSLocationUsageDescription",
+			"操作したときに、おおよその位置を一度だけ確認します。".to_owned(),
+		));
+	}
 	values
 }
 
@@ -101,17 +107,17 @@ pub(super) fn package(
 mod tests {
 	use super::*;
 
-	/// カメラを使う iOS の配布版だけに、利用目的の文を足す。
+	/// カメラを使う iOS と、位置を使う macOS の配布版だけに、利用目的の文を足す。
 	#[test]
 	fn explains_only_the_used_permissions() {
-		let keys = |camera, macos| {
+		let keys = |camera, location, macos| {
 			let app = crate::package::CompiledApp {
 				name: "旅の一枚",
 				version: "1.0.0",
 				identifier: "com.example.app",
 				js: String::new(),
 				notifications: false,
-				location: false,
+				location,
 				camera,
 				resources: Vec::new(),
 			};
@@ -119,9 +125,17 @@ mod tests {
 			assert!(values.iter().all(|(_, value)| !value.is_empty()));
 			values.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
 		};
-		let base = keys(false, false);
+		let base = keys(false, false, false);
 		assert!(!base.iter().any(|key| key.ends_with("UsageDescription")));
-		assert_eq!(keys(true, true), base);
-		assert_eq!(keys(true, false).last(), Some(&"NSCameraUsageDescription"));
+		assert_eq!(keys(true, false, true), base);
+		assert_eq!(keys(false, true, false), base);
+		assert_eq!(
+			keys(true, false, false).last(),
+			Some(&"NSCameraUsageDescription")
+		);
+		assert_eq!(
+			keys(false, true, true).last(),
+			Some(&"NSLocationUsageDescription")
+		);
 	}
 }

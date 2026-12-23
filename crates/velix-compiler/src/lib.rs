@@ -27,6 +27,7 @@ mod package;
 mod packages;
 mod parallel;
 mod references;
+mod release;
 mod resolve;
 mod script;
 mod sdk;

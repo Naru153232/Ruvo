@@ -20,11 +20,36 @@ export function jsx(type: VNode["type"], props: Record<string, any>, key?: Key):
 
 export const jsxs: typeof jsx = jsx;
 
+/**
+ * `<Text {...props} key="a">` のように、属性の展開より後に key を書いた JSX が呼ぶ。
+ * key は属性の中に、子は 3 番目以降の引数に入って届く。
+ */
+export function createElement(
+	type: VNode["type"],
+	props: Record<string, any> | null,
+	...children: Child[]
+): VNode {
+	const { key, ...rest } = props ?? {};
+
+	if (children.length === 1) {
+		rest.children = children[0];
+	} else if (children.length > 1) {
+		rest.children = children;
+	}
+
+	return { type, props: rest, key: key ?? null };
+}
+
 export type PointerEvent = {
 	type: string;
 	pointerId: number;
 	x: number;
 	y: number;
+	/** 通知先の左上からの位置と、通知先の大きさ。 */
+	offsetX: number;
+	offsetY: number;
+	width: number;
+	height: number;
 	pointerType: "mouse" | "touch" | "pen";
 	button: number;
 	stopPropagation(): void;

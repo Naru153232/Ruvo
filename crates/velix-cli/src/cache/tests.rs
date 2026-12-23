@@ -71,6 +71,7 @@ fn host_keys_follow_target_and_development_dependencies() {
 			"velix-notifications-apple",
 			[true, false, false, false, false],
 		),
+		("velix-location-apple", [true, false, false, false, false]),
 		("velix-js-jsc", [true, true, false, false, false]),
 		("velix-js-quickjs", [false, false, true, false, true]),
 		("velix-render-cpu", [true, true, true, false, true]),
@@ -243,11 +244,12 @@ fn inventory_detects_damage_without_deleting() {
 	assert_eq!(fs::read_to_string(artifact).unwrap(), "NG");
 }
 
-/// 位置取得の明示的な指定は Android の配布ホストだけを切り替える。
+/// 位置取得の明示的な指定は、対応する Android と macOS の配布ホストだけを切り替える。
 #[test]
-fn location_changes_only_the_android_cache() {
+fn location_changes_only_the_supported_caches() {
 	let source = source();
 	for platform in ["android", "macos", "ios", "web", "headless"] {
+		let supported = matches!(platform, "android" | "macos");
 		let key = |location| {
 			let mut b = Build {
 				platform,
@@ -262,11 +264,11 @@ fn location_changes_only_the_android_cache() {
 			);
 			assert_eq!(
 				b.cargo_features().contains("location"),
-				platform == "android" && location
+				supported && location
 			);
 			engine_key(source.path(), &toolchain(), &b).unwrap()
 		};
-		assert_eq!(key(true) != key(false), platform == "android");
+		assert_eq!(key(true) != key(false), supported);
 	}
 }
 
