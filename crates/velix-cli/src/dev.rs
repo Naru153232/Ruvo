@@ -15,7 +15,9 @@ use velix_compiler::Compiler;
 use velix_protocol::{EngineMessage, ServerMessage, Update};
 
 /// 監視と通信を確認する間隔。
-const TICK: Duration = Duration::from_millis(15);
+const TICK: Duration = Duration::from_millis(25);
+/// 保存の直後だけ短く待ち、端末からの応答を速やかに処理する。
+const ACTIVE_TICK: Duration = Duration::from_millis(3);
 
 /// 起動する相手。
 pub struct Target {
@@ -53,9 +55,16 @@ pub fn run(
 	eprintln!("Engine の接続を待っています（終了は Ctrl+C）");
 
 	let mut failure = None;
+	let mut updated = Instant::now();
 	while !stop.load(Ordering::SeqCst) && !apps.is_empty() {
-		if let Some(paths) = changes.poll(TICK)? {
+		let interval = if updated.elapsed() < Duration::from_millis(120) {
+			ACTIVE_TICK
+		} else {
+			TICK
+		};
+		if let Some(paths) = changes.poll(interval)? {
 			send_changes(&mut state, &mut server, &paths);
+			updated = Instant::now();
 		}
 		handle_events(&state, &mut server);
 		reap(&mut apps, &mut failure, &stop)?;

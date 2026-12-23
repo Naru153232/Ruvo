@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use notify::{EventKind, RecursiveMode, Watcher};
 
 /// 最後のイベントからこれだけ静かになったら、まとめて1回分にする。
-const QUIET: Duration = Duration::from_millis(30);
+const QUIET: Duration = Duration::from_millis(8);
 /// 書き込みが続いても、最初のイベントからこれ以上は待たない。
 const MAX_WAIT: Duration = Duration::from_millis(300);
 const EXTENSIONS: [&str; 7] = ["ts", "tsx", "js", "jsx", "mjs", "css", "json"];
@@ -57,9 +57,22 @@ impl Changes {
 
 	/// 最大 `timeout` だけ待ち、まとまった変更があれば返す。
 	pub fn poll(&mut self, timeout: Duration) -> Result<Option<Vec<PathBuf>>> {
-		let mut received = self.rx.recv_timeout(timeout);
+		let until = Instant::now() + timeout;
 		loop {
-			match received {
+			// 次の定期確認よりも保存の集約期限が早ければ、期限に合わせて起こす。
+			let deadline = if self.pending.is_empty() {
+				until
+			} else {
+				until.min(self.last + QUIET).min(self.first + MAX_WAIT)
+			};
+			let now = Instant::now();
+			if now >= deadline && !timeout.is_zero() {
+				break;
+			}
+			match self
+				.rx
+				.recv_timeout(deadline.saturating_duration_since(now))
+			{
 				Ok(path) => {
 					let now = Instant::now();
 					if self.pending.is_empty() {
@@ -71,7 +84,6 @@ impl Changes {
 				Err(RecvTimeoutError::Timeout) => break,
 				Err(RecvTimeoutError::Disconnected) => anyhow::bail!("ファイル監視が止まりました"),
 			}
-			received = self.rx.recv_timeout(Duration::ZERO);
 		}
 		let due = !self.pending.is_empty()
 			&& (self.last.elapsed() >= QUIET || self.first.elapsed() >= MAX_WAIT);
