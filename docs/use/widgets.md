@@ -89,7 +89,7 @@ export default function App() {
 | 文字 | `color`、`font-size`、`font-weight`（600 以上を太字にする）、`text-align`、`white-space: nowrap` |
 | 読み上げ | `aria-label` |
 
-`margin`、枠線、影、グラデーション、変形、透明度、画像、ボタン、入力欄は使えません。反映できない CSS の名前はアプリのログに出ます。`justify-content` の `space-around` と `space-evenly` は `space-between` と同じ配置になり、`Text` の中の部分ごとの書式は一番外側にそろいます。Android 11 以前では `width`、`height`、`border-radius` も効かず、明暗の切り替えは次の更新で反映されます。
+`display: grid`、`margin`、枠線、影、グラデーション、変形、透明度、画像、ボタン、入力欄は使えません。反映できない CSS の名前はアプリのログに出ます。`justify-content` の `space-around` と `space-evenly` は `space-between` と同じ配置になり、`Text` の中の部分ごとの書式は一番外側にそろいます。Android 11 以前では `width`、`height`、`border-radius` も効かず、明暗の切り替えは次の更新で反映されます。
 
 ## 制限
 

@@ -119,6 +119,7 @@ final class VelixView extends SurfaceView
 	private final Camera camera;
 	private final Widgets widgets;
 	private final Accessibility accessibility;
+	private final FoldObserver fold;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable wake = this::onWake;
 	private final int[] output = new int[Native.OUTPUT_SIZE];
@@ -152,6 +153,7 @@ final class VelixView extends SurfaceView
 		positioning = DeviceFeatures.location(this, context, handler);
 		widgets = DeviceFeatures.widgets(context);
 		accessibility = new Accessibility(this);
+		fold = new FoldObserver(context, handler, this::updateMetrics);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
 		setFocusable(true);
 		setFocusableInTouchMode(true);
@@ -199,6 +201,7 @@ final class VelixView extends SurfaceView
 			positioning.close();
 		}
 
+		fold.close();
 		handler.removeCallbacksAndMessages(null);
 		Choreographer.getInstance().removeFrameCallback(this);
 		Native.destroy(host);
@@ -212,6 +215,8 @@ final class VelixView extends SurfaceView
 		}
 
 		WindowMetrics metrics = new WindowMetrics(this, insets);
+
+		fold.write(metrics.values);
 
 		if (host != 0) {
 			Native.resize(host, metrics.values, metrics.dark, metrics.reducedMotion);

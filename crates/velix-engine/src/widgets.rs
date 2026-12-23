@@ -427,6 +427,7 @@ impl Builder<'_> {
 					|| layout.max_width.is_some()
 					|| layout.max_height.is_some(),
 			),
+			("display: grid", layout.display == Display::Grid),
 			("margin", layout.margin != initial.margin),
 			("position", layout.position != initial.position),
 			("order", layout.order != 0),

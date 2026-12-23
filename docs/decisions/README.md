@@ -21,9 +21,10 @@
 | [017 変換結果の保存](compiler-cache.md) | 再利用の条件、破損時の再変換、容量の上限 | 採用 |
 | [018 入力欄の元に戻す操作と複数行の編集](text-editing.md) | 履歴の持ち主、戻る単位、アプリの修正との整合 | 採用 |
 | [019 コンポーネント単位の再評価](partial-update.md) | 依存の記録、評価する範囲、属性の照合、失敗時の予約 | 採用 |
-| [020 Canvas、Video、WebView](media-components.md) | SDK の型の案、各ホストの処理 | 提案 |
+| [020 Canvas、Video、WebView](media-components.md) | SDK の型の案、各ホストの処理 | Canvas は実装済み、残りは提案 |
 | [022 OS のサービスへの依頼](services.md) | 通信などの共通の境界、番号の照合、秘密を記録しない型 | 採用。動作は未検証 |
-| [023 ホーム画面のウィジェット](widgets.md) | 表示データの形式、OS ごとの制約、Swift の範囲、更新の時機 | Android を実装。iOS、macOS、Windows は提案。動作は未検証 |
 | [021 変わった部分だけの再描画](redraw.md) | 命令の比較、範囲の見積もり、前の画素の再利用 | 実装済み。検証まで初期状態は無効 |
+| [023 Grid の配置](grid.md) | 独自実装の範囲、列と行の計算、Chromium との差 | 採用 |
+| [024 ホーム画面のウィジェット](widgets.md) | 表示データの形式、OS ごとの制約、Swift の範囲、更新の時機 | Android を実装。iOS、macOS、Windows は提案。動作は未検証 |
 
 各記録には背景、課題、比較した案、判断と根拠、制約、見直す条件を残します。

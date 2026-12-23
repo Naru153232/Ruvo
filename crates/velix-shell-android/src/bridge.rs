@@ -25,7 +25,7 @@ use velix_engine::EditCommand;
 #[cfg(feature = "haptics")]
 use velix_platform::Impact;
 use velix_platform::{
-	DeviceError, DeviceSupport, Lifecycle, LogLevel, ScreenOptions, ScreenOrientation,
+	DeviceError, DeviceSupport, Fold, Lifecycle, LogLevel, Rect, ScreenOptions, ScreenOrientation,
 	StatusBarContent,
 };
 
@@ -502,7 +502,24 @@ fn metrics(
 		ime_bottom,
 		font_scale,
 		high_contrast,
+		fold_left,
+		fold_top,
+		fold_width,
+		fold_height,
+		fold_state,
+		fold_separating,
 	] = floats(env, array)?;
+
+	let fold = (fold_state != 0.0).then(|| Fold {
+		bounds: Rect {
+			x: fold_left,
+			y: fold_top,
+			width: fold_width,
+			height: fold_height,
+		},
+		half_opened: fold_state == 2.0,
+		separating: fold_separating != 0.0,
+	});
 
 	Ok(WindowMetrics {
 		width,
@@ -514,6 +531,7 @@ fn metrics(
 		dark,
 		reduced_motion,
 		high_contrast: high_contrast != 0.0,
+		fold,
 	})
 }
 
