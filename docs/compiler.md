@@ -26,6 +26,8 @@ SDK は import をたどって必要なモジュールを初回に変換しま�
 
 `velix/device` の名前付き import は型の消去後に実装単位に分けます。`Platform` の参照だけでは触覚を同梱しません。名前空間や再公開では安全のため全体を残します。[機能を選ぶ仕組み](decisions/features.md) と [変換テスト](../crates/velix-compiler/tests/features.rs) を参照してください。
 
+[ローカル通知](api/notifications.md) は `velix/notifications` を専用の入口にしています。`velix/device` の全体、型、テスト用の `velix/notification-mock` を読み込んでも、通知を使わない配布用アプリに権限は加わりません。
+
 スクリプトは変換結果が変わったものだけを送信します。依存元の再評価を決めるのは受信側です。CSS の順序や中身が変わるとスタイル一覧を送り直し、削除は ID で通知します。アセットは変更したデータだけを送ります。
 
 ## 制限

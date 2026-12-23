@@ -1,4 +1,4 @@
-/** 検査用の小さな APK を作り、今回生成した対象アプリの中でだけ入力の検査を実行する。 */
+/** 検査用の小さな APK を作り、今回生成した対象アプリの中でだけ端末機能を検査する。 */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
@@ -55,7 +55,7 @@ function compile(dir, id, target) {
 
 /** 検査専用のアプリ ID と実行結果を照合し、成功・失敗にかかわらずテスト APK を外す。 */
 export function verifyInput(root, target, adb) {
-	assert.match(target, /^dev\.velix\.verify\.v\d+\.(input|touch)$/);
+	assert.match(target, /^dev\.velix\.verify\.v\d+\.(input|touch|notifications|denied)$/);
 	const id = target + ".tests";
 	const apk = compile(join(root, id), id, target);
 	assert.equal(adb("shell", "pm", "list", "packages", id).trim(), "");
@@ -64,7 +64,7 @@ export function verifyInput(root, target, adb) {
 		const result = adb("shell", "am", "instrument", "-w", "-r", id + "/" + runner);
 		assert.match(result, /INSTRUMENTATION_CODE: -1\s*$/);
 		assert(result.includes("OK " + target), result);
-		console.log("入力の検査に成功しました", target);
+		console.log("端末 API の検査に成功しました", target);
 	} finally {
 		assert.match(adb("uninstall", id), /Success/);
 	}

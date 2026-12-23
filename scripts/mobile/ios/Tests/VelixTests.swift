@@ -1,4 +1,5 @@
 // iOS シミュレーター上の Velix 同梱版を、画面に公開された要素から操作する。
+import UserNotifications
 import XCTest
 
 @MainActor
@@ -6,6 +7,9 @@ final class VelixTests: XCTestCase {
 	/// 検査用アプリに限定し、最初の不一致で操作を中断する。
 	private func openSample(_ name: String) -> XCUIApplication {
 		continueAfterFailure = false
+		if name == "notifications" || name == "denied" {
+			waitForNotifications()
+		}
 		let app = XCUIApplication(bundleIdentifier: "dev.velix.verify." + name)
 		app.launch()
 		addTeardownBlock {
@@ -14,9 +18,80 @@ final class VelixTests: XCTestCase {
 		return app
 	}
 
+	/// 新規端末の起動直後は通知サービスの準備に時間がかかる。許可を求めずランナー自身で照会する。
+	private func waitForNotifications() {
+		#if targetEnvironment(simulator)
+		let ready = expectation(description: "検査用端末の通知サービスが照会に応答する")
+		UNUserNotificationCenter.current().getNotificationSettings { _ in ready.fulfill() }
+		wait(for: [ready], timeout: 100)
+		#else
+		XCTFail("検査用シミュレーターが必要です")
+		#endif
+	}
+
 	/// 使用する要素の表示が確定するまで待つ。
 	private func visible(_ item: XCUIElement) {
 		XCTAssertTrue(item.waitForExistence(timeout: 6))
+	}
+
+	/// このテストで作った通知サンプルの確認画面を、専用シミュレーターで一度だけ操作する。
+	private func decide(_ app: XCUIApplication, allow: Bool) {
+		#if targetEnvironment(simulator)
+		visible(app.staticTexts["お茶の時間"])
+		// 初回起動中に OS の照会が期限を過ぎたときは、案内を確認して一度だけ再照会する。
+		let states = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["未設定", "未確認"]))
+		XCTAssertTrue(states.firstMatch.waitForExistence(timeout: 12))
+		if app.staticTexts["未確認"].exists {
+			visible(app.staticTexts["処理できませんでした。再確認してください"])
+			XCTAssertFalse(app.buttons["通知の許可を求める"].exists)
+			XCTAssertFalse(app.buttons["通知を送る"].exists)
+			app.buttons["設定を再確認"].tap()
+		}
+		XCTAssertTrue(app.staticTexts["未設定"].waitForExistence(timeout: 10))
+		app.buttons["設定を再確認"].tap()
+		visible(app.buttons["通知の許可を求める"])
+		app.buttons["通知の許可を求める"].tap()
+		let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		let alert = system.alerts.firstMatch
+		visible(alert)
+		let message = ([alert.label] + alert.staticTexts.allElementsBoundByIndex.map(\.label))
+			.joined(separator: " ")
+		XCTAssertTrue(message.contains("VelixTeaTest"))
+		XCTAssertTrue(message.contains("通知") || message.localizedCaseInsensitiveContains("notification"))
+		let names = allow ? ["Allow", "許可"] : ["Don’t Allow", "Don't Allow", "許可しない"]
+		let answer = alert.buttons.matching(NSPredicate(format: "label IN %@", names))
+		XCTAssertEqual(answer.count, 1)
+		answer.element.tap()
+		#else
+		XCTFail("検査用シミュレーターが必要です")
+		#endif
+	}
+
+	/// 許可後に投稿の操作を分け、OS が受け付けたことと再起動後の許可を確認する。
+	func testNotifications() {
+		let app = openSample("notifications")
+		decide(app, allow: true)
+		visible(app.staticTexts["オン"])
+		visible(app.staticTexts["この端末に今すぐ一件だけ送ります"])
+		app.buttons["通知を送る"].tap()
+		visible(app.staticTexts["通知を送信しました"])
+		app.terminate()
+		app.launch()
+		visible(app.staticTexts["オン"])
+	}
+
+	/// 別の検査用アプリで拒否し、設定を調べても再度の申請や投稿を行わないことを確認する。
+	func testDenial() {
+		let app = openSample("denied")
+		decide(app, allow: false)
+		visible(app.staticTexts["オフ"])
+		app.buttons["設定を再確認"].tap()
+		visible(app.staticTexts["オフ"])
+		XCTAssertFalse(app.buttons["通知の許可を求める"].exists)
+		XCTAssertFalse(app.buttons["通知を送る"].exists)
+		app.terminate()
+		app.launch()
+		visible(app.staticTexts["オフ"])
 	}
 
 	/// 同じ操作を縦と横で行い、ホーム画面を挟んでカウンターを維持する。

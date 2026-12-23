@@ -1,7 +1,12 @@
-/** 検査用同梱版の画面に複数指と IME の操作を送り、入力後の表示を確かめる。 */
+/** 検査用同梱版の画面に複数指、IME、通知の操作を送り、結果を確かめる。 */
 package dev.velix.checks;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.os.Build;
+import android.service.notification.StatusBarNotification;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.Intent;
@@ -36,13 +41,14 @@ public final class VelixChecks extends Instrumentation {
 		int code = Activity.RESULT_CANCELED;
 		try {
 			target = getTargetContext().getPackageName();
-			check(target.matches("dev\\.velix\\.verify\\.v[0-9]+\\.(touch|input)"), "対象の識別子");
+			check(target.matches("dev\\.velix\\.verify\\.v[0-9]+\\.(touch|input|notifications|denied)"), "対象の識別子");
 			window = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
 			activity = startActivitySync(new Intent()
 					.setClassName(target, "dev.velix.shell.MainActivity")
 					.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
 			if (target.endsWith(".touch")) touches();
-			else composition();
+			else if (target.endsWith(".input")) composition();
+			else notifications(target.endsWith(".notifications"));
 			result.putString("stream", "OK " + target + "\n");
 			code = Activity.RESULT_OK;
 		} catch (Throwable error) {
@@ -80,6 +86,80 @@ public final class VelixChecks extends Instrumentation {
 			SystemClock.sleep(75);
 		} while (SystemClock.uptimeMillis() < limit);
 		throw new AssertionError("表示を確認できません " + (label == null ? "入力欄" : label));
+	}
+
+	/** この検査専用アプリが開いた標準の通知ダイアログに限定して選択する。 */
+	private void decide(boolean allow) {
+		AccessibilityServiceInfo service = window.getServiceInfo();
+		service.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+		window.setServiceInfo(service);
+		String name = activity.getApplicationInfo().loadLabel(activity.getPackageManager()).toString();
+		check(name.matches("VelixTeaTest[0-9]{6}"), "検査用アプリ名");
+		check(visible("通知の許可を求める").performAction(AccessibilityNodeInfo.ACTION_CLICK), "許可の照会");
+		String stage = "アプリの応答待ち";
+		long limit = SystemClock.uptimeMillis() + 6000;
+		do {
+			SystemClock.sleep(120);
+			AccessibilityNodeInfo root = window.getRootInActiveWindow();
+			if (root == null || root.getPackageName() == null) continue;
+			String owner = root.getPackageName().toString();
+			if (target.equals(owner)) {
+				if (find(root, "オフ") != null) stage = "アプリで拒否";
+				else if (find(root, "通知の許可を求める") != null) stage = "アプリの許可ボタン";
+				continue;
+			}
+			check(owner.matches("com[.](google[.])?android[.]permissioncontroller"), "OS の許可画面");
+			stage = "検査対象の名前を照合中";
+			if (root.findAccessibilityNodeInfosByText(name).isEmpty()) continue;
+			boolean notification = !root.findAccessibilityNodeInfosByText("notification").isEmpty()
+					|| !root.findAccessibilityNodeInfosByText("通知").isEmpty();
+			check(notification, "通知専用の確認");
+			String button = allow ? "permission_allow_button" : "permission_deny_button";
+			var choices = root.findAccessibilityNodeInfosByViewId(owner + ":id/" + button);
+			if (choices.isEmpty() && !owner.equals("com.android.permissioncontroller")) {
+				choices = root.findAccessibilityNodeInfosByViewId("com.android.permissioncontroller:id/" + button);
+			}
+			stage = "対象ボタンの数 " + choices.size();
+			if (choices.size() == 1 && choices.get(0).isVisibleToUser() && choices.get(0).isEnabled()) {
+				check(choices.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK), "回答の選択");
+				return;
+			}
+		} while (SystemClock.uptimeMillis() < limit);
+		throw new AssertionError("検査アプリ用の許可画面を確認できません " + stage);
+	}
+
+	/** 他アプリの通知を読まず、検査用アプリが出した一件の識別子、本文、置換を調べる。 */
+	private void notifications(boolean allow) {
+		NotificationManager center = activity.getSystemService(NotificationManager.class);
+		visible("お茶の時間");
+		check(center.getActiveNotifications().length == 0, "起動時は投稿しない");
+		if (Build.VERSION.SDK_INT >= 33) {
+			visible("未設定");
+			decide(allow);
+			visible(allow ? "オン" : "オフ");
+			check(center.getActiveNotifications().length == 0, "許可だけでは投稿しない");
+			if (!allow) {
+				check(visible("設定を再確認").performAction(AccessibilityNodeInfo.ACTION_CLICK), "再確認");
+				visible("オフ");
+				check(find(window.getRootInActiveWindow(), "通知を送る") == null, "拒否時の投稿禁止");
+				check(find(window.getRootInActiveWindow(), "通知の許可を求める") == null, "再申請なし");
+				return;
+			}
+		}
+		for (int i = 0; i < 2; i++) {
+			check(visible("通知を送る").performAction(AccessibilityNodeInfo.ACTION_CLICK), "投稿の押下");
+			visible("通知を送信しました");
+			SystemClock.sleep(500);
+			StatusBarNotification[] entries = center.getActiveNotifications();
+			check(entries.length == 1, "一件だけ投稿");
+			check(target.equals(entries[0].getPackageName()), "自分の通知");
+			check("velix.local".equals(entries[0].getTag()), "同じ識別子");
+			Notification item = entries[0].getNotification();
+			check("お茶の時間".contentEquals(item.extras.getCharSequence(Notification.EXTRA_TITLE)), "題名");
+			check("温かい一杯で、ひと息つきませんか。".contentEquals(
+					item.extras.getCharSequence(Notification.EXTRA_TEXT)), "本文");
+		}
+		center.cancel("velix.local", 1);
 	}
 
 	/** メインスレッドで前面の画面を照合する。検査用ビューの外に入力を送らない。 */

@@ -9,10 +9,13 @@ const cli = resolve(process.env.CARGO_TARGET_DIR ?? "target", "release/velix");
 export function buildSample(root, os, name, id) {
 	const dir = join(root, name);
 	execFileSync(cli, ["create", dir]);
-	cpSync(join("examples", name, "src"), join(dir, "src"), { recursive: true });
+	const sample = name === "denied" ? "notifications" : name;
+	const suffix = os === "android" ? id.match(/\.v(\d+)\./)?.[1].slice(-6) ?? "" : "";
+	const label = sample === "notifications" ? "VelixTeaTest" + suffix : "Velix";
+	cpSync(join("examples", sample, "src"), join(dir, "src"), { recursive: true });
 	writeFileSync(join(dir, "velix.config.ts"),
 		'/** 今回の検証にだけ使うアプリ ID。 */\nimport { defineConfig } from "velix/config";\n' +
-		'export default defineConfig({ name: "Velix", appId: "' + id + '" });\n');
+		'export default defineConfig({ name: "' + label + '", appId: "' + id + '" });\n');
 	execFileSync(cli, ["build", os, "--root", dir, "--optimize", "size"]);
 	return join(dir, "dist", os, os === "ios" ? "Velix.app" : "Velix.apk");
 }

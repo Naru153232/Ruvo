@@ -19,6 +19,7 @@
 | Phase 7 | [画面の配色](../examples/preferences/src/App.tsx) と [設定の読み書き](../crates/velix-engine/tests/storage.rs) | Mac、iOS シミュレーター、Android エミュレーターで開発用と同梱版を各 2 回起動し、日本語と絵文字の保存・確認・削除と前回の値の復元を検査。Web で再読み込み、設定の初期化、同じポートを使った別プロジェクトとの分離を確認 |
 | Phase 7 | [和の色見本](../examples/device/src/App.tsx) と [端末操作](../crates/velix-engine/tests/device.rs) | Android の APK で「茜色」をタップし、ホームから復帰後も色コードと選択が一致。コピーと触覚の要求はテスト用の記録先で確認 |
 | Phase 7 | [テキストファイル](api/files.md) と [実ファイルの検査](../crates/velix-storage/tests/files.rs) | 同梱版を Mac、iOS シミュレーター、Android エミュレーター、ローカルの Web で 2 回開き、同名作成の拒否、先頭の BOM、改行、NUL、日本語と絵文字の復元、一覧、中止、削除、起動回数 1 → 2 を確認 |
+| Phase 7 | [お茶の時間](../examples/notifications/src/App.tsx) と [許可と中止の試験](../crates/velix-engine/tests/notifications.rs) | iOS と Android の仮想端末で許可と拒否、投稿を確認。iOS は再起動後の許可状態、Android は登録された日本語の題名と本文、一件への置き換えも確認。Mac と Web は設定の照会だけを行い、利用者の通知設定は変更せず。Web の許可と投稿は代役で検査 |
 | 機能の選択 | `velix inspect --json` と [同梱版の検査](../scripts/verify-runtime.mjs) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
 | 文字揃え | [ネイティブ版](../crates/velix-text-parley/tests/layout.rs) と [Web](../crates/velix-shell-web/tests/text.rs) | 中央と末尾の位置、折り返しと両端揃え、ネイティブの字形・選択範囲・キャレットの位置を検査 |
 | 読書メモ | [読書ノートの保存試験](../crates/velix-engine/tests/navigation.rs) | iOS と Android で入力、保存、再起動後の復元、削除の取り消しと確定、再起動後の空の一覧を確認。Web は日本語の保存と再読み込み、削除を確認。QuickJS で排他制御の競合を再現し、読み込みの再試行と保存失敗時の下書き保持を検査 |
@@ -42,13 +43,30 @@
 | 検証 | 結果 |
 |---|---|
 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | 成功 |
-| `cargo test --locked --workspace` | 通常 350 件成功。標準で保留の 5 件も個別に実行して成功 |
+| `cargo test --locked --workspace` | 通常 359 件成功。標準で保留の 5 件も個別に実行して成功 |
 | 個別に実行した 5 件 | Node.js を使う型エラーからの復帰と再整形、AVD 接続、QuickJS と JavaScriptCore の反復更新 |
-| SDK と Web | TypeScript の厳密な型検査、SDK 70 件、Web 11 件、SDK 単体の Hello とカウンター例が成功 |
-| サンプル | 8 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
-| モバイルの画面 | [同梱版の統合テスト](mobile-testing.md) で iOS と Android の各 6 サンプルが成功。文字とボタンの識別、画面の回転、復帰、英数字入力、消去、遷移、保存の復元、選色、2 本指の操作と日本語の編集を確認。iOS は画面操作 6 件とテストホスト 1 件、Android は画面操作 6 件とアプリ内の入力検査 2 件 |
-| ホストの追加検査 | macOS は 4 通り、iOS と Android は 8 通りの同梱用 feature で Clippy が成功。Android は開発版と同梱版 8 通りの JNI 試験も成功 |
+| SDK と Web | TypeScript の厳密な型検査、SDK 77 件、Web 11 件、SDK 単体の Hello とカウンター例が成功 |
+| サンプル | 9 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
+| モバイルの画面 | [同梱版の統合テスト](mobile-testing.md) で iOS と Android の各 7 サンプルが成功。文字とボタンの識別、画面の回転、復帰、英数字入力、消去、遷移、保存の復元、選色、2 本指の操作、日本語の編集、通知の許可と拒否を確認。iOS は画面操作 8 件とテストホスト 1 件、Android は画面操作 8 件とアプリ内の API 検査 4 件 |
+| ホストの追加検査 | macOS は 8 通り、iOS と Android は 16 通りの同梱用 feature で Clippy が成功。Android は開発版と同梱版 16 通りの JNI 試験も成功 |
 | 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.mjs) と [ネイティブ](../scripts/verify-runtime.mjs) の既知の開発用識別子の照合を含む |
+
+## 通知サービスの応答がない場合
+
+作成直後の iOS 27.2 シミュレーターで、通知設定の照会が返らない事例がありました。アプリを一度開き直しても改善しない場合があります。アプリ側では許可を推測せず、8 秒で照会を終了して手動で再確認できるようにしました。[QuickJS と JavaScriptCore の検査](../crates/velix-engine/tests/notifications.rs)では、二回の失敗、古い回答の破棄、三回目の復旧を確認します。端末側の準備状況は [XCTest](mobile-testing.md) の事前照会で区別します。通知の二件を単独で実行したとき、事前照会を含めて最初のアプリを開き始めるまで 41.35 秒でした。
+
+## ローカル通知を使うアプリの計測
+
+[お茶の時間](../examples/notifications) を `/usr/bin/time -lp target/release/velix build ios --root examples/notifications --optimize size` で作り、Android、macOS、Web も対象名を替えて一回ずつ計測しました。ホストのビルド済みキャッシュを利用しています。最大 RSS はビルド時に `time` が報告した値です。成果物の合計は CLI の表示、ディスク使用量は対象ごとの `du -sk` の値を使います。
+
+| 対象 | 作成時間 | ビルド時の最大 RSS | 成果物 | ディスク使用量 |
+|---|---:|---:|---:|---:|
+| iOS シミュレーター | 0.74 秒 | 161,611,776 B | 2,486,726 B | 2,436 KiB |
+| Android arm64 | 1.89 秒 | 157,122,560 B | 4,670,067 B | 4,564 KiB |
+| macOS | 0.73 秒 | 162,955,264 B | 2,504,884 B | 2,456 KiB |
+| Web | 0.56 秒 | 164,544,512 B | 816,052 B | 844 KiB |
+
+この検査には開発用の通信が入らない同梱版を使いました。通知の操作中のメモリは OS の許可画面も動作するため切り分けておらず、保存から更新までの時間は開発版の[カウンターの計測](../BENCHMARKS.md)に記録しています。
 
 ## 機能を省いたときの容量
 

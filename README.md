@@ -93,6 +93,15 @@ velix dev macos --root examples/device
 
 「和の色見本」で色を選び、「色コードをコピー」を押すとクリップボードに書き込みます。対応するモバイル端末では色の変更に触覚を添えます。[コピーと触覚のガイド](docs/api/device.md) に操作の条件と失敗時の処理があります。
 
+## 通知を試す
+
+```sh
+velix build macos --root examples/notifications
+open examples/notifications/dist/macos/Velix.app
+```
+
+[お茶の時間](examples/notifications/src/App.tsx) は起動時に通知の設定を読みます。「通知の許可を求める」と「通知を送る」は別々の操作です。[通知のガイド](docs/api/notifications.md) では、実際の通知を出さずに試す方法も紹介しています。
+
 ## 目的から探す
 
 | 目的 | 読むもの |

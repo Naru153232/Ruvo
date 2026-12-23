@@ -121,7 +121,7 @@ async function verify(root, name, exercise) {
 	try {
 		await launch(id);
 		await exercise(screen(id), id);
-		if (name === "input" || name === "touch") verifyInput(root, id, adb);
+		if (["input", "touch", "notifications", "denied"].includes(name)) verifyInput(root, id, adb);
 		console.log("成功", name);
 	} finally {
 		assert.match(adb("uninstall", id), /Success/);
@@ -257,6 +257,15 @@ async function preferences({ expect, tap }, id) {
 	await expect("初期設定に戻しました");
 }
 
+/** 許可画面が起動時には出ないことを確認する。OS の決定と投稿は専用の検査 APK で扱う。 */
+async function notifications({ expect, tap }) {
+	const modern = Number(adb("shell", "getprop", "ro.build.version.sdk").trim()) >= 33;
+	const state = modern ? "未設定" : "オン";
+	await expect("お茶の時間", state, "設定を再確認");
+	tap("設定を再確認");
+	await expect(state, modern ? "通知の許可を求める" : "通知を送る");
+}
+
 /** 選色を確認する。端末のクリップボードは変更しない。 */
 async function colors({ expect, tap, disabled }) {
 	await expect("#214E69", "茜色");
@@ -266,7 +275,7 @@ async function colors({ expect, tap, disabled }) {
 }
 
 assert.equal(adb("shell", "getprop", "ro.kernel.qemu").trim(), "1", "仮想端末を確認できません");
-const tests = { counter, input: edit, touch, navigation: navigate, preferences, device: colors };
+const tests = { counter, input: edit, touch, navigation: navigate, preferences, device: colors, notifications, denied: notifications };
 const names = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(tests);
 assert(names.every((name) => Object.hasOwn(tests, name)), "サンプルの名前を確認してください");
 const root = mkdtempSync(join(tmpdir(), "velix-android-"));

@@ -90,6 +90,8 @@ function play(): void {
 
 `velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
 
+[ローカル通知](notifications.md) は `velix/notifications` で使えます。許可を確認する操作と一件の投稿を分け、`velix/notification-mock` で設定を変えずに試せます。
+
 ## イベント
 
 - 押下に `onPress` または `onClick` を使います。長押しは `onLongPress` です。
