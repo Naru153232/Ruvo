@@ -179,6 +179,12 @@ impl Restyler<'_> {
 
 	/// 1つの要素を計算し直す。深すぎる要素は、異常終了を避けるために表示しない。
 	fn element(&mut self, id: NodeId, depth: usize) {
+		let too_deep = depth > MAX_DEPTH;
+
+		if too_deep {
+			self.tree.warn_too_deep(MAX_DEPTH);
+		}
+
 		let node = &self.tree.nodes[&id];
 		let parent = node
 			.parent
@@ -194,9 +200,8 @@ impl Restyler<'_> {
 			.styles
 			.compute(element, inline, &parent, root_size, self.viewport);
 
-		if depth > MAX_DEPTH {
+		if too_deep {
 			new.layout.display = Display::None;
-			self.tree.warn_too_deep(MAX_DEPTH);
 		}
 
 		// `@keyframes` だけが変わることもあるので、アニメーションのある要素は続ける。

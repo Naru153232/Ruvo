@@ -3,9 +3,12 @@
 use std::ops::Range;
 use std::rc::Rc;
 
+use super::names::{LineMap, resolve};
 use super::placement::{Flow, Placement, Span, place_items};
 use super::tracks::{Track, total};
-use crate::css::grid::{Breadth, GridLine, GridStyle, MAX_TRACKS, TrackList, TrackSize};
+use crate::css::grid::{
+	AutoRepeat, Breadth, GridStyle, LineName, MAX_NAMES, MAX_TRACKS, TrackList, TrackSize,
+};
 use crate::css::style::{Justify, LayoutStyle};
 use crate::css::value::Length;
 use crate::layout::flex::distribute;
@@ -16,6 +19,14 @@ pub struct Room {
 	pub size: Option<f32>,
 	pub min: f32,
 	pub max: f32,
+}
+
+/// 繰り返しを展開した列か行。
+struct Expanded {
+	tracks: Vec<TrackSize>,
+	names: Vec<LineName>,
+	/// `auto-fit` で増やした範囲。
+	fit: Range<usize>,
 }
 
 /// 大きさを決めるために集めた、Gridの指定と置いた子。
@@ -82,11 +93,15 @@ impl Positions {
 	}
 }
 
-/// 繰り返しを展開し、`auto-fit` で増やした範囲も返す。
-fn expand(list: &TrackList, room: Room, gap: f32) -> (Vec<TrackSize>, Range<usize>) {
+/// 繰り返しを展開する。
+fn expand(list: &TrackList, room: Room, gap: f32) -> Expanded {
 	let mut tracks = list.tracks.clone();
 	let Some(repeat) = &list.repeat else {
-		return (tracks, 0..0);
+		return Expanded {
+			tracks,
+			names: list.names.clone(),
+			fit: 0..0,
+		};
 	};
 
 	// 大きさの決まらない列や行と、0の列や行は、1ピクセルとして数える。
@@ -122,30 +137,68 @@ fn expand(list: &TrackList, room: Room, gap: f32) -> (Vec<TrackSize>, Range<usiz
 		0..0
 	};
 
-	(tracks, fit)
+	let names = expand_names(list, repeat, len);
+
+	Expanded { tracks, names, fit }
+}
+
+/// 線の名前の番号を、`len` 個の列か行を挿入した後の番号にする。
+fn expand_names(list: &TrackList, repeat: &AutoRepeat, len: usize) -> Vec<LineName> {
+	let (before, after) = list.names.split_at(repeat.names_before);
+	let mut names = before.to_vec();
+
+	for start in (0..len).step_by(repeat.tracks.len()) {
+		if names.len() > MAX_NAMES {
+			break;
+		}
+
+		let own = repeat.names.iter();
+
+		names.extend(own.map(|(line, name)| (repeat.at + start + line, name.clone())));
+	}
+
+	names.extend(after.iter().map(|(line, name)| (line + len, name.clone())));
+	names
 }
 
 impl Plan {
-	/// 列と行を展開し、子を置く。`lines` は、子ごとの列の線と行の線。
-	pub fn new(style: &LayoutStyle, lines: &[[[GridLine; 2]; 2]], rooms: [Room; 2]) -> Self {
+	/// 列と行を展開し、子を置く。
+	pub fn new(style: &LayoutStyle, items: &[&LayoutStyle], rooms: [Room; 2]) -> Self {
 		let grid = style.grid.clone().unwrap_or_default();
 		let gap = |axis: usize| {
 			let gap = [style.column_gap, style.row_gap][axis];
 			gap.resolve(rooms[axis].size.unwrap_or(0.0))
 		};
-		let (columns, fit_columns) = expand(&grid.columns, rooms[0], gap(0));
-		let (rows, fit_rows) = expand(&grid.rows, rooms[1], gap(1));
+		let columns = expand(&grid.columns, rooms[0], gap(0));
+		let rows = expand(&grid.rows, rooms[1], gap(1));
+		// 領域が、書かれた列や行より多くを使うこともある。
+		let counts = [
+			columns.tracks.len().max(grid.areas.size[0]),
+			rows.tracks.len().max(grid.areas.size[1]),
+		];
+		let maps = [
+			LineMap::new(&columns.names, &grid.areas, 0, counts[0]),
+			LineMap::new(&rows.names, &grid.areas, 1, counts[1]),
+		];
+		let edges: Vec<_> = (items.iter())
+			.map(|item| {
+				[
+					resolve(&item.grid_column, &maps[0]),
+					resolve(&item.grid_row, &maps[1]),
+				]
+			})
+			.collect();
 		let flow = Flow {
 			column: grid.column_flow,
 			dense: grid.dense,
 		};
-		let placement = place_items(lines, [columns.len(), rows.len()], flow);
+		let placement = place_items(&edges, counts, flow);
 
 		Self {
 			style: grid,
 			placement,
-			explicit: [columns, rows],
-			fit: [fit_columns, fit_rows],
+			explicit: [columns.tracks, rows.tracks],
+			fit: [columns.fit, rows.fit],
 		}
 	}
 
