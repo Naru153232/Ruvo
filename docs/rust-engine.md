@@ -17,10 +17,27 @@
 2. [CSS](../crates/velix-engine/src/css) がプロパティを計算します。[restyle.rs](../crates/velix-engine/src/restyle.rs) は再計算の必要な要素を扱い、[motion.rs](../crates/velix-engine/src/motion.rs) が時刻から表示する値を決めます。
 3. [レイアウト](../crates/velix-engine/src/layout.rs) は制約と文字の計測結果から領域を決めます。[描画](../crates/velix-engine/src/paint.rs) は背景、境界、影、文字、画像、クリップと変形の命令を作ります。
 4. [当たり判定](../crates/velix-engine/src/hit.rs) と [入力](../crates/velix-engine/src/input.rs) が操作先を決めます。[同時に押した指](../crates/velix-engine/tests/multitouch.rs) ごとに座標と押下先を記録し、どれかが押している要素と祖先に `:active` を適用します。テキストの選択と変換には [編集処理](../crates/velix-engine/src/edit.rs) を使います。
-5. [支援技術向けの一覧](../crates/velix-engine/src/semantics.rs) はラベル、役割、表示領域と状態を返します。非表示や `aria-hidden` の要素は除外し、パスワード入力の値は公開しません。
+5. [支援技術向けの一覧](../crates/velix-engine/src/semantics.rs) はラベル、役割、表示領域と状態を返します。非表示や `aria-hidden` の要素は除外し、パスワード入力の値は公開しません。 `role` と `aria-*` の扱いは「[支援技術に伝える役割と状態](#支援技術に伝える役割と状態)」に示します。
 
 ## 置き換えられる部分
 
 JS 実行、フォント、最終的な描画先、OS との通信は [Platform](platform-abstraction.md) の境界にあります。文字の字形が決まっている環境では Glyphs 命令、ブラウザの文字描画に渡す場合は Text 命令を使えます。現時点でネイティブの描画は CPU を使用します。
 
 [テスト](../crates/velix-engine/tests) ・ [CSS 対応状況](../CSS_COMPATIBILITY.md) ・ [性能上の課題](../PERFORMANCE.md)
+
+## 支援技術に伝える役割と状態
+
+どの要素にも `role` を付けられます。名前と意味は WAI-ARIA に合わせます。
+
+| 分類 | 役割 | 動作 |
+|---|---|---|
+| 押せる | `button`、`link`、`checkbox`、`radio`、`switch`、`tab` | Tab で移動し、Enter、空白、支援技術の操作でクリックになります |
+| 調整できる | `slider` | Tab で移動します。支援技術の増減は `ArrowUp` と `ArrowDown` のキー操作になります |
+| 表示だけ | `heading`、`img`、`progressbar` | 操作は受け取りません |
+| 自動で読む | `alert`、`status` | 中の要素に `aria-live` の `assertive`、`polite` と同じ指定をします |
+
+`list` などの入れ物や知らない役割では、中の要素だけを公開します。`none` と `presentation` は画像を読み上げから外します。標準の `button` を操作できない役割に変えることと、`input` の役割を変えることはできません。
+
+状態には `aria-checked`（または `checked`）、`aria-pressed`、`aria-selected`、`aria-expanded`、`aria-disabled`、`aria-level`、`aria-valuemin`、`aria-valuemax`、`aria-valuenow`、`aria-valuetext`、`aria-description` を使います。`aria-disabled` は読み上げだけを変えるので、操作も止めるときは `disabled` を使います。
+
+`text` の中に入れた `link` などは、1つの段落の一部になるため個別には公開しません。リンクだけの要素に分けてください。
