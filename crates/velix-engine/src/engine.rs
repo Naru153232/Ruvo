@@ -140,6 +140,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			(s.supports_settings(), s.supports_files())
 		});
 		let support = engine.platform.device_support();
+		let screen = engine.platform.screen_support();
 		let services = engine.platform.service_support();
 		let host = json!({
 			"name": engine.platform.name(), "storage": storage, "files": files,
@@ -147,6 +148,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"notifications": engine.platform.supports_notifications(),
 			"location": engine.platform.supports_location(),
 			"camera": engine.platform.supports_camera(),
+			"screen": {
+				"statusBar": screen.status_bar, "orientation": screen.orientation,
+				"keepAwake": screen.keep_awake,
+			},
 			"network": services.network, "secrets": services.secrets,
 			"biometrics": services.biometrics, "share": services.share,
 		});
@@ -479,6 +484,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if let Err(error) = gesture.request(&mut self.platform, &mut self.js, target, &op[2..])
 			{
 				self.report(&error, None);
+			}
+
+			return;
+		}
+
+		if kind == "screen" {
+			if let Some(options) = op.get(2).and_then(crate::screen::parse) {
+				self.platform.set_screen(options);
 			}
 
 			return;

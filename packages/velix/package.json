@@ -50,6 +50,7 @@
 		"./router": "./src/router.ts",
 		"./routes": "./src/routes.ts",
 		"./runtime": "./src/runtime.ts",
+		"./screen": "./src/screen.ts",
 		"./state": "./src/state.ts"
 	},
 	"scripts": {
