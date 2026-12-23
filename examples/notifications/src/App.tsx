@@ -45,35 +45,55 @@ export default function App() {
 	/** 画面を閉じたら、完了待ちの操作と画面への反映を中止する。 */
 	function stop() {
 		const job = pending.value;
+
 		pending.value = null;
 		job?.cancel();
 	}
 
 	/** 画面が残っている間だけ、番号の一致する返答を反映する。 */
 	async function run(action: "query" | "request" | "show") {
-		if (pending.value || !supported) return;
+		if (pending.value || !supported) {
+			return;
+		}
+
 		const retry = action === "query" && status.value === "unknown";
 		const job = action === "show" ? Notifications.show(message)
 			: action === "request" ? Permissions.request("notifications")
 				: Permissions.query("notifications");
+
 		pending.value = job;
 		note.value = "";
+
 		try {
 			const result = await job;
-			if (pending.value !== job) return;
-			if (result === undefined) note.value = "通知を送信しました";
-			else status.value = result;
+
+			if (pending.value !== job) {
+				return;
+			}
+
+			if (result === undefined) {
+				note.value = "通知を送信しました";
+			} else {
+				status.value = result;
+			}
 		} catch (error) {
-			if (pending.value !== job) return;
-			if (error instanceof DeviceError && error.code === "denied") status.value = "denied";
-			else if (error instanceof DeviceError && error.code === "unavailable") status.value = "unavailable";
-			else {
+			if (pending.value !== job) {
+				return;
+			}
+
+			if (error instanceof DeviceError && error.code === "denied") {
+				status.value = "denied";
+			} else if (error instanceof DeviceError && error.code === "unavailable") {
+				status.value = "unavailable";
+			} else {
 				status.value = "unknown";
 				note.value = retry ? "通知の設定を取得できません。少し待って再確認してください"
 					: "処理できませんでした。再確認してください";
 			}
 		} finally {
-			if (pending.value === job) pending.value = null;
+			if (pending.value === job) {
+				pending.value = null;
+			}
 		}
 	}
 
