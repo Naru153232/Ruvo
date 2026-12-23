@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 mod assets;
 mod cache;
+mod commonjs;
 mod config;
 mod css_import;
 mod css_modules;

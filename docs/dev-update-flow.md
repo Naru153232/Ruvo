@@ -49,4 +49,4 @@ CLI は接続ごとの受信を待たず、届いたメッセージを順番に�
 
 WebSocket の 1 フレームに JSON を 1 件入れます。`hello` でバージョン、起動ごとのトークンと環境を確認します。`update` は更新番号 `rev`、エントリ、モジュール、スタイル、素材、削除 ID を運び、必要な場合だけ `reset_state` を含めます。ホストは `applied` または `error` を返し、描画確認に対応するホストは `presented` を返します。`error` は呼び出しの一覧 `stack` を、`log` は重要度 `level` と本文 `message` を運びます。どちらも更新がなくても届きます。
 
-[通信の型](../crates/velix-protocol/src/lib.rs) ・ [状態の再利用](runtime-sdk.md) ・ [計測方法](../BENCHMARKS.md)
+[通信の型](../crates/velix-protocol/src/lib.rs) ・ [状態の再利用](runtime-sdk.md) ・ [計測方法](benchmarks.md)
