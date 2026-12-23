@@ -36,6 +36,10 @@ impl HostView {
 			if let Some(label) = status.take() {
 				label.removeFromSuperview();
 				drop(status);
+				// 診断の文字を選択していると、入力先もラベルと一緒になくなるので戻す。
+				if let Some(window) = self.window() {
+					window.makeFirstResponder(Some(self));
+				}
 				self.refresh_accessibility_children();
 			}
 			self.ivars().shown.set(true);
