@@ -4,8 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 
+use crate::devices::{Simulator, simulators};
 use anyhow::{Context, Result, bail};
-use serde_json::Value;
 use velix_protocol::{DEV_URL_ENV, TOKEN_ENV};
 
 use super::{App, Driver, LaunchOptions};
@@ -67,8 +67,7 @@ impl Driver for Ios {
 		token: &str,
 		options: &LaunchOptions,
 	) -> Result<Box<dyn App>> {
-		let list = output(&["simctl", "list", "devices", "available", "--json"])?;
-		let udid = pick_device(&serde_json::from_str(&list)?, options.device.as_deref())?;
+		let udid = pick_device(simulators()?, options.device.as_deref())?;
 		// 起動していなければ起動して、使えるようになるまで待つ。
 		output(&["simctl", "bootstatus", &udid, "-b"])?;
 		let _ = Command::new("open").args(["-a", "Simulator"]).status();
@@ -105,36 +104,15 @@ fn output(args: &[&str]) -> Result<String> {
 
 /// 使うシミュレーターの UDID。名前の指定がなければ、起動中の iPhone、
 /// それもなければ一番新しい iOS の iPhone を選ぶ。
-fn pick_device(list: &Value, name: Option<&str>) -> Result<String> {
-	let mut found = Vec::new();
-	for (runtime, devices) in list["devices"]
-		.as_object()
-		.context("一覧の形式が違います")?
-	{
-		let Some((_, version)) = runtime.split_once("SimRuntime.iOS-") else {
-			continue;
-		};
-		let version: Vec<u32> = version.split('-').filter_map(|n| n.parse().ok()).collect();
-		for device in devices.as_array().into_iter().flatten() {
-			let device_name = device["name"].as_str().unwrap_or_default();
-			let wanted = match name {
-				Some(name) => device_name == name,
-				None => device_name.starts_with("iPhone"),
-			};
-			if let (true, Some(udid)) = (wanted, device["udid"].as_str()) {
-				let booted = device["state"] == "Booted";
-				found.push(((booted, version.clone()), udid.to_string()));
-			}
-		}
-	}
-	// 同じ条件なら一覧で先のものにする。
-	found.reverse();
-	found
-		.into_iter()
-		.max_by(|a, b| a.0.cmp(&b.0))
-		.map(|(_, udid)| udid)
+fn pick_device(list: Vec<Simulator>, name: Option<&str>) -> Result<String> {
+	list.into_iter()
+		.find(|d| match name {
+			Some(name) => name == d.id || name == d.name,
+			None => d.name.starts_with("iPhone"),
+		})
+		.map(|device| device.id)
 		.with_context(|| match name {
-			Some(name) => format!("シミュレーター「{name}」がありません"),
+			Some(name) => format!("「{name}」がありません。velix devices ios で確認してください"),
 			None => "iPhone のシミュレーターがありません。Xcode で追加してください".to_string(),
 		})
 }
@@ -177,11 +155,34 @@ mod tests {
 				{"name": "iPhone 16 Pro", "udid": "pro", "state": "Shutdown"}],
 			"com.apple.CoreSimulator.SimRuntime.watchOS-11-0": [],
 		}});
-		assert_eq!(pick_device(&list, None).unwrap(), "new");
-		assert_eq!(pick_device(&list, Some("iPad Air")).unwrap(), "ipad");
-		assert!(pick_device(&list, Some("iPhone 99")).is_err());
+		assert_eq!(
+			pick_device(crate::devices::ios_devices(&list).unwrap(), None).unwrap(),
+			"new"
+		);
+		assert_eq!(
+			pick_device(crate::devices::ios_devices(&list).unwrap(), Some("pro")).unwrap(),
+			"pro"
+		);
+		assert_eq!(
+			pick_device(
+				crate::devices::ios_devices(&list).unwrap(),
+				Some("iPad Air")
+			)
+			.unwrap(),
+			"ipad"
+		);
+		assert!(
+			pick_device(
+				crate::devices::ios_devices(&list).unwrap(),
+				Some("iPhone 99")
+			)
+			.is_err()
+		);
 		list["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-17-5"][0]["state"] =
 			"Booted".into();
-		assert_eq!(pick_device(&list, None).unwrap(), "old");
+		assert_eq!(
+			pick_device(crate::devices::ios_devices(&list).unwrap(), None).unwrap(),
+			"old"
+		);
 	}
 }

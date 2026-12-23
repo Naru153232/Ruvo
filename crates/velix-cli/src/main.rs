@@ -2,6 +2,7 @@
 
 mod cache;
 mod dev;
+mod devices;
 mod doctor;
 mod platform;
 mod project;
@@ -31,6 +32,12 @@ struct Cli {
 enum Command {
 	/// カウンター付きのプロジェクトを作成する
 	Create { name: PathBuf },
+	/// 利用可能な仮想端末の名前と識別子を表示する
+	Devices {
+		platform: Option<Platform>,
+		#[arg(long)]
+		json: bool,
+	},
 	/// 開発ツールと SDK を診断する
 	Doctor {
 		platform: Option<Platform>,
@@ -91,6 +98,7 @@ fn run(cli: Cli) -> Result<()> {
 	match cli.command {
 		Command::Create { name } => return project::create(&name, &source),
 		Command::Check { root, entry } => return project::check(&root, &source, &entry),
+		Command::Devices { platform, json } => return devices::list(platform, json),
 		Command::Doctor { platform, json } => return doctor::run(&source, platform, json),
 		Command::Version => println!("velix {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {

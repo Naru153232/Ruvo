@@ -110,13 +110,17 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool) -> Result<(
 				"Mac で Xcode と対象 SDK を導入してください",
 			));
 			if target == Platform::Ios {
-				let simulator = Command::new("xcrun")
-					.args(["simctl", "list", "devices", "available", "-j"])
-					.output()
-					.is_ok_and(|o| {
-						o.status.success()
-							&& String::from_utf8_lossy(&o.stdout).contains("\"udid\"")
-					});
+				let simulator = crate::devices::simulators().is_ok_and(|list| !list.is_empty());
+				let target = if cfg!(target_arch = "aarch64") {
+					"aarch64-apple-ios-sim"
+				} else {
+					"x86_64-apple-ios"
+				};
+				checks.push((
+					"Rust / iOS",
+					rust_target(target),
+					"rustup target add でホスト CPU 用の iOS シミュレーターターゲットを追加してください",
+				));
 				checks.push((
 					"iOS Simulator",
 					simulator,
