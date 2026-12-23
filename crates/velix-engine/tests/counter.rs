@@ -42,6 +42,15 @@ fn counter<J: JsEngine>(js: J) {
 		app.texts(),
 		["Velix", "My first Velix app", "0", "−", "＋", "リセット"]
 	);
+	// 支援技術でも同じ要素を一度だけ操作でき、表示専用の文字は押せない。
+	let nodes = app.engine.semantics();
+	assert_eq!(nodes.len(), 6);
+	assert!(!app.engine.accessibility_activate(nodes[0].id));
+	assert!(!app.engine.accessibility_activate(u64::MAX));
+	assert!(app.engine.accessibility_activate(nodes[4].id));
+	assert_eq!(app.texts()[2], "1");
+	assert!(app.engine.accessibility_activate(nodes[5].id));
+	assert_eq!(app.texts()[2], "0");
 	click(&mut app, "−");
 	assert_eq!(app.texts()[2], "-1");
 	click(&mut app, "リセット");

@@ -5,6 +5,7 @@ use velix_platform::{JsEngine, NodeId, Platform, Role, SemanticsNode, TextSystem
 use crate::css::style::Display;
 use crate::engine::Engine;
 use crate::hit::screen_rect;
+use crate::input::is_disabled;
 use crate::tree::{Content, Tree};
 
 /// 要素の中の文字をつなげて返す。
@@ -20,6 +21,22 @@ fn text_of(tree: &Tree, id: NodeId) -> String {
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// 支援技術から要素を操作する。古い一覧の ID で非表示の要素を押さない。
+	pub fn accessibility_activate(&mut self, id: NodeId) -> bool {
+		let Some(target) = self.semantics().into_iter().find(|node| node.id == id) else {
+			return false;
+		};
+		if target.disabled || !matches!(target.role, Role::Button | Role::TextInput) {
+			return false;
+		}
+		self.focus(Some(id), true);
+		if target.role == Role::Button {
+			self.press_button(id);
+		}
+		self.settle();
+		true
+	}
+
 	/// 画面にある、読み上げや操作の対象を、表示の順に返す。
 	pub fn semantics(&self) -> Vec<SemanticsNode> {
 		let mut result = Vec::new();
@@ -57,7 +74,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				value: editor.map(|editor| editor.text().to_owned()),
 				bounds: screen_rect(&self.tree, id),
 				focused: self.tree.interaction.focus == Some(id),
-				disabled: node.is_disabled(),
+				disabled: is_disabled(&self.tree, id),
 			});
 		}
 		result

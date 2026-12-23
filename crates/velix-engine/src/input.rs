@@ -117,7 +117,7 @@ fn is_focusable(tree: &Tree, id: NodeId) -> bool {
 }
 
 /// 使えない指定のある要素か、その中かを返す。
-fn is_disabled(tree: &Tree, id: NodeId) -> bool {
+pub(crate) fn is_disabled(tree: &Tree, id: NodeId) -> bool {
 	tree.path(id).any(|id| tree.nodes[&id].is_disabled())
 }
 
@@ -512,6 +512,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
+	/// キーボードと支援技術からのボタン操作には現在の表示領域の中心を渡す。
+	pub(crate) fn press_button(&mut self, id: NodeId) {
+		if self.tree.get(id).is_none_or(|node| node.tag() != "button")
+			|| is_disabled(&self.tree, id)
+		{
+			return;
+		}
+		let rect = screen_rect(&self.tree, id);
+		let center = Point {
+			x: rect.x + rect.width / 2.0,
+			y: rect.y + rect.height / 2.0,
+		};
+		self.emit(id, "click", point_payload(center));
+	}
+
 	/// キーを処理する。文字の編集はしない。使ったかを返す。
 	pub(crate) fn key(&mut self, event: &KeyEvent) -> bool {
 		let target = self.tree.interaction.focus.or(self.tree.root);
@@ -542,12 +557,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				// DOMと同じく、Enterは押したとき、空白は離したときにクリックする。
 				let clicks = (event.key == "Enter") == event.down && !event.repeat;
 				if clicks {
-					let rect = screen_rect(&self.tree, id);
-					let center = Point {
-						x: rect.x + rect.width / 2.0,
-						y: rect.y + rect.height / 2.0,
-					};
-					self.emit(id, "click", point_payload(center));
+					self.press_button(id);
 				}
 				true
 			}
