@@ -40,13 +40,13 @@
 
 ## 必須テストの補完
 
-[初期仕様](initial-specification.md) 第 36 章の必須テスト例と既存のテストを照合し、不足していた 3 項目を Linux x86_64、Rust 1.97 で追加しました。
+[初期仕様](initial-specification.md) 第 36 章の必須テスト例と既存のテストを照合し、不足していた 3 項目を Linux x86_64、Rust 1.100.1 で追加しました。
 
 | 項目 | テスト | 確認した内容 |
 |---|---|---|
 | 無効なネイティブハンドル | [handles.rs](../crates/velix-engine/tests/handles.rs) | 削除済み・未作成・範囲外の番号、循環する親子、番号の二重使用が表示に影響しない。根を含む要素を消すと次の描画で異常終了する不具合を修正し、新しい根を置けることも検査 |
 | ビルド失敗時の復旧 | [lifecycle.rs](../crates/velix-cli/tests/lifecycle.rs) | 失敗したホストを保存せず、ソースの修正後に同じコマンドで準備できる。後の失敗で以前の成果物を失わない |
-| CLI の終了処理 | [lifecycle.rs](../crates/velix-cli/tests/lifecycle.rs) | SIGINT と SIGTERM で終了コード 0 になり、自分のホストだけを止める。ホストの異常終了では 1 を返す |
+| CLI の終了処理 | [lifecycle.rs](../crates/velix-cli/tests/lifecycle.rs) | SIGINT と SIGTERM で終了コード 0 になり、自分のホストだけを止める。型検査とホストのプロセス、開発用の接続を残さず、同じアプリを起動し直せる。ホストの異常終了では 1 を返す |
 
 ## 自動検査
 

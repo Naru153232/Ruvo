@@ -15,10 +15,16 @@ fn app(ops: &str) -> App {
 	let code = format!(
 		"const {{ commit, onEvent }} = globalThis.__velix;
 		commit([{SCREEN}]);
-		onEvent((id, type) => {{ if (type === 'keydown') commit([{ops}]); }});"
+		onEvent((id, type) => {{
+			if (type === 'keydown') {{
+				commit([{ops}]);
+			}}
+		}});"
 	);
+
 	app.update(vec![module("src/App.tsx", &code)], "");
 	assert_eq!(app.texts(), ["残る"]);
+
 	app
 }
 
@@ -27,6 +33,7 @@ fn exercise(app: &mut App) {
 	for phase in [PointerPhase::Move, PointerPhase::Down, PointerPhase::Up] {
 		app.pointer(PointerKind::Mouse, phase, 5.0, 5.0);
 	}
+
 	app.engine.semantics();
 	app.engine.frame();
 }
@@ -41,10 +48,12 @@ fn unknown_and_removed_ids_are_ignored() {
 		['insert',1,404,2],['root',404],['create',0,'view'],['insert',1,0,null],['root',0],
 		['remove',-1],['remove',1.5],['remove','1'],['remove'],['create',18446744073709551615]",
 	);
+
 	for _ in 0..2 {
 		app.key("a");
 		exercise(&mut app);
 	}
+
 	assert_eq!(app.texts(), ["残る"]);
 	assert_eq!(app.errors(), Vec::<String>::new());
 }
@@ -56,8 +65,10 @@ fn invalid_relations_are_ignored() {
 		"['insert',1,1,null],['insert',2,1,null],['insert',3,2,null],['root',3],
 		['create',2,'view'],['text',1,'x']",
 	);
+
 	app.key("a");
 	exercise(&mut app);
+
 	assert_eq!(app.texts(), ["残る"]);
 }
 
@@ -65,12 +76,17 @@ fn invalid_relations_are_ignored() {
 #[test]
 fn removing_an_ancestor_releases_the_root() {
 	let mut app = app("['create',10,'view'],['insert',10,1,null],['remove',10]");
+
 	app.key("a");
 	exercise(&mut app);
+
 	assert_eq!(app.texts(), Vec::<String>::new());
+
 	let code = "globalThis.__velix.commit([['create',20,'text'],['text',21,'新しい画面'],
 		['insert',20,21,null],['root',20]]);";
+
 	app.update(vec![module("src/App.tsx", code)], "");
 	exercise(&mut app);
+
 	assert_eq!(app.texts(), ["新しい画面"]);
 }
