@@ -43,6 +43,42 @@ fn build() -> Build {
 	}
 }
 
+/// Apple の描画、QuickJS、開発用の接続の変更は、それぞれを使うホストだけに反映する。
+#[test]
+fn host_keys_follow_target_and_development_dependencies() {
+	let dir = source();
+	let key = |platform, optimize| {
+		let target = Build {
+			platform,
+			optimize,
+			..build()
+		};
+		engine_key(dir.path(), &toolchain(), &target).unwrap()
+	};
+	let keys = || {
+		[
+			key("macos", None),
+			key("ios", Some(Optimization::Size)),
+			key("android", None),
+			key("web", None),
+			key("headless", None),
+		]
+	};
+	for (name, expected) in [
+		("velix-render-apple", [true, true, false, false, false]),
+		("velix-js-jsc", [true, true, false, false, false]),
+		("velix-js-quickjs", [false, false, true, false, true]),
+		("velix-render-cpu", [true, true, true, false, true]),
+		("velix-dev-client", [true, false, true, false, true]),
+	] {
+		let before = keys();
+		write(dir.path(), &format!("crates/{name}/src/lib.rs"), "changed");
+		let after = keys();
+		let actual = std::array::from_fn(|i| before[i] != after[i]);
+		assert_eq!(expected, actual, "{name}");
+	}
+}
+
 /// キーはエンジンの入力だけで変わる。
 #[test]
 fn key_changes_only_with_engine_inputs() {

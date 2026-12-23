@@ -11,9 +11,20 @@ use sha2::{Digest, Sha256};
 use super::{Build, PROFILE};
 
 const ENGINE_CRATE: &str = "velix-engine";
-/// エンジンに含まれないクレート。ここを変えてもエンジンは作り直さない。
-/// ホストは対象のみを選び、共通クレートは新しく増えたものもハッシュに含める。
-const NON_ENGINE_CRATES: [&str; 2] = ["velix-cli", "velix-compiler"];
+
+/// 対象に組み込む実装だけを選ぶ。未分類の共有クレートは検査対象に含める。
+fn uses_crate(name: &str, build: &Build) -> bool {
+	match name {
+		"velix-cli" | "velix-compiler" => false,
+		"velix-android-package" => build.platform == "android",
+		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),
+		"velix-js-quickjs" => matches!(build.platform, "headless" | "android"),
+		"velix-text-parley" | "velix-render-cpu" => build.platform != "web",
+		"velix-dev-client" => build.optimize.is_none() && build.platform != "web",
+		host if host.starts_with("velix-shell-") => host == build.package,
+		_ => true,
+	}
+}
 
 #[derive(Debug, Clone)]
 pub struct Toolchain {
@@ -70,11 +81,7 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	for entry in fs::read_dir(source.join("crates"))? {
 		let entry = entry?;
 		let name = entry.file_name().to_string_lossy().into_owned();
-		if entry.file_type()?.is_dir()
-			&& !NON_ENGINE_CRATES.contains(&name.as_str())
-			&& (!name.starts_with("velix-shell-") || name == build.package)
-			&& (name != "velix-android-package" || build.platform == "android")
-		{
+		if entry.file_type()?.is_dir() && uses_crate(&name, build) {
 			collect(&entry.path(), &format!("crates/{name}"), &mut files)?;
 		}
 	}
