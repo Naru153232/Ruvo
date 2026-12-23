@@ -484,6 +484,11 @@ impl Host {
 		self.engine.go_back()
 	}
 
+	/// アプリを開いたリンクを伝える。開いてよいかはアプリが調べる。
+	pub fn open_link(&mut self, url: &str) {
+		self.engine.open_link(url);
+	}
+
 	/// 複数行の欄を編集しているかを返す。
 	fn is_multiline(&self) -> bool {
 		self.input.as_ref().is_some_and(|input| input.multiline)

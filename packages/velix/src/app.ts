@@ -168,6 +168,11 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 				runtime.background = type === "pause";
 			}
 
+			// Router がまだ表示されていなければ、表示した時点で受け取れるように残す。
+			if (type === "link") {
+				runtime.link = payload?.url;
+			}
+
 			runtime.motion?.event(type);
 			const event = { ...payload, type, preventDefault };
 

@@ -30,6 +30,7 @@ export default defineConfig({
 |---|---|---|
 | `name` | Velix | 配布版のアプリ名、Web のタイトル。前後の空白や制御文字を除く 1〜60 字 |
 | `permissions.location` | なし | `"approximate"` で Android と macOS の同梱版の[概算の位置](location.md)を選択。アプリ専用の `appId` と対応する SDK の使用が必要 |
+| `links` | なし | iOS、macOS、Android の同梱版を開ける[リンクの接頭辞](router.md#os-のリンクからアプリを開く)。例は `["myapp://library"]`。アプリ専用の `appId` が必要 |
 | `version` | 0.1.0 | Apple の短縮版番号と Android の versionName。0 を除き先頭ゼロのない 3 組の数字 |
 | `appId` | dev.velix.app.local、macOS は末尾に .macos | Apple と Android の識別子。英字で始まる英数字の区間を 2 個以上、ピリオドでつなぐ。開発ホストの ID は予約済み |
 | `platforms` | 全対象 | `dev` と `build` の対象を制限する。省略時の起動対象は Mac なら macOS、ほかは Web。対象外ならリスト先頭を使う |

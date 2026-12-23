@@ -135,6 +135,10 @@ impl Driver for Android {
 				},
 			)
 			.replace(
+				"<!-- VELIX_LINKS -->",
+				&crate::links::intent_filters(app.links),
+			)
+			.replace(
 				"package=\"dev.velix.app.local\"",
 				&format!("package=\"{}\"", app.identifier),
 			)

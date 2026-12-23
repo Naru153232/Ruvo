@@ -48,6 +48,7 @@
 		"./render": "./src/render.ts",
 		"./navigation": "./src/navigation.ts",
 		"./router": "./src/router.ts",
+		"./restore": "./src/restore.ts",
 		"./routes": "./src/routes.ts",
 		"./runtime": "./src/runtime.ts",
 		"./state": "./src/state.ts"

@@ -87,6 +87,32 @@ fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static st
 	values
 }
 
+/// リンクのスキームを Info.plist に登録する。
+///
+/// Apple の OS はスキームだけでアプリを選ぶ。それより後ろの接頭辞は、アプリの Router が調べる。
+fn register_links(plist: &Path, data: &crate::package::CompiledApp) -> Result<()> {
+	if data.links.is_empty() {
+		return Ok(());
+	}
+
+	let types = serde_json::json!([{
+		"CFBundleTypeRole": "Viewer",
+		"CFBundleURLName": data.identifier,
+		"CFBundleURLSchemes": crate::links::schemes(data.links),
+	}]);
+	let result = Command::new("plutil")
+		.args(["-replace", "CFBundleURLTypes", "-json", &types.to_string()])
+		.arg(plist)
+		.output()
+		.context("plutil を実行できません")?;
+
+	ensure!(
+		result.status.success(),
+		"Info.plist の CFBundleURLTypes を設定できません"
+	);
+	Ok(())
+}
+
 /// 開発用アプリとは別の識別子を割り当て、リソース追加後に署名し直す。
 pub(super) fn package(
 	artifact: &Path,
@@ -118,6 +144,7 @@ pub(super) fn package(
 		);
 	}
 
+	register_links(&plist, data)?;
 	data.write(&resources)?;
 	sign(&app)
 }
@@ -134,6 +161,7 @@ mod tests {
 				name: "旅の一枚",
 				version: "1.0.0",
 				identifier: "com.example.app",
+				links: &[],
 				js: String::new(),
 				notifications: false,
 				location,

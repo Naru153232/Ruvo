@@ -85,6 +85,7 @@ impl Request {
 			name: &self.config.name,
 			version: &self.config.version,
 			identifier: self.config.identifier(platform),
+			links: &self.config.links,
 		};
 
 		driver.package(source, &artifact, &staging, &app)?;
@@ -137,6 +138,8 @@ pub struct CompiledApp<'a> {
 	pub name: &'a str,
 	pub version: &'a str,
 	pub identifier: &'a str,
+	/// 検査済みのリンクの接頭辞。
+	pub links: &'a [String],
 	pub js: String,
 	pub notifications: bool,
 	pub location: bool,
@@ -207,6 +210,7 @@ mod tests {
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",
 			identifier: "com.example.app",
+			links: &[],
 		};
 
 		assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");

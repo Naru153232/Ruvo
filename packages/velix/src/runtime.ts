@@ -56,7 +56,8 @@ export type Viewport = {
 	highContrast?: boolean;
 };
 
-export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup";
+export type AppEvent =
+	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "link";
 
 export type Cleanup = void | (() => void);
 
@@ -124,6 +125,10 @@ export type Runtime = {
 	/** コンポーネント外で宣言した state。キーは compiler が付ける。 */
 	states: Map<string, StateCell>;
 	engine: Engine | null;
+	/** OS から届き、まだどの画面も開いていないリンク。最後の一件だけを保つ。 */
+	link?: string;
+	/** 保存した画面履歴の読み取りを始めたか。再評価では読み直さない。 */
+	historyRead?: boolean;
 	flush?: () => void;
 };
 

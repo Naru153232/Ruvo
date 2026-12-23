@@ -99,6 +99,9 @@ final class Native {
 	/** 許可照会、許可画面、通知投稿の結果を、依頼元に一度だけ返す。 */
 	static native void notificationResult(long id, long token, int code);
 
+	/** アプリを開いたリンクを伝える。 */
+	static native void openLink(long id, String url);
+
 	/** ホストを終わらせる。 */
 	static native void destroy(long id);
 

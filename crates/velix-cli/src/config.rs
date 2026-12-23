@@ -19,6 +19,8 @@ pub struct Config {
 	pub app_id: Option<String>,
 	pub platforms: Option<Vec<Platform>>,
 	pub permissions: Permissions,
+	/// 同梱版を開けるリンクの接頭辞。OS に登録する。
+	pub links: Vec<String>,
 	pub development: Development,
 	pub build: Build,
 }
@@ -82,6 +84,7 @@ impl Default for Config {
 			app_id: None,
 			platforms: None,
 			permissions: Permissions::default(),
+			links: Vec::new(),
 			development: Development::default(),
 			build: Build::default(),
 		}
@@ -149,6 +152,18 @@ impl Config {
 					.as_ref()
 					.is_some_and(|id| !id.eq_ignore_ascii_case("dev.velix.app.local")),
 				"permissions.location を使うときはアプリ専用の appId を指定してください"
+			);
+		}
+
+		if !config.links.is_empty() {
+			crate::links::check(&config.links)?;
+			// 既定の識別子は複数の試作で共有するため、リンクの宛先が入れ替わってしまう。
+			ensure!(
+				config
+					.app_id
+					.as_ref()
+					.is_some_and(|id| !id.eq_ignore_ascii_case("dev.velix.app.local")),
+				"links を使うときはアプリ専用の appId を指定してください"
 			);
 		}
 
