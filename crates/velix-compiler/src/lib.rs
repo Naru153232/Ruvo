@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod assets;
+mod cache;
 mod config;
 mod css_import;
 mod css_modules;
@@ -24,6 +25,7 @@ mod keys;
 mod module;
 mod package;
 mod packages;
+mod parallel;
 mod references;
 mod resolve;
 mod script;
@@ -35,6 +37,7 @@ mod update;
 
 use update::State;
 
+pub use cache::{CacheStats, DEFAULT_CACHE_LIMIT};
 pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
 pub use sdk::SDK_SOURCES;
 pub use types::*;
@@ -47,6 +50,10 @@ pub struct Compiler {
 	scripts: HashMap<String, script::Script>,
 	styles: HashMap<String, Sheet>,
 	assets: HashMap<String, Asset>,
+	/// 変換結果のディスク上の保存先。指定しなければ保存しない。
+	cache: Option<cache::Store>,
+	/// 全変換で使うスレッドの上限。None なら CPU の数に合わせる。
+	threads: Option<usize>,
 	/// 最後に成功した呼び出しで返した内容。
 	sent: Option<State>,
 }
@@ -61,6 +68,8 @@ impl Compiler {
 			scripts: HashMap::new(),
 			styles: HashMap::new(),
 			assets: HashMap::new(),
+			cache: None,
+			threads: None,
 			sent: None,
 		}
 	}
@@ -70,8 +79,14 @@ impl Compiler {
 		self.scripts.clear();
 		self.styles.clear();
 		self.assets.clear();
+		self.prefetch();
 		let state = self.collect()?;
 		self.sent = Some(state);
+
+		if let Some(cache) = &self.cache {
+			cache.prune();
+		}
+
 		Ok(self.snapshot().expect("just stored"))
 	}
 
@@ -203,28 +218,8 @@ impl Compiler {
 			return;
 		}
 
-		// ファイルの追加や削除で、import の解決先が変わることがある。
-		let moved = self.scripts.get(id).is_some_and(|cached| {
-			let now = |i: &script::Import| resolve::resolve(&self.root, id, &i.specifier);
-			cached
-				.imports
-				.iter()
-				.any(|i| now(i).ok().as_ref() != Some(&i.id))
-		});
-		if moved {
-			self.scripts.remove(id);
-		}
-		if !self.scripts.contains_key(id) {
-			let entry = id == self.entry;
-			let compiled = read(&self.root, id)
-				.map_err(|e| vec![e])
-				.and_then(|source| script::compile_as(&self.root, id, &source, entry));
-			match compiled {
-				Ok(script) => {
-					self.scripts.insert(id.to_string(), script);
-				}
-				Err(errors) => return walk.errors.extend(errors),
-			}
+		if let Err(errors) = self.prepare_script(id) {
+			return walk.errors.extend(errors);
 		}
 
 		let imports: Vec<String> = self.scripts[id]
@@ -262,28 +257,35 @@ impl Compiler {
 		if let Some(sheet) = self.styles.get(id) {
 			return Ok(sheet.clone());
 		}
-		let source = read(&self.root, id)?;
-		let (css, imports) = css_import::extract(&source);
-		style::check(id, &css)?;
-		let (css, exports) = if css_modules::is_css_module(id) {
-			let (css, exports) = css_modules::scope(id, &css);
-			(css, Some(exports))
-		} else {
-			(css, None)
-		};
-		let sheet = Sheet {
-			css,
-			exports,
-			source: if imports.is_empty() {
-				String::new()
-			} else {
-				source
-			},
-			imports,
-		};
+		let sheet = load_sheet(&self.root, id)?;
 		self.styles.insert(id.to_string(), sheet.clone());
 		Ok(sheet)
 	}
+}
+
+/// CSS を読んで検査する。共有する状態を書き換えないので、複数のスレッドから同時に呼べる。
+fn load_sheet(root: &Path, id: &str) -> Result<Sheet, Diagnostic> {
+	let source = read(root, id)?;
+	let (css, imports) = css_import::extract(&source);
+	style::check(id, &css)?;
+
+	let (css, exports) = if css_modules::is_css_module(id) {
+		let (css, exports) = css_modules::scope(id, &css);
+		(css, Some(exports))
+	} else {
+		(css, None)
+	};
+
+	Ok(Sheet {
+		css,
+		exports,
+		source: if imports.is_empty() {
+			String::new()
+		} else {
+			source
+		},
+		imports,
+	})
 }
 
 /// 読み込んだスタイルシート。

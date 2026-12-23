@@ -19,6 +19,7 @@ test("計算は必要になるまで遅延し、参照しない状態は再計�
 		return price.value * quantity.value;
 	});
 	const total = computed(() => subtotal.value - (sale.value ? discount.value : 0));
+
 	assert.equal(calls, 0);
 	assert.equal(total.value, 2000);
 	assert.equal(subtotal.value, 2000);
@@ -49,6 +50,7 @@ test("条件付きの購読、入れ子の batch、二重解除", () => {
 		second.value = 7;
 		return 12;
 	});
+
 	assert.equal(result, 12);
 	first.value = 8;
 	second.value = 7;
@@ -62,16 +64,22 @@ test("条件付きの購読、入れ子の batch、二重解除", () => {
 
 test("循環する計算値と自己更新を検出し、次の操作で復旧する", () => {
 	const loop: Computed<number> = computed(() => loop.value + 1);
+
 	assert.throws(() => loop.value, /循環/);
 	const n = state(0);
+
 	assert.throws(() => effect(() => { n.value++; }), /too many/);
 	n.value = 1;
 	assert.equal(n.value, 1);
 	const message = state("ok");
 	const label = computed(() => {
-		if (message.value === "") throw new Error("empty");
+		if (message.value === "") {
+			throw new Error("empty");
+		}
+
 		return message.value;
 	});
+
 	assert.equal(label.value, "ok");
 	message.value = "";
 	assert.throws(() => label.value, /empty/);
@@ -85,6 +93,7 @@ test("依存しない変更では描画せず、コンポーネントを破棄�
 	const doubled = computed(() => count.value * 2);
 	const events: string[] = [];
 	let draws = 0;
+
 	/** 状態ごとに副作用と画面で異なる依存を使う。 */
 	function Sample() {
 		draws++;
@@ -100,6 +109,7 @@ test("依存しない変更では描画せず、コンポーネントを破棄�
 	assert.match(host.dump(), /"4"/);
 	render(jsx(Text, { children: "完了" }));
 	const calls = events.length;
+
 	hidden.value = "c";
 	count.value = 5;
 	assert.equal(draws, 2);
@@ -110,5 +120,6 @@ test("関数を値として持つ state は初期値を呼び出さない", () =
 	/** 初期化時には呼び出されない関数。 */
 	const fn = () => 3;
 	const value = state(fn);
+
 	assert.equal(value.value, fn);
 });

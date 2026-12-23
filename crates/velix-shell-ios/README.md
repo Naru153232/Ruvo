@@ -34,6 +34,7 @@ SIMCTL_CHILD_VELIX_DEV_URL=ws://127.0.0.1:ポート SIMCTL_CHILD_VELIX_TOKEN=ト
 | `src/pointers.rs` | 指と pointerId の対応 |
 | `src/keys.rs` | 物理キーの名前 |
 | `src/back.rs` | 端からのスワイプで戻る距離と速度の判定 |
+| `src/capture.rs` | 撮影した写真を縮小する寸法の計算 |
 | `src/ios/` | UIKit との接続。iOS 向けのときだけビルドする |
 
 `src/ios/` 以外は、どの OS でも `cargo test -p velix-shell-ios` で確認できる。
@@ -58,6 +59,7 @@ cargo clippy -p velix-shell-ios --target aarch64-apple-ios-sim -- -D warnings
 
 - 画像は import したものだけを表示する。展開はメインスレッドで行うため、大きな画像では画面が一瞬止まる。
 - 支援技術に要素を公開し、押下と閉じる操作を受け取る。実機での VoiceOver 読み上げは未検証。
+- 撮影はシミュレーターでは写真選択で代用する。実機のカメラと許可の画面は未検証。
 - 選択範囲のつまみと編集メニュー、トラックパッドのスクロールとホバーは未対応。
 - 実機は未対応。署名と、端末の外にある開発サーバーへの安全な接続が必要になる。
 - 毎回画面全体を CPU で描く。3倍の画面では、描画用と表示用に約12〜14MBずつ使う。いずれ Metal の描画に置き換える。

@@ -45,20 +45,32 @@ export default function App() {
 
 	useEffect(() => {
 		const read = settings.get("theme");
+
 		pending.value = read;
 		read.then((value) => {
-			if (pending.value !== read) return;
+			if (pending.value !== read) {
+				return;
+			}
+
 			theme.value = value === "dark" || value === "light" ? value : "system";
 			notice.value = value === null ? "配色を選ぶと自動で保存します" : "前回の設定を読み込みました";
-			if (temporary) notice.value = "テスト中の変更は終了すると消えます";
+
+			if (temporary) {
+				notice.value = "テスト中の変更は終了すると消えます";
+			}
+
 			pending.value = null;
 		}, (error: unknown) => {
-			if (pending.value !== read) return;
+			if (pending.value !== read) {
+				return;
+			}
+
 			notice.value = failure(error);
 			pending.value = null;
 		});
 		return () => {
 			const job = pending.value;
+
 			pending.value = null;
 			job?.cancel();
 		};
@@ -66,20 +78,33 @@ export default function App() {
 
 	/** 初期設定に戻すときはキー自体を取り除く。 */
 	async function change(next: Theme | null) {
-		if (pending.value) return;
+		if (pending.value) {
+			return;
+		}
+
 		const job = next === null ? settings.remove("theme") : settings.set("theme", next);
+
 		pending.value = job;
 		notice.value = "更新中…";
+
 		try {
 			await job;
-			if (pending.value !== job) return;
+
+			if (pending.value !== job) {
+				return;
+			}
+
 			theme.value = next ?? "system";
 			notice.value = next === null ? "初期設定に戻しました" :
 				temporary ? "テスト中だけ変更しました" : "設定を保存しました";
 		} catch (error) {
-			if (pending.value === job) notice.value = failure(error);
+			if (pending.value === job) {
+				notice.value = failure(error);
+			}
 		} finally {
-			if (pending.value === job) pending.value = null;
+			if (pending.value === job) {
+				pending.value = null;
+			}
 		}
 	}
 
@@ -94,6 +119,7 @@ export default function App() {
 				<View className="options">
 					{themes.map(({ value, label }) => {
 						const selected = theme.value === value;
+
 						return (
 							<Button key={value} className={selected ? "option selected" : "option"}
 								aria-label={selected ? label + "、選択中" : label}

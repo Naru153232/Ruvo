@@ -78,6 +78,7 @@ export class WasmMemory {
 	writeString(text) {
 		const bytes = encoder.encode(text);
 		const pointer = this.exports.velix_alloc(bytes.length);
+
 		new Uint8Array(this.exports.memory.buffer, pointer, bytes.length).set(bytes);
 		return [pointer, bytes.length];
 	}

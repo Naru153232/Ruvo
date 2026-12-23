@@ -23,10 +23,12 @@ const LOCATION = /(?:\(|@|\bat )([^()@]+?):(\d+):(\d+)\)?$/;
 export function findLocation(stack) {
 	for (const text of stack.split("\n")) {
 		const match = LOCATION.exec(text.trim());
+
 		if (match && !/^(https?|file|wasm):|^<|\bwasm-function\b|^native/.test(match[1])) {
 			return { module: match[1], line: match[2], column: match[3] };
 		}
 	}
+
 	return null;
 }
 
@@ -52,6 +54,7 @@ export function encodeError(error, fallback) {
 	const message = isError ? `${error.name}: ${error.message}` : String(error);
 	const place = isError ? findLocation(stackOf(error)) : null;
 	const fields = [message, place?.module ?? fallback, place?.line ?? "", place?.column ?? ""];
+
 	return fields.map((field) => field.replaceAll(SEPARATOR, " ")).join(SEPARATOR);
 }
 
@@ -64,5 +67,6 @@ export function encodeError(error, fallback) {
  */
 export function call(name, argument) {
 	const result = /** @type {any} */ (globalThis).__velixHost[name](argument);
+
 	return typeof result === "string" ? result : "";
 }
