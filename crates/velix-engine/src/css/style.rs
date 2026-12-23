@@ -123,7 +123,7 @@ pub enum Overflow {
 }
 
 /// 子に継承する値。
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct InheritedStyle {
 	/// 色と字形。`line_height` は `line_height_factor` から求めた値も含む。
 	pub font: TextStyle,
@@ -167,7 +167,70 @@ impl TextScale {
 	}
 }
 
+impl PartialEq for InheritedStyle {
+	/// すべての値を比べる。変数は多くの要素で共有するので、同じ実体なら中身を比べない。
+	fn eq(&self, other: &Self) -> bool {
+		self.has_same_shape(other)
+			&& self.font.color == other.font.color
+			&& self.cursor == other.cursor
+			&& self.hidden == other.hidden
+			&& self.no_pointer == other.no_pointer
+			&& self.no_select == other.no_select
+			&& (Rc::ptr_eq(&self.vars, &other.vars) || self.vars == other.vars)
+	}
+}
+
 impl InheritedStyle {
+	/// 色や操作の違いを除いて、文字の並びが同じになるかを返す。
+	/// 値を足したときに見落とさないよう、すべての名前を書く。
+	pub fn has_same_shape(&self, other: &Self) -> bool {
+		let Self {
+			font,
+			line_height_factor,
+			align,
+			white_space,
+			scale,
+			cursor: _,
+			hidden: _,
+			no_pointer: _,
+			no_select: _,
+			vars: _,
+		} = self;
+		let TextStyle {
+			family,
+			size,
+			weight,
+			italic,
+			line_height,
+			letter_spacing,
+			color: _,
+			underline,
+			strikethrough,
+		} = font;
+
+		*line_height_factor == other.line_height_factor
+			&& *align == other.align
+			&& *white_space == other.white_space
+			&& *scale == other.scale
+			&& *family == other.font.family
+			&& *size == other.font.size
+			&& *weight == other.font.weight
+			&& *italic == other.font.italic
+			&& *line_height == other.font.line_height
+			&& *letter_spacing == other.font.letter_spacing
+			&& *underline == other.font.underline
+			&& *strikethrough == other.font.strikethrough
+	}
+
+	/// 実際に描く文字の色を返す。隠した文字は、場所を残すために透明にする。
+	pub fn visible_color(&self) -> Color {
+		if self.hidden {
+			Color::TRANSPARENT
+		} else {
+			self.font.color
+		}
+	}
+
 	/// OSの設定を掛けた、実際に並べる文字の書式を返す。
 	pub fn scaled_font(&self) -> TextStyle {
 		let scale = self.scale.factor();
@@ -363,8 +426,10 @@ impl Style {
 	/// 親から継承する値だけを持つスタイルを作る。
 	pub fn inherit(parent: &Self) -> Self {
 		Self {
+			layout: LayoutStyle::default(),
 			text: parent.text.clone(),
-			..Self::default()
+			paint: PaintStyle::default(),
+			motion: Motion::default(),
 		}
 	}
 

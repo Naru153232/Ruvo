@@ -20,6 +20,7 @@ mod status;
 mod text_client;
 mod view;
 mod viewport;
+mod window;
 
 use objc2::MainThreadMarker;
 use objc2::runtime::ProtocolObject;

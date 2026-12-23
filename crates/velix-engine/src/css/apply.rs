@@ -32,7 +32,7 @@ impl From<Option<()>> for Applied {
 	}
 }
 
-/// 展開済みの値を `style` に反映する。読めない値なら `style` を変えない。
+/// 展開済みの値を `style` に反映する。読めない値なら、`style` の一部だけが変わることがある。
 pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Applied {
 	if let [Tok::Ident(keyword)] = value {
 		let source = match &**keyword {
@@ -45,17 +45,12 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			return copy_property(style, name, &source);
 		}
 	}
-	let mut next = style.clone();
-	let result = apply_box::apply(&mut next, name, value, cx)
-		.or_else(|| apply_grid::apply(&mut next, name, value, cx))
-		.or_else(|| apply_text::apply(&mut next, name, value, cx))
-		.or_else(|| apply_paint::apply(&mut next, name, value, cx))
-		.or_else(|| apply_motion::apply(&mut next, name, value))
-		.unwrap_or(Applied::UnknownProperty);
-	if result == Applied::Yes {
-		*style = next;
-	}
-	result
+	apply_box::apply(style, name, value, cx)
+		.or_else(|| apply_grid::apply(style, name, value, cx))
+		.or_else(|| apply_text::apply(style, name, value, cx))
+		.or_else(|| apply_paint::apply(style, name, value, cx))
+		.or_else(|| apply_motion::apply(style, name, value))
+		.unwrap_or(Applied::UnknownProperty)
 }
 
 /// `inherit` などのために、1つのプロパティを別のスタイルから写す。

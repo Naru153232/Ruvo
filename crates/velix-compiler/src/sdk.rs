@@ -198,6 +198,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/haptics.ts"),
 	),
 	(
+		"velix/menu",
+		"menu.ts",
+		include_str!("../../../packages/velix/src/menu.ts"),
+	),
+	(
+		"velix/window",
+		"window.ts",
+		include_str!("../../../packages/velix/src/window.ts"),
+	),
+	(
 		"velix/screen",
 		"screen.ts",
 		include_str!("../../../packages/velix/src/screen.ts"),
@@ -351,8 +361,8 @@ fn implementation(
 		) => Some("velix/core"),
 		(
 			"velix",
-			"Column" | "Container" | "Divider" | "Row" | "SafeAreaView" | "ScrollView" | "Spacer"
-			| "Stack",
+			"Column" | "Container" | "Divider" | "Grid" | "List" | "Row" | "SafeAreaView"
+			| "ScrollView" | "Spacer" | "Stack",
 		) => Some("velix/layout"),
 		("velix", "Checkbox" | "Icon" | "Progress" | "Radio" | "Slider" | "Spinner" | "Switch") => {
 			Some("velix/controls")
@@ -370,6 +380,8 @@ fn implementation(
 		("velix/device", "Clipboard") => Some("velix/clipboard"),
 		("velix/device", "Haptics") => Some("velix/haptics"),
 		("velix/device", "Screen") => Some("velix/screen"),
+		("velix/device", "Window") => Some("velix/window"),
+		("velix/device", "MenuBar") => Some("velix/menu"),
 		("velix/device", "FileSystem" | "createMemoryFileSystem") => Some("velix/files"),
 		_ => None,
 	}

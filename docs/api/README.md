@@ -34,7 +34,7 @@ export default function App(): JSX.Element {
 | `Text` | 文字列や数値を表示する |
 | `Button` | `onPress` が押下を受ける。`disabled` で操作を停止する |
 | `Input` | `value` と `onInput` で入力を管理する。`event.value` が編集後の値。`type`、`placeholder`、`disabled` を指定できる |
-| `TextArea` | 複数行の入力欄。[使い方](../use/text-area.md) |
+| `TextArea` | 複数行の入力欄。[使い方](../use/text-area.md)。自動入力や確定キーは[入力欄の補助](../use/input-hints.md) |
 | `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
 | `Row` / `Column` | 子を横、縦に並べる |
 | `ScrollView` | 収まらない中身をスクロールする。`horizontal` で横向き。大きさは親か CSS で決める |
@@ -52,6 +52,8 @@ export default function App(): JSX.Element {
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
 | `Canvas` | 図形、文字、画像を座標で置く。[使い方](../use/canvas.md) |
 | `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |
+| `Grid` | 子を格子に並べる。`columns` に列の数か `grid-template-columns` の値を渡す。[使い方](../use/layout.md) |
+| `List` | `items` を `renderItem` で1行ずつ並べる。件数が多いときは `VirtualList` を使う |
 | `Stack` | 子を同じ場所に重ねる。[使い方](../use/layout.md) |
 | `Fragment` | 追加のレイアウト要素なしで複数の子を返す。`<>…</>` も使用可能 |
 
@@ -116,6 +118,8 @@ function play(): void {
 
 `velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
 
+`velix/device` の [Window](../use/window.md) と [MenuBar](../use/menu-bar.md) で、macOS のウィンドウの題名、大きさ、全画面と、メニューバーのメニューを変えられます。
+
 `velix/device` の [Screen](../use/screen.md) で、ステータスバーの表示、画面の向き、自動消灯を、部品を表示している間だけ変えられます。
 
 [おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
@@ -138,4 +142,4 @@ function play(): void {
 - キーイベントは、画面内で伝播が止まらず既定の動作も抑制されなかったときに、アプリの購読先に届きます。処理する購読先は `preventDefault()` でキーを消費できます。
 - アプリのイベント名は `pause`、`resume`、`viewport`、`memorywarning`、`keydown`、`keyup` です。どの通知が届くかはホストと OS に依存します。
 
-[公開シンボル](../../packages/velix/src/index.ts) ・ [状態管理の実装](../runtime-sdk.md) ・ [設定ファイル](configuration.md) ・ [CSS](../../CSS_COMPATIBILITY.md)
+[公開シンボル](../../packages/velix/src/index.ts) ・ [状態管理の実装](../runtime-sdk.md) ・ [設定ファイル](configuration.md) ・ [CSS](../css-compatibility.md)
