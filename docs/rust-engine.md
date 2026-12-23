@@ -48,4 +48,5 @@ JS 実行、フォント、最終的な描画先、OS との通信は [Platform]
 
 - `font_scale` は、`px` を含むすべての `font-size`、`line-height`、`letter-spacing` に、文字を並べる直前に1回だけ掛けます。余白や幅の `em` と `rem` には影響しません。高さを固定した部品では大きな文字がはみ出すので、`min-height` を使ってください。
 - `high_contrast` は CSS の `prefers-contrast: more` になります。色は自動では変えません。
-- アプリには `viewport` イベントの `fontScale` と `highContrast` として届きます。
+- `fold` は折りたたみ端末の折り目です。ウィンドウを横切る折り目がなければ `None` を渡します。
+- アプリには `viewport` イベントの `fold`、`fontScale`、`highContrast` として届きます。
