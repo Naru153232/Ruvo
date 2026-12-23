@@ -19,6 +19,7 @@ mod diagnostics;
 mod json;
 mod keys;
 mod module;
+mod packages;
 mod references;
 mod resolve;
 mod script;

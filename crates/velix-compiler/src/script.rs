@@ -11,7 +11,7 @@ use oxc::ast_visit::{Visit, walk};
 use oxc::codegen::{Codegen, CodegenOptions};
 use oxc::diagnostics::OxcDiagnostic;
 use oxc::parser::Parser;
-use oxc::semantic::SemanticBuilder;
+use oxc::semantic::{Scoping, SemanticBuilder};
 use oxc::span::SourceType;
 use oxc::syntax::scope::ScopeFlags;
 use oxc::transformer::{TransformOptions, Transformer};
@@ -86,6 +86,12 @@ pub(crate) fn compile_as(
 		return Err(fail(&semantic.diagnostics));
 	}
 	let scoping = semantic.semantic.into_scoping();
+	if id.split('/').any(|part| part == "node_modules") && is_common_js(&program, &scoping) {
+		return Err(vec![diagnostics::whole_file(
+			id,
+			"CommonJS packages are not supported; use a package that provides ES modules",
+		)]);
+	}
 
 	let mut options = TransformOptions::default();
 	options.jsx.import_source = Some("velix".to_string());
@@ -109,6 +115,15 @@ pub(crate) fn compile_as(
 		map: generated.map.map(|map| map.to_json_string()),
 		imports,
 	})
+}
+
+/// import も export もなく、`require` か `module.exports` を使っているか。
+fn is_common_js(program: &Program<'_>, scoping: &Scoping) -> bool {
+	!program.body.iter().any(Statement::is_module_declaration)
+		&& scoping
+			.root_unresolved_references()
+			.keys()
+			.any(|name| matches!(name.as_str(), "require" | "module" | "exports"))
 }
 
 /// import の指定子を解決先の id に置き換え、別に送る CSS の import は取り除く。
