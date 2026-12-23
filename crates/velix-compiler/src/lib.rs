@@ -31,6 +31,8 @@ pub use velix_protocol::{Module, Style};
 /// Engine が持つべき全内容。評価順に並ぶ。
 #[derive(Default)]
 struct State {
+	/// 差分比較や更新時のコピーから除く、全プロジェクト共通のコード。
+	sdk: &'static [Module],
 	modules: Vec<Module>,
 	styles: Vec<Style>,
 }
@@ -40,7 +42,6 @@ pub struct Compiler {
 	entry: String,
 	scripts: HashMap<String, script::Script>,
 	styles: HashMap<String, Sheet>,
-	sdk: Vec<Module>,
 	/// 最後に成功した呼び出しで返した内容。
 	sent: Option<State>,
 }
@@ -54,7 +55,6 @@ impl Compiler {
 			entry: entry.trim_start_matches("./").to_string(),
 			scripts: HashMap::new(),
 			styles: HashMap::new(),
-			sdk: sdk::modules(),
 			sent: None,
 		}
 	}
@@ -72,6 +72,9 @@ impl Compiler {
 	///
 	/// エラーのときは何も送ったことにせず、次に成功した呼び出しに変更が含まれる。
 	pub fn apply_changes(&mut self, paths: &[PathBuf]) -> Result<UpdateSet, Diagnostics> {
+		if self.sent.is_none() {
+			return self.build_all();
+		}
 		self.invalidate(paths);
 
 		let state = self.collect()?;
@@ -124,7 +127,7 @@ impl Compiler {
 	pub fn snapshot(&self) -> Option<UpdateSet> {
 		self.sent.as_ref().map(|state| UpdateSet {
 			entry: self.entry.clone(),
-			modules: state.modules.clone(),
+			modules: state.sdk.iter().chain(&state.modules).cloned().collect(),
 			styles: state.styles.clone(),
 			removed: Vec::new(),
 		})
@@ -134,8 +137,8 @@ impl Compiler {
 	fn collect(&mut self) -> Result<State, Diagnostics> {
 		let mut walk = Walk {
 			state: State {
-				modules: self.sdk.clone(),
-				styles: Vec::new(),
+				sdk: sdk::modules()?,
+				..State::default()
 			},
 			seen: SDK_SOURCES
 				.iter()

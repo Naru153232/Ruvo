@@ -45,3 +45,26 @@ fn rejects_external_symlink_after_success() {
 		".b {}"
 	);
 }
+
+/// 最初の差分要求と再接続だけが SDK を含み、保存時の差分には変更したアプリだけが入る。
+#[test]
+fn sdk_is_sent_only_with_full_updates() {
+	let tmp = tempfile::tempdir().unwrap();
+	let entry = "app.ts";
+	let path = tmp.path().join(entry);
+	fs::write(&path, "export const count = 1;").unwrap();
+	let mut compiler = Compiler::new(tmp.path(), entry);
+	let all = compiler.apply_changes(&[]).unwrap();
+	assert_eq!(all, Compiler::new(tmp.path(), entry).build_all().unwrap());
+	assert_eq!(all.modules.len(), velix_compiler::SDK_SOURCES.len() + 1);
+	fs::write(&path, "export const count = 2;").unwrap();
+	let changes = compiler.apply_changes(&[path]).unwrap();
+	assert_eq!(changes.modules.len(), 1);
+	assert_eq!(changes.modules[0].id, entry);
+	let snapshot = compiler.snapshot().unwrap();
+	assert_eq!(
+		snapshot,
+		Compiler::new(tmp.path(), entry).build_all().unwrap()
+	);
+	assert!(compiler.apply_changes(&[]).unwrap().is_empty());
+}

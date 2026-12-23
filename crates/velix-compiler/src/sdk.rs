@@ -1,8 +1,9 @@
 //! SDK を compiler に埋め込み、アプリが `node_modules` なしで動くようにする。
 
 use std::path::Path;
+use std::sync::OnceLock;
 
-use crate::{Module, script};
+use crate::{Diagnostics, Module, script};
 
 /// モジュール ID、型検査用のファイル名、埋め込んだ TS ソース。雛形と変換で共有する。
 pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
@@ -48,20 +49,28 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 	),
 ];
 
-/// SDK の全モジュールを変換して返す。
-pub(crate) fn modules() -> Vec<Module> {
+/// バイナリに含まれる SDK はプロセスの実行中に変わらないので、診断も含めて一度だけ変換する。
+pub(crate) fn modules() -> Result<&'static [Module], Diagnostics> {
+	static MODULES: OnceLock<Result<Vec<Module>, Diagnostics>> = OnceLock::new();
+	MODULES
+		.get_or_init(compile)
+		.as_deref()
+		.map_err(Clone::clone)
+}
+
+/// SDK の変換に失敗した場合はアプリ側のエラーと同じ形式で返す。
+fn compile() -> Result<Vec<Module>, Diagnostics> {
 	SDK_SOURCES
 		.iter()
 		.copied()
 		.map(|(id, file, source)| {
 			// SDK は自分自身を id で import するだけなので root は要らない。
-			let compiled = script::compile(Path::new(""), file, source)
-				.unwrap_or_else(|e| panic!("velix SDK {file}: {e:?}"));
-			Module {
+			let compiled = script::compile(Path::new(""), file, source).map_err(Diagnostics)?;
+			Ok(Module {
 				id: id.to_string(),
 				code: compiled.code,
 				map: compiled.map,
-			}
+			})
 		})
 		.collect()
 }
