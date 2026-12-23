@@ -58,6 +58,7 @@ pub struct Ivars {
 	pub input: Cell<Option<TextInput>>,
 	/// IME が変換中だと考えているか。
 	pub marked: Cell<bool>,
+	pub accessibility: RefCell<super::accessibility::Accessibility>,
 	pub status: RefCell<Option<Retained<NSTextField>>>,
 	/// アプリの画面を一度でも表示したか。
 	pub shown: Cell<bool>,
@@ -364,6 +365,7 @@ impl HostView {
 			sent_key: Cell::new(f64::NAN),
 			input: Cell::new(None),
 			marked: Cell::new(false),
+			accessibility: RefCell::default(),
 			status: RefCell::new(None),
 			shown: Cell::new(false),
 		});

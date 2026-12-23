@@ -6,6 +6,7 @@
 //!
 //! AppKit、Engine、JS はすべてメインスレッドで動く。例外は開発サーバーとの通信だけ。
 
+mod accessibility;
 mod app;
 mod cursor;
 mod event;
@@ -32,7 +33,7 @@ pub fn run() {
 		return;
 	};
 	let app = NSApplication::sharedApplication(mtm);
-	// .app にまとめず実行ファイルのまま起動するため、Dock とメニューを使うことを明示する。
+	// 実行ファイルを直接起動した場合にも、Dock とメニューを使うことを明示する。
 	app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
 	// NSApplication は代理を保持しないので、run が終わるまでここで所有する。
 	let delegate = app::AppDelegate::new(mtm);

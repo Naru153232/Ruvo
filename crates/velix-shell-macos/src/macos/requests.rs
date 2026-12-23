@@ -101,6 +101,7 @@ impl HostView {
 				surface::present(&layer, &image);
 			}
 			*ivars.image.borrow_mut() = Some(image);
+			self.sync_accessibility();
 		}
 	}
 

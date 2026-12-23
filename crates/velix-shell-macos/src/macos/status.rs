@@ -13,7 +13,7 @@ use super::view::HostView;
 
 /// 説明の左右の余白と高さ。
 const MARGIN: f64 = 24.0;
-const HEIGHT: f64 = 160.0;
+const HEIGHT: f64 = 106.0;
 
 impl HostView {
 	/// 接続案内は初回のみ表示する。更新成功時には診断を消す。
@@ -35,6 +35,8 @@ impl HostView {
 		let Some(message) = message else {
 			if let Some(label) = status.take() {
 				label.removeFromSuperview();
+				drop(status);
+				self.refresh_accessibility_children();
 			}
 			self.ivars().shown.set(true);
 			return;
@@ -46,7 +48,7 @@ impl HostView {
 				NSPoint::new(MARGIN, 8.0),
 				NSSize::new(
 					(size.width - MARGIN * 2.0).max(0.0),
-					HEIGHT.min(size.height * 0.25),
+					HEIGHT.min(size.height * 0.2),
 				),
 			));
 			label.setAutoresizingMask(
@@ -54,7 +56,7 @@ impl HostView {
 					| NSAutoresizingMaskOptions::ViewHeightSizable
 					| NSAutoresizingMaskOptions::ViewMaxYMargin,
 			);
-			label.setAlignment(NSTextAlignment::Center);
+			label.setAlignment(NSTextAlignment::Left);
 			label.setDrawsBackground(true);
 			label.setBackgroundColor(Some(&NSColor::windowBackgroundColor()));
 			label.setTextColor(Some(&NSColor::labelColor()));
@@ -62,5 +64,7 @@ impl HostView {
 			label
 		});
 		label.setStringValue(&NSString::from_str(message));
+		drop(status);
+		self.refresh_accessibility_children();
 	}
 }
