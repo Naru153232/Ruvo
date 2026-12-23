@@ -77,6 +77,16 @@ impl App {
 			.resize(pixels(viewport.width), pixels(viewport.height));
 	}
 
+	/// 押した結果、入力欄が編集中になっていれば、その場で画面を進める。
+	///
+	/// Engine は入力欄の位置と種類を画面の更新のときに決める。iOS Safari は、利用者の操作の
+	/// 処理中にフォーカスしないとキーボードを出さないので、次の画面更新まで待てない。
+	pub fn prepare_text_input(&mut self) {
+		if self.engine.text_input_state().is_some() {
+			self.draw();
+		}
+	}
+
 	/// 今の画面を描く。
 	pub fn draw(&mut self) {
 		let scene = self.engine.frame();
@@ -114,6 +124,7 @@ impl App {
 		Some(EditState {
 			text: state.text,
 			selection: state.selection,
+			is_backward: false,
 			composing: state.composing,
 		})
 	}

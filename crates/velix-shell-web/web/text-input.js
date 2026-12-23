@@ -15,6 +15,7 @@
  * @property {string} value 変換中の文字を含む全体の値
  * @property {number} selectionStart 選択の始まり
  * @property {number} selectionEnd 選択の終わり
+ * @property {boolean} isBackward キャレットが選択の始まりにあるか
  * @property {number} compositionStart 変換中の範囲の始まり。変換中でなければ -1
  * @property {number} compositionEnd 変換中の範囲の終わり。変換中でなければ -1
  */
@@ -41,6 +42,18 @@ export function compositionRange(start, text, value, caret) {
 	return from < 0 ? [-1, -1] : [from, from + text.length];
 }
 
+/**
+ * 値と選択範囲を、比べられる文字列にする。
+ *
+ * @param {string} value 値
+ * @param {number} start 選択の始まり
+ * @param {number} end 選択の終わり
+ * @returns {string} 同じ状態なら同じになる文字列
+ */
+function describeState(value, start, end) {
+	return `${start},${end},${value}`;
+}
+
 /** 見えない input 要素と Engine の編集状態をつなぐ。 */
 export class TextInput {
 	/**
@@ -56,6 +69,8 @@ export class TextInput {
 		this.isComposing = false;
 		this.compositionStart = 0;
 		this.compositionText = "";
+		/** Engine と最後に一致した値と選択範囲。どちらが先に変えたかを見分ける。 */
+		this.synced = "";
 		this.element = document.createElement("input");
 		this.element.id = "velix-text-input";
 		this.element.type = "text";
@@ -102,10 +117,19 @@ export class TextInput {
 		const { value } = this.element;
 		const selectionStart = this.element.selectionStart ?? value.length;
 		const selectionEnd = this.element.selectionEnd ?? value.length;
+		const isBackward = this.element.selectionDirection === "backward";
 		const [compositionStart, compositionEnd] = this.isComposing
 			? compositionRange(this.compositionStart, this.compositionText, value, selectionEnd)
 			: [-1, -1];
-		this.handlers.onEdit({ value, selectionStart, selectionEnd, compositionStart, compositionEnd });
+		this.synced = describeState(value, selectionStart, selectionEnd);
+		this.handlers.onEdit({
+			value,
+			selectionStart,
+			selectionEnd,
+			isBackward,
+			compositionStart,
+			compositionEnd,
+		});
 	}
 
 	/**
@@ -153,11 +177,15 @@ export class TextInput {
 		this.isEditing = false;
 		this.isComposing = false;
 		this.element.value = "";
+		this.synced = "";
 		this.canvas.focus({ preventScroll: true });
 	}
 
 	/**
-	 * 値と選択範囲を、異なるときだけ書き換える。
+	 * 値と選択範囲を、Engine の側で変わったときだけ書き換える。
+	 *
+	 * 矢印キーによる選択の変化は遅れて通知される。その間に届いた Engine の古い状態で
+	 * 書き換えると、利用者の操作が取り消されてしまう。
 	 *
 	 * @param {string} value 値
 	 * @param {number} start 選択の始まり
@@ -165,6 +193,11 @@ export class TextInput {
 	 */
 	applyValue(value, start, end) {
 		const { element } = this;
+		const state = describeState(value, start, end);
+		if (state === this.synced) {
+			return;
+		}
+		this.synced = state;
 		if (element.value !== value) {
 			element.value = value;
 		}

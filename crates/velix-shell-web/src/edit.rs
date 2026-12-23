@@ -10,6 +10,9 @@ use std::ops::Range;
 pub struct EditState {
 	pub text: String,
 	pub selection: Range<usize>,
+	/// キャレットが選択範囲の始まりにあるか。Shift と左矢印で広げたときなど。
+	/// Engine の状態には向きが含まれないので、ブラウザから受けたときだけ使う。
+	pub is_backward: bool,
 	/// 変換中の範囲。
 	pub composing: Option<Range<usize>>,
 }
@@ -21,7 +24,7 @@ pub enum EditStep {
 	FinishComposing,
 	/// 範囲を文字列に置き換える。
 	Replace(Range<usize>, String),
-	/// 選択範囲を変える。
+	/// 選択範囲を変える。範囲の終わりをキャレットとし、逆向きなら終わりのほうが小さい。
 	Select(Range<usize>),
 	/// 変換中の範囲、なければ選択範囲を、変換中の文字列にする。選択は文字列の中の位置。
 	Compose(String, Range<usize>),
@@ -50,7 +53,12 @@ pub fn plan_edit(current: &EditState, next: &EditState) -> Vec<EditStep> {
 	if let Some((range, inserted)) = difference(&old, &new) {
 		steps.push(EditStep::Replace(range, inserted));
 	}
-	steps.push(EditStep::Select(next.selection.clone()));
+	let Range { start, end } = next.selection;
+	steps.push(EditStep::Select(if next.is_backward {
+		end..start
+	} else {
+		start..end
+	}));
 	steps
 }
 

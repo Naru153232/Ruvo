@@ -9,6 +9,7 @@ fn state(text: &str, selection: Range<usize>, composing: Option<Range<usize>>) -
 	EditState {
 		text: text.to_owned(),
 		selection,
+		is_backward: false,
 		composing,
 	}
 }
@@ -96,6 +97,18 @@ fn replaces_only_what_changed() {
 	assert!(plan_edit(&state("a", 0..1, None), &state("a", 0..1, None)).is_empty());
 	let steps = plan_edit(&state("a", 0..0, None), &state("a", 0..1, None));
 	assert_eq!(steps, [EditStep::Select(0..1)]);
+}
+
+/// 左へ広げた選択では、始まりの位置がキャレットになる。
+#[test]
+fn keeps_the_caret_at_the_start_of_a_backward_selection() {
+	let next = EditState {
+		is_backward: true,
+		..state("abcd", 1..3, None)
+	};
+	let steps = plan_edit(&state("abcd", 2..3, None), &next);
+	assert_eq!(steps.len(), 1);
+	assert!(matches!(&steps[0], EditStep::Select(range) if range.start == 3 && range.end == 1));
 }
 
 /// 前半か後半が同じ絵文字に変えても、文字の途中で切らない。
