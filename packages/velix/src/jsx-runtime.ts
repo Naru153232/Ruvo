@@ -143,6 +143,14 @@ export type ElementProps = {
 		placeholder?: string;
 		onInput?: (event: InputEvent) => void;
 	};
+	textarea: BaseProps & {
+		value?: string;
+		placeholder?: string;
+		/** 初めの高さの行数。省略すると 2。 */
+		rows?: number;
+		/** 改行は `\n`。 */
+		onInput?: (event: InputEvent) => void;
+	};
 	image: BaseProps & { src: string; alt?: string };
 };
 
