@@ -5,10 +5,10 @@
 //! - 物理キーと、AppKit の編集の仕組みへの振り分け
 
 use objc2::DefinedClass;
-use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
+use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventPhase, NSEventType};
 use objc2_foundation::{NSArray, NSPointInRect};
 use velix_platform::{
-	Event, KeyEvent, Modifiers, PointerEvent, PointerKind, PointerPhase, WheelEvent,
+	Event, KeyEvent, Modifiers, PointerEvent, PointerKind, PointerPhase, WheelEvent, WheelPhase,
 };
 use velix_shell_macos::mouse::wheel_delta;
 
@@ -85,6 +85,31 @@ impl HostView {
 
 	/// スクロールを渡す。
 	pub fn wheel(&self, event: &NSEvent) {
+		let phase = event.phase();
+		let ended = NSEventPhase::Ended | NSEventPhase::Cancelled;
+
+		if phase.contains(NSEventPhase::Began) {
+			self.wheel_phase(WheelPhase::Began);
+		}
+
+		self.move_wheel(event);
+
+		if phase.intersects(ended) {
+			self.wheel_phase(WheelPhase::Released);
+		}
+
+		if event.momentumPhase().intersects(ended) {
+			self.wheel_phase(WheelPhase::Ended);
+		}
+	}
+
+	/// トラックパッドの操作の区切りを渡す。
+	fn wheel_phase(&self, phase: WheelPhase) {
+		self.drive(|host| host.engine.handle(Event::WheelPhase(phase)));
+	}
+
+	/// スクロールの移動量を渡す。
+	fn move_wheel(&self, event: &NSEvent) {
 		let point = self.convertPoint_fromView(event.locationInWindow(), None);
 		let (delta_x, delta_y) = wheel_delta(
 			event.scrollingDeltaX(),

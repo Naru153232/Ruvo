@@ -142,4 +142,4 @@ function play(): void {
 - キーイベントは、画面内で伝播が止まらず既定の動作も抑制されなかったときに、アプリの購読先に届きます。処理する購読先は `preventDefault()` でキーを消費できます。
 - アプリのイベント名は `pause`、`resume`、`viewport`、`memorywarning`、`keydown`、`keyup` です。どの通知が届くかはホストと OS に依存します。
 
-[公開シンボル](../../packages/velix/src/index.ts) ・ [状態管理の実装](../runtime-sdk.md) ・ [設定ファイル](configuration.md) ・ [CSS](../../CSS_COMPATIBILITY.md)
+[公開シンボル](../../packages/velix/src/index.ts) ・ [状態管理の実装](../runtime-sdk.md) ・ [設定ファイル](configuration.md) ・ [CSS](../css-compatibility.md)

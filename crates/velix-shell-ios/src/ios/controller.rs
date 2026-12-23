@@ -17,12 +17,13 @@ use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSObjectProtocol, NSSet, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-	UIEvent, UIGestureRecognizer, UIGestureRecognizerDelegate, UIPress, UIPressesEvent, UITouch,
-	UITraitCollection, UITraitEnvironment, UIView, UIViewAutoresizing, UIViewController,
+	UIEvent, UIGestureRecognizer, UIGestureRecognizerDelegate, UIInterfaceOrientationMask, UIPress,
+	UIPressesEvent, UIStatusBarStyle, UITouch, UITraitCollection, UITraitEnvironment, UIView,
+	UIViewAutoresizing, UIViewController,
 };
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{Event, Lifecycle, PointerPhase, Viewport};
+use velix_platform::{Event, Lifecycle, PointerPhase, ScreenOptions, Viewport};
 use velix_shell_ios::pointers::Pointers;
 
 use super::host::Host;
@@ -45,6 +46,9 @@ pub struct Ivars {
 	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
+	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
+	pub screen: Cell<ScreenOptions>,
+	pub applied_screen: Cell<ScreenOptions>,
 	/// 最後に通知されたキーボードの位置。画面全体の座標で表す。
 	pub keyboard: Cell<CGRect>,
 	/// 最後に Engine へ渡した画面の状態。
@@ -94,6 +98,32 @@ define_class!(
 			let _: () = unsafe { msg_send![super(self), viewSafeAreaInsetsDidChange] };
 			self.text_view().layout_status();
 			self.update_viewport();
+		}
+
+		/// ステータスバーを隠すか。指定がなければ、横向きの iPhone で隠すなど OS の規則に従う。
+		#[unsafe(method(prefersStatusBarHidden))]
+		fn hides_status_bar(&self) -> bool {
+			if self.ivars().screen.get().status_bar_hidden {
+				return true;
+			}
+
+			// SAFETY: 引数がなく真偽値を返す、親クラスのメソッドを呼ぶ。
+			unsafe { msg_send![super(self), prefersStatusBarHidden] }
+		}
+
+		/// ステータスバーの文字の色を返す。
+		#[unsafe(method(preferredStatusBarStyle))]
+		fn status_bar_style(&self) -> UIStatusBarStyle {
+			super::screen::status_bar_style(self.ivars().screen.get())
+		}
+
+		/// 回転できる向きを返す。指定がなければ、機種ごとの OS の規則に従う。
+		#[unsafe(method(supportedInterfaceOrientations))]
+		fn supported_orientations(&self) -> UIInterfaceOrientationMask {
+			super::screen::orientations(self.ivars().screen.get()).unwrap_or_else(|| {
+				// SAFETY: 引数がなく同じ型を返す、親クラスのメソッドを呼ぶ。
+				unsafe { msg_send![super(self), supportedInterfaceOrientations] }
+			})
 		}
 
 		/// 物理キーボードの入力を受けられるようにする。
@@ -266,6 +296,8 @@ impl RootController {
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
 			decoder: OnceCell::new(),
+			screen: Cell::default(),
+			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),
 			viewport: Cell::new(None),
 			text_view: OnceCell::new(),
@@ -364,6 +396,9 @@ impl RootController {
 		if let Some(timer) = self.ivars().wake.take() {
 			timer.invalidate();
 		}
+
+		self.ivars().screen.take();
+		self.apply_screen();
 
 		#[cfg(feature = "development")]
 		self.ivars().link.take();

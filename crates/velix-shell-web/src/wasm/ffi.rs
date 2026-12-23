@@ -122,10 +122,29 @@ pub fn write_clipboard(text: &str) {
 	unsafe { raw::write_clipboard(pointer, len) }
 }
 
+/// 使える端末の機能をビット和で返す。
+pub fn device_support() -> u32 {
+	// SAFETY: 引数がない。
+	unsafe { raw::device_support() }
+}
+
+/// 短く振動させ、ブラウザが受け付けたかを返す。
+pub fn impact(style: u32) -> bool {
+	// SAFETY: 数値だけを渡す。
+	unsafe { raw::impact(style) != 0 }
+}
+
+/// 画面の向きと、画面を消さない設定を変える。
+pub fn set_screen(orientation: u32, keep_awake: bool) {
+	// SAFETY: 数値だけを渡す。
+	unsafe { raw::set_screen(orientation, keep_awake.into()) }
+}
+
 /// 文字入力を始めるか、続いている入力の値と位置を更新する。
 ///
-/// `numbers` は、選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか。
-pub fn text_input_start(id: u64, text: &str, numbers: &[f32; 9]) {
+/// `numbers` は、選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか、
+/// 複数行か、確定キー、大文字化、自動修正、自動入力。
+pub fn text_input_start(id: u64, text: &str, numbers: &[f32; 13]) {
 	let (pointer, len) = slice!(text);
 
 	// SAFETY: UI スレッドで同期中だけ借用する。JS は本文と配列を複製してから操作する。
