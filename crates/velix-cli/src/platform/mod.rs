@@ -1,0 +1,106 @@
+//! プラットフォームごとの「準備・起動・接続」。監視・変換・送信は共通 (`dev.rs`)。
+//!
+//! 主な機能
+//! - `velix dev <platform>` の指定と、対応状況
+//! - iOS、Android などを足すときに実装する [`Driver`]
+
+mod desktop;
+mod http;
+mod web;
+
+use std::path::{Path, PathBuf};
+use std::process::ExitStatus;
+
+use anyhow::{Result, bail};
+
+use crate::cache::{Build, Toolchain};
+
+/// `velix dev <platform>` の指定。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Platform {
+	Ios,
+	Android,
+	Macos,
+	Windows,
+	Linux,
+	Web,
+	/// 画面なし（動作確認用）。
+	Headless,
+}
+
+/// 起動のときの指定。使わないプラットフォームは無視する。
+#[derive(Debug, Clone, Default, clap::Args)]
+pub struct LaunchOptions {
+	/// web: 配信するポート（省略時は空いているポート）
+	#[arg(long, default_value_t = 0)]
+	pub port: u16,
+	/// web: ブラウザを開かず、URL だけ表示する
+	#[arg(long)]
+	pub no_open: bool,
+	/// web: 開くブラウザ（chrome、safari、firefox、edge）
+	#[arg(long)]
+	pub browser: Option<String>,
+}
+
+/// プラットフォームごとの準備と起動。
+pub trait Driver {
+	/// エンジンのどのクレートを、どの target 向けに作るか。
+	fn build(&self, toolchain: &Toolchain) -> Build;
+	/// cargo の出力先 `release_dir` から、キャッシュする成果物を組み立てる。
+	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf>;
+	/// キャッシュ済みの成果物を起動し、開発サーバーにつながせる。
+	fn launch(
+		&self,
+		artifact: &Path,
+		url: &str,
+		token: &str,
+		options: &LaunchOptions,
+	) -> Result<Box<dyn App>>;
+}
+
+/// 起動したアプリ。drop すると終了させる。
+pub trait App {
+	/// 終了していれば、その結果。終了が分からないもの（ブラウザ）は常に None。
+	fn exited(&mut self) -> Result<Option<ExitStatus>>;
+}
+
+impl Platform {
+	/// コマンドと protocol で使う名前。
+	pub fn name(self) -> &'static str {
+		match self {
+			Platform::Ios => "ios",
+			Platform::Android => "android",
+			Platform::Macos => "macos",
+			Platform::Windows => "windows",
+			Platform::Linux => "linux",
+			Platform::Web => "web",
+			Platform::Headless => "headless",
+		}
+	}
+
+	/// 対応していればドライバーを返す。
+	pub fn driver(self) -> Result<Box<dyn Driver>> {
+		let desktop = |package| Box::new(desktop::Desktop::new(self.name(), package));
+		match self {
+			Platform::Macos if cfg!(target_os = "macos") => Ok(desktop("velix-shell-macos")),
+			Platform::Macos => bail!("macos は macOS 上でのみ実行できます"),
+			Platform::Headless => Ok(desktop("velix-shell-headless")),
+			Platform::Web => Ok(Box::new(web::Web)),
+			_ => bail!(
+				"{} はまだ対応していません。今使えるのは macos、web、headless（画面なし）です",
+				self.name()
+			),
+		}
+	}
+}
+
+/// このマシンで普通に動かすプラットフォーム。
+pub fn host_platform() -> Result<Platform> {
+	if cfg!(target_os = "macos") {
+		Ok(Platform::Macos)
+	} else {
+		bail!(
+			"このOSの画面表示はまだ対応していません。プラットフォームを指定してください（例: web）"
+		)
+	}
+}

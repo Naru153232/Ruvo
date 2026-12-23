@@ -1,10 +1,8 @@
-//! Velix のサブコマンドと終了コードを管理する。
+//! `velix` コマンドの入口と引数の定義。
 
 mod cache;
-mod compile;
 mod dev;
 mod doctor;
-mod passthrough;
 mod platform;
 mod project;
 mod server;
@@ -15,8 +13,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 
-use platform::Platform;
+use platform::{LaunchOptions, Platform};
 
+/// コマンドライン全体。
 #[derive(Parser)]
 #[command(name = "velix", version, about = "Velix の開発ツール")]
 struct Cli {
@@ -27,6 +26,7 @@ struct Cli {
 	source: Option<PathBuf>,
 }
 
+/// サブコマンド。
 #[derive(Subcommand)]
 enum Command {
 	/// カウンター付きのプロジェクトを作成する
@@ -47,20 +47,23 @@ enum Command {
 	/// CLI のバージョンを表示する
 	Version,
 	/// エンジンを事前コンパイルしてキャッシュに保存する
-	Setup { platform: Option<Platform> },
+	Setup { platforms: Vec<Platform> },
 	/// キャッシュのエンジンを起動し、保存のたびに画面を更新する
 	Dev {
-		platform: Platform,
+		/// 複数指定すると、1回の保存を全部に反映する
+		platforms: Vec<Platform>,
 		/// アプリのプロジェクト
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 		/// 最初に実行するファイル（プロジェクトからの相対パス）
 		#[arg(long, default_value = "src/App.tsx")]
 		entry: String,
+		#[command(flatten)]
+		options: LaunchOptions,
 	},
 }
 
-/// CLI のエラーを標準エラー出力と終了コードに変換する。
+/// 失敗は1行で表示して終了コード 1 にする。
 fn main() {
 	if let Err(error) = run(Cli::parse()) {
 		eprintln!("エラー: {error:#}");
@@ -68,64 +71,78 @@ fn main() {
 	}
 }
 
-/// ビルドが不要なコマンドは Rust ツールチェーンの検出前に処理する。
+/// サブコマンドを実行する。
 fn run(cli: Cli) -> Result<()> {
 	let source = cli
 		.source
 		.unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+	// 雛形の生成と診断は、Rust やソースが未導入の状態でも実行できる。
+	let build_env = || -> Result<_> {
+		let source = source
+			.canonicalize()
+			.with_context(|| format!("{} がありません", source.display()))?;
+		let toolchain = cache::Toolchain::detect(&source)?;
+		Ok((source, cache::velix_home()?, toolchain))
+	};
+
 	match cli.command {
 		Command::Create { name } => return project::create(&name, &source),
 		Command::Check { root, entry } => return project::check(&root, &source, &entry),
 		Command::Doctor { platform, json } => return doctor::run(&source, platform, json),
-		Command::Version => {
-			println!("velix {}", env!("CARGO_PKG_VERSION"));
-			return Ok(());
-		}
-		_ => {}
-	}
-	let source = source
-		.canonicalize()
-		.with_context(|| format!("{} がありません", source.display()))?;
-	let home = cache::velix_home()?;
-	let toolchain = cache::Toolchain::detect(&source)?;
-
-	match cli.command {
-		Command::Create { .. }
-		| Command::Check { .. }
-		| Command::Doctor { .. }
-		| Command::Version => unreachable!(),
-		Command::Setup { platform } => {
-			let platform = match platform {
-				Some(p) => p,
-				None => platform::host_platform()?,
-			};
-			let build = platform.driver()?.build(&toolchain);
-			match cache::setup(&home, &source, &toolchain, &build)? {
-				cache::Setup::Cached(path) => println!("準備済みです: {}", path.display()),
-				cache::Setup::Built(path) => println!("保存しました: {}", path.display()),
+		Command::Version => println!("velix {}", env!("CARGO_PKG_VERSION")),
+		Command::Setup { platforms } => {
+			let (source, home, toolchain) = build_env()?;
+			for platform in or_host(platforms)? {
+				let driver = platform.driver()?;
+				match cache::setup(&home, &source, &toolchain, driver.as_ref())? {
+					cache::Setup::Cached(path) => println!("準備済みです: {}", path.display()),
+					cache::Setup::Built(path) => println!("保存しました: {}", path.display()),
+				}
 			}
 		}
 		Command::Dev {
-			platform,
+			platforms,
 			root,
 			entry,
+			options,
 		} => {
-			let driver = platform.driver()?;
-			let build = driver.build(&toolchain);
-			// ここでは絶対にビルドしない。なければ setup を案内する。
-			let key = cache::engine_key(&source, &toolchain, &build)?;
-			let artifact = cache::lookup(&home, &build, &key).with_context(|| {
-				format!(
-					"エンジンの準備ができていません。先に `velix setup {}` を実行してください",
-					platform.name()
-				)
-			})?;
+			let (source, home, toolchain) = build_env()?;
+			let targets = or_host(platforms)?
+				.into_iter()
+				.map(|platform| cached(&home, &source, &toolchain, platform))
+				.collect::<Result<Vec<_>>>()?;
 			let root = root
 				.canonicalize()
 				.with_context(|| format!("{} がありません", root.display()))?;
-			let mut compiler = passthrough::Passthrough::new(&root, &entry);
-			dev::run(&root, driver.as_ref(), &artifact, &mut compiler)?;
+			dev::run(&root, &entry, &targets, &options)?;
 		}
 	}
 	Ok(())
+}
+
+/// 指定がなければ、このマシンのプラットフォーム。
+fn or_host(platforms: Vec<Platform>) -> Result<Vec<Platform>> {
+	if platforms.is_empty() {
+		return Ok(vec![platform::host_platform()?]);
+	}
+	Ok(platforms)
+}
+
+/// キャッシュ済みの成果物を探す。ここでは絶対にビルドせず、なければ setup を案内する。
+fn cached(
+	home: &Path,
+	source: &Path,
+	toolchain: &cache::Toolchain,
+	platform: Platform,
+) -> Result<dev::Target> {
+	let driver = platform.driver()?;
+	let build = driver.build(toolchain);
+	let key = cache::engine_key(source, toolchain, &build)?;
+	let artifact = cache::lookup(home, &build, &key).with_context(|| {
+		format!(
+			"エンジンの準備ができていません。先に `velix setup {}` を実行してください",
+			platform.name()
+		)
+	})?;
+	Ok(dev::Target { driver, artifact })
 }

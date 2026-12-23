@@ -1,0 +1,107 @@
+//! キャッシュのキーと保存の単体テスト。
+
+use super::*;
+
+/// 最小のソースツリー。
+fn source() -> tempfile::TempDir {
+	let dir = tempfile::tempdir().unwrap();
+	for (path, body) in [
+		("Cargo.toml", "[workspace]"),
+		("Cargo.lock", "lock"),
+		("crates/velix-engine/src/main.rs", "fn main() {}"),
+		("crates/velix-protocol/src/lib.rs", ""),
+		("crates/velix-cli/src/main.rs", "fn main() {}"),
+	] {
+		write(dir.path(), path, body);
+	}
+	dir
+}
+
+/// 親ディレクトリごとファイルを書く。
+fn write(root: &Path, path: &str, body: &str) {
+	let path = root.join(path);
+	fs::create_dir_all(path.parent().unwrap()).unwrap();
+	fs::write(path, body).unwrap();
+}
+
+/// テスト用の rustc。
+fn toolchain() -> Toolchain {
+	Toolchain {
+		version: "rustc 1".into(),
+		target: "t".into(),
+	}
+}
+
+/// テスト用のビルド対象。
+fn build() -> Build {
+	Build {
+		platform: "headless",
+		package: "velix-shell-headless",
+		target: "t".into(),
+	}
+}
+
+/// キーはエンジンの入力だけで変わる。
+#[test]
+fn key_changes_only_with_engine_inputs() {
+	let dir = source();
+	let key = || engine_key(dir.path(), &toolchain(), &build()).unwrap();
+	let first = key();
+
+	write(dir.path(), "crates/velix-cli/src/main.rs", "changed");
+	write(dir.path(), "crates/velix-engine/target/junk", "x");
+	write(dir.path(), "README.md", "x");
+	assert_eq!(key(), first);
+
+	for path in [
+		"Cargo.lock",
+		"crates/velix-protocol/src/lib.rs",
+		"crates/velix-render/src/lib.rs",
+	] {
+		let before = key();
+		write(dir.path(), path, "changed");
+		assert_ne!(key(), before, "{path}");
+	}
+
+	let other = Toolchain {
+		version: "rustc 2".into(),
+		target: "t".into(),
+	};
+	assert_ne!(engine_key(dir.path(), &other, &build()).unwrap(), key());
+	let macos = Build {
+		package: "velix-shell-macos",
+		..build()
+	};
+	assert_ne!(engine_key(dir.path(), &toolchain(), &macos).unwrap(), key());
+}
+
+/// 壊れたキャッシュは使わない。
+#[test]
+fn incomplete_cache_is_not_used() {
+	let home = tempfile::tempdir().unwrap();
+	let (h, b, t) = (home.path(), build(), toolchain());
+	let built = h.join("built");
+	fs::write(&built, "binary").unwrap();
+
+	assert!(store(h, &b, "k", &h.join("missing"), &t).is_err());
+	assert!(lookup(h, &b, "k").is_none());
+
+	let cached = store(h, &b, "k", &built, &t).unwrap();
+	assert_eq!(lookup(h, &b, "k"), Some(cached.clone()));
+
+	fs::write(&cached, "bin").unwrap(); // 途中で切れた実行ファイル
+	assert!(lookup(h, &b, "k").is_none());
+	store(h, &b, "k", &built, &t).unwrap();
+	assert!(lookup(h, &b, "k").is_some());
+}
+
+/// ディレクトリの成果物も保存できる。
+#[test]
+fn directory_artifacts_are_cached() {
+	let home = tempfile::tempdir().unwrap();
+	let app = home.path().join("Velix.app");
+	write(&app, "Contents/MacOS/velix", "binary");
+	let cached = store(home.path(), &build(), "k", &app, &toolchain()).unwrap();
+	assert!(cached.join("Contents/MacOS/velix").is_file());
+	assert_eq!(lookup(home.path(), &build(), "k"), Some(cached));
+}

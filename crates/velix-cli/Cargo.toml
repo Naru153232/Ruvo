@@ -3,7 +3,7 @@ name = "velix-cli"
 description = "The velix command: prebuilds the engine and runs the development server"
 version.workspace = true
 edition.workspace = true
-rust-version = "1.91"
+rust-version = "1.97"
 publish.workspace = true
 
 [[bin]]

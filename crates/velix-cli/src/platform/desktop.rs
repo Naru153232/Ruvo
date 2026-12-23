@@ -1,0 +1,75 @@
+//! このマシンのプロセスとして動かすプラットフォーム。接続先は環境変数で渡す。
+
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus, Stdio};
+
+use anyhow::{Context, Result};
+use velix_protocol::{DEV_URL_ENV, TOKEN_ENV};
+
+use super::{App, Driver, LaunchOptions};
+use crate::cache::{Build, Toolchain};
+
+/// 実行ファイル1つで動くもの。
+pub struct Desktop {
+	platform: &'static str,
+	package: &'static str,
+}
+
+impl Desktop {
+	/// パッケージ名は実行ファイル名と同じにする。
+	pub fn new(platform: &'static str, package: &'static str) -> Self {
+		Self { platform, package }
+	}
+}
+
+impl Driver for Desktop {
+	/// このマシン向けに作る。
+	fn build(&self, toolchain: &Toolchain) -> Build {
+		Build {
+			platform: self.platform,
+			package: self.package,
+			target: toolchain.target.clone(),
+		}
+	}
+
+	/// 実行ファイルをそのまま成果物にする。
+	fn collect(&self, _source: &Path, release_dir: &Path) -> Result<PathBuf> {
+		let name = format!("{}{}", self.package, std::env::consts::EXE_SUFFIX);
+		Ok(release_dir.join(name))
+	}
+
+	/// 子プロセスとして起動する。環境変数は引き継ぐ。
+	fn launch(
+		&self,
+		artifact: &Path,
+		url: &str,
+		token: &str,
+		_options: &LaunchOptions,
+	) -> Result<Box<dyn App>> {
+		let child = Command::new(artifact)
+			.env(DEV_URL_ENV, url)
+			.env(TOKEN_ENV, token)
+			.stdin(Stdio::null())
+			.spawn()
+			.with_context(|| format!("{} を起動できません", artifact.display()))?;
+		Ok(Box::new(Process(child)))
+	}
+}
+
+/// 起動した子プロセス。
+struct Process(Child);
+
+impl App for Process {
+	/// 終了を待たずに確認する。
+	fn exited(&mut self) -> Result<Option<ExitStatus>> {
+		Ok(self.0.try_wait()?)
+	}
+}
+
+impl Drop for Process {
+	/// dev が終わるときにアプリも終わらせる。
+	fn drop(&mut self) {
+		let _ = self.0.kill();
+		let _ = self.0.wait();
+	}
+}

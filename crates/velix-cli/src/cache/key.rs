@@ -1,0 +1,116 @@
+//! エンジンをビルドする rustc と、キャッシュキーの計算。ビルドはしない。
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context, Result, bail};
+use sha2::{Digest, Sha256};
+
+use super::{Build, PROFILE};
+
+const ENGINE_CRATE: &str = "velix-engine";
+/// エンジンに含まれないクレート。ここを変えてもエンジンは作り直さない。
+/// それ以外の `crates/*` は、あとから増えてもハッシュに含める。
+const NON_ENGINE_CRATES: [&str; 2] = ["velix-cli", "velix-compiler"];
+
+#[derive(Debug, Clone)]
+pub struct Toolchain {
+	/// `rustc -Vv` の出力全体。
+	pub version: String,
+	pub target: String,
+}
+
+impl Toolchain {
+	/// `source` の rust-toolchain 指定が効くように、その場所で rustc を呼ぶ。
+	pub fn detect(source: &Path) -> Result<Self> {
+		let out = Command::new("rustc")
+			.arg("-Vv")
+			.current_dir(source)
+			.output()
+			.context("rustc を実行できません。Rust をインストールしてください")?;
+		if !out.status.success() {
+			bail!(
+				"rustc -Vv が失敗しました: {}",
+				String::from_utf8_lossy(&out.stderr)
+			);
+		}
+		let version = String::from_utf8(out.stdout)?;
+		let target = version
+			.lines()
+			.find_map(|l| l.strip_prefix("host: "))
+			.context("rustc -Vv に host がありません")?
+			.to_string();
+		Ok(Self { version, target })
+	}
+}
+
+/// キャッシュキーを作る。ビルドは一切しない。
+pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result<String> {
+	if !source.join("crates").join(ENGINE_CRATE).is_dir() {
+		bail!(
+			"{} に crates/{ENGINE_CRATE} がありません。--source か VELIX_SOURCE で Velix のソースを指定してください",
+			source.display()
+		);
+	}
+	let mut files = BTreeMap::new();
+	for name in [
+		"Cargo.toml",
+		"Cargo.lock",
+		"rust-toolchain",
+		"rust-toolchain.toml",
+		".cargo/config.toml",
+	] {
+		let path = source.join(name);
+		if path.is_file() {
+			files.insert(name.to_string(), path);
+		}
+	}
+	for entry in fs::read_dir(source.join("crates"))? {
+		let entry = entry?;
+		let name = entry.file_name().to_string_lossy().into_owned();
+		if entry.file_type()?.is_dir() && !NON_ENGINE_CRATES.contains(&name.as_str()) {
+			collect(&entry.path(), &format!("crates/{name}"), &mut files)?;
+		}
+	}
+
+	let mut hash = Sha256::new();
+	// 長さを先に書いて、区切りがずれた別の入力が同じハッシュにならないようにする。
+	let mut feed = |data: &[u8]| {
+		hash.update((data.len() as u64).to_le_bytes());
+		hash.update(data);
+	};
+	feed(toolchain.version.as_bytes());
+	feed(build.target.as_bytes());
+	feed(build.package.as_bytes());
+	feed(PROFILE.as_bytes());
+	for (name, path) in files {
+		feed(name.as_bytes());
+		feed(&fs::read(&path).with_context(|| format!("{} を読めません", path.display()))?);
+	}
+	Ok(hash
+		.finalize()
+		.iter()
+		.take(16)
+		.map(|b| format!("{b:02x}"))
+		.collect())
+}
+
+/// ディレクトリ内のファイルを、ハッシュする順に集める。
+fn collect(dir: &Path, prefix: &str, files: &mut BTreeMap<String, PathBuf>) -> Result<()> {
+	for entry in fs::read_dir(dir)? {
+		let entry = entry?;
+		let name = entry.file_name().to_string_lossy().into_owned();
+		if name == "target" || name.starts_with('.') || name.ends_with('~') {
+			continue;
+		}
+		let rel = format!("{prefix}/{name}");
+		if entry.file_type()?.is_dir() {
+			collect(&entry.path(), &rel, files)?;
+		} else {
+			files.insert(rel, entry.path());
+		}
+	}
+	Ok(())
+}

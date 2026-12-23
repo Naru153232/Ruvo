@@ -1,0 +1,185 @@
+//! エンジンの事前コンパイル結果を保存するキャッシュ。
+//!
+//! 保存先は `$VELIX_HOME/engines/<platform>/<key>/`。key はエンジンのソース、Cargo.lock、
+//! rustc のバージョン、target、profile のハッシュなので、どれかが変われば別の場所になる。
+
+mod key;
+#[cfg(test)]
+mod tests;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context, Result, bail};
+
+use crate::platform::Driver;
+
+pub use key::{Toolchain, engine_key};
+
+pub const PROFILE: &str = "release";
+
+/// キャッシュの置き場所。
+pub fn velix_home() -> Result<PathBuf> {
+	if let Some(dir) = std::env::var_os("VELIX_HOME").filter(|v| !v.is_empty()) {
+		return std::path::absolute(dir).context("VELIX_HOME を解決できません");
+	}
+	let home = std::env::var_os("HOME")
+		.or_else(|| std::env::var_os("USERPROFILE"))
+		.context("ホームディレクトリが分かりません。VELIX_HOME を指定してください")?;
+	Ok(PathBuf::from(home).join(".velix"))
+}
+
+/// エンジンをビルドする rustc。
+/// 何を作るか。プラットフォームごとに異なる。
+#[derive(Debug, Clone)]
+pub struct Build {
+	/// キャッシュを分ける名前。
+	pub platform: &'static str,
+	pub package: &'static str,
+	pub target: String,
+}
+
+/// 1つのキャッシュのディレクトリ。
+fn entry_dir(home: &Path, build: &Build, key: &str) -> PathBuf {
+	home.join("engines").join(build.platform).join(key)
+}
+
+/// 完成しているキャッシュがあれば、成果物のパスを返す。
+/// 成果物は実行ファイルでも、.app のようなディレクトリでもよい。
+pub fn lookup(home: &Path, build: &Build, key: &str) -> Option<PathBuf> {
+	let dir = entry_dir(home, build, key);
+	let manifest: serde_json::Value =
+		serde_json::from_slice(&fs::read(dir.join("manifest.json")).ok()?).ok()?;
+	let artifact = dir.join(manifest["artifact"].as_str()?);
+	(manifest["size"].as_u64() == Some(total_size(&artifact).ok()?)).then_some(artifact)
+}
+
+/// ファイル、またはディレクトリ全体の大きさ。
+fn total_size(path: &Path) -> std::io::Result<u64> {
+	let meta = path.metadata()?;
+	if !meta.is_dir() {
+		return Ok(meta.len());
+	}
+	fs::read_dir(path)?.try_fold(0, |sum, e| Ok(sum + total_size(&e?.path())?))
+}
+
+/// ファイルかディレクトリをコピーする。
+fn copy_artifact(from: &Path, to: &Path) -> Result<()> {
+	if from.is_dir() {
+		fs::create_dir(to)?;
+		for entry in fs::read_dir(from)? {
+			let entry = entry?;
+			copy_artifact(&entry.path(), &to.join(entry.file_name()))?;
+		}
+	} else {
+		fs::copy(from, to).with_context(|| format!("{} をコピーできません", from.display()))?;
+	}
+	Ok(())
+}
+
+/// 成果物をキャッシュに入れる。一時ディレクトリを作ってから rename するので、
+/// 途中で失敗しても壊れたキャッシュは使われない。
+pub fn store(
+	home: &Path,
+	build: &Build,
+	key: &str,
+	built: &Path,
+	toolchain: &Toolchain,
+) -> Result<PathBuf> {
+	let parent = home.join("engines").join(build.platform);
+	fs::create_dir_all(&parent)?;
+	let tmp = parent.join(format!(".tmp-{key}-{}", std::process::id()));
+	let _ = fs::remove_dir_all(&tmp);
+	fs::create_dir(&tmp)?;
+
+	let result = (|| {
+		let name = built
+			.file_name()
+			.and_then(|n| n.to_str())
+			.context("成果物の名前が不正です")?;
+		copy_artifact(built, &tmp.join(name))?;
+		let manifest = serde_json::json!({
+			"artifact": name,
+			"size": total_size(&tmp.join(name))?,
+			"target": build.target,
+			"profile": PROFILE,
+			"rustc": toolchain.version.lines().next(),
+		});
+		fs::write(
+			tmp.join("manifest.json"),
+			serde_json::to_vec_pretty(&manifest)?,
+		)?;
+
+		if let Some(existing) = lookup(home, build, key) {
+			return Ok(existing); // 同時に走った別の setup が先に終わった。
+		}
+		let dir = entry_dir(home, build, key);
+		if dir.exists() {
+			fs::remove_dir_all(&dir)?;
+		}
+		if let Err(err) = fs::rename(&tmp, &dir)
+			&& lookup(home, build, key).is_none()
+		{
+			return Err(err).context("キャッシュを保存できません");
+		}
+		Ok(dir.join(name))
+	})();
+	let _ = fs::remove_dir_all(&tmp);
+	result
+}
+
+/// 準備の結果。
+pub enum Setup {
+	Cached(PathBuf),
+	Built(PathBuf),
+}
+
+/// キャッシュがなければエンジンをビルドして保存する。
+pub fn setup(
+	home: &Path,
+	source: &Path,
+	toolchain: &Toolchain,
+	driver: &dyn Driver,
+) -> Result<Setup> {
+	let build = driver.build(toolchain);
+	if !source.join("Cargo.lock").is_file() {
+		cargo(source, &["generate-lockfile"])?;
+	}
+	let key = engine_key(source, toolchain, &build)?;
+	if let Some(artifact) = lookup(home, &build, &key) {
+		return Ok(Setup::Cached(artifact));
+	}
+
+	// target は key をまたいで共有し、2回目以降の setup を差分ビルドにする。
+	let target_dir = home.join("build");
+	cargo_build(source, &build, &target_dir)?;
+	let built = driver.collect(source, &target_dir.join(&build.target).join(PROFILE))?;
+
+	// cargo が Cargo.lock を更新した場合に備えて、ビルド後の内容で key を作り直す。
+	let key = engine_key(source, toolchain, &build)?;
+	Ok(Setup::Built(store(home, &build, &key, &built, toolchain)?))
+}
+
+/// プラットフォームのパッケージを release でビルドする。
+fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
+	let target_dir = target_dir
+		.to_str()
+		.context("VELIX_HOME が UTF-8 ではありません")?;
+	let mut args = vec!["build", "--release", "--package", build.package];
+	args.extend(["--target", &build.target, "--target-dir", target_dir]);
+	cargo(source, &args)
+}
+
+/// ソースの場所で cargo を実行する。
+fn cargo(source: &Path, args: &[&str]) -> Result<()> {
+	let status = Command::new("cargo")
+		.args(args)
+		.current_dir(source)
+		.status()
+		.context("cargo を実行できません")?;
+	if !status.success() {
+		bail!("cargo {} が失敗しました", args[0]);
+	}
+	Ok(())
+}
