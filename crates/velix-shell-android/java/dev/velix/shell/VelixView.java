@@ -388,6 +388,12 @@ final class VelixView extends SurfaceView
 		clipboard().setPrimaryClip(ClipData.newPlainText("Velix", text));
 	}
 
+	/** 画像を読む。 */
+	@Override
+	public byte[] decodeImage(byte[] data, int[] size) {
+		return ImageReader.read(data, size);
+	}
+
 	/** クリップボードの窓口を返す。 */
 	private ClipboardManager clipboard() {
 		return (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);

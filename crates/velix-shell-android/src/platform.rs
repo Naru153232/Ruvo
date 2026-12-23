@@ -12,7 +12,7 @@ use velix_dev_client::DevLink;
 use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
 use velix_protocol::EngineMessage;
 
-use crate::services::Services;
+use crate::services::{Image, Services};
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
 #[derive(Default)]
@@ -23,10 +23,12 @@ pub struct Requests {
 	/// `Some(None)` は入力の終了。
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
-	/// 読み込みを頼まれた画像。
-	pub images: Vec<ImageId>,
 	/// 更新の成否に応じて、表示する診断を変更する。
 	pub update: Option<Result<(), String>>,
+	/// 読み込みが終わり、まだ Engine に知らせていない画像。
+	pub images: Vec<(ImageId, Result<Image, String>)>,
+	/// もう使わない画像。
+	pub released: Vec<ImageId>,
 }
 
 /// Android で Engine の依頼を受ける。
@@ -109,8 +111,23 @@ impl Platform for AndroidPlatform {
 		self.services.write_clipboard(text);
 	}
 
-	/// 画像の読み込みを記録する。
+	/// `import` していない画像は読まない。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
-		self.requests.borrow_mut().images.push(id);
+		let result = Err("Android で表示できるのは import した画像だけです".to_owned());
+		self.requests.borrow_mut().images.push((id, result));
+	}
+
+	/// アプリに含まれる画像を読む。大きさは処理の後に知らせる。
+	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
+		let Some(image) = self.services.decode_image(data) else {
+			return false;
+		};
+		self.requests.borrow_mut().images.push((id, Ok(image)));
+		true
+	}
+
+	/// 使わなくなった画像を記録する。
+	fn release_image(&mut self, id: ImageId) {
+		self.requests.borrow_mut().released.push(id);
 	}
 }

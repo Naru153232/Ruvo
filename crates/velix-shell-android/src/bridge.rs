@@ -14,7 +14,7 @@ use std::rc::Rc;
 use std::sync::Once;
 
 use jni::errors::{Error, Result, ThrowRuntimeExAndDefault};
-use jni::objects::{JClass, JFloatArray, JIntArray, JObject, JString};
+use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObject, JString};
 use jni::refs::Global;
 use jni::sys::{jboolean, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JavaVM, jni_mangle, jni_sig, jni_str};
@@ -25,7 +25,7 @@ use crate::host::Host;
 use crate::keys;
 use crate::motion::{Motion, Pointer, wheel};
 use crate::output::ENCODED_SIZE;
-use crate::services::{Services, Surface};
+use crate::services::{Image, Services, Surface};
 use crate::viewport::WindowMetrics;
 
 /// Java の HostCallbacks への参照。
@@ -112,6 +112,34 @@ impl Services for JavaServices {
 			)?;
 			Ok(())
 		});
+	}
+
+	/// Android の機能で画像を読む。
+	fn decode_image(&self, data: &[u8]) -> Option<Image> {
+		self.call(|env, callbacks| {
+			let data = env.byte_array_from_slice(data)?;
+			let size = JIntArray::new(env, 2)?;
+			let pixels = env.call_method(
+				callbacks,
+				jni_str!("decodeImage"),
+				jni_sig!((data: [jbyte], size: [jint]) -> [jbyte]),
+				&[JValue::Object(&data), JValue::Object(&size)],
+			)?;
+			let pixels = pixels.l()?;
+			if pixels.is_null() {
+				return Ok(None);
+			}
+			let pixels = env.cast_local::<JByteArray>(pixels)?;
+			let pixels = env.convert_byte_array(pixels)?;
+			let mut sides = [0; 2];
+			size.get_region(env, 0, &mut sides)?;
+			let [width, height] = sides.map(u16::try_from);
+			Ok(width.ok().zip(height.ok()).map(|(width, height)| Image {
+				width,
+				height,
+				pixels,
+			}))
+		})?
 	}
 }
 
