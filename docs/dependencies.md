@@ -1,6 +1,6 @@
 # 依存パッケージ一覧
 
-[採用理由とコスト](../DEPENDENCIES.md) ・ [生成スクリプト](../scripts/dependencies.mjs)
+[採用理由とコスト](../DEPENDENCIES.md) ・ [生成スクリプト](../scripts/dependencies.ts)
 
 Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です。個々の成果物に含むものは異なります。
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。

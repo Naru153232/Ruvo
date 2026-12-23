@@ -22,7 +22,7 @@
 | Phase 7 | [お茶の時間](../examples/notifications/src/App.tsx) と [許可と中止の試験](../crates/velix-engine/tests/notifications.rs) | iOS と Android の仮想端末で許可と拒否、投稿を確認。iOS は再起動後の許可状態、Android は登録された日本語の題名と本文、一件への置き換えも確認。Mac と Web は設定の照会だけを行い、利用者の通知設定は変更せず。Web の許可と投稿は代役で検査 |
 | Phase 7 | [旅の一枚](../examples/camera/src/App.tsx) と [合成画像の検査](../scripts/mobile/android/CameraChecks.java) | Android の描画面で横長画像の色と消去、撮り直しの中止・不正な形式・サイズ上限を確認。Web で 320 × 568 と 640 × 360 の画面を使い、横長 PNG の表示、中止、壊れた JPEG の拒否、縦長 JPEG への置換と消去を確認。実際のカメラと個人の写真は未使用 |
 | Phase 7 | [いまの座標](../examples/location/src/App.tsx) と [Web の測位の代役](../scripts/web/location-fixture.js) | Web の同梱版の一時コピーで 320 × 568、390 × 764、640 × 360 を試験。初回取得、消去、拒否、手動中止、時間切れ、再取得に対し 5 件の監視を解除。実際の位置や設定には触れていない |
-| 機能の選択 | `velix inspect --json` と [同梱版の検査](../scripts/verify-runtime.mjs) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
+| 機能の選択 | `velix inspect --json` と [同梱版の検査](../scripts/verify-runtime.ts) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
 | 文字揃え | [ネイティブ版](../crates/velix-text-parley/tests/layout.rs) と [Web](../crates/velix-shell-web/tests/text.rs) | 中央と末尾の位置、折り返しと両端揃え、ネイティブの字形・選択範囲・キャレットの位置を検査 |
 | 読書メモ | [読書ノートの保存試験](../crates/velix-engine/tests/navigation.rs) | iOS と Android で入力、保存、再起動後の復元、削除の取り消しと確定、再起動後の空の一覧を確認。Web は日本語の保存と再読み込み、削除を確認。QuickJS で排他制御の競合を再現し、読み込みの再試行と保存失敗時の下書き保持を検査 |
 | 画面遷移 | [読書ノート](../examples/navigation/src/App.tsx) と [エンジンのテスト](../crates/velix-engine/tests/navigation.rs) | Web で日本語検索、メモの編集、戻る・進む、直接リンクと再読み込み、横画面でのスクロールを確認。QuickJS と JavaScriptCore で GoBack、Escape と TSX 更新時の入力保持を検査 |
@@ -61,7 +61,7 @@
 | サンプル | 11 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |
 | モバイルの画面 | [同梱版の統合テスト](mobile-testing.md) で iOS 26.5 と Android API 37 の各 8 サンプルが成功。文字とボタンの識別、画面の回転、復帰、英数字入力、消去、遷移、保存の復元、選色、2 本指の操作、日本語の編集、通知の許可と拒否を確認。iOS は画面操作 9 件とテストホスト 2 件、Android は画面操作 9 件とアプリ内の API 検査 5 件 |
 | ホストの追加検査 | macOS は 8 通り、iOS は 16 通り、Android は 32 通りの同梱用 feature で Clippy が成功。Android は開発版と同梱版 32 通りの JNI 試験も成功 |
-| 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.mjs) と [ネイティブ](../scripts/verify-runtime.mjs) の既知の開発用識別子の照合を含む |
+| 同梱版 | 4 環境 × 3 設定で作成と内容検査が成功。検査には [Web](../scripts/verify-web.ts) と [ネイティブ](../scripts/verify-runtime.ts) の既知の開発用識別子の照合を含む |
 
 ## 仮想端末での再試験
 
@@ -71,7 +71,7 @@ iOS 27.2 の初回検査では「旅の一枚」の非対応表示を含む 7 �
 
 ## おおよその位置の一回取得
 
-[いまの座標](../examples/location/src/App.tsx) を `--optimize size` で作成しました。位置情報を有効にした Android APK の権限は `ACCESS_COARSE_LOCATION` の一件だけでした。[使用と設定の比較](../scripts/verify-android-location.mjs) で APK の署名、16 KB 整列、権限、DEX を照合しました。SDK を使わない場合、使っても設定がない場合、代役だけの場合は測位クラスと権限の両方が省かれました。
+[いまの座標](../examples/location/src/App.tsx) を `--optimize size` で作成しました。位置情報を有効にした Android APK の権限は `ACCESS_COARSE_LOCATION` の一件だけでした。[使用と設定の比較](../scripts/verify-android-location.ts) で APK の署名、16 KB 整列、権限、DEX を照合しました。SDK を使わない場合、使っても設定がない場合、代役だけの場合は測位クラスと権限の両方が省かれました。
 
 Android API 37 の [検査専用アプリ](../scripts/mobile/android/VelixChecks.java) で起動、押下後にだけ開く許可画面、拒否後の表示と未許可状態を確認しました。[JVM と JNI](../crates/velix-shell-android/tests/java/dev/velix/shell/JniTest.java)、[QuickJS と JavaScriptCore](../crates/velix-engine/tests/location.rs) には架空の値を渡し、正常終了、無効な座標、古い要求、時間切れ、中止、復帰を検査しました。実際の位置を収集していないため、実機での測位速度、精度、電力消費は未測定です。
 
