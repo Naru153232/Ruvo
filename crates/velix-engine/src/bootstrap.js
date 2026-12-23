@@ -243,7 +243,8 @@
 		/** 受け取ったモジュールを反映し、成功したら `"true"` を返す。 */
 		apply: (json) => String(apply(JSON.parse(json))),
 		/** 次の更新で評価し直す必要があるかを返す。 */
-		isStale: (json) => String(retry.size > 0 || !modules.get(JSON.parse(json))?.exports),
+		isStale: (json) =>
+			String(pending.size > 0 || retry.size > 0 || !modules.get(JSON.parse(json))?.exports),
 		/** イベントを配り、アプリが処理したら `"true"` を返す。 */
 		event(json) {
 			const { now, id, type, payload } = JSON.parse(json);
