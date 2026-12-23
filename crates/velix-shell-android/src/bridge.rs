@@ -818,6 +818,8 @@ pub extern "system" fn edit<'a>(
 			1 => EditCommand::Copy,
 			2 => EditCommand::Cut,
 			3 => EditCommand::Paste,
+			4 => EditCommand::Undo,
+			5 => EditCommand::Redo,
 			_ => return Ok(false),
 		};
 		Ok(with_host(id, |host| host.edit(command)).unwrap_or(false))

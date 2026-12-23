@@ -40,6 +40,8 @@ final class Native {
 	static final int COPY = 1;
 	static final int CUT = 2;
 	static final int PASTE = 3;
+	static final int UNDO = 4;
+	static final int REDO = 5;
 
 	static {
 		System.loadLibrary("velix_shell_android");

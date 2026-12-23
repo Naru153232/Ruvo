@@ -148,6 +148,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 		/** 前と比べて、読み上げる内容が変わったかを返す。 */
 		boolean soundsDifferent(Item old) {
 			return !label.equals(old.label)
+					|| !description.equals(old.description)
 					|| !Objects.equals(value, old.value)
 					|| !Objects.equals(checked, old.checked)
 					|| !Objects.equals(expanded, old.expanded)
@@ -206,9 +207,11 @@ final class Accessibility extends AccessibilityNodeProvider {
 			Item old = items.get(id);
 
 			// 編集中の文字は入力の読み上げに任せ、1文字ごとに欄全体を読み直さない。
-			boolean isWatched = id == focused && !item.role.equals("textbox");
+			boolean isEditing = item.role.equals("textbox") && item.focused;
+			boolean isWatched = !item.live.isEmpty() || id == focused;
 
-			if ((!item.live.isEmpty() || isWatched)
+			if (isWatched
+					&& !isEditing
 					&& (old == null || item.soundsDifferent(old))) {
 				announced.add(id);
 			}
@@ -419,6 +422,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 	/** 段落の中のリンクは段落と同じ枠を持つので、段落を触れて読めるように残しているかを返す。 */
 	private static boolean isInline(Item item, Item behind) {
 		return behind != null
+				&& item.role.equals("link")
 				&& (behind.role.equals("text") || behind.role.equals("heading"))
 				&& behind.bounds.equals(item.bounds);
 	}
