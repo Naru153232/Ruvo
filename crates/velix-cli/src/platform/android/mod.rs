@@ -44,6 +44,7 @@ impl Driver for Android {
 		let mut env = self.sdk.cargo_env(self.abi);
 		env.push(("VELIX_ANDROID_SDK".into(), self.sdk.fingerprint().into()));
 		Ok(Build {
+			optimize: None,
 			platform: "android",
 			package: SHELL_PACKAGE,
 			target: self.abi.rust_target().into(),

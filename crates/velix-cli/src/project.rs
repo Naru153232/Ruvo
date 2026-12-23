@@ -118,6 +118,11 @@ pub fn has_typescript(root: &Path, source: &Path) -> bool {
 
 /// 依存解決と CSS を Rust で検査し、型検査ではユーザーのビルド成果物を生成しない。
 pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
+	checked(root, source, entry).map(|_| ())
+}
+
+/// 配布処理でも、型検査した直後の変換結果をそのまま使う。
+pub fn checked(root: &Path, source: &Path, entry: &str) -> Result<velix_compiler::UpdateSet> {
 	let root = root
 		.canonicalize()
 		.context("アプリのディレクトリを指定してください")?;
@@ -141,5 +146,5 @@ pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
 		update.modules.len(),
 		update.styles.len()
 	);
-	Ok(())
+	Ok(update)
 }

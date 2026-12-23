@@ -26,6 +26,7 @@ impl Driver for Desktop {
 	/// このマシン向けに作る。
 	fn build(&self, toolchain: &Toolchain) -> Result<Build> {
 		Ok(Build {
+			optimize: None,
 			platform: self.platform,
 			package: self.package,
 			target: toolchain.target.clone(),

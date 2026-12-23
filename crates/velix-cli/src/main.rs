@@ -6,6 +6,7 @@ mod devices;
 mod diagnostic;
 mod doctor;
 mod listener;
+mod package;
 mod platform;
 mod project;
 mod server;
@@ -53,6 +54,19 @@ enum Command {
 		root: PathBuf,
 		#[arg(long, default_value = "src/App.tsx")]
 		entry: String,
+	},
+	/// 開発サーバーに接続しないアプリを作成する
+	Build {
+		platform: Platform,
+		#[arg(long, default_value = ".")]
+		root: PathBuf,
+		#[arg(long, default_value = "src/App.tsx")]
+		entry: String,
+		/// プロジェクト内の出力ディレクトリ（省略時は dist/<platform>）
+		#[arg(long)]
+		out_dir: Option<PathBuf>,
+		#[arg(long, value_enum, default_value_t = cache::Optimization::Balanced)]
+		optimize: cache::Optimization,
 	},
 	/// CLI のバージョンを表示する
 	Version,
@@ -103,6 +117,23 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Check { root, entry } => return project::check(&root, &source, &entry),
 		Command::Devices { platform, json } => return devices::list(platform, json),
 		Command::Doctor { platform, json } => return doctor::run(&source, platform, json),
+		Command::Build {
+			platform,
+			root,
+			entry,
+			out_dir,
+			optimize,
+		} => {
+			let (source, home, toolchain) = build_env()?;
+			let request = package::Request {
+				platform,
+				root,
+				entry,
+				out_dir,
+				optimize,
+			};
+			request.build(&source, &home, &toolchain)?;
+		}
 		Command::Version => println!("velix {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {
 			let (source, home, toolchain) = build_env()?;

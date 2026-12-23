@@ -27,6 +27,7 @@ impl Driver for Ios {
 		};
 		let sdk = output(&["--sdk", "iphonesimulator", "--show-sdk-version"])?;
 		Ok(Build {
+			optimize: None,
 			platform: "ios",
 			package: PACKAGE,
 			target: target.to_string(),

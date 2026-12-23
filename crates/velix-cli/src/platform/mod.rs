@@ -54,6 +54,10 @@ pub trait Driver {
 	fn build(&self, toolchain: &Toolchain) -> Result<Build>;
 	/// cargo の出力先 `release_dir` から、キャッシュする成果物を組み立てる。
 	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf>;
+	/// 配布用の本体を収集する。アプリ固有のファイルはキャッシュに保存しない。
+	fn collect_packaged(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
+		self.collect(source, release_dir)
+	}
 	/// キャッシュ済みの成果物を起動し、開発サーバーにつながせる。
 	fn launch(
 		&self,

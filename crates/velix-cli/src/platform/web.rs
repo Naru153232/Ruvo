@@ -22,6 +22,7 @@ impl Driver for Web {
 	/// ホストの rustc で wasm 向けに作る。
 	fn build(&self, _toolchain: &Toolchain) -> Result<Build> {
 		Ok(Build {
+			optimize: None,
 			platform: "web",
 			package: PACKAGE,
 			target: TARGET.to_string(),
@@ -41,6 +42,39 @@ impl Driver for Web {
 			.find(|path| path.is_file())
 			.context("ビルドした wasm がありません")?;
 		fs::copy(wasm, out.join(WASM))?;
+		Ok(out)
+	}
+
+	/// 配布用に明示したファイルだけを集め、接続設定や開発用の JS 評価処理を除く。
+	fn collect_packaged(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
+		let out = release_dir.join("velix-web");
+		if out.try_exists()? {
+			fs::remove_dir_all(&out)?;
+		}
+		fs::create_dir(&out)?;
+		let shell = source.join("crates").join(PACKAGE);
+		for name in [
+			"canvas-renderer.js",
+			"diagnostics.js",
+			"fonts.js",
+			"host.css",
+			"images.js",
+			"index.html",
+			"keyboard-input.js",
+			"lifecycle.js",
+			"pointer-input.js",
+			"script-host.js",
+			"surface.js",
+			"text-input.js",
+			"viewport.js",
+			"wasm-host.js",
+			"wasm-memory.js",
+		] {
+			fs::copy(shell.join("web").join(name), out.join(name))
+				.with_context(|| format!("Web ホストの {name} がありません"))?;
+		}
+		fs::copy(shell.join("packaged/main.js"), out.join("main.js"))?;
+		fs::copy(release_dir.join("velix_shell_web.wasm"), out.join(WASM))?;
 		Ok(out)
 	}
 

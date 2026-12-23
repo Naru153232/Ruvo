@@ -16,6 +16,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::platform::Driver;
 
+pub(crate) use integrity::fingerprint;
 pub use key::{Toolchain, engine_key};
 
 pub const PROFILE: &str = "release";
@@ -31,9 +32,30 @@ pub fn velix_home() -> Result<PathBuf> {
 	Ok(PathBuf::from(home).join(".velix"))
 }
 
+/// 配布用 Rust バイナリの最適化。標準は Cargo の release 設定。
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum Optimization {
+	Balanced,
+	Size,
+	Speed,
+}
+
+impl Optimization {
+	/// 生成物とキャッシュの区別に使う安定した名前。
+	fn name(self) -> &'static str {
+		match self {
+			Self::Balanced => "balanced",
+			Self::Size => "size",
+			Self::Speed => "speed",
+		}
+	}
+}
+
 /// 何を作るか。プラットフォームごとに異なる。
 #[derive(Debug, Clone)]
 pub struct Build {
+	/// None のときだけ、開発接続を含める。
+	pub optimize: Option<Optimization>,
 	/// キャッシュを分ける名前。
 	pub platform: &'static str,
 	pub package: &'static str,
@@ -63,7 +85,7 @@ pub fn lookup(home: &Path, build: &Build, key: &str) -> Option<PathBuf> {
 }
 
 /// ファイルかディレクトリをコピーする。
-fn copy_artifact(from: &Path, to: &Path) -> Result<()> {
+pub(crate) fn copy_artifact(from: &Path, to: &Path) -> Result<()> {
 	let meta = from.symlink_metadata()?;
 	if !meta.is_dir() && !meta.is_file() {
 		bail!(
@@ -149,7 +171,38 @@ pub fn setup(
 	toolchain: &Toolchain,
 	driver: &dyn Driver,
 ) -> Result<Setup> {
-	let build = driver.build(toolchain)?;
+	prepare(home, source, toolchain, driver, None)
+}
+
+/// 開発用と配布用の生成物は別の出力先に置き、異なる feature の混入を防ぐ。
+pub fn prepare(
+	home: &Path,
+	source: &Path,
+	toolchain: &Toolchain,
+	driver: &dyn Driver,
+	optimize: Option<Optimization>,
+) -> Result<Setup> {
+	let mut build = driver.build(toolchain)?;
+	build.optimize = optimize;
+	if let Some(mode) = optimize {
+		build
+			.env
+			.push(("CARGO_PROFILE_RELEASE_STRIP".into(), "debuginfo".into()));
+		match mode {
+			Optimization::Size => build
+				.env
+				.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "z".into())),
+			Optimization::Speed => {
+				build
+					.env
+					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "3".into()));
+				build
+					.env
+					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
+			}
+			Optimization::Balanced => (),
+		}
+	}
 	if !source.join("Cargo.lock").is_file() {
 		cargo(source, &["generate-lockfile"], &[])?;
 	}
@@ -159,9 +212,29 @@ pub fn setup(
 	}
 
 	// target は key をまたいで共有し、2回目以降の setup を差分ビルドにする。
-	let target_dir = home.join("build");
+	let target_dir = match optimize {
+		Some(mode) => home.join(format!("build-{}", mode.name())),
+		None => home.join("build"),
+	};
+	fs::create_dir_all(&target_dir)?;
+	// 同じ出力先への並行ビルドでは、cargo 終了後の収集と署名も直列にする。
+	let lock = fs::File::options()
+		.create(true)
+		.truncate(false)
+		.read(true)
+		.write(true)
+		.open(target_dir.join(format!(".{}.lock", build.platform)))?;
+	lock.lock()?;
+	if let Some(artifact) = lookup(home, &build, &key) {
+		return Ok(Setup::Cached(artifact));
+	}
 	cargo_build(source, &build, &target_dir)?;
-	let built = driver.collect(source, &target_dir.join(&build.target).join(PROFILE))?;
+	let release = target_dir.join(&build.target).join(PROFILE);
+	let built = if optimize.is_some() {
+		driver.collect_packaged(source, &release)?
+	} else {
+		driver.collect(source, &release)?
+	};
 
 	// ビルド中のソース変更を、新しいソースから作った成果物として登録しない。
 	if engine_key(source, toolchain, &build)? != key {
@@ -177,6 +250,9 @@ fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
 		.context("VELIX_HOME が UTF-8 ではありません")?;
 	let mut args = vec!["build", "--release", "--locked", "--package", build.package];
 	args.extend(["--target", &build.target, "--target-dir", target_dir]);
+	if build.optimize.is_some() {
+		args.extend(["--no-default-features", "--features", "packaged"]);
+	}
 	cargo(source, &args, &build.env)
 }
 

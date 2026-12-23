@@ -35,6 +35,7 @@ fn toolchain() -> Toolchain {
 /// テスト用のビルド対象。
 fn build() -> Build {
 	Build {
+		optimize: None,
 		platform: "headless",
 		package: "velix-shell-headless",
 		target: "t".into(),
@@ -73,6 +74,24 @@ fn key_changes_only_with_engine_inputs() {
 		write(dir.path(), path, "changed");
 		assert_ne!(key(), before, "{path}");
 	}
+
+	let keys = [
+		Optimization::Balanced,
+		Optimization::Speed,
+		Optimization::Size,
+	]
+	.map(|mode| {
+		let package = Build {
+			optimize: Some(mode),
+			..build()
+		};
+		engine_key(dir.path(), &toolchain(), &package).unwrap()
+	});
+	assert!(keys.iter().all(|candidate| *candidate != key()));
+	assert_eq!(
+		keys.iter().collect::<std::collections::BTreeSet<_>>().len(),
+		3
+	);
 
 	let with_env = Build {
 		env: vec![("SDK".into(), "18".into())],

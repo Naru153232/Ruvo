@@ -89,6 +89,10 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	feed(build.target.as_bytes());
 	feed(build.package.as_bytes());
 	feed(PROFILE.as_bytes());
+	if let Some(optimize) = build.optimize {
+		feed(b"packaged");
+		feed(optimize.name().as_bytes());
+	}
 	// 同じ Rust バージョンでも追加のコンパイルフラグで異なる実行ファイルになる。
 	let target = build.target.to_ascii_uppercase().replace('-', "_");
 	for name in [

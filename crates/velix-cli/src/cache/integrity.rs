@@ -18,7 +18,7 @@ pub(super) fn child(root: &Path, name: &str) -> Option<PathBuf> {
 }
 
 /// ディレクトリの場合も、読み込み順によらない一意の記録を作る。
-pub(super) fn fingerprint(path: &Path) -> Result<(u64, String)> {
+pub(crate) fn fingerprint(path: &Path) -> Result<(u64, String)> {
 	let mut hash = Sha256::new();
 	let size = visit(&mut hash, path)?;
 	Ok((size, format!("{:x}", hash.finalize())))
