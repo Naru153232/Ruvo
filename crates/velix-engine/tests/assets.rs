@@ -1,0 +1,75 @@
+//! `import` した画像とフォントの受け取りを確認する。
+
+mod common;
+
+use common::App;
+use velix_platform::{Command, Event, Size};
+
+/// `src/logo.png` を表示する画面。
+const IMAGE: &str = "['create',1,'view'],['create',2,'image'],
+	['prop',2,'src','velix-asset:src/logo.png'],['insert',1,2,null],['root',1]";
+
+/// 描いた画像の番号と大きさを返す。
+fn drawn(app: &mut App) -> Vec<(u64, f32, f32)> {
+	let commands = &app.engine.frame().commands;
+	let images = commands.iter().filter_map(|command| match command {
+		Command::Image { id, rect, .. } => Some((*id, rect.width, rect.height)),
+		_ => None,
+	});
+	images.collect()
+}
+
+/// 画像の読み込みが終わったことを知らせる。
+fn loaded(app: &mut App, id: u64, width: f32, height: f32) {
+	let result = Ok(Size { width, height });
+	app.engine.handle(Event::ImageLoaded { id, result });
+}
+
+/// バイト列がホストに渡り、大きさが分かると描かれることを確認する。
+#[test]
+fn imported_images_are_shown() {
+	let mut app = App::new();
+	app.update_asset("src/logo.png", b"one");
+	assert_eq!(app.record.borrow().images, []);
+	let code = format!("globalThis.__velix.commit([{IMAGE}]);");
+	let css = "view{align-items:flex-start}";
+	app.update(vec![common::module("src/App.tsx", &code)], css);
+	assert_eq!(app.record.borrow().images, [(1, b"one".to_vec())]);
+	loaded(&mut app, 1, 30.0, 20.0);
+	assert_eq!(drawn(&mut app), [(1, 30.0, 20.0)]);
+}
+
+/// 画像を保存し直すと、JSを動かさずに読み直し、前の画像を解放することを確認する。
+#[test]
+fn changed_images_are_reloaded() {
+	let mut app = App::with_ops(IMAGE, "view{align-items:flex-start}");
+	let logs = app.record.borrow().logs.clone();
+	assert!(
+		logs.iter().any(|log| log.contains("src/logo.png")),
+		"{logs:?}"
+	);
+	app.update_asset("src/logo.png", b"one");
+	let first = app.record.borrow().images[0].0;
+	loaded(&mut app, first, 30.0, 20.0);
+	app.update_asset("src/logo.png", b"two");
+	let (second, data) = app.record.borrow().images[1].clone();
+	assert_eq!(data, b"two");
+	assert!(app.record.borrow().released_images.contains(&first));
+	loaded(&mut app, second, 40.0, 20.0);
+	assert_eq!(drawn(&mut app), [(second, 40.0, 20.0)]);
+	// 同じ内容なら読み直さない。
+	app.update_asset("src/logo.png", b"two");
+	assert_eq!(app.record.borrow().images.len(), 2);
+}
+
+/// 読めない画像とフォントが、ファイル名の分かる記録になることを確認する。
+#[test]
+fn unusable_assets_are_reported() {
+	let mut app = App::with_ops(IMAGE, "");
+	app.record.borrow_mut().logs.clear();
+	app.update_asset("src/logo.png", b"unsupported");
+	app.update_asset("src/broken.TTF", b"font");
+	let logs = app.record.borrow().logs.clone();
+	assert_eq!(logs.len(), 2, "{logs:?}");
+	assert!(logs[0].contains("src/logo.png") && logs[1].contains("src/broken.TTF"));
+}

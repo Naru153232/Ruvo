@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use velix_protocol::{Module, ServerMessage, Style, Update};
+use velix_protocol::{Asset, Module, ServerMessage, Style, Update};
 
 /// テストごとの作業場所を作る。
 fn directory(name: &str) -> PathBuf {
@@ -92,4 +92,36 @@ fn problems_fail_the_run() {
 	assert!(String::from_utf8_lossy(&output.stdout).contains("だめ"));
 	assert!(!run(&directory, &broken, &["--tap", "10"]).status.success());
 	assert!(!run(&directory, "{}", &[]).status.success());
+}
+
+/// `import` したPNGが、透明な部分を保って描かれることを確認する。
+#[test]
+fn imported_images_are_drawn() {
+	let directory = directory("assets");
+	let mut data = Vec::new();
+	let mut encoder = png::Encoder::new(&mut data, 1, 1);
+	encoder.set_color(png::ColorType::Rgba);
+	let mut writer = encoder.write_header().unwrap();
+	writer.write_image_data(&[0, 255, 0, 128]).unwrap();
+	writer.finish().unwrap();
+	let update = ServerMessage::Update(Update {
+		rev: 1,
+		entry: "src/App.js".into(),
+		modules: vec![Module {
+			id: "src/App.js".into(),
+			code: "globalThis.__velix.commit([['create',1,'image'],
+				['prop',1,'src','velix-asset:src/dot.png'],['root',1]]);"
+				.into(),
+			map: None,
+		}],
+		assets: vec![Asset {
+			id: "src/dot.png".into(),
+			data,
+		}],
+		..Update::default()
+	});
+	let output = run(&directory, &update.to_json(), &[]);
+	assert!(output.status.success(), "{output:?}");
+	let [red, green, blue, _] = center(&directory).1;
+	assert!((126..=128).contains(&red) && green == 255 && red == blue);
 }

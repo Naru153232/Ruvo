@@ -16,7 +16,8 @@ use velix_render_cpu::CpuRenderer;
 use velix_text_parley::ParleyText;
 
 use crate::Result;
-use crate::host::{HeadlessPlatform, Pixels, Requests, write_png};
+use crate::host::{HeadlessPlatform, Requests};
+use crate::picture::write_png;
 
 /// 描画の間隔。
 const FRAME: Duration = Duration::from_millis(16);
@@ -80,7 +81,7 @@ impl App {
 					.set_image(id, pixels.width, pixels.height, &pixels.data);
 				pixels.size()
 			});
-			self.engine.handle(Pixels::loaded(id, result));
+			self.engine.handle(Event::ImageLoaded { id, result });
 		}
 		for id in std::mem::take(&mut self.requests.borrow_mut().released) {
 			self.renderer.remove_image(id);

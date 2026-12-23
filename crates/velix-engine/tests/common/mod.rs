@@ -9,7 +9,7 @@ use std::rc::Rc;
 use velix_engine::Engine;
 use velix_js_quickjs::QuickJsEngine;
 use velix_platform::*;
-use velix_protocol::{EngineMessage, Module, Style, Update};
+use velix_protocol::{Asset, EngineMessage, Module, Style, Update};
 
 /// Engineがホストに頼んだこと。
 #[derive(Default)]
@@ -21,6 +21,9 @@ pub struct Record {
 	pub logs: Vec<String>,
 	pub text_input: Option<TextInput>,
 	pub clipboard: String,
+	/// 画像として渡された番号とバイト列。
+	pub images: Vec<(ImageId, Vec<u8>)>,
+	pub released_images: Vec<ImageId>,
 }
 
 /// 頼まれたことを記録するだけのホスト。
@@ -54,6 +57,15 @@ impl Platform for TestPlatform {
 	/// 入力欄の状態を記録する。
 	fn set_text_input(&mut self, input: Option<TextInput>) {
 		self.0.borrow_mut().text_input = input;
+	}
+	/// 画像のバイト列を記録する。
+	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
+		self.0.borrow_mut().images.push((id, data.to_vec()));
+		data != b"unsupported"
+	}
+	/// 解放された画像を記録する。
+	fn release_image(&mut self, id: ImageId) {
+		self.0.borrow_mut().released_images.push(id);
 	}
 	/// クリップボードを読む。
 	fn read_clipboard(&mut self) -> Option<String> {
@@ -212,6 +224,21 @@ impl App {
 			styles,
 			assets: Vec::new(),
 			removed: Vec::new(),
+		});
+		self.engine.frame();
+	}
+
+	/// アセットだけの更新を送って描く。
+	pub fn update_asset(&mut self, id: &str, data: &[u8]) {
+		self.rev += 1;
+		self.engine.apply_update(Update {
+			rev: self.rev,
+			entry: "src/App.tsx".into(),
+			assets: vec![Asset {
+				id: id.into(),
+				data: data.to_vec(),
+			}],
+			..Update::default()
 		});
 		self.engine.frame();
 	}
