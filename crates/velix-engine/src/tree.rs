@@ -1,0 +1,451 @@
+//! UIツリー。JSの操作を受けて要素を作り、つなぎ、消す。
+//!
+//! 要素は番号で引く。消えた要素の番号は見つからないだけなので、古い番号が残っていても安全。
+
+use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
+
+use serde_json::Value;
+use velix_platform::{ImageId, NodeId, Point, Rect, Size};
+
+use crate::css::selector::{Element, State};
+use crate::css::sheet::{Declaration, parse_inline};
+use crate::css::style::Style;
+use crate::edit::Editor;
+use crate::layout::LayoutCache;
+use crate::motion::NodeMotion;
+use crate::text::Run;
+
+/// 1つの要素、または文字列。
+pub struct Node {
+	pub parent: Option<NodeId>,
+	pub children: Vec<NodeId>,
+	pub content: Content,
+	/// CSSだけで決まるスタイル。
+	pub base: Rc<Style>,
+	/// 動きを反映した、いま見せるスタイル。
+	pub style: Rc<Style>,
+	/// 一度でもスタイルを計算したか。最初の計算では遷移を始めない。
+	pub styled: bool,
+	pub motion: NodeMotion,
+	pub layout: NodeLayout,
+}
+
+pub enum Content {
+	Text(String),
+	Element(ElementData),
+}
+
+/// 要素だけが持つ値。
+#[derive(Default)]
+pub struct ElementData {
+	pub tag: Rc<str>,
+	pub classes: Vec<Rc<str>>,
+	pub props: HashMap<String, Value>,
+	pub inline: Rc<[Declaration]>,
+	/// `input` の編集状態。
+	pub editor: Option<Box<Editor>>,
+	pub image: Option<ImageState>,
+}
+
+/// `image` が使う画像。
+pub struct ImageState {
+	pub id: ImageId,
+	pub source: String,
+	/// 読み込みが終わるまで `None`。
+	pub size: Option<Size>,
+}
+
+/// 配置の結果。
+#[derive(Default)]
+pub struct NodeLayout {
+	/// 親の枠の左上を原点とする位置。親のスクロールは含まない。
+	pub rect: Rect,
+	/// 自分の枠の左上を原点とする、中身の右下。
+	pub extent: Size,
+	pub scroll: Point,
+	/// 文字の並び。隣り合う文字列を1つの段落にまとめたもの。
+	pub runs: Vec<Run>,
+	pub cache: LayoutCache,
+	/// 余白の計算結果。描画で使う。
+	pub padding: [f32; 4],
+}
+
+/// ポインターとフォーカスの状態。
+#[derive(Default)]
+pub struct Interaction {
+	pub hover: Option<NodeId>,
+	pub active: Option<NodeId>,
+	pub focus: Option<NodeId>,
+	/// キーボードで移したフォーカスか。
+	pub focus_visible: bool,
+}
+
+#[derive(Default)]
+pub struct Tree {
+	pub nodes: HashMap<NodeId, Node>,
+	pub root: Option<NodeId>,
+	pub interaction: Interaction,
+	/// 子孫も含めてスタイルを計算し直す要素。
+	pub restyle: Vec<NodeId>,
+	/// `position: absolute` と `fixed` の要素。
+	pub out_of_flow: BTreeSet<NodeId>,
+	/// 動きの途中の要素。
+	pub moving: BTreeSet<NodeId>,
+	pub needs_layout: bool,
+	/// CSSで読めなかった `style` 属性の説明。
+	pub warnings: Vec<String>,
+	/// 使わなくなった画像。
+	pub released_images: Vec<ImageId>,
+	/// 兄弟の増減で他の要素のスタイルが変わりうるか。
+	pub depends_on_siblings: bool,
+}
+
+/// 照合に使う要素への参照。
+#[derive(Clone, Copy)]
+pub struct ElementRef<'a> {
+	pub tree: &'a Tree,
+	pub id: NodeId,
+}
+
+impl Node {
+	/// 新しいノードを作る。
+	fn new(content: Content) -> Self {
+		Self {
+			parent: None,
+			children: Vec::new(),
+			content,
+			base: Rc::default(),
+			style: Rc::default(),
+			styled: false,
+			motion: NodeMotion::default(),
+			layout: NodeLayout::default(),
+		}
+	}
+
+	/// 要素なら、その値を返す。
+	pub fn element(&self) -> Option<&ElementData> {
+		match &self.content {
+			Content::Element(element) => Some(element),
+			Content::Text(_) => None,
+		}
+	}
+
+	/// 要素なら、その値を変更できる形で返す。
+	pub fn element_mut(&mut self) -> Option<&mut ElementData> {
+		match &mut self.content {
+			Content::Element(element) => Some(element),
+			Content::Text(_) => None,
+		}
+	}
+
+	/// タグ名を返す。文字列は空文字列になる。
+	pub fn tag(&self) -> &str {
+		self.element().map_or("", |element| &element.tag)
+	}
+
+	/// 操作できない指定があるかを返す。
+	pub fn is_disabled(&self) -> bool {
+		self.element()
+			.is_some_and(|element| element.flag("disabled"))
+	}
+}
+
+impl ElementData {
+	/// 属性が真かを返す。
+	pub fn flag(&self, name: &str) -> bool {
+		match self.props.get(name) {
+			Some(Value::Bool(value)) => *value,
+			Some(Value::String(value)) => value != "false",
+			_ => false,
+		}
+	}
+
+	/// 属性の文字列を返す。
+	pub fn text(&self, name: &str) -> Option<&str> {
+		self.props.get(name)?.as_str()
+	}
+}
+
+impl Tree {
+	/// 要素を返す。
+	pub fn get(&self, id: NodeId) -> Option<&Node> {
+		self.nodes.get(&id)
+	}
+
+	/// 要素を変更できる形で返す。
+	pub fn get_mut(&mut self, id: NodeId) -> Option<&mut Node> {
+		self.nodes.get_mut(&id)
+	}
+
+	/// 自分から根までの番号を順に返す。
+	pub fn path(&self, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+		let start = self.get(id).map(|_| id);
+		std::iter::successors(start, |id| self.get(*id)?.parent)
+	}
+
+	/// 要素を作る。
+	pub fn create(&mut self, id: NodeId, tag: &str) {
+		let editor = (tag == "input").then(Box::default);
+		self.add(
+			id,
+			Content::Element(ElementData {
+				tag: tag.into(),
+				editor,
+				..Default::default()
+			}),
+		);
+	}
+
+	/// 文字列を作る。
+	pub fn create_text(&mut self, id: NodeId, text: &str) {
+		self.add(id, Content::Text(text.to_owned()));
+	}
+
+	/// ノードを加える。番号 `0` はアプリ全体を表すので使えない。
+	fn add(&mut self, id: NodeId, content: Content) {
+		if id != 0 && !self.nodes.contains_key(&id) {
+			self.nodes.insert(id, Node::new(content));
+		}
+	}
+
+	/// 文字列を変える。
+	pub fn set_text(&mut self, id: NodeId, text: &str) {
+		if let Some(Node {
+			content: Content::Text(current),
+			..
+		}) = self.nodes.get_mut(&id)
+		{
+			text.clone_into(current);
+			self.invalidate_runs(id);
+		}
+	}
+
+	/// 属性を変える。`null` は削除する。
+	pub fn set_prop(&mut self, id: NodeId, name: &str, value: &Value) {
+		let Some(element) = self.nodes.get_mut(&id).and_then(Node::element_mut) else {
+			return;
+		};
+		let text = value.as_str().unwrap_or_default();
+		match name {
+			"class" => element.classes = text.split_whitespace().map(Rc::from).collect(),
+			"style" => {
+				let (declarations, warnings) = parse_inline(text);
+				element.inline = declarations;
+				self.warnings.extend(
+					warnings
+						.into_iter()
+						.map(|w| format!("style: {}", w.message)),
+				);
+			}
+			"value" => {
+				if let Some(editor) = &mut element.editor {
+					editor.set_text(text);
+				}
+			}
+			_ => {}
+		}
+		match value.is_null() {
+			true => element.props.remove(name),
+			false => element.props.insert(name.to_owned(), value.clone()),
+		};
+		self.mark_restyle(id);
+		if name == "src" {
+			self.mark_layout(id);
+		}
+	}
+
+	/// `child` を `parent` の中の `before` の前へ入れる。すでにどこかにあれば動かす。
+	pub fn insert(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
+		let is_element = |node: &Node| node.element().is_some();
+		// 自分の子孫の中へは入れられない。
+		if !self.nodes.contains_key(&child)
+			|| !self.get(parent).is_some_and(is_element)
+			|| self.path(parent).any(|id| id == child)
+		{
+			return;
+		}
+		self.detach(child);
+		let siblings = &mut self.nodes.get_mut(&parent).expect("確認済み").children;
+		let at = before.and_then(|before| siblings.iter().position(|id| *id == before));
+		siblings.insert(at.unwrap_or(siblings.len()), child);
+		self.nodes.get_mut(&child).expect("確認済み").parent = Some(parent);
+		self.mark_restyle(child);
+		self.invalidate_runs(child);
+	}
+
+	/// 子孫ごと消す。
+	pub fn remove(&mut self, id: NodeId) {
+		self.detach(id);
+		if self.root == Some(id) {
+			self.root = None;
+			self.needs_layout = true;
+		}
+		let mut stack = vec![id];
+		while let Some(id) = stack.pop() {
+			let Some(node) = self.nodes.remove(&id) else {
+				continue;
+			};
+			stack.extend(node.children);
+			self.out_of_flow.remove(&id);
+			self.moving.remove(&id);
+			if let Content::Element(ElementData {
+				image: Some(image), ..
+			}) = node.content
+			{
+				self.released_images.push(image.id);
+			}
+			let Interaction {
+				hover,
+				active,
+				focus,
+				..
+			} = &mut self.interaction;
+			for slot in [hover, active, focus] {
+				if *slot == Some(id) {
+					*slot = None;
+				}
+			}
+		}
+	}
+
+	/// 画面全体になる要素を決める。
+	pub fn set_root(&mut self, id: NodeId) {
+		if self.get(id).is_some_and(|node| node.element().is_some()) {
+			self.detach(id);
+			self.root = Some(id);
+			self.mark_restyle(id);
+			self.mark_layout(id);
+		}
+	}
+
+	/// 親から外す。
+	fn detach(&mut self, id: NodeId) {
+		let Some(parent) = self.nodes.get(&id).and_then(|node| node.parent) else {
+			return;
+		};
+		self.invalidate_runs(id);
+		self.nodes.get_mut(&id).expect("確認済み").parent = None;
+		if let Some(node) = self.nodes.get_mut(&parent) {
+			node.children.retain(|child| *child != id);
+			if self.depends_on_siblings {
+				self.restyle.push(parent);
+			}
+		}
+	}
+
+	/// 子孫も含めて、スタイルを計算し直す印を付ける。
+	pub fn mark_restyle(&mut self, id: NodeId) {
+		let parent = self.get(id).and_then(|node| node.parent);
+		self.restyle.push(match parent {
+			Some(parent) if self.depends_on_siblings => parent,
+			_ => id,
+		});
+	}
+
+	/// 配置の結果が古くなった印を、根まで付ける。
+	pub fn mark_layout(&mut self, id: NodeId) {
+		self.needs_layout = true;
+		let mut next = Some(id);
+		while let Some(node) = next.and_then(|id| self.nodes.get_mut(&id)) {
+			node.layout.cache.clear();
+			next = node.parent;
+		}
+	}
+
+	/// 文字列の並びを作り直す印を付ける。並びは、`text` でない祖先か一番外側の `text` が持つ。
+	pub fn invalidate_runs(&mut self, id: NodeId) {
+		let mut next = self.get(id).and_then(|node| node.parent);
+		while let Some(node) = next.and_then(|id| self.nodes.get_mut(&id)) {
+			node.layout.cache.items = None;
+			if node.tag() != "text" {
+				break;
+			}
+			next = node.parent;
+		}
+		self.mark_layout(id);
+	}
+}
+
+impl<'a> ElementRef<'a> {
+	/// ノードを返す。参照は、存在を確かめた番号だけで作る。
+	fn node(self) -> &'a Node {
+		&self.tree.nodes[&self.id]
+	}
+
+	/// 要素だけを数えた、兄弟の番号を返す。
+	fn family(self) -> impl DoubleEndedIterator<Item = NodeId> + 'a {
+		let parent = self.node().parent.and_then(|id| self.tree.get(id));
+		let children: &[NodeId] = parent.map_or(&[], |parent| &parent.children);
+		let is_element = move |id: &NodeId| self.tree.nodes[id].element().is_some();
+		children.iter().copied().filter(is_element)
+	}
+
+	/// `target` が自分か子孫かを返す。
+	fn contains(self, target: Option<NodeId>) -> bool {
+		target.is_some_and(|target| self.tree.path(target).any(|id| id == self.id))
+	}
+}
+
+impl Element for ElementRef<'_> {
+	/// タグ名を比べる。
+	fn is_tag(self, tag: &str) -> bool {
+		self.node().tag() == tag
+	}
+
+	/// `id` 属性を比べる。
+	fn has_id(self, id: &str) -> bool {
+		self.has_attribute("id", Some(id))
+	}
+
+	/// クラスの有無を返す。
+	fn has_class(self, class: &str) -> bool {
+		self.node()
+			.element()
+			.is_some_and(|element| element.classes.iter().any(|own| &**own == class))
+	}
+
+	/// 属性の有無と値を調べる。
+	fn has_attribute(self, name: &str, value: Option<&str>) -> bool {
+		let own = self.node().element().and_then(|e| e.props.get(name));
+		match (own, value) {
+			(Some(Value::String(own)), Some(value)) => own == value,
+			(Some(own), Some(value)) => *own.to_string() == *value,
+			(own, None) => own.is_some(),
+			(None, Some(_)) => false,
+		}
+	}
+
+	/// 操作による状態を調べる。
+	fn is_state(self, state: State) -> bool {
+		let interaction = &self.tree.interaction;
+		let focused = interaction.focus == Some(self.id);
+		match state {
+			State::Hover => self.contains(interaction.hover),
+			State::Active => self.contains(interaction.active),
+			State::Focus => focused,
+			State::FocusVisible => focused && interaction.focus_visible,
+			State::FocusWithin => self.contains(interaction.focus),
+			State::Disabled => self.node().is_disabled(),
+			State::Checked => self.node().element().is_some_and(|e| e.flag("checked")),
+		}
+	}
+
+	/// 親を返す。
+	fn parent(self) -> Option<Self> {
+		let id = self.node().parent?;
+		Some(Self { id, ..self })
+	}
+
+	/// 1つ前の要素を返す。
+	fn previous(self) -> Option<Self> {
+		let id = self.family().take_while(|id| *id != self.id).last()?;
+		Some(Self { id, ..self })
+	}
+
+	/// 前後の要素の数を返す。
+	fn siblings(self) -> (usize, usize) {
+		let before = self.family().take_while(|id| *id != self.id).count();
+		(before, self.family().count().saturating_sub(before + 1))
+	}
+}

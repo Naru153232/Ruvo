@@ -1,0 +1,196 @@
+//! 影、背景、枠線、輪郭、画像の描画。
+
+use velix_platform::{Brush, Color, Command, Insets, Point, Rect, RoundedRect};
+
+use super::{Painter, content_rect};
+use crate::css::style::{Gradient, ObjectFit, Style};
+use crate::tree::Node;
+
+/// 角丸の半径を、辺に収まるように縮めて返す。
+pub(super) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
+	let base = rect.width.min(rect.height);
+	let radii = style
+		.paint
+		.radius
+		.map(|radius| radius.resolve(base).max(0.0));
+	let [a, b, c, d] = radii;
+	let fit = |sum: f32, side: f32| if sum > side { side / sum } else { 1.0 };
+	let factor = fit(a + b, rect.width)
+		.min(fit(b + c, rect.height))
+		.min(fit(c + d, rect.width))
+		.min(fit(d + a, rect.height));
+	RoundedRect {
+		rect,
+		radii: radii.map(|radius| radius * factor),
+	}
+}
+
+/// 枠線の内側の形を返す。
+pub(super) fn inner_shape(style: &Style, rect: Rect) -> RoundedRect {
+	inset(outer_shape(style, rect), style.layout.border_insets())
+}
+
+/// 角丸の形を内側へ縮める。負の値なら広げる。
+fn inset(shape: RoundedRect, by: Insets) -> RoundedRect {
+	let sides = [
+		by.top.max(by.left),
+		by.top.max(by.right),
+		by.bottom.max(by.right),
+		by.bottom.max(by.left),
+	];
+	RoundedRect {
+		rect: shape.rect.inset(by),
+		radii: std::array::from_fn(|corner| match shape.radii[corner] {
+			0.0 => 0.0,
+			radius => (radius - sides[corner]).max(0.0),
+		}),
+	}
+}
+
+/// 四辺に同じ幅を持つ値を作る。
+fn even(width: f32) -> Insets {
+	Insets {
+		top: width,
+		right: width,
+		bottom: width,
+		left: width,
+	}
+}
+
+impl Painter<'_> {
+	/// 要素の影、背景、枠線、輪郭を描く。
+	pub(super) fn decorations(&mut self, node: &Node, style: &Style, rect: Rect) {
+		let shape = outer_shape(style, rect);
+		for shadow in style.paint.shadows.iter().rev() {
+			let spread = inset(shape, even(-shadow.spread));
+			self.commands.push(Command::Shadow {
+				shape: RoundedRect {
+					rect: spread.rect.offset(shadow.x, shadow.y),
+					..spread
+				},
+				blur: shadow.blur,
+				color: shadow.color,
+				cutout: Some(shape),
+			});
+		}
+		let is_root = node.parent.is_none();
+		// 不透明な根の色は、画面全体を塗る色として渡している。
+		if !(is_root && style.paint.background.a >= 1.0) {
+			self.fill(shape, style.paint.background);
+		}
+		if let Some(gradient) = &style.paint.gradient {
+			let brush = linear_brush(gradient, rect);
+			self.commands.push(Command::Fill { shape, brush });
+		}
+		self.border(style, shape);
+		if let Some(outline) = style.paint.outline {
+			let inner = inset(shape, even(-outline.offset));
+			let outer = inset(inner, even(-outline.width));
+			self.ring(outer, inner, outline.color);
+		}
+	}
+
+	/// 枠線を描く。
+	fn border(&mut self, style: &Style, outer: RoundedRect) {
+		let widths = style.layout.border;
+		if widths.iter().all(|width| *width <= 0.0) {
+			return;
+		}
+		let colors = style.paint.border_color.map(|c| c.unwrap_or(style.color()));
+		let inner = inset(outer, style.layout.border_insets());
+		let mut used = (0..4)
+			.filter(|side| widths[*side] > 0.0)
+			.map(|side| colors[side]);
+		let first = used.next().unwrap_or_default();
+		if used.all(|color| color == first) {
+			return self.ring(outer, inner, first);
+		}
+		let corners = |rect: Rect| {
+			let point = |x, y| Point { x, y };
+			[
+				point(rect.x, rect.y),
+				point(rect.right(), rect.y),
+				point(rect.right(), rect.bottom()),
+				point(rect.x, rect.bottom()),
+			]
+		};
+		let (o, i) = (corners(outer.rect), corners(inner.rect));
+		for side in 0..4 {
+			let next = (side + 1) % 4;
+			if widths[side] > 0.0 && !colors[side].is_transparent() {
+				self.commands.push(Command::Quad {
+					points: [o[side], o[next], i[next], i[side]],
+					color: colors[side],
+				});
+			}
+		}
+	}
+
+	/// 2つの形の間を塗る。
+	fn ring(&mut self, outer: RoundedRect, inner: RoundedRect, color: Color) {
+		if !color.is_transparent() {
+			self.commands.push(Command::Ring {
+				outer,
+				inner,
+				color,
+			});
+		}
+	}
+
+	/// 画像を `object-fit` に従って描く。
+	pub(super) fn image(&mut self, node: &Node, style: &Style, rect: Rect) {
+		let image = node.element().and_then(|element| element.image.as_ref());
+		let Some((image, size)) = image.and_then(|image| Some((image, image.size?))) else {
+			return;
+		};
+		let area = content_rect(node, rect);
+		let (across, down) = (area.width / size.width, area.height / size.height);
+		let scale = match style.paint.object_fit {
+			ObjectFit::Fill => None,
+			ObjectFit::Contain => Some(across.min(down)),
+			ObjectFit::Cover => Some(across.max(down)),
+			ObjectFit::None => Some(1.0),
+			ObjectFit::ScaleDown => Some(across.min(down).min(1.0)),
+		};
+		let target = scale.map_or(area, |scale| {
+			let (width, height) = (size.width * scale, size.height * scale);
+			Rect::new(
+				area.x + (area.width - width) / 2.0,
+				area.y + (area.height - height) / 2.0,
+				width,
+				height,
+			)
+		});
+		let [top, right, bottom, left] = node.layout.padding;
+		let padding = Insets {
+			top,
+			right,
+			bottom,
+			left,
+		};
+		self.commands.push(Command::Image {
+			id: image.id,
+			rect: target,
+			clip: inset(inner_shape(style, rect), padding),
+		});
+	}
+}
+
+/// CSSの角度から、グラデーションの始点と終点を求める。
+fn linear_brush(gradient: &Gradient, rect: Rect) -> Brush {
+	let (sin, cos) = gradient.angle.sin_cos();
+	let half = (rect.width * sin.abs() + rect.height * cos.abs()) / 2.0;
+	let center = Point {
+		x: rect.x + rect.width / 2.0,
+		y: rect.y + rect.height / 2.0,
+	};
+	let at = |distance: f32| Point {
+		x: center.x + sin * distance,
+		y: center.y - cos * distance,
+	};
+	Brush::Linear {
+		from: at(-half),
+		to: at(half),
+		stops: gradient.stops.clone(),
+	}
+}

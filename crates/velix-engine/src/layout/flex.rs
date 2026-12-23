@@ -1,0 +1,670 @@
+//! Flexboxと、縦に積むだけのブロックの配置。
+//!
+//! ブロックは、伸び縮みしない縦のFlexboxとして扱う。余白の相殺はしない。
+
+use std::ops::Range;
+
+use velix_platform::{NodeId, Rect, Size};
+
+use super::intrinsic::Fit;
+use super::{Constraint, Edges, Item, Layouter, Output, outer_size};
+use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Overflow, Wrap};
+
+/// 並べ方。長さは主軸(並べる向き)と交差軸で表す。
+struct Flow {
+	row: bool,
+	reverse: bool,
+	block: bool,
+	wrap: Wrap,
+	justify: Justify,
+	align_content: Justify,
+	align_items: Align,
+	main_gap: f32,
+	cross_gap: f32,
+	/// 中身の幅と、決まっていれば高さ。
+	inner: [Option<f32>; 2],
+	/// 高さが中身で決まるときの範囲。
+	min_height: f32,
+	max_height: f32,
+}
+
+/// 並べている途中の子。大きさは余白と枠線を含み、`margin` は含まない。
+struct Child {
+	item: Item,
+	style: LayoutStyle,
+	/// 主軸の前と後ろ、交差軸の前と後ろ。`None` は `auto`。
+	main_margin: [Option<f32>; 2],
+	cross_margin: [Option<f32>; 2],
+	align: Align,
+	base: f32,
+	/// 大きさの指定から決めた `base` か。
+	explicit: bool,
+	min: Option<f32>,
+	max: f32,
+	main: f32,
+	frozen: bool,
+	/// 指定された交差軸の大きさ。
+	fixed_cross: Option<f32>,
+	cross: f32,
+	baseline: f32,
+}
+
+/// 折り返した1行。
+struct Line {
+	children: Range<usize>,
+	cross: f32,
+	baseline: f32,
+}
+
+/// 余白の合計を返す。`auto` は0とみなす。
+fn sum(margin: [Option<f32>; 2]) -> f32 {
+	margin.into_iter().flatten().sum()
+}
+
+impl Child {
+	/// 外側の余白も含む、主軸の大きさを返す。
+	fn outer_main(&self) -> f32 {
+		self.main + sum(self.main_margin)
+	}
+
+	/// 外側の余白も含む、交差軸の大きさを返す。
+	fn outer_cross(&self) -> f32 {
+		self.cross + sum(self.cross_margin)
+	}
+
+	/// 行の大きさに合わせて伸ばすかを返す。
+	fn stretches(&self) -> bool {
+		self.align == Align::Stretch
+			&& self.fixed_cross.is_none()
+			&& self.cross_margin.iter().all(Option::is_some)
+	}
+
+	/// 最小と最大の範囲に収める。
+	fn clamp(&self, size: f32) -> f32 {
+		size.min(self.max).max(self.min.unwrap_or(0.0))
+	}
+}
+
+impl Flow {
+	/// スタイルから作る。
+	fn new(style: &LayoutStyle, constraint: Constraint, edges: &Edges) -> Self {
+		let row = style.is_row();
+		let block = style.display == Display::Block;
+		let width = (constraint.width - edges.x()).max(0.0);
+		let height = constraint.height.map(|h| (h - edges.y()).max(0.0));
+		let gap = |length: crate::css::value::Length, base: Option<f32>| match block {
+			true => 0.0,
+			false => length.resolve(base.unwrap_or(0.0)),
+		};
+		let (row_gap, column_gap) = (
+			gap(style.row_gap, height),
+			gap(style.column_gap, Some(width)),
+		);
+		Self {
+			row,
+			reverse: !block
+				&& matches!(
+					style.direction,
+					Direction::RowReverse | Direction::ColumnReverse
+				),
+			block,
+			wrap: if block { Wrap::NoWrap } else { style.wrap },
+			justify: if block {
+				Justify::Start
+			} else {
+				style.justify_content
+			},
+			align_content: style.align_content,
+			align_items: if block {
+				Align::Stretch
+			} else {
+				style.align_items
+			},
+			main_gap: if row { column_gap } else { row_gap },
+			cross_gap: if row { row_gap } else { column_gap },
+			inner: [Some(width), height],
+			min_height: (constraint.min_height - edges.y()).max(0.0),
+			max_height: (constraint.max_height - edges.y()).max(0.0),
+		}
+	}
+
+	/// 主軸の番号を返す。0は横、1は縦。
+	fn main(&self) -> usize {
+		usize::from(!self.row)
+	}
+
+	/// 中身の幅を返す。
+	fn width(&self) -> f32 {
+		self.inner[0].unwrap_or(0.0)
+	}
+
+	/// 主軸と交差軸の余白を選ぶ。
+	fn margins(&self, style: &LayoutStyle) -> [[Option<f32>; 2]; 2] {
+		let side = |side: usize| style.margin[side].map(|length| length.resolve(self.width()));
+		let (x, y) = ([side(3), side(1)], [side(0), side(2)]);
+		if self.row { [x, y] } else { [y, x] }
+	}
+}
+
+impl Layouter<'_> {
+	/// 子を並べ、自分の高さを返す。
+	pub(super) fn flex(
+		&mut self,
+		id: NodeId,
+		style: &LayoutStyle,
+		constraint: Constraint,
+		edges: &Edges,
+	) -> Output {
+		let mut flow = Flow::new(style, constraint, edges);
+		let mut children = self.prepare(id, &flow);
+		let mut lines = break_lines(&children, &flow);
+		if !flow.row && flow.inner[1].is_none() {
+			let longest = (lines.iter())
+				.map(|line| line_length(&children[line.children.clone()], flow.main_gap))
+				.fold(0.0, f32::max);
+			flow.inner[1] = Some(longest.clamp(flow.min_height, flow.max_height));
+		}
+		let main = flow.inner[flow.main()].unwrap_or(0.0);
+		for line in &lines {
+			self.resolve_minimums(id, &mut children[line.children.clone()], &flow, main);
+			resolve_flexible(&mut children[line.children.clone()], main, flow.main_gap);
+		}
+		self.measure_cross(id, &mut children, &flow);
+		size_lines(&children, &mut lines, &mut flow);
+		let extent = self.position(id, &children, &lines, &flow, edges);
+
+		let height = (constraint.height)
+			.unwrap_or(flow.inner[1].unwrap_or(0.0) + edges.y())
+			.clamp(constraint.min_height, constraint.max_height);
+		self.node(id).layout.extent = Size {
+			width: (extent.width + edges.padding[1]).max(constraint.width - edges.border[1]),
+			height: (extent.height + edges.padding[2]).max(height - edges.border[2]),
+		};
+		let baseline = lines.first().map_or(height, |line| {
+			let first = &children[line.children.start];
+			let top = if flow.row {
+				line.baseline
+			} else {
+				first.baseline
+			};
+			edges.side(0) + top
+		});
+		Output { height, baseline }
+	}
+
+	/// 並びに入る子の、伸び縮みする前の大きさを求める。
+	fn prepare(&mut self, id: NodeId, flow: &Flow) -> Vec<Child> {
+		let mut children = Vec::new();
+		for item in self.items(id).iter() {
+			let (style, ratio) = match item {
+				Item::Node(child) => {
+					let style = self.style(*child);
+					if style.layout.is_out_of_flow() {
+						continue;
+					}
+					(style.layout.clone(), self.aspect_ratio(*child, &style))
+				}
+				// 段落は、`min-width: auto` の要素と同じに扱う。
+				Item::Run(_) => (LayoutStyle::default(), None),
+			};
+			children.push(self.prepare_child(id, *item, style, ratio, flow));
+		}
+		children.sort_by_key(|child| child.style.order);
+		children
+	}
+
+	/// 1つの子を用意する。
+	fn prepare_child(
+		&mut self,
+		id: NodeId,
+		item: Item,
+		style: LayoutStyle,
+		ratio: Option<f32>,
+		flow: &Flow,
+	) -> Child {
+		let [main_margin, cross_margin] = flow.margins(&style);
+		let edges = Edges::new(&style, flow.width());
+		let edges = [edges.x(), edges.y()];
+		let size = |length, axis: usize| {
+			outer_size(length, flow.inner[axis], style.border_box, edges[axis])
+		};
+		let sizes = [size(style.width, 0), size(style.height, 1)];
+		let limits = [
+			(size(style.min_width, 0), size(style.max_width, 0)),
+			(size(style.min_height, 1), size(style.max_height, 1)),
+		];
+		let (main, cross) = (flow.main(), 1 - flow.main());
+		let limit = |size: f32, (min, max): (Option<f32>, Option<f32>)| {
+			size.min(max.unwrap_or(f32::INFINITY))
+				.max(min.unwrap_or(0.0))
+		};
+		let fixed_cross = sizes[cross].map(|size| limit(size, limits[cross]));
+		let across = |ratio: f32, size: f32| if flow.row { size * ratio } else { size / ratio };
+		let explicit = size(style.basis, main)
+			.filter(|_| !flow.block)
+			.or(sizes[main])
+			.or_else(|| Some(across(ratio?, fixed_cross?)));
+		let mut child = Child {
+			item,
+			main_margin,
+			cross_margin,
+			align: style.align_self.unwrap_or(flow.align_items),
+			base: explicit.unwrap_or(0.0),
+			explicit: explicit.is_some(),
+			min: match style.overflow_x == Overflow::Visible {
+				true => limits[main].0,
+				false => Some(limits[main].0.unwrap_or(0.0)),
+			},
+			max: limits[main].1.unwrap_or(f32::INFINITY),
+			main: 0.0,
+			frozen: false,
+			fixed_cross,
+			cross: fixed_cross.unwrap_or(0.0),
+			baseline: 0.0,
+			style,
+		};
+		if !flow.row {
+			child.cross = self.column_width(id, &child, flow, limits[0]);
+		}
+		if explicit.is_none() {
+			child.base = self.content_main(id, &child, flow);
+		}
+		// 小さい `flex-basis` でも、中身より小さくはしない。
+		if child.style.basis.is_some() && child.min.is_none() && !flow.block {
+			child.min = Some(self.automatic_minimum(id, &child, flow, sizes[main]));
+		}
+		child.main = child.clamp(child.base);
+		child
+	}
+
+	/// 縦に並べる子の幅を決める。
+	fn column_width(
+		&mut self,
+		id: NodeId,
+		child: &Child,
+		flow: &Flow,
+		(min, max): (Option<f32>, Option<f32>),
+	) -> f32 {
+		if let Some(width) = child.fixed_cross {
+			return width;
+		}
+		let available = (flow.width() - sum(child.cross_margin)).max(0.0);
+		let width = match child.stretches() && flow.wrap == Wrap::NoWrap {
+			true => available,
+			false => self.fit_width(id, child.item, available),
+		};
+		width
+			.min(max.unwrap_or(f32::INFINITY))
+			.max(min.unwrap_or(0.0))
+	}
+
+	/// 中身で決まる主軸の大きさを返す。
+	fn content_main(&mut self, id: NodeId, child: &Child, flow: &Flow) -> f32 {
+		match flow.row {
+			true => self.item_width(id, child.item, Fit::Max),
+			false => {
+				self.child_height(id, child, child.cross, None, flow, false)
+					.height
+			}
+		}
+	}
+
+	/// `min-width: auto` と `min-height: auto` の大きさを返す。
+	fn automatic_minimum(
+		&mut self,
+		id: NodeId,
+		child: &Child,
+		flow: &Flow,
+		specified: Option<f32>,
+	) -> f32 {
+		let content = match flow.row {
+			true => self.item_width(id, child.item, Fit::Min),
+			false => self.content_main(id, child, flow),
+		};
+		content
+			.min(specified.unwrap_or(f32::INFINITY))
+			.min(child.max)
+	}
+
+	/// 縮める必要があるときだけ、まだ決めていない最小の大きさを求める。
+	fn resolve_minimums(&mut self, id: NodeId, line: &mut [Child], flow: &Flow, inner: f32) {
+		if flow.block || line_length(line, flow.main_gap) <= inner {
+			return;
+		}
+		for child in line {
+			if child.min.is_none() {
+				let specified = child.explicit.then_some(child.base);
+				child.min = Some(self.automatic_minimum(id, child, flow, specified));
+			}
+		}
+	}
+
+	/// 幅を決めた子の高さを返す。`place` なら、その結果を画面に出す。
+	fn child_height(
+		&mut self,
+		id: NodeId,
+		child: &Child,
+		width: f32,
+		height: Option<f32>,
+		flow: &Flow,
+		place: bool,
+	) -> Output {
+		match child.item {
+			Item::Node(node) => {
+				let constraint = self.constraint(&child.style, width, height, flow.inner);
+				match place {
+					true => self.place(node, constraint),
+					false => self.measure(node, constraint),
+				}
+			}
+			Item::Run(index) => {
+				let node = self.tree.nodes.get_mut(&id).expect("配置中の要素は残る");
+				let run = &mut node.layout.runs[index];
+				let layout = run.layout(self.text, Some(width));
+				let output = Output {
+					height: layout.size().height,
+					baseline: layout.baseline(),
+				};
+				if place {
+					run.shown = Some(layout);
+				}
+				output
+			}
+		}
+	}
+
+	/// 主軸の大きさが決まった子の、交差軸の大きさを求める。
+	fn measure_cross(&mut self, id: NodeId, children: &mut [Child], flow: &Flow) {
+		for child in children {
+			let (width, height) = match flow.row {
+				true => (child.main, child.fixed_cross),
+				false => (child.cross, self.definite_height(child)),
+			};
+			let output = self.child_height(id, child, width, height, flow, false);
+			child.baseline = output.baseline;
+			if flow.row {
+				child.cross = output.height;
+			}
+		}
+	}
+
+	/// 縦に並べる子の高さが、中身の高さと違うときだけ返す。
+	fn definite_height(&self, child: &Child) -> Option<f32> {
+		(child.explicit || child.main != child.base).then_some(child.main)
+	}
+
+	/// 子の位置を決め、子がはみ出す右下を返す。
+	fn position(
+		&mut self,
+		id: NodeId,
+		children: &[Child],
+		lines: &[Line],
+		flow: &Flow,
+		edges: &Edges,
+	) -> Size {
+		let origin = [edges.side(3), edges.side(0)];
+		let inner_main = flow.inner[flow.main()].unwrap_or(0.0);
+		let inner_cross = flow.inner[1 - flow.main()].unwrap_or(0.0);
+		let used = lines.iter().map(|line| line.cross).sum::<f32>()
+			+ flow.cross_gap * lines.len().saturating_sub(1) as f32;
+		let (mut cross, between) = distribute(flow.align_content, inner_cross - used, lines.len());
+		if flow.wrap == Wrap::NoWrap {
+			cross = 0.0;
+		}
+		let mut extent = Size::default();
+		for line in lines {
+			let members = &children[line.children.clone()];
+			let mut free = inner_main - line_length(members, flow.main_gap);
+			let autos = members.iter().flat_map(|c| c.main_margin);
+			let autos = autos.filter(Option::is_none).count();
+			let auto = if autos > 0 {
+				free.max(0.0) / autos as f32
+			} else {
+				0.0
+			};
+			if autos > 0 {
+				free = free.min(0.0);
+			}
+			let (mut main, spacing) = distribute(flow.justify, free, members.len());
+			for child in members {
+				main += child.main_margin[0].unwrap_or(auto);
+				let (offset, size) = self.align_child(child, line);
+				let mut at = [main, cross + offset];
+				if flow.reverse {
+					at[0] = inner_main - main - child.main;
+				}
+				if flow.wrap == Wrap::WrapReverse {
+					at[1] = inner_cross - at[1] - size;
+				}
+				let mut size = [child.main, size];
+				if !flow.row {
+					at.reverse();
+					size.reverse();
+				}
+				let rect = Rect::new(origin[0] + at[0], origin[1] + at[1], size[0], size[1]);
+				let reach = self.finish_child(id, child, rect, flow);
+				extent.width = extent.width.max(reach.width);
+				extent.height = extent.height.max(reach.height);
+				main += child.main + child.main_margin[1].unwrap_or(auto) + flow.main_gap + spacing;
+			}
+			cross += line.cross + flow.cross_gap + between;
+		}
+		extent
+	}
+
+	/// 行の中での、交差軸の位置と大きさを返す。
+	fn align_child(&self, child: &Child, line: &Line) -> (f32, f32) {
+		let size = match child.stretches() {
+			true => {
+				let (min, max) = match child.item {
+					Item::Node(_) => (child.style.min_height, child.style.max_height),
+					Item::Run(_) => (None, None),
+				};
+				let limited = min.is_some() || max.is_some();
+				match limited && line.cross < child.cross {
+					true => child.cross,
+					false => (line.cross - sum(child.cross_margin)).max(0.0),
+				}
+			}
+			false => child.cross,
+		};
+		let free = line.cross - size - sum(child.cross_margin);
+		let [before, after] = child.cross_margin;
+		let start = before.unwrap_or(0.0);
+		let offset = match (before, after) {
+			(None, None) => free.max(0.0) / 2.0,
+			(None, Some(_)) => free.max(0.0),
+			(Some(_), None) => start,
+			_ => match child.align {
+				Align::Start | Align::Stretch => start,
+				Align::End => start + free,
+				Align::Center => start + free / 2.0,
+				Align::Baseline => line.baseline - child.baseline,
+			},
+		};
+		(offset, size)
+	}
+
+	/// 決まった大きさで子の中身を配置し、はみ出す右下を返す。
+	fn finish_child(&mut self, id: NodeId, child: &Child, mut rect: Rect, flow: &Flow) -> Size {
+		let height = match flow.row {
+			true if child.stretches() => Some(rect.height),
+			true => child.fixed_cross,
+			false => self.definite_height(child),
+		};
+		let output = self.child_height(id, child, rect.width, height, flow, true);
+		let mut reach = Size {
+			width: rect.right() + child.style.margin[1].map_or(0.0, |m| m.resolve(flow.width())),
+			height: rect.bottom() + child.style.margin[2].map_or(0.0, |m| m.resolve(flow.width())),
+		};
+		match child.item {
+			Item::Run(index) => self.node(id).layout.runs[index].rect = rect,
+			Item::Node(node) => {
+				rect.height = output.height;
+				(rect.x, rect.y) = relative_offset(&child.style, rect, flow);
+				let layout = &mut self.node(node).layout;
+				layout.rect = rect;
+				if child.style.overflow_x == Overflow::Visible {
+					reach.width = reach.width.max(rect.x + layout.extent.width);
+					reach.height = reach.height.max(rect.y + layout.extent.height);
+				}
+			}
+		}
+		reach
+	}
+}
+
+/// `position: relative` でずらした位置を返す。
+fn relative_offset(style: &LayoutStyle, rect: Rect, flow: &Flow) -> (f32, f32) {
+	if style.position != crate::css::style::Position::Relative {
+		return (rect.x, rect.y);
+	}
+	let shift = |start: usize, end: usize, axis: usize| {
+		let at = |side: usize| style.inset[side]?.resolve_maybe(flow.inner[axis]);
+		at(start).or_else(|| Some(-at(end)?)).unwrap_or(0.0)
+	};
+	(rect.x + shift(3, 1, 0), rect.y + shift(0, 2, 1))
+}
+
+/// 子を行に分ける。
+fn break_lines(children: &[Child], flow: &Flow) -> Vec<Line> {
+	let new = |children| Line {
+		children,
+		cross: 0.0,
+		baseline: 0.0,
+	};
+	if children.is_empty() {
+		return Vec::new();
+	}
+	let (Some(inner), true) = (flow.inner[flow.main()], flow.wrap != Wrap::NoWrap) else {
+		return vec![new(0..children.len())];
+	};
+	let mut lines = Vec::new();
+	let mut start = 0;
+	let mut length = 0.0;
+	for (index, child) in children.iter().enumerate() {
+		let next = child.outer_main();
+		if index > start && length + flow.main_gap + next > inner + 0.01 {
+			lines.push(new(start..index));
+			start = index;
+			length = next;
+		} else {
+			length += next + if index > start { flow.main_gap } else { 0.0 };
+		}
+	}
+	lines.push(new(start..children.len()));
+	lines
+}
+
+/// 間隔も含めた行の長さを返す。
+fn line_length(line: &[Child], gap: f32) -> f32 {
+	line.iter().map(Child::outer_main).sum::<f32>() + gap * line.len().saturating_sub(1) as f32
+}
+
+/// 余った長さを `flex-grow` で、足りない長さを `flex-shrink` で分ける。
+fn resolve_flexible(line: &mut [Child], inner: f32, gap: f32) {
+	let growing = line_length(line, gap) < inner;
+	let factor = |child: &Child| match growing {
+		true => child.style.grow,
+		false => child.style.shrink * child.base,
+	};
+	for child in line.iter_mut() {
+		let hypothetical = child.clamp(child.base);
+		child.main = hypothetical;
+		child.frozen = factor(child) == 0.0
+			|| (growing && child.base > hypothetical)
+			|| (!growing && child.base < hypothetical);
+	}
+	while line.iter().any(|child| !child.frozen) {
+		let used: f32 = line
+			.iter()
+			.map(|child| {
+				sum(child.main_margin) + if child.frozen { child.main } else { child.base }
+			})
+			.sum();
+		let mut free = inner - used - gap * (line.len() - 1) as f32;
+		let active = line.iter().filter(|child| !child.frozen);
+		let total: f32 = active.clone().map(factor).sum();
+		let weights: f32 = active
+			.map(|child| {
+				if growing {
+					child.style.grow
+				} else {
+					child.style.shrink
+				}
+			})
+			.sum();
+		// 係数の合計が1未満なら、その割合だけ分ける。
+		free *= weights.min(1.0);
+		let mut violation = 0.0;
+		for child in line.iter_mut().filter(|child| !child.frozen) {
+			let target = child.base + free * factor(child) / total;
+			child.main = child.clamp(target);
+			violation += child.main - target;
+		}
+		for child in line.iter_mut().filter(|child| !child.frozen) {
+			let (min, max) = (child.min.unwrap_or(0.0), child.max);
+			child.frozen = match violation {
+				v if v > 0.001 => child.main <= min,
+				v if v < -0.001 => child.main >= max,
+				_ => true,
+			};
+		}
+	}
+}
+
+/// 行の交差軸の大きさと、全体の高さを決める。
+fn size_lines(children: &[Child], lines: &mut [Line], flow: &mut Flow) {
+	for line in lines.iter_mut() {
+		let members = &children[line.children.clone()];
+		let aligned = |child: &&Child| flow.row && child.align == Align::Baseline;
+		let above = |child: &Child| child.cross_margin[0].unwrap_or(0.0) + child.baseline;
+		let ascent = members
+			.iter()
+			.filter(aligned)
+			.map(above)
+			.fold(0.0, f32::max);
+		let below = |child: &Child| child.outer_cross() - above(child);
+		let descent = members
+			.iter()
+			.filter(aligned)
+			.map(below)
+			.fold(0.0, f32::max);
+		line.baseline = match ascent > 0.0 {
+			true => ascent,
+			false => members.first().map_or(0.0, above),
+		};
+		line.cross = (members.iter().map(Child::outer_cross)).fold(ascent + descent, f32::max);
+	}
+	let gaps = flow.cross_gap * lines.len().saturating_sub(1) as f32;
+	if flow.row && flow.inner[1].is_none() {
+		let total = lines.iter().map(|line| line.cross).sum::<f32>() + gaps;
+		flow.inner[1] = Some(total.clamp(flow.min_height, flow.max_height));
+	}
+	let inner = flow.inner[1 - flow.main()].unwrap_or(0.0);
+	match lines {
+		[line] if flow.wrap == Wrap::NoWrap => line.cross = inner,
+		lines if flow.align_content == Justify::Stretch => {
+			let total: f32 = lines.iter().map(|line| line.cross).sum();
+			let extra = (inner - total - gaps).max(0.0) / lines.len().max(1) as f32;
+			lines.iter_mut().for_each(|line| line.cross += extra);
+		}
+		_ => {}
+	}
+}
+
+/// 余った長さを配り、最初の位置と、間に加える長さを返す。
+fn distribute(justify: Justify, free: f32, count: usize) -> (f32, f32) {
+	let count = count as f32;
+	// 収まらないときは、間隔を空ける指定を使わない。
+	let spread = free.max(0.0);
+	match justify {
+		Justify::Start | Justify::Stretch => (0.0, 0.0),
+		Justify::End => (free, 0.0),
+		Justify::Center => (free / 2.0, 0.0),
+		Justify::Between if count > 1.0 => (0.0, spread / (count - 1.0)),
+		Justify::Between => (0.0, 0.0),
+		Justify::Around => (spread / count / 2.0, spread / count),
+		Justify::Evenly => (spread / (count + 1.0), spread / (count + 1.0)),
+	}
+}
