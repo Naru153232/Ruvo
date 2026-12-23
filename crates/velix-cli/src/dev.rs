@@ -90,10 +90,11 @@ fn send_changes(state: &mut State, server: &mut Server, paths: &[PathBuf]) {
 		return;
 	}
 	eprintln!(
-		"#{} 送信: モジュール {}、スタイル {}、削除 {}（変換 {:.0} ms）",
+		"#{} 送信: モジュール {}、スタイル {}、アセット {}、削除 {}（変換 {:.0} ms）",
 		update.rev,
 		update.modules.len(),
 		update.styles.len(),
+		update.assets.len(),
 		update.removed.len(),
 		started.elapsed().as_secs_f64() * 1000.0
 	);

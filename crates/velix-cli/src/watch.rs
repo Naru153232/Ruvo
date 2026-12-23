@@ -12,7 +12,11 @@ use notify::{EventKind, RecursiveMode, Watcher};
 const QUIET: Duration = Duration::from_millis(8);
 /// 書き込みが続いても、最初のイベントからこれ以上は待たない。
 const MAX_WAIT: Duration = Duration::from_millis(300);
-const EXTENSIONS: [&str; 7] = ["ts", "tsx", "js", "jsx", "mjs", "css", "json"];
+/// Compiler が読むファイル。2行目は画像とフォント。
+const EXTENSIONS: [&str; 15] = [
+	"ts", "tsx", "js", "jsx", "mjs", "css", "json", "png", "jpg", "jpeg", "webp", "gif", "svg",
+	"ttf", "otf",
+];
 const IGNORED_DIRS: [&str; 3] = ["node_modules", "target", "dist"];
 
 /// 監視中のプロジェクト。
@@ -104,7 +108,8 @@ fn is_source(root: &Path, path: &Path) -> bool {
 		return false;
 	}
 	match path.extension().and_then(|e| e.to_str()) {
-		Some(ext) => EXTENSIONS.contains(&ext),
+		// Compiler と同じく、大文字の拡張子も受け付ける。
+		Some(ext) => EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()),
 		// 拡張子がないのはディレクトリの移動や削除かもしれない。
 		None => path.is_dir() || !path.exists(),
 	}
@@ -119,7 +124,14 @@ mod tests {
 	#[test]
 	fn filters_non_sources() {
 		let root = Path::new("/p");
-		for ok in ["src/App.tsx", "src/a.css", "a.ts"] {
+		for ok in [
+			"src/App.tsx",
+			"src/a.css",
+			"a.ts",
+			"a.png",
+			"a.SVG",
+			"f.otf",
+		] {
 			assert!(is_source(root, &root.join(ok)), "{ok}");
 		}
 		for ng in [
