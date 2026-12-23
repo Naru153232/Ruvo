@@ -24,7 +24,10 @@ function propValue(name: string, value: unknown): PropValue {
 			.filter(([, v]) => v !== null && v !== undefined)
 			.map(([k, v]) => {
 				// 独自プロパティは大文字と小文字を区別し、単位も書いたとおりに送る。
-				if (k.startsWith("--")) return `${k}: ${v}`;
+				if (k.startsWith("--")) {
+					return `${k}: ${v}`;
+				}
+
 				const css = k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 				return `${css}: ${typeof v === "number" && v !== 0 && !UNITLESS.has(k) ? `${v}px` : v}`;
 			})
