@@ -1,0 +1,18 @@
+// 同梱版の実機能を検証するため、サンプルの内容を一時的な専用アプリに組み込む。
+import { execFileSync } from "node:child_process";
+import { cpSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const cli = resolve(process.env.CARGO_TARGET_DIR ?? "target", "release/velix");
+
+/** 既存プロジェクトを変更せず、検査のために指定した ID でビルドする。 */
+export function buildSample(root, os, name, id) {
+	const dir = join(root, name);
+	execFileSync(cli, ["create", dir]);
+	cpSync(join("examples", name, "src"), join(dir, "src"), { recursive: true });
+	writeFileSync(join(dir, "velix.config.ts"),
+		'/** 今回の検証にだけ使うアプリ ID。 */\nimport { defineConfig } from "velix/config";\n' +
+		'export default defineConfig({ name: "Velix", appId: "' + id + '" });\n');
+	execFileSync(cli, ["build", os, "--root", dir, "--optimize", "size"]);
+	return join(dir, "dist", os, os === "ios" ? "Velix.app" : "Velix.apk");
+}

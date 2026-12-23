@@ -1,0 +1,23 @@
+# インストールした実際の Velix アプリを UI テストだけのターゲットから操作する。
+name: VelixChecks
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  VelixUI:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  VelixUI:
+    build:
+      targets:
+        VelixUI: [test]
+    test:
+      targets:
+        - VelixUI

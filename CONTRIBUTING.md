@@ -36,6 +36,8 @@ cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
 
 最後の検査には利用可能な Android 仮想端末が必要です。JDK がない環境では JNI の検査が省略されるため、出力も確認してください。反復更新とメモリの検査は [ベンチマーク](BENCHMARKS.md) に従い、JS エンジンごとにプロセスを分けます。
 
+仮想端末でのタップ、入力、回転、戻る操作、設定の復元は [モバイルの統合テスト](docs/mobile-testing.md) を参照してください。
+
 ## 画面を使った確認
 
 1. 一時フォルダで `velix create demo` を実行し、`cd demo` で移動します。
