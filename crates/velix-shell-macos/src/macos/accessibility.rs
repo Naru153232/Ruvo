@@ -320,7 +320,12 @@ impl HostView {
 		let mut old = std::mem::take(&mut state.items);
 		let by_id: HashMap<_, _> = previous.iter().map(|node| (node.id, node)).collect();
 		let layout_changed = previous.iter().map(kind).ne(nodes.iter().map(kind));
-		let moved = focus::moved(&previous, &nodes);
+		let focused = nodes.iter().find(|node| node.focused);
+		// 要素を作り直したときも、支援技術には新しい要素を知らせる。
+		let is_focus_moved = focus::moved(&previous, &nodes).is_some()
+			|| focused
+				.zip(previous.iter().find(|node| node.focused))
+				.is_some_and(|(now, before)| kind(now) != kind(before));
 		let spoken = announcements(&previous, &nodes);
 		let mut changed = Vec::new();
 
@@ -358,7 +363,7 @@ impl HostView {
 			};
 		}
 
-		if moved.is_some() {
+		if is_focus_moved {
 			let target = self.focused_element();
 
 			// SAFETY: メインスレッドで、生存中の要素かこのビューと、AppKit の定数を渡す。
