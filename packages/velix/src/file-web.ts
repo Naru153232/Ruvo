@@ -58,6 +58,7 @@ export function available(): boolean {
 /** ファイル名と配布先をバイト単位で一意にする。 */
 function encode(name: string): string {
 	const bytes = new web.TextEncoder().encode(name);
+
 	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -72,11 +73,19 @@ function decode(bytes: Uint8Array | ArrayBuffer): string {
 
 /** 一時ファイルやこの実装で作成できない名前を除外する。 */
 function displayName(file: string): string | undefined {
-	if (file.length > MAX_NAME * 2 + 4 || !/^(?:[0-9a-f]{2})+\.txt$/.test(file)) return;
+	if (file.length > MAX_NAME * 2 + 4 || !/^(?:[0-9a-f]{2})+\.txt$/.test(file)) {
+		return;
+	}
+
 	const bytes = new Uint8Array((file.length - 4) / 2);
-	for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(file.slice(i * 2, i * 2 + 2), 16);
+
+	for (let i = 0; i < bytes.length; i++) {
+		bytes[i] = parseInt(file.slice(i * 2, i * 2 + 2), 16);
+	}
+
 	try {
 		const name = decode(bytes);
+
 		validateName(name);
 		return name;
 	} catch {
@@ -86,18 +95,25 @@ function displayName(file: string): string | undefined {
 
 /** 確定前の中止を確認する。 */
 function check(token: Controller): void {
-	if (token.signal.aborted) throw new DeviceError("cancelled");
+	if (token.signal.aborted) {
+		throw new DeviceError("cancelled");
+	}
 }
 
 /** 開発時のプロジェクトと配布先のパスを分け、長い名前は階層に分割する。 */
 async function directory(scope: string, token: Controller): Promise<Directory> {
-	if (scope.length > 4096) throw new DeviceError("too_large");
+	if (scope.length > 4096) {
+		throw new DeviceError("too_large");
+	}
+
 	let folder = await web.navigator.storage.getDirectory();
 	const key = encode(scope);
+
 	for (let i = 0; i < key.length; i += 120) {
 		check(token);
 		folder = await folder.getDirectoryHandle("velix-" + key.slice(i, i + 120), { create: true });
 	}
+
 	check(token);
 	return folder.getDirectoryHandle("files-v1", { create: true });
 }
@@ -105,14 +121,26 @@ async function directory(scope: string, token: Controller): Promise<Directory> {
 /** ファイルの中身には触れず、表示名だけを集める。 */
 async function list(folder: Directory, token: Controller): Promise<string[]> {
 	const names: string[] = [];
+
 	for await (const [file, item] of folder.entries()) {
 		check(token);
 		const name = displayName(file);
-		if (name === undefined) continue;
-		if (item.kind !== "file") throw new DeviceError("corrupt");
-		if (names.length >= MAX_FILES) throw new DeviceError("too_large");
+
+		if (name === undefined) {
+			continue;
+		}
+
+		if (item.kind !== "file") {
+			throw new DeviceError("corrupt");
+		}
+
+		if (names.length >= MAX_FILES) {
+			throw new DeviceError("too_large");
+		}
+
 		names.push(name);
 	}
+
 	return names;
 }
 
@@ -121,7 +149,10 @@ async function lookup(folder: Directory, name: string): Promise<Handle | null> {
 	try {
 		return await folder.getFileHandle(name);
 	} catch (error) {
-		if (error instanceof Error && error.name === "NotFoundError") return null;
+		if (error instanceof Error && error.name === "NotFoundError") {
+			return null;
+		}
+
 		throw error;
 	}
 }
@@ -133,6 +164,7 @@ async function write(
 	check(token);
 	const handle = previous ?? await folder.getFileHandle(name, { create: true });
 	let writer: Writer | undefined;
+
 	try {
 		check(token);
 		writer = await handle.createWritable();
@@ -141,7 +173,11 @@ async function write(
 		await writer.close();
 	} catch (error) {
 		await writer?.abort().catch(() => {});
-		if (!previous) await folder.removeEntry(name).catch(() => {});
+
+		if (!previous) {
+			await folder.removeEntry(name).catch(() => {});
+		}
+
 		throw error;
 	}
 }
@@ -149,27 +185,50 @@ async function write(
 /** 存在確認から確定まで同じオリジンの他の Velix タブを待たせる。 */
 async function run(scope: string, op: Request, token: Controller): Promise<string | null> {
 	const folder = await directory(scope, token);
+
 	check(token);
-	if (op[0] === "listFiles") return JSON.stringify(await list(folder, token));
+
+	if (op[0] === "listFiles") {
+		return JSON.stringify(await list(folder, token));
+	}
+
 	const name = encode(op[1]) + ".txt";
 	const handle = await lookup(folder, name);
+
 	check(token);
+
 	switch (op[0]) {
 		case "readText": {
-			if (!handle) return null;
+			if (!handle) {
+				return null;
+			}
+
 			const file = await handle.getFile();
-			if (file.size > MAX_TEXT) throw new DeviceError("corrupt");
+
+			if (file.size > MAX_TEXT) {
+				throw new DeviceError("corrupt");
+			}
+
 			return decode(await file.arrayBuffer());
 		}
 		case "removeFile":
-			if (handle) await folder.removeEntry(name);
+			if (handle) {
+				await folder.removeEntry(name);
+			}
+
 			break;
 		default:
-			if (handle && op[0] !== "overwriteText") throw new DeviceError("exists");
-			if (!handle && (await list(folder, token)).length >= MAX_FILES)
+			if (handle && op[0] !== "overwriteText") {
+				throw new DeviceError("exists");
+			}
+
+			if (!handle && (await list(folder, token)).length >= MAX_FILES) {
 				throw new DeviceError("too_large");
+			}
+
 			await write(folder, name, handle, op[2], token);
 	}
+
 	return null;
 }
 
@@ -177,14 +236,21 @@ async function run(scope: string, op: Request, token: Controller): Promise<strin
 export function perform(
 	project: string | undefined, op: Request, finish: Finish<string | null>, fail: Fail,
 ): () => void {
-	if (!supported()) throw new DeviceError("unavailable");
-	if (active.size >= 64) throw new DeviceError("busy");
+	if (!supported()) {
+		throw new DeviceError("unavailable");
+	}
+
+	if (active.size >= 64) {
+		throw new DeviceError("busy");
+	}
+
 	const path = web.location.pathname.replace(/\/index\.html$/, "/");
 	const scope = project ? "dev:" + project : "app:" + path;
 	const token = new web.AbortController();
 	const result = web.navigator.locks.request(
 		"velix.files.v1:" + scope, { signal: token.signal }, () => run(scope, op, token),
 	);
+
 	active.add(token);
 	result.finally(() => active.delete(token)).then(finish, (error) => fail(deviceError(error)));
 	return () => token.abort();
@@ -192,6 +258,8 @@ export function perform(
 
 /** ホットリロードで古いモジュールの書き込み待ちを残さない。 */
 function cleanup(): void {
-	for (const token of active) token.abort();
+	for (const token of active) {
+		token.abort();
+	}
 }
 host()?.onDispose?.(cleanup);
