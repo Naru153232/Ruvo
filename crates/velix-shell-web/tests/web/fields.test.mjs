@@ -221,3 +221,16 @@ test("押せる役割は種類が変わってもボタンとして操作でき�
 	assert.equal(link.disabled, true);
 	assert.deepEqual(actions, [[1, 0], [2, 0], [5, 0]]);
 });
+
+test("スライダーへ移ったらブラウザのフォーカスも移し、前のボタンに空白キーを渡さない", (t) => {
+	const { access } = setup(t);
+	const item = (id, role, pressable, focused) => ({ ...field(id, role), role, pressable, focused });
+
+	access.render([item("1", "button", true, true), item("2", "slider", false, false)]);
+	const [button, slider] = access.root.children;
+	assert.equal(document.activeElement, button);
+
+	access.render([item("1", "button", true, false), item("2", "slider", false, true)]);
+	assert.equal(document.activeElement, slider);
+	assert.equal(slider.tabIndex, -1);
+});

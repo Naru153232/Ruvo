@@ -91,9 +91,11 @@ export class Accessibility {
 			element.setAttribute("role", item.role);
 		}
 
+		// 押せない部品も、Engine と同じフォーカスを受け取れるようにする。
+		element.tabIndex = -1;
+
 		if (item.pressable || item.role === "textbox") {
 			const id = splitId(item.id);
-			element.tabIndex = -1;
 			/** 支援技術が読み上げ用の欄へ直接フォーカスを移した場合も編集を開始する。 */
 			const activate = () => {
 				if (element.isConnected && element.id !== "velix-text-input"
@@ -143,7 +145,11 @@ export class Accessibility {
 			if (item.pressable || item.role === "textbox") {
 				element.setAttribute("aria-disabled", String(item.disabled));
 				if (element instanceof HTMLButtonElement) element.disabled = item.disabled;
-				if (item.pressable && item.focused && !item.disabled) focused = element;
+			}
+
+			// 前のボタンに残ると、空白キーでそのボタンが押される。
+			if (item.role !== "textbox" && item.focused && !item.disabled) {
+				focused = element;
 			}
 		}
 		for (const [key, element] of this.elements) {

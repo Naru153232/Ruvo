@@ -40,4 +40,4 @@ JS 実行、フォント、最終的な描画先、OS との通信は [Platform]
 
 状態には `aria-checked`（または `checked`）、`aria-pressed`、`aria-selected`、`aria-expanded`、`aria-disabled`、`aria-level`、`aria-valuemin`、`aria-valuemax`、`aria-valuenow`、`aria-valuetext`、`aria-description` を使います。`aria-disabled` は読み上げだけを変えるので、操作も止めるときは `disabled` を使います。
 
-見出し、リンク、段落の中のボタンやリンクは、外側の要素の後に個別に公開します。段落の一部になった `link` は自分の枠を持たないので、位置は段落全体になります。
+ボタンやタブなど、ほかの役割の中に置いた部品は、WAI-ARIA と同じく公開しません。閉じるボタン付きのタブでは、2つを並べて置いてください。見出し、リンク、段落の中のボタンやリンクは、外側の要素の後に個別に公開します。段落の一部になった `link` は自分の枠を持たないので、位置は段落全体になります。
