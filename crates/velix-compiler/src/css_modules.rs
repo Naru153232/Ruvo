@@ -13,11 +13,11 @@ pub(crate) fn is_css_module(id: &str) -> bool {
 /// 書き換えた CSS と、クラス名の対応表を公開するモジュールのコードを返す。
 pub(crate) fn scope(id: &str, css: &str) -> (String, String) {
 	let suffix = format!("_{:08x}", hash(id));
-	let mut names: Vec<&str> = Vec::new();
+	let mut names: Vec<String> = Vec::new();
 	let mut scoped = String::with_capacity(css.len());
 	let mut copied = 0;
 	for class in classes(css) {
-		let name = &css[class.0..class.1];
+		let name = unescape(&css[class.0..class.1]);
 		if !names.contains(&name) {
 			names.push(name);
 		}
@@ -64,10 +64,12 @@ fn classes(css: &str) -> Vec<(usize, usize)> {
 			b';' | b'}' => (at_rule, _) = (None, pending.clear()),
 			byte if !byte.is_ascii_whitespace() => {
 				at_rule.get_or_insert(byte == b'@');
-				if byte == b'.' && bytes.get(i + 1).is_some_and(|&b| starts_name(b)) {
-					let end = (i + 1..bytes.len())
-						.find(|&j| !continues_name(bytes[j]))
-						.unwrap_or(bytes.len());
+				if byte == b'.'
+					&& bytes
+						.get(i + 1)
+						.is_some_and(|&b| starts_name(b) || b == b'\\')
+				{
+					let end = name_end(css, i + 1);
 					pending.push((i + 1, end));
 					i = end;
 					continue;
@@ -87,6 +89,51 @@ fn string_end(bytes: &[u8], start: usize, quote: u8) -> usize {
 		i += if bytes[i] == b'\\' { 2 } else { 1 };
 	}
 	i + 1
+}
+
+/// `start` から始まるクラス名の次の位置。エスケープも名前に含める。
+fn name_end(css: &str, start: usize) -> usize {
+	let bytes = css.as_bytes();
+	let mut i = start;
+	while i < bytes.len() {
+		if continues_name(bytes[i]) {
+			i += 1;
+		} else if bytes[i] == b'\\' {
+			i += escape(&css[i + 1..]).1 + 1;
+		} else {
+			break;
+		}
+	}
+	i
+}
+
+/// `\` の直後を読み、表す文字と使ったバイト数を返す。
+/// 16 進は 6 桁までで、続く空白 1 つも含む。
+fn escape(rest: &str) -> (char, usize) {
+	let digits = (rest.bytes().take(6))
+		.take_while(u8::is_ascii_hexdigit)
+		.count();
+	if digits == 0 {
+		let next = rest.chars().next();
+		return (next.unwrap_or('\u{fffd}'), next.map_or(0, char::len_utf8));
+	}
+	let code = u32::from_str_radix(&rest[..digits], 16).ok();
+	let space = rest[digits..].starts_with([' ', '\t', '\n']);
+	let value = code.and_then(char::from_u32).filter(|&c| c != '\0');
+	(value.unwrap_or('\u{fffd}'), digits + usize::from(space))
+}
+
+/// エスケープを復号したクラス名。
+fn unescape(name: &str) -> String {
+	let mut decoded = String::new();
+	let mut rest = name;
+	while let Some(at) = rest.find('\\') {
+		decoded.push_str(&rest[..at]);
+		let (value, used) = escape(&rest[at + 1..]);
+		decoded.push(value);
+		rest = &rest[at + 1 + used..];
+	}
+	decoded + rest
 }
 
 /// クラス名の先頭になれるバイト。数字で始まる `.5` は数値。

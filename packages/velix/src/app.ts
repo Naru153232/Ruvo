@@ -28,10 +28,10 @@ function updateViewport(change: Partial<Viewport> | undefined): void {
 
 // viewport のイベントを逃さないよう、できるだけ早く登録する。
 // このモジュールが評価し直されたときは、新しい受け口を登録し直す。
-if ((globalThis as any).__velix) {
-	runtime.engine = null;
-	connect();
-}
+// viewport は起動時の値なので、同じ Engine なら読み直さない。
+const engine = (globalThis as any).__velix as Engine | undefined;
+if (engine && engine === runtime.engine) engine.onEvent(dispatch);
+else if (engine) connect();
 
 
 /** アプリ全体のイベントを受け取る。戻り値を呼ぶと解除する。 */

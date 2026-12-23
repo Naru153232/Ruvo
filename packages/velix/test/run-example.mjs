@@ -46,7 +46,7 @@ import styles from "./a.module.css";
 export { count } from "./lib";
 const before = count;
 add();
-export const result = { first, before, after: count, all: Object.keys(all).sort(), short: { count }, even: isEven(4), scoped: /^box_[0-9a-f]{8}$/.test(styles.box) };
+export const result = { first, before, after: count, all: Object.keys(all).sort(), early: all.early(2), short: { count }, even: isEven(4), scoped: /^box_[0-9a-f]{8}$/.test(styles.box) };
 `,
 	"src/a.module.css": `.box { color: red; }`,
 	"src/lib.ts": `
@@ -54,7 +54,7 @@ export let count = 1;
 export function bump() { count += 1; }
 export default "first";
 `,
-	"src/barrel.ts": `export * from "./lib"; export * as parity from "./even";`,
+	"src/barrel.ts": `export * from "./lib"; export * as parity from "./even"; export { isEven as early }; import { isEven } from "./even";`,
 	"src/even.ts": `import { isOdd } from "./odd"; export const isEven = (n: number): boolean => n === 0 || isOdd(n - 1);`,
 	"src/odd.ts": `import { isEven } from "./even";
 import styles from "./a.module.css"; export const isOdd = (n: number): boolean => n !== 0 && isEven(n - 1);`,
@@ -69,9 +69,10 @@ assert.deepEqual(JSON.parse(JSON.stringify(app.result)), {
 	first: "first",
 	before: 1,
 	after: 2,
-	all: ["bump", "count", "parity"],
+	all: ["bump", "count", "early", "parity"],
 	short: { count: 2 },
 	even: true,
+	early: true,
 	scoped: true,
 });
 assert.equal(app.count, 2);

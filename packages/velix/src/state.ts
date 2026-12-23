@@ -18,8 +18,9 @@ let current: {
 const typeName = (value: unknown) => (value === null ? "null" : typeof value);
 
 /** state の入れ物を作る。 */
-function createState(initial: unknown): StateCell {
-	let value = typeof initial === "function" ? (initial as () => unknown)() : initial;
+function createState(initial: unknown, lazy: boolean): StateCell {
+	// 関数を遅延初期化とみなすのは useState だけ。state() は値として持つ。
+	let value = lazy && typeof initial === "function" ? (initial as () => unknown)() : initial;
 	const cell: StateCell = {
 		kind: "state",
 		initial: typeName(initial),
@@ -40,12 +41,12 @@ function createState(initial: unknown): StateCell {
 }
 
 /** 描画中のコンポーネントの state。描画をまたいで保つ。 */
-function componentState(initial: unknown, key: string | undefined): StateCell {
+function componentState(initial: unknown, key: string | undefined, lazy = false): StateCell {
 	const { previous, next, reloaded } = current!;
 	const name = key ?? `#${current!.index++}`;
 	const found = previous.get(name);
 	const kept = found?.kind === "state" && (!reloaded || found.initial === typeName(initial));
-	const cell = kept ? (found as StateCell) : createState(initial);
+	const cell = kept ? (found as StateCell) : createState(initial, lazy);
 	next.set(name, cell);
 	return cell;
 }
@@ -58,7 +59,7 @@ export function state<T>(initial: T, key?: string): State<T> {
 	if (current) return componentState(initial, key) as State<T>;
 	const found = key === undefined ? undefined : runtime.states.get(key);
 	if (found && found.initial === typeName(initial)) return found as State<T>;
-	const cell = createState(initial);
+	const cell = createState(initial, false);
 	if (key !== undefined) runtime.states.set(key, cell);
 	return cell as State<T>;
 }
@@ -69,7 +70,7 @@ export function useState<T>(
 	key?: string,
 ): [T, (next: T | ((previous: T) => T)) => void] {
 	if (!current) throw new Error("velix: hooks can only be called while a component renders");
-	const cell = componentState(initial, key);
+	const cell = componentState(initial, key, true);
 	return [cell.value as T, cell.set as (next: T | ((previous: T) => T)) => void];
 }
 

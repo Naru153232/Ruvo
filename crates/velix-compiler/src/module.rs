@@ -34,6 +34,12 @@ pub(crate) fn to_function_body(code: &str) -> String {
 		.into_scoping();
 
 	let mut body = Body::default();
+	// `export { a }` が import より前にあってもよいように、束縛を先に集める。
+	for statement in &program.body {
+		if let Statement::ImportDeclaration(import) = statement {
+			body.import(import);
+		}
+	}
 	for statement in &program.body {
 		body.statement(code, statement);
 	}
@@ -140,7 +146,6 @@ impl Body {
 	fn statement(&mut self, code: &str, statement: &Statement) {
 		match statement {
 			Statement::ImportDeclaration(import) => {
-				self.import(import);
 				self.remove(code, import.span);
 			}
 			Statement::ExportDeclaration(export) => {
