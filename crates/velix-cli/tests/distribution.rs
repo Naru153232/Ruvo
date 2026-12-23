@@ -232,8 +232,8 @@ fn pending_unminified_web_package_has_no_development_data() {
 
 /// 依存クレートやツールチェーンの場所から、ビルドした人のホームディレクトリが分からない。
 #[test]
-#[ignore = "CLI の修正待ち。wasm に Cargo の依存ソースの絶対パスが残る"]
-fn pending_web_package_has_no_cargo_paths() {
+#[ignore = "実際の wasm をビルドする"]
+fn web_package_has_no_cargo_paths() {
 	let sandbox = Sandbox::new();
 
 	success(&sandbox.build());

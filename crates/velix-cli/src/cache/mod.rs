@@ -278,7 +278,48 @@ fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
 		args.extend(["--no-default-features", "--features", &features]);
 	}
 
-	cargo(source, &args, &build.env)
+	let mut env = build.env.clone();
+	let config;
+
+	if build.optimize.is_some() {
+		// 生成コードの場所も残さない。ソースなどの指定が重なる場合は後者を優先する。
+		let mut remaps = vec![key::remap(Path::new(target_dir), "/velix-target")];
+
+		remaps.extend(key::path_remaps(source));
+
+		if let Some(mut flags) = user_rustflags() {
+			// 環境変数の指定があると設定は読まれないので、利用者の指定の後ろに足す。
+			flags.extend(remaps);
+			env.push(("CARGO_ENCODED_RUSTFLAGS".into(), flags.join("\x1f").into()));
+		} else {
+			// 対象ごとの設定は配列を結合するため、既存の指定を上書きしない。
+			config = format!(
+				"target.{}.rustflags={}",
+				build.target,
+				serde_json::to_string(&remaps)?
+			);
+			args.extend(["--config", &config]);
+		}
+	}
+
+	cargo(source, &args, &env)
+}
+
+/// Cargo と同じ優先順で、環境変数に指定されたコンパイル引数を読む。
+fn user_rustflags() -> Option<Vec<String>> {
+	if let Ok(encoded) = std::env::var("CARGO_ENCODED_RUSTFLAGS") {
+		return Some(
+			encoded
+				.split('\x1f')
+				.filter(|flag| !flag.is_empty())
+				.map(str::to_string)
+				.collect(),
+		);
+	}
+
+	std::env::var("RUSTFLAGS")
+		.ok()
+		.map(|flags| flags.split_whitespace().map(str::to_string).collect())
 }
 
 /// ソースの場所で cargo を実行する。
