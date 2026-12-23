@@ -743,9 +743,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				.expect("確認済み")
 				.layout
 				.scroll;
+			let old = *scroll;
 
 			scroll.x = scroll.x.min(range.x);
 			scroll.y = scroll.y.min(range.y);
+
+			if *scroll != old {
+				self.note_clamped(id);
+			}
 		}
 	}
 }

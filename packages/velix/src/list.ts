@@ -103,7 +103,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const first = Math.min(scrolled, Math.max(count - covering(count - 1, -1), 0));
 	const extra = Math.max(Math.floor(overscan), 0);
 	const start = Math.max(first - extra, 0);
-	const end = Math.min(first + covering(first, 1) + extra, count);
+	// 先頭の行は大部分が画面の外にあり得るので、次の行から数える。
+	const end = Math.min(first + 1 + covering(first + 1, 1) + extra, count);
 
 	// 件数が減ったときだけ、収めた位置を覚え直す。件数が戻ったときに離れた行を作らない。
 	// 画面の大きさから見積もった位置は実際より手前になり得るので、ほかの変化では覚えない。
