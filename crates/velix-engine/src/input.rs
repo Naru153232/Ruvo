@@ -5,12 +5,13 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 use velix_platform::{
 	Cursor, Event, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, Rect, Role, TextSystem, Time, WheelEvent,
+	PointerKind, PointerPhase, Rect, Role, TextSelection, TextSystem, Time, WheelEvent,
 };
 
 use crate::css::style::{Display, Overflow, Position};
 use crate::engine::Engine;
-use crate::hit::{hit, screen_rect, scroll_range};
+use crate::hit::{hit, hit_front, screen_rect, scroll_range};
+use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable};
 use crate::text_input::Caret;
 use crate::tree::{Node, Tree};
@@ -40,6 +41,8 @@ pub struct Input {
 	pub reveal_focus: bool,
 	/// 次の配置の後に、キャレットが見えるまで欄と祖先をスクロールするか。
 	pub reveal_caret: bool,
+	/// ホストに伝えた、表示した文字の選択範囲。
+	pub reported_selection: Option<TextSelection>,
 	pub caret: Caret,
 }
 
@@ -56,8 +59,17 @@ struct Press {
 	long_press: Option<Time>,
 	scrolls: bool,
 	velocity: Point,
-	/// 文字の選択を広げている入力欄。
-	selecting: Option<NodeId>,
+	/// 動かすと広がる文字の選択。
+	selecting: Option<Selecting>,
+}
+
+/// 押したまま動かして広げる、文字の選択の種類。
+#[derive(Clone, Copy)]
+enum Selecting {
+	/// 入力欄の中。
+	Input(NodeId),
+	/// 表示した文字。
+	Text,
 }
 
 /// 指を離した後に続くスクロール。
@@ -212,6 +224,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		let enabled = !is_disabled(&self.tree, target);
 		let primary = event.button == PointerButton::Primary;
+
+		// 指ではスクロールかもしれないので、離すまで選択を残す。
+		if event.kind != PointerKind::Touch && primary {
+			self.clear_selection();
+		}
+
 		let press = Press {
 			target,
 			start: point,
@@ -244,22 +262,29 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		true
 	}
 
-	/// マウスで入力欄を押したときに、キャレットを置くか単語を選ぶ。
+	/// マウスで文字を押したときに、キャレットを置くか、選択を始めるか、単語を選ぶ。
 	fn press_text(&mut self, pointer: u64, target: NodeId, point: Point, now: Time) {
-		if self.tree.interaction.focus != Some(target) || !self.tree.nodes[&target].is_text_field()
-		{
-			return;
-		}
-
 		let double =
 			(self.input.last_click).is_some_and(|(id, at)| id == target && now - at < DOUBLE_CLICK);
+
+		if self.tree.interaction.focus != Some(target) || !self.tree.nodes[&target].is_text_field()
+		{
+			if self.start_selection(point, double)
+				&& !double
+				&& let Some(press) = self.input.presses.get_mut(&pointer)
+			{
+				press.selecting = Some(Selecting::Text);
+			}
+
+			return;
+		}
 
 		self.place_caret(target, point, false);
 
 		if double {
 			self.select_word(target);
 		} else if let Some(press) = self.input.presses.get_mut(&pointer) {
-			press.selecting = Some(target);
+			press.selecting = Some(Selecting::Input(target));
 		}
 	}
 
@@ -292,7 +317,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			press.long_press = None;
 		}
 
-		let starts = event.kind == PointerKind::Touch && !press.scrolls && distance > TOUCH_SLOP;
+		let is_touch = event.kind == PointerKind::Touch;
+		let starts = is_touch && !press.scrolls && selecting.is_none() && distance > TOUCH_SLOP;
 
 		// スライダーの上のドラッグは、値の変更に使う。
 		let slides =
@@ -322,8 +348,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		press.last = event;
 
-		if let Some(input) = selecting {
-			self.place_caret(input, point, true);
+		match selecting {
+			Some(Selecting::Input(input)) => self.place_caret(input, point, true),
+			// 長押しで選んだ単語が、指の小さな揺れで縮まないようにする。
+			Some(Selecting::Text) if !is_touch || distance > TOUCH_SLOP => {
+				self.extend_selection(point);
+			}
+			_ => {}
 		}
 
 		if self.tree.get(target).is_some() && !is_disabled(&self.tree, target) {
@@ -406,6 +437,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if let Some(target) = common {
 			if event.kind == PointerKind::Touch {
+				self.clear_selection();
 				let focus = focus_target(&self.tree, target);
 
 				self.focus(focus, false);
@@ -453,20 +485,44 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if press.long_press.is_some_and(|at| at <= now) {
 				press.long_press = None;
 				press.clicks = false;
-				targets.push((press.target, position(&press.last)));
+				let pointer = press.last.id;
+
+				targets.push((pointer, press.target, position(&press.last)));
 			}
 		}
 
-		for (target, point) in targets {
+		for (pointer, target, point) in targets {
 			self.refresh_input_focus();
 
-			if input_available(&self.tree, target) {
-				self.emit(target, "longpress", point_payload(point));
+			if input_available(&self.tree, target)
+				&& !self.emit(target, "longpress", point_payload(point))
+			{
+				self.select_by_long_press(pointer, point);
 			}
 		}
 
 		if self.input.caret.blink(now) {
 			self.dirty = true;
+		}
+	}
+
+	/// 指の長押しで単語を選ぶ。そのまま動かすと選択を広げる。
+	fn select_by_long_press(&mut self, pointer: u64, point: Point) {
+		let press = self.input.presses.get(&pointer);
+		let is_touch = press.is_some_and(|press| press.last.kind == PointerKind::Touch);
+
+		if !is_touch || !self.platform.selects_text_by_touch() || !self.start_selection(point, true)
+		{
+			return;
+		}
+
+		// 入力欄を編集したままだと、コピーの対象が決まらない。
+		if self.focused_input().is_some() {
+			self.focus(None, false);
+		}
+
+		if let Some(press) = self.input.presses.get_mut(&pointer) {
+			press.selecting = Some(Selecting::Text);
 		}
 	}
 
@@ -500,12 +556,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// マウスの下の要素を調べ直し、ホバーとカーソルを変える。
 	fn update_hover(&mut self) {
-		let id = self.input.mouse.and_then(|point| hit(&self.tree, point));
+		let found = (self.input.mouse).and_then(|point| hit_front(&self.tree, point));
+		let id = found.as_ref().map(|hit| hit.id);
+		let is_text =
+			(found.and_then(|hit| hit.text)).is_some_and(|at| can_start_selection(&self.tree, at));
 		let old = std::mem::replace(&mut self.tree.interaction.hover, id);
 
 		self.mark_changed_state(old, id);
 		let cursor = id.and_then(|id| self.tree.nodes[&id].style.text.cursor);
-		let cursor = cursor.unwrap_or_default();
+		let cursor = cursor.unwrap_or(match is_text {
+			true => Cursor::Text,
+			false => Cursor::Default,
+		});
 
 		if cursor != self.input.cursor {
 			self.input.cursor = cursor;
@@ -572,6 +634,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.update_text_input();
+		self.settle_selection();
 	}
 
 	/// 要素が見えるように、祖先をスクロールする。

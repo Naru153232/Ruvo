@@ -14,6 +14,7 @@ use crate::css::style::Style;
 use crate::edit::Editor;
 use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
+use crate::selection::Selection;
 use crate::text::Run;
 
 /// 1つの要素、または文字列。
@@ -80,6 +81,8 @@ pub struct Interaction {
 	pub focus: Option<NodeId>,
 	/// キーボードで移したフォーカスか。
 	pub focus_visible: bool,
+	/// 入力欄の外で選んだ文字。
+	pub selection: Option<Selection>,
 }
 
 #[derive(Default)]

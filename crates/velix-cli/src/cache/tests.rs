@@ -269,13 +269,13 @@ fn inventory_detects_damage_without_deleting() {
 	assert_eq!(fs::read_to_string(artifact).unwrap(), "NG");
 }
 
-/// 位置取得の明示的な指定は、対応する Android と macOS の配布ホストだけを切り替える。
+/// 位置取得の明示的な指定は、対応する Android、macOS、iOS の配布ホストだけを切り替える。
 #[test]
 fn location_changes_only_the_supported_caches() {
 	let source = source();
 
 	for platform in ["android", "macos", "ios", "web", "headless"] {
-		let supported = matches!(platform, "android" | "macos");
+		let supported = matches!(platform, "android" | "macos" | "ios");
 		let key = |location| {
 			let mut b = Build {
 				platform,

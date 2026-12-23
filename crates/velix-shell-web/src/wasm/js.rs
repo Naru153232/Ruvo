@@ -41,5 +41,6 @@ fn parse_error(text: &str) -> ScriptError {
 		module: next().map(str::to_owned),
 		line: next().and_then(|line| line.parse().ok()),
 		column: next().and_then(|column| column.parse().ok()),
+		..ScriptError::default()
 	}
 }

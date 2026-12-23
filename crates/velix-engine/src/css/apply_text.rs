@@ -186,6 +186,16 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		.map(|value| style.text.hidden = value),
 		"pointer-events" => keyword(value, &[("auto", false), ("none", true)])
 			.map(|value| style.text.no_pointer = value),
+		// 継承するので、`auto` は親の値に戻す。
+		"user-select" => {
+			let inherited = cx.parent.text.no_select;
+
+			keyword(
+				value,
+				&[("auto", inherited), ("text", false), ("none", true)],
+			)
+			.map(|value| style.text.no_select = value)
+		}
 		"text-overflow" => keyword(value, &[("clip", false), ("ellipsis", true)])
 			.map(|value| style.paint.ellipsis = value),
 		"outline" => outline(style, value, cx),

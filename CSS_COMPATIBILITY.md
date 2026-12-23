@@ -37,6 +37,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `border*`(実線だけ)、`border-radius` `outline` `outline-offset` `opacity` `z-index` `object-fit` `box-shadow` |
 | 対応 | `color` `font-family` `font-size` `font-weight` `font-style` `letter-spacing` `line-height` `text-align` `white-space` `text-overflow` |
 | 対応 | `cursor` `visibility` `pointer-events` `transform-origin` |
+| 部分対応 | `user-select` は `auto` `text` `none`。子に継承し、段落の途中の `none` は見た目では選べるがコピーには含めない |
 | 対応 | `grid-template-columns` `grid-template-rows` `grid-auto-*` `grid-column*` `grid-row*` `justify-items` `justify-self` `place-*` |
 | 部分対応 | Grid の `grid-area` は線の番号と `span` だけ。`grid-template-areas`、線の名前、省略形の `grid` と `grid-template`、`subgrid` は未対応 |
 | 部分対応 | Grid の線の番号と `span` は 1000 まで。絶対配置の子の `grid-column` と `grid-row` は無視する |
