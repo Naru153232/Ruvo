@@ -6,6 +6,7 @@
 
 ### アプリを作る人向け
 
+- ステータスバー、画面の向き、自動消灯を変える [Screen](docs/use/screen.md) を iOS につなぎました。ビルドとテストは行っていません。
 - 入力欄ごとに自動入力、確定キーの表示、大文字化、自動修正を指定できる[入力欄の補助](docs/use/input-hints.md)を追加しました。今は iOS だけが対応します。ビルドとテストは行っていません。
 - 長い一覧の見えている行だけを作る [`VirtualList`](docs/api/README.md) を追加しました。行の高さは固定で、縦向きだけです。テストと画面確認は未実施です。
 - 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](docs/decisions/text-editing.md)を追加しました。macOS のキーとメニューから使えます。ほかのホストへの接続はホストごとに行います。
@@ -31,6 +32,7 @@
 - レイアウト部品の `Row`、`Column`、`ScrollView`、`SafeAreaView`、`Container`、`Spacer`、`Divider` を追加しました。
 - `Modal`、`Dialog`、`Sheet`、`Drawer`、`Tabs`、`Select`、`DatePicker`、`TimePicker`、`Icon`、`Slider`、`Stack` を追加しました。ポインターのイベントに、通知先からの位置 `offsetX`、`offsetY` と大きさを加えました。
 - `Slider` が複数の指の操作を取り違える問題、`Select` で選ぶとフォーカスが失われる問題と読み上げに選んだ値が伝わらない問題、CSS の変形をした要素で `offsetX`、`offsetY` がずれる問題を直しました。テストは行っていません。
+- レイアウト部品の `Grid` と `List` を追加しました。テストは行っていません。
 - 複数行の入力欄の `TextArea` を追加しました。
 - 四角形、円、線、文字、画像を座標で置く [Canvas](docs/use/canvas.md) を追加しました。
 - `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。
