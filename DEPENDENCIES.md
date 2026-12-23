@@ -23,3 +23,13 @@
   ほかのOSと長時間の実行では測っていない。
 - **MPL-2.0**: cssparserと、それが使うdtoa-shortが該当する。変更せずに使う限り、Velix側のソースの公開義務は
   生じないが、配布物に著作権表示とソースの入手先を載せる必要がある。
+
+## Androidホスト
+
+| 依存 | 使う場所と目的 | 採用した理由 | ライセンス | 間接依存 | 置き換え |
+|---|---|---|---|---|---|
+| jni 0.22 | velix-shell-android: Javaとの受け渡し | 参照の寿命、例外、panicの扱いを型で守り、手書きの `unsafe` を減らすため | MIT / Apache-2.0 | 18 | `bridge.rs` の中だけで使うので可能 |
+| tempfile 3 | velix-shell-android、velix-android-package: テストの作業場所 | 失敗しても片付くため | MIT / Apache-2.0 | テストだけで使う | 容易 |
+
+描画面とlogcatは、NDKの公開APIを `window.rs` で直接宣言して使う。JavaのライブラリとGradleは使わない。
+APKの作成には、開発者の環境にあるAndroid SDK、NDK、JDKを使う。

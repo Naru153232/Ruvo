@@ -1,0 +1,145 @@
+/**
+ * Rust で書いたホストの入口を宣言する。
+ *
+ * 主な機能
+ * - 共有ライブラリの読み込み
+ * - src/bridge.rs の関数の宣言
+ *
+ * どの関数も UI スレッドから呼ぶ。ホストは create が返す番号で表し、destroy の後の番号は無視される。
+ */
+package dev.velix.shell;
+
+/** Rust 側の関数。Android の型を使わないので、JVM だけでも試験できる。 */
+final class Native {
+	/** takeOutput が書く配列の長さ。src/output.rs の ENCODED_SIZE と同じ値にする。 */
+	static final int OUTPUT_SIZE = 8;
+
+	/** takeOutput の配列の並び。 */
+	static final int OUT_FLAGS = 0;
+	static final int OUT_WAKE_DELAY = 1;
+	static final int OUT_INPUT_KIND = 2;
+	static final int OUT_SELECTION = 3;
+
+	/** OUT_FLAGS の印。src/output.rs と同じ値にする。 */
+	static final int FRAME = 1;
+	static final int WAKE = 1 << 1;
+	static final int INPUT = 1 << 2;
+	static final int SHOW_KEYBOARD = 1 << 3;
+	static final int RESTART_INPUT = 1 << 4;
+	static final int SELECTION = 1 << 5;
+	static final int STATUS = 1 << 6;
+	static final int RECREATE_SURFACE = 1 << 7;
+
+	/** lifecycle に渡す状態。 */
+	static final int ACTIVE = 0;
+	static final int INACTIVE = 1;
+	static final int BACKGROUND = 2;
+
+	/** edit に渡す命令。 */
+	static final int SELECT_ALL = 0;
+	static final int COPY = 1;
+	static final int CUT = 2;
+	static final int PASTE = 3;
+
+	static {
+		System.loadLibrary("velix_shell_android");
+	}
+
+	/** 作らせない。 */
+	private Native() {}
+
+	/**
+	 * ホストを作り、番号を返す。
+	 *
+	 * @param config 接続設定のファイルの中身。なければ null
+	 * @param metrics 幅、高さ、倍率、左上右下のバーの幅、キーボードの高さ。長さは物理ピクセル
+	 * @param language ja-JP のような OS の言語
+	 * @throws RuntimeException Engine を起動できないとき。文は画面に表示できる
+	 */
+	static native long create(
+			HostCallbacks callbacks,
+			String config,
+			float[] metrics,
+			boolean dark,
+			boolean reducedMotion,
+			String language);
+
+	/** ホストを終わらせる。 */
+	static native void destroy(long id);
+
+	/** 開発サーバーから届いたものを処理する。 */
+	static native void receive(long id);
+
+	/** 画面の状態を伝える。引数は create と同じ。 */
+	static native void resize(long id, float[] metrics, boolean dark, boolean reducedMotion);
+
+	/** アプリの状態を伝える。 */
+	static native void lifecycle(long id, int state);
+
+	/** ウィンドウのフォーカスを伝える。 */
+	static native void windowFocus(long id, boolean focused);
+
+	/** 頼まれていた時刻になったことを伝える。 */
+	static native void wake(long id);
+
+	/** 描画面を渡す。必ず android.view.Surface か null を渡す。 */
+	static native void surface(long id, Object surface);
+
+	/** 描いて表示する。 */
+	static native void draw(long id);
+
+	/** onTrimMemory の値を伝える。 */
+	static native void trimMemory(long id, int level);
+
+	/**
+	 * 指、ペン、マウスの操作を伝える。
+	 *
+	 * @param header 動作、指の位置、押しているボタン、変わったボタン、取り消しか、修飾キー
+	 * @param pointers 指ごとの番号と種類
+	 * @param values 倍率、ビューの幅と高さ、指ごとの x と y
+	 */
+	static native void motion(long id, int[] header, int[] pointers, float[] values);
+
+	/** ホイールの回転を伝える。values は x、y、横と縦の回転、横と縦の1回転の長さ、倍率。 */
+	static native boolean scroll(long id, float[] values);
+
+	/** 物理キーを伝え、使ったかを返す。 */
+	static native boolean key(
+			long id, int keyCode, int unicode, int meta, boolean down, int repeat);
+
+	/** 戻る操作を伝え、アプリが使ったかを返す。 */
+	static native boolean goBack(long id);
+
+	/** 画面のキーボードの改行キーか実行キーを伝える。 */
+	static native void enter(long id);
+
+	/** 編集の命令を行い、編集中の欄があったかを返す。 */
+	static native boolean edit(long id, int command);
+
+	/** 文字を確定する。引数は InputConnection.commitText と同じ。 */
+	static native void commitText(long id, String text, int cursor);
+
+	/** 変換中の文字を設定する。引数は InputConnection.setComposingText と同じ。 */
+	static native void composeText(long id, String text, int cursor);
+
+	/** 確定済みの範囲を変換中に戻す。 */
+	static native void setComposingRegion(long id, int start, int end);
+
+	/** 変換を確定する。 */
+	static native void finishComposing(long id);
+
+	/** 選択範囲を変える。 */
+	static native void setSelection(long id, int start, int end);
+
+	/** 選択範囲の前後を消す。 */
+	static native void deleteSurrounding(long id, int before, int after, boolean codePoints);
+
+	/** 編集中の欄の文字を返し、選択範囲と変換中の範囲を4つの要素に書く。編集中でなければ null。 */
+	static native String text(long id, int[] ranges);
+
+	/** Java 側に頼むことを取り出す。 */
+	static native void takeOutput(long id, int[] output);
+
+	/** 画面の代わりに表示する説明を返す。なければ null。 */
+	static native String status(long id);
+}

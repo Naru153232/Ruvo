@@ -2,11 +2,12 @@
 //!
 //! 主な機能
 //! - Android のキー番号から `KeyboardEvent.code` と `key` への変換
-//! - 修飾キーの読み取り
+//! - 修飾キーの読み取りと、編集の命令への対応
 //! - 戻る操作と改行キーのイベントの作成
 //!
 //! 番号と修飾キーの値は android.view.KeyEvent の公開定数で、変更されない。
 
+use velix_engine::{EditCommand, Motion};
 use velix_platform::{KeyEvent, Modifiers};
 
 const META_SHIFT: i32 = 0x1;
@@ -104,13 +105,18 @@ pub fn event(
 		key: key(key_code, unicode, &code),
 		code,
 		repeat: repeat_count > 0,
-		modifiers: Modifiers {
-			shift: meta & META_SHIFT != 0,
-			ctrl: meta & META_CTRL != 0,
-			alt: meta & META_ALT != 0,
-			meta: meta & META_META != 0,
-		},
+		modifiers: modifiers(meta),
 	})
+}
+
+/// `getMetaState` の値を修飾キーに直す。
+pub fn modifiers(meta: i32) -> Modifiers {
+	Modifiers {
+		shift: meta & META_SHIFT != 0,
+		ctrl: meta & META_CTRL != 0,
+		alt: meta & META_ALT != 0,
+		meta: meta & META_META != 0,
+	}
 }
 
 /// `KeyboardEvent.key` を作る。文字を入力しないキーは番号から決める。
@@ -159,4 +165,26 @@ pub fn go_back(down: bool) -> KeyEvent {
 /// 画面のキーボードの改行キーや実行キーを表すイベントを作る。
 pub fn enter(down: bool) -> KeyEvent {
 	named("Enter", "Enter", down)
+}
+
+/// 編集中の欄で、キーに対応する編集の命令を返す。
+pub fn edit_command(event: &KeyEvent) -> Option<EditCommand> {
+	let Modifiers { shift, ctrl, .. } = event.modifiers;
+	let to = |to| Some(EditCommand::Move { to, extend: shift });
+	match (event.code.as_str(), ctrl) {
+		("Backspace", false) => Some(EditCommand::Backspace),
+		("Backspace", true) => Some(EditCommand::DeleteWordBackward),
+		("Delete", _) => Some(EditCommand::Delete),
+		("ArrowLeft", false) => to(Motion::Left),
+		("ArrowRight", false) => to(Motion::Right),
+		("ArrowLeft", true) => to(Motion::WordLeft),
+		("ArrowRight", true) => to(Motion::WordRight),
+		("Home", _) => to(Motion::Start),
+		("End", _) => to(Motion::End),
+		("KeyA", true) => Some(EditCommand::SelectAll),
+		("KeyC", true) => Some(EditCommand::Copy),
+		("KeyX", true) => Some(EditCommand::Cut),
+		("KeyV", true) => Some(EditCommand::Paste),
+		_ => None,
+	}
 }

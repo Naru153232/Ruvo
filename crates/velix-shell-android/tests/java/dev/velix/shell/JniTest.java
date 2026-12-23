@@ -1,0 +1,139 @@
+/**
+ * デスクトップの JVM で Native を動かし、JNI の境界を確かめる。
+ *
+ * 主な機能
+ * - 開発サーバーとの接続から、文字の入力までの通しの確認
+ * - 引数の誤りと、終了した後の呼び出しの確認
+ *
+ * tests/jni.rs が起動する。引数は接続設定のファイルの中身。失敗すると例外で終わる。
+ */
+package dev.velix.shell;
+
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+
+/** Android の代わりに Native を呼ぶ。 */
+final class JniTest implements HostCallbacks {
+	private static final float[] METRICS = {400, 800, 2, 0, 0, 0, 0, 0};
+
+	private final Semaphore events = new Semaphore(0);
+	private String clipboard;
+
+	/** 通信用のスレッドからの知らせを数える。 */
+	@Override
+	public void onServerEvent() {
+		events.release();
+	}
+
+	/** 覚えた文字を返す。 */
+	@Override
+	public String readClipboard() {
+		return clipboard;
+	}
+
+	/** 文字を覚える。 */
+	@Override
+	public void writeClipboard(String text) {
+		clipboard = text;
+	}
+
+	/** 値が同じかを確かめる。 */
+	private static void check(String name, Object expected, Object actual) {
+		if (!String.valueOf(expected).equals(String.valueOf(actual))) {
+			throw new AssertionError(name + ": " + expected + " ではなく " + actual);
+		}
+	}
+
+	/** すべての確認を行う。 */
+	public static void main(String[] arguments) {
+		try {
+			new JniTest().rejectsBadMetrics();
+			new JniTest().ignoresUnknownHost();
+			new JniTest().runsApp(arguments[0]);
+		} catch (Throwable error) {
+			error.printStackTrace();
+			// 通信用のスレッドが残っていると JVM が終わらないので、明示して終える。
+			System.exit(1);
+		}
+	}
+
+	/** 起動できない理由が例外の文になる。 */
+	private void rejectsBadMetrics() {
+		try {
+			Native.create(this, null, new float[8], false, false, "ja-JP");
+		} catch (RuntimeException error) {
+			check("理由", "画面の大きさが決まっていません", error.getMessage());
+			return;
+		}
+		throw new AssertionError("大きさのない画面で起動した");
+	}
+
+	/** 終わったホストへの呼び出しは、何もせずに戻る。 */
+	private void ignoresUnknownHost() {
+		long id = Native.create(this, null, METRICS, true, true, "en-US");
+		check("説明がある", true, Native.status(id).contains("velix dev android"));
+		Native.destroy(id);
+		int[] output = {9, 9, 9, 9, 9, 9, 9, 9};
+		Native.takeOutput(id, output);
+		check("依頼", 0, output[Native.OUT_FLAGS]);
+		check("文字", null, Native.text(id, new int[4]));
+		check("説明", null, Native.status(id));
+		check("戻る", false, Native.goBack(id));
+		Native.surface(id, null);
+		Native.draw(id);
+		Native.destroy(id);
+	}
+
+	/** 接続し、届いた画面の入力欄に触れて、日本語と絵文字を入力する。 */
+	private void runsApp(String config) throws InterruptedException {
+		long id = Native.create(this, config, METRICS, false, false, "ja-JP");
+		Native.lifecycle(id, Native.ACTIVE);
+		// Android 以外では、空でなければ何でも描画面として扱われる。
+		Native.surface(id, this);
+		while (Native.status(id) != null) {
+			check("サーバーから届く", true, events.tryAcquire(20, TimeUnit.SECONDS));
+			Native.receive(id);
+		}
+		int[] output = new int[Native.OUTPUT_SIZE];
+		Native.takeOutput(id, output);
+		check("描画の依頼", true, (output[Native.OUT_FLAGS] & Native.FRAME) != 0);
+		Native.draw(id);
+		Native.takeOutput(id, output);
+		check("描いた後", 0, output[Native.OUT_FLAGS] & Native.FRAME);
+		for (int action = 0; action < 2; action++) {
+			int[] header = {action, 0, 0, 0, 0, 0};
+			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});
+		}
+		Native.draw(id);
+		Native.takeOutput(id, output);
+		check("入力の依頼", true, (output[Native.OUT_FLAGS] & Native.INPUT) != 0);
+		check("欄の種類", 0, output[Native.OUT_INPUT_KIND]);
+
+		int[] ranges = new int[4];
+		Native.composeText(id, "にほん", 1);
+		check("変換中", "にほん", Native.text(id, ranges));
+		check("変換中の範囲", "3 3 0 3", join(ranges));
+		Native.commitText(id, "日本😀", 1);
+		check("確定", "日本😀", Native.text(id, ranges));
+		check("UTF-16 の範囲", "4 4 -1 -1", join(ranges));
+		// KEYCODE_A
+		check("キー", true, Native.key(id, 29, 'a', 0, true, 0));
+		Native.deleteSurrounding(id, 1, 0, false);
+		check("削除", "日本😀", Native.text(id, ranges));
+
+		Native.edit(id, Native.SELECT_ALL);
+		Native.edit(id, Native.COPY);
+		check("コピー", "日本😀", clipboard);
+		clipboard = "貼り付け";
+		Native.edit(id, Native.PASTE);
+		check("貼り付け", "貼り付け", Native.text(id, ranges));
+		check("ホイール", false, Native.scroll(id, new float[] {1, 1, 0, 1, 64, 64, 2}));
+		Native.resize(id, new float[] {800, 400, 2, 0, 0, 0, 0, 100}, true, false);
+		Native.destroy(id);
+	}
+
+	/** 範囲を空白でつなぐ。 */
+	private static String join(int[] ranges) {
+		return ranges[0] + " " + ranges[1] + " " + ranges[2] + " " + ranges[3];
+	}
+}

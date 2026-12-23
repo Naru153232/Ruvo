@@ -7,8 +7,15 @@
 //!
 //! Android に依存するのは window.rs と、bridge.rs の一部だけで、残りはどの OS でもテストできる。
 
+mod bridge;
 pub mod config;
+pub mod host;
 pub mod keys;
 pub mod motion;
+pub mod output;
+mod platform;
+pub mod services;
 pub mod text;
 pub mod viewport;
+#[cfg(target_os = "android")]
+mod window;

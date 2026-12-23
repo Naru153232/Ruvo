@@ -1,0 +1,111 @@
+//! Engine からの依頼を受け取り、処理が終わるまでためる。
+//!
+//! 主な機能
+//! - 依頼の記録。反映は host.rs が処理の後にまとめて行う
+//! - 時計、記録、クリップボード、開発サーバーへの送信
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Instant;
+
+use velix_dev_client::DevLink;
+use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
+use velix_protocol::EngineMessage;
+
+use crate::services::Services;
+
+/// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
+#[derive(Default)]
+pub struct Requests {
+	pub frame: bool,
+	/// `Some(None)` は取り消し。
+	pub wake: Option<Option<Time>>,
+	/// `Some(None)` は入力の終了。
+	pub text_input: Option<Option<TextInput>>,
+	pub text_changed: bool,
+	/// 読み込みを頼まれた画像。
+	pub images: Vec<ImageId>,
+}
+
+/// Android で Engine の依頼を受ける。
+pub struct AndroidPlatform {
+	started: Instant,
+	requests: Rc<RefCell<Requests>>,
+	services: Rc<dyn Services>,
+	link: Option<Rc<DevLink>>,
+}
+
+impl AndroidPlatform {
+	/// 依頼の置き場と、OS の機能、開発サーバーへの接続を受け取って作る。
+	pub fn new(
+		requests: Rc<RefCell<Requests>>,
+		services: Rc<dyn Services>,
+		link: Option<Rc<DevLink>>,
+	) -> Self {
+		Self {
+			started: Instant::now(),
+			requests,
+			services,
+			link,
+		}
+	}
+}
+
+impl Platform for AndroidPlatform {
+	/// `velix dev android` の名前を返す。
+	fn name(&self) -> &str {
+		"android"
+	}
+
+	/// 起動からの時間を返す。
+	fn now(&self) -> Time {
+		self.started.elapsed().as_secs_f64() * 1000.0
+	}
+
+	/// 次の画面更新で描くよう記録する。
+	fn request_frame(&mut self) {
+		self.requests.borrow_mut().frame = true;
+	}
+
+	/// 起こす時刻を記録する。
+	fn wake_at(&mut self, time: Option<Time>) {
+		self.requests.borrow_mut().wake = Some(time);
+	}
+
+	/// 開発サーバーへ送る。
+	fn send(&mut self, message: EngineMessage) {
+		if let Some(link) = &self.link {
+			link.send(&message);
+		}
+	}
+
+	/// logcat に出す。
+	fn log(&mut self, level: LogLevel, message: &str) {
+		self.services.log(level, message);
+	}
+
+	/// 編集中の欄の変化を記録する。
+	fn set_text_input(&mut self, input: Option<TextInput>) {
+		self.requests.borrow_mut().text_input = Some(input);
+	}
+
+	/// IME 以外が文字か選択範囲を変えたことを記録する。
+	fn text_input_changed(&mut self) {
+		self.requests.borrow_mut().text_changed = true;
+	}
+
+	/// クリップボードを読む。
+	fn read_clipboard(&mut self) -> Option<String> {
+		self.services.read_clipboard()
+	}
+
+	/// クリップボードに書く。
+	fn write_clipboard(&mut self, text: &str) {
+		self.services.write_clipboard(text);
+	}
+
+	/// 画像の読み込みを記録する。
+	fn load_image(&mut self, id: ImageId, _source: &str) {
+		self.requests.borrow_mut().images.push(id);
+	}
+}

@@ -1,0 +1,462 @@
+//! Engine と、Android で使う部品を組み合わせる。
+//!
+//! 主な機能
+//! - Engine の作成と、開発サーバーから届いた更新の適用
+//! - 入力、ライフサイクル、描画面、メモリ警告の受け渡し
+//! - Java 側に頼むことの取りまとめ
+//!
+//! JNI にも Android にも依存しない。どの操作の後でも、[`Host::take_output`] で依頼を受け取る。
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::mpsc::{Receiver, channel};
+
+use velix_dev_client::{DevLink, LinkEvent};
+use velix_engine::{EditCommand, Engine};
+use velix_js_quickjs::QuickJsEngine;
+use velix_platform::{
+	Event, KeyEvent, Lifecycle, LogLevel, Platform, PointerKind, PointerPhase, TextInput, Viewport,
+	WheelEvent,
+};
+use velix_protocol::ServerMessage;
+use velix_render_cpu::CpuRenderer;
+use velix_text_parley::ParleyText;
+
+use crate::config;
+use crate::keys;
+use crate::motion::{Motion, Pointers};
+use crate::output::Output;
+use crate::platform::{AndroidPlatform, Requests};
+use crate::services::{Services, Surface};
+use crate::text::{ImeSession, TextState};
+use crate::viewport::WindowMetrics;
+
+/// Android で動かす Engine。
+pub type AndroidEngine = Engine<AndroidPlatform, QuickJsEngine, ParleyText>;
+
+/// 続けて描けなかったときに、描画面を作り直す回数の上限。
+const MAX_SURFACE_RETRIES: u32 = 3;
+
+/// `onTrimMemory` の値。画面が見えなくなっただけで、メモリ不足とは限らない。
+const TRIM_MEMORY_UI_HIDDEN: i32 = 20;
+
+/// `onTrimMemory` の値。これ以上はメモリが足りない。
+const TRIM_MEMORY_RUNNING_LOW: i32 = 10;
+
+/// 接続設定がないときに表示する説明。
+const NO_SERVER: &str =
+	"開発サーバーの接続先がありません。\nvelix dev android から起動してください";
+
+/// 動いている Engine と、その入出力。UI スレッドだけで使う。
+pub struct Host {
+	engine: AndroidEngine,
+	requests: Rc<RefCell<Requests>>,
+	services: Rc<dyn Services>,
+	link: Option<Rc<DevLink>>,
+	inbox: Receiver<LinkEvent>,
+	renderer: CpuRenderer,
+	surface: Option<Box<dyn Surface>>,
+	/// 続けて描けなかった回数。
+	surface_failures: u32,
+	recreate_surface: bool,
+	/// 描く必要があるのに、まだ描いていない。
+	dirty: bool,
+	viewport: Viewport,
+	lifecycle: Lifecycle,
+	pointers: Pointers,
+	ime: ImeSession,
+	/// Java 側に伝えた、編集中の欄。
+	input: Option<TextInput>,
+	/// IME が知っている文字と範囲。
+	known_text: Option<TextState>,
+	known_selection: [i32; 4],
+	restart_input: bool,
+	show_keyboard: bool,
+	/// 画面の代わりに表示する説明。
+	status: Option<String>,
+	status_changed: bool,
+}
+
+impl Host {
+	/// Engine を作り、設定があれば開発サーバーにつなぐ。
+	///
+	/// `config` は接続設定のファイルの中身、`language` は `ja-JP` のような OS の言語。`notify` は、開発サーバーから何か届いたときに
+	/// 通信用のスレッドから呼ばれるので、UI スレッドで [`Self::receive_pending`] を呼ぶ。
+	pub fn new(
+		services: Rc<dyn Services>,
+		config: Option<&str>,
+		metrics: &WindowMetrics,
+		language: &str,
+		notify: impl Fn() + Send + 'static,
+	) -> Result<Self, String> {
+		let viewport = metrics.viewport().ok_or("画面の大きさが決まっていません")?;
+		let (sender, inbox) = channel();
+		let on_event = move |event| {
+			// 受け取る側がなくなるのは終了するときだけなので、失敗は無視してよい。
+			if sender.send(event).is_ok() {
+				notify();
+			}
+		};
+		let link = config
+			.ok_or_else(|| NO_SERVER.to_owned())
+			.and_then(config::parse)
+			.and_then(|config| {
+				DevLink::start(config, "android", on_event)
+					.map_err(|error| format!("通信を始められません: {error}"))
+			});
+		let (link, status) = match link {
+			Ok(link) => (
+				Some(Rc::new(link)),
+				"開発サーバーに接続しています…".to_owned(),
+			),
+			Err(message) => (None, message),
+		};
+		let requests = Rc::<RefCell<Requests>>::default();
+		let platform = AndroidPlatform::new(requests.clone(), services.clone(), link.clone());
+		let mut text = ParleyText::new();
+		text.set_language(language);
+		let engine = QuickJsEngine::new()
+			.and_then(|js| Engine::new(platform, js, text, viewport))
+			.map_err(|error| format!("Engineを起動できません: {}", error.message))?;
+		Ok(Self {
+			engine,
+			requests,
+			services,
+			link,
+			inbox,
+			renderer: CpuRenderer::default(),
+			surface: None,
+			surface_failures: 0,
+			recreate_surface: false,
+			dirty: true,
+			viewport,
+			lifecycle: Lifecycle::Inactive,
+			pointers: Pointers::default(),
+			ime: ImeSession::default(),
+			input: None,
+			known_text: None,
+			known_selection: [-1; 4],
+			restart_input: false,
+			show_keyboard: false,
+			status: Some(status),
+			status_changed: true,
+		})
+	}
+
+	/// 開発サーバーから届いたものをすべて処理する。
+	pub fn receive_pending(&mut self) {
+		while let Ok(event) = self.inbox.try_recv() {
+			match event {
+				LinkEvent::Connected if self.status.is_some() => {
+					let message = "最初の画面を待っています…\nエラーはターミナルに表示されます";
+					self.set_status(Some(message.to_owned()));
+				}
+				LinkEvent::Connected => {}
+				LinkEvent::Message(json) => self.receive(&json),
+				// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
+				LinkEvent::Disconnected(reason) => {
+					let message = format!("開発サーバーと切れました: {reason}");
+					self.services.log(LogLevel::Warn, &message);
+				}
+			}
+		}
+	}
+
+	/// 開発サーバーから届いた更新を適用する。
+	pub fn receive(&mut self, json: &str) {
+		match ServerMessage::from_json(json) {
+			Ok(ServerMessage::Update(update)) => {
+				self.set_status(None);
+				self.engine.apply_update(update);
+			}
+			Err(error) => {
+				let message = format!("開発サーバーのメッセージを読めません: {error}");
+				self.services.log(LogLevel::Error, &message);
+			}
+		}
+	}
+
+	/// 画面の状態を伝える。大きさが決まっていなければ何もしない。
+	pub fn resize(&mut self, metrics: &WindowMetrics) {
+		let Some(viewport) = metrics.viewport() else {
+			return;
+		};
+		if self.viewport != viewport {
+			self.viewport = viewport;
+			self.engine.handle(Event::Viewport(viewport));
+		}
+	}
+
+	/// アプリの状態を伝え、背面では通信を止める。
+	pub fn lifecycle(&mut self, state: Lifecycle) {
+		let previous = std::mem::replace(&mut self.lifecycle, state);
+		if previous == state {
+			return;
+		}
+		if let Some(link) = &self.link {
+			if state == Lifecycle::Background {
+				link.pause();
+			} else if previous == Lifecycle::Background {
+				link.resume();
+			}
+		}
+		self.engine.handle(Event::Lifecycle(state));
+	}
+
+	/// ウィンドウのフォーカスを伝える。
+	pub fn window_focus(&mut self, focused: bool) {
+		self.engine.handle(Event::WindowFocus(focused));
+	}
+
+	/// 頼まれていた時刻になったことを伝える。
+	pub fn wake(&mut self) {
+		self.engine.handle(Event::Wake);
+	}
+
+	/// 描画面を受け取る。`None` は、OS に返すことを表す。
+	pub fn set_surface(&mut self, surface: Option<Box<dyn Surface>>) {
+		self.dirty |= surface.is_some();
+		self.surface = surface;
+	}
+
+	/// 今の画面を描いて表示する。描画面がなければ、得られるまで待つ。
+	pub fn draw(&mut self) {
+		if !self.can_draw() {
+			return;
+		}
+		// 描いている間に出た次の描画の依頼を残せるよう、先に下ろす。
+		self.dirty = false;
+		let frame = self.renderer.draw(self.engine.frame());
+		let Some(surface) = &mut self.surface else {
+			return;
+		};
+		let Err(error) = surface.present(frame) else {
+			self.surface_failures = 0;
+			return;
+		};
+		self.surface = None;
+		self.dirty = true;
+		self.surface_failures += 1;
+		self.recreate_surface = self.surface_failures <= MAX_SURFACE_RETRIES;
+		let message = format!("画面を表示できません: {error}");
+		self.services.log(LogLevel::Error, &message);
+	}
+
+	/// 描画面があり、見えているかを返す。
+	fn can_draw(&self) -> bool {
+		self.surface.is_some() && self.lifecycle != Lifecycle::Background
+	}
+
+	/// メモリの不足に応じて、作り直せるものを捨てる。`level` は `onTrimMemory` の値。
+	pub fn trim_memory(&mut self, level: i32) {
+		if level < TRIM_MEMORY_RUNNING_LOW {
+			return;
+		}
+		self.renderer.trim();
+		if level != TRIM_MEMORY_UI_HIDDEN {
+			self.engine.handle(Event::MemoryWarning);
+		}
+	}
+
+	/// 指、ペン、マウスの操作を伝える。
+	pub fn motion(&mut self, motion: &Motion) {
+		for event in self.pointers.translate(motion) {
+			self.engine.handle(Event::Pointer(event));
+			// 利用者がキーボードだけを閉じていた場合に、触れると出し直す。
+			self.show_keyboard |=
+				event.phase == PointerPhase::Up && event.kind != PointerKind::Mouse;
+		}
+	}
+
+	/// ホイールの回転を伝える。
+	pub fn wheel(&mut self, event: WheelEvent) -> bool {
+		self.engine.handle(Event::Wheel(event))
+	}
+
+	/// 物理キーを伝え、使ったかを返す。`unicode` は、そのキーが入力する文字か 0。
+	pub fn key(&mut self, event: KeyEvent, unicode: i32) -> bool {
+		let (down, modifiers) = (event.down, event.modifiers);
+		let command = keys::edit_command(&event);
+		if self.engine.handle(Event::Key(event)) {
+			return true;
+		}
+		let state = self.text_state_of_engine();
+		if state.is_none() {
+			return false;
+		}
+		let character = u32::try_from(unicode).ok().and_then(char::from_u32);
+		let character = character.filter(|c| !c.is_control());
+		let typed = character.filter(|_| !modifiers.ctrl && !modifiers.meta);
+		if !down {
+			return command.is_some() || typed.is_some();
+		}
+		// IME は、ここまでの処理が変えた文字をまだ知らない。
+		self.restart_input |= self.known_text != state;
+		if let Some(command) = command {
+			return self.edit(command);
+		}
+		let Some(character) = typed else {
+			return false;
+		};
+		self.ime
+			.commit(&mut self.engine, character.encode_utf8(&mut [0; 4]), 1);
+		self.sync_known_text();
+		true
+	}
+
+	/// 編集の命令を行う。編集中の欄がなければ `false`。
+	pub fn edit(&mut self, command: EditCommand) -> bool {
+		self.ime.reset();
+		let edited = self.engine.edit(command);
+		self.sync_known_text();
+		edited
+	}
+
+	/// 戻る操作を伝え、アプリが使ったかを返す。使わなければ、アプリを背面へ回す。
+	pub fn go_back(&mut self) -> bool {
+		let handled = self.engine.handle(Event::Key(keys::go_back(true)));
+		self.engine.handle(Event::Key(keys::go_back(false)));
+		handled
+	}
+
+	/// 画面のキーボードの実行キーか改行キーを伝える。送信か改行かは Engine が選ぶ。
+	pub fn enter(&mut self) {
+		self.engine.handle(Event::Key(keys::enter(true)));
+		self.engine.handle(Event::Key(keys::enter(false)));
+	}
+
+	/// IME の操作を行う。変わった範囲だけを IME に返す。
+	pub fn ime<R>(&mut self, action: impl FnOnce(&mut ImeSession, &mut AndroidEngine) -> R) -> R {
+		let result = action(&mut self.ime, &mut self.engine);
+		self.sync_known_text();
+		result
+	}
+
+	/// 編集中の欄の文字と範囲を返す。覚えてある、変換中に戻した範囲も含む。
+	pub fn text_state(&self) -> Option<(String, [i32; 4])> {
+		let state = self.engine.text_input_state()?;
+		Some((state.text, self.ime.report(&self.engine)))
+	}
+
+	/// 画面の代わりに表示する説明を返す。
+	pub fn status(&self) -> Option<&str> {
+		self.status.as_deref()
+	}
+
+	/// 説明を変える。
+	fn set_status(&mut self, status: Option<String>) {
+		self.status_changed |= self.status != status;
+		self.status = status;
+	}
+
+	/// 今の文字を、IME が知っているものとして覚える。
+	fn sync_known_text(&mut self) {
+		self.known_text = self.text_state_of_engine();
+	}
+
+	/// Engine が持つ文字と範囲を、このクレートの型で返す。
+	fn text_state_of_engine(&self) -> Option<TextState> {
+		crate::text::TextEditor::state(&self.engine)
+	}
+
+	/// ここまでの処理で、Java 側に頼むことになったものを取り出す。
+	pub fn take_output(&mut self) -> Output {
+		let mut requests = self.requests.take();
+		if !requests.images.is_empty() {
+			for id in std::mem::take(&mut requests.images) {
+				let result = Err("Android ではまだ画像を読み込めません".to_owned());
+				self.engine.handle(Event::ImageLoaded { id, result });
+			}
+			let more = self.requests.take();
+			requests.frame |= more.frame;
+			requests.wake = more.wake.or(requests.wake);
+			requests.text_input = more.text_input.or(requests.text_input);
+			requests.text_changed |= more.text_changed;
+		}
+		self.dirty |= requests.frame;
+		let now = self.engine.platform_mut().now();
+		let wake = requests
+			.wake
+			// 早く起こすと何も起きないまま同じ依頼が続くので、切り上げる。
+			.map(|time| time.map(|time| (time - now).max(0.0).ceil() as u32));
+		let mut output = Output {
+			frame: self.dirty && self.can_draw(),
+			wake,
+			status: std::mem::take(&mut self.status_changed),
+			recreate_surface: std::mem::take(&mut self.recreate_surface),
+			..Output::default()
+		};
+		self.text_output(requests.text_input, requests.text_changed, &mut output);
+		output
+	}
+
+	/// 編集中の欄について、IME に伝えることをまとめる。
+	fn text_output(
+		&mut self,
+		input: Option<Option<TextInput>>,
+		changed: bool,
+		output: &mut Output,
+	) {
+		let kind = |input: &TextInput| (input.kind, input.secure, input.multiline);
+		if let Some(input) = input {
+			// キャレットが動いただけでは、キーボードを作り直さない。
+			if self.input.as_ref().map(kind) != input.as_ref().map(kind) {
+				output.input = Some(input);
+			}
+			self.input = input;
+		}
+		let show = std::mem::take(&mut self.show_keyboard);
+		let restart = std::mem::take(&mut self.restart_input);
+		if self.input.is_none() {
+			self.ime.reset();
+			self.known_text = None;
+			self.known_selection = [-1; 4];
+			return;
+		}
+		output.show_keyboard = show && output.input.is_none();
+		let state = self.text_state_of_engine();
+		if restart || changed || state != self.known_text || output.input.is_some() {
+			// アプリが値を変えたか、別の欄に移った。
+			self.ime.reset();
+			self.known_text = state;
+			output.restart_input = true;
+		}
+		let selection = self.ime.report(&self.engine);
+		if selection != self.known_selection || output.restart_input {
+			self.known_selection = selection;
+			output.selection = Some(selection);
+		}
+	}
+}
+
+impl crate::text::TextEditor for AndroidEngine {
+	/// 編集中の欄の状態を返す。
+	fn state(&self) -> Option<TextState> {
+		let state = self.text_input_state()?;
+		Some(TextState {
+			text: state.text,
+			selection: state.selection,
+			composing: state.composing,
+		})
+	}
+
+	/// 範囲を置き換える。
+	fn replace_text(&mut self, range: Option<std::ops::Range<usize>>, text: &str) {
+		Engine::replace_text(self, range, text);
+	}
+
+	/// 変換中の文字を置き換える。
+	fn set_composing(&mut self, text: &str, selection: std::ops::Range<usize>) {
+		Engine::set_composing(self, text, selection);
+	}
+
+	/// 変換を確定する。
+	fn finish_composing(&mut self) {
+		Engine::finish_composing(self);
+	}
+
+	/// 選択範囲を変える。
+	fn set_selection(&mut self, range: std::ops::Range<usize>) {
+		Engine::set_selection(self, range);
+	}
+}

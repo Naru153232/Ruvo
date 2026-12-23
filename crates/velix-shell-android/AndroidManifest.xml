@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	開発用アプリの設定。velix-android-package が APK に変換する。
+
+	- debuggable: velix dev android が run-as で接続設定を書くために要る。開発専用で、配布しない。
+	- extractNativeLibs: 共有ライブラリを展開せず、16 KB に整列した APK から直接読み込む。
+	- configChanges: 回転などで Activity を作り直さず、アプリの状態を保つ。
+	- INTERNET: 端末自身の開発サーバーへの中継につなぐために要る。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+	package="dev.velix.shell"
+	android:versionCode="1"
+	android:versionName="0.1.0">
+	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+	<uses-permission android:name="android.permission.INTERNET" />
+	<application
+		android:label="Velix"
+		android:allowBackup="false"
+		android:debuggable="true"
+		android:enableOnBackInvokedCallback="true"
+		android:extractNativeLibs="false"
+		android:hasCode="true"
+		android:supportsRtl="true"
+		android:theme="@android:style/Theme.Material.Light.NoActionBar">
+		<activity
+			android:name=".MainActivity"
+			android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+			android:exported="true"
+			android:launchMode="singleTask"
+			android:resizeableActivity="true"
+			android:windowSoftInputMode="stateUnspecified|adjustResize">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity>
+	</application>
+</manifest>
