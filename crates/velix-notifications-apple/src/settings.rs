@@ -19,6 +19,7 @@ impl Lookup {
 	/// 元の依頼を一度だけ取り出す。中止後や二度目の回答では処理を始めない。
 	fn take(&self) -> Option<Arc<Job>> {
 		let job = self.0.lock().ok()?.take()?;
+
 		job.request.owner.upgrade()?;
 		Some(job)
 	}
@@ -36,15 +37,18 @@ impl Lookup {
 			slot.as_ref()
 				.is_some_and(|job| job.request.owner.upgrade().is_some())
 		});
+
 		if !active {
 			return;
 		}
+
 		let pending = Arc::downgrade(self);
 		let block = RcBlock::new(move |settings: NonNull<UNNotificationSettings>| {
 			// SAFETY: OS は設定をこのコールバック中保持する。呼び出されたスレッドで同期的に
 			// 列挙値だけを読み、参照やポインタをメインキューには持ち出さない。
 			let status = state(unsafe { settings.as_ref() }.authorizationStatus());
 			let pending = pending.clone();
+
 			DispatchQueue::main().exec_async(move || {
 				if let Some(mtm) = MainThreadMarker::new()
 					&& let Some(lookup) = pending.upgrade()
@@ -53,6 +57,7 @@ impl Lookup {
 				}
 			});
 		});
+
 		center(mtm).getNotificationSettingsWithCompletionHandler(&block);
 	}
 }
@@ -62,6 +67,7 @@ pub(super) fn lookup(job: Arc<Job>, mtm: MainThreadMarker) {
 	let pending = Arc::new(Lookup(Mutex::new(Some(job))));
 	let expiry = pending.clone();
 	let deadline = DispatchTime::try_from(Duration::from_secs(8)).unwrap_or(DispatchTime::NOW);
+
 	if DispatchQueue::main()
 		.after(deadline, move || {
 			if let Some(mtm) = MainThreadMarker::new() {
@@ -72,6 +78,7 @@ pub(super) fn lookup(job: Arc<Job>, mtm: MainThreadMarker) {
 	{
 		return pending.finish(mtm, Err(DeviceError::Io));
 	}
+
 	pending.query(mtm);
 	let retry = DispatchTime::try_from(Duration::from_secs(2)).unwrap_or(DispatchTime::NOW);
 	let _ = DispatchQueue::main().after(retry, move || {
@@ -104,6 +111,7 @@ mod tests {
 	fn only_first_response_can_start_an_action() {
 		let owner = Arc::new(());
 		let lookup = pending(&owner);
+
 		assert!(lookup.take().is_some());
 		assert!(lookup.take().is_none());
 		assert!(lookup.take().is_none());
@@ -114,6 +122,7 @@ mod tests {
 	fn cancellation_discards_the_lookup() {
 		let owner = Arc::new(());
 		let lookup = pending(&owner);
+
 		drop(owner);
 		assert!(lookup.take().is_none());
 		assert!(lookup.0.lock().unwrap().is_none());

@@ -31,6 +31,7 @@ fn files(dir: &Path, found: &mut Vec<PathBuf>) {
 /// ソース、Cargo.toml、ワークスペースの Cargo.lock の内容を識別子にまとめる。
 fn main() {
 	let mut inputs = Vec::new();
+
 	files(Path::new("src"), &mut inputs);
 	inputs.push(PathBuf::from("Cargo.toml"));
 	inputs.push(PathBuf::from("../../Cargo.lock"));
@@ -48,5 +49,6 @@ fn main() {
 	println!("cargo:rerun-if-changed=src");
 	println!("cargo:rerun-if-changed=build.rs");
 	let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
+
 	println!("cargo:rustc-env=VELIX_COMPILER_FINGERPRINT={version}-{hash:016x}");
 }

@@ -21,11 +21,13 @@ impl RootController {
 		let secondary =
 			event.is_some_and(|event| event.buttonMask().contains(UIEventButtonMask::Secondary));
 		let mut events = Vec::with_capacity(touches.len());
+
 		for touch in touches {
 			let Some(id) = self.pointer_id(&touch, phase) else {
 				continue;
 			};
 			let point = touch.locationInView(Some(self.text_view()));
+
 			events.push(PointerEvent {
 				id: id.into(),
 				kind: kind(&touch),
@@ -40,11 +42,13 @@ impl RootController {
 				modifiers,
 			});
 		}
+
 		self.drive(|host| {
 			for event in events {
 				host.engine.handle(Event::Pointer(event));
 			}
 		});
+
 		if phase == PointerPhase::Up {
 			self.text_view().show_keyboard();
 		}
@@ -54,6 +58,7 @@ impl RootController {
 	fn pointer_id(&self, touch: &UITouch, phase: PointerPhase) -> Option<u32> {
 		let key = std::ptr::from_ref(touch).addr();
 		let mut pointers = self.ivars().pointers.borrow_mut();
+
 		match phase {
 			PointerPhase::Down => Some(pointers.begin(key)),
 			PointerPhase::Move | PointerPhase::Leave => pointers.get(key),

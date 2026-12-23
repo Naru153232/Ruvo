@@ -61,6 +61,7 @@ pub fn code(usage: u16) -> String {
 			.unwrap_or_default()
 			.to_owned()
 	};
+
 	match usage {
 		0x04..=0x1D => format!("Key{}", char::from(b'A' + (usage - 0x04) as u8)),
 		// 番号は 1 から 9、最後に 0 の順に並ぶ。
@@ -116,6 +117,7 @@ mod tests {
 			(0xE7, "MetaRight"),
 			(0xFF, ""),
 		];
+
 		for (usage, name) in expected {
 			assert_eq!(code(usage), name);
 		}

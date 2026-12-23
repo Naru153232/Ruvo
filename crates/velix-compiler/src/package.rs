@@ -33,12 +33,14 @@ impl UpdateSet {
 	pub fn package(&self, tree_shaking: bool, minify: bool) -> Result<AppBundle, Diagnostics> {
 		let mut features = NativeFeatures::default();
 		let mut output = String::from("(() => {\n\"use strict\";\n");
+
 		output.push_str(RUNTIME);
 		output.push_str(LOADER);
 		output.push_str("installPackage(");
 		output.push_str(&crate::module::quote(&self.entry));
 		output.push_str(", [\n");
 		let reachable = self.reachable();
+
 		for module in &self.modules {
 			if tree_shaking
 				&& reachable
@@ -47,6 +49,7 @@ impl UpdateSet {
 			{
 				continue;
 			}
+
 			features.storage |= module.id == "velix/storage";
 			features.files |= module.id == "velix/files";
 			features.haptics |= module.id == "velix/haptics";
@@ -59,11 +62,14 @@ impl UpdateSet {
 			output.push_str(&module.code);
 			output.push_str("\n}],\n");
 		}
+
 		output.push_str("]);\n})();\n");
 		let allocator = Allocator::default();
 		let parsed = Parser::new(&allocator, &output, SourceType::mjs()).parse();
+
 		if let Some(error) = parsed.diagnostics.first() {
 			let offset = error.labels.iter().next().map_or(0, |l| l.offset()) as usize;
+
 			return Err(Diagnostics(vec![diagnostics::at(
 				"application.js",
 				&output,
@@ -71,6 +77,7 @@ impl UpdateSet {
 				error.message.to_string(),
 			)]));
 		}
+
 		// 公開 API から組み立てた UpdateSet でも外部に解決を委ねる import() を残さない。
 		if let Some(import) = parsed.module_record.dynamic_imports.first() {
 			return Err(Diagnostics(vec![diagnostics::at(
@@ -80,6 +87,7 @@ impl UpdateSet {
 				"unresolved dynamic import() in application bundle",
 			)]));
 		}
+
 		let code = if minify {
 			Codegen::new()
 				.with_options(CodegenOptions::minify())
@@ -88,6 +96,7 @@ impl UpdateSet {
 		} else {
 			output
 		};
+
 		Ok(AppBundle {
 			code,
 			features,
@@ -105,6 +114,7 @@ impl UpdateSet {
 			later: Vec::new(),
 			unknown: false,
 		};
+
 		// 静的な経路を先にすべてたどる。両方の経路から届く共有モジュールは初期評価に数える。
 		while let Some(id) = imports.pending.pop().or_else(|| {
 			delayed = true;
@@ -113,21 +123,28 @@ impl UpdateSet {
 			if reached.all.contains(&id) {
 				continue;
 			}
+
 			let code = by_id.get(&id)?;
+
 			if delayed {
 				reached.lazy.push(id.clone());
 			}
+
 			reached.all.insert(id);
 			let allocator = Allocator::default();
 			let parsed = Parser::new(&allocator, code, SourceType::mjs()).parse();
+
 			if !parsed.diagnostics.is_empty() {
 				return None;
 			}
+
 			imports.visit_program(&parsed.program);
+
 			if imports.unknown {
 				return None;
 			}
 		}
+
 		reached.lazy.sort_unstable();
 		Some(reached)
 	}
@@ -164,6 +181,7 @@ impl<'a> Visit<'a> for Imports {
 				self.unknown = true;
 			}
 		}
+
 		walk::walk_call_expression(self, call);
 	}
 }
@@ -180,6 +198,7 @@ mod tests {
 			entry: "main".into(),
 			..UpdateSet::default()
 		};
+
 		for (id, code) in [
 			(
 				"main",
@@ -195,7 +214,9 @@ mod tests {
 				map: None,
 			});
 		}
+
 		let readable = files.bundle_with_options(true, false).unwrap();
+
 		assert!(!readable.contains("unused"));
 		assert!(readable.contains("globalThis.ran"));
 		assert!(

@@ -97,6 +97,7 @@ pub const PROPERTIES: &[Property] = &[
 /// `written` と書いた指定が、`property` に効くかを返す。
 pub fn covers(written: &str, property: &str) -> bool {
 	let part = |suffix: &str| property.starts_with("border-") && property.ends_with(suffix);
+
 	match written {
 		"all" => true,
 		"inset" => matches!(property, "top" | "right" | "bottom" | "left"),
@@ -141,10 +142,13 @@ fn mix_length(a: Length, b: Length, t: f32) -> Length {
 /// アルファを乗算してから色を混ぜる。透明な色に引きずられて濁るのを防ぐ。
 fn mix_color(a: Color, b: Color, t: f32) -> Color {
 	let alpha = lerp(a.a, b.a, t);
+
 	if alpha <= 0.0 {
 		return Color::TRANSPARENT;
 	}
+
 	let channel = |x: f32, y: f32| lerp(x * a.a, y * b.a, t) / alpha;
+
 	Color::rgba(
 		channel(a.r, b.r),
 		channel(a.g, b.g),
@@ -171,6 +175,7 @@ fn mix_transform(a: &[TransformOp], b: &[TransformOp], t: f32) -> Option<Vec<Tra
 			let other = a.get(index).or(b.get(index))?;
 			let from = a.get(index).copied().unwrap_or_else(|| neutral(other));
 			let to = b.get(index).copied().unwrap_or_else(|| neutral(other));
+
 			Some(match (from, to) {
 				(TransformOp::Translate(a, b), TransformOp::Translate(c, d)) => {
 					TransformOp::Translate(mix_length(a, c, t), mix_length(b, d, t))
@@ -186,6 +191,7 @@ fn mix_transform(a: &[TransformOp], b: &[TransformOp], t: f32) -> Option<Vec<Tra
 				}
 				(TransformOp::Matrix(a), TransformOp::Matrix(b)) => {
 					let each = std::array::from_fn(|i| lerp(a.0[i], b.0[i], t));
+
 					TransformOp::Matrix(Transform(each))
 				}
 				_ => return None,
@@ -203,6 +209,7 @@ fn mix_shadows(a: &[Shadow], b: &[Shadow], t: f32) -> Vec<Shadow> {
 		},
 		..*shadow
 	};
+
 	(0..a.len().max(b.len()))
 		.map(|index| {
 			let (from, to) = match (a.get(index), b.get(index)) {
@@ -211,6 +218,7 @@ fn mix_shadows(a: &[Shadow], b: &[Shadow], t: f32) -> Vec<Shadow> {
 				(None, Some(to)) => (clear(to), *to),
 				(None, None) => unreachable!("長い方の範囲だけを調べる"),
 			};
+
 			Shadow {
 				x: lerp(from.x, to.x, t),
 				y: lerp(from.y, to.y, t),

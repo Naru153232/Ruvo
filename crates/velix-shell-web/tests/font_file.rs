@@ -42,11 +42,14 @@ impl Measure for Recorder {
 /// 必須の表と名前だけを持つ、字形のないフォントを組み立てる。
 fn font(names: &[(u16, &str)], weight: u16) -> Vec<u8> {
 	let mut head = vec![0; 54];
+
 	head[18..20].copy_from_slice(&1000u16.to_be_bytes());
 	let mut hhea = vec![0; 36];
+
 	hhea[34..36].copy_from_slice(&1u16.to_be_bytes());
 	let maxp = [0, 0, 0x50, 0, 0, 1].to_vec();
 	let mut os2 = vec![0; 78];
+
 	os2[4..6].copy_from_slice(&weight.to_be_bytes());
 	let tables = [
 		(b"OS/2", os2),
@@ -58,6 +61,7 @@ fn font(names: &[(u16, &str)], weight: u16) -> Vec<u8> {
 	let mut offset = 12 + tables.len() * 16;
 	let mut file = [0, 1, 0, 0, 0, tables.len() as u8, 0, 0, 0, 0, 0, 0].to_vec();
 	let mut body = Vec::new();
+
 	for (tag, mut data) in tables {
 		file.extend(tag);
 		file.extend([0; 4]);
@@ -67,6 +71,7 @@ fn font(names: &[(u16, &str)], weight: u16) -> Vec<u8> {
 		offset += data.len();
 		body.extend(data);
 	}
+
 	file.extend(body);
 	file
 }
@@ -75,15 +80,20 @@ fn font(names: &[(u16, &str)], weight: u16) -> Vec<u8> {
 fn name_table(names: &[(u16, &str)]) -> Vec<u8> {
 	let mut records = Vec::new();
 	let mut storage: Vec<u8> = Vec::new();
+
 	for (id, name) in names {
 		let text: Vec<u8> = name.encode_utf16().flat_map(u16::to_be_bytes).collect();
+
 		for value in [3, 1, 0x409, *id, text.len() as u16, storage.len() as u16] {
 			records.extend(value.to_be_bytes());
 		}
+
 		storage.extend(text);
 	}
+
 	let count = names.len() as u16;
 	let header = [0, count, 6 + count * 12].map(u16::to_be_bytes);
+
 	[header.concat(), records, storage].concat()
 }
 
@@ -92,9 +102,11 @@ fn name_table(names: &[(u16, &str)]) -> Vec<u8> {
 fn prefers_the_typographic_family() {
 	let names = [(1, "Demo Bold"), (16, "Demo"), (16, "デモ"), (16, "Demo")];
 	let file = FontFile::parse(&font(&names, 700), 0).unwrap();
+
 	assert_eq!(file.families, ["Demo", "デモ"]);
 	assert_eq!((file.weight.as_str(), file.italic), ("700", false));
 	let file = FontFile::parse(&font(&[(1, "Old")], 400), 0).unwrap();
+
 	assert_eq!(file.families, ["Old"]);
 }
 
@@ -178,6 +190,7 @@ fn splits_a_collection() {
 #[test]
 fn keeps_single_fonts_and_rejects_broken_collections() {
 	let single = font(&[(1, "Mincho")], 400);
+
 	assert_eq!(split_collection(&single).unwrap().concat(), single);
 	assert!(matches!(
 		FontParts::read(&single).unwrap().build(0),
@@ -185,10 +198,12 @@ fn keeps_single_fonts_and_rejects_broken_collections() {
 	));
 
 	let mut file = collection(&[single]);
+
 	file.truncate(file.len() - 8);
 	assert!(split_collection(&file).is_err());
 
 	let many = vec![font(&[(1, "Mincho")], 400); 65];
+
 	assert!(split_collection(&collection(&many)).is_err());
 }
 
@@ -197,12 +212,15 @@ fn keeps_single_fonts_and_rejects_broken_collections() {
 fn writes_the_header() {
 	let truetype = collection(&[font(&[(1, "Mincho")], 400)]);
 	let parts = split_collection(&truetype).unwrap();
+
 	// 表が5つなら、4つ分の大きさが 64、その対数が 2、残りが 16。
 	assert_eq!(parts[0][..12], [0, 1, 0, 0, 0, 5, 0, 64, 0, 2, 0, 16]);
 
 	let mut cff = font(&[(1, "Mincho")], 400);
+
 	cff[12..16].copy_from_slice(b"CFF ");
 	let cff = collection(&[cff]);
+
 	assert_eq!(split_collection(&cff).unwrap()[0][..4], *b"OTTO");
 }
 
@@ -248,6 +266,7 @@ fn copies_only_the_recorded_length_of_repeated_tables() {
 
 	for large in 0..100 {
 		let mut tables = vec![(*b"TABL", 0); 100];
+
 		tables[large].1 = LENGTH;
 		let file = overlapping(1, &tables, LENGTH as usize);
 		let part = split_collection(&file).unwrap().remove(0);

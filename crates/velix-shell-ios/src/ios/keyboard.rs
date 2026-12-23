@@ -17,6 +17,7 @@ pub fn events(presses: &NSSet<UIPress>, down: bool, mtm: MainThreadMarker) -> Ve
 	let event = |press: objc2::rc::Retained<UIPress>| {
 		let key = press.key(mtm)?;
 		let usage = u16::try_from(key.keyCode().0).ok()?;
+
 		Some(KeyEvent {
 			down,
 			key: keys::key(usage, &key.characters().to_string()),
@@ -25,6 +26,7 @@ pub fn events(presses: &NSSet<UIPress>, down: bool, mtm: MainThreadMarker) -> Ve
 			modifiers: modifiers(key.modifierFlags()),
 		})
 	};
+
 	presses.iter().filter_map(event).collect()
 }
 

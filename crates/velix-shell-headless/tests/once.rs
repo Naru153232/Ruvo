@@ -8,6 +8,7 @@ use velix_protocol::{Asset, Module, ServerMessage, Style, Update};
 /// テストごとの作業場所を作る。
 fn directory(name: &str) -> PathBuf {
 	let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+
 	std::fs::create_dir_all(&path).unwrap();
 	path
 }
@@ -19,6 +20,7 @@ fn update(click: &str) -> String {
 		commit([['create',1,'button'],['root',1]]);
 		onEvent((id, type) => {{ if (type === 'click') {{ {click} }} }});"
 	);
+
 	ServerMessage::Update(Update {
 		reset_state: false,
 		rev: 1,
@@ -43,6 +45,7 @@ fn update(click: &str) -> String {
 /// 更新を書き出し、20x10の画面で実行する。
 fn run(directory: &Path, update: &str, arguments: &[&str]) -> Output {
 	let file = directory.join("update.json");
+
 	std::fs::write(&file, update).unwrap();
 	Command::new(env!("CARGO_BIN_EXE_velix-shell-headless"))
 		.arg(file)
@@ -63,6 +66,7 @@ fn center(directory: &Path) -> ((u32, u32), [u8; 4]) {
 	let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
 	let info = reader.next_frame(&mut pixels).unwrap();
 	let at = ((info.height / 2 * info.width + info.width / 2) * 4) as usize;
+
 	(
 		(info.width, info.height),
 		pixels[at..at + 4].try_into().unwrap(),
@@ -76,9 +80,11 @@ const RED: &str = "commit([['prop',1,'class','on']])";
 fn taps_change_the_picture() {
 	let directory = directory("taps");
 	let output = run(&directory, &update(RED), &[]);
+
 	assert!(output.status.success(), "{output:?}");
 	assert_eq!(center(&directory), ((40, 20), [0, 0, 255, 255]));
 	let output = run(&directory, &update(RED), &["--tap", "10,5"]);
+
 	assert!(output.status.success(), "{output:?}");
 	assert_eq!(center(&directory), ((40, 20), [255, 0, 0, 255]));
 }
@@ -89,6 +95,7 @@ fn problems_fail_the_run() {
 	let directory = directory("problems");
 	let broken = update("throw new Error('だめ')");
 	let output = run(&directory, &broken, &["--tap", "10,5"]);
+
 	assert!(!output.status.success());
 	assert!(String::from_utf8_lossy(&output.stdout).contains("だめ"));
 	assert!(!run(&directory, &broken, &["--tap", "10"]).status.success());
@@ -101,8 +108,10 @@ fn imported_images_are_drawn() {
 	let directory = directory("assets");
 	let mut data = Vec::new();
 	let mut encoder = png::Encoder::new(&mut data, 1, 1);
+
 	encoder.set_color(png::ColorType::Rgba);
 	let mut writer = encoder.write_header().unwrap();
+
 	writer.write_image_data(&[0, 255, 0, 128]).unwrap();
 	writer.finish().unwrap();
 	let update = ServerMessage::Update(Update {
@@ -123,8 +132,10 @@ fn imported_images_are_drawn() {
 		..Update::default()
 	});
 	let output = run(&directory, &update.to_json(), &[]);
+
 	assert!(output.status.success(), "{output:?}");
 	let [red, green, blue, _] = center(&directory).1;
+
 	assert!((126..=128).contains(&red) && green == 255 && red == blue);
 }
 
@@ -146,7 +157,9 @@ fn press_and_expect_labels() {
 			"押しました",
 		],
 	);
+
 	assert!(output.status.success(), "{output:?}");
+
 	for args in [
 		["--expect", "押しました"],
 		["--press", "ない"],

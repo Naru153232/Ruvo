@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 /// 親ディレクトリごとファイルを書く。
 fn write(root: &Path, path: &str, body: &str) {
 	let path = root.join(path);
+
 	fs::create_dir_all(path.parent().unwrap()).unwrap();
 	fs::write(path, body).unwrap();
 }
@@ -23,6 +24,7 @@ fn fake_source(dir: &Path) {
 		"Cargo.toml",
 		"[workspace]\nresolver = \"3\"\nmembers = [\"crates/*\"]\n",
 	);
+
 	for name in ["velix-engine", "velix-shell-headless"] {
 		write(
 			dir,
@@ -30,6 +32,7 @@ fn fake_source(dir: &Path) {
 			&format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n"),
 		);
 	}
+
 	write(dir, "crates/velix-engine/src/lib.rs", "");
 	write(
 		dir,
@@ -48,6 +51,7 @@ fn main() {
 /// 隔離した VELIX_HOME を使う velix コマンド。
 fn velix(source: &Path, home: &Path) -> Command {
 	let mut command = Command::new(env!("CARGO_BIN_EXE_velix"));
+
 	command.env("VELIX_HOME", home).env("VELIX_SOURCE", source);
 	command
 }
@@ -55,6 +59,7 @@ fn velix(source: &Path, home: &Path) -> Command {
 /// 代役の Engine の実行ファイル。
 fn fake_shell() -> PathBuf {
 	let bin = Path::new(env!("CARGO_BIN_EXE_velix"));
+
 	bin.parent().unwrap().join("examples/fake_shell")
 }
 
@@ -72,15 +77,19 @@ impl Drop for Kill {
 /// 条件に合う行がログに出るまで待つ。
 fn wait_line(log: &Path, what: impl Fn(&str) -> bool) -> String {
 	let start = Instant::now();
+
 	while start.elapsed() < Duration::from_secs(10) {
 		let text = fs::read_to_string(log).unwrap_or_default();
 		// 書き込み途中の行は見ない。
 		let complete = &text[..text.rfind('\n').map_or(0, |i| i + 1)];
+
 		if let Some(line) = complete.lines().find(|l| what(l)) {
 			return line.to_string();
 		}
+
 		std::thread::sleep(Duration::from_millis(20));
 	}
+
 	panic!(
 		"届きません: {}",
 		fs::read_to_string(log).unwrap_or_default()
@@ -96,6 +105,7 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 		dir.path().join("home"),
 		dir.path().join("app"),
 	);
+
 	fake_source(&source);
 	write(
 		&app,
@@ -109,6 +119,7 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 		.arg(&app)
 		.output()
 		.unwrap();
+
 	assert!(!early.status.success());
 	assert!(String::from_utf8_lossy(&early.stderr).contains("velix setup headless"));
 
@@ -119,6 +130,7 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 			.unwrap()
 	};
 	let first = setup();
+
 	assert!(
 		first.status.success(),
 		"{}",
@@ -130,6 +142,7 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 	// dev 中に cargo が呼ばれたら分かるようにする。
 	let marker = dir.path().join("cargo-was-called");
 	let shim = dir.path().join("shim/cargo");
+
 	write(
 		dir.path(),
 		"shim/cargo",
@@ -155,6 +168,7 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 			.unwrap(),
 	);
 	let full = wait_line(&log, |l| l.contains("\"rev\":1"));
+
 	assert!(
 		full.contains("src/App.tsx") && full.contains("src/app.css"),
 		"{full}"
@@ -170,17 +184,21 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 		.args(["cache", "--verify"])
 		.output()
 		.unwrap();
+
 	assert!(check.status.success());
 	let busy = velix(&source, &home)
 		.args(["cache", "--prune", "--apply"])
 		.output()
 		.unwrap();
+
 	assert!(!busy.status.success());
 	assert!(String::from_utf8_lossy(&busy.stderr).contains("使用中"));
 
 	let saved = Instant::now();
+
 	write(&app, "src/app.css", "view { width: 2px }");
 	let delta = wait_line(&log, |l| l.starts_with('{') && l.contains("\"rev\":2"));
+
 	println!("保存から受信まで {:?}", saved.elapsed());
 	assert!(
 		delta.contains("width: 2px") && delta.contains("\"modules\":[]"),
@@ -190,10 +208,12 @@ fn setup_then_dev_sends_only_changes_without_cargo() {
 	// 壊れた保存は送らず、直した保存で、CSS の import を消した分も含めて届く。
 	write(&app, "src/App.tsx", "export default (");
 	let diagnostic = wait_line(&log, |l| l.contains("\"type\":\"diagnostic\""));
+
 	assert!(diagnostic.contains("src/App.tsx"));
 	assert!(!fs::read_to_string(&log).unwrap().contains("\"rev\":3"));
 	write(&app, "src/App.tsx", "export default () => <text />;\n");
 	let fixed = wait_line(&log, |l| l.starts_with('{') && l.contains("\"rev\":3"));
+
 	assert!(fixed.contains("\"removed\":[\"src/app.css\"]"), "{fixed}");
 	assert!(
 		fs::read_to_string(&log)
@@ -211,6 +231,7 @@ fn hot_reload_disabled_keeps_the_initial_revision() {
 	let home = dir.path().join("home");
 	let app = dir.path().join("app");
 	let log = dir.path().join("log");
+
 	fake_source(&source);
 	write(
 		&app,
@@ -232,6 +253,7 @@ fn hot_reload_disabled_keeps_the_initial_revision() {
 			.unwrap(),
 	);
 	let first = wait_line(&log, |line| line.starts_with("second "));
+
 	assert!(first.contains("\"rev\":1") && first.contains("src/App.tsx"));
 	write(
 		&app,
@@ -242,6 +264,7 @@ fn hot_reload_disabled_keeps_the_initial_revision() {
 	std::thread::sleep(Duration::from_millis(650));
 	assert!(dev.0.try_wait().unwrap().is_none());
 	let messages = fs::read_to_string(&log).unwrap();
+
 	assert!(!messages.contains("\"rev\":2"), "{messages}");
 }
 
@@ -249,12 +272,15 @@ fn hot_reload_disabled_keeps_the_initial_revision() {
 #[test]
 fn unsupported_platforms_say_so() {
 	let dir = tempfile::tempdir().unwrap();
+
 	fake_source(dir.path());
+
 	for platform in ["windows", "linux"] {
 		let out = velix(dir.path(), dir.path())
 			.args(["dev", platform])
 			.output()
 			.unwrap();
+
 		assert!(!out.status.success());
 		assert!(
 			String::from_utf8_lossy(&out.stderr).contains("まだ対応していません"),
@@ -272,6 +298,7 @@ fn web_serves_cached_files_and_accepts_the_token() {
 		dir.path().join("home"),
 		dir.path().join("app"),
 	);
+
 	fake_source(&source);
 	write(
 		&source,
@@ -306,31 +333,39 @@ fn web_serves_cached_files_and_accepts_the_token() {
 				.map(|(_, url)| url.to_string())
 		})
 		.unwrap();
+
 	assert!(!page.contains("token") && !page.contains('#'));
 	let address = page.strip_suffix('/').unwrap();
 	let path = "/__velix/dev.json";
+
 	assert!(get(address, address, path).starts_with("HTTP/1.1 404"));
+
 	for extra in [
 		"Origin: https://other.example",
 		"Sec-Fetch-Site: cross-site",
 	] {
 		let headers = format!("X-Velix-Dev: 1\r\n{extra}\r\n");
+
 		assert!(get_with_headers(address, address, path, &headers).starts_with("HTTP/1.1 404"));
 	}
+
 	let settings = get_with_headers(
 		address,
 		address,
 		path,
 		"X-Velix-Dev: 1\r\nSec-Fetch-Site: same-origin\r\n",
 	);
+
 	assert!(settings.contains("Cache-Control: no-store"));
 	assert!(settings.contains("Cross-Origin-Resource-Policy: same-origin"));
 	let (_, body) = settings.split_once("\r\n\r\n").unwrap();
 	let config: serde_json::Value = serde_json::from_str(body).unwrap();
 	let scope = config["storageScope"].as_str().unwrap();
+
 	assert!(scope.len() == 64 && scope.bytes().all(|byte| byte.is_ascii_hexdigit()));
 	let token = config["token"].as_str().unwrap();
 	let url = config["url"].as_str().unwrap();
+
 	assert!(!page.contains(token));
 	assert!(get(address, address, "/").ends_with("<p>velix</p>"));
 	assert!(get(address, address, "/velix-shell-web.wasm").contains("application/wasm"));
@@ -339,8 +374,10 @@ fn web_serves_cached_files_and_accepts_the_token() {
 
 	let (mut socket, _) = tungstenite::connect(url).unwrap();
 	let hello = velix_protocol::EngineMessage::hello(token, "web").to_json();
+
 	socket.send(hello.into()).unwrap();
 	let full = socket.read().unwrap().into_text().unwrap();
+
 	assert!(full.contains("src/App.tsx"), "{full}");
 }
 
@@ -352,12 +389,14 @@ fn get(address: &str, host: &str, path: &str) -> String {
 /// 開発専用の設定取得と、通常の GET の違いを検証する。
 fn get_with_headers(address: &str, host: &str, path: &str, headers: &str) -> String {
 	let mut stream = TcpStream::connect(address).unwrap();
+
 	write!(
 		stream,
 		"GET {path} HTTP/1.1\r\nHost: {host}\r\n{headers}\r\n"
 	)
 	.unwrap();
 	let mut response = Vec::new();
+
 	stream.read_to_end(&mut response).unwrap();
 	String::from_utf8_lossy(&response).into_owned()
 }
