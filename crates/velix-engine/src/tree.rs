@@ -253,6 +253,12 @@ impl Tree {
 					editor.set_text(text);
 				}
 			}
+			"type" if text == "password" => {
+				// 隠す前に打った文字も残さない。
+				if let Some(editor) = &mut element.editor {
+					editor.forget_history();
+				}
+			}
 			_ => {}
 		}
 		match value.is_null() {

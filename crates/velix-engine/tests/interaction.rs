@@ -393,3 +393,31 @@ fn passwords_have_no_history() {
 	app.engine.edit(EditCommand::Undo);
 	assert_eq!(app.engine.text_input_state(), state("secre", 5..5));
 }
+
+/// 欄の属性をアプリの更新で変える。
+fn set_prop(app: &mut App, name: &str, value: &str) {
+	let code = format!("globalThis.__velix.commit([['prop',2,'{name}','{value}']]);");
+	app.update(vec![common::module("src/App.tsx", &code)], "");
+}
+
+/// 同じ文字を確定した後のアプリの変更は、前の入力に混ぜないことを確認する。
+#[test]
+fn unchanged_input_ends_before_app_changes() {
+	let mut app = input("");
+	app.engine.set_composing("日", 1..1);
+	app.engine.replace_text(None, "日");
+	set_prop(&mut app, "value", "別の文書");
+	assert!(!app.engine.can_undo());
+	app.engine.edit(EditCommand::Undo);
+	assert_eq!(app.engine.text_input_state().unwrap().text, "別の文書");
+}
+
+/// 文字を隠す欄に変わった時点で、それまでの履歴を忘れることを確認する。
+#[test]
+fn becoming_a_password_forgets_the_history() {
+	let mut app = input("");
+	app.engine.replace_text(None, "secret");
+	assert!(app.engine.can_undo());
+	set_prop(&mut app, "type", "password");
+	assert!(!app.engine.can_undo());
+}
