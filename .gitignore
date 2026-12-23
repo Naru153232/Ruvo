@@ -1,4 +1,16 @@
-/target
+# 各ワークスペースの成果物、ローカル設定、秘密情報を除外する。
+target/
+crates/*/Cargo.lock
 node_modules/
 dist/
+.velix/
 .DS_Store
+.env
+.env.*
+!.env.example
+*.xcuserstate
+xcuserdata/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
