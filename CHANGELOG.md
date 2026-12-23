@@ -10,6 +10,7 @@
 - `View`、`Text`、`Button`、`Input`、`Image` と、`state`、`computed`、`batch`、`effect`、フックと画面情報の購読を [SDK](docs/api/README.md) に追加しました。
 - [CSS](CSS_COMPATIBILITY.md) の基本的な Flexbox、変数、擬似クラス、メディアクエリ、トランジション、キーフレームと CSS Modules に対応しました。
 - `:where()` の引数がスタイルの優先順位を引き上げる問題を修正しました。
+- 画面を隠したときにフォーカスを解除し、以前のボタンや入力欄にキー操作、長押しや変換中の文字が届く問題を修正しました。
 - 数値の状態を動かす `animate` と `spring` を追加しました。停止、再開、途中終了と動きの軽減に対応します。
 - [初期サンプル](docs/examples/README.md) としてあいさつ、カウンター、文字入力、動きの比較を用意しました。
 

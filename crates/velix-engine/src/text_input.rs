@@ -139,7 +139,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// フォーカスした入力欄を編集し、変わったことをアプリに伝える。
 	fn edit_focused(&mut self, edit: impl FnOnce(&mut Editor)) -> bool {
+		self.refresh_input_focus();
 		let Some(id) = self.focused_input() else {
+			self.settle();
 			return false;
 		};
 		let editor = self.editor(id).expect("確認済み");

@@ -189,6 +189,148 @@ fn keyboard_moves_the_focus() {
 	assert!(!app.key("a"));
 }
 
+/// 画面を切り替えた後に、隠れたボタンへ Enter を送ったり編集を続けたりしない。
+#[test]
+fn hidden_controls_release_the_keyboard() {
+	let mut buttons = list();
+	assert!(buttons.key("Tab"));
+	buttons.update(vec![], ".list{display:none}");
+	buttons.engine.frame();
+	assert!(!buttons.key("Enter"));
+	assert!(!buttons.key("Tab"));
+	buttons.update(vec![], ".list{display:flex}");
+	buttons.engine.frame();
+	assert!(buttons.engine.semantics().iter().all(|node| !node.focused));
+	assert!(buttons.key("Tab"));
+	assert!(buttons.key("Enter"));
+
+	let mut editor = input("");
+	assert!(editor.engine.text_input_state().is_some());
+	editor.update(vec![], "view{display:none}");
+	editor.engine.frame();
+	assert!(editor.engine.text_input_state().is_none());
+	assert!(editor.record.borrow().text_input.is_none());
+}
+
+/// 描画を待っている間に届いた編集でも、消えた入力先へ文字を追加しない。
+#[test]
+fn pending_style_cancels_input_before_the_next_frame() {
+	let mut editor = input("");
+	editor.engine.apply_update(velix_protocol::Update {
+		rev: 2,
+		reset_state: false,
+		entry: "src/App.tsx".into(),
+		modules: vec![],
+		styles: vec![velix_protocol::Style {
+			id: "src/App.css".into(),
+			css: "input{visibility:hidden}".into(),
+		}],
+		assets: vec![],
+		removed: vec![],
+	});
+	editor.engine.replace_text(None, "前の画面への入力");
+	assert!(editor.engine.text_input_state().is_none());
+	assert!(editor.record.borrow().text_input.is_none());
+	assert!(!editor.texts().iter().any(|line| line.contains("入力")));
+}
+
+/// キーのハンドラーが表示を切り替えた場合は、既定のクリックと二重に実行しない。
+#[test]
+fn switching_screens_during_keydown_cancels_click() {
+	let mut app = App::new();
+	let code = r#"
+		const v = globalThis.__velix;
+		v.commit([['create',1,'view'],['create',2,'button'],['insert',1,2,null],['root',1]]);
+		v.onEvent((id, type, e) => {
+			if (type === 'keydown' && e.key === 'Enter') v.commit([['prop',1,'style','display:none']]);
+			if (type === 'blur' || type === 'click') console.log(type);
+		});
+	"#;
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		"button{height:40px}",
+	);
+	assert!(app.key("Tab"));
+	app.key("Enter");
+	app.engine.frame();
+	assert_eq!(app.record.borrow().logs, ["blur"]);
+}
+
+/// 押下から指を離すまでの間に画面を隠した場合、長押しもクリックも発生しない。
+#[test]
+fn switched_screens_cancel_pending_gestures() {
+	for (hide_on, delay) in [("pointerdown", 1000.0), ("pointerup", 0.0), ("focus", 0.0)] {
+		let mut app = App::new();
+		let code = format!(
+			r#"
+			const v = globalThis.__velix;
+			v.commit([['create',1,'view'],['create',2,'button'],['insert',1,2,null],['root',1]]);
+			v.onEvent((id, type) => {{
+				if (type === '{hide_on}') v.commit([['prop',1,'style','display:none']]);
+				if (type === 'click' || type === 'longpress') console.log(type);
+			}});
+		"#
+		);
+		app.update(
+			vec![common::module("src/App.tsx", &code)],
+			"button{height:40px}",
+		);
+		app.pointer(PointerKind::Touch, PointerPhase::Down, 5.0, 5.0);
+		app.advance(delay);
+		app.pointer(PointerKind::Touch, PointerPhase::Up, 5.0, 5.0);
+		assert!(app.record.borrow().logs.is_empty(), "{hide_on}");
+		assert!(!app.engine.accessibility_activate(2));
+	}
+}
+
+/// 表示中のボタンは短いタップと長押しを区別し、1 回だけ通知する。
+#[test]
+fn visible_gestures_still_fire_once() {
+	let mut app = App::new();
+	let code = r#"
+		const v = globalThis.__velix;
+		v.commit([['create',1,'view'],['create',2,'button'],['insert',1,2,null],['root',1]]);
+		v.onEvent((id, type) => {
+			if (type === 'click' || type === 'longpress') console.log(type);
+		});
+	"#;
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		"button{height:40px}",
+	);
+	for delay in [10.0, 1000.0] {
+		app.pointer(PointerKind::Touch, PointerPhase::Down, 5.0, 5.0);
+		app.advance(delay);
+		app.pointer(PointerKind::Touch, PointerPhase::Up, 5.0, 5.0);
+	}
+	assert_eq!(app.record.borrow().logs, ["click", "longpress"]);
+}
+
+/// 無効になった祖先の下でフォーカスを取り直したり、ボタンを押したりしない。
+#[test]
+fn disabled_parent_blocks_pointer_and_keyboard() {
+	let mut app = App::new();
+	let code = r#"
+		const v = globalThis.__velix;
+		v.commit([['create',1,'view'],['create',2,'button'],['insert',1,2,null],['root',1]]);
+		v.onEvent((id, type) => {
+			if (type === 'pointerdown') v.commit([['prop',1,'disabled',true]]);
+			if (type === 'focus' || type === 'click') console.log(type);
+		});
+	"#;
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		"button{height:40px}",
+	);
+	app.pointer(PointerKind::Touch, PointerPhase::Down, 5.0, 5.0);
+	app.pointer(PointerKind::Touch, PointerPhase::Up, 5.0, 5.0);
+	app.click(5.0, 5.0);
+	assert!(!app.key("Tab"));
+	assert!(!app.key("Enter"));
+	assert!(!app.engine.accessibility_activate(2));
+	assert!(app.record.borrow().logs.is_empty());
+}
+
 /// 逆向きの範囲を渡すと、終わりがキャレットになることを確認する。
 #[test]
 fn selection_can_be_reversed() {

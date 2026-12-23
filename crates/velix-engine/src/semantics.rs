@@ -34,18 +34,23 @@ fn text_of(tree: &Tree, id: NodeId) -> String {
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 支援技術から要素を操作する。古い一覧の ID で非表示の要素を押さない。
 	pub fn accessibility_activate(&mut self, id: NodeId) -> bool {
-		let Some(target) = self.semantics().into_iter().find(|node| node.id == id) else {
-			return false;
-		};
-		if target.disabled || !matches!(target.role, Role::Button | Role::TextInput) {
-			return false;
-		}
-		self.focus(Some(id), true);
-		if target.role == Role::Button {
-			self.press_button(id);
+		self.refresh_input_focus();
+		let target = self.semantics().into_iter().find(|node| {
+			node.id == id && !node.disabled && matches!(node.role, Role::Button | Role::TextInput)
+		});
+		let mut activated = false;
+		if let Some(target) = target {
+			self.focus(Some(id), true);
+			// フォーカスの通知中にアプリが別の画面を表示する場合がある。
+			self.refresh_input_focus();
+			activated = self.tree.interaction.focus == Some(id)
+				&& self.semantics().iter().any(|node| node.id == id);
+			if activated && target.role == Role::Button {
+				self.press_button(id);
+			}
 		}
 		self.settle();
-		true
+		activated
 	}
 
 	/// 画面にある、読み上げや操作の対象を、表示の順に返す。

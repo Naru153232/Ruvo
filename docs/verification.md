@@ -31,7 +31,7 @@
 | 検証 | 結果 |
 |---|---|
 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | 成功 |
-| `cargo test --locked --workspace` | 通常 301 件成功。標準で保留の 5 件も個別に実行して成功 |
+| `cargo test --locked --workspace` | 通常 307 件成功。標準で保留の 5 件も個別に実行して成功 |
 | 個別に実行した 5 件 | Node.js を使う型エラーからの復帰と再整形、AVD 接続、QuickJS と JavaScriptCore の反復更新 |
 | SDK と Web | TypeScript の厳密な型検査、SDK 35 件、Web 7 件、SDK 単体の Hello とカウンター例が成功 |
 | サンプル | 4 件とも lint と format の検査に合格。ガイドの TSX と設定の実行、同一操作の PNG 比較、失敗時のファイル保護も確認 |

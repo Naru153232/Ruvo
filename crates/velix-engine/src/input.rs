@@ -8,7 +8,7 @@ use velix_platform::{
 	PointerPhase, TextSystem, Time, WheelEvent,
 };
 
-use crate::css::style::{Overflow, Position};
+use crate::css::style::{Display, Overflow, Position};
 use crate::engine::Engine;
 use crate::hit::{hit, screen_rect, scroll_range};
 use crate::text_input::Caret;
@@ -121,6 +121,15 @@ pub(crate) fn is_disabled(tree: &Tree, id: NodeId) -> bool {
 	tree.path(id).any(|id| tree.nodes[&id].is_disabled())
 }
 
+/// 入力の途中で対象を削除したり、親ごと隠したり、無効にした場合を除く。
+fn input_available(tree: &Tree, id: NodeId) -> bool {
+	tree.get(id).is_some_and(|node| !node.style.text.hidden)
+		&& tree.path(id).all(|ancestor| {
+			let node = &tree.nodes[&ancestor];
+			!node.is_disabled() && node.style.layout.display != Display::None
+		})
+}
+
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
 	pub(crate) fn pointer(&mut self, event: PointerEvent) -> bool {
@@ -167,7 +176,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.set_active(Some(target));
 		}
 		// 指ではスクロールかもしれないので、離すまでフォーカスを動かさない。
-		if event.kind != PointerKind::Touch && primary {
+		if event.kind != PointerKind::Touch && primary && enabled {
 			self.focus(focus_target(&self.tree, target), false);
 			self.press_text(event.id, target, point, now);
 		}
@@ -273,13 +282,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			return true;
 		}
-		if self.tree.get(press.target).is_none() {
+		self.refresh_input_focus();
+		if !input_available(&self.tree, press.target) {
 			return true;
 		}
-		if !is_disabled(&self.tree, press.target) {
-			self.emit(press.target, "pointerup", pointer_payload(&event));
-		}
+		self.emit(press.target, "pointerup", pointer_payload(&event));
 		if !press.clicks {
+			return true;
+		}
+		self.refresh_input_focus();
+		if !input_available(&self.tree, press.target) {
 			return true;
 		}
 		// 押した要素と離した要素の、共通の祖先がクリックを受ける。
@@ -290,6 +302,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if event.kind == PointerKind::Touch {
 				let focus = focus_target(&self.tree, target);
 				self.focus(focus, false);
+				self.refresh_input_focus();
+				if !input_available(&self.tree, target) {
+					return true;
+				}
 				let is_input = |node: &Node| node.tag() == "input";
 				// フォーカスの通知の中で、アプリが消していることがある。
 				if focus == Some(target) && self.tree.get(target).is_some_and(is_input) {
@@ -325,7 +341,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 		}
 		for (target, point) in targets {
-			self.emit(target, "longpress", point_payload(point));
+			self.refresh_input_focus();
+			if input_available(&self.tree, target) {
+				self.emit(target, "longpress", point_payload(point));
+			}
 		}
 		if self.input.caret.blink(now) {
 			self.dirty = true;
@@ -373,8 +392,27 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
+	/// 切り替え前の画面や無効になった要素がキー入力を受け続けないようにする。
+	fn release_hidden_focus(&mut self) {
+		let Some(id) = self.tree.interaction.focus else {
+			return;
+		};
+		if !input_available(&self.tree, id) {
+			self.focus(None, false);
+		}
+	}
+
+	/// 保存やイベントで表示が変わり、描画より先に次のキーが届いたときにも更新する。
+	pub(crate) fn refresh_input_focus(&mut self) {
+		if !self.tree.restyle.is_empty() || self.tree.needs_layout {
+			self.update_layout(self.platform.now());
+		}
+		self.release_hidden_focus();
+	}
+
 	/// 配置の後に、ホバーと、フォーカスした要素の位置を合わせる。
 	pub(crate) fn after_layout(&mut self) {
+		self.release_hidden_focus();
 		if std::mem::take(&mut self.input.reveal_focus)
 			&& let Some(id) = self.tree.interaction.focus
 		{
@@ -548,6 +586,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// キーを処理する。文字の編集はしない。使ったかを返す。
 	pub(crate) fn key(&mut self, event: &KeyEvent) -> bool {
+		self.refresh_input_focus();
 		let target = self.tree.interaction.focus.or(self.tree.root);
 		let payload = json!({
 			"key": event.key,
@@ -563,6 +602,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if self.emit(id, kind, payload) {
 			return true;
 		}
+		// キー処理中の画面切り替えで、隠れたボタンに既定のクリックを送らない。
+		self.refresh_input_focus();
 		let focus = self.tree.interaction.focus;
 		let is_button = focus.is_some_and(|id| {
 			self.tree.nodes[&id].tag() == "button" && !is_disabled(&self.tree, id)
@@ -592,7 +633,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let mut stack: Vec<NodeId> = self.tree.root.into_iter().collect();
 		while let Some(id) = stack.pop() {
 			let node = &self.tree.nodes[&id];
-			if node.style.layout.display == crate::css::style::Display::None {
+			if node.style.layout.display == Display::None || node.is_disabled() {
 				continue;
 			}
 			if is_focusable(&self.tree, id) && !node.style.text.hidden {
