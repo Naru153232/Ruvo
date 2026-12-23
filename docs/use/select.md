@@ -22,7 +22,7 @@ const time = state("09:00");
 <TimePicker value={time.value} minuteStep={5} onChange={(next) => (time.value = next)} />;
 ```
 
-- `Select` は、押すと欄の下に一覧を開きます。
+- `Select` は、押すと欄の下に一覧を開きます。候補を選ぶと一覧を閉じ、フォーカスを開くボタンに戻します。
 - `DatePicker` の値は `YYYY-MM-DD` です。月の日数を超える日は末日にします。年の範囲は `minYear` と `maxYear` で指定します。
 - `TimePicker` の値は `HH:MM` です。
 - 各 OS の標準の選択画面は使いません。

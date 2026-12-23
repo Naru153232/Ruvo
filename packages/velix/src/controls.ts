@@ -8,7 +8,7 @@ import type {
 	PointerEvent,
 	VNode,
 } from "velix/jsx-runtime";
-import { useState } from "velix/state";
+import { useEffect, useState } from "velix/state";
 
 type ViewProps = ElementProps["view"];
 
@@ -123,7 +123,15 @@ export const Icon: Component<IconProps> = (props) => {
 /** 範囲の中の値を、押す、ドラッグする、矢印キーで選ぶ。 */
 export const Slider: Component<SliderProps> = (props) => {
 	const { value, min = 0, max = 100, step = 1, onChange, disabled, ...rest } = props;
-	const [dragging, setDragging] = useState(false);
+	/** ドラッグしているポインターの番号。ほかの指の操作は受けない。 */
+	const [owner, setOwner] = useState<number | null>(null);
+
+	useEffect(() => {
+		if (disabled) {
+			setOwner(null);
+		}
+	}, [disabled]);
+
 	const span = max > min ? max - min : 0;
 	const unit = step > 0 ? step : 1;
 
@@ -152,6 +160,13 @@ export const Slider: Component<SliderProps> = (props) => {
 		const ratio = Math.min(Math.max(event.offsetX / event.width, 0), 1);
 
 		change(min + Math.round((ratio * span) / unit) * unit);
+	};
+
+	/** ドラッグしているポインターが離れたら終える。 */
+	const release = (event: PointerEvent): void => {
+		if (owner === event.pointerId) {
+			setOwner(null);
+		}
 	};
 
 	/** 矢印キーと支援技術の増減を処理する。 */
@@ -184,16 +199,20 @@ export const Slider: Component<SliderProps> = (props) => {
 		disabled,
 		...rest,
 		onPointerDown: (event: PointerEvent) => {
-			setDragging(true);
+			if (owner !== null && owner !== event.pointerId) {
+				return;
+			}
+
+			setOwner(event.pointerId);
 			pick(event);
 		},
 		onPointerMove: (event: PointerEvent) => {
-			if (dragging) {
+			if (owner === event.pointerId) {
 				pick(event);
 			}
 		},
-		onPointerUp: () => setDragging(false),
-		onPointerCancel: () => setDragging(false),
+		onPointerUp: release,
+		onPointerCancel: release,
 		onKeyDown: press,
 		children: [track, thumb],
 	});

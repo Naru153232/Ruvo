@@ -94,6 +94,8 @@ pub struct Tree {
 	pub interaction: Interaction,
 	/// 戻る操作を受ける画面や重ねた部品。後に指定したものほど手前とみなす。
 	pub back_targets: Vec<NodeId>,
+	/// フォーカスした要素が消えたときに、代わりを探す範囲。次の確認で使う。
+	pub focus_return: Option<NodeId>,
 	/// 子孫も含めてスタイルを計算し直す要素。
 	pub restyle: Vec<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
@@ -337,6 +339,9 @@ impl Tree {
 
 	/// 子孫ごと消す。
 	pub fn remove(&mut self, id: NodeId) {
+		let parent = self.nodes.get(&id).and_then(|node| node.parent);
+		let mut lost_focus = false;
+
 		self.detach(id);
 		let mut stack = vec![id];
 
@@ -373,12 +378,21 @@ impl Tree {
 			} = &mut self.interaction;
 
 			active.retain(|_, target| *target != id);
+			lost_focus |= *focus == Some(id);
 
 			for slot in [hover, focus] {
 				if *slot == Some(id) {
 					*slot = None;
 				}
 			}
+		}
+
+		if lost_focus && let Some(parent) = parent {
+			self.focus_return = self.path(parent).find(|id| {
+				let element = self.get(*id).and_then(Node::element);
+
+				element.is_some_and(|element| element.flag("velixFocusScope"))
+			});
 		}
 	}
 
