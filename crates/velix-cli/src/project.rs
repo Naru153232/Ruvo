@@ -104,11 +104,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	write_sdk(root)?;
 	println!("{} を作成しました。", root.display());
 
-	if !has_typescript(root, source) {
-		eprintln!(
-			"型検査用の TypeScript が見つかりません。作成先で npm install を実行してください。"
-		);
-	}
+	crate::doctor::report_missing(root, source);
 
 	let target = if cfg!(target_os = "macos") {
 		"macos"
