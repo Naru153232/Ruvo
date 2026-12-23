@@ -159,7 +159,10 @@ fn nested_safe_area_views_do_not_double() {
 fn divider_stays_visible_when_centered() {
 	let css = ".root{align-items:center;justify-content:center}";
 
-	assert_eq!(place("root", &["velix-divider"], css)[0][2..], [400.0, 1.0]);
+	assert_eq!(
+		place("root", &["velix-divider"], css)[0][2..],
+		[400.0, 1.0]
+	);
 	assert_eq!(
 		place("velix-row root", &["velix-divider"], css)[0][2..],
 		[1.0, 300.0]

@@ -235,7 +235,13 @@ fn implementation(
 		) => Some("velix/core"),
 		(
 			"velix",
-			"Column" | "Container" | "Divider" | "Row" | "SafeAreaView" | "ScrollView" | "Spacer",
+			"Column"
+				| "Container"
+				| "Divider"
+				| "Row"
+				| "SafeAreaView"
+				| "ScrollView"
+				| "Spacer",
 		) => Some("velix/layout"),
 		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
 		("velix/device", "DeviceError") => Some("velix/operation"),
