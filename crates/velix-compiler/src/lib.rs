@@ -17,6 +17,7 @@ mod css_modules;
 mod diagnostics;
 mod keys;
 mod module;
+mod package;
 mod references;
 mod resolve;
 mod script;

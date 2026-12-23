@@ -44,7 +44,13 @@ pub struct Scripts {
 
 /// 共通の土台を評価する。
 pub fn start(js: &mut impl JsEngine) -> Result<(), ScriptError> {
-	js.eval("velix:bootstrap", include_str!("bootstrap.js"))
+	let source = concat!(
+		"(() => {\n",
+		include_str!("bootstrap.js"),
+		include_str!("development.js"),
+		"installVelixRuntime(developmentModules);\n})();"
+	);
+	js.eval("velix:bootstrap", source)
 }
 
 /// 土台の関数を呼ぶ。土台は例外を外へ出さないので、失敗はJSエンジン自体の問題を表す。

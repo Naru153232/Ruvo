@@ -45,6 +45,35 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 空の画面で始める。JSエンジンが動かないときだけ失敗する。
 	pub fn new(platform: P, mut js: J, text: T, viewport: Viewport) -> Result<Self, ScriptError> {
 		script::start(&mut js)?;
+		Ok(Self::initialize(platform, js, text, viewport))
+	}
+
+	/// ビルド時に確定したモジュールを一度だけ起動する。配布ホストからソースを受け取らない。
+	pub fn from_package(
+		platform: P,
+		js: J,
+		text: T,
+		viewport: Viewport,
+		styles: Vec<velix_protocol::Style>,
+	) -> Result<Self, ScriptError> {
+		let mut engine = Self::initialize(platform, js, text, viewport);
+		engine.apply_styles(styles, &[]);
+		let started = engine.js.call("start", "")?;
+		if let Some(error) = engine.collect().into_iter().next() {
+			return Err(error);
+		}
+		if started != "true" {
+			return Err(ScriptError {
+				message: "アプリの開始に失敗しました".to_owned(),
+				..Default::default()
+			});
+		}
+		engine.settle();
+		Ok(engine)
+	}
+
+	/// JS の受け口を用意した後、最初のアプリ評価よりも先に画面の寸法を伝える。
+	fn initialize(platform: P, js: J, text: T, viewport: Viewport) -> Self {
 		let mut engine = Self {
 			platform,
 			js,
@@ -64,7 +93,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		engine.emit(0, "viewport", viewport_payload(&viewport));
 		engine.settle();
-		Ok(engine)
+		engine
 	}
 
 	/// ホストが渡した値を変更できる形で返す。

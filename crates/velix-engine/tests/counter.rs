@@ -186,3 +186,53 @@ fn repeated_quickjs() {
 fn repeated_javascriptcore() {
 	repeated(velix_js_jsc::JscEngine::new().unwrap(), "JavaScriptCore");
 }
+
+/// 固定したモジュールだけで同じアプリを起動し、開発用の更新機能が公開されていないことを確認する。
+fn packaged<J: JsEngine>(mut js: J) {
+	use common::{Record, TestPlatform, TestText};
+	use std::{cell::RefCell, rc::Rc};
+	let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/counter");
+	let files = Compiler::new(root, ENTRY).build_all().unwrap();
+	let source = files.bundle().unwrap();
+	assert!(!source.contains("collectStale"));
+	js.eval("application.js", &source).unwrap();
+	js.eval(
+		"check.js",
+		"if ('apply' in __velixHost || 'define' in __velixHost) throw Error('dev');",
+	)
+	.unwrap();
+	let mut engine = velix_engine::Engine::from_package(
+		TestPlatform(Rc::new(RefCell::new(Record::default()))),
+		js,
+		TestText,
+		Viewport::new(390.0, 844.0, 2.0),
+		files.styles,
+	)
+	.unwrap();
+	let texts = engine
+		.frame()
+		.commands
+		.iter()
+		.filter_map(|c| match c {
+			Command::Text(run) => Some(run.text.as_str()),
+			_ => None,
+		})
+		.collect::<Vec<_>>();
+	assert_eq!(
+		texts,
+		["Velix", "My first Velix app", "0", "−", "＋", "リセット"]
+	);
+}
+
+/// 同梱 JS を QuickJS で起動する。
+#[test]
+fn packaged_quickjs() {
+	packaged(QuickJsEngine::new().unwrap());
+}
+
+/// 同梱 JS を JavaScriptCore で起動する。
+#[cfg(target_vendor = "apple")]
+#[test]
+fn packaged_javascriptcore() {
+	packaged(velix_js_jsc::JscEngine::new().unwrap());
+}

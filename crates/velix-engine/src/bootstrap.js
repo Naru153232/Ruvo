@@ -2,14 +2,14 @@
  * アプリのJSを動かすための共通の土台。Engineの起動時に1回だけ評価する。
  *
  * 主な機能
- * - モジュールの登録、読み込み、変更のあった部分だけの再評価
+ * - モジュールの読み込みと公開値の解決
  * - `globalThis.__velix`(SDKが使う画面の操作)
  * - タイマー、console、エラーの位置の読み取り
  *
  * EngineとJSのやり取りは、どのJSエンジンでも使えるように文字列だけで行う。JSが残した結果は
  * ためておき、Engineが `drain` でまとめて受け取る。
  */
-(() => {
+function installVelixRuntime(provideModules) {
 	const global = globalThis;
 	if (global.__velixHost) return;
 	const isBrowser = typeof document !== "undefined" || typeof WorkerGlobalScope !== "undefined";
@@ -57,11 +57,6 @@
 
 	/** 読み込み済みのモジュール。`exports` が `null` なら、まだ評価していない。 */
 	const modules = new Map();
-	/** 受け取ったが、まだ反映していない関数。 */
-	const pending = new Map();
-	/** 前の更新で評価に失敗し、次の更新でもう一度評価するもの。 */
-	let retry = new Set();
-
 	/** モジュールを、まだなら評価して、公開しているものを返す。 */
 	function load(id, importer) {
 		importer?.deps.add(id);
@@ -83,46 +78,6 @@
 			async (next) => load(next, record),
 		);
 		return exports;
-	}
-
-	/** 変わったモジュールと、それを読み込んでいるモジュールをすべて集める。 */
-	function collectStale() {
-		const stale = new Set([...pending.keys(), ...retry]);
-		for (let size = -1; size !== stale.size; ) {
-			size = stale.size;
-			for (const [id, record] of modules) {
-				const affected = [...record.deps].some((dep) => stale.has(dep) || !modules.has(dep));
-				if (affected) stale.add(id);
-			}
-		}
-		return stale;
-	}
-
-	/**
-	 * 受け取ったモジュールを反映する。評価し直すのは、変わったものと、それを使うものだけ。
-	 * 失敗したら、画面で動いている前の状態に戻す。
-	 */
-	function apply({ entry, removed }) {
-		const before = new Map(modules);
-		for (const id of removed) modules.delete(id);
-		const stale = collectStale();
-		for (const id of stale) {
-			const run = pending.get(id) ?? modules.get(id)?.run;
-			if (run) modules.set(id, { run, exports: null, deps: new Set() });
-		}
-		pending.clear();
-		const done = guard(() => void load(entry, null));
-		retry = done ? new Set() : stale;
-		if (!done) {
-			for (const id of stale) {
-				const record = modules.get(id);
-				const old = before.get(id);
-				if (!record) continue;
-				const { exports, deps } = old ?? { exports: null, deps: record.deps };
-				modules.set(id, { run: record.run, exports, deps });
-			}
-		}
-		return done;
 	}
 
 	// ---- エラー ----
@@ -236,15 +191,7 @@
 
 	/** Engineが呼ぶ関数。引数と戻り値は文字列。 */
 	global.__velixHost = {
-		/** モジュールの関数を受け取る。Engineが評価するコードから呼ばれる。 */
-		define(id, run) {
-			pending.set(id, run);
-		},
-		/** 受け取ったモジュールを反映し、成功したら `"true"` を返す。 */
-		apply: (json) => String(apply(JSON.parse(json))),
-		/** 次の更新で評価し直す必要があるかを返す。 */
-		isStale: (json) =>
-			String(pending.size > 0 || retry.size > 0 || !modules.get(JSON.parse(json))?.exports),
+		...provideModules(modules, load, guard),
 		/** イベントを配り、アプリが処理したら `"true"` を返す。 */
 		event(json) {
 			const { now, id, type, payload } = JSON.parse(json);
@@ -279,4 +226,4 @@
 			return result;
 		},
 	};
-})();
+}
