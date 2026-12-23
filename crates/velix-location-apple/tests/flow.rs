@@ -7,8 +7,10 @@ use velix_platform::LocationPermission as Permission;
 /// 番号1の依頼を受け付け、許可状態を渡して始める。
 fn started(permission: Permission) -> (Flow, Step) {
 	let mut flow = Flow::new();
+
 	flow.accept(1).unwrap();
 	let step = flow.begin(1, permission);
+
 	(flow, step)
 }
 
@@ -16,6 +18,7 @@ fn started(permission: Permission) -> (Flow, Step) {
 #[test]
 fn granted_locates_once() {
 	let (mut flow, step) = started(Permission::Granted);
+
 	assert_eq!(step, Step::Locate);
 	assert!(flow.finish());
 	assert!(!flow.finish());
@@ -26,6 +29,7 @@ fn granted_locates_once() {
 #[test]
 fn asks_before_locating() {
 	let (mut flow, step) = started(Permission::Prompt);
+
 	assert_eq!(step, Step::Ask);
 	// OS は準備ができた時点の、まだ未選択の状態も知らせてくる。
 	assert_eq!(flow.permission_changed(Permission::Prompt), Step::Wait);
@@ -41,6 +45,7 @@ fn refusal_never_locates() {
 	assert_eq!(started(Permission::Denied).1, Step::Fail(Denied));
 	assert_eq!(started(Permission::Unknown).1, Step::Fail(Unavailable));
 	let (mut flow, _) = started(Permission::Prompt);
+
 	assert_eq!(
 		flow.permission_changed(Permission::Denied),
 		Step::Fail(Denied)
@@ -53,6 +58,7 @@ fn refusal_never_locates() {
 #[test]
 fn cancelled_request_never_locates() {
 	let (mut flow, _) = started(Permission::Prompt);
+
 	assert!(flow.cancel(1));
 	assert_eq!(flow.permission_changed(Permission::Granted), Step::Wait);
 	assert!(!flow.finish());
@@ -62,6 +68,7 @@ fn cancelled_request_never_locates() {
 #[test]
 fn cancelled_before_beginning() {
 	let mut flow = Flow::new();
+
 	flow.accept(1).unwrap();
 	assert!(flow.cancel(1));
 	flow.accept(2).unwrap();
@@ -73,6 +80,7 @@ fn cancelled_before_beginning() {
 #[test]
 fn revoked_while_locating() {
 	let (mut flow, _) = started(Permission::Granted);
+
 	assert_eq!(
 		flow.permission_changed(Permission::Denied),
 		Step::Fail(Denied)
@@ -84,6 +92,7 @@ fn revoked_while_locating() {
 #[test]
 fn one_request_at_a_time() {
 	let (mut flow, _) = started(Permission::Granted);
+
 	assert_eq!(flow.accept(2), Err(Busy));
 	assert!(!flow.cancel(2));
 	assert!(flow.finish());

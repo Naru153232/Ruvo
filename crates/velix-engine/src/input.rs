@@ -440,6 +440,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if !press.scrolls && self.tree.get(press.target).is_some() {
 			let payload = pointer_payload(&self.tree, press.target, &event);
+
 			self.emit(press.target, "pointercancel", payload);
 		}
 

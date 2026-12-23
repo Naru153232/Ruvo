@@ -9,6 +9,7 @@ use std::process::Command;
 fn check_warns_about_unsupported_css() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path();
+
 	fs::write(
 		root.join("tsconfig.json"),
 		r#"{"compilerOptions":{"strict":true,"types":[],"lib":["es2022"]}}"#,
@@ -28,6 +29,7 @@ fn check_warns_about_unsupported_css() {
 		.output()
 		.unwrap();
 	let text = String::from_utf8_lossy(&out.stderr);
+
 	assert!(out.status.success(), "{text}");
 	assert!(text.contains("警告 app.css:3 "), "{text}");
 	assert!(text.contains("backgroud-color"), "{text}");

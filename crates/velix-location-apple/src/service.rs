@@ -85,6 +85,7 @@ thread_local! {
 pub fn available() -> bool {
 	MainThreadMarker::new().is_some() && {
 		let bundle = NSBundle::mainBundle();
+
 		bundle.bundleIdentifier().is_some()
 			&& bundle
 				.objectForInfoDictionaryKey(&NSString::from_str(PURPOSE))
@@ -95,6 +96,7 @@ pub fn available() -> bool {
 /// 測位も許可画面の表示もせず、今の許可状態を返す。
 pub fn permission() -> Result<LocationPermission, DeviceError> {
 	let mtm = ready()?;
+
 	Ok(status(&manager(mtm)))
 }
 
@@ -111,6 +113,7 @@ pub fn start<T: MainThreadOnly + Message + 'static>(
 	FLOW.with_borrow_mut(|flow| flow.accept(token))?;
 
 	let view = Weak::from_retained(&view.retain());
+
 	REPLY.set(Some(Box::new(move |reply| {
 		if let Some(view) = view.load() {
 			finish(&view, token, reply);
@@ -165,15 +168,18 @@ fn manager(mtm: MainThreadMarker) -> Retained<CLLocationManager> {
 			// Service が窓口と同じ期間所有する。精度の定数は変更されない。
 			let manager = unsafe {
 				let manager = CLLocationManager::new();
+
 				manager.setDesiredAccuracy(kCLLocationAccuracyReduced);
 				manager.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
 				manager
 			};
+
 			Service {
 				manager,
 				_delegate: delegate,
 			}
 		});
+
 		service.manager.clone()
 	})
 }
@@ -217,6 +223,7 @@ fn status(manager: &CLLocationManager) -> LocationPermission {
 /// 将来の不明な状態を許可とみなさない。管理者による制限は拒否として扱う。
 fn convert(status: CLAuthorizationStatus) -> LocationPermission {
 	use CLAuthorizationStatus as S;
+
 	match status {
 		S::NotDetermined => LocationPermission::Prompt,
 		S::AuthorizedAlways | S::AuthorizedWhenInUse => LocationPermission::Granted,
@@ -282,6 +289,7 @@ mod tests {
 	#[test]
 	fn reads_a_rounded_position() {
 		let fix = read(&sample(12.346, -45.676, 20.0)).ok().unwrap();
+
 		assert_eq!(fix.into_parts(), (12.35, -45.68, 20.0, 1500));
 	}
 
