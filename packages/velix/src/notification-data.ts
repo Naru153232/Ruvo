@@ -24,22 +24,40 @@ export interface NotificationService {
 
 /** 将来ほかの権限を増やしても未知の名前を通知の許可として扱わない。 */
 export function validateName(name: unknown): void {
-	if (name !== "notifications") throw new DeviceError("invalid");
+	if (name !== "notifications") {
+		throw new DeviceError("invalid");
+	}
 }
 
 /** ホストから渡った状態を検証してからアプリに返す。 */
 export function permissionState(value: unknown): PermissionState {
-	if (value === "prompt" || value === "granted" || value === "denied") return value;
+	if (value === "prompt" || value === "granted" || value === "denied") {
+		return value;
+	}
+
 	throw new DeviceError("io");
 }
 
 /** タイトルは一行、本文は改行を許す。NUL や制御文字を OS に渡さない。 */
 export function validateMessage(value: unknown): Required<NotificationMessage> {
-	if (!value || typeof value !== "object" || Array.isArray(value)) throw new DeviceError("invalid");
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		throw new DeviceError("invalid");
+	}
+
 	const { title, body = "" } = value as Record<string, unknown>;
-	if (typeof title !== "string" || typeof body !== "string") throw new DeviceError("invalid");
-	if (byteLength(title, 256) > 256 || byteLength(body, 1024) > 1024) throw new DeviceError("too_large");
+
+	if (typeof title !== "string" || typeof body !== "string") {
+		throw new DeviceError("invalid");
+	}
+
+	if (byteLength(title, 256) > 256 || byteLength(body, 1024) > 1024) {
+		throw new DeviceError("too_large");
+	}
+
 	if (!title.trim() || /[\x00-\x1f\x7f\u2028\u2029]/.test(title)
-		|| /[\x00-\x09\x0b-\x1f\x7f]/.test(body)) throw new DeviceError("invalid");
+		|| /[\x00-\x09\x0b-\x1f\x7f]/.test(body)) {
+		throw new DeviceError("invalid");
+	}
+
 	return { title, body };
 }
