@@ -31,15 +31,15 @@ impl HostView {
 		let (result, mut requests) = self.run(action)?;
 		loop {
 			let images = std::mem::take(&mut requests.images);
+			let released = std::mem::take(&mut requests.released);
 			self.apply(requests);
-			if images.is_empty() {
+			if images.is_empty() && released.is_empty() {
 				return Some(result);
 			}
 			let reply = self.run(|host| {
-				for id in images {
-					let result = Err("macOS ではまだ画像を読み込めません".to_owned());
-					host.engine.handle(Event::ImageLoaded { id, result });
-				}
+				host.finish_images(images);
+				// 読み込みと解放が同時に届くことがあるので、解放を後にする。
+				host.release_images(&released);
 			});
 			let Some(((), next)) = reply else {
 				return Some(result);
