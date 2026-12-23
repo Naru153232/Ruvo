@@ -377,12 +377,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if !self.needs_frame() {
 			return &self.scene;
 		}
+		self.snapshot_frame()
+	}
+
+	/// 支援技術や開発時の明示的な変更を1枚に反映する。
+	/// 背面では JS のフレーム処理や慣性スクロールを進めず、次の描画も予約しない。
+	pub fn snapshot_frame(&mut self) -> &Scene {
 		let now = self.platform.now();
-		if self.js_frame {
-			self.run_script("frame", now);
-			self.collect_and_report();
+		if !self.background {
+			if self.js_frame {
+				self.run_script("frame", now);
+				self.collect_and_report();
+			}
+			self.fling(now);
 		}
-		self.fling(now);
 		self.update_layout(now);
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。

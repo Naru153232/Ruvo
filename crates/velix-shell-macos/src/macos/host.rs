@@ -82,7 +82,7 @@ impl Host {
 
 	/// 今の画面を描く。
 	pub fn draw(&mut self) -> Option<CFRetained<CGImage>> {
-		let frame = self.renderer.draw(self.engine.frame());
+		let frame = self.renderer.draw(self.engine.snapshot_frame());
 		let (width, height) = (frame.width, frame.height);
 		let image = surface::image(frame.pixels, width, height);
 		if image.is_none() {

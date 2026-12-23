@@ -44,6 +44,20 @@ fn clicks_reach_the_app() {
 	assert_eq!(app.texts(), ["n=1"]);
 }
 
+/// 背面で支援技術から操作されたときは、一度だけ最新の内容を取得できる。
+#[test]
+fn background_accessibility_snapshot_does_not_resume_animation() {
+	let mut app = counter();
+	app.engine.handle(Event::Lifecycle(Lifecycle::Background));
+	app.record.borrow_mut().frame_requested = false;
+	assert!(app.engine.accessibility_activate(2));
+	assert_eq!(app.texts(), ["n=0"]);
+	app.engine.snapshot_frame();
+	assert_eq!(app.texts(), ["n=1"]);
+	assert_eq!(app.engine.semantics()[0].label, "n=1");
+	assert!(!app.record.borrow().frame_requested);
+}
+
 /// 変わったモジュールと、それを使うものだけを評価し直し、状態が残ることを確認する。
 #[test]
 fn updates_keep_the_state() {

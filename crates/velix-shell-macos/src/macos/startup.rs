@@ -112,6 +112,10 @@ impl HostView {
 			LinkEvent::Connected => self.show_status(Some("最初の画面を待っています…")),
 			LinkEvent::Message(json) => {
 				self.drive(|host| host.receive(&json));
+				// 背面のウィンドウでも支援技術が編集直後の内容を読めるようにする。
+				if self.ivars().lifecycle.get() != velix_platform::Lifecycle::Active {
+					self.draw();
+				}
 			}
 			// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
 			LinkEvent::Disconnected(reason) => {

@@ -37,9 +37,13 @@ define_class!(
 		#[unsafe(method(accessibilityPerformPress))]
 		fn press(&self) -> bool {
 			let target = self.ivars();
-			target.view.load().and_then(|view| {
-				view.drive(|host| host.engine.accessibility_activate(target.id))
-			}).unwrap_or(false)
+			target.view.load().is_some_and(|view| {
+				let handled = view.drive(|host| host.engine.accessibility_activate(target.id)).unwrap_or(false);
+				if handled {
+					view.draw();
+				}
+				handled
+			})
 		}
 	}
 );
