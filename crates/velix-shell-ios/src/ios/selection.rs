@@ -12,6 +12,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+#[allow(deprecated)]
 use objc2_ui_kit::UIMenuController;
 use velix_engine::{EditCommand, SelectionEnd};
 use velix_platform::{Point, TextSelection};

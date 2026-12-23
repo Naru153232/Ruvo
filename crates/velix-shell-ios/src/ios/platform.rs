@@ -17,7 +17,7 @@ use objc2_foundation::NSString;
 use objc2_ui_kit::UIPasteboard;
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
+use velix_platform::{ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time};
 use velix_protocol::EngineMessage;
 
 use super::picture::Picture;
@@ -125,6 +125,14 @@ impl Platform for IosPlatform {
 	/// `velix dev ios` の名前を返す。
 	fn name(&self) -> &str {
 		"ios"
+	}
+
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Bounce,
+			bars: true,
+		}
 	}
 
 	/// 起動からの時間を返す。端末が眠っている間は進まない。
