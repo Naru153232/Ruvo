@@ -1,5 +1,7 @@
 //! 共通Engineの入口。ホストから更新とイベントを受け取り、画面を返す。
 
+use std::collections::HashMap;
+
 use serde_json::{Value, json};
 use velix_platform::{
 	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Scene, ScriptError, TextSystem, Time,
@@ -38,7 +40,9 @@ pub struct Engine<P, J, T> {
 	js_frame: bool,
 	/// ホストに頼んである時刻。
 	requested_wake: Option<Time>,
-	next_image: u64,
+	/// 受け取った画像ファイルの中身。
+	pub(crate) assets: HashMap<String, Vec<u8>>,
+	pub(crate) next_image: u64,
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
@@ -89,6 +93,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			js_wake: None,
 			js_frame: false,
 			requested_wake: None,
+			assets: HashMap::new(),
 			next_image: 1,
 		};
 		engine.emit(0, "viewport", viewport_payload(&viewport));
@@ -103,11 +108,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 書体を加え、名前を返す。
 	pub fn register_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
-		let names = self.text.register_font(bytes)?;
-		for node in self.tree.nodes.values_mut() {
-			node.layout.cache = Default::default();
-		}
-		self.tree.needs_layout = true;
+		let names = self.add_font(bytes)?;
 		self.settle();
 		Ok(names)
 	}
@@ -115,6 +116,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 開発サーバーから届いた変更を反映し、結果をサーバーに返す。失敗しても前の画面を保つ。
 	pub fn apply_update(&mut self, update: Update) {
 		let start = self.platform.now();
+		self.apply_assets(update.assets, &update.removed);
 		self.apply_styles(update.styles, &update.removed);
 		let entry = &update.entry;
 		let result = self
@@ -237,29 +239,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
-	/// 読み込んだ画像の大きさを記録する。
-	fn image_loaded(&mut self, id: u64, result: Result<velix_platform::Size, String>) -> bool {
-		let owner = self.tree.nodes.iter_mut().find_map(|(node, value)| {
-			let image = value.element_mut()?.image.as_mut()?;
-			(image.id == id).then_some((*node, image))
-		});
-		let Some((node, image)) = owner else {
-			self.platform.release_image(id);
-			return true;
-		};
-		match result {
-			Ok(size) => {
-				image.size = Some(size);
-				self.tree.mark_layout(node);
-			}
-			Err(error) => {
-				let message = format!("画像を読み込めません: {}: {error}", image.source);
-				self.platform.log(LogLevel::Error, &message);
-			}
-		}
-		true
-	}
-
 	/// JSへイベントを渡し、アプリが処理したかを返す。
 	pub(crate) fn emit(&mut self, id: NodeId, kind: &str, payload: Value) -> bool {
 		let now = self.platform.now();
@@ -338,29 +317,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			("remove", _) => self.tree.remove(target),
 			("root", _) => self.tree.set_root(target),
 			_ => {}
-		}
-	}
-
-	/// 画像の読み込みをホストに頼む。前の画像は解放する。
-	fn load_image(&mut self, node: NodeId, source: Option<&str>) {
-		let Some(element) = self.tree.get_mut(node).and_then(|node| node.element_mut()) else {
-			return;
-		};
-		if element.image.as_ref().map(|image| &*image.source) == source {
-			return;
-		}
-		if let Some(old) = element.image.take() {
-			self.platform.release_image(old.id);
-		}
-		if let Some(source) = source {
-			let id = self.next_image;
-			self.next_image += 1;
-			element.image = Some(crate::tree::ImageState {
-				id,
-				source: source.to_owned(),
-				size: None,
-			});
-			self.platform.load_image(id, source);
 		}
 	}
 
