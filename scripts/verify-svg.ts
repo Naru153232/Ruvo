@@ -29,6 +29,9 @@ function capture(element: string): Buffer {
 import { Image, View } from "velix";
 import picture from "./picture.svg";
 
+// 画像を使わない画面でも、未使用の import として型検査で失敗しないようにする。
+export const source = picture;
+
 export default function App() {
 	return <View>${element}</View>;
 }
