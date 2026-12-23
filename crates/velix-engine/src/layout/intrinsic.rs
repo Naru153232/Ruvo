@@ -3,7 +3,7 @@
 use velix_platform::NodeId;
 
 use super::{Edges, Item, Layouter, outer_size};
-use crate::css::style::{Style, Wrap};
+use crate::css::style::{Display, LayoutStyle, Overflow, Style, Wrap};
 
 /// 求める幅の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,6 +75,9 @@ impl Layouter<'_> {
 			}
 			_ => {}
 		}
+		if style.layout.display == Display::Grid {
+			return self.grid_width(id, &style.layout, fit);
+		}
 		let items = self.items(id);
 		let row = style.layout.is_row();
 		let gap = style.layout.column_gap.resolve(0.0);
@@ -94,12 +97,33 @@ impl Layouter<'_> {
 		}
 	}
 
+	/// 縦横比から決めた幅を、中身が収まる幅まで広げる。最小の幅の指定があれば広げない。
+	/// 画像は中身ごと拡大縮小するので広げない。
+	pub(super) fn at_least_content(
+		&mut self,
+		parent: NodeId,
+		item: Item,
+		style: &LayoutStyle,
+		width: f32,
+	) -> f32 {
+		let is_image = match item {
+			Item::Node(id) => self.tree.nodes[&id].tag() == "image",
+			Item::Run(_) => false,
+		};
+
+		if is_image || style.min_width.is_some() || style.overflow_x != Overflow::Visible {
+			return width;
+		}
+		width.max(self.item_width(parent, item, Fit::Min))
+	}
+
 	/// 子が親の幅に加える大きさを、外側の余白も含めて返す。並びから外れた子は `None`。
-	fn contribution(&mut self, parent: NodeId, item: Item, fit: Fit) -> Option<f32> {
+	pub(super) fn contribution(&mut self, parent: NodeId, item: Item, fit: Fit) -> Option<f32> {
 		let Item::Node(id) = item else {
 			return Some(self.item_width(parent, item, fit));
 		};
 		let style = self.style(id);
+		let ratio = self.aspect_ratio(id, &style);
 		let style = &style.layout;
 		if style.is_out_of_flow() {
 			return None;
@@ -107,9 +131,12 @@ impl Layouter<'_> {
 		let edges = Edges::new(style, 0.0);
 		let size = |length| outer_size(length, None, style.border_box, edges.x());
 		let height = outer_size(style.height, None, style.border_box, edges.y());
-		let from_ratio = || Some(height? * style.aspect_ratio?);
+		let from_ratio = height.zip(ratio);
 		let width = size(style.width)
-			.or_else(from_ratio)
+			.or_else(|| {
+				let (height, ratio) = from_ratio?;
+				Some(self.at_least_content(parent, item, style, height * ratio))
+			})
 			.unwrap_or_else(|| self.content_width(id, fit))
 			.min(size(style.max_width).unwrap_or(f32::INFINITY))
 			.max(size(style.min_width).unwrap_or(0.0));
