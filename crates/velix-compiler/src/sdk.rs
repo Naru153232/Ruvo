@@ -68,6 +68,26 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/storage.ts"),
 	),
 	(
+		"velix/location",
+		"location.ts",
+		include_str!("../../../packages/velix/src/location.ts"),
+	),
+	(
+		"velix/location-data",
+		"location-data.ts",
+		include_str!("../../../packages/velix/src/location-data.ts"),
+	),
+	(
+		"velix/location-web",
+		"location-web.ts",
+		include_str!("../../../packages/velix/src/location-web.ts"),
+	),
+	(
+		"velix/location-mock",
+		"location-mock.ts",
+		include_str!("../../../packages/velix/src/location-mock.ts"),
+	),
+	(
 		"velix/camera",
 		"camera.ts",
 		include_str!("../../../packages/velix/src/camera.ts"),
@@ -210,6 +230,7 @@ fn implementation(
 		) => Some("velix/core"),
 		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
 		("velix/device", "DeviceError") => Some("velix/operation"),
+		("velix/device", "Location") => Some("velix/location"),
 		("velix/device", "Camera") => Some("velix/camera"),
 		("velix/device", "Clipboard") => Some("velix/clipboard"),
 		("velix/device", "Haptics") => Some("velix/haptics"),

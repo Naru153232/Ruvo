@@ -6,6 +6,7 @@ const messages = {
 	denied: "利用が許可されていません",
 	invalid: "指定した引数が不正です",
 	too_large: "扱えるデータ量を超えました",
+	timeout: "待ち時間を超えました",
 	busy: "処理が混み合っています",
 	cancelled: "操作を中止しました",
 	exists: "同じ名前のファイルが既にあります",
