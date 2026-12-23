@@ -112,6 +112,26 @@ impl AndroidSdk {
 			.join(format!("emulator{EXE_SUFFIX}"))
 	}
 
+	/// コンパイル済みの dex を JDK の更新後に作り直すため、Java の版も記録する。
+	fn jdk_version(&self) -> String {
+		if let Some(home) = &self.java_home
+			&& let Ok(release) = fs::read_to_string(home.join("release"))
+			&& let Some(version) = release
+				.lines()
+				.find_map(|line| line.strip_prefix("JAVA_VERSION="))
+		{
+			return version.trim_matches('"').to_owned();
+		}
+		std::process::Command::new(self.java_tool("javac"))
+			.arg("-version")
+			.output()
+			.ok()
+			.filter(|result| result.status.success())
+			.and_then(|result| String::from_utf8(result.stdout).ok())
+			.and_then(|text| text.trim().strip_prefix("javac ").map(str::to_owned))
+			.unwrap_or_else(|| "unknown".to_owned())
+	}
+
 	/// 成果物に影響する道具のバージョンを返す。キャッシュのキーに含める。
 	pub fn fingerprint(&self) -> String {
 		// NDK は場所ではなく中身で区別する。場所は開発者ごとに違う。
@@ -121,11 +141,12 @@ impl AndroidSdk {
 			.find_map(|line| line.strip_prefix("Pkg.Revision")?.split('=').nth(1))
 			.unwrap_or("unknown");
 		format!(
-			"platform={:?} build-tools={:?} ndk={} min-sdk={MIN_SDK} package={}",
+			"platform={:?} build-tools={:?} ndk={} min-sdk={MIN_SDK} package={} jdk={}",
 			self.platform.0,
 			self.build_tools.0,
 			revision.trim(),
 			env!("CARGO_PKG_VERSION"),
+			self.jdk_version(),
 		)
 	}
 

@@ -99,3 +99,19 @@ fn reads_device_abis() {
 	assert_eq!(Abi::from_device("x86_64"), Some(Abi::X86_64));
 	assert_eq!(Abi::from_device("armeabi-v7a"), None);
 }
+
+/// JDK の更新でキャッシュ済みの Java コードを再利用しない。
+#[test]
+fn dex_cache_follows_jdk_version() {
+	let folder = sdk();
+	let jdk = folder.path().join("java");
+	fs::create_dir(&jdk).unwrap();
+	let sdk = AndroidSdk::open(folder.path(), None, Some(jdk.clone())).unwrap();
+	fs::write(jdk.join("release"), "JAVA_VERSION=\"17.0.5\"\n").unwrap();
+	let old = sdk.fingerprint();
+	fs::write(jdk.join("release"), "JAVA_VERSION=\"21.0.3\"\n").unwrap();
+	let new = sdk.fingerprint();
+	assert!(old.contains("jdk=17.0.5"));
+	assert!(new.contains("jdk=21.0.3"));
+	assert_ne!(old, new);
+}

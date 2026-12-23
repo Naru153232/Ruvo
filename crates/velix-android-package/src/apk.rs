@@ -35,12 +35,42 @@ pub struct PackagedApp<'a> {
 	pub script: &'a [u8],
 	pub resources: &'a [u8],
 	pub manifest: &'a str,
+	pub dex: &'a Path,
 }
 
 impl AndroidSdk {
 	/// APK を作って署名する。
 	pub fn package(&self, inputs: &ApkInputs) -> Result<(), PackageError> {
 		self.build_apk(inputs, None)
+	}
+
+	/// アプリのソースや表示名に依存しない起動コードとネイティブライブラリを準備する。
+	pub fn prepare_app_host(&self, shell: &Path, release: &Path) -> Result<PathBuf, PackageError> {
+		let work = tempfile::tempdir_in(release).map_err(PackageError::io(release))?;
+		let contents = work.path().join("host");
+		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
+		self.compile_java(
+			&shell.join("java"),
+			&shell.join("packaged/AppSource.java"),
+			work.path(),
+			&contents,
+		)?;
+		let dex = contents.join("classes.dex");
+		if !dex.is_file() || contents.join("classes2.dex").exists() {
+			return Err(PackageError::missing(
+				"単一の classes.dex",
+				"ホストの Java ソースを確認してください。",
+			));
+		}
+		let library = release.join(crate::LIBRARY_FILE);
+		fs::copy(&library, contents.join(crate::LIBRARY_FILE))
+			.map_err(PackageError::io(&library))?;
+		let host = release.join("velix-android");
+		if host.try_exists().map_err(PackageError::io(&host))? {
+			fs::remove_dir_all(&host).map_err(PackageError::io(&host))?;
+		}
+		fs::rename(&contents, &host).map_err(PackageError::io(&host))?;
+		Ok(host)
 	}
 
 	/// 接続先や通信権限を持たず、組み込みファイルで起動するローカル確認用 APK を作る。
@@ -88,10 +118,11 @@ impl AndroidSdk {
 	) -> Result<PathBuf, PackageError> {
 		let contents = work.join("contents");
 		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
-		let (source, manifest) = if let Some(PackagedApp {
+		let manifest = if let Some(PackagedApp {
 			script,
 			resources,
 			manifest,
+			dex,
 		}) = files
 		{
 			let dir = contents.join("assets");
@@ -102,19 +133,17 @@ impl AndroidSdk {
 			}
 			let path = work.join("AndroidManifest.xml");
 			fs::write(&path, manifest).map_err(PackageError::io(&path))?;
-			("packaged/AppSource.java", path)
+			fs::copy(dex, contents.join("classes.dex")).map_err(PackageError::io(dex))?;
+			path
 		} else {
-			(
-				"development/AppSource.java",
-				inputs.shell.join("AndroidManifest.xml"),
-			)
+			self.compile_java(
+				&inputs.shell.join("java"),
+				&inputs.shell.join("development/AppSource.java"),
+				work,
+				&contents,
+			)?;
+			inputs.shell.join("AndroidManifest.xml")
 		};
-		self.compile_java(
-			&inputs.shell.join("java"),
-			&inputs.shell.join(source),
-			work,
-			&contents,
-		)?;
 		for library in inputs.libraries {
 			let folder = contents.join("lib").join(library.abi.android_name());
 			fs::create_dir_all(&folder).map_err(PackageError::io(&folder))?;

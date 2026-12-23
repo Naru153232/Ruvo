@@ -66,9 +66,11 @@ impl Driver for Android {
 		Ok(output)
 	}
 
-	/// アプリを作り直すたびに Rust をコンパイルしないよう、共有ライブラリだけを保存する。
-	fn collect_packaged(&self, _source: &Path, release_dir: &Path) -> Result<PathBuf> {
-		Ok(release_dir.join(LIBRARY_FILE))
+	/// Rust と Java はホストの変更時だけビルドし、APK の署名とアプリの同梱は毎回行う。
+	fn collect_packaged(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
+		Ok(self
+			.sdk
+			.prepare_app_host(&source.join("crates").join(SHELL_PACKAGE), release_dir)?)
 	}
 
 	/// 標準の Java 起動処理とアプリを同梱し、開発鍵でローカル確認用 APK に署名する。
@@ -104,7 +106,7 @@ impl Driver for Android {
 				shell: &source.join("crates").join(SHELL_PACKAGE),
 				libraries: &[NativeLibrary {
 					abi: self.abi,
-					path: artifact,
+					path: &artifact.join(LIBRARY_FILE),
 				}],
 				output: &staging.join("Velix.apk"),
 			},
@@ -112,6 +114,7 @@ impl Driver for Android {
 				script: app.js.as_bytes(),
 				resources: &app.resources,
 				manifest: &manifest,
+				dex: &artifact.join("classes.dex"),
 			},
 		)?;
 		println!(
