@@ -12,7 +12,7 @@
 | 3 CSS | 初期項目を確認 | [エンジン](crates/velix-engine) が色、文字、余白、gap、Flexbox、角丸、CSS 変数と className を扱う。構文エラーと優先順位を検査 | [未対応のプロパティと値](CSS_COMPATIBILITY.md) |
 | 4 開発環境 | 初期項目を確認 | [CLI](docs/cli.md) と [コンパイラ](docs/compiler.md) で作成・起動・監視・差分変換。CSS と TSX の保存、状態維持、診断、修正後の復帰、ホスト再利用を確認 | 変更時に状態を保てる範囲の拡張、ディスク容量の管理 |
 | 5 アニメーション | 基本機能を確認 | CSS の変形、透明度、トランジションとキーフレーム、[SDK の数値補間とばね](examples/motion/src/App.tsx)、動きの軽減、停止と再開を検査 | CSS の個別指定、端末ごとの滑らかさと消費電力 |
-| 6 モバイル | 一部対応 | [iOS](crates/velix-shell-ios) と [Android](crates/velix-shell-android) で仮想端末の起動、同じ TSX と CSS の描画と更新。[両 OS の画面操作](docs/mobile-testing.md) と状態復元を検証 | 実機の接続、署名・配布、タッチ操作と入力の実機試験 |
+| 6 モバイル | 一部対応 | [iOS](crates/velix-shell-ios) と [Android](crates/velix-shell-android) で仮想端末の起動、同じ TSX と CSS の描画と更新。[両 OS の画面操作](docs/mobile-testing.md)、状態復元、2 本指の操作と入力 API を通した日本語変換を検証 | 実機の接続、署名・配布、タッチ操作と入力の実機試験 |
 | 7 ネイティブ API | 一部対応 | [設定の保存、実行環境、配色、キーボードの高さ](docs/api/storage.md)、[文字列コピーと触覚](docs/api/device.md)、[テキストファイル](docs/api/files.md)、入力とライフサイクル通知。4 環境で設定とファイルの復元を確認 | 実端末での触覚とコピーの検証、書類の選択、機密情報の保存、カメラ、権限、通知などを用途別に提供 |
 | 8 複数環境 | 一部対応 | [WebAssembly と Canvas](crates/velix-shell-web)、4 環境同時開発、[画面なしの検査](crates/velix-shell-headless) | Windows と Linux のネイティブホスト、機種ごとの描画比較 |
 | 9 描画 | 一部対応 | CPU 描画、文字の成形、画像、スクロール、支援技術への情報提供 | GPU、再描画範囲の限定、高度な配置、読み上げの実機試験 |
@@ -34,6 +34,6 @@
 
 ## 次の開発順
 
-1. 仮想端末の検査に複数指と日本語変換を加え、実機での比較へ進む。
+1. 仮想端末の入力検査と実機を比較し、日本語キーボードの候補選択、選択メニュー、複数指の操作を確認する。
 2. ネイティブ API ごとに必要な権限、拒否時の動作、対応環境とテストを定義する。
 3. 描画性能と開発環境の容量を継続計測し、効果の大きい箇所から最適化する。

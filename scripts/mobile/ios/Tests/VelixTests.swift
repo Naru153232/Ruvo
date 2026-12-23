@@ -43,6 +43,24 @@ final class VelixTests: XCTestCase {
 		visible(app.staticTexts["0"])
 	}
 
+	/// 同時に二本の指を押した記録が残り、離すと触れている数だけがゼロに戻る。
+	func testTouches() {
+		let app = openSample("touch")
+		visible(app.staticTexts["星を結ぶ"])
+		visible(app.staticTexts["最大 0 点"])
+		let reset = app.buttons["リセット"]
+		XCTAssertFalse(reset.isEnabled)
+		// アプリ全体は描画面と重なるので、同じ操作領域の見出しを座標の基準にする。
+		app.staticTexts["星を結ぶ"].twoFingerTap()
+		visible(app.staticTexts["最大 2 点"])
+		visible(app.staticTexts["接触中 0 点"])
+		reset.tap()
+		visible(app.staticTexts["最大 0 点"])
+		app.staticTexts["星を結ぶ"].tap()
+		visible(app.staticTexts["最大 1 点"])
+		visible(app.staticTexts["接触中 0 点"])
+	}
+
 	/// 編集用の要素を押してソフトウェアキーボードから文字列を送る。
 	func testTyping() {
 		let app = openSample("input")

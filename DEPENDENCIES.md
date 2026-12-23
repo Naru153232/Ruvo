@@ -36,7 +36,7 @@
 
 ## モバイルの画面検査
 
-[仮想端末の統合テスト](docs/mobile-testing.md) を実行する場合、iOS は Xcode 標準の XCTest とテストターゲットを生成する XcodeGen（確認した版は 2.46.0）、Android は SDK に含まれる adb と端末の UI Automator を使います。アプリ本体や CLI への依存追加はありません。iOS では一時的にシミュレーター 1 台と Xcode のビルド用領域が必要です。XcodeGen の用途は検査用のプロジェクト生成に限られます。
+[仮想端末の統合テスト](docs/mobile-testing.md) を実行する場合、iOS は Xcode 標準の XCTest とテストターゲットを生成する XcodeGen（確認した版は 2.46.0）、Android は SDK に含まれる adb、端末の UI Automator と Instrumentation を使います。入力の検査には、通常のビルドと同じ JDK と SDK で作成する一時 APK が必要です。アプリ本体や CLI への依存追加はありません。iOS では一時的にシミュレーター 1 台と Xcode のビルド用領域が必要です。XcodeGen の用途は検査用のプロジェクト生成に限られます。
 
 ## 更新手順
 

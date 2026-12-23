@@ -30,23 +30,37 @@ function configuration(reference) {
 	throw Error("iOS 17 以降の iPhone シミュレーターを準備してください");
 }
 
+const cases = {
+	counter: "testCounter", input: "testTyping", touch: "testTouches",
+	navigation: "testNavigation", device: "testPalette", preferences: "testStorage",
+};
+const selected = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(cases);
+assert(selected.every((name) => Object.hasOwn(cases, name)), "サンプルの名前を確認してください");
+const names = [...new Set(selected)];
+
 /** コードと設定だけを一時フォルダに移し、テスト専用プロジェクトを作る。 */
 function prepare(root) {
 	cpSync("scripts/mobile/ios", root, { recursive: true });
 	execFileSync("xcodegen", ["generate"], { cwd: root, stdio: "inherit" });
-	const apps = ["counter", "input", "navigation", "device", "preferences"];
-	return apps.map((name) => buildSample(root, "ios", name, "dev.velix.verify." + name));
+	return names.map((name) => buildSample(root, "ios", name, "dev.velix.verify." + name));
 }
 
-/** 5 つのアプリを入れ、同じ端末を使って一つずつ操作する。 */
+/** 選択されたアプリを入れ、同じ端末を使って一つずつ操作する。 */
 function verify(root, id, apps) {
 	simulator("bootstatus", id, "-b");
 	for (const app of apps) simulator("install", id, app);
+	test(root, id, "VelixUI", names.map((name) => "-only-testing:VelixUI/VelixTests/" + cases[name]));
+	if (names.includes("input")) test(root, id, "VelixIME", []);
+}
+
+/** 通常の画面操作を先に検査し、入力があるときだけテストホストを用意する。 */
+function test(root, id, scheme, filters) {
 	execFileSync("xcodebuild", [
-		"-project", "VelixChecks.xcodeproj", "-scheme", "VelixUI",
+		"-project", "VelixChecks.xcodeproj", "-scheme", scheme,
 		"-destination", "platform=iOS Simulator,id=" + id,
 		"-derivedDataPath", join(root, "Derived"),
-		"-parallel-testing-enabled", "NO", "-collect-test-diagnostics", "never", "test",
+		"-parallel-testing-enabled", "NO", "-collect-test-diagnostics", "never",
+		...filters, "test",
 	], { cwd: root, stdio: "inherit" });
 }
 

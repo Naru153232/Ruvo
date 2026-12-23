@@ -1,4 +1,4 @@
-# インストールした実際の Velix アプリを UI テストだけのターゲットから操作する。
+# 同梱版の画面を操作し、入力サンプルでは同じ実行ファイルに対して変換範囲を検査する。
 name: VelixChecks
 options:
   deploymentTarget:
@@ -13,6 +13,45 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.tests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
+  Velix:
+    type: application
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.input
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        ENABLE_DEBUG_DYLIB: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+    postBuildScripts:
+      - name: 入力サンプルの実行ファイルと素材をコピー
+        inputFiles:
+          - $(SRCROOT)/input/dist/ios/Velix.app/velix-shell-ios
+          - $(SRCROOT)/input/dist/ios/Velix.app/application.js
+          - $(SRCROOT)/input/dist/ios/Velix.app/resources.json
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/application.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/resources.json
+        script: |
+          # すべて検査用フォルダ内にある同梱版からコピーする。
+          set -eu
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+          cp "$SCRIPT_INPUT_FILE_1" "$SCRIPT_OUTPUT_FILE_1"
+          cp "$SCRIPT_INPUT_FILE_2" "$SCRIPT_OUTPUT_FILE_2"
+  VelixIME:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [InputTests]
+    dependencies:
+      - target: Velix
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.composition
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_DEBUG_DYLIB: NO
+        SWIFT_VERSION: "5.0"
 schemes:
   VelixUI:
     build:
@@ -21,3 +60,10 @@ schemes:
     test:
       targets:
         - VelixUI
+  VelixIME:
+    build:
+      targets:
+        VelixIME: [test]
+    test:
+      targets:
+        - VelixIME

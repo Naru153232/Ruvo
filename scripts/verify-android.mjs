@@ -8,6 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSample } from "./mobile/build.mjs";
+import { verifyInput } from "./mobile/android.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 
 const serial = process.argv[2];
@@ -80,14 +81,26 @@ function screen(id) {
 	function disabled(label) {
 		assert(items.some((node) => node.text === label && node.enabled === "false"), label);
 	}
-	/** 実際に描画した SurfaceView の境界から縦横を区別する。 */
-	function landscape() {
+
+	/** 実際に描画した SurfaceView の境界を調べる。 */
+	function bounds() {
 		const item = items.find((node) => node.class === "android.view.SurfaceView");
 		assert(item);
-		const [x, y, right, bottom] = item.bounds.match(/-?\d+/g).map(Number);
+		return item.bounds.match(/-?\d+/g).map(Number);
+	}
+
+	/** 端末の縦横を返す。 */
+	function landscape() {
+		const [x, y, right, bottom] = bounds();
 		return right - x > bottom - y;
 	}
-	return { expect, tap, input, disabled, landscape };
+
+	/** 見出しや記録の表示を避け、画面中央の星を操作する。 */
+	function center() {
+		const [x, y, right, bottom] = bounds();
+		input("tap", Math.floor((x + right) / 2), Math.floor((y + bottom) / 2));
+	}
+	return { expect, tap, input, disabled, landscape, center };
 }
 
 /** 検査アプリをインストールせずに再度前面へ戻す。 */
@@ -108,6 +121,7 @@ async function verify(root, name, exercise) {
 	try {
 		await launch(id);
 		await exercise(screen(id), id);
+		if (name === "input" || name === "touch") verifyInput(root, id, adb);
 		console.log("成功", name);
 	} finally {
 		assert.match(adb("uninstall", id), /Success/);
@@ -169,6 +183,16 @@ async function edit({ expect, disabled, tap, input }) {
 	tap("入力を消す");
 	await expect("こんにちは");
 	disabled("入力を消す");
+}
+
+/** 画面中央を一本の指で押し、指を離した後の記録を消す。 */
+async function touch({ expect, tap, disabled, center }) {
+	await expect("最大 0 点", "接触中 0 点");
+	disabled("リセット");
+	center();
+	await expect("最大 1 点", "接触中 0 点");
+	tap("リセット");
+	await expect("最大 0 点");
 }
 
 /** 「戻る」でモーダル、詳細画面の順に閉じて本棚を復元する。 */
@@ -242,7 +266,7 @@ async function colors({ expect, tap, disabled }) {
 }
 
 assert.equal(adb("shell", "getprop", "ro.kernel.qemu").trim(), "1", "仮想端末を確認できません");
-const tests = { counter, input: edit, navigation: navigate, preferences, device: colors };
+const tests = { counter, input: edit, touch, navigation: navigate, preferences, device: colors };
 const names = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(tests);
 assert(names.every((name) => Object.hasOwn(tests, name)), "サンプルの名前を確認してください");
 const root = mkdtempSync(join(tmpdir(), "velix-android-"));
