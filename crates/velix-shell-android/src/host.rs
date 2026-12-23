@@ -444,6 +444,12 @@ impl Host {
 		}
 		output.show_keyboard = show && output.input.is_none();
 		let state = self.text_state_of_engine();
+		// アプリが入力された値をそのまま書き戻したときも通知が来るが、変換は続いている。
+		// 違う値に変えたときは、Engine が変換を終わらせている。
+		let changed = changed
+			&& state
+				.as_ref()
+				.is_some_and(|state| state.composing.is_none());
 		if restart || changed || state != self.known_text || output.input.is_some() {
 			// アプリが値を変えたか、別の欄に移った。
 			self.ime.reset();
