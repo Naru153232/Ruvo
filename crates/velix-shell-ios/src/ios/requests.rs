@@ -73,6 +73,7 @@ impl RootController {
 		if requests.frame {
 			self.request_frame();
 		}
+
 		self.decode_images(requests.encoded);
 
 		// OS の機能はその場で返答し、この関数を入れ子で呼ぶことがある。先に反映すると、

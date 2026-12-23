@@ -12,6 +12,7 @@ const TOLERANCE: f64 = 0.05;
 /// 四角形を変換する。
 pub fn rect(rect: api::Rect) -> Rect {
 	let (x, y) = (f64::from(rect.x), f64::from(rect.y));
+
 	Rect::new(x, y, x + f64::from(rect.width), y + f64::from(rect.height))
 }
 
@@ -29,6 +30,7 @@ pub fn affine(transform: &api::Transform) -> Affine {
 pub fn path(shape: &api::RoundedRect) -> BezPath {
 	let [top_left, top_right, bottom_right, bottom_left] = shape.radii.map(f64::from);
 	let radii = RoundedRectRadii::new(top_left, top_right, bottom_right, bottom_left);
+
 	match shape.radii == [0.0; 4] {
 		true => rect(shape.rect).to_path(TOLERANCE),
 		false => rect(shape.rect).to_rounded_rect(radii).to_path(TOLERANCE),
@@ -38,10 +40,13 @@ pub fn path(shape: &api::RoundedRect) -> BezPath {
 /// 四角形の4点をパスにする。
 pub fn quad_path(points: &[api::Point; 4]) -> BezPath {
 	let mut path = BezPath::new();
+
 	path.move_to(point(points[0]));
+
 	for next in &points[1..] {
 		path.line_to(point(*next));
 	}
+
 	path.close_path();
 	path
 }
@@ -64,9 +69,11 @@ pub fn shadow_path(
 ) -> BezPath {
 	let reach = shadow_reach(deviation);
 	let mut area = rect(shape.rect).inflate(reach, reach).to_path(TOLERANCE);
+
 	if let Some(cutout) = cutout {
 		area.extend(path(cutout));
 	}
+
 	area
 }
 
@@ -79,6 +86,7 @@ pub fn brush_paint(brush: &api::Brush) -> PaintType {
 				.iter()
 				.map(|(offset, stop)| ColorStop::from((*offset, color(*stop))))
 				.collect();
+
 			Gradient::new_linear(point(*from), point(*to))
 				.with_stops(&*stops)
 				.into()
@@ -89,6 +97,7 @@ pub fn brush_paint(brush: &api::Brush) -> PaintType {
 /// 画像の画素を、`target` いっぱいに広げる変形を返す。
 pub fn fit_image(target: api::Rect, width: u16, height: u16) -> Affine {
 	let scale = |length: f32, pixels: u16| f64::from(length) / f64::from(pixels.max(1));
+
 	Affine::translate((f64::from(target.x), f64::from(target.y)))
 		* Affine::scale_non_uniform(scale(target.width, width), scale(target.height, height))
 }
