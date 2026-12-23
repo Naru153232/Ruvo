@@ -50,7 +50,7 @@ node --experimental-strip-types scripts/verify-android.ts emulator-5554 input to
 
 ## 合成画像でプレビューを検査する
 
-`camera` の通常起動では、Android は「写真を撮る」と最初の絵、iOS は非対応の案内を検査します。Android はカメラ機能を備えた AVD を使います。
+`camera` の通常起動では、Android は「写真を撮る」と最初の絵、iOS は OS の写真選択を開いて取り消し、続けて検査専用の端末に入れた 1280 × 640 の[合成画像](../scripts/mobile/picture.mjs)を選びます。640 × 320 での表示と消去を確認します。Android はカメラ機能を備えた AVD を使います。
 
 [撮影専用の検査](../scripts/mobile/android/CameraChecks.java) はアプリ内から開く画面を [ActivityMonitor](https://developer.android.com/reference/android/app/Instrumentation.ActivityMonitor) で受け止め、撮影用の Intent にもう一つ起動を止める処理を登録してからボタンを押します。OS のカメラ画面は開きません。外部への要求にデータ、URI や読み書きの許可が含まれないことを確認します。合成した二色の画像を返し、検査用アプリの描画面だけを `PixelCopy` で読み、左右の色と消去を調べます。画像をディスクに保存しません。
 
@@ -70,7 +70,7 @@ node --experimental-strip-types scripts/verify-android.ts emulator-5554 input to
 | 配色設定 | ダークを選び、保存後にアプリを再起動して設定を復元し、初期化 |
 | 和の色見本 | 藍色から茜色への変更、`#AC3546`、読み仮名と選択中の状態を照合。コピー操作は行わない |
 | お茶の時間 | 許可と拒否、設定の再確認、許可後の明示的な投稿。Android は登録された件数、識別子、題名と本文も検査 |
-| 旅の一枚 | Android は 800 × 400 → 640 × 320 の縮小、撮り直しの中止、壊れた結果と大きすぎる画像の拒否、前の画像の維持、消去と再試行。iOS は案内だけが表示されること |
+| 旅の一枚 | Android は 800 × 400 → 640 × 320 の縮小、撮り直しの中止、壊れた結果と大きすぎる画像の拒否、前の画像の維持、消去と再試行。iOS は写真選択の取り消し、1280 × 640 → 640 × 320 の縮小、消去 |
 | いまの座標 | Android のみ。起動時に測位しないこと、許可画面での拒否、拒否後の表示と未許可状態 |
 
 日本語の検査は OS の入力 API に候補と確定文字を送る方式です。キーボードの設定や辞書は変更しません。実際の日本語キーボードでの候補選択、実機での触感や音声読み上げは別に検証します。開発中の差し替えと復旧については [確認記録](verification.md) を参照してください。
