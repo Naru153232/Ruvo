@@ -14,7 +14,6 @@ test("each component is a view with its own class", () => {
 		[Row, "velix-row"],
 		[Column, "velix-column"],
 		[Container, "velix-container"],
-		[SafeArea, "velix-safe-area"],
 		[ScrollView, "velix-scroll-view"],
 	] as const) {
 		render(jsx(component, { children: jsx(Text, { children: "a" }) }));
@@ -39,4 +38,16 @@ test("horizontal ScrollView, Spacer and Divider", () => {
 	assert.equal(host.dump(), "<view aria-hidden=true class=velix-spacer></view>");
 	render(jsx(Divider, {}));
 	assert.equal(host.dump(), "<view aria-hidden=true class=velix-divider></view>");
+});
+
+test("SafeAreaView avoids all edges unless told otherwise", () => {
+	render(jsx(SafeAreaView, {}));
+	assert.equal(
+		host.dump(),
+		"<view class=velix-safe-area velix-safe-top velix-safe-right " +
+			"velix-safe-bottom velix-safe-left></view>",
+	);
+
+	render(jsx(SafeAreaView, { edges: ["bottom"] }));
+	assert.equal(host.dump(), "<view class=velix-safe-area velix-safe-bottom></view>");
 });

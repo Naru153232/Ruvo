@@ -24,8 +24,23 @@ export const ScrollView: Component<ViewProps & { horizontal?: boolean }> = (prop
 	return view(horizontal ? "velix-scroll-view velix-horizontal" : "velix-scroll-view", rest);
 };
 
-/** ノッチやシステムバーを避けて中身を置く。 */
-export const SafeArea: Component<ViewProps> = (props) => view("velix-safe-area", props);
+export type Edge = "top" | "right" | "bottom" | "left";
+
+export type SafeAreaViewProps = ViewProps & {
+	/** 避ける辺。省略すると4辺すべて。 */
+	edges?: readonly Edge[];
+};
+
+/**
+ * 切り欠き、ステータスバー、ホームバー、キーボードを自動で避けて中身を置く。
+ * 幅は Engine が画面の状態から決めるので、回転や大きさの変化にも追従する。
+ */
+export const SafeAreaView: Component<SafeAreaViewProps> = (props) => {
+	const { edges = ["top", "right", "bottom", "left"], ...rest } = props;
+	const sides = edges.map((edge) => `velix-safe-${edge}`);
+
+	return view(["velix-safe-area", ...sides].join(" "), rest);
+};
 
 /** 広い画面で中身の幅を抑えて中央に置く。 */
 export const Container: Component<ViewProps> = (props) => view("velix-container", props);

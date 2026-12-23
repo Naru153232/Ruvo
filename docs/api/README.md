@@ -37,7 +37,7 @@ export default function App(): JSX.Element {
 | `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
 | `Row` / `Column` | 子を横、縦に並べる |
 | `ScrollView` | 収まらない中身をスクロールする。`horizontal` で横向き。大きさは親か CSS で決める |
-| `SafeArea` | ノッチやシステムバーを避けて中身を置く。`padding` を指定すると避ける幅を上書きする |
+| `SafeAreaView` | 切り欠き、システムバー、キーボードを自動で避ける。[使い方](../use/safe-area-view.md) |
 | `Container` | 中身の幅を 960px までにして中央に置く。`max-width` で変えられる |
 | `Spacer` | 並びの残りの空間を埋める |
 | `Divider` | 区切りの線。`Row` の直下では縦線になる |
