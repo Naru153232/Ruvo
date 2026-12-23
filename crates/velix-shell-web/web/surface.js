@@ -2,9 +2,10 @@
  * 開発・配布で共通の描画面を作り、入力とウィンドウの変化を Engine に渡す。
  */
 
-import { caretMotion, historyAction, modifierBits, watchKeyboard } from "./keyboard-input.js";
+import { caretMotion, historyAction, isSelectAll, modifierBits, watchKeyboard } from "./keyboard-input.js";
 import { watchLifecycle } from "./lifecycle.js";
 import { watchPointer } from "./pointer-input.js";
+import { SelectionHandles } from "./selection-handles.js";
 import { TextInput } from "./text-input.js";
 import { watchFontScale, watchViewport } from "./viewport.js";
 import { WasmHost } from "./wasm-host.js";
@@ -56,17 +57,38 @@ function connectViewport(host, canvas) {
 }
 
 /**
+ * Engine が並べた数値を、選択範囲の両端に直す。
+ *
+ * @param {number[]} numbers 端ごとの x、y、高さ。選んでいなければ空
+ * @returns {import("./selection-handles.js").Caret[]} 先頭と末尾。選んでいなければ空
+ */
+function readCarets(numbers) {
+	if (numbers.length < 6) {
+		return [];
+	}
+
+	const [startX, startY, startHeight, endX, endY, endHeight] = numbers;
+
+	return [
+		{ x: startX, y: startY, height: startHeight },
+		{ x: endX, y: endY, height: endHeight },
+	];
+}
+
+/**
  * ポインター、キー、フォーカスを Engine に渡す。
  *
  * @param {WasmHost} host Engine
  * @param {HTMLCanvasElement} canvas 描画面
  * @param {TextInput} textInput 編集中の欄
+ * @param {SelectionHandles} selection 選択範囲のつまみ
  */
-function connectInput(host, canvas, textInput) {
+function connectInput(host, canvas, textInput, selection) {
 	const isApple = /Mac|iPhone|iPad/.test(navigator.platform);
 
 	watchPointer(canvas, {
 		onPointer: ({ phase, id, kind, x, y, button, modifiers }) => {
+			selection.handlePointer(kind, phase);
 			host.run("velix_pointer", phase, id, kind, x, y, button, modifiers);
 		},
 		onWheel: ({ x, y, deltaX, deltaY }) => {
@@ -82,8 +104,12 @@ function connectInput(host, canvas, textInput) {
 			return true;
 		}
 
-		if (!isDown || !textInput.isEditing) {
+		if (!isDown) {
 			return false;
+		}
+
+		if (!textInput.isEditing) {
+			return isSelectAll(event, isApple) && host.run("velix_select_all") !== 0;
 		}
 
 		const action = historyAction(event, isApple);
@@ -109,6 +135,40 @@ function connectInput(host, canvas, textInput) {
 	});
 	window.addEventListener("focus", () => host.run("velix_focus", 1));
 	window.addEventListener("blur", () => host.run("velix_focus", 0));
+}
+
+/**
+ * 画面の文字を選んでコピーする操作を Engine に渡す。
+ *
+ * @param {WasmHost} host Engine
+ * @param {TextInput} textInput 編集中の欄
+ */
+function connectCopy(host, textInput) {
+	/**
+	 * 入力欄や診断の文字のように、ブラウザ自身がコピーするものがあるかを返す。
+	 *
+	 * @returns {boolean} ブラウザに任せるなら true
+	 */
+	const isNative = () => textInput.isEditing || getSelection()?.isCollapsed === false;
+
+	// Safari は、ここで止めておかないと、DOM の選択がないときに copy を出さない。
+	document.addEventListener("beforecopy", (event) => {
+		if (!isNative() && host.run("velix_has_selection") !== 0) {
+			event.preventDefault();
+		}
+	});
+	document.addEventListener("copy", (event) => {
+		if (isNative() || !event.clipboardData) {
+			return;
+		}
+
+		const { clipboardData } = event;
+		const hasCopied = host.copyInto(clipboardData, () => host.run("velix_copy_selection") !== 0);
+
+		if (hasCopied) {
+			event.preventDefault();
+		}
+	});
 }
 
 /**
@@ -150,10 +210,17 @@ export async function mount(initial, services = {}, onResume) {
 		onRestore: (isRedo) => host.run("velix_restore_edit", Number(isRedo)),
 		onBlur: () => host.run("velix_edit_end"),
 	});
+	const selection = new SelectionHandles({
+		hold: (isEnd) => host.run("velix_hold_selection", Number(isEnd)),
+		extend: (x, y) => host.run("velix_extend_selection", x, y),
+		copy: () => host.run("velix_copy_selection"),
+		selectAll: () => host.run("velix_select_all"),
+	});
 	const host = new WasmHost(canvas, {
 		...services,
 		startTextInput: (text, numbers, field) => textInput.start(text, numbers, field),
 		stopTextInput: () => textInput.stop(),
+		selectText: (numbers) => selection.update(readCarets(numbers)),
 	});
 
 	await host.load(new URL("velix-shell-web.wasm", import.meta.url));
@@ -165,7 +232,8 @@ export async function mount(initial, services = {}, onResume) {
 
 	// アプリの非同期処理が画面を変えたとき、共通の JS がこれを呼ぶ。
 	/** @type {any} */ (globalThis).__velixWake = () => host.wakeAfter(0);
-	connectInput(host, canvas, textInput);
+	connectInput(host, canvas, textInput, selection);
+	connectCopy(host, textInput);
 	connectLifecycle(host, canvas, onResume);
 	canvas.focus({ preventScroll: true });
 	return host;

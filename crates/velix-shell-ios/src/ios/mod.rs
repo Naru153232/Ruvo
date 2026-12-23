@@ -12,12 +12,16 @@ mod back;
 #[cfg(feature = "camera")]
 mod camera;
 mod controller;
+mod handle;
 mod host;
 mod indirect;
+mod input_traits;
 mod keyboard;
 mod picture;
 mod platform;
 mod requests;
+mod screen;
+mod selection;
 mod startup;
 mod text_query;
 mod text_types;

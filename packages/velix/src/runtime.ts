@@ -17,12 +17,15 @@ export type Engine = {
 		camera?: boolean;
 		location?: boolean;
 		screen?: Readonly<{ statusBar: boolean; orientation: boolean; keepAwake: boolean }>;
+		window?: boolean;
+		menu?: boolean;
 		network?: boolean;
 		secrets?: boolean;
 		biometrics?: boolean;
 		share?: boolean;
 		audio?: boolean;
 		video?: boolean;
+		widgets?: boolean;
 	}>;
 	deviceId?: number;
 	/** 音声と動画の再生に最後に付けた番号。 */
@@ -78,7 +81,7 @@ export type Fold = {
 	separating: boolean;
 };
 
-export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup";
+export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu";
 
 export type Cleanup = void | (() => void);
 

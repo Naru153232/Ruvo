@@ -62,7 +62,7 @@ export default function App() {
 | macOS | 一般ペーストボードに書き込む | 未対応 |
 | iOS | `UIPasteboard` に書き込む | [機器の対応状況](https://developer.apple.com/documentation/corehaptics/chhapticengine/capabilitiesforhardware%28%29) を確認し、[UIKit](https://developer.apple.com/documentation/uikit/uiimpactfeedbackgenerator) に要求。シミュレーターは非対応 |
 | Android | `ClipboardManager` へ文字列を渡す | [View のフィードバック](https://developer.android.com/develop/ui/views/haptics/haptics-apis) を使用。端末設定を尊重し、`VIBRATE` 権限を追加しない |
-| Web | [Clipboard.writeText](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) のあるセキュアコンテキストで、ブラウザが許可したときのみ | 未対応 |
+| Web | [Clipboard.writeText](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) のあるセキュアコンテキストで、ブラウザが許可したときのみ | タッチ画面があり、[vibrate](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate) を持つブラウザで短く振動させる。強さは長さで表す。iOS の Safari は非対応 |
 | ヘッドレス | 非対応 | 非対応 |
 
 成功は OS が要求を受け付けたことを示します。振動を実際に感じたかどうかは判定できません。[SDK のテスト](../../packages/velix/test/device.test.ts) と [ホストのテスト](../../crates/velix-engine/tests/device.rs) は、システムのクリップボードや実機の振動に触れずに、許可・拒否・中止を確かめます。

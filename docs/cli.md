@@ -45,6 +45,16 @@ velix dev headless
 
 `dev` は最初に接続する端末へ全件を送り、保存後は変更分を共有します。複数の画面は独立した状態を持ちます。アプリの `console` と例外は[端末の名前を付けて表示](dev-update-flow.md#ログと例外)します。Ctrl+C で開発サーバーを止めます。ブラウザと仮想端末本体は自動終了しません。
 
+## JSON 出力
+
+`check`、`lint`、`test`、`build` に `--json` を付けると、標準出力に 1 つの JSON を書きます。途中経過、警告、ホストの出力、型エラーの原文は標準エラーに出ます。終了コードは指定しない場合と同じです。CSS の警告は `diagnostics` に含みません。引数の誤りは JSON にせず、終了コード 2 になります。
+
+```json
+{"ok":false,"command":"check","error":"…","diagnostics":[{"file":"src/App.tsx","line":12,"column":5,"code":"VELIX-TS-2322","message":"TS2322 …"}]}
+```
+
+ソースに原因がない失敗では `diagnostics` が空になり、`error` に理由が入ります。成功時は `ok` が true で、`build` は `platform`、`path`、`bytes`、`test` は `presses`、`expects`、`snapshot` を加えます。
+
 ## 開発環境の診断
 
 `velix doctor` は macOS、iOS、Android、Web をまとめて調べ、足りない項目には必要な理由と対処を表示します。macOS 以外では Apple の対象を「この OS では使えません」と示します。引数なしの場合、終了コードが 1 になるのは、共通の項目か標準の起動先（Mac は macOS、ほかは Web）が足りないときだけです。`velix doctor android` のように対象を指定すると、その対象の不足で 1 になります。ブラウザは任意の項目で、終了コードには影響しません。
@@ -66,7 +76,7 @@ velix benchmark --iterations 100 --json
 - `check` は OXC、CSS、依存解決、公式 TypeScript による型検査を行います。Engine が読めない CSS は `警告 src/App.css:3 …` の形で表示し、検査は成功します。`lint` は未使用の宣言、引数、戻り値の漏れや switch のフォールスルーも検査します。
 - `format` は公式 TypeScript の言語サービスで `src` 内の TS、TSX、JS、JSX とルートの `velix.config.ts` を整形します。CSS、生成済みの型、宣言ファイル、隠しディレクトリ、シンボリックリンクは対象外です。`--check` は書き込まず、差分があれば失敗します。
 - `test` は型検査後に headless ホストで実際のアプリを動かします。`--press` を記述順に行った後、`--expect` をすべて検査します。名前が同じ複数のボタン、無効なボタン、存在しないラベルは失敗です。`--snapshot 画面.png` は成功した場合に新規保存します。
-- `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。`--json` の `nativeFeatures` は、同梱する SDK が必要とする `storage`、`files`、`haptics`、`notifications`、`camera`、[明示設定を反映した `location`](api/location.md)、`network`、`secrets`、`biometrics`、`share` を示します。[対象 OS が実装する機能](decisions/features.md) だけをビルドします。ネイティブホストの容量は別です。
+- `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。`--json` の `nativeFeatures` は、同梱する SDK が必要とする `storage`、`files`、`haptics`、`notifications`、`camera`、[明示設定を反映した `location`](api/location.md)、`network`、`secrets`、`biometrics`、`share`、[設定を反映した `widgets`](use/widgets.md) を示します。[対象 OS が実装する機能](decisions/features.md) だけをビルドします。ネイティブホストの容量は別です。
 - `inspect --json` の `ui` は [固定の JSX](compiler.md) をファイルごとに数えます。`staticElements` の内数が `staticLeaves` です。`dynamicElements` との合計が JSX 要素の記述数です。
 - `inspect --json` の `lazyModules` は、[遅延評価](compiler.md) の経路からだけ参照するモジュール ID の一覧です。該当しなければ `[]`、解析できなければ `null` を返します。起動処理から直接 `import()` を呼んだ場合も一覧に含むため、実際の評価時刻は呼び出し方によります。
 - `benchmark` は初回 5 回を除外し、全変換と内容が同じエントリの再変換を 1〜10000 回測定します。保存から表示までの値は [別の計測](../BENCHMARKS.md) を参照してください。
@@ -96,7 +106,7 @@ Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配�
 
 ## CSS の警告
 
-Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` などはファイル名、行番号、コード、該当行、解決方法を標準エラーに表示します。対応している内容は [CSS 対応表](../CSS_COMPATIBILITY.md) を参照してください。
+Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` などはファイル名、行番号、コード、該当行、解決方法を標準エラーに表示します。対応している内容は [CSS 対応表](css-compatibility.md) を参照してください。
 
 | コード | 内容 |
 |---|---|

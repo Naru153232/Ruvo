@@ -60,6 +60,10 @@ impl RootController {
 			self.text_view().notify_changed();
 		}
 
+		if let Some(selection) = requests.selection {
+			self.show_selection(selection);
+		}
+
 		#[cfg(feature = "haptics")]
 		if let Some(impact) = requests.impact {
 			self.play_impact(impact);
@@ -75,6 +79,10 @@ impl RootController {
 		}
 
 		self.decode_images(requests.encoded);
+
+		if let Some(options) = requests.screen {
+			self.ivars().screen.set(options);
+		}
 
 		// OS の機能はその場で返答し、この関数を入れ子で呼ぶことがある。先に反映すると、
 		// 返答の後に出た新しい予約や入力先を、ここにある古い依頼で上書きしてしまう。
@@ -103,6 +111,8 @@ impl RootController {
 				self.open_camera(token);
 			}
 		}
+
+		self.apply_screen();
 	}
 
 	/// 非同期の返答を独立した関数から渡し、drive の型を再帰的に展開しない。

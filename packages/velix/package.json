@@ -65,7 +65,10 @@
 		"./routes": "./src/routes.ts",
 		"./runtime": "./src/runtime.ts",
 		"./screen": "./src/screen.ts",
-		"./state": "./src/state.ts"
+		"./menu": "./src/menu.ts",
+		"./window": "./src/window.ts",
+		"./state": "./src/state.ts",
+		"./widgets": "./src/widgets.ts"
 	},
 	"scripts": {
 		"test": "node --experimental-strip-types --test test/*.test.ts",

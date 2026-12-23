@@ -89,3 +89,67 @@ body {
 	overflow: hidden;
 	white-space: pre;
 }
+
+/* 画面の文字の選択は Engine が扱う。入力欄まで止めると、Safari で入力できなくなる。 */
+#velix-accessibility > :not(input, textarea) {
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* 指で選んだ文字のつまみとメニュー。隠すときは親ごと外す。 */
+#velix-selection {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+#velix-selection[hidden],
+#velix-selection [hidden] {
+	display: none;
+}
+
+#velix-selection > * {
+	position: absolute;
+	top: 0;
+	left: 0;
+	pointer-events: auto;
+	touch-action: none;
+}
+
+.velix-selection-handle {
+	width: 44px;
+	height: 44px;
+}
+
+/* 見える部分は小さくし、文字の真下に付ける。 */
+.velix-selection-handle::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 13px;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: #2f6fde;
+	box-shadow: 0 0 0 1px #fff;
+}
+
+.velix-selection-menu {
+	display: flex;
+	border-radius: 10px;
+	background: #26282c;
+	box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+}
+
+.velix-selection-menu > button {
+	min-height: 44px;
+	padding: 0 16px;
+	border: 0;
+	background: none;
+	color: #fff;
+	font: 15px system-ui, sans-serif;
+	white-space: nowrap;
+}

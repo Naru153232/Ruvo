@@ -67,6 +67,7 @@ impl Driver for Web {
 		for name in [
 			"accessibility.js",
 			"canvas-renderer.js",
+			"device.js",
 			"diagnostics.js",
 			"fonts.js",
 			"host.css",
@@ -76,6 +77,7 @@ impl Driver for Web {
 			"lifecycle.js",
 			"pointer-input.js",
 			"script-host.js",
+			"selection-handles.js",
 			"surface.js",
 			"text-input.js",
 			"viewport.js",

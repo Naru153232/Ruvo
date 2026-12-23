@@ -139,6 +139,7 @@ mod tests {
 				notifications: false,
 				location,
 				camera,
+				widgets: &[],
 				resources: Vec::new(),
 				branding: Default::default(),
 			};

@@ -1,6 +1,7 @@
 //! アプリの型検査、画面を開かない操作テスト、配布ファイルの内訳と変換時間の測定。
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
@@ -44,6 +45,9 @@ pub struct Test {
 	/// setup 済みの headless ホストだけを使う
 	#[arg(long)]
 	pub frozen: bool,
+	/// 結果と診断を JSON で出力する
+	#[arg(long)]
+	pub json: bool,
 }
 
 impl Test {
@@ -79,9 +83,17 @@ impl Test {
 			command.arg("--expect").arg(label);
 		}
 
-		let status = command
-			.status()
-			.context("headless ホストを実行できません")?;
+		let failed_to_run = "headless ホストを実行できません";
+		let status = if self.json {
+			// 標準出力は JSON だけにするので、ホストの出力は標準エラーに回す。
+			let output = command.output().context(failed_to_run)?;
+
+			std::io::stderr().write_all(&output.stdout)?;
+			std::io::stderr().write_all(&output.stderr)?;
+			output.status
+		} else {
+			command.status().context(failed_to_run)?
+		};
 
 		ensure!(status.success(), "画面テストに失敗しました");
 
@@ -95,14 +107,29 @@ impl Test {
 
 			ensure!(std::io::copy(&mut frame, &mut file)? > 0, "画面が空です");
 			file.persist_noclobber(path)?;
-			println!("画像を保存しました {}", path.display());
+			if self.json {
+				eprintln!("画像を保存しました {}", path.display());
+			} else {
+				println!("画像を保存しました {}", path.display());
+			}
 		}
 
-		println!(
-			"テスト成功 • 操作 {} 件、表示確認 {} 件",
-			self.press.len(),
-			self.expect.len()
-		);
+		if self.json {
+			crate::report::success(
+				"test",
+				json!({
+					"presses": self.press.len(),
+					"expects": self.expect.len(),
+					"snapshot": self.snapshot.as_ref().map(|path| path.to_string_lossy()),
+				}),
+			);
+		} else {
+			println!(
+				"テスト成功 • 操作 {} 件、表示確認 {} 件",
+				self.press.len(),
+				self.expect.len()
+			);
+		}
 		Ok(())
 	}
 }
@@ -153,7 +180,7 @@ impl Project {
 		} else {
 			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
 			println!(
-				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • 音声 {}",
+				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {} • 音声 {}",
 				bundle.features.storage,
 				bundle.features.files,
 				bundle.features.haptics,
@@ -164,6 +191,7 @@ impl Project {
 				bundle.features.secrets,
 				bundle.features.biometrics,
 				bundle.features.share,
+				bundle.features.widgets,
 				bundle.features.audio
 			);
 
