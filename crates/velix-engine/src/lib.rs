@@ -20,6 +20,7 @@ mod layout;
 mod lines;
 mod location;
 mod log;
+mod measure;
 mod menu;
 mod motion;
 mod notifications;

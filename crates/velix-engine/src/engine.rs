@@ -14,6 +14,7 @@ use crate::css::style::TextScale;
 use crate::device::Gesture;
 use crate::input::Input;
 use crate::layout::layout;
+use crate::measure::{self, Measures};
 use crate::paint::{Painter, paint};
 use crate::restyle::{Restyler, mark_matching};
 use crate::script::{self, Scripts};
@@ -34,6 +35,8 @@ pub struct Engine<P, J, T> {
 	scripts: Scripts,
 	scene: Scene,
 	pub(crate) input: Input,
+	/// 行の大きさの通知。
+	pub(crate) measures: Measures,
 	/// 描き直しが必要か。
 	pub(crate) dirty: bool,
 	background: bool,
@@ -124,6 +127,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scripts: Scripts::default(),
 			scene: Scene::default(),
 			input: Input::default(),
+			measures: Default::default(),
 			dirty: true,
 			background: false,
 			js_wake: None,
@@ -666,7 +670,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				|| !self.tree.restyle.is_empty()
 				|| !self.tree.moving.is_empty()
 				|| self.input.scrolling.is_moving()
-				|| self.input.auto_scroll.is_some())
+				|| self.input.auto_scroll.is_some()
+				|| self.measures.is_pending())
 	}
 
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
@@ -723,6 +728,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.update_layout(now);
+		self.emit_measures();
 		self.report_clamped();
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
@@ -758,8 +764,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		restyler.run();
 
 		if self.tree.needs_layout {
+			let anchors = measure::anchors(&self.tree);
+
 			layout(&mut self.tree, &mut self.text, &self.viewport);
+			self.restore_anchors(anchors);
 			self.clamp_scroll();
+			self.measure_rows();
 		}
 	}
 }
