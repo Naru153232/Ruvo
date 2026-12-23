@@ -192,6 +192,15 @@ button {
 	background: var(--accent);
 }
 
+.remove, .error {
+	color: #a22b31;
+}
+
+.danger {
+	color: white;
+	background: #a22b31;
+}
+
 .primary:disabled {
 	opacity: 1;
 	color: #53657b;

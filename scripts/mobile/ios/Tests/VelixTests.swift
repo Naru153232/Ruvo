@@ -74,6 +74,43 @@ final class VelixTests: XCTestCase {
 		visible(app.buttons["一覧に戻る"])
 		app.buttons["一覧に戻る"].tap()
 		visible(app.staticTexts["読書ノート"])
+		checkNotes(app)
+	}
+
+	/// 入力したメモを再起動後に読み出し、削除後の一覧も再起動して確認する。
+	private func checkNotes(_ app: XCUIApplication) {
+		app.buttons["波の手紙"].tap()
+		visible(app.buttons["メモを書く"])
+		app.buttons["メモを書く"].tap()
+		visible(app.staticTexts["この端末のアプリ内に保存します。"])
+		app.buttons["読書メモ"].tap()
+		visible(app.keyboards.firstMatch)
+		app.typeText("Sea82")
+		app.buttons["保存する"].tap()
+		visible(app.buttons["メモを修正"])
+		visible(app.staticTexts["Sea82"])
+		app.terminate()
+		app.launch()
+		visible(app.buttons["メモ"])
+		app.buttons["メモ"].tap()
+		visible(app.buttons["波の手紙"])
+		app.buttons["波の手紙"].tap()
+		visible(app.staticTexts["Sea82"])
+		app.buttons["メモを修正"].tap()
+		visible(app.buttons["メモを削除"])
+		app.buttons["メモを削除"].tap()
+		visible(app.buttons["編集に戻る"])
+		app.buttons["編集に戻る"].tap()
+		visible(app.buttons["メモを削除"])
+		app.buttons["メモを削除"].tap()
+		visible(app.buttons["削除する"])
+		app.buttons["削除する"].tap()
+		visible(app.staticTexts["メモはまだありません。"])
+		app.terminate()
+		app.launch()
+		visible(app.buttons["メモ"])
+		app.buttons["メモ"].tap()
+		visible(app.staticTexts["本を開いて、最初のメモを書きましょう。"])
 	}
 
 	/// 設定を変えてプロセスを終了し、再起動時に選択を復元する。

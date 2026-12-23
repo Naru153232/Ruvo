@@ -67,7 +67,7 @@ velix dev macos --root examples/motion
 velix dev web --root examples/navigation
 ```
 
-「読書ノート」で本を選び、メモを書いて一覧に戻れます。[画面遷移のガイド](docs/api/router.md) に、`velix/router` で画面を登録して引数を受け取る例があります。
+「読書ノート」で本を選び、メモを書いて一覧に戻れます。[ファイル保存](docs/api/files.md) に対応する環境では、再起動後も「メモ」タブから読み返せます。[画面遷移のガイド](docs/api/router.md) に、`velix/router` で画面を登録して引数を受け取る例があります。
 
 ## 配色を保存する
 

@@ -103,3 +103,79 @@ fn navigation_quickjs() {
 fn navigation_javascriptcore() {
 	check_navigation(velix_js_jsc::JscEngine::new().unwrap());
 }
+
+/// テスト用の時計を進めながら、別スレッドのファイル操作と入力の反映を待つ。
+fn wait_for(app: &mut App<QuickJsEngine>, label: &str) {
+	let start = std::time::Instant::now();
+	loop {
+		app.advance(20.0);
+		assert!(app.errors().is_empty(), "{:?}", app.errors());
+		if app
+			.engine
+			.semantics()
+			.iter()
+			.any(|item| item.label == label)
+		{
+			return;
+		}
+		assert!(start.elapsed().as_secs() < 5, "{label} {:?}", app.texts());
+		std::thread::sleep(std::time::Duration::from_millis(1));
+	}
+}
+
+/// 専用のアプリと保存先を使い、起動をまたぐメモの復元を試す。
+fn open_library(base: &std::path::Path) -> App<QuickJsEngine> {
+	let files = velix_storage::FileStorage::new(base.to_owned(), "library");
+	let mut app = App::with_storage(QuickJsEngine::new().unwrap(), files);
+	app.engine
+		.handle(Event::Viewport(Viewport::new(390.0, 844.0, 2.0)));
+	let update = Compiler::new(base, "App.tsx").build_all().unwrap();
+	app.engine.apply_update(update.into_update(1));
+	activate(&mut app, "波の手紙");
+	app
+}
+
+/// 競合で読み出しや保存ができない場合にも、元のメモと書きかけの入力を保つ。
+#[test]
+fn preserves_drafts_and_saved_notes() {
+	let dir = tempfile::tempdir().unwrap();
+	let base = dir.path();
+	fs::write(base.join("App.tsx"), APP).unwrap();
+	fs::write(base.join("App.css"), CSS).unwrap();
+	let storage = base.join("VelixStorage/library");
+	fs::create_dir_all(&storage).unwrap();
+	let guard = fs::File::create(storage.join("store.lock")).unwrap();
+	guard.lock().unwrap();
+	let mut app = open_library(base);
+	wait_for(&mut app, "もう一度読み込む");
+	assert!(!app.texts().iter().any(|text| text == "メモを書く"));
+	guard.unlock().unwrap();
+	activate(&mut app, "もう一度読み込む");
+	wait_for(&mut app, "メモを書く");
+	activate(&mut app, "メモを書く");
+	activate(&mut app, "読書メモ");
+	app.engine.replace_text(None, "潮風の記憶");
+	guard.lock().unwrap();
+	activate(&mut app, "保存する");
+	wait_for(&mut app, "処理が混み合っています");
+	activate(&mut app, "読書メモ");
+	assert_eq!(app.engine.text_input_state().unwrap().text, "潮風の記憶");
+	guard.unlock().unwrap();
+	activate(&mut app, "保存する");
+	wait_for(&mut app, "メモを修正");
+	drop(app);
+
+	let mut app = open_library(base);
+	wait_for(&mut app, "潮風の記憶");
+	activate(&mut app, "メモを修正");
+	activate(&mut app, "メモを削除");
+	activate(&mut app, "編集に戻る");
+	activate(&mut app, "キャンセル");
+	element(&mut app, "潮風の記憶");
+	activate(&mut app, "メモを修正");
+	activate(&mut app, "メモを削除");
+	activate(&mut app, "削除する");
+	wait_for(&mut app, "メモはまだありません。");
+	drop(app);
+	wait_for(&mut open_library(base), "メモを書く");
+}

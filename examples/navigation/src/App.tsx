@@ -1,5 +1,6 @@
 /** 本棚を行き来して、タブごとに検索語と入力欄が残ることを試す。 */
-import { Button, Input, Text, View, state } from "velix";
+import { Button, Input, Text, View, state, useEffect } from "velix";
+import { DeviceError, FileSystem, Platform, createMemoryFileSystem } from "velix/device";
 import { Router, Screen, router } from "velix/router";
 import type { Route } from "velix/router";
 import "./App.css";
@@ -11,8 +12,60 @@ const books = [
 ];
 type Book = (typeof books)[number];
 
-// メモはこのサンプルを終了すると消える。URL と履歴には本の ID だけを載せる。
+// URL と履歴には本の ID だけを載せる。保存先のない環境では編集前に制限を表示する。
+const temporary = Platform.is("headless") || !FileSystem.isAvailable();
+const files = temporary ? createMemoryFileSystem() : FileSystem;
 const notes = state<Record<string, string>>({});
+const loaded = state(temporary);
+const readError = state("");
+const attempts = state(0);
+const saving = state(false);
+
+/** 検索語や下書きを使わず、あらかじめ決めた本の ID だけで名前を作る。 */
+function filename(book: Book): string {
+	return "note-" + book.id + ".txt";
+}
+
+/** アプリの起動時に既知の本だけを復元する。読込失敗後の上書きを防ぐ。 */
+function useNotes(): void {
+	useEffect(() => {
+		if (loaded.value) return;
+		let current = true;
+		const jobs = books.map((book) => files.readText(filename(book)));
+		Promise.all(jobs).then((values) => {
+			if (!current) return;
+			const saved: Record<string, string> = {};
+			books.forEach((book, index) => {
+				const value = values[index];
+				if (value !== null) saved[book.id] = value;
+			});
+			notes.value = saved;
+			loaded.value = true;
+		}, (error: unknown) => {
+			if (!current) return;
+			readError.value = error instanceof DeviceError ? error.message : "メモを読み込めませんでした";
+		});
+		return () => {
+			current = false;
+			for (const job of jobs) job.cancel();
+		};
+	}, [attempts.value]);
+}
+
+/** 復元が終わるまでは空の入力欄を表示しない。復元に失敗したときだけ再試行できる。 */
+function Loading() {
+	/** 現在の読み込みを終えてから次の試行を開始する。 */
+	function retry() {
+		readError.value = "";
+		attempts.value++;
+	}
+	return (
+		<>
+			<Text className="hint">{readError.value || "メモを読み込み中…"}</Text>
+			{readError.value && <Button className="plain" onPress={retry}>もう一度読み込む</Button>}
+		</>
+	);
+}
 
 /** 表紙と書名をまとめて押せる本の行。 */
 function BookRow({ book, memo }: { book: Book; memo: boolean; }) {
@@ -59,8 +112,9 @@ function Library({ path }: Route) {
 						value={search.value} onInput={(event) => { search.value = event.value; }} />
 				)}
 				<View className="list">
+					{memo && !loaded.value && <Loading />}
 					{items.map((book) => <BookRow key={book.id} book={book} memo={memo} />)}
-					{items.length === 0 && (
+					{items.length === 0 && (!memo || loaded.value) && (
 						<Text className="empty">
 							{memo ? "本を開いて、最初のメモを書きましょう。" : "一致する本がありません。"}
 						</Text>
@@ -76,15 +130,46 @@ function returnToList() {
 	if (!router.back()) router.replace("/");
 }
 
+/** ファイル操作の完了後にだけ一覧を更新する。途中で戻った場合は元の画面を保つ。 */
+async function change(book: Book, value: string | null): Promise<void> {
+	const name = filename(book);
+	const updated = { ...notes.value };
+	if (value === null) {
+		await files.remove(name);
+		delete updated[book.id];
+	} else {
+		await files.writeText(name, value, { overwrite: updated[book.id] !== undefined });
+		updated[book.id] = value;
+	}
+	notes.value = updated;
+}
+
 /** 編集中の下書きは確定するまで一覧に反映しない。 */
 function Editor({ book }: { book: Book; }) {
 	const draft = state(notes.value[book.id] ?? "");
+	const confirming = state(false);
+	const error = state("");
+	const mounted = state(false);
+	const hint = temporary ? "この環境では終了するとメモが消えます。" : "この端末のアプリ内に保存します。";
+	useEffect(() => {
+		mounted.value = true;
+		return () => { mounted.value = false; };
+	}, []);
 
-	/** メモをメモリ上に残し、開いていた詳細へ戻す。 */
-	function save() {
-		if (!draft.value.trim()) return;
-		notes.value = { ...notes.value, [book.id]: draft.value.trim() };
-		if (!router.dismiss()) returnToList();
+	/** 不成功なら下書きを残す。削除には別の確認操作を必要とする。 */
+	async function submit(value: string | null) {
+		if (saving.value || value === "" || (value === null && !confirming.value)) return;
+		saving.value = true;
+		error.value = "";
+		const page = router.current;
+		try {
+			await change(book, value);
+			if (mounted.value && page === router.current && !router.dismiss()) returnToList();
+		} catch (e) {
+			error.value = e instanceof DeviceError ? e.message : "メモを更新できませんでした";
+		} finally {
+			saving.value = false;
+		}
 	}
 
 	return (
@@ -92,10 +177,29 @@ function Editor({ book }: { book: Book; }) {
 			<Text className="heading">メモを編集</Text>
 			<Text className="title">{book.title}</Text>
 			<Input className="field" aria-label="読書メモ" placeholder="心に残った一文"
-				value={draft.value} onInput={(event) => { draft.value = event.value; }} />
-			<Text className="hint">アプリを終了するとメモは消えます。</Text>
-			<Button className="primary" onPress={save} disabled={!draft.value.trim()}>保存する</Button>
-			<Button className="plain" onPress={returnToList}>キャンセル</Button>
+				disabled={saving.value || confirming.value} value={draft.value}
+				onInput={(event) => { draft.value = event.value; }} />
+			<Text className={error.value ? "error" : "hint"}>
+				{error.value || (saving.value ? "更新中…" : confirming.value ? "この本のメモを削除しますか？" : hint)}
+			</Text>
+			{confirming.value ? (
+				<>
+					<Button className="danger" disabled={saving.value}
+						onPress={() => { void submit(null); }}>削除する</Button>
+					<Button disabled={saving.value}
+						onPress={() => { confirming.value = false; error.value = ""; }}>編集に戻る</Button>
+				</>
+			) : (
+				<>
+					<Button className="primary" disabled={saving.value || !draft.value.trim()}
+						onPress={() => { void submit(draft.value.trim()); }}>保存する</Button>
+					<Button disabled={saving.value} onPress={returnToList}>キャンセル</Button>
+					{notes.value[book.id] !== undefined && (
+						<Button className="remove" disabled={saving.value}
+							onPress={() => { confirming.value = true; error.value = ""; }}>メモを削除</Button>
+					)}
+				</>
+			)}
 		</View>
 	);
 }
@@ -104,7 +208,15 @@ function Editor({ book }: { book: Book; }) {
 function BookPage({ params, pattern }: Route<"/books/:id" | "/edit/:id">) {
 	const book = books.find((item) => item.id === params.id);
 	if (book && pattern === "/edit/:id") {
-		return <View className="page"><Editor book={book} /></View>;
+		if (loaded.value) return <View className="page"><Editor book={book} /></View>;
+		return (
+			<View className="page">
+				<View className="content">
+					<Loading />
+					<Button onPress={returnToList}>キャンセル</Button>
+				</View>
+			</View>
+		);
 	}
 
 	return (
@@ -119,11 +231,15 @@ function BookPage({ params, pattern }: Route<"/books/:id" | "/edit/:id">) {
 						</View>
 						<Text className="heading">{book.title}</Text>
 						<Text className="author">{book.author}</Text>
-						<Text className="memo">{notes.value[book.id] ?? "メモはまだありません。"}</Text>
-						<Button className="primary"
-							onPress={() => router.present("/edit/:id", { id: book.id })}>
-							{notes.value[book.id] ? "メモを修正" : "メモを書く"}
-						</Button>
+						{loaded.value ? (
+							<>
+								<Text className="memo">{notes.value[book.id] ?? "メモはまだありません。"}</Text>
+								<Button className="primary" disabled={saving.value}
+									onPress={() => router.present("/edit/:id", { id: book.id })}>
+									{notes.value[book.id] ? "メモを修正" : "メモを書く"}
+								</Button>
+							</>
+						) : <Loading />}
 					</>
 				) : <Text className="title">この本は見つかりません。</Text>}
 			</View>
@@ -133,6 +249,7 @@ function BookPage({ params, pattern }: Route<"/books/:id" | "/edit/:id">) {
 
 /** 同じ画面の登録を Web とネイティブの両方で利用する。 */
 export default function App() {
+	useNotes();
 	return (
 		<Router animation="enter 150ms ease-out" linkPrefixes={["velix://library"]}>
 			<Screen path="/" component={Library} />

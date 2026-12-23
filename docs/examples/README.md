@@ -8,7 +8,7 @@ Velix のソースのルートで実行します。開発を終えるときは C
 | [カウンター](../../examples/counter/src/App.tsx) | CSS、クリック、状態保持、日本語、リセット | `velix dev macos web --root examples/counter` |
 | [名前の入力](../../examples/input/src/App.tsx) | 入力欄、挨拶、フォーカス、無効なボタン | `velix dev web --root examples/input` |
 | [動きを比べる](../../examples/motion/src/App.tsx) | 時間指定、ばね、再生中のリセット、動きの軽減 | `velix dev macos --root examples/motion` |
-| [読書ノート](../../examples/navigation/src/App.tsx) | [画面遷移](../api/router.md)、タブ、検索、メモの保存とキャンセル | `velix dev web --root examples/navigation` |
+| [読書ノート](../../examples/navigation/src/App.tsx) | [画面遷移](../api/router.md)、タブ、検索、[メモの保存と復元](../api/files.md) | `velix dev web --root examples/navigation` |
 | [画面の配色](../../examples/preferences/src/App.tsx) | [設定の保存](../api/storage.md)、再起動時の復元と初期化 | `velix dev macos --root examples/preferences` |
 | [和の色見本](../../examples/device/src/App.tsx) | [色コードのコピーと触覚](../api/device.md)、非対応時も使える選色 | `velix dev ios --root examples/device` |
 
@@ -27,7 +27,7 @@ velix test --root examples/device --press 常磐色 --expect '#24634F'
 
 名前の入力例では実際の画面で「なぎさ」と打ち、挨拶が変わることを確認できます。Tab で「入力を消す」へ移り Enter を押すと初期状態に戻ります。未入力時はこのボタンを押せません。
 
-読書ノートでは「波」で絞り込み、「波の手紙」の詳細でメモを保存すると「メモ」タブにも表示されます。戻ると検索語が残ります。Web では `#/books/sea` の URL を新しいタブで開いても同じ本が見えます。メモと検索語はサンプルの実行中だけ保持します。
+読書ノートでは「波」で絞り込み、「波の手紙」の詳細でメモを保存すると「メモ」タブにも表示されます。戻ると検索語が残ります。Web では `#/books/sea` の URL を新しいタブで開いても同じ本が見えます。検索語はサンプルの実行中だけ保持します。メモは本ごとにアプリ専用のファイルに保存し、再起動時に復元します。「メモを修正」から「メモを削除」を選ぶと、削除を確定する前に編集に戻れます。ファイルを使えない環境とヘッドレスでは、編集画面に案内を出して実行中だけメモを保持します。
 
 画面の配色では、初めに「端末に合わせる」が選択されます。「ダーク」にしてアプリを再起動すると、選択が復元されます。ヘッドレスではメモリ内で変更を試せます。終了すると設定は消えます。
 

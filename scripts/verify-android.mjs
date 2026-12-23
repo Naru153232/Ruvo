@@ -172,7 +172,7 @@ async function edit({ expect, disabled, tap, input }) {
 }
 
 /** 「戻る」でモーダル、詳細画面の順に閉じて本棚を復元する。 */
-async function navigate({ expect, tap, input }) {
+async function navigate({ expect, tap, input }, id) {
 	await expect("波の手紙");
 	tap("波の手紙");
 	await expect("メモを書く");
@@ -182,6 +182,43 @@ async function navigate({ expect, tap, input }) {
 	await expect("メモを書く");
 	input("keyevent", "KEYCODE_BACK");
 	await expect("読書ノート", "本棚");
+	await notes({ expect, tap, input }, id);
+}
+
+/** メモを書いて再起動し、復元、削除の取り消し、削除後の再起動まで調べる。 */
+async function notes({ expect, tap, input }, id) {
+	tap("波の手紙");
+	await expect("メモを書く");
+	tap("メモを書く");
+	await expect("メモを編集", "この端末のアプリ内に保存します。");
+	tap();
+	await delay(700);
+	input("text", "Sea82");
+	await expect("Sea82", "保存する");
+	tap("保存する");
+	await expect("Sea82", "メモを修正");
+	adb("shell", "am", "force-stop", id);
+	await launch(id);
+	await expect("メモ", "読書ノート");
+	tap("メモ");
+	await expect("波の手紙");
+	tap("波の手紙");
+	await expect("Sea82", "メモを修正");
+	tap("メモを修正");
+	await expect("メモを削除");
+	tap("メモを削除");
+	await expect("削除する", "編集に戻る");
+	tap("編集に戻る");
+	await expect("Sea82", "メモを削除");
+	tap("メモを削除");
+	await expect("削除する");
+	tap("削除する");
+	await expect("メモを書く", "メモはまだありません。");
+	adb("shell", "am", "force-stop", id);
+	await launch(id);
+	await expect("メモ");
+	tap("メモ");
+	await expect("本を開いて、最初のメモを書きましょう。");
 }
 
 /** 端末で設定を保存し、プロセスを作り直しても読み出せることを確認する。 */

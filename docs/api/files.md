@@ -41,6 +41,8 @@ export default function App() {
 }
 ```
 
+[読書ノート](../../examples/navigation/src/App.tsx) で「波の手紙」を開き、メモを保存してから起動し直すと、「メモ」タブから復元した内容を読めます。削除するには「メモを修正」から「メモを削除」「削除する」の順に押します。ファイル API がないときは編集画面に案内を出してメモリで動作します。読み込みや保存でエラーが起きたときは再試行できます。
+
 ## 使える操作
 
 `velix/files` からも同じ `FileSystem` と型 `TextFileSystem`、`WriteOptions`、`DeviceTask`、`DeviceErrorCode` を読み込めます。

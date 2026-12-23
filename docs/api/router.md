@@ -59,7 +59,7 @@ export default function App(): JSX.Element {
 | `router.current`、`router.canGoBack` | 表示が確定した画面のパスと、一つ前の画面があるかどうか |
 | `router.snapshot()`、`router.restore(data)` | 履歴の複製と復元。復元できなければ `false` を返して現在の表示を保つ |
 
-[読書ノート](../../examples/navigation/src/App.tsx) はタブの切り替え、メモの編集とキャンセル、入力値の保持、[CSS の画面遷移](../../examples/navigation/src/App.css) を組み合わせた例です。
+[読書ノート](../../examples/navigation/src/App.tsx) はタブの切り替え、[メモの保存と削除](files.md)、編集のキャンセル、入力値の保持、[CSS の画面遷移](../../examples/navigation/src/App.css) を組み合わせた例です。
 
 ## 画面の宣言と引数
 
