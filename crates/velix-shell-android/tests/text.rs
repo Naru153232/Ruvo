@@ -45,6 +45,7 @@ impl TextEditor for Field {
 			.unwrap_or(self.selection.clone());
 		let text: Vec<u16> = text.encode_utf16().collect();
 		let end = range.start + text.len();
+
 		self.text.splice(range, text);
 		self.selection = end..end;
 		self.composing = None;
@@ -53,8 +54,10 @@ impl TextEditor for Field {
 	/// 変換中の文字を置き換える。
 	fn set_composing(&mut self, text: &str, selection: Range<usize>) {
 		let start = self.composing.as_ref().unwrap_or(&self.selection).start;
+
 		self.replace_text(None, text);
 		let end = self.selection.end;
+
 		self.composing = (end > start).then_some(start..end);
 		self.selection = start + selection.start..start + selection.end;
 	}
@@ -74,6 +77,7 @@ impl TextEditor for Field {
 #[test]
 fn composes_and_commits() {
 	let (mut ime, mut field) = (ImeSession::default(), Field::new("あ", 1));
+
 	ime.compose(&mut field, "にほん", 1);
 	assert_eq!(ime.report(&field), [4, 4, 1, 4]);
 	ime.commit(&mut field, "日本", 1);
@@ -85,6 +89,7 @@ fn composes_and_commits() {
 #[test]
 fn recomposes_an_existing_word() {
 	let (mut ime, mut field) = (ImeSession::default(), Field::new("teh cat", 3));
+
 	ime.set_region(&field, 0, 3);
 	assert_eq!(field.text(), "teh cat");
 	assert_eq!(ime.report(&field), [3, 3, 0, 3]);
@@ -97,6 +102,7 @@ fn recomposes_an_existing_word() {
 #[test]
 fn finishing_forgets_the_region() {
 	let (mut ime, mut field) = (ImeSession::default(), Field::new("abc", 3));
+
 	ime.set_region(&field, 0, 3);
 	ime.finish(&mut field);
 	ime.commit(&mut field, "d", 1);
@@ -107,6 +113,7 @@ fn finishing_forgets_the_region() {
 #[test]
 fn places_the_cursor() {
 	let (mut ime, mut field) = (ImeSession::default(), Field::new("ab", 1));
+
 	ime.commit(&mut field, "()", 0);
 	assert_eq!(field.selection, 1..1);
 	ime.commit(&mut field, "x", 2);
@@ -124,6 +131,7 @@ fn places_the_cursor() {
 #[test]
 fn deletes_around_the_selection() {
 	let (mut ime, mut field) = (ImeSession::default(), Field::new("abcdef", 0));
+
 	field.selection = 2..4;
 	ime.delete_surrounding(&mut field, 1, 1, false);
 	assert_eq!(
@@ -138,9 +146,11 @@ fn deletes_around_the_selection() {
 #[test]
 fn keeps_surrogate_pairs() {
 	let (mut ime, mut field) = (ImeSession::default(), Field::new("a😀b", 3));
+
 	ime.delete_surrounding(&mut field, 1, 0, false);
 	assert_eq!(field.text(), "ab");
 	let mut field = Field::new("a😀😀b", 5);
+
 	ime.delete_surrounding(&mut field, 2, 0, true);
 	assert_eq!(field.text(), "ab");
 }
@@ -149,6 +159,7 @@ fn keeps_surrogate_pairs() {
 #[test]
 fn clamps_ranges() {
 	let (mut ime, mut field) = (ImeSession::default(), Field::new("a😀", 0));
+
 	ime.select(&mut field, 9, -3);
 	assert_eq!(field.selection, 0..3);
 	ime.select(&mut field, 2, 2);

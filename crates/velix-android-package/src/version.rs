@@ -21,6 +21,7 @@ pub fn newest(parent: &Path, prefix: &str, required: &str) -> Option<(Version, P
 			let name = entry.file_name();
 			let version = parse(name.to_str()?.strip_prefix(prefix)?)?;
 			let path = entry.path();
+
 			path.join(required).exists().then_some((version, path))
 		})
 		.max()

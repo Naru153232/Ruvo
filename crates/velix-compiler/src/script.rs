@@ -45,6 +45,7 @@ pub(crate) fn compile_as(
 	if is_json(id) {
 		return crate::json::compile(id, original);
 	}
+
 	let allocator = Allocator::default();
 	let source_type = SourceType::from_path(id)
 		.map_err(|e| vec![diagnostics::whole_file(id, e.to_string())])?
@@ -70,22 +71,27 @@ pub(crate) fn compile_as(
 	};
 
 	let parsed = Parser::new(&allocator, source, source_type).parse();
+
 	if !parsed.diagnostics.is_empty() {
 		return Err(fail(&parsed.diagnostics));
 	}
+
 	let mut program = parsed.program;
 
 	let semantic = SemanticBuilder::new()
 		.with_check_syntax_error(true)
 		.with_enum_eval(true)
 		.build(&program);
+
 	if !semantic.diagnostics.is_empty() {
 		return Err(fail(&semantic.diagnostics));
 	}
+
 	let scoping = semantic.semantic.into_scoping();
 	let ui = source_type
 		.is_jsx()
 		.then(|| crate::ui::count(&program, &scoping));
+
 	if id.split('/').any(|part| part == "node_modules") && is_common_js(&program, &scoping) {
 		return Err(vec![diagnostics::whole_file(
 			id,
@@ -94,9 +100,11 @@ pub(crate) fn compile_as(
 	}
 
 	let mut options = TransformOptions::default();
+
 	options.jsx.import_source = Some("velix".to_string());
 	let transformed = Transformer::new(&allocator, Path::new(id), &options)
 		.build_with_scoping(scoping, &mut program);
+
 	if !transformed.diagnostics.is_empty() {
 		return Err(fail(&transformed.diagnostics));
 	}
@@ -142,6 +150,7 @@ fn rewrite_imports<'a>(
 	let mut rewrite = |literal: &mut StringLiteral<'a>| -> Option<String> {
 		// 孤立サロゲートを含む指定子はファイル名になれない。
 		let specifier = literal.value.as_str().unwrap_or_default().to_string();
+
 		match resolve(root, id, &specifier) {
 			Ok(target) => {
 				literal.value = allocator.alloc_str(&target).into();
@@ -167,6 +176,7 @@ fn rewrite_imports<'a>(
 	let mut css_bindings = Vec::new();
 	let mut named_css = Vec::new();
 	let mut named_data = Vec::new();
+
 	program.body.retain_mut(|statement| match statement {
 		Statement::ImportDeclaration(import) => {
 			let offset = import.source.span.start as usize;
@@ -174,6 +184,7 @@ fn rewrite_imports<'a>(
 			let named = import.specifiers.iter().flatten().any(|specifier| {
 				matches!(specifier, ImportDeclarationSpecifier::ImportSpecifier(_))
 			});
+
 			match rewrite(&mut import.source) {
 				Some(target) if named && is_css_module(&target) => {
 					named_css.push(offset);
@@ -187,6 +198,7 @@ fn rewrite_imports<'a>(
 					if bound {
 						css_bindings.push(offset);
 					}
+
 					false
 				}
 				_ => true,
@@ -202,18 +214,24 @@ fn rewrite_imports<'a>(
 		}
 		_ => true,
 	});
+
 	// 静的な import の後に、必要になったときだけ評価する依存先をたどる。
 	for (offset, message) in crate::expressions::rewrite(allocator, program, rewrite) {
 		errors.push(diagnostics::at(id, source, offset, message));
 	}
+
 	for offset in named_css {
 		let message = "CSS modules have only a default export; write `import styles from`";
+
 		errors.push(diagnostics::at(id, source, offset, message));
 	}
+
 	for offset in named_data {
 		let message = "data and asset files have only a default export; write `import value from`";
+
 		errors.push(diagnostics::at(id, source, offset, message));
 	}
+
 	for offset in css_bindings {
 		errors.push(diagnostics::at(
 			id,

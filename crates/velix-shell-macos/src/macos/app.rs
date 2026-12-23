@@ -128,6 +128,7 @@ impl AppDelegate {
 	/// 作成する。
 	pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
 		let this = Self::alloc(mtm).set_ivars(OnceCell::new());
+
 		// SAFETY: NSObject の init の形と一致する。
 		unsafe { msg_send![super(this), init] }
 	}
@@ -150,6 +151,7 @@ impl AppDelegate {
 				false,
 			)
 		};
+
 		// SAFETY: 閉じたときの解放を止める。Retained が所有しており、二重に解放しないためである。
 		unsafe { window.setReleasedWhenClosed(false) };
 		window.setTitle(&NSString::from_str(&app_name()));
@@ -157,15 +159,18 @@ impl AppDelegate {
 		window.center();
 
 		let view = HostView::new(frame, mtm);
+
 		window.setContentView(Some(&view));
 		window.makeFirstResponder(Some(&view));
 		let screen = Screen {
 			window: window.clone(),
 			view: view.clone(),
 		};
+
 		if self.ivars().set(screen).is_err() {
 			return;
 		}
+
 		// 代理は、表示した結果の通知から受け取れるように、中身を用意した後で設定する。
 		window.setDelegate(Some(ProtocolObject::from_ref(self)));
 		window.makeKeyAndOrderFront(None);
@@ -184,6 +189,7 @@ impl AppDelegate {
 			.window
 			.occlusionState()
 			.contains(NSWindowOcclusionState::Visible);
+
 		screen.view.lifecycle(if !visible {
 			Lifecycle::Background
 		} else if NSApplication::sharedApplication(self.mtm()).isActive() {
@@ -198,9 +204,11 @@ impl AppDelegate {
 		let Some(screen) = self.ivars().get() else {
 			return;
 		};
+
 		if !focused {
 			screen.view.release_keys();
 		}
+
 		screen
 			.view
 			.drive(|host| host.engine.handle(Event::WindowFocus(focused)));

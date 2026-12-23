@@ -19,6 +19,7 @@ pub fn serve(root: PathBuf, port: u16, url: &str, token: &str, scope: &str) -> R
 	let root = root.canonicalize()?;
 	let settings =
 		serde_json::to_vec(&serde_json::json!({"url":url, "token":token, "storageScope":scope}))?;
+
 	crate::listener::listen(listener, move |stream| {
 		respond(stream, &root, address.port(), &settings);
 	})?;
@@ -33,20 +34,26 @@ fn respond(stream: TcpStream, root: &Path, port: u16, settings: &[u8]) -> Option
 		.ok()?;
 	let mut reader = BufReader::new(&stream).take(MAX_REQUEST);
 	let mut request = String::new();
+
 	reader.read_line(&mut request).ok()?;
 	let mut host = None;
 	let mut dev_request = false;
 	let mut same_origin = true;
+
 	loop {
 		let mut line = String::new();
+
 		if reader.read_line(&mut line).ok()? == 0 || !line.ends_with("\r\n") {
 			return None;
 		}
+
 		if line == "\r\n" {
 			break;
 		}
+
 		let (name, value) = line.split_once(':')?;
 		let value = value.trim();
+
 		match name.to_ascii_lowercase().as_str() {
 			"host" if host.is_none() => host = Some(value.to_string()),
 			"host" => return None,
@@ -56,6 +63,7 @@ fn respond(stream: TcpStream, root: &Path, port: u16, settings: &[u8]) -> Option
 			_ => {}
 		}
 	}
+
 	let mut parts = request.split_whitespace();
 	let (method, target) = (parts.next()?, parts.next()?);
 	let allowed = host? == format!("127.0.0.1:{port}") && matches!(method, "GET" | "HEAD");
@@ -67,9 +75,11 @@ fn respond(stream: TcpStream, root: &Path, port: u16, settings: &[u8]) -> Option
 	} else {
 		resolve(root, target).and_then(|path| {
 			let canonical = path.canonicalize().ok()?;
+
 			if !canonical.starts_with(root) || !canonical.is_file() {
 				return None;
 			}
+
 			Some((content_type(&path), fs::read(canonical).ok()?))
 		})
 	};
@@ -78,6 +88,7 @@ fn respond(stream: TcpStream, root: &Path, port: u16, settings: &[u8]) -> Option
 		None => ("404 Not Found", "text/plain", b"not found".to_vec()),
 	};
 	let mut out = &stream;
+
 	write!(
 		out,
 		"HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\
@@ -87,9 +98,11 @@ fn respond(stream: TcpStream, root: &Path, port: u16, settings: &[u8]) -> Option
 		body.len()
 	)
 	.ok()?;
+
 	if method != "HEAD" {
 		out.write_all(&body).ok()?;
 	}
+
 	Some(())
 }
 
@@ -97,6 +110,7 @@ fn respond(stream: TcpStream, root: &Path, port: u16, settings: &[u8]) -> Option
 fn resolve(root: &Path, target: &str) -> Option<PathBuf> {
 	let path = target.split(['?', '#']).next()?.strip_prefix('/')?;
 	let path = Path::new(if path.is_empty() { "index.html" } else { path });
+
 	path.components()
 		.all(|c| matches!(c, Component::Normal(_)))
 		.then(|| root.join(path))
@@ -122,8 +136,10 @@ mod tests {
 	#[test]
 	fn rejects_paths_outside_root() {
 		let root = Path::new("/r");
+
 		assert_eq!(resolve(root, "/"), Some(root.join("index.html")));
 		assert_eq!(resolve(root, "/a/b.js?v=1"), Some(root.join("a/b.js")));
+
 		for bad in ["/../secret", "//etc/passwd", "a.js"] {
 			assert_eq!(resolve(root, bad), None, "{bad}");
 		}

@@ -13,6 +13,7 @@ fn hello_carries_protocol_token_and_platform() {
 	let value = json!({
 		"type": "hello", "protocol": PROTOCOL_VERSION, "token": "secret", "platform": "macos",
 	});
+
 	assert_eq!(serde_json::to_value(&message).unwrap(), value);
 	assert_eq!(
 		EngineMessage::from_json(&value.to_string()).unwrap(),
@@ -42,6 +43,7 @@ fn update_is_flat_and_omits_a_missing_map() {
 		}],
 		removed: vec!["src/old.ts".into()],
 	});
+
 	assert_eq!(
 		serde_json::to_value(&message).unwrap(),
 		json!({
@@ -67,6 +69,7 @@ fn update_lists_default_to_empty() {
 	let ServerMessage::Update(update) = message else {
 		panic!("更新が必要です")
 	};
+
 	assert!(update.modules.is_empty() && update.styles.is_empty() && update.removed.is_empty());
 	assert!(update.assets.is_empty());
 }
@@ -75,6 +78,7 @@ fn update_lists_default_to_empty() {
 #[test]
 fn broken_asset_data_is_rejected() {
 	let json = r#"{"type":"update","rev":1,"entry":"a.js","assets":[{"id":"a.png","data":"?"}]}"#;
+
 	assert!(ServerMessage::from_json(json).is_err());
 }
 
@@ -82,6 +86,7 @@ fn broken_asset_data_is_rejected() {
 #[test]
 fn unknown_fields_are_ignored() {
 	let json = r#"{"type":"applied","rev":1,"ms":2.0,"later":true}"#;
+
 	assert_eq!(
 		EngineMessage::from_json(json).unwrap(),
 		EngineMessage::Applied { rev: 1, ms: 2.0 }
@@ -92,11 +97,13 @@ fn unknown_fields_are_ignored() {
 #[test]
 fn engine_messages_have_the_documented_shape() {
 	let applied = EngineMessage::Applied { rev: 2, ms: 1.5 };
+
 	assert_eq!(
 		serde_json::to_value(&applied).unwrap(),
 		json!({"type": "applied", "rev": 2, "ms": 1.5})
 	);
 	let bare = EngineMessage::Error(EngineError::new("boom"));
+
 	assert_eq!(
 		serde_json::to_value(&bare).unwrap(),
 		json!({"type": "error", "message": "boom"})
@@ -112,6 +119,7 @@ fn engine_messages_have_the_documented_shape() {
 		"type": "error", "rev": 2, "message": "boom",
 		"module": "a.tsx", "line": 4, "column": 7,
 	});
+
 	assert_eq!(serde_json::to_value(&located).unwrap(), value);
 	assert_eq!(
 		EngineMessage::from_json(&value.to_string()).unwrap(),
@@ -129,6 +137,7 @@ fn update_diagnostic_preserves_source_location() {
 		column: Some(5),
 		message: "式を確認してください".into(),
 	});
+
 	assert_eq!(
 		error.update_result(),
 		Some(Err("src/App.tsx:3:5\n式を確認してください".into()))

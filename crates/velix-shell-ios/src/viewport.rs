@@ -26,9 +26,11 @@ pub fn keyboard_height(view: Rect, keyboard: Rect) -> f64 {
 	let reaches_bottom = keyboard.y + keyboard.height >= view_bottom - TOLERANCE;
 	let covers_width = keyboard.x <= view.x + TOLERANCE
 		&& keyboard.x + keyboard.width >= view.x + view.width - TOLERANCE;
+
 	if keyboard.height <= 0.0 || !reaches_bottom || !covers_width {
 		return 0.0;
 	}
+
 	(view_bottom - keyboard.y).clamp(0.0, view.height)
 }
 
@@ -52,6 +54,7 @@ mod tests {
 			width: 390.0,
 			height: 336.0,
 		};
+
 		assert_eq!(keyboard_height(VIEW, keyboard), 336.0);
 	}
 
@@ -64,6 +67,7 @@ mod tests {
 			width: 390.0,
 			height: 336.0,
 		};
+
 		assert_eq!(keyboard_height(VIEW, keyboard), 0.0);
 		assert_eq!(keyboard_height(VIEW, Rect::default()), 0.0);
 	}
@@ -77,6 +81,7 @@ mod tests {
 			width: 320.0,
 			height: 260.0,
 		};
+
 		assert_eq!(keyboard_height(VIEW, keyboard), 0.0);
 	}
 
@@ -89,6 +94,7 @@ mod tests {
 			width: 1000.0,
 			height: 400.0,
 		};
+
 		assert_eq!(keyboard_height(VIEW, keyboard), 244.0);
 	}
 }

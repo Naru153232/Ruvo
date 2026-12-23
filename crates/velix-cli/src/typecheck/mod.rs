@@ -41,8 +41,10 @@ impl Checker {
 		let styles_only = paths
 			.iter()
 			.all(|p| p.extension().is_some_and(|ext| ext == "css"));
+
 		if (!self.checked || !styles_only) && self.root.join("tsconfig.json").is_file() {
 			self.checked = false;
+
 			match self.check() {
 				Ok(errors) if errors.is_empty() => self.checked = true,
 				Ok(errors) => return Err(Diagnostics(errors)),
@@ -58,6 +60,7 @@ impl Checker {
 				}
 			}
 		}
+
 		Ok(std::mem::take(&mut self.pending).into_iter().collect())
 	}
 
@@ -70,6 +73,7 @@ impl Checker {
 					.current_dir(&self.root)
 					.output()
 					.context("npm install で TypeScript を導入してください")?;
+
 				ensure!(
 					output.status.success(),
 					"{}{}",
@@ -78,8 +82,10 @@ impl Checker {
 				);
 				return Ok(Vec::new());
 			};
+
 			self.worker = Some(Worker::start(&self.root, &module)?);
 		}
+
 		self.worker
 			.as_mut()
 			.context("TypeScript を初期化できません")?
@@ -108,6 +114,7 @@ impl Worker {
 		let input = child.stdin.take().context("型検査の入力を開けません")?;
 		let output = child.stdout.take().context("型検査の出力を開けません")?;
 		let (sender, responses) = sync_channel(1);
+
 		std::thread::spawn(move || {
 			for line in BufReader::new(output).lines().map_while(Result::ok) {
 				if sender.send(line).is_err() {
@@ -129,6 +136,7 @@ impl Worker {
 			.responses
 			.recv_timeout(Duration::from_secs(30))
 			.context("TypeScript から応答がありません")?;
+
 		serde_json::from_str(&response).context("TypeScript の診断を読み取れません")
 	}
 }

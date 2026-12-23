@@ -32,16 +32,21 @@ impl Location {
 		if id == 0 || id > (1 << 53) - 1 {
 			return Ok(());
 		}
+
 		let same = self.pending.as_ref().is_some_and(|item| item.id == id);
+
 		if matches!(args, [Value::String(s)] if s == "cancel") {
 			if same && let Some(item) = self.pending.take() {
 				platform.cancel_location(item.token);
 			}
+
 			return Ok(());
 		}
+
 		if same {
 			return Ok(());
 		}
+
 		let outcome = match args {
 			[Value::String(s)] if s == "query" => {
 				platform.location_permission().map(|permission| {
@@ -51,6 +56,7 @@ impl Location {
 						LocationPermission::Prompt => "prompt",
 						LocationPermission::Unknown => "unknown",
 					};
+
 					Some(state.to_owned())
 				})
 			}
@@ -60,6 +66,7 @@ impl Location {
 			},
 			_ => Err(DeviceError::Invalid),
 		};
+
 		reply(js, platform.now(), id, outcome)
 	}
 
@@ -73,12 +80,15 @@ impl Location {
 		if !platform.supports_location() {
 			return Err(DeviceError::Unavailable);
 		}
+
 		if !gesture.take_prompt() {
 			return Err(DeviceError::Denied);
 		}
+
 		if self.pending.is_some() || self.next >= i64::MAX as u64 {
 			return Err(DeviceError::Busy);
 		}
+
 		self.next += 1;
 		platform.start_location(self.next)?;
 		self.pending = Some(Pending {
@@ -98,6 +108,7 @@ impl Location {
 			platform.cancel_location(item.token);
 			reply(js, platform.now(), item.id, Err(DeviceError::Cancelled))?;
 		}
+
 		Ok(())
 	}
 
@@ -114,6 +125,7 @@ impl Location {
 		};
 		let value = result.map(|fix| {
 			let (latitude, longitude, accuracy, timestamp) = fix.into_parts();
+
 			Some(
 				json!({
 					"latitude": latitude, "longitude": longitude,
@@ -122,6 +134,7 @@ impl Location {
 				.to_string(),
 			)
 		});
+
 		reply(js, now, item.id, value)?;
 		Ok(true)
 	}

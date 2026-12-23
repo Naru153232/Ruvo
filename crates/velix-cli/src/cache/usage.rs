@@ -34,19 +34,25 @@ pub(super) fn measure(home: &Path, name: &'static str) -> Result<Area> {
 		skipped: 0,
 	};
 	let root = home.join(name);
+
 	if !guard::directory(&root)? {
 		return Ok(area);
 	}
+
 	let mut dirs = vec![root];
+
 	while let Some(dir) = dirs.pop() {
 		for item in fs::read_dir(&dir).with_context(|| format!("{} を読めません", dir.display()))?
 		{
 			let entry = item?;
+
 			#[cfg(not(unix))]
 			if name == "engines" && entry.file_name() == ".velix-cache-lock" {
 				continue;
 			}
+
 			let meta = entry.metadata()?;
+
 			if meta.is_dir() {
 				dirs.push(entry.path());
 			} else if meta.is_file() {
@@ -60,6 +66,7 @@ pub(super) fn measure(home: &Path, name: &'static str) -> Result<Area> {
 			}
 		}
 	}
+
 	Ok(area)
 }
 
@@ -74,6 +81,7 @@ pub(super) fn display(bytes: u64) -> String {
 	} else {
 		return format!("{bytes} B");
 	};
+
 	format!("{:.2} {}", bytes as f64 / f64::from(unit.1), unit.0)
 }
 
@@ -81,11 +89,14 @@ pub(super) fn display(bytes: u64) -> String {
 pub(super) fn show(home: &Path, json: bool) -> Result<()> {
 	let mut areas = Vec::new();
 	let mut bytes = 0u64;
+
 	for name in AREAS {
 		let area = measure(home, name).with_context(|| format!("{name} の容量を測定できません"))?;
+
 		bytes = bytes
 			.checked_add(area.bytes)
 			.context("合計容量が上限を超えました")?;
+
 		if !json {
 			println!(
 				"{name:<15} {:>12}  ({:>12} B) • {} ファイル、除外 {} 件",
@@ -95,8 +106,10 @@ pub(super) fn show(home: &Path, json: bool) -> Result<()> {
 				area.skipped
 			);
 		}
+
 		areas.push(area);
 	}
+
 	if json {
 		println!(
 			"{}",
@@ -112,5 +125,6 @@ pub(super) fn show(home: &Path, json: bool) -> Result<()> {
 			"整理の対象は engines 内の古いホストだけです。候補の確認には velix cache --prune を使います。"
 		);
 	}
+
 	Ok(())
 }
