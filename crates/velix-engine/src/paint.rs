@@ -148,10 +148,11 @@ impl Painter<'_> {
 			x: at.x - node.layout.scroll.x,
 			y: at.y - node.layout.scroll.y,
 		};
+		// 隠した文字は透明になっている。見える部分だけを含むこともあるので、段落ごとは省かない。
+		for run in &node.layout.runs {
+			self.run(run, origin);
+		}
 		if !style.text.hidden {
-			for run in &node.layout.runs {
-				self.run(run, origin);
-			}
 			match node.tag() {
 				"input" => self.input(id, node, style, rect),
 				"image" => self.image(node, style, rect),

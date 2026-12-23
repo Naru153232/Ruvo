@@ -117,7 +117,9 @@ impl Scripts {
 		if let Some(error) = first_error {
 			return Err(error);
 		}
-		let known = removed.iter().any(|id| self.current.remove(id).is_some());
+		let before = self.current.len();
+		self.current.retain(|id, _| !removed.contains(id));
+		let known = self.current.len() != before;
 		if !changed && !known && !self.has_pending_retry(js, entry)? {
 			return Ok(true);
 		}

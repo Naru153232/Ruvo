@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use velix_platform::{NodeId, Paragraph, Rect, Size, Span, TextLayout, TextSystem};
+use velix_platform::{Color, NodeId, Paragraph, Rect, Size, Span, TextLayout, TextSystem};
 
 use crate::css::style::{Display, Style, WhiteSpace};
 use crate::layout::Item;
@@ -140,10 +140,12 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 		let text = collapse(&text, style.text.white_space, &mut after_space);
 		end += text.len();
 		sources.push((id, end));
-		spans.push(Span {
-			text,
-			style: style.text.font.clone(),
-		});
+		let mut font = style.text.font.clone();
+		if style.text.hidden {
+			// 場所は残すので、文字は取り除かずに透明にする。
+			font.color = Color::TRANSPARENT;
+		}
+		spans.push(Span { text, style: font });
 	}
 	if !keeps_spaces(container.text.white_space) {
 		let last = spans.iter_mut().rev().find(|span| !span.text.is_empty())?;

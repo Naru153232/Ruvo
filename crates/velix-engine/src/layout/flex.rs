@@ -174,6 +174,9 @@ impl Layouter<'_> {
 		}
 		let main = flow.inner[flow.main()].unwrap_or(0.0);
 		for line in &lines {
+			if flow.block {
+				continue;
+			}
 			self.resolve_minimums(id, &mut children[line.children.clone()], &flow, main);
 			resolve_flexible(&mut children[line.children.clone()], main, flow.main_gap);
 		}
@@ -327,7 +330,7 @@ impl Layouter<'_> {
 
 	/// 縮める必要があるときだけ、まだ決めていない最小の大きさを求める。
 	fn resolve_minimums(&mut self, id: NodeId, line: &mut [Child], flow: &Flow, inner: f32) {
-		if flow.block || line_length(line, flow.main_gap) <= inner {
+		if line_length(line, flow.main_gap) <= inner {
 			return;
 		}
 		for child in line {
