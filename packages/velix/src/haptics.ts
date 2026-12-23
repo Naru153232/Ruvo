@@ -13,10 +13,18 @@ export const Haptics = {
 	/** ボタンの押下や長押しに応じて OS に触覚フィードバックを依頼する。 */
 	impact(style: ImpactStyle): DeviceTask<void> {
 		const gesture = runtime.gesture;
+
 		return task<void>((finish, fail) => {
-			if (!["light", "medium", "heavy"].includes(style)) throw new DeviceError("invalid");
+			if (!["light", "medium", "heavy"].includes(style)) {
+				throw new DeviceError("invalid");
+			}
+
 			const engine = host();
-			if (!engine?.hostInfo?.haptics) throw new DeviceError("unavailable");
+
+			if (!engine?.hostInfo?.haptics) {
+				throw new DeviceError("unavailable");
+			}
+
 			takeGesture(gesture, "impact");
 			return submit(engine, "device", ["impact", style], { finish: () => finish(), fail });
 		});
