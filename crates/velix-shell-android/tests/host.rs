@@ -359,6 +359,10 @@ onEvent((id, type, payload) => {
 	app.host.ime(|ime, engine| ime.compose(engine, "に", 1));
 	assert_eq!(app.host.text_state(), Some(("に".into(), [1, 1, 0, 1])));
 	assert!(!app.host.take_output().restart_input);
+	app.host.ime(|ime, engine| ime.commit(engine, "に", 1));
+	assert!(!app.host.take_output().restart_input);
+	app.host.edit(velix_engine::EditCommand::SelectAll);
+	app.host.take_output();
 	app.host.ime(|ime, engine| ime.compose(engine, "x", 1));
 	assert_eq!(app.text(), "X");
 	assert!(app.host.take_output().restart_input);
