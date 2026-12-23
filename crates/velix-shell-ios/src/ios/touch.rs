@@ -52,6 +52,10 @@ impl RootController {
 		if phase == PointerPhase::Up {
 			self.text_view().show_keyboard();
 		}
+
+		if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {
+			self.schedule_menu();
+		}
 	}
 
 	/// 指の番号を返す。触れ始めを受け取っていない指は `None`。

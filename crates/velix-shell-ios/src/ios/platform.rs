@@ -42,6 +42,8 @@ pub struct Requests {
 	pub impact: Option<velix_platform::Impact>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
+	/// `Some(None)` は、表示した文字の選択の終わり。
+	pub selection: Option<Option<velix_platform::TextSelection>>,
 	/// アプリが選んだ画面の設定。
 	pub screen: Option<velix_platform::ScreenOptions>,
 	/// `Some(None)` は入力の終了。
@@ -136,6 +138,16 @@ impl Platform for IosPlatform {
 	/// 起動からの時間を返す。端末が眠っている間は進まない。
 	fn now(&self) -> Time {
 		self.started.elapsed().as_secs_f64() * 1000.0
+	}
+
+	/// 選んだ文字の両端を記録する。
+	fn set_text_selection(&mut self, selection: Option<velix_platform::TextSelection>) {
+		self.requests.borrow_mut().selection = Some(selection);
+	}
+
+	/// 長押しで文字を選ぶ。つまみとメニューは selection.rs が出す。
+	fn selects_text_by_touch(&self) -> bool {
+		true
 	}
 
 	/// 変えられる画面の設定を返す。

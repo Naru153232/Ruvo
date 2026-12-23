@@ -60,6 +60,10 @@ impl RootController {
 			self.text_view().notify_changed();
 		}
 
+		if let Some(selection) = requests.selection {
+			self.show_selection(selection);
+		}
+
 		#[cfg(feature = "haptics")]
 		if let Some(impact) = requests.impact {
 			self.play_impact(impact);
