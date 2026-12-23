@@ -143,6 +143,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/storage.ts"),
 	),
 	(
+		"velix/media",
+		"media.ts",
+		include_str!("../../../packages/velix/src/media.ts"),
+	),
+	(
+		"velix/audio",
+		"audio.ts",
+		include_str!("../../../packages/velix/src/audio.ts"),
+	),
+	(
 		"velix/location",
 		"location.ts",
 		include_str!("../../../packages/velix/src/location.ts"),
@@ -366,6 +376,7 @@ fn implementation(
 		("velix/device", "SecureStorage") => Some("velix/secrets"),
 		("velix/device", "Biometrics") => Some("velix/biometrics"),
 		("velix/device", "Share") => Some("velix/share"),
+		("velix/device", "Audio") => Some("velix/audio"),
 		("velix/device", "Camera") => Some("velix/camera"),
 		("velix/device", "Clipboard") => Some("velix/clipboard"),
 		("velix/device", "Haptics") => Some("velix/haptics"),

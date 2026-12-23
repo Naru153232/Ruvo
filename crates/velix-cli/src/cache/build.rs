@@ -57,6 +57,7 @@ impl Build {
 			secrets: false,
 			biometrics: false,
 			share: false,
+			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
@@ -136,6 +137,10 @@ impl Build {
 
 		if self.features.location {
 			features.push_str(",location");
+		}
+
+		if self.features.audio {
+			features.push_str(",audio");
 		}
 
 		features

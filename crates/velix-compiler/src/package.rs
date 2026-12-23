@@ -60,6 +60,7 @@ impl UpdateSet {
 			features.secrets |= module.id == "velix/secrets";
 			features.biometrics |= module.id == "velix/biometrics";
 			features.share |= module.id == "velix/share";
+			features.audio |= module.id == "velix/audio";
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));
 			output.push_str(", function(__import, __export, __exportStar, __importAsync) {\n");

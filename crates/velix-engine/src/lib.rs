@@ -18,6 +18,7 @@ mod layout;
 mod lines;
 mod location;
 mod log;
+mod media;
 mod motion;
 mod notifications;
 mod paint;

@@ -20,6 +20,8 @@ pub struct NativeFeatures {
 	pub secrets: bool,
 	pub biometrics: bool,
 	pub share: bool,
+	/// 音声の再生を使うか。
+	pub audio: bool,
 }
 
 /// 配布用 JS と、そのコードから判定したネイティブ機能。

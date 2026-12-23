@@ -12,10 +12,10 @@ use notify::{EventKind, RecursiveMode, Watcher};
 const QUIET: Duration = Duration::from_millis(4);
 /// 書き込みが続いても、最初のイベントからこれ以上は待たない。
 const MAX_WAIT: Duration = Duration::from_millis(300);
-/// Compiler が読むファイル。2行目は画像とフォント。
-const EXTENSIONS: [&str; 16] = [
+/// Compiler が読むファイル。JSON より後は画像、フォント、音声、動画。
+const EXTENSIONS: [&str; 21] = [
 	"ts", "tsx", "js", "jsx", "mjs", "css", "json", "png", "jpg", "jpeg", "webp", "gif", "svg",
-	"ttf", "otf", "ttc",
+	"ttf", "otf", "ttc", "mp3", "m4a", "aac", "wav", "mp4",
 ];
 const IGNORED_DIRS: [&str; 3] = ["node_modules", "target", "dist"];
 

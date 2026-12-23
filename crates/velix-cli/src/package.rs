@@ -84,6 +84,7 @@ impl Request {
 			notifications: features.notifications,
 			location: features.location,
 			camera: features.camera,
+			audio: features.audio,
 			resources,
 			name: &self.config.name,
 			version: &self.config.version,
@@ -145,6 +146,7 @@ pub struct CompiledApp<'a> {
 	pub notifications: bool,
 	pub location: bool,
 	pub camera: bool,
+	pub audio: bool,
 	pub resources: Vec<u8>,
 	/// Apple と Android の配布版に入れるアイコンと起動画面。
 	pub branding: Branding,
@@ -209,6 +211,7 @@ mod tests {
 			notifications: false,
 			location: false,
 			camera: false,
+			audio: false,
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",
