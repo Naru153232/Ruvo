@@ -147,6 +147,8 @@ type BaseProps = {
 	onPress?: (event: ClickEvent) => void;
 	onClick?: (event: ClickEvent) => void;
 	onLongPress?: (event: ClickEvent) => void;
+	/** 右クリック、指の長押し、メニューのキー。使ったら `preventDefault` を呼ぶ。 */
+	onContextMenu?: (event: ClickEvent) => void;
 	onPointerDown?: (event: PointerEvent) => void;
 	onPointerMove?: (event: PointerEvent) => void;
 	onPointerUp?: (event: PointerEvent) => void;

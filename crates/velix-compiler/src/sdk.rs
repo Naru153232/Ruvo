@@ -273,6 +273,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/overlay.ts"),
 	),
 	(
+		"velix/context-menu",
+		"context-menu.ts",
+		include_str!("../../../packages/velix/src/context-menu.ts"),
+	),
+	(
 		"velix/picker",
 		"picker.ts",
 		include_str!("../../../packages/velix/src/picker.ts"),
