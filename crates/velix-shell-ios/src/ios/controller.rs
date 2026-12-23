@@ -16,8 +16,8 @@ use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSObjectProtocol, NSSet, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-	UIEvent, UIPress, UIPressesEvent, UITouch, UITraitCollection, UITraitEnvironment,
-	UIViewController,
+	UIEvent, UIPress, UIPressesEvent, UITouch, UITraitCollection, UITraitEnvironment, UIView,
+	UIViewAutoresizing, UIViewController,
 };
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
@@ -57,7 +57,16 @@ define_class!(
 		/// 描画と文字入力を受け持つビューを、画面の中身にする。
 		#[unsafe(method(loadView))]
 		fn load_view(&self) {
-			self.setView(Some(self.text_view()));
+			// UITextInput を実装するビューは UIKit が入力欄として扱うため、
+			// 画面の読み上げ要素は同じ寸法の親ビューから公開する。
+			let container = UIView::new(self.mtm());
+			let canvas = self.text_view();
+			canvas.setFrame(container.bounds());
+			canvas.setAutoresizingMask(
+				UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
+			);
+			container.addSubview(canvas);
+			self.setView(Some(&container));
 			self.observe_notifications();
 		}
 

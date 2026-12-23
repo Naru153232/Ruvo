@@ -9,10 +9,10 @@ use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSString};
 use objc2_ui_kit::{
-	NSObjectUIAccessibilityContainer, UIAccessibilityElement,
+	NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, UIAccessibilityElement,
 	UIAccessibilityLayoutChangedNotification, UIAccessibilityPostNotification,
 	UIAccessibilityTraitButton, UIAccessibilityTraitImage, UIAccessibilityTraitNotEnabled,
-	UIAccessibilityTraitStaticText,
+	UIAccessibilityTraitStaticText, UIView,
 };
 use velix_platform::{NodeId, Role, SemanticsNode};
 
@@ -53,8 +53,17 @@ pub struct Accessibility {
 	items: HashMap<NodeId, Retained<UIAccessibilityElement>>,
 }
 
-/// 親のビューを含むビュー階層を作らず、読み上げ専用の要素だけを作成する。
-fn create(view: &TextView, node: &SemanticsNode) -> Retained<UIAccessibilityElement> {
+/// 編集中の通常の入力欄には本物の UITextInput を使う。非公開の値は渡さない。
+fn editing(node: &SemanticsNode) -> bool {
+	node.role == Role::TextInput && node.focused && !node.disabled && node.value.is_some()
+}
+
+/// 読み上げ用の代理要素を作り、操作は弱参照から描画面へ戻す。
+fn create(
+	container: &UIView,
+	view: &TextView,
+	node: &SemanticsNode,
+) -> Retained<UIAccessibilityElement> {
 	if matches!(node.role, Role::Button | Role::TextInput) {
 		let this = ActionElement::alloc(view.mtm()).set_ivars(Target {
 			view: Weak::from_retained(&view.retain()),
@@ -62,14 +71,14 @@ fn create(view: &TextView, node: &SemanticsNode) -> Retained<UIAccessibilityElem
 		});
 		// SAFETY: UIView は有効な UIAccessibilityContainer。親の指定初期化子で同じ型を得る。
 		let item: Retained<ActionElement> =
-			unsafe { msg_send![super(this), initWithAccessibilityContainer: view] };
+			unsafe { msg_send![super(this), initWithAccessibilityContainer: container] };
 		item.into_super()
 	} else {
 		// SAFETY: メインスレッドの生存中の UIView をコンテナーとして渡す。
 		unsafe {
 			UIAccessibilityElement::initWithAccessibilityContainer(
 				UIAccessibilityElement::alloc(view.mtm()),
-				view,
+				container,
 			)
 		}
 	}
@@ -108,6 +117,9 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 impl TextView {
 	/// 描画が完了した要素を表示順に並べる。表示外になったものはこの更新で解放する。
 	pub fn sync_accessibility(&self, mut nodes: Vec<SemanticsNode>) {
+		let Some(container) = self.superview() else {
+			return;
+		};
 		nodes.retain(|n| n.role != Role::Image || !n.label.is_empty());
 		let mut state = self.ivars().accessibility.borrow_mut();
 		if nodes == state.last {
@@ -117,8 +129,8 @@ impl TextView {
 		let mut items = std::mem::take(&mut state.items);
 		let changed = nodes
 			.iter()
-			.map(|n| (n.id, n.role))
-			.ne(last.iter().map(|n| (n.id, n.role)));
+			.map(|n| (n.id, n.role, editing(n)))
+			.ne(last.iter().map(|n| (n.id, n.role, editing(n))));
 		let previous: HashMap<_, _> = last.iter().map(|n| (n.id, n)).collect();
 		for node in &nodes {
 			let before = previous
@@ -127,21 +139,48 @@ impl TextView {
 				.filter(|n| n.role == node.role);
 			let item = before
 				.and_then(|_| items.remove(&node.id))
-				.unwrap_or_else(|| create(self, node));
+				.unwrap_or_else(|| create(&container, self, node));
 			if before != Some(node) {
 				update(&item, node);
 			}
 			state.items.insert(node.id, item);
 		}
+		let editor = nodes
+			.iter()
+			.find(|n| editing(n))
+			.map(|n| state.items[&n.id].clone());
 		state.last = nodes;
 		drop(state);
+		if editor.is_some() || last.iter().any(editing) {
+			self.expose_editor(editor.as_deref());
+		}
 		if changed {
 			self.refresh_accessibility();
 		}
 	}
 
+	/// 編集中はキーボードの入力先と同じビューに、対象欄の範囲、名前、公開可能な値を与える。
+	fn expose_editor(&self, editor: Option<&UIAccessibilityElement>) {
+		let mtm = self.mtm();
+		self.setIsAccessibilityElement(editor.is_some(), mtm);
+		self.setAccessibilityLabel(
+			editor.and_then(|item| item.accessibilityLabel()).as_deref(),
+			mtm,
+		);
+		self.setAccessibilityValue(
+			editor.and_then(|item| item.accessibilityValue()).as_deref(),
+			mtm,
+		);
+		if let Some(item) = editor {
+			self.setAccessibilityFrame(item.accessibilityFrame(), mtm);
+		}
+	}
+
 	/// 画面構成が変わったとき、診断用の UILabel も一緒に読み上げ対象にする。
 	pub fn refresh_accessibility(&self) {
+		let Some(container) = self.superview() else {
+			return;
+		};
 		let elements = {
 			let state = self.ivars().accessibility.borrow();
 			let status = self.ivars().status.borrow();
@@ -150,13 +189,17 @@ impl TextView {
 				items.push(label);
 			}
 			for node in &state.last {
-				items.push(&state.items[&node.id]);
+				if editing(node) {
+					items.push(self);
+				} else {
+					items.push(&state.items[&node.id]);
+				}
 			}
 			NSArray::from_slice(&items)
 		};
 		// SAFETY: メインスレッドで配列が保持する UIKit 要素だけを渡す。通知は引数なしでよい。
 		unsafe {
-			self.setAccessibilityElements(Some(&elements), self.mtm());
+			container.setAccessibilityElements(Some(&elements), self.mtm());
 			UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, None);
 		}
 	}
