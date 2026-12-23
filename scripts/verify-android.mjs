@@ -121,7 +121,7 @@ async function verify(root, name, exercise) {
 	try {
 		await launch(id);
 		await exercise(screen(id), id);
-		if (["input", "touch", "notifications", "denied", "camera"].includes(name)) verifyInput(root, id, adb);
+		if (["input", "touch", "notifications", "denied", "camera", "location"].includes(name)) verifyInput(root, id, adb);
 		console.log("成功", name);
 	} finally {
 		assert.match(adb("uninstall", id), /Success/);
@@ -266,6 +266,12 @@ async function notifications({ expect, tap }) {
 	await expect(state, modern ? "通知の許可を求める" : "通知を送る");
 }
 
+/** 起動時は測位せず、対応 SDK の場合だけ確認ボタンを表示する。 */
+async function location({ expect }) {
+	const modern = Number(adb("shell", "getprop", "ro.build.version.sdk").trim()) >= 30;
+	await expect("いまの座標", modern ? "現在地を確認" : "この環境では利用できません");
+}
+
 /** 起動時に撮影しないことだけを確かめる。ボタン操作は代役を登録した検査に限る。 */
 async function camera({ expect }) {
 	await expect("旅の一枚", "夕暮れの岬", "写真を撮る");
@@ -280,7 +286,7 @@ async function colors({ expect, tap, disabled }) {
 }
 
 assert.equal(adb("shell", "getprop", "ro.kernel.qemu").trim(), "1", "仮想端末を確認できません");
-const tests = { counter, input: edit, touch, navigation: navigate, preferences, device: colors, notifications, denied: notifications, camera };
+const tests = { counter, input: edit, touch, navigation: navigate, preferences, device: colors, notifications, denied: notifications, camera, location };
 const names = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(tests);
 assert(names.every((name) => Object.hasOwn(tests, name)), "サンプルの名前を確認してください");
 const root = mkdtempSync(join(tmpdir(), "velix-android-"));

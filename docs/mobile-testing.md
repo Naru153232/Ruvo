@@ -1,6 +1,6 @@
 # iOS と Android の画面を検査する
 
-CLI で同梱版をビルドし、OS が公開した要素の名前や座標から画面を操作します。ホストの実装をテスト用に差し替えません。カウンター、文字入力、星を結ぶ、読書ノート、配色設定、和の色見本、お茶の時間、旅の一枚の 8 本を使います。
+CLI で同梱版をビルドし、OS が公開した要素の名前や座標から画面を操作します。ホストの実装をテスト用に差し替えません。カウンター、文字入力、星を結ぶ、読書ノート、配色設定、和の色見本、お茶の時間、旅の一枚の 8 本を使います。Android では「いまの座標」も加えた 9 本です。
 
 [開発環境](getting-started/README.md) を準備し、リポジトリ直下で次のコマンドを実行します。
 
@@ -40,9 +40,13 @@ node scripts/verify-android.mjs emulator-5554 input touch
 
 `emulator-5554` を起動済みの検査用 AVD のシリアル番号に置き換えます。`adb` が PATH にない場合は `ADB` に実行ファイルの場所を指定します。[実行スクリプト](../scripts/verify-android.mjs) は仮想端末であることを確認し、検査ごとに異なるアプリ ID を使います。入力の直前に対象のウィンドウを照合します。実行中は端末をほかの作業に使わないでください。
 
-末尾に `counter`、`input`、`touch`、`navigation`、`preferences`、`device`、`notifications`、`denied`、`camera` の名前を並べると対象を絞れます。横画面の検査を有効にするときは自動回転を有効にした AVD を使います。検査はエミュレーターを 90 度ずつ合計 4 回回し、元の向きに戻します。検査のためにインストールした APK は終了時にアンインストールします。
+末尾に `counter`、`input`、`touch`、`navigation`、`preferences`、`device`、`notifications`、`denied`、`camera`、`location` の名前を並べると対象を絞れます。横画面の検査を有効にするときは自動回転を有効にした AVD を使います。検査はエミュレーターを 90 度ずつ合計 4 回回し、元の向きに戻します。検査のためにインストールした APK は終了時にアンインストールします。
 
-`input`、`touch`、`notifications`、`denied` と `camera` では [検査用 APK](../scripts/mobile/android.mjs) を一時作成し、[Instrumentation](../scripts/mobile/android/VelixChecks.java) を起動します。アプリと同じローカル開発用の鍵で署名し、操作ごとに前面と検査用 ID を照合します。タッチイベントと文字入力は対象アプリのビューだけに送り、検査用 APK も終了時に取り除きます。
+`input`、`touch`、`notifications`、`denied`、`camera` と `location` では [検査用 APK](../scripts/mobile/android.mjs) を一時作成し、[Instrumentation](../scripts/mobile/android/VelixChecks.java) を起動します。アプリと同じローカル開発用の鍵で署名し、操作ごとに前面と検査用 ID を照合します。タッチイベントと文字入力は対象アプリのビューだけに送り、検査用 APK も終了時に取り除きます。
+
+## 位置の許可を拒否して検査する
+
+`location` は専用の一時アプリで、起動だけでは測位せず、押下後の許可画面が対象の名前と位置権限を示す場合だけ拒否を選びます。拒否後の表示と OS の未許可状態を確認します。成功時の座標は [JNI](../crates/velix-shell-android/tests/jni.rs) と [JS エンジンの試験](../crates/velix-engine/tests/location.rs) で架空の値を使用します。
 
 ## 合成画像でプレビューを検査する
 
@@ -67,5 +71,6 @@ node scripts/verify-android.mjs emulator-5554 input touch
 | 和の色見本 | 藍色から茜色への変更、`#AC3546`、読み仮名と選択中の状態を照合。コピー操作は行わない |
 | お茶の時間 | 許可と拒否、設定の再確認、許可後の明示的な投稿。Android は登録された件数、識別子、題名と本文も検査 |
 | 旅の一枚 | Android は 800 × 400 → 640 × 320 の縮小、撮り直しの中止、壊れた結果と大きすぎる画像の拒否、前の画像の維持、消去と再試行。iOS は案内だけが表示されること |
+| いまの座標 | Android のみ。起動時に測位しないこと、許可画面での拒否、拒否後の表示と未許可状態 |
 
 日本語の検査は OS の入力 API に候補と確定文字を送る方式です。キーボードの設定や辞書は変更しません。実際の日本語キーボードでの候補選択、実機での触感や音声読み上げは別に検証します。開発中の差し替えと復旧については [確認記録](verification.md) を参照してください。
