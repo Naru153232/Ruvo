@@ -4,7 +4,7 @@ import { installMockHost } from "./mock-host.ts";
 
 const host = installMockHost();
 (globalThis as any).__velix.viewport = { width: 100, height: 200, scale: 2 };
-const { render, useState, useEffect, useViewport, onAppEvent } = await import("velix");
+const { render, useState, useEffect, useViewport, onAppEvent, state, View, Text, Button, __velixStart } = await import("velix");
 const { jsx, jsxs, Fragment } = await import("velix/jsx-runtime");
 
 const text = (children: unknown, key?: string) => jsx("text", { children }, key);
@@ -104,11 +104,11 @@ test("a controlled input that rejects a change is restored", () => {
   assert.equal(input.props.value, "ok");
 });
 
-test("rendering again replaces the previous tree", () => {
+test("rendering something else removes the previous tree", () => {
   render(text("one"));
   const old = host.root!.id;
-  render(text("two"));
-  assert.equal(host.dump(), '<text>"two"</text>');
+  render(jsx("view", {}));
+  assert.equal(host.dump(), "<view></view>");
   assert.ok(host.batches.at(-1)!.some((op) => op[0] === "remove" && op[1] === old));
 });
 
@@ -174,4 +174,84 @@ test("values keep their type and handler names match the engine's event names", 
   host.emit(host.root!.id, "longpress", { x: 0, y: 0 });
   host.emit(host.root!.id, "keydown", { key: "a" });
   assert.deepEqual(seen, ["longpress", "a"]);
+});
+
+/** What the compiler adds to a component. */
+const tagged = <T extends object>(id: string, fn: T): T => Object.assign(fn, { $$velix: id });
+
+test("the View / Text / Button / state style of writing works", () => {
+  const count = state(0, "a.tsx#count");
+  function App() {
+    return jsxs(View, {
+      className: "app",
+      children: [jsx(Text, { children: count.value }), jsx(Button, { onPress: () => count.value++, children: "+" })],
+    });
+  }
+  __velixStart(App, "a.tsx");
+  host.emit(host.find((n) => n.tag === "button").id, "click", { x: 0, y: 0 });
+  assert.equal(host.dump(), '<view class=app><text>"1"</text><button>"+"</button></view>');
+});
+
+test("reloading keeps module and component state, and the nodes on screen", () => {
+  const log: string[] = [];
+  function load(label: string, extra: boolean) {
+    const total = state(0, "b.tsx#total");
+    const Counter = tagged("b.tsx#Counter", () => {
+      if (extra) state("new", "added");
+      const n = state(0, "n");
+      const [m, setM] = useState(0, "m");
+      useEffect(() => {
+        log.push(`on ${label}`);
+        return () => log.push(`off ${label}`);
+      }, []);
+      return jsx(Button, {
+        onPress: () => { n.value++; setM(m + 2); total.value += 3; },
+        children: `${label} ${n.value} ${m} ${total.value}`,
+      });
+    });
+    __velixStart(tagged("b.tsx#App", () => jsx(View, { children: jsx(Counter, {}) })), "b.tsx");
+  }
+  load("v1", false);
+  const button = host.find((n) => n.tag === "button");
+  host.emit(button.id, "click");
+  load("v2", true);
+  assert.equal(host.dump(), '<view><button>"v2 1 2 3"</button></view>');
+  assert.equal(host.find((n) => n.tag === "button").id, button.id);
+  assert.deepEqual(log, ["on v1", "off v1", "on v2"]);
+});
+
+test("state whose kind of initial value changed starts over", () => {
+  const load = (initial: unknown) => {
+    const shared = state(initial, "c.tsx#shared");
+    const App = tagged("c.tsx#App", () => {
+      const local = state(initial, "local");
+      return jsx(Button, {
+        onPress: () => { shared.value = 5; local.value = 5; },
+        children: `${shared.value},${local.value}`,
+      });
+    });
+    __velixStart(App, "c.tsx");
+  };
+  load(0);
+  host.emit(host.root!.id, "click");
+  load("text");
+  assert.equal(host.dump(), '<button>"text,text"</button>');
+});
+
+test("a reload that throws keeps the screen and the state", () => {
+  const load = (broken: boolean) => {
+    const App = tagged("d.tsx#App", () => {
+      const n = state(0, "n");
+      if (broken) throw new Error("boom");
+      return jsx(Button, { onPress: () => n.value++, children: n.value });
+    });
+    __velixStart(App, "d.tsx");
+  };
+  load(false);
+  host.emit(host.root!.id, "click");
+  assert.throws(() => load(true), /boom/);
+  host.emit(host.root!.id, "click");
+  assert.equal(host.dump(), '<button>"2"</button>');
+  load(false);
+  assert.equal(host.dump(), '<button>"2"</button>');
 });

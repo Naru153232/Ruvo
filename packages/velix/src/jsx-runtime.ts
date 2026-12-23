@@ -51,8 +51,11 @@ export type Style = string | Record<string, string | number | null | undefined>;
 type BaseProps = {
   key?: Key;
   class?: string;
+  className?: string;
   style?: Style;
   children?: Child;
+  /** A click or a tap. */
+  onPress?: (event: ClickEvent) => void;
   onClick?: (event: ClickEvent) => void;
   onLongPress?: (event: ClickEvent) => void;
   onPointerDown?: (event: PointerEvent) => void;
@@ -66,6 +69,19 @@ type BaseProps = {
   onScroll?: (event: ScrollEvent) => void;
 };
 
+export type ElementProps = {
+  view: BaseProps;
+  text: BaseProps;
+  button: BaseProps & { disabled?: boolean };
+  input: BaseProps & {
+    value?: string;
+    placeholder?: string;
+    disabled?: boolean;
+    onInput?: (event: InputEvent) => void;
+  };
+  image: BaseProps & { src: string; alt?: string };
+};
+
 export declare namespace JSX {
   type Element = VNode;
   type ElementType = string | Component;
@@ -75,16 +91,5 @@ export declare namespace JSX {
   interface IntrinsicAttributes {
     key?: Key;
   }
-  interface IntrinsicElements {
-    view: BaseProps;
-    text: BaseProps;
-    button: BaseProps & { disabled?: boolean };
-    input: BaseProps & {
-      value?: string;
-      placeholder?: string;
-      disabled?: boolean;
-      onInput?: (event: InputEvent) => void;
-    };
-    image: BaseProps & { src: string; alt?: string };
-  }
+  interface IntrinsicElements extends ElementProps {}
 }
