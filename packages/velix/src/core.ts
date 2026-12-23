@@ -17,7 +17,7 @@ export type {
 	Style,
 	VNode,
 } from "velix/jsx-runtime";
-export type { AppEvent, Insets, State, Viewport } from "velix/runtime";
+export type { AppEvent, Fold, Insets, State, Viewport } from "velix/runtime";
 export { batch } from "velix/runtime";
 export { computed } from "velix/state";
 export type { Computed } from "velix/reactive";

@@ -103,6 +103,8 @@ pub struct Tree {
 	pub interaction: Interaction,
 	/// 戻る操作を受ける画面や重ねた部品。後に指定したものほど手前とみなす。
 	pub back_targets: Vec<NodeId>,
+	/// フォーカスした要素が消えたときに、代わりを探す範囲。次の確認で使う。
+	pub focus_return: Option<NodeId>,
 	/// スタイルを計算し直す要素と、その範囲。
 	pub restyle: Vec<(NodeId, Reach)>,
 	/// 文字の色だけが変わったので、段落の色を合わせる要素。
@@ -114,6 +116,8 @@ pub struct Tree {
 	pub needs_layout: bool,
 	/// CSSで読めなかった `style` 属性の説明。
 	pub warnings: Vec<String>,
+	/// 深すぎる要素があることを、すでに知らせたか。
+	warned_too_deep: bool,
 	/// 使わなくなった画像。
 	pub released_images: Vec<ImageId>,
 	/// 兄弟の増減で他の要素のスタイルが変わりうるか。
@@ -348,6 +352,9 @@ impl Tree {
 
 	/// 子孫ごと消す。
 	pub fn remove(&mut self, id: NodeId) {
+		let parent = self.nodes.get(&id).and_then(|node| node.parent);
+		let mut lost_focus = false;
+
 		self.detach(id);
 		let mut stack = vec![id];
 
@@ -385,12 +392,21 @@ impl Tree {
 			} = &mut self.interaction;
 
 			active.retain(|_, target| *target != id);
+			lost_focus |= *focus == Some(id);
 
 			for slot in [hover, focus] {
 				if *slot == Some(id) {
 					*slot = None;
 				}
 			}
+		}
+
+		if lost_focus && let Some(parent) = parent {
+			self.focus_return = self.path(parent).find(|id| {
+				let element = self.get(*id).and_then(Node::element);
+
+				element.is_some_and(|element| element.flag("velixFocusScope"))
+			});
 		}
 	}
 
@@ -419,6 +435,16 @@ impl Tree {
 			if self.depends_on_siblings {
 				self.restyle.push((parent, Reach::Subtree));
 			}
+		}
+	}
+
+	/// 深すぎて表示しない要素があることを、一度だけ知らせる。
+	pub fn warn_too_deep(&mut self, limit: usize) {
+		if !self.warned_too_deep {
+			self.warned_too_deep = true;
+			self.warnings.push(format!(
+				"要素の重なりが {limit} 段を超えたため、それより内側を表示しません"
+			));
 		}
 	}
 

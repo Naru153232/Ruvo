@@ -6,9 +6,13 @@
 
 ### アプリを作る人向け
 
+- ステータスバー、画面の向き、自動消灯を変える [Screen](docs/use/screen.md) を iOS につなぎました。ビルドとテストは行っていません。
+- 入力欄ごとに自動入力、確定キーの表示、大文字化、自動修正を指定できる[入力欄の補助](docs/use/input-hints.md)を追加しました。今は iOS だけが対応します。ビルドとテストは行っていません。
+- 長い一覧の見えている行だけを作る [`VirtualList`](docs/api/README.md) を追加しました。行の高さは固定で、縦向きだけです。テストと画面確認は未実施です。
 - 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](docs/decisions/text-editing.md)を追加しました。macOS のキーとメニューから使えます。ほかのホストへの接続はホストごとに行います。
 - `.velix/cache/compiler` に変換結果を保存し、`dev`、`check`、`build` の次の起動で同じ入力の変換を省きます。`check` と `build` は型検査と変換を同時に進めます。
 - 共通エンジンで、[表示した文字の選択とコピー](docs/use/text-selection.md)に対応しました。CSS の `user-select` で選べないようにできます。指での選択と各ホストのメニューへの接続は未対応です。ビルドとテストは行っていません。
+- 要素を深く重ねた画面で、スタックの小さいスレッドが異常終了する問題を直しました。根から 256 段を超える要素は表示せず、警告を出します。
 - 入力欄で右から左へ書く文字を右に寄せ、左右のキーで見た目の向きにキャレットが動くようにしました。Web は未対応です。
 - 共通エンジンに[複数行の入力欄](docs/decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。macOS の改行と行の移動のキーから使えます。
 - Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
@@ -27,6 +31,8 @@
 - 画面を隠したときにフォーカスを解除し、以前のボタンや入力欄にキー操作、長押しや変換中の文字が届く問題を修正しました。
 - レイアウト部品の `Row`、`Column`、`ScrollView`、`SafeAreaView`、`Container`、`Spacer`、`Divider` を追加しました。
 - `Modal`、`Dialog`、`Sheet`、`Drawer`、`Tabs`、`Select`、`DatePicker`、`TimePicker`、`Icon`、`Slider`、`Stack` を追加しました。ポインターのイベントに、通知先からの位置 `offsetX`、`offsetY` と大きさを加えました。
+- `Slider` が複数の指の操作を取り違える問題、`Select` で選ぶとフォーカスが失われる問題と読み上げに選んだ値が伝わらない問題、CSS の変形をした要素で `offsetX`、`offsetY` がずれる問題を直しました。テストは行っていません。
+- レイアウト部品の `Grid` と `List` を追加しました。テストは行っていません。
 - 複数行の入力欄の `TextArea` を追加しました。
 - 四角形、円、線、文字、画像を座標で置く [Canvas](docs/use/canvas.md) を追加しました。
 - `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。
@@ -62,6 +68,8 @@
 - 配布用の JavaScript から、再読み込み用のコンポーネント識別子、`state` の変数名キー、依存パッケージの `sourceMappingURL` を除きました。
 
 - コンポーネントの中の `effect` と `computed` は、state とファイル直下の値だけを使う場合、関係のない再描画で作り直さなくなりました。属性やローカル変数を使うものは、今までどおり描画のたびに作り直します。
+
+- 入口のファイルに画面を返す関数の default export がない場合と、クラスを default export した場合に、`velix check` と `velix build` がエラーで止まり、`velix dev` は端末に注意を表示します。これまでは何も表示されず空の画面になっていました。
 
 ### 開発・検証向け
 

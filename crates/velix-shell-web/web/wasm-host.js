@@ -61,6 +61,8 @@ export class WasmHost {
 		this.isFrameRequested = false;
 		this.wakeTimer = 0;
 		this.hasFailed = false;
+		/** @type {DataTransfer | null} コピーの操作中だけ、書き込み先になる。 */
+		this.copyTarget = null;
 	}
 
 	/**
@@ -109,6 +111,25 @@ export class WasmHost {
 			}
 
 			return 0;
+		}
+	}
+
+	/**
+	 * コピーの操作の間だけ、文字の書き込み先をイベントのデータにする。
+	 *
+	 * 許可を求めずに書け、HTTPS でないページでも使える。
+	 *
+	 * @param {DataTransfer} target 書き込み先
+	 * @param {() => boolean} copy コピーの処理
+	 * @returns {boolean} 処理の戻り値
+	 */
+	copyInto(target, copy) {
+		this.copyTarget = target;
+
+		try {
+			return copy();
+		} finally {
+			this.copyTarget = null;
 		}
 	}
 
@@ -189,6 +210,11 @@ export class WasmHost {
 				this.canvas.style.cursor = read(name, length);
 			},
 			write_clipboard: (text, length) => {
+				if (this.copyTarget) {
+					this.copyTarget.setData("text/plain", read(text, length));
+					return;
+				}
+
 				navigator.clipboard?.writeText(read(text, length)).catch((error) => {
 					console.warn(`クリップボードに書けません: ${error}`);
 				});

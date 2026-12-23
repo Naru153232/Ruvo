@@ -8,9 +8,13 @@ use velix_platform::{NodeId, Time, Viewport};
 
 use crate::css::cascade::{StyleSet, apply_one};
 use crate::css::sheet::Rule;
-use crate::css::style::Style;
+use crate::css::style::{Display, Style};
 use crate::motion::{Frame, PROPERTIES, covers};
 use crate::tree::{Content, ElementRef, Reach, Tree};
+
+/// 根から数えて、表示する要素の深さの上限。配置、描画、当たり判定は子を再帰でたどるので、
+/// スタックの小さいスレッド(1 MiB)でもあふれない深さにする。
+const MAX_DEPTH: usize = 256;
 
 /// スタイルの計算に使うもの。
 pub struct Restyler<'a> {
@@ -46,17 +50,22 @@ impl Restyler<'_> {
 	/// 印の付いた要素と、影響を受ける子孫を計算し直す。
 	pub fn run(&mut self) {
 		let marked = std::mem::take(&mut self.tree.restyle).into_iter();
+		let root = self.tree.root;
 		let mut marked: Vec<_> = marked
 			.filter(|(id, _)| self.tree.is_shown(*id))
-			.map(|(id, reach)| (self.tree.path(id).count(), Reverse(reach), id))
+			.map(|(id, reach)| {
+				let outer = self.tree.path(id).take_while(|id| Some(*id) != root);
+
+				(outer.count(), Reverse(reach), id)
+			})
 			.collect();
 
 		// 子は親の値を継承するので、根に近いものから、範囲の広いものを先に計算する。
 		marked.sort_unstable();
 		let mut done = HashMap::new();
 
-		for (_, Reverse(reach), id) in marked {
-			self.subtree(id, reach, &mut done);
+		for (depth, Reverse(reach), id) in marked {
+			self.subtree((id, reach), depth, &mut done);
 		}
 
 		self.recolor();
@@ -129,11 +138,16 @@ impl Restyler<'_> {
 	}
 
 	/// 1つの要素と、範囲に含まれるか影響を受ける子孫を計算し直す。
-	/// `done` には、済んだ要素と、その範囲を記録する。
-	fn subtree(&mut self, id: NodeId, reach: Reach, done: &mut HashMap<NodeId, Reach>) {
-		let mut stack = vec![(id, reach)];
+	/// `depth` は根からの深さ。`done` には、済んだ要素と、その範囲を記録する。
+	fn subtree(
+		&mut self,
+		(id, reach): (NodeId, Reach),
+		depth: usize,
+		done: &mut HashMap<NodeId, Reach>,
+	) {
+		let mut stack = vec![(id, reach, depth)];
 
-		while let Some((id, reach)) = stack.pop() {
+		while let Some((id, reach, depth)) = stack.pop() {
 			let Some(node) = self.tree.get(id) else {
 				continue;
 			};
@@ -146,7 +160,7 @@ impl Restyler<'_> {
 			let old = node.style.clone();
 
 			done.insert(id, reach);
-			self.element(id);
+			self.element(id, depth);
 			let node = &self.tree.nodes[&id];
 			let changed = !Rc::ptr_eq(&old, &node.style) && *old != *node.style;
 
@@ -157,12 +171,14 @@ impl Restyler<'_> {
 			let resized = old.text.font.size != node.style.text.font.size;
 			let below = reach.max(self.reach_below(id, resized));
 
-			stack.extend(node.children.iter().rev().map(|child| (*child, below)));
+			let children = node.children.iter().rev();
+
+			stack.extend(children.map(|child| (*child, below, depth + 1)));
 		}
 	}
 
-	/// 1つの要素を計算し直す。
-	fn element(&mut self, id: NodeId) {
+	/// 1つの要素を計算し直す。深すぎる要素は、異常終了を避けるために表示しない。
+	fn element(&mut self, id: NodeId, depth: usize) {
 		let node = &self.tree.nodes[&id];
 		let parent = node
 			.parent
@@ -174,9 +190,15 @@ impl Restyler<'_> {
 			tree: self.tree,
 			id,
 		};
-		let new = self
+		let mut new = self
 			.styles
 			.compute(element, inline, &parent, root_size, self.viewport);
+
+		if depth > MAX_DEPTH {
+			new.layout.display = Display::None;
+			self.tree.warn_too_deep(MAX_DEPTH);
+		}
+
 		// `@keyframes` だけが変わることもあるので、アニメーションのある要素は続ける。
 		let animates = !new.motion.animations.is_empty();
 

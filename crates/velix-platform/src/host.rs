@@ -213,6 +213,19 @@ pub struct Viewport {
 	pub font_scale: f32,
 	/// OSの「コントラストを上げる」設定。CSSの `prefers-contrast: more` になる。
 	pub high_contrast: bool,
+	/// 折りたたみ端末の折り目。なければ `None`。
+	pub fold: Option<Fold>,
+}
+
+/// ウィンドウを横切る折り目かヒンジ。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fold {
+	/// ウィンドウの左上を原点とする位置。折り目に幅がなければ、幅か高さが 0 になる。
+	pub bounds: Rect,
+	/// 途中まで開いて止まっているか。偽なら平らに開いている。
+	pub half_opened: bool,
+	/// 折り目の両側を、別の領域として扱うべきか。
+	pub separating: bool,
 }
 
 impl Viewport {
@@ -228,6 +241,7 @@ impl Viewport {
 			reduced_motion: false,
 			font_scale: 1.0,
 			high_contrast: false,
+			fold: None,
 		}
 	}
 
@@ -271,6 +285,8 @@ pub struct TextInput {
 	pub secure: bool,
 	/// 改行を入れられる欄か。
 	pub multiline: bool,
+	/// OS の入力の補助への希望。
+	pub hints: crate::InputHints,
 }
 
 /// 入力欄の外で選んだ文字の両端。文字はEngineの `selected_text` で読む。

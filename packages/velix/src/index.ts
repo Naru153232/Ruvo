@@ -2,7 +2,19 @@
 export * from "velix/core";
 export { animate, spring } from "velix/animation";
 export type { AnimationHandle, AnimationOptions, Easing, SpringOptions } from "velix/animation";
-export { Column, Container, Divider, Row, SafeAreaView, ScrollView, Spacer, Stack } from "velix/layout";
+export {
+	Column,
+	Container,
+	Divider,
+	Grid,
+	List,
+	Row,
+	SafeAreaView,
+	ScrollView,
+	Spacer,
+	Stack,
+} from "velix/layout";
+export type { GridProps, ListProps } from "velix/layout";
 export type { Edge, SafeAreaViewProps } from "velix/layout";
 export { Canvas } from "velix/canvas";
 export type {
@@ -26,5 +38,7 @@ export type {
 	TabsProps,
 	TimePickerProps,
 } from "velix/picker";
+export { VirtualList } from "velix/list";
+export type { VirtualListProps } from "velix/list";
 export { createForm } from "velix/form";
 export type { Form, FormErrors, FormOptions } from "velix/form";
