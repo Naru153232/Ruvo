@@ -12,8 +12,8 @@ use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
 use vello_cpu::{
-	Glyph, Image, ImageSource, PixelMetadata, Pixmap, RasterizerSettings, RenderContext, Resources,
-	TargetInit,
+	Glyph, Image, ImageSource, PixelMetadata, Pixmap, PixmapMut, RasterizerSettings, RenderContext,
+	Resources, TargetInit,
 };
 
 use shapes::{affine, brush_paint, color, fit_image, path, quad_path, rect, shadow_path};
@@ -76,17 +76,20 @@ impl CpuRenderer {
 	pub fn trim(&mut self) {
 		self.resources = Resources::new();
 		self.context = RenderContext::new(1, 1);
-		// draw は context と出力面が同じ大きさであることを前提に再利用する。
+		// 表示中の画像はホストが管理する。ここには前の画面の大きな領域を残さない。
 		self.target = Pixmap::new(1, 1);
 	}
 
-	/// 画面を描く。大きさは `scene` の大きさと倍率から決まる。
-	pub fn draw(&mut self, scene: &Scene) -> Frame<'_> {
-		let physical = |length: f32| (length * scene.scale).round().clamp(1.0, 65535.0) as u16;
-		let (width, height) = (physical(scene.size.width), physical(scene.size.height));
+	/// 論理寸法と倍率を画素数に変換する。面を準備するホストも同じ丸め方を使う。
+	pub fn dimensions(scene: &Scene) -> (u16, u16) {
+		let physical = |length: f32| ((length * scene.scale).round() as u16).max(1);
+		(physical(scene.size.width), physical(scene.size.height))
+	}
+
+	/// 描画命令を実行し、ホストが選んだ出力面に転送する準備を整える。
+	fn prepare(&mut self, scene: &Scene, width: u16, height: u16) -> RasterizerSettings {
 		if (self.context.width(), self.context.height()) != (width, height) {
 			self.context = RenderContext::new(width, height);
-			self.target = Pixmap::new(width, height);
 		}
 		self.context.reset();
 		let base = Affine::scale(scene.scale.into());
@@ -96,10 +99,35 @@ impl CpuRenderer {
 			self.command(command, &mut transforms);
 		}
 		self.context.flush();
-		let settings = RasterizerSettings {
+		RasterizerSettings {
 			target_init: TargetInit::Clear(color(scene.background)),
 			..RasterizerSettings::default()
+		}
+	}
+
+	/// ホストの所有する RGBA8 領域へ直接描く。大きさが合わなければ書き込まない。
+	pub fn draw_into(&mut self, scene: &Scene, pixels: &mut [u8]) -> bool {
+		let (width, height) = Self::dimensions(scene);
+		let expected = u64::from(width) * u64::from(height) * 4;
+		if pixels.len() as u64 != expected {
+			return false;
+		}
+		let Some(target) = PixmapMut::new(width, height, pixels) else {
+			return false;
 		};
+		let settings = self.prepare(scene, width, height);
+		self.context
+			.render_with(target, &mut self.resources, settings);
+		true
+	}
+
+	/// 再利用する内部バッファに描く。直前の描画が外部の面の場合にも寸法を確認する。
+	pub fn draw(&mut self, scene: &Scene) -> Frame<'_> {
+		let (width, height) = Self::dimensions(scene);
+		if (self.target.width(), self.target.height()) != (width, height) {
+			self.target = Pixmap::new(width, height);
+		}
+		let settings = self.prepare(scene, width, height);
 		self.context
 			.render_with(&mut self.target, &mut self.resources, settings);
 		Frame {

@@ -17,7 +17,6 @@ mod platform;
 mod requests;
 mod startup;
 mod status;
-mod surface;
 mod text_client;
 mod view;
 mod viewport;
@@ -25,6 +24,7 @@ mod viewport;
 use objc2::MainThreadMarker;
 use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+use velix_render_apple as surface;
 
 /// AppKit のアプリを起動する。
 pub fn run() {

@@ -103,14 +103,13 @@ impl Host {
 
 	/// 今の画面を描き、レイヤーに渡せたかを返す。
 	pub fn draw(&mut self, layer: &CALayer) -> bool {
-		let frame = self.renderer.draw(self.engine.frame());
-		if !surface::present(layer, frame.pixels, frame.width, frame.height) {
-			eprintln!(
-				"[error] 画面を表示できません（{}x{}）",
-				frame.width, frame.height
-			);
+		let scene = self.engine.frame();
+		let Some(image) = surface::image(&mut self.renderer, scene) else {
+			let (width, height) = CpuRenderer::dimensions(scene);
+			eprintln!("[error] 画面を表示できません（{}x{}）", width, height);
 			return false;
-		}
+		};
+		surface::present(layer, &image);
 		true
 	}
 

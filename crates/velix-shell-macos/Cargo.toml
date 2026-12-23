@@ -29,4 +29,5 @@ objc2-quartz-core = "0.3"
 velix-dev-client = { workspace = true, optional = true }
 velix-js-jsc.workspace = true
 velix-render-cpu.workspace = true
+velix-render-apple.workspace = true
 velix-text-parley.workspace = true

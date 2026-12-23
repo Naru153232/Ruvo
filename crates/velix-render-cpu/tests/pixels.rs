@@ -64,6 +64,34 @@ fn black(x: f32, y: f32, width: f32, height: f32) -> Command {
 	}
 }
 
+/// 外部の描画先に切り替えたときも倍率と色を保ち、誤った長さの出力を拒否する。
+#[test]
+fn external_pixels_match_and_switch_back() {
+	let mut renderer = CpuRenderer::new();
+	let mut scene = Scene {
+		size: Size {
+			width: 2.5,
+			height: 1.5,
+		},
+		scale: 2.0,
+		background: Color::WHITE,
+		commands: vec![black(0.0, 0.0, 1.0, 1.0)],
+	};
+	assert_eq!(CpuRenderer::dimensions(&scene), (5, 3));
+	let mut target = [42; 60];
+	assert!(!renderer.draw_into(&scene, &mut target[..59]));
+	assert_eq!(target, [42; 60]);
+	assert!(renderer.draw_into(&scene, &mut target));
+	assert_eq!(target[..4], BLACK);
+	assert_eq!(target[56..], WHITE);
+	assert_eq!(renderer.draw(&scene).pixels, target);
+	scene.scale = 1.0;
+	renderer.trim();
+	let mut smaller = [0; 24];
+	assert!(renderer.draw_into(&scene, &mut smaller));
+	assert_eq!(renderer.draw(&scene).pixels, smaller);
+}
+
 /// 倍率、切り抜き、変形、不透明度の重なりを確認する。
 #[test]
 fn state_commands_nest() {

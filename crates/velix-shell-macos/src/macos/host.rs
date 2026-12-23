@@ -114,10 +114,10 @@ impl Host {
 
 	/// 今の画面を描く。
 	pub fn draw(&mut self) -> Option<CFRetained<CGImage>> {
-		let frame = self.renderer.draw(self.engine.snapshot_frame());
-		let (width, height) = (frame.width, frame.height);
-		let image = surface::image(frame.pixels, width, height);
+		let scene = self.engine.snapshot_frame();
+		let image = surface::image(&mut self.renderer, scene);
 		if image.is_none() {
+			let (width, height) = CpuRenderer::dimensions(scene);
 			eprintln!("[error] 画面を表示できません（{width}x{height}）");
 		}
 		image

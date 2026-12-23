@@ -3024,6 +3024,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "velix-render-apple"
+version = "0.1.0"
+dependencies = [
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-quartz-core",
+ "velix-platform",
+ "velix-render-cpu",
+]
+
+[[package]]
 name = "velix-render-cpu"
 version = "0.1.0"
 dependencies = [
@@ -3083,6 +3094,7 @@ dependencies = [
  "velix-js-jsc",
  "velix-platform",
  "velix-protocol",
+ "velix-render-apple",
  "velix-render-cpu",
  "velix-text-parley",
 ]
@@ -3104,6 +3116,7 @@ dependencies = [
  "velix-js-jsc",
  "velix-platform",
  "velix-protocol",
+ "velix-render-apple",
  "velix-render-cpu",
  "velix-text-parley",
 ]

@@ -15,7 +15,6 @@ mod picture;
 mod platform;
 mod requests;
 mod startup;
-mod surface;
 mod text_query;
 mod text_types;
 mod text_view;
@@ -25,6 +24,7 @@ mod viewport;
 use objc2::{ClassType, MainThreadMarker};
 use objc2_foundation::NSString;
 use objc2_ui_kit::UIApplication;
+use velix_render_apple as surface;
 
 /// UIKit のアプリを起動する。
 pub fn run() {
