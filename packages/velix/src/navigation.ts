@@ -31,12 +31,14 @@ export function stack(nav: Navigation): Entry[] {
 /** いま最前面にある画面を返す。 */
 export function top(nav: Navigation): Entry {
 	const screens = stack(nav);
+
 	return screens[screens.length - 1];
 }
 
 /** 表示中のタブだけを差し替える。 */
 function withStack(nav: Navigation, screens: Entry[]): Navigation {
 	const tabs = nav.tabs.slice();
+
 	tabs[nav.selected] = { ...tabs[nav.selected], stack: screens };
 	return { ...nav, tabs };
 }
@@ -44,28 +46,43 @@ function withStack(nav: Navigation, screens: Entry[]): Navigation {
 /** 新しい画面を追加できるか調べる。戻る操作と置き換えは上限にかかわらず可能。 */
 function checkCapacity(nav: Navigation): void {
 	const count = nav.tabs.reduce((n, tab) => n + tab.stack.length, 0);
-	if (count >= MAX_SCREENS) throw new RangeError("保持できる画面数を超えました");
+
+	if (count >= MAX_SCREENS) {
+		throw new RangeError("保持できる画面数を超えました");
+	}
 }
 
 /** 追加、置換、モーダル表示またはタブ切り替え後の履歴を作る。 */
 export function navigate(nav: Navigation, action: Action, path: string): Navigation {
 	if (action === "select") {
 		const selected = nav.tabs.findIndex((tab) => tab.name === path);
-		if (selected === nav.selected) return nav;
-		if (selected >= 0) return { ...nav, selected };
+
+		if (selected === nav.selected) {
+			return nav;
+		}
+
+		if (selected >= 0) {
+			return { ...nav, selected };
+		}
+
 		checkCapacity(nav);
 		return { selected: nav.tabs.length, tabs: [...nav.tabs, ...start(path).tabs] };
 	}
+
 	const screens = stack(nav);
+
 	if (action === "replace") {
 		// 直接リンクから本来の開始画面に置き換えた場合、タブの名前も合わせる。
 		if (screens.length === 1 && !nav.tabs.some((tab) => tab.name === path)) {
 			const tabs = nav.tabs.slice();
+
 			tabs[nav.selected] = { name: path, stack: [entry(path)] };
 			return { ...nav, tabs };
 		}
+
 		return withStack(nav, [...screens.slice(0, -1), entry(path, top(nav).modal)]);
 	}
+
 	checkCapacity(nav);
 	return withStack(nav, [...screens, entry(path, action === "present")]);
 }
@@ -73,16 +90,24 @@ export function navigate(nav: Navigation, action: Action, path: string): Navigat
 /** モーダルからさらに進んだ場合も、直近のモーダルを開いた場所に戻る。 */
 export function modalSteps(nav: Navigation): number {
 	const screens = stack(nav);
+
 	for (let i = screens.length - 1; i > 0; i--) {
-		if (screens[i].modal) return screens.length - i;
+		if (screens[i].modal) {
+			return screens.length - i;
+		}
 	}
+
 	return 0;
 }
 
 /** 開始画面は残して、指定した枚数だけ戻る。 */
 export function back(nav: Navigation, steps: number): Navigation {
 	const screens = stack(nav);
-	if (steps < 1 || steps >= screens.length) return nav;
+
+	if (steps < 1 || steps >= screens.length) {
+		return nav;
+	}
+
 	return withStack(nav, screens.slice(0, -steps));
 }
 
@@ -92,6 +117,7 @@ export function snapshot(nav: Navigation): NavigationSnapshot {
 		name,
 		stack: stack.map(({ path, modal }) => ({ path, modal })),
 	}));
+
 	return { version: 1, selected: nav.selected, tabs };
 }
 
@@ -106,23 +132,46 @@ export function restore(
 	routes: Definition[],
 	previous?: Navigation,
 ): Navigation | undefined {
-	if (!record(source) || source.version !== 1 || !Array.isArray(source.tabs)) return;
+	if (!record(source) || source.version !== 1 || !Array.isArray(source.tabs)) {
+		return;
+	}
+
 	const { selected, tabs } = source;
+
 	if (typeof selected !== "number" || !Number.isInteger(selected)
-		|| selected < 0 || selected >= tabs.length || tabs.length > MAX_SCREENS) return;
+		|| selected < 0 || selected >= tabs.length || tabs.length > MAX_SCREENS) {
+		return;
+	}
+
 	const result: Tab<Entry>[] = [];
 	let remaining = MAX_SCREENS;
+
 	for (const tab of tabs) {
-		if (!record(tab) || typeof tab.name !== "string" || !Array.isArray(tab.stack)) return;
+		if (!record(tab) || typeof tab.name !== "string" || !Array.isArray(tab.stack)) {
+			return;
+		}
+
 		const name = match(routes, tab.name)?.path;
-		if (!name || result.some((item) => item.name === name)) return;
-		if (!tab.stack.length || tab.stack.length > remaining) return;
+
+		if (!name || result.some((item) => item.name === name)) {
+			return;
+		}
+
+		if (!tab.stack.length || tab.stack.length > remaining) {
+			return;
+		}
+
 		remaining -= tab.stack.length;
 		const saved = previous?.tabs.find((item) => item.name === name);
 		const screens = readStack(tab.stack, routes, saved?.stack);
-		if (!screens) return;
+
+		if (!screens) {
+			return;
+		}
+
 		result.push({ name, stack: screens });
 	}
+
 	return { selected, tabs: result };
 }
 
@@ -134,17 +183,31 @@ function readStack(
 ): Entry[] | undefined {
 	const result: Entry[] = [];
 	let shared = true;
+
 	for (const item of source) {
-		if (!record(item) || typeof item.path !== "string" || typeof item.modal !== "boolean") return;
-		if (!result.length && item.modal) return;
+		if (!record(item) || typeof item.path !== "string" || typeof item.modal !== "boolean") {
+			return;
+		}
+
+		if (!result.length && item.modal) {
+			return;
+		}
+
 		const path = match(routes, item.path)?.path;
-		if (!path) return;
+
+		if (!path) {
+			return;
+		}
+
 		const old = shared ? previous?.[result.length] : undefined;
-		if (old && old.path === path && old.modal === item.modal) result.push(old);
-		else {
+
+		if (old && old.path === path && old.modal === item.modal) {
+			result.push(old);
+		} else {
 			shared = false;
 			result.push(entry(path, item.modal));
 		}
 	}
+
 	return result;
 }
