@@ -15,7 +15,11 @@ type Browser = {
 function webClipboard() {
 	const browser = globalThis as unknown as Browser;
 	const clipboard = browser.navigator?.clipboard;
-	if (browser.isSecureContext === false || typeof clipboard?.writeText !== "function") return;
+
+	if (browser.isSecureContext === false || typeof clipboard?.writeText !== "function") {
+		return;
+	}
+
 	return clipboard;
 }
 
@@ -24,6 +28,7 @@ export const Clipboard = {
 	isAvailable(): boolean {
 		try {
 			const info = host()?.hostInfo;
+
 			return info?.name === "web" ? !!webClipboard() : !!info?.clipboardWrite;
 		} catch {
 			return false;
@@ -32,21 +37,41 @@ export const Clipboard = {
 	/** ボタンを押すなどの操作から文字列を一度だけコピーする。 */
 	writeText(text: string): DeviceTask<void> {
 		const gesture = runtime.gesture;
+
 		return task<void>((finish, fail) => {
-			if (typeof text !== "string" || text.includes("\0")) throw new DeviceError("invalid");
-			if (byteLength(text, 65536) > 65536) throw new DeviceError("too_large");
+			if (typeof text !== "string" || text.includes("\0")) {
+				throw new DeviceError("invalid");
+			}
+
+			if (byteLength(text, 65536) > 65536) {
+				throw new DeviceError("too_large");
+			}
+
 			const engine = host();
 			const info = engine?.hostInfo;
+
 			if (info?.name === "web") {
 				const web = webClipboard();
-				if (!web) throw new DeviceError("unavailable");
+
+				if (!web) {
+					throw new DeviceError("unavailable");
+				}
+
 				takeGesture(gesture, "copy");
 				const browser = globalThis as unknown as Browser;
-				if (browser.navigator?.userActivation?.isActive === false) throw new DeviceError("denied");
+
+				if (browser.navigator?.userActivation?.isActive === false) {
+					throw new DeviceError("denied");
+				}
+
 				web.writeText(text).then(() => finish(), (error: unknown) => fail(deviceError(error)));
 				return;
 			}
-			if (!engine || !info?.clipboardWrite) throw new DeviceError("unavailable");
+
+			if (!engine || !info?.clipboardWrite) {
+				throw new DeviceError("unavailable");
+			}
+
 			takeGesture(gesture, "copy");
 			return submit(engine, "device", ["copy", text], { finish: () => finish(), fail });
 		});

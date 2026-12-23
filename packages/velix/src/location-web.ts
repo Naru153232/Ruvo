@@ -27,15 +27,22 @@ const web = globalThis as unknown as Browser;
 /** 接続が安全で、開始と停止を両方扱えるときだけ有効にする。 */
 export function geolocation(): Geo | undefined {
 	const api = web.isSecureContext && web.navigator?.geolocation;
-	if (api && typeof api.watchPosition === "function" && typeof api.clearWatch === "function")
+
+	if (api && typeof api.watchPosition === "function" && typeof api.clearWatch === "function") {
 		return api;
+	}
+
 	return undefined;
 }
 
 /** 許可照会が未実装でも測位を開始して代用しない。 */
 export function query(finish: Finish<LocationPermission>, fail: Fail): void {
 	const permissions = web.navigator?.permissions;
-	if (typeof permissions?.query !== "function") return finish("unknown");
+
+	if (typeof permissions?.query !== "function") {
+		return finish("unknown");
+	}
+
 	permissions.query({ name: "geolocation" }).then((result) => {
 		try {
 			finish(permissionState(result.state));
@@ -48,18 +55,30 @@ export function query(finish: Finish<LocationPermission>, fail: Fail): void {
 /** 成否が決まった時点で監視を外し、中止後に届いた位置を読まない。 */
 export function locate(finish: Finish<Position>, fail: Fail): () => void {
 	const api = geolocation();
-	if (!api) throw new DeviceError("unavailable");
-	if (web.document?.hidden || web.navigator?.userActivation?.isActive === false)
+
+	if (!api) {
+		throw new DeviceError("unavailable");
+	}
+
+	if (web.document?.hidden || web.navigator?.userActivation?.isActive === false) {
 		throw new DeviceError("denied");
+	}
+
 	let id: number | undefined;
 	let done = false;
 
 	/** 同期的に完了した場合も、番号を受け取ってから解除する。 */
 	function stop(): void {
 		done = true;
-		if (id === undefined) return;
+
+		if (id === undefined) {
+			return;
+		}
+
 		const previous = id;
+
 		id = undefined;
+
 		try {
 			api!.clearWatch(previous);
 		} catch {
@@ -68,25 +87,39 @@ export function locate(finish: Finish<Position>, fail: Fail): () => void {
 	}
 
 	id = api.watchPosition((result) => {
-		if (done) return;
+		if (done) {
+			return;
+		}
+
 		stop();
+
 		try {
 			const { latitude, longitude, accuracy } = result.coords;
+
 			finish(approximate({ latitude, longitude, accuracy, timestamp: result.timestamp }));
 		} catch {
 			fail(new DeviceError("io"));
 		}
 	}, (error) => {
-		if (done) return;
+		if (done) {
+			return;
+		}
+
 		stop();
+
 		try {
 			const code = error.code;
+
 			fail(new DeviceError(code === 1 ? "denied" : code === 2 ? "unavailable"
 				: code === 3 ? "timeout" : "io"));
 		} catch (error) {
 			fail(deviceError(error));
 		}
 	}, { enableHighAccuracy: false, maximumAge: 0, timeout: 15_000 });
-	if (done) stop();
+
+	if (done) {
+		stop();
+	}
+
 	return stop;
 }

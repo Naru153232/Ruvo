@@ -27,9 +27,11 @@ type Browser = {
 function browserNotifications(): WebNotifications | undefined {
 	const web = globalThis as unknown as Browser;
 	const api = web.Notification;
+
 	if (!web.isSecureContext || typeof api !== "function" || typeof api.requestPermission !== "function") {
 		return;
 	}
+
 	return api;
 }
 
@@ -37,6 +39,7 @@ function browserNotifications(): WebNotifications | undefined {
 function available(): boolean {
 	try {
 		const info = host()?.hostInfo;
+
 		return info?.name === "web" ? !!browserNotifications() : !!info?.notifications;
 	} catch {
 		return false;
@@ -51,7 +54,10 @@ function webState(value: string): PermissionState {
 /** Web ではブラウザが実際に受け取った操作かも確認する。 */
 function checkActivation(): void {
 	const web = globalThis as unknown as Browser;
-	if (web.navigator?.userActivation?.isActive === false) throw new DeviceError("denied");
+
+	if (web.navigator?.userActivation?.isActive === false) {
+		throw new DeviceError("denied");
+	}
 }
 
 /** 遅れて届く値が不正でも Promise を完了し、処理待ちを残さない。 */
@@ -68,20 +74,37 @@ function receive(finish: Finish<PermissionState>, fail: Fail): Finish<string | n
 /** 状態の照会はいつでも、許可を求める処理はボタン操作から一度だけ行う。 */
 function permission(name: PermissionName, request: boolean): DeviceTask<PermissionState> {
 	const gesture = runtime.gesture;
+
 	return task<PermissionState>((finish, fail) => {
 		validateName(name);
 		const engine = host();
-		if (!engine || !available()) throw new DeviceError("unavailable");
-		if (request) takeGesture(gesture, "prompt");
+
+		if (!engine || !available()) {
+			throw new DeviceError("unavailable");
+		}
+
+		if (request) {
+			takeGesture(gesture, "prompt");
+		}
+
 		if (engine.hostInfo?.name !== "web") {
 			return submit(engine, "notification", [request ? "request" : "query"], {
 				finish: receive(finish, fail), fail,
 			});
 		}
+
 		const api = browserNotifications();
-		if (!api) throw new DeviceError("unavailable");
+
+		if (!api) {
+			throw new DeviceError("unavailable");
+		}
+
 		const current = webState(api.permission);
-		if (!request || current !== "prompt") return finish(current);
+
+		if (!request || current !== "prompt") {
+			return finish(current);
+		}
+
 		checkActivation();
 		api.requestPermission().then(webState).then(finish, (error: unknown) => fail(deviceError(error)));
 		return undefined;
@@ -108,26 +131,44 @@ export const Notifications: NotificationService = {
 	/** 権限がないときは通知の投稿を拒否する。許可画面は自動で開かない。 */
 	show(message: NotificationMessage): DeviceTask<void> {
 		const gesture = runtime.gesture;
+
 		return task<void>((finish, fail) => {
 			const { title, body } = validateMessage(message);
 			const engine = host();
-			if (!engine || !available()) throw new DeviceError("unavailable");
+
+			if (!engine || !available()) {
+				throw new DeviceError("unavailable");
+			}
+
 			takeGesture(gesture, "prompt");
+
 			if (engine.hostInfo?.name !== "web") {
 				return submit(engine, "notification", ["show", title, body], {
 					finish: (value) => value === null ? finish() : fail(new DeviceError("io")), fail,
 				});
 			}
+
 			checkActivation();
 			const api = browserNotifications();
-			if (!api) throw new DeviceError("unavailable");
-			if (api.permission !== "granted") throw new DeviceError("denied");
+
+			if (!api) {
+				throw new DeviceError("unavailable");
+			}
+
+			if (api.permission !== "granted") {
+				throw new DeviceError("denied");
+			}
+
 			try {
 				new api(title, { body, silent: true, tag: "velix.local" });
 			} catch (error) {
-				if (error instanceof TypeError) throw new DeviceError("unavailable");
+				if (error instanceof TypeError) {
+					throw new DeviceError("unavailable");
+				}
+
 				throw error;
 			}
+
 			return finish();
 		});
 	},

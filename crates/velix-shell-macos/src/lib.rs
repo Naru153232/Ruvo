@@ -5,10 +5,12 @@
 //! - AppKit の編集コマンドと Engine の編集コマンドの対応
 //! - マウスのボタンとホイールの解釈
 //! - 画像を展開する大きさの決定
+//! - 支援技術に知らせるフォーカスの移動の判定
 //!
 //! ここに置いたものは、macOS 以外の環境でもビルドとテストができる。
 
 pub mod commands;
+pub mod focus;
 pub mod keyboard;
 pub mod keys;
 pub mod mouse;
