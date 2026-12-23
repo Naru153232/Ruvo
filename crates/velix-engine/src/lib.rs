@@ -16,6 +16,7 @@ mod input;
 mod layout;
 mod lines;
 mod location;
+mod log;
 mod motion;
 mod notifications;
 mod paint;

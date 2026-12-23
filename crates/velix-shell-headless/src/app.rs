@@ -53,6 +53,11 @@ impl App {
 		})
 	}
 
+	/// 開発サーバーとの接続の変化を覚える。つながっている間の記録は、CLIだけが表示する。
+	pub fn set_connected(&mut self, is_connected: bool) {
+		self.requests.borrow_mut().is_connected = is_connected;
+	}
+
 	/// 次に処理が必要になるまでの時間を返す。
 	pub fn time_to_wait(&mut self) -> Duration {
 		let now = self.engine.platform_mut().now();

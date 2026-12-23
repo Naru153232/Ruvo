@@ -17,6 +17,8 @@ pub struct Requests {
 	pub frame: bool,
 	pub wake: Option<Time>,
 	pub messages: Vec<EngineMessage>,
+	/// 開発サーバーにつながっていて、記録をCLIが表示するか。
+	pub is_connected: bool,
 	/// 読み込みが済んだ画像と、解放してよい画像。
 	pub images: Vec<(ImageId, Result<Pixels, String>)>,
 	pub released: Vec<ImageId>,
@@ -68,16 +70,11 @@ impl Platform for HeadlessPlatform {
 		self.requests.borrow_mut().messages.push(message);
 	}
 
-	/// 記録を標準エラー出力に出す。
+	/// 記録を標準エラー出力に出す。CLIが同じ内容を表示する間は出さない。
 	fn log(&mut self, level: LogLevel, message: &str) {
-		let level = match level {
-			LogLevel::Debug => "debug",
-			LogLevel::Info => "info",
-			LogLevel::Warn => "warn",
-			LogLevel::Error => "error",
-		};
-
-		eprintln!("[{level}] {message}");
+		if !self.requests.borrow().is_connected {
+			eprintln!("[{}] {message}", level.name());
+		}
 	}
 
 	/// PNGのファイルを読む。結果は次に処理が回ったときに渡す。

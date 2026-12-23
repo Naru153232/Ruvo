@@ -243,14 +243,12 @@ fn report(platform: &str, message: EngineMessage) {
 			eprintln!("#{rev} 描画確認: {platform}")
 		}
 		EngineMessage::Error(error) => {
-			let mut place = error.module.unwrap_or_default();
-			if let Some(line) = error.line {
-				place += &format!(":{line}");
-				if let Some(column) = error.column {
-					place += &format!(":{column}");
-				}
-			}
-			eprintln!("エラー ({platform}) {place} {}", error.message);
+			let (place, stack) = (error.place(), error.stack_text());
+
+			eprintln!("エラー ({platform}) {place} {}{stack}", error.message);
+		}
+		EngineMessage::Log { level, message } => {
+			eprintln!("[{platform}] {}: {message}", level.name());
 		}
 		EngineMessage::Hello { .. } => {}
 	}
