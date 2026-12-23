@@ -264,3 +264,20 @@ fn children_inherit_when_both_change() {
 	});
 	assert_eq!(size, Some(30.0));
 }
+
+/// 読み上げの対象外にした部分のボタンは、古い番号からも押せない。
+#[test]
+fn hidden_elements_are_not_accessible() {
+	let mut app = counter();
+	app.update(
+		vec![module(
+			"src/App.tsx",
+			r#"
+		globalThis.__velix.commit([['prop',1,'aria-hidden',true]]);
+	"#,
+		)],
+		"",
+	);
+	assert!(app.engine.semantics().is_empty());
+	assert!(!app.engine.accessibility_activate(2));
+}

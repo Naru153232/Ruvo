@@ -150,13 +150,28 @@ fn edit_commands_change_the_text() {
 /// パスワードは、画面にもクリップボードにも出ないことを確認する。
 #[test]
 fn passwords_stay_hidden() {
-	let mut app = input("['prop',2,'type','password'],");
+	// 通常のテスト用 input は値を別の Text にそのまま表示するので、ここでは欄だけを作る。
+	let mut app = App::new();
+	let code = "globalThis.__velix.commit([['create',1,'view'],['create',2,'input'],
+		['prop',2,'type','password'],['prop',2,'aria-label','合言葉'],['insert',1,2,null],['root',1]]);";
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		"input{height:32px;width:200px}",
+	);
+	assert!(app.engine.accessibility_activate(2));
 	app.engine.replace_text(None, "秘密");
 	assert_eq!(app.texts()[0], "••");
 	app.engine.edit(EditCommand::SelectAll);
 	app.engine.edit(EditCommand::Copy);
 	assert_eq!(app.record.borrow().clipboard, "");
-	assert_eq!(app.engine.semantics()[0].value, None);
+	let nodes = app.engine.semantics();
+	assert_eq!(nodes[0].label, "合言葉");
+	assert_eq!(nodes[0].value, None);
+	assert!(
+		!velix_engine::encode_semantics(&nodes)
+			.unwrap()
+			.contains("秘密")
+	);
 }
 
 /// Tabで順に移り、Enterでボタンが押せることを確認する。

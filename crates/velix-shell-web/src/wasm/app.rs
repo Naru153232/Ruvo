@@ -16,6 +16,7 @@ use crate::text::BrowserText;
 pub struct App {
 	engine: Engine<BrowserPlatform, BrowserJs, BrowserText<FontTable>>,
 	renderer: CanvasRenderer,
+	last_semantics: Vec<velix_platform::SemanticsNode>,
 	#[cfg(not(feature = "packaged"))]
 	token: String,
 }
@@ -53,6 +54,7 @@ impl App {
 		let mut app = Self {
 			engine,
 			renderer: CanvasRenderer::new(fonts),
+			last_semantics: Vec::new(),
 			#[cfg(not(feature = "packaged"))]
 			token: initial,
 		};
@@ -120,6 +122,25 @@ impl App {
 		if let Err(error) = self.renderer.render(scene) {
 			ffi::log(3, &error.to_string());
 		}
+		let nodes = self.engine.semantics();
+		if nodes != self.last_semantics {
+			match velix_engine::encode_semantics(&nodes) {
+				Ok(json) => {
+					ffi::semantics(&json);
+					self.last_semantics = nodes;
+				}
+				Err(error) => ffi::log(2, &error.to_string()),
+			}
+		}
+	}
+
+	/// 読み上げ要素の押下を共通の入力処理へ渡し、入力欄なら同じイベント内で準備する。
+	pub fn activate(&mut self, id: u64) -> bool {
+		let handled = self.engine.accessibility_activate(id);
+		if handled {
+			self.prepare_text_input();
+		}
+		handled
 	}
 
 	/// ブラウザの入力欄で行われた編集を反映する。

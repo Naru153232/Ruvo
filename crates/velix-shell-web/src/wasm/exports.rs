@@ -146,6 +146,13 @@ unsafe extern "C" fn velix_message(text: *mut u8, len: usize) {
 	with_app(false, |app| app.receive(&text));
 }
 
+/// 支援技術からの押下。ID は下位・上位各 32 ビットを結合して復元する。
+#[unsafe(no_mangle)]
+extern "C" fn velix_activate(low: u32, high: u32) -> u32 {
+	let id = u64::from(low) | (u64::from(high) << 32);
+	with_app(true, |app| u32::from(app.activate(id)))
+}
+
 /// 次の画面更新の時刻になった。
 #[unsafe(no_mangle)]
 extern "C" fn velix_frame() {

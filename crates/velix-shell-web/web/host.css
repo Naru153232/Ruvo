@@ -69,3 +69,21 @@ body {
 #velix-diagnostics[hidden] {
 	display: none;
 }
+
+/* 読み上げと支援操作の対象だけを Canvas と同じ位置に置く。 */
+#velix-accessibility {
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+	opacity: 0;
+}
+
+#velix-accessibility > * {
+	position: absolute;
+	box-sizing: border-box;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	white-space: pre;
+}

@@ -79,6 +79,7 @@ export class TextInput {
 		this.element.setAttribute("autocapitalize", "off");
 		this.element.setAttribute("autocorrect", "off");
 		this.element.tabIndex = -1;
+		this.element.hidden = true;
 		document.body.append(this.element);
 		this.listen();
 	}
@@ -157,6 +158,7 @@ export class TextInput {
 		const [selectionStart, selectionEnd, x, y, width, height, kind, isSecure] = numbers;
 		this.place(x, y, width, height);
 		this.isEditing = true;
+		this.element.hidden = false;
 		// 変換中に値や種類を書き換えると、IME の変換が打ち切られる。
 		if (this.isComposing) {
 			return;
@@ -179,6 +181,8 @@ export class TextInput {
 		this.element.value = "";
 		this.synced = "";
 		this.canvas.focus({ preventScroll: true });
+		this.element.hidden = true;
+		this.element.removeAttribute("aria-label");
 	}
 
 	/**

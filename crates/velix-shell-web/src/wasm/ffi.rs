@@ -23,6 +23,7 @@ mod raw {
 		pub fn send(text: *const u8, len: usize);
 		pub fn log(level: u32, text: *const u8, len: usize);
 		pub fn diagnostic(text: *const u8, len: usize);
+		pub fn semantics(text: *const u8, len: usize);
 		pub fn set_cursor(name: *const u8, len: usize);
 		pub fn write_clipboard(text: *const u8, len: usize);
 		pub fn text_input_start(text: *const u8, len: usize, numbers: *const f32, count: usize);
@@ -141,6 +142,13 @@ pub fn send(text: &str) {
 	let (pointer, len) = slice!(text);
 	// SAFETY: 上記のとおり。
 	unsafe { raw::send(pointer, len) }
+}
+
+/// 表示内容が変わったときだけ、読み上げ一覧をブラウザへ渡す。
+pub fn semantics(text: &str) {
+	let (pointer, len) = slice!(text);
+	// SAFETY: text は呼び出し中有効で、JS はこの範囲を同期的に文字列へコピーする。
+	unsafe { raw::semantics(pointer, len) }
 }
 
 /// コンソールに書く。`level` は0から順に debug、info、warn、error。

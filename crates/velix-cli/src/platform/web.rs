@@ -54,6 +54,7 @@ impl Driver for Web {
 		fs::create_dir(&out)?;
 		let shell = source.join("crates").join(PACKAGE);
 		for name in [
+			"accessibility.js",
 			"canvas-renderer.js",
 			"diagnostics.js",
 			"fonts.js",

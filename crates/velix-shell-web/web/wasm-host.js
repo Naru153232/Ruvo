@@ -7,6 +7,7 @@
  * - Engine が停止した後の呼び出しの抑止
  */
 
+import { Accessibility } from "./accessibility.js";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import { showDiagnostic } from "./diagnostics.js";
 import { Fonts } from "./fonts.js";
@@ -39,6 +40,7 @@ export class WasmHost {
 		this.canvas = canvas;
 		this.services = services;
 		this.renderer = new CanvasRenderer(canvas);
+		this.accessibility = new Accessibility((low, high) => this.run("velix_activate", low, high));
 		this.fonts = new Fonts(() => this.run("velix_fonts_loaded"));
 		this.images = new Images((id, width, height, error) => {
 			this.run("velix_image_loaded", id, width, height, ...this.memory.writeString(error));
@@ -155,6 +157,7 @@ export class WasmHost {
 			log: (level, text, length) => {
 				console[LOG_METHODS[level] ?? "log"](read(text, length));
 			},
+			semantics: (text, length) => this.accessibility.update(read(text, length)),
 			diagnostic: (text, length) => {
 				showDiagnostic(read(text, length) || null);
 			},

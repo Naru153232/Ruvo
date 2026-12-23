@@ -23,3 +23,4 @@ mod tree;
 
 pub use edit::{EditCommand, Motion, TextInputState};
 pub use engine::Engine;
+pub use semantics::encode_semantics;

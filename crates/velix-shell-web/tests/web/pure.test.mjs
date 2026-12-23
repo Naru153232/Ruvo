@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { splitId } from "../../web/accessibility.js";
 import { imageType } from "../../web/images.js";
 import { findLocation } from "../../web/script-host.js";
 import { parseSettings } from "../../web/settings.js";
@@ -72,4 +73,10 @@ test("キーボードが覆う高さを求める", () => {
 	assert.equal(keyboardOverlap(800, { height: 500, offsetTop: 0, scale: 1 }), 300);
 	assert.equal(keyboardOverlap(800, { height: 500, offsetTop: 100, scale: 1 }), 200);
 	assert.equal(keyboardOverlap(800, { height: 400, offsetTop: 0, scale: 2 }), 0);
+});
+
+test("読み上げ操作は 64 ビットの要素番号を丸めない", () => {
+	assert.deepEqual(splitId("0"), [0, 0]);
+	assert.deepEqual(splitId("9007199254740993"), [1, 2097152]);
+	assert.deepEqual(splitId("18446744073709551615"), [4294967295, 4294967295]);
 });

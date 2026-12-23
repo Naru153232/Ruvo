@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-	Web ホストの入口。画面はすべて canvas に描き、DOM は入力と診断だけに使う。
+	Web ホストの入口。画面はすべて canvas に描き、DOM は入力、支援技術と診断に使う。
 -->
 <html lang="ja">
 	<head>
@@ -15,7 +15,7 @@
 		<script type="module" src="main.js"></script>
 	</head>
 	<body>
-		<canvas id="velix-surface" tabindex="0"></canvas>
+		<canvas id="velix-surface" tabindex="0" aria-label="Velix"></canvas>
 		<div id="velix-safe-area"></div>
 		<div id="velix-diagnostics" role="alert" hidden></div>
 	</body>

@@ -71,6 +71,10 @@ type BaseProps = {
 	key?: Key;
 	class?: string;
 	className?: string;
+	/** 読み上げる名前。アイコンだけのボタンにも指定できる。 */
+	"aria-label"?: string;
+	/** 装飾目的の部分を読み上げ対象から外す。 */
+	"aria-hidden"?: boolean;
 	style?: Style;
 	children?: Child;
 	/** クリックまたはタップ。 */
@@ -93,6 +97,7 @@ export type ElementProps = {
 	text: BaseProps;
 	button: BaseProps & { disabled?: boolean };
 	input: BaseProps & {
+		type?: "text" | "password" | "number" | "email" | "url" | "tel" | "search";
 		value?: string;
 		placeholder?: string;
 		disabled?: boolean;

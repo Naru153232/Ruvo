@@ -19,7 +19,11 @@ fn text_of(tree: &Tree, id: NodeId) -> String {
 				false => text.clone(),
 			}
 		}
-		Content::Element(_) if node.style.layout.display == Display::None => String::new(),
+		Content::Element(element)
+			if element.flag("aria-hidden") || node.style.layout.display == Display::None =>
+		{
+			String::new()
+		}
 		Content::Element(_) => {
 			let parts = node.children.iter().map(|child| text_of(tree, *child));
 			parts.collect::<String>()
@@ -53,7 +57,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let Some(element) = node.element() else {
 				continue;
 			};
-			if node.style.layout.display == Display::None {
+			if element.flag("aria-hidden") || node.style.layout.display == Display::None {
 				continue;
 			}
 			if node.style.text.hidden {
@@ -90,5 +94,68 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			});
 		}
 		result
+	}
+}
+
+/// Web と Android の支援技術へ渡す、プラットフォーム非依存の表示内容。
+/// JS の数値で 64 ビット ID が丸められることを避けるため、ID だけは十進文字列にする。
+#[derive(serde::Serialize)]
+struct AccessibleElement<'a> {
+	id: String,
+	role: &'static str,
+	label: &'a str,
+	value: Option<&'a str>,
+	bounds: [f32; 4],
+	focused: bool,
+	disabled: bool,
+}
+
+/// パスワードなど、共通の読み上げ一覧に存在しない情報は外へ出さない。
+pub fn encode_semantics(nodes: &[SemanticsNode]) -> serde_json::Result<String> {
+	use serde::Serializer;
+	let mut output = Vec::new();
+	let mut writer = serde_json::Serializer::new(&mut output);
+	writer.collect_seq(nodes.iter().map(|node| {
+		let rect = node.bounds;
+		AccessibleElement {
+			id: node.id.to_string(),
+			role: match node.role {
+				Role::Button => "button",
+				Role::TextInput => "textbox",
+				Role::Text => "text",
+				Role::Image => "img",
+			},
+			label: &node.label,
+			value: node.value.as_deref(),
+			bounds: [rect.x, rect.y, rect.width, rect.height],
+			focused: node.focused,
+			disabled: node.disabled,
+		}
+	}))?;
+	Ok(String::from_utf8(output).expect("serde_json の出力は UTF-8"))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// JS の安全な整数の範囲を超えても ID とラベルを失わない。
+	#[test]
+	fn preserves_identity_and_unicode() {
+		let node = SemanticsNode {
+			id: u64::MAX,
+			role: Role::Button,
+			label: "増やす <＋>".into(),
+			value: None,
+			bounds: Default::default(),
+			focused: true,
+			disabled: false,
+		};
+		let data: serde_json::Value =
+			serde_json::from_str(&encode_semantics(&[node]).unwrap()).unwrap();
+		assert_eq!(data[0]["id"], u64::MAX.to_string());
+		assert_eq!(data[0]["role"], "button");
+		assert_eq!(data[0]["label"], "増やす <＋>");
+		assert!(data[0]["value"].is_null());
 	}
 }
