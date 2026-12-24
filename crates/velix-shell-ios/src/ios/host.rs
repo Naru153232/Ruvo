@@ -87,9 +87,12 @@ impl Host {
 		if !active {
 			let mut ready = self.requests.take();
 
-			self.requests.borrow_mut().notification = ready
-				.notification
-				.take_if(|item| matches!(item.action, velix_platform::NotificationAction::Query));
+			self.requests.borrow_mut().notification = ready.notification.take_if(|item| {
+				use velix_platform::NotificationAction::*;
+
+				// 照会、取り消し、バッジは許可画面を出さないので、前面に出る前でも始める。
+				matches!(item.action, Query | Cancel(_) | Badge(_))
+			});
 			return ready;
 		}
 

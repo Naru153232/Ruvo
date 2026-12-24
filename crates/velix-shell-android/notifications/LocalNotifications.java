@@ -6,7 +6,6 @@ package dev.velix.shell;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -16,8 +15,15 @@ import android.os.Handler;
 
 /** 一つのビューが所有する。Rust の Host が返答を受け取るまでは次の表示を受け付けない。 */
 final class LocalNotifications implements VelixView.Notifications {
-	private static final String CHANNEL = "velix.local";
+	private static final String CHANNEL = NotificationReceiver.CHANNEL;
 	private static final int REQUEST_CODE = 0x5611;
+	private static final int QUERY = 0;
+	private static final int REQUEST = 1;
+	private static final int SHOW = 2;
+	private static final int POST = 3;
+	private static final int CANCEL = 4;
+	private static final int CANCEL_ALL = 5;
+	private static final int BADGE = 6;
 	private static final int PROMPT = 0;
 	private static final int GRANTED = 1;
 	private static final int DENIED = 2;
@@ -46,18 +52,19 @@ final class LocalNotifications implements VelixView.Notifications {
 
 	/** 起動時は JNI 内でホストを構築中のため、処理は必ず次のイベントに回す。 */
 	@Override
-	public boolean start(long token, int action, String title, String body) {
+	public boolean start(long token, int action, String title, String body, String id, String link,
+			int badge, long at) {
 		if (pending != 0 || token <= 0) {
 			return false;
 		}
 
-		if (asking != 0 && action == 1) {
+		if (asking != 0 && action == REQUEST) {
 			return false;
 		}
 
 		pending = token;
 
-		if (handler.post(() -> run(token, action, title, body))) {
+		if (handler.post(() -> run(token, action, title, body, id, link, badge, at))) {
 			return true;
 		}
 
@@ -104,24 +111,42 @@ final class LocalNotifications implements VelixView.Notifications {
 		return GRANTED;
 	}
 
-	/** 確認と投稿はフォーカスのある画面からだけ行う。照会はいつでも行える。 */
-	private void run(long token, int action, String title, String body) {
+	/** 確認、投稿と予約はフォーカスのある画面からだけ行う。照会と取り消しはいつでも行える。 */
+	private void run(long token, int action, String title, String body, String id, String link,
+			int badge, long at) {
 		if (pending != token || view.hostId() == 0) {
 			return;
 		}
 
 		try {
 			int result = state();
+			boolean visible = view.isAttachedToWindow() && view.hasWindowFocus();
 
-			if (action != 0 && (!view.isAttachedToWindow() || !view.hasWindowFocus())) {
+			if (result == UNAVAILABLE) {
+				finish(token, result);
+				return;
+			}
+
+			if (action == CANCEL) {
+				NotificationReceiver.cancel(activity, id);
+				result = POSTED;
+			} else if (action == CANCEL_ALL) {
+				NotificationReceiver.cancelAll(activity);
+				result = POSTED;
+			} else if (action == BADGE) {
+				// Android には、アイコンの数だけを変える標準の API がない。
+				result = UNAVAILABLE;
+			} else if (action != QUERY && !visible) {
 				result = DENIED;
-			} else if (action == 1 && result == PROMPT && Build.VERSION.SDK_INT >= 33) {
+			} else if (action == REQUEST && result == PROMPT && Build.VERSION.SDK_INT >= 33) {
 				asking = token;
 				activity.requestPermissions(
 						new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQUEST_CODE);
 				return;
-			} else if (action == 2) {
-				result = result == GRANTED ? post(title, body) : result == PROMPT ? DENIED : result;
+			} else if (action == SHOW || action == POST) {
+				result = result == GRANTED
+						? post(title, body, id, link, badge, at)
+						: result == PROMPT ? DENIED : result;
 			}
 
 			finish(token, result);
@@ -140,35 +165,15 @@ final class LocalNotifications implements VelixView.Notifications {
 		}
 	}
 
-	/** 通知は毎回同じ識別子で置き換え、音、振動、外部リンクを指定しない。 */
-	private int post(String title, String body) {
-		NotificationManager manager = activity.getSystemService(NotificationManager.class);
-
-		if (manager == null) {
-			return UNAVAILABLE;
+	/** 日時があれば予約し、なければすぐに出す。同じ識別子の予約と表示は置き換える。 */
+	private int post(String title, String body, String id, String link, int badge, long at) {
+		if (at > System.currentTimeMillis()) {
+			return NotificationReceiver.schedule(activity, id, title, body, link, badge, at)
+					? POSTED : FAILED;
 		}
 
-		NotificationChannel channel = new NotificationChannel(
-				CHANNEL, "アプリからのお知らせ", NotificationManager.IMPORTANCE_LOW);
-
-		channel.setSound(null, null);
-		channel.enableVibration(false);
-		manager.createNotificationChannel(channel);
-
-		if (state() != GRANTED) {
-			return DENIED;
-		}
-
-		Notification item = new Notification.Builder(activity, CHANNEL)
-				.setSmallIcon(android.R.drawable.ic_dialog_info)
-				.setContentTitle(title)
-				.setContentText(body)
-				.setVisibility(Notification.VISIBILITY_PRIVATE)
-				.setOnlyAlertOnce(true)
-				.build();
-
-		manager.notify(CHANNEL, 1, item);
-		return POSTED;
+		NotificationReceiver.unschedule(activity, NotificationReceiver.tag(id));
+		return NotificationReceiver.show(activity, id, title, body, link, badge) ? POSTED : DENIED;
 	}
 
 	/** 関係する OS 応答だけを処理し、決定の有無だけをアプリ専用領域に覚える。 */

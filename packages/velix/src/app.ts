@@ -173,6 +173,11 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 				runtime.link = payload?.url;
 			}
 
+			// 購読の前に届いた押下も、後から受け取れるように残す。
+			if (type === "notification") {
+				runtime.pressed = payload;
+			}
+
 			runtime.motion?.event(type);
 			const event = { ...payload, type, preventDefault };
 

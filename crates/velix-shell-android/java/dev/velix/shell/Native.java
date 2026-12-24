@@ -120,6 +120,9 @@ final class Native {
 	/** アプリを開いたリンクを伝える。 */
 	static native void openLink(long id, String url);
 
+	/** 押された通知を伝える。識別子やリンクがなければ空の文字列。 */
+	static native void openNotification(long id, String notification, String link);
+
 	/** ホストを終わらせる。 */
 	static native void destroy(long id);
 

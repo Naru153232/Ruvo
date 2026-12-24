@@ -14,6 +14,16 @@ use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
 use crate::config::WidgetSize;
 
+/// 予約した通知の表示と、再起動後の予約し直しを受け持つ。ほかのアプリからは呼べない。
+const NOTIFICATION_RECEIVER: &str = r#"<receiver
+			android:name="dev.velix.shell.NotificationReceiver"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="android.intent.action.BOOT_COMPLETED" />
+				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+			</intent-filter>
+		</receiver>"#;
+
 /// setup はホスト CPU に対応した ABI を選び、dev は接続した仮想端末の ABI を使う。
 pub struct Android {
 	sdk: AndroidSdk,
@@ -152,7 +162,16 @@ impl Driver for Android {
 			.replace(
 				"<!-- VELIX_LOCAL_NOTIFICATIONS -->",
 				if app.notifications {
-					r#"<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />"#
+					r#"<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />"#
+				} else {
+					""
+				},
+			)
+			.replace(
+				"<!-- VELIX_NOTIFICATION_RECEIVER -->",
+				if app.notifications {
+					NOTIFICATION_RECEIVER
 				} else {
 					""
 				},

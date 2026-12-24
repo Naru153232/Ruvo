@@ -15,6 +15,8 @@
 	<uses-permission android:name="android.permission.INTERNET" />
 	<!-- 開発中の追加にも対応する。確認画面はアプリ内の明示的な操作でのみ開く。 -->
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<!-- 予約した通知を、再起動の後に戻す。 -->
+	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 	<application
 		android:label="Velix"
 		android:allowBackup="false"
@@ -40,5 +42,13 @@
 		<uses-library
 			android:name="androidx.window.extensions"
 			android:required="false" />
+		<receiver
+			android:name="dev.velix.shell.NotificationReceiver"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="android.intent.action.BOOT_COMPLETED" />
+				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+			</intent-filter>
+		</receiver>
 	</application>
 </manifest>

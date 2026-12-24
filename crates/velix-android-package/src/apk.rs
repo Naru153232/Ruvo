@@ -274,11 +274,10 @@ impl AndroidSdk {
 		// 選択した機能だけが実装クラスを参照し、同じ条件で javac にソースを渡す。
 		let mut files = find_files(sources, "java")?;
 		let notifications = if features.notifications {
-			files.push(
-				sources
-					.with_file_name("notifications")
-					.join("LocalNotifications.java"),
-			);
+			files.extend(find_files(
+				&sources.with_file_name("notifications"),
+				"java",
+			)?);
 			"new LocalNotifications(view, activity, handler)"
 		} else {
 			"null"

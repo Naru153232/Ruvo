@@ -93,7 +93,8 @@ final class VelixView extends SurfaceView
 		boolean available();
 
 		/** 要求を受け付け、後で UI スレッドに結果を返す。 */
-		boolean start(long token, int action, String title, String body);
+		boolean start(long token, int action, String title, String body, String id, String link,
+				int badge, long at);
 
 		/** 処理を始める前の取り消しを受け付ける。 */
 		void cancel(long token);
@@ -136,6 +137,9 @@ final class VelixView extends SurfaceView
 
 	/** ホストを作る前に届いたリンク。最後の一件だけを開く。 */
 	private String pendingLink;
+
+	/** ホストを作る前に押された通知の識別子とリンク。最後の一件だけを伝える。 */
+	private String[] pendingNotification;
 
 	private int lifecycle = Native.INACTIVE;
 	private WindowInsets insets;
@@ -211,6 +215,17 @@ final class VelixView extends SurfaceView
 		flush();
 	}
 
+	/** 利用者が押した通知を伝える。起動中なら、ホストができてから伝える。 */
+	void openNotification(String id, String link) {
+		if (host == 0) {
+			pendingNotification = new String[] { id, link };
+			return;
+		}
+
+		Native.openNotification(host, id, link);
+		flush();
+	}
+
 	/** ホストを終わらせる。 */
 	void shutDown() {
 		finished = true;
@@ -263,6 +278,11 @@ final class VelixView extends SurfaceView
 		if (pendingLink != null) {
 			Native.openLink(host, pendingLink);
 			pendingLink = null;
+		}
+
+		if (pendingNotification != null) {
+			Native.openNotification(host, pendingNotification[0], pendingNotification[1]);
+			pendingNotification = null;
 		}
 
 		flush();
@@ -679,8 +699,10 @@ final class VelixView extends SurfaceView
 
 	/** 表示と許可判定をホストの処理が終わった後に回す。 */
 	@Override
-	public boolean startNotification(long token, int action, String title, String body) {
-		return notifications != null && !finished && notifications.start(token, action, title, body);
+	public boolean startNotification(long token, int action, String title, String body, String id,
+			String link, int badge, long at) {
+		return notifications != null && !finished
+				&& notifications.start(token, action, title, body, id, link, badge, at);
 	}
 
 	/** まだ投稿していない通知を破棄する。 */

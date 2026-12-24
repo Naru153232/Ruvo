@@ -6,6 +6,7 @@
 
 ### アプリを作る人向け
 
+- [通知](api/notifications.md)の日時指定、取り消し、バッジ、押したときの受け取りに対応しました。押すと、OS のリンクと同じ経路で画面が開きます。ビルドとテストは行っていません。
 - Wayland と X11 で動く [Linux のホスト](../crates/velix-shell-linux/README.md) を追加し、`velix dev linux` と `velix build linux` につなぎました。ビルド、テスト、画面の確認は行っていません。
 - iPad のトラックパッドで、指を離した後の慣性と端での跳ね返りに対応しました。ビルドとテストは行っていません。
 - `velix.config.ts` の `links` に書いた[リンク](api/router.md)から、iOS、macOS、Android の同梱版の画面を開けるようにしました。ネイティブでは画面の履歴を保存し、次の起動で戻します。ビルドとテストは行っていません。

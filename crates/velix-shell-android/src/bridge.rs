@@ -318,24 +318,57 @@ impl Services for JavaServices {
 		request: velix_platform::NotificationRequest,
 	) -> std::result::Result<(), DeviceError> {
 		use velix_platform::NotificationAction::*;
-		let (action, title, body) = match &request.action {
-			Query => (0, "", ""),
-			Request => (1, "", ""),
-			Show { title, body } => (2, title.as_str(), body.as_str()),
+		// 値のない項目は、空の文字列、-1 のバッジ、0 の日時で渡す。
+		let empty = ("", "", "", "", -1, 0);
+		let (action, (title, body, id, link, badge, at)) = match &request.action {
+			Query => (0, empty),
+			Request => (1, empty),
+			Show { title, body } => (2, (title.as_str(), body.as_str(), "", "", -1, 0)),
+			Post(notice) => (
+				3,
+				(
+					notice.title.as_str(),
+					notice.body.as_str(),
+					notice.id.as_deref().unwrap_or(""),
+					notice.link.as_deref().unwrap_or(""),
+					notice.badge.map_or(-1, |count| count as i32),
+					notice.at.unwrap_or(0) as i64,
+				),
+			),
+			Cancel(Some(id)) => (4, ("", "", id.as_str(), "", -1, 0)),
+			Cancel(None) => (5, empty),
+			Badge(count) => (6, ("", "", "", "", *count as i32, 0)),
 		};
 		let accepted = self.call(|env, callbacks| {
 			let title = env.new_string(title)?;
 			let body = env.new_string(body)?;
+			let id = env.new_string(id)?;
+			let link = env.new_string(link)?;
 
 			env.call_method(
 				callbacks,
 				jni_str!("startNotification"),
-				jni_sig!((jlong, jint, java.lang.String, java.lang.String) -> jboolean),
+				jni_sig!(
+					(
+						jlong,
+						jint,
+						java.lang.String,
+						java.lang.String,
+						java.lang.String,
+						java.lang.String,
+						jint,
+						jlong
+					) -> jboolean
+				),
 				&[
 					JValue::Long(request.token as i64),
 					JValue::Int(action),
 					JValue::Object(&title),
 					JValue::Object(&body),
+					JValue::Object(&id),
+					JValue::Object(&link),
+					JValue::Int(badge),
+					JValue::Long(at),
 				],
 			)?
 			.z()
@@ -1005,6 +1038,25 @@ pub extern "system" fn open_link<'a>(
 		let url = url.try_to_string(env)?;
 
 		with_host(id, |host| host.open_link(&url));
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 利用者が押した通知を伝える。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn open_notification<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	notification: JString<'a>,
+	link: JString<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let notification = notification.try_to_string(env)?;
+		let link = link.try_to_string(env)?;
+
+		with_host(id, |host| host.open_notification(&notification, &link));
 		Ok(())
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();

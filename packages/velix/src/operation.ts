@@ -184,7 +184,7 @@ function receive(message: { id: number; value: string | null; error?: string }):
 
 /** JS エンジン上で単調増加する番号を使い、再読み込み前の結果と区別する。 */
 export function submit(
-	engine: Engine, kind: Pending["kind"], args: string[], outcome: Omit<Pending, "kind">,
+	engine: Engine, kind: Pending["kind"], args: unknown[], outcome: Omit<Pending, "kind">,
 ): () => void {
 	if (pending.size >= 64) {
 		throw new DeviceError("busy");
