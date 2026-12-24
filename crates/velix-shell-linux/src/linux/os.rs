@@ -56,6 +56,18 @@ impl Os for LinuxOs {
 		language()
 	}
 
+	/// `xdg-open` に URL を一つの引数として渡す。シェルは使わない。
+	fn open_url(&mut self, url: &str) -> Result<(), DeviceError> {
+		let mut child = std::process::Command::new("xdg-open")
+			.arg(url)
+			.spawn()
+			.map_err(|_| DeviceError::Unavailable)?;
+
+		// 終了を待って後片付けをする。UI は止めない。
+		std::thread::spawn(move || child.wait());
+		Ok(())
+	}
+
 	/// 文字以外が入っているときは、何もないとみなす。
 	fn read_clipboard(&mut self) -> Option<String> {
 		self.clipboard()?.get_text().ok()

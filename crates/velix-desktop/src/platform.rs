@@ -37,6 +37,9 @@ pub trait Os {
 	/// クリップボードの文字を読む。
 	fn read_clipboard(&mut self) -> Option<String>;
 
+	/// 検査済みの URL を OS の標準のアプリで開く。
+	fn open_url(&mut self, url: &str) -> Result<(), DeviceError>;
+
 	/// クリップボードに文字を書く。
 	fn write_clipboard(&mut self, text: &str) -> Result<(), DeviceError>;
 
@@ -189,6 +192,16 @@ impl Platform for DesktopPlatform {
 			clipboard_write: true,
 			haptics: false,
 		}
+	}
+
+	/// OS の標準のアプリで URL を開ける。
+	fn supports_open_url(&self) -> bool {
+		true
+	}
+
+	/// URL を開く操作を OS に任せる。
+	fn open_url(&mut self, url: &str) -> Result<(), DeviceError> {
+		self.os.open_url(url)
 	}
 
 	/// クリップボードを読む。

@@ -333,6 +333,21 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/feedback.ts"),
 	),
 	(
+		"velix/linking",
+		"linking.ts",
+		include_str!("../../../packages/velix/src/linking.ts"),
+	),
+	(
+		"velix/database",
+		"database.ts",
+		include_str!("../../../packages/velix/src/database.ts"),
+	),
+	(
+		"velix/refresh",
+		"refresh.ts",
+		include_str!("../../../packages/velix/src/refresh.ts"),
+	),
+	(
 		"velix/overlay",
 		"overlay.ts",
 		include_str!("../../../packages/velix/src/overlay.ts"),
@@ -427,6 +442,9 @@ fn implementation(
 		("velix", "animate" | "spring") => Some("velix/animation"),
 		("velix", "Canvas") => Some("velix/canvas"),
 		("velix", "createForm") => Some("velix/form"),
+		("velix", "Linking") => Some("velix/linking"),
+		("velix", "openDatabase") => Some("velix/database"),
+		("velix", "RefreshView") => Some("velix/refresh"),
 		("velix", "createI18n" | "systemLocale") => Some("velix/i18n"),
 		("velix", "createTheme") => Some("velix/theme"),
 		("velix", "useResource") => Some("velix/resource"),

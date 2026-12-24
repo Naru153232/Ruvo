@@ -23,6 +23,9 @@ interface HostCallbacks {
 	/** 対応する操作をビットで返す。1 はコピー、2 は触覚。 */
 	int deviceSupport();
 
+	/** 検査済みの URL を開くアプリを起動する。 */
+	boolean openUrl(String url);
+
 	/** クリップボードへ文字列を書く。OS に拒否されたら false。 */
 	boolean writeClipboard(String text);
 

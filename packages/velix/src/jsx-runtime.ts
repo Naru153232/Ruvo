@@ -192,6 +192,8 @@ type BaseProps = {
 	onKeyDown?: (event: KeyEvent) => void;
 	onKeyUp?: (event: KeyEvent) => void;
 	onScroll?: (event: ScrollEvent) => void;
+	/** 上端より下へ引いて離した。引くと跳ね返る環境だけで届く。 */
+	onRefresh?: () => void;
 };
 
 /** 入力欄ごとの、OS の入力の補助への希望。名前と値は HTML に合わせる。 */
