@@ -42,6 +42,9 @@ pub struct Requests {
 	/// 閉じるよう頼まれた共有画面。
 	#[cfg(feature = "share")]
 	pub share_cancelled: Vec<u64>,
+	/// 閉じるよう頼まれたファイルの画面。
+	#[cfg(feature = "picker")]
+	pub picker_cancelled: Vec<u64>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
 	/// `Some(None)` は入力の終了。
@@ -322,6 +325,7 @@ impl Platform for MacPlatform {
 		let mut support = velix_platform::ServiceSupport {
 			network: cfg!(feature = "network"),
 			share: cfg!(feature = "share"),
+			picker: cfg!(feature = "picker"),
 			..Default::default()
 		};
 
@@ -358,6 +362,9 @@ impl Platform for MacPlatform {
 
 		#[cfg(feature = "share")]
 		requests.share_cancelled.push(token);
+
+		#[cfg(feature = "picker")]
+		requests.picker_cancelled.push(token);
 
 		velix_services_apple::cancel(token);
 	}

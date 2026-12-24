@@ -2,14 +2,16 @@
 //!
 //! 依頼と結果には秘密が含まれることがあるので、記録しない。
 
+#[cfg(feature = "picker")]
+use base64::{Engine, prelude::BASE64_STANDARD};
 use jni::errors::{Result as JniResult, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 use serde_json::{Value, json};
 use velix_platform::{
-	DeviceError, HTTP_HEADER_BYTES, HTTP_RESPONSE_BYTES, HttpResponse, SECRET_VALUE_BYTES,
-	SecretOp, ServiceReply, ServiceRequest, ServiceSupport,
+	DeviceError, FILE_BYTES, HTTP_HEADER_BYTES, HTTP_RESPONSE_BYTES, HttpResponse, PickKind,
+	PickedFile, SECRET_VALUE_BYTES, SecretOp, ServiceReply, ServiceRequest, ServiceSupport,
 };
 
 use super::{JavaServices, with_host};
@@ -19,6 +21,7 @@ const NETWORK: i32 = 0;
 const SECRETS: i32 = 1;
 const BIOMETRICS: i32 = 2;
 const SHARE: i32 = 3;
+const PICKER: i32 = 4;
 
 /// 端末で使える種類を調べる。許可の確認や画面は出さない。
 pub(super) fn support(services: &JavaServices) -> ServiceSupport {
@@ -39,6 +42,7 @@ pub(super) fn support(services: &JavaServices) -> ServiceSupport {
 		secrets: flags & (1 << SECRETS) != 0,
 		biometrics: flags & (1 << BIOMETRICS) != 0,
 		share: flags & (1 << SHARE) != 0,
+		picker: flags & (1 << PICKER) != 0,
 	}
 }
 
@@ -71,6 +75,23 @@ fn encode(request: ServiceRequest, scope: &str) -> (i32, Value) {
 			SHARE,
 			json!({"title": content.title, "text": content.text, "url": content.url}),
 		),
+		ServiceRequest::PickFile(kind) => {
+			let kind = match kind {
+				PickKind::Any => "any",
+				PickKind::Image => "image",
+				PickKind::Text => "text",
+			};
+
+			(PICKER, json!({ "kind": kind }))
+		}
+		#[cfg(feature = "picker")]
+		ServiceRequest::ExportFile { name, data } => (
+			PICKER,
+			json!({"name": name, "data": BASE64_STANDARD.encode(data)}),
+		),
+		// 組み込まない構成では Engine が受け付けない。
+		#[cfg(not(feature = "picker"))]
+		ServiceRequest::ExportFile { .. } => (PICKER, Value::Null),
 	}
 }
 
@@ -184,6 +205,20 @@ fn reply(
 				.transpose()
 				.map(ServiceReply::Secret)
 		}),
+		3 => {
+			let name = if head.is_null() {
+				String::new()
+			} else {
+				head.try_to_string(env)?
+			};
+
+			bytes(env, body, FILE_BYTES)?.map(|data| {
+				ServiceReply::File(PickedFile {
+					name,
+					data: data.unwrap_or_default(),
+				})
+			})
+		}
 		_ => Ok(ServiceReply::Done),
 	})
 }

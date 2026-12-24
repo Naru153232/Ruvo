@@ -24,6 +24,7 @@ pub struct AppFeatures {
 	pub secrets: bool,
 	pub biometrics: bool,
 	pub share: bool,
+	pub picker: bool,
 	/// 音声の再生。
 	pub audio: bool,
 }
@@ -55,6 +56,12 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			"share",
 			features.share,
 			"ShareSheet",
+			"view, activity, handler",
+		),
+		(
+			"picker",
+			features.picker,
+			"FileChooser",
 			"view, activity, handler",
 		),
 	]
@@ -246,6 +253,7 @@ impl AndroidSdk {
 					secrets: true,
 					biometrics: true,
 					share: true,
+					picker: true,
 					audio: true,
 				},
 				work,
