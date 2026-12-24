@@ -1,7 +1,9 @@
 // 仕様書12章の、候補から選ぶ部品。選んだ値はアプリが持ち、一覧の開閉だけを部品が持つ。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { useViewport } from "velix/app";
+import { place } from "velix/context-menu";
 import { jsx } from "velix/jsx-runtime";
-import type { Child, Component, ElementProps, VNode } from "velix/jsx-runtime";
+import type { Child, ClickEvent, Component, ElementProps, KeyEvent, VNode } from "velix/jsx-runtime";
 import { useState } from "velix/state";
 
 type ViewProps = ElementProps["view"];
@@ -46,10 +48,14 @@ function view(name: string, props: ViewProps): VNode {
 	return jsx("view", { ...rest, class: names });
 }
 
-/** 押すと一覧を開き、1つを選ぶ。 */
+/** 押すと一覧を画面に重ねて開き、1つを選ぶ。 */
 export const Select: Component<SelectProps> = (props) => {
 	const { options, value, onChange, placeholder, disabled, ...rest } = props;
-	const [open, setOpen] = useState(false);
+	// 一覧を開いた場所。閉じている間は `null`。
+	const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+	const { width, height } = useViewport();
+	const open = at !== null;
+	const close = () => setAt(null);
 	const selected = options.find((option) => option.value === value);
 
 	const trigger = jsx("button", {
@@ -59,7 +65,7 @@ export const Select: Component<SelectProps> = (props) => {
 		"aria-valuetext": selected?.label,
 		"aria-expanded": open,
 		disabled,
-		onPress: () => setOpen((now) => !now),
+		onPress: (event: ClickEvent) => setAt(open ? null : { x: event.x, y: event.y }),
 		children: selected?.label ?? placeholder ?? "",
 	});
 
@@ -70,8 +76,9 @@ export const Select: Component<SelectProps> = (props) => {
 			{
 				class: "velix-select-option",
 				"aria-selected": option.value === value,
-				onPress: () => {
-					setOpen(false);
+				onPress: (event: ClickEvent) => {
+					event.stopPropagation();
+					close();
 					onChange?.(option.value);
 				},
 				children: option.label,
@@ -79,8 +86,31 @@ export const Select: Component<SelectProps> = (props) => {
 			option.value,
 		);
 
-	const list =
-		open && !disabled ? view("velix-select-list", { children: options.map(row) }) : null;
+	const list = at && !disabled
+		? jsx("view", {
+			class: "velix-overlay velix-menu-overlay",
+			// Escape と OS の戻る操作で閉じ、フォーカスと読み上げは一覧の中に限る。
+			velixBack: true,
+			"data-velix-modal": true,
+			onPress: (event: ClickEvent) => {
+				event.stopPropagation();
+				close();
+			},
+			onKeyDown: (event: KeyEvent) => {
+				if (event.key === "Escape" || event.key === "GoBack") {
+					event.preventDefault();
+					event.stopPropagation();
+					close();
+				}
+			},
+			children: jsx("view", {
+				class: "velix-panel velix-menu-panel velix-select-list",
+				style: place(at, width, height),
+				onPress: (event: ClickEvent) => event.stopPropagation(),
+				children: options.map(row),
+			}),
+		})
+		: null;
 
 	// 候補を選ぶと一覧が消えるので、フォーカスを開くボタンへ戻してもらう。
 	const scope: Record<string, unknown> = { velixFocusScope: true };
@@ -106,7 +136,7 @@ export const Tabs: Component<TabsProps> = (props) => {
 			item.value,
 		);
 
-	const list = view("velix-tab-list", { children: items.map(tab) });
+	const list = view("velix-tab-list", { role: "tablist", children: items.map(tab) });
 	const panel = view("velix-tab-panel", { children });
 
 	return view("velix-tabs", { ...rest, children: [list, panel] });

@@ -433,3 +433,21 @@ fn named_containers_keep_their_children() {
 		assert_eq!(found, [(2, role), (3, Role::Button)], "{name}");
 	}
 }
+
+/// タブは End と Home で端へ移り、移った先を押す。矢印キーはアプリが使わなければ同じように届く。
+#[test]
+fn arrow_keys_move_between_tabs() {
+	let mut app = recording(
+		"['create',2,'button'],['prop',2,'role','tab'],['insert',1,2,null],
+		['create',3,'button'],['prop',3,'role','tab'],['insert',1,3,null],",
+	);
+
+	app.key("Tab");
+	app.key("End");
+	app.key("Home");
+
+	let logs = app.record.borrow().logs.clone();
+
+	assert!(logs.iter().any(|log| log == "click 3"), "{logs:?}");
+	assert!(logs.iter().any(|log| log == "click 2"), "{logs:?}");
+}

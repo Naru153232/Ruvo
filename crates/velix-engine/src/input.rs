@@ -16,7 +16,7 @@ use crate::engine::Engine;
 use crate::hit::{hit, hit_front, local_point, screen_rect, scroll_range};
 use crate::scroll::{Drag, Scrolling};
 use crate::selection::can_start_selection;
-use crate::semantics::{has_role, is_operable, is_pressable};
+use crate::semantics::{has_role, is_operable, is_pressable, role_of};
 use crate::text_input::Caret;
 use crate::touch_edit::TouchEdit;
 use crate::tree::{Node, Tree};
@@ -1018,8 +1018,74 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				true
 			}
+			"ArrowLeft" | "ArrowUp" | "ArrowRight" | "ArrowDown" | "Home" | "End"
+				if event.down && self.move_in_group(&event.key) =>
+			{
+				true
+			}
 			_ => self.scroll_key(event),
 		}
+	}
+
+	/// タブとラジオボタンは、WAI-ARIA と同じく矢印キーで隣を選ぶ。範囲は `tablist` か
+	/// `radiogroup` の役割を持つ祖先で、なければ親の中。移せたかを返す。
+	fn move_in_group(&mut self, key: &str) -> bool {
+		let Some(focus) = self.tree.interaction.focus else {
+			return false;
+		};
+		let role = |id: NodeId| self.tree.nodes[&id].element().and_then(role_of);
+		let Some(kind @ (Role::Tab | Role::Radio)) = role(focus) else {
+			return false;
+		};
+		let is_group = |id: &NodeId| {
+			let element = self.tree.nodes[id].element();
+
+			element.is_some_and(|e| matches!(e.text("role"), Some("tablist" | "radiogroup")))
+		};
+		let Some(group) = (self.tree.path(focus).skip(1).find(is_group))
+			.or_else(|| self.tree.nodes[&focus].parent)
+		else {
+			return false;
+		};
+		let mut order = Vec::new();
+		let mut stack = vec![group];
+
+		while let Some(id) = stack.pop() {
+			let node = &self.tree.nodes[&id];
+
+			if node.style.layout.display == Display::None || node.is_disabled() {
+				continue;
+			}
+
+			if role(id) == Some(kind) && !node.style.text.hidden {
+				order.push(id);
+			}
+
+			stack.extend(node.children.iter().rev());
+		}
+
+		let Some(at) = order.iter().position(|id| *id == focus) else {
+			return false;
+		};
+		let next = match key {
+			"Home" => 0,
+			"End" => order.len() - 1,
+			"ArrowLeft" | "ArrowUp" => (at + order.len() - 1) % order.len(),
+			_ => (at + 1) % order.len(),
+		};
+		let id = order[next];
+
+		if id != focus {
+			self.focus(Some(id), true);
+			// フォーカスの通知中にアプリが画面を切り替えることがある。
+			self.refresh_input_focus();
+
+			if self.tree.interaction.focus == Some(id) {
+				self.press_button(id);
+			}
+		}
+
+		true
 	}
 
 	/// フォーカスした要素の中央で、メニューを開く操作を伝える。

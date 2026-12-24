@@ -184,6 +184,10 @@ export type Role =
 	| "heading"
 	| "img"
 	| "progressbar"
+	| "dialog"
+	| "alertdialog"
+	| "tablist"
+	| "radiogroup"
 	| "alert"
 	| "status"
 	| "none";
