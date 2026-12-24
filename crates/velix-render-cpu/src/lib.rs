@@ -5,12 +5,15 @@
 
 mod bounds;
 mod damage;
+mod filters;
 mod shapes;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use velix_platform::{Brush, Color, Command, FillRule, GlyphRun, ImageId, Scene};
+use velix_platform::{
+	Brush, Color, Command, FillRule, Filter, GlyphRun, ImageId, RoundedRect, Scene,
+};
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
@@ -21,7 +24,7 @@ use vello_cpu::{
 
 pub use bounds::Area;
 
-use bounds::Fonts;
+use bounds::{Fonts, cover};
 use damage::{Mark, Side, Survey};
 use shapes::{
 	affine, brush_paint, color, fit_image, path, quad_path, rect, shadow_path, stroke, vector_path,
@@ -237,6 +240,8 @@ impl CpuRenderer {
 	/// 前の画面と比べて、描き直す範囲を返す。
 	fn changes(&self, scene: &Scene, survey: &Survey, size: (u16, u16)) -> Vec<Area> {
 		match &self.shown {
+			// 効果は周りの画素を読むので、範囲を絞らずに全体を描く。
+			_ if scene.commands.iter().any(reads_pixels) => vec![Area::whole(size)],
 			Some(shown) if shown.size == size && shown.background == scene.background => {
 				let old = Side {
 					commands: &shown.commands,
@@ -327,16 +332,235 @@ impl CpuRenderer {
 
 		let base = Affine::scale(scene.scale.into());
 		let mut transforms = vec![base];
+		let places = Places {
+			areas: &survey.areas,
+			drawn: area,
+		};
 
 		self.context.set_transform(base);
+		self.run(
+			&scene.commands,
+			Some(places),
+			Area::whole(size),
+			scene.background,
+			&mut transforms,
+		);
+		self.context.flush();
+	}
 
-		for (command, place) in scene.commands.iter().zip(&survey.areas) {
-			if place.touches(&area) {
-				self.command(command, &mut transforms);
+	/// 命令を順に描く。効果をかけるまとまりと、背後への効果は、別の作業領域で描いてから重ねる。
+	///
+	/// `places` があれば、描く範囲に触れる命令だけを描く。`limit` は画素を読む範囲の上限で、
+	/// `background` は背後への効果が読む、何も描いていない画素の色。
+	/// 閉じていない `Push*` を閉じる命令を、閉じる順に返す。
+	fn run(
+		&mut self,
+		commands: &[Command],
+		places: Option<Places>,
+		limit: Area,
+		background: Color,
+		transforms: &mut Vec<Affine>,
+	) -> Vec<Command> {
+		let mut open = Vec::new();
+		let mut index = 0;
+
+		while index < commands.len() {
+			let command = &commands[index];
+			let touches = places.is_none_or(|places| places.areas[index].touches(&places.drawn));
+
+			if !touches {
+				index += 1;
+				continue;
 			}
+
+			match command {
+				Command::PushFilter(filters) => {
+					let end = closing(commands, index);
+					let region =
+						places.map_or(limit, |places| places.areas[index].intersect(&limit));
+
+					self.filtered(&commands[index + 1..end], filters, region, transforms);
+					index = end + 1;
+					continue;
+				}
+				Command::Backdrop { shape, filters } => {
+					self.backdrop(
+						&commands[..index],
+						*shape,
+						filters,
+						limit,
+						background,
+						transforms,
+					);
+				}
+				Command::PushClip(_) => open.push(Command::PopClip),
+				Command::PushOpacity(_) => open.push(Command::PopOpacity),
+				Command::PopClip | Command::PopOpacity => {
+					open.pop();
+				}
+				_ => {}
+			}
+
+			self.command(command, transforms);
+			index += 1;
+		}
+
+		open.reverse();
+		open
+	}
+
+	/// まとまりの中身を透明な作業領域に描き、効果を順にかけてから重ねる。
+	fn filtered(
+		&mut self,
+		commands: &[Command],
+		filters: &[Filter],
+		region: Area,
+		transforms: &[Affine],
+	) {
+		let transform = transforms.last().copied().unwrap_or_default();
+		let transparent = Color {
+			r: 0.0,
+			g: 0.0,
+			b: 0.0,
+			a: 0.0,
+		};
+
+		if region.is_empty() {
+			return;
+		}
+
+		let mut pixels = self.offscreen(commands, transform, region, transparent);
+
+		for filter in filters {
+			crate::filters::apply(
+				&mut pixels,
+				region.width(),
+				region.height(),
+				filter,
+				scale_of(transform),
+			);
+		}
+
+		self.paste(pixels, region, None, transform);
+	}
+
+	/// ここまでに描いた内容を読み、`shape` の中に効果をかけて描き直す。
+	fn backdrop(
+		&mut self,
+		before: &[Command],
+		shape: RoundedRect,
+		filters: &[Filter],
+		limit: Area,
+		background: Color,
+		transforms: &[Affine],
+	) {
+		let transform = transforms.last().copied().unwrap_or_default();
+		let base = transforms.first().copied().unwrap_or_default();
+		let scale = scale_of(transform);
+		let reach: f64 = filters
+			.iter()
+			.map(|filter| f64::from(filter.spread()))
+			.sum::<f64>()
+			* scale;
+		let region = cover(rect(shape.rect), transform, 1.0 + reach.ceil(), limit);
+
+		if region.is_empty() || filters.is_empty() {
+			return;
+		}
+
+		let mut pixels = self.offscreen(before, base, region, background);
+
+		for filter in filters {
+			crate::filters::apply(&mut pixels, region.width(), region.height(), filter, scale);
+		}
+
+		self.paste(pixels, region, Some(&shape), transform);
+	}
+
+	/// 命令を新しい作業領域に描き、`region` の画素を返す。
+	///
+	/// 今の作業領域と字形のキャッシュは、描き終えるまで脇へ置く。
+	fn offscreen(
+		&mut self,
+		commands: &[Command],
+		transform: Affine,
+		region: Area,
+		background: Color,
+	) -> Vec<u8> {
+		let size = (self.context.width(), self.context.height());
+		let context = std::mem::replace(&mut self.context, RenderContext::new(size.0, size.1));
+		let resources = std::mem::replace(&mut self.resources, Resources::new());
+		let mut transforms = vec![transform];
+		let mut pixels = vec![0; region.pixels() * PIXEL];
+
+		self.context.set_transform(transform);
+
+		let open = self.run(commands, None, region, background, &mut transforms);
+
+		for pop in &open {
+			self.command(pop, &mut transforms);
 		}
 
 		self.context.flush();
+
+		if let Some(target) = PixmapMut::new(region.width(), region.height(), &mut pixels) {
+			let settings = RasterizerSettings {
+				target_init: TargetInit::Clear(color(background)),
+				offset: (-i32::from(region.left), -i32::from(region.top)),
+				..RasterizerSettings::default()
+			};
+
+			self.context
+				.render_with(target, &mut self.resources, settings);
+		}
+
+		self.context = context;
+		self.resources = resources;
+		pixels
+	}
+
+	/// 画素を `region` の位置へ重ねる。`clip` があれば、その形の中だけに描く。
+	fn paste(
+		&mut self,
+		pixels: Vec<u8>,
+		region: Area,
+		clip: Option<&RoundedRect>,
+		transform: Affine,
+	) {
+		let metadata = PixelMetadata {
+			may_have_transparency: true,
+			alpha_type: ImageAlphaType::AlphaPremultiplied,
+		};
+		let pixmap = Pixmap::from_parts(pixels, region.width(), region.height(), metadata);
+		let (left, top) = (f64::from(region.left), f64::from(region.top));
+		let place = vello_cpu::kurbo::Rect::new(
+			left,
+			top,
+			f64::from(region.right),
+			f64::from(region.bottom),
+		);
+		let context = &mut self.context;
+
+		// 画素の位置に合わせるため、変形を外して描く。
+		context.set_transform(Affine::IDENTITY);
+		context.set_paint(Image {
+			image: ImageSource::Pixmap(Arc::new(pixmap)),
+			sampler: ImageSampler::default(),
+		});
+		context.set_paint_transform(Affine::translate((left, top)));
+
+		if let Some(shape) = clip {
+			context.push_clip_path(&(transform * path(shape)));
+		}
+
+		context.fill_rect(&place);
+
+		if clip.is_some() {
+			context.pop_clip();
+		}
+
+		context.reset_paint_transform();
+		context.set_transform(transform);
 	}
 
 	/// 準備した命令のうち、`area` の部分を `pixels` に描く。
@@ -456,7 +680,7 @@ impl CpuRenderer {
 			Command::PopClip => context.pop_clip(),
 			Command::PushOpacity(opacity) => context.push_opacity_layer(*opacity),
 			Command::PopOpacity => context.pop_layer(),
-			// 効果は未対応。内容はそのまま描く。
+			// 効果は [`Self::run`] が別の作業領域で描く。
 			Command::PushFilter(_) | Command::PopFilter | Command::Backdrop { .. } => {}
 			Command::PushTransform(transform) => {
 				let last = transforms.last().copied().unwrap_or_default();
@@ -538,4 +762,42 @@ fn set_brush(context: &mut RenderContext, brush: &Brush) {
 
 	context.set_paint(paint);
 	context.set_paint_transform(transform);
+}
+
+/// 描く範囲を決めるための、命令ごとの範囲。
+#[derive(Clone, Copy)]
+struct Places<'a> {
+	areas: &'a [Area],
+	drawn: Area,
+}
+
+/// `start` の `PushFilter` を閉じる `PopFilter` の位置を返す。なければ末尾。
+fn closing(commands: &[Command], start: usize) -> usize {
+	let mut depth = 0usize;
+
+	for (index, command) in commands.iter().enumerate().skip(start) {
+		match command {
+			Command::PushFilter(_) => depth += 1,
+			Command::PopFilter => {
+				depth -= 1;
+
+				if depth == 0 {
+					return index;
+				}
+			}
+			_ => {}
+		}
+	}
+
+	commands.len()
+}
+
+/// 変形の、面積から求めた平均の倍率を返す。
+fn scale_of(transform: Affine) -> f64 {
+	transform.determinant().abs().sqrt()
+}
+
+/// 周りの画素を読んで描く命令かを返す。
+fn reads_pixels(command: &Command) -> bool {
+	matches!(command, Command::PushFilter(_) | Command::Backdrop { .. })
 }
