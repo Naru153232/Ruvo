@@ -9,6 +9,13 @@
 // std::map<std::string, T>、velix::Json を使える。例外の what() は TS のエラーの説明になる。
 #pragma once
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include <cctype>
 #include <cmath>
 #include <cstddef>
@@ -707,3 +714,51 @@ static void emit(const std::string& name, const T& value, const char* unit = VEL
 }
 
 } // namespace velix
+
+#if defined(_WIN32)
+
+/// TSX の部品にするクラスを、このマクロで知らせる。クラス名はファイル名と同じにする。
+///
+/// クラスには、次を書く。`Props` は TSX の属性、`Events` は `on...` で受け取る値の型である。
+/// - `struct Props { ... };` と `struct Events { ... };`
+/// - `HWND create(HWND parent, velix::Events events);` 表示を一度だけ作る
+/// - `void update(HWND view, const Props& props);` 属性が届くたびに呼ぶ
+/// - `void message(HWND view, UINT message, WPARAM wparam, LPARAM lparam);` 子のコントロールの通知
+#define VELIX_VIEW(Name) static_assert(sizeof(Name) > 0, "部品のクラスがありません");
+
+namespace velix {
+
+/// 部品から TS の `on...` に値を送る窓口。
+class Events {
+public:
+	Events(const char* unit, int instance) : unit_(unit), instance_(instance) {}
+
+	/// `send("change", value)` は、TS の `onChange` に届く。
+	template <class T>
+	void send(const std::string& name, const T& value) const {
+		detail::send(unit_, "v" + std::to_string(instance_) + "_" + name, detail::to_json(value));
+	}
+
+private:
+	const char* unit_;
+	int instance_;
+};
+
+namespace detail {
+
+/// 型を消した部品の操作。CLI が作る。
+struct ViewOps {
+	void* (*make)();
+	void (*destroy)(void* view);
+	HWND (*create)(void* view, HWND parent, int instance);
+	void (*update)(void* view, HWND window, const Json& props);
+	void (*message)(void* view, HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+};
+
+/// CLI が作る、すべての部品の一覧。
+std::map<std::string, ViewOps> views();
+
+} // namespace detail
+} // namespace velix
+
+#endif

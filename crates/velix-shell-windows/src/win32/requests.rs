@@ -68,6 +68,11 @@ impl Window {
 
 		self.queue_native(requests.native);
 
+		#[cfg(feature = "native")]
+		if let Some(overlays) = requests.overlays {
+			self.apply_overlays(&overlays);
+		}
+
 		self.sync_composing();
 	}
 

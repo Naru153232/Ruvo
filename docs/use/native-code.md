@@ -85,7 +85,7 @@ VELIX_EXPORT std::string hello(const std::string& name) {
 
 ## ネイティブの UI 部品を TSX で使う
 
-ファイル名と同じ名前のクラスを部品にすると、TSX の部品として使えます (iOS、macOS、Android)。属性は `Props`、部品が送るイベントは `Events` という型で宣言します。`Events` の `change` は `onChange` になります。
+ファイル名と同じ名前のクラスを部品にすると、TSX の部品として使えます (iOS、macOS、Android、Windows)。属性は `Props`、部品が送るイベントは `Events` という型で宣言します。`Events` の `change` は `onChange` になります。
 
 ```tsx
 import { Slider } from "./native/Slider";
@@ -139,12 +139,49 @@ class Slider : NativeView<Slider.Props>() {
 }
 ```
 
+Windows は、C++ でクラスを書き、`VELIX_VIEW(クラス名)` を付けます。
+
+```cpp
+// src/native/Slider.cpp (Windows)
+#include <velix.h>
+#include <commctrl.h>
+#pragma comment(lib, "comctl32.lib")
+
+struct Slider {
+	struct Props { double value; };
+	struct Events { double change; };
+
+	velix::Events events{nullptr, 0};
+
+	HWND create(HWND parent, velix::Events sender) {
+		events = sender;
+		InitCommonControls();
+		return CreateWindowExW(0, TRACKBAR_CLASSW, L"", WS_CHILD | WS_VISIBLE, 0, 0, 0, 0,
+			parent, nullptr, GetModuleHandleW(nullptr), nullptr);
+	}
+
+	void update(HWND view, const Props& props) {
+		SendMessageW(view, TBM_SETPOS, TRUE, static_cast<LPARAM>(props.value * 100));
+	}
+
+	void message(HWND view, UINT message, WPARAM, LPARAM) {
+		if (message == WM_HSCROLL) {
+			events.send("change", SendMessageW(view, TBM_GETPOS, 0, 0) / 100.0);
+		}
+	}
+};
+
+VELIX_VIEW(Slider)
+```
+
+- `velix::Events` は引数なしで作れないので、上のように `{nullptr, 0}` で始めます。
+- `Props` だけをクラスの中に書きます。ほかの構造体と列挙型はクラスの外に書きます。
 - Android の `create` の第二引数は `NativeView.Events` です。`events.send("change", 0.5)` で送ります。
 - SwiftUI は、`UIHostingController` か `NSHostingView` に入れたビューを返し、`updateView` で `rootView` を入れ替えます。
 - 大きさは CSS で指定します。指定しないと高さがなく、見えません。
 - 同じ名前の Swift と Kotlin (または Java) を置くと、両方の OS で使えます。実装がない OS では何も表示しません。
 - 子の要素は置けません。部品は描画面より手前に出るので、重なる固定の要素 (`Modal` など) があるときは隠れます。
-- Jetpack Compose は使えません (Gradle の依存が必要なため)。Windows、Linux、Web の部品は未対応です。
+- Jetpack Compose は使えません (Gradle の依存が必要なため)。Linux と Web の部品は未対応です。WinUI は使えません (Win32 のコントロールを使います)。
 
 ## 開発中の動き
 

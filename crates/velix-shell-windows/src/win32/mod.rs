@@ -25,6 +25,8 @@ mod settings;
 mod startup;
 mod status;
 mod tray;
+#[cfg(feature = "native")]
+mod views;
 mod window;
 
 use std::process::ExitCode;

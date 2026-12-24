@@ -40,7 +40,7 @@ pub use bundle::Bundle;
 pub use connection::Connection;
 pub use host::{DesktopEngine, Host};
 #[cfg(feature = "native")]
-pub use native::set_wake;
+pub use native::{ViewHandle, set_wake};
 pub use picture::{MAX_SIDE, Picture, fit};
 pub use platform::{DesktopPlatform, Os, Requests};
 #[cfg(feature = "development")]

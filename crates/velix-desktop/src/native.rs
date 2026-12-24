@@ -7,7 +7,7 @@
 //! 結果はどのスレッドからも届く。C の関数には受け取り手を渡せないので、プロセスに一つだけの
 //! 待ち行列を使う。引数と戻り値は記録しない。
 
-use std::ffi::{CStr, CString, c_char, c_int};
+use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use velix_platform::{DeviceError, NativeCall, ServiceReply};
@@ -21,6 +21,10 @@ type Event = extern "C" fn(module: *const c_char, name: *const c_char, data: *co
 type Modules = unsafe extern "C" fn() -> *const c_char;
 type Start = unsafe extern "C" fn(u64, *const c_char, *const c_char, *const c_char, Done);
 type Listen = unsafe extern "C" fn(Event);
+type ViewCreate = unsafe extern "C" fn(*const c_char, *mut c_void) -> *mut c_void;
+type ViewUpdate = unsafe extern "C" fn(*mut c_void, *const c_char);
+type ViewPlace = unsafe extern "C" fn(*mut c_void, *const c_int, *const c_int, c_int);
+type ViewRelease = unsafe extern "C" fn(*mut c_void);
 
 /// アプリの機能の名前の始まり。CLI が付ける。
 const PREFIX: &str = "app_";
@@ -95,6 +99,16 @@ pub(crate) fn take() -> Vec<Outcome> {
 struct Library {
 	modules: Modules,
 	start: Start,
+	/// Windows の UI 部品の操作。ほかの OS にはない。
+	views: Option<Views>,
+}
+
+#[derive(Clone, Copy)]
+struct Views {
+	create: ViewCreate,
+	update: ViewUpdate,
+	place: ViewPlace,
+	release: ViewRelease,
 }
 
 /// 共有ライブラリを一度だけ開く。C++ のコードがないアプリでは None。
@@ -129,15 +143,74 @@ fn load() -> Option<Library> {
 
 		// event は 'static な関数で、C++ は保持して任意のスレッドから呼ぶ。
 		listen(event);
+		let views = || -> Option<Views> {
+			Some(Views {
+				create: *library.get::<ViewCreate>(b"velix_view_create\0").ok()?,
+				update: *library.get::<ViewUpdate>(b"velix_view_update\0").ok()?,
+				place: *library.get::<ViewPlace>(b"velix_view_place\0").ok()?,
+				release: *library.get::<ViewRelease>(b"velix_view_release\0").ok()?,
+			})
+		};
+
 		Library {
 			modules: *modules,
 			start: *start,
+			views: views(),
 		}
 	};
 
 	// 動いているスレッドと関数を残すため、終了まで閉じない。
 	std::mem::forget(library);
 	Some(found)
+}
+
+/// 画面に重ねる、アプリの UI 部品一つ。作ったスレッドだけで使う。
+pub struct ViewHandle {
+	handle: *mut c_void,
+	views: Views,
+}
+
+impl ViewHandle {
+	/// `parent` の子のウィンドウに部品の場所を作る。組み込んでいなければ None。
+	///
+	/// `parent` は、このスレッドが持つ有効なウィンドウの番号であること。
+	pub fn create(module: &str, parent: isize) -> Option<Self> {
+		let views = library()?.views?;
+		let module = CString::new(module).ok()?;
+		// SAFETY: 文字列は呼び出しの間だけ有効で、呼び出し元が有効なウィンドウを渡す。
+		let handle = unsafe { (views.create)(module.as_ptr(), parent as *mut c_void) };
+
+		(!handle.is_null()).then_some(Self { handle, views })
+	}
+
+	/// 属性の JSON を渡す。
+	pub fn update(&self, data: &str) {
+		if let Ok(data) = CString::new(data) {
+			// SAFETY: handle は解放するまで有効で、文字列は呼び出しの間だけ使う。
+			unsafe { (self.views.update)(self.handle, data.as_ptr()) };
+		}
+	}
+
+	/// 切り抜きと部品の位置を画素で決める。`[x, y, 幅, 高さ]` で、部品は切り抜きの左上が原点。
+	pub fn place(&self, clip: [i32; 4], inner: [i32; 4], visible: bool) {
+		// SAFETY: どちらも 4 要素の配列で、呼び出しの間だけ読まれる。
+		unsafe {
+			(self.views.place)(
+				self.handle,
+				clip.as_ptr(),
+				inner.as_ptr(),
+				c_int::from(visible),
+			)
+		};
+	}
+}
+
+impl Drop for ViewHandle {
+	/// 作ったスレッドで、一度だけ解放する。
+	fn drop(&mut self) {
+		// SAFETY: handle は create で受け取り、まだ解放していない。
+		unsafe { (self.views.release)(self.handle) };
+	}
 }
 
 /// 使える機能の名前。`own` はホストの OS だけの機能。

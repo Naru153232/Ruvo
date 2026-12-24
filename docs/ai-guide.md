@@ -150,7 +150,7 @@ export default function App() {
 | `velix/window` `velix/menu` | デスクトップのウィンドウとメニュー |
 | `velix/background-tasks` | バックグラウンド処理（iOS、macOS、Windows、Linux） |
 | `velix/windows` | 通知領域、閉じても動かし続けるなど |
-| `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android） |
+| `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows） |
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `types/velix/`、Velix のリポジトリでは `packages/velix/src/` です。推測で props を足さないでください。
 
