@@ -43,6 +43,7 @@ final class SecretStore implements VelixView.Service {
 	private final ExecutorService worker = Executors.newSingleThreadExecutor();
 	private final Set<Long> pending = new HashSet<>();
 
+	/** 結果を返す画面と、OS の呼び出しに使う値を受け取る。 */
 	SecretStore(VelixView view, Context context, Handler handler) {
 		this.view = view;
 		this.context = context.getApplicationContext();

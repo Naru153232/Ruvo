@@ -35,6 +35,7 @@ final class FileChooser implements VelixView.Service {
 	/** 書き出す内容。読み込みのときは null。 */
 	private byte[] export;
 
+	/** 結果を返す画面と、OS の呼び出しに使う値を受け取る。 */
 	FileChooser(VelixView view, Activity activity, Handler handler) {
 		this.view = view;
 		this.activity = activity;
