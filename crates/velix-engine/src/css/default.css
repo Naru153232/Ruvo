@@ -391,6 +391,118 @@ textarea:focus {
 	gap: 8px;
 }
 
+/* 画面下のタブ(packages/velix/src/bottom-tabs.ts)。初期値は iOS の見た目。 */
+.velix-bottom-tabs {
+	width: 100%;
+	height: 100%;
+}
+
+.velix-bottom-tabs-content {
+	flex: 1;
+	min-height: 0;
+}
+
+.velix-bottom-bar {
+	flex-direction: row;
+	flex-shrink: 0;
+	border-top: 1px solid #d1d5db;
+	background-color: #f9fafb;
+	padding-bottom: env(safe-area-inset-bottom);
+	padding-left: env(safe-area-inset-left);
+	padding-right: env(safe-area-inset-right);
+}
+
+.velix-bottom-tab {
+	flex: 1;
+	min-width: 0;
+	height: 49px;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 2px;
+	padding: 4px;
+	border-radius: 0;
+	color: #6b7280;
+	background-color: transparent;
+	font-size: 11px;
+}
+
+.velix-bottom-tab.velix-checked {
+	color: #007aff;
+}
+
+.velix-bottom-indicator {
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+	gap: 2px;
+}
+
+.velix-bottom-icon {
+	width: 24px;
+	height: 24px;
+}
+
+.velix-bottom-badge {
+	min-width: 16px;
+	padding: 0 4px;
+	border-radius: 8px;
+	color: #ffffff;
+	background-color: #dc2626;
+	font-size: 11px;
+	text-align: center;
+}
+
+/* Android は Material 3 のナビゲーションバーに合わせる。 */
+.velix-bottom-android .velix-bottom-bar {
+	border-top: none;
+	background-color: #f3edf7;
+}
+
+.velix-bottom-android .velix-bottom-tab {
+	height: 80px;
+	gap: 4px;
+	color: #49454f;
+	font-size: 12px;
+}
+
+.velix-bottom-android .velix-bottom-indicator {
+	min-width: 64px;
+	height: 32px;
+	border-radius: 16px;
+}
+
+.velix-bottom-android .velix-bottom-tab.velix-checked {
+	color: #1d1b20;
+}
+
+.velix-bottom-android .velix-bottom-tab.velix-checked .velix-bottom-indicator {
+	background-color: #e8def8;
+}
+
+@media (prefers-color-scheme: dark) {
+	.velix-bottom-bar {
+		border-top-color: #38383a;
+		background-color: #161618;
+	}
+
+	.velix-bottom-android .velix-bottom-bar {
+		background-color: #211f26;
+	}
+
+	.velix-bottom-android .velix-bottom-tab {
+		color: #cac4d0;
+	}
+
+	.velix-bottom-android .velix-bottom-tab.velix-checked {
+		color: #e6e0e9;
+	}
+
+	.velix-bottom-android .velix-bottom-tab.velix-checked .velix-bottom-indicator {
+		background-color: #4a4458;
+	}
+}
+
 .velix-tab-list {
 	flex-direction: row;
 	gap: 4px;

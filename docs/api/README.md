@@ -50,6 +50,8 @@ export default function App(): JSX.Element {
 | `onGestureStart` など | 拡大と回転、ペンの筆圧と傾き。[使い方](../use/gestures.md) |
 | `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
+| `BottomTabs` (`velix/bottom-tabs`) | 画面下のタブ。[使い方](../use/bottom-tabs.md) |
+| `Windows` (`velix/windows`) | Windows だけの機能。[使い方](../use/windows.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md) |
 | `Canvas` | 図形、文字、画像を座標で置く。[使い方](../use/canvas.md) |

@@ -104,6 +104,12 @@ export const router = {
 	get current(): string | undefined {
 		return active.value && top(active.value.nav.value).path;
 	},
+	/** 表示中のタブの開始パス。マウントされていなければ未定義。 */
+	get tab(): string | undefined {
+		const nav = active.value?.nav.value;
+
+		return nav && nav.tabs[nav.selected].name;
+	},
 	/** 現在のタブに戻れる画面があるかを返す。 */
 	get canGoBack(): boolean {
 		return !!active.value && stack(active.value.nav.value).length > 1;
@@ -119,6 +125,12 @@ export const router = {
 	/** 現在のタブから一つ戻る。先頭であれば false。 */
 	back(): boolean {
 		return !!active.value && goBack(active.value, 1);
+	},
+	/** 現在のタブを最初の画面まで戻す。すでに最初の画面なら false。 */
+	popToTop(): boolean {
+		const owner = active.value;
+
+		return !!owner && goBack(owner, stack(owner.nav.value).length - 1);
 	},
 	/** 指定した開始パスを持つタブを選ぶ。初回だけタブを作る。 */
 	select<const P extends Path>(path: P, ...args: ArgumentsFor<P>): void {
