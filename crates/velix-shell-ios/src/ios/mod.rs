@@ -17,6 +17,8 @@ mod host;
 mod indirect;
 mod input_traits;
 mod keyboard;
+#[cfg(feature = "picker")]
+mod picker;
 mod picture;
 mod platform;
 mod requests;

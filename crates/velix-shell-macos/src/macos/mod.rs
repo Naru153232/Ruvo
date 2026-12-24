@@ -14,6 +14,8 @@ mod cursor;
 mod event;
 mod host;
 mod menu;
+#[cfg(feature = "picker")]
+mod picker;
 mod picture;
 mod platform;
 mod requests;

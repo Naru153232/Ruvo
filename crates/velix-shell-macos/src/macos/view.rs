@@ -78,6 +78,8 @@ pub struct Ivars {
 	/// 開いている共有の一覧。
 	#[cfg(feature = "share")]
 	pub share: RefCell<Option<super::share::Sharing>>,
+	#[cfg(feature = "picker")]
+	pub picker: RefCell<Option<super::picker::Picking>>,
 }
 
 define_class!(
@@ -445,6 +447,8 @@ impl HostView {
 			shown: Cell::new(false),
 			#[cfg(feature = "share")]
 			share: RefCell::new(None),
+			#[cfg(feature = "picker")]
+			picker: RefCell::new(None),
 		});
 		// SAFETY: NSView の initWithFrame: の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };

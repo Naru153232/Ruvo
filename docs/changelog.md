@@ -6,6 +6,7 @@
 
 ### アプリを作る人向け
 
+- [FilePicker](use/file-picker.md) で、利用者が選ぶファイルを読み、書き出せるようにしました。iOS、macOS、Android、Web が対象です。ビルドと動作の確認は行っていません。
 - macOS の同梱版で [Camera.capture()](api/camera.md) に対応しました。ウィンドウのシートで映像を見ながら一枚撮れます。`Camera` を使うアプリだけにカメラの処理と利用目的の文が入ります。テスト、ビルド、画面確認は行っていません。
 - `FileSystem.readBytes()` と `writeBytes()` で、画像などのバイト列をアプリ専用の領域に保存できるようにしました。ビルドと動作の確認は行っていません。
 - `velix/device` の [Audio](use/audio.md) で、同梱した音声ファイルと https の音声を再生できるようにしました。iOS、Android、macOS、Web に対応し、使うアプリだけに再生の処理と Android の通信の権限が入ります。ビルド、テスト、再生の確認は行っていません。

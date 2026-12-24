@@ -119,6 +119,11 @@ impl RootController {
 			self.cancel_share(token);
 		}
 
+		#[cfg(feature = "picker")]
+		for token in requests.picker_cancelled {
+			self.cancel_picker(token);
+		}
+
 		#[cfg(feature = "services")]
 		for (token, request) in requests.services {
 			self.start_service(token, request);
@@ -132,6 +137,14 @@ impl RootController {
 			#[cfg(feature = "share")]
 			velix_platform::ServiceRequest::Share(content) => {
 				return self.open_share(token, &content);
+			}
+			#[cfg(feature = "picker")]
+			velix_platform::ServiceRequest::PickFile(kind) => {
+				return self.open_picker(token, kind);
+			}
+			#[cfg(feature = "picker")]
+			velix_platform::ServiceRequest::ExportFile { name, data } => {
+				return self.open_export(token, &name, &data);
 			}
 			other => other,
 		};

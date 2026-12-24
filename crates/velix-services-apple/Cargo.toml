@@ -12,6 +12,7 @@ publish.workspace = true
 development = ["dep:velix-protocol"]
 network = []
 secrets = ["dep:objc2-core-foundation", "dep:objc2-security"]
+picker = []
 biometrics = ["dep:objc2-local-authentication"]
 
 [dependencies]

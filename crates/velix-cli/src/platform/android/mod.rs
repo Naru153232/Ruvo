@@ -112,6 +112,7 @@ impl Driver for Android {
 				secrets: features.secrets,
 				biometrics: features.biometrics,
 				share: features.share,
+				picker: features.picker,
 				audio: features.audio,
 			},
 		)?)

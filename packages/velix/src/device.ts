@@ -13,6 +13,8 @@ export { SecureStorage } from "velix/secrets";
 export type { SecretService } from "velix/secret-data";
 export { Biometrics } from "velix/biometrics";
 export type { BiometricService } from "velix/biometric-data";
+export { FilePicker } from "velix/file-picker";
+export type { FilePickerService, PickedFile, PickKind } from "velix/file-picker-data";
 export { Share } from "velix/share";
 export type { ShareContent, ShareService } from "velix/share-data";
 export { Audio } from "velix/audio";
