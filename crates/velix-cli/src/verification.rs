@@ -39,6 +39,9 @@ pub struct Test {
 	/// 論理画面サイズ
 	#[arg(long, default_value = "800x600")]
 	size: String,
+	/// 座標 x,y を順に指で押す(--press の後)
+	#[arg(long)]
+	tap: Vec<String>,
 	/// マウスで x1,y1 から x2,y2 まで動かし、1 秒止めて離す(--press の後)
 	#[arg(long, allow_hyphen_values = true)]
 	drag: Vec<String>,
@@ -83,6 +86,10 @@ impl Test {
 
 		for label in &self.press {
 			command.arg("--press").arg(label);
+		}
+
+		for point in &self.tap {
+			command.arg("--tap").arg(point);
 		}
 
 		for path in &self.drag {

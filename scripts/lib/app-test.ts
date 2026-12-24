@@ -22,10 +22,41 @@ export type App = {
 
 /** ガイドの最初の TypeScript または TSX のコードブロックを取り出す。 */
 export function snippet(file: string): string {
-	const match = readFileSync(file, "utf8").match(/```tsx?\n([\s\S]*?)\n```/);
+	// velix.config.ts の例は画面のコードではないので飛ばす。
+	const blocks = readFileSync(file, "utf8").matchAll(/```tsx?\n([\s\S]*?)\n```/g);
+	const match = [...blocks].find((block) => !block[1].includes('from "velix/config"'));
 
 	assert(match, file);
 	return match[1] + "\n";
+}
+
+/**
+ * CLI はすべての操作の後に表示を確かめる。途中の表示も確かめられるように、
+ * 検査の後に操作が続く指定は、そこまでの操作を再現する複数回の実行に分ける。
+ */
+function stages(args: string[]): string[][] {
+	const done: string[] = [];
+	const runs: string[][] = [];
+	let expects: string[] = [];
+
+	for (let at = 0; at < args.length; at += 2) {
+		const pair = args.slice(at, at + 2);
+
+		if (pair[0] === "--expect") {
+			expects.push(...pair);
+			continue;
+		}
+
+		if (expects.length > 0) {
+			runs.push([...done, ...expects]);
+			expects = [];
+		}
+
+		done.push(...pair);
+	}
+
+	runs.push([...done, ...expects]);
+	return runs;
 }
 
 /** 生成直後のプロジェクトを用意して `work` に渡す。CLI の場所は第1引数。 */
@@ -59,7 +90,9 @@ export function withApp(work: (app: App) => void): void {
 				run("check");
 			},
 			test(...actions) {
-				run("test", ...actions);
+				for (const args of stages(actions)) {
+					run("test", ...args);
+				}
 			},
 			modules() {
 				const info: { modules: { id: string }[] } = JSON.parse(run("inspect", "--json"));

@@ -28,6 +28,20 @@ const unusedServices = {
 	network: false, secrets: false, biometrics: false, share: false, widgets: false,
 	audio: false,
 	video: false,
+	clipboard: false,
+	picker: false,
+	native: {
+		background: false,
+		calendar: false,
+		contacts: false,
+		live_activities: false,
+		motion: false,
+		photos: false,
+		purchases: false,
+		push: false,
+		review: false,
+		system: false,
+	},
 };
 
 /** 最初の TypeScript または TSX コードブロックを抽出する。 */
@@ -157,6 +171,7 @@ try {
 		storage: false, files: false, haptics: true,
 		notifications: false, camera: false, location: false,
 		...unusedServices,
+		clipboard: true,
 	});
 	assert(deviceInfo.modules.some((item) => item.id === "velix/clipboard"));
 	assert(!deviceInfo.modules.some((item) => item.id === "velix/environment"));
