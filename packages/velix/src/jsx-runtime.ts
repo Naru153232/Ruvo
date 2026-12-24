@@ -44,6 +44,37 @@ export class Suspended extends Error {
 	}
 }
 
+/** [`memo`] が作る部品。 */
+export type Memoized = { $$memo?: (before: any, next: any) => boolean };
+
+/** 属性ごとの値が、すべて同じ参照かを返す。 */
+function shallowEqual(before: Record<string, unknown>, next: Record<string, unknown>): boolean {
+	const names = Object.keys(next);
+
+	return (
+		names.length === Object.keys(before).length &&
+		names.every((name) => Object.hasOwn(before, name) && Object.is(before[name], next[name]))
+	);
+}
+
+/**
+ * 属性が変わらない間は評価し直さない部品を作る。配列とオブジェクトも参照で比べるので、
+ * 中身を書き換えずに新しい値を渡す。`equal` で比べ方を指定できる。
+ */
+export function memo<P>(
+	component: Component<P>,
+	equal: (before: P, next: P) => boolean = shallowEqual as never,
+): Component<P> {
+	const wrapper = (props: P): Child => component(props);
+
+	// コードを保存しても state を引き継げるように、元の部品の識別子を使う。
+	Object.defineProperty(wrapper, "$$velix", {
+		get: () => (component as { $$velix?: string }).$$velix,
+	});
+
+	return Object.assign(wrapper, { $$memo: equal });
+}
+
 /** JSX 要素を作る。 */
 export function jsx(type: VNode["type"], props: Record<string, any>, key?: Key): VNode {
 	return { type, props, key: key ?? null };
