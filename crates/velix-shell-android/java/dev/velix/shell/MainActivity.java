@@ -5,7 +5,7 @@
  * - 端まで広げた画面の用意と、説明の表示
  * - ステータスバー、向き、自動消灯の設定
  * - 前面、非アクティブ、背面の切り替わりと、戻る操作、メモリ警告の通知
- * - アプリを開いたリンクの受け取り
+ * - アプリを開いたリンクと、押された通知の受け取り
  */
 package dev.velix.shell;
 
@@ -87,11 +87,27 @@ public final class MainActivity extends Activity
 		openLink(intent);
 	}
 
-	/** リンクによる起動だけを画面に伝える。履歴からの再開では、済んだリンクを開き直さない。 */
+	/** 通知を押して開くときの操作と、付けておく値の名前。 */
+	static final String NOTIFICATION = "dev.velix.shell.NOTIFICATION";
+	static final String NOTIFICATION_ID = "velix.id";
+	static final String NOTIFICATION_LINK = "velix.link";
+
+	/** リンクか通知による起動だけを画面に伝える。履歴からの再開では、済んだリンクを開き直さない。 */
 	private void openLink(Intent intent) {
 		if (intent == null
-				|| !Intent.ACTION_VIEW.equals(intent.getAction())
 				|| (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+			return;
+		}
+
+		if (NOTIFICATION.equals(intent.getAction())) {
+			String id = intent.getStringExtra(NOTIFICATION_ID);
+			String target = intent.getStringExtra(NOTIFICATION_LINK);
+
+			view.openNotification(id == null ? "" : id, target == null ? "" : target);
+			return;
+		}
+
+		if (!Intent.ACTION_VIEW.equals(intent.getAction())) {
 			return;
 		}
 
@@ -251,7 +267,8 @@ public final class MainActivity extends Activity
 	/** このビューの撮影の結果だけを引き取り、他の画面からの結果は親に返す。 */
 	@Override
 	protected void onActivityResult(int request, int result, Intent data) {
-		if (view == null || !view.captureResult(request, result, data)) {
+		if (view == null || (!view.captureResult(request, result, data)
+				&& !view.serviceScreenClosed(request, result, data))) {
 			super.onActivityResult(request, result, data);
 		}
 	}

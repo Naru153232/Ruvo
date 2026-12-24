@@ -5,7 +5,7 @@
 	- debuggable: velix dev android が run-as で接続設定を書くために要る。開発専用で、配布しない。
 	- extractNativeLibs: 共有ライブラリを展開せず、16 KB に整列した APK から直接読み込む。
 	- configChanges: 回転などで Activity を作り直さず、アプリの状態を保つ。
-	- INTERNET: 端末自身の開発サーバーへの中継につなぐために要る。
+	- INTERNET: 端末自身の開発サーバーへの中継と、アプリの通信に要る。
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
 	package="dev.velix.shell"
@@ -13,8 +13,11 @@
 	android:versionName="0.1.0">
 	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
 	<uses-permission android:name="android.permission.INTERNET" />
+	<uses-permission android:name="android.permission.USE_BIOMETRIC" />
 	<!-- 開発中の追加にも対応する。確認画面はアプリ内の明示的な操作でのみ開く。 -->
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<!-- 予約した通知を、再起動の後に戻す。 -->
+	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 	<application
 		android:label="Velix"
 		android:allowBackup="false"
@@ -36,9 +39,23 @@
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
 		</activity>
+		<!-- クリップボードに置いた画像を、貼り付け先にだけ読ませる。 -->
+		<provider
+			android:name="dev.velix.shell.ClipImageProvider"
+			android:authorities="dev.velix.shell.clipboard"
+			android:exported="false"
+			android:grantUriPermissions="true" />
 		<!-- 折りたたみ端末の折り目を読む OS の拡張。ない端末でもインストールできる。 -->
 		<uses-library
 			android:name="androidx.window.extensions"
 			android:required="false" />
+		<receiver
+			android:name="dev.velix.shell.NotificationReceiver"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="android.intent.action.BOOT_COMPLETED" />
+				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+			</intent-filter>
+		</receiver>
 	</application>
 </manifest>

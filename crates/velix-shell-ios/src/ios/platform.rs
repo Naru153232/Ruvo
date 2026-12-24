@@ -45,6 +45,9 @@ pub struct Requests {
 	/// 閉じるよう頼まれた共有画面。
 	#[cfg(feature = "share")]
 	pub share_cancelled: Vec<u64>,
+	/// 閉じるよう頼まれたファイルの画面。
+	#[cfg(feature = "picker")]
+	pub picker_cancelled: Vec<u64>,
 	/// 新しい撮影の依頼と、許可待ちの撮影の中止。
 	#[cfg(feature = "camera")]
 	pub capture: Option<u64>,
@@ -301,6 +304,8 @@ impl Platform for IosPlatform {
 		let mut support = velix_platform::ServiceSupport {
 			network: cfg!(feature = "network"),
 			share: cfg!(feature = "share"),
+			picker: cfg!(feature = "picker"),
+			clipboard: cfg!(feature = "clipboard"),
 			..Default::default()
 		};
 
@@ -337,6 +342,9 @@ impl Platform for IosPlatform {
 
 		#[cfg(feature = "share")]
 		requests.share_cancelled.push(token);
+
+		#[cfg(feature = "picker")]
+		requests.picker_cancelled.push(token);
 
 		velix_services_apple::cancel(token);
 	}

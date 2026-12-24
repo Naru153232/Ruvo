@@ -49,6 +49,8 @@ export default function App() {
 | `Clipboard.writeText(text)` | `DeviceTask<void>` | UTF-8 で 65,536 バイトまでの文字列を渡す。空文字も可。NUL と対にならないサロゲートは不可 |
 | `Haptics.isAvailable()` | `boolean` | ホストと機器が短い触覚に対応するか。ユーザー設定による抑制はあり得る |
 | `Haptics.impact(style)` | `DeviceTask<void>` | `"light"`、`"medium"`、`"heavy"` のいずれかを指定する。強さと波形の決定は OS に委ねる |
+| `Haptics.selection()` | `DeviceTask<void>` | 選択している項目が変わったことを伝える |
+| `Haptics.notification(style)` | `DeviceTask<void>` | `"success"`、`"warning"`、`"error"` のいずれかで結果を伝える |
 
 - `onPress`、`onClick`、`onLongPress` の処理の中で、最初の `await` より前に呼び出します。押下 1 回につきコピーと触覚をそれぞれ 1 回だけ使えます。両方を使うときは 2 つの処理を開始してから結果を待ちます。片方の拒否で他方を取り消すことはありません。
 - 起動時、タイマーや非同期処理の完了後には要求できません。機密情報はクリップボードに入れないでください。貼り付けは各入力欄の編集操作で扱います。
@@ -68,3 +70,4 @@ export default function App() {
 成功は OS が要求を受け付けたことを示します。振動を実際に感じたかどうかは判定できません。[SDK のテスト](../../packages/velix/test/device.test.ts) と [ホストのテスト](../../crates/velix-engine/tests/device.rs) は、システムのクリップボードや実機の振動に触れずに、許可・拒否・中止を確かめます。
 
 [テキストファイル](files.md) ・ [端末情報](storage.md) ・ [配布する機能の選択](../decisions/features.md) ・ [API 一覧](README.md)
+- macOS は感圧トラックパッドの感触に置き換えます。トラックパッドがない Mac では何も起きませんが、`isAvailable()` は `true` です。

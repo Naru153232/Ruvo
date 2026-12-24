@@ -2320,8 +2320,10 @@ dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
  "objc2 0.6.5",
+ "objc2-core-foundation",
  "objc2-core-media",
  "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
 ]
 
 [[package]]
@@ -4642,6 +4644,7 @@ dependencies = [
 name = "velix-desktop"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
  "serde_json",
  "velix-dev-client",
  "velix-engine",
@@ -4666,6 +4669,7 @@ dependencies = [
 name = "velix-engine"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "cssparser 0.38.0",
  "serde",
  "serde_json",
@@ -4714,8 +4718,10 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-av-foundation",
  "objc2-avf-audio",
+ "objc2-core-foundation",
  "objc2-core-media",
  "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
  "velix-platform",
 ]
 
@@ -4793,6 +4799,7 @@ dependencies = [
 name = "velix-shell-android"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "jni",
  "serde",
  "serde_json",
@@ -4885,6 +4892,7 @@ dependencies = [
  "dispatch2",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
+ "objc2-av-foundation",
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
@@ -4925,6 +4933,8 @@ dependencies = [
 name = "velix-shell-windows"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
+ "accesskit_windows",
  "velix-desktop",
  "velix-platform",
  "windows",
@@ -4934,6 +4944,7 @@ dependencies = [
 name = "velix-storage"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "serde_json",
  "tempfile",
  "velix-platform",
@@ -4959,8 +4970,8 @@ dependencies = [
 name = "velix-widgets-apple"
 version = "0.1.0"
 dependencies = [
- "objc2",
- "objc2-foundation",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
  "velix-platform",
 ]
 

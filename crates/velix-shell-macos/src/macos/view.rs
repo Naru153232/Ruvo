@@ -68,6 +68,9 @@ pub struct Ivars {
 	pub window: RefCell<WindowOptions>,
 	/// まだ反映していない、アプリが決めたウィンドウの設定。
 	pub next_window: RefCell<Option<WindowOptions>>,
+	/// 受け付けた撮影。
+	#[cfg(feature = "camera")]
+	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// アプリがメニューバーに加えた項目。
 	pub menus: RefCell<Vec<Retained<NSMenuItem>>>,
 	/// 描画面の上に重ねた動画。
@@ -78,6 +81,8 @@ pub struct Ivars {
 	/// 開いている共有の一覧。
 	#[cfg(feature = "share")]
 	pub share: RefCell<Option<super::share::Sharing>>,
+	#[cfg(feature = "picker")]
+	pub picker: RefCell<Option<super::picker::Picking>>,
 }
 
 define_class!(
@@ -439,12 +444,16 @@ impl HostView {
 			status: RefCell::new(None),
 			window: RefCell::default(),
 			next_window: RefCell::new(None),
+			#[cfg(feature = "camera")]
+			capture: RefCell::default(),
 			menus: RefCell::default(),
 			#[cfg(feature = "video")]
 			overlays: RefCell::default(),
 			shown: Cell::new(false),
 			#[cfg(feature = "share")]
 			share: RefCell::new(None),
+			#[cfg(feature = "picker")]
+			picker: RefCell::new(None),
 		});
 		// SAFETY: NSView の initWithFrame: の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };

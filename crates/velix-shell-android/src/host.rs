@@ -500,6 +500,14 @@ impl Host {
 		self.engine.open_link(url);
 	}
 
+	/// 利用者が押した通知を伝える。空の文字列は、値がないことを表す。
+	pub fn open_notification(&mut self, id: &str, link: &str) {
+		let value = |text: &str| (!text.is_empty()).then(|| text.to_owned());
+
+		self.engine
+			.open_notification(value(id).as_deref(), value(link).as_deref());
+	}
+
 	/// 複数行の欄を編集しているかを返す。
 	fn is_multiline(&self) -> bool {
 		self.input.as_ref().is_some_and(|input| input.multiline)
@@ -569,6 +577,16 @@ impl Host {
 		};
 
 		self.engine.complete_location(token as u64, result);
+	}
+
+	/// 通信、機密情報、生体認証、共有の結果を Engine に返す。
+	#[cfg(feature = "services")]
+	pub(crate) fn service_result(
+		&mut self,
+		token: u64,
+		result: Result<velix_platform::ServiceReply, velix_platform::DeviceError>,
+	) {
+		self.engine.complete_service(token, result);
 	}
 
 	/// 再生の変化を、番号を確かめてから Engine に渡す。知らない種類は捨てる。

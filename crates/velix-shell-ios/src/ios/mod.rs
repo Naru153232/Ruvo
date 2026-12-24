@@ -11,6 +11,8 @@ mod app;
 mod back;
 #[cfg(feature = "camera")]
 mod camera;
+#[cfg(feature = "clipboard")]
+mod clipboard;
 mod controller;
 mod handle;
 mod host;
@@ -19,6 +21,8 @@ mod input_traits;
 mod keyboard;
 #[cfg(feature = "video")]
 mod overlay;
+#[cfg(feature = "picker")]
+mod picker;
 mod picture;
 mod platform;
 mod requests;

@@ -96,13 +96,57 @@ final class VelixView extends SurfaceView
 		boolean available();
 
 		/** 要求を受け付け、後で UI スレッドに結果を返す。 */
-		boolean start(long token, int action, String title, String body);
+		boolean start(long token, int action, String title, String body, String id, String link,
+				int badge, long at);
 
 		/** 処理を始める前の取り消しを受け付ける。 */
 		void cancel(long token);
 
 		/** OS での選択が保留していた要求に対応するか確かめる。 */
 		boolean receive(int code, String[] permissions, int[] results);
+	}
+
+	/** 通信、機密情報、生体認証、共有の窓口。使わない種類は実装クラスをコンパイルしない。 */
+	interface Service {
+		/** 結果の番号。src/bridge/service.rs と同じ値にする。 */
+		int OK = 0;
+		int CANCELLED = 1;
+		int DENIED = 2;
+		int UNAVAILABLE = 3;
+		int TIMEOUT = 4;
+		int TOO_LARGE = 5;
+		int CORRUPT = 6;
+		int IO = 7;
+
+		/** 依頼と結果の種類。 */
+		int HTTP = 0;
+		int SECRET = 1;
+		int DONE = 2;
+		int FILE = 3;
+		int CLIPBOARD_TEXT = 4;
+		int CLIPBOARD_IMAGE = 5;
+
+		/** 端末で使えるかを返す。画面や許可の確認は出さない。 */
+		boolean available();
+
+		/** UI スレッドで受け付ける。結果は、戻った後に serviceResult へ渡す。 */
+		boolean start(long token, org.json.JSONObject request);
+
+		/** 番号の合う依頼を取り消す。 */
+		void cancel(long token);
+
+		/** 画面の破棄に合わせて後始末する。 */
+		void close();
+
+		/** 開いた画面が閉じた通知を引き取る。 */
+		default boolean receive(int request) {
+			return false;
+		}
+
+		/** 結果の内容も要る画面は、こちらを置き換える。 */
+		default boolean receive(int request, int result, android.content.Intent data) {
+			return receive(request);
+		}
 	}
 
 	/** 音声と動画の再生。使わない配布版では実装クラスをコンパイルしない。 */
@@ -148,6 +192,8 @@ final class VelixView extends SurfaceView
 	private final Positioning positioning;
 	private final Camera camera;
 	private final Widgets widgets;
+	/** 通信、機密情報、生体認証、共有の順。使わないものは null。 */
+	private final Service[] services;
 	private final Media media;
 	private final Overlays overlays;
 	private final Accessibility accessibility;
@@ -168,6 +214,9 @@ final class VelixView extends SurfaceView
 
 	/** ホストを作る前に届いたリンク。最後の一件だけを開く。 */
 	private String pendingLink;
+
+	/** ホストを作る前に押された通知の識別子とリンク。最後の一件だけを伝える。 */
+	private String[] pendingNotification;
 
 	private int lifecycle = Native.INACTIVE;
 	private WindowInsets insets;
@@ -191,6 +240,14 @@ final class VelixView extends SurfaceView
 		camera = DeviceFeatures.camera(this, context, handler);
 		positioning = DeviceFeatures.location(this, context, handler);
 		widgets = DeviceFeatures.widgets(context);
+		services = new Service[] {
+			DeviceFeatures.network(this, context, handler),
+			DeviceFeatures.secrets(this, context, handler),
+			DeviceFeatures.biometrics(this, context, handler),
+			DeviceFeatures.share(this, context, handler),
+			DeviceFeatures.picker(this, context, handler),
+			DeviceFeatures.clipboardData(this, context, handler),
+		};
 		media = DeviceFeatures.media(this, context, handler);
 		overlays = media == null ? null : DeviceFeatures.overlays(this, context, media);
 		accessibility = new Accessibility(this);
@@ -245,6 +302,17 @@ final class VelixView extends SurfaceView
 		flush();
 	}
 
+	/** 利用者が押した通知を伝える。起動中なら、ホストができてから伝える。 */
+	void openNotification(String id, String link) {
+		if (host == 0) {
+			pendingNotification = new String[] { id, link };
+			return;
+		}
+
+		Native.openNotification(host, id, link);
+		flush();
+	}
+
 	/** ホストを終わらせる。 */
 	void shutDown() {
 		finished = true;
@@ -262,6 +330,12 @@ final class VelixView extends SurfaceView
 		}
 
 		fold.close();
+
+		for (Service service : services) {
+			if (service != null) {
+				service.close();
+			}
+		}
 		selection.hide();
 		handler.removeCallbacksAndMessages(null);
 		Choreographer.getInstance().removeFrameCallback(this);
@@ -305,6 +379,11 @@ final class VelixView extends SurfaceView
 		if (pendingLink != null) {
 			Native.openLink(host, pendingLink);
 			pendingLink = null;
+		}
+
+		if (pendingNotification != null) {
+			Native.openNotification(host, pendingNotification[0], pendingNotification[1]);
+			pendingNotification = null;
 		}
 
 		flush();
@@ -726,6 +805,65 @@ final class VelixView extends SurfaceView
 		return camera != null && !finished && camera.receive(request, result, data);
 	}
 
+	/** 使える種類をビットで返す。1 は通信、2 は機密情報、4 は生体認証、8 は共有、16 はファイルの選択、32 はクリップボード。 */
+	@Override
+	public int serviceSupport() {
+		int flags = 0;
+
+		for (int index = 0; index < services.length; index++) {
+			if (services[index] != null && !finished && services[index].available()) {
+				flags |= 1 << index;
+			}
+		}
+
+		return flags;
+	}
+
+	/** 種類ごとの窓口に渡す。内容は記録しない。 */
+	@Override
+	public boolean startService(int kind, long token, String request) {
+		if (kind < 0 || kind >= services.length || services[kind] == null || finished) {
+			return false;
+		}
+
+		try {
+			return services[kind].start(token, new org.json.JSONObject(request));
+		} catch (org.json.JSONException invalid) {
+			return false;
+		}
+	}
+
+	/** 番号は全種類で重ならないので、すべての窓口に取り消しを伝える。 */
+	@Override
+	public void cancelService(long token) {
+		for (Service service : services) {
+			if (service != null) {
+				service.cancel(token);
+			}
+		}
+	}
+
+	/** 開いた画面の閉じた通知を、依頼した窓口に渡す。 */
+	boolean serviceScreenClosed(int request, int result, android.content.Intent data) {
+		for (Service service : services) {
+			if (service != null && !finished && service.receive(request, result, data)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/** 結果を UI スレッドで Engine に渡す。終了した後の結果は捨てる。 */
+	void serviceResult(long token, int code, int kind, int status, String head, byte[] body) {
+		if (host == 0 || finished) {
+			return;
+		}
+
+		Native.serviceResult(host, token, code, kind, status, head, body);
+		flush();
+	}
+
 	/** 通知サービスが使えることを OS の許可と区別する。 */
 	@Override
 	public boolean supportsNotifications() {
@@ -734,8 +872,10 @@ final class VelixView extends SurfaceView
 
 	/** 表示と許可判定をホストの処理が終わった後に回す。 */
 	@Override
-	public boolean startNotification(long token, int action, String title, String body) {
-		return notifications != null && !finished && notifications.start(token, action, title, body);
+	public boolean startNotification(long token, int action, String title, String body, String id,
+			String link, int badge, long at) {
+		return notifications != null && !finished
+				&& notifications.start(token, action, title, body, id, link, badge, at);
 	}
 
 	/** まだ投稿していない通知を破棄する。 */
@@ -837,6 +977,13 @@ final class VelixView extends SurfaceView
 			case 0: kind = HapticFeedbackConstants.CLOCK_TICK; break;
 			case 1: kind = HapticFeedbackConstants.VIRTUAL_KEY; break;
 			case 2: kind = HapticFeedbackConstants.LONG_PRESS; break;
+			case 3: kind = HapticFeedbackConstants.CLOCK_TICK; break;
+			// 結果を表す定数は Android 11 以降にある。古い端末では近いもので代える。
+			case 4: kind = android.os.Build.VERSION.SDK_INT >= 30
+					? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY; break;
+			case 5: kind = HapticFeedbackConstants.LONG_PRESS; break;
+			case 6: kind = android.os.Build.VERSION.SDK_INT >= 30
+					? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS; break;
 			default: return false;
 		}
 

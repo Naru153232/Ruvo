@@ -1,13 +1,16 @@
-//! アプリ専用の小さなテキストファイル。設定辞書と別の場所に一件ずつ格納する。
+//! アプリ専用の小さなファイル。設定辞書と別の場所に一件ずつ格納する。
 
 use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
+use base64::{Engine, prelude::BASE64_STANDARD};
+
 use super::private::{check, directory, exists, io_error, read, replace};
 use velix_platform::{
-	FILE_COUNT, FILE_NAME_BYTES, FILE_TEXT_BYTES, FileOp, StorageError as Error, StorageResult,
+	FILE_BYTES, FILE_COUNT, FILE_NAME_BYTES, FILE_TEXT_BYTES, FileOp, StorageError as Error,
+	StorageResult,
 };
 
 /// 表示名を UTF-8 の十六進表記に変換し、OS ごとの大文字小文字や正規化の差をなくす。
@@ -62,6 +65,29 @@ fn list(folder: &Path) -> Result<Vec<String>, Error> {
 	Ok(names)
 }
 
+/// 上書きの許可と件数の上限を確かめてから、一度に差し替える。
+fn write(
+	folder: &Path,
+	name: &str,
+	data: &[u8],
+	overwrite: bool,
+	cancelled: &AtomicBool,
+) -> StorageResult {
+	let path = folder.join(encode(name));
+
+	if exists(&path)? {
+		if !overwrite {
+			return Err(Error::Exists);
+		}
+	} else if list(folder)?.len() >= FILE_COUNT {
+		return Err(Error::TooLarge);
+	}
+
+	check(cancelled)?;
+	replace(&path, data, cancelled)?;
+	Ok(None)
+}
+
 /// 領域のロックを取得した状態で存在確認と変更を続けて行う。
 pub(super) fn execute(scope: &Path, op: FileOp, cancelled: &AtomicBool) -> StorageResult {
 	let folder = directory(scope, "files-v1")?;
@@ -70,6 +96,8 @@ pub(super) fn execute(scope: &Path, op: FileOp, cancelled: &AtomicBool) -> Stora
 		FileOp::Read(name) => read(&folder.join(encode(&name)), FILE_TEXT_BYTES)?
 			.map(|bytes| String::from_utf8(bytes).map_err(|_| Error::Corrupt))
 			.transpose(),
+		FileOp::ReadBytes(name) => Ok(read(&folder.join(encode(&name)), FILE_BYTES)?
+			.map(|bytes| BASE64_STANDARD.encode(bytes))),
 		FileOp::List => serde_json::to_string(&list(&folder)?)
 			.map(Some)
 			.map_err(|_| Error::Io),
@@ -77,21 +105,12 @@ pub(super) fn execute(scope: &Path, op: FileOp, cancelled: &AtomicBool) -> Stora
 			name,
 			text,
 			overwrite,
-		} => {
-			let path = folder.join(encode(&name));
-
-			if exists(&path)? {
-				if !overwrite {
-					return Err(Error::Exists);
-				}
-			} else if list(&folder)?.len() >= FILE_COUNT {
-				return Err(Error::TooLarge);
-			}
-
-			check(cancelled)?;
-			replace(&path, text.as_bytes(), cancelled)?;
-			Ok(None)
-		}
+		} => write(&folder, &name, text.as_bytes(), overwrite, cancelled),
+		FileOp::WriteBytes {
+			name,
+			data,
+			overwrite,
+		} => write(&folder, &name, &data, overwrite, cancelled),
 		FileOp::Remove(name) => {
 			let path = folder.join(encode(&name));
 

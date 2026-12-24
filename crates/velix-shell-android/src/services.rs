@@ -66,6 +66,27 @@ pub trait Services {
 	#[cfg(feature = "location")]
 	fn cancel_location(&self, _token: u64) {}
 
+	/// 通信、機密情報、生体認証、共有のうち使えるものを返す。
+	#[cfg(feature = "services")]
+	fn service_support(&self) -> velix_platform::ServiceSupport {
+		velix_platform::ServiceSupport::default()
+	}
+
+	/// 呼び出しが終わった後に、番号に対応する結果を UI スレッドに返す。`scope` は秘密の保存先。
+	#[cfg(feature = "services")]
+	fn start_service(
+		&self,
+		_token: u64,
+		_request: velix_platform::ServiceRequest,
+		_scope: &str,
+	) -> Result<(), velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
+
+	/// まだ届いていない依頼を取り消す。
+	#[cfg(feature = "services")]
+	fn cancel_service(&self, _token: u64) {}
+
 	/// OS の撮影画面を利用できるかを調べる。
 	#[cfg(feature = "camera")]
 	fn supports_camera(&self) -> bool {

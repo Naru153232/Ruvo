@@ -8,7 +8,7 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "haptics", "notifications", "camera", "location", "network", "secrets", "biometrics", "share", "audio", "video", "velix-services-apple/development", "dep:velix-dev-client"]
+development = ["storage", "files", "haptics", "notifications", "camera", "location", "network", "secrets", "biometrics", "share", "picker", "clipboard", "audio", "video", "velix-services-apple/development", "dep:velix-dev-client"]
 packaged = []
 camera = ["dep:objc2-av-foundation"]
 notifications = ["dep:velix-notifications-apple"]
@@ -17,6 +17,8 @@ network = ["services", "velix-services-apple/network"]
 secrets = ["services", "velix-services-apple/secrets"]
 biometrics = ["services", "velix-services-apple/biometrics"]
 share = ["services"]
+picker = ["services", "velix-services-apple/picker"]
+clipboard = ["services"]
 # 上の4つに共通する依頼の受け渡し。直接は選ばない。
 services = ["dep:velix-services-apple"]
 audio = ["media"]

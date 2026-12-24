@@ -41,6 +41,9 @@ pub struct AndroidPlatform {
 	#[cfg(any(feature = "storage", feature = "files"))]
 	storage: Option<velix_storage::FileStorage>,
 	started: Instant,
+	/// 秘密の保存先を分ける名前。決められなければ空で、保存を断る。
+	#[cfg(feature = "services")]
+	secret_scope: String,
 	requests: Rc<RefCell<Requests>>,
 	services: Rc<dyn Services>,
 	#[cfg(feature = "development")]
@@ -67,7 +70,14 @@ impl AndroidPlatform {
 			}
 		});
 
+		#[cfg(all(feature = "services", feature = "development"))]
+		let secret_scope = scope.unwrap_or_default().to_owned();
+		#[cfg(all(feature = "services", not(feature = "development")))]
+		let secret_scope = "app".to_owned();
+
 		Self {
+			#[cfg(feature = "services")]
+			secret_scope,
 			#[cfg(any(feature = "storage", feature = "files"))]
 			storage,
 			started: Instant::now(),
@@ -244,6 +254,29 @@ impl Platform for AndroidPlatform {
 	#[cfg(feature = "location")]
 	fn cancel_location(&mut self, token: u64) {
 		self.services.cancel_location(token);
+	}
+
+	/// 組み込んだ機能のうち、端末で使えるものを返す。
+	#[cfg(feature = "services")]
+	fn service_support(&self) -> velix_platform::ServiceSupport {
+		self.services.service_support()
+	}
+
+	/// 依頼を Java に渡す。
+	#[cfg(feature = "services")]
+	fn start_service(
+		&mut self,
+		token: u64,
+		request: velix_platform::ServiceRequest,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.services
+			.start_service(token, request, &self.secret_scope)
+	}
+
+	/// 中止を Java に伝える。
+	#[cfg(feature = "services")]
+	fn cancel_service(&mut self, token: u64) {
+		self.services.cancel_service(token);
 	}
 
 	/// カメラを含むホストでだけ装置の有無を調べる。

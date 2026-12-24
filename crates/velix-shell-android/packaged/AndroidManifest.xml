@@ -9,6 +9,8 @@
 	<!-- VELIX_INTERNET -->
 	<!-- VELIX_LOCAL_NOTIFICATIONS -->
 	<!-- VELIX_APPROXIMATE_LOCATION -->
+	<!-- VELIX_NETWORK -->
+	<!-- VELIX_BIOMETRICS -->
 	<application
 		android:label="Velix"
 		android:allowBackup="false"
@@ -31,7 +33,9 @@
 			</intent-filter>
 			<!-- VELIX_LINKS -->
 		</activity>
+		<!-- VELIX_CLIPBOARD -->
 		<!-- VELIX_WIDGETS -->
+		<!-- VELIX_NOTIFICATION_RECEIVER -->
 		<!-- 折りたたみ端末の折り目を読む OS の拡張。ない端末でもインストールできる。 -->
 		<uses-library
 			android:name="androidx.window.extensions"

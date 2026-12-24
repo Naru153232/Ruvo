@@ -21,6 +21,9 @@ mod network;
 #[cfg(feature = "secrets")]
 pub mod secrets;
 
+#[cfg(feature = "picker")]
+pub mod files;
+
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 

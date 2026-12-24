@@ -86,6 +86,16 @@ impl Area {
 		}
 	}
 
+	/// 四方へ `by` 画素ずつ広げる。
+	pub(crate) fn widen(&self, by: u16) -> Self {
+		Self {
+			left: self.left.saturating_sub(by),
+			top: self.top.saturating_sub(by),
+			right: self.right.saturating_add(by),
+			bottom: self.bottom.saturating_add(by),
+		}
+	}
+
 	/// 画素を共有するかを返す。
 	pub(crate) fn touches(&self, other: &Self) -> bool {
 		!self.intersect(other).is_empty()
@@ -149,6 +159,7 @@ impl Fonts {
 			Command::Image {
 				rect: target, clip, ..
 			} => rect(target.intersect(&clip.rect)),
+			Command::Backdrop { shape, .. } => rect(shape.rect),
 			Command::Glyphs(run) => {
 				return match self.glyphs(run) {
 					Some(shape) => cover(shape, transform, EDGE + SNAP, limit),
@@ -160,6 +171,8 @@ impl Fonts {
 			| Command::PopClip
 			| Command::PushOpacity(_)
 			| Command::PopOpacity
+			| Command::PushFilter(_)
+			| Command::PopFilter
 			| Command::PushTransform(_)
 			| Command::PopTransform => return Area::default(),
 		};

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use velix_platform::{Color, Cursor, Insets, Point, TextAlign, TextStyle, Transform};
+use velix_platform::{Color, Cursor, Filter, Insets, Point, TextAlign, TextStyle, Transform};
 
 use super::grid::{GridLine, GridStyle};
 use super::motion_lists::MotionLists;
@@ -159,6 +159,8 @@ pub struct InheritedStyle {
 	/// 単位のない `line-height`。子は自分の文字の大きさに掛け直す。
 	pub line_height_factor: Option<f32>,
 	pub align: TextAlign,
+	/// `direction: rtl`。flex と grid の子、行の端の向きを左右反対にする。
+	pub rtl: bool,
 	pub white_space: WhiteSpace,
 	pub cursor: Option<Cursor>,
 	pub hidden: bool,
@@ -217,6 +219,7 @@ impl InheritedStyle {
 			font,
 			line_height_factor,
 			align,
+			rtl,
 			white_space,
 			scale,
 			cursor: _,
@@ -239,6 +242,7 @@ impl InheritedStyle {
 
 		*line_height_factor == other.line_height_factor
 			&& *align == other.align
+			&& *rtl == other.rtl
 			&& *white_space == other.white_space
 			&& *scale == other.scale
 			&& *family == other.font.family
@@ -287,6 +291,10 @@ pub enum WhiteSpace {
 pub struct PaintStyle {
 	pub background: Color,
 	pub gradient: Option<Gradient>,
+	/// `background-image: url()` の指定先。
+	pub background_url: Option<Rc<str>>,
+	pub filter: Vec<Filter>,
+	pub backdrop_filter: Vec<Filter>,
 	/// 上、右、下、左の枠線の色。`None` は文字の色。
 	pub border_color: [Option<Color>; 4],
 	/// 左上から時計回り。
@@ -305,13 +313,27 @@ pub struct PaintStyle {
 	pub object_fit: ObjectFit,
 }
 
-/// 線形グラデーション。
+/// グラデーション。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Gradient {
 	/// 上向きを0とする時計回りの角度(ラジアン)。
 	pub angle: f32,
+	/// `radial-gradient()` の形と中心。`None` は線形。
+	pub radial: Option<Radial>,
 	/// 位置は0から1の昇順。
 	pub stops: Vec<(f32, Color)>,
+}
+
+/// 円形グラデーションの形。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Radial {
+	pub circle: bool,
+	/// 半径を遠い辺や角に合わせるか。`false` は近い方。
+	pub farthest: bool,
+	/// 半径を角に合わせるか。`false` は辺。
+	pub corner: bool,
+	/// 枠の左上からの中心の位置。
+	pub at: [Length; 2],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -461,6 +483,9 @@ impl Default for PaintStyle {
 		Self {
 			background: Color::TRANSPARENT,
 			gradient: None,
+			background_url: None,
+			filter: Vec::new(),
+			backdrop_filter: Vec::new(),
 			border_color: [None; 4],
 			radius: [Length::ZERO; 4],
 			shadows: Vec::new(),

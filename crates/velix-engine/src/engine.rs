@@ -28,7 +28,7 @@ const MAX_DRAINS: usize = 16;
 const MAX_CONTAINER_PASSES: usize = 4;
 
 /// OSから受け取るリンクの上限。Routerが扱うパスの上限に、接頭辞の分を加える。
-const LINK_BYTES: usize = 8 * 1024;
+pub(crate) const LINK_BYTES: usize = 8 * 1024;
 
 /// アプリ1つ分のEngine。1つのスレッドだけで使う。
 pub struct Engine<P, J, T> {
@@ -175,6 +175,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"menu": engine.platform.supports_menu(),
 			"network": services.network, "secrets": services.secrets,
 			"biometrics": services.biometrics, "share": services.share,
+			"picker": services.picker, "clipboardRead": services.clipboard,
 			"audio": media.audio, "video": media.video,
 			"widgets": engine.platform.supports_widgets(),
 		});
@@ -320,6 +321,25 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.settle();
 		opened
+	}
+
+	/// 利用者が押した通知を伝える。リンクが付いていれば、リンク起動と同じく画面を開く。
+	///
+	/// 通知はこのアプリが出したものだけが届くが、Android では同じ形の依頼をほかのアプリも
+	/// 送れる。識別子とリンクの形を確かめ、開いてよい画面はアプリの Router が調べる。
+	pub fn open_notification(&mut self, id: Option<&str>, link: Option<&str>) {
+		let id = id.filter(|id| crate::notifications::valid_id(id));
+		let link = link.filter(|url| {
+			!url.is_empty() && url.len() <= LINK_BYTES && !url.chars().any(char::is_control)
+		});
+
+		self.emit(0, "notification", json!({ "id": id, "link": link }));
+
+		if let Some(url) = link {
+			self.emit(0, "link", json!({ "url": url }));
+		}
+
+		self.settle();
 	}
 
 	/// 同じ画面から要求された一件分の概算位置だけを引き渡す。

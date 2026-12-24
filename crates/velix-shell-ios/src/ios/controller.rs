@@ -11,7 +11,11 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
 use dispatch2::{DispatchQueue, DispatchRetained};
+#[cfg(feature = "notifications")]
+use objc2::Message;
 use objc2::rc::Retained;
+#[cfg(feature = "notifications")]
+use objc2::rc::Weak;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::CGRect;
@@ -52,6 +56,8 @@ pub struct Ivars {
 	/// 開いている共有画面。
 	#[cfg(feature = "share")]
 	pub share: RefCell<Option<super::share::Sharing>>,
+	#[cfg(feature = "picker")]
+	pub picker: RefCell<Option<super::picker::Picking>>,
 	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
 	/// 表示した文字の選択と、そのつまみ。
@@ -347,6 +353,8 @@ impl RootController {
 			capture: RefCell::new(None),
 			#[cfg(feature = "share")]
 			share: RefCell::new(None),
+			#[cfg(feature = "picker")]
+			picker: RefCell::new(None),
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
 			#[cfg(feature = "video")]
@@ -407,6 +415,36 @@ impl RootController {
 		self.flush_links();
 	}
 
+	/// 通知が押されたら Engine に渡せるようにする。
+	#[cfg(feature = "notifications")]
+	pub fn watch_notifications(&self) {
+		let screen = Weak::from_retained(&self.retain());
+
+		velix_notifications_apple::set_wake(
+			self.mtm(),
+			Box::new(move || {
+				if let Some(screen) = screen.load() {
+					screen.flush_notifications();
+				}
+			}),
+		);
+	}
+
+	/// 押された通知を Engine に渡す。Engine がなければ、作った後にもう一度呼ぶ。
+	#[cfg(feature = "notifications")]
+	pub fn flush_notifications(&self) {
+		if self.ivars().host.borrow().is_none() {
+			return;
+		}
+
+		for (id, link) in velix_notifications_apple::take_pressed(self.mtm()) {
+			self.drive(|host| {
+				host.engine
+					.open_notification(id.as_deref(), link.as_deref())
+			});
+		}
+	}
+
 	/// 届いているリンクを順番に Engine へ渡す。
 	pub fn flush_links(&self) {
 		if self.ivars().host.borrow().is_none() {
@@ -465,6 +503,9 @@ impl RootController {
 
 		#[cfg(feature = "share")]
 		self.abandon_share();
+
+		#[cfg(feature = "picker")]
+		self.abandon_picker();
 
 		if let Some(link) = self.ivars().display_link.take() {
 			link.invalidate();

@@ -50,9 +50,13 @@ pub struct Survey {
 /// まだ閉じていない `Push*`。
 struct Group {
 	index: usize,
-	/// 不透明度なら、[`Survey::marks`] の中の番号。
+	/// 不透明度と効果なら、[`Survey::marks`] の中の番号。
 	mark: Option<usize>,
 	area: Area,
+	/// 効果で中身の外へ広がる画素の数。
+	reach: u16,
+	/// 広げた範囲の上限。
+	limit: Area,
 }
 
 /// 命令を順にたどる途中の状態。
@@ -119,6 +123,27 @@ impl Walk {
 
 				self.mark(index, Affine::IDENTITY, None, area);
 			}
+			Command::PushFilter(filters) => {
+				let mark = self.mark(index, Affine::IDENTITY, None, Area::default());
+				let spread: f64 = filters
+					.iter()
+					.map(|filter| f64::from(filter.spread()))
+					.sum();
+				let scale = transform.determinant().abs().sqrt();
+				let limit = self.clips.last().map_or(whole, |clip| clip.area);
+
+				self.open(index, Some(mark));
+
+				if let Some(group) = self.groups.last_mut() {
+					group.reach = (spread * scale).ceil() as u16;
+					group.limit = limit;
+				}
+			}
+			Command::PopFilter => {
+				let area = self.close(index);
+
+				self.mark(index, Affine::IDENTITY, None, area);
+			}
 			_ => {
 				let clip = self.clips.last().cloned();
 				let limit = clip.as_ref().map_or(whole, |clip| clip.area);
@@ -167,14 +192,20 @@ impl Walk {
 			index,
 			mark,
 			area: Area::default(),
+			reach: 0,
+			limit: Area::default(),
 		});
 	}
 
 	/// まとまりを終え、中身全体の範囲を返す。
 	fn close(&mut self, index: usize) -> Area {
-		let Some(group) = self.groups.pop() else {
+		let Some(mut group) = self.groups.pop() else {
 			return Area::default();
 		};
+
+		if group.reach > 0 && !group.area.is_empty() {
+			group.area = group.area.widen(group.reach).intersect(&group.limit);
+		}
 
 		self.survey.areas[group.index] = group.area;
 		self.survey.areas[index] = group.area;

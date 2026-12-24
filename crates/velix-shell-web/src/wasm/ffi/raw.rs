@@ -129,4 +129,10 @@ unsafe extern "C" {
 	pub fn draw_push_opacity(opacity: f32);
 	/// 半透明のレイヤーを合成する。
 	pub fn draw_pop_opacity();
+	/// 効果をかけるレイヤーを開始する。
+	pub fn draw_push_filter(filters: *const f32, length: usize);
+	/// レイヤーに効果をかけて合成する。
+	pub fn draw_pop_filter();
+	/// 描いた内容に効果をかける。
+	pub fn draw_backdrop(filters: *const f32, length: usize);
 }

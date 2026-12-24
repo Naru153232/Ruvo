@@ -8,6 +8,8 @@
 //!
 //! OS ごとの差は [`Os`] として受け取る。ウィンドウ、画素の表示、IME、読み上げは各ホストが持つ。
 
+#[cfg(feature = "accessibility")]
+pub mod accessibility;
 mod bundle;
 #[cfg(feature = "development")]
 mod connection;

@@ -166,6 +166,10 @@ impl Platform for BrowserPlatform {
 			Impact::Light => 0,
 			Impact::Medium => 1,
 			Impact::Heavy => 2,
+			Impact::Selection => 3,
+			Impact::Success => 4,
+			Impact::Warning => 5,
+			Impact::Error => 6,
 		};
 
 		if ffi::impact(style) {

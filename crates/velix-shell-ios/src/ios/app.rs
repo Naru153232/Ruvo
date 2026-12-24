@@ -9,6 +9,8 @@
 use std::cell::RefCell;
 
 use objc2::rc::{Allocated, Retained};
+#[cfg(feature = "notifications")]
+use objc2::runtime::AnyObject;
 use objc2::{ClassType, DefinedClass, MainThreadOnly, define_class, msg_send};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSSet, NSString};
 use objc2_ui_kit::{
@@ -30,6 +32,18 @@ define_class!(
 	unsafe impl NSObjectProtocol for AppDelegate {}
 
 	unsafe impl UIApplicationDelegate for AppDelegate {
+		/// 停止中のアプリを通知から開いても受け取れるよう、起動の間に受け口を登録する。
+		#[cfg(feature = "notifications")]
+		#[unsafe(method(application:didFinishLaunchingWithOptions:))]
+		fn did_finish_launching(
+			&self,
+			_application: &UIApplication,
+			_options: Option<&AnyObject>,
+		) -> bool {
+			velix_notifications_apple::listen(self.mtm());
+			true
+		}
+
 		/// 画面の構成を返す。Info.plist にクラス名を書かず、ここで型から決める。
 		#[unsafe(method_id(application:configurationForConnectingSceneSession:options:))]
 		fn configuration(
@@ -95,6 +109,10 @@ define_class!(
 			*self.ivars().borrow_mut() = Some(Screen { window: window.clone(), controller });
 			// 停止中のアプリをリンクで開いたときは、ここにだけ届く。
 			self.open_links(&options.URLContexts());
+			#[cfg(feature = "notifications")]
+			if let Some(controller) = self.controller() {
+				controller.watch_notifications();
+			}
 			window.makeKeyAndVisible();
 		}
 

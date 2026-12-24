@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use velix_platform::{Color, NodeId, Paragraph, Rect, Size, Span, TextLayout, TextSystem};
 
+use crate::css::apply_text::opposite;
 use crate::css::style::{Display, Outer, Style, WhiteSpace};
 use crate::layout::Item;
 use crate::tree::{Content, Node, Tree};
@@ -227,7 +228,10 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 		sources,
 		paragraph: Paragraph {
 			spans,
-			align: container.text.align,
+			align: match container.text.rtl {
+				true => opposite(container.text.align),
+				false => container.text.align,
+			},
 			wrap,
 			ellipsis: container.paint.ellipsis && !wrap,
 		},

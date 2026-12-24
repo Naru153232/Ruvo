@@ -119,6 +119,11 @@ export function keepHistory(apply: (value: unknown) => void): Keeper | undefined
 
 	return {
 		save(text: string): void {
+			// 破棄した画面からの呼び出しで、新しい画面の記録を上書きしない。
+			if (closed) {
+				return;
+			}
+
 			next = text;
 			write();
 		},

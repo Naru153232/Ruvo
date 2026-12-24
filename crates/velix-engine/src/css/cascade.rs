@@ -236,7 +236,7 @@ fn compute_style(
 		.iter()
 		.copied()
 		.filter(|declaration| !declaration.name.starts_with("--"))
-		.partition(|d| matches!(&*d.name, "font-size" | "color" | "display"));
+		.partition(|d| matches!(&*d.name, "font-size" | "color" | "display" | "direction"));
 
 	for declaration in &first {
 		apply_one(&mut style, declaration, parent, root_font_size, viewport);

@@ -78,7 +78,7 @@ export default function App() {
 - `Cookie`、`Host`、`Origin` など、接続の管理に使うヘッダーは指定できません。応答の `Set-Cookie` は渡しません。
 - 応答は 4 MiB までの UTF-8 の文字列です。画像などのバイナリ、逐次の受信、WebSocket には対応しません。
 - Web では、相手のサーバーが CORS で許可した場合だけ応答を読めます。
-- ヘッドレスでは `isAvailable()` が `false` になります。macOS と iOS のホストでは OS の `NSURLSession` を使います。Android のホストへの接続はまだありません。
+- ヘッドレスでは `isAvailable()` が `false` になります。macOS と iOS のホストでは OS の `NSURLSession`、Android では `HttpURLConnection` を使います。Android の同梱版は、通信を使うアプリにだけ INTERNET 権限を入れます。
 - API キーなどの秘密をソースに書かないでください。配布したアプリから読み取れます。
 
 [設計判断](../decisions/services.md) ・ [端末操作の API](../api/device.md)

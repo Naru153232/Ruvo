@@ -176,12 +176,22 @@ impl Painter<'_> {
 
 		let rect = Rect::new(at.x, at.y, size.width, size.height);
 		let rect = if transformed { rect } else { self.snap(rect) };
+		let filtered = !style.paint.filter.is_empty();
+
+		if filtered {
+			self.commands
+				.push(Command::PushFilter(style.paint.filter.clone()));
+		}
 
 		if !style.text.hidden {
 			self.decorations(node, &style, rect);
 		}
 
 		self.contents(id, node, &style, at, rect);
+
+		if filtered {
+			self.commands.push(Command::PopFilter);
+		}
 
 		if faded {
 			self.commands.push(Command::PopOpacity);
@@ -260,7 +270,8 @@ impl Painter<'_> {
 		let node = &self.tree.nodes[&id];
 		let paint = &node.style.paint;
 
-		if paint.has_transform() {
+		// 効果の広がりは小さく見積もらないように、常に描く。
+		if paint.has_transform() || !paint.filter.is_empty() {
 			return true;
 		}
 

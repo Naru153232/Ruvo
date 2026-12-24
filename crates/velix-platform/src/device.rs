@@ -13,6 +13,14 @@ pub enum Impact {
 	Light,
 	Medium,
 	Heavy,
+	/// 選択している項目が変わった。
+	Selection,
+	/// 操作が成功した。
+	Success,
+	/// 注意が必要。
+	Warning,
+	/// 操作が失敗した。
+	Error,
 }
 
 /// 値や保存先を含まない、アプリから判別可能な失敗の理由。

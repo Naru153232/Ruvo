@@ -1,9 +1,9 @@
 //! 影、背景、枠線、輪郭、画像の描画。
 
-use velix_platform::{Brush, Color, Command, Insets, Point, Rect, RoundedRect, Transform};
+use velix_platform::{Brush, Color, Command, Insets, Point, Rect, RoundedRect, Size, Transform};
 
 use super::{Painter, content_rect};
-use crate::css::style::{Gradient, ObjectFit, Style};
+use crate::css::style::{Gradient, ObjectFit, Radial, Style};
 use crate::tree::{ImageState, Node};
 
 /// 角丸の半径を、辺に収まるように縮めて返す。
@@ -77,6 +77,13 @@ impl Painter<'_> {
 	pub(super) fn decorations(&mut self, node: &Node, style: &Style, rect: Rect) {
 		let shape = outer_shape(style, rect);
 
+		if !style.paint.backdrop_filter.is_empty() {
+			self.commands.push(Command::Backdrop {
+				shape,
+				filters: style.paint.backdrop_filter.clone(),
+			});
+		}
+
 		for shadow in style.paint.shadows.iter().rev() {
 			let spread = inset(shape, even(-shadow.spread));
 
@@ -99,7 +106,10 @@ impl Painter<'_> {
 		}
 
 		if let Some(gradient) = &style.paint.gradient {
-			let brush = linear_brush(gradient, rect);
+			let brush = match gradient.radial {
+				Some(radial) => radial_brush(gradient, radial, rect),
+				None => linear_brush(gradient, rect),
+			};
 
 			self.commands.push(Command::Fill { shape, brush });
 		}
@@ -217,6 +227,50 @@ impl Painter<'_> {
 		self.commands.extend(vector.commands.iter().cloned());
 		self.commands.push(Command::PopTransform);
 		self.commands.push(Command::PopClip);
+	}
+}
+
+/// 中心から、近いか遠い辺や角までの半径を求める。
+fn radial_brush(gradient: &Gradient, radial: Radial, rect: Rect) -> Brush {
+	let x = radial.at[0].resolve(rect.width);
+	let y = radial.at[1].resolve(rect.height);
+	let pick = |a: f32, b: f32| match radial.farthest {
+		true => a.abs().max(b.abs()),
+		false => a.abs().min(b.abs()),
+	};
+	let (side_x, side_y) = (pick(x, rect.width - x), pick(y, rect.height - y));
+	let (width, height) = match (radial.circle, radial.corner) {
+		(true, true) => {
+			let radius = side_x.hypot(side_y);
+
+			(radius, radius)
+		}
+		(true, false) => {
+			let radius = match radial.farthest {
+				true => side_x.max(side_y),
+				false => side_x.min(side_y),
+			};
+
+			(radius, radius)
+		}
+		// 角を通る楕円は、辺に合わせた楕円と同じ縦横比にする。
+		(false, true) => (
+			side_x * std::f32::consts::SQRT_2,
+			side_y * std::f32::consts::SQRT_2,
+		),
+		(false, false) => (side_x, side_y),
+	};
+
+	Brush::Radial {
+		center: Point {
+			x: rect.x + x,
+			y: rect.y + y,
+		},
+		radii: Size {
+			width: width.max(0.5),
+			height: height.max(0.5),
+		},
+		stops: gradient.stops.clone(),
 	}
 }
 

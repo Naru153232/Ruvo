@@ -11,10 +11,11 @@
 
 pub mod apply;
 mod apply_box;
+mod apply_filter;
 mod apply_grid;
 mod apply_motion;
 mod apply_paint;
-mod apply_text;
+pub(crate) mod apply_text;
 pub mod cascade;
 mod container;
 pub mod grid;

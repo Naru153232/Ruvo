@@ -12,6 +12,8 @@
 mod camera;
 #[cfg(feature = "media")]
 mod media;
+#[cfg(feature = "services")]
+mod service;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -280,6 +282,29 @@ impl Services for JavaServices {
 		});
 	}
 
+	/// Java が返すビットを対応状況にする。
+	#[cfg(feature = "services")]
+	fn service_support(&self) -> velix_platform::ServiceSupport {
+		service::support(self)
+	}
+
+	/// 依頼を Java の窓口に渡す。
+	#[cfg(feature = "services")]
+	fn start_service(
+		&self,
+		token: u64,
+		request: velix_platform::ServiceRequest,
+		scope: &str,
+	) -> std::result::Result<(), DeviceError> {
+		service::start(self, token, request, scope)
+	}
+
+	/// 依頼を取り消す。
+	#[cfg(feature = "services")]
+	fn cancel_service(&self, token: u64) {
+		service::cancel(self, token);
+	}
+
 	/// 再生を含む構成かを Java に問い合わせる。
 	#[cfg(feature = "media")]
 	fn supports_media(&self) -> bool {
@@ -348,24 +373,57 @@ impl Services for JavaServices {
 		request: velix_platform::NotificationRequest,
 	) -> std::result::Result<(), DeviceError> {
 		use velix_platform::NotificationAction::*;
-		let (action, title, body) = match &request.action {
-			Query => (0, "", ""),
-			Request => (1, "", ""),
-			Show { title, body } => (2, title.as_str(), body.as_str()),
+		// 値のない項目は、空の文字列、-1 のバッジ、0 の日時で渡す。
+		let empty = ("", "", "", "", -1, 0);
+		let (action, (title, body, id, link, badge, at)) = match &request.action {
+			Query => (0, empty),
+			Request => (1, empty),
+			Show { title, body } => (2, (title.as_str(), body.as_str(), "", "", -1, 0)),
+			Post(notice) => (
+				3,
+				(
+					notice.title.as_str(),
+					notice.body.as_str(),
+					notice.id.as_deref().unwrap_or(""),
+					notice.link.as_deref().unwrap_or(""),
+					notice.badge.map_or(-1, |count| count as i32),
+					notice.at.unwrap_or(0) as i64,
+				),
+			),
+			Cancel(Some(id)) => (4, ("", "", id.as_str(), "", -1, 0)),
+			Cancel(None) => (5, empty),
+			Badge(count) => (6, ("", "", "", "", *count as i32, 0)),
 		};
 		let accepted = self.call(|env, callbacks| {
 			let title = env.new_string(title)?;
 			let body = env.new_string(body)?;
+			let id = env.new_string(id)?;
+			let link = env.new_string(link)?;
 
 			env.call_method(
 				callbacks,
 				jni_str!("startNotification"),
-				jni_sig!((jlong, jint, java.lang.String, java.lang.String) -> jboolean),
+				jni_sig!(
+					(
+						jlong,
+						jint,
+						java.lang.String,
+						java.lang.String,
+						java.lang.String,
+						java.lang.String,
+						jint,
+						jlong
+					) -> jboolean
+				),
 				&[
 					JValue::Long(request.token as i64),
 					JValue::Int(action),
 					JValue::Object(&title),
 					JValue::Object(&body),
+					JValue::Object(&id),
+					JValue::Object(&link),
+					JValue::Int(badge),
+					JValue::Long(at),
 				],
 			)?
 			.z()
@@ -435,6 +493,10 @@ impl Services for JavaServices {
 			Impact::Light => 0,
 			Impact::Medium => 1,
 			Impact::Heavy => 2,
+			Impact::Selection => 3,
+			Impact::Success => 4,
+			Impact::Warning => 5,
+			Impact::Error => 6,
 		};
 		let accepted = self.call(|env, callbacks| {
 			env.call_method(
@@ -1041,6 +1103,25 @@ pub extern "system" fn open_link<'a>(
 		let url = url.try_to_string(env)?;
 
 		with_host(id, |host| host.open_link(&url));
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// 利用者が押した通知を伝える。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn open_notification<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	notification: JString<'a>,
+	link: JString<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let notification = notification.try_to_string(env)?;
+		let link = link.try_to_string(env)?;
+
+		with_host(id, |host| host.open_notification(&notification, &link));
 		Ok(())
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();
