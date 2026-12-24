@@ -65,18 +65,19 @@ for feature in android-fold android-input-hints android-screen android-text-sele
 	app-review background-tasks binary-files biometrics calendar canvas clipboard contacts \
 	context-menu css-filters file-picker gestures haptics live-activities motion network \
 	notifications photos purchases push secure-storage share system events virtual-list \
-	windows-features; do
+	windows-features ai-guide context memo modal-focus native-callbacks native-code \
+	native-view ref remote-image web-element; do
 	node --experimental-strip-types "scripts/verify-$feature.ts"
 done
 
 # 生成した一時プロジェクトを CLI で変換し、画面を開かずに操作する検証。
 for feature in app-state audio auto-tracking bottom-tabs commonjs components css-url \
-	database deep-tree error-boundary feedback forms i18n lazy linking persisted permissions release reactivity \
+	database deep-tree error-boundary feedback forms i18n icons cli-languages i18n-languages lazy linking persisted permissions release reactivity \
 	refresh resource services skeleton suspense svg text-selection theme video guides platform; do
 	node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"
 done
 
 # 次は OS、端末、ブラウザが必要なので、ここでは実行しない。手順は各ファイルの冒頭にある。
-# android、android-location、ios、ios-input-selection、ios-trackpad、linux、macos-camera、
+# android、android-location、android-usercode、ios、ios-input-selection、ios-trackpad、linux、macos-camera、
 # runtime、web、web-device、web-page-keys、web-selection、widgets、windows、
 # windows-accessibility

@@ -96,7 +96,7 @@ fn style_of(css: &str, tree: &Tree, viewport: &Viewport, inline: &str) -> Style 
 	while let Some(index) = path.pop() {
 		let inline: &Rc<_> = if path.is_empty() { &inline } else { &none };
 
-		style = set.compute(Node(tree, index), inline, &style, Some(16.0), viewport);
+		style = set.compute(Node(tree, index), &[], inline, &style, Some(16.0), viewport);
 	}
 
 	style

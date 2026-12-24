@@ -155,16 +155,17 @@ impl StyleSet {
 			.find(|keyframes| &*keyframes.name == name)
 	}
 
-	/// 要素のスタイルを計算する。
+	/// 要素のスタイルを計算する。`hints` は属性で書いた大きさで、アプリのどの CSS よりも弱い。
 	pub fn compute<E: Element>(
 		&self,
 		element: E,
+		hints: &[Declaration],
 		inline: &Rc<[Declaration]>,
 		parent: &Style,
 		root_font_size: Option<f32>,
 		viewport: &Viewport,
 	) -> Style {
-		let declarations = self.collect(element, inline, viewport);
+		let declarations = self.collect(element, hints, inline, viewport);
 
 		compute_style(&declarations, parent, root_font_size, viewport)
 	}
@@ -173,6 +174,7 @@ impl StyleSet {
 	fn collect<'a, E: Element>(
 		&'a self,
 		element: E,
+		hints: &'a [Declaration],
 		inline: &'a Rc<[Declaration]>,
 		viewport: &Viewport,
 	) -> Vec<&'a Declaration> {
@@ -206,6 +208,12 @@ impl StyleSet {
 				}));
 			}
 		}
+
+		found.extend(hints.iter().map(|declaration| {
+			let priority = (false, true, false, (0, 0, 0), 0);
+
+			(priority, declaration)
+		}));
 
 		found.extend(inline.iter().map(|declaration| {
 			let priority = (declaration.important, true, true, (0, 0, 0), usize::MAX);
