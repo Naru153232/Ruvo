@@ -1,7 +1,7 @@
 # Velix の書き方（AI と人のための早見表）
 
 Velix のアプリは TypeScript、TSX、CSS で書きます。入口は `src/App.tsx` の default export です。
-書き方は React に似ていますが、React でも React Native でもありません。`react` や `react-native` は読み込まず、npm の UI ライブラリも使いません。
+書き方は React に似ていますが、React でも React Native でもありません。アプリのコードで `react` や `react-native` は読み込まず、npm の UI ライブラリも使いません。ただし `lucide-react` や `react-icons` などの SVG のアイコン集は、インストールして import すれば全 OS で表示できます。
 
 ## 最小の例
 
@@ -54,7 +54,8 @@ export default function App() {
 | `Input` | `value` `onChange(event)` `placeholder` `type` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
 | `Image` | `src`（`import` した画像） `alt` |
-| `Icon` | `src` `size` `label` |
+| `Icon` | `src` `size` `label`（画像ファイル用） |
+| npm のアイコン | `import { Camera } from "lucide-react"` と書き、`size` `color` `aria-label` を渡す。`Icon` で包まない |
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
 | `Grid` | `columns` |
 | `ScrollView` | `horizontal` |

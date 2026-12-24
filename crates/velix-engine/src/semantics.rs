@@ -26,11 +26,13 @@ struct Inherited {
 
 /// 要素に付けた名前を返す。画像では代わりの文も名前になる。
 fn own_name(element: &ElementData) -> Option<&str> {
-	let alternative = || (&*element.tag == "image").then(|| element.text("alt"));
+	let alternative = || match &*element.tag {
+		"image" => element.text("alt"),
+		"svg" => element.image.as_ref()?.title.as_deref(),
+		_ => None,
+	};
 
-	element
-		.text("aria-label")
-		.or_else(|| alternative().flatten())
+	element.text("aria-label").or_else(alternative)
 }
 
 /// 要素の中の、隠していない文字をつなげて返す。
@@ -193,7 +195,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				label.unwrap_or_default().to_owned()
 			}
-			_ => match element.text("aria-label") {
+			_ => match own_name(element) {
 				Some(label) => label.to_owned(),
 				None => text_of(&self.tree, id).trim().to_owned(),
 			},

@@ -214,7 +214,34 @@ export type AutoComplete =
 	| "street-address" | "address-level1" | "address-level2" | "postal-code" | "country-name"
 	| "cc-number";
 
-export type ElementProps = {
+/** `svg` とその中の要素に書ける属性。`stroke-width` のような書き方も同じ意味になる。 */
+type SvgAttribute =
+	| "viewBox" | "width" | "height" | "x" | "y" | "color" | "fill" | "stroke" | "strokeWidth"
+	| "strokeLinecap" | "strokeLinejoin" | "strokeMiterlimit" | "strokeDasharray"
+	| "strokeDashoffset" | "strokeOpacity" | "fillOpacity" | "fillRule" | "clipPath" | "clipRule"
+	| "stroke-width" | "stroke-linecap" | "stroke-linejoin" | "stroke-miterlimit"
+	| "stroke-dasharray" | "stroke-dashoffset" | "stroke-opacity" | "fill-opacity" | "fill-rule"
+	| "clip-path" | "clip-rule" | "stop-color" | "stop-opacity" | "stopColor" | "stopOpacity"
+	| "vectorEffect" | "opacity" | "transform" | "d" | "points" | "pathLength" | "cx" | "cy" | "r"
+	| "rx" | "ry" | "x1" | "y1" | "x2" | "y2" | "fx" | "fy" | "offset" | "href" | "mask"
+	| "gradientUnits" | "gradientTransform" | "spreadMethod" | "clipPathUnits" | "maskUnits"
+	| "preserveAspectRatio";
+
+export type SvgProps = BaseProps & { [name in SvgAttribute]?: string | number } & {
+	id?: string;
+	xmlns?: string;
+	/** 中身を SVG の文字列で書く。 */
+	innerHTML?: string;
+	dangerouslySetInnerHTML?: { __html: string };
+};
+
+/** `svg` と、その中に置ける要素の名前。 */
+type SvgTag =
+	| "svg" | "g" | "path" | "circle" | "rect" | "line" | "polyline" | "polygon" | "ellipse"
+	| "defs" | "clipPath" | "linearGradient" | "radialGradient" | "stop" | "use" | "symbol"
+	| "mask" | "title" | "desc";
+
+export type ElementProps = { [name in SvgTag]: SvgProps } & {
 	view: BaseProps;
 	text: BaseProps;
 	button: BaseProps;

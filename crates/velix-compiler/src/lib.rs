@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod assets;
+mod barrel;
 mod cache;
 mod captures;
 mod commonjs;
@@ -123,7 +124,7 @@ impl Compiler {
 		let real = |path: &Path| resolve::real_path(root, path);
 		let changed: Vec<PathBuf> = paths.iter().filter_map(|path| real(path)).collect();
 		let fresh = |id: &String| {
-			let here = real(Path::new(id));
+			let here = real(Path::new(resolve::file_of(id)));
 
 			!here.is_some_and(|here| changed.iter().any(|path| here.starts_with(path)))
 		};

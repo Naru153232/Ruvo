@@ -16,6 +16,8 @@ pub fn role_of(element: &ElementData) -> Option<Role> {
 		"input" | "textarea" => return Some(Role::TextInput),
 		"text" => Some(Role::Text),
 		"image" => Some(Role::Image),
+		// 名前のないアイコンは飾りとみなす。
+		"svg" if is_named_svg(element) => Some(Role::Image),
 		_ => None,
 	};
 	let role = match element.text("role") {
@@ -29,9 +31,23 @@ pub fn role_of(element: &ElementData) -> Option<Role> {
 	role.or(native)
 }
 
+/// 読み上げる名前を持つ `svg` かを返す。
+fn is_named_svg(element: &ElementData) -> bool {
+	let title = element
+		.image
+		.as_ref()
+		.and_then(|image| image.title.as_ref());
+
+	title.is_some()
+		|| element
+			.text("aria-label")
+			.is_some_and(|label| !label.is_empty())
+}
+
 /// 飾りの画像かを返す。文字は飾りと書かれていても読める必要があるので、画像だけに限る。
 pub fn is_decorative(element: &ElementData) -> bool {
-	&*element.tag == "image" && matches!(element.text("role"), Some("none" | "presentation"))
+	matches!(&*element.tag, "image" | "svg")
+		&& matches!(element.text("role"), Some("none" | "presentation"))
 }
 
 /// `role` 属性の名前を役割にする。

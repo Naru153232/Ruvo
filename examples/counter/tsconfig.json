@@ -5,6 +5,7 @@
 		"moduleResolution": "bundler",
 		"resolveJsonModule": true,
 		"strict": true,
+		"skipLibCheck": true,
 		"noEmit": true,
 		"jsx": "react-jsx",
 		"jsxImportSource": "velix",
@@ -13,7 +14,12 @@
 		"allowImportingTsExtensions": true,
 		"paths": {
 			"velix": ["../../packages/velix/src/index.ts"],
-			"velix/*": ["../../packages/velix/src/*.ts"]
+			"velix/*": ["../../packages/velix/src/*.ts"],
+			"react": ["../../packages/velix/src/react.ts"],
+			"react/jsx-runtime": ["../../packages/velix/src/jsx-runtime.ts"],
+			"preact": ["../../packages/velix/src/react.ts"],
+			"solid-js": ["../../packages/velix/src/solid.ts"],
+			"solid-js/web": ["../../packages/velix/src/solid.ts"]
 		}
 	},
 	"include": ["src", "velix.config.ts"]

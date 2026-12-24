@@ -353,6 +353,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/files.ts"),
 	),
 	(
+		"velix/react",
+		"react.ts",
+		include_str!("../../../packages/velix/src/react.ts"),
+	),
+	(
+		"velix/solid",
+		"solid.ts",
+		include_str!("../../../packages/velix/src/solid.ts"),
+	),
+	(
 		"velix/jsx-runtime",
 		"jsx-runtime.ts",
 		include_str!("../../../packages/velix/src/jsx-runtime.ts"),

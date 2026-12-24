@@ -11,7 +11,8 @@ use serde_json::Value;
 use crate::resolve::{join, local_file, probe};
 
 /// `exports` で選ぶ条件。ES モジュールの入口がなければ CommonJS の `require` を使う。
-const CONDITIONS: [&str; 4] = ["velix", "import", "require", "default"];
+/// `solid` は、DOM を直接作るコードへ変換する前の JSX を指す。
+const CONDITIONS: [&str; 5] = ["velix", "solid", "import", "require", "default"];
 
 /// `importer` に近い `node_modules` から順に `specifier` を探して id を返す。
 pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {

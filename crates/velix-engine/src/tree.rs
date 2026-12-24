@@ -2,7 +2,7 @@
 //!
 //! 要素は番号で引く。消えた要素の番号は見つからないだけなので、古い番号が残っていても安全。
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
 use serde_json::Value;
@@ -16,6 +16,7 @@ use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
 use crate::selection::Selection;
 use crate::sticky::Stuck;
+use crate::svg::{self, SvgState};
 use crate::text::Run;
 
 /// 1つの要素、または文字列。
@@ -60,6 +61,10 @@ pub struct ImageState {
 	pub size: Option<Size>,
 	/// SVG の描画命令。ほかの形式の画素はホストが持つ。
 	pub vector: Option<Rc<VectorImage>>,
+	/// ホストが画素を持っていて、いま見せられる画像。差し替えの途中では前の画像を指す。
+	pub shown: Option<ImageId>,
+	/// `svg` の中の `title` の文。
+	pub title: Option<String>,
 }
 
 /// 配置の結果。
@@ -139,6 +144,8 @@ pub struct Tree {
 	pub warnings: Vec<String>,
 	/// 深すぎる要素があることを、すでに知らせたか。
 	warned_too_deep: bool,
+	/// `svg` 要素と、最後に描画用に直した内容。
+	pub svgs: BTreeMap<NodeId, SvgState>,
 	/// 使わなくなった画像。
 	pub released_images: Vec<ImageId>,
 	/// 兄弟の増減で他の要素のスタイルが変わりうるか。
@@ -243,6 +250,16 @@ impl Tree {
 
 	/// 要素を作る。
 	pub fn create(&mut self, id: NodeId, tag: &str) {
+		if tag == "svg" && id != 0 && !self.nodes.contains_key(&id) {
+			self.svgs.insert(
+				id,
+				SvgState {
+					stale: true,
+					..Default::default()
+				},
+			);
+		}
+
 		let editor = match tag {
 			"input" => Some(Box::default()),
 			"textarea" => Some(Box::new(Editor::multiline())),
@@ -280,6 +297,7 @@ impl Tree {
 		{
 			text.clone_into(current);
 			self.invalidate_runs(id);
+			self.touch_svg(id);
 		}
 	}
 
@@ -313,8 +331,11 @@ impl Tree {
 					self.back_targets.push(id);
 				}
 			}
+			// 図形の `style` は塗りと線の指定なので、文書を作るときに読む。
+			"style" if &*element.tag != "svg" && svg::is_part(&element.tag) => {}
 			"style" => {
-				let (declarations, warnings) = parse_inline(text);
+				let layout = (&*element.tag == "svg").then(|| svg::layout_style(text));
+				let (declarations, warnings) = parse_inline(layout.as_deref().unwrap_or(text));
 
 				element.inline = declarations;
 				self.warnings.extend(
@@ -341,6 +362,7 @@ impl Tree {
 			true => element.props.remove(name),
 			false => element.props.insert(name.to_owned(), value.clone()),
 		};
+		self.touch_svg(id);
 		self.mark_restyle(id);
 
 		// 複数行の欄では、文字と行数で中身の高さが変わる。
@@ -369,6 +391,7 @@ impl Tree {
 		self.nodes.get_mut(&child).expect("確認済み").parent = Some(parent);
 		self.mark_restyle(child);
 		self.invalidate_runs(child);
+		self.touch_svg(child);
 	}
 
 	/// 子孫ごと消す。
@@ -397,12 +420,16 @@ impl Tree {
 			self.out_of_flow.remove(&id);
 			self.moving.remove(&id);
 			self.recolor.remove(&id);
+			self.svgs.remove(&id);
 
 			if let Content::Element(ElementData {
 				image: Some(image), ..
 			}) = node.content
 			{
+				let previous = image.shown.filter(|shown| *shown != image.id);
+
 				self.released_images.push(image.id);
+				self.released_images.extend(previous);
 			}
 
 			let Interaction {
@@ -450,6 +477,7 @@ impl Tree {
 		};
 
 		self.invalidate_runs(id);
+		self.touch_svg(id);
 		self.nodes.get_mut(&id).expect("確認済み").parent = None;
 
 		if let Some(node) = self.nodes.get_mut(&parent) {
@@ -457,6 +485,26 @@ impl Tree {
 
 			if self.depends_on_siblings {
 				self.restyle.push((parent, Reach::Subtree));
+			}
+		}
+	}
+
+	/// `svg` の中が変わったら、囲む `svg` をすべて作り直す印を付ける。
+	fn touch_svg(&mut self, id: NodeId) {
+		let mut next = Some(id);
+
+		// 文字列と `text` は `svg` の外にもあるので、その親まで調べる。
+		while let Some((id, node)) = next.and_then(|id| Some((id, self.nodes.get(&id)?))) {
+			let tag = node.tag();
+
+			if !(tag.is_empty() || tag == "text" || svg::is_part(tag)) {
+				return;
+			}
+
+			next = node.parent;
+
+			if let Some(state) = self.svgs.get_mut(&id) {
+				state.stale = true;
 			}
 		}
 	}

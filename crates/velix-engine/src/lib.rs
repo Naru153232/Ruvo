@@ -36,6 +36,7 @@ mod service;
 mod sourcemap;
 mod sticky;
 mod storage;
+mod svg;
 mod text;
 mod text_input;
 mod touch_edit;
