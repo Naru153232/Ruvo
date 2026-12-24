@@ -11,6 +11,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
+#[cfg(feature = "haptics")]
+use objc2_app_kit::{
+	NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime,
+	NSHapticFeedbackPerformer,
+};
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
 use objc2_foundation::NSString;
 #[cfg(feature = "development")]
@@ -420,8 +425,24 @@ impl Platform for MacPlatform {
 	fn device_support(&self) -> velix_platform::DeviceSupport {
 		velix_platform::DeviceSupport {
 			clipboard_write: true,
-			haptics: false,
+			// 感圧トラックパッドの有無を調べる API はない。なければ OS が何もしない。
+			haptics: cfg!(feature = "haptics"),
 		}
+	}
+
+	/// 感圧トラックパッドの短い感触に置き換える。強さは OS が持つ三種類に寄せる。
+	#[cfg(feature = "haptics")]
+	fn impact(&mut self, style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {
+		use velix_platform::Impact;
+		let pattern = match style {
+			Impact::Light | Impact::Selection => NSHapticFeedbackPattern::Alignment,
+			Impact::Medium | Impact::Success => NSHapticFeedbackPattern::Generic,
+			Impact::Heavy | Impact::Warning | Impact::Error => NSHapticFeedbackPattern::LevelChange,
+		};
+
+		NSHapticFeedbackManager::defaultPerformer()
+			.performFeedbackPattern_performanceTime(pattern, NSHapticFeedbackPerformanceTime::Now);
+		Ok(())
 	}
 
 	/// クリップボードに書く。AppKit が受理しなければ成功にしない。

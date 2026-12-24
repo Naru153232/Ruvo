@@ -54,6 +54,10 @@ impl Gesture {
 					"light" => Impact::Light,
 					"medium" => Impact::Medium,
 					"heavy" => Impact::Heavy,
+					"selection" => Impact::Selection,
+					"success" => Impact::Success,
+					"warning" => Impact::Warning,
+					"error" => Impact::Error,
 					_ => return Err(DeviceError::Invalid),
 				};
 
