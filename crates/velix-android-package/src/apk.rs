@@ -20,6 +20,58 @@ pub struct AppFeatures {
 	pub camera: bool,
 	pub location: bool,
 	pub widgets: bool,
+	pub network: bool,
+	pub secrets: bool,
+	pub biometrics: bool,
+	pub share: bool,
+}
+
+/// 通信などの窓口を作る Java のメソッドを返し、選んだ実装だけを javac に渡す。
+fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<PathBuf>) -> String {
+	let folder = sources.with_file_name("services");
+
+	[
+		(
+			"network",
+			features.network,
+			"NetworkRequests",
+			"view, handler",
+		),
+		(
+			"secrets",
+			features.secrets,
+			"SecretStore",
+			"view, activity, handler",
+		),
+		(
+			"biometrics",
+			features.biometrics,
+			"BiometricCheck",
+			"view, activity, handler",
+		),
+		(
+			"share",
+			features.share,
+			"ShareSheet",
+			"view, activity, handler",
+		),
+	]
+	.into_iter()
+	.map(|(name, used, class, arguments)| {
+		let value = if used {
+			files.push(folder.join(format!("{class}.java")));
+			format!("new {class}({arguments})")
+		} else {
+			"null".to_owned()
+		};
+
+		format!(
+			"\t/** 使うアプリだけが {name} の窓口を作る。 */\n\
+			 \tstatic VelixView.Service {name}(VelixView view, android.app.Activity activity,\n\
+			 \t\t\tandroid.os.Handler handler) {{ return {value}; }}\n"
+		)
+	})
+	.collect()
 }
 
 /// APK に入れる共有ライブラリ。
@@ -188,6 +240,10 @@ impl AndroidSdk {
 					location: false,
 					// ウィジェットの種類はアプリごとのマニフェストで決まる。
 					widgets: false,
+					network: true,
+					secrets: true,
+					biometrics: true,
+					share: true,
 				},
 				work,
 				&contents,
@@ -305,6 +361,7 @@ impl AndroidSdk {
 		} else {
 			"null"
 		};
+		let services = service_factories(sources, features, &mut files);
 		let flags = work.join("DeviceFeatures.java");
 		let definitions = format!(
 			"// このホストに組み込む機能。\npackage dev.velix.shell;\nfinal class DeviceFeatures {{\n\
@@ -319,7 +376,7 @@ impl AndroidSdk {
 			 \tstatic VelixView.Positioning location(VelixView view, android.app.Activity activity,\n\
 			 \t\t\tandroid.os.Handler handler) {{ return {location}; }}\n\
 			 \t/** ウィジェットを設定したアプリのみ表示を更新する。 */\n\
-			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n}}\n",
+			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n{services}}}\n",
 			features.storage, features.haptics
 		);
 

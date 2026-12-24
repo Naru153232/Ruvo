@@ -95,6 +95,7 @@ impl Request {
 			notifications: features.notifications,
 			location: features.location,
 			camera: features.camera,
+			network: features.network,
 			biometrics: features.biometrics,
 			widgets: if features.widgets {
 				&self.config.widgets
@@ -160,6 +161,8 @@ pub struct CompiledApp<'a> {
 	pub notifications: bool,
 	pub location: bool,
 	pub camera: bool,
+	/// 通信を使う。
+	pub network: bool,
 	/// 生体認証を使う。
 	pub biometrics: bool,
 	/// 中身を送る処理を含むアプリのウィジェット。
@@ -233,6 +236,7 @@ mod tests {
 			notifications: false,
 			location: false,
 			camera: false,
+			network: false,
 			biometrics: false,
 			widgets: &[],
 			resources: Vec::new(),

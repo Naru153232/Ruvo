@@ -56,6 +56,15 @@ interface HostCallbacks {
 	/** 撮影前の予約、または結果待ちを中止する。 */
 	void cancelCapture(long token);
 
+	/** 通信、機密情報、生体認証、共有のうち使える種類を返す。 */
+	int serviceSupport();
+
+	/** 種類ごとの依頼を受け付ける。結果は Native.serviceResult で返す。 */
+	boolean startService(int kind, long token, String request);
+
+	/** 番号の合う依頼を取り消す。 */
+	void cancelService(long token);
+
 	/** 端末が通知に対応するかを許可状態とは独立に確認する。 */
 	boolean supportsNotifications();
 

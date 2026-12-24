@@ -55,10 +55,11 @@ impl Build {
 			widgets: requested.widgets && self.platform == "android",
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
-			network: requested.network && matches!(self.platform, "ios" | "macos"),
-			secrets: requested.secrets && matches!(self.platform, "ios" | "macos"),
-			biometrics: requested.biometrics && matches!(self.platform, "ios" | "macos"),
-			share: requested.share && matches!(self.platform, "ios" | "macos"),
+			network: requested.network && matches!(self.platform, "ios" | "macos" | "android"),
+			secrets: requested.secrets && matches!(self.platform, "ios" | "macos" | "android"),
+			biometrics: requested.biometrics
+				&& matches!(self.platform, "ios" | "macos" | "android"),
+			share: requested.share && matches!(self.platform, "ios" | "macos" | "android"),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",

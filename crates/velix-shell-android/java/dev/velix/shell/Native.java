@@ -114,6 +114,10 @@ final class Native {
 	/** 撮影結果の小さな画素列を一度だけ渡す。失敗時には画素を付けない。 */
 	static native void captureResult(long id, long token, int code, int width, int height, byte[] pixels);
 
+	/** 通信、機密情報、生体認証、共有の結果を一度だけ渡す。head は応答のヘッダーの JSON。 */
+	static native void serviceResult(long id, long token, int code, int kind, int status,
+			String head, byte[] body);
+
 	/** 許可照会、許可画面、通知投稿の結果を、依頼元に一度だけ返す。 */
 	static native void notificationResult(long id, long token, int code);
 
