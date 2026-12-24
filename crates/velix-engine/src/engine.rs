@@ -768,6 +768,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				self.tree.set_prop(target, name, value);
 
+				// 配置が決まってから、`ref` の `focus` と同じ条件で移す。
+				if name == "autoFocus" && value.as_bool() == Some(true) {
+					self.commands.push((target, Command::Focus));
+				}
+
 				if name == "src" {
 					self.load_image(target, value.as_str());
 				}

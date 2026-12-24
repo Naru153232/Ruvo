@@ -263,6 +263,16 @@ type BaseProps = {
 	onRefresh?: () => void;
 };
 
+/** 入力欄の制限と、表示したときの動き。 */
+export type InputLimits = {
+	/** 表示したときにフォーカスを移す。 */
+	autoFocus?: boolean;
+	/** 利用者が文字を変えられなくする。選択とコピーはできる。 */
+	readOnly?: boolean;
+	/** 利用者が入力できる長さの上限。HTML と同じく UTF-16 の単位で数える。 */
+	maxLength?: number;
+};
+
 /** 入力欄ごとの、OS の入力の補助への希望。名前と値は HTML に合わせる。 */
 export type InputHints = {
 	/** 自動入力で入れてほしい値の種類。 */
@@ -312,7 +322,7 @@ export type ElementProps = { [name in SvgTag]: SvgProps } & {
 	view: BaseProps;
 	text: BaseProps;
 	button: BaseProps;
-	input: BaseProps & InputHints & {
+	input: BaseProps & InputHints & InputLimits & {
 		type?: "text" | "password" | "number" | "email" | "url" | "tel" | "search";
 		value?: string;
 		placeholder?: string;
@@ -321,7 +331,7 @@ export type ElementProps = { [name in SvgTag]: SvgProps } & {
 		/** `onChange` の以前の名前。両方を指定すると `onChange` だけを呼ぶ。 */
 		onInput?: (event: InputEvent) => void;
 	};
-	textarea: BaseProps & InputHints & {
+	textarea: BaseProps & InputHints & InputLimits & {
 		value?: string;
 		placeholder?: string;
 		/** 初めの高さの行数。省略すると 2。 */

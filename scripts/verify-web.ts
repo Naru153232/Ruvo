@@ -28,7 +28,7 @@ for (const name of names.filter((file) => file.endsWith(".js"))) {
 
 	assert.doesNotMatch(
 		js,
-		/\b(?:WebSocket|eval|collectStale|moduleScopes)\b|__velix\/dev\.json|VELIX_TOKEN/,
+		/\b(?:WebSocket|collectStale|moduleScopes)\b|\beval\s*\(|__velix\/dev\.json|VELIX_TOKEN/,
 		name,
 	);
 

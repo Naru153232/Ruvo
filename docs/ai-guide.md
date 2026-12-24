@@ -52,7 +52,7 @@ export default function App() {
 | 部品 | 主な props |
 |---|---|
 | `View` `Text` `Button` | `onPress` |
-| `Input` | `value` `onChange(event)` `placeholder` `type` |
+| `Input` | `value` `onChange(event)` `placeholder` `type` `autoFocus` `readOnly` `maxLength` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
 | `Image` | `src`（`import` した画像） `alt` |
 | `Icon` | `src` `size` `label`（画像ファイル用） |
@@ -63,7 +63,7 @@ export default function App() {
 | `SafeAreaView` | `edges` |
 | `RefreshView` | `refreshing` `onRefresh` |
 | `List` | `items` `renderItem` `keyOf` |
-| `VirtualList` | `items` `renderItem` `keyOf` `itemSize` `height`（件数が多い一覧） |
+| `VirtualList` | `items` `renderItem` `keyOf` `itemSize` `height` `onEndReached` `empty`（件数が多い一覧） |
 | `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` |
 | `Slider` | `value` `min` `max` `step` `onChange(next)` |
 | `Progress` / `Spinner` | `value` `max` / `aria-label` |
@@ -89,7 +89,7 @@ export default function App() {
 | `computed(fn)` `effect(fn)` `batch(fn)` | 計算値、副作用、まとめて更新 |
 | `persisted(key, 初期値)` | 保存する状態。ファイルの直下で作る |
 | `useResource(load, deps)` | `{ data, error, loading, reload, read }`。`read()` は下の部品で呼ぶと `Suspense` が待つ |
-| `createResource(load)` | `read(key)` `preload(key)` `reload(key)`。ファイルの直下で作る |
+| `createResource(load)` | `read(key)` `preload(key)` `reload(key)` `remove(key)`。ファイルの直下で作る |
 | `lazy(() => import("./X"))` | 遅延読み込みの部品。`preload()`。`Suspense` で囲む。ファイルの直下で作る |
 | `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `submit` |
 | `createI18n` `localeDirection` `createTheme` | 多言語(複数形、`i18n.direction`、言語のタグから書く向きを返す `localeDirection(locale)`、`formatNumber` / `formatCurrency` / `formatDate`)、配色。`createTheme` はファイルの直下で作る |

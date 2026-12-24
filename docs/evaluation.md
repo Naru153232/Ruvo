@@ -20,6 +20,8 @@
 
 2026-12-24 の追記: 2（https の画像の表示とキャッシュ。`onLoad` などは未対応）、3（`ref` の `focus`、`blur`、`scrollTo`、`scrollToEnd`。`scrollToIndex` と大きさの取得は未対応）、4（フォーカスと読み上げの閉じ込め。`dialog` の役割は未対応）、5（同じ参照の関数と `memo`）、8 のうち通信、ファイル選択、通知に対応しました。下の表と判定は対応前のものです。どれもビルドと動作は未確認です。
 
+2026-12-25 の追記: 入力欄の `autoFocus`、`readOnly`、`maxLength`、`useSyncExternalStore`、`useImperativeHandle`、`createResource` の `remove`、`VirtualList` の `onEndReached` と `empty`、`Icon` の `aria-label`、Linux と Windows を含む `velix doctor` に対応し、文書の食い違いの一部を直しました。画面と実機では未確認です。
+
 ### 優先度 1: 一般的なアプリを作る前に必要
 
 | # | 改善すること | 根拠と理由 |

@@ -25,6 +25,12 @@ export type VirtualListProps<T> = Omit<ElementProps["view"], "children"> & {
 	width?: number;
 	/** 見える範囲の前後に余分に作る行の数。省略すると 4。 */
 	overscan?: number;
+	/** 末尾が近づいたら呼ぶ。続きの読み込みに使う。件数が変わるまで、二度は呼ばない。 */
+	onEndReached?: () => void;
+	/** `onEndReached` を呼ぶ、末尾までの残りの行の数。省略すると 0 で、末尾の行を作ったとき。 */
+	endReachedThreshold?: number;
+	/** `items` が空のときに表示する。 */
+	empty?: Child;
 };
 
 /** 大きさが確定した行の位置と、それより前の見積もりとの差の累計。`extra` は1つ多い。 */
@@ -47,6 +53,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		height,
 		width,
 		overscan = 4,
+		onEndReached,
+		endReachedThreshold = 0,
+		empty,
 		class: given,
 		className,
 		style,
@@ -203,6 +212,20 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		}
 	}, [count]);
 
+	// 余分に作る行は数えず、見える範囲の末尾で判定する。
+	const visibleEnd = Math.min(first + covering(first, 1), count);
+	const nearEnd = count > 0 && visibleEnd >= count - Math.max(endReachedThreshold, 0);
+	const [reached] = useState(() => ({ count: -1 }));
+
+	useEffect(() => {
+		if (!nearEnd) {
+			reached.count = -1;
+		} else if (onEndReached && reached.count !== count) {
+			reached.count = count;
+			onEndReached();
+		}
+	}, [nearEnd, count]);
+
 	/** スクロール位置にある行の番号。 */
 	const indexAt = (offset: number): number => {
 		if (itemSize !== undefined) {
@@ -300,6 +323,6 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			setScrolled(indexAt(horizontal ? event.left : event.top));
 			onScroll?.(event);
 		},
-		children: [before, rows, after],
+		children: [before, rows, after, count === 0 ? empty : null],
 	});
 }

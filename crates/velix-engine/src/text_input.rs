@@ -89,8 +89,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
-		if let Some(editor) = old.and_then(|id| self.editor(id)) {
+		// 確定で上限に切り詰めた文字も、アプリに伝える。
+		let trimmed = old.and_then(|old| {
+			let editor = self.editor(old)?;
+			let before = editor.text().len();
+
 			editor.finish_composing();
+
+			(editor.text().len() != before).then(|| (old, editor.text().to_owned()))
+		});
+
+		if let Some((old, text)) = trimmed {
+			let element = self.tree.get_mut(old).and_then(|node| node.element_mut());
+			let props = &mut element.expect("確認済み").props;
+
+			props.insert("value".to_owned(), Value::String(text.clone()));
+			self.emit(old, "input", json!({ "value": text }));
 		}
 
 		self.tree.interaction.focus = id;

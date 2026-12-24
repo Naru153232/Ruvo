@@ -157,11 +157,13 @@ function px(value: number | string): string {
 export const Icon: Component<IconProps> = (props) => {
 	const { size = 24, label, style, ...rest } = props;
 	const box = { width: size, height: size };
+	// ほかの部品と同じ `aria-label` でも、読み上げる名前を指定できる。
+	const name = label ?? rest["aria-label"];
 
 	return jsx("image", {
 		...rest,
-		alt: label,
-		"aria-hidden": label === undefined ? true : undefined,
+		alt: name,
+		"aria-hidden": name === undefined ? true : undefined,
 		style: typeof style === "string" ? `width: ${size}px; height: ${size}px; ${style}` : {
 			...box,
 			...style,

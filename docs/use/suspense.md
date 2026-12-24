@@ -60,3 +60,5 @@ function Page() {
 - 表示中の子が読み込みを待ち始めると、`fallback` に切り替わり、子の state は残りません。`reload()` の間は前の値を表示するので切り替わりません。
 - 画面の根が `Suspense` の場合、`fallback` と子は一つの要素にします。
 - `createResource` は読んだ key の結果を保持し続けます。
+
+`createResource` の保存は、`remove(key)` で捨てます。`remove()` はすべて捨てます。検索語などを `key` にするときは、使い終わったものを捨ててください。表示中の部品は読み直します。

@@ -22,6 +22,7 @@ export {
 
 // 部品の型定義が参照する名前。DOM の要素を指す型引数は使わない。
 export type ReactNode = Child;
+export type MutableRefObject<T> = { current: T };
 export type ReactElement = VNode;
 export type ComponentType<P = {}> = Component<P>;
 export type FunctionComponent<P = {}> = Component<P>;
@@ -92,6 +93,68 @@ export function createContext<T>(defaultValue: T): Context<T> {
 	return context;
 }
 
+/**
+ * Velix の外で持つ値を読み、変わったら描き直す。`getSnapshot` は、値が同じ間は同じものを返す。
+ * サーバーでの描画はないので、3 番目の引数は使わない。
+ */
+export function useSyncExternalStore<T>(
+	subscribe: (notify: () => void) => () => void,
+	getSnapshot: () => T,
+	_getServerSnapshot?: () => T,
+): T {
+	const value = getSnapshot();
+	const [latest] = hooks.useState(() => ({ value, getSnapshot }));
+	const [, setVersion] = hooks.useState(0);
+
+	latest.value = value;
+	latest.getSnapshot = getSnapshot;
+
+	hooks.useEffect(() => {
+		/** 前に読んだ値と違うときだけ描き直す。 */
+		const check = () => {
+			if (!Object.is(latest.value, latest.getSnapshot())) {
+				latest.value = latest.getSnapshot();
+				setVersion((version) => version + 1);
+			}
+		};
+		const unsubscribe = subscribe(check);
+
+		// 描画から購読までの間の変更を拾う。
+		check();
+
+		return unsubscribe;
+	}, [subscribe]);
+
+	return value;
+}
+
+/** 親が `ref` で呼べる操作を、子が決める。 */
+export function useImperativeHandle<T>(
+	ref: Ref<T> | undefined,
+	create: () => T,
+	dependencies?: readonly unknown[],
+): void {
+	hooks.useEffect(() => {
+		if (!ref) {
+			return;
+		}
+
+		const handle = create();
+
+		if (typeof ref === "function") {
+			ref(handle);
+
+			return () => ref(null as T);
+		}
+
+		ref.current = handle;
+
+		return () => {
+			ref.current = null;
+		};
+	}, dependencies && [ref, ...dependencies]);
+}
+
 /** 次に `useId` へ渡す番号。 */
 let nextId = 0;
 
@@ -158,11 +221,13 @@ const React = {
 	useContext: hooks.useContext,
 	useEffect: hooks.useEffect,
 	useId,
+	useImperativeHandle,
 	useLayoutEffect: hooks.useEffect,
 	useMemo: hooks.useMemo,
 	useReducer: hooks.useReducer,
 	useRef: hooks.useRef,
 	useState: hooks.useState,
+	useSyncExternalStore,
 };
 
 export default React;

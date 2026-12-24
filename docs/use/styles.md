@@ -62,5 +62,5 @@ import styles from "./App.module.css";
 ## 注意
 
 - 対応している CSS の一覧は [CSS 対応表](../css-compatibility.md) にあります。
-- `display: grid` と Grid の各プロパティは使えます。`position: sticky` は未対応です。
+- `display: grid` と Grid の各プロパティは使えます。`position: sticky` も使えます（[CSS 対応表](../css-compatibility.md)）。
 - `style` 属性でも指定できます。繰り返し使う見た目は、CSS にまとめてください。

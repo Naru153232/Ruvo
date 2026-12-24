@@ -64,6 +64,8 @@ export type ResourceCache<T, K> = {
 	preload(key: K): void;
 	/** 読み直す。`key` を省くと保存したものをすべて読み直す。読み直す間は前の値を表示する。 */
 	reload(key?: K): void;
+	/** 保存した値を捨てる。`key` を省くとすべて捨てる。次に `read` すると読み直す。 */
+	remove(key?: K): void;
 };
 
 type Status<T> = { ready: boolean; data?: T; error?: { value: unknown } };
@@ -126,6 +128,20 @@ export function createResource<T, K = void>(load: (key: K) => Promise<T>): Resou
 		},
 		preload(key) {
 			find(key);
+		},
+		remove(...keys) {
+			const targets = keys.length ? [keys[0] as K] : [...entries.keys()];
+
+			for (const key of targets) {
+				const entry = entries.get(key);
+
+				if (entry) {
+					entries.delete(key);
+					// 読み込み中の結果は捨てる。表示中の部品は、描き直して読み直す。
+					entry.version++;
+					entry.status.value = { ready: false };
+				}
+			}
 		},
 		reload(...keys) {
 			const targets = keys.length ? [keys[0] as K] : [...entries.keys()];
