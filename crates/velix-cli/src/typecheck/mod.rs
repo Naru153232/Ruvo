@@ -38,6 +38,19 @@ impl Checker {
 	/// CSS のみを保存した場合は直前の型検査を再利用する。型エラー時は検査をやり直す。
 	pub fn validate(&mut self, paths: &[PathBuf]) -> Result<Vec<PathBuf>, Diagnostics> {
 		self.pending.extend(paths.iter().cloned());
+
+		// CSS や画像だけの保存では、ネイティブコードの型は変わらない。
+		let typed = paths.iter().any(|path| {
+			crate::native::is_source(path)
+				|| path
+					.extension()
+					.is_some_and(|ext| ext == "ts" || ext == "tsx" || ext == "js" || ext == "jsx")
+		});
+
+		if !self.checked || typed {
+			velix_compiler::write_native_types(&self.root)?;
+		}
+
 		let styles_only = paths
 			.iter()
 			.all(|p| p.extension().is_some_and(|ext| ext == "css"));

@@ -4915,6 +4915,7 @@ dependencies = [
  "velix-js-jsc",
  "velix-location-apple",
  "velix-media-apple",
+ "velix-native-apple",
  "velix-notifications-apple",
  "velix-platform",
  "velix-protocol",

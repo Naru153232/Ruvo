@@ -1,6 +1,6 @@
 //! ビルド対象ごとの最適化設定と配布時の Cargo features。
 
-use velix_compiler::NativeFeatures;
+use velix_compiler::{NativeFeatures, NativeModules};
 
 /// 配布用 Rust バイナリの最適化。標準は Cargo の release 設定。
 /// `debug` は原因を調べるための配布版で、記号と行の情報を残す。
@@ -40,6 +40,25 @@ pub struct Build {
 	pub env: Vec<(String, std::ffi::OsString)>,
 }
 
+/// OS 固有の機能のうち、その OS のホストが受け持つもの。
+fn native(platform: &str, requested: NativeModules) -> NativeModules {
+	let desktop = NativeModules {
+		app: requested.app,
+		background: requested.background,
+		..Default::default()
+	};
+
+	match platform {
+		"ios" => requested,
+		"macos" => desktop,
+		"android" => NativeModules {
+			app: requested.app,
+			..Default::default()
+		},
+		_ => Default::default(),
+	}
+}
+
 impl Build {
 	/// 配布用だけがアプリから必要な機能を選ぶ。開発時は次の編集で増減しうる。
 	pub(super) fn configure(&mut self, mode: Optimization, requested: NativeFeatures) {
@@ -70,12 +89,7 @@ impl Build {
 			clipboard: requested.clipboard && matches!(self.platform, "ios" | "macos" | "android"),
 			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 			video: requested.video && matches!(self.platform, "ios" | "android" | "macos" | "web"),
-			// OS 固有の機能の Swift のライブラリは、今は iOS だけに入れる。
-			native: if self.platform == "ios" {
-				requested.native
-			} else {
-				Default::default()
-			},
+			native: native(self.platform, requested.native),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",

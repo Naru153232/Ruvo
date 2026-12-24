@@ -193,6 +193,8 @@ mod tests {
 				audio: false,
 				video: false,
 				native: Default::default(),
+				code: None,
+				info_plist: &Default::default(),
 				widgets: &[],
 				resources: Vec::new(),
 				branding: Default::default(),

@@ -36,6 +36,11 @@ export interface Config {
 		/** 最初の大きさ。省略すると small。 */
 		size?: "small" | "medium" | "large";
 	}[];
+	/**
+	 * iOS と macOS の Info.plist に足す項目。自分で書いた Swift のコードが OS の許可を求めるときに、
+	 * `NSMicrophoneUsageDescription` などの説明を書く。
+	 */
+	infoPlist?: Readonly<Record<string, string | boolean | readonly string[]>>;
 	development?: {
 		hotReload?: boolean;
 		preserveState?: boolean;

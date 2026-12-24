@@ -4,12 +4,14 @@
 //! - Android SDK、NDK、JDK の検出
 //! - cargo が Android 向けにビルドするための環境変数の用意
 //! - Java のコンパイル、APK の作成、整列、署名
+//! - アプリの Java と Kotlin のコンパイルと、APK への追加
 //! - 16 KB ページの端末で動くことの検査
 //!
 //! Gradle は使わない。必要なのは SDK の build-tools と platforms、NDK、JDK だけである。
 
 mod abi;
 mod apk;
+mod code;
 mod elf;
 mod error;
 mod keystore;
@@ -20,6 +22,7 @@ mod widgets;
 
 pub use abi::Abi;
 pub use apk::{ApkInputs, AppFeatures, NativeLibrary, PackagedApp};
+pub use code::AppCode;
 pub use error::PackageError;
 pub use sdk::AndroidSdk;
 pub use widgets::{Widget, WidgetSize, widget_receivers, widget_resources};

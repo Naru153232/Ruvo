@@ -66,6 +66,8 @@ impl HostView {
 					*ivars.link.borrow_mut() = link;
 				}
 				ivars.viewport.set(Some(viewport));
+				#[cfg(feature = "native")]
+				self.watch_native();
 				let state = ivars.lifecycle.get();
 				let focused = self.window().is_some_and(|window| window.isKeyWindow());
 

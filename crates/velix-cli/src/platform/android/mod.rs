@@ -6,13 +6,15 @@ mod session;
 
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
+use velix_compiler::NativeLanguage;
 use velix_android_package::{
-	Abi, AndroidSdk, ApkInputs, LIBRARY_FILE, NativeLibrary, PackagedApp, SHELL_PACKAGE,
+	Abi, AndroidSdk, ApkInputs, AppCode, LIBRARY_FILE, NativeLibrary, PackagedApp, SHELL_PACKAGE,
 };
 
 use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
 use crate::config::WidgetSize;
+use crate::native::{NativeCode, jvm};
 
 /// 予約した通知の表示と、再起動後の予約し直しを受け持つ。ほかのアプリからは呼べない。
 const NOTIFICATION_RECEIVER: &str = r#"<receiver
@@ -58,6 +60,66 @@ impl Android {
 			});
 
 		Ok(Self { sdk, device, abi })
+	}
+}
+
+/// アプリの Java と Kotlin のソース。
+struct CodeFiles {
+	bridge: PathBuf,
+	table: String,
+	java: Vec<PathBuf>,
+	kotlin: Vec<PathBuf>,
+	jars: Vec<PathBuf>,
+}
+
+impl CodeFiles {
+	/// import された実装がなければ None。補助のファイルだけでは入れない。
+	fn new(source: &Path, code: &NativeCode) -> Option<Self> {
+		if code.sources(&jvm::LANGUAGES).is_empty() {
+			return None;
+		}
+
+		Some(Self {
+			bridge: source.join("crates").join(SHELL_PACKAGE).join("usercode"),
+			table: jvm::table(code),
+			java: code.files(NativeLanguage::Java),
+			kotlin: code.files(NativeLanguage::Kotlin),
+			jars: code.jars(),
+		})
+	}
+
+	fn inputs(&self) -> AppCode<'_> {
+		AppCode {
+			bridge: &self.bridge,
+			table: &self.table,
+			java: &self.java,
+			kotlin: &self.kotlin,
+			jars: &self.jars,
+		}
+	}
+
+	/// ソースに書かれた権限のうち、マニフェストにまだないものを足す。
+	fn add_permissions(&self, manifest: &mut String) -> Result<()> {
+		let texts = self
+			.java
+			.iter()
+			.chain(&self.kotlin)
+			.map(std::fs::read_to_string)
+			.collect::<std::io::Result<Vec<_>>>()?;
+
+		for name in jvm::permissions(&texts) {
+			let line = format!("<uses-permission android:name=\"{name}\" />");
+
+			if !manifest.contains(&format!("\"{name}\"")) {
+				*manifest = manifest.replacen(
+					"<application",
+					&format!("{line}\n\t<application"),
+					1,
+				);
+			}
+		}
+
+		Ok(())
 	}
 }
 
@@ -126,6 +188,7 @@ impl Driver for Android {
 				clipboard: features.clipboard,
 				audio: features.audio,
 				video: features.video,
+				native: features.native.app,
 			},
 		)?)
 	}
@@ -242,6 +305,13 @@ impl Driver for Android {
 			);
 
 		let res = tempfile::tempdir()?;
+		let dex = tempfile::tempdir()?;
+		let files = app.code.and_then(|code| CodeFiles::new(source, code));
+
+		if let Some(files) = &files {
+			self.sdk.compile_code(&files.inputs(), dex.path())?;
+			files.add_permissions(&mut manifest)?;
+		}
 
 		branding::apply(&app.branding, res.path(), &mut manifest)?;
 
@@ -273,6 +343,7 @@ impl Driver for Android {
 				manifest: &manifest,
 				dex: &artifact.join("classes.dex"),
 				res: has_resources.then(|| res.path()),
+				code: files.is_some().then(|| dex.path()),
 			},
 		)?;
 		eprintln!(
@@ -280,6 +351,27 @@ impl Driver for Android {
 			self.abi.android_name()
 		);
 		Ok(())
+	}
+
+	/// アプリの Java と Kotlin があれば、開発用 APK に加える。
+	///
+	/// 権限はマニフェストを作り直さないと増やせないので、開発用アプリの権限のままにする。
+	fn develop(
+		&self,
+		source: &Path,
+		artifact: &Path,
+		code: &NativeCode,
+	) -> Result<Option<PathBuf>> {
+		let Some(files) = CodeFiles::new(source, code) else {
+			return Ok(None);
+		};
+		let folder = code.cached("android", &jvm::LANGUAGES, artifact, |stage| {
+			let output = stage.join("Velix.apk");
+
+			Ok(self.sdk.add_code(artifact, &files.inputs(), &output)?)
+		})?;
+
+		Ok(Some(folder.join("Velix.apk")))
 	}
 
 	/// 準備した端末に APK と今回の接続設定を渡す。

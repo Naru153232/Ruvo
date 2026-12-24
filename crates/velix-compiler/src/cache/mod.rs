@@ -223,6 +223,11 @@ pub(crate) fn load_script(
 	cache: Option<&Store>,
 	id: &str,
 ) -> Result<Script, Vec<crate::Diagnostic>> {
+	// ネイティブコードは宣言を読むだけで済むため保存しない。
+	if crate::native_code::is_native(id) {
+		return crate::native_code::compile(root, id);
+	}
+
 	let entry = id == entry;
 	let source = crate::read(root, id).map_err(|error| vec![error])?;
 	// JSON は検査だけで変換が済むため保存しない。

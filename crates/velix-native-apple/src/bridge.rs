@@ -118,10 +118,19 @@ pub fn modules() -> &'static [&'static str] {
 		let listed = unsafe { CStr::from_ptr((library.modules)()) };
 		let listed: Vec<String> = serde_json::from_slice(listed.to_bytes()).unwrap_or_default();
 
-		// 知っている名前だけを残し、文字列を漏らさずに 'static で持つ。
-		crate::MODULES
+		let known = |name: &str| crate::MODULES.into_iter().find(|item| *item == name);
+
+		listed
 			.into_iter()
-			.filter(|name| listed.iter().any(|item| item == name))
+			.filter_map(|name| {
+				if let Some(name) = known(&name) {
+					return Some(name);
+				}
+
+				// アプリ自身の機能の名前は、起動中に一度だけ確保し、終了まで解放しない。
+				name.starts_with(crate::APP_PREFIX)
+					.then(|| &*Box::leak(name.into_boxed_str()))
+			})
 			.collect()
 	})
 }

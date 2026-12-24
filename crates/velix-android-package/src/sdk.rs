@@ -192,6 +192,11 @@ impl AndroidSdk {
 		self.platform.1.join("android.jar")
 	}
 
+	/// `JAVA_HOME` で指定された JDK。
+	pub(crate) fn java_home(&self) -> Option<&Path> {
+		self.java_home.as_deref()
+	}
+
 	/// build-tools の中の実行ファイルの場所を返す。
 	pub(crate) fn build_tool(&self, name: &str) -> PathBuf {
 		self.build_tools.1.join(format!("{name}{EXE_SUFFIX}"))

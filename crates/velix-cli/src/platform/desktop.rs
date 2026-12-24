@@ -62,6 +62,19 @@ impl Driver for Desktop {
 		}
 	}
 
+	/// アプリのネイティブコードがあれば、専用の開発用ホストを作る。
+	fn develop(
+		&self,
+		source: &Path,
+		artifact: &Path,
+		code: &crate::native::NativeCode,
+	) -> Result<Option<PathBuf>> {
+		match self.platform {
+			"macos" => super::apple_native::develop(source, artifact, code, true),
+			_ => Ok(None),
+		}
+	}
+
 	/// 子プロセスとして起動する。環境変数は引き継ぐ。
 	fn launch(
 		&self,

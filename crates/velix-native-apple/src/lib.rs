@@ -1,4 +1,4 @@
-//! iOS の OS 固有の機能を、TS の SDK から使えるようにする受け渡し。
+//! iOS と macOS の OS 固有の機能と、アプリの Swift のコードを、TS から使えるようにする受け渡し。
 //!
 //! 主な機能
 //! - CLI がアプリに入れた Swift のライブラリ (libVelixNative.dylib) を実行中に開く
@@ -22,6 +22,9 @@ pub const MODULES: [&str; 10] = [
 	"background",
 	"push",
 ];
+
+/// アプリのソースに書かれた Swift の機能の名前の始まり。CLI が付ける。
+pub const APP_PREFIX: &str = "app_";
 
 #[cfg(target_vendor = "apple")]
 mod bridge;

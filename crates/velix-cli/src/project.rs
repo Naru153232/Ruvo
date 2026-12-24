@@ -228,6 +228,9 @@ fn validate(
 		"{} がありません。--root でアプリを指定してください",
 		config.display()
 	);
+	// 型検査が読むので、ネイティブコードの宣言を先に用意する。
+	velix_compiler::write_native_types(&root)?;
+
 	// 型検査は別プロセスで進むので、先に起動して変換と重ねる。
 	let checker = typescript(&root, source)
 		.args(flags)

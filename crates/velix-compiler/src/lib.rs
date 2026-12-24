@@ -27,6 +27,7 @@ mod expressions;
 mod json;
 mod keys;
 mod module;
+mod native_code;
 mod package;
 mod packages;
 mod parallel;
@@ -45,6 +46,10 @@ use update::State;
 
 pub use cache::{CacheStats, DEFAULT_CACHE_LIMIT};
 pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
+pub use native_code::{
+	NativeFunction, NativeLanguage, NativeParameter, NativeSource, NativeUnit, native_files,
+	native_jars, write_native_types,
+};
 pub use sdk::SDK_SOURCES;
 pub use types::*;
 pub use ui::{UiCounts, UiReport};
@@ -128,7 +133,13 @@ impl Compiler {
 			!here.is_some_and(|here| changed.iter().any(|path| here.starts_with(path)))
 		};
 
-		self.scripts.retain(|id, _| fresh(id));
+		// ネイティブコードは同じ名前の別の言語のファイルもまとめて読むので、一緒に捨てる。
+		let native = paths
+			.iter()
+			.any(|path| NativeLanguage::of(path).is_some());
+
+		self.scripts
+			.retain(|id, _| fresh(id) && !(native && native_code::is_native(id)));
 		self.styles.retain(|id, _| fresh(id));
 		self.assets.retain(|id, _| fresh(id));
 	}

@@ -1,4 +1,4 @@
-// iOS の OS 固有の機能を呼ぶ共通の窓口。各機能のモジュールはこれを型付きで包む。
+// OS 固有の機能と、アプリ自身のネイティブコードを呼ぶ共通の窓口。各機能のモジュールはこれを型付きで包む。
 import { onAppEvent } from "velix/app";
 import { DeviceError, byteLength, host, submit, task } from "velix/operation";
 import type { DeviceTask, Fail, Finish } from "velix/operation";
@@ -115,4 +115,43 @@ export function fromMillis(value: unknown): Date | null {
 /** 結果を変換する Promise を、中止できる形のまま返す。 */
 export function mapTask<A, B>(source: DeviceTask<A>, map: (value: A) => B): DeviceTask<B> {
 	return Object.assign(source.then(map), { cancel: () => source.cancel() });
+}
+
+/** アプリのネイティブコードが返したエラー。message は、そのコードが付けた説明。 */
+export class NativeCodeError extends Error {
+	/** ネイティブ側が付けた説明を、そのまま message にする。 */
+	constructor(message: string) {
+		super(message);
+		this.name = "NativeCodeError";
+	}
+}
+
+/** アプリのネイティブコードの返事。失敗は説明の文字列で届く。 */
+type Outcome = { value?: unknown; error?: string };
+
+/** 返事から値を取り出し、失敗なら例外にする。 */
+function unwrap(outcome: Outcome | null): unknown {
+	if (typeof outcome?.error === "string") {
+		throw new NativeCodeError(outcome.error);
+	}
+
+	return outcome?.value;
+}
+
+/** アプリのネイティブコードの関数を呼ぶ関数を作る。`./native/名前` の import を変換した結果が使う。 */
+export function nativeFunction(
+	module: string, method: string,
+): (...args: unknown[]) => DeviceTask<unknown> {
+	return (...args) => mapTask(
+		callNative<Outcome | null>(module as NativeModuleName, method, args), unwrap,
+	);
+}
+
+/** アプリのネイティブコードが続けて送る値の受け取り口を作る。 */
+export function nativeEvents(
+	module: string,
+): <T = any>(name: string, listener: (data: T) => void) => () => void {
+	return (name, listener) => onNativeEvent(module as NativeModuleName, name, (data) => {
+		listener(data as never);
+	});
 }

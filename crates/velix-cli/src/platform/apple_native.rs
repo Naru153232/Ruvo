@@ -1,20 +1,26 @@
-//! iOS の配布版に、OS 固有の機能 (連絡先、カレンダー、写真、センサー、ライブアクティビティ、
-//! 課金など) の Swift のライブラリと、Info.plist の設定を入れる。
+//! iOS と macOS のアプリに、Swift のライブラリと、Info.plist の設定を入れる。
 //!
+//! ライブラリの中身は、iOS の OS 固有の機能 (連絡先、カレンダー、写真、センサー、
+//! ライブアクティビティ、課金など) と、アプリのソースに書かれた Swift のコード。
 //! アプリが使う SDK のモジュールに合わせて、Swift のファイルと利用目的の説明だけを選ぶ。
 //! ライブラリは velix-native-apple が実行中に開く。署名はアプリ全体より前に行う。
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
+use velix_compiler::NativeLanguage;
+
+use crate::native::{self, NativeCode, swift};
 use crate::package::CompiledApp;
 
 /// Swift の機能が使える最も古い iOS。ActivityKit などの新しい API は弱く結び付ける。
 const IOS_VERSION: &str = "15.0";
+/// Swift のコードを含むアプリが使える最も古い macOS。async を OS の機能だけで動かせる。
+const MACOS_VERSION: &str = "12.0";
 
 /// 機能の名前と、その Swift のファイル、型の名前。
 const MODULES: [(&str, &[&str], &str); 10] = [
@@ -42,80 +48,197 @@ pub(super) fn add(
 	plist: &Path,
 	macos: bool,
 ) -> Result<()> {
-	if macos || !data.native.any() {
-		return Ok(());
+	let names: Vec<&str> = data
+		.native
+		.names()
+		.into_iter()
+		// macOS で動くのはバックグラウンド処理だけ。
+		.filter(|name| !macos || *name == "background")
+		.collect();
+	let has_code = data.code.is_some_and(uses_swift);
+
+	if !names.is_empty() || has_code {
+		install(source, &names, data.code, app, macos)?;
 	}
 
-	let names = data.native.names();
-	let swift = source.join("crates/velix-native-apple/swift");
-	let library = app.join("Frameworks/libVelixNative.dylib");
-	let work = tempfile::tempdir()?;
-	let registry = work.path().join("Registry.swift");
+	if !macos {
+		for (key, value) in plist_values(data.identifier, &names) {
+			set(plist, key, &value)?;
+		}
+	}
 
-	fs::write(&registry, registry_source(&names))?;
-	compile(&swift, &registry, &names, &library)?;
-	run(Command::new("codesign")
-		.args(["--force", "--sign", "-"])
-		.arg(&library))?;
-
-	for (key, value) in plist_values(data.identifier, &names) {
-		run(Command::new("plutil")
-			.args(["-replace", key, "-json", &value.to_string()])
-			.arg(plist))?;
+	for (key, value) in data.info_plist {
+		set(plist, key, value)?;
 	}
 
 	Ok(())
 }
 
+/// アプリの Swift のコードがあるか。
+fn uses_swift(code: &NativeCode) -> bool {
+	!code.sources(&[NativeLanguage::Swift]).is_empty()
+}
+
+/// 開発用のアプリを複製し、アプリの Swift のコードを入れて署名し直す。
+///
+/// 使わないなら None を返し、共用のアプリをそのまま使う。
+pub(super) fn develop(
+	source: &Path,
+	artifact: &Path,
+	code: &NativeCode,
+	macos: bool,
+) -> Result<Option<PathBuf>> {
+	if !uses_swift(code) && !(macos && code.background) {
+		return Ok(None);
+	}
+
+	let platform = if macos { "macos" } else { "ios" };
+	let folder = code.cached(platform, &[NativeLanguage::Swift], artifact, |stage| {
+		let app = stage.join("Velix.app");
+		let names: &[&str] = if macos && code.background {
+			&["background"]
+		} else {
+			&[]
+		};
+		let plist = if macos {
+			app.join("Contents/Info.plist")
+		} else {
+			app.join("Info.plist")
+		};
+
+		crate::cache::copy_artifact(artifact, &app)?;
+		install(source, names, Some(code), &app, macos)?;
+
+		for (key, value) in &code.info_plist {
+			set(&plist, key, value)?;
+		}
+
+		super::apple::sign(&app)
+	})?;
+
+	Ok(Some(folder.join("Velix.app")))
+}
+
+/// Info.plist の項目を一つ書く。
+fn set(plist: &Path, key: &str, value: &Value) -> Result<()> {
+	let mut command = Command::new("plutil");
+
+	command.args(["-replace", key]);
+
+	// 単独の文字列と真偽値は、JSON の文書としては受け付けない plutil がある。
+	match value {
+		Value::String(text) => command.args(["-string", text]),
+		Value::Bool(flag) => command.args(["-bool", if *flag { "YES" } else { "NO" }]),
+		other => command.args(["-json", &other.to_string()]),
+	};
+
+	run(command.arg(plist))
+}
+
+/// ライブラリをアプリの Frameworks に作り、単独で署名する。
+fn install(
+	source: &Path,
+	names: &[&str],
+	code: Option<&NativeCode>,
+	app: &Path,
+	macos: bool,
+) -> Result<()> {
+	let folder = if macos {
+		app.join("Contents/Frameworks")
+	} else {
+		app.join("Frameworks")
+	};
+	let library = folder.join("libVelixNative.dylib");
+	let work = tempfile::tempdir()?;
+	let code = code.filter(|code| uses_swift(code));
+	let sources = source.join("crates/velix-native-apple/swift");
+	let mut constructors = Vec::new();
+	let mut files = Vec::new();
+	// 同じ名前のファイルは一緒にコンパイルできないので、アプリのファイルと重ならない名前にする。
+	let own = |name: &str| -> Result<PathBuf> {
+		let copy = work.path().join(format!("_velix_{name}"));
+
+		fs::copy(sources.join(name), &copy)
+			.with_context(|| format!("{name} がありません"))?;
+		Ok(copy)
+	};
+
+	files.push(own("Bridge.swift")?);
+
+	for (_, list, kind) in MODULES.iter().filter(|(name, _, _)| names.contains(name)) {
+		constructors.push(format!("{kind}()"));
+
+		for file in *list {
+			let file = if macos { "MacBackground.swift" } else { file };
+
+			files.push(own(file)?);
+		}
+	}
+
+	if let Some(code) = code {
+		let adapters = work.path().join("_velix_Adapters.swift");
+
+		constructors.extend(swift::constructors(code));
+		fs::write(&adapters, swift::adapters(code))?;
+		files.push(adapters);
+		files.push(own("Velix.swift")?);
+		files.extend(code.files(NativeLanguage::Swift));
+	}
+
+	let registry = work.path().join("_velix_Registry.swift");
+
+	fs::write(&registry, registry_source(&constructors))?;
+	files.push(registry);
+	fs::create_dir_all(&folder)?;
+	compile(&files, macos, names.contains(&"liveActivities"), &library)?;
+	run(Command::new("codesign")
+		.args(["--force", "--sign", "-"])
+		.arg(&library))
+}
+
 /// 組み込む機能の一覧を返す Swift の関数を作る。
-fn registry_source(names: &[&str]) -> String {
-	let list: Vec<String> = MODULES
+fn registry_source(constructors: &[String]) -> String {
+	let list: String = constructors
 		.iter()
-		.filter(|(name, _, _)| names.contains(name))
-		.map(|(_, _, kind)| format!("\t\t{kind}(),\n"))
+		.map(|item| format!("\t\t{item},\n"))
 		.collect();
 
 	format!(
 		"// アプリが使う OS 固有の機能の一覧。CLI が作る。\n\
 		 func velixModules() -> [NativeModule] {{\n\
-		 \treturn [\n{}\t]\n}}\n",
-		list.concat()
+		 \treturn [\n{list}\t]\n}}\n"
 	)
 }
 
-/// シミュレーター向けのライブラリを作る。実機と配布用の署名は、まだ対応していない。
-fn compile(swift: &Path, registry: &Path, names: &[&str], library: &Path) -> Result<()> {
+/// この Mac かシミュレーター向けのライブラリを作る。実機と配布用の署名は、まだ対応していない。
+fn compile(files: &[PathBuf], macos: bool, live: bool, library: &Path) -> Result<()> {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
 	} else {
 		"x86_64"
 	};
-
-	if let Some(folder) = library.parent() {
-		fs::create_dir_all(folder)?;
-	}
-
+	let (sdk, target) = if macos {
+		("macosx", format!("{arch}-apple-macos{MACOS_VERSION}"))
+	} else {
+		(
+			"iphonesimulator",
+			format!("{arch}-apple-ios{IOS_VERSION}-simulator"),
+		)
+	};
 	let mut command = Command::new("xcrun");
 
 	command
-		.args(["--sdk", "iphonesimulator", "swiftc", "-O", "-target"])
-		.arg(format!("{arch}-apple-ios{IOS_VERSION}-simulator"))
+		.args(["--sdk", sdk, "swiftc", "-O", "-target", &target])
 		.args(["-emit-library", "-parse-as-library"])
-		.args(["-module-name", "VelixNativeBridge"])
-		// iOS 16 より前の端末でも、ライブラリ全体は開けるようにする。
-		.args(["-Xlinker", "-weak_framework", "-Xlinker", "ActivityKit"])
-		.arg("-o")
-		.arg(library)
-		.arg(swift.join("Bridge.swift"))
-		.arg(registry);
+		.args(["-module-name", swift::MODULE]);
 
-	for (_, files, _) in MODULES.iter().filter(|(name, _, _)| names.contains(name)) {
-		for file in *files {
-			command.arg(swift.join(file));
-		}
+	if live {
+		// iOS 16 より前の端末でも、ライブラリ全体は開けるようにする。
+		command.args(["-Xlinker", "-weak_framework", "-Xlinker", "ActivityKit"]);
 	}
 
-	run(&mut command)
+	command.arg("-o").arg(library).args(files);
+	native::compile(&mut command, "Xcode をインストールしてください")
 }
 
 /// 機能ごとの利用目的の説明と、OS への申告。文はアプリ共通の既定値。

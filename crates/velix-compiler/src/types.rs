@@ -48,6 +48,8 @@ pub struct NativeModules {
 	pub system: bool,
 	pub background: bool,
 	pub push: bool,
+	/// アプリ自身が書いたネイティブコード。SDK の機能ではないので [`Self::names`] には含めない。
+	pub app: bool,
 }
 
 impl NativeModules {

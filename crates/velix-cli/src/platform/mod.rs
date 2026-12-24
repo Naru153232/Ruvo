@@ -86,6 +86,17 @@ pub trait Driver {
 	) -> Result<()> {
 		bail!("この環境の配布には対応していません")
 	}
+	/// アプリのネイティブコードを入れた開発用の成果物を作る。
+	///
+	/// 使わないアプリと、対応しない環境では None を返し、共用の成果物をそのまま起動する。
+	fn develop(
+		&self,
+		_source: &Path,
+		_artifact: &Path,
+		_code: &crate::native::NativeCode,
+	) -> Result<Option<PathBuf>> {
+		Ok(None)
+	}
 	/// キャッシュ済みの成果物を起動し、開発サーバーにつながせる。
 	fn launch(
 		&self,

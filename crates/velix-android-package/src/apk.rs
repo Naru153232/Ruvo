@@ -30,6 +30,8 @@ pub struct AppFeatures {
 	pub audio: bool,
 	/// 動画の再生と、描画面の上の表示。
 	pub video: bool,
+	/// アプリのソースに書かれた Java と Kotlin の呼び出し。
+	pub native: bool,
 }
 
 /// 通信などの窓口を作る Java のメソッドを返し、選んだ実装だけを javac に渡す。
@@ -71,6 +73,12 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			"clipboardData",
 			features.clipboard,
 			"ClipboardData",
+			"view, activity, handler",
+		),
+		(
+			"appNative",
+			features.native,
+			"AppNative",
 			"view, activity, handler",
 		),
 	]
@@ -124,6 +132,8 @@ pub struct PackagedApp<'a> {
 	pub dex: &'a Path,
 	/// アイコンなどのリソースのフォルダ。指定がなければリソースを入れない。
 	pub res: Option<&'a Path>,
+	/// [`AndroidSdk::compile_code`] が作った dex のフォルダー。
+	pub code: Option<&'a Path>,
 }
 
 impl AndroidSdk {
@@ -229,6 +239,7 @@ impl AndroidSdk {
 			manifest,
 			dex,
 			res,
+			code,
 		}) = files
 		{
 			if let Some(res) = res {
@@ -249,6 +260,15 @@ impl AndroidSdk {
 
 			fs::write(&path, manifest).map_err(PackageError::io(&path))?;
 			fs::copy(dex, contents.join("classes.dex")).map_err(PackageError::io(dex))?;
+
+			if let Some(code) = code {
+				for file in find_files(code, "dex")? {
+					let name = file.file_name().unwrap_or_default();
+
+					fs::copy(&file, contents.join(name)).map_err(PackageError::io(&file))?;
+				}
+			}
+
 			path
 		} else {
 			self.compile_java(
@@ -271,6 +291,7 @@ impl AndroidSdk {
 					clipboard: true,
 					audio: true,
 					video: true,
+					native: true,
 				},
 				work,
 				&contents,
@@ -300,17 +321,26 @@ impl AndroidSdk {
 				.arg(&unaligned)
 				.args(&compiled),
 		)?;
+		self.add_files(&unaligned, &contents)?;
+		self.finish(&unaligned, work)
+	}
+
+	/// フォルダーの中身を APK に加える。
+	pub(crate) fn add_files(&self, apk: &Path, contents: &Path) -> Result<(), PackageError> {
 		// 共有ライブラリは展開せずに APK から直接読み込むので、圧縮しない（0）。
 		tool::run(
 			"jar",
 			Command::new(self.java_tool("jar"))
 				.arg("uf0M")
-				.arg(&unaligned)
+				.arg(apk)
 				.arg("-C")
-				.arg(&contents)
+				.arg(contents)
 				.arg("."),
-		)?;
+		)
+	}
 
+	/// 整列と署名をして、完成した APK の場所を返す。
+	pub(crate) fn finish(&self, unaligned: &Path, work: &Path) -> Result<PathBuf, PackageError> {
 		let apk = work.join("aligned.apk");
 		let zipalign = self.build_tool("zipalign");
 
@@ -318,7 +348,7 @@ impl AndroidSdk {
 			"zipalign",
 			Command::new(&zipalign)
 				.args(["-f", "-P", "16", "4"])
-				.args([&unaligned, &apk]),
+				.args([unaligned, &apk]),
 		)?;
 		self.sign(&apk)?;
 		tool::run(
@@ -489,7 +519,7 @@ impl AndroidSdk {
 }
 
 /// 拡張子が一致するファイルを、フォルダーの中から名前の順に集める。
-fn find_files(folder: &Path, extension: &str) -> Result<Vec<PathBuf>, PackageError> {
+pub(crate) fn find_files(folder: &Path, extension: &str) -> Result<Vec<PathBuf>, PackageError> {
 	let mut found = Vec::new();
 	let mut pending = vec![folder.to_owned()];
 

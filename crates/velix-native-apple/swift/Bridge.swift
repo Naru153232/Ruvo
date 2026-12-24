@@ -3,7 +3,10 @@
 // Rust はメインスレッドから呼ぶ。各機能は結果を任意のスレッドで Reply に渡してよい。
 // 引数や結果の中身はログに出さない。
 import Foundation
+
+#if canImport(UIKit)
 import UIKit
+#endif
 
 typealias DoneFunction = @convention(c) (UInt64, Int32, UnsafePointer<CChar>?) -> Void
 typealias EventFunction = @convention(c) (
@@ -158,6 +161,16 @@ final class Reply {
 		text.withCString { done(id, 0, $0) }
 	}
 
+	/// 変換を済ませた JSON で完了する。
+	func ok(text: String) {
+		guard claim() else {
+			return
+		}
+
+		Bridge.forget(id)
+		text.withCString { done(id, 0, $0) }
+	}
+
 	/// 固定の種類だけで失敗する。OS のエラー文は渡さない。
 	func fail(_ error: NativeError) {
 		guard claim() else {
@@ -260,6 +273,7 @@ enum Bridge {
 		}
 	}
 
+	#if canImport(UIKit)
 	/// 前面にある画面。メインスレッドで呼ぶ。
 	static func scene() -> UIWindowScene? {
 		let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -278,6 +292,7 @@ enum Bridge {
 
 		return top
 	}
+	#endif
 }
 
 /// 組み込んだ機能の名前を JSON の配列で返す。解放しない。
