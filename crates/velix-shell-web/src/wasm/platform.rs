@@ -1,9 +1,17 @@
 //! Engine がブラウザに頼む処理。
 
-use velix_platform::{Cursor, ImageId, LogLevel, Platform, TextInput, Time};
+use velix_platform::{
+	Cursor, DeviceError, DeviceSupport, ImageId, Impact, LogLevel, Platform, ScreenOptions,
+	ScreenOrientation, ScreenSupport, TextInput, Time,
+};
 use velix_protocol::EngineMessage;
 
 use super::ffi;
+
+/// 使える機能を表すビット。並びは `web/device.js` と一致させること。
+const HAPTICS: u32 = 1;
+const ORIENTATION: u32 = 2;
+const KEEP_AWAKE: u32 = 4;
 
 /// ブラウザのページを1つのアプリとして扱う。
 #[derive(Default)]
@@ -88,6 +96,51 @@ impl Platform for BrowserPlatform {
 	/// 後で反映するために覚える。
 	fn text_input_changed(&mut self) {
 		self.is_text_input_stale = true;
+	}
+
+	/// 振動の対応だけを答える。コピーは SDK がブラウザに直接頼む。
+	fn device_support(&self) -> DeviceSupport {
+		DeviceSupport {
+			haptics: ffi::device_support() & HAPTICS != 0,
+			..DeviceSupport::default()
+		}
+	}
+
+	/// 短く振動させる。利用者がまだ操作していないページでは、ブラウザが断る。
+	fn impact(&mut self, style: Impact) -> Result<(), DeviceError> {
+		let style = match style {
+			Impact::Light => 0,
+			Impact::Medium => 1,
+			Impact::Heavy => 2,
+		};
+
+		if ffi::impact(style) {
+			Ok(())
+		} else {
+			Err(DeviceError::Denied)
+		}
+	}
+
+	/// ブラウザにはステータスバーを変える機能がない。
+	fn screen_support(&self) -> ScreenSupport {
+		let support = ffi::device_support();
+
+		ScreenSupport {
+			status_bar: false,
+			orientation: support & ORIENTATION != 0,
+			keep_awake: support & KEEP_AWAKE != 0,
+		}
+	}
+
+	/// 向きと自動消灯だけを変える。
+	fn set_screen(&mut self, options: ScreenOptions) {
+		let orientation = match options.orientation {
+			ScreenOrientation::Auto => 0,
+			ScreenOrientation::Portrait => 1,
+			ScreenOrientation::Landscape => 2,
+		};
+
+		ffi::set_screen(orientation, options.keep_awake);
 	}
 
 	/// 非同期で書く。利用者の操作の処理中でないと、ブラウザが拒むことがある。
