@@ -24,6 +24,9 @@ use crate::tree::{Reach, Tree};
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
 const MAX_DRAINS: usize = 16;
 
+/// OSから受け取るリンクの上限。Routerが扱うパスの上限に、接頭辞の分を加える。
+const LINK_BYTES: usize = 8 * 1024;
+
 /// アプリ1つ分のEngine。1つのスレッドだけで使う。
 pub struct Engine<P, J, T> {
 	pub(crate) platform: P,
@@ -272,6 +275,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.wheel_phase(phase);
 				true
 			}
+			Event::Gesture(gesture) => self.trackpad_gesture(gesture),
 			Event::Key(key) => self.key(&key),
 			Event::WindowFocus(focused) => self.window_focus(focused),
 			Event::Lifecycle(state) => self.lifecycle(state),
@@ -290,6 +294,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.settle();
 		handled
+	}
+
+	/// OSがアプリに渡したリンクを伝え、対応する画面を開いたかを返す。
+	///
+	/// 送り手はほかのアプリやWebページでもあり得る。形だけをここで確かめ、開いてよい
+	/// 接頭辞と画面はアプリのRouterが調べる。内容は記録に出さない。
+	pub fn open_link(&mut self, url: &str) -> bool {
+		if url.is_empty() || url.len() > LINK_BYTES || url.chars().any(char::is_control) {
+			return false;
+		}
+
+		let opened = self.emit(0, "link", json!({ "url": url }));
+
+		self.settle();
+		opened
 	}
 
 	/// 同じ画面から要求された一件分の概算位置だけを引き渡す。

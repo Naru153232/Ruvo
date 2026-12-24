@@ -1,13 +1,13 @@
 //! `canvas` 要素の図形を、すべてのホストが持つ描画命令に変える。
 //!
-//! 新しい種類の描画命令を増やさないので、CPU、GPU、Canvas 2Dのどの描画先でも同じ形になる。
+//! 曲線と多角形は、すべての描画先に共通のパスの命令で描く。
 
 use velix_platform::{
-	Color, Command, Paragraph, Point, Rect, RoundedRect, Span, TextAlign, Transform,
+	Brush, Color, Command, Paragraph, Point, Rect, RoundedRect, Span, TextAlign, Transform,
 };
 
 use super::{Painter, boxes};
-use crate::canvas::{Align, Ink, Item, Shape};
+use crate::canvas::{Align, Item, Paint, Shape};
 use crate::css::style::Style;
 use crate::tree::{ImageState, Node, Tree};
 
@@ -53,25 +53,23 @@ impl Painter<'_> {
 			} => {
 				let shape = moved(shape, area);
 
-				if let Some(ink) = fill {
-					self.fill(shape, color_of(*ink, style));
+				if let Some(paint) = fill {
+					let origin = Point {
+						x: area.x,
+						y: area.y,
+					};
+					let brush = paint.brush(style.color(), origin);
+
+					if is_visible(&brush) {
+						self.commands.push(Command::Fill { shape, brush });
+					}
 				}
 
 				if let Some((ink, width)) = stroke {
-					self.outline(shape, *width, color_of(*ink, style));
+					self.outline(shape, *width, ink.color(style.color()));
 				}
 			}
-			Shape::Line {
-				from,
-				to,
-				width,
-				round,
-				ink,
-			} => {
-				let (from, to) = (offset(*from, area), offset(*to, area));
-
-				self.line(from, to, *width, *round, color_of(*ink, style));
-			}
+			Shape::Path { .. } => self.canvas_path(&item.shape, style, area),
 			Shape::Text { .. } => self.canvas_text(&item.shape, style, area),
 			Shape::Image { source, shape } => {
 				let shape = moved(shape, area);
@@ -108,50 +106,47 @@ impl Painter<'_> {
 		});
 	}
 
-	/// 2点を結ぶ線を引く。端を丸めると、点の外側へ太さの半分だけ伸びる。
-	fn line(&mut self, from: Point, to: Point, width: f32, round: bool, color: Color) {
-		if width <= 0.0 || color.is_transparent() {
+	/// 直線と曲線の形を描く。
+	///
+	/// 座標は書き換えず、変形で画面の中の位置に合わせる。大きなパスを描くたびに写さずに済む。
+	fn canvas_path(&mut self, shape: &Shape, style: &Style, area: Rect) {
+		let Shape::Path {
+			path,
+			rule,
+			fill,
+			stroke,
+		} = shape
+		else {
 			return;
-		}
-
-		let (x, y) = (to.x - from.x, to.y - from.y);
-		let long = x.hypot(y);
-		let half = width / 2.0;
-
-		if round {
-			let turned =
-				Transform::translate(from.x, from.y).then_inner(&Transform::rotate(y.atan2(x)));
-			let bar = RoundedRect {
-				rect: Rect::new(-half, -half, long + width, width),
-				radii: [half; 4],
-			};
-
-			self.commands.push(Command::PushTransform(turned));
-			self.fill(bar, color);
-			self.commands.push(Command::PopTransform);
-			return;
-		}
-
-		if long <= 0.0 {
-			return;
-		}
-
-		// 線の向きに直交する、太さの半分のずれ。
-		let (across, down) = (-y / long * half, x / long * half);
-		let corner = |point: Point, side: f32| Point {
-			x: point.x + across * side,
-			y: point.y + down * side,
 		};
+		let brush_of = |paint: &Paint| paint.brush(style.color(), Point::default());
 
-		self.commands.push(Command::Quad {
-			points: [
-				corner(from, 1.0),
-				corner(to, 1.0),
-				corner(to, -1.0),
-				corner(from, -1.0),
-			],
-			color,
-		});
+		self.commands
+			.push(Command::PushTransform(Transform::translate(area.x, area.y)));
+
+		if let Some(brush) = fill.as_ref().map(brush_of).filter(is_visible) {
+			self.commands.push(Command::Path {
+				path: path.clone(),
+				rule: *rule,
+				brush,
+			});
+		}
+
+		if let Some((paint, stroke)) = stroke
+			&& stroke.width > 0.0
+		{
+			let brush = brush_of(paint);
+
+			if is_visible(&brush) {
+				self.commands.push(Command::Stroke {
+					path: path.clone(),
+					stroke: stroke.clone(),
+					brush,
+				});
+			}
+		}
+
+		self.commands.push(Command::PopTransform);
 	}
 
 	/// 文字を描く。図形と位置がずれないよう、OSの文字サイズの倍率は掛けない。
@@ -169,7 +164,7 @@ impl Painter<'_> {
 		};
 		let mut font = style.text.font.clone();
 
-		font.color = color_of(*ink, style);
+		font.color = ink.color(style.color());
 
 		if let Some(size) = size {
 			// 要素の文字の大きさに合わせた行の高さは、別の大きさでは使えない。
@@ -208,12 +203,9 @@ impl Painter<'_> {
 	}
 }
 
-/// 使う色を決める。
-fn color_of(ink: Ink, style: &Style) -> Color {
-	match ink {
-		Ink::Current => style.color(),
-		Ink::Fixed(color) => color,
-	}
+/// 描いて見える塗り方かを返す。
+fn is_visible(brush: &Brush) -> bool {
+	!matches!(brush, Brush::Solid(color) if color.is_transparent())
 }
 
 /// 要素の中の点を、画面の中の点にする。

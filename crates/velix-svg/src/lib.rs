@@ -12,9 +12,7 @@ mod paint;
 use std::sync::Arc;
 
 use usvg::tiny_skia_path as sk;
-use velix_platform::{
-	Command, PathSegment, Point, Rect, Size, Transform, VectorImage, VectorPath,
-};
+use velix_platform::{Command, PathSegment, Point, Rect, Size, Transform, VectorImage, VectorPath};
 
 /// 要素の入れ子の上限。読み込みも変換も再帰するので、小さいスタックに収まる値にする。
 const MAX_DEPTH: u32 = 128;
@@ -85,7 +83,8 @@ impl Converter {
 		let opacity = group.opacity().get();
 
 		if !transform.is_identity() {
-			self.commands.push(Command::PushTransform(matrix(transform)));
+			self.commands
+				.push(Command::PushTransform(matrix(transform)));
 		}
 
 		if opacity < 1.0 {

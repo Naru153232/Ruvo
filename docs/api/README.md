@@ -47,6 +47,7 @@ export default function App(): JSX.Element {
 | `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
 | `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
 | `ContextMenu` | 右クリックか長押しでメニューを開く。[使い方](../use/context-menu.md) |
+| `onGestureStart` など | 拡大と回転、ペンの筆圧と傾き。[使い方](../use/gestures.md) |
 | `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |

@@ -4,7 +4,10 @@ use std::rc::Rc;
 
 use super::apply::{Applied, Context, keyword, single};
 use super::apply_box::{ALIGN, JUSTIFY};
-use super::grid::*;
+use super::grid::{GridLine, GridStyle, MAX_TRACKS};
+use super::grid_template::{
+	areas, auto_tracks, grid_shorthand, integer, positive_integer, template, template_shorthand,
+};
 use super::style::{Align, LayoutStyle, Style};
 use super::token::Tok;
 
@@ -17,6 +20,9 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 	let done = match name {
 		"grid-template-columns" => template(value, cx).map(|list| grid(layout).columns = list),
 		"grid-template-rows" => template(value, cx).map(|list| grid(layout).rows = list),
+		"grid-template-areas" => areas(value).map(|areas| grid(layout).areas = areas),
+		"grid-template" => template_shorthand(grid(layout), value, cx),
+		"grid" => grid_shorthand(value, cx).map(|value| *grid(layout) = value),
 		"grid-auto-columns" => auto_tracks(value, cx).map(|list| grid(layout).auto_columns = list),
 		"grid-auto-rows" => auto_tracks(value, cx).map(|list| grid(layout).auto_rows = list),
 		"grid-auto-flow" => flow(value).map(|(column, dense)| {
@@ -98,152 +104,60 @@ fn flow(value: &[Tok]) -> Option<(bool, bool)> {
 	Some((column.unwrap_or(false), dense))
 }
 
-/// 列か行の一覧を読む。
-fn template(value: &[Tok], cx: &Context<'_>) -> Option<TrackList> {
-	let mut list = TrackList::default();
-
-	if single(value).is_some_and(|token| token.is("none")) {
-		return Some(list);
-	}
-
-	for token in value {
-		let Tok::Func(name, args) = token else {
-			list.tracks.push(track(token, cx)?);
-			continue;
-		};
-
-		if &**name != "repeat" {
-			list.tracks.push(track(token, cx)?);
-			continue;
-		}
-
-		let [count, Tok::Comma, tracks @ ..] = &args[..] else {
-			return None;
-		};
-		let tracks = auto_tracks(tracks, cx)?;
-
-		if count.is("auto-fill") || count.is("auto-fit") {
-			let repeat = AutoRepeat {
-				at: list.tracks.len(),
-				tracks,
-				fit: count.is("auto-fit"),
-			};
-
-			if list.repeat.replace(repeat).is_some() {
-				return None;
-			}
-
-			continue;
-		}
-
-		let count = positive_integer(count, cx)?.min(MAX_TRACKS);
-		let room = MAX_TRACKS.saturating_sub(list.tracks.len());
-		let repeated = tracks.iter().cycle().take(count * tracks.len());
-		list.tracks.extend(repeated.take(room));
-	}
-
-	list.tracks.truncate(MAX_TRACKS);
-
-	if let Some(repeat) = &mut list.repeat {
-		// 切り詰めた一覧の外に挿入しないようにする。
-		repeat.at = repeat.at.min(list.tracks.len());
-	}
-
-	// 繰り返す回数を決められるように、中身で決まる大きさとは組み合わせられない。
-	let fixed = |tracks: &[TrackSize]| tracks.iter().all(TrackSize::is_fixed);
-	let valid =
-		(list.repeat.as_ref()).is_none_or(|repeat| fixed(&repeat.tracks) && fixed(&list.tracks));
-	(valid && !value.is_empty()).then_some(list)
-}
-
-/// 繰り返しを含まない、1つ以上の大きさを読む。
-fn auto_tracks(value: &[Tok], cx: &Context<'_>) -> Option<Vec<TrackSize>> {
-	let tracks: Vec<_> = value
-		.iter()
-		.map(|token| track(token, cx))
-		.collect::<Option<_>>()?;
-	(1..=MAX_TRACKS).contains(&tracks.len()).then_some(tracks)
-}
-
-/// 列か行の大きさを1つ読む。
-fn track(token: &Tok, cx: &Context<'_>) -> Option<TrackSize> {
-	if let Tok::Func(name, args) = token {
-		match (&**name, &args[..]) {
-			("minmax", [min, Tok::Comma, max]) => {
-				let min = breadth(min, cx).filter(|min| !matches!(min, Breadth::Flex(_)))?;
-				return Some(TrackSize {
-					min,
-					max: breadth(max, cx)?,
-					limit: None,
-				});
-			}
-			("fit-content", [limit]) => {
-				return Some(TrackSize {
-					min: Breadth::Auto,
-					max: Breadth::MaxContent,
-					limit: Some(cx.positive(limit)?),
-				});
-			}
-			_ => {}
-		}
-	}
-
-	Some(match breadth(token, cx)? {
-		// 中身より小さくしないために、最小は `auto` にする。
-		max @ Breadth::Flex(_) => TrackSize {
-			min: Breadth::Auto,
-			max,
-			limit: None,
-		},
-		size => TrackSize::same(size),
-	})
-}
-
-/// 大きさの片方の端を読む。
-fn breadth(token: &Tok, cx: &Context<'_>) -> Option<Breadth> {
-	match token {
-		Tok::Dim(factor, unit) if &**unit == "fr" => {
-			(factor.is_finite() && *factor >= 0.0).then_some(Breadth::Flex(*factor))
-		}
-		token if token.is("auto") => Some(Breadth::Auto),
-		token if token.is("min-content") => Some(Breadth::MinContent),
-		token if token.is("max-content") => Some(Breadth::MaxContent),
-		token => cx.positive(token).map(Breadth::Fixed),
-	}
-}
-
-/// 0でない整数を読む。
-fn integer(token: &Tok, cx: &Context<'_>) -> Option<i32> {
-	let value = cx.units.number(token)?;
-	(value.fract() == 0.0 && value != 0.0).then_some(value as i32)
-}
-
-/// 1以上の整数を読む。
-fn positive_integer(token: &Tok, cx: &Context<'_>) -> Option<usize> {
-	usize::try_from(integer(token, cx)?).ok()
-}
-
-/// `/` で区切った線を読む。書かれていない線は `auto` にする。
+/// `/` で区切った線を読む。書かれていない線は、対になる線が名前だけならその名前、違えば `auto` にする。
 fn lines<const N: usize>(value: &[Tok], cx: &Context<'_>) -> Option<[GridLine; N]> {
-	let mut lines = [GridLine::Auto; N];
+	let mut lines: [GridLine; N] = std::array::from_fn(|_| GridLine::Auto);
+	let mut count = 0;
 
-	for (index, part) in value.split(|token| *token == Tok::Delim('/')).enumerate() {
-		*lines.get_mut(index)? = line(part, cx)?;
+	for part in value.split(|token| *token == Tok::Delim('/')) {
+		*lines.get_mut(count)? = line(part, cx)?;
+		count += 1;
+	}
+
+	for index in count..N {
+		// 始まりの線が前半、終わりの線が後半に並ぶ。
+		let source = &lines[index.saturating_sub(N / 2)];
+
+		if let GridLine::Area(name) = source {
+			lines[index] = GridLine::Area(name.clone());
+		}
 	}
 
 	Some(lines)
 }
 
-/// `auto`、線の番号、`span 2` のどれかを読む。
+/// `auto`、線の番号、名前、`span` の組み合わせを読む。
 fn line(value: &[Tok], cx: &Context<'_>) -> Option<GridLine> {
-	let limit = MAX_TRACKS as i32;
-	match value {
-		[token] if token.is("auto") => Some(GridLine::Auto),
-		[token] => Some(GridLine::Line(integer(token, cx)?.clamp(-limit, limit))),
-		[span, count] | [count, span] if span.is("span") => {
-			let count = positive_integer(count, cx)?.min(MAX_TRACKS);
-			Some(GridLine::Span(count as u16))
-		}
-		_ => None,
+	if single(value).is_some_and(|token| token.is("auto")) {
+		return Some(GridLine::Auto);
 	}
+
+	let limit = MAX_TRACKS as i32;
+	let (mut span, mut number, mut name) = (false, None, None);
+
+	for token in value {
+		match token {
+			token if token.is("span") && !span => span = true,
+			token if token.is("span") || token.is("auto") => return None,
+			Tok::Ident(ident) if name.is_none() => name = Some(ident.clone()),
+			token if number.is_none() && span => {
+				number = Some(positive_integer(token, cx)?.min(MAX_TRACKS) as i32);
+			}
+			token if number.is_none() => {
+				number = Some(integer(token, cx)?.clamp(-limit, limit));
+			}
+			_ => return None,
+		}
+	}
+
+	Some(match (span, number, name) {
+		(false, Some(number), None) => GridLine::Line(number),
+		(false, None, Some(name)) => GridLine::Area(name),
+		(false, Some(number), Some(name)) => GridLine::Named(name, number),
+		(true, Some(count), None) => GridLine::Span(u16::try_from(count).ok()?),
+		(true, count, Some(name)) => {
+			GridLine::NamedSpan(name, u16::try_from(count.unwrap_or(1)).ok()?)
+		}
+		_ => return None,
+	})
 }

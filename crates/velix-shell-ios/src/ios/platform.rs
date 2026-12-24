@@ -32,6 +32,12 @@ pub struct Requests {
 	/// 位置を求める依頼。
 	#[cfg(feature = "location")]
 	pub location: Option<u64>,
+	/// 通信、機密情報、生体認証、共有の依頼。続けて届くので、すべて残す。
+	#[cfg(feature = "services")]
+	pub services: Vec<(u64, velix_platform::ServiceRequest)>,
+	/// 閉じるよう頼まれた共有画面。
+	#[cfg(feature = "share")]
+	pub share_cancelled: Vec<u64>,
 	/// 新しい撮影の依頼と、許可待ちの撮影の中止。
 	#[cfg(feature = "camera")]
 	pub capture: Option<u64>,
@@ -240,6 +246,56 @@ impl Platform for IosPlatform {
 			.borrow_mut()
 			.notification
 			.take_if(|request| request.token == token);
+	}
+
+	/// 組み込んだ機能のうち、この端末とアプリの設定で使えるものを返す。
+	#[cfg(feature = "services")]
+	fn service_support(&self) -> velix_platform::ServiceSupport {
+		#[cfg_attr(
+			not(any(feature = "secrets", feature = "biometrics")),
+			allow(unused_mut)
+		)]
+		let mut support = velix_platform::ServiceSupport {
+			network: cfg!(feature = "network"),
+			share: cfg!(feature = "share"),
+			..Default::default()
+		};
+
+		#[cfg(feature = "secrets")]
+		{
+			support.secrets = velix_services_apple::secrets::available();
+		}
+
+		#[cfg(feature = "biometrics")]
+		{
+			support.biometrics = velix_services_apple::biometrics::available();
+		}
+
+		support
+	}
+
+	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
+	#[cfg(feature = "services")]
+	fn start_service(
+		&mut self,
+		token: u64,
+		request: velix_platform::ServiceRequest,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().services.push((token, request));
+		Ok(())
+	}
+
+	/// 預かったままの依頼を捨て、始めた処理も止める。
+	#[cfg(feature = "services")]
+	fn cancel_service(&mut self, token: u64) {
+		let mut requests = self.requests.borrow_mut();
+
+		requests.services.retain(|(waiting, _)| *waiting != token);
+
+		#[cfg(feature = "share")]
+		requests.share_cancelled.push(token);
+
+		velix_services_apple::cancel(token);
 	}
 
 	/// 撮影画面か写真選択を開けるかを返す。許可は求めない。

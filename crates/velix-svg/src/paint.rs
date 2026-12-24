@@ -1,7 +1,7 @@
 //! 塗りと線を、描画命令に直す。
 
 use usvg::tiny_skia_path as sk;
-use velix_platform::{Brush, Color, Command, FillRule, Point, Size};
+use velix_platform::{Brush, Color, Command, FillRule, LineCap, LineJoin, Point, Size, Stroke};
 
 use crate::{Converter, matrix, vector_path};
 
@@ -150,6 +150,36 @@ impl Converter {
 		if method != usvg::SpreadMethod::Pad {
 			self.skip("spreadMethod");
 		}
+	}
+}
+
+/// 線の引き方を、共通の形に直す。
+fn line(from: &usvg::Stroke) -> Stroke {
+	let cap = match from.linecap() {
+		usvg::LineCap::Butt => LineCap::Butt,
+		usvg::LineCap::Round => LineCap::Round,
+		usvg::LineCap::Square => LineCap::Square,
+	};
+	// `miter-clip` と `arcs` は、尖らせる角として描く。
+	let join = match from.linejoin() {
+		usvg::LineJoin::Miter | usvg::LineJoin::MiterClip => LineJoin::Miter,
+		usvg::LineJoin::Round => LineJoin::Round,
+		usvg::LineJoin::Bevel => LineJoin::Bevel,
+	};
+	let mut dash = from.dasharray().unwrap_or_default().to_vec();
+
+	// 奇数個の指定は、2回繰り返して偶数個にする。
+	if dash.len() % 2 == 1 {
+		dash.extend_from_within(..);
+	}
+
+	Stroke {
+		width: from.width().get(),
+		cap,
+		join,
+		miter_limit: from.miterlimit().get(),
+		dash,
+		dash_offset: from.dashoffset(),
 	}
 }
 

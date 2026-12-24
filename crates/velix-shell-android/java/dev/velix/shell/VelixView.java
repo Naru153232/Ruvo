@@ -134,6 +134,9 @@ final class VelixView extends SurfaceView
 	/** 起動に失敗したか終了した。もう一度は作らない。 */
 	private boolean finished;
 
+	/** ホストを作る前に届いたリンク。最後の一件だけを開く。 */
+	private String pendingLink;
+
 	private int lifecycle = Native.INACTIVE;
 	private WindowInsets insets;
 	private boolean frameScheduled;
@@ -197,6 +200,17 @@ final class VelixView extends SurfaceView
 		return used;
 	}
 
+	/** アプリを開いたリンクを伝える。起動中なら、ホストができてから伝える。 */
+	void openLink(String link) {
+		if (host == 0) {
+			pendingLink = link;
+			return;
+		}
+
+		Native.openLink(host, link);
+		flush();
+	}
+
 	/** ホストを終わらせる。 */
 	void shutDown() {
 		finished = true;
@@ -244,6 +258,11 @@ final class VelixView extends SurfaceView
 
 		if (hasSurface) {
 			Native.surface(host, getHolder().getSurface());
+		}
+
+		if (pendingLink != null) {
+			Native.openLink(host, pendingLink);
+			pendingLink = null;
 		}
 
 		flush();

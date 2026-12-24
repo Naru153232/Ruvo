@@ -10,11 +10,23 @@
  */
 
 const MAX_CACHED_COLORS = 1024;
+/** @type {CanvasLineCap[]} 線の端の形。番号は src/wasm/renderer.rs と一致させること。 */
+const CAPS = ["butt", "round", "square"];
+/** @type {CanvasLineJoin[]} 線の角の形。番号は src/wasm/renderer.rs と一致させること。 */
+const JOINS = ["miter", "round", "bevel"];
 
 /**
  * Canvas 2D の描画対象。`shadow*` は変形の影響を受けないため、影だけ手で倍率を掛ける。
  *
  * @typedef {CanvasRenderingContext2D} Context
+ */
+
+/**
+ * 図形の塗り方。`matrix` は塗り方だけに掛ける変形で、楕円のグラデーションに使う。
+ *
+ * @typedef {object} Brush
+ * @property {string | CanvasGradient} style 色かグラデーション
+ * @property {[number, number, number, number, number, number] | null} matrix 変形
  */
 
 /** 1 つの canvas に 1 画面分の命令を描く。 */
@@ -34,6 +46,8 @@ export class CanvasRenderer {
 		this.layers = [];
 		/** @type {Map<number, string>} */
 		this.colors = new Map();
+		/** @type {Brush} `useColor` か `useGradient` で選んだ塗り方。 */
+		this.brush = { style: "#000", matrix: null };
 	}
 
 	/**
@@ -131,24 +145,165 @@ export class CanvasRenderer {
 	}
 
 	/**
-	 * 図形を線形グラデーションで塗る。
+	 * 続く図形を 1 色で塗るようにする。
 	 *
-	 * @param {Float32Array} shape 図形
-	 * @param {Float32Array} line 始点と終点
+	 * @param {number} color 色
+	 */
+	useColor(color) {
+		this.brush = { style: this.color(color), matrix: null };
+	}
+
+	/**
+	 * 続く図形をグラデーションで塗るようにする。
+	 *
+	 * @param {boolean} isRadial 円形なら真、線形なら偽
+	 * @param {Float32Array} place 線形なら始点と終点、円形なら中心と横と縦の半径
 	 * @param {Float32Array} offsets 色の位置
 	 * @param {Uint32Array} colors 色
 	 */
-	fillGradient(shape, line, offsets, colors) {
-		const [fromX, fromY, toX, toY] = line;
-		const gradient = this.context.createLinearGradient(fromX, fromY, toX, toY);
+	useGradient(isRadial, place, offsets, colors) {
+		const { context } = this;
+		const [x, y, a, b] = place;
+		const gradient = isRadial ? context.createRadialGradient(0, 0, 0, 0, 0, 1) : context.createLinearGradient(x, y, a, b);
 
 		offsets.forEach((offset, index) => {
 			gradient.addColorStop(Math.min(Math.max(offset, 0), 1), this.color(colors[index]));
 		});
+		// 半径 1 の円を、楕円の位置と大きさに合わせる。
+		this.brush = { style: gradient, matrix: isRadial ? [a, 0, 0, b, x, y] : null };
+	}
+
+	/**
+	 * 今のパスの内側を、選んだ塗り方で塗る。
+	 *
+	 * @param {CanvasFillRule} rule 重なる部分の塗り方
+	 */
+	fillWithBrush(rule) {
+		const { context, brush } = this;
+
+		context.fillStyle = brush.style;
+
+		if (!brush.matrix) {
+			context.fill(rule);
+			return;
+		}
+
+		// パスの座標は決まっているので、ここでの変形は塗り方だけに効く。
+		context.save();
+		context.transform(...brush.matrix);
+		context.fill(rule);
+		context.restore();
+	}
+
+	/**
+	 * 図形を、選んだ塗り方で塗る。
+	 *
+	 * @param {Float32Array} shape 図形
+	 */
+	fillShape(shape) {
 		this.context.beginPath();
 		this.addShape(shape);
-		this.context.fillStyle = gradient;
-		this.context.fill();
+		this.fillWithBrush("nonzero");
+	}
+
+	/**
+	 * パスの内側を、選んだ塗り方で塗る。
+	 *
+	 * @param {Float32Array} path 種類の番号と座標の並び
+	 * @param {CanvasFillRule} rule 重なる部分の塗り方
+	 */
+	fillPath(path, rule) {
+		this.context.beginPath();
+		this.addPath(path);
+		this.fillWithBrush(rule);
+	}
+
+	/**
+	 * パスに沿って、選んだ塗り方で線を引く。
+	 *
+	 * @param {Float32Array} path 種類の番号と座標の並び
+	 * @param {Float32Array} options 太さ、miter の上限、破線のずれ、端の形、角の形
+	 * @param {Float32Array} dash 線と隙間の長さの繰り返し
+	 */
+	strokePath(path, options, dash) {
+		const { brush } = this;
+		const { matrix } = brush;
+
+		// 変形すると線の太さも変わるので、別の描画対象に線を引いてから、その部分だけに色を付ける。
+		if (matrix) {
+			this.pushOpacity(1);
+		}
+
+		const { context } = this;
+		const [width, miterLimit, dashOffset, cap, join] = options;
+
+		context.lineWidth = width;
+		context.miterLimit = miterLimit;
+		context.lineDashOffset = dashOffset;
+		context.lineCap = CAPS[cap];
+		context.lineJoin = JOINS[join];
+		context.setLineDash([...dash]);
+		context.beginPath();
+		this.addPath(path);
+		context.strokeStyle = matrix ? "#000" : brush.style;
+		context.stroke();
+
+		if (matrix) {
+			this.tint(brush.style, matrix);
+			this.popOpacity();
+		}
+	}
+
+	/**
+	 * 今の描画対象の、すでに描いた部分だけに色を付ける。
+	 *
+	 * @param {string | CanvasGradient} style 色
+	 * @param {[number, number, number, number, number, number]} matrix 色に掛ける変形
+	 */
+	tint(style, matrix) {
+		const { context } = this;
+		const outer = context.getTransform();
+
+		context.save();
+		context.globalCompositeOperation = "source-in";
+		context.setTransform(1, 0, 0, 1, 0, 0);
+		context.beginPath();
+		context.rect(0, 0, context.canvas.width, context.canvas.height);
+		context.setTransform(outer);
+		context.transform(...matrix);
+		context.fillStyle = style;
+		context.fill();
+		context.restore();
+	}
+
+	/**
+	 * 直線と曲線の並びを今のパスに加える。番号は src/wasm/renderer.rs の `encode_path` と一致させること。
+	 *
+	 * @param {Float32Array} path 種類の番号と座標の並び
+	 */
+	addPath(path) {
+		const { context } = this;
+		let index = 0;
+		const next = () => path[index++];
+
+		while (index < path.length) {
+			switch (next()) {
+				case 0:
+					context.moveTo(next(), next());
+					break;
+				case 1:
+					context.lineTo(next(), next());
+					break;
+				case 2:
+					context.quadraticCurveTo(next(), next(), next(), next());
+					break;
+				case 3:
+					context.bezierCurveTo(next(), next(), next(), next(), next(), next());
+					break;
+				default:
+					context.closePath();
+			}
+		}
 	}
 
 	/**

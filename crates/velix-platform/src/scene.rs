@@ -44,6 +44,18 @@ pub enum Command {
 		points: [Point; 4],
 		color: Color,
 	},
+	/// 直線と曲線で囲んだ部分を塗る。閉じていない部分は、始点と結んで塗る。
+	Path {
+		path: Arc<VectorPath>,
+		rule: FillRule,
+		brush: Brush,
+	},
+	/// 直線と曲線に沿って線を引く。
+	Stroke {
+		path: Arc<VectorPath>,
+		stroke: Stroke,
+		brush: Brush,
+	},
 	/// ぼかした影。`blur` はCSSの値で、標準偏差はその半分。`cutout` の内側には描かない。
 	Shadow {
 		shape: RoundedRect,
@@ -84,6 +96,68 @@ pub enum Brush {
 		to: Point,
 		stops: Vec<(f32, Color)>,
 	},
+	/// `center` から外側への円形グラデーション。`radii` の楕円の上が位置1。半径は正の値。
+	Radial {
+		center: Point,
+		radii: Size,
+		stops: Vec<(f32, Color)>,
+	},
+}
+
+/// 直線と曲線をつないだ形。`Move` で始まり、`Close` の後も `Move` で始める。
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct VectorPath(pub Vec<PathSegment>);
+
+/// 今の点から次の点への移動。最後の値が次の点になる。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PathSegment {
+	Move(Point),
+	Line(Point),
+	/// 制御点が1つの曲線。
+	Quad(Point, Point),
+	/// 制御点が2つの曲線。
+	Cubic(Point, Point, Point),
+	Close,
+}
+
+/// 形が重なる部分の塗り方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FillRule {
+	#[default]
+	NonZero,
+	EvenOdd,
+}
+
+/// 線の引き方。線はパスを中央にして引く。
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stroke {
+	/// 正の値。
+	pub width: f32,
+	pub cap: LineCap,
+	pub join: LineJoin,
+	/// 尖らせる角の長さの、太さに対する上限。超えた角は切り落とす。
+	pub miter_limit: f32,
+	/// 線と隙間の長さの繰り返し。偶数個で、合計は正の値。空なら実線。
+	pub dash: Vec<f32>,
+	pub dash_offset: f32,
+}
+
+/// 線の端の形。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LineCap {
+	#[default]
+	Butt,
+	Round,
+	Square,
+}
+
+/// 線の角の形。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LineJoin {
+	#[default]
+	Miter,
+	Round,
+	Bevel,
 }
 
 /// 同じフォントと色の、位置が決まった字形の並び。
