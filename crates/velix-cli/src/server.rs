@@ -6,11 +6,17 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use tungstenite::handshake::server::{ErrorResponse, Request, Response};
+use tungstenite::protocol::WebSocketConfig;
 use tungstenite::{Message, WebSocket};
 use velix_protocol::{EngineMessage, PROTOCOL_VERSION};
 
 const MAX_CLIENTS: usize = 32;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+/// トークンを確かめる前に受け取る大きさの上限。正しい `hello` は数百バイトに収まる。
+const MAX_HELLO: usize = 4 * 1024;
+/// 端末の名前の上限。
+const MAX_PLATFORM: usize = 32;
 /// 受け取らなくなった Engine（一時停止中のアプリなど）は切る。再接続すれば全件が届く。
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -156,12 +162,47 @@ impl Server {
 	}
 }
 
+/// 開発用のページ以外から始まった、ブラウザの接続を断る。ネイティブのホストは Origin を送らない。
+///
+/// ほかのサイトのページも 127.0.0.1 へ接続でき、断らなければ受付のスレッドを占有できる。
+// 失敗の型は tungstenite が決める。
+#[allow(clippy::result_large_err)]
+fn check_origin(request: &Request, response: Response) -> Result<Response, ErrorResponse> {
+	let local = request.headers().get_all("origin").iter().all(|origin| {
+		origin
+			.to_str()
+			.ok()
+			.and_then(|origin| origin.strip_prefix("http://127.0.0.1:"))
+			.is_some_and(|port| port.parse::<u16>().is_ok())
+	});
+
+	if local {
+		return Ok(response);
+	}
+
+	let mut refused = ErrorResponse::new(None);
+
+	*refused.status_mut() = tungstenite::http::StatusCode::FORBIDDEN;
+	Err(refused)
+}
+
+/// 端末が名乗る名前は画面に出すため、短い英数字だけを認める。
+fn valid_platform(name: &str) -> bool {
+	!name.is_empty()
+		&& name.len() <= MAX_PLATFORM
+		&& name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
 /// hello のトークンと版が合う接続だけを返す。
 fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 	stream.set_nodelay(true).ok()?;
 	stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT)).ok()?;
 	stream.set_write_timeout(Some(WRITE_TIMEOUT)).ok()?;
-	let mut socket = tungstenite::accept(stream).ok()?;
+	let limits = WebSocketConfig::default()
+		.max_message_size(Some(MAX_HELLO))
+		.max_frame_size(Some(MAX_HELLO));
+	let mut socket =
+		tungstenite::accept_hdr_with_config(stream, check_origin, Some(limits)).ok()?;
 	let Message::Text(text) = socket.read().ok()? else {
 		return None;
 	};
@@ -171,7 +212,14 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 			protocol,
 			token: got,
 			platform,
-		}) if protocol == PROTOCOL_VERSION && got == token => {
+		}) if protocol == PROTOCOL_VERSION && got == token && valid_platform(&platform) => {
+			// 確かめた後は、長い記録も受け取れる既定の上限に戻す。
+			socket.set_config(|config| {
+				let default = WebSocketConfig::default();
+
+				config.max_message_size = default.max_message_size;
+				config.max_frame_size = default.max_frame_size;
+			});
 			// 未着の端末を待つと、その台数に比例して保存の受け付けが遅れる。
 			socket.get_ref().set_nonblocking(true).ok()?;
 			Some(Client {
@@ -191,5 +239,67 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 
 			None
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use tungstenite::client::IntoClientRequest;
+
+	/// `origin` を付けて接続し、`hello` を送った後に参加できたかを返す。
+	fn joins(origin: Option<&str>, hello: &str) -> bool {
+		let mut server = Server::start().unwrap();
+		let mut request = server.url().into_client_request().unwrap();
+
+		if let Some(origin) = origin {
+			request
+				.headers_mut()
+				.insert("origin", origin.parse().unwrap());
+		}
+
+		let Ok((mut socket, _)) = tungstenite::connect(request) else {
+			return false;
+		};
+		let hello = hello.replace("TOKEN", &server.token);
+		let _ = socket.send(Message::text(hello));
+
+		// 参加できれば届き、断られれば切れるまで待つ。
+		for _ in 0..200 {
+			if server
+				.poll()
+				.iter()
+				.any(|event| matches!(event, Event::Joined(..)))
+			{
+				return true;
+			}
+
+			std::thread::sleep(Duration::from_millis(5));
+		}
+
+		false
+	}
+
+	/// ほかのサイトのページ、長すぎる `hello`、画面を乱す名前を断る。
+	#[test]
+	fn refuses_foreign_pages_and_bad_hello() {
+		let hello = EngineMessage::hello("TOKEN", "web").to_json();
+
+		assert!(joins(None, &hello));
+		assert!(joins(Some("http://127.0.0.1:3000"), &hello));
+
+		for origin in [
+			"https://example.com",
+			"null",
+			"http://127.0.0.1.example.com",
+			"http://127.0.0.1:80@example.com",
+		] {
+			assert!(!joins(Some(origin), &hello), "{origin}");
+		}
+
+		assert!(!joins(None, &format!("{hello}{}", " ".repeat(MAX_HELLO))));
+		let odd = EngineMessage::hello("TOKEN", "web\u{1b}[2J").to_json();
+
+		assert!(!joins(None, &odd));
 	}
 }

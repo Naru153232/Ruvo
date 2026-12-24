@@ -395,6 +395,24 @@ impl State {
 	}
 }
 
+/// 端末の表示を変える制御文字を、見える形に直す。改行とタブは残す。
+///
+/// アプリの記録には、通信で受け取った文字も入る。そのまま出すと、画面の消去や、
+/// 端末によってはクリップボードの書き換えに使われる。
+fn printable(text: &str) -> String {
+	let mut output = String::with_capacity(text.len());
+
+	for c in text.chars() {
+		if c.is_control() && c != '\n' && c != '\t' {
+			output.extend(c.escape_unicode());
+		} else {
+			output.push(c);
+		}
+	}
+
+	output
+}
+
 /// Engine からの返事を表示する。
 fn report(platform: &str, message: EngineMessage) {
 	match message {
@@ -406,11 +424,12 @@ fn report(platform: &str, message: EngineMessage) {
 		}
 		EngineMessage::Error(error) => {
 			let (place, stack) = (error.place(), error.stack_text());
+			let text = format!("{place} {}{stack}", error.message);
 
-			eprintln!("エラー ({platform}) {place} {}{stack}", error.message);
+			eprintln!("エラー ({platform}) {}", printable(&text));
 		}
 		EngineMessage::Log { level, message } => {
-			eprintln!("[{platform}] {}: {message}", level.name());
+			eprintln!("[{platform}] {}: {}", level.name(), printable(&message));
 		}
 		EngineMessage::Hello { .. } => {}
 	}
@@ -420,6 +439,16 @@ fn report(platform: &str, message: EngineMessage) {
 mod tests {
 	use super::*;
 	use std::fs;
+
+	/// 改行とタブだけを残し、端末への命令になる文字は見える形にする。
+	#[test]
+	fn log_keeps_terminal_intact() {
+		assert_eq!(printable("一行目\n\t二行目"), "一行目\n\t二行目");
+		assert_eq!(
+			printable("a\u{1b}]52;c;AA\u{7}\r\u{9b}2J"),
+			"a\\u{1b}]52;c;AA\\u{7}\\u{d}\\u{9b}2J"
+		);
+	}
 
 	/// 同じプロジェクトの別表記でも領域を統一し、別プロジェクトとは区別する。
 	#[test]
