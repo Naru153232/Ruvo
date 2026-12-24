@@ -1,12 +1,12 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
-import { Fragment } from "velix/jsx-runtime";
+import { ErrorBoundary, Fragment } from "velix/jsx-runtime";
 import type { Child, VNode } from "velix/jsx-runtime";
 import { observe, outdated, raise, read, retain, runAll, unwatch, watch } from "velix/reactive";
 import type { Dependencies, Scope } from "velix/reactive";
 import { diffProps } from "velix/props";
 import { runtime, setFlush } from "velix/runtime";
-import type { Hooks, Instance, Pass } from "velix/runtime";
-import { runComponent } from "velix/state";
+import type { Hooks, Instance, Pass, State, StateCell } from "velix/runtime";
+import { runComponent, state } from "velix/state";
 
 type Group = Extract<Instance, { kind: "group" }>;
 
@@ -343,6 +343,86 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 	return instance;
 }
 
+type Failure = { error: unknown } | null;
+
+/** 途中で失敗した評価が加えた操作を取り消すための位置。 */
+function mark(pass: Pass): () => void {
+	const { ops, effects, cleanups, evaluated, released, scope } = pass;
+	const lengths = [ops, effects, cleanups, evaluated, released].map((list) => list.length);
+
+	return () => {
+		[ops, effects, cleanups, evaluated, released].forEach((list, i) => {
+			list.length = lengths[i]!;
+		});
+		pass.scope = scope;
+	};
+}
+
+/**
+ * 子の描画で例外が出たら、その子の操作を取り消して代わりの表示にする。
+ * `reset` を呼ぶまで子は作り直さない。`partial` は、子の中の予約だけを評価する場合。
+ */
+function boundary(pass: Pass, node: VNode, before: Group | null, partial = false): Instance {
+	const outer = pass.scope;
+	const scope: Scope = before?.scope ?? { parent: outer, dependencies: new Map() };
+	const found = before?.hooks.get("failure");
+	const failure = found?.kind === "state"
+		? (found as unknown as State<Failure>)
+		: state<Failure>(null);
+	const hooks: Hooks = new Map([["failure", failure as unknown as StateCell]]);
+	const { fallback, onError, children: content } = node.props;
+
+	/** 失敗を消して、子を最初から作り直す。 */
+	const reset = (): void => {
+		failure.value = null;
+	};
+
+	/** 代わりの表示を作る。ここで投げた例外は、外側の境界に届く。 */
+	const recover = (error: unknown): Instance[] =>
+		reconcileList(pass, before?.children ?? [], [
+			{ type: Fragment, props: { children: fallback(error, reset) }, key: "velix-fallback" },
+		]);
+
+	/** 子を作り、失敗したら代わりの表示に切り替える。 */
+	const guard = (work: () => Instance[]): Instance[] => {
+		const restore = mark(pass);
+
+		try {
+			return work();
+		} catch (error) {
+			restore();
+			failure.value = { error };
+			onError?.(error);
+			return recover(error);
+		}
+	};
+
+	pass.scope = scope;
+
+	let instance: Instance;
+
+	if (partial && before) {
+		const children = guard(() => before.children.map((child) => revisit(pass, child)));
+
+		instance = children.every((child, i) => child === before.children[i])
+			? before
+			: { ...before, children };
+	} else {
+		instance = track(pass, scope, before !== null, () => {
+			const failed = failure.value;
+			const children = failed
+				? recover(failed.error)
+				: guard(() => reconcileList(pass, before?.children ?? [], [content]));
+
+			return { kind: "group", type: node.type, key: node.key, hooks, children, node, scope };
+		});
+	}
+
+	pass.scope = outer;
+
+	return instance;
+}
+
 /** 要素の指定が変わらない部分から、予約された範囲だけを探して評価する。 */
 function revisit(pass: Pass, instance: Instance): Instance {
 	if (instance.kind === "empty" || instance.kind === "text") {
@@ -351,11 +431,18 @@ function revisit(pass: Pass, instance: Instance): Instance {
 
 	if (instance.kind === "group" && instance.scope) {
 		if (pass.stale.has(instance.scope)) {
-			return evaluate(pass, instance.node, instance);
+			return instance.node.type === ErrorBoundary
+				? boundary(pass, instance.node, instance)
+				: evaluate(pass, instance.node, instance);
 		}
 
 		if (!pass.path.has(instance.scope)) {
 			return instance;
+		}
+
+		// 子だけを評価する場合の例外も受け止める。
+		if (instance.node.type === ErrorBoundary) {
+			return boundary(pass, instance.node, instance, true);
 		}
 	}
 
@@ -400,6 +487,10 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 
 	if (typeof node.type !== "string") {
 		const before = old?.kind === "group" ? old : null;
+
+		if (node.type === ErrorBoundary) {
+			return boundary(pass, node, before);
+		}
 
 		if (node.type === Fragment) {
 			const children = reconcileList(pass, before?.children ?? [], toList(node.props.children));

@@ -308,6 +308,31 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/form.ts"),
 	),
 	(
+		"velix/i18n",
+		"i18n.ts",
+		include_str!("../../../packages/velix/src/i18n.ts"),
+	),
+	(
+		"velix/theme",
+		"theme.ts",
+		include_str!("../../../packages/velix/src/theme.ts"),
+	),
+	(
+		"velix/resource",
+		"resource.ts",
+		include_str!("../../../packages/velix/src/resource.ts"),
+	),
+	(
+		"velix/persisted",
+		"persisted.ts",
+		include_str!("../../../packages/velix/src/persisted.ts"),
+	),
+	(
+		"velix/feedback",
+		"feedback.ts",
+		include_str!("../../../packages/velix/src/feedback.ts"),
+	),
+	(
 		"velix/overlay",
 		"overlay.ts",
 		include_str!("../../../packages/velix/src/overlay.ts"),
@@ -402,11 +427,16 @@ fn implementation(
 		("velix", "animate" | "spring") => Some("velix/animation"),
 		("velix", "Canvas") => Some("velix/canvas"),
 		("velix", "createForm") => Some("velix/form"),
+		("velix", "createI18n" | "systemLocale") => Some("velix/i18n"),
+		("velix", "createTheme") => Some("velix/theme"),
+		("velix", "useResource") => Some("velix/resource"),
+		("velix", "persisted") => Some("velix/persisted"),
+		("velix", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => Some("velix/feedback"),
 		("velix", "VirtualList") => Some("velix/list"),
 		(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
-			| "createElement" | "batch" | "computed" | "effect" | "state" | "useEffect"
+			| "createElement" | "ErrorBoundary" | "batch" | "computed" | "effect" | "state" | "useEffect"
 			| "useState" | "View" | "Text" | "Button" | "Input" | "TextArea" | "Image",
 		) => Some("velix/core"),
 		(
@@ -419,7 +449,7 @@ fn implementation(
 		}
 		("velix", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("velix/overlay"),
 		("velix", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("velix/picker"),
-		("velix/device", "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
+		("velix/device", "AppState" | "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
 		("velix/device", "DeviceError") => Some("velix/operation"),
 		("velix/device", "Location") => Some("velix/location"),
 		("velix/device", "Network") => Some("velix/network"),
