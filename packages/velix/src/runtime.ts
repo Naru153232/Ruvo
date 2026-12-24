@@ -84,7 +84,7 @@ export type Fold = {
 };
 
 export type AppEvent =
-	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu" | "link";
+	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu" | "link" | "notification";
 
 export type Cleanup = void | (() => void);
 
@@ -154,6 +154,8 @@ export type Runtime = {
 	engine: Engine | null;
 	/** OS から届き、まだどの画面も開いていないリンク。最後の一件だけを保つ。 */
 	link?: string;
+	/** 押されたが、まだ購読先のない通知。最後の一件だけを保つ。 */
+	pressed?: { id?: string | null; link?: string | null };
 	/** 保存した画面履歴を読み終えたか。再評価では読み直さない。 */
 	historyRead?: boolean;
 	flush?: () => void;

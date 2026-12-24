@@ -7,10 +7,34 @@ use std::sync::Weak;
 pub enum NotificationAction {
 	Query,
 	Request,
-	Show { title: String, body: String },
+	Show {
+		title: String,
+		body: String,
+	},
+	/// 識別子、押したときのリンク、バッジ、日時を指定して投稿か予約をする。
+	Post(Notice),
+	/// 識別子の通知を、予約と表示済みの両方から消す。`None` はこのアプリの全件。
+	Cancel(Option<String>),
+	/// アプリのアイコンのバッジを変える。0 で消す。
+	Badge(u32),
 }
 
-/// 許可状態の返答と、OS が投稿を受け付けたことを区別する。
+/// 投稿か予約をする通知。値は Engine で検査済み。
+#[derive(Debug, PartialEq, Eq)]
+pub struct Notice {
+	/// アプリが付けた識別子。同じ識別子の通知を置き換える。`None` は即時通知の共通の枠。
+	pub id: Option<String>,
+	pub title: String,
+	pub body: String,
+	/// 押したときに開くリンク。ホストはリンク起動と同じ経路で Engine に渡す。
+	pub link: Option<String>,
+	/// 表示と同時に変えるバッジの数。
+	pub badge: Option<u32>,
+	/// 表示する UNIX 時刻 (ミリ秒)。`None` か過去なら、すぐに出す。
+	pub at: Option<u64>,
+}
+
+/// 許可状態の返答と、OS が投稿、予約、取り消し、バッジの変更を受け付けたことを区別する。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotificationOutcome {
 	Prompt,

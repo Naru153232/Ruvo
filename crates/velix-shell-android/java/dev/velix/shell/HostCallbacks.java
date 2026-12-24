@@ -69,7 +69,8 @@ interface HostCallbacks {
 	boolean supportsNotifications();
 
 	/** 受け付けた場合は UI スレッドで後から結果を通知する。 */
-	boolean startNotification(long token, int action, String title, String body);
+	boolean startNotification(long token, int action, String title, String body, String id,
+			String link, int badge, long at);
 
 	/** 未処理の通知を取り消す。 */
 	void cancelNotification(long token);

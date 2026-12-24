@@ -35,6 +35,7 @@
 		</activity>
 		<!-- VELIX_CLIPBOARD -->
 		<!-- VELIX_WIDGETS -->
+		<!-- VELIX_NOTIFICATION_RECEIVER -->
 		<!-- 折りたたみ端末の折り目を読む OS の拡張。ない端末でもインストールできる。 -->
 		<uses-library
 			android:name="androidx.window.extensions"

@@ -1,18 +1,26 @@
 // 端末内のローカル通知。確認と投稿を分け、アプリの起動だけでは許可を求めない。
+// 予約、取り消し、バッジ、押したときの受け取りにも対応する。
+import { onAppEvent } from "velix/app";
 import { DeviceError, deviceError, host, submit, takeGesture, task } from "velix/operation";
 import type { DeviceTask, Fail, Finish } from "velix/operation";
 import { runtime } from "velix/runtime";
-import { permissionState, validateMessage, validateName } from "velix/notification-data";
+import {
+	permissionState, validateBadge, validateId, validateMessage, validateName,
+} from "velix/notification-data";
 import type {
-	NotificationMessage, NotificationService, PermissionManager, PermissionName, PermissionState,
+	NotificationMessage, NotificationPress, NotificationService, PermissionManager, PermissionName,
+	PermissionState, ValidNotification,
 } from "velix/notification-data";
 
 export type {
-	NotificationMessage, NotificationService, PermissionManager, PermissionName, PermissionState,
+	NotificationMessage, NotificationPress, NotificationService, PermissionManager, PermissionName,
+	PermissionState,
 } from "velix/notification-data";
 
+type WebNotice = { onclick: (() => void) | null; close?(): void };
+
 type WebNotifications = {
-	new(title: string, options: { body: string; silent: boolean; tag: string }): object;
+	new(title: string, options: { body: string; silent: boolean; tag: string }): WebNotice;
 	readonly permission: string;
 	requestPermission(): Promise<string>;
 };
@@ -20,8 +28,15 @@ type WebNotifications = {
 type Browser = {
 	Notification?: WebNotifications;
 	isSecureContext?: boolean;
-	navigator?: { userActivation?: { isActive: boolean } };
+	navigator?: {
+		userActivation?: { isActive: boolean };
+		setAppBadge?(count: number): Promise<void>;
+		clearAppBadge?(): Promise<void>;
+	};
 };
+
+/** このページで出した Web の通知。取り消しに使う。 */
+const shown = new Map<string, WebNotice>();
 
 /** 安全な接続で標準の通知 API がある場合に限りブラウザを利用する。 */
 function browserNotifications(): WebNotifications | undefined {
@@ -126,6 +141,107 @@ export const Permissions: PermissionManager = {
 	},
 };
 
+/** ブラウザの通知が押されたら、ネイティブと同じ順で購読先と Router に伝える。 */
+function webPress(id: string | undefined, link: string | undefined): void {
+	/** アプリ全体の購読先に渡す。 */
+	const notify = (type: string, payload: object): void => {
+		for (const listener of [...(runtime.listeners.get(type) ?? [])]) {
+			listener({ ...payload, type, preventDefault: () => undefined });
+		}
+	};
+
+	runtime.pressed = { id, link };
+	notify("notification", { id, link });
+
+	if (link) {
+		runtime.link = link;
+		notify("link", { url: link });
+	}
+}
+
+/** ブラウザは予約できないので、すぐに出す通知だけを扱う。 */
+function webShow(message: ValidNotification): void {
+	const api = browserNotifications();
+
+	if (!api) {
+		throw new DeviceError("unavailable");
+	}
+
+	if (message.at !== undefined && message.at > Date.now()) {
+		throw new DeviceError("unavailable");
+	}
+
+	if (api.permission !== "granted") {
+		throw new DeviceError("denied");
+	}
+
+	const { id, link, title, body, badge } = message;
+	const tag = id === undefined ? "velix.local" : "velix.app." + id;
+
+	try {
+		const notice = new api(title, { body, silent: true, tag });
+
+		notice.onclick = () => webPress(id, link);
+
+		shown.set(tag, notice);
+	} catch (error) {
+		if (error instanceof TypeError) {
+			throw new DeviceError("unavailable");
+		}
+
+		throw error;
+	}
+
+	if (badge !== undefined) {
+		// 通知は出せたので、アイコンの数を変えられないブラウザでも失敗にしない。
+		webBadge(badge)?.catch(() => undefined);
+	}
+}
+
+/** 対応するブラウザだけがアイコンの数を変える。 */
+function webBadge(count: number): Promise<void> | undefined {
+	const navigator = (globalThis as unknown as Browser).navigator;
+
+	return count === 0 ? navigator?.clearAppBadge?.() : navigator?.setAppBadge?.(count);
+}
+
+/** 結果に値のない依頼をホストに送る。 */
+function send(finish: Finish<void>, fail: Fail, args: unknown[]): () => void {
+	const engine = host();
+
+	if (!engine || !available()) {
+		throw new DeviceError("unavailable");
+	}
+
+	return submit(engine, "notification", args, {
+		finish: (value) => value === null ? finish() : fail(new DeviceError("io")), fail,
+	});
+}
+
+/** 取り消しは許可画面を出さないので、いつでも呼べる。 */
+function remove(all: boolean, id?: unknown): DeviceTask<void> {
+	return task<void>((finish, fail) => {
+		const tag = all ? undefined : "velix.app." + validateId(id);
+
+		if (!available()) {
+			throw new DeviceError("unavailable");
+		}
+
+		if (host()?.hostInfo?.name !== "web") {
+			return send(finish, fail, all ? ["removeAll"] : ["remove", id]);
+		}
+
+		for (const [key, notice] of [...shown]) {
+			if (tag === undefined || key === tag) {
+				notice.close?.();
+				shown.delete(key);
+			}
+		}
+
+		return finish();
+	});
+}
+
 export const Notifications: NotificationService = {
 	isAvailable: available,
 	/** 権限がないときは通知の投稿を拒否する。許可画面は自動で開かない。 */
@@ -133,7 +249,7 @@ export const Notifications: NotificationService = {
 		const gesture = runtime.gesture;
 
 		return task<void>((finish, fail) => {
-			const { title, body } = validateMessage(message);
+			const valid = validateMessage(message);
 			const engine = host();
 
 			if (!engine || !available()) {
@@ -143,33 +259,63 @@ export const Notifications: NotificationService = {
 			takeGesture(gesture, "prompt");
 
 			if (engine.hostInfo?.name !== "web") {
-				return submit(engine, "notification", ["show", title, body], {
-					finish: (value) => value === null ? finish() : fail(new DeviceError("io")), fail,
-				});
+				const { title, body, ...extra } = valid;
+				// 追加の指定がなければ、従来の即時通知をそのまま使う。
+				const args = Object.keys(extra).length === 0 ? ["show", title, body] : ["post", valid];
+
+				return send(finish, fail, args);
 			}
 
 			checkActivation();
-			const api = browserNotifications();
+			webShow(valid);
+			return finish();
+		});
+	},
+	/** 識別子の通知を消す。 */
+	cancel(id: string): DeviceTask<void> {
+		return remove(false, id);
+	},
+	/** このアプリの通知をすべて消す。 */
+	cancelAll(): DeviceTask<void> {
+		return remove(true);
+	},
+	/** アイコンの数を変える。ネイティブでは通知の許可が必要。 */
+	setBadge(count: number): DeviceTask<void> {
+		return task<void>((finish, fail) => {
+			const valid = validateBadge(count);
 
-			if (!api) {
+			if (!available()) {
 				throw new DeviceError("unavailable");
 			}
 
-			if (api.permission !== "granted") {
-				throw new DeviceError("denied");
+			if (host()?.hostInfo?.name !== "web") {
+				return send(finish, fail, ["badge", valid]);
 			}
 
-			try {
-				new api(title, { body, silent: true, tag: "velix.local" });
-			} catch (error) {
-				if (error instanceof TypeError) {
-					throw new DeviceError("unavailable");
-				}
+			const changed = webBadge(valid);
 
-				throw error;
+			if (!changed) {
+				throw new DeviceError("unavailable");
 			}
 
-			return finish();
+			changed.then(() => finish(), (error: unknown) => fail(deviceError(error)));
+			return undefined;
 		});
+	},
+	/** 起動のもとになった押下は、最初の購読で一度だけ受け取る。 */
+	onPress(listener: (press: NotificationPress) => void): () => void {
+		/** 値のない項目は省いて渡す。 */
+		const receive = ({ id, link }: { id?: string | null; link?: string | null }): void => {
+			runtime.pressed = undefined;
+			listener({ ...(id ? { id } : {}), ...(link ? { link } : {}) });
+		};
+		const stop = onAppEvent("notification", receive);
+		const waiting = runtime.pressed;
+
+		if (waiting) {
+			receive(waiting);
+		}
+
+		return stop;
 	},
 };

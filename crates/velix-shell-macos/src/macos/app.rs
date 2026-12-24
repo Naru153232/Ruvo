@@ -8,7 +8,11 @@
 
 use std::cell::{OnceCell, RefCell};
 
+#[cfg(feature = "notifications")]
+use objc2::Message;
 use objc2::rc::Retained;
+#[cfg(feature = "notifications")]
+use objc2::rc::Weak;
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
@@ -65,8 +69,13 @@ define_class!(
 		#[unsafe(method(applicationDidFinishLaunching:))]
 		fn did_finish_launching(&self, _notification: &NSNotification) {
 			menu::install(self.mtm(), &app_name());
+			// 通知から開いた場合の押下を受け取れるよう、起動の間に受け口を登録する。
+			#[cfg(feature = "notifications")]
+			velix_notifications_apple::listen(self.mtm());
 			self.open_window();
 			self.flush_links();
+			#[cfg(feature = "notifications")]
+			self.watch_notifications();
 		}
 
 		/// リンクで開かれた。停止中のアプリを開いたときは、起動が終わる前に届く。
@@ -201,6 +210,43 @@ impl AppDelegate {
 		#[allow(deprecated)]
 		NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
 		view.start();
+	}
+
+	/// 通知が押されたら Engine に渡せるようにする。
+	#[cfg(feature = "notifications")]
+	fn watch_notifications(&self) {
+		let delegate = Weak::from_retained(&self.retain());
+
+		velix_notifications_apple::set_wake(
+			self.mtm(),
+			Box::new(move || {
+				if let Some(delegate) = delegate.load() {
+					delegate.flush_notifications();
+				}
+			}),
+		);
+	}
+
+	/// 押された通知を Engine に渡し、隠れているウィンドウを前に出す。
+	#[cfg(feature = "notifications")]
+	fn flush_notifications(&self) {
+		let Some(screen) = self.ivars().screen.get() else {
+			return;
+		};
+		let pressed = velix_notifications_apple::take_pressed(self.mtm());
+
+		if pressed.is_empty() {
+			return;
+		}
+
+		for (id, link) in pressed {
+			screen.view.drive(|host| {
+				host.engine
+					.open_notification(id.as_deref(), link.as_deref())
+			});
+		}
+
+		screen.window.makeKeyAndOrderFront(None);
 	}
 
 	/// 届いているリンクを順番に Engine へ渡し、隠れているウィンドウを前に出す。

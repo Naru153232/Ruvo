@@ -71,6 +71,48 @@ function send() {
 }
 ```
 
+## 予約、取り消し、バッジ、押したときの受け取り
+
+この節の機能はビルドもテストもしていません。
+
+```ts
+/** 1 時間後の通知を予約し、押したら在庫の画面を開く。 */
+import { Notifications } from "velix/notifications";
+
+/** 予約のボタンから直接呼び出す。 */
+function reserve() {
+	return Notifications.show({
+		id: "tea-time",
+		title: "お茶の時間",
+		link: "teashop://tea/leaf",
+		badge: 1,
+		at: Date.now() + 60 * 60 * 1000,
+	});
+}
+
+/** 予約を取りやめ、アイコンの数を消す。 */
+async function cancel() {
+	await Notifications.cancel("tea-time");
+	await Notifications.setBadge(0);
+}
+
+/** 押された通知を受け取る。戻り値を呼ぶと解除する。 */
+const stop = Notifications.onPress(({ id, link }) => console.log(id, link));
+```
+
+| 操作 | 結果 |
+|---|---|
+| `show({ ..., id, link, badge, at })` | `id` は英数字と `.`、`_`、`-` の 64 文字まで。同じ `id` は置き換えます。`at` は 1 年先まで。過去ならすぐに出します。 |
+| `cancel(id)`、`cancelAll()` | 予約中と表示済みの両方を消します。許可画面は出ません。 |
+| `setBadge(count)` | 0 から 9999。0 で消します。 |
+| `onPress(listener)` | 押されるたびに `{ id, link }` を渡します。アプリを起動した押下は、最初の登録で受け取ります。 |
+
+`link` を付けた通知を押すと、[OS のリンク](router.md#os-のリンクからアプリを開く)と同じ経路で画面が開きます。`Router` の `linkPrefixes` で許可した接頭辞だけが開きます。
+
+- **iOS と macOS**: 予約は最大 64 件です。バッジの変更は iOS 16、macOS 13 以降です。
+- **Android**: 予約は最大 64 件で、省電力の扱いにより少し遅れます。再起動とアプリの更新の後は予約し直します。アイコンの数だけを変える標準の API がないので、`setBadge` は `unavailable` です。`badge` は通知の件数表示にだけ使います。
+- **Web**: 予約できません(`at` が先の日時なら `unavailable`)。押下はページが開いている間だけ受け取ります。
+
 | 操作 | 結果 |
 |---|---|
 | `Permissions.isAvailable("notifications")`、`Notifications.isAvailable()` | 実行環境に通知の窓口があるかを返します。利用者の同意は別に調べます。 |
@@ -85,11 +127,11 @@ function send() {
 
 ## 環境による違い
 
-- **iOS と macOS** では [Apple の通知設定](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications) を使います。許可の対象は表示です。バンドル識別子を持たない Mac の開発用コマンドでは非対応です。`velix build macos` が作るアプリで確認してください。暫定的な許可や集中モードでは表示方法が変わります。設定の読み取りで返答がないときは 2 秒後に一度だけ再照会し、8 秒で `io` になります。許可画面で利用者の回答を待つ時間に制限はありません。
+- **iOS と macOS** では [Apple の通知設定](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications) を使います。許可の対象は表示とバッジです。バンドル識別子を持たない Mac の開発用コマンドでは非対応です。`velix build macos` が作るアプリで確認してください。暫定的な許可や集中モードでは表示方法が変わります。設定の読み取りで返答がないときは 2 秒後に一度だけ再照会し、8 秒で `io` になります。許可画面で利用者の回答を待つ時間に制限はありません。
 - **Android** では [Android 13 以降の実行時権限](https://developer.android.com/develop/ui/compose/notifications/notification-permission) とアプリ、チャンネルの設定を確認します。通知を使う同梱版だけが `POST_NOTIFICATIONS` を宣言します。ユーザーが回答したことをアプリ専用の設定に記録し、許可そのものは毎回 OS に確認します。
 - **Web** では [ブラウザの通知 API](https://developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static) を使います。HTTPS またはローカルの安全な環境が必要です。ブラウザが設定を管理し、通知の作成を拒否する場合もあります。サービスワーカーが必要なブラウザでの投稿は未対応です。
 - **ヘッドレス** では非対応です。`velix/notification-mock` はどの環境でも使えます。代役だけを使う同梱版には OS の通知権限を加えません。
 
-一件の識別子は `velix.local` に固定しています。通知の表示方法や同じ識別子の扱いは OS によって異なります。プッシュ配信、予約、通知タップでの画面遷移には対応していません。開発ホストはほかのプロジェクトと許可状態を共有し得ます。別々に試すにはアプリごとに識別子を指定してビルドしてください。
+一件の識別子は `velix.local` に固定しています。通知の表示方法や同じ識別子の扱いは OS によって異なります。識別子を省いた場合の名前です。サーバーからのプッシュ配信には対応していません。開発ホストはほかのプロジェクトと許可状態を共有し得ます。別々に試すにはアプリごとに識別子を指定してビルドしてください。
 
 [設計判断](../decisions/notifications.md) ・ [仮想端末での検査](../mobile-testing.md) ・ [SDK の実装](../../packages/velix/src/notifications.ts)

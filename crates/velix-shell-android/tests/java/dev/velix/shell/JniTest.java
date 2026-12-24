@@ -70,7 +70,8 @@ final class JniTest implements HostCallbacks {
 
 	/** OS に依頼せず引数を記録する。 */
 	@Override
-	public boolean startNotification(long token, int action, String title, String body) {
+	public boolean startNotification(long token, int action, String title, String body, String id,
+			String link, int badge, long at) {
 		notification = token;
 		notice = action + title + body;
 		return true;
