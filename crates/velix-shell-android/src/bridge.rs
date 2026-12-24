@@ -302,6 +302,12 @@ impl Services for JavaServices {
 		media::control(self, id, command);
 	}
 
+	/// 動画の表示を置き換える。
+	#[cfg(feature = "video")]
+	fn set_overlays(&self, values: &[f64]) {
+		media::set_overlays(self, values);
+	}
+
 	/// システムの撮影機能の有無を返す。
 	#[cfg(feature = "camera")]
 	fn supports_camera(&self) -> bool {

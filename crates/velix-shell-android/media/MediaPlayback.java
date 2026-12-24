@@ -112,9 +112,14 @@ final class MediaPlayback implements VelixView.Media {
 
 	/** 変化を、Engine の処理が終わった後に知らせる。 */
 	private void send(long id, int kind, double value) {
+		send(id, kind, value, 0, 0);
+	}
+
+	/** 大きさも付けて知らせる。大きさは動画の準備ができたときだけ使う。 */
+	private void send(long id, int kind, double value, int width, int height) {
 		handler.post(() -> {
 			if (!closed && items.containsKey(id)) {
-				view.mediaEvent(id, kind, value, 0, 0);
+				view.mediaEvent(id, kind, value, width, height);
 			}
 		});
 	}
@@ -165,7 +170,8 @@ final class MediaPlayback implements VelixView.Media {
 		item.prepared = true;
 		int duration = item.player.getDuration();
 
-		send(id, READY, duration < 0 ? -1 : duration / 1000.0);
+		send(id, READY, duration < 0 ? -1 : duration / 1000.0, item.player.getVideoWidth(),
+				item.player.getVideoHeight());
 
 		if (item.target >= 0) {
 			item.player.seekTo(item.target);
@@ -337,6 +343,28 @@ final class MediaPlayback implements VelixView.Media {
 
 		hasFocus = false;
 		audio.abandonAudioFocusRequest(focus);
+	}
+
+	/** 動画を映す先を変える。null なら映さず、音だけを続ける。 */
+	@Override
+	public void setSurface(long id, android.view.Surface surface) {
+		Item item = items.get(id);
+
+		if (item != null) {
+			item.player.setSurface(surface);
+		}
+	}
+
+	/** 動画の縦横の画素数。分からなければ 0。 */
+	@Override
+	public int[] videoSize(long id) {
+		Item item = items.get(id);
+
+		if (item == null || !item.prepared) {
+			return new int[] {0, 0};
+		}
+
+		return new int[] {item.player.getVideoWidth(), item.player.getVideoHeight()};
 	}
 
 	/** 画面を閉じるときに、すべて止めて手放す。 */

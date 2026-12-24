@@ -61,6 +61,7 @@ impl UpdateSet {
 			features.biometrics |= module.id == "velix/biometrics";
 			features.share |= module.id == "velix/share";
 			features.audio |= module.id == "velix/audio";
+			features.video |= module.id == "velix/video";
 			features.widgets |= module.id == "velix/widgets";
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));

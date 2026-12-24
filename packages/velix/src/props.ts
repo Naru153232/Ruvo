@@ -48,6 +48,13 @@ function propValue(name: string, value: unknown): PropValue {
 	return String(value);
 }
 
+/** JSX の `style` を CSS の宣言の文字列にする。なければ空文字列。 */
+export function styleText(style: unknown): string {
+	const text = propValue("style", style);
+
+	return typeof text === "string" ? text : "";
+}
+
 /** Engine に送る属性かどうか。 */
 const isProp = (name: string) =>
 	name !== "children" && name !== "key" && name !== "className" && !/^on[A-Z]/.test(name);

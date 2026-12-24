@@ -64,6 +64,11 @@ impl HostView {
 
 	/// 依頼を AppKit に反映する。Engine を借りていないので、AppKit が読み返してもよい。
 	fn apply(&self, requests: Requests) {
+		#[cfg(feature = "video")]
+		if let Some(list) = requests.overlays {
+			self.apply_overlays(list);
+		}
+
 		#[cfg(feature = "notifications")]
 		if let Some(request) = requests.notification {
 			velix_notifications_apple::start(

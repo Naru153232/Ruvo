@@ -12,6 +12,8 @@ mod cursor;
 mod event;
 mod host;
 mod menu;
+#[cfg(feature = "video")]
+mod overlay;
 mod picture;
 mod platform;
 mod requests;

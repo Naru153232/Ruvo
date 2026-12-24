@@ -66,6 +66,7 @@ impl Build {
 			biometrics: requested.biometrics && matches!(self.platform, "ios" | "macos"),
 			share: requested.share && matches!(self.platform, "ios" | "macos"),
 			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
+			video: requested.video && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
@@ -160,6 +161,10 @@ impl Build {
 
 		if self.features.audio {
 			features.push_str(",audio");
+		}
+
+		if self.features.video {
+			features.push_str(",video");
 		}
 
 		if self.features.widgets {

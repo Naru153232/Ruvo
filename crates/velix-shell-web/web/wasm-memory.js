@@ -48,6 +48,17 @@ export class WasmMemory {
 	}
 
 	/**
+	 * 64 ビット浮動小数点数の並びを写し取る。
+	 *
+	 * @param {number} pointer 先頭の番地。8 の倍数
+	 * @param {number} count 要素数
+	 * @returns {Float64Array} 写し
+	 */
+	copyDoubles(pointer, count) {
+		return new Float64Array(this.exports.memory.buffer, pointer, count).slice();
+	}
+
+	/**
 	 * 32 ビット浮動小数点数の並びを読む。
 	 *
 	 * @param {number} pointer 先頭の番地

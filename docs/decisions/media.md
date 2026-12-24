@@ -1,6 +1,6 @@
 # 028 音声と動画の再生
 
-状態: 音声を iOS、Android、macOS、Web に実装しました。動画は同じ土台の上に次の段階で作ります。ビルド、テスト、再生の確認は行っていません。
+状態: 音声と Video 部品を iOS、Android、macOS、Web に実装しました。ビルド、テスト、再生の確認は行っていません。
 
 ## 背景
 
@@ -14,7 +14,11 @@
 - 背面で鳴らし続けるには OS への宣言が要ります。iOS と Android は宣言せず、背面に移ると Engine が止め、前面に戻ると再開します。macOS とブラウザは鳴らし続けます。
 - ほかのアプリが鳴らし始めたときや、ブラウザが利用者の操作前の再生を断ったときは、`paused` か `blocked` で知らせ、勝手に再開しません。
 - 使うアプリだけに処理と許可が入るよう、`velix/audio` を読み込むアプリでだけ Cargo の `audio` 機能、Android の `MediaPlayback.java`、Web の `media.js` を組み込みます。Android の同梱版は、音声を使うときだけ通信の権限を宣言します。開発用のホストは常に含みます。
-- 動画は `video` 機能を `media` の上に足し、表示の位置をホストに渡す重ね合わせの仕組みを WebView と共用します。
+- 動画は `video` 機能を `media` の上に足します。`velix/video` を読み込むアプリでだけ組み込みます。
+- 映像は描画面に描かず、OS の表示を要素の位置に重ねます。Engine は描画のたびに `video` 要素の枠、見える範囲（スクロールと overflow の切り抜き）、見えるかどうかを `Overlay` の一覧にし、変わったときだけ `Platform::set_overlays` で渡します。後で WebView も `OverlayContent` に種類を足すだけで同じ仕組みを使えます。
+- 重ねた表示の上には Velix の要素を描けません。後から描く固定の要素（Modal など）が重なると、その表示を隠します。変形、不透明度の途中の値、角丸の切り抜きは反映しません。
+- 数字だけを受け渡す Web と Android は、`Overlay::encode` の 13 個の数（番号、再生の番号、合わせ方、操作部品、見えるか、枠、見える範囲）を使います。
+- OS の再生操作（`controls`）は、今は Web だけが表示します。
 
 ## 各ホスト
 
@@ -22,7 +26,9 @@
 |---|---|---|
 | iOS、macOS | AVPlayer（`velix-media-apple`） | 同梱ファイルは一時ファイルに書いて開き、閉じると消す。iOS は再生の開始時に音声セッションを再生用にする |
 | Android | MediaPlayer（`media/MediaPlayback.java`） | 同梱ファイルはメモリから読む。音声フォーカスを取り、失ったら止める |
-| Web | audio 要素（`web/media.js`） | 同梱ファイルは Blob の URL にする |
+| Web | audio 要素と video 要素（`web/media.js`） | 同梱ファイルは Blob の URL にする |
+
+動画の重ね方は、iOS が描画ビューの上の切り抜き用 UIView と AVPlayerLayer、macOS が HostView の上の切り抜き用 NSView と AVPlayerLayer を持つ NSView、Android が VelixView の上の FrameLayout と TextureView（`media/VideoOverlays.java`）、Web が canvas の上の div と video 要素です。重ねた表示は入力を受けず、描画面に渡します（Web の `controls` を除く）。
 
 ## 制約
 

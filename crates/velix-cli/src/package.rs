@@ -98,6 +98,7 @@ impl Request {
 			camera: features.camera,
 			biometrics: features.biometrics,
 			audio: features.audio,
+			video: features.video,
 			widgets: if features.widgets {
 				&self.config.widgets
 			} else {
@@ -166,6 +167,7 @@ pub struct CompiledApp<'a> {
 	/// 生体認証を使う。
 	pub biometrics: bool,
 	pub audio: bool,
+	pub video: bool,
 	/// 中身を送る処理を含むアプリのウィジェット。
 	pub widgets: &'a [crate::config::Widget],
 	pub resources: Vec<u8>,
@@ -239,6 +241,7 @@ mod tests {
 			camera: false,
 			biometrics: false,
 			audio: false,
+			video: false,
 			widgets: &[],
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",

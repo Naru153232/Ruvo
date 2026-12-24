@@ -194,7 +194,7 @@ impl Project {
 		} else {
 			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
 			println!(
-				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {} • 音声 {}",
+				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {} • 音声 {} • 動画 {}",
 				bundle.features.storage,
 				bundle.features.files,
 				bundle.features.haptics,
@@ -206,7 +206,8 @@ impl Project {
 				bundle.features.biometrics,
 				bundle.features.share,
 				bundle.features.widgets,
-				bundle.features.audio
+				bundle.features.audio,
+				bundle.features.video
 			);
 
 			match &bundle.lazy_modules {

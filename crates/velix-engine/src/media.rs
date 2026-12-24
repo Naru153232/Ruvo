@@ -17,6 +17,7 @@ use crate::script;
 /// 開いている再生。
 #[derive(Default)]
 struct Item {
+	kind: Option<MediaKind>,
 	/// アプリが再生を望んでいるか。
 	playing: bool,
 	/// 背面にいる間だけ、Engine が止めているか。
@@ -153,7 +154,13 @@ impl Media {
 		}
 
 		platform.open_media(id, kind, source(assets, name)?)?;
-		self.items.insert(id, Item::default());
+		self.items.insert(
+			id,
+			Item {
+				kind: Some(kind),
+				..Item::default()
+			},
+		);
 		Ok(())
 	}
 
@@ -184,6 +191,13 @@ impl Media {
 		}
 
 		platform.control_media(id, command);
+	}
+
+	/// 開いている動画の番号か。
+	pub(super) fn is_video(&self, id: u64) -> bool {
+		self.items
+			.get(&id)
+			.is_some_and(|item| item.kind == Some(MediaKind::Video))
 	}
 
 	/// 前面と背面の切り替えに合わせて、再生中のものを止めるか、止めていたものを再開する。

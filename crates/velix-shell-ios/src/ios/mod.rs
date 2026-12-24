@@ -17,6 +17,8 @@ mod host;
 mod indirect;
 mod input_traits;
 mod keyboard;
+#[cfg(feature = "video")]
+mod overlay;
 mod picture;
 mod platform;
 mod requests;

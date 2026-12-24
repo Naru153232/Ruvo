@@ -56,6 +56,9 @@ pub struct Ivars {
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
 	/// 表示した文字の選択と、そのつまみ。
 	pub selection: Selection,
+	/// 描画面の上に重ねた動画。
+	#[cfg(feature = "video")]
+	pub overlays: RefCell<super::overlay::OverlayViews>,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
 	pub applied_screen: Cell<ScreenOptions>,
@@ -346,6 +349,8 @@ impl RootController {
 			share: RefCell::new(None),
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
+			#[cfg(feature = "video")]
+			overlays: RefCell::default(),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),

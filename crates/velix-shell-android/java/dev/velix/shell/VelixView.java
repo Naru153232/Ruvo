@@ -113,7 +113,22 @@ final class VelixView extends SurfaceView
 		/** 開いた再生に指示する。番号の意味は velix-platform の media.rs と同じ。 */
 		void control(long id, int command, double value);
 
+		/** 動画を映す先を変える。null なら映さない。 */
+		void setSurface(long id, android.view.Surface surface);
+
+		/** 動画の縦横の画素数。分からなければ 0。 */
+		int[] videoSize(long id);
+
 		/** すべて止めて手放し、以後は通知しない。 */
+		void close();
+	}
+
+	/** 描画面の上に重ねる表示。使わない配布版では実装クラスをコンパイルしない。 */
+	interface Overlays {
+		/** 一覧を置き換える。並びは velix-platform の Overlay::encode と同じで、論理ピクセル。 */
+		void update(double[] values);
+
+		/** すべて外す。 */
 		void close();
 	}
 
@@ -134,6 +149,7 @@ final class VelixView extends SurfaceView
 	private final Camera camera;
 	private final Widgets widgets;
 	private final Media media;
+	private final Overlays overlays;
 	private final Accessibility accessibility;
 	private final FoldObserver fold;
 	private final SelectionHandles selection = new SelectionHandles(this);
@@ -176,6 +192,7 @@ final class VelixView extends SurfaceView
 		positioning = DeviceFeatures.location(this, context, handler);
 		widgets = DeviceFeatures.widgets(context);
 		media = DeviceFeatures.media(this, context, handler);
+		overlays = media == null ? null : DeviceFeatures.overlays(this, context, media);
 		accessibility = new Accessibility(this);
 		fold = new FoldObserver(context, handler, this::updateMetrics);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -234,6 +251,10 @@ final class VelixView extends SurfaceView
 
 		if (positioning != null) {
 			positioning.close();
+		}
+
+		if (overlays != null) {
+			overlays.close();
 		}
 
 		if (media != null) {
@@ -755,6 +776,18 @@ final class VelixView extends SurfaceView
 	public void controlMedia(long id, int command, double value) {
 		if (media != null) {
 			media.control(id, command, value);
+		}
+	}
+
+	/** 動画の表示を置き換える。View の変更は、Engine の処理が終わってから行う。 */
+	@Override
+	public void setOverlays(double[] values) {
+		if (overlays != null) {
+			handler.post(() -> {
+				if (!finished) {
+					overlays.update(values);
+				}
+			});
 		}
 	}
 

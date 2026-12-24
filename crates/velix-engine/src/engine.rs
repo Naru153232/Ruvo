@@ -40,6 +40,8 @@ pub struct Engine<P, J, T> {
 	styles: StyleSet,
 	scripts: Scripts,
 	scene: Scene,
+	/// ホストに渡してある、描画面の上に重ねる表示。
+	overlays: Vec<velix_platform::Overlay>,
 	pub(crate) input: Input,
 	/// 行の大きさの通知。
 	pub(crate) measures: Measures,
@@ -134,6 +136,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			styles: StyleSet::default(),
 			scripts: Scripts::default(),
 			scene: Scene::default(),
+			overlays: Vec::new(),
 			input: Input::default(),
 			measures: Default::default(),
 			dirty: true,
@@ -367,8 +370,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Err(error) => self.report(&error, None),
 		}
 
+		self.drop_closed_overlays();
 		self.collect_and_report(false);
 		self.settle();
+	}
+
+	/// 閉じた動画の表示が残っていれば、次の画面で外す。
+	fn drop_closed_overlays(&mut self) {
+		let is_stale = self.overlays.iter().any(|overlay| match overlay.content {
+			velix_platform::OverlayContent::Video { media, .. } => !self.media.is_video(media),
+		});
+
+		if is_stale {
+			self.dirty = true;
+		}
 	}
 
 	/// 照合に成功した撮影結果だけを一度 JS に伝え、応答後の描画を予約する。
@@ -616,6 +631,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.report(&error, None);
 			}
 
+			self.drop_closed_overlays();
 			return;
 		}
 
@@ -792,7 +808,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
 		self.update_layout(now);
-		self.scene = paint(Painter {
+		let (scene, overlays) = paint(Painter {
 			tree: &self.tree,
 			text: &mut self.text,
 			viewport: &self.viewport,
@@ -800,10 +816,26 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),
 			commands: Vec::new(),
+			overlays: Default::default(),
 		});
+
+		self.scene = scene;
+		self.update_overlays(overlays);
 		self.dirty = false;
 		self.settle();
 		&self.scene
+	}
+
+	/// 開いている動画の表示だけを残し、前と変わったときだけホストに渡す。
+	fn update_overlays(&mut self, mut overlays: Vec<velix_platform::Overlay>) {
+		overlays.retain(|overlay| match overlay.content {
+			velix_platform::OverlayContent::Video { media, .. } => self.media.is_video(media),
+		});
+
+		if overlays != self.overlays {
+			self.platform.set_overlays(&overlays);
+			self.overlays = overlays;
+		}
 	}
 
 	/// スタイルと配置を最新にする。
