@@ -27,6 +27,7 @@ final class ShareSheet implements VelixView.Service {
 	private int opened;
 	private BroadcastReceiver receiver;
 
+	/** 結果を返す画面と、OS の呼び出しに使う値を受け取る。 */
 	ShareSheet(VelixView view, Activity activity, Handler handler) {
 		this.view = view;
 		this.activity = activity;
