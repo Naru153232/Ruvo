@@ -1,0 +1,105 @@
+# Velix の書き方（AI と人のための早見表）
+
+Velix のアプリは TypeScript、TSX、CSS で書きます。入口は `src/App.tsx` の default export です。
+書き方は React に似ていますが、React でも React Native でもありません。`react` や `react-native` は読み込まず、npm の UI ライブラリも使いません。
+
+## 最小の例
+
+```tsx
+import { Button, Input, Text, View, state } from "velix";
+
+import "./App.css";
+
+export default function App() {
+	const name = state("");
+
+	return (
+		<View className="screen" gap={8}>
+			<Input aria-label="名前" value={name.value} onInput={(event) => (name.value = event.value)} />
+			<Text>こんにちは、{name.value}</Text>
+			<Button onPress={() => (name.value = "")}>消す</Button>
+		</View>
+	);
+}
+```
+
+## 間違えやすいところ
+
+| 書かない | Velix の書き方 |
+|---|---|
+| `<div>` `<span>` `<img>` `<button>` | `View` `Text` `Image` `Button` |
+| `onChange={(e) => e.target.value}` | `Input` と `TextArea` は `onInput={(event) => event.value}` |
+| `<input type="checkbox">` | `<Checkbox checked={v} onChange={(next) => …} />` |
+| `StyleSheet.create` | `.css` ファイルと `className`。`style` はオブジェクトか文字列（数値は px） |
+| `count` を直接読み書き | `state` は `count.value`、`useState` は `[値, 更新する関数]` |
+| `list.value.push(x)` | `list.value = [...list.value, x]`（中身を書き換えても描き直さない） |
+| 条件の中で `state` や `useState` | コンポーネントの中では毎回同じ順序で呼ぶ |
+
+- `onPress` と `onClick` はクリックとタップです。`disabled` で止めます。
+- 並びが変わる要素には `key` を付けます。
+- 簡略化した属性 `center` `gap` `padding` `size` `weight` はどの要素でも使えます。
+- アイコンだけのボタンや入力欄には `aria-label` を付けます。
+- CSS は一部だけに対応します。[CSS 対応表](css-compatibility.md) にないものは使いません。
+- `fetch`、DOM、`window`、`localStorage`、Node の API はありません。下の Velix の API を使います。
+
+## 部品（`velix` から読み込む）
+
+表の props のほかに、`className`、`style`、`aria-*` などの共通の属性を指定できます。
+
+| 部品 | 主な props |
+|---|---|
+| `View` `Text` `Button` | `onPress` |
+| `Input` | `value` `onInput` `placeholder` `type` |
+| `TextArea` | `value` `onInput` `placeholder` `rows` |
+| `Image` | `src`（`import` した画像） `alt` |
+| `Icon` | `src` `size` `label` |
+| `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
+| `Grid` | `columns` |
+| `ScrollView` | `horizontal` |
+| `SafeAreaView` | `edges` |
+| `RefreshView` | `refreshing` `onRefresh` |
+| `List` | `items` `renderItem` `keyOf` |
+| `VirtualList` | `items` `renderItem` `keyOf` `itemSize` `height`（件数が多い一覧） |
+| `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` |
+| `Slider` | `value` `min` `max` `step` `onChange(next)` |
+| `Progress` / `Spinner` | `value` `max` / `aria-label` |
+| `Select` | `options={[{ value, label }]}` `value` `onChange(next)` `placeholder` |
+| `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
+| `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` |
+| `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose`（`Drawer` は `side`） |
+| `ContextMenu` | `items={[{ label, onPress, disabled, destructive }]}` |
+| `Canvas` | `commands`（図形、文字、画像の配列） |
+| `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
+| `FeedbackHost` | `showToast` や `confirmDialog` を使うときに画面の根へ置く |
+
+## 状態と機能（`velix` から読み込む）
+
+| 名前 | 使い方 |
+|---|---|
+| `state(初期値)` | `.value` を読み書きする |
+| `useState` `useEffect` | React と同じ形 |
+| `computed(fn)` `effect(fn)` `batch(fn)` | 計算値、副作用、まとめて更新 |
+| `persisted(key, 初期値)` | 保存する状態。ファイルの直下で作る |
+| `useResource(load, deps)` | `{ data, error, loading, reload }` |
+| `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `submit` |
+| `createI18n` `createTheme` | 多言語、配色。`createTheme` はファイルの直下で作る |
+| `showToast` `alertDialog` `confirmDialog` | 通知と確認 |
+| `useViewport` `animate` `spring` | 画面の大きさ、動き |
+| `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |
+
+## ほかの読み込み先
+
+| 読み込み先 | 内容 |
+|---|---|
+| `velix/router` | `Router` `Screen` `router`（画面の移動） |
+| `velix/bottom-tabs` | `BottomTabs` |
+| `velix/video` `velix/audio` | 動画、音声 |
+| `velix/network` `velix/storage` `velix/files` | 通信、保存、ファイル |
+| `velix/camera` `velix/location` `velix/notifications` | カメラ、位置、通知 |
+| `velix/window` `velix/menu` | デスクトップのウィンドウとメニュー |
+
+ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `types/velix/`、Velix のリポジトリでは `packages/velix/src/` です。推測で props を足さないでください。
+
+## 確認
+
+`velix check` で型と構文を確認します。
