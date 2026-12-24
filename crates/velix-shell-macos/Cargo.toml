@@ -44,5 +44,6 @@ velix-render-apple.workspace = true
 velix-notifications-apple = { workspace = true, optional = true }
 velix-location-apple = { workspace = true, optional = true }
 velix-services-apple = { workspace = true, optional = true }
+velix-svg.workspace = true
 velix-text-parley.workspace = true
 velix-storage = { workspace = true, optional = true }

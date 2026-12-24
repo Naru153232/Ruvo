@@ -218,6 +218,12 @@ pub trait Platform {
 		false
 	}
 
+	/// SVG を描画命令に直す。`None` なら、[`Self::load_image_data`] に渡す。
+	/// SVG を自分で描けるブラウザ以外のホストは、`velix-svg` を呼ぶ。
+	fn read_svg(&mut self, _data: &[u8]) -> Option<Result<crate::VectorImage, String>> {
+		None
+	}
+
 	/// 使わなくなった画像を解放する。
 	fn release_image(&mut self, _id: ImageId) {}
 }
