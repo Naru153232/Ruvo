@@ -79,6 +79,7 @@
 		"./theme": "./src/theme.ts",
 		"./resource": "./src/resource.ts",
 		"./persisted": "./src/persisted.ts",
+		"./suspense": "./src/suspense.ts",
 		"./feedback": "./src/feedback.ts",
 		"./jsx-runtime": "./src/jsx-runtime.ts",
 		"./layout": "./src/layout.ts",
