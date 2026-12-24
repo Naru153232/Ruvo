@@ -241,7 +241,9 @@ fn prepare(
 	options: &LaunchOptions,
 ) -> Result<dev::Target> {
 	let driver = platform.driver(Some(options))?;
-	let build = driver.build(toolchain)?;
+	let mut build = driver.build(toolchain)?;
+
+	build.configure_development();
 	let key = cache::engine_key(source, toolchain, &build)?;
 	let artifact = match cache::lookup(home, &build, &key) {
 		Some(path) => path,

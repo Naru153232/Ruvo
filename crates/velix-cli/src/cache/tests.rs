@@ -408,3 +408,28 @@ fn packaged_features_match_the_platform_and_cache() {
 	assert!(lookup(source.path(), &ios, &both).is_some());
 	assert!(lookup(source.path(), &target("ios", true, false), &both).is_none());
 }
+
+/// 画像の展開は Linux だけが同梱し、SVG は自分で描けない OS だけが同梱する。
+#[test]
+fn asset_formats_select_native_decoders() {
+	let features = |platform| {
+		let mut b = Build {
+			platform,
+			..build()
+		};
+
+		b.configure(
+			Optimization::Balanced,
+			velix_compiler::NativeFeatures {
+				svg: true,
+				png: true,
+				..Default::default()
+			},
+		);
+		b.cargo_features()
+	};
+
+	assert_eq!(features("linux"), "packaged,svg,png");
+	assert_eq!(features("ios"), "packaged,svg");
+	assert_eq!(features("web"), "packaged");
+}

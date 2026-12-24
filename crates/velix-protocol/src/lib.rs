@@ -60,7 +60,7 @@ struct PackedAsset {
 	size: usize,
 }
 
-/// 同梱ファイルの先頭のJSON。後ろに、素材の中身が同じ順で続く。
+/// 同梱ファイルの1行目のJSON。改行の後ろに、素材の中身が同じ順で続く。
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PackedHeader {
@@ -70,7 +70,6 @@ struct PackedHeader {
 
 impl Resources {
 	/// ネイティブの配布版に入れる形にする。Base64にしないので、素材は元の大きさのままになる。
-	/// 素材がなければ、全体が1つのJSONになる。
 	pub fn pack(self) -> serde_json::Result<Vec<u8>> {
 		let assets = self.assets.iter().map(|asset| PackedAsset {
 			id: asset.id.clone(),
@@ -81,6 +80,9 @@ impl Resources {
 			styles: self.styles,
 		})?;
 
+		// JSONの文字列の中の改行は `\n` と書かれるので、最初の改行が必ず区切りになる。
+		data.push(b'\n');
+
 		for asset in self.assets {
 			data.extend_from_slice(&asset.data);
 		}
@@ -90,12 +92,13 @@ impl Resources {
 
 	/// [`Self::pack`] の結果を読む。長さが合わなければ、途中までの素材も使わない。
 	pub fn unpack(data: &[u8]) -> Result<Self, String> {
-		let mut stream = serde_json::Deserializer::from_slice(data).into_iter::<PackedHeader>();
-		let header = stream
-			.next()
-			.ok_or("中身がありません")?
-			.map_err(|error| error.to_string())?;
-		let mut rest = &data[stream.byte_offset()..];
+		let end = data
+			.iter()
+			.position(|byte| *byte == b'\n')
+			.ok_or("区切りがありません")?;
+		let header: PackedHeader =
+			serde_json::from_slice(&data[..end]).map_err(|error| error.to_string())?;
+		let mut rest = &data[end + 1..];
 		let mut assets = Vec::with_capacity(header.assets.len());
 
 		for PackedAsset { id, size } in header.assets {

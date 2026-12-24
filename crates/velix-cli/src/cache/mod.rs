@@ -214,8 +214,9 @@ pub fn prepare(
 ) -> Result<Setup> {
 	let mut build = driver.build(toolchain)?;
 
-	if let Some((mode, features)) = package {
-		build.configure(mode, features);
+	match package {
+		Some((mode, features)) => build.configure(mode, features),
+		None => build.configure_development(),
 	}
 
 	if !source.join("Cargo.lock").is_file() {

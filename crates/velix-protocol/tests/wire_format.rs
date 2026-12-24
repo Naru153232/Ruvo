@@ -150,3 +150,30 @@ fn update_diagnostic_preserves_source_location() {
 		Some(Ok(()))
 	);
 }
+
+/// ネイティブの同梱ファイルは、改行を含む素材も同じ中身に戻し、途中で切れたものは拒む。
+#[test]
+fn packed_resources_keep_raw_assets() {
+	let resources = Resources {
+		styles: vec![Style {
+			id: "a.css".into(),
+			css: ".a{}\n.b{}".into(),
+		}],
+		assets: vec![
+			Asset {
+				id: "a.png".into(),
+				data: vec![0, b'\n', 255, b'{'],
+			},
+			Asset {
+				id: "empty".into(),
+				data: Vec::new(),
+			},
+		],
+	};
+	let packed = resources.clone().pack().unwrap();
+
+	assert_eq!(Resources::unpack(&packed).unwrap(), resources);
+	assert!(Resources::unpack(&packed[..packed.len() - 1]).is_err());
+	assert!(Resources::unpack(&[&packed[..], b"x"].concat()).is_err());
+	assert!(Resources::unpack(b"{}").is_err());
+}

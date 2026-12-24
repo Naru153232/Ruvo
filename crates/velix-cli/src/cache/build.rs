@@ -41,6 +41,12 @@ pub struct Build {
 }
 
 impl Build {
+	/// 開発用は待ち時間を優先する。描画と QuickJS だけは Cargo.toml の設定で速さを保つ。
+	pub fn configure_development(&mut self) {
+		self.env
+			.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "1".into()));
+	}
+
 	/// 配布用だけがアプリから必要な機能を選ぶ。開発時は次の編集で増減しうる。
 	pub(super) fn configure(&mut self, mode: Optimization, requested: NativeFeatures) {
 		self.optimize = Some(mode);

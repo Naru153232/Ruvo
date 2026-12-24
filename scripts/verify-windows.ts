@@ -35,7 +35,7 @@ function checkFiles(): void {
 	const resources = join(root, "resources");
 	const read = (name: string) => readFileSync(join(resources, name), "utf8");
 	const application = JSON.parse(read("application.json"));
-	const { styles, assets } = JSON.parse(read("resources.json"));
+	const { styles, assets } = JSON.parse(read("resources.json").split("\n", 1)[0]!);
 	const binary = readFileSync(executable);
 
 	assert.equal(binary.subarray(0, 2).toString("latin1"), "MZ", "実行ファイルの形式が違います");
