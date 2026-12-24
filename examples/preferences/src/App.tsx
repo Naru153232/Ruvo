@@ -14,7 +14,7 @@ type Theme = (typeof themes)[number]["value"];
 type Job = DeviceTask<string | null> | DeviceTask<void>;
 const temporary = Platform.is("headless");
 const settings = temporary ? createMemoryStorage() : Storage;
-const hostNames = { ios: "iOS", macos: "macOS", android: "Android", web: "Web", headless: "テスト", unknown: "端末" };
+const hostNames = { ios: "iOS", macos: "macOS", android: "Android", windows: "Windows", linux: "Linux", web: "Web", headless: "テスト", unknown: "端末" };
 
 /** 空と二つの丘で、現在の明るさをプレビューする。 */
 function Sky({ dark }: { dark: boolean; }) {

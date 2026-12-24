@@ -313,7 +313,7 @@ fn deleting_an_imported_file_is_an_error() {
 #[test]
 fn unsupported_imports_and_bad_css_are_diagnosed() {
 	for (src, needle) in [
-		("import x from \"react\";\nx;\n", "react"),
+		("import x from \"left-pad\";\nx;\n", "left-pad"),
 		("const m = import(path);\n", "dynamic import"),
 		("import s from \"./a.css\";\ns;\n", ".module.css"),
 		("import \"../outside\";\n", "outside"),
