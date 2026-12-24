@@ -1,9 +1,10 @@
 //! Gridの配置。
 //!
-//! `plan` が列と行を展開し、`placement` が子を置く場所を選び、`tracks` が列と行の大きさを決める。このファイルは、
+//! `plan` が列と行を展開し、`names` が線の名前を番号にし、`placement` が子を置く場所を選び、`tracks` が列と行の大きさを決める。このファイルは、
 //! 子が必要とする大きさを調べて両方に渡し、決まった場所の中で子を揃える。
 //! 列の幅をすべて決めてから、その幅での高さを調べて行を決める。
 
+mod names;
 mod placement;
 mod plan;
 mod tracks;
@@ -454,10 +455,8 @@ impl Layouter<'_> {
 
 /// 列と行を展開し、子を置く場所を決めて `children` に書き込む。
 fn place(style: &LayoutStyle, children: &mut [Child], rooms: [Room; 2]) -> Plan {
-	let lines: Vec<_> = (children.iter())
-		.map(|child| [child.style.layout.grid_column, child.style.layout.grid_row])
-		.collect();
-	let plan = Plan::new(style, &lines, rooms);
+	let items: Vec<_> = children.iter().map(|child| &child.style.layout).collect();
+	let plan = Plan::new(style, &items, rooms);
 
 	for (child, area) in children.iter_mut().zip(&plan.placement.areas) {
 		child.area = *area;

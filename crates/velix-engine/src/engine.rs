@@ -14,6 +14,7 @@ use crate::css::style::TextScale;
 use crate::device::Gesture;
 use crate::input::Input;
 use crate::layout::layout;
+use crate::measure::{self, Measures};
 use crate::paint::{Painter, paint};
 use crate::restyle::{Restyler, mark_matching};
 use crate::script::{self, Scripts};
@@ -22,6 +23,9 @@ use crate::tree::{Reach, Tree};
 
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
 const MAX_DRAINS: usize = 16;
+
+/// OSから受け取るリンクの上限。Routerが扱うパスの上限に、接頭辞の分を加える。
+const LINK_BYTES: usize = 8 * 1024;
 
 /// アプリ1つ分のEngine。1つのスレッドだけで使う。
 pub struct Engine<P, J, T> {
@@ -34,6 +38,8 @@ pub struct Engine<P, J, T> {
 	scripts: Scripts,
 	scene: Scene,
 	pub(crate) input: Input,
+	/// 行の大きさの通知。
+	pub(crate) measures: Measures,
 	/// 描き直しが必要か。
 	pub(crate) dirty: bool,
 	background: bool,
@@ -124,6 +130,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scripts: Scripts::default(),
 			scene: Scene::default(),
 			input: Input::default(),
+			measures: Default::default(),
 			dirty: true,
 			background: false,
 			js_wake: None,
@@ -287,6 +294,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.settle();
 		handled
+	}
+
+	/// OSがアプリに渡したリンクを伝え、対応する画面を開いたかを返す。
+	///
+	/// 送り手はほかのアプリやWebページでもあり得る。形だけをここで確かめ、開いてよい
+	/// 接頭辞と画面はアプリのRouterが調べる。内容は記録に出さない。
+	pub fn open_link(&mut self, url: &str) -> bool {
+		if url.is_empty() || url.len() > LINK_BYTES || url.chars().any(char::is_control) {
+			return false;
+		}
+
+		let opened = self.emit(0, "link", json!({ "url": url }));
+
+		self.settle();
+		opened
 	}
 
 	/// 同じ画面から要求された一件分の概算位置だけを引き渡す。
@@ -666,7 +688,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				|| self.tree.needs_layout
 				|| !self.tree.restyle.is_empty()
 				|| !self.tree.moving.is_empty()
-				|| self.input.scrolling.is_moving())
+				|| self.input.scrolling.is_moving()
+				|| self.input.auto_scroll.is_some()
+				|| self.measures.is_pending())
 	}
 
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
@@ -719,9 +743,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 
 			self.advance_scroll(now);
+			self.auto_scroll(now);
 		}
 
 		self.update_layout(now);
+		self.emit_measures();
 		self.report_clamped();
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
@@ -757,8 +783,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		restyler.run();
 
 		if self.tree.needs_layout {
+			let anchors = measure::anchors(&self.tree);
+
 			layout(&mut self.tree, &mut self.text, &self.viewport);
+			self.restore_anchors(anchors);
 			self.clamp_scroll();
+			self.measure_rows();
 		}
 	}
 }

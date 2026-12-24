@@ -994,6 +994,23 @@ pub extern "system" fn compose_text<'a>(
 	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
+/// アプリを開いたリンクを伝える。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn open_link<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	url: JString<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let url = url.try_to_string(env)?;
+
+		with_host(id, |host| host.open_link(&url));
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
 /// 編集中の欄の文字を返し、範囲を `ranges` に書く。編集中でなければ null。
 #[jni_mangle("dev.velix.shell.Native")]
 pub extern "system" fn text<'a>(

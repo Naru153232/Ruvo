@@ -29,6 +29,11 @@ pub trait Os {
 	/// アプリのデータを置く、利用者ごとのディレクトリを返す。
 	fn data_directory(&self) -> Option<PathBuf>;
 
+	/// 利用者の言語を `ja-JP` の形で返す。漢字だけの文の字形を選ぶのに使う。
+	fn language(&self) -> Option<String> {
+		None
+	}
+
 	/// クリップボードの文字を読む。
 	fn read_clipboard(&mut self) -> Option<String>;
 

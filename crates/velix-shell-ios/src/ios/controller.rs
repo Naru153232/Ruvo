@@ -42,11 +42,16 @@ pub struct Ivars {
 	pub display_link: RefCell<Option<Retained<CADisplayLink>>>,
 	pub wake: RefCell<Option<Retained<NSTimer>>>,
 	pub lifecycle: Cell<Lifecycle>,
+	/// Engine を作る前に届いたリンク。
+	pub links: RefCell<Vec<String>>,
 	pub pointers: RefCell<Pointers>,
 	pub(super) back: OnceCell<super::back::Back>,
 	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
 	#[cfg(feature = "camera")]
 	pub capture: RefCell<Option<super::camera::Capture>>,
+	/// 開いている共有画面。
+	#[cfg(feature = "share")]
+	pub share: RefCell<Option<super::share::Sharing>>,
 	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
 	/// 表示した文字の選択と、そのつまみ。
@@ -325,10 +330,13 @@ impl RootController {
 			display_link: RefCell::new(None),
 			wake: RefCell::new(None),
 			lifecycle: Cell::new(Lifecycle::Inactive),
+			links: RefCell::default(),
 			pointers: RefCell::default(),
 			back: OnceCell::new(),
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
+			#[cfg(feature = "share")]
+			share: RefCell::new(None),
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
 			screen: Cell::default(),
@@ -381,6 +389,25 @@ impl RootController {
 		}
 	}
 
+	/// アプリを開いたリンクを受け取る。Engine がなければ、作った後に [`Self::flush_links`] で渡す。
+	pub fn open_link(&self, url: String) {
+		self.ivars().links.borrow_mut().push(url);
+		self.flush_links();
+	}
+
+	/// 届いているリンクを順番に Engine へ渡す。
+	pub fn flush_links(&self) {
+		if self.ivars().host.borrow().is_none() {
+			return;
+		}
+
+		for url in self.ivars().links.take() {
+			self.drive(|host| {
+				host.engine.open_link(&url);
+			});
+		}
+	}
+
 	/// アプリの状態を伝え、背面では通信と描画を止める。
 	pub fn lifecycle(&self, state: Lifecycle) {
 		let previous = self.ivars().lifecycle.replace(state);
@@ -423,6 +450,9 @@ impl RootController {
 	pub fn shut_down(&self) {
 		#[cfg(feature = "camera")]
 		self.abandon_camera();
+
+		#[cfg(feature = "share")]
+		self.abandon_share();
 
 		if let Some(link) = self.ivars().display_link.take() {
 			link.invalidate();

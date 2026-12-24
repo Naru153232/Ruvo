@@ -9,6 +9,7 @@ mod devices;
 mod diagnostic;
 mod doctor;
 mod last;
+mod links;
 mod listener;
 mod optimize;
 mod output;

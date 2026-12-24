@@ -14,7 +14,8 @@ use objc2_ui_kit::{
 	UIPanGestureRecognizer as Pan, UIScrollTypeMask,
 };
 use velix_platform::{
-	Event, Modifiers, PointerButton, PointerEvent, PointerKind, PointerPhase, WheelEvent,
+	Event, Modifiers, Point, PointerButton, PointerEvent, PointerKind, PointerPhase, WheelEvent,
+	WheelPhase,
 };
 
 use super::controller::RootController;
@@ -54,24 +55,50 @@ impl RootController {
 		view.addGestureRecognizer(&hover);
 	}
 
-	/// 前回からの移動量を渡す。内容が指に付いて動く向きなので、符号を逆にする。
+	/// 前回からの移動量と、離したときの速さを渡す。
+	///
+	/// 内容が指に付いて動く向きなので、符号を逆にする。慣性は OS が送らないため Engine に任せる。
 	pub(super) fn scrolled(&self, pan: &Pan) {
 		let view = self.text_view();
+		let state = pan.state();
 		let moved = pan.translationInView(Some(view));
 		let point = pan.locationInView(Some(view));
+		let speed = pan.velocityInView(Some(view));
+		let (x, y) = (point.x as f32, point.y as f32);
 
 		pan.setTranslation_inView(CGPoint::ZERO, Some(view));
 
-		if moved.x == 0.0 && moved.y == 0.0 {
-			return;
-		}
+		self.drive(|host| {
+			let engine = &mut host.engine;
 
-		self.send(Event::Wheel(WheelEvent {
-			x: point.x as f32,
-			y: point.y as f32,
-			delta_x: -moved.x as f32,
-			delta_y: -moved.y as f32,
-		}));
+			if state == State::Began {
+				engine.handle(Event::WheelPhase(WheelPhase::Began));
+			}
+
+			if moved.x != 0.0 || moved.y != 0.0 {
+				engine.handle(Event::Wheel(WheelEvent {
+					x,
+					y,
+					delta_x: -moved.x as f32,
+					delta_y: -moved.y as f32,
+				}));
+			}
+
+			match state {
+				// UIKit の速さは1秒あたりで届く。
+				State::Ended => engine.throw_wheel(
+					Point { x, y },
+					Point {
+						x: (-speed.x / 1000.0) as f32,
+						y: (-speed.y / 1000.0) as f32,
+					},
+				),
+				State::Cancelled | State::Failed => {
+					engine.handle(Event::WheelPhase(WheelPhase::Ended));
+				}
+				_ => {}
+			}
+		});
 	}
 
 	/// 重ねた位置か、外れたことを渡す。

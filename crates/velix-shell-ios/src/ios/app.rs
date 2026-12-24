@@ -4,15 +4,17 @@
 //! - UIScene の構成の指定
 //! - ウィンドウの作成と破棄
 //! - 前面、非アクティブ、背面の切り替わりの通知
+//! - アプリを開いたリンクの受け取り
 
 use std::cell::RefCell;
 
 use objc2::rc::{Allocated, Retained};
 use objc2::{ClassType, DefinedClass, MainThreadOnly, define_class, msg_send};
-use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
+use objc2_foundation::{NSObject, NSObjectProtocol, NSSet, NSString};
 use objc2_ui_kit::{
-	UIApplication, UIApplicationDelegate, UIScene, UISceneConfiguration, UISceneConnectionOptions,
-	UISceneDelegate, UISceneSession, UIWindow, UIWindowScene, UIWindowSceneDelegate,
+	UIApplication, UIApplicationDelegate, UIOpenURLContext, UIScene, UISceneConfiguration,
+	UISceneConnectionOptions, UISceneDelegate, UISceneSession, UIWindow, UIWindowScene,
+	UIWindowSceneDelegate,
 };
 use velix_platform::Lifecycle;
 
@@ -81,7 +83,7 @@ define_class!(
 			&self,
 			scene: &UIScene,
 			_session: &UISceneSession,
-			_options: &UISceneConnectionOptions,
+			options: &UISceneConnectionOptions,
 		) {
 			let Some(scene) = scene.downcast_ref::<UIWindowScene>() else {
 				return;
@@ -91,7 +93,15 @@ define_class!(
 			let window = UIWindow::initWithWindowScene(UIWindow::alloc(mtm), scene);
 			window.setRootViewController(Some(&controller));
 			*self.ivars().borrow_mut() = Some(Screen { window: window.clone(), controller });
+			// 停止中のアプリをリンクで開いたときは、ここにだけ届く。
+			self.open_links(&options.URLContexts());
 			window.makeKeyAndVisible();
+		}
+
+		/// 動いている間にリンクで開かれた。
+		#[unsafe(method(scene:openURLContexts:))]
+		fn open_urls(&self, _scene: &UIScene, contexts: &NSSet<UIOpenURLContext>) {
+			self.open_links(contexts);
 		}
 
 		/// 画面が捨てられた。Engine と通信も終わらせる。
@@ -133,17 +143,33 @@ define_class!(
 );
 
 impl SceneDelegate {
-	/// 状態の変化を画面に伝える。
-	fn lifecycle(&self, state: Lifecycle) {
-		// 処理中に UIKit がこの代理を呼び返しても借用が重ならないよう、先に取り出す。
-		let controller = self
-			.ivars()
+	/// 表示中の画面を返す。
+	///
+	/// 処理中に UIKit がこの代理を呼び返しても借用が重ならないよう、先に取り出す。
+	fn controller(&self) -> Option<Retained<RootController>> {
+		self.ivars()
 			.borrow()
 			.as_ref()
-			.map(|screen| screen.controller.clone());
+			.map(|screen| screen.controller.clone())
+	}
 
-		if let Some(controller) = controller {
+	/// 状態の変化を画面に伝える。
+	fn lifecycle(&self, state: Lifecycle) {
+		if let Some(controller) = self.controller() {
 			controller.lifecycle(state);
+		}
+	}
+
+	/// リンクの文字列だけを画面に渡す。送り手の情報は使わない。
+	fn open_links(&self, contexts: &NSSet<UIOpenURLContext>) {
+		let Some(controller) = self.controller() else {
+			return;
+		};
+
+		for context in contexts.to_vec() {
+			if let Some(url) = context.URL().absoluteString() {
+				controller.open_link(url.to_string());
+			}
 		}
 	}
 }

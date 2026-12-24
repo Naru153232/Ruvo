@@ -439,6 +439,22 @@ extern "C" fn velix_move_caret(to: u32, extend: u32) {
 	with_app(false, |app| app.move_caret(to, extend != 0));
 }
 
+/// 複数行の入力欄でキャレットを数行まとめて動かす。`is_down` が0なら上へ動く。
+#[unsafe(no_mangle)]
+extern "C" fn velix_move_page(is_down: u32, lines: u32, extend: u32) {
+	let to = if is_down != 0 {
+		Motion::Down
+	} else {
+		Motion::Up
+	};
+
+	with_app(false, |app| {
+		for _ in 0..lines {
+			app.move_caret(to, extend != 0);
+		}
+	});
+}
+
 /// 入力欄がフォーカスを失った。
 #[unsafe(no_mangle)]
 extern "C" fn velix_edit_end() {

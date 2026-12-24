@@ -22,6 +22,8 @@ mod platform;
 mod requests;
 mod screen;
 mod selection;
+#[cfg(feature = "share")]
+mod share;
 mod startup;
 mod text_query;
 mod text_types;

@@ -19,6 +19,8 @@ pub enum Tok {
 	Url(Rc<str>),
 	Comma,
 	Delim(char),
+	/// 角括弧の中の名前の並び。Gridの線の名前に使う。
+	Names(Vec<Rc<str>>),
 	/// 関数。括弧だけの式は名前が空になる。
 	Func(Rc<str>, Vec<Tok>),
 }
@@ -69,6 +71,7 @@ pub fn read_tokens(parser: &mut Parser<'_>) -> Option<Vec<Tok>> {
 				Tok::Func(name.to_ascii_lowercase().into(), read_block(parser)?)
 			}
 			Token::ParenthesisBlock => Tok::Func("".into(), read_block(parser)?),
+			Token::SquareBracketBlock => Tok::Names(read_names(parser)?),
 			_ => return None,
 		});
 	}
@@ -83,6 +86,16 @@ fn read_block(parser: &mut Parser<'_>) -> Option<Vec<Tok>> {
 			read_tokens(parser).ok_or_else(cssparser::ParseError::<()>::unexpected_token)
 		})
 		.ok()
+}
+
+/// 直前に開いた角括弧の中の名前を読む。
+fn read_names(parser: &mut Parser<'_>) -> Option<Vec<Rc<str>>> {
+	let name = |token| match token {
+		Tok::Ident(name) => Some(name),
+		_ => None,
+	};
+
+	read_block(parser)?.into_iter().map(name).collect()
 }
 
 /// 文字列全体を字句にする。

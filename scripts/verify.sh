@@ -58,3 +58,6 @@ done
 "$cli" test --frozen --root examples/camera --expect 旅の一枚 --expect この環境では利用できません
 "$cli" test --frozen --root examples/location --expect いまの座標 --expect この環境では利用できません
 node --experimental-strip-types scripts/verify-examples.ts "$cli"
+for feature in components forms reactivity services; do
+	node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"
+done

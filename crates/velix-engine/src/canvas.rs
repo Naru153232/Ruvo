@@ -3,18 +3,23 @@
 //! 座標と長さは論理ピクセルで、要素の余白の内側の左上を原点とする。
 //! 読めない命令は飛ばして説明を返し、残りは描く。
 
+mod look;
+
+use std::sync::Arc;
+
 use serde::Deserialize;
 use serde_json::Value;
-use velix_platform::{Color, Point, Rect, RoundedRect};
+use velix_platform::{FillRule, PathSegment, Point, Rect, RoundedRect, Stroke, VectorPath};
 
-use crate::css::{token, value};
+use crate::vector;
+use look::{Look, RawLook, ink};
+
+pub use look::{Ink, Paint};
 
 /// 1つの要素で描ける命令の数。
 const MAX_COMMANDS: usize = 20_000;
 /// 座標と長さの絶対値の上限。計算の途中で無限大になる値を、描画側へ渡さない。
 const MAX_LENGTH: f32 = 1_000_000.0;
-/// 線の太さの既定値。
-const LINE_WIDTH: f32 = 1.0;
 
 /// 検証の済んだ1つの命令。
 pub struct Item {
@@ -24,18 +29,18 @@ pub struct Item {
 
 /// 描く図形。
 pub enum Shape {
-	/// 四角形、角丸の四角形、円。線は辺の中央に引く。
+	/// 四角形、角丸の四角形、円。線は辺の中央に引く、1色の実線だけ。
 	Box {
 		shape: RoundedRect,
-		fill: Option<Ink>,
+		fill: Option<Paint>,
 		stroke: Option<(Ink, f32)>,
 	},
-	Line {
-		from: Point,
-		to: Point,
-		width: f32,
-		round: bool,
-		ink: Ink,
+	/// 直線と曲線をつないだ形。
+	Path {
+		path: Arc<VectorPath>,
+		rule: FillRule,
+		fill: Option<Paint>,
+		stroke: Option<(Paint, Stroke)>,
 	},
 	/// `at` は、1行目の上端の、`align` で決まる位置。
 	Text {
@@ -52,13 +57,6 @@ pub enum Shape {
 	},
 }
 
-/// 塗る色。要素の文字の色は、描くときに決まる。
-#[derive(Clone, Copy)]
-pub enum Ink {
-	Current,
-	Fixed(Color),
-}
-
 /// 指定した位置に合わせる、文字の側。
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -69,13 +67,13 @@ pub enum Align {
 	End,
 }
 
-/// 線の端の形。
-#[derive(Clone, Copy, Default, PartialEq, Deserialize)]
+/// 形が重なる部分の塗り方。
+#[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Cap {
+enum Rule {
 	#[default]
-	Butt,
-	Round,
+	NonZero,
+	EvenOdd,
 }
 
 /// SDKから届いた形のままの命令。
@@ -93,27 +91,38 @@ enum Raw {
 		height: f32,
 		#[serde(default)]
 		radius: f32,
-		fill: Option<String>,
-		stroke: Option<String>,
-		line_width: Option<f32>,
+		#[serde(flatten)]
+		look: RawLook,
 	},
 	Circle {
 		x: f32,
 		y: f32,
 		radius: f32,
-		fill: Option<String>,
-		stroke: Option<String>,
-		line_width: Option<f32>,
+		#[serde(flatten)]
+		look: RawLook,
 	},
 	Line {
 		x1: f32,
 		y1: f32,
 		x2: f32,
 		y2: f32,
-		stroke: Option<String>,
-		line_width: Option<f32>,
+		#[serde(flatten)]
+		look: RawLook,
+	},
+	Polygon {
+		points: Vec<[f32; 2]>,
+		closed: Option<bool>,
 		#[serde(default)]
-		cap: Cap,
+		fill_rule: Rule,
+		#[serde(flatten)]
+		look: RawLook,
+	},
+	Path {
+		d: String,
+		#[serde(default)]
+		fill_rule: Rule,
+		#[serde(flatten)]
+		look: RawLook,
 	},
 	Text {
 		x: f32,
@@ -188,47 +197,38 @@ fn read_shape(raw: Raw) -> Result<Shape, String> {
 			width,
 			height,
 			radius,
-			fill,
-			stroke,
-			line_width,
-		} => read_box(
-			rounded(x, y, width, height, radius)?,
-			fill,
-			stroke,
-			line_width,
-		)?,
-		Raw::Circle {
-			x,
-			y,
-			radius,
-			fill,
-			stroke,
-			line_width,
-		} => {
+			look,
+		} => read_box(rounded(x, y, width, height, radius)?, look)?,
+		Raw::Circle { x, y, radius, look } => {
 			let side = length("radius", radius)? * 2.0;
 
-			read_box(
-				rounded(x - radius, y - radius, side, side, radius)?,
-				fill,
-				stroke,
-				line_width,
-			)?
+			read_box(rounded(x - radius, y - radius, side, side, radius)?, look)?
 		}
 		Raw::Line {
 			x1,
 			y1,
 			x2,
 			y2,
-			stroke,
-			line_width,
-			cap,
-		} => Shape::Line {
-			from: point(x1, y1)?,
-			to: point(x2, y2)?,
-			width: length("lineWidth", line_width.unwrap_or(LINE_WIDTH))?,
-			round: cap == Cap::Round,
-			ink: ink(stroke)?.unwrap_or(Ink::Current),
-		},
+			look,
+		} => {
+			let path = VectorPath(vec![
+				PathSegment::Move(point(x1, y1)?),
+				PathSegment::Line(point(x2, y2)?),
+			]);
+
+			outline(path, Rule::NonZero, look.read_line()?)
+		}
+		Raw::Polygon {
+			points,
+			closed,
+			fill_rule,
+			look,
+		} => outline(
+			polygon(&points, closed.unwrap_or(true))?,
+			fill_rule,
+			look.read()?,
+		),
+		Raw::Path { d, fill_rule, look } => outline(vector::parse(&d)?, fill_rule, look.read()?),
 		Raw::Text {
 			x,
 			y,
@@ -240,7 +240,11 @@ fn read_shape(raw: Raw) -> Result<Shape, String> {
 		} => Shape::Text {
 			at: point(x, y)?,
 			text,
-			ink: ink(fill)?.unwrap_or(Ink::Current),
+			ink: fill
+				.as_deref()
+				.map(ink)
+				.transpose()?
+				.unwrap_or(Ink::Current),
 			size: size.map(|size| length("size", size)).transpose()?,
 			weight: weight.map(|weight| weight.clamp(100, 900)),
 			align,
@@ -259,22 +263,58 @@ fn read_shape(raw: Raw) -> Result<Shape, String> {
 	})
 }
 
-/// 塗りと線を持つ図形にする。どちらの指定もなければ、要素の文字の色で塗る。
-fn read_box(
-	shape: RoundedRect,
-	fill: Option<String>,
-	stroke: Option<String>,
-	line_width: Option<f32>,
-) -> Result<Shape, String> {
-	let width = length("lineWidth", line_width.unwrap_or(LINE_WIDTH))?;
-	let stroke = ink(stroke)?.map(|ink| (ink, width));
-	let fill = ink(fill)?.or(stroke.is_none().then_some(Ink::Current));
+/// 四角形と円を、塗りと線を持つ図形にする。
+fn read_box(shape: RoundedRect, look: RawLook) -> Result<Shape, String> {
+	let look = look.read()?;
+	let stroke = match &look.stroke {
+		None => None,
+		Some((Paint::Solid(ink), stroke)) if stroke.dash.is_empty() => Some((*ink, stroke.width)),
+		// 破線とグラデーションの線は、パスに沿って引く。
+		Some(_) => return Ok(outline(vector::rounded_rect(&shape), Rule::NonZero, look)),
+	};
 
 	Ok(Shape::Box {
 		shape,
-		fill,
+		fill: look.fill,
 		stroke,
 	})
+}
+
+/// パスを、塗りと線を持つ図形にする。
+fn outline(path: VectorPath, rule: Rule, look: Look) -> Shape {
+	Shape::Path {
+		path: Arc::new(path),
+		rule: match rule {
+			Rule::NonZero => FillRule::NonZero,
+			Rule::EvenOdd => FillRule::EvenOdd,
+		},
+		fill: look.fill,
+		stroke: look.stroke,
+	}
+}
+
+/// 点を順に結ぶパスを作る。
+fn polygon(points: &[[f32; 2]], is_closed: bool) -> Result<VectorPath, String> {
+	let mut segments = Vec::with_capacity(points.len() + 1);
+
+	for [x, y] in points {
+		let to = point(*x, *y)?;
+
+		segments.push(match segments.is_empty() {
+			true => PathSegment::Move(to),
+			false => PathSegment::Line(to),
+		});
+	}
+
+	if segments.len() < 2 {
+		return Err("points には 2 つ以上の点を指定してください".to_owned());
+	}
+
+	if is_closed {
+		segments.push(PathSegment::Close);
+	}
+
+	Ok(VectorPath(segments))
 }
 
 /// 角丸の四角形を作る。半径は、短い辺の半分までにする。
@@ -309,24 +349,4 @@ fn length(name: &str, value: f32) -> Result<f32, String> {
 	Err(format!(
 		"{name} は 0 から {MAX_LENGTH} の範囲で指定してください"
 	))
-}
-
-/// CSSの書き方の色を読む。
-fn ink(text: Option<String>) -> Result<Option<Ink>, String> {
-	let Some(text) = text else {
-		return Ok(None);
-	};
-
-	if text.trim().eq_ignore_ascii_case("currentcolor") {
-		return Ok(Some(Ink::Current));
-	}
-
-	let color = match token::tokenize(&text).as_deref() {
-		Some([token]) => value::color(token, Color::BLACK),
-		_ => None,
-	};
-
-	color
-		.map(|color| Some(Ink::Fixed(color)))
-		.ok_or_else(|| format!("色を読めません: {text}"))
 }

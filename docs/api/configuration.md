@@ -30,6 +30,7 @@ export default defineConfig({
 |---|---|---|
 | `name` | Velix | 配布版のアプリ名、Web のタイトル。前後の空白や制御文字を除く 1〜60 字 |
 | `permissions.location` | なし | `"approximate"` で Android と macOS の同梱版の[概算の位置](location.md)を選択。アプリ専用の `appId` と対応する SDK の使用が必要 |
+| `links` | なし | iOS、macOS、Android の同梱版を開ける[リンクの接頭辞](router.md#os-のリンクからアプリを開く)。例は `["myapp://library"]`。アプリ専用の `appId` が必要 |
 | `version` | 0.1.0 | Apple の短縮版番号と Android の versionName。0 を除き先頭ゼロのない 3 組の数字 |
 | `icon` | 各 OS の標準 | 配布版のアイコン。プロジェクト内の正方形の PNG（192 画素以上、1024 を推奨）。macOS、iOS、Android に使う |
 | `splash` | 空の起動画面 | iOS と Android の起動画面。`image` はプロジェクト内の PNG で 3 倍の解像度として中央に置く。`backgroundColor` は `#RRGGBB`（省略時は白）。Android 12 以降は画像が OS の起動画面の丸い枠に収まるので、余白を持たせる |
