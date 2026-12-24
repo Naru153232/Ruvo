@@ -66,12 +66,17 @@ impl Request {
 		let bundle = files.package(build.tree_shaking, build.minify && !debug)?;
 		let features = self.config.features(bundle.features);
 		let output = output::Output::new(&root, &relative)?;
-		// 実機のウィジェットとライブアクティビティは、拡張機能の署名と App Group が要る。
-		ensure!(
-			!matches!(self.release, Some(Release::Ios(_)))
-				|| !(features.widgets || features.native.live_activities),
-			"ウィジェットとライブアクティビティは、iOS の --release にまだ対応していません"
-		);
+		// 拡張機能には専用のプロファイルが要る。ビルドの前に知らせる。
+		if let Some(Release::Ios(release)) = &self.release
+			&& (features.widgets || features.native.live_activities)
+		{
+			ensure!(
+				release.widget_profile.is_some(),
+				"ウィジェットかライブアクティビティを使うには、{}.widgets 向けのプロファイルを \
+				 VELIX_IOS_WIDGET_PROVISIONING_PROFILE か signing.ios.widgetProvisioningProfile に指定してください",
+				self.config.identifier(platform)
+			);
+		}
 		let driver = match &self.release {
 			Some(release) => platform.release_driver(release)?,
 			None => platform.driver(None)?,

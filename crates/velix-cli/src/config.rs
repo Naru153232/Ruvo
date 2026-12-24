@@ -111,6 +111,8 @@ pub struct IosSigning {
 	/// キーチェーンにある証明書の名前。
 	pub identity: Option<String>,
 	pub provisioning_profile: Option<String>,
+	/// ウィジェットとライブアクティビティの拡張機能 (`<appId>.widgets`) 向け。
+	pub widget_provisioning_profile: Option<String>,
 }
 
 /// Apple の利用目的の説明。省略した項目は既定の文を使う。

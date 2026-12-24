@@ -26,14 +26,16 @@ Apple の配布用の証明書をキーチェーンに入れ、App Store 用の�
 |---|---|---|
 | `VELIX_IOS_IDENTITY` | `signing.ios.identity` | 証明書の名前 (`Apple Distribution: ...`) |
 | `VELIX_IOS_PROVISIONING_PROFILE` | `signing.ios.provisioningProfile` | `.mobileprovision` の場所 |
+| `VELIX_IOS_WIDGET_PROVISIONING_PROFILE` | `signing.ios.widgetProvisioningProfile` | 拡張機能用。ウィジェットかライブアクティビティを使うときだけ |
 
 `icon` (1024 画素の透過のない PNG) が必須です。
+
+ウィジェットとライブアクティビティを使うときは、Apple の開発者サイトで `<appId>.widgets` の App ID を追加し、そのプロファイルを指定します。ウィジェットには App Group も必要です。同じグループをアプリと拡張機能の両方の App ID に割り当ててから、プロファイルを作り直してください。CLI はプロファイルから App Group を読むので、名前の指定はいりません。
 
 環境変数は設定より優先します。相対パスはプロジェクトから数えます。合言葉は設定に書けず、CLI は引数にも出力にも出しません。鍵とプロファイルはリポジトリに入れないでください。
 
 ## 制限
 
 - 実際の鍵と実機では一度も試していません。ビルドとテストもしていません。
-- iOS のウィジェットとライブアクティビティは `--release` に未対応で、使うアプリはエラーになります。
 - Android は arm64 だけです。
 - ストアの掲載情報、プライバシーの申告、暗号の輸出の申告は各ストアの画面で行います。

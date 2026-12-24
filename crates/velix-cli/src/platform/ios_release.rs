@@ -1,6 +1,8 @@
 //! App Store に送る IPA の仕上げ。実機向けの設定を足し、利用者の証明書で署名して固める。
 //!
 //! 権限 (entitlements) は、利用者のプロビジョニングプロファイルに書かれたものをそのまま使う。
+//! 拡張機能は `<appId>.widgets` 向けの別のプロファイルで署名し、ウィジェットの表示データは、
+//! 両方のプロファイルにある App Group で共有する。
 
 use std::fs;
 use std::path::Path;
@@ -45,8 +47,37 @@ pub(super) fn package(
 	let work = tempfile::tempdir()?;
 	let entitlements = work.path().join("app.entitlements");
 
-	// 識別子の合わないプロファイルは、組み立てる前に知らせる。
-	entitlements_from(release, data.identifier, work.path(), &entitlements)?;
+	// 識別子や App Group の足りないプロファイルは、組み立てる前に知らせる。
+	let groups = entitlements_from(
+		&release.profile,
+		data.identifier,
+		work.path(),
+		&entitlements,
+	)?;
+	let extension = !data.widgets.is_empty() || data.native.live_activities;
+	let widget_entitlements = work.path().join("widgets.entitlements");
+	let mut group = None;
+
+	if extension {
+		let profile = release
+			.widget_profile
+			.as_deref()
+			.context("拡張機能のプロファイルがありません")?;
+		let identifier = format!("{}.widgets", data.identifier);
+		let shared = entitlements_from(profile, &identifier, work.path(), &widget_entitlements)?;
+
+		if !data.widgets.is_empty() {
+			group = Some(
+				groups
+					.into_iter()
+					.find(|group| shared.contains(group))
+					.context(
+						"ウィジェットには、アプリと拡張機能の両方のプロファイルに同じ App Group が必要です",
+					)?,
+			);
+		}
+	}
+
 	let built = work.path().join("built");
 
 	super::apple::package(source, artifact, &built, data, false, true)?;
@@ -55,9 +86,35 @@ pub(super) fn package(
 
 	fs::create_dir(&payload)?;
 	fs::rename(built.join("Velix.app"), &app)?;
-	device_settings(&app.join("Info.plist"), release.build_number)?;
+	let plist = app.join("Info.plist");
+
+	device_settings(&plist, release.build_number)?;
 	fs::write(app.join("PrivacyInfo.xcprivacy"), PRIVACY)?;
 	fs::copy(&release.profile, app.join("embedded.mobileprovision"))?;
+
+	if let Some(profile) = release.widget_profile.as_deref().filter(|_| extension) {
+		let appex = app.join("PlugIns/VelixWidgets.appex");
+		let appex_plist = appex.join("Info.plist");
+
+		device_settings(&appex_plist, release.build_number)?;
+		fs::copy(profile, appex.join("embedded.mobileprovision"))?;
+
+		// アプリと拡張機能が、表示データを置く場所を同じ名前で探す。
+		if let Some(group) = &group {
+			for target in [&plist, &appex_plist] {
+				run(Command::new("plutil")
+					.args(["-replace", "VelixAppGroup", "-string", group])
+					.arg(target))?;
+			}
+		}
+
+		// 中の拡張機能は、本体より先に署名する。
+		run(Command::new("codesign")
+			.args(["--force", "--sign", &release.identity, "--entitlements"])
+			.arg(&widget_entitlements)
+			.arg(&appex))?;
+	}
+
 	sign(&app, &release.identity, &entitlements)?;
 	fs::create_dir(staging)?;
 	run(Command::new("ditto")
@@ -68,17 +125,18 @@ pub(super) fn package(
 }
 
 /// プロファイルの権限を取り出し、ワイルドカードをこのアプリの識別子に置き換える。
+/// 使える App Group の一覧を返す。
 fn entitlements_from(
-	release: &IosRelease,
+	source: &Path,
 	identifier: &str,
 	work: &Path,
 	output: &Path,
-) -> Result<()> {
+) -> Result<Vec<String>> {
 	let profile = work.join("profile.plist");
 
 	run(Command::new("security")
 		.args(["cms", "-D", "-i"])
-		.arg(&release.profile)
+		.arg(source)
 		.arg("-o")
 		.arg(&profile))?;
 	let extract = |key: &str| {
@@ -119,7 +177,20 @@ fn entitlements_from(
 		eprintln!("注意: 開発用のプロファイルです。App Store には配布用のプロファイルが必要です");
 	}
 
-	Ok(())
+	// 名前にピリオドを含む項目は、PlistBuddy で 1 件ずつ読む。
+	let groups = (0..)
+		.map_while(|index| {
+			run(Command::new("/usr/libexec/PlistBuddy")
+				.arg("-c")
+				.arg(format!(
+					"Print :Entitlements:com.apple.security.application-groups:{index}"
+				))
+				.arg(&profile))
+			.ok()
+		})
+		.collect();
+
+	Ok(groups)
 }
 
 /// Xcode を使わないビルドで足りない、実機向けの項目を Info.plist に書く。

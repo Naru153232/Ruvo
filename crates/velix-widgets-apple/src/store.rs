@@ -10,6 +10,9 @@ use velix_platform::DeviceError;
 
 /// CLI が Info.plist に書く、ウィジェットの名前の一覧。
 const NAMES_KEY: &str = "VelixWidgets";
+/// 実機向けの配布版で、CLI が Info.plist に書く App Group の名前。
+#[cfg(target_os = "ios")]
+const GROUP_KEY: &str = "VelixAppGroup";
 /// アプリごとの保存先をまとめるフォルダー。
 const FOLDER: &str = "Library/Application Support/dev.velix.widgets";
 /// 参照する記号を、開いた時点ですべて解決する。
@@ -52,7 +55,9 @@ impl Widgets {
 		Some(Self {
 			names,
 			folder: home()?.join(FOLDER).join(id),
-			reload: load(&library.join("libVelixWidgets.dylib"))?,
+			// 実機向けの配布版では framework に入る。
+			reload: load(&library.join("VelixWidgets.framework/VelixWidgets"))
+				.or_else(|| load(&library.join("libVelixWidgets.dylib")))?,
 		})
 	}
 
@@ -97,11 +102,23 @@ fn names(bundle: &NSBundle) -> Vec<String> {
 
 /// アプリと拡張機能の両方から読めるフォルダーの起点を返す。
 ///
-/// シミュレーターでは、端末ごとの共有フォルダーを使う。実機には、開発者アカウントで設定した
-/// App Group が必要で、まだ対応していない。
+/// 実機向けの配布版は、CLI が Info.plist に書く App Group の共有フォルダーを使う。
+/// シミュレーターでは、端末ごとの共有フォルダーを使う。
 #[cfg(target_os = "ios")]
 fn home() -> Option<PathBuf> {
-	std::env::var_os("SIMULATOR_SHARED_RESOURCES_DIRECTORY").map(PathBuf::from)
+	let group = NSBundle::mainBundle()
+		.objectForInfoDictionaryKey(&NSString::from_str(GROUP_KEY))
+		.and_then(|value| value.downcast::<NSString>().ok());
+
+	match group {
+		Some(group) => {
+			let url = objc2_foundation::NSFileManager::defaultManager()
+				.containerURLForSecurityApplicationGroupIdentifier(&group)?;
+
+			Some(url.path()?.to_string().into())
+		}
+		None => std::env::var_os("SIMULATOR_SHARED_RESOURCES_DIRECTORY").map(PathBuf::from),
+	}
 }
 
 /// アプリと拡張機能の両方から読めるフォルダーの起点を返す。拡張機能には、CLI が署名の設定で

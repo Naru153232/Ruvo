@@ -74,6 +74,11 @@ extension Element {
 	/// サンドボックスの中のホームではなく、アプリの本体と共有する起点を返す。
 	private static func home() -> String? {
 		#if os(iOS)
+		// 実機向けの配布版は App Group、シミュレーターは端末ごとの共有フォルダーを使う。
+		if let group = Bundle.main.object(forInfoDictionaryKey: "VelixAppGroup") as? String {
+			return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.path
+		}
+
 		return ProcessInfo.processInfo.environment["SIMULATOR_SHARED_RESOURCES_DIRECTORY"]
 		#else
 		guard let user = getpwuid(getuid()) else {
