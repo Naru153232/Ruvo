@@ -16,7 +16,6 @@ pub enum Tok {
 	Percent(f32),
 	/// 単位は小文字にそろえる。
 	Dim(f32, Rc<str>),
-	Url(Rc<str>),
 	Comma,
 	Delim(char),
 	/// 角括弧の中の名前の並び。Gridの線の名前に使う。
@@ -64,7 +63,6 @@ pub fn read_tokens(parser: &mut Parser<'_>) -> Option<Vec<Tok>> {
 			Token::Dimension { value, unit, .. } => {
 				Tok::Dim(value, unit.to_ascii_lowercase().into())
 			}
-			Token::UnquotedUrl(url) => Tok::Url((&*url).into()),
 			Token::Comma => Tok::Comma,
 			Token::Delim(c) => Tok::Delim(c),
 			Token::Function(name) => {

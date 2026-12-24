@@ -61,6 +61,8 @@ pub(crate) fn start(id: u64, op: SecretOp) -> Result<(), DeviceError> {
 }
 
 /// 操作を一つ行う。
+// Security framework の定数名をそのままパターンに使う。
+#[allow(non_upper_case_globals)]
 fn run(service: &str, op: &SecretOp) -> Reply {
 	match op {
 		SecretOp::Get(key) => read(service, key).map(ServiceReply::Secret),
@@ -160,6 +162,8 @@ fn query(service: &str, key: &str, names: &[&CFString], values: &[&CFType]) -> C
 }
 
 /// OS の番号を固定の種類に直す。
+// Security framework の定数名をそのままパターンに使う。
+#[allow(non_upper_case_globals)]
 fn check(status: i32) -> Result<(), DeviceError> {
 	match status {
 		errSecSuccess => Ok(()),

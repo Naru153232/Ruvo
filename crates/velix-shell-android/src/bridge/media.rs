@@ -6,7 +6,6 @@
 #[cfg(feature = "video")]
 use jni::objects::JDoubleArray;
 use jni::objects::{JObject, JValue};
-use jni::sys::jboolean;
 use jni::{jni_sig, jni_str};
 use velix_platform::{DeviceError, MediaCommand, MediaSource};
 

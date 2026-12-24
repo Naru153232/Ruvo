@@ -98,6 +98,7 @@ impl Window {
 			y,
 			button,
 			modifiers: modifiers(),
+			pen: Default::default(),
 		};
 
 		self.drive(|host| host.engine.handle(Event::Pointer(event)));
@@ -262,6 +263,7 @@ impl Window {
 			y,
 			button,
 			modifiers: modifiers(),
+			pen: Default::default(),
 		};
 
 		if phase == PointerPhase::Down {

@@ -101,11 +101,11 @@ fn separates_build_areas_and_skips_links() {
 	std::os::unix::fs::symlink(h, h.join("build-size/sub/loop")).unwrap();
 	let usage = report(h, &["--usage"]);
 
-	assert_eq!(usage["areas"].as_array().unwrap().len(), 5);
-	assert_eq!(usage["areas"][3]["bytes"], 5);
-	assert_eq!(usage["areas"][3]["files"], 1);
+	assert_eq!(usage["areas"].as_array().unwrap().len(), 6);
+	assert_eq!(usage["areas"][4]["bytes"], 5);
+	assert_eq!(usage["areas"][4]["files"], 1);
 	#[cfg(unix)]
-	assert_eq!(usage["areas"][3]["skipped"], 1);
+	assert_eq!(usage["areas"][4]["skipped"], 1);
 	assert_eq!(usage["bytes"], record + 9);
 	assert_eq!(report(h, &["--verify"])["bytes"], 4);
 	assert_eq!(report(h, &["web"])["entries"], json!([]));

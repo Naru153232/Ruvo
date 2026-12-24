@@ -190,6 +190,8 @@ mod tests {
 				network: false,
 				clipboard: false,
 				biometrics: false,
+				audio: false,
+				video: false,
 				native: Default::default(),
 				widgets: &[],
 				resources: Vec::new(),
