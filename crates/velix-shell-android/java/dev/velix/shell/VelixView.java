@@ -126,6 +126,7 @@ final class VelixView extends SurfaceView
 		int CLIPBOARD_TEXT = 4;
 		int CLIPBOARD_IMAGE = 5;
 		int JSON = 6;
+		int IMAGE = 7;
 
 		/** 端末で使えるかを返す。画面や許可の確認は出さない。 */
 		boolean available();

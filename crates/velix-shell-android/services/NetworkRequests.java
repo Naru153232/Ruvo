@@ -27,6 +27,8 @@ final class NetworkRequests implements VelixView.Service {
 	private static final int LIMIT_MS = 130_000;
 	/** src/velix-platform の HTTP_RESPONSE_BYTES と同じ値。 */
 	private static final int MAX_BODY = 4 * 1024 * 1024;
+	/** src/velix-platform の HTTP_IMAGE_BYTES と同じ値。 */
+	private static final int MAX_IMAGE = 8 * 1024 * 1024;
 
 	private final VelixView view;
 	private final Handler handler;
@@ -105,7 +107,7 @@ final class NetworkRequests implements VelixView.Service {
 			send(connection, request);
 			status = connection.getResponseCode();
 			head = headers(connection);
-			body = read(connection, status);
+			body = read(connection, status, request.optBoolean("image") ? MAX_IMAGE : MAX_BODY);
 			code = body == null ? VelixView.Service.TOO_LARGE : VelixView.Service.OK;
 		} catch (SocketTimeoutException timeout) {
 			code = VelixView.Service.TIMEOUT;
@@ -127,7 +129,11 @@ final class NetworkRequests implements VelixView.Service {
 		handler.post(() -> {
 			if (pending.containsKey(token)) {
 				pending.remove(token);
-				view.serviceResult(token, result, VelixView.Service.HTTP, answered, names, content);
+				int kind = request.optBoolean("image")
+						? VelixView.Service.IMAGE
+						: VelixView.Service.HTTP;
+
+				view.serviceResult(token, result, kind, answered, names, content);
 			}
 		});
 	}
@@ -137,7 +143,8 @@ final class NetworkRequests implements VelixView.Service {
 		URL url = new URL(request.getString("url"));
 		HttpURLConnection connection = (HttpURLConnection) url.openConnection();
 
-		connection.setInstanceFollowRedirects(false);
+		// 画像の取得はヘッダーを付けないので、転送をたどる。OS は https から http へは進まない。
+		connection.setInstanceFollowRedirects(request.optBoolean("image"));
 		connection.setUseCaches(false);
 		connection.setConnectTimeout(LIMIT_MS);
 		connection.setReadTimeout(LIMIT_MS);
@@ -190,7 +197,8 @@ final class NetworkRequests implements VelixView.Service {
 	}
 
 	/** 上限まで読む。超えたら null を返し、残りは読まない。 */
-	private static byte[] read(HttpURLConnection connection, int status) throws IOException {
+	private static byte[] read(HttpURLConnection connection, int status, int limit)
+			throws IOException {
 		InputStream stream = status >= 400
 				? connection.getErrorStream()
 				: connection.getInputStream();
@@ -205,7 +213,7 @@ final class NetworkRequests implements VelixView.Service {
 			int count;
 
 			while ((count = input.read(buffer)) >= 0) {
-				if (output.size() + count > MAX_BODY) {
+				if (output.size() + count > limit) {
 					return null;
 				}
 

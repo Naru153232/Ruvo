@@ -18,6 +18,18 @@ export default function App() {
 - `alt` は読み上げと代替の文字です。省略できますが、意味のある画像には付けてください。
 - 大きさは `className` か `style` で指定します。
 
+## サーバーの画像
+
+`src` に `https://` の URL を渡すと、取得して表示します。
+
+```tsx
+<Image className="photo" src="https://example.com/photo.jpg" alt="商品の写真" />
+```
+
+- 取得した中身はメモリに合計 32 MiB まで残し、同じ URL は取得し直しません。終了すると消えます。Web はブラウザのキャッシュに任せます。
+- 1 枚は 8 MiB までです。`http://` と、ヘッダーの指定はできません。
+- コードに `https://` があるアプリには、通信と画像の展開の機能を自動で入れます。URL をサーバーから受け取るだけの場合は `velix/network` を使っていれば入ります。
+
 ## 注意
 
 - 1 ファイルは 8 MiB までです。
