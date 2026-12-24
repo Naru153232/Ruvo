@@ -13,6 +13,17 @@ export type VNode = {
 /** `<>…</>` の型が通るようコンポーネント型にしているが、実体は目印。 */
 export const Fragment: Component<{ children?: Child }> = Symbol.for("velix.fragment") as never;
 
+export type ErrorBoundaryProps = {
+	children?: Child;
+	/** 失敗した子の代わりに表示する。`reset` を呼ぶと子を作り直す。 */
+	fallback: (error: unknown, reset: () => void) => Child;
+	/** 失敗を記録する。 */
+	onError?: (error: unknown) => void;
+};
+
+/** 子の描画で投げられた例外を受け止める。`Fragment` と同じく実体は目印。 */
+export const ErrorBoundary: Component<ErrorBoundaryProps> = Symbol.for("velix.boundary") as never;
+
 /** JSX 要素を作る。 */
 export function jsx(type: VNode["type"], props: Record<string, any>, key?: Key): VNode {
 	return { type, props, key: key ?? null };
@@ -181,6 +192,8 @@ type BaseProps = {
 	onKeyDown?: (event: KeyEvent) => void;
 	onKeyUp?: (event: KeyEvent) => void;
 	onScroll?: (event: ScrollEvent) => void;
+	/** 上端より下へ引いて離した。引くと跳ね返る環境だけで届く。 */
+	onRefresh?: () => void;
 };
 
 /** 入力欄ごとの、OS の入力の補助への希望。名前と値は HTML に合わせる。 */

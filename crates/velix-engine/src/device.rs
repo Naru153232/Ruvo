@@ -5,6 +5,17 @@ use velix_platform::{DeviceError, Impact, JsEngine, Platform, ScriptError, Time}
 
 use crate::script;
 
+/// 開いてよい URL の種類。ファイルやアプリ内の経路、空白や制御文字は渡さない。
+fn openable(url: &str) -> bool {
+	const SCHEMES: [&str; 5] = ["https://", "http://", "mailto:", "tel:", "sms:"];
+
+	url.len() <= 8192
+		&& url.bytes().all(|b| b.is_ascii_graphic())
+		&& SCHEMES
+			.iter()
+			.any(|scheme| url.len() > scheme.len() && url.starts_with(scheme))
+}
+
 /// 押下中の回数制限。タイマーやモジュール評価が次の操作に持ち越すことはできない。
 pub(super) struct Gesture {
 	clipboard: bool,
@@ -48,6 +59,17 @@ impl Gesture {
 				}
 
 				platform.copy_text(value)
+			}
+			"open" => {
+				if !openable(value) {
+					return Err(DeviceError::Invalid);
+				}
+
+				if !self.take_prompt() {
+					return Err(DeviceError::Denied);
+				}
+
+				platform.open_url(value)
 			}
 			"impact" => {
 				let style = match value.as_str() {

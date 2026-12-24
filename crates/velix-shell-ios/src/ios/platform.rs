@@ -485,6 +485,41 @@ impl Platform for IosPlatform {
 		Ok(())
 	}
 
+	/// OS の標準のアプリで URL を開ける。
+	fn supports_open_url(&self) -> bool {
+		true
+	}
+
+	/// UIApplication に URL を渡す。開けたかの通知は受け取らない。
+	fn open_url(&mut self, url: &str) -> Result<(), velix_platform::DeviceError> {
+		use objc2::rc::Retained;
+		use objc2::runtime::{AnyObject, Bool};
+		use objc2::{class, msg_send};
+
+		let text = NSString::from_str(url);
+		// SAFETY: クラスと引数の型は Foundation と UIKit の宣言のとおりで、メインスレッドで呼ぶ。
+		// 完了の通知は省略できる。
+		unsafe {
+			let target: Option<Retained<AnyObject>> =
+				msg_send![class!(NSURL), URLWithString: &*text];
+			let Some(target) = target else {
+				return Err(velix_platform::DeviceError::Invalid);
+			};
+			let application: Retained<AnyObject> =
+				msg_send![class!(UIApplication), sharedApplication];
+			let options: Retained<AnyObject> = msg_send![class!(NSDictionary), dictionary];
+			let done: Option<&block2::Block<dyn Fn(Bool)>> = None;
+			let _: () = msg_send![
+				&*application,
+				openURL: &*target,
+				options: &*options,
+				completionHandler: done
+			];
+		}
+
+		Ok(())
+	}
+
 	/// クリップボードに書く。UIKit は書き込みの成否を返さない。
 	fn copy_text(&mut self, text: &str) -> Result<(), velix_platform::DeviceError> {
 		let text = NSString::from_str(text);
