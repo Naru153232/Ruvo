@@ -45,6 +45,10 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 				|| used.share)
 				&& matches!(build.platform, "macos" | "ios")
 		}
+		"velix-media-apple" => {
+			(build.optimize.is_none() || build.features.audio)
+				&& matches!(build.platform, "macos" | "ios")
+		}
 		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),
 		"velix-js-quickjs" => {
 			matches!(build.platform, "headless" | "android" | "linux" | "windows")

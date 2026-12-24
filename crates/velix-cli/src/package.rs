@@ -96,7 +96,9 @@ impl Request {
 			notifications: features.notifications,
 			location: features.location,
 			camera: features.camera,
+			network: features.network,
 			biometrics: features.biometrics,
+			audio: features.audio,
 			widgets: if features.widgets {
 				&self.config.widgets
 			} else {
@@ -162,8 +164,11 @@ pub struct CompiledApp<'a> {
 	pub notifications: bool,
 	pub location: bool,
 	pub camera: bool,
+	/// 通信を使う。
+	pub network: bool,
 	/// 生体認証を使う。
 	pub biometrics: bool,
+	pub audio: bool,
 	/// 中身を送る処理を含むアプリのウィジェット。
 	pub widgets: &'a [crate::config::Widget],
 	pub resources: Vec<u8>,
@@ -235,7 +240,9 @@ mod tests {
 			notifications: false,
 			location: false,
 			camera: false,
+			network: false,
 			biometrics: false,
+			audio: false,
 			widgets: &[],
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",

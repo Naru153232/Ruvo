@@ -133,6 +133,25 @@ pub trait Platform {
 	/// 未完了の依頼を止める。既に OS が確定した変更は戻さなくてよい。
 	fn cancel_service(&mut self, _token: u64) {}
 
+	/// 再生できるものを返す。
+	fn media_support(&self) -> crate::MediaSupport {
+		crate::MediaSupport::default()
+	}
+
+	/// 検査済みの音声か動画を開き、準備を始める。開けたら、止まった状態で始まる。
+	/// 変化は、Engine の処理が終わった後に UI スレッドで、同じ番号を付けて返す。
+	fn open_media(
+		&mut self,
+		_id: u64,
+		_kind: crate::MediaKind,
+		_source: crate::MediaSource,
+	) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
+	/// 開いた再生に指示する。知らない番号は無視する。
+	fn control_media(&mut self, _id: u64, _command: crate::MediaCommand) {}
+
 	/// このホストが概算の位置を返す仕組みを持つか調べる。
 	fn supports_location(&self) -> bool {
 		false

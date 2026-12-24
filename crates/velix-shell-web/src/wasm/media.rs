@@ -1,0 +1,62 @@
+//! 音声の再生を、ブラウザの音声要素に頼む。
+//!
+//! 使わないアプリの wasm に入らないよう、宣言も通知の受け口もこのファイルに分ける。関数の並びは
+//! `web/media.js` と一致させること。
+
+use velix_platform::{MediaCommand, MediaEvent, MediaSource};
+
+use super::exports::with_app;
+
+#[link(wasm_import_module = "velix")]
+unsafe extern "C" {
+	/// URL から読み込みを始める。
+	fn media_open(id: f64, url: *const u8, len: usize);
+	/// 渡したファイルを複製して開く。
+	fn media_open_data(
+		id: f64,
+		extension: *const u8,
+		extension_len: usize,
+		data: *const u8,
+		len: usize,
+	);
+	/// 開いた再生に指示する。
+	fn media_control(id: f64, command: u32, value: f64);
+}
+
+/// 読み込みを始める。番号は JS の整数の範囲にあることを Engine が確かめている。
+pub fn open(id: u64, source: &MediaSource) {
+	match source {
+		MediaSource::Url(url) => {
+			// SAFETY: 文字列は呼び出しの間だけ有効な借用で、JS は戻る前に写し取る。
+			unsafe { media_open(id as f64, url.as_ptr(), url.len()) }
+		}
+		MediaSource::File { extension, bytes } => {
+			// SAFETY: 二つの範囲は呼び出しの間だけ有効な借用で、JS は戻る前に写し取る。
+			unsafe {
+				media_open_data(
+					id as f64,
+					extension.as_ptr(),
+					extension.len(),
+					bytes.as_ptr(),
+					bytes.len(),
+				);
+			}
+		}
+	}
+}
+
+/// 開いた再生に指示する。
+pub fn control(id: u64, command: MediaCommand) {
+	let (command, value) = command.encode();
+
+	// SAFETY: 数値だけを渡す。
+	unsafe { media_control(id as f64, command, value) }
+}
+
+/// 再生の変化が届いた。
+#[unsafe(no_mangle)]
+extern "C" fn velix_media_event(id: f64, kind: u32, value: f64, width: u32, height: u32) {
+	if let Some(event) = MediaEvent::decode(kind, value, width, height) {
+		with_app(false, |app| app.media_event(id as u64, event));
+	}
+}

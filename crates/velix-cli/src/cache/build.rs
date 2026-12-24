@@ -61,10 +61,12 @@ impl Build {
 			widgets: requested.widgets && matches!(self.platform, "ios" | "android" | "macos"),
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
-			network: requested.network && matches!(self.platform, "ios" | "macos"),
-			secrets: requested.secrets && matches!(self.platform, "ios" | "macos"),
-			biometrics: requested.biometrics && matches!(self.platform, "ios" | "macos"),
-			share: requested.share && matches!(self.platform, "ios" | "macos"),
+			network: requested.network && matches!(self.platform, "ios" | "macos" | "android"),
+			secrets: requested.secrets && matches!(self.platform, "ios" | "macos" | "android"),
+			biometrics: requested.biometrics
+				&& matches!(self.platform, "ios" | "macos" | "android"),
+			share: requested.share && matches!(self.platform, "ios" | "macos" | "android"),
+			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
@@ -155,6 +157,10 @@ impl Build {
 			if used {
 				features.push_str(name);
 			}
+		}
+
+		if self.features.audio {
+			features.push_str(",audio");
 		}
 
 		if self.features.widgets {

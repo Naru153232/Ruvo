@@ -43,6 +43,26 @@ declare module "*.ttc" {
 	const source: string;
 	export default source;
 }
+declare module "*.mp3" {
+	const source: string;
+	export default source;
+}
+declare module "*.m4a" {
+	const source: string;
+	export default source;
+}
+declare module "*.aac" {
+	const source: string;
+	export default source;
+}
+declare module "*.wav" {
+	const source: string;
+	export default source;
+}
+declare module "*.mp4" {
+	const source: string;
+	export default source;
+}
 
 // ブラウザ以外でも共通して使える記録と時計。DOM の型を読み込む必要はない。
 interface Console {
