@@ -29,6 +29,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
@@ -44,6 +45,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
@@ -288,7 +290,7 @@ public final class VelixBridge {
 
 			for (int index = 1; index + 2 < row.length; index += 3) {
 				if (row[index].equals(name)) {
-					return invoke(row[index + 1], name, Integer.parseInt(row[index + 2]), args);
+					return invoke(module, row[index + 1], name, Integer.parseInt(row[index + 2]), args);
 				}
 			}
 		}
@@ -296,15 +298,38 @@ public final class VelixBridge {
 		throw new NoSuchMethodException(name + " は Android の実装にありません");
 	}
 
-	private static Object invoke(String type, String name, int count, JSONArray args)
+	private static Object invoke(String module, String type, String name, int count, JSONArray args)
 			throws ReflectiveOperationException, JSONException {
 		Class<?> owner = Class.forName(type);
-		Method method = find(owner, name, count);
+		Method method;
+		boolean suspends = false;
+
+		try {
+			method = find(owner, name, count);
+		} catch (NoSuchMethodException missing) {
+			// Kotlin の suspend は、最後に続きを受け取る引数が増える。
+			method = find(owner, name, count + 1);
+			suspends = method.getParameterTypes()[count].getName()
+					.equals("kotlin.coroutines.Continuation");
+
+			if (!suspends) {
+				throw missing;
+			}
+		}
+
 		Type[] types = method.getGenericParameterTypes();
-		Object[] values = new Object[count];
+		Object[] values = new Object[method.getParameterTypes().length];
 
 		for (int index = 0; index < count; index++) {
 			Object value = index < args.length() ? args.get(index) : JSONObject.NULL;
+
+			Class<?> raw = method.getParameterTypes()[index];
+
+			if (value instanceof JSONObject && ((JSONObject) value).has("velixCallback")
+					&& isCallback(raw)) {
+				values[index] = callback(module, raw, ((JSONObject) value).getLong("velixCallback"));
+				continue;
+			}
 
 			try {
 				values[index] = read(value, types[index]);
@@ -317,7 +342,93 @@ public final class VelixBridge {
 		method.setAccessible(true);
 		boolean shared = Modifier.isStatic(method.getModifiers());
 
-		return method.invoke(shared ? null : instance(owner), values);
+		Object target = shared ? null : instance(owner);
+
+		if (suspends) {
+			return await(method, target, values);
+		}
+
+		return method.invoke(target, values);
+	}
+
+	/** TS の関数を受け取れる型か。 */
+	private static boolean isCallback(Class<?> type) {
+		return type == Runnable.class || type == java.util.function.Consumer.class
+				|| type.getName().startsWith("kotlin.jvm.functions.Function");
+	}
+
+	/** 呼ばれるたびに、値をイベントで TS に送る。 */
+	private static Object callback(String module, Class<?> type, long id) {
+		return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+				(proxy, method, args) -> {
+					if (method.getDeclaringClass() == Object.class) {
+						return identity(proxy, method, args);
+					}
+
+					emit(module, "cb" + id, args == null ? null : args[0]);
+					return null;
+				});
+	}
+
+	/** 代理の equals、hashCode、toString。 */
+	private static Object identity(Object proxy, Method method, Object[] args) {
+		if (method.getName().equals("equals")) {
+			return proxy == args[0];
+		}
+
+		return method.getName().equals("hashCode")
+				? System.identityHashCode(proxy) : "VelixProxy";
+	}
+
+	/**
+	 * suspend の関数を呼び、終わるまでこのスレッドで待つ。kotlin の型は、実行時に名前で読む。
+	 */
+	private static Object await(Method method, Object target, Object[] values)
+			throws ReflectiveOperationException {
+		Class<?> type = method.getParameterTypes()[values.length - 1];
+		Object context = Class.forName("kotlin.coroutines.EmptyCoroutineContext")
+				.getField("INSTANCE").get(null);
+		CountDownLatch done = new CountDownLatch(1);
+		Object[] resumed = new Object[1];
+
+		values[values.length - 1] = Proxy.newProxyInstance(
+				type.getClassLoader(), new Class<?>[] {type}, (proxy, called, args) -> {
+					if (called.getDeclaringClass() == Object.class) {
+						return identity(proxy, called, args);
+					}
+
+					if (called.getName().equals("getContext")) {
+						return context;
+					}
+
+					resumed[0] = args[0];
+					done.countDown();
+					return null;
+				});
+
+		Object result = method.invoke(target, values);
+		boolean suspended = result instanceof Enum<?>
+				&& ((Enum<?>) result).name().equals("COROUTINE_SUSPENDED");
+
+		if (!suspended) {
+			return result;
+		}
+
+		try {
+			done.await();
+		} catch (InterruptedException stopped) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("中断されました");
+		}
+
+		if (resumed[0] != null && resumed[0].getClass().getName().equals("kotlin.Result$Failure")) {
+			Field failure = resumed[0].getClass().getDeclaredField("exception");
+
+			failure.setAccessible(true);
+			throw new InvocationTargetException((Throwable) failure.get(resumed[0]));
+		}
+
+		return resumed[0];
 	}
 
 	/** Type.getTypeName は Android 9 以降にしかない。 */

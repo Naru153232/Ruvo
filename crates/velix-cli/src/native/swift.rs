@@ -2,7 +2,7 @@
 //!
 //! 引数と戻り値の変換は、velix-native-apple の Velix.swift が受け持つ。
 
-use velix_compiler::{NativeFunction, NativeLanguage};
+use velix_compiler::{NativeFunction, NativeLanguage, NativeParameter};
 
 use super::NativeCode;
 
@@ -45,6 +45,22 @@ fn is_loose(kind: &str) -> bool {
 		.any(|word| word == "Any")
 }
 
+/// TS のコールバックを、値をイベントで送るクロージャにする。
+fn callback(unit: &str, index: usize, parameter: &NativeParameter) -> String {
+	let kind = parameter.source_type.replace("@escaping", "");
+	let kind = kind.trim();
+	let send = if parameter.ts.starts_with("()") {
+		format!("Velix.emit(\"cb\\(c{index})\", from: \"{unit}\")")
+	} else {
+		format!("value in Velix.emit(\"cb\\(c{index})\", value, from: \"{unit}\")")
+	};
+
+	format!(
+		"\t\t\t\t\tlet c{index} = try list.callback({index})\n\
+		 \t\t\t\t\tlet a{index}: {kind} = {{ {send} }}\n"
+	)
+}
+
 /// 関数一つを呼ぶ `case`。
 fn case(unit: &str, function: &NativeFunction) -> String {
 	let name = &function.name;
@@ -59,9 +75,14 @@ fn case(unit: &str, function: &NativeFunction) -> String {
 			None => String::new(),
 		};
 
-		text.push_str(&format!(
-			"\t\t\t\t\tlet a{index}: {kind} = try list.{read}({index})\n"
-		));
+		if parameter.ts.contains("=> void") {
+			text.push_str(&callback(unit, index, parameter));
+		} else {
+			text.push_str(&format!(
+				"\t\t\t\t\tlet a{index}: {kind} = try list.{read}({index})\n"
+			));
+		}
+
 		arguments.push(format!("{label}a{index}"));
 	}
 

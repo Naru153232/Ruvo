@@ -141,13 +141,37 @@ function unwrap(outcome: Outcome | null): unknown {
 	return outcome?.value;
 }
 
+/** コールバックごとに重ならない番号。 */
+let lastCallback = 0;
+
 /** アプリのネイティブコードの関数を呼ぶ関数を作る。`./native/名前` の import を変換した結果が使う。 */
 export function nativeFunction(
 	module: string, method: string,
 ): (...args: unknown[]) => DeviceTask<unknown> {
-	return (...args) => mapTask(
-		callNative<Outcome | null>(module as NativeModuleName, method, args), unwrap,
-	);
+	return (...args) => {
+		const stops: (() => void)[] = [];
+		// 関数の引数は番号にして渡し、ネイティブ側が呼ぶたびに届くイベントで呼び返す。
+		const sent = args.map((arg) => {
+			if (typeof arg !== "function") {
+				return arg;
+			}
+
+			const id = ++lastCallback;
+
+			stops.push(onNativeEvent(module as NativeModuleName, `cb${id}`, (value) => arg(value)));
+			return { velixCallback: id };
+		});
+		const stop = () => {
+			stops.forEach((end) => end());
+		};
+		const result = mapTask(
+			callNative<Outcome | null>(module as NativeModuleName, method, sent), unwrap,
+		);
+
+		// コールバックは、呼び出しが終わるまで受け取る。
+		result.then(stop, stop);
+		return result;
+	};
 }
 
 /** アプリのネイティブコードが続けて送る値の受け取り口を作る。 */

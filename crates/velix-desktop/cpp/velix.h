@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <initializer_list>
 #include <limits>
 #include <locale>
@@ -656,6 +657,29 @@ struct Convert<std::map<std::string, T>> : ConvertMap<std::map<std::string, T>> 
 template <class T>
 struct Convert<std::unordered_map<std::string, T>> : ConvertMap<std::unordered_map<std::string, T>> {};
 
+/// ホストに値を送る。bridge.cpp にある。
+void send(const char* unit, const std::string& name, const Json& value);
+
+/// TS のコールバックを、値をイベントで送る std::function にする。
+template <class Function>
+struct Callback;
+
+template <>
+struct Callback<std::function<void()>> {
+	static std::function<void()> make(std::string name, const char* unit) {
+		return [name, unit]() { send(unit, name, Json()); };
+	}
+};
+
+template <class T>
+struct Callback<std::function<void(T)>> {
+	static std::function<void(T)> make(std::string name, const char* unit) {
+		return [name, unit](T value) {
+			send(unit, name, Convert<std::decay_t<T>>::to(value));
+		};
+	}
+};
+
 /// 並びで届いた引数。
 class Arguments {
 public:
@@ -669,6 +693,15 @@ public:
 		} catch (const std::exception& failure) {
 			throw std::invalid_argument(std::to_string(index + 1) + " 番目の引数は" + failure.what());
 		}
+	}
+
+	/// TS のコールバックの番号を読んで、呼べる形にする。
+	template <class Function>
+	Function callback(std::size_t index, const char* unit) const {
+		const Json value = index < items_.size() ? items_[index] : Json();
+		const long long id = static_cast<long long>(value["velixCallback"].as_number());
+
+		return Callback<Function>::make("cb" + std::to_string(id), unit);
 	}
 
 private:
@@ -694,9 +727,6 @@ struct Unit {
 
 /// CLI が作る、すべてのファイルの一覧。
 std::vector<Unit> units();
-
-/// ホストに値を送る。bridge.cpp にある。
-void send(const char* unit, const std::string& name, const Json& value);
 
 } // namespace detail
 

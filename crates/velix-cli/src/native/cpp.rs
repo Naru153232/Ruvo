@@ -42,7 +42,15 @@ fn entry(function: &NativeFunction) -> String {
 		.parameters
 		.iter()
 		.enumerate()
-		.map(|(index, parameter)| format!("args.read<{}>({index})", parameter.source_type))
+		.map(|(index, parameter)| {
+			let kind = &parameter.source_type;
+
+			if parameter.ts.contains("=> void") {
+				format!("args.callback<std::decay_t<{kind}>>({index}, VELIX_UNIT)")
+			} else {
+				format!("args.read<{kind}>({index})")
+			}
+		})
 		.collect();
 	let call = format!("::{name}({})", arguments.join(", "));
 	let body = match &function.result {
