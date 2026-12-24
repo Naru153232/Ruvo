@@ -58,6 +58,16 @@ function createState(initial: unknown, lazy: boolean): StateCell {
 	return cell;
 }
 
+/** 描画中でも部品の state にしない入れ物を作る。SDK が読み込みの状態に使う。 */
+export function createCell<T>(initial: T): State<T> {
+	return createState(initial, false) as State<T>;
+}
+
+/** 描画中の部品の範囲。描画の外では undefined。 */
+export function renderingScope(): Scope | undefined {
+	return current?.scope;
+}
+
 /** 描画中のコンポーネントの state。描画をまたいで保つ。 */
 function componentState(initial: unknown, key: string | undefined, lazy = false): StateCell {
 	const { previous, next, reloaded } = current!;

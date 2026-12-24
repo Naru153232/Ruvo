@@ -408,6 +408,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/resource.ts"),
 	),
 	(
+		"velix/suspense",
+		"suspense.ts",
+		include_str!("../../../packages/velix/src/suspense.ts"),
+	),
+	(
 		"velix/persisted",
 		"persisted.ts",
 		include_str!("../../../packages/velix/src/persisted.ts"),
@@ -534,6 +539,7 @@ fn implementation(
 		("velix", "localeDirection") => Some("velix/locale"),
 		("velix", "createTheme") => Some("velix/theme"),
 		("velix", "useResource") => Some("velix/resource"),
+		("velix", "createResource" | "lazy") => Some("velix/suspense"),
 		("velix", "persisted") => Some("velix/persisted"),
 		("velix", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => {
 			Some("velix/feedback")
@@ -542,7 +548,7 @@ fn implementation(
 		(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
-			| "createElement" | "ErrorBoundary" | "batch" | "computed" | "effect" | "state"
+			| "createElement" | "ErrorBoundary" | "Suspense" | "batch" | "computed" | "effect" | "state"
 			| "useEffect" | "useState" | "createContext" | "useContext" | "useRef" | "useMemo"
 			| "useCallback" | "useReducer" | "View" | "Text" | "Button" | "Input" | "TextArea"
 			| "Image",
@@ -552,9 +558,10 @@ fn implementation(
 			"Column" | "Container" | "Divider" | "Grid" | "List" | "Row" | "SafeAreaView"
 			| "ScrollView" | "Spacer" | "Stack",
 		) => Some("velix/layout"),
-		("velix", "Checkbox" | "Icon" | "Progress" | "Radio" | "Slider" | "Spinner" | "Switch") => {
-			Some("velix/controls")
-		}
+		(
+			"velix",
+			"Checkbox" | "Icon" | "Progress" | "Radio" | "Skeleton" | "Slider" | "Spinner" | "Switch",
+		) => Some("velix/controls"),
 		("velix", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("velix/overlay"),
 		("velix", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("velix/picker"),
 		("velix", "OS" | "Platform")
