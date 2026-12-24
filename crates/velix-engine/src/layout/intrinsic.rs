@@ -3,7 +3,7 @@
 use velix_platform::NodeId;
 
 use super::{Edges, Item, Layouter, outer_size};
-use crate::css::style::{ContainerType, Display, LayoutStyle, Overflow, Style, Wrap};
+use crate::css::style::{ContainerType, Display, LayoutStyle, Outer, Overflow, Style, Wrap};
 
 /// 求める幅の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,6 +89,25 @@ impl Layouter<'_> {
 		let sum = row && (fit == Fit::Max || style.layout.wrap == Wrap::NoWrap);
 		let mut total: f32 = 0.0;
 		let mut count = 0;
+
+		// 行に並べる子は、続いている分の幅を足す。
+		if fit == Fit::Max && style.layout.display == Display::Block && self.has_inline_box(id) {
+			let mut line: f32 = 0.0;
+
+			for item in items.iter() {
+				let Some(width) = self.contribution(id, *item, fit) else {
+					continue;
+				};
+				let alone = matches!(item, Item::Node(child)
+					if self.tree.nodes[child].style.layout.outer == Outer::Block);
+
+				line = if alone { 0.0 } else { line + width };
+				total = total.max(line).max(width);
+			}
+
+			return total;
+		}
+
 		for item in items.iter() {
 			let Some(width) = self.contribution(id, *item, fit) else {
 				continue;

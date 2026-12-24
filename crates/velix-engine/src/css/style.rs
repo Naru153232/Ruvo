@@ -24,6 +24,8 @@ pub struct Style {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayoutStyle {
 	pub display: Display,
+	/// 親の中での並び方。flex と grid の子では使わない。
+	pub outer: Outer,
 	pub direction: Direction,
 	pub wrap: Wrap,
 	pub justify_content: Justify,
@@ -84,6 +86,17 @@ pub enum Display {
 	Flex,
 	Grid,
 	None,
+}
+
+/// 要素が親の中でどう並ぶか。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outer {
+	/// 1つで1行を使う。
+	Block,
+	/// 文章の一部になる。`display: inline`。
+	Inline,
+	/// 大きさを持つ箱のまま行に並ぶ。`inline-block`、`inline-flex`、`inline-grid`。
+	InlineBox,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -401,6 +414,7 @@ impl Default for LayoutStyle {
 	fn default() -> Self {
 		Self {
 			display: Display::Block,
+			outer: Outer::Block,
 			direction: Direction::Row,
 			wrap: Wrap::NoWrap,
 			justify_content: Justify::Stretch,
