@@ -66,6 +66,8 @@ impl Window {
 			self.request_frame();
 		}
 
+		self.queue_native(requests.native);
+
 		self.sync_composing();
 	}
 

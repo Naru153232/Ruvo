@@ -4,7 +4,8 @@ import { runtime } from "velix/runtime";
 import { host } from "velix/operation";
 
 export type SystemColorScheme = "light" | "dark";
-export type PlatformName = "macos" | "ios" | "android" | "web" | "headless" | "unknown";
+export type PlatformName =
+	| "macos" | "ios" | "android" | "windows" | "linux" | "web" | "headless" | "unknown";
 
 /** 画面の変化から指定された値だけを取り出し、変わったときに通知する。 */
 function watch<T>(get: () => T, listener: (value: T) => void): () => void {
@@ -29,6 +30,8 @@ export const Platform = {
 			case "macos":
 			case "ios":
 			case "android":
+			case "windows":
+			case "linux":
 			case "web":
 			case "headless":
 				return name;

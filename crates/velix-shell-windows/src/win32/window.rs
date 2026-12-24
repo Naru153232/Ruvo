@@ -26,6 +26,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, w};
 
 use super::accessibility::{Accessibility, WM_ACCESSIBILITY};
+use super::features::WM_NATIVE;
+use super::tray::{Tray, WM_TRAY};
 use super::pointer::Contact;
 use super::startup::Application;
 
@@ -84,6 +86,10 @@ pub struct Window {
 	pub accessibility: OnceCell<Accessibility>,
 	/// アプリの画面を一度でも表示したか。
 	pub shown: Cell<bool>,
+	/// まだ実行していない、Windows だけの機能の呼び出し。
+	pub native: RefCell<Vec<(u64, velix_platform::NativeCall)>>,
+	/// 通知領域のアイコン。
+	pub tray: RefCell<Tray>,
 }
 
 impl Window {
@@ -114,6 +120,8 @@ impl Window {
 			title: RefCell::default(),
 			accessibility: OnceCell::new(),
 			shown: Cell::new(false),
+			native: RefCell::default(),
+			tray: RefCell::default(),
 		}
 	}
 
@@ -292,6 +300,12 @@ impl Window {
 			// 答えないときは、標準の処理に任せる。
 			WM_GETOBJECT => return self.get_object(wparam, lparam),
 			WM_ACCESSIBILITY => self.perform_accessibility(),
+			WM_NATIVE => self.perform_native(),
+			WM_TRAY => self.tray_message(lparam),
+			WM_DWMCOLORIZATIONCOLORCHANGED => {
+				self.accent_changed();
+				return None;
+			}
 			// SAFETY: 引数は、このメッセージのものである。
 			WM_DPICHANGED => unsafe { self.change_scale(lparam) },
 			// SAFETY: 引数は、このメッセージのものである。
@@ -309,6 +323,7 @@ impl Window {
 			WM_LINK => self.receive_events(),
 			WM_ENDSESSION if wparam.0 != 0 => self.shut_down(),
 			WM_DESTROY => {
+				self.remove_tray();
 				self.shut_down();
 				// SAFETY: メインスレッドのメッセージの処理を終わらせる。
 				unsafe { PostQuitMessage(0) };

@@ -10,7 +10,9 @@
 mod accessibility;
 mod clipboard;
 mod cursor;
+mod features;
 mod ime;
+mod jumplist;
 mod keyboard;
 mod os;
 mod paint;
@@ -20,6 +22,7 @@ mod requests;
 mod settings;
 mod startup;
 mod status;
+mod tray;
 mod window;
 
 use std::process::ExitCode;
