@@ -73,7 +73,7 @@ pub fn start<T: MainThreadOnly + Message + 'static>(
 
 	LAST.set(id);
 
-	let stop = begin(id, request)?;
+	let stop = begin(id, token, request)?;
 
 	// 結果は必ずメインキューを経由するので、登録より先に届くことはない。
 	WAITING.with_borrow_mut(|waiting| waiting.insert(id, Waiting { token, send, stop }));
@@ -96,8 +96,17 @@ pub fn cancel(token: u64) {
 }
 
 /// 組み込んだ機能に依頼を渡す。
-fn begin(id: u64, request: ServiceRequest) -> Result<Option<Stop>, DeviceError> {
+fn begin(id: u64, token: u64, request: ServiceRequest) -> Result<Option<Stop>, DeviceError> {
+	// 接続は画面を見分けるために、Engine の番号を使う。
+	#[cfg(not(feature = "websocket"))]
+	let _ = token;
+
 	match request {
+		#[cfg(feature = "websocket")]
+		ServiceRequest::Socket(op) => {
+			velix_websocket::start(token, op, move |reply| post(id, reply))?;
+			Ok(Some(Box::new(move || velix_websocket::cancel(token))))
+		}
 		#[cfg(feature = "network")]
 		ServiceRequest::Http(request) => network::start(id, &request).map(Some),
 		#[cfg(feature = "secrets")]

@@ -94,6 +94,11 @@ impl Build {
 					self.platform,
 					"ios" | "macos" | "android" | "linux" | "windows"
 				),
+			websocket: requested.websocket
+				&& matches!(
+					self.platform,
+					"ios" | "macos" | "android" | "linux" | "windows"
+				),
 			secrets: requested.secrets && matches!(self.platform, "ios" | "macos" | "android"),
 			biometrics: requested.biometrics
 				&& matches!(self.platform, "ios" | "macos" | "android"),
@@ -215,6 +220,7 @@ impl Build {
 
 		for (used, name) in [
 			(self.features.network, ",network"),
+			(self.features.websocket, ",websocket"),
 			(self.features.secrets, ",secrets"),
 			(self.features.biometrics, ",biometrics"),
 			(self.features.share, ",share"),

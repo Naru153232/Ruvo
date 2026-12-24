@@ -57,6 +57,7 @@ impl UpdateSet {
 			features.camera |= module.id == "velix/camera";
 			features.location |= module.id == "velix/location";
 			features.network |= module.id == "velix/network";
+			features.websocket |= module.id == "velix/websocket";
 			features.secrets |= module.id == "velix/secrets";
 			features.biometrics |= module.id == "velix/biometrics";
 			features.share |= module.id == "velix/share";

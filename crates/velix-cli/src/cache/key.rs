@@ -44,6 +44,7 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 
 			(build.optimize.is_none()
 				|| used.network
+				|| used.websocket
 				|| used.secrets
 				|| used.biometrics
 				|| used.share
@@ -52,6 +53,7 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 				|| used.native.any())
 				&& matches!(build.platform, "macos" | "ios")
 		}
+		"velix-websocket" => build.optimize.is_none() || build.features.websocket,
 		"velix-media-apple" => {
 			(build.optimize.is_none() || build.features.audio || build.features.video)
 				&& matches!(build.platform, "macos" | "ios")

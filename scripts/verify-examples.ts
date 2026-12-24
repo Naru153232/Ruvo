@@ -25,7 +25,7 @@ type Inspection = {
 
 /** 各ガイドの例では使わない、OS のサービスへの接続。 */
 const unusedServices = {
-	network: false, secrets: false, biometrics: false, share: false, widgets: false,
+	network: false, websocket: false, secrets: false, biometrics: false, share: false, widgets: false,
 	audio: false,
 	video: false,
 	clipboard: false,

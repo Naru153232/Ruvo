@@ -8,11 +8,12 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "native", "network", "picker", "notifications", "svg", "png", "jpeg", "gif", "webp", "velix-desktop/development"]
+development = ["storage", "files", "native", "network", "websocket", "picker", "notifications", "svg", "png", "jpeg", "gif", "webp", "velix-desktop/development"]
 packaged = []
 # アプリの C++ のコードと、バックグラウンド処理。
 native = ["velix-desktop/native"]
 network = ["native", "velix-desktop/network"]
+websocket = ["native", "velix-desktop/websocket"]
 picker = ["native", "velix-desktop/picker"]
 notifications = ["native", "velix-desktop/notifications"]
 storage = ["velix-desktop/storage"]

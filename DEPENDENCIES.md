@@ -74,3 +74,9 @@ cargo tree --locked -e normal -p velix-shell-macos --no-default-features --featu
 | `ureq` (rustls、OS の証明書) | https の通信と `Image` の取得。OS 共通の小さな同期クライアント | TLS の実装が加わる。`velix/network` か https の画像を使うアプリだけに入れる |
 | `rfd` | OS のファイル選択の画面 (Windows の標準画面、XDG デスクトップポータル) | `velix/file-picker` を使うアプリだけに入れる |
 | `notify-rust` | 通知の表示 (D-Bus、Windows のトースト) | `velix/notifications` を使うアプリだけに入れる |
+
+## WebSocket
+
+| 依存 | 理由 | コスト |
+|---|---|---|
+| `tungstenite`、`rustls` (ring)、`rustls-native-certs`、`webpki-roots` | `wss://` の接続。開発用の接続で使う版を参照し、5 つのネイティブ OS で同じ処理にする | TLS と接続の実装、同梱の証明書の一覧が加わる。`velix/websocket` を使うアプリだけに入れる |

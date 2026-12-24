@@ -22,6 +22,7 @@ export type Engine = {
 		window?: boolean;
 		menu?: boolean;
 		network?: boolean;
+		websocket?: boolean;
 		secrets?: boolean;
 		biometrics?: boolean;
 		share?: boolean;

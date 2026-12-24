@@ -16,6 +16,7 @@ velix-notifications-apple = { path = "crates/velix-notifications-apple" }
 velix-location-apple = { path = "crates/velix-location-apple" }
 velix-media-apple = { path = "crates/velix-media-apple" }
 velix-services-apple = { path = "crates/velix-services-apple" }
+velix-websocket = { path = "crates/velix-websocket" }
 velix-widgets-apple = { path = "crates/velix-widgets-apple" }
 velix-native-apple = { path = "crates/velix-native-apple" }
 velix-engine = { path = "crates/velix-engine" }

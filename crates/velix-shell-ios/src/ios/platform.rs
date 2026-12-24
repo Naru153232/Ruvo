@@ -309,6 +309,7 @@ impl Platform for IosPlatform {
 			share: cfg!(feature = "share"),
 			picker: cfg!(feature = "picker"),
 			clipboard: cfg!(feature = "clipboard"),
+			websocket: cfg!(feature = "websocket"),
 			..Default::default()
 		};
 

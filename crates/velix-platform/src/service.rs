@@ -6,6 +6,10 @@ use crate::DeviceError;
 
 /// 同時に待てる依頼の数。
 pub const SERVICE_IN_FLIGHT: usize = 16;
+/// 同時に開ける WebSocket の数。受信の待ちが依頼の枠を一つずつ使う。
+pub const SOCKET_LIMIT: usize = 4;
+/// 一件の文字列の上限。JSON にしても依頼の結果の上限に収まる。
+pub const SOCKET_MESSAGE_BYTES: usize = 512 * 1024;
 /// 通信の大きさの上限。本文は UTF-8 のバイト数で数える。
 pub const HTTP_URL_BYTES: usize = 8 * 1024;
 pub const HTTP_HEADER_BYTES: usize = 16 * 1024;
@@ -51,6 +55,8 @@ pub struct ServiceSupport {
 	pub clipboard: bool,
 	/// [`ServiceRequest::Native`] で使える機能の名前。ホストに組み込んだものだけを並べる。
 	pub native: &'static [&'static str],
+	/// WebSocket の接続。
+	pub websocket: bool,
 }
 
 /// OS 固有の機能への一回の呼び出し。引数と結果は JSON の文字列で受け渡す。
@@ -145,6 +151,19 @@ pub enum ServiceRequest {
 	WriteClipboardImage(Vec<u8>),
 	/// OS 固有の機能を呼ぶ。
 	Native(NativeCall),
+	Socket(SocketOp),
+}
+
+/// WebSocket への操作。番号はアプリが付け、ホストは画面の作り直しをまたいで区別する。
+pub enum SocketOp {
+	/// `wss://` の接続を始める。開いたことは受信で知らせる。
+	Open { socket: u32, url: String },
+	/// 文字列を一件送る。
+	Send { socket: u32, data: String },
+	/// 次の出来事を一件待つ。結果は [`ServiceReply::Json`]。
+	Receive { socket: u32 },
+	/// 閉じる。閉じたことも受信で知らせる。
+	Close { socket: u32, code: u16 },
 }
 
 /// 依頼に対応する結果。値のない成功は Done。
@@ -256,6 +275,34 @@ impl HttpRequest {
 		}
 
 		Ok(())
+	}
+}
+
+impl SocketOp {
+	/// 宛先と大きさを確かめる。平文の `ws://` は受け付けない。
+	pub fn validate(&self) -> Result<(), DeviceError> {
+		match self {
+			Self::Open { url, .. } => {
+				if url.len() > HTTP_URL_BYTES {
+					return Err(DeviceError::TooLarge);
+				}
+
+				let valid = url.strip_prefix("wss://").is_some_and(|rest| {
+					HttpRequest::valid_url(&format!("https://{rest}"))
+						&& url.bytes().all(|b| b.is_ascii_graphic())
+						&& !url.contains('#')
+				});
+
+				valid.then_some(()).ok_or(DeviceError::Invalid)
+			}
+			Self::Send { data, .. } if data.len() > SOCKET_MESSAGE_BYTES => {
+				Err(DeviceError::TooLarge)
+			}
+			Self::Close { code, .. } if *code != 1000 && !(3000..=4999).contains(code) => {
+				Err(DeviceError::Invalid)
+			}
+			Self::Send { .. } | Self::Receive { .. } | Self::Close { .. } => Ok(()),
+		}
 	}
 }
 
@@ -418,6 +465,7 @@ impl ServiceRequest {
 			}
 			Self::Share(content) => content.validate(),
 			Self::Native(call) => call.validate(),
+			Self::Socket(op) => op.validate(),
 			Self::PickFile(_) | Self::ReadClipboardText | Self::ReadClipboardImage => Ok(()),
 			Self::WriteClipboardImage(data) => {
 				if data.len() > crate::FILE_BYTES {
@@ -474,6 +522,7 @@ impl ServiceSupport {
 			| ServiceRequest::ReadClipboardImage
 			| ServiceRequest::WriteClipboardImage(_) => self.clipboard,
 			ServiceRequest::Native(call) => self.native.contains(&call.module.as_str()),
+			ServiceRequest::Socket(_) => self.websocket,
 		}
 	}
 }

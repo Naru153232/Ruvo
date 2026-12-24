@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 59 件
+## Rust の直接依存 62 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -52,6 +52,8 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | png | 0.18.1 | MIT OR Apache-2.0 | 10 |
 | rfd | 0.17.2 | MIT | 74 |
 | rquickjs | 0.15.0 | MIT | 66 |
+| rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT | 10 |
+| rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT | 51 |
 | serde | 1.0.230 | MIT OR Apache-2.0 | 6 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | 10 |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 | 9 |
@@ -59,18 +61,19 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | softbuffer | 0.4.8 | MIT OR Apache-2.0 | 99 |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | 32 |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | 0 |
-| tungstenite | 0.30.0 | MIT OR Apache-2.0 | 40 |
+| tungstenite | 0.30.0 | MIT OR Apache-2.0 | 71 |
 | unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | 0 |
 | unicode-linebreak | 0.1.5 | Apache-2.0 | 0 |
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | 0 |
 | ureq | 3.6.0 | MIT OR Apache-2.0 | 93 |
 | usvg | 0.51.0 | Apache-2.0 OR MIT | 30 |
 | vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 53 |
+| webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | 2 |
 | windows | 0.62.2 | MIT OR Apache-2.0 | 14 |
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 521 件
+## Rust の間接依存 519 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -425,12 +428,10 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | 1 |
 | rustix | 0.38.44 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 16 |
 | rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 8 |
-| rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT | 10 |
 | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | 1 |
 | rustls-platform-verifier-android | 0.2.0 | MIT OR Apache-2.0 | 0 |
 | rustls-platform-verifier | 0.7.1 | MIT OR Apache-2.0 | 77 |
 | rustls-webpki | 0.103.17 | ISC | 47 |
-| rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT | 51 |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | 0 |
 | same-file | 1.0.6 | Unlicense/MIT | 3 |
 | schannel | 0.1.31 | MIT | 0 |
@@ -526,7 +527,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | web-sys | 0.3.107 | MIT OR Apache-2.0 | 18 |
 | web-time | 1.1.0 | MIT OR Apache-2.0 | 18 |
 | webpki-root-certs | 1.0.12 | CDLA-Permissive-2.0 | 2 |
-| webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | 2 |
+| webpki-roots | 0.26.11 | CDLA-Permissive-2.0 | 3 |
 | weezl | 0.1.12 | MIT OR Apache-2.0 | 0 |
 | winapi-util | 0.1.11 | Unlicense OR MIT | 2 |
 | windows-collections | 0.3.2 | MIT OR Apache-2.0 | 10 |

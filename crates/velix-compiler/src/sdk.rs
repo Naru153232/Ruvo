@@ -88,6 +88,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/network-web.ts"),
 	),
 	(
+		"velix/websocket",
+		"websocket.ts",
+		include_str!("../../../packages/velix/src/websocket.ts"),
+	),
+	(
 		"velix/prompt",
 		"prompt.ts",
 		include_str!("../../../packages/velix/src/prompt.ts"),

@@ -146,6 +146,7 @@ export default function App() {
 | `velix/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `velix/video` `velix/audio` | 動画、音声 |
 | `velix/network` `velix/storage` `velix/files` | 通信、保存、ファイル |
+| `velix/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
 | `velix/camera` `velix/location` `velix/notifications` | カメラ、位置、通知 |
 | `velix/window` `velix/menu` | デスクトップのウィンドウとメニュー |
 | `velix/background-tasks` | バックグラウンド処理（iOS、macOS、Windows、Linux） |

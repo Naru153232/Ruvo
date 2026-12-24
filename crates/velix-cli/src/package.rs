@@ -121,7 +121,8 @@ impl Request {
 			notifications: features.notifications,
 			location: features.location,
 			camera: features.camera,
-			network: features.network,
+			// 権限の指定は通信と同じなので、接続だけのアプリにも通信を許す。
+			network: features.network || features.websocket,
 			clipboard: features.clipboard,
 			biometrics: features.biometrics,
 			audio: features.audio,
