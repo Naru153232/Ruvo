@@ -33,6 +33,8 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 		class: `velix-overlay velix-${kind}-overlay`,
 		// 閉じられる間は、Escape と OS の戻る操作の届け先になる。
 		velixBack: onClose ? true : undefined,
+		// Engine が、フォーカスと読み上げをこの中に閉じ込める。
+		"data-velix-modal": true,
 		onPress: () => onClose?.(),
 		onKeyDown: (event: KeyEvent) => {
 			if (event.key === "Escape" || event.key === "GoBack") {

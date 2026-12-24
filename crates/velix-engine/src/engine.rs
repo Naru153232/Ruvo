@@ -72,6 +72,8 @@ pub struct Engine<P, J, T> {
 	pub(crate) assets: HashMap<String, Vec<u8>>,
 	pub(crate) next_image: u64,
 	pub(crate) commands: Vec<(NodeId, Command)>,
+	/// 開いている重ねた部品と、開く前のフォーカス。
+	pub(crate) modal_stack: Vec<(NodeId, Option<NodeId>)>,
 	/// `svg` 要素の文書と、それを読んだ結果。
 	pub(crate) svg_cache: HashMap<String, Rc<velix_platform::VectorImage>>,
 	pub(crate) log_limit: crate::log::LogLimit,
@@ -160,6 +162,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			assets: HashMap::new(),
 			next_image: 1,
 			commands: Vec::new(),
+			modal_stack: Vec::new(),
 			svg_cache: HashMap::new(),
 			log_limit: Default::default(),
 		};
@@ -881,6 +884,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.update_layout(now);
+		self.sync_modal();
 		self.run_commands();
 		self.emit_measures();
 		self.report_clamped();
