@@ -19,6 +19,7 @@ mod commonjs;
 mod config;
 mod css_import;
 mod css_modules;
+mod css_url;
 mod diagnostics;
 mod entry;
 mod expressions;
@@ -222,6 +223,29 @@ impl Compiler {
 						}
 					}
 
+					let mut sheet = sheet;
+
+					// `url()` の素材を先に送り、CSS の指定を素材の id に置き換える。
+					if !sheet.urls.is_empty() {
+						let mut targets = Vec::new();
+
+						for url in &sheet.urls {
+							match css_url::target(&self.root, id, &url.specifier) {
+								Ok(target) => {
+									self.visit(&target, walk);
+									targets.push(target);
+								}
+								Err(message) => walk
+									.errors
+									.push(diagnostics::at(id, &sheet.css, url.start, message)),
+							}
+						}
+
+						if targets.len() == sheet.urls.len() {
+							sheet.css = css_url::replace(&sheet.css, &sheet.urls, &targets);
+						}
+					}
+
 					walk.style(id, sheet);
 				}
 				Err(error) => walk.errors.push(error),
@@ -307,8 +331,11 @@ fn load_sheet(root: &Path, id: &str) -> Result<Sheet, Diagnostic> {
 		(css, None)
 	};
 
+	let urls = css_url::find(&css);
+
 	Ok(Sheet {
 		css,
+		urls,
 		exports,
 		source: if imports.is_empty() {
 			String::new()
@@ -323,6 +350,8 @@ fn load_sheet(root: &Path, id: &str) -> Result<Sheet, Diagnostic> {
 #[derive(Clone)]
 struct Sheet {
 	css: String,
+	/// プロジェクト内のファイルを指す `url()`。位置は `css` の中のもの。
+	urls: Vec<css_url::CssUrl>,
 	/// CSS Modules のときの、対応表を公開するコード。
 	exports: Option<String>,
 	imports: Vec<css_import::CssImport>,
