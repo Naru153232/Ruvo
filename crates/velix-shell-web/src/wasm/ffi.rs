@@ -391,6 +391,28 @@ pub fn draw_push_opacity(opacity: f32) {
 	unsafe { raw::draw_push_opacity(opacity) }
 }
 
+/// 効果をかける描画をまとめ始める。
+pub fn draw_push_filter(filters: &[f32]) {
+	let (pointer, len) = slice!(filters);
+
+	// SAFETY: 配列は呼び出しの間だけ読まれる。
+	unsafe { raw::draw_push_filter(pointer, len) }
+}
+
+/// まとめた描画に効果をかけて重ねる。
+pub fn draw_pop_filter() {
+	// SAFETY: 引数がない。
+	unsafe { raw::draw_pop_filter() }
+}
+
+/// 描いた内容に効果をかける。範囲は直前のクリップで決める。
+pub fn draw_backdrop(filters: &[f32]) {
+	let (pointer, len) = slice!(filters);
+
+	// SAFETY: 配列は呼び出しの間だけ読まれる。
+	unsafe { raw::draw_backdrop(pointer, len) }
+}
+
 /// まとめた描画を重ねる。
 pub fn draw_pop_opacity() {
 	// SAFETY: 引数がない。

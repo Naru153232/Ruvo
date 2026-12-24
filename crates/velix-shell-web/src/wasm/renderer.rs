@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use velix_platform::{
-	Brush, Color, Command, FillRule, LineCap, LineJoin, PathSegment, Rect, RenderError, Renderer,
-	RoundedRect, Scene, Stroke, TextRun, VectorPath,
+	Brush, Color, Command, FillRule, Filter, LineCap, LineJoin, PathSegment, Rect, RenderError,
+	Renderer, RoundedRect, Scene, Stroke, TextRun, VectorPath,
 };
 
 use super::ffi::{self, Shape};
@@ -136,6 +136,13 @@ impl CanvasRenderer {
 			Command::PopClip | Command::PopTransform => ffi::draw_pop(),
 			Command::PushOpacity(opacity) => ffi::draw_push_opacity(*opacity),
 			Command::PopOpacity => ffi::draw_pop_opacity(),
+			Command::PushFilter(filters) => ffi::draw_push_filter(&encode_filters(filters)),
+			Command::PopFilter => ffi::draw_pop_filter(),
+			Command::Backdrop { shape, filters } => {
+				ffi::draw_push_clip(&flatten(shape));
+				ffi::draw_backdrop(&encode_filters(filters));
+				ffi::draw_pop();
+			}
 		}
 	}
 
@@ -332,4 +339,26 @@ fn flatten(shape: &RoundedRect) -> Shape {
 /// 色を 0xRRGGBBAA に詰める。
 fn pack(color: Color) -> u32 {
 	u32::from_be_bytes(color.to_rgba8())
+}
+
+/// 効果を、種類の番号と値の並びにする。並びは `web/canvas-renderer.js` と合わせる。
+fn encode_filters(filters: &[Filter]) -> Vec<f32> {
+	let mut out = Vec::new();
+
+	for filter in filters {
+		match *filter {
+			Filter::Blur(sigma) => out.extend([0.0, sigma]),
+			Filter::DropShadow { x, y, blur, color } => {
+				let [r, g, b, a] = pack(color).to_be_bytes().map(f32::from);
+
+				out.extend([1.0, x, y, blur, r, g, b, a]);
+			}
+			Filter::Matrix(matrix) => {
+				out.push(2.0);
+				out.extend(matrix);
+			}
+		}
+	}
+
+	out
 }

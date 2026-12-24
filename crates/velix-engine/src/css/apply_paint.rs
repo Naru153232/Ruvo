@@ -1,9 +1,12 @@
 //! 背景、枠線、影、変形など、見た目のプロパティ。
 
+use std::rc::Rc;
+
 use velix_platform::{Color, Transform};
 
 use super::apply::{Applied, Context, color, four, keyword, side, single};
-use super::style::{Gradient, ObjectFit, Shadow, Style, TransformOp};
+use super::apply_filter::filters;
+use super::style::{Gradient, ObjectFit, Radial, Shadow, Style, TransformOp};
 use super::token::Tok;
 use super::value::{Length, angle};
 
@@ -22,16 +25,25 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 	}
 
 	let done = match name {
-		"background" => background(style, value),
+		"background" => background(style, value, cx),
 		"background-color" => single(value)
 			.and_then(|token| color(style, token))
 			.map(|value| style.paint.background = value),
 		"background-image" => match value {
-			[token] if token.is("none") => Some(None),
-			[token] => gradient(style, token).map(Some),
+			[token] if token.is("none") => Some((None, None)),
+			[token] => match url(token) {
+				Some(url) => Some((None, Some(url))),
+				None => gradient(style, token, cx).map(|gradient| (Some(gradient), None)),
+			},
 			_ => None,
 		}
-		.map(|value| style.paint.gradient = value),
+		.map(|(gradient, url)| {
+			(style.paint.gradient, style.paint.background_url) = (gradient, url);
+		}),
+		"filter" => filters(style, value, cx).map(|value| style.paint.filter = value),
+		"backdrop-filter" | "-webkit-backdrop-filter" => {
+			filters(style, value, cx).map(|value| style.paint.backdrop_filter = value)
+		}
 		"box-shadow" => shadows(style, value, cx).map(|value| style.paint.shadows = value),
 		"opacity" => match value {
 			[Tok::Percent(value)] => Some(*value),
@@ -67,40 +79,70 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 	Some(done.into())
 }
 
-/// `background` の省略形を読む。色と線形グラデーションだけに対応する。
-fn background(style: &mut Style, value: &[Tok]) -> Option<()> {
-	let (mut fill, mut image) = (Color::TRANSPARENT, None);
+/// `background` の省略形を読む。色、グラデーション、`url()` に対応する。
+fn background(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
+	let (mut fill, mut image, mut link) = (Color::TRANSPARENT, None, None);
 
 	for token in value {
 		if token.is("none") {
 			continue;
 		}
 
+		if let Some(value) = url(token) {
+			link = Some(value);
+			continue;
+		}
+
 		match color(style, token) {
 			Some(value) => fill = value,
-			None => image = Some(gradient(style, token)?),
+			None => image = Some(gradient(style, token, cx)?),
 		}
 	}
 
 	style.paint.background = fill;
 	style.paint.gradient = image;
+	style.paint.background_url = link;
 	(!value.is_empty()).then_some(())
 }
 
-/// `linear-gradient()` を読む。
-fn gradient(style: &Style, token: &Tok) -> Option<Gradient> {
+/// `url()` の指定先を返す。
+fn url(token: &Tok) -> Option<Rc<str>> {
+	match token {
+		Tok::Func(name, args) if &**name == "url" => match args.as_slice() {
+			[Tok::Str(url)] => Some(url.clone()),
+			_ => None,
+		},
+		_ => None,
+	}
+}
+
+/// `linear-gradient()` と `radial-gradient()` を読む。
+fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 	let Tok::Func(name, args) = token else {
 		return None;
 	};
 
-	if &**name != "linear-gradient" {
-		return None;
-	}
+	let radial = match &**name {
+		"linear-gradient" => false,
+		"radial-gradient" => true,
+		_ => return None,
+	};
 
 	let mut parts = args.split(|token| *token == Tok::Comma).peekable();
-	let direction = parts.peek().and_then(|part| gradient_angle(part));
+	let direction = match radial {
+		true => None,
+		false => parts.peek().and_then(|part| gradient_angle(part)),
+	};
+	// 先頭が色でなければ、形と中心の指定。
+	let first = parts.peek().and_then(|part| part.first());
+	let has_shape = radial && first.is_some_and(|token| color(style, token).is_none());
+	let shape = match (radial, has_shape) {
+		(false, _) => None,
+		(true, false) => Some(radial_shape(&[], cx)?),
+		(true, true) => Some(radial_shape(parts.peek()?, cx)?),
+	};
 
-	if direction.is_some() {
+	if direction.is_some() || has_shape {
 		parts.next();
 	}
 
@@ -125,8 +167,61 @@ fn gradient(style: &Style, token: &Tok) -> Option<Gradient> {
 
 	Some(Gradient {
 		angle: direction.unwrap_or(std::f32::consts::PI),
+		radial: shape,
 		stops: fill_stops(stops)?,
 	})
+}
+
+/// `circle closest-side at 50% 0` のような指定を読む。大きさの数値は未対応。
+fn radial_shape(tokens: &[Tok], cx: &Context<'_>) -> Option<Radial> {
+	let mut shape = Radial {
+		circle: false,
+		farthest: true,
+		corner: true,
+		at: [Length::percent(0.5); 2],
+	};
+	let mut tokens = tokens.iter();
+
+	while let Some(token) = tokens.next() {
+		if token.is("at") {
+			let rest: Vec<&Tok> = tokens.collect();
+
+			shape.at = position(&rest, cx)?;
+			break;
+		}
+
+		match token {
+			token if token.is("circle") => shape.circle = true,
+			token if token.is("ellipse") => shape.circle = false,
+			token if token.is("closest-side") => (shape.farthest, shape.corner) = (false, false),
+			token if token.is("closest-corner") => (shape.farthest, shape.corner) = (false, true),
+			token if token.is("farthest-side") => (shape.farthest, shape.corner) = (true, false),
+			token if token.is("farthest-corner") => (shape.farthest, shape.corner) = (true, true),
+			_ => return None,
+		}
+	}
+
+	Some(shape)
+}
+
+/// 中心の位置を、横と縦の順に読む。
+fn position(tokens: &[&Tok], cx: &Context<'_>) -> Option<[Length; 2]> {
+	let read = |token: &Tok| match token {
+		token if token.is("left") || token.is("top") => Some(Length::percent(0.0)),
+		token if token.is("center") => Some(Length::percent(0.5)),
+		token if token.is("right") || token.is("bottom") => Some(Length::percent(1.0)),
+		token => cx.auto_length(token)?,
+	};
+	let half = Length::percent(0.5);
+	let vertical = |token: &Tok| token.is("top") || token.is("bottom");
+
+	match tokens {
+		[one] if vertical(one) => Some([half, read(one)?]),
+		[one] => Some([read(one)?, half]),
+		[first, second] if vertical(first) => Some([read(second)?, read(first)?]),
+		[first, second] => Some([read(first)?, read(second)?]),
+		_ => None,
+	}
 }
 
 /// `to right` や `45deg` を角度にする。

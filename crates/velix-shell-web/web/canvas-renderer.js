@@ -29,6 +29,29 @@ const JOINS = ["miter", "round", "bevel"];
  * @property {[number, number, number, number, number, number] | null} matrix 変形
  */
 
+/**
+ * 色の行列を、描画対象のすべての画素にかける。
+ *
+ * @param {Context} target 描画対象
+ * @param {Float32Array} m 4行5列の行列
+ */
+function colorMatrix(target, m) {
+	const image = target.getImageData(0, 0, target.canvas.width, target.canvas.height);
+	const data = image.data;
+
+	for (let at = 0; at < data.length; at += 4) {
+		const [r, g, b, a] = [data[at], data[at + 1], data[at + 2], data[at + 3]];
+
+		for (let row = 0; row < 4; row++) {
+			const k = row * 5;
+
+			data[at + row] = m[k] * r + m[k + 1] * g + m[k + 2] * b + m[k + 3] * a + m[k + 4] * 255;
+		}
+	}
+
+	target.putImageData(image, 0, 0);
+}
+
 /** 1 つの canvas に 1 画面分の命令を描く。 */
 export class CanvasRenderer {
 	/**
@@ -42,6 +65,8 @@ export class CanvasRenderer {
 		this.context = createContext(canvas, false);
 		/** @type {Context[]} 半透明のまとまりの外側の描画対象。 */
 		this.parents = [];
+		/** @type {Float32Array[]} */
+		this.filters = [];
 		/** @type {Context[]} 使い回す中間の描画対象。 */
 		this.layers = [];
 		/** @type {Map<number, string>} */
@@ -495,6 +520,88 @@ export class CanvasRenderer {
 		layer.restore();
 		this.layers.push(layer);
 		this.context = parent;
+	}
+
+	/**
+	 * 効果をかける描画をまとめ始める。`popFilter` で重ねる。
+	 *
+	 * @param {Float32Array} filters 効果の並び
+	 */
+	pushFilter(filters) {
+		this.filters.push(filters);
+		this.pushOpacity(1);
+	}
+
+	/** まとめた描画に効果をかけて、外側に重ねる。 */
+	popFilter() {
+		const filters = this.filters.pop();
+
+		if (filters) {
+			this.filterContext(this.context, filters);
+		}
+
+		this.popOpacity();
+	}
+
+	/**
+	 * ここまでに描いた内容に効果をかける。今のクリップの中だけが変わる。
+	 *
+	 * @param {Float32Array} filters 効果の並び
+	 */
+	backdrop(filters) {
+		const context = this.context;
+		const copy = this.createLayer();
+
+		copy.drawImage(context.canvas, 0, 0);
+		this.filterContext(copy, filters);
+		context.save();
+		context.setTransform(1, 0, 0, 1, 0, 0);
+		context.globalCompositeOperation = "copy";
+		context.drawImage(copy.canvas, 0, 0);
+		context.restore();
+	}
+
+	/**
+	 * 描画対象の中身に、並んだ順に効果をかける。長さは今の拡大率に合わせる。
+	 *
+	 * @param {Context} target 効果をかける描画対象
+	 * @param {Float32Array} filters 効果の並び
+	 */
+	filterContext(target, filters) {
+		const { width, height } = target.canvas;
+		const transform = target.getTransform();
+		const scale = Math.hypot(transform.a, transform.b);
+
+		for (let index = 0; index < filters.length; ) {
+			const kind = filters[index];
+
+			if (kind === 2) {
+				colorMatrix(target, filters.subarray(index + 1, index + 21));
+				index += 21;
+				continue;
+			}
+
+			const source = this.createLayer();
+
+			source.drawImage(target.canvas, 0, 0);
+			target.save();
+			target.setTransform(1, 0, 0, 1, 0, 0);
+			target.clearRect(0, 0, width, height);
+
+			if (kind === 0) {
+				target.filter = `blur(${filters[index + 1] * scale}px)`;
+				index += 2;
+			} else {
+				const [x, y, blur, r, g, b, a] = filters.subarray(index + 1, index + 8);
+				const color = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+
+				target.filter = `drop-shadow(${x * scale}px ${y * scale}px ${(blur / 2) * scale}px ${color})`;
+				index += 8;
+			}
+
+			target.drawImage(source.canvas, 0, 0);
+			target.restore();
+		}
 	}
 
 	/**
