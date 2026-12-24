@@ -423,11 +423,13 @@ impl Tree {
 		}
 
 		if lost_focus && let Some(parent) = parent {
-			self.focus_return = self.path(parent).find(|id| {
+			let scope = self.path(parent).find(|id| {
 				let element = self.get(*id).and_then(Node::element);
 
 				element.is_some_and(|element| element.flag("velixFocusScope"))
 			});
+
+			self.focus_return = scope;
 		}
 	}
 

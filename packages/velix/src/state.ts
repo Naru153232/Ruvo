@@ -2,7 +2,8 @@
 import { computed as createComputed, invalidate, raise, read, runAll, subscribe } from "velix/reactive";
 import type { Computed, Source } from "velix/reactive";
 import { batch, runtime, schedule } from "velix/runtime";
-import type { Child } from "velix/jsx-runtime";
+import type { Scope } from "velix/reactive";
+import type { Child, Component } from "velix/jsx-runtime";
 import type { Cleanup, EffectCell, Hooks, State, StateCell } from "velix/runtime";
 
 // `key` 引数は compiler が変数名から付け、ファイル編集後の再評価でも state を引き継ぐ。
@@ -14,6 +15,8 @@ let current: {
 	index: number;
 	reloaded: boolean;
 	effects: Array<() => void>;
+	/** この部品の範囲。親をたどって Provider の値を探す。 */
+	scope: Scope | undefined;
 } | null = null;
 
 /** 値の種類。null、配列、日付などは、普通のオブジェクトと区別する。 */
@@ -204,11 +207,12 @@ export function runComponent(
 	previous: Hooks,
 	reloaded: boolean,
 	effects: Array<() => void>,
+	scope?: Scope,
 ): { rendered: Child; hooks: Hooks } {
 	const hooks: Hooks = new Map();
 	const outer = current;
 
-	current = { previous, next: hooks, index: 0, reloaded, effects };
+	current = { previous, next: hooks, index: 0, reloaded, effects, scope };
 
 	try {
 		return { rendered: component(props), hooks };
@@ -302,4 +306,81 @@ export function effect(work: () => Cleanup, key?: string): () => void {
 	}
 
 	return halt;
+}
+
+/** `createContext` が返す入れ物。`Provider` で囲んだ中の部品は `useContext` で値を読む。 */
+export type Context<T> = {
+	Provider: Component<{ value: T; children?: Child }>;
+	/** `Provider` の外で読んだときの値。 */
+	readonly defaultValue: T;
+};
+
+/** 部品の間で、props を順に渡さずに値を届ける入れ物を作る。ファイルの直下で呼ぶ。 */
+export function createContext<T>(defaultValue: T): Context<T> {
+	const context: Context<T> = {
+		defaultValue,
+		Provider: (props) => {
+			const cell = componentState(props.value, "value");
+
+			// 値が変わると、読んでいる部品だけが描き直される。
+			cell.value = props.value;
+
+			if (current!.scope) {
+				current!.scope.provided = { context, cell };
+			}
+
+			return props.children;
+		},
+	};
+
+	// ファイルを保存して作り直しても、中の部品の state を保つ。
+	(context.Provider as { $$velix?: string }).$$velix = "velix/state#Provider";
+
+	return context;
+}
+
+/** 一番近い `Provider` の値を読む。 */
+export function useContext<T>(context: Context<T>): T {
+	if (!current) {
+		throw new Error("velix: hooks can only be called while a component renders");
+	}
+
+	for (let scope: Scope | null | undefined = current.scope; scope; scope = scope.parent) {
+		if (scope.provided?.context === context) {
+			return scope.provided.cell.value as T;
+		}
+	}
+
+	return context.defaultValue;
+}
+
+/** 描画をまたいで同じ `{ current }` を返す。書き換えても描き直さない。 */
+export function useRef<T>(initial: T): { current: T } {
+	return useState<{ current: T }>(() => ({ current: initial }))[0];
+}
+
+/** `deps` が変わったときだけ計算し直す。ファイルを編集して再読み込みしたときも計算し直す。 */
+export function useMemo<T>(create: () => T, deps: unknown[]): T {
+	const memo = useRef<{ deps: unknown[]; value: T } | null>(null);
+
+	if (current!.reloaded || !memo.current || !same(memo.current.deps, deps)) {
+		memo.current = { deps, value: create() };
+	}
+
+	return memo.current.value;
+}
+
+/** `deps` が変わるまで同じ関数を返す。 */
+export function useCallback<F extends (...args: any[]) => unknown>(callback: F, deps: unknown[]): F {
+	return useMemo(() => callback, deps);
+}
+
+/** 更新のしかたを `reducer` にまとめた state。 */
+export function useReducer<S, A>(
+	reducer: (state: S, action: A) => S,
+	initial: S,
+): [S, (action: A) => void] {
+	const [value, setValue] = useState<S>(() => initial);
+
+	return [value, (action) => setValue((previous) => reducer(previous, action))];
 }

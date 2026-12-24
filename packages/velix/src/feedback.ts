@@ -53,6 +53,12 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
 	return ask(options, true);
 }
 
+// DOM の型がないアプリの型検査でも使えるように、必要な関数だけを宣言する。
+const clock = globalThis as unknown as {
+	setTimeout(callback: () => void, delay: number): number;
+	clearTimeout(id: number): void;
+};
+
 /** 表示中の画面に答えて、次の画面に進む。 */
 function answer(question: Question, ok: boolean): void {
 	if (questions.value[0] !== question) {
@@ -66,11 +72,11 @@ function answer(question: Question, ok: boolean): void {
 /** 通知を一つ表示し、時間が来たら消す。 */
 const ToastView: Component<{ toast: Toast }> = ({ toast }) => {
 	useEffect(() => {
-		const timer = setTimeout(() => {
+		const timer = clock.setTimeout(() => {
 			toasts.value = toasts.value.filter((item) => item.id !== toast.id);
 		}, toast.duration);
 
-		return () => clearTimeout(timer);
+		return () => clock.clearTimeout(timer);
 	}, [toast.id]);
 
 	return jsx("view", {

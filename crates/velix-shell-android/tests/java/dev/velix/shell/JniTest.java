@@ -165,6 +165,21 @@ final class JniTest implements HostCallbacks {
 		stopped = token;
 	}
 
+	/** OS の機能は使わない。 */
+	@Override
+	public int serviceSupport() {
+		return 0;
+	}
+
+	@Override
+	public boolean startService(int kind, long token, String request) {
+		return false;
+	}
+
+	@Override
+	public void cancelService(long token) {
+	}
+
 	/** 画面の設定は使わない。 */
 	@Override
 	public void setScreen(boolean statusBarHidden, int statusBarContent, int orientation,
@@ -233,7 +248,7 @@ final class JniTest implements HostCallbacks {
 
 		check("説明がある", true, Native.status(id).contains("velix dev android"));
 		Native.destroy(id);
-		int[] output = {9, 9, 9, 9, 9, 9, 9, 9};
+		int[] output = {9, 9, 9, 9, 9, 9, 9, 9, 9};
 
 		Native.takeOutput(id, output);
 		check("依頼", 0, output[Native.OUT_FLAGS]);
@@ -392,7 +407,7 @@ final class JniTest implements HostCallbacks {
 		for (int action = 0; action < 2; action++) {
 			int[] header = {action, 0, 0, 0, 0, 0};
 
-			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20});
+			Native.motion(id, header, new int[] {0, 1}, new float[] {2, 400, 800, 20, 20, 1, 0, 0});
 		}
 
 		Native.draw(id);

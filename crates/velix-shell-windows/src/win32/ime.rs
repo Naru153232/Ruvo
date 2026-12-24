@@ -182,7 +182,9 @@ impl Window {
 				Vec::new()
 			};
 
-			(units, target(&attributes, cursor.min(units.len())))
+			let selected = target(&attributes, cursor.min(units.len()));
+
+			(units, selected)
 		});
 
 		// Engine が IME を呼び返してもよいように、先に返しておく。

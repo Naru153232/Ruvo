@@ -26,7 +26,7 @@ export default function App() {
 					className="field"
 					placeholder="名前を入力"
 					value={name.value}
-					onInput={edit}
+					onChange={edit}
 				/>
 				<Button className="clear" disabled={!name.value} onPress={clearName}>入力を消す</Button>
 			</View>

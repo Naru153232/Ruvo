@@ -1,6 +1,6 @@
 # TextArea
 
-複数行の入力欄です。`value` と `onInput` の使い方は `Input` と同じで、改行は `\n` です。
+複数行の入力欄です。`value` と `onChange` の使い方は `Input` と同じで、改行は `\n` です。
 
 ```tsx
 import { TextArea, state } from "velix";
@@ -11,7 +11,7 @@ const memo = state("");
 	value={memo.value}
 	rows={4}
 	placeholder="メモ"
-	onInput={(event) => (memo.value = event.value)}
+	onChange={(event) => (memo.value = event.value)}
 />;
 ```
 

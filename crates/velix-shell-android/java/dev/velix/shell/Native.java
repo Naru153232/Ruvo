@@ -168,7 +168,7 @@ final class Native {
 	 *
 	 * @param header 動作、指の位置、押しているボタン、変わったボタン、取り消しか、修飾キー
 	 * @param pointers 指ごとの番号と種類
-	 * @param values 倍率、ビューの幅と高さ、指ごとの x と y
+	 * @param values 倍率、ビューの幅と高さ、指ごとの x、y、筆圧、傾き、向き
 	 */
 	static native void motion(long id, int[] header, int[] pointers, float[] values);
 

@@ -19,6 +19,7 @@ pub(super) fn io_error(error: io::Error) -> Error {
 /// 親の下に専用ディレクトリを一階層だけ作り、シンボリックリンクを拒否する。
 pub(super) fn directory(parent: &Path, name: &str) -> Result<PathBuf, Error> {
 	let path = parent.join(name);
+	#[cfg_attr(not(unix), allow(unused_mut))]
 	let mut builder = fs::DirBuilder::new();
 
 	#[cfg(unix)]

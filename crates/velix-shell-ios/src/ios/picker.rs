@@ -6,6 +6,7 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSString, NSURL};
+#[allow(deprecated)]
 use objc2_ui_kit::{
 	UIDocumentPickerDelegate, UIDocumentPickerMode, UIDocumentPickerViewController,
 };

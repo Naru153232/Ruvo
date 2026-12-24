@@ -33,7 +33,7 @@ fn press(app: &mut App, label: &str) -> Result<()> {
 		.engine
 		.semantics()
 		.into_iter()
-		.filter(|node| node.role == Role::Button && node.label == label);
+		.filter(|node| matches!(node.role, Role::Button | Role::Tab) && node.label == label);
 	let button = matches
 		.next()
 		.ok_or_else(|| format!("ボタン「{label}」がありません"))?;

@@ -178,6 +178,7 @@ impl App {
 			y: point.y,
 			button: PointerButton::Primary,
 			modifiers: Modifiers::default(),
+			pen: Default::default(),
 		}));
 	}
 

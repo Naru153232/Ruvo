@@ -123,7 +123,7 @@ define_class!(
 		#[unsafe(method(prefersStatusBarHidden))]
 		fn hides_status_bar(&self) -> bool {
 			if self.ivars().screen.get().status_bar_hidden {
-				return true;
+				return true.into();
 			}
 
 			// SAFETY: 引数がなく真偽値を返す、親クラスのメソッドを呼ぶ。
@@ -158,11 +158,11 @@ define_class!(
 
 			// 編集中の欄が断った命令を、欄の外の文字に使わない。
 			if (is_copy || action == sel!(selectAll:)) && self.text_view().is_editing() {
-				return false;
+				return false.into();
 			}
 
 			if is_copy {
-				return self.ivars().selection.area.get().is_some();
+				return self.ivars().selection.area.get().is_some().into();
 			}
 
 			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。

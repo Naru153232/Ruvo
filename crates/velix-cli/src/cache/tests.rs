@@ -382,7 +382,7 @@ fn packaged_features_match_the_platform_and_cache() {
 			.len(),
 		versions.len()
 	);
-	assert_eq!(
+	assert_ne!(
 		key(&target("macos", true, false)),
 		key(&target("macos", true, true))
 	);

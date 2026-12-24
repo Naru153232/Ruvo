@@ -9,6 +9,8 @@ use anyhow::{Context, Result, bail, ensure};
 use velix_compiler::Compiler;
 
 const APP: &str = include_str!("../../../examples/counter/src/App.tsx");
+/// 作成したアプリで AI と人が読む書き方の早見表。
+const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 const DECLARATIONS: &str = include_str!("../../../examples/counter/src/velix.d.ts");
 const CSS: &str = include_str!("../../../examples/counter/src/App.css");
 const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
@@ -52,7 +54,7 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 	populate(root, name, source)
 }
 
-/// 既存フォルダでは衝突をすべて確認してから生成し、既存の .gitignore には触れない。
+/// 既存フォルダでは衝突をすべて確認してから生成し、既存の .gitignore と AGENTS.md には触れない。
 pub fn init(root: &Path, source: &Path) -> Result<()> {
 	let root = root
 		.canonicalize()
@@ -83,10 +85,14 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		name.to_ascii_lowercase()
 	);
 
+	// リポジトリ内の文書への相対リンクは、作成先では辿れないため文字だけにする。
+	let guide = GUIDE.replace("[CSS 対応表](css-compatibility.md)", "Velix の CSS 対応表");
+
 	for (file, text) in [
 		("src/App.tsx", APP),
 		("src/App.css", CSS),
 		("src/velix.d.ts", DECLARATIONS),
+		("AGENTS.md", guide.as_str()),
 		("tsconfig.json", config.as_str()),
 		("package.json", package.as_str()),
 		(
@@ -94,7 +100,8 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 			".velix/\n*.velix-lock\nnode_modules/\ndist/\n.DS_Store\n.env\n",
 		),
 	] {
-		if file == ".gitignore" && root.join(file).symlink_metadata().is_ok() {
+		if matches!(file, ".gitignore" | "AGENTS.md") && root.join(file).symlink_metadata().is_ok()
+		{
 			continue;
 		}
 

@@ -34,5 +34,5 @@ assert.match(platform, /fn selects_text_by_touch[^}]*true/);
 assert.match(handles, /ActionMode\.TYPE_FLOATING/);
 assert.match(handles, /postOnAnimation\(this::showMenu\)/, "選択を消すタップでメニューを出さない");
 assert.match(handles, /getIntrinsicHeight/, "メニューがつまみを隠さない");
-assert.match(handles, /Native\.edit\([^)]*Native\.COPY\)/);
+assert.match(handles, /Native\.edit\(.*Native\.COPY\)/);
 console.log("Android の文字選択: 呼び出しは一致しています");

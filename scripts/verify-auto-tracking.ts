@@ -13,6 +13,8 @@ import { Button, Text, View, computed, state, useEffect, useState } from "velix"
 const outside = state(0);
 const large = computed(() => outside.value >= 2);
 const log = state("");
+// 副作用の中で log を読むと、書くたびに自分が再実行される。履歴は普通の変数に持つ。
+let history = "";
 let renders = 0;
 
 /** 属性と useState の値を読む副作用。 */
@@ -20,7 +22,7 @@ function Child(props: { name: string }) {
 	const [local, setLocal] = useState(0);
 
 	useEffect(() => {
-		log.value += \`[\${props.name} \${local}]\`;
+		log.value = history += \`[\${props.name} \${local}]\`;
 	});
 
 	return <Button onPress={() => setLocal((now) => now + 1)}>内側</Button>;
@@ -38,7 +40,7 @@ export default function App() {
 	const name = state("a");
 
 	useEffect(() => {
-		log.value += \`(\${outside.value})\`;
+		log.value = history += \`(\${outside.value})\`;
 	});
 
 	return (
