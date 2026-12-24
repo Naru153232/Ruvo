@@ -30,7 +30,13 @@ const unusedServices = {
 	video: false,
 	clipboard: false,
 	picker: false,
+	gif: false,
+	jpeg: false,
+	png: false,
+	svg: false,
+	webp: false,
 	native: {
+		app: false,
 		background: false,
 		calendar: false,
 		contacts: false,
