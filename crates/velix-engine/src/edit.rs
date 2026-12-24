@@ -21,6 +21,10 @@ pub struct Editor {
 	history: History,
 	/// 改行と折り返しのある欄か。
 	multiline: bool,
+	/// 利用者が文字を変えられない欄か。選択とコピーはできる。
+	pub read_only: bool,
+	/// 利用者が入力できる長さの上限。UTF-16の単位で数える。
+	pub max_length: Option<usize>,
 	/// 文字を並べる幅。配置のときに決まる。
 	pub width: f32,
 	/// 折り返した行の中での、キャレットの置き方。
@@ -271,6 +275,10 @@ impl Editor {
 
 	/// 範囲を置き換え、履歴に残す。`composing` は、続きのある変換の文字か。
 	fn replace_with(&mut self, range: Option<Range<usize>>, text: &str, composing: bool) {
+		if self.read_only {
+			return;
+		}
+
 		let range = range
 			.or(self.composing.take())
 			.unwrap_or_else(|| self.selection());
@@ -280,20 +288,54 @@ impl Editor {
 			// 1行の欄には改行を入れない。
 			false => text.replace(['\n', '\r'], " "),
 		};
+		// 変換中の文字は、確定するときに上限へ収める。
+		let text = match composing {
+			true => &text[..],
+			false => self.fitting(&text, &range),
+		};
 
 		let before = (self.anchor, self.caret);
 
 		self.history
-			.record(&self.text, range.clone(), &text, before, composing);
-		self.text.replace_range(range.clone(), &text);
+			.record(&self.text, range.clone(), text, before, composing);
+		self.text.replace_range(range.clone(), text);
 		self.composing = None;
 		self.place = Place::default();
 		self.caret = range.start + text.len();
 		self.anchor = self.caret;
 	}
 
+	/// `range` を置き換えても上限を超えないように、`text` の後ろを切り詰める。
+	fn fitting<'a>(&self, text: &'a str, range: &Range<usize>) -> &'a str {
+		let Some(max) = self.max_length else {
+			return text;
+		};
+		let length = |part: &str| part.encode_utf16().count();
+		let kept = length(&self.text) - length(&self.text[range.clone()]);
+		let mut room = max.saturating_sub(kept);
+		let mut end = 0;
+
+		// 絵文字などの、見た目の1文字の途中では切らない。
+		for grapheme in text.graphemes(true) {
+			let size = length(grapheme);
+
+			if size > room {
+				break;
+			}
+
+			room -= size;
+			end += grapheme.len();
+		}
+
+		&text[..end]
+	}
+
 	/// 変換中の文字を置き換える。`selection` は、その文字の先頭から数える。空なら取り消す。
 	pub fn compose(&mut self, text: &str, selection: Range<usize>) {
+		if self.read_only {
+			return;
+		}
+
 		let start = self
 			.composing
 			.clone()
@@ -310,7 +352,15 @@ impl Editor {
 
 	/// 変換中の文字を、そのまま確定する。
 	pub fn finish_composing(&mut self) {
-		if self.composing.take().is_some() {
+		if let Some(range) = self.composing.take() {
+			let range = self.boundary(range.start)..self.boundary(range.end);
+			let composed = self.text[range.clone()].to_owned();
+			let fitting = self.fitting(&composed, &range).len();
+
+			if fitting < composed.len() {
+				self.replace(Some(range.start + fitting..range.end), "");
+			}
+
 			self.history.close();
 		}
 	}
@@ -341,7 +391,7 @@ impl Editor {
 				self.select(0, self.text.len());
 				return false;
 			}
-			EditCommand::Undo | EditCommand::Redo => {
+			EditCommand::Undo | EditCommand::Redo if !self.read_only => {
 				self.finish_composing();
 				let selection = match command {
 					EditCommand::Undo => self.history.undo(&mut self.text),
@@ -488,6 +538,44 @@ mod tests {
 	}
 
 	/// サロゲートペアを含む文字列で、UTF-16の位置を変換できることを確認する。
+	#[test]
+	fn read_only_editor_keeps_its_text_but_can_select() {
+		let mut editor = Editor::default();
+
+		editor.set_text("abc");
+		editor.read_only = true;
+		editor.paste("x");
+		editor.compose("に", 3..3);
+		assert!(editor.run(EditCommand::Backspace));
+		editor.run(EditCommand::SelectAll);
+
+		assert_eq!(editor.text(), "abc");
+		assert_eq!(editor.selection(), 0..3);
+		assert!(editor.composing().is_none());
+	}
+
+	#[test]
+	fn max_length_counts_utf16_and_keeps_graphemes_whole() {
+		let mut editor = Editor {
+			max_length: Some(3),
+			..Editor::default()
+		};
+
+		editor.paste("ab😀");
+		assert_eq!(editor.text(), "ab");
+
+		// 変換中は超えてもよく、確定で切り詰める。
+		editor.compose("日本", 6..6);
+		assert_eq!(editor.text(), "ab日本");
+		editor.finish_composing();
+		assert_eq!(editor.text(), "ab日");
+
+		// アプリが入れた長い文字は残し、削除はできる。
+		editor.set_text("abcdef");
+		assert!(editor.run(EditCommand::Backspace));
+		assert_eq!(editor.text(), "abcde");
+	}
+
 	#[test]
 	fn utf16_offsets_round_trip() {
 		let mut editor = Editor::default();

@@ -360,6 +360,16 @@ impl Tree {
 					editor.set_text(text);
 				}
 			}
+			"readOnly" => {
+				if let Some(editor) = &mut element.editor {
+					editor.read_only = value.as_bool() == Some(true);
+				}
+			}
+			"maxLength" => {
+				if let Some(editor) = &mut element.editor {
+					editor.max_length = value.as_u64().and_then(|max| usize::try_from(max).ok());
+				}
+			}
 			"type" if text == "password" => {
 				// 隠す前に打った文字も残さない。
 				if let Some(editor) = &mut element.editor {

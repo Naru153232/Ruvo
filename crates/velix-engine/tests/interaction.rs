@@ -466,3 +466,28 @@ fn single_line_inputs_ignore_newlines() {
 	assert!(!app.engine.edit(EditCommand::InsertNewline));
 	assert_eq!(app.engine.text_input_state(), state("a", 1..1));
 }
+
+/// `autoFocus` は押さなくても入力を始め、`maxLength` と `readOnly` は利用者の入力だけを抑える。
+#[test]
+fn input_limits_apply_to_typing() {
+	let mut app = input("['prop',2,'maxLength',2],");
+
+	app.engine.replace_text(None, "abc");
+	assert_eq!(app.engine.text_input_state(), state("ab", 2..2));
+
+	let mut app = input("['prop',2,'readOnly',true],");
+
+	app.engine.replace_text(None, "abc");
+	assert_eq!(app.engine.text_input_state(), state("", 0..0));
+
+	let mut app = App::new();
+	let code = "globalThis.__velix.commit([['create',1,'view'],['create',2,'input'],
+		['prop',2,'autoFocus',true],['insert',1,2,null],['root',1]]);";
+
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		"input{height:20px}",
+	);
+	app.engine.frame();
+	assert_eq!(app.engine.text_input_state(), state("", 0..0));
+}

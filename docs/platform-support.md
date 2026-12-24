@@ -26,7 +26,7 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 ## 通信、機密情報、生体認証、共有
 
-[通信](use/network.md)は Web、iOS、macOS、[機密情報の保存](use/secure-storage.md)と[生体認証](use/biometrics.md)は iOS と macOS、[共有](use/share.md)は iOS、macOS と対応するブラウザに実装しました。どの環境でもビルドと動作は未確認です。
+[通信](use/network.md)は Web、iOS、Android、macOS、Windows、Linux、[機密情報の保存](use/secure-storage.md)と[生体認証](use/biometrics.md)は iOS、Android、macOS、[共有](use/share.md)は iOS、Android、macOS と対応するブラウザに実装しました。実機や画面での動作は未確認です。
 
 ## 位置情報
 
@@ -53,8 +53,8 @@ Rust が意味情報を作り、ホストが OS やブラウザにラベル、�
 | コマンド | 出力先 | 用途 |
 |---|---|---|
 | `velix build macos` | `dist/macos/Velix.app` | この Mac でのテスト用。アドホック署名 |
-| `velix build ios` | `dist/ios/Velix.app` | シミュレーター用。実機用 IPA の生成は未対応 |
-| `velix build android` | `dist/android/Velix.apk` | 1 ABI のローカル署名 APK。AAB、ストア配布用の署名は未対応 |
+| `velix build ios` | `dist/ios/Velix.app` | シミュレーター用。`--release` で提出用の IPA を作る（[リリースの手順](use/release.md)） |
+| `velix build android` | `dist/android/Velix.apk` | 1 ABI のローカル署名 APK。`--release` で提出用の AAB を作る（[リリースの手順](use/release.md)） |
 | `velix build web` | `dist/web/` | HTTP で提供する静的ファイル一式。WASM の MIME 型は `application/wasm` |
 
-開発版の接続は手元のアプリの確認に限ります。ストア用の署名、公証、端末のプロビジョニングは含みません。[安全上の制約](security.md) を読んでから配布の判断をしてください。
+開発版の接続は手元のアプリの確認に限ります。提出用のファイルの作成は実際の鍵と実機で試していません。公証と端末への直接の配布は含みません。[安全上の制約](security.md) を読んでから配布の判断をしてください。

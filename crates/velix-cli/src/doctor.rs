@@ -53,12 +53,16 @@ pub fn android_home() -> Option<PathBuf> {
 		})
 }
 
-/// 対象を指定しない診断で調べる順。
-const TARGETS: [Platform; 4] = [
+/// 対象を指定しない診断で調べる順。Linux と Windows は、その OS でだけ調べる。
+const TARGETS: &[Platform] = &[
 	Platform::Macos,
 	Platform::Ios,
 	Platform::Android,
 	Platform::Web,
+	#[cfg(target_os = "linux")]
+	Platform::Linux,
+	#[cfg(windows)]
+	Platform::Windows,
 ];
 
 /// 1 件の検査結果。
@@ -406,7 +410,7 @@ fn print_check(check: &Check) {
 pub fn report_missing(root: &Path, source: &Path) {
 	let mut checks = common_checks(root, source);
 
-	for target in TARGETS.into_iter().filter(|target| usable(*target)) {
+	for target in TARGETS.iter().copied().filter(|target| usable(*target)) {
 		checks.extend(target_checks(target, source));
 	}
 

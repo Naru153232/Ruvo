@@ -77,3 +77,7 @@ export default function App() {
 	);
 }
 ```
+
+## npm の部品向けのフック
+
+`velix/react` は、`useSyncExternalStore` と `useImperativeHandle` も用意します。npm の状態管理のライブラリや、`ref` で操作を公開する部品が使います。
