@@ -230,7 +230,10 @@ unsafe fn copy(text: *const c_char) -> Option<String> {
 	}
 
 	// SAFETY: 呼び出し元が条件を満たす。
-	unsafe { CStr::from_ptr(text) }.to_str().ok().map(str::to_owned)
+	unsafe { CStr::from_ptr(text) }
+		.to_str()
+		.ok()
+		.map(str::to_owned)
 }
 
 /// Swift から任意のスレッドで呼ばれ、結果をメインキューに移す。
@@ -257,7 +260,9 @@ extern "C" fn done(id: u64, status: c_int, data: *const c_char) {
 extern "C" fn event(module: *const c_char, name: *const c_char, data: *const c_char) {
 	// SAFETY: Swift は呼び出しの間だけ有効な文字列を渡す。
 	let (Some(module), Some(name), Some(data)) =
-		(unsafe { copy(module) }, unsafe { copy(name) }, unsafe { copy(data) })
+		(unsafe { copy(module) }, unsafe { copy(name) }, unsafe {
+			copy(data)
+		})
 	else {
 		return;
 	};

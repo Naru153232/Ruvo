@@ -11,14 +11,14 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
+use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
+use objc2::{class, msg_send};
 #[cfg(feature = "haptics")]
 use objc2_app_kit::{
 	NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime,
 	NSHapticFeedbackPerformer,
 };
-use objc2::rc::Retained;
-use objc2::runtime::AnyObject;
-use objc2::{class, msg_send};
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
 use objc2_foundation::NSString;
 #[cfg(feature = "development")]

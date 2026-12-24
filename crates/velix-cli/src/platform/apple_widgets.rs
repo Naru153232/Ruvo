@@ -60,7 +60,16 @@ pub(super) fn add(
 	sign(&library, None)?;
 	let work = tempfile::tempdir()?;
 
-	build_extension(&target, &swift, &native, data, &appex, work.path(), macos, live)?;
+	build_extension(
+		&target,
+		&swift,
+		&native,
+		data,
+		&appex,
+		work.path(),
+		macos,
+		live,
+	)?;
 	let entitlements = macos.then(|| work.path().join("widgets.entitlements"));
 
 	if let Some(path) = &entitlements {

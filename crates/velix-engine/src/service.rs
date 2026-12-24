@@ -6,8 +6,8 @@ use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Map, Value, json};
 use velix_platform::{
 	DeviceError, FILE_BYTES, HttpRequest, HttpResponse, JsEngine, NATIVE_REPLY_BYTES, NativeCall,
-	PickKind, Platform,
-	SERVICE_IN_FLIGHT, ScriptError, SecretOp, ServiceReply, ServiceRequest, ShareContent, Time,
+	PickKind, Platform, SERVICE_IN_FLIGHT, ScriptError, SecretOp, ServiceReply, ServiceRequest,
+	ShareContent, Time,
 };
 
 use crate::device::{Gesture, reply};

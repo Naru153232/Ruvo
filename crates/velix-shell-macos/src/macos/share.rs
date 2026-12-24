@@ -2,10 +2,7 @@
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{
-	AllocAnyThread, DefinedClass, MainThreadOnly, Message, define_class,
-	msg_send, sel,
-};
+use objc2::{AllocAnyThread, DefinedClass, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_app_kit::{NSSharingService, NSSharingServicePicker, NSSharingServicePickerDelegate};
 use objc2_foundation::{
 	NSArray, NSObject, NSObjectProtocol, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSURL,
