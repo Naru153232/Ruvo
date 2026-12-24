@@ -193,6 +193,7 @@ final class SystemModule: NativeModule {
 				Bridge.emit("system", "battery", self.battery())
 			}
 
+			Bridge.emit("system", "battery", battery())
 			observers[topic] = [
 				center.addObserver(forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main, using: send),
 				center.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main, using: send),
@@ -206,6 +207,7 @@ final class SystemModule: NativeModule {
 				Bridge.emit("system", "power", self.power())
 			}
 
+			Bridge.emit("system", "power", power())
 			observers[topic] = [
 				center.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main, using: send),
 				center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main, using: send),
