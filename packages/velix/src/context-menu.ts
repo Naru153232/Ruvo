@@ -26,7 +26,7 @@ const MARGIN = 8;
  * 開いた点から、画面の広いほうへ伸びる位置を決める。
  * メニューの大きさは配置するまで分からないので、近い端からの距離で指定する。
  */
-function place(at: Position, width: number, height: number): Record<string, string> {
+export function place(at: Position, width: number, height: number): Record<string, string> {
 	const isRight = at.x > width / 2;
 	const isLower = at.y > height / 2;
 	const across = Math.max(isRight ? width - at.x : at.x, MARGIN);
