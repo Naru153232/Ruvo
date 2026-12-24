@@ -5,11 +5,13 @@
 //! - 単語ごとの移動
 //! - 行を読み始める側と読み終える側への移動
 
+use std::cmp::Ordering;
 use std::ops::Range;
 
 use unicode_segmentation::UnicodeSegmentation;
 use velix_platform::{TextPosition, TextStep};
 
+use super::bidi::visual_order;
 use super::lines::{Line, Run};
 use super::measure::Measure;
 use super::query::BrowserLayout;
@@ -143,14 +145,31 @@ impl<M: Measure> BrowserLayout<M> {
 	}
 
 	/// 単語の端まで動かす。空白や改行は越える。
+	///
+	/// 読む向きの違う行が隣り合うと、同じ向きのキーで前の行へ戻ることがある。往復し続けないよう、
+	/// 行を越える向きが変わる所で止める。
 	fn by_word(&self, from: TextPosition, to_right: bool) -> TextPosition {
 		let words: Vec<Range<usize>> = (self.text.split_word_bound_indices())
 			.filter(|(_, word)| !word.trim().is_empty())
 			.map(|(start, word)| start..start + word.len())
 			.collect();
 		let mut position = from;
+		let mut line = self.line_of_position(from);
+		let mut direction = Ordering::Equal;
 
 		while let Some(moved) = self.by_character(position, to_right) {
+			let next_line = self.line_of_position(moved.to);
+			let crossing = next_line.cmp(&line);
+
+			if crossing != Ordering::Equal {
+				if crossing == direction.reverse() {
+					break;
+				}
+
+				direction = crossing;
+			}
+
+			line = next_line;
 			position = moved.to;
 
 			let Some(passed) = moved.passed else {
@@ -176,16 +195,20 @@ impl<M: Measure> BrowserLayout<M> {
 	}
 }
 
-/// 見た目で隣にあるまとまりを返す。
+/// 見た目で隣にあるまとまりを返す。幅のない制御文字だけのまとまりも、順番で見分ける。
 fn neighbor(line: &Line, current: usize, to_right: bool) -> Option<&Run> {
-	let x = line.runs[current].x;
-	let others = (line.runs.iter().enumerate())
-		.filter(|(index, run)| *index != current && !run.range.is_empty())
-		.map(|(_, run)| run);
+	let levels: Vec<u8> = line.runs.iter().map(|run| run.level).collect();
+	let order = visual_order(&levels);
+	let place = order.iter().position(|&index| index == current)?;
+	let is_filled = |run: &&Run| !run.range.is_empty();
 
 	if to_right {
-		(others.filter(|run| run.x > x)).min_by(|left, right| left.x.total_cmp(&right.x))
+		let mut runs = order[place + 1..].iter().map(|&index| &line.runs[index]);
+
+		runs.find(is_filled)
 	} else {
-		(others.filter(|run| run.x < x)).max_by(|left, right| left.x.total_cmp(&right.x))
+		let mut runs = order[..place].iter().rev().map(|&index| &line.runs[index]);
+
+		runs.find(is_filled)
 	}
 }

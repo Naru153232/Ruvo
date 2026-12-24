@@ -24,8 +24,8 @@ use crate::platform::{DesktopPlatform, Os, Requests};
 
 pub type DesktopEngine = Engine<DesktopPlatform, QuickJsEngine, ParleyText>;
 
-/// OS の言語に合う字形を選ぶ、文字の配置を作る。
-fn localized_text(os: &dyn Os) -> ParleyText {
+/// 文字の処理を用意し、利用者の言語を伝える。
+fn text_system(os: &dyn Os) -> ParleyText {
 	let mut text = ParleyText::new();
 
 	if let Some(language) = os.language() {
@@ -51,7 +51,7 @@ impl Host {
 		link: Option<Rc<DevLink>>,
 	) -> Result<Self, ScriptError> {
 		let requests = Rc::<RefCell<Requests>>::default();
-		let text = localized_text(&*os);
+		let text = text_system(os.as_ref());
 		let platform = DesktopPlatform::new(os, requests.clone(), link);
 		let engine = Engine::new(platform, QuickJsEngine::new()?, text, viewport)?;
 
@@ -62,7 +62,7 @@ impl Host {
 	#[cfg(not(feature = "development"))]
 	pub fn new(os: Box<dyn Os>, viewport: Viewport, bundle: &Bundle) -> Result<Self, ScriptError> {
 		let requests = Rc::<RefCell<Requests>>::default();
-		let text = localized_text(&*os);
+		let text = text_system(os.as_ref());
 		let platform = DesktopPlatform::new(os, requests.clone(), &bundle.identifier);
 		let engine = Engine::from_files(
 			platform,

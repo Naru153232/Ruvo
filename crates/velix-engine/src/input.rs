@@ -1,11 +1,13 @@
 //! ポインター、キーの処理。クリック、長押し、スクロールの始まり、フォーカスを判断する。
 
+mod gesture;
+
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
 use velix_platform::{
 	Cursor, Event, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, Rect, Role, TextSelection, TextSystem, Time,
+	PointerKind, PointerPhase, Rect, Role, TextSelection, TextSystem, Time, WheelPhase,
 };
 
 use crate::autoscroll;
@@ -17,6 +19,8 @@ use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable};
 use crate::text_input::Caret;
 use crate::tree::{Node, Tree};
+
+use gesture::Gesture;
 
 /// 指がこれより動いたら、押す操作ではなくスクロールとみなす。
 const TOUCH_SLOP: f32 = 8.0;
@@ -39,6 +43,8 @@ pub struct Input {
 	pub auto_scroll: Option<Time>,
 	/// 最後のメニューを開く操作を、アプリが使ったか。
 	menu_used: bool,
+	/// 進行中の拡大と回転。
+	gesture: Option<Gesture>,
 	cursor: Cursor,
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
@@ -66,6 +72,8 @@ struct Press {
 	velocity: Point,
 	/// 動かすと広がる文字の選択。
 	selecting: Option<Selecting>,
+	/// 拡大と回転に使った指か。押す操作は既に取り消した。
+	claimed: bool,
 }
 
 /// 押したまま動かして広げる、文字の選択の種類。
@@ -137,6 +145,9 @@ fn pointer_payload(tree: &Tree, target: NodeId, event: &PointerEvent) -> Value {
 		"offsetY": offset.y,
 		"width": width,
 		"height": height,
+		"pressure": event.pen.pressure,
+		"tiltX": event.pen.tilt_x,
+		"tiltY": event.pen.tilt_y,
 		"button": match event.button {
 			PointerButton::Primary => 0,
 			PointerButton::Middle => 1,
@@ -263,6 +274,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scrolls: None,
 			velocity: Point::default(),
 			selecting: None,
+			claimed: false,
 		};
 
 		self.input.presses.insert(event.id, press);
@@ -284,6 +296,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if event.button == PointerButton::Secondary {
 			self.open_menu(target, point);
+		}
+
+		if event.kind == PointerKind::Touch {
+			self.start_touch_gesture();
 		}
 
 		true
@@ -333,6 +349,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 動きを処理する。
 	fn pointer_move(&mut self, event: PointerEvent, point: Point) -> bool {
+		if self.move_touch_gesture(&event) {
+			return true;
+		}
+
 		let now = self.platform.now();
 		let Some(press) = self.input.presses.get_mut(&event.id) else {
 			let target = hit(&self.tree, point);
@@ -401,6 +421,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		press.last = event;
 
+		if press.claimed {
+			return true;
+		}
+
 		match selecting {
 			Some(Selecting::Input(input)) => self.place_caret(input, point, true),
 			// 長押しで選んだ単語が、指の小さな揺れで縮まないようにする。
@@ -434,7 +458,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		(press.scrolls, press.clicks, press.long_press) = (Some(drag), false, None);
 		let target = press.target;
 
+		let claimed = press.claimed;
+
 		self.set_active(event.id, None);
+
+		if claimed {
+			return;
+		}
+
 		self.emit(
 			target,
 			"pointercancel",
@@ -449,6 +480,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		self.set_active(event.id, None);
+		self.end_touch_gesture(event.id);
 		let now = self.platform.now();
 
 		if let Some(drag) = press.scrolls {
@@ -462,7 +494,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return true;
 		}
 
-		self.release_pull(Point::default());
+		self.release_idle_pull();
+
+		if press.claimed {
+			return true;
+		}
 
 		self.refresh_input_focus();
 
@@ -516,6 +552,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		true
 	}
 
+	/// 触れている指がなくなったら、端より先へ引いた分を戻す。
+	fn release_idle_pull(&mut self) {
+		if self.input.presses.is_empty() {
+			self.release_pull(Point::default());
+		}
+	}
+
 	/// システムに取られた操作を終える。
 	fn pointer_cancel(&mut self, event: PointerEvent) -> bool {
 		let Some(press) = self.input.presses.remove(&event.id) else {
@@ -523,9 +566,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		self.set_active(event.id, None);
-		self.release_pull(Point::default());
+		self.end_touch_gesture(event.id);
+		self.release_idle_pull();
 
-		if press.scrolls.is_none() && self.tree.get(press.target).is_some() {
+		if press.scrolls.is_none() && !press.claimed && self.tree.get(press.target).is_some() {
 			let payload = pointer_payload(&self.tree, press.target, &event);
 
 			self.emit(press.target, "pointercancel", payload);
@@ -608,6 +652,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for event in last {
 			self.pointer_cancel(event);
 		}
+
+		// トラックパッドの操作は、終わりの通知が届かないことがある。
+		self.wheel_phase(WheelPhase::Ended);
+		self.finish_gesture();
 	}
 
 	/// 対象の指だけを更新する。ほかの指が同じ要素を押していれば表示が変わらない。

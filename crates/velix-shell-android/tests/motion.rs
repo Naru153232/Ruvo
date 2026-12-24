@@ -14,6 +14,7 @@ fn finger(id: i32, x: f32, y: f32) -> Pointer {
 		tool: FINGER,
 		x,
 		y,
+		pen: Default::default(),
 	}
 }
 
@@ -121,6 +122,7 @@ fn mouse_buttons() {
 			tool: MOUSE,
 			x: 10.0,
 			y: 10.0,
+			pen: Default::default(),
 		}],
 		..motion(action, 0, vec![])
 	};
@@ -155,6 +157,7 @@ fn mouse_leaves_only_outside() {
 				tool: MOUSE,
 				x,
 				y: 5.0,
+				pen: Default::default(),
 			}],
 		)
 	};

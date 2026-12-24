@@ -189,7 +189,7 @@ impl Painter<'_> {
 			self.commands.push(Command::PushClip(clip));
 		}
 
-		let stretch = clip.and_then(|clip| stretch(node.layout.stretch, clip.rect));
+		let stretch = clip.and_then(|_| stretch(node, rect));
 
 		if let Some(stretch) = stretch {
 			self.commands.push(Command::PushTransform(stretch));
@@ -385,10 +385,15 @@ impl Painter<'_> {
 }
 
 /// 端より先へ引いたときの、伸びる変形を返す。動かした先の端を固定して広げる。
-fn stretch(by: Point, view: Rect) -> Option<Transform> {
+/// `rect` は、変形の前後の位置を表す座標での、要素の枠。
+pub fn stretch(node: &Node, rect: Rect) -> Option<Transform> {
+	let by = node.layout.stretch;
+
 	if by == Point::default() {
 		return None;
 	}
+
+	let view = rect.inset(node.style.layout.border_insets());
 
 	let grow = |by: f32, size: f32| 1.0 + by.abs() * STRETCH / size.max(1.0);
 	let anchor = |by: f32, start: f32, end: f32| if by > 0.0 { end } else { start };

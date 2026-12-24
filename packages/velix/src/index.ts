@@ -22,8 +22,14 @@ export type {
 	CanvasCommand,
 	CanvasImage,
 	CanvasLine,
+	CanvasLinearGradient,
+	CanvasPaint,
+	CanvasPath,
+	CanvasPolygon,
 	CanvasProps,
+	CanvasRadialGradient,
 	CanvasRect,
+	CanvasStop,
 	CanvasText,
 } from "velix/canvas";
 export { Checkbox, Icon, Progress, Radio, Slider, Spinner, Switch } from "velix/controls";

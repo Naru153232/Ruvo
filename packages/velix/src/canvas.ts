@@ -7,12 +7,55 @@ type Common = {
 	opacity?: number;
 };
 
-type Outline = {
-	/** CSS の書き方の色。`stroke` もなければ、要素の文字の色で塗る。 */
-	fill?: string;
-	stroke?: string;
+/** グラデーションの色。`offset` は 0 から 1 で、昇順に並べる。 */
+export type CanvasStop = {
+	offset: number;
+	color: string;
+};
+
+/** 2 点の間で色を変えるグラデーション。座標は Canvas の中の位置。 */
+export type CanvasLinearGradient = {
+	type: "linear";
+	x1: number;
+	y1: number;
+	x2: number;
+	y2: number;
+	stops: readonly CanvasStop[];
+};
+
+/** 中心から外側へ色を変えるグラデーション。`x` と `y` は Canvas の中の中心。 */
+export type CanvasRadialGradient = {
+	type: "radial";
+	x: number;
+	y: number;
+	radius: number;
+	stops: readonly CanvasStop[];
+};
+
+/** CSS の書き方の色か、グラデーション。 */
+export type CanvasPaint = string | CanvasLinearGradient | CanvasRadialGradient;
+
+type Stroke = {
+	/** 線の色。 */
+	stroke?: CanvasPaint;
 	/** 線の太さ。省略すると 1。線は辺の中央に引く。 */
 	lineWidth?: number;
+	/** 線と隙間の長さの繰り返し。省略すると実線。 */
+	dash?: readonly number[];
+	/** 線の端の形。省略すると `"butt"`。 */
+	cap?: "butt" | "round" | "square";
+	/** 線の角の形。省略すると `"miter"`。 */
+	join?: "miter" | "round" | "bevel";
+};
+
+type Outline = Stroke & {
+	/** `stroke` もなければ、要素の文字の色で塗る。 */
+	fill?: CanvasPaint;
+};
+
+type FillRule = {
+	/** 形が重なる部分の塗り方。省略すると `"nonzero"`。 */
+	fillRule?: "nonzero" | "evenodd";
 };
 
 /** 四角形。`radius` で角を丸める。 */
@@ -33,16 +76,27 @@ export type CanvasCircle = Common & Outline & {
 	radius: number;
 };
 
-/** 2 点を結ぶ線。`cap` を `"round"` にすると、端を丸める。 */
-export type CanvasLine = Common & {
+/** 2 点を結ぶ線。`stroke` を省略すると、要素の文字の色で引く。 */
+export type CanvasLine = Common & Stroke & {
 	type: "line";
 	x1: number;
 	y1: number;
 	x2: number;
 	y2: number;
-	stroke?: string;
-	lineWidth?: number;
-	cap?: "butt" | "round";
+};
+
+/** 多角形。点を順に結ぶ。`closed` を `false` にすると、折れ線になる。 */
+export type CanvasPolygon = Common & Outline & FillRule & {
+	type: "polygon";
+	/** `[x, y]` の並び。2 つ以上必要。 */
+	points: readonly (readonly [x: number, y: number])[];
+	closed?: boolean;
+};
+
+/** 直線と曲線の形。`d` は SVG の path 要素の `d` 属性と同じ書き方。 */
+export type CanvasPath = Common & Outline & FillRule & {
+	type: "path";
+	d: string;
 };
 
 /** 文字。`y` は 1 行目の上端。`x` に合わせる側を `align` で選ぶ。改行は `\n`。 */
@@ -70,7 +124,14 @@ export type CanvasImage = Common & {
 	radius?: number;
 };
 
-export type CanvasCommand = CanvasRect | CanvasCircle | CanvasLine | CanvasText | CanvasImage;
+export type CanvasCommand =
+	| CanvasRect
+	| CanvasCircle
+	| CanvasLine
+	| CanvasPolygon
+	| CanvasPath
+	| CanvasText
+	| CanvasImage;
 
 export type CanvasProps = Omit<ElementProps["view"], "children"> & {
 	/** 描く順に並べた命令。後のものほど手前になる。 */
