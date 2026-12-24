@@ -13,6 +13,8 @@ import android.os.Handler;
 
 import org.json.JSONObject;
 
+import java.security.SecureRandom;
+
 /** 共有を使うアプリと開発ホストだけがコンパイルする。 */
 final class ShareSheet implements VelixView.Service {
 	private static final String CHOSEN = "dev.velix.shell.SHARE_CHOSEN";
@@ -26,6 +28,8 @@ final class ShareSheet implements VelixView.Service {
 	private long pending;
 	private int opened;
 	private BroadcastReceiver receiver;
+	/** 選択の通知を見分ける値。古い Android では、ほかのアプリも同じ名前の通知を送れる。 */
+	private long key;
 
 	/** 結果を返す画面と、OS の呼び出しに使う値を受け取る。 */
 	ShareSheet(VelixView view, Activity activity, Handler handler) {
@@ -115,12 +119,13 @@ final class ShareSheet implements VelixView.Service {
 		int code = nextCode++;
 
 		try {
+			key = new SecureRandom().nextLong();
 			listen(token);
 			// 共有先の名前を OS が書き足すので、書き換え可能にする。宛先はこのアプリに限る。
 			int flags = PendingIntent.FLAG_UPDATE_CURRENT
 					| (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
 			PendingIntent chosen = PendingIntent.getBroadcast(activity, code,
-					new Intent(CHOSEN).setPackage(activity.getPackageName()).putExtra("token", token),
+					new Intent(CHOSEN).setPackage(activity.getPackageName()).putExtra("key", key),
 					flags);
 			Intent chooser = Intent.createChooser(
 					send, title.isEmpty() ? null : title, chosen.getIntentSender());
@@ -141,7 +146,7 @@ final class ShareSheet implements VelixView.Service {
 			/** 共有先が選ばれた。その先で送信したかは分からない。 */
 			@Override
 			public void onReceive(Context context, Intent intent) {
-				if (intent.getLongExtra("token", 0) == token) {
+				if (isChosen(intent)) {
 					finish(token, VelixView.Service.OK);
 				}
 			}
@@ -152,6 +157,15 @@ final class ShareSheet implements VelixView.Service {
 			activity.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
 		} else {
 			activity.registerReceiver(receiver, filter);
+		}
+	}
+
+	/** このアプリが渡した値を持つ通知か。読めない値を送られても終了しない。 */
+	private boolean isChosen(Intent intent) {
+		try {
+			return intent.hasExtra("key") && intent.getLongExtra("key", 0) == key;
+		} catch (RuntimeException broken) {
+			return false;
 		}
 	}
 

@@ -1,5 +1,5 @@
 // 端末とアプリの状態 (iOS): 電池、省電力、温度、通信状態、画面の明るさ、アイコン、設定画面。
-import { callNative, nativeAvailable, onNativeEvent } from "velix/native";
+import { callNative, nativeAvailable, onNativeEvent, promptNative } from "velix/native";
 import type { DeviceTask } from "velix/operation";
 
 export type DeviceInfo = {
@@ -52,8 +52,8 @@ export const System = {
 	setBrightness: (value: number): DeviceTask<void> => callNative("system", "setBrightness", { value }),
 	/** このアプリの設定画面を開く。 */
 	openSettings: (): DeviceTask<void> => callNative("system", "openSettings"),
-	/** https、mailto、tel、sms、facetime、maps、itms-apps のリンクを OS で開く。 */
-	openURL: (url: string): DeviceTask<void> => callNative("system", "openURL", { url }),
+	/** https、mailto、tel、sms、facetime、maps、itms-apps のリンクを OS で開く。押下の中で呼ぶ。 */
+	openURL: (url: string): DeviceTask<void> => promptNative("system", "openURL", { url }),
 	appIcon: (): DeviceTask<{ supported: boolean; name: string | null }> => callNative("system", "appIcon"),
 	/** Info.plist に登録した別のアイコンに切り替える。null で元に戻す。 */
 	setAppIcon: (name: string | null): DeviceTask<void> => callNative("system", "setAppIcon", { name }),

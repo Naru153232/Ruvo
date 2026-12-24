@@ -18,7 +18,10 @@ const host = installNativeHost(["system"], (call) => {
 });
 
 assert.deepEqual(await System.battery(), { level: 0.5, state: "charging" });
+await assert.rejects(System.openURL("https://example.com"), { code: "denied" });
+host.press();
 await System.openURL("https://example.com");
+host.press();
 await assert.rejects(System.openURL("javascript:alert(1)"), { code: "invalid" });
 
 const states: boolean[] = [];

@@ -39,7 +39,10 @@ impl Os for Windows {
 
 	/// 関連付けられたアプリで開く。シェルの解釈を通さない。
 	fn open_url(&mut self, url: &str) -> Result<(), DeviceError> {
-		let mut child = std::process::Command::new("rundll32.exe")
+		// 名前だけで起動すると、アプリと同じフォルダーに置かれた偽物が先に選ばれる。
+		let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+		let program = PathBuf::from(windows).join("System32\\rundll32.exe");
+		let mut child = std::process::Command::new(program)
 			.args(["url.dll,FileProtocolHandler", url])
 			.spawn()
 			.map_err(|_| DeviceError::Unavailable)?;
