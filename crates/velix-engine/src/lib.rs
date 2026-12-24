@@ -38,6 +38,7 @@ mod text;
 mod text_input;
 mod touch_edit;
 mod tree;
+mod vector;
 mod widgets;
 mod window;
 

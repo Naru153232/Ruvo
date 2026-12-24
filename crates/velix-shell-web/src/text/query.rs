@@ -120,7 +120,7 @@ impl<M: Measure> BrowserLayout<M> {
 	}
 
 	/// 点に最も近い文字の境界を、行の番号と、その境界があるまとまりと共に返す。
-	/// 行の外を指したときは、まとまりがない。
+	/// 文字のない行では、まとまりがない。
 	fn hit(&self, point: Point) -> (usize, usize, Option<&Run>) {
 		let index = self.line_at(point.y);
 		let line = &self.lines[index];
@@ -128,20 +128,11 @@ impl<M: Measure> BrowserLayout<M> {
 		let found = (line.runs.iter())
 			.filter(|run| point.x < run.x + run.width)
 			.min_by(|left, right| left.x.total_cmp(&right.x));
-		let Some(run) = found else {
-			let offset = if line.is_rtl() {
-				line.range.start
-			} else {
-				line.range.end
-			};
-
-			return (index, offset, None);
-		};
-
-		// 右から左へ読む行の左の外は、読み終える側になる。
-		if line.is_rtl() && point.x < line.x {
+		// 右の外を指したときは、見た目で右端にあるまとまりを使う。
+		let rightmost = || (line.runs.iter()).max_by(|left, right| left.x.total_cmp(&right.x));
+		let Some(run) = found.or_else(rightmost) else {
 			return (index, line.range.end, None);
-		}
+		};
 
 		(index, self.offset_in_run(run, point.x), Some(run))
 	}
@@ -193,8 +184,11 @@ impl<M: Measure> BrowserLayout<M> {
 			.map(|run| {
 				let from = self.x_in_run(run, start);
 				let to = self.x_in_run(run, end);
+				// 次の文字まで選んでいるときは、両端揃えで空けた幅も塗る。
+				let gap = if end > run.range.end { run.gap } else { 0.0 };
+				let left = from.min(to) - if run.is_rtl() { gap } else { 0.0 };
 
-				Rect::new(from.min(to), line.top, (to - from).abs(), line.height)
+				Rect::new(left, line.top, (to - from).abs() + gap, line.height)
 			})
 			.collect()
 	}

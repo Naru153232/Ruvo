@@ -40,6 +40,19 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		}
 		.map(|value| style.paint.opacity = value.clamp(0.0, 1.0)),
 		"transform" => transform(value, cx).map(|value| style.paint.transform = value),
+		"translate" | "scale" => single_transform(name, value, cx).map(|value| match name {
+			"scale" => style.paint.scale = value,
+			_ => style.paint.translate = value,
+		}),
+		"rotate" => {
+			// 平面では、`z` 軸の指定は省略したときと同じ。
+			let angle = match value {
+				[axis, angle] if axis.is("z") => std::slice::from_ref(angle),
+				value => value,
+			};
+
+			single_transform(name, angle, cx).map(|value| style.paint.rotate = value)
+		}
 		"transform-origin" => origin(value, cx).map(|value| style.paint.origin = value),
 		"z-index" => match value {
 			[token] if token.is("auto") => Some(0),
@@ -318,6 +331,23 @@ fn transform(value: &[Tok], cx: &Context<'_>) -> Option<Vec<TransformOp>> {
 			_ => None,
 		})
 		.collect()
+}
+
+/// `translate`、`rotate`、`scale` の値を、同じ名前の変形の関数として読む。
+fn single_transform(name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Vec<TransformOp>> {
+	if single(value).is_some_and(|token| token.is("none")) {
+		return Some(Vec::new());
+	}
+
+	// 3つ目の値は奥行きなので、0のときだけ受け付ける。
+	let value = match value {
+		[x, y, z] if cx.units.number(z) == Some(0.0) || cx.units.pixels(z) == Some(0.0) => {
+			&[x.clone(), y.clone()][..]
+		}
+		value => value,
+	};
+
+	transform_op(name, value, cx).map(|op| vec![op])
 }
 
 /// 変形の関数を1つ読む。

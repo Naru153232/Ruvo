@@ -275,6 +275,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.wheel_phase(phase);
 				true
 			}
+			Event::Gesture(gesture) => self.trackpad_gesture(gesture),
 			Event::Key(key) => self.key(&key),
 			Event::WindowFocus(focused) => self.window_focus(focused),
 			Event::Lifecycle(state) => self.lifecycle(state),
@@ -463,7 +464,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				false
 			}
 		};
-		let is_press = id != 0 && matches!(kind, "click" | "longpress") || kind == "menu";
+		let is_press = id != 0 && matches!(kind, "click" | "longpress" | "contextmenu") || kind == "menu";
 		let pressed = is_press && !self.background;
 
 		self.collect_and_report(pressed);

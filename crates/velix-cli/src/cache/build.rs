@@ -45,19 +45,26 @@ impl Build {
 	pub(super) fn configure(&mut self, mode: Optimization, requested: NativeFeatures) {
 		self.optimize = Some(mode);
 		self.features = NativeFeatures {
-			storage: requested.storage && matches!(self.platform, "ios" | "android" | "macos"),
-			files: requested.files && matches!(self.platform, "ios" | "android" | "macos"),
+			storage: requested.storage
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows"
+				),
+			files: requested.files
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows"
+				),
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
 			camera: requested.camera && matches!(self.platform, "ios" | "android"),
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),
 			widgets: requested.widgets && self.platform == "android",
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
-			// 対応するホストを追加するまで、使われない Cargo features を渡さない。
-			network: false,
-			secrets: false,
-			biometrics: false,
-			share: false,
+			network: requested.network && matches!(self.platform, "ios" | "macos"),
+			secrets: requested.secrets && matches!(self.platform, "ios" | "macos"),
+			biometrics: requested.biometrics && matches!(self.platform, "ios" | "macos"),
+			share: requested.share && matches!(self.platform, "ios" | "macos"),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
@@ -137,6 +144,17 @@ impl Build {
 
 		if self.features.location {
 			features.push_str(",location");
+		}
+
+		for (used, name) in [
+			(self.features.network, ",network"),
+			(self.features.secrets, ",secrets"),
+			(self.features.biometrics, ",biometrics"),
+			(self.features.share, ",share"),
+		] {
+			if used {
+				features.push_str(name);
+			}
 		}
 
 		if self.features.widgets {

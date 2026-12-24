@@ -88,6 +88,7 @@ velix build macos --format app
 velix build ios --optimize size
 velix build android --format apk
 velix build web --format html --out-dir dist/preview
+velix build linux --format folder
 velix clean --dry-run
 velix clean macos
 ```
@@ -98,7 +99,7 @@ debug は開発接続を含まない配布版のまま、Rust の記号と行の
 
 それ以外の設定では、`build.minify` が true なら CSS のコメントと余分な空白を削ります。画像は、PNG の文字情報と更新日時、JPEG のコメントと編集ソフトの情報を外します。画素は変えず、再圧縮もしません。
 
-Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。iOS 用の .app はシミュレーター用です。APK は選択された 1 種類の ABI 用です。IPA、AAB、ストアへの公開は未対応です。
+Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。iOS 用の .app はシミュレーター用です。Linux は実行ファイル `Velix` と `resources` を 1 つのフォルダに出力します。2 つは同じ場所に置いてください。APK は選択された 1 種類の ABI 用です。IPA、AAB、ストアへの公開は未対応です。
 
 既定の出力先は `dist/<対象>` です。`--out-dir` にはプロジェクト内の相対パスを指定します。`clean` は標準出力先の生成記録を照合して、未変更のディレクトリだけを削除します。別の出力先、エンジンキャッシュ、アプリのソースは削除しません。
 

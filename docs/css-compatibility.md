@@ -39,7 +39,8 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `cursor` `visibility` `pointer-events` `transform-origin` |
 | 部分対応 | `user-select` は `auto` `text` `none`。子に継承し、段落の途中の `none` は見た目では選べるがコピーには含めない |
 | 対応 | `grid-template-columns` `grid-template-rows` `grid-auto-*` `grid-column*` `grid-row*` `justify-items` `justify-self` `place-*` |
-| 部分対応 | Grid の `grid-area` は線の番号と `span` だけ。`grid-template-areas`、線の名前、省略形の `grid` と `grid-template`、`subgrid` は未対応 |
+| 対応 | Grid の `grid-template-areas`、線の名前、`grid-area` などでの名前の指定、省略形の `grid` と `grid-template` |
+| 未対応 | Grid の `subgrid` |
 | 部分対応 | Grid の線の番号と `span` は 1000 まで。絶対配置の子の `grid-column` と `grid-row` は無視する |
 | 部分対応 | `display` は `flex` `grid` `block` `none`。`inline*` は未対応 |
 | 部分対応 | `position` は `static` `relative` `absolute` `fixed`。`sticky` は未対応 |
@@ -47,7 +48,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 部分対応 | `background` は 1つの色か `linear-gradient()`。位置は `%` だけ。画像は未対応 |
 | 部分対応 | `transform` は 2 次元だけ |
 | 部分対応 | `text-decoration` は `underline` と `line-through`。色と種類は未対応 |
-| 部分対応 | `transition` `animation` は 一括指定だけ。個別の `transition-*` `animation-*` は未対応 |
+| 対応 | `transition` `animation` と、個別の `transition-*` `animation-*`。`translate` `rotate` `scale` は平面の変形だけ |
 | 未対応 | `float` `filter` `backdrop-filter` `clip-path` `mask` `text-shadow` `text-transform` `border-style` の破線 |
 
 `import` した `.ttf`、`.otf`、`.ttc` は、フォントの中の書体名を `font-family` に書いて使う。複数の書体をまとめた `.ttc` は、ブラウザが読めないため Web では使えない。
