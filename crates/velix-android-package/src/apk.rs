@@ -32,6 +32,8 @@ pub struct AppFeatures {
 	pub video: bool,
 	/// アプリのソースに書かれた Java と Kotlin の呼び出し。
 	pub native: bool,
+	/// センサーと端末の状態 (velix/motion と velix/system)。
+	pub device: bool,
 }
 
 /// 通信などの窓口を作る Java のメソッドを返し、選んだ実装だけを javac に渡す。
@@ -79,6 +81,12 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			"appNative",
 			features.native,
 			"AppNative",
+			"view, activity, handler",
+		),
+		(
+			"device",
+			features.device,
+			"DeviceEvents",
 			"view, activity, handler",
 		),
 	]
@@ -292,6 +300,7 @@ impl AndroidSdk {
 					audio: true,
 					video: true,
 					native: true,
+					device: true,
 				},
 				work,
 				&contents,

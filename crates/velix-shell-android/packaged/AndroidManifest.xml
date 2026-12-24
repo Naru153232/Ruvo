@@ -11,6 +11,7 @@
 	<!-- VELIX_APPROXIMATE_LOCATION -->
 	<!-- VELIX_NETWORK -->
 	<!-- VELIX_BIOMETRICS -->
+	<!-- VELIX_DEVICE -->
 	<application
 		android:label="Velix"
 		android:allowBackup="false"

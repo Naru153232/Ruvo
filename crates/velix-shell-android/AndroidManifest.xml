@@ -20,6 +20,10 @@
 	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 	<!-- 予約した通知を、再起動の後に戻す。 -->
 	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+	<!-- 開発中の端末の状態と歩数。歩数の許可は、始めたときにアプリの中で尋ねる。 -->
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+	<uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
 	<application
 		android:label="Velix"
 		android:allowBackup="false"
