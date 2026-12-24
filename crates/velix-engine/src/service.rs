@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Map, Value, json};
 use velix_platform::{
-	DeviceError, FILE_BYTES, HttpRequest, HttpResponse, JsEngine, PickKind, Platform,
+	DeviceError, FILE_BYTES, HttpRequest, HttpResponse, JsEngine, NATIVE_REPLY_BYTES, NativeCall,
+	PickKind, Platform,
 	SERVICE_IN_FLIGHT, ScriptError, SecretOp, ServiceReply, ServiceRequest, ShareContent, Time,
 };
 
@@ -88,6 +89,22 @@ fn parse(args: &[Value]) -> Result<ServiceRequest, DeviceError> {
 					.decode(data)
 					.map_err(|_| DeviceError::Invalid)?,
 			}
+		}
+		["native", module, method, args] => {
+			// 大きさを先に確かめてから、JSON として読めるかを調べる。
+			if args.len() > velix_platform::NATIVE_ARGS_BYTES {
+				return Err(DeviceError::TooLarge);
+			}
+
+			if serde_json::from_str::<Value>(args).is_err() {
+				return Err(DeviceError::Invalid);
+			}
+
+			ServiceRequest::Native(NativeCall {
+				module: module.to_owned(),
+				method: method.to_owned(),
+				args: args.to_owned(),
+			})
 		}
 		["readClipboard", "text"] => ServiceRequest::ReadClipboardText,
 		["readClipboard", "image"] => ServiceRequest::ReadClipboardImage,
@@ -199,16 +216,26 @@ impl Services {
 		let Some(item) = self.pending.remove(&token) else {
 			return Ok(false);
 		};
-		let result = result.map(|answer| match answer {
-			ServiceReply::Http(value) => Some(response(value)),
-			ServiceReply::Secret(value) => value,
-			ServiceReply::File(file) => Some(
-				json!({"name": file.name, "data": BASE64_STANDARD.encode(file.data)}).to_string(),
-			),
-			ServiceReply::ClipboardText(text) => text,
-			ServiceReply::ClipboardImage(data) => data.map(|data| BASE64_STANDARD.encode(data)),
-			ServiceReply::Done => None,
-		});
+		// OS 固有の機能の結果は大きさだけを確かめ、形は SDK の各機能が調べる。
+		let result = result
+			.and_then(|answer| match answer {
+				ServiceReply::Json(text) if text.len() > NATIVE_REPLY_BYTES => {
+					Err(DeviceError::TooLarge)
+				}
+				other => Ok(other),
+			})
+			.map(|answer| match answer {
+				ServiceReply::Http(value) => Some(response(value)),
+				ServiceReply::Secret(value) => value,
+				ServiceReply::File(file) => Some(
+					json!({"name": file.name, "data": BASE64_STANDARD.encode(file.data)})
+						.to_string(),
+				),
+				ServiceReply::ClipboardText(text) => text,
+				ServiceReply::ClipboardImage(data) => data.map(|data| BASE64_STANDARD.encode(data)),
+				ServiceReply::Json(text) => Some(text),
+				ServiceReply::Done => None,
+			});
 		reply(js, now, item.id, result)?;
 		Ok(true)
 	}

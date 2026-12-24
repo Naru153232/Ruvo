@@ -70,6 +70,12 @@ impl Build {
 			clipboard: requested.clipboard && matches!(self.platform, "ios" | "macos" | "android"),
 			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 			video: requested.video && matches!(self.platform, "ios" | "android" | "macos" | "web"),
+			// OS 固有の機能の Swift のライブラリは、今は iOS だけに入れる。
+			native: if self.platform == "ios" {
+				requested.native
+			} else {
+				Default::default()
+			},
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
@@ -174,6 +180,10 @@ impl Build {
 
 		if self.features.widgets {
 			features.push_str(",widgets");
+		}
+
+		if self.features.native.any() {
+			features.push_str(",native");
 		}
 
 		features

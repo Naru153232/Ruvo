@@ -32,6 +32,9 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 			(build.optimize.is_none() || build.features.location)
 				&& matches!(build.platform, "macos" | "ios")
 		}
+		"velix-native-apple" => {
+			(build.optimize.is_none() || build.features.native.any()) && build.platform == "ios"
+		}
 		"velix-widgets-apple" => {
 			build.features.widgets && matches!(build.platform, "macos" | "ios")
 		}

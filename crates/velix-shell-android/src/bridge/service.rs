@@ -45,6 +45,8 @@ pub(super) fn support(services: &JavaServices) -> ServiceSupport {
 		share: flags & (1 << SHARE) != 0,
 		picker: flags & (1 << PICKER) != 0,
 		clipboard: flags & (1 << CLIPBOARD) != 0,
+		// Android の OS 固有の機能は、まだ Java 側の窓口がない。
+		native: &[],
 	}
 }
 
@@ -103,6 +105,8 @@ fn encode(request: ServiceRequest, scope: &str) -> (i32, Value) {
 		// 組み込まない構成では Engine が受け付けない。
 		#[cfg(not(feature = "picker"))]
 		ServiceRequest::ExportFile { .. } => (PICKER, Value::Null),
+		// start が先に断るので、ここには届かない。
+		ServiceRequest::Native(_) => (-1, Value::Null),
 	}
 }
 
@@ -113,6 +117,10 @@ pub(super) fn start(
 	request: ServiceRequest,
 	scope: &str,
 ) -> Result<(), DeviceError> {
+	if matches!(request, ServiceRequest::Native(_)) {
+		return Err(DeviceError::Unavailable);
+	}
+
 	let (kind, request) = encode(request, scope);
 	let accepted = services.call(|env, callbacks| {
 		let request = env.new_string(request.to_string())?;

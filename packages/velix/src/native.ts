@@ -1,0 +1,118 @@
+// iOS の OS 固有の機能を呼ぶ共通の窓口。各機能のモジュールはこれを型付きで包む。
+import { onAppEvent } from "velix/app";
+import { DeviceError, byteLength, host, submit, task } from "velix/operation";
+import type { DeviceTask, Fail, Finish } from "velix/operation";
+import { prompt } from "velix/prompt";
+
+/** 引数の JSON の上限。Engine の NATIVE_ARGS_BYTES と合わせる。 */
+const MAX_ARGS = 64 * 1024;
+
+/** ホストが知らせる、使える機能の名前。 */
+export type NativeModuleName =
+	| "contacts" | "calendar" | "photos" | "motion" | "liveActivities" | "purchases" | "review"
+	| "system" | "background" | "push";
+
+/** 続けて届く値。module と name で種類を見分ける。 */
+export type NativeEvent<T = unknown> = { module: NativeModuleName; name: string; data: T };
+
+/** この端末とアプリで、その機能を使えるか。Web と開発用アプリでは使えない。 */
+export function nativeAvailable(module: NativeModuleName): boolean {
+	try {
+		return host()?.hostInfo?.native?.includes(module) === true;
+	} catch {
+		return false;
+	}
+}
+
+/** 引数を JSON にして大きさを確かめる。 */
+function encode(args: unknown): string {
+	const text = JSON.stringify(args ?? null);
+
+	if (text === undefined) {
+		throw new DeviceError("invalid");
+	}
+
+	if (byteLength(text, MAX_ARGS) > MAX_ARGS) {
+		throw new DeviceError("too_large");
+	}
+
+	return text;
+}
+
+/** ホストに渡し、返った JSON を読む。 */
+function send<T>(
+	module: NativeModuleName, method: string, text: string, finish: Finish<T>, fail: Fail,
+): () => void {
+	const engine = host();
+
+	if (!engine || !nativeAvailable(module)) {
+		throw new DeviceError("unavailable");
+	}
+
+	return submit(engine, "service", ["native", module, method, text], {
+		finish: (value) => {
+			try {
+				finish((value === null ? null : JSON.parse(value)) as T);
+			} catch {
+				fail(new DeviceError("corrupt"));
+			}
+		},
+		fail,
+	});
+}
+
+/** 画面を開かない手続きを呼ぶ。 */
+export function callNative<T>(module: NativeModuleName, method: string, args?: unknown): DeviceTask<T> {
+	return task<T>((finish, fail) => send(module, method, encode(args), finish, fail));
+}
+
+/** OS の画面を開く手続きを呼ぶ。押下の処理の中で、最初の await より前に呼ぶ。 */
+export function promptNative<T>(module: NativeModuleName, method: string, args?: unknown): DeviceTask<T> {
+	let text = "";
+
+	return prompt<T>(() => {
+		text = encode(args);
+
+		if (!nativeAvailable(module)) {
+			throw new DeviceError("unavailable");
+		}
+	}, (finish, fail) => send(module, method, text, finish, fail));
+}
+
+/** 続けて届く値を受け取る。name を省くと、その機能のすべての値。戻り値で解除する。 */
+export function onNativeEvent<T = unknown>(
+	module: NativeModuleName, name: string | undefined, listener: (data: T, name: string) => void,
+): () => void {
+	return onAppEvent("native", (event: NativeEvent<T>) => {
+		if (event?.module !== module || (name !== undefined && event.name !== name)) {
+			return;
+		}
+
+		listener(event.data, event.name);
+	});
+}
+
+/** 日時を、ホストが読むミリ秒にする。 */
+export function toMillis(value: Date | number | undefined | null): number | null {
+	if (value === undefined || value === null) {
+		return null;
+	}
+
+	const time = value instanceof Date ? value.getTime() : value;
+
+	if (!Number.isFinite(time)) {
+		throw new DeviceError("invalid");
+	}
+
+	return time;
+}
+
+/** ホストが返したミリ秒を日時にする。 */
+export function fromMillis(value: unknown): Date | null {
+	return typeof value === "number" ? new Date(value) : null;
+}
+
+/** 結果を変換する Promise を、中止できる形のまま返す。 */
+export function mapTask<A, B>(source: DeviceTask<A>, map: (value: A) => B): DeviceTask<B> {
+	return Object.assign(source.then(map), { cancel: () => source.cancel() });
+}

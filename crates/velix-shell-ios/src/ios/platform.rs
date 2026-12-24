@@ -298,7 +298,7 @@ impl Platform for IosPlatform {
 	#[cfg(feature = "services")]
 	fn service_support(&self) -> velix_platform::ServiceSupport {
 		#[cfg_attr(
-			not(any(feature = "secrets", feature = "biometrics")),
+			not(any(feature = "secrets", feature = "biometrics", feature = "native")),
 			allow(unused_mut)
 		)]
 		let mut support = velix_platform::ServiceSupport {
@@ -317,6 +317,11 @@ impl Platform for IosPlatform {
 		#[cfg(feature = "biometrics")]
 		{
 			support.biometrics = velix_services_apple::biometrics::available();
+		}
+
+		#[cfg(feature = "native")]
+		{
+			support.native = velix_native_apple::modules();
 		}
 
 		support
@@ -347,6 +352,9 @@ impl Platform for IosPlatform {
 		requests.picker_cancelled.push(token);
 
 		velix_services_apple::cancel(token);
+
+		#[cfg(feature = "native")]
+		velix_native_apple::cancel(token);
 	}
 
 	/// 撮影画面か写真選択を開けるかを返す。許可は求めない。

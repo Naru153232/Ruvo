@@ -18,6 +18,21 @@ pub const SECRET_VALUE_BYTES: usize = 8 * 1024;
 pub const REASON_BYTES: usize = 256;
 pub const SHARE_TITLE_BYTES: usize = 256;
 pub const SHARE_TEXT_BYTES: usize = 64 * 1024;
+/// OS 固有の機能に渡す引数と、返す JSON の上限。
+pub const NATIVE_ARGS_BYTES: usize = 64 * 1024;
+pub const NATIVE_REPLY_BYTES: usize = 4 * 1024 * 1024;
+/// 機能と手続きの名前の上限。
+pub const NATIVE_NAME_BYTES: usize = 64;
+
+/// 押下の中でだけ受け付ける、OS の画面を開く手続き。機能名と手続き名の組。
+pub const NATIVE_PROMPTS: [(&str, &str); 6] = [
+	("contacts", "pick"),
+	("photos", "pick"),
+	("purchases", "purchase"),
+	("purchases", "restore"),
+	("purchases", "manageSubscriptions"),
+	("review", "request"),
+];
 
 /// ホストが結果を返せる種類。許可や端末の設定は操作時にも確かめる。
 #[derive(Clone, Copy, Default)]
@@ -30,6 +45,20 @@ pub struct ServiceSupport {
 	pub picker: bool,
 	/// クリップボードの読み取りと画像の書き込み。
 	pub clipboard: bool,
+	/// [`ServiceRequest::Native`] で使える機能の名前。ホストに組み込んだものだけを並べる。
+	pub native: &'static [&'static str],
+}
+
+/// OS 固有の機能への一回の呼び出し。引数と結果は JSON の文字列で受け渡す。
+///
+/// 機能ごとの型は SDK とホストの間で決め、Engine は名前と大きさだけを確かめる。
+pub struct NativeCall {
+	/// 機能の名前。例: "contacts"、"liveActivities"。
+	pub module: String,
+	/// 手続きの名前。例: "query"、"start"。
+	pub method: String,
+	/// JSON の値。引数がなければ "null"。
+	pub args: String,
 }
 
 /// 選ぶ画面に出すファイルの種類。
@@ -95,6 +124,8 @@ pub enum ServiceRequest {
 	ReadClipboardImage,
 	/// PNG の画像をクリップボードに書く。
 	WriteClipboardImage(Vec<u8>),
+	/// OS 固有の機能を呼ぶ。
+	Native(NativeCall),
 }
 
 /// 依頼に対応する結果。値のない成功は Done。
@@ -108,6 +139,8 @@ pub enum ServiceReply {
 	ClipboardText(Option<String>),
 	/// クリップボードの PNG 画像。なければ None。
 	ClipboardImage(Option<Vec<u8>>),
+	/// OS 固有の機能が返した JSON の値。
+	Json(String),
 	Done,
 }
 
@@ -302,6 +335,35 @@ impl ShareContent {
 	}
 }
 
+impl NativeCall {
+	/// 名前は英数字で始まる短い識別子に限る。引数は JSON として読めるものだけを渡す。
+	fn validate(&self) -> Result<(), DeviceError> {
+		if self.args.len() > NATIVE_ARGS_BYTES {
+			return Err(DeviceError::TooLarge);
+		}
+
+		let name = |text: &str| {
+			!text.is_empty()
+				&& text.len() <= NATIVE_NAME_BYTES
+				&& text.bytes().next().is_some_and(|b| b.is_ascii_alphabetic())
+				&& text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+		};
+
+		if !name(&self.module) || !name(&self.method) || self.args.contains('\0') {
+			return Err(DeviceError::Invalid);
+		}
+
+		Ok(())
+	}
+
+	/// OS の画面を開くため、押下を必要とする手続きか。
+	pub fn is_prompt(&self) -> bool {
+		NATIVE_PROMPTS
+			.iter()
+			.any(|(module, method)| *module == self.module && *method == self.method)
+	}
+}
+
 impl ServiceRequest {
 	/// SDK を経由しない依頼も含めて、OS に渡す前に大きさと形式を確かめる。
 	pub fn validate(&self) -> Result<(), DeviceError> {
@@ -317,6 +379,7 @@ impl ServiceRequest {
 				Ok(())
 			}
 			Self::Share(content) => content.validate(),
+			Self::Native(call) => call.validate(),
 			Self::PickFile(_) | Self::ReadClipboardText | Self::ReadClipboardImage => Ok(()),
 			Self::WriteClipboardImage(data) => {
 				if data.len() > crate::FILE_BYTES {
@@ -343,6 +406,10 @@ impl ServiceRequest {
 
 	/// 画面を開くため、押下を必要とし、同時に一件だけ受け付ける依頼か。
 	pub fn is_prompt(&self) -> bool {
+		if let Self::Native(call) = self {
+			return call.is_prompt();
+		}
+
 		matches!(
 			self,
 			Self::Authenticate(_)
@@ -368,6 +435,7 @@ impl ServiceSupport {
 			ServiceRequest::ReadClipboardText
 			| ServiceRequest::ReadClipboardImage
 			| ServiceRequest::WriteClipboardImage(_) => self.clipboard,
+			ServiceRequest::Native(call) => self.native.contains(&call.module.as_str()),
 		}
 	}
 }
