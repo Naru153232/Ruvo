@@ -579,6 +579,16 @@ impl Host {
 		self.engine.complete_location(token as u64, result);
 	}
 
+	/// 通信、機密情報、生体認証、共有の結果を Engine に返す。
+	#[cfg(feature = "services")]
+	pub(crate) fn service_result(
+		&mut self,
+		token: u64,
+		result: Result<velix_platform::ServiceReply, velix_platform::DeviceError>,
+	) {
+		self.engine.complete_service(token, result);
+	}
+
 	/// 再生の変化を、番号を確かめてから Engine に渡す。知らない種類は捨てる。
 	#[cfg(feature = "media")]
 	pub(crate) fn media_event(&mut self, id: i64, kind: i32, value: f64, width: i32, height: i32) {

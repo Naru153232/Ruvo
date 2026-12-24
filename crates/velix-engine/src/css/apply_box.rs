@@ -58,6 +58,8 @@ const CONTAINER: &[(&str, ContainerType)] = &[
 const POSITION: &[(&str, Position)] = &[
 	("static", Position::Static),
 	("relative", Position::Relative),
+	("sticky", Position::Sticky),
+	("-webkit-sticky", Position::Sticky),
 	("absolute", Position::Absolute),
 	("fixed", Position::Fixed),
 ];
@@ -72,7 +74,7 @@ const OVERFLOW: &[(&str, Overflow)] = &[
 /// このファイルが扱うプロパティなら反映する。
 pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
 	size(&mut style.layout, name, value, cx)
-		.or_else(|| spacing(&mut style.layout, name, value, cx))
+		.or_else(|| spacing(&mut style.layout, style.text.rtl, name, value, cx))
 		.or_else(|| flex(&mut style.layout, name, value, cx))
 		.or_else(|| placement(&mut style.layout, name, value, cx))
 		.or_else(|| container(&mut style.layout, name, value))
@@ -165,10 +167,13 @@ fn size(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 /// 余白とgapのプロパティ。
 fn spacing(
 	layout: &mut LayoutStyle,
+	rtl: bool,
 	name: &str,
 	value: &[Tok],
 	cx: &Context<'_>,
 ) -> Option<Applied> {
+	// 行の始まりと終わりの側。
+	let (start, end) = if rtl { (1, 3) } else { (3, 1) };
 	let done = match name {
 		"margin" => four(value, |token| cx.auto_length(token)).map(|all| layout.margin = all),
 		"padding" => four(value, |token| cx.positive(token)).map(|all| layout.padding = all),
@@ -183,10 +188,10 @@ fn spacing(
 		_ => {
 			let (kind, part) = name.split_once('-')?;
 			let sides: &[usize] = match part {
-				"inline" => &[3, 1],
+				"inline" => &[start, end],
 				"block" => &[0, 2],
-				"inline-start" => &[3],
-				"inline-end" => &[1],
+				"inline-start" => &[start],
+				"inline-end" => &[end],
 				"block-start" => &[0],
 				"block-end" => &[2],
 				part => &[side(part)?],
@@ -196,6 +201,8 @@ fn spacing(
 					.map(|values| set(&mut layout.margin, sides, values)),
 				"padding" => pair(value, |token| cx.positive(token))
 					.map(|values| set(&mut layout.padding, sides, values)),
+				"inset" => pair(value, |token| cx.auto_length(token))
+					.map(|values| set(&mut layout.inset, sides, values)),
 				_ => return None,
 			}
 		}

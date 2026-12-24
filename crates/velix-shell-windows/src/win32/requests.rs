@@ -118,6 +118,8 @@ impl Window {
 		if let Some(connection) = &*self.connection.borrow() {
 			connection.presented();
 		}
+
+		self.sync_accessibility();
 	}
 
 	/// 指定した時刻に Engine を起こす。前の予約は取り消す。

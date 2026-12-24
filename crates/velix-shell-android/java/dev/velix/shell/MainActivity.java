@@ -267,7 +267,8 @@ public final class MainActivity extends Activity
 	/** このビューの撮影の結果だけを引き取り、他の画面からの結果は親に返す。 */
 	@Override
 	protected void onActivityResult(int request, int result, Intent data) {
-		if (view == null || !view.captureResult(request, result, data)) {
+		if (view == null || (!view.captureResult(request, result, data)
+				&& !view.serviceScreenClosed(request))) {
 			super.onActivityResult(request, result, data);
 		}
 	}

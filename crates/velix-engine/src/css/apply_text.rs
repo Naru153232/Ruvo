@@ -173,10 +173,32 @@ fn line_height(style: &mut Style, token: &Tok, cx: &Context<'_>) -> Option<()> {
 	Some(())
 }
 
+/// 行の始まりと終わりを入れ替える。
+pub(crate) fn opposite(align: TextAlign) -> TextAlign {
+	match align {
+		TextAlign::Start => TextAlign::End,
+		TextAlign::End => TextAlign::Start,
+		other => other,
+	}
+}
+
 /// 段落と、そのほかの継承するプロパティ。
 fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
 	let done = match name {
-		"text-align" => keyword(value, ALIGN).map(|value| style.text.align = value),
+		"text-align" => keyword(value, ALIGN).map(|align| {
+			// `left` と `right` は向きに関係しないので、後で入れ替える分を先に戻す。
+			let physical = value
+				.iter()
+				.any(|token| token.is("left") || token.is("right"));
+
+			style.text.align = match physical && style.text.rtl {
+				true => opposite(align),
+				false => align,
+			};
+		}),
+		"direction" => {
+			keyword(value, &[("ltr", false), ("rtl", true)]).map(|rtl| style.text.rtl = rtl)
+		}
 		"white-space" => keyword(value, WHITE_SPACE).map(|value| style.text.white_space = value),
 		"cursor" => keyword(value, CURSOR).map(|value| style.text.cursor = value),
 		"visibility" => keyword(

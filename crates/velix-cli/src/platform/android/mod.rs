@@ -118,6 +118,10 @@ impl Driver for Android {
 				camera: features.camera,
 				location: features.location,
 				widgets: features.widgets,
+				network: features.network,
+				secrets: features.secrets,
+				biometrics: features.biometrics,
+				share: features.share,
 				audio: features.audio,
 			},
 		)?)
@@ -181,6 +185,22 @@ impl Driver for Android {
 				"<!-- VELIX_NOTIFICATION_RECEIVER -->",
 				if app.notifications {
 					NOTIFICATION_RECEIVER
+				} else {
+					""
+				},
+			)
+			.replace(
+				"<!-- VELIX_NETWORK -->",
+				if app.network {
+					r#"<uses-permission android:name="android.permission.INTERNET" />"#
+				} else {
+					""
+				},
+			)
+			.replace(
+				"<!-- VELIX_BIOMETRICS -->",
+				if app.biometrics {
+					r#"<uses-permission android:name="android.permission.USE_BIOMETRIC" />"#
 				} else {
 					""
 				},

@@ -8,7 +8,7 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "haptics", "notifications", "camera", "audio", "dep:velix-dev-client"]
+development = ["storage", "files", "haptics", "notifications", "camera", "audio", "network", "secrets", "biometrics", "share", "dep:velix-dev-client"]
 packaged = []
 storage = ["dep:velix-storage", "velix-storage/settings"]
 files = ["dep:velix-storage", "velix-storage/files"]
@@ -16,6 +16,12 @@ haptics = []
 notifications = []
 camera = []
 location = []
+network = ["services"]
+secrets = ["services"]
+biometrics = ["services"]
+share = ["services"]
+# 上の4つに共通する依頼の受け渡し。直接は選ばない。
+services = []
 widgets = []
 audio = ["media"]
 # 音声と動画で共用する再生処理。直接は指定しない。

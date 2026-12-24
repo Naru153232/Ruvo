@@ -138,6 +138,8 @@ pub enum Align {
 pub enum Position {
 	Static,
 	Relative,
+	/// 端に達したら、親の中で画面に残る。
+	Sticky,
 	Absolute,
 	Fixed,
 }
@@ -157,6 +159,8 @@ pub struct InheritedStyle {
 	/// 単位のない `line-height`。子は自分の文字の大きさに掛け直す。
 	pub line_height_factor: Option<f32>,
 	pub align: TextAlign,
+	/// `direction: rtl`。flex と grid の子、行の端の向きを左右反対にする。
+	pub rtl: bool,
 	pub white_space: WhiteSpace,
 	pub cursor: Option<Cursor>,
 	pub hidden: bool,
@@ -215,6 +219,7 @@ impl InheritedStyle {
 			font,
 			line_height_factor,
 			align,
+			rtl,
 			white_space,
 			scale,
 			cursor: _,
@@ -237,6 +242,7 @@ impl InheritedStyle {
 
 		*line_height_factor == other.line_height_factor
 			&& *align == other.align
+			&& *rtl == other.rtl
 			&& *white_space == other.white_space
 			&& *scale == other.scale
 			&& *family == other.font.family
