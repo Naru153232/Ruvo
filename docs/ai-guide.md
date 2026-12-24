@@ -35,6 +35,7 @@ export default function App() {
 | `list.value.push(x)` | `list.value = [...list.value, x]`（中身を書き換えても描き直さない） |
 | 条件の中で `state` や `useState` などのフック | コンポーネントの中では毎回同じ順序で呼ぶ |
 
+- フォーカスとスクロールは `ref` で操作します（`const list = useRef<ElementHandle | null>(null)` を `<ScrollView ref={list}>` に渡し、`list.current?.scrollToEnd()`）。`focus()`、`blur()`、`scrollTo({ y: 0 })` もあります。
 - `onPress` と `onClick` はクリックとタップです。`disabled` で止めます。
 - 並びが変わる要素には `key` を付けます。
 - 簡略化した属性 `center` `gap` `padding` `size` `weight` はどの要素でも使えます。

@@ -157,8 +157,24 @@ export type Role =
 	| "status"
 	| "none";
 
+/** `ref` で受け取る、表示中の要素への操作。要素が画面から消えると `ref` は `null` に戻る。 */
+export type ElementHandle = {
+	/** フォーカスを移す。押せる要素と入力欄だけが受け取る。 */
+	focus(): void;
+	/** この要素にフォーカスがあれば外す。 */
+	blur(): void;
+	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。 */
+	scrollTo(position: { x?: number; y?: number }): void;
+	/** スクロールする要素を、下端と右端まで動かす。 */
+	scrollToEnd(): void;
+};
+
+/** `useRef<ElementHandle | null>(null)` の値か、要素を受け取る関数。 */
+export type ElementRef = { current: ElementHandle | null } | ((element: ElementHandle | null) => void);
+
 type BaseProps = {
 	key?: Key;
+	ref?: ElementRef;
 	class?: string;
 	className?: string;
 	/** 読み上げる名前。アイコンだけのボタンにも指定できる。 */

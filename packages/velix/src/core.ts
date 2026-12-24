@@ -7,6 +7,8 @@ export type {
 	Child,
 	ClickEvent,
 	Component,
+	ElementHandle,
+	ElementRef,
 	ErrorBoundaryProps,
 	FocusEvent,
 	GestureEvent,
