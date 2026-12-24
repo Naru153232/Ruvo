@@ -12,13 +12,15 @@ package dev.velix.shell;
 /** Rust 側の関数。Android の型を使わないので、JVM だけでも試験できる。 */
 final class Native {
 	/** takeOutput が書く配列の長さ。src/output.rs の ENCODED_SIZE と同じ値にする。 */
-	static final int OUTPUT_SIZE = 8;
+	static final int OUTPUT_SIZE = 9;
 
 	/** takeOutput の配列の並び。 */
 	static final int OUT_FLAGS = 0;
 	static final int OUT_WAKE_DELAY = 1;
 	static final int OUT_INPUT_KIND = 2;
 	static final int OUT_SELECTION = 3;
+	static final int OUT_INPUT_HINTS = 7;
+	static final int OUT_FIELD = 8;
 
 	/** OUT_FLAGS の印。src/output.rs と同じ値にする。 */
 	static final int FRAME = 1;
@@ -94,6 +96,9 @@ final class Native {
 	 * @param area 先頭と末尾のキャレットの、左、上、幅、高さを書き込む、長さ8の配列。単位は物理ピクセル
 	 */
 	static native boolean textSelection(long id, float[] area);
+
+	/** 編集中の欄のキャレットの左、上、幅、高さを、物理ピクセルで書く。編集中でなければ 0 にする。 */
+	static native void caret(long id, float[] area);
 
 	/** 選択範囲の先頭か末尾のつまみを動かし始める。 */
 	static native void holdSelection(long id, boolean start);
