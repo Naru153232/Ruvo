@@ -109,13 +109,44 @@ export function useState<T>(
 	return [cell.value as T, cell.set as (next: T | ((previous: T) => T)) => void];
 }
 
-/** 描画の後に実行し、依存が変われば片付けてやり直す。 */
-export function useEffect(effect: () => Cleanup, deps?: unknown[]): void {
-	hookEffect(effect, deps);
+/**
+ * 描画の後に実行し、依存が変われば片付けてやり直す。
+ * 依存配列を省くと、関数の中で読んだ state と computed を自動で追跡する。`captured` は
+ * compiler が足す、関数が参照する属性やローカル変数の一覧。どちらかが変わると再実行する。
+ * compiler を通らないコードには `captured` がないため、描画のたびにも再実行する。
+ */
+export function useEffect(effect: () => Cleanup, deps?: unknown[], captured?: unknown[]): void {
+	if (deps) {
+		hookEffect(effect, deps);
+		return;
+	}
+
+	const cell = effectCell();
+
+	cell.latest = effect;
+
+	if (cell.ran && captured && same(cell.deps, captured)) {
+		return;
+	}
+
+	scheduleEffect(cell, captured, () => {
+		let stop: (() => void) | undefined;
+
+		try {
+			batch(() => { stop = subscribe(() => cell.latest!()); });
+		} catch (error) {
+			// 始められなかった購読は残っていないため、次の描画でもう一度試す。
+			stop?.();
+			cell.ran = false;
+			throw error;
+		}
+
+		return stop;
+	});
 }
 
-/** useEffect の本体。描画をまたいで保つ入れ物を返す。 */
-function hookEffect(effect: () => Cleanup, deps?: unknown[]): EffectCell {
+/** この描画の位置にある effect の入れ物を返す。なければ作る。 */
+function effectCell(): EffectCell {
 	if (!current) {
 		throw new Error("velix: hooks can only be called while a component renders");
 	}
@@ -128,18 +159,21 @@ function hookEffect(effect: () => Cleanup, deps?: unknown[]): EffectCell {
 			: { kind: "effect", ran: false, deps: undefined, cleanup: undefined };
 
 	current.next.set(name, cell);
-	const unchanged =
-		cell.ran &&
-		deps &&
-		cell.deps &&
-		deps.length === cell.deps.length &&
-		deps.every((d, i) => Object.is(d, cell.deps![i]));
+	return cell;
+}
 
-	if (unchanged) {
-		return cell;
-	}
+/** 依存の一覧がすべて同じ値かを調べる。 */
+function same(before: unknown[] | undefined, after: unknown[]): boolean {
+	return (
+		before !== undefined &&
+		before.length === after.length &&
+		after.every((value, i) => Object.is(value, before[i]))
+	);
+}
 
-	current.effects.push(() => {
+/** 描画の後に、前の後処理を実行してから `start` を実行するように予約する。 */
+function scheduleEffect(cell: EffectCell, deps: unknown[] | undefined, start: () => Cleanup): void {
+	current!.effects.push(() => {
 		const errors: unknown[] = [];
 		const cleanup = cell.cleanup;
 
@@ -147,9 +181,18 @@ function hookEffect(effect: () => Cleanup, deps?: unknown[]): EffectCell {
 		cell.ran = true;
 		cell.deps = deps;
 
-		runAll([() => cleanup?.(), () => { cell.cleanup = effect(); }], errors);
+		runAll([() => cleanup?.(), () => { cell.cleanup = start(); }], errors);
 		raise(errors);
 	});
+}
+
+/** 依存を指定した effect の本体。描画をまたいで保つ入れ物を返す。 */
+function hookEffect(effect: () => Cleanup, deps: unknown[]): EffectCell {
+	const cell = effectCell();
+
+	if (!cell.ran || !same(cell.deps, deps)) {
+		scheduleEffect(cell, deps, effect);
+	}
 
 	return cell;
 }

@@ -5,10 +5,15 @@ type Cleanup = void | Run;
 export type Source = { version: number; listeners: Set<Run>; viewers?: Set<Scope> };
 export type Dependencies = Map<Source, number>;
 /** 画面のうち単独で評価し直せる範囲。コンポーネントごとに一つ持ち、破棄まで使い続ける。 */
-export type Scope = { readonly parent: Scope | null; dependencies: Dependencies };
+export type Scope = {
+	readonly parent: Scope | null;
+	dependencies: Dependencies;
+	/** 最後の評価の読み取り。ないときは、予約されれば必ず評価し直す。 */
+	reads?: Reads;
+};
 export type Computed<T> = { readonly value: T };
 /** 副作用が直接読んだ状態と、読んだ計算値の結果。計算値が同じなら再実行を省くために分けて持つ。 */
-type Reads = { direct: Set<Source>; derived: Map<Computed<unknown>, unknown> };
+export type Reads = { direct: Set<Source>; derived: Map<Computed<unknown>, unknown> };
 
 // SDK を再評価しても以前作った状態のアクセサと同じ追跡先・実行待ち集合を使う。
 type Graph = {
@@ -124,8 +129,59 @@ export function invalidate(source: Source): boolean {
 	return true;
 }
 
+/**
+ * 前に読んだ値がすべて同じなら、いまの依存を返す。直接読んだ状態は世代を比べ、
+ * 計算値は読んだ順に求め直して結果を比べる。違いがあれば null を返す。
+ */
+function revalidate(reads: Reads, dependencies: Dependencies): Dependencies | null {
+	const next: Dependencies = new Map();
+
+	for (const source of reads.direct) {
+		if (dependencies.get(source) !== source.version) {
+			return null;
+		}
+
+		next.set(source, source.version);
+	}
+
+	try {
+		const { value } = observe(() => {
+			for (const [item, previous] of reads.derived) {
+				if (!Object.is(item.value, previous)) {
+					return false;
+				}
+			}
+
+			return true;
+		}, next);
+
+		return value ? next : null;
+	} catch {
+		// 計算の例外は、評価し直して読んだときに扱う。
+		return null;
+	}
+}
+
+/**
+ * 予約された範囲が読んだ値が変わっていなければ、予約を取り消して購読を移し、true を返す。
+ */
+export function settle(scope: Scope): boolean {
+	const { reads } = scope;
+
+	// 計算値を読んでいなければ、予約は直接読んだ状態の変更を意味する。
+	if (!reads?.derived.size) {
+		return false;
+	}
+
+	const next = revalidate(reads, scope.dependencies);
+
+	return next !== null && !watch(scope, next, reads);
+}
+
 /** 確定した評価の依存だけを購読する。評価中に変わっていれば、もう一度予約して true を返す。 */
-export function watch(scope: Scope, dependencies: Dependencies): boolean {
+export function watch(scope: Scope, dependencies: Dependencies, reads?: Reads): boolean {
+	scope.reads = reads;
+
 	for (const source of scope.dependencies.keys()) {
 		if (!dependencies.has(source)) {
 			source.viewers?.delete(scope);
@@ -150,6 +206,8 @@ export function watch(scope: Scope, dependencies: Dependencies): boolean {
 
 /** 失敗した評価が読んだ依存も購読に加える。直したときに、もう一度評価できるようにする。 */
 export function retain(scope: Scope, dependencies: Dependencies): void {
+	scope.reads = undefined;
+
 	for (const [source, version] of dependencies) {
 		if (!scope.dependencies.has(source)) {
 			scope.dependencies.set(source, version);
@@ -167,6 +225,7 @@ export function unwatch(scope: Scope): void {
 	}
 
 	scope.dependencies = new Map();
+	scope.reads = undefined;
 	outdated.delete(scope);
 }
 
@@ -292,35 +351,11 @@ export function subscribe(work: () => Cleanup): Run {
 		}
 	}
 
-	/** 前に読んだ計算値を読んだ順に求め直し、すべて同じ結果かを返す。 */
-	function sameValues(): boolean {
-		for (const [item, value] of reads.derived) {
-			if (!Object.is(item.value, value)) {
-				return false;
-			}
-		}
-
-		return true;
-	}
-
 	/** 前回と同じ値しか読めないなら、後処理をせずに購読だけを新しい依存へ移す。 */
 	function keep(): boolean {
-		const next: Dependencies = new Map();
+		const next = revalidate(reads, dependencies);
 
-		for (const source of reads.direct) {
-			if (dependencies.get(source) !== source.version) {
-				return false;
-			}
-
-			next.set(source, source.version);
-		}
-
-		try {
-			if (!observe(sameValues, next).value) {
-				return false;
-			}
-		} catch {
-			// 計算の例外は、副作用がもう一度読んだときに扱う。
+		if (!next) {
 			return false;
 		}
 
