@@ -123,13 +123,15 @@ impl Platform {
 			Platform::Macos => bail!("macos は macOS 上でのみ実行できます"),
 			Platform::Linux if cfg!(target_os = "linux") => Ok(desktop("velix-shell-linux")),
 			Platform::Linux => bail!("linux は Linux 上でのみ実行できます"),
+			Platform::Windows if cfg!(windows) => Ok(desktop("velix-shell-windows")),
+			Platform::Windows => bail!("windows は Windows 上でのみ実行できます"),
 			Platform::Headless => Ok(desktop("velix-shell-headless")),
 			Platform::Web => Ok(Box::new(web::Web)),
 			Platform::Android => Ok(Box::new(android::Android::new(options)?)),
 			Platform::Ios if cfg!(target_os = "macos") => Ok(Box::new(ios::Ios)),
 			Platform::Ios => bail!("ios は macOS 上でのみ実行できます"),
 			_ => bail!(
-				"{} はまだ対応していません。今使えるのは macos、linux、ios、android、web、headless（画面なし）です",
+				"{} はまだ対応していません。今使えるのは macos、windows、linux、ios、android、web、headless（画面なし）です",
 				self.name()
 			),
 		}

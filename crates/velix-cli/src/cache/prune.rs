@@ -32,6 +32,7 @@ fn known(platform: &str, artifact: &str) -> bool {
 		) | ("ios" | "macos", "Velix.app")
 			| ("macos", "velix-shell-macos")
 			| ("linux", "velix-shell-linux")
+			| ("windows", "velix-shell-windows.exe")
 			| ("web", "velix-web")
 			| (
 				"headless",

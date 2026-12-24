@@ -19,7 +19,10 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 		"velix-android-package" => build.platform == "android",
 		"velix-storage" => {
 			(build.optimize.is_none() || build.features.storage || build.features.files)
-				&& matches!(build.platform, "macos" | "ios" | "android" | "linux")
+				&& matches!(
+					build.platform,
+					"macos" | "ios" | "android" | "linux" | "windows"
+				)
 		}
 		"velix-notifications-apple" => {
 			(build.optimize.is_none() || build.features.notifications)
@@ -40,8 +43,10 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 				&& matches!(build.platform, "macos" | "ios")
 		}
 		"velix-render-apple" | "velix-js-jsc" => matches!(build.platform, "macos" | "ios"),
-		"velix-js-quickjs" => matches!(build.platform, "headless" | "android" | "linux"),
-		"velix-desktop" => build.platform == "linux",
+		"velix-js-quickjs" => {
+			matches!(build.platform, "headless" | "android" | "linux" | "windows")
+		}
+		"velix-desktop" => matches!(build.platform, "linux" | "windows"),
 		"velix-text-parley" | "velix-render-cpu" => build.platform != "web",
 		"velix-dev-client" => build.optimize.is_none() && build.platform != "web",
 		host if host.starts_with("velix-shell-") => host == build.package,
