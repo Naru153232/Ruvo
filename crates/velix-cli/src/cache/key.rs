@@ -59,7 +59,10 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 			matches!(build.platform, "headless" | "android" | "linux" | "windows")
 		}
 		"velix-desktop" => matches!(build.platform, "linux" | "windows"),
-		"velix-text-parley" | "velix-render-cpu" | "velix-svg" => build.platform != "web",
+		"velix-svg" => {
+			(build.optimize.is_none() || build.features.svg) && build.platform != "web"
+		}
+		"velix-text-parley" | "velix-render-cpu" => build.platform != "web",
 		"velix-dev-client" => build.optimize.is_none() && build.platform != "web",
 		host if host.starts_with("velix-shell-") => host == build.package,
 		_ => true,

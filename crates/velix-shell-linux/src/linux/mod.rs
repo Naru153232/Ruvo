@@ -16,6 +16,7 @@ mod input;
 mod keyboard;
 mod keys;
 mod os;
+#[cfg(feature = "images")]
 mod picture;
 mod requests;
 mod screen;

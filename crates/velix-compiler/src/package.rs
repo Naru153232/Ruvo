@@ -74,6 +74,10 @@ impl UpdateSet {
 			output.push_str("\n}],\n");
 		}
 
+		for asset in &self.assets {
+			features.mark_asset(asset);
+		}
+
 		output.push_str("]);\n})();\n");
 		let allocator = Allocator::default();
 		let parsed = Parser::new(&allocator, &output, SourceType::mjs()).parse();

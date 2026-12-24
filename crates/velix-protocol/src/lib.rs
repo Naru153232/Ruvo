@@ -52,6 +52,75 @@ pub struct Resources {
 	pub assets: Vec<Asset>,
 }
 
+/// 同梱ファイルの先頭に置く、素材の名前と長さ。
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PackedAsset {
+	id: String,
+	size: usize,
+}
+
+/// 同梱ファイルの先頭のJSON。後ろに、素材の中身が同じ順で続く。
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PackedHeader {
+	styles: Vec<Style>,
+	assets: Vec<PackedAsset>,
+}
+
+impl Resources {
+	/// ネイティブの配布版に入れる形にする。Base64にしないので、素材は元の大きさのままになる。
+	/// 素材がなければ、全体が1つのJSONになる。
+	pub fn pack(self) -> serde_json::Result<Vec<u8>> {
+		let assets = self.assets.iter().map(|asset| PackedAsset {
+			id: asset.id.clone(),
+			size: asset.data.len(),
+		});
+		let mut data = serde_json::to_vec(&PackedHeader {
+			assets: assets.collect(),
+			styles: self.styles,
+		})?;
+
+		for asset in self.assets {
+			data.extend_from_slice(&asset.data);
+		}
+
+		Ok(data)
+	}
+
+	/// [`Self::pack`] の結果を読む。長さが合わなければ、途中までの素材も使わない。
+	pub fn unpack(data: &[u8]) -> Result<Self, String> {
+		let mut stream = serde_json::Deserializer::from_slice(data).into_iter::<PackedHeader>();
+		let header = stream
+			.next()
+			.ok_or("中身がありません")?
+			.map_err(|error| error.to_string())?;
+		let mut rest = &data[stream.byte_offset()..];
+		let mut assets = Vec::with_capacity(header.assets.len());
+
+		for PackedAsset { id, size } in header.assets {
+			let Some((content, next)) = rest.split_at_checked(size) else {
+				return Err(format!("{id} の途中で終わっています"));
+			};
+
+			assets.push(Asset {
+				id,
+				data: content.to_vec(),
+			});
+			rest = next;
+		}
+
+		if !rest.is_empty() {
+			return Err("余分なデータがあります".to_owned());
+		}
+
+		Ok(Self {
+			styles: header.styles,
+			assets,
+		})
+	}
+}
+
 /// 変更されたファイルの集まり。idはプロジェクトルートからのPOSIX形式の相対パス。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Update {

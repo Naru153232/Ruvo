@@ -89,7 +89,13 @@ impl Request {
 			}
 		}
 
-		let resources = serde_json::to_vec(&Resources { styles, assets })?;
+		let resources = Resources { styles, assets };
+		// ブラウザは文字列として読むので、Web だけは素材も JSON に入れる。
+		let resources = if platform == Platform::Web {
+			serde_json::to_vec(&resources)?
+		} else {
+			resources.pack()?
+		};
 		let staging = output.staging();
 		let app = CompiledApp {
 			js: bundle.code,

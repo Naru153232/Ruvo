@@ -11,7 +11,6 @@ use arboard::Clipboard;
 use velix_desktop::{Os, Picture};
 use velix_platform::DeviceError;
 
-use super::picture::decode;
 
 /// Linux での実装。
 #[derive(Default)]
@@ -84,8 +83,15 @@ impl Os for LinuxOs {
 	}
 
 	/// 画像を展開する。
+	#[cfg(feature = "images")]
 	fn decode(&mut self, data: &[u8]) -> Option<Picture> {
-		decode(data)
+		super::picture::decode(data)
+	}
+
+	/// 画像を含まないアプリの配布版には、展開する処理を入れない。
+	#[cfg(not(feature = "images"))]
+	fn decode(&mut self, _data: &[u8]) -> Option<Picture> {
+		None
 	}
 }
 

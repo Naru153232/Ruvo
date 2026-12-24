@@ -203,7 +203,8 @@ pub fn setup(
 	prepare(home, source, toolchain, driver, None)
 }
 
-/// 開発用と配布用の生成物は別の出力先に置き、異なる feature の混入を防ぐ。
+/// 開発用と配布用で中間生成物の置き場所を共有し、マクロなどの共通部分を作り直さない。
+/// 設定と feature が違う部品は、Cargo が別の名前で並べて保存する。
 pub fn prepare(
 	home: &Path,
 	source: &Path,
@@ -228,13 +229,10 @@ pub fn prepare(
 	}
 
 	// target は key をまたいで共有し、2回目以降の setup を差分ビルドにする。
-	let target_dir = match build.optimize {
-		Some(mode) => home.join(format!("build-{}", mode.name())),
-		None => home.join("build"),
-	};
+	let target_dir = home.join("build");
 
 	fs::create_dir_all(&target_dir)?;
-	// 同じ出力先への並行ビルドでは、cargo 終了後の収集と署名も直列にする。
+	// 最終の実行ファイルは設定が違っても同じ名前になるので、収集と署名まで直列にする。
 	let lock = fs::File::options()
 		.create(true)
 		.truncate(false)
@@ -322,14 +320,50 @@ fn user_rustflags() -> Option<Vec<String>> {
 		.map(|flags| flags.split_whitespace().map(str::to_string).collect())
 }
 
+/// 優先度を下げた cargo。全コアを使いながら、ほかのアプリが必要とする分はすぐに譲る。
+#[cfg(unix)]
+fn background_cargo() -> Command {
+	let mut command = Command::new("nice");
+
+	command.args(["-n", "10", "cargo"]);
+	command
+}
+
+/// 優先度を下げた cargo。全コアを使いながら、ほかのアプリが必要とする分はすぐに譲る。
+#[cfg(not(unix))]
+fn background_cargo() -> Command {
+	#[allow(unused_mut)]
+	let mut command = Command::new("cargo");
+
+	#[cfg(windows)]
+	{
+		use std::os::windows::process::CommandExt;
+
+		const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x4000;
+
+		command.creation_flags(BELOW_NORMAL_PRIORITY_CLASS);
+	}
+
+	command
+}
+
 /// ソースの場所で cargo を実行する。
 fn cargo(source: &Path, args: &[&str], env: &[(String, std::ffi::OsString)]) -> Result<()> {
-	let status = Command::new("cargo")
-		.args(args)
-		.envs(env.iter().map(|(k, v)| (k, v)))
-		.current_dir(source)
-		.status()
-		.context("cargo を実行できません")?;
+	let run = |mut command: Command| {
+		command
+			.args(args)
+			.envs(env.iter().map(|(k, v)| (k, v)))
+			.current_dir(source)
+			.status()
+	};
+	let status = match run(background_cargo()) {
+		// `nice` のない環境では、優先度を変えずに実行する。
+		Err(error) if cfg!(unix) && error.kind() == std::io::ErrorKind::NotFound => {
+			run(Command::new("cargo"))
+		}
+		result => result,
+	};
+	let status = status.context("cargo を実行できません")?;
 
 	if !status.success() {
 		bail!("cargo {} が失敗しました", args[0]);

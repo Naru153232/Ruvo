@@ -8,10 +8,12 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "velix-desktop/development"]
+development = ["storage", "files", "svg", "velix-desktop/development"]
 packaged = []
 storage = ["velix-desktop/storage"]
 files = ["velix-desktop/files"]
+# SVG の素材を含むアプリだけに入れる。
+svg = ["velix-desktop/svg"]
 
 [dependencies]
 serde_json.workspace = true

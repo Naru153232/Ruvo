@@ -70,6 +70,16 @@ impl Build {
 			clipboard: requested.clipboard && matches!(self.platform, "ios" | "macos" | "android"),
 			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 			video: requested.video && matches!(self.platform, "ios" | "android" | "macos" | "web"),
+			svg: requested.svg
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows"
+				),
+			// ほかの OS は、画像の展開を OS に任せる。
+			png: requested.png && self.platform == "linux",
+			jpeg: requested.jpeg && self.platform == "linux",
+			gif: requested.gif && self.platform == "linux",
+			webp: requested.webp && self.platform == "linux",
 			// OS 固有の機能の Swift のライブラリは、今は iOS だけに入れる。
 			native: if self.platform == "ios" {
 				requested.native
@@ -164,6 +174,11 @@ impl Build {
 			(self.features.share, ",share"),
 			(self.features.picker, ",picker"),
 			(self.features.clipboard, ",clipboard"),
+			(self.features.svg, ",svg"),
+			(self.features.png, ",png"),
+			(self.features.jpeg, ",jpeg"),
+			(self.features.gif, ",gif"),
+			(self.features.webp, ",webp"),
 		] {
 			if used {
 				features.push_str(name);
