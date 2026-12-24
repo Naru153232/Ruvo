@@ -43,8 +43,10 @@ final class Autofill {
 	private final VelixView view;
 	private final AutofillManager manager;
 
-	/** 公開している欄の種類。なければ 0。 */
+	/** 公開している欄の番号。自動入力の仮想 ID に使う。なければ 0。 */
 	private int current;
+	/** 公開中の欄の自動入力の種類。 */
+	private int fill;
 
 	private int inputType;
 
@@ -55,9 +57,10 @@ final class Autofill {
 		view.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
 	}
 
-	/** 編集する欄が替わった。扱わない種類なら、公開をやめる。 */
-	void enter(int fill, int inputType) {
-		int next = fill >= FIRST && fill < FIRST + HINTS.length ? fill : 0;
+	/** 編集する欄が替わった。`field` は欄の番号で、0 なら欄なし。扱わない種類なら、公開をやめる。 */
+	void enter(int field, int fill, int inputType) {
+		boolean known = fill >= FIRST && fill < FIRST + HINTS.length;
+		int next = field > 0 && known ? field : 0;
 
 		if (manager == null) {
 			return;
@@ -68,6 +71,7 @@ final class Autofill {
 		}
 
 		current = next;
+		this.fill = known ? fill : 0;
 		this.inputType = inputType;
 
 		if (current != 0) {
@@ -88,8 +92,8 @@ final class Autofill {
 		}
 	}
 
-	/** 候補を出す位置として、キャレットの行を返す。`inWindow` が偽なら、ビューの左上が原点。 */
-	private Rect bounds(boolean inWindow) {
+	/** 候補を出す位置として、キャレットの行を返す。`onScreen` が偽なら、ビューの左上が原点。 */
+	private Rect bounds(boolean onScreen) {
 		float[] caret = new float[4];
 
 		Native.caret(view.hostId(), caret);
@@ -97,10 +101,10 @@ final class Autofill {
 				(int) Math.ceil(caret[0] + Math.max(1, caret[2])),
 				(int) Math.ceil(caret[1] + Math.max(1, caret[3])));
 
-		if (inWindow) {
+		if (onScreen) {
 			int[] origin = new int[2];
 
-			view.getLocationInWindow(origin);
+			view.getLocationOnScreen(origin);
 			bounds.offset(origin[0], origin[1]);
 		}
 
@@ -128,7 +132,7 @@ final class Autofill {
 		field.setFocused(true);
 		field.setInputType(inputType);
 		field.setAutofillType(View.AUTOFILL_TYPE_TEXT);
-		field.setAutofillHints(HINTS[current - FIRST]);
+		field.setAutofillHints(HINTS[fill - FIRST]);
 		field.setAutofillValue(AutofillValue.forText(text));
 		// 固定の文字ではなく、利用者が入れた値であることを OS に伝える。
 		field.setDataIsSensitive(true);

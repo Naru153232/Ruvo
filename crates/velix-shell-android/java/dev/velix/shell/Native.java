@@ -12,7 +12,7 @@ package dev.velix.shell;
 /** Rust 側の関数。Android の型を使わないので、JVM だけでも試験できる。 */
 final class Native {
 	/** takeOutput が書く配列の長さ。src/output.rs の ENCODED_SIZE と同じ値にする。 */
-	static final int OUTPUT_SIZE = 8;
+	static final int OUTPUT_SIZE = 9;
 
 	/** takeOutput の配列の並び。 */
 	static final int OUT_FLAGS = 0;
@@ -20,6 +20,7 @@ final class Native {
 	static final int OUT_INPUT_KIND = 2;
 	static final int OUT_SELECTION = 3;
 	static final int OUT_INPUT_HINTS = 7;
+	static final int OUT_FIELD = 8;
 
 	/** OUT_FLAGS の印。src/output.rs と同じ値にする。 */
 	static final int FRAME = 1;

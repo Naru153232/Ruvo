@@ -112,7 +112,9 @@ final class Keyboard {
 		}
 
 		if (changed) {
-			autofill.enter(isEditing() ? hints & 0xff : 0, isEditing() ? inputType() : 0);
+			int field = isEditing() ? output[Native.OUT_FIELD] : 0;
+
+			autofill.enter(field, hints & 0xff, inputType());
 		} else if ((flags & (Native.RESTART_INPUT | Native.SELECTION)) != 0) {
 			autofill.changed();
 		}

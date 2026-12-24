@@ -30,10 +30,12 @@ pub struct Output {
 	pub recreate_surface: bool,
 	/// 入力欄の外で選んだ文字の位置が変わった。
 	pub text_selection: bool,
+	/// 編集中の欄の番号。自動入力で欄を見分ける。欄がなければ 0。
+	pub field: i32,
 }
 
 /// JNI で渡す配列の長さ。Native.java の OUTPUT_SIZE と同じ値にする。
-pub const ENCODED_SIZE: usize = 8;
+pub const ENCODED_SIZE: usize = 9;
 
 const FRAME: i32 = 1;
 const WAKE: i32 = 1 << 1;
@@ -50,7 +52,7 @@ const SECURE: i32 = 1 << 8;
 const MULTILINE: i32 = 1 << 9;
 
 impl Output {
-	/// 配列に直す。並びは、印、待ち時間、欄の種類、範囲の4つ、入力の補助の順。値がないものは -1。
+	/// 配列に直す。並びは、印、待ち時間、欄の種類、範囲の4つ、入力の補助、欄の番号の順。値がないものは -1。
 	pub fn encode(&self) -> [i32; ENCODED_SIZE] {
 		let flags = [
 			(self.frame, FRAME),
@@ -76,7 +78,7 @@ impl Output {
 			.map_or(0, |input| encode_hints(&input.hints));
 		let [start, end, from, to] = self.selection.unwrap_or([-1; 4]);
 
-		[flags, delay, kind, start, end, from, to, hints]
+		[flags, delay, kind, start, end, from, to, hints, self.field]
 	}
 }
 
@@ -151,7 +153,10 @@ mod tests {
 	/// 何も頼まない結果は、印が 0 になる。
 	#[test]
 	fn encodes_nothing() {
-		assert_eq!(Output::default().encode(), [0, -1, -1, -1, -1, -1, -1, 0]);
+		assert_eq!(
+			Output::default().encode(),
+			[0, -1, -1, -1, -1, -1, -1, 0, 0]
+		);
 	}
 
 	/// 取り消しと終了は、印だけが立つ。
@@ -182,7 +187,7 @@ mod tests {
 			selection: Some([1, 2, 3, 4]),
 			..Output::default()
 		};
-		let expected = [WAKE | INPUT | SELECTION, 16, 2 | SECURE, 1, 2, 3, 4, 0];
+		let expected = [WAKE | INPUT | SELECTION, 16, 2 | SECURE, 1, 2, 3, 4, 0, 0];
 
 		assert_eq!(output.encode(), expected);
 	}
