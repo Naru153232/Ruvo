@@ -33,8 +33,10 @@ assert.match(bridge, /StatusBarContent::Light => 1/);
 assert.match(bridge, /StatusBarContent::Dark => 2/);
 
 // Activity が番号を OS の指定に直すこと。
-assert.match(activity, /case 1:\s+setRequestedOrientation\(ActivityInfo\.SCREEN_ORIENTATION_USER_PORTRAIT\)/);
-assert.match(activity, /case 2:\s+setRequestedOrientation\(ActivityInfo\.SCREEN_ORIENTATION_USER_LANDSCAPE\)/);
+const request = "setRequestedOrientation\\(ActivityInfo\\.SCREEN_ORIENTATION_USER_";
+
+assert.match(activity, new RegExp(`case 1:\\s+${request}PORTRAIT\\)`));
+assert.match(activity, new RegExp(`case 2:\\s+${request}LANDSCAPE\\)`));
 assert.match(activity, /FLAG_KEEP_SCREEN_ON/);
 assert.match(activity, /BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE/);
 console.log("Android の画面の設定: 値の受け渡しは一致しています");

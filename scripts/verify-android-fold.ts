@@ -28,7 +28,9 @@ assert.match(observer, /values\[14\] = halfOpened \? 2 : 1;/);
 assert.match(observer, /values\[15\] = separating \? 1 : 0;/);
 
 // Rust は 11 番目から順に読み、状態 2 を半開きとする。
-const order = ["fold_left", "fold_top", "fold_width", "fold_height", "fold_state", "fold_separating"];
+const order = [
+	"fold_left", "fold_top", "fold_width", "fold_height", "fold_state", "fold_separating",
+];
 const positions = order.map((name) => bridge.indexOf(`\t\t${name},`));
 
 assert(positions.every((at, index) => at > 0 && (index === 0 || at > positions[index - 1])), "並び");
