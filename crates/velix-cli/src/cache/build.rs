@@ -146,12 +146,15 @@ impl Build {
 				self.env
 					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
 			}
-			// 容量と速さの両方を見る標準。並列で最適化するので、fat より短い時間で終わる。
+			// 実測で選んだ標準。大きな一覧の速さを保てる中で、一番小さい組み合わせ。
+			// ホストはキャッシュするので、時間がかかるのは使う機能が変わったときだけ。
 			Optimization::Balanced => {
 				self.env
 					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "s".into()));
 				self.env
-					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
+					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "fat".into()));
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_CODEGEN_UNITS".into(), "1".into()));
 			}
 		}
 

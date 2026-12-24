@@ -96,7 +96,7 @@ velix clean macos
 
 `--optimize` は debug、balanced、size、speed を選べます。仕様 21.5 のプロファイルとは、development が `velix dev` の開発用ホスト、debug が `debug`、release が `balanced`、release-size が `size`、release-speed が `speed` に対応します。
 
-balanced(標準)は容量寄りの最適化と thin LTO、size は容量を最優先にした fat LTO、speed は速さ優先です。debug 以外は `panic = "abort"` で、描画の部品と QuickJS はどの設定でも速さを保ちます。開発用ホストは待ち時間を短くするため最適化を弱めています。コンパイルは全コアを使いますが、ほかのアプリを先に動かせるように優先度を下げます。
+balanced(標準、おすすめ)は容量寄りの最適化と fat LTO で、大きな一覧の速さを保てる中で一番小さくなります。size はさらに小さくなりますが、大きな一覧の描画が約 2 倍遅くなります。speed は速さ優先です。debug 以外は `panic = "abort"` で、描画の部品と QuickJS はどの設定でも速さを保ちます。開発用ホストは待ち時間を短くするため最適化を弱めています。コンパイルは全コアを使いますが、ほかのアプリを先に動かせるように優先度を下げます。
 
 配布版には、使っている機能だけを入れます。SVG の処理は `.svg` の素材か `svg` 要素があるとき、Linux の PNG、JPEG、GIF、WebP の展開は素材にその形式があるときだけ含めます。ネイティブの同梱ファイルは素材を Base64 にせず、元の大きさのまま入れます。
 
