@@ -11,7 +11,7 @@ use std::path::{Path, absolute};
 use std::process::Command;
 
 use anyhow::{Context, Result};
-use velix_compiler::{NativeFunction, NativeLanguage, NativeShape, NativeType};
+use velix_compiler::{NativeFunction, NativeLanguage, NativeShape, NativeSource, NativeType};
 
 use super::{NativeCode, compile, same_file};
 
@@ -57,8 +57,12 @@ fn entry(function: &NativeFunction) -> String {
 }
 
 /// アプリの構造体と列挙型を、JSON と変換する特殊化を作る。宣言の順に並べる。
-fn converter(item: &NativeType) -> String {
-	let name = &item.name;
+fn converter(item: &NativeType, outer: Option<&str>) -> String {
+	// 部品の `Props` は、クラスの中に書く。
+	let name = &match outer {
+		Some(outer) if item.name == "Props" => format!("{outer}::Props"),
+		_ => item.name.clone(),
+	};
 	let (from, to) = match &item.shape {
 		NativeShape::Record(fields) => {
 			let from: String = fields
@@ -117,6 +121,38 @@ fn converter(item: &NativeType) -> String {
 	)
 }
 
+/// Win32 の部品の操作を、型を消して呼ぶコードを作る。
+fn view(name: &str, source: &NativeSource) -> Result<String> {
+	// `Events` は値の型を TS に見せるだけで、変換しない。
+	let converters: String = source
+		.types
+		.iter()
+		.filter(|item| item.name != "Events")
+		.map(|item| converter(item, Some(name)))
+		.collect();
+
+	Ok(format!(
+		"// アプリの部品 {name} を呼ぶ。CLI が作る。\n\
+		 #define VELIX_UNIT \"{name}\"\n#include <velix.h>\n{include}\n\
+		 {converters}velix::detail::ViewOps velix_view_{name}() {{\n\
+		 \treturn {{\n\
+		 \t\t[]() -> void* {{ return new {name}(); }},\n\
+		 \t\t[](void* view) {{ delete static_cast<{name}*>(view); }},\n\
+		 \t\t[](void* view, HWND parent, int instance) -> HWND {{\n\
+		 \t\t\treturn static_cast<{name}*>(view)->create(parent, velix::Events(\"{name}\", instance));\n\
+		 \t\t}},\n\
+		 \t\t[](void* view, HWND window, const velix::Json& props) {{\n\
+		 \t\t\tstatic_cast<{name}*>(view)->update(\n\
+		 \t\t\t\twindow, velix::detail::Convert<{name}::Props>::from(props));\n\
+		 \t\t}},\n\
+		 \t\t[](void* view, HWND window, UINT message, WPARAM wparam, LPARAM lparam) {{\n\
+		 \t\t\tstatic_cast<{name}*>(view)->message(window, message, wparam, lparam);\n\
+		 \t\t}},\n\
+		 \t}};\n}}\n",
+		include = include(&source.path)?
+	))
+}
+
 /// コンパイルするファイルを `folder` に作り、その名前を返す。
 ///
 /// 同じ名前のファイルが別のフォルダーにあっても出力が重ならないように、番号を付けたファイルから
@@ -126,6 +162,7 @@ fn generate(code: &NativeCode, folder: &Path) -> Result<Vec<String>> {
 	let mut files = Vec::new();
 	let mut declared = String::new();
 	let mut listed = String::new();
+	let mut views = String::new();
 	let mut save = |name: String, text: &str| -> Result<()> {
 		fs::write(folder.join(&name), text)?;
 		files.push(name);
@@ -134,8 +171,24 @@ fn generate(code: &NativeCode, folder: &Path) -> Result<Vec<String>> {
 
 	for (unit, source) in &units {
 		let name = &unit.name;
+
+		if source.view {
+			// Win32 の部品は Windows だけに組み込む。
+			if cfg!(windows) {
+				save(format!("unit_{name}.cpp"), &view(name, source)?)?;
+				declared.push_str(&format!("velix::detail::ViewOps velix_view_{name}();\n"));
+				views.push_str(&format!("{{\"{}\", velix_view_{name}()}}, ", unit.module()));
+			}
+
+			continue;
+		}
+
 		let entries: String = source.functions.iter().map(entry).collect();
-		let converters: String = source.types.iter().map(converter).collect();
+		let converters: String = source
+			.types
+			.iter()
+			.map(|item| converter(item, None))
+			.collect();
 		let text = format!(
 			"// アプリの {name} の関数を呼ぶ表。CLI が作る。\n\
 			 #define VELIX_UNIT \"{name}\"\n#include <velix.h>\n{}\n\
@@ -165,8 +218,17 @@ fn generate(code: &NativeCode, folder: &Path) -> Result<Vec<String>> {
 		&format!(
 			"// アプリの C++ のファイルの一覧。CLI が作る。\n#include <velix.h>\n\n{declared}\n\
 			 std::vector<velix::detail::Unit> velix::detail::units() {{\n\
-			 \treturn {{{}}};\n}}\n",
-			listed.trim_end_matches(", ")
+			 \treturn {{{}}};\n}}\n{}",
+			listed.trim_end_matches(", "),
+			if cfg!(windows) {
+				format!(
+					"\nstd::map<std::string, velix::detail::ViewOps> velix::detail::views() {{\n\
+					 \treturn {{{}}};\n}}\n",
+					views.trim_end_matches(", ")
+				)
+			} else {
+				String::new()
+			}
 		),
 	)?;
 	Ok(files)

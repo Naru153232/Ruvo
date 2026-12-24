@@ -7,7 +7,7 @@
 
 ### アプリを作る人向け
 
-- `src` に書いた Swift と Java/Kotlin の UI 部品を、[TSX の部品として使える](use/native-code.md#ネイティブの-ui-部品を-tsx-で使う)ようにしました。ビルド、テスト、実行は行っていません。
+- `src` に書いた Swift と Java/Kotlin の UI 部品を、[TSX の部品として使える](use/native-code.md#ネイティブの-ui-部品を-tsx-で使う)ようにしました。Windows は C++ の Win32 のコントロールを使えます。ビルド、テスト、実行は行っていません。
 - 配布版を小さく、ビルドを短くしました。標準の設定を容量寄り(fat LTO、`panic = "abort"`)に変え、使う形式の画像処理だけを入れ、素材を Base64 にせず同梱します。Linux のカウンター(4 コアのクラウド環境)では、標準の配布版が 23.9 MB から約 9.0 MB、初回ビルドが 188 秒から約 164 秒になりました。Android、iOS、macOS、Windows の容量と時間は測っていません。
 - `src` に置いた Swift、Java、Kotlin、C++ を、[設定なしで import して呼べる](use/native-code.md)ようにしました。`velix/background-tasks` は macOS、Windows、Linux でも使え、Windows は閉じても動かし続けられます。ビルド、テスト、実行は行っていません。
 - `lucide-react` や `react-icons` など、[npm のアイコン集](use/icon-libraries.md)をインストールして import するだけで、すべてのホストに同じ絵柄を表示できるようにしました。TSX に `<svg>` を直接書くこともできます。使った絵柄だけがアプリに入ります。ビルドとテストは行っていません。

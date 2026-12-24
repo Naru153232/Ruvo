@@ -74,6 +74,9 @@ pub struct Requests {
 	pub(crate) released: Vec<ImageId>,
 	/// OS 固有の機能への呼び出しと、結果を返すときの番号。ホストが処理する。
 	pub native: Vec<(u64, NativeCall)>,
+	/// 描画面の上に重ねる表示の一覧。変わったときだけ入る。
+	#[cfg(feature = "native")]
+	pub overlays: Option<Vec<velix_platform::Overlay>>,
 }
 
 /// デスクトップで Engine の依頼を受ける。
@@ -219,6 +222,12 @@ impl Platform for DesktopPlatform {
 	}
 
 	/// 呼び出しをためる。Engine の処理が終わってから、ホストが実行して結果を返す。
+	/// ホストが Engine の処理の後で反映する。
+	#[cfg(feature = "native")]
+	fn set_overlays(&mut self, overlays: &[velix_platform::Overlay]) {
+		self.requests.borrow_mut().overlays = Some(overlays.to_vec());
+	}
+
 	fn start_service(&mut self, token: u64, request: ServiceRequest) -> Result<(), DeviceError> {
 		let call = match request {
 			ServiceRequest::Native(call) => call,

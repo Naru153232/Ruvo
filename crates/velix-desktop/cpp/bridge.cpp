@@ -117,6 +117,12 @@ VELIX_API const char* velix_native_modules() {
 			list.push(unit.module);
 		}
 
+#if defined(_WIN32)
+		for (const auto& view : velix::detail::views()) {
+			list.push(view.first);
+		}
+#endif
+
 		return new std::string(list.dump());
 	}();
 
@@ -157,3 +163,132 @@ VELIX_API void velix_native_start(
 VELIX_API void velix_native_listen(Event event) {
 	listener.store(event);
 }
+
+#if defined(_WIN32)
+
+#pragma comment(lib, "user32.lib")
+
+using velix::detail::ViewOps;
+
+/// 部品一つ。画面のスレッドだけで使う。
+struct Shown {
+	const ViewOps* ops;
+	void* view;
+	/// 見える範囲で切り抜く、部品の親のウィンドウ。
+	HWND clip;
+	/// 部品のウィンドウ。最初の値が届くまで null。
+	HWND child;
+	std::string data;
+};
+
+static const std::map<std::string, ViewOps>& all_views() {
+	static const std::map<std::string, ViewOps>* views =
+		new std::map<std::string, ViewOps>(velix::detail::views());
+
+	return *views;
+}
+
+/// 子のコントロールの通知を、部品に渡す。
+static LRESULT CALLBACK clip_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+	Shown* shown = reinterpret_cast<Shown*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+	const bool notice = message == WM_COMMAND || message == WM_NOTIFY || message == WM_HSCROLL
+		|| message == WM_VSCROLL;
+
+	if (shown != nullptr && shown->child != nullptr && notice) {
+		try {
+			shown->ops->message(shown->view, shown->child, message, wparam, lparam);
+		} catch (...) {
+			// 例外を Windows の呼び出し元に伝えない。
+		}
+	}
+
+	return DefWindowProcW(window, message, wparam, lparam);
+}
+
+/// 切り抜き用のウィンドウの種類を一度だけ登録する。
+static const wchar_t* clip_class() {
+	static const wchar_t* name = [] {
+		WNDCLASSW info{};
+
+		info.lpfnWndProc = clip_proc;
+		info.hInstance = GetModuleHandleW(nullptr);
+		info.lpszClassName = L"VelixNativeClip";
+		RegisterClassW(&info);
+		return L"VelixNativeClip";
+	}();
+
+	return name;
+}
+
+/// `parent` の子に、部品の入る場所を作る。組み込んでいなければ null。
+VELIX_API void* velix_view_create(const char* module, void* parent) {
+	const auto found = all_views().find(module);
+
+	if (found == all_views().end()) {
+		return nullptr;
+	}
+
+	const HWND clip = CreateWindowExW(
+		0, clip_class(), nullptr, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 0, 0,
+		static_cast<HWND>(parent), nullptr, GetModuleHandleW(nullptr), nullptr);
+
+	if (clip == nullptr) {
+		return nullptr;
+	}
+
+	Shown* shown = new Shown{&found->second, found->second.make(), clip, nullptr, {}};
+
+	SetWindowLongPtrW(clip, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(shown));
+	return shown;
+}
+
+/// `{"instance":番号,"props":{...}}` を部品に渡す。同じ値は渡し直さない。
+VELIX_API void velix_view_update(void* handle, const char* data) {
+	Shown* shown = static_cast<Shown*>(handle);
+
+	if (shown->data == data) {
+		return;
+	}
+
+	shown->data = data;
+
+	try {
+		const Json message = Json::parse(data);
+
+		if (shown->child == nullptr) {
+			const int instance = static_cast<int>(message["instance"].as_number());
+
+			shown->child = shown->ops->create(shown->view, shown->clip, instance);
+		}
+
+		if (shown->child != nullptr) {
+			shown->ops->update(shown->view, shown->child, message["props"]);
+		}
+	} catch (...) {
+		// 型の合わない値は、前の表示のままにする。
+	}
+}
+
+/// 切り抜きと部品の位置を、親のウィンドウの画素で決める。inner は切り抜きの左上が原点。
+VELIX_API void velix_view_place(void* handle, const int* outer, const int* inner, int visible) {
+	const Shown* shown = static_cast<Shown*>(handle);
+
+	SetWindowPos(shown->clip, HWND_TOP, outer[0], outer[1], outer[2], outer[3],
+		SWP_NOACTIVATE | (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+
+	if (shown->child != nullptr) {
+		SetWindowPos(shown->child, nullptr, inner[0], inner[1], inner[2], inner[3],
+			SWP_NOZORDER | SWP_NOACTIVATE);
+	}
+}
+
+VELIX_API void velix_view_release(void* handle) {
+	Shown* shown = static_cast<Shown*>(handle);
+
+	SetWindowLongPtrW(shown->clip, GWLP_USERDATA, 0);
+	DestroyWindow(shown->clip);
+	shown->ops->destroy(shown->view);
+	delete shown;
+}
+
+#endif

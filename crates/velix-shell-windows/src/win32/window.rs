@@ -90,6 +90,9 @@ pub struct Window {
 	pub native: RefCell<Vec<(u64, velix_platform::NativeCall)>>,
 	/// 通知領域のアイコン。
 	pub tray: RefCell<Tray>,
+	/// 画面に重ねている、アプリの UI 部品。
+	#[cfg(feature = "native")]
+	pub views: RefCell<super::views::Views>,
 	/// 閉じるボタンで終了せず、通知領域に残るか。
 	pub keep_running: Cell<bool>,
 	/// 閉じるボタンで隠れているか。
@@ -126,6 +129,8 @@ impl Window {
 			shown: Cell::new(false),
 			native: RefCell::default(),
 			tray: RefCell::default(),
+			#[cfg(feature = "native")]
+			views: RefCell::default(),
 			keep_running: Cell::new(false),
 			hidden: Cell::new(false),
 		}

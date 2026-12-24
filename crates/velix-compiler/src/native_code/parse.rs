@@ -117,11 +117,16 @@ pub(super) fn missing(language: NativeLanguage, name: &str) -> String {
 pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result<Parsed, Problem> {
 	let text = mask(language, source);
 	let scopes = scopes(&text);
-	let types = decl::read(language, source);
-	let known: Vec<String> = types.iter().map(|item| item.name.clone()).collect();
-	let known = known.as_slice();
+	let mut types = decl::read(language, source);
 	// 部品のクラスの公開の関数は、TS から呼ぶものではない。
 	let view = is_view(language, &text, &scopes, name);
+	// 部品のクラス自身は、TS の型にしない。
+	if view {
+		types.retain(|item| item.name != name);
+	}
+
+	let known: Vec<String> = types.iter().map(|item| item.name.clone()).collect();
+	let known = known.as_slice();
 	let functions = match language {
 		_ if view => Vec::new(),
 		NativeLanguage::Swift => keyword_functions(&text, &scopes, name, "func", known)?,
@@ -165,7 +170,15 @@ fn is_view(language: NativeLanguage, text: &str, scopes: &[Scope], name: &str) -
 	let base = match language {
 		NativeLanguage::Swift => "VelixComponent",
 		NativeLanguage::Kotlin | NativeLanguage::Java => "NativeView",
-		NativeLanguage::Cpp => return false,
+		// クラスの外の `VELIX_VIEW(名前)` で知らせる。
+		NativeLanguage::Cpp => {
+			return text.match_indices("VELIX_VIEW(").any(|(offset, mark)| {
+				let rest = &text[offset + mark.len()..];
+
+				rest.split(')').next().unwrap_or_default().trim() == name
+					&& enclosing(scopes, offset).is_none()
+			});
+		}
 	};
 
 	scopes.iter().filter(|scope| scope.depth == 0).any(|scope| {
