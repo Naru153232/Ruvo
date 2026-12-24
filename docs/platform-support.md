@@ -10,7 +10,7 @@
 | Web | ブラウザの JS、Rust の WebAssembly、Canvas | カウンター、ボタンとキーボード、縦横と狭い画面、入力、状態保持の有効・無効、診断と復帰、静的ビルド | Safari・Firefox・Edge の網羅試験、スマートフォン上のソフトキーボード、IME の候補位置 |
 | headless | QuickJS、CPU 描画と PNG | CLI の操作と表示検査、スナップショット、訂正前後の更新、JS エンジン間のカウンター比較 | OS の入力メソッド、実際のウインドウ、端末上の支援技術は含まない |
 | Linux | Wayland と X11、winit、QuickJS、CPU 描画、AT-SPI | なし。実装だけを行い、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/velix-shell-linux/README.md) |
-| Windows | 専用のネイティブホストは未実装 | 未対応ターゲットを指定したときの診断 | Windows のネイティブアプリ生成 |
+| Windows | Win32、QuickJS、CPU 描画、GDI | なし。Windows の環境がなく、ビルド、テスト、画面の確認は行っていません | すべての動作。日本語入力と読み上げは未実装。[実装の範囲と制限](../crates/velix-shell-windows/README.md) |
 
 ## 同一ソースと更新
 
@@ -28,9 +28,11 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 [通信](use/network.md)は Web、iOS、macOS、[機密情報の保存](use/secure-storage.md)と[生体認証](use/biometrics.md)は iOS と macOS、[共有](use/share.md)は iOS、macOS と対応するブラウザに実装しました。どの環境でもビルドと動作は未確認です。
 
-## 写真のプレビュー
+## 位置情報
 
 [Location.current](api/location.md) は Web と、Android API 30 以降・iOS・macOS の専用同梱版で、操作に応じて一度だけおおよその位置を取得します。iOS と macOS の許可画面と測位は、まだ確認していません。Android の開発版では代役を使ってください。ブラウザの許可設定や端末の位置には触れず、架空の座標を使って確認しました。
+
+## 写真のプレビュー
 
 [Camera.capture](api/camera.md) は Android と iOS の撮影画面、Web の画像選択に対応します。iOS のシミュレーターでは OS の写真選択で代用します。macOS とヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
 

@@ -22,6 +22,7 @@
 | objc2-image-io | macOS で画像を展開し、写真に記録された向きを読む | 展開中だけ画像の読み取り用オブジェクトを保持する。システムのフレームワークは同梱しない | [macOS の画像処理](crates/velix-shell-macos/src/macos/picture.rs) |
 | objc2-core-haptics | iOS で機器の触覚対応を Core Haptics に問い合わせる | 能力の照会に必要な型だけを利用。音声再生やパターン作成の機能は無効 | iOS ホストの機能判定。再生は UIKit が担当 |
 | jni | Android の Java と Rust 間で例外や参照の寿命を管理する | JNI 呼び出しコード、ローカル参照と必要なデータの複製 | Android の橋渡し部分 |
+| windows | Windows でウィンドウ、入力、クリップボード、WIC による画像の展開を、OS 標準の Win32 と COM で扱う。winit を使わないのは、IME と UI Automation をメッセージ単位で扱うため | Windows のホストだけ。使う機能の宣言と関数の呼び出しだけで、OS の DLL は同梱しない。ビルド時間は選んだ feature の数に比例する | velix-shell-windows の `src/win32` |
 | winit、softbuffer | Linux で Wayland と X11 のウィンドウ、入力、IME を 1 つの形で受け取り、CPU で描いた画素を共有メモリで表示する | Linux のホストだけ。画面 2〜3 枚分の共有メモリと、OS のライブラリを実行時に読み込むコード | velix-shell-linux のウィンドウと描画面 |
 | accesskit、accesskit_winit | 要素の役割と状態を、Linux の支援技術が使う AT-SPI に渡す | Linux のホストだけ。支援技術がつながっている間は要素の一覧を保持し、通信用のスレッドを使う | velix-shell-linux の accessibility |
 | arboard | Wayland と X11 のクリップボードの文字を読み書きする。コピーした側がデータを渡し続ける仕組みを自作しない | Linux のホストだけ。最初に使うときに接続し、コピーした文字を保持する。画像の機能は無効 | velix-shell-linux の Os の実装 |

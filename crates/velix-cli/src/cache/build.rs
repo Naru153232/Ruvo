@@ -46,9 +46,15 @@ impl Build {
 		self.optimize = Some(mode);
 		self.features = NativeFeatures {
 			storage: requested.storage
-				&& matches!(self.platform, "ios" | "android" | "macos" | "linux"),
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows"
+				),
 			files: requested.files
-				&& matches!(self.platform, "ios" | "android" | "macos" | "linux"),
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows"
+				),
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
 			camera: requested.camera && matches!(self.platform, "ios" | "android"),
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),

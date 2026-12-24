@@ -42,6 +42,7 @@ impl Request {
 				Platform::Web
 					| Platform::Macos
 					| Platform::Linux
+					| Platform::Windows
 					| Platform::Ios
 					| Platform::Android
 			),
@@ -124,6 +125,7 @@ pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
 		Platform::Web,
 		Platform::Macos,
 		Platform::Linux,
+		Platform::Windows,
 		Platform::Ios,
 		Platform::Android,
 	] {
@@ -200,7 +202,7 @@ pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
 		Platform::Android => "apk",
 		Platform::Ios | Platform::Macos => "app",
 		Platform::Web => "html",
-		Platform::Linux => "folder",
+		Platform::Linux | Platform::Windows => "folder",
 		_ => anyhow::bail!("{} には配布ホストがありません", platform.name()),
 	};
 

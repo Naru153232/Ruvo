@@ -5,6 +5,7 @@ use std::rc::Rc;
 use velix_platform::{Color, Cursor, Insets, Point, TextAlign, TextStyle, Transform};
 
 use super::grid::{GridLine, GridStyle};
+use super::motion_lists::MotionLists;
 use super::token::Vars;
 use super::value::Length;
 
@@ -266,6 +267,10 @@ pub struct PaintStyle {
 	pub outline: Option<Outline>,
 	pub opacity: f32,
 	pub transform: Vec<TransformOp>,
+	/// `translate`、`rotate`、`scale`。`none` は空、指定があれば1つだけ入る。この順で `transform` の外側に掛かる。
+	pub translate: Vec<TransformOp>,
+	pub rotate: Vec<TransformOp>,
+	pub scale: Vec<TransformOp>,
 	pub origin: [Length; 2],
 	pub z_index: i32,
 	pub ellipsis: bool,
@@ -320,6 +325,23 @@ pub enum ObjectFit {
 pub struct Motion {
 	pub transitions: Vec<Transition>,
 	pub animations: Vec<AnimationSpec>,
+	/// プロパティごとに書かれた値。宣言をすべて反映した後に、上の2つにまとめる。
+	lists: Option<Rc<MotionLists>>,
+}
+
+impl Motion {
+	/// 書き換えられる一覧を返す。
+	pub(super) fn lists_mut(&mut self) -> &mut MotionLists {
+		Rc::make_mut(self.lists.get_or_insert_default())
+	}
+
+	/// 書かれた一覧を、動きごとの組にまとめる。
+	pub(super) fn resolve(&mut self) {
+		if let Some(lists) = &self.lists {
+			self.transitions = lists.transition.build();
+			self.animations = lists.animation.build();
+		}
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -414,6 +436,9 @@ impl Default for PaintStyle {
 			outline: None,
 			opacity: 1.0,
 			transform: Vec::new(),
+			translate: Vec::new(),
+			rotate: Vec::new(),
+			scale: Vec::new(),
 			origin: [Length::percent(0.5); 2],
 			z_index: 0,
 			ellipsis: false,
@@ -469,6 +494,18 @@ impl LayoutStyle {
 }
 
 impl PaintStyle {
+	/// 書かれた変形を、外側から順に返す。
+	fn transforms(&self) -> impl Iterator<Item = &TransformOp> {
+		[&self.translate, &self.rotate, &self.scale, &self.transform]
+			.into_iter()
+			.flatten()
+	}
+
+	/// 変形の指定があるかを返す。
+	pub fn has_transform(&self) -> bool {
+		self.transforms().next().is_some()
+	}
+
 	/// 大きさが決まった要素の変形を、要素の左上を原点とする座標で返す。
 	pub fn transform_matrix(&self, width: f32, height: f32) -> Transform {
 		let origin = Point {
@@ -476,8 +513,7 @@ impl PaintStyle {
 			y: self.origin[1].resolve(height),
 		};
 		let start = Transform::translate(origin.x, origin.y);
-		self.transform
-			.iter()
+		self.transforms()
 			.fold(start, |total, op| {
 				total.then_inner(&match *op {
 					TransformOp::Translate(x, y) => {
