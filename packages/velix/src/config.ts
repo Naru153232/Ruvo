@@ -28,7 +28,7 @@ export interface Config {
 	/** `velix build --release` の署名の指定。合言葉は書かず、環境変数で渡す。 */
 	signing?: {
 		android?: { keystore?: string; keyAlias?: string };
-		ios?: { identity?: string; provisioningProfile?: string };
+		ios?: { identity?: string; provisioningProfile?: string; widgetProvisioningProfile?: string };
 	};
 	/** 権限は import した SDK から自動で決まるため、通常は指定しない。 */
 	permissions?: {

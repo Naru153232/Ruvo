@@ -38,6 +38,31 @@ try {
 	assert.match(failure(id, "ios", "--release"), /VELIX_IOS_IDENTITY/);
 	assert.match(failure(id, "web", "--release"), /--release/);
 	assert.match(failure(`${id}, buildNumber: 0`, "android", "--release"), /buildNumber/);
+	// 拡張機能を持つアプリは、専用のプロファイルがないと組み立て前に止まる。
+	writeFileSync(join(app, "profile.mobileprovision"), "dummy");
+	// 組み立て前に止まるので、PNG は大きさを読む先頭の部分だけでよい。
+	writeFileSync(join(app, "icon.png"), Buffer.from([
+		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+		0, 0, 4, 0, 0, 0, 4, 0, 8, 2, 0, 0, 0,
+	]));
+	writeFileSync(join(app, "src/App.tsx"), `import { Text } from "velix";
+import { Widgets } from "velix/widgets";
+/** ウィジェットの SDK を使う。 */
+export default function App() {
+	return <Text>{Widgets.isAvailable() ? "対応" : "非対応"}</Text>;
+}
+`);
+
+	if (process.platform === "darwin") {
+		const signing = 'signing: { ios: { identity: "dummy", provisioningProfile: "profile.mobileprovision" } }';
+		const widgets = 'widgets: [{ name: "today", title: "今日" }]';
+
+		assert.match(
+			failure(`${id}, icon: "icon.png", ${signing}, ${widgets}`, "ios", "--release"),
+			/VELIX_IOS_WIDGET_PROVISIONING_PROFILE/,
+		);
+	}
+
 	console.log("提出用ビルドの指定の確認に成功しました");
 } finally {
 	rmSync(work, { recursive: true, force: true });

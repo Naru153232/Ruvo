@@ -39,6 +39,8 @@ pub struct AndroidRelease {
 pub struct IosRelease {
 	pub identity: String,
 	pub profile: PathBuf,
+	/// 拡張機能を持つアプリだけが必要とする。
+	pub widget_profile: Option<PathBuf>,
 	pub build_number: u32,
 }
 
@@ -134,7 +136,15 @@ impl Release {
 					config.icon.is_some(),
 					"iOS の --release には icon (1024 画素の透過のない PNG) を指定してください"
 				);
+				let widget_profile = value(
+					"VELIX_IOS_WIDGET_PROVISIONING_PROFILE",
+					&signing.widget_provisioning_profile,
+				)
+				.map(|path| file(root, &path))
+				.transpose()?;
+
 				Ok(Self::Ios(IosRelease {
+					widget_profile,
 					identity,
 					profile: file(root, &profile)?,
 					build_number,

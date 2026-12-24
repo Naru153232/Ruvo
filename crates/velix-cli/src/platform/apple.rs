@@ -150,7 +150,7 @@ pub(super) fn package(
 	data.write(&resources)?;
 	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos, device)?;
 	super::apple_native::add(source, data, &app, &plist, macos, device)?;
-	super::apple_widgets::add(source, data, &app, &plist, macos)?;
+	super::apple_widgets::add(source, data, &app, &plist, macos, device)?;
 	sign(&app)
 }
 

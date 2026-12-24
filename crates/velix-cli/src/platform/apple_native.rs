@@ -63,7 +63,10 @@ pub(super) fn add(
 	compile(&swift, &registry, &names, &library, device)?;
 
 	if device {
-		fs::write(framework.join("Info.plist"), framework_info(data))?;
+		fs::write(
+			framework.join("Info.plist"),
+			framework_info(data, "VelixNative"),
+		)?;
 	}
 
 	run(Command::new("codesign")
@@ -95,13 +98,13 @@ fn registry_source(names: &[&str]) -> String {
 	)
 }
 
-/// framework の説明。
-fn framework_info(data: &CompiledApp) -> String {
-	let identifier = format!("{}.velixnative", data.identifier);
+/// 実機向けの framework の説明。
+pub(super) fn framework_info(data: &CompiledApp, name: &str) -> String {
+	let identifier = format!("{}.{}", data.identifier, name.to_ascii_lowercase());
 	let body: String = [
 		("CFBundleIdentifier", identifier.as_str()),
-		("CFBundleExecutable", "VelixNative"),
-		("CFBundleName", "VelixNative"),
+		("CFBundleExecutable", name),
+		("CFBundleName", name),
 		("CFBundlePackageType", "FMWK"),
 		("CFBundleInfoDictionaryVersion", "6.0"),
 		("CFBundleShortVersionString", data.version),
