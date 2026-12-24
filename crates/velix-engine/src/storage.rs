@@ -1,8 +1,10 @@
 //! SDK の設定とファイル操作をホストに渡す。値を画面の更新、開発サーバーやデバッグログには流さない。
 
+use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::Value;
 use velix_platform::{
-	FileOp, JsEngine, Platform, STORAGE_IN_FLIGHT, ScriptError, StorageError, StorageOp, Time,
+	FILE_BYTES, FileOp, JsEngine, Platform, STORAGE_IN_FLIGHT, ScriptError, StorageError,
+	StorageOp, Time,
 };
 
 use crate::device::reply;
@@ -22,14 +24,33 @@ fn operation(args: &[Value]) -> Result<StorageOp, StorageError> {
 
 	let key = strings(1)?;
 	let file = match (method, args.len()) {
-		("readText" | "removeFile", 2) => {
+		("readText" | "readBytes" | "removeFile", 2) => {
 			FileOp::validate_text(key, "")?;
 
-			if method == "readText" {
-				FileOp::Read(key.to_owned())
-			} else {
-				FileOp::Remove(key.to_owned())
+			match method {
+				"readText" => FileOp::Read(key.to_owned()),
+				"readBytes" => FileOp::ReadBytes(key.to_owned()),
+				_ => FileOp::Remove(key.to_owned()),
 			}
+		}
+		("writeBytes" | "overwriteBytes", 3) => {
+			let source = strings(2)?;
+
+			// 復号する前に大きさを確かめ、上限を超えるメモリを確保しない。
+			if source.len() > FILE_BYTES.div_ceil(3) * 4 {
+				return Err(StorageError::TooLarge);
+			}
+
+			let file = FileOp::WriteBytes {
+				name: key.to_owned(),
+				data: BASE64_STANDARD
+					.decode(source)
+					.map_err(|_| StorageError::Invalid)?,
+				overwrite: method == "overwriteBytes",
+			};
+
+			file.validate()?;
+			file
 		}
 		("writeText" | "overwriteText", 3) => {
 			let text = strings(2)?;

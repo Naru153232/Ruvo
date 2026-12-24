@@ -4667,6 +4667,7 @@ dependencies = [
 name = "velix-engine"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "cssparser 0.38.0",
  "serde",
  "serde_json",
@@ -4937,6 +4938,7 @@ dependencies = [
 name = "velix-storage"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "serde_json",
  "tempfile",
  "velix-platform",

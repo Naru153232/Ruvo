@@ -6,6 +6,7 @@
 
 ### アプリを作る人向け
 
+- `FileSystem.readBytes()` と `writeBytes()` で、画像などのバイト列をアプリ専用の領域に保存できるようにしました。ビルドと動作の確認は行っていません。
 - `velix/device` の [Audio](use/audio.md) で、同梱した音声ファイルと https の音声を再生できるようにしました。iOS、Android、macOS、Web に対応し、使うアプリだけに再生の処理と Android の通信の権限が入ります。ビルド、テスト、再生の確認は行っていません。
 - iOS の入力欄で、長押しの選択と、切り取り、コピー、貼り付けのメニューに対応しました。ビルドとテストは行っていません。
 - Win32 で動く [Windows のホスト](../crates/velix-shell-windows/README.md) を追加し、`velix dev windows` と `velix build windows` につなぎました。日本語入力は IMM32、読み上げは UI Automation でつなぎました。Windows の環境がないため、ビルド、テスト、画面の確認は行っていません。
