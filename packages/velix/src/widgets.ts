@@ -5,6 +5,7 @@ import { DeviceError, byteLength, host, submit, task } from "velix/operation";
 import type { DeviceTask } from "velix/operation";
 import { diffProps } from "velix/props";
 import type { Pass } from "velix/runtime";
+import type { Scope } from "velix/reactive";
 import { runComponent } from "velix/state";
 
 const MAX_BYTES = 64 * 1024;
@@ -18,13 +19,13 @@ function toList(child: Child): Child[] {
 }
 
 /** 部品を呼び出して中身の番号を集める。画面の状態や描画には触れない。 */
-function append(snapshot: Snapshot, child: Child): number[] {
+function append(snapshot: Snapshot, child: Child, scope: Scope | null = null): number[] {
 	if (child === null || child === undefined || typeof child === "boolean") {
 		return [];
 	}
 
 	if (Array.isArray(child)) {
-		return child.flatMap((item) => append(snapshot, item));
+		return child.flatMap((item) => append(snapshot, item, scope));
 	}
 
 	if (typeof child === "string" || typeof child === "number") {
@@ -35,28 +36,31 @@ function append(snapshot: Snapshot, child: Child): number[] {
 	}
 
 	if ((child.type as unknown) === Fragment) {
-		return append(snapshot, child.props.children);
+		return append(snapshot, child.props.children, scope);
 	}
 
 	if (typeof child.type === "function") {
-		// useEffect の処理は受け取るだけで実行しない。ウィジェットには描画の後がない。
-		const { rendered } = runComponent(child.type, child.props, new Map(), false, []);
+		// Provider の値を子孫が読めるよう、部品ごとに範囲を作る。
+		const inner: Scope = { parent: scope, dependencies: new Map() };
 
-		return append(snapshot, rendered);
+		// useEffect の処理は受け取るだけで実行しない。ウィジェットには描画の後がない。
+		const { rendered } = runComponent(child.type, child.props, new Map(), false, [], inner);
+
+		return append(snapshot, rendered, inner);
 	}
 
-	return [appendElement(snapshot, child)];
+	return [appendElement(snapshot, child, scope)];
 }
 
 /** 組み込みの要素を作り、属性と子を加える。 */
-function appendElement(snapshot: Snapshot, node: VNode): number {
+function appendElement(snapshot: Snapshot, node: VNode, scope: Scope | null): number {
 	const id = snapshot.nextId++;
 
 	snapshot.ops.push(["create", id, node.type]);
 	// 普段の画面と同じ変換を使う。ここで使われるのは命令の配列だけ。
 	diffProps({ ops: snapshot.ops } as unknown as Pass, id, {}, node.props);
 
-	for (const child of toList(node.props.children).flatMap((item) => append(snapshot, item))) {
+	for (const child of toList(node.props.children).flatMap((item) => append(snapshot, item, scope))) {
 		snapshot.ops.push(["insert", id, child, null]);
 	}
 

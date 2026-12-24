@@ -522,7 +522,8 @@ fn implementation(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
 			| "createElement" | "ErrorBoundary" | "batch" | "computed" | "effect" | "state"
-			| "useEffect" | "useState" | "View" | "Text" | "Button" | "Input" | "TextArea"
+			| "useEffect" | "useState" | "createContext" | "useContext" | "useRef" | "useMemo"
+			| "useCallback" | "useReducer" | "View" | "Text" | "Button" | "Input" | "TextArea"
 			| "Image",
 		) => Some("velix/core"),
 		(

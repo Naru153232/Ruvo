@@ -36,6 +36,7 @@ setCount((previous) => previous + 1);
 
 ## 関連
 
+- 自分で作るフックと `createContext` は [フックとプロバイダー](context-and-hooks.md) を参照してください。
 - 計算された値と副作用は [computed と effect](computed-and-effect.md) を参照してください。
 - 入力欄の値の例は [入力](input.md) を参照してください。
 
