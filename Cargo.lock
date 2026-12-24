@@ -4792,6 +4792,7 @@ dependencies = [
  "velix-storage",
  "velix-svg",
  "velix-text-parley",
+ "velix-widgets-apple",
 ]
 
 [[package]]
@@ -4838,6 +4839,7 @@ dependencies = [
  "velix-storage",
  "velix-svg",
  "velix-text-parley",
+ "velix-widgets-apple",
 ]
 
 [[package]]
@@ -4885,6 +4887,15 @@ name = "velix-text-parley"
 version = "0.1.0"
 dependencies = [
  "parley",
+ "velix-platform",
+]
+
+[[package]]
+name = "velix-widgets-apple"
+version = "0.1.0"
+dependencies = [
+ "objc2",
+ "objc2-foundation",
  "velix-platform",
 ]
 

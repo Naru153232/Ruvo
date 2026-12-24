@@ -453,6 +453,7 @@ fn collect_text(tree: &Tree, node: &Node, text: &mut String) {
 	for child in node.children.iter().filter_map(|id| tree.get(*id)) {
 		match &child.content {
 			Content::Text(part) => text.push_str(part),
+			Content::Element(_) if child.base.layout.display == Display::None => {}
 			Content::Element(_) => collect_text(tree, child, text),
 		}
 	}
@@ -468,7 +469,10 @@ fn describe_text(data: &mut Map<String, Value>, text: &str, [light, dark]: [&Sty
 	let font = &light.text.font;
 
 	data.insert("type".into(), "text".into());
-	data.insert("text".into(), text.trim().into());
+	data.insert(
+		"text".into(),
+		collapse(text, light.text.white_space).trim().into(),
+	);
 	data.insert("size".into(), font.size.into());
 	data.insert("bold".into(), (font.weight >= 600).into());
 	data.insert("align".into(), align.into());
@@ -480,6 +484,38 @@ fn describe_text(data: &mut Map<String, Value>, text: &str, [light, dark]: [&Sty
 	if matches!(light.text.white_space, WhiteSpace::NoWrap | WhiteSpace::Pre) {
 		data.insert("lines".into(), 1.into());
 	}
+}
+
+/// 画面の段落と同じ規則で空白をまとめる。`pre` と `pre-wrap` は書いたとおりに残す。
+fn collapse(text: &str, white_space: WhiteSpace) -> String {
+	if matches!(white_space, WhiteSpace::Pre | WhiteSpace::PreWrap) {
+		return text.to_owned();
+	}
+
+	let mut result = String::with_capacity(text.len());
+	let mut after_space = false;
+
+	for character in text.chars() {
+		if character == '\n' && white_space == WhiteSpace::PreLine {
+			if result.ends_with(' ') {
+				result.pop();
+			}
+
+			result.push('\n');
+			after_space = true;
+		} else if matches!(character, ' ' | '\n' | '\r' | '\t') {
+			if !after_space {
+				result.push(' ');
+			}
+
+			after_space = true;
+		} else {
+			result.push(character);
+			after_space = false;
+		}
+	}
+
+	result
 }
 
 /// 基準の決まらない割合を除いた、0 以上の長さを返す。
