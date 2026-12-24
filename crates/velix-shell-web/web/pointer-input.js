@@ -64,6 +64,7 @@ export function wheelPixels(delta, mode, pageSize) {
  * @param {{ onPointer: (input: PointerInput) => void, onWheel: (input: WheelInput) => void, isMenuUsed: () => boolean }} handlers 通知先
  */
 export function watchPointer(canvas, handlers) {
+	const isApple = /Mac/.test(navigator.platform);
 	/** @type {string} 長押しのメニューをタッチのときだけ止めるために覚えておく。 */
 	let lastType = "mouse";
 	/**
@@ -92,7 +93,9 @@ export function watchPointer(canvas, handlers) {
 		}
 
 		const kind = KINDS[/** @type {keyof typeof KINDS} */ (event.pointerType)] ?? KINDS.mouse;
-		const { pointerId: id, button } = event;
+		const { pointerId: id } = event;
+		// macOS では、Control を押しながらのクリックが右クリックになる。
+		const button = isApple && event.button === 0 && event.ctrlKey ? 2 : event.button;
 		const modifiers = modifierBits(event);
 
 		const pen = {
