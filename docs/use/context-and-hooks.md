@@ -52,3 +52,28 @@ export default function App() {
 - フックはコンポーネントか別のフックの中で、毎回同じ順序で呼びます。
 - `value` が前と違うと、`useContext` で読んでいる部品が描き直されます。オブジェクトは描画のたびに別の値になります。抑えるときは `useMemo` でまとめます。
 - `createContext` はファイルの直下で呼びます。
+
+## 子の再評価を減らす
+
+親を描き直しても、同じ文字、数、真偽値と、同じ参照の関数だけを受け取る子は評価し直しません。`onPress` などの関数は `useCallback` で固定します。配列やオブジェクトも受け取る子は `memo` で包むと、属性がすべて同じ参照の間は省きます。
+
+```tsx
+import { Button, memo, Text, useCallback, useState, View } from "velix";
+
+const Row = memo(function Row({ item, onRemove }: { item: { id: number; name: string }; onRemove: (id: number) => void }) {
+	return <Button onPress={() => onRemove(item.id)}>{item.name}</Button>;
+});
+
+export default function App() {
+	const [items, setItems] = useState([{ id: 1, name: "りんご" }]);
+	const [count, setCount] = useState(0);
+	const remove = useCallback((id: number) => setItems((all) => all.filter((item) => item.id !== id)), []);
+
+	return (
+		<View>
+			<Button onPress={() => setCount(count + 1)}>{count}</Button>
+			{items.map((item) => <Row key={item.id} item={item} onRemove={remove} />)}
+		</View>
+	);
+}
+```

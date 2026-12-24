@@ -84,6 +84,7 @@ export default function App() {
 |---|---|
 | `state(初期値)` | `.value` を読み書きする |
 | `useState` `useEffect` `useRef` `useMemo` `useCallback` `useReducer` | React と同じ形（`useMemo` と `useCallback` の依存配列は必須） |
+| `memo` | 属性が同じ参照の間は子を評価し直さない（関数は `useCallback` で固定する） |
 | `createContext` `useContext` | `<Ctx.Provider value={…}>` で囲み、中の部品で読む |
 | `computed(fn)` `effect(fn)` `batch(fn)` | 計算値、副作用、まとめて更新 |
 | `persisted(key, 初期値)` | 保存する状態。ファイルの直下で作る |

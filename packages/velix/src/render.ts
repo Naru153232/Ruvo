@@ -1,6 +1,6 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { ErrorBoundary, Fragment, Suspended, Suspense } from "velix/jsx-runtime";
-import type { Child, ElementHandle, ElementRef, VNode } from "velix/jsx-runtime";
+import type { Child, ElementHandle, ElementRef, Memoized, VNode } from "velix/jsx-runtime";
 import { observe, outdated, raise, read, retain, runAll, settle, unwatch, watch } from "velix/reactive";
 import type { Dependencies, Reads, Scope } from "velix/reactive";
 import { diffProps } from "velix/props";
@@ -281,7 +281,7 @@ function reuseLeaf(
 }
 
 /**
- * 同じ関数に同じ文字や数などを渡す場合だけ true を返す。オブジェクトと関数は中身の変更を
+ * 同じ文字や数などと、同じ参照の関数だけを渡す場合に true を返す。オブジェクトは中身の変更を
  * 判断できない。アクセサーは前回と異なる値を返し得るため、どちらにあっても評価する。
  */
 function sameProps(before: VNode["props"], props: VNode["props"]): boolean {
@@ -303,16 +303,17 @@ function sameProps(before: VNode["props"], props: VNode["props"]): boolean {
 			return false;
 		}
 
-		if (typeof own.value === "function") {
-			return false;
-		}
-
 		if (typeof own.value === "object" && own.value !== null) {
 			return false;
 		}
 
 		return Object.is(own.value, old.value);
 	});
+}
+
+/** `memo` の部品は指定の比べ方を使い、ほかは [`sameProps`] で比べる。 */
+function unchanged(type: Memoized, before: VNode["props"], props: VNode["props"]): boolean {
+	return type.$$memo ? type.$$memo(before, props) : sameProps(before, props);
 }
 
 /** コンポーネントを呼び出し、その要素の getter も含めて読んだ状態を記録する。 */
@@ -575,7 +576,8 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 			!pass.full &&
 			!pass.stale.has(before.scope) &&
 			(before.node === node ||
-				(before.type === node.type && sameProps(before.node.props, node.props)));
+				(before.type === node.type &&
+					unchanged(node.type as Memoized, before.node.props, node.props)));
 
 		return kept ? revisit(pass, before) : evaluate(pass, node, before);
 	}
