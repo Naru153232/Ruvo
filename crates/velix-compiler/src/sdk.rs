@@ -318,6 +318,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/system.ts"),
 	),
 	(
+		"velix/events",
+		"events.ts",
+		include_str!("../../../packages/velix/src/events.ts"),
+	),
+	(
+		"velix/events-web",
+		"events-web.ts",
+		include_str!("../../../packages/velix/src/events-web.ts"),
+	),
+	(
 		"velix/bottom-tabs",
 		"bottom-tabs.ts",
 		include_str!("../../../packages/velix/src/bottom-tabs.ts"),

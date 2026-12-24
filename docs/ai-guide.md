@@ -143,6 +143,7 @@ export default function App() {
 |---|---|
 | `velix/router` | `Router` `Screen` `router`（画面の移動） |
 | `velix/bottom-tabs` | `BottomTabs` |
+| `velix/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `velix/video` `velix/audio` | 動画、音声 |
 | `velix/network` `velix/storage` `velix/files` | 通信、保存、ファイル |
 | `velix/camera` `velix/location` `velix/notifications` | カメラ、位置、通知 |

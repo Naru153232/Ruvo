@@ -109,7 +109,9 @@
 		"./app-review": "./src/app-review.ts",
 		"./system": "./src/system.ts",
 		"./background-tasks": "./src/background-tasks.ts",
-		"./push": "./src/push.ts"
+		"./push": "./src/push.ts",
+		"./events": "./src/events.ts",
+		"./events-web": "./src/events-web.ts"
 	},
 	"scripts": {
 		"test": "node --experimental-strip-types --test test/*.test.ts",
