@@ -8,7 +8,7 @@ use oxc::ast::ast::{ImportDeclarationSpecifier, Program, Statement, StringLitera
 use oxc::codegen::{Codegen, CodegenOptions};
 use oxc::diagnostics::OxcDiagnostic;
 use oxc::parser::Parser;
-use oxc::semantic::SemanticBuilder;
+use oxc::semantic::{Scoping, SemanticBuilder};
 use oxc::span::SourceType;
 use oxc::transformer::{TransformOptions, Transformer};
 
@@ -16,7 +16,7 @@ use crate::assets::is_asset;
 use crate::css_modules::is_css_module;
 use crate::json::is_json;
 use crate::resolve::{self, is_css, resolve};
-use crate::{Diagnostic, diagnostics, keys, module};
+use crate::{Diagnostic, barrel, diagnostics, keys, module};
 
 pub(crate) struct Import {
 	pub specifier: String,
@@ -48,7 +48,7 @@ pub(crate) fn compile_as(
 	}
 
 	let allocator = Allocator::default();
-	let source_type = SourceType::from_path(id)
+	let source_type = SourceType::from_path(resolve::file_of(id))
 		.map_err(|e| vec![diagnostics::whole_file(id, e.to_string())])?
 		.with_module(true);
 	// SDK には印を付けない。
@@ -97,6 +97,7 @@ pub(crate) fn compile_as(
 
 	// 変換の前に、宣言のない `require` の位置を調べておく。変換は名前の解決結果を消費する。
 	let required = crate::commonjs::find(&program, &scoping);
+	let absent = absent_globals(id, &scoping);
 
 	let mut options = TransformOptions::default();
 
@@ -109,6 +110,7 @@ pub(crate) fn compile_as(
 	}
 
 	crate::sdk::split_imports(&allocator, &mut program);
+	crate::barrel::split_imports(&allocator, root, id, &mut program);
 	let imports = rewrite_imports(&allocator, root, id, &at, required.as_ref(), &mut program)?;
 
 	let generated = Codegen::new()
@@ -127,10 +129,36 @@ pub(crate) fn compile_as(
 
 	Ok(Script {
 		ui,
-		code,
+		code: absent + &code,
 		map: generated.map.map(|map| map.to_json_string()),
 		imports,
 	})
+}
+
+/// npm のパッケージが調べるブラウザと Node.js の値を、どのホストでも同じ内容にする文。
+///
+/// Velix の Web ホストにも、部品が操作できる DOM はない。`typeof window` で処理を分ける
+/// パッケージに、すべての OS で DOM を使わない側を選ばせる。
+fn absent_globals(id: &str, scoping: &Scoping) -> String {
+	const VALUES: [(&str, &str); 3] = [
+		("window", "undefined"),
+		("document", "undefined"),
+		("process", "{ env: { NODE_ENV: \"production\" } }"),
+	];
+
+	if !crate::barrel::is_package(id) {
+		return String::new();
+	}
+
+	let used: HashSet<&str> = (scoping.root_unresolved_references().keys())
+		.map(|name| name.as_str())
+		.collect();
+
+	VALUES
+		.iter()
+		.filter(|(name, _)| used.contains(name))
+		.map(|(name, value)| format!("const {name} = {value};"))
+		.collect()
 }
 
 /// import の指定子を解決先の id に置き換え、別に送る CSS の import は取り除く。
@@ -150,9 +178,19 @@ fn rewrite_imports<'a>(
 		// 孤立サロゲートを含む指定子はファイル名になれない。
 		let specifier = literal.value.as_str().unwrap_or_default().to_string();
 
-		match resolve(root, id, &specifier) {
-			Ok(target) => {
-				literal.value = allocator.alloc_str(&target).into();
+		// `barrel` が分けた import では、依存先での名前も `module` に渡す。
+		let found = match specifier.split_once(barrel::MARK) {
+			Some((from, name)) => barrel::locate(root, id, from, name).map(|target| {
+				let source = format!("{}{}{}", target.id, barrel::MARK, target.name);
+
+				(target.id, source)
+			}),
+			None => resolve(root, id, &specifier).map(|target| (target.clone(), target)),
+		};
+
+		match found {
+			Ok((target, source)) => {
+				literal.value = allocator.alloc_str(&source).into();
 				literal.raw = None;
 				imports.push(Import {
 					specifier,

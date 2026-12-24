@@ -101,6 +101,14 @@ fn member(object: &str, name: &str) -> String {
 	}
 }
 
+/// 依存先の id と、`barrel` が付けた「依存先での名前」を分ける。
+fn source_of(text: &str) -> (&str, Option<&str>) {
+	match text.split_once(crate::barrel::MARK) {
+		Some((id, name)) => (id, Some(name)),
+		None => (text, None),
+	}
+}
+
 /// import / export の名前。
 pub(crate) fn name_of(name: &ModuleExportName) -> String {
 	match name {
@@ -215,7 +223,8 @@ impl Body {
 
 	/// `import` 文の束縛を登録する。
 	fn import(&mut self, import: &ImportDeclaration) {
-		let id = quote(import.source.value.as_str().unwrap_or_default());
+		let (id, renamed) = source_of(import.source.value.as_str().unwrap_or_default());
+		let id = quote(id);
 		let specifiers: Vec<_> = import.specifiers.iter().flatten().collect();
 
 		if specifiers.is_empty() {
@@ -231,11 +240,14 @@ impl Body {
 		for specifier in specifiers {
 			let (local, target) = match specifier {
 				ImportDeclarationSpecifier::ImportSpecifier(named) => {
-					(&named.local, member(&variable, &name_of(&named.imported)))
+					let name = name_of(&named.imported);
+
+					(&named.local, member(&variable, renamed.unwrap_or(&name)))
 				}
-				ImportDeclarationSpecifier::ImportDefaultSpecifier(default) => {
-					(&default.local, member(&variable, "default"))
-				}
+				ImportDeclarationSpecifier::ImportDefaultSpecifier(default) => (
+					&default.local,
+					member(&variable, renamed.unwrap_or("default")),
+				),
 				ImportDeclarationSpecifier::ImportNamespaceSpecifier(namespace) => {
 					(&namespace.local, variable.clone())
 				}
@@ -259,13 +271,15 @@ impl Body {
 	/// `export { a } from "x"` を取り込みと公開にする。
 	fn reexport(&mut self, export: &ExportFromDeclaration) {
 		let variable = self.variable();
-		let id = quote(export.source.value.as_str().unwrap_or_default());
+		let (id, renamed) = source_of(export.source.value.as_str().unwrap_or_default());
+		let id = quote(id);
 
 		self.imports
 			.push(format!("const {variable} = __import({id});"));
 
 		for specifier in &export.specifiers {
-			let value = member(&variable, &name_of(&specifier.local));
+			let name = name_of(&specifier.local);
+			let value = member(&variable, renamed.unwrap_or(&name));
 
 			self.exports.push((name_of(&specifier.exported), value));
 		}
@@ -294,7 +308,7 @@ impl Body {
 }
 
 /// `export const ...` などが宣言する名前。
-fn declared_names(declaration: &oxc::ast::ast::Declaration) -> Vec<String> {
+pub(crate) fn declared_names(declaration: &oxc::ast::ast::Declaration) -> Vec<String> {
 	use oxc::ast::ast::Declaration;
 
 	match declaration {

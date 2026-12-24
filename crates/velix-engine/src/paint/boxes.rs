@@ -211,7 +211,7 @@ impl Painter<'_> {
 	pub(super) fn picture(&mut self, image: &ImageState, target: Rect, clip: RoundedRect) {
 		let (Some(vector), Some(size)) = (&image.vector, image.size) else {
 			self.commands.push(Command::Image {
-				id: image.id,
+				id: image.shown.unwrap_or(image.id),
 				rect: target,
 				clip,
 			});

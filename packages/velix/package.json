@@ -62,6 +62,8 @@
 		"./form": "./src/form.ts",
 		"./linking": "./src/linking.ts",
 		"./database": "./src/database.ts",
+		"./react": "./src/react.ts",
+		"./solid": "./src/solid.ts",
 		"./refresh": "./src/refresh.ts",
 		"./i18n": "./src/i18n.ts",
 		"./theme": "./src/theme.ts",

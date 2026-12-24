@@ -89,6 +89,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			source: source.to_owned(),
 			size: None,
 			vector: None,
+			shown: None,
+			title: None,
 		});
 
 		// 期限切れや別の撮影の名前は外部の URL として読み込まない。
@@ -166,8 +168,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		match result {
 			Ok(size) => {
-				image.size = Some(size);
+				let previous = image.shown.replace(id).filter(|shown| *shown != id);
+
+				// `svg` 要素の大きさは属性から決めてあり、ブラウザが丸めた値で変えない。
+				if !image.source.is_empty() {
+					image.size = Some(size);
+				}
+
 				self.tree.mark_layout(node);
+
+				if let Some(previous) = previous {
+					self.platform.release_image(previous);
+				}
 			}
 			Err(error) => {
 				// 一時画像の名前やブラウザの URL が失敗理由に入っていても出力しない。
