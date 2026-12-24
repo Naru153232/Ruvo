@@ -34,6 +34,8 @@ pub struct Node {
 	pub layout: NodeLayout,
 }
 
+// ほとんどのノードは要素なので、箱に入れて確保と参照を増やすより、大きさの差をそのままにする。
+#[allow(clippy::large_enum_variant)]
 pub enum Content {
 	Text(String),
 	Element(ElementData),
