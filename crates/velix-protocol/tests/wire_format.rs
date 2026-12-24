@@ -3,7 +3,7 @@
 
 use serde_json::json;
 use velix_protocol::{
-	Asset, EngineError, EngineMessage, Module, PROTOCOL_VERSION, ServerMessage, Style, Update,
+	Asset, EngineError, EngineMessage, Module, PROTOCOL_VERSION, Resources, ServerMessage, Style, Update,
 };
 
 /// 接続開始の形を確認する。
