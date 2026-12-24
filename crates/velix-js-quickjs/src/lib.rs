@@ -11,8 +11,9 @@ pub struct QuickJsEngine {
 	context: Context,
 }
 
-/// アプリが使えるスタックの大きさ。深いコンポーネントの木でも足りるように、既定の4倍にする。
-const STACK_SIZE: usize = 1024 * 1024;
+/// アプリが使えるスタックの大きさ。`View` を 1000 段重ねても足りる大きさにする。
+/// 呼び出すスレッドのスタックはこれより広くする(Windows は各ホストの build.rs で広げる)。
+const STACK_SIZE: usize = 4 * 1024 * 1024;
 
 impl QuickJsEngine {
 	/// 空の実行環境を作る。
