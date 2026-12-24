@@ -143,6 +143,9 @@ impl Window {
 			return;
 		}
 
+		// クリックでキャレットが動く前に、変換中の文字を確定する。
+		self.commit_composing();
+
 		// SAFETY: 自分のウィンドウを、このスレッドのマウスの届け先にする。
 		unsafe { SetCapture(self.handle.get()) };
 		self.mouse(PointerPhase::Down, button, position(lparam));
@@ -260,6 +263,10 @@ impl Window {
 			button,
 			modifiers: modifiers(),
 		};
+
+		if phase == PointerPhase::Down {
+			self.commit_composing();
+		}
 
 		self.remember(id, event);
 		self.drive(|host| host.engine.handle(Event::Pointer(event)));

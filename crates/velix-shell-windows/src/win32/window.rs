@@ -72,6 +72,8 @@ pub struct Window {
 	pub surrogate: Cell<Option<u16>>,
 	/// 編集中の欄。
 	pub input: Cell<Option<TextInput>>,
+	/// IME で変換している途中か。
+	pub composing: Cell<bool>,
 	pub status: RefCell<Option<super::status::Label>>,
 	/// アプリの画面を一度でも表示したか。
 	pub shown: Cell<bool>,
@@ -99,6 +101,7 @@ impl Window {
 			keyboard: RefCell::default(),
 			surrogate: Cell::new(None),
 			input: Cell::new(None),
+			composing: Cell::new(false),
 			status: RefCell::new(None),
 			shown: Cell::new(false),
 		}
@@ -294,6 +297,7 @@ impl Window {
 			_ => {
 				return self
 					.pointer_message(message, wparam, lparam)
+					.or_else(|| self.ime_message(message, wparam, lparam))
 					.or_else(|| self.text_message(message, wparam));
 			}
 		}

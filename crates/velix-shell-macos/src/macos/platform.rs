@@ -60,6 +60,8 @@ pub struct MacPlatform {
 	#[cfg(any(feature = "storage", feature = "files"))]
 	storage: Option<velix_storage::FileStorage>,
 	started: Instant,
+	#[cfg(feature = "widgets")]
+	widgets: Option<velix_widgets_apple::Widgets>,
 	requests: Rc<RefCell<Requests>>,
 	#[cfg(feature = "media")]
 	media: velix_media_apple::Players,
@@ -98,6 +100,8 @@ impl MacPlatform {
 			started: Instant::now(),
 			#[cfg(any(feature = "storage", feature = "files"))]
 			storage: storage(),
+			#[cfg(feature = "widgets")]
+			widgets: velix_widgets_apple::Widgets::new(),
 			requests,
 			#[cfg(feature = "media")]
 			media,
@@ -117,6 +121,25 @@ impl Platform for MacPlatform {
 	/// `velix dev macos` の名前を返す。
 	fn name(&self) -> &str {
 		"macos"
+	}
+
+	/// ウィジェットを持つ同梱版で、OS も対応するか。
+	#[cfg(feature = "widgets")]
+	fn supports_widgets(&self) -> bool {
+		self.widgets.is_some()
+	}
+
+	/// 表示データを保存して、描き直しを頼む。Engine を呼び返さないので、その場で終える。
+	#[cfg(feature = "widgets")]
+	fn update_widget(
+		&mut self,
+		name: &str,
+		content: &str,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.widgets
+			.as_ref()
+			.ok_or(velix_platform::DeviceError::Unavailable)?
+			.update(name, content)
 	}
 
 	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。

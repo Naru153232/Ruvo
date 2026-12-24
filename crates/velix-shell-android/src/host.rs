@@ -88,6 +88,8 @@ pub struct Host {
 	ime: ImeSession,
 	/// Java 側に伝えた、編集中の欄。
 	input: Option<TextInput>,
+	/// Java 側に伝えた、編集中の欄の番号。
+	field: i32,
 	/// IME が知っている文字と範囲。
 	known_text: Option<TextState>,
 	known_selection: [i32; 4],
@@ -213,6 +215,7 @@ impl Host {
 			touches: Vec::new(),
 			ime: ImeSession::default(),
 			input: None,
+			field: 0,
 			known_text: None,
 			known_selection: [-1; 4],
 			text_selection: None,
@@ -639,6 +642,13 @@ impl Host {
 		])
 	}
 
+	/// 編集中の欄のキャレットを、物理ピクセルで返す。編集中でなければ `None`。
+	pub fn caret(&self) -> Option<[f32; 4]> {
+		let caret = self.input.as_ref()?.caret;
+
+		Some([caret.x, caret.y, caret.width, caret.height].map(|v| v * self.viewport.scale))
+	}
+
 	/// 選択範囲のつまみを動かし始める。
 	pub fn hold_selection(&mut self, end: SelectionEnd) {
 		self.engine.hold_selection(end);
@@ -769,16 +779,27 @@ impl Host {
 		changed: bool,
 		output: &mut Output,
 	) {
-		let kind = |input: &TextInput| (input.kind, input.secure, input.multiline);
+		let kind = |input: &TextInput| (input.kind, input.secure, input.multiline, input.hints);
+		let field = self.engine.focused_input().map_or(0, field_number);
 
 		if let Some(input) = input {
-			// キャレットが動いただけでは、キーボードを作り直さない。
-			if self.input.as_ref().map(kind) != input.as_ref().map(kind) {
+			// キャレットが動いただけでは、キーボードを作り直さない。同じ種類でも別の欄なら伝える。
+			if self.input.as_ref().map(kind) != input.as_ref().map(kind) || field != self.field {
 				output.input = Some(input);
 			}
 
 			self.input = input;
+		} else if field != self.field && self.input.is_some() {
+			output.input = Some(self.input);
 		}
+
+		if self.input.is_none() {
+			self.field = 0;
+		} else {
+			self.field = field;
+		}
+
+		output.field = self.field;
 
 		let show = std::mem::take(&mut self.show_keyboard);
 		let restart = std::mem::take(&mut self.restart_input);
@@ -846,4 +867,9 @@ impl crate::text::TextEditor for AndroidEngine {
 	fn set_selection(&mut self, range: std::ops::Range<usize>) {
 		Engine::set_selection(self, range);
 	}
+}
+
+/// 要素の番号を、自動入力の欄の番号に直す。0 は「欄なし」に使うため、1 以上にする。
+fn field_number(id: velix_platform::NodeId) -> i32 {
+	i32::try_from(id % i32::MAX as u64).unwrap_or(0) + 1
 }

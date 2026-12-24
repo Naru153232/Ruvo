@@ -118,6 +118,7 @@ fn register_links(plist: &Path, data: &crate::package::CompiledApp) -> Result<()
 
 /// 開発用アプリとは別の識別子を割り当て、リソース追加後に署名し直す。
 pub(super) fn package(
+	source: &Path,
 	artifact: &Path,
 	staging: &Path,
 	data: &crate::package::CompiledApp,
@@ -164,6 +165,7 @@ pub(super) fn package(
 	register_links(&plist, data)?;
 	data.write(&resources)?;
 	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos)?;
+	super::apple_widgets::add(source, data, &app, &plist, macos)?;
 	sign(&app)
 }
 

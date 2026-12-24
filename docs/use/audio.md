@@ -43,4 +43,4 @@ export default function App() {
 - iPhone と Android では、アプリが背面に移ると止まり、前面に戻ると続きから鳴ります。macOS とブラウザは鳴らし続けます。
 - 電話やほかのアプリの再生で止まったときは、自動では再開しません。
 
-仕組みと制約は [025 音声と動画の再生](../decisions/media.md) にあります。
+仕組みと制約は [027 音声と動画の再生](../decisions/media.md) にあります。

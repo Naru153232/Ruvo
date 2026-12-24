@@ -7,6 +7,7 @@
 mod android;
 mod apple;
 mod apple_assets;
+mod apple_widgets;
 mod desktop;
 mod http;
 mod ios;

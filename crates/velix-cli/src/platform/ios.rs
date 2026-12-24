@@ -51,12 +51,12 @@ impl Driver for Ios {
 	/// 開発接続のないホストと、型検査済みのアプリをまとめる。
 	fn package(
 		&self,
-		_source: &Path,
+		source: &Path,
 		artifact: &Path,
 		staging: &Path,
 		app: &crate::package::CompiledApp,
 	) -> Result<()> {
-		super::apple::package(artifact, staging, app, false)
+		super::apple::package(source, artifact, staging, app, false)
 	}
 
 	/// シミュレーターを起動し、インストールしてアプリを開く。
