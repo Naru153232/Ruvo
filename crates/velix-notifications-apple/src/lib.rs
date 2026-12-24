@@ -66,7 +66,7 @@ define_class!(
 			_notice: &UNNotification,
 			finish: &DynBlock<dyn Fn(Presentation)>,
 		) {
-			finish.call((Presentation::List | Presentation::Banner,));
+			finish.call((Presentation::List | Presentation::Banner | Presentation::Badge,));
 		}
 
 		/// 通知が押された。停止中のアプリを通知から開いたときも、起動の後に届く。
@@ -127,6 +127,28 @@ thread_local! {
 
 	/// 通知が押されたことをホストに知らせる。
 	static WAKE: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
+}
+
+/// バンドルのない CLI からは通知センターを開けない。照会では許可画面を出さない。
+pub fn available() -> bool {
+	MainThreadMarker::new().is_some() && NSBundle::mainBundle().bundleIdentifier().is_some()
+}
+
+/// 初めて通知が必要になった時点で、メインスレッドでのみセンターに登録する。
+fn center(_mtm: MainThreadMarker) -> Retained<Center> {
+	let center = Center::currentNotificationCenter();
+
+	DELEGATE.with(|cell| {
+		cell.get_or_init(|| {
+			// SAFETY: 状態を持たない NSObject 派生型をメインスレッドで new し、返った
+			// +1 所有権を Retained に移す。メインスレッド終了まで DELEGATE が所有する。
+			let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::class(), new] };
+
+			center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+			delegate
+		});
+	});
+	center
 }
 
 /// 押された通知を受け取れるようにする。停止中のアプリを通知から開いたときにも届くよう、

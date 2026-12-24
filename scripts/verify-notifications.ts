@@ -2,18 +2,18 @@
  * 通知の予約、取り消し、バッジ、押下の受け取りで、SDK がホストに送る内容を確かめる。
  * Engine は SDK のテストと同じ代役を使う。OS への予約と表示は扱わない。
  *
- * 実行: node --experimental-strip-types --import ./packages/velix/test/module-loader.mjs scripts/verify-notifications.ts
+ * 実行: node --experimental-strip-types scripts/verify-notifications.ts
  */
 import assert from "node:assert/strict";
 import { installMockHost } from "../packages/velix/test/mock-host.ts";
-import type { Engine } from "velix/runtime";
+import type { Engine } from "../packages/velix/src/runtime.ts";
 
 const host = installMockHost();
 const engine = (globalThis as unknown as { __velix: Engine }).__velix;
-const { render } = await import("velix");
-const { jsx } = await import("velix/jsx-runtime");
-const { Notifications } = await import("velix/notifications");
-const { createNotificationMock } = await import("velix/notification-mock");
+const { render } = await import("../packages/velix/src/index.ts");
+const { jsx } = await import("../packages/velix/src/jsx-runtime.ts");
+const { Notifications } = await import("../packages/velix/src/notifications.ts");
+const { createNotificationMock } = await import("../packages/velix/src/notification-mock.ts");
 
 const ops: unknown[][] = [];
 const commit = engine.commit;
