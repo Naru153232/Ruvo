@@ -37,15 +37,15 @@ fn problem(id: &str, source: &str) -> Option<Diagnostic> {
 				ExportDefaultDeclarationKind::TSInterfaceDeclaration(_) => {}
 				_ => return None,
 			},
-			Statement::ExportFromDeclaration(export) => {
-				if (export.specifiers.iter()).any(|item| name_of(&item.exported) == "default") {
-					return None;
-				}
+			Statement::ExportFromDeclaration(export)
+				if (export.specifiers.iter()).any(|item| name_of(&item.exported) == "default") =>
+			{
+				return None;
 			}
-			Statement::ExportNamedDeclaration(export) => {
-				if (export.specifiers.iter()).any(|item| name_of(&item.exported) == "default") {
-					return None;
-				}
+			Statement::ExportNamedDeclaration(export)
+				if (export.specifiers.iter()).any(|item| name_of(&item.exported) == "default") =>
+			{
+				return None;
 			}
 			_ => {}
 		}

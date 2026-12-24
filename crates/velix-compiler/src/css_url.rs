@@ -31,8 +31,8 @@ pub(crate) fn find(css: &str) -> Vec<CssUrl> {
 		let rest = &css[at..];
 
 		// コメントは閉じるまで飛ばす。
-		if rest.starts_with("/*") {
-			at += rest[2..].find("*/").map_or(rest.len(), |end| end + 4);
+		if let Some(comment) = rest.strip_prefix("/*") {
+			at += comment.find("*/").map_or(rest.len(), |end| end + 4);
 			continue;
 		}
 

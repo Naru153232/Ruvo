@@ -623,7 +623,7 @@ fn metrics(
 		fold_separating,
 	] = floats(env, array)?;
 
-	let fold = (fold_state != 0.0).then(|| Fold {
+	let fold = (fold_state != 0.0).then_some(Fold {
 		bounds: Rect {
 			x: fold_left,
 			y: fold_top,

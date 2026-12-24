@@ -76,6 +76,8 @@ fn library() -> Option<&'static Library> {
 }
 
 /// ライブラリを開き、関数をすべて取り出す。一つでも欠ければ使わない。
+// 型は Library の各欄が決める。
+#[allow(clippy::missing_transmute_annotations)]
 fn load() -> Option<Library> {
 	let folder = PathBuf::from(NSBundle::mainBundle().privateFrameworksPath()?.to_string());
 	let path = CString::new(folder.join(LIBRARY).as_os_str().as_bytes()).ok()?;

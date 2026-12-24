@@ -2,7 +2,7 @@
 
 use objc2::AllocAnyThread;
 use objc2_foundation::NSData;
-use objc2_ui_kit::{UIImage, UIImagePNGRepresentation, UIPasteboard};
+use objc2_ui_kit::{UIImage, UIPasteboard};
 use velix_platform::{DeviceError, FILE_BYTES, ServiceReply};
 
 /// 文字列がなければ None。OS が利用者に貼り付けの許可を求めることがある。
@@ -24,7 +24,7 @@ pub fn read_image() -> Result<ServiceReply, DeviceError> {
 	let Some(image) = image else {
 		return Ok(ServiceReply::ClipboardImage(None));
 	};
-	let data = UIImagePNGRepresentation(&image).ok_or(DeviceError::Corrupt)?;
+	let data = image.png_representation().ok_or(DeviceError::Corrupt)?;
 
 	if data.len() > FILE_BYTES {
 		return Err(DeviceError::TooLarge);

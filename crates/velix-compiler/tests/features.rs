@@ -48,7 +48,10 @@ fn device_imports_follow_implementation_modules() {
 	assert!(!contains(&copy, "velix/environment"));
 	assert_eq!(
 		copy.package(true, true).unwrap().features,
-		NativeFeatures::default()
+		NativeFeatures {
+			clipboard: true,
+			..NativeFeatures::default()
+		}
 	);
 }
 

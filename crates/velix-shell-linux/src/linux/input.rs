@@ -70,6 +70,7 @@ impl Screen {
 			y: self.cursor.y,
 			button,
 			modifiers: self.modifiers,
+			pen: Default::default(),
 		};
 
 		self.drive(|host| host.engine.handle(Event::Pointer(pointer)));
@@ -155,6 +156,7 @@ impl Screen {
 			y: point.y,
 			button: PointerButton::Primary,
 			modifiers: self.modifiers,
+			pen: Default::default(),
 		};
 
 		if phase == PointerPhase::Down {

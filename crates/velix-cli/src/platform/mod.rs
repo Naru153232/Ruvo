@@ -132,10 +132,6 @@ impl Platform {
 			Platform::Android => Ok(Box::new(android::Android::new(options)?)),
 			Platform::Ios if cfg!(target_os = "macos") => Ok(Box::new(ios::Ios)),
 			Platform::Ios => bail!("ios は macOS 上でのみ実行できます"),
-			_ => bail!(
-				"{} はまだ対応していません。今使えるのは macos、windows、linux、ios、android、web、headless（画面なし）です",
-				self.name()
-			),
 		}
 	}
 }

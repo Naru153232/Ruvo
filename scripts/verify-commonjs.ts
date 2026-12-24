@@ -48,8 +48,11 @@ function failure(...args: string[]): string {
 }
 
 const app = `import { Text, View } from "velix";
+// @ts-ignore: 型定義のない CommonJS を読み込む確認。
 import total, { add } from "sum";
+// @ts-ignore: 型定義のない CommonJS を読み込む確認。
 import label from "label";
+// @ts-ignore: 型定義のない CommonJS を読み込む確認。
 import { double } from "./double.cjs";
 
 export default function App() {

@@ -100,7 +100,8 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 			".velix/\n*.velix-lock\nnode_modules/\ndist/\n.DS_Store\n.env\n",
 		),
 	] {
-		if matches!(file, ".gitignore" | "AGENTS.md") && root.join(file).symlink_metadata().is_ok() {
+		if matches!(file, ".gitignore" | "AGENTS.md") && root.join(file).symlink_metadata().is_ok()
+		{
 			continue;
 		}
 

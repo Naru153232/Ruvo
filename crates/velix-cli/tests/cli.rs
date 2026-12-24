@@ -281,7 +281,7 @@ fn unsupported_platforms_say_so() {
 		.unwrap();
 
 	assert!(!out.status.success());
-	assert!(String::from_utf8_lossy(&out.stderr).contains("まだ対応していません"));
+	assert!(String::from_utf8_lossy(&out.stderr).contains("Windows 上でのみ"));
 }
 
 /// web は wasm と静的ファイルをキャッシュして配信し、接続には全件を送る。

@@ -134,7 +134,10 @@ impl TextView {
 		let is_select_all = action == sel!(selectAll:);
 
 		if action == sel!(paste:) {
-			return Some(self.is_editing() && UIPasteboard::generalPasteboard().hasStrings());
+			// SAFETY: 引数のないプロパティを、メインスレッドで読むだけである。
+			let has_text = unsafe { UIPasteboard::generalPasteboard().hasStrings() };
+
+			return Some(self.is_editing() && has_text);
 		}
 
 		if !is_copy && !is_select_all {

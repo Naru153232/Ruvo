@@ -167,7 +167,7 @@ enum Clip {
 fn clip_rect(clip: &usvg::ClipPath) -> Clip {
 	let transform = clip.transform();
 
-	if clip.clip_path().is_some() || !transform.is_scale_translate() {
+	if clip.clip_path().is_some() || transform.has_skew() {
 		return Clip::Unsupported;
 	}
 

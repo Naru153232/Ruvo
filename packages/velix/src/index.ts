@@ -62,6 +62,6 @@ export { alertDialog, confirmDialog, FeedbackHost, showToast } from "velix/feedb
 export type { AlertOptions, ConfirmOptions, ToastOptions } from "velix/feedback";
 export { Linking } from "velix/linking";
 export { openDatabase } from "velix/database";
-export type { Database, Query, Row, Table } from "velix/database";
+export type { Database, Query, Row as DatabaseRow, Table } from "velix/database";
 export { RefreshView } from "velix/refresh";
 export type { RefreshViewProps } from "velix/refresh";
