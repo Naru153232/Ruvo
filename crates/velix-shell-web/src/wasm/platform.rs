@@ -118,6 +118,34 @@ impl Platform for BrowserPlatform {
 		true
 	}
 
+	/// 組み込んだ再生機能を返す。隠れたタブでも、ブラウザは音声の再生を続ける。
+	#[cfg(any(feature = "media", not(feature = "packaged")))]
+	fn media_support(&self) -> velix_platform::MediaSupport {
+		velix_platform::MediaSupport {
+			audio: cfg!(any(feature = "audio", not(feature = "packaged"))),
+			video: false,
+			background: true,
+		}
+	}
+
+	/// 読み込みを始める。失敗は後から届く。
+	#[cfg(any(feature = "media", not(feature = "packaged")))]
+	fn open_media(
+		&mut self,
+		id: u64,
+		_kind: velix_platform::MediaKind,
+		source: velix_platform::MediaSource,
+	) -> Result<(), DeviceError> {
+		super::media::open(id, &source);
+		Ok(())
+	}
+
+	/// 開いた再生に指示する。変化のイベントは、この呼び出しが終わってから届く。
+	#[cfg(any(feature = "media", not(feature = "packaged")))]
+	fn control_media(&mut self, id: u64, command: velix_platform::MediaCommand) {
+		super::media::control(id, command);
+	}
+
 	/// 振動の対応だけを答える。コピーは SDK がブラウザに直接頼む。
 	fn device_support(&self) -> DeviceSupport {
 		DeviceSupport {

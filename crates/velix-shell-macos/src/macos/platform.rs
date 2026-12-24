@@ -55,6 +55,8 @@ pub struct MacPlatform {
 	storage: Option<velix_storage::FileStorage>,
 	started: Instant,
 	requests: Rc<RefCell<Requests>>,
+	#[cfg(feature = "media")]
+	media: velix_media_apple::Players,
 	#[cfg(feature = "development")]
 	link: Option<Rc<DevLink>>,
 }
@@ -83,6 +85,7 @@ impl MacPlatform {
 	/// 依頼の置き場と、開発サーバーへの接続を受け取って作る。
 	pub fn new(
 		requests: Rc<RefCell<Requests>>,
+		#[cfg(feature = "media")] media: velix_media_apple::Players,
 		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
 	) -> Self {
 		Self {
@@ -90,6 +93,8 @@ impl MacPlatform {
 			#[cfg(any(feature = "storage", feature = "files"))]
 			storage: storage(),
 			requests,
+			#[cfg(feature = "media")]
+			media,
 			#[cfg(feature = "development")]
 			link,
 		}
@@ -218,6 +223,33 @@ impl Platform for MacPlatform {
 			.borrow_mut()
 			.notification
 			.take_if(|request| request.token == token);
+	}
+
+	/// 組み込んだ再生機能を返す。背面のウィンドウでも再生を続ける。
+	#[cfg(feature = "media")]
+	fn media_support(&self) -> velix_platform::MediaSupport {
+		velix_platform::MediaSupport {
+			audio: cfg!(feature = "audio"),
+			video: false,
+			background: true,
+		}
+	}
+
+	/// 準備を始める。AVPlayer は Engine を呼び返さないので、処理の途中でも扱える。
+	#[cfg(feature = "media")]
+	fn open_media(
+		&mut self,
+		id: u64,
+		_kind: velix_platform::MediaKind,
+		source: velix_platform::MediaSource,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.media.open(id, source)
+	}
+
+	/// 開いた再生に指示する。
+	#[cfg(feature = "media")]
+	fn control_media(&mut self, id: u64, command: velix_platform::MediaCommand) {
+		self.media.control(id, command);
 	}
 
 	/// 目的の説明を持つ同梱版だけが対応する。共用の開発ホストには説明を入れない。

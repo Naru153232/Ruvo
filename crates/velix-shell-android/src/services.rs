@@ -107,6 +107,26 @@ pub trait Services {
 		Err(velix_platform::DeviceError::Unavailable)
 	}
 
+	/// 再生を含む構成かを返す。
+	#[cfg(feature = "media")]
+	fn supports_media(&self) -> bool {
+		false
+	}
+
+	/// 準備を始める。変化は、Engine の処理が終わってから UI スレッドで届く。
+	#[cfg(feature = "media")]
+	fn open_media(
+		&self,
+		_id: u64,
+		_source: &velix_platform::MediaSource,
+	) -> Result<(), velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
+
+	/// 開いた再生に指示する。
+	#[cfg(feature = "media")]
+	fn control_media(&self, _id: u64, _command: velix_platform::MediaCommand) {}
+
 	/// 端末にウィジェットを置けるかを調べる。
 	#[cfg(feature = "widgets")]
 	fn supports_widgets(&self) -> bool {

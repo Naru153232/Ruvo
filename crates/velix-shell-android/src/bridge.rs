@@ -10,6 +10,8 @@
 
 #[cfg(feature = "camera")]
 mod camera;
+#[cfg(feature = "media")]
+mod media;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -276,6 +278,28 @@ impl Services for JavaServices {
 			)?
 			.v()
 		});
+	}
+
+	/// 再生を含む構成かを Java に問い合わせる。
+	#[cfg(feature = "media")]
+	fn supports_media(&self) -> bool {
+		media::available(self)
+	}
+
+	/// 準備を Java に頼む。
+	#[cfg(feature = "media")]
+	fn open_media(
+		&self,
+		id: u64,
+		source: &velix_platform::MediaSource,
+	) -> std::result::Result<(), DeviceError> {
+		media::open(self, id, source)
+	}
+
+	/// 開いた再生に指示する。
+	#[cfg(feature = "media")]
+	fn control_media(&self, id: u64, command: velix_platform::MediaCommand) {
+		media::control(self, id, command);
 	}
 
 	/// システムの撮影機能の有無を返す。
@@ -704,6 +728,11 @@ simple_entries! {
 		accuracy: f64, timestamp: jlong) |host| host.location_result(
 			token, code, latitude, longitude, accuracy, timestamp
 		);
+	/// 再生の変化を、同じビューの Engine に渡す。
+	#[cfg(feature = "media")]
+	fn media_event(media: jlong, kind: jint, value: f64, width: jint, height: jint) |host| {
+		host.media_event(media, kind, value, width, height)
+	};
 	/// 許可画面や投稿の結果を同じビューに属する Engine だけに伝える。
 	#[cfg(feature = "notifications")]
 	fn notification_result(token: jlong, code: jint) |host| host.notification_result(token, code);

@@ -108,6 +108,7 @@ impl Driver for Android {
 				camera: features.camera,
 				location: features.location,
 				widgets: features.widgets,
+				audio: features.audio,
 			},
 		)?)
 	}
@@ -145,6 +146,14 @@ impl Driver for Android {
 				"<!-- VELIX_APPROXIMATE_LOCATION -->",
 				if app.location {
 					r#"<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />"#
+				} else {
+					""
+				},
+			)
+			.replace(
+				"<!-- VELIX_INTERNET -->",
+				if app.audio {
+					r#"<uses-permission android:name="android.permission.INTERNET" />"#
 				} else {
 					""
 				},

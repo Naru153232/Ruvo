@@ -8,11 +8,14 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "haptics", "notifications", "camera", "location", "dep:velix-dev-client"]
+development = ["storage", "files", "haptics", "notifications", "camera", "location", "audio", "dep:velix-dev-client"]
 packaged = []
 camera = ["dep:objc2-av-foundation"]
 notifications = ["dep:velix-notifications-apple"]
 location = ["dep:velix-location-apple"]
+audio = ["media"]
+# 音声と動画で共用する再生処理。直接は指定しない。
+media = ["dep:velix-media-apple"]
 storage = ["dep:velix-storage", "velix-storage/settings"]
 files = ["dep:velix-storage", "velix-storage/files"]
 haptics = ["dep:objc2-core-haptics"]
@@ -39,6 +42,7 @@ velix-render-cpu.workspace = true
 velix-render-apple.workspace = true
 velix-notifications-apple = { workspace = true, optional = true }
 velix-location-apple = { workspace = true, optional = true }
+velix-media-apple = { workspace = true, optional = true }
 velix-text-parley.workspace = true
 velix-storage = { workspace = true, optional = true }
 velix-protocol.workspace = true

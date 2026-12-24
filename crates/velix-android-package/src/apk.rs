@@ -20,6 +20,8 @@ pub struct AppFeatures {
 	pub camera: bool,
 	pub location: bool,
 	pub widgets: bool,
+	/// 音声の再生。
+	pub audio: bool,
 }
 
 /// APK に入れる共有ライブラリ。
@@ -188,6 +190,7 @@ impl AndroidSdk {
 					location: false,
 					// ウィジェットの種類はアプリごとのマニフェストで決まる。
 					widgets: false,
+					audio: true,
 				},
 				work,
 				&contents,
@@ -305,6 +308,12 @@ impl AndroidSdk {
 		} else {
 			"null"
 		};
+		let media = if features.audio {
+			files.push(sources.with_file_name("media").join("MediaPlayback.java"));
+			"new MediaPlayback(view, activity, handler)"
+		} else {
+			"null"
+		};
 		let flags = work.join("DeviceFeatures.java");
 		let definitions = format!(
 			"// このホストに組み込む機能。\npackage dev.velix.shell;\nfinal class DeviceFeatures {{\n\
@@ -319,7 +328,10 @@ impl AndroidSdk {
 			 \tstatic VelixView.Positioning location(VelixView view, android.app.Activity activity,\n\
 			 \t\t\tandroid.os.Handler handler) {{ return {location}; }}\n\
 			 \t/** ウィジェットを設定したアプリのみ表示を更新する。 */\n\
-			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n}}\n",
+			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n\
+			 \t/** 音声を再生するアプリのみ再生の窓口を作る。 */\n\
+			 \tstatic VelixView.Media media(VelixView view, android.app.Activity activity,\n\
+			 \t\t\tandroid.os.Handler handler) {{ return {media}; }}\n}}\n",
 			features.storage, features.haptics
 		);
 
