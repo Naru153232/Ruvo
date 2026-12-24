@@ -508,6 +508,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.refresh_input_focus();
 
 		if !input_available(&self.tree, press.target) {
+			// 途中で無効や非表示になった要素にも、ドラッグを終えられるよう取り消しを伝える。
+			if !press.claimed && self.tree.get(press.target).is_some() {
+				let payload = pointer_payload(&self.tree, press.target, &event);
+
+				self.emit(press.target, "pointercancel", payload);
+			}
+
 			return true;
 		}
 
