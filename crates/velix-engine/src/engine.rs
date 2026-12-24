@@ -1,6 +1,7 @@
 //! 共通Engineの入口。ホストから更新とイベントを受け取り、画面を返す。
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use serde_json::{Value, json};
 use velix_platform::{
@@ -68,6 +69,8 @@ pub struct Engine<P, J, T> {
 	/// 受け取った画像ファイルの中身。
 	pub(crate) assets: HashMap<String, Vec<u8>>,
 	pub(crate) next_image: u64,
+	/// `svg` 要素の文書と、それを読んだ結果。
+	pub(crate) svg_cache: HashMap<String, Rc<velix_platform::VectorImage>>,
 	pub(crate) log_limit: crate::log::LogLimit,
 }
 
@@ -152,6 +155,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
+			svg_cache: HashMap::new(),
 			log_limit: Default::default(),
 		};
 		let (storage, files) = engine.platform.storage().map_or((false, false), |s| {
@@ -904,6 +908,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		restyler.run();
 		restyler.advance();
 		restyler.run();
+		self.update_svgs();
 
 		if self.tree.needs_layout {
 			let anchors = measure::anchors(&self.tree);

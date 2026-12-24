@@ -234,7 +234,7 @@ impl Painter<'_> {
 		if !style.text.hidden {
 			match node.tag() {
 				"input" | "textarea" => self.input(id, node, style, rect),
-				"image" => self.image(node, style, rect),
+				"image" | "svg" => self.image(node, style, rect),
 				"canvas" => self.canvas(node, style, rect),
 				"video" => self.video(id, node, rect),
 				_ => {}

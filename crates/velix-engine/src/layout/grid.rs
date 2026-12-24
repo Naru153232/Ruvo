@@ -212,7 +212,9 @@ impl Layouter<'_> {
 
 					let ratio = self.aspect_ratio(*child, &style);
 
-					(style, ratio, self.tree.nodes[child].tag() == "image")
+					let is_image = matches!(self.tree.nodes[child].tag(), "image" | "svg");
+
+					(style, ratio, is_image)
 				}
 				Item::Run(_) => (Rc::default(), None, false),
 			};

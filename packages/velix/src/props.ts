@@ -45,6 +45,15 @@ function propValue(name: string, value: unknown): PropValue {
 			.join("; ");
 	}
 
+	// npm の部品が渡す関数や ref は、Engine では使えない。
+	if (typeof value === "function") {
+		return null;
+	}
+
+	if (name === "dangerouslySetInnerHTML") {
+		return String((value as { __html?: unknown }).__html ?? "");
+	}
+
 	return String(value);
 }
 
@@ -57,7 +66,8 @@ export function styleText(style: unknown): string {
 
 /** Engine に送る属性かどうか。 */
 const isProp = (name: string) =>
-	name !== "children" && name !== "key" && name !== "className" && !/^on[A-Z]/.test(name);
+	name !== "children" && name !== "key" && name !== "ref" && name !== "className" &&
+	!/^on[A-Z]/.test(name);
 
 /** `className` は `class` の別名。 */
 function withClass(props: Record<string, any>): Record<string, any> {

@@ -306,7 +306,7 @@ impl Layouter<'_> {
 
 				Some(self.line_height(style) * rows as f32)
 			}
-			"image" => {
+			"image" | "svg" => {
 				let ratio = self.aspect_ratio(id, style)?;
 
 				Some((constraint.width - edges.x()).max(0.0) / ratio)
