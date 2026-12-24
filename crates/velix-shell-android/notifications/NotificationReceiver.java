@@ -77,6 +77,7 @@ public final class NotificationReceiver extends BroadcastReceiver {
 				.setData(Uri.fromParts("velix-notification", tag(id), null))
 				.putExtra(MainActivity.NOTIFICATION_ID, id)
 				.putExtra(MainActivity.NOTIFICATION_LINK, link)
+				.putExtra(MainActivity.NOTIFICATION_KEY, MainActivity.notificationKey(context))
 				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 		Notification.Builder item = new Notification.Builder(context, CHANNEL)
 				.setSmallIcon(android.R.drawable.ic_dialog_info)

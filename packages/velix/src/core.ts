@@ -2,11 +2,13 @@
 import type { Component, ElementProps } from "velix/jsx-runtime";
 
 export { __velixStart, getViewport, onAppEvent, render, useViewport } from "velix/app";
-export { createElement, ErrorBoundary, Fragment } from "velix/jsx-runtime";
+export { createElement, ErrorBoundary, Fragment, memo, Suspense } from "velix/jsx-runtime";
 export type {
 	Child,
 	ClickEvent,
 	Component,
+	ElementHandle,
+	ElementRef,
 	ErrorBoundaryProps,
 	FocusEvent,
 	GestureEvent,
@@ -17,6 +19,7 @@ export type {
 	Role,
 	ScrollEvent,
 	Style,
+	SuspenseProps,
 	VNode,
 } from "velix/jsx-runtime";
 export type { AppEvent, Fold, Insets, State, Viewport } from "velix/runtime";

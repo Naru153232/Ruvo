@@ -146,6 +146,10 @@ impl Host {
 		for outcome in outcomes {
 			match outcome {
 				Outcome::Reply(token, result) => self.engine.complete_service(token, result),
+				#[cfg(feature = "notifications")]
+				Outcome::Notification(token, result) => {
+					self.engine.complete_notification(token, result);
+				}
 				Outcome::Event { module, name, data } => {
 					self.engine.native_event(&module, &name, &data);
 				}

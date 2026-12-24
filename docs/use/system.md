@@ -25,6 +25,6 @@ export default function App() {
 | `connectivity()` / `onConnectivityChange` | つながっているか、通信料のかかる回線か、省データモードか |
 | `brightness()` / `setBrightness(value)` | 画面の明るさ (0 から 1) |
 | `openSettings()` | このアプリの設定画面を開く |
-| `openURL(url)` | https、mailto、tel、sms、facetime、maps、itms-apps を OS で開く |
+| `openURL(url)` | https、mailto、tel、sms、facetime、maps、itms-apps を OS で開く。押下の処理の中で呼ぶ |
 | `appIcon()` / `setAppIcon(name)` | 別のアイコンへの切り替え (アイコンの登録は未対応) |
 | `setIdleTimerDisabled(disabled)` | 自動ロックを止める |

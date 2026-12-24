@@ -79,6 +79,8 @@ export class Images {
 		let error = "";
 
 		try {
+			// 画面の URL を画像の配信元に知らせない。
+			image.referrerPolicy = "no-referrer";
 			image.src = url;
 			await image.decode();
 		} catch {

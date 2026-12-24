@@ -1,5 +1,6 @@
 // velix/resource。非同期の読み込みを、値、失敗、読み込み中の状態としてコンポーネントで扱う。
-import { useEffect, useState } from "velix/state";
+import { Suspended } from "velix/jsx-runtime";
+import { renderingScope, useEffect, useState } from "velix/state";
 
 export type Resource<T> = {
 	/** 最後に成功した値。読み直している間も残す。 */
@@ -9,6 +10,11 @@ export type Resource<T> = {
 	readonly loading: boolean;
 	/** 同じ条件で読み直す。 */
 	reload(): void;
+	/**
+	 * 値を返す。最初の読み込み中は `<Suspense>` の fallback を表示させ、失敗は
+	 * ErrorBoundary に届ける。`useResource` を呼んだ部品より下の部品で呼ぶ。
+	 */
+	read(): T;
 };
 
 type Status<T> = { data: T | undefined; error: unknown; loading: boolean };
@@ -30,6 +36,7 @@ export function useResource<T>(
 		loading: true,
 	});
 	const [version, setVersion] = useState(0);
+	const owner = renderingScope();
 
 	useEffect(() => {
 		const signal = { aborted: false };
@@ -63,5 +70,25 @@ export function useResource<T>(
 		error: status.error,
 		loading: status.loading,
 		reload: () => setVersion((previous) => previous + 1),
+		read: () => {
+			// 呼んだ部品が待つと state ごと作り直され、読み込みが始まらない。
+			if (renderingScope() === owner) {
+				throw new Error("velix: read() は useResource を呼んだ部品より下の部品で呼びます");
+			}
+
+			if (status.data !== undefined) {
+				return status.data;
+			}
+
+			if (status.loading) {
+				throw new Suspended();
+			}
+
+			if (status.error !== undefined) {
+				throw status.error;
+			}
+
+			return status.data as T;
+		},
 	};
 }

@@ -34,6 +34,8 @@ pub struct Node {
 	pub layout: NodeLayout,
 }
 
+// ほとんどのノードは要素なので、箱に入れて確保と参照を増やすより、大きさの差をそのままにする。
+#[allow(clippy::large_enum_variant)]
 pub enum Content {
 	Text(String),
 	Element(ElementData),
@@ -129,6 +131,8 @@ pub struct Tree {
 	pub interaction: Interaction,
 	/// 戻る操作を受ける画面や重ねた部品。後に指定したものほど手前とみなす。
 	pub back_targets: Vec<NodeId>,
+	/// フォーカスと読み上げを中に閉じ込める、重ねた部品。
+	pub modals: Vec<NodeId>,
 	/// フォーカスした要素が消えたときに、代わりを探す範囲。次の確認で使う。
 	pub focus_return: Option<NodeId>,
 	/// スタイルを計算し直す要素と、その範囲。
@@ -317,6 +321,13 @@ impl Tree {
 		let is_multiline = (element.editor.as_ref()).is_some_and(|editor| editor.is_multiline());
 
 		match name {
+			"data-velix-modal" => {
+				self.modals.retain(|target| *target != id);
+
+				if value.as_bool() == Some(true) {
+					self.modals.push(id);
+				}
+			}
 			"class" => element.classes = text.split_whitespace().map(Rc::from).collect(),
 			"velixBack" => {
 				self.back_targets.retain(|target| *target != id);
@@ -410,6 +421,7 @@ impl Tree {
 			}
 
 			self.back_targets.retain(|target| *target != id);
+			self.modals.retain(|target| *target != id);
 
 			self.out_of_flow.remove(&id);
 			self.moving.remove(&id);

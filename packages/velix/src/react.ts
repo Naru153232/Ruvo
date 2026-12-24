@@ -1,11 +1,13 @@
 // npm の部品が `react` から読む名前を、Velix の機能で用意する。React の実装は含まない。
 // 対象はアイコンのように SVG とフックだけで作られた部品で、DOM とクラスの部品は動かない。
-import { createElement as createNode, Fragment, jsx } from "velix/jsx-runtime";
+import { createElement as createNode, Fragment, jsx, memo, Suspense } from "velix/jsx-runtime";
 import type { Child, Component, ElementProps, Key, Style, VNode } from "velix/jsx-runtime";
 import * as hooks from "velix/state";
+import { lazy } from "velix/suspense";
 import type { Context as VelixContext } from "velix/state";
 
-export { Fragment, jsx, jsxs } from "velix/jsx-runtime";
+export { Fragment, jsx, jsxs, Suspense } from "velix/jsx-runtime";
+export { lazy, memo };
 export type { Key } from "velix/jsx-runtime";
 export {
 	useCallback,
@@ -54,7 +56,8 @@ export function createElement(
 ): VNode {
 	const node = createNode(type, props ?? null, ...(children as Child[]));
 
-	if (typeof type === "string") {
+	// npm の SVG の部品が渡す `ref` は、DOM の要素を前提にするので渡さない。
+	if (type === "svg") {
 		delete node.props.ref;
 	}
 
@@ -78,11 +81,6 @@ export function forwardRef<T, P = {}>(
 
 		return render(rest as unknown as P, ref);
 	};
-}
-
-/** Velix は変わった範囲だけを評価するので、部品をそのまま返す。 */
-export function memo<P>(component: Component<P>): Component<P> {
-	return component;
 }
 
 /** 部品の間で値を届ける入れ物を作る。 */
@@ -148,11 +146,13 @@ export const Children = {
 const React = {
 	Children,
 	Fragment,
+	Suspense,
 	cloneElement,
 	createContext,
 	createElement,
 	forwardRef,
 	isValidElement,
+	lazy,
 	memo,
 	useCallback: hooks.useCallback,
 	useContext: hooks.useContext,

@@ -39,4 +39,4 @@ Velix 0.1.0 では、自分が内容を確認したアプリ、SDK、依存パ�
 
 再現する OS、Velix の版、最小の入力と発生した現象を記録してください。秘密や公開すべきでない情報は公開の課題やテストに含めず、リポジトリの管理者へ非公開で相談してください。
 
-[開発用の接続](dev-update-flow.md) ・ [依存の記録](../DEPENDENCIES.md) ・ [設計判断](decisions/packaging.md)
+[セキュリティの検証記録](security-review.md) ・ [開発用の接続](dev-update-flow.md) ・ [依存の記録](../DEPENDENCIES.md) ・ [設計判断](decisions/packaging.md)

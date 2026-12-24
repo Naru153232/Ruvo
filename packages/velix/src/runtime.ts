@@ -167,6 +167,8 @@ export type Runtime = {
 	/** 保存した画面履歴を読み終えたか。再評価では読み直さない。 */
 	historyRead?: boolean;
 	flush?: () => void;
+	/** 描き直しの後に Engine へ送る、要素への操作。 */
+	commands?: unknown[][];
 };
 
 const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -203,6 +205,8 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 export type Pass = {
 	ops: unknown[][];
 	effects: Array<() => void>;
+	/** `ref` に要素を渡す処理。effect より先に行う。 */
+	attach: Array<() => void>;
 	cleanups: Array<() => void>;
 	/** 依存にかかわらず、すべてのコンポーネントを評価する。 */
 	full: boolean;
@@ -249,6 +253,29 @@ function settle(errors: unknown[]): void {
 		}
 
 		runEffects(errors);
+	}
+
+	sendCommands();
+}
+
+/** ためた要素への操作を送る。 */
+function sendCommands(): void {
+	const commands = runtime.commands;
+
+	if (commands?.length) {
+		runtime.commands = [];
+		runtime.engine?.commit(commands);
+	}
+}
+
+/**
+ * 要素への操作を頼む。state の変更で増える要素にも届くよう、処理中は描き直した後に送る。
+ */
+export function command(op: unknown[]): void {
+	(runtime.commands ??= []).push(op);
+
+	if (!runtime.busy) {
+		sendCommands();
 	}
 }
 

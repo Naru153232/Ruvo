@@ -8,7 +8,7 @@ use velix_text_parley::ParleyText;
 fn draw(scale: f32, commands: Vec<Command>) -> impl Fn(u32, u32) -> [u8; 4] {
 	let mut renderer = CpuRenderer::new();
 
-	assert!(renderer.set_image(7, 2, 1, &[255, 0, 0, 255, 0, 0, 255, 255]));
+	assert!(renderer.set_image(7, 2, 1, [255, 0, 0, 255, 0, 0, 255, 255]));
 	let scene = Scene {
 		size: Size {
 			width: 10.0,

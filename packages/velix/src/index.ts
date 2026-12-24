@@ -34,8 +34,8 @@ export type {
 	CanvasStop,
 	CanvasText,
 } from "velix/canvas";
-export { Checkbox, Icon, Progress, Radio, Slider, Spinner, Switch } from "velix/controls";
-export type { IconProps, ProgressProps, SliderProps, ToggleProps } from "velix/controls";
+export { Checkbox, Icon, Progress, Radio, Skeleton, Slider, Spinner, Switch } from "velix/controls";
+export type { IconProps, ProgressProps, SkeletonProps, SliderProps, ToggleProps } from "velix/controls";
 export { ContextMenu } from "velix/context-menu";
 export type { ContextMenuItem, ContextMenuProps } from "velix/context-menu";
 export { Dialog, Drawer, Modal, Sheet } from "velix/overlay";
@@ -59,6 +59,8 @@ export { createTheme } from "velix/theme";
 export type { Theme, ThemeMode } from "velix/theme";
 export { useResource } from "velix/resource";
 export type { LoadSignal, Resource } from "velix/resource";
+export { createResource, lazy } from "velix/suspense";
+export type { LazyComponent, ResourceCache } from "velix/suspense";
 export { persisted } from "velix/persisted";
 export type { Persisted } from "velix/persisted";
 export { alertDialog, confirmDialog, FeedbackHost, showToast } from "velix/feedback";

@@ -135,3 +135,7 @@ const stop = Notifications.onPress(({ id, link }) => console.log(id, link));
 一件の識別子は `velix.local` に固定しています。通知の表示方法や同じ識別子の扱いは OS によって異なります。識別子を省いた場合の名前です。サーバーからのプッシュ配信には対応していません。開発ホストはほかのプロジェクトと許可状態を共有し得ます。別々に試すにはアプリごとに識別子を指定してビルドしてください。
 
 [設計判断](../decisions/notifications.md) ・ [仮想端末での検査](../mobile-testing.md) ・ [SDK の実装](../../packages/velix/src/notifications.ts)
+
+## Windows と Linux
+
+`Notifications.show` と、日時、バッジ、リンクを指定しない投稿に対応します。許可の確認画面はなく、状態は常に許可です。予約、取り消し、バッジ、押したときの受け取りは `Unavailable` です。

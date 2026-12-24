@@ -111,6 +111,14 @@ impl Reader<'_> {
 				.map(Value::from)
 				.ok_or_else(|| self.error(start, "文字列が不正です")),
 			Expression::BooleanLiteral(b) => Ok(Value::Bool(b.value)),
+			// 整数は `buildNumber` などで整数として読めるように、整数のまま渡す。
+			Expression::NumericLiteral(n) if n.value.is_finite() => {
+				Ok(if n.value.fract() == 0.0 && n.value.abs() < 9e15 {
+					Value::from(n.value as i64)
+				} else {
+					Value::from(n.value)
+				})
+			}
 			Expression::ArrayExpression(array) => {
 				let mut values = Vec::new();
 
@@ -157,7 +165,7 @@ impl Reader<'_> {
 			}
 			_ => Err(self.error(
 				start,
-				"設定値には文字列、真偽値、配列、オブジェクトを使用してください",
+				"設定値には文字列、数値、真偽値、配列、オブジェクトを使用してください",
 			)),
 		}
 	}

@@ -1,10 +1,10 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
-import { ErrorBoundary, Fragment } from "velix/jsx-runtime";
-import type { Child, VNode } from "velix/jsx-runtime";
+import { ErrorBoundary, Fragment, Suspended, Suspense } from "velix/jsx-runtime";
+import type { Child, ElementHandle, ElementRef, Memoized, VNode } from "velix/jsx-runtime";
 import { observe, outdated, raise, read, retain, runAll, settle, unwatch, watch } from "velix/reactive";
 import type { Dependencies, Reads, Scope } from "velix/reactive";
 import { diffProps } from "velix/props";
-import { runtime, setFlush } from "velix/runtime";
+import { command, runtime, setFlush } from "velix/runtime";
 import type { Hooks, Instance, Pass, State, StateCell } from "velix/runtime";
 import { runComponent, state } from "velix/state";
 
@@ -34,6 +34,7 @@ function createPass(full: boolean): Pass {
 	return {
 		ops: [],
 		effects: [],
+		attach: [],
 		cleanups: [],
 		full,
 		stale,
@@ -100,7 +101,7 @@ export function flush(full = true): void {
 
 	const errors: unknown[] = [];
 
-	runAll([...pass.cleanups, ...pass.effects], errors);
+	runAll([...pass.cleanups, ...pass.attach, ...pass.effects], errors);
 	raise(errors);
 }
 
@@ -280,7 +281,7 @@ function reuseLeaf(
 }
 
 /**
- * 同じ関数に同じ文字や数などを渡す場合だけ true を返す。オブジェクトと関数は中身の変更を
+ * 同じ文字や数などと、同じ参照の関数だけを渡す場合に true を返す。オブジェクトは中身の変更を
  * 判断できない。アクセサーは前回と異なる値を返し得るため、どちらにあっても評価する。
  */
 function sameProps(before: VNode["props"], props: VNode["props"]): boolean {
@@ -302,16 +303,17 @@ function sameProps(before: VNode["props"], props: VNode["props"]): boolean {
 			return false;
 		}
 
-		if (typeof own.value === "function") {
-			return false;
-		}
-
 		if (typeof own.value === "object" && own.value !== null) {
 			return false;
 		}
 
 		return Object.is(own.value, old.value);
 	});
+}
+
+/** `memo` の部品は指定の比べ方を使い、ほかは [`sameProps`] で比べる。 */
+function unchanged(type: Memoized, before: VNode["props"], props: VNode["props"]): boolean {
+	return type.$$memo ? type.$$memo(before, props) : sameProps(before, props);
 }
 
 /** コンポーネントを呼び出し、その要素の getter も含めて読んだ状態を記録する。 */
@@ -359,11 +361,12 @@ type Failure = { error: unknown } | null;
 
 /** 途中で失敗した評価が加えた操作を取り消すための位置。 */
 function mark(pass: Pass): () => void {
-	const { ops, effects, cleanups, evaluated, released, scope } = pass;
-	const lengths = [ops, effects, cleanups, evaluated, released].map((list) => list.length);
+	const { ops, effects, attach, cleanups, evaluated, released, scope } = pass;
+	const lists = [ops, effects, attach, cleanups, evaluated, released];
+	const lengths = lists.map((list) => list.length);
 
 	return () => {
-		[ops, effects, cleanups, evaluated, released].forEach((list, i) => {
+		lists.forEach((list, i) => {
 			list.length = lengths[i]!;
 		});
 		pass.scope = scope;
@@ -402,6 +405,11 @@ function boundary(pass: Pass, node: VNode, before: Group | null, partial = false
 		try {
 			return work();
 		} catch (error) {
+			// 読み込み待ちは失敗ではないため、外側の Suspense に届ける。
+			if (error instanceof Suspended) {
+				throw error;
+			}
+
 			restore();
 			failure.value = { error };
 			onError?.(error);
@@ -435,6 +443,46 @@ function boundary(pass: Pass, node: VNode, before: Group | null, partial = false
 	return instance;
 }
 
+/**
+ * 子が読み込みを待つ間は `fallback` を表示する。評価のたびに子を作り直して試すため、
+ * 読み込みが終われば子に切り替わる。待つ間に外れた子の state は残らない。
+ */
+function suspense(pass: Pass, node: VNode, before: Group | null): Instance {
+	const outer = pass.scope;
+	const scope: Scope = before?.scope ?? { parent: outer, dependencies: new Map() };
+
+	pass.scope = scope;
+
+	const instance = track(pass, scope, before !== null, () => {
+		const previous = before?.children ?? [];
+		const restore = mark(pass);
+		let children: Instance[];
+
+		try {
+			children = reconcileList(pass, previous, [node.props.children]);
+		} catch (error) {
+			if (!(error instanceof Suspended)) {
+				throw error;
+			}
+
+			restore();
+			pass.scope = scope;
+			error.wait();
+			children = reconcileList(pass, previous, [
+				{ type: Fragment, props: { children: node.props.fallback }, key: "velix-loading" },
+			]);
+		}
+
+		const hooks: Hooks = new Map();
+
+		return { kind: "group", type: node.type, key: node.key, hooks, children, node, scope };
+	});
+
+	pass.scope = outer;
+
+	return instance;
+}
+
 /** 要素の指定が変わらない部分から、予約された範囲だけを探して評価する。 */
 function revisit(pass: Pass, instance: Instance): Instance {
 	if (instance.kind === "empty" || instance.kind === "text") {
@@ -445,11 +493,18 @@ function revisit(pass: Pass, instance: Instance): Instance {
 		if (pass.stale.has(instance.scope)) {
 			return instance.node.type === ErrorBoundary
 				? boundary(pass, instance.node, instance)
-				: evaluate(pass, instance.node, instance);
+				: instance.node.type === Suspense
+					? suspense(pass, instance.node, instance)
+					: evaluate(pass, instance.node, instance);
 		}
 
 		if (!pass.path.has(instance.scope)) {
 			return instance;
+		}
+
+		// 子が読み込み待ちになった通知を依存に残せるよう、Suspense は全体を比べる。
+		if (instance.node.type === Suspense) {
+			return suspense(pass, instance.node, instance);
 		}
 
 		// 子だけを評価する場合の例外も受け止める。
@@ -504,6 +559,10 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 			return boundary(pass, node, before);
 		}
 
+		if (node.type === Suspense) {
+			return suspense(pass, node, before);
+		}
+
 		if (node.type === Fragment) {
 			const children = reconcileList(pass, before?.children ?? [], toList(node.props.children));
 			const { type, key } = node;
@@ -517,7 +576,8 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 			!pass.full &&
 			!pass.stale.has(before.scope) &&
 			(before.node === node ||
-				(before.type === node.type && sameProps(before.node.props, node.props)));
+				(before.type === node.type &&
+					unchanged(node.type as Memoized, before.node.props, node.props)));
 
 		return kept ? revisit(pass, before) : evaluate(pass, node, before);
 	}
@@ -546,6 +606,11 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 	}
 
 	diffProps(pass, id, before?.props ?? {}, props);
+
+	if (props.ref !== before?.props.ref) {
+		moveRef(pass, id, before?.props.ref, props.ref);
+	}
+
 	const children = reconcileList(pass, before?.children ?? [], toList(props.children));
 
 	if (!before || !sameOrder(before.children, children)) {
@@ -583,6 +648,40 @@ function sameOrder(before: Instance[], next: Instance[]): boolean {
 	}
 
 	return true;
+}
+
+/** 要素への操作を作る。 */
+function handle(id: number): ElementHandle {
+	return {
+		focus: () => command(["command", id, "focus"]),
+		blur: () => command(["command", id, "blur"]),
+		scrollTo: ({ x, y }) => command(["command", id, "scrollTo", x ?? null, y ?? null]),
+		scrollToEnd: () => command(["command", id, "scrollToEnd"]),
+	};
+}
+
+/** 前の `ref` を空にし、新しい `ref` に要素を渡す。 */
+function moveRef(
+	pass: Pass,
+	id: number,
+	before: ElementRef | undefined,
+	after: ElementRef | undefined,
+): void {
+	const set = (ref: ElementRef, value: ElementHandle | null): void => {
+		if (typeof ref === "function") {
+			ref(value);
+		} else {
+			ref.current = value;
+		}
+	};
+
+	if (before) {
+		pass.cleanups.push(() => set(before, null));
+	}
+
+	if (after) {
+		pass.attach.push(() => set(after, handle(id)));
+	}
 }
 
 /** 子の指定を配列にする。 */
@@ -765,6 +864,10 @@ function collectCleanups(pass: Pass, instance: Instance): void {
 	}
 
 	instance.children.forEach((child) => collectCleanups(pass, child));
+
+	if (instance.kind === "host" && instance.props.ref) {
+		moveRef(pass, instance.id, instance.props.ref, undefined);
+	}
 
 	if (instance.kind !== "group") {
 		return;

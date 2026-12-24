@@ -146,7 +146,7 @@ fn replaced_images_are_redrawn() {
 	let mut kept = renderer();
 
 	kept.draw(&picture);
-	assert!(kept.set_image(PICTURE, 1, 1, &[0, 255, 0, 255]));
+	assert!(kept.set_image(PICTURE, 1, 1, [0, 255, 0, 255]));
 
 	let green = kept.draw(&picture).pixels.to_vec();
 	let at = (70 * 320 + 70) * 4;
@@ -182,7 +182,7 @@ fn whole_screen_changes_redraw_everything() {
 	assert_eq!(whole(&kept), 90 * 120);
 
 	kept.trim();
-	assert!(kept.set_image(PICTURE, 1, 1, &[0, 255, 0, 255]));
+	assert!(kept.set_image(PICTURE, 1, 1, [0, 255, 0, 255]));
 	kept.draw(&picture);
 	assert_eq!(whole(&kept), 90 * 120);
 }

@@ -5,6 +5,9 @@
 //!
 //! 開発サーバーから届くコードは、ここでは扱わない。
 
+// 開発版は同梱した中身を使わないので、未使用の警告を出さない。
+#![cfg_attr(feature = "development", allow(dead_code))]
+
 use std::cell::Cell;
 use std::fs;
 use std::io;

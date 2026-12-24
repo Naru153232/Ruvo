@@ -292,6 +292,23 @@ textarea:focus {
 	}
 }
 
+.velix-skeleton {
+	flex-shrink: 0;
+	border-radius: 6px;
+	background-color: #e5e7eb;
+	animation: velix-pulse 1.4s ease-in-out infinite;
+}
+
+.velix-skeleton-lines {
+	gap: 8px;
+}
+
+@keyframes velix-pulse {
+	50% {
+		opacity: 0.45;
+	}
+}
+
 /* SDK の部品(packages/velix/src/overlay.ts)が付けるクラス。 */
 .velix-overlay {
 	position: fixed;

@@ -22,3 +22,11 @@ fn never_shrinks_to_nothing() {
 	assert_eq!(fit(1_000_000, 1), Some((4096, 1)));
 	assert_eq!(fit(0, 10), None);
 }
+
+/// 展開するとメモリを使い切る大きさは、縮める前に断る。
+#[test]
+fn refuses_huge_pictures() {
+	assert_eq!(fit(10_000, 10_000), Some((MAX_SIDE, MAX_SIDE)));
+	assert_eq!(fit(60_000, 60_000), None);
+	assert_eq!(fit(usize::MAX, 2), None);
+}

@@ -10,6 +10,7 @@ use velix_platform::{
 };
 use velix_protocol::{EngineError, EngineMessage, Update};
 
+use crate::commands::Command;
 use crate::css::cascade::StyleSet;
 use crate::css::style::TextScale;
 use crate::device::Gesture;
@@ -62,6 +63,7 @@ pub struct Engine<P, J, T> {
 	location: crate::location::Location,
 	/// 通信、機密情報、本人確認と共有の結果待ち。
 	services: crate::service::Services,
+	pub(crate) remote_images: crate::remote_image::RemoteImages,
 	/// 開いている音声と動画。
 	media: crate::media::Media,
 	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
@@ -69,6 +71,9 @@ pub struct Engine<P, J, T> {
 	/// 受け取った画像ファイルの中身。
 	pub(crate) assets: HashMap<String, Vec<u8>>,
 	pub(crate) next_image: u64,
+	pub(crate) commands: Vec<(NodeId, Command)>,
+	/// 開いている重ねた部品と、開く前のフォーカス。
+	pub(crate) modal_stack: Vec<(NodeId, Option<NodeId>)>,
 	/// `svg` 要素の文書と、それを読んだ結果。
 	pub(crate) svg_cache: HashMap<String, Rc<velix_platform::VectorImage>>,
 	pub(crate) log_limit: crate::log::LogLimit,
@@ -151,10 +156,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			notifications: Default::default(),
 			location: Default::default(),
 			services: Default::default(),
+			remote_images: Default::default(),
 			media: Default::default(),
 			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
+			commands: Vec::new(),
+			modal_stack: Vec::new(),
 			svg_cache: HashMap::new(),
 			log_limit: Default::default(),
 		};
@@ -332,8 +340,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 利用者が押した通知を伝える。リンクが付いていれば、リンク起動と同じく画面を開く。
 	///
-	/// 通知はこのアプリが出したものだけが届くが、Android では同じ形の依頼をほかのアプリも
-	/// 送れる。識別子とリンクの形を確かめ、開いてよい画面はアプリの Router が調べる。
+	/// このアプリが出した通知かはホストが確かめる。ここでは識別子とリンクの形を確かめ、
+	/// 開いてよい画面はアプリの Router が調べる。
 	pub fn open_notification(&mut self, id: Option<&str>, link: Option<&str>) {
 		let id = id.filter(|id| crate::notifications::valid_id(id));
 		let link = link.filter(|url| {
@@ -401,6 +409,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		token: u64,
 		result: Result<velix_platform::ServiceReply, velix_platform::DeviceError>,
 	) {
+		if self.remote_images.owns(token) {
+			self.finish_remote_image(token, result);
+			return self.settle();
+		}
+
 		match self
 			.services
 			.complete(&mut self.js, self.platform.now(), token, result)
@@ -770,6 +783,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			("remove", _) => self.tree.remove(target),
 			("root", _) => self.tree.set_root(target),
+			("command", Some(name)) => {
+				let number = |index: usize| op.get(index).and_then(Value::as_f64).map(|v| v as f32);
+				let command = match name {
+					"focus" => Command::Focus,
+					"blur" => Command::Blur,
+					"scrollTo" => Command::ScrollTo(number(3), number(4)),
+					"scrollToEnd" => Command::ScrollToEnd,
+					_ => return,
+				};
+
+				self.commands.push((target, command));
+			}
 			_ => {}
 		}
 	}
@@ -859,6 +884,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.update_layout(now);
+		self.sync_modal();
+		self.run_commands();
 		self.emit_measures();
 		self.report_clamped();
 		self.after_layout();

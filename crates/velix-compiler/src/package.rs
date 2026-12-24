@@ -67,6 +67,15 @@ impl UpdateSet {
 			features.widgets |= module.id == "velix/widgets";
 			features.native.mark(&module.id);
 			features.mark_code(&module.code);
+
+			// `Image` は `velix/network` なしで https の画像を取得するので、通信と展開の機能を入れる。
+			if !module.id.starts_with("velix") && module.code.contains("https://") {
+				features.network = true;
+				features.png = true;
+				features.jpeg = true;
+				features.gif = true;
+				features.webp = true;
+			}
 			features.native.app |= crate::native_code::is_native(&module.id);
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));

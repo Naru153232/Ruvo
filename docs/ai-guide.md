@@ -35,6 +35,7 @@ export default function App() {
 | `list.value.push(x)` | `list.value = [...list.value, x]`（中身を書き換えても描き直さない） |
 | 条件の中で `state` や `useState` などのフック | コンポーネントの中では毎回同じ順序で呼ぶ |
 
+- フォーカスとスクロールは `ref` で操作します（`const list = useRef<ElementHandle | null>(null)` を `<ScrollView ref={list}>` に渡し、`list.current?.scrollToEnd()`）。`focus()`、`blur()`、`scrollTo({ y: 0 })` もあります。
 - `onPress` と `onClick` はクリックとタップです。`disabled` で止めます。
 - 並びが変わる要素には `key` を付けます。
 - 簡略化した属性 `center` `gap` `padding` `size` `weight` はどの要素でも使えます。
@@ -73,6 +74,8 @@ export default function App() {
 | `ContextMenu` | `items={[{ label, onPress, disabled, destructive }]}` |
 | `Canvas` | `commands`（図形、文字、画像の配列） |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
+| `Suspense` | `fallback={…}`（子の読み込みを待つ） |
+| `Skeleton` | `width` `height` `radius` `lines`（読み込み中の形） |
 | `FeedbackHost` | `showToast` や `confirmDialog` を使うときに画面の根へ置く |
 
 ## 状態と機能（`velix` から読み込む）
@@ -81,10 +84,13 @@ export default function App() {
 |---|---|
 | `state(初期値)` | `.value` を読み書きする |
 | `useState` `useEffect` `useRef` `useMemo` `useCallback` `useReducer` | React と同じ形（`useMemo` と `useCallback` の依存配列は必須） |
+| `memo` | 属性が同じ参照の間は子を評価し直さない（関数は `useCallback` で固定する） |
 | `createContext` `useContext` | `<Ctx.Provider value={…}>` で囲み、中の部品で読む |
 | `computed(fn)` `effect(fn)` `batch(fn)` | 計算値、副作用、まとめて更新 |
 | `persisted(key, 初期値)` | 保存する状態。ファイルの直下で作る |
-| `useResource(load, deps)` | `{ data, error, loading, reload }` |
+| `useResource(load, deps)` | `{ data, error, loading, reload, read }`。`read()` は下の部品で呼ぶと `Suspense` が待つ |
+| `createResource(load)` | `read(key)` `preload(key)` `reload(key)`。ファイルの直下で作る |
+| `lazy(() => import("./X"))` | 遅延読み込みの部品。`preload()`。`Suspense` で囲む。ファイルの直下で作る |
 | `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `submit` |
 | `createI18n` `createTheme` | 多言語(複数形、`i18n.direction`、`formatNumber` / `formatCurrency` / `formatDate`)、配色。`createTheme` はファイルの直下で作る |
 | `showToast` `alertDialog` `confirmDialog` | 通知と確認 |

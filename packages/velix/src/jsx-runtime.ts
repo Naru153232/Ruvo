@@ -24,6 +24,57 @@ export type ErrorBoundaryProps = {
 /** 子の描画で投げられた例外を受け止める。`Fragment` と同じく実体は目印。 */
 export const ErrorBoundary: Component<ErrorBoundaryProps> = Symbol.for("velix.boundary") as never;
 
+export type SuspenseProps = {
+	children?: Child;
+	/** 子の読み込みが終わるまで代わりに表示する。 */
+	fallback: Child;
+};
+
+/** 子が読み込みを待つ間、`fallback` を表示する。`Fragment` と同じく実体は目印。 */
+export const Suspense: Component<SuspenseProps> = Symbol.for("velix.suspense") as never;
+
+/** 読み込みを待つ部品が投げる合図。一番近い `Suspense` が受け止める。 */
+export class Suspended extends Error {
+	/** 読み込みの完了を知らせる状態を読む。`Suspense` が呼んで、描き直しを受け取る。 */
+	readonly wait: () => void;
+
+	constructor(wait: () => void = () => {}) {
+		super("velix: 読み込みを待つ部品は <Suspense> の中に置いてください");
+		this.wait = wait;
+	}
+}
+
+/** [`memo`] が作る部品。 */
+export type Memoized = { $$memo?: (before: any, next: any) => boolean };
+
+/** 属性ごとの値が、すべて同じ参照かを返す。 */
+function shallowEqual(before: Record<string, unknown>, next: Record<string, unknown>): boolean {
+	const names = Object.keys(next);
+
+	return (
+		names.length === Object.keys(before).length &&
+		names.every((name) => Object.hasOwn(before, name) && Object.is(before[name], next[name]))
+	);
+}
+
+/**
+ * 属性が変わらない間は評価し直さない部品を作る。配列とオブジェクトも参照で比べるので、
+ * 中身を書き換えずに新しい値を渡す。`equal` で比べ方を指定できる。
+ */
+export function memo<P>(
+	component: Component<P>,
+	equal: (before: P, next: P) => boolean = shallowEqual as never,
+): Component<P> {
+	const wrapper = (props: P): Child => component(props);
+
+	// コードを保存しても state を引き継げるように、元の部品の識別子を使う。
+	Object.defineProperty(wrapper, "$$velix", {
+		get: () => (component as { $$velix?: string }).$$velix,
+	});
+
+	return Object.assign(wrapper, { $$memo: equal });
+}
+
 /** JSX 要素を作る。 */
 export function jsx(type: VNode["type"], props: Record<string, any>, key?: Key): VNode {
 	return { type, props, key: key ?? null };
@@ -137,8 +188,24 @@ export type Role =
 	| "status"
 	| "none";
 
+/** `ref` で受け取る、表示中の要素への操作。要素が画面から消えると `ref` は `null` に戻る。 */
+export type ElementHandle = {
+	/** フォーカスを移す。押せる要素と入力欄だけが受け取る。 */
+	focus(): void;
+	/** この要素にフォーカスがあれば外す。 */
+	blur(): void;
+	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。 */
+	scrollTo(position: { x?: number; y?: number }): void;
+	/** スクロールする要素を、下端と右端まで動かす。 */
+	scrollToEnd(): void;
+};
+
+/** `useRef<ElementHandle | null>(null)` の値か、要素を受け取る関数。 */
+export type ElementRef = { current: ElementHandle | null } | ((element: ElementHandle | null) => void);
+
 type BaseProps = {
 	key?: Key;
+	ref?: ElementRef;
 	class?: string;
 	className?: string;
 	/** 読み上げる名前。アイコンだけのボタンにも指定できる。 */
