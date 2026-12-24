@@ -4666,6 +4666,7 @@ dependencies = [
 name = "velix-engine"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "cssparser 0.38.0",
  "serde",
  "serde_json",
@@ -4934,6 +4935,7 @@ dependencies = [
 name = "velix-storage"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "serde_json",
  "tempfile",
  "velix-platform",
@@ -4959,8 +4961,8 @@ dependencies = [
 name = "velix-widgets-apple"
 version = "0.1.0"
 dependencies = [
- "objc2",
- "objc2-foundation",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
  "velix-platform",
 ]
 
