@@ -34,6 +34,7 @@ mod selection;
 mod semantics;
 mod service;
 mod sourcemap;
+mod sticky;
 mod storage;
 mod text;
 mod text_input;

@@ -19,6 +19,7 @@ use crate::paint::{Painter, paint};
 use crate::restyle::{Restyler, mark_matching, mark_resized_containers};
 use crate::script::{self, Scripts};
 use crate::selection::selected_ranges;
+use crate::sticky;
 use crate::tree::{Reach, Tree};
 
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
@@ -830,6 +831,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.clamp_scroll();
 			self.measure_rows();
 		}
+
+		sticky::apply(&mut self.tree);
 	}
 
 	/// `@container` の結果を反映する。コンテナの大きさが変わった子孫を計算し直し、配置し直す。
