@@ -58,6 +58,8 @@ const CONTAINER: &[(&str, ContainerType)] = &[
 const POSITION: &[(&str, Position)] = &[
 	("static", Position::Static),
 	("relative", Position::Relative),
+	("sticky", Position::Sticky),
+	("-webkit-sticky", Position::Sticky),
 	("absolute", Position::Absolute),
 	("fixed", Position::Fixed),
 ];

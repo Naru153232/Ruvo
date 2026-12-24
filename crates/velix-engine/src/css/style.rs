@@ -138,6 +138,8 @@ pub enum Align {
 pub enum Position {
 	Static,
 	Relative,
+	/// 端に達したら、親の中で画面に残る。
+	Sticky,
 	Absolute,
 	Fixed,
 }
