@@ -4593,6 +4593,7 @@ dependencies = [
 name = "velix-desktop"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
  "serde_json",
  "velix-dev-client",
  "velix-engine",
@@ -4860,6 +4861,8 @@ dependencies = [
 name = "velix-shell-windows"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
+ "accesskit_windows",
  "velix-desktop",
  "velix-platform",
  "windows",
@@ -4894,8 +4897,8 @@ dependencies = [
 name = "velix-widgets-apple"
 version = "0.1.0"
 dependencies = [
- "objc2",
- "objc2-foundation",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
  "velix-platform",
 ]
 

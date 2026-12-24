@@ -14,8 +14,13 @@ storage = ["velix-desktop/storage"]
 files = ["velix-desktop/files"]
 
 [dependencies]
-velix-desktop.workspace = true
+velix-desktop = { workspace = true, features = ["accessibility"] }
 velix-platform.workspace = true
+
+# 読み上げの木を UI Automation の要素として公開する。Windows 以外では使わない。
+[target.'cfg(windows)'.dependencies]
+accesskit = "0.25"
+accesskit_windows = "0.35"
 
 # Win32 との接続。Windows 以外では使わない。
 [target.'cfg(windows)'.dependencies.windows]

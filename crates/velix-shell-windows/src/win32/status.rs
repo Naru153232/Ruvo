@@ -169,12 +169,15 @@ impl Window {
 
 	/// 表示中の案内を差し替え、成功したらラベルを取り外す。
 	fn display_message(&self, message: Option<&str>) {
+		self.status_text.replace(message.map(str::to_owned));
+
 		let Some(message) = message else {
 			// 破棄すると OS がすぐに呼び返すことがあるので、先に取り出しておく。
 			let label = self.status.take();
 
 			drop(label);
 			self.shown.set(true);
+			self.sync_accessibility();
 			return;
 		};
 		let mut status = self.status.borrow_mut();
@@ -187,5 +190,9 @@ impl Window {
 			// SAFETY: 自分が作ったラベルに、呼び出しの間有効な文字列を渡す。
 			let _ = unsafe { SetWindowTextW(label.window, &HSTRING::from(message)) };
 		}
+
+		// 説明は読み上げの木にも入れる。知らせると OS が呼び返すので、借用を終えておく。
+		drop(status);
+		self.sync_accessibility();
 	}
 }
