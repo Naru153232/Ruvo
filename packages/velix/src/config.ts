@@ -23,9 +23,22 @@ export interface Config {
 	 * Router の `linkPrefixes` にも同じ値を指定する。
 	 */
 	links?: readonly string[];
+	/** 権限は import した SDK から自動で決まるため、通常は指定しない。 */
 	permissions?: {
-		/** Android の同梱版で概算の位置を使う。アプリ専用の appId が必要。 */
+		/** 概算の位置を使う。省略しても同じ。指定するときはアプリ専用の appId が必要。 */
 		location?: "approximate";
+		/** 許可の画面に出す説明を、iOS と macOS の配布版で置き換える。 */
+		messages?: {
+			camera?: string;
+			location?: string;
+			faceId?: string;
+			contacts?: string;
+			calendar?: string;
+			reminders?: string;
+			photos?: string;
+			photosAdd?: string;
+			motion?: string;
+		};
 	};
 	/** ホーム画面などに置くウィジェット。中身は velix/widgets で送る。8 個まで。 */
 	widgets?: readonly {

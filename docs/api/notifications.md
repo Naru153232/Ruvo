@@ -118,7 +118,7 @@ const stop = Notifications.onPress(({ id, link }) => console.log(id, link));
 | `Permissions.isAvailable("notifications")`、`Notifications.isAvailable()` | 実行環境に通知の窓口があるかを返します。利用者の同意は別に調べます。 |
 | `Permissions.query("notifications")` | 確認画面を開かずに、未選択の `prompt`、許可済みの `granted`、拒否済みの `denied` のいずれかを返します。 |
 | `Permissions.request("notifications")` | 未選択のときにだけ確認画面を要求します。拒否も正常な回答です。再確認する場合は設定を変更した後で `query` を使います。 |
-| `Notifications.show({ title, body })` | 現在の許可を再確認し、すぐに一件投稿します。確認画面は開きません。成功は OS またはブラウザが受け付けたことを表します。表示や既読の保証はありません。 |
+| `Notifications.show({ title, body })` | 現在の許可を再確認し、すぐに一件投稿します。まだ尋ねていなければ確認画面を開きます。成功は OS またはブラウザが受け付けたことを表します。表示や既読の保証はありません。 |
 
 - 許可の要求と投稿は、押下か長押しのハンドラーから、処理を待つ前に呼び出します。両方を合わせて一回の操作に一件です。タイマーや画面の起動時に実行すると `denied` になります。
 - 題名は一行で UTF-8 の 256 バイト以内、空白だけの題名は無効です。省略できる本文は 1024 バイト以内で、LF で改行できます。制御文字や孤立したサロゲートは使えません。

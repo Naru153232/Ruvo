@@ -30,4 +30,4 @@ export async function addMeeting(): Promise<string> {
 | `reminders({ completed?, calendarIds? })` | リマインダー。`completed` を省くとすべて |
 | `createReminder(input)` / `updateReminder(id, input)` / `removeReminder(id)` | リマインダーの追加、更新、削除。`alarm: true` で期限に通知 |
 
-`writeOnly` の許可では予定を読めません。
+`writeOnly` の許可では予定を読めません。まだ尋ねていなければ、読み書きの呼び出しが許可画面を出します。

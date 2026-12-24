@@ -1,7 +1,7 @@
 //! iOS の配布版に、OS 固有の機能 (連絡先、カレンダー、写真、センサー、ライブアクティビティ、
 //! 課金など) の Swift のライブラリと、Info.plist の設定を入れる。
 //!
-//! アプリが使う SDK のモジュールに合わせて、Swift のファイルと利用目的の説明だけを選ぶ。
+//! アプリが使う SDK のモジュールに合わせて、Swift のファイルと OS への申告だけを選ぶ。
 //! ライブラリは velix-native-apple が実行中に開く。署名はアプリ全体より前に行う。
 
 use std::fs;
@@ -34,7 +34,7 @@ const MODULES: [(&str, &[&str], &str); 10] = [
 	("push", &["Push.swift"], "PushModule"),
 ];
 
-/// 使う機能があれば、ライブラリを作って署名し、Info.plist に説明を書く。
+/// 使う機能があれば、ライブラリを作って署名し、Info.plist に申告を書く。
 pub(super) fn add(
 	source: &Path,
 	data: &CompiledApp,
@@ -118,47 +118,11 @@ fn compile(swift: &Path, registry: &Path, names: &[&str], library: &Path) -> Res
 	run(&mut command)
 }
 
-/// 機能ごとの利用目的の説明と、OS への申告。文はアプリ共通の既定値。
+/// 機能ごとの OS への申告。利用目的の説明は permissions.rs が書く。
 fn plist_values(identifier: &str, names: &[&str]) -> Vec<(&'static str, Value)> {
 	let mut values = Vec::new();
 	let mut modes = Vec::new();
 	let has = |name: &str| names.contains(&name);
-
-	if has("contacts") {
-		values.push((
-			"NSContactsUsageDescription",
-			json!("連絡先を選んだり、保存したりするために使います。"),
-		));
-	}
-
-	if has("calendar") {
-		let event = json!("予定の確認と追加のために、カレンダーを使います。");
-		let reminder = json!("リマインダーの確認と追加のために使います。");
-
-		values.push(("NSCalendarsUsageDescription", event.clone()));
-		values.push(("NSCalendarsFullAccessUsageDescription", event.clone()));
-		values.push(("NSCalendarsWriteOnlyAccessUsageDescription", event));
-		values.push(("NSRemindersUsageDescription", reminder.clone()));
-		values.push(("NSRemindersFullAccessUsageDescription", reminder));
-	}
-
-	if has("photos") {
-		values.push((
-			"NSPhotoLibraryUsageDescription",
-			json!("写真を選んだり、保存したりするために使います。"),
-		));
-		values.push((
-			"NSPhotoLibraryAddUsageDescription",
-			json!("作った画像を写真に保存するために使います。"),
-		));
-	}
-
-	if has("motion") {
-		values.push((
-			"NSMotionUsageDescription",
-			json!("歩数や動きを表示するために使います。"),
-		));
-	}
 
 	if has("liveActivities") {
 		values.push(("NSSupportsLiveActivities", json!(true)));

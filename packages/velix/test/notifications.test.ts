@@ -67,18 +67,16 @@ function browser(t: TestContext) {
 	return { Notice, userActivation };
 }
 
-test("照会だけでは許可画面を表示せず、未許可での投稿も確認を開始しない", async (t) => {
+test("照会だけでは許可画面を表示せず、未確認での投稿はその場で確認する", async (t) => {
 	const { Notice } = browser(t);
 
 	assert.equal(Permissions.isAvailable("notifications"), true);
 	assert.equal(Notifications.isAvailable(), true);
 	assert.equal(await Permissions.query("notifications"), "prompt");
-	await assert.rejects(press(() => Notifications.show(sample)), { code: "denied" });
 	await assert.rejects(Permissions.request("notifications"), { code: "denied" });
 	assert.equal(Notice.prompts, 0);
-	assert.equal(await press(() => Permissions.request("notifications")), "granted");
-	assert.equal(Notice.prompts, 1);
 	await press(() => Notifications.show(sample));
+	assert.equal(Notice.prompts, 1);
 	assert.deepEqual(Notice.messages, [{ ...sample, silent: true, tag: "velix.local" }]);
 });
 

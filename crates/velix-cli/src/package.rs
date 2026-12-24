@@ -102,6 +102,7 @@ impl Request {
 			audio: features.audio,
 			video: features.video,
 			native: features.native,
+			messages: &self.config.permissions.messages,
 			widgets: if features.widgets {
 				&self.config.widgets
 			} else {
@@ -177,6 +178,8 @@ pub struct CompiledApp<'a> {
 	pub video: bool,
 	/// iOS の OS 固有の機能のうち、アプリが使うもの。
 	pub native: velix_compiler::NativeModules,
+	/// 利用目的の説明のうち、設定で置き換えた文。
+	pub messages: &'a crate::config::Messages,
 	/// 中身を送る処理を含むアプリのウィジェット。
 	pub widgets: &'a [crate::config::Widget],
 	pub resources: Vec<u8>,
@@ -254,6 +257,7 @@ mod tests {
 			audio: false,
 			video: false,
 			native: Default::default(),
+			messages: &Default::default(),
 			widgets: &[],
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
