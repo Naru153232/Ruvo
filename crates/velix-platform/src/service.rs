@@ -27,13 +27,15 @@ pub const NATIVE_REPLY_BYTES: usize = 4 * 1024 * 1024;
 pub const NATIVE_NAME_BYTES: usize = 64;
 
 /// 押下の中でだけ受け付ける、OS の画面を開く手続き。機能名と手続き名の組。
-pub const NATIVE_PROMPTS: [(&str, &str); 6] = [
+pub const NATIVE_PROMPTS: [(&str, &str); 7] = [
 	("contacts", "pick"),
 	("photos", "pick"),
 	("purchases", "purchase"),
 	("purchases", "restore"),
 	("purchases", "manageSubscriptions"),
 	("review", "request"),
+	// ほかのアプリを開くので、Linking.openURL と同じ条件にする。
+	("system", "openURL"),
 ];
 
 /// ホストが結果を返せる種類。許可や端末の設定は操作時にも確かめる。

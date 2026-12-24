@@ -11,13 +11,16 @@ package dev.velix.shell;
 
 import android.app.Activity;
 import android.content.ComponentCallbacks2;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -27,6 +30,8 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
+
+import java.security.SecureRandom;
 
 /** 画面全体を1つの VelixView で表示する。 */
 public final class MainActivity extends Activity
@@ -91,6 +96,45 @@ public final class MainActivity extends Activity
 	static final String NOTIFICATION = "dev.velix.shell.NOTIFICATION";
 	static final String NOTIFICATION_ID = "velix.id";
 	static final String NOTIFICATION_LINK = "velix.link";
+	static final String NOTIFICATION_KEY = "velix.key";
+
+	/**
+	 * このアプリが作った通知を見分ける値。起動用の画面はほかのアプリも開けるので、値のない依頼を断る。
+	 * 端末の再起動の後も残る通知があるため、最初に使うときに作って保存する。
+	 */
+	static synchronized String notificationKey(Context context) {
+		SharedPreferences saved = context.getSharedPreferences("velix.launch", Context.MODE_PRIVATE);
+		String key = saved.getString(NOTIFICATION_KEY, null);
+
+		if (key == null) {
+			byte[] bytes = new byte[32];
+
+			new SecureRandom().nextBytes(bytes);
+			key = Base64.encodeToString(bytes, Base64.NO_WRAP);
+			saved.edit().putString(NOTIFICATION_KEY, key).apply();
+		}
+
+		return key;
+	}
+
+	/** このアプリの通知から届いたものだけを画面に伝える。読めない値を送られても終了しない。 */
+	private void openNotification(Intent intent) {
+		String key;
+		String id;
+		String target;
+
+		try {
+			key = intent.getStringExtra(NOTIFICATION_KEY);
+			id = intent.getStringExtra(NOTIFICATION_ID);
+			target = intent.getStringExtra(NOTIFICATION_LINK);
+		} catch (RuntimeException broken) {
+			return;
+		}
+
+		if (notificationKey(this).equals(key)) {
+			view.openNotification(id == null ? "" : id, target == null ? "" : target);
+		}
+	}
 
 	/** リンクか通知による起動だけを画面に伝える。履歴からの再開では、済んだリンクを開き直さない。 */
 	private void openLink(Intent intent) {
@@ -100,10 +144,7 @@ public final class MainActivity extends Activity
 		}
 
 		if (NOTIFICATION.equals(intent.getAction())) {
-			String id = intent.getStringExtra(NOTIFICATION_ID);
-			String target = intent.getStringExtra(NOTIFICATION_LINK);
-
-			view.openNotification(id == null ? "" : id, target == null ? "" : target);
+			openNotification(intent);
 			return;
 		}
 

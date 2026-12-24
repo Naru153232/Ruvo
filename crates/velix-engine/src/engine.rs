@@ -340,8 +340,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 利用者が押した通知を伝える。リンクが付いていれば、リンク起動と同じく画面を開く。
 	///
-	/// 通知はこのアプリが出したものだけが届くが、Android では同じ形の依頼をほかのアプリも
-	/// 送れる。識別子とリンクの形を確かめ、開いてよい画面はアプリの Router が調べる。
+	/// このアプリが出した通知かはホストが確かめる。ここでは識別子とリンクの形を確かめ、
+	/// 開いてよい画面はアプリの Router が調べる。
 	pub fn open_notification(&mut self, id: Option<&str>, link: Option<&str>) {
 		let id = id.filter(|id| crate::notifications::valid_id(id));
 		let link = link.filter(|url| {
