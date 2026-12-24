@@ -35,7 +35,7 @@ impl Layouter<'_> {
 			let rect = node.layout.rect;
 			let style = &node.style;
 			let positioned = style.layout.position != Position::Static
-				|| !style.paint.transform.is_empty()
+				|| style.paint.has_transform()
 				|| node.parent.is_none();
 			if positioned && !fixed {
 				let whole = Rect::new(offset.x, offset.y, rect.width, rect.height);

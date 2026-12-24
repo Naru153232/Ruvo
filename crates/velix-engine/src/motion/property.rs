@@ -52,6 +52,9 @@ macro_rules! property {
 pub const PROPERTIES: &[Property] = &[
 	property!("opacity", Number, paint.opacity),
 	property!("transform", Transform, paint.transform),
+	property!("translate", Transform, paint.translate),
+	property!("rotate", Transform, paint.rotate),
+	property!("scale", Transform, paint.scale),
 	property!("background-color", some Color, paint.background),
 	property!("color", some Color, text.font.color),
 	property!("box-shadow", Shadows, paint.shadows),

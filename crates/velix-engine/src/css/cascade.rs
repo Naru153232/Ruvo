@@ -241,6 +241,8 @@ fn compute_style(
 		apply_one(&mut style, declaration, parent, root_font_size, viewport);
 	}
 
+	style.motion.resolve();
+
 	if style.layout.display == Display::None {
 		style.motion = Default::default();
 	}

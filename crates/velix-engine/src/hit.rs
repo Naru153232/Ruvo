@@ -55,7 +55,7 @@ fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<Hit> {
 		return None;
 	}
 
-	let point = match style.paint.transform.is_empty() {
+	let point = match !style.paint.has_transform() {
 		true => point,
 		false => {
 			let matrix = style.paint.transform_matrix(rect.width, rect.height);
@@ -146,7 +146,7 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 		let node = &tree.nodes[&id];
 		let rect = node.layout.rect;
 
-		if !node.style.paint.transform.is_empty() {
+		if node.style.paint.has_transform() {
 			let matrix = node.style.paint.transform_matrix(rect.width, rect.height);
 
 			point = matrix.invert()?.apply(point);
