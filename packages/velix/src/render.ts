@@ -1,8 +1,8 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { ErrorBoundary, Fragment } from "velix/jsx-runtime";
 import type { Child, VNode } from "velix/jsx-runtime";
-import { observe, outdated, raise, read, retain, runAll, unwatch, watch } from "velix/reactive";
-import type { Dependencies, Scope } from "velix/reactive";
+import { observe, outdated, raise, read, retain, runAll, settle, unwatch, watch } from "velix/reactive";
+import type { Dependencies, Reads, Scope } from "velix/reactive";
 import { diffProps } from "velix/props";
 import { runtime, setFlush } from "velix/runtime";
 import type { Hooks, Instance, Pass, State, StateCell } from "velix/runtime";
@@ -12,6 +12,13 @@ type Group = Extract<Instance, { kind: "group" }>;
 
 /** 予約された範囲と、そこへたどる祖先を集める。 */
 function createPass(full: boolean): Pass {
+	// 読んだ計算値の結果が変わらない範囲は、評価し直さない。
+	if (!full) {
+		for (const scope of [...outdated]) {
+			settle(scope);
+		}
+	}
+
 	const stale = new Set(outdated);
 	const path = new Set<Scope>();
 
@@ -85,8 +92,8 @@ export function flush(full = true): void {
 	runtime.tree = tree;
 	pass.released.forEach(unwatch);
 
-	for (const [scope, dependencies] of pass.evaluated) {
-		if (watch(scope, dependencies)) {
+	for (const [scope, dependencies, reads] of pass.evaluated) {
+		if (watch(scope, dependencies, reads)) {
 			runtime.dirty = true;
 		}
 	}
@@ -103,11 +110,12 @@ export function flush(full = true): void {
  */
 function track(pass: Pass, scope: Scope, shown: boolean, work: () => Instance): Instance {
 	const dependencies: Dependencies = new Map();
+	const reads: Reads = { direct: new Set(), derived: new Map() };
 
 	try {
-		const { value } = observe(work, dependencies);
+		const { value } = observe(work, dependencies, reads);
 
-		pass.evaluated.push([scope, dependencies]);
+		pass.evaluated.push([scope, dependencies, reads]);
 
 		return value;
 	} catch (error) {
@@ -143,6 +151,7 @@ export function recheck(id: number): void {
 		}
 
 		if (instance.kind === "group" && instance.scope) {
+			instance.scope.reads = undefined;
 			outdated.add(instance.scope);
 		}
 
@@ -153,6 +162,7 @@ export function recheck(id: number): void {
 		return;
 	}
 
+	runtime.scope.reads = undefined;
 	outdated.add(runtime.scope);
 	runtime.dirty = true;
 }

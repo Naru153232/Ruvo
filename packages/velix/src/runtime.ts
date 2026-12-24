@@ -1,6 +1,6 @@
 // SDK 全体で共有する状態と、再描画をまとめる仕組み。
 import { cancelEffects, hasEffects, raise, runAll, runEffects } from "velix/reactive";
-import type { Dependencies, Scope } from "velix/reactive";
+import type { Dependencies, Reads, Scope } from "velix/reactive";
 import type { Child, VNode } from "velix/jsx-runtime";
 
 /** Engine が `globalThis` に置くオブジェクト。 */
@@ -106,6 +106,8 @@ export type EffectCell = {
 	ran: boolean;
 	deps: unknown[] | undefined;
 	cleanup: Cleanup;
+	/** 依存配列のない useEffect が、次の再実行で呼ぶ最新の関数。 */
+	latest?: () => Cleanup;
 };
 export type Hooks = Map<string, StateCell | EffectCell>;
 
@@ -207,7 +209,7 @@ export type Pass = {
 	path: ReadonlySet<Scope>;
 	/** 評価中の範囲。 */
 	scope: Scope;
-	evaluated: Array<[Scope, Dependencies]>;
+	evaluated: Array<[Scope, Dependencies, Reads]>;
 	released: Scope[];
 };
 

@@ -215,6 +215,11 @@ pub(crate) fn mark(id: &str, source: &str, source_type: SourceType, entry: bool)
 		}
 	}
 
+	// 依存配列のない useEffect に、参照する値の一覧を足す。
+	for (at, text) in crate::captures::captures(&parsed.program) {
+		marker.insert(at, text);
+	}
+
 	let mut marked = marker.apply();
 
 	if entry && let Some(name) = default {
