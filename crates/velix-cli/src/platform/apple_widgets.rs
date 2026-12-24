@@ -37,6 +37,7 @@ pub(super) fn add(
 	app: &Path,
 	plist: &Path,
 	macos: bool,
+	device: bool,
 ) -> Result<()> {
 	// ライブアクティビティの表示も同じ拡張機能に入れる。ActivityKit は iOS だけ。
 	let live = !macos && data.native.live_activities;
@@ -52,12 +53,28 @@ pub(super) fn add(
 	} else {
 		app.to_path_buf()
 	};
-	let target = target(macos, live);
-	let library = contents.join("Frameworks/libVelixWidgets.dylib");
+	let target = target(macos, live, device);
+	// App Store は Frameworks の直下の dylib を受け付けないので、実機向けは framework にする。
+	let framework = contents.join("Frameworks/VelixWidgets.framework");
+	let library = if device {
+		framework.join("VelixWidgets")
+	} else {
+		contents.join("Frameworks/libVelixWidgets.dylib")
+	};
 	let appex = contents.join("PlugIns").join(format!("{EXTENSION}.appex"));
 
-	compile_library(&target, &swift, &library)?;
-	sign(&library, None)?;
+	compile_library(&target, &swift, &library, device)?;
+
+	if device {
+		fs::write(
+			framework.join("Info.plist"),
+			super::apple_native::framework_info(data, "VelixWidgets"),
+		)?;
+		sign(&framework, None)?;
+	} else {
+		sign(&library, None)?;
+	}
+
 	let work = tempfile::tempdir()?;
 
 	build_extension(
@@ -85,8 +102,8 @@ pub(super) fn add(
 		.arg(plist))
 }
 
-/// この Mac の CPU に合わせる。iOS はシミュレーターだけに対応する。
-fn target(macos: bool, live: bool) -> Target {
+/// 確認用はこの Mac の CPU に合わせ、配布用の iOS は実機向けにする。
+fn target(macos: bool, live: bool, device: bool) -> Target {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
 	} else {
@@ -97,6 +114,11 @@ fn target(macos: bool, live: bool) -> Target {
 		Target {
 			sdk: "macosx",
 			triple: format!("{arch}-apple-macos{MACOS_VERSION}"),
+		}
+	} else if device {
+		Target {
+			sdk: "iphoneos",
+			triple: format!("arm64-apple-ios{}", ios_version(live)),
 		}
 	} else {
 		Target {
@@ -131,12 +153,23 @@ fn swiftc(target: &Target) -> Command {
 }
 
 /// アプリの本体が実行中に開く、描き直しの依頼を作る。
-fn compile_library(target: &Target, swift: &Path, library: &Path) -> Result<()> {
+fn compile_library(target: &Target, swift: &Path, library: &Path, device: bool) -> Result<()> {
 	if let Some(folder) = library.parent() {
 		fs::create_dir_all(folder)?;
 	}
 
-	run(swiftc(target)
+	let mut command = swiftc(target);
+
+	if device {
+		command.args([
+			"-Xlinker",
+			"-install_name",
+			"-Xlinker",
+			"@rpath/VelixWidgets.framework/VelixWidgets",
+		]);
+	}
+
+	run(command
 		.args(["-emit-library", "-parse-as-library"])
 		.args(["-module-name", "VelixWidgetsBridge"])
 		.arg("-o")

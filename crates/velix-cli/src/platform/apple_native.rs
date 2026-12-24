@@ -1,7 +1,7 @@
 //! iOS の配布版に、OS 固有の機能 (連絡先、カレンダー、写真、センサー、ライブアクティビティ、
 //! 課金など) の Swift のライブラリと、Info.plist の設定を入れる。
 //!
-//! アプリが使う SDK のモジュールに合わせて、Swift のファイルと利用目的の説明だけを選ぶ。
+//! アプリが使う SDK のモジュールに合わせて、Swift のファイルと OS への申告だけを選ぶ。
 //! ライブラリは velix-native-apple が実行中に開く。署名はアプリ全体より前に行う。
 
 use std::fs;
@@ -11,7 +11,7 @@ use std::process::Command;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
-use crate::package::CompiledApp;
+use crate::package::{CompiledApp, escape};
 
 /// Swift の機能が使える最も古い iOS。ActivityKit などの新しい API は弱く結び付ける。
 const IOS_VERSION: &str = "15.0";
@@ -34,13 +34,14 @@ const MODULES: [(&str, &[&str], &str); 10] = [
 	("push", &["Push.swift"], "PushModule"),
 ];
 
-/// 使う機能があれば、ライブラリを作って署名し、Info.plist に説明を書く。
+/// 使う機能があれば、ライブラリを作って署名し、Info.plist に申告を書く。
 pub(super) fn add(
 	source: &Path,
 	data: &CompiledApp,
 	app: &Path,
 	plist: &Path,
 	macos: bool,
+	device: bool,
 ) -> Result<()> {
 	if macos || !data.native.any() {
 		return Ok(());
@@ -48,15 +49,29 @@ pub(super) fn add(
 
 	let names = data.native.names();
 	let swift = source.join("crates/velix-native-apple/swift");
-	let library = app.join("Frameworks/libVelixNative.dylib");
+	// App Store は Frameworks の直下の dylib を受け付けないので、実機向けは framework にする。
+	let framework = app.join("Frameworks/VelixNative.framework");
+	let library = if device {
+		framework.join("VelixNative")
+	} else {
+		app.join("Frameworks/libVelixNative.dylib")
+	};
 	let work = tempfile::tempdir()?;
 	let registry = work.path().join("Registry.swift");
 
 	fs::write(&registry, registry_source(&names))?;
-	compile(&swift, &registry, &names, &library)?;
+	compile(&swift, &registry, &names, &library, device)?;
+
+	if device {
+		fs::write(
+			framework.join("Info.plist"),
+			framework_info(data, "VelixNative"),
+		)?;
+	}
+
 	run(Command::new("codesign")
 		.args(["--force", "--sign", "-"])
-		.arg(&library))?;
+		.arg(if device { &framework } else { &library }))?;
 
 	for (key, value) in plist_values(data.identifier, &names) {
 		run(Command::new("plutil")
@@ -83,8 +98,39 @@ fn registry_source(names: &[&str]) -> String {
 	)
 }
 
-/// シミュレーター向けのライブラリを作る。実機と配布用の署名は、まだ対応していない。
-fn compile(swift: &Path, registry: &Path, names: &[&str], library: &Path) -> Result<()> {
+/// 実機向けの framework の説明。
+pub(super) fn framework_info(data: &CompiledApp, name: &str) -> String {
+	let identifier = format!("{}.{}", data.identifier, name.to_ascii_lowercase());
+	let body: String = [
+		("CFBundleIdentifier", identifier.as_str()),
+		("CFBundleExecutable", name),
+		("CFBundleName", name),
+		("CFBundlePackageType", "FMWK"),
+		("CFBundleInfoDictionaryVersion", "6.0"),
+		("CFBundleShortVersionString", data.version),
+		("CFBundleVersion", "1"),
+		("MinimumOSVersion", IOS_VERSION),
+	]
+	.iter()
+	.map(|(key, value)| format!("\t<key>{key}</key><string>{}</string>\n", escape(value)))
+	.collect();
+
+	format!(
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+		 <plist version=\"1.0\">\n<dict>\n{body}\
+		 \t<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>\n\
+		 </dict>\n</plist>\n"
+	)
+}
+
+/// シミュレーターか実機向けのライブラリを作る。
+fn compile(
+	swift: &Path,
+	registry: &Path,
+	names: &[&str],
+	library: &Path,
+	device: bool,
+) -> Result<()> {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
 	} else {
@@ -97,9 +143,18 @@ fn compile(swift: &Path, registry: &Path, names: &[&str], library: &Path) -> Res
 
 	let mut command = Command::new("xcrun");
 
+	let (sdk, triple) = if device {
+		("iphoneos", format!("arm64-apple-ios{IOS_VERSION}"))
+	} else {
+		(
+			"iphonesimulator",
+			format!("{arch}-apple-ios{IOS_VERSION}-simulator"),
+		)
+	};
+
 	command
-		.args(["--sdk", "iphonesimulator", "swiftc", "-O", "-target"])
-		.arg(format!("{arch}-apple-ios{IOS_VERSION}-simulator"))
+		.args(["--sdk", sdk, "swiftc", "-O", "-target"])
+		.arg(triple)
 		.args(["-emit-library", "-parse-as-library"])
 		.args(["-module-name", "VelixNativeBridge"])
 		// iOS 16 より前の端末でも、ライブラリ全体は開けるようにする。
@@ -108,6 +163,15 @@ fn compile(swift: &Path, registry: &Path, names: &[&str], library: &Path) -> Res
 		.arg(library)
 		.arg(swift.join("Bridge.swift"))
 		.arg(registry);
+
+	if device {
+		command.args([
+			"-Xlinker",
+			"-install_name",
+			"-Xlinker",
+			"@rpath/VelixNative.framework/VelixNative",
+		]);
+	}
 
 	for (_, files, _) in MODULES.iter().filter(|(name, _, _)| names.contains(name)) {
 		for file in *files {
@@ -118,47 +182,11 @@ fn compile(swift: &Path, registry: &Path, names: &[&str], library: &Path) -> Res
 	run(&mut command)
 }
 
-/// 機能ごとの利用目的の説明と、OS への申告。文はアプリ共通の既定値。
+/// 機能ごとの OS への申告。利用目的の説明は permissions.rs が書く。
 fn plist_values(identifier: &str, names: &[&str]) -> Vec<(&'static str, Value)> {
 	let mut values = Vec::new();
 	let mut modes = Vec::new();
 	let has = |name: &str| names.contains(&name);
-
-	if has("contacts") {
-		values.push((
-			"NSContactsUsageDescription",
-			json!("連絡先を選んだり、保存したりするために使います。"),
-		));
-	}
-
-	if has("calendar") {
-		let event = json!("予定の確認と追加のために、カレンダーを使います。");
-		let reminder = json!("リマインダーの確認と追加のために使います。");
-
-		values.push(("NSCalendarsUsageDescription", event.clone()));
-		values.push(("NSCalendarsFullAccessUsageDescription", event.clone()));
-		values.push(("NSCalendarsWriteOnlyAccessUsageDescription", event));
-		values.push(("NSRemindersUsageDescription", reminder.clone()));
-		values.push(("NSRemindersFullAccessUsageDescription", reminder));
-	}
-
-	if has("photos") {
-		values.push((
-			"NSPhotoLibraryUsageDescription",
-			json!("写真を選んだり、保存したりするために使います。"),
-		));
-		values.push((
-			"NSPhotoLibraryAddUsageDescription",
-			json!("作った画像を写真に保存するために使います。"),
-		));
-	}
-
-	if has("motion") {
-		values.push((
-			"NSMotionUsageDescription",
-			json!("歩数や動きを表示するために使います。"),
-		));
-	}
 
 	if has("liveActivities") {
 		values.push(("NSSupportsLiveActivities", json!(true)));

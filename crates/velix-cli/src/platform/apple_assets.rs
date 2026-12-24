@@ -3,7 +3,7 @@
 //! 画像の変換は OS 付属の `sips`、iOS の起動画面の素材は Xcode の `actool` を使う。
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
@@ -26,7 +26,13 @@ pub(super) fn add(
 	resources: &Path,
 	plist: &Path,
 	macos: bool,
+	device: bool,
 ) -> Result<()> {
+	// App Store へ送る版は、アイコンも起動画面も一つの素材カタログにまとめる。
+	if device {
+		return ios_catalog(branding, app, plist);
+	}
+
 	if let Some(icon) = &branding.icon {
 		if macos {
 			mac_icon(icon, resources, plist)?;
@@ -89,14 +95,89 @@ fn ios_icon(icon: &Path, app: &Path, plist: &Path) -> Result<()> {
 	set(plist, "CFBundleIcons~ipad", &pad)
 }
 
-/// 背景色と画像を素材カタログにまとめ、起動画面に指定する。
+/// シミュレーター向けの起動画面を作る。
 fn ios_splash(splash: &Splash, app: &Path, plist: &Path) -> Result<()> {
 	let work = tempfile::tempdir()?;
-	let catalog = work.path().join("Assets.xcassets");
+	let catalog = new_catalog(work.path())?;
+	let screen = splash_assets(splash, &catalog)?;
+
+	run(&mut actool(&catalog, app, "iphonesimulator"))?;
+	ensure!(
+		app.join("Assets.car").is_file(),
+		"起動画面の素材を作成できません"
+	);
+	set(plist, "UILaunchScreen", &screen)
+}
+
+/// 実機向けのアイコンと起動画面を作る。App Store が求める大きさは actool が 1 枚から作る。
+fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
+	let icon = branding.icon.as_ref().context("icon がありません")?;
+	let header = fs::read(icon)?;
+
+	// PNG の色の形式 4 と 6 は透過を持ち、App Store が受け付けない。
+	ensure!(
+		!matches!(header.get(25), Some(4 | 6)),
+		"iOS の --release の icon は透過のない PNG にしてください"
+	);
+	let work = tempfile::tempdir()?;
+	let catalog = new_catalog(work.path())?;
+	let set_folder = catalog.join("AppIcon.appiconset");
+
+	write_contents(
+		&set_folder,
+		&json!({
+			"images": [{
+				"idiom": "universal", "platform": "ios", "size": "1024x1024", "filename": "icon.png",
+			}],
+			"info": {"author": "xcode", "version": 1},
+		}),
+	)?;
+	resize(icon, &set_folder.join("icon.png"), 1024)?;
+	let screen = branding
+		.splash
+		.as_ref()
+		.map(|splash| splash_assets(splash, &catalog))
+		.transpose()?;
+	let partial = work.path().join("partial.plist");
+
+	run(actool(&catalog, app, "iphoneos")
+		.args(["--app-icon", "AppIcon", "--output-partial-info-plist"])
+		.arg(&partial))?;
+	ensure!(
+		app.join("Assets.car").is_file(),
+		"アイコンの素材を作成できません"
+	);
+	run(Command::new("/usr/libexec/PlistBuddy")
+		.arg("-c")
+		.arg(format!("Merge \"{}\"", partial.display()))
+		.arg(plist))?;
+	run(Command::new("plutil")
+		.args(["-replace", "CFBundleIconName", "-string", "AppIcon"])
+		.arg(plist))?;
+
+	if let Some(screen) = screen {
+		set(plist, "UILaunchScreen", &screen)?;
+	}
+
+	Ok(())
+}
+
+/// 空の素材カタログを作る。
+fn new_catalog(work: &Path) -> Result<PathBuf> {
+	let catalog = work.join("Assets.xcassets");
+
+	write_contents(
+		&catalog,
+		&json!({"info": {"author": "xcode", "version": 1}}),
+	)?;
+	Ok(catalog)
+}
+
+/// 背景色と画像を素材カタログに加え、起動画面の指定を返す。
+fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 	let info = json!({"author": "xcode", "version": 1});
 	let part = |start: usize| format!("0x{}", &splash.color[start..start + 2]);
 
-	write_contents(&catalog, &json!({ "info": info }))?;
 	write_contents(
 		&catalog.join("VelixSplash.colorset"),
 		&json!({
@@ -124,19 +205,22 @@ fn ios_splash(splash: &Splash, app: &Path, plist: &Path) -> Result<()> {
 		screen["UIImageName"] = json!("VelixSplashImage");
 	}
 
-	run(Command::new("xcrun")
+	Ok(screen)
+}
+
+/// 素材カタログを変換する `actool` を作る。
+fn actool(catalog: &Path, app: &Path, platform: &str) -> Command {
+	let mut command = Command::new("xcrun");
+
+	command
 		.arg("actool")
-		.arg(&catalog)
+		.arg(catalog)
 		.arg("--compile")
 		.arg(app)
-		.args(["--platform", "iphonesimulator"])
+		.args(["--platform", platform])
 		.args(["--target-device", "iphone", "--target-device", "ipad"])
-		.args(["--minimum-deployment-target", "15.0"]))?;
-	ensure!(
-		app.join("Assets.car").is_file(),
-		"起動画面の素材を作成できません"
-	);
-	set(plist, "UILaunchScreen", &screen)
+		.args(["--minimum-deployment-target", "15.0"]);
+	command
 }
 
 /// 素材カタログの 1 つのフォルダと、その説明を書く。

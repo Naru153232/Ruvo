@@ -14,6 +14,7 @@ use crate::config::Config;
 use crate::optimize;
 use crate::platform::Platform;
 use crate::project;
+use crate::signing::Release;
 
 /// 1 回のビルドでユーザーが指定した条件。
 pub struct Request {
@@ -22,6 +23,8 @@ pub struct Request {
 	pub entry: String,
 	pub out_dir: Option<PathBuf>,
 	pub config: Config,
+	/// ストア向けに作るときの署名の指定。
+	pub release: Option<Release>,
 }
 
 impl Request {
@@ -63,7 +66,21 @@ impl Request {
 		let bundle = files.package(build.tree_shaking, build.minify && !debug)?;
 		let features = self.config.features(bundle.features);
 		let output = output::Output::new(&root, &relative)?;
-		let driver = platform.driver(None)?;
+		// 拡張機能には専用のプロファイルが要る。ビルドの前に知らせる。
+		if let Some(Release::Ios(release)) = &self.release
+			&& (features.widgets || features.native.live_activities)
+		{
+			ensure!(
+				release.widget_profile.is_some(),
+				"ウィジェットかライブアクティビティを使うには、{}.widgets 向けのプロファイルを \
+				 VELIX_IOS_WIDGET_PROVISIONING_PROFILE か signing.ios.widgetProvisioningProfile に指定してください",
+				self.config.identifier(platform)
+			);
+		}
+		let driver = match &self.release {
+			Some(release) => platform.release_driver(release)?,
+			None => platform.driver(None)?,
+		};
 		let artifact = match cache::prepare(
 			home,
 			source,
@@ -108,6 +125,7 @@ impl Request {
 			audio: features.audio,
 			video: features.video,
 			native: features.native,
+			messages: &self.config.permissions.messages,
 			widgets: if features.widgets {
 				&self.config.widgets
 			} else {
@@ -183,6 +201,8 @@ pub struct CompiledApp<'a> {
 	pub video: bool,
 	/// iOS の OS 固有の機能のうち、アプリが使うもの。
 	pub native: velix_compiler::NativeModules,
+	/// 利用目的の説明のうち、設定で置き換えた文。
+	pub messages: &'a crate::config::Messages,
 	/// 中身を送る処理を含むアプリのウィジェット。
 	pub widgets: &'a [crate::config::Widget],
 	pub resources: Vec<u8>,
@@ -233,6 +253,18 @@ pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
 	Ok(())
 }
 
+/// `--release` で作れる形式か確認する。
+pub fn check_release_format(platform: Platform, format: &str) -> Result<()> {
+	ensure!(
+		matches!(
+			(platform, format),
+			(Platform::Android, "aab") | (Platform::Ios, "ipa")
+		),
+		"--release の形式は Android が aab、iOS が ipa です"
+	);
+	Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -260,6 +292,7 @@ mod tests {
 			audio: false,
 			video: false,
 			native: Default::default(),
+			messages: &Default::default(),
 			widgets: &[],
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",

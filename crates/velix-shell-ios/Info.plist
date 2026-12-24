@@ -40,6 +40,9 @@
 	<!-- 位置の許可を求めるとき、おおよその位置だけを頼む。正確な位置は使わない。 -->
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
+	<!-- 開発中に位置を使うための説明。使わない配布版からは CLI が除く。 -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>操作したときに、おおよその位置を一度だけ確認します。</string>
 	<!-- 顔で本人かを確かめる画面に出す。使わない配布版からは CLI が除く。 -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>操作したときに、本人かどうかを一度だけ確認します。</string>
