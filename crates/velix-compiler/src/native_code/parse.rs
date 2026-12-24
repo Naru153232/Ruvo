@@ -480,14 +480,6 @@ fn keyword_functions(
 			continue;
 		}
 
-		if modifiers.contains(&"suspend") {
-			return Err((
-				offset,
-				"suspend の関数は呼べません。普通の関数にすると、画面とは別のスレッドで動きます"
-					.into(),
-			));
-		}
-
 		let start = after + (text[after..].len() - text[after..].trim_start().len());
 
 		if text[start..].starts_with('<') {
@@ -556,10 +548,15 @@ fn parameter(text: &str, swift: bool, known: &[String]) -> Result<NativeParamete
 		));
 	}
 
-	let ts = if swift {
-		types::swift(&source_type, known)?
+	let language = if swift {
+		NativeLanguage::Swift
 	} else {
-		types::jvm(&source_type, known)?
+		NativeLanguage::Kotlin
+	};
+	let ts = match types::callback(language, &source_type, known) {
+		Some(ts) => ts?,
+		None if swift => types::swift(&source_type, known)?,
+		None => types::jvm(&source_type, known)?,
 	};
 
 	Ok(NativeParameter {
@@ -681,7 +678,9 @@ fn java_functions(
 				name: name.to_owned(),
 				label: None,
 				source_type: kind.trim().to_owned(),
-				ts: types::jvm(kind, known).map_err(|message| (offset, message))?,
+				ts: types::callback(NativeLanguage::Java, kind, known)
+					.unwrap_or_else(|| types::jvm(kind, known))
+					.map_err(|message| (offset, message))?,
 			});
 		}
 
@@ -785,7 +784,9 @@ fn cpp_functions(
 				name: name.to_owned(),
 				label: None,
 				source_type: kind.to_owned(),
-				ts: types::cpp(kind, known).map_err(|message| (offset, message))?,
+				ts: types::callback(NativeLanguage::Cpp, kind, known)
+					.unwrap_or_else(|| types::cpp(kind, known))
+					.map_err(|message| (offset, message))?,
 			});
 		}
 

@@ -1,5 +1,7 @@
 //! ネイティブの型を TS の型に対応させる。
 
+use super::NativeLanguage;
+
 /// `<`、`(`、`[`、`{` の中を除いて、`separator` で分ける。
 pub(super) fn split(text: &str, separator: char) -> Vec<&str> {
 	let mut parts = Vec::new();
@@ -198,4 +200,85 @@ pub(super) fn cpp(text: &str, known: &[String]) -> Result<String, String> {
 		_ => return Err(refuse(text)),
 	}
 	.into())
+}
+
+/// 引数に書いた、値を返さないコールバックの型。コールバックでなければ None。
+///
+/// Swift は `(T) -> Void`、Kotlin は `(T) -> Unit`、Java は `Runnable` と `Consumer<T>`、
+/// C++ は `std::function<void(T)>`。渡せる値は一つまで。
+pub(super) fn callback(
+	language: NativeLanguage,
+	text: &str,
+	known: &[String],
+) -> Option<Result<String, String>> {
+	let text = text.trim();
+	let inner = match language {
+		NativeLanguage::Swift => {
+			// `@escaping` などの属性は読み飛ばす。省略できるコールバックは対象外。
+			let mut rest = text;
+
+			while rest.starts_with('@') {
+				rest = rest
+					.split_once(char::is_whitespace)
+					.map_or("", |(_, tail)| tail)
+					.trim_start();
+			}
+
+			let (input, output) = rest.split_once("->")?;
+
+			if !matches!(output.trim(), "Void" | "()") {
+				return None;
+			}
+
+			input.trim().strip_prefix('(')?.strip_suffix(')')?
+		}
+		NativeLanguage::Kotlin => {
+			let (input, output) = text.split_once("->")?;
+
+			if output.trim() != "Unit" {
+				return None;
+			}
+
+			input.trim().strip_prefix('(')?.strip_suffix(')')?
+		}
+		NativeLanguage::Java => {
+			let plain = text.strip_prefix("java.util.function.").unwrap_or(text);
+
+			if plain == "Runnable" {
+				""
+			} else {
+				plain.strip_prefix("Consumer<")?.strip_suffix('>')?
+			}
+		}
+		NativeLanguage::Cpp => {
+			let start = text.find("function<")? + "function<".len();
+			let inner = text[start..]
+				.trim_start()
+				.strip_prefix("void")?
+				.trim_start();
+			let end = inner.rfind('>')?;
+
+			inner[..end].trim().strip_prefix('(')?.strip_suffix(')')?
+		}
+	};
+	let values: Vec<&str> = split(inner, ',')
+		.into_iter()
+		.filter(|value| !value.is_empty() && *value != "void")
+		.collect();
+	let value = match values.as_slice() {
+		[] => return Some(Ok("() => void".into())),
+		[value] => *value,
+		_ => {
+			return Some(Err(format!(
+				"{text} のコールバックが受け取る値は一つまでです。構造体にまとめてください"
+			)));
+		}
+	};
+	let ts = match language {
+		NativeLanguage::Swift => swift(value, known),
+		NativeLanguage::Cpp => cpp(value, known),
+		_ => jvm(value, known),
+	};
+
+	Some(ts.map(|ts| format!("(value: {ts}) => void")))
 }

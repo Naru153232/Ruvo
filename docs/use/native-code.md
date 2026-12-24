@@ -83,6 +83,23 @@ VELIX_EXPORT std::string hello(const std::string& name) {
 - C++ の型は `VELIX_EXPORT` の引数と戻り値で使えます。`velix::emit` には `velix::Json` を渡してください。
 - 値を持つ Swift の `enum` は、型が付きません。
 
+## 関数を引数に渡す
+
+値を返さない関数の型は、TS の関数を受け取れます。受け取る値は一つまでです。
+
+| 言語 | 引数の型 |
+|---|---|
+| Swift | `@escaping (Double) -> Void` |
+| Kotlin | `(Double) -> Unit` |
+| Java | `Runnable`、`java.util.function.Consumer<Double>` |
+| C++ | `std::function<void(double)>` |
+
+```ts
+await download(url, (progress) => { percent.value = progress; });
+```
+
+コールバックが届くのは、呼び出しの Promise が終わるまでです。その後も続けて受け取るときは `onEvent` を使います。
+
 ## ネイティブの UI 部品を TSX で使う
 
 ファイル名と同じ名前のクラスを部品にすると、TSX の部品として使えます (iOS、macOS、Android、Windows)。属性は `Props`、部品が送るイベントは `Events` という型で宣言します。`Events` の `change` は `onChange` になります。
@@ -201,6 +218,6 @@ VELIX_VIEW(Slider)
 - Gradle と SwiftPM の依存は追加できません。C++ の追加のライブラリは、Windows では `#pragma comment(lib, "...")` で指定できます。Linux では指定できません。
 - macOS は 12 以降です。iOS の実機向けは `velix build ios --release` で作ります。
 - Android の開発用アプリは、後から権限を増やせません。配布版は、コードに書いた `Manifest.permission.名前` の権限を追加します。
-- Kotlin の `suspend` には対応していません。
+- Kotlin の `suspend` は呼べます。終わるまで、画面とは別のスレッドで待ちます。
 - Swift では `Bridge`、`Reply`、`Args`、`Arguments`、`Velix` という型名を使えません。
 - ビルド、テスト、どの OS での実行もまだしていません。

@@ -168,6 +168,15 @@ struct Arguments {
 		return index < items.count ? items[index] : NSNull()
 	}
 
+	/// TS のコールバックの番号を読む。
+	func callback(_ index: Int) throws -> Int {
+		guard let id = (item(index) as? [String: Any])?["velixCallback"] as? Int else {
+			throw ArgumentError(index: index, kind: "関数")
+		}
+
+		return id
+	}
+
 	/// Codable の値として読む。
 	func decode<T: Decodable>(_ index: Int) throws -> T {
 		do {
