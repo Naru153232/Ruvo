@@ -181,9 +181,7 @@ function webShow(message: ValidNotification): void {
 	try {
 		const notice = new api(title, { body, silent: true, tag });
 
-		if (id !== undefined || link !== undefined) {
-			notice.onclick = () => webPress(id, link);
-		}
+		notice.onclick = () => webPress(id, link);
 
 		shown.set(tag, notice);
 	} catch (error) {

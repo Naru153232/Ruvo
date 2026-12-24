@@ -194,15 +194,21 @@ public final class NotificationReceiver extends BroadcastReceiver {
 			return;
 		}
 
-		scheduled(context).edit().remove(tag).apply();
-
 		try {
 			JSONObject item = new JSONObject(text);
 
+			// 予約し直す前の呼び出しが遅れて届いた場合は、新しい予約を残す。
+			if (item.getLong("at") > System.currentTimeMillis() + 1000) {
+				return;
+			}
+
+			scheduled(context).edit().remove(tag).apply();
 			show(context, item.getString("id"), item.getString("title"), item.getString("body"),
 					item.getString("link"), item.getInt("badge"));
-		} catch (JSONException | SecurityException error) {
-			// 壊れた記録や、取り下げられた許可では表示しない。
+		} catch (JSONException error) {
+			scheduled(context).edit().remove(tag).apply();
+		} catch (SecurityException error) {
+			// 取り下げられた許可では表示しない。
 		}
 	}
 

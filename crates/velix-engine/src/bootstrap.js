@@ -280,6 +280,8 @@ function installVelixRuntime(provideModules) {
 	// ---- SDKとEngineのつなぎ ----
 
 	let handler = null;
+	// アプリを読み込む前に届いたリンクと通知の押下。開発ホストは起動の後で読み込む。
+	let early = [];
 
 	global.__velix = {
 		viewport: undefined,
@@ -293,6 +295,10 @@ function installVelixRuntime(provideModules) {
 		/** イベントを受け取る関数を登録する。 */
 		onEvent(next) {
 			handler = next;
+
+			for (const [type, payload] of early.splice(0)) {
+				guard(() => handler?.(0, type, payload));
+			}
 		},
 	};
 
@@ -323,6 +329,11 @@ function installVelixRuntime(provideModules) {
 
 			if (id === 0 && type === "viewport") {
 				global.__velix.viewport = payload;
+			}
+
+			if (!handler && id === 0 && (type === "link" || type === "notification")) {
+				// 古いものから捨て、ためる量を抑える。
+				early = [...early.slice(-7), [type, payload]];
 			}
 
 			let handled = false;
