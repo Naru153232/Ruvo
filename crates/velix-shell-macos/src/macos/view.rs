@@ -238,6 +238,18 @@ define_class!(
 		fn scroll_wheel(&self, event: &NSEvent) {
 			self.wheel(event);
 		}
+
+		/// トラックパッドで拡大か縮小をした。
+		#[unsafe(method(magnifyWithEvent:))]
+		fn magnify(&self, event: &NSEvent) {
+			self.gesture(event, 1.0 + event.magnification() as f32, 0.0);
+		}
+
+		/// トラックパッドで回転した。AppKit は反時計回りを正とする。
+		#[unsafe(method(rotateWithEvent:))]
+		fn rotate(&self, event: &NSEvent) {
+			self.gesture(event, 1.0, -event.rotation());
+		}
 	}
 
 	/// キーボードと編集メニュー。

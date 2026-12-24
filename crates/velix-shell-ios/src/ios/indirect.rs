@@ -118,6 +118,7 @@ impl RootController {
 			y: point.y as f32,
 			button: PointerButton::Primary,
 			modifiers: Modifiers::default(),
+			pen: Default::default(),
 		}));
 	}
 }
