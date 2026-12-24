@@ -39,6 +39,9 @@ struct Library {
 	listen: unsafe extern "C" fn(Event),
 	launch: unsafe extern "C" fn(),
 	push_token: unsafe extern "C" fn(*const u8, usize, c_int),
+	view_create: unsafe extern "C" fn(*const c_char) -> *mut c_void,
+	view_update: unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_void,
+	view_release: unsafe extern "C" fn(*mut c_void),
 }
 
 // SAFETY: 関数の指す先は読み取り専用のコードで、どのスレッドから呼んでもよい。
@@ -112,6 +115,9 @@ fn load() -> Option<Library> {
 			listen: std::mem::transmute::<*mut c_void, _>(find(c"velix_native_listen")?),
 			launch: std::mem::transmute::<*mut c_void, _>(find(c"velix_native_launch")?),
 			push_token: std::mem::transmute::<*mut c_void, _>(find(c"velix_native_push_token")?),
+			view_create: std::mem::transmute::<*mut c_void, _>(find(c"velix_view_create")?),
+			view_update: std::mem::transmute::<*mut c_void, _>(find(c"velix_view_update")?),
+			view_release: std::mem::transmute::<*mut c_void, _>(find(c"velix_view_release")?),
 		})
 	}
 }
@@ -141,6 +147,45 @@ pub fn modules() -> &'static [&'static str] {
 			})
 			.collect()
 	})
+}
+
+/// 画面に重ねる、アプリの UI 部品一つ。メインスレッドだけで使う。
+pub struct ViewHandle {
+	handle: *mut c_void,
+}
+
+impl ViewHandle {
+	/// `module` の部品を作る。組み込んでいなければ None。
+	pub fn create(module: &str) -> Option<Self> {
+		MainThreadMarker::new()?;
+
+		let library = library()?;
+		let module = CString::new(module).ok()?;
+		// SAFETY: メインスレッドで呼び、文字列は呼び出しの間だけ有効である。
+		let handle = unsafe { (library.view_create)(module.as_ptr()) };
+
+		(!handle.is_null()).then_some(Self { handle })
+	}
+
+	/// 値を渡し、表示する UIView か NSView を返す。表示は部品が持ち続ける。
+	pub fn update(&self, data: &str) -> Option<*mut c_void> {
+		let library = library()?;
+		let data = CString::new(data).ok()?;
+		// SAFETY: handle は解放するまで有効で、メインスレッドから呼ぶ。
+		let view = unsafe { (library.view_update)(self.handle, data.as_ptr()) };
+
+		(!view.is_null()).then_some(view)
+	}
+}
+
+impl Drop for ViewHandle {
+	/// 作ったときと同じスレッドで、一度だけ解放する。
+	fn drop(&mut self) {
+		if let Some(library) = library() {
+			// SAFETY: handle は create で受け取り、まだ解放していない。
+			unsafe { (library.view_release)(self.handle) };
+		}
+	}
 }
 
 /// 起動の途中で呼ぶ。バックグラウンド処理は、起動が終わる前に登録しなければならない。

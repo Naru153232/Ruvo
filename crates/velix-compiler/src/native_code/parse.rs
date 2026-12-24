@@ -18,6 +18,8 @@ pub(super) struct Parsed {
 	pub functions: Vec<NativeFunction>,
 	/// 同じファイルの構造体と列挙型。
 	pub types: Vec<NativeType>,
+	/// ファイルと同じ名前の型が、ネイティブの UI 部品か。
+	pub view: bool,
 }
 
 /// `{` から `}` まで。
@@ -118,7 +120,10 @@ pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result
 	let types = decl::read(language, source);
 	let known: Vec<String> = types.iter().map(|item| item.name.clone()).collect();
 	let known = known.as_slice();
+	// 部品のクラスの公開の関数は、TS から呼ぶものではない。
+	let view = is_view(language, &text, &scopes, name);
 	let functions = match language {
+		_ if view => Vec::new(),
 		NativeLanguage::Swift => keyword_functions(&text, &scopes, name, "func", known)?,
 		NativeLanguage::Kotlin => keyword_functions(&text, &scopes, name, "fun", known)?,
 		NativeLanguage::Java => java_functions(&text, &scopes, name, known)?,
@@ -151,6 +156,22 @@ pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result
 		package,
 		functions,
 		types,
+		view,
+	})
+}
+
+/// Swift は `VelixComponent`、Java と Kotlin は `NativeView` を継いだ、ファイルと同じ名前のクラス。
+fn is_view(language: NativeLanguage, text: &str, scopes: &[Scope], name: &str) -> bool {
+	let base = match language {
+		NativeLanguage::Swift => "VelixComponent",
+		NativeLanguage::Kotlin | NativeLanguage::Java => "NativeView",
+		NativeLanguage::Cpp => return false,
+	};
+
+	scopes.iter().filter(|scope| scope.depth == 0).any(|scope| {
+		let header = &text[scope.header..scope.open];
+
+		declares(header, name) && words(header).any(|word| word == base)
 	})
 }
 

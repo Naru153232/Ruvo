@@ -20,7 +20,7 @@ pub struct Overlay {
 }
 
 /// 重ねる表示の中身。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum OverlayContent {
 	/// 開いた動画の再生。`media` は [`crate::Platform::open_media`] の番号。
 	Video {
@@ -28,6 +28,13 @@ pub enum OverlayContent {
 		fit: VideoFit,
 		/// OS の再生操作を見せるか。対応しないホストは無視する。
 		controls: bool,
+	},
+	/// アプリのネイティブの UI 部品。
+	Native {
+		/// 部品を持つ機能の名前。`app_` で始まる。
+		module: String,
+		/// `{"instance":番号,"props":{...}}` の JSON。
+		data: String,
 	},
 }
 
@@ -66,15 +73,21 @@ impl VideoFit {
 impl Overlay {
 	/// 数字だけを渡すホストのための並び。要素、動画の番号、合わせ方、操作、見せるか、枠の 4 値、
 	/// 切り抜きの 4 値の 13 個で、座標には `scale` を掛ける。
-	pub fn encode(&self, scale: f32) -> [f64; 13] {
+	///
+	/// ネイティブの部品は含まないので None。
+	pub fn encode(&self, scale: f32) -> Option<[f64; 13]> {
 		let OverlayContent::Video {
 			media,
 			fit,
 			controls,
-		} = self.content;
+		} = &self.content
+		else {
+			return None;
+		};
+		let (media, fit, controls) = (*media, *fit, *controls);
 		let at = |value: f32| f64::from(value * scale);
 
-		[
+		Some([
 			self.node as f64,
 			media as f64,
 			f64::from(fit.code()),
@@ -88,6 +101,6 @@ impl Overlay {
 			at(self.clip.y),
 			at(self.clip.width),
 			at(self.clip.height),
-		]
+		])
 	}
 }

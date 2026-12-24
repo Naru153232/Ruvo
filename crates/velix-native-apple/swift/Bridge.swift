@@ -303,6 +303,43 @@ enum Bridge {
 	#endif
 }
 
+/// 画面に重ねる部品一つ。CLI が作る Registry.swift の velixViews() が作る。
+protocol ViewBox: AnyObject {
+	/// 届いた JSON を部品に渡し、表示するビューを返す。
+	@MainActor func update(_ data: Data) -> AnyObject?
+}
+
+/// 部品を作る。Rust はメインスレッドから呼ぶ。返した値は velix_view_release で解放する。
+@_cdecl("velix_view_create")
+public func velixViewCreate(_ module: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
+	guard let make = velixViews()[String(cString: module)] else {
+		return nil
+	}
+
+	return Unmanaged.passRetained(make() as AnyObject).toOpaque()
+}
+
+/// 値を渡して表示を返す。表示は部品が持つので、呼び出し側は保持するか親に加える。
+@_cdecl("velix_view_update")
+public func velixViewUpdate(
+	_ box: UnsafeMutableRawPointer, _ data: UnsafePointer<CChar>
+) -> UnsafeMutableRawPointer? {
+	let text = Data(String(cString: data).utf8)
+
+	guard let found = Unmanaged<AnyObject>.fromOpaque(box).takeUnretainedValue() as? ViewBox,
+		let view = MainActor.assumeIsolated({ found.update(text) })
+	else {
+		return nil
+	}
+
+	return Unmanaged.passUnretained(view).toOpaque()
+}
+
+@_cdecl("velix_view_release")
+public func velixViewRelease(_ box: UnsafeMutableRawPointer) {
+	Unmanaged<AnyObject>.fromOpaque(box).release()
+}
+
 /// 組み込んだ機能の名前を JSON の配列で返す。解放しない。
 @_cdecl("velix_native_modules")
 public func velixNativeModules() -> UnsafePointer<CChar> {
@@ -310,7 +347,8 @@ public func velixNativeModules() -> UnsafePointer<CChar> {
 }
 
 private let namesText: UnsafePointer<CChar> = {
-	let names = Bridge.modules.keys.sorted()
+	// 画面の部品も、使える機能として知らせる。
+	let names = (Array(Bridge.modules.keys) + Array(velixViews().keys)).sorted()
 	let data = (try? JSONSerialization.data(withJSONObject: names)) ?? Data("[]".utf8)
 	let text = String(data: data, encoding: .utf8) ?? "[]"
 

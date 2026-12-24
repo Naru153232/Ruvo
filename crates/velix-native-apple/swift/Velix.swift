@@ -10,6 +10,72 @@ import UIKit
 import AppKit
 #endif
 
+#if canImport(UIKit)
+/// この OS の表示の型。
+public typealias VelixPlatformView = UIView
+#else
+public typealias VelixPlatformView = NSView
+#endif
+
+/// TS の TSX から使える UI 部品。ファイル名と同じ名前のクラスを、これに合わせて書く。
+///
+/// SwiftUI の表示は、UIHostingController か NSHostingView に入れて返す。
+public protocol VelixComponent: AnyObject {
+	/// TSX の属性。
+	associatedtype Props: Decodable
+	init()
+	/// 表示を一度だけ作る。
+	@MainActor func makeView(_ events: VelixEvents) -> VelixPlatformView
+	/// 属性が届くたびに呼ぶ。最初の表示の直後にも呼ぶ。
+	@MainActor func updateView(_ view: VelixPlatformView, _ props: Props)
+}
+
+/// 部品から TS の `on...` に値を送る窓口。
+public struct VelixEvents {
+	let unit: String
+	let instance: Int
+
+	/// `send("change", value)` は、TS の `onChange` に届く。どのスレッドから呼んでもよい。
+	public func send<T: Encodable>(_ name: String, _ value: T) {
+		Velix.emit("v\(instance)_\(name)", value, from: unit)
+	}
+
+	/// 値を付けずに送る。
+	public func send(_ name: String) {
+		Velix.emit("v\(instance)_\(name)", from: unit)
+	}
+}
+
+/// TS から届く一件。
+private struct ViewMessage<Props: Decodable>: Decodable {
+	let instance: Int
+	let props: Props
+}
+
+/// 部品と、その表示を一組にする。
+@MainActor final class ComponentBox<Component: VelixComponent>: ViewBox {
+	private lazy var component = Component()
+	private let unit: String
+	private var view: VelixPlatformView?
+
+	nonisolated init(unit: String) {
+		self.unit = unit
+	}
+
+	func update(_ data: Data) -> AnyObject? {
+		guard let message = try? decoder.decode(ViewMessage<Component.Props>.self, from: data) else {
+			return view
+		}
+
+		let shown = view
+			?? component.makeView(VelixEvents(unit: unit, instance: message.instance))
+
+		view = shown
+		component.updateView(shown, message.props)
+		return shown
+	}
+}
+
 /// アプリの Swift のコードから使う窓口。
 public enum Velix {
 	/// TS の `onEvent(名前, ...)` に値を送る。どのスレッドから呼んでもよい。

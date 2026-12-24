@@ -157,6 +157,10 @@ pub trait Services {
 	#[cfg(feature = "video")]
 	fn set_overlays(&self, _values: &[f64]) {}
 
+	/// アプリの UI 部品の一覧を置き換える。
+	#[cfg(feature = "native")]
+	fn set_native_views(&self, _json: &str) {}
+
 	/// 端末にウィジェットを置けるかを調べる。
 	#[cfg(feature = "widgets")]
 	fn supports_widgets(&self) -> bool {

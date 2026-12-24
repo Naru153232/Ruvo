@@ -22,12 +22,15 @@ use velix_protocol::EngineMessage;
 
 use super::picture::Picture;
 
-/// 重ねる動画と、映すレイヤーの一覧。
+/// 動画の表示に使うレイヤー。部品では None。
 #[cfg(feature = "video")]
-pub type OverlayList = Vec<(
-	velix_platform::Overlay,
-	objc2::rc::Retained<objc2_quartz_core::CALayer>,
-)>;
+pub type OverlayLayer = Option<objc2::rc::Retained<objc2_quartz_core::CALayer>>;
+#[cfg(all(feature = "native", not(feature = "video")))]
+pub type OverlayLayer = Option<()>;
+
+/// 重ねる表示の一覧。
+#[cfg(any(feature = "video", feature = "native"))]
+pub type OverlayList = Vec<(velix_platform::Overlay, OverlayLayer)>;
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
 #[derive(Default)]
@@ -56,8 +59,8 @@ pub struct Requests {
 	/// 処理中に UIKit から再入しないよう、後で触覚を再生する。
 	#[cfg(feature = "haptics")]
 	pub impact: Option<velix_platform::Impact>,
-	/// 描画面の上に重ねる動画と、映すレイヤー。
-	#[cfg(feature = "video")]
+	/// 描画面の上に重ねる表示。
+	#[cfg(any(feature = "video", feature = "native"))]
 	pub overlays: Option<OverlayList>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
@@ -420,13 +423,20 @@ impl Platform for IosPlatform {
 	}
 
 	/// 映すレイヤーを用意し、ビューへの反映は Engine の処理が終わってから行う。
-	#[cfg(feature = "video")]
+	#[cfg(any(feature = "video", feature = "native"))]
 	fn set_overlays(&mut self, overlays: &[velix_platform::Overlay]) {
 		let list = overlays
 			.iter()
 			.filter_map(|overlay| {
-				let velix_platform::OverlayContent::Video { media, fit, .. } = overlay.content;
-				let layer = self.media.video_layer(media, fit)?;
+				let layer = match &overlay.content {
+					#[cfg(feature = "video")]
+					velix_platform::OverlayContent::Video { media, fit, .. } => {
+						Some(self.media.video_layer(*media, *fit)?)
+					}
+					#[cfg(not(feature = "video"))]
+					velix_platform::OverlayContent::Video { .. } => return None,
+					velix_platform::OverlayContent::Native { .. } => None,
+				};
 
 				Some((overlay.clone(), layer))
 			})

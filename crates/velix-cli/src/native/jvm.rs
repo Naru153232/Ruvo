@@ -26,7 +26,18 @@ fn class_name(source: &NativeSource, unit: &str, top_level: bool) -> String {
 pub fn table(code: &NativeCode) -> String {
 	let mut rows = String::new();
 
+	let mut views = String::new();
+
 	for (unit, source) in code.sources(&LANGUAGES) {
+		if source.view {
+			views.push_str(&format!(
+				"\t\t{{\"{}\", \"{}\"}},\n",
+				unit.module(),
+				class_name(source, &unit.name, false)
+			));
+			continue;
+		}
+
 		rows.push_str(&format!("\t\t{{\"{}\"", unit.module()));
 
 		for function in &source.functions {
@@ -45,7 +56,9 @@ pub fn table(code: &NativeCode) -> String {
 		"// アプリの関数の一覧。CLI が作る。\npackage dev.velix;\n\n\
 		 final class NativeTable {{\n\
 		 \t/** 機能の名前に続けて、関数名、クラス名、引数の数。 */\n\
-		 \tstatic final String[][] MODULES = {{\n{rows}\t}};\n}}\n"
+		 \tstatic final String[][] MODULES = {{\n{rows}\t}};\n\
+		 \t/** UI 部品の機能の名前とクラス名。 */\n\
+		 \tstatic final String[][] VIEWS = {{\n{views}\t}};\n}}\n"
 	)
 }
 

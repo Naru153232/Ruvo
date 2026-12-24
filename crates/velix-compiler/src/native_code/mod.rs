@@ -107,6 +107,8 @@ pub struct NativeSource {
 	pub functions: Vec<NativeFunction>,
 	/// 同じファイルの構造体と列挙型。
 	pub types: Vec<NativeType>,
+	/// ネイティブの UI 部品か。
+	pub view: bool,
 	/// 診断の行と列を求めるためのソース。
 	text: String,
 }
@@ -150,7 +152,7 @@ impl NativeUnit {
 					Diagnostics(vec![diagnostics::at(&id, &text, offset, message)])
 				})?;
 
-			if parsed.functions.is_empty() {
+			if parsed.functions.is_empty() && !parsed.view {
 				return Err(fail(&id, parse::missing(language, &unit.name)));
 			}
 
@@ -161,6 +163,7 @@ impl NativeUnit {
 				package: parsed.package,
 				functions: parsed.functions,
 				types: parsed.types,
+				view: parsed.view,
 				text,
 			});
 		}
@@ -169,8 +172,36 @@ impl NativeUnit {
 		Ok(unit)
 	}
 
+	/// ネイティブの UI 部品か。
+	pub fn is_view(&self) -> bool {
+		self.sources.iter().any(|source| source.view)
+	}
+
+	/// 部品が送るイベントの名前と、値の TS の型。`Events` という型の項目で宣言する。
+	fn events(&self) -> Vec<&NativeField> {
+		self.sources
+			.iter()
+			.flat_map(|source| &source.types)
+			.find(|item| item.name == "Events")
+			.and_then(|item| match &item.shape {
+				NativeShape::Record(fields) => Some(fields.iter().collect()),
+				NativeShape::Choice(_) => None,
+			})
+			.unwrap_or_default()
+	}
+
 	/// 言語ごとに引数の数が違うと、TS から同じように呼べない。
 	fn check(&self) -> Result<(), Diagnostics> {
+		if self.is_view() && self.sources.iter().any(|source| !source.view) {
+			return Err(Diagnostics(vec![diagnostics::whole_file(
+				&self.sources[0].id,
+				format!(
+					"{} は、すべての言語で UI 部品にするか、すべて関数にしてください",
+					self.name
+				),
+			)]));
+		}
+
 		let known = self.functions();
 
 		for source in &self.sources {
@@ -239,6 +270,22 @@ impl NativeUnit {
 	/// 呼び出しを SDK に渡すモジュール。
 	fn script(&self) -> String {
 		let module = self.module();
+
+		if self.is_view() {
+			let events: Vec<String> = self
+				.events()
+				.iter()
+				.map(|event| format!("\"{}\"", event.name))
+				.collect();
+
+			return format!(
+				"import {{ nativeView }} from \"velix/native\";\n\
+				 export const {} = nativeView(\"{module}\", [{}]);\n",
+				self.name,
+				events.join(", ")
+			);
+		}
+
 		let mut text =
 			String::from("import { nativeEvents, nativeFunction } from \"velix/native\";\n");
 
@@ -267,6 +314,31 @@ impl NativeUnit {
 				named.push(&item.name);
 				text.push_str(&item.declaration());
 			}
+		}
+
+		if self.is_view() {
+			let handlers: String = self
+				.events()
+				.iter()
+				.map(|event| {
+					let mut name = event.name.clone();
+
+					name[..1].make_ascii_uppercase();
+					format!("\ton{name}?: (data: {}) => void;\n", event.ts)
+				})
+				.collect();
+			let props = if named.contains(&"Props") {
+				"Props"
+			} else {
+				"{}"
+			};
+
+			text.push_str(&format!(
+				"export declare const {}: import(\"velix/jsx-runtime\").Component<{props} & {{\n\
+				 \tstyle?: string | Record<string, string | number>;\n{handlers}}}>;\n",
+				self.name
+			));
+			return text;
 		}
 
 		for function in self.functions() {

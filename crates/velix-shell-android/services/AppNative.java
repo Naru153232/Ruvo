@@ -3,6 +3,7 @@ package dev.velix.shell;
 
 import android.app.Activity;
 import android.os.Handler;
+import android.view.View;
 
 import org.json.JSONObject;
 
@@ -63,6 +64,14 @@ final class AppNative implements VelixView.Service {
 		Object names = bridge == null ? null : call("modules", new Class<?>[0]);
 
 		return names instanceof String ? (String) names : "[]";
+	}
+
+	/** UI スレッドで、部品を画面に置き直す。 */
+	@Override
+	public void views(String json) {
+		if (bridge != null) {
+			call("views", new Class<?>[] {View.class, String.class}, view, json);
+		}
 	}
 
 	/** 関数は別のスレッドで動き、返事だけを UI スレッドで受け取る。 */

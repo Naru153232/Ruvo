@@ -18,7 +18,24 @@ fn class_name(unit: &str) -> String {
 pub fn constructors(code: &NativeCode) -> Vec<String> {
 	code.sources(&[NativeLanguage::Swift])
 		.iter()
+		.filter(|(_, source)| !source.view)
 		.map(|(unit, _)| format!("{}()", class_name(&unit.name)))
+		.collect()
+}
+
+/// `velixViews()` の辞書に書く、部品を作る式。
+pub fn views(code: &NativeCode) -> Vec<String> {
+	code.sources(&[NativeLanguage::Swift])
+		.iter()
+		.filter(|(_, source)| source.view)
+		.map(|(unit, _)| {
+			format!(
+				"\"{}\": {{ ComponentBox<{}>(unit: \"{}\") }}",
+				unit.module(),
+				unit.name,
+				unit.name
+			)
+		})
 		.collect()
 }
 
@@ -81,6 +98,11 @@ pub fn adapters(code: &NativeCode) -> String {
 		String::from("// アプリの Swift の関数を呼ぶ受け口。CLI が作る。\nimport Foundation\n");
 
 	for (unit, source) in code.sources(&[NativeLanguage::Swift]) {
+		// 部品は ComponentBox が受け持つので、関数の受け口は要らない。
+		if source.view {
+			continue;
+		}
+
 		let name = &unit.name;
 		let methods = source
 			.functions

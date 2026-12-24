@@ -445,8 +445,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 閉じた動画の表示が残っていれば、次の画面で外す。
 	fn drop_closed_overlays(&mut self) {
-		let is_stale = self.overlays.iter().any(|overlay| match overlay.content {
-			velix_platform::OverlayContent::Video { media, .. } => !self.media.is_video(media),
+		let is_stale = self.overlays.iter().any(|overlay| match &overlay.content {
+			velix_platform::OverlayContent::Video { media, .. } => !self.media.is_video(*media),
+			velix_platform::OverlayContent::Native { .. } => false,
 		});
 
 		if is_stale {
@@ -911,8 +912,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 開いている動画の表示だけを残し、前と変わったときだけホストに渡す。
 	fn update_overlays(&mut self, mut overlays: Vec<velix_platform::Overlay>) {
-		overlays.retain(|overlay| match overlay.content {
-			velix_platform::OverlayContent::Video { media, .. } => self.media.is_video(media),
+		overlays.retain(|overlay| match &overlay.content {
+			velix_platform::OverlayContent::Video { media, .. } => self.media.is_video(*media),
+			velix_platform::OverlayContent::Native { .. } => true,
 		});
 
 		if overlays != self.overlays {
