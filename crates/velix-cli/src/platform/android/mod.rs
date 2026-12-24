@@ -139,6 +139,25 @@ impl CodeFiles {
 	}
 }
 
+/// センサーと端末の状態を使うアプリに要る権限。
+fn device_permissions(used: velix_compiler::NativeModules) -> String {
+	let mut names = Vec::new();
+
+	if used.system {
+		names.extend(["ACCESS_NETWORK_STATE", "DETECT_SCREEN_CAPTURE"]);
+	}
+
+	if used.motion {
+		names.push("ACTIVITY_RECOGNITION");
+	}
+
+	names
+		.iter()
+		.map(|name| format!("<uses-permission android:name=\"android.permission.{name}\" />"))
+		.collect::<Vec<_>>()
+		.join("\n\t")
+}
+
 /// リソースへの参照を表す記号も、ラベルでは文字そのものとして扱う。
 fn label(escaped: &str) -> String {
 	if escaped.starts_with(['@', '?']) {
@@ -205,6 +224,7 @@ impl Driver for Android {
 				audio: features.audio,
 				video: features.video,
 				native: features.native.app,
+				device: features.native.motion || features.native.system,
 			},
 		)?)
 	}
@@ -287,6 +307,7 @@ impl Driver for Android {
 					""
 				},
 			)
+			.replace("<!-- VELIX_DEVICE -->", &device_permissions(app.native))
 			.replace(
 				"<!-- VELIX_CLIPBOARD -->",
 				&if app.clipboard {
