@@ -1,0 +1,36 @@
+# ref（要素の操作）
+
+表示中の要素にフォーカスを移したり、スクロールしたりします。
+
+```tsx
+import { Button, Input, ScrollView, Text, useRef, View } from "velix";
+import type { ElementHandle } from "velix";
+
+export default function App() {
+	const name = useRef<ElementHandle | null>(null);
+	const list = useRef<ElementHandle | null>(null);
+
+	return (
+		<View>
+			<Input ref={name} aria-label="名前" />
+			<ScrollView ref={list}>
+				<Text>...</Text>
+			</ScrollView>
+			<Button onPress={() => name.current?.focus()}>入力する</Button>
+			<Button onPress={() => list.current?.scrollToEnd()}>末尾へ</Button>
+		</View>
+	);
+}
+```
+
+| 操作 | 内容 |
+|---|---|
+| `focus()` | フォーカスを移す。押せる要素と入力欄だけが受け取る |
+| `blur()` | この要素にフォーカスがあれば外す |
+| `scrollTo({ x, y })` | `ScrollView` などの位置を px で指定する |
+| `scrollToEnd()` | 下端と右端まで動かす |
+
+- `ref` は `useRef` の値か、要素を受け取る関数です。要素が消えると `null` になります。
+- 操作は次の描画の後に行うので、state を増やした直後の `scrollToEnd()` は増えた分まで動きます。
+- `focus()` でキーボードが開くかは OS によります。Web では押下の処理の外から呼ぶと開かないことがあります。
+- `VirtualList` は表示した行の大きさが確定するまで、末尾の位置がずれることがあります。

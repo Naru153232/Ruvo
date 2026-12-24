@@ -10,7 +10,8 @@ use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 use serde_json::{Value, json};
 use velix_platform::{
-	DeviceError, FILE_BYTES, HTTP_HEADER_BYTES, HTTP_RESPONSE_BYTES, HttpResponse,
+	DeviceError, FILE_BYTES, HTTP_HEADER_BYTES, HTTP_IMAGE_BYTES, HTTP_RESPONSE_BYTES,
+	HttpResponse,
 	NATIVE_REPLY_BYTES, PickKind, PickedFile, SECRET_VALUE_BYTES, SecretOp, ServiceReply,
 	ServiceRequest, ServiceSupport,
 };
@@ -99,6 +100,7 @@ fn encode(request: ServiceRequest, scope: &str) -> (i32, Value) {
 				"url": request.url,
 				"headers": request.headers,
 				"body": request.body,
+				"image": request.binary,
 			}),
 		),
 		ServiceRequest::Secret(op) => {
@@ -286,6 +288,12 @@ fn reply(
 				.map(ServiceReply::Json)
 				.map_err(|_| DeviceError::Corrupt)
 		}),
+		7 => {
+			let status = u16::try_from(status).unwrap_or(0);
+
+			bytes(env, body, HTTP_IMAGE_BYTES)?
+				.and_then(|body| ServiceReply::image(status, body.unwrap_or_default()))
+		}
 		_ => Ok(ServiceReply::Done),
 	})
 }

@@ -152,12 +152,10 @@ impl NativeCode {
 			files.extend(native_headers(&self.root));
 		}
 
-		for name in [velix_compiler::CONFIG_FILE] {
-			let path = self.root.join(name);
+		let config = self.root.join(velix_compiler::CONFIG_FILE);
 
-			if path.is_file() {
-				files.push(path);
-			}
+		if config.is_file() {
+			files.push(config);
 		}
 
 		for path in files {

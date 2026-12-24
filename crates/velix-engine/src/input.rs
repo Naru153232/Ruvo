@@ -190,7 +190,7 @@ pub(crate) fn is_disabled(tree: &Tree, id: NodeId) -> bool {
 }
 
 /// 入力の途中で対象を削除したり、親ごと隠したり、無効にしたり、根を替えた場合を除く。
-fn input_available(tree: &Tree, id: NodeId) -> bool {
+pub(crate) fn input_available(tree: &Tree, id: NodeId) -> bool {
 	tree.is_shown(id)
 		&& tree.get(id).is_some_and(|node| !node.style.text.hidden)
 		&& tree.path(id).all(|ancestor| {
@@ -1041,7 +1041,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 次か前の要素へフォーカスを移す。移せる要素があったかを返す。
 	fn move_focus(&mut self, backward: bool) -> bool {
 		let mut order = Vec::new();
-		let mut stack: Vec<NodeId> = self.tree.root.into_iter().collect();
+		// 重ねた部品があれば、その中だけを回る。
+		let start = crate::modal::top_modal(&self.tree).or(self.tree.root);
+		let mut stack: Vec<NodeId> = start.into_iter().collect();
 
 		while let Some(id) = stack.pop() {
 			let node = &self.tree.nodes[&id];

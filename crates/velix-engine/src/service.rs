@@ -51,6 +51,7 @@ fn http(source: &str) -> Result<HttpRequest, DeviceError> {
 		url: text("url").ok_or(DeviceError::Invalid)?.to_owned(),
 		headers,
 		body,
+		binary: false,
 	})
 }
 
@@ -240,7 +241,8 @@ impl Services {
 				ServiceReply::ClipboardText(text) => text,
 				ServiceReply::ClipboardImage(data) => data.map(|data| BASE64_STANDARD.encode(data)),
 				ServiceReply::Json(text) => Some(text),
-				ServiceReply::Done => None,
+				// 画像の取得は Engine が番号で先に受け取り、ここには来ない。
+				ServiceReply::Image(_) | ServiceReply::Done => None,
 			});
 
 		reply(js, now, item.id, result)?;

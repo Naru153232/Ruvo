@@ -12,6 +12,8 @@ pub const HTTP_HEADER_BYTES: usize = 16 * 1024;
 pub const HTTP_HEADERS: usize = 64;
 pub const HTTP_REQUEST_BYTES: usize = 1024 * 1024;
 pub const HTTP_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+/// `Image` が取得する https の画像一件の上限。同梱する素材と同じ値。
+pub const HTTP_IMAGE_BYTES: usize = 8 * 1024 * 1024;
 /// 機密情報一件の上限。鍵やトークンを想定し、大きなデータの保存には使わない。
 pub const SECRET_VALUE_BYTES: usize = 8 * 1024;
 /// 本人確認の理由と、共有する題名、文字列、リンクの上限。
@@ -81,6 +83,21 @@ pub struct HttpRequest {
 	pub url: String,
 	pub headers: Vec<(String, String)>,
 	pub body: Option<String>,
+	/// `Image` のための取得。結果は [`ServiceReply::Image`] で返し、https の転送はたどる。
+	pub binary: bool,
+}
+
+impl HttpRequest {
+	/// 画像を一件取得する依頼。認証情報やヘッダーは付けない。
+	pub fn image(url: String) -> Self {
+		Self {
+			method: "GET".to_owned(),
+			url,
+			headers: Vec::new(),
+			body: None,
+			binary: true,
+		}
+	}
 }
 
 /// 上限まで読み終えた応答。ヘッダー名は小文字にする。
@@ -141,6 +158,8 @@ pub enum ServiceReply {
 	ClipboardImage(Option<Vec<u8>>),
 	/// OS 固有の機能が返した JSON の値。
 	Json(String),
+	/// [`HttpRequest::binary`] の依頼で取得した中身。
+	Image(Vec<u8>),
 	Done,
 }
 
@@ -235,6 +254,21 @@ impl HttpRequest {
 		}
 
 		Ok(())
+	}
+}
+
+impl ServiceReply {
+	/// 画像の取得の結果を、状態の番号と大きさを確かめて作る。
+	pub fn image(status: u16, data: Vec<u8>) -> Result<Self, DeviceError> {
+		if !(200..=299).contains(&status) {
+			return Err(DeviceError::Io);
+		}
+
+		if data.len() > HTTP_IMAGE_BYTES {
+			return Err(DeviceError::TooLarge);
+		}
+
+		Ok(Self::Image(data))
 	}
 }
 

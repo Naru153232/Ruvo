@@ -32,7 +32,7 @@ const MAX_ITEMS: usize = 32;
 #[derive(Default)]
 pub struct Tray {
 	/// 表示しているか。
-	added: bool,
+	pub(super) added: bool,
 	/// メニューの項目。`None` は区切り線、値は番号と表示する文字。
 	items: Vec<Option<(String, String)>>,
 }
