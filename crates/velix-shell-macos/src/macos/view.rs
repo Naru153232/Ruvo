@@ -68,6 +68,9 @@ pub struct Ivars {
 	pub window: RefCell<WindowOptions>,
 	/// まだ反映していない、アプリが決めたウィンドウの設定。
 	pub next_window: RefCell<Option<WindowOptions>>,
+	/// 受け付けた撮影。
+	#[cfg(feature = "camera")]
+	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// アプリがメニューバーに加えた項目。
 	pub menus: RefCell<Vec<Retained<NSMenuItem>>>,
 	/// アプリの画面を一度でも表示したか。
@@ -436,6 +439,8 @@ impl HostView {
 			status: RefCell::new(None),
 			window: RefCell::default(),
 			next_window: RefCell::new(None),
+			#[cfg(feature = "camera")]
+			capture: RefCell::default(),
 			menus: RefCell::default(),
 			shown: Cell::new(false),
 			#[cfg(feature = "share")]

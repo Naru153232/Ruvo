@@ -345,7 +345,12 @@ fn packaged_features_match_the_platform_and_cache() {
 	assert_eq!(ios.cargo_features(), "packaged,camera");
 	assert_ne!(key(&ios), key(&target("ios", false, false)));
 
-	for platform in ["macos", "web", "headless"] {
+	let macos = camera("macos");
+
+	assert_eq!(macos.cargo_features(), "packaged,camera");
+	assert_ne!(key(&macos), key(&target("macos", false, false)));
+
+	for platform in ["web", "headless"] {
 		assert_eq!(camera(platform).cargo_features(), "packaged");
 		assert_eq!(key(&camera(platform)), key(&target(platform, false, false)));
 	}

@@ -67,7 +67,7 @@ fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static st
 		("CFBundleDisplayName", data.name.to_owned()),
 	];
 
-	if data.camera && !macos {
+	if data.camera {
 		values.push((
 			"NSCameraUsageDescription",
 			"ボタンを押したときに写真を一枚撮り、画面に表示します。".to_owned(),
@@ -171,7 +171,7 @@ pub(super) fn package(
 mod tests {
 	use super::*;
 
-	/// カメラを使う iOS と、位置を使う iOS と macOS の配布版だけに、利用目的の文を足す。
+	/// カメラか位置を使う iOS と macOS の配布版だけに、利用目的の文を足す。
 	#[test]
 	fn explains_only_the_used_permissions() {
 		let keys = |camera, location, macos| {
@@ -197,11 +197,14 @@ mod tests {
 		let base = keys(false, false, false);
 
 		assert!(!base.iter().any(|key| key.ends_with("UsageDescription")));
-		assert_eq!(keys(true, false, true), base);
-		assert_eq!(
-			keys(true, false, false).last(),
-			Some(&"NSCameraUsageDescription")
-		);
+
+		for macos in [true, false] {
+			assert_eq!(
+				keys(true, false, macos).last(),
+				Some(&"NSCameraUsageDescription")
+			);
+		}
+
 		assert_eq!(
 			keys(false, true, true).last(),
 			Some(&"NSLocationUsageDescription")

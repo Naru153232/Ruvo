@@ -50,7 +50,7 @@ impl Build {
 			files: requested.files
 				&& matches!(self.platform, "ios" | "android" | "macos" | "linux"),
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
-			camera: requested.camera && matches!(self.platform, "ios" | "android"),
+			camera: requested.camera && matches!(self.platform, "ios" | "android" | "macos"),
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),
 			widgets: requested.widgets && self.platform == "android",
 			notifications: requested.notifications

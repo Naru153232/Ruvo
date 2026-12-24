@@ -6,6 +6,7 @@
 
 ### アプリを作る人向け
 
+- macOS の同梱版で [Camera.capture()](api/camera.md) に対応しました。ウィンドウのシートで映像を見ながら一枚撮れます。`Camera` を使うアプリだけにカメラの処理と利用目的の文が入ります。テスト、ビルド、画面確認は行っていません。
 - Wayland と X11 で動く [Linux のホスト](../crates/velix-shell-linux/README.md) を追加し、`velix dev linux` と `velix build linux` につなぎました。ビルド、テスト、画面の確認は行っていません。
 - iPad のトラックパッドで、指を離した後の慣性と端での跳ね返りに対応しました。ビルドとテストは行っていません。
 - `velix.config.ts` の `links` に書いた[リンク](api/router.md)から、iOS、macOS、Android の同梱版の画面を開けるようにしました。ネイティブでは画面の履歴を保存し、次の起動で戻します。ビルドとテストは行っていません。

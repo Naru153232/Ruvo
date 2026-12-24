@@ -27,7 +27,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | lightningcss | 1.0.0-alpha.72 | MPL-2.0 | 75 |
 | notify | 9.0.1 | CC0-1.0 | 24 |
 | objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 17 |
-| objc2-av-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
+| objc2-av-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 13 |
 | objc2-core-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 6 |
 | objc2-core-graphics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 10 |
 | objc2-core-haptics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |

@@ -72,6 +72,10 @@ function checkFeatures(name: string, bytes: Buffer): void {
 		assert.equal(bytes.includes("currentNotificationCenter"), notifications, name + " の通知 API");
 	}
 
+	if (name === "velix-shell-macos") {
+		assert.equal(bytes.includes("AVFoundation.framework"), camera, "macOS の撮影処理");
+	}
+
 	if (name === "velix-shell-ios") {
 		assert.equal(bytes.includes("CoreHaptics.framework"), haptics, "iOS の触覚 API");
 		assert.equal(bytes.includes("imagePickerControllerDidCancel:"), camera, "iOS の撮影処理");
