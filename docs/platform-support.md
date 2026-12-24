@@ -34,7 +34,7 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 ## 写真のプレビュー
 
-[Camera.capture](api/camera.md) は Android と iOS の撮影画面、Web の画像選択に対応します。iOS のシミュレーターでは OS の写真選択で代用します。macOS とヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
+[Camera.capture](api/camera.md) は Android と iOS の撮影画面、Web の画像選択に対応します。iOS のシミュレーターでは OS の写真選択で代用します。macOS は同梱版でシートに映像を表示して撮影します（未確認）。ヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
 
 ## ウィジェット
 

@@ -81,12 +81,25 @@ impl HostView {
 			self.start_location(token);
 		}
 
-		if let Some(options) = requests.window {
-			self.schedule_window(options);
+		#[cfg(feature = "camera")]
+		{
+			// 前の撮影の取り消しと次の依頼が同時に届くことがあるので、取り消しを先にする。
+			if let Some(token) = requests.capture_cancelled {
+				self.cancel_camera(token);
+			}
+
+			if let Some(token) = requests.capture {
+				self.open_camera(token);
+			}
 		}
 
+		// 新しいメニューを先に置き、ウィンドウの変更で古い内容に戻らないようにする。
 		if let Some(menus) = requests.menu {
 			self.set_menu(&menus);
+		}
+
+		if let Some(options) = requests.window {
+			self.schedule_window(options);
 		}
 
 		if let Some(time) = requests.wake {
@@ -246,7 +259,7 @@ impl HostView {
 	}
 
 	/// 1回だけ動くタイマーを始める。メニューの表示中やウィンドウの大きさの変更中も動く。
-	fn timer(&self, delay: f64, action: impl Fn(&Self) + 'static) -> Retained<NSTimer> {
+	pub fn timer(&self, delay: f64, action: impl Fn(&Self) + 'static) -> Retained<NSTimer> {
 		let view = Weak::from_retained(&self.retain());
 		let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
 			if let Some(view) = view.load() {

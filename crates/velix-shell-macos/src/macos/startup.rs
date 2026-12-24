@@ -182,6 +182,9 @@ impl HostView {
 	pub fn shut_down(&self) {
 		let ivars = self.ivars();
 
+		#[cfg(feature = "camera")]
+		self.abandon_camera();
+
 		if let Some(link) = ivars.display_link.take() {
 			link.invalidate();
 		}
