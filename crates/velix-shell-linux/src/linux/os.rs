@@ -51,6 +51,11 @@ impl Os for LinuxOs {
 		directory("XDG_DATA_HOME").or_else(|| Some(directory("HOME")?.join(".local/share")))
 	}
 
+	/// 環境変数から読む。
+	fn language(&self) -> Option<String> {
+		language()
+	}
+
 	/// 文字以外が入っているときは、何もないとみなす。
 	fn read_clipboard(&mut self) -> Option<String> {
 		self.clipboard()?.get_text().ok()

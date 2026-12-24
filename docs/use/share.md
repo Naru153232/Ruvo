@@ -54,7 +54,8 @@ export default function App() {
 ## 対応状況と制限
 
 - Web は安全な接続で `navigator.share` を持つブラウザだけが対象です。中止しても、開いた画面は利用者が閉じるまで残ります。
-- ヘッドレスでは `isAvailable()` が `false` です。macOS、iOS、Android のホストへの接続はまだありません。
+- ヘッドレスでは `isAvailable()` が `false` です。Android のホストへの接続はまだありません。
+- iOS は OS の共有画面、macOS はマウスの位置に開く共有の一覧を使います。macOS では共有先を選んだ時点で完了し、その先の画面で取り消しても分かりません。
 - 共有先で送信や保存が済んだかどうかは分かりません。画像とファイルは渡せません。
 
 [設計判断](../decisions/services.md) ・ [文字列のコピー](../api/device.md)
