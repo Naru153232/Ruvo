@@ -22,6 +22,8 @@ struct Inherited {
 	live: Live,
 	/// 中の文字を名前に含めた、外側の要素の位置。
 	named: Option<Rect>,
+	/// 一番手前の重ねた部品の中か。
+	inside: bool,
 }
 
 /// 要素に付けた名前を返す。画像では代わりの文も名前になる。
@@ -142,6 +144,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 画面にある、読み上げや操作の対象を、表示の順に返す。
 	pub fn semantics(&self) -> Vec<SemanticsNode> {
 		let mut result = Vec::new();
+		let modal = crate::modal::top_modal(&self.tree);
 		let root = self.tree.root.map(|root| (root, Inherited::default()));
 		let mut stack: Vec<(NodeId, Inherited)> = root.into_iter().collect();
 
@@ -156,9 +159,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 
 			inherited.live = attributes::live_of(element).unwrap_or(inherited.live);
+			inherited.inside |= modal == Some(id);
+			// 後ろの要素は読ませない。自動で読み上げる知らせだけは残す。
+			let reachable = modal.is_none() || inherited.inside || inherited.live != Live::Off;
 			// 隠した要素の中にも、見える要素を置ける。
 			let role = attributes::role_of(element)
-				.filter(|_| !node.style.text.hidden)
+				.filter(|_| reachable && !node.style.text.hidden)
 				// 外側の名前に含めた文字は、もう一度読まない。
 				.filter(|role| inherited.named.is_none() || is_operable(*role));
 

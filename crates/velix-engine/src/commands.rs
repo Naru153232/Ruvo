@@ -31,7 +31,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn run_command(&mut self, id: NodeId, command: Command) {
 		match command {
 			Command::Focus => {
-				if focus_target(&self.tree, id) == Some(id) {
+				// 重ねた部品の後ろには、フォーカスを移さない。
+				let inside = crate::modal::top_modal(&self.tree)
+					.is_none_or(|modal| self.tree.path(id).any(|node| node == modal));
+
+				if inside && focus_target(&self.tree, id) == Some(id) {
 					self.focus(Some(id), true);
 				}
 			}

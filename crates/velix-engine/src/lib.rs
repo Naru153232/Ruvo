@@ -24,6 +24,7 @@ mod log;
 mod measure;
 mod media;
 mod menu;
+mod modal;
 mod motion;
 mod notifications;
 mod paint;
