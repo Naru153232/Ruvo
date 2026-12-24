@@ -7,16 +7,21 @@
 /// 展開した画像の、幅と高さの上限。1枚で使うメモリを約64MBまでに抑える。
 pub const MAX_SIDE: u16 = 4096;
 
+/// 展開する前の画素の数の上限。小さなファイルに巨大な大きさを書いた画像で、メモリを使い切らせない。
+const MAX_PIXELS: u64 = 100_000_000;
+
 /// [`MAX_SIDE`] に収まる大きさを返す。どちらかが0なら `None`。
 pub fn fit(width: usize, height: usize) -> Option<(u16, u16)> {
 	fit_within(width, height, MAX_SIDE)
 }
 
-/// 長い辺が `max` に収まる大きさを返す。どちらかが0なら `None`。
+/// 長い辺が `max` に収まる大きさを返す。どちらかが0か、画素が多すぎれば `None`。
 pub fn fit_within(width: usize, height: usize, max: u16) -> Option<(u16, u16)> {
 	let longest = width.max(height);
 
-	if width == 0 || height == 0 {
+	let pixels = (width as u64).saturating_mul(height as u64);
+
+	if pixels == 0 || pixels > MAX_PIXELS {
 		return None;
 	}
 
