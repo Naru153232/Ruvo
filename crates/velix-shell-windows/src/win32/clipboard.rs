@@ -83,6 +83,7 @@ pub fn write(window: HWND, text: &str) -> Result<(), DeviceError> {
 
 		if start.is_null() {
 			let _ = GlobalFree(Some(memory));
+
 			return Err(DeviceError::Io);
 		}
 
@@ -93,6 +94,7 @@ pub fn write(window: HWND, text: &str) -> Result<(), DeviceError> {
 
 		if result.is_err() {
 			let _ = GlobalFree(Some(memory));
+
 			return Err(DeviceError::Denied);
 		}
 	}

@@ -112,6 +112,7 @@ pub fn auto_tracks(value: &[Tok], cx: &Context<'_>) -> Option<Vec<TrackSize>> {
 		.iter()
 		.map(|token| track(token, cx))
 		.collect::<Option<_>>()?;
+
 	(1..=MAX_TRACKS).contains(&tracks.len()).then_some(tracks)
 }
 
@@ -121,6 +122,7 @@ fn track(token: &Tok, cx: &Context<'_>) -> Option<TrackSize> {
 		match (&**name, &args[..]) {
 			("minmax", [min, Tok::Comma, max]) => {
 				let min = breadth(min, cx).filter(|min| !matches!(min, Breadth::Flex(_)))?;
+
 				return Some(TrackSize {
 					min,
 					max: breadth(max, cx)?,
@@ -165,6 +167,7 @@ fn breadth(token: &Tok, cx: &Context<'_>) -> Option<Breadth> {
 /// 0でない整数を読む。
 pub fn integer(token: &Tok, cx: &Context<'_>) -> Option<i32> {
 	let value = cx.units.number(token)?;
+
 	(value.fract() == 0.0 && value != 0.0).then_some(value as i32)
 }
 

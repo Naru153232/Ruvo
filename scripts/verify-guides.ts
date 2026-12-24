@@ -1,0 +1,42 @@
+/**
+ * 使い方のガイド (docs/use) に載せた、アプリ一式の例をそのまま型検査する。
+ * 最初の TSX のコードブロックが `export default` を持つガイドだけを対象にし、部品の断片は除く。
+ * 画像などの素材を読み込む例は、素材がないため対象にしない。
+ *
+ * 使い方: node --experimental-strip-types scripts/verify-guides.ts [velix の実行ファイル]
+ */
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { snippet, withApp } from "./lib/app-test.ts";
+
+const folder = "docs/use";
+const checked: string[] = [];
+
+withApp((app) => {
+	for (const name of readdirSync(folder).sort()) {
+		if (!name.endsWith(".md")) {
+			continue;
+		}
+
+		let code: string;
+
+		try {
+			code = snippet(join(folder, name));
+		} catch {
+			// コードブロックのないガイドは対象にしない。
+			continue;
+		}
+
+		const usesFile = /from "\.\/[^"]+\.(?:png|jpe?g|gif|webp|svg|mp3|mp4|wav)"/.test(code);
+
+		if (!code.includes("export default") || usesFile) {
+			continue;
+		}
+
+		console.log("検査", name);
+		app.write(code);
+		app.check();
+		checked.push(name);
+	}
+});
+console.log("ガイドの例 " + checked.length + " 件の型検査が通りました");

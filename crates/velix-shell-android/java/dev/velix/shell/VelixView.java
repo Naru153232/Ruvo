@@ -336,6 +336,7 @@ final class VelixView extends SurfaceView
 				service.close();
 			}
 		}
+
 		selection.hide();
 		handler.removeCallbacksAndMessages(null);
 		Choreographer.getInstance().removeFrameCallback(this);

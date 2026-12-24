@@ -36,6 +36,7 @@ fn http(source: &str) -> Result<HttpRequest, DeviceError> {
 		.iter()
 		.map(|(name, value)| {
 			let value = value.as_str().ok_or(DeviceError::Invalid)?;
+
 			Ok((name.clone(), value.to_owned()))
 		})
 		.collect::<Result<Vec<_>, DeviceError>>()?;
@@ -44,6 +45,7 @@ fn http(source: &str) -> Result<HttpRequest, DeviceError> {
 		Some(Value::String(body)) => Some(body.clone()),
 		Some(_) => return Err(DeviceError::Invalid),
 	};
+
 	Ok(HttpRequest {
 		method: text("method").ok_or(DeviceError::Invalid)?.to_owned(),
 		url: text("url").ok_or(DeviceError::Invalid)?.to_owned(),
@@ -121,6 +123,7 @@ fn parse(args: &[Value]) -> Result<ServiceRequest, DeviceError> {
 		}
 		_ => return Err(DeviceError::Invalid),
 	};
+
 	request.validate()?;
 	Ok(request)
 }
@@ -132,6 +135,7 @@ fn response(response: HttpResponse) -> String {
 		.into_iter()
 		.map(|(name, value)| (name, Value::String(value)))
 		.collect();
+
 	json!({"status": response.status, "headers": headers, "body": response.body}).to_string()
 }
 
@@ -153,6 +157,7 @@ impl Services {
 			.pending
 			.iter()
 			.find_map(|(token, item)| (item.id == id).then_some(*token));
+
 		if matches!(args, [Value::String(method)] if method == "cancel") {
 			if let Some(token) = same {
 				self.pending.remove(&token);
@@ -200,6 +205,7 @@ impl Services {
 
 		self.last_token += 1;
 		let token = self.last_token;
+
 		platform.start_service(token, request)?;
 		self.pending.insert(token, Pending { id, prompt });
 		Ok(())
@@ -236,6 +242,7 @@ impl Services {
 				ServiceReply::Json(text) => Some(text),
 				ServiceReply::Done => None,
 			});
+
 		reply(js, now, item.id, result)?;
 		Ok(true)
 	}

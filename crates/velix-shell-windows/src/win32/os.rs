@@ -26,6 +26,11 @@ impl Os for Windows {
 		"windows"
 	}
 
+	/// Windows だけの機能を使えることを知らせる。
+	fn native_modules(&self) -> &'static [&'static str] {
+		&["windows"]
+	}
+
 	/// 関連付けられたアプリで開く。シェルの解釈を通さない。
 	fn open_url(&mut self, url: &str) -> Result<(), DeviceError> {
 		let mut child = std::process::Command::new("rundll32.exe")

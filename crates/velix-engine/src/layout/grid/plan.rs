@@ -65,6 +65,7 @@ impl Positions {
 		let mut left = visible;
 		let positions = tracks.iter().map(|track| {
 			let start = at;
+
 			at += track.base;
 			let end = at;
 
@@ -78,6 +79,7 @@ impl Positions {
 
 			(start, end)
 		});
+
 		Self(positions.collect())
 	}
 
@@ -89,6 +91,7 @@ impl Positions {
 	/// 範囲の始まりと大きさを返す。
 	pub fn area(&self, span: Span) -> (f32, f32) {
 		let start = self.0[span.start].0;
+
 		(start, (self.0[span.end() - 1].1 - start).max(0.0))
 	}
 }
@@ -114,8 +117,10 @@ fn expand(list: &TrackList, room: Room, gap: f32) -> Expanded {
 				_ => None,
 			};
 			let (min, max) = (resolve(track.min), resolve(track.max));
+
 			max.or(min).unwrap_or(0.0).max(min.unwrap_or(0.0)).max(1.0) + gap
 		};
+
 		tracks.iter().map(one).sum()
 	};
 
@@ -129,6 +134,7 @@ fn expand(list: &TrackList, room: Room, gap: f32) -> Expanded {
 	let most = (MAX_TRACKS.saturating_sub(tracks.len()) / repeat.tracks.len()).max(1);
 	let len = (count.max(1.0) as usize).min(most) * repeat.tracks.len();
 	let added = repeat.tracks.iter().copied().cycle().take(len);
+
 	tracks.splice(repeat.at..repeat.at, added);
 
 	let fit = if repeat.fit {
@@ -167,6 +173,7 @@ impl Plan {
 		let grid = style.grid.clone().unwrap_or_default();
 		let gap = |axis: usize| {
 			let gap = [style.column_gap, style.row_gap][axis];
+
 			gap.resolve(rooms[axis].size.unwrap_or(0.0))
 		};
 		let columns = expand(&grid.columns, rooms[0], gap(0));
@@ -211,6 +218,7 @@ impl Plan {
 			_ => false,
 		};
 		let mut tracks = self.explicit[1].iter().chain(&self.style.auto_rows);
+
 		percent(&style.row_gap)
 			|| tracks.any(|track| {
 				breadth(&track.min)

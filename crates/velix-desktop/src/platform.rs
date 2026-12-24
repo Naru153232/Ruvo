@@ -15,7 +15,8 @@ use std::time::Instant;
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
 use velix_platform::{
-	Cursor, DeviceError, DeviceSupport, ImageId, LogLevel, Platform, ScrollStyle, TextInput, Time,
+	Cursor, DeviceError, DeviceSupport, ImageId, LogLevel, NativeCall, Platform, ScrollStyle,
+	ServiceRequest, ServiceSupport, TextInput, Time,
 };
 use velix_protocol::EngineMessage;
 
@@ -45,6 +46,11 @@ pub trait Os {
 
 	/// 画像を展開する。読めない形式なら `None`。
 	fn decode(&mut self, data: &[u8]) -> Option<Picture>;
+
+	/// この OS だけの機能の名前。呼び出しは [`Requests::native`] にためる。
+	fn native_modules(&self) -> &'static [&'static str] {
+		&[]
+	}
 }
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
@@ -62,6 +68,8 @@ pub struct Requests {
 	pub(crate) images: Vec<(ImageId, Result<Picture, String>)>,
 	/// 使わなくなった画像。
 	pub(crate) released: Vec<ImageId>,
+	/// OS 固有の機能への呼び出しと、結果を返すときの番号。ホストが処理する。
+	pub native: Vec<(u64, NativeCall)>,
 }
 
 /// デスクトップで Engine の依頼を受ける。
@@ -186,6 +194,32 @@ impl Platform for DesktopPlatform {
 		self.requests.borrow_mut().text_input = Some(input);
 	}
 
+	/// OS 固有の機能だけに対応する。
+	fn service_support(&self) -> ServiceSupport {
+		ServiceSupport {
+			native: self.os.native_modules(),
+			..ServiceSupport::default()
+		}
+	}
+
+	/// 呼び出しをためる。Engine の処理が終わってから、ホストが実行して結果を返す。
+	fn start_service(&mut self, token: u64, request: ServiceRequest) -> Result<(), DeviceError> {
+		let ServiceRequest::Native(call) = request else {
+			return Err(DeviceError::Unavailable);
+		};
+
+		self.requests.borrow_mut().native.push((token, call));
+		Ok(())
+	}
+
+	/// まだ渡していない呼び出しは取り消す。
+	fn cancel_service(&mut self, token: u64) {
+		self.requests
+			.borrow_mut()
+			.native
+			.retain(|(other, _)| *other != token);
+	}
+
 	/// 文字のコピーだけに対応する。
 	fn device_support(&self) -> DeviceSupport {
 		DeviceSupport {
@@ -217,6 +251,7 @@ impl Platform for DesktopPlatform {
 	/// `import` していない画像は、まだ読み込めないことを返す。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let reason = format!("{} では、import した画像だけを表示できます", self.os.name());
+
 		self.requests.borrow_mut().images.push((id, Err(reason)));
 	}
 

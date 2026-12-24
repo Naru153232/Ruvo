@@ -82,6 +82,7 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			if class == "ClipboardData" {
 				files.push(folder.join("ClipImageProvider.java"));
 			}
+
 			format!("new {class}({arguments})")
 		} else {
 			"null".to_owned()

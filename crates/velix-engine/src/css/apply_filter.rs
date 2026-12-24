@@ -163,6 +163,7 @@ fn sepia(amount: f32) -> [f32; 20] {
 /// 色相を回す。
 fn hue_rotate(radians: f32) -> [f32; 20] {
 	let (sin, cos) = radians.sin_cos();
+
 	const LUMA: [f32; 3] = [0.213, 0.715, 0.072];
 	const SIN: [[f32; 3]; 3] = [
 		[-0.213, -0.715, 0.928],

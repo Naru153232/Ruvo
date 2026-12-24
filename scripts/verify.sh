@@ -58,6 +58,24 @@ done
 "$cli" test --frozen --root examples/camera --expect 旅の一枚 --expect この環境では利用できません
 "$cli" test --frozen --root examples/location --expect いまの座標 --expect この環境では利用できません
 node --experimental-strip-types scripts/verify-examples.ts "$cli"
-for feature in components forms reactivity services; do
+
+# SDK とソースだけを調べる検証。代役のホストを使い、OS と端末には触れない。
+for feature in android-fold android-input-hints android-screen android-text-selection \
+	app-review background-tasks binary-files biometrics calendar canvas clipboard contacts \
+	context-menu css-filters file-picker gestures haptics live-activities motion network \
+	notifications photos purchases push secure-storage share system virtual-list \
+	windows-features; do
+	node --experimental-strip-types "scripts/verify-$feature.ts"
+done
+
+# 生成した一時プロジェクトを CLI で変換し、画面を開かずに操作する検証。
+for feature in app-state audio auto-tracking bottom-tabs commonjs components css-url \
+	database deep-tree error-boundary feedback forms i18n linking persisted reactivity \
+	refresh resource services svg text-selection theme video guides; do
 	node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"
 done
+
+# 次は OS、端末、ブラウザが必要なので、ここでは実行しない。手順は各ファイルの冒頭にある。
+# android、android-location、ios、ios-input-selection、ios-trackpad、linux、macos-camera、
+# runtime、web、web-device、web-page-keys、web-selection、widgets、windows、
+# windows-accessibility

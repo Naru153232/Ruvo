@@ -8,6 +8,7 @@ use common::App;
 /// 幅400、高さ300の根をGridにして子を並べ、色の付いた子の位置を返す。
 fn place(root: &str, children: &[&str]) -> Vec<[f32; 4]> {
 	let items: Vec<(&str, &str)> = children.iter().map(|style| (*style, "")).collect();
+
 	place_with_content(root, &items)
 }
 
@@ -18,6 +19,7 @@ fn place_with_content(root: &str, children: &[(&str, &str)]) -> Vec<[f32; 4]> {
 
 	for (index, (style, content)) in children.iter().enumerate() {
 		let id = index * 2 + 2;
+
 		ops += &format!(
 			",['create',{id},'view'],['prop',{id},'class','item c{id}'],['insert',1,{id},null]"
 		);
@@ -25,6 +27,7 @@ fn place_with_content(root: &str, children: &[(&str, &str)]) -> Vec<[f32; 4]> {
 
 		if !content.is_empty() {
 			let inner = id + 1;
+
 			ops += &format!(
 				",['create',{inner},'view'],['prop',{inner},'class','c{inner}'],
 				['insert',{id},{inner},null]"
@@ -34,6 +37,7 @@ fn place_with_content(root: &str, children: &[(&str, &str)]) -> Vec<[f32; 4]> {
 	}
 
 	let mut app = App::with_ops(&ops, &css);
+
 	assert_eq!(app.record.borrow().logs, Vec::<String>::new());
 	app.boxes()
 }
@@ -52,6 +56,7 @@ fn rows(boxes: &[[f32; 4]]) -> Vec<(f32, f32)> {
 #[test]
 fn fixed_percent_and_flexible_columns() {
 	let root = "grid-template-columns:50px 25% 1fr 2fr;column-gap:10px;grid-template-rows:20px";
+
 	assert_eq!(
 		columns(&place(root, &["", "", "", ""])),
 		[(0.0, 50.0), (60.0, 100.0), (170.0, 73.0), (253.0, 147.0)]
@@ -62,6 +67,7 @@ fn fixed_percent_and_flexible_columns() {
 #[test]
 fn items_flow_into_the_next_row() {
 	let root = "grid-template-columns:repeat(2,1fr);grid-auto-rows:30px;gap:10px 20px";
+
 	assert_eq!(
 		place(root, &["", "", ""]),
 		[
@@ -84,6 +90,7 @@ fn auto_tracks_stretch() {
 		start,
 		&[("", "width:70px;height:20px"), ("height:50px", "")],
 	);
+
 	assert_eq!(boxes, [[0.0, 0.0, 70.0, 20.0], [0.0, 20.0, 70.0, 50.0]]);
 }
 
@@ -101,6 +108,7 @@ fn lines_and_spans_choose_the_area() {
 			"grid-area:5 / 3 / 7 / 2",
 		],
 	);
+
 	assert_eq!(boxes[0], [100.0, 0.0, 200.0, 20.0]);
 	assert_eq!(boxes[1], [0.0, 20.0, 400.0, 20.0]);
 	assert_eq!(boxes[2], [0.0, 40.0, 200.0, 40.0]);
@@ -114,6 +122,7 @@ fn implicit_tracks_grow_before_the_grid() {
 	let root = "grid-template-columns:100px;grid-auto-columns:30px;grid-auto-rows:20px;
 		justify-content:start";
 	let boxes = place(root, &["grid-column:-3", "grid-column:1", "grid-column:3"]);
+
 	assert_eq!(columns(&boxes), [(0.0, 30.0), (30.0, 100.0), (160.0, 30.0)]);
 }
 
@@ -122,8 +131,10 @@ fn implicit_tracks_grow_before_the_grid() {
 fn dense_flow_fills_earlier_gaps() {
 	let items = ["grid-column:span 2", "grid-column:span 2", ""];
 	let root = "grid-template-columns:repeat(3,100px);grid-auto-rows:20px";
+
 	assert_eq!(place(root, &items)[2], [200.0, 20.0, 100.0, 20.0]);
 	let dense = format!("{root};grid-auto-flow:dense");
+
 	assert_eq!(place(&dense, &items)[2], [200.0, 0.0, 100.0, 20.0]);
 }
 
@@ -132,6 +143,7 @@ fn dense_flow_fills_earlier_gaps() {
 fn column_flow_fills_rows_first() {
 	let root = "grid-auto-flow:column;grid-template-rows:20px 30px;grid-auto-columns:50px 70px;
 		justify-content:start";
+
 	assert_eq!(
 		place(root, &["", "", ""]),
 		[
@@ -148,6 +160,7 @@ fn items_locked_to_a_row_never_overlap() {
 	let root = "grid-template-columns:50px 50px;grid-auto-columns:30px;grid-auto-rows:20px;
 		justify-content:start";
 	let boxes = place(root, &["grid-area:1 / 2", "grid-row:1;grid-column:span 2"]);
+
 	assert_eq!(columns(&boxes), [(50.0, 50.0), (100.0, 60.0)]);
 }
 
@@ -156,6 +169,7 @@ fn items_locked_to_a_row_never_overlap() {
 fn order_changes_the_placement() {
 	let root = "grid-template-columns:100px 100px;grid-auto-rows:20px";
 	let boxes = place(root, &["order:1", "width:10px"]);
+
 	assert!(boxes.contains(&[100.0, 0.0, 100.0, 20.0]), "{boxes:?}");
 	assert!(boxes.contains(&[0.0, 0.0, 10.0, 20.0]), "{boxes:?}");
 }
@@ -169,8 +183,10 @@ fn intrinsic_tracks_follow_their_content() {
 	let widths = |track: &str| {
 		let css =
 			format!(".root{{display:grid;grid-template-columns:{track} 1fr}} .a{{background:red}}");
+
 		App::with_ops(ops, &css).boxes()[0][2]
 	};
+
 	assert_eq!(widths("min-content"), 60.0);
 	assert_eq!(widths("max-content"), 110.0);
 	assert_eq!(widths("auto"), 110.0);
@@ -185,11 +201,14 @@ fn intrinsic_tracks_follow_their_content() {
 fn flexible_tracks_keep_their_content() {
 	let items = [("", "width:300px;height:10px"), ("", "")];
 	let auto = place_with_content("grid-template-columns:1fr 1fr", &items);
+
 	assert_eq!(columns(&auto), [(0.0, 300.0), (300.0, 100.0)]);
 	let zero = place_with_content("grid-template-columns:repeat(2,minmax(0,1fr))", &items);
+
 	assert_eq!(columns(&zero), [(0.0, 200.0), (200.0, 200.0)]);
 	let hidden = [("overflow:hidden", "width:300px;height:10px"), ("", "")];
 	let hidden = place_with_content("grid-template-columns:1fr 1fr", &hidden);
+
 	assert_eq!(columns(&hidden), [(0.0, 200.0), (200.0, 200.0)]);
 }
 
@@ -197,6 +216,7 @@ fn flexible_tracks_keep_their_content() {
 #[test]
 fn small_flex_factors_leave_space() {
 	let boxes = place("grid-template-columns:0.25fr 0.25fr", &["", ""]);
+
 	assert_eq!(columns(&boxes), [(0.0, 100.0), (100.0, 100.0)]);
 }
 
@@ -212,6 +232,7 @@ fn spanning_items_grow_their_tracks() {
 			("grid-row:2", ""),
 		],
 	);
+
 	assert_eq!(columns(&boxes), [(0.0, 130.0), (0.0, 70.0), (80.0, 50.0)]);
 }
 
@@ -220,10 +241,13 @@ fn spanning_items_grow_their_tracks() {
 fn automatic_repetition_fills_the_width() {
 	let items = ["", ""];
 	let fill = "grid-template-columns:repeat(auto-fill,minmax(90px,1fr));column-gap:10px";
+
 	assert_eq!(columns(&place(fill, &items)), [(0.0, 93.0), (103.0, 93.0)]);
 	let fit = "grid-template-columns:repeat(auto-fit,minmax(90px,1fr));column-gap:10px";
+
 	assert_eq!(columns(&place(fit, &items)), [(0.0, 195.0), (205.0, 195.0)]);
 	let mixed = "grid-template-columns:100px repeat(auto-fill,40px 60px)";
+
 	assert_eq!(
 		columns(&place(mixed, &["", "", "", "", "", "", "", ""]))[6..],
 		[(340.0, 60.0), (0.0, 100.0)]
@@ -236,8 +260,10 @@ fn tracks_are_distributed() {
 	let x = |justify: &str| {
 		let root = format!("grid-template-columns:100px 100px;justify-content:{justify}");
 		let boxes = place(&root, &["", ""]);
+
 		(boxes[0][0], boxes[1][0])
 	};
+
 	assert_eq!(x("start"), (0.0, 100.0));
 	assert_eq!(x("end"), (200.0, 300.0));
 	assert_eq!(x("center"), (100.0, 200.0));
@@ -247,6 +273,7 @@ fn tracks_are_distributed() {
 		"grid-template-rows:50px 50px;place-content:space-evenly stretch",
 		&["", ""],
 	);
+
 	assert_eq!(rows(&boxes), [(67.0, 50.0), (183.0, 50.0)]);
 }
 
@@ -264,6 +291,7 @@ fn items_align_inside_their_area() {
 			&format!("{size};justify-self:center;align-self:stretch;margin:5px"),
 		],
 	);
+
 	assert_eq!(boxes[0], [150.0, 40.0, 50.0, 20.0]);
 	assert_eq!(boxes[1], [200.0, 80.0, 50.0, 20.0]);
 	assert_eq!(boxes[2], [75.0, 140.0, 50.0, 20.0]);
@@ -282,6 +310,7 @@ fn percentages_use_the_area() {
 			"margin:10%",
 		],
 	);
+
 	assert_eq!(boxes[0], [0.0, 0.0, 100.0, 50.0]);
 	assert_eq!(boxes[1], [200.0, 0.0, 50.0, 120.0]);
 	assert_eq!(boxes[2], [20.0, 120.0, 160.0, 60.0]);
@@ -292,6 +321,7 @@ fn percentages_use_the_area() {
 fn aspect_ratio_sets_the_row_height() {
 	let root = "grid-template-columns:1fr 1fr;align-content:start";
 	let boxes = place(root, &["aspect-ratio:2", "", "aspect-ratio:1;height:50px"]);
+
 	assert_eq!(boxes[0], [0.0, 0.0, 200.0, 100.0]);
 	assert_eq!(boxes[1], [200.0, 0.0, 200.0, 100.0]);
 	assert_eq!(boxes[2], [0.0, 100.0, 50.0, 50.0]);
@@ -305,6 +335,7 @@ fn aspect_ratio_never_clips_the_content() {
 		("aspect-ratio:1;height:20px", "width:60px;height:10px"),
 		("", ""),
 	];
+
 	assert_eq!(
 		columns(&place_with_content(root, &items)),
 		[(0.0, 60.0), (60.0, 340.0)]
@@ -316,6 +347,7 @@ fn aspect_ratio_never_clips_the_content() {
 fn fixed_maximums_limit_automatic_minimums() {
 	let root = "grid-template-columns:minmax(auto,70px) 1fr;align-content:start";
 	let boxes = place_with_content(root, &[("", "width:90px;height:10px"), ("height:10px", "")]);
+
 	assert_eq!(columns(&boxes), [(0.0, 70.0), (70.0, 330.0)]);
 }
 
@@ -329,6 +361,7 @@ fn baselines_align_in_a_row() {
 		['insert',1,4,null]";
 	let css = ".root{display:grid;grid-template-columns:50px 50px;align-items:baseline;
 		align-content:start} .a{background:red} .b{padding-top:30px}";
+
 	assert_eq!(
 		App::with_ops(ops, css).boxes(),
 		[[0.0, 30.0, 50.0, 20.0], [50.0, 0.0, 50.0, 50.0]]
@@ -347,15 +380,20 @@ fn the_grid_fits_its_content() {
 			".root{{align-items:flex-start}} .grid{{display:grid;background:red;{grid}}}
 			.a{{width:30px;height:10px}} .b{{width:60px;height:20px}}"
 		);
+
 		App::with_ops(ops, &css).boxes()[0]
 	};
 	let auto = "grid-template-columns:auto auto;gap:5px;padding:10px";
+
 	assert_eq!(boxes(auto), [0.0, 0.0, 115.0, 40.0]);
 	let equal = "grid-template-columns:1fr 1fr;gap:5px";
+
 	assert_eq!(boxes(equal), [0.0, 0.0, 125.0, 20.0]);
 	let equal_rows = "grid-auto-rows:1fr;row-gap:5px";
+
 	assert_eq!(boxes(equal_rows), [0.0, 0.0, 60.0, 45.0]);
 	let limited = "grid-auto-rows:minmax(10px,100px);max-height:80px";
+
 	assert_eq!(boxes(limited), [0.0, 0.0, 60.0, 80.0]);
 }
 
@@ -367,6 +405,7 @@ fn percent_rows_use_the_resolved_height() {
 		['create',4,'view'],['prop',4,'class','a'],['insert',2,4,null]";
 	let css = ".grid{display:grid;grid-template-rows:75% 25%} .a{background:red;min-height:40px}";
 	let boxes = App::with_ops(ops, css).boxes();
+
 	assert_eq!(rows(&boxes), [(0.0, 60.0), (60.0, 40.0)]);
 }
 
@@ -379,6 +418,7 @@ fn absolute_children_do_not_take_a_cell() {
 		root,
 		&["position:absolute;width:40px;height:20px", "width:10px"],
 	);
+
 	assert!(boxes.contains(&[360.0, 140.0, 40.0, 20.0]), "{boxes:?}");
 	assert!(boxes.contains(&[90.0, 10.0, 10.0, 0.0]), "{boxes:?}");
 }
@@ -392,6 +432,7 @@ fn text_wraps_in_its_column() {
 	let css = ".root{display:grid;grid-template-columns:50px 50px;align-content:start}
 		.a{background:red}";
 	let mut app = App::with_ops(ops, css);
+
 	assert_eq!(app.boxes(), [[50.0, 0.0, 50.0, 40.0]]);
 	assert_eq!(app.texts(), ["aaaa", "bbbb"]);
 }
@@ -407,6 +448,7 @@ fn huge_grids_are_limited() {
 			"grid-row:-2000000000",
 		],
 	);
+
 	// 画面の外に出た子は描かない。
 	assert!(!boxes.is_empty());
 	assert!(boxes.iter().flatten().all(|value| value.is_finite()));
@@ -435,6 +477,7 @@ fn invalid_values_are_reported() {
 			.map(|w| (w.line, &*w.message))
 			.collect();
 		let expected = format!("未対応の値です: {declaration}");
+
 		assert_eq!(warnings, [(2, &*expected)]);
 	}
 }
