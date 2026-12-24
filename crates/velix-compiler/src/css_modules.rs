@@ -10,9 +10,39 @@ pub(crate) fn is_css_module(id: &str) -> bool {
 	id.ends_with(".module.css")
 }
 
-/// 書き換えた CSS と、クラス名の対応表を公開するモジュールのコードを返す。
-pub(crate) fn scope(id: &str, css: &str) -> (String, String) {
-	let suffix = format!("_{:08x}", hash(id));
+/// ファイル名で切り替える実行先。後のものほど優先するので、まとまりを先に並べる。
+pub(crate) const PLATFORMS: [&str; 8] = [
+	"mobile", "desktop", "ios", "android", "macos", "windows", "linux", "web",
+];
+
+/// `id` の端末別の版の id。`App.css` には `App.ios.css`、
+/// `App.module.css` には `App.ios.module.css` が対応する。
+pub(crate) fn variant(id: &str, platform: &str) -> String {
+	let extension = if is_css_module(id) {
+		".module.css"
+	} else {
+		".css"
+	};
+	let stem = &id[..id.len() - extension.len()];
+
+	format!("{stem}.{platform}{extension}")
+}
+
+/// 端末別の版なら元のファイルの id。同じクラス名が同じ別名になるようにする。
+fn base_id(id: &str) -> String {
+	if let Some(stem) = id.strip_suffix(".module.css")
+		&& let Some((base, platform)) = stem.rsplit_once('.')
+		&& PLATFORMS.contains(&platform)
+	{
+		return format!("{base}.module.css");
+	}
+
+	id.to_string()
+}
+
+/// 書き換えた CSS と、含まれるクラス名を返す。
+pub(crate) fn scope(id: &str, css: &str) -> (String, Vec<String>) {
+	let suffix = suffix(id);
 	let mut names: Vec<String> = Vec::new();
 	let mut scoped = String::with_capacity(css.len());
 	let mut copied = 0;
@@ -31,12 +61,23 @@ pub(crate) fn scope(id: &str, css: &str) -> (String, String) {
 
 	scoped.push_str(&css[copied..]);
 
+	(scoped, names)
+}
+
+/// `id` のクラス名の後ろに付ける文字列。
+fn suffix(id: &str) -> String {
+	format!("_{:08x}", hash(&base_id(id)))
+}
+
+/// クラス名の対応表を公開するモジュールのコード。
+pub(crate) fn exports(id: &str, names: &[String]) -> String {
+	let suffix = suffix(id);
 	let entries: Vec<String> = (names.iter())
 		.map(|name| format!("{}: {}", quote(name), quote(&format!("{name}{suffix}"))))
 		.collect();
 	let source = format!("export default {{ {} }};", entries.join(", "));
 
-	(scoped, to_function_body(&source))
+	to_function_body(&source)
 }
 
 /// セレクターにあるクラス名の `(開始, 終了)`。

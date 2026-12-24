@@ -186,6 +186,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"native": services.native,
 		});
 
+		engine.styles.set_platform(engine.platform.name());
 		engine.emit(0, "hostInfo", host);
 		engine.emit(0, "viewport", viewport_payload(&viewport));
 		engine.settle();

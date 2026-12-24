@@ -40,6 +40,8 @@ export default function App() {
 - 簡略化した属性 `center` `gap` `padding` `size` `weight` はどの要素でも使えます。
 - アイコンだけのボタンや入力欄には `aria-label` を付けます。
 - CSS は一部だけに対応します。[CSS 対応表](css-compatibility.md) にないものは使いません。
+- 端末ごとの見た目は `@media (platform: ios)`（`mobile` `desktop` `macos` なども可）か、`App.ios.css` / `App.ios.module.css` を元の CSS の隣に置く。import は元のファイルだけ。
+- クラス名を分けたいときは `import styles from "./App.module.css"` と `className={styles.container}`。
 - `fetch`、DOM、`window`、`localStorage`、Node の API はありません。下の Velix の API を使います。
 
 ## 部品（`velix` から読み込む）
@@ -88,6 +90,7 @@ export default function App() {
 | `showToast` `alertDialog` `confirmDialog` | 通知と確認 |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
 | `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |
+| `OS` `Platform` | `Platform.os === OS.IOS`、`Platform.isMobile` / `isDesktop`、`Platform.select({ [OS.MacOS]: a, mobile: b, default: c })` |
 
 ## 自分で作るフックとプロバイダー
 
