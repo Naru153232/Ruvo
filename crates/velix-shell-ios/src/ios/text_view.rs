@@ -11,7 +11,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{
@@ -62,6 +62,15 @@ define_class!(
 		#[unsafe(method(canBecomeFirstResponder))]
 		fn can_become_first_responder(&self) -> bool {
 			self.ivars().input.get().is_some()
+		}
+
+		/// 今の選択範囲で使えない命令を、メニューから除く。
+		#[unsafe(method(canPerformAction:withSender:))]
+		fn can_perform(&self, action: Sel, sender: Option<&AnyObject>) -> bool {
+			self.can_edit(action).unwrap_or_else(|| {
+				// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+				unsafe { msg_send![super(self), canPerformAction: action, withSender: sender] }
+			})
 		}
 
 		/// 取り消しとやり直しの窓口を返す。UIKit がキー、3本指の操作、メニューから使う。

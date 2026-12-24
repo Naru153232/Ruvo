@@ -298,6 +298,34 @@ textarea:focus {
 		max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
+/* 位置は、開いた点に合わせて部品が決める。 */
+.velix-menu-overlay {
+	background-color: transparent;
+}
+
+.velix-menu-panel {
+	position: absolute;
+	min-width: 160px;
+	max-width: 280px;
+	padding: 4px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.velix-menu-item {
+	flex-shrink: 0;
+	align-items: flex-start;
+	padding: 8px 12px;
+	border: none;
+	border-radius: 4px;
+	background-color: transparent;
+}
+
+.velix-menu-destructive {
+	color: #b91c1c;
+}
+
 .velix-dialog-overlay {
 	align-items: center;
 	justify-content: center;

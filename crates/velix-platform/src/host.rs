@@ -10,6 +10,26 @@ pub type Time = f64;
 /// Engineが読み込んだ画像の番号。画素はホストが持つ。
 pub type ImageId = u64;
 
+/// 端より先へスクロールしたときの見せ方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OverscrollStyle {
+	/// 端で止まる。
+	#[default]
+	None,
+	/// 中身がずれ、離すと戻る。iOSとmacOSの動き。
+	Bounce,
+	/// 中身が伸び、離すと戻る。Androidの動き。
+	Stretch,
+}
+
+/// スクロールの見せ方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScrollStyle {
+	pub overscroll: OverscrollStyle,
+	/// 動かしている間に、Engineがスクロールバーを描くか。
+	pub bars: bool,
+}
+
 /// Engineがホストに頼む処理。Engineの処理中に呼ばれるので、ここからEngineを呼び返さない。
 pub trait Platform {
 	/// `velix dev <名前>` で使う名前を返す。例: `macos`、`ios`。
@@ -38,12 +58,23 @@ pub trait Platform {
 	/// モバイルはキーボードを出し入れし、デスクトップはIMEの候補の位置を合わせる。
 	fn set_text_input(&mut self, _input: Option<TextInput>) {}
 
+	/// このOSでのスクロールの見せ方を返す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle::default()
+	}
+
 	/// ホスト以外が編集中の文字や選択範囲を変えたことを伝える。
 	fn text_input_changed(&mut self) {}
 
 	/// 入力欄の外で選んだ文字の、両端の位置を伝える。スクロールで動いたときも呼び、選択が終わると
 	/// `None` を渡す。モバイルはつまみとコピーのメニューを出すために使う。
 	fn set_text_selection(&mut self, _selection: Option<TextSelection>) {}
+
+	/// 入力欄の中の文字も、指の長押しで選ぶか。`true` なら [`Self::set_text_selection`] で両端を伝える。
+	/// 何も選んでいないときは両端が同じ矩形になるので、つまみを出さず、貼り付けなどのメニューだけを出す。
+	fn edits_text_by_touch(&self) -> bool {
+		false
+	}
 
 	/// 指の長押しで文字を選ぶか。つまみとコピーのメニューを出せるホストだけが `true` を返す。
 	fn selects_text_by_touch(&self) -> bool {
@@ -67,6 +98,22 @@ pub trait Platform {
 
 	/// 画面の設定を丸ごと置き換える。対応しない項目は無視する。
 	fn set_screen(&mut self, _options: crate::ScreenOptions) {}
+
+	/// アプリがウィンドウの題名、大きさ、全画面を変えられるかを返す。
+	fn supports_window(&self) -> bool {
+		false
+	}
+
+	/// ウィンドウの設定を丸ごと置き換える。
+	fn set_window(&mut self, _options: crate::WindowOptions) {}
+
+	/// アプリがメニューバーにメニューを加えられるかを返す。
+	fn supports_menu(&self) -> bool {
+		false
+	}
+
+	/// アプリが加えるメニューを丸ごと置き換える。選ばれたら Engine の `select_menu` を呼ぶ。
+	fn set_menu(&mut self, _menus: Vec<crate::Menu>) {}
 
 	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
 	fn service_support(&self) -> crate::ServiceSupport {
@@ -136,6 +183,17 @@ pub trait Platform {
 	/// まだ送っていない通知を取り消す。表示済みの許可画面は OS の判断に委ねる。
 	fn cancel_notification(&mut self, _token: u64) {}
 
+	/// ホーム画面などのウィジェットを含むアプリかを返す。
+	fn supports_widgets(&self) -> bool {
+		false
+	}
+
+	/// 計算済みの表示データを保存し、置かれているウィジェットの描き直しを OS に頼む。
+	/// 設定にない名前は [`DeviceError::Invalid`](crate::DeviceError::Invalid) で断る。
+	fn update_widget(&mut self, _name: &str, _content: &str) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
 	/// 利用者の操作に応じてクリップボードに書き、OS が通知した失敗を返す。
 	fn copy_text(&mut self, _text: &str) -> Result<(), crate::DeviceError> {
 		Err(crate::DeviceError::Unavailable)
@@ -164,6 +222,12 @@ pub trait Platform {
 	/// 形式を読めないなど、後から結果を返せないときは `false` を返す。
 	fn load_image_data(&mut self, _id: ImageId, _data: &[u8]) -> bool {
 		false
+	}
+
+	/// SVG を描画命令に直す。`None` なら、[`Self::load_image_data`] に渡す。
+	/// SVG を自分で描けるブラウザ以外のホストは、`velix-svg` を呼ぶ。
+	fn read_svg(&mut self, _data: &[u8]) -> Option<Result<crate::VectorImage, String>> {
+		None
 	}
 
 	/// 使わなくなった画像を解放する。

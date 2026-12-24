@@ -18,10 +18,24 @@ export interface Config {
 		backgroundColor?: string;
 	};
 	platforms?: readonly Platform[];
+	/**
+	 * 同梱版を開けるリンクの接頭辞。例: `myapp://library`。アプリ専用の appId が必要。
+	 * Router の `linkPrefixes` にも同じ値を指定する。
+	 */
+	links?: readonly string[];
 	permissions?: {
 		/** Android の同梱版で概算の位置を使う。アプリ専用の appId が必要。 */
 		location?: "approximate";
 	};
+	/** ホーム画面などに置くウィジェット。中身は velix/widgets で送る。8 個まで。 */
+	widgets?: readonly {
+		/** 英小文字で始まる英小文字、数字、ハイフン。`Widgets.update` に渡す。 */
+		name: string;
+		/** 追加する画面で利用者に見せる名前。 */
+		title: string;
+		/** 最初の大きさ。省略すると small。 */
+		size?: "small" | "medium" | "large";
+	}[];
 	development?: {
 		hotReload?: boolean;
 		preserveState?: boolean;

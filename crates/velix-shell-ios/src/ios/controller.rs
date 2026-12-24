@@ -12,7 +12,8 @@ use std::rc::Rc;
 
 use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2::rc::Retained;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::runtime::{AnyObject, Sel};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSObjectProtocol, NSSet, NSTimer};
 use objc2_quartz_core::CADisplayLink;
@@ -23,11 +24,13 @@ use objc2_ui_kit::{
 };
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
+use velix_engine::EditCommand;
 use velix_platform::{Event, Lifecycle, PointerPhase, ScreenOptions, Viewport};
 use velix_shell_ios::pointers::Pointers;
 
 use super::host::Host;
 use super::keyboard;
+use super::selection::Selection;
 use super::text_view::TextView;
 
 /// [`RootController`] が持つ状態。
@@ -39,13 +42,20 @@ pub struct Ivars {
 	pub display_link: RefCell<Option<Retained<CADisplayLink>>>,
 	pub wake: RefCell<Option<Retained<NSTimer>>>,
 	pub lifecycle: Cell<Lifecycle>,
+	/// Engine を作る前に届いたリンク。
+	pub links: RefCell<Vec<String>>,
 	pub pointers: RefCell<Pointers>,
 	pub(super) back: OnceCell<super::back::Back>,
 	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
 	#[cfg(feature = "camera")]
 	pub capture: RefCell<Option<super::camera::Capture>>,
+	/// 開いている共有画面。
+	#[cfg(feature = "share")]
+	pub share: RefCell<Option<super::share::Sharing>>,
 	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
+	/// 表示した文字の選択と、そのつまみ。
+	pub selection: Selection,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
 	pub applied_screen: Cell<ScreenOptions>,
@@ -130,6 +140,42 @@ define_class!(
 		#[unsafe(method(canBecomeFirstResponder))]
 		fn can_become_first_responder(&self) -> bool {
 			true
+		}
+
+		/// 命令を使えるかを返す。選んだ文字がなければ、コピーをメニューに出さない。
+		#[unsafe(method(canPerformAction:withSender:))]
+		fn can_perform(&self, action: Sel, sender: Option<&AnyObject>) -> bool {
+			let is_copy = action == sel!(copy:);
+
+			// 編集中の欄が断った命令を、欄の外の文字に使わない。
+			if (is_copy || action == sel!(selectAll:)) && self.text_view().is_editing() {
+				return false;
+			}
+
+			if is_copy {
+				return self.ivars().selection.area.get().is_some();
+			}
+
+			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+			unsafe { msg_send![super(self), canPerformAction: action, withSender: sender] }
+		}
+
+		/// 選んだ文字を写す。物理キーボードの Command + C からも呼ばれる。
+		#[unsafe(method(copy:))]
+		fn copy(&self, _sender: Option<&AnyObject>) {
+			self.edit_selection(EditCommand::Copy);
+		}
+
+		/// 表示した文字をすべて選ぶ。
+		#[unsafe(method(selectAll:))]
+		fn select_all(&self, _sender: Option<&AnyObject>) {
+			self.edit_selection(EditCommand::SelectAll);
+		}
+
+		/// 選択が落ち着いたので、メニューを出す。
+		#[unsafe(method(velixShowMenu))]
+		fn menu_due(&self) {
+			self.show_menu();
 		}
 
 		/// 表示し終えた。撮影画面などから戻ったときは、編集中の欄に入力先を返す。
@@ -291,11 +337,15 @@ impl RootController {
 			display_link: RefCell::new(None),
 			wake: RefCell::new(None),
 			lifecycle: Cell::new(Lifecycle::Inactive),
+			links: RefCell::default(),
 			pointers: RefCell::default(),
 			back: OnceCell::new(),
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
+			#[cfg(feature = "share")]
+			share: RefCell::new(None),
 			decoder: OnceCell::new(),
+			selection: Selection::default(),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),
@@ -346,6 +396,25 @@ impl RootController {
 		}
 	}
 
+	/// アプリを開いたリンクを受け取る。Engine がなければ、作った後に [`Self::flush_links`] で渡す。
+	pub fn open_link(&self, url: String) {
+		self.ivars().links.borrow_mut().push(url);
+		self.flush_links();
+	}
+
+	/// 届いているリンクを順番に Engine へ渡す。
+	pub fn flush_links(&self) {
+		if self.ivars().host.borrow().is_none() {
+			return;
+		}
+
+		for url in self.ivars().links.take() {
+			self.drive(|host| {
+				host.engine.open_link(&url);
+			});
+		}
+	}
+
 	/// アプリの状態を伝え、背面では通信と描画を止める。
 	pub fn lifecycle(&self, state: Lifecycle) {
 		let previous = self.ivars().lifecycle.replace(state);
@@ -389,6 +458,9 @@ impl RootController {
 		#[cfg(feature = "camera")]
 		self.abandon_camera();
 
+		#[cfg(feature = "share")]
+		self.abandon_share();
+
 		if let Some(link) = self.ivars().display_link.take() {
 			link.invalidate();
 		}
@@ -397,6 +469,7 @@ impl RootController {
 			timer.invalidate();
 		}
 
+		self.cancel_menu();
 		self.ivars().screen.take();
 		self.apply_screen();
 

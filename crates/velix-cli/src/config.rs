@@ -22,6 +22,9 @@ pub struct Config {
 	pub splash: Option<SplashScreen>,
 	pub platforms: Option<Vec<Platform>>,
 	pub permissions: Permissions,
+	/// 同梱版を開けるリンクの接頭辞。OS に登録する。
+	pub links: Vec<String>,
+	pub widgets: Vec<Widget>,
 	pub development: Development,
 	pub build: Build,
 }
@@ -40,6 +43,28 @@ pub struct Build {
 	pub optimize: Optimization,
 	pub tree_shaking: bool,
 	pub minify: bool,
+}
+
+/// ホーム画面などに置くウィジェット。中身はアプリが実行中に送る。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Widget {
+	/// アプリのコードで指定する名前。
+	pub name: String,
+	/// OS の追加画面で利用者に見せる名前。
+	pub title: String,
+	#[serde(default)]
+	pub size: WidgetSize,
+}
+
+/// 置いたときの最初の大きさ。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WidgetSize {
+	#[default]
+	Small,
+	Medium,
+	Large,
 }
 
 /// 起動画面の指定。
@@ -95,6 +120,8 @@ impl Default for Config {
 			splash: None,
 			platforms: None,
 			permissions: Permissions::default(),
+			links: Vec::new(),
+			widgets: Vec::new(),
 			development: Development::default(),
 			build: Build::default(),
 		}
@@ -126,15 +153,9 @@ impl Config {
 	/// CLI と OS の両方が受け取れる名前、版、対象だけを許可する。
 	fn parse(source: &str) -> Result<Self> {
 		let config: Self = serde_json::from_value(parse_config(source)?)?;
-		let name = &config.name;
 
 		ensure!(
-			!name.is_empty()
-				&& name.trim() == name.as_str()
-				&& name.chars().count() <= 60
-				&& !name
-					.chars()
-					.any(|c| c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}')),
+			valid_title(&config.name),
 			"name は前後の空白と制御文字を除き、1 〜 60 文字で指定してください"
 		);
 		let version = &config.version;
@@ -165,6 +186,20 @@ impl Config {
 			);
 		}
 
+		if !config.links.is_empty() {
+			crate::links::check(&config.links)?;
+			// 既定の識別子は複数の試作で共有するため、リンクの宛先が入れ替わってしまう。
+			ensure!(
+				config
+					.app_id
+					.as_ref()
+					.is_some_and(|id| !id.eq_ignore_ascii_case("dev.velix.app.local")),
+				"links を使うときはアプリ専用の appId を指定してください"
+			);
+		}
+
+		check_widgets(&config.widgets)?;
+
 		if let Some(list) = &config.platforms {
 			ensure!(
 				!list.is_empty() && list.iter().enumerate().all(|(i, p)| !list[..i].contains(p)),
@@ -181,6 +216,7 @@ impl Config {
 		mut used: velix_compiler::NativeFeatures,
 	) -> velix_compiler::NativeFeatures {
 		used.location &= self.permissions.location.is_some();
+		used.widgets &= !self.widgets.is_empty();
 		used
 	}
 
@@ -234,6 +270,49 @@ impl Config {
 
 		Ok(targets)
 	}
+}
+
+/// 利用者に見せる名前に、前後の空白、制御文字と XML に書けない文字を認めない。
+fn valid_title(title: &str) -> bool {
+	!title.is_empty()
+		&& title.trim() == title
+		&& title.chars().count() <= 60
+		&& !title
+			.chars()
+			.any(|c| c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}'))
+}
+
+/// ウィジェットの数と名前を確かめる。名前の規則は Engine の widgets.rs と合わせる。
+fn check_widgets(widgets: &[Widget]) -> Result<()> {
+	let max = velix_android_package::MAX_WIDGETS;
+
+	ensure!(
+		widgets.len() <= max,
+		"widgets に指定できるのは {max} 個までです"
+	);
+
+	for (index, widget) in widgets.iter().enumerate() {
+		let name = &widget.name;
+
+		ensure!(
+			name.len() <= 40
+				&& name.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+				&& name
+					.bytes()
+					.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-'),
+			"widgets の name は英小文字で始まる 40 文字以内の英小文字、数字、ハイフンで指定してください"
+		);
+		ensure!(
+			!widgets[..index].iter().any(|other| other.name == *name),
+			"widgets の name が重複しています: {name}"
+		);
+		ensure!(
+			valid_title(&widget.title),
+			"widgets の title は前後の空白と制御文字を除き、1 〜 60 文字で指定してください"
+		);
+	}
+
+	Ok(())
 }
 
 /// アプリ識別子は Apple と Android に共通の英数字と区切りに限定する。

@@ -10,7 +10,9 @@ use std::time::Instant;
 
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{ImageId, LogLevel, Platform, TextInput, TextSelection, Time};
+use velix_platform::{
+	ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, TextSelection, Time,
+};
 use velix_protocol::EngineMessage;
 
 use crate::services::{Image, Services};
@@ -87,6 +89,14 @@ impl Platform for AndroidPlatform {
 	/// `velix dev android` の名前を返す。
 	fn name(&self) -> &str {
 		"android"
+	}
+
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Stretch,
+			bars: true,
+		}
 	}
 
 	/// 起動からの時間を返す。
@@ -249,6 +259,22 @@ impl Platform for AndroidPlatform {
 		self.services.cancel_notification(token);
 	}
 
+	/// ウィジェットを含むアプリでだけ端末の対応を調べる。
+	#[cfg(feature = "widgets")]
+	fn supports_widgets(&self) -> bool {
+		self.services.supports_widgets()
+	}
+
+	/// 表示データを Java に渡す。Engine を呼び返さないので、その場で終える。
+	#[cfg(feature = "widgets")]
+	fn update_widget(
+		&mut self,
+		name: &str,
+		content: &str,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.services.update_widget(name, content)
+	}
+
 	/// UI スレッドからビューの触覚フィードバックを要求する。
 	#[cfg(feature = "haptics")]
 	fn impact(&mut self, style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {
@@ -270,6 +296,11 @@ impl Platform for AndroidPlatform {
 
 		self.requests.borrow_mut().images.push((id, Ok(image)));
 		true
+	}
+
+	/// SVG を描画命令に直す。
+	fn read_svg(&mut self, data: &[u8]) -> Option<Result<velix_platform::VectorImage, String>> {
+		Some(velix_svg::parse(data))
 	}
 
 	/// 使わなくなった画像を記録する。

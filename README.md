@@ -38,7 +38,7 @@ velix dev android
 velix dev macos ios android web
 ```
 
-仮想端末は名前を指定して起動できます。複数ターゲットを選んでも起動する開発サーバーは 1 つです。Windows・Linux のネイティブホスト、実機への直接インストール、ストア署名は未対応です。
+仮想端末は名前を指定して起動できます。複数ターゲットを選んでも起動する開発サーバーは 1 つです。Windows のネイティブホスト、実機への直接インストール、ストア署名は未対応です。
 
 ## 動作確認とビルド
 
@@ -126,5 +126,5 @@ velix dev web --root examples/location
 | アプリを書く | [SDK とイベント](docs/api/README.md) ・ [CSS 対応表](docs/css-compatibility.md) ・ [ファイル保存](docs/api/files.md) ・ [設定](docs/api/configuration.md) |
 | コマンドを調べる | [CLI](docs/cli.md) ・ [セットアップとキャッシュ](docs/setup-and-cache.md) ・ [更新と復旧](docs/dev-update-flow.md) |
 | 実装を理解する | [アーキテクチャ](docs/architecture.md) ・ [設計判断](docs/decisions/README.md) ・ [依存関係](DEPENDENCIES.md) |
-| 動作と性能を検証する | [検証結果](docs/verification.md) ・ [検証手順](docs/contributing.md) ・ [性能の考え方](PERFORMANCE.md) ・ [実測](BENCHMARKS.md) ・ [安全上の制約](docs/security.md) |
+| 動作と性能を検証する | [検証結果](docs/verification.md) ・ [検証手順](docs/contributing.md) ・ [性能の考え方](docs/performance.md) ・ [実測](docs/benchmarks.md) ・ [安全上の制約](docs/security.md) |
 | 開発状況を追う | [ロードマップ](docs/roadmap.md) ・ [変更履歴](docs/changelog.md) ・ [初期仕様](docs/initial-specification.md) |

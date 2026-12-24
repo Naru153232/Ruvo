@@ -51,7 +51,26 @@ export type PointerEvent = {
 	width: number;
 	height: number;
 	pointerType: "mouse" | "touch" | "pen";
+	/** ペンの筆圧。0 から 1。ペン以外は 0。 */
+	pressure: number;
+	/** ペンの傾き(度)。画面に垂直なら 0 で、右と手前へ倒すと正になる。 */
+	tiltX: number;
+	tiltY: number;
 	button: number;
+	stopPropagation(): void;
+	preventDefault(): void;
+};
+
+/** 2本の指かトラックパッドによる拡大と回転。 */
+export type GestureEvent = {
+	type: string;
+	/** 操作の中央。 */
+	x: number;
+	y: number;
+	/** 始めたときを 1 とする倍率。 */
+	scale: number;
+	/** 始めたときからの角度。時計回りの度。 */
+	rotation: number;
 	stopPropagation(): void;
 	preventDefault(): void;
 };
@@ -147,10 +166,16 @@ type BaseProps = {
 	onPress?: (event: ClickEvent) => void;
 	onClick?: (event: ClickEvent) => void;
 	onLongPress?: (event: ClickEvent) => void;
+	/** 右クリック、指の長押し、メニューのキー。使ったら `preventDefault` を呼ぶ。 */
+	onContextMenu?: (event: ClickEvent) => void;
 	onPointerDown?: (event: PointerEvent) => void;
 	onPointerMove?: (event: PointerEvent) => void;
 	onPointerUp?: (event: PointerEvent) => void;
 	onPointerCancel?: (event: PointerEvent) => void;
+	/** 拡大と回転を始めた。`preventDefault` を呼ぶと、2本の指をスクロールより優先する。 */
+	onGestureStart?: (event: GestureEvent) => void;
+	onGestureChange?: (event: GestureEvent) => void;
+	onGestureEnd?: (event: GestureEvent) => void;
 	onFocus?: (event: FocusEvent) => void;
 	onBlur?: (event: FocusEvent) => void;
 	onKeyDown?: (event: KeyEvent) => void;

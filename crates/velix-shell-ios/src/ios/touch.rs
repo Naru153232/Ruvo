@@ -6,8 +6,10 @@
 
 use objc2::DefinedClass;
 use objc2_foundation::NSSet;
-use objc2_ui_kit::{UIEvent, UIEventButtonMask, UITouch, UITouchType};
-use velix_platform::{Event, Modifiers, PointerButton, PointerEvent, PointerKind, PointerPhase};
+use objc2_ui_kit::{UIEvent, UIEventButtonMask, UITouch, UITouchType, UIView};
+use velix_platform::{
+	Event, Modifiers, PenInput, PointerButton, PointerEvent, PointerKind, PointerPhase,
+};
 
 use super::controller::RootController;
 use super::keyboard;
@@ -40,6 +42,7 @@ impl RootController {
 					PointerButton::Primary
 				},
 				modifiers,
+				pen: pen(&touch, self.text_view()),
 			});
 		}
 
@@ -51,6 +54,10 @@ impl RootController {
 
 		if phase == PointerPhase::Up {
 			self.text_view().show_keyboard();
+		}
+
+		if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {
+			self.schedule_menu();
 		}
 	}
 
@@ -74,4 +81,23 @@ fn kind(touch: &UITouch) -> PointerKind {
 		UITouchType::IndirectPointer => PointerKind::Mouse,
 		_ => PointerKind::Touch,
 	}
+}
+
+/// ペンの筆圧と傾きを返す。ペン以外は0にする。
+fn pen(touch: &UITouch, view: &UIView) -> PenInput {
+	if touch.r#type() != UITouchType::Pencil {
+		return PenInput::default();
+	}
+
+	let strongest = touch.maximumPossibleForce();
+	let pressure = match strongest > 0.0 {
+		true => touch.force() / strongest,
+		false => 0.0,
+	};
+
+	PenInput::from_angles(
+		pressure as f32,
+		touch.altitudeAngle() as f32,
+		touch.azimuthAngleInView(Some(view)) as f32,
+	)
 }

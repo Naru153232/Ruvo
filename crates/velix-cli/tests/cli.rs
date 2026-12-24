@@ -275,18 +275,13 @@ fn unsupported_platforms_say_so() {
 
 	fake_source(dir.path());
 
-	for platform in ["windows", "linux"] {
-		let out = velix(dir.path(), dir.path())
-			.args(["dev", platform])
-			.output()
-			.unwrap();
+	let out = velix(dir.path(), dir.path())
+		.args(["dev", "windows"])
+		.output()
+		.unwrap();
 
-		assert!(!out.status.success());
-		assert!(
-			String::from_utf8_lossy(&out.stderr).contains("まだ対応していません"),
-			"{platform}"
-		);
-	}
+	assert!(!out.status.success());
+	assert!(String::from_utf8_lossy(&out.stderr).contains("まだ対応していません"));
 }
 
 /// web は wasm と静的ファイルをキャッシュして配信し、接続には全件を送る。

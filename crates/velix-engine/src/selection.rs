@@ -80,6 +80,13 @@ impl End {
 	}
 }
 
+impl Selection {
+	/// 広げても動かない端の、段落を持つ要素を返す。
+	pub fn anchor_owner(&self) -> NodeId {
+		self.anchor.at.run.0
+	}
+}
+
 /// 番号の段落を返す。
 fn run_at(tree: &Tree, (owner, index): RunKey) -> Option<&Run> {
 	tree.get(owner)?.layout.runs.get(index)
@@ -210,7 +217,7 @@ fn part_text(tree: &Tree, part: &Part) -> String {
 fn run_rect(tree: &Tree, (owner, index): RunKey) -> Option<Rect> {
 	let rect = run_at(tree, (owner, index))?.rect;
 	let origin = screen_rect(tree, owner);
-	let scroll = tree.nodes[&owner].layout.scroll;
+	let scroll = tree.nodes[&owner].layout.offset();
 
 	Some(rect.offset(origin.x - scroll.x, origin.y - scroll.y))
 }
@@ -296,6 +303,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// つまみを動かし始める。続けて [`Self::extend_selection`] を呼ぶと、この端が動く。
 	pub fn hold_selection(&mut self, end: SelectionEnd) {
+		if self.touched_input().is_some() {
+			self.hold_input(end);
+			return;
+		}
+
 		let parts = selected_parts(&self.tree);
 		let (Some(first), Some(last)) = (parts.first(), parts.last()) else {
 			return;
@@ -318,6 +330,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 選択範囲を、画面の点に最も近い文字まで広げるか縮める。
 	pub fn extend_selection(&mut self, point: Point) {
 		self.refresh_input_focus();
+
+		if let Some(input) = self.touched_input() {
+			self.extend_input(input, point);
+			return;
+		}
+
 		let Some(selection) = &self.tree.interaction.selection else {
 			return;
 		};
@@ -417,7 +435,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.clear_selection();
 		}
 
-		let area = selection_area(&self.tree);
+		let area = match selection_area(&self.tree) {
+			None => self.input_area(),
+			area => area,
+		};
 
 		if area != self.input.reported_selection {
 			self.input.reported_selection = area;

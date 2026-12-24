@@ -5,6 +5,7 @@ use std::rc::Rc;
 use velix_platform::{Color, Cursor, Insets, Point, TextAlign, TextStyle, Transform};
 
 use super::grid::{GridLine, GridStyle};
+use super::motion_lists::MotionLists;
 use super::token::Vars;
 use super::value::Length;
 
@@ -61,6 +62,19 @@ pub struct LayoutStyle {
 	pub inset: [Option<Length>; 4],
 	pub overflow_x: Overflow,
 	pub overflow_y: Overflow,
+	/// 子孫の `@container` が大きさを調べる要素か。
+	pub container: ContainerType,
+	pub container_name: Vec<Rc<str>>,
+}
+
+/// `container-type`。大きさを調べる向きは、中身の大きさに影響されない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContainerType {
+	Normal,
+	/// 幅だけ。
+	InlineSize,
+	/// 幅と高さ。
+	Size,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,7 +137,7 @@ pub enum Overflow {
 }
 
 /// 子に継承する値。
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct InheritedStyle {
 	/// 色と字形。`line_height` は `line_height_factor` から求めた値も含む。
 	pub font: TextStyle,
@@ -167,7 +181,70 @@ impl TextScale {
 	}
 }
 
+impl PartialEq for InheritedStyle {
+	/// すべての値を比べる。変数は多くの要素で共有するので、同じ実体なら中身を比べない。
+	fn eq(&self, other: &Self) -> bool {
+		self.has_same_shape(other)
+			&& self.font.color == other.font.color
+			&& self.cursor == other.cursor
+			&& self.hidden == other.hidden
+			&& self.no_pointer == other.no_pointer
+			&& self.no_select == other.no_select
+			&& (Rc::ptr_eq(&self.vars, &other.vars) || self.vars == other.vars)
+	}
+}
+
 impl InheritedStyle {
+	/// 色や操作の違いを除いて、文字の並びが同じになるかを返す。
+	/// 値を足したときに見落とさないよう、すべての名前を書く。
+	pub fn has_same_shape(&self, other: &Self) -> bool {
+		let Self {
+			font,
+			line_height_factor,
+			align,
+			white_space,
+			scale,
+			cursor: _,
+			hidden: _,
+			no_pointer: _,
+			no_select: _,
+			vars: _,
+		} = self;
+		let TextStyle {
+			family,
+			size,
+			weight,
+			italic,
+			line_height,
+			letter_spacing,
+			color: _,
+			underline,
+			strikethrough,
+		} = font;
+
+		*line_height_factor == other.line_height_factor
+			&& *align == other.align
+			&& *white_space == other.white_space
+			&& *scale == other.scale
+			&& *family == other.font.family
+			&& *size == other.font.size
+			&& *weight == other.font.weight
+			&& *italic == other.font.italic
+			&& *line_height == other.font.line_height
+			&& *letter_spacing == other.font.letter_spacing
+			&& *underline == other.font.underline
+			&& *strikethrough == other.font.strikethrough
+	}
+
+	/// 実際に描く文字の色を返す。隠した文字は、場所を残すために透明にする。
+	pub fn visible_color(&self) -> Color {
+		if self.hidden {
+			Color::TRANSPARENT
+		} else {
+			self.font.color
+		}
+	}
+
 	/// OSの設定を掛けた、実際に並べる文字の書式を返す。
 	pub fn scaled_font(&self) -> TextStyle {
 		let scale = self.scale.factor();
@@ -203,6 +280,10 @@ pub struct PaintStyle {
 	pub outline: Option<Outline>,
 	pub opacity: f32,
 	pub transform: Vec<TransformOp>,
+	/// `translate`、`rotate`、`scale`。`none` は空、指定があれば1つだけ入る。この順で `transform` の外側に掛かる。
+	pub translate: Vec<TransformOp>,
+	pub rotate: Vec<TransformOp>,
+	pub scale: Vec<TransformOp>,
 	pub origin: [Length; 2],
 	pub z_index: i32,
 	pub ellipsis: bool,
@@ -257,6 +338,23 @@ pub enum ObjectFit {
 pub struct Motion {
 	pub transitions: Vec<Transition>,
 	pub animations: Vec<AnimationSpec>,
+	/// プロパティごとに書かれた値。宣言をすべて反映した後に、上の2つにまとめる。
+	lists: Option<Rc<MotionLists>>,
+}
+
+impl Motion {
+	/// 書き換えられる一覧を返す。
+	pub(super) fn lists_mut(&mut self) -> &mut MotionLists {
+		Rc::make_mut(self.lists.get_or_insert_default())
+	}
+
+	/// 書かれた一覧を、動きごとの組にまとめる。
+	pub(super) fn resolve(&mut self) {
+		if let Some(lists) = &self.lists {
+			self.transitions = lists.transition.build();
+			self.animations = lists.animation.build();
+		}
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -312,8 +410,8 @@ impl Default for LayoutStyle {
 			justify_items: Align::Stretch,
 			justify_self: None,
 			grid: None,
-			grid_column: [GridLine::Auto; 2],
-			grid_row: [GridLine::Auto; 2],
+			grid_column: Default::default(),
+			grid_row: Default::default(),
 			order: 0,
 			grow: 0.0,
 			shrink: 1.0,
@@ -335,6 +433,8 @@ impl Default for LayoutStyle {
 			inset: [None; 4],
 			overflow_x: Overflow::Visible,
 			overflow_y: Overflow::Visible,
+			container: ContainerType::Normal,
+			container_name: Vec::new(),
 		}
 	}
 }
@@ -351,6 +451,9 @@ impl Default for PaintStyle {
 			outline: None,
 			opacity: 1.0,
 			transform: Vec::new(),
+			translate: Vec::new(),
+			rotate: Vec::new(),
+			scale: Vec::new(),
 			origin: [Length::percent(0.5); 2],
 			z_index: 0,
 			ellipsis: false,
@@ -363,8 +466,10 @@ impl Style {
 	/// 親から継承する値だけを持つスタイルを作る。
 	pub fn inherit(parent: &Self) -> Self {
 		Self {
+			layout: LayoutStyle::default(),
 			text: parent.text.clone(),
-			..Self::default()
+			paint: PaintStyle::default(),
+			motion: Motion::default(),
 		}
 	}
 
@@ -404,6 +509,18 @@ impl LayoutStyle {
 }
 
 impl PaintStyle {
+	/// 書かれた変形を、外側から順に返す。
+	fn transforms(&self) -> impl Iterator<Item = &TransformOp> {
+		[&self.translate, &self.rotate, &self.scale, &self.transform]
+			.into_iter()
+			.flatten()
+	}
+
+	/// 変形の指定があるかを返す。
+	pub fn has_transform(&self) -> bool {
+		self.transforms().next().is_some()
+	}
+
 	/// 大きさが決まった要素の変形を、要素の左上を原点とする座標で返す。
 	pub fn transform_matrix(&self, width: f32, height: f32) -> Transform {
 		let origin = Point {
@@ -411,8 +528,7 @@ impl PaintStyle {
 			y: self.origin[1].resolve(height),
 		};
 		let start = Transform::translate(origin.x, origin.y);
-		self.transform
-			.iter()
+		self.transforms()
 			.fold(start, |total, op| {
 				total.then_inner(&match *op {
 					TransformOp::Translate(x, y) => {

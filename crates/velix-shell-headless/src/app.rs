@@ -21,6 +21,8 @@ use crate::picture::write_png;
 
 /// 描画の間隔。
 const FRAME: Duration = Duration::from_millis(16);
+/// ドラッグの終わりで止めておく間の、描く回数。約 1 秒。
+const HELD_FRAMES: usize = 60;
 /// 終わらないアニメーションを待つのをやめるまでの、描く回数。
 const MAX_FRAMES: usize = 600;
 
@@ -148,8 +150,35 @@ impl App {
 				y: point.y,
 				button: PointerButton::Primary,
 				modifiers: Modifiers::default(),
+				pen: Default::default(),
 			}));
 		}
+	}
+
+	/// マウスで押したまま動かし、しばらく止めてから離す。止めている間の自動スクロールも進める。
+	pub fn drag(&mut self, from: Point, to: Point) -> Result<()> {
+		self.mouse(PointerPhase::Down, from);
+		self.mouse(PointerPhase::Move, to);
+
+		for _ in 0..HELD_FRAMES {
+			self.advance(FRAME)?;
+		}
+
+		self.mouse(PointerPhase::Up, to);
+		Ok(())
+	}
+
+	/// マウスのイベントを1つ送る。
+	fn mouse(&mut self, phase: PointerPhase, point: Point) {
+		self.engine.handle(Event::Pointer(PointerEvent {
+			id: 1,
+			kind: PointerKind::Mouse,
+			phase,
+			x: point.x,
+			y: point.y,
+			button: PointerButton::Primary,
+			modifiers: Modifiers::default(),
+		}));
 	}
 
 	/// 開発サーバーに送る返事を取り出す。

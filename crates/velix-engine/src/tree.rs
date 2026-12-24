@@ -6,11 +6,11 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use serde_json::Value;
-use velix_platform::{ImageId, NodeId, Point, Rect, Size};
+use velix_platform::{ImageId, NodeId, Point, Rect, Size, VectorImage};
 
 use crate::css::selector::{Element, State};
 use crate::css::sheet::{Declaration, parse_inline};
-use crate::css::style::Style;
+use crate::css::style::{ContainerType, Style};
 use crate::edit::Editor;
 use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
@@ -57,6 +57,8 @@ pub struct ImageState {
 	pub source: String,
 	/// 読み込みが終わるまで `None`。
 	pub size: Option<Size>,
+	/// SVG の描画命令。ほかの形式の画素はホストが持つ。
+	pub vector: Option<Rc<VectorImage>>,
 }
 
 /// 配置の結果。
@@ -67,11 +69,27 @@ pub struct NodeLayout {
 	/// 自分の枠の左上を原点とする、中身の右下。
 	pub extent: Size,
 	pub scroll: Point,
+	/// 端より先へ引いて、中身をずらした量。スクロールと同じ向きに数える。
+	pub shift: Point,
+	/// 端より先へ引いて、中身を伸ばした量。
+	pub stretch: Point,
 	/// 文字の並び。隣り合う文字列を1つの段落にまとめたもの。
 	pub runs: Vec<Run>,
 	pub cache: LayoutCache,
 	/// 余白の計算結果。描画で使う。
 	pub padding: [f32; 4],
+	/// `@container` の条件に使った、中身の大きさ。コンテナでなければ `None`。
+	pub container: Option<Size>,
+}
+
+impl NodeLayout {
+	/// 中身の表示位置を返す。スクロールの位置に、端より先へ引いた分を加える。
+	pub fn offset(&self) -> Point {
+		Point {
+			x: self.scroll.x + self.shift.x,
+			y: self.scroll.y + self.shift.y,
+		}
+	}
 }
 
 /// ポインターとフォーカスの状態。
@@ -87,6 +105,15 @@ pub struct Interaction {
 	pub selection: Option<Selection>,
 }
 
+/// スタイルを計算し直す範囲。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Reach {
+	/// その要素だけ。結果が変わったときだけ、継承する子へ進む。
+	Own,
+	/// 子孫もすべて。クラスや状態が変わると、子孫のセレクターの結果も変わりうる。
+	Subtree,
+}
+
 #[derive(Default)]
 pub struct Tree {
 	pub nodes: HashMap<NodeId, Node>,
@@ -96,8 +123,10 @@ pub struct Tree {
 	pub back_targets: Vec<NodeId>,
 	/// フォーカスした要素が消えたときに、代わりを探す範囲。次の確認で使う。
 	pub focus_return: Option<NodeId>,
-	/// 子孫も含めてスタイルを計算し直す要素。
-	pub restyle: Vec<NodeId>,
+	/// スタイルを計算し直す要素と、その範囲。
+	pub restyle: Vec<(NodeId, Reach)>,
+	/// 文字の色だけが変わったので、段落の色を合わせる要素。
+	pub recolor: BTreeSet<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
 	pub out_of_flow: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
@@ -364,6 +393,7 @@ impl Tree {
 
 			self.out_of_flow.remove(&id);
 			self.moving.remove(&id);
+			self.recolor.remove(&id);
 
 			if let Content::Element(ElementData {
 				image: Some(image), ..
@@ -421,7 +451,7 @@ impl Tree {
 			node.children.retain(|child| *child != id);
 
 			if self.depends_on_siblings {
-				self.restyle.push(parent);
+				self.restyle.push((parent, Reach::Subtree));
 			}
 		}
 	}
@@ -440,11 +470,13 @@ impl Tree {
 	pub fn mark_restyle(&mut self, id: NodeId) {
 		let parent = self.get(id).and_then(|node| node.parent);
 
-		self.restyle.push(match parent {
+		let target = match parent {
 			// 根の外側は見せないので、計算し直さない。
 			Some(parent) if self.depends_on_siblings && self.root != Some(id) => parent,
 			_ => id,
-		});
+		};
+
+		self.restyle.push((target, Reach::Subtree));
 	}
 
 	/// 配置の結果が古くなった印を、根まで付ける。
@@ -525,6 +557,21 @@ impl Element for ElementRef<'_> {
 			(own, None) => own.is_some(),
 			(None, Some(_)) => false,
 		}
+	}
+
+	/// 祖先から、名前の合うコンテナを探して、中身の大きさを返す。
+	fn container(self, name: Option<&str>, needs_height: bool) -> Option<Size> {
+		let mut outer = self.tree.path(self.id).skip(1);
+		let found = outer.find(|id| {
+			let layout = &self.tree.nodes[id].style.layout;
+			let tall_enough = !needs_height || layout.container == ContainerType::Size;
+			let named =
+				name.is_none_or(|name| layout.container_name.iter().any(|own| &**own == name));
+
+			layout.container != ContainerType::Normal && tall_enough && named
+		})?;
+
+		self.tree.nodes[&found].layout.container
 	}
 
 	/// 操作による状態を調べる。

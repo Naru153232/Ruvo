@@ -31,7 +31,7 @@ use objc2_quartz_core::CADisplayLink;
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
 use velix_engine::EditCommand;
-use velix_platform::{Cursor, Event, Lifecycle, PointerPhase, TextInput, Viewport};
+use velix_platform::{Cursor, Event, Lifecycle, PointerPhase, TextInput, Viewport, WindowOptions};
 use velix_shell_macos::keyboard::Keyboard;
 use velix_shell_macos::mouse::Buttons;
 
@@ -64,8 +64,17 @@ pub struct Ivars {
 	pub marked: Cell<bool>,
 	pub accessibility: RefCell<super::accessibility::Accessibility>,
 	pub status: RefCell<Option<Retained<NSTextField>>>,
+	/// 最後に反映した、アプリが決めたウィンドウの設定。
+	pub window: RefCell<WindowOptions>,
+	/// まだ反映していない、アプリが決めたウィンドウの設定。
+	pub next_window: RefCell<Option<WindowOptions>>,
+	/// アプリがメニューバーに加えた項目。
+	pub menus: RefCell<Vec<Retained<NSMenuItem>>>,
 	/// アプリの画面を一度でも表示したか。
 	pub shown: Cell<bool>,
+	/// 開いている共有の一覧。
+	#[cfg(feature = "share")]
+	pub share: RefCell<Option<super::share::Sharing>>,
 }
 
 define_class!(
@@ -229,6 +238,18 @@ define_class!(
 		fn scroll_wheel(&self, event: &NSEvent) {
 			self.wheel(event);
 		}
+
+		/// トラックパッドで拡大か縮小をした。
+		#[unsafe(method(magnifyWithEvent:))]
+		fn magnify(&self, event: &NSEvent) {
+			self.gesture(event, 1.0 + event.magnification() as f32, 0.0);
+		}
+
+		/// トラックパッドで回転した。AppKit は反時計回りを正とする。
+		#[unsafe(method(rotateWithEvent:))]
+		fn rotate(&self, event: &NSEvent) {
+			self.gesture(event, 1.0, -event.rotation());
+		}
 	}
 
 	/// キーボードと編集メニュー。
@@ -257,6 +278,14 @@ define_class!(
 		#[unsafe(method(flagsChanged:))]
 		fn flags_changed(&self, event: &NSEvent) {
 			self.change_modifier(event);
+		}
+
+		/// アプリが加えたメニューの項目を選んだ。
+		#[unsafe(method(selectAppMenuItem:))]
+		fn select_app_menu_item(&self, item: &NSMenuItem) {
+			if let Ok(id) = u32::try_from(item.tag()) {
+				self.drive(|host| host.engine.select_menu(id));
+			}
 		}
 
 		/// 直前の編集を元に戻す。
@@ -405,7 +434,12 @@ impl HostView {
 			marked: Cell::new(false),
 			accessibility: RefCell::default(),
 			status: RefCell::new(None),
+			window: RefCell::default(),
+			next_window: RefCell::new(None),
+			menus: RefCell::default(),
 			shown: Cell::new(false),
+			#[cfg(feature = "share")]
+			share: RefCell::new(None),
 		});
 		// SAFETY: NSView の initWithFrame: の形と一致する。
 		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };

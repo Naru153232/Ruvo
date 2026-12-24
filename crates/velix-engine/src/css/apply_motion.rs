@@ -1,21 +1,113 @@
 //! `transition` と `animation` のプロパティ。
 
-use super::apply::Applied;
+use std::rc::Rc;
+
+use super::apply::{Applied, keyword, single};
+use super::motion_lists::{AnimationLists, EASE, TimingLists, TransitionLists};
 use super::style::{AnimationSpec, Easing, Style, Timing, Transition};
 use super::token::Tok;
 use super::value::time;
 
-const EASE: Easing = Easing::Bezier(0.25, 0.1, 0.25, 1.0);
+/// 向きの名前と、逆向きに始めるか、交互に変えるか。
+const DIRECTION: &[(&str, (bool, bool))] = &[
+	("normal", (false, false)),
+	("reverse", (true, false)),
+	("alternate", (false, true)),
+	("alternate-reverse", (true, true)),
+];
+/// 前後の状態の名前と、始まる前、終わった後に保つか。
+const FILL: &[(&str, (bool, bool))] = &[
+	("none", (false, false)),
+	("backwards", (true, false)),
+	("forwards", (false, true)),
+	("both", (true, true)),
+];
+const PLAY_STATE: &[(&str, bool)] = &[("running", false), ("paused", true)];
 
 /// このファイルが扱うプロパティなら反映する。
 pub fn apply(style: &mut Style, name: &str, value: &[Tok]) -> Option<Applied> {
 	let done = match name {
-		"transition" => list(value, transition).map(|value| style.motion.transitions = value),
-		"animation" => list(value, animation).map(|value| style.motion.animations = value),
-		_ => return None,
+		"transition" => list(value, transition).map(|value| {
+			style.motion.lists_mut().transition = TransitionLists::split(&value);
+		}),
+		"animation" => list(value, animation).map(|value| {
+			style.motion.lists_mut().animation = AnimationLists::split(&value);
+		}),
+		_ => match name.split_once('-')? {
+			("transition", part) => transition_part(style, part, value)?,
+			("animation", part) => animation_part(style, part, value)?,
+			_ => return None,
+		},
 	};
 
 	Some(done.into())
+}
+
+/// `transition-*` の1つの一覧を入れ替える。外側の `None` は、知らないプロパティ。
+fn transition_part(style: &mut Style, part: &str, value: &[Tok]) -> Option<Option<()>> {
+	let lists = &mut style.motion.lists_mut().transition;
+
+	Some(match part {
+		"property" => {
+			list(value, |token| Some(single(token)?.ident()?.into())).map(|v| lists.property = v)
+		}
+		_ => return timing_part(&mut lists.timing, part, value),
+	})
+}
+
+/// `animation-*` の1つの一覧を入れ替える。外側の `None` は、知らないプロパティ。
+fn animation_part(style: &mut Style, part: &str, value: &[Tok]) -> Option<Option<()>> {
+	let lists = &mut style.motion.lists_mut().animation;
+
+	Some(match part {
+		"name" => each(value, name).map(|value| lists.name = value),
+		"iteration-count" => each(value, iterations).map(|value| lists.iterations = value),
+		"direction" => each(value, |v| keyword(v, DIRECTION)).map(|v| lists.direction = v),
+		"fill-mode" => each(value, |v| keyword(v, FILL)).map(|v| lists.fill = v),
+		"play-state" => each(value, |v| keyword(v, PLAY_STATE)).map(|v| lists.paused = v),
+		_ => return timing_part(&mut lists.timing, part, value),
+	})
+}
+
+/// 時間と進み方の一覧を入れ替える。外側の `None` は、知らないプロパティ。
+fn timing_part(lists: &mut TimingLists, part: &str, value: &[Tok]) -> Option<Option<()>> {
+	let one = |token: &[Tok]| time(single(token)?);
+
+	Some(match part {
+		"duration" => each(value, |token| one(token).filter(|time| *time >= 0.0))
+			.map(|value| lists.duration = value),
+		"delay" => each(value, one).map(|value| lists.delay = value),
+		"timing-function" => {
+			each(value, |token| easing(single(token)?)).map(|value| lists.easing = value)
+		}
+		_ => return None,
+	})
+}
+
+/// 動きの名前を読む。`none` は内側の `None` になる。
+fn name(value: &[Tok]) -> Option<Option<Rc<str>>> {
+	match single(value)? {
+		token if token.is("none") => Some(None),
+		Tok::Ident(name) | Tok::Str(name) => Some(Some(name.clone())),
+		_ => None,
+	}
+}
+
+/// 繰り返す回数を読む。
+fn iterations(value: &[Tok]) -> Option<f32> {
+	match single(value)? {
+		token if token.is("infinite") => Some(f32::INFINITY),
+		Tok::Number(count) => Some(*count).filter(|count| *count >= 0.0),
+		_ => None,
+	}
+}
+
+/// コンマ区切りの、1つ以上の値を読む。
+fn each<T>(value: &[Tok], read: impl Fn(&[Tok]) -> Option<T>) -> Option<Vec<T>> {
+	value
+		.split(|token| *token == Tok::Comma)
+		.map(read)
+		.collect()
 }
 
 /// コンマ区切りの一覧を読む。`none` は空になる。

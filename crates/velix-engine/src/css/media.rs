@@ -39,6 +39,31 @@ impl Media {
 			.map(Self)
 	}
 
+	/// 幅と高さだけの条件かを返す。
+	pub fn is_size_only(&self) -> bool {
+		self.features().all(|feature| {
+			matches!(
+				feature,
+				Feature::MinWidth(_)
+					| Feature::MaxWidth(_)
+					| Feature::MinHeight(_)
+					| Feature::MaxHeight(_)
+					| Feature::Landscape(_)
+			)
+		})
+	}
+
+	/// 高さがわからないと決まらない条件があるかを返す。
+	pub fn needs_height(&self) -> bool {
+		self.features()
+			.any(|feature| !matches!(feature, Feature::MinWidth(_) | Feature::MaxWidth(_)))
+	}
+
+	/// すべての条件を返す。
+	fn features(&self) -> impl Iterator<Item = &Feature> {
+		self.0.iter().flat_map(|query| &query.features)
+	}
+
 	/// 現在の画面で成り立つかを返す。
 	pub fn matches(&self, viewport: &Viewport) -> bool {
 		self.0.iter().any(|query| {

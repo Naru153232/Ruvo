@@ -140,6 +140,14 @@ pub fn set_screen(orientation: u32, keep_awake: bool) {
 	unsafe { raw::set_screen(orientation, keep_awake.into()) }
 }
 
+/// 入力欄の外の選択範囲を伝える。
+///
+/// `numbers` は、先頭と末尾それぞれの x、y、高さ。選択が終わったら空にする。
+pub fn text_selection(numbers: &[f32]) {
+	// SAFETY: 呼び出し中だけ借用し、JS は値を複製する。
+	unsafe { raw::text_selection(numbers.as_ptr(), numbers.len()) }
+}
+
 /// 文字入力を始めるか、続いている入力の値と位置を更新する。
 ///
 /// `numbers` は、選択の始まりと終わり、キャレットの x、y、幅、高さ、種類、隠すか、
@@ -276,20 +284,53 @@ pub fn draw_fill(shape: &Shape, color: u32) {
 	unsafe { raw::draw_fill(shape.as_ptr(), color) }
 }
 
-/// 図形をグラデーションで塗る。`offsets` と `colors` は同じ長さであること。
-pub fn draw_gradient(shape: &Shape, line: &[f32; 4], offsets: &[f32], colors: &[u32]) {
+/// 続く図形を1色で塗るようにする。
+pub fn draw_brush_color(color: u32) {
+	// SAFETY: 数値だけを渡す。
+	unsafe { raw::draw_brush_color(color) }
+}
+
+/// 続く図形をグラデーションで塗るようにする。`offsets` と `colors` は同じ長さであること。
+///
+/// `place` は、線形なら始点と終点、円形なら中心と横と縦の半径。
+pub fn draw_brush_gradient(is_radial: bool, place: &[f32; 4], offsets: &[f32], colors: &[u32]) {
 	let count = offsets.len().min(colors.len());
 
 	// SAFETY: 上記のとおり。要素数は短いほうに合わせた。
 	unsafe {
-		raw::draw_gradient(
-			shape.as_ptr(),
-			line.as_ptr(),
+		raw::draw_brush_gradient(
+			is_radial.into(),
+			place.as_ptr(),
 			offsets.as_ptr(),
 			colors.as_ptr(),
 			count,
 		)
 	}
+}
+
+/// 選んだ塗り方で図形を塗る。
+pub fn draw_shape(shape: &Shape) {
+	// SAFETY: 上記のとおり。
+	unsafe { raw::draw_shape(shape.as_ptr()) }
+}
+
+/// 選んだ塗り方で、パスの内側を塗る。
+pub fn draw_path(path: &[f32], is_even_odd: bool) {
+	let (pointer, len) = slice!(path);
+
+	// SAFETY: 上記のとおり。
+	unsafe { raw::draw_path(pointer, len, is_even_odd.into()) }
+}
+
+/// 選んだ塗り方で、パスに沿って線を引く。
+///
+/// `options` は、太さ、miterの上限、破線のずれ、端の形、角の形の番号。
+pub fn draw_stroke(path: &[f32], options: &[f32; 5], dash: &[f32]) {
+	let (pointer, len) = slice!(path);
+	let (dash, dash_len) = slice!(dash);
+
+	// SAFETY: 上記のとおり。
+	unsafe { raw::draw_stroke(pointer, len, options.as_ptr(), dash, dash_len) }
 }
 
 /// 2つの図形の間を塗る。

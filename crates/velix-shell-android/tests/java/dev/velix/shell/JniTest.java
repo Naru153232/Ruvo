@@ -82,6 +82,18 @@ final class JniTest implements HostCallbacks {
 		cancelled = token;
 	}
 
+	/** この JVM にはウィジェットを置けない。 */
+	@Override
+	public boolean supportsWidgets() {
+		return false;
+	}
+
+	/** 呼ばれない依頼を失敗として返す。 */
+	@Override
+	public int updateWidget(String name, String content) {
+		return 2;
+	}
+
 	/** この JVM では端末を使わずテスト専用の応答を返せる。 */
 	@Override
 	public boolean supportsLocation() {

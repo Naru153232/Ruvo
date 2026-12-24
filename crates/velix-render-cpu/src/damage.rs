@@ -218,7 +218,15 @@ impl Side<'_> {
 						| Command::Image { .. }
 						| Command::Glyphs(_)
 						| Command::Fill {
-							brush: Brush::Linear { .. },
+							brush: Brush::Linear { .. } | Brush::Radial { .. },
+							..
+						}
+						| Command::Path {
+							brush: Brush::Linear { .. } | Brush::Radial { .. },
+							..
+						}
+						| Command::Stroke {
+							brush: Brush::Linear { .. } | Brush::Radial { .. },
 							..
 						}
 				)

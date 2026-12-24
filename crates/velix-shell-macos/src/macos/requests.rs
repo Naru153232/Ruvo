@@ -4,6 +4,7 @@
 //! - 次の描画と、指定時刻の呼び出しの予約
 //! - IME とカーソルへの変更の通知
 //! - 画像の読み込み結果の返答
+//! - ウィンドウとメニューの設定の反映
 
 use std::ptr::NonNull;
 
@@ -11,7 +12,7 @@ use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, Message};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
-use velix_platform::{Event, Lifecycle, Platform, Time};
+use velix_platform::{Event, Lifecycle, Platform, Time, WindowOptions};
 
 use super::cursor;
 use super::host::Host;
@@ -80,6 +81,14 @@ impl HostView {
 			self.start_location(token);
 		}
 
+		if let Some(options) = requests.window {
+			self.schedule_window(options);
+		}
+
+		if let Some(menus) = requests.menu {
+			self.set_menu(&menus);
+		}
+
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);
 		}
@@ -104,6 +113,41 @@ impl HostView {
 		if requests.frame {
 			self.request_frame();
 		}
+
+		// 画面を開くと、この関数を入れ子で呼ぶことがある。先の依頼を反映し終えてから始める。
+		#[cfg(feature = "share")]
+		for token in requests.share_cancelled {
+			self.cancel_share(token);
+		}
+
+		#[cfg(feature = "services")]
+		for (token, request) in requests.services {
+			self.start_service(token, request);
+		}
+	}
+
+	/// 共有だけはこのホストの画面で受け持ち、それ以外は OS のサービスに渡す。
+	#[cfg(feature = "services")]
+	fn start_service(&self, token: u64, request: velix_platform::ServiceRequest) {
+		let request = match request {
+			#[cfg(feature = "share")]
+			velix_platform::ServiceRequest::Share(content) => {
+				return self.open_share(token, &content);
+			}
+			other => other,
+		};
+
+		let started = velix_services_apple::start(self, token, request, Self::service_result);
+
+		if let Err(error) = started {
+			self.service_result(token, Err(error));
+		}
+	}
+
+	/// 結果を独立した関数から渡し、drive の型を再帰的に展開しない。
+	#[cfg(feature = "services")]
+	pub(super) fn service_result(&self, token: u64, result: velix_services_apple::Reply) {
+		self.drive(|host| host.engine.complete_service(token, result));
 	}
 
 	/// 位置を一度だけ求め、結果を Engine に返す。始められなければ、その理由を返す。
@@ -160,6 +204,22 @@ impl HostView {
 
 			*ivars.image.borrow_mut() = Some(image);
 			self.sync_accessibility();
+		}
+	}
+
+	/// ウィンドウの設定を、いまの処理が終わった後で反映する。
+	///
+	/// 大きさを変えると、その場で描き直しが起きる。依頼の反映の途中で行うと、新しい画面の上に
+	/// 古い依頼と画面を重ねてしまう。
+	fn schedule_window(&self, options: WindowOptions) {
+		let waiting = self.ivars().next_window.replace(Some(options));
+
+		if waiting.is_none() {
+			self.timer(0.0, |view| {
+				if let Some(options) = view.ivars().next_window.take() {
+					view.set_window(options);
+				}
+			});
 		}
 	}
 

@@ -31,6 +31,8 @@ fn known(platform: &str, artifact: &str) -> bool {
 			"Velix.apk" | "velix-android" | "libvelix_shell_android.so"
 		) | ("ios" | "macos", "Velix.app")
 			| ("macos", "velix-shell-macos")
+			| ("linux", "velix-shell-linux")
+			| ("windows", "velix-shell-windows.exe")
 			| ("web", "velix-web")
 			| (
 				"headless",

@@ -17,7 +17,7 @@ use objc2_foundation::NSString;
 use objc2_ui_kit::UIPasteboard;
 #[cfg(feature = "development")]
 use velix_dev_client::DevLink;
-use velix_platform::{ImageId, LogLevel, Platform, TextInput, Time};
+use velix_platform::{ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time};
 use velix_protocol::EngineMessage;
 
 use super::picture::Picture;
@@ -32,6 +32,12 @@ pub struct Requests {
 	/// 位置を求める依頼。
 	#[cfg(feature = "location")]
 	pub location: Option<u64>,
+	/// 通信、機密情報、生体認証、共有の依頼。続けて届くので、すべて残す。
+	#[cfg(feature = "services")]
+	pub services: Vec<(u64, velix_platform::ServiceRequest)>,
+	/// 閉じるよう頼まれた共有画面。
+	#[cfg(feature = "share")]
+	pub share_cancelled: Vec<u64>,
 	/// 新しい撮影の依頼と、許可待ちの撮影の中止。
 	#[cfg(feature = "camera")]
 	pub capture: Option<u64>,
@@ -42,6 +48,8 @@ pub struct Requests {
 	pub impact: Option<velix_platform::Impact>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
+	/// `Some(None)` は、表示した文字の選択の終わり。
+	pub selection: Option<Option<velix_platform::TextSelection>>,
 	/// アプリが選んだ画面の設定。
 	pub screen: Option<velix_platform::ScreenOptions>,
 	/// `Some(None)` は入力の終了。
@@ -62,6 +70,8 @@ pub struct IosPlatform {
 	storage: Option<velix_storage::FileStorage>,
 	haptics: bool,
 	started: Instant,
+	#[cfg(feature = "widgets")]
+	widgets: Option<velix_widgets_apple::Widgets>,
 	requests: Rc<RefCell<Requests>>,
 	#[cfg(feature = "development")]
 	link: Option<Rc<DevLink>>,
@@ -106,6 +116,8 @@ impl IosPlatform {
 			haptics,
 			#[cfg(any(feature = "storage", feature = "files"))]
 			storage: storage(),
+			#[cfg(feature = "widgets")]
+			widgets: velix_widgets_apple::Widgets::new(),
 			requests,
 			#[cfg(feature = "development")]
 			link,
@@ -125,9 +137,51 @@ impl Platform for IosPlatform {
 		"ios"
 	}
 
+	/// ウィジェットを持つ同梱版で、OS も対応するか。
+	#[cfg(feature = "widgets")]
+	fn supports_widgets(&self) -> bool {
+		self.widgets.is_some()
+	}
+
+	/// 表示データを保存して、描き直しを頼む。Engine を呼び返さないので、その場で終える。
+	#[cfg(feature = "widgets")]
+	fn update_widget(
+		&mut self,
+		name: &str,
+		content: &str,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.widgets
+			.as_ref()
+			.ok_or(velix_platform::DeviceError::Unavailable)?
+			.update(name, content)
+	}
+
+	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::Bounce,
+			bars: true,
+		}
+	}
+
 	/// 起動からの時間を返す。端末が眠っている間は進まない。
 	fn now(&self) -> Time {
 		self.started.elapsed().as_secs_f64() * 1000.0
+	}
+
+	/// 選んだ文字の両端を記録する。
+	fn set_text_selection(&mut self, selection: Option<velix_platform::TextSelection>) {
+		self.requests.borrow_mut().selection = Some(selection);
+	}
+
+	/// 入力欄の中も、同じつまみとメニューで選ぶ。
+	fn edits_text_by_touch(&self) -> bool {
+		true
+	}
+
+	/// 長押しで文字を選ぶ。つまみとメニューは selection.rs が出す。
+	fn selects_text_by_touch(&self) -> bool {
+		true
 	}
 
 	/// 変えられる画面の設定を返す。
@@ -220,6 +274,56 @@ impl Platform for IosPlatform {
 			.borrow_mut()
 			.notification
 			.take_if(|request| request.token == token);
+	}
+
+	/// 組み込んだ機能のうち、この端末とアプリの設定で使えるものを返す。
+	#[cfg(feature = "services")]
+	fn service_support(&self) -> velix_platform::ServiceSupport {
+		#[cfg_attr(
+			not(any(feature = "secrets", feature = "biometrics")),
+			allow(unused_mut)
+		)]
+		let mut support = velix_platform::ServiceSupport {
+			network: cfg!(feature = "network"),
+			share: cfg!(feature = "share"),
+			..Default::default()
+		};
+
+		#[cfg(feature = "secrets")]
+		{
+			support.secrets = velix_services_apple::secrets::available();
+		}
+
+		#[cfg(feature = "biometrics")]
+		{
+			support.biometrics = velix_services_apple::biometrics::available();
+		}
+
+		support
+	}
+
+	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
+	#[cfg(feature = "services")]
+	fn start_service(
+		&mut self,
+		token: u64,
+		request: velix_platform::ServiceRequest,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().services.push((token, request));
+		Ok(())
+	}
+
+	/// 預かったままの依頼を捨て、始めた処理も止める。
+	#[cfg(feature = "services")]
+	fn cancel_service(&mut self, token: u64) {
+		let mut requests = self.requests.borrow_mut();
+
+		requests.services.retain(|(waiting, _)| *waiting != token);
+
+		#[cfg(feature = "share")]
+		requests.share_cancelled.push(token);
+
+		velix_services_apple::cancel(token);
 	}
 
 	/// 撮影画面か写真選択を開けるかを返す。許可は求めない。
@@ -328,6 +432,11 @@ impl Platform for IosPlatform {
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
 		self.requests.borrow_mut().encoded.push((id, data.to_vec()));
 		true
+	}
+
+	/// SVG を描画命令に直す。
+	fn read_svg(&mut self, data: &[u8]) -> Option<Result<velix_platform::VectorImage, String>> {
+		Some(velix_svg::parse(data))
 	}
 
 	/// 解放する画像を記録する。

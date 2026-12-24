@@ -31,7 +31,7 @@ use velix_platform::{
 
 use crate::host::Host;
 use crate::keys;
-use crate::motion::{Motion, Pointer, wheel};
+use crate::motion::{self, Motion, Pointer, wheel};
 use crate::output::ENCODED_SIZE;
 use crate::picture::upright;
 use crate::services::{Image, Services, Surface};
@@ -359,6 +359,43 @@ impl Services for JavaServices {
 			)?
 			.v()
 		});
+	}
+
+	/// ウィジェットを置ける端末かを調べる。
+	#[cfg(feature = "widgets")]
+	fn supports_widgets(&self) -> bool {
+		self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("supportsWidgets"),
+				jni_sig!(() -> jboolean),
+				&[],
+			)?
+			.z()
+		})
+		.unwrap_or(false)
+	}
+
+	/// Java が返す番号を、更新の結果に直す。
+	#[cfg(feature = "widgets")]
+	fn update_widget(&self, name: &str, content: &str) -> std::result::Result<(), DeviceError> {
+		let code = self.call(|env, callbacks| {
+			let name = env.new_string(name)?;
+			let content = env.new_string(content)?;
+			env.call_method(
+				callbacks,
+				jni_str!("updateWidget"),
+				jni_sig!((java.lang.String, java.lang.String) -> jint),
+				&[JValue::Object(&name), JValue::Object(&content)],
+			)?
+			.i()
+		});
+
+		match code {
+			Some(0) => Ok(()),
+			Some(1) => Err(DeviceError::Invalid),
+			_ => Err(DeviceError::Io),
+		}
 	}
 
 	/// OS の定数への変換をビューに任せる。
@@ -811,7 +848,7 @@ pub extern "system" fn motion<'a>(
 		};
 		// 端末 ID と座標を一対一で対応させ、途中で欠けた入力は捨てる。
 		let (kinds, tail) = kinds.as_chunks::<2>();
-		let (positions, unused) = positions.as_chunks::<2>();
+		let (positions, unused) = positions.as_chunks::<5>();
 
 		if !tail.is_empty() || !unused.is_empty() || kinds.len() != positions.len() {
 			return Ok(());
@@ -833,6 +870,7 @@ pub extern "system" fn motion<'a>(
 					tool: kind[1],
 					x: position[0],
 					y: position[1],
+					pen: motion::pen(kind[1], position[2], position[3], position[4]),
 				})
 				.collect(),
 		};
@@ -951,6 +989,23 @@ pub extern "system" fn compose_text<'a>(
 		with_host(id, |host| {
 			host.ime(|ime, engine| ime.compose(engine, &text, cursor));
 		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// アプリを開いたリンクを伝える。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn open_link<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	url: JString<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let url = url.try_to_string(env)?;
+
+		with_host(id, |host| host.open_link(&url));
 		Ok(())
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();

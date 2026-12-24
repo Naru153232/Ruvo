@@ -75,9 +75,19 @@ async function rgb(code: string): Promise<string> {
 
 `Compiler::ui_summary()` は最後に変換が成功した依存グラフの集計を返します。実行時には [SDK が実際の値を照合](decisions/static-ui.md) するため、動的な式が前回と同じ文字を返した場合も再利用できます。
 
+## CommonJS のファイル
+
+`import` も `export` もなく、宣言のない `require`、`module`、`exports` を使うファイルは CommonJS として読み込みます。npm パッケージの入口は ES モジュールを優先し、なければ `exports` の `require` 条件や `main` を使います。拡張子 `.cjs` も読み込めます。
+
+- 文字列をそのまま書いた `require("x")` だけをビルド時に解決します。変数や式を渡す `require` は残し、呼ばれたときに例外になります。
+- `import value from` は `module.exports` を受け取ります。`__esModule` の印があるときはその `default` です。名前付きの import は、評価が終わった時点の `module.exports` のキーから読みます。
+- CommonJS から ES モジュールを `require` すると、公開名と `__esModule` を持つオブジェクトを受け取ります。JSON、素材、CSS Modules は値そのものです。通常の CSS は `require` では読み込めません。
+- ファイルは strict モードで評価します。`process` や `Buffer` など Node.js の値は用意しません。
+- この対応は変換の結果を読んで確認しただけで、テストと実行は行っていません。
+
 ## 制限
 
-- CommonJS 専用パッケージ、`import.meta`、トップレベルの await には対応していません。
+- `import.meta` とトップレベルの await には対応していません。
 - `import()` に指定できるのはビルド時に解決できる文字列リテラル一つです。変数、テンプレート文字列、URL、追加のオプションは使えません。通常の CSS は静的 import で読み込みます。内部の `__importAsync` は名前に使わないでください。
 - Node.js や DOM の機能を必要とする npm パッケージがネイティブホストで動く保証はありません。
 - CSS の `url()` による背景画像指定は未対応です。画像の拡張子を解決できてもデコードの可否はホストによって異なります。

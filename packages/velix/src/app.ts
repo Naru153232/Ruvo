@@ -140,6 +140,9 @@ function pathTo(id: number, instance: Instance): HostInstance[] | null {
 	return null;
 }
 
+/** 利用者の操作として、端末の操作を一度だけ許すイベント。 */
+const PRESSES: readonly string[] = ["click", "longpress", "contextmenu"];
+
 /**
  * Engine のイベントをアプリか要素のハンドラーへ配る。
  * ハンドラーが `preventDefault()` を呼んだら true を返し、Engine の既定の動作を止める。
@@ -168,10 +171,25 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 				runtime.background = type === "pause";
 			}
 
+			// Router がまだ表示されていなければ、表示した時点で受け取れるように残す。
+			if (type === "link") {
+				runtime.link = payload?.url;
+			}
+
 			runtime.motion?.event(type);
 			const event = { ...payload, type, preventDefault };
 
-			notifyApp(event);
+			const previous = runtime.gesture;
+
+			// メニューの項目を選ぶ操作も、押下と同じく端末操作を一度だけ許す。
+			runtime.gesture = type === "menu" ? {} : undefined;
+
+			try {
+				notifyApp(event);
+			} finally {
+				runtime.gesture = previous;
+			}
+
 			return;
 		}
 
@@ -193,7 +211,7 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 		const wanted = type === "click" ? ["onpress", "onclick"] : [`on${type}`];
 		const previous = runtime.gesture;
 
-		runtime.gesture = type === "click" || type === "longpress" ? {} : undefined;
+		runtime.gesture = PRESSES.includes(type) ? {} : undefined;
 
 		try {
 			for (const element of path) {

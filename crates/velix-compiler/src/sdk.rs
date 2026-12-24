@@ -43,6 +43,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/router.ts"),
 	),
 	(
+		"velix/restore",
+		"restore.ts",
+		include_str!("../../../packages/velix/src/restore.ts"),
+	),
+	(
 		"velix/routes",
 		"routes.ts",
 		include_str!("../../../packages/velix/src/routes.ts"),
@@ -198,6 +203,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/haptics.ts"),
 	),
 	(
+		"velix/menu",
+		"menu.ts",
+		include_str!("../../../packages/velix/src/menu.ts"),
+	),
+	(
+		"velix/window",
+		"window.ts",
+		include_str!("../../../packages/velix/src/window.ts"),
+	),
+	(
 		"velix/screen",
 		"screen.ts",
 		include_str!("../../../packages/velix/src/screen.ts"),
@@ -216,6 +231,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"velix/notification-mock",
 		"notification-mock.ts",
 		include_str!("../../../packages/velix/src/notification-mock.ts"),
+	),
+	(
+		"velix/widgets",
+		"widgets.ts",
+		include_str!("../../../packages/velix/src/widgets.ts"),
 	),
 	(
 		"velix/file-data",
@@ -256,6 +276,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"velix/overlay",
 		"overlay.ts",
 		include_str!("../../../packages/velix/src/overlay.ts"),
+	),
+	(
+		"velix/context-menu",
+		"context-menu.ts",
+		include_str!("../../../packages/velix/src/context-menu.ts"),
 	),
 	(
 		"velix/picker",
@@ -370,6 +395,8 @@ fn implementation(
 		("velix/device", "Clipboard") => Some("velix/clipboard"),
 		("velix/device", "Haptics") => Some("velix/haptics"),
 		("velix/device", "Screen") => Some("velix/screen"),
+		("velix/device", "Window") => Some("velix/window"),
+		("velix/device", "MenuBar") => Some("velix/menu"),
 		("velix/device", "FileSystem" | "createMemoryFileSystem") => Some("velix/files"),
 		_ => None,
 	}

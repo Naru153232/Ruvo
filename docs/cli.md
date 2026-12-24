@@ -75,11 +75,11 @@ velix benchmark --iterations 100 --json
 
 - `check` は OXC、CSS、依存解決、公式 TypeScript による型検査を行います。Engine が読めない CSS は `警告 src/App.css:3 …` の形で表示し、検査は成功します。`lint` は未使用の宣言、引数、戻り値の漏れや switch のフォールスルーも検査します。
 - `format` は公式 TypeScript の言語サービスで `src` 内の TS、TSX、JS、JSX とルートの `velix.config.ts` を整形します。CSS、生成済みの型、宣言ファイル、隠しディレクトリ、シンボリックリンクは対象外です。`--check` は書き込まず、差分があれば失敗します。
-- `test` は型検査後に headless ホストで実際のアプリを動かします。`--press` を記述順に行った後、`--expect` をすべて検査します。名前が同じ複数のボタン、無効なボタン、存在しないラベルは失敗です。`--snapshot 画面.png` は成功した場合に新規保存します。
-- `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。`--json` の `nativeFeatures` は、同梱する SDK が必要とする `storage`、`files`、`haptics`、`notifications`、`camera`、[明示設定を反映した `location`](api/location.md)、`network`、`secrets`、`biometrics`、`share` を示します。[対象 OS が実装する機能](decisions/features.md) だけをビルドします。ネイティブホストの容量は別です。
+- `test` は型検査後に headless ホストで実際のアプリを動かします。`--press` を記述順に行った後、`--expect` をすべて検査します。名前が同じ複数のボタン、無効なボタン、存在しないラベルは失敗です。`--drag x1,y1,x2,y2` は `--press` の後にマウスで動かし、`--expect-selected 文字` は選ばれた文字と比べます。`--snapshot 画面.png` は成功した場合に新規保存します。
+- `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。`--json` の `nativeFeatures` は、同梱する SDK が必要とする `storage`、`files`、`haptics`、`notifications`、`camera`、[明示設定を反映した `location`](api/location.md)、`network`、`secrets`、`biometrics`、`share`、[設定を反映した `widgets`](use/widgets.md) を示します。[対象 OS が実装する機能](decisions/features.md) だけをビルドします。ネイティブホストの容量は別です。
 - `inspect --json` の `ui` は [固定の JSX](compiler.md) をファイルごとに数えます。`staticElements` の内数が `staticLeaves` です。`dynamicElements` との合計が JSX 要素の記述数です。
 - `inspect --json` の `lazyModules` は、[遅延評価](compiler.md) の経路からだけ参照するモジュール ID の一覧です。該当しなければ `[]`、解析できなければ `null` を返します。起動処理から直接 `import()` を呼んだ場合も一覧に含むため、実際の評価時刻は呼び出し方によります。
-- `benchmark` は初回 5 回を除外し、全変換と内容が同じエントリの再変換を 1〜10000 回測定します。保存から表示までの値は [別の計測](../BENCHMARKS.md) を参照してください。
+- `benchmark` は初回 5 回を除外し、全変換と内容が同じエントリの再変換を 1〜10000 回測定します。保存から表示までの値は [別の計測](benchmarks.md) を参照してください。
 
 ## 開発サーバーなしで動くビルド
 
@@ -88,6 +88,7 @@ velix build macos --format app
 velix build ios --optimize size
 velix build android --format apk
 velix build web --format html --out-dir dist/preview
+velix build linux --format folder
 velix clean --dry-run
 velix clean macos
 ```
@@ -98,7 +99,7 @@ debug は開発接続を含まない配布版のまま、Rust の記号と行の
 
 それ以外の設定では、`build.minify` が true なら CSS のコメントと余分な空白を削ります。画像は、PNG の文字情報と更新日時、JPEG のコメントと編集ソフトの情報を外します。画素は変えず、再圧縮もしません。
 
-Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。iOS 用の .app はシミュレーター用です。APK は選択された 1 種類の ABI 用です。IPA、AAB、ストアへの公開は未対応です。
+Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。iOS 用の .app はシミュレーター用です。Linux は実行ファイル `Velix` と `resources` を 1 つのフォルダに出力します。2 つは同じ場所に置いてください。APK は選択された 1 種類の ABI 用です。IPA、AAB、ストアへの公開は未対応です。
 
 既定の出力先は `dist/<対象>` です。`--out-dir` にはプロジェクト内の相対パスを指定します。`clean` は標準出力先の生成記録を照合して、未変更のディレクトリだけを削除します。別の出力先、エンジンキャッシュ、アプリのソースは削除しません。
 

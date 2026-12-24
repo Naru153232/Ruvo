@@ -19,6 +19,7 @@ fn touch<J: JsEngine>(app: &mut App<J>, id: u64, phase: PointerPhase, y: f32) ->
 		y,
 		button: Default::default(),
 		modifiers: Default::default(),
+		pen: Default::default(),
 	}))
 }
 

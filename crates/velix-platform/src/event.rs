@@ -8,6 +8,10 @@ pub enum Event {
 	Viewport(Viewport),
 	Pointer(PointerEvent),
 	Wheel(WheelEvent),
+	/// トラックパッドの操作の区切り。分からない装置では送らない。
+	WheelPhase(WheelPhase),
+	/// トラックパッドの拡大と回転。2本の指の操作は、Engineが指の動きから計算する。
+	Gesture(GestureEvent),
 	Key(KeyEvent),
 	/// ウィンドウがキーボード入力を受けられるようになった、または失った。
 	WindowFocus(bool),
@@ -45,6 +49,33 @@ pub struct PointerEvent {
 	/// 押した、または離したボタン。指は常に [`PointerButton::Primary`]。
 	pub button: PointerButton,
 	pub modifiers: Modifiers,
+	/// ペンの筆圧と傾き。ほかの装置では0にする。
+	pub pen: PenInput,
+}
+
+/// ペンの筆圧と傾き。
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct PenInput {
+	/// 0から1まで。
+	pub pressure: f32,
+	/// 画面に垂直な状態からの傾き。-90度から90度までで、右へ倒すと正になる。
+	pub tilt_x: f32,
+	/// 手前へ倒すと正になる。
+	pub tilt_y: f32,
+}
+
+impl PenInput {
+	/// 画面からの高さの角度と、右を0として時計回りに測った向きから作る。角度はラジアン。
+	pub fn from_angles(pressure: f32, altitude: f32, azimuth: f32) -> Self {
+		let (height, flat) = altitude.sin_cos();
+		let tilt = |part: f32| (part * flat).atan2(height).to_degrees();
+
+		Self {
+			pressure: pressure.clamp(0.0, 1.0),
+			tilt_x: tilt(azimuth.cos()),
+			tilt_y: tilt(azimuth.sin()),
+		}
+	}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +112,37 @@ pub struct WheelEvent {
 	pub y: f32,
 	pub delta_x: f32,
 	pub delta_y: f32,
+}
+
+/// トラックパッドでのスクロールの区切り。端より先へ引く表示に使う。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WheelPhase {
+	/// 指で動かし始めた。
+	Began,
+	/// 指を離した。この後にOSの慣性が続くことがある。
+	Released,
+	/// 慣性も終わった。
+	Ended,
+}
+
+/// トラックパッドの拡大と回転の1回の変化。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GestureEvent {
+	pub phase: GesturePhase,
+	pub x: f32,
+	pub y: f32,
+	/// 前の通知からの倍率。変わらなければ1。
+	pub scale: f32,
+	/// 前の通知からの角度。時計回りの度。
+	pub rotation: f32,
+}
+
+/// 拡大と回転の区切り。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GesturePhase {
+	Began,
+	Changed,
+	Ended,
 }
 
 /// 物理キー。文字の入力はIMEを通るので、Engineの `insert_text` などで別に渡す。

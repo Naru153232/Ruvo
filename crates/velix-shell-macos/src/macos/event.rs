@@ -5,10 +5,11 @@
 //! - 物理キーと、AppKit の編集の仕組みへの振り分け
 
 use objc2::DefinedClass;
-use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
+use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventPhase, NSEventSubtype, NSEventType};
 use objc2_foundation::{NSArray, NSPointInRect};
 use velix_platform::{
-	Event, KeyEvent, Modifiers, PointerEvent, PointerKind, PointerPhase, WheelEvent,
+	Event, GestureEvent, GesturePhase, KeyEvent, Modifiers, PenInput, PointerEvent, PointerKind,
+	PointerPhase, WheelEvent, WheelPhase,
 };
 use velix_shell_macos::mouse::wheel_delta;
 
@@ -71,20 +72,76 @@ impl HostView {
 	/// マウスのイベントを Engine の形にする。
 	fn pointer_event(&self, event: &NSEvent, phase: PointerPhase) -> PointerEvent {
 		let point = self.convertPoint_fromView(event.locationInWindow(), None);
+		let pen = pen(event);
 
 		PointerEvent {
 			id: MOUSE,
-			kind: PointerKind::Mouse,
+			kind: match pen.is_some() {
+				true => PointerKind::Pen,
+				false => PointerKind::Mouse,
+			},
 			phase,
 			x: point.x as f32,
 			y: point.y as f32,
 			button: self.ivars().buttons.borrow().current(),
 			modifiers: modifiers(event),
+			pen: pen.unwrap_or_default(),
 		}
+	}
+
+	/// トラックパッドの拡大と回転を渡す。
+	pub fn gesture(&self, event: &NSEvent, scale: f32, rotation: f32) {
+		let point = self.convertPoint_fromView(event.locationInWindow(), None);
+		let phase = event.phase();
+		let gesture = GestureEvent {
+			phase: match () {
+				_ if phase.contains(NSEventPhase::Began) => GesturePhase::Began,
+				_ if phase.intersects(NSEventPhase::Ended | NSEventPhase::Cancelled) => {
+					GesturePhase::Ended
+				}
+				_ => GesturePhase::Changed,
+			},
+			x: point.x as f32,
+			y: point.y as f32,
+			scale,
+			rotation,
+		};
+
+		self.drive(|host| host.engine.handle(Event::Gesture(gesture)));
 	}
 
 	/// スクロールを渡す。
 	pub fn wheel(&self, event: &NSEvent) {
+		let phase = event.phase();
+		let ended = NSEventPhase::Ended | NSEventPhase::Cancelled;
+
+		// 段階のないマウスのホイールに、前のトラックパッドの操作の状態を使わない。
+		if phase.is_empty() && event.momentumPhase().is_empty() {
+			self.wheel_phase(WheelPhase::Ended);
+		}
+
+		if phase.contains(NSEventPhase::Began) {
+			self.wheel_phase(WheelPhase::Began);
+		}
+
+		self.move_wheel(event);
+
+		if phase.intersects(ended) {
+			self.wheel_phase(WheelPhase::Released);
+		}
+
+		if event.momentumPhase().intersects(ended) {
+			self.wheel_phase(WheelPhase::Ended);
+		}
+	}
+
+	/// トラックパッドの操作の区切りを渡す。
+	fn wheel_phase(&self, phase: WheelPhase) {
+		self.drive(|host| host.engine.handle(Event::WheelPhase(phase)));
+	}
+
+	/// スクロールの移動量を渡す。
+	fn move_wheel(&self, event: &NSEvent) {
 		let point = self.convertPoint_fromView(event.locationInWindow(), None);
 		let (delta_x, delta_y) = wheel_delta(
 			event.scrollingDeltaX(),
@@ -193,6 +250,33 @@ impl HostView {
 			}
 		});
 	}
+}
+
+/// ペンタブレットの筆圧と傾きを返す。ほかの装置なら `None`。
+fn pen(event: &NSEvent) -> Option<PenInput> {
+	let is_mouse = matches!(
+		event.r#type(),
+		NSEventType::LeftMouseDown
+			| NSEventType::LeftMouseUp
+			| NSEventType::LeftMouseDragged
+			| NSEventType::RightMouseDown
+			| NSEventType::RightMouseUp
+			| NSEventType::RightMouseDragged
+			| NSEventType::MouseMoved
+	);
+
+	// マウスのボタンと移動以外では、種類の読み取りが例外になることがある。
+	if !is_mouse || event.subtype() != NSEventSubtype::TabletPoint {
+		return None;
+	}
+
+	let tilt = event.tilt();
+
+	Some(PenInput {
+		pressure: event.pressure().clamp(0.0, 1.0),
+		tilt_x: tilt.x as f32 * 90.0,
+		tilt_y: tilt.y as f32 * 90.0,
+	})
 }
 
 /// 押されている修飾キーを Engine の形にする。

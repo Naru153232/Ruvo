@@ -9,7 +9,7 @@ use skrifa::{FontRef, MetadataProvider};
 use velix_platform::{Command, FontData, GlyphRun};
 use vello_cpu::kurbo::{Affine, Rect};
 
-use crate::shapes::{rect, shadow_reach};
+use crate::shapes::{rect, shadow_reach, stroke_reach, vector_extent};
 
 /// アンチエイリアスで端の外側へはみ出す幅。
 const EDGE: f64 = 1.0;
@@ -129,6 +129,18 @@ impl Fonts {
 				Rect::from_points(corner(0), corner(1))
 					.union(Rect::from_points(corner(2), corner(3)))
 			}
+			Command::Path { path, .. } => match vector_extent(path) {
+				Some(shape) => shape,
+				None => return Area::default(),
+			},
+			Command::Stroke { path, stroke, .. } => match vector_extent(path) {
+				Some(shape) => {
+					let reach = stroke_reach(stroke);
+
+					shape.inflate(reach, reach)
+				}
+				None => return Area::default(),
+			},
 			Command::Shadow { shape, blur, .. } => {
 				let reach = shadow_reach(blur / 2.0);
 

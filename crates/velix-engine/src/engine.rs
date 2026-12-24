@@ -12,17 +12,22 @@ use velix_protocol::{EngineError, EngineMessage, Update};
 use crate::css::cascade::StyleSet;
 use crate::css::style::TextScale;
 use crate::device::Gesture;
-use crate::hit;
 use crate::input::Input;
 use crate::layout::layout;
+use crate::measure::{self, Measures};
 use crate::paint::{Painter, paint};
-use crate::restyle::Restyler;
+use crate::restyle::{Restyler, mark_matching, mark_resized_containers};
 use crate::script::{self, Scripts};
 use crate::selection::selected_ranges;
-use crate::tree::Tree;
+use crate::tree::{Reach, Tree};
 
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
 const MAX_DRAINS: usize = 16;
+/// 入れ子のコンテナのために、配置をやり直す回数の上限。
+const MAX_CONTAINER_PASSES: usize = 4;
+
+/// OSから受け取るリンクの上限。Routerが扱うパスの上限に、接頭辞の分を加える。
+const LINK_BYTES: usize = 8 * 1024;
 
 /// アプリ1つ分のEngine。1つのスレッドだけで使う。
 pub struct Engine<P, J, T> {
@@ -35,6 +40,8 @@ pub struct Engine<P, J, T> {
 	scripts: Scripts,
 	scene: Scene,
 	pub(crate) input: Input,
+	/// 行の大きさの通知。
+	pub(crate) measures: Measures,
 	/// 描き直しが必要か。
 	pub(crate) dirty: bool,
 	background: bool,
@@ -125,6 +132,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scripts: Scripts::default(),
 			scene: Scene::default(),
 			input: Input::default(),
+			measures: Default::default(),
 			dirty: true,
 			background: false,
 			js_wake: None,
@@ -155,8 +163,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				"statusBar": screen.status_bar, "orientation": screen.orientation,
 				"keepAwake": screen.keep_awake,
 			},
+			"window": engine.platform.supports_window(),
+			"menu": engine.platform.supports_menu(),
 			"network": services.network, "secrets": services.secrets,
 			"biometrics": services.biometrics, "share": services.share,
+			"widgets": engine.platform.supports_widgets(),
 		});
 
 		engine.emit(0, "hostInfo", host);
@@ -226,6 +237,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// スタイルを入れ替える。JSは動かさない。
 	fn apply_styles(&mut self, styles: Vec<velix_protocol::Style>, removed: &[String]) {
+		let before = self.styles.snapshot();
 		let mut changed = self.styles.remove(removed);
 
 		if !styles.is_empty() {
@@ -239,13 +251,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if changed {
 			self.tree.depends_on_siblings = self.styles.depends_on_siblings;
-			self.restyle_all();
+
+			match self.styles.changed_since(&before) {
+				Some(rules) => mark_matching(&mut self.tree, &rules),
+				None => self.restyle_all(),
+			}
 		}
 	}
 
 	/// すべての要素のスタイルを計算し直す印を付ける。
 	fn restyle_all(&mut self) {
-		self.tree.restyle.extend(self.tree.root);
+		let root = self.tree.root.map(|root| (root, Reach::Subtree));
+
+		self.tree.restyle.extend(root);
 		self.dirty = true;
 	}
 
@@ -255,6 +273,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Event::Viewport(viewport) => self.set_viewport(viewport),
 			Event::Pointer(pointer) => self.pointer(pointer),
 			Event::Wheel(wheel) => self.wheel(wheel),
+			Event::WheelPhase(phase) => {
+				self.wheel_phase(phase);
+				true
+			}
+			Event::Gesture(gesture) => self.trackpad_gesture(gesture),
 			Event::Key(key) => self.key(&key),
 			Event::WindowFocus(focused) => self.window_focus(focused),
 			Event::Lifecycle(state) => self.lifecycle(state),
@@ -273,6 +296,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.settle();
 		handled
+	}
+
+	/// OSがアプリに渡したリンクを伝え、対応する画面を開いたかを返す。
+	///
+	/// 送り手はほかのアプリやWebページでもあり得る。形だけをここで確かめ、開いてよい
+	/// 接頭辞と画面はアプリのRouterが調べる。内容は記録に出さない。
+	pub fn open_link(&mut self, url: &str) -> bool {
+		if url.is_empty() || url.len() > LINK_BYTES || url.chars().any(char::is_control) {
+			return false;
+		}
+
+		let opened = self.emit(0, "link", json!({ "url": url }));
+
+		self.settle();
+		opened
 	}
 
 	/// 同じ画面から要求された一件分の概算位置だけを引き渡す。
@@ -428,7 +466,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				false
 			}
 		};
-		let pressed = id != 0 && !self.background && matches!(kind, "click" | "longpress");
+		let is_press = id != 0 && matches!(kind, "click" | "longpress" | "contextmenu") || kind == "menu";
+		let pressed = is_press && !self.background;
 
 		self.collect_and_report(pressed);
 		handled
@@ -505,6 +544,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		if kind == "window" {
+			if let Some(options) = op.get(2).and_then(crate::window::parse) {
+				self.platform.set_window(options);
+			}
+
+			return;
+		}
+
+		if kind == "menu" {
+			if let Some(menus) = op.get(2).and_then(crate::menu::parse) {
+				self.platform.set_menu(menus);
+			}
+
+			return;
+		}
+
 		if kind == "location" {
 			if let Err(error) =
 				self.location
@@ -542,6 +597,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				&mut self.platform,
 				&mut self.js,
 				gesture,
+				target,
+				&op[2..],
+			) {
+				self.report(&error, None);
+			}
+
+			return;
+		}
+
+		if kind == "widget" {
+			if let Err(error) = crate::widgets::request(
+				&mut self.platform,
+				&mut self.js,
+				&self.styles,
 				target,
 				&op[2..],
 			) {
@@ -621,7 +690,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				|| self.tree.needs_layout
 				|| !self.tree.restyle.is_empty()
 				|| !self.tree.moving.is_empty()
-				|| self.input.is_flinging())
+				|| self.input.scrolling.is_moving()
+				|| self.input.auto_scroll.is_some()
+				|| self.measures.is_pending())
 	}
 
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
@@ -673,10 +744,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.collect_and_report(false);
 			}
 
-			self.fling(now);
+			self.advance_scroll(now);
+			self.auto_scroll(now);
 		}
 
 		self.update_layout(now);
+		self.emit_measures();
+		self.report_clamped();
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
 		self.update_layout(now);
@@ -685,6 +759,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			text: &mut self.text,
 			viewport: &self.viewport,
 			caret_visible: self.input.caret_visible(now),
+			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),
 			commands: Vec::new(),
 		});
@@ -710,31 +785,40 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		restyler.run();
 
 		if self.tree.needs_layout {
+			let anchors = measure::anchors(&self.tree);
+
 			layout(&mut self.tree, &mut self.text, &self.viewport);
+			self.apply_containers(now);
+			self.restore_anchors(anchors);
 			self.clamp_scroll();
+			self.measure_rows();
 		}
 	}
 
-	/// 中身が縮んだときに、行き過ぎたスクロールを戻す。
-	fn clamp_scroll(&mut self) {
-		let scrolled = self
-			.tree
-			.nodes
-			.iter()
-			.filter(|(_, node)| node.layout.scroll != velix_platform::Point::default());
+	/// `@container` の結果を反映する。コンテナの大きさが変わった子孫を計算し直し、配置し直す。
+	/// 条件が互いに大きさを変え続けても止まるように、回数を限る。
+	fn apply_containers(&mut self, now: Time) {
+		if !self.styles.has_containers {
+			return;
+		}
 
-		for id in scrolled.map(|(id, _)| *id).collect::<Vec<_>>() {
-			let range = hit::scroll_range(&self.tree, id, &self.viewport);
-			let scroll = &mut self
-				.tree
-				.nodes
-				.get_mut(&id)
-				.expect("確認済み")
-				.layout
-				.scroll;
+		for _ in 0..MAX_CONTAINER_PASSES {
+			if !mark_resized_containers(&mut self.tree) {
+				return;
+			}
 
-			scroll.x = scroll.x.min(range.x);
-			scroll.y = scroll.y.min(range.y);
+			let mut restyler = Restyler {
+				tree: &mut self.tree,
+				styles: &self.styles,
+				viewport: &self.viewport,
+				now,
+			};
+
+			restyler.run();
+
+			if self.tree.needs_layout {
+				layout(&mut self.tree, &mut self.text, &self.viewport);
+			}
 		}
 	}
 }

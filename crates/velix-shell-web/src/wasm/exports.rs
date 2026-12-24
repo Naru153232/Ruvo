@@ -5,10 +5,10 @@
 
 use std::cell::RefCell;
 
-use velix_engine::Motion;
+use velix_engine::{Motion, SelectionEnd};
 use velix_platform::{
-	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, Size, Viewport, WheelEvent,
+	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, PenInput, Point, PointerButton,
+	PointerEvent, PointerKind, PointerPhase, Size, TextSelection, Viewport, WheelEvent,
 };
 
 use super::app::App;
@@ -23,22 +23,34 @@ thread_local! {
 
 /// アプリに処理をさせ、終わってから入力欄の変化をブラウザに反映する。
 fn with_app<R: Default>(force_text_input: bool, work: impl FnOnce(&mut App) -> R) -> R {
-	let (result, update) = APP.with(|slot| {
+	let (result, update, selection) = APP.with(|slot| {
 		// Engine の処理中に同期で届いたイベントは、二重に借用できないので捨てる。
 		let Ok(mut slot) = slot.try_borrow_mut() else {
 			ffi::log(2, "Engine の処理中に届いたイベントを無視しました");
-			return (R::default(), None);
+			return (R::default(), None, None);
 		};
 		let Some(app) = slot.as_mut() else {
-			return (R::default(), None);
+			return (R::default(), None, None);
 		};
 		let result = work(app);
 
-		(result, app.take_text_input_update(force_text_input))
+		(
+			result,
+			app.take_text_input_update(force_text_input),
+			app.take_text_selection(),
+		)
 	});
 
 	if let Some(update) = update {
 		update.apply();
+	}
+
+	match selection {
+		Some(Some(TextSelection { start, end })) => {
+			ffi::text_selection(&[start.x, start.y, start.height, end.x, end.y, end.height]);
+		}
+		Some(None) => ffi::text_selection(&[]),
+		None => {}
 	}
 
 	result
@@ -238,6 +250,9 @@ extern "C" fn velix_pointer(
 	y: f32,
 	button: i32,
 	modifier_bits: u32,
+	pressure: f32,
+	tilt_x: f32,
+	tilt_y: f32,
 ) {
 	let phase = match phase {
 		0 => PointerPhase::Down,
@@ -264,6 +279,11 @@ extern "C" fn velix_pointer(
 		y,
 		button,
 		modifiers: modifiers(modifier_bits),
+		pen: PenInput {
+			pressure,
+			tilt_x,
+			tilt_y,
+		},
 	};
 	// 入力欄を押したら、戻る前にブラウザの入力欄へフォーカスする。
 	// キーボードを閉じた後に同じ欄をもう一度押したときも、入力を再開する。
@@ -276,6 +296,12 @@ extern "C" fn velix_pointer(
 			app.prepare_text_input();
 		}
 	});
+}
+
+/// 最後の右クリックで、アプリがメニューを開いていれば1を返す。
+#[unsafe(no_mangle)]
+extern "C" fn velix_menu_used() -> u32 {
+	with_app(false, |app| app.context_menu_used()).into()
 }
 
 /// ホイールが動いた。
@@ -363,6 +389,24 @@ extern "C" fn velix_copy_selection() -> u32 {
 	with_app(false, |app| u32::from(app.copy_selected_text()))
 }
 
+/// つまみで動かす端を決める。`is_end` が0なら先頭。
+#[unsafe(no_mangle)]
+extern "C" fn velix_hold_selection(is_end: u32) {
+	let end = if is_end != 0 {
+		SelectionEnd::End
+	} else {
+		SelectionEnd::Start
+	};
+
+	with_app(false, |app| app.hold_selection(end));
+}
+
+/// 決めた端を、画面の点に最も近い文字まで動かす。
+#[unsafe(no_mangle)]
+extern "C" fn velix_extend_selection(x: f32, y: f32) {
+	with_app(false, |app| app.extend_selection(Point { x, y }));
+}
+
 /// 入力欄の外の文字をすべて選ぶ。選んだら1を返す。
 #[unsafe(no_mangle)]
 extern "C" fn velix_select_all() -> u32 {
@@ -393,6 +437,22 @@ extern "C" fn velix_move_caret(to: u32, extend: u32) {
 	};
 
 	with_app(false, |app| app.move_caret(to, extend != 0));
+}
+
+/// 複数行の入力欄でキャレットを数行まとめて動かす。`is_down` が0なら上へ動く。
+#[unsafe(no_mangle)]
+extern "C" fn velix_move_page(is_down: u32, lines: u32, extend: u32) {
+	let to = if is_down != 0 {
+		Motion::Down
+	} else {
+		Motion::Up
+	};
+
+	with_app(false, |app| {
+		for _ in 0..lines {
+			app.move_caret(to, extend != 0);
+		}
+	});
 }
 
 /// 入力欄がフォーカスを失った。

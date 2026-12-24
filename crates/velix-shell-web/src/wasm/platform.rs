@@ -1,8 +1,8 @@
 //! Engine がブラウザに頼む処理。
 
 use velix_platform::{
-	Cursor, DeviceError, DeviceSupport, ImageId, Impact, LogLevel, Platform, ScreenOptions,
-	ScreenOrientation, ScreenSupport, TextInput, Time,
+	Cursor, DeviceError, DeviceSupport, ImageId, Impact, LogLevel, OverscrollStyle, Platform,
+	ScreenOptions, ScreenOrientation, ScreenSupport, ScrollStyle, TextInput, TextSelection, Time,
 };
 use velix_protocol::EngineMessage;
 
@@ -22,12 +22,22 @@ pub struct BrowserPlatform {
 	/// 要素のフォーカスを変えるとイベントが同期で届くので、Engine の処理中には反映せず、
 	/// 処理が終わってから [`App`](super::app::App) が反映する。
 	pub is_text_input_stale: bool,
+	/// まだブラウザに伝えていない、入力欄の外の選択範囲。内側の `None` は選択の終わり。
+	pub text_selection: Option<Option<TextSelection>>,
 }
 
 impl Platform for BrowserPlatform {
 	/// `velix dev web` の名前を返す。
 	fn name(&self) -> &str {
 		"web"
+	}
+
+	/// 端で止め、動かしている間だけスクロールバーを出す。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: OverscrollStyle::None,
+			bars: true,
+		}
 	}
 
 	/// `performance.now()` を返す。
@@ -96,6 +106,16 @@ impl Platform for BrowserPlatform {
 	/// 後で反映するために覚える。
 	fn text_input_changed(&mut self) {
 		self.is_text_input_stale = true;
+	}
+
+	/// 入力欄と同じく、処理が終わってから反映するために覚える。
+	fn set_text_selection(&mut self, selection: Option<TextSelection>) {
+		self.text_selection = Some(selection);
+	}
+
+	/// つまみとコピーのメニューを `web/selection-handles.js` が出す。
+	fn selects_text_by_touch(&self) -> bool {
+		true
 	}
 
 	/// 振動の対応だけを答える。コピーは SDK がブラウザに直接頼む。

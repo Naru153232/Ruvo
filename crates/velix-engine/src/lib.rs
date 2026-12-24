@@ -5,6 +5,7 @@
 //! [`Engine::frame`] が返す画面を描く。
 
 mod assets;
+mod autoscroll;
 mod camera;
 mod canvas;
 pub mod css;
@@ -19,12 +20,15 @@ mod layout;
 mod lines;
 mod location;
 mod log;
+mod measure;
+mod menu;
 mod motion;
 mod notifications;
 mod paint;
 mod restyle;
 mod screen;
 mod script;
+mod scroll;
 mod selection;
 mod semantics;
 mod service;
@@ -32,7 +36,11 @@ mod sourcemap;
 mod storage;
 mod text;
 mod text_input;
+mod touch_edit;
 mod tree;
+mod vector;
+mod widgets;
+mod window;
 
 pub use edit::{EditCommand, Motion, TextInputState};
 pub use engine::Engine;

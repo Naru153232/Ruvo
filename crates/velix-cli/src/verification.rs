@@ -39,6 +39,12 @@ pub struct Test {
 	/// 論理画面サイズ
 	#[arg(long, default_value = "800x600")]
 	size: String,
+	/// マウスで x1,y1 から x2,y2 まで動かし、1 秒止めて離す(--press の後)
+	#[arg(long, allow_hyphen_values = true)]
+	drag: Vec<String>,
+	/// 最後に選ばれている文字と一致することを検査する
+	#[arg(long)]
+	expect_selected: Option<String>,
 	/// 操作後の画面を新規 PNG に保存する
 	#[arg(long)]
 	snapshot: Option<PathBuf>,
@@ -79,8 +85,16 @@ impl Test {
 			command.arg("--press").arg(label);
 		}
 
+		for path in &self.drag {
+			command.arg("--drag").arg(path);
+		}
+
 		for label in &self.expect {
 			command.arg("--expect").arg(label);
+		}
+
+		if let Some(text) = &self.expect_selected {
+			command.arg("--expect-selected").arg(text);
 		}
 
 		let failed_to_run = "headless ホストを実行できません";
@@ -180,7 +194,7 @@ impl Project {
 		} else {
 			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
 			println!(
-				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {}",
+				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {}",
 				bundle.features.storage,
 				bundle.features.files,
 				bundle.features.haptics,
@@ -190,7 +204,8 @@ impl Project {
 				bundle.features.network,
 				bundle.features.secrets,
 				bundle.features.biometrics,
-				bundle.features.share
+				bundle.features.share,
+				bundle.features.widgets
 			);
 
 			match &bundle.lazy_modules {
