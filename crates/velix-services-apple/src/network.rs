@@ -21,7 +21,9 @@ use objc2_foundation::{
 	NSURLSessionDataDelegate, NSURLSessionDataTask, NSURLSessionDelegate,
 	NSURLSessionResponseDisposition as Disposition, NSURLSessionTask, NSURLSessionTaskDelegate,
 };
-use velix_platform::{DeviceError, HTTP_RESPONSE_BYTES, HttpRequest, HttpResponse, ServiceReply};
+use velix_platform::{
+	DeviceError, HTTP_IMAGE_BYTES, HTTP_RESPONSE_BYTES, HttpRequest, HttpResponse, ServiceReply,
+};
 
 use crate::{Reply, Stop, post};
 
@@ -34,6 +36,8 @@ struct Transfer {
 	status: u16,
 	headers: Vec<(String, String)>,
 	body: Vec<u8>,
+	/// 画像の取得。
+	binary: bool,
 	/// 途中で打ち切った理由。
 	failed: Option<DeviceError>,
 }
@@ -62,16 +66,30 @@ define_class!(
 	// SAFETY: 引数の型と順序は OS の定義に合わせ、借りた値を呼び出しの外に持ち出さない。
 	unsafe impl NSURLSessionTaskDelegate for Delegate {
 		/// 認証用のヘッダーを別の宛先に渡さないよう、転送先へは進まない。元の応答で終わる。
+		/// 画像の取得はヘッダーを付けないので、https の転送先へ進む。
 		#[unsafe(method(URLSession:task:willPerformHTTPRedirection:newRequest:completionHandler:))]
 		fn redirected(
 			&self,
 			_session: &NSURLSession,
-			_task: &NSURLSessionTask,
+			task: &NSURLSessionTask,
 			_response: &NSHTTPURLResponse,
-			_request: &NSURLRequest,
+			request: &NSURLRequest,
 			finish: &DynBlock<dyn Fn(*mut NSURLRequest)>,
 		) {
-			finish.call((std::ptr::null_mut(),));
+			let binary = TRANSFERS.with_borrow(|all| {
+				all.get(&task.taskIdentifier())
+					.is_some_and(|transfer| transfer.binary)
+			});
+			let secure = request
+				.URL()
+				.and_then(|url| url.scheme())
+				.is_some_and(|scheme| scheme.to_string() == "https");
+
+			if binary && secure {
+				finish.call((std::ptr::from_ref(request).cast_mut(),));
+			} else {
+				finish.call((std::ptr::null_mut(),));
+			}
 		}
 
 		/// 受信が終わったか、続けられなくなった。
@@ -138,6 +156,7 @@ pub fn start(id: u64, request: &HttpRequest) -> Result<Stop, DeviceError> {
 		status: 0,
 		headers: Vec::new(),
 		body: Vec::new(),
+		binary: request.binary,
 		failed: None,
 	};
 
@@ -227,7 +246,13 @@ fn read_head(transfer: &mut Transfer, response: &NSURLResponse) {
 
 /// 上限に収まる間だけ本文に足す。超えたら、受け取った分も捨てる。
 fn append(transfer: &mut Transfer, data: &NSData) -> bool {
-	if transfer.failed.is_some() || transfer.body.len() + data.length() > HTTP_RESPONSE_BYTES {
+	let limit = if transfer.binary {
+		HTTP_IMAGE_BYTES
+	} else {
+		HTTP_RESPONSE_BYTES
+	};
+
+	if transfer.failed.is_some() || transfer.body.len() + data.length() > limit {
 		transfer.body = Vec::new();
 		transfer.failed = Some(DeviceError::TooLarge);
 		return false;
@@ -253,6 +278,10 @@ fn finish(transfer: Transfer, error: Option<&NSError>) -> Reply {
 		} else {
 			DeviceError::Io
 		});
+	}
+
+	if transfer.binary {
+		return ServiceReply::image(transfer.status, transfer.body);
 	}
 
 	HttpResponse::new(transfer.status, transfer.headers, transfer.body).map(ServiceReply::Http)

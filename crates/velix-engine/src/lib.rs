@@ -26,6 +26,7 @@ mod menu;
 mod motion;
 mod notifications;
 mod paint;
+mod remote_image;
 mod restyle;
 mod screen;
 mod script;

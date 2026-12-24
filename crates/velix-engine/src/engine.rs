@@ -62,6 +62,7 @@ pub struct Engine<P, J, T> {
 	location: crate::location::Location,
 	/// 通信、機密情報、本人確認と共有の結果待ち。
 	services: crate::service::Services,
+	pub(crate) remote_images: crate::remote_image::RemoteImages,
 	/// 開いている音声と動画。
 	media: crate::media::Media,
 	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
@@ -151,6 +152,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			notifications: Default::default(),
 			location: Default::default(),
 			services: Default::default(),
+			remote_images: Default::default(),
 			media: Default::default(),
 			camera: Default::default(),
 			assets: HashMap::new(),
@@ -401,6 +403,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		token: u64,
 		result: Result<velix_platform::ServiceReply, velix_platform::DeviceError>,
 	) {
+		if self.remote_images.owns(token) {
+			self.finish_remote_image(token, result);
+			return self.settle();
+		}
+
 		match self
 			.services
 			.complete(&mut self.js, self.platform.now(), token, result)
