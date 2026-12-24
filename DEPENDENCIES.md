@@ -66,3 +66,11 @@ cargo tree --locked -e normal -p velix-shell-macos --no-default-features --featu
 ```
 
 追加・更新時は差分を確認し、対象ごとの利用機能と再配布するファイルを確認します。OS の SDK、ビルドツールやアプリが個別に読み込む素材は一覧に含まれません。個々のライブラリの独立した寄与はリンク時の最適化や共有部分の影響があるため未測定です。[実測値](docs/benchmarks.md) は成果物やプロセス単位です。
+
+## Windows と Linux の端末機能
+
+| 依存 | 理由 | コスト |
+|---|---|---|
+| `ureq` (rustls、OS の証明書) | https の通信と `Image` の取得。OS 共通の小さな同期クライアント | TLS の実装が加わる。`velix/network` か https の画像を使うアプリだけに入れる |
+| `rfd` | OS のファイル選択の画面 (Windows の標準画面、XDG デスクトップポータル) | `velix/file-picker` を使うアプリだけに入れる |
+| `notify-rust` | 通知の表示 (D-Bus、Windows のトースト) | `velix/notifications` を使うアプリだけに入れる |

@@ -208,6 +208,8 @@ impl Platform for DesktopPlatform {
 		let own = self.os.native_modules();
 
 		ServiceSupport {
+			network: cfg!(feature = "network"),
+			picker: cfg!(feature = "picker"),
 			#[cfg(feature = "native")]
 			native: crate::native::modules(own),
 			#[cfg(not(feature = "native"))]
@@ -218,8 +220,15 @@ impl Platform for DesktopPlatform {
 
 	/// 呼び出しをためる。Engine の処理が終わってから、ホストが実行して結果を返す。
 	fn start_service(&mut self, token: u64, request: ServiceRequest) -> Result<(), DeviceError> {
-		let ServiceRequest::Native(call) = request else {
-			return Err(DeviceError::Unavailable);
+		let call = match request {
+			ServiceRequest::Native(call) => call,
+			#[cfg(feature = "network")]
+			ServiceRequest::Http(request) => return crate::network::start(token, request),
+			#[cfg(feature = "picker")]
+			request @ (ServiceRequest::PickFile(_) | ServiceRequest::ExportFile { .. }) => {
+				return crate::picker::start(token, request);
+			}
+			_ => return Err(DeviceError::Unavailable),
 		};
 
 		// 画面のスレッドを使わないものは、すぐに始める。結果は Host が受け取る。
@@ -239,6 +248,21 @@ impl Platform for DesktopPlatform {
 			.borrow_mut()
 			.native
 			.retain(|(other, _)| *other != token);
+	}
+
+	/// 端末の通知を出せる。
+	#[cfg(feature = "notifications")]
+	fn supports_notifications(&self) -> bool {
+		true
+	}
+
+	/// 通知の操作を始める。結果は Host が受け取る。
+	#[cfg(feature = "notifications")]
+	fn start_notification(
+		&mut self,
+		request: velix_platform::NotificationRequest,
+	) -> Result<(), DeviceError> {
+		crate::notifications::start(request)
 	}
 
 	/// 文字のコピーだけに対応する。
