@@ -16,6 +16,7 @@ cargo test --locked -p velix-cli --bin velix typed_updates -- --ignored
 cargo test --locked -p velix-cli --test project format_is_idempotent -- --ignored
 node --experimental-strip-types scripts/dependencies.ts --check
 node --experimental-strip-types scripts/verify-docs.ts
+node --experimental-strip-types scripts/verify-create-velix.ts
 npm --prefix packages/velix run typecheck
 npm --prefix packages/velix test
 npm --prefix packages/velix run test:example
