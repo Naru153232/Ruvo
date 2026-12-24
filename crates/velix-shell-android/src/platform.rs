@@ -393,6 +393,7 @@ impl Platform for AndroidPlatform {
 	}
 
 	/// SVG を描画命令に直す。
+	#[cfg(feature = "svg")]
 	fn read_svg(&mut self, data: &[u8]) -> Option<Result<velix_platform::VectorImage, String>> {
 		Some(velix_svg::parse(data))
 	}

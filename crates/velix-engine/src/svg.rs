@@ -97,6 +97,16 @@ pub struct SvgState {
 	markup: String,
 }
 
+impl SvgState {
+	/// 作ったばかりの `svg` 要素。最初の描画で文書を作る。
+	pub(crate) fn new() -> Self {
+		Self {
+			stale: true,
+			..Default::default()
+		}
+	}
+}
+
 /// 文書の見た目を変える、CSSの値。
 struct Look {
 	color: Color,

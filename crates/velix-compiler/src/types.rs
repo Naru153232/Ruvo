@@ -28,6 +28,13 @@ pub struct NativeFeatures {
 	pub audio: bool,
 	/// 動画の再生と、描画面の上に重ねる表示を使うか。
 	pub video: bool,
+	/// SVG の素材を含むか。Engine は拡張子で SVG と判断する。
+	pub svg: bool,
+	/// 次の4つは、その形式の画像を素材に含むか。展開を OS に任せるホストは使わない。
+	pub png: bool,
+	pub jpeg: bool,
+	pub gif: bool,
+	pub webp: bool,
 	/// 設定にウィジェットがある場合だけホストに組み込む。
 	pub widgets: bool,
 	/// iOS の OS 固有の機能のうち、アプリが使うもの。
@@ -50,6 +57,30 @@ pub struct NativeModules {
 	pub push: bool,
 	/// アプリ自身が書いたネイティブコード。SDK の機能ではないので [`Self::names`] には含めない。
 	pub app: bool,
+}
+
+impl NativeFeatures {
+	/// `svg` 要素を作るコードがあれば、SVG の処理を有効にする。要素は素材なしでも描けるため。
+	/// npm のアイコン部品はタグ名を配列などに持つので、同じ文字列があれば使うとみなす。
+	pub(crate) fn mark_code(&mut self, code: &str) {
+		self.svg |= ["\"svg\"", "'svg'", "`svg`"]
+			.iter()
+			.any(|tag| code.contains(tag));
+	}
+
+	/// 素材の表示に必要な機能を有効にする。ホストが読めるのは、ここに含まれる素材だけ。
+	pub(crate) fn mark_asset(&mut self, asset: &Asset) {
+		let data = &asset.data;
+
+		self.svg |= std::path::Path::new(&asset.id)
+			.extension()
+			.is_some_and(|extension| extension.eq_ignore_ascii_case("svg"));
+		// 画像の形式は、ホストと同じように中身の先頭で見分ける。
+		self.png |= data.starts_with(b"\x89PNG\r\n\x1a\n");
+		self.jpeg |= data.starts_with(&[0xff, 0xd8, 0xff]);
+		self.gif |= data.starts_with(b"GIF8");
+		self.webp |= data.starts_with(b"RIFF") && data.get(8..12) == Some(b"WEBP");
+	}
 }
 
 impl NativeModules {

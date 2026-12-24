@@ -90,7 +90,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		script: &str,
 		data: &[u8],
 	) -> Result<Self, ScriptError> {
-		let resources = serde_json::from_slice(data).map_err(|error| ScriptError {
+		let resources = velix_protocol::Resources::unpack(data).map_err(|error| ScriptError {
 			message: format!("resources.json を開けません。{error}"),
 			..Default::default()
 		})?;

@@ -97,7 +97,7 @@ impl Host {
 		for (id, result) in images {
 			let result = result.and_then(|picture| {
 				self.renderer
-					.set_image(id, picture.width, picture.height, &picture.pixels)
+					.set_image(id, picture.width, picture.height, picture.pixels)
 					.then_some(picture.size)
 					.ok_or_else(|| "画像を描画側に渡せません".to_owned())
 			});

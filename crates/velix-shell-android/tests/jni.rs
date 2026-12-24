@@ -288,10 +288,11 @@ fn java_drives_the_host() {
 		std::fs::write(&script, files.bundle().unwrap()).unwrap();
 		std::fs::write(
 			&resources,
-			serde_json::to_vec(&velix_protocol::Resources {
+			velix_protocol::Resources {
 				styles: files.styles,
 				assets: files.assets,
-			})
+			}
+			.pack()
 			.unwrap(),
 		)
 		.unwrap();

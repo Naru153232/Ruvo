@@ -16,6 +16,7 @@ mod input;
 mod keyboard;
 mod keys;
 mod os;
+#[cfg(feature = "images")]
 mod picture;
 #[cfg(feature = "native")]
 mod power;

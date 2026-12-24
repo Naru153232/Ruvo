@@ -63,6 +63,10 @@ impl Host {
 	/// 同梱したアプリだけを動かす、配布版の Engine を作る。
 	#[cfg(not(feature = "development"))]
 	pub fn new(os: Box<dyn Os>, viewport: Viewport, bundle: &Bundle) -> Result<Self, ScriptError> {
+		let files = bundle.take_files().ok_or_else(|| ScriptError {
+			message: "同梱ファイルは一度しか読み込めません".to_owned(),
+			..Default::default()
+		})?;
 		let requests = Rc::<RefCell<Requests>>::default();
 		let text = text_system(os.as_ref());
 		let platform = DesktopPlatform::new(os, requests.clone(), &bundle.identifier);
@@ -71,8 +75,8 @@ impl Host {
 			QuickJsEngine::new()?,
 			text,
 			viewport,
-			&bundle.script,
-			&bundle.resources,
+			&files.script,
+			&files.resources,
 		)?;
 
 		Ok(Self::with(engine, requests))
@@ -117,7 +121,7 @@ impl Host {
 		for (id, result) in images {
 			let result = result.and_then(|picture| {
 				self.renderer
-					.set_image(id, picture.width, picture.height, &picture.pixels)
+					.set_image(id, picture.width, picture.height, picture.pixels)
 					.then_some(picture.size)
 					.ok_or_else(|| "画像を描画側に渡せません".to_owned())
 			});

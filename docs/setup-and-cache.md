@@ -13,8 +13,7 @@
 | 場所 | 役割 |
 |---|---|
 | `engines/<platform>/<key>/` | ホストと manifest.json。開発用と配布用はキーが異なる |
-| `build/` | 開発用の Cargo 中間生成物 |
-| `build-debug/`、`build-balanced/`、`build-size/`、`build-speed/` | 配布用のモード別 Cargo 中間生成物 |
+| `build/` | 開発用と配布用で共有する Cargo 中間生成物。共通の部分を作り直さない |
 | プロジェクトの `dist/` | アプリ固有の配布出力と、上書き・削除を保護する記録 |
 
 `velix cache --verify` はホストのファイル内容を照合します。表示する容量はホストのファイル長の合計です。全体の使用量や整理候補は次のコマンドで確認できます。

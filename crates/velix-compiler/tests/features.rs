@@ -291,3 +291,37 @@ fn location_only_follows_real_imports() {
 	assert!(!contains(&real, "velix/camera"));
 	assert!(!contains(&real, "velix/location-mock"));
 }
+
+/// 素材の形式から、画像の処理の要否を決める。SVG は拡張子、ほかは中身で見分ける。
+#[test]
+fn asset_formats_select_decoders() {
+	let mut update = compile("export const name = 1;");
+	let mut add = |id: &str, data: &[u8]| {
+		update.assets.push(velix_protocol::Asset {
+			id: id.into(),
+			data: data.to_vec(),
+		});
+	};
+
+	add("icon.SVG", b"<svg/>");
+	add("photo.png", &[0xff, 0xd8, 0xff, 0xe0]);
+	add("move.webp", b"RIFF\0\0\0\0WEBP");
+	add("font.ttf", &[0, 1, 0, 0]);
+	assert_eq!(
+		update.package(true, true).unwrap().features,
+		NativeFeatures {
+			svg: true,
+			jpeg: true,
+			webp: true,
+			..Default::default()
+		}
+	);
+}
+
+/// `svg` 要素は素材がなくても描くので、タグ名を書いたコードがあれば SVG の処理を含める。
+#[test]
+fn svg_elements_select_the_vector_reader() {
+	let update = compile(r#"export const tag = "svg";"#);
+
+	assert!(update.package(true, true).unwrap().features.svg);
+}

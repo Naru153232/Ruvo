@@ -59,6 +59,78 @@ pub struct Resources {
 	pub assets: Vec<Asset>,
 }
 
+/// 同梱ファイルの先頭に置く、素材の名前と長さ。
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PackedAsset {
+	id: String,
+	size: usize,
+}
+
+/// 同梱ファイルの1行目のJSON。改行の後ろに、素材の中身が同じ順で続く。
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PackedHeader {
+	styles: Vec<Style>,
+	assets: Vec<PackedAsset>,
+}
+
+impl Resources {
+	/// ネイティブの配布版に入れる形にする。Base64にしないので、素材は元の大きさのままになる。
+	pub fn pack(self) -> serde_json::Result<Vec<u8>> {
+		let assets = self.assets.iter().map(|asset| PackedAsset {
+			id: asset.id.clone(),
+			size: asset.data.len(),
+		});
+		let mut data = serde_json::to_vec(&PackedHeader {
+			assets: assets.collect(),
+			styles: self.styles,
+		})?;
+
+		// JSONの文字列の中の改行は `\n` と書かれるので、最初の改行が必ず区切りになる。
+		data.push(b'\n');
+
+		for asset in self.assets {
+			data.extend_from_slice(&asset.data);
+		}
+
+		Ok(data)
+	}
+
+	/// [`Self::pack`] の結果を読む。長さが合わなければ、途中までの素材も使わない。
+	pub fn unpack(data: &[u8]) -> Result<Self, String> {
+		let end = data
+			.iter()
+			.position(|byte| *byte == b'\n')
+			.ok_or("区切りがありません")?;
+		let header: PackedHeader =
+			serde_json::from_slice(&data[..end]).map_err(|error| error.to_string())?;
+		let mut rest = &data[end + 1..];
+		let mut assets = Vec::with_capacity(header.assets.len());
+
+		for PackedAsset { id, size } in header.assets {
+			let Some((content, next)) = rest.split_at_checked(size) else {
+				return Err(format!("{id} の途中で終わっています"));
+			};
+
+			assets.push(Asset {
+				id,
+				data: content.to_vec(),
+			});
+			rest = next;
+		}
+
+		if !rest.is_empty() {
+			return Err("余分なデータがあります".to_owned());
+		}
+
+		Ok(Self {
+			styles: header.styles,
+			assets,
+		})
+	}
+}
+
 /// 変更されたファイルの集まり。idはプロジェクトルートからのPOSIX形式の相対パス。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Update {

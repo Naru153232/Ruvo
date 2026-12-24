@@ -66,6 +66,7 @@ impl UpdateSet {
 			features.video |= module.id == "velix/video";
 			features.widgets |= module.id == "velix/widgets";
 			features.native.mark(&module.id);
+			features.mark_code(&module.code);
 			features.native.app |= crate::native_code::is_native(&module.id);
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));
@@ -73,6 +74,10 @@ impl UpdateSet {
 			// 再読み込み用のキーと識別子は、配布するコードに残さない。
 			output.push_str(&crate::release::strip(&module.code));
 			output.push_str("\n}],\n");
+		}
+
+		for asset in &self.assets {
+			features.mark_asset(asset);
 		}
 
 		output.push_str("]);\n})();\n");

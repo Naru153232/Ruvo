@@ -742,7 +742,7 @@ impl Host {
 					pixels,
 				} = image;
 
-				if !self.renderer.set_image(id, width, height, &pixels) {
+				if !self.renderer.set_image(id, width, height, pixels) {
 					return Err("画素の数が画像の大きさと合いません".to_owned());
 				}
 

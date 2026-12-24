@@ -2,7 +2,7 @@
 
 use velix_compiler::{NativeFeatures, NativeModules};
 
-/// 配布用 Rust バイナリの最適化。標準は Cargo の release 設定。
+/// 配布用 Rust バイナリの最適化。標準は `Balanced`。
 /// `debug` は原因を調べるための配布版で、記号と行の情報を残す。
 #[derive(Debug, Clone, Copy, clap::ValueEnum, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -60,6 +60,12 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 }
 
 impl Build {
+	/// 開発用は待ち時間を優先する。描画と QuickJS だけは Cargo.toml の設定で速さを保つ。
+	pub fn configure_development(&mut self) {
+		self.env
+			.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "1".into()));
+	}
+
 	/// 配布用だけがアプリから必要な機能を選ぶ。開発時は次の編集で増減しうる。
 	pub(super) fn configure(&mut self, mode: Optimization, requested: NativeFeatures) {
 		self.optimize = Some(mode);
@@ -89,12 +95,22 @@ impl Build {
 			clipboard: requested.clipboard && matches!(self.platform, "ios" | "macos" | "android"),
 			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 			video: requested.video && matches!(self.platform, "ios" | "android" | "macos" | "web"),
+			svg: requested.svg
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows"
+				),
+			// ほかの OS は、画像の展開を OS に任せる。
+			png: requested.png && self.platform == "linux",
+			jpeg: requested.jpeg && self.platform == "linux",
+			gif: requested.gif && self.platform == "linux",
+			webp: requested.webp && self.platform == "linux",
 			native: native(self.platform, requested.native),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
-			Optimization::Size => "symbols",
-			Optimization::Balanced | Optimization::Speed => "debuginfo",
+			Optimization::Balanced | Optimization::Size => "symbols",
+			Optimization::Speed => "debuginfo",
 		};
 
 		self.env
@@ -130,7 +146,19 @@ impl Build {
 				self.env
 					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
 			}
-			Optimization::Balanced => (),
+			// 容量と速さの両方を見る標準。並列で最適化するので、fat より短い時間で終わる。
+			Optimization::Balanced => {
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "s".into()));
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
+			}
+		}
+
+		// パニックから復帰するホストはないので、後始末のためのコードを除く。
+		if !matches!(mode, Optimization::Debug) {
+			self.env
+				.push(("CARGO_PROFILE_RELEASE_PANIC".into(), "abort".into()));
 		}
 	}
 
@@ -178,6 +206,11 @@ impl Build {
 			(self.features.share, ",share"),
 			(self.features.picker, ",picker"),
 			(self.features.clipboard, ",clipboard"),
+			(self.features.svg, ",svg"),
+			(self.features.png, ",png"),
+			(self.features.jpeg, ",jpeg"),
+			(self.features.gif, ",gif"),
+			(self.features.webp, ",webp"),
 		] {
 			if used {
 				features.push_str(name);

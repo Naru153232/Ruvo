@@ -94,9 +94,11 @@ impl App {
 
 		for (id, result) in images {
 			let result = result.map(|pixels| {
+				let size = pixels.size();
+
 				self.renderer
-					.set_image(id, pixels.width, pixels.height, &pixels.data);
-				pixels.size()
+					.set_image(id, pixels.width, pixels.height, pixels.data);
+				size
 			});
 
 			self.engine.handle(Event::ImageLoaded { id, result });
