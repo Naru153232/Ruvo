@@ -114,7 +114,16 @@ impl CpuRenderer {
 	}
 
 	/// 画像を使えるようにする。画素はアルファを乗算済みのRGBA8。大きさが合わなければ使わない。
-	pub fn set_image(&mut self, id: ImageId, width: u16, height: u16, pixels: &[u8]) -> bool {
+	/// `Vec` を渡すと、写しを作らずにそのまま使う。
+	pub fn set_image(
+		&mut self,
+		id: ImageId,
+		width: u16,
+		height: u16,
+		pixels: impl Into<Vec<u8>>,
+	) -> bool {
+		let pixels = pixels.into();
+
 		if pixels.len() != usize::from(width) * usize::from(height) * 4 {
 			return false;
 		}
@@ -123,7 +132,7 @@ impl CpuRenderer {
 			may_have_transparency: pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] < 255),
 			alpha_type: ImageAlphaType::AlphaPremultiplied,
 		};
-		let pixmap = Pixmap::from_parts(pixels.to_vec(), width, height, metadata);
+		let pixmap = Pixmap::from_parts(pixels, width, height, metadata);
 
 		self.images.insert(id, Arc::new(pixmap));
 		self.replaced.insert(id);

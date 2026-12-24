@@ -2,7 +2,7 @@
 
 use velix_compiler::NativeFeatures;
 
-/// 配布用 Rust バイナリの最適化。標準は Cargo の release 設定。
+/// 配布用 Rust バイナリの最適化。標準は `Balanced`。
 /// `debug` は原因を調べるための配布版で、記号と行の情報を残す。
 #[derive(Debug, Clone, Copy, clap::ValueEnum, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -89,8 +89,8 @@ impl Build {
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
-			Optimization::Size => "symbols",
-			Optimization::Balanced | Optimization::Speed => "debuginfo",
+			Optimization::Balanced | Optimization::Size => "symbols",
+			Optimization::Speed => "debuginfo",
 		};
 
 		self.env
@@ -126,7 +126,19 @@ impl Build {
 				self.env
 					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
 			}
-			Optimization::Balanced => (),
+			// 容量と速さの両方を見る標準。並列で最適化するので、fat より短い時間で終わる。
+			Optimization::Balanced => {
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_OPT_LEVEL".into(), "s".into()));
+				self.env
+					.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
+			}
+		}
+
+		// パニックから復帰するホストはないので、後始末のためのコードを除く。
+		if !matches!(mode, Optimization::Debug) {
+			self.env
+				.push(("CARGO_PROFILE_RELEASE_PANIC".into(), "abort".into()));
 		}
 	}
 
