@@ -439,7 +439,7 @@ impl Builder<'_> {
 			),
 			("background-image", paint.gradient.is_some()),
 			("box-shadow", !paint.shadows.is_empty()),
-			("transform", !paint.transform.is_empty()),
+			("transform", paint.has_transform()),
 			("opacity", paint.opacity < 1.0),
 		];
 

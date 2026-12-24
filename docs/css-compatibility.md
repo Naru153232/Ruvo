@@ -48,7 +48,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 部分対応 | `background` は 1つの色か `linear-gradient()`。位置は `%` だけ。画像は未対応 |
 | 部分対応 | `transform` は 2 次元だけ |
 | 部分対応 | `text-decoration` は `underline` と `line-through`。色と種類は未対応 |
-| 部分対応 | `transition` `animation` は 一括指定だけ。個別の `transition-*` `animation-*` は未対応 |
+| 対応 | `transition` `animation` と、個別の `transition-*` `animation-*`。`translate` `rotate` `scale` は平面の変形だけ |
 | 未対応 | `float` `filter` `backdrop-filter` `clip-path` `mask` `text-shadow` `text-transform` `border-style` の破線 |
 
 `import` した `.ttf`、`.otf`、`.ttc` は、フォントの中の書体名を `font-family` に書いて使う。複数の書体をまとめた `.ttc` は、ブラウザが読めないため Web では使えない。
