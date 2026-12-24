@@ -22,8 +22,6 @@ pub mod keyboard;
 pub mod mouse;
 #[cfg(feature = "native")]
 mod native;
-#[cfg(feature = "native")]
-mod system;
 #[cfg(feature = "network")]
 mod network;
 #[cfg(feature = "notifications")]
@@ -32,6 +30,8 @@ mod notifications;
 mod picker;
 mod picture;
 mod platform;
+#[cfg(feature = "native")]
+mod system;
 
 #[cfg(feature = "native")]
 pub use background::Conditions;
