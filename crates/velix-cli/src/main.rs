@@ -19,6 +19,7 @@ mod platform;
 mod project;
 mod report;
 mod server;
+mod signing;
 mod styles;
 mod typecheck;
 mod verification;
@@ -131,19 +132,28 @@ fn run(cli: Cli) -> Result<()> {
 			out_dir,
 			optimize,
 			format,
+			release,
 			json,
 		} => {
 			let mut config = config::Config::load(&root)?;
 
 			config.check_platform(platform)?;
-			package::check_format(platform, format.as_deref())?;
+			// ストア向けは形式が決まっているので、確認用の形式とは別に調べる。
+			match format.as_deref() {
+				Some(format) if release => package::check_release_format(platform, format)?,
+				format => package::check_format(platform, format)?,
+			}
 
 			if let Some(optimize) = optimize {
 				config.build.optimize = optimize;
 			}
 
+			let release = release
+				.then(|| signing::Release::resolve(&root, platform, &config))
+				.transpose()?;
 			let (source, home, toolchain, _lease) = build_env()?;
 			let request = package::Request {
+				release,
 				platform,
 				root,
 				entry,

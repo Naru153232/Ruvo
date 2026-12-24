@@ -59,6 +59,16 @@ video {
 	background-color: #000000;
 }
 
+/* 図形は `svg` ごとに1つの画像として描くので、個別には配置しない。 */
+svg {
+	display: block;
+	flex-shrink: 0;
+}
+
+svg > * {
+	display: none;
+}
+
 canvas {
 	display: block;
 	flex-shrink: 0;

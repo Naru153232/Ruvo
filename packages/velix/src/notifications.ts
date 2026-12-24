@@ -1,4 +1,5 @@
 // 端末内のローカル通知。確認と投稿を分け、アプリの起動だけでは許可を求めない。
+// 投稿のときに未確認なら、その場で尋ねる。
 // 予約、取り消し、バッジ、押したときの受け取りにも対応する。
 import { onAppEvent } from "velix/app";
 import { DeviceError, deviceError, host, submit, takeGesture, task } from "velix/operation";
@@ -218,6 +219,36 @@ function send(finish: Finish<void>, fail: Fail, args: unknown[]): () => void {
 	});
 }
 
+/** 拒否されたら一度だけ許可を尋ね、得られたら出し直す。拒否済みなら画面は出ない。 */
+function sendAsking(finish: Finish<void>, fail: Fail, args: unknown[]): () => void {
+	let stop: (() => void) | undefined;
+	let stopped = false;
+
+	stop = send(finish, (error) => {
+		const engine = host();
+
+		if (stopped || error.code !== "denied" || !engine) {
+			return fail(error);
+		}
+
+		stop = submit(engine, "notification", ["request"], {
+			finish: receive((state) => {
+				if (state !== "granted") {
+					return fail(error);
+				}
+
+				stop = send(finish, fail, args);
+			}, fail),
+			fail,
+		});
+	}, args);
+
+	return () => {
+		stopped = true;
+		stop?.();
+	};
+}
+
 /** 取り消しは許可画面を出さないので、いつでも呼べる。 */
 function remove(all: boolean, id?: unknown): DeviceTask<void> {
 	return task<void>((finish, fail) => {
@@ -244,7 +275,7 @@ function remove(all: boolean, id?: unknown): DeviceTask<void> {
 
 export const Notifications: NotificationService = {
 	isAvailable: available,
-	/** 権限がないときは通知の投稿を拒否する。許可画面は自動で開かない。 */
+	/** 許可をまだ尋ねていなければ、ここで尋ねる。拒否されていれば失敗する。 */
 	show(message: NotificationMessage): DeviceTask<void> {
 		const gesture = runtime.gesture;
 
@@ -263,10 +294,27 @@ export const Notifications: NotificationService = {
 				// 追加の指定がなければ、従来の即時通知をそのまま使う。
 				const args = Object.keys(extra).length === 0 ? ["show", title, body] : ["post", valid];
 
-				return send(finish, fail, args);
+				return sendAsking(finish, fail, args);
 			}
 
 			checkActivation();
+			const api = browserNotifications();
+
+			if (api?.permission === "default") {
+				let stopped = false;
+
+				api.requestPermission().then(() => {
+					// 許可画面の間に中止されたら投稿しない。
+					if (!stopped) {
+						webShow(valid);
+						finish();
+					}
+				}).catch((error: unknown) => fail(deviceError(error)));
+				return () => {
+					stopped = true;
+				};
+			}
+
 			webShow(valid);
 			return finish();
 		});

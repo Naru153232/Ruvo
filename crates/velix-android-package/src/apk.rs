@@ -279,8 +279,8 @@ impl AndroidSdk {
 					haptics: true,
 					notifications: true,
 					camera: true,
-					// 共用の開発用 APK でアプリ間の位置権限を共有しない。
-					location: false,
+					// 共用の開発用 APK なので、起動のたびに CLI が位置の許可を取り消す。
+					location: true,
 					// ウィジェットの種類はアプリごとのマニフェストで決まる。
 					widgets: false,
 					network: true,
@@ -361,7 +361,11 @@ impl AndroidSdk {
 	}
 
 	/// リソースを aapt2 の中間形式にまとめる。
-	fn compile_resources(&self, res: &Path, work: &Path) -> Result<PathBuf, PackageError> {
+	pub(crate) fn compile_resources(
+		&self,
+		res: &Path,
+		work: &Path,
+	) -> Result<PathBuf, PackageError> {
 		let output = work.join("resources.zip");
 
 		tool::run(

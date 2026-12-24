@@ -1,7 +1,7 @@
 # Velix の書き方（AI と人のための早見表）
 
 Velix のアプリは TypeScript、TSX、CSS で書きます。入口は `src/App.tsx` の default export です。
-書き方は React に似ていますが、React でも React Native でもありません。`react` や `react-native` は読み込まず、npm の UI ライブラリも使いません。
+書き方は React に似ていますが、React でも React Native でもありません。アプリのコードで `react` や `react-native` は読み込まず、npm の UI ライブラリも使いません。ただし `lucide-react` や `react-icons` などの SVG のアイコン集は、インストールして import すれば全 OS で表示できます。
 
 ## 最小の例
 
@@ -40,6 +40,8 @@ export default function App() {
 - 簡略化した属性 `center` `gap` `padding` `size` `weight` はどの要素でも使えます。
 - アイコンだけのボタンや入力欄には `aria-label` を付けます。
 - CSS は一部だけに対応します。[CSS 対応表](css-compatibility.md) にないものは使いません。
+- 端末ごとの見た目は `@media (platform: ios)`（`mobile` `desktop` `macos` なども可）か、`App.ios.css` / `App.ios.module.css` を元の CSS の隣に置く。import は元のファイルだけ。
+- クラス名を分けたいときは `import styles from "./App.module.css"` と `className={styles.container}`。
 - `fetch`、DOM、`window`、`localStorage`、Node の API はありません。下の Velix の API を使います。
 
 ## 部品（`velix` から読み込む）
@@ -52,7 +54,8 @@ export default function App() {
 | `Input` | `value` `onChange(event)` `placeholder` `type` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
 | `Image` | `src`（`import` した画像） `alt` |
-| `Icon` | `src` `size` `label` |
+| `Icon` | `src` `size` `label`（画像ファイル用） |
+| npm のアイコン | `import { Camera } from "lucide-react"` と書き、`size` `color` `aria-label` を渡す。`Icon` で包まない |
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
 | `Grid` | `columns` |
 | `ScrollView` | `horizontal` |
@@ -87,6 +90,7 @@ export default function App() {
 | `showToast` `alertDialog` `confirmDialog` | 通知と確認 |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
 | `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |
+| `OS` `Platform` | `Platform.os === OS.IOS`、`Platform.isMobile` / `isDesktop`、`Platform.select({ [OS.MacOS]: a, mobile: b, default: c })` |
 
 ## 自分で作るフックとプロバイダー
 
@@ -142,6 +146,10 @@ export default function App() {
 | `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md) |
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `types/velix/`、Velix のリポジトリでは `packages/velix/src/` です。推測で props を足さないでください。
+
+ストアに提出するファイルは `velix build android --release` と `velix build ios --release` で作る（`docs/use/release.md`）。
+
+権限は import した SDK から `velix build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `velix.config.ts` の `permissions.messages` で変えられる。
 
 ## 確認
 

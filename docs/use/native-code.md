@@ -83,7 +83,7 @@ VELIX_EXPORT std::string hello(const std::string& name) {
 ## 制限
 
 - Gradle と SwiftPM の依存は追加できません。C++ の追加のライブラリは、Windows では `#pragma comment(lib, "...")` で指定できます。Linux では指定できません。
-- 作れる iOS アプリはシミュレーター向けだけです。macOS は 12 以降です。
+- macOS は 12 以降です。iOS の実機向けは `velix build ios --release` で作ります。
 - Android の開発用アプリは、後から権限を増やせません。配布版は、コードに書いた `Manifest.permission.名前` の権限を追加します。
 - Kotlin の `suspend` には対応していません。
 - Swift では `Bridge`、`Reply`、`Args`、`Arguments`、`Velix` という型名を使えません。

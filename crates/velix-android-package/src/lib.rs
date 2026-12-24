@@ -11,6 +11,7 @@
 
 mod abi;
 mod apk;
+mod bundle;
 mod code;
 mod elf;
 mod error;
@@ -22,6 +23,7 @@ mod widgets;
 
 pub use abi::Abi;
 pub use apk::{ApkInputs, AppFeatures, NativeLibrary, PackagedApp};
+pub use bundle::BundleSigning;
 pub use code::AppCode;
 pub use error::PackageError;
 pub use sdk::AndroidSdk;

@@ -13,5 +13,6 @@ velix-platform.workspace = true
 [target.'cfg(target_vendor = "apple")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = [
-	"std", "NSArray", "NSBundle", "NSEnumerator", "NSObject", "NSPathUtilities", "NSString",
+	"std", "NSArray", "NSBundle", "NSEnumerator", "NSFileManager", "NSObject", "NSPathUtilities",
+	"NSString", "NSURL",
 ] }

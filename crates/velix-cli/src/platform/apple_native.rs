@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use velix_compiler::NativeLanguage;
 
 use crate::native::{self, NativeCode, swift};
-use crate::package::CompiledApp;
+use crate::package::{CompiledApp, escape};
 
 /// Swift の機能が使える最も古い iOS。ActivityKit などの新しい API は弱く結び付ける。
 const IOS_VERSION: &str = "15.0";
@@ -40,13 +40,14 @@ const MODULES: [(&str, &[&str], &str); 10] = [
 	("push", &["Push.swift"], "PushModule"),
 ];
 
-/// 使う機能があれば、ライブラリを作って署名し、Info.plist に説明を書く。
+/// 使う機能があれば、ライブラリを作って署名し、Info.plist に申告を書く。
 pub(super) fn add(
 	source: &Path,
 	data: &CompiledApp,
 	app: &Path,
 	plist: &Path,
 	macos: bool,
+	device: bool,
 ) -> Result<()> {
 	let names: Vec<&str> = data
 		.native
@@ -58,7 +59,14 @@ pub(super) fn add(
 	let has_code = data.code.is_some_and(uses_swift);
 
 	if !names.is_empty() || has_code {
-		install(source, &names, data.code, app, macos)?;
+		install(
+			source,
+			&names,
+			data.code,
+			device.then_some(data),
+			app,
+			macos,
+		)?;
 	}
 
 	if !macos {
@@ -107,7 +115,7 @@ pub(super) fn develop(
 		};
 
 		crate::cache::copy_artifact(artifact, &app)?;
-		install(source, names, Some(code), &app, macos)?;
+		install(source, names, Some(code), None, &app, macos)?;
 
 		for (key, value) in &code.info_plist {
 			set(&plist, key, value)?;
@@ -135,11 +143,12 @@ fn set(plist: &Path, key: &str, value: &Value) -> Result<()> {
 	run(command.arg(plist))
 }
 
-/// ライブラリをアプリの Frameworks に作り、単独で署名する。
+/// ライブラリをアプリの Frameworks に作り、単独で署名する。実機向けなら `device` にアプリを渡す。
 fn install(
 	source: &Path,
 	names: &[&str],
 	code: Option<&NativeCode>,
+	device: Option<&CompiledApp>,
 	app: &Path,
 	macos: bool,
 ) -> Result<()> {
@@ -148,7 +157,13 @@ fn install(
 	} else {
 		app.join("Frameworks")
 	};
-	let library = folder.join("libVelixNative.dylib");
+	// App Store は Frameworks の直下の dylib を受け付けないので、実機向けは framework にする。
+	let framework = folder.join("VelixNative.framework");
+	let library = if device.is_some() {
+		framework.join("VelixNative")
+	} else {
+		folder.join("libVelixNative.dylib")
+	};
 	let work = tempfile::tempdir()?;
 	let code = code.filter(|code| uses_swift(code));
 	let sources = source.join("crates/velix-native-apple/swift");
@@ -188,11 +203,29 @@ fn install(
 
 	fs::write(&registry, registry_source(&constructors))?;
 	files.push(registry);
-	fs::create_dir_all(&folder)?;
-	compile(&files, macos, names.contains(&"liveActivities"), &library)?;
+	fs::create_dir_all(library.parent().unwrap_or(&folder))?;
+	compile(
+		&files,
+		macos,
+		device.is_some(),
+		names.contains(&"liveActivities"),
+		&library,
+	)?;
+
+	if let Some(data) = device {
+		fs::write(
+			framework.join("Info.plist"),
+			framework_info(data, "VelixNative"),
+		)?;
+	}
+
 	run(Command::new("codesign")
 		.args(["--force", "--sign", "-"])
-		.arg(&library))
+		.arg(if device.is_some() {
+			&framework
+		} else {
+			&library
+		}))
 }
 
 /// 組み込む機能の一覧を返す Swift の関数を作る。
@@ -209,8 +242,33 @@ fn registry_source(constructors: &[String]) -> String {
 	)
 }
 
-/// この Mac かシミュレーター向けのライブラリを作る。実機と配布用の署名は、まだ対応していない。
-fn compile(files: &[PathBuf], macos: bool, live: bool, library: &Path) -> Result<()> {
+/// 実機向けの framework の説明。
+pub(super) fn framework_info(data: &CompiledApp, name: &str) -> String {
+	let identifier = format!("{}.{}", data.identifier, name.to_ascii_lowercase());
+	let body: String = [
+		("CFBundleIdentifier", identifier.as_str()),
+		("CFBundleExecutable", name),
+		("CFBundleName", name),
+		("CFBundlePackageType", "FMWK"),
+		("CFBundleInfoDictionaryVersion", "6.0"),
+		("CFBundleShortVersionString", data.version),
+		("CFBundleVersion", "1"),
+		("MinimumOSVersion", IOS_VERSION),
+	]
+	.iter()
+	.map(|(key, value)| format!("\t<key>{key}</key><string>{}</string>\n", escape(value)))
+	.collect();
+
+	format!(
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+		 <plist version=\"1.0\">\n<dict>\n{body}\
+		 \t<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>\n\
+		 </dict>\n</plist>\n"
+	)
+}
+
+/// この Mac、シミュレーター、実機のどれか向けのライブラリを作る。
+fn compile(files: &[PathBuf], macos: bool, device: bool, live: bool, library: &Path) -> Result<()> {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
 	} else {
@@ -218,6 +276,8 @@ fn compile(files: &[PathBuf], macos: bool, live: bool, library: &Path) -> Result
 	};
 	let (sdk, target) = if macos {
 		("macosx", format!("{arch}-apple-macos{MACOS_VERSION}"))
+	} else if device {
+		("iphoneos", format!("arm64-apple-ios{IOS_VERSION}"))
 	} else {
 		(
 			"iphonesimulator",
@@ -236,51 +296,24 @@ fn compile(files: &[PathBuf], macos: bool, live: bool, library: &Path) -> Result
 		command.args(["-Xlinker", "-weak_framework", "-Xlinker", "ActivityKit"]);
 	}
 
+	if device {
+		command.args([
+			"-Xlinker",
+			"-install_name",
+			"-Xlinker",
+			"@rpath/VelixNative.framework/VelixNative",
+		]);
+	}
+
 	command.arg("-o").arg(library).args(files);
 	native::compile(&mut command, "Xcode をインストールしてください")
 }
 
-/// 機能ごとの利用目的の説明と、OS への申告。文はアプリ共通の既定値。
+/// 機能ごとの OS への申告。利用目的の説明は permissions.rs が書く。
 fn plist_values(identifier: &str, names: &[&str]) -> Vec<(&'static str, Value)> {
 	let mut values = Vec::new();
 	let mut modes = Vec::new();
 	let has = |name: &str| names.contains(&name);
-
-	if has("contacts") {
-		values.push((
-			"NSContactsUsageDescription",
-			json!("連絡先を選んだり、保存したりするために使います。"),
-		));
-	}
-
-	if has("calendar") {
-		let event = json!("予定の確認と追加のために、カレンダーを使います。");
-		let reminder = json!("リマインダーの確認と追加のために使います。");
-
-		values.push(("NSCalendarsUsageDescription", event.clone()));
-		values.push(("NSCalendarsFullAccessUsageDescription", event.clone()));
-		values.push(("NSCalendarsWriteOnlyAccessUsageDescription", event));
-		values.push(("NSRemindersUsageDescription", reminder.clone()));
-		values.push(("NSRemindersFullAccessUsageDescription", reminder));
-	}
-
-	if has("photos") {
-		values.push((
-			"NSPhotoLibraryUsageDescription",
-			json!("写真を選んだり、保存したりするために使います。"),
-		));
-		values.push((
-			"NSPhotoLibraryAddUsageDescription",
-			json!("作った画像を写真に保存するために使います。"),
-		));
-	}
-
-	if has("motion") {
-		values.push((
-			"NSMotionUsageDescription",
-			json!("歩数や動きを表示するために使います。"),
-		));
-	}
 
 	if has("liveActivities") {
 		values.push(("NSSupportsLiveActivities", json!(true)));

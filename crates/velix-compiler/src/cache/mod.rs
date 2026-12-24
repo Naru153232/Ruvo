@@ -229,7 +229,10 @@ pub(crate) fn load_script(
 	}
 
 	let entry = id == entry;
-	let source = crate::read(root, id).map_err(|error| vec![error])?;
+	let source = match crate::barrel::part(root, id) {
+		Some(text) => text,
+		None => crate::read(root, id).map_err(|error| vec![error])?,
+	};
 	// JSON は検査だけで変換が済むため保存しない。
 	let store = cache.filter(|_| !crate::json::is_json(id));
 	let saved = store.and_then(|store| {

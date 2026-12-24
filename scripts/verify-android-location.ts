@@ -18,7 +18,7 @@ function run(executable: string, ...args: string[]): string {
 	return execFileSync(executable, args, { encoding: "utf8", timeout: 600000 });
 }
 
-/** 明示的な指定と使用の両方がそろった場合だけ概算の位置を許可する。 */
+/** 設定の有無によらず、使用している場合だけ概算の位置を許可する。 */
 function verify(name: string, optedIn: boolean, expected: boolean): void {
 	const setting = optedIn ? ', permissions: {location: "approximate"}' : "";
 
@@ -56,7 +56,7 @@ try {
 	run(cli, "create", app);
 	verify("unused", true, false);
 	cpSync("examples/location/src", join(app, "src"), { recursive: true });
-	verify("without-setting", false, false);
+	verify("without-setting", false, true);
 	verify("enabled", true, true);
 	writeFileSync(join(app, "src/App.tsx"), `/** 位置の代役だけを使う。 */
 import { Text } from "velix";

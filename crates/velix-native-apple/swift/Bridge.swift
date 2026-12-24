@@ -128,6 +128,14 @@ final class Reply {
 		self.done = done
 	}
 
+	/// まだ返事をしても取り消されてもいない。
+	var isPending: Bool {
+		lock.lock()
+		defer { lock.unlock() }
+
+		return !finished
+	}
+
 	/// 返事を一度だけ許す。
 	private func claim() -> Bool {
 		lock.lock()

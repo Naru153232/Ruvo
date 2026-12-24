@@ -58,7 +58,7 @@ impl Driver for Desktop {
 		app: &crate::package::CompiledApp,
 	) -> Result<()> {
 		match self.platform {
-			"macos" => super::apple::package(source, artifact, staging, app, true),
+			"macos" => super::apple::package(source, artifact, staging, app, true, false),
 			"linux" | "windows" => package_folder(source, artifact, staging, app),
 			_ => bail!("この環境の配布には対応していません"),
 		}

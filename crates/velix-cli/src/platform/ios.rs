@@ -9,23 +9,35 @@ use velix_protocol::{DEV_URL_ENV, TOKEN_ENV};
 
 use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
+use crate::signing::IosRelease;
 
 const PACKAGE: &str = "velix-shell-ios";
 const BUNDLE_ID: &str = "dev.velix.shell";
 const DEPLOYMENT_TARGET: &str = "15.0";
 
-/// シミュレーターで動かす。実機は未対応。
-pub struct Ios;
+/// 開発と確認はシミュレーターで行う。実機向けは、署名を指定した配布用の IPA だけを作る。
+pub struct Ios {
+	/// ストア向けに IPA を作るときの署名の指定。
+	pub release: Option<IosRelease>,
+}
 
 impl Driver for Ios {
-	/// このマシンの CPU に合うシミュレーター向けに作る。SDK が変われば作り直す。
+	/// 確認用はこのマシンの CPU に合うシミュレーター向け、配布用は実機向けに作る。
 	fn build(&self, toolchain: &Toolchain) -> Result<Build> {
-		let target = if toolchain.target.starts_with("aarch64") {
+		let device = self.release.is_some();
+		let target = if device {
+			"aarch64-apple-ios"
+		} else if toolchain.target.starts_with("aarch64") {
 			"aarch64-apple-ios-sim"
 		} else {
 			"x86_64-apple-ios"
 		};
-		let sdk = output(&["--sdk", "iphonesimulator", "--show-sdk-version"])?;
+		let kind = if device {
+			"iphoneos"
+		} else {
+			"iphonesimulator"
+		};
+		let sdk = output(&["--sdk", kind, "--show-sdk-version"])?;
 
 		Ok(Build {
 			optimize: None,
@@ -56,7 +68,10 @@ impl Driver for Ios {
 		staging: &Path,
 		app: &crate::package::CompiledApp,
 	) -> Result<()> {
-		super::apple::package(source, artifact, staging, app, false)
+		match &self.release {
+			Some(release) => super::ios_release::package(source, artifact, staging, app, release),
+			None => super::apple::package(source, artifact, staging, app, false, false),
+		}
 	}
 
 	/// アプリの Swift のコードがあれば、専用の開発用アプリを作る。
@@ -100,6 +115,8 @@ impl Driver for Ios {
 			.context("キャッシュのパスが UTF-8 ではありません")?;
 
 		output(&["simctl", "install", &udid, app])?;
+		// 開発用アプリは全プロジェクトで共用するので、前に許した位置を引き継がない。
+		output(&["simctl", "privacy", &udid, "reset", "location", BUNDLE_ID])?;
 
 		// --console-pty はアプリが終わるまで戻らず、ログも流れる。
 		let child = Command::new("xcrun")

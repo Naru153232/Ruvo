@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod assets;
+mod barrel;
 mod cache;
 mod captures;
 mod commonjs;
@@ -128,7 +129,7 @@ impl Compiler {
 		let real = |path: &Path| resolve::real_path(root, path);
 		let changed: Vec<PathBuf> = paths.iter().filter_map(|path| real(path)).collect();
 		let fresh = |id: &String| {
-			let here = real(Path::new(id));
+			let here = real(Path::new(resolve::file_of(id)));
 
 			!here.is_some_and(|here| changed.iter().any(|path| here.starts_with(path)))
 		};
@@ -235,28 +236,11 @@ impl Compiler {
 
 					let mut sheet = sheet;
 
-					// `url()` の素材を先に送り、CSS の指定を素材の id に置き換える。
-					if !sheet.urls.is_empty() {
-						let mut targets = Vec::new();
-
-						for url in &sheet.urls {
-							match css_url::target(&self.root, id, &url.specifier) {
-								Ok(target) => {
-									self.visit(&target, walk);
-									targets.push(target);
-								}
-								Err(message) => walk
-									.errors
-									.push(diagnostics::at(id, &sheet.css, url.start, message)),
-							}
-						}
-
-						if targets.len() == sheet.urls.len() {
-							sheet.css = css_url::replace(&sheet.css, &sheet.urls, &targets);
-						}
-					}
+					self.link_urls(id, &mut sheet, walk);
+					let variants = self.platform_styles(id, &mut sheet, walk);
 
 					walk.style(id, sheet);
+					walk.state.styles.extend(variants);
 				}
 				Err(error) => walk.errors.push(error),
 			}
@@ -301,6 +285,82 @@ impl Compiler {
 		});
 	}
 
+	/// `url()` の素材を先に送り、CSS の指定を素材の id に置き換える。
+	fn link_urls(&mut self, id: &str, sheet: &mut Sheet, walk: &mut Walk) {
+		if sheet.urls.is_empty() {
+			return;
+		}
+
+		let mut targets = Vec::new();
+
+		for url in &sheet.urls {
+			match css_url::target(&self.root, id, &url.specifier) {
+				Ok(target) => {
+					self.visit(&target, walk);
+					targets.push(target);
+				}
+				Err(message) => walk
+					.errors
+					.push(diagnostics::at(id, &sheet.css, url.start, message)),
+			}
+		}
+
+		if targets.len() == sheet.urls.len() {
+			sheet.css = css_url::replace(&sheet.css, &sheet.urls, &targets);
+		}
+	}
+
+	/// `base` の隣にある端末別の CSS を読み、その端末だけに当たる条件で囲んで返す。
+	/// CSS Modules では、別版だけにあるクラス名も `base` の対応表に加える。
+	fn platform_styles(&mut self, id: &str, base: &mut Sheet, walk: &mut Walk) -> Vec<Style> {
+		let mut styles = Vec::new();
+
+		for platform in css_modules::PLATFORMS {
+			let variant = css_modules::variant(id, platform);
+
+			if !self.root.join(&variant).is_file() || !walk.seen.insert(variant.clone()) {
+				continue;
+			}
+
+			if let Err(reason) = resolve::local_file(&self.root, &variant) {
+				walk.errors.push(diagnostics::whole_file(&variant, reason));
+				continue;
+			}
+
+			let mut sheet = match self.style(&variant) {
+				Ok(sheet) => sheet,
+				Err(error) => {
+					walk.errors.push(error);
+					continue;
+				}
+			};
+
+			if let Some(import) = sheet.imports.first() {
+				let message = "端末別の CSS では @import を使えません".to_string();
+
+				walk.errors.push(sheet.error(&variant, import, message));
+				continue;
+			}
+
+			self.link_urls(&variant, &mut sheet, walk);
+
+			if let (Some(names), Some(more)) = (&mut base.names, sheet.names) {
+				for name in more {
+					if !names.contains(&name) {
+						names.push(name);
+					}
+				}
+			}
+
+			styles.push(Style {
+				css: format!("@media (platform: {platform}) {{{}\n}}", sheet.css),
+				id: variant,
+			});
+		}
+
+		styles
+	}
+
 	/// 画像やフォントを読んでキャッシュする。
 	fn asset(&mut self, id: &str) -> Result<Asset, Diagnostic> {
 		if let Some(asset) = self.assets.get(id) {
@@ -333,10 +393,10 @@ fn load_sheet(root: &Path, id: &str) -> Result<Sheet, Diagnostic> {
 
 	style::check(id, &css)?;
 
-	let (css, exports) = if css_modules::is_css_module(id) {
-		let (css, exports) = css_modules::scope(id, &css);
+	let (css, names) = if css_modules::is_css_module(id) {
+		let (css, names) = css_modules::scope(id, &css);
 
-		(css, Some(exports))
+		(css, Some(names))
 	} else {
 		(css, None)
 	};
@@ -346,7 +406,7 @@ fn load_sheet(root: &Path, id: &str) -> Result<Sheet, Diagnostic> {
 	Ok(Sheet {
 		css,
 		urls,
-		exports,
+		names,
 		source: if imports.is_empty() {
 			String::new()
 		} else {
@@ -362,8 +422,8 @@ struct Sheet {
 	css: String,
 	/// プロジェクト内のファイルを指す `url()`。位置は `css` の中のもの。
 	urls: Vec<css_url::CssUrl>,
-	/// CSS Modules のときの、対応表を公開するコード。
-	exports: Option<String>,
+	/// CSS Modules のときの、クラス名の一覧。
+	names: Option<Vec<String>>,
 	imports: Vec<css_import::CssImport>,
 	/// `@import` の位置を診断で示すための元のソース。`@import` がなければ空。
 	source: String,
@@ -399,10 +459,10 @@ impl Walk {
 	fn style(&mut self, id: &str, sheet: Sheet) {
 		let id = id.to_string();
 
-		if let Some(code) = sheet.exports {
+		if let Some(names) = sheet.names {
 			self.state.modules.push(Module {
 				id: id.clone(),
-				code,
+				code: css_modules::exports(&id, &names),
 				map: None,
 			});
 		}

@@ -21,6 +21,8 @@ pub struct StyleSet {
 	pub depends_on_siblings: bool,
 	/// `@container` があるか。
 	pub has_containers: bool,
+	/// `@media (platform: ...)` で調べるホストの名前。
+	platform: String,
 }
 
 /// 1つのファイルの、元のCSSと解析した結果。
@@ -47,11 +49,17 @@ impl Default for StyleSet {
 			sheets: Vec::new(),
 			depends_on_siblings: false,
 			has_containers: false,
+			platform: String::new(),
 		}
 	}
 }
 
 impl StyleSet {
+	/// ホストの名前を覚える。起動時に一度だけ呼ぶ。
+	pub fn set_platform(&mut self, name: &str) {
+		self.platform = name.to_string();
+	}
+
 	/// 全ファイルを `styles` の順に置き換え、読めなかった部分の説明を返す。
 	/// 中身が同じファイルは解析し直さない。
 	pub fn replace(&mut self, styles: Vec<velix_protocol::Style>) -> Vec<String> {
@@ -184,7 +192,10 @@ impl StyleSet {
 				continue;
 			};
 
-			let applies = rule.media.iter().all(|media| media.matches(viewport))
+			let applies = rule
+				.media
+				.iter()
+				.all(|media| media.matches(viewport, &self.platform))
 				&& (rule.containers.iter()).all(|query| query.matches(element, viewport));
 
 			if applies {
