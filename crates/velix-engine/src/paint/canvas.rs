@@ -9,7 +9,7 @@ use velix_platform::{
 use super::{Painter, boxes};
 use crate::canvas::{Align, Item, Paint, Shape};
 use crate::css::style::Style;
-use crate::tree::{Node, Tree};
+use crate::tree::{ImageState, Node, Tree};
 
 impl Painter<'_> {
 	/// 図形を書かれた順に描く。余白の内側からはみ出した部分は見せない。
@@ -74,12 +74,8 @@ impl Painter<'_> {
 			Shape::Image { source, shape } => {
 				let shape = moved(shape, area);
 
-				if let Some(id) = image_id(self.tree, node, source) {
-					self.commands.push(Command::Image {
-						id,
-						rect: shape.rect,
-						clip: shape,
-					});
+				if let Some(image) = image_of(self.tree, node, source) {
+					self.picture(image, shape.rect, shape);
 				}
 			}
 		}
@@ -246,11 +242,11 @@ fn grown(shape: &RoundedRect, by: f32) -> RoundedRect {
 	}
 }
 
-/// 読み込みの済んだ画像の番号を返す。SDKは、使う画像を見えない `image` として中に置く。
-fn image_id(tree: &Tree, node: &Node, source: &str) -> Option<velix_platform::ImageId> {
+/// 読み込みの済んだ画像を返す。SDKは、使う画像を見えない `image` として中に置く。
+fn image_of<'a>(tree: &'a Tree, node: &Node, source: &str) -> Option<&'a ImageState> {
 	node.children.iter().find_map(|child| {
 		let image = tree.get(*child)?.element()?.image.as_ref()?;
 
-		(image.source == source && image.size.is_some()).then_some(image.id)
+		(image.source == source && image.size.is_some()).then_some(image)
 	})
 }

@@ -19,10 +19,10 @@ use crate::json::is_json;
 use crate::resolve::is_css;
 
 /// 依存先の `module.exports`、または ES モジュールの公開値を返す補助関数の名前。
-const REQUIRE: &str = "__require";
+const REQUIRE: &str = "__velixRequire";
 
 /// JSON や素材のように default だけを持つ依存先から、その値を返す補助関数の名前。
-const REQUIRE_DEFAULT: &str = "__requireDefault";
+const REQUIRE_DEFAULT: &str = "__velixRequireDefault";
 
 /// 本体の前に置く文。行番号がずれないよう改行を入れない。
 const HEAD: &str = concat!(
@@ -30,7 +30,7 @@ const HEAD: &str = concat!(
 	"__export({ \"default\": () => { const e = __cjs.exports; ",
 	"return e && e.__esModule ? e.default : e; }, ",
 	"\"module.exports\": () => __cjs.exports });",
-	"(function (module, exports, require, __require, __requireDefault) {"
+	"(function (module, exports, require, __velixRequire, __velixRequireDefault) {"
 );
 
 /// 本体の後に置く文。`module.exports` のキーを名前付きの公開値にする。
@@ -39,10 +39,13 @@ const TAIL: &str = concat!(
 	"function (name) { throw new Error(\"require(\" + JSON.stringify(name) + \") を解決できません。",
 	"require には文字列をそのまま書いてください\"); }, ",
 	"function (m) { if (\"module.exports\" in m) { return m[\"module.exports\"]; } ",
+	// 同じ依存先には同じ値を返すので、ファイルをまたいで覚えておく。
+	"const cache = globalThis.__velixInterop || (globalThis.__velixInterop = new WeakMap()); ",
+	"if (cache.has(m)) { return cache.get(m); } ",
 	"const copy = { __esModule: true }; ",
 	"for (const key of Object.keys(m)) { ",
 	"Object.defineProperty(copy, key, { enumerable: true, get: () => m[key] }); } ",
-	"return copy; }, ",
+	"cache.set(m, copy); return copy; }, ",
 	"function (m) { return m.default; });",
 	"{ const e = __cjs.exports; ",
 	"if (e !== null && (typeof e === \"object\" || typeof e === \"function\")) { __exportStar(e); } }"
@@ -99,7 +102,7 @@ impl<'a> Visit<'a> for Calls<'_> {
 	}
 }
 
-/// `calls` にある `require("x")` を `__require(__import("解決した id"))` に置き換える。
+/// `calls` にある `require("x")` を `__velixRequire(__import("解決した id"))` に置き換える。
 ///
 /// 文字列一つ以外を渡す `require` は残し、実行時に理由を示す例外にする。
 /// パッケージには、動かない環境向けの分岐にそのような呼び出しを持つものがあるため。

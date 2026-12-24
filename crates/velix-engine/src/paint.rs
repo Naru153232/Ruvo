@@ -144,7 +144,7 @@ impl Painter<'_> {
 			return;
 		}
 
-		let transformed = !style.paint.transform.is_empty();
+		let transformed = style.paint.has_transform();
 		let at = if transformed { at } else { self.snap_point(at) };
 
 		if transformed {
@@ -242,7 +242,7 @@ impl Painter<'_> {
 		let node = &self.tree.nodes[&id];
 		let paint = &node.style.paint;
 
-		if !paint.transform.is_empty() {
+		if paint.has_transform() {
 			return true;
 		}
 

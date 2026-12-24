@@ -70,6 +70,8 @@ pub struct IosPlatform {
 	storage: Option<velix_storage::FileStorage>,
 	haptics: bool,
 	started: Instant,
+	#[cfg(feature = "widgets")]
+	widgets: Option<velix_widgets_apple::Widgets>,
 	requests: Rc<RefCell<Requests>>,
 	#[cfg(feature = "development")]
 	link: Option<Rc<DevLink>>,
@@ -114,6 +116,8 @@ impl IosPlatform {
 			haptics,
 			#[cfg(any(feature = "storage", feature = "files"))]
 			storage: storage(),
+			#[cfg(feature = "widgets")]
+			widgets: velix_widgets_apple::Widgets::new(),
 			requests,
 			#[cfg(feature = "development")]
 			link,
@@ -133,6 +137,25 @@ impl Platform for IosPlatform {
 		"ios"
 	}
 
+	/// ウィジェットを持つ同梱版で、OS も対応するか。
+	#[cfg(feature = "widgets")]
+	fn supports_widgets(&self) -> bool {
+		self.widgets.is_some()
+	}
+
+	/// 表示データを保存して、描き直しを頼む。Engine を呼び返さないので、その場で終える。
+	#[cfg(feature = "widgets")]
+	fn update_widget(
+		&mut self,
+		name: &str,
+		content: &str,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.widgets
+			.as_ref()
+			.ok_or(velix_platform::DeviceError::Unavailable)?
+			.update(name, content)
+	}
+
 	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
 	fn scroll_style(&self) -> ScrollStyle {
 		ScrollStyle {
@@ -149,6 +172,11 @@ impl Platform for IosPlatform {
 	/// 選んだ文字の両端を記録する。
 	fn set_text_selection(&mut self, selection: Option<velix_platform::TextSelection>) {
 		self.requests.borrow_mut().selection = Some(selection);
+	}
+
+	/// 入力欄の中も、同じつまみとメニューで選ぶ。
+	fn edits_text_by_touch(&self) -> bool {
+		true
 	}
 
 	/// 長押しで文字を選ぶ。つまみとメニューは selection.rs が出す。
@@ -404,6 +432,11 @@ impl Platform for IosPlatform {
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
 		self.requests.borrow_mut().encoded.push((id, data.to_vec()));
 		true
+	}
+
+	/// SVG を描画命令に直す。
+	fn read_svg(&mut self, data: &[u8]) -> Option<Result<velix_platform::VectorImage, String>> {
+		Some(velix_svg::parse(data))
 	}
 
 	/// 解放する画像を記録する。

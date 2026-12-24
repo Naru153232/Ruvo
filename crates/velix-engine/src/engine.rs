@@ -16,13 +16,15 @@ use crate::input::Input;
 use crate::layout::layout;
 use crate::measure::{self, Measures};
 use crate::paint::{Painter, paint};
-use crate::restyle::{Restyler, mark_matching};
+use crate::restyle::{Restyler, mark_matching, mark_resized_containers};
 use crate::script::{self, Scripts};
 use crate::selection::selected_ranges;
 use crate::tree::{Reach, Tree};
 
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
 const MAX_DRAINS: usize = 16;
+/// 入れ子のコンテナのために、配置をやり直す回数の上限。
+const MAX_CONTAINER_PASSES: usize = 4;
 
 /// OSから受け取るリンクの上限。Routerが扱うパスの上限に、接頭辞の分を加える。
 const LINK_BYTES: usize = 8 * 1024;
@@ -464,7 +466,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				false
 			}
 		};
-		let is_press = id != 0 && matches!(kind, "click" | "longpress") || kind == "menu";
+		let is_press =
+			id != 0 && matches!(kind, "click" | "longpress" | "contextmenu") || kind == "menu";
 		let pressed = is_press && !self.background;
 
 		self.collect_and_report(pressed);
@@ -786,9 +789,37 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let anchors = measure::anchors(&self.tree);
 
 			layout(&mut self.tree, &mut self.text, &self.viewport);
+			self.apply_containers(now);
 			self.restore_anchors(anchors);
 			self.clamp_scroll();
 			self.measure_rows();
+		}
+	}
+
+	/// `@container` の結果を反映する。コンテナの大きさが変わった子孫を計算し直し、配置し直す。
+	/// 条件が互いに大きさを変え続けても止まるように、回数を限る。
+	fn apply_containers(&mut self, now: Time) {
+		if !self.styles.has_containers {
+			return;
+		}
+
+		for _ in 0..MAX_CONTAINER_PASSES {
+			if !mark_resized_containers(&mut self.tree) {
+				return;
+			}
+
+			let mut restyler = Restyler {
+				tree: &mut self.tree,
+				styles: &self.styles,
+				viewport: &self.viewport,
+				now,
+			};
+
+			restyler.run();
+
+			if self.tree.needs_layout {
+				layout(&mut self.tree, &mut self.text, &self.viewport);
+			}
 		}
 	}
 }

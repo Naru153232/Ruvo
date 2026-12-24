@@ -50,14 +50,14 @@ impl Driver for Desktop {
 	/// 開発接続のないホストと、型検査済みのアプリをまとめる。
 	fn package(
 		&self,
-		_source: &Path,
+		source: &Path,
 		artifact: &Path,
 		staging: &Path,
 		app: &crate::package::CompiledApp,
 	) -> Result<()> {
 		match self.platform {
-			"macos" => super::apple::package(artifact, staging, app, true),
-			"linux" => package_folder(artifact, staging, app),
+			"macos" => super::apple::package(source, artifact, staging, app, true),
+			"linux" | "windows" => package_folder(artifact, staging, app),
 			_ => bail!("この環境の配布には対応していません"),
 		}
 	}

@@ -1148,6 +1148,22 @@ pub extern "system" fn text_selection<'a>(
 	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// 編集中の欄のキャレットの位置を `area` に書く。編集中でなければ 0 にする。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn caret<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	area: JFloatArray<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let values = with_host(id, |host| host.caret()).flatten();
+
+		area.set_region(env, 0, &values.unwrap_or_default())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
 /// 選択範囲のつまみを動かし始める。
 #[jni_mangle("dev.velix.shell.Native")]
 pub extern "system" fn hold_selection<'a>(

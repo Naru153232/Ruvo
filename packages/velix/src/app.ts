@@ -140,6 +140,9 @@ function pathTo(id: number, instance: Instance): HostInstance[] | null {
 	return null;
 }
 
+/** 利用者の操作として、端末の操作を一度だけ許すイベント。 */
+const PRESSES: readonly string[] = ["click", "longpress", "contextmenu"];
+
 /**
  * Engine のイベントをアプリか要素のハンドラーへ配る。
  * ハンドラーが `preventDefault()` を呼んだら true を返し、Engine の既定の動作を止める。
@@ -208,7 +211,7 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 		const wanted = type === "click" ? ["onpress", "onclick"] : [`on${type}`];
 		const previous = runtime.gesture;
 
-		runtime.gesture = type === "click" || type === "longpress" ? {} : undefined;
+		runtime.gesture = PRESSES.includes(type) ? {} : undefined;
 
 		try {
 			for (const element of path) {

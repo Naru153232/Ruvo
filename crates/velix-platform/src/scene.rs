@@ -17,6 +17,16 @@ pub struct Scene {
 	pub commands: Vec<Command>,
 }
 
+/// 描画命令で表した画像。大きさを変えてもぼけない。
+#[derive(Debug, Clone)]
+pub struct VectorImage {
+	/// 命令の座標の範囲。左上が原点。
+	pub size: Size,
+	pub commands: Vec<Command>,
+	/// 元のファイルで使われていて、描かなかった機能の名前。
+	pub unsupported: Vec<&'static str>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
 	Fill {
