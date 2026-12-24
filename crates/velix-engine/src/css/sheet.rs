@@ -6,9 +6,11 @@ use cssparser::{Delimiter, ParseError, Parser, Token};
 use velix_platform::Viewport;
 
 use super::apply::{Applied, Context, apply};
+use super::container::Container;
 use super::media::Media;
 use super::selector::{Selector, parse_list};
 use super::style::Style;
+use super::supports;
 use super::token::{Tok, has_var, read_tokens, tokenize};
 use super::value::Units;
 
@@ -27,6 +29,8 @@ pub struct Rule {
 	pub selectors: Rc<[Selector]>,
 	/// すべて成り立つときだけ使う。
 	pub media: Vec<Rc<Media>>,
+	/// すべて成り立つときだけ使う。要素ごとに調べる。
+	pub containers: Vec<Rc<Container>>,
 	pub declarations: Rc<[Declaration]>,
 }
 
@@ -57,6 +61,7 @@ pub struct Warning {
 struct Scope {
 	outer: Option<Rc<[Selector]>>,
 	media: Vec<Rc<Media>>,
+	containers: Vec<Rc<Container>>,
 }
 
 /// CSSを読む。失敗はせず、読めなかった部分は警告に入る。
@@ -126,6 +131,21 @@ impl Sheet {
 				scope.media.push(Rc::new(media));
 				self.parse_block(parser, &scope);
 			}
+			("supports", true) => match supports::evaluate(&prelude) {
+				Some(true) => self.parse_block(parser, scope),
+				// 読まなかったブロックは、次を読むときに飛ばされる。
+				Some(false) => {}
+				None => self.warn(line, format!("条件を読めません: @supports {prelude}")),
+			},
+			("container", true) => {
+				let Some(container) = Container::parse(&prelude) else {
+					return self.warn(line, format!("未対応の条件です: @container {prelude}"));
+				};
+				let mut scope = scope.clone();
+
+				scope.containers.push(Rc::new(container));
+				self.parse_block(parser, &scope);
+			}
 			("keyframes", true) => {
 				let keyframes = parser.parse_nested_block(|parser| {
 					Ok::<_, ParseError<()>>(self.parse_keyframes(&prelude, parser))
@@ -174,6 +194,7 @@ impl Sheet {
 		let inner = Scope {
 			outer: Some(selectors.into()),
 			media: scope.media.clone(),
+			containers: scope.containers.clone(),
 		};
 
 		self.parse_block(parser, &inner);
@@ -190,6 +211,7 @@ impl Sheet {
 			self.rules.push(Rule {
 				selectors,
 				media: scope.media.clone(),
+				containers: scope.containers.clone(),
 				declarations: declarations.into(),
 			});
 		}
@@ -339,6 +361,13 @@ fn read_declaration(parser: &mut Parser<'_>) -> Result<Declaration> {
 		value,
 		important,
 	})
+}
+
+/// `name: value` が使える宣言かを返す。
+pub fn is_supported(declaration: &str) -> bool {
+	let read = Parser::new(declaration).parse_entirely(read_declaration);
+
+	read.is_ok_and(|declaration| check(&declaration) == Applied::Yes)
 }
 
 /// 宣言が使えるかを、仮のスタイルに反映して確かめる。

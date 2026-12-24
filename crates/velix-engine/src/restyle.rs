@@ -4,11 +4,11 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use velix_platform::{NodeId, Time, Viewport};
+use velix_platform::{NodeId, Size, Time, Viewport};
 
 use crate::css::cascade::{StyleSet, apply_one};
 use crate::css::sheet::Rule;
-use crate::css::style::{Display, Style};
+use crate::css::style::{ContainerType, Display, Style};
 use crate::motion::{Frame, PROPERTIES, covers};
 use crate::tree::{Content, ElementRef, Reach, Tree};
 
@@ -44,6 +44,40 @@ pub fn mark_matching(tree: &mut Tree, rules: &[Rule]) {
 	}
 
 	tree.restyle.extend(found);
+}
+
+/// 配置の結果でコンテナの大きさが変わった要素の子孫に、計算し直す印を付ける。
+/// 印を付けたかを返す。
+pub fn mark_resized_containers(tree: &mut Tree) -> bool {
+	let mut found = Vec::new();
+
+	for (id, node) in &mut tree.nodes {
+		let layout = &node.style.layout;
+		let size = (layout.container != ContainerType::Normal).then(|| {
+			let rect = node.layout.rect;
+			let padding = node.layout.padding;
+			let border = layout.border;
+			let edge = |side: usize| padding[side] + border[side];
+
+			Size {
+				width: (rect.width - edge(1) - edge(3)).max(0.0),
+				height: (rect.height - edge(0) - edge(2)).max(0.0),
+			}
+		});
+
+		if node.layout.container != size {
+			node.layout.container = size;
+			found.push(*id);
+		}
+	}
+
+	let children = |id: &NodeId| tree.nodes[id].children.clone();
+	let marked: Vec<_> = found.iter().flat_map(children).collect();
+	let any = !marked.is_empty();
+
+	tree.restyle
+		.extend(marked.into_iter().map(|child| (child, Reach::Subtree)));
+	any
 }
 
 impl Restyler<'_> {

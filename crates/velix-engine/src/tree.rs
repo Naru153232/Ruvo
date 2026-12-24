@@ -10,7 +10,7 @@ use velix_platform::{ImageId, NodeId, Point, Rect, Size};
 
 use crate::css::selector::{Element, State};
 use crate::css::sheet::{Declaration, parse_inline};
-use crate::css::style::Style;
+use crate::css::style::{ContainerType, Style};
 use crate::edit::Editor;
 use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
@@ -76,6 +76,8 @@ pub struct NodeLayout {
 	pub cache: LayoutCache,
 	/// 余白の計算結果。描画で使う。
 	pub padding: [f32; 4],
+	/// `@container` の条件に使った、中身の大きさ。コンテナでなければ `None`。
+	pub container: Option<Size>,
 }
 
 impl NodeLayout {
@@ -553,6 +555,21 @@ impl Element for ElementRef<'_> {
 			(own, None) => own.is_some(),
 			(None, Some(_)) => false,
 		}
+	}
+
+	/// 祖先から、名前の合うコンテナを探して、中身の大きさを返す。
+	fn container(self, name: Option<&str>, needs_height: bool) -> Option<Size> {
+		let mut outer = self.tree.path(self.id).skip(1);
+		let found = outer.find(|id| {
+			let layout = &self.tree.nodes[id].style.layout;
+			let tall_enough = !needs_height || layout.container == ContainerType::Size;
+			let named =
+				name.is_none_or(|name| layout.container_name.iter().any(|own| &**own == name));
+
+			layout.container != ContainerType::Normal && tall_enough && named
+		})?;
+
+		self.tree.nodes[&found].layout.container
 	}
 
 	/// 操作による状態を調べる。

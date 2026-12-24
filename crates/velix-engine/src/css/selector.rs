@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use cssparser::{ParseError, Parser, Token};
+use velix_platform::Size;
 
 type Result<T> = std::result::Result<T, ParseError<()>>;
 
@@ -69,6 +70,10 @@ pub trait Element: Copy {
 	fn has_class(self, class: &str) -> bool;
 	/// 属性があり、`value` があれば値も一致するかを返す。
 	fn has_attribute(self, name: &str, value: Option<&str>) -> bool;
+	/// 一番近いコンテナの中身の大きさを返す。`needs_height` なら高さも分かるものだけを探す。
+	fn container(self, _name: Option<&str>, _needs_height: bool) -> Option<Size> {
+		None
+	}
 	/// 状態にあるかを返す。
 	fn is_state(self, state: State) -> bool;
 	/// 親の要素を返す。
