@@ -1,5 +1,6 @@
 // 実行環境、端末の配色、画面下のキーボードを読み取る。
 import { getViewport, onAppEvent } from "velix/app";
+import { runtime } from "velix/runtime";
 import { host } from "velix/operation";
 
 export type SystemColorScheme = "light" | "dark";
@@ -64,5 +65,24 @@ export const Keyboard = {
 	/** 重なりの高さが変化したときだけ通知し、解除する関数を返す。 */
 	subscribe(listener: (height: number) => void): () => void {
 		return watch(() => Keyboard.height, listener);
+	},
+};
+
+export type AppStatus = "active" | "background";
+
+export const AppState = {
+	/** アプリが手前にあるか、背景にあるか。 */
+	get current(): AppStatus {
+		return runtime.background ? "background" : "active";
+	},
+	/** 手前と背景の切り替えを購読し、解除する関数を返す。 */
+	subscribe(listener: (status: AppStatus) => void): () => void {
+		const pause = onAppEvent("pause", () => listener("background"));
+		const resume = onAppEvent("resume", () => listener("active"));
+
+		return () => {
+			pause();
+			resume();
+		};
 	},
 };
