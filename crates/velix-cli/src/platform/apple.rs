@@ -89,6 +89,7 @@ fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static st
 
 /// 開発用アプリとは別の識別子を割り当て、リソース追加後に署名し直す。
 pub(super) fn package(
+	source: &Path,
 	artifact: &Path,
 	staging: &Path,
 	data: &crate::package::CompiledApp,
@@ -120,6 +121,7 @@ pub(super) fn package(
 
 	data.write(&resources)?;
 	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos)?;
+	super::apple_widgets::add(source, data, &app, &plist, macos)?;
 	sign(&app)
 }
 

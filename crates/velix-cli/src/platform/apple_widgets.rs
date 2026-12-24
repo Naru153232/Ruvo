@@ -1,0 +1,284 @@
+//! macOS と iOS の配布版に、ウィジェットの拡張機能と、描き直しを頼むライブラリを入れる。
+//!
+//! WidgetKit は Swift からしか使えないため、ウィジェットを持つアプリだけを `swiftc` で変換する。
+//! 署名は内側から行うので、アプリ全体の署名より前に呼ぶ。
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use anyhow::{Context, Result, ensure};
+
+use crate::config::{Widget, WidgetSize};
+use crate::package::{CompiledApp, escape};
+
+/// 拡張機能と、その中の実行ファイルの名前。
+const EXTENSION: &str = "VelixWidgets";
+/// 表示の計算に使う SwiftUI の Layout が使える、最も古い版。
+const IOS_VERSION: &str = "16.0";
+const MACOS_VERSION: &str = "13.0";
+/// ウィジェットの表示側のソース。
+const SOURCES: [&str; 3] = ["Element.swift", "FlexLayout.swift", "WidgetViews.swift"];
+
+/// 変換先の SDK と対象。
+struct Target {
+	sdk: &'static str,
+	triple: String,
+}
+
+/// ウィジェットがあれば、ライブラリと拡張機能を作って署名し、本体に名前の一覧を書く。
+pub(super) fn add(
+	source: &Path,
+	data: &CompiledApp,
+	app: &Path,
+	plist: &Path,
+	macos: bool,
+) -> Result<()> {
+	if data.widgets.is_empty() {
+		return Ok(());
+	}
+
+	let swift = source.join("crates/velix-widgets-apple/swift");
+	let contents = if macos {
+		app.join("Contents")
+	} else {
+		app.to_path_buf()
+	};
+	let target = target(macos);
+	let library = contents.join("Frameworks/libVelixWidgets.dylib");
+	let appex = contents.join("PlugIns").join(format!("{EXTENSION}.appex"));
+
+	compile_library(&target, &swift, &library)?;
+	sign(&library, None)?;
+	let work = tempfile::tempdir()?;
+
+	build_extension(&target, &swift, data, &appex, work.path(), macos)?;
+	let entitlements = macos.then(|| work.path().join("widgets.entitlements"));
+
+	if let Some(path) = &entitlements {
+		fs::write(path, sandbox(data.identifier))?;
+	}
+
+	sign(&appex, entitlements.as_deref())?;
+	let names: Vec<_> = data.widgets.iter().map(|widget| &widget.name).collect();
+	let names = serde_json::to_string(&names)?;
+
+	run(Command::new("plutil")
+		.args(["-replace", "VelixWidgets", "-json", &names])
+		.arg(plist))
+}
+
+/// この Mac の CPU に合わせる。iOS はシミュレーターだけに対応する。
+fn target(macos: bool) -> Target {
+	let arch = if cfg!(target_arch = "aarch64") {
+		"arm64"
+	} else {
+		"x86_64"
+	};
+
+	if macos {
+		Target {
+			sdk: "macosx",
+			triple: format!("{arch}-apple-macos{MACOS_VERSION}"),
+		}
+	} else {
+		Target {
+			sdk: "iphonesimulator",
+			triple: format!("{arch}-apple-ios{IOS_VERSION}-simulator"),
+		}
+	}
+}
+
+/// 共通の指定を持つ `swiftc` を作る。
+fn swiftc(target: &Target) -> Command {
+	let mut command = Command::new("xcrun");
+
+	command.args([
+		"--sdk",
+		target.sdk,
+		"swiftc",
+		"-O",
+		"-target",
+		&target.triple,
+	]);
+	command
+}
+
+/// アプリの本体が実行中に開く、描き直しの依頼を作る。
+fn compile_library(target: &Target, swift: &Path, library: &Path) -> Result<()> {
+	if let Some(folder) = library.parent() {
+		fs::create_dir_all(folder)?;
+	}
+
+	run(swiftc(target)
+		.args(["-emit-library", "-parse-as-library"])
+		.args(["-module-name", "VelixWidgetsBridge"])
+		.arg("-o")
+		.arg(library)
+		.arg(swift.join("Reload.swift")))
+}
+
+/// 設定の一覧を持つ入口を作り、表示側と合わせて `.appex` にする。
+fn build_extension(
+	target: &Target,
+	swift: &Path,
+	data: &CompiledApp,
+	appex: &Path,
+	work: &Path,
+	macos: bool,
+) -> Result<()> {
+	let (contents, bin) = if macos {
+		(appex.join("Contents"), appex.join("Contents/MacOS"))
+	} else {
+		(appex.to_path_buf(), appex.to_path_buf())
+	};
+
+	fs::create_dir_all(&bin)?;
+	let entry = work.join("VelixWidgetBundle.swift");
+
+	fs::write(&entry, entry_source(data.widgets, data.name))?;
+	let mut command = swiftc(target);
+
+	command
+		.args(["-parse-as-library", "-application-extension"])
+		.args(["-module-name", EXTENSION])
+		// 拡張機能は、OS の受け口から始める。
+		.args(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])
+		.arg("-o")
+		.arg(bin.join(EXTENSION))
+		.arg(&entry);
+
+	for name in SOURCES {
+		command.arg(swift.join(name));
+	}
+
+	run(&mut command)?;
+	fs::write(contents.join("Info.plist"), info(data, macos))?;
+	Ok(())
+}
+
+/// 設定ファイルの一覧を、WidgetKit の入口にする。
+fn entry_source(widgets: &[Widget], application: &str) -> String {
+	let application = literal(application);
+	let mut list = String::new();
+	let mut types = String::new();
+
+	for (index, widget) in widgets.iter().enumerate() {
+		let family = match widget.size {
+			WidgetSize::Small => "systemSmall",
+			WidgetSize::Medium => "systemMedium",
+			WidgetSize::Large => "systemLarge",
+		};
+		let (name, title) = (literal(&widget.name), literal(&widget.title));
+
+		list.push_str(&format!("\t\tWidget{index}()\n"));
+		types.push_str(&format!(
+			"\nstruct Widget{index}: Widget {{\n\
+			 \tvar body: some WidgetConfiguration {{\n\
+			 \t\tmakeWidget(\n\
+			 \t\t\t{name}, title: {title}, family: .{family}, application: {application})\n\
+			 \t}}\n}}\n"
+		));
+	}
+
+	format!(
+		"// 設定ファイルから作った、ウィジェットの一覧。\n\
+		 import SwiftUI\nimport WidgetKit\n\n\
+		 @main\nstruct VelixWidgetBundle: WidgetBundle {{\n\
+		 \tvar body: some Widget {{\n{list}\t}}\n}}\n{types}"
+	)
+}
+
+/// Swift の文字列にする。制御文字は、設定の検査で除いてある。
+fn literal(text: &str) -> String {
+	format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// XML の plist の外枠を付ける。
+fn plist_document(body: &str) -> String {
+	format!(
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+		 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
+		 \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+		 <plist version=\"1.0\">\n<dict>\n{body}</dict>\n</plist>\n"
+	)
+}
+
+/// 拡張機能の Info.plist。識別子は、本体の識別子に `.widgets` を付ける。
+fn info(data: &CompiledApp, macos: bool) -> String {
+	let identifier = format!("{}.widgets", data.identifier);
+	let values = [
+		("CFBundleIdentifier", identifier.as_str()),
+		("CFBundleExecutable", EXTENSION),
+		("CFBundleName", data.name),
+		("CFBundleDisplayName", data.name),
+		("CFBundlePackageType", "XPC!"),
+		("CFBundleInfoDictionaryVersion", "6.0"),
+		("CFBundleShortVersionString", data.version),
+		("CFBundleVersion", "1"),
+	];
+	let mut body: String = values
+		.iter()
+		.map(|(key, value)| format!("\t<key>{key}</key><string>{}</string>\n", escape(value)))
+		.collect();
+
+	if macos {
+		body.push_str(&format!(
+			"\t<key>LSMinimumSystemVersion</key><string>{MACOS_VERSION}</string>\n\
+			 \t<key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>\n"
+		));
+	} else {
+		body.push_str(&format!(
+			"\t<key>MinimumOSVersion</key><string>{IOS_VERSION}</string>\n\
+			 \t<key>CFBundleSupportedPlatforms</key>\
+			 <array><string>iPhoneSimulator</string></array>\n\
+			 \t<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>\n"
+		));
+	}
+
+	body.push_str(
+		"\t<key>NSExtension</key>\n\t<dict>\n\
+		 \t\t<key>NSExtensionPointIdentifier</key>\
+		 <string>com.apple.widgetkit-extension</string>\n\
+		 \t</dict>\n",
+	);
+	plist_document(&body)
+}
+
+/// macOS の拡張機能はサンドボックスが必須。このアプリの表示データの読み取りだけを足す。
+fn sandbox(identifier: &str) -> String {
+	plist_document(&format!(
+		"\t<key>com.apple.security.app-sandbox</key><true/>\n\
+		 \t<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>\n\
+		 \t<array><string>/Library/Application Support/dev.velix.widgets/{}/</string></array>\n",
+		escape(identifier)
+	))
+}
+
+/// この Mac での確認用にアドホック署名する。
+fn sign(path: &Path, entitlements: Option<&Path>) -> Result<()> {
+	let mut command = Command::new("codesign");
+
+	command.args(["--force", "--sign", "-"]);
+
+	if let Some(entitlements) = entitlements {
+		command.arg("--entitlements").arg(entitlements);
+	}
+
+	run(command.arg(path))
+}
+
+/// コマンドを実行し、失敗したら出力を示す。
+fn run(command: &mut Command) -> Result<()> {
+	let program = command.get_program().to_string_lossy().into_owned();
+	let result = command
+		.output()
+		.with_context(|| format!("{program} を実行できません。Xcode をインストールしてください"))?;
+
+	ensure!(
+		result.status.success(),
+		"ウィジェットの作成に失敗しました（{program}）: {}",
+		String::from_utf8_lossy(&result.stderr).trim()
+	);
+	Ok(())
+}

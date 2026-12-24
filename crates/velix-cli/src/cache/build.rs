@@ -50,7 +50,7 @@ impl Build {
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
 			camera: requested.camera && matches!(self.platform, "ios" | "android"),
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),
-			widgets: requested.widgets && self.platform == "android",
+			widgets: requested.widgets && matches!(self.platform, "ios" | "android" | "macos"),
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
 			// 対応するホストを追加するまで、使われない Cargo features を渡さない。
