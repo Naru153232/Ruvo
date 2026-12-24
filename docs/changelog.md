@@ -7,7 +7,7 @@
 
 ### アプリを作る人向け
 
-- 配布版を小さく、ビルドを短くしました。標準の設定を容量寄り(thin LTO、`panic = "abort"`)に変え、使う形式の画像処理だけを入れ、素材を Base64 にせず同梱します。Linux のカウンター(4 コアのクラウド環境)では、標準の配布版が 23.9 MB から 11.1 MB、初回ビルドが 188 秒から 128 秒になりました。Android、iOS、macOS、Windows の容量と時間は測っていません。
+- 配布版を小さく、ビルドを短くしました。標準の設定を容量寄り(fat LTO、`panic = "abort"`)に変え、使う形式の画像処理だけを入れ、素材を Base64 にせず同梱します。Linux のカウンター(4 コアのクラウド環境)では、標準の配布版が 23.9 MB から約 9.0 MB、初回ビルドが 188 秒から約 164 秒になりました。Android、iOS、macOS、Windows の容量と時間は測っていません。
 - `src` に置いた Swift、Java、Kotlin、C++ を、[設定なしで import して呼べる](use/native-code.md)ようにしました。`velix/background-tasks` は macOS、Windows、Linux でも使え、Windows は閉じても動かし続けられます。ビルド、テスト、実行は行っていません。
 - `lucide-react` や `react-icons` など、[npm のアイコン集](use/icon-libraries.md)をインストールして import するだけで、すべてのホストに同じ絵柄を表示できるようにしました。TSX に `<svg>` を直接書くこともできます。使った絵柄だけがアプリに入ります。ビルドとテストは行っていません。
 - `velix/video` の [Video](use/video.md) 部品で、同梱した mp4 と https の動画を要素の位置に表示できるようにしました。iOS、Android、macOS、Web に対応し、OS の再生表示を描画面に重ねる仕組みは後で WebView にも使います。ビルド、テスト、再生の確認は行っていません。
