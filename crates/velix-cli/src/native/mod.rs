@@ -8,6 +8,7 @@
 //! コンパイラを動かすのは、各 OS のドライバー (platform) が受け持つ。
 
 pub mod cpp;
+pub mod dependencies;
 pub mod jvm;
 pub mod swift;
 
@@ -114,6 +115,11 @@ impl NativeCode {
 		}
 
 		files
+	}
+
+	/// プロジェクトのフォルダー。
+	pub fn root(&self) -> &Path {
+		&self.root
 	}
 
 	/// 一緒に組み込む jar。

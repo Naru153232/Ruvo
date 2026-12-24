@@ -208,7 +208,7 @@ impl AndroidSdk {
 	}
 
 	/// JDK の道具の場所を返す。`JAVA_HOME` がなければ `PATH` に任せる。
-	pub(crate) fn java_tool(&self, name: &str) -> PathBuf {
+	pub fn java_tool(&self, name: &str) -> PathBuf {
 		match &self.java_home {
 			Some(home) => home.join("bin").join(format!("{name}{EXE_SUFFIX}")),
 			None => name.into(),

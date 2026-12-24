@@ -14,8 +14,8 @@ use velix_compiler::NativeLanguage;
 
 use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
-use crate::config::WidgetSize;
-use crate::native::{NativeCode, jvm};
+use crate::config::{Config, WidgetSize};
+use crate::native::{NativeCode, dependencies, jvm};
 use crate::signing::AndroidRelease;
 
 /// 予約した通知の表示と、再起動後の予約し直しを受け持つ。ほかのアプリからは呼べない。
@@ -93,18 +93,25 @@ struct CodeFiles {
 
 impl CodeFiles {
 	/// import された実装がなければ None。補助のファイルだけでは入れない。
-	fn new(source: &Path, code: &NativeCode) -> Option<Self> {
+	fn new(source: &Path, code: &NativeCode, sdk: &AndroidSdk) -> Result<Option<Self>> {
 		if code.sources(&jvm::LANGUAGES).is_empty() {
-			return None;
+			return Ok(None);
 		}
 
-		Some(Self {
+		let mut jars = code.jars();
+
+		jars.extend(dependencies::android(
+			code.root(),
+			&Config::load(code.root())?.dependencies.android,
+			&sdk.java_tool("jar"),
+		)?);
+		Ok(Some(Self {
 			bridge: source.join("crates").join(SHELL_PACKAGE).join("usercode"),
 			table: jvm::table(code),
 			java: code.files(NativeLanguage::Java),
 			kotlin: code.files(NativeLanguage::Kotlin),
-			jars: code.jars(),
-		})
+			jars,
+		}))
 	}
 
 	fn inputs(&self) -> AppCode<'_> {
@@ -343,7 +350,10 @@ impl Driver for Android {
 
 		let res = tempfile::tempdir()?;
 		let code_dex = tempfile::tempdir()?;
-		let files = app.code.and_then(|code| CodeFiles::new(source, code));
+		let files = match app.code {
+			Some(code) => CodeFiles::new(source, code, &self.sdk)?,
+			None => None,
+		};
 
 		if let Some(files) = &files {
 			self.sdk.compile_code(&files.inputs(), code_dex.path())?;
@@ -431,7 +441,7 @@ impl Driver for Android {
 		artifact: &Path,
 		code: &NativeCode,
 	) -> Result<Option<PathBuf>> {
-		let Some(files) = CodeFiles::new(source, code) else {
+		let Some(files) = CodeFiles::new(source, code, &self.sdk)? else {
 			return Ok(None);
 		};
 		let folder = code.cached("android", &jvm::LANGUAGES, artifact, |stage| {

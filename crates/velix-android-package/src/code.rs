@@ -61,7 +61,17 @@ impl AndroidSdk {
 			let classes = work.join("kotlin.jar");
 
 			self.compile_kotlin(&kotlin, code.kotlin, &java, &inputs, &classes)?;
-			inputs.push(kotlin.library);
+			// 依存に標準ライブラリがあれば、同じクラスを二度入れない。
+			let has_library = code.jars.iter().any(|jar| {
+				jar.file_name()
+					.and_then(|name| name.to_str())
+					.and_then(|name| name.strip_prefix("kotlin-stdlib-"))
+					.is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+			});
+
+			if !has_library {
+				inputs.push(kotlin.library);
+			}
 			inputs.push(classes);
 		}
 

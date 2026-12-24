@@ -200,6 +200,24 @@ VELIX_VIEW(Slider)
 - 子の要素は置けません。部品は描画面より手前に出るので、重なる固定の要素 (`Modal` など) があるときは隠れます。
 - Jetpack Compose は使えません (Gradle の依存が必要なため)。Linux と Web の部品は未対応です。WinUI は使えません (Win32 のコントロールを使います)。
 
+## 外部ライブラリを使う
+
+`velix.config.ts` に書いたアプリだけが取得します。書かないアプリの道具、容量、ビルド時間は変わりません。
+
+```ts
+export default defineConfig({
+	dependencies: {
+		android: ["com.squareup.okhttp3:okhttp:4.12.0"],
+		windows: { "nlohmann.json": "3.11.3" },
+	},
+});
+```
+
+- Android は Gradle (`gradle` が `PATH` にあること) で、依存の依存まで取得します。自分の Java か Kotlin を import しているアプリで使えます。
+- リソースか `.so` を持つ aar (Jetpack Compose など) は、まだ使えません。aar の権限やマニフェストの項目は加えません。
+- Windows は `nuget.exe` で取得し、ヘッダーと静的ライブラリを C++ に渡します。dll を持つパッケージは、まだ使えません。自分の C++ を import しているアプリで使えます。
+- 取得した内容は `.velix/native` に保存し、一覧を変えるまで使い回します。
+
 ## 開発中の動き
 
 ネイティブのコードを保存すると、そのアプリ専用の開発用ホストを作り直し、アプリを起動し直します (状態は最初からになります)。コンパイルに失敗したときは、前のアプリが動き続けます。結果は `.velix/native` に保存します。
@@ -215,7 +233,7 @@ VELIX_VIEW(Slider)
 
 ## 制限
 
-- Gradle と SwiftPM の依存は追加できません。C++ の追加のライブラリは、Windows では `#pragma comment(lib, "...")` で指定できます。Linux では指定できません。
+- SwiftPM の依存は追加できません。Linux では C++ の追加のライブラリを指定できません。
 - macOS は 12 以降です。iOS の実機向けは `velix build ios --release` で作ります。
 - Android の開発用アプリは、後から権限を増やせません。配布版は、コードに書いた `Manifest.permission.名前` の権限を追加します。
 - Kotlin の `suspend` は呼べます。終わるまで、画面とは別のスレッドで待ちます。

@@ -13,7 +13,8 @@ use std::process::Command;
 use anyhow::{Context, Result};
 use velix_compiler::{NativeFunction, NativeLanguage, NativeShape, NativeSource, NativeType};
 
-use super::{NativeCode, compile, same_file};
+use super::{NativeCode, compile, dependencies, same_file};
+use crate::config::Config;
 
 /// アプリが C++ のファイルを import しているか。
 pub fn is_used(code: &NativeCode) -> bool {
@@ -257,12 +258,21 @@ pub fn build(source: &Path, code: &NativeCode, library: &Path) -> Result<()> {
 	fs::copy(own.join("velix.h"), headers.join("velix.h"))?;
 	fs::copy(own.join("bridge.cpp"), work.path().join("bridge.cpp"))?;
 	files.push("bridge.cpp".to_owned());
-	compile(
-		compiler(&headers, Path::new(output))?
-			.args(&files)
-			.current_dir(work.path()),
-		HELP,
-	)?;
+	let mut command = compiler(&headers, Path::new(output))?;
+
+	// 外部ライブラリは、書いた Windows のアプリだけで取得する。
+	if cfg!(windows) {
+		let list = Config::load(&code.root)?.dependencies.windows;
+		let found = dependencies::windows(&code.root, &list, std::env::consts::ARCH)?;
+
+		for include in &found.includes {
+			command.arg("/I").arg(include);
+		}
+
+		command.args(&found.libraries);
+	}
+
+	compile(command.args(&files).current_dir(work.path()), HELP)?;
 	fs::copy(work.path().join(output), library)
 		.with_context(|| format!("{} を作れません", library.display()))?;
 	Ok(())

@@ -31,8 +31,20 @@ pub struct Config {
 	pub widgets: Vec<Widget>,
 	/// iOS と macOS の Info.plist に足す項目。Swift のコードが使う機能の利用目的などを書く。
 	pub info_plist: serde_json::Map<String, serde_json::Value>,
+	/// アプリのネイティブコードだけが使う外部ライブラリ。
+	pub dependencies: Dependencies,
 	pub development: Development,
 	pub build: Build,
+}
+
+/// 書いたアプリだけが取得する外部ライブラリ。
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Dependencies {
+	/// Maven の座標。`グループ:名前:版`。
+	pub android: Vec<String>,
+	/// NuGet のパッケージ名と版。
+	pub windows: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -195,6 +207,7 @@ impl Default for Config {
 			links: Vec::new(),
 			widgets: Vec::new(),
 			info_plist: serde_json::Map::new(),
+			dependencies: Dependencies::default(),
 			development: Development::default(),
 			build: Build::default(),
 		}
@@ -287,6 +300,7 @@ impl Config {
 			);
 		}
 
+		check_dependencies(&config.dependencies)?;
 		check_widgets(&config.widgets)?;
 		check_info_plist(&config.info_plist)?;
 
@@ -401,6 +415,31 @@ fn check_widgets(widgets: &[Widget]) -> Result<()> {
 		);
 	}
 
+	Ok(())
+}
+
+/// 名前と版はビルドの設定と引数になるので、使える文字を限る。
+fn check_dependencies(list: &Dependencies) -> Result<()> {
+	let plain = |text: &str| {
+		!text.is_empty()
+			&& !text.starts_with('-')
+			&& text
+				.chars()
+				.all(|letter| letter.is_ascii_alphanumeric() || "._-+".contains(letter))
+	};
+
+	ensure!(
+		list.android
+			.iter()
+			.all(|name| name.split(':').count() == 3 && name.split(':').all(plain)),
+		"dependencies.android は com.example:library:1.0.0 の形で指定してください"
+	);
+	ensure!(
+		list.windows
+			.iter()
+			.all(|(name, version)| plain(name) && plain(version)),
+		"dependencies.windows は パッケージ名と版を指定してください"
+	);
 	Ok(())
 }
 
