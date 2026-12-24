@@ -13,6 +13,8 @@ const DEFAULT_RATE: u32 = 60_000;
 pub struct Clock {
 	/// 描く必要があるか。
 	frame: bool,
+	/// 描くことを画面側に頼み、まだ描いていないか。
+	requested: bool,
 	/// 最後に描き始めた時刻。
 	drawn: Option<Instant>,
 	/// 描く間隔。画面側が描く時期を知らせる場合は0にする。
@@ -32,6 +34,7 @@ impl Clock {
 
 		Self {
 			frame: false,
+			requested: false,
 			drawn: None,
 			interval,
 			wake: None,
@@ -52,6 +55,7 @@ impl Clock {
 	/// 描き始めたことを記録する。
 	pub fn start_frame(&mut self) {
 		self.frame = false;
+		self.requested = false;
 		self.drawn = Some(Instant::now());
 	}
 
@@ -65,23 +69,29 @@ impl Clock {
 		self.wake.take_if(|at| *at <= Instant::now()).is_some()
 	}
 
-	/// 今すぐ描いてよいかを返す。
-	pub fn is_frame_due(&self) -> bool {
-		self.frame
+	/// 今すぐ描いてよいかを返す。`true` を返したら、画面側に描くよう頼んだものとみなす。
+	pub fn take_frame_due(&mut self) -> bool {
+		let due = self.frame
+			&& !self.requested
 			&& self
 				.drawn
-				.is_none_or(|drawn| drawn + self.interval <= Instant::now())
+				.is_none_or(|drawn| drawn + self.interval <= Instant::now());
+
+		if due {
+			self.requested = true;
+		}
+
+		due
 	}
 
 	/// 次に処理が必要な時刻を返す。`visible` でない間は描かない。
 	pub fn next(&self, visible: bool) -> Option<Instant> {
-		let now = Instant::now();
-		// 時刻の来た描画は画面側に頼んであるので、ここでは待たない。
+		// 頼んだ描画は画面側が知らせるので、ここでは待たない。調べた後に時刻が過ぎていても、
+		// 過去の時刻を返してすぐ起こし、次の確認で描くよう頼む。
 		let frame = self
 			.drawn
-			.filter(|_| self.frame && visible)
-			.map(|drawn| drawn + self.interval)
-			.filter(|at| *at > now);
+			.filter(|_| self.frame && !self.requested && visible)
+			.map(|drawn| drawn + self.interval);
 
 		[frame, self.wake].into_iter().flatten().min()
 	}
