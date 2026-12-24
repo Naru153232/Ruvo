@@ -40,7 +40,7 @@ export default defineConfig({
 
 ## 制限
 
-- `velix dev` の開発用アプリは、複数のアプリで権限を共有しないように、位置などを使えないことがあります。配布版で確かめてください。
+- `velix dev` の Android と iOS では位置を使えます。開発用アプリは共用なので、起動のたびに位置の許可を取り消します。macOS の開発版では使えません。
 - `import * as device from "velix/device"` のように丸ごと読み込むと、使わない権限も入ります。名前を指定して読み込んでください。
-- プッシュ通知の `aps-environment` などの entitlements、実機と配布用の署名は未対応です。ストアに提出できる形式 (IPA、AAB) もまだ作れません。
+- ストアに提出するファイルと署名は [release.md](release.md) を見てください。
 - ビルド、テスト、画面での確認はまだしていません。

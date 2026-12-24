@@ -22,6 +22,10 @@ pub struct Config {
 	pub splash: Option<SplashScreen>,
 	pub platforms: Option<Vec<Platform>>,
 	pub permissions: Permissions,
+	/// ストアに送る版の通し番号。提出のたびに増やす。省略時は 1。
+	pub build_number: Option<u32>,
+	/// `--release` の署名に使う鍵の場所と名前。合言葉は書かず、環境変数で渡す。
+	pub signing: Signing,
 	/// 同梱版を開けるリンクの接頭辞。OS に登録する。
 	pub links: Vec<String>,
 	pub widgets: Vec<Widget>,
@@ -82,6 +86,31 @@ pub struct Permissions {
 	location: Option<LocationScope>,
 	/// 許可の画面に出す説明を置き換える。
 	pub messages: Messages,
+}
+
+/// 配布用の署名の指定。同じ内容の環境変数があれば、そちらを優先する。
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Signing {
+	pub android: AndroidSigning,
+	pub ios: IosSigning,
+}
+
+/// Android のアップロード鍵。
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct AndroidSigning {
+	pub keystore: Option<String>,
+	pub key_alias: Option<String>,
+}
+
+/// iOS の配布用の証明書と、プロビジョニングプロファイル。
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct IosSigning {
+	/// キーチェーンにある証明書の名前。
+	pub identity: Option<String>,
+	pub provisioning_profile: Option<String>,
 }
 
 /// Apple の利用目的の説明。省略した項目は既定の文を使う。
@@ -157,6 +186,8 @@ impl Default for Config {
 			splash: None,
 			platforms: None,
 			permissions: Permissions::default(),
+			build_number: None,
+			signing: Signing::default(),
 			links: Vec::new(),
 			widgets: Vec::new(),
 			development: Development::default(),
@@ -223,6 +254,12 @@ impl Config {
 			);
 		}
 
+		ensure!(
+			config
+				.build_number
+				.is_none_or(|number| (1..=2_100_000_000).contains(&number)),
+			"buildNumber は 1 〜 2100000000 の整数で指定してください"
+		);
 		ensure!(
 			config.permissions.messages.specified().all(|text| {
 				text.trim() == text

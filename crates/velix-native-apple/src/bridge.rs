@@ -23,6 +23,8 @@ pub type Reply = Result<ServiceReply, DeviceError>;
 const RTLD_NOW: c_int = 2;
 /// CLI がアプリの Frameworks に置くライブラリの名前。
 const LIBRARY: &str = "libVelixNative.dylib";
+/// 実機向けの配布版では、framework に入る。
+const FRAMEWORK: &str = "VelixNative.framework/VelixNative";
 
 /// Swift が結果を返す関数。status が 0 なら data は JSON、それ以外は失敗の種類。
 type Done = extern "C" fn(id: u64, status: c_int, data: *const c_char);
@@ -80,7 +82,13 @@ fn library() -> Option<&'static Library> {
 #[allow(clippy::missing_transmute_annotations)]
 fn load() -> Option<Library> {
 	let folder = PathBuf::from(NSBundle::mainBundle().privateFrameworksPath()?.to_string());
-	let path = CString::new(folder.join(LIBRARY).as_os_str().as_bytes()).ok()?;
+	let framework = folder.join(FRAMEWORK);
+	let file = if framework.is_file() {
+		framework
+	} else {
+		folder.join(LIBRARY)
+	};
+	let path = CString::new(file.as_os_str().as_bytes()).ok()?;
 	// SAFETY: 署名したアプリの中の、CLI が作ったライブラリだけを開く。文字列は NUL で終わる。
 	let handle = unsafe { dlopen(path.as_ptr(), RTLD_NOW) };
 

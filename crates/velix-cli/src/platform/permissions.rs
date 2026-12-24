@@ -9,6 +9,9 @@ use crate::package::CompiledApp;
 /// Face ID の利用目的を書く項目。
 pub(super) const FACE_ID: &str = "NSFaceIDUsageDescription";
 
+/// iOS で位置の利用目的を書く項目。開発用アプリには最初から入れてある。
+pub(super) const LOCATION_IOS: &str = "NSLocationWhenInUseUsageDescription";
+
 /// アプリが使う機能の分だけ、項目名と説明の組を返す。
 pub(super) fn apple(data: &CompiledApp, macos: bool) -> Vec<(&'static str, String)> {
 	let custom = data.messages;
@@ -87,7 +90,7 @@ pub(super) fn apple(data: &CompiledApp, macos: bool) -> Vec<(&'static str, Strin
 		let key = if macos {
 			"NSLocationUsageDescription"
 		} else {
-			"NSLocationWhenInUseUsageDescription"
+			LOCATION_IOS
 		};
 
 		add(

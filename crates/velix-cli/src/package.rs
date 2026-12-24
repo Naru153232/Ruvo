@@ -14,6 +14,7 @@ use crate::config::Config;
 use crate::optimize;
 use crate::platform::Platform;
 use crate::project;
+use crate::signing::Release;
 
 /// 1 回のビルドでユーザーが指定した条件。
 pub struct Request {
@@ -22,6 +23,8 @@ pub struct Request {
 	pub entry: String,
 	pub out_dir: Option<PathBuf>,
 	pub config: Config,
+	/// ストア向けに作るときの署名の指定。
+	pub release: Option<Release>,
 }
 
 impl Request {
@@ -63,7 +66,16 @@ impl Request {
 		let bundle = files.package(build.tree_shaking, build.minify && !debug)?;
 		let features = self.config.features(bundle.features);
 		let output = output::Output::new(&root, &relative)?;
-		let driver = platform.driver(None)?;
+		// 実機のウィジェットとライブアクティビティは、拡張機能の署名と App Group が要る。
+		ensure!(
+			!matches!(self.release, Some(Release::Ios(_)))
+				|| !(features.widgets || features.native.live_activities),
+			"ウィジェットとライブアクティビティは、iOS の --release にまだ対応していません"
+		);
+		let driver = match &self.release {
+			Some(release) => platform.release_driver(release)?,
+			None => platform.driver(None)?,
+		};
 		let artifact = match cache::prepare(
 			home,
 			source,
@@ -226,6 +238,18 @@ pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
 		format == valid,
 		"{} のローカルビルドには --format {valid} を使用してください。ストア向けの AAB・IPA と配布証明書による署名は未対応です",
 		platform.name()
+	);
+	Ok(())
+}
+
+/// `--release` で作れる形式か確認する。
+pub fn check_release_format(platform: Platform, format: &str) -> Result<()> {
+	ensure!(
+		matches!(
+			(platform, format),
+			(Platform::Android, "aab") | (Platform::Ios, "ipa")
+		),
+		"--release の形式は Android が aab、iOS が ipa です"
 	);
 	Ok(())
 }

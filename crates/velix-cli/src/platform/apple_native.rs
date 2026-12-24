@@ -11,7 +11,7 @@ use std::process::Command;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
-use crate::package::CompiledApp;
+use crate::package::{CompiledApp, escape};
 
 /// Swift の機能が使える最も古い iOS。ActivityKit などの新しい API は弱く結び付ける。
 const IOS_VERSION: &str = "15.0";
@@ -41,6 +41,7 @@ pub(super) fn add(
 	app: &Path,
 	plist: &Path,
 	macos: bool,
+	device: bool,
 ) -> Result<()> {
 	if macos || !data.native.any() {
 		return Ok(());
@@ -48,15 +49,26 @@ pub(super) fn add(
 
 	let names = data.native.names();
 	let swift = source.join("crates/velix-native-apple/swift");
-	let library = app.join("Frameworks/libVelixNative.dylib");
+	// App Store は Frameworks の直下の dylib を受け付けないので、実機向けは framework にする。
+	let framework = app.join("Frameworks/VelixNative.framework");
+	let library = if device {
+		framework.join("VelixNative")
+	} else {
+		app.join("Frameworks/libVelixNative.dylib")
+	};
 	let work = tempfile::tempdir()?;
 	let registry = work.path().join("Registry.swift");
 
 	fs::write(&registry, registry_source(&names))?;
-	compile(&swift, &registry, &names, &library)?;
+	compile(&swift, &registry, &names, &library, device)?;
+
+	if device {
+		fs::write(framework.join("Info.plist"), framework_info(data))?;
+	}
+
 	run(Command::new("codesign")
 		.args(["--force", "--sign", "-"])
-		.arg(&library))?;
+		.arg(if device { &framework } else { &library }))?;
 
 	for (key, value) in plist_values(data.identifier, &names) {
 		run(Command::new("plutil")
@@ -83,8 +95,39 @@ fn registry_source(names: &[&str]) -> String {
 	)
 }
 
-/// シミュレーター向けのライブラリを作る。実機と配布用の署名は、まだ対応していない。
-fn compile(swift: &Path, registry: &Path, names: &[&str], library: &Path) -> Result<()> {
+/// framework の説明。
+fn framework_info(data: &CompiledApp) -> String {
+	let identifier = format!("{}.velixnative", data.identifier);
+	let body: String = [
+		("CFBundleIdentifier", identifier.as_str()),
+		("CFBundleExecutable", "VelixNative"),
+		("CFBundleName", "VelixNative"),
+		("CFBundlePackageType", "FMWK"),
+		("CFBundleInfoDictionaryVersion", "6.0"),
+		("CFBundleShortVersionString", data.version),
+		("CFBundleVersion", "1"),
+		("MinimumOSVersion", IOS_VERSION),
+	]
+	.iter()
+	.map(|(key, value)| format!("\t<key>{key}</key><string>{}</string>\n", escape(value)))
+	.collect();
+
+	format!(
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+		 <plist version=\"1.0\">\n<dict>\n{body}\
+		 \t<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>\n\
+		 </dict>\n</plist>\n"
+	)
+}
+
+/// シミュレーターか実機向けのライブラリを作る。
+fn compile(
+	swift: &Path,
+	registry: &Path,
+	names: &[&str],
+	library: &Path,
+	device: bool,
+) -> Result<()> {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
 	} else {
@@ -97,9 +140,18 @@ fn compile(swift: &Path, registry: &Path, names: &[&str], library: &Path) -> Res
 
 	let mut command = Command::new("xcrun");
 
+	let (sdk, triple) = if device {
+		("iphoneos", format!("arm64-apple-ios{IOS_VERSION}"))
+	} else {
+		(
+			"iphonesimulator",
+			format!("{arch}-apple-ios{IOS_VERSION}-simulator"),
+		)
+	};
+
 	command
-		.args(["--sdk", "iphonesimulator", "swiftc", "-O", "-target"])
-		.arg(format!("{arch}-apple-ios{IOS_VERSION}-simulator"))
+		.args(["--sdk", sdk, "swiftc", "-O", "-target"])
+		.arg(triple)
 		.args(["-emit-library", "-parse-as-library"])
 		.args(["-module-name", "VelixNativeBridge"])
 		// iOS 16 より前の端末でも、ライブラリ全体は開けるようにする。
@@ -108,6 +160,15 @@ fn compile(swift: &Path, registry: &Path, names: &[&str], library: &Path) -> Res
 		.arg(library)
 		.arg(swift.join("Bridge.swift"))
 		.arg(registry);
+
+	if device {
+		command.args([
+			"-Xlinker",
+			"-install_name",
+			"-Xlinker",
+			"@rpath/VelixNative.framework/VelixNative",
+		]);
+	}
 
 	for (_, files, _) in MODULES.iter().filter(|(name, _, _)| names.contains(name)) {
 		for file in *files {

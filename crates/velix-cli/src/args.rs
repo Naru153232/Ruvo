@@ -113,6 +113,9 @@ pub enum Command {
 		/// 出力形式（Android は apk、macOS と iOS Simulator は app、Web は html）
 		#[arg(long)]
 		format: Option<String>,
+		/// ストアに提出する形式（Android は AAB、iOS は IPA）を、指定の鍵で署名して作る
+		#[arg(long)]
+		release: bool,
 		/// 結果と診断を JSON で出力する
 		#[arg(long)]
 		json: bool,
