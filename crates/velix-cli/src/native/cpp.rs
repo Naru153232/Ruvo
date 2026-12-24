@@ -11,7 +11,7 @@ use std::path::{Path, absolute};
 use std::process::Command;
 
 use anyhow::{Context, Result};
-use velix_compiler::{NativeFunction, NativeLanguage};
+use velix_compiler::{NativeFunction, NativeLanguage, NativeShape, NativeType};
 
 use super::{NativeCode, compile, same_file};
 
@@ -56,6 +56,67 @@ fn entry(function: &NativeFunction) -> String {
 	)
 }
 
+/// アプリの構造体と列挙型を、JSON と変換する特殊化を作る。宣言の順に並べる。
+fn converter(item: &NativeType) -> String {
+	let name = &item.name;
+	let (from, to) = match &item.shape {
+		NativeShape::Record(fields) => {
+			let from: String = fields
+				.iter()
+				.map(|field| {
+					let key = &field.name;
+
+					format!(
+						"\t\tresult.{key} = Convert<decltype(result.{key})>::from(value[\"{key}\"]);\n"
+					)
+				})
+				.collect();
+			let to: String = fields
+				.iter()
+				.map(|field| {
+					let key = &field.name;
+
+					format!("\t\tresult.set(\"{key}\", to_json(value.{key}));\n")
+				})
+				.collect();
+
+			(
+				format!("\t\t::{name} result{{}};\n\n{from}\t\treturn result;\n"),
+				format!("\t\tJson result = Json::object();\n\n{to}\t\treturn result;\n"),
+			)
+		}
+		NativeShape::Choice(names) => {
+			let from: String = names
+				.iter()
+				.map(|key| {
+					format!(
+						"\t\tif (value.as_string() == \"{key}\") {{\n\t\t\treturn ::{name}::{key};\n\t\t}}\n"
+					)
+				})
+				.collect();
+			let to: String = names
+				.iter()
+				.map(|key| {
+					format!(
+						"\t\tif (value == ::{name}::{key}) {{\n\t\t\treturn Json(\"{key}\");\n\t\t}}\n"
+					)
+				})
+				.collect();
+
+			(
+				format!("{from}\t\tthrow std::invalid_argument(\"{name} の値ではありません\");\n"),
+				format!("{to}\t\treturn Json();\n"),
+			)
+		}
+	};
+
+	format!(
+		"template <>\nstruct velix::detail::Convert<::{name}> {{\n\
+		 \tstatic ::{name} from(const Json& value) {{\n{from}\t}}\n\
+		 \tstatic Json to(const ::{name}& value) {{\n{to}\t}}\n}};\n\n"
+	)
+}
+
 /// コンパイルするファイルを `folder` に作り、その名前を返す。
 ///
 /// 同じ名前のファイルが別のフォルダーにあっても出力が重ならないように、番号を付けたファイルから
@@ -74,10 +135,11 @@ fn generate(code: &NativeCode, folder: &Path) -> Result<Vec<String>> {
 	for (unit, source) in &units {
 		let name = &unit.name;
 		let entries: String = source.functions.iter().map(entry).collect();
+		let converters: String = source.types.iter().map(converter).collect();
 		let text = format!(
 			"// アプリの {name} の関数を呼ぶ表。CLI が作る。\n\
 			 #define VELIX_UNIT \"{name}\"\n#include <velix.h>\n{}\n\
-			 velix::detail::Unit velix_unit_{name}() {{\n\
+			 {converters}velix::detail::Unit velix_unit_{name}() {{\n\
 			 \treturn {{\"{}\", {{\n{entries}\t}}}};\n}}\n",
 			include(&source.path)?,
 			unit.module(),

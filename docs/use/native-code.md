@@ -67,6 +67,22 @@ VELIX_EXPORT std::string hello(const std::string& name) {
 - `src` の中の、import していない同じ言語のファイルと jar (Java、Kotlin) も一緒にコンパイルします。
 - 利用目的の説明などを Info.plist に足すときは、`velix.config.ts` の `infoPlist` に書きます。
 
+## 構造体と列挙型
+
+同じファイルに書いた型は、TS の型 (`interface` と文字列の一覧) になります。引数にも戻り値にも使えます。
+
+| 言語 | 使える宣言 |
+|---|---|
+| Swift | `struct X: Codable`、`enum X: String, Codable` |
+| Kotlin | `data class X(val ...)`、`enum class X` |
+| Java | `record X(...)`、`enum X` |
+| C++ | 公開の項目を持つ `struct X`、`enum class X` |
+
+- 省略できる項目 (`String?`、`std::optional`) は、TS でも書かなくてかまいません。
+- 項目の型が読めない宣言は対象外です。Swift は `any` になり、ほかの言語はエラーになります。
+- C++ の型は `VELIX_EXPORT` の引数と戻り値で使えます。`velix::emit` には `velix::Json` を渡してください。
+- 値を持つ Swift の `enum` は、型が付きません。
+
 ## 開発中の動き
 
 ネイティブのコードを保存すると、そのアプリ専用の開発用ホストを作り直し、アプリを起動し直します (状態は最初からになります)。コンパイルに失敗したときは、前のアプリが動き続けます。結果は `.velix/native` に保存します。

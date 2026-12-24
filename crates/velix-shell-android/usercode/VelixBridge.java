@@ -27,6 +27,7 @@ import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Parameter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.WildcardType;
@@ -323,12 +324,93 @@ public final class VelixBridge {
 			return list((JSONArray) value, item);
 		}
 
+		if (raw.isEnum()) {
+			return choice(raw, (String) value);
+		}
+
+		if (value instanceof JSONObject && isOwn(raw)) {
+			return object((JSONObject) value, raw);
+		}
+
 		// Object と Any。
 		if (value instanceof JSONObject) {
 			return map((JSONObject) value, Object.class);
 		}
 
 		return value instanceof JSONArray ? list((JSONArray) value, Object.class) : value;
+	}
+
+	/** OS と言語の型ではなく、アプリが宣言した型か。 */
+	private static boolean isOwn(Class<?> type) {
+		String name = type.getName();
+
+		return !type.isPrimitive() && !name.startsWith("java.") && !name.startsWith("android.")
+				&& !name.startsWith("kotlin.") && !name.startsWith("org.json.");
+	}
+
+	/** 列挙型は、名前の文字列で受け渡す。 */
+	private static Object choice(Class<?> type, String name) {
+		for (Object item : type.getEnumConstants()) {
+			if (((Enum<?>) item).name().equals(name)) {
+				return item;
+			}
+		}
+
+		throw new ClassCastException("enum");
+	}
+
+	/**
+	 * record と data class は、引数の名前が項目の名前と同じコンストラクターで作る。
+	 * 名前は、CLI がコンパイルするときに残す。
+	 */
+	private static Object object(JSONObject values, Class<?> type) throws JSONException {
+		for (Constructor<?> constructor : type.getDeclaredConstructors()) {
+			Parameter[] parameters = constructor.getParameters();
+			Type[] types = constructor.getGenericParameterTypes();
+
+			if (constructor.isSynthetic() || parameters.length == 0
+					|| types.length != parameters.length) {
+				continue;
+			}
+
+			Object[] arguments = new Object[parameters.length];
+
+			for (int index = 0; index < parameters.length; index++) {
+				Object value = values.opt(parameters[index].getName());
+
+				arguments[index] = read(value == null ? JSONObject.NULL : value, types[index]);
+			}
+
+			try {
+				constructor.setAccessible(true);
+				return constructor.newInstance(arguments);
+			} catch (ReflectiveOperationException failure) {
+				throw new ClassCastException(type.getSimpleName());
+			}
+		}
+
+		throw new ClassCastException(type.getSimpleName());
+	}
+
+	/** アプリの型の戻り値は、インスタンスの項目をオブジェクトにする。 */
+	private static JSONObject fields(Object value) throws JSONException {
+		JSONObject result = new JSONObject();
+
+		for (Field field : value.getClass().getDeclaredFields()) {
+			if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()
+					|| Modifier.isTransient(field.getModifiers())) {
+				continue;
+			}
+
+			try {
+				field.setAccessible(true);
+				result.put(field.getName(), json(field.get(value)));
+			} catch (IllegalAccessException failure) {
+				throw new JSONException(field.getName() + " を読めません");
+			}
+		}
+
+		return result;
 	}
 
 	/** 数を、受け取る側の大きさに変える。 */
@@ -437,13 +519,21 @@ public final class VelixBridge {
 			return value;
 		}
 
-		if (value instanceof CharSequence || value instanceof Character || value instanceof Enum) {
+		if (value instanceof CharSequence || value instanceof Character) {
 			return value.toString();
+		}
+
+		if (value instanceof Enum) {
+			return ((Enum<?>) value).name();
 		}
 
 		// Kotlin の Unit も、値がないものとして扱う。
 		if (value.getClass().getName().equals("kotlin.Unit")) {
 			return JSONObject.NULL;
+		}
+
+		if (isOwn(value.getClass())) {
+			return fields(value);
 		}
 
 		throw new JSONException(value.getClass().getSimpleName() + " は TS に渡せません");
