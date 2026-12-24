@@ -6,6 +6,7 @@
 
 ### アプリを作る人向け
 
+- `src` に置いた Swift、Java、Kotlin、C++ を、[設定なしで import して呼べる](use/native-code.md)ようにしました。`velix/background-tasks` は macOS、Windows、Linux でも使え、Windows は閉じても動かし続けられます。ビルド、テスト、実行は行っていません。
 - `velix/video` の [Video](use/video.md) 部品で、同梱した mp4 と https の動画を要素の位置に表示できるようにしました。iOS、Android、macOS、Web に対応し、OS の再生表示を描画面に重ねる仕組みは後で WebView にも使います。ビルド、テスト、再生の確認は行っていません。
 - [通知](api/notifications.md)の日時指定、取り消し、バッジ、押したときの受け取りに対応しました。押すと、OS のリンクと同じ経路で画面が開きます。ビルドとテストは行っていません。
 - [触覚](api/device.md)に選択、成功、注意、失敗を追加し、Mac の感圧トラックパッドに対応しました。ビルドと動作の確認は行っていません。

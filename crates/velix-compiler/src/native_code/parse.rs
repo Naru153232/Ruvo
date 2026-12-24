@@ -43,11 +43,52 @@ fn is_word(byte: u8) -> bool {
 /// TS の宣言の名前に使えない語か。
 pub(super) fn is_reserved(name: &str) -> bool {
 	const WORDS: &[&str] = &[
-		"arguments", "await", "break", "case", "catch", "class", "const", "continue", "debugger",
-		"default", "delete", "do", "else", "enum", "eval", "export", "extends", "false", "finally",
-		"for", "function", "if", "implements", "import", "in", "instanceof", "interface", "let",
-		"new", "null", "package", "private", "protected", "public", "return", "static", "super",
-		"switch", "this", "throw", "true", "try", "typeof", "var", "void", "while",
+		"arguments",
+		"await",
+		"break",
+		"case",
+		"catch",
+		"class",
+		"const",
+		"continue",
+		"debugger",
+		"default",
+		"delete",
+		"do",
+		"else",
+		"enum",
+		"eval",
+		"export",
+		"extends",
+		"false",
+		"finally",
+		"for",
+		"function",
+		"if",
+		"implements",
+		"import",
+		"in",
+		"instanceof",
+		"interface",
+		"let",
+		"new",
+		"null",
+		"package",
+		"private",
+		"protected",
+		"public",
+		"return",
+		"static",
+		"super",
+		"switch",
+		"this",
+		"throw",
+		"true",
+		"try",
+		"typeof",
+		"var",
+		"void",
+		"while",
 	];
 
 	WORDS.contains(&name) || matches!(name, "with" | "yield")
@@ -70,11 +111,7 @@ pub(super) fn missing(language: NativeLanguage, name: &str) -> String {
 }
 
 /// 宣言を読む。位置は `source` のバイト数で返す。
-pub(super) fn read(
-	language: NativeLanguage,
-	name: &str,
-	source: &str,
-) -> Result<Parsed, Problem> {
+pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result<Parsed, Problem> {
 	let text = mask(language, source);
 	let scopes = scopes(&text);
 	let functions = match language {
@@ -301,9 +338,28 @@ fn enclosing(scopes: &[Scope], position: usize) -> Option<&Scope> {
 /// 関数の前に並ぶ修飾子。`@objc(name)` のような注釈は読み飛ばす。
 fn modifiers(text: &str, end: usize) -> Vec<&str> {
 	const KNOWN: &[&str] = &[
-		"public", "open", "private", "fileprivate", "internal", "protected", "package", "static",
-		"class", "final", "override", "mutating", "nonmutating", "nonisolated", "suspend",
-		"inline", "operator", "infix", "tailrec", "external", "abstract", "actual",
+		"public",
+		"open",
+		"private",
+		"fileprivate",
+		"internal",
+		"protected",
+		"package",
+		"static",
+		"class",
+		"final",
+		"override",
+		"mutating",
+		"nonmutating",
+		"nonisolated",
+		"suspend",
+		"inline",
+		"operator",
+		"infix",
+		"tailrec",
+		"external",
+		"abstract",
+		"actual",
 	];
 	let mut found = Vec::new();
 	let mut rest = text[..end].trim_end();
@@ -354,7 +410,9 @@ fn keyword_functions(
 	for (offset, _) in text.match_indices(keyword) {
 		let after = offset + keyword.len();
 		let alone = (offset == 0 || !is_word(bytes[offset - 1]))
-			&& bytes.get(after).is_some_and(|byte| byte.is_ascii_whitespace());
+			&& bytes
+				.get(after)
+				.is_some_and(|byte| byte.is_ascii_whitespace());
 
 		if !alone {
 			continue;
@@ -382,7 +440,8 @@ fn keyword_functions(
 		if modifiers.contains(&"suspend") {
 			return Err((
 				offset,
-				"suspend の関数は呼べません。普通の関数にすると、画面とは別のスレッドで動きます".into(),
+				"suspend の関数は呼べません。普通の関数にすると、画面とは別のスレッドで動きます"
+					.into(),
 			));
 		}
 
@@ -476,7 +535,10 @@ fn result(after: &str, swift: bool) -> Result<(Option<String>, String), String> 
 			return Ok((None, "void".into()));
 		};
 		let plain = words(before).all(|word| {
-			matches!(word, "async" | "throws" | "rethrows" | "Error" | "Never" | "any")
+			matches!(
+				word,
+				"async" | "throws" | "rethrows" | "Error" | "Never" | "any"
+			)
 		});
 
 		// 次の関数の矢印を読まない。

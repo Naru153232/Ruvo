@@ -120,6 +120,11 @@ impl ApplicationHandler<Signal> for App {
 		match signal {
 			#[cfg(feature = "development")]
 			Signal::Link => screen.receive_link_events(),
+			// 届いたものは、Host が処理のたびに受け取る。
+			#[cfg(feature = "native")]
+			Signal::Native => {
+				screen.drive(|_| ());
+			}
 			Signal::Accessibility(event) => screen.accessibility_event(event.window_event),
 			Signal::Settings(settings) => screen.set_settings(settings),
 		}

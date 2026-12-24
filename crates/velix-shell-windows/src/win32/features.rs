@@ -238,6 +238,10 @@ impl Window {
 
 	/// たまった呼び出しを順に実行し、結果を Engine に返す。
 	pub fn perform_native(&self) {
+		// C++ のコードとバックグラウンド処理から届いたものは、Host が処理のたびに受け取る。
+		#[cfg(feature = "native")]
+		self.drive(|_| ());
+
 		let calls = self.native.take();
 
 		for (token, call) in calls {
@@ -262,6 +266,17 @@ impl Window {
 			"setTray" => self.set_tray(&args),
 			"removeTray" => {
 				self.remove_tray();
+				// 戻す手段のないまま隠れ続けないようにする。
+				self.show_window();
+				Ok(())
+			}
+			"setKeepRunning" => self.set_keep_running(&args),
+			"showWindow" => {
+				self.show_window();
+				Ok(())
+			}
+			"quit" => {
+				self.quit();
 				Ok(())
 			}
 			"showNotification" => self.show_notification(&args),
@@ -335,6 +350,23 @@ impl Window {
 				.SetProgressState(self.handle.get(), state)
 				.map_err(|_| DeviceError::Io)
 		}
+	}
+
+	/// 閉じるボタンを押しても、通知領域に残って動き続けるかを決める。
+	///
+	/// 隠れたウィンドウを戻す場所が必要なので、アイコンがなければ拒否する。
+	fn set_keep_running(&self, args: &Value) -> Result<(), DeviceError> {
+		let enabled = args
+			.get("enabled")
+			.and_then(Value::as_bool)
+			.ok_or(DeviceError::Invalid)?;
+
+		if enabled && !self.tray.borrow().added {
+			return Err(DeviceError::Denied);
+		}
+
+		self.keep_running.set(enabled);
+		Ok(())
 	}
 
 	/// アクセントカラーの変更をアプリに知らせる。

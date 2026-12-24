@@ -119,9 +119,8 @@ impl NativeUnit {
 	pub fn load(root: &Path, id: &str) -> Result<Self, Diagnostics> {
 		let base = id.rsplit_once('.').map_or(id, |(base, _)| base);
 		let name = base.rsplit('/').next().unwrap_or(base).to_owned();
-		let fail = |file: &str, message: String| {
-			Diagnostics(vec![diagnostics::whole_file(file, message)])
-		};
+		let fail =
+			|file: &str, message: String| Diagnostics(vec![diagnostics::whole_file(file, message)]);
 
 		if !parse::is_identifier(&name) || name.len() > MAX_NAME {
 			return Err(fail(
@@ -141,9 +140,10 @@ impl NativeUnit {
 			let path = resolve::local_file(root, &id).map_err(|reason| fail(&id, reason))?;
 			let text = fs::read_to_string(&path)
 				.map_err(|error| fail(&id, format!("cannot read: {error}")))?;
-			let parsed = parse::read(language, &unit.name, &text).map_err(|(offset, message)| {
-				Diagnostics(vec![diagnostics::at(&id, &text, offset, message)])
-			})?;
+			let parsed =
+				parse::read(language, &unit.name, &text).map_err(|(offset, message)| {
+					Diagnostics(vec![diagnostics::at(&id, &text, offset, message)])
+				})?;
 
 			if parsed.functions.is_empty() {
 				return Err(fail(&id, parse::missing(language, &unit.name)));
@@ -259,7 +259,11 @@ impl NativeUnit {
 				.parameters
 				.iter()
 				.map(|item| {
-					let mark = if parse::is_reserved(&item.name) { "_" } else { "" };
+					let mark = if parse::is_reserved(&item.name) {
+						"_"
+					} else {
+						""
+					};
 
 					format!("{}{mark}: {}", item.name, item.ts)
 				})
@@ -335,7 +339,8 @@ fn walk(root: &Path) -> Vec<PathBuf> {
 				continue;
 			};
 
-			if name.starts_with('.') || matches!(name.as_ref(), "node_modules" | "target" | "dist") {
+			if name.starts_with('.') || matches!(name.as_ref(), "node_modules" | "target" | "dist")
+			{
 				continue;
 			}
 
@@ -356,6 +361,17 @@ pub fn native_files(root: &Path, language: NativeLanguage) -> Vec<PathBuf> {
 	walk(root)
 		.into_iter()
 		.filter(|path| NativeLanguage::of(path) == Some(language))
+		.collect()
+}
+
+/// `src` にある C++ のヘッダー。変わったら、読み込む側を作り直す。
+pub fn native_headers(root: &Path) -> Vec<PathBuf> {
+	walk(root)
+		.into_iter()
+		.filter(|path| {
+			path.extension()
+				.is_some_and(|extension| extension == "h" || extension == "hpp")
+		})
 		.collect()
 }
 
@@ -383,9 +399,8 @@ pub fn write_native_types(root: &Path) -> Result<(), Diagnostics> {
 	let scripts: Vec<String> = files
 		.iter()
 		.filter(|path| {
-			path.to_str().is_some_and(|path| {
-				resolve::is_script(path) && !path.ends_with(".d.ts")
-			})
+			path.to_str()
+				.is_some_and(|path| resolve::is_script(path) && !path.ends_with(".d.ts"))
 		})
 		.filter_map(|path| fs::read_to_string(path).ok())
 		.collect();

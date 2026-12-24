@@ -38,6 +38,15 @@ export const Windows = {
 	/** 通知領域にアイコンを出すか、内容を置き換える。 */
 	setTray: (options: TrayOptions = {}): DeviceTask<void> => run("setTray", options),
 	removeTray: (): DeviceTask<void> => run("removeTray"),
+	/**
+	 * 閉じるボタンを押しても終了せず、通知領域に残って動き続ける。先に setTray が必要。
+	 * アイコンを左クリックするとウィンドウが戻る。
+	 */
+	setKeepRunning: (enabled: boolean): DeviceTask<void> => run("setKeepRunning", { enabled }),
+	/** 閉じて隠れているウィンドウを戻す。 */
+	showWindow: (): DeviceTask<void> => run("showWindow"),
+	/** アプリを終える。通知領域のメニューの「終了」などで使う。 */
+	quit: (): DeviceTask<void> => run("quit"),
 	/** アイコンを左クリックしたとき。 */
 	onTrayClick: (listener: () => void): (() => void) =>
 		onNativeEvent("windows", "trayClick", () => listener()),

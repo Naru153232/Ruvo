@@ -6,10 +6,10 @@ mod session;
 
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
-use velix_compiler::NativeLanguage;
 use velix_android_package::{
 	Abi, AndroidSdk, ApkInputs, AppCode, LIBRARY_FILE, NativeLibrary, PackagedApp, SHELL_PACKAGE,
 };
+use velix_compiler::NativeLanguage;
 
 use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
@@ -111,11 +111,8 @@ impl CodeFiles {
 			let line = format!("<uses-permission android:name=\"{name}\" />");
 
 			if !manifest.contains(&format!("\"{name}\"")) {
-				*manifest = manifest.replacen(
-					"<application",
-					&format!("{line}\n\t<application"),
-					1,
-				);
+				*manifest =
+					manifest.replacen("<application", &format!("{line}\n\t<application"), 1);
 			}
 		}
 

@@ -50,7 +50,7 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 
 	match platform {
 		"ios" => requested,
-		"macos" => desktop,
+		"macos" | "linux" | "windows" => desktop,
 		"android" => NativeModules {
 			app: requested.app,
 			..Default::default()

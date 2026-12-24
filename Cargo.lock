@@ -4614,6 +4614,7 @@ dependencies = [
  "anyhow",
  "clap",
  "ctrlc",
+ "find-msvc-tools",
  "getrandom 0.3.4",
  "notify",
  "serde",
@@ -4645,6 +4646,7 @@ name = "velix-desktop"
 version = "0.1.0"
 dependencies = [
  "accesskit",
+ "libloading",
  "serde_json",
  "velix-dev-client",
  "velix-engine",

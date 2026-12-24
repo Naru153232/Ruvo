@@ -31,6 +31,12 @@ impl Os for Windows {
 		&["windows"]
 	}
 
+	/// OS の通信と電源の状態から調べる。
+	#[cfg(feature = "native")]
+	fn conditions(&self) -> velix_desktop::Conditions {
+		super::power::conditions()
+	}
+
 	/// 関連付けられたアプリで開く。シェルの解釈を通さない。
 	fn open_url(&mut self, url: &str) -> Result<(), DeviceError> {
 		let mut child = std::process::Command::new("rundll32.exe")

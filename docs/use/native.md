@@ -37,7 +37,8 @@
 
 ## 制限
 
-- 今は iOS だけです。Android、macOS、Windows、Linux、Web では `isAvailable()` が false です。
+- この表の機能は iOS 向けです。`velix/background-tasks` だけは macOS、Windows、Linux でも使えます。ほかの環境では `isAvailable()` が false です。
+- 表にない機能は、[自分で Swift、Java、Kotlin、C++ を書いて](native-code.md)呼べます。
 - `velix dev ios` の開発用アプリには Swift のライブラリが入らないため、使えません。`velix build ios` の配布版で使います。
 - 作れるのは iOS シミュレーター向けだけです。実機、App Group、プッシュ通知の `aps-environment`、配布用の署名は未対応です。
 - 利用目的の説明文は共通の既定の文です。

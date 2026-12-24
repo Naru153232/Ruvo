@@ -58,7 +58,9 @@ pub fn permissions(texts: &[String]) -> Vec<String> {
 		for (start, _) in text.match_indices(MARK) {
 			let name: String = text[start + MARK.len()..]
 				.chars()
-				.take_while(|letter| letter.is_ascii_uppercase() || matches!(letter, '_' | '0'..='9'))
+				.take_while(|letter| {
+					letter.is_ascii_uppercase() || matches!(letter, '_' | '0'..='9')
+				})
 				.collect();
 			let name = format!("android.permission.{name}");
 

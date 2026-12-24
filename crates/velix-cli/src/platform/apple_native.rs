@@ -158,8 +158,7 @@ fn install(
 	let own = |name: &str| -> Result<PathBuf> {
 		let copy = work.path().join(format!("_velix_{name}"));
 
-		fs::copy(sources.join(name), &copy)
-			.with_context(|| format!("{name} がありません"))?;
+		fs::copy(sources.join(name), &copy).with_context(|| format!("{name} がありません"))?;
 		Ok(copy)
 	};
 

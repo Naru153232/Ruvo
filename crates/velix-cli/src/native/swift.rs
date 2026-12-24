@@ -59,7 +59,11 @@ fn case(unit: &str, function: &NativeFunction) -> String {
 
 	match &function.result {
 		Some(kind) => {
-			let reply = if is_loose(kind) { "answer(any:" } else { "answer(" };
+			let reply = if is_loose(kind) {
+				"answer(any:"
+			} else {
+				"answer("
+			};
 
 			text.push_str(&format!(
 				"\t\t\t\t\tlet result: {kind} = {call}\n\t\t\t\t\treply.{reply}result)\n"
@@ -73,9 +77,8 @@ fn case(unit: &str, function: &NativeFunction) -> String {
 
 /// import された Swift のファイルごとに、受け口のクラスを作る。
 pub fn adapters(code: &NativeCode) -> String {
-	let mut text = String::from(
-		"// アプリの Swift の関数を呼ぶ受け口。CLI が作る。\nimport Foundation\n",
-	);
+	let mut text =
+		String::from("// アプリの Swift の関数を呼ぶ受け口。CLI が作る。\nimport Foundation\n");
 
 	for (unit, source) in code.sources(&[NativeLanguage::Swift]) {
 		let name = &unit.name;

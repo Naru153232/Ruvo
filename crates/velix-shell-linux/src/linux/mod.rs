@@ -17,6 +17,8 @@ mod keyboard;
 mod keys;
 mod os;
 mod picture;
+#[cfg(feature = "native")]
+mod power;
 mod requests;
 mod screen;
 mod settings;
@@ -34,6 +36,9 @@ pub enum Signal {
 	/// 開発サーバーから何か届いた。
 	#[cfg(feature = "development")]
 	Link,
+	/// アプリの C++ のコードか、バックグラウンド処理から何か届いた。
+	#[cfg(feature = "native")]
+	Native,
 	/// 支援技術からの問い合わせか操作。
 	Accessibility(accesskit_winit::Event),
 	/// デスクトップの設定を読んだか、設定が変わった。
@@ -68,6 +73,17 @@ fn start() -> Result<(), String> {
 	let mut app = App::new(events.create_proxy())?;
 
 	settings::watch(events.create_proxy());
+
+	#[cfg(feature = "native")]
+	{
+		let proxy = events.create_proxy();
+
+		velix_desktop::set_wake(move || {
+			// 画面のスレッドが終わっていれば、捨ててよい。
+			let _ = proxy.send_event(Signal::Native);
+		});
+	}
+
 	events
 		.run_app(&mut app)
 		.map_err(|error| format!("イベントループが止まりました: {error}"))?;

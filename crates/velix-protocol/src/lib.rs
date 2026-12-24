@@ -27,6 +27,13 @@ pub const DEV_URL_ENV: &str = "VELIX_DEV_URL";
 /// 開発サーバーのトークンを、デスクトップのホストに渡す環境変数。
 pub const TOKEN_ENV: &str = "VELIX_TOKEN";
 
+/// アプリの C++ のコードを入れた共有ライブラリ。CLI が作り、実行ファイルの隣に置く。
+pub const NATIVE_LIBRARY: &str = if cfg!(windows) {
+	"velix_app_native.dll"
+} else {
+	"libvelix_app_native.so"
+};
+
 /// 同じ開発ホストを使うプロジェクトを区別する値。実際のパスは端末へ送らない。
 pub const STORAGE_SCOPE_ENV: &str = "VELIX_STORAGE_SCOPE";
 

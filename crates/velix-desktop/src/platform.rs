@@ -51,6 +51,10 @@ pub trait Os {
 	fn native_modules(&self) -> &'static [&'static str] {
 		&[]
 	}
+
+	/// バックグラウンド処理の条件の調べ方。
+	#[cfg(feature = "native")]
+	fn conditions(&self) -> crate::Conditions;
 }
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
@@ -97,6 +101,8 @@ impl DesktopPlatform {
 			.zip(scope)
 			.and_then(|(base, scope)| velix_storage::FileStorage::for_project(base, &scope));
 
+		crate::background::set_conditions(os.conditions());
+
 		Self {
 			os,
 			started: Instant::now(),
@@ -113,6 +119,9 @@ impl DesktopPlatform {
 		let storage = os
 			.data_directory()
 			.and_then(|base| velix_storage::FileStorage::new(base, &format!("app-{_identifier}")));
+
+		#[cfg(feature = "native")]
+		crate::background::set_conditions(os.conditions());
 
 		Self {
 			os,
@@ -196,8 +205,13 @@ impl Platform for DesktopPlatform {
 
 	/// OS 固有の機能だけに対応する。
 	fn service_support(&self) -> ServiceSupport {
+		let own = self.os.native_modules();
+
 		ServiceSupport {
-			native: self.os.native_modules(),
+			#[cfg(feature = "native")]
+			native: crate::native::modules(own),
+			#[cfg(not(feature = "native"))]
+			native: own,
 			..ServiceSupport::default()
 		}
 	}
@@ -207,6 +221,13 @@ impl Platform for DesktopPlatform {
 		let ServiceRequest::Native(call) = request else {
 			return Err(DeviceError::Unavailable);
 		};
+
+		// 画面のスレッドを使わないものは、すぐに始める。結果は Host が受け取る。
+		#[cfg(feature = "native")]
+		if crate::native::owns(&call) {
+			crate::native::start(token, call);
+			return Ok(());
+		}
 
 		self.requests.borrow_mut().native.push((token, call));
 		Ok(())

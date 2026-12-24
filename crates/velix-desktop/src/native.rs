@@ -1,0 +1,239 @@
+//! アプリの C++ のコードと、バックグラウンド処理の呼び出しを、画面のスレッドの外で動かす。
+//!
+//! 主な機能
+//! - 実行ファイルの隣にある、CLI が作った共有ライブラリを開く
+//! - 結果と、続けて届く値をためて、画面のスレッドを起こす
+//!
+//! 結果はどのスレッドからも届く。C の関数には受け取り手を渡せないので、プロセスに一つだけの
+//! 待ち行列を使う。引数と戻り値は記録しない。
+
+use std::ffi::{CStr, CString, c_char, c_int};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+use velix_platform::{DeviceError, NativeCall, ServiceReply};
+
+use crate::background;
+
+/// C++ が結果を返す関数。status が 0 なら data は JSON、それ以外は失敗の種類。
+type Done = extern "C" fn(id: u64, status: c_int, data: *const c_char);
+/// C++ が続けて届く値を渡す関数。
+type Event = extern "C" fn(module: *const c_char, name: *const c_char, data: *const c_char);
+type Modules = unsafe extern "C" fn() -> *const c_char;
+type Start = unsafe extern "C" fn(u64, *const c_char, *const c_char, *const c_char, Done);
+type Listen = unsafe extern "C" fn(Event);
+
+/// アプリの機能の名前の始まり。CLI が付ける。
+const PREFIX: &str = "app_";
+
+/// 画面のスレッドに渡すもの。
+pub(crate) enum Outcome {
+	Reply(u64, Result<ServiceReply, DeviceError>),
+	Event {
+		module: String,
+		name: String,
+		data: String,
+	},
+}
+
+/// 画面のスレッドを起こす関数。
+type Wake = Box<dyn Fn() + Send>;
+
+/// まだ画面のスレッドが受け取っていないもの。
+struct Queue {
+	waiting: Vec<Outcome>,
+	wake: Option<Wake>,
+}
+
+static QUEUE: Mutex<Queue> = Mutex::new(Queue {
+	waiting: Vec::new(),
+	wake: None,
+});
+static LOADED: OnceLock<Option<Library>> = OnceLock::new();
+static NAMES: OnceLock<Vec<&'static str>> = OnceLock::new();
+
+/// 途中で失敗したスレッドがあっても、残りの結果は受け取れるようにする。
+fn queue() -> MutexGuard<'static, Queue> {
+	QUEUE.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+/// 画面のスレッドに渡すものを加える。どのスレッドからも呼べる。
+pub(crate) fn deliver(outcome: Outcome) {
+	let mut queue = queue();
+
+	queue.waiting.push(outcome);
+
+	// 二つ目からは、最初の知らせでまとめて受け取る。
+	if queue.waiting.len() == 1
+		&& let Some(wake) = &queue.wake
+	{
+		wake();
+	}
+}
+
+/// 画面のスレッドを起こす方法を決める。先に届いていたものがあれば、すぐに起こす。
+pub fn set_wake(wake: impl Fn() + Send + 'static) {
+	let mut queue = queue();
+
+	if !queue.waiting.is_empty() {
+		wake();
+	}
+
+	queue.wake = Some(Box::new(wake));
+}
+
+/// 届いたものをすべて受け取る。
+pub(crate) fn take() -> Vec<Outcome> {
+	std::mem::take(&mut queue().waiting)
+}
+
+/// 開いた共有ライブラリの関数。
+struct Library {
+	modules: Modules,
+	start: Start,
+}
+
+/// 共有ライブラリを一度だけ開く。C++ のコードがないアプリでは None。
+fn library() -> Option<&'static Library> {
+	LOADED.get_or_init(load).as_ref()
+}
+
+/// 実行ファイルの隣だけを探す。検索パスにある別のライブラリは開かない。
+fn load() -> Option<Library> {
+	let path = std::env::current_exe()
+		.ok()?
+		.with_file_name(velix_protocol::NATIVE_LIBRARY);
+
+	if !path.is_file() {
+		return None;
+	}
+
+	// SAFETY: アプリと一緒に CLI が作ったライブラリで、初期化の処理はアプリ自身のコードである。
+	let library = match unsafe { libloading::Library::new(&path) } {
+		Ok(library) => library,
+		Err(error) => {
+			eprintln!("[error] ネイティブコードを読み込めません: {error}");
+			return None;
+		}
+	};
+
+	// SAFETY: cpp/bridge.cpp が、各名前で同じ引数の C の関数を公開している。
+	let found = unsafe {
+		let modules = library.get::<Modules>(b"velix_native_modules\0").ok()?;
+		let start = library.get::<Start>(b"velix_native_start\0").ok()?;
+		let listen = library.get::<Listen>(b"velix_native_listen\0").ok()?;
+
+		// event は 'static な関数で、C++ は保持して任意のスレッドから呼ぶ。
+		listen(event);
+		Library {
+			modules: *modules,
+			start: *start,
+		}
+	};
+
+	// 動いているスレッドと関数を残すため、終了まで閉じない。
+	std::mem::forget(library);
+	Some(found)
+}
+
+/// 使える機能の名前。`own` はホストの OS だけの機能。
+pub(crate) fn modules(own: &[&'static str]) -> &'static [&'static str] {
+	NAMES.get_or_init(|| {
+		let mut names = own.to_vec();
+
+		names.push(background::MODULE);
+
+		if let Some(library) = library() {
+			// SAFETY: C++ は解放しない、NUL で終わる文字列を返す。
+			let listed = unsafe { CStr::from_ptr((library.modules)()) };
+			let listed: Vec<String> = serde_json::from_slice(listed.to_bytes()).unwrap_or_default();
+
+			// 名前は起動中に一度だけ確保し、終了まで解放しない。
+			names.extend(
+				listed
+					.into_iter()
+					.filter(|name| name.starts_with(PREFIX))
+					.map(|name| &*Box::leak(name.into_boxed_str())),
+			);
+		}
+
+		names
+	})
+}
+
+/// 画面のスレッドの外で処理する機能か。違うものはホストが処理する。
+pub(crate) fn owns(call: &NativeCall) -> bool {
+	call.module == background::MODULE || call.module.starts_with(PREFIX)
+}
+
+/// 呼び出しを始める。結果は必ず [`take`] で受け取る。
+pub(crate) fn start(token: u64, call: NativeCall) {
+	if call.module == background::MODULE {
+		background::start(token, call);
+		return;
+	}
+
+	if let Err(error) = start_code(token, call) {
+		deliver(Outcome::Reply(token, Err(error)));
+	}
+}
+
+/// C++ の関数に渡す。
+fn start_code(token: u64, call: NativeCall) -> Result<(), DeviceError> {
+	let library = library().ok_or(DeviceError::Unavailable)?;
+	let text = |value: String| CString::new(value).map_err(|_| DeviceError::Invalid);
+	let (module, method, args) = (text(call.module)?, text(call.method)?, text(call.args)?);
+
+	// SAFETY: 文字列は呼び出しの間だけ有効で、C++ は戻る前に複製する。done は 'static な関数である。
+	unsafe { (library.start)(token, module.as_ptr(), method.as_ptr(), args.as_ptr(), done) };
+	Ok(())
+}
+
+/// C++ の失敗の番号を、共通の失敗に変える。
+fn failure(status: c_int) -> DeviceError {
+	match status {
+		1 => DeviceError::Unavailable,
+		3 => DeviceError::Invalid,
+		_ => DeviceError::Io,
+	}
+}
+
+/// NUL で終わる文字列を複製する。null か、UTF-8 でなければ None。
+///
+/// # Safety
+///
+/// `text` は null か、呼び出しの間有効な NUL 終端の文字列であること。
+unsafe fn copy(text: *const c_char) -> Option<String> {
+	if text.is_null() {
+		return None;
+	}
+
+	// SAFETY: 呼び出し元が条件を満たす。
+	unsafe { CStr::from_ptr(text) }
+		.to_str()
+		.ok()
+		.map(str::to_owned)
+}
+
+/// C++ のスレッドから呼ばれ、結果を加える。
+extern "C" fn done(id: u64, status: c_int, data: *const c_char) {
+	let result = if status == 0 {
+		// SAFETY: C++ は呼び出しの間だけ有効な文字列を渡す。
+		unsafe { copy(data) }
+			.map(ServiceReply::Json)
+			.ok_or(DeviceError::Corrupt)
+	} else {
+		Err(failure(status))
+	};
+
+	deliver(Outcome::Reply(id, result));
+}
+
+/// C++ の任意のスレッドから呼ばれ、続けて届く値を加える。
+extern "C" fn event(module: *const c_char, name: *const c_char, data: *const c_char) {
+	// SAFETY: C++ は呼び出しの間だけ有効な文字列を渡す。
+	let (module, name, data) = unsafe { (copy(module), copy(name), copy(data)) };
+
+	if let (Some(module), Some(name), Some(data)) = (module, name, data) {
+		deliver(Outcome::Event { module, name, data });
+	}
+}

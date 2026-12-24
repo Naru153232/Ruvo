@@ -7,6 +7,7 @@
 //!
 //! コンパイラを動かすのは、各 OS のドライバー (platform) が受け持つ。
 
+pub mod cpp;
 pub mod jvm;
 pub mod swift;
 
@@ -17,7 +18,7 @@ use std::process::Command;
 use anyhow::{Context, Result, ensure};
 use sha2::{Digest, Sha256};
 use velix_compiler::{
-	NativeLanguage, NativeSource, NativeUnit, UpdateSet, native_files, native_jars,
+	NativeLanguage, NativeSource, NativeUnit, UpdateSet, native_files, native_headers, native_jars,
 };
 
 use crate::config::Config;
@@ -147,6 +148,10 @@ impl NativeCode {
 			files.extend(self.jars());
 		}
 
+		if languages.contains(&NativeLanguage::Cpp) {
+			files.extend(native_headers(&self.root));
+		}
+
 		for name in [velix_compiler::CONFIG_FILE] {
 			let path = self.root.join(name);
 
@@ -187,7 +192,9 @@ impl NativeCode {
 
 		eprintln!("{platform} のネイティブコードをコンパイルしています");
 		fs::create_dir_all(&parent)?;
-		let work = tempfile::Builder::new().prefix("build-").tempdir_in(&parent)?;
+		let work = tempfile::Builder::new()
+			.prefix("build-")
+			.tempdir_in(&parent)?;
 		let stage = work.path().join("host");
 
 		fs::create_dir(&stage)?;

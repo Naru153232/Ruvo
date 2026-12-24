@@ -8,8 +8,10 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "velix-desktop/development"]
+development = ["storage", "files", "native", "velix-desktop/development"]
 packaged = []
+# アプリの C++ のコードと、バックグラウンド処理。
+native = ["velix-desktop/native"]
 storage = ["velix-desktop/storage"]
 files = ["velix-desktop/files"]
 
