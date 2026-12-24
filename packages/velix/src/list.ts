@@ -27,6 +27,9 @@ export type VirtualListProps<T> = Omit<ElementProps["view"], "children"> & {
 	overscan?: number;
 };
 
+/** 大きさが確定した行の位置と、それより前の見積もりとの差の累計。`extra` は1つ多い。 */
+type Measured = { indices: number[]; extra: number[] };
+
 type MeasureEvent = { width: number; height: number; stopPropagation(): void };
 
 /**
@@ -71,20 +74,100 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	/** 確定した大きさ。まだなければ見積もり。 */
 	const sizeAt = (index: number): number => itemSize ?? sizes.get(keyAt(index)) ?? estimate;
 
-	/** `from` 以上 `to` 未満の行の大きさの合計。 */
-	const span = (from: number, to: number): number => {
-		if (itemSize !== undefined) {
-			return (to - from) * itemSize;
+	/** 行の key から位置を引く表。行を作るたびに全件を見ないよう、items が変わったときだけ作る。 */
+	const [cache] = useState(() => ({
+		items: null as readonly T[] | null,
+		positions: null as Map<Key, number> | null,
+		estimate: 0,
+		measured: null as Measured | null,
+	}));
+
+	if (cache.items !== items || cache.estimate !== estimate) {
+		cache.items = items;
+		cache.estimate = estimate;
+		cache.positions = null;
+		cache.measured = null;
+	}
+
+	/** key の行の位置。今の items にない key は -1。 */
+	const positionOf = (key: Key): number => {
+		if (!keyOf) {
+			return typeof key === "number" && key < count ? key : -1;
 		}
 
-		let total = 0;
+		if (!cache.positions) {
+			const positions = new Map<Key, number>();
 
-		for (let index = from; index < to; index++) {
-			total += sizeAt(index);
+			for (let index = 0; index < count; index++) {
+				positions.set(keyAt(index), index);
+			}
+
+			cache.positions = positions;
 		}
 
-		return total;
+		return cache.positions.get(key) ?? -1;
 	};
+
+	/** 大きさが確定した行を位置の順に並べ、見積もりとの差の累計を持つ。 */
+	const measured = (): Measured => {
+		if (cache.measured) {
+			return cache.measured;
+		}
+
+		const rows: Array<[number, number]> = [];
+
+		for (const [key, size] of sizes) {
+			const index = positionOf(key);
+
+			if (index >= 0) {
+				rows.push([index, size]);
+			}
+		}
+
+		rows.sort((a, b) => a[0] - b[0]);
+
+		const indices = rows.map(([index]) => index);
+		const extra = [0];
+
+		for (const [, size] of rows) {
+			extra.push(extra.at(-1)! + size - estimate);
+		}
+
+		cache.measured = { indices, extra };
+
+		return cache.measured;
+	};
+
+	/** `index` より前の確定した行の、見積もりとの差の合計。 */
+	const extraBefore = (index: number): number => {
+		const { indices, extra } = measured();
+		let low = 0;
+		let high = indices.length;
+
+		while (low < high) {
+			const middle = (low + high) >>> 1;
+
+			if (indices[middle]! < index) {
+				low = middle + 1;
+			} else {
+				high = middle;
+			}
+		}
+
+		return extra[low]!;
+	};
+
+	/** 行の先頭の位置。 */
+	const offsetOf = (index: number): number => {
+		if (itemSize !== undefined) {
+			return index * itemSize;
+		}
+
+		return index * estimate + extraBefore(index);
+	};
+
+	/** `from` 以上 `to` 未満の行の大きさの合計。 */
+	const span = (from: number, to: number): number => offsetOf(to) - offsetOf(from);
 
 	/** `from` から `step` の向きに、見える範囲を覆う行の数。端で1行はみ出す分を足す。 */
 	const covering = (from: number, step: 1 | -1): number => {
@@ -126,15 +209,21 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			return Math.max(Math.floor(offset / itemSize), 0);
 		}
 
-		let index = 0;
-		let bottom = 0;
+		// 行の先頭の位置は番号の順に増えるので、二分探索で探す。
+		let low = 0;
+		let high = Math.max(count - 1, 0);
 
-		while (index < count - 1 && bottom + sizeAt(index) <= offset) {
-			bottom += sizeAt(index);
-			index++;
+		while (low < high) {
+			const middle = (low + high + 1) >>> 1;
+
+			if (offsetOf(middle) <= offset) {
+				low = middle;
+			} else {
+				high = middle - 1;
+			}
 		}
 
-		return index;
+		return low;
 	};
 
 	/** 主な向きの大きさを style にする。 */
@@ -154,6 +243,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 
 					if (sizes.get(key) !== size) {
 						sizes.set(key, size);
+						cache.measured = null;
 						setMeasured((version) => version + 1);
 					}
 				},
