@@ -14,7 +14,7 @@ use std::rc::Rc;
 use serde_json::Value;
 use velix_platform::{NodeId, Size, TextSystem, Viewport};
 
-use crate::css::style::{ContainerType, Display, LayoutStyle, Style};
+use crate::css::style::{ContainerType, Display, LayoutStyle, Position, Style};
 use crate::css::value::Length;
 use crate::text::build_items;
 use crate::tree::Tree;
@@ -212,6 +212,10 @@ impl Layouter<'_> {
 			None => self.flex(id, &style.layout, constraint, &edges),
 		};
 		// 高さも調べるコンテナは、中身がないものとして高さを決める。
+		if style.text.rtl {
+			self.mirror(id, &edges, constraint.width);
+		}
+
 		let output = if style.layout.container == ContainerType::Size && constraint.height.is_none()
 		{
 			let height = (edges.y()).clamp(constraint.min_height, constraint.max_height);
@@ -230,6 +234,43 @@ impl Layouter<'_> {
 		}
 		cache.measured.push((constraint, output));
 		output
+	}
+
+	/// 右から左の向きにする。左から右で配置した子を、左右反対の位置へ移す。
+	/// 左右の余白と指定は、反対側にならないように補正する。
+	fn mirror(&mut self, id: NodeId, edges: &Edges, width: f32) {
+		let inner = (width - edges.x()).max(0.0);
+		let frame = edges.side(3) - edges.side(1);
+
+		for item in self.items(id).iter() {
+			match *item {
+				Item::Run(index) => {
+					let rect = &mut self.node(id).layout.runs[index].rect;
+
+					rect.x = width - rect.x - rect.width + frame;
+				}
+				Item::Node(child) => {
+					let layout = &self.tree.nodes[&child].style.layout;
+
+					if layout.is_out_of_flow() {
+						continue;
+					}
+
+					let side = |at: usize| layout.margin[at].map_or(0.0, |m| m.resolve(inner));
+					let inset = |at: usize| layout.inset[at].map(|value| value.resolve(inner));
+					let shifted = match layout.position {
+						Position::Relative => inset(3)
+							.or_else(|| inset(1).map(|value| -value))
+							.unwrap_or(0.0),
+						_ => 0.0,
+					};
+					let correction = frame + side(3) - side(1) + 2.0 * shifted;
+					let rect = &mut self.node(child).layout.rect;
+
+					rect.x = width - rect.x - rect.width + correction;
+				}
+			}
+		}
 	}
 
 	/// 子を持たない要素の、中身の高さを返す。

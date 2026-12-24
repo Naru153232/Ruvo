@@ -68,6 +68,7 @@ fn copy_property(style: &mut Style, name: &str, from: &Style) -> Applied {
 			style.text.line_height_factor = from.text.line_height_factor;
 		}
 		"text-align" => style.text.align = from.text.align,
+		"direction" => style.text.rtl = from.text.rtl,
 		"white-space" => style.text.white_space = from.text.white_space,
 		"cursor" => style.text.cursor = from.text.cursor,
 		"user-select" => style.text.no_select = from.text.no_select,
