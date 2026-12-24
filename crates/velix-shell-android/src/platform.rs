@@ -182,6 +182,33 @@ impl Platform for AndroidPlatform {
 		self.services.write_clipboard(text)
 	}
 
+	/// 組み込んだ再生機能を返す。背面での再生は宣言していないので、Engine が止める。
+	#[cfg(feature = "media")]
+	fn media_support(&self) -> velix_platform::MediaSupport {
+		velix_platform::MediaSupport {
+			audio: cfg!(feature = "audio") && self.services.supports_media(),
+			video: false,
+			background: false,
+		}
+	}
+
+	/// 準備を Java に頼む。
+	#[cfg(feature = "media")]
+	fn open_media(
+		&mut self,
+		id: u64,
+		_kind: velix_platform::MediaKind,
+		source: velix_platform::MediaSource,
+	) -> Result<(), velix_platform::DeviceError> {
+		self.services.open_media(id, &source)
+	}
+
+	/// 開いた再生に指示する。
+	#[cfg(feature = "media")]
+	fn control_media(&mut self, id: u64, command: velix_platform::MediaCommand) {
+		self.services.control_media(id, command);
+	}
+
 	/// 同梱時に位置取得を選んだホストでのみ Java の機能を確認する。
 	#[cfg(feature = "location")]
 	fn supports_location(&self) -> bool {
@@ -296,6 +323,11 @@ impl Platform for AndroidPlatform {
 
 		self.requests.borrow_mut().images.push((id, Ok(image)));
 		true
+	}
+
+	/// SVG を描画命令に直す。
+	fn read_svg(&mut self, data: &[u8]) -> Option<Result<velix_platform::VectorImage, String>> {
+		Some(velix_svg::parse(data))
 	}
 
 	/// 使わなくなった画像を記録する。

@@ -72,6 +72,15 @@ interface HostCallbacks {
 	/** ウィジェットの表示を差し替える。0 は成功、1 は設定にない名前、2 は失敗。 */
 	int updateWidget(String name, String content);
 
+	/** 音声と動画を再生できる構成かを返す。 */
+	boolean supportsMedia();
+
+	/** 再生の準備を始める。data が null なら url から読む。受け付けなければ false。 */
+	boolean openMedia(long id, String url, byte[] data);
+
+	/** 開いた再生に指示する。番号の意味は velix-platform の media.rs と同じ。 */
+	void controlMedia(long id, int command, double value);
+
 	/** 指定した種類の触覚フィードバックをビューに依頼する。 */
 	boolean impact(int style);
 

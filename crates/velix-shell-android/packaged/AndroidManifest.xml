@@ -5,6 +5,8 @@
 	android:versionCode="1"
 	android:versionName="0.1.0">
 	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+	<!-- 音声を https から読むアプリだけが通信の権限を持つ。 -->
+	<!-- VELIX_INTERNET -->
 	<!-- VELIX_LOCAL_NOTIFICATIONS -->
 	<!-- VELIX_APPROXIMATE_LOCATION -->
 	<application

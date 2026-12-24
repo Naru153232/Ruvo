@@ -42,6 +42,7 @@ impl Request {
 				Platform::Web
 					| Platform::Macos
 					| Platform::Linux
+					| Platform::Windows
 					| Platform::Ios
 					| Platform::Android
 			),
@@ -96,6 +97,7 @@ impl Request {
 			location: features.location,
 			camera: features.camera,
 			biometrics: features.biometrics,
+			audio: features.audio,
 			widgets: if features.widgets {
 				&self.config.widgets
 			} else {
@@ -124,6 +126,7 @@ pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
 		Platform::Web,
 		Platform::Macos,
 		Platform::Linux,
+		Platform::Windows,
 		Platform::Ios,
 		Platform::Android,
 	] {
@@ -162,6 +165,7 @@ pub struct CompiledApp<'a> {
 	pub camera: bool,
 	/// 生体認証を使う。
 	pub biometrics: bool,
+	pub audio: bool,
 	/// 中身を送る処理を含むアプリのウィジェット。
 	pub widgets: &'a [crate::config::Widget],
 	pub resources: Vec<u8>,
@@ -200,7 +204,7 @@ pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
 		Platform::Android => "apk",
 		Platform::Ios | Platform::Macos => "app",
 		Platform::Web => "html",
-		Platform::Linux => "folder",
+		Platform::Linux | Platform::Windows => "folder",
 		_ => anyhow::bail!("{} には配布ホストがありません", platform.name()),
 	};
 
@@ -234,6 +238,7 @@ mod tests {
 			location: false,
 			camera: false,
 			biometrics: false,
+			audio: false,
 			widgets: &[],
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",

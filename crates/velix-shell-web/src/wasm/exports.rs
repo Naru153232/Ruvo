@@ -7,8 +7,8 @@ use std::cell::RefCell;
 
 use velix_engine::{Motion, SelectionEnd};
 use velix_platform::{
-	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, Point, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, Size, TextSelection, Viewport, WheelEvent,
+	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, PenInput, Point, PointerButton,
+	PointerEvent, PointerKind, PointerPhase, Size, TextSelection, Viewport, WheelEvent,
 };
 
 use super::app::App;
@@ -22,7 +22,7 @@ thread_local! {
 }
 
 /// アプリに処理をさせ、終わってから入力欄の変化をブラウザに反映する。
-fn with_app<R: Default>(force_text_input: bool, work: impl FnOnce(&mut App) -> R) -> R {
+pub(super) fn with_app<R: Default>(force_text_input: bool, work: impl FnOnce(&mut App) -> R) -> R {
 	let (result, update, selection) = APP.with(|slot| {
 		// Engine の処理中に同期で届いたイベントは、二重に借用できないので捨てる。
 		let Ok(mut slot) = slot.try_borrow_mut() else {
@@ -250,6 +250,9 @@ extern "C" fn velix_pointer(
 	y: f32,
 	button: i32,
 	modifier_bits: u32,
+	pressure: f32,
+	tilt_x: f32,
+	tilt_y: f32,
 ) {
 	let phase = match phase {
 		0 => PointerPhase::Down,
@@ -276,6 +279,11 @@ extern "C" fn velix_pointer(
 		y,
 		button,
 		modifiers: modifiers(modifier_bits),
+		pen: PenInput {
+			pressure,
+			tilt_x,
+			tilt_y,
+		},
 	};
 	// 入力欄を押したら、戻る前にブラウザの入力欄へフォーカスする。
 	// キーボードを閉じた後に同じ欄をもう一度押したときも、入力を再開する。

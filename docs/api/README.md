@@ -35,7 +35,7 @@ export default function App(): JSX.Element {
 | `Button` | `onPress` が押下を受ける。`disabled` で操作を停止する |
 | `Input` | `value` と `onInput` で入力を管理する。`event.value` が編集後の値。`type`、`placeholder`、`disabled` を指定できる |
 | `TextArea` | 複数行の入力欄。[使い方](../use/text-area.md)。自動入力や確定キーは[入力欄の補助](../use/input-hints.md) |
-| `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる |
+| `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる。[SVG](../use/svg.md) はすべてのホストで使える |
 | `Row` / `Column` | 子を横、縦に並べる |
 | `ScrollView` | 収まらない中身をスクロールする。`horizontal` で横向き。大きさは親か CSS で決める |
 | `VirtualList` | 長い一覧の見えている行だけを作る。[使い方](../use/virtual-list.md) |
@@ -47,6 +47,7 @@ export default function App(): JSX.Element {
 | `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
 | `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
 | `ContextMenu` | 右クリックか長押しでメニューを開く。[使い方](../use/context-menu.md) |
+| `onGestureStart` など | 拡大と回転、ペンの筆圧と傾き。[使い方](../use/gestures.md) |
 | `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
@@ -126,6 +127,8 @@ function play(): void {
 [おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
 
 [外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。
+
+[音声の再生](../use/audio.md) では `Audio.load()` で、同梱した音声と https の音声を再生します。
 
 [ウィジェット](../use/widgets.md) に `Widgets`、[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
 

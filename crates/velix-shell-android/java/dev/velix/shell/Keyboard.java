@@ -4,6 +4,7 @@
  * 主な機能
  * - キーボードの種類の指定と、出し入れ
  * - IME に伝える選択範囲と変換中の範囲
+ * - 確定キー、大文字化、自動修正の指定
  */
 package dev.velix.shell;
 
@@ -23,9 +24,13 @@ final class Keyboard {
 
 	private final VelixView view;
 	private final InputMethodManager manager;
+	private final Autofill autofill;
 
 	/** 編集中の欄の種類。編集中でなければ -1。 */
 	private int kind = -1;
+
+	/** アプリが指定した入力の補助。並びは src/output.rs の encode_hints と同じ。 */
+	private int hints;
 
 	private VelixInputConnection connection;
 
@@ -35,6 +40,12 @@ final class Keyboard {
 		Context context = view.getContext();
 
 		manager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+		autofill = new Autofill(view);
+	}
+
+	/** 自動入力の窓口を返す。 */
+	Autofill autofill() {
+		return autofill;
 	}
 
 	/** 編集中の欄があるかを返す。 */
@@ -83,6 +94,7 @@ final class Keyboard {
 
 		if (changed) {
 			kind = output[Native.OUT_INPUT_KIND];
+			hints = output[Native.OUT_INPUT_HINTS];
 		}
 
 		if (changed || (flags & Native.RESTART_INPUT) != 0) {
@@ -97,6 +109,14 @@ final class Keyboard {
 			manager.hideSoftInputFromWindow(view.getWindowToken(), 0);
 		} else if (isEditing() && (changed || (flags & Native.SHOW_KEYBOARD) != 0)) {
 			manager.showSoftInput(view, 0);
+		}
+
+		if (changed) {
+			int field = isEditing() ? output[Native.OUT_FIELD] : 0;
+
+			autofill.enter(field, hints & 0xff, inputType());
+		} else if ((flags & (Native.RESTART_INPUT | Native.SELECTION)) != 0) {
+			autofill.changed();
 		}
 	}
 
@@ -135,11 +155,44 @@ final class Keyboard {
 			return InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
 		}
 
+		text |= capitalization() | correction();
 		return (kind & MULTILINE) != 0 ? text | InputType.TYPE_TEXT_FLAG_MULTI_LINE : text;
+	}
+
+	/** 大文字にする所を選ぶ。文章以外では、指定がなければ何もしない。 */
+	private int capitalization() {
+		switch (hints >> 12 & 0xf) {
+			case 0: return (kind & 0xff) == 0 ? InputType.TYPE_TEXT_FLAG_CAP_SENTENCES : 0;
+			case 2: return InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+			case 3: return InputType.TYPE_TEXT_FLAG_CAP_WORDS;
+			case 4: return InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS;
+			default: return 0;
+		}
+	}
+
+	/** 自動修正の有無を選ぶ。指定がなければ、欄の種類からキーボードが決める。 */
+	private int correction() {
+		switch (hints >> 16 & 0xf) {
+			case 1: return InputType.TYPE_TEXT_FLAG_AUTO_CORRECT;
+			case 2: return InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+			default: return 0;
+		}
 	}
 
 	/** 実行キーの表示を選ぶ。 */
 	private int imeAction() {
+		// 複数行の欄でも、改行以外の表示を指定されたら実行キーを出す。
+		switch (hints >> 8 & 0xf) {
+			case 1: return EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_ENTER_ACTION;
+			case 2: return EditorInfo.IME_ACTION_DONE;
+			case 3: return EditorInfo.IME_ACTION_GO;
+			case 4: return EditorInfo.IME_ACTION_NEXT;
+			case 5: return EditorInfo.IME_ACTION_PREVIOUS;
+			case 6: return EditorInfo.IME_ACTION_SEARCH;
+			case 7: return EditorInfo.IME_ACTION_SEND;
+			default: break;
+		}
+
 		if ((kind & MULTILINE) != 0) {
 			return EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_ENTER_ACTION;
 		}

@@ -14,7 +14,7 @@ use std::rc::Rc;
 use serde_json::Value;
 use velix_platform::{NodeId, Size, TextSystem, Viewport};
 
-use crate::css::style::{Display, LayoutStyle, Style};
+use crate::css::style::{ContainerType, Display, LayoutStyle, Style};
 use crate::css::value::Length;
 use crate::text::build_items;
 use crate::tree::Tree;
@@ -210,6 +210,18 @@ impl Layouter<'_> {
 				self.grid(id, &style.layout, constraint, &edges)
 			}
 			None => self.flex(id, &style.layout, constraint, &edges),
+		};
+		// 高さも調べるコンテナは、中身がないものとして高さを決める。
+		let output = if style.layout.container == ContainerType::Size && constraint.height.is_none()
+		{
+			let height = (edges.y()).clamp(constraint.min_height, constraint.max_height);
+
+			Output {
+				height,
+				baseline: height,
+			}
+		} else {
+			output
 		};
 		let cache = &mut self.node(id).layout.cache;
 		cache.current = Some((constraint, output));

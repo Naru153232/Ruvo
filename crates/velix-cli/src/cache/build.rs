@@ -46,19 +46,26 @@ impl Build {
 		self.optimize = Some(mode);
 		self.features = NativeFeatures {
 			storage: requested.storage
-				&& matches!(self.platform, "ios" | "android" | "macos" | "linux"),
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows"
+				),
 			files: requested.files
-				&& matches!(self.platform, "ios" | "android" | "macos" | "linux"),
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows"
+				),
 			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
 			camera: requested.camera && matches!(self.platform, "ios" | "android"),
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),
-			widgets: requested.widgets && self.platform == "android",
+			widgets: requested.widgets && matches!(self.platform, "ios" | "android" | "macos"),
 			notifications: requested.notifications
 				&& matches!(self.platform, "ios" | "macos" | "android"),
 			network: requested.network && matches!(self.platform, "ios" | "macos"),
 			secrets: requested.secrets && matches!(self.platform, "ios" | "macos"),
 			biometrics: requested.biometrics && matches!(self.platform, "ios" | "macos"),
 			share: requested.share && matches!(self.platform, "ios" | "macos"),
+			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
@@ -149,6 +156,10 @@ impl Build {
 			if used {
 				features.push_str(name);
 			}
+		}
+
+		if self.features.audio {
+			features.push_str(",audio");
 		}
 
 		if self.features.widgets {

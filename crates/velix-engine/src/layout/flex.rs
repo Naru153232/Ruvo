@@ -4,17 +4,20 @@
 
 use std::ops::Range;
 
-use velix_platform::{NodeId, Rect, Size};
+use velix_platform::{NodeId, Rect, Size, TextAlign};
 
 use super::intrinsic::Fit;
 use super::{Constraint, Edges, Item, Layouter, Output, outer_size};
-use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Overflow, Wrap};
+
+use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Outer, Overflow, Wrap};
 
 /// 並べ方。長さは主軸(並べる向き)と交差軸で表す。
 struct Flow {
 	row: bool,
 	reverse: bool,
 	block: bool,
+	/// ブロックの子に `inline-block` などがあり、行に並べる。
+	lines: bool,
 	wrap: Wrap,
 	justify: Justify,
 	align_content: Justify,
@@ -45,6 +48,8 @@ struct Child {
 	frozen: bool,
 	/// 指定された交差軸の大きさ。
 	fixed_cross: Option<f32>,
+	/// 同じ行にほかの子を置かない。
+	alone: bool,
 	/// 交差軸の最小と最大。
 	cross_limits: (Option<f32>, Option<f32>),
 	cross: f32,
@@ -116,6 +121,7 @@ impl Flow {
 					Direction::RowReverse | Direction::ColumnReverse
 				),
 			block,
+			lines: false,
 			wrap: if block { Wrap::NoWrap } else { style.wrap },
 			justify: if block {
 				Justify::Start
@@ -164,6 +170,20 @@ impl Layouter<'_> {
 		edges: &Edges,
 	) -> Output {
 		let mut flow = Flow::new(style, constraint, edges);
+
+		if flow.block && self.has_inline_box(id) {
+			flow.row = true;
+			flow.lines = true;
+			flow.wrap = Wrap::Wrap;
+			flow.align_items = Align::Baseline;
+			flow.align_content = Justify::Start;
+			flow.justify = match self.style(id).text.align {
+				TextAlign::Center => Justify::Center,
+				TextAlign::End => Justify::End,
+				_ => Justify::Start,
+			};
+		}
+
 		let mut children = self.prepare(id, &flow);
 		let mut lines = break_lines(&children, &flow);
 		if !flow.row && flow.inner[1].is_none() {
@@ -201,6 +221,18 @@ impl Layouter<'_> {
 			edges.side(0) + top
 		});
 		Output { height, baseline }
+	}
+
+	/// 行に並べる箱の子があるかを返す。
+	pub(super) fn has_inline_box(&mut self, id: NodeId) -> bool {
+		self.items(id).iter().any(|item| match item {
+			Item::Node(child) => {
+				let layout = &self.tree.nodes[child].style.layout;
+
+				layout.outer != Outer::Block && !layout.is_out_of_flow()
+			}
+			Item::Run(_) => false,
+		})
 	}
 
 	/// 並びに入る子の、伸び縮みする前の大きさを求める。
@@ -271,13 +303,24 @@ impl Layouter<'_> {
 			cross_limits: limits[cross],
 			cross: fixed_cross.unwrap_or(0.0),
 			baseline: 0.0,
+			alone: flow.lines && matches!(item, Item::Node(_)) && style.outer == Outer::Block,
 			style,
 		};
 		if !flow.row {
 			child.cross = self.column_width(id, &child, flow);
 		}
 		if explicit.is_none() {
-			child.base = self.content_main(id, &child, flow);
+			child.base = match flow.lines {
+				true => {
+					let available = (flow.width() - sum(child.main_margin)).max(0.0);
+
+					match child.alone {
+						true => available,
+						false => self.fit_width(id, child.item, available),
+					}
+				}
+				false => self.content_main(id, &child, flow),
+			};
 		}
 		// 小さい `flex-basis` でも、中身より小さくはしない。
 		if child.style.basis.is_some() && child.min.is_none() && !flow.block {
@@ -571,7 +614,9 @@ fn break_lines(children: &[Child], flow: &Flow) -> Vec<Line> {
 	let mut length = 0.0;
 	for (index, child) in children.iter().enumerate() {
 		let next = child.outer_main();
-		if index > start && length + flow.main_gap + next > inner + 0.01 {
+		let broken = child.alone || (index > start && children[index - 1].alone);
+
+		if index > start && (broken || length + flow.main_gap + next > inner + 0.01) {
 			lines.push(new(start..index));
 			start = index;
 			length = next;

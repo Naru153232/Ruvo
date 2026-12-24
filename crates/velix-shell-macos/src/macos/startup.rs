@@ -13,12 +13,14 @@ use std::sync::Arc;
 
 #[cfg(feature = "development")]
 use dispatch2::{DispatchQueue, MainThreadBound};
-#[cfg(feature = "development")]
+#[cfg(any(feature = "development", feature = "media"))]
+use objc2::Message;
+#[cfg(any(feature = "development", feature = "media"))]
 use objc2::rc::Weak;
 use objc2::runtime::NSObjectProtocol;
 use objc2::{DefinedClass, sel};
 #[cfg(feature = "development")]
-use objc2::{MainThreadMarker, MainThreadOnly, Message};
+use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes};
 #[cfg(feature = "development")]
@@ -50,6 +52,8 @@ impl HostView {
 
 		match Host::new(
 			viewport,
+			#[cfg(feature = "media")]
+			self.media_players(),
 			#[cfg(feature = "development")]
 			link.clone(),
 		) {
@@ -113,6 +117,18 @@ impl HostView {
 		// SAFETY: メインスレッドの実行ループに登録する。定数の参照は変更されない。
 		unsafe { link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
 		*self.ivars().display_link.borrow_mut() = Some(link);
+	}
+
+	/// 再生の変化を Engine に届ける部品を作る。
+	#[cfg(feature = "media")]
+	fn media_players(&self) -> velix_media_apple::Players {
+		let view = Weak::from_retained(&self.retain());
+
+		velix_media_apple::Players::new(Box::new(move |id, event| {
+			if let Some(view) = view.load() {
+				view.drive(|host| host.engine.media_event(id, event));
+			}
+		}))
 	}
 
 	/// 開発サーバーへの接続を始める。

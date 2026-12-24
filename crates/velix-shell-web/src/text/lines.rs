@@ -22,6 +22,8 @@ pub(super) struct Run {
 	/// 段落の左端からの位置。
 	pub x: f32,
 	pub width: f32,
+	/// 両端揃えで、このまとまりの後に空けた幅。
+	pub gap: f32,
 	/// 書く向きの深さ。奇数なら右から左へ書く。
 	pub level: u8,
 	/// 元の文字列の代わりに描く文字。省略記号だけに使う。
@@ -142,6 +144,7 @@ impl<'a> Source<'a> {
 					range,
 					x: 0.0,
 					width,
+					gap: 0.0,
 					level,
 					replacement: None,
 				});
@@ -303,6 +306,7 @@ fn arrange(runs: &mut [Run], gap: impl Fn(usize) -> f32) -> f32 {
 
 		// 右から左へ書くまとまりの後は、見た目では左にある。
 		run.x = if run.is_rtl() { x + gap } else { x };
+		run.gap = gap;
 		x += run.width + gap;
 	}
 
@@ -345,10 +349,13 @@ fn truncate<M: Measure>(
 		return;
 	}
 
+	let mut used: f32 = line.runs.iter().map(|run| run.width).sum();
+
 	while let Some(run) = line.runs.pop() {
+		used -= run.width;
+
 		let style = source.style(run.span);
 		let mark = measure.width(style, ELLIPSIS);
-		let used: f32 = line.runs.iter().map(|run| run.width).sum();
 		let room = max_width - used - mark;
 		let text = &source.text[run.range.clone()];
 		let kept = fitting_prefix(text, room, |part| measure.width_once(style, part));

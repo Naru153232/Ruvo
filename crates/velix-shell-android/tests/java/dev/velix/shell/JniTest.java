@@ -95,6 +95,22 @@ final class JniTest implements HostCallbacks {
 		return 2;
 	}
 
+	/** 再生は含めない。 */
+	@Override
+	public boolean supportsMedia() {
+		return false;
+	}
+
+	/** 再生は受け付けない。 */
+	@Override
+	public boolean openMedia(long id, String url, byte[] data) {
+		return false;
+	}
+
+	/** 開いた再生はない。 */
+	@Override
+	public void controlMedia(long id, int command, double value) {}
+
 	/** この JVM では端末を使わずテスト専用の応答を返せる。 */
 	@Override
 	public boolean supportsLocation() {
@@ -398,7 +414,8 @@ final class JniTest implements HostCallbacks {
 		check("入力欄へ戻る", true, Native.activate(id, 2));
 		check("読み上げの値", true, Native.semantics(id).contains("貼り付け"));
 		check("ホイール", false, Native.scroll(id, new float[] {1, 1, 0, 1, 64, 64, 2}));
-		Native.resize(id, new float[] {800, 400, 2, 0, 0, 0, 0, 100, 1, 0}, true, false);
+		Native.resize(id, new float[] {800, 400, 2, 0, 0, 0, 0, 100, 1, 0, 0, 0, 0, 0, 0, 0},
+				true, false);
 		Native.destroy(id);
 	}
 

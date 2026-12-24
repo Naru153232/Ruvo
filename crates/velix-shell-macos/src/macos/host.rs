@@ -37,11 +37,14 @@ impl Host {
 	/// Engine を作る。SDK が起動時に読むため、画面の大きさは決まっている必要がある。
 	pub fn new(
 		viewport: Viewport,
+		#[cfg(feature = "media")] media: velix_media_apple::Players,
 		#[cfg(feature = "development")] link: Option<Rc<DevLink>>,
 	) -> Result<Self, ScriptError> {
 		let requests = Rc::<RefCell<Requests>>::default();
 		let platform = MacPlatform::new(
 			requests.clone(),
+			#[cfg(feature = "media")]
+			media,
 			#[cfg(feature = "development")]
 			link,
 		);

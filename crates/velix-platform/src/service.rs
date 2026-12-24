@@ -76,7 +76,7 @@ pub enum ServiceReply {
 
 impl HttpRequest {
 	/// https の宛先だけを許す。利用者情報、断片、エスケープしていない文字は受け付けない。
-	fn valid_url(url: &str) -> bool {
+	pub fn valid_url(url: &str) -> bool {
 		let Some(rest) = url.strip_prefix("https://") else {
 			return false;
 		};

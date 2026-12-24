@@ -28,6 +28,9 @@ const LINE_HEIGHT = 16;
  * @property {number} y 縦位置
  * @property {number} button 変化したボタン。なければ -1
  * @property {number} modifiers 押されている修飾キー
+ * @property {number} pressure ペンの筆圧。0 から 1。ペン以外は 0
+ * @property {number} tiltX ペンの横の傾き（度）
+ * @property {number} tiltY ペンの縦の傾き（度）
  */
 
 /**
@@ -61,6 +64,7 @@ export function wheelPixels(delta, mode, pageSize) {
  * @param {{ onPointer: (input: PointerInput) => void, onWheel: (input: WheelInput) => void, isMenuUsed: () => boolean }} handlers 通知先
  */
 export function watchPointer(canvas, handlers) {
+	const isApple = /Mac/.test(navigator.platform);
 	/** @type {string} 長押しのメニューをタッチのときだけ止めるために覚えておく。 */
 	let lastType = "mouse";
 	/**
@@ -89,10 +93,19 @@ export function watchPointer(canvas, handlers) {
 		}
 
 		const kind = KINDS[/** @type {keyof typeof KINDS} */ (event.pointerType)] ?? KINDS.mouse;
-		const { pointerId: id, button } = event;
+		const { pointerId: id } = event;
+		// macOS では、Control を押しながらのクリックが右クリックになる。
+		const button = isApple && event.button === 0 && event.ctrlKey ? 2 : event.button;
 		const modifiers = modifierBits(event);
 
-		handlers.onPointer({ phase, id, kind, button, modifiers, ...locate(event) });
+		const pen = {
+			// ブラウザは、マウスや指にも決まった筆圧を返す。
+			pressure: kind === KINDS.pen ? event.pressure : 0,
+			tiltX: event.tiltX ?? 0,
+			tiltY: event.tiltY ?? 0,
+		};
+
+		handlers.onPointer({ phase, id, kind, button, modifiers, ...pen, ...locate(event) });
 	};
 
 	canvas.addEventListener("pointerdown", forward(POINTER_DOWN));

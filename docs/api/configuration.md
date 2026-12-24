@@ -34,7 +34,7 @@ export default defineConfig({
 | `version` | 0.1.0 | Apple の短縮版番号と Android の versionName。0 を除き先頭ゼロのない 3 組の数字 |
 | `icon` | 各 OS の標準 | 配布版のアイコン。プロジェクト内の正方形の PNG（192 画素以上、1024 を推奨）。macOS、iOS、Android に使う |
 | `splash` | 空の起動画面 | iOS と Android の起動画面。`image` はプロジェクト内の PNG で 3 倍の解像度として中央に置く。`backgroundColor` は `#RRGGBB`（省略時は白）。Android 12 以降は画像が OS の起動画面の丸い枠に収まるので、余白を持たせる |
-| `widgets` | なし | Android の同梱版の[ウィジェット](../use/widgets.md)。`name`、`title`、`size` の一覧を 8 個まで |
+| `widgets` | なし | Android、iOS、macOS の同梱版の[ウィジェット](../use/widgets.md)。`name`、`title`、`size` の一覧を 8 個まで |
 | `appId` | dev.velix.app.local、macOS は末尾に .macos | Apple と Android の識別子。英字で始まる英数字の区間を 2 個以上、ピリオドでつなぐ。開発ホストの ID は予約済み |
 | `platforms` | 全対象 | `dev` と `build` の対象を制限する。省略時の起動対象は Mac なら macOS、ほかは Web。対象外ならリスト先頭を使う |
 | `development.hotReload` | true | false で保存の監視を停止する。初回の変換と接続は行う |

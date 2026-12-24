@@ -23,11 +23,17 @@ export type Engine = {
 		secrets?: boolean;
 		biometrics?: boolean;
 		share?: boolean;
+		audio?: boolean;
+		video?: boolean;
 		widgets?: boolean;
 	}>;
 	deviceId?: number;
+	/** 音声と動画の再生に最後に付けた番号。 */
+	mediaId?: number;
 	storageScope?: string;
 	deviceResult?(payload: { id: number; value: string | null; error?: string }): void;
+	/** 開いている音声と動画の変化を受け取る。 */
+	mediaEvent?(payload: { id: number; type: string; [name: string]: unknown }): void;
 	onEvent(handler: (id: number, type: string, payload: any) => unknown): void;
 	/** 起動時の viewport。以後の変化は `viewport` イベントで届く。 */
 	viewport?: Partial<Viewport>;

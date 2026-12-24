@@ -10,6 +10,8 @@
 
 #[cfg(feature = "camera")]
 mod camera;
+#[cfg(feature = "media")]
+mod media;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -31,7 +33,7 @@ use velix_platform::{
 
 use crate::host::Host;
 use crate::keys;
-use crate::motion::{Motion, Pointer, wheel};
+use crate::motion::{self, Motion, Pointer, wheel};
 use crate::output::ENCODED_SIZE;
 use crate::picture::upright;
 use crate::services::{Image, Services, Surface};
@@ -276,6 +278,28 @@ impl Services for JavaServices {
 			)?
 			.v()
 		});
+	}
+
+	/// 再生を含む構成かを Java に問い合わせる。
+	#[cfg(feature = "media")]
+	fn supports_media(&self) -> bool {
+		media::available(self)
+	}
+
+	/// 準備を Java に頼む。
+	#[cfg(feature = "media")]
+	fn open_media(
+		&self,
+		id: u64,
+		source: &velix_platform::MediaSource,
+	) -> std::result::Result<(), DeviceError> {
+		media::open(self, id, source)
+	}
+
+	/// 開いた再生に指示する。
+	#[cfg(feature = "media")]
+	fn control_media(&self, id: u64, command: velix_platform::MediaCommand) {
+		media::control(self, id, command);
 	}
 
 	/// システムの撮影機能の有無を返す。
@@ -737,6 +761,11 @@ simple_entries! {
 		accuracy: f64, timestamp: jlong) |host| host.location_result(
 			token, code, latitude, longitude, accuracy, timestamp
 		);
+	/// 再生の変化を、同じビューの Engine に渡す。
+	#[cfg(feature = "media")]
+	fn media_event(media: jlong, kind: jint, value: f64, width: jint, height: jint) |host| {
+		host.media_event(media, kind, value, width, height)
+	};
 	/// 許可画面や投稿の結果を同じビューに属する Engine だけに伝える。
 	#[cfg(feature = "notifications")]
 	fn notification_result(token: jlong, code: jint) |host| host.notification_result(token, code);
@@ -881,7 +910,7 @@ pub extern "system" fn motion<'a>(
 		};
 		// 端末 ID と座標を一対一で対応させ、途中で欠けた入力は捨てる。
 		let (kinds, tail) = kinds.as_chunks::<2>();
-		let (positions, unused) = positions.as_chunks::<2>();
+		let (positions, unused) = positions.as_chunks::<5>();
 
 		if !tail.is_empty() || !unused.is_empty() || kinds.len() != positions.len() {
 			return Ok(());
@@ -903,6 +932,7 @@ pub extern "system" fn motion<'a>(
 					tool: kind[1],
 					x: position[0],
 					y: position[1],
+					pen: motion::pen(kind[1], position[2], position[3], position[4]),
 				})
 				.collect(),
 		};
@@ -1172,6 +1202,22 @@ pub extern "system" fn text_selection<'a>(
 		Ok(true)
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 編集中の欄のキャレットの位置を `area` に書く。編集中でなければ 0 にする。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn caret<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	area: JFloatArray<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let values = with_host(id, |host| host.caret()).flatten();
+
+		area.set_region(env, 0, &values.unwrap_or_default())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// 選択範囲のつまみを動かし始める。

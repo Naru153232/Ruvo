@@ -3,10 +3,10 @@
 use velix_platform::{NodeId, Point, Rect, Viewport};
 
 use crate::css::style::{Display, Overflow, Position};
-use crate::paint::{fixed_nodes, fixed_origin, paint_order};
+use crate::paint::{fixed_nodes, fixed_origin, paint_order, stretch};
 use crate::selection::TextPoint;
 use crate::text::Run;
-use crate::tree::Tree;
+use crate::tree::{Node, Tree};
 
 /// 点の下にあるもの。
 pub struct Hit {
@@ -45,6 +45,16 @@ fn shift(point: Point, x: f32, y: f32) -> Point {
 	}
 }
 
+/// 端より先へ引いて伸ばした中身の上の点を、伸ばす前の位置に戻す。
+fn unstretch(node: &Node, point: Point) -> Option<Point> {
+	let rect = node.layout.rect;
+
+	match stretch(node, Rect::new(0.0, 0.0, rect.width, rect.height)) {
+		Some(matrix) => Some(matrix.invert()?.apply(point)),
+		None => Some(point),
+	}
+}
+
 /// 要素と子孫から探す。`point` は、変形する前の枠の左上からの位置。
 fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<Hit> {
 	let node = &tree.nodes[&id];
@@ -55,7 +65,7 @@ fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<Hit> {
 		return None;
 	}
 
-	let point = match style.paint.transform.is_empty() {
+	let point = match !style.paint.has_transform() {
 		true => point,
 		false => {
 			let matrix = style.paint.transform_matrix(rect.width, rect.height);
@@ -70,7 +80,7 @@ fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<Hit> {
 	}
 
 	let scroll = node.layout.offset();
-	let inner = shift(point, -scroll.x, -scroll.y);
+	let inner = shift(unstretch(node, point)?, -scroll.x, -scroll.y);
 	let child = paint_order(tree, id).into_iter().rev().find_map(|child| {
 		let at = tree.nodes[&child].layout.rect;
 
@@ -146,7 +156,7 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 		let node = &tree.nodes[&id];
 		let rect = node.layout.rect;
 
-		if !node.style.paint.transform.is_empty() {
+		if node.style.paint.has_transform() {
 			let matrix = node.style.paint.transform_matrix(rect.width, rect.height);
 
 			point = matrix.invert()?.apply(point);
@@ -156,6 +166,7 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 			let scroll = node.layout.offset();
 			let at = tree.nodes[child].layout.rect;
 
+			point = unstretch(node, point)?;
 			point = shift(point, at.x - scroll.x, at.y - scroll.y);
 		}
 	}

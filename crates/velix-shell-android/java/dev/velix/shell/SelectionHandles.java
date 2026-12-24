@@ -76,7 +76,8 @@ final class SelectionHandles extends ActionMode.Callback2 {
 		if (pressing) {
 			closeMenu();
 		} else {
-			showMenu();
+			// 選択を消すタップでは、次の描画までに選択がなくなるので、メニューは出ない。
+			view.postOnAnimation(this::showMenu);
 		}
 	}
 
@@ -235,6 +236,13 @@ final class SelectionHandles extends ActionMode.Callback2 {
 		if (area[5] > area[1]) {
 			bounds.left = 0;
 			bounds.right = view.getWidth();
+		}
+
+		// 終わりのつまみは行の下に出るので、メニューがつまみを隠さないように含める。
+		ImageView end = handles[END];
+
+		if (end != null && end.getDrawable() != null) {
+			bounds.bottom += end.getDrawable().getIntrinsicHeight();
 		}
 	}
 }

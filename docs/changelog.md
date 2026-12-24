@@ -7,6 +7,9 @@
 ### アプリを作る人向け
 
 - [通知](api/notifications.md)の日時指定、取り消し、バッジ、押したときの受け取りに対応しました。押すと、OS のリンクと同じ経路で画面が開きます。ビルドとテストは行っていません。
+- `velix/device` の [Audio](use/audio.md) で、同梱した音声ファイルと https の音声を再生できるようにしました。iOS、Android、macOS、Web に対応し、使うアプリだけに再生の処理と Android の通信の権限が入ります。ビルド、テスト、再生の確認は行っていません。
+- iOS の入力欄で、長押しの選択と、切り取り、コピー、貼り付けのメニューに対応しました。ビルドとテストは行っていません。
+- Win32 で動く [Windows のホスト](../crates/velix-shell-windows/README.md) を追加し、`velix dev windows` と `velix build windows` につなぎました。日本語入力は IMM32 でつなぎ、読み上げは未実装です。Windows の環境がないため、ビルド、テスト、画面の確認は行っていません。
 - Wayland と X11 で動く [Linux のホスト](../crates/velix-shell-linux/README.md) を追加し、`velix dev linux` と `velix build linux` につなぎました。ビルド、テスト、画面の確認は行っていません。
 - iPad のトラックパッドで、指を離した後の慣性と端での跳ね返りに対応しました。ビルドとテストは行っていません。
 - `velix.config.ts` の `links` に書いた[リンク](api/router.md)から、iOS、macOS、Android の同梱版の画面を開けるようにしました。ネイティブでは画面の履歴を保存し、次の起動で戻します。ビルドとテストは行っていません。
@@ -17,13 +20,14 @@
 - 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](decisions/text-editing.md)を追加しました。macOS のキーとメニューから使えます。ほかのホストへの接続はホストごとに行います。
 - `.velix/cache/compiler` に変換結果を保存し、`dev`、`check`、`build` の次の起動で同じ入力の変換を省きます。`check` と `build` は型検査と変換を同時に進めます。
 - 文字の選択を端までドラッグすると、自動でスクロールするようにしました。
+- Web 以外でも [SVG の画像](use/svg.md)を表示できるようにしました。文字、マスク、フィルターなどは未対応です。ビルドとテストは行っていません。
 - 共通エンジンで、[表示した文字の選択とコピー](use/text-selection.md)に対応しました。CSS の `user-select` で選べないようにできます。指での選択と各ホストのメニューへの接続は未対応です。ビルドとテストは行っていません。
 - 要素を深く重ねた画面で、スタックの小さいスレッドが異常終了する問題を直しました。根から 256 段を超える要素は表示せず、警告を出します。
 - 入力欄で右から左へ書く文字を右に寄せ、左右のキーで見た目の向きにキャレットが動くようにしました。Web は未対応です。
 - 共通エンジンに[複数行の入力欄](decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。macOS の改行と行の移動のキーから使えます。
 - Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
 - [機密情報の保存](use/secure-storage.md)、[生体認証](use/biometrics.md)、[共有](use/share.md)の SDK とテスト用の代役を追加しました。iOS と macOS のホスト、Web の共有につながります。ホストのビルドと動作の確認は行っていません。
-- Android の同梱版で、`View` と `Text` で書いた内容を[ホーム画面のウィジェット](use/widgets.md)に表示できるようにしました。押すとアプリが開きます。ビルドと表示の確認は行っていません。
+- Android、iOS シミュレーター、macOS の同梱版で、`View` と `Text` で書いた内容を[ホーム画面のウィジェット](use/widgets.md)に表示できるようにしました。押すとアプリが開きます。ビルドと表示の確認は行っていません。
 - [Network.request()](use/network.md) を追加しました。https の宛先と文字列をやり取りでき、中止、時間切れ、大きさの上限に対応します。Web、iOS、macOS で使えます。iOS と macOS のビルドと動作の確認は行っていません。
 - [Location.current()](api/location.md) と[いまの座標](../examples/location/src/App.tsx) を追加しました。Web と、Android・iOS・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
 - `require` と `module.exports` で書かれた [CommonJS のファイルと npm パッケージ](compiler.md)を読み込めます。文字列をそのまま書いた `require` が対象です。テストと実行は行っていません。

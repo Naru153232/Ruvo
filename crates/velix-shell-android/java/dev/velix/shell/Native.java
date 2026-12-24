@@ -12,13 +12,15 @@ package dev.velix.shell;
 /** Rust 側の関数。Android の型を使わないので、JVM だけでも試験できる。 */
 final class Native {
 	/** takeOutput が書く配列の長さ。src/output.rs の ENCODED_SIZE と同じ値にする。 */
-	static final int OUTPUT_SIZE = 8;
+	static final int OUTPUT_SIZE = 9;
 
 	/** takeOutput の配列の並び。 */
 	static final int OUT_FLAGS = 0;
 	static final int OUT_WAKE_DELAY = 1;
 	static final int OUT_INPUT_KIND = 2;
 	static final int OUT_SELECTION = 3;
+	static final int OUT_INPUT_HINTS = 7;
+	static final int OUT_FIELD = 8;
 
 	/** OUT_FLAGS の印。src/output.rs と同じ値にする。 */
 	static final int FRAME = 1;
@@ -95,6 +97,9 @@ final class Native {
 	 */
 	static native boolean textSelection(long id, float[] area);
 
+	/** 編集中の欄のキャレットの左、上、幅、高さを、物理ピクセルで書く。編集中でなければ 0 にする。 */
+	static native void caret(long id, float[] area);
+
 	/** 選択範囲の先頭か末尾のつまみを動かし始める。 */
 	static native void holdSelection(long id, boolean start);
 
@@ -113,6 +118,10 @@ final class Native {
 
 	/** 撮影結果の小さな画素列を一度だけ渡す。失敗時には画素を付けない。 */
 	static native void captureResult(long id, long token, int code, int width, int height, byte[] pixels);
+
+	/** 再生の変化を渡す。番号の意味は velix-platform の media.rs と同じ。 */
+	static native void mediaEvent(long id, long media, int kind, double value, int width,
+			int height);
 
 	/** 許可照会、許可画面、通知投稿の結果を、依頼元に一度だけ返す。 */
 	static native void notificationResult(long id, long token, int code);
