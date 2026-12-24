@@ -87,6 +87,7 @@ impl Workspace {
 		command
 			.env("VELIX_HOME", self.root().join("home"))
 			.env("VELIX_SOURCE", self.root().join("source"))
+			.env("VELIX_LANG", "ja")
 			.args(args);
 
 		command

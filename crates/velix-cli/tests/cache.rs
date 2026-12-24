@@ -12,6 +12,7 @@ use sha2::{Digest, Sha256};
 fn run(root: &Path, args: &[&str]) -> Output {
 	Command::new(env!("CARGO_BIN_EXE_velix"))
 		.env("VELIX_HOME", root)
+		.env("VELIX_LANG", "ja")
 		.arg("cache")
 		.args(args)
 		.arg("--json")

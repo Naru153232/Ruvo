@@ -9,6 +9,7 @@ fn run(dir: &Path, args: &[&str]) -> Output {
 	Command::new(env!("CARGO_BIN_EXE_velix"))
 		.current_dir(dir)
 		.env_remove("VELIX_SOURCE")
+		.env("VELIX_LANG", "ja")
 		.args(args)
 		.output()
 		.expect("CLI を起動できません")

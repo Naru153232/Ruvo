@@ -1,5 +1,8 @@
 //! `velix` コマンドの入口と引数の定義。
 
+// 出力の置き換えのマクロを使えるように、ほかのモジュールより先に読み込む。
+#[macro_use]
+mod i18n;
 mod args;
 mod branding;
 mod cache;
@@ -29,13 +32,14 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use args::{Cli, Command};
-use clap::Parser;
+use clap::{CommandFactory, FromArgMatches};
 
 use platform::{LaunchOptions, Platform};
 
 /// 失敗は1行で表示して終了コード 1 にする。
 fn main() {
-	let cli = Cli::parse();
+	let matches = i18n::localize(Cli::command()).get_matches();
+	let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
 	let json = cli.command.json_name();
 
 	if let Err(error) = run(cli) {

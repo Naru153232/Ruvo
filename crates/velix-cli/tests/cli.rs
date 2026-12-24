@@ -53,6 +53,7 @@ fn velix(source: &Path, home: &Path) -> Command {
 	let mut command = Command::new(env!("CARGO_BIN_EXE_velix"));
 
 	command.env("VELIX_HOME", home).env("VELIX_SOURCE", source);
+	command.env("VELIX_LANG", "ja");
 	command
 }
 
