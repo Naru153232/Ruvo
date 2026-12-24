@@ -56,8 +56,8 @@ fn run(receiver: &Receiver<(u64, NativeCall)>) {
 
 		match received {
 			Ok((token, call)) => {
-				let result = handle(&call, &mut watching)
-					.map(|value| ServiceReply::Json(value.to_string()));
+				let result =
+					handle(&call, &mut watching).map(|value| ServiceReply::Json(value.to_string()));
 
 				deliver(Outcome::Reply(token, result));
 			}

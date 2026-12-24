@@ -31,8 +31,8 @@ fn battery() -> (Option<f64>, &'static str) {
 		return (None, "unknown");
 	}
 
-	let level = (status.BatteryLifePercent <= 100)
-		.then(|| f64::from(status.BatteryLifePercent) / 100.0);
+	let level =
+		(status.BatteryLifePercent <= 100).then(|| f64::from(status.BatteryLifePercent) / 100.0);
 	let state = if status.BatteryFlag & 8 != 0 {
 		"charging"
 	} else if status.ACLineStatus == OFFLINE {
