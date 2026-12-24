@@ -108,6 +108,14 @@ final class VelixView extends SurfaceView
 
 	/** 通信、機密情報、生体認証、共有の窓口。使わない種類は実装クラスをコンパイルしない。 */
 	interface Service {
+		/** ホストがセンサーと端末の状態を受け持つ機能の名前か。 */
+		static boolean ownsDevice(String module) {
+			return "motion".equals(module) || "system".equals(module);
+		}
+
+		/** 画面が隠れている間は、続けて届く値を止める。 */
+		default void setHidden(boolean hidden) {}
+
 		/** 結果の番号。src/bridge/service.rs と同じ値にする。 */
 		int OK = 0;
 		int CANCELLED = 1;
@@ -204,6 +212,8 @@ final class VelixView extends SurfaceView
 	private final Widgets widgets;
 	/** 通信、機密情報、生体認証、共有の順。使わないものは null。 */
 	private final Service[] services;
+	/** センサーと端末の状態。使わないアプリでは null。 */
+	private final Service device;
 	private final Media media;
 	private final Overlays overlays;
 	private final Accessibility accessibility;
@@ -259,6 +269,7 @@ final class VelixView extends SurfaceView
 			DeviceFeatures.clipboardData(this, context, handler),
 			DeviceFeatures.appNative(this, context, handler),
 		};
+		device = DeviceFeatures.device(this, context, handler);
 		media = DeviceFeatures.media(this, context, handler);
 		overlays = media == null ? null : DeviceFeatures.overlays(this, context, media);
 		accessibility = new Accessibility(this);
@@ -279,6 +290,11 @@ final class VelixView extends SurfaceView
 	/** アプリの状態を伝える。 */
 	void setLifecycle(int state) {
 		lifecycle = state;
+
+		if (device != null) {
+			device.setHidden(state == Native.BACKGROUND);
+		}
+
 		Native.lifecycle(host, state);
 
 		if (positioning != null && state == Native.ACTIVE) {
@@ -341,6 +357,10 @@ final class VelixView extends SurfaceView
 		}
 
 		fold.close();
+
+		if (device != null) {
+			device.close();
+		}
 
 		for (Service service : services) {
 			if (service != null) {
@@ -850,7 +870,15 @@ final class VelixView extends SurfaceView
 	public String nativeModules() {
 		Service code = services[services.length - 1];
 
-		return code == null || finished ? "[]" : code.modules();
+		String names = code == null || finished ? "[]" : code.modules();
+
+		if (device == null || finished) {
+			return names;
+		}
+
+		String own = "\"motion\",\"system\"";
+
+		return names.length() <= 2 ? "[" + own + "]" : "[" + own + "," + names.substring(1);
 	}
 
 	/** アプリのネイティブコードが続けて送る値を Engine に渡す。終了した後の値は捨てる。 */
@@ -866,12 +894,22 @@ final class VelixView extends SurfaceView
 	/** 種類ごとの窓口に渡す。内容は記録しない。 */
 	@Override
 	public boolean startService(int kind, long token, String request) {
-		if (kind < 0 || kind >= services.length || services[kind] == null || finished) {
+		boolean own = kind == services.length - 1 && device != null;
+
+		if (kind < 0 || kind >= services.length || (services[kind] == null && !own) || finished) {
 			return false;
 		}
 
 		try {
-			return services[kind].start(token, new org.json.JSONObject(request));
+			org.json.JSONObject body = new org.json.JSONObject(request);
+
+			// センサーと端末の状態は、アプリのコードより先にホストの窓口が受ける。
+			if (kind == services.length - 1 && device != null
+					&& Service.ownsDevice(body.optString("module"))) {
+				return device.start(token, body);
+			}
+
+			return services[kind].start(token, body);
 		} catch (org.json.JSONException invalid) {
 			return false;
 		}

@@ -64,7 +64,7 @@ node --experimental-strip-types scripts/verify-examples.ts "$cli"
 for feature in android-fold android-input-hints android-screen android-text-selection \
 	app-review background-tasks binary-files biometrics calendar canvas clipboard contacts \
 	context-menu css-filters file-picker gestures haptics live-activities motion network \
-	notifications photos purchases push secure-storage share system virtual-list \
+	notifications photos purchases push secure-storage share system events virtual-list \
 	windows-features; do
 	node --experimental-strip-types "scripts/verify-$feature.ts"
 done
