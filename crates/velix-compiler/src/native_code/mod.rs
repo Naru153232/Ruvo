@@ -7,6 +7,7 @@
 //!
 //! ネイティブコードの変換はそれぞれのコンパイラに任せ、ここでは関数の宣言だけを読む。
 
+mod decl;
 mod parse;
 mod types;
 
@@ -16,6 +17,8 @@ use std::path::{Path, PathBuf};
 
 use crate::script::{self, Script};
 use crate::{Diagnostic, Diagnostics, diagnostics, resolve};
+
+pub use decl::{NativeField, NativeShape, NativeType};
 
 /// ホストの機能名の前置き。SDK の機能と重ならないようにする。
 const PREFIX: &str = "app_";
@@ -102,6 +105,8 @@ pub struct NativeSource {
 	/// Java と Kotlin のパッケージ。
 	pub package: Option<String>,
 	pub functions: Vec<NativeFunction>,
+	/// 同じファイルの構造体と列挙型。
+	pub types: Vec<NativeType>,
 	/// 診断の行と列を求めるためのソース。
 	text: String,
 }
@@ -155,6 +160,7 @@ impl NativeUnit {
 				path,
 				package: parsed.package,
 				functions: parsed.functions,
+				types: parsed.types,
 				text,
 			});
 		}
@@ -253,6 +259,15 @@ impl NativeUnit {
 	/// エディターと型検査が読む宣言。
 	fn declarations(&self) -> String {
 		let mut text = String::from(MARKER);
+		let mut named: Vec<&str> = Vec::new();
+
+		// 言語ごとに同じ名前の型があれば、先の実装のものを使う。
+		for item in self.sources.iter().flat_map(|source| &source.types) {
+			if !named.contains(&item.name.as_str()) {
+				named.push(&item.name);
+				text.push_str(&item.declaration());
+			}
+		}
 
 		for function in self.functions() {
 			let parameters: Vec<String> = function
