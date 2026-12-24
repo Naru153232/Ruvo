@@ -5,7 +5,7 @@
 #[cfg(any(feature = "picker", feature = "clipboard"))]
 use base64::{Engine, prelude::BASE64_STANDARD};
 use jni::errors::{Result as JniResult, ThrowRuntimeExAndDefault};
-use jni::objects::{JByteArray, JClass, JString};
+use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 use serde_json::{Value, json};
@@ -48,6 +48,7 @@ pub(super) fn support(services: &JavaServices) -> ServiceSupport {
 		picker: flags & (1 << PICKER) != 0,
 		clipboard: flags & (1 << CLIPBOARD) != 0,
 		native: modules(services),
+		websocket: cfg!(feature = "websocket"),
 	}
 }
 
@@ -145,6 +146,8 @@ fn encode(request: ServiceRequest, scope: &str) -> (i32, Value) {
 		// 組み込まない構成では Engine が受け付けない。
 		#[cfg(not(feature = "picker"))]
 		ServiceRequest::ExportFile { .. } => (PICKER, Value::Null),
+		// `start` が Java に渡す前に受け持つ。
+		ServiceRequest::Socket(_) => (NATIVE, Value::Null),
 		ServiceRequest::Native(call) => (
 			NATIVE,
 			json!({"module": call.module, "method": call.method, "args": call.args}),
@@ -159,6 +162,11 @@ pub(super) fn start(
 	request: ServiceRequest,
 	scope: &str,
 ) -> Result<(), DeviceError> {
+	#[cfg(feature = "websocket")]
+	let request = match request {
+		ServiceRequest::Socket(op) => return socket(services, token, op),
+		other => other,
+	};
 	let (kind, request) = encode(request, scope);
 	let accepted = services.call(|env, callbacks| {
 		let request = env.new_string(request.to_string())?;
@@ -182,8 +190,67 @@ pub(super) fn start(
 		.ok_or(DeviceError::Busy)
 }
 
+/// 接続は Rust で受け持ち、結果だけを Java を通して UI スレッドに戻す。
+#[cfg(feature = "websocket")]
+fn socket(
+	services: &JavaServices,
+	token: u64,
+	op: velix_platform::SocketOp,
+) -> Result<(), DeviceError> {
+	// 別のスレッドから呼ぶので、窓口への参照を依頼ごとに持つ。
+	let (vm, callbacks) = services
+		.call(|env, callbacks| Ok((env.get_java_vm()?, env.new_global_ref(callbacks)?)))
+		.ok_or(DeviceError::Io)?;
+	let target = JavaServices { vm, callbacks };
+
+	velix_websocket::start(token, op, move |reply| {
+		let (code, text) = match reply {
+			Ok(ServiceReply::Json(text)) => (0, Some(text)),
+			Ok(_) => (0, None),
+			Err(error) => (failure_code(error), None),
+		};
+
+		target.call(|env, callbacks| {
+			let body = match &text {
+				Some(text) => JObject::from(env.byte_array_from_slice(text.as_bytes())?),
+				None => JObject::null(),
+			};
+
+			env.call_method(
+				callbacks,
+				jni_str!("socketResult"),
+				jni_sig!((jlong, jint, jboolean, [byte]) -> void),
+				&[
+					JValue::Long(token as i64),
+					JValue::Int(code),
+					JValue::Bool(text.is_some()),
+					JValue::Object(&body),
+				],
+			)?
+			.v()
+		});
+	})
+}
+
+/// [`failure`] の逆。
+#[cfg(feature = "websocket")]
+fn failure_code(error: DeviceError) -> jint {
+	match error {
+		DeviceError::Cancelled => 1,
+		DeviceError::Denied => 2,
+		DeviceError::Unavailable => 3,
+		DeviceError::Timeout => 4,
+		DeviceError::TooLarge => 5,
+		DeviceError::Corrupt => 6,
+		_ => 7,
+	}
+}
+
 /// 対応する返事を受け付けなくする。
 pub(super) fn cancel(services: &JavaServices, token: u64) {
+	#[cfg(feature = "websocket")]
+	velix_websocket::cancel(token);
+
 	services.call(|env, callbacks| {
 		env.call_method(
 			callbacks,

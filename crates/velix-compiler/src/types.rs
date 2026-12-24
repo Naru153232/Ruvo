@@ -16,6 +16,8 @@ pub struct NativeFeatures {
 	pub location: bool,
 	/// 通信を行う実装を使うか。
 	pub network: bool,
+	/// WebSocket の接続を使うか。
+	pub websocket: bool,
 	/// OS の鍵の保管場所を使うか。
 	pub secrets: bool,
 	pub biometrics: bool,

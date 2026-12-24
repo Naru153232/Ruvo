@@ -31,6 +31,7 @@
 		"./network-data": "./src/network-data.ts",
 		"./network-mock": "./src/network-mock.ts",
 		"./network-web": "./src/network-web.ts",
+		"./websocket": "./src/websocket.ts",
 		"./prompt": "./src/prompt.ts",
 		"./secrets": "./src/secrets.ts",
 		"./secret-data": "./src/secret-data.ts",

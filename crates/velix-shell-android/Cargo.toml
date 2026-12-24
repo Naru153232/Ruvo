@@ -8,7 +8,7 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["svg", "storage", "files", "haptics", "notifications", "camera", "location", "audio", "video", "network", "secrets", "biometrics", "share", "picker", "clipboard", "native", "dep:velix-dev-client"]
+development = ["svg", "storage", "files", "haptics", "notifications", "camera", "location", "audio", "video", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "dep:velix-dev-client"]
 packaged = []
 # SVG の素材を含むアプリだけに入れる。
 svg = ["dep:velix-svg"]
@@ -19,6 +19,7 @@ notifications = []
 camera = []
 location = []
 network = ["services"]
+websocket = ["services", "dep:velix-websocket"]
 secrets = ["services"]
 biometrics = ["services"]
 share = ["services"]
@@ -51,6 +52,7 @@ velix-protocol.workspace = true
 velix-render-cpu.workspace = true
 velix-svg = { workspace = true, optional = true }
 velix-text-parley.workspace = true
+velix-websocket = { workspace = true, optional = true }
 velix-storage = { workspace = true, optional = true }
 
 [dev-dependencies]

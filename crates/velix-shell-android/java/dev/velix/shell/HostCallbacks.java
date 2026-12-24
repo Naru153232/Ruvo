@@ -73,6 +73,9 @@ interface HostCallbacks {
 	/** 番号の合う依頼を取り消す。 */
 	void cancelService(long token);
 
+	/** WebSocket の結果を受け取る。どのスレッドから呼んでもよい。json が false なら値はない。 */
+	void socketResult(long token, int code, boolean json, byte[] body);
+
 	/** 端末が通知に対応するかを許可状態とは独立に確認する。 */
 	boolean supportsNotifications();
 

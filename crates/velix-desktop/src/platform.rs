@@ -213,6 +213,7 @@ impl Platform for DesktopPlatform {
 		ServiceSupport {
 			network: cfg!(feature = "network"),
 			picker: cfg!(feature = "picker"),
+			websocket: cfg!(feature = "websocket"),
 			#[cfg(feature = "native")]
 			native: crate::native::modules(own),
 			#[cfg(not(feature = "native"))]
@@ -233,6 +234,12 @@ impl Platform for DesktopPlatform {
 			ServiceRequest::Native(call) => call,
 			#[cfg(feature = "network")]
 			ServiceRequest::Http(request) => return crate::network::start(token, request),
+			#[cfg(feature = "websocket")]
+			ServiceRequest::Socket(op) => {
+				return velix_websocket::start(token, op, move |reply| {
+					crate::native::deliver(crate::native::Outcome::Reply(token, reply));
+				});
+			}
 			#[cfg(feature = "picker")]
 			request @ (ServiceRequest::PickFile(_) | ServiceRequest::ExportFile { .. }) => {
 				return crate::picker::start(token, request);
@@ -253,6 +260,9 @@ impl Platform for DesktopPlatform {
 
 	/// まだ渡していない呼び出しは取り消す。
 	fn cancel_service(&mut self, token: u64) {
+		#[cfg(feature = "websocket")]
+		velix_websocket::cancel(token);
+
 		self.requests
 			.borrow_mut()
 			.native

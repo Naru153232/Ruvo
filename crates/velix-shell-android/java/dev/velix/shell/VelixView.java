@@ -946,6 +946,13 @@ final class VelixView extends SurfaceView
 		flush();
 	}
 
+	/** 接続のスレッドから呼ばれるので、UI スレッドに渡し直す。 */
+	@Override
+	public void socketResult(long token, int code, boolean json, byte[] body) {
+		// 6 は JSON の値、-1 は値のない成功。
+		handler.post(() -> serviceResult(token, code, json ? 6 : -1, 0, null, body));
+	}
+
 	/** 通知サービスが使えることを OS の許可と区別する。 */
 	@Override
 	public boolean supportsNotifications() {

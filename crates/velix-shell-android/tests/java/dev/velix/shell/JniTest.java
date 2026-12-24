@@ -183,6 +183,11 @@ final class JniTest implements HostCallbacks {
 	public void cancelService(long token) {
 	}
 
+	/** 接続の結果は、この試験では使わない。 */
+	@Override
+	public void socketResult(long token, int code, boolean json, byte[] body) {
+	}
+
 	/** 画面の設定は使わない。 */
 	@Override
 	public void setScreen(boolean statusBarHidden, int statusBarContent, int orientation,

@@ -26,6 +26,8 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 ## 通信、機密情報、生体認証、共有
 
+[WebSocket](use/websocket.md) は Web、iOS、Android、macOS、Windows、Linux に実装しました。実機や画面での動作は未確認です。
+
 [通信](use/network.md)は Web、iOS、Android、macOS、Windows、Linux、[機密情報の保存](use/secure-storage.md)と[生体認証](use/biometrics.md)は iOS、Android、macOS、[共有](use/share.md)は iOS、Android、macOS と対応するブラウザに実装しました。実機や画面での動作は未確認です。
 
 ## 位置情報

@@ -1,13 +1,14 @@
 //! OS のサービスへの依頼を検査し、後から届く結果を一つの Promise にだけ返す。
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Map, Value, json};
 use velix_platform::{
 	DeviceError, FILE_BYTES, HttpRequest, HttpResponse, JsEngine, NATIVE_REPLY_BYTES, NativeCall,
 	PickKind, Platform, SERVICE_IN_FLIGHT, ScriptError, SecretOp, ServiceReply, ServiceRequest,
-	ShareContent, Time,
+	ShareContent, SocketOp, Time,
 };
 
 use crate::device::{Gesture, reply};
@@ -18,11 +19,28 @@ struct Pending {
 	prompt: bool,
 }
 
+/// 画面を作り直した回数。ホストの番号の上位に入れ、前の画面への遅い結果と区別する。
+static ENGINES: AtomicU64 = AtomicU64::new(0);
+
 /// ホスト用の番号ごとに待機中の依頼を管理する。
-#[derive(Default)]
 pub(super) struct Services {
 	last_token: u64,
 	pending: BTreeMap<u64, Pending>,
+}
+
+impl Default for Services {
+	/// 番号の上位 32 ビットは Engine ごとに変える。
+	fn default() -> Self {
+		Self {
+			last_token: ENGINES.fetch_add(1, Ordering::Relaxed) << 32,
+			pending: BTreeMap::new(),
+		}
+	}
+}
+
+/// アプリが付ける接続の番号を読む。
+fn socket(text: &str) -> Result<u32, DeviceError> {
+	text.parse().map_err(|_| DeviceError::Invalid)
 }
 
 /// 通信の内容を取り出す。知らない項目や文字列以外の値を拒否する。
@@ -109,6 +127,21 @@ fn parse(args: &[Value]) -> Result<ServiceRequest, DeviceError> {
 				args: args.to_owned(),
 			})
 		}
+		["socket", "open", id, url] => ServiceRequest::Socket(SocketOp::Open {
+			socket: socket(id)?,
+			url: url.to_owned(),
+		}),
+		["socket", "send", id, data] => ServiceRequest::Socket(SocketOp::Send {
+			socket: socket(id)?,
+			data: data.to_owned(),
+		}),
+		["socket", "receive", id] => ServiceRequest::Socket(SocketOp::Receive {
+			socket: socket(id)?,
+		}),
+		["socket", "close", id, code] => ServiceRequest::Socket(SocketOp::Close {
+			socket: socket(id)?,
+			code: code.parse().map_err(|_| DeviceError::Invalid)?,
+		}),
 		["readClipboard", "text"] => ServiceRequest::ReadClipboardText,
 		["readClipboard", "image"] => ServiceRequest::ReadClipboardImage,
 		["writeClipboardImage", data] => {

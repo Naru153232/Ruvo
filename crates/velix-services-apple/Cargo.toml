@@ -11,6 +11,7 @@ publish.workspace = true
 # 開発時は、プロジェクトごとに秘密の保存先を分ける。
 development = ["dep:velix-protocol"]
 network = []
+websocket = ["dep:velix-websocket"]
 secrets = ["dep:objc2-core-foundation", "dep:objc2-security"]
 picker = []
 biometrics = ["dep:objc2-local-authentication"]
@@ -37,3 +38,4 @@ objc2-security = { optional = true, version = "0.3", default-features = false, f
 	"std", "SecBase", "SecItem",
 ] }
 velix-protocol = { workspace = true, optional = true }
+velix-websocket = { workspace = true, optional = true }
