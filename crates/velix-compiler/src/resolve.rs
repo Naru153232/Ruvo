@@ -3,7 +3,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use crate::assets::is_asset;
-use crate::packages;
+use crate::{native_code, packages};
 
 /// SDK が提供する組み込みモジュールかを判定する。
 pub(crate) fn is_sdk(name: &str) -> bool {
@@ -77,9 +77,11 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 	let base = join(folder, specifier)
 		.ok_or_else(|| format!("\"{specifier}\" points outside the project"))?;
 
-	probe(root, &base)
-		.ok_or_else(|| format!("cannot find \"{specifier}\""))
-		.and_then(supported)
+	if let Some(found) = probe(root, &base) {
+		return supported(found);
+	}
+
+	native_code::probe(root, &base).ok_or_else(|| format!("cannot find \"{specifier}\""))
 }
 
 /// `base` に `path` をつなぐ。プロジェクトの外に出るなら None。
@@ -129,6 +131,10 @@ fn supported(id: String) -> Result<String, String> {
 
 	if script || is_css(&id) || is_asset(&id) || id.ends_with(DATA) {
 		Ok(id)
+	} else if native_code::is_native(&id) {
+		Err(format!(
+			"ネイティブコード \"{id}\" は、拡張子を付けずに import してください"
+		))
 	} else {
 		Err(format!(
 			"cannot import \"{id}\": only scripts, CSS, JSON, images and fonts are supported"

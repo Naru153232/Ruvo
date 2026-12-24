@@ -192,7 +192,10 @@ impl StyleSet {
 				continue;
 			};
 
-			let applies = rule.media.iter().all(|media| media.matches(viewport, &self.platform))
+			let applies = rule
+				.media
+				.iter()
+				.all(|media| media.matches(viewport, &self.platform))
 				&& (rule.containers.iter()).all(|query| query.matches(element, viewport));
 
 			if applies {

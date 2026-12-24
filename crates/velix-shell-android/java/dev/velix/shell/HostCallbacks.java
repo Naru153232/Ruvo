@@ -62,6 +62,11 @@ interface HostCallbacks {
 	/** 通信、機密情報、生体認証、共有のうち使える種類を返す。 */
 	int serviceSupport();
 
+	/** アプリのネイティブコードの機能の名前を、JSON の配列で返す。含まない構成では空。 */
+	default String nativeModules() {
+		return "[]";
+	}
+
 	/** 種類ごとの依頼を受け付ける。結果は Native.serviceResult で返す。 */
 	boolean startService(int kind, long token, String request);
 

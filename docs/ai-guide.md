@@ -141,6 +141,9 @@ export default function App() {
 | `velix/network` `velix/storage` `velix/files` | 通信、保存、ファイル |
 | `velix/camera` `velix/location` `velix/notifications` | カメラ、位置、通知 |
 | `velix/window` `velix/menu` | デスクトップのウィンドウとメニュー |
+| `velix/background-tasks` | バックグラウンド処理（iOS、macOS、Windows、Linux） |
+| `velix/windows` | 通知領域、閉じても動かし続けるなど |
+| `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md) |
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `types/velix/`、Velix のリポジトリでは `packages/velix/src/` です。推測で props を足さないでください。
 

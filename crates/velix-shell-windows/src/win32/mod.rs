@@ -18,6 +18,8 @@ mod os;
 mod paint;
 mod picture;
 mod pointer;
+#[cfg(feature = "native")]
+mod power;
 mod requests;
 mod settings;
 mod startup;

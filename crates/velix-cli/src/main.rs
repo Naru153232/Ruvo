@@ -11,6 +11,7 @@ mod doctor;
 mod last;
 mod links;
 mod listener;
+mod native;
 mod optimize;
 mod output;
 mod package;
@@ -258,5 +259,9 @@ fn prepare(
 		}
 	};
 
-	Ok(dev::Target { driver, artifact })
+	Ok(dev::Target {
+		platform,
+		driver,
+		artifact,
+	})
 }

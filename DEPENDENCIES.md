@@ -25,6 +25,7 @@
 | jni | Android の Java と Rust 間で例外や参照の寿命を管理する | JNI 呼び出しコード、ローカル参照と必要なデータの複製 | Android の橋渡し部分 |
 | windows | Windows でウィンドウ、入力、クリップボード、WIC による画像の展開を、OS 標準の Win32 と COM で扱う。winit を使わないのは、IME と UI Automation をメッセージ単位で扱うため | Windows のホストだけ。使う機能の宣言と関数の呼び出しだけで、OS の DLL は同梱しない。ビルド時間は選んだ feature の数に比例する | velix-shell-windows の `src/win32` |
 | winit、softbuffer | Linux で Wayland と X11 のウィンドウ、入力、IME を 1 つの形で受け取り、CPU で描いた画素を共有メモリで表示する | Linux のホストだけ。画面 2〜3 枚分の共有メモリと、OS のライブラリを実行時に読み込むコード | velix-shell-linux のウィンドウと描画面 |
+| libloading | アプリの C++ から作った共有ライブラリを、Windows と Linux のホストで実行時に開く。C++ がないアプリでは開かない | 小さな読み込みコードだけ。ロックファイルに既にある版を使う | velix-desktop の native |
 | accesskit、accesskit_winit | 要素の役割と状態を、Linux の支援技術が使う AT-SPI に渡す | Linux のホストだけ。支援技術がつながっている間は要素の一覧を保持し、通信用のスレッドを使う | velix-shell-linux の accessibility |
 | accesskit_windows | 要素の役割と状態を、Windows の支援技術が使う UI Automation に渡す。accesskit の木は velix-desktop の `accessibility` で Linux と同じ形に作る | Windows のホストだけ。支援技術がつながっている間は要素の一覧を保持する。ロックファイルに既にある版を使う | velix-shell-windows の accessibility、velix-desktop の accessibility |
 | arboard | Wayland と X11 のクリップボードの文字を読み書きする。コピーした側がデータを渡し続ける仕組みを自作しない | Linux のホストだけ。最初に使うときに接続し、コピーした文字を保持する。画像の機能は無効 | velix-shell-linux の Os の実装 |
@@ -43,6 +44,7 @@
 | lightningcss | CSS の構文エラーを行と列付きで検出する | CLI のみ。検査中に構文木が必要 | Compiler の検査。alpha 版の更新時は診断を再検証 |
 | typescript、@types/node | 公式の型検査、言語サービス、SDK のテスト用の型 | インストール先の開発ファイルと検査プロセスのメモリ。アプリの実行時 npm 依存は 0 | 型検査、整形、テスト |
 | anyhow、clap、ctrlc | 診断に文脈を加え、引数と終了通知を共通化する | CLI の引数表と終了通知の処理。アプリには含まない | コマンド層 |
+| find-msvc-tools | Windows でアプリの C++ をコンパイルする cl.exe と環境変数を、PATH の設定なしで見つける | CLI の Windows 版だけ。ロックファイルに既にある版で、下位の依存はない | CLI の native/cpp |
 | notify | 各 OS の変更通知を受け取る | 開発サーバーの監視対象とイベントのキュー | ファイル監視 |
 | tungstenite | 開発用 WebSocket を同期 API で処理する | 開発ホストと CLI のソケット、メッセージ用バッファ。配布接続は作らない | サーバーと DevLink |
 | getrandom、sha2 | 開発接続の一時値の生成、キャッシュや成果物の内容の照合を行う | CLI の計算コードとファイル読み出し用の領域 | 接続準備とキャッシュ管理 |

@@ -223,6 +223,11 @@ pub(crate) fn load_script(
 	cache: Option<&Store>,
 	id: &str,
 ) -> Result<Script, Vec<crate::Diagnostic>> {
+	// ネイティブコードは宣言を読むだけで済むため保存しない。
+	if crate::native_code::is_native(id) {
+		return crate::native_code::compile(root, id);
+	}
+
 	let entry = id == entry;
 	let source = match crate::barrel::part(root, id) {
 		Some(text) => text,

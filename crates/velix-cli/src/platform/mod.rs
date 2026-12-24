@@ -89,6 +89,17 @@ pub trait Driver {
 	) -> Result<()> {
 		bail!("この環境の配布には対応していません")
 	}
+	/// アプリのネイティブコードを入れた開発用の成果物を作る。
+	///
+	/// 使わないアプリと、対応しない環境では None を返し、共用の成果物をそのまま起動する。
+	fn develop(
+		&self,
+		_source: &Path,
+		_artifact: &Path,
+		_code: &crate::native::NativeCode,
+	) -> Result<Option<PathBuf>> {
+		Ok(None)
+	}
 	/// キャッシュ済みの成果物を起動し、開発サーバーにつながせる。
 	fn launch(
 		&self,
@@ -133,9 +144,7 @@ impl Platform {
 			Platform::Headless => Ok(desktop("velix-shell-headless")),
 			Platform::Web => Ok(Box::new(web::Web)),
 			Platform::Android => Ok(Box::new(android::Android::new(options)?)),
-			Platform::Ios if cfg!(target_os = "macos") => {
-				Ok(Box::new(ios::Ios { release: None }))
-			}
+			Platform::Ios if cfg!(target_os = "macos") => Ok(Box::new(ios::Ios { release: None })),
 			Platform::Ios => bail!("ios は macOS 上でのみ実行できます"),
 		}
 	}

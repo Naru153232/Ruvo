@@ -12,10 +12,11 @@ use notify::{EventKind, RecursiveMode, Watcher};
 const QUIET: Duration = Duration::from_millis(4);
 /// 書き込みが続いても、最初のイベントからこれ以上は待たない。
 const MAX_WAIT: Duration = Duration::from_millis(300);
-/// Compiler が読むファイル。2行目からは画像、フォント、音声、動画。
-const EXTENSIONS: [&str; 22] = [
+/// Compiler が読むファイル。スクリプトとスタイル、画像、フォント、音声、動画、ネイティブコードの順。
+const EXTENSIONS: [&str; 31] = [
 	"ts", "tsx", "js", "jsx", "mjs", "cjs", "css", "json", "png", "jpg", "jpeg", "webp", "gif",
-	"svg", "ttf", "otf", "ttc", "mp3", "m4a", "aac", "wav", "mp4",
+	"svg", "ttf", "otf", "ttc", "mp3", "m4a", "aac", "wav", "mp4", "swift", "java", "kt", "jar",
+	"cpp", "cc", "cxx", "h", "hpp",
 ];
 const IGNORED_DIRS: [&str; 3] = ["node_modules", "target", "dist"];
 

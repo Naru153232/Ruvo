@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 54 件
+## Rust の直接依存 56 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -21,10 +21,12 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | cssparser | 0.38.0 | MPL-2.0 | 11 |
 | ctrlc | 3.5.4 | MIT OR Apache-2.0 | 11 |
 | dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | 5 |
+| find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | 0 |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | 5 |
 | glifo | 0.6.0 | Apache-2.0 OR MIT | 52 |
 | image | 0.25.10 | MIT OR Apache-2.0 | 29 |
 | jni | 0.22.5 | MIT OR Apache-2.0 | 19 |
+| libloading | 0.8.9 | ISC | 2 |
 | lightningcss | 1.0.0-alpha.72 | MPL-2.0 | 75 |
 | notify | 9.0.1 | CC0-1.0 | 24 |
 | objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 17 |
@@ -65,7 +67,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 485 件
+## Rust の間接依存 483 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -191,7 +193,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | fearless_simd | 1.4.0 | Apache-2.0 OR MIT | 0 |
 | fearless_simd_macros | 0.1.0 | Apache-2.0 OR MIT | 4 |
 | filtra_types | 0.1.1 | Apache-2.0 OR MIT | 0 |
-| find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | 0 |
 | fixedbitset | 0.5.9 | MIT OR Apache-2.0 | 0 |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 | 6 |
 | float-cmp | 0.9.0 | MIT | 0 |
@@ -256,7 +257,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | kurbo | 0.13.2 | Apache-2.0 OR MIT | 13 |
 | lazy_static | 1.5.1 | MIT OR Apache-2.0 | 0 |
 | libc | 0.2.192 | MIT OR Apache-2.0 | 0 |
-| libloading | 0.8.9 | ISC | 2 |
 | libredox | 0.1.25 | MIT | 4 |
 | lightningcss-derive | 1.0.0-alpha.43 | MPL-2.0 | 6 |
 | linebender_resource_handle | 0.1.1 | Apache-2.0 OR MIT | 0 |

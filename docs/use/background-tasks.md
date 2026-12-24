@@ -1,6 +1,6 @@
-# バックグラウンドで更新する (iOS)
+# バックグラウンドで更新する
 
-`velix/background-tasks` の `BackgroundTasks` で、アプリが前面にないときの更新を OS に予約します。
+`velix/background-tasks` の `BackgroundTasks` で、アプリが前面にないときの更新を予約します。iOS、macOS、Windows、Linux で同じ書き方です。
 
 ```ts
 import { BackgroundTasks } from "velix/background-tasks";
@@ -28,6 +28,15 @@ export function setupRefresh(load: () => Promise<void>): void {
 | `onRun` / `onExpire` | 始まったときと時間切れのとき |
 | `complete(runId, success)` | 終わったことを OS に伝える |
 
-- 実際に始める時刻は OS が決めます。
-- 識別子は「アプリの識別子.refresh」と「.processing」で、CLI が Info.plist に書きます。
-- 画面のない起動 (アプリが終わっている状態から OS が始めたとき) では JS が動いていないため、何もせずに終えます。
+## OS ごとの違い
+
+| | iOS | macOS | Windows、Linux |
+|---|---|---|---|
+| 始める時刻 | OS が決める | OS が決める | `earliest` の後、条件がそろったとき (60 秒ごとに確かめる) |
+| アプリの終了後 | 画面のない起動では何もしない | 予約は消える | 予約は消える |
+
+- Android と Web では使えません。
+- iOS の識別子は「アプリの識別子.refresh」と「.processing」で、CLI が Info.plist に書きます。
+- デスクトップでは、アプリが起動している間だけ動きます。最小化していても、別のアプリの後ろでも動きます。
+- Windows で閉じるボタンの後も動かし続けるには、[`Windows.setKeepRunning`](windows.md) を使います。
+- ビルド、テスト、実行はまだしていません。

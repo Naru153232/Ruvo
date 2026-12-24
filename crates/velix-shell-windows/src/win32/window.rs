@@ -90,6 +90,10 @@ pub struct Window {
 	pub native: RefCell<Vec<(u64, velix_platform::NativeCall)>>,
 	/// 通知領域のアイコン。
 	pub tray: RefCell<Tray>,
+	/// 閉じるボタンで終了せず、通知領域に残るか。
+	pub keep_running: Cell<bool>,
+	/// 閉じるボタンで隠れているか。
+	hidden: Cell<bool>,
 }
 
 impl Window {
@@ -122,6 +126,8 @@ impl Window {
 			shown: Cell::new(false),
 			native: RefCell::default(),
 			tray: RefCell::default(),
+			keep_running: Cell::new(false),
+			hidden: Cell::new(false),
 		}
 	}
 
@@ -168,7 +174,7 @@ impl Window {
 	fn update_lifecycle(&self) {
 		// SAFETY: ウィンドウの状態を読むだけで、メモリには触れない。
 		let minimized = unsafe { IsIconic(self.handle.get()) }.as_bool();
-		let state = if minimized {
+		let state = if minimized || self.hidden.get() {
 			Lifecycle::Background
 		} else if self.active.get() {
 			Lifecycle::Active
@@ -187,6 +193,38 @@ impl Window {
 				host.release_drawing_buffers();
 			}
 		});
+	}
+
+	/// ウィンドウを隠し、アプリは動かし続ける。
+	fn hide_window(&self) {
+		self.hidden.set(true);
+		// SAFETY: 自分のウィンドウを隠すだけで、メモリには触れない。
+		let _ = unsafe { ShowWindow(self.handle.get(), SW_HIDE) };
+
+		self.update_lifecycle();
+	}
+
+	/// 隠れているウィンドウを戻し、前面に出す。隠れていなければ何もしない。
+	pub fn show_window(&self) {
+		if !self.hidden.replace(false) {
+			return;
+		}
+
+		// SAFETY: 自分のウィンドウを表示し、前面に出すよう頼むだけである。
+		unsafe {
+			let _ = ShowWindow(self.handle.get(), SW_SHOW);
+			let _ = SetForegroundWindow(self.handle.get());
+		}
+
+		self.update_lifecycle();
+		self.update_viewport();
+	}
+
+	/// 残る設定に関わらず、アプリを終える。
+	pub fn quit(&self) {
+		self.keep_running.set(false);
+		// SAFETY: 自分のウィンドウに、閉じるよう番号だけを送る。
+		let _ = unsafe { PostMessageW(Some(self.handle.get()), WM_CLOSE, WPARAM(0), LPARAM(0)) };
 	}
 
 	/// キーボードの入力を受けられるかを Engine に伝える。
@@ -324,6 +362,7 @@ impl Window {
 			WM_SYSCOMMAND if wparam.0 as u32 & 0xfff0 == SC_KEYMENU && lparam.0 == 0 => {}
 			#[cfg(feature = "development")]
 			WM_LINK => self.receive_events(),
+			WM_CLOSE if self.keep_running.get() && self.tray.borrow().added => self.hide_window(),
 			WM_ENDSESSION if wparam.0 != 0 => self.shut_down(),
 			WM_DESTROY => {
 				self.remove_tray();

@@ -8,10 +8,10 @@ use velix_desktop::Host;
 #[cfg(feature = "development")]
 use velix_desktop::{Connection, LinkEvent};
 use velix_platform::{Event, ScriptError, Viewport};
-#[cfg(feature = "development")]
+#[cfg(any(feature = "development", feature = "native"))]
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetFocus;
-#[cfg(feature = "development")]
+#[cfg(any(feature = "development", feature = "native"))]
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 use super::os::Windows;
@@ -64,6 +64,9 @@ impl Window {
 			return;
 		};
 
+		#[cfg(feature = "native")]
+		self.watch_native();
+
 		match self.create_host(viewport, application) {
 			Ok(host) => {
 				self.host.replace(Some(host));
@@ -86,6 +89,25 @@ impl Window {
 		self.drive(|host| {
 			host.engine.handle(Event::Lifecycle(state));
 			host.engine.handle(Event::WindowFocus(is_focused));
+		});
+	}
+
+	/// 別のスレッドから何か届いたら、自分にメッセージを送って起きる。
+	#[cfg(feature = "native")]
+	fn watch_native(&self) {
+		// ウィンドウの番号は、別のスレッドへ数値として渡す。
+		let address = self.handle.get().0 as isize;
+
+		velix_desktop::set_wake(move || {
+			// SAFETY: 番号だけを使い、内容には触れない。閉じた後なら失敗するだけである。
+			let _ = unsafe {
+				PostMessageW(
+					Some(HWND(address as *mut _)),
+					super::features::WM_NATIVE,
+					WPARAM(0),
+					LPARAM(0),
+				)
+			};
 		});
 	}
 

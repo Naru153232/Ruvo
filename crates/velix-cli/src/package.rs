@@ -11,6 +11,7 @@ use velix_protocol::Resources;
 use crate::branding::Branding;
 use crate::cache::{self, Optimization, Setup, Toolchain};
 use crate::config::Config;
+use crate::native::NativeCode;
 use crate::optimize;
 use crate::platform::Platform;
 use crate::project;
@@ -63,6 +64,7 @@ impl Request {
 		let build = self.config.build;
 		// debug の配布版は、JS、CSS、画像を書いたとおりに残して原因を追えるようにする。
 		let debug = matches!(build.optimize, Optimization::Debug);
+		let code = NativeCode::of(&root, &files)?;
 		let bundle = files.package(build.tree_shaking, build.minify && !debug)?;
 		let features = self.config.features(bundle.features);
 		let output = output::Output::new(&root, &relative)?;
@@ -119,6 +121,8 @@ impl Request {
 			audio: features.audio,
 			video: features.video,
 			native: features.native,
+			code: Some(&code),
+			info_plist: &self.config.info_plist,
 			messages: &self.config.permissions.messages,
 			widgets: if features.widgets {
 				&self.config.widgets
@@ -195,6 +199,10 @@ pub struct CompiledApp<'a> {
 	pub video: bool,
 	/// iOS の OS 固有の機能のうち、アプリが使うもの。
 	pub native: velix_compiler::NativeModules,
+	/// アプリのソースに書かれた Swift、Java、Kotlin、C++。
+	pub code: Option<&'a NativeCode>,
+	/// iOS と macOS の Info.plist に足す項目。
+	pub info_plist: &'a serde_json::Map<String, serde_json::Value>,
 	/// 利用目的の説明のうち、設定で置き換えた文。
 	pub messages: &'a crate::config::Messages,
 	/// 中身を送る処理を含むアプリのウィジェット。
@@ -286,6 +294,8 @@ mod tests {
 			audio: false,
 			video: false,
 			native: Default::default(),
+			code: None,
+			info_plist: &Default::default(),
 			messages: &Default::default(),
 			widgets: &[],
 			resources: Vec::new(),

@@ -7,11 +7,11 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use crate::apk::find_files;
 use crate::{AndroidSdk, ApkInputs, LIBRARY_FILE, PackageError, PackagedApp, elf, tool};
 
 /// 共有ライブラリを展開せず、16 KB に整列して読み込ませる指定。
-const CONFIG: &str =
-	r#"{"optimizations":{"uncompressNativeLibraries":{"enabled":true,"alignment":"PAGE_ALIGNMENT_16K"}}}"#;
+const CONFIG: &str = r#"{"optimizations":{"uncompressNativeLibraries":{"enabled":true,"alignment":"PAGE_ALIGNMENT_16K"}}}"#;
 
 /// アップロード鍵の指定。合言葉は環境変数の名前で受け取り、値は扱わない。
 #[derive(Debug, Clone, Copy)]
@@ -82,6 +82,15 @@ impl AndroidSdk {
 		fs::rename(&linked, module.join("manifest/AndroidManifest.xml"))
 			.map_err(PackageError::io(&linked))?;
 		fs::copy(app.dex, module.join("dex/classes.dex")).map_err(PackageError::io(app.dex))?;
+
+		// アプリの Java と Kotlin は、追加の dex として同じ場所に置く。
+		if let Some(code) = app.code {
+			for file in find_files(code, "dex")? {
+				let name = file.file_name().unwrap_or_default();
+
+				fs::copy(&file, module.join("dex").join(name)).map_err(PackageError::io(&file))?;
+			}
+		}
 
 		for (name, bytes) in [
 			("application.js", app.script),

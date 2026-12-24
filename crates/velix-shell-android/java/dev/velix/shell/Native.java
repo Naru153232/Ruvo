@@ -123,6 +123,9 @@ final class Native {
 	static native void serviceResult(long id, long token, int code, int kind, int status,
 			String head, byte[] body);
 
+	/** アプリのネイティブコードが続けて送る値を渡す。data は JSON。 */
+	static native void nativeEvent(long id, String module, String name, String data);
+
 	/** 再生の変化を渡す。番号の意味は velix-platform の media.rs と同じ。 */
 	static native void mediaEvent(long id, long media, int kind, double value, int width,
 			int height);

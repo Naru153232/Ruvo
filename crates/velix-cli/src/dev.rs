@@ -1,12 +1,14 @@
 //! `velix dev` の本体。監視・変換・送信は全プラットフォーム共通。
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::platform::{App, Driver, LaunchOptions};
+use crate::native::{self, NativeCode};
+use crate::platform::{App, Driver, LaunchOptions, Platform};
 use crate::server::{Event, Server};
 use crate::typecheck::Checker;
 use crate::watch::Changes;
@@ -21,6 +23,7 @@ const ACTIVE_TICK: Duration = Duration::from_millis(3);
 
 /// 起動する相手。
 pub struct Target {
+	pub platform: Platform,
 	pub driver: Box<dyn Driver>,
 	pub artifact: PathBuf,
 }
@@ -63,14 +66,18 @@ pub fn run(
 
 	options.storage_scope = project_scope(root)?;
 
-	for target in targets {
-		let (url, token) = (server.url(), &server.token);
+	let all: Vec<&Target> = targets.iter().collect();
+	// ネイティブコードに誤りがあっても画面の開発は始められるように、共用のホストで続ける。
+	let artifacts = match state.develop(source, &all) {
+		Ok(artifacts) => artifacts,
+		Err(error) => {
+			eprintln!("{error:#}\nネイティブコードを除いて起動します");
+			targets.iter().map(|item| item.artifact.clone()).collect()
+		}
+	};
 
-		apps.push(
-			target
-				.driver
-				.launch(&target.artifact, &url, token, &options)?,
-		);
+	for (target, artifact) in all.into_iter().zip(&artifacts) {
+		apps.push(launch(root, target, artifact, &server, &options)?);
 	}
 
 	eprintln!("Engine の接続を待っています（終了は Ctrl+C）");
@@ -98,6 +105,7 @@ pub fn run(
 			}
 
 			send_changes(&mut state, &mut server, &paths);
+			restart(&mut state, source, &server, &options, &mut apps)?;
 			updated = Instant::now();
 		}
 
@@ -109,6 +117,63 @@ pub fn run(
 		Some(status) => bail!("アプリが異常終了しました（{status}）"),
 		None => Ok(()),
 	}
+}
+
+/// 起動したアプリと、その相手。
+struct Running<'a> {
+	target: &'a Target,
+	app: Box<dyn App>,
+}
+
+/// 用意したホストを起動し、使わなくなった古いホストを消す。
+fn launch<'a>(
+	root: &Path,
+	target: &'a Target,
+	artifact: &Path,
+	server: &Server,
+	options: &LaunchOptions,
+) -> Result<Running<'a>> {
+	let app = target
+		.driver
+		.launch(artifact, &server.url(), &server.token, options)?;
+
+	native::prune(root, target.platform.name(), artifact);
+	Ok(Running { target, app })
+}
+
+/// ネイティブコードが変わっていれば、ホストを作り直してアプリを起動し直す。
+///
+/// 動いているプロセスのネイティブコードは差し替えられないので、画面の状態は最初に戻る。
+/// コンパイルできなければ、前のアプリを動かしたままにする。
+fn restart(
+	state: &mut State,
+	source: &Path,
+	server: &Server,
+	options: &LaunchOptions,
+	apps: &mut Vec<Running<'_>>,
+) -> Result<()> {
+	if !state.native_changed || state.diagnostic.is_some() {
+		return Ok(());
+	}
+
+	let targets: Vec<&Target> = apps.iter().map(|running| running.target).collect();
+	let artifacts = match state.develop(source, &targets) {
+		Ok(artifacts) => artifacts,
+		Err(error) => {
+			eprintln!("{error:#}\n前のネイティブコードで動作を続けます");
+			return Ok(());
+		}
+	};
+
+	eprintln!("ネイティブコードが変わったため、アプリを起動し直します");
+	// 同じ端末で二つ動かさないように、先にすべて終わらせる。
+	apps.clear();
+
+	for (target, artifact) in targets.into_iter().zip(&artifacts) {
+		apps.push(launch(&state.root, target, artifact, server, options)?);
+	}
+
+	Ok(())
 }
 
 /// 変更を変換し、接続中の全 Engine に送る。
@@ -166,14 +231,14 @@ fn handle_events(state: &State, server: &mut Server) {
 
 /// 終了したアプリを外す。異常終了は覚えておく。
 fn reap(
-	apps: &mut Vec<Box<dyn App>>,
+	apps: &mut Vec<Running<'_>>,
 	failure: &mut Option<ExitStatus>,
 	stop: &AtomicBool,
 ) -> Result<()> {
 	let mut index = 0;
 
 	while index < apps.len() {
-		let Some(status) = apps[index].exited()? else {
+		let Some(status) = apps[index].app.exited()? else {
 			index += 1;
 			continue;
 		};
@@ -202,6 +267,10 @@ struct State {
 	checker: Checker,
 	preserve_state: bool,
 	rev: u64,
+	/// 今のアプリが使う、ネイティブコードに関わるモジュール。
+	native: BTreeSet<String>,
+	/// ホストを作り直していない変更があるか。
+	native_changed: bool,
 }
 
 impl State {
@@ -215,6 +284,38 @@ impl State {
 			preserve_state,
 			checker: Checker::new(root, source),
 			rev: 0,
+			native: BTreeSet::new(),
+			native_changed: false,
+		}
+	}
+
+	/// 起動する相手ごとに、アプリのネイティブコードを入れたホストを用意する。
+	fn develop(&mut self, source: &Path, targets: &[&Target]) -> Result<Vec<PathBuf>> {
+		// 失敗した場合も、次に保存するまでは同じコンパイルを繰り返さない。
+		self.native_changed = false;
+
+		let code = NativeCode::load(&self.root, self.native.iter().map(String::as_str))?;
+
+		targets
+			.iter()
+			.map(|target| {
+				let made = target.driver.develop(source, &target.artifact, &code)?;
+
+				Ok(made.unwrap_or_else(|| target.artifact.clone()))
+			})
+			.collect()
+	}
+
+	/// 変換の結果から、使うネイティブコードの増減を覚える。
+	fn track_native(&mut self, update: &Update) {
+		for module in &update.modules {
+			if native::is_related(&module.id) && self.native.insert(module.id.clone()) {
+				self.native_changed = true;
+			}
+		}
+
+		for id in &update.removed {
+			self.native_changed |= self.native.remove(id);
 		}
 	}
 
@@ -230,6 +331,9 @@ impl State {
 	/// 失敗した変更は、次に成功したときの差分にコンパイラが含める。
 	fn compile(&mut self, paths: &[PathBuf]) -> Option<Update> {
 		self.diagnostic = None;
+		// 補助のファイルは変換に現れないので、使っている間は保存されたパスで判断する。
+		self.native_changed |=
+			!self.native.is_empty() && paths.iter().any(|path| native::is_source(path));
 
 		let update = match self
 			.checker
@@ -240,6 +344,8 @@ impl State {
 			Ok(set) => {
 				self.rev += 1;
 				let mut update = set.into_update(self.rev);
+
+				self.track_native(&update);
 
 				// CSS を含まない差分では、前回の警告を残す。
 				if !update.styles.is_empty() {

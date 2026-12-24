@@ -33,7 +33,8 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 				&& matches!(build.platform, "macos" | "ios")
 		}
 		"velix-native-apple" => {
-			(build.optimize.is_none() || build.features.native.any()) && build.platform == "ios"
+			(build.optimize.is_none() || build.features.native.any())
+				&& matches!(build.platform, "macos" | "ios")
 		}
 		"velix-widgets-apple" => {
 			build.features.widgets && matches!(build.platform, "macos" | "ios")
@@ -47,7 +48,8 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 				|| used.biometrics
 				|| used.share
 				|| used.picker
-				|| used.clipboard)
+				|| used.clipboard
+				|| used.native.any())
 				&& matches!(build.platform, "macos" | "ios")
 		}
 		"velix-media-apple" => {
