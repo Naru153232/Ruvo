@@ -3,7 +3,7 @@
 use velix_platform::NodeId;
 
 use super::{Edges, Item, Layouter, outer_size};
-use crate::css::style::{Display, LayoutStyle, Overflow, Style, Wrap};
+use crate::css::style::{ContainerType, Display, LayoutStyle, Overflow, Style, Wrap};
 
 /// 求める幅の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,6 +75,11 @@ impl Layouter<'_> {
 			}
 			_ => {}
 		}
+		// コンテナの幅は、中身に影響されない。
+		if style.layout.container != ContainerType::Normal {
+			return 0.0;
+		}
+
 		if style.layout.display == Display::Grid {
 			return self.grid_width(id, &style.layout, fit);
 		}
