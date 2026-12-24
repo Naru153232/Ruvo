@@ -319,6 +319,9 @@ export class WasmHost {
 			draw_pop: () => renderer.pop(),
 			draw_push_opacity: (opacity) => renderer.pushOpacity(opacity),
 			draw_pop_opacity: () => renderer.popOpacity(),
+			draw_push_filter: (filters, length) => renderer.pushFilter(floats(filters, length).slice()),
+			draw_pop_filter: () => renderer.popFilter(),
+			draw_backdrop: (filters, length) => renderer.backdrop(floats(filters, length).slice()),
 		};
 
 		return table;
