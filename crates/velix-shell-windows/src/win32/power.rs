@@ -14,7 +14,44 @@ unsafe extern "system" {
 
 /// 予約のスレッドが使う調べ方を返す。
 pub fn conditions() -> Conditions {
-	Conditions { online, on_power }
+	Conditions {
+		online,
+		on_power,
+		battery,
+		low_power,
+	}
+}
+
+/// 電池の残量と状態。電池がなければ残量は None。
+fn battery() -> (Option<f64>, &'static str) {
+	let mut status = SYSTEM_POWER_STATUS::default();
+
+	// SAFETY: 書き込み先は、呼び出しの間有効な SYSTEM_POWER_STATUS である。
+	if unsafe { GetSystemPowerStatus(&mut status) }.is_err() || status.BatteryFlag & 128 != 0 {
+		return (None, "unknown");
+	}
+
+	let level = (status.BatteryLifePercent <= 100)
+		.then(|| f64::from(status.BatteryLifePercent) / 100.0);
+	let state = if status.BatteryFlag & 8 != 0 {
+		"charging"
+	} else if status.ACLineStatus == OFFLINE {
+		"unplugged"
+	} else if status.BatteryLifePercent == 100 {
+		"full"
+	} else {
+		"unknown"
+	};
+
+	(level, state)
+}
+
+/// バッテリー節約機能が有効か。
+fn low_power() -> bool {
+	let mut status = SYSTEM_POWER_STATUS::default();
+
+	// SAFETY: 書き込み先は、呼び出しの間有効な SYSTEM_POWER_STATUS である。
+	unsafe { GetSystemPowerStatus(&mut status) }.is_ok() && status.SystemStatusFlag == 1
 }
 
 /// ネットワークへの接続があるか。通信はしない。

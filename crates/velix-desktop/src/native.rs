@@ -12,7 +12,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use velix_platform::{DeviceError, NativeCall, ServiceReply};
 
-use crate::background;
+use crate::{background, system};
 
 /// C++ が結果を返す関数。status が 0 なら data は JSON、それ以外は失敗の種類。
 type Done = extern "C" fn(id: u64, status: c_int, data: *const c_char);
@@ -146,6 +146,7 @@ pub(crate) fn modules(own: &[&'static str]) -> &'static [&'static str] {
 		let mut names = own.to_vec();
 
 		names.push(background::MODULE);
+		names.push(system::MODULE);
 
 		if let Some(library) = library() {
 			// SAFETY: C++ は解放しない、NUL で終わる文字列を返す。
@@ -167,13 +168,20 @@ pub(crate) fn modules(own: &[&'static str]) -> &'static [&'static str] {
 
 /// 画面のスレッドの外で処理する機能か。違うものはホストが処理する。
 pub(crate) fn owns(call: &NativeCall) -> bool {
-	call.module == background::MODULE || call.module.starts_with(PREFIX)
+	call.module == background::MODULE
+		|| call.module == system::MODULE
+		|| call.module.starts_with(PREFIX)
 }
 
 /// 呼び出しを始める。結果は必ず [`take`] で受け取る。
 pub(crate) fn start(token: u64, call: NativeCall) {
 	if call.module == background::MODULE {
 		background::start(token, call);
+		return;
+	}
+
+	if call.module == system::MODULE {
+		system::start(token, call);
 		return;
 	}
 
