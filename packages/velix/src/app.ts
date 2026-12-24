@@ -212,8 +212,10 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 		let stopped = false;
 		const stopPropagation = () => void (stopped = true);
 		const event = { ...payload, type, stopPropagation, preventDefault };
-		// `onPress` はクリックとタップの共通名。
-		const wanted = type === "click" ? ["onpress", "onclick"] : [`on${type}`];
+		// `onPress` はクリックとタップの共通名。入力は `onChange` で、`onInput` も受け付ける。
+		const wanted = type === "click"
+			? ["onpress", "onclick"]
+			: type === "input" ? ["onchange", "oninput"] : [`on${type}`];
 		const previous = runtime.gesture;
 
 		runtime.gesture = PRESSES.includes(type) ? {} : undefined;
@@ -222,7 +224,8 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 			for (const element of path) {
 				const names = Object.keys(element.props);
 				const name = wanted
-					.map((w) => names.find((key) => key.toLowerCase() === w))
+					// `onChange={undefined}` があっても、もう一方の名前を呼ぶ。
+					.map((w) => names.find((key) => key.toLowerCase() === w && element.props[key]))
 					.find(Boolean);
 
 				if (name) {

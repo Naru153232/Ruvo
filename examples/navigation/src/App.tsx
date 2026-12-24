@@ -126,7 +126,7 @@ function Library({ path }: Route) {
 				</View>
 				{!memo && (
 					<Input className="field" aria-label="本を検索" placeholder="タイトルで検索"
-						value={search.value} onInput={(event) => { search.value = event.value; }} />
+						value={search.value} onChange={(event) => { search.value = event.value; }} />
 				)}
 				<View className="list">
 					{memo && !loaded.value && <Loading />}
@@ -207,7 +207,7 @@ function Editor({ book }: { book: Book; }) {
 			<Text className="title">{book.title}</Text>
 			<Input className="field" aria-label="読書メモ" placeholder="心に残った一文"
 				disabled={saving.value || confirming.value} value={draft.value}
-				onInput={(event) => { draft.value = event.value; }} />
+				onChange={(event) => { draft.value = event.value; }} />
 			<Text className={error.value ? "error" : "hint"}>
 				{error.value || (saving.value ? "更新中…" : confirming.value ? "この本のメモを削除しますか？" : hint)}
 			</Text>
