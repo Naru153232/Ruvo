@@ -38,3 +38,7 @@ export default function App() {
 - 試験には `velix/file-picker-mock` の `createFilePickerMock` を使います。
 
 受け取った名前と内容は信頼せず、ログに残さないでください。アプリ内に残すには [FileSystem](../api/files.md) の `writeBytes` を使います。
+
+## Windows と Linux
+
+Windows と Linux も対応しました。Linux は XDG デスクトップポータルが必要です。画面はアプリのウィンドウに結び付きません。
