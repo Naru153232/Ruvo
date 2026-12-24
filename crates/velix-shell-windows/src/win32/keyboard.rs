@@ -5,7 +5,7 @@
 //! - 配列とアクセント記号を反映した文字の入力
 
 use velix_desktop::editing::edit_commands;
-use velix_platform::{Event, KeyEvent, Modifiers, TextInput};
+use velix_platform::{Event, KeyEvent, Modifiers};
 use velix_shell_windows::keys;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -208,11 +208,6 @@ impl Window {
 		if self.input.get().is_some() && !text.chars().any(char::is_control) {
 			self.drive(|host| host.engine.replace_text(None, &text));
 		}
-	}
-
-	/// 編集中の欄を切り替える。
-	pub fn set_input(&self, input: Option<TextInput>) {
-		self.input.set(input);
 	}
 
 	/// 押されているキーをすべて離す。

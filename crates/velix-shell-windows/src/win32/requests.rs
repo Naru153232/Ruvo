@@ -65,6 +65,8 @@ impl Window {
 		if requests.frame {
 			self.request_frame();
 		}
+
+		self.sync_composing();
 	}
 
 	/// 次の画面更新で描く。背面では描かず、前面に戻ったときに描く。

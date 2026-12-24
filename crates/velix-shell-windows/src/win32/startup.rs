@@ -75,6 +75,8 @@ impl Window {
 		}
 
 		self.viewport.set(Some(viewport));
+		// 入力欄を選ぶまで、キーを IME に取られないようにする。
+		self.enable_ime(false);
 
 		let state = self.lifecycle.get();
 		// SAFETY: このスレッドで入力を受けているウィンドウを調べるだけである。
