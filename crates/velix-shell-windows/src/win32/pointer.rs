@@ -163,6 +163,7 @@ impl Window {
 
 		// SAFETY: press で始めた届け先の指定を終える。先に離したと記録したので、取り消しにはならない。
 		let _ = unsafe { ReleaseCapture() };
+
 		self.mouse(PointerPhase::Up, button, point);
 
 		// 外で離した場合、押している間に見送った「外へ出た」をここで伝える。

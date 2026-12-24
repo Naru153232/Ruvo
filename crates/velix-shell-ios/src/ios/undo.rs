@@ -54,6 +54,7 @@ impl UndoManager {
 	/// 作成する。ビューが所有するので、逆向きには弱参照だけを置く。
 	pub fn new(view: &TextView) -> Retained<Self> {
 		let this = Self::alloc(view.mtm()).set_ivars(Weak::from_retained(&view.retain()));
+
 		// SAFETY: NSUndoManager の init の形と一致する。
 		unsafe { msg_send![super(this), init] }
 	}

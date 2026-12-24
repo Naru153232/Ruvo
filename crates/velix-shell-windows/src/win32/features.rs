@@ -91,7 +91,10 @@ fn accent_color() -> Result<String, DeviceError> {
 /// `.` のない小文字の拡張子を確かめる。
 fn extension(args: &Value) -> Result<String, DeviceError> {
 	let value = text(args, "extension", 17)?;
-	let value = value.strip_prefix('.').unwrap_or(value).to_ascii_lowercase();
+	let value = value
+		.strip_prefix('.')
+		.unwrap_or(value)
+		.to_ascii_lowercase();
 	let is_plain = !value.is_empty()
 		&& value.len() <= 16
 		&& value.bytes().all(|byte| byte.is_ascii_alphanumeric());
@@ -121,7 +124,9 @@ fn program_id(extension: &str) -> Result<String, DeviceError> {
 fn set_registry(key: &str, name: Option<&str>, value: &str) -> Result<(), DeviceError> {
 	let data: Vec<u16> = value.encode_utf16().chain([0]).collect();
 	let name = name.map(HSTRING::from);
-	let name = name.as_ref().map_or(PCWSTR::null(), |name| PCWSTR(name.as_ptr()));
+	let name = name
+		.as_ref()
+		.map_or(PCWSTR::null(), |name| PCWSTR(name.as_ptr()));
 
 	// SAFETY: 文字列は呼び出しの間有効で、data の大きさはバイト数で正しく伝える。
 	let result = unsafe {
@@ -177,11 +182,7 @@ fn dissociate(args: &Value) -> Result<(), DeviceError> {
 			HKEY_CURRENT_USER,
 			&HSTRING::from(format!("Software\\Classes\\{id}")),
 		);
-		let _ = RegDeleteKeyValueW(
-			HKEY_CURRENT_USER,
-			&HSTRING::from(list),
-			&HSTRING::from(id),
-		);
+		let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(list), &HSTRING::from(id));
 	}
 
 	refresh_associations();
@@ -232,9 +233,7 @@ impl Window {
 		self.native.borrow_mut().extend(calls);
 
 		// SAFETY: 自分のウィンドウに番号だけを送る。
-		let _ = unsafe {
-			PostMessageW(Some(self.handle.get()), WM_NATIVE, WPARAM(0), LPARAM(0))
-		};
+		let _ = unsafe { PostMessageW(Some(self.handle.get()), WM_NATIVE, WPARAM(0), LPARAM(0)) };
 	}
 
 	/// たまった呼び出しを順に実行し、結果を Engine に返す。
@@ -321,9 +320,8 @@ impl Window {
 
 		// SAFETY: COM はメインスレッドで初期化済みで、作った部品はこの中だけで使う。
 		unsafe {
-			let taskbar: ITaskbarList3 =
-				CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER)
-					.map_err(|_| DeviceError::Unavailable)?;
+			let taskbar: ITaskbarList3 = CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER)
+				.map_err(|_| DeviceError::Unavailable)?;
 
 			taskbar.HrInit().map_err(|_| DeviceError::Unavailable)?;
 

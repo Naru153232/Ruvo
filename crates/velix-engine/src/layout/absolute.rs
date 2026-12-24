@@ -13,10 +13,13 @@ impl Layouter<'_> {
 			.filter_map(|id| {
 				let mut depth = 0;
 				let last = self.tree.path(*id).inspect(|_| depth += 1).last();
+
 				(last == root && Some(*id) != root).then_some((depth, *id))
 			})
 			.collect();
+
 		list.sort_unstable();
+
 		for (_, id) in list {
 			self.place_absolute(id, viewport);
 		}
@@ -30,6 +33,7 @@ impl Layouter<'_> {
 		viewport: &Viewport,
 	) -> (Rect, Option<NodeId>) {
 		let mut offset = Point::default();
+
 		for id in self.tree.path(parent) {
 			let node = &self.tree.nodes[&id];
 			let rect = node.layout.rect;
@@ -37,14 +41,19 @@ impl Layouter<'_> {
 			let positioned = style.layout.position != Position::Static
 				|| style.paint.has_transform()
 				|| node.parent.is_none();
+
 			if positioned && !fixed {
 				let whole = Rect::new(offset.x, offset.y, rect.width, rect.height);
+
 				return (whole.inset(style.layout.border_insets()), Some(id));
 			}
+
 			offset.x -= rect.x;
 			offset.y -= rect.y;
 		}
+
 		let rect = Rect::new(offset.x, offset.y, viewport.width, viewport.height);
+
 		(rect, None)
 	}
 
@@ -55,6 +64,7 @@ impl Layouter<'_> {
 		let Some(parent) = self.tree.nodes[&id].parent else {
 			return;
 		};
+
 		if self
 			.tree
 			.path(id)
@@ -62,6 +72,7 @@ impl Layouter<'_> {
 		{
 			return;
 		}
+
 		let fixed = style.position == Position::Fixed;
 		let (block, owner) = self.containing_block(parent, fixed, viewport);
 		let edges = Edges::new(style, block.width);
@@ -79,6 +90,7 @@ impl Layouter<'_> {
 		let ratio = self.aspect_ratio(id, &self.style(id));
 		let height = size_y(style.height).or_else(|| {
 			let room = block.height - inset[0]? - inset[2]? - margin(0) - margin(2);
+
 			ratio.is_none().then_some(room.max(0.0))
 		});
 		let width = size_x(style.width)
@@ -97,10 +109,12 @@ impl Layouter<'_> {
 		let still = self.static_position(parent, style, width, output.height);
 		let along = |start: usize, end: usize, base: f32, room: f32, size: f32, still: f32| {
 			let autos = [style.margin[start], style.margin[end]].map(|m| m.is_none());
+
 			match (inset[start], inset[end]) {
 				(Some(before), Some(after)) => {
 					let free =
 						(room - before - after - size - margin(start) - margin(end)).max(0.0);
+
 					base + before
 						+ margin(start)
 						+ match autos {
@@ -120,11 +134,14 @@ impl Layouter<'_> {
 			width,
 			output.height,
 		);
+
 		self.node(id).layout.rect = rect;
+
 		if let Some(owner) = owner {
 			let right = rect.right() - block.x + self.style(owner).layout.border[3];
 			let bottom = rect.bottom() - block.y + self.style(owner).layout.border[0];
 			let extent = &mut self.node(owner).layout.extent;
+
 			extent.width = extent.width.max(right);
 			extent.height = extent.height.max(bottom);
 		}
@@ -157,6 +174,7 @@ impl Layouter<'_> {
 			Align::Center if flex => 0.5,
 			_ => 0.0,
 		};
+
 		if own.display == crate::css::style::Display::Grid {
 			let part = |align: Align| match align {
 				Align::End => 1.0,
@@ -165,16 +183,19 @@ impl Layouter<'_> {
 			};
 			let x = part(style.justify_self.unwrap_or(own.justify_items));
 			let y = part(style.align_self.unwrap_or(own.align_items));
+
 			return Point {
 				x: start[0] + (end[0] - start[0]) * x,
 				y: start[1] + (end[1] - start[1]) * y,
 			};
 		}
+
 		let [x, y] = if own.is_row() {
 			[main, cross]
 		} else {
 			[cross, main]
 		};
+
 		Point {
 			x: start[0] + (end[0] - start[0]) * x,
 			y: start[1] + (end[1] - start[1]) * y,

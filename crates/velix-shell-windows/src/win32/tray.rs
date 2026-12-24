@@ -96,8 +96,8 @@ impl Window {
 		data.uFlags = NIF_MESSAGE | NIF_ICON;
 		data.uCallbackMessage = WM_TRAY;
 		// SAFETY: OS が持つ標準のアイコンを読むだけで、解放はしない。
-		data.hIcon = unsafe { LoadIconW(None, IDI_APPLICATION) }
-			.map_err(|_| DeviceError::Unavailable)?;
+		data.hIcon =
+			unsafe { LoadIconW(None, IDI_APPLICATION) }.map_err(|_| DeviceError::Unavailable)?;
 
 		if let Some(tooltip) = tooltip {
 			data.uFlags |= NIF_TIP;

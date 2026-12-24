@@ -44,9 +44,10 @@ fn read(args: &Value) -> Result<Vec<Task>, DeviceError> {
 			let description = item
 				.get("description")
 				.and_then(Value::as_str)
-				.map_or_else(|| Ok(title.clone()), |_| {
-					text(item, "description", 256).map(str::to_owned)
-				})?;
+				.map_or_else(
+					|| Ok(title.clone()),
+					|_| text(item, "description", 256).map(str::to_owned),
+				)?;
 
 			Ok(Task {
 				args: format!("\"{argument}\""),

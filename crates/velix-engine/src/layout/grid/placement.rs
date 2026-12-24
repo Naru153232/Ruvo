@@ -93,6 +93,7 @@ impl Occupancy {
 		lines.find_map(|line| {
 			let next = line.partition_point(|used| used.1 <= minor.start);
 			let used = line.get(next).filter(|used| used.0 < minor.end())?;
+
 			Some(used.1)
 		})
 	}
@@ -120,6 +121,7 @@ impl Occupancy {
 				.fold((minor.start, minor.end()), |(start, end), used| {
 					(start.min(used.0), end.max(used.1))
 				});
+
 			line.splice(first..last, [merged]);
 		}
 
@@ -213,6 +215,7 @@ impl Placer {
 
 			if self.dense {
 				let last = found.get(&(depth, len, known)).copied();
+
 				(line, column) = last.unwrap_or((0, 0)).max((self.occupied.full, 0));
 			}
 
@@ -274,15 +277,18 @@ pub fn place_items(items: &[[[Edge; 2]; 2]], explicit: [usize; 2], flow: Flow) -
 	let mut requests: Vec<[Request; 2]> = (items.iter())
 		.map(|edges| edges.map(Request::new))
 		.collect();
+
 	limit_spans(&mut requests);
 	let before = [0, 1].map(|axis| {
 		let first = requests.iter().filter_map(|request| request[axis].start);
+
 		first.min().map_or(0, |first| (-first).max(0) as usize)
 	});
 
 	// 並べる方向の数は、指定された範囲と、位置か長さの決まった子がすべて入る大きさにする。
 	let ends = requests.iter().map(|request| {
 		let start = request[minor].shifted(before[minor]).unwrap_or(0);
+
 		start + request[minor].len
 	});
 	let width = ends.max().unwrap_or(0).max(before[minor] + explicit[minor]);
@@ -304,6 +310,7 @@ pub fn place_items(items: &[[[Edge; 2]; 2]], explicit: [usize; 2], flow: Flow) -
 	placer.place_flowing(&requests);
 
 	let mut counts = [0; 2];
+
 	counts[minor] = placer.occupied.width;
 	counts[major] = (placer.occupied.lines.len()).max(before[major] + explicit[major]);
 

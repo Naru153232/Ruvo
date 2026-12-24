@@ -41,10 +41,12 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			"unset" => Some(Style::inherit(cx.parent)),
 			_ => None,
 		};
+
 		if let Some(source) = source {
 			return copy_property(style, name, &source);
 		}
 	}
+
 	apply_box::apply(style, name, value, cx)
 		.or_else(|| apply_grid::apply(style, name, value, cx))
 		.or_else(|| apply_text::apply(style, name, value, cx))
@@ -56,6 +58,7 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 /// `inherit` などのために、1つのプロパティを別のスタイルから写す。
 fn copy_property(style: &mut Style, name: &str, from: &Style) -> Applied {
 	let (font, source) = (&mut style.text.font, &from.text.font);
+
 	match name {
 		"color" => font.color = source.color,
 		"font-family" => font.family = source.family.clone(),
@@ -81,6 +84,7 @@ fn copy_property(style: &mut Style, name: &str, from: &Style) -> Applied {
 		"display" => style.layout.display = from.layout.display,
 		_ => return Applied::InvalidValue,
 	}
+
 	Applied::Yes
 }
 
@@ -95,6 +99,7 @@ pub(super) fn single(value: &[Tok]) -> Option<&Tok> {
 /// 1つだけの識別子を、一覧の対応する値にする。
 pub(super) fn keyword<T: Copy>(value: &[Tok], table: &[(&str, T)]) -> Option<T> {
 	let token = single(value)?;
+
 	table
 		.iter()
 		.find(|(name, _)| token.is(name))
@@ -107,6 +112,7 @@ pub(super) fn four<T: Copy>(
 	mut read: impl FnMut(&Tok) -> Option<T>,
 ) -> Option<[T; 4]> {
 	let parts: Vec<T> = value.iter().map(&mut read).collect::<Option<_>>()?;
+
 	Some(match parts[..] {
 		[all] => [all; 4],
 		[vertical, horizontal] => [vertical, horizontal, vertical, horizontal],
@@ -129,6 +135,7 @@ impl Context<'_> {
 		if token.is("auto") {
 			return Some(None);
 		}
+
 		self.units.length(token).map(Some)
 	}
 

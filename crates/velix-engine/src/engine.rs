@@ -404,6 +404,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Ok(true) => (),
 			Err(error) => self.report(&error, None),
 		}
+
 		self.collect_and_report(false);
 		self.settle();
 	}
@@ -666,6 +667,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			{
 				self.report(&error, None);
 			}
+
 			return;
 		}
 

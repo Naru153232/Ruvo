@@ -113,6 +113,7 @@ impl Flow {
 			gap(style.row_gap, height),
 			gap(style.column_gap, Some(width)),
 		);
+
 		Self {
 			row,
 			reverse: !block
@@ -156,6 +157,7 @@ impl Flow {
 	fn margins(&self, style: &LayoutStyle) -> [[Option<f32>; 2]; 2] {
 		let side = |side: usize| style.margin[side].map(|length| length.resolve(self.width()));
 		let (x, y) = ([side(3), side(1)], [side(0), side(2)]);
+
 		if self.row { [x, y] } else { [y, x] }
 	}
 }
@@ -186,20 +188,26 @@ impl Layouter<'_> {
 
 		let mut children = self.prepare(id, &flow);
 		let mut lines = break_lines(&children, &flow);
+
 		if !flow.row && flow.inner[1].is_none() {
 			let longest = (lines.iter())
 				.map(|line| line_length(&children[line.children.clone()], flow.main_gap))
 				.fold(0.0, f32::max);
+
 			flow.inner[1] = Some(longest.clamp(flow.min_height, flow.max_height));
 		}
+
 		let main = flow.inner[flow.main()].unwrap_or(0.0);
+
 		for line in &lines {
 			if flow.block {
 				continue;
 			}
+
 			self.resolve_minimums(id, &mut children[line.children.clone()], &flow, main);
 			resolve_flexible(&mut children[line.children.clone()], main, flow.main_gap);
 		}
+
 		self.measure_cross(id, &mut children, &flow);
 		size_lines(&children, &mut lines, &mut flow);
 		let extent = self.position(id, &children, &lines, &flow, edges);
@@ -207,6 +215,7 @@ impl Layouter<'_> {
 		let height = (constraint.height)
 			.unwrap_or(flow.inner[1].unwrap_or(0.0) + edges.y())
 			.clamp(constraint.min_height, constraint.max_height);
+
 		self.node(id).layout.extent = Size {
 			width: (extent.width + edges.padding[1]).max(constraint.width - edges.border[1]),
 			height: (extent.height + edges.padding[2]).max(height - edges.border[2]),
@@ -218,8 +227,10 @@ impl Layouter<'_> {
 			} else {
 				first.baseline
 			};
+
 			edges.side(0) + top
 		});
+
 		Output { height, baseline }
 	}
 
@@ -238,20 +249,25 @@ impl Layouter<'_> {
 	/// 並びに入る子の、伸び縮みする前の大きさを求める。
 	fn prepare(&mut self, id: NodeId, flow: &Flow) -> Vec<Child> {
 		let mut children = Vec::new();
+
 		for item in self.items(id).iter() {
 			let (style, ratio) = match item {
 				Item::Node(child) => {
 					let style = self.style(*child);
+
 					if style.layout.is_out_of_flow() {
 						continue;
 					}
+
 					(style.layout.clone(), self.aspect_ratio(*child, &style))
 				}
 				// 段落は、`min-width: auto` の要素と同じに扱う。
 				Item::Run(_) => (LayoutStyle::default(), None),
 			};
+
 			children.push(self.prepare_child(id, *item, style, ratio, flow));
 		}
+
 		children.sort_by_key(|child| child.style.order);
 		children
 	}
@@ -306,9 +322,11 @@ impl Layouter<'_> {
 			alone: flow.lines && matches!(item, Item::Node(_)) && style.outer == Outer::Block,
 			style,
 		};
+
 		if !flow.row {
 			child.cross = self.column_width(id, &child, flow);
 		}
+
 		if explicit.is_none() {
 			child.base = match flow.lines {
 				true => {
@@ -322,10 +340,12 @@ impl Layouter<'_> {
 				false => self.content_main(id, &child, flow),
 			};
 		}
+
 		// 小さい `flex-basis` でも、中身より小さくはしない。
 		if child.style.basis.is_some() && child.min.is_none() && !flow.block {
 			child.min = Some(self.automatic_minimum(id, &child, flow, sizes[main]));
 		}
+
 		child.main = child.clamp(child.base);
 		child
 	}
@@ -335,11 +355,13 @@ impl Layouter<'_> {
 		if let Some(width) = child.fixed_cross {
 			return width;
 		}
+
 		let available = (flow.width() - sum(child.cross_margin)).max(0.0);
 		let width = match child.stretches() && flow.wrap == Wrap::NoWrap {
 			true => available,
 			false => self.fit_width(id, child.item, available),
 		};
+
 		limit(width, child.cross_limits)
 	}
 
@@ -366,6 +388,7 @@ impl Layouter<'_> {
 			true => self.item_width(id, child.item, Fit::Min),
 			false => self.content_main(id, child, flow),
 		};
+
 		content
 			.min(specified.unwrap_or(f32::INFINITY))
 			.min(child.max)
@@ -376,9 +399,11 @@ impl Layouter<'_> {
 		if line_length(line, flow.main_gap) <= inner {
 			return;
 		}
+
 		for child in line {
 			if child.min.is_none() {
 				let specified = child.explicit.then_some(child.base);
+
 				child.min = Some(self.automatic_minimum(id, child, flow, specified));
 			}
 		}
@@ -417,6 +442,7 @@ impl Layouter<'_> {
 		match item {
 			Item::Node(node) => {
 				let constraint = self.constraint(style, width, height, inner);
+
 				match place {
 					true => self.place(node, constraint),
 					false => self.measure(node, constraint),
@@ -430,9 +456,11 @@ impl Layouter<'_> {
 					height: layout.size().height,
 					baseline: layout.baseline(),
 				};
+
 				if place {
 					run.shown = Some(layout);
 				}
+
 				output
 			}
 		}
@@ -446,7 +474,9 @@ impl Layouter<'_> {
 				false => (child.cross, self.definite_height(child)),
 			};
 			let output = self.child_height(id, child, width, height, flow, false);
+
 			child.baseline = output.baseline;
+
 			if flow.row {
 				child.cross = output.height;
 			}
@@ -473,10 +503,13 @@ impl Layouter<'_> {
 		let used = lines.iter().map(|line| line.cross).sum::<f32>()
 			+ flow.cross_gap * lines.len().saturating_sub(1) as f32;
 		let (mut cross, between) = distribute(flow.align_content, inner_cross - used, lines.len());
+
 		if flow.wrap == Wrap::NoWrap {
 			cross = 0.0;
 		}
+
 		let mut extent = Size::default();
+
 		for line in lines {
 			let members = &children[line.children.clone()];
 			let mut free = inner_main - line_length(members, flow.main_gap);
@@ -487,33 +520,44 @@ impl Layouter<'_> {
 			} else {
 				0.0
 			};
+
 			if autos > 0 {
 				free = free.min(0.0);
 			}
+
 			let (mut main, spacing) = distribute(flow.justify, free, members.len());
+
 			for child in members {
 				main += child.main_margin[0].unwrap_or(auto);
 				let (offset, size) = self.align_child(child, line);
 				let mut at = [main, cross + offset];
+
 				if flow.reverse {
 					at[0] = inner_main - main - child.main;
 				}
+
 				if flow.wrap == Wrap::WrapReverse {
 					at[1] = inner_cross - at[1] - size;
 				}
+
 				let mut size = [child.main, size];
+
 				if !flow.row {
 					at.reverse();
 					size.reverse();
 				}
+
 				let rect = Rect::new(origin[0] + at[0], origin[1] + at[1], size[0], size[1]);
 				let reach = self.finish_child(id, child, rect, flow);
+
 				extent.width = extent.width.max(reach.width);
 				extent.height = extent.height.max(reach.height);
 				main += child.main + child.main_margin[1].unwrap_or(auto) + flow.main_gap + spacing;
 			}
+
 			cross += line.cross + flow.cross_gap + between;
 		}
+
 		extent
 	}
 
@@ -537,6 +581,7 @@ impl Layouter<'_> {
 				Align::Baseline => line.baseline - child.baseline,
 			},
 		};
+
 		(offset, size)
 	}
 
@@ -547,6 +592,7 @@ impl Layouter<'_> {
 			true => child.fixed_cross,
 			false => self.definite_height(child),
 		};
+
 		self.finish_item(id, child.item, &child.style, (rect, height), flow.inner)
 	}
 
@@ -567,19 +613,23 @@ impl Layouter<'_> {
 			width: rect.right() + margin(1),
 			height: rect.bottom() + margin(2),
 		};
+
 		match item {
 			Item::Run(index) => self.node(id).layout.runs[index].rect = rect,
 			Item::Node(node) => {
 				rect.height = output.height;
 				(rect.x, rect.y) = relative_offset(style, rect, inner);
 				let layout = &mut self.node(node).layout;
+
 				layout.rect = rect;
+
 				if style.overflow_x == Overflow::Visible {
 					reach.width = reach.width.max(rect.x + layout.extent.width);
 					reach.height = reach.height.max(rect.y + layout.extent.height);
 				}
 			}
 		}
+
 		reach
 	}
 }
@@ -589,10 +639,13 @@ fn relative_offset(style: &LayoutStyle, rect: Rect, inner: [Option<f32>; 2]) -> 
 	if style.position != crate::css::style::Position::Relative {
 		return (rect.x, rect.y);
 	}
+
 	let shift = |start: usize, end: usize, axis: usize| {
 		let at = |side: usize| style.inset[side]?.resolve_maybe(inner[axis]);
+
 		at(start).or_else(|| Some(-at(end)?)).unwrap_or(0.0)
 	};
+
 	(rect.x + shift(3, 1, 0), rect.y + shift(0, 2, 1))
 }
 
@@ -603,15 +656,18 @@ fn break_lines(children: &[Child], flow: &Flow) -> Vec<Line> {
 		cross: 0.0,
 		baseline: 0.0,
 	};
+
 	if children.is_empty() {
 		return Vec::new();
 	}
+
 	let (Some(inner), true) = (flow.inner[flow.main()], flow.wrap != Wrap::NoWrap) else {
 		return vec![new(0..children.len())];
 	};
 	let mut lines = Vec::new();
 	let mut start = 0;
 	let mut length = 0.0;
+
 	for (index, child) in children.iter().enumerate() {
 		let next = child.outer_main();
 		let broken = child.alone || (index > start && children[index - 1].alone);
@@ -624,6 +680,7 @@ fn break_lines(children: &[Child], flow: &Flow) -> Vec<Line> {
 			length += next + if index > start { flow.main_gap } else { 0.0 };
 		}
 	}
+
 	lines.push(new(start..children.len()));
 	lines
 }
@@ -640,13 +697,16 @@ fn resolve_flexible(line: &mut [Child], inner: f32, gap: f32) {
 		true => child.style.grow,
 		false => child.style.shrink * child.base,
 	};
+
 	for child in line.iter_mut() {
 		let hypothetical = child.clamp(child.base);
+
 		child.main = hypothetical;
 		child.frozen = factor(child) == 0.0
 			|| (growing && child.base > hypothetical)
 			|| (!growing && child.base < hypothetical);
 	}
+
 	while line.iter().any(|child| !child.frozen) {
 		let used: f32 = line
 			.iter()
@@ -666,16 +726,21 @@ fn resolve_flexible(line: &mut [Child], inner: f32, gap: f32) {
 				}
 			})
 			.sum();
+
 		// 係数の合計が1未満なら、その割合だけ分ける。
 		free *= weights.min(1.0);
 		let mut violation = 0.0;
+
 		for child in line.iter_mut().filter(|child| !child.frozen) {
 			let target = child.base + free * factor(child) / total;
+
 			child.main = child.clamp(target);
 			violation += child.main - target;
 		}
+
 		for child in line.iter_mut().filter(|child| !child.frozen) {
 			let (min, max) = (child.min.unwrap_or(0.0), child.max);
+
 			child.frozen = match violation {
 				v if v > 0.001 => child.main <= min,
 				v if v < -0.001 => child.main >= max,
@@ -702,23 +767,30 @@ fn size_lines(children: &[Child], lines: &mut [Line], flow: &mut Flow) {
 			.filter(aligned)
 			.map(below)
 			.fold(0.0, f32::max);
+
 		line.baseline = match ascent > 0.0 {
 			true => ascent,
 			false => members.first().map_or(0.0, above),
 		};
 		line.cross = (members.iter().map(Child::outer_cross)).fold(ascent + descent, f32::max);
 	}
+
 	let gaps = flow.cross_gap * lines.len().saturating_sub(1) as f32;
+
 	if flow.row && flow.inner[1].is_none() {
 		let total = lines.iter().map(|line| line.cross).sum::<f32>() + gaps;
+
 		flow.inner[1] = Some(total.clamp(flow.min_height, flow.max_height));
 	}
+
 	let inner = flow.inner[1 - flow.main()].unwrap_or(0.0);
+
 	match lines {
 		[line] if flow.wrap == Wrap::NoWrap => line.cross = inner,
 		lines if flow.align_content == Justify::Stretch => {
 			let total: f32 = lines.iter().map(|line| line.cross).sum();
 			let extra = (inner - total - gaps).max(0.0) / lines.len().max(1) as f32;
+
 			lines.iter_mut().for_each(|line| line.cross += extra);
 		}
 		_ => {}
@@ -730,6 +802,7 @@ pub(super) fn distribute(justify: Justify, free: f32, count: usize) -> (f32, f32
 	let count = count as f32;
 	// 収まらないときは、間隔を空ける指定を使わない。
 	let spread = free.max(0.0);
+
 	match justify {
 		Justify::Start | Justify::Stretch => (0.0, 0.0),
 		Justify::End => (free, 0.0),

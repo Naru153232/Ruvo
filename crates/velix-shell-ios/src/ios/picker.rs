@@ -152,6 +152,7 @@ impl RootController {
 
 				// 受け取った写しは残さない。消せなくても OS が片付ける。
 				let _ = std::fs::remove_file(&path);
+
 				result
 			}
 			(None, Some(None)) => Err(DeviceError::Io),
