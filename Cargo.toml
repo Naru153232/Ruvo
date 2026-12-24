@@ -19,6 +19,7 @@ velix-engine = { path = "crates/velix-engine" }
 velix-js-jsc = { path = "crates/velix-js-jsc" }
 velix-js-quickjs = { path = "crates/velix-js-quickjs" }
 velix-text-parley = { path = "crates/velix-text-parley" }
+velix-svg = { path = "crates/velix-svg" }
 velix-render-cpu = { path = "crates/velix-render-cpu" }
 velix-render-apple = { path = "crates/velix-render-apple" }
 velix-desktop = { path = "crates/velix-desktop", default-features = false }

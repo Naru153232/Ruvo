@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use serde_json::Value;
-use velix_platform::{ImageId, NodeId, Point, Rect, Size};
+use velix_platform::{ImageId, NodeId, Point, Rect, Size, VectorImage};
 
 use crate::css::selector::{Element, State};
 use crate::css::sheet::{Declaration, parse_inline};
@@ -57,6 +57,8 @@ pub struct ImageState {
 	pub source: String,
 	/// 読み込みが終わるまで `None`。
 	pub size: Option<Size>,
+	/// SVG の描画命令。ほかの形式の画素はホストが持つ。
+	pub vector: Option<Rc<VectorImage>>,
 }
 
 /// 配置の結果。
