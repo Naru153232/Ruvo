@@ -7,8 +7,8 @@ use std::cell::RefCell;
 
 use velix_engine::{Motion, SelectionEnd};
 use velix_platform::{
-	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, Point, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, Size, TextSelection, Viewport, WheelEvent,
+	ColorScheme, Event, Insets, KeyEvent, Lifecycle, Modifiers, PenInput, Point, PointerButton,
+	PointerEvent, PointerKind, PointerPhase, Size, TextSelection, Viewport, WheelEvent,
 };
 
 use super::app::App;
@@ -250,6 +250,9 @@ extern "C" fn velix_pointer(
 	y: f32,
 	button: i32,
 	modifier_bits: u32,
+	pressure: f32,
+	tilt_x: f32,
+	tilt_y: f32,
 ) {
 	let phase = match phase {
 		0 => PointerPhase::Down,
@@ -276,6 +279,11 @@ extern "C" fn velix_pointer(
 		y,
 		button,
 		modifiers: modifiers(modifier_bits),
+		pen: PenInput {
+			pressure,
+			tilt_x,
+			tilt_y,
+		},
 	};
 	// 入力欄を押したら、戻る前にブラウザの入力欄へフォーカスする。
 	// キーボードを閉じた後に同じ欄をもう一度押したときも、入力を再開する。

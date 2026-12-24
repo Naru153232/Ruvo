@@ -2,7 +2,7 @@
  * MotionEvent から、Rust 側に渡す値を取り出す。
  *
  * 主な機能
- * - 指、ペン、マウスの位置と状態の読み取り
+ * - 指、ペン、マウスの位置と状態、ペンの筆圧と傾きの読み取り
  * - ホイールの回転の読み取り
  *
  * 意味の解釈は src/motion.rs が行う。
@@ -16,6 +16,9 @@ import android.view.ViewConfiguration;
 
 /** MotionEvent を配列に直す。 */
 final class MotionReader {
+	/** 1点あたりの値の数。位置、筆圧、傾き、向きの順に並べる。 */
+	private static final int VALUES = 5;
+
 	/** 作らせない。 */
 	private MotionReader() {}
 
@@ -31,7 +34,7 @@ final class MotionReader {
 			event.getMetaState(),
 		};
 		int[] pointers = new int[count * 2];
-		float[] values = new float[3 + count * 2];
+		float[] values = new float[3 + count * VALUES];
 
 		values[0] = density(view);
 		values[1] = view.getWidth();
@@ -40,8 +43,13 @@ final class MotionReader {
 		for (int i = 0; i < count; i++) {
 			pointers[i * 2] = event.getPointerId(i);
 			pointers[i * 2 + 1] = event.getToolType(i);
-			values[3 + i * 2] = event.getX(i);
-			values[4 + i * 2] = event.getY(i);
+			int at = 3 + i * VALUES;
+
+			values[at] = event.getX(i);
+			values[at + 1] = event.getY(i);
+			values[at + 2] = event.getPressure(i);
+			values[at + 3] = event.getAxisValue(MotionEvent.AXIS_TILT, i);
+			values[at + 4] = event.getOrientation(i);
 		}
 
 		Native.motion(id, header, pointers, values);

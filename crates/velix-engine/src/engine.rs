@@ -268,6 +268,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.wheel_phase(phase);
 				true
 			}
+			Event::Gesture(gesture) => self.trackpad_gesture(gesture),
 			Event::Key(key) => self.key(&key),
 			Event::WindowFocus(focused) => self.window_focus(focused),
 			Event::Lifecycle(state) => self.lifecycle(state),
