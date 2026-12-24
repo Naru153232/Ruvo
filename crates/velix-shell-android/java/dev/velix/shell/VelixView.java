@@ -732,6 +732,20 @@ final class VelixView extends SurfaceView
 		return flags;
 	}
 
+	/** 検査済みの URL を開くアプリを起動する。開くアプリがなければ false。 */
+	@Override
+	public boolean openUrl(String url) {
+		try {
+			Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
+
+			intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+			getContext().startActivity(intent);
+			return true;
+		} catch (RuntimeException failure) {
+			return false;
+		}
+	}
+
 	/** クリップボードへ文字列を書く。テキストをログに送らない。 */
 	@Override
 	public boolean writeClipboard(String text) {

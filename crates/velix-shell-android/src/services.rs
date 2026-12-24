@@ -39,6 +39,11 @@ pub trait Services {
 	/// 画面の設定を変える。OS への反映は、この呼び出しの後でよい。
 	fn set_screen(&self, _options: velix_platform::ScreenOptions) {}
 
+	/// 検査済みの URL を開くアプリを起動する。
+	fn open_url(&self, _url: &str) -> Result<(), velix_platform::DeviceError> {
+		Err(velix_platform::DeviceError::Unavailable)
+	}
+
 	/// クリップボードへ文字列を書く。
 	fn write_clipboard(&self, text: &str) -> Result<(), velix_platform::DeviceError>;
 

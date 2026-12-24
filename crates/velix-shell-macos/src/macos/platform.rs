@@ -16,6 +16,9 @@ use objc2_app_kit::{
 	NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime,
 	NSHapticFeedbackPerformer,
 };
+use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
+use objc2::{class, msg_send};
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
 use objc2_foundation::NSString;
 #[cfg(feature = "development")]
@@ -469,6 +472,32 @@ impl Platform for MacPlatform {
 		NSHapticFeedbackManager::defaultPerformer()
 			.performFeedbackPattern_performanceTime(pattern, NSHapticFeedbackPerformanceTime::Now);
 		Ok(())
+	}
+
+	/// OS の標準のアプリで URL を開ける。
+	fn supports_open_url(&self) -> bool {
+		true
+	}
+
+	/// NSWorkspace に URL を渡す。
+	fn open_url(&mut self, url: &str) -> Result<(), velix_platform::DeviceError> {
+		let text = NSString::from_str(url);
+		// SAFETY: クラスと引数の型は Foundation と AppKit の宣言のとおりで、メインスレッドで呼ぶ。
+		let opened = unsafe {
+			let target: Option<Retained<AnyObject>> =
+				msg_send![class!(NSURL), URLWithString: &*text];
+			let Some(target) = target else {
+				return Err(velix_platform::DeviceError::Invalid);
+			};
+			let workspace: Retained<AnyObject> = msg_send![class!(NSWorkspace), sharedWorkspace];
+			let opened: bool = msg_send![&*workspace, openURL: &*target];
+
+			opened
+		};
+
+		opened
+			.then_some(())
+			.ok_or(velix_platform::DeviceError::Denied)
 	}
 
 	/// クリップボードに書く。AppKit が受理しなければ成功にしない。

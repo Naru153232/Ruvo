@@ -26,6 +26,18 @@ impl Os for Windows {
 		"windows"
 	}
 
+	/// 関連付けられたアプリで開く。シェルの解釈を通さない。
+	fn open_url(&mut self, url: &str) -> Result<(), DeviceError> {
+		let mut child = std::process::Command::new("rundll32.exe")
+			.args(["url.dll,FileProtocolHandler", url])
+			.spawn()
+			.map_err(|_| DeviceError::Unavailable)?;
+
+		// 終了を待って後片付けをする。UI は止めない。
+		std::thread::spawn(move || child.wait());
+		Ok(())
+	}
+
 	/// 利用者の言語と地域を返す。
 	fn language(&self) -> Option<String> {
 		let mut buffer = [0u16; LOCALE_LENGTH];

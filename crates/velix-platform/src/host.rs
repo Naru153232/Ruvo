@@ -115,6 +115,16 @@ pub trait Platform {
 	/// アプリが加えるメニューを丸ごと置き換える。選ばれたら Engine の `select_menu` を呼ぶ。
 	fn set_menu(&mut self, _menus: Vec<crate::Menu>) {}
 
+	/// アプリが URL を OS の標準のアプリで開けるかを返す。
+	fn supports_open_url(&self) -> bool {
+		false
+	}
+
+	/// 検査済みの URL を OS に渡す。開いた先で表示できたかは分からない。
+	fn open_url(&mut self, _url: &str) -> Result<(), crate::DeviceError> {
+		Err(crate::DeviceError::Unavailable)
+	}
+
 	/// 通信や機密情報の保存など、後から結果を返す機能への対応を返す。
 	fn service_support(&self) -> crate::ServiceSupport {
 		crate::ServiceSupport::default()

@@ -479,3 +479,9 @@ textarea:focus {
 	gap: 8px;
 	margin-top: 12px;
 }
+
+/* SDK の部品(packages/velix/src/refresh.ts)が付けるクラス。中身が少なくても引けるようにする。 */
+.velix-refresh-content {
+	flex-shrink: 0;
+	min-height: calc(100% + 1px);
+}

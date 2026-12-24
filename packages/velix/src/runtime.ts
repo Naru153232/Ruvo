@@ -23,6 +23,7 @@ export type Engine = {
 		secrets?: boolean;
 		biometrics?: boolean;
 		share?: boolean;
+		openUrl?: boolean;
 		picker?: boolean;
 		clipboardRead?: boolean;
 		audio?: boolean;

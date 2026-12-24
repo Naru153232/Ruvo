@@ -2,6 +2,7 @@
 //!
 //! アプリに伝えるスクロールの位置は、引いている間も範囲の中に保つ。
 
+use serde_json::json;
 use velix_platform::{JsEngine, NodeId, OverscrollStyle, Platform, Point, TextSystem, Time};
 
 use super::{length, zip};
@@ -17,6 +18,8 @@ const RETURN: f32 = 0.012;
 const NEAR: f32 = 0.5;
 /// 跳ね返りに使う勢いの上限(1ミリ秒あたりのピクセル数)。
 const MAX_SPEED: f32 = 6.0;
+/// 上端より先へ、この距離を超えて引いて離すと、更新の依頼を伝える。
+const REFRESH: f32 = 48.0;
 
 /// 端より先へ引いている要素。
 pub(super) struct Pull {
@@ -215,10 +218,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 指を離し、元の位置へ戻し始める。既に戻っている途中なら変えない。
 	pub(crate) fn release_pull(&mut self, velocity: Point) {
 		let now = self.platform.now();
+		let mut refresh = None;
 
 		if let Some(pull) = &mut self.input.scrolling.pull
 			&& pull.held
 		{
+			// 負の値は上端より先を表す。
+			refresh = (pull.by.y < -REFRESH).then_some(pull.target);
 			let speed = |value: f32| value.clamp(-MAX_SPEED, MAX_SPEED);
 
 			pull.held = false;
@@ -227,6 +233,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				x: speed(velocity.x),
 				y: speed(velocity.y),
 			};
+		}
+
+		if let Some(target) = refresh {
+			self.emit(target, "refresh", json!({}));
 		}
 	}
 

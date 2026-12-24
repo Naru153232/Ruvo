@@ -187,6 +187,16 @@ impl Platform for AndroidPlatform {
 		self.services.set_screen(options);
 	}
 
+	/// OS の標準のアプリで URL を開ける。
+	fn supports_open_url(&self) -> bool {
+		true
+	}
+
+	/// Java 側で URL を開く。
+	fn open_url(&mut self, url: &str) -> Result<(), velix_platform::DeviceError> {
+		self.services.open_url(url)
+	}
+
 	/// クリップボードに書き、OS の拒否を SDK へ伝える。
 	fn copy_text(&mut self, text: &str) -> Result<(), velix_platform::DeviceError> {
 		self.services.write_clipboard(text)

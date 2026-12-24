@@ -189,6 +189,26 @@ impl Services for JavaServices {
 		});
 	}
 
+	/// URL を開くアプリがなければ拒否とする。
+	fn open_url(&self, url: &str) -> std::result::Result<(), DeviceError> {
+		let accepted = self.call(|env, callbacks| {
+			let url = env.new_string(url)?;
+
+			env.call_method(
+				callbacks,
+				jni_str!("openUrl"),
+				jni_sig!((java.lang.String) -> jboolean),
+				&[JValue::Object(&url)],
+			)?
+			.z()
+		});
+
+		accepted
+			.ok_or(DeviceError::Io)?
+			.then_some(())
+			.ok_or(DeviceError::Denied)
+	}
+
 	/// クリップボードに書く。Java が返す拒否と JNI の失敗を区別する。
 	fn write_clipboard(&self, text: &str) -> std::result::Result<(), DeviceError> {
 		let accepted = self.call(|env, callbacks| {
