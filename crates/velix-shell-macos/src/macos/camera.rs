@@ -32,6 +32,8 @@ use super::view::HostView;
 
 /// 映像を表示する大きさ。
 const PREVIEW: NSSize = NSSize::new(640.0, 480.0);
+/// 撮影結果の長辺の上限。Engine の上限と同じ値。
+const MAX_SIDE: u16 = CameraFrame::MAX_SIDE as u16;
 /// ボタンの大きさ。
 const BUTTON: NSSize = NSSize::new(110.0, 32.0);
 /// ボタンの周りの余白。
@@ -115,7 +117,7 @@ define_class!(
 		#[unsafe(method(cancelPhoto:))]
 		fn cancel_photo(&self, _sender: Option<&AnyObject>) {
 			if let Some(view) = self.ivars().load() {
-				view.close_camera(Err(DeviceError::Cancelled));
+				view.close_later(Err(DeviceError::Cancelled));
 			}
 		}
 	}
@@ -239,7 +241,7 @@ fn configure(
 
 /// 写真を縮小し、向きを直した画素にする。
 fn shrink(data: &[u8]) -> Reply {
-	let picture = decode_within(data, CameraFrame::MAX_SIDE).ok_or(DeviceError::Corrupt)?;
+	let picture = decode_within(data, MAX_SIDE).ok_or(DeviceError::Corrupt)?;
 
 	CameraFrame::new(picture.width.into(), picture.height.into(), picture.pixels)
 }
@@ -521,7 +523,7 @@ impl HostView {
 
 		// カメラを外した後に撮ると例外になるので、先に確かめる。
 		if !is_ready {
-			return self.close_camera(Err(DeviceError::Io));
+			return self.close_later(Err(DeviceError::Io));
 		}
 
 		// SAFETY: 有効な接続があり、設定は毎回新しく作る。受け取り手は必要なメソッドを実装し、
@@ -543,6 +545,19 @@ impl HostView {
 		let result = data.ok_or(DeviceError::Io).and_then(|data| shrink(&data));
 
 		self.close_camera(result);
+	}
+
+	/// ボタンの処理が終わってから閉じる。
+	///
+	/// 閉じるとシートとボタンの相手を手放すので、AppKit がボタンを扱っている間には閉じない。
+	fn close_later(&self, result: Reply) {
+		let result = std::cell::Cell::new(Some(result));
+
+		self.timer(0.0, move |view| {
+			if let Some(result) = result.take() {
+				view.close_camera(result);
+			}
+		});
 	}
 
 	/// 画面を閉じて結果を返す。同じ撮影の二度目の返答は捨てる。

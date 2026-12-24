@@ -93,12 +93,13 @@ impl HostView {
 			}
 		}
 
-		if let Some(options) = requests.window {
-			self.schedule_window(options);
-		}
-
+		// 新しいメニューを先に置き、ウィンドウの変更で古い内容に戻らないようにする。
 		if let Some(menus) = requests.menu {
 			self.set_menu(&menus);
+		}
+
+		if let Some(options) = requests.window {
+			self.schedule_window(options);
 		}
 
 		if let Some(time) = requests.wake {
