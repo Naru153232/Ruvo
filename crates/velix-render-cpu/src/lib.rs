@@ -456,6 +456,8 @@ impl CpuRenderer {
 			Command::PopClip => context.pop_clip(),
 			Command::PushOpacity(opacity) => context.push_opacity_layer(*opacity),
 			Command::PopOpacity => context.pop_layer(),
+			// 効果は未対応。内容はそのまま描く。
+			Command::PushFilter(_) | Command::PopFilter | Command::Backdrop { .. } => {}
 			Command::PushTransform(transform) => {
 				let last = transforms.last().copied().unwrap_or_default();
 

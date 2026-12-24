@@ -160,6 +160,9 @@ impl Fonts {
 			| Command::PopClip
 			| Command::PushOpacity(_)
 			| Command::PopOpacity
+			| Command::PushFilter(_)
+			| Command::PopFilter
+			| Command::Backdrop { .. }
 			| Command::PushTransform(_)
 			| Command::PopTransform => return Area::default(),
 		};

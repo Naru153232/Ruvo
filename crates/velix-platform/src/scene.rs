@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use crate::filter::Filter;
 use crate::{Color, ImageId, Point, Rect, RoundedRect, Size, TextStyle, Transform};
 
 /// 1画面分の描画命令。
@@ -82,6 +83,14 @@ pub enum Command {
 	/// ここから対応する [`Command::PopOpacity`] までを1枚にまとめ、半透明にする。
 	PushOpacity(f32),
 	PopOpacity,
+	/// ここから対応する [`Command::PopFilter`] までを1枚にまとめ、効果をかけて重ねる。
+	PushFilter(Vec<Filter>),
+	PopFilter,
+	/// ここまでに描いた内容のうち、`shape` の中に効果をかける。
+	Backdrop {
+		shape: RoundedRect,
+		filters: Vec<Filter>,
+	},
 	/// 外側の変形の内側に重ねる。
 	PushTransform(Transform),
 	PopTransform,

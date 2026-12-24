@@ -8,6 +8,8 @@
 
 mod accessibility;
 mod app;
+#[cfg(feature = "camera")]
+mod camera;
 mod cursor;
 mod event;
 mod host;

@@ -70,6 +70,7 @@ pub fn read_tokens(parser: &mut Parser<'_>) -> Option<Vec<Tok>> {
 			Token::Function(name) => {
 				Tok::Func(name.to_ascii_lowercase().into(), read_block(parser)?)
 			}
+			Token::UnquotedUrl(url) => Tok::Func("url".into(), vec![Tok::Str((&*url).into())]),
 			Token::ParenthesisBlock => Tok::Func("".into(), read_block(parser)?),
 			Token::SquareBracketBlock => Tok::Names(read_names(parser)?),
 			_ => return None,
