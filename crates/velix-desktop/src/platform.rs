@@ -29,6 +29,11 @@ pub trait Os {
 	/// アプリのデータを置く、利用者ごとのディレクトリを返す。
 	fn data_directory(&self) -> Option<PathBuf>;
 
+	/// 利用者の言語を `ja-JP` の形で返す。漢字だけの文の字形を選ぶのに使う。
+	fn language(&self) -> Option<String> {
+		None
+	}
+
 	/// クリップボードの文字を読む。
 	fn read_clipboard(&mut self) -> Option<String>;
 
@@ -210,6 +215,11 @@ impl Platform for DesktopPlatform {
 
 		self.requests.borrow_mut().images.push((id, Ok(picture)));
 		true
+	}
+
+	/// SVG を描画命令に直す。
+	fn read_svg(&mut self, data: &[u8]) -> Option<Result<velix_platform::VectorImage, String>> {
+		Some(velix_svg::parse(data))
 	}
 
 	/// 解放する画像を記録する。

@@ -172,6 +172,7 @@ impl App {
 			y: at.y,
 			button: PointerButton::Primary,
 			modifiers: Modifiers::default(),
+			pen: Default::default(),
 		}));
 	}
 

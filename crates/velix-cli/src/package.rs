@@ -39,7 +39,12 @@ impl Request {
 		ensure!(
 			matches!(
 				platform,
-				Platform::Web | Platform::Macos | Platform::Ios | Platform::Android
+				Platform::Web
+					| Platform::Macos
+					| Platform::Linux
+					| Platform::Windows
+					| Platform::Ios
+					| Platform::Android
 			),
 			"{} の配布ビルドにはまだ対応していません",
 			platform.name()
@@ -91,6 +96,7 @@ impl Request {
 			notifications: features.notifications,
 			location: features.location,
 			camera: features.camera,
+			biometrics: features.biometrics,
 			widgets: if features.widgets {
 				&self.config.widgets
 			} else {
@@ -100,6 +106,7 @@ impl Request {
 			name: &self.config.name,
 			version: &self.config.version,
 			identifier: self.config.identifier(platform),
+			links: &self.config.links,
 			branding,
 		};
 
@@ -117,6 +124,8 @@ pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
 	for platform in [
 		Platform::Web,
 		Platform::Macos,
+		Platform::Linux,
+		Platform::Windows,
 		Platform::Ios,
 		Platform::Android,
 	] {
@@ -147,10 +156,14 @@ pub struct CompiledApp<'a> {
 	pub name: &'a str,
 	pub version: &'a str,
 	pub identifier: &'a str,
+	/// 検査済みのリンクの接頭辞。
+	pub links: &'a [String],
 	pub js: String,
 	pub notifications: bool,
 	pub location: bool,
 	pub camera: bool,
+	/// 生体認証を使う。
+	pub biometrics: bool,
 	/// 中身を送る処理を含むアプリのウィジェット。
 	pub widgets: &'a [crate::config::Widget],
 	pub resources: Vec<u8>,
@@ -189,6 +202,7 @@ pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
 		Platform::Android => "apk",
 		Platform::Ios | Platform::Macos => "app",
 		Platform::Web => "html",
+		Platform::Linux | Platform::Windows => "folder",
 		_ => anyhow::bail!("{} には配布ホストがありません", platform.name()),
 	};
 
@@ -221,11 +235,13 @@ mod tests {
 			notifications: false,
 			location: false,
 			camera: false,
+			biometrics: false,
 			widgets: &[],
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",
 			identifier: "com.example.app",
+			links: &[],
 			branding: Default::default(),
 		};
 

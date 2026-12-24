@@ -4,8 +4,9 @@
 //! - ウィンドウの作成と、閉じたときの終了
 //! - 前面、非アクティブ、背面の切り替わりの通知
 //! - 大きさとフォーカスの変化の通知
+//! - アプリを開いたリンクの受け取り
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -15,7 +16,8 @@ use objc2_app_kit::{
 	NSWindowOcclusionState, NSWindowStyleMask,
 };
 use objc2_foundation::{
-	NSBundle, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+	NSArray, NSBundle, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
+	NSString, NSURL,
 };
 use velix_platform::{Event, Lifecycle};
 
@@ -32,6 +34,14 @@ pub struct Screen {
 	view: Retained<HostView>,
 }
 
+/// [`AppDelegate`] が持つ状態。
+#[derive(Default)]
+pub struct Ivars {
+	screen: OnceCell<Screen>,
+	/// ウィンドウを開く前に届いたリンク。
+	links: RefCell<Vec<String>>,
+}
+
 /// 利用者に見せるアプリの名前。同梱版では `velix.config.ts` の名前が Info.plist に入る。
 pub fn app_name() -> String {
 	NSBundle::mainBundle()
@@ -45,7 +55,7 @@ define_class!(
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
 	#[thread_kind = MainThreadOnly]
-	#[ivars = OnceCell<Screen>]
+	#[ivars = Ivars]
 	pub struct AppDelegate;
 
 	unsafe impl NSObjectProtocol for AppDelegate {}
@@ -56,6 +66,19 @@ define_class!(
 		fn did_finish_launching(&self, _notification: &NSNotification) {
 			menu::install(self.mtm(), &app_name());
 			self.open_window();
+			self.flush_links();
+		}
+
+		/// リンクで開かれた。停止中のアプリを開いたときは、起動が終わる前に届く。
+		#[unsafe(method(application:openURLs:))]
+		fn open_urls(&self, _app: &NSApplication, urls: &NSArray<NSURL>) {
+			for url in urls.to_vec() {
+				if let Some(link) = url.absoluteString() {
+					self.ivars().links.borrow_mut().push(link.to_string());
+				}
+			}
+
+			self.flush_links();
 		}
 
 		/// ウィンドウを閉じたら終了する。開発用の CLI も、これを見て終わる。
@@ -93,7 +116,7 @@ define_class!(
 		/// 大きさが変わった。利用者が端を動かしている間も続けて呼ばれる。
 		#[unsafe(method(windowDidResize:))]
 		fn did_resize(&self, _notification: &NSNotification) {
-			if let Some(screen) = self.ivars().get() {
+			if let Some(screen) = self.ivars().screen.get() {
 				screen.view.resized();
 			}
 		}
@@ -127,7 +150,7 @@ define_class!(
 impl AppDelegate {
 	/// 作成する。
 	pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
-		let this = Self::alloc(mtm).set_ivars(OnceCell::new());
+		let this = Self::alloc(mtm).set_ivars(Ivars::default());
 
 		// SAFETY: NSObject の init の形と一致する。
 		unsafe { msg_send![super(this), init] }
@@ -167,7 +190,7 @@ impl AppDelegate {
 			view: view.clone(),
 		};
 
-		if self.ivars().set(screen).is_err() {
+		if self.ivars().screen.set(screen).is_err() {
 			return;
 		}
 
@@ -180,9 +203,27 @@ impl AppDelegate {
 		view.start();
 	}
 
+	/// 届いているリンクを順番に Engine へ渡し、隠れているウィンドウを前に出す。
+	fn flush_links(&self) {
+		let Some(screen) = self.ivars().screen.get() else {
+			return;
+		};
+		let links = self.ivars().links.take();
+
+		if links.is_empty() {
+			return;
+		}
+
+		for link in links {
+			screen.view.drive(|host| host.engine.open_link(&link));
+		}
+
+		screen.window.makeKeyAndOrderFront(None);
+	}
+
 	/// 見えているか、操作できるかを調べて Engine に伝える。
 	fn update_lifecycle(&self) {
-		let Some(screen) = self.ivars().get() else {
+		let Some(screen) = self.ivars().screen.get() else {
 			return;
 		};
 		let visible = screen
@@ -201,7 +242,7 @@ impl AppDelegate {
 
 	/// キーボードの入力を受けられるかを Engine に伝える。
 	fn window_focus(&self, focused: bool) {
-		let Some(screen) = self.ivars().get() else {
+		let Some(screen) = self.ivars().screen.get() else {
 			return;
 		};
 
@@ -216,7 +257,7 @@ impl AppDelegate {
 
 	/// Engine と通信を終わらせる。
 	fn shut_down(&self) {
-		if let Some(screen) = self.ivars().get() {
+		if let Some(screen) = self.ivars().screen.get() {
 			screen.view.shut_down();
 		}
 	}

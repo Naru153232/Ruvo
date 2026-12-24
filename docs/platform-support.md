@@ -1,6 +1,6 @@
 # 環境別の対応状況
 
-0.1.0 の初期開発版を Mac とブラウザ、モバイルの仮想端末で確認しました。環境の準備は [導入ガイド](getting-started/README.md)、測定条件は [ベンチマーク](../BENCHMARKS.md) を参照してください。
+0.1.0 の初期開発版を Mac とブラウザ、モバイルの仮想端末で確認しました。環境の準備は [導入ガイド](getting-started/README.md)、測定条件は [ベンチマーク](benchmarks.md) を参照してください。
 
 | 対象 | 実行環境・描画 | 動作を確認した内容 | 未検証・制限 |
 |---|---|---|---|
@@ -9,7 +9,8 @@
 | Android | Pixel 10 Pro 相当の AVD、API 37、arm64-v8a、16 KB ページ、Java・JNI・QuickJS | APK の生成と起動、開発接続、CSS・TSX の差分と描画面への提出、JVM での描画・入力・画像のテスト、AVD でタップ、回転、英数字入力、システムの戻る操作、背面での更新と復帰、2 本指の移動・解放・中断、`InputConnection` による日本語変換と絵文字の削除 | 実機、日本語キーボードでの候補選択、x86_64。API 26〜36 の実行も未検証 |
 | Web | ブラウザの JS、Rust の WebAssembly、Canvas | カウンター、ボタンとキーボード、縦横と狭い画面、入力、状態保持の有効・無効、診断と復帰、静的ビルド | Safari・Firefox・Edge の網羅試験、スマートフォン上のソフトキーボード、IME の候補位置 |
 | headless | QuickJS、CPU 描画と PNG | CLI の操作と表示検査、スナップショット、訂正前後の更新、JS エンジン間のカウンター比較 | OS の入力メソッド、実際のウインドウ、端末上の支援技術は含まない |
-| Windows / Linux | 専用のネイティブホストは未実装 | 未対応ターゲットを指定したときの診断 | Windows / Linux のネイティブアプリ生成 |
+| Linux | Wayland と X11、winit、QuickJS、CPU 描画、AT-SPI | なし。実装だけを行い、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/velix-shell-linux/README.md) |
+| Windows | Win32、QuickJS、CPU 描画、GDI | なし。Windows の環境がなく、ビルド、テスト、画面の確認は行っていません | すべての動作。日本語入力と読み上げは未実装。[実装の範囲と制限](../crates/velix-shell-windows/README.md) |
 
 ## 同一ソースと更新
 
@@ -23,9 +24,15 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 [端末操作](api/device.md) の文字列コピーは macOS、iOS、Android と対応するブラウザに実装しました。触覚は対応する iOS・Android 端末に限定します。iOS シミュレーターは非対応です。テストでは代替の書き込み先に届く文字列と触覚の要求、拒否と中止を検証しました。実機での振動とシステムのクリップボードの書き換えは未検証です。
 
-## 写真のプレビュー
+## 通信、機密情報、生体認証、共有
+
+[通信](use/network.md)は Web、iOS、macOS、[機密情報の保存](use/secure-storage.md)と[生体認証](use/biometrics.md)は iOS と macOS、[共有](use/share.md)は iOS、macOS と対応するブラウザに実装しました。どの環境でもビルドと動作は未確認です。
+
+## 位置情報
 
 [Location.current](api/location.md) は Web と、Android API 30 以降・iOS・macOS の専用同梱版で、操作に応じて一度だけおおよその位置を取得します。iOS と macOS の許可画面と測位は、まだ確認していません。Android の開発版では代役を使ってください。ブラウザの許可設定や端末の位置には触れず、架空の座標を使って確認しました。
+
+## 写真のプレビュー
 
 [Camera.capture](api/camera.md) は Android と iOS の撮影画面、Web の画像選択に対応します。iOS のシミュレーターでは OS の写真選択で代用します。macOS とヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
 

@@ -1,5 +1,6 @@
 //! TS/TSX/JS/JSX を 1 ファイルずつ Engine 用のコードに変換する。
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use oxc::allocator::Allocator;
@@ -7,7 +8,7 @@ use oxc::ast::ast::{ImportDeclarationSpecifier, Program, Statement, StringLitera
 use oxc::codegen::{Codegen, CodegenOptions};
 use oxc::diagnostics::OxcDiagnostic;
 use oxc::parser::Parser;
-use oxc::semantic::{Scoping, SemanticBuilder};
+use oxc::semantic::SemanticBuilder;
 use oxc::span::SourceType;
 use oxc::transformer::{TransformOptions, Transformer};
 
@@ -94,12 +95,8 @@ pub(crate) fn compile_as(
 		.is_jsx()
 		.then(|| crate::ui::count(&program, &scoping));
 
-	if id.split('/').any(|part| part == "node_modules") && is_common_js(&program, &scoping) {
-		return Err(vec![diagnostics::whole_file(
-			id,
-			"CommonJS packages are not supported; use a package that provides ES modules",
-		)]);
-	}
+	// 変換の前に、宣言のない `require` の位置を調べておく。変換は名前の解決結果を消費する。
+	let required = crate::commonjs::find(&program, &scoping);
 
 	let mut options = TransformOptions::default();
 
@@ -112,7 +109,7 @@ pub(crate) fn compile_as(
 	}
 
 	crate::sdk::split_imports(&allocator, &mut program);
-	let imports = rewrite_imports(&allocator, root, id, &at, &mut program)?;
+	let imports = rewrite_imports(&allocator, root, id, &at, required.as_ref(), &mut program)?;
 
 	let generated = Codegen::new()
 		.with_options(CodegenOptions {
@@ -121,21 +118,19 @@ pub(crate) fn compile_as(
 		})
 		.build(&program);
 
+	let body = module::to_function_body(&generated.code);
+	let code = if required.is_some() {
+		crate::commonjs::wrap(&body)
+	} else {
+		body
+	};
+
 	Ok(Script {
 		ui,
-		code: module::to_function_body(&generated.code),
+		code,
 		map: generated.map.map(|map| map.to_json_string()),
 		imports,
 	})
-}
-
-/// import も export もなく、`require` か `module.exports` を使っているか。
-fn is_common_js(program: &Program<'_>, scoping: &Scoping) -> bool {
-	!program.body.iter().any(Statement::is_module_declaration)
-		&& scoping
-			.root_unresolved_references()
-			.keys()
-			.any(|name| matches!(name.as_str(), "require" | "module" | "exports"))
 }
 
 /// import の指定子を解決先の id に置き換え、別に送る CSS の import は取り除く。
@@ -144,8 +139,10 @@ fn rewrite_imports<'a>(
 	root: &Path,
 	id: &str,
 	at: &dyn Fn(usize, String) -> Diagnostic,
+	required: Option<&HashSet<u32>>,
 	program: &mut Program<'a>,
 ) -> Result<Vec<Import>, Vec<Diagnostic>> {
+	let common = required.is_some();
 	let mut errors = Vec::new();
 
 	let mut imports = Vec::new();
@@ -164,6 +161,13 @@ fn rewrite_imports<'a>(
 				Some(target)
 			}
 			Err(message) => {
+				// CommonJS のファイルでは、その形式の読み込みであることも伝える。
+				let message = if common {
+					format!("CommonJS のファイルの依存を解決できません: {message}")
+				} else {
+					message
+				};
+
 				errors.push(at(literal.span.start as usize, message));
 				None
 			}
@@ -212,8 +216,16 @@ fn rewrite_imports<'a>(
 		_ => true,
 	});
 
-	// 静的な import の後に、必要になったときだけ評価する依存先をたどる。
-	for (offset, message) in crate::expressions::rewrite(allocator, program, rewrite) {
+	// CommonJS の require は、書かれた場所で評価する依存として静的な import の後に並べる。
+	let mut found = match required {
+		Some(calls) => crate::commonjs::rewrite(allocator, program, calls, &mut rewrite),
+		None => Vec::new(),
+	};
+
+	// その後に、必要になったときだけ評価する依存先をたどる。
+	found.extend(crate::expressions::rewrite(allocator, program, rewrite));
+
+	for (offset, message) in found {
 		errors.push(at(offset, message.to_string()));
 	}
 

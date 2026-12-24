@@ -22,12 +22,20 @@ export type {
 	CanvasCommand,
 	CanvasImage,
 	CanvasLine,
+	CanvasLinearGradient,
+	CanvasPaint,
+	CanvasPath,
+	CanvasPolygon,
 	CanvasProps,
+	CanvasRadialGradient,
 	CanvasRect,
+	CanvasStop,
 	CanvasText,
 } from "velix/canvas";
 export { Checkbox, Icon, Progress, Radio, Slider, Spinner, Switch } from "velix/controls";
 export type { IconProps, ProgressProps, SliderProps, ToggleProps } from "velix/controls";
+export { ContextMenu } from "velix/context-menu";
+export type { ContextMenuItem, ContextMenuProps } from "velix/context-menu";
 export { Dialog, Drawer, Modal, Sheet } from "velix/overlay";
 export type { DrawerProps, ModalProps } from "velix/overlay";
 export { DatePicker, Select, Tabs, TimePicker } from "velix/picker";

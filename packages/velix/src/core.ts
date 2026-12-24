@@ -8,6 +8,7 @@ export type {
 	ClickEvent,
 	Component,
 	FocusEvent,
+	GestureEvent,
 	InputEvent,
 	Key,
 	KeyEvent,

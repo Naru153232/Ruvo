@@ -1,0 +1,67 @@
+//! 共有の処理から呼ばれる、Windows の操作をまとめる。
+
+use std::ffi::c_void;
+use std::path::PathBuf;
+
+use velix_desktop::{Os, Picture};
+use velix_platform::DeviceError;
+use windows::Win32::Foundation::HWND;
+use windows::Win32::Globalization::GetUserDefaultLocaleName;
+use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+
+use super::{clipboard, picture};
+
+/// 言語の名前の、終わりの印を含む最大の長さ（LOCALE_NAME_MAX_LENGTH）。
+const LOCALE_LENGTH: usize = 85;
+
+/// Windows の操作。クリップボードの持ち主になるウィンドウを覚える。
+pub struct Windows {
+	pub window: HWND,
+}
+
+impl Os for Windows {
+	/// `velix dev windows` の名前を返す。
+	fn name(&self) -> &'static str {
+		"windows"
+	}
+
+	/// 利用者の言語と地域を返す。
+	fn language(&self) -> Option<String> {
+		let mut buffer = [0u16; LOCALE_LENGTH];
+
+		// SAFETY: 書き込み先の長さは、スライスが伝える。
+		let count = unsafe { GetUserDefaultLocaleName(&mut buffer) };
+		// 返される長さは、終わりの印を含む。失敗すると0になる。
+		let length = usize::try_from(count).ok()?.checked_sub(1)?;
+
+		String::from_utf16(&buffer[..length]).ok()
+	}
+
+	/// 利用者ごとの、ほかの PC と同期しない保存先を返す。
+	fn data_directory(&self) -> Option<PathBuf> {
+		// SAFETY: 受け取った文字列は読み終えた後に一度だけ解放し、その後は使わない。
+		unsafe {
+			let path = SHGetKnownFolderPath(&FOLDERID_LocalAppData, KF_FLAG_DEFAULT, None).ok()?;
+			let text = path.to_string();
+
+			CoTaskMemFree(Some(path.0.cast_const().cast::<c_void>()));
+			text.ok().map(PathBuf::from)
+		}
+	}
+
+	/// クリップボードの文字を読む。
+	fn read_clipboard(&mut self) -> Option<String> {
+		clipboard::read(self.window)
+	}
+
+	/// クリップボードに文字を書く。
+	fn write_clipboard(&mut self, text: &str) -> Result<(), DeviceError> {
+		clipboard::write(self.window, text)
+	}
+
+	/// 画像を展開する。
+	fn decode(&mut self, data: &[u8]) -> Option<Picture> {
+		picture::decode(data)
+	}
+}

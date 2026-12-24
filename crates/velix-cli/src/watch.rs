@@ -13,9 +13,9 @@ const QUIET: Duration = Duration::from_millis(4);
 /// 書き込みが続いても、最初のイベントからこれ以上は待たない。
 const MAX_WAIT: Duration = Duration::from_millis(300);
 /// Compiler が読むファイル。2行目は画像とフォント。
-const EXTENSIONS: [&str; 16] = [
-	"ts", "tsx", "js", "jsx", "mjs", "css", "json", "png", "jpg", "jpeg", "webp", "gif", "svg",
-	"ttf", "otf", "ttc",
+const EXTENSIONS: [&str; 17] = [
+	"ts", "tsx", "js", "jsx", "mjs", "cjs", "css", "json", "png", "jpg", "jpeg", "webp", "gif",
+	"svg", "ttf", "otf", "ttc",
 ];
 const IGNORED_DIRS: [&str; 3] = ["node_modules", "target", "dist"];
 

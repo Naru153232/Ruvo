@@ -460,6 +460,7 @@ impl<J: JsEngine> App<J> {
 			y,
 			button: PointerButton::Primary,
 			modifiers: Modifiers::default(),
+			pen: Default::default(),
 		}))
 	}
 

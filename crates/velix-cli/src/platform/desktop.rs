@@ -1,9 +1,10 @@
 //! このマシンのプロセスとして動かすプラットフォーム。接続先は環境変数で渡す。
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use velix_protocol::{DEV_URL_ENV, TOKEN_ENV};
 
 use super::{App, Driver, LaunchOptions};
@@ -54,11 +55,11 @@ impl Driver for Desktop {
 		staging: &Path,
 		app: &crate::package::CompiledApp,
 	) -> Result<()> {
-		anyhow::ensure!(
-			self.platform == "macos",
-			"この環境の配布には対応していません"
-		);
-		super::apple::package(source, artifact, staging, app, true)
+		match self.platform {
+			"macos" => super::apple::package(source, artifact, staging, app, true),
+			"linux" | "windows" => package_folder(artifact, staging, app),
+			_ => bail!("この環境の配布には対応していません"),
+		}
 	}
 
 	/// 子プロセスとして起動する。環境変数は引き継ぐ。
@@ -84,6 +85,28 @@ impl Driver for Desktop {
 
 		Ok(Box::new(Process(child)))
 	}
+}
+
+/// 実行ファイルと、その隣の `resources` にまとめる。ホストはこの場所からアプリを読む。
+fn package_folder(
+	artifact: &Path,
+	staging: &Path,
+	app: &crate::package::CompiledApp,
+) -> Result<()> {
+	let resources = staging.join("resources");
+	let identity = serde_json::json!({ "name": app.name, "identifier": app.identifier });
+
+	fs::create_dir(staging)?;
+	crate::cache::copy_artifact(
+		artifact,
+		&staging.join(format!("Velix{}", std::env::consts::EXE_SUFFIX)),
+	)?;
+	app.write(&resources)?;
+	fs::write(
+		resources.join("application.json"),
+		serde_json::to_vec(&identity)?,
+	)?;
+	Ok(())
 }
 
 /// 起動した子プロセス。

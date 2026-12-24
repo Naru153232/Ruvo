@@ -123,6 +123,7 @@ impl App {
 			tool: 1,
 			x: x * 2.0,
 			y: y * 2.0,
+			pen: Default::default(),
 		});
 
 		self.host.motion(&Motion {

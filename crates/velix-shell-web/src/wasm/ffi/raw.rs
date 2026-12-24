@@ -29,6 +29,8 @@ unsafe extern "C" {
 	pub fn impact(style: u32) -> u32;
 	/// 画面の向きと、画面を消さない設定を変える。
 	pub fn set_screen(orientation: u32, keep_awake: u32);
+	/// 入力欄の外の選択範囲の両端を渡す。選択が終わったら空の配列にする。
+	pub fn text_selection(numbers: *const f32, count: usize);
 	/// 入力欄を開始し、テキストと位置情報を反映する。
 	pub fn text_input_start(
 		text: *const u8,
@@ -77,13 +79,27 @@ unsafe extern "C" {
 	pub fn draw_begin(scale: f32, background: u32);
 	/// 指定の角丸矩形を単色で塗りつぶす。
 	pub fn draw_fill(shape: *const f32, color: u32);
-	/// 色と位置の配列を使いグラデーションを描く。
-	pub fn draw_gradient(
-		shape: *const f32,
-		line: *const f32,
+	/// 続く図形を単色で塗るように選ぶ。
+	pub fn draw_brush_color(color: u32);
+	/// 続く図形を、色と位置の配列によるグラデーションで塗るように選ぶ。
+	pub fn draw_brush_gradient(
+		is_radial: u32,
+		place: *const f32,
 		offsets: *const f32,
 		colors: *const u32,
 		count: usize,
+	);
+	/// 選んだ塗り方で角丸矩形を塗る。
+	pub fn draw_shape(shape: *const f32);
+	/// 選んだ塗り方でパスの内側を塗る。
+	pub fn draw_path(path: *const f32, len: usize, is_even_odd: u32);
+	/// 選んだ塗り方でパスに沿って線を引く。
+	pub fn draw_stroke(
+		path: *const f32,
+		len: usize,
+		options: *const f32,
+		dash: *const f32,
+		dash_len: usize,
 	);
 	/// 外側と内側の矩形の間を塗る。
 	pub fn draw_ring(outer: *const f32, inner: *const f32, color: u32);

@@ -7,8 +7,10 @@
 //!
 //! 定数は android.view.MotionEvent の公開定数で、変更されない。
 
+use std::f32::consts::FRAC_PI_2;
+
 use velix_platform::{
-	Modifiers, PointerButton, PointerEvent, PointerKind, PointerPhase, WheelEvent,
+	Modifiers, PenInput, PointerButton, PointerEvent, PointerKind, PointerPhase, WheelEvent,
 };
 
 pub(crate) const ACTION_DOWN: i32 = 0;
@@ -65,6 +67,7 @@ pub struct Pointer {
 	pub tool: i32,
 	pub x: f32,
 	pub y: f32,
+	pub pen: PenInput,
 }
 
 /// 触れている指。
@@ -74,6 +77,7 @@ struct Touch {
 	id: u64,
 	x: f32,
 	y: f32,
+	pen: PenInput,
 }
 
 /// 触れている指と、押されているボタンの記録。
@@ -139,11 +143,12 @@ impl Pointers {
 			id,
 			x: pointer.x,
 			y: pointer.y,
+			pen: pointer.pen,
 		});
 		event(motion, pointer, id, PointerPhase::Down)
 	}
 
-	/// 位置が変わった指だけを通知する。
+	/// 位置か筆圧が変わった指だけを通知する。
 	fn moved(&mut self, motion: &Motion) -> Vec<PointerEvent> {
 		let mut events = Vec::new();
 
@@ -153,8 +158,8 @@ impl Pointers {
 				continue;
 			};
 
-			if (touch.x, touch.y) != (pointer.x, pointer.y) {
-				(touch.x, touch.y) = (pointer.x, pointer.y);
+			if (touch.x, touch.y, touch.pen) != (pointer.x, pointer.y, pointer.pen) {
+				(touch.x, touch.y, touch.pen) = (pointer.x, pointer.y, pointer.pen);
 				events.push(event(motion, *pointer, touch.id, PointerPhase::Move));
 			}
 		}
@@ -260,6 +265,19 @@ fn event(motion: &Motion, pointer: Pointer, id: u64, phase: PointerPhase) -> Poi
 		y: pointer.y / motion.density,
 		button: PointerButton::Primary,
 		modifiers: motion.modifiers,
+		pen: pointer.pen,
+	}
+}
+
+/// ペンの筆圧と傾きを直す。ペン以外は0にする。
+///
+/// `tilt` は画面に垂直な状態からの角度、`orientation` は上を0として時計回りに測った向き。
+pub fn pen(tool: i32, pressure: f32, tilt: f32, orientation: f32) -> PenInput {
+	match tool {
+		TOOL_STYLUS | TOOL_ERASER => {
+			PenInput::from_angles(pressure, FRAC_PI_2 - tilt, orientation + FRAC_PI_2)
+		}
+		_ => PenInput::default(),
 	}
 }
 

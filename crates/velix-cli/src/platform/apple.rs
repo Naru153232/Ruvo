@@ -6,6 +6,9 @@ use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
+/// Face ID の利用目的を書く項目。iOS の Info.plist には、開発用に最初から入れてある。
+const FACE_ID_REASON: &str = "NSFaceIDUsageDescription";
+
 /// 実行ファイルとメタデータをホスト別の場所に入れる。署名鍵の登録は不要。
 pub(super) fn bundle(source: &Path, release_dir: &Path, package: &str) -> Result<PathBuf> {
 	let app = release_dir.join("Velix.app");
@@ -87,6 +90,32 @@ fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static st
 	values
 }
 
+/// リンクのスキームを Info.plist に登録する。
+///
+/// Apple の OS はスキームだけでアプリを選ぶ。それより後ろの接頭辞は、アプリの Router が調べる。
+fn register_links(plist: &Path, data: &crate::package::CompiledApp) -> Result<()> {
+	if data.links.is_empty() {
+		return Ok(());
+	}
+
+	let types = serde_json::json!([{
+		"CFBundleTypeRole": "Viewer",
+		"CFBundleURLName": data.identifier,
+		"CFBundleURLSchemes": crate::links::schemes(data.links),
+	}]);
+	let result = Command::new("plutil")
+		.args(["-replace", "CFBundleURLTypes", "-json", &types.to_string()])
+		.arg(plist)
+		.output()
+		.context("plutil を実行できません")?;
+
+	ensure!(
+		result.status.success(),
+		"Info.plist の CFBundleURLTypes を設定できません"
+	);
+	Ok(())
+}
+
 /// 開発用アプリとは別の識別子を割り当て、リソース追加後に署名し直す。
 pub(super) fn package(
 	source: &Path,
@@ -119,6 +148,21 @@ pub(super) fn package(
 		);
 	}
 
+	// 開発用アプリのための説明を、本人確認を使わない配布版に残さない。
+	if !macos && !data.biometrics {
+		let removed = Command::new("plutil")
+			.args(["-remove", FACE_ID_REASON])
+			.arg(&plist)
+			.output()
+			.context("plutil を実行できません")?;
+
+		ensure!(
+			removed.status.success(),
+			"Info.plist の {FACE_ID_REASON} を除けません"
+		);
+	}
+
+	register_links(&plist, data)?;
 	data.write(&resources)?;
 	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos)?;
 	super::apple_widgets::add(source, data, &app, &plist, macos)?;
@@ -137,10 +181,12 @@ mod tests {
 				name: "旅の一枚",
 				version: "1.0.0",
 				identifier: "com.example.app",
+				links: &[],
 				js: String::new(),
 				notifications: false,
 				location,
 				camera,
+				biometrics: false,
 				widgets: &[],
 				resources: Vec::new(),
 				branding: Default::default(),

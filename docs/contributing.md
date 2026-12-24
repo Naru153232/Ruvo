@@ -1,6 +1,6 @@
 # Velix の開発と検証
 
-[開発ルール](../AGENTS.md)、[規約](../CODING_STYLE.md)、[設計](architecture.md) と変更対象のテストを確認します。プロジェクトのルートを作業場所にし、手元の既存変更を残してください。
+[開発ルール](../AGENTS.md)、[規約](coding-style.md)、[設計](architecture.md) と変更対象のテストを確認します。プロジェクトのルートを作業場所にし、手元の既存変更を残してください。
 
 ## 初回
 
@@ -45,7 +45,7 @@ node --experimental-strip-types scripts/verify-android-location.ts target/releas
 cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
 ```
 
-最後の検査には利用可能な Android 仮想端末が必要です。JDK がない環境では JNI の検査が省略されるため、出力も確認してください。反復更新とメモリの検査は [ベンチマーク](../BENCHMARKS.md) に従い、JS エンジンごとにプロセスを分けます。
+最後の検査には利用可能な Android 仮想端末が必要です。JDK がない環境では JNI の検査が省略されるため、出力も確認してください。反復更新とメモリの検査は [ベンチマーク](benchmarks.md) に従い、JS エンジンごとにプロセスを分けます。
 
 `ANDROID_BUILD_TOOLS` は `apksigner`、`aapt2`、`zipalign` を含むディレクトリです。位置の検査は一時プロジェクトで 4 種類の APK を作り、権限と同梱クラスを確認します。
 

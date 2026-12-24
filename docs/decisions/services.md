@@ -16,6 +16,8 @@
 - 機密情報は OS の保管場所だけに置きます。Web のように安全な場所がない環境では非対応とし、暗号化しない `Storage` に切り替えません。
 - 生体認証と共有は、撮影などと同じ押下の枠を使い、[SDK](../../packages/velix/src/prompt.ts) でも同時に一件に限ります。引数の誤りと非対応では枠を使いません。
 - 失敗は型付きの理由だけを返します。宛先、本文、証明書の情報を含めません。
+- iOS と macOS は[共用のクレート](../../crates/velix-services-apple/src/lib.rs)で `NSURLSession`、キーチェーン、`LAContext` を呼びます。共有だけは [iOS](../../crates/velix-shell-ios/src/ios/share.rs) と [macOS](../../crates/velix-shell-macos/src/macos/share.rs) で画面が異なるため、各ホストに置きます。本物の証明書を使わない macOS の署名では新しい形式のキーチェーンを使えないため、従来の形式を使います。
+- iOS の Face ID の説明は開発用の設定に入れておき、使わない配布版からは CLI が除きます。
 - [Web](../../packages/velix/src/network-web.ts) は `fetch` を使い、上限を超えた時点で受信を止めます。
 
 ## 制約と見直す条件
