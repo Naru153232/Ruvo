@@ -28,8 +28,10 @@ withApp((app) => {
 		}
 
 		const usesFile = /from "\.\/[^"]+\.(?:png|jpe?g|gif|webp|svg|mp3|mp4|wav)"/.test(code);
+		// 別のファイルを読み込む例も、単独では型検査できないので対象にしない。
+		const usesModule = /import\("\./.test(code);
 
-		if (!code.includes("export default") || usesFile) {
+		if (!code.includes("export default") || usesFile || usesModule) {
 			continue;
 		}
 

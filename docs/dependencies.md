@@ -6,12 +6,12 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 56 件
+## Rust の直接依存 59 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
-| accesskit | 0.25.2 | MIT OR Apache-2.0 | 21 |
-| accesskit_windows | 0.35.3 | MIT OR Apache-2.0 | 40 |
+| accesskit | 0.25.2 | MIT OR Apache-2.0 | 25 |
+| accesskit_windows | 0.35.3 | MIT OR Apache-2.0 | 44 |
 | accesskit_winit | 0.34.3 | Apache-2.0 | 250 |
 | anyhow | 1.0.105 | MIT OR Apache-2.0 | 0 |
 | arboard | 3.7.0 | MIT OR Apache-2.0 | 96 |
@@ -28,6 +28,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | jni | 0.22.5 | MIT OR Apache-2.0 | 19 |
 | libloading | 0.8.9 | ISC | 2 |
 | lightningcss | 1.0.0-alpha.72 | MPL-2.0 | 75 |
+| notify-rust | 4.19.1 | MIT OR Apache-2.0 | 88 |
 | notify | 9.0.1 | CC0-1.0 | 24 |
 | objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 17 |
 | objc2-av-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 16 |
@@ -49,6 +50,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | oxc_codegen | 0.155.0 | MIT | 92 |
 | parley | 0.14.0 | Apache-2.0 OR MIT | 83 |
 | png | 0.18.1 | MIT OR Apache-2.0 | 10 |
+| rfd | 0.17.2 | MIT | 74 |
 | rquickjs | 0.15.0 | MIT | 66 |
 | serde | 1.0.230 | MIT OR Apache-2.0 | 6 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | 10 |
@@ -61,22 +63,23 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | 0 |
 | unicode-linebreak | 0.1.5 | Apache-2.0 | 0 |
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | 0 |
+| ureq | 3.6.0 | MIT OR Apache-2.0 | 93 |
 | usvg | 0.51.0 | Apache-2.0 OR MIT | 30 |
 | vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 53 |
 | windows | 0.62.2 | MIT OR Apache-2.0 | 14 |
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 483 件
+## Rust の間接依存 521 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
 | ab_glyph | 0.2.33 | Apache-2.0 | 3 |
 | ab_glyph_rasterizer | 0.1.10 | Apache-2.0 | 0 |
 | accesskit_atspi_common | 0.21.2 | MIT OR Apache-2.0 | 103 |
-| accesskit_consumer | 0.39.3 | MIT OR Apache-2.0 | 26 |
-| accesskit_ios | 0.3.0 | MIT OR Apache-2.0 | 48 |
-| accesskit_macos | 0.27.3 | MIT OR Apache-2.0 | 40 |
+| accesskit_consumer | 0.39.3 | MIT OR Apache-2.0 | 30 |
+| accesskit_ios | 0.3.0 | MIT OR Apache-2.0 | 51 |
+| accesskit_macos | 0.27.3 | MIT OR Apache-2.0 | 43 |
 | accesskit_unix | 0.24.2 | MIT OR Apache-2.0 | 106 |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | 0 |
 | ahash | 0.8.17 | MIT OR Apache-2.0 | 30 |
@@ -107,6 +110,8 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | atspi-proxies | 0.13.0 | Apache-2.0 OR MIT | 96 |
 | atspi | 0.29.0 | Apache-2.0 OR MIT | 97 |
 | autocfg | 1.5.2 | Apache-2.0 OR MIT | 0 |
+| aws-lc-rs | 1.20.0 | ISC AND (Apache-2.0 OR ISC) | 31 |
+| aws-lc-sys | 0.48.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) | 29 |
 | base64-simd | 0.8.0 | MIT | 2 |
 | base64 | 0.23.1 | MIT OR Apache-2.0 | 0 |
 | bindgen | 0.72.1 | BSD-3-Clause | 25 |
@@ -135,6 +140,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | clap_derive | 4.6.9 | MIT OR Apache-2.0 | 5 |
 | clap_lex | 1.1.2 | MIT OR Apache-2.0 | 0 |
 | clipboard-win | 5.5.0 | BSL-1.0 | 1 |
+| cmake | 0.1.58 | MIT OR Apache-2.0 | 26 |
 | cobs | 0.3.0 | MIT OR Apache-2.0 | 6 |
 | color | 0.3.3 | Apache-2.0 OR MIT | 6 |
 | color_quant | 1.1.0 | MIT | 0 |
@@ -146,6 +152,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | convert_case | 0.12.0 | MIT | 1 |
 | convert_case | 0.6.0 | MIT | 1 |
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 | 0 |
+| core-foundation | 0.10.1 | MIT OR Apache-2.0 | 2 |
 | core-foundation | 0.9.4 | MIT OR Apache-2.0 | 2 |
 | core-graphics-types | 0.1.3 | MIT OR Apache-2.0 | 4 |
 | core-graphics | 0.23.2 | MIT OR Apache-2.0 | 12 |
@@ -163,6 +170,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | cursor-icon | 1.2.0 | MIT OR Apache-2.0 OR Zlib | 0 |
 | data-encoding | 2.11.1 | MIT | 0 |
 | data-url | 0.3.2 | MIT OR Apache-2.0 | 0 |
+| deranged | 0.5.9 | MIT OR Apache-2.0 | 0 |
 | digest | 0.10.7 | MIT OR Apache-2.0 | 5 |
 | digest | 0.11.3 | MIT OR Apache-2.0 | 5 |
 | dispatch | 0.2.0 | MIT | 0 |
@@ -174,6 +182,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | dtoa-short | 0.3.5 | MPL-2.0 | 1 |
 | dtoa | 1.0.11 | MIT OR Apache-2.0 | 0 |
 | dtor | 0.8.1 | Apache-2.0 OR MIT | 0 |
+| dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | 0 |
 | either | 1.19.0 | MIT OR Apache-2.0 | 0 |
 | embedded-io | 0.4.0 | MIT OR Apache-2.0 | 0 |
 | embedded-io | 0.6.1 | MIT OR Apache-2.0 | 0 |
@@ -211,6 +220,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | 9 |
 | generic-array | 0.14.7 | MIT | 2 |
 | gethostname | 1.1.0 | Apache-2.0 | 9 |
+| getrandom | 0.2.17 | MIT OR Apache-2.0 | 3 |
 | getrandom | 0.4.4 | MIT OR Apache-2.0 | 21 |
 | gif | 0.14.2 | MIT OR Apache-2.0 | 2 |
 | glob | 0.3.4 | MIT OR Apache-2.0 | 0 |
@@ -265,6 +275,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | litemap | 0.8.3 | Unicode-3.0 | 0 |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | 1 |
 | log | 0.4.35 | MIT OR Apache-2.0 | 0 |
+| mac-notification-sys | 0.6.16 | MIT/Apache-2.0 | 42 |
 | memchr | 2.8.4 | Unlicense OR MIT | 0 |
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 | 1 |
 | memoffset | 0.9.1 | MIT | 1 |
@@ -282,6 +293,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | nonmax | 0.5.5 | MIT OR Apache-2.0 | 0 |
 | notify-types | 2.3.1 | MIT OR Apache-2.0 | 1 |
 | num-bigint | 0.5.1 | MIT OR Apache-2.0 | 3 |
+| num-conv | 0.2.2 | MIT OR Apache-2.0 | 0 |
 | num-integer | 0.1.47 | MIT OR Apache-2.0 | 2 |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | 1 |
 | num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 | 21 |
@@ -315,6 +327,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | objc2 | 0.5.3 | MIT | 2 |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | 0 |
 | once_cell_polyfill | 1.70.2 | MIT OR Apache-2.0 | 0 |
+| openssl-probe | 0.2.2 | MIT OR Apache-2.0 | 0 |
 | orbclient | 0.3.55 | MIT | 5 |
 | ordered-stream | 0.2.1 | MIT OR Apache-2.0 | 2 |
 | os_pipe | 1.2.4 | MIT | 3 |
@@ -374,9 +387,11 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 | 0 |
 | plain | 0.2.3 | MIT/Apache-2.0 | 0 |
 | polling | 3.12.0 | Apache-2.0 OR MIT | 14 |
+| pollster | 0.4.0 | Apache-2.0/MIT | 0 |
 | polycool | 0.4.0 | MIT OR Apache-2.0 | 1 |
 | postcard | 1.2.0 | MIT OR Apache-2.0 | 12 |
 | potential_utf | 0.1.6 | Unicode-3.0 | 16 |
+| powerfmt | 0.2.1 | MIT OR Apache-2.0 | 0 |
 | precomputed-hash | 0.1.1 | MIT | 0 |
 | prettyplease | 0.2.37 | MIT OR Apache-2.0 | 4 |
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | 17 |
@@ -400,6 +415,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | 0 |
 | regex | 1.13.2 | MIT OR Apache-2.0 | 4 |
 | relative-path | 2.1.0 | MIT OR Apache-2.0 | 6 |
+| ring | 0.17.14 | Apache-2.0 AND ISC | 39 |
 | ropey | 1.6.1 | MIT | 9 |
 | roxmltree | 0.21.3 | MIT OR Apache-2.0 | 1 |
 | rquickjs-core | 0.15.0 | MIT | 55 |
@@ -409,11 +425,20 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | 1 |
 | rustix | 0.38.44 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 16 |
 | rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 8 |
+| rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT | 10 |
+| rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | 1 |
+| rustls-platform-verifier-android | 0.2.0 | MIT OR Apache-2.0 | 0 |
+| rustls-platform-verifier | 0.7.1 | MIT OR Apache-2.0 | 77 |
+| rustls-webpki | 0.103.17 | ISC | 47 |
+| rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT | 51 |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | 0 |
 | same-file | 1.0.6 | Unlicense/MIT | 3 |
+| schannel | 0.1.31 | MIT | 0 |
 | scoped-tls | 1.0.1 | MIT/Apache-2.0 | 0 |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | 0 |
 | sctk-adwaita | 0.10.1 | MIT | 93 |
+| security-framework-sys | 2.17.0 | MIT OR Apache-2.0 | 2 |
+| security-framework | 3.7.0 | MIT OR Apache-2.0 | 5 |
 | self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only | 0 |
 | semver | 1.0.28 | MIT OR Apache-2.0 | 0 |
 | seq-macro | 0.3.6 | MIT OR Apache-2.0 | 0 |
@@ -439,16 +464,20 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | str_indices | 0.4.4 | MIT OR Apache-2.0 | 0 |
 | strict-num | 0.1.1 | MIT | 1 |
 | strsim | 0.11.1 | MIT | 0 |
+| subtle | 2.6.1 | BSD-3-Clause | 0 |
 | svgtypes | 0.16.2 | Apache-2.0 OR MIT | 15 |
 | syn | 1.0.109 | MIT OR Apache-2.0 | 3 |
 | syn | 2.0.119 | MIT OR Apache-2.0 | 3 |
 | syn | 3.0.10 | MIT OR Apache-2.0 | 3 |
 | synstructure | 0.14.0 | MIT | 4 |
+| tauri-winrt-notification | 0.8.1 | MIT OR Apache-2.0 | 19 |
 | textwrap | 0.16.4 | MIT | 33 |
 | thiserror-impl | 1.0.69 | MIT OR Apache-2.0 | 4 |
 | thiserror-impl | 2.0.24 | MIT OR Apache-2.0 | 4 |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | 5 |
 | thiserror | 2.0.24 | MIT OR Apache-2.0 | 5 |
+| time-core | 0.1.9 | MIT OR Apache-2.0 | 0 |
+| time | 0.3.55 | MIT OR Apache-2.0 | 10 |
 | tiny-skia-path | 0.11.4 | BSD-3-Clause | 9 |
 | tiny-skia-path | 0.12.0 | BSD-3-Clause | 9 |
 | tiny-skia | 0.11.4 | BSD-3-Clause | 13 |
@@ -467,10 +496,13 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | unicode-id-start | 1.5.0 | (MIT OR Apache-2.0) AND Unicode-3.0 | 0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | 0 |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | 0 |
+| untrusted | 0.9.0 | ISC | 0 |
+| ureq-proto | 0.7.2 | MIT OR Apache-2.0 | 6 |
+| utf8-zero | 0.8.1 | MIT OR Apache-2.0 | 0 |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | 1 |
 | utf8parse | 0.2.2 | Apache-2.0 OR MIT | 0 |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT | 0 |
-| uuid | 1.30.0 | Apache-2.0 OR MIT | 20 |
+| uuid | 1.30.0 | Apache-2.0 OR MIT | 24 |
 | vello_common | 0.5.0 | Apache-2.0 OR MIT | 37 |
 | version_check | 0.9.5 | MIT/Apache-2.0 | 0 |
 | vsimd | 0.8.0 | MIT | 0 |
@@ -493,6 +525,8 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | wayland-sys | 0.31.11 | MIT | 7 |
 | web-sys | 0.3.107 | MIT OR Apache-2.0 | 18 |
 | web-time | 1.1.0 | MIT OR Apache-2.0 | 18 |
+| webpki-root-certs | 1.0.12 | CDLA-Permissive-2.0 | 2 |
+| webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | 2 |
 | weezl | 0.1.12 | MIT OR Apache-2.0 | 0 |
 | winapi-util | 0.1.11 | Unlicense OR MIT | 2 |
 | windows-collections | 0.3.2 | MIT OR Apache-2.0 | 10 |
@@ -512,6 +546,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 | 1 |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 | 8 |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | 1 |
+| windows-version | 0.1.7 | MIT OR Apache-2.0 | 1 |
 | windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 | 0 |
 | windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 | 0 |
 | windows_i686_gnu | 0.52.6 | MIT OR Apache-2.0 | 0 |
@@ -536,19 +571,25 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | yoke | 0.8.4 | Unicode-3.0 | 9 |
 | zbus-lockstep-macros | 0.5.2 | MIT | 29 |
 | zbus-lockstep | 0.5.2 | MIT | 28 |
+| zbus | 6.8.0 | MIT | 53 |
 | zbus_macros | 5.19.0 | MIT | 27 |
+| zbus_macros | 6.8.0 | MIT | 10 |
 | zbus_names | 4.3.5 | MIT | 26 |
+| zbus_utils | 6.2.0 | MIT | 9 |
 | zbus_xml | 5.2.1 | MIT | 27 |
 | zcheapstr | 1.4.0 | MIT | 7 |
 | zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | 4 |
 | zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | 5 |
 | zerofrom-derive | 0.1.8 | Unicode-3.0 | 5 |
 | zerofrom | 0.1.8 | Unicode-3.0 | 6 |
+| zeroize | 1.9.2 | Apache-2.0 OR MIT | 0 |
 | zerotrie | 0.2.5 | Unicode-3.0 | 16 |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | 4 |
 | zerovec | 0.11.9 | Unicode-3.0 | 14 |
 | zlib-rs | 0.6.10 | Zlib | 0 |
 | zmij | 1.0.23 | MIT | 0 |
+| zocket | 0.2.1 | MIT | 3 |
+| zruntime | 0.2.5 | MIT | 6 |
 | zune-core | 0.5.6 | MIT OR Apache-2.0 OR Zlib | 0 |
 | zune-jpeg | 0.5.19 | MIT OR Apache-2.0 OR Zlib | 1 |
 | zvariant | 5.15.1 | MIT | 25 |

@@ -11,9 +11,8 @@ use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 use serde_json::{Value, json};
 use velix_platform::{
 	DeviceError, FILE_BYTES, HTTP_HEADER_BYTES, HTTP_IMAGE_BYTES, HTTP_RESPONSE_BYTES,
-	HttpResponse,
-	NATIVE_REPLY_BYTES, PickKind, PickedFile, SECRET_VALUE_BYTES, SecretOp, ServiceReply,
-	ServiceRequest, ServiceSupport,
+	HttpResponse, NATIVE_REPLY_BYTES, PickKind, PickedFile, SECRET_VALUE_BYTES, SecretOp,
+	ServiceReply, ServiceRequest, ServiceSupport,
 };
 
 use super::{JavaServices, with_host};

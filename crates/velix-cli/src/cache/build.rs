@@ -89,12 +89,20 @@ impl Build {
 					self.platform,
 					"ios" | "macos" | "android" | "linux" | "windows"
 				),
-			network: requested.network && matches!(self.platform, "ios" | "macos" | "android" | "linux" | "windows"),
+			network: requested.network
+				&& matches!(
+					self.platform,
+					"ios" | "macos" | "android" | "linux" | "windows"
+				),
 			secrets: requested.secrets && matches!(self.platform, "ios" | "macos" | "android"),
 			biometrics: requested.biometrics
 				&& matches!(self.platform, "ios" | "macos" | "android"),
 			share: requested.share && matches!(self.platform, "ios" | "macos" | "android"),
-			picker: requested.picker && matches!(self.platform, "ios" | "macos" | "android" | "linux" | "windows"),
+			picker: requested.picker
+				&& matches!(
+					self.platform,
+					"ios" | "macos" | "android" | "linux" | "windows"
+				),
 			clipboard: requested.clipboard && matches!(self.platform, "ios" | "macos" | "android"),
 			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 			video: requested.video && matches!(self.platform, "ios" | "android" | "macos" | "web"),

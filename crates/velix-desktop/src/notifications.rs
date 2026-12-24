@@ -15,7 +15,10 @@ pub(crate) fn start(request: NotificationRequest) -> Result<(), DeviceError> {
 	let NotificationRequest { token, action, .. } = request;
 	let (title, body) = match action {
 		NotificationAction::Query | NotificationAction::Request => {
-			deliver(Outcome::Notification(token, Ok(NotificationOutcome::Granted)));
+			deliver(Outcome::Notification(
+				token,
+				Ok(NotificationOutcome::Granted),
+			));
 			return Ok(());
 		}
 		NotificationAction::Show { title, body } => (title, body),

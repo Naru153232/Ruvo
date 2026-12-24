@@ -548,10 +548,10 @@ fn implementation(
 		(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
-			| "createElement" | "ErrorBoundary" | "Suspense" | "batch" | "computed" | "effect" | "state"
-			| "useEffect" | "useState" | "createContext" | "useContext" | "useRef" | "useMemo"
-			| "useCallback" | "useReducer" | "View" | "Text" | "Button" | "Input" | "TextArea"
-			| "Image",
+			| "createElement" | "ErrorBoundary" | "Suspense" | "batch" | "computed" | "effect"
+			| "state" | "useEffect" | "useState" | "createContext" | "useContext" | "useRef"
+			| "useMemo" | "useCallback" | "useReducer" | "View" | "Text" | "Button" | "Input"
+			| "TextArea" | "Image",
 		) => Some("velix/core"),
 		(
 			"velix",
@@ -560,7 +560,8 @@ fn implementation(
 		) => Some("velix/layout"),
 		(
 			"velix",
-			"Checkbox" | "Icon" | "Progress" | "Radio" | "Skeleton" | "Slider" | "Spinner" | "Switch",
+			"Checkbox" | "Icon" | "Progress" | "Radio" | "Skeleton" | "Slider" | "Spinner"
+			| "Switch",
 		) => Some("velix/controls"),
 		("velix", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("velix/overlay"),
 		("velix", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("velix/picker"),
