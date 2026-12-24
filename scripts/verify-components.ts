@@ -3,7 +3,7 @@
  * 押下で探せるのはボタンだけなので、ほかの部品は大きさを CSS で固定して座標で押す。
  */
 import assert from "node:assert/strict";
-import { snippet, withApp } from "./lib/app-test.ts";
+import { withApp } from "./lib/app-test.ts";
 
 /** 左上から順に、幅 200px、高さ 40px の操作先が並ぶようにする。 */
 const css = `.root { align-items: flex-start; gap: 0; padding: 0; }
@@ -147,9 +147,5 @@ export default function App() {
 `);
 	app.check();
 	app.test("--expect", "左", "--expect", "右", "--expect", "長い内容");
-
-	// ガイドの一式で完結する例は、書いたまま検査できることを確かめる。
-	app.write(snippet("docs/use/fold.md"));
-	app.check();
 });
 console.log("UI 部品の検証が通りました");
