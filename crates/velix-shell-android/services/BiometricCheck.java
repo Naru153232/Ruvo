@@ -93,7 +93,7 @@ final class BiometricCheck implements VelixView.Service {
 		Executor main = handler::post;
 		BiometricPrompt prompt = new BiometricPrompt.Builder(activity)
 				.setTitle(reason)
-				.setNegativeButton("キャンセル", main,
+				.setNegativeButton(activity.getString(android.R.string.cancel), main,
 						(dialog, which) -> finish(token, VelixView.Service.CANCELLED))
 				.build();
 

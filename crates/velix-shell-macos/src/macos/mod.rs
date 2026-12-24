@@ -37,6 +37,13 @@ use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use velix_render_apple as surface;
 
+/// OS の画面に出す文言を日本語にするかを返す。ほかの言語の利用者には英語で出す。
+fn prefers_japanese() -> bool {
+	objc2_foundation::NSLocale::preferredLanguages()
+		.firstObject()
+		.is_some_and(|language| language.to_string().starts_with("ja"))
+}
+
 /// AppKit のアプリを起動する。
 pub fn run() {
 	abort_on_panic();

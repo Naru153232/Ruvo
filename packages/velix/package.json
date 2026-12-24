@@ -74,6 +74,8 @@
 		"./solid": "./src/solid.ts",
 		"./refresh": "./src/refresh.ts",
 		"./i18n": "./src/i18n.ts",
+		"./locale": "./src/locale.ts",
+		"./format": "./src/format.ts",
 		"./theme": "./src/theme.ts",
 		"./resource": "./src/resource.ts",
 		"./persisted": "./src/persisted.ts",

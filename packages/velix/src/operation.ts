@@ -1,5 +1,19 @@
 // 端末 API が共有するエラーと、実行前や完了待ちに中止できる Promise。
+import { builtinLanguage } from "velix/locale";
 import type { Engine, Runtime } from "velix/runtime";
+
+const englishMessages = {
+	unavailable: "Not available in this environment",
+	denied: "Permission denied",
+	invalid: "Invalid argument",
+	too_large: "Too much data",
+	timeout: "Timed out",
+	busy: "Too many pending operations",
+	cancelled: "Cancelled",
+	exists: "A file with the same name already exists",
+	corrupt: "Stored data is corrupted",
+	io: "The device operation failed",
+};
 
 const messages = {
 	unavailable: "この環境では利用できません",
@@ -24,7 +38,7 @@ export class DeviceError extends Error {
 	constructor(code: DeviceErrorCode) {
 		const reason = Object.prototype.hasOwnProperty.call(messages, code) ? code : "io";
 
-		super(messages[reason]);
+		super((builtinLanguage() === "ja" ? messages : englishMessages)[reason]);
 		this.name = "DeviceError";
 		this.code = reason;
 	}

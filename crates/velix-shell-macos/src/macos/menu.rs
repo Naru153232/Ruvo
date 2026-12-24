@@ -24,25 +24,32 @@ type Item<'a> = (&'a str, Sel, &'a str);
 /// メニューを作って表示する。`name` は利用者に見せるアプリの名前。
 pub fn install(mtm: MainThreadMarker, name: &str) {
 	let bar = NSMenu::new(mtm);
-	let (hide, quit) = (format!("{name} を隠す"), format!("{name} を終了"));
+	// 日本語以外の利用者には英語で表示する。
+	let japanese = super::prefers_japanese();
+	let pick = |ja: &'static str, en: &'static str| if japanese { ja } else { en };
+	let (hide, quit) = if japanese {
+		(format!("{name} を隠す"), format!("{name} を終了"))
+	} else {
+		(format!("Hide {name}"), format!("Quit {name}"))
+	};
 	let app: [Item; 2] = [(&hide, sel!(hide:), "h"), (&quit, sel!(terminate:), "q")];
 	let edit: [Item; 6] = [
-		("取り消す", sel!(undo:), "z"),
+		(pick("取り消す", "Undo"), sel!(undo:), "z"),
 		// 大文字のキーは、Shift も一緒に押すことを表す。
-		("やり直す", sel!(redo:), "Z"),
-		("切り取り", sel!(cut:), "x"),
-		("コピー", sel!(copy:), "c"),
-		("ペースト", sel!(paste:), "v"),
-		("すべてを選択", sel!(selectAll:), "a"),
+		(pick("やり直す", "Redo"), sel!(redo:), "Z"),
+		(pick("切り取り", "Cut"), sel!(cut:), "x"),
+		(pick("コピー", "Copy"), sel!(copy:), "c"),
+		(pick("ペースト", "Paste"), sel!(paste:), "v"),
+		(pick("すべてを選択", "Select All"), sel!(selectAll:), "a"),
 	];
 	let window: [Item; 2] = [
-		("しまう", sel!(performMiniaturize:), "m"),
-		("閉じる", sel!(performClose:), "w"),
+		(pick("しまう", "Minimize"), sel!(performMiniaturize:), "m"),
+		(pick("閉じる", "Close"), sel!(performClose:), "w"),
 	];
 
 	add(&bar, name, &app, mtm);
-	add(&bar, "編集", &edit, mtm);
-	let window = add(&bar, "ウインドウ", &window, mtm);
+	add(&bar, pick("編集", "Edit"), &edit, mtm);
+	let window = add(&bar, pick("ウインドウ", "Window"), &window, mtm);
 	let app = NSApplication::sharedApplication(mtm);
 
 	app.setMainMenu(Some(&bar));

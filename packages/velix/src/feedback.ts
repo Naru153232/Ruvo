@@ -1,6 +1,7 @@
 // velix/feedback。短い通知と確認の画面を、イベントの処理から呼び出して表示する。
 // 表示する場所として、画面の root に `<FeedbackHost />` を一つ置く。
 import { jsx } from "velix/jsx-runtime";
+import { builtinLabel } from "velix/locale";
 import type { Component, VNode } from "velix/jsx-runtime";
 import { Dialog } from "velix/overlay";
 import { state, useEffect } from "velix/state";
@@ -102,7 +103,7 @@ function dialog(question: Question): VNode {
 			jsx("view", {
 				class: "velix-dialog-actions",
 				children: [
-					question.cancel ? button(question.cancelLabel ?? "キャンセル", false) : null,
+					question.cancel ? button(question.cancelLabel ?? builtinLabel("cancel"), false) : null,
 					button(question.okLabel ?? "OK", true),
 				],
 			}),
