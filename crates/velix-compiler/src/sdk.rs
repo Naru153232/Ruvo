@@ -536,7 +536,8 @@ fn implementation(
 		}
 		("velix", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("velix/overlay"),
 		("velix", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("velix/picker"),
-		("velix/device", "AppState" | "Platform" | "Keyboard" | "SystemTheme") => {
+		("velix", "OS" | "Platform")
+		| ("velix/device", "AppState" | "OS" | "Platform" | "Keyboard" | "SystemTheme") => {
 			Some("velix/environment")
 		}
 		("velix/device", "DeviceError") => Some("velix/operation"),

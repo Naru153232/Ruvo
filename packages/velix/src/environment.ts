@@ -21,7 +21,57 @@ function watch<T>(get: () => T, listener: (value: T) => void): () => void {
 	});
 }
 
+/** 実行中の OS。enum と同じく `OS.MacOS` の形で使い、型も `OS` で書ける。 */
+export const OS = {
+	MacOS: "macos",
+	IOS: "ios",
+	Android: "android",
+	Windows: "windows",
+	Linux: "linux",
+	Web: "web",
+	Headless: "headless",
+	Unknown: "unknown",
+} as const;
+export type OS = (typeof OS)[keyof typeof OS];
+
+/** `Platform.select` に渡す値。OS ごと、`mobile` / `desktop` ごと、残りの順に選ぶ。 */
+export type PlatformChoices<T> = Partial<Record<OS | "mobile" | "desktop", T>> & {
+	default?: T;
+};
+
 export const Platform = {
+	/** 実行中の OS。iPadOS は `OS.IOS` になる。 */
+	get os(): OS {
+		return Platform.name as OS;
+	},
+	/** iOS か Android で動作しているか。 */
+	get isMobile(): boolean {
+		return Platform.os === OS.IOS || Platform.os === OS.Android;
+	},
+	/** macOS、Windows、Linux のアプリとして動作しているか。 */
+	get isDesktop(): boolean {
+		const os = Platform.os;
+
+		return os === OS.MacOS || os === OS.Windows || os === OS.Linux;
+	},
+	/** 実行中の OS に合う値を選ぶ。合う指定も `default` もなければ undefined。 */
+	select<T>(choices: PlatformChoices<T>): T | undefined {
+		const os = Platform.os;
+
+		if (os in choices) {
+			return choices[os];
+		}
+
+		if (Platform.isMobile && "mobile" in choices) {
+			return choices.mobile;
+		}
+
+		if (Platform.isDesktop && "desktop" in choices) {
+			return choices.desktop;
+		}
+
+		return choices.default;
+	},
 	/** 実行中のホストの種類。個人や端末を識別する値は返さない。 */
 	get name(): PlatformName {
 		const name = host()?.hostInfo?.name;
