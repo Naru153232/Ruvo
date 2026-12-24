@@ -414,3 +414,36 @@ fn scrolling_and_animation_match_a_full_redraw() {
 		App::load(&feed, Viewport::new(390.0, 600.0, 1.5)),
 	);
 }
+
+/// 右端にかかる角丸の切り抜きでも、異常終了しない。
+#[test]
+fn rounded_clips_crossing_the_right_edge_are_drawn() {
+	for scale in [1.0, 2.0] {
+		let clip = rounded(SIZE.width + 5.0 - 100.0, 18.75, 100.0, 45.0, 5.0);
+		let color = Color::from_rgba8(1, 2, 3, 255);
+		let pushed = vec![
+			Command::PushClip(clip),
+			fill(clip.rect, color),
+			Command::PopClip,
+		];
+		let image = vec![Command::Image {
+			id: PICTURE,
+			rect: clip.rect,
+			clip,
+		}];
+
+		for commands in [pushed, image] {
+			renderer().draw(&scene(scale, commands));
+		}
+	}
+
+	// 角の半径が大きく、右端をまたぐ小さな画像。
+	let clip = rounded(154.75, 52.75, 12.5, 10.5, 9.5);
+	let image = Command::Image {
+		id: PICTURE,
+		rect: clip.rect,
+		clip,
+	};
+
+	renderer().draw(&scene(1.25, vec![image]));
+}

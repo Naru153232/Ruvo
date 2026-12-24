@@ -39,6 +39,65 @@ pub fn path(shape: &api::RoundedRect) -> BezPath {
 	}
 }
 
+/// 切り抜きに使うパス。`size` は描く面の幅と高さ。
+///
+/// vello_common 0.5.0 は、描く面の右端をまたぐ角丸の切り抜きで、中を塗ると異常終了する
+/// ことがある。横にはみ出した角丸の画像やカードで起きるので、はみ出すときは、こちらで
+/// 面の内側だけの多角形にする。回転した切り抜きはそのまま渡す。
+pub fn clip_path(shape: &api::RoundedRect, transform: Affine, size: (u16, u16)) -> BezPath {
+	let outline = path(shape);
+	let [a, b, c, d, e, _] = transform.as_coeffs();
+	let right = a * f64::from(shape.rect.x + shape.rect.width) + e;
+
+	if shape.radii == [0.0; 4] || b != 0.0 || c != 0.0 || a <= 0.0 || d <= 0.0 {
+		return outline;
+	}
+
+	if right < f64::from(size.0) {
+		return outline;
+	}
+
+	let mut points = Vec::new();
+
+	vello_cpu::kurbo::flatten(&outline, TOLERANCE / a.max(d), |element| match element {
+		PathEl::MoveTo(p) | PathEl::LineTo(p) => points.push(transform * p),
+		_ => {}
+	});
+
+	let limit = f64::from(size.0);
+	let mut kept: Vec<Point> = Vec::new();
+
+	// 右端より左の部分を残す (Sutherland-Hodgman)。
+	for (index, &next) in points.iter().enumerate() {
+		let last = points[(index + points.len() - 1) % points.len()];
+
+		if (last.x <= limit) != (next.x <= limit) {
+			let t = (limit - last.x) / (next.x - last.x);
+
+			kept.push(Point::new(limit, last.y + (next.y - last.y) * t));
+		}
+
+		if next.x <= limit {
+			kept.push(next);
+		}
+	}
+
+	let mut result = BezPath::new();
+
+	for (index, &p) in kept.iter().enumerate() {
+		match index {
+			0 => result.move_to(transform.inverse() * p),
+			_ => result.line_to(transform.inverse() * p),
+		}
+	}
+
+	if !kept.is_empty() {
+		result.close_path();
+	}
+
+	result
+}
+
 /// 四角形の4点をパスにする。
 pub fn quad_path(points: &[api::Point; 4]) -> BezPath {
 	let mut path = BezPath::new();

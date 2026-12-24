@@ -27,7 +27,8 @@ pub use bounds::Area;
 use bounds::{Fonts, cover};
 use damage::{Mark, Side, Survey};
 use shapes::{
-	affine, brush_paint, color, fit_image, path, quad_path, rect, shadow_path, stroke, vector_path,
+	affine, brush_paint, clip_path, color, fit_image, path, quad_path, rect, shadow_path, stroke,
+	vector_path,
 };
 
 /// 1画素のバイト数。
@@ -559,7 +560,9 @@ impl CpuRenderer {
 		context.set_paint_transform(Affine::translate((left, top)));
 
 		if let Some(shape) = clip {
-			context.push_clip_path(&(transform * path(shape)));
+			let outline = clip_path(shape, transform, (context.width(), context.height()));
+
+			context.push_clip_path(&(transform * outline));
 		}
 
 		context.fill_rect(&place);
@@ -676,7 +679,13 @@ impl CpuRenderer {
 						sampler: ImageSampler::default(),
 					});
 					context.set_paint_transform(fit);
-					context.push_clip_path(&path(clip));
+					let transform = transforms.last().copied().unwrap_or_default();
+
+					context.push_clip_path(&clip_path(
+						clip,
+						transform,
+						(context.width(), context.height()),
+					));
 					context.fill_rect(&rect(*target));
 					context.pop_clip();
 					context.reset_paint_transform();
@@ -684,7 +693,15 @@ impl CpuRenderer {
 			}
 			Command::PushClip(shape) => match shape.radii == [0.0; 4] {
 				true => context.push_clip_rect(&rect(shape.rect)),
-				false => context.push_clip_path(&path(shape)),
+				false => {
+					let transform = transforms.last().copied().unwrap_or_default();
+
+					context.push_clip_path(&clip_path(
+						shape,
+						transform,
+						(context.width(), context.height()),
+					));
+				}
 			},
 			Command::PopClip => context.pop_clip(),
 			Command::PushOpacity(opacity) => context.push_opacity_layer(*opacity),
