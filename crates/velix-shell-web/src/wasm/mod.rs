@@ -1,6 +1,7 @@
 //! WebAssembly としてだけビルドする、ブラウザとのつなぎ目。
 
 mod app;
+mod elements;
 mod exports;
 mod ffi;
 mod js;

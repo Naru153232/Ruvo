@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- ネイティブの関数の引数にコールバックを渡せるようにし、Kotlin の `suspend` と、Web のカスタム要素の部品 (`webElement`) に対応しました。
 - `Suspense`、`lazy()`、`createResource`、`useResource().read()`、`Skeleton` を追加。
 最初に公開対象とする API とコマンドをまとめた版です。ストアへの配布とパッケージレジストリへの公開は行っていません。
 

@@ -7,6 +7,7 @@
  * - Engine が停止した後の呼び出しの抑止
  */
 
+import { Elements } from "./elements.js";
 import { Accessibility } from "./accessibility.js";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import { Device } from "./device.js";
@@ -188,6 +189,9 @@ export class WasmHost {
 		return isOk;
 	}
 
+	/** アプリのカスタム要素。使うときだけ DOM に層を作る。 */
+	elements = new Elements();
+
 	/**
 	 * 描画以外の、Engine が呼ぶ関数を作る。
 	 *
@@ -212,6 +216,7 @@ export class WasmHost {
 			set_cursor: (name, length) => {
 				this.canvas.style.cursor = read(name, length);
 			},
+			element_overlays: (text, length) => this.elements.update(read(text, length)),
 			device_support: () => this.device.support(),
 			impact: (style) => Number(this.device.impact(style)),
 			set_screen: (orientation, keepsAwake) => this.device.setScreen(orientation, keepsAwake !== 0),

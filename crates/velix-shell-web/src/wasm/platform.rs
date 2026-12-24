@@ -146,10 +146,11 @@ impl Platform for BrowserPlatform {
 		super::media::control(id, command);
 	}
 
-	/// 描画面の上に動画の要素を重ねる。
-	#[cfg(any(feature = "video", not(feature = "packaged")))]
+	/// 描画面の上に、動画とアプリのカスタム要素を重ねる。
 	fn set_overlays(&mut self, overlays: &[velix_platform::Overlay]) {
+		#[cfg(any(feature = "video", not(feature = "packaged")))]
 		super::media::set_overlays(overlays);
+		super::elements::set_overlays(overlays);
 	}
 
 	/// 振動の対応だけを答える。コピーは SDK がブラウザに直接頼む。

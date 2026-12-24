@@ -221,3 +221,26 @@ VELIX_VIEW(Slider)
 - Kotlin の `suspend` は呼べます。終わるまで、画面とは別のスレッドで待ちます。
 - Swift では `Bridge`、`Reply`、`Args`、`Arguments`、`Velix` という型名を使えません。
 - ビルド、テスト、どの OS での実行もまだしていません。
+
+## Web のカスタム要素を TSX で使う
+
+Web では、ブラウザのカスタム要素を TSX の部品にできます。TS の中で要素を登録してから `webElement` に名前を渡します。
+
+```tsx
+import { webElement } from "velix/native";
+
+if (typeof customElements !== "undefined") {
+	customElements.define("my-rating", class extends HTMLElement {
+		set value(next: number) {
+			this.textContent = "★".repeat(next);
+			this.onclick = () => this.dispatchEvent(new CustomEvent("change", { detail: next + 1 }));
+		}
+	});
+}
+
+const Rating = webElement("my-rating", ["change"]);
+
+<Rating value={stars.value} onChange={(next) => { stars.value = next; }} style="height: 32px" />
+```
+
+属性は要素のプロパティに渡り、`events` に書いたイベントの `detail` が `on...` に届きます。Web 以外では何も表示しません。

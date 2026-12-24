@@ -69,6 +69,7 @@ impl Driver for Web {
 			"canvas-renderer.js",
 			"device.js",
 			"diagnostics.js",
+			"elements.js",
 			"fonts.js",
 			"host.css",
 			"images.js",

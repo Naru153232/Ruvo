@@ -191,6 +191,65 @@ function handlerName(event: string): string {
 	return `on${event.charAt(0).toUpperCase()}${event.slice(1)}`;
 }
 
+/** props を、渡す値と `on...` の関数に分ける。表示ごとに番号を持つ。 */
+function useViewProps(props: Record<string, unknown>) {
+	const { style, children, ...rest } = props;
+	const [box] = useState(() => ({ instance: ++lastView, handlers: {} as Record<string, unknown> }));
+	const data: Record<string, unknown> = {};
+
+	for (const [name, value] of Object.entries(rest)) {
+		if (typeof value !== "function") {
+			data[name] = value;
+		}
+	}
+
+	box.handlers = rest;
+	return { style, box, data };
+}
+
+/** 届いたイベントを、`on...` の関数に渡す。 */
+function emitTo(handlers: Record<string, unknown>, name: string, value: unknown): void {
+	const handler = handlers[handlerName(name)];
+
+	if (typeof handler === "function") {
+		handler(value);
+	}
+}
+
+/**
+ * Web のカスタム要素を、TSX の部品にする。要素は `customElements.define` で先に登録する。
+ *
+ * `style` 以外の属性は、要素のプロパティに渡す。要素が `dispatchEvent` した `events` の名前の
+ * イベントは、`on...` の関数に `detail` を渡す。大きさは CSS で決める。Web 以外では何も
+ * 表示しない。
+ */
+export function webElement(tag: string, events: string[] = []): Component<any> {
+	return (props) => {
+		const { style, box, data } = useViewProps(props);
+
+		useEffect(() => {
+			const listeners: Map<number, (name: string, value: unknown) => void> =
+				((globalThis as any).__velixElements ??= new Map());
+
+			listeners.set(box.instance, (name, value) => emitTo(box.handlers, name, value));
+
+			return () => {
+				listeners.delete(box.instance);
+			};
+		}, []);
+
+		if (typeof (globalThis as any).customElements === "undefined") {
+			return null;
+		}
+
+		return jsx("native", {
+			style,
+			view: `web:${tag}`,
+			data: encode({ instance: box.instance, events, props: data }),
+		});
+	};
+}
+
 /**
  * アプリのネイティブの UI 部品を作る。`./native/名前` の import を変換した結果が使う。
  *
@@ -199,26 +258,12 @@ function handlerName(event: string): string {
  */
 export function nativeView(module: string, events: string[]): Component<any> {
 	return (props) => {
-		const { style, children, ...rest } = props;
-		const [box] = useState(() => ({ instance: ++lastView, handlers: {} as Record<string, unknown> }));
-		const data: Record<string, unknown> = {};
+		const { style, box, data } = useViewProps(props);
 
-		for (const [name, value] of Object.entries(rest)) {
-			if (typeof value !== "function") {
-				data[name] = value;
-			}
-		}
-
-		box.handlers = rest;
 		useEffect(() => {
 			const stops = events.map((name) => onNativeEvent(
-				module as NativeModuleName, `v${box.instance}_${name}`, (value) => {
-					const handler = box.handlers[handlerName(name)];
-
-					if (typeof handler === "function") {
-						handler(value);
-					}
-				},
+				module as NativeModuleName, `v${box.instance}_${name}`,
+				(value) => emitTo(box.handlers, name, value),
 			));
 
 			return () => {
