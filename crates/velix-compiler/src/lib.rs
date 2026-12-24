@@ -48,8 +48,8 @@ use update::State;
 pub use cache::{CacheStats, DEFAULT_CACHE_LIMIT};
 pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
 pub use native_code::{
-	NativeFunction, NativeLanguage, NativeParameter, NativeSource, NativeUnit, native_files,
-	native_headers, native_jars, write_native_types,
+	NativeField, NativeFunction, NativeLanguage, NativeParameter, NativeShape, NativeSource,
+	NativeType, NativeUnit, native_files, native_headers, native_jars, write_native_types,
 };
 pub use sdk::SDK_SOURCES;
 pub use types::*;

@@ -7,8 +7,7 @@
 //!
 //! 対象は、ファイルと同じ名前のクラスの中と、クラスの外 (Java を除く) に書かれた関数。
 
-use super::types;
-use super::{NativeFunction, NativeLanguage, NativeParameter};
+use super::{NativeFunction, NativeLanguage, NativeParameter, NativeType, decl, types};
 
 /// 位置と説明。
 type Problem = (usize, String);
@@ -17,6 +16,8 @@ type Problem = (usize, String);
 pub(super) struct Parsed {
 	pub package: Option<String>,
 	pub functions: Vec<NativeFunction>,
+	/// 同じファイルの構造体と列挙型。
+	pub types: Vec<NativeType>,
 }
 
 /// `{` から `}` まで。
@@ -36,7 +37,7 @@ pub(super) fn is_identifier(text: &str) -> bool {
 		&& text.bytes().all(is_word)
 }
 
-fn is_word(byte: u8) -> bool {
+pub(super) fn is_word(byte: u8) -> bool {
 	byte.is_ascii_alphanumeric() || byte == b'_'
 }
 
@@ -114,11 +115,14 @@ pub(super) fn missing(language: NativeLanguage, name: &str) -> String {
 pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result<Parsed, Problem> {
 	let text = mask(language, source);
 	let scopes = scopes(&text);
+	let types = decl::read(language, source);
+	let known: Vec<String> = types.iter().map(|item| item.name.clone()).collect();
+	let known = known.as_slice();
 	let functions = match language {
-		NativeLanguage::Swift => keyword_functions(&text, &scopes, name, "func")?,
-		NativeLanguage::Kotlin => keyword_functions(&text, &scopes, name, "fun")?,
-		NativeLanguage::Java => java_functions(&text, &scopes, name)?,
-		NativeLanguage::Cpp => cpp_functions(&text, &scopes)?,
+		NativeLanguage::Swift => keyword_functions(&text, &scopes, name, "func", known)?,
+		NativeLanguage::Kotlin => keyword_functions(&text, &scopes, name, "fun", known)?,
+		NativeLanguage::Java => java_functions(&text, &scopes, name, known)?,
+		NativeLanguage::Cpp => cpp_functions(&text, &scopes, known)?,
 	};
 
 	for function in &functions {
@@ -143,11 +147,15 @@ pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result
 		.then(|| package(&text))
 		.flatten();
 
-	Ok(Parsed { package, functions })
+	Ok(Parsed {
+		package,
+		functions,
+		types,
+	})
 }
 
 /// 注釈と文字列の中身を、長さと改行を保ったまま空白にする。
-fn mask(language: NativeLanguage, source: &str) -> String {
+pub(super) fn mask(language: NativeLanguage, source: &str) -> String {
 	let bytes = source.as_bytes();
 	let mut result = bytes.to_vec();
 	let nested = matches!(language, NativeLanguage::Swift | NativeLanguage::Kotlin);
@@ -258,7 +266,7 @@ fn raw_string(text: &[u8]) -> usize {
 }
 
 /// 先頭の括弧から、対応する括弧までの長さ。
-fn balanced(text: &[u8], open: u8, close: u8) -> usize {
+pub(super) fn balanced(text: &[u8], open: u8, close: u8) -> usize {
 	let mut depth = 0usize;
 
 	for (index, byte) in text.iter().enumerate() {
@@ -402,6 +410,7 @@ fn keyword_functions(
 	scopes: &[Scope],
 	name: &str,
 	keyword: &str,
+	known: &[String],
 ) -> Result<Vec<NativeFunction>, Problem> {
 	let swift = keyword == "func";
 	let bytes = text.as_bytes();
@@ -470,10 +479,10 @@ fn keyword_functions(
 		let parameters = types::split(inner, ',')
 			.into_iter()
 			.filter(|item| !item.is_empty())
-			.map(|item| parameter(item, swift).map_err(|message| (offset, message)))
+			.map(|item| parameter(item, swift, known).map_err(|message| (offset, message)))
 			.collect::<Result<Vec<_>, _>>()?;
 		let (result, result_ts) =
-			result(&text[close..], swift).map_err(|message| (offset, message))?;
+			result(&text[close..], swift, known).map_err(|message| (offset, message))?;
 
 		found.push(NativeFunction {
 			name: title.trim_matches('`').to_owned(),
@@ -490,7 +499,7 @@ fn keyword_functions(
 }
 
 /// `label name: Type = value` を読む。
-fn parameter(text: &str, swift: bool) -> Result<NativeParameter, String> {
+fn parameter(text: &str, swift: bool, known: &[String]) -> Result<NativeParameter, String> {
 	let (names, rest) = text
 		.split_once(':')
 		.ok_or_else(|| format!("引数 {text} の型を読めません"))?;
@@ -514,9 +523,9 @@ fn parameter(text: &str, swift: bool) -> Result<NativeParameter, String> {
 	}
 
 	let ts = if swift {
-		types::swift(&source_type)?
+		types::swift(&source_type, known)?
 	} else {
-		types::jvm(&source_type)?
+		types::jvm(&source_type, known)?
 	};
 
 	Ok(NativeParameter {
@@ -528,7 +537,7 @@ fn parameter(text: &str, swift: bool) -> Result<NativeParameter, String> {
 }
 
 /// 引数の後に書かれた戻り値の型を読む。
-fn result(after: &str, swift: bool) -> Result<(Option<String>, String), String> {
+fn result(after: &str, swift: bool, known: &[String]) -> Result<(Option<String>, String), String> {
 	if swift {
 		let head = after.split(['{', '}']).next().unwrap_or(after);
 		let Some((before, rest)) = head.split_once("->") else {
@@ -547,7 +556,7 @@ fn result(after: &str, swift: bool) -> Result<(Option<String>, String), String> 
 		}
 
 		let kind = rest.split(" where ").next().unwrap_or(rest).trim();
-		let ts = types::swift(kind)?;
+		let ts = types::swift(kind, known)?;
 
 		return Ok(((ts != "void").then(|| kind.to_owned()), ts));
 	}
@@ -563,7 +572,7 @@ fn result(after: &str, swift: bool) -> Result<(Option<String>, String), String> 
 	};
 	let end = rest.find(['{', '=', '\n']).unwrap_or(rest.len());
 	let kind = rest[..end].trim();
-	let ts = types::jvm(kind)?;
+	let ts = types::jvm(kind, known)?;
 
 	Ok(((ts != "void").then(|| kind.to_owned()), ts))
 }
@@ -573,6 +582,7 @@ fn java_functions(
 	text: &str,
 	scopes: &[Scope],
 	name: &str,
+	known: &[String],
 ) -> Result<Vec<NativeFunction>, Problem> {
 	let mut found = Vec::new();
 
@@ -637,11 +647,11 @@ fn java_functions(
 				name: name.to_owned(),
 				label: None,
 				source_type: kind.trim().to_owned(),
-				ts: types::jvm(kind).map_err(|message| (offset, message))?,
+				ts: types::jvm(kind, known).map_err(|message| (offset, message))?,
 			});
 		}
 
-		let result_ts = types::jvm(&kind).map_err(|message| (offset, message))?;
+		let result_ts = types::jvm(&kind, known).map_err(|message| (offset, message))?;
 
 		found.push(NativeFunction {
 			name: title.to_owned(),
@@ -682,7 +692,11 @@ fn without_annotations(text: &str) -> String {
 }
 
 /// `VELIX_EXPORT` を付けた C++ の関数を読む。
-fn cpp_functions(text: &str, scopes: &[Scope]) -> Result<Vec<NativeFunction>, Problem> {
+fn cpp_functions(
+	text: &str,
+	scopes: &[Scope],
+	known: &[String],
+) -> Result<Vec<NativeFunction>, Problem> {
 	const MARK: &str = "VELIX_EXPORT";
 	let mut found = Vec::new();
 
@@ -737,11 +751,11 @@ fn cpp_functions(text: &str, scopes: &[Scope]) -> Result<Vec<NativeFunction>, Pr
 				name: name.to_owned(),
 				label: None,
 				source_type: kind.to_owned(),
-				ts: types::cpp(kind).map_err(|message| (offset, message))?,
+				ts: types::cpp(kind, known).map_err(|message| (offset, message))?,
 			});
 		}
 
-		let result_ts = types::cpp(kind).map_err(|message| (offset, message))?;
+		let result_ts = types::cpp(kind, known).map_err(|message| (offset, message))?;
 
 		found.push(NativeFunction {
 			name: title.to_owned(),

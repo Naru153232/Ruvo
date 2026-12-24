@@ -65,8 +65,12 @@ fn refuse(text: &str) -> String {
 }
 
 /// Swift の型。知らない型は Codable とみなし、TS では any にする。
-pub(super) fn swift(text: &str) -> Result<String, String> {
+pub(super) fn swift(text: &str, known: &[String]) -> Result<String, String> {
 	let text = text.trim();
+
+	if known.iter().any(|name| name == text) {
+		return Ok(text.into());
+	}
 
 	if matches!(text, "Void" | "()") {
 		return Ok("void".into());
@@ -77,13 +81,13 @@ pub(super) fn swift(text: &str) -> Result<String, String> {
 	}
 
 	if let Some(inner) = text.strip_suffix('?') {
-		return Ok(optional(&swift(inner)?));
+		return Ok(optional(&swift(inner, known)?));
 	}
 
 	if let Some(inner) = text.strip_prefix('[').and_then(|t| t.strip_suffix(']')) {
 		return Ok(match split(inner, ':').as_slice() {
-			[key, value] if *key == "String" => record(&swift(value)?),
-			[item] => array(&swift(item)?),
+			[key, value] if *key == "String" => record(&swift(value, known)?),
+			[item] => array(&swift(item, known)?),
 			_ => return Err(refuse(text)),
 		});
 	}
@@ -99,15 +103,19 @@ pub(super) fn swift(text: &str) -> Result<String, String> {
 }
 
 /// Java と Kotlin の型。
-pub(super) fn jvm(text: &str) -> Result<String, String> {
+pub(super) fn jvm(text: &str, known: &[String]) -> Result<String, String> {
 	let text = text.trim();
+
+	if known.iter().any(|name| name == text) {
+		return Ok(text.into());
+	}
 
 	if text.contains("->") || text.ends_with("...") {
 		return Err(refuse(text));
 	}
 
 	if let Some(inner) = text.strip_suffix('?') {
-		return Ok(optional(&jvm(inner)?));
+		return Ok(optional(&jvm(inner, known)?));
 	}
 
 	if text.replace(' ', "") == "byte[]" {
@@ -115,7 +123,7 @@ pub(super) fn jvm(text: &str) -> Result<String, String> {
 	}
 
 	if let Some(inner) = text.strip_suffix("[]") {
-		return Ok(array(&jvm(inner)?));
+		return Ok(array(&jvm(inner, known)?));
 	}
 
 	if let Some((name, arguments)) = generic(text) {
@@ -126,11 +134,11 @@ pub(super) fn jvm(text: &str) -> Result<String, String> {
 				"List" | "ArrayList" | "MutableList" | "Collection" | "Set" | "MutableSet"
 				| "Array" | "Iterable",
 				[item],
-			) => array(&jvm(item)?),
+			) => array(&jvm(item, known)?),
 			("Map" | "HashMap" | "LinkedHashMap" | "MutableMap", [key, value])
 				if *key == "String" =>
 			{
-				record(&jvm(value)?)
+				record(&jvm(value, known)?)
 			}
 			_ => return Err(refuse(text)),
 		});
@@ -152,7 +160,7 @@ pub(super) fn jvm(text: &str) -> Result<String, String> {
 }
 
 /// C++ の型。`const` と参照は、値の受け渡しでは区別しない。
-pub(super) fn cpp(text: &str) -> Result<String, String> {
+pub(super) fn cpp(text: &str, known: &[String]) -> Result<String, String> {
 	let plain = text.replace('&', " ").replace("std::", "");
 	let plain = plain
 		.split_whitespace()
@@ -160,15 +168,21 @@ pub(super) fn cpp(text: &str) -> Result<String, String> {
 		.collect::<Vec<_>>()
 		.join(" ");
 
+	if known.contains(&plain) {
+		return Ok(plain);
+	}
+
 	if plain.contains('*') {
 		return Err(refuse(text));
 	}
 
 	if let Some((name, arguments)) = generic(&plain) {
 		return Ok(match (name, arguments.as_slice()) {
-			("vector", [item]) => array(&cpp(item)?),
-			("optional", [item]) => optional(&cpp(item)?),
-			("map" | "unordered_map", [key, value]) if *key == "string" => record(&cpp(value)?),
+			("vector", [item]) => array(&cpp(item, known)?),
+			("optional", [item]) => optional(&cpp(item, known)?),
+			("map" | "unordered_map", [key, value]) if *key == "string" => {
+				record(&cpp(value, known)?)
+			}
 			_ => return Err(refuse(text)),
 		});
 	}

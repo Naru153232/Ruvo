@@ -72,7 +72,14 @@ impl AndroidSdk {
 		tool::run(
 			"javac",
 			Command::new(self.java_tool("javac"))
-				.args(["-encoding", "UTF-8", "--release", "11", "-Xlint:-options"])
+				.args([
+					"-encoding",
+					"UTF-8",
+					"--release",
+					"11",
+					"-Xlint:-options",
+					"-parameters",
+				])
 				.arg("-classpath")
 				.arg(self.class_path(&inputs)?)
 				.arg("-d")
@@ -137,7 +144,14 @@ impl AndroidSdk {
 		let mut command = Command::new(&kotlin.compiler);
 
 		command
-			.args(["-jvm-target", "11", "-no-jdk", "-no-reflect", "-nowarn"])
+			.args([
+				"-jvm-target",
+				"11",
+				"-no-jdk",
+				"-no-reflect",
+				"-nowarn",
+				"-java-parameters",
+			])
 			.arg("-classpath")
 			.arg(self.class_path(jars)?)
 			.arg("-d")
