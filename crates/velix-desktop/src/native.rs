@@ -29,7 +29,10 @@ const PREFIX: &str = "app_";
 pub(crate) enum Outcome {
 	Reply(u64, Result<ServiceReply, DeviceError>),
 	#[cfg(feature = "notifications")]
-	Notification(u64, Result<velix_platform::NotificationOutcome, DeviceError>),
+	Notification(
+		u64,
+		Result<velix_platform::NotificationOutcome, DeviceError>,
+	),
 	Event {
 		module: String,
 		name: String,

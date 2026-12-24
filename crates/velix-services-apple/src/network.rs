@@ -149,6 +149,7 @@ unsafe impl Sync for Delegate {}
 
 /// 通信を始め、止める手続きを返す。
 pub fn start(id: u64, request: &HttpRequest) -> Result<Stop, DeviceError> {
+	let binary = request.binary;
 	let request = build(request)?;
 	let task = session().dataTaskWithRequest(&request);
 	let transfer = Transfer {
@@ -156,7 +157,7 @@ pub fn start(id: u64, request: &HttpRequest) -> Result<Stop, DeviceError> {
 		status: 0,
 		headers: Vec::new(),
 		body: Vec::new(),
-		binary: request.binary,
+		binary,
 		failed: None,
 	};
 
