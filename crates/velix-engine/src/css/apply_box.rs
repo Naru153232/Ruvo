@@ -5,11 +5,15 @@ use super::style::*;
 use super::token::Tok;
 use super::value::Length;
 
-const DISPLAY: &[(&str, Display)] = &[
-	("block", Display::Block),
-	("flex", Display::Flex),
-	("grid", Display::Grid),
-	("none", Display::None),
+const DISPLAY: &[(&str, (Display, Outer))] = &[
+	("block", (Display::Block, Outer::Block)),
+	("flex", (Display::Flex, Outer::Block)),
+	("grid", (Display::Grid, Outer::Block)),
+	("none", (Display::None, Outer::Block)),
+	("inline", (Display::Block, Outer::Inline)),
+	("inline-block", (Display::Block, Outer::InlineBox)),
+	("inline-flex", (Display::Flex, Outer::InlineBox)),
+	("inline-grid", (Display::Grid, Outer::InlineBox)),
 ];
 const DIRECTION: &[(&str, Direction)] = &[
 	("row", Direction::Row),
@@ -224,8 +228,9 @@ fn set<T: Copy>(target: &mut [T; 4], sides: &[usize], values: [T; 2]) {
 fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
 	let number = || single(value).and_then(|token| cx.units.number(token));
 	let done = match name {
-		"display" => keyword(value, DISPLAY).map(|display| {
+		"display" => keyword(value, DISPLAY).map(|(display, outer)| {
 			layout.display = display;
+			layout.outer = outer;
 			// 既定が縦並びの要素でも、`display: flex` と書けばCSSの初期値の横並びになる。
 			layout.direction = Direction::Row;
 		}),

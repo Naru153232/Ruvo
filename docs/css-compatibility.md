@@ -12,6 +12,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `:first-child` `:last-child` `:nth-child()` `:nth-last-child()` `:not()` `:is()` `:where()` |
 | 対応 | `:where()` の詳細度は 0。`:is()` と `:not()` は引数のうち最大の詳細度を使う |
 | 部分対応 | `@media` は `width` `height` の `min-` `max-`、`orientation`、`prefers-color-scheme`、`prefers-reduced-motion`、`prefers-contrast` |
+| 部分対応 | `display: inline` は文章の一部になる（箱の背景と余白は描かない）。`inline-block` `inline-flex` `inline-grid` はブロックの中で行に並び、基線でそろい、`text-align` で寄せる。`vertical-align` は未対応 |
 | 対応 | `@supports` の `(プロパティ: 値)`、`selector()`、`not` `and` `or` |
 | 部分対応 | `@container` は `width` `height` の条件と `orientation`。`container-type` `container-name` `container`。`or` と `cqw` などの単位は未対応 |
 | 対応 | `@keyframes`、`!important`、詳細度、継承、`var()` と独自プロパティ |
