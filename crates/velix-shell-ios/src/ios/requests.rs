@@ -146,6 +146,18 @@ impl RootController {
 			velix_platform::ServiceRequest::ExportFile { name, data } => {
 				return self.open_export(token, &name, &data);
 			}
+			#[cfg(feature = "clipboard")]
+			velix_platform::ServiceRequest::ReadClipboardText => {
+				return self.service_result(token, super::clipboard::read_text());
+			}
+			#[cfg(feature = "clipboard")]
+			velix_platform::ServiceRequest::ReadClipboardImage => {
+				return self.service_result(token, super::clipboard::read_image());
+			}
+			#[cfg(feature = "clipboard")]
+			velix_platform::ServiceRequest::WriteClipboardImage(data) => {
+				return self.service_result(token, super::clipboard::write_image(&data));
+			}
 			other => other,
 		};
 

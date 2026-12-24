@@ -187,6 +187,7 @@ mod tests {
 				location,
 				camera,
 				network: false,
+				clipboard: false,
 				biometrics: false,
 				widgets: &[],
 				resources: Vec::new(),

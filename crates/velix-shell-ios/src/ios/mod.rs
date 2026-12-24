@@ -11,6 +11,8 @@ mod app;
 mod back;
 #[cfg(feature = "camera")]
 mod camera;
+#[cfg(feature = "clipboard")]
+mod clipboard;
 mod controller;
 mod handle;
 mod host;

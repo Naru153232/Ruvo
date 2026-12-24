@@ -67,6 +67,7 @@ impl Build {
 				&& matches!(self.platform, "ios" | "macos" | "android"),
 			share: requested.share && matches!(self.platform, "ios" | "macos" | "android"),
 			picker: requested.picker && matches!(self.platform, "ios" | "macos" | "android"),
+			clipboard: requested.clipboard && matches!(self.platform, "ios" | "macos" | "android"),
 			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 		};
 		let strip = match mode {
@@ -155,6 +156,7 @@ impl Build {
 			(self.features.biometrics, ",biometrics"),
 			(self.features.share, ",share"),
 			(self.features.picker, ",picker"),
+			(self.features.clipboard, ",clipboard"),
 		] {
 			if used {
 				features.push_str(name);

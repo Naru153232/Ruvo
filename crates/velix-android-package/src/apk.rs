@@ -25,6 +25,7 @@ pub struct AppFeatures {
 	pub biometrics: bool,
 	pub share: bool,
 	pub picker: bool,
+	pub clipboard: bool,
 	/// 音声の再生。
 	pub audio: bool,
 }
@@ -64,11 +65,21 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			"FileChooser",
 			"view, activity, handler",
 		),
+		(
+			"clipboardData",
+			features.clipboard,
+			"ClipboardData",
+			"view, activity, handler",
+		),
 	]
 	.into_iter()
 	.map(|(name, used, class, arguments)| {
 		let value = if used {
 			files.push(folder.join(format!("{class}.java")));
+
+			if class == "ClipboardData" {
+				files.push(folder.join("ClipImageProvider.java"));
+			}
 			format!("new {class}({arguments})")
 		} else {
 			"null".to_owned()
@@ -254,6 +265,7 @@ impl AndroidSdk {
 					biometrics: true,
 					share: true,
 					picker: true,
+					clipboard: true,
 					audio: true,
 				},
 				work,

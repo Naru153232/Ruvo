@@ -2,7 +2,7 @@
 //!
 //! 依頼と結果には秘密が含まれることがあるので、記録しない。
 
-#[cfg(feature = "picker")]
+#[cfg(any(feature = "picker", feature = "clipboard"))]
 use base64::{Engine, prelude::BASE64_STANDARD};
 use jni::errors::{Result as JniResult, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JString};
@@ -22,6 +22,7 @@ const SECRETS: i32 = 1;
 const BIOMETRICS: i32 = 2;
 const SHARE: i32 = 3;
 const PICKER: i32 = 4;
+const CLIPBOARD: i32 = 5;
 
 /// 端末で使える種類を調べる。許可の確認や画面は出さない。
 pub(super) fn support(services: &JavaServices) -> ServiceSupport {
@@ -43,6 +44,7 @@ pub(super) fn support(services: &JavaServices) -> ServiceSupport {
 		biometrics: flags & (1 << BIOMETRICS) != 0,
 		share: flags & (1 << SHARE) != 0,
 		picker: flags & (1 << PICKER) != 0,
+		clipboard: flags & (1 << CLIPBOARD) != 0,
 	}
 }
 
@@ -89,6 +91,15 @@ fn encode(request: ServiceRequest, scope: &str) -> (i32, Value) {
 			PICKER,
 			json!({"name": name, "data": BASE64_STANDARD.encode(data)}),
 		),
+		ServiceRequest::ReadClipboardText => (CLIPBOARD, json!({"op": "text"})),
+		ServiceRequest::ReadClipboardImage => (CLIPBOARD, json!({"op": "image"})),
+		#[cfg(feature = "clipboard")]
+		ServiceRequest::WriteClipboardImage(data) => (
+			CLIPBOARD,
+			json!({"op": "write", "data": BASE64_STANDARD.encode(data)}),
+		),
+		#[cfg(not(feature = "clipboard"))]
+		ServiceRequest::WriteClipboardImage(_) => (CLIPBOARD, Value::Null),
 		// 組み込まない構成では Engine が受け付けない。
 		#[cfg(not(feature = "picker"))]
 		ServiceRequest::ExportFile { .. } => (PICKER, Value::Null),
@@ -219,6 +230,12 @@ fn reply(
 				})
 			})
 		}
+		4 => bytes(env, body, FILE_BYTES)?.and_then(|text| {
+			text.map(|text| String::from_utf8(text).map_err(|_| DeviceError::Corrupt))
+				.transpose()
+				.map(ServiceReply::ClipboardText)
+		}),
+		5 => bytes(env, body, FILE_BYTES)?.map(ServiceReply::ClipboardImage),
 		_ => Ok(ServiceReply::Done),
 	})
 }
