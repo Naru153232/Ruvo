@@ -345,6 +345,27 @@ fn linux_checks() -> Vec<Check> {
 	]
 }
 
+/// Windows のホストは MSVC でビルドする。Windows 上での動作はまだ確認していない。
+fn windows_checks() -> Vec<Check> {
+	if !cfg!(windows) {
+		return vec![Check::new(
+			"windows",
+			"OS",
+			false,
+			"Windows のホストは Windows 上でだけビルドして動かせます",
+			"この OS では使えません。Windows で診断してください",
+		)];
+	}
+
+	vec![Check::new(
+		"windows",
+		"MSVC と Windows SDK",
+		available("where", &["link.exe"]) || env::var_os("VCINSTALLDIR").is_some(),
+		"ホストと QuickJS を MSVC のリンカーでビルドします",
+		"Visual Studio Build Tools の「C++ によるデスクトップ開発」を導入し、開発者用の端末で実行してください",
+	)]
+}
+
 /// 1 つの対象に固有の項目を調べる。
 fn target_checks(target: Platform, source: &Path) -> Vec<Check> {
 	if !usable(target) {
@@ -362,13 +383,7 @@ fn target_checks(target: Platform, source: &Path) -> Vec<Check> {
 		Platform::Android => android_checks(source),
 		Platform::Web => web_checks(source),
 		Platform::Linux => linux_checks(),
-		Platform::Windows => vec![Check::new(
-			target.name(),
-			"OS",
-			target.name() == env::consts::OS,
-			"対象の OS 上でだけ開発できます",
-			"対象の OS で診断してください",
-		)],
+		Platform::Windows => windows_checks(),
 		Platform::Headless => Vec::new(),
 	}
 }

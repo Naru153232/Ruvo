@@ -57,7 +57,7 @@ impl Driver for Desktop {
 	) -> Result<()> {
 		match self.platform {
 			"macos" => super::apple::package(artifact, staging, app, true),
-			"linux" => package_folder(artifact, staging, app),
+			"linux" | "windows" => package_folder(artifact, staging, app),
 			_ => bail!("この環境の配布には対応していません"),
 		}
 	}
