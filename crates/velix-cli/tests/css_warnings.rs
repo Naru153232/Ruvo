@@ -25,6 +25,7 @@ fn check_warns_about_unsupported_css() {
 	let out = Command::new(env!("CARGO_BIN_EXE_velix"))
 		.current_dir(root)
 		.env_remove("VELIX_SOURCE")
+		.env("VELIX_LANG", "ja")
 		.args(["check", "--entry", "app.ts"])
 		.output()
 		.unwrap();

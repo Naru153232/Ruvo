@@ -119,3 +119,9 @@ Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` な
 | `VELIX-CSS-005` | ルールや宣言の形が読めない |
 
 `velix dev` の変換エラーには、型のエラーは `VELIX-TS-番号`、CSS の構文は `VELIX-CSS-100`、参照先が見つからない場合は `VELIX-BUILD-001`、そのほかは `VELIX-BUILD-000` を付けます。
+
+## 表示の言語
+
+CLI のメッセージとヘルプは、`VELIX_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG` の順に調べた言語で出ます。日本語か、指定がないときは日本語、ほかの言語は英語です。
+
+言語を足すには、`crates/velix-cli/locales/en.tsv` を写して `<言語>.tsv` を作り、`crates/velix-cli/src/i18n.rs` の `CATALOGS` に 1 行足します。
