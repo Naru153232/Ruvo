@@ -326,7 +326,9 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 		// 同じ識別子で関数が別物なら、ファイルが編集されている。
 		const reloaded = before !== null && before.type !== node.type;
 		const component = node.type as (props: any) => Child;
-		const { hooks, rendered } = runComponent(component, node.props, old, reloaded, pass.effects);
+		const { hooks, rendered } = runComponent(
+			component, node.props, old, reloaded, pass.effects, scope,
+		);
 
 		// なくなった、または編集前の effect を片付ける。
 		for (const [name, hook] of old) {

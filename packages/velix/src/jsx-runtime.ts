@@ -222,6 +222,9 @@ export type ElementProps = {
 		type?: "text" | "password" | "number" | "email" | "url" | "tel" | "search";
 		value?: string;
 		placeholder?: string;
+		/** 入力が変わるたびに呼ぶ。新しい値は `event.value`。 */
+		onChange?: (event: InputEvent) => void;
+		/** `onChange` の以前の名前。両方を指定すると `onChange` だけを呼ぶ。 */
 		onInput?: (event: InputEvent) => void;
 	};
 	textarea: BaseProps & InputHints & {
@@ -229,7 +232,9 @@ export type ElementProps = {
 		placeholder?: string;
 		/** 初めの高さの行数。省略すると 2。 */
 		rows?: number;
-		/** 改行は `\n`。 */
+		/** 入力が変わるたびに呼ぶ。改行は `\n`。 */
+		onChange?: (event: InputEvent) => void;
+		/** `onChange` の以前の名前。 */
 		onInput?: (event: InputEvent) => void;
 	};
 	image: BaseProps & { src: string; alt?: string };

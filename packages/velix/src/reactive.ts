@@ -10,6 +10,8 @@ export type Scope = {
 	dependencies: Dependencies;
 	/** 最後の評価の読み取り。ないときは、予約されれば必ず評価し直す。 */
 	reads?: Reads;
+	/** この範囲が `Provider` のときに、子孫へ渡す値。 */
+	provided?: { context: object; cell: { readonly value: unknown } };
 };
 export type Computed<T> = { readonly value: T };
 /** 副作用が直接読んだ状態と、読んだ計算値の結果。計算値が同じなら再実行を省くために分けて持つ。 */

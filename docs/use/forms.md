@@ -22,7 +22,7 @@ export default function App() {
 			<Input
 				aria-label="名前"
 				value={form.values.name}
-				onInput={(event) => form.set("name", event.value)}
+				onChange={(event) => form.set("name", event.value)}
 			/>
 			<Text>{form.errors.name ?? ""}</Text>
 			<Checkbox checked={form.values.agreed} onChange={(next) => form.set("agreed", next)}>

@@ -15,7 +15,7 @@ export default function App() {
 
 	return (
 		<View className="screen" gap={8}>
-			<Input aria-label="名前" value={name.value} onInput={(event) => (name.value = event.value)} />
+			<Input aria-label="名前" value={name.value} onChange={(event) => (name.value = event.value)} />
 			<Text>こんにちは、{name.value}</Text>
 			<Button onPress={() => (name.value = "")}>消す</Button>
 		</View>
@@ -28,12 +28,12 @@ export default function App() {
 | 書かない | Velix の書き方 |
 |---|---|
 | `<div>` `<span>` `<img>` `<button>` | `View` `Text` `Image` `Button` |
-| `onChange={(e) => e.target.value}` | `Input` と `TextArea` は `onInput={(event) => event.value}` |
+| `onChange={(e) => e.target.value}`、`onChangeText` | `onChange={(event) => event.value}` |
 | `<input type="checkbox">` | `<Checkbox checked={v} onChange={(next) => …} />` |
 | `StyleSheet.create` | `.css` ファイルと `className`。`style` はオブジェクトか文字列（数値は px） |
 | `count` を直接読み書き | `state` は `count.value`、`useState` は `[値, 更新する関数]` |
 | `list.value.push(x)` | `list.value = [...list.value, x]`（中身を書き換えても描き直さない） |
-| 条件の中で `state` や `useState` | コンポーネントの中では毎回同じ順序で呼ぶ |
+| 条件の中で `state` や `useState` などのフック | コンポーネントの中では毎回同じ順序で呼ぶ |
 
 - `onPress` と `onClick` はクリックとタップです。`disabled` で止めます。
 - 並びが変わる要素には `key` を付けます。
@@ -49,8 +49,8 @@ export default function App() {
 | 部品 | 主な props |
 |---|---|
 | `View` `Text` `Button` | `onPress` |
-| `Input` | `value` `onInput` `placeholder` `type` |
-| `TextArea` | `value` `onInput` `placeholder` `rows` |
+| `Input` | `value` `onChange(event)` `placeholder` `type` |
+| `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
 | `Image` | `src`（`import` した画像） `alt` |
 | `Icon` | `src` `size` `label` |
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
@@ -77,7 +77,8 @@ export default function App() {
 | 名前 | 使い方 |
 |---|---|
 | `state(初期値)` | `.value` を読み書きする |
-| `useState` `useEffect` | React と同じ形 |
+| `useState` `useEffect` `useRef` `useMemo` `useCallback` `useReducer` | React と同じ形（`useMemo` と `useCallback` の依存配列は必須） |
+| `createContext` `useContext` | `<Ctx.Provider value={…}>` で囲み、中の部品で読む |
 | `computed(fn)` `effect(fn)` `batch(fn)` | 計算値、副作用、まとめて更新 |
 | `persisted(key, 初期値)` | 保存する状態。ファイルの直下で作る |
 | `useResource(load, deps)` | `{ data, error, loading, reload }` |
@@ -86,6 +87,45 @@ export default function App() {
 | `showToast` `alertDialog` `confirmDialog` | 通知と確認 |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
 | `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |
+
+## 自分で作るフックとプロバイダー
+
+React と同じ書き方です。`use` で始まる関数はフック、値を配る部品はプロバイダーにします。
+
+```tsx
+import { Button, Text, View, createContext, useContext, useState } from "velix";
+import type { Child } from "velix";
+
+/** 数と、1つ増やす関数を返す。 */
+function useCounter() {
+	const [count, setCount] = useState(0);
+
+	return { count, add: () => setCount((n) => n + 1) };
+}
+
+const Counter = createContext<ReturnType<typeof useCounter> | null>(null);
+
+function CounterProvider({ children }: { children?: Child }) {
+	return <Counter.Provider value={useCounter()}>{children}</Counter.Provider>;
+}
+
+function Panel() {
+	const counter = useContext(Counter)!;
+
+	return <Button onPress={counter.add}>{counter.count}</Button>;
+}
+
+export default function App() {
+	return (
+		<CounterProvider>
+			<View>
+				<Text>カウンター</Text>
+				<Panel />
+			</View>
+		</CounterProvider>
+	);
+}
+```
 
 ## ほかの読み込み先
 

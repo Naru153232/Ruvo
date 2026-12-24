@@ -25,7 +25,7 @@ const note = state("sea wind");
 export default function App() {
 	return (
 		<View style={{ padding: 40 }}>
-			<Input aria-label="メモ" value={note.value} onInput={(event) => (note.value = event.value)} />
+			<Input aria-label="メモ" value={note.value} onChange={(event) => (note.value = event.value)} />
 			<Text>{"値 " + note.value}</Text>
 		</View>
 	);

@@ -12,7 +12,7 @@ const email = state("");
 	type="email"
 	autoComplete="username"
 	enterKeyHint="next"
-	onInput={(event) => (email.value = event.value)}
+	onChange={(event) => (email.value = event.value)}
 />;
 ```
 
