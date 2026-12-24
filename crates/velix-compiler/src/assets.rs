@@ -1,4 +1,4 @@
-//! 画像やフォントの import を、id を表すモジュールと中身の asset に分ける。
+//! 画像、フォント、音声、動画の import を、id を表すモジュールと中身の asset に分ける。
 
 use std::fs;
 use std::path::Path;
@@ -9,8 +9,9 @@ use crate::script::Script;
 use crate::{Diagnostic, diagnostics, module};
 
 /// asset として送る拡張子。大文字小文字は区別しない。
-const EXTENSIONS: [&str; 9] = [
-	"png", "jpg", "jpeg", "webp", "gif", "svg", "ttf", "otf", "ttc",
+const EXTENSIONS: [&str; 14] = [
+	"png", "jpg", "jpeg", "webp", "gif", "svg", "ttf", "otf", "ttc", "mp3", "m4a", "aac", "wav",
+	"mp4",
 ];
 
 /// 1 ファイルの上限。更新は 1 つの WebSocket フレームで送るため。

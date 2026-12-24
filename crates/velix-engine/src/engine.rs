@@ -58,6 +58,8 @@ pub struct Engine<P, J, T> {
 	location: crate::location::Location,
 	/// 通信、機密情報、本人確認と共有の結果待ち。
 	services: crate::service::Services,
+	/// 開いている音声と動画。
+	media: crate::media::Media,
 	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
 	pub(crate) camera: crate::camera::Camera,
 	/// 受け取った画像ファイルの中身。
@@ -142,6 +144,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			notifications: Default::default(),
 			location: Default::default(),
 			services: Default::default(),
+			media: Default::default(),
 			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
@@ -153,6 +156,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let support = engine.platform.device_support();
 		let screen = engine.platform.screen_support();
 		let services = engine.platform.service_support();
+		let media = engine.platform.media_support();
 		let host = json!({
 			"name": engine.platform.name(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
@@ -167,6 +171,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"menu": engine.platform.supports_menu(),
 			"network": services.network, "secrets": services.secrets,
 			"biometrics": services.biometrics, "share": services.share,
+			"audio": media.audio, "video": media.video,
 			"widgets": engine.platform.supports_widgets(),
 		});
 
@@ -350,6 +355,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.settle();
 	}
 
+	/// ホストが UI スレッドで再生の変化を伝える。閉じた後に届いたものは捨てる。
+	pub fn media_event(&mut self, id: u64, event: velix_platform::MediaEvent) {
+		match self
+			.media
+			.event(&mut self.platform, &mut self.js, id, event)
+		{
+			Ok(false) => return,
+			Ok(true) => (),
+			Err(error) => self.report(&error, None),
+		}
+
+		self.collect_and_report(false);
+		self.settle();
+	}
+
 	/// 照合に成功した撮影結果だけを一度 JS に伝え、応答後の描画を予約する。
 	pub fn complete_capture(
 		&mut self,
@@ -418,6 +438,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			{
 				self.report(&error, None);
 			}
+
+			self.media.set_background(&mut self.platform, background);
 
 			let kind = if background { "pause" } else { "resume" };
 
@@ -579,6 +601,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			{
 				self.report(&error, None);
 			}
+			return;
+		}
+
+		if kind == "media" {
+			if let Err(error) = self.media.request(
+				&mut self.platform,
+				&mut self.js,
+				&self.assets,
+				target,
+				&op[2..],
+			) {
+				self.report(&error, None);
+			}
+
 			return;
 		}
 

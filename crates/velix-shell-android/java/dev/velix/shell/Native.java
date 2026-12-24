@@ -119,6 +119,10 @@ final class Native {
 	/** 撮影結果の小さな画素列を一度だけ渡す。失敗時には画素を付けない。 */
 	static native void captureResult(long id, long token, int code, int width, int height, byte[] pixels);
 
+	/** 再生の変化を渡す。番号の意味は velix-platform の media.rs と同じ。 */
+	static native void mediaEvent(long id, long media, int kind, double value, int width,
+			int height);
+
 	/** 許可照会、許可画面、通知投稿の結果を、依頼元に一度だけ返す。 */
 	static native void notificationResult(long id, long token, int code);
 

@@ -94,6 +94,22 @@ final class JniTest implements HostCallbacks {
 		return 2;
 	}
 
+	/** 再生は含めない。 */
+	@Override
+	public boolean supportsMedia() {
+		return false;
+	}
+
+	/** 再生は受け付けない。 */
+	@Override
+	public boolean openMedia(long id, String url, byte[] data) {
+		return false;
+	}
+
+	/** 開いた再生はない。 */
+	@Override
+	public void controlMedia(long id, int command, double value) {}
+
 	/** この JVM では端末を使わずテスト専用の応答を返せる。 */
 	@Override
 	public boolean supportsLocation() {

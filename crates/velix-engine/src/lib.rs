@@ -21,6 +21,7 @@ mod lines;
 mod location;
 mod log;
 mod measure;
+mod media;
 mod menu;
 mod motion;
 mod notifications;

@@ -571,6 +571,22 @@ impl Host {
 		self.engine.complete_location(token as u64, result);
 	}
 
+	/// 再生の変化を、番号を確かめてから Engine に渡す。知らない種類は捨てる。
+	#[cfg(feature = "media")]
+	pub(crate) fn media_event(&mut self, id: i64, kind: i32, value: f64, width: i32, height: i32) {
+		let size = u32::try_from(width).ok().zip(u32::try_from(height).ok());
+		let event = u32::try_from(kind)
+			.ok()
+			.zip(size)
+			.and_then(|(kind, (width, height))| {
+				velix_platform::MediaEvent::decode(kind, value, width, height)
+			});
+
+		if let (Ok(id), Some(event)) = (u64::try_from(id), event) {
+			self.engine.media_event(id, event);
+		}
+	}
+
 	/// インラインで渡された画素だけを受け取る。元のファイルやカメラの URI は扱わない。
 	#[cfg(feature = "camera")]
 	pub(crate) fn capture_result(

@@ -5,6 +5,7 @@
 import { Connection } from "./connection.js";
 import { showDiagnostic } from "./diagnostics.js";
 import { createEvaluator } from "./evaluate.js";
+import { createMediaImports } from "./media.js";
 import { loadSettings } from "./settings.js";
 import { mount } from "./surface.js";
 
@@ -77,6 +78,7 @@ async function start() {
 		/** 開発用の wasm にだけ送信とモジュールの評価を提供する。 */
 		imports(engine) {
 			return {
+				...createMediaImports(engine),
 				send(text, length) {
 					const message = engine.memory.readString(text, length);
 					const event = JSON.parse(message);
