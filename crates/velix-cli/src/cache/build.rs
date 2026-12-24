@@ -69,6 +69,7 @@ impl Build {
 			picker: requested.picker && matches!(self.platform, "ios" | "macos" | "android"),
 			clipboard: requested.clipboard && matches!(self.platform, "ios" | "macos" | "android"),
 			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
+			video: requested.video && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",
@@ -165,6 +166,10 @@ impl Build {
 
 		if self.features.audio {
 			features.push_str(",audio");
+		}
+
+		if self.features.video {
+			features.push_str(",video");
 		}
 
 		if self.features.widgets {

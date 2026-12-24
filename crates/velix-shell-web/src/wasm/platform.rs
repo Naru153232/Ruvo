@@ -123,7 +123,7 @@ impl Platform for BrowserPlatform {
 	fn media_support(&self) -> velix_platform::MediaSupport {
 		velix_platform::MediaSupport {
 			audio: cfg!(any(feature = "audio", not(feature = "packaged"))),
-			video: false,
+			video: cfg!(any(feature = "video", not(feature = "packaged"))),
 			background: true,
 		}
 	}
@@ -133,10 +133,10 @@ impl Platform for BrowserPlatform {
 	fn open_media(
 		&mut self,
 		id: u64,
-		_kind: velix_platform::MediaKind,
+		kind: velix_platform::MediaKind,
 		source: velix_platform::MediaSource,
 	) -> Result<(), DeviceError> {
-		super::media::open(id, &source);
+		super::media::open(id, kind, &source);
 		Ok(())
 	}
 
@@ -144,6 +144,12 @@ impl Platform for BrowserPlatform {
 	#[cfg(any(feature = "media", not(feature = "packaged")))]
 	fn control_media(&mut self, id: u64, command: velix_platform::MediaCommand) {
 		super::media::control(id, command);
+	}
+
+	/// 描画面の上に動画の要素を重ねる。
+	#[cfg(any(feature = "video", not(feature = "packaged")))]
+	fn set_overlays(&mut self, overlays: &[velix_platform::Overlay]) {
+		super::media::set_overlays(overlays);
 	}
 
 	/// 振動の対応だけを答える。コピーは SDK がブラウザに直接頼む。

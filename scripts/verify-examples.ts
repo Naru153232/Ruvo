@@ -27,6 +27,7 @@ type Inspection = {
 const unusedServices = {
 	network: false, secrets: false, biometrics: false, share: false, widgets: false,
 	audio: false,
+	video: false,
 };
 
 /** 最初の TypeScript または TSX コードブロックを抽出する。 */

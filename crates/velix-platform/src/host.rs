@@ -152,6 +152,10 @@ pub trait Platform {
 	/// 開いた再生に指示する。知らない番号は無視する。
 	fn control_media(&mut self, _id: u64, _command: crate::MediaCommand) {}
 
+	/// 描画面の上に重ねる表示を、一覧で置き換える。前と変わったときだけ、描画の後に呼ぶ。
+	/// 一覧にない要素の表示は外す。Engine の処理中に呼ぶので、OS への反映は後でよい。
+	fn set_overlays(&mut self, _overlays: &[crate::Overlay]) {}
+
 	/// このホストが概算の位置を返す仕組みを持つか調べる。
 	fn supports_location(&self) -> bool {
 		false

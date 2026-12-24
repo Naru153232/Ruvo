@@ -19,6 +19,8 @@ mod host;
 mod indirect;
 mod input_traits;
 mod keyboard;
+#[cfg(feature = "video")]
+mod overlay;
 #[cfg(feature = "picker")]
 mod picker;
 mod picture;

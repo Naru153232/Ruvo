@@ -2,6 +2,7 @@
 
 mod boxes;
 mod canvas;
+mod overlay;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -37,6 +38,8 @@ pub struct Painter<'a> {
 	/// 表示した文字のうち、選ばれている範囲。
 	pub selected: HashMap<RunKey, Range<usize>>,
 	pub commands: Vec<Command>,
+	/// OS の表示を重ねる要素を集める。
+	pub overlays: overlay::Stack,
 }
 
 /// 描く順に並べた子を返す。`fixed` の要素は根が描くので含まない。
@@ -100,8 +103,8 @@ fn tint(command: &mut Command, color: Color) {
 	}
 }
 
-/// 画面全体の描画命令を作る。
-pub fn paint(mut painter: Painter<'_>) -> Scene {
+/// 画面全体の描画命令と、描画面の上に重ねる表示を作る。
+pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<velix_platform::Overlay>) {
 	let mut background = Color::WHITE;
 
 	if let Some(root) = painter.tree.root {
@@ -116,12 +119,16 @@ pub fn paint(mut painter: Painter<'_>) -> Scene {
 
 		for id in fixed_nodes(painter.tree) {
 			let at = fixed_origin(painter.tree, id);
+			let size = painter.tree.nodes[&id].layout.rect;
 
+			painter
+				.overlays
+				.begin_fixed(Rect::new(at.x, at.y, size.width, size.height));
 			painter.node(id, at);
 		}
 	}
 
-	Scene {
+	let scene = Scene {
 		size: Size {
 			width: painter.viewport.width,
 			height: painter.viewport.height,
@@ -129,7 +136,9 @@ pub fn paint(mut painter: Painter<'_>) -> Scene {
 		scale: painter.viewport.scale,
 		background,
 		commands: painter.commands,
-	}
+	};
+
+	(scene, painter.overlays.finish())
 }
 
 impl Painter<'_> {
@@ -154,6 +163,7 @@ impl Painter<'_> {
 				.then_inner(&Transform::translate(-at.x, -at.y));
 
 			self.commands.push(Command::PushTransform(moved));
+			self.overlays.push_transform(&moved);
 		}
 
 		let faded = style.paint.opacity < 1.0;
@@ -161,6 +171,7 @@ impl Painter<'_> {
 		if faded {
 			self.commands
 				.push(Command::PushOpacity(style.paint.opacity));
+			self.overlays.push_opacity(style.paint.opacity);
 		}
 
 		let rect = Rect::new(at.x, at.y, size.width, size.height);
@@ -184,10 +195,12 @@ impl Painter<'_> {
 
 		if faded {
 			self.commands.push(Command::PopOpacity);
+			self.overlays.pop_opacity();
 		}
 
 		if transformed {
 			self.commands.push(Command::PopTransform);
+			self.overlays.pop_transform();
 		}
 	}
 
@@ -197,12 +210,14 @@ impl Painter<'_> {
 
 		if let Some(clip) = clip {
 			self.commands.push(Command::PushClip(clip));
+			self.overlays.push_clip(clip.rect);
 		}
 
 		let stretch = clip.and_then(|_| stretch(node, rect));
 
 		if let Some(stretch) = stretch {
 			self.commands.push(Command::PushTransform(stretch));
+			self.overlays.push_transform(&stretch);
 		}
 
 		let offset = node.layout.offset();
@@ -221,6 +236,7 @@ impl Painter<'_> {
 				"input" | "textarea" => self.input(id, node, style, rect),
 				"image" => self.image(node, style, rect),
 				"canvas" => self.canvas(node, style, rect),
+				"video" => self.video(id, node, rect),
 				_ => {}
 			}
 		}
@@ -239,11 +255,13 @@ impl Painter<'_> {
 
 		if stretch.is_some() {
 			self.commands.push(Command::PopTransform);
+			self.overlays.pop_transform();
 		}
 
 		if let Some(clip) = clip {
 			self.scrollbars(id, node, clip.rect);
 			self.commands.push(Command::PopClip);
+			self.overlays.pop_clip();
 		}
 	}
 
@@ -271,6 +289,33 @@ impl Painter<'_> {
 			&& at.x + width + spill > clip.rect.x
 			&& at.y - spill < clip.rect.bottom()
 			&& at.y + height + spill > clip.rect.y
+	}
+
+	/// 動画の要素の中身の枠に、OS の再生の表示を重ねる。開いていない動画なら何もしない。
+	fn video(&mut self, id: NodeId, node: &Node, rect: Rect) {
+		let Some(element) = node.element() else {
+			return;
+		};
+		let media = element
+			.props
+			.get("player")
+			.and_then(serde_json::Value::as_u64);
+		let Some(media) = media.filter(|media| *media > 0) else {
+			return;
+		};
+		let content = velix_platform::OverlayContent::Video {
+			media,
+			fit: velix_platform::VideoFit::parse(element.text("fit")),
+			controls: element
+				.props
+				.get("controls")
+				.and_then(serde_json::Value::as_bool)
+				== Some(true),
+		};
+		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
+
+		self.overlays
+			.add(id, content, content_rect(node, rect), screen);
 	}
 
 	/// 段落と、その中の選択範囲を描く。

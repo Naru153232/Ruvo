@@ -51,6 +51,14 @@ image {
 	display: block;
 }
 
+video {
+	display: block;
+	flex-shrink: 0;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	background-color: #000000;
+}
+
 canvas {
 	display: block;
 	flex-shrink: 0;

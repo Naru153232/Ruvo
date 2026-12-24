@@ -88,7 +88,7 @@ impl Driver for Web {
 				.with_context(|| format!("Web ホストの {name} がありません"))?;
 		}
 
-		if features.audio {
+		if features.audio || features.video {
 			fs::copy(shell.join("web/media.js"), out.join("media.js"))
 				.context("Web ホストの media.js がありません")?;
 			fs::write(

@@ -148,6 +148,10 @@ pub trait Services {
 	#[cfg(feature = "media")]
 	fn control_media(&self, _id: u64, _command: velix_platform::MediaCommand) {}
 
+	/// 描画面の上に重ねる表示を置き換える。並びは `Overlay::encode` で、論理ピクセル。
+	#[cfg(feature = "video")]
+	fn set_overlays(&self, _values: &[f64]) {}
+
 	/// 端末にウィジェットを置けるかを調べる。
 	#[cfg(feature = "widgets")]
 	fn supports_widgets(&self) -> bool {

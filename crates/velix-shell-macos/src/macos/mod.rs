@@ -16,6 +16,8 @@ mod cursor;
 mod event;
 mod host;
 mod menu;
+#[cfg(feature = "video")]
+mod overlay;
 #[cfg(feature = "picker")]
 mod picker;
 mod picture;

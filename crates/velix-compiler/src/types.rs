@@ -26,6 +26,8 @@ pub struct NativeFeatures {
 	pub clipboard: bool,
 	/// 音声の再生を使うか。
 	pub audio: bool,
+	/// 動画の再生と、描画面の上に重ねる表示を使うか。
+	pub video: bool,
 	/// 設定にウィジェットがある場合だけホストに組み込む。
 	pub widgets: bool,
 }

@@ -28,6 +28,8 @@ pub struct AppFeatures {
 	pub clipboard: bool,
 	/// 音声の再生。
 	pub audio: bool,
+	/// 動画の再生と、描画面の上の表示。
+	pub video: bool,
 }
 
 /// 通信などの窓口を作る Java のメソッドを返し、選んだ実装だけを javac に渡す。
@@ -267,6 +269,7 @@ impl AndroidSdk {
 					picker: true,
 					clipboard: true,
 					audio: true,
+					video: true,
 				},
 				work,
 				&contents,
@@ -384,9 +387,15 @@ impl AndroidSdk {
 			"null"
 		};
 		let services = service_factories(sources, features, &mut files);
-		let media = if features.audio {
+		let media = if features.audio || features.video {
 			files.push(sources.with_file_name("media").join("MediaPlayback.java"));
 			"new MediaPlayback(view, activity, handler)"
+		} else {
+			"null"
+		};
+		let overlays = if features.video {
+			files.push(sources.with_file_name("media").join("VideoOverlays.java"));
+			"new VideoOverlays(view, activity, media)"
 		} else {
 			"null"
 		};
@@ -407,7 +416,10 @@ impl AndroidSdk {
 			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n\
 			 \t/** 音声を再生するアプリのみ再生の窓口を作る。 */\n\
 			 \tstatic VelixView.Media media(VelixView view, android.app.Activity activity,\n\
-			 \t\t\tandroid.os.Handler handler) {{ return {media}; }}\n{services}}}\n",
+			 \t\t\tandroid.os.Handler handler) {{ return {media}; }}\n\
+			 \t/** 動画を使うアプリのみ、描画面の上に再生の表示を重ねる。 */\n\
+			 \tstatic VelixView.Overlays overlays(VelixView view, android.app.Activity activity,\n\
+			 \t\t\tVelixView.Media media) {{ return {overlays}; }}\n{services}}}\n",
 			features.storage, features.haptics
 		);
 

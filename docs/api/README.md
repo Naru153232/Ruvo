@@ -128,7 +128,7 @@ function play(): void {
 
 [外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。
 
-[音声の再生](../use/audio.md) では `Audio.load()` で、同梱した音声と https の音声を再生します。
+[音声の再生](../use/audio.md) では `Audio.load()` で、同梱した音声と https の音声を再生します。[動画の再生](../use/video.md) では `velix/video` の `Video` 部品で、動画を要素の位置に表示します。
 
 [ウィジェット](../use/widgets.md) に `Widgets`、[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
 

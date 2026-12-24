@@ -40,6 +40,7 @@
 		"./storage": "./src/storage.ts",
 		"./media": "./src/media.ts",
 		"./audio": "./src/audio.ts",
+		"./video": "./src/video.ts",
 		"./location": "./src/location.ts",
 		"./location-data": "./src/location-data.ts",
 		"./location-web": "./src/location-web.ts",

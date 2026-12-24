@@ -197,7 +197,7 @@ impl Platform for AndroidPlatform {
 	fn media_support(&self) -> velix_platform::MediaSupport {
 		velix_platform::MediaSupport {
 			audio: cfg!(feature = "audio") && self.services.supports_media(),
-			video: false,
+			video: cfg!(feature = "video") && self.services.supports_media(),
 			background: false,
 		}
 	}
@@ -217,6 +217,17 @@ impl Platform for AndroidPlatform {
 	#[cfg(feature = "media")]
 	fn control_media(&mut self, id: u64, command: velix_platform::MediaCommand) {
 		self.services.control_media(id, command);
+	}
+
+	/// 動画の表示の位置を Java に渡す。画素への変換は Java が行う。
+	#[cfg(feature = "video")]
+	fn set_overlays(&mut self, overlays: &[velix_platform::Overlay]) {
+		let values: Vec<f64> = overlays
+			.iter()
+			.flat_map(|overlay| overlay.encode(1.0))
+			.collect();
+
+		self.services.set_overlays(&values);
 	}
 
 	/// 同梱時に位置取得を選んだホストでのみ Java の機能を確認する。

@@ -13,6 +13,8 @@ use dispatch2::DispatchQueue;
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
+#[cfg(feature = "video")]
+use objc2_av_foundation::AVPlayerLayer;
 use objc2_av_foundation::{
 	AVPlayer, AVPlayerItem, AVPlayerItemDidPlayToEndTimeNotification, AVPlayerItemStatus,
 	AVPlayerTimeControlStatus,
@@ -21,6 +23,8 @@ use objc2_core_media::CMTime;
 use objc2_foundation::{
 	NSNotification, NSNotificationCenter, NSRunLoop, NSRunLoopCommonModes, NSString, NSTimer, NSURL,
 };
+#[cfg(feature = "video")]
+use objc2_quartz_core::CALayer;
 use velix_platform::{DeviceError, MediaCommand, MediaEvent, MediaSource};
 
 use crate::file::TemporaryFile;
@@ -78,6 +82,9 @@ struct Item {
 	target: Option<f64>,
 	/// 最後に知らせた位置。
 	position: f64,
+	/// 動画を映すレイヤー。初めて重ねるときに作る。
+	#[cfg(feature = "video")]
+	layer: Option<Retained<AVPlayerLayer>>,
 }
 
 /// 秒数を CMTime にする。
@@ -169,10 +176,44 @@ impl Players {
 				at_end: false,
 				target: None,
 				position: 0.0,
+				#[cfg(feature = "video")]
+				layer: None,
 			},
 		);
 		self.inner.update_timer();
 		Ok(())
+	}
+
+	/// 動画を映すレイヤーを返す。同じ番号には同じレイヤーを返し、合わせ方だけを変える。
+	/// 開いていない番号なら `None`。
+	#[cfg(feature = "video")]
+	pub fn video_layer(&self, id: u64, fit: velix_platform::VideoFit) -> Option<Retained<CALayer>> {
+		use objc2_av_foundation::{
+			AVLayerVideoGravityResize, AVLayerVideoGravityResizeAspect,
+			AVLayerVideoGravityResizeAspectFill,
+		};
+
+		let mut items = self.inner.items.borrow_mut();
+		let item = items.get_mut(&id)?;
+		// SAFETY: メインスレッドで、この再生の AVPlayer からレイヤーを作る。
+		let layer = item.layer.get_or_insert_with(|| unsafe {
+			AVPlayerLayer::playerLayerWithPlayer(Some(&item.player))
+		});
+		// SAFETY: OS が用意する定数で、変更されない。
+		let gravity = unsafe {
+			match fit {
+				velix_platform::VideoFit::Contain => AVLayerVideoGravityResizeAspect,
+				velix_platform::VideoFit::Cover => AVLayerVideoGravityResizeAspectFill,
+				velix_platform::VideoFit::Fill => AVLayerVideoGravityResize,
+			}
+		};
+
+		if let Some(gravity) = gravity {
+			// SAFETY: メインスレッドで、OS の定数を渡す。
+			unsafe { layer.setVideoGravity(gravity) };
+		}
+
+		Some(Retained::into_super(layer.clone()))
 	}
 
 	/// 開いた再生に指示する。変化は後から届け先に渡し、この中では呼ばない。
@@ -356,11 +397,13 @@ impl Item {
 		let duration = seconds(unsafe { self.item.duration() });
 
 		if !self.ready {
+			let (width, height) = self.size();
+
 			self.ready = true;
 			send(MediaEvent::Ready {
 				duration,
-				width: 0,
-				height: 0,
+				width,
+				height,
 			});
 
 			if let Some(target) = self.target.take() {
@@ -390,6 +433,24 @@ impl Item {
 			self.position = now;
 			send(MediaEvent::Time(now));
 		}
+	}
+
+	/// 動画の縦横の画素数。音声と、分からないときは 0。
+	#[cfg(feature = "video")]
+	fn size(&self) -> (u32, u32) {
+		// SAFETY: メインスレッドで値を読むだけである。
+		let size = unsafe { self.item.presentationSize() };
+		let pixels = |value: f64| (value.is_finite() && value > 0.0).then(|| value.round() as u32);
+
+		pixels(size.width)
+			.zip(pixels(size.height))
+			.unwrap_or((0, 0))
+	}
+
+	/// 音声だけを組み込んだアプリでは、大きさを読まない。
+	#[cfg(not(feature = "video"))]
+	fn size(&self) -> (u32, u32) {
+		(0, 0)
 	}
 
 	/// 終了の通知を受けて、繰り返すか止まる。止まって知らせる必要があれば `true`。

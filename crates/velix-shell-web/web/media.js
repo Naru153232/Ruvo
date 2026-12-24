@@ -1,5 +1,6 @@
 /**
- * 音声の再生。Engine の指示をブラウザの音声要素に渡し、変化を知らせる。
+ * 音声と動画の再生。Engine の指示をブラウザの要素に渡し、変化を知らせる。動画の要素は、
+ * 描画面の上の要素の位置に重ねる。
  *
  * 番号の意味は velix-platform の media.rs と一致させること。
  */
@@ -14,6 +15,12 @@ const TIME = 3;
 const ENDED = 4;
 const BLOCKED = 5;
 const FAILED = 6;
+
+/** 重ねる動画 1 件の数の個数。velix-platform の `Overlay::encode` と一致させること。 */
+const OVERLAY_STRIDE = 13;
+
+/** `VideoFit::code` の番号に対応する object-fit。 */
+const FITS = ["contain", "cover", "fill"];
 
 /** 失敗の種類。 */
 const UNREADABLE = 0;
@@ -43,7 +50,8 @@ class Media {
 	/**
 	 * 通知先を決める。
 	 *
-	 * @param {(id: number, kind: number, value?: number) => void} send 変化の通知
+	 * @param {(id: number, kind: number, value?: number, width?: number, height?: number) => void} send
+	 *     変化の通知
 	 */
 	constructor(send) {
 		this.send = send;
@@ -55,11 +63,12 @@ class Media {
 	 * 読み込みを始める。
 	 *
 	 * @param {number} id 番号
+	 * @param {boolean} isVideo 動画なら true
 	 * @param {string} url 読み込む場所
 	 * @param {string} [blob] 閉じるときに無効にする URL
 	 */
-	open(id, url, blob = "") {
-		const element = new Audio();
+	open(id, isVideo, url, blob = "") {
+		const element = isVideo ? createVideo() : new Audio();
 		/** @type {(name: string, handler: () => void) => void} */
 		const listen = (name, handler) => {
 			element.addEventListener(name, () => {
@@ -69,7 +78,12 @@ class Media {
 				}
 			});
 		};
-		const sendReady = () => this.send(id, READY, element.duration);
+		const sendReady = () => {
+			const width = element instanceof HTMLVideoElement ? element.videoWidth : 0;
+			const height = element instanceof HTMLVideoElement ? element.videoHeight : 0;
+
+			this.send(id, READY, element.duration, width, height);
+		};
 
 		listen("loadedmetadata", sendReady);
 		listen("playing", () => this.send(id, PLAYING));
@@ -99,13 +113,14 @@ class Media {
 	 * アプリに含まれるファイルを開く。
 	 *
 	 * @param {number} id 番号
+	 * @param {boolean} isVideo 動画なら true
 	 * @param {string} extension 小文字の拡張子
 	 * @param {Uint8Array<ArrayBuffer>} bytes ファイルの中身
 	 */
-	openData(id, extension, bytes) {
+	openData(id, isVideo, extension, bytes) {
 		const url = URL.createObjectURL(new Blob([bytes], { type: TYPES[extension] ?? "" }));
 
-		this.open(id, url, url);
+		this.open(id, isVideo, url, url);
 	}
 
 	/**
@@ -177,6 +192,7 @@ class Media {
 	 */
 	close(id, { element, blob }) {
 		this.items.delete(id);
+		element.remove();
 		element.pause();
 		element.removeAttribute("src");
 		element.load();
@@ -188,25 +204,147 @@ class Media {
 }
 
 /**
+ * 描画面に重ねる動画の要素を作る。描画面の操作を妨げないよう、操作部品を出すまで入力を受けない。
+ *
+ * @returns {HTMLVideoElement} 要素
+ */
+function createVideo() {
+	const element = document.createElement("video");
+
+	// iPhone の Safari が全画面に切り替えないようにする。
+	element.playsInline = true;
+	element.disablePictureInPicture = true;
+	element.style.position = "absolute";
+	element.style.pointerEvents = "none";
+	return element;
+}
+
+/**
+ * @typedef {object} Clip 要素ごとの、見える範囲で切り抜く箱
+ * @property {HTMLDivElement} box 箱
+ * @property {HTMLVideoElement | null} video 中に置いた動画
+ */
+
+/** 描画面の上に、Engine が決めた位置で動画の要素を重ねる。 */
+class Overlays {
+	/**
+	 * 重ねる層を描画面の直後に置く。
+	 *
+	 * @param {Media} media 開いている再生
+	 */
+	constructor(media) {
+		this.media = media;
+		this.layer = document.createElement("div");
+		this.layer.id = "velix-overlays";
+		/** @type {Map<number, Clip>} */
+		this.clips = new Map();
+		document.getElementById("velix-surface")?.after(this.layer);
+	}
+
+	/**
+	 * 一覧に合わせて箱を作り、動かし、外す。
+	 *
+	 * @param {Float64Array} values `Overlay::encode` を並べた数
+	 */
+	update(values) {
+		/** @type {Map<number, Clip>} */
+		const next = new Map();
+
+		for (let start = 0; start + OVERLAY_STRIDE <= values.length; start += OVERLAY_STRIDE) {
+			const [node, id, fit, controls, visible, x, y, width, height, cx, cy, cw, ch] =
+				values.subarray(start, start + OVERLAY_STRIDE);
+			const clip = this.clips.get(node) ?? this.createClip();
+			const element = this.media.items.get(id)?.element;
+			const video = element instanceof HTMLVideoElement ? element : null;
+
+			this.clips.delete(node);
+			next.set(node, clip);
+
+			if (clip.video !== video) {
+				clip.video?.remove();
+				clip.video = video;
+
+				if (video) {
+					clip.box.append(video);
+				}
+			}
+
+			place(clip.box.style, cx, cy, cw, ch);
+			clip.box.hidden = visible === 0;
+
+			if (video) {
+				place(video.style, x - cx, y - cy, width, height);
+				video.style.objectFit = FITS[fit] ?? "contain";
+				video.controls = controls !== 0;
+				video.style.pointerEvents = controls !== 0 ? "auto" : "none";
+			}
+		}
+
+		for (const clip of this.clips.values()) {
+			clip.video?.remove();
+			clip.box.remove();
+		}
+
+		this.clips = next;
+	}
+
+	/**
+	 * 見える範囲で切り抜く箱を作る。
+	 *
+	 * @returns {Clip} 箱
+	 */
+	createClip() {
+		const box = document.createElement("div");
+
+		box.className = "velix-overlay";
+		this.layer.append(box);
+		return { box, video: null };
+	}
+}
+
+/**
+ * CSS のピクセルで位置と大きさを決める。
+ *
+ * @param {CSSStyleDeclaration} style 書き込む先
+ * @param {number} x 左
+ * @param {number} y 上
+ * @param {number} width 幅
+ * @param {number} height 高さ
+ */
+function place(style, x, y, width, height) {
+	style.left = `${x}px`;
+	style.top = `${y}px`;
+	style.width = `${width}px`;
+	style.height = `${height}px`;
+}
+
+/**
  * 再生を使う wasm に渡す関数を作る。
  *
  * @param {WasmHost} host 動作中の Engine
  * @returns {ImportTable} 関数の一覧
  */
 export function createMediaImports(host) {
-	const media = new Media((id, kind, value = 0) => {
-		host.run("velix_media_event", id, kind, value, 0, 0);
+	const media = new Media((id, kind, value = 0, width = 0, height = 0) => {
+		host.run("velix_media_event", id, kind, value, width, height);
 	});
+	/** @type {Overlays | null} 動画を初めて重ねるときに作る。 */
+	let overlays = null;
 
 	return {
-		media_open(id, url, length) {
-			media.open(id, host.memory.readString(url, length));
+		media_open(id, video, url, length) {
+			media.open(id, video !== 0, host.memory.readString(url, length));
 		},
-		media_open_data(id, extension, extensionLength, data, length) {
+		media_open_data(id, video, extension, extensionLength, data, length) {
 			const bytes = host.memory.copyBytes(data, length);
+			const extensionText = host.memory.readString(extension, extensionLength);
 
-			media.openData(id, host.memory.readString(extension, extensionLength), bytes);
+			media.openData(id, video !== 0, extensionText, bytes);
 		},
 		media_control: (id, command, value) => media.control(id, command, value),
+		media_overlays(values, count) {
+			overlays ??= new Overlays(media);
+			overlays.update(host.memory.copyDoubles(values, count));
+		},
 	};
 }

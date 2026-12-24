@@ -46,6 +46,11 @@ impl RootController {
 		// ここからは UIKit が Engine を読み返してもよい。
 		self.sync_back(back);
 
+		#[cfg(feature = "video")]
+		if let Some(list) = requests.overlays {
+			self.apply_overlays(list);
+		}
+
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);
 		}

@@ -173,6 +173,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/audio.ts"),
 	),
 	(
+		"velix/video",
+		"video.ts",
+		include_str!("../../../packages/velix/src/video.ts"),
+	),
+	(
 		"velix/location",
 		"location.ts",
 		include_str!("../../../packages/velix/src/location.ts"),

@@ -29,6 +29,18 @@ body {
 	-webkit-tap-highlight-color: transparent;
 }
 
+/* 動画などの OS の表示を描画面の上に重ねる層。中の要素の位置は Engine が決める。 */
+#velix-overlays {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+}
+
+.velix-overlay {
+	position: absolute;
+	overflow: hidden;
+}
+
 /* env() は JS から直接読めないため、padding に写して計測する。 */
 #velix-safe-area {
 	position: fixed;

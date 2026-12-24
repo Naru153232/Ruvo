@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 packaged = ["dep:serde_json"]
 # 開発用の wasm には、指定しなくても含める。
 audio = ["media"]
+video = ["media"]
 # 音声と動画で共用する再生処理。直接は指定しない。
 media = []
 

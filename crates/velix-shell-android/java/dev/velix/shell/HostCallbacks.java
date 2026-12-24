@@ -90,6 +90,9 @@ interface HostCallbacks {
 	/** 開いた再生に指示する。番号の意味は velix-platform の media.rs と同じ。 */
 	void controlMedia(long id, int command, double value);
 
+	/** 描画面の上に重ねる表示を置き換える。並びは velix-platform の Overlay::encode と同じ。 */
+	void setOverlays(double[] values);
+
 	/** 指定した種類の触覚フィードバックをビューに依頼する。 */
 	boolean impact(int style);
 

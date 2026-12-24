@@ -48,7 +48,12 @@ export type OpenedMedia = {
 	id: number;
 	/** 動画の縦横の画素数。準備中と音声では 0。 */
 	size(): { width: number; height: number };
+	/** 再生の始まり、停止、終わり、失敗を受け取る。戻り値で受け取りをやめる。 */
+	listen(handler: (change: MediaChange) => void): () => void;
 };
+
+/** `listen` に届く変化。`blocked` は OS かブラウザが再生を始めさせなかったこと。 */
+export type MediaChange = "playing" | "paused" | "ended" | "blocked" | "failed";
 
 type Payload = { id: number; type: string; [name: string]: unknown };
 
@@ -129,6 +134,7 @@ export function openMedia(kind: MediaKind, src: string, options: MediaOptions = 
 	const loop = cell(options.loop === true);
 	const muted = cell(options.muted === true);
 	const volume = cell(level(options.volume ?? 1));
+	const listeners = new Set<(change: MediaChange) => void>();
 	/** アプリが再生を望んでいるか。準備が終わったときの状態を決める。 */
 	let wanted = false;
 	let id = 0;
@@ -150,6 +156,14 @@ export function openMedia(kind: MediaKind, src: string, options: MediaOptions = 
 		wanted = false;
 		error.set(new DeviceError(code));
 		status.set("failed");
+	}
+
+	/** 変化の受け取りを始める。 */
+	function listen(handler: (change: MediaChange) => void): () => void {
+		listeners.add(handler);
+		return () => {
+			listeners.delete(handler);
+		};
 	}
 
 	/** ホストからの通知を状態に直す。 */
@@ -197,6 +211,12 @@ export function openMedia(kind: MediaKind, src: string, options: MediaOptions = 
 			case "failed":
 				fail(payload.error as DeviceErrorCode);
 				break;
+		}
+
+		if (payload.type !== "ready" && payload.type !== "time") {
+			for (const handler of [...listeners]) {
+				handler(payload.type as MediaChange);
+			}
 		}
 	}
 
@@ -296,7 +316,7 @@ export function openMedia(kind: MediaKind, src: string, options: MediaOptions = 
 
 	if (!engine || !supportsMedia(kind)) {
 		fail("unavailable");
-		return { player, id: 0, size: size.get };
+		return { player, id: 0, size: size.get, listen };
 	}
 
 	id = engine.mediaId = (engine.mediaId ?? 0) + 1;
@@ -318,7 +338,7 @@ export function openMedia(kind: MediaKind, src: string, options: MediaOptions = 
 		engine.onDispose?.(() => player.dispose());
 	}
 
-	return { player, id, size: size.get };
+	return { player, id, size: size.get, listen };
 }
 
 /** SDK 自体が差し替わったら、残っている再生をすべて閉じる。 */

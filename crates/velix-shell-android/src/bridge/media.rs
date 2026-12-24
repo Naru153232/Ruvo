@@ -3,6 +3,8 @@
 //! 変化は Java が UI スレッドの次の処理で `Native.mediaEvent` から返す。URL とファイルの内容は
 //! 記録に出さない。
 
+#[cfg(feature = "video")]
+use jni::objects::JDoubleArray;
 use jni::objects::{JObject, JValue};
 use jni::sys::jboolean;
 use jni::{jni_sig, jni_str};
@@ -57,6 +59,23 @@ pub(super) fn open(
 		.ok_or(DeviceError::Io)?
 		.then_some(())
 		.ok_or(DeviceError::Unavailable)
+}
+
+/// 描画面の上に重ねる表示の一覧を渡す。
+#[cfg(feature = "video")]
+pub(super) fn set_overlays(services: &JavaServices, values: &[f64]) {
+	services.call(|env, callbacks| {
+		let array = JDoubleArray::new(env, values.len())?;
+
+		array.set_region(env, 0, values)?;
+		env.call_method(
+			callbacks,
+			jni_str!("setOverlays"),
+			jni_sig!(([jdouble]) -> void),
+			&[JValue::Object(&array)],
+		)?
+		.v()
+	});
 }
 
 /// 開いた再生に指示する。

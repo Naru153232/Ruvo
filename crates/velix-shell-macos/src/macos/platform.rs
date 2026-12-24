@@ -27,6 +27,13 @@ use velix_protocol::EngineMessage;
 
 use super::picture::{Picture, decode};
 
+/// 重ねる動画と、映すレイヤーの一覧。
+#[cfg(feature = "video")]
+pub type OverlayList = Vec<(
+	velix_platform::Overlay,
+	objc2::rc::Retained<objc2_quartz_core::CALayer>,
+)>;
+
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
 #[derive(Default)]
 pub struct Requests {
@@ -47,6 +54,9 @@ pub struct Requests {
 	/// 閉じるよう頼まれた共有画面。
 	#[cfg(feature = "share")]
 	pub share_cancelled: Vec<u64>,
+	/// 描画面の上に重ねる動画と、映すレイヤー。
+	#[cfg(feature = "video")]
+	pub overlays: Option<OverlayList>,
 	/// 閉じるよう頼まれたファイルの画面。
 	#[cfg(feature = "picker")]
 	pub picker_cancelled: Vec<u64>,
@@ -273,7 +283,7 @@ impl Platform for MacPlatform {
 	fn media_support(&self) -> velix_platform::MediaSupport {
 		velix_platform::MediaSupport {
 			audio: cfg!(feature = "audio"),
-			video: false,
+			video: cfg!(feature = "video"),
 			background: true,
 		}
 	}
@@ -293,6 +303,22 @@ impl Platform for MacPlatform {
 	#[cfg(feature = "media")]
 	fn control_media(&mut self, id: u64, command: velix_platform::MediaCommand) {
 		self.media.control(id, command);
+	}
+
+	/// 映すレイヤーを用意し、ビューへの反映は Engine の処理が終わってから行う。
+	#[cfg(feature = "video")]
+	fn set_overlays(&mut self, overlays: &[velix_platform::Overlay]) {
+		let list = overlays
+			.iter()
+			.filter_map(|overlay| {
+				let velix_platform::OverlayContent::Video { media, fit, .. } = overlay.content;
+				let layer = self.media.video_layer(media, fit)?;
+
+				Some((overlay.clone(), layer))
+			})
+			.collect();
+
+		self.requests.borrow_mut().overlays = Some(list);
 	}
 
 	/// 目的の説明を持つ同梱版だけが対応する。共用の開発ホストには説明を入れない。

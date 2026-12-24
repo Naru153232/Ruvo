@@ -73,6 +73,9 @@ pub struct Ivars {
 	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// アプリがメニューバーに加えた項目。
 	pub menus: RefCell<Vec<Retained<NSMenuItem>>>,
+	/// 描画面の上に重ねた動画。
+	#[cfg(feature = "video")]
+	pub overlays: RefCell<super::overlay::OverlayViews>,
 	/// アプリの画面を一度でも表示したか。
 	pub shown: Cell<bool>,
 	/// 開いている共有の一覧。
@@ -444,6 +447,8 @@ impl HostView {
 			#[cfg(feature = "camera")]
 			capture: RefCell::default(),
 			menus: RefCell::default(),
+			#[cfg(feature = "video")]
+			overlays: RefCell::default(),
 			shown: Cell::new(false),
 			#[cfg(feature = "share")]
 			share: RefCell::new(None),

@@ -125,6 +125,7 @@ impl Driver for Android {
 				picker: features.picker,
 				clipboard: features.clipboard,
 				audio: features.audio,
+				video: features.video,
 			},
 		)?)
 	}
@@ -168,7 +169,7 @@ impl Driver for Android {
 			)
 			.replace(
 				"<!-- VELIX_INTERNET -->",
-				if app.audio {
+				if app.audio || app.video {
 					r#"<uses-permission android:name="android.permission.INTERNET" />"#
 				} else {
 					""

@@ -22,6 +22,13 @@ use velix_protocol::EngineMessage;
 
 use super::picture::Picture;
 
+/// 重ねる動画と、映すレイヤーの一覧。
+#[cfg(feature = "video")]
+pub type OverlayList = Vec<(
+	velix_platform::Overlay,
+	objc2::rc::Retained<objc2_quartz_core::CALayer>,
+)>;
+
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
 #[derive(Default)]
 pub struct Requests {
@@ -49,6 +56,9 @@ pub struct Requests {
 	/// 処理中に UIKit から再入しないよう、後で触覚を再生する。
 	#[cfg(feature = "haptics")]
 	pub impact: Option<velix_platform::Impact>,
+	/// 描画面の上に重ねる動画と、映すレイヤー。
+	#[cfg(feature = "video")]
+	pub overlays: Option<OverlayList>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
 	/// `Some(None)` は、表示した文字の選択の終わり。
@@ -379,7 +389,7 @@ impl Platform for IosPlatform {
 	fn media_support(&self) -> velix_platform::MediaSupport {
 		velix_platform::MediaSupport {
 			audio: cfg!(feature = "audio"),
-			video: false,
+			video: cfg!(feature = "video"),
 			background: false,
 		}
 	}
@@ -399,6 +409,22 @@ impl Platform for IosPlatform {
 	#[cfg(feature = "media")]
 	fn control_media(&mut self, id: u64, command: velix_platform::MediaCommand) {
 		self.media.control(id, command);
+	}
+
+	/// 映すレイヤーを用意し、ビューへの反映は Engine の処理が終わってから行う。
+	#[cfg(feature = "video")]
+	fn set_overlays(&mut self, overlays: &[velix_platform::Overlay]) {
+		let list = overlays
+			.iter()
+			.filter_map(|overlay| {
+				let velix_platform::OverlayContent::Video { media, fit, .. } = overlay.content;
+				let layer = self.media.video_layer(media, fit)?;
+
+				Some((overlay.clone(), layer))
+			})
+			.collect();
+
+		self.requests.borrow_mut().overlays = Some(list);
 	}
 
 	/// 目的の説明を持つ同梱版だけが対応する。共用の開発ホストには説明を入れない。
