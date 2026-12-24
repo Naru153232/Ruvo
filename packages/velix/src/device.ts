@@ -24,7 +24,7 @@ export { Camera } from "velix/camera";
 export type { CameraService, Photo } from "velix/camera";
 export { Clipboard } from "velix/clipboard";
 export { Haptics } from "velix/haptics";
-export type { ImpactStyle } from "velix/haptics";
+export type { ImpactStyle, NotificationStyle } from "velix/haptics";
 export { MenuBar } from "velix/menu";
 export type { Menu, MenuItem } from "velix/menu";
 export { Window } from "velix/window";

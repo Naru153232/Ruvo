@@ -922,6 +922,13 @@ final class VelixView extends SurfaceView
 			case 0: kind = HapticFeedbackConstants.CLOCK_TICK; break;
 			case 1: kind = HapticFeedbackConstants.VIRTUAL_KEY; break;
 			case 2: kind = HapticFeedbackConstants.LONG_PRESS; break;
+			case 3: kind = HapticFeedbackConstants.CLOCK_TICK; break;
+			// 結果を表す定数は Android 11 以降にある。古い端末では近いもので代える。
+			case 4: kind = android.os.Build.VERSION.SDK_INT >= 30
+					? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY; break;
+			case 5: kind = HapticFeedbackConstants.LONG_PRESS; break;
+			case 6: kind = android.os.Build.VERSION.SDK_INT >= 30
+					? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS; break;
 			default: return false;
 		}
 

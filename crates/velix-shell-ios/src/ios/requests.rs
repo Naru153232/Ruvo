@@ -13,7 +13,10 @@ use objc2::rc::Weak;
 use objc2::{DefinedClass, Message};
 use objc2_foundation::NSTimer;
 #[cfg(feature = "haptics")]
-use objc2_ui_kit::{UIImpactFeedbackGenerator, UIImpactFeedbackStyle};
+use objc2_ui_kit::{
+	UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UINotificationFeedbackGenerator,
+	UINotificationFeedbackType, UISelectionFeedbackGenerator,
+};
 use velix_platform::{Event, Lifecycle, Platform, Time};
 
 use super::controller::RootController;
@@ -212,6 +215,12 @@ impl RootController {
 			Impact::Light => UIImpactFeedbackStyle::Light,
 			Impact::Medium => UIImpactFeedbackStyle::Medium,
 			Impact::Heavy => UIImpactFeedbackStyle::Heavy,
+			Impact::Selection => {
+				return UISelectionFeedbackGenerator::new(self.mtm()).selectionChanged();
+			}
+			Impact::Success => return self.play_notification(UINotificationFeedbackType::Success),
+			Impact::Warning => return self.play_notification(UINotificationFeedbackType::Warning),
+			Impact::Error => return self.play_notification(UINotificationFeedbackType::Error),
 		};
 		let generator = if objc2::available!(ios = 17.5, ..) {
 			UIImpactFeedbackGenerator::feedbackGeneratorWithStyle_forView(style, self.text_view())
@@ -225,6 +234,12 @@ impl RootController {
 		};
 
 		generator.impactOccurred();
+	}
+
+	/// 成功、注意、失敗を表すフィードバックを出す。
+	#[cfg(feature = "haptics")]
+	fn play_notification(&self, kind: UINotificationFeedbackType) {
+		UINotificationFeedbackGenerator::new(self.mtm()).notificationOccurred(kind);
 	}
 
 	/// イベントを1つ Engine に渡す。
