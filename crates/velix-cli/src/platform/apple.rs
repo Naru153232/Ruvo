@@ -102,6 +102,7 @@ pub(super) fn package(
 	staging: &Path,
 	data: &crate::package::CompiledApp,
 	macos: bool,
+	device: bool,
 ) -> Result<()> {
 	fs::create_dir(staging)?;
 	let app = staging.join("Velix.app");
@@ -127,25 +128,28 @@ pub(super) fn package(
 		);
 	}
 
-	// 開発用アプリのための説明を、本人確認を使わない配布版に残さない。
-	if !macos && !data.biometrics {
+	// 開発用アプリのための説明を、使わない配布版に残さない。
+	for (key, used) in [
+		(super::permissions::FACE_ID, data.biometrics),
+		(super::permissions::LOCATION_IOS, data.location),
+	] {
+		if macos || used {
+			continue;
+		}
+
 		let removed = Command::new("plutil")
-			.args(["-remove", super::permissions::FACE_ID])
+			.args(["-remove", key])
 			.arg(&plist)
 			.output()
 			.context("plutil を実行できません")?;
 
-		ensure!(
-			removed.status.success(),
-			"Info.plist の {} を除けません",
-			super::permissions::FACE_ID
-		);
+		ensure!(removed.status.success(), "Info.plist の {key} を除けません");
 	}
 
 	register_links(&plist, data)?;
 	data.write(&resources)?;
-	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos)?;
-	super::apple_native::add(source, data, &app, &plist, macos)?;
+	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos, device)?;
+	super::apple_native::add(source, data, &app, &plist, macos, device)?;
 	super::apple_widgets::add(source, data, &app, &plist, macos)?;
 	sign(&app)
 }

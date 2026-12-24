@@ -23,6 +23,13 @@ export interface Config {
 	 * Router の `linkPrefixes` にも同じ値を指定する。
 	 */
 	links?: readonly string[];
+	/** ストアに送る版の通し番号。提出のたびに増やす。省略時は 1。 */
+	buildNumber?: number;
+	/** `velix build --release` の署名の指定。合言葉は書かず、環境変数で渡す。 */
+	signing?: {
+		android?: { keystore?: string; keyAlias?: string };
+		ios?: { identity?: string; provisioningProfile?: string };
+	};
 	/** 権限は import した SDK から自動で決まるため、通常は指定しない。 */
 	permissions?: {
 		/** 概算の位置を使う。省略しても同じ。指定するときはアプリ専用の appId が必要。 */
