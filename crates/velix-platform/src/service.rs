@@ -28,6 +28,8 @@ pub struct ServiceSupport {
 	pub share: bool,
 	/// 利用者が選ぶファイルの読み込みと書き出し。
 	pub picker: bool,
+	/// クリップボードの読み取りと画像の書き込み。
+	pub clipboard: bool,
 }
 
 /// 選ぶ画面に出すファイルの種類。
@@ -87,6 +89,12 @@ pub enum ServiceRequest {
 		name: String,
 		data: Vec<u8>,
 	},
+	/// クリップボードの文字列を読む。
+	ReadClipboardText,
+	/// クリップボードの画像を PNG で読む。
+	ReadClipboardImage,
+	/// PNG の画像をクリップボードに書く。
+	WriteClipboardImage(Vec<u8>),
 }
 
 /// 依頼に対応する結果。値のない成功は Done。
@@ -96,6 +104,10 @@ pub enum ServiceReply {
 	Secret(Option<String>),
 	/// 選ばれたファイル。
 	File(PickedFile),
+	/// クリップボードの文字列。なければ None。
+	ClipboardText(Option<String>),
+	/// クリップボードの PNG 画像。なければ None。
+	ClipboardImage(Option<Vec<u8>>),
 	Done,
 }
 
@@ -305,7 +317,18 @@ impl ServiceRequest {
 				Ok(())
 			}
 			Self::Share(content) => content.validate(),
-			Self::PickFile(_) => Ok(()),
+			Self::PickFile(_) | Self::ReadClipboardText | Self::ReadClipboardImage => Ok(()),
+			Self::WriteClipboardImage(data) => {
+				if data.len() > crate::FILE_BYTES {
+					return Err(DeviceError::TooLarge);
+				}
+
+				if !data.starts_with(b"\x89PNG\r\n\x1a\n") {
+					return Err(DeviceError::Invalid);
+				}
+
+				Ok(())
+			}
 			Self::ExportFile { name, data } => {
 				crate::FileOp::validate_text(name, "")?;
 
@@ -322,7 +345,13 @@ impl ServiceRequest {
 	pub fn is_prompt(&self) -> bool {
 		matches!(
 			self,
-			Self::Authenticate(_) | Self::Share(_) | Self::PickFile(_) | Self::ExportFile { .. }
+			Self::Authenticate(_)
+				| Self::Share(_)
+				| Self::PickFile(_)
+				| Self::ExportFile { .. }
+				| Self::ReadClipboardText
+				| Self::ReadClipboardImage
+				| Self::WriteClipboardImage(_)
 		)
 	}
 }
@@ -336,6 +365,9 @@ impl ServiceSupport {
 			ServiceRequest::Authenticate(_) => self.biometrics,
 			ServiceRequest::Share(_) => self.share,
 			ServiceRequest::PickFile(_) | ServiceRequest::ExportFile { .. } => self.picker,
+			ServiceRequest::ReadClipboardText
+			| ServiceRequest::ReadClipboardImage
+			| ServiceRequest::WriteClipboardImage(_) => self.clipboard,
 		}
 	}
 }

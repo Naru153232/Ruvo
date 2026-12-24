@@ -89,6 +89,19 @@ fn parse(args: &[Value]) -> Result<ServiceRequest, DeviceError> {
 					.map_err(|_| DeviceError::Invalid)?,
 			}
 		}
+		["readClipboard", "text"] => ServiceRequest::ReadClipboardText,
+		["readClipboard", "image"] => ServiceRequest::ReadClipboardImage,
+		["writeClipboardImage", data] => {
+			if data.len() > FILE_BYTES.div_ceil(3) * 4 {
+				return Err(DeviceError::TooLarge);
+			}
+
+			ServiceRequest::WriteClipboardImage(
+				BASE64_STANDARD
+					.decode(data)
+					.map_err(|_| DeviceError::Invalid)?,
+			)
+		}
 		_ => return Err(DeviceError::Invalid),
 	};
 	request.validate()?;
@@ -192,6 +205,8 @@ impl Services {
 			ServiceReply::File(file) => Some(
 				json!({"name": file.name, "data": BASE64_STANDARD.encode(file.data)}).to_string(),
 			),
+			ServiceReply::ClipboardText(text) => text,
+			ServiceReply::ClipboardImage(data) => data.map(|data| BASE64_STANDARD.encode(data)),
 			ServiceReply::Done => None,
 		});
 		reply(js, now, item.id, result)?;

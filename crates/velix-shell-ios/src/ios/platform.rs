@@ -295,6 +295,7 @@ impl Platform for IosPlatform {
 			network: cfg!(feature = "network"),
 			share: cfg!(feature = "share"),
 			picker: cfg!(feature = "picker"),
+			clipboard: cfg!(feature = "clipboard"),
 			..Default::default()
 		};
 

@@ -97,6 +97,7 @@ impl Request {
 			location: features.location,
 			camera: features.camera,
 			network: features.network,
+			clipboard: features.clipboard,
 			biometrics: features.biometrics,
 			audio: features.audio,
 			widgets: if features.widgets {
@@ -166,6 +167,8 @@ pub struct CompiledApp<'a> {
 	pub camera: bool,
 	/// 通信を使う。
 	pub network: bool,
+	/// クリップボードの読み取りや画像を使う。
+	pub clipboard: bool,
 	/// 生体認証を使う。
 	pub biometrics: bool,
 	pub audio: bool,
@@ -241,6 +244,7 @@ mod tests {
 			location: false,
 			camera: false,
 			network: false,
+			clipboard: false,
 			biometrics: false,
 			audio: false,
 			widgets: &[],

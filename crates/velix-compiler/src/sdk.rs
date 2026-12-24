@@ -213,6 +213,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/camera-web.ts"),
 	),
 	(
+		"velix/clipboard-mock",
+		"clipboard-mock.ts",
+		include_str!("../../../packages/velix/src/clipboard-mock.ts"),
+	),
+	(
 		"velix/clipboard",
 		"clipboard.ts",
 		include_str!("../../../packages/velix/src/clipboard.ts"),

@@ -49,6 +49,7 @@
 		"./camera-size": "./src/camera-size.ts",
 		"./camera-web": "./src/camera-web.ts",
 		"./clipboard": "./src/clipboard.ts",
+		"./clipboard-mock": "./src/clipboard-mock.ts",
 		"./environment": "./src/environment.ts",
 		"./haptics": "./src/haptics.ts",
 		"./notification-data": "./src/notification-data.ts",

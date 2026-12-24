@@ -43,7 +43,8 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 				|| used.secrets
 				|| used.biometrics
 				|| used.share
-				|| used.picker)
+				|| used.picker
+				|| used.clipboard)
 				&& matches!(build.platform, "macos" | "ios")
 		}
 		"velix-media-apple" => {

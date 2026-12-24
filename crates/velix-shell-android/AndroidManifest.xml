@@ -37,6 +37,12 @@
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
 		</activity>
+		<!-- クリップボードに置いた画像を、貼り付け先にだけ読ませる。 -->
+		<provider
+			android:name="dev.velix.shell.ClipImageProvider"
+			android:authorities="dev.velix.shell.clipboard"
+			android:exported="false"
+			android:grantUriPermissions="true" />
 		<!-- 折りたたみ端末の折り目を読む OS の拡張。ない端末でもインストールできる。 -->
 		<uses-library
 			android:name="androidx.window.extensions"

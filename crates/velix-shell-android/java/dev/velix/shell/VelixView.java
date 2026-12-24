@@ -122,6 +122,8 @@ final class VelixView extends SurfaceView
 		int SECRET = 1;
 		int DONE = 2;
 		int FILE = 3;
+		int CLIPBOARD_TEXT = 4;
+		int CLIPBOARD_IMAGE = 5;
 
 		/** 端末で使えるかを返す。画面や許可の確認は出さない。 */
 		boolean available();
@@ -224,6 +226,7 @@ final class VelixView extends SurfaceView
 			DeviceFeatures.biometrics(this, context, handler),
 			DeviceFeatures.share(this, context, handler),
 			DeviceFeatures.picker(this, context, handler),
+			DeviceFeatures.clipboardData(this, context, handler),
 		};
 		media = DeviceFeatures.media(this, context, handler);
 		accessibility = new Accessibility(this);
@@ -761,7 +764,7 @@ final class VelixView extends SurfaceView
 		return camera != null && !finished && camera.receive(request, result, data);
 	}
 
-	/** 使える種類をビットで返す。1 は通信、2 は機密情報、4 は生体認証、8 は共有、16 はファイルの選択。 */
+	/** 使える種類をビットで返す。1 は通信、2 は機密情報、4 は生体認証、8 は共有、16 はファイルの選択、32 はクリップボード。 */
 	@Override
 	public int serviceSupport() {
 		int flags = 0;
