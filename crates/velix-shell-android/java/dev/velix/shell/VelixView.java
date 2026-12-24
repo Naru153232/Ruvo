@@ -122,8 +122,9 @@ final class VelixView extends SurfaceView
 		int HTTP = 0;
 		int SECRET = 1;
 		int DONE = 2;
-		int BIOMETRICS = 3;
-		int SHARE = 4;
+		int FILE = 3;
+		int CLIPBOARD_TEXT = 4;
+		int CLIPBOARD_IMAGE = 5;
 
 		/** 端末で使えるかを返す。画面や許可の確認は出さない。 */
 		boolean available();
@@ -140,6 +141,11 @@ final class VelixView extends SurfaceView
 		/** 開いた画面が閉じた通知を引き取る。 */
 		default boolean receive(int request) {
 			return false;
+		}
+
+		/** 結果の内容も要る画面は、こちらを置き換える。 */
+		default boolean receive(int request, int result, android.content.Intent data) {
+			return receive(request);
 		}
 	}
 
@@ -223,6 +229,8 @@ final class VelixView extends SurfaceView
 			DeviceFeatures.secrets(this, context, handler),
 			DeviceFeatures.biometrics(this, context, handler),
 			DeviceFeatures.share(this, context, handler),
+			DeviceFeatures.picker(this, context, handler),
+			DeviceFeatures.clipboardData(this, context, handler),
 		};
 		media = DeviceFeatures.media(this, context, handler);
 		accessibility = new Accessibility(this);
@@ -776,7 +784,7 @@ final class VelixView extends SurfaceView
 		return camera != null && !finished && camera.receive(request, result, data);
 	}
 
-	/** 使える種類をビットで返す。1 は通信、2 は機密情報、4 は生体認証、8 は共有。 */
+	/** 使える種類をビットで返す。1 は通信、2 は機密情報、4 は生体認証、8 は共有、16 はファイルの選択、32 はクリップボード。 */
 	@Override
 	public int serviceSupport() {
 		int flags = 0;
@@ -815,9 +823,9 @@ final class VelixView extends SurfaceView
 	}
 
 	/** 開いた画面の閉じた通知を、依頼した窓口に渡す。 */
-	boolean serviceScreenClosed(int request) {
+	boolean serviceScreenClosed(int request, int result, android.content.Intent data) {
 		for (Service service : services) {
-			if (service != null && !finished && service.receive(request)) {
+			if (service != null && !finished && service.receive(request, result, data)) {
 				return true;
 			}
 		}
@@ -936,6 +944,13 @@ final class VelixView extends SurfaceView
 			case 0: kind = HapticFeedbackConstants.CLOCK_TICK; break;
 			case 1: kind = HapticFeedbackConstants.VIRTUAL_KEY; break;
 			case 2: kind = HapticFeedbackConstants.LONG_PRESS; break;
+			case 3: kind = HapticFeedbackConstants.CLOCK_TICK; break;
+			// 結果を表す定数は Android 11 以降にある。古い端末では近いもので代える。
+			case 4: kind = android.os.Build.VERSION.SDK_INT >= 30
+					? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY; break;
+			case 5: kind = HapticFeedbackConstants.LONG_PRESS; break;
+			case 6: kind = android.os.Build.VERSION.SDK_INT >= 30
+					? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS; break;
 			default: return false;
 		}
 

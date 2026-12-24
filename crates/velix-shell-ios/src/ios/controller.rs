@@ -56,6 +56,8 @@ pub struct Ivars {
 	/// 開いている共有画面。
 	#[cfg(feature = "share")]
 	pub share: RefCell<Option<super::share::Sharing>>,
+	#[cfg(feature = "picker")]
+	pub picker: RefCell<Option<super::picker::Picking>>,
 	/// 画像を1枚ずつ展開する場所。最初の画像で作る。
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
 	/// 表示した文字の選択と、そのつまみ。
@@ -348,6 +350,8 @@ impl RootController {
 			capture: RefCell::new(None),
 			#[cfg(feature = "share")]
 			share: RefCell::new(None),
+			#[cfg(feature = "picker")]
+			picker: RefCell::new(None),
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
 			screen: Cell::default(),
@@ -494,6 +498,9 @@ impl RootController {
 
 		#[cfg(feature = "share")]
 		self.abandon_share();
+
+		#[cfg(feature = "picker")]
+		self.abandon_picker();
 
 		if let Some(link) = self.ivars().display_link.take() {
 			link.invalidate();

@@ -268,7 +268,7 @@ public final class MainActivity extends Activity
 	@Override
 	protected void onActivityResult(int request, int result, Intent data) {
 		if (view == null || (!view.captureResult(request, result, data)
-				&& !view.serviceScreenClosed(request))) {
+				&& !view.serviceScreenClosed(request, result, data))) {
 			super.onActivityResult(request, result, data);
 		}
 	}

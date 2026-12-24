@@ -2,10 +2,11 @@
 
 use std::collections::BTreeMap;
 
+use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Map, Value, json};
 use velix_platform::{
-	DeviceError, HttpRequest, HttpResponse, JsEngine, Platform, SERVICE_IN_FLIGHT, ScriptError,
-	SecretOp, ServiceReply, ServiceRequest, ShareContent, Time,
+	DeviceError, FILE_BYTES, HttpRequest, HttpResponse, JsEngine, PickKind, Platform,
+	SERVICE_IN_FLIGHT, ScriptError, SecretOp, ServiceReply, ServiceRequest, ShareContent, Time,
 };
 
 use crate::device::{Gesture, reply};
@@ -69,6 +70,38 @@ fn parse(args: &[Value]) -> Result<ServiceRequest, DeviceError> {
 			text: text.to_owned(),
 			url: url.to_owned(),
 		}),
+		["pickFile", kind] => ServiceRequest::PickFile(match kind {
+			"any" => PickKind::Any,
+			"image" => PickKind::Image,
+			"text" => PickKind::Text,
+			_ => return Err(DeviceError::Invalid),
+		}),
+		["exportFile", name, data] => {
+			// 復号する前に大きさを確かめ、上限を超えるメモリを確保しない。
+			if data.len() > FILE_BYTES.div_ceil(3) * 4 {
+				return Err(DeviceError::TooLarge);
+			}
+
+			ServiceRequest::ExportFile {
+				name: name.to_owned(),
+				data: BASE64_STANDARD
+					.decode(data)
+					.map_err(|_| DeviceError::Invalid)?,
+			}
+		}
+		["readClipboard", "text"] => ServiceRequest::ReadClipboardText,
+		["readClipboard", "image"] => ServiceRequest::ReadClipboardImage,
+		["writeClipboardImage", data] => {
+			if data.len() > FILE_BYTES.div_ceil(3) * 4 {
+				return Err(DeviceError::TooLarge);
+			}
+
+			ServiceRequest::WriteClipboardImage(
+				BASE64_STANDARD
+					.decode(data)
+					.map_err(|_| DeviceError::Invalid)?,
+			)
+		}
 		_ => return Err(DeviceError::Invalid),
 	};
 	request.validate()?;
@@ -169,6 +202,11 @@ impl Services {
 		let result = result.map(|answer| match answer {
 			ServiceReply::Http(value) => Some(response(value)),
 			ServiceReply::Secret(value) => value,
+			ServiceReply::File(file) => Some(
+				json!({"name": file.name, "data": BASE64_STANDARD.encode(file.data)}).to_string(),
+			),
+			ServiceReply::ClipboardText(text) => text,
+			ServiceReply::ClipboardImage(data) => data.map(|data| BASE64_STANDARD.encode(data)),
 			ServiceReply::Done => None,
 		});
 		reply(js, now, item.id, result)?;

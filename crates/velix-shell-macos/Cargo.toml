@@ -8,14 +8,18 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "notifications", "location", "network", "secrets", "biometrics", "share", "audio", "velix-services-apple/development", "dep:velix-dev-client", "dep:dispatch2"]
+development = ["storage", "files", "haptics", "notifications", "location", "camera", "network", "secrets", "biometrics", "share", "picker", "clipboard", "audio", "velix-services-apple/development", "dep:velix-dev-client", "dep:dispatch2"]
 packaged = []
+camera = ["dep:objc2-av-foundation", "dep:dispatch2"]
 notifications = ["dep:velix-notifications-apple"]
 location = ["dep:velix-location-apple"]
 network = ["services", "velix-services-apple/network"]
 secrets = ["services", "velix-services-apple/secrets"]
 biometrics = ["services", "velix-services-apple/biometrics"]
 share = ["services"]
+haptics = []
+picker = ["services", "velix-services-apple/picker"]
+clipboard = ["services"]
 # 上の4つに共通する依頼の受け渡し。直接は選ばない。
 services = ["dep:velix-services-apple"]
 audio = ["media"]
@@ -37,6 +41,19 @@ block2 = "0.6"
 dispatch2 = { version = "0.3", optional = true }
 objc2 = "0.6"
 objc2-app-kit = "0.3"
+objc2-av-foundation = { optional = true, version = "0.3", default-features = false, features = [
+	"std",
+	"block2",
+	"objc2-quartz-core",
+	"AVAnimation",
+	"AVCaptureDevice",
+	"AVCaptureInput",
+	"AVCaptureOutputBase",
+	"AVCapturePhotoOutput",
+	"AVCaptureSession",
+	"AVCaptureVideoPreviewLayer",
+	"AVMediaFormat",
+] }
 objc2-core-foundation = "0.3"
 objc2-core-graphics = "0.3"
 objc2-foundation = "0.3"

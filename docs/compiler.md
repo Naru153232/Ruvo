@@ -37,7 +37,7 @@ SDK は import をたどって必要なモジュールを初回に変換しま�
 
 `velix/device` の名前付き import は型の消去後に実装単位に分けます。`Platform` の参照だけでは触覚を同梱しません。名前空間や再公開では安全のため全体を残します。[機能を選ぶ仕組み](decisions/features.md) と [変換テスト](../crates/velix-compiler/tests/features.rs) を参照してください。
 
-[撮影](api/camera.md) の `Camera` を名前付きで import すると、`nativeFeatures.camera` が有効になります。Android と iOS が撮影用のネイティブ実装を同梱します。`velix/camera-mock` や型だけの利用では無効です。`velix/device` の名前空間や再公開から間接的に使う場合は、撮影を含めた実装が対象になります。
+[撮影](api/camera.md) の `Camera` を名前付きで import すると、`nativeFeatures.camera` が有効になります。Android、iOS、macOS が撮影用のネイティブ実装を同梱します。`velix/camera-mock` や型だけの利用では無効です。`velix/device` の名前空間や再公開から間接的に使う場合は、撮影を含めた実装が対象になります。
 
 [ローカル通知](api/notifications.md) は `velix/notifications` を専用の入口にしています。`velix/device` の全体、型、テスト用の `velix/notification-mock` を読み込んでも、通知を使わない配布用アプリに権限は加わりません。
 

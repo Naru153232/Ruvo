@@ -123,6 +123,21 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/biometric-mock.ts"),
 	),
 	(
+		"velix/file-picker",
+		"file-picker.ts",
+		include_str!("../../../packages/velix/src/file-picker.ts"),
+	),
+	(
+		"velix/file-picker-data",
+		"file-picker-data.ts",
+		include_str!("../../../packages/velix/src/file-picker-data.ts"),
+	),
+	(
+		"velix/file-picker-mock",
+		"file-picker-mock.ts",
+		include_str!("../../../packages/velix/src/file-picker-mock.ts"),
+	),
+	(
 		"velix/share",
 		"share.ts",
 		include_str!("../../../packages/velix/src/share.ts"),
@@ -196,6 +211,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"velix/camera-web",
 		"camera-web.ts",
 		include_str!("../../../packages/velix/src/camera-web.ts"),
+	),
+	(
+		"velix/clipboard-mock",
+		"clipboard-mock.ts",
+		include_str!("../../../packages/velix/src/clipboard-mock.ts"),
 	),
 	(
 		"velix/clipboard",
@@ -401,6 +421,7 @@ fn implementation(
 		("velix/device", "SecureStorage") => Some("velix/secrets"),
 		("velix/device", "Biometrics") => Some("velix/biometrics"),
 		("velix/device", "Share") => Some("velix/share"),
+		("velix/device", "FilePicker") => Some("velix/file-picker"),
 		("velix/device", "Audio") => Some("velix/audio"),
 		("velix/device", "Camera") => Some("velix/camera"),
 		("velix/device", "Clipboard") => Some("velix/clipboard"),

@@ -172,6 +172,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"menu": engine.platform.supports_menu(),
 			"network": services.network, "secrets": services.secrets,
 			"biometrics": services.biometrics, "share": services.share,
+			"picker": services.picker, "clipboardRead": services.clipboard,
 			"audio": media.audio, "video": media.video,
 			"widgets": engine.platform.supports_widgets(),
 		});

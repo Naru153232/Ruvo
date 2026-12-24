@@ -122,6 +122,8 @@ impl Driver for Android {
 				secrets: features.secrets,
 				biometrics: features.biometrics,
 				share: features.share,
+				picker: features.picker,
+				clipboard: features.clipboard,
 				audio: features.audio,
 			},
 		)?)
@@ -203,6 +205,17 @@ impl Driver for Android {
 					r#"<uses-permission android:name="android.permission.USE_BIOMETRIC" />"#
 				} else {
 					""
+				},
+			)
+			.replace(
+				"<!-- VELIX_CLIPBOARD -->",
+				&if app.clipboard {
+					format!(
+						r#"<provider android:name="dev.velix.shell.ClipImageProvider" android:authorities="{}.clipboard" android:exported="false" android:grantUriPermissions="true" />"#,
+						app.identifier
+					)
+				} else {
+					String::new()
 				},
 			)
 			.replace(

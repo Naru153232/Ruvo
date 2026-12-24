@@ -11,12 +11,16 @@ mod app;
 mod back;
 #[cfg(feature = "camera")]
 mod camera;
+#[cfg(feature = "clipboard")]
+mod clipboard;
 mod controller;
 mod handle;
 mod host;
 mod indirect;
 mod input_traits;
 mod keyboard;
+#[cfg(feature = "picker")]
+mod picker;
 mod picture;
 mod platform;
 mod requests;

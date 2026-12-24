@@ -15,7 +15,7 @@ const ORIENTATION = 2;
 const KEEP_AWAKE = 4;
 
 /** 振動の長さ（ミリ秒）。ブラウザでは強さを変えられないため、長さで差を付ける。 */
-const IMPACT_DURATIONS = [10, 20, 40];
+const IMPACT_DURATIONS = [10, 20, 40, 5, [10, 40, 10], [30, 60, 30], [40, 40, 40, 40, 40]];
 
 /** Engine の ScreenOrientation の順に並べた、固定する向き。空なら固定しない。 */
 const ORIENTATIONS = ["", "portrait", "landscape"];

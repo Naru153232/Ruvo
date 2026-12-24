@@ -7,6 +7,11 @@
 ### アプリを作る人向け
 
 - [通知](api/notifications.md)の日時指定、取り消し、バッジ、押したときの受け取りに対応しました。押すと、OS のリンクと同じ経路で画面が開きます。ビルドとテストは行っていません。
+- [触覚](api/device.md)に選択、成功、注意、失敗を追加し、Mac の感圧トラックパッドに対応しました。ビルドと動作の確認は行っていません。
+- [Clipboard](use/clipboard.md) で文字列の読み取りと、PNG 画像の読み書きができるようになりました。ビルドと動作の確認は行っていません。
+- [FilePicker](use/file-picker.md) で、利用者が選ぶファイルを読み、書き出せるようにしました。iOS、macOS、Android、Web が対象です。ビルドと動作の確認は行っていません。
+- macOS の同梱版で [Camera.capture()](api/camera.md) に対応しました。ウィンドウのシートで映像を見ながら一枚撮れます。`Camera` を使うアプリだけにカメラの処理と利用目的の文が入ります。テスト、ビルド、画面確認は行っていません。
+- `FileSystem.readBytes()` と `writeBytes()` で、画像などのバイト列をアプリ専用の領域に保存できるようにしました。ビルドと動作の確認は行っていません。
 - `velix/device` の [Audio](use/audio.md) で、同梱した音声ファイルと https の音声を再生できるようにしました。iOS、Android、macOS、Web に対応し、使うアプリだけに再生の処理と Android の通信の権限が入ります。ビルド、テスト、再生の確認は行っていません。
 - iOS の入力欄で、長押しの選択と、切り取り、コピー、貼り付けのメニューに対応しました。ビルドとテストは行っていません。
 - Win32 で動く [Windows のホスト](../crates/velix-shell-windows/README.md) を追加し、`velix dev windows` と `velix build windows` につなぎました。日本語入力は IMM32、読み上げは UI Automation でつなぎました。Windows の環境がないため、ビルド、テスト、画面の確認は行っていません。

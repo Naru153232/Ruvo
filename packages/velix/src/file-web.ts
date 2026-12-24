@@ -1,11 +1,13 @@
 // ブラウザがオリジンごとに管理する専用ファイル領域。利用者の通常のフォルダは開かない。
 import { DeviceError, deviceError, host } from "velix/operation";
 import type { Fail, Finish } from "velix/operation";
-import { MAX_FILES, MAX_NAME, MAX_TEXT, validateName } from "velix/file-data";
+import {
+	decodeBase64, encodeBase64, MAX_BYTES, MAX_FILES, MAX_NAME, MAX_TEXT, validateName,
+} from "velix/file-data";
 import type { Request } from "velix/file-data";
 
 type Writer = {
-	write(text: string): Promise<void>;
+	write(content: string | Uint8Array): Promise<void>;
 	close(): Promise<void>;
 	abort(): Promise<void>;
 };
@@ -159,7 +161,7 @@ async function lookup(folder: Directory, name: string): Promise<Handle | null> {
 
 /** close で内容を確定する。途中で失敗したら今回作った空のファイルだけを片付ける。 */
 async function write(
-	folder: Directory, name: string, previous: Handle | null, text: string, token: Controller,
+	folder: Directory, name: string, previous: Handle | null, content: string | Uint8Array, token: Controller,
 ): Promise<void> {
 	check(token);
 	const handle = previous ?? await folder.getFileHandle(name, { create: true });
@@ -168,7 +170,7 @@ async function write(
 	try {
 		check(token);
 		writer = await handle.createWritable();
-		await writer.write(text);
+		await writer.write(content);
 		check(token);
 		await writer.close();
 	} catch (error) {
@@ -198,18 +200,22 @@ async function run(scope: string, op: Request, token: Controller): Promise<strin
 	check(token);
 
 	switch (op[0]) {
-		case "readText": {
+		case "readText":
+		case "readBytes": {
 			if (!handle) {
 				return null;
 			}
 
 			const file = await handle.getFile();
+			const bytes = op[0] === "readBytes";
 
-			if (file.size > MAX_TEXT) {
-				throw new DeviceError("corrupt");
+			if (file.size > (bytes ? MAX_BYTES : MAX_TEXT)) {
+				throw new DeviceError(bytes ? "too_large" : "corrupt");
 			}
 
-			return decode(await file.arrayBuffer());
+			const content = await file.arrayBuffer();
+
+			return bytes ? encodeBase64(new Uint8Array(content)) : decode(content);
 		}
 		case "removeFile":
 			if (handle) {
@@ -217,8 +223,10 @@ async function run(scope: string, op: Request, token: Controller): Promise<strin
 			}
 
 			break;
-		default:
-			if (handle && op[0] !== "overwriteText") {
+		default: {
+			const text = op[0] === "writeText" || op[0] === "overwriteText";
+
+			if (handle && (op[0] === "writeText" || op[0] === "writeBytes")) {
 				throw new DeviceError("exists");
 			}
 
@@ -226,7 +234,8 @@ async function run(scope: string, op: Request, token: Controller): Promise<strin
 				throw new DeviceError("too_large");
 			}
 
-			await write(folder, name, handle, op[2], token);
+			await write(folder, name, handle, text ? op[2] : decodeBase64(op[2]), token);
+		}
 	}
 
 	return null;

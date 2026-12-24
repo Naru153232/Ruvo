@@ -1,4 +1,4 @@
-//! OS のサービスに渡し、後から結果を受け取る依頼。通信、機密情報、本人確認と共有に使う。
+//! OS のサービスに渡し、後から結果を受け取る依頼。通信、機密情報、本人確認、共有とファイルの選択に使う。
 //!
 //! 送信する内容や秘密の値を含むため、どの型にも Debug を実装しない。
 
@@ -26,6 +26,24 @@ pub struct ServiceSupport {
 	pub secrets: bool,
 	pub biometrics: bool,
 	pub share: bool,
+	/// 利用者が選ぶファイルの読み込みと書き出し。
+	pub picker: bool,
+	/// クリップボードの読み取りと画像の書き込み。
+	pub clipboard: bool,
+}
+
+/// 選ぶ画面に出すファイルの種類。
+#[derive(Clone, Copy)]
+pub enum PickKind {
+	Any,
+	Image,
+	Text,
+}
+
+/// 利用者が選んだ一件。場所は渡さず、表示名と内容だけを持つ。
+pub struct PickedFile {
+	pub name: String,
+	pub data: Vec<u8>,
 }
 
 /// 認証情報を暗黙に付けず、転送もたどらない一回の通信。
@@ -64,6 +82,19 @@ pub enum ServiceRequest {
 	/// 理由を表示して、生体認証で本人かを確かめる。
 	Authenticate(String),
 	Share(ShareContent),
+	/// 利用者にファイルを一件選んでもらう。
+	PickFile(PickKind),
+	/// 利用者が選ぶ場所に、表示名の候補を付けて書き出す。
+	ExportFile {
+		name: String,
+		data: Vec<u8>,
+	},
+	/// クリップボードの文字列を読む。
+	ReadClipboardText,
+	/// クリップボードの画像を PNG で読む。
+	ReadClipboardImage,
+	/// PNG の画像をクリップボードに書く。
+	WriteClipboardImage(Vec<u8>),
 }
 
 /// 依頼に対応する結果。値のない成功は Done。
@@ -71,6 +102,12 @@ pub enum ServiceReply {
 	Http(HttpResponse),
 	/// 読み取った値。未登録のキーは None。
 	Secret(Option<String>),
+	/// 選ばれたファイル。
+	File(PickedFile),
+	/// クリップボードの文字列。なければ None。
+	ClipboardText(Option<String>),
+	/// クリップボードの PNG 画像。なければ None。
+	ClipboardImage(Option<Vec<u8>>),
 	Done,
 }
 
@@ -280,12 +317,42 @@ impl ServiceRequest {
 				Ok(())
 			}
 			Self::Share(content) => content.validate(),
+			Self::PickFile(_) | Self::ReadClipboardText | Self::ReadClipboardImage => Ok(()),
+			Self::WriteClipboardImage(data) => {
+				if data.len() > crate::FILE_BYTES {
+					return Err(DeviceError::TooLarge);
+				}
+
+				if !data.starts_with(b"\x89PNG\r\n\x1a\n") {
+					return Err(DeviceError::Invalid);
+				}
+
+				Ok(())
+			}
+			Self::ExportFile { name, data } => {
+				crate::FileOp::validate_text(name, "")?;
+
+				if data.len() > crate::FILE_BYTES {
+					return Err(DeviceError::TooLarge);
+				}
+
+				Ok(())
+			}
 		}
 	}
 
 	/// 画面を開くため、押下を必要とし、同時に一件だけ受け付ける依頼か。
 	pub fn is_prompt(&self) -> bool {
-		matches!(self, Self::Authenticate(_) | Self::Share(_))
+		matches!(
+			self,
+			Self::Authenticate(_)
+				| Self::Share(_)
+				| Self::PickFile(_)
+				| Self::ExportFile { .. }
+				| Self::ReadClipboardText
+				| Self::ReadClipboardImage
+				| Self::WriteClipboardImage(_)
+		)
 	}
 }
 
@@ -297,6 +364,10 @@ impl ServiceSupport {
 			ServiceRequest::Secret(_) => self.secrets,
 			ServiceRequest::Authenticate(_) => self.biometrics,
 			ServiceRequest::Share(_) => self.share,
+			ServiceRequest::PickFile(_) | ServiceRequest::ExportFile { .. } => self.picker,
+			ServiceRequest::ReadClipboardText
+			| ServiceRequest::ReadClipboardImage
+			| ServiceRequest::WriteClipboardImage(_) => self.clipboard,
 		}
 	}
 }

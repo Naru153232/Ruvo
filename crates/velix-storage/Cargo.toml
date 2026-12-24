@@ -9,11 +9,12 @@ publish.workspace = true
 [features]
 default = ["settings", "files"]
 settings = []
-files = []
+files = ["dep:base64"]
 
 [dependencies]
 velix-platform.workspace = true
 serde_json.workspace = true
+base64 = { version = "0.22", optional = true }
 
 [dev-dependencies]
 tempfile = "3"

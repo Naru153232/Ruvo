@@ -8,10 +8,16 @@
 
 mod accessibility;
 mod app;
+#[cfg(feature = "camera")]
+mod camera;
+#[cfg(feature = "clipboard")]
+mod clipboard;
 mod cursor;
 mod event;
 mod host;
 mod menu;
+#[cfg(feature = "picker")]
+mod picker;
 mod picture;
 mod platform;
 mod requests;

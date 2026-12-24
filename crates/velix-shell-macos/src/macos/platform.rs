@@ -11,6 +11,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
+#[cfg(feature = "haptics")]
+use objc2_app_kit::{
+	NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime,
+	NSHapticFeedbackPerformer,
+};
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
 use objc2_foundation::NSString;
 #[cfg(feature = "development")]
@@ -42,6 +47,15 @@ pub struct Requests {
 	/// 閉じるよう頼まれた共有画面。
 	#[cfg(feature = "share")]
 	pub share_cancelled: Vec<u64>,
+	/// 閉じるよう頼まれたファイルの画面。
+	#[cfg(feature = "picker")]
+	pub picker_cancelled: Vec<u64>,
+	/// 撮影の依頼を、Engine が返るまで保留する。
+	#[cfg(feature = "camera")]
+	pub capture: Option<u64>,
+	/// 受け取りを中止した撮影。
+	#[cfg(feature = "camera")]
+	pub capture_cancelled: Option<u64>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
 	/// `Some(None)` は入力の終了。
@@ -322,6 +336,8 @@ impl Platform for MacPlatform {
 		let mut support = velix_platform::ServiceSupport {
 			network: cfg!(feature = "network"),
 			share: cfg!(feature = "share"),
+			picker: cfg!(feature = "picker"),
+			clipboard: cfg!(feature = "clipboard"),
 			..Default::default()
 		};
 
@@ -359,15 +375,74 @@ impl Platform for MacPlatform {
 		#[cfg(feature = "share")]
 		requests.share_cancelled.push(token);
 
+		#[cfg(feature = "picker")]
+		requests.picker_cancelled.push(token);
+
 		velix_services_apple::cancel(token);
+	}
+
+	/// カメラと利用目的の文があるかを返す。許可は求めない。
+	#[cfg(feature = "camera")]
+	fn supports_camera(&self) -> bool {
+		super::camera::available()
+	}
+
+	/// 撮影画面は Engine の処理が終わってから開く。
+	#[cfg(feature = "camera")]
+	fn start_capture(&mut self, token: u64) -> Result<(), velix_platform::DeviceError> {
+		self.requests.borrow_mut().capture = Some(token);
+		Ok(())
+	}
+
+	/// まだ開いていなければ依頼を取り下げ、許可待ちの撮影も止める。
+	#[cfg(feature = "camera")]
+	fn cancel_capture(&mut self, token: u64) {
+		let mut requests = self.requests.borrow_mut();
+
+		if requests.capture.take_if(|item| *item == token).is_none() {
+			requests.capture_cancelled = Some(token);
+		}
+	}
+
+	/// 撮影した一枚を、同梱画像と同じ経路で描画側へ渡す。
+	#[cfg(feature = "camera")]
+	fn load_camera_image(&mut self, id: ImageId, frame: &velix_platform::CameraFrame) {
+		let size = velix_platform::Size {
+			width: frame.width().into(),
+			height: frame.height().into(),
+		};
+		let picture = Picture {
+			width: frame.width(),
+			height: frame.height(),
+			pixels: frame.pixels().to_vec(),
+			size,
+		};
+
+		self.requests.borrow_mut().images.push((id, Ok(picture)));
 	}
 
 	/// キーボード操作と SDK の両方から標準の書き込みを使う。
 	fn device_support(&self) -> velix_platform::DeviceSupport {
 		velix_platform::DeviceSupport {
 			clipboard_write: true,
-			haptics: false,
+			// 感圧トラックパッドの有無を調べる API はない。なければ OS が何もしない。
+			haptics: cfg!(feature = "haptics"),
 		}
+	}
+
+	/// 感圧トラックパッドの短い感触に置き換える。強さは OS が持つ三種類に寄せる。
+	#[cfg(feature = "haptics")]
+	fn impact(&mut self, style: velix_platform::Impact) -> Result<(), velix_platform::DeviceError> {
+		use velix_platform::Impact;
+		let pattern = match style {
+			Impact::Light | Impact::Selection => NSHapticFeedbackPattern::Alignment,
+			Impact::Medium | Impact::Success => NSHapticFeedbackPattern::Generic,
+			Impact::Heavy | Impact::Warning | Impact::Error => NSHapticFeedbackPattern::LevelChange,
+		};
+
+		NSHapticFeedbackManager::defaultPerformer()
+			.performFeedbackPattern_performanceTime(pattern, NSHapticFeedbackPerformanceTime::Now);
+		Ok(())
 	}
 
 	/// クリップボードに書く。AppKit が受理しなければ成功にしない。

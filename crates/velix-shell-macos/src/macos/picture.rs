@@ -15,7 +15,7 @@ use objc2_core_graphics::{
 };
 use objc2_image_io::{CGImageSource, kCGImagePropertyOrientation};
 use velix_platform::Size;
-use velix_shell_macos::picture::{fit, is_sideways, upright};
+use velix_shell_macos::picture::{MAX_SIDE, fit_within, is_sideways, upright};
 
 /// 展開した画像。
 pub struct Picture {
@@ -29,6 +29,11 @@ pub struct Picture {
 
 /// ファイルの中身を展開する。読めない形式なら `None`。
 pub fn decode(data: &[u8]) -> Option<Picture> {
+	decode_within(data, MAX_SIDE)
+}
+
+/// 長い辺が `max` に収まるように縮めて展開する。読めない形式なら `None`。
+pub fn decode_within(data: &[u8], max: u16) -> Option<Picture> {
 	// SAFETY: 追加の指定は渡さない。元のデータは CFData に複製する。
 	let source = unsafe { CGImageSource::with_data(&CFData::from_bytes(data), None) }?;
 	// SAFETY: 生存中の source から番号を読むだけである。
@@ -37,7 +42,7 @@ pub fn decode(data: &[u8]) -> Option<Picture> {
 	let image = unsafe { source.image_at_index(index, None) }?;
 	let orientation = orientation(&source, index);
 	let stored = (CGImage::width(Some(&image)), CGImage::height(Some(&image)));
-	let drawn = fit(stored.0, stored.1)?;
+	let drawn = fit_within(stored.0, stored.1, max)?;
 	let (size, (width, height)) = if is_sideways(orientation) {
 		((stored.1, stored.0), (drawn.1, drawn.0))
 	} else {

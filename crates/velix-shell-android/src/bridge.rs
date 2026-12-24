@@ -487,6 +487,10 @@ impl Services for JavaServices {
 			Impact::Light => 0,
 			Impact::Medium => 1,
 			Impact::Heavy => 2,
+			Impact::Selection => 3,
+			Impact::Success => 4,
+			Impact::Warning => 5,
+			Impact::Error => 6,
 		};
 		let accepted = self.call(|env, callbacks| {
 			env.call_method(

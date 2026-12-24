@@ -1,7 +1,9 @@
-// velix/files。アプリ内の短い下書きなどを UTF-8 のテキストファイルとして保存する。
+// velix/files。アプリ内の下書きや画像などを、テキストかバイト列のファイルとして保存する。
 import { DeviceError, deviceError, host, submit, task } from "velix/operation";
 import type { DeviceTask } from "velix/operation";
-import { memory, names, validate, writeMethod } from "velix/file-data";
+import {
+	decodeBase64, encodeBase64, MAX_BYTES, memory, names, validate, writeMethod,
+} from "velix/file-data";
 import type { Request, WriteOptions } from "velix/file-data";
 import { available, perform } from "velix/file-web";
 
@@ -14,6 +16,9 @@ export type TextFileSystem = {
 	list(): DeviceTask<string[]>;
 	readText(name: string): DeviceTask<string | null>;
 	writeText(name: string, text: string, options?: WriteOptions): DeviceTask<void>;
+	/** 画像などを最大 4 MiB のバイト列で読む。未作成のときは null。 */
+	readBytes(name: string): DeviceTask<Uint8Array | null>;
+	writeBytes(name: string, data: Uint8Array, options?: WriteOptions): DeviceTask<void>;
 	remove(name: string): DeviceTask<void>;
 };
 
@@ -75,6 +80,23 @@ function create(mock?: Map<string, string>): TextFileSystem {
 			}
 
 			return execute([method, name, text], () => undefined);
+		},
+		/** 返す配列は呼び出しごとに新しい。 */
+		readBytes: (name) => execute(["readBytes", name],
+			(value) => value === null ? null : decodeBase64(value)),
+		/** 呼び出した時点の内容を固定してから保存する。 */
+		writeBytes(name, data, options) {
+			const method = writeMethod(options);
+
+			if (!method || !(data instanceof Uint8Array) || data.length > MAX_BYTES) {
+				const code = method && data instanceof Uint8Array ? "too_large" : "invalid";
+
+				return task<void>(() => { throw new DeviceError(code); });
+			}
+
+			const bytes = method === "writeText" ? "writeBytes" : "overwriteBytes";
+
+			return execute([bytes, name, encodeBase64(data)], () => undefined);
 		},
 		/** 既に存在しない場合も成功とする。 */
 		remove: (name) => execute(["removeFile", name], () => undefined),

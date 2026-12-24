@@ -20,6 +20,10 @@ pub struct NativeFeatures {
 	pub secrets: bool,
 	pub biometrics: bool,
 	pub share: bool,
+	/// 利用者が選ぶファイルの画面を使うか。
+	pub picker: bool,
+	/// クリップボードの読み取りや画像を扱うか。
+	pub clipboard: bool,
 	/// 音声の再生を使うか。
 	pub audio: bool,
 	/// 設定にウィジェットがある場合だけホストに組み込む。

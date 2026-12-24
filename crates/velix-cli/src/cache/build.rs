@@ -55,8 +55,8 @@ impl Build {
 					self.platform,
 					"ios" | "android" | "macos" | "linux" | "windows"
 				),
-			haptics: requested.haptics && matches!(self.platform, "ios" | "android"),
-			camera: requested.camera && matches!(self.platform, "ios" | "android"),
+			haptics: requested.haptics && matches!(self.platform, "ios" | "android" | "macos"),
+			camera: requested.camera && matches!(self.platform, "ios" | "android" | "macos"),
 			location: requested.location && matches!(self.platform, "ios" | "android" | "macos"),
 			widgets: requested.widgets && matches!(self.platform, "ios" | "android" | "macos"),
 			notifications: requested.notifications
@@ -66,6 +66,8 @@ impl Build {
 			biometrics: requested.biometrics
 				&& matches!(self.platform, "ios" | "macos" | "android"),
 			share: requested.share && matches!(self.platform, "ios" | "macos" | "android"),
+			picker: requested.picker && matches!(self.platform, "ios" | "macos" | "android"),
+			clipboard: requested.clipboard && matches!(self.platform, "ios" | "macos" | "android"),
 			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
 		};
 		let strip = match mode {
@@ -153,6 +155,8 @@ impl Build {
 			(self.features.secrets, ",secrets"),
 			(self.features.biometrics, ",biometrics"),
 			(self.features.share, ",share"),
+			(self.features.picker, ",picker"),
+			(self.features.clipboard, ",clipboard"),
 		] {
 			if used {
 				features.push_str(name);

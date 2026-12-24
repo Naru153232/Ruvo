@@ -60,6 +60,8 @@ impl UpdateSet {
 			features.secrets |= module.id == "velix/secrets";
 			features.biometrics |= module.id == "velix/biometrics";
 			features.share |= module.id == "velix/share";
+			features.picker |= module.id == "velix/file-picker";
+			features.clipboard |= module.id == "velix/clipboard";
 			features.audio |= module.id == "velix/audio";
 			features.widgets |= module.id == "velix/widgets";
 			output.push('[');
