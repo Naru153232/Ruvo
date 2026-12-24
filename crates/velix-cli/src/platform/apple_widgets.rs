@@ -17,8 +17,12 @@ const EXTENSION: &str = "VelixWidgets";
 /// 表示の計算に使う SwiftUI の Layout が使える、最も古い版。
 const IOS_VERSION: &str = "16.0";
 const MACOS_VERSION: &str = "13.0";
+/// ライブアクティビティの表示に使う ActivityContent が使える、最も古い iOS。
+const LIVE_ACTIVITY_VERSION: &str = "16.2";
 /// ウィジェットの表示側のソース。
 const SOURCES: [&str; 3] = ["Element.swift", "FlexLayout.swift", "WidgetViews.swift"];
+/// ライブアクティビティの表示。velix-native-apple の swift フォルダーにあり、型をアプリと共有する。
+const LIVE_SOURCES: [&str; 2] = ["LiveActivityAttributes.swift", "LiveActivityViews.swift"];
 
 /// 変換先の SDK と対象。
 struct Target {
@@ -34,17 +38,21 @@ pub(super) fn add(
 	plist: &Path,
 	macos: bool,
 ) -> Result<()> {
-	if data.widgets.is_empty() {
+	// ライブアクティビティの表示も同じ拡張機能に入れる。ActivityKit は iOS だけ。
+	let live = !macos && data.native.live_activities;
+
+	if data.widgets.is_empty() && !live {
 		return Ok(());
 	}
 
 	let swift = source.join("crates/velix-widgets-apple/swift");
+	let native = source.join("crates/velix-native-apple/swift");
 	let contents = if macos {
 		app.join("Contents")
 	} else {
 		app.to_path_buf()
 	};
-	let target = target(macos);
+	let target = target(macos, live);
 	let library = contents.join("Frameworks/libVelixWidgets.dylib");
 	let appex = contents.join("PlugIns").join(format!("{EXTENSION}.appex"));
 
@@ -52,7 +60,7 @@ pub(super) fn add(
 	sign(&library, None)?;
 	let work = tempfile::tempdir()?;
 
-	build_extension(&target, &swift, data, &appex, work.path(), macos)?;
+	build_extension(&target, &swift, &native, data, &appex, work.path(), macos, live)?;
 	let entitlements = macos.then(|| work.path().join("widgets.entitlements"));
 
 	if let Some(path) = &entitlements {
@@ -69,7 +77,7 @@ pub(super) fn add(
 }
 
 /// この Mac の CPU に合わせる。iOS はシミュレーターだけに対応する。
-fn target(macos: bool) -> Target {
+fn target(macos: bool, live: bool) -> Target {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
 	} else {
@@ -84,8 +92,17 @@ fn target(macos: bool) -> Target {
 	} else {
 		Target {
 			sdk: "iphonesimulator",
-			triple: format!("{arch}-apple-ios{IOS_VERSION}-simulator"),
+			triple: format!("{arch}-apple-ios{}-simulator", ios_version(live)),
 		}
+	}
+}
+
+/// 拡張機能の最低の iOS。ライブアクティビティを入れるときは上げる。
+fn ios_version(live: bool) -> &'static str {
+	if live {
+		LIVE_ACTIVITY_VERSION
+	} else {
+		IOS_VERSION
 	}
 }
 
@@ -119,13 +136,16 @@ fn compile_library(target: &Target, swift: &Path, library: &Path) -> Result<()> 
 }
 
 /// 設定の一覧を持つ入口を作り、表示側と合わせて `.appex` にする。
+#[allow(clippy::too_many_arguments)]
 fn build_extension(
 	target: &Target,
 	swift: &Path,
+	native: &Path,
 	data: &CompiledApp,
 	appex: &Path,
 	work: &Path,
 	macos: bool,
+	live: bool,
 ) -> Result<()> {
 	let (contents, bin) = if macos {
 		(appex.join("Contents"), appex.join("Contents/MacOS"))
@@ -136,7 +156,7 @@ fn build_extension(
 	fs::create_dir_all(&bin)?;
 	let entry = work.join("VelixWidgetBundle.swift");
 
-	fs::write(&entry, entry_source(data.widgets, data.name))?;
+	fs::write(&entry, entry_source(data.widgets, data.name, live))?;
 	let mut command = swiftc(target);
 
 	command
@@ -152,13 +172,19 @@ fn build_extension(
 		command.arg(swift.join(name));
 	}
 
+	if live {
+		for name in LIVE_SOURCES {
+			command.arg(native.join(name));
+		}
+	}
+
 	run(&mut command)?;
-	fs::write(contents.join("Info.plist"), info(data, macos))?;
+	fs::write(contents.join("Info.plist"), info(data, macos, live))?;
 	Ok(())
 }
 
 /// 設定ファイルの一覧を、WidgetKit の入口にする。
-fn entry_source(widgets: &[Widget], application: &str) -> String {
+fn entry_source(widgets: &[Widget], application: &str, live: bool) -> String {
 	let application = literal(application);
 	let mut list = String::new();
 	let mut types = String::new();
@@ -179,6 +205,10 @@ fn entry_source(widgets: &[Widget], application: &str) -> String {
 			 \t\t\t{name}, title: {title}, family: .{family}, application: {application})\n\
 			 \t}}\n}}\n"
 		));
+	}
+
+	if live {
+		list.push_str("\t\tVelixLiveActivity()\n");
 	}
 
 	format!(
@@ -205,7 +235,7 @@ fn plist_document(body: &str) -> String {
 }
 
 /// 拡張機能の Info.plist。識別子は、本体の識別子に `.widgets` を付ける。
-fn info(data: &CompiledApp, macos: bool) -> String {
+fn info(data: &CompiledApp, macos: bool, live: bool) -> String {
 	let identifier = format!("{}.widgets", data.identifier);
 	let values = [
 		("CFBundleIdentifier", identifier.as_str()),
@@ -229,10 +259,11 @@ fn info(data: &CompiledApp, macos: bool) -> String {
 		));
 	} else {
 		body.push_str(&format!(
-			"\t<key>MinimumOSVersion</key><string>{IOS_VERSION}</string>\n\
+			"\t<key>MinimumOSVersion</key><string>{}</string>\n\
 			 \t<key>CFBundleSupportedPlatforms</key>\
 			 <array><string>iPhoneSimulator</string></array>\n\
-			 \t<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>\n"
+			 \t<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>\n",
+			ios_version(live)
 		));
 	}
 

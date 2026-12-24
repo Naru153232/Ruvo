@@ -28,6 +28,8 @@ export type Engine = {
 		audio?: boolean;
 		video?: boolean;
 		widgets?: boolean;
+		/** 使える OS 固有の機能の名前。iOS の配布版だけが持つ。 */
+		native?: readonly string[];
 	}>;
 	deviceId?: number;
 	/** 音声と動画の再生に最後に付けた番号。 */
@@ -84,7 +86,8 @@ export type Fold = {
 };
 
 export type AppEvent =
-	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu" | "link" | "notification";
+	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu" | "link" | "notification"
+	| "native";
 
 export type Cleanup = void | (() => void);
 

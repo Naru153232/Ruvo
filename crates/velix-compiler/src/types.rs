@@ -30,6 +30,92 @@ pub struct NativeFeatures {
 	pub video: bool,
 	/// 設定にウィジェットがある場合だけホストに組み込む。
 	pub widgets: bool,
+	/// iOS の OS 固有の機能のうち、アプリが使うもの。
+	pub native: NativeModules,
+}
+
+/// SDK の各モジュールに対応する、iOS の OS 固有の機能。CLI が Swift のファイルと
+/// Info.plist の説明を選ぶのに使う。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct NativeModules {
+	pub contacts: bool,
+	pub calendar: bool,
+	pub photos: bool,
+	pub motion: bool,
+	pub live_activities: bool,
+	pub purchases: bool,
+	pub review: bool,
+	pub system: bool,
+	pub background: bool,
+	pub push: bool,
+}
+
+impl NativeModules {
+	/// SDK のモジュール名と、ホストの機能名の対応。
+	pub const SDK: [(&'static str, &'static str); 10] = [
+		("velix/contacts", "contacts"),
+		("velix/calendar", "calendar"),
+		("velix/photos", "photos"),
+		("velix/motion", "motion"),
+		("velix/live-activities", "liveActivities"),
+		("velix/purchases", "purchases"),
+		("velix/app-review", "review"),
+		("velix/system", "system"),
+		("velix/background-tasks", "background"),
+		("velix/push", "push"),
+	];
+
+	/// SDK のモジュールを使うなら、その機能を有効にする。
+	pub fn mark(&mut self, module: &str) {
+		let Some((_, name)) = Self::SDK.iter().find(|(id, _)| *id == module) else {
+			return;
+		};
+
+		*self.flag(name) = true;
+	}
+
+	fn flag(&mut self, name: &str) -> &mut bool {
+		match name {
+			"contacts" => &mut self.contacts,
+			"calendar" => &mut self.calendar,
+			"photos" => &mut self.photos,
+			"motion" => &mut self.motion,
+			"liveActivities" => &mut self.live_activities,
+			"purchases" => &mut self.purchases,
+			"review" => &mut self.review,
+			"system" => &mut self.system,
+			"background" => &mut self.background,
+			_ => &mut self.push,
+		}
+	}
+
+	/// 有効な機能の名前。Swift のファイルの選択に使う。
+	pub fn names(self) -> Vec<&'static str> {
+		let flags = [
+			self.contacts,
+			self.calendar,
+			self.photos,
+			self.motion,
+			self.live_activities,
+			self.purchases,
+			self.review,
+			self.system,
+			self.background,
+			self.push,
+		];
+
+		Self::SDK
+			.iter()
+			.zip(flags)
+			.filter(|(_, used)| *used)
+			.map(|((_, name), _)| *name)
+			.collect()
+	}
+
+	/// 一つでも使うか。
+	pub fn any(self) -> bool {
+		self != Self::default()
+	}
 }
 
 /// 配布用 JS と、そのコードから判定したネイティブ機能。

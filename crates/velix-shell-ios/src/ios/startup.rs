@@ -68,6 +68,8 @@ impl RootController {
 				self.flush_links();
 				#[cfg(feature = "notifications")]
 				self.flush_notifications();
+				#[cfg(feature = "native")]
+				self.watch_native();
 			}
 			Err(error) => {
 				self.show_status(Some(&format!("Engineを起動できません: {}", error.message)));

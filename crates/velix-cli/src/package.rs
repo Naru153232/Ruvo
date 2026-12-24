@@ -101,6 +101,7 @@ impl Request {
 			biometrics: features.biometrics,
 			audio: features.audio,
 			video: features.video,
+			native: features.native,
 			widgets: if features.widgets {
 				&self.config.widgets
 			} else {
@@ -174,6 +175,8 @@ pub struct CompiledApp<'a> {
 	pub biometrics: bool,
 	pub audio: bool,
 	pub video: bool,
+	/// iOS の OS 固有の機能のうち、アプリが使うもの。
+	pub native: velix_compiler::NativeModules,
 	/// 中身を送る処理を含むアプリのウィジェット。
 	pub widgets: &'a [crate::config::Widget],
 	pub resources: Vec<u8>,
@@ -250,6 +253,7 @@ mod tests {
 			biometrics: false,
 			audio: false,
 			video: false,
+			native: Default::default(),
 			widgets: &[],
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",

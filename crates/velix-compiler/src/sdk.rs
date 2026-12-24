@@ -273,6 +273,61 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/widgets.ts"),
 	),
 	(
+		"velix/native",
+		"native.ts",
+		include_str!("../../../packages/velix/src/native.ts"),
+	),
+	(
+		"velix/contacts",
+		"contacts.ts",
+		include_str!("../../../packages/velix/src/contacts.ts"),
+	),
+	(
+		"velix/calendar",
+		"calendar.ts",
+		include_str!("../../../packages/velix/src/calendar.ts"),
+	),
+	(
+		"velix/photos",
+		"photos.ts",
+		include_str!("../../../packages/velix/src/photos.ts"),
+	),
+	(
+		"velix/motion",
+		"motion.ts",
+		include_str!("../../../packages/velix/src/motion.ts"),
+	),
+	(
+		"velix/live-activities",
+		"live-activities.ts",
+		include_str!("../../../packages/velix/src/live-activities.ts"),
+	),
+	(
+		"velix/purchases",
+		"purchases.ts",
+		include_str!("../../../packages/velix/src/purchases.ts"),
+	),
+	(
+		"velix/app-review",
+		"app-review.ts",
+		include_str!("../../../packages/velix/src/app-review.ts"),
+	),
+	(
+		"velix/system",
+		"system.ts",
+		include_str!("../../../packages/velix/src/system.ts"),
+	),
+	(
+		"velix/background-tasks",
+		"background-tasks.ts",
+		include_str!("../../../packages/velix/src/background-tasks.ts"),
+	),
+	(
+		"velix/push",
+		"push.ts",
+		include_str!("../../../packages/velix/src/push.ts"),
+	),
+	(
 		"velix/file-data",
 		"file-data.ts",
 		include_str!("../../../packages/velix/src/file-data.ts"),

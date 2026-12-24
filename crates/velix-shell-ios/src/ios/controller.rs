@@ -430,6 +430,24 @@ impl RootController {
 		);
 	}
 
+	/// センサーや購入の更新など、OS 固有の機能が続けて届ける値を Engine に渡す。
+	#[cfg(feature = "native")]
+	pub fn watch_native(&self) {
+		let screen = Weak::from_retained(&self.retain());
+
+		velix_native_apple::listen(move |module, name, data| {
+			if let Some(screen) = screen.load() {
+				screen.native_event(module, name, data);
+			}
+		});
+	}
+
+	/// 値を独立した関数から渡し、drive の型を再帰的に展開しない。
+	#[cfg(feature = "native")]
+	fn native_event(&self, module: &str, name: &str, data: &str) {
+		self.drive(|host| host.engine.native_event(module, name, data));
+	}
+
 	/// 押された通知を Engine に渡す。Engine がなければ、作った後にもう一度呼ぶ。
 	#[cfg(feature = "notifications")]
 	pub fn flush_notifications(&self) {

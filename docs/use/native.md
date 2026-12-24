@@ -1,0 +1,44 @@
+# iOS の OS 固有の機能を TS から使う
+
+連絡先、カレンダー、写真、センサー、ライブアクティビティ、アプリ内課金などは、機能ごとのモジュールから呼びます。どれも `DeviceTask` (中止できる Promise) を返し、失敗は `DeviceError.code` で見分けます。
+
+| モジュール | 機能 | 使い方 |
+|---|---|---|
+| `velix/contacts` | 連絡先の検索、追加、更新、削除、選択画面 | [contacts.md](contacts.md) |
+| `velix/calendar` | 予定とリマインダー | [calendar.md](calendar.md) |
+| `velix/photos` | 写真への保存、写真の選択画面 | [photos.md](photos.md) |
+| `velix/motion` | 加速度、ジャイロ、磁気、姿勢、気圧、歩数 | [motion.md](motion.md) |
+| `velix/live-activities` | ロック画面と Dynamic Island のライブアクティビティ | [live-activities.md](live-activities.md) |
+| `velix/purchases` | アプリ内課金 (StoreKit 2) | [purchases.md](purchases.md) |
+| `velix/app-review` | App Store の評価の依頼 | [app-review.md](app-review.md) |
+| `velix/system` | 電池、省電力、通信状態、明るさ、アイコン、設定画面 | [system.md](system.md) |
+| `velix/background-tasks` | バックグラウンドでの更新と処理 | [background-tasks.md](background-tasks.md) |
+| `velix/push` | リモート通知の端末トークン | [push.md](push.md) |
+
+ウィジェットは [widgets.md](widgets.md)、ローカル通知は `velix/notifications`、位置、カメラ、生体認証、共有などは `velix/device` を使います。
+
+## しくみ
+
+- SDK は `["service", id, "native", 機能, 手続き, 引数の JSON]` を Engine に送ります。Engine は名前と大きさ (引数 64 KiB、結果 4 MiB) だけを確かめ、iOS ホストに渡します。
+- 中身は `crates/velix-native-apple/swift` の Swift です。`velix build ios` は、アプリが import したモジュールの Swift だけを `libVelixNative.dylib` にまとめ、Info.plist に利用目的の説明を書きます。
+- センサーの値や購入の更新など、続けて届く値は `onNativeEvent` (各モジュールの `on...`) で受け取ります。
+- OS の画面を開く手続き (連絡先と写真の選択、購入、復元、購読の管理、評価の依頼) は、押下の処理の中で最初の `await` より前に呼びます。
+
+## 共通の失敗
+
+| `DeviceError.code` | 意味 |
+|---|---|
+| `unavailable` | この端末、OS の版、ビルドでは使えない (Web、Android、開発用アプリなど) |
+| `denied` | 許可がない。または押下の外で画面を開こうとした |
+| `invalid` | 引数が不正 |
+| `cancelled` | 利用者が画面を閉じた |
+| `busy` | ほかの画面を開いている |
+| `too_large` | 引数か結果が大きすぎる |
+
+## 制限
+
+- 今は iOS だけです。Android、macOS、Windows、Linux、Web では `isAvailable()` が false です。
+- `velix dev ios` の開発用アプリには Swift のライブラリが入らないため、使えません。`velix build ios` の配布版で使います。
+- 作れるのは iOS シミュレーター向けだけです。実機、App Group、プッシュ通知の `aps-environment`、配布用の署名は未対応です。
+- 利用目的の説明文は共通の既定の文です。
+- ビルド、テスト、画面での確認はまだしていません。

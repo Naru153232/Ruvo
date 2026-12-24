@@ -178,6 +178,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"picker": services.picker, "clipboardRead": services.clipboard,
 			"audio": media.audio, "video": media.video,
 			"widgets": engine.platform.supports_widgets(),
+			"native": services.native,
 		});
 
 		engine.emit(0, "hostInfo", host);
@@ -339,6 +340,33 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.emit(0, "link", json!({ "url": url }));
 		}
 
+		self.settle();
+	}
+
+	/// OS 固有の機能が続けて届ける値を、アプリの `onNativeEvent` に渡す。
+	///
+	/// センサーの値、通信状態の変化、購入の更新などに使う。名前と大きさを確かめ、
+	/// JSON として読めない値は捨てる。中身は記録に出さない。
+	pub fn native_event(&mut self, module: &str, name: &str, data: &str) {
+		let named = |text: &str| {
+			!text.is_empty()
+				&& text.len() <= velix_platform::NATIVE_NAME_BYTES
+				&& text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+		};
+
+		if !named(module) || !named(name) || data.len() > velix_platform::NATIVE_ARGS_BYTES {
+			return;
+		}
+
+		let Ok(data) = serde_json::from_str::<serde_json::Value>(data) else {
+			return;
+		};
+
+		self.emit(
+			0,
+			"native",
+			json!({ "module": module, "name": name, "data": data }),
+		);
 		self.settle();
 	}
 

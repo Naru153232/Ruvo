@@ -165,6 +165,7 @@ pub(super) fn package(
 	register_links(&plist, data)?;
 	data.write(&resources)?;
 	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos)?;
+	super::apple_native::add(source, data, &app, &plist, macos)?;
 	super::apple_widgets::add(source, data, &app, &plist, macos)?;
 	sign(&app)
 }
@@ -189,6 +190,7 @@ mod tests {
 				network: false,
 				clipboard: false,
 				biometrics: false,
+				native: Default::default(),
 				widgets: &[],
 				resources: Vec::new(),
 				branding: Default::default(),

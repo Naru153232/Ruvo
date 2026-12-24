@@ -166,10 +166,29 @@ impl RootController {
 			velix_platform::ServiceRequest::WriteClipboardImage(data) => {
 				return self.service_result(token, super::clipboard::write_image(&data));
 			}
+			#[cfg(feature = "native")]
+			velix_platform::ServiceRequest::Native(call) => {
+				return self.start_native(token, call);
+			}
 			other => other,
 		};
 
 		let started = velix_services_apple::start(self, token, request, Self::service_result);
+
+		if let Err(error) = started {
+			self.service_result(token, Err(error));
+		}
+	}
+
+	/// OS 固有の機能を Swift のライブラリに渡す。画面は弱参照で借り、閉じた画面を生かさない。
+	#[cfg(feature = "native")]
+	fn start_native(&self, token: u64, call: velix_platform::NativeCall) {
+		let screen = Weak::from_retained(&self.retain());
+		let started = velix_native_apple::start(token, call, move |reply| {
+			if let Some(screen) = screen.load() {
+				screen.service_result(token, reply);
+			}
+		});
 
 		if let Err(error) = started {
 			self.service_result(token, Err(error));

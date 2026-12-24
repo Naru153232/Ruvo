@@ -9,9 +9,11 @@
 use std::cell::RefCell;
 
 use objc2::rc::{Allocated, Retained};
-#[cfg(feature = "notifications")]
+#[cfg(any(feature = "notifications", feature = "native"))]
 use objc2::runtime::AnyObject;
 use objc2::{ClassType, DefinedClass, MainThreadOnly, define_class, msg_send};
+#[cfg(feature = "native")]
+use objc2_foundation::{NSData, NSError};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSSet, NSString};
 use objc2_ui_kit::{
 	UIApplication, UIApplicationDelegate, UIOpenURLContext, UIScene, UISceneConfiguration,
@@ -33,15 +35,35 @@ define_class!(
 
 	unsafe impl UIApplicationDelegate for AppDelegate {
 		/// 停止中のアプリを通知から開いても受け取れるよう、起動の間に受け口を登録する。
-		#[cfg(feature = "notifications")]
+		/// バックグラウンド処理も、起動が終わる前に登録しなければならない。
+		#[cfg(any(feature = "notifications", feature = "native"))]
 		#[unsafe(method(application:didFinishLaunchingWithOptions:))]
 		fn did_finish_launching(
 			&self,
 			_application: &UIApplication,
 			_options: Option<&AnyObject>,
 		) -> bool {
+			#[cfg(feature = "notifications")]
 			velix_notifications_apple::listen(self.mtm());
+
+			#[cfg(feature = "native")]
+			velix_native_apple::launch();
+
 			true
+		}
+
+		/// APNs の端末トークンを、プッシュ通知の機能に渡す。
+		#[cfg(feature = "native")]
+		#[unsafe(method(application:didRegisterForRemoteNotificationsWithDeviceToken:))]
+		fn did_register_push(&self, _application: &UIApplication, token: &NSData) {
+			velix_native_apple::push_token(Some(&token.to_vec()));
+		}
+
+		/// 端末トークンを得られなかった。理由は渡さない。
+		#[cfg(feature = "native")]
+		#[unsafe(method(application:didFailToRegisterForRemoteNotificationsWithError:))]
+		fn did_fail_push(&self, _application: &UIApplication, _error: &NSError) {
+			velix_native_apple::push_token(None);
 		}
 
 		/// 画面の構成を返す。Info.plist にクラス名を書かず、ここで型から決める。
