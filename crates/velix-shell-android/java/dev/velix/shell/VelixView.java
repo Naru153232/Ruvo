@@ -134,6 +134,9 @@ final class VelixView extends SurfaceView
 		/** UI スレッドで受け付ける。結果は、戻った後に serviceResult へ渡す。 */
 		boolean start(long token, org.json.JSONObject request);
 
+		/** UI 部品の一覧を置き換える。部品を持つ窓口だけが実装する。 */
+		default void views(String json) {}
+
 		/** 番号の合う依頼を取り消す。 */
 		void cancel(long token);
 
@@ -961,6 +964,19 @@ final class VelixView extends SurfaceView
 	}
 
 	/** 動画の表示を置き換える。View の変更は、Engine の処理が終わってから行う。 */
+	@Override
+	public void setNativeViews(String json) {
+		Service code = services[services.length - 1];
+
+		if (code != null) {
+			handler.post(() -> {
+				if (!finished) {
+					code.views(json);
+				}
+			});
+		}
+	}
+
 	@Override
 	public void setOverlays(double[] values) {
 		if (overlays != null) {

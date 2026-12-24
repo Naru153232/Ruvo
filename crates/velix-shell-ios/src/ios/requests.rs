@@ -46,7 +46,7 @@ impl RootController {
 		// ここからは UIKit が Engine を読み返してもよい。
 		self.sync_back(back);
 
-		#[cfg(feature = "video")]
+		#[cfg(any(feature = "video", feature = "native"))]
 		if let Some(list) = requests.overlays {
 			self.apply_overlays(list);
 		}

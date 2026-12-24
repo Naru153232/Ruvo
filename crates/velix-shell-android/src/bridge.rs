@@ -353,6 +353,22 @@ impl Services for JavaServices {
 		media::set_overlays(self, values);
 	}
 
+	/// アプリの UI 部品を置き直す。
+	#[cfg(feature = "native")]
+	fn set_native_views(&self, json: &str) {
+		self.call(|env, callbacks| {
+			let text = env.new_string(json)?;
+
+			env.call_method(
+				callbacks,
+				jni_str!("setNativeViews"),
+				jni_sig!((java.lang.String) -> void),
+				&[JValue::Object(&text)],
+			)?
+			.v()
+		});
+	}
+
 	/// システムの撮影機能の有無を返す。
 	#[cfg(feature = "camera")]
 	fn supports_camera(&self) -> bool {

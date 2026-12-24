@@ -16,7 +16,7 @@ mod cursor;
 mod event;
 mod host;
 mod menu;
-#[cfg(feature = "video")]
+#[cfg(any(feature = "video", feature = "native"))]
 mod overlay;
 #[cfg(feature = "picker")]
 mod picker;

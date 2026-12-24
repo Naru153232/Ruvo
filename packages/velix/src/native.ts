@@ -1,8 +1,11 @@
 // OS 固有の機能と、アプリ自身のネイティブコードを呼ぶ共通の窓口。各機能のモジュールはこれを型付きで包む。
 import { onAppEvent } from "velix/app";
+import { jsx } from "velix/jsx-runtime";
+import type { Component } from "velix/jsx-runtime";
 import { DeviceError, byteLength, host, submit, task } from "velix/operation";
 import type { DeviceTask, Fail, Finish } from "velix/operation";
 import { prompt } from "velix/prompt";
+import { useEffect, useState } from "velix/state";
 
 /** 引数の JSON の上限。Engine の NATIVE_ARGS_BYTES と合わせる。 */
 const MAX_ARGS = 64 * 1024;
@@ -154,4 +157,59 @@ export function nativeEvents(
 	return (name, listener) => onNativeEvent(module as NativeModuleName, name, (data) => {
 		listener(data as never);
 	});
+}
+
+/** 表示ごとに重ならない番号。ネイティブ側のイベントがどの表示のものかを見分ける。 */
+let lastView = 0;
+
+/** `change` の受け取り口の名前は `onChange`。 */
+function handlerName(event: string): string {
+	return `on${event.charAt(0).toUpperCase()}${event.slice(1)}`;
+}
+
+/**
+ * アプリのネイティブの UI 部品を作る。`./native/名前` の import を変換した結果が使う。
+ *
+ * `style` 以外の属性は、JSON にしてネイティブの部品に渡す。`on...` の関数は、部品が送るイベントを
+ * 受け取る。大きさは CSS で決める。この端末に実装がなければ、何も表示しない。
+ */
+export function nativeView(module: string, events: string[]): Component<any> {
+	return (props) => {
+		const { style, children, ...rest } = props;
+		const [box] = useState(() => ({ instance: ++lastView, handlers: {} as Record<string, unknown> }));
+		const data: Record<string, unknown> = {};
+
+		for (const [name, value] of Object.entries(rest)) {
+			if (typeof value !== "function") {
+				data[name] = value;
+			}
+		}
+
+		box.handlers = rest;
+		useEffect(() => {
+			const stops = events.map((name) => onNativeEvent(
+				module as NativeModuleName, `v${box.instance}_${name}`, (value) => {
+					const handler = box.handlers[handlerName(name)];
+
+					if (typeof handler === "function") {
+						handler(value);
+					}
+				},
+			));
+
+			return () => {
+				stops.forEach((stop) => stop());
+			};
+		}, []);
+
+		if (!nativeAvailable(module as NativeModuleName)) {
+			return null;
+		}
+
+		return jsx("native", {
+			style,
+			view: module,
+			data: encode({ instance: box.instance, props: data }),
+		});
+	};
 }

@@ -83,6 +83,69 @@ VELIX_EXPORT std::string hello(const std::string& name) {
 - C++ の型は `VELIX_EXPORT` の引数と戻り値で使えます。`velix::emit` には `velix::Json` を渡してください。
 - 値を持つ Swift の `enum` は、型が付きません。
 
+## ネイティブの UI 部品を TSX で使う
+
+ファイル名と同じ名前のクラスを部品にすると、TSX の部品として使えます (iOS、macOS、Android)。属性は `Props`、部品が送るイベントは `Events` という型で宣言します。`Events` の `change` は `onChange` になります。
+
+```tsx
+import { Slider } from "./native/Slider";
+
+<Slider value={volume.value} onChange={(value) => { volume.value = value; }} style="height: 40px" />
+```
+
+```swift
+// src/native/Slider.swift (iOS)
+import UIKit
+
+public final class Slider: NSObject, VelixComponent {
+	public struct Props: Decodable { let value: Double }
+	public struct Events { let change: Double }
+
+	private var events: VelixEvents?
+
+	public override init() { super.init() }
+
+	public func makeView(_ events: VelixEvents) -> UIView {
+		let view = UISlider()
+
+		self.events = events
+		view.addTarget(self, action: #selector(changed(_:)), for: .valueChanged)
+		return view
+	}
+
+	public func updateView(_ view: UIView, _ props: Props) {
+		(view as? UISlider)?.value = Float(props.value)
+	}
+
+	@objc private func changed(_ view: UISlider) {
+		events?.send("change", Double(view.value))
+	}
+}
+```
+
+```kotlin
+// src/native/Slider.kt (Android)
+import android.content.Context
+import android.view.View
+import android.widget.SeekBar
+import dev.velix.NativeView
+
+class Slider : NativeView<Slider.Props>() {
+	data class Props(val value: Double)
+	data class Events(val change: Double)
+
+	override fun create(context: Context, events: NativeView.Events): View = SeekBar(context)
+	override fun update(view: View, props: Props) { (view as SeekBar).progress = (props.value * 100).toInt() }
+}
+```
+
+- Android の `create` の第二引数は `NativeView.Events` です。`events.send("change", 0.5)` で送ります。
+- SwiftUI は、`UIHostingController` か `NSHostingView` に入れたビューを返し、`updateView` で `rootView` を入れ替えます。
+- 大きさは CSS で指定します。指定しないと高さがなく、見えません。
+- 同じ名前の Swift と Kotlin (または Java) を置くと、両方の OS で使えます。実装がない OS では何も表示しません。
+- 子の要素は置けません。部品は描画面より手前に出るので、重なる固定の要素 (`Modal` など) があるときは隠れます。
+- Jetpack Compose は使えません (Gradle の依存が必要なため)。Windows、Linux、Web の部品は未対応です。
+
 ## 開発中の動き
 
 ネイティブのコードを保存すると、そのアプリ専用の開発用ホストを作り直し、アプリを起動し直します (状態は最初からになります)。コンパイルに失敗したときは、前のアプリが動き続けます。結果は `.velix/native` に保存します。
