@@ -317,3 +317,11 @@ fn asset_formats_select_decoders() {
 		}
 	);
 }
+
+/// `svg` 要素は素材がなくても描くので、タグ名を書いたコードがあれば SVG の処理を含める。
+#[test]
+fn svg_elements_select_the_vector_reader() {
+	let update = compile(r#"export const tag = "svg";"#);
+
+	assert!(update.package(true, true).unwrap().features.svg);
+}

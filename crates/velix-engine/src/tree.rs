@@ -251,13 +251,7 @@ impl Tree {
 	/// 要素を作る。
 	pub fn create(&mut self, id: NodeId, tag: &str) {
 		if tag == "svg" && id != 0 && !self.nodes.contains_key(&id) {
-			self.svgs.insert(
-				id,
-				SvgState {
-					stale: true,
-					..Default::default()
-				},
-			);
+			self.svgs.insert(id, SvgState::new());
 		}
 
 		let editor = match tag {
