@@ -10,7 +10,7 @@
 | Web | ブラウザの JS、Rust の WebAssembly、Canvas | カウンター、ボタンとキーボード、縦横と狭い画面、入力、状態保持の有効・無効、診断と復帰、静的ビルド | Safari・Firefox・Edge の網羅試験、スマートフォン上のソフトキーボード、IME の候補位置 |
 | headless | QuickJS、CPU 描画と PNG | CLI の操作と表示検査、スナップショット、訂正前後の更新、JS エンジン間のカウンター比較 | OS の入力メソッド、実際のウインドウ、端末上の支援技術は含まない |
 | Linux | Wayland と X11、winit、QuickJS、CPU 描画、AT-SPI | なし。実装だけを行い、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/velix-shell-linux/README.md) |
-| Windows | Win32、QuickJS、CPU 描画、GDI | なし。Windows の環境がなく、ビルド、テスト、画面の確認は行っていません | すべての動作。日本語入力と読み上げは未実装。[実装の範囲と制限](../crates/velix-shell-windows/README.md) |
+| Windows | Win32、QuickJS、CPU 描画、GDI | なし。Windows の環境がなく、ビルド、テスト、画面の確認は行っていません | すべての動作。読み上げは未実装。[実装の範囲と制限](../crates/velix-shell-windows/README.md) |
 
 ## 同一ソースと更新
 

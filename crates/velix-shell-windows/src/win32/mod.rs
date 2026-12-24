@@ -9,6 +9,7 @@
 
 mod clipboard;
 mod cursor;
+mod ime;
 mod keyboard;
 mod os;
 mod paint;
