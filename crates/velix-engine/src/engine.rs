@@ -166,7 +166,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let services = engine.platform.service_support();
 		let media = engine.platform.media_support();
 		let host = json!({
-			"name": engine.platform.name(), "storage": storage, "files": files,
+			"name": engine.platform.name(), "locale": engine.platform.locale(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
 			"notifications": engine.platform.supports_notifications(),
 			"location": engine.platform.supports_location(),

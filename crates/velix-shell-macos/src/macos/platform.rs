@@ -482,6 +482,13 @@ impl Platform for MacPlatform {
 		Ok(())
 	}
 
+	/// 利用者が最も優先する言語を返す。
+	fn locale(&self) -> Option<String> {
+		objc2_foundation::NSLocale::preferredLanguages()
+			.firstObject()
+			.map(|language| language.to_string())
+	}
+
 	/// OS の標準のアプリで URL を開ける。
 	fn supports_open_url(&self) -> bool {
 		true

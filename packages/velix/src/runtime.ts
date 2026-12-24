@@ -9,6 +9,8 @@ export type Engine = {
 	/** ホストが起動時に知らせる機能。端末のパスや識別番号は含まない。 */
 	hostInfo?: Readonly<{
 		name: string;
+		/** 端末の言語のタグ。分からないホストでは省く。 */
+		locale?: string | null;
 		storage: boolean;
 		files?: boolean;
 		clipboardWrite?: boolean;

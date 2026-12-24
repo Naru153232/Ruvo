@@ -115,6 +115,11 @@ pub trait Platform {
 	/// アプリが加えるメニューを丸ごと置き換える。選ばれたら Engine の `select_menu` を呼ぶ。
 	fn set_menu(&mut self, _menus: Vec<crate::Menu>) {}
 
+	/// 利用者の言語を `ja-JP` の形で返す。分からなければ `None`。
+	fn locale(&self) -> Option<String> {
+		None
+	}
+
 	/// アプリが URL を OS の標準のアプリで開けるかを返す。
 	fn supports_open_url(&self) -> bool {
 		false

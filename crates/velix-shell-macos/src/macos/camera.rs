@@ -449,13 +449,21 @@ impl HostView {
 		let (take, cancel) = unsafe {
 			(
 				NSButton::buttonWithTitle_target_action(
-					&NSString::from_str("撮影"),
+					&NSString::from_str(if super::prefers_japanese() {
+						"撮影"
+					} else {
+						"Take Photo"
+					}),
 					Some(object),
 					Some(sel!(takePhoto:)),
 					mtm,
 				),
 				NSButton::buttonWithTitle_target_action(
-					&NSString::from_str("キャンセル"),
+					&NSString::from_str(if super::prefers_japanese() {
+						"キャンセル"
+					} else {
+						"Cancel"
+					}),
 					Some(object),
 					Some(sel!(cancelPhoto:)),
 					mtm,

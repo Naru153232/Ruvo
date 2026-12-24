@@ -2,6 +2,7 @@
 import { jsx } from "velix/jsx-runtime";
 import type { Component, ElementProps } from "velix/jsx-runtime";
 import { Spinner } from "velix/controls";
+import { builtinLabel } from "velix/locale";
 
 export type RefreshViewProps = ElementProps["view"] & {
 	/** 更新中。上に進行中の表示を出し、次の依頼は受け付けない。 */
@@ -25,7 +26,7 @@ export const RefreshView: Component<RefreshViewProps> = (props) => {
 		children: jsx("view", {
 			class: "velix-refresh-content",
 			children: [
-				refreshing ? jsx(Spinner, { "aria-label": "更新中" }) : null,
+				refreshing ? jsx(Spinner, { "aria-label": builtinLabel("refreshing") }) : null,
 				children,
 			],
 		}),

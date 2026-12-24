@@ -383,6 +383,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/form.ts"),
 	),
 	(
+		"velix/locale",
+		"locale.ts",
+		include_str!("../../../packages/velix/src/locale.ts"),
+	),
+	(
+		"velix/format",
+		"format.ts",
+		include_str!("../../../packages/velix/src/format.ts"),
+	),
+	(
 		"velix/i18n",
 		"i18n.ts",
 		include_str!("../../../packages/velix/src/i18n.ts"),
@@ -521,6 +531,7 @@ fn implementation(
 		("velix", "openDatabase") => Some("velix/database"),
 		("velix", "RefreshView") => Some("velix/refresh"),
 		("velix", "createI18n" | "systemLocale") => Some("velix/i18n"),
+		("velix", "localeDirection") => Some("velix/locale"),
 		("velix", "createTheme") => Some("velix/theme"),
 		("velix", "useResource") => Some("velix/resource"),
 		("velix", "persisted") => Some("velix/persisted"),

@@ -53,6 +53,7 @@ export type { VirtualListProps } from "velix/list";
 export { createForm } from "velix/form";
 export type { Form, FormErrors, FormOptions } from "velix/form";
 export { createI18n, systemLocale } from "velix/i18n";
+export { localeDirection } from "velix/locale";
 export type { I18n, I18nOptions, Messages, Plural } from "velix/i18n";
 export { createTheme } from "velix/theme";
 export type { Theme, ThemeMode } from "velix/theme";
