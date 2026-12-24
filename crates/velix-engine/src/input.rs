@@ -16,6 +16,7 @@ use crate::scroll::{Drag, Scrolling};
 use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable};
 use crate::text_input::Caret;
+use crate::touch_edit::TouchEdit;
 use crate::tree::{Node, Tree};
 
 /// 指がこれより動いたら、押す操作ではなくスクロールとみなす。
@@ -47,6 +48,8 @@ pub struct Input {
 	pub reveal_caret: bool,
 	/// ホストに伝えた、表示した文字の選択範囲。
 	pub reported_selection: Option<TextSelection>,
+	/// 指で文字を選んでいる入力欄。
+	pub touch_edit: Option<TouchEdit>,
 	pub caret: Caret,
 }
 
@@ -159,7 +162,7 @@ fn point_payload(point: Point) -> Value {
 }
 
 /// クリックできる要素を、自分から祖先の順に探す。
-fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
+pub(crate) fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
 	tree.path(id).find(|id| is_focusable(tree, *id))
 }
 
@@ -402,8 +405,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		press.last = event;
 
 		match selecting {
-			Some(Selecting::Input(input)) => self.place_caret(input, point, true),
 			// 長押しで選んだ単語が、指の小さな揺れで縮まないようにする。
+			Some(Selecting::Input(input)) if !is_touch || distance > TOUCH_SLOP => {
+				self.place_caret(input, point, true);
+			}
 			Some(Selecting::Text) if !is_touch || distance > TOUCH_SLOP => {
 				self.extend_selection(point);
 			}
@@ -577,6 +582,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn select_by_long_press(&mut self, pointer: u64, point: Point) {
 		let press = self.input.presses.get(&pointer);
 		let is_touch = press.is_some_and(|press| press.last.kind == PointerKind::Touch);
+		let target = press.map(|press| press.target);
+
+		if is_touch
+			&& let Some(target) = target
+			&& self.select_input_word(target, point)
+		{
+			if self.touched_input() == Some(target)
+				&& let Some(press) = self.input.presses.get_mut(&pointer)
+			{
+				press.selecting = Some(Selecting::Input(target));
+			}
+
+			return;
+		}
 
 		if !is_touch || !self.platform.selects_text_by_touch() || !self.start_selection(point, true)
 		{

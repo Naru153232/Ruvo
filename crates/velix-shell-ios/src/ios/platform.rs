@@ -145,6 +145,11 @@ impl Platform for IosPlatform {
 		self.requests.borrow_mut().selection = Some(selection);
 	}
 
+	/// 入力欄の中も、同じつまみとメニューで選ぶ。
+	fn edits_text_by_touch(&self) -> bool {
+		true
+	}
+
 	/// 長押しで文字を選ぶ。つまみとメニューは selection.rs が出す。
 	fn selects_text_by_touch(&self) -> bool {
 		true

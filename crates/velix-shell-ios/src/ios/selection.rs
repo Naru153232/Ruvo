@@ -1,4 +1,4 @@
-//! 表示した文字の選択に、つまみとコピーのメニューを出す。
+//! 表示した文字と入力欄の文字の選択に、つまみと編集のメニューを出す。
 //!
 //! 主な機能
 //! - Engine が知らせた両端へのつまみの配置
@@ -61,8 +61,15 @@ impl RootController {
 			]
 		});
 
-		start.place(area.start);
-		end.place(area.end);
+		// 何も選んでいない入力欄では、メニューだけを出す。
+		if area.start == area.end {
+			start.setHidden(true);
+			end.setHidden(true);
+		} else {
+			start.place(area.start);
+			end.place(area.end);
+		}
+
 		self.schedule_menu();
 	}
 
@@ -153,9 +160,8 @@ impl RootController {
 		}
 
 		// メニューの項目は、入力先が使える命令から UIKit が選ぶ。
-		if !self.isFirstResponder() {
-			self.becomeFirstResponder();
-		}
+		// 編集中の欄があれば欄に任せ、キーボードを閉じない。
+		self.restore_input();
 
 		menu(self.mtm()).showMenuFromView_rect(view, target);
 	}
