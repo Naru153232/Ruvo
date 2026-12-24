@@ -70,6 +70,12 @@ pub trait Platform {
 	/// `None` を渡す。モバイルはつまみとコピーのメニューを出すために使う。
 	fn set_text_selection(&mut self, _selection: Option<TextSelection>) {}
 
+	/// 入力欄の中の文字も、指の長押しで選ぶか。`true` なら [`Self::set_text_selection`] で両端を伝える。
+	/// 何も選んでいないときは両端が同じ矩形になるので、つまみを出さず、貼り付けなどのメニューだけを出す。
+	fn edits_text_by_touch(&self) -> bool {
+		false
+	}
+
 	/// 指の長押しで文字を選ぶか。つまみとコピーのメニューを出せるホストだけが `true` を返す。
 	fn selects_text_by_touch(&self) -> bool {
 		false
