@@ -55,6 +55,12 @@ final class JniTest implements HostCallbacks {
 		return 3;
 	}
 
+	/** 端末のアプリは起動しない。 */
+	@Override
+	public boolean openUrl(String url) {
+		return true;
+	}
+
 	/** 文字を覚える。端末のデータには触れない。 */
 	@Override
 	public boolean writeClipboard(String text) {
