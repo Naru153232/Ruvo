@@ -4,7 +4,15 @@
 	"description": "TypeScript SDK and JSX runtime for Velix apps",
 	"type": "module",
 	"private": true,
+	"bin": {
+		"velix": "./bin/velix.mjs"
+	},
+	"files": [
+		"bin",
+		"src"
+	],
 	"exports": {
+		"./bin/velix.mjs": "./bin/velix.mjs",
 		".": "./src/index.ts",
 		"./animation": "./src/animation.ts",
 		"./config": "./src/config.ts",
