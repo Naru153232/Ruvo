@@ -1,5 +1,5 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
-import { ErrorBoundary, Fragment } from "velix/jsx-runtime";
+import { ErrorBoundary, Fragment, Suspended, Suspense } from "velix/jsx-runtime";
 import type { Child, VNode } from "velix/jsx-runtime";
 import { observe, outdated, raise, read, retain, runAll, settle, unwatch, watch } from "velix/reactive";
 import type { Dependencies, Reads, Scope } from "velix/reactive";
@@ -402,6 +402,11 @@ function boundary(pass: Pass, node: VNode, before: Group | null, partial = false
 		try {
 			return work();
 		} catch (error) {
+			// 読み込み待ちは失敗ではないため、外側の Suspense に届ける。
+			if (error instanceof Suspended) {
+				throw error;
+			}
+
 			restore();
 			failure.value = { error };
 			onError?.(error);
@@ -435,6 +440,46 @@ function boundary(pass: Pass, node: VNode, before: Group | null, partial = false
 	return instance;
 }
 
+/**
+ * 子が読み込みを待つ間は `fallback` を表示する。評価のたびに子を作り直して試すため、
+ * 読み込みが終われば子に切り替わる。待つ間に外れた子の state は残らない。
+ */
+function suspense(pass: Pass, node: VNode, before: Group | null): Instance {
+	const outer = pass.scope;
+	const scope: Scope = before?.scope ?? { parent: outer, dependencies: new Map() };
+
+	pass.scope = scope;
+
+	const instance = track(pass, scope, before !== null, () => {
+		const previous = before?.children ?? [];
+		const restore = mark(pass);
+		let children: Instance[];
+
+		try {
+			children = reconcileList(pass, previous, [node.props.children]);
+		} catch (error) {
+			if (!(error instanceof Suspended)) {
+				throw error;
+			}
+
+			restore();
+			pass.scope = scope;
+			error.wait();
+			children = reconcileList(pass, previous, [
+				{ type: Fragment, props: { children: node.props.fallback }, key: "velix-loading" },
+			]);
+		}
+
+		const hooks: Hooks = new Map();
+
+		return { kind: "group", type: node.type, key: node.key, hooks, children, node, scope };
+	});
+
+	pass.scope = outer;
+
+	return instance;
+}
+
 /** 要素の指定が変わらない部分から、予約された範囲だけを探して評価する。 */
 function revisit(pass: Pass, instance: Instance): Instance {
 	if (instance.kind === "empty" || instance.kind === "text") {
@@ -445,11 +490,18 @@ function revisit(pass: Pass, instance: Instance): Instance {
 		if (pass.stale.has(instance.scope)) {
 			return instance.node.type === ErrorBoundary
 				? boundary(pass, instance.node, instance)
-				: evaluate(pass, instance.node, instance);
+				: instance.node.type === Suspense
+					? suspense(pass, instance.node, instance)
+					: evaluate(pass, instance.node, instance);
 		}
 
 		if (!pass.path.has(instance.scope)) {
 			return instance;
+		}
+
+		// 子が読み込み待ちになった通知を依存に残せるよう、Suspense は全体を比べる。
+		if (instance.node.type === Suspense) {
+			return suspense(pass, instance.node, instance);
 		}
 
 		// 子だけを評価する場合の例外も受け止める。
@@ -502,6 +554,10 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 
 		if (node.type === ErrorBoundary) {
 			return boundary(pass, node, before);
+		}
+
+		if (node.type === Suspense) {
+			return suspense(pass, node, before);
 		}
 
 		if (node.type === Fragment) {

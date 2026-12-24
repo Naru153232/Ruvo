@@ -24,6 +24,26 @@ export type ErrorBoundaryProps = {
 /** 子の描画で投げられた例外を受け止める。`Fragment` と同じく実体は目印。 */
 export const ErrorBoundary: Component<ErrorBoundaryProps> = Symbol.for("velix.boundary") as never;
 
+export type SuspenseProps = {
+	children?: Child;
+	/** 子の読み込みが終わるまで代わりに表示する。 */
+	fallback: Child;
+};
+
+/** 子が読み込みを待つ間、`fallback` を表示する。`Fragment` と同じく実体は目印。 */
+export const Suspense: Component<SuspenseProps> = Symbol.for("velix.suspense") as never;
+
+/** 読み込みを待つ部品が投げる合図。一番近い `Suspense` が受け止める。 */
+export class Suspended extends Error {
+	/** 読み込みの完了を知らせる状態を読む。`Suspense` が呼んで、描き直しを受け取る。 */
+	readonly wait: () => void;
+
+	constructor(wait: () => void = () => {}) {
+		super("velix: 読み込みを待つ部品は <Suspense> の中に置いてください");
+		this.wait = wait;
+	}
+}
+
 /** JSX 要素を作る。 */
 export function jsx(type: VNode["type"], props: Record<string, any>, key?: Key): VNode {
 	return { type, props, key: key ?? null };

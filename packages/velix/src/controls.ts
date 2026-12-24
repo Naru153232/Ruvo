@@ -36,12 +36,25 @@ export type SliderProps = ViewProps & {
 
 export type ProgressProps = ViewProps & { value: number; max?: number };
 
+export type SkeletonProps = ViewProps & {
+	/** 横幅。数値は px。省略すると親の幅。 */
+	width?: number | string;
+	/** 1本の高さ。省略すると 16px。 */
+	height?: number | string;
+	/** 角の丸み(px)。丸い形は幅と高さの半分にする。 */
+	radius?: number;
+	/** 文字の行のように並べる本数。最後の行は短くする。 */
+	lines?: number;
+};
+
 /** 既定のクラスをアプリのクラスの前に付けて View を作る。 */
 function view(name: string, props: ViewProps): VNode {
 	const { class: given, className, ...rest } = props;
 	const names = [name, className ?? given].filter(Boolean).join(" ");
 
-	return jsx("view", { ...rest, class: names });
+	const { key, ...attributes } = rest;
+
+	return jsx("view", { ...attributes, class: names }, key);
 }
 
 /** 印と中身を持つ、押して切り替える部品を作る。 */
@@ -103,6 +116,42 @@ export const Spinner: Component<ViewProps> = (props) =>
 		...props,
 		children: view("velix-spinner-dot", {}),
 	});
+
+/** 読み込み中の内容の形を、点滅する面で先に示す。飾りなので読み上げない。 */
+export const Skeleton: Component<SkeletonProps> = (props) => {
+	const { width, height = 16, radius, lines = 1, style, ...rest } = props;
+	const box: Record<string, string | number> = { height: px(height) };
+
+	if (width !== undefined) {
+		box.width = px(width);
+	}
+
+	if (radius !== undefined) {
+		box["border-radius"] = px(radius);
+	}
+
+	if (lines <= 1) {
+		return view("velix-skeleton", {
+			"aria-hidden": true,
+			...rest,
+			style: typeof style === "string" ? style : { ...box, ...style },
+		});
+	}
+
+	const bars = Array.from({ length: lines }, (_, i) =>
+		view("velix-skeleton", {
+			key: i,
+			style: i === lines - 1 ? { ...box, width: "60%" } : box,
+		}),
+	);
+
+	return view("velix-skeleton-lines", { "aria-hidden": true, ...rest, style, children: bars });
+};
+
+/** 数値を px の長さにする。 */
+function px(value: number | string): string {
+	return typeof value === "number" ? `${value}px` : value;
+}
 
 /** 決まった大きさの画像。`src` には import した画像を渡す。 */
 export const Icon: Component<IconProps> = (props) => {
