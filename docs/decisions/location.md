@@ -17,12 +17,14 @@ Web の `getCurrentPosition` は一件だけ必要な場合に簡単に使えま
 
 ## Android の実装
 
-- [CLI](../../crates/velix-cli/src/config.rs) はアプリ専用 ID、`permissions.location` の `"approximate"` 指定、SDK の使用判定を組み合わせます。Android の同梱版には条件がそろうときだけ `ACCESS_COARSE_LOCATION` と測位クラスを加えます。正確な位置や背面用の権限は要求しません。[Android の位置権限](https://developer.android.com/develop/sensors-and-location/location/permissions)
+- [CLI](../../crates/velix-cli/src/config.rs) は SDK の使用判定だけで位置の権限を決めます。以前は `permissions.location` の指定も求めていましたが、利用者が追加の設定をしなくて済むように外しました（2026-12-24）。`velix/device` を名前空間で読み込むと全機能が含まれ、位置の権限も入ります。Android の同梱版には位置を使うときだけ `ACCESS_COARSE_LOCATION` と測位クラスを加えます。正確な位置や背面用の権限は要求しません。[Android の位置権限](https://developer.android.com/develop/sensors-and-location/location/permissions)
 - [Rust の受付処理](../../crates/velix-engine/src/location.rs) は形式、押下と依頼番号を検査します。端末側の番号を分離し、背面に移ったら SDK を経由しない入力も含めて中止します。[境界](../../crates/velix-platform/src/location.rs) で値を検証し、丸めた座標だけを JS に渡します。
 - [Android の測位](../../crates/velix-shell-android/location/ApproximateLocation.java) は許可後に操作可能な画面へ復帰してから測位を始めます。API 30 以降の `getCurrentLocation` と `CancellationSignal` を使用します。API 31 以降では有効な統合測位元を優先し、それ以外では有効なネットワーク測位元を使います。[Android LocationManager](https://developer.android.com/reference/android/location/LocationManager)
 - [同梱ファイルの検査](../../scripts/verify-android-location.ts) で利用の有無と明示設定を独立して確認します。共有の開発用ホストは位置の許可を持ちません。
 
 ## Android の開発版での扱い
+
+2026-12-24 に変更しました。利用者が追加の設定なしで開発中も位置を使えるように、共用の開発用 APK と iOS シミュレーターの開発用アプリに位置の権限を加えます。別のプロジェクトに許可を引き継がないように、CLI が起動のたびに許可を取り消します。macOS の開発版は取り消す手段がないため非対応のままです。以下は変更前の判断の記録です。
 
 `velix dev android` の開発用アプリは、どのプロジェクトでも同じ ID `dev.velix.shell` を使います。Android の許可はアプリの ID ごとに記録されるため、ここに位置の権限を加えると、あるアプリのために許可した位置を、次に起動した別のプロジェクトも確認なしで読めます。位置を使わないアプリも権限を持つことになり、[初期仕様の第 37 章](../initial-specification.md) の「不要なネイティブ権限を要求しない」に反します。
 

@@ -7,12 +7,14 @@ mod session;
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 use velix_android_package::{
-	Abi, AndroidSdk, ApkInputs, LIBRARY_FILE, NativeLibrary, PackagedApp, SHELL_PACKAGE,
+	Abi, AndroidSdk, ApkInputs, BundleSigning, LIBRARY_FILE, NativeLibrary, PackagedApp,
+	SHELL_PACKAGE,
 };
 
 use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
 use crate::config::WidgetSize;
+use crate::signing::AndroidRelease;
 
 /// 予約した通知の表示と、再起動後の予約し直しを受け持つ。ほかのアプリからは呼べない。
 const NOTIFICATION_RECEIVER: &str = r#"<receiver
@@ -29,9 +31,21 @@ pub struct Android {
 	sdk: AndroidSdk,
 	device: Option<emulator::Device>,
 	abi: Abi,
+	/// ストア向けに AAB を作るときの署名の指定。
+	release: Option<AndroidRelease>,
 }
 
 impl Android {
+	/// ストアが求める arm64 の AAB を作る。端末は使わない。
+	pub fn release(release: AndroidRelease) -> Result<Self> {
+		Ok(Self {
+			sdk: AndroidSdk::find()?,
+			device: None,
+			abi: Abi::Arm64,
+			release: Some(release),
+		})
+	}
+
 	/// SDK を先に検査してから、dev のときだけ指定された仮想端末を起動する。
 	pub fn new(options: Option<&LaunchOptions>) -> Result<Self> {
 		let sdk = AndroidSdk::find()?;
@@ -57,7 +71,12 @@ impl Android {
 				Abi::X86_64
 			});
 
-		Ok(Self { sdk, device, abi })
+		Ok(Self {
+			sdk,
+			device,
+			abi,
+			release: None,
+		})
 	}
 }
 
@@ -258,22 +277,54 @@ impl Driver for Android {
 		let has_resources =
 			app.branding.icon.is_some() || app.branding.splash.is_some() || !widgets.is_empty();
 
+		let libraries = [NativeLibrary {
+			abi: self.abi,
+			path: &artifact.join(LIBRARY_FILE),
+		}];
+		let shell = source.join("crates").join(SHELL_PACKAGE);
+		let dex = artifact.join("classes.dex");
+
+		if let Some(release) = &self.release {
+			manifest = manifest.replace(
+				"android:versionCode=\"1\"",
+				&format!("android:versionCode=\"{}\"", release.build_number),
+			);
+		}
+
+		let packaged = PackagedApp {
+			script: app.js.as_bytes(),
+			resources: &app.resources,
+			manifest: &manifest,
+			dex: &dex,
+			res: has_resources.then(|| res.path()),
+		};
+
+		if let Some(release) = &self.release {
+			self.sdk.bundle_app(
+				&ApkInputs {
+					shell: &shell,
+					libraries: &libraries,
+					output: &staging.join("Velix.aab"),
+				},
+				packaged,
+				release.bundletool.as_deref(),
+				BundleSigning {
+					keystore: &release.keystore,
+					alias: &release.alias,
+					store_password_env: release.store_password_env,
+					key_password_env: release.key_password_env,
+				},
+			)?;
+			return Ok(());
+		}
+
 		self.sdk.package_app(
 			&ApkInputs {
-				shell: &source.join("crates").join(SHELL_PACKAGE),
-				libraries: &[NativeLibrary {
-					abi: self.abi,
-					path: &artifact.join(LIBRARY_FILE),
-				}],
+				shell: &shell,
+				libraries: &libraries,
 				output: &staging.join("Velix.apk"),
 			},
-			PackagedApp {
-				script: app.js.as_bytes(),
-				resources: &app.resources,
-				manifest: &manifest,
-				dex: &artifact.join("classes.dex"),
-				res: has_resources.then(|| res.path()),
-			},
+			packaged,
 		)?;
 		eprintln!(
 			"{} 用 APK はローカル確認用の鍵で署名しています",

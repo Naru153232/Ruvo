@@ -141,6 +141,10 @@ export default function App() {
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `types/velix/`、Velix のリポジトリでは `packages/velix/src/` です。推測で props を足さないでください。
 
+ストアに提出するファイルは `velix build android --release` と `velix build ios --release` で作る（`docs/use/release.md`）。
+
+権限は import した SDK から `velix build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `velix.config.ts` の `permissions.messages` で変えられる。
+
 ## 確認
 
 `velix check` で型と構文を確認します。

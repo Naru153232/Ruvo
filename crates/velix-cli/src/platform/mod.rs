@@ -12,6 +12,8 @@ mod apple_widgets;
 mod desktop;
 mod http;
 mod ios;
+mod ios_release;
+mod permissions;
 mod web;
 
 use std::path::{Path, PathBuf};
@@ -20,6 +22,7 @@ use std::process::ExitStatus;
 use anyhow::{Result, bail};
 
 use crate::cache::{Build, Toolchain};
+use crate::signing::Release;
 
 /// `velix dev <platform>` の指定。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, serde::Deserialize)]
@@ -130,8 +133,21 @@ impl Platform {
 			Platform::Headless => Ok(desktop("velix-shell-headless")),
 			Platform::Web => Ok(Box::new(web::Web)),
 			Platform::Android => Ok(Box::new(android::Android::new(options)?)),
-			Platform::Ios if cfg!(target_os = "macos") => Ok(Box::new(ios::Ios)),
+			Platform::Ios if cfg!(target_os = "macos") => {
+				Ok(Box::new(ios::Ios { release: None }))
+			}
 			Platform::Ios => bail!("ios は macOS 上でのみ実行できます"),
+		}
+	}
+
+	/// ストア向けのドライバー。端末の起動はしない。
+	pub fn release_driver(self, release: &Release) -> Result<Box<dyn Driver>> {
+		match release {
+			Release::Android(release) => Ok(Box::new(android::Android::release(release.clone())?)),
+			Release::Ios(release) if cfg!(target_os = "macos") => Ok(Box::new(ios::Ios {
+				release: Some(release.clone()),
+			})),
+			Release::Ios(_) => bail!("ios は macOS 上でのみ実行できます"),
 		}
 	}
 }
