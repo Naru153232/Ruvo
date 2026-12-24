@@ -7,7 +7,48 @@ use velix_desktop::Conditions;
 
 /// 予約のスレッドが使う調べ方を返す。
 pub fn conditions() -> Conditions {
-	Conditions { online, on_power }
+	Conditions {
+		online,
+		on_power,
+		battery,
+		low_power,
+	}
+}
+
+/// 本体の電池の残量と状態。電池がなければ残量は None。
+fn battery() -> (Option<f64>, &'static str) {
+	let Ok(entries) = fs::read_dir("/sys/class/power_supply") else {
+		return (None, "unknown");
+	};
+
+	for entry in entries.flatten() {
+		let path = entry.path();
+
+		if read(&path, "type") != "Battery" || read(&path, "scope") == "Device" {
+			continue;
+		}
+
+		let level = read(&path, "capacity")
+			.parse::<f64>()
+			.ok()
+			.map(|percent| (percent / 100.0).clamp(0.0, 1.0));
+		let state = match read(&path, "status").as_str() {
+			"Charging" => "charging",
+			"Full" => "full",
+			"Discharging" | "Not charging" => "unplugged",
+			_ => "unknown",
+		};
+
+		return (level, state);
+	}
+
+	(None, "unknown")
+}
+
+/// ファームウェアの電力の方針が省電力か。分からなければ false。
+fn low_power() -> bool {
+	fs::read_to_string("/sys/firmware/acpi/platform_profile")
+		.is_ok_and(|profile| profile.trim() == "low-power")
 }
 
 /// 外へ出る標準の経路があるか。通信はしない。

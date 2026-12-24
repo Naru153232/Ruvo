@@ -22,6 +22,8 @@ pub mod keyboard;
 pub mod mouse;
 #[cfg(feature = "native")]
 mod native;
+#[cfg(feature = "native")]
+mod system;
 #[cfg(feature = "network")]
 mod network;
 #[cfg(feature = "notifications")]

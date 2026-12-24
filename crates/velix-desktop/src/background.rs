@@ -35,6 +35,10 @@ pub struct Conditions {
 	pub online: fn() -> bool,
 	/// 電源につながっているか。電池のない PC では true。
 	pub on_power: fn() -> bool,
+	/// 電池の残量 (0 から 1、電池がなければ None) と状態の名前。`velix/system` で使う。
+	pub battery: fn() -> (Option<f64>, &'static str),
+	/// 省電力の設定が有効か。
+	pub low_power: fn() -> bool,
 }
 
 static CONDITIONS: OnceLock<Conditions> = OnceLock::new();
@@ -60,6 +64,7 @@ struct Scheduler {
 
 /// 条件の調べ方を決める。最初の予約より前に一度だけ呼ぶ。
 pub(crate) fn set_conditions(conditions: Conditions) {
+	crate::system::set_conditions(conditions);
 	let _ = CONDITIONS.set(conditions);
 }
 

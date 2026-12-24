@@ -53,8 +53,8 @@ pub(super) fn add(
 		.native
 		.names()
 		.into_iter()
-		// macOS で動くのはバックグラウンド処理だけ。
-		.filter(|name| !macos || *name == "background")
+		// macOS で動くのはバックグラウンド処理と端末の状態だけ。
+		.filter(|name| !macos || *name == "background" || *name == "system")
 		.collect();
 	let has_code = data.code.is_some_and(uses_swift);
 
@@ -180,11 +180,16 @@ fn install(
 
 	files.push(own("Bridge.swift")?);
 
-	for (_, list, kind) in MODULES.iter().filter(|(name, _, _)| names.contains(name)) {
+	for (module, list, kind) in MODULES.iter().filter(|(name, _, _)| names.contains(name)) {
 		constructors.push(format!("{kind}()"));
 
 		for file in *list {
-			let file = if macos { "MacBackground.swift" } else { file };
+			// macOS は UIKit がないので、別の実装を使う。
+			let file = match (macos, *module) {
+				(true, "system") => "MacSystem.swift",
+				(true, _) => "MacBackground.swift",
+				_ => file,
+			};
 
 			files.push(own(file)?);
 		}

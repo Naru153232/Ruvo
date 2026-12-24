@@ -40,4 +40,7 @@ export default function App() {
 - 端末にセンサーや OS の版が足りないときは `onError` に理由が届きます。
 - `velix/events` を import すると、動きと端末の状態の機能がアプリに入ります。歩数と気圧には許可が要ります。
 - iOS の `velix dev ios` の開発用アプリではセンサーと端末の状態は使えません。`velix build ios` で使います。
+- 加速度の符号は iOS と Android でそろえています。Web はブラウザによって異なります。
+- `proximity` は iPhone では近づくと画面が消えます。`volume` の Android と iOS の値は再生の音量です。
+- macOS の `velix dev macos` の開発用アプリでは端末の状態は使えません。`velix build macos` で使います。
 - ビルド、テスト、画面や実機での確認はまだしていません。
