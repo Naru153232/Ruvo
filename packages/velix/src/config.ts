@@ -61,6 +61,15 @@ export interface Config {
 	 * `NSMicrophoneUsageDescription` などの説明を書く。
 	 */
 	infoPlist?: Readonly<Record<string, string | boolean | readonly string[]>>;
+	/**
+	 * 自分で書いたネイティブコードが使う外部ライブラリ。書いたアプリだけが取得する。
+	 */
+	dependencies?: {
+		/** Maven の座標。`"com.squareup.okhttp3:okhttp:4.12.0"` の形。Gradle が必要。 */
+		android?: readonly string[];
+		/** NuGet のパッケージ名と版。nuget.exe が必要。 */
+		windows?: Readonly<Record<string, string>>;
+	};
 	development?: {
 		hotReload?: boolean;
 		preserveState?: boolean;
