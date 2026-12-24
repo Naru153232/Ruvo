@@ -168,6 +168,7 @@ fn install(
 	let code = code.filter(|code| uses_swift(code));
 	let sources = source.join("crates/velix-native-apple/swift");
 	let mut constructors = Vec::new();
+	let mut views = Vec::new();
 	let mut files = Vec::new();
 	// 同じ名前のファイルは一緒にコンパイルできないので、アプリのファイルと重ならない名前にする。
 	let own = |name: &str| -> Result<PathBuf> {
@@ -198,6 +199,7 @@ fn install(
 		let adapters = work.path().join("_velix_Adapters.swift");
 
 		constructors.extend(swift::constructors(code));
+		views = swift::views(code);
 		fs::write(&adapters, swift::adapters(code))?;
 		files.push(adapters);
 		files.push(own("Velix.swift")?);
@@ -206,7 +208,7 @@ fn install(
 
 	let registry = work.path().join("_velix_Registry.swift");
 
-	fs::write(&registry, registry_source(&constructors))?;
+	fs::write(&registry, registry_source(&constructors, &views))?;
 	files.push(registry);
 	fs::create_dir_all(library.parent().unwrap_or(&folder))?;
 	compile(
@@ -234,16 +236,25 @@ fn install(
 }
 
 /// 組み込む機能の一覧を返す Swift の関数を作る。
-fn registry_source(constructors: &[String]) -> String {
+fn registry_source(constructors: &[String], views: &[String]) -> String {
 	let list: String = constructors
 		.iter()
 		.map(|item| format!("\t\t{item},\n"))
 		.collect();
 
+	// 空の辞書は `[:]` と書く。
+	let views = if views.is_empty() {
+		"[:]".to_owned()
+	} else {
+		format!("[\n\t\t{},\n\t]", views.join(",\n\t\t"))
+	};
+
 	format!(
 		"// アプリが使う OS 固有の機能の一覧。CLI が作る。\n\
 		 func velixModules() -> [NativeModule] {{\n\
-		 \treturn [\n{list}\t]\n}}\n"
+		 \treturn [\n{list}\t]\n}}\n\n\
+		 func velixViews() -> [String: () -> ViewBox] {{\n\
+		 \treturn {views}\n}}\n"
 	)
 }
 

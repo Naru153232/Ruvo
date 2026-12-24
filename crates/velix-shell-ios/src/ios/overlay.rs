@@ -1,23 +1,37 @@
-//! 動画の再生を、描画面の上の要素の位置に重ねる。
+//! 動画の再生とアプリの UI 部品を、描画面の上の要素の位置に重ねる。
 //!
-//! 要素ごとに、見える範囲で切り抜くビューを置き、その中に AVPlayerLayer を要素の枠で置く。
-//! ビューは触れても入力を受けず、下の描画面に渡す。
+//! 要素ごとに、見える範囲で切り抜くビューを置き、その中に AVPlayerLayer か部品のビューを要素の枠で
+//! 置く。動画のビューは触れても入力を受けず、下の描画面に渡す。部品のビューは操作を受ける。
 
 use std::collections::HashMap;
 
 use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_quartz_core::CALayer;
 use objc2_ui_kit::UIView;
-use velix_platform::{NodeId, Overlay, Rect};
+use velix_platform::{NodeId, Overlay, OverlayContent, Rect};
 
 use super::controller::RootController;
+use super::platform::OverlayLayer;
+
+/// 表示している中身。
+enum Content {
+	#[cfg(feature = "video")]
+	Video(Retained<objc2_quartz_core::CALayer>),
+	#[cfg(feature = "native")]
+	Native {
+		/// 部品本体。破棄すると Swift 側も解放する。
+		handle: velix_native_apple::ViewHandle,
+		/// 最後に渡した値。同じなら渡し直さない。
+		data: String,
+		view: Option<Retained<UIView>>,
+	},
+}
 
 /// 表示している一組。
 struct Shown {
 	clip: Retained<UIView>,
-	layer: Retained<CALayer>,
+	content: Content,
 }
 
 /// 要素ごとの表示。
@@ -34,12 +48,12 @@ fn cg_rect(rect: Rect) -> CGRect {
 	)
 }
 
-/// 入力を受けない、切り抜くだけのビューを作る。
-fn clip_view(mtm: MainThreadMarker) -> Retained<UIView> {
+/// 切り抜くだけのビューを作る。`interactive` は、中の部品が操作を受けるか。
+fn clip_view(mtm: MainThreadMarker, interactive: bool) -> Retained<UIView> {
 	let view = UIView::initWithFrame(UIView::alloc(mtm), CGRect::ZERO);
 
 	view.setClipsToBounds(true);
-	view.setUserInteractionEnabled(false);
+	view.setUserInteractionEnabled(interactive);
 	view
 }
 
@@ -52,36 +66,127 @@ impl RootController {
 		let mut next = HashMap::new();
 
 		for (overlay, layer) in list {
-			let mut shown = views.shown.remove(&overlay.node).unwrap_or_else(|| {
-				let clip = clip_view(mtm);
+			let old = views.shown.remove(&overlay.node);
+			let Some(mut shown) = old.or_else(|| create(mtm, &overlay, &layer)) else {
+				continue;
+			};
 
-				parent.addSubview(&clip);
-				Shown {
-					clip,
-					layer: layer.clone(),
-				}
-			});
-
-			if shown.layer != layer || layer.superlayer().is_none() {
-				shown.layer.removeFromSuperlayer();
-				shown.clip.layer().addSublayer(&layer);
-				shown.layer = layer;
+			if shown.clip.superview().is_none() {
+				parent.addSubview(&shown.clip);
 			}
 
+			update(&mut shown, &overlay, &layer);
 			place(&shown, &overlay);
 			next.insert(overlay.node, shown);
 		}
 
 		for (_, shown) in views.shown.drain() {
-			shown.layer.removeFromSuperlayer();
-			shown.clip.removeFromSuperview();
+			remove(shown);
 		}
 
 		views.shown = next;
 	}
 }
 
-/// 切り抜きのビューを見える範囲に、レイヤーを要素の枠に置く。
+/// 新しい表示を作る。部品を組み込んでいなければ None。
+fn create(mtm: MainThreadMarker, overlay: &Overlay, layer: &OverlayLayer) -> Option<Shown> {
+	match &overlay.content {
+		OverlayContent::Video { .. } => {
+			#[cfg(feature = "video")]
+			{
+				let layer = layer.clone()?;
+				let clip = clip_view(mtm, false);
+
+				clip.layer().addSublayer(&layer);
+				Some(Shown {
+					clip,
+					content: Content::Video(layer),
+				})
+			}
+			#[cfg(not(feature = "video"))]
+			{
+				let _ = layer;
+				None
+			}
+		}
+		OverlayContent::Native { module, .. } => {
+			#[cfg(feature = "native")]
+			{
+				Some(Shown {
+					clip: clip_view(mtm, true),
+					content: Content::Native {
+						handle: velix_native_apple::ViewHandle::create(module)?,
+						data: String::new(),
+						view: None,
+					},
+				})
+			}
+			#[cfg(not(feature = "native"))]
+			{
+				let _ = module;
+				None
+			}
+		}
+	}
+}
+
+/// 中身の変化を反映する。
+fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
+	match &mut shown.content {
+		#[cfg(feature = "video")]
+		Content::Video(current) => {
+			if let Some(layer) = layer
+				&& (current != layer || layer.superlayer().is_none())
+			{
+				current.removeFromSuperlayer();
+				shown.clip.layer().addSublayer(layer);
+				*current = layer.clone();
+			}
+		}
+		#[cfg(feature = "native")]
+		Content::Native { handle, data, view } => {
+			let _ = layer;
+			let OverlayContent::Native { data: latest, .. } = &overlay.content else {
+				return;
+			};
+
+			if data == latest {
+				return;
+			}
+
+			data.clone_from(latest);
+
+			let Some(pointer) = handle.update(latest) else {
+				return;
+			};
+			// SAFETY: Swift は部品が持ち続ける UIView を返す。ここで参照を一つ増やして保持する。
+			let next = unsafe { Retained::retain(pointer.cast::<UIView>()) };
+
+			if let Some(next) = next
+				&& view.as_ref() != Some(&next)
+			{
+				if let Some(old) = view.take() {
+					old.removeFromSuperview();
+				}
+
+				shown.clip.addSubview(&next);
+				*view = Some(next);
+			}
+		}
+	}
+}
+
+/// 画面から外す。
+fn remove(shown: Shown) {
+	#[cfg(feature = "video")]
+	if let Content::Video(layer) = &shown.content {
+		layer.removeFromSuperlayer();
+	}
+
+	shown.clip.removeFromSuperview();
+}
+
+/// 切り抜きのビューを見える範囲に、中身を要素の枠に置く。
 fn place(shown: &Shown, overlay: &Overlay) {
 	let clip = overlay.clip;
 	let frame = overlay.frame;
@@ -94,9 +199,21 @@ fn place(shown: &Shown, overlay: &Overlay) {
 
 	shown.clip.setHidden(!overlay.visible);
 	shown.clip.setFrame(cg_rect(clip));
-	// 位置を変えるたびに動きが付かないよう、暗黙のアニメーションを止める。
-	objc2_quartz_core::CATransaction::begin();
-	objc2_quartz_core::CATransaction::setDisableActions(true);
-	shown.layer.setFrame(cg_rect(inside));
-	objc2_quartz_core::CATransaction::commit();
+
+	match &shown.content {
+		#[cfg(feature = "video")]
+		Content::Video(layer) => {
+			// 位置を変えるたびに動きが付かないよう、暗黙のアニメーションを止める。
+			objc2_quartz_core::CATransaction::begin();
+			objc2_quartz_core::CATransaction::setDisableActions(true);
+			layer.setFrame(cg_rect(inside));
+			objc2_quartz_core::CATransaction::commit();
+		}
+		#[cfg(feature = "native")]
+		Content::Native { view, .. } => {
+			if let Some(view) = view {
+				view.setFrame(cg_rect(inside));
+			}
+		}
+	}
 }

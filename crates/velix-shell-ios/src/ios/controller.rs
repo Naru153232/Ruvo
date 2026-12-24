@@ -63,7 +63,7 @@ pub struct Ivars {
 	/// 表示した文字の選択と、そのつまみ。
 	pub selection: Selection,
 	/// 描画面の上に重ねた動画。
-	#[cfg(feature = "video")]
+	#[cfg(any(feature = "video", feature = "native"))]
 	pub overlays: RefCell<super::overlay::OverlayViews>,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
@@ -357,7 +357,7 @@ impl RootController {
 			picker: RefCell::new(None),
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
-			#[cfg(feature = "video")]
+			#[cfg(any(feature = "video", feature = "native"))]
 			overlays: RefCell::default(),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),

@@ -14,6 +14,10 @@ package dev.velix;
 import android.app.Activity;
 import android.content.Context;
 import android.util.Base64;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -69,6 +73,10 @@ public final class VelixBridge {
 			names.put(row[0]);
 		}
 
+		for (String[] row : NativeTable.VIEWS) {
+			names.put(row[0]);
+		}
+
 		return names.toString();
 	}
 
@@ -86,6 +94,7 @@ public final class VelixBridge {
 
 		activity = new WeakReference<>(null);
 		listener = null;
+		SHOWN.clear();
 		// 画面を持つインスタンスを残さず、次の画面で作り直す。
 		WORKER.execute(INSTANCES::clear);
 	}
@@ -94,6 +103,138 @@ public final class VelixBridge {
 	public static void start(long token, String module, String method, String args,
 			BiConsumer<Long, String> done) {
 		WORKER.execute(() -> done.accept(token, run(module, method, args)));
+	}
+
+	/** 画面に置いた部品。UI スレッドだけで使う。 */
+	private static final Map<Long, Shown> SHOWN = new HashMap<>();
+
+	private static final class Shown {
+		final FrameLayout clip;
+		final NativeView<Object> component;
+		final View view;
+		final String module;
+		String data = "";
+
+		Shown(FrameLayout clip, NativeView<Object> component, View view, String module) {
+			this.clip = clip;
+			this.component = component;
+			this.view = view;
+			this.module = module;
+		}
+	}
+
+	/** 一覧に合わせて部品を作り、動かし、外す。`anchor` は描画面で、同じ親に重ねる。 */
+	public static void views(View anchor, String json) {
+		ViewGroup parent = (ViewGroup) anchor.getParent();
+		float density = anchor.getResources().getDisplayMetrics().density;
+		Set<Long> seen = new HashSet<>();
+
+		if (parent == null) {
+			return;
+		}
+
+		try {
+			JSONArray items = new JSONArray(json);
+
+			for (int index = 0; index < items.length(); index++) {
+				JSONObject item = items.getJSONObject(index);
+				long node = item.getLong("node");
+				Shown shown = SHOWN.get(node);
+
+				if (shown == null) {
+					shown = create(anchor.getContext(), item);
+
+					if (shown == null) {
+						continue;
+					}
+
+					parent.addView(shown.clip);
+					SHOWN.put(node, shown);
+				}
+
+				seen.add(node);
+				update(shown, item.getString("data"));
+				place(shown, anchor, item, density);
+			}
+		} catch (JSONException | ReflectiveOperationException | RuntimeException failure) {
+			// アプリの部品の失敗でホストを止めない。
+			Log.e("velix", "UI 部品を表示できません: " + failure.getClass().getSimpleName());
+		}
+
+		Iterator<Map.Entry<Long, Shown>> entries = SHOWN.entrySet().iterator();
+
+		while (entries.hasNext()) {
+			Map.Entry<Long, Shown> entry = entries.next();
+
+			if (!seen.contains(entry.getKey())) {
+				parent.removeView(entry.getValue().clip);
+				entries.remove();
+			}
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Shown create(Context context, JSONObject item)
+			throws JSONException, ReflectiveOperationException {
+		String module = item.getString("module");
+
+		for (String[] row : NativeTable.VIEWS) {
+			if (!row[0].equals(module)) {
+				continue;
+			}
+
+			NativeView<Object> component = (NativeView<Object>) create(Class.forName(row[1]));
+			int instance = new JSONObject(item.getString("data")).getInt("instance");
+			View view = component.create(context, new NativeView.Events(row[1], instance));
+			FrameLayout clip = new FrameLayout(context);
+
+			clip.setClipChildren(true);
+			clip.addView(view);
+			return new Shown(clip, component, view, module);
+		}
+
+		return null;
+	}
+
+	private static void update(Shown shown, String data)
+			throws JSONException, ReflectiveOperationException {
+		if (shown.data.equals(data)) {
+			return;
+		}
+
+		shown.data = data;
+
+		Type type = ((ParameterizedType) shown.component.getClass().getGenericSuperclass())
+				.getActualTypeArguments()[0];
+
+		shown.component.update(shown.view, read(new JSONObject(data).getJSONObject("props"), type));
+	}
+
+	private static void place(Shown shown, View anchor, JSONObject item, float density)
+			throws JSONException {
+		int[] frame = pixels(item.getJSONArray("frame"), density);
+		int[] clip = pixels(item.getJSONArray("clip"), density);
+		FrameLayout.LayoutParams outer = new FrameLayout.LayoutParams(clip[2], clip[3]);
+		FrameLayout.LayoutParams inner = new FrameLayout.LayoutParams(frame[2], frame[3]);
+
+		outer.leftMargin = anchor.getLeft() + clip[0];
+		outer.topMargin = anchor.getTop() + clip[1];
+		inner.leftMargin = frame[0] - clip[0];
+		inner.topMargin = frame[1] - clip[1];
+		shown.clip.setLayoutParams(outer);
+		shown.view.setLayoutParams(inner);
+		shown.clip.setVisibility(item.getBoolean("visible") ? View.VISIBLE : View.INVISIBLE);
+	}
+
+	/** x、y、幅、高さを画素にする。 */
+	private static int[] pixels(JSONArray values, float density) throws JSONException {
+		int[] result = new int[4];
+
+		for (int index = 0; index < result.length; index++) {
+			result[index] = Math.round((float) values.getDouble(index) * density);
+		}
+
+		return result;
 	}
 
 	static Activity activity() {

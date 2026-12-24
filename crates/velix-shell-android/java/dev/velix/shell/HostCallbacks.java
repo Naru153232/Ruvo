@@ -101,6 +101,9 @@ interface HostCallbacks {
 	/** 描画面の上に重ねる表示を置き換える。並びは velix-platform の Overlay::encode と同じ。 */
 	void setOverlays(double[] values);
 
+	/** アプリの UI 部品の一覧を置き換える。座標は論理ピクセルの JSON。 */
+	void setNativeViews(String json);
+
 	/** 指定した種類の触覚フィードバックをビューに依頼する。 */
 	boolean impact(int style);
 

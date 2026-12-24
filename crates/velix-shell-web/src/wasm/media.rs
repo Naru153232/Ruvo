@@ -65,7 +65,8 @@ pub fn control(id: u64, command: MediaCommand) {
 pub fn set_overlays(overlays: &[velix_platform::Overlay]) {
 	let values: Vec<f64> = overlays
 		.iter()
-		.flat_map(|overlay| overlay.encode(1.0))
+		.filter_map(|overlay| overlay.encode(1.0))
+		.flatten()
 		.collect();
 
 	// SAFETY: 配列は呼び出しの間だけ有効な借用で、JS は戻る前に写し取る。

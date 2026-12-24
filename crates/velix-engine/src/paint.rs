@@ -237,6 +237,7 @@ impl Painter<'_> {
 				"image" | "svg" => self.image(node, style, rect),
 				"canvas" => self.canvas(node, style, rect),
 				"video" => self.video(id, node, rect),
+				"native" => self.native_view(id, node, rect),
 				_ => {}
 			}
 		}
@@ -311,6 +312,24 @@ impl Painter<'_> {
 				.get("controls")
 				.and_then(serde_json::Value::as_bool)
 				== Some(true),
+		};
+		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
+
+		self.overlays
+			.add(id, content, content_rect(node, rect), screen);
+	}
+
+	/// ネイティブの部品の中身の枠に、OS の表示を重ねる。
+	fn native_view(&mut self, id: NodeId, node: &Node, rect: Rect) {
+		let Some(element) = node.element() else {
+			return;
+		};
+		let (Some(module), Some(data)) = (element.text("view"), element.text("data")) else {
+			return;
+		};
+		let content = velix_platform::OverlayContent::Native {
+			module: module.to_owned(),
+			data: data.to_owned(),
 		};
 		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
 

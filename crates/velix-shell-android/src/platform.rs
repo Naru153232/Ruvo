@@ -242,15 +242,43 @@ impl Platform for AndroidPlatform {
 		self.services.control_media(id, command);
 	}
 
-	/// 動画の表示の位置を Java に渡す。画素への変換は Java が行う。
-	#[cfg(feature = "video")]
+	/// 重ねる表示の位置を Java に渡す。画素への変換は Java が行う。
+	#[cfg(any(feature = "video", feature = "native"))]
 	fn set_overlays(&mut self, overlays: &[velix_platform::Overlay]) {
-		let values: Vec<f64> = overlays
-			.iter()
-			.flat_map(|overlay| overlay.encode(1.0))
-			.collect();
+		#[cfg(feature = "video")]
+		{
+			let values: Vec<f64> = overlays
+				.iter()
+				.filter_map(|overlay| overlay.encode(1.0))
+				.flatten()
+				.collect();
 
-		self.services.set_overlays(&values);
+			self.services.set_overlays(&values);
+		}
+
+		#[cfg(feature = "native")]
+		{
+			let box_of = |r: velix_platform::Rect| [r.x, r.y, r.width, r.height];
+			let views: Vec<serde_json::Value> = overlays
+				.iter()
+				.filter_map(|overlay| match &overlay.content {
+					velix_platform::OverlayContent::Native { module, data } => {
+						Some(serde_json::json!({
+							"node": overlay.node,
+							"module": module,
+							"data": data,
+							"frame": box_of(overlay.frame),
+							"clip": box_of(overlay.clip),
+							"visible": overlay.visible,
+						}))
+					}
+					velix_platform::OverlayContent::Video { .. } => None,
+				})
+				.collect();
+
+			self.services
+				.set_native_views(&serde_json::Value::Array(views).to_string());
+		}
 	}
 
 	/// 同梱時に位置取得を選んだホストでのみ Java の機能を確認する。
