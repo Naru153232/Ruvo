@@ -97,6 +97,11 @@ impl Platform for HeadlessPlatform {
 		true
 	}
 
+	/// SVG を描画命令に直す。
+	fn read_svg(&mut self, data: &[u8]) -> Option<Result<velix_platform::VectorImage, String>> {
+		Some(velix_svg::parse(data))
+	}
+
 	/// 解放する画像を覚える。
 	fn release_image(&mut self, id: ImageId) {
 		self.requests.borrow_mut().released.push(id);

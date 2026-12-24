@@ -65,6 +65,7 @@ impl RootController {
 				let state = self.ivars().lifecycle.get();
 
 				self.send(Event::Lifecycle(state));
+				self.flush_links();
 			}
 			Err(error) => {
 				self.show_status(Some(&format!("Engineを起動できません: {}", error.message)));

@@ -70,6 +70,12 @@ pub trait Platform {
 	/// `None` を渡す。モバイルはつまみとコピーのメニューを出すために使う。
 	fn set_text_selection(&mut self, _selection: Option<TextSelection>) {}
 
+	/// 入力欄の中の文字も、指の長押しで選ぶか。`true` なら [`Self::set_text_selection`] で両端を伝える。
+	/// 何も選んでいないときは両端が同じ矩形になるので、つまみを出さず、貼り付けなどのメニューだけを出す。
+	fn edits_text_by_touch(&self) -> bool {
+		false
+	}
+
 	/// 指の長押しで文字を選ぶか。つまみとコピーのメニューを出せるホストだけが `true` を返す。
 	fn selects_text_by_touch(&self) -> bool {
 		false
@@ -235,6 +241,12 @@ pub trait Platform {
 	/// 形式を読めないなど、後から結果を返せないときは `false` を返す。
 	fn load_image_data(&mut self, _id: ImageId, _data: &[u8]) -> bool {
 		false
+	}
+
+	/// SVG を描画命令に直す。`None` なら、[`Self::load_image_data`] に渡す。
+	/// SVG を自分で描けるブラウザ以外のホストは、`velix-svg` を呼ぶ。
+	fn read_svg(&mut self, _data: &[u8]) -> Option<Result<crate::VectorImage, String>> {
+		None
 	}
 
 	/// 使わなくなった画像を解放する。

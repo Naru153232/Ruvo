@@ -8,7 +8,7 @@
 
 | 要素 | 属性 |
 |---|---|
-| `Canvas`(実装済み) | `commands`(矩形、角丸、線、円、文字、画像の描画命令の配列)、`onPointer*` |
+| `Canvas`(実装済み) | `commands`(矩形、円、線、多角形、曲線、文字、画像の命令の配列)、`onPointer*` |
 | `Video` | `src`、`autoPlay`、`loop`、`muted`、`controls`、`onPlay`、`onPause`、`onEnded`、`onError` |
 | `WebView` | `src`(https の URL)、`allowedOrigins`、`onLoad`、`onError`、`onMessage` |
 
@@ -27,13 +27,17 @@
 
 ## Canvas の決定
 
-- 図形は、Engine が今ある描画命令(塗り、輪、四角形、画像、文字)に変えます。描画命令の種類を増やさないので、ホストの変更はなく、どの描画先でも同じ形になります。
-- その代わり、曲線、多角形、図形のグラデーションはありません。必要になったら、パスの描画命令をすべての描画先に加えます。
+- 四角形と円は、今ある描画命令(塗り、輪)に変えます。曲線、多角形、線、破線は、共通のパスの命令 `Command::Path` と `Command::Stroke` で描きます。SVG の表示も同じ命令を使えます。
+- 円形のグラデーションは `Brush::Radial` です。横と縦の半径を持つので、CSS の楕円の `radial-gradient()` にも使えます。
+- 円弧は Engine が曲線に変え、描画先には直線と曲線だけを渡します。
+- macOS、iOS、Android、Linux、ヘッドレスは共通の CPU の描画を使います。Web は Canvas 2D の同じ機能に渡します。端の画素は、描画先のアンチエイリアスの違いで少し変わります。
+- グラデーションの途中の色は、CSS と同じく透明度を掛けてから混ぜます。Canvas 2D は掛けずに混ぜるため、Web では透明度の違う色の間を 16 に分けて近づけます。線形グラデーションの CSS の背景にも効きます。
+- Canvas 2D では、線に変形したグラデーションを使うと太さも変わります。円形のグラデーションの線は、別の描画対象に引いてから色を付けます。
 - 画像は、SDK が見えない `image` を中に置いて読み込みます。解放と差し替えは `image` と同じ処理を使います。
 - 図形の文字には OS の文字サイズの倍率を掛けません。座標で合わせた図形とずれるためです。
 - 描けない命令は飛ばし、残りを描きます。座標と長さは絶対値 1,000,000 まで、命令は 20,000 件までです。
 
-[命令の検証](../../crates/velix-engine/src/canvas.rs) ・ [描画](../../crates/velix-engine/src/paint/canvas.rs) ・ [SDK](../../packages/velix/src/canvas.ts) ・ [使い方](../use/canvas.md)
+[命令の検証](../../crates/velix-engine/src/canvas.rs) ・ [パスの読み取り](../../crates/velix-engine/src/vector.rs) ・ [描画](../../crates/velix-engine/src/paint/canvas.rs) ・ [SDK](../../packages/velix/src/canvas.ts) ・ [使い方](../use/canvas.md)
 
 ## 進める順
 

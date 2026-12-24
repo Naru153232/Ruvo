@@ -87,13 +87,16 @@ function connectInput(host, canvas, textInput, selection) {
 	const isApple = /Mac|iPhone|iPad/.test(navigator.platform);
 
 	watchPointer(canvas, {
-		onPointer: ({ phase, id, kind, x, y, button, modifiers }) => {
+		onPointer: ({ phase, id, kind, x, y, button, modifiers, pressure, tiltX, tiltY }) => {
+			const pen = [pressure, tiltX, tiltY];
+
 			selection.handlePointer(kind, phase);
-			host.run("velix_pointer", phase, id, kind, x, y, button, modifiers);
+			host.run("velix_pointer", phase, id, kind, x, y, button, modifiers, ...pen);
 		},
 		onWheel: ({ x, y, deltaX, deltaY }) => {
 			host.run("velix_wheel", x, y, deltaX, deltaY);
 		},
+		isMenuUsed: () => host.run("velix_menu_used") !== 0,
 	});
 	watchKeyboard((event, isDown) => {
 		const key = host.memory.writeString(event.key);
@@ -122,6 +125,15 @@ function connectInput(host, canvas, textInput, selection) {
 
 		if (!textInput.isMultiline) {
 			return false;
+		}
+
+		const pageDirection = ["PageUp", "PageDown"].indexOf(event.key);
+
+		// Ctrl を伴うものは、ブラウザがタブの切り替えに使う。
+		if (pageDirection >= 0 && !event.ctrlKey && !event.altKey && !event.metaKey) {
+			// 1行ずつの移動を重ね、横の位置を保つ。
+			host.run("velix_move_page", pageDirection, textInput.pageLines(), Number(event.shiftKey));
+			return true;
 		}
 
 		// 折り返しの位置はブラウザと違うため、複数行の欄では Engine がキャレットを動かす。

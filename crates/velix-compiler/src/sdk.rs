@@ -43,6 +43,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/velix/src/router.ts"),
 	),
 	(
+		"velix/restore",
+		"restore.ts",
+		include_str!("../../../packages/velix/src/restore.ts"),
+	),
+	(
 		"velix/routes",
 		"routes.ts",
 		include_str!("../../../packages/velix/src/routes.ts"),
@@ -281,6 +286,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"velix/overlay",
 		"overlay.ts",
 		include_str!("../../../packages/velix/src/overlay.ts"),
+	),
+	(
+		"velix/context-menu",
+		"context-menu.ts",
+		include_str!("../../../packages/velix/src/context-menu.ts"),
 	),
 	(
 		"velix/picker",

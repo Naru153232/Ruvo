@@ -33,7 +33,7 @@ use velix_platform::{
 
 use crate::host::Host;
 use crate::keys;
-use crate::motion::{Motion, Pointer, wheel};
+use crate::motion::{self, Motion, Pointer, wheel};
 use crate::output::ENCODED_SIZE;
 use crate::picture::upright;
 use crate::services::{Image, Services, Surface};
@@ -877,7 +877,7 @@ pub extern "system" fn motion<'a>(
 		};
 		// 端末 ID と座標を一対一で対応させ、途中で欠けた入力は捨てる。
 		let (kinds, tail) = kinds.as_chunks::<2>();
-		let (positions, unused) = positions.as_chunks::<2>();
+		let (positions, unused) = positions.as_chunks::<5>();
 
 		if !tail.is_empty() || !unused.is_empty() || kinds.len() != positions.len() {
 			return Ok(());
@@ -899,6 +899,7 @@ pub extern "system" fn motion<'a>(
 					tool: kind[1],
 					x: position[0],
 					y: position[1],
+					pen: motion::pen(kind[1], position[2], position[3], position[4]),
 				})
 				.collect(),
 		};
@@ -1017,6 +1018,23 @@ pub extern "system" fn compose_text<'a>(
 		with_host(id, |host| {
 			host.ime(|ime, engine| ime.compose(engine, &text, cursor));
 		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// アプリを開いたリンクを伝える。
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn open_link<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	url: JString<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let url = url.try_to_string(env)?;
+
+		with_host(id, |host| host.open_link(&url));
 		Ok(())
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();

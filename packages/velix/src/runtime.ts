@@ -81,7 +81,8 @@ export type Fold = {
 	separating: boolean;
 };
 
-export type AppEvent = "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu";
+export type AppEvent =
+	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu" | "link";
 
 export type Cleanup = void | (() => void);
 
@@ -149,6 +150,10 @@ export type Runtime = {
 	/** コンポーネント外で宣言した state。キーは compiler が付ける。 */
 	states: Map<string, StateCell>;
 	engine: Engine | null;
+	/** OS から届き、まだどの画面も開いていないリンク。最後の一件だけを保つ。 */
+	link?: string;
+	/** 保存した画面履歴を読み終えたか。再評価では読み直さない。 */
+	historyRead?: boolean;
 	flush?: () => void;
 };
 

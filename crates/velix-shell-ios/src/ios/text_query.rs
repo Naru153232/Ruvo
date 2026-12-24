@@ -9,12 +9,12 @@
 use std::ops::Range;
 
 use objc2::rc::Retained;
-use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadOnly};
+use objc2::runtime::{ProtocolObject, Sel};
+use objc2::{DefinedClass, MainThreadOnly, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSRange, NSString};
 use objc2_ui_kit::{
-	NSTextAlignment, UIColor, UILabel, UITextInputDelegate, UITextLayoutDirection,
+	NSTextAlignment, UIColor, UILabel, UIPasteboard, UITextInputDelegate, UITextLayoutDirection,
 	UITextSelectionRect, UIViewAutoresizing,
 };
 use velix_engine::{EditCommand, TextInputState};
@@ -121,6 +121,36 @@ impl TextView {
 			engine.edit(command);
 		});
 		self.notify_changed();
+	}
+
+	/// 編集中の欄があるかを返す。
+	pub fn is_editing(&self) -> bool {
+		self.ivars().input.get().is_some()
+	}
+
+	/// 編集の命令を今使えるかを返す。編集の命令でなければ `None`。
+	pub fn can_edit(&self, action: Sel) -> Option<bool> {
+		let is_copy = action == sel!(copy:) || action == sel!(cut:);
+		let is_select_all = action == sel!(selectAll:);
+
+		if action == sel!(paste:) {
+			return Some(self.is_editing() && UIPasteboard::generalPasteboard().hasStrings());
+		}
+
+		if !is_copy && !is_select_all {
+			return None;
+		}
+
+		let is_secure = self.ivars().input.get().is_some_and(|input| input.secure);
+		let Some(state) = self.state() else {
+			return Some(false);
+		};
+		let length = state.text.encode_utf16().count();
+
+		Some(match is_copy {
+			true => !is_secure && !state.selection.is_empty(),
+			false => state.selection.len() < length,
+		})
 	}
 
 	/// 物理キーボードの Enter が押されているかを覚える。

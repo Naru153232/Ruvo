@@ -94,6 +94,11 @@ impl App {
 		self.engine.handle(event)
 	}
 
+	/// 最後の右クリックで、アプリがメニューを開いたかを返す。
+	pub fn context_menu_used(&self) -> bool {
+		self.engine.context_menu_used()
+	}
+
 	/// 再生の変化を渡す。
 	#[cfg(any(feature = "media", not(feature = "packaged")))]
 	pub fn media_event(&mut self, id: u64, event: velix_platform::MediaEvent) {

@@ -29,6 +29,7 @@
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
+			<!-- VELIX_LINKS -->
 		</activity>
 		<!-- VELIX_WIDGETS -->
 		<!-- 折りたたみ端末の折り目を読む OS の拡張。ない端末でもインストールできる。 -->

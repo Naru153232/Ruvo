@@ -51,6 +51,23 @@ fn press(app: &mut App, label: &str) -> Result<()> {
 	Ok(())
 }
 
+/// `x1,y1,x2,y2` を2つの点にする。
+fn segment(value: &str) -> Result<(Point, Point)> {
+	let numbers = value
+		.split(',')
+		.map(str::parse)
+		.collect::<std::result::Result<Vec<f32>, _>>()?;
+	let [x1, y1, x2, y2] = numbers[..] else {
+		return Err("--drag は x1,y1,x2,y2 で指定してください".into());
+	};
+
+	if !numbers.iter().all(|number| number.is_finite()) {
+		return Err("座標は有限の数値で指定してください".into());
+	}
+
+	Ok((Point { x: x1, y: y1 }, Point { x: x2, y: y2 }))
+}
+
 /// 順に操作し、各操作後の描画が終了してから次へ進む。
 pub(super) fn execute(app: &mut App, arguments: &[String]) -> Result<()> {
 	for pair in arguments.chunks(2) {
@@ -74,7 +91,19 @@ pub(super) fn execute(app: &mut App, arguments: &[String]) -> Result<()> {
 
 				app.tap(point);
 			}
+			"--drag" => {
+				let (from, to) = segment(value)?;
+
+				app.drag(from, to)?;
+			}
 			"--press" => press(app, value)?,
+			"--expect-selected" => {
+				let selected = app.engine.selected_text().unwrap_or_default();
+
+				if selected != *value {
+					return Err(format!("選択した文字が「{selected}」でした").into());
+				}
+			}
 			"--expect" => {
 				if !app
 					.engine

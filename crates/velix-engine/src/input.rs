@@ -1,13 +1,16 @@
 //! ポインター、キーの処理。クリック、長押し、スクロールの始まり、フォーカスを判断する。
 
+mod gesture;
+
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
 use velix_platform::{
 	Cursor, Event, JsEngine, KeyEvent, NodeId, Platform, Point, PointerButton, PointerEvent,
-	PointerKind, PointerPhase, Rect, Role, TextSelection, TextSystem, Time,
+	PointerKind, PointerPhase, Rect, Role, TextSelection, TextSystem, Time, WheelPhase,
 };
 
+use crate::autoscroll;
 use crate::css::style::{Display, Position};
 use crate::engine::Engine;
 use crate::hit::{hit, hit_front, local_point, screen_rect, scroll_range};
@@ -15,12 +18,17 @@ use crate::scroll::{Drag, Scrolling};
 use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable};
 use crate::text_input::Caret;
+use crate::touch_edit::TouchEdit;
 use crate::tree::{Node, Tree};
+
+use gesture::Gesture;
 
 /// 指がこれより動いたら、押す操作ではなくスクロールとみなす。
 const TOUCH_SLOP: f32 = 8.0;
 /// 長押しと判断するまでの時間。
 const LONG_PRESS: Time = 500.0;
+/// 自動スクロールの1回で進める時間の上限。描画が遅れても、大きく飛ばない。
+const AUTO_SCROLL_STEP: Time = 64.0;
 /// 連続した2回の押下をダブルクリックとみなす時間。
 const DOUBLE_CLICK: Time = 400.0;
 
@@ -32,6 +40,12 @@ pub struct Input {
 	/// マウスの位置。画面が変わったときにホバーを調べ直す。
 	pub mouse: Option<Point>,
 	pub scrolling: Scrolling,
+	/// 選択のドラッグで自動スクロールしている間の、前に進めた時刻。
+	pub auto_scroll: Option<Time>,
+	/// 最後のメニューを開く操作を、アプリが使ったか。
+	menu_used: bool,
+	/// 進行中の拡大と回転。
+	gesture: Option<Gesture>,
 	cursor: Cursor,
 	last_click: Option<(NodeId, Time)>,
 	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
@@ -40,6 +54,8 @@ pub struct Input {
 	pub reveal_caret: bool,
 	/// ホストに伝えた、表示した文字の選択範囲。
 	pub reported_selection: Option<TextSelection>,
+	/// 指で文字を選んでいる入力欄。
+	pub touch_edit: Option<TouchEdit>,
 	pub caret: Caret,
 }
 
@@ -59,6 +75,8 @@ struct Press {
 	velocity: Point,
 	/// 動かすと広がる文字の選択。
 	selecting: Option<Selecting>,
+	/// 拡大と回転に使った指か。押す操作は既に取り消した。
+	claimed: bool,
 }
 
 /// 押したまま動かして広げる、文字の選択の種類。
@@ -68,6 +86,16 @@ enum Selecting {
 	Input(NodeId),
 	/// 表示した文字。
 	Text,
+}
+
+/// 選択のドラッグで動かす要素と速さ。
+struct AutoScroll {
+	target: NodeId,
+	/// 1ミリ秒あたりのピクセル数。
+	speed: Point,
+	selecting: Selecting,
+	/// 押している点の位置。
+	point: Point,
 }
 
 impl Input {
@@ -120,6 +148,9 @@ fn pointer_payload(tree: &Tree, target: NodeId, event: &PointerEvent) -> Value {
 		"offsetY": offset.y,
 		"width": width,
 		"height": height,
+		"pressure": event.pen.pressure,
+		"tiltX": event.pen.tilt_x,
+		"tiltY": event.pen.tilt_y,
 		"button": match event.button {
 			PointerButton::Primary => 0,
 			PointerButton::Middle => 1,
@@ -142,7 +173,7 @@ fn point_payload(point: Point) -> Value {
 }
 
 /// クリックできる要素を、自分から祖先の順に探す。
-fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
+pub(crate) fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
 	tree.path(id).find(|id| is_focusable(tree, *id))
 }
 
@@ -219,6 +250,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.pointer_cancel(previous.last);
 		}
 
+		// 要素のない所を押したときに、前の結果を残さない。
+		self.input.menu_used = false;
 		self.update_layout(now);
 		self.stop_scroll();
 		let Some(target) = hit(&self.tree, point) else {
@@ -244,6 +277,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scrolls: None,
 			velocity: Point::default(),
 			selecting: None,
+			claimed: false,
 		};
 
 		self.input.presses.insert(event.id, press);
@@ -263,7 +297,31 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			);
 		}
 
+		if event.button == PointerButton::Secondary {
+			self.open_menu(target, point);
+		}
+
+		if event.kind == PointerKind::Touch {
+			self.start_touch_gesture();
+		}
+
 		true
+	}
+
+	/// メニューを開く操作を伝え、アプリが使ったかを返す。
+	fn open_menu(&mut self, target: NodeId, point: Point) -> bool {
+		self.refresh_input_focus();
+
+		let used = input_available(&self.tree, target)
+			&& self.emit(target, "contextmenu", point_payload(point));
+
+		self.input.menu_used = used;
+		used
+	}
+
+	/// 最後の右クリックで、アプリがメニューを開いたかを返す。OSの標準のメニューを出すかの判断に使う。
+	pub fn context_menu_used(&self) -> bool {
+		self.input.menu_used
 	}
 
 	/// マウスで文字を押したときに、キャレットを置くか、選択を始めるか、単語を選ぶ。
@@ -294,6 +352,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 動きを処理する。
 	fn pointer_move(&mut self, event: PointerEvent, point: Point) -> bool {
+		if self.move_touch_gesture(&event) {
+			return true;
+		}
+
 		let now = self.platform.now();
 		let Some(press) = self.input.presses.get_mut(&event.id) else {
 			let target = hit(&self.tree, point);
@@ -362,13 +424,23 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		press.last = event;
 
+		if press.claimed {
+			return true;
+		}
+
 		match selecting {
-			Some(Selecting::Input(input)) => self.place_caret(input, point, true),
 			// 長押しで選んだ単語が、指の小さな揺れで縮まないようにする。
+			Some(Selecting::Input(input)) if !is_touch || distance > TOUCH_SLOP => {
+				self.place_caret(input, point, true);
+			}
 			Some(Selecting::Text) if !is_touch || distance > TOUCH_SLOP => {
 				self.extend_selection(point);
 			}
 			_ => {}
+		}
+
+		if self.input.auto_scroll.is_none() && self.next_auto_scroll().is_some() {
+			self.input.auto_scroll = Some(now);
 		}
 
 		if self.tree.get(target).is_some() && !is_disabled(&self.tree, target) {
@@ -391,7 +463,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		(press.scrolls, press.clicks, press.long_press) = (Some(drag), false, None);
 		let target = press.target;
 
+		let claimed = press.claimed;
+
 		self.set_active(event.id, None);
+
+		if claimed {
+			return;
+		}
+
 		self.emit(
 			target,
 			"pointercancel",
@@ -406,6 +485,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		self.set_active(event.id, None);
+		self.end_touch_gesture(event.id);
 		let now = self.platform.now();
 
 		if let Some(drag) = press.scrolls {
@@ -419,11 +499,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return true;
 		}
 
-		self.release_pull(Point::default());
+		self.release_idle_pull();
+
+		if press.claimed {
+			return true;
+		}
 
 		self.refresh_input_focus();
 
 		if !input_available(&self.tree, press.target) {
+			// 途中で無効や非表示になった要素にも、ドラッグを終えられるよう取り消しを伝える。
+			if !press.claimed && self.tree.get(press.target).is_some() {
+				let payload = pointer_payload(&self.tree, press.target, &event);
+
+				self.emit(press.target, "pointercancel", payload);
+			}
+
 			return true;
 		}
 
@@ -473,6 +564,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		true
 	}
 
+	/// 触れている指がなくなったら、端より先へ引いた分を戻す。
+	fn release_idle_pull(&mut self) {
+		if self.input.presses.is_empty() {
+			self.release_pull(Point::default());
+		}
+	}
+
 	/// システムに取られた操作を終える。
 	fn pointer_cancel(&mut self, event: PointerEvent) -> bool {
 		let Some(press) = self.input.presses.remove(&event.id) else {
@@ -480,9 +578,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		self.set_active(event.id, None);
-		self.release_pull(Point::default());
+		self.end_touch_gesture(event.id);
+		self.release_idle_pull();
 
-		if press.scrolls.is_none() && self.tree.get(press.target).is_some() {
+		if press.scrolls.is_none() && !press.claimed && self.tree.get(press.target).is_some() {
 			let payload = pointer_payload(&self.tree, press.target, &event);
 
 			self.emit(press.target, "pointercancel", payload);
@@ -508,9 +607,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for (pointer, target, point) in targets {
 			self.refresh_input_focus();
 
-			if input_available(&self.tree, target)
-				&& !self.emit(target, "longpress", point_payload(point))
+			if !input_available(&self.tree, target)
+				|| self.emit(target, "longpress", point_payload(point))
 			{
+				continue;
+			}
+
+			// 指とペンの長押しは、マウスの右クリックと同じ操作として扱う。
+			let is_mouse = (self.input.presses.get(&pointer))
+				.is_some_and(|press| press.last.kind == PointerKind::Mouse);
+
+			if is_mouse || !self.open_menu(target, point) {
 				self.select_by_long_press(pointer, point);
 			}
 		}
@@ -526,6 +633,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn select_by_long_press(&mut self, pointer: u64, point: Point) {
 		let press = self.input.presses.get(&pointer);
 		let is_touch = press.is_some_and(|press| press.last.kind == PointerKind::Touch);
+		let target = press.map(|press| press.target);
+
+		if is_touch
+			&& let Some(target) = target
+			&& self.select_input_word(target, point)
+		{
+			if self.touched_input() == Some(target)
+				&& let Some(press) = self.input.presses.get_mut(&pointer)
+			{
+				press.selecting = Some(Selecting::Input(target));
+			}
+
+			return;
+		}
 
 		if !is_touch || !self.platform.selects_text_by_touch() || !self.start_selection(point, true)
 		{
@@ -557,6 +678,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for event in last {
 			self.pointer_cancel(event);
 		}
+
+		// トラックパッドの操作は、終わりの通知が届かないことがある。
+		self.wheel_phase(WheelPhase::Ended);
+		self.finish_gesture();
 	}
 
 	/// 対象の指だけを更新する。ほかの指が同じ要素を押していれば表示が変わらない。
@@ -737,6 +862,87 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
+	/// 選択のドラッグが端に近いとき、動かす要素を返す。押しただけで動かしていなければ `None`。
+	fn next_auto_scroll(&self) -> Option<AutoScroll> {
+		let press = self.input.presses.values().find(|press| {
+			let moved = (press.last.x - press.start.x).hypot(press.last.y - press.start.y);
+
+			press.selecting.is_some() && moved > TOUCH_SLOP
+		})?;
+		let (selecting, point) = (press.selecting?, position(&press.last));
+		let from = match selecting {
+			Selecting::Input(id) => id,
+			Selecting::Text => self.tree.interaction.selection.as_ref()?.anchor_owner(),
+		};
+		let is_fixed = |id: &NodeId| self.tree.nodes[id].style.layout.position == Position::Fixed;
+		// 画面に固定した要素の中からは、後ろの画面を動かさない。
+		let inside = self.tree.path(from).take_while(|id| !is_fixed(id)).count();
+
+		self.tree.path(from).take(inside + 1).find_map(|target| {
+			let speed = autoscroll::speed(self.visible_area(target), point);
+			let (new, _) = self.scroll_step(target, speed);
+			let moves = new != self.tree.nodes[&target].layout.scroll;
+
+			moves.then_some(AutoScroll {
+				target,
+				speed,
+				selecting,
+				point,
+			})
+		})
+	}
+
+	/// 要素の枠のうち、画面とキーボードに隠れていない部分を返す。
+	fn visible_area(&self, id: NodeId) -> Rect {
+		let rect = screen_rect(&self.tree, id);
+		let height = self.viewport.height - self.viewport.keyboard_height;
+		let (left, top) = (rect.x.max(0.0), rect.y.max(0.0));
+		let right = rect.right().min(self.viewport.width);
+		let bottom = rect.bottom().min(height);
+
+		Rect::new(left, top, (right - left).max(0.0), (bottom - top).max(0.0))
+	}
+
+	/// 選択のドラッグが端にある間、スクロールを進めて選択を広げる。
+	pub(crate) fn auto_scroll(&mut self, now: Time) {
+		let Some(last) = self.input.auto_scroll.take() else {
+			return;
+		};
+		let Some(step) = self.next_auto_scroll() else {
+			return;
+		};
+		let elapsed = (now - last).clamp(0.0, AUTO_SCROLL_STEP) as f32;
+		let delta = Point {
+			x: step.speed.x * elapsed,
+			y: step.speed.y * elapsed,
+		};
+
+		self.input.auto_scroll = Some(now);
+		let old = self.tree.nodes[&step.target].layout.scroll;
+		let (new, _) = self.scroll_step(step.target, delta);
+
+		if new == old {
+			return;
+		}
+
+		self.scroll_node(
+			step.target,
+			Point {
+				x: new.x - old.x,
+				y: new.y - old.y,
+			},
+		);
+
+		match step.selecting {
+			// `scroll` の通知の中で、アプリがフォーカスを移すことがある。
+			Selecting::Input(input) if self.focused_input() == Some(input) => {
+				self.place_caret(input, step.point, true);
+			}
+			Selecting::Input(_) => {}
+			Selecting::Text => self.extend_selection(step.point),
+		}
+	}
+
 	/// キーボードと支援技術からのボタン操作には現在の表示領域の中心を渡す。
 	pub(crate) fn press_button(&mut self, id: NodeId) {
 		if self
@@ -795,6 +1001,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		match &*event.key {
 			"Tab" if event.down => self.move_focus(event.modifiers.shift),
+			"ContextMenu" if event.down => self.open_menu_by_key(focus),
+			"F10" if event.down && event.modifiers.shift => self.open_menu_by_key(focus),
 			"Escape" if event.down && focus.is_some() => {
 				self.focus(None, false);
 				true
@@ -812,6 +1020,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			_ => self.scroll_key(event),
 		}
+	}
+
+	/// フォーカスした要素の中央で、メニューを開く操作を伝える。
+	fn open_menu_by_key(&mut self, focus: Option<NodeId>) -> bool {
+		let Some(target) = focus.or(self.tree.root) else {
+			return false;
+		};
+		let rect = screen_rect(&self.tree, target);
+
+		self.open_menu(
+			target,
+			Point {
+				x: rect.x + rect.width / 2.0,
+				y: rect.y + rect.height / 2.0,
+			},
+		)
 	}
 
 	/// 次か前の要素へフォーカスを移す。移せる要素があったかを返す。

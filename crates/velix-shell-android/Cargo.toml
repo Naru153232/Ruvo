@@ -35,6 +35,7 @@ velix-js-quickjs.workspace = true
 velix-platform.workspace = true
 velix-protocol.workspace = true
 velix-render-cpu.workspace = true
+velix-svg.workspace = true
 velix-text-parley.workspace = true
 velix-storage = { workspace = true, optional = true }
 

@@ -8,10 +8,16 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "notifications", "location", "audio", "dep:velix-dev-client", "dep:dispatch2"]
+development = ["storage", "files", "notifications", "location", "network", "secrets", "biometrics", "share", "audio", "velix-services-apple/development", "dep:velix-dev-client", "dep:dispatch2"]
 packaged = []
 notifications = ["dep:velix-notifications-apple"]
 location = ["dep:velix-location-apple"]
+network = ["services", "velix-services-apple/network"]
+secrets = ["services", "velix-services-apple/secrets"]
+biometrics = ["services", "velix-services-apple/biometrics"]
+share = ["services"]
+# 上の4つに共通する依頼の受け渡し。直接は選ばない。
+services = ["dep:velix-services-apple"]
 audio = ["media"]
 # 音声と動画で共用する再生処理。直接は指定しない。
 media = ["dep:velix-media-apple"]
@@ -41,5 +47,7 @@ velix-render-apple.workspace = true
 velix-notifications-apple = { workspace = true, optional = true }
 velix-location-apple = { workspace = true, optional = true }
 velix-media-apple = { workspace = true, optional = true }
+velix-services-apple = { workspace = true, optional = true }
+velix-svg.workspace = true
 velix-text-parley.workspace = true
 velix-storage = { workspace = true, optional = true }

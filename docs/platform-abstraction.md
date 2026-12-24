@@ -15,7 +15,9 @@
 - [macOS](../crates/velix-shell-macos/src/macos/mod.rs) は AppKit と JavaScriptCore をメインスレッドで使います。描画結果は Core Graphics に渡し、テキスト入力やアクセシビリティは AppKit の API に接続します。
 - [iOS](../crates/velix-shell-ios/src/ios) は UIKit と JavaScriptCore を使用します。指ごとの識別子、安全領域、回転、キーボードが覆う高さを処理します。
 - [Android](../crates/velix-shell-android) は Java の Activity と JNI、Rust、QuickJS を接続します。Java 側がライフサイクル、入力メソッド、支援技術などを受け持ちます。JNI では所有者とスレッドを保ち、画面終了後の呼び出しを区別します。
+- [Windows](../crates/velix-shell-windows) は Win32 のメッセージを `windows` クレートで直接扱い、QuickJS と CPU レンダラーをメインスレッドで使います。画素は GDI で表示します。Linux と同じく [velix-desktop](../crates/velix-desktop) を共有します。ビルドと動作は未確認です。
 - [Web](../crates/velix-shell-web) は Rust を WASM にビルドし、ブラウザの JavaScript と Canvas を使用します。DOM は入力や読み上げ、診断にも利用します。[公開する入力欄](../crates/velix-shell-web/web/accessibility.js) は編集と読み上げで共有し、Engine から渡した 64 ビットの番号で対応付けます。[入力の監視](../crates/velix-shell-web/web/text-input.js) は編集先を切り替えるときに解除します。
+- [Linux](../crates/velix-shell-linux) は winit で Wayland と X11 のウィンドウを扱い、QuickJS と CPU レンダラーをメインスレッドで使います。Engine の組み立てとキーの扱いは、Windows と共有する [velix-desktop](../crates/velix-desktop) にあります。
 - [Headless](../crates/velix-shell-headless) は QuickJS、Parley と CPU レンダラーで PNG を作成します。単発テスト時には時計を明示的に進めます。
 
 ## 新しいホストを追加するとき

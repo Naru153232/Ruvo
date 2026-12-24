@@ -46,6 +46,11 @@ pub(super) const ALIGN: &[(&str, Align)] = &[
 	("center", Align::Center),
 	("baseline", Align::Baseline),
 ];
+const CONTAINER: &[(&str, ContainerType)] = &[
+	("normal", ContainerType::Normal),
+	("inline-size", ContainerType::InlineSize),
+	("size", ContainerType::Size),
+];
 const POSITION: &[(&str, Position)] = &[
 	("static", Position::Static),
 	("relative", Position::Relative),
@@ -66,6 +71,46 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		.or_else(|| spacing(&mut style.layout, name, value, cx))
 		.or_else(|| flex(&mut style.layout, name, value, cx))
 		.or_else(|| placement(&mut style.layout, name, value, cx))
+		.or_else(|| container(&mut style.layout, name, value))
+}
+
+/// `container` のプロパティ。
+fn container(layout: &mut LayoutStyle, name: &str, value: &[Tok]) -> Option<Applied> {
+	let done = match name {
+		"container-type" => keyword(value, CONTAINER).map(|kind| layout.container = kind),
+		"container-name" => names(value).map(|names| layout.container_name = names),
+		"container" => {
+			let mut parts = value.split(|token| *token == Tok::Delim('/'));
+			let found = parts.next().and_then(names);
+			let kind = match parts.next() {
+				Some(kind) => keyword(kind, CONTAINER),
+				None => Some(ContainerType::Normal),
+			};
+
+			found
+				.zip(kind)
+				.filter(|_| parts.next().is_none())
+				.map(|(names, kind)| (layout.container_name, layout.container) = (names, kind))
+		}
+		_ => return None,
+	};
+
+	Some(done.into())
+}
+
+/// コンテナの名前の並びを読む。`none` は空になる。
+fn names(value: &[Tok]) -> Option<Vec<std::rc::Rc<str>>> {
+	if single(value).is_some_and(|token| token.is("none")) {
+		return Some(Vec::new());
+	}
+
+	let name = |token: &Tok| match token {
+		Tok::Ident(name) => Some(name.clone()),
+		_ => None,
+	};
+	let names = value.iter().map(name).collect::<Option<Vec<_>>>()?;
+
+	(!names.is_empty()).then_some(names)
 }
 
 /// 大きさのプロパティ。
