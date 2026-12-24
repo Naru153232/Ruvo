@@ -15,6 +15,7 @@ use crate::edit::Editor;
 use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
 use crate::selection::Selection;
+use crate::sticky::Stuck;
 use crate::text::Run;
 
 /// 1つの要素、または文字列。
@@ -80,6 +81,8 @@ pub struct NodeLayout {
 	pub padding: [f32; 4],
 	/// `@container` の条件に使った、中身の大きさ。コンテナでなければ `None`。
 	pub container: Option<Size>,
+	/// `position: sticky` でずらした位置。
+	pub stuck: Option<Stuck>,
 }
 
 impl NodeLayout {

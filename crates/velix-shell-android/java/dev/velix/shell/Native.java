@@ -123,6 +123,10 @@ final class Native {
 	static native void serviceResult(long id, long token, int code, int kind, int status,
 			String head, byte[] body);
 
+	/** 再生の変化を渡す。番号の意味は velix-platform の media.rs と同じ。 */
+	static native void mediaEvent(long id, long media, int kind, double value, int width,
+			int height);
+
 	/** 許可照会、許可画面、通知投稿の結果を、依頼元に一度だけ返す。 */
 	static native void notificationResult(long id, long token, int code);
 

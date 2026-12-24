@@ -24,6 +24,8 @@ pub struct AppFeatures {
 	pub secrets: bool,
 	pub biometrics: bool,
 	pub share: bool,
+	/// 音声の再生。
+	pub audio: bool,
 }
 
 /// 通信などの窓口を作る Java のメソッドを返し、選んだ実装だけを javac に渡す。
@@ -244,6 +246,7 @@ impl AndroidSdk {
 					secrets: true,
 					biometrics: true,
 					share: true,
+					audio: true,
 				},
 				work,
 				&contents,
@@ -362,6 +365,12 @@ impl AndroidSdk {
 			"null"
 		};
 		let services = service_factories(sources, features, &mut files);
+		let media = if features.audio {
+			files.push(sources.with_file_name("media").join("MediaPlayback.java"));
+			"new MediaPlayback(view, activity, handler)"
+		} else {
+			"null"
+		};
 		let flags = work.join("DeviceFeatures.java");
 		let definitions = format!(
 			"// このホストに組み込む機能。\npackage dev.velix.shell;\nfinal class DeviceFeatures {{\n\
@@ -376,7 +385,10 @@ impl AndroidSdk {
 			 \tstatic VelixView.Positioning location(VelixView view, android.app.Activity activity,\n\
 			 \t\t\tandroid.os.Handler handler) {{ return {location}; }}\n\
 			 \t/** ウィジェットを設定したアプリのみ表示を更新する。 */\n\
-			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n{services}}}\n",
+			 \tstatic VelixView.Widgets widgets(android.app.Activity activity) {{ return {widgets}; }}\n\
+			 \t/** 音声を再生するアプリのみ再生の窓口を作る。 */\n\
+			 \tstatic VelixView.Media media(VelixView view, android.app.Activity activity,\n\
+			 \t\t\tandroid.os.Handler handler) {{ return {media}; }}\n{services}}}\n",
 			features.storage, features.haptics
 		);
 

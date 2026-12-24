@@ -142,6 +142,18 @@ final class VelixView extends SurfaceView
 		}
 	}
 
+	/** 音声と動画の再生。使わない配布版では実装クラスをコンパイルしない。 */
+	interface Media {
+		/** 開いて準備を始める。data が null なら url から読む。受け付けなければ false。 */
+		boolean open(long id, String url, byte[] data);
+
+		/** 開いた再生に指示する。番号の意味は velix-platform の media.rs と同じ。 */
+		void control(long id, int command, double value);
+
+		/** すべて止めて手放し、以後は通知しない。 */
+		void close();
+	}
+
 	/** ホーム画面のウィジェットの窓口。設定しないアプリでは実装クラスをコンパイルしない。 */
 	interface Widgets {
 		/** 端末がウィジェットに対応するかを返す。 */
@@ -160,6 +172,7 @@ final class VelixView extends SurfaceView
 	private final Widgets widgets;
 	/** 通信、機密情報、生体認証、共有の順。使わないものは null。 */
 	private final Service[] services;
+	private final Media media;
 	private final Accessibility accessibility;
 	private final FoldObserver fold;
 	private final SelectionHandles selection = new SelectionHandles(this);
@@ -207,6 +220,7 @@ final class VelixView extends SurfaceView
 			DeviceFeatures.biometrics(this, context, handler),
 			DeviceFeatures.share(this, context, handler),
 		};
+		media = DeviceFeatures.media(this, context, handler);
 		accessibility = new Accessibility(this);
 		fold = new FoldObserver(context, handler, this::updateMetrics);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -265,6 +279,10 @@ final class VelixView extends SurfaceView
 
 		if (positioning != null) {
 			positioning.close();
+		}
+
+		if (media != null) {
+			media.close();
 		}
 
 		fold.close();
@@ -828,6 +846,36 @@ final class VelixView extends SurfaceView
 		}
 
 		return notifications != null && notifications.receive(code, permissions, results);
+	}
+
+	/** 再生を含む構成かを返す。 */
+	@Override
+	public boolean supportsMedia() {
+		return media != null && !finished;
+	}
+
+	/** 準備を始める。変化は、この呼び出しが終わった後に届く。 */
+	@Override
+	public boolean openMedia(long id, String url, byte[] data) {
+		return supportsMedia() && media.open(id, url, data);
+	}
+
+	/** 開いた再生に指示する。 */
+	@Override
+	public void controlMedia(long id, int command, double value) {
+		if (media != null) {
+			media.control(id, command, value);
+		}
+	}
+
+	/** 再生の変化を Rust 側に渡し、その間に出た依頼を反映する。 */
+	void mediaEvent(long id, int kind, double value, int width, int height) {
+		if (finished) {
+			return;
+		}
+
+		Native.mediaEvent(host, id, kind, value, width, height);
+		flush();
 	}
 
 	/** ウィジェットを含む構成で、端末も対応する場合だけ有効にする。 */

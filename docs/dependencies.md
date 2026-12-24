@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 51 件
+## Rust の直接依存 53 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -27,11 +27,13 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | lightningcss | 1.0.0-alpha.72 | MPL-2.0 | 75 |
 | notify | 9.0.1 | CC0-1.0 | 24 |
 | objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 17 |
-| objc2-av-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
+| objc2-av-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 15 |
+| objc2-avf-audio | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-core-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 6 |
 | objc2-core-graphics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 10 |
 | objc2-core-haptics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-core-location | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
+| objc2-core-media | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 14 |
 | objc2-foundation | 0.3.2 | MIT | 7 |
 | objc2-image-io | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 11 |
 | objc2-local-authentication | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
@@ -62,7 +64,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 484 件
+## Rust の間接依存 486 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -289,6 +291,8 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | objc2-cloud-kit | 0.2.2 | MIT | 10 |
 | objc2-cloud-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-contacts | 0.2.2 | MIT | 8 |
+| objc2-core-audio-types | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 3 |
+| objc2-core-audio | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-core-data | 0.2.2 | MIT | 8 |
 | objc2-core-data | 0.3.2 | Zlib OR Apache-2.0 OR MIT | 8 |
 | objc2-core-image | 0.2.2 | MIT | 9 |

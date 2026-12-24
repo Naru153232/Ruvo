@@ -14,6 +14,7 @@ velix-platform = { path = "crates/velix-platform" }
 velix-storage = { path = "crates/velix-storage", default-features = false }
 velix-notifications-apple = { path = "crates/velix-notifications-apple" }
 velix-location-apple = { path = "crates/velix-location-apple" }
+velix-media-apple = { path = "crates/velix-media-apple" }
 velix-services-apple = { path = "crates/velix-services-apple" }
 velix-widgets-apple = { path = "crates/velix-widgets-apple" }
 velix-engine = { path = "crates/velix-engine" }

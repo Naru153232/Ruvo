@@ -112,6 +112,7 @@ impl Driver for Android {
 				secrets: features.secrets,
 				biometrics: features.biometrics,
 				share: features.share,
+				audio: features.audio,
 			},
 		)?)
 	}
@@ -149,6 +150,14 @@ impl Driver for Android {
 				"<!-- VELIX_APPROXIMATE_LOCATION -->",
 				if app.location {
 					r#"<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />"#
+				} else {
+					""
+				},
+			)
+			.replace(
+				"<!-- VELIX_INTERNET -->",
+				if app.audio {
+					r#"<uses-permission android:name="android.permission.INTERNET" />"#
 				} else {
 					""
 				},

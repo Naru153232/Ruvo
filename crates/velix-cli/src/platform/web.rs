@@ -53,7 +53,7 @@ impl Driver for Web {
 		&self,
 		source: &Path,
 		release_dir: &Path,
-		_features: velix_compiler::NativeFeatures,
+		features: velix_compiler::NativeFeatures,
 	) -> Result<PathBuf> {
 		let out = release_dir.join("velix-web");
 
@@ -86,6 +86,17 @@ impl Driver for Web {
 		] {
 			fs::copy(shell.join("web").join(name), out.join(name))
 				.with_context(|| format!("Web ホストの {name} がありません"))?;
+		}
+
+		if features.audio {
+			fs::copy(shell.join("web/media.js"), out.join("media.js"))
+				.context("Web ホストの media.js がありません")?;
+			fs::write(
+				out.join("features.js"),
+				"export { createMediaImports as imports } from \"./media.js\";\n",
+			)?;
+		} else {
+			fs::copy(shell.join("packaged/features.js"), out.join("features.js"))?;
 		}
 
 		fs::copy(shell.join("packaged/main.js"), out.join("main.js"))?;

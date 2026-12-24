@@ -22,7 +22,7 @@ thread_local! {
 }
 
 /// アプリに処理をさせ、終わってから入力欄の変化をブラウザに反映する。
-fn with_app<R: Default>(force_text_input: bool, work: impl FnOnce(&mut App) -> R) -> R {
+pub(super) fn with_app<R: Default>(force_text_input: bool, work: impl FnOnce(&mut App) -> R) -> R {
 	let (result, update, selection) = APP.with(|slot| {
 		// Engine の処理中に同期で届いたイベントは、二重に借用できないので捨てる。
 		let Ok(mut slot) = slot.try_borrow_mut() else {
