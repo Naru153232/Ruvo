@@ -101,6 +101,7 @@ impl Host {
 	fn finish_images(&mut self) -> bool {
 		let (images, released) = {
 			let mut requests = self.requests.borrow_mut();
+
 			(
 				std::mem::take(&mut requests.images),
 				std::mem::take(&mut requests.released),

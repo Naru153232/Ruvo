@@ -27,6 +27,7 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		"grid-auto-rows" => auto_tracks(value, cx).map(|list| grid(layout).auto_rows = list),
 		"grid-auto-flow" => flow(value).map(|(column, dense)| {
 			let grid = grid(layout);
+
 			(grid.column_flow, grid.dense) = (column, dense);
 		}),
 		"grid-column" => lines(value, cx).map(|lines: [_; 2]| layout.grid_column = lines),
@@ -58,6 +59,7 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		}),
 		_ => return None,
 	};
+
 	Some(done.into())
 }
 

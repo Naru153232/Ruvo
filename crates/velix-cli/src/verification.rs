@@ -121,6 +121,7 @@ impl Test {
 
 			ensure!(std::io::copy(&mut frame, &mut file)? > 0, "画面が空です");
 			file.persist_noclobber(path)?;
+
 			if self.json {
 				eprintln!("画像を保存しました {}", path.display());
 			} else {
@@ -144,6 +145,7 @@ impl Test {
 				self.expect.len()
 			);
 		}
+
 		Ok(())
 	}
 }

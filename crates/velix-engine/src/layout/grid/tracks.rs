@@ -66,6 +66,7 @@ impl Track {
 		let (min, max) = (resolve(size.min), resolve(size.max));
 		let base = fixed(min).unwrap_or(0.0);
 		let limit = size.limit.and_then(|limit| limit.resolve_maybe(available));
+
 		Self {
 			min,
 			max,
@@ -130,6 +131,7 @@ fn fixed(breadth: Breadth) -> Option<f32> {
 /// 間隔の合計を返す。
 pub fn gaps(tracks: &[Track], gap: f32) -> f32 {
 	let count = tracks.iter().filter(|track| !track.collapsed).count();
+
 	gap * count.saturating_sub(1) as f32
 }
 
@@ -141,6 +143,7 @@ pub fn total(tracks: &[Track], gap: f32) -> f32 {
 /// すべての最大が固定なら、その合計を返す。1つでも中身や余りに従うなら無限大を返す。
 pub fn fixed_total(tracks: &[Track], gap: f32) -> f32 {
 	let total: Option<f32> = tracks.iter().map(|track| fixed(track.max)).sum();
+
 	total.map_or(f32::INFINITY, |total| total + gaps(tracks, gap))
 }
 
@@ -150,6 +153,7 @@ fn share(extra: f32, slots: &[(f32, f32)]) -> (Vec<f32>, f32) {
 	let mut order: Vec<usize> = (0..slots.len()).filter(|i| slots[*i].1 > 0.0).collect();
 	// 上限に早く届くものから順に決めると、残りを1回ずつ分け直すだけで済む。
 	let ratio = |index: usize| slots[index].0 / slots[index].1;
+
 	order.sort_by(|a, b| ratio(*a).total_cmp(&ratio(*b)));
 	// 引き算で求めると、極端に違う重みで0になりうる。後ろから足して、残りの重みを正しく保つ。
 	let mut weights: Vec<f64> = order.iter().map(|index| slots[*index].1.into()).collect();
@@ -163,6 +167,7 @@ fn share(extra: f32, slots: &[(f32, f32)]) -> (Vec<f32>, f32) {
 	for (index, weight) in order.into_iter().zip(weights) {
 		let (cap, own) = slots[index];
 		let part = ((rest * f64::from(own) / weight) as f32).min(cap).max(0.0);
+
 		given[index] = part;
 		rest = (rest - f64::from(part)).max(0.0);
 	}
@@ -181,6 +186,7 @@ pub fn size_tracks(
 	grow_for_content(tracks, needs, gap);
 	let intrinsic = tracks.to_vec();
 	let mut space = space;
+
 	expand(tracks, needs, gap, space);
 
 	// 合計が範囲を外れるときは、範囲の端の大きさに決まったものとして配り直す。
@@ -203,6 +209,7 @@ pub fn size_tracks(
 		.iter()
 		.filter(|track| track.max == Breadth::Auto)
 		.count();
+
 	if free > 0.0 && count > 0 {
 		for track in tracks.iter_mut().filter(|track| track.max == Breadth::Auto) {
 			track.base += free / count as f32;
@@ -219,6 +226,7 @@ fn grow_for_content(tracks: &mut [Track], needs: &mut [Need], gap: f32) {
 		true => (true, 0),
 		false => (false, need.span.len),
 	};
+
 	needs.sort_by_key(|need| key(tracks, need));
 	let mut start = 0;
 
@@ -260,6 +268,7 @@ fn range(need: &Need) -> std::ops::Range<usize> {
 fn bounds(needs: &[Need]) -> std::ops::Range<usize> {
 	let start = needs.iter().map(|need| need.span.start).min();
 	let end = needs.iter().map(|need| need.span.end()).max();
+
 	start.unwrap_or(0)..end.unwrap_or(0)
 }
 
@@ -277,6 +286,7 @@ fn spread(tracks: &[Track], targets: &[usize], extra: f32, phase: Phase) -> Vec<
 		.map(|index| {
 			let track = &tracks[*index];
 			let room = track.growth.min(track.limit.max(track.base)) - track.base;
+
 			(room, weight(*index))
 		})
 		.collect();
@@ -292,10 +302,12 @@ fn spread(tracks: &[Track], targets: &[usize], extra: f32, phase: Phase) -> Vec<
 		let slots: Vec<(f32, f32)> = (targets.iter())
 			.map(|index| {
 				let used = !any || open(index);
+
 				(f32::INFINITY, if used { weight(*index) } else { 0.0 })
 			})
 			.collect();
 		let more = share(rest, &slots).0;
+
 		given
 			.iter_mut()
 			.zip(more)
@@ -342,6 +354,7 @@ fn grow_bases(tracks: &mut [Track], needs: &[Need], gap: f32, (phase, flexible):
 
 		for (index, given) in targets.iter().zip(given) {
 			let planned = &mut planned[*index - bounds.start];
+
 			*planned = planned.max(given);
 		}
 	}
@@ -381,11 +394,14 @@ fn grow_limits(tracks: &mut [Track], needs: &[Need], gap: f32, phase: Phase) {
 				let used = !any || tracks[*index].is_unlimited();
 				// `fit-content()` の上限で止めた分は、他の列や行に配り直す。
 				let room = (tracks[*index].limit - current(&tracks[*index])).max(0.0);
+
 				(room, if used { 1.0 } else { 0.0 })
 			})
 			.collect();
+
 		for (index, given) in targets.iter().zip(share(extra.max(0.0), &slots).0) {
 			let planned = &mut planned[*index - bounds.start];
+
 			*planned = Some(planned.unwrap_or(0.0).max(given));
 		}
 	}
@@ -400,6 +416,7 @@ fn grow_limits(tracks: &mut [Track], needs: &[Need], gap: f32, phase: Phase) {
 		} else {
 			track.growth
 		};
+
 		track.growth = (from + planned).min(track.limit).max(track.base);
 		track.growable = phase == Phase::MinContent && was_infinite;
 	}
@@ -417,6 +434,7 @@ fn expand(tracks: &mut [Track], needs: &[Need], gap: f32, space: Space) {
 					.map(|track| (track.growth - track.base, 1.0))
 					.collect();
 				let (given, _) = share(free, &slots);
+
 				tracks
 					.iter_mut()
 					.zip(given)
@@ -441,11 +459,13 @@ fn expand(tracks: &mut [Track], needs: &[Need], gap: f32, space: Space) {
 				.filter_map(|track| Some(f64::from(track.base / track.flex()?.max(1.0))));
 			let crossing = needs.iter().map(|need| {
 				let own = &tracks[range(need)];
+
 				match own.iter().any(|track| track.flex().is_some()) {
 					true => flex_unit(own, need.max_content - gaps(own, gap)),
 					false => 0.0,
 				}
 			});
+
 			own.chain(crossing).fold(0.0, f64::max)
 		}
 	};
@@ -465,12 +485,14 @@ fn flex_unit(tracks: &[Track], size: f32) -> f64 {
 	let mut flexible: Vec<(f32, f32)> = flexible.collect();
 	let mut rest = f64::from(size);
 	let fixed = tracks.iter().filter(|track| track.flex().is_none());
+
 	rest -= fixed.map(|track| f64::from(track.base)).sum::<f64>();
 	let ratio = |(base, factor): &(f32, f32)| match (*base > 0.0, *factor > 0.0) {
 		(true, true) => f64::from(*base) / f64::from(*factor),
 		(true, false) => f64::INFINITY,
 		_ => 0.0,
 	};
+
 	flexible.sort_by(|a, b| ratio(b).total_cmp(&ratio(a)));
 	let mut factors: f64 = (flexible.iter())
 		.map(|(_, factor)| f64::from(*factor))

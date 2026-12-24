@@ -497,6 +497,7 @@ impl Platform for IosPlatform {
 		use objc2::{class, msg_send};
 
 		let text = NSString::from_str(url);
+
 		// SAFETY: クラスと引数の型は Foundation と UIKit の宣言のとおりで、メインスレッドで呼ぶ。
 		// 完了の通知は省略できる。
 		unsafe {

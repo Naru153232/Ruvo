@@ -152,6 +152,7 @@ impl HttpRequest {
 		};
 		let end = rest.find(['/', '?']).unwrap_or(rest.len());
 		let (authority, path) = rest.split_at(end);
+
 		!authority.is_empty()
 			&& authority
 				.bytes()
@@ -299,6 +300,7 @@ impl SecretOp {
 			Self::Get(key) | Self::Remove(key) => (key, ""),
 			Self::Set(key, value) => (key, value.as_str()),
 		};
+
 		crate::StorageOp::validate_pair(key, value)?;
 
 		if value.len() > SECRET_VALUE_BYTES {

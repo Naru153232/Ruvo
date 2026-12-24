@@ -514,13 +514,16 @@ fn implementation(
 		("velix", "createTheme") => Some("velix/theme"),
 		("velix", "useResource") => Some("velix/resource"),
 		("velix", "persisted") => Some("velix/persisted"),
-		("velix", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => Some("velix/feedback"),
+		("velix", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => {
+			Some("velix/feedback")
+		}
 		("velix", "VirtualList") => Some("velix/list"),
 		(
 			"velix",
 			"__velixStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
-			| "createElement" | "ErrorBoundary" | "batch" | "computed" | "effect" | "state" | "useEffect"
-			| "useState" | "View" | "Text" | "Button" | "Input" | "TextArea" | "Image",
+			| "createElement" | "ErrorBoundary" | "batch" | "computed" | "effect" | "state"
+			| "useEffect" | "useState" | "View" | "Text" | "Button" | "Input" | "TextArea"
+			| "Image",
 		) => Some("velix/core"),
 		(
 			"velix",
@@ -532,7 +535,9 @@ fn implementation(
 		}
 		("velix", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("velix/overlay"),
 		("velix", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("velix/picker"),
-		("velix/device", "AppState" | "Platform" | "Keyboard" | "SystemTheme") => Some("velix/environment"),
+		("velix/device", "AppState" | "Platform" | "Keyboard" | "SystemTheme") => {
+			Some("velix/environment")
+		}
 		("velix/device", "DeviceError") => Some("velix/operation"),
 		("velix/device", "Location") => Some("velix/location"),
 		("velix/device", "Network") => Some("velix/network"),

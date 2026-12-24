@@ -140,10 +140,12 @@ fn size(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 				_ => None,
 			};
 			let ratio = ratio.filter(|r| r.is_none_or(|r| r.is_finite() && r > 0.0));
+
 			return Some(ratio.map(|ratio| layout.aspect_ratio = ratio).into());
 		}
 		"box-sizing" => {
 			let table = [("border-box", true), ("content-box", false)];
+
 			return Some(
 				keyword(value, &table)
 					.map(|on| layout.border_box = on)
@@ -156,11 +158,14 @@ fn size(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 		if token.is("none") && name.starts_with("max") {
 			return Some(None);
 		}
+
 		if token.is("auto") {
 			return (!name.starts_with("max")).then_some(None);
 		}
+
 		cx.positive(token).map(Some)
 	});
+
 	Some(length.map(|length| *target = length).into())
 }
 
@@ -196,6 +201,7 @@ fn spacing(
 				"block-end" => &[2],
 				part => &[side(part)?],
 			};
+
 			match kind {
 				"margin" => pair(value, |token| cx.auto_length(token))
 					.map(|values| set(&mut layout.margin, sides, values)),
@@ -207,6 +213,7 @@ fn spacing(
 			}
 		}
 	};
+
 	Some(done.into())
 }
 
@@ -245,6 +252,7 @@ fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 		"flex-wrap" => keyword(value, WRAP).map(|value| layout.wrap = value),
 		"flex-flow" => value.iter().try_for_each(|token| {
 			let token = std::slice::from_ref(token);
+
 			keyword(token, DIRECTION)
 				.map(|value| layout.direction = value)
 				.or_else(|| keyword(token, WRAP).map(|value| layout.wrap = value))
@@ -270,6 +278,7 @@ fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 		"flex" => flex_shorthand(layout, value, cx),
 		_ => return None,
 	};
+
 	Some(done.into())
 }
 
@@ -278,12 +287,14 @@ fn basis(token: &Tok, cx: &Context<'_>) -> Option<Option<Length>> {
 	if token.is("auto") || token.is("content") {
 		return Some(None);
 	}
+
 	cx.positive(token).map(Some)
 }
 
 /// `flex: 1 1 auto` の省略形を読む。
 fn flex_shorthand(layout: &mut LayoutStyle, value: &[Tok], cx: &Context<'_>) -> Option<()> {
 	let (mut grow, mut shrink, mut size) = (None, None, None);
+
 	match value {
 		[token] if token.is("none") => (grow, shrink, size) = (Some(0.0), Some(0.0), Some(None)),
 		[token] if token.is("auto") => (grow, size) = (Some(1.0), Some(None)),
@@ -299,6 +310,7 @@ fn flex_shorthand(layout: &mut LayoutStyle, value: &[Tok], cx: &Context<'_>) -> 
 			}
 		}
 	}
+
 	layout.grow = grow.unwrap_or(1.0);
 	layout.shrink = shrink.unwrap_or(1.0);
 	layout.basis = size.unwrap_or(Some(Length::percent(0.0)));
@@ -326,10 +338,12 @@ fn placement(
 		"overflow-y" => keyword(value, OVERFLOW).map(|value| layout.overflow_y = value),
 		_ => {
 			let side = side(name)?;
+
 			single(value)
 				.and_then(|token| cx.auto_length(token))
 				.map(|length| layout.inset[side] = length)
 		}
 	};
+
 	Some(done.into())
 }

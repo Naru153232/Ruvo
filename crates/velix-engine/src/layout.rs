@@ -118,6 +118,7 @@ fn outer_size(
 	edges: f32,
 ) -> Option<f32> {
 	let size = length?.resolve_maybe(base)?;
+
 	Some(if border_box {
 		size.max(edges)
 	} else {
@@ -132,6 +133,7 @@ pub fn layout(tree: &mut Tree, text: &mut dyn TextSystem, viewport: &Viewport) {
 		return;
 	};
 	let mut layouter = Layouter { tree, text };
+
 	layouter.place(
 		root,
 		Constraint {
@@ -143,6 +145,7 @@ pub fn layout(tree: &mut Tree, text: &mut dyn TextSystem, viewport: &Viewport) {
 		},
 	);
 	let rect = &mut layouter.node(root).layout.rect;
+
 	(rect.x, rect.y) = (0.0, 0.0);
 	(rect.width, rect.height) = (viewport.width, viewport.height);
 	layouter.place_out_of_flow(viewport);
@@ -164,9 +167,11 @@ impl Layouter<'_> {
 		if let Some(items) = &self.tree.nodes[&id].layout.cache.items {
 			return items.clone();
 		}
+
 		let (items, runs) = build_items(self.tree, id);
 		let items: Rc<[Item]> = items.into();
 		let layout = &mut self.node(id).layout;
+
 		layout.cache.items = Some(items.clone());
 		layout.runs = runs;
 		items
@@ -176,9 +181,11 @@ impl Layouter<'_> {
 	fn measure(&mut self, id: NodeId, constraint: Constraint) -> Output {
 		let cache = &self.tree.nodes[&id].layout.cache;
 		let known = cache.measured.iter().chain(&cache.current);
+
 		if let Some((_, output)) = known.into_iter().find(|(key, _)| *key == constraint) {
 			return *output;
 		}
+
 		self.place(id, constraint)
 	}
 
@@ -189,8 +196,10 @@ impl Layouter<'_> {
 		{
 			return *output;
 		}
+
 		let style = self.style(id);
 		let edges = Edges::new(&style.layout, constraint.basis);
+
 		self.node(id).layout.padding = edges.padding;
 		let output = match self.leaf_height(id, &style, constraint, &edges) {
 			Some(height) => {
@@ -199,11 +208,13 @@ impl Layouter<'_> {
 					.unwrap_or(height + edges.y())
 					.clamp(constraint.min_height, constraint.max_height);
 				let content = self.editor_height(id, &style, constraint, &edges);
+
 				self.node(id).layout.extent = Size {
 					width: constraint.width,
 					height: (content + edges.y() - edges.border[2]).max(height - edges.border[2]),
 				};
 				let baseline = height - edges.side(2);
+
 				Output { height, baseline }
 			}
 			None if style.layout.display == Display::Grid => {
@@ -211,6 +222,7 @@ impl Layouter<'_> {
 			}
 			None => self.flex(id, &style.layout, constraint, &edges),
 		};
+
 		// 高さも調べるコンテナは、中身がないものとして高さを決める。
 		if style.text.rtl {
 			self.mirror(id, &edges, constraint.width);
@@ -228,10 +240,13 @@ impl Layouter<'_> {
 			output
 		};
 		let cache = &mut self.node(id).layout.cache;
+
 		cache.current = Some((constraint, output));
+
 		if cache.measured.len() == 4 {
 			cache.measured.remove(0);
 		}
+
 		cache.measured.push((constraint, output));
 		output
 	}
@@ -282,6 +297,7 @@ impl Layouter<'_> {
 		edges: &Edges,
 	) -> Option<f32> {
 		let element = self.tree.nodes[&id].element()?;
+
 		match &*element.tag {
 			"input" => Some(self.line_height(style)),
 			"textarea" => {
@@ -292,6 +308,7 @@ impl Layouter<'_> {
 			}
 			"image" => {
 				let ratio = self.aspect_ratio(id, style)?;
+
 				Some((constraint.width - edges.x()).max(0.0) / ratio)
 			}
 			_ => None,
@@ -326,6 +343,7 @@ impl Layouter<'_> {
 	/// 1行の高さを返す。
 	fn line_height(&mut self, style: &Style) -> f32 {
 		let paragraph = crate::edit::paragraph("x", style, false);
+
 		self.text.layout(&paragraph, None).size().height
 	}
 
@@ -334,6 +352,7 @@ impl Layouter<'_> {
 		style.layout.aspect_ratio.or_else(|| {
 			let image = self.tree.nodes[&id].element()?.image.as_ref()?;
 			let size = image.size?;
+
 			(size.height > 0.0).then_some(size.width / size.height)
 		})
 	}
@@ -353,6 +372,7 @@ impl Layouter<'_> {
 		let max_height = limit(style.max_height)
 			.unwrap_or(f32::INFINITY)
 			.max(min_height);
+
 		Constraint {
 			width,
 			height,

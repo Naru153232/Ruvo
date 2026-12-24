@@ -27,9 +27,9 @@ use windows::core::{HSTRING, w};
 
 use super::accessibility::{Accessibility, WM_ACCESSIBILITY};
 use super::features::WM_NATIVE;
-use super::tray::{Tray, WM_TRAY};
 use super::pointer::Contact;
 use super::startup::Application;
+use super::tray::{Tray, WM_TRAY};
 
 /// 開発サーバーから何か届いたことを知らせるメッセージ。
 #[cfg(feature = "development")]
@@ -139,6 +139,7 @@ impl Window {
 
 		// SAFETY: 書き込み先は、呼び出しの間有効な RECT である。失敗したら0のままになる。
 		let _ = unsafe { GetClientRect(self.handle.get(), &mut rect) };
+
 		(rect.right, rect.bottom)
 	}
 
@@ -218,6 +219,7 @@ impl Window {
 				SWP_NOZORDER | SWP_NOACTIVATE,
 			)
 		};
+
 		self.resized();
 	}
 
@@ -251,6 +253,7 @@ impl Window {
 		let _ = unsafe {
 			AdjustWindowRectExForDpi(&mut rect, STYLE, false, WINDOW_EX_STYLE::default(), dpi)
 		};
+
 		(rect.right - rect.left, rect.bottom - rect.top)
 	}
 
@@ -363,6 +366,7 @@ pub fn open() -> Result<(), String> {
 	let _ = window
 		.accessibility
 		.set(Accessibility::new(window.handle.get(), false));
+
 	window.start(&application);
 
 	// SAFETY: 上で作ったウィンドウを表示し、前面に出すよう頼む。
@@ -443,6 +447,7 @@ fn process_messages(window: &Window) {
 				}
 
 				let _ = TranslateMessage(&message);
+
 				DispatchMessageW(&message);
 			}
 		}

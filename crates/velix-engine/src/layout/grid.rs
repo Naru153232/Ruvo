@@ -41,12 +41,14 @@ impl Child {
 	/// 前と後ろの外側の余白を返す。`auto` は `None`。`axis` は0が横、1が縦。
 	fn margins(&self, axis: usize, basis: f32) -> [Option<f32>; 2] {
 		let sides = [[3, 1], [0, 2]][axis];
+
 		sides.map(|side| self.style.layout.margin[side].map(|margin| margin.resolve(basis)))
 	}
 
 	/// 揃え方を返す。
 	fn align(&self, parent: &LayoutStyle, axis: usize) -> Align {
 		let own = &self.style.layout;
+
 		match axis {
 			0 => own.justify_self.unwrap_or(parent.justify_items),
 			_ => own.align_self.unwrap_or(parent.align_items),
@@ -62,6 +64,7 @@ impl Child {
 	fn limit_height(&self, height: f32, inner: [Option<f32>; 2]) -> f32 {
 		let style = &self.style.layout;
 		let size = |length| self.outer(length, inner[1], 1, inner[0].unwrap_or(0.0));
+
 		limit(height, (size(style.min_height), size(style.max_height)))
 	}
 
@@ -72,6 +75,7 @@ impl Child {
 		} else {
 			self.ratio.is_some()
 		};
+
 		self.align(parent, axis) == Align::Stretch
 			&& self.margins(axis, 0.0).iter().all(Option::is_some)
 			&& !keeps_ratio
@@ -88,6 +92,7 @@ impl Child {
 		let style = &self.style.layout;
 		let edges = Edges::new(style, basis);
 		let edges = if axis == 0 { edges.x() } else { edges.y() };
+
 		outer_size(length, base, style.border_box, edges)
 	}
 }
@@ -134,6 +139,7 @@ impl Layouter<'_> {
 		if height.is_none() && plan.depends_on_height(style) {
 			gap = style.row_gap.resolve(inner);
 			let space = Space::Definite(inner);
+
 			tracks = self.size_rows(id, style, &plan, &mut children, &columns, (gap, space));
 		}
 
@@ -143,6 +149,7 @@ impl Layouter<'_> {
 		let height = (constraint.height)
 			.unwrap_or(inner + edges.y())
 			.clamp(constraint.min_height, constraint.max_height);
+
 		self.node(id).layout.extent = Size {
 			width: (reach.width + edges.padding[1]).max(constraint.width - edges.border[1]),
 			height: (reach.height + edges.padding[2]).max(height - edges.border[2]),
@@ -158,6 +165,7 @@ impl Layouter<'_> {
 		let edges = Edges::new(style, 0.0);
 		let inner = |length, edges: f32| {
 			let outer = outer_size(length, None, style.border_box, edges);
+
 			outer.map(|size| (size - edges).max(0.0))
 		};
 		let limits = |min, max, edges| Room {
@@ -182,6 +190,7 @@ impl Layouter<'_> {
 			},
 		};
 		let gap = style.column_gap.resolve(0.0);
+
 		total(
 			&self.size_columns(id, style, &plan, &children, (gap, space)),
 			gap,
@@ -202,10 +211,12 @@ impl Layouter<'_> {
 					}
 
 					let ratio = self.aspect_ratio(*child, &style);
+
 					(style, ratio, self.tree.nodes[child].tag() == "image")
 				}
 				Item::Run(_) => (Rc::default(), None, false),
 			};
+
 			children.push(Child {
 				item: *item,
 				style,
@@ -255,6 +266,7 @@ impl Layouter<'_> {
 			} else {
 				min_content
 			};
+
 			needs.push(Need {
 				span: child.area[0],
 				minimum: minimum(child, own, 0, (min_content, gap)),
@@ -264,6 +276,7 @@ impl Layouter<'_> {
 		}
 
 		let stretch = style.justify_content == Justify::Stretch;
+
 		size_tracks(&mut tracks, &mut needs, gap, space, stretch);
 		tracks
 	}
@@ -309,6 +322,7 @@ impl Layouter<'_> {
 
 			if aligned {
 				let line = &mut baselines[child.area[1].start];
+
 				*line = line.max(above);
 			}
 
@@ -372,6 +386,7 @@ impl Layouter<'_> {
 			.or_else(|| Some(self.at_least_content(id, child.item, own, height? * child.ratio?)))
 			.or_else(|| child.stretches(parent, 0).then_some(room))
 			.unwrap_or_else(|| self.fit_width(id, child.item, room));
+
 		limit(width, (size(own.min_width), size(own.max_width)))
 	}
 
@@ -398,6 +413,7 @@ impl Layouter<'_> {
 
 		// 最小の指定がなければ、縦横比を守るより中身が収まることを優先する。
 		let content = self.item_height(id, child.item, own, (child.width, None), inner, false);
+
 		Some(child.limit_height(height.max(content.height), inner))
 	}
 
@@ -425,6 +441,7 @@ impl Layouter<'_> {
 			let own = self.grid_item_height(id, child, inner);
 			let own = own.or_else(|| {
 				let room = (height - sum(margins[1])).max(0.0);
+
 				(child.stretches(style, 1)).then(|| child.limit_height(room, inner))
 			});
 			let layout = &child.style.layout;
@@ -439,6 +456,7 @@ impl Layouter<'_> {
 				output.height,
 			);
 			let end = self.finish_item(id, child.item, layout, (rect, own), inner);
+
 			reach.width = reach.width.max(end.width);
 			reach.height = reach.height.max(end.height);
 			let aligned = child.shares_baseline(style);
@@ -479,6 +497,7 @@ fn minimum(child: &Child, tracks: &[Track], axis: usize, (content, gap): (f32, f
 	};
 	let is_definite =
 		|length: Option<Length>| length.is_some_and(|length| length.resolve_maybe(None).is_some());
+
 	if is_definite(size) || (child.ratio.is_some() && is_definite(other)) {
 		return content;
 	}
@@ -489,6 +508,7 @@ fn minimum(child: &Child, tracks: &[Track], axis: usize, (content, gap): (f32, f
 	let overflow = [style.overflow_x, style.overflow_y] != [Overflow::Visible; 2];
 	let automatic = tracks.iter().any(Track::has_auto_min)
 		&& (tracks.len() == 1 || tracks.iter().all(|track| track.flex().is_none()));
+
 	match min.is_some() || overflow || !automatic {
 		true => least,
 		// 最大が固定なら、中身のためにその合計を超えることはない。
@@ -500,6 +520,7 @@ fn minimum(child: &Child, tracks: &[Track], axis: usize, (content, gap): (f32, f
 fn align(align: Align, margins: [Option<f32>; 2], free: f32) -> f32 {
 	let free = free - sum(margins);
 	let start = margins[0].unwrap_or(0.0);
+
 	match margins {
 		[None, None] => free.max(0.0) / 2.0,
 		[None, Some(_)] => free.max(0.0),

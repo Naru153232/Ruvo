@@ -214,7 +214,10 @@ impl Platform for DesktopPlatform {
 
 	/// まだ渡していない呼び出しは取り消す。
 	fn cancel_service(&mut self, token: u64) {
-		self.requests.borrow_mut().native.retain(|(other, _)| *other != token);
+		self.requests
+			.borrow_mut()
+			.native
+			.retain(|(other, _)| *other != token);
 	}
 
 	/// 文字のコピーだけに対応する。
@@ -248,6 +251,7 @@ impl Platform for DesktopPlatform {
 	/// `import` していない画像は、まだ読み込めないことを返す。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let reason = format!("{} では、import した画像だけを表示できます", self.os.name());
+
 		self.requests.borrow_mut().images.push((id, Err(reason)));
 	}
 

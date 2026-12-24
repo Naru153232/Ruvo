@@ -490,6 +490,7 @@ impl Services for JavaServices {
 		let code = self.call(|env, callbacks| {
 			let name = env.new_string(name)?;
 			let content = env.new_string(content)?;
+
 			env.call_method(
 				callbacks,
 				jni_str!("updateWidget"),

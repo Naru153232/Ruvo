@@ -535,6 +535,7 @@ impl LayoutStyle {
 	/// 枠線の幅を返す。
 	pub fn border_insets(&self) -> Insets {
 		let [top, right, bottom, left] = self.border;
+
 		Insets {
 			top,
 			right,
@@ -569,6 +570,7 @@ impl PaintStyle {
 			y: self.origin[1].resolve(height),
 		};
 		let start = Transform::translate(origin.x, origin.y);
+
 		self.transforms()
 			.fold(start, |total, op| {
 				total.then_inner(&match *op {
