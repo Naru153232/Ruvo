@@ -1,10 +1,10 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { ErrorBoundary, Fragment, Suspended, Suspense } from "velix/jsx-runtime";
-import type { Child, VNode } from "velix/jsx-runtime";
+import type { Child, ElementHandle, ElementRef, VNode } from "velix/jsx-runtime";
 import { observe, outdated, raise, read, retain, runAll, settle, unwatch, watch } from "velix/reactive";
 import type { Dependencies, Reads, Scope } from "velix/reactive";
 import { diffProps } from "velix/props";
-import { runtime, setFlush } from "velix/runtime";
+import { command, runtime, setFlush } from "velix/runtime";
 import type { Hooks, Instance, Pass, State, StateCell } from "velix/runtime";
 import { runComponent, state } from "velix/state";
 
@@ -34,6 +34,7 @@ function createPass(full: boolean): Pass {
 	return {
 		ops: [],
 		effects: [],
+		attach: [],
 		cleanups: [],
 		full,
 		stale,
@@ -100,7 +101,7 @@ export function flush(full = true): void {
 
 	const errors: unknown[] = [];
 
-	runAll([...pass.cleanups, ...pass.effects], errors);
+	runAll([...pass.cleanups, ...pass.attach, ...pass.effects], errors);
 	raise(errors);
 }
 
@@ -359,11 +360,12 @@ type Failure = { error: unknown } | null;
 
 /** 途中で失敗した評価が加えた操作を取り消すための位置。 */
 function mark(pass: Pass): () => void {
-	const { ops, effects, cleanups, evaluated, released, scope } = pass;
-	const lengths = [ops, effects, cleanups, evaluated, released].map((list) => list.length);
+	const { ops, effects, attach, cleanups, evaluated, released, scope } = pass;
+	const lists = [ops, effects, attach, cleanups, evaluated, released];
+	const lengths = lists.map((list) => list.length);
 
 	return () => {
-		[ops, effects, cleanups, evaluated, released].forEach((list, i) => {
+		lists.forEach((list, i) => {
 			list.length = lengths[i]!;
 		});
 		pass.scope = scope;
@@ -602,6 +604,11 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 	}
 
 	diffProps(pass, id, before?.props ?? {}, props);
+
+	if (props.ref !== before?.props.ref) {
+		moveRef(pass, id, before?.props.ref, props.ref);
+	}
+
 	const children = reconcileList(pass, before?.children ?? [], toList(props.children));
 
 	if (!before || !sameOrder(before.children, children)) {
@@ -639,6 +646,40 @@ function sameOrder(before: Instance[], next: Instance[]): boolean {
 	}
 
 	return true;
+}
+
+/** 要素への操作を作る。 */
+function handle(id: number): ElementHandle {
+	return {
+		focus: () => command(["command", id, "focus"]),
+		blur: () => command(["command", id, "blur"]),
+		scrollTo: ({ x, y }) => command(["command", id, "scrollTo", x ?? null, y ?? null]),
+		scrollToEnd: () => command(["command", id, "scrollToEnd"]),
+	};
+}
+
+/** 前の `ref` を空にし、新しい `ref` に要素を渡す。 */
+function moveRef(
+	pass: Pass,
+	id: number,
+	before: ElementRef | undefined,
+	after: ElementRef | undefined,
+): void {
+	const set = (ref: ElementRef, value: ElementHandle | null): void => {
+		if (typeof ref === "function") {
+			ref(value);
+		} else {
+			ref.current = value;
+		}
+	};
+
+	if (before) {
+		pass.cleanups.push(() => set(before, null));
+	}
+
+	if (after) {
+		pass.attach.push(() => set(after, handle(id)));
+	}
 }
 
 /** 子の指定を配列にする。 */
@@ -821,6 +862,10 @@ function collectCleanups(pass: Pass, instance: Instance): void {
 	}
 
 	instance.children.forEach((child) => collectCleanups(pass, child));
+
+	if (instance.kind === "host" && instance.props.ref) {
+		moveRef(pass, instance.id, instance.props.ref, undefined);
+	}
 
 	if (instance.kind !== "group") {
 		return;

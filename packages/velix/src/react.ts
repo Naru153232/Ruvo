@@ -56,7 +56,8 @@ export function createElement(
 ): VNode {
 	const node = createNode(type, props ?? null, ...(children as Child[]));
 
-	if (typeof type === "string") {
+	// npm の SVG の部品が渡す `ref` は、DOM の要素を前提にするので渡さない。
+	if (type === "svg") {
 		delete node.props.ref;
 	}
 

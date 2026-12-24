@@ -8,6 +8,7 @@ mod assets;
 mod autoscroll;
 mod camera;
 mod canvas;
+mod commands;
 pub mod css;
 mod device;
 mod edit;

@@ -10,6 +10,7 @@ use velix_platform::{
 };
 use velix_protocol::{EngineError, EngineMessage, Update};
 
+use crate::commands::Command;
 use crate::css::cascade::StyleSet;
 use crate::css::style::TextScale;
 use crate::device::Gesture;
@@ -70,6 +71,7 @@ pub struct Engine<P, J, T> {
 	/// 受け取った画像ファイルの中身。
 	pub(crate) assets: HashMap<String, Vec<u8>>,
 	pub(crate) next_image: u64,
+	pub(crate) commands: Vec<(NodeId, Command)>,
 	/// `svg` 要素の文書と、それを読んだ結果。
 	pub(crate) svg_cache: HashMap<String, Rc<velix_platform::VectorImage>>,
 	pub(crate) log_limit: crate::log::LogLimit,
@@ -157,6 +159,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			camera: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
+			commands: Vec::new(),
 			svg_cache: HashMap::new(),
 			log_limit: Default::default(),
 		};
@@ -777,6 +780,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			("remove", _) => self.tree.remove(target),
 			("root", _) => self.tree.set_root(target),
+			("command", Some(name)) => {
+				let number = |index: usize| op.get(index).and_then(Value::as_f64).map(|v| v as f32);
+				let command = match name {
+					"focus" => Command::Focus,
+					"blur" => Command::Blur,
+					"scrollTo" => Command::ScrollTo(number(3), number(4)),
+					"scrollToEnd" => Command::ScrollToEnd,
+					_ => return,
+				};
+
+				self.commands.push((target, command));
+			}
 			_ => {}
 		}
 	}
@@ -866,6 +881,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.update_layout(now);
+		self.run_commands();
 		self.emit_measures();
 		self.report_clamped();
 		self.after_layout();
