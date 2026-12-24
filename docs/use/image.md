@@ -39,3 +39,7 @@ export default function App() {
 ## 対応状況
 
 対応する環境は [プラットフォーム対応表](../platform-support.md) を参照してください。
+
+## 読み込みの通知
+
+`onLoad` は表示できるようになったときに画像の `width` と `height` を受け取ります。`onError` は読み込みに失敗したときに呼びます。理由は記録に出ます。親の要素には伝わりません。

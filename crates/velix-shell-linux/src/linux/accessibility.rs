@@ -307,5 +307,7 @@ fn role(node: &SemanticsNode) -> NativeRole {
 		Role::Tab => NativeRole::Tab,
 		Role::Slider => NativeRole::Slider,
 		Role::ProgressBar => NativeRole::ProgressIndicator,
+		Role::Dialog => NativeRole::Dialog,
+		Role::TabList => NativeRole::TabList,
 	}
 }

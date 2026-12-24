@@ -23,6 +23,8 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 
 	const names = [`velix-panel velix-${kind}-panel`, className ?? given].filter(Boolean).join(" ");
 	const panel = jsx("view", {
+		// `aria-label` があれば、支援技術にダイアログの名前として伝える。
+		role: "dialog",
 		...rest,
 		class: names,
 		// 面の上の操作が、背景を押したことにならないようにする。

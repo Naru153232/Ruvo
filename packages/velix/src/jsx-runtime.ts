@@ -318,6 +318,9 @@ type SvgTag =
 	| "defs" | "clipPath" | "linearGradient" | "radialGradient" | "stop" | "use" | "symbol"
 	| "mask" | "title" | "desc";
 
+/** `Image` の読み込みの成功。 */
+export type ImageLoadEvent = { width: number; height: number };
+
 export type ElementProps = { [name in SvgTag]: SvgProps } & {
 	view: BaseProps;
 	text: BaseProps;
@@ -341,7 +344,14 @@ export type ElementProps = { [name in SvgTag]: SvgProps } & {
 		/** `onChange` の以前の名前。 */
 		onInput?: (event: InputEvent) => void;
 	};
-	image: BaseProps & { src: string; alt?: string };
+	image: BaseProps & {
+		src: string;
+		alt?: string;
+		/** 表示できるようになったときに、画像の大きさを受け取る。 */
+		onLoad?: (event: ImageLoadEvent) => void;
+		/** 読み込みに失敗したときに呼ぶ。理由は記録に出る。 */
+		onError?: () => void;
+	};
 };
 
 export declare namespace JSX {

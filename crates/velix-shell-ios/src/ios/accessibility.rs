@@ -172,7 +172,9 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
 			Role::Link => UIAccessibilityTraitLink,
 			Role::Heading => UIAccessibilityTraitHeader,
 			Role::Slider => UIAccessibilityTraitAdjustable,
-			Role::Text | Role::ProgressBar => UIAccessibilityTraitStaticText,
+			Role::Text | Role::ProgressBar | Role::Dialog | Role::TabList => {
+				UIAccessibilityTraitStaticText
+			}
 			Role::Image => UIAccessibilityTraitImage,
 		};
 		let disabled = if node.disabled {

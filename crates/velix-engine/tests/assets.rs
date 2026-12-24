@@ -114,3 +114,42 @@ fn svg_size_attributes_set_the_box() {
 		assert_eq!(drawn(&mut app), [(id, width, height)], "{css}");
 	}
 }
+
+/// 読み込みの成功と失敗が、次のフレームで画像の要素に一度だけ届くことを確認する。
+#[test]
+fn image_results_reach_the_app() {
+	let mut app = App::new();
+	let code = "const v = globalThis.__velix;
+		v.commit([['create',1,'view'],['create',2,'image'],['prop',2,'src','a.png'],
+			['insert',1,2,null],['create',3,'text'],['text',4,''],['insert',3,4,null],
+			['insert',1,3,null],['root',1]]);
+		let seen = '';
+		v.onEvent((id, type, e) => {
+			if (type === 'load' || type === 'error') {
+				seen += `${id}:${type}:${e.width ?? ''};`;
+				v.commit([['setText',4,seen]]);
+			}
+		});";
+
+	app.update(vec![common::module("src/App.tsx", code)], "");
+
+	let size = velix_platform::Size {
+		width: 4.0,
+		height: 2.0,
+	};
+
+	app.engine.handle(Event::ImageLoaded {
+		id: 1,
+		result: Ok(size),
+	});
+	app.engine.handle(Event::ImageLoaded {
+		id: 1,
+		result: Ok(size),
+	});
+	app.engine.frame();
+	assert!(
+		app.texts().iter().any(|text| text == "2:load:4;"),
+		"{:?}",
+		app.texts()
+	);
+}

@@ -1,9 +1,10 @@
 //! アプリの画像とフォントを受け取り、画像の読み込みをホストに頼む。
 
+use serde_json::json;
 use std::path::Path;
 use std::rc::Rc;
 
-use velix_platform::{JsEngine, LogLevel, NodeId, Platform, TextSystem, VectorImage};
+use velix_platform::{JsEngine, LogLevel, NodeId, Platform, Size, TextSystem, VectorImage};
 use velix_protocol::{ASSET_PREFIX, Asset};
 
 use crate::engine::Engine;
@@ -115,7 +116,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			&& let Some(data) = self.assets.get(asset)
 			&& let Some(result) = self.platform.read_svg(data)
 		{
-			return self.show_vector(node, asset, result);
+			return self.show_vector(node, id, asset, result);
 		}
 
 		let problem = match self.assets.get(asset) {
@@ -125,16 +126,25 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		let message = format!("画像を読み込めません: {asset}: {problem}");
 
+		self.image_result(id, None);
+
 		self.log(LogLevel::Error, &message);
 	}
 
 	/// SVG から作った描画命令を要素に持たせる。描けない部分があれば警告する。
-	fn show_vector(&mut self, node: NodeId, asset: &str, result: Result<VectorImage, String>) {
+	fn show_vector(
+		&mut self,
+		node: NodeId,
+		id: u64,
+		asset: &str,
+		result: Result<VectorImage, String>,
+	) {
 		let image = match result {
 			Ok(image) => image,
 			Err(error) => {
 				let message = format!("画像を読み込めません: {asset}: {error}");
 
+				self.image_result(id, None);
 				return self.log(LogLevel::Error, &message);
 			}
 		};
@@ -149,9 +159,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let element = self.tree.get_mut(node).and_then(|node| node.element_mut());
 
 		if let Some(state) = element.and_then(|element| element.image.as_mut()) {
-			state.size = Some(image.size);
+			let size = image.size;
+
+			state.size = Some(size);
 			state.vector = Some(Rc::new(image));
 			self.tree.mark_layout(node);
+			self.image_result(id, Some(size));
 		}
 	}
 
@@ -173,6 +186,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		match result {
 			Ok(size) => {
+				let first = image.shown != Some(id);
 				let previous = image.shown.replace(id).filter(|shown| *shown != id);
 
 				// `svg` 要素の大きさは属性から決めてあり、ブラウザが丸めた値で変えない。
@@ -184,6 +198,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				if let Some(previous) = previous {
 					self.platform.release_image(previous);
+				}
+
+				if first {
+					self.image_result(id, Some(size));
 				}
 			}
 			Err(error) => {
@@ -197,10 +215,40 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				};
 
 				self.log(LogLevel::Error, &message);
+				self.image_result(id, None);
 			}
 		}
 
 		true
+	}
+
+	/// 読み込みの結果を、次のフレームでアプリに知らせる。コミットの途中で JS を呼ばない。
+	pub(crate) fn image_result(&mut self, id: u64, size: Option<Size>) {
+		self.image_results.push((id, size));
+		self.dirty = true;
+	}
+
+	/// ためた結果を、画像を持つ要素に知らせる。差し替えや削除の済んだ画像は捨てる。
+	pub(crate) fn emit_image_results(&mut self) {
+		for (id, size) in std::mem::take(&mut self.image_results) {
+			let owner = self.tree.nodes.iter().find_map(|(node, value)| {
+				let image = value.element()?.image.as_ref()?;
+
+				(image.id == id).then_some(*node)
+			});
+			let Some(node) = owner else {
+				continue;
+			};
+
+			match size {
+				Some(size) => {
+					let payload = json!({ "width": size.width, "height": size.height });
+
+					self.emit(node, "load", payload)
+				}
+				None => self.emit(node, "error", json!({})),
+			};
+		}
 	}
 }
 

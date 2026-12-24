@@ -83,6 +83,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if !self.platform.load_image_data(id, &data) {
 			self.remote_image_failed(url, "この形式には対応していません");
+			self.image_result(id, None);
 		}
 
 		self.remote_images.keep(url.to_owned(), data);
@@ -107,7 +108,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				Ok(()) => {
 					self.remote_images.loading.insert(token, url);
 				}
-				Err(_) => self.remote_image_failed(&url, "取得を始められません"),
+				Err(_) => self.fail_waiting_images(&url, "取得を始められません"),
 			}
 		}
 	}
@@ -127,7 +128,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				let mut failed = false;
 
 				for id in self.waiting_images(&url) {
-					failed |= !self.platform.load_image_data(id, &data);
+					if !self.platform.load_image_data(id, &data) {
+						failed = true;
+						self.image_result(id, None);
+					}
 				}
 
 				if failed {
@@ -136,7 +140,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					self.remote_images.keep(url, data);
 				}
 			}
-			_ => self.remote_image_failed(&url, "取得できません"),
+			_ => self.fail_waiting_images(&url, "取得できません"),
 		}
 
 		self.start_remote_images();
@@ -153,6 +157,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				(image.source == url && image.shown != Some(image.id)).then_some(image.id)
 			})
 			.collect()
+	}
+
+	/// この URL を待つすべての要素に失敗を知らせる。
+	fn fail_waiting_images(&mut self, url: &str, reason: &str) {
+		self.remote_image_failed(url, reason);
+
+		for id in self.waiting_images(url) {
+			self.image_result(id, None);
+		}
 	}
 
 	/// 失敗を記録する。URL には秘密の値が含まれることがあるので、問い合わせの部分は出さない。

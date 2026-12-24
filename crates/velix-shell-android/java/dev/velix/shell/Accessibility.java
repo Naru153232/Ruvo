@@ -135,6 +135,8 @@ final class Accessibility extends AccessibilityNodeProvider {
 			switch (role) {
 				case "link": return localized("リンク", "Link");
 				case "tab": return localized("タブ", "Tab");
+				case "dialog": return localized("ダイアログ", "Dialog");
+				case "tablist": return localized("タブの一覧", "Tab list");
 				default: return null;
 			}
 		}

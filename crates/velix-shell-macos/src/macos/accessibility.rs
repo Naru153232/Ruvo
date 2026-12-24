@@ -174,6 +174,7 @@ fn create(view: &HostView, node: &SemanticsNode) -> Retained<NSAccessibilityElem
 			Role::Radio | Role::Tab => NSAccessibilityRadioButtonRole,
 			Role::Slider => NSAccessibilitySliderRole,
 			Role::ProgressBar => NSAccessibilityProgressIndicatorRole,
+			Role::Dialog | Role::TabList => NSAccessibilityStaticTextRole,
 		}));
 
 		match node.role {
@@ -229,7 +230,7 @@ fn value(node: &SemanticsNode) -> Option<Retained<AnyObject>> {
 
 			now.map(|now| NSNumber::new_f32(now).into())
 		}
-		Role::Image | Role::Link => None,
+		Role::Image | Role::Link | Role::Dialog | Role::TabList => None,
 	}
 }
 
