@@ -76,7 +76,7 @@ impl Layouter<'_> {
 
 		match element.map(|element| (&*element.tag, &element.image)) {
 			Some(("input" | "textarea", _)) => return INPUT_WIDTH,
-			Some(("image", image)) => {
+			Some(("image" | "svg", image)) => {
 				let size = image.as_ref().and_then(|image| image.size);
 
 				return size.map_or(0.0, |size| size.width);
@@ -143,7 +143,7 @@ impl Layouter<'_> {
 		width: f32,
 	) -> f32 {
 		let is_image = match item {
-			Item::Node(id) => self.tree.nodes[&id].tag() == "image",
+			Item::Node(id) => matches!(self.tree.nodes[&id].tag(), "image" | "svg"),
 			Item::Run(_) => false,
 		};
 

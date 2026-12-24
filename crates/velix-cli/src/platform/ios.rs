@@ -74,6 +74,16 @@ impl Driver for Ios {
 		}
 	}
 
+	/// アプリの Swift のコードがあれば、専用の開発用アプリを作る。
+	fn develop(
+		&self,
+		source: &Path,
+		artifact: &Path,
+		code: &crate::native::NativeCode,
+	) -> Result<Option<PathBuf>> {
+		super::apple_native::develop(source, artifact, code, false)
+	}
+
 	/// シミュレーターを起動し、インストールしてアプリを開く。
 	fn launch(
 		&self,

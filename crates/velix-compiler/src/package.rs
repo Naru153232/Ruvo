@@ -66,6 +66,7 @@ impl UpdateSet {
 			features.video |= module.id == "velix/video";
 			features.widgets |= module.id == "velix/widgets";
 			features.native.mark(&module.id);
+			features.native.app |= crate::native_code::is_native(&module.id);
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));
 			output.push_str(", function(__import, __export, __exportStar, __importAsync) {\n");

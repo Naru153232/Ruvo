@@ -55,6 +55,10 @@ import styles from "./App.module.css";
 <View className={styles.card} />;
 ```
 
+## 端末ごとの見た目
+
+`@media (platform: ios)` の条件か、`App.ios.css` のような端末別のファイルで切り替えます。[端末ごとに切り替える](platform.md) を見てください。
+
 ## 注意
 
 - 対応している CSS の一覧は [CSS 対応表](../css-compatibility.md) にあります。

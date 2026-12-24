@@ -1,0 +1,463 @@
+/**
+ * アプリの Java と Kotlin の関数を、TS からの依頼に合わせて呼ぶ。
+ *
+ * 主な機能
+ * - 引数の JSON を、関数が受け取る型に変える
+ * - 画面とは別の一つのスレッドで、届いた順に実行する
+ * - 戻り値と例外の説明を JSON にして返す
+ *
+ * ホストの services/AppNative.java がクラスを名前で探して呼ぶので、公開している名前と引数を
+ * 合わせる。関数の一覧の NativeTable は CLI が作る。引数と戻り値は記録しない。
+ */
+package dev.velix;
+
+import android.app.Activity;
+import android.content.Context;
+import android.util.Base64;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+/** 公開しているのは、ホストが名前で呼ぶためのもの。アプリは Velix を使う。 */
+public final class VelixBridge {
+	/** 順番を保つため、一つのスレッドだけで動かす。 */
+	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(work -> {
+		Thread thread = new Thread(work, "velix-native");
+
+		thread.setDaemon(true);
+		return thread;
+	});
+	/** クラスごとに一つだけ作るインスタンス。WORKER だけが触る。 */
+	private static final Map<Class<?>, Object> INSTANCES = new HashMap<>();
+	private static volatile WeakReference<Activity> activity = new WeakReference<>(null);
+	private static volatile Consumer<String[]> listener;
+
+	private VelixBridge() {}
+
+	/** 使える機能の名前を JSON の配列で返す。 */
+	public static String modules() {
+		JSONArray names = new JSONArray();
+
+		for (String[] row : NativeTable.MODULES) {
+			names.put(row[0]);
+		}
+
+		return names.toString();
+	}
+
+	/** 画面と、続けて届く値の渡し先を決める。 */
+	public static void attach(Activity current, Consumer<String[]> sink) {
+		activity = new WeakReference<>(current);
+		listener = sink;
+	}
+
+	/** 閉じた画面を手放す。先に次の画面が始まっていれば何もしない。 */
+	public static void detach(Activity closed) {
+		if (activity() != closed) {
+			return;
+		}
+
+		activity = new WeakReference<>(null);
+		listener = null;
+		// 画面を持つインスタンスを残さず、次の画面で作り直す。
+		WORKER.execute(INSTANCES::clear);
+	}
+
+	/** 関数を一つ予約する。done には番号と返事の JSON を、WORKER のスレッドで渡す。 */
+	public static void start(long token, String module, String method, String args,
+			BiConsumer<Long, String> done) {
+		WORKER.execute(() -> done.accept(token, run(module, method, args)));
+	}
+
+	static Activity activity() {
+		return activity.get();
+	}
+
+	/** 受け取る画面がなければ捨てる。 */
+	static void emit(String module, String name, Object value) {
+		Consumer<String[]> sink = listener;
+
+		if (sink == null) {
+			return;
+		}
+
+		try {
+			sink.accept(new String[] {module, name, text(json(value))});
+		} catch (JSONException failure) {
+			throw new IllegalArgumentException("TS に渡せない値です: " + failure.getMessage());
+		}
+	}
+
+	/** 例外はすべて返事にする。アプリは終了させない。 */
+	private static String run(String module, String method, String args) {
+		try {
+			Object result = call(module, method, new JSONArray(args));
+
+			return "{\"value\":" + text(json(result)) + "}";
+		} catch (InvocationTargetException failure) {
+			return error(failure.getCause() == null ? failure : failure.getCause());
+		} catch (Exception | LinkageError failure) {
+			return error(failure);
+		}
+	}
+
+	/** 説明のない例外では、種類の名前を返す。 */
+	private static String error(Throwable failure) {
+		String message = failure.getMessage();
+		String reason = message == null || message.isEmpty()
+				? failure.getClass().getSimpleName() : message;
+
+		return "{\"error\":" + JSONObject.quote(reason) + "}";
+	}
+
+	/** 一覧にある関数だけを探して呼ぶ。 */
+	private static Object call(String module, String name, JSONArray args)
+			throws ReflectiveOperationException, JSONException {
+		for (String[] row : NativeTable.MODULES) {
+			if (!row[0].equals(module)) {
+				continue;
+			}
+
+			for (int index = 1; index + 2 < row.length; index += 3) {
+				if (row[index].equals(name)) {
+					return invoke(row[index + 1], name, Integer.parseInt(row[index + 2]), args);
+				}
+			}
+		}
+
+		throw new NoSuchMethodException(name + " は Android の実装にありません");
+	}
+
+	private static Object invoke(String type, String name, int count, JSONArray args)
+			throws ReflectiveOperationException, JSONException {
+		Class<?> owner = Class.forName(type);
+		Method method = find(owner, name, count);
+		Type[] types = method.getGenericParameterTypes();
+		Object[] values = new Object[count];
+
+		for (int index = 0; index < count; index++) {
+			Object value = index < args.length() ? args.get(index) : JSONObject.NULL;
+
+			try {
+				values[index] = read(value, types[index]);
+			} catch (ClassCastException | NumberFormatException failure) {
+				throw new IllegalArgumentException(
+						(index + 1) + " 番目の引数を " + label(types[index]) + " として読めません");
+			}
+		}
+
+		method.setAccessible(true);
+		boolean shared = Modifier.isStatic(method.getModifiers());
+
+		return method.invoke(shared ? null : instance(owner), values);
+	}
+
+	/** Type.getTypeName は Android 9 以降にしかない。 */
+	private static String label(Type type) {
+		return type instanceof Class ? ((Class<?>) type).getSimpleName() : type.toString();
+	}
+
+	private static Method find(Class<?> owner, String name, int count) throws NoSuchMethodException {
+		for (Method method : owner.getDeclaredMethods()) {
+			boolean same = method.getName().equals(name) && method.getParameterTypes().length == count;
+
+			if (same && !method.isSynthetic()) {
+				return method;
+			}
+		}
+
+		throw new NoSuchMethodException(owner.getName() + " に " + name + " がありません");
+	}
+
+	/** Kotlin の object、引数のないコンストラクター、Context か Activity を取るものの順に使う。 */
+	private static Object instance(Class<?> owner) throws ReflectiveOperationException {
+		Object known = INSTANCES.get(owner);
+
+		if (known != null) {
+			return known;
+		}
+
+		Object made = create(owner);
+
+		INSTANCES.put(owner, made);
+		return made;
+	}
+
+	private static Object create(Class<?> owner) throws ReflectiveOperationException {
+		for (Field field : owner.getDeclaredFields()) {
+			boolean single = field.getName().equals("INSTANCE") && field.getType() == owner;
+
+			if (single && Modifier.isStatic(field.getModifiers())) {
+				field.setAccessible(true);
+				return field.get(null);
+			}
+		}
+
+		Activity current = activity();
+
+		for (Constructor<?> constructor : owner.getDeclaredConstructors()) {
+			Class<?>[] types = constructor.getParameterTypes();
+
+			constructor.setAccessible(true);
+
+			if (types.length == 0) {
+				return constructor.newInstance();
+			}
+
+			if (types.length != 1 || current == null) {
+				continue;
+			}
+
+			if (types[0] == Context.class) {
+				// 画面より長く生きるので、アプリ全体の Context を渡す。
+				return constructor.newInstance(current.getApplicationContext());
+			}
+
+			if (types[0] == Activity.class) {
+				return constructor.newInstance(current);
+			}
+		}
+
+		throw new InstantiationException(owner.getSimpleName()
+				+ " のコンストラクターは、引数なしか、Context または Activity を一つにしてください");
+	}
+
+	/** JSON の値を、関数が受け取る型に変える。 */
+	private static Object read(Object value, Type type) throws JSONException {
+		if (type instanceof WildcardType) {
+			return read(value, ((WildcardType) type).getUpperBounds()[0]);
+		}
+
+		if (type instanceof GenericArrayType) {
+			return array(value, ((GenericArrayType) type).getGenericComponentType());
+		}
+
+		Type[] inner = type instanceof ParameterizedType
+				? ((ParameterizedType) type).getActualTypeArguments() : new Type[0];
+		Class<?> raw = (Class<?>) (type instanceof ParameterizedType
+				? ((ParameterizedType) type).getRawType() : type);
+
+		if (value == JSONObject.NULL) {
+			if (raw.isPrimitive()) {
+				throw new ClassCastException("null");
+			}
+
+			return null;
+		}
+
+		if (raw == String.class || raw == CharSequence.class) {
+			return (String) value;
+		}
+
+		if (raw == char.class || raw == Character.class) {
+			String text = (String) value;
+
+			if (text.length() != 1) {
+				throw new ClassCastException("char");
+			}
+
+			return text.charAt(0);
+		}
+
+		if (raw == boolean.class || raw == Boolean.class) {
+			return (Boolean) value;
+		}
+
+		if (raw.isPrimitive() || Number.class.isAssignableFrom(raw)) {
+			return number((Number) value, raw);
+		}
+
+		if (raw == byte[].class) {
+			try {
+				return Base64.decode((String) value, Base64.DEFAULT);
+			} catch (IllegalArgumentException broken) {
+				throw new ClassCastException("base64");
+			}
+		}
+
+		if (raw.isArray()) {
+			return array(value, raw.getComponentType());
+		}
+
+		if (raw == JSONObject.class || raw == JSONArray.class) {
+			return raw.cast(value);
+		}
+
+		Type item = inner.length == 0 ? Object.class : inner[inner.length - 1];
+
+		if (Map.class.isAssignableFrom(raw)) {
+			return map((JSONObject) value, item);
+		}
+
+		if (Set.class.isAssignableFrom(raw)) {
+			return new LinkedHashSet<>(list((JSONArray) value, item));
+		}
+
+		if (Iterable.class.isAssignableFrom(raw)) {
+			return list((JSONArray) value, item);
+		}
+
+		// Object と Any。
+		if (value instanceof JSONObject) {
+			return map((JSONObject) value, Object.class);
+		}
+
+		return value instanceof JSONArray ? list((JSONArray) value, Object.class) : value;
+	}
+
+	/** 数を、受け取る側の大きさに変える。 */
+	private static Object number(Number value, Class<?> type) {
+		if (type == int.class || type == Integer.class) {
+			return value.intValue();
+		}
+
+		if (type == long.class || type == Long.class) {
+			return value.longValue();
+		}
+
+		if (type == float.class || type == Float.class) {
+			return value.floatValue();
+		}
+
+		if (type == short.class || type == Short.class) {
+			return value.shortValue();
+		}
+
+		if (type == byte.class || type == Byte.class) {
+			return value.byteValue();
+		}
+
+		return type == Number.class ? value : (Object) value.doubleValue();
+	}
+
+	private static Object array(Object value, Type item) throws JSONException {
+		List<Object> items = list((JSONArray) value, item);
+		Type raw = item instanceof ParameterizedType ? ((ParameterizedType) item).getRawType() : item;
+		Object result = Array.newInstance(raw instanceof Class ? (Class<?>) raw : Object.class,
+				items.size());
+
+		for (int index = 0; index < items.size(); index++) {
+			Array.set(result, index, items.get(index));
+		}
+
+		return result;
+	}
+
+	private static List<Object> list(JSONArray values, Type item) throws JSONException {
+		List<Object> result = new ArrayList<>();
+
+		for (int index = 0; index < values.length(); index++) {
+			result.add(read(values.get(index), item));
+		}
+
+		return result;
+	}
+
+	private static Map<String, Object> map(JSONObject values, Type item) throws JSONException {
+		Map<String, Object> result = new LinkedHashMap<>();
+		Iterator<String> names = values.keys();
+
+		while (names.hasNext()) {
+			String name = names.next();
+
+			result.put(name, read(values.get(name), item));
+		}
+
+		return result;
+	}
+
+	/** 戻り値を、org.json が書ける値に変える。 */
+	private static Object json(Object value) throws JSONException {
+		if (value == null || value == JSONObject.NULL) {
+			return JSONObject.NULL;
+		}
+
+		if (value instanceof byte[]) {
+			return Base64.encodeToString((byte[]) value, Base64.NO_WRAP);
+		}
+
+		if (value instanceof Map) {
+			JSONObject result = new JSONObject();
+
+			for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+				result.put(String.valueOf(entry.getKey()), json(entry.getValue()));
+			}
+
+			return result;
+		}
+
+		if (value instanceof Collection) {
+			JSONArray result = new JSONArray();
+
+			for (Object item : (Collection<?>) value) {
+				result.put(json(item));
+			}
+
+			return result;
+		}
+
+		if (value.getClass().isArray()) {
+			JSONArray result = new JSONArray();
+
+			for (int index = 0; index < Array.getLength(value); index++) {
+				result.put(json(Array.get(value, index)));
+			}
+
+			return result;
+		}
+
+		if (value instanceof Number || value instanceof Boolean || value instanceof JSONObject
+				|| value instanceof JSONArray) {
+			return value;
+		}
+
+		if (value instanceof CharSequence || value instanceof Character || value instanceof Enum) {
+			return value.toString();
+		}
+
+		// Kotlin の Unit も、値がないものとして扱う。
+		if (value.getClass().getName().equals("kotlin.Unit")) {
+			return JSONObject.NULL;
+		}
+
+		throw new JSONException(value.getClass().getSimpleName() + " は TS に渡せません");
+	}
+
+	/** 配列に入れて書くことで、単独の値も JSON にする。NaN と無限大は例外になる。 */
+	private static String text(Object value) throws JSONException {
+		String wrapped = new JSONArray().put(value).toString();
+
+		// 書けない値を含む JSONArray の toString は null を返す。
+		if (wrapped == null) {
+			throw new JSONException("NaN と無限大は TS に渡せません");
+		}
+
+		return wrapped.substring(1, wrapped.length() - 1);
+	}
+}

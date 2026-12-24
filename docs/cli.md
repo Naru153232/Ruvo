@@ -7,6 +7,7 @@
 | 実行例 | 内容 |
 |---|---|
 | `velix create my-app` | 新規フォルダに TSX、CSS、SDK 型、厳格な tsconfig、package.json を生成する |
+| `bun create velix my-app` / `npm create velix my-app` | [`create-velix`](use/create-velix.md) が `velix create my-app` を呼ぶ（npm への公開前は使えない） |
 | `velix init` | 既存の空きディレクトリで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
 | `velix upgrade` | 生成記録と一致する `types/velix` をこの CLI の版に合わせる。CLI 本体、npm パッケージ、アプリの実装は変更しない |
 | `velix version` | 実行中のバージョンを表示する |

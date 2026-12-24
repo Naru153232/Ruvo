@@ -125,6 +125,7 @@ final class VelixView extends SurfaceView
 		int FILE = 3;
 		int CLIPBOARD_TEXT = 4;
 		int CLIPBOARD_IMAGE = 5;
+		int JSON = 6;
 
 		/** 端末で使えるかを返す。画面や許可の確認は出さない。 */
 		boolean available();
@@ -137,6 +138,11 @@ final class VelixView extends SurfaceView
 
 		/** 画面の破棄に合わせて後始末する。 */
 		void close();
+
+		/** アプリのネイティブコードの機能の名前を、JSON の配列で返す。 */
+		default String modules() {
+			return "[]";
+		}
 
 		/** 開いた画面が閉じた通知を引き取る。 */
 		default boolean receive(int request) {
@@ -247,6 +253,7 @@ final class VelixView extends SurfaceView
 			DeviceFeatures.share(this, context, handler),
 			DeviceFeatures.picker(this, context, handler),
 			DeviceFeatures.clipboardData(this, context, handler),
+			DeviceFeatures.appNative(this, context, handler),
 		};
 		media = DeviceFeatures.media(this, context, handler);
 		overlays = media == null ? null : DeviceFeatures.overlays(this, context, media);
@@ -832,6 +839,24 @@ final class VelixView extends SurfaceView
 		}
 
 		return flags;
+	}
+
+	/** アプリのネイティブコードを含まなければ、空の一覧を返す。 */
+	@Override
+	public String nativeModules() {
+		Service code = services[services.length - 1];
+
+		return code == null || finished ? "[]" : code.modules();
+	}
+
+	/** アプリのネイティブコードが続けて送る値を Engine に渡す。終了した後の値は捨てる。 */
+	void nativeEvent(String module, String name, String data) {
+		if (host == 0 || finished) {
+			return;
+		}
+
+		Native.nativeEvent(host, module, name, data);
+		flush();
 	}
 
 	/** 種類ごとの窓口に渡す。内容は記録しない。 */

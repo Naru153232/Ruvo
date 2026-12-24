@@ -55,7 +55,9 @@ fn value(variable: &str, configured: &Option<String>) -> Option<String> {
 /// 必要な指定を取り出す。
 fn required(variable: &str, key: &str, configured: &Option<String>) -> Result<String> {
 	value(variable, configured).with_context(|| {
-		format!("署名の指定がありません。環境変数 {variable} か velix.config.ts の {key} を指定してください")
+		format!(
+			"署名の指定がありません。環境変数 {variable} か velix.config.ts の {key} を指定してください"
+		)
 	})
 }
 

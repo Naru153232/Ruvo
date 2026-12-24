@@ -43,7 +43,11 @@ pub(super) fn apple(data: &CompiledApp, macos: bool) -> Vec<(&'static str, Strin
 		let reminder = "リマインダーの確認と追加のために使います。";
 
 		add("NSCalendarsUsageDescription", &custom.calendar, event);
-		add("NSCalendarsFullAccessUsageDescription", &custom.calendar, event);
+		add(
+			"NSCalendarsFullAccessUsageDescription",
+			&custom.calendar,
+			event,
+		);
 		add(
 			"NSCalendarsWriteOnlyAccessUsageDescription",
 			&custom.calendar,

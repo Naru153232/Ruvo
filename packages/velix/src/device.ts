@@ -1,6 +1,6 @@
 // velix/device の公開名を一か所にまとめる。処理や副作用は実装モジュールで管理する。
-export { AppState, Platform, SystemTheme, Keyboard } from "velix/environment";
-export type { AppStatus, PlatformName, SystemColorScheme } from "velix/environment";
+export { AppState, OS, Platform, SystemTheme, Keyboard } from "velix/environment";
+export type { AppStatus, PlatformChoices, PlatformName, SystemColorScheme } from "velix/environment";
 export { DeviceError } from "velix/operation";
 export type { DeviceTask, DeviceErrorCode } from "velix/operation";
 export { Location } from "velix/location";

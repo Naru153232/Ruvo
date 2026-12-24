@@ -171,7 +171,11 @@ impl Window {
 	/// アイコンと通知への操作を処理する。
 	pub fn tray_message(&self, lparam: LPARAM) {
 		match lparam.0 as u32 {
-			WM_LBUTTONUP => self.emit_native("trayClick", &Value::Null),
+			WM_LBUTTONUP => {
+				// 閉じて隠れているときは、押すとウィンドウが戻る。
+				self.show_window();
+				self.emit_native("trayClick", &Value::Null);
+			}
 			WM_RBUTTONUP | WM_CONTEXTMENU => self.tray_menu(),
 			NIN_BALLOONUSERCLICK => self.emit_native("notificationClick", &Value::Null),
 			_ => {}

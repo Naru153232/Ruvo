@@ -27,6 +27,54 @@ enum Feature {
 	Dark(bool),
 	ReducedMotion(bool),
 	HighContrast(bool),
+	Platform(PlatformQuery),
+}
+
+/// `(platform: ...)` で指定できる実行先。
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum PlatformQuery {
+	Ios,
+	Android,
+	Macos,
+	Windows,
+	Linux,
+	Web,
+	Headless,
+	Mobile,
+	Desktop,
+}
+
+impl PlatformQuery {
+	/// 条件の値を読む。知らない名前は `None`。
+	fn parse(word: &str) -> Option<Self> {
+		Some(match &*word.to_ascii_lowercase() {
+			"ios" => Self::Ios,
+			"android" => Self::Android,
+			"macos" => Self::Macos,
+			"windows" => Self::Windows,
+			"linux" => Self::Linux,
+			"web" => Self::Web,
+			"headless" => Self::Headless,
+			"mobile" => Self::Mobile,
+			"desktop" => Self::Desktop,
+			_ => return None,
+		})
+	}
+
+	/// ホストの名前がこの指定に当たるかを返す。
+	fn matches(self, host: &str) -> bool {
+		match self {
+			Self::Ios => host == "ios",
+			Self::Android => host == "android",
+			Self::Macos => host == "macos",
+			Self::Windows => host == "windows",
+			Self::Linux => host == "linux",
+			Self::Web => host == "web",
+			Self::Headless => host == "headless",
+			Self::Mobile => matches!(host, "ios" | "android"),
+			Self::Desktop => matches!(host, "macos" | "windows" | "linux"),
+		}
+	}
 }
 
 impl Media {
@@ -64,13 +112,13 @@ impl Media {
 		self.0.iter().flat_map(|query| &query.features)
 	}
 
-	/// 現在の画面で成り立つかを返す。
-	pub fn matches(&self, viewport: &Viewport) -> bool {
+	/// 現在の画面とホストの名前で成り立つかを返す。
+	pub fn matches(&self, viewport: &Viewport, host: &str) -> bool {
 		self.0.iter().any(|query| {
 			query
 				.features
 				.iter()
-				.all(|feature| feature.matches(viewport))
+				.all(|feature| feature.matches(viewport, host))
 				!= query.negated
 		})
 	}
@@ -126,6 +174,10 @@ impl Feature {
 			[Tok::Delim('>'), value @ ..] => Self::bound(&name, true, skip_equal(value).first()?)?,
 			[Tok::Delim('<'), value @ ..] => Self::bound(&name, false, skip_equal(value).first()?)?,
 			_ => match &*name {
+				"platform" => match rest {
+					[token] => Self::Platform(PlatformQuery::parse(token.ident()?)?),
+					_ => return None,
+				},
 				"min-width" | "min-height" => Self::bound(&name[4..], true, rest.first()?)?,
 				"max-width" | "max-height" => Self::bound(&name[4..], false, rest.first()?)?,
 				"orientation" => Self::Landscape(word("landscape", "portrait")?),
@@ -165,10 +217,11 @@ impl Feature {
 		})
 	}
 
-	/// 現在の画面で成り立つかを返す。
-	fn matches(&self, viewport: &Viewport) -> bool {
+	/// 現在の画面とホストの名前で成り立つかを返す。
+	fn matches(&self, viewport: &Viewport, host: &str) -> bool {
 		match *self {
 			Self::Never => false,
+			Self::Platform(query) => query.matches(host),
 			Self::MinWidth(value) => viewport.width >= value,
 			Self::MaxWidth(value) => viewport.width <= value,
 			Self::MinHeight(value) => viewport.height >= value,

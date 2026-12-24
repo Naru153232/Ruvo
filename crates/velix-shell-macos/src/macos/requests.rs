@@ -177,6 +177,10 @@ impl HostView {
 			velix_platform::ServiceRequest::WriteClipboardImage(data) => {
 				return self.service_result(token, super::clipboard::write_image(&data));
 			}
+			#[cfg(feature = "native")]
+			velix_platform::ServiceRequest::Native(call) => {
+				return self.start_native(token, call);
+			}
 			other => other,
 		};
 
@@ -185,6 +189,39 @@ impl HostView {
 		if let Err(error) = started {
 			self.service_result(token, Err(error));
 		}
+	}
+
+	/// アプリの Swift のコードなどに渡す。ビューは弱参照で借り、閉じたウィンドウを生かさない。
+	#[cfg(feature = "native")]
+	fn start_native(&self, token: u64, call: velix_platform::NativeCall) {
+		let view = Weak::from_retained(&self.retain());
+		let started = velix_native_apple::start(token, call, move |reply| {
+			if let Some(view) = view.load() {
+				view.service_result(token, reply);
+			}
+		});
+
+		if let Err(error) = started {
+			self.service_result(token, Err(error));
+		}
+	}
+
+	/// Swift のコードが続けて届ける値を Engine に渡す。
+	#[cfg(feature = "native")]
+	pub(super) fn watch_native(&self) {
+		let view = Weak::from_retained(&self.retain());
+
+		velix_native_apple::listen(move |module, name, data| {
+			if let Some(view) = view.load() {
+				view.native_event(module, name, data);
+			}
+		});
+	}
+
+	/// 値を独立した関数から渡し、drive の型を再帰的に展開しない。
+	#[cfg(feature = "native")]
+	fn native_event(&self, module: &str, name: &str, data: &str) {
+		self.drive(|host| host.engine.native_event(module, name, data));
 	}
 
 	/// 結果を独立した関数から渡し、drive の型を再帰的に展開しない。

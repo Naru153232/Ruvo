@@ -50,6 +50,12 @@ impl Os for LinuxOs {
 		directory("XDG_DATA_HOME").or_else(|| Some(directory("HOME")?.join(".local/share")))
 	}
 
+	/// カーネルが公開するファイルから調べる。
+	#[cfg(feature = "native")]
+	fn conditions(&self) -> velix_desktop::Conditions {
+		super::power::conditions()
+	}
+
 	/// 環境変数から読む。
 	fn language(&self) -> Option<String> {
 		language()

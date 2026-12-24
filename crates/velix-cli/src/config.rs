@@ -29,6 +29,8 @@ pub struct Config {
 	/// 同梱版を開けるリンクの接頭辞。OS に登録する。
 	pub links: Vec<String>,
 	pub widgets: Vec<Widget>,
+	/// iOS と macOS の Info.plist に足す項目。Swift のコードが使う機能の利用目的などを書く。
+	pub info_plist: serde_json::Map<String, serde_json::Value>,
 	pub development: Development,
 	pub build: Build,
 }
@@ -192,6 +194,7 @@ impl Default for Config {
 			signing: Signing::default(),
 			links: Vec::new(),
 			widgets: Vec::new(),
+			info_plist: serde_json::Map::new(),
 			development: Development::default(),
 			build: Build::default(),
 		}
@@ -285,6 +288,7 @@ impl Config {
 		}
 
 		check_widgets(&config.widgets)?;
+		check_info_plist(&config.info_plist)?;
 
 		if let Some(list) = &config.platforms {
 			ensure!(
@@ -394,6 +398,33 @@ fn check_widgets(widgets: &[Widget]) -> Result<()> {
 		ensure!(
 			valid_title(&widget.title),
 			"widgets の title は前後の空白と制御文字を除き、1 〜 60 文字で指定してください"
+		);
+	}
+
+	Ok(())
+}
+
+/// Velix が決める項目と、書き方の分からない値は受け付けない。
+fn check_info_plist(values: &serde_json::Map<String, serde_json::Value>) -> Result<()> {
+	use serde_json::Value;
+
+	for (key, value) in values {
+		ensure!(
+			!key.is_empty()
+				&& key.bytes().all(|c| c.is_ascii_alphanumeric())
+				&& !key.starts_with("CFBundle"),
+			"infoPlist に {key} は指定できません。NSCameraUsageDescription のような項目を指定してください"
+		);
+		let text = |value: &Value| value.as_str().is_some_and(|text| !text.trim().is_empty());
+		let valid = match value {
+			Value::Bool(_) => true,
+			Value::Array(items) => !items.is_empty() && items.iter().all(text),
+			other => text(other),
+		};
+
+		ensure!(
+			valid,
+			"infoPlist の {key} は、文字列、真偽値、文字列の配列のどれかで指定してください"
 		);
 	}
 

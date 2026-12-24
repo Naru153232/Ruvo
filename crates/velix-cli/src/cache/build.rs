@@ -1,6 +1,6 @@
 //! ビルド対象ごとの最適化設定と配布時の Cargo features。
 
-use velix_compiler::NativeFeatures;
+use velix_compiler::{NativeFeatures, NativeModules};
 
 /// 配布用 Rust バイナリの最適化。標準は `Balanced`。
 /// `debug` は原因を調べるための配布版で、記号と行の情報を残す。
@@ -38,6 +38,25 @@ pub struct Build {
 	pub target: String,
 	/// cargo に渡す環境変数。キーにも含めるので、結果を変える値はここに置く。
 	pub env: Vec<(String, std::ffi::OsString)>,
+}
+
+/// OS 固有の機能のうち、その OS のホストが受け持つもの。
+fn native(platform: &str, requested: NativeModules) -> NativeModules {
+	let desktop = NativeModules {
+		app: requested.app,
+		background: requested.background,
+		..Default::default()
+	};
+
+	match platform {
+		"ios" => requested,
+		"macos" | "linux" | "windows" => desktop,
+		"android" => NativeModules {
+			app: requested.app,
+			..Default::default()
+		},
+		_ => Default::default(),
+	}
 }
 
 impl Build {
@@ -86,12 +105,7 @@ impl Build {
 			jpeg: requested.jpeg && self.platform == "linux",
 			gif: requested.gif && self.platform == "linux",
 			webp: requested.webp && self.platform == "linux",
-			// OS 固有の機能の Swift のライブラリは、今は iOS だけに入れる。
-			native: if self.platform == "ios" {
-				requested.native
-			} else {
-				Default::default()
-			},
+			native: native(self.platform, requested.native),
 		};
 		let strip = match mode {
 			Optimization::Debug => "none",

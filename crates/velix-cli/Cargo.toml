@@ -25,3 +25,7 @@ notify = "9"
 sha2 = "0.10"
 tungstenite = "0.30"
 tempfile = "3"
+
+# アプリの C++ のコードをコンパイルする cl.exe を探す。Windows 以外では使わない。
+[target.'cfg(windows)'.dependencies]
+find-msvc-tools = "0.1"

@@ -3,11 +3,35 @@
 use std::path::{Component, Path, PathBuf};
 
 use crate::assets::is_asset;
-use crate::packages;
+use crate::{native_code, packages};
 
 /// SDK が提供する組み込みモジュールかを判定する。
 pub(crate) fn is_sdk(name: &str) -> bool {
 	crate::SDK_SOURCES.iter().any(|(id, _, _)| *id == name)
+}
+
+/// npm の部品が読む UI ライブラリの名前と、同じ機能を用意した SDK のモジュール。
+/// 本物が node_modules にあっても使わない。画面の作り方が違い、Velix では描けないため。
+const COMPATIBLE: [(&str, &str); 10] = [
+	("react", "velix/react"),
+	("react/jsx-runtime", "velix/jsx-runtime"),
+	("react/jsx-dev-runtime", "velix/react"),
+	("preact", "velix/react"),
+	("preact/hooks", "velix/react"),
+	("preact/compat", "velix/react"),
+	("preact/jsx-runtime", "velix/jsx-runtime"),
+	("solid-js", "velix/solid"),
+	("solid-js/web", "velix/solid"),
+	("solid-js/jsx-runtime", "velix/jsx-runtime"),
+];
+
+/// 大きなファイルのうち、使う公開名だけを取り出したモジュールの id に付ける印。
+/// 例: `node_modules/react-icons/fa/index.mjs?export=FaBeer`。
+pub(crate) const PART: &str = "?export=";
+
+/// id が指す実際のファイル。
+pub(crate) fn file_of(id: &str) -> &str {
+	id.split_once(PART).map_or(id, |(file, _)| file)
 }
 
 /// 拡張子を書いて import できる、スクリプトと CSS 以外のファイル。
@@ -24,6 +48,15 @@ pub(crate) fn is_css(id: &str) -> bool {
 pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {
 	if is_sdk(specifier) {
 		return Ok(specifier.to_string());
+	}
+
+	if let Some((_, module)) = COMPATIBLE.iter().find(|(name, _)| *name == specifier) {
+		return Ok((*module).to_string());
+	}
+
+	// 再公開をたどって分けた import。保存した変換結果の確認でも、同じ手順でたどり直す。
+	if let Some((from, name)) = specifier.split_once(crate::barrel::MARK) {
+		return crate::barrel::locate(root, importer, from, name).map(|target| target.id);
 	}
 
 	if !(specifier.starts_with("./")
@@ -44,9 +77,11 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 	let base = join(folder, specifier)
 		.ok_or_else(|| format!("\"{specifier}\" points outside the project"))?;
 
-	probe(root, &base)
-		.ok_or_else(|| format!("cannot find \"{specifier}\""))
-		.and_then(supported)
+	if let Some(found) = probe(root, &base) {
+		return supported(found);
+	}
+
+	native_code::probe(root, &base).ok_or_else(|| format!("cannot find \"{specifier}\""))
 }
 
 /// `base` に `path` をつなぐ。プロジェクトの外に出るなら None。
@@ -96,6 +131,10 @@ fn supported(id: String) -> Result<String, String> {
 
 	if script || is_css(&id) || is_asset(&id) || id.ends_with(DATA) {
 		Ok(id)
+	} else if native_code::is_native(&id) {
+		Err(format!(
+			"ネイティブコード \"{id}\" は、拡張子を付けずに import してください"
+		))
 	} else {
 		Err(format!(
 			"cannot import \"{id}\": only scripts, CSS, JSON, images and fonts are supported"
@@ -127,7 +166,7 @@ pub(crate) fn real_path(root: &Path, path: &Path) -> Option<PathBuf> {
 /// 入口と依存の両方で、正規化した実体がルート内の通常ファイルかを調べる。
 /// キャッシュ済みでも、保存操作でリンクに差し替わる可能性がある。
 pub(crate) fn local_file(root: &Path, id: &str) -> Result<PathBuf, String> {
-	let relative = Path::new(id);
+	let relative = Path::new(file_of(id));
 
 	if id.contains('\\')
 		|| relative

@@ -4614,6 +4614,7 @@ dependencies = [
  "anyhow",
  "clap",
  "ctrlc",
+ "find-msvc-tools",
  "getrandom 0.3.4",
  "notify",
  "serde",
@@ -4645,6 +4646,7 @@ name = "velix-desktop"
 version = "0.1.0"
 dependencies = [
  "accesskit",
+ "libloading",
  "serde_json",
  "velix-dev-client",
  "velix-engine",
@@ -4915,6 +4917,7 @@ dependencies = [
  "velix-js-jsc",
  "velix-location-apple",
  "velix-media-apple",
+ "velix-native-apple",
  "velix-notifications-apple",
  "velix-platform",
  "velix-protocol",

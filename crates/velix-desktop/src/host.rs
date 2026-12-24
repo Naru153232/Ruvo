@@ -20,6 +20,8 @@ use velix_text_parley::ParleyText;
 
 #[cfg(not(feature = "development"))]
 use crate::bundle::Bundle;
+#[cfg(feature = "native")]
+use crate::native::Outcome;
 use crate::platform::{DesktopPlatform, Os, Requests};
 
 pub type DesktopEngine = Engine<DesktopPlatform, QuickJsEngine, ParleyText>;
@@ -91,12 +93,12 @@ impl Host {
 
 	/// Engine に処理をさせ、その間に出た依頼と一緒に返す。
 	///
-	/// 画像の結果を返すと新しい依頼が出ることがあるので、なくなるまで繰り返す。呼び出し元は、
+	/// 画像などの結果を返すと新しい依頼が出ることがあるので、なくなるまで繰り返す。呼び出し元は、
 	/// 依頼を OS に反映する前にこの [`Host`] の借用を終えること。
 	pub fn run<R>(&mut self, action: impl FnOnce(&mut Self) -> R) -> (R, Requests) {
 		let result = action(self);
 
-		while self.finish_images() {}
+		while self.finish_images() || self.finish_native() {}
 
 		(result, self.requests.take())
 	}
@@ -133,6 +135,30 @@ impl Host {
 		}
 
 		true
+	}
+
+	/// C++ のコードとバックグラウンド処理から届いたものを Engine に渡す。あったかを返す。
+	#[cfg(feature = "native")]
+	fn finish_native(&mut self) -> bool {
+		let outcomes = crate::native::take();
+		let found = !outcomes.is_empty();
+
+		for outcome in outcomes {
+			match outcome {
+				Outcome::Reply(token, result) => self.engine.complete_service(token, result),
+				Outcome::Event { module, name, data } => {
+					self.engine.native_event(&module, &name, &data);
+				}
+			}
+		}
+
+		found
+	}
+
+	/// どちらも含まない構成では、届くものがない。
+	#[cfg(not(feature = "native"))]
+	fn finish_native(&mut self) -> bool {
+		false
 	}
 
 	/// 開発サーバーから届いた更新を適用する。

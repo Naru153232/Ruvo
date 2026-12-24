@@ -39,10 +39,22 @@ export default function App() {
 | `showNotification(title, body)` / `onNotificationClick` | トースト通知 |
 | `setTray(options)` / `removeTray()` | 通知領域のアイコンとメニュー |
 | `onTrayClick` / `onTraySelect` | アイコンの左クリックと、メニューの選択 |
+| `setKeepRunning(true)` | 閉じるボタンを押しても終了せず、通知領域に残る。先に `setTray` が必要。アイコンを押すと戻る |
+| `showWindow()` / `quit()` | 隠れているウィンドウを戻す / アプリを終える |
 | `associateFile({ extension, description })` | 「プログラムから開く」の候補に加える。`removeFileAssociation` で消す |
 | `launchArguments()` / `readLaunchFile()` | 起動時の引数と、渡されたファイルの内容 (UTF-8、512 KiB まで) |
 
 暗い配色は、どの OS でも使える `SystemTheme` (`velix/device`) か CSS の `prefers-color-scheme` を使います。
+
+## 閉じても動かし続ける
+
+```ts
+await Windows.setTray({ tooltip: "Velix", items: [{ id: "quit", title: "終了" }] });
+await Windows.setKeepRunning(true);
+Windows.onTraySelect((id) => { if (id === "quit") void Windows.quit(); });
+```
+
+定期的な処理は [`velix/background-tasks`](background-tasks.md) で予約します。Windows の起動時にアプリを自動で始める機能はまだありません。
 
 ## 制限
 

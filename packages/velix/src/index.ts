@@ -1,5 +1,7 @@
 // velix の公開窓口。通常の画面だけを使う場合は compiler が core を直接参照する。
 export * from "velix/core";
+export { OS, Platform } from "velix/environment";
+export type { PlatformChoices, PlatformName } from "velix/environment";
 export { animate, spring } from "velix/animation";
 export type { AnimationHandle, AnimationOptions, Easing, SpringOptions } from "velix/animation";
 export {

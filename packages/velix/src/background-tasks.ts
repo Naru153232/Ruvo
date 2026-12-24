@@ -1,7 +1,8 @@
-// バックグラウンドでの更新と処理 (iOS の BGTaskScheduler)。
+// バックグラウンドでの更新と処理 (iOS の BGTaskScheduler と、macOS、Windows、Linux)。
 //
-// refresh は短い更新 (約 30 秒)、processing は電源や通信を条件にできる長めの処理。実行する時刻は
-// OS が決める。アプリが起動していて画面がある間に始まったときだけ onRun が呼ばれる。
+// refresh は短い更新 (約 30 秒)、processing は電源や通信を条件にできる長めの処理 (デスクトップは
+// 10 分まで)。どの OS でも、アプリが起動している間に始まったときだけ onRun が呼ばれる。iOS では
+// 実行する時刻を OS が決める。デスクトップでは、最小化や別のアプリの後ろでも earliest の後に始まる。
 import { callNative, fromMillis, mapTask, nativeAvailable, onNativeEvent, toMillis } from "velix/native";
 import type { DeviceTask } from "velix/operation";
 

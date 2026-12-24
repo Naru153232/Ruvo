@@ -589,6 +589,12 @@ impl Host {
 		self.engine.complete_service(token, result);
 	}
 
+	/// アプリのネイティブコードが続けて送る値を Engine に渡す。
+	#[cfg(feature = "native")]
+	pub(crate) fn native_event(&mut self, module: &str, name: &str, data: &str) {
+		self.engine.native_event(module, name, data);
+	}
+
 	/// 再生の変化を、番号を確かめてから Engine に渡す。知らない種類は捨てる。
 	#[cfg(feature = "media")]
 	pub(crate) fn media_event(&mut self, id: i64, kind: i32, value: f64, width: i32, height: i32) {

@@ -10,8 +10,9 @@ use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 use serde_json::{Value, json};
 use velix_platform::{
-	DeviceError, FILE_BYTES, HTTP_HEADER_BYTES, HTTP_RESPONSE_BYTES, HttpResponse, PickKind,
-	PickedFile, SECRET_VALUE_BYTES, SecretOp, ServiceReply, ServiceRequest, ServiceSupport,
+	DeviceError, FILE_BYTES, HTTP_HEADER_BYTES, HTTP_RESPONSE_BYTES, HttpResponse,
+	NATIVE_REPLY_BYTES, PickKind, PickedFile, SECRET_VALUE_BYTES, SecretOp, ServiceReply,
+	ServiceRequest, ServiceSupport,
 };
 
 use super::{JavaServices, with_host};
@@ -23,6 +24,7 @@ const BIOMETRICS: i32 = 2;
 const SHARE: i32 = 3;
 const PICKER: i32 = 4;
 const CLIPBOARD: i32 = 5;
+const NATIVE: i32 = 6;
 
 /// 端末で使える種類を調べる。許可の確認や画面は出さない。
 pub(super) fn support(services: &JavaServices) -> ServiceSupport {
@@ -45,9 +47,46 @@ pub(super) fn support(services: &JavaServices) -> ServiceSupport {
 		share: flags & (1 << SHARE) != 0,
 		picker: flags & (1 << PICKER) != 0,
 		clipboard: flags & (1 << CLIPBOARD) != 0,
-		// Android の OS 固有の機能は、まだ Java 側の窓口がない。
-		native: &[],
+		native: modules(services),
 	}
+}
+
+/// アプリのソースに書かれた機能の名前。APK の中身で決まるので、一度だけ読む。
+#[cfg(feature = "native")]
+fn modules(services: &JavaServices) -> &'static [&'static str] {
+	static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+
+	NAMES.get_or_init(|| {
+		let text = services
+			.call(|env, callbacks| {
+				let names = env
+					.call_method(
+						callbacks,
+						jni_str!("nativeModules"),
+						jni_sig!(() -> java.lang.String),
+						&[],
+					)?
+					.l()?;
+
+				let names = env.cast_local::<JString>(names)?;
+
+				names.try_to_string(env)
+			})
+			.unwrap_or_default();
+		let names: Vec<String> = serde_json::from_str(&text).unwrap_or_default();
+
+		// 起動中に一度だけ確保し、終了まで解放しない。
+		names
+			.into_iter()
+			.map(|name| &*Box::leak(name.into_boxed_str()))
+			.collect()
+	})
+}
+
+/// アプリのネイティブコードを含まない構成。
+#[cfg(not(feature = "native"))]
+fn modules(_services: &JavaServices) -> &'static [&'static str] {
+	&[]
 }
 
 /// 依頼を Java が読む JSON にする。
@@ -105,8 +144,10 @@ fn encode(request: ServiceRequest, scope: &str) -> (i32, Value) {
 		// 組み込まない構成では Engine が受け付けない。
 		#[cfg(not(feature = "picker"))]
 		ServiceRequest::ExportFile { .. } => (PICKER, Value::Null),
-		// start が先に断るので、ここには届かない。
-		ServiceRequest::Native(_) => (-1, Value::Null),
+		ServiceRequest::Native(call) => (
+			NATIVE,
+			json!({"module": call.module, "method": call.method, "args": call.args}),
+		),
 	}
 }
 
@@ -117,10 +158,6 @@ pub(super) fn start(
 	request: ServiceRequest,
 	scope: &str,
 ) -> Result<(), DeviceError> {
-	if matches!(request, ServiceRequest::Native(_)) {
-		return Err(DeviceError::Unavailable);
-	}
-
 	let (kind, request) = encode(request, scope);
 	let accepted = services.call(|env, callbacks| {
 		let request = env.new_string(request.to_string())?;
@@ -244,6 +281,11 @@ fn reply(
 				.map(ServiceReply::ClipboardText)
 		}),
 		5 => bytes(env, body, FILE_BYTES)?.map(ServiceReply::ClipboardImage),
+		6 => bytes(env, body, NATIVE_REPLY_BYTES)?.and_then(|text| {
+			String::from_utf8(text.unwrap_or_default())
+				.map(ServiceReply::Json)
+				.map_err(|_| DeviceError::Corrupt)
+		}),
 		_ => Ok(ServiceReply::Done),
 	})
 }
@@ -272,6 +314,28 @@ pub extern "system" fn service_result<'a>(
 			with_host(id, |host| host.service_result(token as u64, result));
 		}
 
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// アプリのネイティブコードが続けて送る値を、ビューを作ったスレッドで受け取る。
+#[cfg(feature = "native")]
+#[jni_mangle("dev.velix.shell.Native")]
+pub extern "system" fn native_event<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	module: JString<'a>,
+	name: JString<'a>,
+	data: JString<'a>,
+) {
+	env.with_env(|env| -> JniResult<()> {
+		let module = module.try_to_string(env)?;
+		let name = name.try_to_string(env)?;
+		let data = data.try_to_string(env)?;
+
+		with_host(id, |host| host.native_event(&module, &name, &data));
 		Ok(())
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()

@@ -1,0 +1,19 @@
+{
+	"name": "create-velix",
+	"version": "0.1.0",
+	"description": "Create a new Velix app",
+	"type": "module",
+	"private": true,
+	"bin": {
+		"create-velix": "./bin/create-velix.mjs"
+	},
+	"files": [
+		"bin"
+	],
+	"dependencies": {
+		"velix": "0.1.0"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}

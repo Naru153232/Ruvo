@@ -16,6 +16,7 @@ cargo test --locked -p velix-cli --bin velix typed_updates -- --ignored
 cargo test --locked -p velix-cli --test project format_is_idempotent -- --ignored
 node --experimental-strip-types scripts/dependencies.ts --check
 node --experimental-strip-types scripts/verify-docs.ts
+node --experimental-strip-types scripts/verify-create-velix.ts
 npm --prefix packages/velix run typecheck
 npm --prefix packages/velix test
 npm --prefix packages/velix run test:example
@@ -71,7 +72,7 @@ done
 # 生成した一時プロジェクトを CLI で変換し、画面を開かずに操作する検証。
 for feature in app-state audio auto-tracking bottom-tabs commonjs components css-url \
 	database deep-tree error-boundary feedback forms i18n linking persisted permissions release reactivity \
-	refresh resource services svg text-selection theme video guides; do
+	refresh resource services svg text-selection theme video guides platform; do
 	node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"
 done
 

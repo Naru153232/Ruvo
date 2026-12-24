@@ -5,10 +5,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 
 use anyhow::{Context, Result, bail};
-use velix_protocol::{DEV_URL_ENV, TOKEN_ENV};
+use velix_compiler::NativeLanguage;
+use velix_protocol::{DEV_URL_ENV, NATIVE_LIBRARY, TOKEN_ENV};
 
 use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
+use crate::native::{NativeCode, cpp};
 
 /// 実行ファイル1つで動くもの。
 pub struct Desktop {
@@ -57,8 +59,21 @@ impl Driver for Desktop {
 	) -> Result<()> {
 		match self.platform {
 			"macos" => super::apple::package(source, artifact, staging, app, true, false),
-			"linux" | "windows" => package_folder(artifact, staging, app),
+			"linux" | "windows" => package_folder(source, artifact, staging, app),
 			_ => bail!("この環境の配布には対応していません"),
+		}
+	}
+
+	/// アプリのネイティブコードがあれば、専用の開発用ホストを作る。
+	fn develop(
+		&self,
+		source: &Path,
+		artifact: &Path,
+		code: &NativeCode,
+	) -> Result<Option<PathBuf>> {
+		match self.platform {
+			"macos" => super::apple_native::develop(source, artifact, code, true),
+			_ => develop_folder(self.platform, source, artifact, code),
 		}
 	}
 
@@ -87,8 +102,31 @@ impl Driver for Desktop {
 	}
 }
 
+/// 実行ファイルと、アプリの C++ から作ったライブラリを同じフォルダーに置く。
+fn develop_folder(
+	platform: &str,
+	source: &Path,
+	artifact: &Path,
+	code: &NativeCode,
+) -> Result<Option<PathBuf>> {
+	if !cpp::is_used(code) {
+		return Ok(None);
+	}
+
+	let name = artifact
+		.file_name()
+		.context("ホストの実行ファイルの名前がありません")?;
+	let folder = code.cached(platform, &[NativeLanguage::Cpp], artifact, |stage| {
+		cpp::build(source, code, &stage.join(NATIVE_LIBRARY))?;
+		crate::cache::copy_artifact(artifact, &stage.join(name))
+	})?;
+
+	Ok(Some(folder.join(name)))
+}
+
 /// 実行ファイルと、その隣の `resources` にまとめる。ホストはこの場所からアプリを読む。
 fn package_folder(
+	source: &Path,
 	artifact: &Path,
 	staging: &Path,
 	app: &crate::package::CompiledApp,
@@ -101,6 +139,11 @@ fn package_folder(
 		artifact,
 		&staging.join(format!("Velix{}", std::env::consts::EXE_SUFFIX)),
 	)?;
+
+	if let Some(code) = app.code.filter(|code| cpp::is_used(code)) {
+		cpp::build(source, code, &staging.join(NATIVE_LIBRARY))?;
+	}
+
 	app.write(&resources)?;
 	fs::write(
 		resources.join("application.json"),
