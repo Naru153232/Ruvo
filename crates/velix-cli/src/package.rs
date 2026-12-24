@@ -96,6 +96,7 @@ impl Request {
 			notifications: features.notifications,
 			location: features.location,
 			camera: features.camera,
+			network: features.network,
 			biometrics: features.biometrics,
 			audio: features.audio,
 			widgets: if features.widgets {
@@ -163,6 +164,8 @@ pub struct CompiledApp<'a> {
 	pub notifications: bool,
 	pub location: bool,
 	pub camera: bool,
+	/// 通信を使う。
+	pub network: bool,
 	/// 生体認証を使う。
 	pub biometrics: bool,
 	pub audio: bool,
@@ -237,6 +240,7 @@ mod tests {
 			notifications: false,
 			location: false,
 			camera: false,
+			network: false,
 			biometrics: false,
 			audio: false,
 			widgets: &[],

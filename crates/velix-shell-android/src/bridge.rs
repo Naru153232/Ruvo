@@ -12,6 +12,8 @@
 mod camera;
 #[cfg(feature = "media")]
 mod media;
+#[cfg(feature = "services")]
+mod service;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -278,6 +280,29 @@ impl Services for JavaServices {
 			)?
 			.v()
 		});
+	}
+
+	/// Java が返すビットを対応状況にする。
+	#[cfg(feature = "services")]
+	fn service_support(&self) -> velix_platform::ServiceSupport {
+		service::support(self)
+	}
+
+	/// 依頼を Java の窓口に渡す。
+	#[cfg(feature = "services")]
+	fn start_service(
+		&self,
+		token: u64,
+		request: velix_platform::ServiceRequest,
+		scope: &str,
+	) -> std::result::Result<(), DeviceError> {
+		service::start(self, token, request, scope)
+	}
+
+	/// 依頼を取り消す。
+	#[cfg(feature = "services")]
+	fn cancel_service(&self, token: u64) {
+		service::cancel(self, token);
 	}
 
 	/// 再生を含む構成かを Java に問い合わせる。
