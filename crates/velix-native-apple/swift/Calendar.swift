@@ -17,7 +17,39 @@ final class CalendarModule: NativeModule {
 	let name = "calendar"
 	private let store = EKEventStore()
 
+	/// 予定やリマインダーを読み書きする手続きは、まだ尋ねていなければ先に許可を求める。
 	func call(_ method: String, _ args: Args, _ reply: Reply) {
+		let events = ["events", "createEvent", "updateEvent", "removeEvent"]
+		let reminders = ["reminders", "createReminder", "updateReminder", "removeReminder"]
+		let entity: EKEntityType = reminders.contains(method) || args.string("entity") == "reminder" ? .reminder : .event
+		let needsAccess = method == "calendars" || events.contains(method) || reminders.contains(method)
+
+		guard needsAccess, EKEventStore.authorizationStatus(for: entity) == .notDetermined else {
+			return perform(method, args, reply)
+		}
+
+		let answer: (Bool, Error?) -> Void = { granted, _ in
+			DispatchQueue.main.async {
+				guard reply.isPending else {
+					return
+				}
+
+				granted ? self.perform(method, args, reply) : reply.fail(.denied)
+			}
+		}
+
+		if #available(iOS 17.0, *) {
+			if entity == .reminder {
+				store.requestFullAccessToReminders(completion: answer)
+			} else {
+				store.requestFullAccessToEvents(completion: answer)
+			}
+		} else {
+			store.requestAccess(to: entity, completion: answer)
+		}
+	}
+
+	private func perform(_ method: String, _ args: Args, _ reply: Reply) {
 		let entity: EKEntityType = args.string("entity") == "reminder" ? .reminder : .event
 
 		switch method {

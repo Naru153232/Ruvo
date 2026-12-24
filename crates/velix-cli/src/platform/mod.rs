@@ -12,6 +12,7 @@ mod apple_widgets;
 mod desktop;
 mod http;
 mod ios;
+mod permissions;
 mod web;
 
 use std::path::{Path, PathBuf};

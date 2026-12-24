@@ -109,7 +109,26 @@ final class ContactsModule: NSObject, NativeModule, CNContactPickerDelegate {
 	/// 選択画面の返事。同時に一つだけ。
 	private var picking: Reply?
 
+	/// 連絡先を読み書きする手続きは、まだ尋ねていなければ先に許可を求める。
 	func call(_ method: String, _ args: Args, _ reply: Reply) {
+		let needsAccess = ["query", "get", "create", "update", "remove"].contains(method)
+
+		guard needsAccess, CNContactStore.authorizationStatus(for: .contacts) == .notDetermined else {
+			return perform(method, args, reply)
+		}
+
+		store.requestAccess(for: .contacts) { granted, _ in
+			DispatchQueue.main.async {
+				guard reply.isPending else {
+					return
+				}
+
+				granted ? self.perform(method, args, reply) : reply.fail(.denied)
+			}
+		}
+	}
+
+	private func perform(_ method: String, _ args: Args, _ reply: Reply) {
 		switch method {
 		case "status":
 			reply.ok(permission(CNContactStore.authorizationStatus(for: .contacts).rawValue))

@@ -6,9 +6,6 @@ use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
-/// Face ID の利用目的を書く項目。iOS の Info.plist には、開発用に最初から入れてある。
-const FACE_ID_REASON: &str = "NSFaceIDUsageDescription";
-
 /// 実行ファイルとメタデータをホスト別の場所に入れる。署名鍵の登録は不要。
 pub(super) fn bundle(source: &Path, release_dir: &Path, package: &str) -> Result<PathBuf> {
 	let app = release_dir.join("Velix.app");
@@ -67,25 +64,7 @@ fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static st
 		("CFBundleDisplayName", data.name.to_owned()),
 	];
 
-	if data.camera {
-		values.push((
-			"NSCameraUsageDescription",
-			"ボタンを押したときに写真を一枚撮り、画面に表示します。".to_owned(),
-		));
-	}
-
-	if data.location {
-		let key = if macos {
-			"NSLocationUsageDescription"
-		} else {
-			"NSLocationWhenInUseUsageDescription"
-		};
-
-		values.push((
-			key,
-			"操作したときに、おおよその位置を一度だけ確認します。".to_owned(),
-		));
-	}
+	values.extend(super::permissions::apple(data, macos));
 
 	values
 }
@@ -151,14 +130,15 @@ pub(super) fn package(
 	// 開発用アプリのための説明を、本人確認を使わない配布版に残さない。
 	if !macos && !data.biometrics {
 		let removed = Command::new("plutil")
-			.args(["-remove", FACE_ID_REASON])
+			.args(["-remove", super::permissions::FACE_ID])
 			.arg(&plist)
 			.output()
 			.context("plutil を実行できません")?;
 
 		ensure!(
 			removed.status.success(),
-			"Info.plist の {FACE_ID_REASON} を除けません"
+			"Info.plist の {} を除けません",
+			super::permissions::FACE_ID
 		);
 	}
 
@@ -193,6 +173,7 @@ mod tests {
 				audio: false,
 				video: false,
 				native: Default::default(),
+				messages: &Default::default(),
 				widgets: &[],
 				resources: Vec::new(),
 				branding: Default::default(),

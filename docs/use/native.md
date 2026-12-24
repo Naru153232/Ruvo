@@ -40,5 +40,5 @@
 - 今は iOS だけです。Android、macOS、Windows、Linux、Web では `isAvailable()` が false です。
 - `velix dev ios` の開発用アプリには Swift のライブラリが入らないため、使えません。`velix build ios` の配布版で使います。
 - 作れるのは iOS シミュレーター向けだけです。実機、App Group、プッシュ通知の `aps-environment`、配布用の署名は未対応です。
-- 利用目的の説明文は共通の既定の文です。
+- 利用目的の説明文は既定の日本語で、[`permissions.messages`](permissions.md) で置き換えられます。
 - ビルド、テスト、画面での確認はまだしていません。

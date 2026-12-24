@@ -78,7 +78,44 @@ pub struct SplashScreen {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Permissions {
+	/// 省略しても、位置の SDK を import すれば権限を書く。
 	location: Option<LocationScope>,
+	/// 許可の画面に出す説明を置き換える。
+	pub messages: Messages,
+}
+
+/// Apple の利用目的の説明。省略した項目は既定の文を使う。
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Messages {
+	pub camera: Option<String>,
+	pub location: Option<String>,
+	pub face_id: Option<String>,
+	pub contacts: Option<String>,
+	pub calendar: Option<String>,
+	pub reminders: Option<String>,
+	pub photos: Option<String>,
+	pub photos_add: Option<String>,
+	pub motion: Option<String>,
+}
+
+impl Messages {
+	/// 指定された文をすべて返す。
+	fn specified(&self) -> impl Iterator<Item = &String> {
+		[
+			&self.camera,
+			&self.location,
+			&self.face_id,
+			&self.contacts,
+			&self.calendar,
+			&self.reminders,
+			&self.photos,
+			&self.photos_add,
+			&self.motion,
+		]
+		.into_iter()
+		.flatten()
+	}
 }
 
 #[derive(Debug, Deserialize)]
@@ -186,6 +223,16 @@ impl Config {
 			);
 		}
 
+		ensure!(
+			config.permissions.messages.specified().all(|text| {
+				text.trim() == text
+					&& !text.is_empty()
+					&& text.chars().count() <= 200
+					&& !text.chars().any(char::is_control)
+			}),
+			"permissions.messages の文は前後の空白と制御文字を除き、1 〜 200 文字で指定してください"
+		);
+
 		if !config.links.is_empty() {
 			crate::links::check(&config.links)?;
 			// 既定の識別子は複数の試作で共有するため、リンクの宛先が入れ替わってしまう。
@@ -210,12 +257,11 @@ impl Config {
 		Ok(config)
 	}
 
-	/// 位置の権限は明示したアプリのみに限定する。名前空間 import だけでは有効にしない。
+	/// 権限は import した SDK から決まる。ウィジェットだけは設定も必要。
 	pub fn features(
 		&self,
 		mut used: velix_compiler::NativeFeatures,
 	) -> velix_compiler::NativeFeatures {
-		used.location &= self.permissions.location.is_some();
 		used.widgets &= !self.widgets.is_empty();
 		used
 	}
@@ -361,22 +407,16 @@ mod tests {
 		assert!(config.check_platform(Platform::Android).is_err());
 	}
 
-	/// 位置の API と明示的な指定が両方あるときにのみ Android の許可を有効化する。
+	/// 位置の API を使えば、設定がなくても権限を有効にする。
 	#[test]
-	fn location_permission_requires_both() {
+	fn location_permission_follows_import() {
 		let wants = velix_compiler::NativeFeatures {
 			location: true,
 			..Default::default()
 		};
-		let selected = Config::parse(
-			"export default {appId: 'app.sample.position',
-			permissions: { location: 'approximate' }}",
-		)
-		.unwrap();
 
-		assert!(!Config::default().features(wants).location);
-		assert!(!selected.features(Default::default()).location);
-		assert!(selected.features(wants).location);
+		assert!(Config::default().features(wants).location);
+		assert!(!Config::default().features(Default::default()).location);
 	}
 
 	/// 不正な識別子、設定ミスや秘密情報を含み得る追加項目は通さない。
@@ -401,6 +441,8 @@ mod tests {
 			"development: { open: true }",
 			"build: { signingKey: 'x' }",
 			"build: { optimize: 'all' }",
+			"permissions: { messages: { camera: '' } }",
+			"permissions: { messages: { microphone: 'a' } }",
 		] {
 			assert!(
 				Config::parse(&format!("export default {{ {item} }}")).is_err(),
