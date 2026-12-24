@@ -82,3 +82,7 @@ export default function App() {
 - API キーなどの秘密をソースに書かないでください。配布したアプリから読み取れます。
 
 [設計判断](../decisions/services.md) ・ [端末操作の API](../api/device.md)
+
+## Windows と Linux
+
+Windows と Linux も対応しました。`HTTP_PROXY` などの環境変数のプロキシを使います。
