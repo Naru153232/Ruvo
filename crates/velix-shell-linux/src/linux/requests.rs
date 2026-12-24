@@ -73,7 +73,7 @@ impl Screen {
 			self.drive(|host| host.engine.handle(Event::Wake));
 		}
 
-		if !self.hidden && self.clock.is_frame_due() {
+		if !self.hidden && self.clock.take_frame_due() {
 			self.window.request_redraw();
 		}
 

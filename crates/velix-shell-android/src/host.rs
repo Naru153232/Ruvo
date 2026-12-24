@@ -88,6 +88,8 @@ pub struct Host {
 	ime: ImeSession,
 	/// Java 側に伝えた、編集中の欄。
 	input: Option<TextInput>,
+	/// Java 側に伝えた、編集中の欄の番号。
+	field: i32,
 	/// IME が知っている文字と範囲。
 	known_text: Option<TextState>,
 	known_selection: [i32; 4],
@@ -213,6 +215,7 @@ impl Host {
 			touches: Vec::new(),
 			ime: ImeSession::default(),
 			input: None,
+			field: 0,
 			known_text: None,
 			known_selection: [-1; 4],
 			text_selection: None,
@@ -568,6 +571,32 @@ impl Host {
 		self.engine.complete_location(token as u64, result);
 	}
 
+	/// 通信、機密情報、生体認証、共有の結果を Engine に返す。
+	#[cfg(feature = "services")]
+	pub(crate) fn service_result(
+		&mut self,
+		token: u64,
+		result: Result<velix_platform::ServiceReply, velix_platform::DeviceError>,
+	) {
+		self.engine.complete_service(token, result);
+	}
+
+	/// 再生の変化を、番号を確かめてから Engine に渡す。知らない種類は捨てる。
+	#[cfg(feature = "media")]
+	pub(crate) fn media_event(&mut self, id: i64, kind: i32, value: f64, width: i32, height: i32) {
+		let size = u32::try_from(width).ok().zip(u32::try_from(height).ok());
+		let event = u32::try_from(kind)
+			.ok()
+			.zip(size)
+			.and_then(|(kind, (width, height))| {
+				velix_platform::MediaEvent::decode(kind, value, width, height)
+			});
+
+		if let (Ok(id), Some(event)) = (u64::try_from(id), event) {
+			self.engine.media_event(id, event);
+		}
+	}
+
 	/// インラインで渡された画素だけを受け取る。元のファイルやカメラの URI は扱わない。
 	#[cfg(feature = "camera")]
 	pub(crate) fn capture_result(
@@ -621,6 +650,13 @@ impl Host {
 		Some([
 			start[0], start[1], start[2], start[3], end[0], end[1], end[2], end[3],
 		])
+	}
+
+	/// 編集中の欄のキャレットを、物理ピクセルで返す。編集中でなければ `None`。
+	pub fn caret(&self) -> Option<[f32; 4]> {
+		let caret = self.input.as_ref()?.caret;
+
+		Some([caret.x, caret.y, caret.width, caret.height].map(|v| v * self.viewport.scale))
 	}
 
 	/// 選択範囲のつまみを動かし始める。
@@ -753,16 +789,27 @@ impl Host {
 		changed: bool,
 		output: &mut Output,
 	) {
-		let kind = |input: &TextInput| (input.kind, input.secure, input.multiline);
+		let kind = |input: &TextInput| (input.kind, input.secure, input.multiline, input.hints);
+		let field = self.engine.focused_input().map_or(0, field_number);
 
 		if let Some(input) = input {
-			// キャレットが動いただけでは、キーボードを作り直さない。
-			if self.input.as_ref().map(kind) != input.as_ref().map(kind) {
+			// キャレットが動いただけでは、キーボードを作り直さない。同じ種類でも別の欄なら伝える。
+			if self.input.as_ref().map(kind) != input.as_ref().map(kind) || field != self.field {
 				output.input = Some(input);
 			}
 
 			self.input = input;
+		} else if field != self.field && self.input.is_some() {
+			output.input = Some(self.input);
 		}
+
+		if self.input.is_none() {
+			self.field = 0;
+		} else {
+			self.field = field;
+		}
+
+		output.field = self.field;
 
 		let show = std::mem::take(&mut self.show_keyboard);
 		let restart = std::mem::take(&mut self.restart_input);
@@ -830,4 +877,9 @@ impl crate::text::TextEditor for AndroidEngine {
 	fn set_selection(&mut self, range: std::ops::Range<usize>) {
 		Engine::set_selection(self, range);
 	}
+}
+
+/// 要素の番号を、自動入力の欄の番号に直す。0 は「欄なし」に使うため、1 以上にする。
+fn field_number(id: velix_platform::NodeId) -> i32 {
+	i32::try_from(id % i32::MAX as u64).unwrap_or(0) + 1
 }

@@ -316,6 +316,11 @@ function installVelixRuntime(provideModules) {
 				return "true";
 			}
 
+			if (id === 0 && type === "mediaEvent") {
+				guard(() => global.__velix.mediaEvent?.(payload));
+				return "true";
+			}
+
 			if (id === 0 && type === "viewport") {
 				global.__velix.viewport = payload;
 			}

@@ -1,10 +1,12 @@
-//! アプリ専用のテキストファイル。アプリは保存先のパスを指定しない。
+//! アプリ専用のファイル。アプリは保存先のパスを指定しない。
 
 use crate::DeviceError;
 
 pub const FILE_NAME_BYTES: usize = 96;
 pub const FILE_TEXT_BYTES: usize = 256 * 1024;
 pub const FILE_COUNT: usize = 128;
+/// 画像などのバイト列の上限。
+pub const FILE_BYTES: usize = 4 * 1024 * 1024;
 
 /// ファイル名や内容をログに出さないため Debug を提供しない。
 pub enum FileOp {
@@ -12,6 +14,13 @@ pub enum FileOp {
 	Write {
 		name: String,
 		text: String,
+		overwrite: bool,
+	},
+	/// 結果は Base64 の文字列。
+	ReadBytes(String),
+	WriteBytes {
+		name: String,
+		data: Vec<u8>,
 		overwrite: bool,
 	},
 	Remove(String),
@@ -23,7 +32,18 @@ impl FileOp {
 	pub fn validate(&self) -> Result<(), DeviceError> {
 		match self {
 			Self::List => Ok(()),
-			Self::Read(name) | Self::Remove(name) => Self::validate_text(name, ""),
+			Self::Read(name) | Self::ReadBytes(name) | Self::Remove(name) => {
+				Self::validate_text(name, "")
+			}
+			Self::WriteBytes { name, data, .. } => {
+				Self::validate_text(name, "")?;
+
+				if data.len() > FILE_BYTES {
+					return Err(DeviceError::TooLarge);
+				}
+
+				Ok(())
+			}
 			Self::Write { name, text, .. } => Self::validate_text(name, text),
 		}
 	}

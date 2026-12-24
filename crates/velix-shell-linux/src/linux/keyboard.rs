@@ -90,11 +90,12 @@ impl Screen {
 		self.drive(|host| host.engine.replace_text(None, text));
 	}
 
-	/// 押されているキーをすべて離す。
-	pub fn release_keys(&mut self) {
-		let keys = self.keyboard.release_all();
-
-		self.send_keys(keys);
+	/// 押されているキーを忘れる。
+	///
+	/// ブラウザと同じく、離したことはアプリに伝えない。伝えると、フォーカスのあるボタンが
+	/// 空白キーを離したものとして押されてしまう。
+	pub fn forget_keys(&mut self) {
+		self.keyboard.release_all();
 	}
 
 	/// キーのイベントを順に渡す。

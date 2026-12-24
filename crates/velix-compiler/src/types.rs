@@ -20,6 +20,8 @@ pub struct NativeFeatures {
 	pub secrets: bool,
 	pub biometrics: bool,
 	pub share: bool,
+	/// 音声の再生を使うか。
+	pub audio: bool,
 	/// 設定にウィジェットがある場合だけホストに組み込む。
 	pub widgets: bool,
 }

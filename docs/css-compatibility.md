@@ -12,9 +12,14 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `:first-child` `:last-child` `:nth-child()` `:nth-last-child()` `:not()` `:is()` `:where()` |
 | 対応 | `:where()` の詳細度は 0。`:is()` と `:not()` は引数のうち最大の詳細度を使う |
 | 部分対応 | `@media` は `width` `height` の `min-` `max-`、`orientation`、`prefers-color-scheme`、`prefers-reduced-motion`、`prefers-contrast` |
+| 部分対応 | `direction: rtl` は flex、grid、ブロックの子と段落を左右反対に置き、`margin-inline-*` などの始まりと終わりを入れ替える。絶対配置の位置、片側だけの `margin: auto`、左へのスクロールは未対応 |
+| 対応 | `position: sticky`（`top` `right` `bottom` `left`）。最も近いスクロールする祖先を基準にし、親の枠の中で動く |
+| 部分対応 | `display: inline` は文章の一部になる（箱の背景と余白は描かない）。`inline-block` `inline-flex` `inline-grid` はブロックの中で行に並び、基線でそろい、`text-align` で寄せる。`vertical-align` は未対応 |
+| 対応 | `@supports` の `(プロパティ: 値)`、`selector()`、`not` `and` `or` |
+| 部分対応 | `@container` は `width` `height` の条件と `orientation`。`container-type` `container-name` `container`。`or` と `cqw` などの単位は未対応 |
 | 対応 | `@keyframes`、`!important`、詳細度、継承、`var()` と独自プロパティ |
 | 部分対応 | ファイル冒頭の条件を付けないローカル CSS の `@import` をコンパイラが展開する。外部 URL や CSS Modules の読み込みには使えない |
-| 未対応 | 擬似要素、`[name^=]` などの部分一致、`@font-face` `@supports` `@layer` `@container` |
+| 未対応 | 擬似要素、`[name^=]` などの部分一致、`@font-face` `@layer` |
 
 ## 値
 
@@ -43,12 +48,12 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 未対応 | Grid の `subgrid` |
 | 部分対応 | Grid の線の番号と `span` は 1000 まで。絶対配置の子の `grid-column` と `grid-row` は無視する |
 | 部分対応 | `display` は `flex` `grid` `block` `none`。`inline*` は未対応 |
-| 部分対応 | `position` は `static` `relative` `absolute` `fixed`。`sticky` は未対応 |
+| 部分対応 | `position` は `static` `relative` `absolute` `fixed`。`sticky` は下の行を参照 |
 | 部分対応 | `overflow` は `auto` は `scroll` と同じ。スクロールバーは描かない |
 | 部分対応 | `background` は 1つの色か `linear-gradient()`。位置は `%` だけ。画像は未対応 |
 | 部分対応 | `transform` は 2 次元だけ |
 | 部分対応 | `text-decoration` は `underline` と `line-through`。色と種類は未対応 |
-| 部分対応 | `transition` `animation` は 一括指定だけ。個別の `transition-*` `animation-*` は未対応 |
+| 対応 | `transition` `animation` と、個別の `transition-*` `animation-*`。`translate` `rotate` `scale` は平面の変形だけ |
 | 未対応 | `float` `filter` `backdrop-filter` `clip-path` `mask` `text-shadow` `text-transform` `border-style` の破線 |
 
 `import` した `.ttf`、`.otf`、`.ttc` は、フォントの中の書体名を `font-family` に書いて使う。複数の書体をまとめた `.ttc` は、ブラウザが読めないため Web では使えない。

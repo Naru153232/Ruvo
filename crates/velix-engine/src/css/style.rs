@@ -5,6 +5,7 @@ use std::rc::Rc;
 use velix_platform::{Color, Cursor, Insets, Point, TextAlign, TextStyle, Transform};
 
 use super::grid::{GridLine, GridStyle};
+use super::motion_lists::MotionLists;
 use super::token::Vars;
 use super::value::Length;
 
@@ -23,6 +24,8 @@ pub struct Style {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayoutStyle {
 	pub display: Display,
+	/// 親の中での並び方。flex と grid の子では使わない。
+	pub outer: Outer,
 	pub direction: Direction,
 	pub wrap: Wrap,
 	pub justify_content: Justify,
@@ -61,6 +64,19 @@ pub struct LayoutStyle {
 	pub inset: [Option<Length>; 4],
 	pub overflow_x: Overflow,
 	pub overflow_y: Overflow,
+	/// 子孫の `@container` が大きさを調べる要素か。
+	pub container: ContainerType,
+	pub container_name: Vec<Rc<str>>,
+}
+
+/// `container-type`。大きさを調べる向きは、中身の大きさに影響されない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContainerType {
+	Normal,
+	/// 幅だけ。
+	InlineSize,
+	/// 幅と高さ。
+	Size,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +86,17 @@ pub enum Display {
 	Flex,
 	Grid,
 	None,
+}
+
+/// 要素が親の中でどう並ぶか。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outer {
+	/// 1つで1行を使う。
+	Block,
+	/// 文章の一部になる。`display: inline`。
+	Inline,
+	/// 大きさを持つ箱のまま行に並ぶ。`inline-block`、`inline-flex`、`inline-grid`。
+	InlineBox,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +138,8 @@ pub enum Align {
 pub enum Position {
 	Static,
 	Relative,
+	/// 端に達したら、親の中で画面に残る。
+	Sticky,
 	Absolute,
 	Fixed,
 }
@@ -130,6 +159,8 @@ pub struct InheritedStyle {
 	/// 単位のない `line-height`。子は自分の文字の大きさに掛け直す。
 	pub line_height_factor: Option<f32>,
 	pub align: TextAlign,
+	/// `direction: rtl`。flex と grid の子、行の端の向きを左右反対にする。
+	pub rtl: bool,
 	pub white_space: WhiteSpace,
 	pub cursor: Option<Cursor>,
 	pub hidden: bool,
@@ -188,6 +219,7 @@ impl InheritedStyle {
 			font,
 			line_height_factor,
 			align,
+			rtl,
 			white_space,
 			scale,
 			cursor: _,
@@ -210,6 +242,7 @@ impl InheritedStyle {
 
 		*line_height_factor == other.line_height_factor
 			&& *align == other.align
+			&& *rtl == other.rtl
 			&& *white_space == other.white_space
 			&& *scale == other.scale
 			&& *family == other.font.family
@@ -266,6 +299,10 @@ pub struct PaintStyle {
 	pub outline: Option<Outline>,
 	pub opacity: f32,
 	pub transform: Vec<TransformOp>,
+	/// `translate`、`rotate`、`scale`。`none` は空、指定があれば1つだけ入る。この順で `transform` の外側に掛かる。
+	pub translate: Vec<TransformOp>,
+	pub rotate: Vec<TransformOp>,
+	pub scale: Vec<TransformOp>,
 	pub origin: [Length; 2],
 	pub z_index: i32,
 	pub ellipsis: bool,
@@ -320,6 +357,23 @@ pub enum ObjectFit {
 pub struct Motion {
 	pub transitions: Vec<Transition>,
 	pub animations: Vec<AnimationSpec>,
+	/// プロパティごとに書かれた値。宣言をすべて反映した後に、上の2つにまとめる。
+	lists: Option<Rc<MotionLists>>,
+}
+
+impl Motion {
+	/// 書き換えられる一覧を返す。
+	pub(super) fn lists_mut(&mut self) -> &mut MotionLists {
+		Rc::make_mut(self.lists.get_or_insert_default())
+	}
+
+	/// 書かれた一覧を、動きごとの組にまとめる。
+	pub(super) fn resolve(&mut self) {
+		if let Some(lists) = &self.lists {
+			self.transitions = lists.transition.build();
+			self.animations = lists.animation.build();
+		}
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -366,6 +420,7 @@ impl Default for LayoutStyle {
 	fn default() -> Self {
 		Self {
 			display: Display::Block,
+			outer: Outer::Block,
 			direction: Direction::Row,
 			wrap: Wrap::NoWrap,
 			justify_content: Justify::Stretch,
@@ -398,6 +453,8 @@ impl Default for LayoutStyle {
 			inset: [None; 4],
 			overflow_x: Overflow::Visible,
 			overflow_y: Overflow::Visible,
+			container: ContainerType::Normal,
+			container_name: Vec::new(),
 		}
 	}
 }
@@ -414,6 +471,9 @@ impl Default for PaintStyle {
 			outline: None,
 			opacity: 1.0,
 			transform: Vec::new(),
+			translate: Vec::new(),
+			rotate: Vec::new(),
+			scale: Vec::new(),
 			origin: [Length::percent(0.5); 2],
 			z_index: 0,
 			ellipsis: false,
@@ -469,6 +529,18 @@ impl LayoutStyle {
 }
 
 impl PaintStyle {
+	/// 書かれた変形を、外側から順に返す。
+	fn transforms(&self) -> impl Iterator<Item = &TransformOp> {
+		[&self.translate, &self.rotate, &self.scale, &self.transform]
+			.into_iter()
+			.flatten()
+	}
+
+	/// 変形の指定があるかを返す。
+	pub fn has_transform(&self) -> bool {
+		self.transforms().next().is_some()
+	}
+
 	/// 大きさが決まった要素の変形を、要素の左上を原点とする座標で返す。
 	pub fn transform_matrix(&self, width: f32, height: f32) -> Transform {
 		let origin = Point {
@@ -476,8 +548,7 @@ impl PaintStyle {
 			y: self.origin[1].resolve(height),
 		};
 		let start = Transform::translate(origin.x, origin.y);
-		self.transform
-			.iter()
+		self.transforms()
 			.fold(start, |total, op| {
 				total.then_inner(&match *op {
 					TransformOp::Translate(x, y) => {

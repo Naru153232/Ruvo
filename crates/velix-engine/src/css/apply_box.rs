@@ -5,11 +5,15 @@ use super::style::*;
 use super::token::Tok;
 use super::value::Length;
 
-const DISPLAY: &[(&str, Display)] = &[
-	("block", Display::Block),
-	("flex", Display::Flex),
-	("grid", Display::Grid),
-	("none", Display::None),
+const DISPLAY: &[(&str, (Display, Outer))] = &[
+	("block", (Display::Block, Outer::Block)),
+	("flex", (Display::Flex, Outer::Block)),
+	("grid", (Display::Grid, Outer::Block)),
+	("none", (Display::None, Outer::Block)),
+	("inline", (Display::Block, Outer::Inline)),
+	("inline-block", (Display::Block, Outer::InlineBox)),
+	("inline-flex", (Display::Flex, Outer::InlineBox)),
+	("inline-grid", (Display::Grid, Outer::InlineBox)),
 ];
 const DIRECTION: &[(&str, Direction)] = &[
 	("row", Direction::Row),
@@ -46,9 +50,16 @@ pub(super) const ALIGN: &[(&str, Align)] = &[
 	("center", Align::Center),
 	("baseline", Align::Baseline),
 ];
+const CONTAINER: &[(&str, ContainerType)] = &[
+	("normal", ContainerType::Normal),
+	("inline-size", ContainerType::InlineSize),
+	("size", ContainerType::Size),
+];
 const POSITION: &[(&str, Position)] = &[
 	("static", Position::Static),
 	("relative", Position::Relative),
+	("sticky", Position::Sticky),
+	("-webkit-sticky", Position::Sticky),
 	("absolute", Position::Absolute),
 	("fixed", Position::Fixed),
 ];
@@ -63,9 +74,49 @@ const OVERFLOW: &[(&str, Overflow)] = &[
 /// このファイルが扱うプロパティなら反映する。
 pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
 	size(&mut style.layout, name, value, cx)
-		.or_else(|| spacing(&mut style.layout, name, value, cx))
+		.or_else(|| spacing(&mut style.layout, style.text.rtl, name, value, cx))
 		.or_else(|| flex(&mut style.layout, name, value, cx))
 		.or_else(|| placement(&mut style.layout, name, value, cx))
+		.or_else(|| container(&mut style.layout, name, value))
+}
+
+/// `container` のプロパティ。
+fn container(layout: &mut LayoutStyle, name: &str, value: &[Tok]) -> Option<Applied> {
+	let done = match name {
+		"container-type" => keyword(value, CONTAINER).map(|kind| layout.container = kind),
+		"container-name" => names(value).map(|names| layout.container_name = names),
+		"container" => {
+			let mut parts = value.split(|token| *token == Tok::Delim('/'));
+			let found = parts.next().and_then(names);
+			let kind = match parts.next() {
+				Some(kind) => keyword(kind, CONTAINER),
+				None => Some(ContainerType::Normal),
+			};
+
+			found
+				.zip(kind)
+				.filter(|_| parts.next().is_none())
+				.map(|(names, kind)| (layout.container_name, layout.container) = (names, kind))
+		}
+		_ => return None,
+	};
+
+	Some(done.into())
+}
+
+/// コンテナの名前の並びを読む。`none` は空になる。
+fn names(value: &[Tok]) -> Option<Vec<std::rc::Rc<str>>> {
+	if single(value).is_some_and(|token| token.is("none")) {
+		return Some(Vec::new());
+	}
+
+	let name = |token: &Tok| match token {
+		Tok::Ident(name) => Some(name.clone()),
+		_ => None,
+	};
+	let names = value.iter().map(name).collect::<Option<Vec<_>>>()?;
+
+	(!names.is_empty()).then_some(names)
 }
 
 /// 大きさのプロパティ。
@@ -116,10 +167,13 @@ fn size(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 /// 余白とgapのプロパティ。
 fn spacing(
 	layout: &mut LayoutStyle,
+	rtl: bool,
 	name: &str,
 	value: &[Tok],
 	cx: &Context<'_>,
 ) -> Option<Applied> {
+	// 行の始まりと終わりの側。
+	let (start, end) = if rtl { (1, 3) } else { (3, 1) };
 	let done = match name {
 		"margin" => four(value, |token| cx.auto_length(token)).map(|all| layout.margin = all),
 		"padding" => four(value, |token| cx.positive(token)).map(|all| layout.padding = all),
@@ -134,10 +188,10 @@ fn spacing(
 		_ => {
 			let (kind, part) = name.split_once('-')?;
 			let sides: &[usize] = match part {
-				"inline" => &[3, 1],
+				"inline" => &[start, end],
 				"block" => &[0, 2],
-				"inline-start" => &[3],
-				"inline-end" => &[1],
+				"inline-start" => &[start],
+				"inline-end" => &[end],
 				"block-start" => &[0],
 				"block-end" => &[2],
 				part => &[side(part)?],
@@ -147,6 +201,8 @@ fn spacing(
 					.map(|values| set(&mut layout.margin, sides, values)),
 				"padding" => pair(value, |token| cx.positive(token))
 					.map(|values| set(&mut layout.padding, sides, values)),
+				"inset" => pair(value, |token| cx.auto_length(token))
+					.map(|values| set(&mut layout.inset, sides, values)),
 				_ => return None,
 			}
 		}
@@ -179,8 +235,9 @@ fn set<T: Copy>(target: &mut [T; 4], sides: &[usize], values: [T; 2]) {
 fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
 	let number = || single(value).and_then(|token| cx.units.number(token));
 	let done = match name {
-		"display" => keyword(value, DISPLAY).map(|display| {
+		"display" => keyword(value, DISPLAY).map(|(display, outer)| {
 			layout.display = display;
+			layout.outer = outer;
 			// 既定が縦並びの要素でも、`display: flex` と書けばCSSの初期値の横並びになる。
 			layout.direction = Direction::Row;
 		}),

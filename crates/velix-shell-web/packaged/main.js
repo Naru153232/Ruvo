@@ -3,6 +3,7 @@
  */
 
 import { showDiagnostic } from "./diagnostics.js";
+import { imports } from "./features.js";
 import { mount } from "./surface.js";
 
 /** 同梱ファイルを同じディレクトリから読み込んで画面を表示する。 */
@@ -14,7 +15,7 @@ async function start() {
 		throw new Error(`素材を読み込めません（${response.status}）`);
 	}
 
-	await mount(await response.text());
+	await mount(await response.text(), { imports });
 }
 
 start().catch((error) => {

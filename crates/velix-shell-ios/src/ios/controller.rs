@@ -145,7 +145,14 @@ define_class!(
 		/// 命令を使えるかを返す。選んだ文字がなければ、コピーをメニューに出さない。
 		#[unsafe(method(canPerformAction:withSender:))]
 		fn can_perform(&self, action: Sel, sender: Option<&AnyObject>) -> bool {
-			if action == sel!(copy:) {
+			let is_copy = action == sel!(copy:);
+
+			// 編集中の欄が断った命令を、欄の外の文字に使わない。
+			if (is_copy || action == sel!(selectAll:)) && self.text_view().is_editing() {
+				return false;
+			}
+
+			if is_copy {
 				return self.ivars().selection.area.get().is_some();
 			}
 

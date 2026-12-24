@@ -1,10 +1,10 @@
 //! 影、背景、枠線、輪郭、画像の描画。
 
-use velix_platform::{Brush, Color, Command, Insets, Point, Rect, RoundedRect};
+use velix_platform::{Brush, Color, Command, Insets, Point, Rect, RoundedRect, Transform};
 
 use super::{Painter, content_rect};
 use crate::css::style::{Gradient, ObjectFit, Style};
-use crate::tree::Node;
+use crate::tree::{ImageState, Node};
 
 /// 角丸の半径を、辺に収まるように縮めて返す。
 pub(super) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
@@ -194,11 +194,29 @@ impl Painter<'_> {
 			)
 		});
 
-		self.commands.push(Command::Image {
-			id: image.id,
-			rect: target,
-			clip: content_shape(node, style, rect),
-		});
+		self.picture(image, target, content_shape(node, style, rect));
+	}
+
+	/// 画像全体を `target` に合わせ、`clip` の内側だけを描く。
+	pub(super) fn picture(&mut self, image: &ImageState, target: Rect, clip: RoundedRect) {
+		let (Some(vector), Some(size)) = (&image.vector, image.size) else {
+			self.commands.push(Command::Image {
+				id: image.id,
+				rect: target,
+				clip,
+			});
+			return;
+		};
+		let fitted = Transform::translate(target.x, target.y).then_inner(&Transform::scale(
+			target.width / size.width,
+			target.height / size.height,
+		));
+
+		self.commands.push(Command::PushClip(clip));
+		self.commands.push(Command::PushTransform(fitted));
+		self.commands.extend(vector.commands.iter().cloned());
+		self.commands.push(Command::PopTransform);
+		self.commands.push(Command::PopClip);
 	}
 }
 

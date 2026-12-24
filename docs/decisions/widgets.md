@@ -49,15 +49,16 @@
 
 種類は OS がクラスで見分けます。アプリごとに Java を変換し直さないよう、8 個の受け口を先に変換し、マニフェストで使う分だけを登録します。番号は設定の並び順なので、公開後の並べ替えには対応しません。`velix/widgets` を使わないアプリには、Java も配置ファイルも入りません。共用の開発用アプリにも含めません。
 
-### iOS と macOS（提案）
+### iOS と macOS
 
-WidgetKit の表示は SwiftUI でしか書けず、objc2 だけでは作れません。初期仕様の第 5 章は OS の API のための Swift を認めているので、ウィジェットの拡張機能に限って使います。
+WidgetKit の表示は SwiftUI でしか書けず、objc2 だけでは作れません。初期仕様の第 5 章は OS の API のための Swift を認めているので、ウィジェットに限って使います。
 
-- Swift は、JSON を読む処理と SwiftUI への変換だけにします。計算は Engine に残し、iOS と macOS で同じファイルを使います。
-- Xcode のプロジェクトは加えません。`xcrun swiftc` で変換し、CLI が `.appex` を組み立てて署名します。ウィジェットを使わないアプリは Swift を必要としません。
-- アプリから `WidgetCenter` を呼ぶ部分も Swift です。C の関数を 1 つ公開し、ホストの Rust から呼びます。
-- iOS では App Group でデータを渡します。実機では開発者アカウントの設定が必要で、シミュレーターのローカル署名で足りるかは未確認です。
-- macOS の拡張機能はサンドボックスが必須です。ローカル署名では App Group を使えない可能性があるため、サンドボックスのないホストが拡張機能のコンテナへ書く方法を候補にします。
+- [表示側の Swift](../../crates/velix-widgets-apple/swift/WidgetViews.swift) は、JSON を読む処理と SwiftUI への変換だけにします。計算は Engine に残し、iOS と macOS で同じファイルを使います。並べ方は `HStack` ではなく独自の `Layout` で、子ごとの揃え方と残りの分け合いを CSS に合わせます。
+- Xcode のプロジェクトは加えません。CLI が `xcrun swiftc` で変換し、[`.appex` を組み立てて署名](../../crates/velix-cli/src/platform/apple_widgets.rs)します。ウィジェットを使わないアプリは Swift を必要としません。
+- `WidgetCenter` を呼ぶ 1 つの関数は、別の小さなライブラリにしてアプリの `Frameworks` に入れます。ホストの Rust が実行中に開くので、ホストのビルドに Swift は要りません。
+- 対応は iOS 16 と macOS 13 以降です。それより古い OS では `Widgets.isAvailable()` が `false` になります。
+- App Group は、ローカル署名で使えるかが分からないため使いません。iOS のシミュレーターでは端末ごとの共有フォルダー、macOS ではユーザーの `Library/Application Support/dev.velix.widgets/<appId>` を使います。macOS の拡張機能はサンドボックスが必須なので、このフォルダーの読み取りだけを署名の設定で許します。
+- iOS の実機には App Group と開発者アカウントの設定が必要です。実機の配布そのものが未対応なので、まだ含めていません。
 
 ### Windows（提案）
 
@@ -68,4 +69,4 @@ WidgetKit の表示は SwiftUI でしか書けず、objc2 だけでは作れま�
 - 使える CSS は一部だけです。[使い方](../use/widgets.md)に一覧があります。
 - ボタンごとの処理、画像、設定画面には対応しません。必要になったら、押した場所をアプリのリンクとして渡す方法から検討します。
 - アプリの終了中に更新する要望が出たら、値の予定表を先に送る形式を検討します。WidgetKit の timeline と相性がよく、JS を動かさずに済みます。
-- ソース上で確認した段階です。APK のビルド、各 Android 版での表示、暗い配色、文字サイズの変更は未検証です。
+- ソース上で確認した段階です。APK と `.appex` のビルド、各 OS での表示、暗い配色、文字サイズの変更は未検証です。macOS のウィジェットは、アプリを `/Applications` に置かないと一覧に出ないことがあります。

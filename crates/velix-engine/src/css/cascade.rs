@@ -19,6 +19,8 @@ pub struct StyleSet {
 	sheets: Vec<Source>,
 	/// 兄弟の増減で結果が変わりうるセレクターがあるか。
 	pub depends_on_siblings: bool,
+	/// `@container` があるか。
+	pub has_containers: bool,
 }
 
 /// 1つのファイルの、元のCSSと解析した結果。
@@ -44,6 +46,7 @@ impl Default for StyleSet {
 			default: parse_sheet(include_str!("default.css")),
 			sheets: Vec::new(),
 			depends_on_siblings: false,
+			has_containers: false,
 		}
 	}
 }
@@ -121,8 +124,11 @@ impl StyleSet {
 		Some([&old[..old.len() - end], &new[..new.len() - end]].concat())
 	}
 
-	/// 兄弟に依存するセレクターの有無を調べ直す。
+	/// 兄弟に依存するセレクターと、`@container` の有無を調べ直す。
 	fn update_flags(&mut self) {
+		self.has_containers = (self.sheets.iter())
+			.flat_map(|source| &source.sheet.rules)
+			.any(|rule| !rule.containers.is_empty());
 		self.depends_on_siblings = self
 			.sheets
 			.iter()
@@ -178,7 +184,10 @@ impl StyleSet {
 				continue;
 			};
 
-			if rule.media.iter().all(|media| media.matches(viewport)) {
+			let applies = rule.media.iter().all(|media| media.matches(viewport))
+				&& (rule.containers.iter()).all(|query| query.matches(element, viewport));
+
+			if applies {
 				found.extend(rule.declarations.iter().map(|declaration| {
 					let priority = (declaration.important, author, false, specificity, order);
 
@@ -227,7 +236,7 @@ fn compute_style(
 		.iter()
 		.copied()
 		.filter(|declaration| !declaration.name.starts_with("--"))
-		.partition(|d| matches!(&*d.name, "font-size" | "color" | "display"));
+		.partition(|d| matches!(&*d.name, "font-size" | "color" | "display" | "direction"));
 
 	for declaration in &first {
 		apply_one(&mut style, declaration, parent, root_font_size, viewport);
@@ -240,6 +249,8 @@ fn compute_style(
 	for declaration in &rest {
 		apply_one(&mut style, declaration, parent, root_font_size, viewport);
 	}
+
+	style.motion.resolve();
 
 	if style.layout.display == Display::None {
 		style.motion = Default::default();

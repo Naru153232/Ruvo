@@ -77,6 +77,7 @@ fn host_keys_follow_target_and_development_dependencies() {
 			[true, false, false, false, false],
 		),
 		("velix-location-apple", [true, false, false, false, false]),
+		("velix-media-apple", [true, false, false, false, false]),
 		("velix-js-jsc", [true, true, false, false, false]),
 		("velix-js-quickjs", [false, false, true, false, true]),
 		("velix-render-cpu", [true, true, true, false, true]),

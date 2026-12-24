@@ -4,7 +4,8 @@ use std::rc::Rc;
 
 use velix_platform::{Color, NodeId, Paragraph, Rect, Size, Span, TextLayout, TextSystem};
 
-use crate::css::style::{Display, Style, WhiteSpace};
+use crate::css::apply_text::opposite;
+use crate::css::style::{Display, Outer, Style, WhiteSpace};
 use crate::layout::Item;
 use crate::tree::{Content, Node, Tree};
 
@@ -141,9 +142,15 @@ fn is_inline(tree: &Tree, parent: &Node, node: &Node) -> bool {
 		Content::Text(_) => true,
 		Content::Element(_) if node.style.layout.display == Display::None => true,
 		Content::Element(_) => {
-			parent.tag() == "text"
-				&& node.tag() == "text"
-				&& !node.style.layout.is_out_of_flow()
+			let layout = &node.style.layout;
+			// `<Text>` の中の `<Text>` と、ブロックの中の `display: inline` の要素。
+			let nested = parent.tag() == "text" || parent.style.layout.outer == Outer::Inline;
+			let in_text = nested && node.tag() == "text" && layout.outer != Outer::InlineBox;
+			let inline =
+				layout.outer == Outer::Inline && parent.style.layout.display == Display::Block;
+
+			(in_text || inline)
+				&& !layout.is_out_of_flow()
 				&& (node.children.iter()).all(|child| is_inline(tree, node, &tree.nodes[child]))
 		}
 	}
@@ -221,7 +228,10 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 		sources,
 		paragraph: Paragraph {
 			spans,
-			align: container.text.align,
+			align: match container.text.rtl {
+				true => opposite(container.text.align),
+				false => container.text.align,
+			},
 			wrap,
 			ellipsis: container.paint.ellipsis && !wrap,
 		},

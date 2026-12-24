@@ -247,7 +247,7 @@ impl Screen {
 
 		if !focused {
 			self.commit_composing();
-			self.release_keys();
+			self.forget_keys();
 			// Engine も押している操作を取り消すので、後で届く「離した」は伝えない。
 			self.buttons.cancel();
 		}

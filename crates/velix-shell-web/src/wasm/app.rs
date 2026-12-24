@@ -99,6 +99,12 @@ impl App {
 		self.engine.context_menu_used()
 	}
 
+	/// 再生の変化を渡す。
+	#[cfg(any(feature = "media", not(feature = "packaged")))]
+	pub fn media_event(&mut self, id: u64, event: velix_platform::MediaEvent) {
+		self.engine.media_event(id, event);
+	}
+
 	/// ブラウザがフォントの準備を終えたので、文字を測り直して配置し直す。
 	pub fn fonts_loaded(&mut self) {
 		if let Err(error) = self.engine.register_font(Vec::new()) {

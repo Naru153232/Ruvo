@@ -1,6 +1,6 @@
 # ホーム画面のウィジェットを作る
 
-`velix/widgets` の `Widgets.update()` は、アプリの部品と CSS で書いた内容をホーム画面のウィジェットに表示します。押すとアプリが開きます。今は Android の同梱版だけで使えます。ビルドと表示の確認は行っていません。
+`velix/widgets` の `Widgets.update()` は、アプリの部品と CSS で書いた内容をホーム画面のウィジェットに表示します。押すとアプリが開きます。Android、iOS シミュレーター、macOS の同梱版で使えます。ビルドと表示の確認は行っていません。
 
 ## 設定
 
@@ -61,7 +61,7 @@ export default function App() {
 }
 ```
 
-`velix build android` で作った APK を入れ、アプリを一度開いてから、ホーム画面の長押しでウィジェットを追加します。アプリを開く前に置いた場合は、アプリの名前を表示します。
+`velix build android`、`velix build ios`、`velix build macos` で作ったアプリを入れ、アプリを一度開いてから、OS のウィジェット追加画面から加えます。macOS ではアプリを `/Applications` に置いてください。アプリを開く前に置いた場合は、アプリの名前を表示します。
 
 ## 呼び出し
 
@@ -89,10 +89,11 @@ export default function App() {
 | 文字 | `color`、`font-size`、`font-weight`（600 以上を太字にする）、`text-align`、`white-space: nowrap` |
 | 読み上げ | `aria-label` |
 
-`display: grid`、`margin`、枠線、影、グラデーション、変形、透明度、画像、ボタン、入力欄は使えません。反映できない CSS の名前はアプリのログに出ます。`justify-content` の `space-around` と `space-evenly` は `space-between` と同じ配置になり、`Text` の中の部分ごとの書式は一番外側にそろいます。Android 11 以前では `width`、`height`、`border-radius` も効かず、明暗の切り替えは次の更新で反映されます。
+`display: grid`、`margin`、枠線、影、グラデーション、変形、透明度、画像、ボタン、入力欄は使えません。反映できない CSS の名前はアプリのログに出ます。`justify-content` の `space-around` と `space-evenly` は `space-between` と同じ配置になり、`Text` の中の部分ごとの書式は一番外側にそろいます。iOS 15、macOS 12 以前は対象外です。iOS と macOS のビルドには Xcode が必要です。Android 11 以前では `width`、`height`、`border-radius` も効かず、明暗の切り替えは次の更新で反映されます。
 
 ## 制限
 
+- iOS の実機には対応していません。iOS と macOS では、WidgetKit が描き直しの時機を決めるため、表示が遅れることがあります。
 - ウィジェットの中では JavaScript が動きません。アプリが動いていない間は、最後に送った内容を表示し続けます。時計のように自分で変わる表示は作れません。
 - 種類を増やすときは `widgets` の末尾に加えます。公開後に並べ替えたり途中を消したりすると、置かれているウィジェットが別の種類に変わります。
 - 開発版（`velix dev`）では使えません。開発用のアプリをすべてのプロジェクトで共有しているためです。
