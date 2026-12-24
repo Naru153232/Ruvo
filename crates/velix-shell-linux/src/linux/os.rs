@@ -11,7 +11,6 @@ use arboard::Clipboard;
 use velix_desktop::{Os, Picture};
 use velix_platform::DeviceError;
 
-
 /// Linux での実装。
 #[derive(Default)]
 pub struct LinuxOs {
