@@ -4642,6 +4642,7 @@ dependencies = [
 name = "velix-desktop"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
  "serde_json",
  "velix-dev-client",
  "velix-engine",
@@ -4926,6 +4927,8 @@ dependencies = [
 name = "velix-shell-windows"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
+ "accesskit_windows",
  "velix-desktop",
  "velix-platform",
  "windows",

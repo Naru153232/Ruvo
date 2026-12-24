@@ -6,11 +6,12 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 53 件
+## Rust の直接依存 54 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
 | accesskit | 0.25.2 | MIT OR Apache-2.0 | 21 |
+| accesskit_windows | 0.35.3 | MIT OR Apache-2.0 | 40 |
 | accesskit_winit | 0.34.3 | Apache-2.0 | 250 |
 | anyhow | 1.0.105 | MIT OR Apache-2.0 | 0 |
 | arboard | 3.7.0 | MIT OR Apache-2.0 | 96 |
@@ -64,7 +65,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 486 件
+## Rust の間接依存 485 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -75,7 +76,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | accesskit_ios | 0.3.0 | MIT OR Apache-2.0 | 48 |
 | accesskit_macos | 0.27.3 | MIT OR Apache-2.0 | 40 |
 | accesskit_unix | 0.24.2 | MIT OR Apache-2.0 | 106 |
-| accesskit_windows | 0.35.3 | MIT OR Apache-2.0 | 40 |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | 0 |
 | ahash | 0.8.17 | MIT OR Apache-2.0 | 30 |
 | aho-corasick | 1.1.5 | Unlicense OR MIT | 1 |

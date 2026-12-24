@@ -9,7 +9,7 @@
 - `FileSystem.readBytes()` と `writeBytes()` で、画像などのバイト列をアプリ専用の領域に保存できるようにしました。ビルドと動作の確認は行っていません。
 - `velix/device` の [Audio](use/audio.md) で、同梱した音声ファイルと https の音声を再生できるようにしました。iOS、Android、macOS、Web に対応し、使うアプリだけに再生の処理と Android の通信の権限が入ります。ビルド、テスト、再生の確認は行っていません。
 - iOS の入力欄で、長押しの選択と、切り取り、コピー、貼り付けのメニューに対応しました。ビルドとテストは行っていません。
-- Win32 で動く [Windows のホスト](../crates/velix-shell-windows/README.md) を追加し、`velix dev windows` と `velix build windows` につなぎました。日本語入力は IMM32 でつなぎ、読み上げは未実装です。Windows の環境がないため、ビルド、テスト、画面の確認は行っていません。
+- Win32 で動く [Windows のホスト](../crates/velix-shell-windows/README.md) を追加し、`velix dev windows` と `velix build windows` につなぎました。日本語入力は IMM32、読み上げは UI Automation でつなぎました。Windows の環境がないため、ビルド、テスト、画面の確認は行っていません。
 - Wayland と X11 で動く [Linux のホスト](../crates/velix-shell-linux/README.md) を追加し、`velix dev linux` と `velix build linux` につなぎました。ビルド、テスト、画面の確認は行っていません。
 - iPad のトラックパッドで、指を離した後の慣性と端での跳ね返りに対応しました。ビルドとテストは行っていません。
 - `velix.config.ts` の `links` に書いた[リンク](api/router.md)から、iOS、macOS、Android の同梱版の画面を開けるようにしました。ネイティブでは画面の履歴を保存し、次の起動で戻します。ビルドとテストは行っていません。

@@ -7,7 +7,7 @@
 //!
 //! イベントの作り方は pointer.rs と keyboard.rs、Engine の依頼の反映は requests.rs に分けている。
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::c_void;
 use std::rc::Rc;
 use std::time::Duration;
@@ -25,6 +25,7 @@ use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, w};
 
+use super::accessibility::{Accessibility, WM_ACCESSIBILITY};
 use super::pointer::Contact;
 use super::startup::Application;
 
@@ -75,6 +76,12 @@ pub struct Window {
 	/// IME で変換している途中か。
 	pub composing: Cell<bool>,
 	pub status: RefCell<Option<super::status::Label>>,
+	/// 表示中の説明の文。読み上げにも使う。
+	pub status_text: RefCell<Option<String>>,
+	/// ウィンドウの題名。読み上げの木の根の名前になる。
+	pub title: RefCell<String>,
+	/// 支援技術との接続。ウィンドウを作った後に一度だけ用意する。
+	pub accessibility: OnceCell<Accessibility>,
 	/// アプリの画面を一度でも表示したか。
 	pub shown: Cell<bool>,
 }
@@ -103,6 +110,9 @@ impl Window {
 			input: Cell::new(None),
 			composing: Cell::new(false),
 			status: RefCell::new(None),
+			status_text: RefCell::new(None),
+			title: RefCell::default(),
+			accessibility: OnceCell::new(),
 			shown: Cell::new(false),
 		}
 	}
@@ -271,8 +281,17 @@ impl Window {
 				// キーボードの入力先は、標準の処理が決める。
 				return None;
 			}
-			WM_SETFOCUS => self.focused(true),
-			WM_KILLFOCUS => self.focused(false),
+			WM_SETFOCUS => {
+				self.focused(true);
+				self.accessibility_focus(true);
+			}
+			WM_KILLFOCUS => {
+				self.focused(false);
+				self.accessibility_focus(false);
+			}
+			// 答えないときは、標準の処理に任せる。
+			WM_GETOBJECT => return self.get_object(wparam, lparam),
+			WM_ACCESSIBILITY => self.perform_accessibility(),
 			// SAFETY: 引数は、このメッセージのものである。
 			WM_DPICHANGED => unsafe { self.change_scale(lparam) },
 			// SAFETY: 引数は、このメッセージのものである。
@@ -324,6 +343,11 @@ pub fn open() -> Result<(), String> {
 	let created = create(&window, application.name());
 
 	created.map_err(|error| format!("ウィンドウを作れません: {error}"))?;
+	window.title.replace(application.name().to_owned());
+	// UI Automation は、最初の問い合わせより前に用意しておく必要がある。
+	let _ = window
+		.accessibility
+		.set(Accessibility::new(window.handle.get(), false));
 	window.start(&application);
 
 	// SAFETY: 上で作ったウィンドウを表示し、前面に出すよう頼む。

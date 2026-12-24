@@ -7,6 +7,7 @@
 //! ウィンドウ、Engine、JS はすべてメインスレッドで動く。例外は開発サーバーとの通信と、
 //! 保存用の作業スレッドだけ。
 
+mod accessibility;
 mod clipboard;
 mod cursor;
 mod ime;

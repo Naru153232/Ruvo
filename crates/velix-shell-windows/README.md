@@ -23,6 +23,7 @@ $env:VELIX_DEV_URL="ws://127.0.0.1:ポート"; $env:VELIX_TOKEN="トークン"; 
 
 ```powershell
 node --experimental-strip-types scripts/verify-windows.ts dist\windows --window
+node --experimental-strip-types scripts/verify-windows-accessibility.ts dist\windows
 ```
 
 ## 構成
@@ -37,6 +38,7 @@ Engine の組み立て、依頼の取りまとめ、キーの繰り返し、編�
 | `src/win32/requests.rs`、`paint.rs` | Engine の依頼の反映、画面の更新に合わせた描画、画素の表示 |
 | `src/win32/pointer.rs`、`keyboard.rs`、`cursor.rs` | マウス、指、ペン、キー、文字、カーソル |
 | `src/win32/ime.rs` | 日本語入力（IMM32） |
+| `src/win32/accessibility.rs` | 読み上げ（UI Automation）。木の作り方は velix-desktop の `accessibility` にあり、Linux と同じ形 |
 | `src/win32/os.rs`、`clipboard.rs`、`picture.rs` | 保存先、言語、クリップボード、WIC による画像の展開 |
 | `src/win32/settings.rs` | 配色、コントラスト、動き、文字の大きさの設定 |
 | `src/win32/startup.rs`、`status.rs` | 開発サーバーとの接続、接続の状況とエラーの表示 |
@@ -54,9 +56,9 @@ Engine の組み立て、依頼の取りまとめ、キーの繰り返し、編�
 - 暗い配色、コントラスト テーマ、アニメーションを切る設定、テキストのサイズ
 - 開発版のエラーの表示。最初の画面が出た後は、直前の画面の上に重ねる
 - 日本語入力（IMM32）。変換中の文字は欄の中に Engine が描き、候補はキャレットの下に出す。クリックやフォーカスの移動で変換を終える。パスワードの欄では使わない
+- 読み上げ（UI Automation）。AccessKit を通して、役割、名前、値、状態、押下、値の増減、文字の入力を支援技術に渡す。支援技術がつながっていない間は木を作らない
 
 ## 未実装
 
-- 読み上げ（UI Automation）
 - アイコン、ファイルの選択、通知、位置、カメラなど、端末の機能
 - 32 ビット版の Windows
