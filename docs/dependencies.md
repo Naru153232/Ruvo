@@ -6,12 +6,12 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 50 件
+## Rust の直接依存 51 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
 | accesskit | 0.25.2 | MIT OR Apache-2.0 | 21 |
-| accesskit_winit | 0.34.3 | Apache-2.0 | 249 |
+| accesskit_winit | 0.34.3 | Apache-2.0 | 250 |
 | anyhow | 1.0.105 | MIT OR Apache-2.0 | 0 |
 | arboard | 3.7.0 | MIT OR Apache-2.0 | 96 |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | 0 |
@@ -56,12 +56,13 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | 0 |
 | unicode-linebreak | 0.1.5 | Apache-2.0 | 0 |
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | 0 |
+| usvg | 0.51.0 | Apache-2.0 OR MIT | 30 |
 | vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 53 |
 | windows | 0.62.2 | MIT OR Apache-2.0 | 14 |
-| winit | 0.30.13 | Apache-2.0 | 182 |
+| winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 476 件
+## Rust の間接依存 484 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -157,6 +158,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | ctor | 0.10.1 | Apache-2.0 OR MIT | 1 |
 | cursor-icon | 1.2.0 | MIT OR Apache-2.0 OR Zlib | 0 |
 | data-encoding | 2.11.1 | MIT | 0 |
+| data-url | 0.3.2 | MIT OR Apache-2.0 | 0 |
 | digest | 0.10.7 | MIT OR Apache-2.0 | 5 |
 | digest | 0.11.3 | MIT OR Apache-2.0 | 5 |
 | dispatch | 0.2.0 | MIT | 0 |
@@ -186,9 +188,11 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 | 1 |
 | fearless_simd | 1.4.0 | Apache-2.0 OR MIT | 0 |
 | fearless_simd_macros | 0.1.0 | Apache-2.0 OR MIT | 4 |
+| filtra_types | 0.1.1 | Apache-2.0 OR MIT | 0 |
 | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | 0 |
 | fixedbitset | 0.5.9 | MIT OR Apache-2.0 | 0 |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 | 6 |
+| float-cmp | 0.9.0 | MIT | 0 |
 | foldhash | 0.1.5 | Zlib | 0 |
 | foldhash | 0.2.0 | Zlib | 0 |
 | font-types | 0.12.7 | MIT OR Apache-2.0 | 6 |
@@ -230,6 +234,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | icu_segmenter | 2.4.0 | Unicode-3.0 | 30 |
 | icu_segmenter_data | 2.4.0 | Unicode-3.0 | 0 |
 | image-webp | 0.2.5 | MIT OR Apache-2.0 | 2 |
+| imagesize | 0.15.0 | MIT | 0 |
 | indexmap | 2.15.0 | Apache-2.0 OR MIT | 11 |
 | inotify-sys | 0.1.8 | ISC | 1 |
 | inotify | 0.11.5 | ISC | 3 |
@@ -357,6 +362,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | phf_shared | 0.11.3 | MIT | 1 |
 | phf_shared | 0.13.1 | MIT | 1 |
 | phf_shared | 0.14.0 | MIT | 1 |
+| pico-args | 0.5.0 | MIT | 0 |
 | pin-project-internal | 1.2.0 | Apache-2.0 OR MIT | 4 |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | 0 |
 | pin-project | 1.2.0 | Apache-2.0 OR MIT | 5 |
@@ -403,7 +409,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | same-file | 1.0.6 | Unlicense/MIT | 3 |
 | scoped-tls | 1.0.1 | MIT/Apache-2.0 | 0 |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | 0 |
-| sctk-adwaita | 0.10.1 | MIT | 92 |
+| sctk-adwaita | 0.10.1 | MIT | 93 |
 | self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only | 0 |
 | semver | 1.0.28 | MIT OR Apache-2.0 | 0 |
 | seq-macro | 0.3.6 | MIT OR Apache-2.0 | 0 |
@@ -417,6 +423,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | simd-adler32 | 0.3.10 | MIT | 0 |
 | simd_cesu8 | 1.2.1 | Apache-2.0 OR MIT | 1 |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | 0 |
+| simplecss | 0.2.2 | Apache-2.0 OR MIT | 1 |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 | 0 |
 | slab | 0.4.12 | MIT | 0 |
 | smallvec | 1.16.7 | MIT OR Apache-2.0 | 7 |
@@ -426,8 +433,9 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | 0 |
 | static_assertions | 1.1.0 | MIT OR Apache-2.0 | 0 |
 | str_indices | 0.4.4 | MIT OR Apache-2.0 | 0 |
-| strict-num | 0.1.1 | MIT | 0 |
+| strict-num | 0.1.1 | MIT | 1 |
 | strsim | 0.11.1 | MIT | 0 |
+| svgtypes | 0.16.2 | Apache-2.0 OR MIT | 15 |
 | syn | 1.0.109 | MIT OR Apache-2.0 | 3 |
 | syn | 2.0.119 | MIT OR Apache-2.0 | 3 |
 | syn | 3.0.10 | MIT OR Apache-2.0 | 3 |
@@ -437,8 +445,9 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | thiserror-impl | 2.0.24 | MIT OR Apache-2.0 | 4 |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | 5 |
 | thiserror | 2.0.24 | MIT OR Apache-2.0 | 5 |
-| tiny-skia-path | 0.11.4 | BSD-3-Clause | 8 |
-| tiny-skia | 0.11.4 | BSD-3-Clause | 12 |
+| tiny-skia-path | 0.11.4 | BSD-3-Clause | 9 |
+| tiny-skia-path | 0.12.0 | BSD-3-Clause | 9 |
+| tiny-skia | 0.11.4 | BSD-3-Clause | 13 |
 | tiny-xlib | 0.2.5 | MIT OR Apache-2.0 OR Zlib | 15 |
 | tinystr | 0.8.5 | Unicode-3.0 | 16 |
 | tokio | 1.55.0 | MIT | 1 |

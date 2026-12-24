@@ -62,6 +62,19 @@ pub struct LayoutStyle {
 	pub inset: [Option<Length>; 4],
 	pub overflow_x: Overflow,
 	pub overflow_y: Overflow,
+	/// 子孫の `@container` が大きさを調べる要素か。
+	pub container: ContainerType,
+	pub container_name: Vec<Rc<str>>,
+}
+
+/// `container-type`。大きさを調べる向きは、中身の大きさに影響されない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContainerType {
+	Normal,
+	/// 幅だけ。
+	InlineSize,
+	/// 幅と高さ。
+	Size,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -420,6 +433,8 @@ impl Default for LayoutStyle {
 			inset: [None; 4],
 			overflow_x: Overflow::Visible,
 			overflow_y: Overflow::Visible,
+			container: ContainerType::Normal,
+			container_name: Vec::new(),
 		}
 	}
 }

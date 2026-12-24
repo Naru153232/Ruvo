@@ -153,7 +153,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 入力欄の編集の状態を返す。
-	fn editor(&mut self, id: NodeId) -> Option<&mut Editor> {
+	pub(crate) fn editor(&mut self, id: NodeId) -> Option<&mut Editor> {
 		self.tree.get_mut(id)?.element_mut()?.editor.as_deref_mut()
 	}
 
@@ -369,7 +369,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 点に最も近い、元の文字列での位置を返す。
-	fn position_at(&mut self, id: NodeId, point: Point) -> TextPosition {
+	pub(crate) fn position_at(&mut self, id: NodeId, point: Point) -> TextPosition {
 		let Some((layout, origin, _)) = self.input_layout(id) else {
 			return TextPosition::default();
 		};

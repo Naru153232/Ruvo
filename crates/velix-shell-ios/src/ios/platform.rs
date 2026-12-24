@@ -151,6 +151,11 @@ impl Platform for IosPlatform {
 		self.requests.borrow_mut().selection = Some(selection);
 	}
 
+	/// 入力欄の中も、同じつまみとメニューで選ぶ。
+	fn edits_text_by_touch(&self) -> bool {
+		true
+	}
+
 	/// 長押しで文字を選ぶ。つまみとメニューは selection.rs が出す。
 	fn selects_text_by_touch(&self) -> bool {
 		true
@@ -404,6 +409,11 @@ impl Platform for IosPlatform {
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
 		self.requests.borrow_mut().encoded.push((id, data.to_vec()));
 		true
+	}
+
+	/// SVG を描画命令に直す。
+	fn read_svg(&mut self, data: &[u8]) -> Option<Result<velix_platform::VectorImage, String>> {
+		Some(velix_svg::parse(data))
 	}
 
 	/// 解放する画像を記録する。
