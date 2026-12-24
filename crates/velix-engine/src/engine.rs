@@ -47,6 +47,8 @@ pub struct Engine<P, J, T> {
 	pub(crate) input: Input,
 	/// 行の大きさの通知。
 	pub(crate) measures: Measures,
+	/// アプリに知らせる画像の読み込みの結果。番号と、成功なら大きさ。
+	pub(crate) image_results: Vec<(u64, Option<velix_platform::Size>)>,
 	/// 描き直しが必要か。
 	pub(crate) dirty: bool,
 	background: bool,
@@ -147,6 +149,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			overlays: Vec::new(),
 			input: Input::default(),
 			measures: Default::default(),
+			image_results: Default::default(),
 			dirty: true,
 			background: false,
 			js_wake: None,
@@ -893,6 +896,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.sync_modal();
 		self.run_commands();
 		self.emit_measures();
+		self.emit_image_results();
 		self.report_clamped();
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。

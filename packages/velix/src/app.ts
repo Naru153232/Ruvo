@@ -198,10 +198,15 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 			return;
 		}
 
-		const path = runtime.tree && pathTo(id, runtime.tree);
+		let path = runtime.tree && pathTo(id, runtime.tree);
 
 		if (!path) {
 			return;
+		}
+
+		// 画像の読み込みの結果は、親に伝えない。
+		if (type === "load" || type === "error") {
+			path = path.slice(0, 1);
 		}
 
 		// 制御された input を元に戻せるよう、Engine が表示している値を覚える。

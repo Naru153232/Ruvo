@@ -54,7 +54,7 @@ export default function App() {
 | `View` `Text` `Button` | `onPress` |
 | `Input` | `value` `onChange(event)` `placeholder` `type` `autoFocus` `readOnly` `maxLength` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
-| `Image` | `src`（`import` した画像） `alt` |
+| `Image` | `src`（`import` した画像か https） `alt` `onLoad` `onError` |
 | `Icon` | `src` `size` `label`（画像ファイル用） |
 | npm のアイコン | `import { Camera } from "lucide-react"` と書き、`size` `color` `aria-label` を渡す。`Icon` で包まない |
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |

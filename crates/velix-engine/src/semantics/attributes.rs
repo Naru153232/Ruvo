@@ -28,6 +28,14 @@ pub fn role_of(element: &ElementData) -> Option<Role> {
 	// 押せる標準の部品を、操作できない役割で隠さない。
 	let role = role.filter(|role| native != Some(Role::Button) || is_operable(*role));
 
+	// 名前のない入れ物は、何の画面か分からないので伝えない。
+	let role = role.filter(|role| {
+		!is_container(*role)
+			|| element
+				.text("aria-label")
+				.is_some_and(|label| !label.is_empty())
+	});
+
 	role.or(native)
 }
 
@@ -62,6 +70,8 @@ fn named_role(name: &str) -> Option<Role> {
 		"tab" => Role::Tab,
 		"slider" => Role::Slider,
 		"progressbar" => Role::ProgressBar,
+		"dialog" | "alertdialog" => Role::Dialog,
+		"tablist" => Role::TabList,
 		"img" => Role::Image,
 		_ => return None,
 	})
@@ -78,6 +88,11 @@ pub fn is_pressable(role: Role) -> bool {
 /// フォーカスを受け取って操作できる役割かを返す。
 pub fn is_operable(role: Role) -> bool {
 	is_pressable(role) || matches!(role, Role::TextInput | Role::Slider)
+}
+
+/// 中の要素を別々に読む入れ物の役割かを返す。
+pub fn is_container(role: Role) -> bool {
+	matches!(role, Role::Dialog | Role::TabList)
 }
 
 /// 中に操作できる部品を置ける役割かを返す。ほかの役割では、中の要素は見た目だけになる。

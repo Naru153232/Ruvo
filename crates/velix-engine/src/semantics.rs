@@ -174,11 +174,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				result.push(node);
 
-				if !attributes::may_contain_controls(role) {
-					continue;
-				}
+				// 入れ物の名前は中の文字を含まないので、中の要素は引き続き読む。
+				if !attributes::is_container(role) {
+					if !attributes::may_contain_controls(role) {
+						continue;
+					}
 
-				inherited.named = Some(bounds);
+					inherited.named = Some(bounds);
+				}
 			}
 
 			stack.extend(node.children.iter().rev().map(|child| (*child, inherited)));

@@ -102,6 +102,8 @@ fn role_name(role: Role) -> &'static str {
 		Role::Tab => "tab",
 		Role::Slider => "slider",
 		Role::ProgressBar => "progressbar",
+		Role::Dialog => "dialog",
+		Role::TabList => "tablist",
 	}
 }
 

@@ -415,3 +415,21 @@ fn encoded_states_use_aria_names() {
 		serde_json::json!({ "min": 0.0, "max": 100.0, "now": 5.0 })
 	);
 }
+
+/// 名前のある入れ物は役割を伝えつつ、中の部品もそのまま公開する。
+#[test]
+fn named_containers_keep_their_children() {
+	for (name, role) in [("dialog", Role::Dialog), ("tablist", Role::TabList)] {
+		let found: Vec<_> = nodes(
+			"view",
+			&format!(
+				"['prop',2,'role','{name}'],['prop',2,'aria-label','設定'],['create',3,'button'],['insert',2,3,null],"
+			),
+		)
+		.iter()
+		.map(|node| (node.id, node.role))
+		.collect();
+
+		assert_eq!(found, [(2, role), (3, Role::Button)], "{name}");
+	}
+}
