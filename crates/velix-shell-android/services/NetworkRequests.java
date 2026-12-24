@@ -34,6 +34,7 @@ final class NetworkRequests implements VelixView.Service {
 	/** 待っている依頼。値は、接続を始めるまで null。 */
 	private final Map<Long, HttpURLConnection> pending = new HashMap<>();
 
+	/** 結果を返す画面と、OS の呼び出しに使う値を受け取る。 */
 	NetworkRequests(VelixView view, Handler handler) {
 		this.view = view;
 		this.handler = handler;
@@ -59,7 +60,15 @@ final class NetworkRequests implements VelixView.Service {
 		HttpURLConnection connection = pending.remove(token);
 
 		if (connection != null) {
-			// ソケットを閉じる処理は、UI スレッドで行わない。
+			drop(connection);
+		}
+	}
+
+	/** ソケットを閉じる処理は UI スレッドで行わない。停止後は専用のスレッドを使う。 */
+	private void drop(HttpURLConnection connection) {
+		if (workers.isShutdown()) {
+			new Thread(connection::disconnect).start();
+		} else {
 			workers.execute(connection::disconnect);
 		}
 	}
@@ -90,7 +99,7 @@ final class NetworkRequests implements VelixView.Service {
 				if (pending.containsKey(token)) {
 					pending.put(token, opened);
 				} else {
-					workers.execute(opened::disconnect);
+					drop(opened);
 				}
 			});
 			send(connection, request);

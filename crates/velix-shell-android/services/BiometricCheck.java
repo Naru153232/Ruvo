@@ -21,6 +21,7 @@ final class BiometricCheck implements VelixView.Service {
 	private long pending;
 	private CancellationSignal signal;
 
+	/** 結果を返す画面と、OS の呼び出しに使う値を受け取る。 */
 	BiometricCheck(VelixView view, Activity activity, Handler handler) {
 		this.view = view;
 		this.activity = activity;
