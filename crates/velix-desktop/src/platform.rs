@@ -26,6 +26,11 @@ pub trait Os {
 	/// `velix dev <名前>` で使う名前を返す。
 	fn name(&self) -> &'static str;
 
+	/// OS の言語を `ja-JP` の形で返す。かなのない漢字の字形を選ぶために使う。
+	fn language(&self) -> Option<String> {
+		None
+	}
+
 	/// アプリのデータを置く、利用者ごとのディレクトリを返す。
 	fn data_directory(&self) -> Option<PathBuf>;
 

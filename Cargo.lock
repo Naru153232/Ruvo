@@ -4730,6 +4730,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "velix-shell-windows"
+version = "0.1.0"
+dependencies = [
+ "velix-desktop",
+ "velix-platform",
+ "windows",
+]
+
+[[package]]
 name = "velix-storage"
 version = "0.1.0"
 dependencies = [
