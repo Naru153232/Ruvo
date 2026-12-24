@@ -140,12 +140,13 @@ impl Host {
 			Err(message) => (None, message),
 		};
 		let requests = Rc::<RefCell<Requests>>::default();
-		let platform = AndroidPlatform::new(
+		let mut platform = AndroidPlatform::new(
 			requests.clone(),
 			services.clone(),
 			link.clone(),
 			storage_scope.as_deref(),
 		);
+		platform.set_locale(language);
 		let mut text = ParleyText::new();
 
 		text.set_language(language);
@@ -175,7 +176,8 @@ impl Host {
 	) -> Result<Self, String> {
 		let viewport = metrics.viewport().ok_or("画面の大きさが決まっていません")?;
 		let requests = Rc::<RefCell<Requests>>::default();
-		let platform = AndroidPlatform::new(requests.clone(), services.clone());
+		let mut platform = AndroidPlatform::new(requests.clone(), services.clone());
+		platform.set_locale(language);
 		let mut text = ParleyText::new();
 
 		text.set_language(language);

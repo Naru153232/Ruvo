@@ -86,7 +86,7 @@ export default function App() {
 | `persisted(key, 初期値)` | 保存する状態。ファイルの直下で作る |
 | `useResource(load, deps)` | `{ data, error, loading, reload }` |
 | `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `submit` |
-| `createI18n` `createTheme` | 多言語、配色。`createTheme` はファイルの直下で作る |
+| `createI18n` `createTheme` | 多言語(複数形、`i18n.direction`、`formatNumber` / `formatCurrency` / `formatDate`)、配色。`createTheme` はファイルの直下で作る |
 | `showToast` `alertDialog` `confirmDialog` | 通知と確認 |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
 | `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |

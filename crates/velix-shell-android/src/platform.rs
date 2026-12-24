@@ -41,6 +41,8 @@ pub struct AndroidPlatform {
 	#[cfg(any(feature = "storage", feature = "files"))]
 	storage: Option<velix_storage::FileStorage>,
 	started: Instant,
+	/// `ja-JP` のような OS の言語。
+	locale: Option<String>,
 	/// 秘密の保存先を分ける名前。決められなければ空で、保存を断る。
 	#[cfg(feature = "services")]
 	secret_scope: String,
@@ -51,6 +53,11 @@ pub struct AndroidPlatform {
 }
 
 impl AndroidPlatform {
+	/// OS の言語を覚え、アプリに知らせられるようにする。
+	pub fn set_locale(&mut self, locale: &str) {
+		self.locale = Some(locale.to_owned());
+	}
+
 	/// 依頼の置き場と、OS の機能、開発サーバーへの接続を受け取って作る。
 	pub fn new(
 		requests: Rc<RefCell<Requests>>,
@@ -76,6 +83,7 @@ impl AndroidPlatform {
 		let secret_scope = "app".to_owned();
 
 		Self {
+			locale: None,
 			#[cfg(feature = "services")]
 			secret_scope,
 			#[cfg(any(feature = "storage", feature = "files"))]
@@ -185,6 +193,11 @@ impl Platform for AndroidPlatform {
 	/// 画面の設定を Java に渡す。
 	fn set_screen(&mut self, options: velix_platform::ScreenOptions) {
 		self.services.set_screen(options);
+	}
+
+	/// 起動時に受け取った OS の言語を返す。
+	fn locale(&self) -> Option<String> {
+		self.locale.clone()
 	}
 
 	/// OS の標準のアプリで URL を開ける。

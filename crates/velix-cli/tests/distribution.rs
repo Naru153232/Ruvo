@@ -102,6 +102,7 @@ impl Sandbox {
 		Command::new(env!("CARGO_BIN_EXE_velix"))
 			.args(args)
 			.env("VELIX_SOURCE", source())
+			.env("VELIX_LANG", "ja")
 			.env("VELIX_HOME", self.dir.path().join("home"))
 			.output()
 			.unwrap()

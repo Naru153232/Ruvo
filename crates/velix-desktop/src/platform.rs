@@ -249,6 +249,11 @@ impl Platform for DesktopPlatform {
 		}
 	}
 
+	/// OS が知らせる利用者の言語を返す。
+	fn locale(&self) -> Option<String> {
+		self.os.language()
+	}
+
 	/// OS の標準のアプリで URL を開ける。
 	fn supports_open_url(&self) -> bool {
 		true
