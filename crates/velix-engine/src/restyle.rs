@@ -225,14 +225,19 @@ impl Restyler<'_> {
 			.map(|parent| self.tree.nodes[&parent].style.clone());
 		let parent = parent.unwrap_or_default();
 		let root_size = self.root_font_size(id);
-		let inline = &node.element().expect("文字列は渡されない").inline;
+		let data = node.element().expect("文字列は渡されない");
 		let element = ElementRef {
 			tree: self.tree,
 			id,
 		};
-		let mut new = self
-			.styles
-			.compute(element, inline, &parent, root_size, self.viewport);
+		let mut new = self.styles.compute(
+			element,
+			&data.hints,
+			&data.inline,
+			&parent,
+			root_size,
+			self.viewport,
+		);
 
 		if too_deep {
 			new.layout.display = Display::None;

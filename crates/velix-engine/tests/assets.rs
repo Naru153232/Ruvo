@@ -97,3 +97,20 @@ fn unusable_assets_are_reported() {
 	assert_eq!(logs.len(), 2, "{logs:?}");
 	assert!(logs[0].contains("src/logo.png") && logs[1].contains("src/broken.TTF"));
 }
+
+/// `svg` の大きさの属性が、親の幅に広がらずに使われ、CSS があれば CSS を優先することを確認する。
+#[test]
+fn svg_size_attributes_set_the_box() {
+	let ops = "['create',1,'view'],['create',2,'svg'],['create',3,'path'],
+		['prop',3,'d','M0 0H24V24H0Z'],['prop',2,'viewBox','0 0 24 24'],
+		['prop',2,'width',48],['prop',2,'height','40'],
+		['insert',2,3,null],['insert',1,2,null],['root',1]";
+
+	for (css, width, height) in [("", 48.0, 40.0), ("svg{width:20px}", 20.0, 40.0)] {
+		let mut app = App::with_ops(ops, css);
+		let id = app.record.borrow().images[0].0;
+
+		loaded(&mut app, id, 48.0, 40.0);
+		assert_eq!(drawn(&mut app), [(id, width, height)], "{css}");
+	}
+}

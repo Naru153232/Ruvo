@@ -13,7 +13,7 @@ use velix_platform::{
 };
 
 use crate::css::cascade::apply_one;
-use crate::css::sheet::parse_inline;
+use crate::css::sheet::{Declaration, parse_inline};
 use crate::css::style::Style;
 use crate::css::token::Vars;
 use crate::engine::Engine;
@@ -158,6 +158,24 @@ pub fn layout_style(text: &str) -> String {
 	kept.map(|(name, value)| format!("{name}: {value}"))
 		.collect::<Vec<_>>()
 		.join("; ")
+}
+
+/// 大きさの属性を、ブラウザと同じように CSS の宣言にする。単位のない数は px とみなす。
+pub fn size_hint(name: &str, value: &Value) -> Option<Declaration> {
+	let length = match value {
+		Value::Number(number) => format!("{number}px"),
+		Value::String(text) => match text.trim().parse::<f32>() {
+			Ok(number) => format!("{number}px"),
+			Err(_) => text.trim().to_owned(),
+		},
+		_ => return None,
+	};
+	let (declarations, _) = parse_inline(&format!("{name}: {length}"));
+
+	declarations
+		.iter()
+		.find(|declaration| &*declaration.name == name)
+		.cloned()
 }
 
 /// `style` 属性を、名前と値の組に分ける。

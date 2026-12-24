@@ -48,6 +48,8 @@ pub struct ElementData {
 	pub classes: Vec<Rc<str>>,
 	pub props: HashMap<String, Value>,
 	pub inline: Rc<[Declaration]>,
+	/// `svg` の `width` と `height` の属性。アプリの CSS がなければ、要素の大きさになる。
+	pub hints: Vec<Declaration>,
 	/// `input` と `textarea` の編集状態。
 	pub editor: Option<Box<Editor>>,
 	pub image: Option<ImageState>,
@@ -348,6 +350,10 @@ impl Tree {
 						.into_iter()
 						.map(|w| format!("style: {}", w.message)),
 				);
+			}
+			"width" | "height" if &*element.tag == "svg" => {
+				element.hints.retain(|hint| &*hint.name != name);
+				element.hints.extend(svg::size_hint(name, value));
 			}
 			"value" => {
 				if let Some(editor) = &mut element.editor {
