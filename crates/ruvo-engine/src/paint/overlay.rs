@@ -20,7 +20,7 @@ pub struct Stack {
 }
 
 /// 四角形を変形し、それを囲む四角形を返す。
-fn bounds(transform: &Transform, rect: Rect) -> Rect {
+pub(super) fn bounds(transform: &Transform, rect: Rect) -> Rect {
 	let corners = [
 		Point {
 			x: rect.x,
@@ -108,6 +108,20 @@ impl Stack {
 	pub fn begin_fixed(&mut self, rect: Rect) {
 		self.fixed.push(rect);
 		self.layer = self.fixed.len();
+	}
+
+	/// 今の位置の `rect` のうち、画面に見える範囲。透明なら大きさは 0。
+	pub fn shown(&self, rect: Rect, screen: Rect) -> Rect {
+		if self.opacity.last().copied().unwrap_or(1.0) <= 0.01 {
+			return Rect::default();
+		}
+
+		let frame = bounds(&self.transform(), rect);
+
+		match self.clips.last() {
+			Some(clip) => clip.intersect(&screen).intersect(&frame),
+			None => screen.intersect(&frame),
+		}
 	}
 
 	/// 要素の中身の枠 `rect` に表示を重ねる。`screen` は画面全体。
