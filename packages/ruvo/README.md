@@ -20,7 +20,7 @@ export default function App() {
 アプリからは `ruvo` の名前で読み込むので、別名を付けて入れます（`ruvo init` で作ったアプリは設定済みです）。
 
 ```sh
-npm install ruvo@npm:@ruvo/core
+npm install ruvo@npm:@ruvodev/core
 ```
 
-このパッケージに入るのは SDK だけです。`ruvo` コマンドは `npm install -g @ruvo/cli` で入ります。
+このパッケージに入るのは SDK だけです。`ruvo` コマンドは `npm install -g @ruvodev/cli` で入ります。
