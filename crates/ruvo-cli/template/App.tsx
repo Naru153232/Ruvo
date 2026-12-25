@@ -2,14 +2,14 @@
  * The first screen, which shows Hello Ruvo.
  */
 
-import { Button, Image, Linking, SafeAreaView, Text, View } from "ruvo";
+import { Button, Image, Linking, SafeAreaView, Text, View, type JSXElement } from "ruvo";
 
 import styles from "./App.module.css";
 import logo from "./assets/logo.svg";
 import mascot from "./assets/mascot.svg";
 
 /** The web page the button opens. Replace it with the URL of your own site. */
-const WEBSITE_URL = "https://www.npmjs.com/package/ruvo";
+const WEBSITE_URL = "https://ruvodev.com";
 
 /** The names of the supported platforms, listed at the bottom of the screen. */
 const PLATFORMS = ["iOS", "Android", "macOS", "Windows", "Linux", "Web"];
@@ -26,7 +26,7 @@ function openWebsite(): void {
 /**
  * Builds the screen.
  */
-export default function App(): import("ruvo/jsx-runtime").JSX.Element {
+export default function App(): JSXElement {
 	return (
 		<SafeAreaView className={styles.container}>
 			<View className={styles.hero}>

@@ -256,7 +256,8 @@ Specify an existing directory	Hãy chỉ định một thư mục đã tồn t�
 Specify a directory	Hãy chỉ định một thư mục
 {} already exists. Existing files are not overwritten	{} đã tồn tại. Không ghi đè tệp đã có
 Created {}.	Đã tạo {}.
-Next, go to {} and run ruvo dev {}.	Tiếp theo, vào {} và chạy ruvo dev {}.
+Next steps:	Các bước tiếp theo:
+Documentation: https://ruvodev.com	Tài liệu: https://ruvodev.com
 Specify the app directory	Hãy chỉ định thư mục ứng dụng
 {} does not exist. Point --root to the app	{} không tồn tại. Hãy trỏ --root tới ứng dụng
 Cannot start TypeScript. Check Node.js and npm install	Không khởi động được TypeScript. Kiểm tra Node.js và npm install
@@ -558,7 +559,6 @@ Downloading the Ruvo SDK {}	Đang tải Ruvo SDK {}
 Could not install the dependencies: {}	Không cài được phụ thuộc: {}
 Updating the ruvo SDK of the app	Đang cập nhật SDK ruvo của ứng dụng
 Could not update the SDK: {}	Không cập nhật được SDK: {}
-Downloading what is needed to build offline	Đang tải những gì cần để build ngoại tuyến
 Could not download everything. The first build needs a network connection	Không tải được hết. Lần build đầu tiên cần kết nối mạng
 Update the ruvo CLI itself to the latest version	Cập nhật chính CLI ruvo lên phiên bản mới nhất
 Another ruvo comes first on PATH, so the version you run does not change	Có một ruvo khác đứng trước trong PATH nên phiên bản bạn chạy không đổi

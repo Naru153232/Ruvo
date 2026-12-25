@@ -256,7 +256,8 @@ Specify an existing directory	請指定已存在的目錄
 Specify a directory	請指定目錄
 {} already exists. Existing files are not overwritten	{} 已存在。不會覆寫現有檔案
 Created {}.	已建立 {}。
-Next, go to {} and run ruvo dev {}.	接下來，進入 {} 並執行 ruvo dev {}。
+Next steps:	後續步驟：
+Documentation: https://ruvodev.com	文件：https://ruvodev.com
 Specify the app directory	請指定應用程式目錄
 {} does not exist. Point --root to the app	{} 不存在。請用 --root 指向應用程式
 Cannot start TypeScript. Check Node.js and npm install	無法啟動 TypeScript。請檢查 Node.js 和 npm install
@@ -558,7 +559,6 @@ Downloading the Ruvo SDK {}	正在下載 Ruvo SDK {}
 Could not install the dependencies: {}	無法安裝相依套件：{}
 Updating the ruvo SDK of the app	正在更新應用程式的 ruvo SDK
 Could not update the SDK: {}	無法更新 SDK：{}
-Downloading what is needed to build offline	正在下載離線建置所需的內容
 Could not download everything. The first build needs a network connection	未能全部下載。首次建置需要網路連線
 Update the ruvo CLI itself to the latest version	將 ruvo CLI 本身更新到最新版本
 Another ruvo comes first on PATH, so the version you run does not change	PATH 中有另一個 ruvo 排在前面，因此您執行的版本不會改變

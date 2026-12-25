@@ -1,6 +1,5 @@
 /** 同時に触れた点を押した順につなぎ、指を動かすと星座の形が変わる。 */
-import { Button, Text, View, state, useViewport, type PointerEvent } from "ruvo";
-import type { JSX } from "ruvo/jsx-runtime";
+import { Button, Text, View, state, useViewport, type PointerEvent, type JSXElement } from "ruvo";
 import "./App.css";
 
 type Point = { id: number; x: number; y: number; };
@@ -20,7 +19,7 @@ function guide(width: number, height: number): Point[] {
 }
 
 /** 直前の点を起点に、二点間の距離と角度から線を引く。 */
-function Line({ from, to }: { from: Point; to: Point; }): JSX.Element {
+function Line({ from, to }: { from: Point; to: Point; }): JSXElement {
 	const dx = to.x - from.x;
 	const dy = to.y - from.y;
 
@@ -31,7 +30,7 @@ function Line({ from, to }: { from: Point; to: Point; }): JSX.Element {
 }
 
 /** 操作の対象にならない装飾をまとめる。指を離したら残りの点をつなぎ直す。 */
-function Constellation({ points }: { points: Point[]; }): JSX.Element {
+function Constellation({ points }: { points: Point[]; }): JSXElement {
 	return (
 		<View className="sky" aria-hidden={true}>
 			{points.slice(1).map((to, i) => <Line key={to.id} from={points[i]} to={to} />)}
@@ -48,7 +47,7 @@ function Constellation({ points }: { points: Point[]; }): JSX.Element {
 }
 
 /** マウスやペンでも同じ入力経路を使う。画面に触れていない移動は無視する。 */
-export default function App(): JSX.Element {
+export default function App(): JSXElement {
 	const points = state<Point[]>([]);
 	const peak = state(0);
 	const { width, height } = useViewport();

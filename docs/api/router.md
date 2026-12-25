@@ -4,13 +4,12 @@
 
 ```tsx
 /** 本棚と詳細を行き来する最小の例。 */
-import { Button, Text, View } from "ruvo";
+import { Button, Text, View, type JSXElement } from "ruvo";
 import { Router, Screen, router } from "ruvo/router";
 import type { Route } from "ruvo/router";
-import type { JSX } from "ruvo/jsx-runtime";
 
 /** 書名をパスの一つの区間として渡す。 */
-function Home(): JSX.Element {
+function Home(): JSXElement {
 	/** 履歴に詳細を追加する。 */
 	function open(): void {
 		router.push("/books/:title", { title: "光の地図" });
@@ -20,7 +19,7 @@ function Home(): JSX.Element {
 }
 
 /** 復号済みの書名を表示する。直接開いた場合にも本棚に戻れる。 */
-function Book({ params }: Route<"/books/:title">): JSX.Element {
+function Book({ params }: Route<"/books/:title">): JSXElement {
 	/** 直前の画面がない場合は表示中の画面を本棚で置き換える。 */
 	function close(): void {
 		if (!router.back()) router.replace("/");
@@ -35,7 +34,7 @@ function Book({ params }: Route<"/books/:title">): JSX.Element {
 }
 
 /** 画面の構成。 */
-export default function App(): JSX.Element {
+export default function App(): JSXElement {
 	return (
 		<Router>
 			<Screen path="/" component={Home} />

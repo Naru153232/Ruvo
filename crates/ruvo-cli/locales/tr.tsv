@@ -256,7 +256,8 @@ Specify an existing directory	Var olan bir dizin belirtin
 Specify a directory	Bir dizin belirtin
 {} already exists. Existing files are not overwritten	{} zaten var. Var olan dosyaların üzerine yazılmaz
 Created {}.	{} oluşturuldu.
-Next, go to {} and run ruvo dev {}.	Sonraki adım: {} dizinine gidin ve ruvo dev {} çalıştırın.
+Next steps:	Sonraki adımlar:
+Documentation: https://ruvodev.com	Belgeler: https://ruvodev.com
 Specify the app directory	Uygulama dizinini belirtin
 {} does not exist. Point --root to the app	{} yok. --root ile uygulamayı gösterin
 Cannot start TypeScript. Check Node.js and npm install	TypeScript başlatılamıyor. Node.js ve npm install'ı denetleyin
@@ -558,7 +559,6 @@ Downloading the Ruvo SDK {}	Ruvo SDK {} indiriliyor
 Could not install the dependencies: {}	Bağımlılıklar kurulamadı: {}
 Updating the ruvo SDK of the app	Uygulamanın ruvo SDK'sı güncelleniyor
 Could not update the SDK: {}	SDK güncellenemedi: {}
-Downloading what is needed to build offline	Çevrimdışı derleme için gerekenler indiriliyor
 Could not download everything. The first build needs a network connection	Her şey indirilemedi. İlk derleme ağ bağlantısı gerektirir
 Update the ruvo CLI itself to the latest version	ruvo CLI'nin kendisini en son sürüme günceller
 Another ruvo comes first on PATH, so the version you run does not change	PATH'te önce başka bir ruvo geliyor, bu yüzden çalıştırdığınız sürüm değişmiyor

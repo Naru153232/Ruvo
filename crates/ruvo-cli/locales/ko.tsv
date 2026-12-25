@@ -256,7 +256,8 @@ Specify an existing directory	존재하는 디렉터리를 지정하세요
 Specify a directory	디렉터리를 지정하세요
 {} already exists. Existing files are not overwritten	{}이(가) 이미 있습니다. 기존 파일은 덮어쓰지 않습니다
 Created {}.	{}을(를) 만들었습니다.
-Next, go to {} and run ruvo dev {}.	다음으로 {}(으)로 이동해 ruvo dev {}을(를) 실행하세요.
+Next steps:	다음 단계:
+Documentation: https://ruvodev.com	문서: https://ruvodev.com
 Specify the app directory	앱 디렉터리를 지정하세요
 {} does not exist. Point --root to the app	{}이(가) 없습니다. --root로 앱을 지정하세요
 Cannot start TypeScript. Check Node.js and npm install	TypeScript를 시작할 수 없습니다. Node.js와 npm install을 확인하세요
@@ -558,7 +559,6 @@ Downloading the Ruvo SDK {}	Ruvo SDK {} 다운로드 중
 Could not install the dependencies: {}	의존성을 설치할 수 없습니다: {}
 Updating the ruvo SDK of the app	앱의 ruvo SDK를 업데이트하는 중
 Could not update the SDK: {}	SDK를 업데이트할 수 없습니다: {}
-Downloading what is needed to build offline	오프라인 빌드에 필요한 항목을 다운로드하는 중
 Could not download everything. The first build needs a network connection	모두 다운로드하지 못했습니다. 첫 빌드에는 네트워크 연결이 필요합니다
 Update the ruvo CLI itself to the latest version	ruvo CLI 자체를 최신 버전으로 업데이트
 Another ruvo comes first on PATH, so the version you run does not change	PATH에 다른 ruvo가 먼저 있어 실행되는 버전이 바뀌지 않습니다

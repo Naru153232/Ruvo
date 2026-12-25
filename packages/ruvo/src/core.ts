@@ -1,8 +1,33 @@
 // 画面を描くための基本 API。SDK は特定の JS エンジン、DOM、Node に依存しない。
-import type { Component, ElementProps } from "ruvo/jsx-runtime";
+import type { Component, ElementProps, JSX } from "ruvo/jsx-runtime";
 
 export { __ruvoStart, getViewport, onAppEvent, render, useViewport } from "ruvo/app";
 export { createElement, ErrorBoundary, Fragment, memo, Suspense } from "ruvo/jsx-runtime";
+/** 部品の戻り値の型。JSX で書いた画面の 1 要素。 */
+export type JSXElement = JSX.Element;
+// React で使う名前の型。どれも型だけで、実行時の import は増えない。
+export type {
+	ComponentProps,
+	ComponentType,
+	CSSProperties,
+	FC,
+	FunctionComponent,
+	MutableRefObject,
+	PropsWithChildren,
+	ReactNode,
+	Ref,
+	RefObject,
+} from "ruvo/react";
+export type { SvgProps } from "ruvo/jsx-runtime";
+
+/** 基本の部品の属性。自分の部品で同じ属性を受け取るときに使う。 */
+export type ViewProps = ElementProps["view"];
+export type TextProps = ElementProps["text"];
+export type ButtonProps = ElementProps["button"];
+export type InputProps = ElementProps["input"];
+export type TextAreaProps = ElementProps["textarea"];
+export type ImageProps = ElementProps["image"];
+export type ScrollViewProps = ViewProps & { horizontal?: boolean };
 export type {
 	Child,
 	ClickEvent,

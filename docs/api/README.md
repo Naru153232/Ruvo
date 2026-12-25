@@ -4,11 +4,10 @@
 
 ```tsx
 /** 画面を押すと、値とその 2 倍を同時に更新する。 */
-import { Button, Text, View, computed, state } from "ruvo";
-import type { JSX } from "ruvo/jsx-runtime";
+import { Button, Text, View, computed, state, type JSXElement } from "ruvo";
 
 /** 最初に表示する画面。 */
-export default function App(): JSX.Element {
+export default function App(): JSXElement {
 	const count = state(0);
 	const doubled = computed(() => count.value * 2);
 
@@ -25,6 +24,26 @@ export default function App(): JSX.Element {
 	);
 }
 ```
+
+## 型
+
+型は `ruvo` から直接読み込みます。
+
+```tsx
+import { View, type FC, type JSXElement, type PropsWithChildren, type CSSProperties } from "ruvo";
+
+const box: CSSProperties = { padding: 12 };
+
+const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{children}</View>;
+```
+
+| 用途 | 型 |
+|---|---|
+| 部品の戻り値と子 | `JSXElement`、`ReactNode` |
+| 部品 | `FC<P>`、`ComponentType<P>`、`PropsWithChildren<P>`、`ComponentProps<T>` |
+| 属性 | `ViewProps`、`TextProps`、`ButtonProps`、`InputProps`、`TextAreaProps`、`ImageProps`、`ScrollViewProps`、`SvgProps` など |
+| イベント | `ClickEvent`、`InputEvent`、`PointerEvent`、`KeyEvent`、`FocusEvent`、`ScrollEvent`、`GestureEvent` |
+| スタイルと参照 | `CSSProperties`、`Style`、`Ref<T>`、`RefObject<T>`、`ElementHandle`、`ElementRef` |
 
 ## UI 要素
 

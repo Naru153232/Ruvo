@@ -256,7 +256,8 @@ Specify an existing directory	Tentukan direktori yang sudah ada
 Specify a directory	Tentukan direktori
 {} already exists. Existing files are not overwritten	{} sudah ada. File yang sudah ada tidak ditimpa
 Created {}.	{} dibuat.
-Next, go to {} and run ruvo dev {}.	Berikutnya, buka {} dan jalankan ruvo dev {}.
+Next steps:	Langkah berikutnya:
+Documentation: https://ruvodev.com	Dokumentasi: https://ruvodev.com
 Specify the app directory	Tentukan direktori aplikasi
 {} does not exist. Point --root to the app	{} tidak ada. Arahkan --root ke aplikasi
 Cannot start TypeScript. Check Node.js and npm install	Tidak dapat memulai TypeScript. Periksa Node.js dan npm install
@@ -558,7 +559,6 @@ Downloading the Ruvo SDK {}	Mengunduh Ruvo SDK {}
 Could not install the dependencies: {}	Tidak dapat memasang dependensi: {}
 Updating the ruvo SDK of the app	Memperbarui SDK ruvo aplikasi
 Could not update the SDK: {}	Tidak dapat memperbarui SDK: {}
-Downloading what is needed to build offline	Mengunduh yang diperlukan untuk build secara offline
 Could not download everything. The first build needs a network connection	Tidak semua dapat diunduh. Build pertama memerlukan koneksi jaringan
 Update the ruvo CLI itself to the latest version	Perbarui CLI ruvo itu sendiri ke versi terbaru
 Another ruvo comes first on PATH, so the version you run does not change	Ada ruvo lain yang lebih dulu di PATH, sehingga versi yang Anda jalankan tidak berubah

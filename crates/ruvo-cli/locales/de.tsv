@@ -256,7 +256,8 @@ Specify an existing directory	Gib ein vorhandenes Verzeichnis an
 Specify a directory	Gib ein Verzeichnis an
 {} already exists. Existing files are not overwritten	{} existiert bereits. Vorhandene Dateien werden nicht überschrieben
 Created {}.	{} erstellt.
-Next, go to {} and run ruvo dev {}.	Wechsle nun nach {} und führe ruvo dev {} aus.
+Next steps:	Nächste Schritte:
+Documentation: https://ruvodev.com	Dokumentation: https://ruvodev.com
 Specify the app directory	Gib das App-Verzeichnis an
 {} does not exist. Point --root to the app	{} existiert nicht. Zeige mit --root auf die App
 Cannot start TypeScript. Check Node.js and npm install	TypeScript kann nicht gestartet werden. Prüfe Node.js und npm install
@@ -558,7 +559,6 @@ Downloading the Ruvo SDK {}	Ruvo-SDK {} wird heruntergeladen
 Could not install the dependencies: {}	Die Abhängigkeiten konnten nicht installiert werden: {}
 Updating the ruvo SDK of the app	Das ruvo-SDK der App wird aktualisiert
 Could not update the SDK: {}	Das SDK konnte nicht aktualisiert werden: {}
-Downloading what is needed to build offline	Das für Offline-Builds Benötigte wird heruntergeladen
 Could not download everything. The first build needs a network connection	Nicht alles konnte heruntergeladen werden. Der erste Build benötigt eine Netzwerkverbindung
 Update the ruvo CLI itself to the latest version	Aktualisiert das ruvo-CLI selbst auf die neueste Version
 Another ruvo comes first on PATH, so the version you run does not change	Ein anderes ruvo steht im PATH weiter vorne, daher ändert sich die ausgeführte Version nicht

@@ -200,14 +200,40 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 
 	crate::doctor::report_missing(root, source);
 
-	let target = if cfg!(target_os = "macos") {
-		"macos"
+	print_next_steps(root);
+	Ok(())
+}
+
+/// この OS で使える起動の仕方と、ドキュメントの場所を表示する。
+fn print_next_steps(root: &Path) {
+	let here = std::env::current_dir().and_then(|folder| folder.canonicalize());
+	let same = here.ok() == root.canonicalize().ok();
+	let targets: &[&str] = if cfg!(target_os = "macos") {
+		&["ios", "android", "web", "macos"]
+	} else if cfg!(windows) {
+		&["android", "web", "windows"]
 	} else {
-		"web"
+		&["android", "web", "linux"]
 	};
 
-	println!("Next, go to {} and run ruvo dev {target}.", root.display());
-	Ok(())
+	println!();
+	println!("Next steps:");
+
+	if !same {
+		let folder = root.display().to_string();
+
+		if folder.contains(' ') {
+			println!("  cd \"{folder}\"");
+		} else {
+			println!("  cd {folder}");
+		}
+	}
+
+	for target in targets {
+		println!("  ruvo dev {target}");
+	}
+
+	println!("Documentation: https://ruvodev.com");
 }
 
 /// 検査用の公式 TypeScript をアプリ側、Ruvo の開発環境の順に探す。

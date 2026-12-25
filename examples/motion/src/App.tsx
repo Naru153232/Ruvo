@@ -1,5 +1,5 @@
 /** 時間を指定した補間と、減衰ばねの進み方を同じ距離で比較する。 */
-import { animate, Button, spring, state, Text, View } from "ruvo";
+import { animate, Button, spring, state, Text, View, type JSXElement } from "ruvo";
 import "./App.css";
 
 /** 行き過ぎた分も見えるように、終点を右端の少し手前に置く。 */
@@ -7,7 +7,7 @@ function Track({ label, value, color }: {
 	label: string;
 	value: number;
 	color: string;
-}): import("ruvo/jsx-runtime").JSX.Element {
+}): JSXElement {
 	return (
 		<View className="track">
 			<View className="row">
@@ -23,7 +23,7 @@ function Track({ label, value, color }: {
 }
 
 /** ボタンを押すと二つの動作をそれぞれの始点から再生する。 */
-export default function App(): import("ruvo/jsx-runtime").JSX.Element {
+export default function App(): JSXElement {
 	const timed = state(0);
 	const physical = state(0);
 

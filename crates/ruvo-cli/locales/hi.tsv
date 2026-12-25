@@ -256,7 +256,8 @@ Specify an existing directory	कोई मौजूदा डायरेक्
 Specify a directory	कोई डायरेक्टरी बताएँ
 {} already exists. Existing files are not overwritten	{} पहले से मौजूद है। मौजूदा फ़ाइलें ओवरराइट नहीं की जातीं
 Created {}.	{} बनाया गया।
-Next, go to {} and run ruvo dev {}.	अब {} में जाएँ और ruvo dev {} चलाएँ।
+Next steps:	अगले चरण:
+Documentation: https://ruvodev.com	दस्तावेज़: https://ruvodev.com
 Specify the app directory	ऐप की डायरेक्टरी बताएँ
 {} does not exist. Point --root to the app	{} मौजूद नहीं है। --root से ऐप बताएँ
 Cannot start TypeScript. Check Node.js and npm install	TypeScript शुरू नहीं हो सका। Node.js और npm install जाँचें
@@ -558,7 +559,6 @@ Downloading the Ruvo SDK {}	Ruvo SDK {} डाउनलोड हो रहा �
 Could not install the dependencies: {}	निर्भरताएँ इंस्टॉल नहीं हो सकीं: {}
 Updating the ruvo SDK of the app	ऐप का ruvo SDK अपडेट हो रहा है
 Could not update the SDK: {}	SDK अपडेट नहीं हो सका: {}
-Downloading what is needed to build offline	ऑफ़लाइन बिल्ड के लिए ज़रूरी चीज़ें डाउनलोड हो रही हैं
 Could not download everything. The first build needs a network connection	सब कुछ डाउनलोड नहीं हो सका। पहले बिल्ड के लिए नेटवर्क कनेक्शन चाहिए
 Update the ruvo CLI itself to the latest version	ruvo CLI को ही नवीनतम वर्शन पर अपडेट करें
 Another ruvo comes first on PATH, so the version you run does not change	PATH में पहले कोई दूसरा ruvo है, इसलिए आप जो वर्शन चलाते हैं वह नहीं बदलता
