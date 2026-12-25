@@ -120,6 +120,103 @@ pub fn upgrade_sdk(root: &Path) -> Result<()> {
 	run(root, name, &[add, "ruvo@npm:@ruvodev/core@latest"])
 }
 
+/// `x.y.z` の版を数の組にする。
+fn number(version: &str) -> Option<[u32; 3]> {
+	let mut parts = version.split('.').map(str::parse);
+	let number = [
+		parts.next()?.ok()?,
+		parts.next()?.ok()?,
+		parts.next()?.ok()?,
+	];
+
+	Some(number)
+}
+
+/// CLI を更新した後、`@latest` で依存するアプリの SDK が古ければ入れ直す。
+///
+/// 通信できなくても、今の SDK のまま続ける。
+pub fn update_sdk(root: &Path, source: &Path) {
+	if ["RUVO_NO_INSTALL", "RUVO_NO_UPDATE"]
+		.iter()
+		.any(|name| std::env::var_os(name).is_some())
+	{
+		return;
+	}
+
+	let follows_latest = manifest(root).is_some_and(|package| {
+		package["dependencies"]["ruvo"]
+			.as_str()
+			.is_some_and(|spec| spec.ends_with("@latest"))
+	});
+	let installed = fs::read_to_string(root.join("node_modules/ruvo/package.json"))
+		.ok()
+		.and_then(|text| serde_json::from_str::<Value>(&text).ok())
+		.and_then(|package| number(package["version"].as_str()?));
+	let outdated = installed
+		.zip(number(env!("CARGO_PKG_VERSION")))
+		.is_some_and(|(installed, cli)| installed < cli);
+
+	if !follows_latest || !outdated {
+		return;
+	}
+
+	let name = manager(root);
+	let update: &[&str] = match name {
+		"npm" => &[
+			"update",
+			"ruvo",
+			"--fetch-retries=0",
+			"--fetch-timeout=5000",
+		],
+		"yarn" => &["upgrade", "ruvo"],
+		_ => &["update", "ruvo"],
+	};
+
+	eprintln!("Updating the ruvo SDK of the app");
+
+	match run(root, name, update) {
+		// 次にオフラインでビルドできるように、新しい版が使うクレートも取得する。
+		Ok(()) => fetch_crates(source),
+		Err(error) => eprintln!("Could not update the SDK: {error:#}"),
+	}
+}
+
+/// ホストのビルドに使うクレートと Rust を先に取得し、後はオフラインでもビルドできるようにする。
+///
+/// 失敗しても続ける。足りない分は、オンラインのときのビルドで取得される。
+pub fn fetch_crates(source: &Path) {
+	if std::env::var_os("RUVO_NO_INSTALL").is_some() {
+		return;
+	}
+
+	let source = if source.as_os_str().is_empty() {
+		sdk_source()
+	} else {
+		Ok(source.to_owned())
+	};
+	let Ok(source) = source else {
+		return;
+	};
+
+	if !source.join("Cargo.lock").is_file() {
+		return;
+	}
+
+	eprintln!("Downloading what is needed to build offline");
+
+	let fetched = Command::new("cargo")
+		.args(["fetch", "--locked"])
+		.env("CARGO_NET_RETRY", "0")
+		.current_dir(&source)
+		.stdout(Stdio::from(io::stderr()))
+		.status()
+		.is_ok_and(|status| status.success());
+
+	if !fetched {
+		eprintln!("Could not download everything. The first build needs a network connection");
+	}
+}
+
 /// npm 版の本体に Ruvo のソースが渡されていないとき、同じ版を取得して場所を返す。
 pub fn sdk_source() -> Result<PathBuf> {
 	let version = env!("CARGO_PKG_VERSION");

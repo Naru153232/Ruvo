@@ -92,6 +92,7 @@ fn run(cli: Cli) -> Result<()> {
 	// 型検査と起動の前に、アプリの npm の依存をそろえる。
 	if let Some(root) = cli.command.app_root() {
 		deps::ensure_installed(root)?;
+		deps::update_sdk(root, &source);
 	}
 	// 雛形の生成と診断は、Rust やソースが未導入の状態でも実行できる。
 	// `needs` は、始める前に導入を尋ねる対象。JSON の出力中は尋ねないので空にする。

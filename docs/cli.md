@@ -149,3 +149,12 @@ ruvo language ja     # auto、en、ja を直接指定する
 ## 依存の自動インストール
 
 `ruvo init` は `package.json` に依存を書き、最後にインストールします。ロックファイルがなければ、起動に使った道具（`bunx` なら bun）、それもなければ npm を使います。インストールに失敗しても雛形は残ります。`dev`、`build`、`check`、`lint`、`test`、`format`、`inspect`、`benchmark` は、足りない依存があると先にインストールします。ロックファイルに合わせて npm、bun、pnpm、yarn を使います。止めるときは `RUVO_NO_INSTALL=1` を指定します。CLI が使える Ruvo のソースがなく、`--source` と `RUVO_SOURCE` の指定もない場合は、同じ版の `@ruvodev/source` を `~/.ruvo/sdk/` に取得します。
+
+## 自動更新とオフライン
+
+`dev`、`build`、`check`、`lint`、`test`、`setup` は、始める前に npm の最新版を調べます（待つのは最大 1.5 秒）。新しい版があれば、`npm install -g` で入れた CLI を更新してから実行します。ほかの方法で入れた CLI は、知らせるだけです。`ruvo` を `@latest` で依存するアプリは、SDK も CLI の版まで更新します。版を指定した依存は変えません。CLI が変わると、次の `dev` は開発ホストをビルドし直します。
+
+オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。クローンから入れた CLI は自動更新しません。
+
+`ruvo init` は、npm の依存に加えて、ホストのビルドに使う Rust のクレートも取得します。その後はオフラインでも `check`、`dev`、`build` を使えます。Xcode や Android SDK などの道具は、先に入れておく必要があります。
+

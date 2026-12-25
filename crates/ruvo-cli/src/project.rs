@@ -212,6 +212,8 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		eprintln!("Could not install the dependencies: {error:#}");
 	}
 
+	crate::deps::fetch_crates(source);
+
 	crate::doctor::report_missing(root, source);
 
 	let target = if cfg!(target_os = "macos") {

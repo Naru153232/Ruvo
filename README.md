@@ -15,7 +15,7 @@ cd my-app
 ruvo dev web
 ```
 
-`ruvo init` は `package.json` に依存（`ruvo` は `@latest`）を書き、そのままインストールまで済ませます。失敗した場合は、次の `ruvo dev`、`build`、`check` などでもう一度試します。Ruvo のソースは CLI と一緒に入り、見つからなければ同じ版を自動で取得します。
+`ruvo init` は `package.json` に依存（`ruvo` は `@latest`）を書き、そのままインストールまで済ませます。失敗した場合は、次の `ruvo dev`、`build`、`check` などでもう一度試します。インストール後はオフラインでも使えます。新しい版が公開されていれば、実行時に[自動で更新](docs/cli.md#自動更新とオフライン)します。Ruvo のソースは CLI と一緒に入り、見つからなければ同じ版を自動で取得します。
 
 ## クローンして始める
 
