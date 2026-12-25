@@ -9,6 +9,10 @@ fn image(width: u16, height: u16, marks: &[u8]) -> Image {
 		width,
 		height,
 		pixels: marks.iter().flat_map(|mark| [*mark; 4]).collect(),
+		natural: ruvo_platform::Size {
+			width: width.into(),
+			height: height.into(),
+		},
 	}
 }
 

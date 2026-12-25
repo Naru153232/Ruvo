@@ -313,6 +313,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Event::Lifecycle(state) => self.lifecycle(state),
 			Event::MemoryWarning => {
 				self.emit(0, "memorywarning", Value::Null);
+				self.release_caches();
 				self.text.trim();
 				self.js.collect_garbage();
 				true
@@ -326,6 +327,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.settle();
 		handled
+	}
+
+	/// 作り直せるものを捨てる。画面に見せているものは残す。
+	fn release_caches(&mut self) {
+		self.remote_images.forget();
+		// 表示中の `svg` 要素が使っている結果だけを残す。
+		self.svg_cache
+			.retain(|_, image| Rc::strong_count(image) > 1);
+		self.svg_cache.shrink_to_fit();
+		self.scene.commands.shrink_to_fit();
+		self.tree.restyle.shrink_to_fit();
+		self.image_results.shrink_to_fit();
+		self.commands.shrink_to_fit();
 	}
 
 	/// OSがアプリに渡したリンクを伝え、対応する画面を開いたかを返す。
@@ -908,6 +922,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
 		self.update_layout(now);
+		// 前の画面の領域を使い回し、描くたびに確保し直さない。
+		let mut commands = std::mem::take(&mut self.scene.commands);
+
+		commands.clear();
+
 		let (scene, overlays) = paint(Painter {
 			stacking: Stacking::new(&self.tree),
 			tree: &self.tree,
@@ -916,7 +935,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			caret_visible: self.input.caret_visible(now),
 			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),
-			commands: Vec::new(),
+			commands,
 			outlines: Vec::new(),
 			overlays: Default::default(),
 		});

@@ -121,6 +121,7 @@ impl CpuRenderer {
 
 	/// 画像を使えるようにする。画素はアルファを乗算済みのRGBA8。大きさが合わなければ使わない。
 	/// `Vec` を渡すと、写しを作らずにそのまま使う。
+	/// 同じ画素の画像をすでに持っていれば、渡された画素を手放して、持っているものを共有する。
 	pub fn set_image(
 		&mut self,
 		id: ImageId,
@@ -134,15 +135,34 @@ impl CpuRenderer {
 			return false;
 		}
 
-		let metadata = PixelMetadata {
-			may_have_transparency: pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] < 255),
-			alpha_type: ImageAlphaType::AlphaPremultiplied,
-		};
-		let pixmap = Pixmap::from_parts(pixels, width, height, metadata);
+		let pixmap = match self.same_image(width, height, &pixels) {
+			Some(known) => known,
+			None => {
+				let metadata = PixelMetadata {
+					may_have_transparency: (pixels.as_chunks::<4>().0.iter())
+						.any(|pixel| pixel[3] < 255),
+					alpha_type: ImageAlphaType::AlphaPremultiplied,
+				};
 
-		self.images.insert(id, Arc::new(pixmap));
+				Arc::new(Pixmap::from_parts(pixels, width, height, metadata))
+			}
+		};
+
+		self.images.insert(id, pixmap);
 		self.replaced.insert(id);
 		true
+	}
+
+	/// 同じ大きさで同じ画素の画像をすでに持っていれば、それを返す。
+	///
+	/// 一覧の行ごとに同じ画像を読み込んでも、画素は1枚分しか持たない。違う画像は、ほとんどが
+	/// 最初の数画素で違うと分かるので、比べる時間は短い。
+	fn same_image(&self, width: u16, height: u16, pixels: &[u8]) -> Option<Arc<Pixmap>> {
+		let is_same = |known: &&Arc<Pixmap>| {
+			known.width() == width && known.height() == height && known.data_as_u8_slice() == pixels
+		};
+
+		self.images.values().find(is_same).cloned()
 	}
 
 	/// 画像を手放す。
@@ -816,4 +836,29 @@ struct Places<'a> {
 /// 周りの画素を読んで描く命令かを返す。
 fn reads_pixels(command: &Command) -> bool {
 	matches!(command, Command::PushFilter(_) | Command::Backdrop { .. })
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 同じ画素の画像は1枚分だけを持ち、違う画像や大きさの違う画像とは共有しない。
+	#[test]
+	fn equal_images_share_their_pixels() {
+		let mut renderer = CpuRenderer::new();
+		let red = [255, 0, 0, 255].repeat(4);
+		let blue = [0, 0, 255, 255].repeat(4);
+
+		assert!(renderer.set_image(1, 2, 2, red.clone()));
+		assert!(renderer.set_image(2, 2, 2, red.clone()));
+		assert!(renderer.set_image(3, 2, 2, blue));
+		assert!(renderer.set_image(4, 4, 1, red.clone()));
+		assert!(Arc::ptr_eq(&renderer.images[&1], &renderer.images[&2]));
+		assert!(!Arc::ptr_eq(&renderer.images[&1], &renderer.images[&3]));
+		assert!(!Arc::ptr_eq(&renderer.images[&1], &renderer.images[&4]));
+
+		// 片方を手放しても、もう片方は使える。
+		renderer.remove_image(1);
+		assert_eq!(renderer.images[&2].data_as_u8_slice(), red);
+	}
 }

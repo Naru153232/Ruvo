@@ -27,20 +27,25 @@ use super::controller::RootController;
 /// 画素数の上限。これより大きいと、展開しただけで約200MBになる。
 const MAX_PIXELS: usize = 50_000_000;
 
+/// 展開した画像の、長い辺の上限。これより大きい写真は縮めて展開し、1枚を約16MBまでに抑える。
+///
+/// カメラの写真(約4000×3000)をそのまま展開すると1枚で約48MBになり、数枚でアプリが
+/// 終了させられる。画面の幅より十分に大きいので、画面いっぱいに見せても粗く見えにくい。
+const MAX_SIDE: f64 = 2048.0;
+
 /// 展開した画像。画素は sRGB、アルファ乗算済みの RGBA8 で、上の行から並ぶ。
 pub struct Picture {
 	pub width: u16,
 	pub height: u16,
 	pub pixels: Vec<u8>,
+	/// 縮める前の大きさ。配置にはこちらを使う。
+	pub natural: Size,
 }
 
 impl Picture {
-	/// 大きさを返す。
+	/// 配置に使う、縮める前の大きさを返す。
 	pub fn size(&self) -> Size {
-		Size {
-			width: self.width.into(),
-			height: self.height.into(),
-		}
+		self.natural
 	}
 
 	/// ファイルの中身を展開する。
@@ -63,13 +68,22 @@ impl Picture {
 			return Err("画像が大きすぎます".into());
 		}
 
-		let mut pixels = vec![0; count * 4];
+		let natural = Size {
+			width: width.into(),
+			height: height.into(),
+		};
+		// 縦横比を保って、上限に収まる大きさに縮める。
+		let ratio = (MAX_SIDE / f64::from(width.max(height))).min(1.0);
+		let fit = |length: u16| (f64::from(length) * ratio).round().max(1.0) as u16;
+		let (width, height) = (fit(width), fit(height));
+		let mut pixels = vec![0; usize::from(width) * usize::from(height) * 4];
 
 		draw(&image, &mut pixels, width, height)?;
 		Ok(Self {
 			width,
 			height,
 			pixels,
+			natural,
 		})
 	}
 }

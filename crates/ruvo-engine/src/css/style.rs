@@ -22,6 +22,51 @@ pub struct Style {
 	pub motion: Motion,
 }
 
+/// 最近計算したスタイルを覚える数。一覧の行のように、同じ値の要素が続くときに共有できれば足りる。
+const RECENT_STYLES: usize = 16;
+
+thread_local! {
+	/// 初期値のスタイル。まだ計算していない要素と文字列が、同じ領域を共有する。
+	static INITIAL: Rc<Style> = Rc::default();
+}
+
+impl Style {
+	/// 初期値のスタイルを返す。新しい領域を確保せず、同じスレッドのすべての要素で共有する。
+	pub fn initial() -> Rc<Self> {
+		INITIAL.with(Rc::clone)
+	}
+}
+
+/// 最近計算したスタイル。値の同じ要素が、同じ領域を共有するために使う。
+///
+/// スタイルは1つが大きいので、要素ごとに持つと、行の多い一覧ではメモリの大半を占める。
+#[derive(Default)]
+pub struct RecentStyles {
+	styles: Vec<Rc<Style>>,
+	/// 次に入れ替える位置。
+	next: usize,
+}
+
+impl RecentStyles {
+	/// 同じ値のスタイルを覚えていればそれを返し、なければ `style` を覚えて返す。
+	pub fn share(&mut self, style: Style) -> Rc<Style> {
+		if let Some(known) = self.styles.iter().find(|known| ***known == style) {
+			return known.clone();
+		}
+
+		let style = Rc::new(style);
+
+		if self.styles.len() < RECENT_STYLES {
+			self.styles.push(style.clone());
+		} else {
+			self.styles[self.next] = style.clone();
+			self.next = (self.next + 1) % RECENT_STYLES;
+		}
+
+		style
+	}
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayoutStyle {
 	pub display: Display,
@@ -769,5 +814,49 @@ impl PaintStyle {
 				total.then_inner(&op.matrix(width, height))
 			})
 			.then_inner(&Transform::translate(-origin.x, -origin.y))
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 値の同じスタイルは同じ領域を共有し、違うスタイルは別の領域になる。
+	#[test]
+	fn equal_styles_share_one_allocation() {
+		let mut recent = RecentStyles::default();
+		let mut wide = Style::default();
+
+		wide.layout.grow = 2.0;
+		let first = recent.share(Style::default());
+		let second = recent.share(Style::default());
+		let other = recent.share(wide.clone());
+
+		assert!(Rc::ptr_eq(&first, &second));
+		assert!(!Rc::ptr_eq(&first, &other));
+		assert_eq!(*other, wide);
+	}
+
+	/// 覚える数を超えて古いものを忘れても、返す値は正しい。
+	#[test]
+	fn forgotten_styles_are_still_correct() {
+		let mut recent = RecentStyles::default();
+
+		for grow in 0..RECENT_STYLES * 2 {
+			let mut style = Style::default();
+
+			style.layout.grow = grow as f32;
+			assert_eq!(*recent.share(style.clone()), style);
+		}
+
+		assert_eq!(recent.styles.len(), RECENT_STYLES);
+		assert_eq!(*recent.share(Style::default()), Style::default());
+	}
+
+	/// 初期値は、呼ぶたびに確保しない。
+	#[test]
+	fn initial_style_is_shared() {
+		assert!(Rc::ptr_eq(&Style::initial(), &Style::initial()));
+		assert_eq!(*Style::initial(), Style::default());
 	}
 }

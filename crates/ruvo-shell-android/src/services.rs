@@ -15,6 +15,8 @@ pub struct Image {
 	pub width: u16,
 	pub height: u16,
 	pub pixels: Vec<u8>,
+	/// 縮めて展開する前の大きさ。配置にはこちらを使う。
+	pub natural: ruvo_platform::Size,
 }
 
 /// OS に頼む処理。Engine の処理中に呼ばれるので、ここから Engine を呼び返さない。

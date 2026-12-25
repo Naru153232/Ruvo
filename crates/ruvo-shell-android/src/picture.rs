@@ -44,15 +44,22 @@ pub fn upright(image: Image, orientation: i32) -> Image {
 		}
 	}
 
-	let (width, height) = if turned {
-		(image.height, image.width)
+	let natural = image.natural;
+	let (width, height, natural) = if turned {
+		let natural = ruvo_platform::Size {
+			width: natural.height,
+			height: natural.width,
+		};
+
+		(image.height, image.width, natural)
 	} else {
-		(image.width, image.height)
+		(image.width, image.height, natural)
 	};
 
 	Image {
 		width,
 		height,
 		pixels,
+		natural,
 	}
 }

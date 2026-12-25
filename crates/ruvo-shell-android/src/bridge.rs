@@ -555,7 +555,7 @@ impl Services for JavaServices {
 	fn decode_image(&self, data: &[u8]) -> Option<Image> {
 		let (image, orientation) = self.call(|env, callbacks| {
 			let data = env.byte_array_from_slice(data)?;
-			let size = JIntArray::new(env, 3)?;
+			let size = JIntArray::new(env, 5)?;
 			let pixels = env.call_method(
 				callbacks,
 				jni_str!("decodeImage"),
@@ -574,10 +574,10 @@ impl Services for JavaServices {
 			// 大きな写真では、向きを直す間に同じ画素を何枚も持たないよう、ここで手放す。
 			env.delete_local_ref(pixels);
 
-			let mut values = [0; 3];
+			let mut values = [0; 5];
 
 			size.get_region(env, 0, &mut values)?;
-			let [width, height, orientation] = values;
+			let [width, height, orientation, natural_width, natural_height] = values;
 			let sides = u16::try_from(width).ok().zip(u16::try_from(height).ok());
 
 			Ok(sides.map(|(width, height)| {
@@ -585,6 +585,11 @@ impl Services for JavaServices {
 					width,
 					height,
 					pixels: bytes,
+					// 縮める前の大きさを書かない実装では、展開した大きさを使う。
+					natural: ruvo_platform::Size {
+						width: natural_width.max(width.into()) as f32,
+						height: natural_height.max(height.into()) as f32,
+					},
 				};
 
 				(image, orientation)

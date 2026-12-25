@@ -18,7 +18,7 @@ use ruvo_engine::{EditCommand, Engine, SelectionEnd};
 use ruvo_js_quickjs::QuickJsEngine;
 use ruvo_platform::{
 	Event, KeyEvent, Lifecycle, LogLevel, Platform, Point, PointerEvent, PointerKind, PointerPhase,
-	Size, TextInput, TextSelection, Viewport, WheelEvent,
+	TextInput, TextSelection, Viewport, WheelEvent,
 };
 #[cfg(feature = "development")]
 use ruvo_protocol::ServerMessage;
@@ -739,16 +739,14 @@ impl Host {
 					width,
 					height,
 					pixels,
+					natural,
 				} = image;
 
 				if !self.renderer.set_image(id, width, height, pixels) {
 					return Err("画素の数が画像の大きさと合いません".to_owned());
 				}
 
-				Ok(Size {
-					width: width.into(),
-					height: height.into(),
-				})
+				Ok(natural)
 			});
 
 			self.engine.handle(Event::ImageLoaded { id, result });
