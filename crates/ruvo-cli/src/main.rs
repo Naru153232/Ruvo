@@ -246,7 +246,7 @@ fn run(cli: Cli) -> Result<()> {
 			}
 		}
 		Command::Path => install::offer_path(yes),
-		Command::Language { language } => language::run(language)?,
+		Command::Language { language } => language::run(language.as_deref())?,
 		Command::Version => println!("ruvo {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {
 			let platforms = config::Config::default().targets(platforms)?;

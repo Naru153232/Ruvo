@@ -1,5 +1,6 @@
 //! プロジェクトの雛形生成と、実行前の型・構文検査を担当する。
 
+use crate::i18n;
 use crate::language::{self, Language};
 use std::fs::{self, File};
 use std::io::Write;
@@ -9,11 +10,11 @@ use std::process::{Child, Command, Stdio};
 use anyhow::{Context, Result, bail, ensure};
 use ruvo_compiler::Compiler;
 
-/// 雛形の画面。表示言語に合わせて選ぶ。
+/// 雛形の画面。文は英語で、表示言語に訳して置く。
 const APP: &str = include_str!("../template/App.tsx");
-const APP_JAPANESE: &str = include_str!("../template/App.ja.tsx");
 /// 作成したアプリで AI と人が読む書き方の早見表。
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
+/// 雛形の画面のスタイル。コメントは表示言語に訳して置く。
 const CSS: &str = include_str!("../template/App.module.css");
 /// 雛形の画面に表示するロゴ。
 const LOGO: &str = include_str!("../template/assets/logo.svg");
@@ -39,18 +40,13 @@ fn app_config(name: &str) -> String {
 
 	// 表示名は 60 文字まで。name_of を通った名前は ASCII だけになる。
 	let title = &name[..name.len().min(60)];
-	let lines = match language::current() {
-		Language::English => [
-			"App settings. Every item is optional.",
-			"App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.",
-			"Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.",
-		],
-		Language::Japanese => [
-			"アプリの設定。どの項目も省略できます。",
-			"iOS、Android、Windows、macOS 共通のアプリ ID。公開する前に、自分のドメインを逆順にした形へ変えます。",
-			"配布用の署名。書かなければ手元で試す署名だけになります。合言葉は環境変数で渡します。",
-		],
-	};
+	let language = language::current();
+	let lines = [
+		"App settings. Every item is optional.",
+		"App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.",
+		"Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.",
+	]
+	.map(|line| localized(language, line));
 
 	format!(
 		"// {}
@@ -140,26 +136,16 @@ pub fn init(root: &Path, source: &Path) -> Result<()> {
 	populate(&root, name, source)
 }
 
-/// 雛形の CSS のコメントを英語にする。スタイルは言語で変わらない。
-fn english_css() -> String {
-	[
-		(
-			"最初の画面のスタイル。明るい配色と暗い配色の両方に対応する。",
-			"Styles of the first screen, for both light and dark color schemes.",
-		),
-		(
-			"横向きの低い画面では、縦の大きさを詰める。",
-			"On short landscape screens, take less vertical space.",
-		),
-		(
-			"縦が短い画面では、マスコットと間隔を小さくする。",
-			"On short screens, make the mascot and the gaps smaller.",
-		),
-	]
-	.into_iter()
-	.fold(CSS.to_owned(), |css, (japanese, english)| {
-		css.replace(japanese, english)
-	})
+/// 雛形の英語の文を、指定した言語の訳に置き換える。訳がなければ原文のまま。
+fn localized(language: &Language, text: &str) -> String {
+	language
+		.template
+		.lines()
+		.filter(|line| !line.starts_with('#'))
+		.filter_map(|line| line.split_once('\t'))
+		.fold(text.to_owned(), |text, (english, translation)| {
+			text.replace(english, translation)
+		})
 }
 
 /// 新しいプロジェクトのアプリと npm パッケージ `ruvo` の依存を同じ版で生成する。
@@ -172,10 +158,8 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	);
 
 	// 画面の文言とコメントは、CLI の表示言語に合わせる。
-	let (app, css) = match language::current() {
-		Language::English => (APP, english_css()),
-		Language::Japanese => (APP_JAPANESE, CSS.to_owned()),
-	};
+	let language = language::current();
+	let (app, css) = (localized(language, APP), localized(language, CSS));
 
 	// リポジトリ内の文書への相対リンクは、作成先では辿れないため文字だけにする。
 	let guide = GUIDE.replace("[CSS 対応表](css-compatibility.md)", "Ruvo の CSS 対応表");
@@ -184,7 +168,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 
 	for (file, text) in [
 		("ruvo.config.ts", settings.as_str()),
-		("src/App.tsx", app),
+		("src/App.tsx", app.as_str()),
 		("src/App.module.css", css.as_str()),
 		("src/assets/logo.svg", LOGO),
 		("src/assets/mascot.svg", MASCOT),
@@ -490,6 +474,18 @@ pub fn update(root: &Path) -> Result<()> {
 	Ok(())
 }
 
+/// 整形のスクリプトが出す文を、表示言語にする。`{}` はスクリプトが値を入れる場所。
+fn format_messages() -> [String; 5] {
+	[
+		"{} is not UTF-8",
+		"The file changed while formatting {}",
+		"A src directory is required",
+		"Checked {} files, {} differ",
+		"Checked {} files, {} formatted",
+	]
+	.map(i18n::tr)
+}
+
 /// TypeScript の言語サービスをローカルで起動する。
 pub fn format(root: &Path, source: &Path, check: bool) -> Result<()> {
 	let module = typescript_module(root, source).context("Install TypeScript with npm install")?;
@@ -497,10 +493,7 @@ pub fn format(root: &Path, source: &Path, check: bool) -> Result<()> {
 		.args(["-e", include_str!("format.cjs")])
 		.arg(module)
 		.arg(if check { "check" } else { "write" })
-		.arg(match language::current() {
-			Language::English => "en",
-			Language::Japanese => "ja",
-		})
+		.arg(serde_json::to_string(&format_messages())?)
 		.current_dir(root)
 		.status()
 		.context("Cannot start Node.js")?;

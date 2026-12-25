@@ -130,12 +130,14 @@ Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` な
 
 ## 表示の言語
 
-原文は英語です。端末の言語が日本語なら日本語、ほかの言語は英語で出ます。
+原文は英語です。端末の言語に合わせて表示し、対応していない言語では英語で出ます。
+
+対応している言語は、英語 `en`、日本語 `ja`、中国語の簡体字 `zh-CN` と繁体字 `zh-TW`、韓国語 `ko`、スペイン語 `es`、フランス語 `fr`、ドイツ語 `de`、ポルトガル語 `pt`、ロシア語 `ru`、イタリア語 `it`、ヒンディー語 `hi`、インドネシア語 `id`、ベトナム語 `vi`、タイ語 `th`、トルコ語 `tr`、アラビア語 `ar` です。アラビア語は、右から左の表示に対応していないターミナルでは崩れることがあります。
 初回の対話できる実行では、端末の言語に合わせるかを尋ねます。「いいえ」を選ぶと一覧から選べます。
 
 ```sh
 ruvo language        # 上下の矢印キーで選ぶ
-ruvo language ja     # auto、en、ja を直接指定する
+ruvo language ja     # auto か言語の名前を直接指定する
 ```
 
 選択は `~/.ruvo/language`(`RUVO_HOME` があればその下)に保存します。
@@ -145,7 +147,7 @@ ruvo language ja     # auto、en、ja を直接指定する
 
 端末の言語は `LC_ALL`、`LC_MESSAGES`、OS の表示言語(macOS と Windows)、`LANG` の順に調べます。
 
-言語を足すには、`crates/ruvo-cli/locales/ja.tsv` を写して `<言語>.tsv` を作り、`crates/ruvo-cli/src/language.rs` の `Language` と `Choice` に追加します。
+言語を足すには、`crates/ruvo-cli/locales/ja.tsv` と `crates/ruvo-cli/template/locales/ja.tsv` を写してそれぞれ `<言語>.tsv` を作り、`crates/ruvo-cli/src/language.rs` の `LANGUAGES` に追加します。文言を足したり変えたりしたときは、すべての言語の表を直します。
 
 ## 依存の自動インストール
 

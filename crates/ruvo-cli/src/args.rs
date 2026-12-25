@@ -131,7 +131,8 @@ pub enum Command {
 	/// Choose the display language of this CLI
 	Language {
 		/// The language (omit to choose with the arrow keys)
-		language: Option<language::Choice>,
+		#[arg(value_parser = language::values())]
+		language: Option<String>,
 	},
 	/// Show the CLI version
 	Version,

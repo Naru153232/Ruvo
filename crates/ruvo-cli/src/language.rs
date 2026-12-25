@@ -6,97 +6,172 @@
 //! - `ruvo language` で、矢印キーを使って選び直せる
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Context, Result};
 use console::{Key, Term};
 
 use crate::{cache, i18n, install};
 
-/// 表示できる言語。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Language {
-	English,
-	Japanese,
+/// 表示できる言語。訳の表を持ち、英語は原文なので表が空。
+#[derive(Debug, PartialEq, Eq)]
+pub struct Language {
+	/// `ruvo language` に指定し、保存する名前。
+	pub code: &'static str,
+	/// その言語で書いた言語の名前。
+	pub name: &'static str,
+	/// CLI の表示の訳の表。
+	pub messages: &'static str,
+	/// `ruvo init` の雛形の文の訳の表。
+	pub template: &'static str,
+}
+
+/// 訳の表を持つ言語を作る。
+macro_rules! language {
+	($code:literal, $name:literal) => {
+		Language {
+			code: $code,
+			name: $name,
+			messages: include_str!(concat!("../locales/", $code, ".tsv")),
+			template: include_str!(concat!("../template/locales/", $code, ".tsv")),
+		}
+	};
+}
+
+/// 対応している言語の数。
+pub const COUNT: usize = 17;
+
+/// 対応している言語。先頭は原文の英語。言語を足すときは、2 つの表を置いてここに並べる。
+pub static LANGUAGES: [Language; COUNT] = [
+	Language {
+		code: "en",
+		name: "English",
+		messages: "",
+		template: "",
+	},
+	language!("ja", "日本語"),
+	language!("zh-CN", "简体中文"),
+	language!("zh-TW", "繁體中文"),
+	language!("ko", "한국어"),
+	language!("es", "Español"),
+	language!("fr", "Français"),
+	language!("de", "Deutsch"),
+	language!("pt", "Português"),
+	language!("ru", "Русский"),
+	language!("it", "Italiano"),
+	language!("hi", "हिन्दी"),
+	language!("id", "Bahasa Indonesia"),
+	language!("vi", "Tiếng Việt"),
+	language!("th", "ไทย"),
+	language!("tr", "Türkçe"),
+	language!("ar", "العربية"),
+];
+
+impl Language {
+	/// `LANGUAGES` の中の位置。
+	pub fn index(&self) -> usize {
+		LANGUAGES
+			.iter()
+			.position(|language| language.code == self.code)
+			.unwrap_or(0)
+	}
+}
+
+/// 英語。
+fn english() -> &'static Language {
+	&LANGUAGES[0]
+}
+
+/// 名前が一致する言語。
+fn find(code: &str) -> Option<&'static Language> {
+	LANGUAGES.iter().find(|language| language.code == code)
 }
 
 /// 利用者の選択。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
 	Auto,
-	En,
-	Ja,
+	Fixed(&'static Language),
 }
 
 impl Choice {
-	/// 選択肢の表示順。
-	const ALL: [Choice; 3] = [Choice::Auto, Choice::En, Choice::Ja];
+	/// 選択肢を表示順に並べる。
+	fn all() -> Vec<Choice> {
+		std::iter::once(Choice::Auto)
+			.chain(LANGUAGES.iter().map(Choice::Fixed))
+			.collect()
+	}
 
 	/// 保存するときの名前。
 	fn code(self) -> &'static str {
 		match self {
 			Choice::Auto => "auto",
-			Choice::En => "en",
-			Choice::Ja => "ja",
+			Choice::Fixed(language) => language.code,
+		}
+	}
+
+	/// 名前から選択を読む。
+	fn from_code(code: &str) -> Option<Choice> {
+		if code == "auto" {
+			return Some(Choice::Auto);
+		}
+
+		find(code).map(Choice::Fixed)
+	}
+
+	/// この選択で表示する言語。
+	fn language(self) -> &'static Language {
+		match self {
+			Choice::Auto => device(),
+			Choice::Fixed(language) => language,
 		}
 	}
 
 	/// 画面に出す名前。言語の名前は、その言語で書く。
 	fn label(self) -> String {
 		match self {
-			Choice::Auto => format!("{} ({})", i18n::tr("Device language"), name(device())),
-			Choice::En => name(Language::English).to_owned(),
-			Choice::Ja => name(Language::Japanese).to_owned(),
+			Choice::Auto => format!("{} ({})", i18n::tr("Device language"), device().name),
+			Choice::Fixed(language) => language.name.to_owned(),
 		}
 	}
 }
 
-/// 言語の名前。
-fn name(language: Language) -> &'static str {
-	match language {
-		Language::English => "English",
-		Language::Japanese => "日本語",
-	}
+/// `ruvo language` に指定できる値。
+pub fn values() -> clap::builder::PossibleValuesParser {
+	Choice::all()
+		.into_iter()
+		.map(Choice::code)
+		.collect::<Vec<_>>()
+		.into()
 }
 
-/// 調べた言語。0 はまだ調べていない。
-static CURRENT: AtomicU8 = AtomicU8::new(0);
+/// 調べた言語の位置。`COUNT` はまだ調べていない。
+static CURRENT: AtomicUsize = AtomicUsize::new(COUNT);
 
 /// このプロセスで表示する言語。
-pub fn current() -> Language {
-	match CURRENT.load(Ordering::Relaxed) {
-		1 => Language::English,
-		2 => Language::Japanese,
-		_ => {
-			let language = resolve();
-
-			remember(language);
-			language
-		}
+pub fn current() -> &'static Language {
+	if let Some(language) = LANGUAGES.get(CURRENT.load(Ordering::Relaxed)) {
+		return language;
 	}
+
+	let language = resolve();
+
+	remember(language);
+	language
 }
 
 /// 表示する言語を切り替える。
-fn remember(language: Language) {
-	let value = match language {
-		Language::English => 1,
-		Language::Japanese => 2,
-	};
-
-	CURRENT.store(value, Ordering::Relaxed);
+fn remember(language: &Language) {
+	CURRENT.store(language.index(), Ordering::Relaxed);
 }
 
 /// 指定、保存した選択、端末の言語の順に決める。
-fn resolve() -> Language {
+fn resolve() -> &'static Language {
 	if let Some(value) = variable("RUVO_LANG") {
 		return parse(&value);
 	}
 
-	match saved() {
-		Some(Choice::En) => Language::English,
-		Some(Choice::Ja) => Language::Japanese,
-		Some(Choice::Auto) | None => device(),
-	}
+	saved().unwrap_or(Choice::Auto).language()
 }
 
 /// 空でない環境変数。
@@ -104,25 +179,36 @@ fn variable(name: &str) -> Option<String> {
 	std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-/// `ja_JP.UTF-8` や `ja-JP` の形から言語を読む。
-fn parse(value: &str) -> Language {
-	let code = value.split(['_', '-', '.', '@']).next().unwrap_or_default();
+/// `ja_JP.UTF-8` や `zh-Hant-TW` の形から言語を読む。対応していない言語は英語にする。
+fn parse(value: &str) -> &'static Language {
+	let mut parts = value
+		.split(['.', '@'])
+		.next()
+		.unwrap_or_default()
+		.split(['_', '-']);
+	let code = parts.next().unwrap_or_default().to_ascii_lowercase();
+	let rest: Vec<String> = parts.map(str::to_ascii_lowercase).collect();
+	let has = |part: &str| rest.iter().any(|other| other == part);
+	let code = match code.as_str() {
+		// 中国語は、文字の種類か地域で簡体字と繁体字を分ける。
+		"zh" if has("hant") || (!has("hans") && (has("tw") || has("hk") || has("mo"))) => "zh-TW",
+		"zh" => "zh-CN",
+		// インドネシア語の古い指定。
+		"in" => "id",
+		other => other,
+	};
 
-	if code.eq_ignore_ascii_case("ja") {
-		Language::Japanese
-	} else {
-		Language::English
-	}
+	find(code).unwrap_or_else(english)
 }
 
 /// 端末の言語。`LC_ALL` と `LC_MESSAGES` の指定を、OS の設定より優先する。
-fn device() -> Language {
+fn device() -> &'static Language {
 	["LC_ALL", "LC_MESSAGES"]
 		.into_iter()
 		.find_map(variable)
 		.or_else(system)
 		.or_else(|| variable("LANG"))
-		.map_or(Language::English, |value| parse(&value))
+		.map_or_else(english, |value| parse(&value))
 }
 
 /// macOS の「言語と地域」で先頭にある言語。端末の `LANG` とは違うことがある。
@@ -149,13 +235,35 @@ fn system() -> Option<String> {
 		fn GetUserDefaultUILanguage() -> u16;
 	}
 
-	/// 言語の識別子の下位 10 ビットで、日本語を表す値。
-	const JAPANESE: u16 = 0x11;
-
 	// SAFETY: 引数もポインターも受け取らない Win32 の関数で、どのスレッドからでも呼べる。
 	let id = unsafe { GetUserDefaultUILanguage() };
 
-	Some(if id & 0x3ff == JAPANESE { "ja" } else { "en" }.to_owned())
+	Some(windows_code(id).to_owned())
+}
+
+/// Windows の言語の識別子を言語の名前にする。下位 10 ビットが言語を表す。
+#[cfg(any(windows, test))]
+fn windows_code(id: u16) -> &'static str {
+	match id & 0x3ff {
+		// 台湾、香港、マカオは繁体字。
+		0x04 if matches!(id, 0x0404 | 0x0c04 | 0x1404 | 0x7c04) => "zh-TW",
+		0x04 => "zh-CN",
+		0x01 => "ar",
+		0x07 => "de",
+		0x0a => "es",
+		0x0c => "fr",
+		0x10 => "it",
+		0x11 => "ja",
+		0x12 => "ko",
+		0x16 => "pt",
+		0x19 => "ru",
+		0x1e => "th",
+		0x1f => "tr",
+		0x21 => "id",
+		0x2a => "vi",
+		0x39 => "hi",
+		_ => "en",
+	}
 }
 
 /// ほかの OS は、環境変数だけで決まる。
@@ -173,9 +281,7 @@ fn file(home: &Path) -> PathBuf {
 fn saved() -> Option<Choice> {
 	let text = std::fs::read_to_string(file(&cache::ruvo_home().ok()?)).ok()?;
 
-	Choice::ALL
-		.into_iter()
-		.find(|choice| choice.code() == text.trim())
+	Choice::from_code(text.trim())
 }
 
 /// 選択を保存して、このプロセスの表示にも使う。
@@ -185,11 +291,7 @@ fn save(choice: Choice) -> Result<()> {
 	std::fs::create_dir_all(&home)
 		.and_then(|()| std::fs::write(file(&home), choice.code()))
 		.context("Cannot save the language setting")?;
-	remember(match choice {
-		Choice::Auto => device(),
-		Choice::En => Language::English,
-		Choice::Ja => Language::Japanese,
-	});
+	remember(choice.language());
 
 	Ok(())
 }
@@ -205,7 +307,7 @@ pub fn ask_first() {
 	let title = format!(
 		"{} ({})",
 		i18n::tr("Use your device's language for Ruvo?"),
-		name(language)
+		language.name
 	);
 	let items = [i18n::tr("Yes"), i18n::tr("No, choose a language")];
 	let result = match select(&title, &items, 0) {
@@ -223,13 +325,14 @@ pub fn ask_first() {
 
 /// 矢印キーで言語を選んで保存する。
 fn choose() -> Result<()> {
-	let items = Choice::ALL.map(Choice::label);
+	let choices = Choice::all();
+	let items: Vec<String> = choices.iter().map(|choice| choice.label()).collect();
 	let selected = saved()
-		.and_then(|saved| Choice::ALL.iter().position(|&choice| choice == saved))
+		.and_then(|saved| choices.iter().position(|&choice| choice == saved))
 		.unwrap_or(0);
 
 	match select(&i18n::tr("Choose the display language"), &items, selected)? {
-		Some(index) => set(Choice::ALL[index]),
+		Some(index) => set(choices[index]),
 		None => Ok(()),
 	}
 }
@@ -243,13 +346,16 @@ fn set(choice: Choice) -> Result<()> {
 }
 
 /// `ruvo language` を実行する。
-pub fn run(choice: Option<Choice>) -> Result<()> {
-	match choice {
+pub fn run(code: Option<&str>) -> Result<()> {
+	// 値は clap が `values` の中から受け取るので、読めない名前は来ない。
+	match code.and_then(Choice::from_code) {
 		Some(choice) => set(choice),
 		None if install::interactive() => choose(),
 		None => {
-			println!("Display language: {}", name(current()));
-			println!("Run ruvo language <auto|en|ja> to change it");
+			let codes: Vec<&str> = Choice::all().into_iter().map(Choice::code).collect();
+
+			println!("Display language: {}", current().name);
+			println!("Run ruvo language <{}> to change it", codes.join("|"));
 
 			Ok(())
 		}
@@ -263,8 +369,16 @@ fn select(title: &str, items: &[String], mut selected: usize) -> Result<Option<u
 	term.write_line(title)?;
 	term.hide_cursor()?;
 
+	// 画面の行数に収まらない一覧は、選んでいる項目の周りだけを出す。
+	let rows = usize::from(term.size().0).saturating_sub(2).max(1);
+	let visible = items.len().min(rows);
+
 	let result = loop {
-		for (index, item) in items.iter().enumerate() {
+		let first = selected
+			.saturating_sub(visible / 2)
+			.min(items.len() - visible);
+
+		for (index, item) in items.iter().enumerate().skip(first).take(visible) {
 			let mark = if index == selected { ">" } else { " " };
 
 			term.write_line(&format!("{mark} {item}"))?;
@@ -284,7 +398,7 @@ fn select(title: &str, items: &[String], mut selected: usize) -> Result<Option<u
 			Err(error) => break Err(error),
 		}
 
-		term.clear_last_lines(items.len())?;
+		term.clear_last_lines(visible)?;
 	};
 
 	term.show_cursor()?;
@@ -299,9 +413,35 @@ mod tests {
 	/// 地域や文字コードの付いた指定も読み、対応していない言語は英語にする。
 	#[test]
 	fn parse_locale() {
-		assert_eq!(parse("ja_JP.UTF-8"), Language::Japanese);
-		assert_eq!(parse("ja-JP"), Language::Japanese);
-		assert_eq!(parse("fr_FR.UTF-8"), Language::English);
-		assert_eq!(parse("C"), Language::English);
+		for (value, code) in [
+			("ja_JP.UTF-8", "ja"),
+			("ja-JP", "ja"),
+			("fr_FR.UTF-8", "fr"),
+			("zh_CN.UTF-8", "zh-CN"),
+			("zh-Hans-HK", "zh-CN"),
+			("zh-Hant-TW", "zh-TW"),
+			("zh_HK", "zh-TW"),
+			("pt-BR", "pt"),
+			("in_ID", "id"),
+			("sv_SE", "en"),
+			("C", "en"),
+		] {
+			assert_eq!(parse(value).code, code, "{value}");
+		}
+	}
+
+	/// Windows の識別子が、対応している言語になる。
+	#[test]
+	fn windows_language() {
+		assert_eq!(windows_code(0x0411), "ja");
+		assert_eq!(windows_code(0x0804), "zh-CN");
+		assert_eq!(windows_code(0x0404), "zh-TW");
+		assert_eq!(windows_code(0x041d), "en");
+
+		for id in [
+			0x0401, 0x0407, 0x040a, 0x040c, 0x0410, 0x0412, 0x0416, 0x0419,
+		] {
+			assert!(find(windows_code(id)).is_some_and(|language| language.code != "en"));
+		}
 	}
 }

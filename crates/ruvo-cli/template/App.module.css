@@ -1,5 +1,5 @@
 /**
- * 最初の画面のスタイル。明るい配色と暗い配色の両方に対応する。
+ * Styles of the first screen, for both light and dark color schemes.
  */
 
 :root {
@@ -126,7 +126,7 @@
 	}
 }
 
-/* 横向きの低い画面では、縦の大きさを詰める。 */
+/* On a short landscape screen, reduce the vertical sizes. */
 @media (max-height: 500px) {
 	.hero {
 		gap: 8px;
@@ -139,7 +139,7 @@
 	}
 }
 
-/* 縦が短い画面では、マスコットと間隔を小さくする。 */
+/* On a short screen, make the mascot and the spacing smaller. */
 @media (max-height: 760px) {
 	.hero {
 		gap: 8px;
