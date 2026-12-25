@@ -9,7 +9,7 @@ import logo from "./assets/logo.svg";
 import mascot from "./assets/mascot.svg";
 
 /** ボタンで開くウェブページ。自分のサイトの URL に置き換える。 */
-const WEBSITE_URL = "https://www.npmjs.com/package/ruvo";
+const WEBSITE_URL = "https://ruvodev.com";
 
 /** 画面の下に並べる、対応している端末の名前。 */
 const PLATFORMS = ["iOS", "Android", "macOS", "Windows", "Linux", "Web"];

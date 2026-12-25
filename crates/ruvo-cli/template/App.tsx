@@ -9,7 +9,7 @@ import logo from "./assets/logo.svg";
 import mascot from "./assets/mascot.svg";
 
 /** The web page the button opens. Replace it with the URL of your own site. */
-const WEBSITE_URL = "https://www.npmjs.com/package/ruvo";
+const WEBSITE_URL = "https://ruvodev.com";
 
 /** The names of the supported platforms, listed at the bottom of the screen. */
 const PLATFORMS = ["iOS", "Android", "macOS", "Windows", "Linux", "Web"];

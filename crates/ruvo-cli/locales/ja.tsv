@@ -256,7 +256,8 @@ Specify an existing directory	既存のディレクトリを指定してくだ�
 Specify a directory	ディレクトリを指定してください
 {} already exists. Existing files are not overwritten	{name} は既にあります。既存のファイルは上書きしません
 Created {}.	{} を作成しました。
-Next, go to {} and run ruvo dev {}.	次は {} に移動し、ruvo dev {target} を実行します。
+Next steps:	次の手順:
+Documentation: https://ruvodev.com	ドキュメント: https://ruvodev.com
 Specify the app directory	アプリのディレクトリを指定してください
 {} does not exist. Point --root to the app	{} がありません。--root でアプリを指定してください
 Cannot start TypeScript. Check Node.js and npm install	TypeScript を起動できません。Node.js と npm install を確認してください
