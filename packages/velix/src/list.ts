@@ -319,8 +319,11 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		// 行の大きさが確定して位置がずれないように、Engine に基準の行を保たせる。
 		"data-velix-anchor": itemSize === undefined ? (horizontal ? "x" : "y") : null,
 		onScroll: (event: ScrollEvent) => {
+			// 逆向きに並べた一覧では、始まりから負の向きに動く。
+			const position = Math.abs(horizontal ? event.left : event.top);
+
 			// 行が変わらない間は同じ値になり、描き直さない。
-			setScrolled(indexAt(horizontal ? event.left : event.top));
+			setScrolled(indexAt(position));
 			onScroll?.(event);
 		},
 		children: [before, rows, after, count === 0 ? empty : null],

@@ -104,7 +104,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		scrollers(&self.tree, target).find_map(|id| {
-			let range = self.user_range(id);
+			let range = self.user_range(id).size();
 			let rest = zip(rest, range, |rest, range| match range > 0.0 {
 				true => rest,
 				false => 0.0,

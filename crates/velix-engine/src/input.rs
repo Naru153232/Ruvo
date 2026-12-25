@@ -831,7 +831,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			let range = scroll_range(&self.tree, ancestor, &self.viewport);
 
-			if range == Point::default() {
+			if range.size() == Point::default() {
 				continue;
 			}
 
