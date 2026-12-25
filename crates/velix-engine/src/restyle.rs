@@ -261,6 +261,13 @@ impl Restyler<'_> {
 		is_none(own) || self.any_above(id, |above| is_none(&self.tree.nodes[&above].style))
 	}
 
+	/// 自分か祖先が、今回の更新で初めて見えたかを返す。
+	fn is_revealed(&self, id: NodeId) -> bool {
+		let revealed = &self.tree.revealed;
+
+		revealed.contains(&id) || self.any_above(id, |above| revealed.contains(&above))
+	}
+
 	/// 1つの要素を計算し直す。深すぎる要素は、異常終了を避けるために表示しない。
 	fn element(&mut self, id: NodeId, depth: usize) {
 		let too_deep = depth > MAX_DEPTH;
@@ -315,11 +322,15 @@ impl Restyler<'_> {
 			motion = NodeMotion::default();
 		}
 
-		let was_shown = old.layout.display != Display::None
-			&& !(moves && self.any_above(id, |above| self.tree.revealed.contains(&above)));
+		let was_shown = old.layout.display != Display::None && !(moves && self.is_revealed(id));
 
 		if styled && !still && was_shown {
 			motion.start_transitions(&old, &new, &shown, self.now);
+		}
+
+		// `@container` の計算し直しは、初めて見せる値を決める途中なので、遷移させない。
+		if !styled && self.styles.has_containers {
+			self.tree.revealed.insert(id);
 		}
 
 		let animations = if still {

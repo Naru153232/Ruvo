@@ -175,3 +175,42 @@ fn removing_the_transition_cancels_it() {
 	next(&mut app);
 	assert_eq!(left(&mut app), Some(0));
 }
+
+/// `@container` で決まる値は、最初の表示と、隠した後の表示では遷移しない。
+/// 表示中に容器の幅が変わったときは遷移する。
+#[test]
+fn container_values_transition_only_while_shown() {
+	let css = ".w{width:300px;height:20px;container-type:inline-size}
+		.n{width:100px} .h{display:none}
+		.t{position:absolute;left:0;width:20px;height:20px;background:red}
+		.t{transition:left 1s linear}
+		@container (min-width:200px){.t{left:100px}}";
+	let code = "const v = globalThis.__velix, list = ['w n', 'w n h', 'w', 'w h', 'w'];
+		v.commit([['create',1,'view'],['create',3,'view'],['create',2,'view'],
+			['prop',3,'class','w'],['prop',2,'class','t'],
+			['insert',3,2,null],['insert',1,3,null],['root',1]]);
+		v.onEvent((id, type) => {
+			if (type === 'keydown') v.commit([['prop',3,'class',list.shift()]]);
+		});";
+	let mut app = App::new();
+
+	app.update(vec![common::module("src/App.tsx", code)], css);
+	assert_eq!(left(&mut app), Some(100));
+	app.advance(300.0);
+	assert_eq!(left(&mut app), Some(100));
+
+	next(&mut app);
+	app.advance(300.0);
+	assert_eq!(left(&mut app), Some(70));
+	app.advance(1000.0);
+	assert_eq!(left(&mut app), Some(0));
+
+	// 隠している間に容器が広がっても、見せたらすぐ新しい値になる。
+	for _ in 0..2 {
+		next(&mut app);
+		next(&mut app);
+		assert_eq!(left(&mut app), Some(100));
+		app.advance(300.0);
+		assert_eq!(left(&mut app), Some(100));
+	}
+}
