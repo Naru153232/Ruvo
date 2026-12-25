@@ -25,10 +25,14 @@ export interface Config {
 	links?: readonly string[];
 	/** ストアに送る版の通し番号。提出のたびに増やす。省略時は 1。 */
 	buildNumber?: number;
-	/** `ruvo build --release` の署名の指定。合言葉は書かず、環境変数で渡す。 */
+	/** 配布用の署名の指定。合言葉は書かず、環境変数で渡す。 */
 	signing?: {
 		android?: { keystore?: string; keyAlias?: string };
 		ios?: { identity?: string; provisioningProfile?: string; widgetProvisioningProfile?: string };
+		/** 指定すると、`ruvo build macos` がこの証明書で署名する。 */
+		macos?: { identity?: string };
+		/** 指定すると、`ruvo build windows` がこの証明書で署名する。拇印は 40 桁。 */
+		windows?: { thumbprint?: string };
 	};
 	/** 権限は import した SDK から自動で決まるため、通常は指定しない。 */
 	permissions?: {

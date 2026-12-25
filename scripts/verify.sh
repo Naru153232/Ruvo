@@ -72,7 +72,7 @@ done
 
 # 生成した一時プロジェクトを CLI で変換し、画面を開かずに操作する検証。
 for feature in app-state audio auto-tracking bottom-tabs commonjs components css-url \
-	database deep-tree error-boundary feedback forms i18n icons cli-languages i18n-languages lazy linking persisted permissions release reactivity \
+	database deep-tree error-boundary feedback forms i18n icons cli-languages i18n-languages lazy linking persisted permissions release app-signing reactivity \
 	refresh resource services skeleton suspense svg text-selection theme video guides platform \
 	tool-install; do
 	node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"

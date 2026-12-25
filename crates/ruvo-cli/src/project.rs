@@ -25,6 +25,57 @@ const PACKAGE_DIR: &str = "node_modules/ruvo";
 /// 以前の版が型を置いていた場所。
 const LEGACY_DIR: &str = "types/ruvo";
 
+/// 作成するアプリの設定。ID と名前はフォルダ名から決める。
+fn app_config(name: &str) -> String {
+	// ID に使えるのは英字で始まる英数字だけ。
+	let mut id: String = name
+		.chars()
+		.filter(char::is_ascii_alphanumeric)
+		.collect::<String>()
+		.to_ascii_lowercase();
+
+	if !id.starts_with(|c: char| c.is_ascii_alphabetic()) {
+		id.insert_str(0, "app");
+	}
+
+	// 表示名は 60 文字まで。name_of を通った名前は ASCII だけになる。
+	let title = &name[..name.len().min(60)];
+	let lines = match language::current() {
+		Language::English => [
+			"App settings. Every item is optional.",
+			"App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.",
+			"Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.",
+		],
+		Language::Japanese => [
+			"アプリの設定。どの項目も省略できます。",
+			"iOS、Android、Windows、macOS 共通のアプリ ID。公開する前に、自分のドメインを逆順にした形へ変えます。",
+			"配布用の署名。書かなければ手元で試す署名だけになります。合言葉は環境変数で渡します。",
+		],
+	};
+
+	format!(
+		"// {}
+import {{ defineConfig }} from \"ruvo/config\";
+
+export default defineConfig({{
+	// {}
+	appId: \"com.ruvo.{id}\",
+	name: \"{title}\",
+	version: \"0.1.0\",
+
+	// {}
+	// signing: {{
+	// 	android: {{ keystore: \"upload.jks\", keyAlias: \"upload\" }},
+	// 	ios: {{ identity: \"Apple Distribution: ...\", provisioningProfile: \"app.mobileprovision\" }},
+	// 	macos: {{ identity: \"Developer ID Application: ...\" }},
+	// 	windows: {{ thumbprint: \"...\" }},
+	// }},
+}});
+",
+		lines[0], lines[1], lines[2]
+	)
+}
+
 /// パスの末尾だけをアプリ名とし、Windows でも利用できる名前に限定する。
 fn name_of(root: &Path) -> Result<&str> {
 	let name = root.file_name().and_then(|v| v.to_str()).unwrap_or("");
@@ -64,7 +115,7 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 	populate(root, name, source)
 }
 
-/// 既存フォルダでは衝突をすべて確認してから生成し、既存の .gitignore と AGENTS.md には触れない。
+/// 既存フォルダでは衝突をすべて確認してから生成し、既存の .gitignore、AGENTS.md、設定には触れない。
 pub fn init(root: &Path, source: &Path) -> Result<()> {
 	let root = root
 		.canonicalize()
@@ -126,7 +177,10 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	// リポジトリ内の文書への相対リンクは、作成先では辿れないため文字だけにする。
 	let guide = GUIDE.replace("[CSS 対応表](css-compatibility.md)", "Ruvo の CSS 対応表");
 
+	let settings = app_config(name);
+
 	for (file, text) in [
+		("ruvo.config.ts", settings.as_str()),
 		("src/App.tsx", app),
 		("src/App.module.css", css.as_str()),
 		("src/assets/logo.svg", LOGO),
@@ -139,7 +193,8 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 			".ruvo/\n*.ruvo-lock\nnode_modules/\ndist/\n.DS_Store\n.env\n",
 		),
 	] {
-		if matches!(file, ".gitignore" | "AGENTS.md") && root.join(file).symlink_metadata().is_ok()
+		if matches!(file, ".gitignore" | "AGENTS.md" | "ruvo.config.ts")
+			&& root.join(file).symlink_metadata().is_ok()
 		{
 			continue;
 		}
