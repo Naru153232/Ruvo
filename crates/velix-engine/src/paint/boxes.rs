@@ -261,16 +261,21 @@ fn radial_brush(gradient: &Gradient, radial: Radial, rect: Rect) -> Brush {
 		(false, false) => (side_x, side_y),
 	};
 
+	// ホストは0から1の位置だけを扱うので、それより外側に色があれば、円の方を広げる。
+	let reach = gradient.stops.last().map_or(1.0, |stop| stop.0.max(1.0));
+
 	Brush::Radial {
 		center: Point {
 			x: rect.x + x,
 			y: rect.y + y,
 		},
 		radii: Size {
-			width: width.max(0.5),
-			height: height.max(0.5),
+			width: width.max(0.5) * reach,
+			height: height.max(0.5) * reach,
 		},
-		stops: gradient.stops.clone(),
+		stops: (gradient.stops.iter())
+			.map(|(at, color)| (at / reach, *color))
+			.collect(),
 	}
 }
 

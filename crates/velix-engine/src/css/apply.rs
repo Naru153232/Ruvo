@@ -2,6 +2,7 @@
 
 use velix_platform::Color;
 
+use super::copy::copy_property;
 use super::style::Style;
 use super::token::Tok;
 use super::value::{Length, Units};
@@ -53,39 +54,6 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		.or_else(|| apply_paint::apply(style, name, value, cx))
 		.or_else(|| apply_motion::apply(style, name, value))
 		.unwrap_or(Applied::UnknownProperty)
-}
-
-/// `inherit` などのために、1つのプロパティを別のスタイルから写す。
-fn copy_property(style: &mut Style, name: &str, from: &Style) -> Applied {
-	let (font, source) = (&mut style.text.font, &from.text.font);
-
-	match name {
-		"color" => font.color = source.color,
-		"font-family" => font.family = source.family.clone(),
-		"font-size" => font.size = source.size,
-		"font-weight" => font.weight = source.weight,
-		"font-style" => font.italic = source.italic,
-		"letter-spacing" => font.letter_spacing = source.letter_spacing,
-		"line-height" => {
-			font.line_height = source.line_height;
-			style.text.line_height_factor = from.text.line_height_factor;
-		}
-		"text-align" => style.text.align = from.text.align,
-		"direction" => style.text.rtl = from.text.rtl,
-		"white-space" => style.text.white_space = from.text.white_space,
-		"cursor" => style.text.cursor = from.text.cursor,
-		"user-select" => style.text.no_select = from.text.no_select,
-		"visibility" => style.text.hidden = from.text.hidden,
-		"background" | "background-color" => style.paint.background = from.paint.background,
-		"border-radius" => style.paint.radius = from.paint.radius,
-		"opacity" => style.paint.opacity = from.paint.opacity,
-		"width" => style.layout.width = from.layout.width,
-		"height" => style.layout.height = from.layout.height,
-		"display" => style.layout.display = from.layout.display,
-		_ => return Applied::InvalidValue,
-	}
-
-	Applied::Yes
 }
 
 /// 1つだけの字句を返す。
@@ -143,7 +111,7 @@ impl Context<'_> {
 	pub(super) fn positive(&self, token: &Tok) -> Option<Length> {
 		self.units
 			.length(token)
-			.filter(|length| length.percent != 0.0 || length.px >= 0.0)
+			.filter(|length| length.has_percent() || length.px >= 0.0)
 	}
 
 	/// 枠線の幅を読む。

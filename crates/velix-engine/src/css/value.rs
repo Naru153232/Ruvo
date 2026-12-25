@@ -2,14 +2,8 @@
 
 use velix_platform::{Color, Viewport};
 
+pub use super::length::Length;
 use super::token::Tok;
-
-/// 長さと割合の和。`calc(100% - 20px)` は `px: -20, percent: 1` になる。
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Length {
-	pub px: f32,
-	pub percent: f32,
-}
 
 /// 単位をピクセルに直すのに必要な値。
 #[derive(Debug, Clone, Copy)]
@@ -26,41 +20,13 @@ enum Calc {
 	Length(Length),
 }
 
-impl Length {
-	pub const ZERO: Self = Self::px(0.0);
-
-	/// ピクセルだけの長さを作る。
-	pub const fn px(px: f32) -> Self {
-		Self { px, percent: 0.0 }
-	}
-
-	/// 割合だけの長さを作る。1が100%を表す。
-	pub const fn percent(percent: f32) -> Self {
-		Self { px: 0.0, percent }
-	}
-
-	/// 割合の基準を与えてピクセルにする。
-	pub fn resolve(self, base: f32) -> f32 {
-		self.px + self.percent * base
-	}
-
-	/// 基準が決まっていないとき、割合を含む長さは `None` にする。
-	pub fn resolve_maybe(self, base: Option<f32>) -> Option<f32> {
-		match base {
-			Some(base) => Some(self.resolve(base)),
-			None if self.percent == 0.0 => Some(self.px),
-			None => None,
-		}
-	}
-}
-
 impl Units<'_> {
 	/// 長さか割合を読む。単位のない数は0だけを認める。
 	pub fn length(&self, token: &Tok) -> Option<Length> {
 		match token {
 			Tok::Number(value) if *value == 0.0 => Some(Length::ZERO),
 			_ => match self.calc(token)? {
-				Calc::Length(length) => Some(length),
+				Calc::Length(length) => Some(length.limited()),
 				Calc::Number(_) => None,
 			},
 		}
@@ -70,13 +36,13 @@ impl Units<'_> {
 	pub fn pixels(&self, token: &Tok) -> Option<f32> {
 		let length = self.length(token)?;
 
-		(length.percent == 0.0).then_some(length.px)
+		(!length.has_percent()).then_some(length.px)
 	}
 
 	/// 単位のない数を読む。
 	pub fn number(&self, token: &Tok) -> Option<f32> {
 		match self.calc(token)? {
-			Calc::Number(value) => Some(value),
+			Calc::Number(value) => Some(limit_number(value)),
 			Calc::Length(_) => None,
 		}
 	}
@@ -89,8 +55,8 @@ impl Units<'_> {
 			Tok::Dim(value, unit) => Some(Calc::Length(Length::px(value * self.unit(unit)?))),
 			Tok::Func(name, args) => match &**name {
 				"calc" | "" => self.sum(args),
-				"min" => self.pick(args, f32::min),
-				"max" => self.pick(args, f32::max),
+				"min" => self.pick(args, Calc::min),
+				"max" => self.pick(args, Calc::max),
 				"clamp" => self.clamp(args),
 				"env" => self.env(args),
 				_ => None,
@@ -164,11 +130,11 @@ impl Units<'_> {
 		Some(total)
 	}
 
-	/// `min()` と `max()` を読む。割合と長さが混ざると比べられないので無効になる。
-	fn pick(&self, args: &[Tok], choose: fn(f32, f32) -> f32) -> Option<Calc> {
+	/// `min()` と `max()` を読む。
+	fn pick(&self, args: &[Tok], choose: fn(Calc, Calc) -> Option<Calc>) -> Option<Calc> {
 		args.split(|token| *token == Tok::Comma)
 			.map(|arg| self.sum(arg))
-			.reduce(|a, b| a?.choose(b?, choose))?
+			.reduce(|a, b| choose(a?, b?))?
 	}
 
 	/// `clamp(最小, 推奨, 最大)` を読む。
@@ -181,7 +147,7 @@ impl Units<'_> {
 			return None;
 		};
 
-		value.choose(max, f32::min)?.choose(min, f32::max)
+		value.min(max)?.max(min)
 	}
 
 	/// `env(safe-area-inset-top, 代わりの値)` を読む。
@@ -205,10 +171,7 @@ impl Calc {
 	fn scale(self, by: f32) -> Self {
 		match self {
 			Self::Number(n) => Self::Number(n * by),
-			Self::Length(length) => Self::Length(Length {
-				px: length.px * by,
-				percent: length.percent * by,
-			}),
+			Self::Length(length) => Self::Length(length.scale(by)),
 		}
 	}
 
@@ -216,26 +179,37 @@ impl Calc {
 	fn add(self, other: Self) -> Option<Self> {
 		match (self, other) {
 			(Self::Number(a), Self::Number(b)) => Some(Self::Number(a + b)),
-			(Self::Length(a), Self::Length(b)) => Some(Self::Length(Length {
-				px: a.px + b.px,
-				percent: a.percent + b.percent,
-			})),
+			(Self::Length(a), Self::Length(b)) => a.add(b).map(Self::Length),
 			_ => None,
 		}
 	}
 
-	/// 2つのうち片方を選ぶ。
-	fn choose(self, other: Self, choose: fn(f32, f32) -> f32) -> Option<Self> {
+	/// 小さい方を選ぶ。種類が違えば `None`。
+	fn min(self, other: Self) -> Option<Self> {
 		match (self, other) {
-			(Self::Number(a), Self::Number(b)) => Some(Self::Number(choose(a, b))),
-			(Self::Length(a), Self::Length(b)) if a.percent == 0.0 && b.percent == 0.0 => {
-				Some(Self::Length(Length::px(choose(a.px, b.px))))
-			}
-			(Self::Length(a), Self::Length(b)) if a.px == 0.0 && b.px == 0.0 => {
-				Some(Self::Length(Length::percent(choose(a.percent, b.percent))))
-			}
+			(Self::Number(a), Self::Number(b)) => Some(Self::Number(a.min(b))),
+			(Self::Length(a), Self::Length(b)) => a.min(b).map(Self::Length),
 			_ => None,
 		}
+	}
+
+	/// 大きい方を選ぶ。種類が違えば `None`。
+	fn max(self, other: Self) -> Option<Self> {
+		match (self, other) {
+			(Self::Number(a), Self::Number(b)) => Some(Self::Number(a.max(b))),
+			(Self::Length(a), Self::Length(b)) => a.max(b).map(Self::Length),
+			_ => None,
+		}
+	}
+}
+
+/// 整数の範囲に収める。極端な値、無限大、数でない計算の結果を、配置や描画に渡さない。
+pub fn limit_number(value: f32) -> f32 {
+	const LIMIT: f32 = i32::MAX as f32;
+
+	match value.is_nan() {
+		true => 0.0,
+		false => value.clamp(-LIMIT, LIMIT),
 	}
 }
 
@@ -388,16 +362,22 @@ mod tests {
 	/// 計算式と、比べられない式の扱いを確認する。
 	#[test]
 	fn math_functions_are_evaluated() {
-		let mixed = Length {
-			px: -20.0,
-			percent: 1.0,
-		};
+		let mixed = Length::linear(-20.0, 1.0);
 
 		assert_eq!(length("calc(100% - 2 * 10px)"), Some(mixed));
 		assert_eq!(length("calc((1px + 2px) * 3 / 2)"), Some(Length::px(4.5)));
 		assert_eq!(length("min(5px, 3px, 4px)"), Some(Length::px(3.0)));
 		assert_eq!(length("clamp(10px, 50vw, 60px)"), Some(Length::px(60.0)));
-		assert_eq!(length("max(10%, 3px)"), None);
+		assert_eq!(
+			length("max(10%, 3px)").map(|length| [10.0, 100.0].map(|base| length.resolve(base))),
+			Some([3.0, 10.0])
+		);
+		assert_eq!(length("min(1px, 2)"), None);
+		assert_eq!(length("1e30px"), length("calc(1e30px * 1e30)"));
+		assert_eq!(
+			length("calc(1e30px * 1e30 - 1e30px * 1e30)"),
+			Some(Length::ZERO)
+		);
 		assert_eq!(length("calc(1px / 0)"), None);
 		assert_eq!(length("calc(1px + 2)"), None);
 	}

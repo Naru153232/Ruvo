@@ -1,6 +1,6 @@
 //! `transition` と `animation`。時刻から、いま見せるスタイルを作る。
 
-mod property;
+pub(crate) mod property;
 
 use std::rc::Rc;
 
@@ -9,7 +9,7 @@ use velix_platform::Time;
 pub use property::{PROPERTIES, covers};
 use property::{Value, mix};
 
-use crate::css::style::{AnimationSpec, Easing, Style, Timing};
+use crate::css::style::{AnimationSpec, Easing, Jump, Style, Timing};
 
 /// 1つの要素の、進行中の動き。
 #[derive(Default)]
@@ -245,11 +245,17 @@ impl Playing {
 pub fn ease(easing: Easing, t: f32) -> f32 {
 	match easing {
 		Easing::Linear => t,
-		Easing::Steps(steps, jump_start) => {
+		Easing::Steps(steps, jump) => {
 			let steps = steps.max(1) as f32;
-			let step = (t * steps).floor() + if jump_start { 1.0 } else { 0.0 };
+			// 始まりですぐ跳ぶ数と、全体で跳ぶ回数。
+			let (first, jumps) = match jump {
+				Jump::Start => (1.0, steps),
+				Jump::End => (0.0, steps),
+				Jump::None => (0.0, (steps - 1.0).max(1.0)),
+				Jump::Both => (1.0, steps + 1.0),
+			};
 
-			(step / steps).min(1.0)
+			(((t * steps).floor() + first) / jumps).min(1.0)
 		}
 		Easing::Bezier(x1, y1, x2, y2) => {
 			if t <= 0.0 || t >= 1.0 {
@@ -320,7 +326,11 @@ mod tests {
 		let middle = ease(Easing::Bezier(0.42, 0.0, 0.58, 1.0), 0.5);
 
 		assert!((middle - 0.5).abs() < 0.001);
-		assert_eq!(ease(Easing::Steps(4, false), 0.6), 0.5);
-		assert_eq!(ease(Easing::Steps(4, true), 0.6), 0.75);
+		assert_eq!(ease(Easing::Steps(4, Jump::End), 0.6), 0.5);
+		assert_eq!(ease(Easing::Steps(4, Jump::Start), 0.6), 0.75);
+		assert_eq!(ease(Easing::Steps(3, Jump::None), 0.4), 0.5);
+		assert_eq!(ease(Easing::Steps(3, Jump::None), 0.9), 1.0);
+		assert_eq!(ease(Easing::Steps(3, Jump::Both), 0.0), 0.25);
+		assert_eq!(ease(Easing::Steps(3, Jump::Both), 1.0), 1.0);
 	}
 }

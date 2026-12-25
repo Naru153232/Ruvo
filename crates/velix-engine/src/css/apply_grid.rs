@@ -64,7 +64,7 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 }
 
 /// 書き換えられるGridの指定を返す。
-fn grid(layout: &mut LayoutStyle) -> &mut GridStyle {
+pub(super) fn grid(layout: &mut LayoutStyle) -> &mut GridStyle {
 	Rc::make_mut(layout.grid.get_or_insert_default())
 }
 

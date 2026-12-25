@@ -6,6 +6,7 @@ use std::rc::Rc;
 use velix_platform::Viewport;
 
 use super::apply::{Applied, Context, apply};
+use super::copy::copy_property;
 use super::selector::{Element, Specificity};
 use super::sheet::{Declaration, Keyframes, Rule, Sheet, parse_sheet};
 use super::style::{Display, Style, TextScale};
@@ -278,7 +279,10 @@ fn compute_style(
 	style
 }
 
-/// 宣言を1つ反映する。変数を展開できない宣言は無視する。
+/// 宣言を1つ反映する。
+///
+/// 変数を展開できない宣言と、展開した値が読めない宣言は、CSSの仕様どおり `unset` と同じにする。
+/// 使えない値だとわかるのは優先する宣言を選んだ後なので、弱い宣言の値には戻さない。
 pub fn apply_one(
 	style: &mut Style,
 	declaration: &Declaration,
@@ -293,7 +297,10 @@ pub fn apply_one(
 				expanded = value;
 				&expanded
 			}
-			None => return,
+			None => {
+				copy_property(style, &declaration.name, &Style::inherit(parent));
+				return;
+			}
 		}
 	} else {
 		&declaration.value
@@ -319,6 +326,8 @@ pub fn apply_one(
 
 	if apply(&mut next, &declaration.name, value, &cx) == Applied::Yes {
 		*style = next;
+	} else {
+		copy_property(style, &declaration.name, &Style::inherit(parent));
 	}
 }
 

@@ -211,7 +211,7 @@ impl Plan {
 
 	/// 高さが決まると大きさが変わりうる、割合か `fr` の行や間隔があるかを返す。
 	pub fn depends_on_height(&self, style: &LayoutStyle) -> bool {
-		let percent = |length: &Length| length.percent != 0.0;
+		let percent = |length: &Length| length.has_percent();
 		let breadth = |size: &Breadth| match size {
 			Breadth::Fixed(length) => percent(length),
 			Breadth::Flex(_) => true,

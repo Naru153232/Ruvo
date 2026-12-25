@@ -617,7 +617,7 @@ impl Layouter<'_> {
 
 			layout.basis_percent
 				|| from_ratio
-				|| heights.iter().flatten().any(|height| height.percent != 0.0)
+				|| heights.iter().flatten().any(|height| height.has_percent())
 				|| self.uses_height(*item)
 		});
 

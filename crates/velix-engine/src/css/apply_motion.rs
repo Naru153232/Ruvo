@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use super::apply::{Applied, keyword, single};
 use super::motion_lists::{AnimationLists, EASE, TimingLists, TransitionLists};
-use super::style::{AnimationSpec, Easing, Style, Timing, Transition};
+use super::style::{AnimationSpec, Easing, Jump, Style, Timing, Transition};
 use super::token::Tok;
 use super::value::time;
 
@@ -21,6 +21,14 @@ const FILL: &[(&str, (bool, bool))] = &[
 	("backwards", (true, false)),
 	("forwards", (false, true)),
 	("both", (true, true)),
+];
+const JUMP: &[(&str, Jump)] = &[
+	("start", Jump::Start),
+	("jump-start", Jump::Start),
+	("end", Jump::End),
+	("jump-end", Jump::End),
+	("jump-none", Jump::None),
+	("jump-both", Jump::Both),
 ];
 const PLAY_STATE: &[(&str, bool)] = &[("running", false), ("paused", true)];
 
@@ -171,8 +179,8 @@ fn easing(token: &Tok) -> Option<Easing> {
 			"ease-in" => Easing::Bezier(0.42, 0.0, 1.0, 1.0),
 			"ease-out" => Easing::Bezier(0.0, 0.0, 0.58, 1.0),
 			"ease-in-out" => Easing::Bezier(0.42, 0.0, 0.58, 1.0),
-			"step-start" => Easing::Steps(1, true),
-			"step-end" => Easing::Steps(1, false),
+			"step-start" => Easing::Steps(1, Jump::Start),
+			"step-end" => Easing::Steps(1, Jump::End),
 			_ => return None,
 		}),
 		Tok::Func(name, args) if &**name == "cubic-bezier" => match args[..] {
@@ -188,14 +196,17 @@ fn easing(token: &Tok) -> Option<Easing> {
 			_ => None,
 		},
 		Tok::Func(name, args) if &**name == "steps" => {
-			let Some(Tok::Number(count)) = args.first() else {
-				return None;
+			let (count, jump) = match &args[..] {
+				[Tok::Number(count)] => (*count, Jump::End),
+				[Tok::Number(count), Tok::Comma, jump] => {
+					(*count, keyword(std::slice::from_ref(jump), JUMP)?)
+				}
+				_ => return None,
 			};
-			let start = args
-				.get(2)
-				.is_some_and(|token| token.is("start") || token.is("jump-start"));
+			// `jump-none` は、始まりと終わりの2段がないと進めない。
+			let least = if jump == Jump::None { 2.0 } else { 1.0 };
 
-			(*count >= 1.0).then_some(Easing::Steps(*count as u32, start))
+			(count >= least && count.fract() == 0.0).then_some(Easing::Steps(count as u32, jump))
 		}
 		_ => None,
 	}
