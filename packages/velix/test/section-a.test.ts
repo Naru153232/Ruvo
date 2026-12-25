@@ -15,6 +15,7 @@ test("単位のない属性には px を付けない", () => {
 	const names = [
 		"gridColumn", "gridRow", "gridArea", "gridColumnStart", "gridColumnEnd",
 		"gridRowStart", "gridRowEnd", "scale", "z-index", "line-height", "flex-grow",
+		"fillOpacity", "stroke-opacity", "stopOpacity", "floodOpacity", "strokeMiterlimit",
 	];
 
 	for (const name of names) {
