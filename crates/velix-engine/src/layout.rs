@@ -12,11 +12,12 @@ mod intrinsic;
 use std::rc::Rc;
 
 use serde_json::Value;
-use velix_platform::{NodeId, Size, TextSystem, Viewport};
+use velix_platform::{NodeId, TextSystem, Viewport};
 
 use self::intrinsic::Fit;
 use crate::css::style::{ContainerType, Display, LayoutStyle, Position, Style};
 use crate::css::value::Length;
+use crate::overflow::Bounds;
 use crate::text::build_items;
 use crate::tree::Tree;
 
@@ -261,9 +262,11 @@ impl Layouter<'_> {
 					.clamp(constraint.min_height, constraint.max_height);
 				let content = self.editor_height(id, &style, constraint, &edges);
 
-				self.node(id).layout.flow = Size {
-					width: constraint.width - edges.border[1],
-					height: (content + edges.y() - edges.border[2]).max(height - edges.border[2]),
+				self.node(id).layout.flow = Bounds {
+					left: edges.side(3),
+					top: edges.side(0),
+					right: constraint.width - edges.side(1),
+					bottom: content + edges.side(0),
 				};
 				let baseline = height - edges.side(2);
 
@@ -350,8 +353,9 @@ impl Layouter<'_> {
 		let inner = (width - edges.x()).max(0.0);
 		let frame = edges.side(3) - edges.side(1);
 
-		// 左へはみ出した中身は、右へのスクロールでは見えない。
-		self.node(id).layout.flow.width = 0.0;
+		let layout = &mut self.node(id).layout;
+
+		layout.flow = layout.flow.mirror(width + frame);
 
 		for item in self.items(id).iter() {
 			match *item {

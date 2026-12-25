@@ -39,6 +39,24 @@ test("VirtualList reports the end once per item count", async () => {
 	assert.match(host.dump(), /none/);
 });
 
+test("VirtualList follows negative positions of reversed lists", async () => {
+	render(jsx(VirtualList<number>, {
+		items: Array.from({ length: 100 }, (_, index) => index),
+		itemSize: 100,
+		height: 200,
+		style: "flex-direction: column-reverse",
+		renderItem: (item: number) => jsx("text", { children: `row ${item}` }),
+	}));
+	await settle();
+
+	const list = host.find((node) => String(node.props.class).includes("velix-virtual-list"));
+
+	host.emit(list.id, "scroll", { left: 0, top: -5000 });
+	await settle();
+	assert.match(host.dump(), /"row 51"/);
+	assert.doesNotMatch(host.dump(), /"row 0"/);
+});
+
 test("useSyncExternalStore redraws when the store changes", async () => {
 	let value = "a";
 	const listeners = new Set<() => void>();

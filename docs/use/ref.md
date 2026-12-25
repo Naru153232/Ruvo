@@ -27,7 +27,7 @@ export default function App() {
 |---|---|
 | `focus()` | フォーカスを移す。押せる要素と入力欄だけが受け取る |
 | `blur()` | この要素にフォーカスがあれば外す |
-| `scrollTo({ x, y })` | `ScrollView` などの位置を px で指定する |
+| `scrollTo({ x, y })` | `ScrollView` などの位置を px で指定する。`column-reverse` や `rtl` で逆向きに並べた要素では、始まりが 0 で、上と左は負の値 |
 | `scrollToEnd()` | 下端と右端まで動かす |
 
 - `ref` は `useRef` の値か、要素を受け取る関数です。要素が消えると `null` になります。
