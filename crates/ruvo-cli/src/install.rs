@@ -4,11 +4,18 @@
 //! - OS と使えるパッケージ管理に合わせた導入コマンドと入手先を選ぶ
 //! - `y` と答えたとき(または `--yes`)だけ実行する。既定は実行しない
 //! - 導入した道具を、端末を開き直さずに使えるように PATH へ加える
+//! - 次に開く端末でも使えるように、許可を得てシェルの設定や Windows の PATH に追加する
 
 use std::env;
-use std::io::{self, BufRead, IsTerminal};
+use std::ffi::OsString;
+use std::fs;
+use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+
+/// このプロセスが加える前の PATH。利用者の端末で使える場所の判定に使う。
+static ORIGINAL_PATH: OnceLock<OsString> = OnceLock::new();
 
 /// 導入の対象。
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -315,8 +322,8 @@ pub fn describe(tool: Tool, root: &Path, source: &Path) {
 }
 
 /// `y` か `yes` のときだけ許可とする。
-fn confirm() -> bool {
-	println!("実行しますか? [y/N]");
+fn confirm(question: &str) -> bool {
+	println!("{question}");
 
 	let mut answer = String::new();
 
@@ -349,7 +356,7 @@ pub fn offer(tools: &[Tool], root: &Path, source: &Path, yes: bool) -> bool {
 			println!("  {}", step.text());
 		}
 
-		if yes || confirm() {
+		if yes || confirm("実行しますか? [y/N]") {
 			ran = true;
 
 			match steps.iter().find(|step| !step.run()) {
@@ -368,27 +375,64 @@ pub fn offer(tools: &[Tool], root: &Path, source: &Path, yes: bool) -> bool {
 		seen.extend(steps);
 	}
 
+	if ran {
+		offer_path(yes);
+	}
+
 	ran
 }
 
-/// 導入先が PATH になければ加える。`main` の最初と、導入の直後にだけ呼ぶ。
-pub fn refresh_path() {
-	let home = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
+/// 利用者のホーム。
+fn home() -> Option<PathBuf> {
+	env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+		.filter(|value| !value.is_empty())
+		.map(PathBuf::from)
+}
+
+/// 端末から使えると便利な、道具の置き場所。実在するものだけを返す。
+fn tool_folders() -> Vec<PathBuf> {
 	let cargo = env::var_os("CARGO_HOME")
 		.map(PathBuf::from)
-		.or_else(|| home.map(|home| PathBuf::from(home).join(".cargo")))
+		.or_else(|| home().map(|home| home.join(".cargo")))
 		.map(|folder| folder.join("bin"));
+	// `cargo install` の出力先を変えている場合は、`ruvo` がそこに入る。
+	let root = env::var_os("CARGO_INSTALL_ROOT").map(|folder| PathBuf::from(folder).join("bin"));
 	let node = cfg!(windows)
 		.then(|| env::var_os("ProgramFiles"))
 		.flatten()
 		.map(|folder| PathBuf::from(folder).join("nodejs"));
+	let adb = crate::doctor::android_home().map(|folder| folder.join("platform-tools"));
+
+	[cargo, root, node, adb]
+		.into_iter()
+		.flatten()
+		.filter(|folder| folder.is_absolute() && folder.is_dir())
+		.collect()
+}
+
+/// `path` の中に `folder` があるかを調べる。Windows は大文字と小文字を区別しない。
+fn contains(path: &OsString, folder: &Path) -> bool {
+	env::split_paths(path).any(|item| {
+		if cfg!(windows) {
+			item.as_os_str().eq_ignore_ascii_case(folder.as_os_str())
+		} else {
+			item == folder
+		}
+	})
+}
+
+/// 導入先が PATH になければ、このプロセスの中だけ加える。`main` の最初と、導入の直後にだけ呼ぶ。
+pub fn refresh_path() {
 	let current = env::var_os("PATH").unwrap_or_default();
+
+	ORIGINAL_PATH.get_or_init(|| current.clone());
+
 	let mut paths: Vec<PathBuf> = env::split_paths(&current).collect();
 	let mut changed = false;
 
 	// 利用者が選んだ道具を優先するため、末尾に加える。
-	for folder in [cargo, node].into_iter().flatten() {
-		if folder.is_dir() && !paths.contains(&folder) {
+	for folder in tool_folders() {
+		if !contains(&current, &folder) {
 			paths.push(folder);
 			changed = true;
 		}
@@ -398,5 +442,158 @@ pub fn refresh_path() {
 		// SAFETY: 呼ぶのは `main` の最初と導入の直後だけで、このプロセスはまだ他のスレッドを
 		// 作っていないため、環境変数を同時に読む相手はいない。値は呼び出し中だけ借用する。
 		unsafe { env::set_var("PATH", joined) };
+	}
+}
+
+/// 利用者のシェルが読む設定ファイルと、そこに書く 1 行。
+fn profile(folder: &Path) -> Option<(PathBuf, String)> {
+	let home = home()?;
+	let shell = env::var("SHELL").unwrap_or_default();
+	let mut quoted = String::new();
+
+	// 二重引用符の中で意味を持つ文字は、そのままの文字にする。
+	for character in folder.to_str()?.chars() {
+		if matches!(character, '\\' | '"' | '$' | '`') {
+			quoted.push('\\');
+		}
+
+		quoted.push(character);
+	}
+
+	let export = format!("export PATH=\"$PATH:{quoted}\"");
+
+	Some(
+		match Path::new(&shell).file_name().and_then(|name| name.to_str()) {
+			Some("zsh") => {
+				let folder = env::var_os("ZDOTDIR").map(PathBuf::from).unwrap_or(home);
+
+				(folder.join(".zshrc"), export)
+			}
+			Some("bash") if cfg!(target_os = "macos") => (home.join(".bash_profile"), export),
+			Some("bash") => (home.join(".bashrc"), export),
+			Some("fish") => (
+				home.join(".config/fish/conf.d/ruvo.fish"),
+				format!("fish_add_path --append \"{quoted}\""),
+			),
+			_ => (home.join(".profile"), export),
+		},
+	)
+}
+
+/// 設定ファイルに追加済みか。rustup は `.cargo/env` の読み込みを自分で書く。
+fn configured(folder: &Path, target: &Path) -> bool {
+	let Some(home) = home() else {
+		return false;
+	};
+	let cargo = folder == home.join(".cargo/bin");
+	let text = folder.display().to_string();
+	let known = [
+		".zshenv",
+		".zprofile",
+		".zshrc",
+		".profile",
+		".bashrc",
+		".bash_profile",
+		".config/fish/conf.d/rustup.fish",
+	];
+
+	known
+		.iter()
+		.map(|name| home.join(name))
+		.chain([target.to_owned()])
+		.filter_map(|file| fs::read_to_string(file).ok())
+		.any(|body| {
+			body.lines()
+				.filter(|line| !line.trim_start().starts_with('#'))
+				.any(|line| line.contains(&text) || (cargo && line.contains(".cargo/env")))
+		})
+}
+
+/// 設定ファイルの末尾に 1 行を足す。既にある内容は変えない。
+fn append(file: &Path, line: &str) -> io::Result<()> {
+	if let Some(parent) = file.parent() {
+		fs::create_dir_all(parent)?;
+	}
+
+	let mut output = fs::OpenOptions::new()
+		.create(true)
+		.append(true)
+		.open(file)?;
+
+	// 前の行に改行がなくても続けて書かないように、空行を先に置く。
+	write!(output, "\n# Ruvo が追加\n{line}\n")
+}
+
+/// Windows の利用者の PATH に追加する。`setx` は長い値を切るので、レジストリを直接書く。
+fn add_windows_path(folder: &Path) -> bool {
+	// フォルダー名はコマンドに埋め込まず、環境変数で渡す。
+	let script = "$key=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment',$true);\
+		$old=[string]$key.GetValue('Path','','DoNotExpandEnvironmentNames');\
+		if(($old -split ';') -notcontains $env:RUVO_ADD_PATH){\
+		$new=(@($old.TrimEnd(';'),$env:RUVO_ADD_PATH) | Where-Object {$_}) -join ';';\
+		$key.SetValue('Path',$new,'ExpandString');\
+		[Environment]::SetEnvironmentVariable('RUVO_PATH_UPDATE','1','User');\
+		[Environment]::SetEnvironmentVariable('RUVO_PATH_UPDATE',$null,'User')}";
+
+	Command::new("powershell")
+		.args(["-NoProfile", "-NonInteractive", "-Command", script])
+		.env("RUVO_ADD_PATH", folder)
+		.status()
+		.is_ok_and(|status| status.success())
+}
+
+/// 端末の PATH にない道具の置き場所を、許可を得て次の端末から使えるようにする。
+///
+/// 対話できない端末では、`--yes` がなければ何もしない。
+pub fn offer_path(yes: bool) {
+	if !yes && !interactive() {
+		return;
+	}
+
+	let Some(original) = ORIGINAL_PATH.get() else {
+		return;
+	};
+
+	for folder in tool_folders() {
+		if contains(original, &folder) {
+			continue;
+		}
+
+		if cfg!(windows) {
+			println!("\nPATH に追加します: {}", folder.display());
+
+			if !(yes || confirm("追加しますか? [y/N]")) {
+				continue;
+			}
+
+			if add_windows_path(&folder) {
+				println!("追加しました。端末を開き直すと使えます");
+			} else {
+				println!("PATH に追加できませんでした: {}", folder.display());
+			}
+
+			continue;
+		}
+
+		let Some((file, line)) = profile(&folder) else {
+			continue;
+		};
+
+		if configured(&folder, &file) {
+			continue;
+		}
+
+		println!("\nPATH に追加します: {}", folder.display());
+		println!("  {} に次の行を追記します", file.display());
+		println!("  {line}");
+
+		if !(yes || confirm("追加しますか? [y/N]")) {
+			continue;
+		}
+
+		match append(&file, &line) {
+			Ok(()) => println!("追加しました。端末を開き直すと使えます"),
+			Err(error) => println!("PATH に追加できませんでした: {error}"),
+		}
 	}
 }

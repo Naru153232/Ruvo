@@ -614,7 +614,10 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool, yes: bool) 
 	if !machine {
 		let wanted: Vec<&Check> = checks.iter().filter(|check| counted(check)).collect();
 
-		if offer(&wanted, Path::new("."), source, yes) {
+		// 導入した場合は `offer` の中で PATH も確認するので、ここでは重ねて尋ねない。
+		if !offer(&wanted, Path::new("."), source, yes) {
+			install::offer_path(yes);
+		} else {
 			checks = collect();
 			println!("\n導入後の状態を調べ直しました");
 
