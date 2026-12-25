@@ -6,6 +6,7 @@ use velix_platform::{Color, Transform};
 
 use super::apply::{Applied, Context, color, four, keyword, side, single};
 use super::apply_filter::filters;
+use super::color_space;
 use super::style::{Gradient, GradientLine, Line, ObjectFit, Radial, Shadow, Style, TransformOp};
 use super::token::Tok;
 use super::value::{Length, angle, limit_number};
@@ -153,10 +154,19 @@ fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 	}
 
 	let mut stops: Vec<(Option<f32>, Color)> = Vec::new();
+	// 新しい書き方の色が1つでもあれば、すべての色をOklabで混ぜる。
+	let mut uses_oklab = false;
 
 	for part in parts {
 		let (first, positions) = part.split_first()?;
-		let color = color(style, first)?;
+		let wide = color_space::oklab_mixed(first);
+
+		uses_oklab |= wide.is_some();
+
+		let color = match wide {
+			Some(color) => color,
+			None => color(style, first)?,
+		};
 
 		if positions.is_empty() {
 			stops.push((None, color));
@@ -171,10 +181,16 @@ fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 		}
 	}
 
+	let stops = fill_stops(stops)?;
+	let stops = match uses_oklab {
+		true => color_space::oklab_stops(&stops),
+		false => stops,
+	};
+
 	Some(Gradient {
 		line: direction.unwrap_or(GradientLine::Angle(std::f32::consts::PI)),
 		radial: shape,
-		stops: visible_stops(fill_stops(stops)?, radial),
+		stops: visible_stops(stops, radial),
 	})
 }
 

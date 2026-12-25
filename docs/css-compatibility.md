@@ -33,6 +33,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | 長さは約3,355万 px まで。それより大きい値は、ブラウザと同じように上限に収める |
 | 対応 | `env(safe-area-inset-*)`、`env(keyboard-inset-height)` |
 | 対応 | 16進数、`rgb()` `hsl()` `hwb()` `lab()` `lch()` `oklab()` `oklch()`、色名、`transparent`、`currentColor` |
+| 部分対応 | `lab()` `lch()` `oklab()` `oklch()` を含むグラデーションは、ブラウザと同じように Oklab で混ぜる。遷移とアニメーションの途中の色は、どの書き方でも sRGB で混ぜる（ブラウザは、これらの色を Oklab で混ぜる） |
 | 部分対応 | `inherit` `initial` `unset` は、対応するすべてのプロパティで使える。`all` と `revert` は未対応 |
 | 未対応 | `color-mix()` `color()` などの新しい色、`url()`、`ch` `ex` などの単位 |
 
