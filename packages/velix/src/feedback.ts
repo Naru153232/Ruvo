@@ -2,6 +2,7 @@
 // 表示する場所として、画面の root に `<FeedbackHost />` を一つ置く。
 import { jsx } from "velix/jsx-runtime";
 import { builtinLabel } from "velix/locale";
+import { untracked } from "velix/reactive";
 import type { Component, VNode } from "velix/jsx-runtime";
 import { Dialog } from "velix/overlay";
 import { state, useEffect } from "velix/state";
@@ -34,13 +35,15 @@ let nextId = 1;
 export function showToast(message: string, options: ToastOptions = {}): void {
 	const toast = { id: nextId++, message, duration: options.duration ?? 3000 };
 
-	toasts.value = [...toasts.value, toast];
+	untracked(() => { toasts.value = [...toasts.value, toast]; });
 }
 
 /** 確認の画面を順番待ちに加える。 */
 function ask(options: ConfirmOptions, cancel: boolean): Promise<boolean> {
 	return new Promise((answer) => {
-		questions.value = [...questions.value, { ...options, id: nextId++, cancel, answer }];
+		untracked(() => {
+			questions.value = [...questions.value, { ...options, id: nextId++, cancel, answer }];
+		});
 	});
 }
 

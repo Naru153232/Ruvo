@@ -2,6 +2,7 @@
 import { onAppEvent } from "velix/app";
 import { jsx } from "velix/jsx-runtime";
 import type { Child, KeyEvent, VNode } from "velix/jsx-runtime";
+import { untracked } from "velix/reactive";
 import { state, useEffect, useState } from "velix/state";
 import { runtime } from "velix/runtime";
 import type { State } from "velix/runtime";
@@ -66,23 +67,30 @@ function required(routes: Definition[], path: string): Match {
 
 /** 履歴も画面も、同じ操作の結果を反映する。 */
 function move(action: Action, path: string, params?: Readonly<Record<string, string>>): void {
-	const owner = session();
-	const target = required(owner.routes, formatPath(path, params));
-	const before = owner.nav.value;
-	const next = navigate(before, action, target.path);
+	untracked(() => {
+		const owner = session();
+		const target = required(owner.routes, formatPath(path, params));
+		const before = owner.nav.value;
+		const next = navigate(before, action, target.path);
 
-	if (before === next) {
-		return;
-	}
+		if (before === next) {
+			return;
+		}
 
-	const mode = action === "select" ? "reset" : action === "replace" ? "replace" : "push";
+		const mode = action === "select" ? "reset" : action === "replace" ? "replace" : "push";
 
-	owner.web?.write(next, mode);
-	owner.nav.value = next;
+		owner.web?.write(next, mode);
+		owner.nav.value = next;
+	});
 }
 
 /** ブラウザに対応する履歴がなければ、アプリの画面だけを戻す。 */
 function goBack(owner: Session, steps: number): boolean {
+	return untracked(() => stepBack(owner, steps));
+}
+
+/** `goBack` の本体。 */
+function stepBack(owner: Session, steps: number): boolean {
 	const before = owner.nav.value;
 	const next = back(before, steps);
 
@@ -124,13 +132,15 @@ export const router = {
 	},
 	/** 現在のタブから一つ戻る。先頭であれば false。 */
 	back(): boolean {
-		return !!active.value && goBack(active.value, 1);
+		return untracked(() => !!active.value && goBack(active.value, 1));
 	},
 	/** 現在のタブを最初の画面まで戻す。すでに最初の画面なら false。 */
 	popToTop(): boolean {
-		const owner = active.value;
+		return untracked(() => {
+			const owner = active.value;
 
-		return !!owner && goBack(owner, stack(owner.nav.value).length - 1);
+			return !!owner && goBack(owner, stack(owner.nav.value).length - 1);
+		});
 	},
 	/** 指定した開始パスを持つタブを選ぶ。初回だけタブを作る。 */
 	select<const P extends Path>(path: P, ...args: ArgumentsFor<P>): void {
@@ -142,16 +152,18 @@ export const router = {
 	},
 	/** 一番手前のモーダルを閉じる。その中で開いた画面も閉じる。 */
 	dismiss(): boolean {
-		return !!active.value && goBack(active.value, modalSteps(active.value.nav.value));
+		return untracked(() => !!active.value && goBack(active.value, modalSteps(active.value.nav.value)));
 	},
 	/** 外部から渡されたリンクを検証し、対応する画面だけを開く。 */
 	open(url: string): boolean {
-		if (!active.value) {
+		const owner = untracked(() => active.value);
+
+		if (!owner) {
 			return false;
 		}
 
-		const path = linkPath(url, active.value.prefixes);
-		const target = path && match(active.value.routes, path);
+		const path = linkPath(url, owner.prefixes);
+		const target = path && match(owner.routes, path);
 
 		if (!target) {
 			return false;
@@ -166,19 +178,21 @@ export const router = {
 	},
 	/** 保存した全履歴を検証してから入れ替える。拒否した場合は現在の画面を維持する。 */
 	restore(value: unknown): boolean {
-		if (!active.value) {
-			return false;
-		}
+		return untracked(() => {
+			if (!active.value) {
+				return false;
+			}
 
-		const next = restore(value, active.value.routes, active.value.nav.value);
+			const next = restore(value, active.value.routes, active.value.nav.value);
 
-		if (!next) {
-			return false;
-		}
+			if (!next) {
+				return false;
+			}
 
-		active.value.web?.write(next, "reset");
-		active.value.nav.value = next;
-		return true;
+			active.value.web?.write(next, "reset");
+			active.value.nav.value = next;
+			return true;
+		});
 	},
 };
 

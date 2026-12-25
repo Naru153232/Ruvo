@@ -1,5 +1,6 @@
 // 仕様書6.2章のフォーム管理。値、初期値、変更の有無、検証エラー、送信中の状態を持つ。
 // 画面の部品には依存せず、`value` や `checked` と変更の通知でつなぐ。
+import { untracked } from "velix/reactive";
 import { state } from "velix/state";
 
 /** 項目名ごとの検証エラー。問題のない項目は持たない。 */
@@ -162,7 +163,7 @@ export function createForm<V extends object>(options: FormOptions<V>): Form<V> {
 		get submitError() {
 			return data.value.submitError;
 		},
-		set: (name, value) => {
+		set: (name, value) => untracked(() => {
 			const changes: Partial<V> = { ...data.value.changes };
 
 			changes[name] = value;
@@ -173,14 +174,15 @@ export function createForm<V extends object>(options: FormOptions<V>): Form<V> {
 			if (data.value.validated) {
 				update({ errors: check(currentValues()) });
 			}
-		},
-		reset: (initial) => {
+		}),
+		reset: (initial) => untracked(() => {
 			const { replaced, generation } = data.value;
 			const next = initial ?? initialValues();
 
 			data.value = emptyData(next, replaced || initial !== undefined, generation + 1);
-		},
-		validate,
-		submit,
+		}),
+		// 最初の await より前の読み取りも、呼び出し元に購読させない。
+		validate: () => untracked(validate),
+		submit: () => untracked(submit),
 	};
 }
