@@ -155,7 +155,7 @@ export default function App() {
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
 
-ストアに提出するファイルは `ruvo build android --release` と `ruvo build ios --release` で作る（`docs/use/release.md`）。アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決める（`docs/use/app-signing.md`）。
+ストアに提出するファイルは `ruvo build android --release` と `ruvo build ios --release` で作る（`docs/use/release.md`）。アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決め、対象ごとの値や iOS の許可の説明は `ios` などの欄に書く（`docs/use/app-signing.md`）。
 
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
 

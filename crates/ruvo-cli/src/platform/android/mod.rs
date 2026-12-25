@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
+use crate::config::Orientation;
 use crate::config::{Config, WidgetSize};
 use crate::native::{NativeCode, dependencies, jvm, reuse};
 use crate::signing::AndroidRelease;
@@ -155,16 +156,50 @@ impl CodeFiles {
 			.map(std::fs::read_to_string)
 			.collect::<std::io::Result<Vec<_>>>()?;
 
-		for name in jvm::permissions(&texts) {
-			let line = format!("<uses-permission android:name=\"{name}\" />");
-
-			if !manifest.contains(&format!("\"{name}\"")) {
-				*manifest =
-					manifest.replacen("<application", &format!("{line}\n\t<application"), 1);
-			}
-		}
-
+		add_permissions(manifest, &jvm::permissions(&texts));
 		Ok(())
+	}
+}
+
+/// 画面の向きと meta-data を書く。
+fn add_settings(
+	manifest: &mut String,
+	orientation: Option<Orientation>,
+	meta_data: &std::collections::BTreeMap<String, String>,
+) {
+	if let Some(orientation) = orientation {
+		let value = match orientation {
+			Orientation::Portrait => "portrait",
+			Orientation::Landscape => "sensorLandscape",
+		};
+
+		*manifest = manifest.replacen(
+			"android:name=\".MainActivity\"",
+			&format!("android:name=\".MainActivity\"\n\t\t\tandroid:screenOrientation=\"{value}\""),
+			1,
+		);
+	}
+
+	for (name, value) in meta_data {
+		let line = format!(
+			"<meta-data android:name=\"{}\" android:value=\"{}\" />",
+			crate::package::escape(name),
+			crate::package::escape(value)
+		);
+
+		*manifest = manifest.replacen("</application>", &format!("\t{line}\n\t</application>"), 1);
+	}
+}
+
+/// マニフェストにまだない権限を足す。
+fn add_permissions(manifest: &mut String, names: &[impl std::fmt::Display]) {
+	for name in names {
+		let name = name.to_string();
+		let line = format!("<uses-permission android:name=\"{name}\" />");
+
+		if !manifest.contains(&format!("\"{name}\"")) {
+			*manifest = manifest.replacen("<application", &format!("{line}\n\t<application"), 1);
+		}
 	}
 }
 
@@ -370,6 +405,7 @@ impl Driver for Android {
 				&ruvo_android_package::widget_receivers(&widgets),
 			);
 
+		add_permissions(&mut manifest, app.uses_permissions);
 		let res = tempfile::tempdir()?;
 		let code_dex = tempfile::tempdir()?;
 		let files = match app.code {
@@ -404,12 +440,11 @@ impl Driver for Android {
 		let shell = source.join("crates").join(SHELL_PACKAGE);
 		let dex = artifact.join("classes.dex");
 
-		if let Some(release) = &self.release {
-			manifest = manifest.replace(
-				"android:versionCode=\"1\"",
-				&format!("android:versionCode=\"{}\"", release.build_number),
-			);
-		}
+		manifest = manifest.replace(
+			"android:versionCode=\"1\"",
+			&format!("android:versionCode=\"{}\"", app.build_number),
+		);
+		add_settings(&mut manifest, app.orientation, app.meta_data);
 
 		let packaged = PackagedApp {
 			script: app.js.as_bytes(),

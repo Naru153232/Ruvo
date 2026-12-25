@@ -33,7 +33,6 @@ pub struct AndroidRelease {
 	pub key_password_env: &'static str,
 	/// bundletool の jar。なければ `bundletool` コマンドを使う。
 	pub bundletool: Option<PathBuf>,
-	pub build_number: u32,
 }
 
 /// IPA の署名に使うもの。
@@ -153,7 +152,6 @@ impl Release {
 					store_password_env: STORE_PASSWORD,
 					key_password_env,
 					bundletool: env::var_os("RUVO_BUNDLETOOL").map(PathBuf::from),
-					build_number,
 				}))
 			}
 			Platform::Ios => {

@@ -4,7 +4,83 @@
 export type Platform = "ios" | "android" | "web" | "macos" | "windows" | "linux" | "headless";
 
 /** 秘密鍵や署名情報を含めず、リテラルだけで共有できるプロジェクトの設定。 */
+/** 対象ごとの欄で、共通の値を置き換えられる項目。 */
+interface Overrides {
+	appId?: string;
+	name?: string;
+	version?: string;
+	/** ストアと OS が新旧を比べる通し番号。提出のたびに増やす。 */
+	buildNumber?: number;
+	icon?: string;
+}
+
+/** 許可の画面に出す説明。書いた機能だけを置き換える。 */
+export interface PermissionMessages {
+	camera?: string;
+	location?: string;
+	faceId?: string;
+	contacts?: string;
+	calendar?: string;
+	reminders?: string;
+	photos?: string;
+	photosAdd?: string;
+	motion?: string;
+}
+
+/** Info.plist の項目。よく使う名前は補完に出る。ほかの名前も書ける。 */
+export interface InfoPlist {
+	NSMicrophoneUsageDescription?: string;
+	NSSpeechRecognitionUsageDescription?: string;
+	NSBluetoothAlwaysUsageDescription?: string;
+	NSLocalNetworkUsageDescription?: string;
+	NSLocationAlwaysAndWhenInUseUsageDescription?: string;
+	NSUserTrackingUsageDescription?: string;
+	NSAppleMusicUsageDescription?: string;
+	NSHealthShareUsageDescription?: string;
+	NSHealthUpdateUsageDescription?: string;
+	NFCReaderUsageDescription?: string;
+	ITSAppUsesNonExemptEncryption?: boolean;
+	UIBackgroundModes?: readonly string[];
+	UIFileSharingEnabled?: boolean;
+	UIRequiresFullScreen?: boolean;
+	UIStatusBarHidden?: boolean;
+	LSApplicationCategoryType?: string;
+	LSApplicationQueriesSchemes?: readonly string[];
+	[key: string]: string | boolean | readonly string[] | undefined;
+}
+
+type Splash = { image?: string; backgroundColor?: string };
+type Orientation = "portrait" | "landscape";
+
 export interface Config {
+	ios?: Overrides & {
+		splash?: Splash;
+		orientation?: Orientation;
+		signing?: { identity?: string; provisioningProfile?: string; widgetProvisioningProfile?: string };
+		permissions?: PermissionMessages;
+		infoPlist?: InfoPlist;
+	};
+	android?: Overrides & {
+		splash?: Splash;
+		orientation?: Orientation;
+		signing?: { keystore?: string; keyAlias?: string };
+		/** マニフェストに足す権限。例: `"android.permission.VIBRATE"`。 */
+		usesPermissions?: readonly string[];
+		/** マニフェストの meta-data。 */
+		metaData?: Readonly<Record<string, string>>;
+	};
+	macos?: Overrides & {
+		signing?: { identity?: string };
+		permissions?: PermissionMessages;
+		infoPlist?: InfoPlist;
+	};
+	windows?: Overrides & { signing?: { thumbprint?: string } };
+	web?: Overrides & {
+		/** 配布版の index.html の言語、説明、テーマの色。 */
+		lang?: string;
+		description?: string;
+		themeColor?: string;
+	};
 	name?: string;
 	version?: string;
 	appId?: string;
@@ -39,17 +115,7 @@ export interface Config {
 		/** 概算の位置を使う。省略しても同じ。指定するときはアプリ専用の appId が必要。 */
 		location?: "approximate";
 		/** 許可の画面に出す説明を、iOS と macOS の配布版で置き換える。 */
-		messages?: {
-			camera?: string;
-			location?: string;
-			faceId?: string;
-			contacts?: string;
-			calendar?: string;
-			reminders?: string;
-			photos?: string;
-			photosAdd?: string;
-			motion?: string;
-		};
+		messages?: PermissionMessages;
 	};
 	/** ホーム画面などに置くウィジェット。中身は ruvo/widgets で送る。8 個まで。 */
 	widgets?: readonly {
@@ -64,7 +130,7 @@ export interface Config {
 	 * iOS と macOS の Info.plist に足す項目。自分で書いた Swift のコードが OS の許可を求めるときに、
 	 * `NSMicrophoneUsageDescription` などの説明を書く。
 	 */
-	infoPlist?: Readonly<Record<string, string | boolean | readonly string[]>>;
+	infoPlist?: InfoPlist;
 	/**
 	 * 自分で書いたネイティブコードが使う外部ライブラリ。書いたアプリだけが取得する。
 	 */

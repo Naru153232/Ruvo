@@ -62,6 +62,11 @@ export default defineConfig({{
 	appId: \"com.ruvo.{id}\",
 	name: \"{title}\",
 	version: \"0.1.0\",
+	buildNumber: 1,
+
+	// ios: {{ permissions: {{ camera: \"...\" }}, infoPlist: {{ NSMicrophoneUsageDescription: \"...\" }} }},
+	// android: {{ orientation: \"portrait\" }},
+	// web: {{ description: \"...\" }},
 
 	// {}
 	// signing: {{

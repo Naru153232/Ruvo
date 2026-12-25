@@ -28,6 +28,7 @@ use ruvo_compiler::{
 use sha2::{Digest, Sha256};
 
 use crate::config::Config;
+use crate::platform::Platform;
 
 /// デスクトップのバックグラウンド処理を使うモジュール。
 const BACKGROUND: &str = "ruvo/background-tasks";
@@ -39,7 +40,24 @@ pub struct NativeCode {
 	/// macOS では、バックグラウンド処理も Swift のライブラリに入れる。
 	pub background: bool,
 	/// 設定で Info.plist に足す項目。開発用のアプリにも書く。
-	pub info_plist: serde_json::Map<String, serde_json::Value>,
+	pub ios_info_plist: serde_json::Map<String, serde_json::Value>,
+	pub macos_info_plist: serde_json::Map<String, serde_json::Value>,
+}
+
+/// 開発用のアプリに書く Info.plist の項目。infoPlist の指定は、説明の置き換えより優先する。
+fn development_plist(
+	root: &Path,
+	platform: Platform,
+) -> Result<serde_json::Map<String, serde_json::Value>> {
+	let config = Config::load_for(root, Some(platform))?;
+	let macos = platform == Platform::Macos;
+	let mut values = config.info_plist;
+
+	for (key, text) in crate::platform::permission_overrides(&config.permissions.messages, macos) {
+		values.entry(key).or_insert_with(|| text.into());
+	}
+
+	Ok(values)
 }
 
 /// ネイティブコードの選び直しに関わるモジュールの id か。
@@ -62,7 +80,8 @@ impl NativeCode {
 			root: root.to_owned(),
 			units: Vec::new(),
 			background: false,
-			info_plist: Config::load(root)?.info_plist,
+			ios_info_plist: development_plist(root, Platform::Ios)?,
+			macos_info_plist: development_plist(root, Platform::Macos)?,
 		};
 
 		for id in ids {

@@ -25,6 +25,14 @@ try {
 	assert.equal(spawnSync(cli, ["init", app], { encoding: "utf8" }).status, 0);
 	assert.equal(readFileSync(config, "utf8"), own);
 
+	// 対象の欄の誤りは、その対象をビルドしなくても知らせる。
+	writeFileSync(config, 'export default { ios: { lang: "en" } };\n');
+	const wrong = spawnSync(cli, ["build", "web", "--root", app], { encoding: "utf8" });
+
+	assert.notEqual(wrong.status, 0);
+	assert.match(wrong.stdout + wrong.stderr, /ios\.lang/);
+	writeFileSync(config, own);
+
 	if (process.platform === "win32") {
 		const result = spawnSync(cli, ["build", "windows", "--root", app], { encoding: "utf8" });
 

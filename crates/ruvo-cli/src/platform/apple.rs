@@ -60,6 +60,7 @@ fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static st
 	let mut values = vec![
 		("CFBundleIdentifier", data.identifier.to_owned()),
 		("CFBundleShortVersionString", data.version.to_owned()),
+		("CFBundleVersion", data.build_number.to_string()),
 		("CFBundleName", data.name.to_owned()),
 		("CFBundleDisplayName", data.name.to_owned()),
 	];
@@ -181,6 +182,11 @@ mod tests {
 				info_plist: &Default::default(),
 				messages: &Default::default(),
 				widgets: &[],
+				uses_permissions: &[],
+				web: &Default::default(),
+				build_number: 1,
+				orientation: None,
+				meta_data: &Default::default(),
 				resources: Vec::new(),
 				branding: Default::default(),
 			};
