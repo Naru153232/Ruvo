@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use velix_platform::{JsEngine, NodeId, Platform, TextSystem};
 
 use crate::engine::Engine;
+use crate::overflow::starts_at_end;
 use crate::tree::{Content, Node, Tree};
 
 /// 配置の後にまとめて送る通知と、前に知らせた大きさ。
@@ -32,7 +33,7 @@ pub(crate) struct Anchor {
 	container: NodeId,
 	row: NodeId,
 	horizontal: bool,
-	/// スクロール位置から見た行の先頭。
+	/// 並びの始まりから数えた、スクロール位置から見た行の先頭。
 	offset: f32,
 }
 
@@ -41,6 +42,33 @@ fn prop<'a>(node: &'a Node, name: &str) -> Option<&'a Value> {
 	match &node.content {
 		Content::Element(data) => data.props.get(name),
 		Content::Text(_) => None,
+	}
+}
+
+/// 並びの始まりから見た、スクロールの位置を返す。逆向きに並べた要素では負の値の符号を変える。
+fn scroll_from_start(container: &Node, horizontal: bool) -> f32 {
+	let [from_right, from_bottom] = starts_at_end(&container.style);
+	let scroll = container.layout.scroll;
+	let (at, reversed) = match horizontal {
+		true => (scroll.x, from_right),
+		false => (scroll.y, from_bottom),
+	};
+
+	if reversed { -at } else { at }
+}
+
+/// 並びの始まりの端から行までの距離と、行の大きさを返す。
+fn row_span(container: &Node, row: &Node, horizontal: bool) -> (f32, f32) {
+	let [from_right, from_bottom] = starts_at_end(&container.style);
+	let (outer, rect) = (container.layout.rect, row.layout.rect);
+	let (start, size, whole, reversed) = match horizontal {
+		true => (rect.x, rect.width, outer.width, from_right),
+		false => (rect.y, rect.height, outer.height, from_bottom),
+	};
+
+	match reversed {
+		true => (whole - start - size, size),
+		false => (start, size),
 	}
 }
 
@@ -53,11 +81,7 @@ pub(crate) fn anchors(tree: &Tree) -> Vec<Anchor> {
 			continue;
 		};
 		let horizontal = axis == "x";
-		let scroll = if horizontal {
-			node.layout.scroll.x
-		} else {
-			node.layout.scroll.y
-		};
+		let scroll = scroll_from_start(node, horizontal);
 
 		// 先頭にいるときは、中身が変わっても先頭を見せる。
 		if scroll <= 0.0 {
@@ -73,12 +97,7 @@ pub(crate) fn anchors(tree: &Tree) -> Vec<Anchor> {
 				continue;
 			}
 
-			let rect = child.layout.rect;
-			let (start, size) = if horizontal {
-				(rect.x, rect.width)
-			} else {
-				(rect.y, rect.height)
-			};
+			let (start, size) = row_span(node, child, horizontal);
 
 			// 追加したばかりの行はまだ大きさがないため、基準にしない。
 			if size > 0.0 && start + size > scroll {
@@ -100,25 +119,29 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 基準の行が同じ位置に見えるように、スクロール位置を直す。
 	pub(crate) fn restore_anchors(&mut self, anchors: Vec<Anchor>) {
 		for anchor in anchors {
-			let Some(row) = self.tree.get(anchor.row) else {
+			let (Some(container), Some(row)) =
+				(self.tree.get(anchor.container), self.tree.get(anchor.row))
+			else {
 				continue;
 			};
-			let rect = row.layout.rect;
-			let start = if anchor.horizontal { rect.x } else { rect.y };
+			let (start, _) = row_span(container, row, anchor.horizontal);
 			let next = (start - anchor.offset).max(0.0);
+
+			if next == scroll_from_start(container, anchor.horizontal) {
+				continue;
+			}
+
+			let [from_right, from_bottom] = starts_at_end(&container.style);
 			let Some(node) = self.tree.get_mut(anchor.container) else {
 				continue;
 			};
-			let scroll = if anchor.horizontal {
-				&mut node.layout.scroll.x
-			} else {
-				&mut node.layout.scroll.y
+			let (scroll, reversed) = match anchor.horizontal {
+				true => (&mut node.layout.scroll.x, from_right),
+				false => (&mut node.layout.scroll.y, from_bottom),
 			};
 
-			if *scroll != next {
-				*scroll = next;
-				self.measures.scrolls.push(anchor.container);
-			}
+			*scroll = if reversed { -next } else { next };
+			self.measures.scrolls.push(anchor.container);
 		}
 	}
 

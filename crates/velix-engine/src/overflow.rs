@@ -136,7 +136,7 @@ impl Bounds {
 }
 
 /// 横と縦のそれぞれで、右端と下端を始まりとして、左と上へスクロールするかを返す。
-fn starts_at_end(style: &Style) -> [bool; 2] {
+pub fn starts_at_end(style: &Style) -> [bool; 2] {
 	let (layout, rtl) = (&style.layout, style.text.rtl);
 
 	if layout.display != Display::Flex {

@@ -16,6 +16,8 @@ use crate::overflow::Bounds;
 struct Flow {
 	row: bool,
 	reverse: bool,
+	/// 右から左の向きか。置いた後に `mirror` が左右を裏返す。
+	rtl: bool,
 	block: bool,
 	/// ブロックの子に `inline-block` などがあり、行に並べる。
 	lines: bool,
@@ -130,6 +132,7 @@ impl Flow {
 		Self {
 			row,
 			reverse: !block && reverse,
+			rtl,
 			block,
 			lines: false,
 			wrap: if block { Wrap::NoWrap } else { style.wrap },
@@ -179,6 +182,10 @@ impl Flow {
 	fn margins(&self, style: &LayoutStyle) -> [[Option<f32>; 2]; 2] {
 		let side = |side: usize| style.margin[side].map(|length| length.resolve(self.width()));
 		let (mut x, mut y) = ([side(3), side(1)], [side(0), side(2)]);
+
+		if self.rtl {
+			x.reverse();
+		}
 
 		if self.block {
 			y = y.map(|margin| margin.or(Some(0.0)));
@@ -792,10 +799,14 @@ impl Layouter<'_> {
 		let margin = |side: usize| {
 			style.margin[side].map_or(0.0, |margin| margin.resolve(inner[0].unwrap_or(0.0)))
 		};
+		let (left, right) = match self.tree.nodes[&id].style.text.rtl {
+			true => (margin(1), margin(3)),
+			false => (margin(3), margin(1)),
+		};
 		let reach = Bounds {
-			left: rect.x - margin(3),
+			left: rect.x - left,
 			top: rect.y - margin(0),
-			right: rect.right() + margin(1),
+			right: rect.right() + right,
 			bottom: rect.bottom() + margin(2),
 		};
 

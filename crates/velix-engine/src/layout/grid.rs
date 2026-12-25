@@ -458,12 +458,19 @@ impl Layouter<'_> {
 			bottom: edges.side(0) + rows.end(),
 		};
 		let mut first: Option<((usize, bool, usize), f32)> = None;
+		let rtl = self.tree.nodes[&id].style.text.rtl;
 
 		for child in children {
 			let (left, width) = columns.area(child.area[0]);
 			let (top, height) = rows.area(child.area[1]);
 			let inner = [Some(width), Some(height)];
-			let margins = [child.margins(0, width), child.margins(1, width)];
+			let mut margins = [child.margins(0, width), child.margins(1, width)];
+
+			// 置いた後に左右を裏返すので、余白も入れ替えておく。
+			if rtl {
+				margins[0].reverse();
+			}
+
 			let own = self.grid_item_height(id, child, inner);
 			let own = own.or_else(|| {
 				let room = (height - sum(margins[1])).max(0.0);
