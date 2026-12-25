@@ -240,6 +240,17 @@ pub fn compiler_cache(root: &Path) -> PathBuf {
 	root.join(".ruvo/cache/compiler")
 }
 
+/// アプリに入る npm パッケージの、確認した方がよい処理を知らせる。ビルドは止めない。
+fn report_packages(compiler: &Compiler) {
+	for package in compiler.package_report() {
+		eprintln!("Check this package: {} {}", package.name, package.version);
+
+		for (finding, file) in package.findings {
+			eprintln!("  - {finding} [{file}]");
+		}
+	}
+}
+
 /// 設定ファイルの構文が壊れていると、後に並ぶ型エラーは原因ではないので、設定の行だけを返す。
 fn type_errors(output: &str) -> String {
 	let config: Vec<&str> = output
@@ -327,6 +338,7 @@ fn validate(
 	eprint!("{output}");
 
 	crate::styles::report(&root, &update.styles);
+	report_packages(&compiler);
 	eprintln!(
 		"Check passed • {} modules, {} CSS files",
 		update.modules.len(),

@@ -46,7 +46,7 @@ pub(crate) fn is_css(id: &str) -> bool {
 
 /// `importer` に書かれた指定子を id にする。
 pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {
-	if is_sdk(specifier) {
+	if is_sdk(specifier) || crate::builtins::is_builtin(specifier) {
 		return Ok(specifier.to_string());
 	}
 
@@ -70,7 +70,28 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 			));
 		}
 
-		return packages::resolve(root, importer, specifier).and_then(supported);
+		if !crate::barrel::is_package(importer) {
+			return packages::resolve(root, importer, specifier).and_then(supported);
+		}
+
+		if let Some(replaced) = packages::replaced(root, importer, specifier) {
+			return Ok(replaced);
+		}
+
+		// 同じ名前のパッケージが入っていれば、Node.js の代わりより優先する。
+		return packages::resolve(root, importer, specifier)
+			.or_else(|error| {
+				crate::builtins::substitute(specifier)
+					.map(str::to_string)
+					.ok_or(error)
+			})
+			.and_then(|id| {
+				if crate::builtins::is_builtin(&id) {
+					Ok(id)
+				} else {
+					supported(id)
+				}
+			});
 	}
 
 	let folder = importer.rsplit_once('/').map_or("", |(folder, _)| folder);
@@ -78,6 +99,12 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 		.ok_or_else(|| format!("\"{specifier}\" points outside the project"))?;
 
 	if let Some(found) = probe(root, &base) {
+		if crate::barrel::is_package(importer)
+			&& let Some(replaced) = packages::replaced(root, importer, &found)
+		{
+			return Ok(replaced);
+		}
+
 		return supported(found);
 	}
 

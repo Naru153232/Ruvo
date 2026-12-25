@@ -14,7 +14,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod assets;
+mod audit;
 mod barrel;
+mod builtins;
 mod cache;
 mod captures;
 mod commonjs;
@@ -24,6 +26,7 @@ mod css_modules;
 mod css_url;
 mod diagnostics;
 mod entry;
+mod environment;
 mod expressions;
 mod json;
 mod keys;
@@ -45,6 +48,7 @@ mod update;
 
 use update::State;
 
+pub use audit::PackageReport;
 pub use cache::{CacheStats, DEFAULT_CACHE_LIMIT};
 pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
 pub use native_code::{
@@ -146,6 +150,13 @@ impl Compiler {
 	/// 直前に成功した変換の JSX 集計。型消去や関数への変換を行う前に解析する。
 	pub fn ui_summary(&self) -> Option<&UiReport> {
 		self.sent.as_ref().map(|state| &state.ui)
+	}
+
+	/// 直前に成功した変換でアプリに入る npm パッケージの、確認が必要な処理を返す。
+	pub fn package_report(&self) -> Vec<PackageReport> {
+		let modules = self.sent.iter().flat_map(|state| &state.modules);
+
+		audit::inspect(&self.root, modules.map(|module| module.id.as_str()))
 	}
 
 	/// (再)接続した Engine に送る、最後に成功した内容の全件。

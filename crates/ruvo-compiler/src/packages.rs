@@ -12,7 +12,8 @@ use crate::resolve::{join, local_file, probe};
 
 /// `exports` で選ぶ条件。ES モジュールの入口がなければ CommonJS の `require` を使う。
 /// `solid` は、DOM を直接作るコードへ変換する前の JSX を指す。
-const CONDITIONS: [&str; 5] = ["ruvo", "solid", "import", "require", "default"];
+/// `browser` は、Node.js の機能を使わない版を選ぶために `import` より先にする。
+const CONDITIONS: [&str; 6] = ["ruvo", "solid", "browser", "import", "require", "default"];
 
 /// `importer` に近い `node_modules` から順に `specifier` を探して id を返す。
 pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {
@@ -92,7 +93,7 @@ fn in_package(
 		}
 		_ if !subpath.is_empty() => probe(root, &inside(subpath)?),
 		_ => {
-			let main = ["module", "main"]
+			let main = ["browser", "module", "main"]
 				.iter()
 				.find_map(|key| manifest.get(key)?.as_str());
 
@@ -100,7 +101,58 @@ fn in_package(
 		}
 	};
 
-	found.ok_or_else(|| missing(specifier))
+	let found = found.ok_or_else(|| missing(specifier))?;
+
+	Ok(substituted(root, package, &manifest, &found).unwrap_or(found))
+}
+
+/// パッケージ内の `importer` が読む `target` を、`browser` の指定で置き換える。
+/// `target` はパッケージ名か、解決済みのファイルの id。
+pub(crate) fn replaced(root: &Path, importer: &str, target: &str) -> Option<String> {
+	let mut folder = importer;
+
+	while let Some((parent, _)) = folder.rsplit_once('/') {
+		folder = parent;
+
+		if folder.ends_with("node_modules") {
+			return None;
+		}
+
+		let metadata = format!("{folder}/package.json");
+		let Ok(path) = local_file(root, &metadata) else {
+			continue;
+		};
+		let manifest: Value = serde_json::from_str(&fs::read_to_string(path).ok()?).ok()?;
+
+		// 中の `{"type": "module"}` だけの package.json は、パッケージの境目ではない。
+		if manifest.get("name").is_none() {
+			continue;
+		}
+
+		return substituted(root, folder, &manifest, target);
+	}
+
+	None
+}
+
+/// `browser` の対応表にある置き換え先。`false` は中身のないモジュールにする。
+fn substituted(root: &Path, package: &str, manifest: &Value, target: &str) -> Option<String> {
+	let map = manifest.get("browser")?.as_object()?;
+	let value = map.iter().find_map(|(key, value)| {
+		let is_match = match key.strip_prefix("./") {
+			Some(path) => probe(root, &join(package, path)?).as_deref() == Some(target),
+			None => key == target,
+		};
+
+		is_match.then_some(value)
+	})?;
+
+	match value {
+		Value::Bool(false) => Some(crate::builtins::EMPTY.to_string()),
+		Value::String(path) if path.starts_with('.') => probe(root, &join(package, path)?),
+		Value::String(name) => resolve(root, &format!("{package}/package.json"), name).ok(),
+		_ => None,
+	}
 }
 
 /// `exports` の中で `subpath` に対応するファイル。`./a/*` の形にも対応する。
