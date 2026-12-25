@@ -8,8 +8,8 @@ import Foundation
 import UIKit
 #endif
 
-typealias DoneFunction = @convention(c) (UInt64, Int32, UnsafePointer<CChar>?) -> Void
-typealias EventFunction = @convention(c) (
+public typealias DoneFunction = @convention(c) (UInt64, Int32, UnsafePointer<CChar>?) -> Void
+public typealias EventFunction = @convention(c) (
 	UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?
 ) -> Void
 
