@@ -41,7 +41,7 @@ export default function App() {
 | 名前 | 内容 |
 |---|---|
 | `useState` | `[値, 更新する関数]` |
-| `useReducer(reducer, 初期値)` | `[値, dispatch]` |
+| `useReducer(reducer, 初期値, init?)` | `[値, dispatch]`。`dispatch` は描画をまたいで同じ関数。`init` があれば `init(初期値)` が最初の値 |
 | `useEffect(fn, deps?)` | 描画の後の処理。戻り値で後片付け |
 | `useRef(初期値)` | `{ current }`。書き換えても描き直さない |
 | `useMemo(fn, deps)` / `useCallback(fn, deps)` | `deps` が変わるまで同じ結果 |

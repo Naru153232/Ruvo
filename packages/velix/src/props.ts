@@ -1,17 +1,26 @@
 // JSX の属性を Engine へ送る値に変える。
 import type { Pass, PropValue } from "velix/runtime";
 
+// CSS の名前で持つ。`zIndex` と `z-index` のどちらの書き方も同じ扱いになる。
 const UNITLESS = new Set([
-	"animationIterationCount",
-	"aspectRatio",
+	"animation-iteration-count",
+	"aspect-ratio",
 	"flex",
-	"flexGrow",
-	"flexShrink",
-	"fontWeight",
-	"lineHeight",
+	"flex-grow",
+	"flex-shrink",
+	"font-weight",
+	"grid-area",
+	"grid-column",
+	"grid-column-end",
+	"grid-column-start",
+	"grid-row",
+	"grid-row-end",
+	"grid-row-start",
+	"line-height",
 	"opacity",
 	"order",
-	"zIndex",
+	"scale",
+	"z-index",
 ]);
 
 /** 簡略化した属性(仕様書14章)。`style` の宣言へ変えるので、そのままは送らない。 */
@@ -40,7 +49,7 @@ function propValue(name: string, value: unknown): PropValue {
 
 				const css = k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-				return `${css}: ${typeof v === "number" && v !== 0 && !UNITLESS.has(k) ? `${v}px` : v}`;
+				return `${css}: ${typeof v === "number" && v !== 0 && !UNITLESS.has(css) ? `${v}px` : v}`;
 			})
 			.join("; ");
 	}

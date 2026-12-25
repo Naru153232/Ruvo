@@ -3,6 +3,7 @@
 // 表示だけの部品に限る。
 import { jsx } from "velix/jsx-runtime";
 import type { Child, Component as VelixComponent, ElementProps, VNode } from "velix/jsx-runtime";
+import { untracked } from "velix/reactive";
 import * as hooks from "velix/state";
 import type { Context } from "velix/state";
 
@@ -34,13 +35,13 @@ export function createSignal<T>(
 
 	return [
 		() => cell.value,
-		(next) => {
+		(next) => untracked(() => {
 			cell.value = typeof next === "function"
 				? (next as (previous: T) => T)(cell.value)
 				: next;
 
 			return cell.value;
-		},
+		}),
 	];
 }
 
@@ -70,9 +71,9 @@ export function onCleanup(work: () => void): void {
 	hooks.useEffect(() => work, []);
 }
 
-/** 依存に加えずに読む。部品は状態ごとに評価し直すので、そのまま呼ぶ。 */
+/** 依存に加えずに読む。 */
 export function untrack<T>(work: () => T): T {
-	return work();
+	return untracked(work);
 }
 
 /** 部品の間で値を届ける入れ物を作る。 */

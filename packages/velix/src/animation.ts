@@ -2,6 +2,7 @@
  * 数値の状態を時刻に応じて更新する。複数の値は一つのフレームでまとめて反映する。
  * CSS のアニメーションはこの経路を通さず Rust が描画時に計算する。
  */
+import { untracked } from "velix/reactive";
 import { batch, runtime } from "velix/runtime";
 import type { Engine, State } from "velix/runtime";
 
@@ -128,8 +129,13 @@ export function motionCleanup(value: State<unknown>): (() => void) | undefined {
 	return current.get(value)?.handle.cancel;
 }
 
-/** 同じ状態の古い動作を終了し、途中の値から新しい動作を始める。 */
+/** 呼び出し元の effect を、動かす状態に購読させずに始める。 */
 function start(value: State<number>, to: number, sample: Sample): AnimationHandle {
+	return untracked(() => begin(value, to, sample));
+}
+
+/** 同じ状態の古い動作を終了し、途中の値から新しい動作を始める。 */
+function begin(value: State<number>, to: number, sample: Sample): AnimationHandle {
 	if (disposed) {
 		throw new Error("破棄されたモジュールからは補間を始められません");
 	}
@@ -223,7 +229,13 @@ function start(value: State<number>, to: number, sample: Sample): AnimationHandl
 		value.value = last;
 	}
 
-	const handle = { cancel, finish, pause, resume };
+	// ハンドルも effect から呼べるので、状態の読み取りを購読させない。
+	const handle = {
+		cancel,
+		finish: () => untracked(finish),
+		pause,
+		resume: () => untracked(resume),
+	};
 	const item: Motion = { handle, elapsed: 0, previous: 0, step };
 
 	current.set(value, item);
