@@ -245,10 +245,10 @@ Xcode の版を読めません	Cannot read the Xcode version
 Xcode のビルド番号を読めません	Cannot read the Xcode build number
 {name} を実行できません。Xcode をインストールしてください	Cannot run {}. Install Xcode
 {name} が失敗しました。{}	{} failed. {}
-macos は macOS 上でのみ実行できます	macos can only run on macOS
+macOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください	Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac
 linux は Linux 上でのみ実行できます	linux can only run on Linux
 windows は Windows 上でのみ実行できます	windows can only run on Windows
-ios は macOS 上でのみ実行できます	ios can only run on macOS
+iOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください	Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac
 ビルドした wasm がありません	There is no built wasm
 Web ホストの {name} がありません	The web host file {} is missing
 Web ホストの media.js がありません	The web host media.js is missing

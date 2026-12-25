@@ -130,33 +130,54 @@ impl Platform {
 		}
 	}
 
+	/// この PC の OS で作れる対象かを調べる。時間のかかる処理より前に呼ぶ。
+	pub fn check_host(self) -> Result<()> {
+		self.check_os(std::env::consts::OS)
+	}
+
+	/// OS の名前を受け取り、ほかの OS での結果もテストできるようにする。
+	fn check_os(self, os: &str) -> Result<()> {
+		match self {
+			Platform::Ios if os != "macos" => bail!(
+				"iOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください"
+			),
+			Platform::Macos if os != "macos" => bail!(
+				"macOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください"
+			),
+			Platform::Linux if os != "linux" => bail!("linux は Linux 上でのみ実行できます"),
+			Platform::Windows if os != "windows" => {
+				bail!("windows は Windows 上でのみ実行できます")
+			}
+			_ => Ok(()),
+		}
+	}
+
 	/// 対応していればドライバーを返す。
 	pub fn driver(self, options: Option<&LaunchOptions>) -> Result<Box<dyn Driver>> {
 		let desktop = |package| Box::new(desktop::Desktop::new(self.name(), package));
 
+		self.check_host()?;
+
 		match self {
-			Platform::Macos if cfg!(target_os = "macos") => Ok(desktop("ruvo-shell-macos")),
-			Platform::Macos => bail!("macos は macOS 上でのみ実行できます"),
-			Platform::Linux if cfg!(target_os = "linux") => Ok(desktop("ruvo-shell-linux")),
-			Platform::Linux => bail!("linux は Linux 上でのみ実行できます"),
-			Platform::Windows if cfg!(windows) => Ok(desktop("ruvo-shell-windows")),
-			Platform::Windows => bail!("windows は Windows 上でのみ実行できます"),
+			Platform::Macos => Ok(desktop("ruvo-shell-macos")),
+			Platform::Linux => Ok(desktop("ruvo-shell-linux")),
+			Platform::Windows => Ok(desktop("ruvo-shell-windows")),
 			Platform::Headless => Ok(desktop("ruvo-shell-headless")),
 			Platform::Web => Ok(Box::new(web::Web)),
 			Platform::Android => Ok(Box::new(android::Android::new(options)?)),
-			Platform::Ios if cfg!(target_os = "macos") => Ok(Box::new(ios::Ios { release: None })),
-			Platform::Ios => bail!("ios は macOS 上でのみ実行できます"),
+			Platform::Ios => Ok(Box::new(ios::Ios { release: None })),
 		}
 	}
 
 	/// ストア向けのドライバー。端末の起動はしない。
 	pub fn release_driver(self, release: &Release) -> Result<Box<dyn Driver>> {
+		self.check_host()?;
+
 		match release {
 			Release::Android(release) => Ok(Box::new(android::Android::release(release.clone())?)),
-			Release::Ios(release) if cfg!(target_os = "macos") => Ok(Box::new(ios::Ios {
+			Release::Ios(release) => Ok(Box::new(ios::Ios {
 				release: Some(release.clone()),
 			})),
-			Release::Ios(_) => bail!("ios は macOS 上でのみ実行できます"),
 		}
 	}
 }
@@ -167,5 +188,34 @@ pub fn host_platform() -> Platform {
 		Platform::Macos
 	} else {
 		Platform::Web
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::Platform;
+
+	/// Apple の対象は Mac 以外で止まり、Mac と Xcode が要ることを伝える。
+	#[test]
+	fn apple_targets_need_a_mac() {
+		for platform in [Platform::Ios, Platform::Macos] {
+			assert!(platform.check_os("macos").is_ok());
+
+			for os in ["windows", "linux"] {
+				let error = platform.check_os(os).unwrap_err().to_string();
+
+				assert!(error.contains("Xcode を入れた Mac が必要です"), "{error}");
+			}
+		}
+	}
+
+	/// Android と Web は、どの OS でも選べる。
+	#[test]
+	fn portable_targets_work_on_every_os() {
+		for platform in [Platform::Android, Platform::Web, Platform::Headless] {
+			for os in ["macos", "windows", "linux"] {
+				assert!(platform.check_os(os).is_ok());
+			}
+		}
 	}
 }

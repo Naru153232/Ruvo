@@ -157,6 +157,7 @@ fn run(cli: Cli) -> Result<()> {
 			let mut config = config::Config::load(&root)?;
 
 			config.check_platform(platform)?;
+			platform.check_host()?;
 			// ストア向けは形式が決まっているので、確認用の形式とは別に調べる。
 			match format.as_deref() {
 				Some(format) if release => package::check_release_format(platform, format)?,
@@ -201,9 +202,15 @@ fn run(cli: Cli) -> Result<()> {
 		}
 		Command::Version => println!("ruvo {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {
+			let platforms = config::Config::default().targets(platforms)?;
+
+			// 複数の対象の途中で止まらないよう、準備の前にすべて調べる。
+			platforms
+				.iter()
+				.try_for_each(|platform| platform.check_host())?;
 			let (source, home, toolchain, _lease) = build_env()?;
 
-			for platform in config::Config::default().targets(platforms)? {
+			for platform in platforms {
 				let driver = platform.driver(None)?;
 
 				match cache::setup(&home, &source, &toolchain, driver.as_ref())? {
@@ -226,6 +233,10 @@ fn run(cli: Cli) -> Result<()> {
 
 			last.apply(&mut options);
 			let platforms = config.targets(last.platforms(platforms, &config))?;
+
+			platforms
+				.iter()
+				.try_for_each(|platform| platform.check_host())?;
 			let (source, home, toolchain, _lease) = build_env()?;
 			let targets = platforms
 				.iter()
