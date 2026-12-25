@@ -56,8 +56,8 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 未対応 | Grid の `subgrid` |
 | 部分対応 | Grid の線の番号と `span` は 1000 まで。絶対配置の子の `grid-column` と `grid-row` は無視する |
 | 部分対応 | `display` は `flex` `grid` `block` `none` と `inline` `inline-block` `inline-flex` `inline-grid`（制限は上の行を参照） |
-| 部分対応 | `position` は `static` `relative` `absolute` `fixed`。`sticky` は上の表を参照。`fixed` は、`transform` か `filter` のある祖先があれば、画面でなくその祖先を基準にする。`position` のない親の `overflow: hidden` は、CSS と違い、中の `absolute` も切り抜く |
-| 部分対応 | `overflow` は `auto` は `scroll` と同じ。スクロールバーは描かない |
+| 部分対応 | `position` は `static` `relative` `absolute` `fixed`。`sticky` は上の表を参照。`fixed` は、`transform` か `filter` のある祖先があれば、画面でなくその祖先を基準にする。`absolute` と `fixed` の要素には、基準になる祖先より内側にある `overflow` の切り抜きとスクロールは及ばない |
+| 部分対応 | `overflow` は `auto` は `scroll` と同じ。`overflow-x: clip` と `overflow-y: clip` は、その軸だけを切り抜き、角を丸めない。スクロールバーは動かしている間だけ重ねて描く |
 | 部分対応 | `background` は 1つの色か `linear-gradient()`。位置は `%` だけで、負の値や 100% を超える値も使える。画像は未対応。枠線の内側を基準にし、枠線の下では繰り返す |
 | 部分対応 | `transform` は 2 次元だけ。種類の違う変形の間のアニメーションは、行列を分けて求める |
 | 部分対応 | `text-decoration` は `underline` と `line-through`。色と種類は未対応 |

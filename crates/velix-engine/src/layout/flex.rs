@@ -9,9 +9,7 @@ use velix_platform::{NodeId, Rect, Size, TextAlign};
 use super::intrinsic::Fit;
 use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_width};
 
-use crate::css::style::{
-	Align, Direction, Display, Justify, LayoutStyle, Outer, Overflow, Style, Wrap,
-};
+use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Outer, Style, Wrap};
 
 /// 並べ方。長さは主軸(並べる向き)と交差軸で表す。
 struct Flow {
@@ -368,11 +366,9 @@ impl Layouter<'_> {
 			base: explicit.unwrap_or(0.0),
 			edges: edges[main],
 			explicit: explicit.is_some(),
-			min: match (style.overflow_x, style.overflow_y)
-				== (Overflow::Visible, Overflow::Visible)
-			{
-				true => limits[main].0,
-				false => Some(limits[main].0.unwrap_or(0.0)),
+			min: match style.scrolls() {
+				true => Some(limits[main].0.unwrap_or(0.0)),
+				false => limits[main].0,
 			},
 			max: limits[main].1.unwrap_or(f32::INFINITY),
 			main: 0.0,
@@ -797,8 +793,13 @@ impl Layouter<'_> {
 
 				layout.rect = rect;
 
-				if style.overflow_x == Overflow::Visible {
+				let [clips_x, clips_y] = style.clip_axes();
+
+				if !clips_x {
 					reach.width = reach.width.max(rect.x + layout.extent.width);
+				}
+
+				if !clips_y {
 					reach.height = reach.height.max(rect.y + layout.extent.height);
 				}
 			}

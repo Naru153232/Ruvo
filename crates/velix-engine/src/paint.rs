@@ -49,12 +49,24 @@ pub struct Painter<'a> {
 /// 中身を描いている要素。範囲を作る要素から、内側へ順に積む。
 struct Step {
 	id: NodeId,
+	/// 切り抜きとスクロールが、描いている要素に及ぶか。
+	holds: bool,
 	/// 子の位置の原点。スクロールした分だけずれる。
 	origin: Point,
 	/// 切り抜く範囲。
 	clip: Option<Rect>,
 	/// 端より先へ引いて伸ばしているか。
 	stretched: bool,
+}
+
+/// 切り抜きとスクロールを開き直すときの、始まりの要素とその位置と枠。
+///
+/// ふつうは描いている範囲自身。外側の切り抜きが中の一部にだけ及ぶ範囲では、外側の範囲になる。
+#[derive(Clone, Copy)]
+struct Frame {
+	root: NodeId,
+	at: Point,
+	rect: Rect,
 }
 
 /// 固定された要素の、画面の左上からの位置を返す。
@@ -92,7 +104,7 @@ pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<velix_platform::Overlay>) 
 			background = node.style.paint.background;
 		}
 
-		painter.node(root, Point::default());
+		painter.node(root, Point::default(), None);
 	}
 
 	let scene = Scene {
@@ -109,8 +121,8 @@ pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<velix_platform::Overlay>) 
 }
 
 impl Painter<'_> {
-	/// 要素を、枠の左上を `at` に置いて描く。
-	fn node(&mut self, id: NodeId, at: Point) {
+	/// 要素を、枠の左上を `at` に置いて描く。`frame` は、外側の切り抜きを中で開き直すときに渡す。
+	fn node(&mut self, id: NodeId, at: Point, frame: Option<Frame>) {
 		let tree = self.tree;
 		let node = &tree.nodes[&id];
 		let style = node.style.clone();
@@ -150,11 +162,9 @@ impl Painter<'_> {
 				.push(Command::PushFilter(style.paint.filter.clone()));
 		}
 
-		if !style.text.hidden {
-			self.decorations(node, &style, rect);
-		}
+		let frame = frame.unwrap_or(Frame { root: id, at, rect });
 
-		self.contents(id, node, &style, at, rect);
+		self.contents(id, node, &style, rect, frame);
 
 		if filtered {
 			self.commands.push(Command::PopFilter);
@@ -171,24 +181,33 @@ impl Painter<'_> {
 		}
 	}
 
-	/// 中身を描く。はみ出しを隠す指定があれば切り抜く。
+	/// 背景と枠線、中身を描く。はみ出しを隠す指定があれば切り抜く。
 	///
 	/// 重ね合わせの範囲を作る要素では、奥から、負の `z-index` の段、普通の並び、残りの段の順に描く。
-	fn contents(&mut self, id: NodeId, node: &Node, style: &Style, at: Point, rect: Rect) {
+	fn contents(&mut self, id: NodeId, node: &Node, style: &Style, rect: Rect, frame: Frame) {
 		let layers = match self.stacking.is_context(id) {
 			true => self.stacking.layers(id),
 			false => Vec::new(),
 		};
 		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
 		let mut steps = Vec::new();
+		let mut own = self.stacking.chain(frame.root, id);
 
-		for layer in behind {
-			self.layer((id, at, rect), layer, &mut steps);
+		self.align(frame, &own, &mut steps);
+
+		if !style.text.hidden {
+			self.decorations(node, style, rect);
 		}
 
-		self.align((id, at, rect), &[], &mut steps);
+		for layer in behind {
+			self.layer(frame, layer, &mut steps);
+		}
 
-		let Step { origin, clip, .. } = steps[0];
+		own.push((id, true));
+		self.align(frame, &own, &mut steps);
+
+		let origin = steps[steps.len() - 1].origin;
+		let clip = steps.iter().rev().find_map(|step| step.clip);
 
 		// 隠した文字は透明になっている。見える部分だけを含むこともあるので、段落ごとは省かない。
 		for (index, run) in node.layout.runs.iter().enumerate() {
@@ -215,15 +234,15 @@ impl Painter<'_> {
 		let (inner, over) = front.split_at(fixed.unwrap_or(front.len()));
 
 		for layer in inner {
-			self.layer((id, at, rect), layer, &mut steps);
+			self.layer(frame, layer, &mut steps);
 		}
 
 		if self.stacking.is_context(id) {
-			self.bars_within((id, at, rect), &mut steps);
+			self.bars_within(id, frame, &mut steps);
 		}
 
 		for layer in over {
-			self.layer((id, at, rect), layer, &mut steps);
+			self.layer(frame, layer, &mut steps);
 		}
 
 		self.leave(0, &mut steps);
@@ -237,17 +256,32 @@ impl Painter<'_> {
 			y: origin.y + place.y,
 		};
 
-		if clip.is_none_or(|clip| visible::may_show(self.tree, id, at, clip)) {
-			self.node(id, at);
+		if clip.is_none_or(|clip| visible::may_show(self.tree, &self.stacking, id, at, clip)) {
+			self.node(id, at, None);
 		}
 	}
 
-	/// 重ね合わせの範囲の段を1つ描く。`base` は範囲を作る要素と、その位置と枠。
-	fn layer(&mut self, base: (NodeId, Point, Rect), layer: &Layer, steps: &mut Vec<Step>) {
+	/// 重ね合わせの範囲の段を1つ描く。
+	fn layer(&mut self, frame: Frame, layer: &Layer, steps: &mut Vec<Step>) {
 		if !layer.fixed {
-			self.align(base, &layer.between, steps);
+			let chain = self.stacking.chain(frame.root, layer.id);
+
+			self.align(frame, &chain, steps);
 
 			let origin = steps[steps.len() - 1].origin;
+
+			if self.stacking.is_leaky(layer.id) {
+				let place = self.tree.nodes[&layer.id].layout.rect;
+				let at = Point {
+					x: origin.x + place.x,
+					y: origin.y + place.y,
+				};
+
+				self.leave(0, steps);
+				self.node(layer.id, at, Some(frame));
+				return;
+			}
+
 			let clip = steps.iter().rev().find_map(|step| step.clip);
 
 			self.child(layer.id, origin, clip);
@@ -268,27 +302,20 @@ impl Painter<'_> {
 		self.leave(0, steps);
 		self.overlays
 			.begin_fixed(Rect::new(at.x, at.y, size.width, size.height));
-		self.node(layer.id, at);
+		self.node(layer.id, at, None);
 	}
 
-	/// 範囲を作る要素から `between` の最後の要素までの、中身の座標と切り抜きに合わせる。
-	/// 続けて使う部分は、開いたままにする。
-	fn align(
-		&mut self,
-		(id, at, rect): (NodeId, Point, Rect),
-		between: &[NodeId],
-		steps: &mut Vec<Step>,
-	) {
-		let path = std::iter::once(&id).chain(between);
-		let kept = (steps.iter().zip(path.clone()))
-			.take_while(|(step, id)| step.id == **id)
+	/// `chain` の最後の要素の、中身の座標と切り抜きに合わせる。続けて使う部分は、開いたままにする。
+	fn align(&mut self, frame: Frame, chain: &[(NodeId, bool)], steps: &mut Vec<Step>) {
+		let kept = (steps.iter().zip(chain))
+			.take_while(|(step, (id, holds))| (step.id, step.holds) == (*id, *holds))
 			.count();
 
 		self.leave(kept, steps);
 
-		for id in path.skip(kept) {
+		for (id, holds) in &chain[kept..] {
 			let (at, rect) = match steps.last() {
-				None => (at, rect),
+				None => (frame.at, frame.rect),
 				Some(Step { origin, .. }) => {
 					let place = self.tree.nodes[id].layout.rect;
 					// 間の要素は変形しないので、[`Self::node`] と同じ丸め方をする。
@@ -303,16 +330,19 @@ impl Painter<'_> {
 					)
 				}
 			};
-			let step = self.enter(*id, at, rect);
+			let step = self.enter(*id, *holds, at, rect);
 
 			steps.push(step);
 		}
 	}
 
-	/// 要素の中身の切り抜きと、端より先へ引いた変形を始める。
-	fn enter(&mut self, id: NodeId, at: Point, rect: Rect) -> Step {
+	/// 要素の中身の切り抜きと、端より先へ引いた変形を始める。`holds` でなければ、位置だけを求める。
+	fn enter(&mut self, id: NodeId, holds: bool, at: Point, rect: Rect) -> Step {
 		let node = &self.tree.nodes[&id];
-		let clip = (node.style.clips()).then(|| boxes::inner_shape(&node.style, rect));
+		let clip = match holds {
+			true => boxes::clip_shape(&node.style, rect),
+			false => None,
+		};
 
 		if let Some(clip) = clip {
 			self.commands.push(Command::PushClip(clip));
@@ -326,10 +356,14 @@ impl Painter<'_> {
 			self.overlays.push_transform(&stretch);
 		}
 
-		let offset = node.layout.offset();
+		let offset = match holds {
+			true => node.layout.offset(),
+			false => Point::default(),
+		};
 
 		Step {
 			id,
+			holds,
 			origin: Point {
 				x: at.x - offset.x,
 				y: at.y - offset.y,
@@ -362,21 +396,20 @@ impl Painter<'_> {
 	}
 
 	/// 範囲の中で動いている要素のスクロールバーを、中身の手前に描く。
-	fn bars_within(&mut self, base: (NodeId, Point, Rect), steps: &mut Vec<Step>) {
+	fn bars_within(&mut self, id: NodeId, frame: Frame, steps: &mut Vec<Step>) {
 		let (tree, bars) = (self.tree, self.bars);
 
 		for target in bars.iter().map(Bar::target) {
-			let mut between: Vec<NodeId> = (tree.path(target))
-				.take_while(|id| !self.stacking.is_context(*id))
-				.collect();
-			let context = tree.path(target).nth(between.len());
+			let context = tree.path(target).find(|id| self.stacking.is_context(*id));
 
-			if context != Some(base.0) {
+			if context != Some(id) {
 				continue;
 			}
 
-			between.reverse();
-			self.align(base, &between, steps);
+			let mut chain = self.stacking.chain(frame.root, target);
+
+			chain.push((target, true));
+			self.align(frame, &chain, steps);
 
 			if let Some(mut step) = steps.pop() {
 				self.relax(&mut step);
@@ -387,7 +420,7 @@ impl Painter<'_> {
 
 				// 変形を終えたので、この後の段では開き直す。
 				steps.push(step);
-				self.leave(between.len(), steps);
+				self.leave(chain.len() - 1, steps);
 			}
 		}
 	}

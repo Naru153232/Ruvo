@@ -4,10 +4,11 @@
 //! 子孫は、間にある普通の要素を飛び越えて、最も近い範囲の段になる。
 //! 描画と当たり判定は同じ順番を使う。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use velix_platform::NodeId;
 
+use crate::containing::ancestors;
 use crate::css::style::{Display, Position, Style};
 use crate::tree::{Node, Tree};
 
@@ -16,8 +17,6 @@ use crate::tree::{Node, Tree};
 pub struct Layer {
 	pub id: NodeId,
 	pub z: i32,
-	/// 範囲を作る要素と、この要素の間にある要素。外側から並べ、両端は含まない。
-	pub between: Vec<NodeId>,
 	/// 画面に固定するか。間の要素のスクロールと切り抜きは影響しない。
 	pub fixed: bool,
 }
@@ -29,6 +28,10 @@ pub struct Stacking<'a> {
 	fixed: HashMap<NodeId, Vec<NodeId>>,
 	/// すべての要素より手前に出す要素。奥から並べる。
 	top: Vec<Layer>,
+	/// 切り抜きとスクロールが及ばない子孫のある要素。
+	passed: HashSet<NodeId>,
+	/// 外側の切り抜きが、自分には及び、中の一部の要素には及ばない範囲。
+	leaky: HashSet<NodeId>,
 }
 
 /// 中身をまとめて重ねる要素かを返す。
@@ -97,7 +100,12 @@ impl<'a> Stacking<'a> {
 			tree,
 			fixed: HashMap::new(),
 			top: Vec::new(),
+			passed: HashSet::new(),
+			leaky: HashSet::new(),
 		};
+
+		stacking.find_passed();
+
 		let is_shown = |id: &NodeId| {
 			tree.path(*id).last() == tree.root
 				&& (tree.path(*id)).all(|id| tree.nodes[&id].style.layout.display != Display::None)
@@ -108,12 +116,7 @@ impl<'a> Stacking<'a> {
 			if tree.nodes[&id].style.paint.top_layer {
 				let z = z_index(tree, &tree.nodes[&id]).unwrap_or(0);
 
-				stacking.top.push(Layer {
-					id,
-					z,
-					between: Vec::new(),
-					fixed: true,
-				});
+				stacking.top.push(Layer { id, z, fixed: true });
 				continue;
 			}
 
@@ -130,6 +133,66 @@ impl<'a> Stacking<'a> {
 		}
 
 		stacking
+	}
+
+	/// 位置の基準との間にある祖先を、並びから外れた要素ごとに調べる。
+	fn find_passed(&mut self) {
+		let tree = self.tree;
+
+		for id in tree.out_of_flow.iter().copied() {
+			if tree.get(id).is_none() || is_fixed_to_screen(tree, id) {
+				continue;
+			}
+
+			let skipped: Vec<NodeId> = ancestors(tree, id)
+				.take_while(|(_, holds)| !holds)
+				.map(|(ancestor, _)| ancestor)
+				.collect();
+			// 外側から順に見て、切り抜く要素より内側にある範囲を選ぶ。
+			let mut clipped = false;
+
+			for ancestor in skipped.into_iter().rev() {
+				let node = &tree.nodes[&ancestor];
+
+				if clipped && is_context(tree, node) {
+					self.leaky.insert(ancestor);
+				}
+
+				clipped |= node.style.clips();
+				self.passed.insert(ancestor);
+			}
+		}
+	}
+
+	/// 切り抜きとスクロールが及ばない子孫のある要素かを返す。
+	pub fn is_passed(&self, id: NodeId) -> bool {
+		self.passed.contains(&id)
+	}
+
+	/// 外側の切り抜きを、範囲の中の要素ごとに決める必要があるかを返す。
+	pub fn is_leaky(&self, id: NodeId) -> bool {
+		self.leaky.contains(&id)
+	}
+
+	/// 範囲 `from` から `id` の親までの要素を、外側から順に、その切り抜きとスクロールが `id` に
+	/// 及ぶかと合わせて返す。`id` が `from` なら空になる。
+	pub fn chain(&self, from: NodeId, id: NodeId) -> Vec<(NodeId, bool)> {
+		if id == from {
+			return Vec::new();
+		}
+
+		let mut chain = Vec::new();
+
+		for step in ancestors(self.tree, id) {
+			chain.push(step);
+
+			if step.0 == from {
+				break;
+			}
+		}
+
+		chain.reverse();
+		chain
 	}
 
 	/// 固定した要素を描く位置を決める要素を返す。自分自身か、祖先の範囲。
@@ -162,10 +225,10 @@ impl<'a> Stacking<'a> {
 			return true;
 		}
 
-		for ancestor in self.tree.path(id).skip(1) {
+		for (ancestor, holds) in ancestors(self.tree, id) {
 			let node = &self.tree.nodes[&ancestor];
 
-			if node.style.clips() && node.parent.is_some() {
+			if holds && node.style.clips() && node.parent.is_some() {
 				return false;
 			}
 
@@ -201,7 +264,7 @@ impl<'a> Stacking<'a> {
 	pub fn layers(&self, id: NodeId) -> Vec<Layer> {
 		let mut layers = Vec::new();
 
-		self.collect(id, &mut Vec::new(), &mut layers);
+		self.collect(id, &mut layers);
 		// 同じ `z-index` の間では、書かれた順を保つ。
 		layers.sort_by_key(|layer| layer.z);
 
@@ -212,8 +275,8 @@ impl<'a> Stacking<'a> {
 		layers
 	}
 
-	/// `id` の子孫から、段になる要素を集める。`between` は範囲を作る要素より内側の祖先。
-	fn collect(&self, id: NodeId, between: &mut Vec<NodeId>, layers: &mut Vec<Layer>) {
+	/// `id` の子孫から、段になる要素を集める。
+	fn collect(&self, id: NodeId, layers: &mut Vec<Layer>) {
 		for child in children(self.tree, id) {
 			let node = &self.tree.nodes[&child];
 			let is_fixed = is_fixed_to_screen(self.tree, child);
@@ -223,7 +286,6 @@ impl<'a> Stacking<'a> {
 				layers.push(Layer {
 					id: child,
 					z,
-					between: between.clone(),
 					fixed: false,
 				});
 			}
@@ -232,15 +294,12 @@ impl<'a> Stacking<'a> {
 				layers.push(Layer {
 					id: *fixed,
 					z,
-					between: Vec::new(),
 					fixed: true,
 				});
 			}
 
 			if !is_context(self.tree, node) {
-				between.push(child);
-				self.collect(child, between, layers);
-				between.pop();
+				self.collect(child, layers);
 			}
 		}
 	}

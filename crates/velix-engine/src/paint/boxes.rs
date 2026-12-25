@@ -8,6 +8,8 @@ use crate::tree::{ImageState, Node};
 
 /// 枠線の下で背景の模様を繰り返す回数の、片側の上限。
 const MAX_TILES: f32 = 8.0;
+/// 切り抜かない軸で、切り抜く形を枠の外へ広げる長さ。画面の大きさより十分に長い。
+const FAR: f32 = 1e6;
 
 /// 角丸の半径を、辺に収まるように縮めて返す。
 pub(super) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
@@ -22,6 +24,26 @@ pub(super) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
 /// 枠線の内側の形を返す。
 pub(super) fn inner_shape(style: &Style, rect: Rect) -> RoundedRect {
 	inset(outer_shape(style, rect), style.layout.border_insets())
+}
+
+/// 中身を切り抜く形を返す。切り抜かなければ `None`。
+///
+/// 片方の軸だけを切り抜くときは、もう一方へ十分に広げ、CSS の仕様どおり角を丸めない。
+pub(super) fn clip_shape(style: &Style, rect: Rect) -> Option<RoundedRect> {
+	let inner = inner_shape(style, rect);
+	let Rect {
+		x,
+		y,
+		width,
+		height,
+	} = inner.rect;
+
+	match style.layout.clip_axes() {
+		[true, true] => Some(inner),
+		[true, false] => Some(Rect::new(x, y - FAR, width, height + 2.0 * FAR).into()),
+		[false, true] => Some(Rect::new(x - FAR, y, width + 2.0 * FAR, height).into()),
+		[false, false] => None,
+	}
 }
 
 /// 枠線と余白の内側の形を返す。

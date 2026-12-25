@@ -9,6 +9,7 @@ mod autoscroll;
 mod camera;
 mod canvas;
 mod commands;
+mod containing;
 pub mod css;
 mod device;
 mod edit;

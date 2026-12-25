@@ -4,7 +4,7 @@ use velix_platform::NodeId;
 
 use super::flex::limit;
 use super::{Edges, Item, Layouter, outer_size, ratio_width};
-use crate::css::style::{Align, ContainerType, Display, LayoutStyle, Outer, Overflow, Style, Wrap};
+use crate::css::style::{Align, ContainerType, Display, LayoutStyle, Outer, Style, Wrap};
 
 /// 求める幅の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,7 +190,7 @@ impl Layouter<'_> {
 			Item::Run(_) => false,
 		};
 
-		if is_image || style.min_width.is_some() || style.overflow_x != Overflow::Visible {
+		if is_image || style.min_width.is_some() || style.scrolls() {
 			return width;
 		}
 
@@ -242,7 +242,7 @@ impl Layouter<'_> {
 				let least = if style.shrink == 0.0 { basis } else { 0.0 };
 				let most = if style.grow > 0.0 {
 					f32::INFINITY
-				} else if style.min_width.is_some() || style.overflow_x != Overflow::Visible {
+				} else if style.min_width.is_some() || style.scrolls() {
 					basis
 				} else {
 					// 最小の指定がなければ、中身が収まる幅より小さくならない。
