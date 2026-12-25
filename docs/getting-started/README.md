@@ -2,7 +2,9 @@
 
 ## 1. 開発ツールを準備する
 
-リポジトリのルートで以下を実行します。Rust は [rustup](https://rustup.rs) で導入します。このリポジトリは [`rust-toolchain.toml`](../../rust-toolchain.toml) で版と対象ターゲットを固定しているため、最初の `cargo` の実行時に自動で取得します。Node.js 24 と npm は型検査と SDK 開発に使います。
+CLI だけを使う場合は、Node.js 22.18 以上と [rustup](https://rustup.rs) を入れて `npm install -g @ruvodev/cli` を実行し、「2. 対象を準備する」へ進みます。
+
+クローンから入れる場合は、リポジトリのルートで以下を実行します。Rust は [rustup](https://rustup.rs) で導入します。このリポジトリは [`rust-toolchain.toml`](../../rust-toolchain.toml) で版と対象ターゲットを固定しているため、最初の `cargo` の実行時に自動で取得します。Node.js 24 と npm は型検査と SDK 開発に使います。
 
 まとめて入れる場合は `node scripts/install.ts` を実行します。下の `npm ci` と `cargo install` を順に実行します。
 
@@ -72,6 +74,8 @@ ruvo check
 ruvo dev macos
 ```
 
+`ruvo init` は依存をインストールしません。上の `ruvo check` のような最初の実行で自動的に入ります（`npm install` を先に実行しても構いません）。エディターの型補完は、インストールの後に使えます。
+
 既存のフォルダでは `ruvo init` を使えます。`src`、`tsconfig.json`、`package.json` が存在する場合は止まります。既存の `.gitignore` は維持するため、必要に応じて `node_modules/`、`dist/`、`*.ruvo-lock` を追加してください。
 
 開発中は `src/App.tsx` と `src/App.css` を編集します。型検査はプロジェクトの TypeScript、リポジトリの SDK の TypeScript、PATH にある tsc の順に探します。整形にはモジュール版の TypeScript が必要です。
@@ -91,7 +95,7 @@ Python 3 を使う最後の例では [ローカルの Web アプリ](http://127.
 | 表示・症状 | 対処 |
 |---|---|
 | キャッシュがありません | `ruvo setup 対象名` を実行するか `--frozen` を外す |
-| TypeScript が見つからない | Node.js を確認し、作成したアプリで `npm install` を実行する |
+| 依存のインストールに失敗する、TypeScript が見つからない | Node.js とネットワークを確認し、作成したアプリで `npm install` を実行する |
 | 設定を変えたのに動作が同じ | `ruvo.config.ts` は起動時に読み込むので `dev` を再起動する |
 | 型や CSS のエラー | ファイル名、行と列を確認し修正して保存する。成功時に診断表示が消える |
 | 出力先に変更済みファイルがある | 必要な内容を残し、別の `--out-dir` を選ぶ |

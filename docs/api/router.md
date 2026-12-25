@@ -1,6 +1,6 @@
 # 画面遷移
 
-`ruvo/router` の `Router` をアプリに一つ置き、`Screen` で画面を登録します。`ruvo init` で作成したプロジェクトの `src/App.tsx` に次の例を入れると、書名を押して詳細を開けます。既存プロジェクトでは新しい CLI を導入し、`ruvo upgrade` で型定義を更新してください。
+`ruvo/router` の `Router` をアプリに一つ置き、`Screen` で画面を登録します。`ruvo init` で作成したプロジェクトの `src/App.tsx` に次の例を入れると、書名を押して詳細を開けます。既存プロジェクトでは新しい CLI を導入し、`ruvo upgrade` で SDK を更新してください。
 
 ```tsx
 /** 本棚と詳細を行き来する最小の例。 */

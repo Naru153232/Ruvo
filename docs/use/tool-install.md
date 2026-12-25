@@ -2,13 +2,15 @@
 
 足りない開発ツールは、Ruvo が導入コマンドを表示して `[y/N]` で許可を確認してから導入します。`y` 以外は何も実行しません。
 
+アプリの npm の依存（`ruvo`、TypeScript など）と、npm 版の CLI に必要な Ruvo のソースは、確認せずに自動で入れます（[依存の自動インストール](../cli.md#依存の自動インストール)）。
+
 ## いつ確認するか
 
 | 場面 | 調べるもの |
 |---|---|
 | `ruvo doctor` | 共通の道具と、標準の起動先（Mac は macOS、ほかは Web）。`ruvo doctor android` のように指定するとその対象 |
 | `ruvo dev`、`build`、`setup`、`test` | その対象のビルドに必要な道具 |
-| `ruvo check`、`lint` | Node.js と TypeScript |
+| `ruvo check`、`lint` | Node.js |
 | `node scripts/install.ts` | Rust |
 
 対話できない端末（CI など）と `--json` では尋ねません。`--yes`（`-y`）を付けると確認を省いて導入します。`sudo` のパスワードと、Android SDK や winget の使用許諾は、そのまま自分で入力します。
@@ -20,7 +22,7 @@
 | Rust と Cargo | rustup の公式スクリプト | `winget install --id Rustlang.Rustup --exact` | rustup の公式スクリプト | <https://rustup.rs> |
 | Rust のターゲット | `rustup target add …` | 同じ | 同じ | <https://rustup.rs> |
 | Node.js 22 以上 | `brew install node` | `winget install --id OpenJS.NodeJS.LTS --exact` | 手動 | <https://nodejs.org/ja/download> |
-| TypeScript | `npm install` | 同じ | 同じ | <https://www.typescriptlang.org/download> |
+| TypeScript | アプリの依存として自動で入る | 同じ | 同じ | <https://www.typescriptlang.org/download> |
 | C コンパイラー | Xcode のコマンドラインツール | MSVC（下の行） | `apt-get`、`dnf`、`pacman`、`zypper` | <https://gcc.gnu.org/install/> |
 | MSVC と Windows SDK | - | winget の Visual Studio Build Tools | - | <https://visualstudio.microsoft.com/ja/downloads/> |
 | Apple SDK（macOS） | `xcode-select --install` | - | - | <https://developer.apple.com/xcode/resources/> |
