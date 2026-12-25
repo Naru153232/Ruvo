@@ -4,6 +4,7 @@
 	"description": "TypeScript SDK and JSX runtime for Ruvo apps",
 	"keywords": ["ruvo", "cross-platform", "jsx", "tsx", "ui"],
 	"type": "module",
+	"license": "MIT",
 	"publishConfig": {
 		"access": "public"
 	},
