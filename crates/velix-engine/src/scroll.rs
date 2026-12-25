@@ -12,6 +12,7 @@ use velix_platform::{
 	JsEngine, KeyEvent, NodeId, Platform, Point, TextSystem, Time, WheelEvent, WheelPhase,
 };
 
+use crate::containing::scrollers;
 use crate::css::style::Overflow;
 use crate::engine::Engine;
 use crate::hit::{hit, scroll_range};
@@ -242,7 +243,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		let is_scrollable = |id: &NodeId| self.user_range(*id) != Point::default();
-		let target = self.tree.path(target).find(is_scrollable)?;
+		let target = scrollers(&self.tree, target).find(is_scrollable)?;
 
 		Some(Drag { target, axis })
 	}
@@ -251,7 +252,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn locked_axis(&self, target: NodeId, travel: Point) -> Axis {
 		let (x, y) = (travel.x.abs(), travel.y.abs());
 		let diagonal = x < y * LOCK_RATIO && y < x * LOCK_RATIO;
-		let mut ranges = self.tree.path(target).map(|id| self.user_range(id));
+		let mut ranges = scrollers(&self.tree, target).map(|id| self.user_range(id));
 		let inner = ranges.find(|range| *range != Point::default());
 
 		match inner {
@@ -262,7 +263,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// この向きに動かせる祖先があるかを返す。端より先へ引ける場合も含む。
 	fn can_scroll(&self, target: NodeId, delta: Point) -> bool {
-		let moves = self.tree.path(target).any(|id| {
+		let moves = scrollers(&self.tree, target).any(|id| {
 			let (new, _) = self.scroll_step(id, delta);
 
 			new != self.tree.nodes[&id].layout.scroll
@@ -311,7 +312,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 内側の要素から順にスクロールし、余りを外側に渡す。最後まで使わなかった量を返す。
 	fn scroll(&mut self, target: NodeId, mut delta: Point) -> Point {
-		for id in self.tree.path(target).collect::<Vec<_>>() {
+		for id in scrollers(&self.tree, target).collect::<Vec<_>>() {
 			// `scroll` の通知を受けたアプリが、この祖先を消すことがある。
 			let Some(node) = self.tree.get(id) else {
 				break;
@@ -620,7 +621,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			range.x * direction.x.abs() + range.y * direction.y.abs() > 0.0
 		};
-		let path: Vec<NodeId> = self.tree.path(start).filter(is_scrollable).collect();
+		let path: Vec<NodeId> = scrollers(&self.tree, start).filter(is_scrollable).collect();
 		let moves = |id: &&NodeId| {
 			let (new, _) = self.scroll_step(**id, direction);
 

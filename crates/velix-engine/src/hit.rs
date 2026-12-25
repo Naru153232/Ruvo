@@ -2,6 +2,7 @@
 
 use velix_platform::{NodeId, Point, Rect, Viewport};
 
+use crate::containing::ancestors;
 use crate::css::style::{Display, Overflow};
 use crate::paint::stacking::{Layer, Stacking, is_fixed_to_screen};
 use crate::paint::{fixed_origin, stretch};
@@ -45,6 +46,13 @@ struct Search<'a> {
 	screen: Point,
 }
 
+/// 切り抜きを確かめ始める要素と、その左上からの位置。描画の [`crate::paint`] と同じ考え方で決める。
+#[derive(Clone, Copy)]
+struct Frame {
+	root: NodeId,
+	point: Point,
+}
+
 /// 原点をずらす。
 fn shift(point: Point, x: f32, y: f32) -> Point {
 	Point {
@@ -82,22 +90,34 @@ impl Search<'_> {
 				matrix.invert()?.apply(point)
 			}
 		};
+
+		self.within(id, Frame { root: id, point }, Some(point))
+	}
+
+	/// 要素と子孫から探す。`point` は枠の左上からの位置で、外側で切り抜かれていれば `None`。
+	fn within(&self, id: NodeId, frame: Frame, point: Option<Point>) -> Option<Hit> {
+		let node = &self.tree.nodes[&id];
+		let style = &node.style;
+
+		if style.layout.display == Display::None {
+			return None;
+		}
+
 		let layers = match self.stacking.is_context(id) {
 			true => self.stacking.layers(id),
 			false => Vec::new(),
 		};
 		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
-		let find = |layers: &[Layer]| {
-			(layers.iter().rev()).find_map(|layer| self.layer(node, point, layer))
-		};
+		let find =
+			|layers: &[Layer]| (layers.iter().rev()).find_map(|layer| self.layer(frame, layer));
 
 		find(front)
-			.or_else(|| self.content(id, node, point))
+			.or_else(|| self.content(id, node, point?))
 			.or_else(|| find(behind))
 			.or_else(|| {
 				let accepts = !style.text.no_pointer && !style.text.hidden;
 
-				(accepts && is_inside(node, point)).then_some(Hit { id, text: None })
+				(accepts && is_inside(node, point?)).then_some(Hit { id, text: None })
 			})
 	}
 
@@ -137,26 +157,41 @@ impl Search<'_> {
 		text.filter(|hit| accepts(&hit.id))
 	}
 
-	/// 重ね合わせの範囲の段から探す。`point` は、範囲を作る要素 `base` の左上からの位置。
-	fn layer(&self, base: &Node, point: Point, layer: &Layer) -> Option<Hit> {
+	/// 重ね合わせの範囲の段から探す。
+	fn layer(&self, frame: Frame, layer: &Layer) -> Option<Hit> {
 		if layer.fixed {
 			let at = fixed_origin(self.tree, layer.id);
 
 			return self.node(layer.id, shift(self.screen, at.x, at.y));
 		}
 
-		let mut point = enter(base, point)?;
+		let point = self.point_in(frame, layer.id);
 
-		for id in &layer.between {
+		match self.stacking.is_leaky(layer.id) {
+			true => self.within(layer.id, frame, point),
+			false => self.node(layer.id, point?),
+		}
+	}
+
+	/// 要素の左上からの位置を返す。外側で切り抜かれていれば `None`。
+	fn point_in(&self, frame: Frame, id: NodeId) -> Option<Point> {
+		let mut point = frame.point;
+
+		for (index, (id, holds)) in self.stacking.chain(frame.root, id).iter().enumerate() {
 			let node = &self.tree.nodes[id];
-			let at = node.layout.rect;
 
-			point = enter(node, shift(point, at.x, at.y))?;
+			if index > 0 {
+				point = shift(point, node.layout.rect.x, node.layout.rect.y);
+			}
+
+			if *holds {
+				point = enter(node, point)?;
+			}
 		}
 
-		let at = self.tree.nodes[&layer.id].layout.rect;
+		let at = self.tree.nodes[&id].layout.rect;
 
-		self.node(layer.id, shift(point, at.x, at.y))
+		Some(shift(point, at.x, at.y))
 	}
 }
 
@@ -169,7 +204,12 @@ fn is_inside(node: &Node, point: Point) -> bool {
 
 /// 要素の左上からの位置を、中身の座標での位置にする。切り抜きの外なら `None`。
 fn enter(node: &Node, point: Point) -> Option<Point> {
-	if node.style.clips() && !is_inside(node, point) {
+	let rect = node.layout.rect;
+	let [clips_x, clips_y] = node.style.layout.clip_axes();
+	let outside_x = clips_x && !(0.0..rect.width).contains(&point.x);
+	let outside_y = clips_y && !(0.0..rect.height).contains(&point.y);
+
+	if outside_x || outside_y {
 		return None;
 	}
 
@@ -195,8 +235,8 @@ fn hit_run(run: &Run, point: Point) -> Option<(NodeId, usize)> {
 pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 	let mut chain = Vec::new();
 
-	for id in tree.path(id) {
-		chain.push(id);
+	for (id, holds) in std::iter::once((id, true)).chain(ancestors(tree, id)) {
+		chain.push((id, holds));
 
 		// 固定した要素より上の、位置と変形は影響しない。
 		if is_fixed_to_screen(tree, id) {
@@ -204,7 +244,7 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 		}
 	}
 
-	let top = *chain.last()?;
+	let (top, _) = *chain.last()?;
 	let mut point = match is_fixed_to_screen(tree, top) {
 		true => {
 			let at = fixed_origin(tree, top);
@@ -213,9 +253,9 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 		}
 		false => point,
 	};
-	let mut ancestors = chain.into_iter().rev().peekable();
+	let mut outer = chain.into_iter().rev().peekable();
 
-	while let Some(id) = ancestors.next() {
+	while let Some((id, holds)) = outer.next() {
 		let node = &tree.nodes[&id];
 		let rect = node.layout.rect;
 
@@ -225,12 +265,16 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 			point = matrix.invert()?.apply(point);
 		}
 
-		if let Some(child) = ancestors.peek() {
-			let scroll = node.layout.offset();
+		if let Some((child, _)) = outer.peek() {
 			let at = tree.nodes[child].layout.rect;
 
-			point = unstretch(node, point)?;
-			point = shift(point, at.x - scroll.x, at.y - scroll.y);
+			if holds {
+				let scroll = node.layout.offset();
+
+				point = shift(unstretch(node, point)?, -scroll.x, -scroll.y);
+			}
+
+			point = shift(point, at.x, at.y);
 		}
 	}
 
@@ -242,8 +286,14 @@ pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
 	let size = tree.nodes[&id].layout.rect;
 	let mut rect = Rect::new(0.0, 0.0, size.width, size.height);
 
-	for id in tree.path(id) {
+	for (id, holds) in std::iter::once((id, false)).chain(ancestors(tree, id)) {
 		let node = &tree.nodes[&id];
+
+		if holds {
+			let scroll = node.layout.offset();
+
+			rect = rect.offset(-scroll.x, -scroll.y);
+		}
 
 		if is_fixed_to_screen(tree, id) {
 			// 固定した要素は、祖先がスクロールしても動かない。
@@ -252,13 +302,7 @@ pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
 			return rect.offset(at.x, at.y);
 		}
 
-		let scroll = match node.parent.and_then(|parent| tree.get(parent)) {
-			Some(parent) => parent.layout.offset(),
-			None => Point::default(),
-		};
-		let at = node.layout.rect;
-
-		rect = rect.offset(at.x - scroll.x, at.y - scroll.y);
+		rect = rect.offset(node.layout.rect.x, node.layout.rect.y);
 	}
 
 	rect
@@ -275,7 +319,7 @@ pub fn scroll_range(tree: &Tree, id: NodeId, viewport: &Viewport) -> Point {
 		Some(_) => 0.0,
 	};
 	let room = |overflow, extent: f32, size: f32| match overflow {
-		Overflow::Visible => 0.0,
+		Overflow::Visible | Overflow::Clip => 0.0,
 		_ => (extent - size).max(0.0),
 	};
 	let width = layout.rect.width - style.border[1];

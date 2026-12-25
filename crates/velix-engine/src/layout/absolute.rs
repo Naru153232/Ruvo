@@ -4,19 +4,8 @@ use velix_platform::{NodeId, Point, Rect, Viewport};
 
 use super::flex::limit;
 use super::{Edges, Item, Layouter, outer_size, ratio_width};
-use crate::css::style::{Align, Direction, Justify, LayoutStyle, Position};
-use crate::paint::stacking::is_fixed_to_screen;
-
-/// 位置と大きさの基準。
-#[derive(Clone, Copy)]
-enum Basis {
-	/// 画面。
-	Screen,
-	/// 変形や `filter` のある、最も近い祖先。
-	Holder,
-	/// 位置を指定した最も近い祖先。`Holder` になる祖先も含む。
-	Positioned,
-}
+use crate::containing::Basis;
+use crate::css::style::{Align, Direction, Justify, LayoutStyle};
 
 impl Layouter<'_> {
 	/// 並びから外れた要素を、外側のものから順に置く。
@@ -51,15 +40,8 @@ impl Layouter<'_> {
 			let node = &self.tree.nodes[&id];
 			let rect = node.layout.rect;
 			let style = &node.style;
-			let holds = style.paint.holds_fixed();
-			let positioned = style.layout.position != Position::Static || node.parent.is_none();
-			let is_basis = match basis {
-				Basis::Screen => false,
-				Basis::Holder => holds,
-				Basis::Positioned => holds || positioned,
-			};
 
-			if is_basis {
+			if basis.accepts(node) {
 				let whole = Rect::new(offset.x, offset.y, rect.width, rect.height);
 
 				return (whole.inset(style.layout.border_insets()), Some(id));
@@ -90,10 +72,8 @@ impl Layouter<'_> {
 			return;
 		}
 
-		let basis = match style.position == Position::Fixed {
-			true if is_fixed_to_screen(self.tree, id) => Basis::Screen,
-			true => Basis::Holder,
-			false => Basis::Positioned,
+		let Some(basis) = Basis::of(self.tree, id) else {
+			return;
 		};
 		let (block, owner) = self.containing_block(parent, basis, viewport);
 		let edges = Edges::new(style, block.width);

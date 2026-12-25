@@ -3,7 +3,7 @@
 
 use velix_platform::{NodeId, Point};
 
-use crate::css::style::{Overflow, Position};
+use crate::css::style::Position;
 use crate::tree::Tree;
 
 /// ずらす前の位置と、ずらした後の位置。
@@ -36,7 +36,7 @@ fn visit(tree: &mut Tree, id: NodeId, scroller: NodeId, origin: Point) {
 
 	let node = &tree.nodes[&id];
 	let layout = &node.style.layout;
-	let scrolls = layout.overflow_x != Overflow::Visible || layout.overflow_y != Overflow::Visible;
+	let scrolls = layout.scrolls();
 	let rect = node.layout.rect;
 	let (scroller, origin) = match scrolls || id == scroller {
 		true => (id, Point::default()),

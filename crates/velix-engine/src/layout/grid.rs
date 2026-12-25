@@ -20,7 +20,7 @@ use super::flex::{limit, sum};
 use super::intrinsic::Fit;
 use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_width};
 
-use crate::css::style::{Align, Justify, LayoutStyle, Overflow, Style};
+use crate::css::style::{Align, Justify, LayoutStyle, Style};
 use crate::css::value::Length;
 
 /// 並べている途中の子。
@@ -432,7 +432,7 @@ impl Layouter<'_> {
 
 		let height = child.limit_height(child.width / child.ratio?, inner);
 
-		if own.min_height.is_some() || own.overflow_y != Overflow::Visible {
+		if own.min_height.is_some() || own.scrolls() {
 			return Some(height);
 		}
 
@@ -531,11 +531,10 @@ fn minimum(child: &Child, tracks: &[Track], axis: usize, (content, gap): (f32, f
 	let edges = Edges::new(style, 0.0);
 	let edges = if axis == 0 { edges.x() } else { edges.y() };
 	let least = child.outer(min, None, axis, 0.0).unwrap_or(edges) + sum(child.margins(axis, 0.0));
-	let overflow = [style.overflow_x, style.overflow_y] != [Overflow::Visible; 2];
 	let automatic = tracks.iter().any(Track::has_auto_min)
 		&& (tracks.len() == 1 || tracks.iter().all(|track| track.flex().is_none()));
 
-	match min.is_some() || overflow || !automatic {
+	match min.is_some() || style.scrolls() || !automatic {
 		true => least,
 		// 最大が固定なら、中身のためにその合計を超えることはない。
 		false => content.min(fixed_total(tracks, gap)).max(least),

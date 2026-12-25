@@ -6,6 +6,7 @@ use serde_json::json;
 use velix_platform::{JsEngine, NodeId, OverscrollStyle, Platform, Point, TextSystem, Time};
 
 use super::{length, zip};
+use crate::containing::scrollers;
 use crate::engine::Engine;
 
 /// 引いた距離に対して、表示が動き始めるときの割合。
@@ -102,7 +103,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return None;
 		}
 
-		self.tree.path(target).find_map(|id| {
+		scrollers(&self.tree, target).find_map(|id| {
 			let range = self.user_range(id);
 			let rest = zip(rest, range, |rest, range| match range > 0.0 {
 				true => rest,
@@ -117,7 +118,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn pulled_size(&self, target: NodeId) -> Option<Point> {
 		let id = self.input.scrolling.pull.as_ref()?.target;
 		let size = self.tree.get(id)?.layout.rect;
-		let inside = self.tree.path(target).any(|ancestor| ancestor == id);
+		let inside = scrollers(&self.tree, target).any(|ancestor| ancestor == id);
 
 		inside.then_some(Point {
 			x: size.width,

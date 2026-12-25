@@ -11,10 +11,10 @@ use velix_platform::{
 };
 
 use crate::autoscroll;
+use crate::containing::ancestors;
 use crate::css::style::Display;
 use crate::engine::Engine;
 use crate::hit::{hit, hit_front, local_point, screen_rect, scroll_range};
-use crate::paint::stacking::is_fixed_to_screen;
 use crate::scroll::{Drag, Scrolling};
 use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable, role_of};
@@ -817,17 +817,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		id: NodeId,
 		area: impl Fn(&mut Self, NodeId) -> Option<Rect>,
 	) {
-		let is_fixed = |id: &NodeId| is_fixed_to_screen(&self.tree, *id);
-		// 画面に固定した要素より外側は、スクロールしても見え方が変わらない。
-		let inside = self.tree.path(id).take_while(|id| !is_fixed(id)).count();
+		// 画面に固定した要素の外側のように、スクロールしても見え方が変わらない祖先は動かさない。
+		let holding: Vec<NodeId> = ancestors(&self.tree, id)
+			.filter(|(_, holds)| *holds)
+			.map(|(ancestor, _)| ancestor)
+			.collect();
 
-		for ancestor in self
-			.tree
-			.path(id)
-			.take(inside + 1)
-			.skip(1)
-			.collect::<Vec<_>>()
-		{
+		for ancestor in holding {
 			// `scroll` の通知を受けたアプリが、消していることがある。
 			if self.tree.get(id).is_none() || self.tree.get(ancestor).is_none() {
 				return;
@@ -875,11 +871,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Selecting::Input(id) => id,
 			Selecting::Text => self.tree.interaction.selection.as_ref()?.anchor_owner(),
 		};
-		let is_fixed = |id: &NodeId| is_fixed_to_screen(&self.tree, *id);
 		// 画面に固定した要素の中からは、後ろの画面を動かさない。
-		let inside = self.tree.path(from).take_while(|id| !is_fixed(id)).count();
+		let holding = ancestors(&self.tree, from)
+			.filter(|(_, holds)| *holds)
+			.map(|(ancestor, _)| ancestor);
 
-		self.tree.path(from).take(inside + 1).find_map(|target| {
+		std::iter::once(from).chain(holding).find_map(|target| {
 			let speed = autoscroll::speed(self.visible_area(target), point);
 			let (new, _) = self.scroll_step(target, speed);
 			let moves = new != self.tree.nodes[&target].layout.scroll;

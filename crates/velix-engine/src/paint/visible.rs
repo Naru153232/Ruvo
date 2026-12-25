@@ -4,22 +4,35 @@
 
 use velix_platform::{NodeId, Point, Rect, Size, Transform};
 
-use super::stacking::is_fixed_to_screen;
+use super::stacking::{Stacking, is_fixed_to_screen};
 use crate::css::style::{Display, PaintStyle};
 use crate::tree::Tree;
 
 /// 調べている範囲。
 struct Search<'a> {
 	tree: &'a Tree,
+	stacking: &'a Stacking<'a>,
 	clip: Rect,
 }
 
 /// 枠の左上を `at` に置いた要素か子孫が、`clip` に少しでも入りうるかを返す。
 ///
-/// 自分で切り抜く要素の中は調べない。入るとわかった要素の子孫は続けて調べ直さないので、
+/// 縦横を切り抜く要素の中は、切り抜きの及ばない子孫があるときだけ調べる。入るとわかった要素の子孫は続けて調べ直さないので、
 /// 1回の描画で同じ要素を何度も調べることはない。
-pub(super) fn may_show(tree: &Tree, id: NodeId, at: Point, clip: Rect) -> bool {
-	Search { tree, clip }.reaches(id, Transform::translate(at.x, at.y), 0.0)
+pub(super) fn may_show(
+	tree: &Tree,
+	stacking: &Stacking<'_>,
+	id: NodeId,
+	at: Point,
+	clip: Rect,
+) -> bool {
+	let search = Search {
+		tree,
+		stacking,
+		clip,
+	};
+
+	search.reaches(id, Transform::translate(at.x, at.y), 0.0)
 }
 
 impl Search<'_> {
@@ -31,6 +44,11 @@ impl Search<'_> {
 
 		if style.layout.display == Display::None || style.paint.opacity <= 0.0 {
 			return false;
+		}
+
+		// 調べている切り抜きが、中の要素には及ばないことがある。
+		if self.stacking.is_leaky(id) {
+			return true;
 		}
 
 		let Rect { width, height, .. } = layout.rect;
@@ -49,7 +67,7 @@ impl Search<'_> {
 			return true;
 		}
 
-		if style.clips() {
+		if style.layout.clip_axes() == [true; 2] && !self.stacking.is_passed(id) {
 			return false;
 		}
 

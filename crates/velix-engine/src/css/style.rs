@@ -211,6 +211,8 @@ pub enum Position {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Overflow {
 	Visible,
+	/// 切り抜くだけで、スクロールする要素にはしない。もう一方の軸には影響しない。
+	Clip,
 	Hidden,
 	Scroll,
 }
@@ -664,11 +666,26 @@ impl Style {
 
 	/// はみ出した部分を隠すかを返す。
 	pub fn clips(&self) -> bool {
-		self.layout.overflow_x != Overflow::Visible || self.layout.overflow_y != Overflow::Visible
+		self.layout.clip_axes() != [false; 2]
 	}
 }
 
 impl LayoutStyle {
+	/// スクロールする要素かを返す。`hidden` も、アプリからは動かせるので含む。
+	pub fn scrolls(&self) -> bool {
+		let scrolls = |overflow| matches!(overflow, Overflow::Hidden | Overflow::Scroll);
+
+		scrolls(self.overflow_x) || scrolls(self.overflow_y)
+	}
+
+	/// 横と縦のそれぞれを切り抜くかを返す。`clip` の他は、片方の指定でも両方を切り抜く。
+	pub fn clip_axes(&self) -> [bool; 2] {
+		match self.scrolls() {
+			true => [true; 2],
+			false => [self.overflow_x, self.overflow_y].map(|axis| axis == Overflow::Clip),
+		}
+	}
+
 	/// 主軸が横かを返す。`block` は縦に並べる。
 	pub fn is_row(&self) -> bool {
 		self.display == Display::Flex

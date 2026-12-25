@@ -15,7 +15,7 @@ use serde_json::Value;
 use velix_platform::{NodeId, Size, TextSystem, Viewport};
 
 use self::intrinsic::Fit;
-use crate::css::style::{ContainerType, Display, LayoutStyle, Overflow, Position, Style};
+use crate::css::style::{ContainerType, Display, LayoutStyle, Position, Style};
 use crate::css::value::Length;
 use crate::text::build_items;
 use crate::tree::Tree;
@@ -327,7 +327,7 @@ impl Layouter<'_> {
 		let mut least = constraint.min_height;
 
 		// 最小の指定がなければ、縦横比を守るより中身が収まることを優先する。
-		if style.min_height.is_none() && style.overflow_y == Overflow::Visible {
+		if style.min_height.is_none() && !style.scrolls() {
 			let natural = Constraint {
 				natural: true,
 				..constraint

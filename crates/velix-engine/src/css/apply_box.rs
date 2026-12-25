@@ -66,7 +66,7 @@ const POSITION: &[(&str, Position)] = &[
 const OVERFLOW: &[(&str, Overflow)] = &[
 	("visible", Overflow::Visible),
 	("hidden", Overflow::Hidden),
-	("clip", Overflow::Hidden),
+	("clip", Overflow::Clip),
 	("scroll", Overflow::Scroll),
 	("auto", Overflow::Scroll),
 ];
