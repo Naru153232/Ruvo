@@ -11,7 +11,7 @@ const cli = resolve(process.argv[2] ?? "target/release/ruvo");
 for (const [language, expected] of [
 	["ja", "Hello Ruvo のプロジェクトを作成する"],
 	["en_US.UTF-8", "Create a Hello Ruvo project"],
-	["fr_FR.UTF-8", "Create a Hello Ruvo project"],
+	["sv_SE.UTF-8", "Create a Hello Ruvo project"],
 ] as const) {
 	const help = execFileSync(cli, ["--help"], {
 		encoding: "utf8",

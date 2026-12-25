@@ -475,7 +475,7 @@ dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH	ruvo.json の 
 Cannot locate the CLI	CLI の場所が分かりません
 Reusing the previously built native code ({})	前回のネイティブコードを再利用します（{kind}）
 {} has no distribution host	{} には配布ホストがありません
-Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	{} のローカルビルドには --format {valid} を使用してください。ストア向けの AAB・IPA と配布証明書による署名は未対応です
+Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	--format {valid} を使用してください（{platform} のローカルビルド）。ストア向けの AAB・IPA と配布証明書による署名は未対応です
 --release produces aab for Android and ipa for iOS	--release の形式は Android が aab、iOS が ipa です
 tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	tsconfig.json がありません。ruvo init で作ったプロジェクトを指定してください。CLI 本体を更新するには ruvo upgrade を実行します
 package.json does not depend on ruvo. Point to a project created with ruvo init	package.json の依存に ruvo がありません。ruvo init で作成したプロジェクトを指定してください
@@ -493,7 +493,7 @@ Yes	はい
 No, choose a language	いいえ、言語を選ぶ
 Choose the display language	表示言語を選んでください
 Display language: {}	表示言語: {}
-Run ruvo language <auto|en|ja> to change it	ruvo language <auto|en|ja> で変更できます
+Run ruvo language <{}> to change it	ruvo language <{}> で変更できます
 Cannot save the language setting	言語の設定を保存できません
 Choose the display language of this CLI	この CLI の表示言語を選ぶ
 The language (omit to choose with the arrow keys)	言語（省略すると矢印キーで選ぶ）
@@ -569,3 +569,8 @@ Remove the ones you do not use, then open a new terminal	使わないものを�
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	入れたときの方法で更新してください: @ruvodev/cli@latest を npm install -g、bun add -g、pnpm add -g、yarn global add のいずれかで入れます
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	この ruvo をビルドしたソースがありません。cargo uninstall ruvo-cli の後に npm install -g @ruvodev/cli を実行してください
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{} で git pull の後に cargo install --locked --path crates/ruvo-cli を実行してください
+{} is not UTF-8	{} は UTF-8 ではありません
+The file changed while formatting {}	整形中にファイルが変わりました {}
+A src directory is required	src ディレクトリが必要です
+Checked {} files, {} differ	検査 {} 件、差分 {} 件
+Checked {} files, {} formatted	検査 {} 件、整形 {} 件

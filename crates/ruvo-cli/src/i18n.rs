@@ -6,10 +6,7 @@
 
 use std::sync::OnceLock;
 
-use crate::language::{self, Language};
-
-/// 日本語の訳の表。言語を足すときは、`locales` に表を置き、`Language` に追加する。
-const JAPANESE: &str = include_str!("../locales/ja.tsv");
+use crate::language::{self, COUNT};
 
 /// 原文を固定の部分に分けたものと、その訳。
 struct Entry {
@@ -19,12 +16,15 @@ struct Entry {
 
 /// 今の言語で使う訳の表。英語のまま出すなら `None`。
 fn catalog() -> Option<&'static [Entry]> {
-	static CATALOG: OnceLock<Vec<Entry>> = OnceLock::new();
+	static CATALOGS: [OnceLock<Vec<Entry>>; COUNT] = [const { OnceLock::new() }; COUNT];
 
-	match language::current() {
-		Language::English => None,
-		Language::Japanese => Some(CATALOG.get_or_init(|| parse(JAPANESE))),
+	let language = language::current();
+
+	if language.messages.is_empty() {
+		return None;
 	}
+
+	Some(CATALOGS[language.index()].get_or_init(|| parse(language.messages)))
 }
 
 /// 表を読む。固定の部分が長い、より具体的な原文から照合する。
@@ -216,13 +216,28 @@ mod tests {
 		);
 	}
 
-	/// 訳の表の各行は、原文と訳で値の数が同じ。
+	/// 訳の表の各行は、原文と訳で値の数が同じ。どの言語も同じ原文を持つ。
 	#[test]
 	fn catalog_placeholders_match() {
-		for line in JAPANESE.lines().filter(|line| !line.starts_with('#')) {
-			let (source, translation) = line.split_once('\t').expect(line);
+		let sources = |table: &'static str| {
+			let mut sources: Vec<&str> = table
+				.lines()
+				.filter(|line| !line.starts_with('#'))
+				.map(|line| {
+					let (source, translation) = line.split_once('\t').expect(line);
 
-			assert_eq!(split(source).len(), split(translation).len(), "{line}");
+					assert_eq!(split(source).len(), split(translation).len(), "{line}");
+					source
+				})
+				.collect();
+
+			sources.sort_unstable();
+			sources
+		};
+		let japanese = sources(language::LANGUAGES[1].messages);
+
+		for language in &language::LANGUAGES[1..] {
+			assert_eq!(sources(language.messages), japanese, "{}", language.code);
 		}
 	}
 }

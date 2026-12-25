@@ -9,9 +9,14 @@ const path = require("node:path");
 const ts = require(process.argv[1]);
 const check = process.argv[2] === "check";
 const root = process.cwd();
-// CLI が決めた表示言語。
-const japanese = process.argv[3] === "ja";
+// CLI が表示言語にした文。`{}` は値が入る場所。
+const messages = JSON.parse(process.argv[3]);
 const sources = new Map();
+
+/** 表示する文の `{}` に、順に値を入れる。 */
+function message(index, ...values) {
+	return values.reduce((text, value) => text.replace("{}", () => String(value)), messages[index]);
+}
 
 /** UTF-8 のソースだけを扱い、内容を壊す可能性がある別のエンコードは拒否する。 */
 function read(file) {
@@ -19,7 +24,7 @@ function read(file) {
 	const text = bytes.toString("utf8");
 
 	if (!Buffer.from(text).equals(bytes)) {
-		throw Error(file + (japanese ? " は UTF-8 ではありません" : " is not UTF-8"));
+		throw Error(message(0, file));
 	}
 
 	return text;
@@ -85,7 +90,7 @@ function replace(file, text) {
 	const stat = fs.lstatSync(file);
 
 	if (!stat.isFile() || fs.realpathSync(file) !== file || read(file) !== sources.get(file)) {
-		throw Error((japanese ? "整形中にファイルが変わりました " : "The file changed while formatting ") + file);
+		throw Error(message(1, file));
 	}
 
 	const dir = fs.mkdtempSync(path.join(path.dirname(file), ".ruvo-format-"));
@@ -104,7 +109,7 @@ function main() {
 	const src = path.join(root, "src");
 
 	if (!fs.lstatSync(src).isDirectory()) {
-		throw Error(japanese ? "src ディレクトリが必要です" : "A src directory is required");
+		throw Error(message(2));
 	}
 
 	visit(src);
@@ -145,9 +150,7 @@ function main() {
 		console.log(path.relative(root, file));
 	}
 
-	console.log(japanese
-		? "検査 " + sources.size + " 件、" + (check ? "差分 " : "整形 ") + changes.size + " 件"
-		: "Checked " + sources.size + " files, " + changes.size + (check ? " differ" : " formatted"));
+	console.log(message(check ? 3 : 4, sources.size, changes.size));
 
 	if (check && changes.size) {
 		process.exitCode = 1;

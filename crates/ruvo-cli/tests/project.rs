@@ -45,9 +45,10 @@ fn template_is_portable_and_never_overwritten() {
 	assert!(!root.join("src/ruvo.d.ts").exists());
 	let app = root.join("src/App.tsx");
 
-	assert_eq!(
-		fs::read_to_string(&app).unwrap(),
-		include_str!("../template/App.ja.tsx")
+	assert!(
+		fs::read_to_string(&app)
+			.unwrap()
+			.contains("ウェブサイトを開く")
 	);
 	fs::write(&app, "編集済み").unwrap();
 	assert!(!run(tmp.path(), &["init", "my-app"]).status.success());
@@ -85,6 +86,47 @@ fn template_follows_the_language() {
 
 	for file in ["src/App.tsx", "src/App.module.css"] {
 		assert!(read(file).is_ascii(), "{file}");
+	}
+}
+
+/// 雛形の文は、対応しているどの言語にも訳される。コンポーネント名とコードは変えない。
+#[test]
+fn template_is_translated_into_every_language() {
+	let original = include_str!("../template/App.tsx");
+
+	for code in [
+		"ja", "zh-CN", "zh-TW", "ko", "es", "fr", "de", "pt", "ru", "it", "hi", "id", "vi", "th",
+		"tr", "ar",
+	] {
+		let tmp = tempfile::tempdir().unwrap();
+		let output = Command::new(env!("CARGO_BIN_EXE_ruvo"))
+			.current_dir(tmp.path())
+			.env_remove("RUVO_SOURCE")
+			.env("RUVO_LANG", code)
+			.env("RUVO_NO_INSTALL", "1")
+			.args(["init", "my-app"])
+			.output()
+			.expect("CLI を起動できません");
+
+		assert!(output.status.success(), "{code}: {output:?}");
+		let read = |file: &str| fs::read_to_string(tmp.path().join("my-app").join(file)).unwrap();
+
+		for (file, english) in [
+			("src/App.tsx", "Open the website"),
+			("src/App.module.css", "On a short screen"),
+			("ruvo.config.ts", "App settings."),
+		] {
+			assert!(!read(file).contains(english), "{code}: {file}");
+		}
+
+		let app = read("src/App.tsx");
+
+		assert_eq!(app.lines().count(), original.lines().count(), "{code}");
+		assert_eq!(
+			app.matches('<').count(),
+			original.matches('<').count(),
+			"{code}"
+		);
 	}
 }
 
