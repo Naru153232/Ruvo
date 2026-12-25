@@ -536,6 +536,19 @@ fn reversed_flows_keep_margins_on_their_sides() {
 	assert_eq!(at("flex-wrap:wrap-reverse")[0], [4.0, 277.0]);
 }
 
+/// 負の余白だけで縮む横並びでも、中身で決まる幅は0より小さくならない。
+#[test]
+fn intrinsic_row_width_is_never_negative() {
+	let width = |css: &str| {
+		let base = ".a{align-self:flex-start;padding:6px} .c{display:none}";
+
+		place_row(&format!("{base} .b{{margin-right:-4px;height:10px}} {css}"))[0][2]
+	};
+
+	assert_eq!(width(""), 12.0);
+	assert_eq!(width(".b{width:10px}"), 18.0);
+}
+
 /// 右から左の並びでも、片側だけの `margin: auto` は反対側へ寄せる。値は Chromium と同じ。
 #[test]
 fn single_auto_margins_push_away_in_rtl() {

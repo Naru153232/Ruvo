@@ -28,12 +28,19 @@ struct Running {
 	to: Value,
 	start: Time,
 	timing: Timing,
+	/// 逆向きにしたときに戻る値。逆向きにした遷移では、元の遷移の行き先になる。
+	origin: Value,
+	/// 逆向きにして縮めた長さの割合。縮めていなければ1。
+	shortening: f32,
 }
 
 /// 再生中のアニメーション。
 struct Playing {
 	spec: AnimationSpec,
+	/// 始めた時刻。止めていた間の分だけ後ろへずらす。
 	start: Time,
+	/// 止めている間は、止めた時刻。
+	held: Option<Time>,
 	frames: Vec<Frame>,
 }
 
@@ -54,7 +61,7 @@ enum Progress {
 
 impl NodeMotion {
 	/// 動いているものがあるかを返す。
-	fn is_active(&self) -> bool {
+	pub fn is_active(&self) -> bool {
 		!self.transitions.is_empty() || !self.animations.is_empty()
 	}
 
@@ -82,9 +89,19 @@ impl NodeMotion {
 				continue;
 			}
 
-			// 途中で元に戻すときは、進んだ分だけの時間で戻す。
-			if let Some(running) = running.filter(|running| running.from == to) {
-				timing.duration *= running.progress(now).clamp(0.0, 1.0);
+			let mut origin = from.clone();
+			let mut shortening = 1.0;
+
+			// 途中で元に戻すときは、進んだ分だけの時間で戻す。何度戻しても、
+			// 端から端までの長さに対する、進んだ割合で数える。
+			if let Some(running) = running.filter(|running| running.origin == to) {
+				let progress = running.progress(now) * running.shortening;
+
+				shortening = (progress + 1.0 - running.shortening).abs().clamp(0.0, 1.0);
+				timing.duration *= shortening;
+				// 負の `transition-delay` は、同じ割合で縮める。
+				timing.delay = timing.delay.max(timing.delay * shortening);
+				origin = running.to;
 			}
 
 			self.transitions.push(Running {
@@ -93,6 +110,8 @@ impl NodeMotion {
 				to,
 				start: now,
 				timing,
+				origin,
+				shortening,
 			});
 		}
 	}
@@ -110,9 +129,17 @@ impl NodeMotion {
 			if let Some(frames) = frames(&spec.name) {
 				let previous = old.iter().find(|playing| playing.spec.name == spec.name);
 
+				let (mut start, held) =
+					previous.map_or((now, None), |playing| (playing.start, playing.held));
+
+				if let Some(held) = held.filter(|_| !spec.paused) {
+					start += now - held;
+				}
+
 				self.animations.push(Playing {
 					spec: spec.clone(),
-					start: previous.map_or(now, |playing| playing.start),
+					start,
+					held: spec.paused.then(|| held.unwrap_or(now)),
 					frames,
 				});
 			}
@@ -161,8 +188,8 @@ impl Playing {
 	/// いまの値を `style` に入れ、まだ続くかを返す。
 	fn apply(&self, style: &mut Style, base: &Style, now: Time) -> bool {
 		let (progress, continues) = match self.progress(now) {
-			Progress::Before if self.spec.fill_backwards => (self.directed(0.0), true),
-			Progress::Before => return true,
+			Progress::Before if self.spec.fill_backwards => (self.directed(0.0), !self.spec.paused),
+			Progress::Before => return !self.spec.paused,
 			Progress::Active(progress) => (progress, !self.spec.paused),
 			Progress::After if self.spec.fill_forwards => {
 				(self.directed(self.spec.iterations.max(0.0)), false)
@@ -204,7 +231,7 @@ impl Playing {
 
 	/// 時刻から進み具合を求める。
 	fn progress(&self, now: Time) -> Progress {
-		let elapsed = (now - self.start) as f32 - self.spec.timing.delay;
+		let elapsed = (self.held.unwrap_or(now) - self.start) as f32 - self.spec.timing.delay;
 		let duration = self.spec.timing.duration;
 
 		if elapsed < 0.0 {

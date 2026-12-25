@@ -170,10 +170,13 @@ impl Layouter<'_> {
 			count += 1;
 		}
 
-		match sum && count > 1 {
-			true => total + gap * (count - 1) as f32,
-			false => total,
-		}
+		let gaps = match sum && count > 1 {
+			true => gap * (count - 1) as f32,
+			false => 0.0,
+		};
+
+		// 負の余白で縮んでも、中身の幅は0より小さくならない。
+		(total + gaps).max(0.0)
 	}
 
 	/// 縦横比から決めた幅を、中身が収まる幅まで広げる。最小の幅の指定があれば広げない。

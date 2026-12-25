@@ -948,6 +948,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.tree.needs_layout || !self.tree.restyle.is_empty() || !self.tree.moving.is_empty();
 
 		self.dirty |= changed;
+		self.tree.revealed.clear();
 
 		let mut restyler = Restyler {
 			tree: &mut self.tree,

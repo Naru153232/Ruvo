@@ -169,3 +169,29 @@ fn padded_images_keep_their_ratio() {
 		assert_eq!(drawn(&mut app), [(1, 160.0, 80.0)], "{height}");
 	}
 }
+
+/// 絵が同じでも、`svg` の `title` だけの変更が読み上げの名前に反映されることを確認する。
+#[test]
+fn svg_title_changes_update_the_label() {
+	let mut app = App::new();
+	let code = "const v = globalThis.__velix;
+		v.commit([['create',1,'view'],['create',2,'svg'],['create',3,'title'],['text',4,'前'],
+			['prop',2,'viewBox','0 0 24 24'],
+			['insert',3,4,null],['insert',2,3,null],['insert',1,2,null],['root',1]]);
+		v.onEvent((id, type) => {
+			if (type === 'keydown') v.commit([['setText',4,'後']]);
+		});";
+
+	app.update(vec![common::module("src/App.tsx", code)], "");
+	app.engine.frame();
+	let label = |app: &mut App| {
+		let nodes = app.engine.semantics();
+
+		nodes.into_iter().find(|node| node.id == 2).unwrap().label
+	};
+
+	assert_eq!(label(&mut app), "前");
+	app.key("x");
+	app.engine.frame();
+	assert_eq!(label(&mut app), "後");
+}
