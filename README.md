@@ -4,6 +4,19 @@ TypeScript、TSX、CSS で書いた同じ画面を、macOS、iOS シミュレー
 
 表示の順序、レイアウト、描画命令と当たり判定は Rust が計算します。ネイティブのウィンドウには各 OS の API を使います。アプリの実行に npm パッケージは不要です。
 
+## npm から始める
+
+Node.js 22.18 以上と [rustup](https://rustup.rs) を入れてから、次を実行します。
+
+```sh
+npm install -g @ruvodev/cli
+ruvo init my-app
+cd my-app
+ruvo dev web
+```
+
+`ruvo init` は `node_modules` を作らず、`package.json` に依存（`ruvo` は `@latest`）を書くだけです。最初の `ruvo dev`、`build`、`check` などが自動でインストールします。先に `npm install` を実行しても構いません。Ruvo のソースは CLI と一緒に入り、見つからなければ同じ版を自動で取得します。
+
 ## クローンして始める
 
 Node.js 22.18 以上（npm を含む）と [rustup](https://rustup.rs) を入れてから、次を実行します。
@@ -26,6 +39,8 @@ Rust がない場合、`node scripts/install.ts` は許可を確認してから�
 
 `ruvo init my-app` は `my-app` フォルダーを作り、Hello Ruvo を表示するアプリを置きます。名前を省くと今いるフォルダーに作ります。`src`、`tsconfig.json`、`package.json` が既にある場合は止まります。CLI はクローンしたソースを使うので、`Ruvo` フォルダーは消さないでください。更新は `git pull` の後に `node scripts/install.ts` をもう一度実行します。
 
+依存は、npm から始めた場合と同じく最初の `ruvo dev` などで自動的に入ります。
+
 ## カウンターを動かす
 
 Mac でこのリポジトリを開き、[rustup](https://rustup.rs)（Rust の版は `rust-toolchain.toml` で固定しています）、Node.js と npm、Xcode のコマンドラインツールが使えることを確認します。開発時の動作確認には Node.js 24 を使っています。
@@ -40,7 +55,7 @@ ruvo dev macos --root examples/counter
 
 「＋」「−」「リセット」を押してみてください。次に `examples/counter/src/App.css` の青色を変え、`App.tsx` の見出しを書き換えます。保存すると、互換性のある状態を引き継いで再描画します。終了はウィンドウを閉じるか、ターミナルで Ctrl+C です。
 
-初回はホストのビルドに時間がかかります。次回からはキャッシュを使います。この版の CLI はホストの準備に Ruvo のソースが必要です。リポジトリを移した場合は `RUVO_SOURCE` を新しいルートに設定してください。プロジェクト単体で型検査するには作成先で `npm install` を実行します。
+初回はホストのビルドに時間がかかります。次回からはキャッシュを使います。クローンから入れた CLI は、ホストの準備にこのリポジトリを使います。リポジトリを移した場合は `RUVO_SOURCE` を新しいルートに設定してください。
 
 ## 同じコードを別の環境で試す
 

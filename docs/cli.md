@@ -6,7 +6,7 @@
 
 | 実行例 | 内容 |
 |---|---|
-| `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo init my-app` を呼ぶ（npm への公開前は使えない） |
+| `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo init my-app` を呼ぶ（`create-ruvo` の公開前は使えない） |
 | `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリ(TSX、CSS、SDK 型、厳格な tsconfig、package.json)を置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
 | `ruvo upgrade` | アプリの `ruvo` を公開されている最新の版にする（以前のプロジェクトの `types/ruvo` はこの CLI の版にする）。アプリの実装は変更しない |
 | `ruvo version` | 実行中のバージョンを表示する |
@@ -17,7 +17,7 @@
 | `ruvo cache --usage --json` | ホストと Cargo の中間生成物ごとにファイル数とバイト数を出す |
 | `ruvo cache --prune --limit-mib 1024` | [整理候補](setup-and-cache.md)を表示する。実際に削除する場合だけ `--apply` を付ける |
 
-CLI のソース参照先は `--source`、`RUVO_SOURCE`、CLI をコンパイルした場所の順です。保存先は `RUVO_HOME` で変更できます。`setup` はプロジェクトを指定せずに実行できます。
+CLI のソース参照先は `--source`、`RUVO_SOURCE`、CLI をコンパイルした場所の順です。npm 版は起動役が `@ruvodev/source` を指定し、指定がなければ同じ版を取得します。保存先は `RUVO_HOME` で変更できます。`setup` はプロジェクトを指定せずに実行できます。
 
 ## 起動
 
