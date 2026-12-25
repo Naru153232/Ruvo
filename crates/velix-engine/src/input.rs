@@ -11,9 +11,10 @@ use velix_platform::{
 };
 
 use crate::autoscroll;
-use crate::css::style::{Display, Position};
+use crate::css::style::Display;
 use crate::engine::Engine;
 use crate::hit::{hit, hit_front, local_point, screen_rect, scroll_range};
+use crate::paint::stacking::is_fixed_to_screen;
 use crate::scroll::{Drag, Scrolling};
 use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable, role_of};
@@ -816,7 +817,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		id: NodeId,
 		area: impl Fn(&mut Self, NodeId) -> Option<Rect>,
 	) {
-		let is_fixed = |id: &NodeId| self.tree.nodes[id].style.layout.position == Position::Fixed;
+		let is_fixed = |id: &NodeId| is_fixed_to_screen(&self.tree, *id);
 		// 画面に固定した要素より外側は、スクロールしても見え方が変わらない。
 		let inside = self.tree.path(id).take_while(|id| !is_fixed(id)).count();
 
@@ -874,7 +875,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Selecting::Input(id) => id,
 			Selecting::Text => self.tree.interaction.selection.as_ref()?.anchor_owner(),
 		};
-		let is_fixed = |id: &NodeId| self.tree.nodes[id].style.layout.position == Position::Fixed;
+		let is_fixed = |id: &NodeId| is_fixed_to_screen(&self.tree, *id);
 		// 画面に固定した要素の中からは、後ろの画面を動かさない。
 		let inside = self.tree.path(from).take_while(|id| !is_fixed(id)).count();
 

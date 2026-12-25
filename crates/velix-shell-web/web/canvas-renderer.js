@@ -144,7 +144,7 @@ export class CanvasRenderer {
 	/**
 	 * 角丸の四角形を今のパスに加える。
 	 *
-	 * @param {Float32Array} shape x、y、幅、高さ、左上から時計回りの半径
+	 * @param {Float32Array} shape x、y、幅、高さ、左上から時計回りの角ごとの横と縦の半径
 	 */
 	addShape(shape) {
 		const [x, y, width, height, ...radii] = shape;
@@ -152,7 +152,9 @@ export class CanvasRenderer {
 		if (radii.every((radius) => radius === 0)) {
 			this.context.rect(x, y, width, height);
 		} else {
-			this.context.roundRect(x, y, width, height, radii);
+			const corners = [0, 2, 4, 6].map((at) => ({ x: radii[at], y: radii[at + 1] }));
+
+			this.context.roundRect(x, y, width, height, corners);
 		}
 	}
 

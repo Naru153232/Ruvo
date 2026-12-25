@@ -15,8 +15,8 @@ macro_rules! slice {
 
 mod raw;
 
-/// 角丸の四角形を表す、x、y、幅、高さ、4つの半径。
-pub type Shape = [f32; 8];
+/// 角丸の四角形を表す、x、y、幅、高さ、4つの角の横と縦の半径。
+pub type Shape = [f32; 12];
 
 thread_local! {
 	/// ブラウザ側の関数が返した文字列。`velix_set_result` が書き込む。

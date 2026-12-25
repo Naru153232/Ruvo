@@ -308,10 +308,14 @@ impl Sheet {
 				break;
 			}
 
-			let body: Rc<[Declaration]> = parser
+			let mut body: Vec<Declaration> = parser
 				.parse_nested_block(|parser| Ok::<_, ParseError<()>>(self.parse_body(parser, None)))
-				.unwrap_or_default()
-				.into();
+				.unwrap_or_default();
+
+			// キーフレームの中では、`!important` の付いた宣言は効かない。
+			body.retain(|declaration| !declaration.important);
+
+			let body: Rc<[Declaration]> = body.into();
 
 			match positions {
 				Ok(list) => frames.extend(list.into_iter().map(|at| (at, body.clone()))),

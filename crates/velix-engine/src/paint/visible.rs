@@ -4,7 +4,8 @@
 
 use velix_platform::{NodeId, Point, Rect, Size, Transform};
 
-use crate::css::style::{Display, PaintStyle, Position};
+use super::stacking::is_fixed_to_screen;
+use crate::css::style::{Display, PaintStyle};
 use crate::tree::Tree;
 
 /// 調べている範囲。
@@ -71,14 +72,14 @@ impl Search<'_> {
 				let inner = &self.tree.nodes[child];
 				let rect = inner.layout.rect;
 
-				// 固定した要素は、根が別に描く。
+				// 画面に固定した要素は、切り抜きと関係なく見え、この要素の中で描くこともある。
 				inner.element().is_some()
-					&& inner.style.layout.position != Position::Fixed
-					&& self.reaches(
-						*child,
-						place.then_inner(&Transform::translate(rect.x, rect.y)),
-						blur,
-					)
+					&& (is_fixed_to_screen(self.tree, *child)
+						|| self.reaches(
+							*child,
+							place.then_inner(&Transform::translate(rect.x, rect.y)),
+							blur,
+						))
 			})
 	}
 

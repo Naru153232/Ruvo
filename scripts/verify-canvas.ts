@@ -107,6 +107,13 @@ assert.deepEqual(main, [
 	["fill", "evenodd"],
 ]);
 
+// 角丸は、角ごとに横と縦の半径を渡す。
+main.length = 0;
+renderer.fill(new Float32Array([1, 2, 30, 20, 15, 10, 0, 0, 4, 5, 6, 7]), 0xff0000ff);
+assert.deepEqual(named(main, "roundRect"), [
+	["roundRect", 1, 2, 30, 20, [{ x: 15, y: 10 }, { x: 0, y: 0 }, { x: 4, y: 5 }, { x: 6, y: 7 }]],
+]);
+
 // 線の引き方。
 main.length = 0;
 renderer.strokePath(path, new Float32Array([3, 4, 0, 1, 2]), new Float32Array([6, 4]));

@@ -6,24 +6,17 @@ use super::{Painter, content_rect};
 use crate::css::style::{Gradient, ObjectFit, Radial, Style};
 use crate::tree::{ImageState, Node};
 
+/// 枠線の下で背景の模様を繰り返す回数の、片側の上限。
+const MAX_TILES: f32 = 8.0;
+
 /// 角丸の半径を、辺に収まるように縮めて返す。
 pub(super) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
-	let base = rect.width.min(rect.height);
-	let radii = style
-		.paint
-		.radius
-		.map(|radius| radius.resolve(base).max(0.0));
-	let [a, b, c, d] = radii;
-	let fit = |sum: f32, side: f32| if sum > side { side / sum } else { 1.0 };
-	let factor = fit(a + b, rect.width)
-		.min(fit(b + c, rect.height))
-		.min(fit(c + d, rect.width))
-		.min(fit(d + a, rect.height));
+	let radii = style.paint.radius.map(|radius| Size {
+		width: radius.resolve(rect.width).max(0.0),
+		height: radius.resolve(rect.height).max(0.0),
+	});
 
-	RoundedRect {
-		rect,
-		radii: radii.map(|radius| radius * factor),
-	}
+	RoundedRect { rect, radii }.fitted()
 }
 
 /// 枠線の内側の形を返す。
@@ -47,19 +40,38 @@ pub(super) fn content_shape(node: &Node, style: &Style, rect: Rect) -> RoundedRe
 /// 角丸の形を内側へ縮める。負の値なら広げる。
 fn inset(shape: RoundedRect, by: Insets) -> RoundedRect {
 	let sides = [
-		by.top.max(by.left),
-		by.top.max(by.right),
-		by.bottom.max(by.right),
-		by.bottom.max(by.left),
+		(by.left, by.top),
+		(by.right, by.top),
+		(by.right, by.bottom),
+		(by.left, by.bottom),
 	];
 
 	RoundedRect {
 		rect: shape.rect.inset(by),
-		radii: std::array::from_fn(|corner| match shape.radii[corner] {
-			0.0 => 0.0,
-			radius => (radius - sides[corner]).max(0.0),
+		radii: std::array::from_fn(|corner| {
+			let (radius, (across, down)) = (shape.radii[corner], sides[corner]);
+
+			Size {
+				width: shrink(radius.width, across),
+				height: shrink(radius.height, down),
+			}
 		}),
 	}
+}
+
+/// 半径を `by` だけ縮める。負の値なら広げる。
+fn shrink(radius: f32, by: f32) -> f32 {
+	if radius <= 0.0 {
+		return 0.0;
+	}
+
+	// 小さい角を大きく広げるときは、尖った角に近づける。式はCSSの仕様による。
+	let ratio = match radius < -by {
+		true => 1.0 - (1.0 + radius / by).powi(3),
+		false => 1.0,
+	};
+
+	(radius - by * ratio).max(0.0)
 }
 
 /// 四辺に同じ幅を持つ値を作る。
@@ -106,12 +118,7 @@ impl Painter<'_> {
 		}
 
 		if let Some(gradient) = &style.paint.gradient {
-			let brush = match gradient.radial {
-				Some(radial) => radial_brush(gradient, radial, rect),
-				None => linear_brush(gradient, rect),
-			};
-
-			self.commands.push(Command::Fill { shape, brush });
+			self.gradient(style, gradient, shape);
 		}
 
 		self.border(style, shape);
@@ -122,6 +129,53 @@ impl Painter<'_> {
 
 			self.ring(outer, inner, outline.color);
 		}
+	}
+
+	/// グラデーションの背景を描く。枠線の内側を基準にし、枠線の下では同じ模様を繰り返す。
+	fn gradient(&mut self, style: &Style, gradient: &Gradient, shape: RoundedRect) {
+		let outer = shape.rect;
+		let tile = outer.inset(style.layout.border_insets());
+		let brush = |rect: Rect| match gradient.radial {
+			Some(radial) => radial_brush(gradient, radial, rect),
+			None => linear_brush(gradient, rect),
+		};
+		let shows_below = (0..4).any(|side| {
+			let color = style.paint.border_color[side].unwrap_or(style.color());
+
+			style.layout.border[side] > 0.0 && color.a < 1.0
+		});
+
+		// 不透明な枠線の下は見えないので、繰り返さない。
+		if !shows_below || tile.width <= 0.0 || tile.height <= 0.0 {
+			self.commands.push(Command::Fill {
+				shape,
+				brush: brush(tile),
+			});
+			return;
+		}
+
+		self.commands.push(Command::PushClip(shape));
+
+		// 枠線が中身より太ければ、2つ以上並ぶ。
+		let steps = |before: f32, after: f32, size: f32| {
+			let count = |border: f32| (border / size).ceil().min(MAX_TILES) as i32;
+
+			-count(before)..=count(after)
+		};
+		let border = style.layout.border_insets();
+
+		for down in steps(border.top, border.bottom, tile.height) {
+			for across in steps(border.left, border.right, tile.width) {
+				let place = tile.offset(across as f32 * tile.width, down as f32 * tile.height);
+
+				self.commands.push(Command::Fill {
+					shape: place.intersect(&outer).into(),
+					brush: brush(place),
+				});
+			}
+		}
+
+		self.commands.push(Command::PopClip);
 	}
 
 	/// 枠線を描く。
@@ -276,7 +330,7 @@ fn radial_brush(gradient: &Gradient, radial: Radial, rect: Rect) -> Brush {
 
 /// CSSの角度から、グラデーションの始点と終点を求める。
 fn linear_brush(gradient: &Gradient, rect: Rect) -> Brush {
-	let (sin, cos) = gradient.angle.sin_cos();
+	let (sin, cos) = gradient.line.angle(rect.width, rect.height).sin_cos();
 	let half = (rect.width * sin.abs() + rect.height * cos.abs()) / 2.0;
 	let center = Point {
 		x: rect.x + rect.width / 2.0,

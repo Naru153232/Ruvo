@@ -6,7 +6,7 @@ use velix_platform::{Color, Transform};
 
 use super::apply::{Applied, Context, color, four, keyword, side, single};
 use super::apply_filter::filters;
-use super::style::{Gradient, ObjectFit, Radial, Shadow, Style, TransformOp};
+use super::style::{Gradient, GradientLine, ObjectFit, Radial, Shadow, Style, TransformOp};
 use super::token::Tok;
 use super::value::{Length, angle};
 
@@ -67,11 +67,13 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		}
 		"transform-origin" => origin(value, cx).map(|value| style.paint.origin = value),
 		"z-index" => match value {
-			[token] if token.is("auto") => Some(0),
-			[token] => cx.units.number(token).map(|value| value as i32),
+			[token] if token.is("auto") => Some(None),
+			[token] => cx.units.number(token).map(|value| Some(value as i32)),
 			_ => None,
 		}
 		.map(|value| style.paint.z_index = value),
+		"-velix-top-layer" => keyword(value, &[("none", false), ("auto", true)])
+			.map(|value| style.paint.top_layer = value),
 		"object-fit" => keyword(value, OBJECT_FIT).map(|value| style.paint.object_fit = value),
 		_ => return None,
 	};
@@ -131,7 +133,7 @@ fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 	let mut parts = args.split(|token| *token == Tok::Comma).peekable();
 	let direction = match radial {
 		true => None,
-		false => parts.peek().and_then(|part| gradient_angle(part)),
+		false => parts.peek().and_then(|part| gradient_line(part)),
 	};
 	// 先頭が色でなければ、形と中心の指定。
 	let first = parts.peek().and_then(|part| part.first());
@@ -166,7 +168,7 @@ fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 	}
 
 	Some(Gradient {
-		angle: direction.unwrap_or(std::f32::consts::PI),
+		line: direction.unwrap_or(GradientLine::Angle(std::f32::consts::PI)),
 		radial: shape,
 		stops: fill_stops(stops)?,
 	})
@@ -224,10 +226,10 @@ fn position(tokens: &[&Tok], cx: &Context<'_>) -> Option<[Length; 2]> {
 	}
 }
 
-/// `to right` や `45deg` を角度にする。
-fn gradient_angle(tokens: &[Tok]) -> Option<f32> {
+/// `to right` や `45deg` を向きにする。
+fn gradient_line(tokens: &[Tok]) -> Option<GradientLine> {
 	if let [token] = tokens {
-		return angle(token);
+		return angle(token).map(GradientLine::Angle);
 	}
 
 	let (first, sides) = tokens.split_first()?;
@@ -237,11 +239,12 @@ fn gradient_angle(tokens: &[Tok]) -> Option<f32> {
 	}
 
 	let has = |name: &str| sides.iter().any(|token| token.is(name));
-	let degrees = match (has("top"), has("right"), has("bottom"), has("left")) {
-		(true, true, false, false) => 45.0,
-		(false, true, true, false) => 135.0,
-		(false, false, true, true) => 225.0,
-		(true, false, false, true) => 315.0,
+	let corner = |right, bottom| Some(GradientLine::Corner { right, bottom });
+	let degrees: f32 = match (has("top"), has("right"), has("bottom"), has("left")) {
+		(true, true, false, false) => return corner(true, false),
+		(false, true, true, false) => return corner(true, true),
+		(false, false, true, true) => return corner(false, true),
+		(true, false, false, true) => return corner(false, false),
 		(true, false, false, false) => 0.0,
 		(false, true, false, false) => 90.0,
 		(false, false, true, false) => 180.0,
@@ -249,7 +252,7 @@ fn gradient_angle(tokens: &[Tok]) -> Option<f32> {
 		_ => return None,
 	};
 
-	Some(f32::to_radians(degrees))
+	Some(GradientLine::Angle(degrees.to_radians()))
 }
 
 /// 省略された位置を等間隔に埋め、昇順にそろえる。

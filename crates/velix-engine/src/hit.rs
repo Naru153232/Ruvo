@@ -2,8 +2,9 @@
 
 use velix_platform::{NodeId, Point, Rect, Viewport};
 
-use crate::css::style::{Display, Overflow, Position};
-use crate::paint::{fixed_nodes, fixed_origin, paint_order, stretch};
+use crate::css::style::{Display, Overflow};
+use crate::paint::stacking::{Layer, Stacking, is_fixed_to_screen};
+use crate::paint::{fixed_origin, stretch};
 use crate::selection::TextPoint;
 use crate::text::Run;
 use crate::tree::{Node, Tree};
@@ -27,14 +28,21 @@ pub fn hit_text(tree: &Tree, point: Point) -> Option<TextPoint> {
 
 /// 一番手前にある要素と、その文字の位置を返す。
 pub fn hit_front(tree: &Tree, point: Point) -> Option<Hit> {
-	let fixed = fixed_nodes(tree);
-	let front = fixed.iter().rev().find_map(|id| {
-		let at = fixed_origin(tree, *id);
+	let search = Search {
+		tree,
+		stacking: Stacking::new(tree),
+		screen: point,
+	};
 
-		hit_node(tree, *id, shift(point, at.x, at.y))
-	});
+	search.node(tree.root?, point)
+}
 
-	front.or_else(|| hit_node(tree, tree.root?, point))
+/// 点の下を、描く順の逆に調べる。
+struct Search<'a> {
+	tree: &'a Tree,
+	stacking: Stacking<'a>,
+	/// 画面の左上からの位置。
+	screen: Point,
 }
 
 /// 原点をずらす。
@@ -55,64 +63,119 @@ fn unstretch(node: &Node, point: Point) -> Option<Point> {
 	}
 }
 
-/// 要素と子孫から探す。`point` は、変形する前の枠の左上からの位置。
-fn hit_node(tree: &Tree, id: NodeId, point: Point) -> Option<Hit> {
-	let node = &tree.nodes[&id];
-	let style = &node.style;
-	let rect = node.layout.rect;
+impl Search<'_> {
+	/// 要素と子孫から探す。`point` は、変形する前の枠の左上からの位置。
+	fn node(&self, id: NodeId, point: Point) -> Option<Hit> {
+		let node = &self.tree.nodes[&id];
+		let style = &node.style;
+		let rect = node.layout.rect;
 
-	if style.layout.display == Display::None {
-		return None;
+		if style.layout.display == Display::None {
+			return None;
+		}
+
+		let point = match !style.paint.has_transform() {
+			true => point,
+			false => {
+				let matrix = style.paint.transform_matrix(rect.width, rect.height);
+
+				matrix.invert()?.apply(point)
+			}
+		};
+		let layers = match self.stacking.is_context(id) {
+			true => self.stacking.layers(id),
+			false => Vec::new(),
+		};
+		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
+		let find = |layers: &[Layer]| {
+			(layers.iter().rev()).find_map(|layer| self.layer(node, point, layer))
+		};
+
+		find(front)
+			.or_else(|| self.content(id, node, point))
+			.or_else(|| find(behind))
+			.or_else(|| {
+				let accepts = !style.text.no_pointer && !style.text.hidden;
+
+				(accepts && is_inside(node, point)).then_some(Hit { id, text: None })
+			})
 	}
 
-	let point = match !style.paint.has_transform() {
-		true => point,
-		false => {
-			let matrix = style.paint.transform_matrix(rect.width, rect.height);
+	/// 普通の並びの子と、自分の文字から探す。
+	fn content(&self, id: NodeId, node: &Node, point: Point) -> Option<Hit> {
+		let inner = enter(node, point)?;
+		let child = (self.stacking.in_flow(id).into_iter().rev()).find_map(|child| {
+			let at = self.tree.nodes[&child].layout.rect;
 
-			matrix.invert()?.apply(point)
+			self.node(child, shift(inner, at.x, at.y))
+		});
+
+		if child.is_some() {
+			return child;
 		}
-	};
-	let inside = Rect::new(0.0, 0.0, rect.width, rect.height).contains(point);
 
-	if style.clips() && !inside {
+		// 配置し直す前は、消えた要素が段落に残っていることがある。
+		let accepts = |id: &NodeId| {
+			let text = self.tree.get(*id).map(|node| &node.style.text);
+
+			text.is_some_and(|text| !text.no_pointer && !text.hidden)
+		};
+		let mut runs = node.layout.runs.iter().enumerate();
+		let text = runs.find_map(|(index, run)| {
+			let (source, offset) = hit_run(run, inner)?;
+			let point = TextPoint {
+				run: (id, index),
+				offset,
+			};
+
+			Some(Hit {
+				id: source,
+				text: Some(point),
+			})
+		});
+
+		text.filter(|hit| accepts(&hit.id))
+	}
+
+	/// 重ね合わせの範囲の段から探す。`point` は、範囲を作る要素 `base` の左上からの位置。
+	fn layer(&self, base: &Node, point: Point, layer: &Layer) -> Option<Hit> {
+		if layer.fixed {
+			let at = fixed_origin(self.tree, layer.id);
+
+			return self.node(layer.id, shift(self.screen, at.x, at.y));
+		}
+
+		let mut point = enter(base, point)?;
+
+		for id in &layer.between {
+			let node = &self.tree.nodes[id];
+			let at = node.layout.rect;
+
+			point = enter(node, shift(point, at.x, at.y))?;
+		}
+
+		let at = self.tree.nodes[&layer.id].layout.rect;
+
+		self.node(layer.id, shift(point, at.x, at.y))
+	}
+}
+
+/// 要素の左上からの位置が、枠の中かを返す。
+fn is_inside(node: &Node, point: Point) -> bool {
+	let rect = node.layout.rect;
+
+	Rect::new(0.0, 0.0, rect.width, rect.height).contains(point)
+}
+
+/// 要素の左上からの位置を、中身の座標での位置にする。切り抜きの外なら `None`。
+fn enter(node: &Node, point: Point) -> Option<Point> {
+	if node.style.clips() && !is_inside(node, point) {
 		return None;
 	}
 
 	let scroll = node.layout.offset();
-	let inner = shift(unstretch(node, point)?, -scroll.x, -scroll.y);
-	let child = paint_order(tree, id).into_iter().rev().find_map(|child| {
-		let at = tree.nodes[&child].layout.rect;
 
-		hit_node(tree, child, shift(inner, at.x, at.y))
-	});
-
-	if child.is_some() {
-		return child;
-	}
-
-	// 配置し直す前は、消えた要素が段落に残っていることがある。
-	let accepts = |id: &NodeId| {
-		let text = tree.get(*id).map(|node| &node.style.text);
-
-		text.is_some_and(|text| !text.no_pointer && !text.hidden)
-	};
-	let mut runs = node.layout.runs.iter().enumerate();
-	let text = runs.find_map(|(index, run)| {
-		let (source, offset) = hit_run(run, inner)?;
-		let point = TextPoint {
-			run: (id, index),
-			offset,
-		};
-
-		Some(Hit {
-			id: source,
-			text: Some(point),
-		})
-	});
-	let own = || (inside && accepts(&id)).then_some(Hit { id, text: None });
-
-	text.filter(|hit| accepts(&hit.id)).or_else(own)
+	Some(shift(unstretch(node, point)?, -scroll.x, -scroll.y))
 }
 
 /// 段落の中の、点の下にある文字列の要素と、文字の位置を返す。
@@ -127,7 +190,7 @@ fn hit_run(run: &Run, point: Point) -> Option<(NodeId, usize)> {
 	run.source_at(offset).map(|source| (source, offset))
 }
 
-/// 画面上の点を、要素の左上からの位置にする。`hit_node` と同じ順に変形とスクロールを戻す。
+/// 画面上の点を、要素の左上からの位置にする。[`Search::node`] と同じ順に変形とスクロールを戻す。
 /// 変形が逆にたどれないときは `None`。
 pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 	let mut chain = Vec::new();
@@ -136,13 +199,13 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 		chain.push(id);
 
 		// 固定した要素より上の、位置と変形は影響しない。
-		if tree.nodes[&id].style.layout.position == Position::Fixed {
+		if is_fixed_to_screen(tree, id) {
 			break;
 		}
 	}
 
 	let top = *chain.last()?;
-	let mut point = match tree.nodes[&top].style.layout.position == Position::Fixed {
+	let mut point = match is_fixed_to_screen(tree, top) {
 		true => {
 			let at = fixed_origin(tree, top);
 
@@ -182,7 +245,7 @@ pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
 	for id in tree.path(id) {
 		let node = &tree.nodes[&id];
 
-		if node.style.layout.position == Position::Fixed {
+		if is_fixed_to_screen(tree, id) {
 			// 固定した要素は、祖先がスクロールしても動かない。
 			let at = fixed_origin(tree, id);
 

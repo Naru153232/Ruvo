@@ -206,3 +206,89 @@ fn text_is_drawn() {
 
 	assert!(dark.count() > 5);
 }
+
+/// 角ごとの、横と縦の半径を作る。
+fn radii(corners: [(f32, f32); 4]) -> [Size; 4] {
+	corners.map(|(width, height)| Size { width, height })
+}
+
+/// 短い辺の半分より大きい角丸と、縦横で違う角丸を、指定のとおりに描く。
+#[test]
+fn large_and_elliptical_corners_keep_their_shape() {
+	let fill = |corners| {
+		draw(
+			4.0,
+			vec![Command::Fill {
+				shape: RoundedRect {
+					rect: Rect::new(0.0, 0.0, 10.0, 6.0),
+					radii: radii(corners),
+				},
+				brush: Brush::Solid(Color::BLACK),
+			}],
+		)
+	};
+	// 左下だけに、高さの半分を超える半径 5。最初の角は尖ったまま。
+	let pixel = fill([(0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (5.0, 5.0)]);
+
+	assert_eq!((pixel(0, 0), pixel(39, 23)), (BLACK, BLACK));
+	// 半径 3 に切ると、この点は中に入る。
+	assert_eq!((pixel(4, 19), pixel(8, 16)), (WHITE, BLACK));
+
+	// だ円。角丸の長方形なら、上の辺のこの点は中に入る。
+	let pixel = fill([(5.0, 3.0); 4]);
+
+	assert_eq!((pixel(10, 0), pixel(20, 1)), (WHITE, BLACK));
+	assert_eq!((pixel(1, 12), pixel(1, 4)), (BLACK, WHITE));
+}
+
+/// 幅のない辺の角に、枠線の色が残らない。
+#[test]
+fn sides_without_a_border_leave_no_line() {
+	let outer = RoundedRect::even(Rect::new(0.0, 0.0, 10.0, 10.0), 4.0);
+	let mut inner = outer;
+
+	inner.rect.height = 8.0;
+	inner.radii = radii([(4.0, 4.0), (4.0, 4.0), (4.0, 2.0), (4.0, 2.0)]);
+
+	let ring = Command::Ring {
+		outer,
+		inner,
+		color: Color::BLACK,
+	};
+	let pixel = draw(2.0, vec![ring]);
+
+	for y in 0..8 {
+		for x in 0..20 {
+			assert_eq!(pixel(x, y), WHITE, "{x},{y}");
+		}
+	}
+
+	assert_eq!(pixel(10, 18), BLACK);
+}
+
+/// 影の端の濃さが、`blur` の半分を標準偏差とするガウスぼかしになる。
+#[test]
+fn shadows_blur_by_half_of_their_length() {
+	let mut renderer = CpuRenderer::new();
+	let scene = Scene {
+		size: Size {
+			width: 200.0,
+			height: 200.0,
+		},
+		scale: 1.0,
+		background: Color::WHITE,
+		commands: vec![Command::Shadow {
+			shape: Rect::new(100.0, -200.0, 400.0, 600.0).into(),
+			blur: 20.0,
+			color: Color::BLACK,
+			cutout: None,
+		}],
+	};
+	let frame = renderer.draw(&scene);
+	let darkness = |x: usize| 255 - i32::from(frame.pixels[(100 * 200 + x) * 4]);
+
+	// 正規分布の、-1σ、端、+1σ の濃さ。画素の中央は 0.5 ずれる。
+	for (x, expected) in [(89, 37), (99, 122), (109, 211)] {
+		assert!((darkness(x) - expected).abs() <= 5, "{x}: {}", darkness(x));
+	}
+}

@@ -2,7 +2,7 @@
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-use velix_platform::{PathSegment, Point, RoundedRect, VectorPath};
+use velix_platform::{PathSegment, Point, RoundedRect, Size, VectorPath};
 
 /// 1つのパスに含められる直線と曲線の数。
 const MAX_SEGMENTS: usize = 100_000;
@@ -28,29 +28,31 @@ pub fn rounded_rect(shape: &RoundedRect) -> VectorPath {
 		((left, top), (0.0, -1.0), (1.0, 0.0), shape.radii[0]),
 	];
 	let mut segments = vec![PathSegment::Move(Point {
-		x: left + shape.radii[0],
+		x: left + shape.radii[0].width,
 		y: top,
 	})];
 
 	for ((x, y), enter, leave, radius) in corners {
-		let before = |distance: f32| Point {
-			x: x - enter.0 * distance,
-			y: y - enter.1 * distance,
+		let Size { width, height } = radius;
+		// 半径に対する割合の分だけ、角から離れた点。
+		let before = |part: f32| Point {
+			x: x - enter.0 * width * part,
+			y: y - enter.1 * height * part,
 		};
-		let after = |distance: f32| Point {
-			x: x + leave.0 * distance,
-			y: y + leave.1 * distance,
+		let after = |part: f32| Point {
+			x: x + leave.0 * width * part,
+			y: y + leave.1 * height * part,
 		};
 
-		segments.push(PathSegment::Line(before(radius)));
+		segments.push(PathSegment::Line(before(1.0)));
 
-		if radius > 0.0 {
-			let control = radius * (1.0 - QUARTER);
+		if width > 0.0 && height > 0.0 {
+			let control = 1.0 - QUARTER;
 
 			segments.push(PathSegment::Cubic(
 				before(control),
 				after(control),
-				after(radius),
+				after(1.0),
 			));
 		}
 	}

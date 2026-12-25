@@ -3,7 +3,7 @@
 //! 曲線と多角形は、すべての描画先に共通のパスの命令で描く。
 
 use velix_platform::{
-	Brush, Color, Command, Paragraph, Point, Rect, RoundedRect, Span, TextAlign, Transform,
+	Brush, Color, Command, Paragraph, Point, Rect, RoundedRect, Size, Span, TextAlign, Transform,
 };
 
 use super::{Painter, boxes};
@@ -235,9 +235,12 @@ fn grown(shape: &RoundedRect, by: f32) -> RoundedRect {
 			rect.width + by * 2.0,
 			rect.height + by * 2.0,
 		),
-		radii: shape.radii.map(|radius| match radius {
-			0.0 => 0.0,
-			radius => (radius + by).max(0.0),
+		radii: shape.radii.map(|radius| match radius == Size::default() {
+			true => radius,
+			false => Size {
+				width: (radius.width + by).max(0.0),
+				height: (radius.height + by).max(0.0),
+			},
 		}),
 	}
 }

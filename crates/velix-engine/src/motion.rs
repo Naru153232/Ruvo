@@ -1,11 +1,13 @@
 //! `transition` と `animation`。時刻から、いま見せるスタイルを作る。
 
+mod matrix;
 mod property;
 
 use std::rc::Rc;
 
 use velix_platform::Time;
 
+pub use matrix::mix_matrix;
 pub use property::{PROPERTIES, covers};
 use property::{Value, mix};
 

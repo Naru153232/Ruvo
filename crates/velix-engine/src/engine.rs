@@ -17,6 +17,7 @@ use crate::device::Gesture;
 use crate::input::Input;
 use crate::layout::layout;
 use crate::measure::{self, Measures};
+use crate::paint::stacking::Stacking;
 use crate::paint::{Painter, paint};
 use crate::restyle::{Restyler, mark_matching, mark_resized_containers};
 use crate::script::{self, Scripts};
@@ -902,6 +903,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
 		self.update_layout(now);
 		let (scene, overlays) = paint(Painter {
+			stacking: Stacking::new(&self.tree),
 			tree: &self.tree,
 			text: &mut self.text,
 			viewport: &self.viewport,

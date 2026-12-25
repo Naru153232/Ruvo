@@ -271,6 +271,13 @@ fn compute_style(
 
 	style.motion.resolve();
 
+	if !style.motion.animations.is_empty() {
+		style.motion.important = (declarations.iter())
+			.filter(|declaration| declaration.important)
+			.map(|declaration| declaration.name.clone())
+			.collect();
+	}
+
 	if style.layout.display == Display::None {
 		style.motion = Default::default();
 	}
