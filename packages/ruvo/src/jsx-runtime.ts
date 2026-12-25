@@ -1,3 +1,4 @@
+/// <reference path="./env.d.ts" />
 // `ruvo/jsx-runtime`: JSX が呼ぶ関数と型。実行時の import を持たず、特定の JS エンジンに依存しない。
 
 export type Key = string | number;

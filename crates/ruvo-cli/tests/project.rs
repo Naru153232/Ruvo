@@ -40,7 +40,8 @@ fn template_is_portable_and_never_overwritten() {
 
 	assert_eq!(config["compilerOptions"]["strict"], true);
 	assert_eq!(config["compilerOptions"]["resolveJsonModule"], true);
-	let types = fs::read_to_string(root.join("src/ruvo.d.ts")).unwrap();
+	assert!(!root.join("src/ruvo.d.ts").exists());
+	let types = fs::read_to_string(root.join("node_modules/ruvo/src/env.d.ts")).unwrap();
 
 	for ext in ["png", "jpeg", "webp", "svg", "ttf", "otf"] {
 		assert!(types.contains(&format!("*.{ext}")));

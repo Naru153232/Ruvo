@@ -1,3 +1,5 @@
+// ruvo を使うアプリ全体で有効になる型。index.ts と jsx-runtime.ts から読み込む。
+
 // *.module.css はスコープ化したクラス名を、通常の CSS は副作用だけを提供する。
 declare module "*.module.css" {
 	const classes: Readonly<Record<string, string>>;
