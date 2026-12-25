@@ -190,3 +190,11 @@ fn spinner_requests_frames() {
 	assert!(app.record.borrow().frame_requested);
 	assert_eq!(app.record.borrow().logs, Vec::<String>::new());
 }
+
+/// KeyboardAvoidingView は、キーボードの高さだけ下を空ける。
+#[test]
+fn keyboard_avoiding_view_leaves_the_keyboard_height() {
+	let boxes = on_phone(&safe_screen("ruvo-keyboard-avoiding"), FILL, 150.0).boxes();
+
+	assert_eq!(boxes, [[0.0, 0.0, 400.0, 150.0]]);
+}
