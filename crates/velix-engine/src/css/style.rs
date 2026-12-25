@@ -118,13 +118,47 @@ pub enum Wrap {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Justify {
+	/// 書字方向の始まり。並びを逆にしても変わらない。
 	Start,
+	/// 書字方向の終わり。
 	End,
+	/// 画面の左。
+	Left,
+	/// 画面の右。
+	Right,
+	/// 並びの始まり。逆向きの並びでは反対側になる。
+	FlexStart,
+	/// 並びの終わり。
+	FlexEnd,
 	Center,
 	Between,
 	Around,
 	Evenly,
 	Stretch,
+}
+
+impl Justify {
+	/// 並びの始まりを `Start`、終わりを `End` として、寄せる側を表し直す。
+	/// `horizontal` は横に並べるか、`reverse` は逆向きに並べるか。
+	pub fn along(self, horizontal: bool, reverse: bool, rtl: bool) -> Self {
+		let side = match self {
+			// 縦の並びでは、左右の指定は `start` と同じになる。
+			Self::Left | Self::Right if !horizontal => Self::Start,
+			Self::Left if rtl => Self::End,
+			Self::Left => Self::Start,
+			Self::Right if rtl => Self::Start,
+			Self::Right => Self::End,
+			other => other,
+		};
+
+		match side {
+			Self::Start if reverse => Self::End,
+			Self::End if reverse => Self::Start,
+			Self::FlexStart => Self::Start,
+			Self::FlexEnd => Self::End,
+			other => other,
+		}
+	}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
