@@ -153,7 +153,7 @@ export default function App() {
 | `ruvo/windows` | 通知領域、閉じても動かし続けるなど |
 | `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `ruvo/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `ruvo.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
 
-ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `types/ruvo/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
+ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
 
 ストアに提出するファイルは `ruvo build android --release` と `ruvo build ios --release` で作る（`docs/use/release.md`）。
 

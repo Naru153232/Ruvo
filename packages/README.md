@@ -9,12 +9,10 @@ npm に公開する単位を 1 フォルダーずつ置きます。Rust の本�
 
 アプリの雛形は `ruvo create`（`crates/ruvo-cli/src/project.rs`）の 1 か所だけで作ります。
 
-## 公開前に必要なこと
+## npm への公開
 
-まだ公開していません。誤って公開しないように、どちらも `"private": true` にしています。
+`ruvo init` / `ruvo create` で作るアプリは、`package.json` の依存に `ruvo` を持ち、部品と型は `node_modules/ruvo` にあります。CLI は公開前や `npm install` の前でも動くように、同じ中身を自分で置きます。版は CLI とそろえます。
 
-1. npm で `ruvo` と `create-ruvo` の名前が使えることを確認する。
-2. ライセンスを決める。
-3. OS ごとのビルド済み CLI 本体を配る方法を作る（今は `cargo install` が必要）。
-4. ホストのビルドに使う Ruvo のソースを配る方法を作る（今は `RUVO_SOURCE` かリポジトリが必要）。
-5. `"private": true` を外し、`ruvo`、`create-ruvo` の順に公開する。版はそろえる。
+公開は `packages/ruvo` で `npm publish` を実行します。同じ版は二度公開できません。
+
+`create-ruvo` は、OS ごとのビルド済み CLI 本体を配る方法ができるまで公開しません（`"private": true`）。ホストのビルドに使う Ruvo のソース（`RUVO_SOURCE`）の配布も残っています。

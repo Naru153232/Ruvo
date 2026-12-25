@@ -20,7 +20,7 @@ const work = mkdtempSync(join(tmpdir(), "ruvo-install-"));
 try {
 	ruvo(work, "init");
 
-	for (const file of ["src/App.tsx", "tsconfig.json", "package.json", "types/ruvo/index.ts"]) {
+	for (const file of ["src/App.tsx", "tsconfig.json", "package.json", "node_modules/ruvo/src/index.ts"]) {
 		if (!existsSync(join(work, file))) {
 			throw new Error(`${file} が作られていません`);
 		}
