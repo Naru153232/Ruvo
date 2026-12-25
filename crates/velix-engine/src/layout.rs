@@ -261,8 +261,8 @@ impl Layouter<'_> {
 					.clamp(constraint.min_height, constraint.max_height);
 				let content = self.editor_height(id, &style, constraint, &edges);
 
-				self.node(id).layout.extent = Size {
-					width: constraint.width,
+				self.node(id).layout.flow = Size {
+					width: constraint.width - edges.border[1],
 					height: (content + edges.y() - edges.border[2]).max(height - edges.border[2]),
 				};
 				let baseline = height - edges.side(2);
@@ -349,6 +349,9 @@ impl Layouter<'_> {
 	fn mirror(&mut self, id: NodeId, edges: &Edges, width: f32) {
 		let inner = (width - edges.x()).max(0.0);
 		let frame = edges.side(3) - edges.side(1);
+
+		// 左へはみ出した中身は、右へのスクロールでは見えない。
+		self.node(id).layout.flow.width = 0.0;
 
 		for item in self.items(id).iter() {
 			match *item {

@@ -174,7 +174,7 @@ impl Flow {
 		}
 	}
 
-	/// 主軸と交差軸の余白を選ぶ。ブロックの中の `auto` は、ブロックの子の左右だけに効く。
+	/// 主軸と交差軸の余白を、並べる向きの始まり、終わりの順に選ぶ。ブロックの中の `auto` は、ブロックの子の左右だけに効く。
 	fn margins(&self, style: &LayoutStyle) -> [[Option<f32>; 2]; 2] {
 		let side = |side: usize| style.margin[side].map(|length| length.resolve(self.width()));
 		let (mut x, mut y) = ([side(3), side(1)], [side(0), side(2)]);
@@ -187,7 +187,18 @@ impl Flow {
 			}
 		}
 
-		if self.row { [x, y] } else { [y, x] }
+		let [mut main, mut cross] = if self.row { [x, y] } else { [y, x] };
+
+		// 逆向きの軸は、置いた後に位置を裏返すので、余白も始まりと終わりを入れ替えておく。
+		if self.reverse {
+			main.reverse();
+		}
+
+		if self.wrap == Wrap::WrapReverse {
+			cross.reverse();
+		}
+
+		[main, cross]
 	}
 }
 
@@ -245,9 +256,9 @@ impl Layouter<'_> {
 			.unwrap_or(flow.inner[1].unwrap_or(0.0) + edges.y())
 			.clamp(constraint.min_height, constraint.max_height);
 
-		self.node(id).layout.extent = Size {
-			width: (extent.width + edges.padding[1]).max(constraint.width - edges.border[1]),
-			height: (extent.height + edges.padding[2]).max(height - edges.border[2]),
+		self.node(id).layout.flow = Size {
+			width: extent.width + edges.padding[1],
+			height: extent.height + edges.padding[2],
 		};
 		let baseline = lines.first().map_or(height, |line| {
 			let first = &children[line.children.start];
@@ -650,7 +661,7 @@ impl Layouter<'_> {
 		limit(width, child.cross_limits)
 	}
 
-	/// 子の位置を決め、子がはみ出す右下を返す。
+	/// 子の位置を決め、子の余白まで含めた右下を返す。
 	fn position(
 		&mut self,
 		id: NodeId,
@@ -755,7 +766,7 @@ impl Layouter<'_> {
 		(offset, size)
 	}
 
-	/// 決まった大きさで子の中身を配置し、はみ出す右下を返す。
+	/// 決まった大きさで子の中身を配置し、余白まで含めた右下を返す。
 	fn finish_child(&mut self, id: NodeId, child: &Child, rect: Rect, flow: &Flow) -> Size {
 		let height = match flow.row {
 			true if child.stretches() => Some(rect.height),
@@ -766,7 +777,7 @@ impl Layouter<'_> {
 		self.finish_item(id, child.item, &child.style, (rect, height), flow.inner)
 	}
 
-	/// `rect` の位置に子を置き、はみ出す右下を返す。`height` は、中身に合わせるなら `None`。
+	/// `rect` の位置に子を置き、余白まで含めた右下を返す。`position: relative` のずれは含めない。`height` は、中身に合わせるなら `None`。
 	pub(super) fn finish_item(
 		&mut self,
 		id: NodeId,
@@ -779,7 +790,7 @@ impl Layouter<'_> {
 		let margin = |side: usize| {
 			style.margin[side].map_or(0.0, |margin| margin.resolve(inner[0].unwrap_or(0.0)))
 		};
-		let mut reach = Size {
+		let reach = Size {
 			width: rect.right() + margin(1),
 			height: rect.bottom() + margin(2),
 		};
@@ -789,19 +800,7 @@ impl Layouter<'_> {
 			Item::Node(node) => {
 				rect.height = output.height;
 				(rect.x, rect.y) = relative_offset(style, rect, inner);
-				let layout = &mut self.node(node).layout;
-
-				layout.rect = rect;
-
-				let [clips_x, clips_y] = style.clip_axes();
-
-				if !clips_x {
-					reach.width = reach.width.max(rect.x + layout.extent.width);
-				}
-
-				if !clips_y {
-					reach.height = reach.height.max(rect.y + layout.extent.height);
-				}
+				self.node(node).layout.rect = rect;
 			}
 		}
 

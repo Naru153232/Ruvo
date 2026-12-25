@@ -1,16 +1,30 @@
 //! `position: sticky` の位置。配置した位置を覚えておき、スクロールに合わせて枠をずらす。
 //! 枠そのものを動かすので、描画と当たり判定は同じ位置を使う。
 
-use velix_platform::{NodeId, Point};
+use velix_platform::{NodeId, Point, Rect, Size};
 
 use crate::css::style::Position;
-use crate::tree::Tree;
+use crate::css::value::Length;
+use crate::tree::{Node, Tree};
 
 /// ずらす前の位置と、ずらした後の位置。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stuck {
 	base: Point,
 	applied: Point,
+}
+
+impl Stuck {
+	/// ずらす前の位置を返す。`rect` は今の枠で、配置し直されていればその位置が新しい。
+	pub fn base(&self, rect: Rect) -> Point {
+		match (rect.x, rect.y) == (self.applied.x, self.applied.y) {
+			true => self.base,
+			false => Point {
+				x: rect.x,
+				y: rect.y,
+			},
+		}
+	}
 }
 
 /// すべての要素の位置を、今のスクロールに合わせる。
@@ -63,79 +77,101 @@ fn restore(tree: &mut Tree, id: NodeId) {
 	let Some(stuck) = node.layout.stuck.take() else {
 		return;
 	};
-	let rect = &mut node.layout.rect;
+	let base = stuck.base(node.layout.rect);
 
-	if (rect.x, rect.y) == (stuck.applied.x, stuck.applied.y) {
-		(rect.x, rect.y) = (stuck.base.x, stuck.base.y);
+	(node.layout.rect.x, node.layout.rect.y) = (base.x, base.y);
+}
+
+/// 1つの軸で、ずらす量を決めるための値。位置はスクロールする要素の中身の座標で表す。
+struct Axis {
+	/// 左か上、右か下の順の、`top` などの指定。
+	inset: [Option<Length>; 2],
+	/// 枠の始まりと終わり。
+	item: [f32; 2],
+	/// 見えている範囲から、スクロールする要素の余白を除いた始まりと終わり。
+	view: [f32; 2],
+	/// 枠が動ける範囲の始まりと終わり。自分の余白は除いてある。
+	room: [f32; 2],
+}
+
+impl Axis {
+	/// ずらす量を返す。両方の端を守れないときは、左と上を優先する。
+	fn shift(&self) -> f32 {
+		let [start, end] = self.item;
+		let [view_start, view_end] = self.view;
+		let [near, far] = (self.inset).map(|inset| Some(inset?.resolve(view_end - view_start)));
+		let mut delta: f32 = 0.0;
+
+		if let Some(far) = far {
+			delta = delta.min(view_end - far - end);
+		}
+
+		if let Some(near) = near {
+			delta = delta.max(view_start + near - start);
+		}
+
+		let low = (self.room[0] - start).min(0.0);
+		let high = (self.room[1] - end).max(0.0);
+
+		delta.clamp(low, high)
 	}
 }
 
-/// 指定した端からはみ出さないように、親の枠の中でずらす。
+/// 指定した端からはみ出さないように、親の中身の範囲でずらす。
 fn stick(tree: &mut Tree, id: NodeId, scroller: NodeId, origin: Point) {
 	let node = &tree.nodes[&id];
 	let Some(parent) = node.parent else {
 		return;
 	};
-	let (rect, inset) = (node.layout.rect, node.style.layout.inset);
+	let (rect, style) = (node.layout.rect, &node.style.layout);
 	let view = &tree.nodes[&scroller];
-	let (view_rect, scroll) = (view.layout.rect, view.layout.scroll);
-	let border = view.style.layout.border;
 	let container = &tree.nodes[&parent];
-	let padding = container.layout.padding;
-	let edge = container.style.layout.border;
-	let size = match parent == scroller {
+	let whole = |node: &Node| Size {
+		width: node.layout.rect.width - node.style.layout.border[1],
+		height: node.layout.rect.height - node.style.layout.border[2],
+	};
+	// スクロールする要素の子は、スクロールして見せる範囲の中を動く。
+	let room = match parent == scroller {
 		true => container.layout.extent,
-		false => velix_platform::Size {
-			width: container.layout.rect.width,
-			height: container.layout.rect.height,
-		},
+		false => whole(container),
 	};
+	let edges =
+		|node: &Node, side: usize| node.style.layout.border[side] + node.layout.padding[side];
+	let width = room.width - container.layout.padding[1] - edges(container, 3);
+	let margin = |side: usize| style.margin[side].map_or(0.0, |margin| margin.resolve(width));
+	let axis = |start: usize, end: usize, item: [f32; 3], lengths: [f32; 3]| {
+		let [origin, at, size] = item;
+		let [scrolled, view_length, room_length] = lengths;
 
-	// `start` は左か上の指定、`end` は右か下の指定。
-	let shift = |start: usize, end: usize, position: f32, length: f32, frame: [f32; 3]| {
-		let [scrolled, view_length, view_border] = frame;
-		let near = inset[start].map(|value| value.resolve(view_length));
-		let far = inset[end].map(|value| value.resolve(view_length));
-		let mut delta: f32 = 0.0;
-
-		if let Some(far) = far {
-			let limit = scrolled + view_length - view_border - far;
-
-			delta = delta.min(limit - (position + length));
+		Axis {
+			inset: [style.inset[start], style.inset[end]],
+			item: [origin + at, origin + at + size],
+			view: [
+				scrolled + edges(view, start),
+				scrolled + view_length - view.layout.padding[end],
+			],
+			room: [
+				origin + edges(container, start) + margin(start),
+				origin + room_length - container.layout.padding[end] - margin(end),
+			],
 		}
-
-		if let Some(near) = near {
-			let limit = scrolled + border[start] + near;
-
-			delta = delta.max(limit - position);
-		}
-
-		delta
 	};
-	// 親の中身の範囲より外へは動かさない。
-	let within = |delta: f32, start: usize, end: usize, at: f32, length: f32, outer: f32| {
-		let low = (padding[start] + edge[start] - at).min(0.0);
-		let high = (outer - padding[end] - edge[end] - (at + length)).max(0.0);
-
-		delta.clamp(low, high)
-	};
-	let x = shift(
+	let (seen, scroll) = (whole(view), view.layout.scroll);
+	let x = axis(
 		3,
 		1,
-		origin.x + rect.x,
-		rect.width,
-		[scroll.x, view_rect.width, border[1]],
+		[origin.x, rect.x, rect.width],
+		[scroll.x, seen.width, room.width],
 	);
-	let y = shift(
+	let y = axis(
 		0,
 		2,
-		origin.y + rect.y,
-		rect.height,
-		[scroll.y, view_rect.height, border[2]],
+		[origin.y, rect.y, rect.height],
+		[scroll.y, seen.height, room.height],
 	);
 	let applied = Point {
-		x: rect.x + within(x, 3, 1, rect.x, rect.width, size.width),
-		y: rect.y + within(y, 0, 2, rect.y, rect.height, size.height),
+		x: rect.x + x.shift(),
+		y: rect.y + y.shift(),
 	};
 	let layout = &mut tree.nodes.get_mut(&id).expect("調べた要素").layout;
 

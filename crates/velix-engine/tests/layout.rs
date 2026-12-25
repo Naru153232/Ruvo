@@ -511,3 +511,27 @@ fn intrinsic_row_width_includes_the_ratio_of_stretched_children() {
 	// 縦横比から決まる幅は、自動の最小の幅にもなる。
 	assert_eq!(boxes(".b{aspect-ratio:1;flex:0 0 10px}")[1][2], 40.0);
 }
+
+/// 逆向きに並べても、上下左右の余白は指定した側に付く。
+#[test]
+fn reversed_flows_keep_margins_on_their_sides() {
+	let item = format!("{BOX};margin:1px 2px 3px 4px");
+	let at = |root: &str| {
+		let root = format!("display:flex;align-items:flex-start;{root}");
+
+		place(&root, &[&item, BOX])
+			.iter()
+			.map(|rect| [rect[0], rect[1]])
+			.collect::<Vec<_>>()
+	};
+
+	assert_eq!(
+		at("flex-direction:row-reverse"),
+		[[348.0, 1.0], [294.0, 0.0]]
+	);
+	assert_eq!(
+		at("flex-direction:column-reverse"),
+		[[4.0, 277.0], [0.0, 256.0]]
+	);
+	assert_eq!(at("flex-wrap:wrap-reverse")[0], [4.0, 277.0]);
+}

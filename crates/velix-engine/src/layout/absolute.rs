@@ -27,13 +27,8 @@ impl Layouter<'_> {
 		}
 	}
 
-	/// 基準になる四角形を、`parent` の枠の左上を原点として返す。最後の値は基準の要素。
-	fn containing_block(
-		&self,
-		parent: NodeId,
-		basis: Basis,
-		viewport: &Viewport,
-	) -> (Rect, Option<NodeId>) {
+	/// 基準になる四角形を、`parent` の枠の左上を原点として返す。
+	fn containing_block(&self, parent: NodeId, basis: Basis, viewport: &Viewport) -> Rect {
 		let mut offset = Point::default();
 
 		for id in self.tree.path(parent) {
@@ -44,16 +39,14 @@ impl Layouter<'_> {
 			if basis.accepts(node) {
 				let whole = Rect::new(offset.x, offset.y, rect.width, rect.height);
 
-				return (whole.inset(style.layout.border_insets()), Some(id));
+				return whole.inset(style.layout.border_insets());
 			}
 
 			offset.x -= rect.x;
 			offset.y -= rect.y;
 		}
 
-		let rect = Rect::new(offset.x, offset.y, viewport.width, viewport.height);
-
-		(rect, None)
+		Rect::new(offset.x, offset.y, viewport.width, viewport.height)
 	}
 
 	/// 1つの要素を置く。
@@ -75,7 +68,7 @@ impl Layouter<'_> {
 		let Some(basis) = Basis::of(self.tree, id) else {
 			return;
 		};
-		let (block, owner) = self.containing_block(parent, basis, viewport);
+		let block = self.containing_block(parent, basis, viewport);
 		let edges = Edges::new(style, block.width);
 		let inset = [
 			style.inset[0].map(|length| length.resolve(block.height)),
@@ -143,15 +136,6 @@ impl Layouter<'_> {
 		);
 
 		self.node(id).layout.rect = rect;
-
-		if let Some(owner) = owner {
-			let right = rect.right() - block.x + self.style(owner).layout.border[3];
-			let bottom = rect.bottom() - block.y + self.style(owner).layout.border[0];
-			let extent = &mut self.node(owner).layout.extent;
-
-			extent.width = extent.width.max(right);
-			extent.height = extent.height.max(bottom);
-		}
 	}
 
 	/// 位置の指定がないときの位置を、親の中身に1つだけあるものとして返す。

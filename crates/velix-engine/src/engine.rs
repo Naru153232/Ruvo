@@ -17,6 +17,7 @@ use crate::device::Gesture;
 use crate::input::Input;
 use crate::layout::layout;
 use crate::measure::{self, Measures};
+use crate::overflow;
 use crate::paint::stacking::Stacking;
 use crate::paint::{Painter, paint};
 use crate::restyle::{Restyler, mark_matching, mark_resized_containers};
@@ -937,8 +938,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// スタイルと配置を最新にする。
 	pub(crate) fn update_layout(&mut self, now: Time) {
 		// 次の入力の当たり判定が描画より先にスタイルを消費しても、描画の必要性を残す。
-		self.dirty |=
+		let changed =
 			self.tree.needs_layout || !self.tree.restyle.is_empty() || !self.tree.moving.is_empty();
+
+		self.dirty |= changed;
+
 		let mut restyler = Restyler {
 			tree: &mut self.tree,
 			styles: &self.styles,
@@ -956,9 +960,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			layout(&mut self.tree, &mut self.text, &self.viewport);
 			self.apply_containers(now);
+			overflow::update(&mut self.tree);
 			self.restore_anchors(anchors);
 			self.clamp_scroll();
 			self.measure_rows();
+		} else if changed && overflow::update(&mut self.tree) {
+			// 変形が変わると、配置が同じでもスクロールできる範囲が変わる。
+			self.clamp_scroll();
 		}
 
 		sticky::apply(&mut self.tree);
