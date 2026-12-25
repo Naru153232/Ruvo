@@ -58,6 +58,8 @@ pub struct LayoutCache {
 	pub items: Option<Rc<[Item]>>,
 	min_width: Option<f32>,
 	max_width: Option<f32>,
+	/// 決まった高さを使う子孫があるか。
+	uses_height: Option<bool>,
 	/// 子の位置に反映されている計算。
 	current: Option<(Constraint, Output)>,
 	/// 高さだけを知るために行った計算。
@@ -125,6 +127,7 @@ enum Pass {
 
 /// 縦横比 `ratio` から、もう一方の軸の大きさを求める。`size` は余白と枠線を含み、`edges` は
 /// `size` の軸、求める軸の順の余白と枠線の合計。`to_width` なら高さから幅を求める。
+/// 画像の元の大きさから求めた比率は、中身の大きさの比率なので `border_box` を `false` にする。
 fn ratio_size(size: f32, ratio: f32, to_width: bool, border_box: bool, edges: [f32; 2]) -> f32 {
 	let convert = |size: f32| if to_width { size * ratio } else { size / ratio };
 
@@ -133,6 +136,13 @@ fn ratio_size(size: f32, ratio: f32, to_width: bool, border_box: bool, edges: [f
 	} else {
 		convert((size - edges[0]).max(0.0)) + edges[1]
 	}
+}
+
+/// 高さと縦横比 `ratio` から幅を求める。大きさは余白と枠線を含む。
+fn ratio_width(style: &LayoutStyle, ratio: f32, height: f32, edges: [f32; 2]) -> f32 {
+	let border_box = style.border_box && style.aspect_ratio.is_some();
+
+	ratio_size(height, ratio, true, border_box, [edges[1], edges[0]])
 }
 
 /// 指定された長さを、余白と枠線を含む大きさにする。

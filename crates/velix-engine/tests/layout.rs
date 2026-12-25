@@ -377,3 +377,45 @@ fn percent_heights_use_the_flexed_height() {
 
 	assert_eq!(App::with_ops(ops, "").boxes()[0], [0.0, 0.0, 400.0, 30.0]);
 }
+
+/// 横に並べる親 `.a` と、その子 `.b` と `.c` を置いた画面の、`.a`、`.b`、`.c` の位置を返す。
+fn place_row(css: &str) -> Vec<[f32; 4]> {
+	let ops = "['create',1,'view'],['prop',1,'class','r'],['root',1],
+		['create',5,'view'],['insert',1,5,null],
+		['create',2,'view'],['prop',2,'class','a'],['insert',5,2,null],
+		['create',3,'view'],['prop',3,'class','b'],['insert',2,3,null],
+		['create',4,'view'],['prop',4,'class','c'],['insert',2,4,null]";
+	let css = format!(
+		".a{{flex-direction:row;background:red}} .b{{background:red}}
+		.c{{width:50px;height:40px;background:red}} {css}"
+	);
+
+	App::with_ops(ops, &css).boxes()
+}
+
+/// 兄弟の高さまで伸びる子の幅を、その高さと縦横比から決めることを確認する。
+#[test]
+fn aspect_ratio_uses_the_height_of_siblings() {
+	let boxes = place_row(".b{aspect-ratio:1}");
+
+	assert_eq!(boxes[1], [0.0, 0.0, 40.0, 40.0]);
+	assert_eq!(boxes[2], [40.0, 0.0, 50.0, 40.0]);
+}
+
+/// 中身に合わせる横並びの幅に、伸び縮みできない子の `flex-basis` を使うことを確認する。
+#[test]
+fn intrinsic_row_width_uses_the_flex_basis() {
+	let width = |flex: &str| {
+		let css = format!(".a{{align-self:flex-start}} .b{{height:5px;flex:{flex}}}");
+
+		place_row(&css)[0][2]
+	};
+
+	assert_eq!(width("0 0 30px"), 80.0);
+	assert_eq!(width("1 0 30px"), 80.0);
+	assert_eq!(width("1 1 30px"), 50.0);
+	assert_eq!(width("0 1 30px"), 50.0);
+	assert_eq!(width("0 1 30px;width:60px"), 80.0);
+	assert_eq!(width("0 0 30px;min-width:35px"), 85.0);
+	assert_eq!(width("0 1 30px;padding:0 20px"), 90.0);
+}
