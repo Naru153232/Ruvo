@@ -4,7 +4,7 @@ import SwiftUI
 import WidgetKit
 
 /// #rrggbb を色にする。読めなければ OS の強調色。
-private func tint(_ text: String?) -> Color {
+private func ruvoTint(_ text: String?) -> Color {
 	guard let text = text, text.count == 7, text.hasPrefix("#"), let value = UInt32(text.dropFirst(), radix: 16) else {
 		return .accentColor
 	}
@@ -40,7 +40,7 @@ private struct LockView: View {
 		VStack(alignment: .leading, spacing: 8) {
 			HStack(spacing: 10) {
 				if let symbol = state.symbol {
-					Image(systemName: symbol).foregroundColor(tint(state.tint))
+					Image(systemName: symbol).foregroundColor(ruvoTint(state.tint))
 				}
 
 				VStack(alignment: .leading, spacing: 2) {
@@ -56,7 +56,7 @@ private struct LockView: View {
 			}
 
 			if let progress = state.progress {
-				ProgressView(value: progress).tint(tint(state.tint))
+				ProgressView(value: progress).tint(ruvoTint(state.tint))
 			}
 		}
 		.padding(16)
@@ -74,7 +74,7 @@ struct RuvoLiveActivity: Widget {
 			return DynamicIsland {
 				DynamicIslandExpandedRegion(.leading) {
 					if let symbol = state.symbol {
-						Image(systemName: symbol).foregroundColor(tint(state.tint)).font(.title2)
+						Image(systemName: symbol).foregroundColor(ruvoTint(state.tint)).font(.title2)
 					}
 				}
 				DynamicIslandExpandedRegion(.trailing) {
@@ -90,22 +90,22 @@ struct RuvoLiveActivity: Widget {
 						}
 
 						if let progress = state.progress {
-							ProgressView(value: progress).tint(tint(state.tint))
+							ProgressView(value: progress).tint(ruvoTint(state.tint))
 						}
 					}
 				}
 			} compactLeading: {
 				if let symbol = state.symbol {
-					Image(systemName: symbol).foregroundColor(tint(state.tint))
+					Image(systemName: symbol).foregroundColor(ruvoTint(state.tint))
 				} else {
 					Text(state.title.prefix(1))
 				}
 			} compactTrailing: {
 				Trailing(state: state).frame(maxWidth: 56)
 			} minimal: {
-				Image(systemName: state.symbol ?? "circle.fill").foregroundColor(tint(state.tint))
+				Image(systemName: state.symbol ?? "circle.fill").foregroundColor(ruvoTint(state.tint))
 			}
-			.keylineTint(tint(state.tint))
+			.keylineTint(ruvoTint(state.tint))
 		}
 	}
 }
