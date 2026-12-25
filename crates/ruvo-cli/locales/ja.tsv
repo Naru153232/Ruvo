@@ -561,7 +561,6 @@ Downloading the Ruvo SDK {}	Ruvo SDK {version} を取得しています
 Could not install the dependencies: {}	依存をインストールできませんでした: {error}
 Updating the ruvo SDK of the app	アプリの ruvo SDK を更新しています
 Could not update the SDK: {}	SDK を更新できませんでした: {error}
-Downloading what is needed to build offline	オフラインでもビルドできるように、必要なものを取得しています
 Could not download everything. The first build needs a network connection	すべては取得できませんでした。最初のビルドにはインターネット接続が必要です
 Update the ruvo CLI itself to the latest version	ruvo の CLI 本体を最新の版にする
 Another ruvo comes first on PATH, so the version you run does not change	PATH で別の ruvo が先に見つかるため、実行される版は変わりません

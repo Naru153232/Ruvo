@@ -202,8 +202,6 @@ pub fn fetch_crates(source: &Path) {
 		return;
 	}
 
-	eprintln!("Downloading what is needed to build offline");
-
 	let fetched = Command::new("cargo")
 		.args(["fetch", "--locked"])
 		.env("CARGO_NET_RETRY", "0")
