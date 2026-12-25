@@ -10,7 +10,7 @@ use velix_platform::{ImageId, NodeId, Point, Rect, Size, VectorImage};
 
 use crate::css::selector::{Element, State};
 use crate::css::sheet::{Declaration, parse_inline};
-use crate::css::style::{ContainerType, Style};
+use crate::css::style::{ContainerType, Outer, Style};
 use crate::edit::Editor;
 use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
@@ -205,6 +205,11 @@ impl Node {
 	pub fn is_text_field(&self) -> bool {
 		self.element()
 			.is_some_and(|element| element.editor.is_some())
+	}
+
+	/// 外側の段落の一部になりうるかを返す。実際になるかは、親と子孫にもよる。
+	pub fn may_join_run(&self) -> bool {
+		self.tag() == "text" || self.style.layout.outer == Outer::Inline
 	}
 
 	/// 操作できない指定があるかを返す。
@@ -565,14 +570,15 @@ impl Tree {
 		}
 	}
 
-	/// 文字列の並びを作り直す印を付ける。並びは、`text` でない祖先か一番外側の `text` が持つ。
+	/// 文字列の並びを作り直す印を付ける。並びは、段落の一部にならない一番近い祖先が持つ。
+	/// 途中の要素が段落に入るかは子孫にもよるので、入りうる要素の親もすべて作り直す。
 	pub fn invalidate_runs(&mut self, id: NodeId) {
 		let mut next = self.get(id).and_then(|node| node.parent);
 
 		while let Some(node) = next.and_then(|id| self.nodes.get_mut(&id)) {
 			node.layout.cache.items = None;
 
-			if node.tag() != "text" {
+			if !node.may_join_run() {
 				break;
 			}
 

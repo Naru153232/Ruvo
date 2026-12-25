@@ -7,7 +7,7 @@ use velix_platform::{Color, NodeId, Paragraph, Rect, Size, Span, TextLayout, Tex
 use crate::css::apply_text::opposite;
 use crate::css::style::{Display, Outer, Style, WhiteSpace};
 use crate::layout::Item;
-use crate::tree::{Content, Node, Tree};
+use crate::tree::{Content, Node, NodeLayout, Tree};
 
 /// 1つの段落。
 pub struct Run {
@@ -109,11 +109,43 @@ fn only_color(mut colors: impl Iterator<Item = Color>) -> Option<Color> {
 }
 
 /// 子を、配置の単位に分ける。文字列の並びは段落にする。
-pub fn build_items(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>) {
+///
+/// 段落に入れた要素は自分では配置されないので、前に配置した結果が残らないように消す。
+pub fn build_items(tree: &mut Tree, id: NodeId) -> (Vec<Item>, Vec<Run>) {
+	let (items, runs, joined) = split_children(tree, id);
+
+	for child in joined {
+		forget_layout(tree, child);
+	}
+
+	(items, runs)
+}
+
+/// 段落に入れた要素と子孫の、配置の結果を消す。表示しない要素は、次に見せるときに配置し直す。
+fn forget_layout(tree: &mut Tree, id: NodeId) {
+	let mut stack = vec![id];
+
+	while let Some(id) = stack.pop() {
+		let Some(node) = tree.get_mut(id) else {
+			continue;
+		};
+
+		if node.style.layout.display == Display::None {
+			continue;
+		}
+
+		node.layout = NodeLayout::default();
+		stack.extend(&node.children);
+	}
+}
+
+/// 子を分けた結果と、段落に入れた要素を返す。
+fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>) {
 	let node = &tree.nodes[&id];
 	let mut items = Vec::new();
 	let mut runs = Vec::new();
 	let mut segments = Vec::new();
+	let mut joined = Vec::new();
 	let mut finish = |segments: &mut Vec<Segment>, items: &mut Vec<Item>| {
 		if let Some(run) = build_run(&node.style, std::mem::take(segments)) {
 			items.push(Item::Run(runs.len()));
@@ -126,6 +158,10 @@ pub fn build_items(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>) {
 
 		if is_inline(tree, node, child_node) {
 			collect(tree, *child, &node.style, id, &mut segments);
+
+			if child_node.element().is_some() {
+				joined.push(*child);
+			}
 		} else if child_node.style.layout.display != Display::None {
 			finish(&mut segments, &mut items);
 			items.push(Item::Node(*child));
@@ -133,7 +169,7 @@ pub fn build_items(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>) {
 	}
 
 	finish(&mut segments, &mut items);
-	(items, runs)
+	(items, runs, joined)
 }
 
 /// 段落の一部になるかを返す。表示しない要素は段落を分けないので、中を調べない。

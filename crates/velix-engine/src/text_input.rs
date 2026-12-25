@@ -13,7 +13,7 @@ use crate::edit::{EditCommand, Editor, TextInputState};
 use crate::engine::Engine;
 use crate::hints::input_hints;
 use crate::hit::screen_rect;
-use crate::paint::{content_rect, shown_range, shown_text, text_origin};
+use crate::paint::{content_rect, shown_range, shown_text, source_offset, text_origin};
 use crate::tree::ElementData;
 
 /// キャレットが点いている時間と消えている時間。
@@ -393,14 +393,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		});
 		let element = self.tree.nodes[&id].element().expect("入力欄は要素");
 		let text = element.editor.as_ref().map_or("", |editor| editor.text());
-		let boundaries = text.char_indices().map(|(index, _)| index);
-		let offset = boundaries
-			.chain([text.len()])
-			.find(|offset| shown_range(element, text, *offset..*offset).start >= shown.offset)
-			.unwrap_or(text.len());
 
 		TextPosition {
-			offset,
+			offset: source_offset(element, text, shown.offset),
 			line_end: shown.line_end,
 		}
 	}

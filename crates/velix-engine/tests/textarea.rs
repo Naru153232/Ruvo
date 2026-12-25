@@ -183,3 +183,31 @@ fn rows_decide_the_height() {
 	// 画面全体と、2つの欄。
 	assert_eq!(scene.commands.iter().filter(clips).count(), 3);
 }
+
+/// 隠した複数行の欄でも、行ごとの移動が元の文字の境界に止まることを確認する。
+#[test]
+fn hidden_text_moves_by_source_offsets() {
+	let ops = "['create',1,'view'],['create',2,'textarea'],['prop',2,'type','password'],
+		['prop',2,'value','aあb'],['insert',1,2,null],['root',1]";
+	let mut app = App::with_ops(
+		ops,
+		"textarea{padding:0;border:none;width:200px;height:60px}",
+	);
+	let run = |app: &mut App, to: Motion| {
+		go(app, to);
+		caret_point(app)
+	};
+
+	app.click(25.0, 10.0);
+	app.engine.set_selection(2..2);
+	app.engine.frame();
+	assert_eq!(caret_point(&mut app), (20.0, 0.0));
+
+	assert_eq!(run(&mut app, Motion::Start), (0.0, 0.0));
+	assert_eq!(run(&mut app, Motion::End), (30.0, 0.0));
+	assert_eq!(run(&mut app, Motion::Up), (0.0, 0.0));
+	assert_eq!(run(&mut app, Motion::Down), (30.0, 0.0));
+
+	app.engine.replace_text(None, "!");
+	assert_eq!(caret(&app), ("aあb!".into(), 4));
+}

@@ -10,7 +10,7 @@ use velix_platform::{
 
 use crate::edit::{EditCommand, Motion, has_right_to_left};
 use crate::engine::Engine;
-use crate::paint::shown_text;
+use crate::paint::{shown_range, shown_text, source_offset};
 
 /// 行の端より外側を指す、横の位置。
 const OUTSIDE: f32 = 1e6;
@@ -18,7 +18,7 @@ const OUTSIDE: f32 = 1e6;
 /// 動かした先と、続けて上下に動くときに保つ横の位置。
 type Target = (TextPosition, Option<f32>);
 
-/// キャレットを動かす前の状態。
+/// キャレットを動かす前の状態。位置はどれも、画面に出す文字での位置。
 struct Start<'a> {
 	layout: &'a dyn TextLayout,
 	text: &'a str,
@@ -142,30 +142,39 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let element = self.tree.get(id)?.element()?;
 		let editor = element.editor.as_ref()?;
 		let selection = editor.selection();
+		let shown = shown_text(element, editor.text());
+		let anchor = match editor.caret() == selection.start {
+			_ if extend => editor.caret(),
+			true => selection.end,
+			false => selection.start,
+		};
+		// 隠した文字は「•」で並ぶので、元の文字とは位置が違う。
+		let to_shown = |offset| shown_range(element, editor.text(), offset..offset).start;
+		let to_source = |(position, column): Target| {
+			let offset = source_offset(element, editor.text(), position.offset);
+
+			(TextPosition { offset, ..position }, column)
+		};
 		let start = Start {
 			layout: &*layout,
-			text: editor.text(),
+			text: &shown,
 			caret: TextPosition {
-				offset: editor.caret(),
+				offset: to_shown(editor.caret()),
 				line_end: editor.at_line_end(),
 			},
-			anchor: match editor.caret() == selection.start {
-				_ if extend => editor.caret(),
-				true => selection.end,
-				false => selection.start,
-			},
+			anchor: to_shown(anchor),
 			column: editor.column(),
 		};
 
 		// 隠した文字は「•」で並ぶので、文字の順に動かす。
-		if has_right_to_left(&shown_text(element, editor.text()))
+		if has_right_to_left(&shown)
 			&& let Some(target) = start.sideways(to)
 		{
-			return Some(target);
+			return Some(to_source(target));
 		}
 
 		if editor.is_multiline() {
-			start.by_line(to)
+			start.by_line(to).map(to_source)
 		} else {
 			None
 		}

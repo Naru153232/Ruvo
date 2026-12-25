@@ -343,15 +343,23 @@ impl Restyler<'_> {
 
 			node.layout.cache.items = None;
 
-			match node.tag() == "text" {
+			match node.may_join_run() {
 				true => self.tree.invalidate_runs(id),
 				false => self.tree.mark_layout(id),
 			}
 		}
 
-		if old.layout.display != shown.layout.display
-			|| old.layout.is_out_of_flow() != shown.layout.is_out_of_flow()
-		{
+		let rearranged =
+			old.layout.display != shown.layout.display || old.layout.outer != shown.layout.outer;
+
+		if rearranged {
+			let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
+
+			// 子を段落に入れるかは、親の `display` でも決まる。
+			node.layout.cache.items = None;
+		}
+
+		if rearranged || old.layout.is_out_of_flow() != shown.layout.is_out_of_flow() {
 			self.tree.invalidate_runs(id);
 		} else if old.layout != shown.layout {
 			self.tree.mark_layout(id);
@@ -359,14 +367,14 @@ impl Restyler<'_> {
 	}
 
 	/// 要素の文字を含みうる段落に、色を合わせる印を付ける。
-	/// 段落は、その要素か、外側に続く `text` のどれかが持つ。
+	/// 段落は、その要素か、段落に入りうる間の祖先のどれかが持つ。
 	fn mark_recolor(&mut self, id: NodeId) {
 		let mut next = Some(id);
 
 		while let Some(id) = next {
 			let node = &self.tree.nodes[&id];
 
-			next = node.parent.filter(|_| node.tag() == "text");
+			next = node.parent.filter(|_| node.may_join_run());
 			self.tree.recolor.insert(id);
 		}
 	}
