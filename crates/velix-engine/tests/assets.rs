@@ -115,6 +115,152 @@ fn svg_size_attributes_set_the_box() {
 	}
 }
 
+/// 1つの `svg` を描き、ホストに渡した最後の文書を返す。
+fn svg_markup(app: &mut App) -> String {
+	app.engine.frame();
+	let markup = app.record.borrow().images.last().unwrap().1.clone();
+
+	String::from_utf8(markup).unwrap()
+}
+
+/// `svg` の中に `path` を置いた画面を作る。`more` に属性の指定を加える。
+fn svg_ops(more: &str) -> String {
+	format!(
+		"['create',1,'view'],['create',2,'svg'],['create',3,'path'],
+		['prop',3,'d','M0 0H24V24H0Z'],{more}['insert',2,3,null],['insert',1,2,null],['root',1]"
+	)
+}
+
+/// 枠の比が `viewBox` と違うと枠の大きさの文書を作り、同じなら作り直さないことを確認する。
+#[test]
+fn svg_documents_follow_the_shape_of_the_box() {
+	let ops = svg_ops("['prop',2,'viewBox','0 0 320 512'],");
+	let square = "svg{width:24px;height:24px}";
+	let mut app = App::with_ops(&ops, square);
+
+	assert!(svg_markup(&mut app).contains("width=\"24\" height=\"24\""));
+	app.update(vec![], "svg{width:48px;height:48px}");
+	svg_markup(&mut app);
+	assert_eq!(app.record.borrow().images.len(), 1, "同じ比");
+	app.update(vec![], "svg{width:48px;height:24px;padding:2px}");
+	assert!(svg_markup(&mut app).contains("width=\"44\" height=\"20\""));
+	assert_eq!(app.record.borrow().images.len(), 2);
+
+	// 同じ比の枠では、元の大きさの文書を使い回す。
+	let mut app = App::with_ops(&ops, "svg{width:32px}");
+
+	assert!(svg_markup(&mut app).contains("width=\"320\" height=\"512\""));
+
+	// `viewBox` がなければ、拡大も縮小もしない。
+	let mut app = App::with_ops(&svg_ops("['prop',2,'width',80],"), square);
+
+	assert!(svg_markup(&mut app).contains("width=\"24\" height=\"24\""));
+}
+
+/// 隠した `svg` は、表示したときに描くことを確認する。
+#[test]
+fn hidden_svgs_are_drawn_when_shown() {
+	let mut app = App::with_ops(&svg_ops(""), "svg{display:none}");
+
+	app.engine.frame();
+	assert_eq!(app.record.borrow().images, []);
+	app.update(vec![], "svg{display:flex}");
+	assert!(svg_markup(&mut app).contains("<path"));
+}
+
+/// 新しい色の書き方と変数が、SVGの処理で読める値になることを確認する。
+#[test]
+fn svg_colors_and_variables_are_resolved() {
+	for (value, expected) in [
+		("rebeccapurple", " fill=\"#663399ff\""),
+		("rgb(120 40 200 / 70%)", " fill=\"#7828c8b3\""),
+		("oklch(62.8% 0.2577 29.23)", " fill=\"#ff0000ff\""),
+		("currentcolor", " fill=\"currentColor\""),
+		("url(#a) hwb(0 0% 0%)", " fill=\"url(#a) #ff0000ff\""),
+		("var(--c)", " fill=\"#0000ffff\""),
+		("var(--none)", "Z\"></path>"),
+		("NONE", " fill=\"none\""),
+	] {
+		let css = "svg{--c:blue}";
+		let ops = svg_ops(&format!("['prop',3,'fill','{value}'],"));
+		let markup = svg_markup(&mut App::with_ops(&ops, css));
+
+		assert!(markup.contains(expected), "{value}: {markup}");
+
+		let ops = svg_ops(&format!("['prop',3,'style','fill:{value}'],"));
+		let markup = svg_markup(&mut App::with_ops(&ops, css));
+
+		assert!(markup.contains(expected), "style {value}: {markup}");
+	}
+
+	let ops = svg_ops("['prop',3,'strokeWidth','var(--w)'],");
+	let markup = svg_markup(&mut App::with_ops(&ops, "svg{--w:2.5px}"));
+
+	assert!(markup.contains("stroke-width=\"2.5px\""), "{markup}");
+}
+
+/// 中の要素の `style` に書いた不透明度と変形が属性になり、使えない値を知らせることを確認する。
+#[test]
+fn svg_part_styles_become_attributes() {
+	for (style, given, expected) in [
+		("opacity:.5", "", "opacity=\".5\""),
+		(
+			"transform:translate(4px,2px)",
+			"scale(2)",
+			"\"matrix(1 0 0 1 4 2)\"",
+		),
+		("transform:translate(50%,0)", "", "\"matrix(1 0 0 1 12 0)\""),
+		("scale:3", "scale(2)", "\"matrix(3 0 0 3 0 0) scale(2)\""),
+		(
+			"transform:scale(2);transform-origin:10px 5px",
+			"",
+			"\"matrix(2 0 0 2 -10 -5)\"",
+		),
+	] {
+		let ops = svg_ops(&format!(
+			"['prop',2,'viewBox','0 0 24 24'],['prop',3,'transform','{given}'],['prop',3,'style','{style}'],"
+		));
+		let mut app = App::with_ops(&ops, "");
+		let markup = svg_markup(&mut app);
+
+		assert!(markup.contains(expected), "{style}: {markup}");
+		assert_eq!(app.record.borrow().logs, [""; 0], "{style}");
+	}
+
+	let style = "transform:rotate3d(1,1,1,4deg);transform-box:fill-box;fill:nothing";
+	let app = App::with_ops(&svg_ops(&format!("['prop',3,'style','{style}'],")), "");
+
+	assert_eq!(app.record.borrow().logs.len(), 3);
+}
+
+/// `viewBox` のあるSVGファイルは、比の違う枠でも引き伸ばさないことを確認する。
+#[test]
+fn svg_files_keep_their_ratio() {
+	let ops = IMAGE.replace("logo.png", "logo.svg");
+
+	for (root, width) in [
+		("<!-- <svg> --><svg viewBox='0 0 1 2'>", 20.0),
+		(
+			"<svg viewBox=\"0 0 1 2\" preserveAspectRatio=\"xMidYMid\">",
+			20.0,
+		),
+		("<svg viewBox='0 0 1 2' preserveAspectRatio='none'>", 40.0),
+		("<svg width='10' height='20'>", 40.0),
+	] {
+		let mut app = App::new();
+
+		app.update_asset("src/logo.svg", root.as_bytes());
+		let code = format!("globalThis.__velix.commit([{ops}]);");
+
+		app.update(
+			vec![common::module("src/App.tsx", &code)],
+			"image{width:40px;height:40px}",
+		);
+		loaded(&mut app, 1, 10.0, 20.0);
+		assert_eq!(drawn(&mut app), [(1, width, 40.0)], "{root}");
+	}
+}
+
 /// 読み込みの成功と失敗が、次のフレームで画像の要素に一度だけ届くことを確認する。
 #[test]
 fn image_results_reach_the_app() {

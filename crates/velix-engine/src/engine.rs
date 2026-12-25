@@ -976,6 +976,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.clamp_scroll();
 		}
 
+		self.draw_svgs();
 		sticky::apply(&mut self.tree);
 	}
 
