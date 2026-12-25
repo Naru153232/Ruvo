@@ -114,8 +114,8 @@ try {
 	const lines = createInterface({ input: server.stderr })[Symbol.asyncIterator]();
 
 	await waitForFrame(lines, 1, 180000);
-	await measure("save-to-frame-css", "App.css", "#2563eb", "#047857", lines, 2);
-	await measure("save-to-frame-tsx", "App.tsx", "My first Ruvo app", "カウンター", lines, 2 + repeat + warmup);
+	await measure("save-to-frame-css", "App.module.css", "#5b4bf0", "#047857", lines, 2);
+	await measure("save-to-frame-tsx", "App.tsx", "Hello Ruvo", "カウンター", lines, 2 + repeat + warmup);
 } finally {
 	if (server && server.exitCode === null && server.signalCode === null) {
 		const exited = once(server, "exit");
