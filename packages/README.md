@@ -11,8 +11,14 @@ npm に公開する単位を 1 フォルダーずつ置きます。Rust の本�
 
 ## npm への公開
 
-`ruvo init` / `ruvo create` で作るアプリは、`package.json` の依存に `ruvo` を持ち、部品と型は `node_modules/ruvo` にあります。CLI は公開前や `npm install` の前でも動くように、同じ中身を自分で置きます。版は CLI とそろえます。
+`node scripts/publish-npm.ts` で公開します（`--dry-run` で中身の確認だけ）。版は `ruvo/package.json` のもので、CLI とそろえます。
 
-公開は `packages/ruvo` で `npm publish` を実行します。同じ版は二度公開できません。
+| npm の名前 | 中身 |
+|---|---|
+| `@ruvo/core` | `ruvo/src`。アプリには `ruvo` の別名で入れる |
+| `@ruvo/cli` | `ruvo` コマンドの起動役 |
+| `@ruvo/cli-<OS>-<CPU>` | ビルド済みの本体。実行した PC の分だけを作る |
 
-`create-ruvo` は、OS ごとのビルド済み CLI 本体を配る方法ができるまで公開しません（`"private": true`）。ホストのビルドに使う Ruvo のソース（`RUVO_SOURCE`）の配布も残っています。
+`ruvo init` / `ruvo create` で作るアプリは `"ruvo": "npm:@ruvo/core@<版>"` に依存します。CLI は公開前や `npm install` の前でも動くように、同じ中身を `node_modules/ruvo` に自分で置きます。
+
+Rust のソースは公開しません。`create-ruvo` はまだ公開しません（`"private": true`）。

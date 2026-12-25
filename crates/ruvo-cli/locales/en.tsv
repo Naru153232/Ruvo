@@ -421,3 +421,4 @@ web: 開くブラウザ（chrome、safari、firefox、edge）	web: browser to op
 整理後のホスト合計の目標値。0 でも種類ごとの最新は残す	Target total size of hosts after cleanup. 0 still keeps the latest of each type
 候補を再計算し、検査に合格した古いホストを実際に削除する	Recompute candidates and actually delete old hosts that pass verification
 検査結果を機械で処理できる形にする	Output check results in a machine-readable form
+npm の ruvo には Ruvo のソースがありません。--source か RUVO_SOURCE で指定してください	The npm build of ruvo has no Ruvo source. Pass --source or set RUVO_SOURCE

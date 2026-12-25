@@ -48,7 +48,7 @@ try {
 		dependencies?: Record<string, string>;
 	};
 
-	if (!app.dependencies?.ruvo) {
+	if (!app.dependencies?.ruvo?.startsWith("npm:@ruvo/core@")) {
 		throw new Error("package.json の依存に ruvo がありません");
 	}
 
