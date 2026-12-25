@@ -559,3 +559,7 @@ Cannot start {}. Install Node.js and try again	{name} を起動できません�
 {} failed. Check the messages above	{name} が失敗しました。上の表示を確認してください
 Downloading the Ruvo SDK {}	Ruvo SDK {version} を取得しています
 Could not install the dependencies: {}	依存をインストールできませんでした: {error}
+Updating the ruvo SDK of the app	アプリの ruvo SDK を更新しています
+Could not update the SDK: {}	SDK を更新できませんでした: {error}
+Downloading what is needed to build offline	オフラインでもビルドできるように、必要なものを取得しています
+Could not download everything. The first build needs a network connection	すべては取得できませんでした。最初のビルドにはインターネット接続が必要です

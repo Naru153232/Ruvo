@@ -9,7 +9,7 @@ cd my-app
 ruvo dev web
 ```
 
-`ruvo init` は依存のインストールまで済ませます。
+`ruvo init` は依存のインストールまで済ませるので、その後はオフラインでも使えます。`dev` などを実行すると、新しい版があれば自動で更新します（`RUVO_NO_UPDATE=1` で止められます）。
 
 macOS（Apple Silicon、Intel）、Linux（x64、arm64）、Windows（x64、arm64）で使えます。
 iOS と macOS のアプリは Mac で、Linux と Windows のアプリはそれぞれの OS でビルドします。
