@@ -117,7 +117,8 @@ impl Painter<'_> {
 		else {
 			return;
 		};
-		let range = scroll_range(self.tree, id, self.viewport);
+		let limits = scroll_range(self.tree, id, self.viewport);
+		let range = limits.size();
 		let (layout, style) = (&node.layout, &node.style.layout);
 		let is_root = node.parent.is_none();
 		// 根では、キーボードに隠れた部分につまみを置かない。
@@ -128,6 +129,11 @@ impl Painter<'_> {
 		let view = Point {
 			x: inner.width,
 			y: (inner.height - hidden).max(0.0),
+		};
+		// 見せる範囲の左上から数えた位置。
+		let scrolled = Point {
+			x: layout.scroll.x - limits.min.x,
+			y: layout.scroll.y - limits.min.y,
 		};
 		let over = Point {
 			x: layout.shift.x + layout.stretch.x,
@@ -146,7 +152,7 @@ impl Painter<'_> {
 
 		if down {
 			let track = view.y - MARGIN * 2.0 - corner;
-			let (at, size) = thumb(track, view.y, range.y, layout.scroll.y, over.y);
+			let (at, size) = thumb(track, view.y, range.y, scrolled.y, over.y);
 			let x = inner.right() - MARGIN - THICKNESS;
 
 			self.thumb(Rect::new(x, inner.y + MARGIN + at, THICKNESS, size), alpha);
@@ -154,7 +160,7 @@ impl Painter<'_> {
 
 		if across {
 			let track = view.x - MARGIN * 2.0 - corner;
-			let (at, size) = thumb(track, view.x, range.x, layout.scroll.x, over.x);
+			let (at, size) = thumb(track, view.x, range.x, scrolled.x, over.x);
 			let y = inner.y + view.y - MARGIN - THICKNESS;
 
 			self.thumb(Rect::new(inner.x + MARGIN + at, y, size, THICKNESS), alpha);

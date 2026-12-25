@@ -197,3 +197,110 @@ fn hidden_parts_do_not_receive_the_pointer() {
 	assert!(!hovers(&round, "width:80px;height:80px", 3, 5.0, 5.0));
 	assert!(hovers(&round, "width:80px;height:80px", 3, 40.0, 40.0));
 }
+
+/// 逆向きに並べた要素は、終わりの端から始まり、左と上へスクロールできる。
+#[test]
+fn reversed_flows_scroll_toward_their_overflow() {
+	let content = "width:130px;height:140px;background:red";
+
+	for (style, left, up) in [
+		("flex-direction:column-reverse", false, true),
+		("flex-direction:row-reverse", true, false),
+		("flex-direction:row;flex-wrap:wrap-reverse", false, true),
+		("direction:rtl", true, false),
+		("direction:rtl;flex-direction:row-reverse", false, false),
+	] {
+		let mut app = nested(&[&format!("{SCROLLER};{style}"), content], "");
+		let start = [
+			if left { -30.0 } else { 0.0 },
+			if up { -40.0 } else { 0.0 },
+			130.0,
+			140.0,
+		];
+
+		assert_eq!(app.boxes(), [start], "{style}");
+
+		// 始まりより手前へは動かない。
+		assert!(
+			!wheel(&mut app, if left { 9.0 } else { -9.0 }, 0.0),
+			"{style}"
+		);
+		assert!(
+			!wheel(&mut app, 0.0, if up { 9.0 } else { -9.0 }),
+			"{style}"
+		);
+
+		wheel(&mut app, if left { -999.0 } else { 999.0 }, 0.0);
+		wheel(&mut app, 0.0, if up { -999.0 } else { 999.0 });
+
+		let end = [
+			if left { 0.0 } else { -30.0 },
+			if up { 0.0 } else { -40.0 },
+			130.0,
+			140.0,
+		];
+
+		assert_eq!(app.boxes(), [end], "{style}");
+	}
+}
+
+/// 下から積む一覧は、中身が増えても最新の行を見せ続け、減ったら行き過ぎた位置を戻す。
+#[test]
+fn bottom_anchored_lists_keep_their_position() {
+	let list = format!("{SCROLLER};flex-direction:column-reverse");
+	let mut app = nested(
+		&[&list, "width:60px;height:180px;background:red"],
+		"#n2:hover #n3{height:120px !important}",
+	);
+
+	assert_eq!(app.boxes(), [[0.0, -80.0, 60.0, 180.0]]);
+	wheel(&mut app, 0.0, -70.0);
+	assert_eq!(app.boxes(), [[0.0, -10.0, 60.0, 180.0]]);
+
+	app.pointer(PointerKind::Mouse, PointerPhase::Move, 50.0, 50.0);
+	assert_eq!(app.boxes(), [[0.0, 0.0, 60.0, 120.0]]);
+}
+
+/// 見えている行より始まり側の行の大きさが変わっても、見えている行は動かない。
+#[test]
+fn anchored_rows_stay_in_place_in_every_direction() {
+	for (axis, style, sign) in [
+		("y", "flex-direction:column", 1.0),
+		("y", "flex-direction:column-reverse", -1.0),
+		("x", "flex-direction:row", 1.0),
+		("x", "flex-direction:row-reverse", -1.0),
+		("x", "flex-direction:row;direction:rtl", -1.0),
+	] {
+		let mut ops = format!(
+			"['create',1,'view'],['root',1],['create',2,'view'],['insert',1,2,null],\
+			['prop',2,'id','list'],['prop',2,'data-velix-anchor','{axis}'],\
+			['prop',2,'style','flex:none;{SCROLLER};{style}']"
+		);
+
+		for id in 3..20 {
+			let color = if id == 8 { ";background:red" } else { "" };
+
+			ops += &format!(
+				",['create',{id},'view'],['insert',2,{id},null],['prop',{id},'id','n{id}'],\
+				['prop',{id},'data-velix-measure',true],\
+				['prop',{id},'style','flex:none;width:40px;height:40px{color}']"
+			);
+		}
+
+		let css = "#list:hover #n3{width:90px !important;height:90px !important}";
+		let mut app = App::with_ops(&ops, css);
+		let delta = 200.0 * sign;
+
+		wheel(
+			&mut app,
+			if axis == "x" { delta } else { 0.0 },
+			if axis == "y" { delta } else { 0.0 },
+		);
+
+		let before = app.boxes();
+
+		assert_eq!(before.len(), 1, "{style}");
+		app.pointer(PointerKind::Mouse, PointerPhase::Move, 50.0, 50.0);
+		assert_eq!(app.boxes(), before, "{style}");
+	}
+}

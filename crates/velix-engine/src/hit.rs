@@ -309,8 +309,30 @@ pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
 	rect
 }
 
-/// スクロールできる最大の量を返す。
-pub fn scroll_range(tree: &Tree, id: NodeId, viewport: &Viewport) -> Point {
+/// スクロールできる位置の範囲。逆向きに並べた要素では、始まりの 0 から負の向きに動く。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScrollRange {
+	pub min: Point,
+	pub max: Point,
+}
+
+impl ScrollRange {
+	/// 縦横それぞれの、動ける長さを返す。
+	pub fn size(&self) -> Point {
+		shift(self.max, self.min.x, self.min.y)
+	}
+
+	/// 位置を範囲の中に収める。
+	pub fn clamp(&self, at: Point) -> Point {
+		Point {
+			x: at.x.clamp(self.min.x, self.max.x),
+			y: at.y.clamp(self.min.y, self.max.y),
+		}
+	}
+}
+
+/// スクロールできる位置の範囲を返す。
+pub fn scroll_range(tree: &Tree, id: NodeId, viewport: &Viewport) -> ScrollRange {
 	let node = &tree.nodes[&id];
 	let (style, layout) = (&node.style.layout, &node.layout);
 	// 根は、キーボードに隠れた部分まで動かせるようにする。
@@ -319,15 +341,26 @@ pub fn scroll_range(tree: &Tree, id: NodeId, viewport: &Viewport) -> Point {
 		None => (viewport.keyboard_height - style.border[2]).max(0.0),
 		Some(_) => 0.0,
 	};
-	let room = |overflow, extent: f32, size: f32| match overflow {
-		Overflow::Visible | Overflow::Clip => 0.0,
-		_ => (extent - size).max(0.0),
+	let room = |overflow, before: f32, after: f32| match overflow {
+		Overflow::Visible | Overflow::Clip => (0.0, 0.0),
+		_ => (before.min(0.0), after.max(0.0)),
 	};
 	let width = layout.rect.width - style.border[1];
 	let height = layout.rect.height - style.border[2] - hidden;
+	let extent = layout.extent;
+	let x = room(
+		style.overflow_x,
+		extent.left - style.border[3],
+		extent.right - width,
+	);
+	let y = room(
+		style.overflow_y,
+		extent.top - style.border[0],
+		extent.bottom - height,
+	);
 
-	Point {
-		x: room(style.overflow_x, layout.extent.width, width),
-		y: room(style.overflow_y, layout.extent.height, height),
+	ScrollRange {
+		min: Point { x: x.0, y: y.0 },
+		max: Point { x: x.1, y: y.1 },
 	}
 }

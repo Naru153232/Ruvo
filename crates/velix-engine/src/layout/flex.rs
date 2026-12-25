@@ -4,17 +4,20 @@
 
 use std::ops::Range;
 
-use velix_platform::{NodeId, Rect, Size, TextAlign};
+use velix_platform::{NodeId, Rect, TextAlign};
 
 use super::intrinsic::Fit;
 use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_width};
 
 use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Outer, Style, Wrap};
+use crate::overflow::Bounds;
 
 /// 並べ方。長さは主軸(並べる向き)と交差軸で表す。
 struct Flow {
 	row: bool,
 	reverse: bool,
+	/// 右から左の向きか。置いた後に `mirror` が左右を裏返す。
+	rtl: bool,
 	block: bool,
 	/// ブロックの子に `inline-block` などがあり、行に並べる。
 	lines: bool,
@@ -129,6 +132,7 @@ impl Flow {
 		Self {
 			row,
 			reverse: !block && reverse,
+			rtl,
 			block,
 			lines: false,
 			wrap: if block { Wrap::NoWrap } else { style.wrap },
@@ -178,6 +182,10 @@ impl Flow {
 	fn margins(&self, style: &LayoutStyle) -> [[Option<f32>; 2]; 2] {
 		let side = |side: usize| style.margin[side].map(|length| length.resolve(self.width()));
 		let (mut x, mut y) = ([side(3), side(1)], [side(0), side(2)]);
+
+		if self.rtl {
+			x.reverse();
+		}
 
 		if self.block {
 			y = y.map(|margin| margin.or(Some(0.0)));
@@ -256,10 +264,7 @@ impl Layouter<'_> {
 			.unwrap_or(flow.inner[1].unwrap_or(0.0) + edges.y())
 			.clamp(constraint.min_height, constraint.max_height);
 
-		self.node(id).layout.flow = Size {
-			width: extent.width + edges.padding[1],
-			height: extent.height + edges.padding[2],
-		};
+		self.node(id).layout.flow = extent;
 		let baseline = lines.first().map_or(height, |line| {
 			let first = &children[line.children.start];
 			let top = if flow.row {
@@ -661,7 +666,7 @@ impl Layouter<'_> {
 		limit(width, child.cross_limits)
 	}
 
-	/// 子の位置を決め、子の余白まで含めた右下を返す。
+	/// 子の位置を決め、子の余白まで含めた範囲を返す。
 	fn position(
 		&mut self,
 		id: NodeId,
@@ -669,7 +674,7 @@ impl Layouter<'_> {
 		lines: &[Line],
 		flow: &Flow,
 		edges: &Edges,
-	) -> Size {
+	) -> Bounds {
 		let origin = [edges.side(3), edges.side(0)];
 		let inner_main = flow.inner[flow.main()].unwrap_or(0.0);
 		let inner_cross = flow.inner[1 - flow.main()].unwrap_or(0.0);
@@ -681,7 +686,12 @@ impl Layouter<'_> {
 			cross = 0.0;
 		}
 
-		let mut extent = Size::default();
+		let mut extent = Bounds {
+			left: origin[0],
+			top: origin[1],
+			right: origin[0],
+			bottom: origin[1],
+		};
 
 		for line in lines {
 			let members = &children[line.children.clone()];
@@ -731,8 +741,7 @@ impl Layouter<'_> {
 				let rect = Rect::new(origin[0] + at[0], origin[1] + at[1], size[0], size[1]);
 				let reach = self.finish_child(id, child, rect, flow);
 
-				extent.width = extent.width.max(reach.width);
-				extent.height = extent.height.max(reach.height);
+				extent = extent.union(reach);
 				main += child.main + child.main_margin[1].unwrap_or(auto) + flow.main_gap + spacing;
 			}
 
@@ -766,8 +775,8 @@ impl Layouter<'_> {
 		(offset, size)
 	}
 
-	/// 決まった大きさで子の中身を配置し、余白まで含めた右下を返す。
-	fn finish_child(&mut self, id: NodeId, child: &Child, rect: Rect, flow: &Flow) -> Size {
+	/// 決まった大きさで子の中身を配置し、余白まで含めた範囲を返す。
+	fn finish_child(&mut self, id: NodeId, child: &Child, rect: Rect, flow: &Flow) -> Bounds {
 		let height = match flow.row {
 			true if child.stretches() => Some(rect.height),
 			true => child.fixed_cross,
@@ -777,7 +786,7 @@ impl Layouter<'_> {
 		self.finish_item(id, child.item, &child.style, (rect, height), flow.inner)
 	}
 
-	/// `rect` の位置に子を置き、余白まで含めた右下を返す。`position: relative` のずれは含めない。`height` は、中身に合わせるなら `None`。
+	/// `rect` の位置に子を置き、余白まで含めた範囲を返す。`position: relative` のずれは含めない。`height` は、中身に合わせるなら `None`。
 	pub(super) fn finish_item(
 		&mut self,
 		id: NodeId,
@@ -785,14 +794,20 @@ impl Layouter<'_> {
 		style: &LayoutStyle,
 		(mut rect, height): (Rect, Option<f32>),
 		inner: [Option<f32>; 2],
-	) -> Size {
+	) -> Bounds {
 		let output = self.item_height(id, item, style, (rect.width, height), inner, Pass::Place);
 		let margin = |side: usize| {
 			style.margin[side].map_or(0.0, |margin| margin.resolve(inner[0].unwrap_or(0.0)))
 		};
-		let reach = Size {
-			width: rect.right() + margin(1),
-			height: rect.bottom() + margin(2),
+		let (left, right) = match self.tree.nodes[&id].style.text.rtl {
+			true => (margin(1), margin(3)),
+			false => (margin(3), margin(1)),
+		};
+		let reach = Bounds {
+			left: rect.x - left,
+			top: rect.y - margin(0),
+			right: rect.right() + right,
+			bottom: rect.bottom() + margin(2),
 		};
 
 		match item {

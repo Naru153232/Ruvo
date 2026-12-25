@@ -35,6 +35,8 @@ pub struct Record {
 	/// 画像として渡された番号とバイト列。
 	pub images: Vec<(ImageId, Vec<u8>)>,
 	pub released_images: Vec<ImageId>,
+	/// 端より先へ引けるホストとして動くか。
+	pub bounces: bool,
 }
 
 /// 頼まれたことを記録するだけのホスト。
@@ -51,6 +53,16 @@ impl Platform for TestPlatform {
 	/// 名前を返す。
 	fn name(&self) -> &str {
 		"test"
+	}
+	/// 端より先へ引けるかは、テストが決める。
+	fn scroll_style(&self) -> ScrollStyle {
+		ScrollStyle {
+			overscroll: match self.0.borrow().bounces {
+				true => OverscrollStyle::Bounce,
+				false => OverscrollStyle::None,
+			},
+			..ScrollStyle::default()
+		}
 	}
 	/// テストが決めた時刻を返す。
 	fn now(&self) -> Time {

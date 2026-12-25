@@ -14,6 +14,7 @@ use crate::css::style::{ContainerType, Outer, Style};
 use crate::edit::Editor;
 use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
+use crate::overflow::Bounds;
 use crate::selection::Selection;
 use crate::sticky::Stuck;
 use crate::svg::{self, SvgState};
@@ -76,11 +77,11 @@ pub struct ImageState {
 pub struct NodeLayout {
 	/// 親の枠の左上を原点とする位置。親のスクロールは含まない。
 	pub rect: Rect,
-	/// 自分の枠の左上を原点とする、普通の並びの中身の右下。子の余白と自分の余白を含む。
-	pub flow: Size,
-	/// 自分の枠の左上を原点とする、スクロールして見せる範囲の右下。スクロールする要素だけが使い、
-	/// `overflow.rs` が配置の後に決める。
-	pub extent: Size,
+	/// 自分の枠の左上を原点とする、普通の並びの中身の範囲。子の余白を含み、自分の余白は含まない。
+	pub flow: Bounds,
+	/// 自分の枠の左上を原点とする、スクロールして見せる範囲。逆向きに並べると左や上へ広がる。
+	/// スクロールする要素だけが使い、`overflow.rs` が配置の後に決める。
+	pub extent: Bounds,
 	pub scroll: Point,
 	/// 端より先へ引いて、中身をずらした量。スクロールと同じ向きに数える。
 	pub shift: Point,

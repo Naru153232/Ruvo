@@ -21,7 +21,7 @@ use crate::overflow;
 use crate::paint::stacking::Stacking;
 use crate::paint::{Painter, paint};
 use crate::restyle::{Restyler, mark_matching, mark_resized_containers};
-use crate::script::{self, Scripts};
+use crate::script::{self, Response, Scripts};
 use crate::selection::selected_ranges;
 use crate::sticky;
 use crate::tree::{Reach, Tree};
@@ -570,12 +570,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// JSへイベントを渡し、アプリが処理したかを返す。
 	pub(crate) fn emit(&mut self, id: NodeId, kind: &str, payload: Value) -> bool {
+		self.deliver(id, kind, payload) == Response::Prevented
+	}
+
+	/// JSへイベントを渡し、アプリの反応を返す。
+	pub(crate) fn deliver(&mut self, id: NodeId, kind: &str, payload: Value) -> Response {
 		let now = self.platform.now();
-		let handled = match script::dispatch(&mut self.js, now, id, kind, &payload) {
-			Ok(handled) => handled,
+		let response = match script::dispatch(&mut self.js, now, id, kind, &payload) {
+			Ok(response) => response,
 			Err(error) => {
 				self.report(&error, None);
-				false
+				Response::Ignored
 			}
 		};
 		let is_press =
@@ -583,7 +588,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let pressed = is_press && !self.background;
 
 		self.collect_and_report(pressed);
-		handled
+		response
 	}
 
 	/// JSの結果を反映し、例外を報告する。

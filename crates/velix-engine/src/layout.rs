@@ -12,11 +12,12 @@ mod intrinsic;
 use std::rc::Rc;
 
 use serde_json::Value;
-use velix_platform::{NodeId, Size, TextSystem, Viewport};
+use velix_platform::{NodeId, TextSystem, Viewport};
 
 use self::intrinsic::Fit;
 use crate::css::style::{ContainerType, Display, LayoutStyle, Position, Style};
 use crate::css::value::Length;
+use crate::overflow::Bounds;
 use crate::text::build_items;
 use crate::tree::Tree;
 
@@ -261,9 +262,11 @@ impl Layouter<'_> {
 					.clamp(constraint.min_height, constraint.max_height);
 				let content = self.editor_height(id, &style, constraint, &edges);
 
-				self.node(id).layout.flow = Size {
-					width: constraint.width - edges.border[1],
-					height: (content + edges.y() - edges.border[2]).max(height - edges.border[2]),
+				self.node(id).layout.flow = Bounds {
+					left: edges.side(3),
+					top: edges.side(0),
+					right: constraint.width - edges.side(1),
+					bottom: content + edges.side(0),
 				};
 				let baseline = height - edges.side(2);
 
@@ -345,13 +348,14 @@ impl Layouter<'_> {
 	}
 
 	/// 右から左の向きにする。左から右で配置した子を、左右反対の位置へ移す。
-	/// 左右の余白と指定は、反対側にならないように補正する。
+	/// 左右の余白は、並べるときに入れ替えてある。`position: relative` の指定はここで補正する。
 	fn mirror(&mut self, id: NodeId, edges: &Edges, width: f32) {
 		let inner = (width - edges.x()).max(0.0);
 		let frame = edges.side(3) - edges.side(1);
 
-		// 左へはみ出した中身は、右へのスクロールでは見えない。
-		self.node(id).layout.flow.width = 0.0;
+		let layout = &mut self.node(id).layout;
+
+		layout.flow = layout.flow.mirror(width + frame);
 
 		for item in self.items(id).iter() {
 			match *item {
@@ -367,7 +371,6 @@ impl Layouter<'_> {
 						continue;
 					}
 
-					let side = |at: usize| layout.margin[at].map_or(0.0, |m| m.resolve(inner));
 					let inset = |at: usize| layout.inset[at].map(|value| value.resolve(inner));
 					let shifted = match layout.position {
 						Position::Relative => inset(3)
@@ -375,7 +378,7 @@ impl Layouter<'_> {
 							.unwrap_or(0.0),
 						_ => 0.0,
 					};
-					let correction = frame + side(3) - side(1) + 2.0 * shifted;
+					let correction = frame + 2.0 * shifted;
 					let rect = &mut self.node(child).layout.rect;
 
 					rect.x = width - rect.x - rect.width + correction;
