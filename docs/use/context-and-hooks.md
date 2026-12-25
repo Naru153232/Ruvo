@@ -42,7 +42,7 @@ export default function App() {
 |---|---|
 | `useState` | `[値, 更新する関数]` |
 | `useReducer(reducer, 初期値, init?)` | `[値, dispatch]`。`dispatch` は描画をまたいで同じ関数。`init` があれば `init(初期値)` が最初の値 |
-| `useEffect(fn, deps?)` | 描画の後の処理。戻り値で後片付け |
+| `useEffect(fn, deps?)` | 描画の後の処理。戻り値で後片付け。React と同じく子から順に実行し、更新では後片付けをすべて先に済ませる |
 | `useRef(初期値)` | `{ current }`。書き換えても描き直さない |
 | `useMemo(fn, deps)` / `useCallback(fn, deps)` | `deps` が変わるまで同じ結果 |
 | `useContext(context)` | 一番近い `Provider` の値。なければ `createContext` の初期値 |
@@ -52,6 +52,7 @@ export default function App() {
 - フックはコンポーネントか別のフックの中で、毎回同じ順序で呼びます。
 - `value` が前と違うと、`useContext` で読んでいる部品が描き直されます。オブジェクトは描画のたびに別の値になります。抑えるときは `useMemo` でまとめます。
 - `createContext` はファイルの直下で呼びます。
+- ルートの部品は `null`、文字列、複数の子も返せます。その間は、画面と同じ大きさの `view` が自動で全体を囲みます。
 
 ## 子の再評価を減らす
 
@@ -80,4 +81,4 @@ export default function App() {
 
 ## npm の部品向けのフック
 
-`velix/react` は、`useSyncExternalStore` と `useImperativeHandle` も用意します。npm の状態管理のライブラリや、`ref` で操作を公開する部品が使います。
+`velix/react` は、`useSyncExternalStore` と `useImperativeHandle` も用意します。npm の状態管理のライブラリや、`ref` で操作を公開する部品が使います。`useImperativeHandle` と `useLayoutEffect` は、どの部品の `useEffect` よりも先に実行します。

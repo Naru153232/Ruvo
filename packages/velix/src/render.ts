@@ -5,7 +5,7 @@ import { observe, outdated, raise, read, retain, runAll, settle, unwatch, watch 
 import type { Dependencies, Reads, Scope } from "velix/reactive";
 import { diffProps } from "velix/props";
 import { command, runtime, setFlush } from "velix/runtime";
-import type { Hooks, Instance, Pass, State, StateCell } from "velix/runtime";
+import type { EffectCell, Hooks, Instance, Pass, State, StateCell, Work } from "velix/runtime";
 import { runComponent, state } from "velix/state";
 
 type Group = Extract<Instance, { kind: "group" }>;
@@ -33,9 +33,10 @@ function createPass(full: boolean): Pass {
 
 	return {
 		ops: [],
-		effects: [],
+		detach: [],
 		attach: [],
 		cleanups: [],
+		effects: [],
 		full,
 		stale,
 		path,
@@ -66,21 +67,7 @@ export function flush(full = true): void {
 		tree = revisit(pass, old);
 	}
 
-	const roots = hostIds(tree);
-
-	if (roots.length !== 1) {
-		throw new Error("velix: render() needs a single element at the root");
-	}
-
-	if (!old || hostIds(old)[0] !== roots[0]) {
-		pass.ops.push(["root", roots[0]]);
-		const stale = old && hostIds(old)[0];
-
-		// root を自分で差し替えたコンポーネントは、古い root を削除済み。
-		if (stale && !pass.ops.some((op) => op[0] === "remove" && op[1] === stale)) {
-			pass.ops.push(["remove", stale]);
-		}
-	}
+	const wrapper = placeRoot(pass, old, tree);
 
 	if (old && !sameKind(old, toVNode(runtime.element))) {
 		collectCleanups(pass, old);
@@ -91,6 +78,7 @@ export function flush(full = true): void {
 	}
 
 	runtime.tree = tree;
+	runtime.wrapper = wrapper;
 	pass.released.forEach(unwatch);
 
 	for (const [scope, dependencies, reads] of pass.evaluated) {
@@ -101,8 +89,66 @@ export function flush(full = true): void {
 
 	const errors: unknown[] = [];
 
-	runAll([...pass.cleanups, ...pass.attach, ...pass.effects], errors);
+	runAll([...pass.detach, ...pass.attach, ...pass.cleanups, ...pass.effects], errors);
 	raise(errors);
+}
+
+/**
+ * 画面の根を決める。Engine の根は要素一つなので、部品が何も返さないとき、文字列だけのとき、
+ * 複数の子を返すときは `view` で囲む。囲んだ要素の番号を返す。
+ */
+function placeRoot(pass: Pass, old: Instance | null, tree: Instance): number | null {
+	const before = old ? hostIds(old) : [];
+	const next = hostIds(tree);
+	const previous = runtime.wrapper ?? null;
+	let wrapper: number | null = null;
+
+	if (next.length !== 1 || hasText(tree)) {
+		wrapper = previous ?? runtime.nextId++;
+
+		if (previous === null) {
+			pass.ops.push(["create", wrapper, "view"]);
+		}
+
+		placeChildren(pass, wrapper, previous === null ? [] : before, next);
+
+		if (previous === null) {
+			pass.ops.push(["root", wrapper]);
+		}
+	} else if (previous !== null || before[0] !== next[0]) {
+		// 囲みの中にあった要素も、根にすると親から外れる。
+		pass.ops.push(["root", next[0]]);
+	}
+
+	const stale = new Set(before);
+
+	for (const id of next) {
+		stale.delete(id);
+	}
+
+	if (stale.size) {
+		// root を自分で差し替えたコンポーネントは、古い root を削除済み。
+		for (const [op, id] of pass.ops) {
+			if (op === "remove") {
+				stale.delete(id as number);
+			}
+		}
+	}
+
+	for (const id of stale) {
+		pass.ops.push(["remove", id]);
+	}
+
+	if (previous !== null && wrapper === null) {
+		pass.ops.push(["remove", previous]);
+	}
+
+	return wrapper;
+}
+
+/** 要素の外側に文字列があるかを返す。 */
+function hasText(instance: Instance): boolean {
+	return instance.kind === "text" || (instance.kind === "group" && instance.children.some(hasText));
 }
 
 /**
@@ -174,7 +220,7 @@ function toVNode(child: Child): VNode | string | null {
 		return null;
 	}
 
-	if (typeof child === "string" || typeof child === "number") {
+	if (typeof child === "string" || typeof child === "number" || typeof child === "bigint") {
 		return String(child);
 	}
 
@@ -183,7 +229,38 @@ function toVNode(child: Child): VNode | string | null {
 		return { type: Fragment, props: { children: child }, key: null };
 	}
 
+	const type = typeof child === "object" ? typeof child.type : "";
+
+	if (type !== "string" && type !== "function" && type !== "symbol") {
+		throw new Error(invalidChild(child));
+	}
+
 	return child;
+}
+
+/** 子に置けない値について、何を渡したかと直し方を説明する。 */
+function invalidChild(child: unknown): string {
+	if (typeof child === "function") {
+		const name = child.name || "App";
+
+		return `velix: 関数 ${name} は子に置けません。部品なら <${name} />、値なら ${name}() と書いてください`;
+	}
+
+	if (typeof child !== "object" || child === null) {
+		return `velix: ${typeof child} の値は子に置けません`;
+	}
+
+	if ("type" in child && "props" in child) {
+		return `velix: 要素の種類が ${child.type === null ? "null" : typeof child.type} です。`
+			+ "部品の import と export の名前を確認してください";
+	}
+
+	const kind = Object.prototype.toString.call(child).slice(8, -1);
+	const keys = Object.keys(child);
+	const shown = keys.slice(0, 5).join(", ") + (keys.length > 5 ? ", …" : "");
+
+	return `velix: オブジェクト (${kind === "Object" ? `項目: ${shown || "なし"}` : kind}) は子に置けません。`
+		+ "文字列にするか、表示する項目を選んでください";
 }
 
 /** モジュールが再評価されても、コンポーネントの同一性は保つ。 */
@@ -328,14 +405,14 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 		// 同じ識別子で関数が別物なら、ファイルが編集されている。
 		const reloaded = before !== null && before.type !== node.type;
 		const component = node.type as (props: any) => Child;
-		const { hooks, rendered } = runComponent(
-			component, node.props, old, reloaded, pass.effects, scope,
-		);
+		const work: Work = [];
+		const { hooks, rendered } = runComponent(component, node.props, old, reloaded, work, scope);
+		const children = reconcileList(pass, before?.children ?? [], [rendered]);
 
 		// なくなった、または編集前の effect を片付ける。
 		for (const [name, hook] of old) {
-			if (hook.kind === "effect" && hook.cleanup && hooks.get(name) !== hook) {
-				pass.cleanups.push(hook.cleanup);
+			if (hook.kind === "effect" && hooks.get(name) !== hook) {
+				stopEffect(pass, hook);
 			}
 
 			if (hook.kind === "state" && (reloaded || hooks.get(name) !== hook)) {
@@ -347,7 +424,10 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 			}
 		}
 
-		const children = reconcileList(pass, before?.children ?? [], [rendered]);
+		// 子の effect と `ref` が済んでから、親の effect を実行する。
+		for (const [phase, run] of work) {
+			pass[phase].push(run);
+		}
 
 		return { kind: "group", type: node.type, key: node.key, hooks, children, node, scope };
 	});
@@ -357,12 +437,19 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 	return instance;
 }
 
+/** 使わなくなった effect の後片付けを予約する。 */
+function stopEffect(pass: Pass, cell: EffectCell): void {
+	if (cell.cleanup) {
+		pass[cell.layout ? "detach" : "cleanups"].push(cell.cleanup);
+	}
+}
+
 type Failure = { error: unknown } | null;
 
 /** 途中で失敗した評価が加えた操作を取り消すための位置。 */
 function mark(pass: Pass): () => void {
-	const { ops, effects, attach, cleanups, evaluated, released, scope } = pass;
-	const lists = [ops, effects, attach, cleanups, evaluated, released];
+	const { ops, detach, attach, cleanups, effects, evaluated, released, scope } = pass;
+	const lists = [ops, detach, attach, cleanups, effects, evaluated, released];
 	const lengths = lists.map((list) => list.length);
 
 	return () => {
@@ -607,11 +694,12 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 
 	diffProps(pass, id, before?.props ?? {}, props);
 
+	const children = reconcileList(pass, before?.children ?? [], toList(props.children));
+
+	// React と同じく、子の `ref` を先に決める。
 	if (props.ref !== before?.props.ref) {
 		moveRef(pass, id, before?.props.ref, props.ref);
 	}
-
-	const children = reconcileList(pass, before?.children ?? [], toList(props.children));
 
 	if (!before || !sameOrder(before.children, children)) {
 		placeChildren(pass, id, before?.children.flatMap(hostIds) ?? [], children.flatMap(hostIds));
@@ -676,7 +764,7 @@ function moveRef(
 	};
 
 	if (before) {
-		pass.cleanups.push(() => set(before, null));
+		pass.detach.push(() => set(before, null));
 	}
 
 	if (after) {
@@ -705,6 +793,8 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 	const slot = (key: unknown, index: number) =>
 		key === null || key === undefined ? `#${index}` : `k${typeof key}:${key}`;
 	const old = new Map<string, Instance>();
+	const detachAt = pass.detach.length;
+	const cleanupsAt = pass.cleanups.length;
 	let prefix = 0;
 	let indexed = false;
 
@@ -764,6 +854,14 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 		indexRemaining();
 	}
 
+	if (!old.size) {
+		return result;
+	}
+
+	// React と同じく、外れる子の後片付けは、残る子の後片付けより先に行う。
+	const detach = pass.detach.splice(detachAt);
+	const cleanups = pass.cleanups.splice(cleanupsAt);
+
 	for (const gone of old.values()) {
 		for (const id of hostIds(gone)) {
 			pass.ops.push(["remove", id]);
@@ -772,6 +870,8 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 		collectCleanups(pass, gone);
 	}
 
+	detach.forEach((run) => pass.detach.push(run));
+	cleanups.forEach((run) => pass.cleanups.push(run));
 	return result;
 }
 
@@ -857,29 +957,32 @@ function placeChildren(pass: Pass, parent: number, previous: number[], next: num
 	}
 }
 
-/** 外れる部分の effect の後始末を集める。 */
+/** 外れる部分の effect の後始末を、React と同じく親から順に集める。 */
 function collectCleanups(pass: Pass, instance: Instance): void {
 	if (instance.kind === "empty" || instance.kind === "text") {
 		return;
 	}
 
+	if (instance.kind === "host") {
+		if (instance.props.ref) {
+			moveRef(pass, instance.id, instance.props.ref, undefined);
+		}
+	} else {
+		releaseGroup(pass, instance);
+	}
+
 	instance.children.forEach((child) => collectCleanups(pass, child));
+}
 
-	if (instance.kind === "host" && instance.props.ref) {
-		moveRef(pass, instance.id, instance.props.ref, undefined);
-	}
-
-	if (instance.kind !== "group") {
-		return;
-	}
-
+/** 外れる部品の購読、effect、補間を片付ける。 */
+function releaseGroup(pass: Pass, instance: Group): void {
 	if (instance.scope) {
 		pass.released.push(instance.scope);
 	}
 
 	for (const hook of instance.hooks.values()) {
-		if (hook.kind === "effect" && hook.cleanup) {
-			pass.cleanups.push(hook.cleanup);
+		if (hook.kind === "effect") {
+			stopEffect(pass, hook);
 		}
 
 		if (hook.kind === "state") {

@@ -160,3 +160,29 @@ fn inline_text_style_reaches_the_outer_paragraph() {
 		))
 	);
 }
+
+/// SDK はルートの部品が要素一つを返さない間だけ `view` で囲む。囲んでも外しても、最初から
+/// その形で作った画面と同じ結果になることを確認する。
+#[test]
+fn the_root_can_be_wrapped_and_unwrapped() {
+	let first = "['create',1,'view'],['prop',1,'style','background:red'],['text',2,'hello'],
+		['insert',1,2,null]";
+	let second = "['create',3,'view'],['prop',3,'style','height:10px;background:blue']";
+	let wrap = "['create',9,'view'],['insert',9,1,null],['insert',9,3,null],['root',9]";
+	let alone = format!("{first},['root',1]");
+	let mut app = App::with_ops(&alone, "");
+	let single = scene(&mut app);
+
+	commit(&mut app, &format!("{second},{wrap}"));
+	let both = scene(&mut app);
+
+	assert_eq!(
+		both,
+		scene(&mut App::with_ops(&format!("{first},{second},{wrap}"), ""))
+	);
+	assert_ne!(both, single);
+
+	commit(&mut app, "['root',1],['remove',3],['remove',9]");
+	assert_eq!(scene(&mut app), single);
+	assert_eq!(scene(&mut App::with_ops(&alone, "")), single);
+}
