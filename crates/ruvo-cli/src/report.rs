@@ -20,7 +20,7 @@ pub struct TypeErrors {
 impl fmt::Display for TypeErrors {
 	/// 詳細は先に出力するので、ここでは次の行動だけを示す。
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		f.write_str("TypeScript の型検査に失敗しました。上記の箇所を修正してください")
+		f.write_str("TypeScript type check failed. Fix the places shown above")
 	}
 }
 

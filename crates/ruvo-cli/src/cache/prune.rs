@@ -45,12 +45,15 @@ fn known(platform: &str, artifact: &str) -> bool {
 fn checked(folder: &Folder) -> Result<(Manifest, SystemTime)> {
 	let dir = &folder.path;
 
-	ensure!(dir.symlink_metadata()?.is_dir(), "保存先を確認できません");
+	ensure!(
+		dir.symlink_metadata()?.is_dir(),
+		"Cannot verify the storage location"
+	);
 	let manifest = Manifest::read(dir, true)?;
 
 	ensure!(
 		known(folder.platform, &manifest.artifact),
-		"管理外の成果物です"
+		"Unmanaged artifact"
 	);
 
 	for child in fs::read_dir(dir)? {
@@ -58,7 +61,7 @@ fn checked(folder: &Folder) -> Result<(Manifest, SystemTime)> {
 
 		ensure!(
 			name == "manifest.json" || name == manifest.artifact.as_str(),
-			"管理外のファイルがあります"
+			"There are unmanaged files"
 		);
 	}
 
@@ -73,7 +76,7 @@ fn inspect(base: &Path, only: Option<Platform>) -> Result<Vec<Entry>> {
 
 	for folder in folders(base, only)? {
 		let (manifest, created) = checked(&folder)
-			.with_context(|| format!("{} {} を整理できません", folder.platform, folder.key))?;
+			.with_context(|| format!("Cannot clean up {} {}", folder.platform, folder.key))?;
 
 		items.push(Entry {
 			folder,
@@ -118,7 +121,7 @@ fn select(items: &mut [Entry], limit: u64) -> Result<Plan> {
 
 		total = total
 			.checked_add(data.size)
-			.context("合計容量が上限を超えました")?;
+			.context("Total size exceeds the limit")?;
 		let group = (
 			item.folder.platform,
 			&data.target,
@@ -176,14 +179,14 @@ fn apply(plan: &Plan, items: &[Entry]) -> Result<()> {
 
 		ensure!(
 			item.manifest == data && item.created == time,
-			"検査中にホストが変更されました"
+			"The host changed during inspection"
 		);
 		fs::remove_dir_all(&dir.path)
-			.with_context(|| format!("{} {} の削除に失敗しました", dir.platform, dir.key))?;
+			.with_context(|| format!("Failed to delete {} {}", dir.platform, dir.key))?;
 		candidates.next();
 	}
 
-	ensure!(candidates.next().is_none(), "整理候補が見つかりません");
+	ensure!(candidates.next().is_none(), "No cleanup candidates");
 	Ok(())
 }
 
@@ -224,7 +227,7 @@ fn show(plan: &Plan, execute: bool, json: bool) -> Result<()> {
 		report["overLimitBytes"] = over.into();
 		println!("{report}");
 	} else {
-		let action = if execute { "削除済み" } else { "候補" };
+		let action = if execute { "Deleted" } else { "Candidate" };
 
 		for item in &plan.candidates {
 			println!(
@@ -232,31 +235,31 @@ fn show(plan: &Plan, execute: bool, json: bool) -> Result<()> {
 				item.platform,
 				item.key,
 				display(item.bytes),
-				item.features.as_deref().unwrap_or("旧版"),
+				item.features.as_deref().unwrap_or("Old version"),
 				item.optimize.as_deref().unwrap_or("")
 			);
 		}
 
 		println!(
-			"ホスト合計 {} → {} • 目標 {} • 最新 {} 件を保護",
+			"Hosts total {} → {} • target {} • keeping the latest {}",
 			display(plan.before_bytes),
 			display(plan.after_bytes),
 			display(limit),
 			plan.protected
 		);
 		println!(
-			"{action} {} 件、計 {} ({} B)",
+			"{action} {} entries, {} ({} B)",
 			plan.candidates.len(),
 			display(plan.before_bytes - plan.after_bytes),
 			plan.before_bytes - plan.after_bytes
 		);
 
 		if over > 0 {
-			println!("最新のホストを残すため {over} バイト超過します");
+			println!("Exceeds by {over} bytes because the latest hosts are kept");
 		}
 
 		if !execute {
-			println!("削除は行っていません。実行時は同じ指定に --apply を加えます。");
+			println!("Nothing was deleted. Add --apply to the same options to delete.");
 		}
 	}
 

@@ -1,14 +1,15 @@
 //! CLI の表示を利用者の言語にする。
 //!
 //! 主な機能
-//! - 原文は日本語のまま書き、出力する直前に訳の表(`locales/<言語>.tsv`)と照合して置き換える
-//! - 言語は `RUVO_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG` の順に調べる。分からなければ日本語
-//! - 訳のない言語は英語にする
+//! - 原文は英語のまま書き、出力する直前に訳の表(`locales/<言語>.tsv`)と照合して置き換える
+//! - 言語は `language` モジュールが決める。訳の表がない言語は原文の英語で出す
 
 use std::sync::OnceLock;
 
-/// 言語を足すときは、`locales` に表を置いてここに 1 行足す。
-const CATALOGS: &[(&str, &str)] = &[("en", include_str!("../locales/en.tsv"))];
+use crate::language::{self, Language};
+
+/// 日本語の訳の表。言語を足すときは、`locales` に表を置き、`Language` に追加する。
+const JAPANESE: &str = include_str!("../locales/ja.tsv");
 
 /// 原文を固定の部分に分けたものと、その訳。
 struct Entry {
@@ -16,29 +17,14 @@ struct Entry {
 	translation: Vec<String>,
 }
 
-/// このプロセスで使う訳の表。日本語のまま出すなら `None`。
+/// 今の言語で使う訳の表。英語のまま出すなら `None`。
 fn catalog() -> Option<&'static [Entry]> {
-	static CATALOG: OnceLock<Option<Vec<Entry>>> = OnceLock::new();
+	static CATALOG: OnceLock<Vec<Entry>> = OnceLock::new();
 
-	CATALOG
-		.get_or_init(|| {
-			let language = ["RUVO_LANG", "LC_ALL", "LC_MESSAGES", "LANG"]
-				.iter()
-				.find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))?;
-			let code = language.split(['_', '-', '.', '@']).next()?.to_lowercase();
-
-			if matches!(code.as_str(), "ja" | "c" | "posix") {
-				return None;
-			}
-
-			let (_, table) = CATALOGS
-				.iter()
-				.find(|(name, _)| *name == code)
-				.unwrap_or(&CATALOGS[0]);
-
-			Some(parse(table))
-		})
-		.as_deref()
+	match language::current() {
+		Language::English => None,
+		Language::Japanese => Some(CATALOG.get_or_init(|| parse(JAPANESE))),
+	}
 }
 
 /// 表を読む。固定の部分が長い、より具体的な原文から照合する。
@@ -123,15 +109,9 @@ fn captures<'a>(parts: &[String], text: &'a str) -> Option<Vec<&'a str>> {
 	Some(values)
 }
 
-/// 日本語を含むかを返す。
-fn has_japanese(text: &str) -> bool {
-	text.chars()
-		.any(|c| matches!(c, '\u{3040}'..='\u{30ff}' | '\u{4e00}'..='\u{9fff}'))
-}
-
 /// 全体、行、`: ` で区切った部分の順に訳を探す。見つからない部分はそのまま残す。
 fn translate(entries: &[Entry], text: &str, depth: u8) -> String {
-	if depth > 6 || !has_japanese(text) {
+	if depth > 6 || text.is_empty() {
 		return text.to_owned();
 	}
 
@@ -228,11 +208,21 @@ mod tests {
 	/// 値を引き継ぎ、原因の連なりも訳す。
 	#[test]
 	fn translate_values_and_causes() {
-		let entries = parse("エラー: {error:#}\tError: {}\n{} がありません\t{} does not exist\n");
+		let entries = parse("Error: {error:#}\tエラー: {}\n{} does not exist\t{} がありません\n");
 
 		assert_eq!(
-			translate(&entries, "エラー: app がありません", 0),
-			"Error: app does not exist"
+			translate(&entries, "Error: app does not exist", 0),
+			"エラー: app がありません"
 		);
+	}
+
+	/// 訳の表の各行は、原文と訳で値の数が同じ。
+	#[test]
+	fn catalog_placeholders_match() {
+		for line in JAPANESE.lines().filter(|line| !line.starts_with('#')) {
+			let (source, translation) = line.split_once('\t').expect(line);
+
+			assert_eq!(split(source).len(), split(translation).len(), "{line}");
+		}
 	}
 }

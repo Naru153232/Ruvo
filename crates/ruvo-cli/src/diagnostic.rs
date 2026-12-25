@@ -38,7 +38,7 @@ pub fn describe(root: &Path, diagnostics: &Diagnostics) -> String {
 	if diagnostics.0.len() > 1 {
 		let _ = write!(
 			text,
-			"\nほか {} 件はターミナルで確認できます。",
+			"\nSee the terminal for {} more.",
 			diagnostics.0.len() - 1
 		);
 	}
@@ -100,11 +100,11 @@ fn hint(error: &Diagnostic) -> Option<&'static str> {
 	let message = error.message.as_str();
 
 	if message.starts_with("TS2322 ") || message.starts_with("TS2345 ") {
-		Some("渡している値と、受け取る側の型を確認してください。")
+		Some("Check the type of the value you pass and the one that receives it.")
 	} else if message.starts_with("TS2307 ") || message.contains("cannot find") {
-		Some("import 先のパスやファイル名の大文字・小文字を確認してください。")
+		Some("Check the import path and the letter case of file names.")
 	} else if message.starts_with("TS1005 ") || message.starts_with("invalid CSS") {
-		Some("括弧の対応や区切り文字が抜けていないか確認してください。")
+		Some("Check for unmatched brackets or missing separators.")
 	} else {
 		None
 	}
@@ -137,7 +137,7 @@ mod tests {
 
 		assert!(text.contains("page.ts:2:7"));
 		assert!(text.contains("const x: number = t;\n      ^"));
-		assert!(text.contains("型を確認"));
+		assert!(text.contains("Check the type"));
 		error.file = "../other.ts".into();
 		assert!(excerpt(&root, &error).is_none());
 	}

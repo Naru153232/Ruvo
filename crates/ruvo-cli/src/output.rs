@@ -34,15 +34,19 @@ impl Output {
 			relative
 				.components()
 				.all(|c| matches!(c, Component::Normal(_))),
-			"出力先にはプロジェクト内の相対パスを指定してください"
+			"The output must be a relative path inside the project"
 		);
 		let name = relative
 			.file_name()
 			.and_then(|s| s.to_str())
-			.context("出力先の名前が不正です")?;
+			.context("Invalid output name")?;
 		let mut parent = root.to_owned();
 
-		for part in relative.parent().context("出力先が空です")?.components() {
+		for part in relative
+			.parent()
+			.context("The output is empty")?
+			.components()
+		{
 			parent.push(part);
 
 			if let Err(e) = fs::create_dir(&parent)
@@ -53,14 +57,14 @@ impl Output {
 
 			ensure!(
 				parent.symlink_metadata()?.is_dir(),
-				"出力先の親にリンクを使えません"
+				"Links cannot be used in the parents of the output"
 			);
 		}
 
 		let lock_path = parent.join(format!(".{name}.ruvo-lock"));
 
 		if let Ok(meta) = lock_path.symlink_metadata() {
-			ensure!(meta.is_file(), "ロックファイルが不正です");
+			ensure!(meta.is_file(), "Invalid lock file");
 		}
 
 		let lock = File::options()
@@ -71,7 +75,7 @@ impl Output {
 			.open(lock_path)?;
 
 		lock.try_lock()
-			.context("同じ場所に別のビルドが出力しています")?;
+			.context("Another build is writing to the same place")?;
 		let tray = tempfile::Builder::new()
 			.prefix(".ruvo-")
 			.tempdir_in(&parent)?;
@@ -93,7 +97,7 @@ impl Output {
 				Some(fs::read_to_string(&self.record)?)
 			}
 			Err(e) if e.kind() == ErrorKind::NotFound => None,
-			_ => bail!("出力記録を確認できません。別の出力先を指定してください"),
+			_ => bail!("Cannot verify the output record. Choose another output"),
 		};
 
 		match self.path.symlink_metadata() {
@@ -106,7 +110,7 @@ impl Output {
 				Ok(true)
 			}
 			_ => bail!(
-				"{} に未管理または変更済みのファイルがあります。別の --out-dir を指定してください",
+				"{} has unmanaged or modified files. Choose another --out-dir",
 				self.path.display()
 			),
 		}
@@ -114,10 +118,10 @@ impl Output {
 
 	/// 直前のビルドから変わっていない出力だけを、移動してから削除する。
 	pub(super) fn remove(self, dry_run: bool) -> Result<()> {
-		ensure!(self.check()?, "出力がありません");
+		ensure!(self.check()?, "There is no output");
 
 		if dry_run {
-			println!("削除対象 {}", self.path.display());
+			println!("To delete: {}", self.path.display());
 			return Ok(());
 		}
 
@@ -128,7 +132,7 @@ impl Output {
 		if let Err(error) = fs::remove_file(&self.record) {
 			if fs::rename(&old, &self.path).is_err() {
 				bail!(
-					"出力先を復元できません。退避先 {} を確認してください",
+					"Cannot restore the output. Check the backup at {}",
 					self.tray.keep().display()
 				);
 			}
@@ -137,7 +141,7 @@ impl Output {
 		}
 
 		self.tray.close()?;
-		println!("削除しました {}", self.path.display());
+		println!("Deleted {}", self.path.display());
 		Ok(())
 	}
 
@@ -152,7 +156,7 @@ impl Output {
 
 		ensure!(
 			staged.symlink_metadata()?.is_dir(),
-			"出力用ディレクトリがありません"
+			"The output directory is missing"
 		);
 		let (size, digest) = fingerprint(&staged)?;
 		let mut record = tempfile::NamedTempFile::new_in(self.tray.path())?;
@@ -179,7 +183,7 @@ impl Output {
 				|| (replace && fs::rename(&old, &self.path).is_err())
 			{
 				bail!(
-					"出力先を復元できません。退避場所 {} を確認してください。{error:#}",
+					"Cannot restore the output. Check the backup at {}. {error:#}",
 					self.tray.keep().display()
 				);
 			}

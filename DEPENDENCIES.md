@@ -28,6 +28,7 @@
 | libloading | アプリの C++ から作った共有ライブラリを、Windows と Linux のホストで実行時に開く。C++ がないアプリでは開かない | 小さな読み込みコードだけ。ロックファイルに既にある版を使う | ruvo-desktop の native |
 | accesskit、accesskit_winit | 要素の役割と状態を、Linux の支援技術が使う AT-SPI に渡す | Linux のホストだけ。支援技術がつながっている間は要素の一覧を保持し、通信用のスレッドを使う | ruvo-shell-linux の accessibility |
 | accesskit_windows | 要素の役割と状態を、Windows の支援技術が使う UI Automation に渡す。accesskit の木は ruvo-desktop の `accessibility` で Linux と同じ形に作る | Windows のホストだけ。支援技術がつながっている間は要素の一覧を保持する。ロックファイルに既にある版を使う | ruvo-shell-windows の accessibility、ruvo-desktop の accessibility |
+| console | CLI の表示言語を矢印キーで選ぶため、端末のキー入力と行の消去を OS ごとに扱う | CLI だけが使う小さなコード。配るアプリには含めない | ruvo-cli の language |
 | arboard | Wayland と X11 のクリップボードの文字を読み書きする。コピーした側がデータを渡し続ける仕組みを自作しない | Linux のホストだけ。最初に使うときに接続し、コピーした文字を保持する。画像の機能は無効 | ruvo-shell-linux の Os の実装 |
 | image | Linux には画像を展開する共通の OS の API がないため、PNG、JPEG、GIF、WebP を読む | Linux のホストだけ。4 形式のデコーダーと、展開中の画素 | ruvo-shell-linux の picture |
 | zbus | 配色、コントラスト、動き、文字の大きさの設定を XDG Desktop Portal から読む。accesskit_winit が既に使う版を直接参照する | Linux のホストだけ。設定の変化を待つスレッドを 1 つ使う | ruvo-shell-linux の settings |

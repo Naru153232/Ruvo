@@ -12,6 +12,7 @@ mod devices;
 mod diagnostic;
 mod doctor;
 mod install;
+mod language;
 mod last;
 mod links;
 mod listener;
@@ -46,6 +47,11 @@ fn main() {
 	let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
 	let json = cli.command.json_name();
 
+	// 初回は表示言語を尋ねる。自動実行(`--yes`)と、表示に関係のないコマンドでは尋ねない。
+	if !cli.yes && cli.command.asks_language() {
+		language::ask_first();
+	}
+
 	if let Err(error) = run(cli) {
 		if let Some(types) = error.downcast_ref::<report::TypeErrors>() {
 			// 読み取れない形の出力でも失われないように、JSON の場合も原文を残す。
@@ -60,7 +66,7 @@ fn main() {
 			report::failure(command, &error);
 		}
 
-		eprintln!("エラー: {error:#}");
+		eprintln!("Error: {error:#}");
 		std::process::exit(1);
 	}
 }
@@ -80,11 +86,11 @@ fn run(cli: Cli) -> Result<()> {
 	let build_env = |needs: Option<(&Path, &[Platform])>| -> Result<_> {
 		anyhow::ensure!(
 			!source.as_os_str().is_empty(),
-			"npm の ruvo には Ruvo のソースがありません。--source か RUVO_SOURCE で指定してください"
+			"The npm build of ruvo has no Ruvo source. Pass --source or set RUVO_SOURCE"
 		);
 		let source = source
 			.canonicalize()
-			.with_context(|| format!("{} がありません", source.display()))?;
+			.with_context(|| format!("{} does not exist", source.display()))?;
 
 		if let Some((root, platforms)) = needs {
 			doctor::ensure_tools(root, &source, platforms, true, yes);
@@ -216,13 +222,14 @@ fn run(cli: Cli) -> Result<()> {
 				);
 			} else {
 				println!(
-					"{} を作成しました（{bytes} バイト） {}",
+					"Created {} ({bytes} bytes) {}",
 					platform.name(),
 					path.display()
 				);
 			}
 		}
 		Command::Path => install::offer_path(yes),
+		Command::Language { language } => language::run(language)?,
 		Command::Version => println!("ruvo {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {
 			let platforms = config::Config::default().targets(platforms)?;
@@ -237,8 +244,8 @@ fn run(cli: Cli) -> Result<()> {
 				let driver = platform.driver(None)?;
 
 				match cache::setup(&home, &source, &toolchain, driver.as_ref())? {
-					cache::Setup::Cached(path) => println!("準備済みです: {}", path.display()),
-					cache::Setup::Built(path) => println!("保存しました: {}", path.display()),
+					cache::Setup::Cached(path) => println!("Ready: {}", path.display()),
+					cache::Setup::Built(path) => println!("Saved: {}", path.display()),
 				}
 			}
 		}
@@ -269,7 +276,7 @@ fn run(cli: Cli) -> Result<()> {
 			last.save(&platforms, options.device.as_deref());
 			let root = root
 				.canonicalize()
-				.with_context(|| format!("{} がありません", root.display()))?;
+				.with_context(|| format!("{} does not exist", root.display()))?;
 
 			dev::run(
 				&root,
@@ -301,12 +308,9 @@ fn prepare(
 	let key = cache::engine_key(source, toolchain, &build)?;
 	let artifact = match cache::lookup(home, &build, &key) {
 		Some(path) => path,
-		None if frozen => anyhow::bail!(
-			"キャッシュがありません。ruvo setup {} を実行してください",
-			platform.name()
-		),
+		None if frozen => anyhow::bail!("No cache. Run ruvo setup {}", platform.name()),
 		None => {
-			eprintln!("{} のエンジンを準備します", platform.name());
+			eprintln!("Preparing the engine for {}", platform.name());
 
 			match cache::setup(home, source, toolchain, driver.as_ref())? {
 				cache::Setup::Cached(path) | cache::Setup::Built(path) => path,

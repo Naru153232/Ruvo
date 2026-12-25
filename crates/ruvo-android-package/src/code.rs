@@ -71,8 +71,8 @@ impl AndroidSdk {
 		if !code.kotlin.is_empty() {
 			let kotlin = Kotlin::find().ok_or_else(|| {
 				PackageError::missing(
-					"Kotlin のコンパイラ",
-					"Android Studio を入れるか、kotlinc を PATH に加えるか、KOTLIN_HOME に場所を設定してください。",
+					"the Kotlin compiler",
+					"Install Android Studio, add kotlinc to PATH, or set KOTLIN_HOME to its location.",
 				)
 			})?;
 			let classes = work.join("kotlin.jar");

@@ -171,7 +171,7 @@ impl Compiler {
 		if !resolve::is_script(&entry) {
 			walk.errors.push(diagnostics::whole_file(
 				&entry,
-				"エントリには .ts / .tsx / .js / .jsx を指定してください",
+				"The entry must be a .ts / .tsx / .js / .jsx file",
 			));
 		} else if self.root.join(&entry).is_file() {
 			self.visit(&entry, &mut walk);
@@ -336,7 +336,7 @@ impl Compiler {
 			};
 
 			if let Some(import) = sheet.imports.first() {
-				let message = "端末別の CSS では @import を使えません".to_string();
+				let message = "@import cannot be used in platform-specific CSS".to_string();
 
 				walk.errors.push(sheet.error(&variant, import, message));
 				continue;

@@ -25,6 +25,7 @@ notify = "9"
 sha2 = "0.10"
 tungstenite = "0.30"
 tempfile = "3"
+console = { version = "0.16", default-features = false, features = ["std"] }
 
 # アプリの C++ のコードをコンパイルする cl.exe を探す。Windows 以外では使わない。
 [target.'cfg(windows)'.dependencies]

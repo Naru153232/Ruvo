@@ -28,7 +28,7 @@ impl Manifest {
 
 		ensure!(
 			metadata.is_file() && metadata.len() <= 8192,
-			"マニフェストが不正です"
+			"The manifest is invalid"
 		);
 		let item: Self = serde_json::from_slice(&fs::read(file)?)?;
 
@@ -41,16 +41,16 @@ impl Manifest {
 					.iter()
 					.chain(item.optimize.iter())
 					.any(|name| name.chars().any(char::is_control)),
-			"マニフェストに不正な名前があります"
+			"The manifest has an invalid name"
 		);
 		let Some(path) = integrity::child(dir, &item.artifact) else {
-			anyhow::bail!("成果物の名前が不正です");
+			anyhow::bail!("The artifact name is invalid");
 		};
 		let meta = path.symlink_metadata()?;
 
 		ensure!(
 			(meta.is_dir() || meta.is_file()) && item.profile == PROFILE,
-			"成果物が不正です"
+			"The artifact is invalid"
 		);
 
 		if verify {
@@ -58,7 +58,7 @@ impl Manifest {
 
 			ensure!(
 				size == item.size && digest == item.sha256,
-				"成果物の内容が変わっています"
+				"The artifact contents changed"
 			);
 		}
 
@@ -103,7 +103,7 @@ pub(super) fn folders(base: &Path, only: Option<Platform>) -> Result<Vec<Folder>
 			if key.len() == 32 && key.bytes().all(|c| c.is_ascii_hexdigit()) {
 				ensure!(
 					entry.file_type()?.is_dir(),
-					"キャッシュの保存先が不正です {platform} {key}"
+					"Invalid cache location {platform} {key}"
 				);
 				result.push(Folder {
 					platform,
@@ -135,7 +135,7 @@ pub fn list(home: &Path, only: Option<Platform>, verify: bool, json: bool) -> Re
 			Ok(item) => {
 				bytes = bytes
 					.checked_add(item.size)
-					.ok_or_else(|| anyhow::anyhow!("合計容量が上限を超えました"))?;
+					.ok_or_else(|| anyhow::anyhow!("Total size exceeds the limit"))?;
 
 				if !json {
 					println!(
@@ -168,7 +168,7 @@ pub fn list(home: &Path, only: Option<Platform>, verify: bool, json: bool) -> Re
 		);
 	} else {
 		println!(
-			"{} • {} 件、計 {bytes} バイト、異常 {failures} 件",
+			"{} • {} entries, {bytes} bytes total, {failures} broken",
 			base.display(),
 			entries.len()
 		);
@@ -176,7 +176,7 @@ pub fn list(home: &Path, only: Option<Platform>, verify: bool, json: bool) -> Re
 
 	ensure!(
 		failures == 0,
-		"破損したキャッシュがあります。対象の setup または build を再実行してください"
+		"The cache is corrupted. Run setup or build again for that target"
 	);
 	Ok(())
 }

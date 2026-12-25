@@ -50,7 +50,7 @@ impl Request {
 					| Platform::Ios
 					| Platform::Android
 			),
-			"{} の配布ビルドにはまだ対応していません",
+			"Release builds for {} are not supported yet",
 			platform.name()
 		);
 		let root = self.root.canonicalize()?;
@@ -74,8 +74,7 @@ impl Request {
 		{
 			ensure!(
 				release.widget_profile.is_some(),
-				"ウィジェットかライブアクティビティを使うには、{}.widgets 向けのプロファイルを \
-				 RUVO_IOS_WIDGET_PROVISIONING_PROFILE か signing.ios.widgetProvisioningProfile に指定してください",
+				"Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile",
 				self.config.identifier(platform)
 			);
 		}
@@ -175,7 +174,7 @@ pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
 	}
 
 	if outputs.is_empty() {
-		println!("削除対象のビルドはありません");
+		println!("No build to delete");
 	}
 
 	for output in outputs {
@@ -251,12 +250,12 @@ pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
 		Platform::Ios | Platform::Macos => "app",
 		Platform::Web => "html",
 		Platform::Linux | Platform::Windows => "folder",
-		_ => anyhow::bail!("{} には配布ホストがありません", platform.name()),
+		_ => anyhow::bail!("{} has no distribution host", platform.name()),
 	};
 
 	ensure!(
 		format == valid,
-		"{} のローカルビルドには --format {valid} を使用してください。ストア向けの AAB・IPA と配布証明書による署名は未対応です",
+		"Use --format {valid} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here",
 		platform.name()
 	);
 	Ok(())
@@ -269,7 +268,7 @@ pub fn check_release_format(platform: Platform, format: &str) -> Result<()> {
 			(platform, format),
 			(Platform::Android, "aab") | (Platform::Ios, "ipa")
 		),
-		"--release の形式は Android が aab、iOS が ipa です"
+		"--release produces aab for Android and ipa for iOS"
 	);
 	Ok(())
 }

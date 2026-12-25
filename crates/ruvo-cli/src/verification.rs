@@ -17,10 +17,10 @@ use crate::project;
 /// アプリを入力とするコマンドの共通引数。
 #[derive(clap::Args)]
 pub struct Project {
-	/// アプリのルートディレクトリ
+	/// Root directory of the app
 	#[arg(long, default_value = ".")]
 	pub root: PathBuf,
-	/// 最初に実行するファイル
+	/// The first file to run
 	#[arg(long, default_value = "src/App.tsx")]
 	pub entry: String,
 }
@@ -30,31 +30,31 @@ pub struct Project {
 pub struct Test {
 	#[command(flatten)]
 	pub project: Project,
-	/// 表示名または aria-label が一致するボタンを順に押す（複数回指定可）
+	/// Press buttons whose label or aria-label matches, in order (repeatable)
 	#[arg(long)]
 	press: Vec<String>,
-	/// 操作後の画面にあるテキストやラベルを完全一致で検査する（複数回指定可）
+	/// Check that the screen after the actions contains this exact text or label (repeatable)
 	#[arg(long, allow_negative_numbers = true)]
 	expect: Vec<String>,
-	/// 論理画面サイズ
+	/// Logical screen size
 	#[arg(long, default_value = "800x600")]
 	size: String,
-	/// 座標 x,y を順に指で押す(--press の後)
+	/// Tap x,y coordinates in order (after --press)
 	#[arg(long)]
 	tap: Vec<String>,
-	/// マウスで x1,y1 から x2,y2 まで動かし、1 秒止めて離す(--press の後)
+	/// Drag the mouse from x1,y1 to x2,y2, hold 1 second and release (after --press)
 	#[arg(long, allow_hyphen_values = true)]
 	drag: Vec<String>,
-	/// 最後に選ばれている文字と一致することを検査する
+	/// Check that the last selected text matches
 	#[arg(long)]
 	expect_selected: Option<String>,
-	/// 操作後の画面を新規 PNG に保存する
+	/// Save the screen after the actions to a new PNG
 	#[arg(long)]
 	snapshot: Option<PathBuf>,
-	/// setup 済みの headless ホストだけを使う
+	/// Use only a headless host already set up
 	#[arg(long)]
 	pub frozen: bool,
-	/// 結果と診断を JSON で出力する
+	/// Output results and diagnostics as JSON
 	#[arg(long)]
 	pub json: bool,
 }
@@ -78,9 +78,9 @@ impl Test {
 		if let Some(path) = &self.snapshot {
 			ensure!(
 				path.extension().is_some_and(|s| s == "png"),
-				"保存先には .png を指定してください"
+				"The output must be a .png file"
 			);
-			ensure!(!path.try_exists()?, "{} は既に存在します", path.display());
+			ensure!(!path.try_exists()?, "{} already exists", path.display());
 			command.env("RUVO_HEADLESS_OUT", &image);
 		}
 
@@ -104,7 +104,7 @@ impl Test {
 			command.arg("--expect-selected").arg(text);
 		}
 
-		let failed_to_run = "headless ホストを実行できません";
+		let failed_to_run = "Cannot run the headless host";
 		let status = if self.json {
 			// 標準出力は JSON だけにするので、ホストの出力は標準エラーに回す。
 			let output = command.output().context(failed_to_run)?;
@@ -116,7 +116,7 @@ impl Test {
 			command.status().context(failed_to_run)?
 		};
 
-		ensure!(status.success(), "画面テストに失敗しました");
+		ensure!(status.success(), "The screen test failed");
 
 		if let Some(path) = &self.snapshot {
 			let parent = path
@@ -124,15 +124,18 @@ impl Test {
 				.filter(|s| !s.as_os_str().is_empty())
 				.unwrap_or(Path::new("."));
 			let mut file = tempfile::NamedTempFile::new_in(parent)?;
-			let mut frame = fs::File::open(image).context("画面が描画されませんでした")?;
+			let mut frame = fs::File::open(image).context("The screen was not drawn")?;
 
-			ensure!(std::io::copy(&mut frame, &mut file)? > 0, "画面が空です");
+			ensure!(
+				std::io::copy(&mut frame, &mut file)? > 0,
+				"The screen is blank"
+			);
 			file.persist_noclobber(path)?;
 
 			if self.json {
-				eprintln!("画像を保存しました {}", path.display());
+				eprintln!("Image saved {}", path.display());
 			} else {
-				println!("画像を保存しました {}", path.display());
+				println!("Image saved {}", path.display());
 			}
 		}
 
@@ -147,7 +150,7 @@ impl Test {
 			);
 		} else {
 			println!(
-				"テスト成功 • 操作 {} 件、表示確認 {} 件",
+				"Test passed • {} actions, {} expectations",
 				self.press.len(),
 				self.expect.len()
 			);
@@ -201,9 +204,9 @@ impl Project {
 				})
 			);
 		} else {
-			println!("エントリ {} • 配布用 JS {bytes} バイト", files.entry);
+			println!("Entry {} • release JS {bytes} bytes", files.entry);
 			println!(
-				"ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {} • 音声 {} • 動画 {} • SVG {} • WebSocket {}",
+				"Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}",
 				bundle.features.storage,
 				bundle.features.files,
 				bundle.features.haptics,
@@ -223,20 +226,20 @@ impl Project {
 
 			match &bundle.lazy_modules {
 				Some(ids) if !ids.is_empty() => {
-					println!("遅延評価 {} 件 • {}", ids.len(), ids.join(", "))
+					println!("{} lazily evaluated • {}", ids.len(), ids.join(", "))
 				}
-				None => println!("遅延評価の対象を判定できません"),
+				None => println!("Cannot determine lazy evaluation targets"),
 				_ => {}
 			}
 
 			for (id, counts) in ui {
 				println!(
-					"JSX {id} • 固定 {}（末端 {}）• 動的 {}",
+					"JSX {id} • static {} (leaves {}) • dynamic {}",
 					counts.static_elements, counts.static_leaves, counts.dynamic_elements
 				);
 			}
 
-			println!("変換後、圧縮前の各ファイル");
+			println!("Each transformed file before compression");
 
 			for item in modules.iter().chain(&styles).chain(&assets) {
 				println!(
@@ -284,7 +287,7 @@ impl Project {
 
 			if !json {
 				println!(
-					"{name}  {iterations} 回  平均 {mean:.3} ms  中央値 {median:.3} ms  p95 {p95:.3} ms"
+					"{name}  {iterations} runs  mean {mean:.3} ms  median {median:.3} ms  p95 {p95:.3} ms"
 				);
 			}
 		}

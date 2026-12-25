@@ -26,9 +26,9 @@ fn main() -> ExitCode {
 fn run() -> Result<(), Box<dyn Error>> {
 	let arguments: Vec<String> = env::args().skip(1).collect();
 	let [abi, output] = arguments.as_slice() else {
-		return Err("使い方: ruvo-android-package <arm64-v8a|x86_64> <出力先.apk>".into());
+		return Err("Usage: ruvo-android-package <arm64-v8a|x86_64> <output.apk>".into());
 	};
-	let abi = Abi::from_device(abi).ok_or("CPU は arm64-v8a か x86_64 を指定してください")?;
+	let abi = Abi::from_device(abi).ok_or("The CPU must be arm64-v8a or x86_64")?;
 	let sdk = AndroidSdk::find()?;
 
 	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -42,7 +42,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 		.status()?;
 
 	if !status.success() {
-		return Err("ホストをビルドできませんでした".into());
+		return Err("Could not build the host".into());
 	}
 
 	let output = PathBuf::from(output);

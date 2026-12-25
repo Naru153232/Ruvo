@@ -42,8 +42,8 @@ impl fmt::Display for PackageError {
 	/// 内容と、分かる場合は解決方法を書く。
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			Self::Missing { what, help } => write!(f, "{what}が見つかりません。{help}"),
-			Self::Tool { name, output } => write!(f, "{name} が失敗しました:\n{output}"),
+			Self::Missing { what, help } => write!(f, "Could not find {what}. {help}"),
+			Self::Tool { name, output } => write!(f, "{name} failed:\n{output}"),
 			Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
 			Self::Library { path, reason } => write!(f, "{}: {reason}", path.display()),
 		}

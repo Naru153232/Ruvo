@@ -14,7 +14,7 @@ const MAX_REQUEST: u64 = 8 * 1024;
 /// `root` の配信を別スレッドで始める。
 pub fn serve(root: PathBuf, port: u16, url: &str, token: &str, scope: &str) -> Result<SocketAddr> {
 	let listener = TcpListener::bind(("127.0.0.1", port))
-		.with_context(|| format!("ポート {port} を開けません"))?;
+		.with_context(|| format!("Cannot open port {port}"))?;
 	let address = listener.local_addr()?;
 	let root = root.canonicalize()?;
 	let settings =

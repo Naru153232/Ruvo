@@ -43,8 +43,7 @@ pub(super) fn measure(home: &Path, name: &'static str) -> Result<Area> {
 	let mut dirs = vec![root];
 
 	while let Some(dir) = dirs.pop() {
-		for item in fs::read_dir(&dir).with_context(|| format!("{} を読めません", dir.display()))?
-		{
+		for item in fs::read_dir(&dir).with_context(|| format!("Cannot read {}", dir.display()))? {
 			let entry = item?;
 
 			#[cfg(not(unix))]
@@ -60,7 +59,7 @@ pub(super) fn measure(home: &Path, name: &'static str) -> Result<Area> {
 				area.bytes = area
 					.bytes
 					.checked_add(meta.len())
-					.context("容量が上限を超えました")?;
+					.context("Size exceeds the limit")?;
 				area.files += 1;
 			} else {
 				area.skipped += 1;
@@ -92,15 +91,16 @@ pub(super) fn show(home: &Path, json: bool) -> Result<()> {
 	let mut bytes = 0u64;
 
 	for name in AREAS {
-		let area = measure(home, name).with_context(|| format!("{name} の容量を測定できません"))?;
+		let area =
+			measure(home, name).with_context(|| format!("Cannot measure the size of {name}"))?;
 
 		bytes = bytes
 			.checked_add(area.bytes)
-			.context("合計容量が上限を超えました")?;
+			.context("Total size exceeds the limit")?;
 
 		if !json {
 			println!(
-				"{name:<15} {:>12}  ({:>12} B) • {} ファイル、除外 {} 件",
+				"{name:<15} {:>12}  ({:>12} B) • {} files, {} excluded",
 				display(area.bytes),
 				area.bytes,
 				area.files,
@@ -118,12 +118,12 @@ pub(super) fn show(home: &Path, json: bool) -> Result<()> {
 		);
 	} else {
 		println!(
-			"{} • ファイル長の合計 {} ({bytes} B)",
+			"{} • total file length {} ({bytes} B)",
 			home.display(),
 			display(bytes)
 		);
 		println!(
-			"整理の対象は engines 内の古いホストだけです。候補の確認には ruvo cache --prune を使います。"
+			"Only old hosts under engines can be cleaned up. Use ruvo cache --prune to see candidates."
 		);
 	}
 

@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 62 件
+## Rust の直接依存 63 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -18,6 +18,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | base64 | 0.22.1 | MIT OR Apache-2.0 | 0 |
 | block2 | 0.6.2 | MIT | 2 |
 | clap | 4.6.10 | MIT OR Apache-2.0 | 20 |
+| console | 0.16.8 | MIT | 3 |
 | cssparser | 0.38.0 | MPL-2.0 | 11 |
 | ctrlc | 3.5.4 | MIT OR Apache-2.0 | 11 |
 | dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | 5 |
@@ -73,7 +74,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 519 件
+## Rust の間接依存 520 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -189,6 +190,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | either | 1.19.0 | MIT OR Apache-2.0 | 0 |
 | embedded-io | 0.4.0 | MIT OR Apache-2.0 | 0 |
 | embedded-io | 0.6.1 | MIT OR Apache-2.0 | 0 |
+| encode_unicode | 1.0.0 | Apache-2.0 OR MIT | 0 |
 | endi | 1.1.1 | MIT | 0 |
 | enumflags2 | 0.7.12 | MIT OR Apache-2.0 | 9 |
 | enumflags2_derive | 0.7.12 | MIT OR Apache-2.0 | 4 |

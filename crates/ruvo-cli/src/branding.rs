@@ -39,7 +39,7 @@ impl Branding {
 
 				ensure!(
 					width == height && width >= MIN_ICON,
-					"icon は一辺 {MIN_ICON} 画素以上の正方形の PNG にしてください（{width} x {height}）"
+					"icon must be a square PNG at least {MIN_ICON} pixels on a side ({width} x {height})"
 				);
 				Some(path)
 			}
@@ -59,10 +59,7 @@ impl Branding {
 					hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit())
 				});
 
-				ensure!(
-					valid,
-					"splash.backgroundColor は #RRGGBB の形で指定してください"
-				);
+				ensure!(valid, "splash.backgroundColor must be given as #RRGGBB");
 				Some(Splash { image, color })
 			}
 			None => None,
@@ -77,15 +74,15 @@ fn png(root: &Path, file: &str) -> Result<(PathBuf, u32, u32)> {
 	let path = root
 		.join(file)
 		.canonicalize()
-		.with_context(|| format!("画像 {file} がありません"))?;
+		.with_context(|| format!("Image {file} does not exist"))?;
 
 	ensure!(
 		path.starts_with(root) && path.is_file(),
-		"画像はプロジェクト内のファイルを指定してください: {file}"
+		"Images must be files inside the project: {file}"
 	);
 	ensure!(
 		path.metadata()?.len() <= MAX_BYTES,
-		"画像 {file} は 10 MiB 以下にしてください"
+		"Image {file} must be 10 MiB or smaller"
 	);
 
 	// 署名と、直後の IHDR にある幅と高さを読む。
@@ -93,10 +90,10 @@ fn png(root: &Path, file: &str) -> Result<(PathBuf, u32, u32)> {
 
 	fs::File::open(&path)?
 		.read_exact(&mut header)
-		.with_context(|| format!("画像 {file} が PNG ではありません"))?;
+		.with_context(|| format!("Image {file} is not a PNG"))?;
 	ensure!(
 		header.starts_with(b"\x89PNG\r\n\x1a\n") && &header[12..16] == b"IHDR",
-		"画像 {file} が PNG ではありません"
+		"Image {file} is not a PNG"
 	);
 
 	let width = u32::from_be_bytes([header[16], header[17], header[18], header[19]]);

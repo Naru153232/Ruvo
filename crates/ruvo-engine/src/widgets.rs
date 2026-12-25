@@ -112,7 +112,7 @@ fn update(
 
 		platform.log(
 			LogLevel::Warn,
-			&format!("ウィジェット {name} では反映できない指定です: {names}"),
+			&format!("Widget {name} cannot apply these settings: {names}"),
 		);
 	}
 
@@ -417,11 +417,11 @@ impl Builder<'_> {
 		};
 		let checks = [
 			(
-				"割合の width と height",
+				"percentage width and height",
 				sized(layout.width) || sized(layout.height),
 			),
 			(
-				"min-width などの大きさの範囲",
+				"size limits such as min-width",
 				layout.min_width.is_some()
 					|| layout.min_height.is_some()
 					|| layout.max_width.is_some()

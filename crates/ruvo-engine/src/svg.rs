@@ -232,7 +232,7 @@ pub fn style_warnings(text: &str) -> Vec<String> {
 
 		if !is_known {
 			found.push(format!(
-				"svg の中の style: {name}: {value} には対応していません"
+				"style inside svg is not supported: {name}: {value}"
 			));
 		}
 	}
@@ -432,14 +432,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			None => match self.platform.read_svg(markup.as_bytes()) {
 				Some(Ok(image)) => Some(self.remember_svg(markup, image)),
 				Some(Err(error)) => {
-					let message = format!("svg 要素を描けません: {error}");
+					let message = format!("Cannot draw the svg element: {error}");
 
 					return self.log(LogLevel::Error, &message);
 				}
 				// ブラウザは後から結果を返す。
 				None if self.platform.load_image_data(id, markup.as_bytes()) => None,
 				None => {
-					return self.log(LogLevel::Error, "この環境では svg 要素を描けません");
+					return self.log(
+						LogLevel::Error,
+						"svg elements cannot be drawn in this environment",
+					);
 				}
 			},
 		};
@@ -465,7 +468,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn remember_svg(&mut self, markup: String, image: VectorImage) -> Rc<VectorImage> {
 		if !image.unsupported.is_empty() {
 			let names = image.unsupported.join("、");
-			let message = format!("svg 要素の未対応の機能を省いて表示します: {names}");
+			let message = format!("Showing without unsupported svg element features: {names}");
 
 			self.log(LogLevel::Warn, &message);
 		}

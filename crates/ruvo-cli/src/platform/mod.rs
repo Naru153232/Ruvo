@@ -34,32 +34,32 @@ pub enum Platform {
 	Windows,
 	Linux,
 	Web,
-	/// 画面なし（動作確認用）。
+	/// No screen (for checking behavior).
 	Headless,
 }
 
 /// 起動のときの指定。使わないプラットフォームは無視する。
 #[derive(Debug, Clone, Default, clap::Args)]
 pub struct LaunchOptions {
-	/// iOS のシミュレーター名・UDID または Android の AVD 名・エミュレーターの ID
+	/// iOS simulator name or UDID, or Android AVD name or emulator ID
 	#[arg(long)]
 	pub device: Option<String>,
-	/// 前回 `--device` で選んだ端末。対象の名前ごとに持つ。
+	/// The device chosen with `--device` last time, kept per target.
 	#[arg(skip)]
 	pub previous_devices: std::collections::BTreeMap<String, String>,
-	/// web: 配信するポート（省略時は空いているポート）
+	/// web: port to serve on (default: any free port)
 	#[arg(long, default_value_t = 0)]
 	pub port: u16,
-	/// Web のブラウザや iOS のシミュレーター画面を開かずに起動する
+	/// Start without opening the web browser or the iOS simulator screen
 	#[arg(long)]
 	pub no_open: bool,
-	/// 設定でブラウザだけの自動起動を止める。
+	/// Disable only the automatic browser launch in the settings.
 	#[arg(skip)]
 	pub skip_browser: bool,
-	/// CLI がプロジェクトの実体の場所から決めるストレージ用の領域名。
+	/// Storage scope name the CLI derives from the real project location.
 	#[arg(skip)]
 	pub storage_scope: String,
-	/// web: 開くブラウザ（chrome、safari、firefox、edge）
+	/// web: browser to open (chrome, safari, firefox, edge)
 	#[arg(long, value_parser = ["chrome", "safari", "firefox", "edge"])]
 	pub browser: Option<String>,
 }
@@ -87,7 +87,7 @@ pub trait Driver {
 		_staging: &Path,
 		_app: &crate::package::CompiledApp,
 	) -> Result<()> {
-		bail!("この環境の配布には対応していません")
+		bail!("Distribution is not supported for this environment")
 	}
 	/// アプリのネイティブコードを入れた開発用の成果物を作る。
 	///
@@ -139,14 +139,14 @@ impl Platform {
 	fn check_os(self, os: &str) -> Result<()> {
 		match self {
 			Platform::Ios if os != "macos" => bail!(
-				"iOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください"
+				"Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac"
 			),
 			Platform::Macos if os != "macos" => bail!(
-				"macOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください"
+				"Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac"
 			),
-			Platform::Linux if os != "linux" => bail!("linux は Linux 上でのみ実行できます"),
+			Platform::Linux if os != "linux" => bail!("linux can only run on Linux"),
 			Platform::Windows if os != "windows" => {
-				bail!("windows は Windows 上でのみ実行できます")
+				bail!("windows can only run on Windows")
 			}
 			_ => Ok(()),
 		}
@@ -204,7 +204,7 @@ mod tests {
 			for os in ["windows", "linux"] {
 				let error = platform.check_os(os).unwrap_err().to_string();
 
-				assert!(error.contains("Xcode を入れた Mac が必要です"), "{error}");
+				assert!(error.contains("requires a Mac with Xcode"), "{error}");
 			}
 		}
 	}

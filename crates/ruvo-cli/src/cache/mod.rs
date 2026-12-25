@@ -115,11 +115,11 @@ pub fn store(
 	let base = home.join("engines");
 
 	fs::create_dir_all(&base)?;
-	ensure!(guard::directory(&base)?, "保存先がありません");
+	ensure!(guard::directory(&base)?, "There is no place to save");
 	let parent = base.join(build.platform);
 
 	fs::create_dir_all(&parent)?;
-	ensure!(guard::directory(&parent)?, "保存先がありません");
+	ensure!(guard::directory(&parent)?, "There is no place to save");
 	let staging = tempfile::Builder::new()
 		.prefix(".tmp-")
 		.tempdir_in(&parent)?;
@@ -128,7 +128,7 @@ pub fn store(
 	let name = built
 		.file_name()
 		.and_then(|n| n.to_str())
-		.context("成果物の名前が不正です")?;
+		.context("The artifact name is invalid")?;
 
 	copy_artifact(built, &tmp.join(name))?;
 	let (size, digest) = integrity::fingerprint(&tmp.join(name))?;

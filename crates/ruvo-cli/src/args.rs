@@ -1,20 +1,20 @@
 //! CLI のコマンド一覧、引数とヘルプ。
 
 use crate::platform::{LaunchOptions, Platform};
-use crate::{cache, verification};
+use crate::{cache, language, verification};
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
 /// コマンドライン全体。
 #[derive(Parser)]
-#[command(name = "ruvo", version, about = "Ruvo の開発ツール")]
+#[command(name = "ruvo", version, about = "Ruvo development tools")]
 pub struct Cli {
 	#[command(subcommand)]
 	pub command: Command,
-	/// Ruvo のソースの場所（省略時は、この ruvo をビルドした場所）
+	/// Location of the Ruvo source (default: where this ruvo was built)
 	#[arg(long, env = "RUVO_SOURCE", global = true)]
 	pub source: Option<PathBuf>,
-	/// 足りないツールの導入を、確認せずに許可する
+	/// Approve installing missing tools without asking
 	#[arg(short, long, global = true)]
 	pub yes: bool,
 }
@@ -22,26 +22,26 @@ pub struct Cli {
 /// サブコマンド。
 #[derive(Subcommand)]
 pub enum Command {
-	/// 新しいフォルダーに Hello Ruvo のプロジェクトを作成する
+	/// Create a Hello Ruvo project in a new folder
 	Create { name: PathBuf },
-	/// Hello Ruvo のプロジェクトを作成する。名前を省くと今いるフォルダーに作る
+	/// Create a Hello Ruvo project; without a name, use the current folder
 	Init {
-		/// 作成するフォルダー。既にある場合はその中に作る
+		/// Folder to create; if it exists, initialize inside it
 		#[arg(conflicts_with = "root")]
 		name: Option<PathBuf>,
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 	},
-	/// 型検査後、ウィンドウを開かずに画面を描いてボタンや表示をテストする
+	/// After type checking, render the screen without a window and test buttons and text
 	Test(verification::Test),
-	/// 変換したファイルと配布用 JavaScript の容量を表示する
+	/// Show the size of transformed files and release JavaScript
 	Inspect {
 		#[command(flatten)]
 		project: verification::Project,
 		#[arg(long)]
 		json: bool,
 	},
-	/// 型検査と描画を除いたアプリの変換時間を計測する
+	/// Measure app transform time, excluding type check and rendering
 	Benchmark {
 		#[command(flatten)]
 		project: verification::Project,
@@ -50,99 +50,104 @@ pub enum Command {
 		#[arg(long)]
 		json: bool,
 	},
-	/// 標準の配布先 dist のうち、生成後に変更されていないものを削除する
+	/// Delete files in the default dist that are unchanged since generation
 	Clean {
 		platform: Option<Platform>,
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
-		/// 削除せず、対象を表示する
+		/// Show targets without deleting
 		#[arg(long)]
 		dry_run: bool,
 	},
-	/// キャッシュ済みホストの一覧、使用量または古い世代の整理候補を表示する
+	/// List cached hosts, usage, or old generations to clean up
 	Cache(cache::Options),
-	/// TypeScript の言語サービスで src の TS / JS と ruvo.config.ts を整形する
+	/// Format TS / JS in src and ruvo.config.ts with the TypeScript language service
 	Format {
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
-		/// 変更せずに整形の要否を調べる
+		/// Check whether formatting is needed without changing files
 		#[arg(long)]
 		check: bool,
 	},
-	/// 生成したプロジェクトの SDK（node_modules/ruvo）をこの CLI の版に合わせる
+	/// Match the SDK of a generated project (node_modules/ruvo) to this CLI version
 	Upgrade {
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 	},
-	/// 未使用の宣言や戻り値の漏れも含めて TypeScript を検査する
+	/// Type check TypeScript including unused declarations and missing returns
 	Lint {
 		#[command(flatten)]
 		project: verification::Project,
-		/// 結果と診断を JSON で出力する
+		/// Output results and diagnostics as JSON
 		#[arg(long)]
 		json: bool,
 	},
-	/// 利用可能な仮想端末の名前と識別子を表示する
+	/// Show names and identifiers of available virtual devices
 	Devices {
 		platform: Option<Platform>,
 		#[arg(long)]
 		json: bool,
 	},
-	/// 開発ツールと SDK を診断する
+	/// Diagnose development tools and SDKs
 	Doctor {
 		platform: Option<Platform>,
 		#[arg(long)]
 		json: bool,
 	},
-	/// TypeScript の型、TSX と CSS、依存ファイルを検査する
+	/// Check TypeScript types, TSX and CSS, and dependencies
 	Check {
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 		#[arg(long, default_value = "src/App.tsx")]
 		entry: String,
-		/// 結果と診断を JSON で出力する
+		/// Output results and diagnostics as JSON
 		#[arg(long)]
 		json: bool,
 	},
-	/// 開発サーバーに接続しないアプリを作成する
+	/// Build an app that does not connect to the development server
 	Build {
 		platform: Platform,
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 		#[arg(long, default_value = "src/App.tsx")]
 		entry: String,
-		/// プロジェクト内の出力ディレクトリ（省略時は dist/<platform>）
+		/// Output directory inside the project (default: dist/<platform>)
 		#[arg(long)]
 		out_dir: Option<PathBuf>,
 		#[arg(long, value_enum)]
 		optimize: Option<cache::Optimization>,
-		/// 出力形式（Android は apk、macOS と iOS Simulator は app、Web は html）
+		/// Output format (apk for Android, app for macOS and iOS Simulator, html for Web)
 		#[arg(long)]
 		format: Option<String>,
-		/// ストアに提出する形式（Android は AAB、iOS は IPA）を、指定の鍵で署名して作る
+		/// Create the store submission format (AAB for Android, IPA for iOS), signed with the given key
 		#[arg(long)]
 		release: bool,
-		/// 結果と診断を JSON で出力する
+		/// Output results and diagnostics as JSON
 		#[arg(long)]
 		json: bool,
 	},
-	/// ruvo などの道具を、許可を得て端末の PATH に追加する
+	/// Add ruvo and other tools to the terminal PATH, with your permission
 	Path,
-	/// CLI のバージョンを表示する
+	/// Choose the display language of this CLI
+	Language {
+		/// The language (omit to choose with the arrow keys)
+		language: Option<language::Choice>,
+	},
+	/// Show the CLI version
 	Version,
-	/// エンジンを事前コンパイルしてキャッシュに保存する
+	/// Precompile the engine and save it to the cache
 	Setup { platforms: Vec<Platform> },
-	/// キャッシュのエンジンを起動し、保存のたびに画面を更新する
+	/// Launch the cached engine and update the screen on every save
 	Dev {
-		/// 複数指定すると、1回の保存を全部に反映する
+		/// Give several to apply each save to all of them
 		platforms: Vec<Platform>,
-		/// アプリのプロジェクト
+		/// The app project
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
-		/// 最初に実行するファイル（プロジェクトからの相対パス）
+		/// The first file to run (relative to the project)
 		#[arg(long, default_value = "src/App.tsx")]
 		entry: String,
-		/// 初回ビルドを禁止し、setup 済みの成果物だけを使う
+		/// Forbid a first build and use only artifacts already set up
 		#[arg(long)]
 		frozen: bool,
 		#[command(flatten)]
@@ -151,6 +156,22 @@ pub enum Command {
 }
 
 impl Command {
+	/// 始める前に、表示言語を尋ねてよいかを返す。出力を機械が読む場合は尋ねない。
+	pub fn asks_language(&self) -> bool {
+		match self {
+			Command::Language { .. } | Command::Version => false,
+			Command::Inspect { json, .. }
+			| Command::Benchmark { json, .. }
+			| Command::Lint { json, .. }
+			| Command::Devices { json, .. }
+			| Command::Doctor { json, .. }
+			| Command::Check { json, .. }
+			| Command::Build { json, .. } => !json,
+			Command::Test(test) => !test.json,
+			_ => true,
+		}
+	}
+
 	/// 失敗も JSON で返すコマンドなら、その名前。
 	pub fn json_name(&self) -> Option<&'static str> {
 		match self {

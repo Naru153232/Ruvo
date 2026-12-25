@@ -104,16 +104,18 @@ pub(super) fn is_reserved(name: &str) -> bool {
 pub(super) fn missing(language: NativeLanguage, name: &str) -> String {
 	let example = match language {
 		NativeLanguage::Swift => {
-			format!("class {name} の中か外に public func hello() -> String {{ ... }}")
+			format!("public func hello() -> String {{ ... }} inside or outside class {name}")
 		}
-		NativeLanguage::Kotlin => format!("class {name} の中か外に fun hello(): String {{ ... }}"),
+		NativeLanguage::Kotlin => {
+			format!("fun hello(): String {{ ... }} inside or outside class {name}")
+		}
 		NativeLanguage::Java => {
-			format!("public class {name} の中に public String hello() {{ ... }}")
+			format!("public String hello() {{ ... }} inside public class {name}")
 		}
 		NativeLanguage::Cpp => "RUVO_EXPORT std::string hello() { ... }".to_owned(),
 	};
 
-	format!("TS から呼べる関数がありません。{example} のように書いてください")
+	format!("No function callable from TS. Write it like {example}")
 }
 
 /// 宣言を読む。位置は `source` のバイト数で返す。
@@ -144,14 +146,16 @@ pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result
 		if !is_identifier(name) || name.starts_with('_') || name.len() > 64 {
 			return Err((
 				function.offset,
-				format!("{name} を TS から呼べません。英字で始まる英数字の名前にしてください"),
+				format!(
+					"{name} cannot be called from TS. Use an alphanumeric name starting with a letter"
+				),
 			));
 		}
 
 		if is_reserved(name) || name == "onEvent" {
 			return Err((
 				function.offset,
-				format!("{name} は TS で使う名前と重なります。別の名前にしてください"),
+				format!("{name} collides with a name used in TS. Use a different name"),
 			));
 		}
 	}
@@ -541,20 +545,24 @@ fn keyword_functions(
 		}
 
 		if text[start..].starts_with('<') {
-			return Err((offset, "型引数のある関数は TS から呼べません".into()));
+			return Err((
+				offset,
+				"Functions with type parameters cannot be called from TS".into(),
+			));
 		}
 
 		let open = text[start..]
 			.find('(')
 			.map(|index| start + index)
-			.ok_or_else(|| (offset, "関数の引数を読めません".to_owned()))?;
+			.ok_or_else(|| (offset, "Cannot read the function arguments".to_owned()))?;
 		let title = text[start..open].trim();
 
 		// Kotlin の拡張関数は受け手が要る。Swift の演算子は名前がない。
 		if title.contains(['.', '<']) {
 			return Err((
 				offset,
-				"拡張関数と型引数のある関数は TS から呼べません".into(),
+				"Extension functions and functions with type parameters cannot be called from TS"
+					.into(),
 			));
 		}
 
@@ -588,7 +596,7 @@ fn keyword_functions(
 fn parameter(text: &str, swift: bool, known: &[String]) -> Result<NativeParameter, String> {
 	let (names, rest) = text
 		.split_once(':')
-		.ok_or_else(|| format!("引数 {text} の型を読めません"))?;
+		.ok_or_else(|| format!("Cannot read the type of argument {text}"))?;
 	let source_type = types::split(rest, '=')
 		.first()
 		.copied()
@@ -604,7 +612,7 @@ fn parameter(text: &str, swift: bool, known: &[String]) -> Result<NativeParamete
 
 	if names.contains(&"vararg") || source_type.ends_with("...") {
 		return Err(format!(
-			"数の決まらない引数 {name} は使えません。配列にしてください"
+			"Variadic argument {name} cannot be used. Use an array"
 		));
 	}
 
@@ -715,7 +723,10 @@ fn java_functions(
 		}
 
 		if kind.starts_with('<') {
-			return Err((offset, "型引数のあるメソッドは TS から呼べません".into()));
+			return Err((
+				offset,
+				"Methods with type parameters cannot be called from TS".into(),
+			));
 		}
 
 		let inner = &header[open + 1..close.saturating_sub(1).max(open + 1)];
@@ -730,7 +741,7 @@ fn java_functions(
 
 			let (kind, name) = item
 				.rsplit_once(char::is_whitespace)
-				.ok_or_else(|| (offset, format!("引数 {item} を読めません")))?;
+				.ok_or_else(|| (offset, format!("Cannot read argument {item}")))?;
 
 			parameters.push(NativeParameter {
 				name: name.to_owned(),
@@ -779,13 +790,13 @@ fn cpp_functions(
 		if enclosing(scopes, offset).is_some() {
 			return Err((
 				offset,
-				"RUVO_EXPORT は、クラスと名前空間の外の関数に付けてください".into(),
+				"Put RUVO_EXPORT on functions outside classes and namespaces".into(),
 			));
 		}
 
 		let open = after
 			.find('(')
-			.ok_or_else(|| (offset, "関数の引数を読めません".to_owned()))?;
+			.ok_or_else(|| (offset, "Cannot read the function arguments".to_owned()))?;
 		let close = open + balanced(&after.as_bytes()[open..], b'(', b')');
 		let head = after[..open].trim();
 		let start = head
@@ -794,7 +805,10 @@ fn cpp_functions(
 		let (kind, title) = (head[..start].trim(), &head[start..]);
 
 		if kind.is_empty() || title.is_empty() {
-			return Err((offset, "関数の戻り値と名前を読めません".into()));
+			return Err((
+				offset,
+				"Cannot read the return type and name of the function".into(),
+			));
 		}
 
 		let inner = &after[open + 1..close.saturating_sub(1).max(open + 1)];
@@ -813,7 +827,7 @@ fn cpp_functions(
 			let (kind, name) = (item[..start].trim(), &item[start..]);
 
 			if kind.is_empty() || name.is_empty() {
-				return Err((offset, format!("引数 {item} に型と名前を付けてください")));
+				return Err((offset, format!("Give argument {item} a type and a name")));
 			}
 
 			parameters.push(NativeParameter {

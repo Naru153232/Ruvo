@@ -22,7 +22,7 @@ pub fn ios_devices(list: &Value) -> Result<Vec<Simulator>> {
 
 	for (runtime, devices) in list["devices"]
 		.as_object()
-		.context("端末一覧の形式が違います")?
+		.context("Unexpected device list format")?
 	{
 		let Some((_, suffix)) = runtime.split_once("SimRuntime.iOS-") else {
 			continue;
@@ -57,18 +57,18 @@ pub fn simulators() -> Result<Vec<Simulator>> {
 	let result = Command::new("xcrun")
 		.args(["simctl", "list", "devices", "available", "--json"])
 		.output()
-		.context("iOS の一覧取得には macOS と Xcode が必要です")?;
+		.context("Listing iOS devices requires macOS and Xcode")?;
 
 	ensure!(
 		result.status.success(),
-		"simctl が失敗しました。ruvo doctor ios で確認してください"
+		"simctl failed. Check with ruvo doctor ios"
 	);
 	ios_devices(&serde_json::from_slice(&result.stdout)?)
 }
 
 /// Android SDK から AVD 名を取得する。接続済みの実機にはアクセスしない。
 pub fn avd_names() -> Result<Vec<String>> {
-	let sdk = android_home().context("ANDROID_HOME を指定してください")?;
+	let sdk = android_home().context("Set ANDROID_HOME")?;
 	let binary = if cfg!(windows) {
 		"emulator.exe"
 	} else {
@@ -77,11 +77,11 @@ pub fn avd_names() -> Result<Vec<String>> {
 	let output = Command::new(sdk.join("emulator").join(binary))
 		.arg("-list-avds")
 		.output()
-		.context("Android Emulator が見つかりません")?;
+		.context("Android Emulator not found")?;
 
 	ensure!(
 		output.status.success(),
-		"Android の仮想端末を列挙できません"
+		"Cannot list Android virtual devices"
 	);
 	Ok(String::from_utf8(output.stdout)?
 		.lines()
@@ -121,7 +121,7 @@ pub fn list(platform: Option<Platform>, machine: bool) -> Result<()> {
 					.map(|name| json!({"platform":"android","name":name,"id":name,"kind":"avd"}))
 					.collect()
 			}),
-			_ => bail!("devices には ios または android を指定してください"),
+			_ => bail!("devices takes ios or android"),
 		};
 
 		match result {
@@ -134,7 +134,7 @@ pub fn list(platform: Option<Platform>, machine: bool) -> Result<()> {
 	if machine {
 		println!("{}", Value::Array(rows));
 	} else if rows.is_empty() {
-		println!("仮想端末がありません。Xcode または Android Studio で追加してください。");
+		println!("No virtual devices. Add one in Xcode or Android Studio.");
 	} else {
 		for device in rows {
 			let os = device["platform"].as_str().unwrap_or_default();
@@ -142,7 +142,7 @@ pub fn list(platform: Option<Platform>, machine: bool) -> Result<()> {
 			let version = device["version"].as_str().unwrap_or_default();
 			let id = device["id"].as_str().unwrap_or_default();
 			let active = if device["booted"] == true {
-				"（起動中）"
+				" (booting)"
 			} else {
 				""
 			};

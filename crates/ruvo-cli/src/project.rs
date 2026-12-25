@@ -1,5 +1,6 @@
 //! プロジェクトの雛形生成と、実行前の型・構文検査を担当する。
 
+use crate::language::{self, Language};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -40,7 +41,7 @@ fn name_of(root: &Path) -> Result<&str> {
 
 	ensure!(
 		valid && !reserved,
-		"プロジェクト名には英数字で始まる英数字・-・_（100 字まで）を使い、予約名を避けてください"
+		"Project names use letters, digits, - and _ starting with a letter or digit (up to 100), and must not be reserved"
 	);
 	Ok(name)
 }
@@ -51,7 +52,7 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 
 	fs::create_dir(root).with_context(|| {
 		format!(
-			"{} を作成できません。存在するファイルを避け、親ディレクトリを確認してください",
+			"Cannot create {}. Avoid existing files and check the parent directory",
 			root.display()
 		)
 	})?;
@@ -62,14 +63,14 @@ pub fn create(root: &Path, source: &Path) -> Result<()> {
 pub fn init(root: &Path, source: &Path) -> Result<()> {
 	let root = root
 		.canonicalize()
-		.context("既存のディレクトリを指定してください")?;
+		.context("Specify an existing directory")?;
 
-	ensure!(root.is_dir(), "ディレクトリを指定してください");
+	ensure!(root.is_dir(), "Specify a directory");
 
 	for name in ["src", "tsconfig.json", "package.json"] {
 		match root.join(name).symlink_metadata() {
 			Err(err) if err.kind() == std::io::ErrorKind::NotFound => (),
-			Ok(_) => bail!("{name} は既にあります。既存のファイルは上書きしません"),
+			Ok(_) => bail!("{name} already exists. Existing files are not overwritten"),
 			Err(err) => return Err(err.into()),
 		}
 	}
@@ -117,7 +118,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		write_sdk(root, PACKAGE_DIR)?;
 	}
 
-	println!("{} を作成しました。", root.display());
+	println!("Created {}.", root.display());
 
 	crate::doctor::report_missing(root, source);
 
@@ -128,7 +129,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	};
 
 	println!(
-		"次は {} に移動し、ruvo check と ruvo dev {target} を実行します。",
+		"Next, go to {} and run ruvo check and ruvo dev {target}.",
 		root.display()
 	);
 	Ok(())
@@ -226,14 +227,12 @@ fn validate(
 	entry: &str,
 	flags: &[&str],
 ) -> Result<(ruvo_compiler::UpdateSet, ruvo_compiler::UiReport)> {
-	let root = root
-		.canonicalize()
-		.context("アプリのディレクトリを指定してください")?;
+	let root = root.canonicalize().context("Specify the app directory")?;
 	let config = root.join("tsconfig.json");
 
 	ensure!(
 		config.is_file(),
-		"{} がありません。--root でアプリを指定してください",
+		"{} does not exist. Point --root to the app",
 		config.display()
 	);
 	// 型検査が読むので、ネイティブコードの宣言を先に用意する。
@@ -282,7 +281,7 @@ fn validate(
 	let ui = compiler.ui_summary().cloned().unwrap_or_default();
 	let checked = checker
 		.and_then(Child::wait_with_output)
-		.context("TypeScript を起動できません。Node.js と npm install を確認してください")?;
+		.context("Cannot start TypeScript. Check Node.js and npm install")?;
 
 	let output = type_errors(&String::from_utf8_lossy(&checked.stdout));
 
@@ -295,7 +294,7 @@ fn validate(
 
 	crate::styles::report(&root, &update.styles);
 	eprintln!(
-		"検査成功 • モジュール {} 件、CSS {} 件",
+		"Check passed • {} modules, {} CSS files",
 		update.modules.len(),
 		update.styles.len()
 	);
@@ -354,41 +353,46 @@ pub fn upgrade(root: &Path) -> Result<()> {
 
 	ensure!(
 		root.join("tsconfig.json").is_file(),
-		"tsconfig.json がありません。ruvo create / init で作成したプロジェクトを指定してください"
+		"tsconfig.json is missing. Point to a project created with ruvo create / init"
 	);
 
 	// types/ruvo を持つ以前のプロジェクトは、同じ場所を更新する。
 	if root.join("types/.ruvo.ruvo-sha256").is_file() {
 		write_sdk(&root, LEGACY_DIR)?;
-		println!("types/ruvo を SDK {version} に更新しました");
+		println!("Updated types/ruvo to SDK {version}");
 		return Ok(());
 	}
 
 	ensure!(
 		depends_on_package(&root),
-		"package.json の依存に ruvo がありません。ruvo create / init で作成したプロジェクトを指定してください"
+		"package.json does not depend on ruvo. Point to a project created with ruvo create / init"
 	);
 	write_sdk(&root, PACKAGE_DIR).with_context(|| {
-		format!("npm で入れた ruvo は置き換えません。npm install ruvo@npm:@ruvodev/core@{version} を実行してください")
+		format!(
+			"A ruvo installed by npm is not replaced. Run npm install ruvo@npm:@ruvodev/core@{version}"
+		)
 	})?;
 	println!(
-		"node_modules/ruvo を SDK {version} に更新しました。package.json の ruvo も npm:@ruvodev/core@{version} にしてください"
+		"Updated node_modules/ruvo to SDK {version}. Also set ruvo in package.json to npm:@ruvodev/core@{version}"
 	);
 	Ok(())
 }
 
 /// TypeScript の言語サービスをローカルで起動する。
 pub fn format(root: &Path, source: &Path, check: bool) -> Result<()> {
-	let module =
-		typescript_module(root, source).context("npm install で TypeScript を導入してください")?;
+	let module = typescript_module(root, source).context("Install TypeScript with npm install")?;
 	let status = Command::new("node")
 		.args(["-e", include_str!("format.cjs")])
 		.arg(module)
 		.arg(if check { "check" } else { "write" })
+		.arg(match language::current() {
+			Language::English => "en",
+			Language::Japanese => "ja",
+		})
 		.current_dir(root)
 		.status()
-		.context("Node.js を起動できません")?;
+		.context("Cannot start Node.js")?;
 
-	ensure!(status.success(), "整形結果を確認してください");
+	ensure!(status.success(), "Check the formatting result");
 	Ok(())
 }

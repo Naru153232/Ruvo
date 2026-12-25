@@ -8,7 +8,7 @@ use crate::PackageError;
 pub fn run(name: &str, command: &mut Command) -> Result<(), PackageError> {
 	let output = command.output().map_err(|error| PackageError::Tool {
 		name: name.to_owned(),
-		output: format!("実行できません: {error}"),
+		output: format!("Cannot run: {error}"),
 	})?;
 
 	if output.status.success() {

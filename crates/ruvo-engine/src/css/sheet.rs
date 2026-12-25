@@ -126,7 +126,7 @@ impl Sheet {
 
 				// 読めない条件があっても、残りの条件だけで成り立つことがある。
 				if media.as_ref().is_none_or(Media::has_unknown) {
-					self.warn(line, format!("未対応の条件です: @media {prelude}"));
+					self.warn(line, format!("Unsupported condition: @media {prelude}"));
 				}
 
 				let Some(media) = media.filter(|media| !media.is_unknown()) else {
@@ -141,11 +141,14 @@ impl Sheet {
 				Some(true) => self.parse_block(parser, scope),
 				// 読まなかったブロックは、次を読むときに飛ばされる。
 				Some(false) => {}
-				None => self.warn(line, format!("条件を読めません: @supports {prelude}")),
+				None => self.warn(
+					line,
+					format!("Unsupported condition, cannot read: @supports {prelude}"),
+				),
 			},
 			("container", true) => {
 				let Some(container) = Container::parse(&prelude) else {
-					return self.warn(line, format!("未対応の条件です: @container {prelude}"));
+					return self.warn(line, format!("Unsupported condition: @container {prelude}"));
 				};
 				let mut scope = scope.clone();
 
@@ -160,7 +163,7 @@ impl Sheet {
 				self.keyframes.extend(keyframes);
 			}
 			("charset", false) => {}
-			_ => self.warn(line, format!("未対応のルールです: @{name}")),
+			_ => self.warn(line, format!("Unsupported rule: @{name}")),
 		}
 	}
 
@@ -191,11 +194,11 @@ impl Sheet {
 		let text = parser.slice_from(start).trim().to_owned();
 
 		if !matches!(parser.next(), Ok(Token::CurlyBracketBlock)) {
-			return self.warn(line, format!("ルールの形が正しくありません: {text}"));
+			return self.warn(line, format!("Malformed rule: {text}"));
 		}
 
 		let Ok(selectors) = selectors else {
-			return self.warn(line, format!("未対応のセレクターです: {text}"));
+			return self.warn(line, format!("Unsupported selector: {text}"));
 		};
 		let inner = Scope {
 			outer: Some(selectors.into()),
@@ -276,18 +279,15 @@ impl Sheet {
 			.trim_end_matches(';')
 			.to_owned();
 		let Ok(declaration) = read else {
-			self.warn(line, format!("宣言を読めません: {text}"));
+			self.warn(line, format!("Cannot read the declaration: {text}"));
 			return None;
 		};
 
 		match check(&declaration) {
 			Applied::Yes => return Some(declaration),
-			Applied::InvalidValue => self.warn(line, format!("未対応の値です: {text}")),
+			Applied::InvalidValue => self.warn(line, format!("Unsupported value: {text}")),
 			Applied::UnknownProperty => {
-				self.warn(
-					line,
-					format!("未対応のプロパティです: {}", declaration.name),
-				);
+				self.warn(line, format!("Unsupported property: {}", declaration.name));
 			}
 		}
 
@@ -305,7 +305,7 @@ impl Sheet {
 			});
 
 			if !matches!(parser.next(), Ok(Token::CurlyBracketBlock)) {
-				self.warn(line, format!("@keyframes {name} の形が正しくありません"));
+				self.warn(line, format!("@keyframes {name} is malformed"));
 				break;
 			}
 
@@ -320,7 +320,7 @@ impl Sheet {
 
 			match positions {
 				Ok(list) => frames.extend(list.into_iter().map(|at| (at, body.clone()))),
-				Err(_) => self.warn(line, format!("@keyframes {name} の位置を読めません")),
+				Err(_) => self.warn(line, format!("Cannot read a position in @keyframes {name}")),
 			}
 		}
 

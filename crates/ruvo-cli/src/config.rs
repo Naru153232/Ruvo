@@ -220,20 +220,17 @@ impl Config {
 		let path = root.join(CONFIG_FILE);
 		let metadata = match fs::symlink_metadata(&path) {
 			Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Self::default()),
-			other => other.with_context(|| format!("{} を確認できません", path.display()))?,
+			other => other.with_context(|| format!("Cannot check {}", path.display()))?,
 		};
 
-		ensure!(
-			metadata.is_file(),
-			"{CONFIG_FILE} は通常のファイルにしてください"
-		);
+		ensure!(metadata.is_file(), "{CONFIG_FILE} must be a regular file");
 		let mut source = String::new();
 
 		File::open(&path)?
 			.take(MAX_CONFIG_BYTES as u64 + 1)
 			.read_to_string(&mut source)
-			.with_context(|| format!("{} を UTF-8 で読めません", path.display()))?;
-		Self::parse(&source).with_context(|| format!("{} の設定を確認してください", path.display()))
+			.with_context(|| format!("Cannot read {} as UTF-8", path.display()))?;
+		Self::parse(&source).with_context(|| format!("Check the settings in {}", path.display()))
 	}
 
 	/// CLI と OS の両方が受け取れる名前、版、対象だけを許可する。
@@ -242,7 +239,7 @@ impl Config {
 
 		ensure!(
 			valid_title(&config.name),
-			"name は前後の空白と制御文字を除き、1 〜 60 文字で指定してください"
+			"name must be 1 to 60 characters, without surrounding spaces or control characters"
 		);
 		let version = &config.version;
 
@@ -252,13 +249,13 @@ impl Config {
 					&& part.len() <= 9
 					&& (part == "0" || !part.starts_with('0'))
 					&& part.bytes().all(|c| c.is_ascii_digit())),
-			"version は 1.0.0 のように 3 個の整数で指定してください"
+			"version must be three integers such as 1.0.0"
 		);
 
 		if let Some(id) = &config.app_id {
 			ensure!(
 				valid_id(id),
-				"appId は com.example.myapp のように英字で始まる英数字を . で区切り、開発用の ID を避けてください"
+				"appId must be dot-separated alphanumerics starting with a letter, such as com.example.myapp, and not the development ID"
 			);
 		}
 
@@ -268,7 +265,7 @@ impl Config {
 					.app_id
 					.as_ref()
 					.is_some_and(|id| !id.eq_ignore_ascii_case("dev.ruvo.app.local")),
-				"permissions.location を使うときはアプリ専用の appId を指定してください"
+				"permissions.location requires an appId specific to the app"
 			);
 		}
 
@@ -276,7 +273,7 @@ impl Config {
 			config
 				.build_number
 				.is_none_or(|number| (1..=2_100_000_000).contains(&number)),
-			"buildNumber は 1 〜 2100000000 の整数で指定してください"
+			"buildNumber must be an integer from 1 to 2100000000"
 		);
 		ensure!(
 			config.permissions.messages.specified().all(|text| {
@@ -285,7 +282,7 @@ impl Config {
 					&& text.chars().count() <= 200
 					&& !text.chars().any(char::is_control)
 			}),
-			"permissions.messages の文は前後の空白と制御文字を除き、1 〜 200 文字で指定してください"
+			"permissions.messages text must be 1 to 200 characters, without surrounding spaces or control characters"
 		);
 
 		if !config.links.is_empty() {
@@ -296,7 +293,7 @@ impl Config {
 					.app_id
 					.as_ref()
 					.is_some_and(|id| !id.eq_ignore_ascii_case("dev.ruvo.app.local")),
-				"links を使うときはアプリ専用の appId を指定してください"
+				"links requires an appId specific to the app"
 			);
 		}
 
@@ -307,7 +304,7 @@ impl Config {
 		if let Some(list) = &config.platforms {
 			ensure!(
 				!list.is_empty() && list.iter().enumerate().all(|(i, p)| !list[..i].contains(p)),
-				"platforms に対象を重複なく 1 件以上指定してください"
+				"platforms must list at least one target without duplicates"
 			);
 		}
 
@@ -340,7 +337,7 @@ impl Config {
 			self.platforms
 				.as_ref()
 				.is_none_or(|list| list.contains(&platform)),
-			"{CONFIG_FILE} の platforms に {} が含まれていません",
+			"platforms in {CONFIG_FILE} does not include {}",
 			platform.name()
 		);
 		Ok(())
@@ -389,10 +386,7 @@ fn valid_title(title: &str) -> bool {
 fn check_widgets(widgets: &[Widget]) -> Result<()> {
 	let max = ruvo_android_package::MAX_WIDGETS;
 
-	ensure!(
-		widgets.len() <= max,
-		"widgets に指定できるのは {max} 個までです"
-	);
+	ensure!(widgets.len() <= max, "At most {max} widgets are allowed");
 
 	for (index, widget) in widgets.iter().enumerate() {
 		let name = &widget.name;
@@ -403,15 +397,15 @@ fn check_widgets(widgets: &[Widget]) -> Result<()> {
 				&& name
 					.bytes()
 					.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-'),
-			"widgets の name は英小文字で始まる 40 文字以内の英小文字、数字、ハイフンで指定してください"
+			"widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter"
 		);
 		ensure!(
 			!widgets[..index].iter().any(|other| other.name == *name),
-			"widgets の name が重複しています: {name}"
+			"Duplicate widgets name: {name}"
 		);
 		ensure!(
 			valid_title(&widget.title),
-			"widgets の title は前後の空白と制御文字を除き、1 〜 60 文字で指定してください"
+			"widgets title must be 1 to 60 characters, without surrounding spaces or control characters"
 		);
 	}
 
@@ -432,13 +426,13 @@ fn check_dependencies(list: &Dependencies) -> Result<()> {
 		list.android
 			.iter()
 			.all(|name| name.split(':').count() == 3 && name.split(':').all(plain)),
-		"dependencies.android は com.example:library:1.0.0 の形で指定してください"
+		"dependencies.android entries must look like com.example:library:1.0.0"
 	);
 	ensure!(
 		list.windows
 			.iter()
 			.all(|(name, version)| plain(name) && plain(version)),
-		"dependencies.windows は パッケージ名と版を指定してください"
+		"dependencies.windows entries need a package name and a version"
 	);
 	Ok(())
 }
@@ -452,7 +446,7 @@ fn check_info_plist(values: &serde_json::Map<String, serde_json::Value>) -> Resu
 			!key.is_empty()
 				&& key.bytes().all(|c| c.is_ascii_alphanumeric())
 				&& !key.starts_with("CFBundle"),
-			"infoPlist に {key} は指定できません。NSCameraUsageDescription のような項目を指定してください"
+			"{key} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription"
 		);
 		let text = |value: &Value| value.as_str().is_some_and(|text| !text.trim().is_empty());
 		let valid = match value {
@@ -463,7 +457,7 @@ fn check_info_plist(values: &serde_json::Map<String, serde_json::Value>) -> Resu
 
 		ensure!(
 			valid,
-			"infoPlist の {key} は、文字列、真偽値、文字列の配列のどれかで指定してください"
+			"infoPlist {key} must be a string, a boolean or an array of strings"
 		);
 	}
 

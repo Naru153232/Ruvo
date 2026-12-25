@@ -176,7 +176,7 @@ fn functions_that_can_coexist_are_still_reported() {
 		"#if X\npublic func a() {}\n#if Y\npublic func a() {}\n#endif\n#endif\npublic func b() {}";
 
 	for source in [plain, mixed, nested] {
-		assert!(load("swift", source).unwrap_err().contains("二つあります"));
+		assert!(load("swift", source).unwrap_err().contains("There are two"));
 	}
 }
 

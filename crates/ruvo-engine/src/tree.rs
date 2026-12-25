@@ -565,7 +565,7 @@ impl Tree {
 		if !self.warned_too_deep {
 			self.warned_too_deep = true;
 			self.warnings.push(format!(
-				"要素の重なりが {limit} 段を超えたため、それより内側を表示しません"
+				"Elements are nested more than {limit} levels, so deeper ones are not shown"
 			));
 		}
 	}

@@ -172,8 +172,8 @@ impl AndroidSdk {
 
 		if !dex.is_file() || contents.join("classes2.dex").exists() {
 			return Err(PackageError::missing(
-				"単一の classes.dex",
-				"ホストの Java ソースを確認してください。",
+				"a single classes.dex",
+				"Check the host Java sources.",
 			));
 		}
 

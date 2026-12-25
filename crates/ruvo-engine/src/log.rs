@@ -45,9 +45,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let count = self.log_limit.count(now);
 		let (level, message) = match count {
 			..=MAX_LOGS => (level, message),
-			_ if count == MAX_LOGS + 1 => {
-				(LogLevel::Warn, "ログが多すぎるため、一部を省略しました")
-			}
+			_ if count == MAX_LOGS + 1 => (LogLevel::Warn, "Too many logs; some were omitted"),
 			_ => return,
 		};
 

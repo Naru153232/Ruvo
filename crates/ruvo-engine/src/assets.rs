@@ -22,7 +22,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for Asset { id, data } in assets {
 			if is_font(&id) {
 				if let Err(error) = self.add_font(data) {
-					let message = format!("フォントを読み込めません: {id}: {error}");
+					let message = format!("Cannot load the font: {id}: {error}");
 
 					self.log(LogLevel::Error, &message);
 				}
@@ -132,10 +132,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		let problem = match self.assets.get(asset) {
 			Some(data) if self.platform.load_image_data(id, data) => return,
-			Some(_) => "この形式には対応していません",
-			None => "ファイルが届いていません",
+			Some(_) => "This format is not supported",
+			None => "The file has not arrived",
 		};
-		let message = format!("画像を読み込めません: {asset}: {problem}");
+		let message = format!("Cannot load the image: {asset}: {problem}");
 
 		self.image_result(id, None);
 
@@ -153,7 +153,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let image = match result {
 			Ok(image) => image,
 			Err(error) => {
-				let message = format!("画像を読み込めません: {asset}: {error}");
+				let message = format!("Cannot load the image: {asset}: {error}");
 
 				self.image_result(id, None);
 				return self.log(LogLevel::Error, &message);
@@ -162,7 +162,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if !image.unsupported.is_empty() {
 			let names = image.unsupported.join("、");
-			let message = format!("SVG の未対応の機能を省いて表示します: {asset}: {names}");
+			let message = format!("Showing without unsupported SVG features: {asset}: {names}");
 
 			self.log(LogLevel::Warn, &message);
 		}
@@ -220,9 +220,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				let message = if image.source.starts_with("blob:")
 					|| image.source.starts_with("ruvo-photo:")
 				{
-					"一時画像を読み込めません".to_owned()
+					"Cannot load the temporary image".to_owned()
 				} else {
-					format!("画像を読み込めません: {}: {error}", image.source)
+					format!("Cannot load the image: {}: {error}", image.source)
 				};
 
 				self.log(LogLevel::Error, &message);

@@ -77,7 +77,7 @@ impl NativeCode {
 			// 機能の名前はファイル名だけで決まるので、別のフォルダーでも重ねられない。
 			ensure!(
 				!code.units.iter().any(|other| other.name == unit.name),
-				"ネイティブコード {} が二つあります。別のファイル名にしてください",
+				"There are two native code files named {}. Use a different file name",
 				unit.name
 			);
 			code.units.push(unit);
@@ -171,7 +171,7 @@ impl NativeCode {
 
 		for path in files {
 			feed(path.as_os_str().as_encoded_bytes());
-			feed(&fs::read(&path).with_context(|| format!("{} を読めません", path.display()))?);
+			feed(&fs::read(&path).with_context(|| format!("Cannot read {}", path.display()))?);
 		}
 
 		Ok(hash
@@ -199,7 +199,7 @@ impl NativeCode {
 			return Ok(target);
 		}
 
-		eprintln!("{platform} のネイティブコードをコンパイルしています");
+		eprintln!("Compiling native code for {platform}");
 		fs::create_dir_all(&parent)?;
 		let work = tempfile::Builder::new()
 			.prefix("build-")
@@ -247,11 +247,11 @@ pub fn compile(command: &mut Command, help: &str) -> Result<()> {
 	let program = command.get_program().to_string_lossy().into_owned();
 	let result = command
 		.output()
-		.with_context(|| format!("{program} を実行できません。{help}"))?;
+		.with_context(|| format!("Cannot run {program}. {help}"))?;
 
 	ensure!(
 		result.status.success(),
-		"ネイティブコードをコンパイルできません（{program}）\n{}{}",
+		"Cannot compile native code ({program})\n{}{}",
 		String::from_utf8_lossy(&result.stdout),
 		String::from_utf8_lossy(&result.stderr).trim_end()
 	);

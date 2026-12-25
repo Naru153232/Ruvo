@@ -1021,22 +1021,22 @@ fn accessor_fields_and_using_declarations_are_diagnosed() {
 	for (source, needle, line) in [
 		(
 			"export class A {\n\taccessor n = 1;\n}\n",
-			"accessor フィールド",
+			"accessor fields",
 			2,
 		),
 		(
 			"export function f(r: any) {\n\tusing x = r;\n\treturn x;\n}\n",
-			"using 宣言",
+			"using declarations",
 			2,
 		),
 		(
 			"export async function f(r: any) {\n\n\tawait using x = r;\n\treturn x;\n}\n",
-			"using 宣言",
+			"using declarations",
 			3,
 		),
 		(
 			"export function f(r: any) {\n\tfor (using x of r) {\n\t\tx.go();\n\t}\n}\n",
-			"using 宣言",
+			"using declarations",
 			2,
 		),
 	] {

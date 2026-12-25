@@ -83,20 +83,17 @@ impl Toolchain {
 			.arg("-Vv")
 			.current_dir(source)
 			.output()
-			.context("rustc を実行できません。Rust をインストールしてください")?;
+			.context("Cannot run rustc. Install Rust")?;
 
 		if !out.status.success() {
-			bail!(
-				"rustc -Vv が失敗しました: {}",
-				String::from_utf8_lossy(&out.stderr)
-			);
+			bail!("rustc -Vv failed: {}", String::from_utf8_lossy(&out.stderr));
 		}
 
 		let version = String::from_utf8(out.stdout)?;
 		let target = version
 			.lines()
 			.find_map(|l| l.strip_prefix("host: "))
-			.context("rustc -Vv に host がありません")?
+			.context("rustc -Vv reported no host")?
 			.to_string();
 
 		Ok(Self { version, target })
@@ -146,7 +143,7 @@ pub(super) fn remap(from: &Path, to: &str) -> String {
 pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result<String> {
 	if !source.join("crates").join(ENGINE_CRATE).is_dir() {
 		bail!(
-			"{} に crates/{ENGINE_CRATE} がありません。--source か RUVO_SOURCE で Ruvo のソースを指定してください",
+			"{} has no crates/{ENGINE_CRATE}. Point --source or RUVO_SOURCE to the Ruvo source",
 			source.display()
 		);
 	}
@@ -223,7 +220,7 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 
 	for (name, path) in files {
 		feed(name.as_bytes());
-		feed(&fs::read(&path).with_context(|| format!("{} を読めません", path.display()))?);
+		feed(&fs::read(&path).with_context(|| format!("Cannot read {}", path.display()))?);
 	}
 
 	Ok(hash
@@ -256,7 +253,7 @@ fn collect(dir: &Path, prefix: &str, files: &mut BTreeMap<String, PathBuf>) -> R
 		let rel = format!("{prefix}/{name}");
 
 		if kind.is_symlink() {
-			bail!("ビルド元のリンクはキャッシュできません: {rel}");
+			bail!("Links in the build source cannot be cached: {rel}");
 		}
 
 		if kind.is_dir() {

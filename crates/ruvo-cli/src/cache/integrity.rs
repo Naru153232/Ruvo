@@ -35,11 +35,11 @@ fn visit(hash: &mut Sha256, path: &Path) -> Result<u64> {
 		hash.update(info.len().to_le_bytes());
 		let bytes = io::copy(&mut fs::File::open(path)?, hash)?;
 
-		ensure!(bytes == info.len(), "読み込み中にサイズが変わりました");
+		ensure!(bytes == info.len(), "The size changed while reading");
 		return Ok(bytes);
 	}
 
-	ensure!(info.is_dir(), "リンクや特殊ファイルはキャッシュできません");
+	ensure!(info.is_dir(), "Links and special files cannot be cached");
 	let mut files = fs::read_dir(path)?.collect::<io::Result<Vec<_>>>()?;
 
 	files.sort_by_key(|file| file.file_name());
@@ -49,7 +49,7 @@ fn visit(hash: &mut Sha256, path: &Path) -> Result<u64> {
 
 	for file in files {
 		let name = file.file_name();
-		let name = name.to_str().context("ファイル名が UTF-8 ではありません")?;
+		let name = name.to_str().context("File name is not valid UTF-8")?;
 
 		hash.update((name.len() as u64).to_le_bytes());
 		hash.update(name.as_bytes());

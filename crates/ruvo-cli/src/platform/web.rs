@@ -42,7 +42,7 @@ impl Driver for Web {
 			.into_iter()
 			.map(|name| release_dir.join(name))
 			.find(|path| path.is_file())
-			.context("ビルドした wasm がありません")?;
+			.context("There is no built wasm")?;
 
 		fs::copy(wasm, out.join(WASM))?;
 		Ok(out)
@@ -86,12 +86,12 @@ impl Driver for Web {
 			"wasm-memory.js",
 		] {
 			fs::copy(shell.join("web").join(name), out.join(name))
-				.with_context(|| format!("Web ホストの {name} がありません"))?;
+				.with_context(|| format!("The web host file {name} is missing"))?;
 		}
 
 		if features.audio || features.video {
 			fs::copy(shell.join("web/media.js"), out.join("media.js"))
-				.context("Web ホストの media.js がありません")?;
+				.context("The web host media.js is missing")?;
 			fs::write(
 				out.join("features.js"),
 				"export { createMediaImports as imports } from \"./media.js\";\n",
@@ -143,11 +143,11 @@ impl Driver for Web {
 		let page = format!("http://{address}/");
 
 		if options.no_open || options.skip_browser {
-			eprintln!("ブラウザで開いてください: {page}");
+			eprintln!("Open in your browser: {page}");
 		} else if let Err(error) = open(&page, options.browser.as_deref()) {
-			eprintln!("ブラウザを開けません（{error:#}）。手で開いてください: {page}");
+			eprintln!("Cannot open the browser ({error:#}). Open it manually: {page}");
 		} else {
-			eprintln!("ブラウザを開きました: http://{address}/");
+			eprintln!("Opened the browser: http://{address}/");
 		}
 
 		Ok(Box::new(Browser))
@@ -168,13 +168,12 @@ impl App for Browser {
 fn copy_dir(from: &Path, to: &Path) -> Result<()> {
 	fs::create_dir_all(to)?;
 
-	for entry in fs::read_dir(from).with_context(|| format!("{} がありません", from.display()))?
-	{
+	for entry in fs::read_dir(from).with_context(|| format!("{} does not exist", from.display()))? {
 		let entry = entry?;
 		let kind = entry.file_type()?;
 
 		if !kind.is_dir() && !kind.is_file() {
-			anyhow::bail!("Web 配信元には通常ファイルとディレクトリだけを置いてください");
+			anyhow::bail!("Put only regular files and directories in the web root");
 		}
 
 		if kind.is_dir() {

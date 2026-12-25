@@ -152,13 +152,13 @@ fn is_local(specifier: &str) -> bool {
 pub(crate) fn target(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {
 	if specifier.starts_with('/') {
 		return Err(format!(
-			"url(\"{specifier}\") は読み込めません。CSS ファイルからの相対パスで書いてください"
+			"url(\"{specifier}\") cannot be loaded. Write a path relative to the CSS file"
 		));
 	}
 
 	if specifier.contains('\\') {
 		return Err(format!(
-			"url(\"{specifier}\") のエスケープには対応していません。そのままのファイル名で書いてください"
+			"Escapes in url(\"{specifier}\") are not supported. Write the file name as is"
 		));
 	}
 
@@ -171,7 +171,7 @@ pub(crate) fn target(root: &Path, importer: &str, specifier: &str) -> Result<Str
 
 	if !is_asset(&id) {
 		return Err(format!(
-			"url(\"{specifier}\") で読み込めるのは画像、フォント、音声、動画だけです (\"{id}\")"
+			"url(\"{specifier}\") can only load images, fonts, audio and video (\"{id}\")"
 		));
 	}
 

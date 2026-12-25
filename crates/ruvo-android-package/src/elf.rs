@@ -16,7 +16,7 @@ const HEADER_SIZE: usize = 56;
 
 /// 使えない理由を返す。使えるなら `Ok`。
 pub fn check(bytes: &[u8], abi: Abi) -> Result<(), String> {
-	let broken = || "Android の共有ライブラリではありません".to_owned();
+	let broken = || "Not an Android shared library".to_owned();
 
 	// 先頭の印、64ビット、リトルエンディアンを確かめる。
 	if !bytes.starts_with(b"\x7fELF\x02\x01") {
@@ -24,10 +24,7 @@ pub fn check(bytes: &[u8], abi: Abi) -> Result<(), String> {
 	}
 
 	if u16::from_le_bytes(field(bytes, 18).ok_or_else(broken)?) != abi.elf_machine() {
-		return Err(format!(
-			"{} 向けのライブラリではありません",
-			abi.android_name()
-		));
+		return Err(format!("Not a library for {}", abi.android_name()));
 	}
 
 	let offset = u64::from_le_bytes(field(bytes, 32).ok_or_else(broken)?);
@@ -44,8 +41,7 @@ pub fn check(bytes: &[u8], abi: Abi) -> Result<(), String> {
 
 		if kind == PT_LOAD && !align.is_multiple_of(PAGE_SIZE) {
 			return Err(format!(
-				"16 KB ページに対応していません（整列が {align} バイト）。\
-				 リンカーに -Wl,-z,max-page-size=16384 を渡してください"
+				"16 KB pages are not supported (alignment is {align} bytes). Pass -Wl,-z,max-page-size=16384 to the linker"
 			));
 		}
 	}

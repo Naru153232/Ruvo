@@ -26,7 +26,7 @@ fn include(path: &Path) -> Result<String> {
 	let path = absolute(path)?;
 	let path = path
 		.to_str()
-		.context("C++ のファイルのパスが UTF-8 ではありません")?;
+		.context("The C++ file path is not valid UTF-8")?;
 	let path = if cfg!(windows) {
 		path.replace('\\', "/")
 	} else {
@@ -265,9 +265,7 @@ pub fn build(source: &Path, code: &NativeCode, library: &Path) -> Result<()> {
 	let own = source.join("crates/ruvo-desktop/cpp");
 	// エディターの補完にも使えるように、ヘッダーはプロジェクトの中の決まった場所に置く。
 	let headers = absolute(code.root.join(".ruvo/native/include"))?;
-	let output = library
-		.file_name()
-		.context("ライブラリの名前がありません")?;
+	let output = library.file_name().context("The library has no name")?;
 	let mut files = generate(code, work.path())?;
 
 	fs::create_dir_all(&headers)?;
@@ -314,7 +312,7 @@ pub fn build(source: &Path, code: &NativeCode, library: &Path) -> Result<()> {
 
 	let directory = library
 		.parent()
-		.context("ライブラリの置き場所がありません")?;
+		.context("There is no place to put the library")?;
 
 	reuse::reuse("cpp", key, directory, |stage| {
 		let mut command = compiler(&headers)?;
@@ -324,7 +322,7 @@ pub fn build(source: &Path, code: &NativeCode, library: &Path) -> Result<()> {
 		command.args(&libraries);
 		compile(command.args(&files).current_dir(work.path()), HELP)?;
 		fs::copy(work.path().join(output), stage.join(output))
-			.with_context(|| format!("{} を作れません", library.display()))?;
+			.with_context(|| format!("Cannot create {}", library.display()))?;
 		Ok(())
 	})
 }
@@ -348,16 +346,16 @@ fn compiler_version(headers: &Path) -> Result<Vec<u8>> {
 	};
 	let result = version
 		.output()
-		.with_context(|| format!("コンパイラの版を確認できません。{HELP}"))?;
+		.with_context(|| format!("Cannot check the compiler version. {HELP}"))?;
 
 	Ok([result.stdout, result.stderr].concat())
 }
 
 /// コンパイラがないときの案内。
 const HELP: &str = if cfg!(windows) {
-	"Visual Studio Build Tools の「C++ によるデスクトップ開発」をインストールしてください"
+	"Install \"Desktop development with C++\" from Visual Studio Build Tools"
 } else {
-	"g++ か clang++ をインストールしてください（Ubuntu では sudo apt install g++）"
+	"Install g++ or clang++ (on Ubuntu: sudo apt install g++)"
 };
 
 /// Rust のリンクにも使う Visual Studio の cl.exe。PATH の設定は要らない。
@@ -366,7 +364,7 @@ const HELP: &str = if cfg!(windows) {
 #[cfg(windows)]
 fn compiler(headers: &Path) -> Result<Command> {
 	let mut command = find_msvc_tools::find_tool(std::env::consts::ARCH, "cl.exe")
-		.with_context(|| format!("cl.exe が見つかりません。{HELP}"))?
+		.with_context(|| format!("cl.exe not found. {HELP}"))?
 		.to_command();
 	let mut include = std::ffi::OsString::from("/I");
 

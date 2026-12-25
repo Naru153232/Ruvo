@@ -102,7 +102,7 @@ impl Resources {
 		let end = data
 			.iter()
 			.position(|byte| *byte == b'\n')
-			.ok_or("区切りがありません")?;
+			.ok_or("Missing separator")?;
 		let header: PackedHeader =
 			serde_json::from_slice(&data[..end]).map_err(|error| error.to_string())?;
 		let mut rest = &data[end + 1..];
@@ -110,7 +110,7 @@ impl Resources {
 
 		for PackedAsset { id, size } in header.assets {
 			let Some((content, next)) = rest.split_at_checked(size) else {
-				return Err(format!("{id} の途中で終わっています"));
+				return Err(format!("Ended in the middle of {id}"));
 			};
 
 			assets.push(Asset {
@@ -121,7 +121,7 @@ impl Resources {
 		}
 
 		if !rest.is_empty() {
-			return Err("余分なデータがあります".to_owned());
+			return Err("There is extra data".to_owned());
 		}
 
 		Ok(Self {

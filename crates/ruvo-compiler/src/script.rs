@@ -201,7 +201,7 @@ fn rewrite_imports<'a>(
 			Err(message) => {
 				// CommonJS のファイルでは、その形式の読み込みであることも伝える。
 				let message = if common {
-					format!("CommonJS のファイルの依存を解決できません: {message}")
+					format!("Cannot resolve a CommonJS dependency: {message}")
 				} else {
 					message
 				};
