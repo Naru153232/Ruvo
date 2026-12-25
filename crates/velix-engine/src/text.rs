@@ -249,10 +249,30 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 		}
 	}
 
+	let last = spans.iter_mut().rev().find(|span| !span.text.is_empty())?;
+
+	// 段落を閉じる改行は、次の行を作らない。
+	if last.text.ends_with('\n') {
+		last.text.pop();
+		end -= 1;
+
+		if last.text.ends_with('\r') {
+			last.text.pop();
+			end -= 1;
+		}
+
+		sources
+			.iter_mut()
+			.for_each(|source| source.1 = source.1.min(end));
+	}
+
+	// 改行だけの段落も、1行の高さを持つ。
+	let last = last.clone();
+
 	spans.retain(|span| !span.text.is_empty());
 
 	if spans.is_empty() {
-		return None;
+		spans.push(last);
 	}
 
 	let wrap = !matches!(

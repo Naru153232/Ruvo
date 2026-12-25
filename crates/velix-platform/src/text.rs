@@ -80,7 +80,31 @@ pub enum TextStep {
 	LineEnd,
 }
 
+/// タブを揃える間隔。空白の幅の何倍かで表す(CSSの `tab-size` の初期値)。
+const TAB_SIZE: f32 = 8.0;
+
+/// 行の始まりから `position` 進んだ所にあるタブの、終わりの位置を返す。
+///
+/// `space` は字間を含まない空白の幅。次の区切りが空白の半分より近ければ、その次の区切りまで進む。
+pub fn tab_end(position: f32, space: f32, letter_spacing: f32) -> f32 {
+	let step = (space + letter_spacing) * TAB_SIZE;
+
+	if step <= 0.0 {
+		return position;
+	}
+
+	let next = ((position / step).floor() + 1.0) * step;
+
+	if next - position < space / 2.0 {
+		next + step
+	} else {
+		next
+	}
+}
+
 /// まとめて改行する文字列。空白の扱いはEngineが済ませている。
+///
+/// タブは [`tab_end`] の位置まで進める。間隔は最初のスパンの書式で決める。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Paragraph {
 	pub spans: Vec<Span>,
