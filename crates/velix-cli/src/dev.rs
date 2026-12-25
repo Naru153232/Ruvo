@@ -122,7 +122,10 @@ pub fn run(
 /// 起動したアプリと、その相手。
 struct Running<'a> {
 	target: &'a Target,
-	app: Box<dyn App>,
+	/// 起動に使った成果物。
+	artifact: PathBuf,
+	/// 起動し直しに失敗した相手は None。次にネイティブコードが変わったら起動する。
+	app: Option<Box<dyn App>>,
 }
 
 /// 用意したホストを起動し、使わなくなった古いホストを消す。
@@ -138,10 +141,16 @@ fn launch<'a>(
 		.launch(artifact, &server.url(), &server.token, options)?;
 
 	native::prune(root, target.platform.name(), artifact);
-	Ok(Running { target, app })
+	Ok(Running {
+		target,
+		artifact: artifact.to_path_buf(),
+		app: Some(app),
+	})
 }
 
 /// ネイティブコードが変わっていれば、ホストを作り直してアプリを起動し直す。
+///
+/// 成果物が変わらない相手は、そのまま動かし続ける。起動に失敗しても dev は終わらせない。
 ///
 /// 動いているプロセスのネイティブコードは差し替えられないので、画面の状態は最初に戻る。
 /// コンパイルできなければ、前のアプリを動かしたままにする。
@@ -165,12 +174,35 @@ fn restart(
 		}
 	};
 
-	eprintln!("ネイティブコードが変わったため、アプリを起動し直します");
-	// 同じ端末で二つ動かさないように、先にすべて終わらせる。
-	apps.clear();
+	let stale: Vec<bool> = apps
+		.iter()
+		.zip(&artifacts)
+		.map(|(running, artifact)| running.app.is_none() || running.artifact != *artifact)
+		.collect();
 
-	for (target, artifact) in targets.into_iter().zip(&artifacts) {
-		apps.push(launch(&state.root, target, artifact, server, options)?);
+	if !stale.contains(&true) {
+		return Ok(());
+	}
+
+	eprintln!("ネイティブコードが変わったため、アプリを起動し直します");
+
+	// 同じ端末で二つ動かさないように、先に古いものをすべて終わらせる。
+	for (running, _) in apps.iter_mut().zip(&stale).filter(|(_, stale)| **stale) {
+		running.app = None;
+	}
+
+	for ((running, artifact), stale) in apps.iter_mut().zip(&artifacts).zip(stale) {
+		if !stale {
+			continue;
+		}
+
+		match launch(&state.root, running.target, artifact, server, options) {
+			Ok(started) => *running = started,
+			Err(error) => eprintln!(
+				"{} を起動し直せません: {error:#}\n次にネイティブコードを保存すると、もう一度起動します",
+				running.target.platform.name()
+			),
+		}
 	}
 
 	Ok(())
@@ -238,7 +270,11 @@ fn reap(
 	let mut index = 0;
 
 	while index < apps.len() {
-		let Some(status) = apps[index].app.exited()? else {
+		let exited = match &mut apps[index].app {
+			Some(app) => app.exited()?,
+			None => None,
+		};
+		let Some(status) = exited else {
 			index += 1;
 			continue;
 		};
@@ -439,6 +475,87 @@ fn report(platform: &str, message: EngineMessage) {
 mod tests {
 	use super::*;
 	use std::fs;
+
+	/// 起動の回数を数え、指定した回だけ失敗する相手。
+	struct Fake {
+		launches: Arc<std::sync::atomic::AtomicUsize>,
+		fail_at: usize,
+		/// 開発用の成果物。None は共用のまま。
+		made: Arc<std::sync::Mutex<Option<PathBuf>>>,
+	}
+
+	/// 終了しないアプリ。
+	struct Idle;
+
+	impl App for Idle {
+		fn exited(&mut self) -> Result<Option<ExitStatus>> {
+			Ok(None)
+		}
+	}
+
+	impl Driver for Fake {
+		fn build(&self, _: &crate::cache::Toolchain) -> Result<crate::cache::Build> {
+			bail!("使わない")
+		}
+
+		fn collect(&self, _: &Path, _: &Path) -> Result<PathBuf> {
+			bail!("使わない")
+		}
+
+		fn develop(&self, _: &Path, _: &Path, _: &NativeCode) -> Result<Option<PathBuf>> {
+			Ok(self.made.lock().unwrap().clone())
+		}
+
+		fn launch(&self, _: &Path, _: &str, _: &str, _: &LaunchOptions) -> Result<Box<dyn App>> {
+			if self.launches.fetch_add(1, Ordering::SeqCst) + 1 == self.fail_at {
+				bail!("Address already in use");
+			}
+
+			Ok(Box::new(Idle))
+		}
+	}
+
+	/// 成果物が同じなら起動し直さない。失敗しても相手は残り、次の変更で起動する。
+	#[test]
+	fn restart_relaunches_only_changed_hosts_and_survives_failure() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let launches = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+		let made = Arc::new(std::sync::Mutex::new(None));
+		let target = Target {
+			platform: Platform::Web,
+			driver: Box::new(Fake {
+				launches: launches.clone(),
+				fail_at: 2,
+				made: made.clone(),
+			}),
+			artifact: root.join("shared"),
+		};
+		let server = Server::start().unwrap();
+		let options = LaunchOptions::default();
+		let mut state = State::new(root, root, "app.ts", true);
+		let mut apps = vec![launch(root, &target, &target.artifact, &server, &options).unwrap()];
+		let mut save = |apps: &mut Vec<Running<'_>>| {
+			state.native_changed = true;
+			restart(&mut state, root, &server, &options, apps).unwrap();
+		};
+
+		save(&mut apps);
+		assert_eq!(launches.load(Ordering::SeqCst), 1);
+
+		*made.lock().unwrap() = Some(root.join("own"));
+		save(&mut apps);
+		assert_eq!(apps.len(), 1);
+		assert!(apps[0].app.is_none());
+
+		save(&mut apps);
+		assert!(apps[0].app.is_some());
+		assert_eq!(apps[0].artifact, root.join("own"));
+		assert_eq!(launches.load(Ordering::SeqCst), 3);
+
+		save(&mut apps);
+		assert_eq!(launches.load(Ordering::SeqCst), 3);
+	}
 
 	/// 改行とタブだけを残し、端末への命令になる文字は見える形にする。
 	#[test]
