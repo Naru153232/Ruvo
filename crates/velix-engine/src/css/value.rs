@@ -2,6 +2,7 @@
 
 use velix_platform::{Color, Viewport};
 
+use super::color_space;
 pub use super::length::Length;
 use super::token::Tok;
 
@@ -258,7 +259,9 @@ pub fn color(token: &Tok, current: Color) -> Option<Color> {
 
 			Some(Color::from_rgba8(r, g, b, 255))
 		}
-		Tok::Func(name, args) => color_function(name, args),
+		Tok::Func(name, args) => {
+			color_function(name, args).or_else(|| color_space::color(name, args))
+		}
 		_ => None,
 	}
 }
@@ -392,6 +395,12 @@ mod tests {
 			("rgb(255, 0, 0)", [255, 0, 0, 255]),
 			("rgb(0 255 0 / 50%)", [0, 255, 0, 128]),
 			("hsl(240, 100%, 50%)", [0, 0, 255, 255]),
+			("hwb(240 0% 0%)", [0, 0, 255, 255]),
+			("hwb(none 20% 80%)", [51, 51, 51, 255]),
+			("oklab(1 0 0)", [255, 255, 255, 255]),
+			("oklch(62.8% 0.2577 29.23deg / 50%)", [255, 0, 0, 128]),
+			("lab(54.29 80.8 69.89)", [255, 0, 0, 255]),
+			("lch(100% 0 none)", [255, 255, 255, 255]),
 			("transparent", [0, 0, 0, 0]),
 		] {
 			let color = color(&tokenize(text).unwrap()[0], Color::BLACK);

@@ -68,8 +68,19 @@ pub struct ImageState {
 	pub vector: Option<Rc<VectorImage>>,
 	/// ホストが画素を持っていて、いま見せられる画像。差し替えの途中では前の画像を指す。
 	pub shown: Option<ImageId>,
+	/// `svg` 要素の文書を作ったときの大きさ。中身の枠に合わせるので、`size` とは比が違うことがある。
+	pub frame: Option<Size>,
+	/// 比の違う枠でも引き伸ばさず、中央に収める SVG ファイルか。
+	pub keeps_ratio: bool,
 	/// `svg` の中の `title` の文。
 	pub title: Option<String>,
+}
+
+impl ImageState {
+	/// ホストに読み込みを頼んだか。`svg` 要素は、枠が決まるまで頼まない。
+	pub fn is_requested(&self) -> bool {
+		self.id != 0
+	}
 }
 
 /// 配置の結果。
@@ -351,7 +362,9 @@ impl Tree {
 				}
 			}
 			// 図形の `style` は塗りと線の指定なので、文書を作るときに読む。
-			"style" if &*element.tag != "svg" && svg::is_part(&element.tag) => {}
+			"style" if &*element.tag != "svg" && svg::is_part(&element.tag) => {
+				self.warnings.extend(svg::style_warnings(text));
+			}
 			"style" => {
 				let layout = (&*element.tag == "svg").then(|| svg::layout_style(text));
 				let (declarations, warnings) = parse_inline(layout.as_deref().unwrap_or(text));
@@ -463,7 +476,10 @@ impl Tree {
 			{
 				let previous = image.shown.filter(|shown| *shown != image.id);
 
-				self.released_images.push(image.id);
+				if image.is_requested() {
+					self.released_images.push(image.id);
+				}
+
 				self.released_images.extend(previous);
 			}
 

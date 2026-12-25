@@ -260,10 +260,20 @@ impl Painter<'_> {
 			return;
 		};
 		let area = content_rect(node, rect);
+
+		// `svg` 要素の文書は中身の枠と同じ比で作ってあり、`object-fit` は効かない。
+		if node.tag() == "svg" {
+			if image.is_requested() {
+				self.picture(image, area, content_shape(node, style, rect));
+			}
+
+			return;
+		}
+
 		let (across, down) = (area.width / size.width, area.height / size.height);
 		let scale = match style.paint.object_fit {
-			ObjectFit::Fill => None,
-			ObjectFit::Contain => Some(across.min(down)),
+			ObjectFit::Fill if !image.keeps_ratio => None,
+			ObjectFit::Fill | ObjectFit::Contain => Some(across.min(down)),
 			ObjectFit::Cover => Some(across.max(down)),
 			ObjectFit::None => Some(1.0),
 			ObjectFit::ScaleDown => Some(across.min(down).min(1.0)),
@@ -284,7 +294,7 @@ impl Painter<'_> {
 
 	/// 画像全体を `target` に合わせ、`clip` の内側だけを描く。
 	pub(super) fn picture(&mut self, image: &ImageState, target: Rect, clip: RoundedRect) {
-		let (Some(vector), Some(size)) = (&image.vector, image.size) else {
+		let (Some(vector), Some(size)) = (&image.vector, image.frame.or(image.size)) else {
 			self.commands.push(Command::Image {
 				id: image.shown.unwrap_or(image.id),
 				rect: target,
