@@ -48,6 +48,9 @@ async function approve(): Promise<boolean> {
 	return ["y", "yes"].includes(answer.trim().toLowerCase());
 }
 
+/** このスクリプトが加える前の PATH。`ruvo path` が追加の要否を判断するのに使う。 */
+const originalPath = process.env.PATH ?? "";
+
 /** Cargo がなければ、この OS の方法で rustup を導入する。 */
 async function ensureRust(): Promise<void> {
 	const cargoBin = join(process.env.CARGO_HOME ?? join(homedir(), ".cargo"), "bin");
@@ -88,8 +91,12 @@ console.log("\n導入できました。アプリを作りたい場所で、次�
 console.log("  ruvo init my-app");
 console.log("  cd my-app");
 console.log("  ruvo dev web\n");
-console.log(`ruvo が見つからない場合は ${bin} を PATH に追加してください。`);
-
-if (!existsSync(installed)) {
+if (existsSync(installed)) {
+	// PATH になければ、許可を得てから追加する。
+	spawnSync(installed, ["path", ...process.argv.slice(2).filter((arg) => arg === "--yes")], {
+		stdio: "inherit",
+		env: { ...process.env, PATH: originalPath },
+	});
+} else {
 	console.log(`(${installed} が見当たりません。cargo の出力先の設定を確認してください)`);
 }

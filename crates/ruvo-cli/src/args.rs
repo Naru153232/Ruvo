@@ -126,6 +126,8 @@ pub enum Command {
 		#[arg(long)]
 		json: bool,
 	},
+	/// ruvo などの道具を、許可を得て端末の PATH に追加する
+	Path,
 	/// CLI のバージョンを表示する
 	Version,
 	/// エンジンを事前コンパイルしてキャッシュに保存する

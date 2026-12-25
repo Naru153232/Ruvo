@@ -32,3 +32,17 @@
 | ブラウザ（任意） | 手動 | 手動 | 手動 | <https://www.google.com/chrome/> |
 
 `brew` や `winget` がない場合は、入手先だけを表示します。導入した直後の Rust と Node.js は、端末を開き直さなくても使えます。ほかの道具が見つからないままなら、端末を開き直してください。
+
+## PATH への追加
+
+次に開く端末でも使えるように、置き場所が PATH にないときは追加する内容を表示して `[y/N]` で確認します。`ruvo path`、`ruvo doctor`、導入の直後、`node scripts/install.ts` で確認します。
+
+| 対象 | Cargo と `ruvo`、`adb`（Android SDK の platform-tools）、Windows の Node.js |
+|---|---|
+| zsh | `~/.zshrc`（`ZDOTDIR` があればその中）に追記 |
+| bash | macOS は `~/.bash_profile`、ほかは `~/.bashrc` に追記 |
+| fish | `~/.config/fish/conf.d/ruvo.fish` に追記 |
+| その他のシェル | `~/.profile` に追記 |
+| Windows | 利用者の環境変数 `Path` に追加 |
+
+rustup などが追加済みの場合は尋ねません。元に戻すには、追記された行か `Path` の項目を削除します。

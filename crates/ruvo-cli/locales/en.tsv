@@ -434,3 +434,9 @@ Node.js 22 以上を導入してください	Install Node.js 22 or later
 導入しました。反映されない場合は端末を開き直してください	Installed. If it is not picked up, reopen the terminal
 \nruvo doctor を実行すると、許可を確認しながら不足分を導入できます	\nRun ruvo doctor to install what is missing, with your permission
 \n導入後の状態を調べ直しました	\nChecked again after installing
+ruvo などの道具を、許可を得て端末の PATH に追加する	Add ruvo and other tools to the terminal PATH, with your permission
+PATH に追加します: {}	Adding to PATH: {}
+  {} に次の行を追記します	  The following line will be appended to {}
+追加しますか? [y/N]	Add it? [y/N]
+追加しました。端末を開き直すと使えます	Added. Reopen the terminal to use it
+PATH に追加できませんでした: {}	Could not add to PATH: {}
