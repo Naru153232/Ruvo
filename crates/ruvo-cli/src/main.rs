@@ -77,15 +77,16 @@ fn run(cli: Cli) -> Result<()> {
 	// npm で配る本体は、ビルドした PC の場所を持たない。クローンから入れた本体も、
 	// 元の場所が消えていれば空にする。空のときは、同じ版の SDK を取得して使う。
 	let source = cli.source.unwrap_or_else(|| {
-		let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+		// 配布用の本体にビルドした PC の場所が残らないよう、場所は分岐の中でだけ参照する。
+		if option_env!("RUVO_DISTRIBUTION").is_none() {
+			let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 
-		if option_env!("RUVO_DISTRIBUTION").is_none()
-			&& built.join("packages/ruvo/src/index.ts").is_file()
-		{
-			built
-		} else {
-			Default::default()
+			if built.join("packages/ruvo/src/index.ts").is_file() {
+				return built;
+			}
 		}
+
+		Default::default()
 	});
 	let yes = cli.yes;
 
