@@ -36,6 +36,10 @@ final class VideoOverlays implements VelixView.Overlays {
 		final TextureView texture;
 		long media;
 		Surface surface;
+		/** 合わせ方と枠の画素数。動画の大きさが後から分かったときに使う。 */
+		int fit;
+		int width;
+		int height;
 
 		Entry() {
 			clip = new FrameLayout(activity);
@@ -93,6 +97,12 @@ final class VideoOverlays implements VelixView.Overlays {
 		@Override
 		public void onSurfaceTextureUpdated(SurfaceTexture texture) {}
 
+		/** 今の動画の大きさに合わせて、行列を作り直す。 */
+		void refit() {
+			texture.setTransform(scale(fit, player.videoSize(media), width, height));
+			texture.invalidate();
+		}
+
 		/** 再生から外し、画面から取り除く。 */
 		void remove() {
 			attach(0);
@@ -143,6 +153,8 @@ final class VideoOverlays implements VelixView.Overlays {
 		float density = view.getResources().getDisplayMetrics().density;
 		Set<Long> seen = new HashSet<>();
 
+		detachChanged(values);
+
 		for (int at = 0; at + STRIDE <= values.length; at += STRIDE) {
 			long node = (long) values[at];
 			Entry entry = entries.get(node);
@@ -165,6 +177,36 @@ final class VideoOverlays implements VelixView.Overlays {
 			item.getValue().remove();
 			return true;
 		});
+	}
+
+	/**
+	 * 動画が変わる表示と消える表示を、付け替える前にすべて外す。要素の間で動画が入れ替わるとき、
+	 * 後から外すと、移った先の表示まで消える。
+	 */
+	private void detachChanged(double[] values) {
+		Map<Long, Long> next = new HashMap<>();
+
+		for (int at = 0; at + STRIDE <= values.length; at += STRIDE) {
+			next.put((long) values[at], (long) values[at + 1]);
+		}
+
+		for (Map.Entry<Long, Entry> item : entries.entrySet()) {
+			Long media = next.get(item.getKey());
+
+			if (media == null || media != item.getValue().media) {
+				item.getValue().attach(0);
+			}
+		}
+	}
+
+	/** 動画の大きさが分かった、または変わったときに、合わせ直す。 */
+	@Override
+	public void resized(long media) {
+		for (Entry entry : entries.values()) {
+			if (entry.media == media) {
+				entry.refit();
+			}
+		}
 	}
 
 	/** 切り抜きの枠と動画の表示の位置、大きさ、合わせ方を決める。 */
@@ -191,7 +233,10 @@ final class VideoOverlays implements VelixView.Overlays {
 		inner.topMargin = frameY - clipY;
 		entry.clip.setLayoutParams(outer);
 		entry.texture.setLayoutParams(inner);
-		entry.texture.setTransform(scale(fit, player.videoSize(media), frameWidth, frameHeight));
+		entry.fit = fit;
+		entry.width = frameWidth;
+		entry.height = frameHeight;
+		entry.refit();
 	}
 
 	/** 論理ピクセルを画素にする。 */

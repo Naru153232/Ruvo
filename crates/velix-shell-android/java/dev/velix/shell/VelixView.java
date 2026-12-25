@@ -190,6 +190,9 @@ final class VelixView extends SurfaceView
 		/** 一覧を置き換える。並びは velix-platform の Overlay::encode と同じで、論理ピクセル。 */
 		void update(double[] values);
 
+		/** 動画の大きさが分かった、または変わった。 */
+		void resized(long media);
+
 		/** すべて外す。 */
 		void close();
 	}
@@ -247,8 +250,8 @@ final class VelixView extends SurfaceView
 	/** 描画面を作り直すために、隠している。 */
 	private boolean recreating;
 
-	/** 直前に押した、濁点のように次の文字と組み合わさるキー。なければ 0。 */
-	private int deadKey;
+	/** 濁点のように次の文字と組み合わさるキーの状態。 */
+	private final DeadKeys deadKeys = new DeadKeys(KeyCharacterMap::getDeadChar);
 
 	/** 描画面と、説明やウィンドウの設定を受け持つ相手を用意する。 */
 	VelixView(Activity context, StatusListener listener, ScreenListener screen) {
@@ -653,21 +656,13 @@ final class VelixView extends SurfaceView
 
 		if ((unicode & KeyCharacterMap.COMBINING_ACCENT) != 0) {
 			if (down) {
-				deadKey = unicode & KeyCharacterMap.COMBINING_ACCENT_MASK;
+				deadKeys.press(unicode & KeyCharacterMap.COMBINING_ACCENT_MASK);
 			}
 
 			return true;
 		}
 
-		if (deadKey != 0 && unicode != 0) {
-			int combined = KeyCharacterMap.getDeadChar(deadKey, unicode);
-
-			unicode = combined != 0 ? combined : unicode;
-
-			if (!down) {
-				deadKey = 0;
-			}
-		}
+		unicode = deadKeys.apply(keyCode, unicode, down);
 
 		boolean used =
 				Native.key(
@@ -1041,6 +1036,13 @@ final class VelixView extends SurfaceView
 
 		Native.mediaEvent(host, id, kind, value, width, height);
 		flush();
+	}
+
+	/** 動画の大きさが分かった後は、一覧が変わらなくても合わせ直す。 */
+	void videoResized(long media) {
+		if (!finished && overlays != null) {
+			overlays.resized(media);
+		}
 	}
 
 	/** ウィジェットを含む構成で、端末も対応する場合だけ有効にする。 */

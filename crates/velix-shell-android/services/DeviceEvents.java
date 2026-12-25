@@ -22,6 +22,7 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 
 import org.json.JSONArray;
@@ -30,6 +31,7 @@ import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -48,6 +50,8 @@ final class DeviceEvents implements VelixView.Service {
 	/** 名前から、登録を解除する処理。 */
 	private final Map<String, Runnable> watching = new HashMap<>();
 	private boolean hidden;
+	/** 隠れている間に変わった状態の、名前ごとの最後の値。戻ったときに送る。 */
+	private final Map<String, String> missed = new LinkedHashMap<>();
 
 	DeviceEvents(VelixView view, Activity activity, Handler handler) {
 		this.view = view;
@@ -60,10 +64,27 @@ final class DeviceEvents implements VelixView.Service {
 		return true;
 	}
 
-	/** 画面が隠れている間は、値を送らない。 */
+	/** 画面が隠れている間は値を送らず、戻ったときに変わった状態の最後の値を送る。 */
 	@Override
 	public void setHidden(boolean value) {
 		hidden = value;
+
+		if (!value) {
+			// アプリに前面へ戻ったことが伝わった後に送る。
+			handler.post(this::sendMissed);
+		}
+	}
+
+	private void sendMissed() {
+		if (hidden) {
+			return;
+		}
+
+		for (Map.Entry<String, String> entry : missed.entrySet()) {
+			view.nativeEvent(SYSTEM, entry.getKey(), entry.getValue());
+		}
+
+		missed.clear();
 	}
 
 	@Override
@@ -97,6 +118,7 @@ final class DeviceEvents implements VelixView.Service {
 		}
 
 		watching.clear();
+		missed.clear();
 	}
 
 	/** 使えない理由。 */
@@ -116,8 +138,14 @@ final class DeviceEvents implements VelixView.Service {
 	}
 
 	private void emit(String module, String name, Object data) {
+		String text = data == null ? "null" : data.toString();
+
 		if (!hidden) {
-			view.nativeEvent(module, name, data == null ? "null" : data.toString());
+			missed.remove(name);
+			view.nativeEvent(module, name, text);
+		} else if (SYSTEM.equals(module) && !"screenshot".equals(name)) {
+			// センサーの値と撮影の通知は、その時だけのものなので残さない。
+			missed.put(name, text);
 		}
 	}
 
@@ -126,6 +154,10 @@ final class DeviceEvents implements VelixView.Service {
 
 		if (remove != null) {
 			remove.run();
+		}
+
+		if (key.startsWith("system.")) {
+			missed.remove(key.substring("system.".length()));
 		}
 	}
 
@@ -267,17 +299,18 @@ final class DeviceEvents implements VelixView.Service {
 				}
 			}
 
-			long now = System.currentTimeMillis();
+			// 端末の時刻が戻っても止まらないように、起動からの時間で間引く。
+			long clock = SystemClock.elapsedRealtime();
 
 			// OS は指定より短い間隔で届けることがある。歩数は変化のたびに送る。
-			if (type != Sensor.TYPE_STEP_COUNTER && now - sent < interval * 9 / 10) {
+			if (type != Sensor.TYPE_STEP_COUNTER && clock - sent < interval * 9 / 10) {
 				return;
 			}
 
-			sent = now;
+			sent = clock;
 
 			try {
-				emit(MOTION, name, value(event, now));
+				emit(MOTION, name, value(event, System.currentTimeMillis()));
 			} catch (JSONException invalid) {
 				// 有限でない値は送らない。
 			}
