@@ -195,3 +195,185 @@ fn block_children_keep_their_height() {
 
 	assert_eq!(boxes[0], [0.0, 0.0, 400.0, 20.0]);
 }
+
+/// 高さの指定がない要素の高さを、幅と縦横比から決めることを確認する。
+#[test]
+fn aspect_ratio_sets_the_height() {
+	let row = "display:flex;flex-direction:row";
+	let ratio = "aspect-ratio:2";
+
+	assert_eq!(
+		place("flex-direction:column", &[ratio])[0],
+		[0.0, 0.0, 400.0, 200.0]
+	);
+	assert_eq!(
+		place("flex-direction:column", &["width:50%;aspect-ratio:2"])[0],
+		[0.0, 0.0, 200.0, 100.0]
+	);
+	assert_eq!(
+		place(
+			&format!("{row};align-items:flex-start"),
+			&["width:100px;aspect-ratio:2"]
+		)[0],
+		[0.0, 0.0, 100.0, 50.0]
+	);
+	assert_eq!(
+		place(
+			&format!("{row};align-items:flex-start"),
+			&["flex:1;aspect-ratio:2", "flex:1;height:10px"]
+		),
+		[[0.0, 0.0, 200.0, 100.0], [200.0, 0.0, 200.0, 10.0]]
+	);
+	assert_eq!(
+		place(
+			"flex-direction:column",
+			&["width:100px;padding:10px;box-sizing:content-box;aspect-ratio:2"]
+		)[0],
+		[0.0, 0.0, 120.0, 70.0]
+	);
+	assert_eq!(
+		place(
+			"flex-direction:column",
+			&["width:100px;max-height:30px;aspect-ratio:2"]
+		)[0],
+		[0.0, 0.0, 100.0, 30.0]
+	);
+}
+
+/// 並びから外れた要素でも、足りない方の大きさを縦横比から決めることを確認する。
+#[test]
+fn aspect_ratio_sizes_absolute_boxes() {
+	let one = |style: &str| {
+		let style = format!("position:absolute;aspect-ratio:2;{style}");
+
+		place("padding-top:10px", &[&style])[0]
+	};
+
+	assert_eq!(one("top:20px;width:100px"), [0.0, 20.0, 100.0, 50.0]);
+	assert_eq!(
+		one("top:20px;left:50px;right:50px"),
+		[50.0, 20.0, 300.0, 150.0]
+	);
+	assert_eq!(
+		one("top:20px;bottom:180px;left:5px"),
+		[5.0, 20.0, 200.0, 100.0]
+	);
+}
+
+/// 縦横比より中身が大きいときは、中身が収まる高さにすることを確認する。
+#[test]
+fn aspect_ratio_never_clips_a_flex_item() {
+	let height = |style: &str| {
+		let ops = "['create',1,'view'],['root',1],
+			['create',2,'view'],['prop',2,'class','box'],['insert',1,2,null],
+			['create',3,'view'],['prop',3,'class','content'],['insert',2,3,null]";
+		let css = format!(
+			".box{{width:100px;aspect-ratio:2;background:red;{style}}}
+			.content{{height:80px;flex-shrink:0}}"
+		);
+
+		App::with_ops(ops, &css).boxes()[0][3]
+	};
+
+	assert_eq!(height(""), 80.0);
+	assert_eq!(height("min-height:0"), 50.0);
+	assert_eq!(height("overflow:hidden"), 50.0);
+}
+
+/// 縦に並べる親の `baseline` は、先頭にそろえることを確認する。
+#[test]
+fn baseline_in_a_column_aligns_to_the_start() {
+	let boxes = place(
+		"flex-direction:column;align-items:baseline",
+		&["width:10px;height:10px", "width:80px;height:50px"],
+	);
+
+	assert_eq!(boxes, [[0.0, 0.0, 10.0, 10.0], [0.0, 10.0, 80.0, 50.0]]);
+}
+
+/// 高さが決まらない親の中の `flex: 1` は、中身の高さを保つことを確認する。
+#[test]
+fn percent_basis_uses_the_content_in_an_auto_height_column() {
+	let height = |outer: &str, inner: &str| {
+		let ops = "['create',1,'view'],['prop',1,'class','root'],['root',1],
+			['create',2,'view'],['prop',2,'class','outer'],['insert',1,2,null],
+			['create',3,'view'],['prop',3,'class','inner'],['insert',2,3,null],
+			['create',4,'view'],['prop',4,'class','content'],['insert',3,4,null]";
+		let css = format!(
+			".root{{flex-direction:row;align-items:flex-start}} .outer{{width:100px;{outer}}}
+			.inner{{background:red;{inner}}} .content{{height:70px;flex-shrink:0}}"
+		);
+
+		App::with_ops(ops, &css).boxes().first().map(|rect| rect[3])
+	};
+
+	assert_eq!(height("", "flex:1;overflow:auto"), Some(70.0));
+	assert_eq!(height("", "flex:1;overflow:hidden"), Some(70.0));
+	assert_eq!(height("", "flex:1;min-height:20px"), Some(70.0));
+	assert_eq!(
+		height("max-height:40px", "flex:1;overflow:auto"),
+		Some(40.0)
+	);
+	assert_eq!(height("height:50px", "flex:1;overflow:auto"), Some(50.0));
+	// 0px は割合ではないので、中身に合わせない。
+	assert_eq!(height("", "flex:1 1 0px;min-height:20px"), Some(20.0));
+}
+
+/// 縮める量の重みに、余白と枠線を含めないことを確認する。
+#[test]
+fn shrinking_ignores_padding() {
+	let boxes = place(
+		"display:flex;flex-direction:row",
+		&["width:400px;padding:0 50px", "width:400px"],
+	);
+
+	assert_eq!((boxes[0][2], boxes[1][2]), (229.0, 171.0));
+}
+
+/// ブロックの子に `align-self` と `order` が効かず、左右の余白が `auto` でも幅が残ることを確認する。
+#[test]
+fn block_children_ignore_flex_properties() {
+	let boxes = place(
+		"display:block",
+		&[
+			"align-self:center;height:10px",
+			"order:-1;height:20px",
+			"margin:0 auto;height:10px",
+			"margin:0 auto;height:10px;max-width:100px",
+		],
+	);
+
+	assert_eq!(boxes[0], [0.0, 0.0, 400.0, 10.0]);
+	assert_eq!(boxes[1], [0.0, 10.0, 400.0, 20.0]);
+	assert_eq!(boxes[2], [0.0, 30.0, 400.0, 10.0]);
+	assert_eq!(boxes[3], [150.0, 40.0, 100.0, 10.0]);
+}
+
+/// 逆向きに並べてあふれたときと、逆向きの親の中の絶対配置の、始まりの位置を確認する。
+#[test]
+fn reversed_columns_start_from_the_right_edge() {
+	let tall = "height:200px;flex-shrink:0";
+	let boxes = place(
+		"flex-direction:column-reverse;justify-content:space-around",
+		&[tall, tall],
+	);
+
+	assert_eq!((boxes[0][1], boxes[1][1]), (200.0, 0.0));
+	let boxes = place(
+		"flex-direction:column-reverse",
+		&["position:absolute;width:50px;height:20px"],
+	);
+
+	assert_eq!(boxes[0], [0.0, 280.0, 50.0, 20.0]);
+}
+
+/// 中身で高さが決まった子も、伸び縮みの後は割合の高さの基準になることを確認する。
+#[test]
+fn percent_heights_use_the_flexed_height() {
+	let ops = "['create',1,'view'],['root',1],
+		['create',2,'view'],['insert',1,2,null],
+		['create',3,'view'],['prop',3,'style','height:50%;flex-shrink:0;background:red'],['insert',2,3,null],
+		['create',4,'view'],['prop',4,'style','height:60px;flex-shrink:0'],['insert',2,4,null]";
+
+	assert_eq!(App::with_ops(ops, "").boxes()[0], [0.0, 0.0, 400.0, 30.0]);
+}

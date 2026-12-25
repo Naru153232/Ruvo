@@ -274,7 +274,7 @@ fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 			.map(|value| layout.shrink = value),
 		"flex-basis" => single(value)
 			.and_then(|token| basis(token, cx))
-			.map(|value| layout.basis = value),
+			.map(|(value, percent)| (layout.basis, layout.basis_percent) = (value, percent)),
 		"flex" => flex_shorthand(layout, value, cx),
 		_ => return None,
 	};
@@ -282,13 +282,16 @@ fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 	Some(done.into())
 }
 
-/// `flex-basis` の値を読む。`content` は `auto` と同じに扱う。
-fn basis(token: &Tok, cx: &Context<'_>) -> Option<Option<Length>> {
+/// `flex-basis` の値と、割合かどうかを読む。`content` は `auto` と同じに扱う。
+fn basis(token: &Tok, cx: &Context<'_>) -> Option<(Option<Length>, bool)> {
 	if token.is("auto") || token.is("content") {
-		return Some(None);
+		return Some((None, false));
 	}
 
-	cx.positive(token).map(Some)
+	let length = cx.positive(token)?;
+	let percent = matches!(token, Tok::Percent(_)) || length.percent != 0.0;
+
+	Some((Some(length), percent))
 }
 
 /// `flex: 1 1 auto` の省略形を読む。
@@ -296,9 +299,11 @@ fn flex_shorthand(layout: &mut LayoutStyle, value: &[Tok], cx: &Context<'_>) -> 
 	let (mut grow, mut shrink, mut size) = (None, None, None);
 
 	match value {
-		[token] if token.is("none") => (grow, shrink, size) = (Some(0.0), Some(0.0), Some(None)),
-		[token] if token.is("auto") => (grow, size) = (Some(1.0), Some(None)),
-		[token] if token.is("initial") => (grow, size) = (Some(0.0), Some(None)),
+		[token] if token.is("none") => {
+			(grow, shrink, size) = (Some(0.0), Some(0.0), Some((None, false)))
+		}
+		[token] if token.is("auto") => (grow, size) = (Some(1.0), Some((None, false))),
+		[token] if token.is("initial") => (grow, size) = (Some(0.0), Some((None, false))),
 		_ => {
 			for token in value {
 				match cx.units.number(token) {
@@ -313,7 +318,7 @@ fn flex_shorthand(layout: &mut LayoutStyle, value: &[Tok], cx: &Context<'_>) -> 
 
 	layout.grow = grow.unwrap_or(1.0);
 	layout.shrink = shrink.unwrap_or(1.0);
-	layout.basis = size.unwrap_or(Some(Length::percent(0.0)));
+	(layout.basis, layout.basis_percent) = size.unwrap_or((Some(Length::percent(0.0)), true));
 	(!value.is_empty() && layout.grow >= 0.0 && layout.shrink >= 0.0).then_some(())
 }
 

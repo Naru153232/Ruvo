@@ -143,7 +143,7 @@ impl Layouter<'_> {
 		width: f32,
 	) -> f32 {
 		let is_image = match item {
-			Item::Node(id) => matches!(self.tree.nodes[&id].tag(), "image" | "svg"),
+			Item::Node(id) => self.is_image(id),
 			Item::Run(_) => false,
 		};
 

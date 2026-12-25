@@ -18,7 +18,7 @@ use self::plan::{Plan, Positions, Room};
 use self::tracks::{Need, Space, Track, fixed_total, size_tracks, total};
 use super::flex::{limit, sum};
 use super::intrinsic::Fit;
-use super::{Constraint, Edges, Item, Layouter, Output, outer_size};
+use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size};
 
 use crate::css::style::{Align, Justify, LayoutStyle, Overflow, Style};
 use crate::css::value::Length;
@@ -363,7 +363,14 @@ impl Layouter<'_> {
 	fn measure_grid_item(&mut self, id: NodeId, child: &Child, area: f32) -> (f32, f32) {
 		let inner = [Some(area), None];
 		let size = (child.width, self.grid_item_height(id, child, inner));
-		let output = self.item_height(id, child.item, &child.style.layout, size, inner, false);
+		let output = self.item_height(
+			id,
+			child.item,
+			&child.style.layout,
+			size,
+			inner,
+			Pass::Measure,
+		);
 		let margins = child.margins(1, area);
 
 		(
@@ -414,7 +421,8 @@ impl Layouter<'_> {
 		}
 
 		// 最小の指定がなければ、縦横比を守るより中身が収まることを優先する。
-		let content = self.item_height(id, child.item, own, (child.width, None), inner, false);
+		let size = (child.width, None);
+		let content = self.item_height(id, child.item, own, size, inner, Pass::Natural);
 
 		Some(child.limit_height(height.max(content.height), inner))
 	}
@@ -448,7 +456,7 @@ impl Layouter<'_> {
 			});
 			let layout = &child.style.layout;
 			let size = (child.width, own);
-			let output = self.item_height(id, child.item, layout, size, inner, false);
+			let output = self.item_height(id, child.item, layout, size, inner, Pass::Measure);
 			let x = align(child.align(style, 0), margins[0], width - child.width);
 			let y = align(child.align(style, 1), margins[1], height - output.height);
 			let rect = Rect::new(

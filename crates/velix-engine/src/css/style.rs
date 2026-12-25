@@ -46,6 +46,8 @@ pub struct LayoutStyle {
 	pub shrink: f32,
 	/// 外側の `None` は `auto`。
 	pub basis: Option<Length>,
+	/// `basis` が割合か。0%と0pxは、親の高さが決まっていないときの扱いが違う。
+	pub basis_percent: bool,
 	pub row_gap: Length,
 	pub column_gap: Length,
 	pub width: Option<Length>,
@@ -454,6 +456,7 @@ impl Default for LayoutStyle {
 			grow: 0.0,
 			shrink: 1.0,
 			basis: None,
+			basis_percent: false,
 			row_gap: Length::ZERO,
 			column_gap: Length::ZERO,
 			width: None,

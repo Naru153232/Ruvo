@@ -2,8 +2,9 @@
 
 use velix_platform::{NodeId, Point, Rect, Viewport};
 
-use super::{Edges, Item, Layouter, outer_size};
-use crate::css::style::{Align, Justify, LayoutStyle, Position};
+use super::flex::limit;
+use super::{Edges, Item, Layouter, outer_size, ratio_size};
+use crate::css::style::{Align, Direction, Justify, LayoutStyle, Position};
 
 impl Layouter<'_> {
 	/// 並びから外れた要素を、外側のものから順に置く。
@@ -88,14 +89,21 @@ impl Layouter<'_> {
 		let size_x = |length| outer_size(length, Some(block.width), style.border_box, edges.x());
 		let size_y = |length| outer_size(length, Some(block.height), style.border_box, edges.y());
 		let ratio = self.aspect_ratio(id, &self.style(id));
+		// 比率があるときは、幅が決まらない場合だけ、上下の指定で高さを決める。
+		let stretches_x = inset[1].is_some() && inset[3].is_some();
+		let follows_height = style.width.is_none() && !stretches_x && !self.is_image(id);
 		let height = size_y(style.height).or_else(|| {
 			let room = block.height - inset[0]? - inset[2]? - margin(0) - margin(2);
 
-			ratio.is_none().then_some(room.max(0.0))
+			(ratio.is_none() || follows_height).then_some(room.max(0.0))
 		});
+		// 中身と幅の基準にもなるので、先に最小と最大に収める。
+		let limits = (size_y(style.min_height), size_y(style.max_height));
+		let height = height.map(|height| limit(height, limits));
+		let sides = [edges.y(), edges.x()];
 		let width = size_x(style.width)
-			.or_else(|| Some(height? * ratio?))
-			.or_else(|| (inset[1].is_some() && inset[3].is_some()).then_some(room_x.max(0.0)))
+			.or_else(|| Some(ratio_size(height?, ratio?, true, style.border_box, sides)))
+			.or_else(|| stretches_x.then_some(room_x.max(0.0)))
 			.unwrap_or_else(|| self.fit_width(parent, Item::Node(id), room_x.max(0.0)))
 			.min(size_x(style.max_width).unwrap_or(f32::INFINITY))
 			.max(size_x(style.min_width).unwrap_or(0.0));
@@ -164,11 +172,16 @@ impl Layouter<'_> {
 			rect.height - padding[2] - own.border[2] - height,
 		];
 		let flex = own.display == crate::css::style::Display::Flex;
+		let reverse = matches!(
+			own.direction,
+			Direction::RowReverse | Direction::ColumnReverse
+		);
 		let main = match own.justify_content {
 			Justify::End if flex => 1.0,
 			Justify::Center | Justify::Around | Justify::Evenly if flex => 0.5,
 			_ => 0.0,
 		};
+		let main = if flex && reverse { 1.0 - main } else { main };
 		let cross = match style.align_self.unwrap_or(own.align_items) {
 			Align::End if flex => 1.0,
 			Align::Center if flex => 0.5,
