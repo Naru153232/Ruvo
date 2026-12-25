@@ -17,13 +17,12 @@ node scripts/install.ts
 これで `ruvo` コマンドが使えるようになります。アプリを作りたい場所で実行してください。
 
 ```sh
-mkdir my-app
+ruvo init my-app
 cd my-app
-ruvo init
 ruvo dev web
 ```
 
-`ruvo init` は今いるフォルダーにアプリを作ります。`src`、`types`、`tsconfig.json`、`package.json` が既にある場合は止まります。CLI はクローンしたソースを使うので、`Ruvo` フォルダーは消さないでください。更新は `git pull` の後に `node scripts/install.ts` をもう一度実行します。
+`ruvo init my-app` は `my-app` フォルダーを作り、Hello Ruvo を表示するアプリを置きます。名前を省くと今いるフォルダーに作ります。`src`、`types`、`tsconfig.json`、`package.json` が既にある場合は止まります。CLI はクローンしたソースを使うので、`Ruvo` フォルダーは消さないでください。更新は `git pull` の後に `node scripts/install.ts` をもう一度実行します。
 
 ## カウンターを動かす
 
@@ -33,13 +32,11 @@ Mac でこのリポジトリを開き、[rustup](https://rustup.rs)（Rust の�
 npm ci --prefix packages/ruvo
 cargo install --locked --path crates/ruvo-cli
 ruvo doctor macos
-ruvo create my-app
-cd my-app
-ruvo check
-ruvo dev macos
+ruvo check --root examples/counter
+ruvo dev macos --root examples/counter
 ```
 
-「＋」「−」「リセット」を押してみてください。次に `src/App.css` の青色を変え、`src/App.tsx` の見出しを書き換えます。保存すると、互換性のある状態を引き継いで再描画します。終了はウィンドウを閉じるか、ターミナルで Ctrl+C です。
+「＋」「−」「リセット」を押してみてください。次に `examples/counter/src/App.css` の青色を変え、`App.tsx` の見出しを書き換えます。保存すると、互換性のある状態を引き継いで再描画します。終了はウィンドウを閉じるか、ターミナルで Ctrl+C です。
 
 初回はホストのビルドに時間がかかります。次回からはキャッシュを使います。この版の CLI はホストの準備に Ruvo のソースが必要です。リポジトリを移した場合は `RUVO_SOURCE` を新しいルートに設定してください。プロジェクト単体で型検査するには作成先で `npm install` を実行します。
 
@@ -64,8 +61,8 @@ ruvo dev macos ios android web
 ## 動作確認とビルド
 
 ```sh
-ruvo test --press ＋ --press ＋ --expect 2
-ruvo test --press − --press リセット --expect 0 --snapshot reset.png
+ruvo test --root examples/counter --press ＋ --press ＋ --expect 2
+ruvo test --root examples/counter --press − --press リセット --expect 0 --snapshot reset.png
 ruvo build web
 ruvo build macos --optimize size
 ```

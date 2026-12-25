@@ -33,8 +33,9 @@ run(
 const bin = join(process.env.CARGO_INSTALL_ROOT ?? process.env.CARGO_HOME ?? join(homedir(), ".cargo"), "bin");
 const installed = join(bin, process.platform === "win32" ? "ruvo.exe" : "ruvo");
 
-console.log("\n導入できました。アプリを作りたい空のフォルダーで、次を実行してください。\n");
-console.log("  ruvo init");
+console.log("\n導入できました。アプリを作りたい場所で、次を実行してください。\n");
+console.log("  ruvo init my-app");
+console.log("  cd my-app");
 console.log("  ruvo dev web\n");
 console.log(`ruvo が見つからない場合は ${bin} を PATH に追加してください。`);
 

@@ -379,8 +379,9 @@ CommonJS のファイルの依存を解決できません: {message}	Cannot reso
 setup 済みの headless ホストだけを使う	Use only a headless host already set up
 結果と診断を JSON で出力する	Output results and diagnostics as JSON
 Ruvo のソースの場所（省略時は、この ruvo をビルドした場所）	Location of the Ruvo source (default: where this ruvo was built)
-カウンター付きのプロジェクトを作成する	Create a project with a counter
-既存ディレクトリにカウンター付きの雛形を作成する	Create the counter template in an existing directory
+新しいフォルダーに Hello Ruvo のプロジェクトを作成する	Create a Hello Ruvo project in a new folder
+Hello Ruvo のプロジェクトを作成する。名前を省くと今いるフォルダーに作る	Create a Hello Ruvo project; without a name, use the current folder
+作成するフォルダー。既にある場合はその中に作る	Folder to create; if it exists, initialize inside it
 型検査後、ウィンドウを開かずに画面を描いてボタンや表示をテストする	After type checking, render the screen without a window and test buttons and text
 変換したファイルと配布用 JavaScript の容量を表示する	Show the size of transformed files and release JavaScript
 型検査と描画を除いたアプリの変換時間を計測する	Measure app transform time, excluding type check and rendering

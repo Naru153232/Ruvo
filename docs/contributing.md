@@ -53,7 +53,7 @@ cargo test --locked -p ruvo-cli --bin ruvo connect_to_avd -- --ignored
 
 ## 画面を使った確認
 
-1. 一時フォルダで `ruvo create demo` を実行し、`cd demo` で移動します。
+1. `examples/counter` を一時フォルダにコピーして移動します。
 2. `ruvo dev macos web` を起動し、「＋」「−」「リセット」で表示値を確かめます。キーボードでフォーカスを移動し、別の大きさでも内容を操作できるか確認します。
 3. 値を変えてから CSS の色と TSX の見出しを順に変えます。値、更新番号、変更対象を確認します。アプリファイルの保存時に Cargo は起動しません。
 4. `src/App.tsx` に一時的に `const invalid: number = "例";` を加え、診断にファイルと場所が出るか確認します。最後に正常だった画面の操作、修正後の表示と状態を確認します。

@@ -50,11 +50,23 @@ fn template_is_portable_and_never_overwritten() {
 
 	assert_eq!(
 		fs::read_to_string(&app).unwrap(),
-		include_str!("../../../examples/counter/src/App.tsx")
+		include_str!("../template/App.tsx")
 	);
 	fs::write(&app, "編集済み").unwrap();
 	assert!(!run(tmp.path(), &["create", "my-app"]).status.success());
 	assert_eq!(fs::read_to_string(app).unwrap(), "編集済み");
+}
+
+/// 名前を渡した init はフォルダーを作り、そこに最小の画面を置く。
+#[test]
+fn init_with_name_creates_the_folder() {
+	let tmp = tempfile::tempdir().unwrap();
+	let output = run(tmp.path(), &["init", "test_ruvo_app"]);
+
+	assert!(output.status.success(), "{output:?}");
+	let app = fs::read_to_string(tmp.path().join("test_ruvo_app/src/App.tsx")).unwrap();
+
+	assert!(app.contains("Hello Ruvo"));
 }
 
 /// 不正なアプリ名はディレクトリ作成前に拒否する。
