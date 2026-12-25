@@ -348,7 +348,7 @@ impl Layouter<'_> {
 	}
 
 	/// 右から左の向きにする。左から右で配置した子を、左右反対の位置へ移す。
-	/// 左右の余白と指定は、反対側にならないように補正する。
+	/// 左右の余白は、並べるときに入れ替えてある。`position: relative` の指定はここで補正する。
 	fn mirror(&mut self, id: NodeId, edges: &Edges, width: f32) {
 		let inner = (width - edges.x()).max(0.0);
 		let frame = edges.side(3) - edges.side(1);
@@ -371,7 +371,6 @@ impl Layouter<'_> {
 						continue;
 					}
 
-					let side = |at: usize| layout.margin[at].map_or(0.0, |m| m.resolve(inner));
 					let inset = |at: usize| layout.inset[at].map(|value| value.resolve(inner));
 					let shifted = match layout.position {
 						Position::Relative => inset(3)
@@ -379,7 +378,7 @@ impl Layouter<'_> {
 							.unwrap_or(0.0),
 						_ => 0.0,
 					};
-					let correction = frame + side(3) - side(1) + 2.0 * shifted;
+					let correction = frame + 2.0 * shifted;
 					let rect = &mut self.node(child).layout.rect;
 
 					rect.x = width - rect.x - rect.width + correction;

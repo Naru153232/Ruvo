@@ -535,3 +535,24 @@ fn reversed_flows_keep_margins_on_their_sides() {
 	);
 	assert_eq!(at("flex-wrap:wrap-reverse")[0], [4.0, 277.0]);
 }
+
+/// 右から左の並びでも、片側だけの `margin: auto` は反対側へ寄せる。値は Chromium と同じ。
+#[test]
+fn single_auto_margins_push_away_in_rtl() {
+	let at = |root: &str, margin: &str| {
+		let root = format!("direction:rtl;{root}");
+		let item = format!("{BOX};margin:0 6px;{margin}");
+
+		place(&root, &[&item])[0][0]
+	};
+
+	for root in [
+		"flex-direction:column",
+		"display:flex",
+		"display:flex;flex-direction:row-reverse",
+		"display:grid",
+	] {
+		assert_eq!(at(root, "margin-left:auto"), 344.0, "{root}");
+		assert_eq!(at(root, "margin-right:auto"), 6.0, "{root}");
+	}
+}

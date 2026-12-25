@@ -13,7 +13,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `:where()` の詳細度は 0。`:is()` と `:not()` は引数のうち最大の詳細度を使う |
 | 部分対応 | `@media` は `width` `height` の `min-` `max-`、`orientation`、`prefers-color-scheme`、`prefers-reduced-motion`、`prefers-contrast`、`platform`。`(400px < width <= 600px)` のような範囲、`and` `or` `not` と括弧の入れ子も使える。読めない条件は警告を出し、成り立たないものとして残りだけで決める |
 | 部分対応 | `filter` と `backdrop-filter`（`blur` `drop-shadow` と色の関数）は Web だけが描く。`blur` と `drop-shadow` はブラウザの `ctx.filter` に従う。`radial-gradient()` は大きさの数値指定が未対応。`background-image: url()` は読むだけで、まだ描かない |
-| 部分対応 | `direction: rtl` は flex、grid、ブロックの子と段落を左右反対に置き、`margin-inline-*` などの始まりと終わりを入れ替える。絶対配置の位置、片側だけの `margin: auto` は未対応 |
+| 部分対応 | `direction: rtl` は flex、grid、ブロックの子と段落を左右反対に置き、`margin-inline-*` などの始まりと終わりを入れ替える。絶対配置の位置は未対応 |
 | 対応 | `position: sticky`（`top` `right` `bottom` `left`）。最も近いスクロールする祖先の余白の内側を基準にし、親の中身の範囲で動く |
 | 部分対応 | `display: inline` は文章の一部になる（箱の背景と余白は描かない）。`inline-block` `inline-flex` `inline-grid` はブロックの中で行に並び、基線でそろい、`text-align` で寄せる。`vertical-align` は未対応 |
 | 対応 | `@supports` の `(プロパティ: 値)`、`selector()`、`not` `and` `or` |
