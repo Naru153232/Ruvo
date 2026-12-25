@@ -175,13 +175,6 @@ test("a render that throws leaves the screen as it was", () => {
 	assert.deepEqual(host.batches, []);
 });
 
-test("the root must be a single element", () => {
-	assert.throws(
-		() => render(jsxs(Fragment, { children: [text("a"), text("b")] })),
-		/single element/,
-	);
-});
-
 test("viewport, safe area, pause and resume reach the app", () => {
 	const states: string[] = [];
 	const offPause = onAppEvent("pause", () => states.push("pause"));

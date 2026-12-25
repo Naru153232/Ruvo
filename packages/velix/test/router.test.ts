@@ -251,3 +251,18 @@ test("直接リンクから先頭を置き換えても、同じタブを重複�
 	assert.equal(router.snapshot().tabs.length, 2);
 	assert.equal(visible().id, home);
 });
+
+test("画面の最初の useEffect から、ほかの画面に遷移できる", () => {
+	/** 表示したらすぐに移動する。 */
+	function Redirect() {
+		useEffect(() => router.replace("/home"), []);
+		return null;
+	}
+	render(jsx(Router, {
+		children: [
+			jsx(Screen, { path: "/", component: Redirect }),
+			jsx(Screen, { path: "/home", component: Page }),
+		],
+	}));
+	assert.equal(router.current, "/home");
+});

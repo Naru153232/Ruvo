@@ -16,6 +16,8 @@ export type MockHost = {
 	/** 画面のツリーを短い文字列にする。 */
 	dump(node?: MockNode | null): string;
 	find(predicate: (node: MockNode) => boolean): MockNode;
+	/** 破棄されていないノードの数。 */
+	count(): number;
 };
 
 /** 代役のホストを globalThis に置く。 */
@@ -56,6 +58,7 @@ export function installMockHost(): MockHost {
 
 			return found;
 		},
+		count: () => nodes.size,
 	};
 	/** id のノードを返す。無ければ失敗。 */
 	const get = (id: number): MockNode => {
@@ -131,7 +134,15 @@ export function installMockHost(): MockHost {
 						host.root = null;
 					}
 				} else if (op === "root") {
-					host.root = get(a);
+					const node = get(a);
+
+					// Engine と同じく、文字列は根にできず、根にした要素は親から外れる。
+					if (node.tag === "#text") {
+						throw new Error("a text node cannot be the root");
+					}
+
+					detach(node);
+					host.root = node;
 				} else {
 					throw new Error(`unknown op ${op}`);
 				}
