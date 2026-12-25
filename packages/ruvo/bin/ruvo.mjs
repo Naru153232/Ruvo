@@ -36,7 +36,7 @@ function packagedBinary() {
 	const name = process.platform === "win32" ? "ruvo.exe" : "ruvo";
 
 	try {
-		return createRequire(import.meta.url).resolve(`@ruvo/cli-${process.platform}-${process.arch}/bin/${name}`);
+		return createRequire(import.meta.url).resolve(`@ruvodev/cli-${process.platform}-${process.arch}/bin/${name}`);
 	} catch {
 		return undefined;
 	}

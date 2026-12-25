@@ -1,5 +1,5 @@
 /**
- * `@ruvo/core`、`@ruvo/cli`、実行した PC 向けの本体を npm に公開する。
+ * `@ruvodev/core`、`@ruvodev/cli`、実行した PC 向けの本体を npm に公開する。
  * `--dry-run` を付けると、公開せずに中身だけを表示する。
  */
 import { spawnSync } from "node:child_process";
@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "")
 const source = join(root, "packages/ruvo");
 const extra = process.argv.includes("--dry-run") ? ["--dry-run"] : [];
 const executable = process.platform === "win32" ? "ruvo.exe" : "ruvo";
-const platform = `@ruvo/cli-${process.platform}-${process.arch}`;
+const platform = `@ruvodev/cli-${process.platform}-${process.arch}`;
 
 /** コマンドを実行し、失敗したら例外にする。 */
 function run(cwd: string, command: string, args: string[], env: NodeJS.ProcessEnv = process.env): void {
@@ -84,7 +84,7 @@ try {
 	chmodSync(join(host, "bin", executable), 0o755);
 
 	const cli = stage(work, "cli", {
-		name: "@ruvo/cli",
+		name: "@ruvodev/cli",
 		description: "Ruvo CLI",
 		type: "module",
 		engines: base.engines,
@@ -98,7 +98,7 @@ try {
 
 	const { bin: _bin, scripts: _scripts, devDependencies: _dev, exports, ...rest } = base;
 	const { "./bin/ruvo.mjs": _launcher, ...modules } = exports;
-	const core = stage(work, "core", { ...rest, name: "@ruvo/core", files: ["src"], exports: modules });
+	const core = stage(work, "core", { ...rest, name: "@ruvodev/core", files: ["src"], exports: modules });
 
 	cpSync(join(source, "src"), join(core, "src"), { recursive: true });
 	copyFileSync(join(source, "README.md"), join(core, "README.md"));

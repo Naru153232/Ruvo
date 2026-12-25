@@ -1,9 +1,9 @@
-# @ruvo/cli
+# @ruvodev/cli
 
 Ruvo の `ruvo` コマンドです。
 
 ```sh
-npm install -g @ruvo/cli
+npm install -g @ruvodev/cli
 ruvo init my-app
 ```
 

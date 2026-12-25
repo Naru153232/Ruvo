@@ -15,10 +15,10 @@ npm に公開する単位を 1 フォルダーずつ置きます。Rust の本�
 
 | npm の名前 | 中身 |
 |---|---|
-| `@ruvo/core` | `ruvo/src`。アプリには `ruvo` の別名で入れる |
-| `@ruvo/cli` | `ruvo` コマンドの起動役 |
-| `@ruvo/cli-<OS>-<CPU>` | ビルド済みの本体。実行した PC の分だけを作る |
+| `@ruvodev/core` | `ruvo/src`。アプリには `ruvo` の別名で入れる |
+| `@ruvodev/cli` | `ruvo` コマンドの起動役 |
+| `@ruvodev/cli-<OS>-<CPU>` | ビルド済みの本体。実行した PC の分だけを作る |
 
-`ruvo init` / `ruvo create` で作るアプリは `"ruvo": "npm:@ruvo/core@<版>"` に依存します。CLI は公開前や `npm install` の前でも動くように、同じ中身を `node_modules/ruvo` に自分で置きます。
+`ruvo init` / `ruvo create` で作るアプリは `"ruvo": "npm:@ruvodev/core@<版>"` に依存します。CLI は公開前や `npm install` の前でも動くように、同じ中身を `node_modules/ruvo` に自分で置きます。
 
 Rust のソースは公開しません。`create-ruvo` はまだ公開しません（`"private": true`）。
