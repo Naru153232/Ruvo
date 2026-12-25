@@ -9,7 +9,7 @@ const cli = resolve(process.env.CARGO_TARGET_DIR ?? "target", "release/ruvo");
 export function buildSample(root: string, os: "ios" | "android", name: string, id: string): string {
 	const dir = join(root, name);
 
-	execFileSync(cli, ["create", dir]);
+	execFileSync(cli, ["init", dir]);
 
 	const sample = name === "denied" ? "notifications" : name;
 	const suffix = os === "android" ? id.match(/\.v(\d+)\./)?.[1].slice(-6) ?? "" : "";

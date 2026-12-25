@@ -53,7 +53,7 @@ function verify(name: string, optedIn: boolean, expected: boolean): void {
 }
 
 try {
-	run(cli, "create", app);
+	run(cli, "init", app);
 	verify("unused", true, false);
 	cpSync("examples/location/src", join(app, "src"), { recursive: true });
 	verify("without-setting", false, true);

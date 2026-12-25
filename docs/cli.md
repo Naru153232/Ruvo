@@ -6,9 +6,8 @@
 
 | 実行例 | 内容 |
 |---|---|
-| `ruvo create my-app` | 新規フォルダに TSX、CSS、SDK 型、厳格な tsconfig、package.json を生成する |
-| `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo create my-app` を呼ぶ（npm への公開前は使えない） |
-| `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリを置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
+| `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo init my-app` を呼ぶ（npm への公開前は使えない） |
+| `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリ(TSX、CSS、SDK 型、厳格な tsconfig、package.json)を置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
 | `ruvo upgrade` | 生成記録と一致する SDK（`node_modules/ruvo`、以前のプロジェクトは `types/ruvo`）をこの CLI の版に合わせる。CLI 本体、`package.json`、アプリの実装は変更しない |
 | `ruvo version` | 実行中のバージョンを表示する |
 | `ruvo doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
@@ -64,7 +63,7 @@ iOS と macOS のアプリを作って動かすには、Xcode を入れた Mac �
 
 足りない道具は、許可を確認してから導入できます。`ruvo path` は、道具の置き場所を許可を得て PATH に追加します。方法は [ツールの導入](use/tool-install.md) を参照してください。
 
-`ruvo create` と `ruvo init` は作成後に同じ診断を行い、足りない項目を表示します。不足があっても作成は成功します。
+`ruvo init` は作成後に同じ診断を行い、足りない項目を表示します。不足があっても作成は成功します。
 
 ## 検査・整形
 
@@ -141,7 +140,7 @@ ruvo language ja     # auto、en、ja を直接指定する
 選択は `~/.ruvo/language`(`RUVO_HOME` があればその下)に保存します。
 `RUVO_LANG` を指定すると、保存した選択より優先します。`--yes`、`--json`、対話できない端末では尋ねません。
 
-`ruvo create` と `ruvo init` が作る画面の文言とコメントも、この表示言語に合わせます。
+`ruvo init` が作る画面の文言とコメントも、この表示言語に合わせます。
 
 端末の言語は `LC_ALL`、`LC_MESSAGES`、OS の表示言語(macOS と Windows)、`LANG` の順に調べます。
 

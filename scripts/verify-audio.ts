@@ -56,7 +56,7 @@ function inspect(app: string): Inspection {
 }
 
 try {
-	execFileSync(cli, ["create", "example"], { cwd: scratch, stdio: "inherit" });
+	execFileSync(cli, ["init", "example"], { cwd: scratch, stdio: "inherit" });
 	writeFileSync(join(project, "src/chime.wav"), silence());
 
 	const playing = inspect(`import { Button } from "ruvo";

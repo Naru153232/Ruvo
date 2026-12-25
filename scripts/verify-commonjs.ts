@@ -67,7 +67,7 @@ export default function App() {
 `;
 
 try {
-	execFileSync(cli, ["create", project]);
+	execFileSync(cli, ["init", project]);
 
 	// module.exports に関数を入れ、名前付きの値も足すパッケージ。別のファイルを require する。
 	write("node_modules/sum/package.json", JSON.stringify({ main: "./index.js" }));

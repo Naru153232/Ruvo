@@ -77,7 +77,7 @@ function modules(): string[] {
 }
 
 try {
-	execFileSync(cli, ["create", project], { stdio: "pipe" });
+	execFileSync(cli, ["init", project], { stdio: "pipe" });
 
 	// 絵柄ごとにファイルを分け、入口で公開し直すパッケージ。
 	describe("split-icons", "./index.js");

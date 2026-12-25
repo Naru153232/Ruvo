@@ -30,7 +30,7 @@ SVG を部品として配る、React、Preact、Solid 向けのパッケージ�
 
 ## 以前に作ったプロジェクト
 
-`ruvo create` で作ったプロジェクトは、そのままで使えます。`types/ruvo` がある以前のプロジェクトは `ruvo upgrade` で型を更新してから、`tsconfig.json` の `compilerOptions` に次を足します。
+`ruvo init` で作ったプロジェクトは、そのままで使えます。`types/ruvo` がある以前のプロジェクトは `ruvo upgrade` で型を更新してから、`tsconfig.json` の `compilerOptions` に次を足します。
 
 ```json
 {

@@ -261,7 +261,7 @@ Specify the app directory	アプリのディレクトリを指定してくださ
 {} does not exist. Point --root to the app	{} がありません。--root でアプリを指定してください
 Cannot start TypeScript. Check Node.js and npm install	TypeScript を起動できません。Node.js と npm install を確認してください
 Check passed • {} modules, {} CSS files	検査成功 • モジュール {} 件、CSS {} 件
-This project has no SDK record. Use a project made with ruvo create / init	このプロジェクトには SDK の生成記録がありません。ruvo create / init で作成したプロジェクトを指定してください
+This project has no SDK record. Use a project made with ruvo init	このプロジェクトには SDK の生成記録がありません。ruvo init で作成したプロジェクトを指定してください
 Updated types/ruvo to SDK {}	types/ruvo を SDK {} に更新しました
 Install TypeScript with npm install	npm install で TypeScript を導入してください
 Cannot start Node.js	Node.js を起動できません
@@ -373,7 +373,6 @@ Save the screen after the actions to a new PNG	操作後の画面を新規 PNG �
 Use only a headless host already set up	setup 済みの headless ホストだけを使う
 Output results and diagnostics as JSON	結果と診断を JSON で出力する
 Location of the Ruvo source (default: where this ruvo was built)	Ruvo のソースの場所（省略時は、この ruvo をビルドした場所）
-Create a Hello Ruvo project in a new folder	新しいフォルダーに Hello Ruvo のプロジェクトを作成する
 Create a Hello Ruvo project; without a name, use the current folder	Hello Ruvo のプロジェクトを作成する。名前を省くと今いるフォルダーに作る
 Folder to create; if it exists, initialize inside it	作成するフォルダー。既にある場合はその中に作る
 After type checking, render the screen without a window and test buttons and text	型検査後、ウィンドウを開かずに画面を描いてボタンや表示をテストする
@@ -479,8 +478,8 @@ Reusing the previously built native code ({})	前回のネイティブコード�
 {} has no distribution host	{} には配布ホストがありません
 Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	{} のローカルビルドには --format {valid} を使用してください。ストア向けの AAB・IPA と配布証明書による署名は未対応です
 --release produces aab for Android and ipa for iOS	--release の形式は Android が aab、iOS が ipa です
-tsconfig.json is missing. Point to a project created with ruvo create / init	tsconfig.json がありません。ruvo create / init で作成したプロジェクトを指定してください
-package.json does not depend on ruvo. Point to a project created with ruvo create / init	package.json の依存に ruvo がありません。ruvo create / init で作成したプロジェクトを指定してください
+tsconfig.json is missing. Point to a project created with ruvo init	tsconfig.json がありません。ruvo init で作成したプロジェクトを指定してください
+package.json does not depend on ruvo. Point to a project created with ruvo init	package.json の依存に ruvo がありません。ruvo init で作成したプロジェクトを指定してください
 A ruvo installed by npm is not replaced. Run npm install ruvo@npm:@ruvodev/core@{}	npm で入れた ruvo は置き換えません。npm install ruvo@npm:@ruvodev/core@{version} を実行してください
 Updated node_modules/ruvo to SDK {}. Also set ruvo in package.json to npm:@ruvodev/core@{}	node_modules/ruvo を SDK {version} に更新しました。package.json の ruvo も npm:@ruvodev/core@{version} にしてください
 Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {} • 音声 {} • 動画 {} • SVG {} • WebSocket {}

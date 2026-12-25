@@ -42,7 +42,7 @@ if (process.platform !== "win32") {
 		});
 
 		check(result.status === 0, `create-ruvo が失敗しました: ${result.stderr}`);
-		check(result.stdout.trim() === "create my-app", "ruvo create に名前が渡っていません");
+		check(result.stdout.trim() === "init my-app", "ruvo init に名前が渡っていません");
 	} finally {
 		rmSync(work, { recursive: true, force: true });
 	}

@@ -7,7 +7,7 @@ cli="${CARGO_TARGET_DIR:-target}/release/ruvo"
 work=$(mktemp -d "${TMPDIR:-/tmp}/ruvo-check.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 app="$work/example"
-"$cli" create "$app"
+"$cli" init "$app"
 if [ "$#" -eq 0 ]; then
 	set -- web
 fi

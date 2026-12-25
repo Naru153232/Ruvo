@@ -31,7 +31,7 @@ export default function App() {
 `;
 
 try {
-	run("create", app);
+	run("init", app);
 
 	const plain = inspect("", `import { Text } from "ruvo";
 /** 権限を使わない。 */

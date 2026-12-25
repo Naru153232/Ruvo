@@ -71,7 +71,7 @@ const css = `/* url(ignored.png) はコメントなので書き換えない */
 `;
 
 try {
-	execFileSync(cli, ["create", project]);
+	execFileSync(cli, ["init", project]);
 	write("images/tile.png", pixel);
 	write("styles/app.css", css);
 	write("src/App.tsx", app.replace("./styles", "../styles"));

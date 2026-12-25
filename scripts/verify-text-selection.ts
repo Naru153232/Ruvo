@@ -53,7 +53,7 @@ function drag(path: string, selected: string): void {
 }
 
 try {
-	execFileSync(cli, ["create", project], { stdio: "pipe" });
+	execFileSync(cli, ["init", project], { stdio: "pipe" });
 	writeFileSync(join(project, "src/app.css"), css);
 	writeFileSync(join(project, "src/App.tsx"), app);
 

@@ -1867,7 +1867,7 @@ Cargo、Gradleなどを毎回手動操作することなく、
 ## 23.1 プロジェクト作成
 
 ```bash
-ruvo create my-app
+ruvo init my-app
 ```
 
 以下を自動実行してください。
@@ -3516,7 +3516,7 @@ Phase 5でアニメーションを完成させてください。
 
 ## 開発環境
 
-- ruvo createでプロジェクトを作成できる
+- ruvo initでプロジェクトを作成できる
 - ruvo dev macosでアプリを起動できる
 - ruvo dev webでブラウザを起動できる
 - CSS変更が自動反映される
@@ -3612,7 +3612,7 @@ Phase 5でアニメーションを完成させてください。
 開発者は以下のコマンドでプロジェクトを作成します。
 
 ```bash
-ruvo create my-app
+ruvo init my-app
 
 cd my-app
 ```

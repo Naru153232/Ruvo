@@ -103,7 +103,7 @@ function snapshots(): void {
 }
 
 try {
-	execFileSync(cli, ["create", project]);
+	execFileSync(cli, ["init", project]);
 
 	const entry = join(project, "src/App.tsx");
 	const original = readFileSync(entry, "utf8");

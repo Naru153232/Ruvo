@@ -88,7 +88,7 @@ export function check(title: string, body: (draw: (tsx: string, css: string) => 
 	};
 
 	try {
-		execFileSync(cli, ["create", project], { stdio: "inherit" });
+		execFileSync(cli, ["init", project], { stdio: "inherit" });
 		body(draw);
 		console.log(`${title}: ${count} 画面の確認に成功しました`);
 	} finally {

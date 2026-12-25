@@ -104,7 +104,7 @@ async function measure(name, command, args) {
 
 try {
 	await measure("cli", "cargo", ["build", "--release", "--locked", "-p", "ruvo-cli"]);
-	execFileSync(cli, ["create", project], { env });
+	execFileSync(cli, ["init", project], { env });
 
 	for (const host of platforms) {
 		await measure("setup-" + host, cli, ["setup", host]);
