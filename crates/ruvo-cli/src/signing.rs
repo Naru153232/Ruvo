@@ -1,4 +1,6 @@
-//! `ruvo build --release` の署名の指定を、環境変数と設定から集めて確かめる。
+//! 配布用の署名の指定を、環境変数と設定から集めて確かめる。
+//!
+//! iOS と Android は `--release` で、macOS と Windows は指定があるときに `ruvo build` で署名する。
 //!
 //! 合言葉は環境変数の名前だけを持ち回り、値は読み取らず、引数にも出力にも出さない。
 
@@ -42,6 +44,40 @@ pub struct IosRelease {
 	/// 拡張機能を持つアプリだけが必要とする。
 	pub widget_profile: Option<PathBuf>,
 	pub build_number: u32,
+}
+
+/// macOS と Windows の署名。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DesktopSigning {
+	Macos(String),
+	Windows(String),
+}
+
+impl DesktopSigning {
+	/// 指定がなければ何もしない。形の誤りは、ビルドの前に知らせる。
+	pub fn resolve(platform: Platform, config: &Config) -> Result<Option<Self>> {
+		Ok(match platform {
+			Platform::Macos => {
+				value("RUVO_MACOS_IDENTITY", &config.signing.macos.identity).map(Self::Macos)
+			}
+			Platform::Windows => value(
+				"RUVO_WINDOWS_THUMBPRINT",
+				&config.signing.windows.thumbprint,
+			)
+			.map(|text| {
+				// 証明書の画面からコピーすると、空白が入る。
+				let thumbprint: String = text.split_whitespace().collect();
+
+				ensure!(
+					thumbprint.len() == 40 && thumbprint.bytes().all(|c| c.is_ascii_hexdigit()),
+					"signing.windows.thumbprint must be the 40 hex digits of the certificate thumbprint"
+				);
+				Ok(Self::Windows(thumbprint))
+			})
+			.transpose()?,
+			_ => None,
+		})
+	}
 }
 
 /// 環境変数を優先し、なければ設定の値を使う。空の値は指定がないとみなす。
