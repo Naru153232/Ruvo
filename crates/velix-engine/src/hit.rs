@@ -4,6 +4,7 @@ use velix_platform::{NodeId, Point, Rect, Viewport};
 
 use crate::containing::ancestors;
 use crate::css::style::{Display, Overflow};
+use crate::paint::boxes::{clip_shape, outer_shape};
 use crate::paint::stacking::{Layer, Stacking, is_fixed_to_screen};
 use crate::paint::{fixed_origin, stretch};
 use crate::selection::TextPoint;
@@ -63,9 +64,7 @@ fn shift(point: Point, x: f32, y: f32) -> Point {
 
 /// 端より先へ引いて伸ばした中身の上の点を、伸ばす前の位置に戻す。
 fn unstretch(node: &Node, point: Point) -> Option<Point> {
-	let rect = node.layout.rect;
-
-	match stretch(node, Rect::new(0.0, 0.0, rect.width, rect.height)) {
+	match stretch(node, own_rect(node)) {
 		Some(matrix) => Some(matrix.invert()?.apply(point)),
 		None => Some(point),
 	}
@@ -195,21 +194,23 @@ impl Search<'_> {
 	}
 }
 
-/// 要素の左上からの位置が、枠の中かを返す。
+/// 要素の左上からの位置が、枠の中かを返す。丸めた角の外は含まない。
 fn is_inside(node: &Node, point: Point) -> bool {
+	outer_shape(&node.style, own_rect(node)).contains(point)
+}
+
+/// 自分の左上を原点とする枠を返す。
+fn own_rect(node: &Node) -> Rect {
 	let rect = node.layout.rect;
 
-	Rect::new(0.0, 0.0, rect.width, rect.height).contains(point)
+	Rect::new(0.0, 0.0, rect.width, rect.height)
 }
 
 /// 要素の左上からの位置を、中身の座標での位置にする。切り抜きの外なら `None`。
 fn enter(node: &Node, point: Point) -> Option<Point> {
-	let rect = node.layout.rect;
-	let [clips_x, clips_y] = node.style.layout.clip_axes();
-	let outside_x = clips_x && !(0.0..rect.width).contains(&point.x);
-	let outside_y = clips_y && !(0.0..rect.height).contains(&point.y);
+	let clip = clip_shape(&node.style, own_rect(node));
 
-	if outside_x || outside_y {
+	if clip.is_some_and(|shape| !shape.contains(point)) {
 		return None;
 	}
 

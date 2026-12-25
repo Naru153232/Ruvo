@@ -161,9 +161,9 @@ impl Layouter<'_> {
 			.unwrap_or(inner + edges.y())
 			.clamp(constraint.min_height, constraint.max_height);
 
-		self.node(id).layout.extent = Size {
-			width: (reach.width + edges.padding[1]).max(constraint.width - edges.border[1]),
-			height: (reach.height + edges.padding[2]).max(height - edges.border[2]),
+		self.node(id).layout.flow = Size {
+			width: reach.width + edges.padding[1],
+			height: reach.height + edges.padding[2],
 		};
 		Output {
 			height,

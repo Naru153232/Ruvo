@@ -156,6 +156,31 @@ impl RoundedRect {
 	pub fn is_sharp(&self) -> bool {
 		(self.radii.iter()).all(|radius| radius.width <= 0.0 || radius.height <= 0.0)
 	}
+
+	/// 点を含むかを返す。丸めた角の外、右端、下端は含まない。
+	pub fn contains(&self, point: Point) -> bool {
+		if !self.rect.contains(point) {
+			return false;
+		}
+
+		let left = point.x - self.rect.x;
+		let top = point.y - self.rect.y;
+		let right = self.rect.right() - point.x;
+		let bottom = self.rect.bottom() - point.y;
+		// 角ごとに、点から縦と横の辺までの距離を並べる。
+		let corners = [(left, top), (right, top), (right, bottom), (left, bottom)];
+
+		(self.radii.iter().zip(corners)).all(|(radius, (across, down))| {
+			if across >= radius.width || down >= radius.height {
+				return true;
+			}
+
+			let x = 1.0 - across / radius.width;
+			let y = 1.0 - down / radius.height;
+
+			x * x + y * y <= 1.0
+		})
+	}
 }
 
 impl Color {
@@ -261,6 +286,25 @@ impl Transform {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// だ円の角の外側の点を、含まないと判定することを確認する。
+	#[test]
+	fn rounded_rects_exclude_their_corners() {
+		let mut shape = RoundedRect::from(Rect::new(10.0, 10.0, 100.0, 40.0));
+		let contains = |shape: &RoundedRect, x, y| shape.contains(Point { x, y });
+
+		assert!(contains(&shape, 10.0, 10.0));
+		assert!(!contains(&shape, 110.0, 20.0));
+
+		shape.radii[1] = Size {
+			width: 40.0,
+			height: 20.0,
+		};
+		assert!(contains(&shape, 11.0, 11.0));
+		assert!(!contains(&shape, 105.0, 13.0));
+		assert!(contains(&shape, 80.0, 13.0));
+		assert!(contains(&shape, 109.0, 29.0));
+	}
 
 	/// 逆変換をかけると元の点に戻ることを確認する。
 	#[test]
