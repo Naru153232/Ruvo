@@ -1,10 +1,11 @@
 //! `position: sticky` の位置。配置した位置を覚えておき、スクロールに合わせて枠をずらす。
 //! 枠そのものを動かすので、描画と当たり判定は同じ位置を使う。
 
-use velix_platform::{NodeId, Point, Rect, Size};
+use velix_platform::{NodeId, Point, Rect};
 
 use crate::css::style::Position;
 use crate::css::value::Length;
+use crate::overflow::Bounds;
 use crate::tree::{Node, Tree};
 
 /// ずらす前の位置と、ずらした後の位置。
@@ -126,48 +127,52 @@ fn stick(tree: &mut Tree, id: NodeId, scroller: NodeId, origin: Point) {
 	let (rect, style) = (node.layout.rect, &node.style.layout);
 	let view = &tree.nodes[&scroller];
 	let container = &tree.nodes[&parent];
-	let whole = |node: &Node| Size {
-		width: node.layout.rect.width - node.style.layout.border[1],
-		height: node.layout.rect.height - node.style.layout.border[2],
+	// 枠線の内側の範囲。
+	let inside = |node: &Node| {
+		let Rect { width, height, .. } = node.layout.rect;
+		let frame = Rect::new(0.0, 0.0, width, height);
+
+		Bounds::new(frame.inset(node.style.layout.border_insets()))
 	};
 	// スクロールする要素の子は、スクロールして見せる範囲の中を動く。
 	let room = match parent == scroller {
 		true => container.layout.extent,
-		false => whole(container),
+		false => inside(container),
 	};
-	let edges =
-		|node: &Node, side: usize| node.style.layout.border[side] + node.layout.padding[side];
-	let width = room.width - container.layout.padding[1] - edges(container, 3);
+	let padding = container.layout.padding;
+	let width = room.right - room.left - padding[1] - padding[3];
 	let margin = |side: usize| style.margin[side].map_or(0.0, |margin| margin.resolve(width));
-	let axis = |start: usize, end: usize, item: [f32; 3], lengths: [f32; 3]| {
+	let axis = |start: usize, end: usize, item: [f32; 3], seen: [f32; 3], room: [f32; 2]| {
 		let [origin, at, size] = item;
-		let [scrolled, view_length, room_length] = lengths;
+		let [scrolled, from, to] = seen;
 
 		Axis {
 			inset: [style.inset[start], style.inset[end]],
 			item: [origin + at, origin + at + size],
 			view: [
-				scrolled + edges(view, start),
-				scrolled + view_length - view.layout.padding[end],
+				scrolled + from + view.layout.padding[start],
+				scrolled + to - view.layout.padding[end],
 			],
 			room: [
-				origin + edges(container, start) + margin(start),
-				origin + room_length - container.layout.padding[end] - margin(end),
+				origin + room[0] + padding[start] + margin(start),
+				origin + room[1] - padding[end] - margin(end),
 			],
 		}
 	};
-	let (seen, scroll) = (whole(view), view.layout.scroll);
+	let (seen, scroll) = (inside(view), view.layout.scroll);
 	let x = axis(
 		3,
 		1,
 		[origin.x, rect.x, rect.width],
-		[scroll.x, seen.width, room.width],
+		[scroll.x, seen.left, seen.right],
+		[room.left, room.right],
 	);
 	let y = axis(
 		0,
 		2,
 		[origin.y, rect.y, rect.height],
-		[scroll.y, seen.height, room.height],
+		[scroll.y, seen.top, seen.bottom],
+		[room.top, room.bottom],
 	);
 	let applied = Point {
 		x: rect.x + x.shift(),

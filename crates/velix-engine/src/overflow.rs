@@ -3,19 +3,19 @@
 //! 配置が終わった後に木を一度たどる。変形は配置に影響しないが、はみ出しには影響するので、
 //! 配置し直さなかったときも調べ直す。決め方は docs/decisions/scroll-range.md。
 
-use velix_platform::{NodeId, Point, Rect, Size, Transform};
+use velix_platform::{NodeId, Point, Rect, Transform};
 
 use crate::containing::Basis;
-use crate::css::style::Display;
+use crate::css::style::{Direction, Display, Style, Wrap};
 use crate::tree::{Node, Tree};
 
 /// 四角形を囲む範囲。
-#[derive(Debug, Clone, Copy)]
-struct Bounds {
-	left: f32,
-	top: f32,
-	right: f32,
-	bottom: f32,
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Bounds {
+	pub left: f32,
+	pub top: f32,
+	pub right: f32,
+	pub bottom: f32,
 }
 
 /// 位置の基準になる祖先をまだ見つけていない要素のはみ出し。
@@ -28,8 +28,8 @@ struct Escaped {
 struct Search<'a> {
 	tree: &'a Tree,
 	escaped: Vec<Escaped>,
-	/// スクロールする要素の、中身の右下。
-	extents: Vec<(NodeId, Size)>,
+	/// スクロールする要素が見せる範囲。
+	extents: Vec<(NodeId, Bounds)>,
 }
 
 /// スクロールする要素の `extent` を求め直す。1つでも変わったら `true`。
@@ -60,7 +60,7 @@ pub fn update(tree: &mut Tree) -> bool {
 
 impl Bounds {
 	/// 四角形と同じ範囲を作る。
-	fn new(rect: Rect) -> Self {
+	pub fn new(rect: Rect) -> Self {
 		Self {
 			left: rect.x,
 			top: rect.y,
@@ -70,12 +70,21 @@ impl Bounds {
 	}
 
 	/// 両方を囲む範囲を返す。
-	fn union(self, other: Self) -> Self {
+	pub fn union(self, other: Self) -> Self {
 		Self {
 			left: self.left.min(other.left),
 			top: self.top.min(other.top),
 			right: self.right.max(other.right),
 			bottom: self.bottom.max(other.bottom),
+		}
+	}
+
+	/// `center` の2倍の位置を軸に、左右を裏返す。
+	pub fn mirror(self, center: f32) -> Self {
+		Self {
+			left: center - self.right,
+			right: center - self.left,
+			..self
 		}
 	}
 
@@ -126,6 +135,26 @@ impl Bounds {
 	}
 }
 
+/// 横と縦のそれぞれで、右端と下端を始まりとして、左と上へスクロールするかを返す。
+fn starts_at_end(style: &Style) -> [bool; 2] {
+	let (layout, rtl) = (&style.layout, style.text.rtl);
+
+	if layout.display != Display::Flex {
+		return [rtl, false];
+	}
+
+	let main = matches!(
+		layout.direction,
+		Direction::RowReverse | Direction::ColumnReverse
+	);
+	let cross = layout.wrap == Wrap::WrapReverse;
+
+	match layout.is_row() {
+		true => [rtl != main, cross],
+		false => [rtl != cross, main],
+	}
+}
+
 impl Search<'_> {
 	/// 要素と子孫が占める範囲を、変形した後の、枠の左上を原点とする座標で返す。
 	/// 外側の要素を位置の基準にする子孫は含めず、`escaped` に残す。
@@ -137,10 +166,20 @@ impl Search<'_> {
 		let padding_box = Bounds::new(frame.inset(style.layout.border_insets()));
 		let first = self.escaped.len();
 		let scrolls = style.layout.scrolls() || Some(id) == tree.root;
+		let [from_right, from_bottom] = starts_at_end(style);
 		let mut content = text_bounds(node);
 		let mut add = |bounds: Bounds| {
-			// 左か上へ完全に外れたものは、スクロールしても見えない。
-			if scrolls && (bounds.right <= padding_box.left || bounds.bottom <= padding_box.top) {
+			let outside_x = match from_right {
+				true => bounds.left >= padding_box.right,
+				false => bounds.right <= padding_box.left,
+			};
+			let outside_y = match from_bottom {
+				true => bounds.top >= padding_box.bottom,
+				false => bounds.bottom <= padding_box.top,
+			};
+
+			// 始まりより手前へ完全に外れたものは、スクロールしても見えない。
+			if scrolls && (outside_x || outside_y) {
 				return;
 			}
 
@@ -180,16 +219,27 @@ impl Search<'_> {
 		}
 
 		if scrolls {
-			let reach = content.map_or(Size::default(), |content| Size {
-				width: content.right,
-				height: content.bottom,
-			});
-			let extent = Size {
-				width: layout.flow.width.max(padding_box.right).max(reach.width),
-				height: (layout.flow.height)
-					.max(padding_box.bottom)
-					.max(reach.height),
+			let [top, right, bottom, left] = layout.padding;
+			let flow = Bounds {
+				left: layout.flow.left - left,
+				top: layout.flow.top - top,
+				right: layout.flow.right + right,
+				bottom: layout.flow.bottom + bottom,
 			};
+			let mut extent = content.map_or(flow, |content| content.union(flow));
+
+			extent = extent.union(padding_box);
+
+			// 始まりより手前は見せない。
+			match from_right {
+				true => extent.right = padding_box.right,
+				false => extent.left = padding_box.left,
+			}
+
+			match from_bottom {
+				true => extent.bottom = padding_box.bottom,
+				false => extent.top = padding_box.top,
+			}
 
 			self.extents.push((id, extent));
 		}

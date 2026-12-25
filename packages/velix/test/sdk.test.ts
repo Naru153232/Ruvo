@@ -233,7 +233,9 @@ test("values keep their type and handler names match the engine's event names", 
 	assert.ok(
 		host.batches[0]!.some((op) => op[0] === "prop" && op[2] === "tabIndex" && op[3] === 2),
 	);
-	host.emit(host.root!.id, "longpress", { x: 0, y: 0 });
+	// 長押しのハンドラーがあれば、続くクリックを止めるよう Engine に伝える。
+	assert.equal(host.emit(host.root!.id, "longpress", { x: 0, y: 0 }), "heard");
+	assert.equal(host.emit(host.root!.id, "contextmenu", { x: 0, y: 0 }), undefined);
 	host.emit(host.root!.id, "keydown", { key: "a" });
 	assert.deepEqual(seen, ["longpress", "a"]);
 });

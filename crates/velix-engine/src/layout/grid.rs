@@ -11,7 +11,7 @@ mod tracks;
 
 use std::rc::Rc;
 
-use velix_platform::{NodeId, Rect, Size};
+use velix_platform::{NodeId, Rect};
 
 use self::placement::Span;
 use self::plan::{Plan, Positions, Room};
@@ -22,6 +22,7 @@ use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_w
 
 use crate::css::style::{Align, Justify, LayoutStyle, Style};
 use crate::css::value::Length;
+use crate::overflow::Bounds;
 
 /// 並べている途中の子。
 struct Child {
@@ -161,10 +162,7 @@ impl Layouter<'_> {
 			.unwrap_or(inner + edges.y())
 			.clamp(constraint.min_height, constraint.max_height);
 
-		self.node(id).layout.flow = Size {
-			width: reach.width + edges.padding[1],
-			height: reach.height + edges.padding[2],
-		};
+		self.node(id).layout.flow = reach;
 		Output {
 			height,
 			baseline: baseline.unwrap_or(height),
@@ -451,11 +449,13 @@ impl Layouter<'_> {
 		children: &[Child],
 		[columns, rows]: [&Positions; 2],
 		edges: &Edges,
-	) -> (Size, Option<f32>) {
+	) -> (Bounds, Option<f32>) {
 		// 子のない列や行にもスクロールできるように、列と行の終わりも含める。
-		let mut reach = Size {
-			width: edges.side(3) + columns.end(),
-			height: edges.side(0) + rows.end(),
+		let mut reach = Bounds {
+			left: edges.side(3),
+			top: edges.side(0),
+			right: edges.side(3) + columns.end(),
+			bottom: edges.side(0) + rows.end(),
 		};
 		let mut first: Option<((usize, bool, usize), f32)> = None;
 
@@ -483,8 +483,7 @@ impl Layouter<'_> {
 			);
 			let end = self.finish_item(id, child.item, layout, (rect, own), inner);
 
-			reach.width = reach.width.max(end.width);
-			reach.height = reach.height.max(end.height);
+			reach = reach.union(end);
 			let aligned = child.shares_baseline(style);
 			let key = (child.area[1].start, !aligned, child.area[0].start);
 

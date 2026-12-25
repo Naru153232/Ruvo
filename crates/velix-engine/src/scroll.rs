@@ -15,7 +15,7 @@ use velix_platform::{
 use crate::containing::scrollers;
 use crate::css::style::Overflow;
 use crate::engine::Engine;
-use crate::hit::{hit, scroll_range};
+use crate::hit::{ScrollRange, hit, scroll_range};
 
 pub use bars::Bar;
 use overscroll::Pull;
@@ -188,6 +188,26 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
+	/// 慣性で動いている要素と、端から戻っている途中の要素を返す。
+	pub(crate) fn moving_scrollers(&self) -> [Option<NodeId>; 2] {
+		let scrolling = &self.input.scrolling;
+		let flung = scrolling.fling.as_ref().and_then(|fling| {
+			self.tree.get(fling.target)?;
+
+			// 内側が端に着いていれば、動いているのは余りを受け取る外側になる。
+			scrollers(&self.tree, fling.target).find(|id| {
+				let (new, _) = self.scroll_step(*id, fling.velocity);
+
+				new != self.tree.nodes[id].layout.scroll
+			})
+		});
+		let returning = (scrolling.pull.as_ref())
+			.filter(|pull| pull.is_returning())
+			.map(Pull::target);
+
+		[flung, returning]
+	}
+
 	/// 時刻に合わせてスクロールを進める。
 	pub(crate) fn advance_scroll(&mut self, now: Time) {
 		self.fling(now);
@@ -242,7 +262,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return None;
 		}
 
-		let is_scrollable = |id: &NodeId| self.user_range(*id) != Point::default();
+		let is_scrollable = |id: &NodeId| self.user_range(*id).size() != Point::default();
 		let target = scrollers(&self.tree, target).find(is_scrollable)?;
 
 		Some(Drag { target, axis })
@@ -252,7 +272,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn locked_axis(&self, target: NodeId, travel: Point) -> Axis {
 		let (x, y) = (travel.x.abs(), travel.y.abs());
 		let diagonal = x < y * LOCK_RATIO && y < x * LOCK_RATIO;
-		let mut ranges = scrollers(&self.tree, target).map(|id| self.user_range(id));
+		let mut ranges = scrollers(&self.tree, target).map(|id| self.user_range(id).size());
 		let inner = ranges.find(|range| *range != Point::default());
 
 		match inner {
@@ -272,32 +292,33 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		moves || self.pull_target(target, delta).is_some()
 	}
 
-	/// 操作で動かせる最大の量を返す。`overflow: hidden` の要素は操作では動かない。
-	fn user_range(&self, id: NodeId) -> Point {
-		let range = scroll_range(&self.tree, id, &self.viewport);
+	/// 操作で動かせる範囲を返す。`overflow: hidden` の要素は操作では動かない。
+	fn user_range(&self, id: NodeId) -> ScrollRange {
+		let mut range = scroll_range(&self.tree, id, &self.viewport);
 		let style = &self.tree.nodes[&id].style.layout;
-		let allow = |overflow, range: f32| match overflow {
-			Overflow::Scroll => range,
-			_ => 0.0,
-		};
 
-		Point {
-			x: allow(style.overflow_x, range.x),
-			y: allow(style.overflow_y, range.y),
+		if style.overflow_x != Overflow::Scroll {
+			(range.min.x, range.max.x) = (0.0, 0.0);
 		}
+
+		if style.overflow_y != Overflow::Scroll {
+			(range.min.y, range.max.y) = (0.0, 0.0);
+		}
+
+		range
 	}
 
 	/// スクロールした後の位置と、使わなかった移動量を返す。
 	pub(crate) fn scroll_step(&self, id: NodeId, delta: Point) -> (Point, Point) {
-		let range = self.user_range(id);
+		let ScrollRange { min, max } = self.user_range(id);
 		let now = self.tree.nodes[&id].layout.scroll;
-		let step = |now: f32, delta: f32, max: f32| {
-			if max <= 0.0 {
+		let step = |now: f32, delta: f32, min: f32, max: f32| {
+			if max <= min {
 				return (now, delta);
 			}
 
 			let wanted = now + delta;
-			let new = wanted.clamp(0.0, max);
+			let new = wanted.clamp(min, max);
 
 			// 端に着いていなければ、足し算の丸めの誤差を余りにしない。
 			match new == wanted {
@@ -305,7 +326,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				false => (new, wanted - new),
 			}
 		};
-		let (x, y) = (step(now.x, delta.x, range.x), step(now.y, delta.y, range.y));
+		let x = step(now.x, delta.x, min.x, max.x);
+		let y = step(now.y, delta.y, min.y, max.y);
 
 		(Point { x: x.0, y: y.0 }, Point { x: x.1, y: y.1 })
 	}
@@ -334,10 +356,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub(crate) fn scroll_node(&mut self, id: NodeId, by: Point) {
 		let range = scroll_range(&self.tree, id, &self.viewport);
 		let old = self.tree.nodes[&id].layout.scroll;
-		let new = Point {
-			x: (old.x + by.x).clamp(0.0, range.x),
-			y: (old.y + by.y).clamp(0.0, range.y),
-		};
+		let new = range.clamp(zip(old, by, |old, by| old + by));
 
 		if new != old {
 			self.set_scroll(id, new);
@@ -365,7 +384,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for id in scrolled.map(|(id, _)| *id).collect::<Vec<_>>() {
 			let range = scroll_range(&self.tree, id, &self.viewport);
 			let node = self.tree.nodes.get_mut(&id).expect("確認済み");
-			let new = zip(node.layout.scroll, range, f32::min);
+			let new = range.clamp(node.layout.scroll);
 
 			if new != node.layout.scroll {
 				node.layout.scroll = new;
@@ -617,7 +636,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// キーで動かす要素を返す。端に着いた要素しかなければ、その一番内側を返す。
 	fn key_target(&self, start: NodeId, direction: Point) -> Option<NodeId> {
 		let is_scrollable = |id: &NodeId| {
-			let range = self.user_range(*id);
+			let range = self.user_range(*id).size();
 
 			range.x * direction.x.abs() + range.y * direction.y.abs() > 0.0
 		};
@@ -646,13 +665,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				x: size.width * PAGE,
 				y: size.height * PAGE,
 			},
-			Unit::End => range,
+			Unit::End => range.size(),
 		};
 		let by = zip(direction, amount, |direction, amount| direction * amount);
-		let to = Point {
-			x: (from.x + by.x).clamp(0.0, range.x),
-			y: (from.y + by.y).clamp(0.0, range.y),
-		};
+		let to = range.clamp(zip(from, by, |from, by| from + by));
 
 		self.stop_scroll();
 

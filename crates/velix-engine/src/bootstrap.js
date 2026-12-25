@@ -305,7 +305,10 @@ function installVelixRuntime(provideModules) {
 	/** Engineが呼ぶ関数。引数と戻り値は文字列。 */
 	global.__velixHost = {
 		...provideModules(modules, load, guard, isBrowser ? addLog : null),
-		/** イベントを配り、アプリが処理したら `"true"` を返す。 */
+		/**
+		 * イベントを配り、アプリが処理したら `"true"` を返す。
+		 * 長押しとメニューは、処理を止めなくてもハンドラーが動いたら `"heard"` を返す。
+		 */
 		event(json) {
 			const { now, id, type, payload } = JSON.parse(json);
 
@@ -336,12 +339,12 @@ function installVelixRuntime(provideModules) {
 				early = [...early.slice(-7), [type, payload]];
 			}
 
-			let handled = false;
+			let response;
 
 			guard(() => {
-				handled = handler?.(id, type, payload) === true;
+				response = handler?.(id, type, payload);
 			});
-			return String(handled);
+			return response === "heard" ? response : String(response === true);
 		},
 		/** 時刻を進め、時刻になったタイマーを動かす。 */
 		tick(now) {

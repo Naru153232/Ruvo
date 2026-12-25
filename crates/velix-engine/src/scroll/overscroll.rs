@@ -34,6 +34,11 @@ pub(super) struct Pull {
 }
 
 impl Pull {
+	/// 引いている要素を返す。
+	pub(super) fn target(&self) -> NodeId {
+		self.target
+	}
+
 	/// 表示のずれを返す。
 	pub(super) fn by(&self) -> Point {
 		self.by
@@ -104,7 +109,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		scrollers(&self.tree, target).find_map(|id| {
-			let range = self.user_range(id);
+			let range = self.user_range(id).size();
 			let rest = zip(rest, range, |rest, range| match range > 0.0 {
 				true => rest,
 				false => 0.0,

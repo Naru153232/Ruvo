@@ -314,6 +314,8 @@ fn visible_gestures_still_fire_once() {
 		v.commit([['create',1,'view'],['create',2,'button'],['insert',1,2,null],['root',1]]);
 		v.onEvent((id, type) => {
 			if (type === 'click' || type === 'longpress') console.log(type);
+			// SDK は、長押しのハンドラーが動いたことをこう伝える。
+			return type === 'longpress' ? 'heard' : undefined;
 		});
 	"#;
 

@@ -143,12 +143,17 @@ function pathTo(id: number, instance: Instance): HostInstance[] | null {
 /** 利用者の操作として、端末の操作を一度だけ許すイベント。 */
 const PRESSES: readonly string[] = ["click", "longpress", "contextmenu"];
 
+/** 押し続けている間に届き、ハンドラーが動いたら続くクリックを止めるイベント。 */
+const HOLDS: readonly string[] = ["longpress", "contextmenu"];
+
 /**
  * Engine のイベントをアプリか要素のハンドラーへ配る。
  * ハンドラーが `preventDefault()` を呼んだら true を返し、Engine の既定の動作を止める。
+ * 長押しとメニューは、呼ばなくてもハンドラーがあれば "heard" を返し、続くクリックだけを止める。
  */
-function dispatch(id: number, type: string, payload: any): true | undefined {
+function dispatch(id: number, type: string, payload: any): true | "heard" | undefined {
 	let handled = false;
+	let heard = false;
 	const preventDefault = () => void (handled = true);
 
 	/** 画面が処理しなかったキーはアプリ全体の購読先にも渡す。 */
@@ -235,6 +240,7 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 					.find(Boolean);
 
 				if (name) {
+					heard = HOLDS.includes(type);
 					element.props[name]?.(event);
 				}
 
@@ -255,5 +261,5 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 			notifyApp(event);
 		}
 	});
-	return handled || undefined;
+	return handled || (heard ? "heard" : undefined);
 }
