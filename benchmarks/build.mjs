@@ -1,6 +1,6 @@
 /**
  * macOS 上で専用の作業場所を使い、CLI、セットアップ、配布の初回と再実行を測る。
- * 開発者の Cargo キャッシュや Velix のキャッシュを消さない。
+ * 開発者の Cargo キャッシュや Ruvo のキャッシュを消さない。
  */
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
@@ -10,13 +10,13 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { once } from "node:events";
 
-const scratch = mkdtempSync(join(tmpdir(), "velix-build-"));
+const scratch = mkdtempSync(join(tmpdir(), "ruvo-build-"));
 const project = join(scratch, "counter");
 const home = join(scratch, "home");
 const target = join(scratch, "target");
-const cli = join(target, "release", "velix");
-const env = { ...process.env, VELIX_HOME: home, CARGO_TARGET_DIR: target };
-const repeat = Number(process.env.VELIX_BENCH_COUNT ?? 5);
+const cli = join(target, "release", "ruvo");
+const env = { ...process.env, RUVO_HOME: home, CARGO_TARGET_DIR: target };
+const repeat = Number(process.env.RUVO_BENCH_COUNT ?? 5);
 const platforms = process.argv.slice(2);
 assert(Number.isSafeInteger(repeat) && repeat > 0 && repeat <= 100);
 assert(platforms.length > 0 && platforms.every((p) => ["web", "macos", "ios", "android"].includes(p)));
@@ -103,7 +103,7 @@ async function measure(name, command, args) {
 }
 
 try {
-	await measure("cli", "cargo", ["build", "--release", "--locked", "-p", "velix-cli"]);
+	await measure("cli", "cargo", ["build", "--release", "--locked", "-p", "ruvo-cli"]);
 	execFileSync(cli, ["create", project], { env });
 
 	for (const host of platforms) {

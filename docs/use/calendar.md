@@ -1,9 +1,9 @@
 # カレンダーとリマインダーを使う (iOS)
 
-`velix/calendar` の `Calendar` で、予定とリマインダーを読み書きします。日時は `Date` かミリ秒で渡し、`Date` で受け取ります。
+`ruvo/calendar` の `Calendar` で、予定とリマインダーを読み書きします。日時は `Date` かミリ秒で渡し、`Date` で受け取ります。
 
 ```ts
-import { Calendar } from "velix/calendar";
+import { Calendar } from "ruvo/calendar";
 
 /** 明日の 10 時から 1 時間の予定を、15 分前の通知付きで追加する。 */
 export async function addMeeting(): Promise<string> {

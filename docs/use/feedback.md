@@ -3,7 +3,7 @@
 画面の外枠の中に `<FeedbackHost />` を一つ置くと、イベントの処理から呼び出せます。
 
 ```tsx
-import { Button, FeedbackHost, View, confirmDialog, showToast } from "velix";
+import { Button, FeedbackHost, View, confirmDialog, showToast } from "ruvo";
 
 /** 確認してから知らせる。 */
 async function remove() {

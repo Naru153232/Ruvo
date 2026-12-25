@@ -1,7 +1,7 @@
 /**
  * SVG の表示を、画面なしのホストで確かめる。同じ見た目になる `View` の画像と、画素を比べる。
  *
- * 使い方: node --experimental-strip-types scripts/verify-svg.ts [velix の場所]
+ * 使い方: node --experimental-strip-types scripts/verify-svg.ts [ruvo の場所]
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
-const scratch = mkdtempSync(join(tmpdir(), "velix-svg-"));
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+const scratch = mkdtempSync(join(tmpdir(), "ruvo-svg-"));
 const project = join(scratch, "example");
 const source = join(project, "src/picture.svg");
 let count = 0;
@@ -26,7 +26,7 @@ function svg(content: string): string {
 function capture(element: string): Buffer {
 	const output = join(scratch, `${count++}.png`);
 	const app = `
-import { Image, View } from "velix";
+import { Image, View } from "ruvo";
 import picture from "./picture.svg";
 
 // 画像を使わない画面でも、未使用の import として型検査で失敗しないようにする。

@@ -1,40 +1,40 @@
-# Velix CLI 0.1.0
+# Ruvo CLI 0.1.0
 
-`velix help` でコマンド一覧、`velix help dev` などで個別の引数を確認できます。アプリを対象とするコマンドの既定は現在のディレクトリと `src/App.tsx` です。リポジトリから試す場合は `--root examples/counter` を追加します。
+`ruvo help` でコマンド一覧、`ruvo help dev` などで個別の引数を確認できます。アプリを対象とするコマンドの既定は現在のディレクトリと `src/App.tsx` です。リポジトリから試す場合は `--root examples/counter` を追加します。
 
 ## 作成・準備
 
 | 実行例 | 内容 |
 |---|---|
-| `velix create my-app` | 新規フォルダに TSX、CSS、SDK 型、厳格な tsconfig、package.json を生成する |
-| `bun create velix my-app` / `npm create velix my-app` | [`create-velix`](use/create-velix.md) が `velix create my-app` を呼ぶ（npm への公開前は使えない） |
-| `velix init` | 既存の空きディレクトリで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
-| `velix upgrade` | 生成記録と一致する `types/velix` をこの CLI の版に合わせる。CLI 本体、npm パッケージ、アプリの実装は変更しない |
-| `velix version` | 実行中のバージョンを表示する |
-| `velix doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
-| `velix devices ios --json` | 端末名と識別子を列挙する。android では AVD 名、引数なしでは両方を調べる |
-| `velix setup macos web` | 開発ホストをコンパイルしてキャッシュする |
-| `velix cache web --verify --json` | キャッシュ内のホスト一覧とサイズを出す。`--verify` でハッシュも照合する |
-| `velix cache --usage --json` | ホストと Cargo の中間生成物ごとにファイル数とバイト数を出す |
-| `velix cache --prune --limit-mib 1024` | [整理候補](setup-and-cache.md)を表示する。実際に削除する場合だけ `--apply` を付ける |
+| `ruvo create my-app` | 新規フォルダに TSX、CSS、SDK 型、厳格な tsconfig、package.json を生成する |
+| `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo create my-app` を呼ぶ（npm への公開前は使えない） |
+| `ruvo init` | 既存の空きディレクトリで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
+| `ruvo upgrade` | 生成記録と一致する `types/ruvo` をこの CLI の版に合わせる。CLI 本体、npm パッケージ、アプリの実装は変更しない |
+| `ruvo version` | 実行中のバージョンを表示する |
+| `ruvo doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
+| `ruvo devices ios --json` | 端末名と識別子を列挙する。android では AVD 名、引数なしでは両方を調べる |
+| `ruvo setup macos web` | 開発ホストをコンパイルしてキャッシュする |
+| `ruvo cache web --verify --json` | キャッシュ内のホスト一覧とサイズを出す。`--verify` でハッシュも照合する |
+| `ruvo cache --usage --json` | ホストと Cargo の中間生成物ごとにファイル数とバイト数を出す |
+| `ruvo cache --prune --limit-mib 1024` | [整理候補](setup-and-cache.md)を表示する。実際に削除する場合だけ `--apply` を付ける |
 
-CLI のソース参照先は `--source`、`VELIX_SOURCE`、CLI をコンパイルした場所の順です。保存先は `VELIX_HOME` で変更できます。`setup` はプロジェクトを指定せずに実行できます。
+CLI のソース参照先は `--source`、`RUVO_SOURCE`、CLI をコンパイルした場所の順です。保存先は `RUVO_HOME` で変更できます。`setup` はプロジェクトを指定せずに実行できます。
 
 ## 起動
 
 ```sh
-velix dev
-velix dev macos web --frozen
-velix dev web --port 8080 --browser safari
-velix dev web --no-open
-velix dev ios --device "iPhone 18 Pro"
-velix dev android --device Pixel_10_Pro
-velix dev headless
+ruvo dev
+ruvo dev macos web --frozen
+ruvo dev web --port 8080 --browser safari
+ruvo dev web --no-open
+ruvo dev ios --device "iPhone 18 Pro"
+ruvo dev android --device Pixel_10_Pro
+ruvo dev headless
 ```
 
-起動先を省略した `velix dev` は、そのプロジェクトで前回使った起動先を使います。記録がなければ、Mac では macOS、ほかでは Web を起動し、設定の `platforms` に含まれない場合はその先頭を使います。`--device` で選んだ iOS と Android の端末も覚え、次の起動でその端末があれば使います。`emulator-5554` のような ID は起動順で変わるので覚えません。記録は `VELIX_HOME` の `last/` に置き、プロジェクトには書きません。
+起動先を省略した `ruvo dev` は、そのプロジェクトで前回使った起動先を使います。記録がなければ、Mac では macOS、ほかでは Web を起動し、設定の `platforms` に含まれない場合はその先頭を使います。`--device` で選んだ iOS と Android の端末も覚え、次の起動でその端末があれば使います。`emulator-5554` のような ID は起動順で変わるので覚えません。記録は `RUVO_HOME` の `last/` に置き、プロジェクトには書きません。
 
-端末名は例です。手元で `velix devices` の結果を確認してください。`--device` は起動対象に共通の値なので、異なるモバイル端末名を同時に指定することはできません。
+端末名は例です。手元で `ruvo devices` の結果を確認してください。`--device` は起動対象に共通の値なので、異なるモバイル端末名を同時に指定することはできません。
 
 | 引数 | 意味 |
 |---|---|
@@ -51,31 +51,31 @@ velix dev headless
 `check`、`lint`、`test`、`build` に `--json` を付けると、標準出力に 1 つの JSON を書きます。途中経過、警告、ホストの出力、型エラーの原文は標準エラーに出ます。終了コードは指定しない場合と同じです。CSS の警告は `diagnostics` に含みません。引数の誤りは JSON にせず、終了コード 2 になります。
 
 ```json
-{"ok":false,"command":"check","error":"…","diagnostics":[{"file":"src/App.tsx","line":12,"column":5,"code":"VELIX-TS-2322","message":"TS2322 …"}]}
+{"ok":false,"command":"check","error":"…","diagnostics":[{"file":"src/App.tsx","line":12,"column":5,"code":"RUVO-TS-2322","message":"TS2322 …"}]}
 ```
 
 ソースに原因がない失敗では `diagnostics` が空になり、`error` に理由が入ります。成功時は `ok` が true で、`build` は `platform`、`path`、`bytes`、`test` は `presses`、`expects`、`snapshot` を加えます。
 
 ## 開発環境の診断
 
-`velix doctor` は macOS、iOS、Android、Web をまとめて調べ、足りない項目には必要な理由と対処を表示します。macOS 以外では Apple の対象を「この OS では使えません」と示します。引数なしの場合、終了コードが 1 になるのは、共通の項目か標準の起動先（Mac は macOS、ほかは Web）が足りないときだけです。`velix doctor android` のように対象を指定すると、その対象の不足で 1 になります。ブラウザは任意の項目で、終了コードには影響しません。
+`ruvo doctor` は macOS、iOS、Android、Web をまとめて調べ、足りない項目には必要な理由と対処を表示します。macOS 以外では Apple の対象を「この OS では使えません」と示します。引数なしの場合、終了コードが 1 になるのは、共通の項目か標準の起動先（Mac は macOS、ほかは Web）が足りないときだけです。`ruvo doctor android` のように対象を指定すると、その対象の不足で 1 になります。ブラウザは任意の項目で、終了コードには影響しません。
 
-`velix create` と `velix init` は作成後に同じ診断を行い、足りない項目を表示します。不足があっても作成は成功します。
+`ruvo create` と `ruvo init` は作成後に同じ診断を行い、足りない項目を表示します。不足があっても作成は成功します。
 
 ## 検査・整形
 
 ```sh
-velix check
-velix lint
-velix format --check
-velix format
-velix test --size 390x844 --press ＋ --press − --expect 0
-velix inspect --json
-velix benchmark --iterations 100 --json
+ruvo check
+ruvo lint
+ruvo format --check
+ruvo format
+ruvo test --size 390x844 --press ＋ --press − --expect 0
+ruvo inspect --json
+ruvo benchmark --iterations 100 --json
 ```
 
 - `check` は OXC、CSS、依存解決、公式 TypeScript による型検査を行います。Engine が読めない CSS は `警告 src/App.css:3 …` の形で表示し、検査は成功します。`lint` は未使用の宣言、引数、戻り値の漏れや switch のフォールスルーも検査します。
-- `format` は公式 TypeScript の言語サービスで `src` 内の TS、TSX、JS、JSX とルートの `velix.config.ts` を整形します。CSS、生成済みの型、宣言ファイル、隠しディレクトリ、シンボリックリンクは対象外です。`--check` は書き込まず、差分があれば失敗します。
+- `format` は公式 TypeScript の言語サービスで `src` 内の TS、TSX、JS、JSX とルートの `ruvo.config.ts` を整形します。CSS、生成済みの型、宣言ファイル、隠しディレクトリ、シンボリックリンクは対象外です。`--check` は書き込まず、差分があれば失敗します。
 - `test` は型検査後に headless ホストで実際のアプリを動かします。`--press` を記述順に行った後、`--expect` をすべて検査します。名前が同じ複数のボタン、無効なボタン、存在しないラベルは失敗です。`--drag x1,y1,x2,y2` は `--press` の後にマウスで動かし、`--expect-selected 文字` は選ばれた文字と比べます。`--snapshot 画面.png` は成功した場合に新規保存します。
 - `inspect` は依存、各ファイルの圧縮前のバイト数、配布時の JS 合計を表示します。`--json` の `nativeFeatures` は、同梱する SDK が必要とする `storage`、`files`、`haptics`、`notifications`、`camera`、[明示設定を反映した `location`](api/location.md)、`network`、`secrets`、`biometrics`、`share`、[設定を反映した `widgets`](use/widgets.md) を示します。[対象 OS が実装する機能](decisions/features.md) だけをビルドします。ネイティブホストの容量は別です。
 - `inspect --json` の `ui` は [固定の JSX](compiler.md) をファイルごとに数えます。`staticElements` の内数が `staticLeaves` です。`dynamicElements` との合計が JSX 要素の記述数です。
@@ -85,26 +85,26 @@ velix benchmark --iterations 100 --json
 ## 開発サーバーなしで動くビルド
 
 ```sh
-velix build macos --format app
-velix build ios --optimize size
-velix build android --format apk
-velix build web --format html --out-dir dist/preview
-velix build linux --format folder
-velix clean --dry-run
-velix clean macos
+ruvo build macos --format app
+ruvo build ios --optimize size
+ruvo build android --format apk
+ruvo build web --format html --out-dir dist/preview
+ruvo build linux --format folder
+ruvo clean --dry-run
+ruvo clean macos
 ```
 
-`--optimize` は debug、balanced、size、speed を選べます。仕様 21.5 のプロファイルとは、development が `velix dev` の開発用ホスト、debug が `debug`、release が `balanced`、release-size が `size`、release-speed が `speed` に対応します。
+`--optimize` は debug、balanced、size、speed を選べます。仕様 21.5 のプロファイルとは、development が `ruvo dev` の開発用ホスト、debug が `debug`、release が `balanced`、release-size が `size`、release-speed が `speed` に対応します。
 
 balanced(標準、おすすめ)は容量寄りの最適化と fat LTO で、大きな一覧の速さを保てる中で一番小さくなります。size はさらに小さくなりますが、大きな一覧の描画が約 2 倍遅くなります。speed は速さ優先です。debug 以外は `panic = "abort"` で、描画の部品と QuickJS はどの設定でも速さを保ちます。開発用ホストは待ち時間を短くするため最適化を弱めています。コンパイルは全コアを使いますが、ほかのアプリを先に動かせるように優先度を下げます。
 
 配布版には、使っている機能だけを入れます。SVG の処理は `.svg` の素材か `svg` 要素があるとき、Linux の PNG、JPEG、GIF、WebP の展開は素材にその形式があるときだけ含めます。ネイティブの同梱ファイルは素材を Base64 にせず、元の大きさのまま入れます。
 
-debug は開発接続を含まない配布版のまま、Rust の記号と行の情報を残し、オーバーフローなどの検査を有効にします。JS、CSS、画像は縮めません。容量が大きくなるので配布には使わないでください。macOS と iOS の行の情報は、ビルドした端末の `VELIX_HOME` の中間生成物を参照します。
+debug は開発接続を含まない配布版のまま、Rust の記号と行の情報を残し、オーバーフローなどの検査を有効にします。JS、CSS、画像は縮めません。容量が大きくなるので配布には使わないでください。macOS と iOS の行の情報は、ビルドした端末の `RUVO_HOME` の中間生成物を参照します。
 
 それ以外の設定では、`build.minify` が true なら CSS のコメントと余分な空白を削ります。画像は、PNG の文字情報と更新日時、JPEG のコメントと編集ソフトの情報を外します。画素は変えず、再圧縮もしません。
 
-Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。`--release` を付けない iOS の .app はシミュレーター用です。Linux は実行ファイル `Velix` と `resources` を 1 つのフォルダに出力します。2 つは同じ場所に置いてください。APK は選択された 1 種類の ABI 用です。ストアに提出する IPA と AAB は `--release` で作ります（[手順](use/release.md)）。ストアへの送信は行いません。
+Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配信してください。`--release` を付けない iOS の .app はシミュレーター用です。Linux は実行ファイル `Ruvo` と `resources` を 1 つのフォルダに出力します。2 つは同じ場所に置いてください。APK は選択された 1 種類の ABI 用です。ストアに提出する IPA と AAB は `--release` で作ります（[手順](use/release.md)）。ストアへの送信は行いません。
 
 既定の出力先は `dist/<対象>` です。`--out-dir` にはプロジェクト内の相対パスを指定します。`clean` は標準出力先の生成記録を照合して、未変更のディレクトリだけを削除します。別の出力先、エンジンキャッシュ、アプリのソースは削除しません。
 
@@ -116,16 +116,16 @@ Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` な
 
 | コード | 内容 |
 |---|---|
-| `VELIX-CSS-001` | 対応していないプロパティ。1 文字の打ち間違いなら正しい名前の候補も表示 |
-| `VELIX-CSS-002` | 対応していない値や単位 |
-| `VELIX-CSS-003` | 対応していないセレクター |
-| `VELIX-CSS-004` | 対応していない `@` ルールや条件 |
-| `VELIX-CSS-005` | ルールや宣言の形が読めない |
+| `RUVO-CSS-001` | 対応していないプロパティ。1 文字の打ち間違いなら正しい名前の候補も表示 |
+| `RUVO-CSS-002` | 対応していない値や単位 |
+| `RUVO-CSS-003` | 対応していないセレクター |
+| `RUVO-CSS-004` | 対応していない `@` ルールや条件 |
+| `RUVO-CSS-005` | ルールや宣言の形が読めない |
 
-`velix dev` の変換エラーには、型のエラーは `VELIX-TS-番号`、CSS の構文は `VELIX-CSS-100`、参照先が見つからない場合は `VELIX-BUILD-001`、そのほかは `VELIX-BUILD-000` を付けます。
+`ruvo dev` の変換エラーには、型のエラーは `RUVO-TS-番号`、CSS の構文は `RUVO-CSS-100`、参照先が見つからない場合は `RUVO-BUILD-001`、そのほかは `RUVO-BUILD-000` を付けます。
 
 ## 表示の言語
 
-CLI のメッセージとヘルプは、`VELIX_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG` の順に調べた言語で出ます。日本語か、指定がないときは日本語、ほかの言語は英語です。
+CLI のメッセージとヘルプは、`RUVO_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG` の順に調べた言語で出ます。日本語か、指定がないときは日本語、ほかの言語は英語です。
 
-言語を足すには、`crates/velix-cli/locales/en.tsv` を写して `<言語>.tsv` を作り、`crates/velix-cli/src/i18n.rs` の `CATALOGS` に 1 行足します。
+言語を足すには、`crates/ruvo-cli/locales/en.tsv` を写して `<言語>.tsv` を作り、`crates/ruvo-cli/src/i18n.rs` の `CATALOGS` に 1 行足します。

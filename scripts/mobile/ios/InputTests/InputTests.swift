@@ -17,7 +17,7 @@ class AppTestCase: XCTestCase {
 			}
 			try await Task.sleep(nanoseconds: 50_000_000)
 		}
-		throw NSError(domain: "VelixTests", code: 1, userInfo: [
+		throw NSError(domain: "RuvoTests", code: 1, userInfo: [
 			NSLocalizedDescriptionKey: "要素が見つかりません " + label,
 		])
 	}
@@ -36,7 +36,7 @@ final class InputTests: AppTestCase {
 	/// 変換中の範囲と確定、絵文字の選択と削除、差し替え後のアプリの表示を確認する。
 	func testJapanese() async throws {
 		continueAfterFailure = false
-		XCTAssertEqual(Bundle.main.bundleIdentifier, "dev.velix.verify.input")
+		XCTAssertEqual(Bundle.main.bundleIdentifier, "dev.ruvo.verify.input")
 		let field = try await waitFor("表示名")
 		// キーボードの初期化で変換中の範囲が消えるため、表示完了後に操作を始める。
 		let shown = expectation(forNotification: UIResponder.keyboardDidShowNotification, object: nil)
@@ -76,6 +76,6 @@ final class InputTests: AppTestCase {
 			}
 			try await Task.sleep(nanoseconds: 50_000_000)
 		}
-		throw NSError(domain: "VelixTests", code: 2)
+		throw NSError(domain: "RuvoTests", code: 2)
 	}
 }

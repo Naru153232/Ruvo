@@ -5,8 +5,8 @@ import { withApp } from "./lib/app-test.ts";
 
 withApp((app) => {
 	app.write(`/** 現在の状態を表示する。 */
-import { Text, View } from "velix";
-import { AppState } from "velix/device";
+import { Text, View } from "ruvo";
+import { AppState } from "ruvo/device";
 
 export default function App() {
 	return (

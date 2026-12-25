@@ -1,0 +1,19 @@
+{
+	"name": "create-ruvo",
+	"version": "0.1.0",
+	"description": "Create a new Ruvo app",
+	"type": "module",
+	"private": true,
+	"bin": {
+		"create-ruvo": "./bin/create-ruvo.mjs"
+	},
+	"files": [
+		"bin"
+	],
+	"dependencies": {
+		"ruvo": "0.1.0"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}

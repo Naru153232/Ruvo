@@ -21,8 +21,8 @@
 
 計算済みの要素の木を送ります。
 
-1. [SDK](../../packages/velix/src/widgets.ts) がアプリの実行中に部品を呼び出し、要素を作る命令の列にします。画面の状態には触れません。
-2. [Engine](../../crates/velix-engine/src/widgets.rs) が画面とは別の木を作り、同じ CSS を明るい配色と暗い配色で一度ずつ計算します。`vw` などの基準は 160 × 160 の仮の画面です。
+1. [SDK](../../packages/ruvo/src/widgets.ts) がアプリの実行中に部品を呼び出し、要素を作る命令の列にします。画面の状態には触れません。
+2. [Engine](../../crates/ruvo-engine/src/widgets.rs) が画面とは別の木を作り、同じ CSS を明るい配色と暗い配色で一度ずつ計算します。`vw` などの基準は 160 × 160 の仮の画面です。
 3. ホストは結果を保存し、OS に描き直しを頼みます。アプリが終了しても保存した内容が残ります。
 
 `view` と `text` 以外の要素は、黙って消さずに `invalid` で断ります。移せない CSS は名前をログに出します。中身の更新は、アプリが動いている間に限ります。時間ごとの自動更新は、背面で JS を動かす仕組みが別に必要なため含めません。
@@ -45,19 +45,19 @@
 
 ### Android
 
-[配置ファイル](../../crates/velix-android-package/src/widgets.rs)は、部品が 1 つだけのものを向きと揃え方の組み合わせごとに作り、[RemoteViews](../../crates/velix-shell-android/widgets/WidgetViews.java) の入れ子で木を組み立てます。Gradle と AndroidX は加えません。
+[配置ファイル](../../crates/ruvo-android-package/src/widgets.rs)は、部品が 1 つだけのものを向きと揃え方の組み合わせごとに作り、[RemoteViews](../../crates/ruvo-shell-android/widgets/WidgetViews.java) の入れ子で木を組み立てます。Gradle と AndroidX は加えません。
 
-種類は OS がクラスで見分けます。アプリごとに Java を変換し直さないよう、8 個の受け口を先に変換し、マニフェストで使う分だけを登録します。番号は設定の並び順なので、公開後の並べ替えには対応しません。`velix/widgets` を使わないアプリには、Java も配置ファイルも入りません。共用の開発用アプリにも含めません。
+種類は OS がクラスで見分けます。アプリごとに Java を変換し直さないよう、8 個の受け口を先に変換し、マニフェストで使う分だけを登録します。番号は設定の並び順なので、公開後の並べ替えには対応しません。`ruvo/widgets` を使わないアプリには、Java も配置ファイルも入りません。共用の開発用アプリにも含めません。
 
 ### iOS と macOS
 
 WidgetKit の表示は SwiftUI でしか書けず、objc2 だけでは作れません。初期仕様の第 5 章は OS の API のための Swift を認めているので、ウィジェットに限って使います。
 
-- [表示側の Swift](../../crates/velix-widgets-apple/swift/WidgetViews.swift) は、JSON を読む処理と SwiftUI への変換だけにします。計算は Engine に残し、iOS と macOS で同じファイルを使います。並べ方は `HStack` ではなく独自の `Layout` で、子ごとの揃え方と残りの分け合いを CSS に合わせます。
-- Xcode のプロジェクトは加えません。CLI が `xcrun swiftc` で変換し、[`.appex` を組み立てて署名](../../crates/velix-cli/src/platform/apple_widgets.rs)します。ウィジェットを使わないアプリは Swift を必要としません。
+- [表示側の Swift](../../crates/ruvo-widgets-apple/swift/WidgetViews.swift) は、JSON を読む処理と SwiftUI への変換だけにします。計算は Engine に残し、iOS と macOS で同じファイルを使います。並べ方は `HStack` ではなく独自の `Layout` で、子ごとの揃え方と残りの分け合いを CSS に合わせます。
+- Xcode のプロジェクトは加えません。CLI が `xcrun swiftc` で変換し、[`.appex` を組み立てて署名](../../crates/ruvo-cli/src/platform/apple_widgets.rs)します。ウィジェットを使わないアプリは Swift を必要としません。
 - `WidgetCenter` を呼ぶ 1 つの関数は、別の小さなライブラリにしてアプリの `Frameworks` に入れます。ホストの Rust が実行中に開くので、ホストのビルドに Swift は要りません。
 - 対応は iOS 16 と macOS 13 以降です。それより古い OS では `Widgets.isAvailable()` が `false` になります。
-- App Group は、ローカル署名で使えるかが分からないため使いません。iOS のシミュレーターでは端末ごとの共有フォルダー、macOS ではユーザーの `Library/Application Support/dev.velix.widgets/<appId>` を使います。macOS の拡張機能はサンドボックスが必須なので、このフォルダーの読み取りだけを署名の設定で許します。
+- App Group は、ローカル署名で使えるかが分からないため使いません。iOS のシミュレーターでは端末ごとの共有フォルダー、macOS ではユーザーの `Library/Application Support/dev.ruvo.widgets/<appId>` を使います。macOS の拡張機能はサンドボックスが必須なので、このフォルダーの読み取りだけを署名の設定で許します。
 - iOS の実機には App Group と開発者アカウントの設定が必要です。実機の配布そのものが未対応なので、まだ含めていません。
 
 ### Windows（提案）

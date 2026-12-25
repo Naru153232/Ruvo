@@ -3,7 +3,7 @@ target/
 crates/*/Cargo.lock
 node_modules/
 dist/
-.velix/
+.ruvo/
 .DS_Store
 .env
 .env.*

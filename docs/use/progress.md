@@ -3,7 +3,7 @@
 `Progress` は終わった割合を棒で示し、`Spinner` は終わりの分からない処理中を示します。どちらも `aria-label` で内容を伝えてください。
 
 ```tsx
-import { Progress, Spinner } from "velix";
+import { Progress, Spinner } from "ruvo";
 
 <Progress value={3} max={10} aria-label="送信" />;
 <Spinner aria-label="読み込み中" />;

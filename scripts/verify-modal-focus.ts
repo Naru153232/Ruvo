@@ -10,8 +10,8 @@ function expect(path: string, part: string): void {
 	}
 }
 
-expect("packages/velix/src/overlay.ts", "data-velix-modal");
-expect("crates/velix-engine/src/input.rs", "top_modal");
-expect("crates/velix-engine/src/semantics.rs", "top_modal");
-execFileSync("cargo", ["test", "-p", "velix-engine"], { stdio: "inherit" });
+expect("packages/ruvo/src/overlay.ts", "data-ruvo-modal");
+expect("crates/ruvo-engine/src/input.rs", "top_modal");
+expect("crates/ruvo-engine/src/semantics.rs", "top_modal");
+execFileSync("cargo", ["test", "-p", "ruvo-engine"], { stdio: "inherit" });
 console.log("modal focus: ok");

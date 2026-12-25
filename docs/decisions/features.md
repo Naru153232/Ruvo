@@ -2,7 +2,7 @@
 
 ## 背景と課題
 
-端末情報を取得したいだけのアプリでも、`velix/device` でまとめて公開する機能すべてが配布物に残る可能性があります。またコピーと触覚は端末の状態を変えます。起動だけで処理を始めたり、ボタンの連打で同じ操作を重複させたりする事態を抑える必要があります。
+端末情報を取得したいだけのアプリでも、`ruvo/device` でまとめて公開する機能すべてが配布物に残る可能性があります。またコピーと触覚は端末の状態を変えます。起動だけで処理を始めたり、ボタンの連打で同じ操作を重複させたりする事態を抑える必要があります。
 
 ## 検討した方法
 
@@ -10,23 +10,23 @@
 
 ## 採用した方法と理由
 
-- TypeScript の型を消去した後、`velix/device` の既知の名前付き import を実装モジュールへの import に変換します。この公開ファイルは再公開だけに限定します。名前空間や再公開からの参照は保守的に対象全体を残します。
-- [配布コードの生成](../../crates/velix-compiler/src/package.rs) で実際に出力したモジュールに基づき、`storage`、`files`、`haptics`、`notifications`、`camera`、`location` の要否を返します。機能の選択はモジュール単位です。`Storage` や `FileSystem` のテスト用メモリ領域だけを使う場合も今は保存処理が含まれます。
-- [CLI](../../crates/velix-cli/src/cache/build.rs) で利用できる組み合わせに絞ります。macOS、iOS、Android は設定、ファイル、[ローカル通知](notifications.md) が対象です。iOS と Android では触覚、iOS、Android、macOS では[撮影](camera.md)と、明示的に指定した[概算の位置](location.md)も選びます。[通信、機密情報の保存、生体認証、共有](services.md) は iOS と macOS で、使うものだけを組み込みます。入力欄の通常のコピー機能は各ホストに残します。Web は保存とコピーにブラウザの API を使います。
+- TypeScript の型を消去した後、`ruvo/device` の既知の名前付き import を実装モジュールへの import に変換します。この公開ファイルは再公開だけに限定します。名前空間や再公開からの参照は保守的に対象全体を残します。
+- [配布コードの生成](../../crates/ruvo-compiler/src/package.rs) で実際に出力したモジュールに基づき、`storage`、`files`、`haptics`、`notifications`、`camera`、`location` の要否を返します。機能の選択はモジュール単位です。`Storage` や `FileSystem` のテスト用メモリ領域だけを使う場合も今は保存処理が含まれます。
+- [CLI](../../crates/ruvo-cli/src/cache/build.rs) で利用できる組み合わせに絞ります。macOS、iOS、Android は設定、ファイル、[ローカル通知](notifications.md) が対象です。iOS と Android では触覚、iOS、Android、macOS では[撮影](camera.md)と、明示的に指定した[概算の位置](location.md)も選びます。[通信、機密情報の保存、生体認証、共有](services.md) は iOS と macOS で、使うものだけを組み込みます。入力欄の通常のコピー機能は各ホストに残します。Web は保存とコピーにブラウザの API を使います。
 - 配布時は Cargo features、キャッシュキー、マニフェストを同じ設定から生成します。Android は同じ選択を Java のコンパイル時定数と通知・撮影・測位クラスの同梱判定にも使います。開発時は共用ホストでの権限共有を避けるため位置を除く機能を含め、SDK の追加や削除だけではホストを作り直しません。
-- [端末操作](../../crates/velix-engine/src/device.rs) はクリックや長押しに対して種類ごとに 1 回に制限します。SDK に加え Rust でも操作の種類と入力を検査し、ネイティブホストは OS の決定に従います。Web はブラウザ側の書き込み条件も適用します。
+- [端末操作](../../crates/ruvo-engine/src/device.rs) はクリックや長押しに対して種類ごとに 1 回に制限します。SDK に加え Rust でも操作の種類と入力を検査し、ネイティブホストは OS の決定に従います。Web はブラウザ側の書き込み条件も適用します。
 - OS のクリップボードを読み取る SDK は提供しません。拒否、非対応、中止は [型付きエラー](../api/device.md) で返します。
 
 ## 数値補間の切り分け
 
-`velix` から基本要素を読み込むだけで、補間とばねの計算やフレームの予約処理も含まれていました。公開窓口、画面の起動、差分更新の三か所から参照されていたため、三か所の依存を見直しました。
+`ruvo` から基本要素を読み込むだけで、補間とばねの計算やフレームの予約処理も含まれていました。公開窓口、画面の起動、差分更新の三か所から参照されていたため、三か所の依存を見直しました。
 
-[公開窓口](../../packages/velix/src/index.ts) は再公開を維持し、名前付き import を [基本機能](../../packages/velix/src/core.ts) と [補間](../../packages/velix/src/animation.ts) に振り分けます。画面を従来どおり先に接続するため、`animate` だけを指定した場合も基本機能を読み込みます。未知の公開名や名前空間では公開窓口を残し、必要な機能の欠落を防ぎます。
+[公開窓口](../../packages/ruvo/src/index.ts) は再公開を維持し、名前付き import を [基本機能](../../packages/ruvo/src/core.ts) と [補間](../../packages/ruvo/src/animation.ts) に振り分けます。画面を従来どおり先に接続するため、`animate` だけを指定した場合も基本機能を読み込みます。未知の公開名や名前空間では公開窓口を残し、必要な機能の欠落を防ぎます。
 
-画面は背面かどうかを常に記録し、補間を読み込んだときだけ、状態の解放、休止・再開と動きの軽減を通知します。[開発時の解除](../../packages/velix/test/optional-animation.test.ts) では実行中のフレーム予約と一時停止したハンドルの両方を無効にします。Rust が解釈する CSS の動きは独立しています。
+画面は背面かどうかを常に記録し、補間を読み込んだときだけ、状態の解放、休止・再開と動きの軽減を通知します。[開発時の解除](../../packages/ruvo/test/optional-animation.test.ts) では実行中のフレーム予約と一時停止したハンドルの両方を無効にします。Rust が解釈する CSS の動きは独立しています。
 
 ## 制約と見直す条件
 
 機能が増えるとキャッシュが増えます。機能を追加するときは、依存の大きさ、再コンパイルの頻度、権限の要否を測り、独立させる単位を再検討します。ビルド時の選択にアクセス制御の役割はありません。許可や実際の操作はホストと OS の側で判定します。
 
-[コンパイラの検査](../../crates/velix-compiler/tests/features.rs) ・ [キャッシュの検査](../../crates/velix-cli/src/cache/tests.rs) ・ [実ファイルの検査](../../scripts/verify-runtime.ts)
+[コンパイラの検査](../../crates/ruvo-compiler/tests/features.rs) ・ [キャッシュの検査](../../crates/ruvo-cli/src/cache/tests.rs) ・ [実ファイルの検査](../../scripts/verify-runtime.ts)

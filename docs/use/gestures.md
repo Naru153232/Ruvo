@@ -5,7 +5,7 @@
 2本の指か、macOS のトラックパッドで拡大と回転をすると、次の通知が届きます。
 
 ```tsx
-import { View } from "velix";
+import { View } from "ruvo";
 
 <View
 	onGestureStart={(event) => event.preventDefault()}

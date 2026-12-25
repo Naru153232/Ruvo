@@ -1,10 +1,10 @@
 /**
- * アプリ内課金 (velix/purchases) の SDK を代役のホストで検証する。App Store には接続しない。
+ * アプリ内課金 (ruvo/purchases) の SDK を代役のホストで検証する。App Store には接続しない。
  * 実行例: node --experimental-strip-types scripts/verify-purchases.ts
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Purchases } from "../packages/velix/src/purchases.ts";
+import { Purchases } from "../packages/ruvo/src/purchases.ts";
 
 const transaction = {
 	id: "1", originalId: "1", productId: "pro", purchaseDate: 1_700_000_000_000, expirationDate: null,

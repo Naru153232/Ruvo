@@ -3,7 +3,7 @@
 JSON の行を表に保存し、キーで取り出すか、条件で探します。
 
 ```tsx
-import { Button, Text, View, openDatabase, state } from "velix";
+import { Button, Text, View, openDatabase, state } from "ruvo";
 
 type Task = { title: string; done: boolean; order: number };
 

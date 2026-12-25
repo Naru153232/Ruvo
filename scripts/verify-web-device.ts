@@ -1,7 +1,7 @@
 /**
  * Web の触覚、画面を消さない設定、向きの固定を、ブラウザの機能を差し替えて検証する。
  *
- * 使い方: `velix dev web` でアプリを開き、`node scripts/verify-web-device.ts <URL>` を実行する。
+ * 使い方: `ruvo dev web` でアプリを開き、`node scripts/verify-web-device.ts <URL>` を実行する。
  * 実際の振動や画面の設定は変えない。
  */
 import assert from "node:assert/strict";

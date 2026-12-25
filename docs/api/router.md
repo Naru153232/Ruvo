@@ -1,13 +1,13 @@
 # 画面遷移
 
-`velix/router` の `Router` をアプリに一つ置き、`Screen` で画面を登録します。`velix create` で作成したプロジェクトの `src/App.tsx` に次の例を入れると、書名を押して詳細を開けます。既存プロジェクトでは新しい CLI を導入し、`velix upgrade` で型定義を更新してください。
+`ruvo/router` の `Router` をアプリに一つ置き、`Screen` で画面を登録します。`ruvo create` で作成したプロジェクトの `src/App.tsx` に次の例を入れると、書名を押して詳細を開けます。既存プロジェクトでは新しい CLI を導入し、`ruvo upgrade` で型定義を更新してください。
 
 ```tsx
 /** 本棚と詳細を行き来する最小の例。 */
-import { Button, Text, View } from "velix";
-import { Router, Screen, router } from "velix/router";
-import type { Route } from "velix/router";
-import type { JSX } from "velix/jsx-runtime";
+import { Button, Text, View } from "ruvo";
+import { Router, Screen, router } from "ruvo/router";
+import type { Route } from "ruvo/router";
+import type { JSX } from "ruvo/jsx-runtime";
 
 /** 書名をパスの一つの区間として渡す。 */
 function Home(): JSX.Element {
@@ -75,15 +75,15 @@ Web では `#/books/sea` のように URL の `#` 以降を使います。静的
 
 `history={false}` でアプリ内だけの履歴にでき、ネイティブでの自動保存も止まります。履歴への書き込みをブラウザが拒否した場合もアプリ内の操作を続けられます。
 
-外部リンクを渡すときは `<Router linkPrefixes={["velix://library"]}>` のように許可する接頭辞を宣言します。`router.open("velix://library/books/sea")` は `/books/sea` に移動します。接頭辞付きのリンクは、末尾の `/` と `#...` を読み飛ばします。パスがなくクエリだけなら `/` の画面です。リンクや履歴に秘密や個人情報を含めないでください。
+外部リンクを渡すときは `<Router linkPrefixes={["ruvo://library"]}>` のように許可する接頭辞を宣言します。`router.open("ruvo://library/books/sea")` は `/books/sea` に移動します。接頭辞付きのリンクは、末尾の `/` と `#...` を読み飛ばします。パスがなくクエリだけなら `/` の画面です。リンクや履歴に秘密や個人情報を含めないでください。
 
 ### OS のリンクからアプリを開く
 
-`velix.config.ts` の `links` と `Router` の `linkPrefixes` に同じ接頭辞を書きます。アプリ専用の `appId` も必要です。
+`ruvo.config.ts` の `links` と `Router` の `linkPrefixes` に同じ接頭辞を書きます。アプリ専用の `appId` も必要です。
 
 ```ts
 /** 本棚のリンクで開けるアプリの設定。 */
-import { defineConfig } from "velix/config";
+import { defineConfig } from "ruvo/config";
 
 export default defineConfig({
 	appId: "com.example.library",
@@ -93,7 +93,7 @@ export default defineConfig({
 
 `<Router linkPrefixes={["mylibrary://books"]}>` とすると、`mylibrary://books/sea` で `/sea` の画面が開きます。停止中なら起動してから、起動中なら今の画面の上に追加します。同じ画面を表示中なら追加しません。前のリンクで開いた画面が手前にあれば、重ねずに置き換えます。許可していない接頭辞や、登録していない画面のリンクは無視します。
 
-- 対象は `velix build` で作る iOS、macOS、Android のアプリです。開発用のアプリは複数のプロジェクトで共有するため、リンクを登録しません。Web は上の `#` のリンクを使います。
+- 対象は `ruvo build` で作る iOS、macOS、Android のアプリです。開発用のアプリは複数のプロジェクトで共有するため、リンクを登録しません。Web は上の `#` のリンクを使います。
 - 接頭辞は小文字のスキームとホストで始め、必要ならパスを続けます。16 件まで指定できます。`https` はサイトの所有の確認と本番の署名が必要なため未対応です。`file` や `javascript` などの共通のスキームも使えません。
 - 同じスキームをほかのアプリも登録できます。リンクは誰でも送れるので、開いただけで削除や送信をする画面を作らないでください。
 - `onAppEvent("link", ({ url }) => { ... })` で、届いたリンクの文字列をそのまま受け取れます。
@@ -111,4 +111,4 @@ Android の戻る操作は一画面戻り、先頭ではホストに処理を返
 
 `onChange` で受け取る `NavigationSnapshot` は JSON に変換できます。履歴に含まれるのはバージョン、タブ、パスとモーダルの区別です。入力欄や画面内の `state` を永続化する場合は、アプリで別途保存してください。
 
-iOS、macOS、Android では、画面を移動するたびに履歴を端末に保存し、次の起動で自動的に戻します。読み終えるまでの短い間は初期画面を表示します。その間に移動した場合やリンクで起動した場合は、そちらを優先します。記録が壊れている、画面の登録がなくなった、大きすぎて保存できないときは初期画面から始めます。ログイン前の画面から必ず始めたい場合などは、`history={false}` で保存と復元を止められます。表示中に `true` から `false` へ変えると、保存した履歴も消します。`false` から `true` へ変えた場合は、いまの画面から保存を始め、以前の履歴は戻しません。履歴は `Storage` のキー `velix.router.history` に入ります（未検証）。
+iOS、macOS、Android では、画面を移動するたびに履歴を端末に保存し、次の起動で自動的に戻します。読み終えるまでの短い間は初期画面を表示します。その間に移動した場合やリンクで起動した場合は、そちらを優先します。記録が壊れている、画面の登録がなくなった、大きすぎて保存できないときは初期画面から始めます。ログイン前の画面から必ず始めたい場合などは、`history={false}` で保存と復元を止められます。表示中に `true` から `false` へ変えると、保存した履歴も消します。`false` から `true` へ変えた場合は、いまの画面から保存を始め、以前の履歴は戻しません。履歴は `Storage` のキー `ruvo.router.history` に入ります（未検証）。

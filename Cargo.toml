@@ -9,25 +9,25 @@ rust-version = "1.90"
 publish = false
 
 [workspace.dependencies]
-velix-protocol = { path = "crates/velix-protocol" }
-velix-platform = { path = "crates/velix-platform" }
-velix-storage = { path = "crates/velix-storage", default-features = false }
-velix-notifications-apple = { path = "crates/velix-notifications-apple" }
-velix-location-apple = { path = "crates/velix-location-apple" }
-velix-media-apple = { path = "crates/velix-media-apple" }
-velix-services-apple = { path = "crates/velix-services-apple" }
-velix-websocket = { path = "crates/velix-websocket" }
-velix-widgets-apple = { path = "crates/velix-widgets-apple" }
-velix-native-apple = { path = "crates/velix-native-apple" }
-velix-engine = { path = "crates/velix-engine" }
-velix-js-jsc = { path = "crates/velix-js-jsc" }
-velix-js-quickjs = { path = "crates/velix-js-quickjs" }
-velix-text-parley = { path = "crates/velix-text-parley" }
-velix-svg = { path = "crates/velix-svg" }
-velix-render-cpu = { path = "crates/velix-render-cpu" }
-velix-render-apple = { path = "crates/velix-render-apple" }
-velix-desktop = { path = "crates/velix-desktop", default-features = false }
-velix-dev-client = { path = "crates/velix-dev-client" }
+ruvo-protocol = { path = "crates/ruvo-protocol" }
+ruvo-platform = { path = "crates/ruvo-platform" }
+ruvo-storage = { path = "crates/ruvo-storage", default-features = false }
+ruvo-notifications-apple = { path = "crates/ruvo-notifications-apple" }
+ruvo-location-apple = { path = "crates/ruvo-location-apple" }
+ruvo-media-apple = { path = "crates/ruvo-media-apple" }
+ruvo-services-apple = { path = "crates/ruvo-services-apple" }
+ruvo-websocket = { path = "crates/ruvo-websocket" }
+ruvo-widgets-apple = { path = "crates/ruvo-widgets-apple" }
+ruvo-native-apple = { path = "crates/ruvo-native-apple" }
+ruvo-engine = { path = "crates/ruvo-engine" }
+ruvo-js-jsc = { path = "crates/ruvo-js-jsc" }
+ruvo-js-quickjs = { path = "crates/ruvo-js-quickjs" }
+ruvo-text-parley = { path = "crates/ruvo-text-parley" }
+ruvo-svg = { path = "crates/ruvo-svg" }
+ruvo-render-cpu = { path = "crates/ruvo-render-cpu" }
+ruvo-render-apple = { path = "crates/ruvo-render-apple" }
+ruvo-desktop = { path = "crates/ruvo-desktop", default-features = false }
+ruvo-dev-client = { path = "crates/ruvo-dev-client" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -45,7 +45,7 @@ vello_cpu = { opt-level = 3 }
 vello_common = { opt-level = 3 }
 fearless_simd = { opt-level = 3 }
 glifo = { opt-level = 3 }
-velix-render-cpu = { opt-level = 3 }
+ruvo-render-cpu = { opt-level = 3 }
 # QuickJS は C のコードで、JS の実行速度を決める。
 rquickjs-sys = { opt-level = 2 }
 # CLI だけが使う部品。速さに影響しないので、コンパイルの短さを優先する。

@@ -24,34 +24,34 @@
 - アプリの Java と Kotlin を Android 向けにビルドできない問題を直しました。
 - `src` に書いた Swift と Java/Kotlin の UI 部品を、[TSX の部品として使える](use/native-code.md#ネイティブの-ui-部品を-tsx-で使う)ようにしました。Windows は C++ の Win32 のコントロールを使えます。ビルド、テスト、実行は行っていません。
 - 配布版を小さく、ビルドを短くしました。標準の設定を容量寄り(fat LTO、`panic = "abort"`)に変え、使う形式の画像処理だけを入れ、素材を Base64 にせず同梱します。Linux のカウンター(4 コアのクラウド環境)では、標準の配布版が 23.9 MB から約 9.0 MB、初回ビルドが 188 秒から約 164 秒になりました。Android、iOS、macOS、Windows の容量と時間は測っていません。
-- `src` に置いた Swift、Java、Kotlin、C++ を、[設定なしで import して呼べる](use/native-code.md)ようにしました。`velix/background-tasks` は macOS、Windows、Linux でも使え、Windows は閉じても動かし続けられます。ビルド、テスト、実行は行っていません。
+- `src` に置いた Swift、Java、Kotlin、C++ を、[設定なしで import して呼べる](use/native-code.md)ようにしました。`ruvo/background-tasks` は macOS、Windows、Linux でも使え、Windows は閉じても動かし続けられます。ビルド、テスト、実行は行っていません。
 - `lucide-react` や `react-icons` など、[npm のアイコン集](use/icon-libraries.md)をインストールして import するだけで、すべてのホストに同じ絵柄を表示できるようにしました。TSX に `<svg>` を直接書くこともできます。使った絵柄だけがアプリに入ります。ビルドとテストは行っていません。
-- `velix/video` の [Video](use/video.md) 部品で、同梱した mp4 と https の動画を要素の位置に表示できるようにしました。iOS、Android、macOS、Web に対応し、OS の再生表示を描画面に重ねる仕組みは後で WebView にも使います。ビルド、テスト、再生の確認は行っていません。
+- `ruvo/video` の [Video](use/video.md) 部品で、同梱した mp4 と https の動画を要素の位置に表示できるようにしました。iOS、Android、macOS、Web に対応し、OS の再生表示を描画面に重ねる仕組みは後で WebView にも使います。ビルド、テスト、再生の確認は行っていません。
 - [通知](api/notifications.md)の日時指定、取り消し、バッジ、押したときの受け取りに対応しました。押すと、OS のリンクと同じ経路で画面が開きます。ビルドとテストは行っていません。
 - [触覚](api/device.md)に選択、成功、注意、失敗を追加し、Mac の感圧トラックパッドに対応しました。ビルドと動作の確認は行っていません。
 - [Clipboard](use/clipboard.md) で文字列の読み取りと、PNG 画像の読み書きができるようになりました。ビルドと動作の確認は行っていません。
 - [FilePicker](use/file-picker.md) で、利用者が選ぶファイルを読み、書き出せるようにしました。iOS、macOS、Android、Web が対象です。ビルドと動作の確認は行っていません。
 - macOS の同梱版で [Camera.capture()](api/camera.md) に対応しました。ウィンドウのシートで映像を見ながら一枚撮れます。`Camera` を使うアプリだけにカメラの処理と利用目的の文が入ります。テスト、ビルド、画面確認は行っていません。
 - `FileSystem.readBytes()` と `writeBytes()` で、画像などのバイト列をアプリ専用の領域に保存できるようにしました。ビルドと動作の確認は行っていません。
-- `velix/device` の [Audio](use/audio.md) で、同梱した音声ファイルと https の音声を再生できるようにしました。iOS、Android、macOS、Web に対応し、使うアプリだけに再生の処理と Android の通信の権限が入ります。ビルド、テスト、再生の確認は行っていません。
+- `ruvo/device` の [Audio](use/audio.md) で、同梱した音声ファイルと https の音声を再生できるようにしました。iOS、Android、macOS、Web に対応し、使うアプリだけに再生の処理と Android の通信の権限が入ります。ビルド、テスト、再生の確認は行っていません。
 - iOS の入力欄で、長押しの選択と、切り取り、コピー、貼り付けのメニューに対応しました。ビルドとテストは行っていません。
-- Win32 で動く [Windows のホスト](../crates/velix-shell-windows/README.md) を追加し、`velix dev windows` と `velix build windows` につなぎました。日本語入力は IMM32、読み上げは UI Automation でつなぎました。Windows の環境がないため、ビルド、テスト、画面の確認は行っていません。
-- Wayland と X11 で動く [Linux のホスト](../crates/velix-shell-linux/README.md) を追加し、`velix dev linux` と `velix build linux` につなぎました。ビルド、テスト、画面の確認は行っていません。
+- Win32 で動く [Windows のホスト](../crates/ruvo-shell-windows/README.md) を追加し、`ruvo dev windows` と `ruvo build windows` につなぎました。日本語入力は IMM32、読み上げは UI Automation でつなぎました。Windows の環境がないため、ビルド、テスト、画面の確認は行っていません。
+- Wayland と X11 で動く [Linux のホスト](../crates/ruvo-shell-linux/README.md) を追加し、`ruvo dev linux` と `ruvo build linux` につなぎました。ビルド、テスト、画面の確認は行っていません。
 - iPad のトラックパッドで、指を離した後の慣性と端での跳ね返りに対応しました。ビルドとテストは行っていません。
-- `velix.config.ts` の `links` に書いた[リンク](api/router.md)から、iOS、macOS、Android の同梱版の画面を開けるようにしました。ネイティブでは画面の履歴を保存し、次の起動で戻します。ビルドとテストは行っていません。
+- `ruvo.config.ts` の `links` に書いた[リンク](api/router.md)から、iOS、macOS、Android の同梱版の画面を開けるようにしました。ネイティブでは画面の履歴を保存し、次の起動で戻します。ビルドとテストは行っていません。
 - iOS で、指の長押しによる[文字の選択とコピー](use/text-selection.md)に対応しました。ビルドとテストは行っていません。
 - ステータスバー、画面の向き、自動消灯を変える [Screen](use/screen.md) を iOS につなぎました。ビルドとテストは行っていません。
 - 入力欄ごとに自動入力、確定キーの表示、大文字化、自動修正を指定できる[入力欄の補助](use/input-hints.md)を追加しました。今は iOS だけが対応します。ビルドとテストは行っていません。
 - 長い一覧の見えている行だけを作る [`VirtualList`](use/virtual-list.md) を追加しました。行の大きさは固定か中身に合わせるかを選べ、横向きにも並べられます。テストと画面確認は未実施です。
 - 共通エンジンの入力欄に、[元に戻す操作とやり直す操作](decisions/text-editing.md)を追加しました。macOS のキーとメニューから使えます。ほかのホストへの接続はホストごとに行います。
-- `.velix/cache/compiler` に変換結果を保存し、`dev`、`check`、`build` の次の起動で同じ入力の変換を省きます。`check` と `build` は型検査と変換を同時に進めます。
+- `.ruvo/cache/compiler` に変換結果を保存し、`dev`、`check`、`build` の次の起動で同じ入力の変換を省きます。`check` と `build` は型検査と変換を同時に進めます。
 - 文字の選択を端までドラッグすると、自動でスクロールするようにしました。
 - Web 以外でも [SVG の画像](use/svg.md)を表示できるようにしました。文字、マスク、フィルターなどは未対応です。ビルドとテストは行っていません。
 - 共通エンジンで、[表示した文字の選択とコピー](use/text-selection.md)に対応しました。CSS の `user-select` で選べないようにできます。指での選択と各ホストのメニューへの接続は未対応です。ビルドとテストは行っていません。
 - 要素を深く重ねた画面で、スタックの小さいスレッドが異常終了する問題を直しました。根から 256 段を超える要素は表示せず、警告を出します。
 - 入力欄で右から左へ書く文字を右に寄せ、左右のキーで見た目の向きにキャレットが動くようにしました。Web は未対応です。
 - 共通エンジンに[複数行の入力欄](decisions/text-editing.md) `textarea` を追加しました。改行、折り返し、行ごとの移動、欄の中のスクロールに対応します。macOS の改行と行の移動のキーから使えます。
-- Engine が読めない CSS を、`velix check` や `velix dev` の端末にファイル名と行番号付きで表示します。
+- Engine が読めない CSS を、`ruvo check` や `ruvo dev` の端末にファイル名と行番号付きで表示します。
 - 通信、機密情報の保存、生体認証、共有を Android のホストにつなぎました。ビルドと動作の確認は行っていません。
 - [機密情報の保存](use/secure-storage.md)、[生体認証](use/biometrics.md)、[共有](use/share.md)の SDK とテスト用の代役を追加しました。iOS と macOS のホスト、Web の共有につながります。ホストのビルドと動作の確認は行っていません。
 - Android、iOS シミュレーター、macOS の同梱版で、`View` と `Text` で書いた内容を[ホーム画面のウィジェット](use/widgets.md)に表示できるようにしました。押すとアプリが開きます。ビルドと表示の確認は行っていません。
@@ -59,7 +59,7 @@
 - [Location.current()](api/location.md) と[いまの座標](../examples/location/src/App.tsx) を追加しました。Web と、Android・iOS・macOS の同梱版での許可確認、概算の位置の取得、中止、テスト用の代役に対応します。
 - `require` と `module.exports` で書かれた [CommonJS のファイルと npm パッケージ](compiler.md)を読み込めます。文字列をそのまま書いた `require` が対象です。テストと実行は行っていません。
 - CSS の `url()` が指す画像やフォントを、[import と同じ素材](compiler.md)として送るようにしました。テストと実行は行っていません。
-- 文字列を指定した [`import()`](compiler.md) で同梱モジュールを遅延評価できます。`velix inspect --json` の `lazyModules` に対象を表示します。
+- 文字列を指定した [`import()`](compiler.md) で同梱モジュールを遅延評価できます。`ruvo inspect --json` の `lazyModules` に対象を表示します。
 - 標準の TypeScript、TSX、CSS と独自の JSX ランタイムで画面を記述できます。実行時の npm 依存はありません。
 - `View`、`Text`、`Button`、`Input`、`Image` と、`state`、`computed`、`batch`、`effect`、フックと画面情報の購読を [SDK](api/README.md) に追加しました。
 - [CSS](css-compatibility.md) の基本的な Flexbox、変数、擬似クラス、メディアクエリ、トランジション、キーフレームと CSS Modules に対応しました。
@@ -78,7 +78,7 @@
 - `Checkbox`、`Radio`、`Switch`、`Progress`、`Spinner` を追加しました。`role` と `aria-*` の型と、すべての要素の `disabled` も指定できます。
 - 要素に `center`、`gap`、`padding`、`size`、`weight` を直接指定できるようにしました。優先順位は [SDK の仕組み](runtime-sdk.md) にあります。
 - 数値の状態を動かす `animate` と `spring` を追加しました。停止、再開、途中終了と動きの軽減に対応します。
-- [Velix Router](api/router.md) を追加しました。履歴、タブ、全画面のモーダル、型付き引数、Web のリンクと履歴、戻る操作と復元に対応します。
+- [Ruvo Router](api/router.md) を追加しました。履歴、タブ、全画面のモーダル、型付き引数、Web のリンクと履歴、戻る操作と復元に対応します。
 - macOS でウィンドウとメニューにアプリの名前を表示するようにしました。Tab で移したフォーカスを VoiceOver に知らせ、診断の文字を選択した後にキー入力が届かなくなる問題を修正しました。
 - iOS で、部品のオンとオフ、選択、開閉、割合と、内容の変化を VoiceOver に伝え、スライダーを増減できるようにしました。文字の大きさとコントラストの設定も画面に反映します（未検証）。
 - iOS で `textarea` に改行を入れ、外付けキーボードの ⌘Z と ⇧⌘Z、3本指の操作で入力を取り消し、やり直せるようにしました（未検証）。
@@ -96,7 +96,7 @@
 - [通知](api/notifications.md) の許可確認、申請、即時投稿を追加しました。
 - [撮影とプレビュー](api/camera.md) を追加しました。Android と iOS の撮影画面、またはブラウザの画像選択から一枚を表示できます。iOS は現在シミュレーター版だけを作れるため、OS の写真選択を開きます。
 - [初期サンプル](examples/README.md) としてあいさつ、カウンター、文字入力、動きの比較、読書ノート、画面の配色、和の色見本、星を結ぶ、お茶の時間、旅の一枚を用意しました。
-- `velix dev` のターミナルに、各端末の `console` と例外を[端末の名前付き](dev-update-flow.md)で表示するようにしました。例外には元のソースの位置と呼び出しの一覧を付け、ボタンを押したときなどの例外も開発中の画面に表示します。
+- `ruvo dev` のターミナルに、各端末の `console` と例外を[端末の名前付き](dev-update-flow.md)で表示するようにしました。例外には元のソースの位置と呼び出しの一覧を付け、ボタンを押したときなどの例外も開発中の画面に表示します。
 - 状態を変えたとき、その値を読んだコンポーネントだけを[再評価](decisions/partial-update.md)するようにしました。描画中に状態ではない変数を読む部品は、ほかの状態の変更では更新されなくなります。
 - 描画、計算値、`effect` が失敗した後、原因の状態を直すと更新が再開するようにしました。後始末や副作用の一つが失敗しても、残りを実行します。
 - `computed` の結果が変わらないとき、それだけを読む `effect` を再実行しないようにしました。
@@ -110,29 +110,29 @@
 
 - コンポーネントの中の `effect` と `computed` は、state とファイル直下の値だけを使う場合、関係のない再描画で作り直さなくなりました。属性やローカル変数を使うものは、今までどおり描画のたびに作り直します。
 
-- 入口のファイルに画面を返す関数の default export がない場合と、クラスを default export した場合に、`velix check` と `velix build` がエラーで止まり、`velix dev` は端末に注意を表示します。これまでは何も表示されず空の画面になっていました。
+- 入口のファイルに画面を返す関数の default export がない場合と、クラスを default export した場合に、`ruvo check` と `ruvo build` がエラーで止まり、`ruvo dev` は端末に注意を表示します。これまでは何も表示されず空の画面になっていました。
 
 ### 開発・検証向け
 
 - コンパイラの全変換で、スクリプトと CSS を import の探索より前に[まとめて変換](compiler.md)します。複数のスレッドも使えますが、測定した 4 コアの環境ではスレッドの数による差はありませんでした。
 - コンパイラが変換結果を[ディスクに保存](decisions/compiler-cache.md)できます。入力、エントリの指定、コンパイラが変わった結果や壊れた保存ファイルは使わずに変換し直します。
-- `velix inspect` に [固定・動的な JSX の内訳](compiler.md) を追加しました。同じ表示を保つ末端の再利用とキー付きリストの照合を改善し、[両 JS エンジンでの測定](benchmarks.md) を追加しました。
+- `ruvo inspect` に [固定・動的な JSX の内訳](compiler.md) を追加しました。同じ表示を保つ末端の再利用とキー付きリストの照合を改善し、[両 JS エンジンでの測定](benchmarks.md) を追加しました。
 
-- `velix` からの名前付き import を分け、数値補間を使わないサンプルから `velix/animation` を除きました。[機能の選択](decisions/features.md) と [容量の測定](verification.md) に条件を記載しています。
+- `ruvo` からの名前付き import を分け、数値補間を使わないサンプルから `ruvo/animation` を除きました。[機能の選択](decisions/features.md) と [容量の測定](verification.md) に条件を記載しています。
 - iOS で描画面全体が入力欄として認識され、個々のボタンや文字が支援技術から見えなくなる問題を修正しました。編集中は入力先の位置と名前を公開します。
 - [仮想端末の画面検査](mobile-testing.md) にカウンター、文字入力、読書ノート、配色設定、和の色見本、[星を結ぶ](../examples/touch/src/App.tsx) を追加しました。2 本指の同時操作、日本語の変換範囲と絵文字の削除も検査します。
-- [配布用の機能選択](decisions/features.md) を追加しました。`velix inspect --json` で必要な設定、ファイル、触覚、通知、撮影を確認できます。
+- [配布用の機能選択](decisions/features.md) を追加しました。`ruvo inspect --json` で必要な設定、ファイル、触覚、通知、撮影を確認できます。
 - [キャッシュ](setup-and-cache.md) に `--usage` と `--prune` を追加しました。種類ごとの最新を残し、古いホストの整理候補を確認できます。実行には `--apply` が必要です。
 - 開発中もアプリが使う SDK のモジュールだけを変換し、保存後の追加と削除を差分で送ります。
 - 画面なしの開発ホストで、一度だけのタイマーが終わった後も待ち時間が 0 のままになる問題を修正しました。
 - 開発時のモジュール更新が成功したときに、以前のタイマーと購読を解除し、削除した状態を処分します。失敗した場合は直前のモジュールを再利用します。
 - `create`、`init`、`dev`、`setup`、`doctor`、`devices` とホストのキャッシュを追加しました。macOS、Web、iOS シミュレーター、Android エミュレーターの同時起動に対応しました。
-- 型検査、差分変換、状態を保つ更新、診断表示、修正後の復帰に対応しました。設定は [velix.config.ts](api/configuration.md) で指定できます。
+- 型検査、差分変換、状態を保つ更新、診断表示、修正後の復帰に対応しました。設定は [ruvo.config.ts](api/configuration.md) で指定できます。
 - `check`、`lint`、`format`、`test`、`inspect`、`benchmark`、`build`、`clean`、`cache`、`version`、`upgrade` の [CLI](cli.md) を用意しました。
 - 開発接続を含まない Web 一式、Apple の .app、Android APK を作成できます。Android はローカルで Rust と Java のホストを再利用し、16 KB ページの整列を検査します。
 
 ### 互換性
 
-初版のため、以前の公開版からの移行手順はありません。0.x 系では API、開発用プロトコル、キャッシュ形式が変わることがあります。破壊的な変更はこの履歴に記録します。`velix upgrade` は生成した SDK 型が対象です。CLI の更新は [導入手順](getting-started/README.md) に従います。
+初版のため、以前の公開版からの移行手順はありません。0.x 系では API、開発用プロトコル、キャッシュ形式が変わることがあります。破壊的な変更はこの履歴に記録します。`ruvo upgrade` は生成した SDK 型が対象です。CLI の更新は [導入手順](getting-started/README.md) に従います。
 
 [対応環境](platform-support.md) ・ [実測](benchmarks.md) ・ [今後の計画](roadmap.md)

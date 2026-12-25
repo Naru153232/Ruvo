@@ -12,14 +12,14 @@
 
 ## 決定
 
-- 描画命令から作る[合成画面](../../crates/velix-render-cpu/tests/support/mod.rs)を、等倍、1.5 倍、2 倍で描き、[保存した画像](../../crates/velix-render-cpu/tests/golden)と比べます。図形、影、切り抜きと不透明度と変形の重なり、文字を対象にします。
-- 文字には、直線、曲線、斜線の 3 字だけを持つ[自作のフォント](../../crates/velix-render-cpu/tests/golden/make_font.py)を使います。外部の字形を含みません。
+- 描画命令から作る[合成画面](../../crates/ruvo-render-cpu/tests/support/mod.rs)を、等倍、1.5 倍、2 倍で描き、[保存した画像](../../crates/ruvo-render-cpu/tests/golden)と比べます。図形、影、切り抜きと不透明度と変形の重なり、文字を対象にします。
+- 文字には、直線、曲線、斜線の 3 字だけを持つ[自作のフォント](../../crates/ruvo-render-cpu/tests/golden/make_font.py)を使います。外部の字形を含みません。
 - 同じ CPU 描画を使う macOS、iOS、Android、headless では、RGBA の成分ごとの差を 2 以下とします。CPU の命令の違いによる丸めだけを許す値です。違う画素の数はテストの出力に残します。
 - 画像を作り直すときは差を目で確かめ、理由をコミットに書きます。
 
 ```sh
-cargo test --locked -p velix-render-cpu --test golden
-VELIX_UPDATE_GOLDEN=1 cargo test --locked -p velix-render-cpu --test golden
+cargo test --locked -p ruvo-render-cpu --test golden
+RUVO_UPDATE_GOLDEN=1 cargo test --locked -p ruvo-render-cpu --test golden
 ```
 
 ## 制約と見直す条件

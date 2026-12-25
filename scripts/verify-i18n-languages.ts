@@ -4,7 +4,7 @@
 import { withApp } from "./lib/app-test.ts";
 
 const source = `
-import { Text, View, createI18n } from "velix";
+import { Text, View, createI18n } from "ruvo";
 
 const i18n = createI18n({
 	messages: {

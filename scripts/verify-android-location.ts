@@ -5,12 +5,12 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
 const tools = process.argv[3];
 
 assert(tools, "Android SDK の Build-Tools ディレクトリを指定してください");
 
-const work = mkdtempSync(join(tmpdir(), "velix-position-"));
+const work = mkdtempSync(join(tmpdir(), "ruvo-position-"));
 const app = join(work, "app");
 
 /** CLI と Android SDK にパスを別々の引数で渡す。 */
@@ -22,16 +22,16 @@ function run(executable: string, ...args: string[]): string {
 function verify(name: string, optedIn: boolean, expected: boolean): void {
 	const setting = optedIn ? ', permissions: {location: "approximate"}' : "";
 
-	writeFileSync(join(app, "velix.config.ts"),
+	writeFileSync(join(app, "ruvo.config.ts"),
 		'/** 権限の選択だけを確認する一時アプリ。 */\n' +
-		'export default { appId: "dev.velix.verify.position"' + setting + ' };\n');
+		'export default { appId: "dev.ruvo.verify.position"' + setting + ' };\n');
 
 	const info = JSON.parse(run(cli, "inspect", "--root", app, "--json"));
 
 	assert.equal(info.nativeFeatures.location, expected);
 	run(cli, "build", "android", "--optimize", "size", "--root", app);
 
-	const apk = join(app, "dist/android/Velix.apk");
+	const apk = join(app, "dist/android/Ruvo.apk");
 
 	run(join(tools, "apksigner"), "verify", apk);
 	run(join(tools, "zipalign"), "-c", "-P", "16", "4", apk);
@@ -59,8 +59,8 @@ try {
 	verify("without-setting", false, true);
 	verify("enabled", true, true);
 	writeFileSync(join(app, "src/App.tsx"), `/** 位置の代役だけを使う。 */
-import { Text } from "velix";
-import { createLocationMock } from "velix/location-mock";
+import { Text } from "ruvo";
+import { createLocationMock } from "ruvo/location-mock";
 const fixture = createLocationMock("denied");
 /** 実際の許可状態を読み込まない。 */
 export default function App() {

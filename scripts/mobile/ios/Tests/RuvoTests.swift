@@ -1,0 +1,301 @@
+// iOS シミュレーター上の Ruvo 同梱版を、画面に公開された要素から操作する。
+import UserNotifications
+import XCTest
+
+@MainActor
+final class RuvoTests: XCTestCase {
+	/// 検査用アプリに限定し、最初の不一致で操作を中断する。
+	private func openSample(_ name: String) -> XCUIApplication {
+		continueAfterFailure = false
+		if name == "notifications" || name == "denied" {
+			waitForNotifications()
+		}
+		let app = XCUIApplication(bundleIdentifier: "dev.ruvo.verify." + name)
+		app.launch()
+		addTeardownBlock {
+			await MainActor.run { app.terminate() }
+		}
+		return app
+	}
+
+	/// 新規端末の起動直後は通知サービスの準備に時間がかかる。許可を求めずランナー自身で照会する。
+	private func waitForNotifications() {
+		#if targetEnvironment(simulator)
+		let ready = expectation(description: "検査用端末の通知サービスが照会に応答する")
+		UNUserNotificationCenter.current().getNotificationSettings { _ in ready.fulfill() }
+		wait(for: [ready], timeout: 100)
+		#else
+		XCTFail("検査用シミュレーターが必要です")
+		#endif
+	}
+
+	/// 使用する要素の表示が確定するまで待つ。
+	private func visible(_ item: XCUIElement) {
+		XCTAssertTrue(item.waitForExistence(timeout: 6))
+	}
+
+	/// このテストで作った通知サンプルの確認画面を、専用シミュレーターで一度だけ操作する。
+	private func decide(_ app: XCUIApplication, allow: Bool) {
+		#if targetEnvironment(simulator)
+		visible(app.staticTexts["お茶の時間"])
+		// 初回起動中に OS の照会が期限を過ぎたときは、案内を確認して一度だけ再照会する。
+		let states = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["未設定", "未確認"]))
+		XCTAssertTrue(states.firstMatch.waitForExistence(timeout: 12))
+		if app.staticTexts["未確認"].exists {
+			visible(app.staticTexts["処理できませんでした。再確認してください"])
+			XCTAssertFalse(app.buttons["通知の許可を求める"].exists)
+			XCTAssertFalse(app.buttons["通知を送る"].exists)
+			app.buttons["設定を再確認"].tap()
+		}
+		XCTAssertTrue(app.staticTexts["未設定"].waitForExistence(timeout: 10))
+		app.buttons["設定を再確認"].tap()
+		visible(app.buttons["通知の許可を求める"])
+		app.buttons["通知の許可を求める"].tap()
+		let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		let alert = system.alerts.firstMatch
+		visible(alert)
+		let message = ([alert.label] + alert.staticTexts.allElementsBoundByIndex.map(\.label))
+			.joined(separator: " ")
+		XCTAssertTrue(message.contains("RuvoTeaTest"))
+		XCTAssertTrue(message.contains("通知") || message.localizedCaseInsensitiveContains("notification"))
+		let names = allow ? ["Allow", "許可"] : ["Don’t Allow", "Don't Allow", "許可しない"]
+		let answer = alert.buttons.matching(NSPredicate(format: "label IN %@", names))
+		XCTAssertEqual(answer.count, 1)
+		answer.element.tap()
+		#else
+		XCTFail("検査用シミュレーターが必要です")
+		#endif
+	}
+
+	/// 許可後に投稿の操作を分け、OS が受け付けたことと再起動後の許可を確認する。
+	func testNotifications() {
+		let app = openSample("notifications")
+		decide(app, allow: true)
+		visible(app.staticTexts["オン"])
+		visible(app.staticTexts["この端末に今すぐ一件だけ送ります"])
+		app.buttons["通知を送る"].tap()
+		visible(app.staticTexts["通知を送信しました"])
+		app.terminate()
+		app.launch()
+		visible(app.staticTexts["オン"])
+	}
+
+	/// 別の検査用アプリで拒否し、設定を調べても再度の申請や投稿を行わないことを確認する。
+	func testDenial() {
+		let app = openSample("denied")
+		decide(app, allow: false)
+		visible(app.staticTexts["オフ"])
+		app.buttons["設定を再確認"].tap()
+		visible(app.staticTexts["オフ"])
+		XCTAssertFalse(app.buttons["通知の許可を求める"].exists)
+		XCTAssertFalse(app.buttons["通知を送る"].exists)
+		app.terminate()
+		app.launch()
+		visible(app.staticTexts["オフ"])
+	}
+
+	/// 同じ操作を縦と横で行い、ホーム画面を挟んでカウンターを維持する。
+	func testCounter() {
+		let app = openSample("counter")
+		let device = XCUIDevice.shared
+		defer { device.orientation = .portrait }
+		visible(app.staticTexts["0"])
+		app.buttons["＋"].tap()
+		visible(app.staticTexts["1"])
+		device.orientation = .landscapeLeft
+		XCTAssertGreaterThan(app.frame.width, app.frame.height)
+		app.buttons["＋"].tap()
+		visible(app.staticTexts["2"])
+		device.orientation = .portrait
+		device.press(.home)
+		XCTAssertTrue(app.wait(for: .runningBackground, timeout: 6)
+			|| app.state == .runningBackgroundSuspended)
+		app.activate()
+		visible(app.staticTexts["2"])
+		app.buttons["−"].tap()
+		visible(app.staticTexts["1"])
+		app.buttons["リセット"].tap()
+		visible(app.staticTexts["0"])
+	}
+
+	/// 同時に二本の指を押した記録が残り、離すと触れている数だけがゼロに戻る。
+	func testTouches() {
+		let app = openSample("touch")
+		visible(app.staticTexts["星を結ぶ"])
+		visible(app.staticTexts["最大 0 点"])
+		let reset = app.buttons["リセット"]
+		XCTAssertFalse(reset.isEnabled)
+		// アプリ全体は描画面と重なるので、同じ操作領域の見出しを座標の基準にする。
+		app.staticTexts["星を結ぶ"].twoFingerTap()
+		visible(app.staticTexts["最大 2 点"])
+		visible(app.staticTexts["接触中 0 点"])
+		reset.tap()
+		visible(app.staticTexts["最大 0 点"])
+		app.staticTexts["星を結ぶ"].tap()
+		visible(app.staticTexts["最大 1 点"])
+		visible(app.staticTexts["接触中 0 点"])
+	}
+
+	/// 編集用の要素を押してソフトウェアキーボードから文字列を送る。
+	func testTyping() {
+		let app = openSample("input")
+		visible(app.staticTexts["こんにちは"])
+		let clear = app.buttons["入力を消す"]
+		XCTAssertFalse(clear.isEnabled)
+		app.buttons["表示名"].tap()
+		visible(app.keyboards.firstMatch)
+		let editor = app.textViews["表示名"]
+		visible(editor)
+		XCTAssertFalse(editor.frame.intersects(clear.frame))
+		XCTAssertGreaterThan(editor.frame.height, 0)
+		app.typeText("Sora72")
+		visible(app.staticTexts["こんにちは、Sora72"])
+		clear.tap()
+		visible(app.staticTexts["こんにちは"])
+		XCTAssertFalse(clear.isEnabled)
+	}
+
+	/// 本棚から詳細と編集画面へ進み、キャンセルして元の一覧を表示する。
+	func testNavigation() {
+		let app = openSample("navigation")
+		visible(app.buttons["波の手紙"])
+		app.buttons["波の手紙"].tap()
+		visible(app.buttons["メモを書く"])
+		app.buttons["メモを書く"].tap()
+		visible(app.staticTexts["メモを編集"])
+		app.buttons["キャンセル"].tap()
+		visible(app.buttons["一覧に戻る"])
+		app.buttons["一覧に戻る"].tap()
+		visible(app.staticTexts["読書ノート"])
+		checkBack(app)
+		checkNotes(app)
+	}
+
+	/// 短いスワイプと中央からの移動を区別し、左端からの移動一回で一画面だけ戻す。
+	private func checkBack(_ app: XCUIApplication) {
+		/// 指を離す前に静止させ、移動速度ではなく距離で確定する操作を作る。
+		func drag(_ start: CGFloat, _ end: CGFloat) {
+			let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.48))
+			let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.48))
+			from.press(forDuration: 0.08, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+		}
+		drag(0.004, 0.68)
+		visible(app.buttons["波の手紙"])
+		app.buttons["波の手紙"].tap()
+		visible(app.buttons["メモを書く"])
+		drag(0.24, 0.86)
+		visible(app.buttons["メモを書く"])
+		drag(0.004, 0.13)
+		visible(app.buttons["メモを書く"])
+		app.buttons["メモを書く"].tap()
+		visible(app.staticTexts["メモを編集"])
+		drag(0.004, 0.72)
+		visible(app.buttons["メモを書く"])
+		drag(0.004, 0.72)
+		visible(app.staticTexts["読書ノート"])
+		XCTAssertFalse(app.buttons["一覧に戻る"].exists)
+	}
+
+	/// 入力したメモを再起動後に読み出し、削除後の一覧も再起動して確認する。
+	private func checkNotes(_ app: XCUIApplication) {
+		app.buttons["波の手紙"].tap()
+		visible(app.buttons["メモを書く"])
+		app.buttons["メモを書く"].tap()
+		visible(app.staticTexts["この端末のアプリ内に保存します。"])
+		app.buttons["読書メモ"].tap()
+		visible(app.keyboards.firstMatch)
+		app.typeText("Sea82")
+		app.buttons["保存する"].tap()
+		visible(app.buttons["メモを修正"])
+		visible(app.staticTexts["Sea82"])
+		app.terminate()
+		app.launch()
+		visible(app.buttons["メモ"])
+		app.buttons["メモ"].tap()
+		visible(app.buttons["波の手紙"])
+		app.buttons["波の手紙"].tap()
+		visible(app.staticTexts["Sea82"])
+		app.buttons["メモを修正"].tap()
+		visible(app.buttons["メモを削除"])
+		app.buttons["メモを削除"].tap()
+		visible(app.buttons["編集に戻る"])
+		app.buttons["編集に戻る"].tap()
+		visible(app.buttons["メモを削除"])
+		app.buttons["メモを削除"].tap()
+		visible(app.buttons["削除する"])
+		app.buttons["削除する"].tap()
+		visible(app.staticTexts["メモはまだありません。"])
+		app.terminate()
+		app.launch()
+		visible(app.buttons["メモ"])
+		app.buttons["メモ"].tap()
+		visible(app.staticTexts["本を開いて、最初のメモを書きましょう。"])
+	}
+
+	/// 設定を変えてプロセスを終了し、再起動時に選択を復元する。
+	func testStorage() {
+		let app = openSample("preferences")
+		visible(app.buttons["初期設定に戻す"])
+		app.buttons["初期設定に戻す"].tap()
+		visible(app.staticTexts["初期設定に戻しました"])
+		app.buttons["ダーク"].tap()
+		visible(app.staticTexts["設定を保存しました"])
+		app.terminate()
+		app.launch()
+		visible(app.staticTexts["前回の設定を読み込みました"])
+		visible(app.staticTexts["ダーク表示"])
+		app.buttons["初期設定に戻す"].tap()
+		visible(app.staticTexts["初期設定に戻しました"])
+	}
+
+	/// カメラのないシミュレーターで OS の写真選択を開き、取り消しと合成画像の受け取りを検査する。
+	/// 検査専用の端末に入れた 1280 × 640 の画像が、長辺 640 に縮小されて届くまで選び直す。
+	func testCamera() {
+		let app = openSample("camera")
+		visible(app.staticTexts["旅の一枚"])
+		XCTAssertFalse(app.alerts.firstMatch.exists)
+		visible(app.buttons["写真を撮る"])
+		app.buttons["写真を撮る"].tap()
+		let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["キャンセル", "Cancel"]))
+		visible(close.firstMatch)
+		close.firstMatch.tap()
+		visible(app.staticTexts["操作を中止しました"])
+
+		let photos = app.images.matching(
+			NSPredicate(format: "label BEGINSWITH '写真' OR label BEGINSWITH 'Photo'"))
+		let size = app.staticTexts["640 × 320"]
+		var index = 0
+
+		repeat {
+			app.buttons[index == 0 ? "写真を撮る" : "撮り直す"].tap()
+			visible(photos.firstMatch)
+			// 追加した画像は新しい順の先頭か、古い順の末尾にある。
+			let count = photos.count
+			let position = index % 2 == 0 ? index / 2 : count - 1 - index / 2
+
+			photos.element(boundBy: position).tap()
+			visible(app.buttons["プレビューを消す"])
+			index += 1
+
+			if index >= count {
+				break
+			}
+			// 前の写真の表示が残るため、新しい大きさに変わるのを待つ。
+		} while !size.waitForExistence(timeout: 3)
+
+		visible(size)
+		app.buttons["プレビューを消す"].tap()
+		visible(app.staticTexts["夕暮れの岬"])
+		visible(app.buttons["写真を撮る"])
+	}
+
+	/// 色の変更を文字列と選択状態で検査する。クリップボードは変更しない。
+	func testPalette() {
+		let app = openSample("device")
+		visible(app.staticTexts["#214E69"])
+		app.buttons["茜色"].tap()
+		visible(app.staticTexts["#AC3546"])
+		visible(app.staticTexts["あかねいろ"])
+		XCTAssertFalse(app.buttons["茜色、選択中"].isEnabled)
+	}
+}

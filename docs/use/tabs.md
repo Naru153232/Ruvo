@@ -3,7 +3,7 @@
 見出しを押して、表示する内容を切り替えます。選んでいる値はアプリが持ち、その内容を子に渡します。
 
 ```tsx
-import { Tabs, Text, state } from "velix";
+import { Tabs, Text, state } from "ruvo";
 
 const tab = state("home");
 

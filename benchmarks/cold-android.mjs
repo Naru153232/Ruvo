@@ -9,9 +9,9 @@ import { setTimeout as delay } from "node:timers/promises";
 const [serial, mode] = process.argv.slice(2);
 assert(/^emulator-\d+$/.test(serial), "計測専用のエミュレーターを指定してください");
 assert(["balanced", "size", "speed"].includes(mode), "ビルド時に選んだ最適化名が必要です");
-const app = "dev.velix.app.local";
+const app = "dev.ruvo.app.local";
 const adb = process.env.ADB || "adb";
-const repeat = Number(process.env.VELIX_BENCH_COUNT ?? 30);
+const repeat = Number(process.env.RUVO_BENCH_COUNT ?? 30);
 assert(Number.isSafeInteger(repeat) && repeat >= 2 && repeat <= 1000);
 
 /** adb の対象は指定した仮想端末だけに固定する。 */
@@ -25,11 +25,11 @@ const samples = [];
 let firstMs;
 
 for (let i = 0; i <= repeat; i++) {
-	const output = shell("am", "start", "-W", "-S", "-n", app + "/dev.velix.shell.MainActivity");
+	const output = shell("am", "start", "-W", "-S", "-n", app + "/dev.ruvo.shell.MainActivity");
 
 	assert.match(output, /^Status: ok\s*$/m);
 	assert.match(output, /^LaunchState: COLD\s*$/m);
-	assert.match(output, /^Activity: dev\.velix\.app\.local\/dev\.velix\.shell\.MainActivity\s*$/m);
+	assert.match(output, /^Activity: dev\.ruvo\.app\.local\/dev\.ruvo\.shell\.MainActivity\s*$/m);
 	const ms = Number(output.match(/^TotalTime: (\d+)\s*$/m)?.[1]);
 
 	assert(Number.isFinite(ms) && ms > 0);

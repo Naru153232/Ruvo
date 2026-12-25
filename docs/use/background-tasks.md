@@ -1,9 +1,9 @@
 # バックグラウンドで更新する
 
-`velix/background-tasks` の `BackgroundTasks` で、アプリが前面にないときの更新を予約します。iOS、macOS、Windows、Linux で同じ書き方です。
+`ruvo/background-tasks` の `BackgroundTasks` で、アプリが前面にないときの更新を予約します。iOS、macOS、Windows、Linux で同じ書き方です。
 
 ```ts
-import { BackgroundTasks } from "velix/background-tasks";
+import { BackgroundTasks } from "ruvo/background-tasks";
 
 /** OS が始めたら新しいデータを取り、終わったら必ず complete を呼ぶ。 */
 export function setupRefresh(load: () => Promise<void>): void {

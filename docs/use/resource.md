@@ -3,7 +3,7 @@
 読み込みの結果、失敗、読み込み中をまとめて扱います。
 
 ```tsx
-import { Button, Spinner, Text, View, useResource } from "velix";
+import { Button, Spinner, Text, View, useResource } from "ruvo";
 
 export default function App() {
 	const user = useResource(async () => "Sora", []);

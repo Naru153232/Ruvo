@@ -8,10 +8,10 @@ import { snippet, withApp } from "./lib/app-test.ts";
 
 /** ガイドの名前、操作、操作後の表示、代役のモジュール。 */
 const guides: [string, string, string, string][] = [
-	["network", "あいさつを読む", "こんにちは", "velix/network-mock"],
-	["secure-storage", "保存する", "保存しました", "velix/secret-mock"],
-	["share", "共有する", "渡した文字: 桜が咲いていました", "velix/share-mock"],
-	["biometrics", "メモを開く", "買い物: りんご", "velix/biometric-mock"],
+	["network", "あいさつを読む", "こんにちは", "ruvo/network-mock"],
+	["secure-storage", "保存する", "保存しました", "ruvo/secret-mock"],
+	["share", "共有する", "渡した文字: 桜が咲いていました", "ruvo/share-mock"],
+	["biometrics", "メモを開く", "買い物: りんご", "ruvo/biometric-mock"],
 ];
 
 withApp((app) => {

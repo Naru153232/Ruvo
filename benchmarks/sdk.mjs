@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 
 let commands = 0;
-globalThis.__velix = {
+globalThis.__ruvo = {
 	/** ノードの具体的なデータは保持せず、命令数を記録する。 */
 	commit(ops) {
 		commands += ops.length;
@@ -14,8 +14,8 @@ globalThis.__velix = {
 		this.dispatch = handler;
 	},
 };
-const { batch, render, state, Text, View } = await import("../packages/velix/src/index.ts");
-const { jsx } = await import("../packages/velix/src/jsx-runtime.ts");
+const { batch, render, state, Text, View } = await import("../packages/ruvo/src/index.ts");
+const { jsx } = await import("../packages/ruvo/src/jsx-runtime.ts");
 
 /** ウォームアップ後の時間をミリ秒で集計する。 */
 function measure(name, action, repeat = 30) {

@@ -2,30 +2,30 @@
 
 ## 何を動かしたか
 
-[初期仕様](initial-specification.md) 第 43 章の画面操作と開発の流れに沿って、サンプルと `velix create` 直後のプロジェクトを使いました。各段階の判定は [ロードマップ](roadmap.md)、手順は [開発者ガイド](contributing.md) にあります。
+[初期仕様](initial-specification.md) 第 43 章の画面操作と開発の流れに沿って、サンプルと `ruvo create` 直後のプロジェクトを使いました。各段階の判定は [ロードマップ](roadmap.md)、手順は [開発者ガイド](contributing.md) にあります。
 
 | 範囲 | 実行した内容 | 判定に使った観察 |
 |---|---|---|
-| Phase 0〜1 | `velix doctor macos` と `velix dev macos --root examples/hello` | ネイティブウインドウで増加、800 × 600 から拡大して元に戻す間も値を保持。閉じる操作で終了コード 0 |
-| Phase 2 | `velix test --root examples/counter --press ＋ --press ＋ --expect 2`、Mac と Web の画面操作 | 見出し、日本語、加算、減算、リセット。Rust の計算した座標からハンドラーへ到達し、値が描画命令に反映 |
+| Phase 0〜1 | `ruvo doctor macos` と `ruvo dev macos --root examples/hello` | ネイティブウインドウで増加、800 × 600 から拡大して元に戻す間も値を保持。閉じる操作で終了コード 0 |
+| Phase 2 | `ruvo test --root examples/counter --press ＋ --press ＋ --expect 2`、Mac と Web の画面操作 | 見出し、日本語、加算、減算、リセット。Rust の計算した座標からハンドラーへ到達し、値が描画命令に反映 |
 | Phase 3 | `src/App.css` の色だけを保存し、構文エラーも別に試験 | スタイルだけが届き、JS の再評価を省略。テストで変数、詳細度、配置、無効な入力を確認 |
-| Phase 4 | `velix dev macos ios android web` で見出しと加算量を変更。型エラーを入れてから修正 | 4 対象が接続。更新で TSX の 1 モジュールだけが変化。TS2322 の位置が届き、修正後も端末ごとの値を保持 |
+| Phase 4 | `ruvo dev macos ios android web` で見出しと加算量を変更。型エラーを入れてから修正 | 4 対象が接続。更新で TSX の 1 モジュールだけが変化。TS2322 の位置が届き、修正後も端末ごとの値を保持 |
 | Phase 4 の設定 | Web で `preserveState: false` と `openBrowser: false` を設定 | CSS だけの変更では 1 を維持し、スクリプト変更時は 0 に戻る。自動起動を抑制 |
-| Phase 5 | `velix test --root examples/motion --press 再生 --expect '100 %'`、[JS エンジンのテスト](../crates/velix-engine/tests/animation.rs) | 指定時間の補間と減衰ばねを実行。SDK のテストで一時停止、再開、キャンセル、動きの軽減も確認 |
+| Phase 5 | `ruvo test --root examples/motion --press 再生 --expect '100 %'`、[JS エンジンのテスト](../crates/ruvo-engine/tests/animation.rs) | 指定時間の補間と減衰ばねを実行。SDK のテストで一時停止、再開、キャンセル、動きの軽減も確認 |
 | Phase 6・8 | 仮想端末の準備、同時起動、保存後の更新と描画通知 | iOS・Android の両方で回転後の加算、背面からの復帰、差し替えと診断からの復旧。実機は対象外 |
-| 複数指 | [星を結ぶ](../examples/touch/src/App.tsx) と [入力のテスト](../crates/velix-engine/tests/multitouch.rs) | iOS の 2 本指タップ、Android の 2 本指の移動・解放・取り消し、Web のドラッグとリセット、320 × 568 と横向きの表示。両 JS エンジンで各点の座標、押下の中断と最大点数を確認 |
-| 日本語入力 | [UITextInput](../scripts/mobile/ios/InputTests/InputTests.swift) と [InputConnection](../scripts/mobile/android/VelixChecks.java) | 仮名の更新、漢字、絵文字の選択と削除、置換後の「こんにちは、桜の丘」を確認。iOS の表示完了後に開始する検査を 3 回連続で実施。実際の日本語キーボードでの候補選択は対象外 |
-| 入力 | `velix dev web --root examples/input` | 読み上げ用の欄に「なぎさ」を直接入力し、Tab と Enter で消去。別の画面で「北の丘」「14時30分」を入力し、選択範囲を「南」「45」に変更。無効な欄を飛ばして移動。通常のクリック後の入力と、[変換中の通知や入力先の切り替え](../crates/velix-shell-web/tests/web/fields.test.mjs) も検査 |
-| Phase 7 | [画面の配色](../examples/preferences/src/App.tsx) と [設定の読み書き](../crates/velix-engine/tests/storage.rs) | Mac、iOS シミュレーター、Android エミュレーターで開発用と同梱版を各 2 回起動し、日本語と絵文字の保存・確認・削除と前回の値の復元を検査。Web で再読み込み、設定の初期化、同じポートを使った別プロジェクトとの分離を確認 |
-| Phase 7 | [和の色見本](../examples/device/src/App.tsx) と [端末操作](../crates/velix-engine/tests/device.rs) | Android の APK で「茜色」をタップし、ホームから復帰後も色コードと選択が一致。コピーと触覚の要求はテスト用の記録先で確認 |
-| Phase 7 | [テキストファイル](api/files.md) と [実ファイルの検査](../crates/velix-storage/tests/files.rs) | 同梱版を Mac、iOS シミュレーター、Android エミュレーター、ローカルの Web で 2 回開き、同名作成の拒否、先頭の BOM、改行、NUL、日本語と絵文字の復元、一覧、中止、削除、起動回数 1 → 2 を確認 |
-| Phase 7 | [お茶の時間](../examples/notifications/src/App.tsx) と [許可と中止の試験](../crates/velix-engine/tests/notifications.rs) | iOS と Android の仮想端末で許可と拒否、投稿を確認。iOS は再起動後の許可状態、Android は登録された日本語の題名と本文、一件への置き換えも確認。Mac と Web は設定の照会だけを行い、利用者の通知設定は変更せず。Web の許可と投稿は代役で検査 |
+| 複数指 | [星を結ぶ](../examples/touch/src/App.tsx) と [入力のテスト](../crates/ruvo-engine/tests/multitouch.rs) | iOS の 2 本指タップ、Android の 2 本指の移動・解放・取り消し、Web のドラッグとリセット、320 × 568 と横向きの表示。両 JS エンジンで各点の座標、押下の中断と最大点数を確認 |
+| 日本語入力 | [UITextInput](../scripts/mobile/ios/InputTests/InputTests.swift) と [InputConnection](../scripts/mobile/android/RuvoChecks.java) | 仮名の更新、漢字、絵文字の選択と削除、置換後の「こんにちは、桜の丘」を確認。iOS の表示完了後に開始する検査を 3 回連続で実施。実際の日本語キーボードでの候補選択は対象外 |
+| 入力 | `ruvo dev web --root examples/input` | 読み上げ用の欄に「なぎさ」を直接入力し、Tab と Enter で消去。別の画面で「北の丘」「14時30分」を入力し、選択範囲を「南」「45」に変更。無効な欄を飛ばして移動。通常のクリック後の入力と、[変換中の通知や入力先の切り替え](../crates/ruvo-shell-web/tests/web/fields.test.mjs) も検査 |
+| Phase 7 | [画面の配色](../examples/preferences/src/App.tsx) と [設定の読み書き](../crates/ruvo-engine/tests/storage.rs) | Mac、iOS シミュレーター、Android エミュレーターで開発用と同梱版を各 2 回起動し、日本語と絵文字の保存・確認・削除と前回の値の復元を検査。Web で再読み込み、設定の初期化、同じポートを使った別プロジェクトとの分離を確認 |
+| Phase 7 | [和の色見本](../examples/device/src/App.tsx) と [端末操作](../crates/ruvo-engine/tests/device.rs) | Android の APK で「茜色」をタップし、ホームから復帰後も色コードと選択が一致。コピーと触覚の要求はテスト用の記録先で確認 |
+| Phase 7 | [テキストファイル](api/files.md) と [実ファイルの検査](../crates/ruvo-storage/tests/files.rs) | 同梱版を Mac、iOS シミュレーター、Android エミュレーター、ローカルの Web で 2 回開き、同名作成の拒否、先頭の BOM、改行、NUL、日本語と絵文字の復元、一覧、中止、削除、起動回数 1 → 2 を確認 |
+| Phase 7 | [お茶の時間](../examples/notifications/src/App.tsx) と [許可と中止の試験](../crates/ruvo-engine/tests/notifications.rs) | iOS と Android の仮想端末で許可と拒否、投稿を確認。iOS は再起動後の許可状態、Android は登録された日本語の題名と本文、一件への置き換えも確認。Mac と Web は設定の照会だけを行い、利用者の通知設定は変更せず。Web の許可と投稿は代役で検査 |
 | Phase 7 | [旅の一枚](../examples/camera/src/App.tsx) と [合成画像の検査](../scripts/mobile/android/CameraChecks.java) | Android の描画面で横長画像の色と消去、撮り直しの中止・不正な形式・サイズ上限を確認。Web で 320 × 568 と 640 × 360 の画面を使い、横長 PNG の表示、中止、壊れた JPEG の拒否、縦長 JPEG への置換と消去を確認。実際のカメラと個人の写真は未使用 |
 | Phase 7 | [いまの座標](../examples/location/src/App.tsx) と [Web の測位の代役](../scripts/web/location-fixture.js) | Web の同梱版の一時コピーで 320 × 568、390 × 764、640 × 360 を試験。初回取得、消去、拒否、手動中止、時間切れ、再取得に対し 5 件の監視を解除。実際の位置や設定には触れていない |
-| 機能の選択 | `velix inspect --json` と [同梱版の検査](../scripts/verify-runtime.ts) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
-| 文字揃え | [ネイティブ版](../crates/velix-text-parley/tests/layout.rs) と [Web](../crates/velix-shell-web/tests/text.rs) | 中央と末尾の位置、折り返しと両端揃え、ネイティブの字形・選択範囲・キャレットの位置を検査 |
-| 読書メモ | [読書ノートの保存試験](../crates/velix-engine/tests/navigation.rs) | iOS と Android で入力、保存、再起動後の復元、削除の取り消しと確定、再起動後の空の一覧を確認。Web は日本語の保存と再読み込み、削除を確認。QuickJS で排他制御の競合を再現し、読み込みの再試行と保存失敗時の下書き保持を検査 |
-| 画面遷移 | [読書ノート](../examples/navigation/src/App.tsx) と [エンジンのテスト](../crates/velix-engine/tests/navigation.rs) | Web で日本語検索、メモの編集、戻る・進む、直接リンクと再読み込み、横画面でのスクロールを確認。QuickJS と JavaScriptCore で GoBack、Escape と TSX 更新時の入力保持を検査 |
+| 機能の選択 | `ruvo inspect --json` と [同梱版の検査](../scripts/verify-runtime.ts) | 色見本、配色設定、カウンターを macOS、iOS、Android 向けに作成。計 9 通りで設定ファイルの処理、Core Haptics のリンク、Java の OS 呼び出しが利用機能と一致 |
+| 文字揃え | [ネイティブ版](../crates/ruvo-text-parley/tests/layout.rs) と [Web](../crates/ruvo-shell-web/tests/text.rs) | 中央と末尾の位置、折り返しと両端揃え、ネイティブの字形・選択範囲・キャレットの位置を検査 |
+| 読書メモ | [読書ノートの保存試験](../crates/ruvo-engine/tests/navigation.rs) | iOS と Android で入力、保存、再起動後の復元、削除の取り消しと確定、再起動後の空の一覧を確認。Web は日本語の保存と再読み込み、削除を確認。QuickJS で排他制御の競合を再現し、読み込みの再試行と保存失敗時の下書き保持を検査 |
+| 画面遷移 | [読書ノート](../examples/navigation/src/App.tsx) と [エンジンのテスト](../crates/ruvo-engine/tests/navigation.rs) | Web で日本語検索、メモの編集、戻る・進む、直接リンクと再読み込み、横画面でのスクロールを確認。QuickJS と JavaScriptCore で GoBack、Escape と TSX 更新時の入力保持を検査 |
 | 配布形式 | `scripts/verify-packages.sh web macos ios android` | Web の JS と WASM、Apple の署名と素材、APK の署名、ZIP 整列、開発用の通信設定の有無を検査 |
 
 ## エラーを挟んだ操作
@@ -36,7 +36,7 @@
 
 [モバイルの検査](mobile-testing.md) に加え、開発用アプリも操作しました。iOS はタップで 1 にした後、CSS と TSX を順に更新し、次の加算で 3 にしました。TS2322 を起こして修正した後も 3 が残り、1 回押すと 4、リセットで 0 になりました。Android は 1 のときにホーム画面へ移動し、背面で TSX を変更しました。復帰後に再接続し、1 のまま更新後の見出しを表示。加算で 3、型エラー中も加算して 5、修正後は 6、リセットで 0 になりました。
 
-別の [反復検査](../crates/velix-engine/tests/counter.rs) は、モジュールごとに異なる文字列を使って 1 万回差し替えます。毎回ボタンを押し、見出し、累積値、命令数とエラーの有無を照合しました。[後処理の検査](../crates/velix-engine/tests/disposal.rs) では更新失敗時のタイマー、依存モジュール、同じ関数の再登録と状態宣言の削除を扱います。
+別の [反復検査](../crates/ruvo-engine/tests/counter.rs) は、モジュールごとに異なる文字列を使って 1 万回差し替えます。毎回ボタンを押し、見出し、累積値、命令数とエラーの有無を照合しました。[後処理の検査](../crates/ruvo-engine/tests/disposal.rs) では更新失敗時のタイマー、依存モジュール、同じ関数の再登録と状態宣言の削除を扱います。
 
 ## 必須テストの補完
 
@@ -44,9 +44,9 @@
 
 | 項目 | テスト | 確認した内容 |
 |---|---|---|
-| 無効なネイティブハンドル | [handles.rs](../crates/velix-engine/tests/handles.rs) | 削除済み・未作成・範囲外の番号、循環する親子、番号の二重使用が表示に影響しない。根を含む要素を消すと次の描画で異常終了する不具合を修正し、新しい根を置けることも検査 |
-| ビルド失敗時の復旧 | [lifecycle.rs](../crates/velix-cli/tests/lifecycle.rs) | 失敗したホストを保存せず、ソースの修正後に同じコマンドで準備できる。後の失敗で以前の成果物を失わない |
-| CLI の終了処理 | [lifecycle.rs](../crates/velix-cli/tests/lifecycle.rs) | SIGINT と SIGTERM で終了コード 0 になり、自分のホストだけを止める。型検査とホストのプロセス、開発用の接続を残さず、同じアプリを起動し直せる。ホストの異常終了では 1 を返す |
+| 無効なネイティブハンドル | [handles.rs](../crates/ruvo-engine/tests/handles.rs) | 削除済み・未作成・範囲外の番号、循環する親子、番号の二重使用が表示に影響しない。根を含む要素を消すと次の描画で異常終了する不具合を修正し、新しい根を置けることも検査 |
+| ビルド失敗時の復旧 | [lifecycle.rs](../crates/ruvo-cli/tests/lifecycle.rs) | 失敗したホストを保存せず、ソースの修正後に同じコマンドで準備できる。後の失敗で以前の成果物を失わない |
+| CLI の終了処理 | [lifecycle.rs](../crates/ruvo-cli/tests/lifecycle.rs) | SIGINT と SIGTERM で終了コード 0 になり、自分のホストだけを止める。型検査とホストのプロセス、開発用の接続を残さず、同じアプリを起動し直せる。ホストの異常終了では 1 を返す |
 
 ## 自動検査
 
@@ -73,7 +73,7 @@ iOS 27.2 の初回検査では「旅の一枚」の非対応表示を含む 7 �
 
 [いまの座標](../examples/location/src/App.tsx) を `--optimize size` で作成しました。位置情報を有効にした Android APK の権限は `ACCESS_COARSE_LOCATION` の一件だけでした。[使用と設定の比較](../scripts/verify-android-location.ts) で APK の署名、16 KB 整列、権限、DEX を照合しました。SDK を使わない場合、使っても設定がない場合、代役だけの場合は測位クラスと権限の両方が省かれました。
 
-Android API 37 の [検査専用アプリ](../scripts/mobile/android/VelixChecks.java) で起動、押下後にだけ開く許可画面、拒否後の表示と未許可状態を確認しました。[JVM と JNI](../crates/velix-shell-android/tests/java/dev/velix/shell/JniTest.java)、[QuickJS と JavaScriptCore](../crates/velix-engine/tests/location.rs) には架空の値を渡し、正常終了、無効な座標、古い要求、時間切れ、中止、復帰を検査しました。実際の位置を収集していないため、実機での測位速度、精度、電力消費は未測定です。
+Android API 37 の [検査専用アプリ](../scripts/mobile/android/RuvoChecks.java) で起動、押下後にだけ開く許可画面、拒否後の表示と未許可状態を確認しました。[JVM と JNI](../crates/ruvo-shell-android/tests/java/dev/ruvo/shell/JniTest.java)、[QuickJS と JavaScriptCore](../crates/ruvo-engine/tests/location.rs) には架空の値を渡し、正常終了、無効な座標、古い要求、時間切れ、中止、復帰を検査しました。実際の位置を収集していないため、実機での測位速度、精度、電力消費は未測定です。
 
 Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixture.js)を置いた一時コピーで操作しました。北緯・西経の表示と消去、拒否、中止、時間切れ、南緯・東経の再取得を順に確認し、五回とも監視を解除しました。320 × 568 と 640 × 360 でも座標と操作ボタンが収まりました。
 
@@ -83,7 +83,7 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 
 ## 固定の JSX と末端の再利用
 
-[解析](../crates/velix-compiler/tests/ui.rs) では別名、同名の引数、子孫の式、遅延先、変換失敗からの復旧と削除を確認しました。[SDK](../packages/velix/test/static-ui.test.ts) では数値、キー、属性、入力欄、再購読、アクセサー、列挙されない子を扱います。Web の配布版では 320 × 568 と 640 × 360 の間で画面を変え、増加、減少、負の数、日本語のリセットと 0 への復帰を確認しました。
+[解析](../crates/ruvo-compiler/tests/ui.rs) では別名、同名の引数、子孫の式、遅延先、変換失敗からの復旧と削除を確認しました。[SDK](../packages/ruvo/test/static-ui.test.ts) では数値、キー、属性、入力欄、再購読、アクセサー、列挙されない子を扱います。Web の配布版では 320 × 568 と 640 × 360 の間で画面を変え、増加、減少、負の数、日本語のリセットと 0 への復帰を確認しました。
 
 `d16dc1f` からカウンターの配布 JS は 24,003 B から 25,993 B に増えました。[リストの比較](benchmarks.md) では 1,000 ラベルのうち末尾のカウンターだけを変えたとき、両エンジンで JS 更新時間の中央値が半分以下になりました。次は既存のホストを再利用し、`--optimize size` で各 1 回ビルドした結果です。作成時間と最大 RSS は `/usr/bin/time -lp`、ディスク使用量は `du -sk` で測定しました。
 
@@ -98,7 +98,7 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 
 ## 数値補間の使用判定
 
-`ac456a8` を基準に 10 例の `velix inspect --json` を比較しました。[補間を使う例](../examples/motion/src/App.tsx) を除く 9 例では配布 JS がそれぞれ 4,299 B 減りました。カウンターは 28,302 B から 24,003 B になりました。補間を使う例は接続と破棄の処理を含めて 28,999 B から 29,409 B に増えました。全例で `nativeFeatures` と `lazyModules` は変更前と同じでした。
+`ac456a8` を基準に 10 例の `ruvo inspect --json` を比較しました。[補間を使う例](../examples/motion/src/App.tsx) を除く 9 例では配布 JS がそれぞれ 4,299 B 減りました。カウンターは 28,302 B から 24,003 B になりました。補間を使う例は接続と破棄の処理を含めて 28,999 B から 29,409 B に増えました。全例で `nativeFeatures` と `lazyModules` は変更前と同じでした。
 
 カウンターと補間の同梱版を各 4 環境向けに生成し、JS 本体がそれぞれのアプリ内で 4 環境とも同一であることを照合しました。Web で増減、リセット、補間とばねの進行・完了・リセットを操作しました。カウンターの `--optimize size` でホスト再利用時の 1 回分の結果です。APK は圧縮・整列・署名による差を含みます。
 
@@ -109,15 +109,15 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 | Android arm64 | 4,645,491 B | 4,629,107 B | 0.54 秒 | 151,388,160 B | 4,524 KiB |
 | Web | 805,471 B | 801,172 B | 0.22 秒 | 151,355,392 B | 828 KiB |
 
-[保存から描画確認まで](../benchmarks/hot-reload.mjs) を各 30 回測定しました。CSS と TSX の中央値は Mac で 32.53 ms と 50.40 ms、Web で 33.24 ms と 43.52 ms でした。カウンター 1 万回更新後のテストプロセスの RSS は QuickJS 13,856 KiB、JavaScriptCore 59,456 KiB でした。[追加・削除の検査](../crates/velix-engine/tests/animation.rs) は背面での初回評価と復帰、途中での削除、再追加も含みます。この変更ではモバイルの保存時間は再計測していません。
+[保存から描画確認まで](../benchmarks/hot-reload.mjs) を各 30 回測定しました。CSS と TSX の中央値は Mac で 32.53 ms と 50.40 ms、Web で 33.24 ms と 43.52 ms でした。カウンター 1 万回更新後のテストプロセスの RSS は QuickJS 13,856 KiB、JavaScriptCore 59,456 KiB でした。[追加・削除の検査](../crates/ruvo-engine/tests/animation.rs) は背面での初回評価と復帰、途中での削除、再追加も含みます。この変更ではモバイルの保存時間は再計測していません。
 
 ## 遅延評価の検査
 
-[コンパイラ](../crates/velix-compiler/tests/lazy.rs) と [両 JS エンジン](../crates/velix-engine/tests/lazy.rs) で、初回評価の順序、並行した読み込み、共有と循環、例外の再利用、古い処理の中止、修正後の復旧を検査しました。`velix inspect --root examples/device --json` では 14 モジュール中 `src/values.ts` の 1 件だけが遅延評価の対象でした。
+[コンパイラ](../crates/ruvo-compiler/tests/lazy.rs) と [両 JS エンジン](../crates/ruvo-engine/tests/lazy.rs) で、初回評価の順序、並行した読み込み、共有と循環、例外の再利用、古い処理の中止、修正後の復旧を検査しました。`ruvo inspect --root examples/device --json` では 14 モジュール中 `src/values.ts` の 1 件だけが遅延評価の対象でした。
 
 [和の色見本](../examples/device/src/App.tsx) の Web 同梱版を 320 × 568 と 640 × 360 で開き、数値表示中の選色と色名への復帰を確認しました。開発用の一時コピーでは、数値を開く前と開いた後に変換処理を保存し、茜色の選択を保ったまま表示が切り替わりました。例外後の修正では変換 32 ms、Web エンジンの反映 0.40 ms を 1 回観測しました。保存から画面表示までの総時間は測っていません。TS2322 の診断中は直前の値が残り、修正後に藤紫を選択できました。
 
-`/usr/bin/time -lp target/release/velix build web --root examples/device --optimize size` の対象を替えて各 1 回計測しました。既存ホストを再利用し、成果物は CLI のファイル合計、ディスク使用量は `du -sk` を記録しました。
+`/usr/bin/time -lp target/release/ruvo build web --root examples/device --optimize size` の対象を替えて各 1 回計測しました。既存ホストを再利用し、成果物は CLI のファイル合計、ディスク使用量は `du -sk` を記録しました。
 
 | 対象 | 作成時間 | ビルド時の最大 RSS | 成果物 | ディスク使用量 |
 |---|---:|---:|---:|---:|
@@ -130,17 +130,17 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 
 ## キャッシュ管理の検査
 
-[CLI のテスト](../crates/velix-cli/tests/cache.rs) で、空の保存先、容量の集計、ビルド種類ごとの保護、同時利用、破損、リンクを調べました。実際の `dev` の実行中は照合が成功し、整理の実行は拒否されました。一時領域にビルド済みのヘッドレス用ホストを 2 世代分コピーし、`cache headless --prune --limit-mib 0 --apply` で 14,543,072 B から 7,271,536 B に減らしました。`cache --verify` が成功し、`test --frozen` で再構築せずカウンターの増減とリセットを確認しました。
+[CLI のテスト](../crates/ruvo-cli/tests/cache.rs) で、空の保存先、容量の集計、ビルド種類ごとの保護、同時利用、破損、リンクを調べました。実際の `dev` の実行中は照合が成功し、整理の実行は拒否されました。一時領域にビルド済みのヘッドレス用ホストを 2 世代分コピーし、`cache headless --prune --limit-mib 0 --apply` で 14,543,072 B から 7,271,536 B に減らしました。`cache --verify` が成功し、`test --frozen` で再構築せずカウンターの増減とリセットを確認しました。
 
-普段使う保存先では読み取りと候補の確認だけを行いました。計測時点で 331 件のホストが 1,511,880,283 B、マニフェストと Cargo 中間生成物も含めたファイル長の合計が 11,140,040,137 B でした。`/usr/bin/time -lp target/release/velix cache --prune --json` を一度実行し、照合と計算が 3.51 秒、最大 RSS が 8,323,072 B でした。目標 1 GiB で 91 件、440,176,420 B が候補になり、`applied` は `false` でした。OS が割り当てた実際の領域とは異なるため [容量の定義](setup-and-cache.md) も参照してください。
+普段使う保存先では読み取りと候補の確認だけを行いました。計測時点で 331 件のホストが 1,511,880,283 B、マニフェストと Cargo 中間生成物も含めたファイル長の合計が 11,140,040,137 B でした。`/usr/bin/time -lp target/release/ruvo cache --prune --json` を一度実行し、照合と計算が 3.51 秒、最大 RSS が 8,323,072 B でした。目標 1 GiB で 91 件、440,176,420 B が候補になり、`applied` は `false` でした。OS が割り当てた実際の領域とは異なるため [容量の定義](setup-and-cache.md) も参照してください。
 
 ## 履歴と戻る操作の検査
 
-[読書ノート](../examples/navigation/src/App.tsx) で iOS の画面中央からのドラッグと左端から画面幅の約 13 % までの移動は、詳細画面を保ちました。左端から約 72 % まで動かすと編集画面、詳細画面の順に一画面ずつ戻りました。Android はシステムの戻る操作を含む保存、復元、削除の検査に成功しました。右から左に読む向きの操作は [Rust の単体検査](../crates/velix-shell-ios/src/back.rs) で方向を逆にした入力を使いました。右端からの操作を実際の画面で試す検査は含みません。
+[読書ノート](../examples/navigation/src/App.tsx) で iOS の画面中央からのドラッグと左端から画面幅の約 13 % までの移動は、詳細画面を保ちました。左端から約 72 % まで動かすと編集画面、詳細画面の順に一画面ずつ戻りました。Android はシステムの戻る操作を含む保存、復元、削除の検査に成功しました。右から左に読む向きの操作は [Rust の単体検査](../crates/ruvo-shell-ios/src/back.rs) で方向を逆にした入力を使いました。右端からの操作を実際の画面で試す検査は含みません。
 
 [支援技術の検査](../scripts/mobile/ios/NavigationTests/NavigationTests.swift) では、`accessibilityActivate` で本とメモを開き、タイトルとボタンの `accessibilityPerformEscape` で戻れました。タブの先頭、隠れたボタン、破棄後のタイトルは `false` を返しました。VoiceOver の音声やジェスチャーの認識は未検証です。
 
-`/usr/bin/time -lp target/release/velix build ios --root examples/navigation --optimize size` と同じ条件で各対象のビルド済みホストを再利用し、一回ずつ測定しました。別のビルドと画面の検査が並行しており、単独での性能比較には使えません。
+`/usr/bin/time -lp target/release/ruvo build ios --root examples/navigation --optimize size` と同じ条件で各対象のビルド済みホストを再利用し、一回ずつ測定しました。別のビルドと画面の検査が並行しており、単独での性能比較には使えません。
 
 | 対象 | 作成時間 | ビルド時の最大 RSS | 成果物 | ディスク使用量 |
 |---|---:|---:|---:|---:|
@@ -153,7 +153,7 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 
 ## 写真のプレビューを使うアプリの計測
 
-[旅の一枚](../examples/camera/src/App.tsx) を `/usr/bin/time -lp target/release/velix build android --root examples/camera --optimize size` で作成し、対象名を替えて各環境で一回ずつ測りました。二回目はビルド済みホストを再利用しました。各時間には型検査と梱包が含まれます。初回にも Cargo の中間生成物があり、別のビルドと同時に走っています。クリーンビルドや統計上の代表値としては使えません。
+[旅の一枚](../examples/camera/src/App.tsx) を `/usr/bin/time -lp target/release/ruvo build android --root examples/camera --optimize size` で作成し、対象名を替えて各環境で一回ずつ測りました。二回目はビルド済みホストを再利用しました。各時間には型検査と梱包が含まれます。初回にも Cargo の中間生成物があり、別のビルドと同時に走っています。クリーンビルドや統計上の代表値としては使えません。
 
 | 対象 | ホスト再構築時 | 再利用時 | 再利用時の最大 RSS | 成果物 | ディスク使用量 |
 |---|---:|---:|---:|---:|---:|
@@ -166,7 +166,7 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 
 ## 通知サービスの応答がない場合
 
-作成直後の iOS 27.2 シミュレーターで、通知設定の照会が返らない事例がありました。アプリを一度開き直しても改善しない場合があります。アプリ側では許可を推測せず、8 秒で照会を終了して手動で再確認できるようにしました。[QuickJS と JavaScriptCore の検査](../crates/velix-engine/tests/notifications.rs)では、二回の失敗、古い回答の破棄、三回目の復旧を確認します。端末側の準備状況は [XCTest](mobile-testing.md) の事前照会で区別します。通知の二件を単独で実行したとき、事前照会を含めて最初のアプリを開き始めるまで 41.35 秒でした。
+作成直後の iOS 27.2 シミュレーターで、通知設定の照会が返らない事例がありました。アプリを一度開き直しても改善しない場合があります。アプリ側では許可を推測せず、8 秒で照会を終了して手動で再確認できるようにしました。[QuickJS と JavaScriptCore の検査](../crates/ruvo-engine/tests/notifications.rs)では、二回の失敗、古い回答の破棄、三回目の復旧を確認します。端末側の準備状況は [XCTest](mobile-testing.md) の事前照会で区別します。通知の二件を単独で実行したとき、事前照会を含めて最初のアプリを開き始めるまで 41.35 秒でした。
 
 ## 作業ツリー外からの再検証
 
@@ -176,7 +176,7 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 
 ## ローカル通知を使うアプリの計測
 
-[お茶の時間](../examples/notifications) を `/usr/bin/time -lp target/release/velix build ios --root examples/notifications --optimize size` で作り、Android、macOS、Web も対象名を替えて一回ずつ計測しました。ホストのビルド済みキャッシュを利用しています。最大 RSS はビルド時に `time` が報告した値です。成果物の合計は CLI の表示、ディスク使用量は対象ごとの `du -sk` の値を使います。
+[お茶の時間](../examples/notifications) を `/usr/bin/time -lp target/release/ruvo build ios --root examples/notifications --optimize size` で作り、Android、macOS、Web も対象名を替えて一回ずつ計測しました。ホストのビルド済みキャッシュを利用しています。最大 RSS はビルド時に `time` が報告した値です。成果物の合計は CLI の表示、ディスク使用量は対象ごとの `du -sk` の値を使います。
 
 | 対象 | 作成時間 | ビルド時の最大 RSS | 成果物 | ディスク使用量 |
 |---|---:|---:|---:|---:|
@@ -189,7 +189,7 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 
 ## 機能を省いたときの容量
 
-`velix build` の `--optimize size` で同じカウンターを比較しました。端末操作の追加直後（`f19025b`）から、配布する SDK に合わせてネイティブ処理を選択する変更（`5edafe0`）までの比較です。後続の iOS アクセシビリティ修正は含みません。容量は CLI が報告したファイル合計で、Android はローカル署名と整列後の APK です。
+`ruvo build` の `--optimize size` で同じカウンターを比較しました。端末操作の追加直後（`f19025b`）から、配布する SDK に合わせてネイティブ処理を選択する変更（`5edafe0`）までの比較です。後続の iOS アクセシビリティ修正は含みません。容量は CLI が報告したファイル合計で、Android はローカル署名と整列後の APK です。
 
 | 対象 | 選択前 | 選択後 | 減少量 |
 |---|---:|---:|---:|
@@ -207,11 +207,11 @@ Linux x86_64、rustc 1.103.0-nightly（2026-12-22）、`MIRIFLAGS=-Zmiri-disable
 
 | 対象 | 結果 |
 |---|---|
-| velix-protocol、velix-platform、velix-shell-web、velix-engine の単体テスト | 成功 |
-| velix-storage | 成功。Miri は遅いため、完了を待つ上限を Miri のときだけ 600 秒にしました |
-| velix-render-cpu | 画素のテスト 6 件中 1 件が成功。4 件は vello_cpu 0.5.0 が内部の作業領域を `u32` として読むときに、Miri が割り当てた位置の整列が足りず停止しました。通常の確保では起きていません。文字の 1 件は fontconfig の呼び出しに Miri が対応していません |
-| velix-compiler | 単体 3 件は成功。`rejects_external_symlink_after_success` で、lightningcss 1.0.0-alpha.72 の `values/string.rs:65` が Stacked Borrows（実験中の規則）の違反と報告されて停止しました。呼び出し元は `crates/velix-compiler/src/style.rs` です。原因の切り分けと残りのテストは未実施です |
-| velix-android-package | 未実行 |
+| ruvo-protocol、ruvo-platform、ruvo-shell-web、ruvo-engine の単体テスト | 成功 |
+| ruvo-storage | 成功。Miri は遅いため、完了を待つ上限を Miri のときだけ 600 秒にしました |
+| ruvo-render-cpu | 画素のテスト 6 件中 1 件が成功。4 件は vello_cpu 0.5.0 が内部の作業領域を `u32` として読むときに、Miri が割り当てた位置の整列が足りず停止しました。通常の確保では起きていません。文字の 1 件は fontconfig の呼び出しに Miri が対応していません |
+| ruvo-compiler | 単体 3 件は成功。`rejects_external_symlink_after_success` で、lightningcss 1.0.0-alpha.72 の `values/string.rs:65` が Stacked Borrows（実験中の規則）の違反と報告されて停止しました。呼び出し元は `crates/ruvo-compiler/src/style.rs` です。原因の切り分けと残りのテストは未実施です |
+| ruvo-android-package | 未実行 |
 | QuickJS や OS の API を呼ぶテストとホスト | 対象外。Miri は外部の C の関数を実行できません |
 
 ### Linux の Sanitizer
@@ -220,13 +220,13 @@ Linux x86_64、rustc 1.103.0-nightly（2026-12-22）、`MIRIFLAGS=-Zmiri-disable
 
 - AddressSanitizer（LeakSanitizer は既定のまま）は 295 件成功、失敗 0、対象外 9 で、メモリの誤りの報告はありません。QuickJS の C コードも計測対象で、C のスタックの検査は切っていません。
 - そのままでは QuickJS のスタックの上限 1 MiB を超え、`Maximum call stack size exceeded` で多数のテストが失敗します。上の結果は、複製の中だけで `STACK_SIZE` を 8 MiB にし、`RUST_MIN_STACK=67108864` を指定した値です。製品のコードは変えていません。
-- velix-cli の `dev web` のテストには、nightly にも `wasm32-unknown-unknown` が必要です。
-- ThreadSanitizer（`-Zsanitizer=thread -Zbuild-std`）は velix-storage と velix-dev-client の 22 件が成功し、競合の報告はありません。ほかのクレートは未実行です。
+- ruvo-cli の `dev web` のテストには、nightly にも `wasm32-unknown-unknown` が必要です。
+- ThreadSanitizer（`-Zsanitizer=thread -Zbuild-std`）は ruvo-storage と ruvo-dev-client の 22 件が成功し、競合の報告はありません。ほかのクレートは未実行です。
 - Rust の標準ライブラリは AddressSanitizer の計測対象外です。
 
 ### Apple の AddressSanitizer
 
-Mac の担当の報告です。`df15933`、rustc 1.100.0、aarch64-apple-darwin で、velix-js-jsc、velix-render-apple、velix-notifications-apple、velix-shell-macos、velix-js-quickjs、velix-engine の 158 件が成功、失敗 0、対象外 2 で、メモリの誤りの報告はありません。初回は QuickJS の 17 件が同じスタックの上限で失敗し、成功した実行では C のスタックの検査と、関数から戻った後の使用の検査を切っています。iOS ホスト、画面の操作、LeakSanitizer、ThreadSanitizer、Main Thread Checker は未実施です。
+Mac の担当の報告です。`df15933`、rustc 1.100.0、aarch64-apple-darwin で、ruvo-js-jsc、ruvo-render-apple、ruvo-notifications-apple、ruvo-shell-macos、ruvo-js-quickjs、ruvo-engine の 158 件が成功、失敗 0、対象外 2 で、メモリの誤りの報告はありません。初回は QuickJS の 17 件が同じスタックの上限で失敗し、成功した実行では C のスタックの検査と、関数から戻った後の使用の検査を切っています。iOS ホスト、画面の操作、LeakSanitizer、ThreadSanitizer、Main Thread Checker は未実施です。
 
 ## 対象外
 

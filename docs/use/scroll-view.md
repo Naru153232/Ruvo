@@ -3,7 +3,7 @@
 中身が収まらないときにスクロールします。`horizontal` で横向きになります。大きさは親か CSS で決めます。子は縮みません。
 
 ```tsx
-import { ScrollView, Text } from "velix";
+import { ScrollView, Text } from "ruvo";
 
 <ScrollView style={{ height: 200 }}>
 	<Text>長い内容</Text>

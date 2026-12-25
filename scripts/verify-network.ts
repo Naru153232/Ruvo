@@ -3,7 +3,7 @@
  * 実行例: node --experimental-strip-types scripts/verify-network.ts
  */
 import assert from "node:assert/strict";
-import { createNetworkMock } from "../packages/velix/src/network-mock.ts";
+import { createNetworkMock } from "../packages/ruvo/src/network-mock.ts";
 
 const url = "https://example.com/greeting";
 

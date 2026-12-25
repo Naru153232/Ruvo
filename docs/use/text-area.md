@@ -3,7 +3,7 @@
 複数行の入力欄です。`value` と `onChange` の使い方は `Input` と同じで、改行は `\n` です。
 
 ```tsx
-import { TextArea, state } from "velix";
+import { TextArea, state } from "ruvo";
 
 const memo = state("");
 

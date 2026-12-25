@@ -1,6 +1,6 @@
 # クリップボードを読み書きする
 
-`velix/device` の `Clipboard` は、文字列と PNG 画像を扱います。どの操作もボタンを押した処理から呼びます。
+`ruvo/device` の `Clipboard` は、文字列と PNG 画像を扱います。どの操作もボタンを押した処理から呼びます。
 
 ```ts
 if (Clipboard.isReadable()) {
@@ -20,4 +20,4 @@ await Clipboard.writeText("こんにちは");
 
 - iOS、macOS、Android、対応するブラウザが対象です。OS やブラウザが許可を求め、断られると `denied` になることがあります。
 - 読んだ内容は信頼せず、ログに残さないでください。
-- 試験には `velix/clipboard-mock` の `createClipboardMock` を使います。
+- 試験には `ruvo/clipboard-mock` の `createClipboardMock` を使います。

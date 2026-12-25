@@ -3,8 +3,8 @@
 デスクトップのメニューバーに、アプリのメニューを加えます。
 
 ```tsx
-import { Text, View, state, useEffect } from "velix";
-import { MenuBar } from "velix/device";
+import { Text, View, state, useEffect } from "ruvo";
+import { MenuBar } from "ruvo/device";
 
 const count = state(0);
 

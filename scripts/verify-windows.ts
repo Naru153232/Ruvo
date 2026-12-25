@@ -1,5 +1,5 @@
 /**
- * Windows の同梱版を検査する。`velix build windows` の出力先を引数に取る。まだ一度も実行していない。
+ * Windows の同梱版を検査する。`ruvo build windows` の出力先を引数に取る。まだ一度も実行していない。
  *
  * - 必要なファイルがそろい、開発用の接続が残っていないことを確かめる
  * - 同梱ファイルがなければ、起動せずに失敗することを確かめる
@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
 /** 実行ファイルの名前。CLI の `platform/desktop.rs` が決める。 */
-const EXECUTABLE = "Velix.exe";
+const EXECUTABLE = "Ruvo.exe";
 /** ウィンドウを開いたまま待つ時間（ミリ秒）。 */
 const OPEN_TIME = 5000;
 /** 同梱ファイルがないときに、配布版が終わるまで待つ時間（ミリ秒）。 */
@@ -43,7 +43,7 @@ function checkFiles(): void {
 	assert(read("application.js").length > 0, "application.js が空です");
 	assert(Array.isArray(styles) && Array.isArray(assets), "resources.json の形が違います");
 
-	for (const name of ["VELIX_TOKEN", "VELIX_DEV_URL"]) {
+	for (const name of ["RUVO_TOKEN", "RUVO_DEV_URL"]) {
 		assert(!binary.includes(name), "開発用の " + name + " が残っています");
 	}
 }
@@ -90,7 +90,7 @@ async function checkWindow(temporary: string): Promise<void> {
 	}
 }
 
-const temporary = mkdtempSync(join(tmpdir(), "velix-windows-"));
+const temporary = mkdtempSync(join(tmpdir(), "ruvo-windows-"));
 
 try {
 	checkFiles();

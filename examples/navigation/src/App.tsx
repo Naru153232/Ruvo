@@ -1,8 +1,8 @@
 /** 本棚を行き来して、タブごとに検索語と入力欄が残ることを試す。 */
-import { Button, Input, Text, View, state, useEffect } from "velix";
-import { DeviceError, FileSystem, Platform, createMemoryFileSystem } from "velix/device";
-import { Router, Screen, router } from "velix/router";
-import type { Route } from "velix/router";
+import { Button, Input, Text, View, state, useEffect } from "ruvo";
+import { DeviceError, FileSystem, Platform, createMemoryFileSystem } from "ruvo/device";
+import { Router, Screen, router } from "ruvo/router";
+import type { Route } from "ruvo/router";
 import "./App.css";
 
 const books = [
@@ -284,7 +284,7 @@ function BookPage({ params, pattern }: Route<"/books/:id" | "/edit/:id">) {
 export default function App() {
 	useNotes();
 	return (
-		<Router animation="enter 150ms ease-out" linkPrefixes={["velix://library"]}>
+		<Router animation="enter 150ms ease-out" linkPrefixes={["ruvo://library"]}>
 			<Screen path="/" component={Library} />
 			<Screen path="/notes" component={Library} />
 			<Screen path="/books/:id" component={BookPage} />

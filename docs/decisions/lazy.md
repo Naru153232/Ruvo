@@ -10,13 +10,13 @@
 
 ## 決定
 
-- [式の変換](../../crates/velix-compiler/src/expressions.rs) は文字列で直接指定した `import()` を静的 import と同じ規則で解決します。OXC の構文木で呼び出しを置換し、元の式と引数の位置を残します。計算式や追加のオプションは診断します。
-- [同梱処理](../../crates/velix-compiler/src/package.rs) は静的な参照を先にたどります。次に遅延評価するモジュールとその推移的な依存を集め、共有部分を二重に数えません。圧縮の有無によらず、出力に未変換の import 式が残るとエラーにします。
-- [ローダー](../../crates/velix-engine/src/bootstrap.js) は Promise の継続処理から評価を開始します。循環参照のため評価途中の公開値を共有します。失敗したモジュールの次回以降の読み込みは同じ例外で失敗します。例外が `0` や `undefined` でも扱えます。
+- [式の変換](../../crates/ruvo-compiler/src/expressions.rs) は文字列で直接指定した `import()` を静的 import と同じ規則で解決します。OXC の構文木で呼び出しを置換し、元の式と引数の位置を残します。計算式や追加のオプションは診断します。
+- [同梱処理](../../crates/ruvo-compiler/src/package.rs) は静的な参照を先にたどります。次に遅延評価するモジュールとその推移的な依存を集め、共有部分を二重に数えません。圧縮の有無によらず、出力に未変換の import 式が残るとエラーにします。
+- [ローダー](../../crates/ruvo-engine/src/bootstrap.js) は Promise の継続処理から評価を開始します。循環参照のため評価途中の公開値を共有します。失敗したモジュールの次回以降の読み込みは同じ例外で失敗します。例外が `0` や `undefined` でも扱えます。
 - 開発中に呼び出し元が無効になった場合、古い関数からの新たな読み込みを中止します。実際に評価した依存を保存後の更新に使い、既に失敗したモジュールも差し替えます。アプリが保持する Promise の完了処理は、[色見本](../../examples/device/src/App.tsx) のように `useEffect` の終了時に無効にできます。
 
 ## 制約と見直す条件
 
 JavaScript は一つの配布ファイルに含めます。初回の転送、構文解析、スタイルと素材の用意は遅らせません。評価処理は JS の実行スレッド上で行うため、重い計算が画面を止める可能性があります。初期読み込みの内訳を測定し、転送や構文解析が支配的な場合は分割方法と読み込み失敗時の扱いを見直します。
 
-[コンパイラの試験](../../crates/velix-compiler/tests/lazy.rs) ・ [実行時の試験](../../crates/velix-engine/tests/lazy.rs) ・ [使い方](../compiler.md)
+[コンパイラの試験](../../crates/ruvo-compiler/tests/lazy.rs) ・ [実行時の試験](../../crates/ruvo-engine/tests/lazy.rs) ・ [使い方](../compiler.md)

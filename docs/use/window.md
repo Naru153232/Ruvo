@@ -3,8 +3,8 @@
 デスクトップのウィンドウの題名、大きさ、全画面を変えます。
 
 ```tsx
-import { Text, useEffect } from "velix";
-import { Window } from "velix/device";
+import { Text, useEffect } from "ruvo";
+import { Window } from "ruvo/device";
 
 export function Editor({ name }: { name: string }) {
 	useEffect(() => Window.apply({ title: name }), [name]);

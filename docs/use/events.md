@@ -1,10 +1,10 @@
 # 端末のイベントを受け取る
 
-`velix/events` の `Device.on` で、OS が知らせる値を同じ形で受け取ります。戻り値の関数で止めます。
+`ruvo/events` の `Device.on` で、OS が知らせる値を同じ形で受け取ります。戻り値の関数で止めます。
 
 ```tsx
-import { Text, View } from "velix";
-import { useDeviceEvent, useDeviceValue } from "velix/events";
+import { Text, View } from "ruvo";
+import { useDeviceEvent, useDeviceValue } from "ruvo/events";
 
 export default function App() {
 	const tilt = useDeviceValue("tilt", { roll: 0, pitch: 0, yaw: 0 });
@@ -38,9 +38,9 @@ export default function App() {
 | `light` | 周りの明るさ (ルクス) | Android |
 
 - 端末にセンサーや OS の版が足りないときは `onError` に理由が届きます。
-- `velix/events` を import すると、動きと端末の状態の機能がアプリに入ります。歩数と気圧には許可が要ります。
-- iOS の `velix dev ios` の開発用アプリではセンサーと端末の状態は使えません。`velix build ios` で使います。
+- `ruvo/events` を import すると、動きと端末の状態の機能がアプリに入ります。歩数と気圧には許可が要ります。
+- iOS の `ruvo dev ios` の開発用アプリではセンサーと端末の状態は使えません。`ruvo build ios` で使います。
 - 加速度の符号は iOS と Android でそろえています。Web はブラウザによって異なります。
 - `proximity` は iPhone では近づくと画面が消えます。`volume` の Android と iOS の値は再生の音量です。
-- macOS の `velix dev macos` の開発用アプリでは端末の状態は使えません。`velix build macos` で使います。
+- macOS の `ruvo dev macos` の開発用アプリでは端末の状態は使えません。`ruvo build macos` で使います。
 - ビルド、テスト、画面や実機での確認はまだしていません。

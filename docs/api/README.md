@@ -1,11 +1,11 @@
 # TypeScript API
 
-アプリのエントリは既定で `src/App.tsx` です。関数を default export するとコンパイラが起動処理を追加します。`velix create` で生成した tsconfig と `types/velix` がエディターの型補完に使われます。
+アプリのエントリは既定で `src/App.tsx` です。関数を default export するとコンパイラが起動処理を追加します。`ruvo create` で生成した tsconfig と `types/ruvo` がエディターの型補完に使われます。
 
 ```tsx
 /** 画面を押すと、値とその 2 倍を同時に更新する。 */
-import { Button, Text, View, computed, state } from "velix";
-import type { JSX } from "velix/jsx-runtime";
+import { Button, Text, View, computed, state } from "ruvo";
+import type { JSX } from "ruvo/jsx-runtime";
 
 /** 最初に表示する画面。 */
 export default function App(): JSX.Element {
@@ -50,8 +50,8 @@ export default function App(): JSX.Element {
 | `onGestureStart` など | 拡大と回転、ペンの筆圧と傾き。[使い方](../use/gestures.md) |
 | `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
-| `BottomTabs` (`velix/bottom-tabs`) | 画面下のタブ。[使い方](../use/bottom-tabs.md) |
-| `Windows` (`velix/windows`) | Windows だけの機能。[使い方](../use/windows.md) |
+| `BottomTabs` (`ruvo/bottom-tabs`) | 画面下のタブ。[使い方](../use/bottom-tabs.md) |
+| `Windows` (`ruvo/windows`) | Windows だけの機能。[使い方](../use/windows.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md)。npm のアイコン集は[部品をそのまま置く](../use/icon-libraries.md) |
 | `Canvas` | 図形、文字、画像を座標で置く。[使い方](../use/canvas.md) |
@@ -63,7 +63,7 @@ export default function App(): JSX.Element {
 
 `className` または `class`、`style`、`key`、`aria-label`、`aria-hidden` は共通です。`style` には CSS の文字列かプロパティのオブジェクトを指定できます。`center`、`gap`、`padding`、`size`、`weight` は[簡略化した指定](../runtime-sdk.md#簡略化した指定)です。
 
-レイアウトの部品は `View` に `velix-row` のようなクラスを付けたものです。既定の見た目はアプリの CSS で上書きできます。リストの `key` は兄弟間で一意にし、並べ替えても同じ項目に同じ値を付けます。重複は実行時のエラーです。
+レイアウトの部品は `View` に `ruvo-row` のようなクラスを付けたものです。既定の見た目はアプリの CSS で上書きできます。リストの `key` は兄弟間で一意にし、並べ替えても同じ項目に同じ値を付けます。重複は実行時のエラーです。
 
 ## 状態と購読
 
@@ -93,7 +93,7 @@ export default function App(): JSX.Element {
 
 ```ts
 /** 数値を 0 から 100 に動かす。 */
-import { animate, spring, state } from "velix";
+import { animate, spring, state } from "ruvo";
 
 const progress = state(0);
 const position = state(0);
@@ -112,40 +112,40 @@ function play(): void {
 
 ## 画面遷移
 
-[Velix Router](router.md) で画面を登録し、履歴、タブ、全画面モーダルや Web の URL を扱えます。`import { Router, Screen, router } from "velix/router"` で利用します。
+[Ruvo Router](router.md) で画面を登録し、履歴、タブ、全画面モーダルや Web の URL を扱えます。`import { Router, Screen, router } from "ruvo/router"` で利用します。
 
 ## 設定と端末情報
 
 [アプリ内のテキストファイル](files.md) に `FileSystem` で下書きを保存して読み返す例があります。
 
-[設定の保存と端末情報](storage.md) に `velix/storage` の `Storage`、テスト用の `createMemoryStorage` と、`velix/device` の `Platform`、`SystemTheme`、`Keyboard` の使い方があります。
+[設定の保存と端末情報](storage.md) に `ruvo/storage` の `Storage`、テスト用の `createMemoryStorage` と、`ruvo/device` の `Platform`、`SystemTheme`、`Keyboard` の使い方があります。
 
-`velix/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
+`ruvo/device` の [コピーと触覚](device.md) に、ボタンを押したときに `Clipboard.writeText` と `Haptics.impact` を使う例と権限が拒否されたときの扱いがあります。
 
-`velix/device` の [Window](../use/window.md) と [MenuBar](../use/menu-bar.md) で、macOS のウィンドウの題名、大きさ、全画面と、メニューバーのメニューを変えられます。
+`ruvo/device` の [Window](../use/window.md) と [MenuBar](../use/menu-bar.md) で、macOS のウィンドウの題名、大きさ、全画面と、メニューバーのメニューを変えられます。
 
-`velix/device` の [Screen](../use/screen.md) で、ステータスバーの表示、画面の向き、自動消灯を、部品を表示している間だけ変えられます。
+`ruvo/device` の [Screen](../use/screen.md) で、ステータスバーの表示、画面の向き、自動消灯を、部品を表示している間だけ変えられます。
 
-[おおよその位置](location.md) では `velix/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
+[おおよその位置](location.md) では `ruvo/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
 
 [外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。
 
-[音声の再生](../use/audio.md) では `Audio.load()` で、同梱した音声と https の音声を再生します。[動画の再生](../use/video.md) では `velix/video` の `Video` 部品で、動画を要素の位置に表示します。
+[音声の再生](../use/audio.md) では `Audio.load()` で、同梱した音声と https の音声を再生します。[動画の再生](../use/video.md) では `ruvo/video` の `Video` 部品で、動画を要素の位置に表示します。
 
 [ウィジェット](../use/widgets.md) に `Widgets`、[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
 
-[撮影とプレビュー](camera.md) では `velix/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
+[撮影とプレビュー](camera.md) では `ruvo/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
 
-[ローカル通知](notifications.md) は `velix/notifications` で使えます。許可を確認する操作と一件の投稿を分け、`velix/notification-mock` で設定を変えずに試せます。
+[ローカル通知](notifications.md) は `ruvo/notifications` で使えます。許可を確認する操作と一件の投稿を分け、`ruvo/notification-mock` で設定を変えずに試せます。
 
 ## イベント
 
 - 押下に `onPress` または `onClick` を使います。長押しは `onLongPress` です。`onLongPress` か `onContextMenu` が動いた操作では、離しても `onPress` は届きません。どちらもなければ、長く押しても届きます。
-- ポインターの開始・移動・終了・中断、フォーカス、キー、スクロールを受け取れます。コールバックの型は [jsx-runtime.ts](../../packages/velix/src/jsx-runtime.ts) にあります。
+- ポインターの開始・移動・終了・中断、フォーカス、キー、スクロールを受け取れます。コールバックの型は [jsx-runtime.ts](../../packages/ruvo/src/jsx-runtime.ts) にあります。
 - 同時に触れた指は `pointerId` で区別します。開始時に番号を記録し、`onPointerUp` と `onPointerCancel` の両方でその番号を外します。スクロールへの切り替え、ウィンドウのフォーカス喪失やアプリの中断で取り消しが届きます。指を離すと同じ番号が再利用される場合があります。
 - イベントは対象から親に伝わります。`stopPropagation()` で親への伝播を止め、`preventDefault()` でエンジンの既定の動作を抑制します。
 - 表示した文字は選択してコピーできます。止め方は[文字の選択](../use/text-selection.md)にあります。
 - キーイベントは、画面内で伝播が止まらず既定の動作も抑制されなかったときに、アプリの購読先に届きます。処理する購読先は `preventDefault()` でキーを消費できます。
 - アプリのイベント名は `pause`、`resume`、`viewport`、`memorywarning`、`keydown`、`keyup` です。どの通知が届くかはホストと OS に依存します。
 
-[公開シンボル](../../packages/velix/src/index.ts) ・ [状態管理の実装](../runtime-sdk.md) ・ [設定ファイル](configuration.md) ・ [CSS](../css-compatibility.md)
+[公開シンボル](../../packages/ruvo/src/index.ts) ・ [状態管理の実装](../runtime-sdk.md) ・ [設定ファイル](configuration.md) ・ [CSS](../css-compatibility.md)

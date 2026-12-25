@@ -20,17 +20,17 @@
 
 2026-12-24 の追記: 2（https の画像の表示とキャッシュ。`onLoad` などは未対応）、3（`ref` の `focus`、`blur`、`scrollTo`、`scrollToEnd`。`scrollToIndex` と大きさの取得は未対応）、4（フォーカスと読み上げの閉じ込め。`dialog` の役割は未対応）、5（同じ参照の関数と `memo`）、8 のうち通信、ファイル選択、通知に対応しました。下の表と判定は対応前のものです。どれもビルドと動作は未確認です。
 
-2026-12-25 の追記: 入力欄の `autoFocus`、`readOnly`、`maxLength`、`useSyncExternalStore`、`useImperativeHandle`、`createResource` の `remove`、`VirtualList` の `onEndReached` と `empty`、`Icon` の `aria-label`、Linux と Windows を含む `velix doctor` に対応し、文書の食い違いの一部を直しました。画面と実機では未確認です。
+2026-12-25 の追記: 入力欄の `autoFocus`、`readOnly`、`maxLength`、`useSyncExternalStore`、`useImperativeHandle`、`createResource` の `remove`、`VirtualList` の `onEndReached` と `empty`、`Icon` の `aria-label`、Linux と Windows を含む `ruvo doctor` に対応し、文書の食い違いの一部を直しました。画面と実機では未確認です。
 
 ### 優先度 1: 一般的なアプリを作る前に必要
 
 | # | 改善すること | 根拠と理由 |
 |---|---|---|
 | 1 | 今ある機能を各 OS でビルドして動かす | 確認済みなのは 0.1.0 の初期版の範囲だけ。Windows は一度もビルドしておらず、Linux は画面の動作が未確認。ほかの改善の成否もこれがないと判断できない |
-| 2 | `Image` で https の画像を表示し、`onLoad`、`onError`、代わりの画像を足す | iOS、macOS、Android、Windows、Linux の `load_image` は必ず失敗を返す（例: [iOS](../crates/velix-shell-ios/src/ios/platform.rs)）。`Network` の応答も文字列だけなので、アプリ側で補えない。一覧、プロフィール、商品の画面が作れない |
-| 3 | 要素への参照（`ref`）と、`focus()`、`blur()`、`scrollTo()`、`scrollToIndex()`、大きさの取得 | [SDK](../packages/velix/src/jsx-runtime.ts) に命令で操作する手段がない。検証に失敗した欄への移動、チャットの末尾への移動、`autoFocus` ができない |
-| 4 | 重ねる部品の中にフォーカスを閉じ込め、後ろを読み上げから外す | [Modal などの制限](use/overlays.md)に記載済み。[Tab の移動](../crates/velix-engine/src/input.rs)は画面全体を回る。`dialog` の役割もない。支援技術とキーボードの利用者が迷う |
-| 5 | 関数を渡した子の不要な再評価をなくす | [`sameProps`](../packages/velix/src/render.ts) は、関数があれば参照が同じでも評価し直す。`useCallback` で固定しても効かず、`memo` は比較関数を無視して[部品をそのまま返す](../packages/velix/src/react.ts)。`onPress` を持つ行の一覧で、親の更新が全行に広がる |
+| 2 | `Image` で https の画像を表示し、`onLoad`、`onError`、代わりの画像を足す | iOS、macOS、Android、Windows、Linux の `load_image` は必ず失敗を返す（例: [iOS](../crates/ruvo-shell-ios/src/ios/platform.rs)）。`Network` の応答も文字列だけなので、アプリ側で補えない。一覧、プロフィール、商品の画面が作れない |
+| 3 | 要素への参照（`ref`）と、`focus()`、`blur()`、`scrollTo()`、`scrollToIndex()`、大きさの取得 | [SDK](../packages/ruvo/src/jsx-runtime.ts) に命令で操作する手段がない。検証に失敗した欄への移動、チャットの末尾への移動、`autoFocus` ができない |
+| 4 | 重ねる部品の中にフォーカスを閉じ込め、後ろを読み上げから外す | [Modal などの制限](use/overlays.md)に記載済み。[Tab の移動](../crates/ruvo-engine/src/input.rs)は画面全体を回る。`dialog` の役割もない。支援技術とキーボードの利用者が迷う |
+| 5 | 関数を渡した子の不要な再評価をなくす | [`sameProps`](../packages/ruvo/src/render.ts) は、関数があれば参照が同じでも評価し直す。`useCallback` で固定しても効かず、`memo` は比較関数を無視して[部品をそのまま返す](../packages/ruvo/src/react.ts)。`onPress` を持つ行の一覧で、親の更新が全行に広がる |
 
 ### 優先度 2: 実用の品質に必要
 
@@ -38,11 +38,11 @@
 |---|---|---|
 | 6 | 部分再描画を検証して有効にし、その後 GPU 描画に進む | Web 以外は毎回画面全体を CPU で描く。[部分再描画](decisions/redraw.md)は実装済みだが無効。影のある長い一覧は、Linux の仮想マシンでの測定で中央値 15.11 ms、p95 21.39 ms で、60 Hz の 16.67 ms を超えることがある |
 | 7 | macOS、Android、Windows、Linux の画像の展開を別スレッドにする | iOS は別スレッドで展開するが、ほかは `load_image_data` の中で展開が終わるまで待つ。大きな写真で操作が止まる恐れがある |
-| 8 | Linux と Windows に通信、ファイル選択、機密情報の保存、通知を足す | 共通の[デスクトップのホスト](../crates/velix-desktop/src/platform.rs)は、これらをすべて「使えない」と返す。通信がないので、サーバーを使うアプリが動かない |
+| 8 | Linux と Windows に通信、ファイル選択、機密情報の保存、通知を足す | 共通の[デスクトップのホスト](../crates/ruvo-desktop/src/platform.rs)は、これらをすべて「使えない」と返す。通信がないので、サーバーを使うアプリが動かない |
 | 9 | WebSocket、バイナリの受信、逐次の受信 | [Network の制限](use/network.md)に記載済み。チャット、配信、ファイルのダウンロードに必要 |
 | 10 | `VirtualList` に、末尾に近づいた通知、見出し、区切り、空の表示を足す | React Native の `FlatList` と `SectionList` にある、追加読み込みの手段がない |
-| 11 | `Select` を重ねて表示し、外側を押す、Escape、矢印キーに対応する | 今は[一覧がその場で開き](../packages/velix/src/picker.ts)、下の内容を押し下げる。閉じるには選ぶか、もう一度見出しを押す |
-| 12 | `Suspense` が待つ間も子の state を保ち、`createResource` の保存に上限か削除を付ける | [Suspense](use/suspense.md) は表示中の子が待ち始めると state を失う。[`createResource`](../packages/velix/src/suspense.ts) は key ごとの結果を消す手段がなく、検索語などを key にするとメモリが増え続ける |
+| 11 | `Select` を重ねて表示し、外側を押す、Escape、矢印キーに対応する | 今は[一覧がその場で開き](../packages/ruvo/src/picker.ts)、下の内容を押し下げる。閉じるには選ぶか、もう一度見出しを押す |
+| 12 | `Suspense` が待つ間も子の state を保ち、`createResource` の保存に上限か削除を付ける | [Suspense](use/suspense.md) は表示中の子が待ち始めると state を失う。[`createResource`](../packages/ruvo/src/suspense.ts) は key ごとの結果を消す手段がなく、検索語などを key にするとメモリが増え続ける |
 
 ### 優先度 3: 使いやすさと一貫性
 
@@ -51,7 +51,7 @@
 | 13 | 部品の props の名前と型をそろえる | 下の「API の一貫性」を参照 |
 | 14 | 重ねる部品の閉じる動き、Router の戻る動きと指に追従する戻り | 開閉の動きがなく、Router の `animation` は表示する側だけ。iOS の操作感との差が大きい |
 | 15 | 連絡先、カレンダー、写真、センサー、課金、プッシュ通知の Android 対応 | [iOS だけの機能](use/native.md)が多く、「1 つのソース」の利点が薄れる |
-| 16 | 開発版で iOS 固有の機能を使えるようにする | `velix dev ios` には機能のライブラリが入らず、毎回 `velix build ios` が必要 |
+| 16 | 開発版で iOS 固有の機能を使えるようにする | `ruvo dev ios` には機能のライブラリが入らず、毎回 `ruvo build ios` が必要 |
 | 17 | CSS の `background-image: url()`、`text-shadow`、`text-transform`、行数の制限、擬似要素 | [CSS 対応表](css-compatibility.md)の未対応のうち、見た目の再現でよく使うもの |
 | 18 | 文書の食い違いを直す | 下の「文書」を参照 |
 
@@ -92,7 +92,7 @@
 | `state`、`computed`、`effect`、`batch` | 良い | 読んだ部品だけを更新する。`computed` の結果が同じなら再評価を省く。`.value` の書き忘れは型検査で多くが見つかる |
 | `useState`、`useEffect`、`useRef`、`useMemo`、`useReducer`、`useContext` | 良い | React と同じ形。依存配列を省いた `useEffect` は、React と違って読んだ値を自動で追跡する。この違いは移行者に目立つ形で伝えたい |
 | `useCallback`、`memo` | 要改善 | 優先度 5。書けるが、再評価を減らす効果がない |
-| `useLayoutEffect` | 要改善 | [`useEffect` の別名](../packages/velix/src/react.ts)。npm の部品が表示前の実行を前提にすると結果が変わる |
+| `useLayoutEffect` | 要改善 | [`useEffect` の別名](../packages/ruvo/src/react.ts)。npm の部品が表示前の実行を前提にすると結果が変わる |
 | `useImperativeHandle`、`useSyncExternalStore`、`useTransition` | 未実装 | npm の状態管理のライブラリは `useSyncExternalStore` を使うものが多い |
 | `useResource`、`createResource` | 要改善 | 古い応答を捨て、読み直し中も前の値を残す。再試行、有効期限、削除がない |
 | `persisted` | 良い | 保存の順序と、読み込み前の書き込みを守る。形が変わったときの移行の手段はない |
@@ -171,9 +171,9 @@
 | `Progress` の `max` は 1、`Slider` は 100 が初期値 | どちらかにそろえる |
 | 読み上げる名前は `Icon` だけ `label`、ほかは `aria-label` | `Icon` も `aria-label` を受け取る |
 | 対応の確認は `X.isAvailable()` だが、動画は `isVideoAvailable()` | 機能のオブジェクトにそろえる |
-| `Tabs` は `velix`、`BottomTabs` は `velix/bottom-tabs` から読む | `velix` からも読めるようにする |
-| `state` と `createForm` は部品の中ではフックだが、名前が `use` で始まらない | 名前は保ち、`velix check` で条件の中の呼び出しを警告する |
-| `package.json` の `exports` に `*-mock`、`*-data`、`operation` などの内部のモジュールがある | テスト用の代役は `velix/testing` にまとめ、残りは公開しない |
+| `Tabs` は `ruvo`、`BottomTabs` は `ruvo/bottom-tabs` から読む | `ruvo` からも読めるようにする |
+| `state` と `createForm` は部品の中ではフックだが、名前が `use` で始まらない | 名前は保ち、`ruvo check` で条件の中の呼び出しを警告する |
+| `package.json` の `exports` に `*-mock`、`*-data`、`operation` などの内部のモジュールがある | テスト用の代役は `ruvo/testing` にまとめ、残りは公開しない |
 
 ## CLI と開発体験
 
@@ -183,7 +183,7 @@
 | `test`、`inspect`、`--json` | 良い | 画面を開かずに押下と表示を調べられ、自動化しやすい |
 | `doctor` | 要改善 | 引数なしの診断は macOS、iOS、Android、Web だけで、Linux と Windows を含まない |
 | `build --release` | 要改善 | AAB と IPA を作る処理はあるが、実際の鍵と実機で試していない。Android は arm64 だけ |
-| 導入 | 要改善 | npm に公開していないため `bun create velix` は使えない。Velix のソースと Rust が必要で、最初のビルドに時間がかかる |
+| 導入 | 要改善 | npm に公開していないため `bun create ruvo` は使えない。Ruvo のソースと Rust が必要で、最初のビルドに時間がかかる |
 | 部品の検査ツール、エディターの拡張 | 未実装 | 木、state、再評価の回数を見る手段がない。優先度 5 の問題にも気付きにくい |
 
 ## 文書

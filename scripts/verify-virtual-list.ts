@@ -5,12 +5,12 @@
  * 実行: node --experimental-strip-types scripts/verify-virtual-list.ts
  */
 import assert from "node:assert/strict";
-import { installMockHost } from "../packages/velix/test/mock-host.ts";
-import type { MockNode } from "../packages/velix/test/mock-host.ts";
+import { installMockHost } from "../packages/ruvo/test/mock-host.ts";
+import type { MockNode } from "../packages/ruvo/test/mock-host.ts";
 
 const host = installMockHost();
-const { render, Text, VirtualList } = await import("../packages/velix/src/index.ts");
-const { jsx } = await import("../packages/velix/src/jsx-runtime.ts");
+const { render, Text, VirtualList } = await import("../packages/ruvo/src/index.ts");
+const { jsx } = await import("../packages/ruvo/src/jsx-runtime.ts");
 
 const items = Array.from({ length: 1000 }, (_, index) => `item ${index}`);
 const renderItem = (item: string) => jsx(Text, { children: item });
@@ -44,7 +44,7 @@ assert.equal(label(rows().at(-1)!), "item 9");
 const variable = { items, estimatedItemSize: 50, height: 100, renderItem };
 
 render(jsx(VirtualList<string>, variable, "variable"));
-assert.equal(host.root!.props["data-velix-anchor"], "y");
+assert.equal(host.root!.props["data-ruvo-anchor"], "y");
 
 host.emit(rows()[0]!.id, "measure", { width: 300, height: 100 });
 host.emit(host.root!.id, "scroll", { left: 0, top: 500 });

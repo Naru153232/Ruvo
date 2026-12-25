@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
 
 for (const [language, expected] of [
 	["ja", "カウンター付きのプロジェクトを作成する"],
@@ -13,7 +13,7 @@ for (const [language, expected] of [
 ] as const) {
 	const help = execFileSync(cli, ["--help"], {
 		encoding: "utf8",
-		env: { ...process.env, VELIX_LANG: language },
+		env: { ...process.env, RUVO_LANG: language },
 	});
 
 	if (!help.includes(expected)) {

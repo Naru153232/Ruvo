@@ -3,7 +3,7 @@
 JSON にできる値を `Storage` に保存し、次の起動でも使います。
 
 ```tsx
-import { Button, Text, View, persisted } from "velix";
+import { Button, Text, View, persisted } from "ruvo";
 
 const count = persisted("count", 0);
 

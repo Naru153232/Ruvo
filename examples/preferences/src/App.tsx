@@ -1,8 +1,8 @@
 /** 終了してから開き直しても、選んだ配色を引き継ぐ例。 */
-import { Button, Text, View, state, useEffect, useViewport } from "velix";
-import { Platform } from "velix/device";
-import { DeviceError, Storage, createMemoryStorage } from "velix/storage";
-import type { DeviceTask } from "velix/storage";
+import { Button, Text, View, state, useEffect, useViewport } from "ruvo";
+import { Platform } from "ruvo/device";
+import { DeviceError, Storage, createMemoryStorage } from "ruvo/storage";
+import type { DeviceTask } from "ruvo/storage";
 import "./App.css";
 
 const themes = [

@@ -3,7 +3,7 @@
 文字を入力するための部品です。
 
 ```tsx
-import { Input, state } from "velix";
+import { Input, state } from "ruvo";
 
 const name = state("");
 

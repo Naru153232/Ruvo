@@ -1,11 +1,11 @@
 # 連絡先を使う (iOS)
 
-`velix/contacts` の `Contacts` で、連絡先を探したり、追加したり、OS の選択画面で選んでもらったりします。
+`ruvo/contacts` の `Contacts` で、連絡先を探したり、追加したり、OS の選択画面で選んでもらったりします。
 
 ```tsx
 /** 選んだ人の名前と電話番号を表示する。 */
-import { Button, Text, View, state } from "velix";
-import { Contacts } from "velix/contacts";
+import { Button, Text, View, state } from "ruvo";
+import { Contacts } from "ruvo/contacts";
 
 export default function App() {
 	const label = state("未選択");

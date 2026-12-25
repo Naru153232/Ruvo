@@ -1,7 +1,7 @@
 /**
  * Web で、複数行の入力欄の Page Up と Page Down を検証する。
  *
- * 使い方: `TextArea` のあるアプリを `velix dev web` で開き、
+ * 使い方: `TextArea` のあるアプリを `ruvo dev web` で開き、
  * `node scripts/verify-web-page-keys.ts <URL>` を実行する。欄の内容は書き換わる。
  */
 import assert from "node:assert/strict";
@@ -9,13 +9,13 @@ import assert from "node:assert/strict";
 import { localUrl, withPage } from "./web/browser.ts";
 
 const LINES = 40;
-const FIELD = "document.querySelector('#velix-accessibility textarea:not(:disabled)')";
+const FIELD = "document.querySelector('#ruvo-accessibility textarea:not(:disabled)')";
 const CARET = `${FIELD}.selectionEnd`;
 
 await withPage(localUrl(), async (page) => {
 	assert(await page.evaluate(`Boolean(${FIELD})`), "TextArea を表示するアプリを開いてください");
 	await page.evaluate(`${FIELD}.focus()`);
-	await page.waitFor(`${FIELD}.id === "velix-text-input"`);
+	await page.waitFor(`${FIELD}.id === "ruvo-text-input"`);
 	await page.evaluate(`(() => {
 		const field = ${FIELD};
 		field.value = Array.from({ length: ${LINES} }, (_, index) => "行" + index).join("\\n");

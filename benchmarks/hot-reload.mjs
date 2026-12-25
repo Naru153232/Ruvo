@@ -11,13 +11,13 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { performance } from "node:perf_hooks";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
 const platform = process.argv.slice(3).find(arg => !arg.startsWith("--")) ?? "web";
 assert(["web", "macos", "ios", "android"].includes(platform));
 const warmup = 5;
-const repeat = Number(process.env.VELIX_BENCH_COUNT ?? 30);
+const repeat = Number(process.env.RUVO_BENCH_COUNT ?? 30);
 assert(Number.isSafeInteger(repeat) && repeat >= 2 && repeat <= 10000);
-const scratch = mkdtempSync(join(tmpdir(), "velix-measure-"));
+const scratch = mkdtempSync(join(tmpdir(), "ruvo-measure-"));
 const project = join(scratch, "counter");
 let server;
 
@@ -115,7 +115,7 @@ try {
 
 	await waitForFrame(lines, 1, 180000);
 	await measure("save-to-frame-css", "App.css", "#2563eb", "#047857", lines, 2);
-	await measure("save-to-frame-tsx", "App.tsx", "My first Velix app", "カウンター", lines, 2 + repeat + warmup);
+	await measure("save-to-frame-tsx", "App.tsx", "My first Ruvo app", "カウンター", lines, 2 + repeat + warmup);
 } finally {
 	if (server && server.exitCode === null && server.signalCode === null) {
 		const exited = once(server, "exit");

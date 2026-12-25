@@ -1,7 +1,7 @@
 # 外部の URL を開く(Linking)
 
 ```tsx
-import { Button, Linking, View } from "velix";
+import { Button, Linking, View } from "ruvo";
 
 export default function App() {
 	return (

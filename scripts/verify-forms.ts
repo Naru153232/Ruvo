@@ -8,7 +8,7 @@ withApp((app) => {
 	app.check();
 
 	app.write(`/** 入力の代わりにボタンで値を変えるフォーム。 */
-import { Button, Text, View, createForm } from "velix";
+import { Button, Text, View, createForm } from "ruvo";
 
 /** 状態を一行の文字にして表示する。 */
 export default function App() {

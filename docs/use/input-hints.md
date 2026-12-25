@@ -3,7 +3,7 @@
 自動入力、確定キーの表示、大文字化、自動修正を、`Input` と `TextArea` の欄ごとに指定します。名前と値は HTML と同じです。
 
 ```tsx
-import { Input, state } from "velix";
+import { Input, state } from "ruvo";
 
 const email = state("");
 
@@ -31,12 +31,12 @@ const email = state("");
 ## iOS
 
 - `previous` に当たる表示がないため、通常の表示になります。
-- 保存したパスワードを候補に出すには、アプリと Web サイトを結び付ける設定(Associated Domains)が別に必要です。Velix はまだ設定しません。
+- 保存したパスワードを候補に出すには、アプリと Web サイトを結び付ける設定(Associated Domains)が別に必要です。Ruvo はまだ設定しません。
 
 ## Android
 
 - 自動入力は `autoComplete` を指定した欄だけが対象です。編集中の欄だけを OS に見せるので、ユーザー名とパスワードは欄ごとに選びます。
-- 入力した値を保存するかは、使っている自動入力のサービスが決めます。Velix は保存を頼みません。
+- 入力した値を保存するかは、使っている自動入力のサービスが決めます。Ruvo は保存を頼みません。
 - `TextArea` に `enter` 以外の `enterKeyHint` を指定すると、改行の代わりにその表示になります。アプリが `Enter` を使わなければ改行が入ります。
 
 ## Web

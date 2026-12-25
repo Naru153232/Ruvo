@@ -1,5 +1,5 @@
 // hello: 動作確認用の小さな画面。default export を SDK が表示する。
-import { Button, Text, View, state, useViewport } from "velix";
+import { Button, Text, View, state, useViewport } from "ruvo";
 import "./app.css";
 
 const count = state(0);
@@ -13,7 +13,7 @@ export default function App() {
 			className="screen"
 			style={{ paddingTop: safeArea.top, paddingBottom: safeArea.bottom }}
 		>
-			<Text className="title">Hello, Velix</Text>
+			<Text className="title">Hello, Ruvo</Text>
 			<Text className="size">
 				{width} × {height}
 			</Text>

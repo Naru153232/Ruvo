@@ -1,4 +1,4 @@
-# Velix 0.1.0 の構成
+# Ruvo 0.1.0 の構成
 
 開発者が編集するファイルは TypeScript、TSX、CSS です。コンパイルと SDK が JS の処理を担い、Rust が UI と描画を管理します。アプリを動かすプロセスは対象ごとに独立しています。
 
@@ -21,12 +21,12 @@ OS 入力 → Platform の Event → Rust Engine → SDK のイベントハン�
 
 | 実装 | 所有するもの | 境界 |
 |---|---|---|
-| [Compiler](../crates/velix-compiler/src/lib.rs) | 依存グラフ、変換・素材のキャッシュ、最後に成功したスナップショット | 型検査は CLI から公式 TypeScript を呼ぶ |
-| [SDK](../packages/velix/src/index.ts) | 状態、購読、コンポーネントのインスタンス、ハンドラー | `commit` で変更操作をまとめ、`onEvent` で通知を受ける |
-| [Engine](../crates/velix-engine/src/engine.rs) | UI ツリー、スタイル、配置、入力状態、アニメーションと描画命令 | OS 固有 API を直接呼ばない |
-| [Platform](../crates/velix-platform/src/lib.rs) | ホスト、文字、JS、描画の契約 | 画面の大きさ、座標、時間、イベントと命令の表現を共有する |
-| [Protocol](../crates/velix-protocol/src/lib.rs) | 開発用メッセージと同梱リソースの型 | 文字列のメッセージとバージョンを定義する |
-| [CLI](../crates/velix-cli/src/main.rs) | 検査、監視、起動、接続、ホストの準備、ローカル成果物の作成 | アプリの状態は各ホストに置く |
+| [Compiler](../crates/ruvo-compiler/src/lib.rs) | 依存グラフ、変換・素材のキャッシュ、最後に成功したスナップショット | 型検査は CLI から公式 TypeScript を呼ぶ |
+| [SDK](../packages/ruvo/src/index.ts) | 状態、購読、コンポーネントのインスタンス、ハンドラー | `commit` で変更操作をまとめ、`onEvent` で通知を受ける |
+| [Engine](../crates/ruvo-engine/src/engine.rs) | UI ツリー、スタイル、配置、入力状態、アニメーションと描画命令 | OS 固有 API を直接呼ばない |
+| [Platform](../crates/ruvo-platform/src/lib.rs) | ホスト、文字、JS、描画の契約 | 画面の大きさ、座標、時間、イベントと命令の表現を共有する |
+| [Protocol](../crates/ruvo-protocol/src/lib.rs) | 開発用メッセージと同梱リソースの型 | 文字列のメッセージとバージョンを定義する |
+| [CLI](../crates/ruvo-cli/src/main.rs) | 検査、監視、起動、接続、ホストの準備、ローカル成果物の作成 | アプリの状態は各ホストに置く |
 
 ## 1 回の操作
 
@@ -41,10 +41,10 @@ Engine と JS 実行環境はホストの画面処理スレッドに置きます
 
 Rust の所有権だけでは JS の購読や OS オブジェクトの解放を保証できません。購読は解除関数で止め、外部リソースを作るコンポーネントには破棄時の後処理を指定します。反復更新時のメモリは [ベンチマーク](benchmarks.md) で追跡します。
 
-[Apple の描画処理](../crates/velix-render-apple/src/lib.rs) は、[CPU 描画](../crates/velix-render-cpu/src/lib.rs) に Core Foundation の領域を一時的に貸し出します。描画後はレイヤーが画像を保持する間、画素を書き換えません。選択の根拠は [メモリ管理の記録](decisions/memory.md) にあります。
+[Apple の描画処理](../crates/ruvo-render-apple/src/lib.rs) は、[CPU 描画](../crates/ruvo-render-cpu/src/lib.rs) に Core Foundation の領域を一時的に貸し出します。描画後はレイヤーが画像を保持する間、画素を書き換えません。選択の根拠は [メモリ管理の記録](decisions/memory.md) にあります。
 
 ## 開発時と配布時
 
-開発用の受信処理は `development.js`、`scope.js` と `velix-dev-client` に分離しています。配布時は固定されたモジュール関数の表を `package.js` で読み込み、スタイルとアセットを別に読み込みます。Web は静的ファイル、Apple はアプリ内のリソース、Android は APK 内の assets を使います。
+開発用の受信処理は `development.js`、`scope.js` と `ruvo-dev-client` に分離しています。配布時は固定されたモジュール関数の表を `package.js` で読み込み、スタイルとアセットを別に読み込みます。Web は静的ファイル、Apple はアプリ内のリソース、Android は APK 内の assets を使います。
 
 [設計判断](decisions/README.md) ・ [コンパイラ](compiler.md) ・ [共通エンジン](rust-engine.md) ・ [ホスト](platform-abstraction.md) ・ [検証範囲](platform-support.md)

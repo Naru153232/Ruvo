@@ -3,8 +3,8 @@
 React と同じ書き方で、処理をまとめたフックと、値を配るプロバイダーを作れます。テストと画面確認は行っていません。
 
 ```tsx
-import { Button, createContext, useContext, useState } from "velix";
-import type { Child } from "velix";
+import { Button, createContext, useContext, useState } from "ruvo";
+import type { Child } from "ruvo";
 
 const Theme = createContext({ dark: false, toggle: () => {} });
 
@@ -59,7 +59,7 @@ export default function App() {
 親を描き直しても、同じ文字、数、真偽値と、同じ参照の関数だけを受け取る子は評価し直しません。`onPress` などの関数は `useCallback` で固定します。配列やオブジェクトも受け取る子は `memo` で包むと、属性がすべて同じ参照の間は省きます。
 
 ```tsx
-import { Button, memo, Text, useCallback, useState, View } from "velix";
+import { Button, memo, Text, useCallback, useState, View } from "ruvo";
 
 const Row = memo(function Row({ item, onRemove }: { item: { id: number; name: string }; onRemove: (id: number) => void }) {
 	return <Button onPress={() => onRemove(item.id)}>{item.name}</Button>;
@@ -81,4 +81,4 @@ export default function App() {
 
 ## npm の部品向けのフック
 
-`velix/react` は、`useSyncExternalStore` と `useImperativeHandle` も用意します。npm の状態管理のライブラリや、`ref` で操作を公開する部品が使います。`useImperativeHandle` と `useLayoutEffect` は、どの部品の `useEffect` よりも先に実行します。
+`ruvo/react` は、`useSyncExternalStore` と `useImperativeHandle` も用意します。npm の状態管理のライブラリや、`ref` で操作を公開する部品が使います。`useImperativeHandle` と `useLayoutEffect` は、どの部品の `useEffect` よりも先に実行します。

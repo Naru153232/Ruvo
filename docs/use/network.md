@@ -1,6 +1,6 @@
 # 外部のサーバーと通信する
 
-`velix/device` の `Network.request()` で、https の宛先に文字列を送り、応答を受け取れます。Cookie、認証情報、キャッシュを暗黙に使いません。
+`ruvo/device` の `Network.request()` で、https の宛先に文字列を送り、応答を受け取れます。Cookie、認証情報、キャッシュを暗黙に使いません。
 
 ## 最小の例
 
@@ -8,9 +8,9 @@
 
 ```tsx
 /** 架空の応答で、通信の成功と失敗の表示を確かめる。 */
-import { Button, Text, View, state } from "velix";
-import { DeviceError } from "velix/device";
-import { createNetworkMock } from "velix/network-mock";
+import { Button, Text, View, state } from "ruvo";
+import { DeviceError } from "ruvo/device";
+import { createNetworkMock } from "ruvo/network-mock";
 
 const network = createNetworkMock(({ url }) =>
 	url.endsWith("/greeting") ? { body: '{"text":"こんにちは"}' } : "timeout");
@@ -40,7 +40,7 @@ export default function App() {
 }
 ```
 
-実際に通信するときは、代役の代わりに `import { Network } from "velix/device"` を使います。
+実際に通信するときは、代役の代わりに `import { Network } from "ruvo/device"` を使います。
 
 ## 呼び出し
 

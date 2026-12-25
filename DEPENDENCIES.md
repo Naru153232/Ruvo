@@ -1,6 +1,6 @@
 # 外部依存の選び方
 
-**[全パッケージの版、宣言ライセンス、下位の依存数](docs/dependencies.md)** を `Cargo.lock` と `packages/velix/package-lock.json` から生成します。直接依存の理由は下表で管理しています。JSX、状態、UI ツリー、CSS の適用、レイアウト、入力判定、画面更新は Velix に実装しています。
+**[全パッケージの版、宣言ライセンス、下位の依存数](docs/dependencies.md)** を `Cargo.lock` と `packages/ruvo/package-lock.json` から生成します。直接依存の理由は下表で管理しています。JSX、状態、UI ツリー、CSS の適用、レイアウト、入力判定、画面更新は Ruvo に実装しています。
 
 ## アプリと共通エンジン
 
@@ -11,30 +11,30 @@
 | unicode-segmentation | 合成文字や絵文字の途中で入力カーソルを止めない | Unicode 表と文字列をたどる処理 | 編集・省略・折り返しの試験が必要 |
 | parley | フォント検索、多言語の文字整形と改行をまとめて処理する | 文字処理コード、フォント情報、整形結果のキャッシュ | TextSystem |
 | vello_cpu、glifo | GPU の有無に左右されず、図形と字形を描く | ラスター化コード、画素バッファと字形キャッシュ。解像度に応じて増える | Scene を受ける Renderer |
-| skrifa | 描き直す範囲を決めるために、字形が収まる枠をフォントから読む | parley と glifo が既に使う版を直接参照する。フォントごとに枠を 1 つ保持する | velix-render-cpu の範囲の見積もり |
+| skrifa | 描き直す範囲を決めるために、字形が収まる枠をフォントから読む | parley と glifo が既に使う版を直接参照する。フォントごとに枠を 1 つ保持する | ruvo-render-cpu の範囲の見積もり |
 | rquickjs | Android と headless に組み込める QuickJS を呼び出す | JS エンジン本体、ヒープと評価済みモジュール。C のビルドが必要 | JsEngine。Apple では OS の JavaScriptCore、Web ではブラウザの JS を使う |
 | objc2、objc2-app-kit、objc2-foundation、objc2-core-foundation、objc2-core-graphics、objc2-quartz-core、objc2-ui-kit | Apple のウィンドウ、入力、画像、アクセシビリティを型付きで扱う | バインディングと OS オブジェクトへの参照。システムのフレームワークは同梱しない | 各 Apple ホストの実装 |
 | block2、dispatch2 | Apple のコールバックとメインスレッドへの引き渡しを担う | クロージャーとキューに残る参照 | タイマー、通知、開発時の接続処理、iOS の画像の展開 |
-| objc2-user-notifications | iOS と macOS の許可状態の照会とローカル通知に OS 標準の API を使う | 既存のロックファイル内のバインディングを直接参照する。配布版は通知を使う場合だけ受信用オブジェクトと一件分の非同期処理を保持する | [Apple の通知処理](crates/velix-notifications-apple) |
-| objc2-core-location | macOS と iOS の許可状態の照会と、一回だけの概算の測位に OS 標準の API を使う | 既存のロックファイル内のバインディングを直接参照する。配布版は位置を使う場合だけ窓口を一つ作り、座標は保持しない | [Apple の位置取得](crates/velix-location-apple)。iOS と macOS で共用する |
-| objc2-security、objc2-local-authentication | iOS と macOS のキーチェーンと、Touch ID、Face ID を呼び出す | objc2 系の生成済みバインディングを 2 件追加する。必要な型だけを有効にし、使わない配布版には含めない。OS のフレームワークは同梱しない | [Apple のサービス](crates/velix-services-apple)。通信は既存の objc2-foundation で行う |
-| objc2-av-foundation | iOS で撮影画面を開く前にカメラの許可を照会し、未決定なら求める。macOS では映像の表示と一枚の撮影も行う | 許可の照会と、macOS の撮影に必要な型だけを利用。iOS の撮影は UIKit の標準画面が行う。撮影を使わない配布版には含めない | [iOS の撮影処理](crates/velix-shell-ios/src/ios/camera.rs)、[macOS の撮影処理](crates/velix-shell-macos/src/macos/camera.rs) |
-| objc2-av-foundation、objc2-core-media、objc2-avf-audio | iOS と macOS で音声を AVPlayer で再生し、iOS では消音スイッチの扱いを音声セッションで決める | 音声を使うアプリだけが [Apple の再生](crates/velix-media-apple) を含む。再生中のプレーヤーと、同梱ファイルを書いた一時ファイルを閉じるまで保持する | velix-media-apple。iOS と macOS で共用する |
-| objc2-image-io | macOS で画像を展開し、写真に記録された向きを読む | 展開中だけ画像の読み取り用オブジェクトを保持する。システムのフレームワークは同梱しない | [macOS の画像処理](crates/velix-shell-macos/src/macos/picture.rs) |
+| objc2-user-notifications | iOS と macOS の許可状態の照会とローカル通知に OS 標準の API を使う | 既存のロックファイル内のバインディングを直接参照する。配布版は通知を使う場合だけ受信用オブジェクトと一件分の非同期処理を保持する | [Apple の通知処理](crates/ruvo-notifications-apple) |
+| objc2-core-location | macOS と iOS の許可状態の照会と、一回だけの概算の測位に OS 標準の API を使う | 既存のロックファイル内のバインディングを直接参照する。配布版は位置を使う場合だけ窓口を一つ作り、座標は保持しない | [Apple の位置取得](crates/ruvo-location-apple)。iOS と macOS で共用する |
+| objc2-security、objc2-local-authentication | iOS と macOS のキーチェーンと、Touch ID、Face ID を呼び出す | objc2 系の生成済みバインディングを 2 件追加する。必要な型だけを有効にし、使わない配布版には含めない。OS のフレームワークは同梱しない | [Apple のサービス](crates/ruvo-services-apple)。通信は既存の objc2-foundation で行う |
+| objc2-av-foundation | iOS で撮影画面を開く前にカメラの許可を照会し、未決定なら求める。macOS では映像の表示と一枚の撮影も行う | 許可の照会と、macOS の撮影に必要な型だけを利用。iOS の撮影は UIKit の標準画面が行う。撮影を使わない配布版には含めない | [iOS の撮影処理](crates/ruvo-shell-ios/src/ios/camera.rs)、[macOS の撮影処理](crates/ruvo-shell-macos/src/macos/camera.rs) |
+| objc2-av-foundation、objc2-core-media、objc2-avf-audio | iOS と macOS で音声を AVPlayer で再生し、iOS では消音スイッチの扱いを音声セッションで決める | 音声を使うアプリだけが [Apple の再生](crates/ruvo-media-apple) を含む。再生中のプレーヤーと、同梱ファイルを書いた一時ファイルを閉じるまで保持する | ruvo-media-apple。iOS と macOS で共用する |
+| objc2-image-io | macOS で画像を展開し、写真に記録された向きを読む | 展開中だけ画像の読み取り用オブジェクトを保持する。システムのフレームワークは同梱しない | [macOS の画像処理](crates/ruvo-shell-macos/src/macos/picture.rs) |
 | objc2-core-haptics | iOS で機器の触覚対応を Core Haptics に問い合わせる | 能力の照会に必要な型だけを利用。音声再生やパターン作成の機能は無効 | iOS ホストの機能判定。再生は UIKit が担当 |
 | jni | Android の Java と Rust 間で例外や参照の寿命を管理する | JNI 呼び出しコード、ローカル参照と必要なデータの複製 | Android の橋渡し部分 |
-| windows | Windows でウィンドウ、入力、クリップボード、WIC による画像の展開を、OS 標準の Win32 と COM で扱う。winit を使わないのは、IME と UI Automation をメッセージ単位で扱うため | Windows のホストだけ。使う機能の宣言と関数の呼び出しだけで、OS の DLL は同梱しない。ビルド時間は選んだ feature の数に比例する | velix-shell-windows の `src/win32` |
-| winit、softbuffer | Linux で Wayland と X11 のウィンドウ、入力、IME を 1 つの形で受け取り、CPU で描いた画素を共有メモリで表示する | Linux のホストだけ。画面 2〜3 枚分の共有メモリと、OS のライブラリを実行時に読み込むコード | velix-shell-linux のウィンドウと描画面 |
-| libloading | アプリの C++ から作った共有ライブラリを、Windows と Linux のホストで実行時に開く。C++ がないアプリでは開かない | 小さな読み込みコードだけ。ロックファイルに既にある版を使う | velix-desktop の native |
-| accesskit、accesskit_winit | 要素の役割と状態を、Linux の支援技術が使う AT-SPI に渡す | Linux のホストだけ。支援技術がつながっている間は要素の一覧を保持し、通信用のスレッドを使う | velix-shell-linux の accessibility |
-| accesskit_windows | 要素の役割と状態を、Windows の支援技術が使う UI Automation に渡す。accesskit の木は velix-desktop の `accessibility` で Linux と同じ形に作る | Windows のホストだけ。支援技術がつながっている間は要素の一覧を保持する。ロックファイルに既にある版を使う | velix-shell-windows の accessibility、velix-desktop の accessibility |
-| arboard | Wayland と X11 のクリップボードの文字を読み書きする。コピーした側がデータを渡し続ける仕組みを自作しない | Linux のホストだけ。最初に使うときに接続し、コピーした文字を保持する。画像の機能は無効 | velix-shell-linux の Os の実装 |
-| image | Linux には画像を展開する共通の OS の API がないため、PNG、JPEG、GIF、WebP を読む | Linux のホストだけ。4 形式のデコーダーと、展開中の画素 | velix-shell-linux の picture |
-| zbus | 配色、コントラスト、動き、文字の大きさの設定を XDG Desktop Portal から読む。accesskit_winit が既に使う版を直接参照する | Linux のホストだけ。設定の変化を待つスレッドを 1 つ使う | velix-shell-linux の settings |
+| windows | Windows でウィンドウ、入力、クリップボード、WIC による画像の展開を、OS 標準の Win32 と COM で扱う。winit を使わないのは、IME と UI Automation をメッセージ単位で扱うため | Windows のホストだけ。使う機能の宣言と関数の呼び出しだけで、OS の DLL は同梱しない。ビルド時間は選んだ feature の数に比例する | ruvo-shell-windows の `src/win32` |
+| winit、softbuffer | Linux で Wayland と X11 のウィンドウ、入力、IME を 1 つの形で受け取り、CPU で描いた画素を共有メモリで表示する | Linux のホストだけ。画面 2〜3 枚分の共有メモリと、OS のライブラリを実行時に読み込むコード | ruvo-shell-linux のウィンドウと描画面 |
+| libloading | アプリの C++ から作った共有ライブラリを、Windows と Linux のホストで実行時に開く。C++ がないアプリでは開かない | 小さな読み込みコードだけ。ロックファイルに既にある版を使う | ruvo-desktop の native |
+| accesskit、accesskit_winit | 要素の役割と状態を、Linux の支援技術が使う AT-SPI に渡す | Linux のホストだけ。支援技術がつながっている間は要素の一覧を保持し、通信用のスレッドを使う | ruvo-shell-linux の accessibility |
+| accesskit_windows | 要素の役割と状態を、Windows の支援技術が使う UI Automation に渡す。accesskit の木は ruvo-desktop の `accessibility` で Linux と同じ形に作る | Windows のホストだけ。支援技術がつながっている間は要素の一覧を保持する。ロックファイルに既にある版を使う | ruvo-shell-windows の accessibility、ruvo-desktop の accessibility |
+| arboard | Wayland と X11 のクリップボードの文字を読み書きする。コピーした側がデータを渡し続ける仕組みを自作しない | Linux のホストだけ。最初に使うときに接続し、コピーした文字を保持する。画像の機能は無効 | ruvo-shell-linux の Os の実装 |
+| image | Linux には画像を展開する共通の OS の API がないため、PNG、JPEG、GIF、WebP を読む | Linux のホストだけ。4 形式のデコーダーと、展開中の画素 | ruvo-shell-linux の picture |
+| zbus | 配色、コントラスト、動き、文字の大きさの設定を XDG Desktop Portal から読む。accesskit_winit が既に使う版を直接参照する | Linux のホストだけ。設定の変化を待つスレッドを 1 つ使う | ruvo-shell-linux の settings |
 | ttf-parser、unicode-linebreak、unicode-bidi | Web でフォントの属性を読み、改行候補と、右から左へ書く文字の並びを求める | WASM に解析コードと表を加える。フォント読み込み中は元データを保持する | Web の文字処理 |
 | png | headless の画像入出力とスナップショットに使う | headless のみ。展開した画像、圧縮用領域を使う | 画像デコーダーと PNG 出力 |
 
-[velix-storage](crates/velix-storage) はワークスペース内のクレートです。既存の `serde_json` と標準ライブラリを再利用し、外部パッケージは増やしていません。最初の操作時にネイティブの作業スレッドを 1 本作ります。受理済みの要求は最大 64 件で、辞書を読み書きする間は最大 1 MiB の JSON のほかに解析済みの文字列と処理中の値を保持します。テキストファイルは 1 件 256 KiB までで、設定の処理とは別に有効化できます。Web とヘッドレスにこの Rust 実装は組み込みません。Web はブラウザ標準の保存領域とロックを利用します。
+[ruvo-storage](crates/ruvo-storage) はワークスペース内のクレートです。既存の `serde_json` と標準ライブラリを再利用し、外部パッケージは増やしていません。最初の操作時にネイティブの作業スレッドを 1 本作ります。受理済みの要求は最大 64 件で、辞書を読み書きする間は最大 1 MiB の JSON のほかに解析済みの文字列と処理中の値を保持します。テキストファイルは 1 件 256 KiB までで、設定の処理とは別に有効化できます。Web とヘッドレスにこの Rust 実装は組み込みません。Web はブラウザ標準の保存領域とロックを利用します。
 
 ## 開発時とテスト
 
@@ -48,10 +48,10 @@
 | notify | 各 OS の変更通知を受け取る | 開発サーバーの監視対象とイベントのキュー | ファイル監視 |
 | tungstenite | 開発用 WebSocket を同期 API で処理する | 開発ホストと CLI のソケット、メッセージ用バッファ。配布接続は作らない | サーバーと DevLink |
 | getrandom、sha2 | 開発接続の一時値の生成、キャッシュや成果物の内容の照合を行う | CLI の計算コードとファイル読み出し用の領域 | 接続準備とキャッシュ管理 |
-| fonttools（Python） | 画像比較用の自作フォントを作り直す | 作り直すときだけ手動で入れる。通常のビルド、テスト、アプリには不要 | [生成スクリプト](crates/velix-render-cpu/tests/golden/make_font.py) と保存した画像 |
+| fonttools（Python） | 画像比較用の自作フォントを作り直す | 作り直すときだけ手動で入れる。通常のビルド、テスト、アプリには不要 | [生成スクリプト](crates/ruvo-render-cpu/tests/golden/make_font.py) と保存した画像 |
 | tempfile | 一時プロジェクトや Android ビルドの作業場所を隔離する | 作業ファイルのディスク容量と管理用のパス | テストとパッケージ作成 |
 
-CLI はワークスペース内の `velix-engine` を参照し、Engine と同じ CSS の読み取りで未対応の箇所を `check` や `dev` の端末に表示します。判定の一覧を CLI に写さないためで、外部パッケージは増えません。リリース版の CLI は Linux x86_64 で 12,303,792 バイトから 12,584,672 バイトに 280,880 バイト増えました。ビルド時間と実行時のメモリは未測定です。
+CLI はワークスペース内の `ruvo-engine` を参照し、Engine と同じ CSS の読み取りで未対応の箇所を `check` や `dev` の端末に表示します。判定の一覧を CLI に写さないためで、外部パッケージは増えません。リリース版の CLI は Linux x86_64 で 12,303,792 バイトから 12,584,672 バイトに 280,880 バイト増えました。ビルド時間と実行時のメモリは未測定です。
 
 ## モバイルの画面検査
 
@@ -62,7 +62,7 @@ CLI はワークスペース内の `velix-engine` を参照し、Engine と同�
 ```sh
 node --experimental-strip-types scripts/dependencies.ts
 node --experimental-strip-types scripts/dependencies.ts --check
-cargo tree --locked -e normal -p velix-shell-macos --no-default-features --features packaged
+cargo tree --locked -e normal -p ruvo-shell-macos --no-default-features --features packaged
 ```
 
 追加・更新時は差分を確認し、対象ごとの利用機能と再配布するファイルを確認します。OS の SDK、ビルドツールやアプリが個別に読み込む素材は一覧に含まれません。個々のライブラリの独立した寄与はリンク時の最適化や共有部分の影響があるため未測定です。[実測値](docs/benchmarks.md) は成果物やプロセス単位です。
@@ -71,12 +71,12 @@ cargo tree --locked -e normal -p velix-shell-macos --no-default-features --featu
 
 | 依存 | 理由 | コスト |
 |---|---|---|
-| `ureq` (rustls、OS の証明書) | https の通信と `Image` の取得。OS 共通の小さな同期クライアント | TLS の実装が加わる。`velix/network` か https の画像を使うアプリだけに入れる |
-| `rfd` | OS のファイル選択の画面 (Windows の標準画面、XDG デスクトップポータル) | `velix/file-picker` を使うアプリだけに入れる |
-| `notify-rust` | 通知の表示 (D-Bus、Windows のトースト) | `velix/notifications` を使うアプリだけに入れる |
+| `ureq` (rustls、OS の証明書) | https の通信と `Image` の取得。OS 共通の小さな同期クライアント | TLS の実装が加わる。`ruvo/network` か https の画像を使うアプリだけに入れる |
+| `rfd` | OS のファイル選択の画面 (Windows の標準画面、XDG デスクトップポータル) | `ruvo/file-picker` を使うアプリだけに入れる |
+| `notify-rust` | 通知の表示 (D-Bus、Windows のトースト) | `ruvo/notifications` を使うアプリだけに入れる |
 
 ## WebSocket
 
 | 依存 | 理由 | コスト |
 |---|---|---|
-| `tungstenite`、`rustls` (ring)、`rustls-native-certs`、`webpki-roots` | `wss://` の接続。開発用の接続で使う版を参照し、5 つのネイティブ OS で同じ処理にする | TLS と接続の実装、同梱の証明書の一覧が加わる。`velix/websocket` を使うアプリだけに入れる |
+| `tungstenite`、`rustls` (ring)、`rustls-native-certs`、`webpki-roots` | `wss://` の接続。開発用の接続で使う版を参照し、5 つのネイティブ OS で同じ処理にする | TLS と接続の実装、同梱の証明書の一覧が加わる。`ruvo/websocket` を使うアプリだけに入れる |

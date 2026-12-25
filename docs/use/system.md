@@ -1,10 +1,10 @@
 # 端末とアプリの状態を使う (iOS)
 
-`velix/system` の `System` で、電池や通信状態を調べたり、設定画面やほかのアプリを開いたりします。
+`ruvo/system` の `System` で、電池や通信状態を調べたり、設定画面やほかのアプリを開いたりします。
 
 ```tsx
-import { Text, View, state, useEffect } from "velix";
-import { System } from "velix/system";
+import { Text, View, state, useEffect } from "ruvo";
+import { System } from "ruvo/system";
 
 /** オフラインになったら知らせる。 */
 export default function App() {

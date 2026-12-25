@@ -1,4 +1,4 @@
-# Velix
+# Ruvo
 
 TypeScript、TSX、CSS で書いた同じ画面を、macOS、iOS シミュレーター、Android エミュレーター、Web で動かすためのフレームワークです。0.1.0 は初期開発版です。
 
@@ -9,54 +9,54 @@ TypeScript、TSX、CSS で書いた同じ画面を、macOS、iOS シミュレー
 Node.js 22.18 以上（npm を含む）と [rustup](https://rustup.rs) を入れてから、次を実行します。
 
 ```sh
-git clone https://github.com/Naru153232/Velix.git
-cd Velix
+git clone https://github.com/Naru153232/Ruvo.git
+cd Ruvo
 node scripts/install.ts
 ```
 
-これで `velix` コマンドが使えるようになります。アプリを作りたい場所で実行してください。
+これで `ruvo` コマンドが使えるようになります。アプリを作りたい場所で実行してください。
 
 ```sh
 mkdir my-app
 cd my-app
-velix init
-velix dev web
+ruvo init
+ruvo dev web
 ```
 
-`velix init` は今いるフォルダーにアプリを作ります。`src`、`types`、`tsconfig.json`、`package.json` が既にある場合は止まります。CLI はクローンしたソースを使うので、`Velix` フォルダーは消さないでください。更新は `git pull` の後に `node scripts/install.ts` をもう一度実行します。
+`ruvo init` は今いるフォルダーにアプリを作ります。`src`、`types`、`tsconfig.json`、`package.json` が既にある場合は止まります。CLI はクローンしたソースを使うので、`Ruvo` フォルダーは消さないでください。更新は `git pull` の後に `node scripts/install.ts` をもう一度実行します。
 
 ## カウンターを動かす
 
 Mac でこのリポジトリを開き、[rustup](https://rustup.rs)（Rust の版は `rust-toolchain.toml` で固定しています）、Node.js と npm、Xcode のコマンドラインツールが使えることを確認します。開発時の動作確認には Node.js 24 を使っています。
 
 ```sh
-npm ci --prefix packages/velix
-cargo install --locked --path crates/velix-cli
-velix doctor macos
-velix create my-app
+npm ci --prefix packages/ruvo
+cargo install --locked --path crates/ruvo-cli
+ruvo doctor macos
+ruvo create my-app
 cd my-app
-velix check
-velix dev macos
+ruvo check
+ruvo dev macos
 ```
 
 「＋」「−」「リセット」を押してみてください。次に `src/App.css` の青色を変え、`src/App.tsx` の見出しを書き換えます。保存すると、互換性のある状態を引き継いで再描画します。終了はウィンドウを閉じるか、ターミナルで Ctrl+C です。
 
-初回はホストのビルドに時間がかかります。次回からはキャッシュを使います。この版の CLI はホストの準備に Velix のソースが必要です。リポジトリを移した場合は `VELIX_SOURCE` を新しいルートに設定してください。プロジェクト単体で型検査するには作成先で `npm install` を実行します。
+初回はホストのビルドに時間がかかります。次回からはキャッシュを使います。この版の CLI はホストの準備に Ruvo のソースが必要です。リポジトリを移した場合は `RUVO_SOURCE` を新しいルートに設定してください。プロジェクト単体で型検査するには作成先で `npm install` を実行します。
 
 ## 同じコードを別の環境で試す
 
 ```sh
 rustup target add wasm32-unknown-unknown
-velix dev macos web
+ruvo dev macos web
 ```
 
 Web はブラウザの Canvas と WebAssembly を使います。モバイルは [準備手順](docs/getting-started/README.md) に従って SDK と仮想端末を用意してください。
 
 ```sh
-velix devices
-velix dev ios
-velix dev android
-velix dev macos ios android web
+ruvo devices
+ruvo dev ios
+ruvo dev android
+ruvo dev macos ios android web
 ```
 
 仮想端末は名前を指定して起動できます。複数ターゲットを選んでも起動する開発サーバーは 1 つです。Windows のネイティブホスト、実機への直接インストール、ストア署名は未対応です。
@@ -64,20 +64,20 @@ velix dev macos ios android web
 ## 動作確認とビルド
 
 ```sh
-velix test --press ＋ --press ＋ --expect 2
-velix test --press − --press リセット --expect 0 --snapshot reset.png
-velix build web
-velix build macos --optimize size
+ruvo test --press ＋ --press ＋ --expect 2
+ruvo test --press − --press リセット --expect 0 --snapshot reset.png
+ruvo build web
+ruvo build macos --optimize size
 ```
 
 `test` は QuickJS と Rust の描画処理を使い、表示名でボタンを探します。`build` は開発サーバーに依存しない成果物を `dist/<対象>` に作ります。Apple 向けの .app と Android の APK はローカル確認用です。配布の制限は [環境別の対応状況](docs/platform-support.md) にまとめています。
 
 ## 動きの違いを試す
 
-Velix リポジトリのルートに戻って、次のサンプルを開きます。
+Ruvo リポジトリのルートに戻って、次のサンプルを開きます。
 
 ```sh
-velix dev macos --root examples/motion
+ruvo dev macos --root examples/motion
 ```
 
 「再生」を押すと、青い棒は指定した時間で目標に到達し、オレンジの棒は目標を行き過ぎてから戻ります。OS で視差効果を減らす設定を使っている場合は、両方ともすぐに終点を表示します。
@@ -85,7 +85,7 @@ velix dev macos --root examples/motion
 ## 指で星を動かす
 
 ```sh
-velix dev ios android --root examples/touch
+ruvo dev ios android --root examples/touch
 ```
 
 [星を結ぶ](examples/touch/src/App.tsx) では、同時に触れた位置に星が現れ、触れた順に線でつながります。指を一本だけ離すと残りの星がつながります。Mac や Web ではマウスのドラッグで星を動かせます。
@@ -93,15 +93,15 @@ velix dev ios android --root examples/touch
 ## 画面を行き来する
 
 ```sh
-velix dev web --root examples/navigation
+ruvo dev web --root examples/navigation
 ```
 
-「読書ノート」で本を選び、メモを書いて一覧に戻れます。[ファイル保存](docs/api/files.md) に対応する環境では、再起動後も「メモ」タブから読み返せます。[画面遷移のガイド](docs/api/router.md) に、`velix/router` で画面を登録して引数を受け取る例があります。
+「読書ノート」で本を選び、メモを書いて一覧に戻れます。[ファイル保存](docs/api/files.md) に対応する環境では、再起動後も「メモ」タブから読み返せます。[画面遷移のガイド](docs/api/router.md) に、`ruvo/router` で画面を登録して引数を受け取る例があります。
 
 ## 配色を保存する
 
 ```sh
-velix dev macos --root examples/preferences
+ruvo dev macos --root examples/preferences
 ```
 
 「ダーク」を選び、保存完了後にアプリを終了して同じコマンドで開き直します。「初期設定に戻す」を押すと端末の配色に戻ります。[設定の保存と端末情報](docs/api/storage.md) に Web での保存範囲と制限もまとめています。
@@ -109,7 +109,7 @@ velix dev macos --root examples/preferences
 ## 色コードをコピーする
 
 ```sh
-velix dev macos --root examples/device
+ruvo dev macos --root examples/device
 ```
 
 「和の色見本」で「数値を見る」を押すと、[遅延読み込み](docs/compiler.md) で RGB と HSL を計算します。色を選び、「色コードをコピー」を押すとクリップボードに書き込みます。対応するモバイル端末では色の変更に触覚を添えます。[コピーと触覚のガイド](docs/api/device.md) に操作の条件と失敗時の処理があります。
@@ -117,8 +117,8 @@ velix dev macos --root examples/device
 ## 通知を試す
 
 ```sh
-velix build macos --root examples/notifications
-open examples/notifications/dist/macos/Velix.app
+ruvo build macos --root examples/notifications
+open examples/notifications/dist/macos/Ruvo.app
 ```
 
 [お茶の時間](examples/notifications/src/App.tsx) は起動時に通知の設定を読みます。「通知の許可を求める」と「通知を送る」は別々の操作です。[通知のガイド](docs/api/notifications.md) では、実際の通知を出さずに試す方法も紹介しています。
@@ -126,7 +126,7 @@ open examples/notifications/dist/macos/Velix.app
 ## 一枚の写真を表示する
 
 ```sh
-velix dev android web --root examples/camera
+ruvo dev android web --root examples/camera
 ```
 
 [旅の一枚](examples/camera/src/App.tsx) は押下後に Android か iOS の撮影画面、macOS の同梱版ではカメラの映像のシート、または Web の画像選択を開きます。iOS は現在シミュレーター版だけを作れるため、写真選択になります。写真は長辺 640 画素までのプレビューとして画面に置きます。[撮影のガイド](docs/api/camera.md) で実際のカメラや写真を使わない試し方も説明します。
@@ -134,7 +134,7 @@ velix dev android web --root examples/camera
 ## おおよその位置を確認する
 
 ```sh
-velix dev web --root examples/location
+ruvo dev web --root examples/location
 ```
 
 [いまの座標](examples/location/src/App.tsx) はボタンを押した時に一度だけ位置を求めます。[位置情報のガイド](docs/api/location.md) に、実際の位置を使わずに拒否や時間切れを試す手順があります。

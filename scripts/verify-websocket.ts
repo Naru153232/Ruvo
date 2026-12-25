@@ -15,10 +15,10 @@ function run(command: string, args: string[], cwd: URL): void {
 	}
 }
 
-run("cargo", ["test", "-p", "velix-websocket"], root);
+run("cargo", ["test", "-p", "ruvo-websocket"], root);
 run(
 	"node",
 	["--experimental-strip-types", "--test", "test/websocket.test.ts"],
-	new URL("packages/velix/", root),
+	new URL("packages/ruvo/", root),
 );
 console.log("WebSocket を検証しました");

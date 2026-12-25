@@ -1,9 +1,9 @@
 /** 許可の確認と投稿を別々の押下に分ける、ローカル通知のサンプル。 */
-import { Button, Text, View, state, useEffect } from "velix";
-import { DeviceError } from "velix/device";
-import type { DeviceTask } from "velix/device";
-import { Notifications, Permissions } from "velix/notifications";
-import type { PermissionState } from "velix/notifications";
+import { Button, Text, View, state, useEffect } from "ruvo";
+import { DeviceError } from "ruvo/device";
+import type { DeviceTask } from "ruvo/device";
+import { Notifications, Permissions } from "ruvo/notifications";
+import type { PermissionState } from "ruvo/notifications";
 import "./App.css";
 
 const message = { title: "お茶の時間", body: "温かい一杯で、ひと息つきませんか。" };

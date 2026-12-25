@@ -3,7 +3,7 @@
 子の描画で例外が出たとき、画面全体を止めずに代わりの表示にします。
 
 ```tsx
-import { Button, ErrorBoundary, Text, View, state } from "velix";
+import { Button, ErrorBoundary, Text, View, state } from "ruvo";
 
 const broken = state(false);
 

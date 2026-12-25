@@ -57,7 +57,7 @@ const names = [...new Set(selected)];
 function prepare(root: string): string[] {
 	cpSync("scripts/mobile/ios", root, { recursive: true });
 	execFileSync("xcodegen", ["generate"], { cwd: root, stdio: "inherit" });
-	return names.map((name) => buildSample(root, "ios", name, "dev.velix.verify." + name));
+	return names.map((name) => buildSample(root, "ios", name, "dev.ruvo.verify." + name));
 }
 
 /** 選択されたアプリを入れ、同じ端末を使って一つずつ操作する。 */
@@ -75,13 +75,13 @@ function verify(root: string, id: string, apps: string[]): void {
 		simulator("addmedia", id, file);
 	}
 
-	const filters = names.map((name) => "-only-testing:VelixUI/VelixTests/" + cases[name]);
+	const filters = names.map((name) => "-only-testing:RuvoUI/RuvoTests/" + cases[name]);
 
-	test(root, id, "VelixUI", filters);
+	test(root, id, "RuvoUI", filters);
 
 	for (const [sample, target] of [["input", "InputTests"], ["navigation", "NavigationTests"]]) {
 		if (names.includes(sample)) {
-			test(root, id, "VelixAPI", ["-only-testing:VelixAPI/" + target], sample);
+			test(root, id, "RuvoAPI", ["-only-testing:RuvoAPI/" + target], sample);
 		}
 	}
 }
@@ -89,10 +89,10 @@ function verify(root: string, id: string, apps: string[]): void {
 /** 通常の画面操作を先に検査し、API を検査するサンプルごとに同梱版をホストへ移す。 */
 function test(root: string, id: string, scheme: string, filters: string[], sample?: string): void {
 	const report = join(root, (sample ?? "screens") + ".xcresult");
-	const settings = sample ? ["VELIX_TEST_SAMPLE=" + sample] : [];
+	const settings = sample ? ["RUVO_TEST_SAMPLE=" + sample] : [];
 
 	execFileSync("xcodebuild", [
-		"-project", "VelixChecks.xcodeproj", "-scheme", scheme,
+		"-project", "RuvoChecks.xcodeproj", "-scheme", scheme,
 		"-destination", "platform=iOS Simulator,id=" + id,
 		"-derivedDataPath", join(root, "Derived"),
 		"-parallel-testing-enabled", "NO", "-collect-test-diagnostics", "never",
@@ -113,11 +113,11 @@ function test(root: string, id: string, scheme: string, filters: string[], sampl
 }
 
 const model = configuration(process.argv[2]);
-const root = mkdtempSync(join(tmpdir(), "velix-ios-"));
+const root = mkdtempSync(join(tmpdir(), "ruvo-ios-"));
 
 try {
 	const apps = prepare(root);
-	const id = simulator("create", "Velix Test " + process.pid, ...model);
+	const id = simulator("create", "Ruvo Test " + process.pid, ...model);
 
 	assert.match(id, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
 	console.log("検査専用のシミュレーターを作成しました", id);

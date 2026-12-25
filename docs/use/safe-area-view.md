@@ -3,7 +3,7 @@
 切り欠き、ステータスバー、ホームバー、キーボードを自動で避けて中身を置きます。`viewport` から値を読んで計算する必要はありません。
 
 ```tsx
-import { SafeAreaView, Text } from "velix";
+import { SafeAreaView, Text } from "ruvo";
 
 <SafeAreaView padding={16}>
 	<Text>内容</Text>

@@ -11,28 +11,28 @@ import { join, resolve } from "node:path";
 
 const source = resolve(import.meta.dirname, "..");
 
-execFileSync("cargo", ["test", "--package", "velix-cli", "--bin", "velix", "reuse"], {
+execFileSync("cargo", ["test", "--package", "ruvo-cli", "--bin", "ruvo", "reuse"], {
 	cwd: source,
 	stdio: "inherit",
 });
 
-const work = mkdtempSync(join(tmpdir(), "velix-cache-"));
+const work = mkdtempSync(join(tmpdir(), "ruvo-cache-"));
 const app = join(work, "app");
 
 /** このリポジトリの CLI で型検査し、終了コードを返す。 */
 function check(): number | null {
-	const args = ["run", "--quiet", "--package", "velix-cli", "--", "--source", source];
+	const args = ["run", "--quiet", "--package", "ruvo-cli", "--", "--source", source];
 
 	return spawnSync("cargo", [...args, "check", "--root", app], { cwd: source, stdio: "inherit" }).status;
 }
 
 try {
-	execFileSync("cargo", ["run", "--quiet", "--package", "velix-cli", "--", "create", app], {
+	execFileSync("cargo", ["run", "--quiet", "--package", "ruvo-cli", "--", "create", app], {
 		cwd: source,
 		stdio: "inherit",
 	});
 	assert.equal(check(), 0);
-	assert.ok(existsSync(join(app, ".velix/cache/typecheck.tsbuildinfo")));
+	assert.ok(existsSync(join(app, ".ruvo/cache/typecheck.tsbuildinfo")));
 
 	// 記録があっても、書き換えた内容の型エラーは見逃さない。
 	writeFileSync(join(app, "src/bad.ts"), 'export const n: number = "x";\n');

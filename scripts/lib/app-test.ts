@@ -22,9 +22,9 @@ export type App = {
 
 /** ガイドの最初の TypeScript または TSX のコードブロックを取り出す。 */
 export function snippet(file: string): string {
-	// velix.config.ts の例は画面のコードではないので飛ばす。
+	// ruvo.config.ts の例は画面のコードではないので飛ばす。
 	const blocks = readFileSync(file, "utf8").matchAll(/```tsx?\n([\s\S]*?)\n```/g);
-	const match = [...blocks].find((block) => !block[1].includes('from "velix/config"'));
+	const match = [...blocks].find((block) => !block[1].includes('from "ruvo/config"'));
 
 	assert(match, file);
 	return match[1] + "\n";
@@ -61,8 +61,8 @@ function stages(args: string[]): string[][] {
 
 /** 生成直後のプロジェクトを用意して `work` に渡す。CLI の場所は第1引数。 */
 export function withApp(work: (app: App) => void): void {
-	const cli = resolve(process.argv[2] ?? "target/release/velix");
-	const scratch = mkdtempSync(join(tmpdir(), "velix-verify-"));
+	const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+	const scratch = mkdtempSync(join(tmpdir(), "ruvo-verify-"));
 	const project = join(scratch, "app");
 
 	/** 失敗した場合は CLI の診断を表示して止める。 */

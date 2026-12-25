@@ -12,7 +12,7 @@
 
 ## 判断と根拠
 
-受信を依頼にする案と、Rust の `velix-websocket` を採りました。Engine と既存の通信を変えず、接続の処理を Linux で試験できます。Web はブラウザの `WebSocket` を使います。
+受信を依頼にする案と、Rust の `ruvo-websocket` を採りました。Engine と既存の通信を変えず、接続の処理を Linux で試験できます。Web はブラウザの `WebSocket` を使います。
 
 ## 制約
 

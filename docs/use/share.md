@@ -1,16 +1,16 @@
 # 文字とリンクを共有する
 
-`velix/device` の `Share.open()` は、OS かブラウザの共有画面を開きます。
+`ruvo/device` の `Share.open()` は、OS かブラウザの共有画面を開きます。
 
 ## 最小の例
 
-次の例は代役を使い、共有画面を開きません。実際に共有するときは、代役の代わりに `import { Share } from "velix/device"` を使います。
+次の例は代役を使い、共有画面を開きません。実際に共有するときは、代役の代わりに `import { Share } from "ruvo/device"` を使います。
 
 ```tsx
 /** 共有する内容が正しく渡ることを、画面の文字で確かめる。 */
-import { Button, Text, View, state } from "velix";
-import { DeviceError } from "velix/device";
-import { createShareMock } from "velix/share-mock";
+import { Button, Text, View, state } from "ruvo";
+import { DeviceError } from "ruvo/device";
+import { createShareMock } from "ruvo/share-mock";
 
 const message = state("未共有");
 const share = createShareMock(({ text }) => { message.value = `渡した文字: ${text}`; });

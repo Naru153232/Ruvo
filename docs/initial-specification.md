@@ -1,4 +1,4 @@
-# Velix — Cross-Platform Application Framework
+# Ruvo — Cross-Platform Application Framework
 
 Version 0.1.0 — Initial Development Specification
 
@@ -26,7 +26,7 @@ Version 0.1.0 — Initial Development Specification
 - ソフトウェア設計
 - セキュリティ
 
-これから「Velix」という新しいクロスプラットフォーム
+これから「Ruvo」という新しいクロスプラットフォーム
 アプリケーション開発エコシステムをゼロから構築してください。
 
 世界中の開発者が利用できる、
@@ -43,9 +43,9 @@ Version 0.1.0 — Initial Development Specification
 
 # 2. プロジェクト概要
 
-プロジェクト名：Velix
+プロジェクト名：Ruvo
 
-読み方：ヴェリックス
+読み方：ルーヴォ
 
 コンセプト：
 
@@ -68,7 +68,7 @@ Write once. Run everywhere. Stay lightweight.
 - Viteのような高速な開発体験
 - HTMLとCSSの自由度
 
-これらを参考に、Velix独自のアーキテクチャを
+これらを参考に、Ruvo独自のアーキテクチャを
 設計してください。
 
 既存フレームワークを内部に組み込んで
@@ -76,7 +76,7 @@ Write once. Run everywhere. Stay lightweight.
 
 ---
 
-# 3. Velixの設計思想
+# 3. Ruvoの設計思想
 
 以下の価値を重視してください。
 
@@ -161,7 +161,7 @@ Rustを採用したことだけを理由に、
 
 ## 5.1 フレームワーク内部
 
-Velixの主要なシステムはRustで構築してください。
+Ruvoの主要なシステムはRustで構築してください。
 
 Rustで実装する対象：
 
@@ -221,7 +221,7 @@ OS固有のコードは可能な限り小さく保ち、
 
 ## 5.3 アプリ開発者が使用する言語
 
-Velixを利用する一般開発者は、
+Ruvoを利用する一般開発者は、
 TypeScript、TSX、CSSを中心に開発できるようにしてください。
 
 一般的なアプリ開発において、
@@ -407,7 +407,7 @@ Application
     └── Assets
     │
     ▼
-Velix SDK
+Ruvo SDK
     │
     ├── UI
     ├── State
@@ -417,7 +417,7 @@ Velix SDK
     └── Storage
     │
     ▼
-Velix Compiler
+Ruvo Compiler
     │
     ├── TypeScript Parser
     ├── TSX Transformer
@@ -427,7 +427,7 @@ Velix Compiler
     └── Code Generator
     │
     ▼
-Velix Runtime
+Ruvo Runtime
     │
     ├── Script Engine
     ├── Reactive Graph
@@ -435,7 +435,7 @@ Velix Runtime
     └── Native Bindings
     │
     ▼
-Velix Core — Rust
+Ruvo Core — Rust
     │
     ├── UI Tree
     ├── Layout Engine
@@ -447,7 +447,7 @@ Velix Core — Rust
     └── Render Tree
     │
     ▼
-Velix Renderer
+Ruvo Renderer
     │
     ├── Display List
     ├── Metal
@@ -468,7 +468,7 @@ Platform Layer
 
 開発環境には以下を用意します。
 
-Velix CLI
+Ruvo CLI
     │
     ├── Project Manager
     ├── Environment Manager
@@ -514,9 +514,9 @@ Rust Core
 
 TypeScript / TSX / CSS
     ↓
-Velix Compiler
+Ruvo Compiler
     ↓
-Velix IR
+Ruvo IR
     ↓
 Rust Runtime
 
@@ -571,7 +571,7 @@ TypeScript全体を直接ネイティブコードへ
 
 # 10. RustとTypeScriptの接続
 
-Velix Bindingsとして、
+Ruvo Bindingsとして、
 RustとTypeScriptの接続基盤を構築してください。
 
 以下を目指してください。
@@ -615,7 +615,7 @@ TypeScriptとTSXによる宣言的UIを採用してください。
 ## 基本的なUI
 
 ```tsx
-import { View, Text, Button, state } from "velix";
+import { View, Text, Button, state } from "ruvo";
 
 import "./App.css";
 
@@ -628,7 +628,7 @@ export default function App() {
     return (
         <View className="container">
             <Text className="title">
-                Hello Velix
+                Hello Ruvo
             </Text>
 
             <Text className="count">
@@ -649,7 +649,7 @@ export default function App() {
 ## コンポーネント
 
 ```tsx
-import { View, Text } from "velix";
+import { View, Text } from "ruvo";
 
 type ProfileProps = {
     name: string;
@@ -778,7 +778,7 @@ TypeScriptによる合成コンポーネントを分離してください。
 
 # 13. CSSエンジン
 
-Velixでは標準的なCSS構文を利用できるようにします。
+Ruvoでは標準的なCSS構文を利用できるようにします。
 
 Web開発者が持つCSSの知識を、
 ネイティブアプリ開発でも活用できることを目指します。
@@ -832,7 +832,7 @@ import "./App.css";
 ```tsx
 <View className="container">
     <Text className="title">
-        Hello Velix
+        Hello Ruvo
     </Text>
 </View>
 ```
@@ -1091,7 +1091,7 @@ CSSに加えて、TypeScriptだけでも
             fontWeight: 700,
         }}
     >
-        Hello Velix
+        Hello Ruvo
     </Text>
 </View>
 ```
@@ -1101,7 +1101,7 @@ CSSに加えて、TypeScriptだけでも
 ```tsx
 <View center gap={16} padding={24}>
     <Text size={32} weight="bold">
-        Hello Velix
+        Hello Ruvo
     </Text>
 </View>
 ```
@@ -1119,7 +1119,7 @@ CSSを主要な記述方式として、
 
 # 15. アニメーションエンジン
 
-Velixではアニメーションを簡単に作成できることを
+Ruvoではアニメーションを簡単に作成できることを
 重要な特徴とします。
 
 アニメーションを実現するために、
@@ -1186,7 +1186,7 @@ Velixではアニメーションを簡単に作成できることを
 ## 状態変更によるアニメーション
 
 ```tsx
-import { View, Button, state } from "velix";
+import { View, Button, state } from "ruvo";
 
 import "./App.css";
 
@@ -1488,7 +1488,7 @@ Rustでレイアウトエンジンを構築してください。
     justify="between"
     padding={16}
 >
-    <Text>Velix</Text>
+    <Text>Ruvo</Text>
 
     <Button>設定</Button>
 </View>
@@ -1519,7 +1519,7 @@ Rustでレイアウトエンジンを構築してください。
 
 # 19. メモリ管理
 
-Velixではメモリ効率を重要な特徴とします。
+Ruvoではメモリ効率を重要な特徴とします。
 
 以下の設計を比較検討してください。
 
@@ -1559,7 +1559,7 @@ JavaScriptのGCとRustのリソース解放を
 
 # 20. コンパイラ
 
-Velix CompilerをRust中心で構築してください。
+Ruvo CompilerをRust中心で構築してください。
 
 以下を担当します。
 
@@ -1740,7 +1740,7 @@ CPUコア数と利用可能メモリを考慮し、
 
 # 22. ホットリロード
 
-Velix独自のホットリロード機能を構築してください。
+Ruvo独自のホットリロード機能を構築してください。
 
 開発者がソースコードを保存すると、
 実行中のアプリに変更内容が自動反映されるようにします。
@@ -1838,7 +1838,7 @@ JavaScriptランタイムやアプリを再起動しないでください。
 将来的に以下のような開発を可能にしてください。
 
 ```bash
-velix dev ios web macos
+ruvo dev ios web macos
 ```
 
 1回のファイル保存で、
@@ -1851,11 +1851,11 @@ velix dev ios web macos
 
 ---
 
-# 23. Velix CLI
+# 23. Ruvo CLI
 
-RustでVelix CLIを構築してください。
+RustでRuvo CLIを構築してください。
 
-CLIはVelixの開発者体験における中心的な機能です。
+CLIはRuvoの開発者体験における中心的な機能です。
 
 一般開発者がXcode、Android Studio、
 Cargo、Gradleなどを毎回手動操作することなく、
@@ -1867,7 +1867,7 @@ Cargo、Gradleなどを毎回手動操作することなく、
 ## 23.1 プロジェクト作成
 
 ```bash
-velix create my-app
+ruvo create my-app
 ```
 
 以下を自動実行してください。
@@ -1876,7 +1876,7 @@ velix create my-app
 2. ディレクトリの作成
 3. テンプレートの生成
 4. TypeScript設定の生成
-5. Velix SDKの設定
+5. Ruvo SDKの設定
 6. 必要な開発環境の確認
 7. 初期サンプルの生成
 8. 次に実行するコマンドの表示
@@ -1886,7 +1886,7 @@ velix create my-app
 ```bash
 cd my-app
 
-velix dev
+ruvo dev
 ```
 
 指定がない場合は、
@@ -1896,7 +1896,7 @@ velix dev
 ## 23.3 iOS
 
 ```bash
-velix dev ios
+ruvo dev ios
 ```
 
 必要な開発環境が整っている場合、
@@ -1924,19 +1924,19 @@ velix dev ios
 デバイスを指定できるようにします。
 
 ```bash
-velix dev ios --device "iPhone 16"
+ruvo dev ios --device "iPhone 16"
 ```
 
 利用可能なデバイス一覧：
 
 ```bash
-velix devices ios
+ruvo devices ios
 ```
 
 実機の指定：
 
 ```bash
-velix dev ios --physical
+ruvo dev ios --physical
 ```
 
 実機利用時は署名、開発者設定、
@@ -1945,7 +1945,7 @@ velix dev ios --physical
 ## 23.4 Android
 
 ```bash
-velix dev android
+ruvo dev android
 ```
 
 以下を自動化してください。
@@ -1964,13 +1964,13 @@ velix dev android
 12. ログの表示
 
 ```bash
-velix dev android --device "Pixel_9"
+ruvo dev android --device "Pixel_9"
 ```
 
 ## 23.5 Web
 
 ```bash
-velix dev web
+ruvo dev web
 ```
 
 以下を自動化してください。
@@ -1987,25 +1987,25 @@ velix dev web
 ポート指定：
 
 ```bash
-velix dev web --port 3000
+ruvo dev web --port 3000
 ```
 
 ブラウザ指定：
 
 ```bash
-velix dev web --browser chrome
+ruvo dev web --browser chrome
 ```
 
 自動で開かない設定：
 
 ```bash
-velix dev web --no-open
+ruvo dev web --no-open
 ```
 
 ## 23.6 macOS
 
 ```bash
-velix dev macos
+ruvo dev macos
 ```
 
 以下を自動実行してください。
@@ -2020,7 +2020,7 @@ velix dev macos
 ## 23.7 Windows
 
 ```bash
-velix dev windows
+ruvo dev windows
 ```
 
 Windows SDKや必要なビルド環境を確認し、
@@ -2029,7 +2029,7 @@ Windows SDKや必要なビルド環境を確認し、
 ## 23.8 Linux
 
 ```bash
-velix dev linux
+ruvo dev linux
 ```
 
 必要なライブラリとウィンドウ環境を確認し、
@@ -2038,11 +2038,11 @@ velix dev linux
 ## 23.9 複数ターゲット
 
 ```bash
-velix dev ios web
+ruvo dev ios web
 ```
 
 ```bash
-velix dev ios android web macos
+ruvo dev ios android web macos
 ```
 
 同一の開発サーバーを可能な限り共有し、
@@ -2051,30 +2051,30 @@ velix dev ios android web macos
 ## 23.10 ビルド
 
 ```bash
-velix build ios
-velix build android
-velix build web
-velix build macos
-velix build windows
-velix build linux
+ruvo build ios
+ruvo build android
+ruvo build web
+ruvo build macos
+ruvo build windows
+ruvo build linux
 ```
 
 最適化方式の指定：
 
 ```bash
-velix build ios --optimize size
+ruvo build ios --optimize size
 
-velix build android --optimize speed
+ruvo build android --optimize speed
 ```
 
 配布形式の指定：
 
 ```bash
-velix build android --format apk
+ruvo build android --format apk
 
-velix build android --format aab
+ruvo build android --format aab
 
-velix build ios --format ipa
+ruvo build ios --format ipa
 ```
 
 配布用成果物の生成時には、
@@ -2089,15 +2089,15 @@ OS固有のビルド制約を尊重し、
 ## 23.11 開発環境の診断
 
 ```bash
-velix doctor
+ruvo doctor
 ```
 
 表示例：
 
 ```text
-Velix Doctor
+Ruvo Doctor
 
-✓ Velix SDK
+✓ Ruvo SDK
 ✓ Rust
 ✓ TypeScript
 ✓ macOS SDK
@@ -2115,7 +2115,7 @@ Velix Doctor
 特定ターゲットの診断：
 
 ```bash
-velix doctor ios
+ruvo doctor ios
 ```
 
 環境不足がある場合は、
@@ -2124,19 +2124,19 @@ velix doctor ios
 ## 23.12 その他のコマンド
 
 ```bash
-velix init
-velix devices
-velix check
-velix test
-velix format
-velix lint
-velix clean
-velix cache
-velix inspect
-velix benchmark
-velix upgrade
-velix version
-velix help
+ruvo init
+ruvo devices
+ruvo check
+ruvo test
+ruvo format
+ruvo lint
+ruvo clean
+ruvo cache
+ruvo inspect
+ruvo benchmark
+ruvo upgrade
+ruvo version
+ruvo help
 ```
 
 ## 23.13 CLIの品質
@@ -2157,12 +2157,12 @@ velix help
 
 # 24. ネイティブ機能
 
-Velix Device APIを構築してください。
+Ruvo Device APIを構築してください。
 
 ## カメラ
 
 ```tsx
-import { Camera } from "velix/device";
+import { Camera } from "ruvo/device";
 
 const photo = await Camera.capture();
 ```
@@ -2170,7 +2170,7 @@ const photo = await Camera.capture();
 ## 位置情報
 
 ```tsx
-import { Location } from "velix/device";
+import { Location } from "ruvo/device";
 
 const position = await Location.current();
 ```
@@ -2178,15 +2178,15 @@ const position = await Location.current();
 ## クリップボード
 
 ```tsx
-import { Clipboard } from "velix/device";
+import { Clipboard } from "ruvo/device";
 
-await Clipboard.writeText("Hello Velix");
+await Clipboard.writeText("Hello Ruvo");
 ```
 
 ## ストレージ
 
 ```tsx
-import { Storage } from "velix/storage";
+import { Storage } from "ruvo/storage";
 
 await Storage.set("theme", "dark");
 
@@ -2196,7 +2196,7 @@ const theme = await Storage.get("theme");
 ## 触覚フィードバック
 
 ```tsx
-import { Haptics } from "velix/device";
+import { Haptics } from "ruvo/device";
 
 await Haptics.impact("light");
 ```
@@ -2244,10 +2244,10 @@ await Haptics.impact("light");
 
 # 25. ルーティング
 
-Velix Routerを構築してください。
+Ruvo Routerを構築してください。
 
 ```tsx
-import { Router, Screen } from "velix/router";
+import { Router, Screen } from "ruvo/router";
 
 /**
  * アプリケーションの画面構成を定義する。
@@ -2263,7 +2263,7 @@ export default function App() {
 ```
 
 ```tsx
-import { router } from "velix/router";
+import { router } from "ruvo/router";
 
 router.push("/settings");
 
@@ -2322,7 +2322,7 @@ UIツリーからセマンティクス情報を生成できる
 
 初期構成案：
 
-velix/
+ruvo/
 ├── Cargo.toml
 ├── README.md
 ├── LICENSE
@@ -2330,22 +2330,22 @@ velix/
 ├── .editorconfig
 ├── rustfmt.toml
 ├── crates/
-│   ├── velix-core/
-│   ├── velix-runtime/
-│   ├── velix-renderer/
-│   ├── velix-layout/
-│   ├── velix-style/
-│   ├── velix-css/
-│   ├── velix-events/
-│   ├── velix-bindings/
-│   ├── velix-compiler/
-│   ├── velix-cli/
-│   ├── velix-animation/
-│   ├── velix-platform/
-│   ├── velix-dev-server/
-│   ├── velix-hot-reload/
-│   ├── velix-build/
-│   └── velix-cache/
+│   ├── ruvo-core/
+│   ├── ruvo-runtime/
+│   ├── ruvo-renderer/
+│   ├── ruvo-layout/
+│   ├── ruvo-style/
+│   ├── ruvo-css/
+│   ├── ruvo-events/
+│   ├── ruvo-bindings/
+│   ├── ruvo-compiler/
+│   ├── ruvo-cli/
+│   ├── ruvo-animation/
+│   ├── ruvo-platform/
+│   ├── ruvo-dev-server/
+│   ├── ruvo-hot-reload/
+│   ├── ruvo-build/
+│   └── ruvo-cache/
 ├── sdk/
 │   ├── core/
 │   ├── jsx-runtime/
@@ -2397,7 +2397,7 @@ my-app/
 │   ├── images/
 │   ├── icons/
 │   └── fonts/
-├── velix.config.ts
+├── ruvo.config.ts
 └── tsconfig.json
 
 一般開発者がOS固有のプロジェクトやRustコードを
@@ -2407,7 +2407,7 @@ my-app/
 
 例：
 
-.velix/
+.ruvo/
 ├── cache/
 ├── build/
 ├── generated/
@@ -2417,7 +2417,7 @@ my-app/
 
 # 28. コーディング規約
 
-この規約はVelixのすべての手書きソースコードに適用します。
+この規約はRuvoのすべての手書きソースコードに適用します。
 
 AIが作成するコードを含め、
 コードベース全体で書き方を統一してください。
@@ -2524,7 +2524,7 @@ max_width = 100
 - 共通CSSはkebab-case.css
 - フォルダ名は原則kebab-case
 - Rustモジュールのフォルダはsnake_case
-- Cargo crateはvelix-で始まるkebab-case
+- Cargo crateはruvo-で始まるkebab-case
 
 ## 関数名
 
@@ -2829,7 +2829,7 @@ pub enum LayoutError {
 型安全なエラーを提供してください。
 
 ```ts
-type VelixErrorCode =
+type RuvoErrorCode =
     | "INVALID_STYLE"
     | "COMPONENT_NOT_FOUND"
     | "PERMISSION_DENIED"
@@ -2851,7 +2851,7 @@ type VelixErrorCode =
 表示例：
 
 ```text
-VELIX-CSS-001
+RUVO-CSS-001
 
 App.css 12行目
 
@@ -2874,10 +2874,10 @@ App.css 12行目
 可能な限り設定不要で開発を開始できるようにします。
 
 高度な設定が必要な場合は、
-velix.config.tsを使用してください。
+ruvo.config.tsを使用してください。
 
 ```ts
-import { defineConfig } from "velix/config";
+import { defineConfig } from "ruvo/config";
 
 /**
  * アプリケーションの基本設定を定義する。
@@ -3136,7 +3136,7 @@ test(state): 状態更新のテストを追加
 - コーディング規約の作成
 - 最小構成の決定
 
-## Phase 1 — Hello Velix
+## Phase 1 — Hello Ruvo
 
 - Rust Core
 - TypeScript実行
@@ -3175,10 +3175,10 @@ test(state): 状態更新のテストを追加
 
 ## Phase 4 — Developer Experience
 
-- Velix CLI
+- Ruvo CLI
 - プロジェクト生成
-- velix dev macos
-- velix dev web
+- ruvo dev macos
+- ruvo dev web
 - ファイル監視
 - CSSホットリロード
 - TSXホットリロード
@@ -3201,10 +3201,10 @@ test(state): 状態更新のテストを追加
 ## Phase 6 — Mobile
 
 - iOSホスト
-- velix dev ios
+- ruvo dev ios
 - シミュレーター自動起動
 - Androidホスト
-- velix dev android
+- ruvo dev android
 - エミュレーター自動起動
 - 実機接続
 - タッチイベント
@@ -3311,7 +3311,7 @@ Electron、WebViewによるUI構築に依存しないでください。
 
 ```tsx
 /**
- * Velixの基本機能を確認するカウンターアプリ。
+ * Ruvoの基本機能を確認するカウンターアプリ。
  *
  * 主な機能
  * - カウンターの表示
@@ -3319,7 +3319,7 @@ Electron、WebViewによるUI構築に依存しないでください。
  * - 数値のリセット
  */
 
-import { View, Text, Button, state } from "velix";
+import { View, Text, Button, state } from "ruvo";
 
 import "./App.css";
 
@@ -3353,11 +3353,11 @@ export default function App() {
     return (
         <View className="container">
             <Text className="title">
-                Velix
+                Ruvo
             </Text>
 
             <Text className="subtitle">
-                My first Velix app
+                My first Ruvo app
             </Text>
 
             <Text className="counter">
@@ -3516,9 +3516,9 @@ Phase 5でアニメーションを完成させてください。
 
 ## 開発環境
 
-- velix createでプロジェクトを作成できる
-- velix dev macosでアプリを起動できる
-- velix dev webでブラウザを起動できる
+- ruvo createでプロジェクトを作成できる
+- ruvo dev macosでアプリを起動できる
+- ruvo dev webでブラウザを起動できる
 - CSS変更が自動反映される
 - TSX変更が自動反映される
 - 状態保持が動作する
@@ -3527,8 +3527,8 @@ Phase 5でアニメーションを完成させてください。
 
 ## モバイル対応後
 
-- velix dev iosでシミュレーターを起動できる
-- velix dev androidでエミュレーターを起動できる
+- ruvo dev iosでシミュレーターを起動できる
+- ruvo dev androidでエミュレーターを起動できる
 - モバイルでもホットリロードが動作する
 - 同一のTSXとCSSで画面を表示できる
 
@@ -3607,12 +3607,12 @@ Phase 5でアニメーションを完成させてください。
 
 ---
 
-# 45. Velixが最終的に実現する開発体験
+# 45. Ruvoが最終的に実現する開発体験
 
 開発者は以下のコマンドでプロジェクトを作成します。
 
 ```bash
-velix create my-app
+ruvo create my-app
 
 cd my-app
 ```
@@ -3620,7 +3620,7 @@ cd my-app
 TypeScriptとCSSでアプリを記述します。
 
 ```tsx
-import { View, Text, Button, state } from "velix";
+import { View, Text, Button, state } from "ruvo";
 
 import "./App.css";
 
@@ -3678,15 +3678,15 @@ export default function App() {
 以下のコマンドで好きな環境に起動します。
 
 ```bash
-velix dev ios
+ruvo dev ios
 ```
 
 ```bash
-velix dev android
+ruvo dev android
 ```
 
 ```bash
-velix dev web
+ruvo dev web
 ```
 
 ファイルを保存すると、
@@ -3697,22 +3697,22 @@ velix dev web
 完成後は以下のコマンドでビルドします。
 
 ```bash
-velix build ios
+ruvo build ios
 
-velix build android
+ruvo build android
 
-velix build web
+ruvo build web
 ```
 
 この一連の開発体験を、
-Velixの最終的な目標としてください。
+Ruvoの最終的な目標としてください。
 
 ---
 
 # 46. 開発開始命令
 
 以上の要件を理解した上で、
-Velixの開発を開始してください。
+Ruvoの開発を開始してください。
 
 最初に以下を実行してください。
 
@@ -3728,7 +3728,7 @@ Velixの開発を開始してください。
 10. TypeScript SDKを実装する。
 11. JSXランタイムを実装する。
 12. ネイティブウィンドウを作成する。
-13. Hello Velixを表示する。
+13. Hello Ruvoを表示する。
 14. カウンターアプリを実装する。
 15. ビルドと動作確認を行う。
 16. テストを実行する。
@@ -3740,7 +3740,7 @@ RustとTypeScriptが接続された、
 実際に動作するカウンターアプリです。
 
 次のマイルストーンは、
-CSS、Velix CLI、ホットリロードです。
+CSS、Ruvo CLI、ホットリロードです。
 
 その後、iOSシミュレーターやWebブラウザを
 ワンコマンドで起動できる開発環境へ拡張してください。
@@ -3749,4 +3749,4 @@ CSS、Velix CLI、ホットリロードです。
 完成品として扱ってはいけません。
 
 小さく、安全で、理解しやすく、
-高速に動作するVelixを構築してください。
+高速に動作するRuvoを構築してください。

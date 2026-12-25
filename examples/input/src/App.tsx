@@ -1,5 +1,5 @@
 /** 入力イベント、状態の更新、支援技術での操作を確認するサンプル。 */
-import { Button, Input, Text, View, state, type InputEvent } from "velix";
+import { Button, Input, Text, View, state, type InputEvent } from "ruvo";
 import "./App.css";
 
 /** 名前を入力すると挨拶が変わる。入力内容は端末に保存しない。 */

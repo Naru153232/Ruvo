@@ -1,8 +1,8 @@
 /**
- * CSS の url() が指すファイルを素材として送り、指定を velix-asset:<id> に置き換えることを確かめる。
+ * CSS の url() が指すファイルを素材として送り、指定を ruvo-asset:<id> に置き換えることを確かめる。
  * 作業フォルダにはテスト専用の一時ディレクトリを使う。画像は合成した 1 画素の PNG。
  *
- * 使い方: node scripts/verify-css-url.ts [velix の実行ファイル]
+ * 使い方: node scripts/verify-css-url.ts [ruvo の実行ファイル]
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
-const scratch = mkdtempSync(join(tmpdir(), "velix-css-url-"));
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+const scratch = mkdtempSync(join(tmpdir(), "ruvo-css-url-"));
 const project = join(scratch, "example");
 
 /** 1 画素の透明な PNG。 */
@@ -20,7 +20,7 @@ const pixel = Buffer.from(
 	"base64",
 );
 
-/** velix inspect --json のうち、照合に使う項目。 */
+/** ruvo inspect --json のうち、照合に使う項目。 */
 type Inspection = {
 	modules: { id: string }[];
 	styles: { id: string; css?: string }[];
@@ -54,7 +54,7 @@ function failure(...args: string[]): string {
 	assert.fail(args.join(" ") + " が成功した");
 }
 
-const app = `import { View } from "velix";
+const app = `import { View } from "ruvo";
 import "./styles/app.css";
 
 export default function App() {

@@ -1,10 +1,10 @@
 # Windows だけの機能
 
-`velix/windows` は Windows でだけ使えます。ほかの環境では `Windows.isAvailable()` が `false` で、呼び出しは `unavailable` になります。
+`ruvo/windows` は Windows でだけ使えます。ほかの環境では `Windows.isAvailable()` が `false` で、呼び出しは `unavailable` になります。
 
 ```tsx
-import { Button, Text, View, state, useEffect } from "velix";
-import { Windows } from "velix/windows";
+import { Button, Text, View, state, useEffect } from "ruvo";
+import { Windows } from "ruvo/windows";
 
 export default function App() {
 	const chosen = state("");
@@ -16,7 +16,7 @@ export default function App() {
 			return;
 		}
 
-		void Windows.setTray({ tooltip: "Velix", items: [{ id: "open", title: "開く" }] });
+		void Windows.setTray({ tooltip: "Ruvo", items: [{ id: "open", title: "開く" }] });
 		void Windows.showNotification("完了", "処理が終わりました");
 		void Windows.setProgress(0.5);
 	};
@@ -44,22 +44,22 @@ export default function App() {
 | `associateFile({ extension, description })` | 「プログラムから開く」の候補に加える。`removeFileAssociation` で消す |
 | `launchArguments()` / `readLaunchFile()` | 起動時の引数と、渡されたファイルの内容 (UTF-8、512 KiB まで) |
 
-暗い配色は、どの OS でも使える `SystemTheme` (`velix/device`) か CSS の `prefers-color-scheme` を使います。
+暗い配色は、どの OS でも使える `SystemTheme` (`ruvo/device`) か CSS の `prefers-color-scheme` を使います。
 
 ## 閉じても動かし続ける
 
 ```ts
-await Windows.setTray({ tooltip: "Velix", items: [{ id: "quit", title: "終了" }] });
+await Windows.setTray({ tooltip: "Ruvo", items: [{ id: "quit", title: "終了" }] });
 await Windows.setKeepRunning(true);
 Windows.onTraySelect((id) => { if (id === "quit") void Windows.quit(); });
 ```
 
-定期的な処理は [`velix/background-tasks`](background-tasks.md) で予約します。Windows の起動時にアプリを自動で始める機能はまだありません。
+定期的な処理は [`ruvo/background-tasks`](background-tasks.md) で予約します。Windows の起動時にアプリを自動で始める機能はまだありません。
 
 ## 制限
 
 - ジャンプリストやファイルから開くと、アプリがもう一つ起動します。起動中のアプリには渡しません。
 - 通知は通知領域のアイコンから出すので、通知を出すとアイコンが残ります (`removeTray()` で消せます)。
 - アイコンは OS の標準の絵柄です。
-- 関連付けとジャンプリストは、起動した実行ファイルを登録します。`velix build windows` の配布版で使ってください。
+- 関連付けとジャンプリストは、起動した実行ファイルを登録します。`ruvo build windows` の配布版で使ってください。
 - ビルド、テスト、Windows での実行はまだしていません。

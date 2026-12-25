@@ -8,7 +8,7 @@ import { withApp } from "./lib/app-test.ts";
 
 withApp((app) => {
 	app.write(`/** 自動追跡の確認用の画面。 */
-import { Button, Text, View, computed, state, useEffect, useState } from "velix";
+import { Button, Text, View, computed, state, useEffect, useState } from "ruvo";
 
 const outside = state(0);
 const large = computed(() => outside.value >= 2);

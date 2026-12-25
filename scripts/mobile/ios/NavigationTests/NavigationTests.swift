@@ -7,7 +7,7 @@ final class NavigationTests: AppTestCase {
 	/// タブの先頭、モーダル、詳細、破棄した画面の順に「閉じる」への応答を確認する。
 	func testEscape() async throws {
 		continueAfterFailure = false
-		XCTAssertEqual(Bundle.main.bundleIdentifier, "dev.velix.verify.navigation")
+		XCTAssertEqual(Bundle.main.bundleIdentifier, "dev.ruvo.verify.navigation")
 		let book = try await waitFor("波の手紙")
 		XCTAssertFalse(book.accessibilityPerformEscape())
 		XCTAssertTrue(book.accessibilityActivate())

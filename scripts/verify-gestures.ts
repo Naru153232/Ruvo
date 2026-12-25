@@ -3,11 +3,11 @@
  * 使い方: node --experimental-strip-types scripts/verify-gestures.ts
  */
 import assert from "node:assert/strict";
-import { installMockHost } from "../packages/velix/test/mock-host.ts";
+import { installMockHost } from "../packages/ruvo/test/mock-host.ts";
 
 const host = installMockHost();
-const { render } = await import("../packages/velix/src/index.ts");
-const { jsx } = await import("../packages/velix/src/jsx-runtime.ts");
+const { render } = await import("../packages/ruvo/src/index.ts");
+const { jsx } = await import("../packages/ruvo/src/jsx-runtime.ts");
 
 const seen: string[] = [];
 const pens: number[][] = [];

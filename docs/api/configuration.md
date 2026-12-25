@@ -1,10 +1,10 @@
-# velix.config.ts
+# ruvo.config.ts
 
 設定ファイルの作成は任意です。`tsconfig.json` と同じ場所に置きます。`check`、`lint`、`dev`、`build`、`test`、`inspect`、`benchmark` で設定を検査します。変更後は開発コマンドを起動し直してください。
 
 ```ts
 /** サンプルアプリの設定。 */
-import { defineConfig } from "velix/config";
+import { defineConfig } from "ruvo/config";
 
 export default defineConfig({
 	name: "カウンター",
@@ -28,7 +28,7 @@ export default defineConfig({
 
 | 項目 | 省略時 | 用途 |
 |---|---|---|
-| `name` | Velix | 配布版のアプリ名、Web のタイトル。前後の空白や制御文字を除く 1〜60 字 |
+| `name` | Ruvo | 配布版のアプリ名、Web のタイトル。前後の空白や制御文字を除く 1〜60 字 |
 | `permissions.location` | なし | 指定しなくても、位置の SDK を使えば同梱版に[概算の位置](location.md)の権限を書く。`"approximate"` を指定するときはアプリ専用の `appId` が必要 |
 | `permissions.messages` | 既定の日本語 | iOS と macOS の許可の画面に出す説明。[権限の設定](../use/permissions.md) |
 | `buildNumber` | 1 | [ストアに送る版](../use/release.md)の通し番号 |
@@ -38,7 +38,7 @@ export default defineConfig({
 | `icon` | 各 OS の標準 | 配布版のアイコン。プロジェクト内の正方形の PNG（192 画素以上、1024 を推奨）。macOS、iOS、Android に使う |
 | `splash` | 空の起動画面 | iOS と Android の起動画面。`image` はプロジェクト内の PNG で 3 倍の解像度として中央に置く。`backgroundColor` は `#RRGGBB`（省略時は白）。Android 12 以降は画像が OS の起動画面の丸い枠に収まるので、余白を持たせる |
 | `widgets` | なし | Android、iOS、macOS の同梱版の[ウィジェット](../use/widgets.md)。`name`、`title`、`size` の一覧を 8 個まで |
-| `appId` | dev.velix.app.local、macOS は末尾に .macos | Apple と Android の識別子。英字で始まる英数字の区間を 2 個以上、ピリオドでつなぐ。開発ホストの ID は予約済み |
+| `appId` | dev.ruvo.app.local、macOS は末尾に .macos | Apple と Android の識別子。英字で始まる英数字の区間を 2 個以上、ピリオドでつなぐ。開発ホストの ID は予約済み |
 | `platforms` | 全対象 | `dev` と `build` の対象を制限する。省略時の起動対象は Mac なら macOS、ほかは Web。対象外ならリスト先頭を使う |
 | `development.hotReload` | true | false で保存の監視を停止する。初回の変換と接続は行う |
 | `development.preserveState` | true | false でスクリプト更新時にアプリを再評価し、コンポーネントの状態を作り直す。CSS 単独では維持する |
@@ -47,7 +47,7 @@ export default defineConfig({
 | `build.treeShaking` | true | JS の到達しないモジュールを外す。解析できない参照がある場合は残す。関数ごとの削除は今後の課題 |
 | `build.minify` | true | 同梱する JS と CSS のコメントや余分な空白を削減する。JS の変数名と CSS の値は書き換えない |
 
-配布物のファイル名は `Velix.app`、`Velix.apk` のままです。開発時のホスト名と署名情報には上の値を適用しません。`platforms` に将来の対象を記述できても、未実装のホストは起動できません。
+配布物のファイル名は `Ruvo.app`、`Ruvo.apk` のままです。開発時のホスト名と署名情報には上の値を適用しません。`platforms` に将来の対象を記述できても、未実装のホストは起動できません。
 
 ## 記述できる形式
 

@@ -5,7 +5,7 @@ import { withApp } from "./lib/app-test.ts";
 
 withApp((app) => {
 	app.write(`/** 計算値が変わらない更新では、副作用を実行し直さない。 */
-import { Button, Text, View, batch, computed, effect, state, useState } from "velix";
+import { Button, Text, View, batch, computed, effect, state, useState } from "ruvo";
 
 const count = state(0);
 const label = state("");

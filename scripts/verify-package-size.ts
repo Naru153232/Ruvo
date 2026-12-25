@@ -17,7 +17,7 @@ const DEFAULT_LIMIT = 5_000_000;
 
 const [cli, platform = "linux"] = process.argv.slice(2);
 
-assert(cli, "引数に velix の実行ファイルを指定してください");
+assert(cli, "引数に ruvo の実行ファイルを指定してください");
 
 const examples = join(dirname(dirname(fileURLToPath(import.meta.url))), "examples");
 /** 設定が SDK を相対パスで参照するので、examples と同じ深さに置く。 */

@@ -101,7 +101,7 @@ async function connect(url: string) {
  * 実行ファイルは環境変数 `CHROME` で変えられる。
  */
 export async function withPage(url: string, check: (page: Page) => Promise<void>): Promise<void> {
-	const profile = await mkdtemp(join(tmpdir(), "velix-web-"));
+	const profile = await mkdtemp(join(tmpdir(), "ruvo-web-"));
 	const browser = spawn(process.env.CHROME ?? "chromium", [
 		"--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
 		"--no-first-run", "--window-size=400,700", "about:blank",
@@ -165,7 +165,7 @@ export async function withPage(url: string, check: (page: Page) => Promise<void>
 		try {
 			await session.send("Emulation.setTouchEmulationEnabled", { enabled: true });
 			await session.send("Page.navigate", { url });
-			await page.waitFor("document.querySelector('#velix-accessibility > *')");
+			await page.waitFor("document.querySelector('#ruvo-accessibility > *')");
 			await check(page);
 		} finally {
 			session.close();
@@ -177,7 +177,7 @@ export async function withPage(url: string, check: (page: Page) => Promise<void>
 	}
 }
 
-/** 起動中の `velix dev web` の URL を引数から読む。検証の相手は手元のページに限る。 */
+/** 起動中の `ruvo dev web` の URL を引数から読む。検証の相手は手元のページに限る。 */
 export function localUrl(): string {
 	const url = new URL(process.argv[2] ?? "http://127.0.0.1:8080/");
 

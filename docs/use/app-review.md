@@ -1,9 +1,9 @@
 # App Store の評価を頼む (iOS)
 
-`velix/app-review` の `AppReview.request()` は、OS の評価の画面を頼みます。押下の中で呼びます。
+`ruvo/app-review` の `AppReview.request()` は、OS の評価の画面を頼みます。押下の中で呼びます。
 
 ```ts
-import { AppReview } from "velix/app-review";
+import { AppReview } from "ruvo/app-review";
 
 /** 目標を達成した押下の中で頼む。画面を出すかどうかは OS が決める (年 3 回まで)。 */
 export function celebrate(): void {

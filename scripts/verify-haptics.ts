@@ -3,7 +3,7 @@
  * 実行例: node --experimental-strip-types scripts/verify-haptics.ts
  */
 import assert from "node:assert/strict";
-import { Haptics } from "../packages/velix/src/haptics.ts";
+import { Haptics } from "../packages/ruvo/src/haptics.ts";
 
 assert.equal(Haptics.isAvailable(), false);
 await assert.rejects(Haptics.selection(), { code: "unavailable" });

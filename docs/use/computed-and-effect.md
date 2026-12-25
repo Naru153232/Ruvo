@@ -5,7 +5,7 @@
 ## computed（計算された値）
 
 ```tsx
-import { state, computed } from "velix";
+import { state, computed } from "ruvo";
 
 const count = state(3);
 const doubled = computed(() => count.value * 2);
@@ -17,7 +17,7 @@ const doubled = computed(() => count.value * 2);
 ## effect（副作用）
 
 ```tsx
-import { state, effect } from "velix";
+import { state, effect } from "ruvo";
 
 const count = state(0);
 const stop = effect(() => {
@@ -47,12 +47,12 @@ function Profile(props: { id: number }) {
 - 関数が参照する属性やローカル変数(`useState` の値を含む)は、コンパイラが一覧にします。再描画でどれかが変わると再実行します。
 - 描画のたびに作り直すオブジェクトや関数を参照すると、描画のたびに再実行します。後の行で宣言する値を参照する場合も同じです。
 - 依存配列を渡すと、その値が変わったときだけ再実行し、中の読み取りは追跡しません。`[]` は最初の 1 回だけです。
-- `useEffect` は `velix` から名前で取り込んでください(別名も使えます)。
+- `useEffect` は `ruvo` から名前で取り込んでください(別名も使えます)。
 
 ## batch（まとめて更新）
 
 ```tsx
-import { batch, state } from "velix";
+import { batch, state } from "ruvo";
 
 const x = state(0);
 const y = state(0);

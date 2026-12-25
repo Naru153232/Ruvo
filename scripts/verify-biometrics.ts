@@ -3,7 +3,7 @@
  * 実行例: node --experimental-strip-types scripts/verify-biometrics.ts
  */
 import assert from "node:assert/strict";
-import { createBiometricMock } from "../packages/velix/src/biometric-mock.ts";
+import { createBiometricMock } from "../packages/ruvo/src/biometric-mock.ts";
 
 const reason = "メモを開くために確認します";
 const allowed = createBiometricMock("success");

@@ -1,4 +1,4 @@
-# Velix の開発と検証
+# Ruvo の開発と検証
 
 [開発ルール](../AGENTS.md)、[規約](coding-style.md)、[設計](architecture.md) と変更対象のテストを確認します。プロジェクトのルートを作業場所にし、手元の既存変更を残してください。
 
@@ -8,7 +8,7 @@
 
 ```sh
 rustup component add rustfmt clippy
-npm ci --prefix packages/velix
+npm ci --prefix packages/ruvo
 scripts/verify.sh
 ```
 
@@ -16,7 +16,7 @@ scripts/verify.sh
 実行時には型を検査しないため、変更後は次の型検査を通します。`scripts/verify.sh` にも含まれます。
 
 ```sh
-packages/velix/node_modules/.bin/tsc -p scripts/tsconfig.json
+packages/ruvo/node_modules/.bin/tsc -p scripts/tsconfig.json
 ```
 
 `scripts/web/` の 2 ファイルはブラウザが直接読み込む検査用の代役のため、JavaScript のままです。
@@ -30,19 +30,19 @@ packages/velix/node_modules/.bin/tsc -p scripts/tsconfig.json
 ```sh
 scripts/verify-packages.sh web
 scripts/verify-packages.sh web macos ios android
-VELIX_OPTIMIZE=size scripts/verify-packages.sh web macos ios android
-VELIX_OPTIMIZE=speed scripts/verify-packages.sh web macos ios android
+RUVO_OPTIMIZE=size scripts/verify-packages.sh web macos ios android
+RUVO_OPTIMIZE=speed scripts/verify-packages.sh web macos ios android
 ```
 
 この検証は一時プロジェクトを作り、終了時に削除します。ホストのキャッシュは再利用します。Web は WASM の入出力と同梱 JS、Apple は署名と素材、Android は署名、ZIP の整列、実行用ファイルと権限を検証します。
 
 ```sh
-cargo clippy --locked -p velix-shell-ios --target aarch64-apple-ios-sim -- -D warnings
-cargo clippy --locked -p velix-shell-ios --target aarch64-apple-ios-sim --no-default-features --features packaged -- -D warnings
-cargo test --locked -p velix-shell-android --no-default-features --features packaged --test jni
-cargo test --locked -p velix-shell-android --no-default-features --features packaged,location --test jni
-node --experimental-strip-types scripts/verify-android-location.ts target/release/velix "$ANDROID_BUILD_TOOLS"
-cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
+cargo clippy --locked -p ruvo-shell-ios --target aarch64-apple-ios-sim -- -D warnings
+cargo clippy --locked -p ruvo-shell-ios --target aarch64-apple-ios-sim --no-default-features --features packaged -- -D warnings
+cargo test --locked -p ruvo-shell-android --no-default-features --features packaged --test jni
+cargo test --locked -p ruvo-shell-android --no-default-features --features packaged,location --test jni
+node --experimental-strip-types scripts/verify-android-location.ts target/release/ruvo "$ANDROID_BUILD_TOOLS"
+cargo test --locked -p ruvo-cli --bin ruvo connect_to_avd -- --ignored
 ```
 
 最後の検査には利用可能な Android 仮想端末が必要です。JDK がない環境では JNI の検査が省略されるため、出力も確認してください。反復更新とメモリの検査は [ベンチマーク](benchmarks.md) に従い、JS エンジンごとにプロセスを分けます。
@@ -53,8 +53,8 @@ cargo test --locked -p velix-cli --bin velix connect_to_avd -- --ignored
 
 ## 画面を使った確認
 
-1. 一時フォルダで `velix create demo` を実行し、`cd demo` で移動します。
-2. `velix dev macos web` を起動し、「＋」「−」「リセット」で表示値を確かめます。キーボードでフォーカスを移動し、別の大きさでも内容を操作できるか確認します。
+1. 一時フォルダで `ruvo create demo` を実行し、`cd demo` で移動します。
+2. `ruvo dev macos web` を起動し、「＋」「−」「リセット」で表示値を確かめます。キーボードでフォーカスを移動し、別の大きさでも内容を操作できるか確認します。
 3. 値を変えてから CSS の色と TSX の見出しを順に変えます。値、更新番号、変更対象を確認します。アプリファイルの保存時に Cargo は起動しません。
 4. `src/App.tsx` に一時的に `const invalid: number = "例";` を加え、診断にファイルと場所が出るか確認します。最後に正常だった画面の操作、修正後の表示と状態を確認します。
 5. 準備した端末でも同じ変更を試します。回転、入力、背面への移動と復帰、終了時の接続解放を確認し、実施できなかった条件を記録します。

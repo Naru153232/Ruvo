@@ -2,36 +2,36 @@
 
 ## どの処理を省けるか
 
-`velix setup macos ios android web headless` は開発ホストだけを準備します。対象を限定でき、アプリのソースは不要です。`velix dev` は必要なら初回に同じ処理を行います。`--frozen` はキャッシュ照合に失敗した場合にビルドを始めません。
+`ruvo setup macos ios android web headless` は開発ホストだけを準備します。対象を限定でき、アプリのソースは不要です。`ruvo dev` は必要なら初回に同じ処理を行います。`--frozen` はキャッシュ照合に失敗した場合にビルドを始めません。
 
-`velix build` は開発接続のないホストを別に用意します。[選択する機能](decisions/features.md) が変わらなければ、アプリの TSX、CSS、素材や表示名を変更しても同じホストを再利用できます。Android の Java の変換結果と Rust のライブラリはまとめてキャッシュします。APK の組み立てと署名、Apple のアプリ情報の更新と署名など、アプリごとの工程は毎回行います。
+`ruvo build` は開発接続のないホストを別に用意します。[選択する機能](decisions/features.md) が変わらなければ、アプリの TSX、CSS、素材や表示名を変更しても同じホストを再利用できます。Android の Java の変換結果と Rust のライブラリはまとめてキャッシュします。APK の組み立てと署名、Apple のアプリ情報の更新と署名など、アプリごとの工程は毎回行います。
 
 アプリごとの工程のうち、時間のかかる次の 2 つは、入力が変わらなければ前回の結果を使います。指定は要りません。
 
-- **ネイティブコード**: `velix build` の C++ のライブラリ、Java/Kotlin の dex、Swift のライブラリとウィジェット。ソース、include したヘッダー、jar、引数、コンパイラと SDK の版、CLI 本体のどれかが変われば作り直します。内容が同じなら別のアプリとも共有します。再利用したときは「前回のネイティブコードを再利用します」と表示します。
+- **ネイティブコード**: `ruvo build` の C++ のライブラリ、Java/Kotlin の dex、Swift のライブラリとウィジェット。ソース、include したヘッダー、jar、引数、コンパイラと SDK の版、CLI 本体のどれかが変われば作り直します。内容が同じなら別のアプリとも共有します。再利用したときは「前回のネイティブコードを再利用します」と表示します。
 - **型検査**: `check`、`lint`、`test`、`build` は TypeScript の差分検査を使い、変わったファイルとその影響先だけを調べ直します。
 
 ## 保存先
 
-既定のルートは `~/.velix` です。`VELIX_HOME` を指定するとルートを変更できます。
+既定のルートは `~/.ruvo` です。`RUVO_HOME` を指定するとルートを変更できます。
 
 | 場所 | 役割 |
 |---|---|
 | `engines/<platform>/<key>/` | ホストと manifest.json。開発用と配布用はキーが異なる |
 | `build/` | 開発用と配布用で共有する Cargo 中間生成物。共通の部分を作り直さない |
 | `native/<種類>/<key>/` | 配布ビルドで作ったアプリのネイティブコード。種類ごとに、最近使った 16 件を残す |
-| プロジェクトの `.velix/cache/` | TSX の変換結果と型検査の記録。消しても次の実行で作り直す |
+| プロジェクトの `.ruvo/cache/` | TSX の変換結果と型検査の記録。消しても次の実行で作り直す |
 | プロジェクトの `dist/` | アプリ固有の配布出力と、上書き・削除を保護する記録 |
 
-`velix cache --verify` はホストのファイル内容を照合します。表示する容量はホストのファイル長の合計です。全体の使用量や整理候補は次のコマンドで確認できます。
+`ruvo cache --verify` はホストのファイル内容を照合します。表示する容量はホストのファイル長の合計です。全体の使用量や整理候補は次のコマンドで確認できます。
 
 ## 容量を調べる
 
 ```sh
-velix cache --usage
-velix cache --usage --json
-velix cache --prune
-velix cache android --prune --limit-mib 512 --json
+ruvo cache --usage
+ruvo cache --usage --json
+ruvo cache --prune
+ruvo cache android --prune --limit-mib 512 --json
 ```
 
 - `--usage` は `engines` の記録とホスト、4 種類の中間生成物を場所ごとに集計します。通常ファイルの長さを合計し、ハードリンクは名前ごとに数えます。リンク先やプロジェクトの `dist` は含めません。OS のディスク使用量とは異なる場合があります。
@@ -43,22 +43,22 @@ velix cache android --prune --limit-mib 512 --json
 まず `--prune` で対象を確認してください。削除する場合だけ、同じ引数に `--apply` を加えます。実行時に候補を計算し直します。途中でビルドした場合は、直前の候補と変わることがあります。
 
 - OS、CPU、成果物名、機能と最適化の組み合わせごとに、最後に保存した世代を残します。旧版は記録のない項目をまとめて扱います。`--limit-mib 0` でも最新の世代は残します。
-- 古いソースに戻した際に `--frozen` が失敗する場合は、必要な版で `velix setup` をやり直してください。配布用ホストは `velix build` で再構築できます。
+- 古いソースに戻した際に `--frozen` が失敗する場合は、必要な版で `ruvo setup` をやり直してください。配布用ホストは `ruvo build` で再構築できます。
 - `dev`、`setup`、`test`、`build` の実行中には整理を始めません。旧 CLI や外部のツールでの利用中も整理を避けてください。
-- 異常を検出した場合は `velix cache --verify` で対象を特定します。手作業で追加したファイルは別の場所に保管し、再度 `setup` または `build` を実行してください。
+- 異常を検出した場合は `ruvo cache --verify` で対象を特定します。手作業で追加したファイルは別の場所に保管し、再度 `setup` または `build` を実行してください。
 
 [容量の設計判断](decisions/cache.md) に保護条件と制約をまとめています。
 
 ## 再利用の条件
 
-[キーの計算](../crates/velix-cli/src/cache/key.rs) には rustc、ターゲット、プロファイル、最適化、ビルド用環境変数、Cargo.lock、ワークスペース設定、共通 Rust ソース、対象ホストのソースが入ります。Android では SDK、NDK、Build-Tools と JDK の版も含みます。配布時は有効な Cargo features を含め、使用しない `velix-storage` クレートのソースは除外します。アプリのファイル自体はこのキーに入りません。
+[キーの計算](../crates/ruvo-cli/src/cache/key.rs) には rustc、ターゲット、プロファイル、最適化、ビルド用環境変数、Cargo.lock、ワークスペース設定、共通 Rust ソース、対象ホストのソースが入ります。Android では SDK、NDK、Build-Tools と JDK の版も含みます。配布時は有効な Cargo features を含め、使用しない `ruvo-storage` クレートのソースは除外します。アプリのファイル自体はこのキーに入りません。
 
 保存前と読み出し時にパス、種類、サイズと SHA-256 を確認します。これは破損検出用です。書き込み権限のある第三者を信頼できない場所にキャッシュを置かないでください。複数のビルドが同じ対象を作る場合はロックで順番に処理し、最後に一時ディレクトリを移動します。
 
 ## チームや CI での利用
 
 1. ソース、ロックファイル、Rust と OS 用ツールをそろえます。
-2. `velix setup web headless` と `velix cache --verify` を実行します。
-3. `velix test --frozen --root examples/counter --press ＋ --expect 1` で用意済みのホストを検査します。
+2. `ruvo setup web headless` と `ruvo cache --verify` を実行します。
+3. `ruvo test --frozen --root examples/counter --press ＋ --expect 1` で用意済みのホストを検査します。
 
 環境間で署名鍵、個人の SDK 設定、端末データを共有しないでください。壊れたホストは対象の `setup` または `build` で再作成できます。

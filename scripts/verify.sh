@@ -3,31 +3,31 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-if [ ! -x packages/velix/node_modules/.bin/tsc ]; then
-	echo '先に npm ci --prefix packages/velix を実行してください' >&2
+if [ ! -x packages/ruvo/node_modules/.bin/tsc ]; then
+	echo '先に npm ci --prefix packages/ruvo を実行してください' >&2
 	exit 1
 fi
 # scripts は Node.js が型を取り除いて実行するため、型検査を別に行う。
-packages/velix/node_modules/.bin/tsc -p scripts/tsconfig.json
+packages/ruvo/node_modules/.bin/tsc -p scripts/tsconfig.json
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --locked --workspace
-cargo test --locked -p velix-cli --bin velix typed_updates -- --ignored
-cargo test --locked -p velix-cli --test project format_is_idempotent -- --ignored
+cargo test --locked -p ruvo-cli --bin ruvo typed_updates -- --ignored
+cargo test --locked -p ruvo-cli --test project format_is_idempotent -- --ignored
 node --experimental-strip-types scripts/dependencies.ts --check
 node --experimental-strip-types scripts/verify-docs.ts
-node --experimental-strip-types scripts/verify-create-velix.ts
-npm --prefix packages/velix run typecheck
-npm --prefix packages/velix test
-npm --prefix packages/velix run test:example
-npm --prefix packages/velix run test:counter
-packages/velix/node_modules/.bin/tsc --allowJs --checkJs --target es2022 \
+node --experimental-strip-types scripts/verify-create-ruvo.ts
+npm --prefix packages/ruvo run typecheck
+npm --prefix packages/ruvo test
+npm --prefix packages/ruvo run test:example
+npm --prefix packages/ruvo run test:counter
+packages/ruvo/node_modules/.bin/tsc --allowJs --checkJs --target es2022 \
 	--module esnext --moduleResolution bundler --strict --noEmit \
-	--lib es2022,dom,dom.iterable crates/velix-shell-web/web/*.js
-node --test crates/velix-shell-web/tests/web/*.mjs
+	--lib es2022,dom,dom.iterable crates/ruvo-shell-web/web/*.js
+node --test crates/ruvo-shell-web/tests/web/*.mjs
 
-cargo build --locked --release -p velix-cli
-cli="${CARGO_TARGET_DIR:-target}/release/velix"
+cargo build --locked --release -p ruvo-cli
+cli="${CARGO_TARGET_DIR:-target}/release/ruvo"
 "$cli" setup headless
 for sample in hello counter input touch motion navigation preferences device notifications camera location; do
 	"$cli" lint --root "examples/$sample"

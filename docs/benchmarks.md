@@ -14,10 +14,10 @@
 ## 1. 初回ビルドと再実行
 
 ```sh
-VELIX_BENCH_COUNT=5 node benchmarks/build.mjs macos web ios android
+RUVO_BENCH_COUNT=5 node benchmarks/build.mjs macos web ios android
 ```
 
-[計測スクリプト](../benchmarks/build.mjs) は一時ディレクトリに空の `CARGO_TARGET_DIR` と `VELIX_HOME` を作ります。Cargo のダウンロード済みレジストリと OS のキャッシュは利用します。上から順に測定するため、後の行では前の行が準備したツールや依存を利用する場合があります。setup は開発用ホスト、balanced と size は同梱版のカウンターです。ビルド後にアプリの内容を変えず 5 回再実行します。
+[計測スクリプト](../benchmarks/build.mjs) は一時ディレクトリに空の `CARGO_TARGET_DIR` と `RUVO_HOME` を作ります。Cargo のダウンロード済みレジストリと OS のキャッシュは利用します。上から順に測定するため、後の行では前の行が準備したツールや依存を利用する場合があります。setup は開発用ホスト、balanced と size は同梱版のカウンターです。ビルド後にアプリの内容を変えず 5 回再実行します。
 
 | 対象 | 初回 秒 | ピーク RSS MiB | 再実行 平均 | 中央値 | p95 | 容量 バイト |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ VELIX_BENCH_COUNT=5 node benchmarks/build.mjs macos web ios android
 
 最初の実行中に 100 ms ごとに子孫を含む RSS を合算した最大の観測値を掲載します。短いピークを取りこぼしたり共有ページを重複集計したりする可能性があります。容量は CLI のファイル長、または各成果物内のファイル長の合計です。
 
-最終時点の一時領域は 6,395,668 KiB でした。うち Velix の保存先は 5,870,696 KiB で、そこに含まれるホストの保存領域が 51,780 KiB です。CLI の Cargo 出力は 514,732 KiB でした。`du -sk` の値には中間生成物も入ります。測定後はこの一時領域を解放します。
+最終時点の一時領域は 6,395,668 KiB でした。うち Ruvo の保存先は 5,870,696 KiB で、そこに含まれるホストの保存領域が 51,780 KiB です。CLI の Cargo 出力は 514,732 KiB でした。`du -sk` の値には中間生成物も入ります。測定後はこの一時領域を解放します。
 
 初回・再実行の表は `0a233c7`、待機時のメモリと起動は `b5c0024` のカウンターです。後者は CSS の詳細度の修正を含みます。
 
@@ -46,10 +46,10 @@ Android では Java を再変換していたときの balanced の中央値は 1
 ## 2. 保存から描画確認まで
 
 ```sh
-cargo build --release --locked -p velix-cli
-target/release/velix setup macos web ios android
+cargo build --release --locked -p ruvo-cli
+target/release/ruvo setup macos web ios android
 for host in macos web ios android; do
-	VELIX_BENCH_COUNT=60 node benchmarks/hot-reload.mjs target/release/velix "$host"
+	RUVO_BENCH_COUNT=60 node benchmarks/hot-reload.mjs target/release/ruvo "$host"
 done
 ```
 
@@ -73,9 +73,9 @@ done
 ## 3. アプリの起動と待機
 
 ```sh
-target/release/velix create target/bench-counter
-target/release/velix build macos --root target/bench-counter --optimize size
-node benchmarks/idle-macos.mjs target/bench-counter/dist/macos/Velix.app
+target/release/ruvo create target/bench-counter
+target/release/ruvo build macos --root target/bench-counter --optimize size
+node benchmarks/idle-macos.mjs target/bench-counter/dist/macos/Ruvo.app
 ```
 
 [macOS の待機](../benchmarks/idle-macos.mjs) は 800 × 600、倍率 2 のウインドウを開き、5 秒後に `footprint`、続いて 1 秒ごとに 20 回 `ps` を観測します。
@@ -91,8 +91,8 @@ Android は計測専用の仮想端末で、ローカルビルドを入れた直
 
 ```sh
 for mode in balanced size; do
-	target/release/velix build android --root target/bench-counter --optimize "$mode"
-	adb -s emulator-5554 install -r target/bench-counter/dist/android/Velix.apk
+	target/release/ruvo build android --root target/bench-counter --optimize "$mode"
+	adb -s emulator-5554 install -r target/bench-counter/dist/android/Ruvo.apk
 	node benchmarks/cold-android.mjs emulator-5554 "$mode"
 done
 ```
@@ -107,7 +107,7 @@ done
 ## 4. 変換処理と SDK
 
 ```sh
-cargo run --release --locked -p velix-compiler --example benchmark
+cargo run --release --locked -p ruvo-compiler --example benchmark
 node --experimental-strip-types benchmarks/sdk.mjs
 ```
 
@@ -123,16 +123,16 @@ node --experimental-strip-types benchmarks/sdk.mjs
 | reverse-10000 | 7.488 | 6.004 | 16.205 |
 | batch-10000 | 0.440 | 0.430 | 0.492 |
 
-[変換](../crates/velix-compiler/examples/benchmark.rs) は 5 回の準備後に 100 回実行します。ファイルの書き込み、公式 TypeScript の型検査、ホストへの送信と描画を含みません。[SDK](../benchmarks/sdk.mjs) は 3 回の準備後に Node.js で 30 回実行します。リストを作成して破棄する処理、キー付きの逆順配置、1 万件の状態変更をまとめる処理の所要時間です。Rust 側の処理は含みません。
+[変換](../crates/ruvo-compiler/examples/benchmark.rs) は 5 回の準備後に 100 回実行します。ファイルの書き込み、公式 TypeScript の型検査、ホストへの送信と描画を含みません。[SDK](../benchmarks/sdk.mjs) は 3 回の準備後に Node.js で 30 回実行します。リストを作成して破棄する処理、キー付きの逆順配置、1 万件の状態変更をまとめる処理の所要時間です。Rust 側の処理は含みません。
 
 ### 4.1 同じラベルを含むリストの更新
 
 ```sh
-cargo run --locked --release -p velix-engine --example static_ui
+cargo run --locked --release -p ruvo-engine --example static_ui
 node --experimental-strip-types benchmarks/sdk.mjs
 ```
 
-[測定用の画面](../crates/velix-engine/examples/static_ui.rs) はキー入力のたびに全行の JSX を新しく作ります。各ラベルの後にカウンターを一つ置き、末尾だけ変える場合と全行の文字を変える場合を比べました。`d16dc1f` に同じ計測コードを置いたものと [末端の再利用](decisions/static-ui.md) を適用した版で各 3 回実行し、各回 5 回の準備後に 30 回記録しました。表は各回の中央値と p95 をそれぞれ 3 回分の中央値で示します。[各回の結果](../benchmarks/results/static-ui.json)
+[測定用の画面](../crates/ruvo-engine/examples/static_ui.rs) はキー入力のたびに全行の JSX を新しく作ります。各ラベルの後にカウンターを一つ置き、末尾だけ変える場合と全行の文字を変える場合を比べました。`d16dc1f` に同じ計測コードを置いたものと [末端の再利用](decisions/static-ui.md) を適用した版で各 3 回実行し、各回 5 回の準備後に 30 回記録しました。表は各回の中央値と p95 をそれぞれ 3 回分の中央値で示します。[各回の結果](../benchmarks/results/static-ui.json)
 
 | エンジン | ラベル数 | 書き換え数 | 変更前の中央値 | 変更後の中央値 | 変更前の p95 | 変更後の p95 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -150,7 +150,7 @@ Node.js では準備を 3 回とし、同様に 30 回ずつ 3 回実行しま�
 ### 4.2 一部のコンポーネントだけの更新
 
 ```sh
-cargo run --locked --release -p velix-engine --example static_ui
+cargo run --locked --release -p ruvo-engine --example static_ui
 node --experimental-strip-types benchmarks/sdk.mjs
 ```
 
@@ -173,11 +173,11 @@ QuickJS の計測は `event` の呼び出しで、評価の回数は数えてい
 
 ```sh
 for js in quickjs javascriptcore; do
-	VELIX_RELOADS=10000 cargo test --release --locked -p velix-engine --test counter "repeated_$js" -- --ignored --nocapture
+	RUVO_RELOADS=10000 cargo test --release --locked -p ruvo-engine --test counter "repeated_$js" -- --ignored --nocapture
 done
 ```
 
-[試験](../crates/velix-engine/tests/counter.rs) は別プロセスでそれぞれ異なる見出しを使い、更新ごとにボタンを押してカウントと描画命令を検査します。画素への変換や OS のウインドウを含みません。100 回ごとに採取したプロセスの RSS を KiB で掲載します。
+[試験](../crates/ruvo-engine/tests/counter.rs) は別プロセスでそれぞれ異なる見出しを使い、更新ごとにボタンを押してカウントと描画命令を検査します。画素への変換や OS のウインドウを含みません。100 回ごとに採取したプロセスの RSS を KiB で掲載します。
 
 | JS | 開始 | 100 回 | 1,000 回 | 5,000 回 | 10,000 回 | 観測最大 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -189,10 +189,10 @@ done
 ## 6. CPU 描画の 1 フレーム
 
 ```sh
-cargo run --release --locked -p velix-render-cpu --example redraw
+cargo run --release --locked -p ruvo-render-cpu --example redraw
 ```
 
-[測定用のプログラム](../crates/velix-render-cpu/examples/redraw.rs) は、サンプルアプリのボタンと入力欄を順に押し、スクロールして、頼まれたフレームごとの描画時間を記録します。画面は 800 × 600 の 2 倍です。JS、レイアウト、OS への転送は含みません。「長い一覧」は、影のあるカードを 60 枚並べ、見出しに回転する四角形を置いた[合成アプリ](../crates/velix-render-cpu/tests/support/feed/src/App.tsx)です。Linux x86_64、4 コアの Xeon 2.10 GHz、Rust 1.97 で、変更のたびに画面全体を描く版を測りました。
+[測定用のプログラム](../crates/ruvo-render-cpu/examples/redraw.rs) は、サンプルアプリのボタンと入力欄を順に押し、スクロールして、頼まれたフレームごとの描画時間を記録します。画面は 800 × 600 の 2 倍です。JS、レイアウト、OS への転送は含みません。「長い一覧」は、影のあるカードを 60 枚並べ、見出しに回転する四角形を置いた[合成アプリ](../crates/ruvo-render-cpu/tests/support/feed/src/App.tsx)です。Linux x86_64、4 コアの Xeon 2.10 GHz、Rust 1.97 で、変更のたびに画面全体を描く版を測りました。
 
 | アプリ | フレーム数 | 最初 | 中央値 | p95 |
 |---|---:|---:|---:|---:|
@@ -213,14 +213,14 @@ cargo run --release --locked -p velix-render-cpu --example redraw
 測定日は 2026 年 12 月 24 日（日本時間）です。コミット `bbd13ff`（main の `b46a448` に長時間試験を足したもの）に、測定用の例を作業ツリーで加えた状態で、各 1 回実行しました。環境はクラウドの Linux x86_64（Ubuntu 24.04、Xeon 2.10 GHz、4 コア）、Rust 1.100.1、QuickJS です。その後に main へ入った変更は反映していません。
 
 ```sh
-cargo run --release --locked -p velix-shell-headless --example perf
-cargo run --release --locked -p velix-shell-headless --example perf -- soak 100000
-cargo test --release --locked -p velix-engine --test endurance -- --ignored --nocapture --test-threads=1
+cargo run --release --locked -p ruvo-shell-headless --example perf
+cargo run --release --locked -p ruvo-shell-headless --example perf -- soak 100000
+cargo test --release --locked -p ruvo-engine --test endurance -- --ignored --nocapture --test-threads=1
 ```
 
 ### 7.1 時間
 
-[測定用の例](../crates/velix-shell-headless/examples/perf.rs) は、画面なしホストと同じ処理で、文字計測（parley）と CPU 描画を含みます。画面は 400 × 800 の 2 倍です。3 回の準備後に 30 回記録しました。コンパイル、ファイル監視、通信、画面への転送は含まないので、[長期目標](performance.md) の起動時間や保存からの更新時間とは区間が違います。単位は ms です。
+[測定用の例](../crates/ruvo-shell-headless/examples/perf.rs) は、画面なしホストと同じ処理で、文字計測（parley）と CPU 描画を含みます。画面は 400 × 800 の 2 倍です。3 回の準備後に 30 回記録しました。コンパイル、ファイル監視、通信、画面への転送は含まないので、[長期目標](performance.md) の起動時間や保存からの更新時間とは区間が違います。単位は ms です。
 
 | 画面 | 区間 | 中央値 | p95 | 最小 | 最大 |
 |---|---|---:|---:|---:|---:|
@@ -243,13 +243,13 @@ cargo test --release --locked -p velix-engine --test endurance -- --ignored --no
 | 10,000 行 | スクロールの 1 枚 | 4.42 | 5.04 | 4.30 | 5.76 |
 | 回転する四角 | アニメーションの 1 枚 | 0.49 | 0.50 | 0.46 | 0.52 |
 
-TSX の反映は、全モジュールと変更していない CSS も毎回送って測りました。開発サーバーは変更分だけを送るので、全画面のスタイル再計算を含むこの値は実際より大きく出ます。環境変数 `VELIX_HEADLESS_OUT` があると PNG の書き出しが時間に入るため、設定されていれば測定用の例はエラーで終了します（この変更は未ビルドです）。
+TSX の反映は、全モジュールと変更していない CSS も毎回送って測りました。開発サーバーは変更分だけを送るので、全画面のスタイル再計算を含むこの値は実際より大きく出ます。環境変数 `RUVO_HEADLESS_OUT` があると PNG の書き出しが時間に入るため、設定されていれば測定用の例はエラーで終了します（この変更は未ビルドです）。
 
 10,000 行では、状態の更新、CSS の反映、TSX の反映が 1 フレーム（約 16.7 ms）を大きく超えます。CSS は色を一つ変えただけです。スクロールの区間は、表示位置が実際に動いたことを照合していません。
 
 ### 7.2 反復とメモリ
 
-[長時間試験](../crates/velix-engine/tests/endurance.rs) は文字計測を置き換え、描画を含みません。各 10,000 回で、1,000 回目と 10,000 回目を比べます。
+[長時間試験](../crates/ruvo-engine/tests/endurance.rs) は文字計測を置き換え、描画を含みません。各 10,000 回で、1,000 回目と 10,000 回目を比べます。
 
 | 内容 | Rust の確保量 B | RSS KiB |
 |---|---|---|

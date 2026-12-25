@@ -3,9 +3,9 @@
 [お茶の時間](../../examples/notifications/src/App.tsx) は、通知の状態を調べてから、許可の確認と一件の投稿を別々のボタンで行います。許可に同意しただけで通知が出ることはありません。
 
 ```sh
-velix dev ios android --root examples/notifications
-velix build macos --root examples/notifications
-open examples/notifications/dist/macos/Velix.app
+ruvo dev ios android --root examples/notifications
+ruvo build macos --root examples/notifications
+open examples/notifications/dist/macos/Ruvo.app
 ```
 
 起動後に「設定を再確認」を押しても確認画面は出ません。状態が「未設定」なら「通知の許可を求める」を選べます。「オン」のときに「通知を送る」を押すと、画面の題名と本文を使ってローカル通知を一件投稿します。外部サーバーとの通信は不要です。ロック画面に出て困る情報は入れないでください。
@@ -18,8 +18,8 @@ open examples/notifications/dist/macos/Velix.app
 
 ```tsx
 /** 検査用の通知サービスを使い、許可と送信を分ける。 */
-import { Button, Text, View, state } from "velix";
-import { createNotificationMock } from "velix/notification-mock";
+import { Button, Text, View, state } from "ruvo";
+import { createNotificationMock } from "ruvo/notification-mock";
 
 const test = createNotificationMock("granted");
 
@@ -51,8 +51,8 @@ export default function App() {
 
 ```ts
 /** 通知機能を明示して、状態を取得する。 */
-import { Notifications, Permissions } from "velix/notifications";
-import type { PermissionState } from "velix/notifications";
+import { Notifications, Permissions } from "ruvo/notifications";
+import type { PermissionState } from "ruvo/notifications";
 
 /** 起動時と設定画面から戻ったときに使える。 */
 async function readStatus(): Promise<PermissionState | "unavailable"> {
@@ -77,7 +77,7 @@ function send() {
 
 ```ts
 /** 1 時間後の通知を予約し、押したら在庫の画面を開く。 */
-import { Notifications } from "velix/notifications";
+import { Notifications } from "ruvo/notifications";
 
 /** 予約のボタンから直接呼び出す。 */
 function reserve() {
@@ -123,18 +123,18 @@ const stop = Notifications.onPress(({ id, link }) => console.log(id, link));
 - 許可の要求と投稿は、押下か長押しのハンドラーから、処理を待つ前に呼び出します。両方を合わせて一回の操作に一件です。タイマーや画面の起動時に実行すると `denied` になります。
 - 題名は一行で UTF-8 の 256 バイト以内、空白だけの題名は無効です。省略できる本文は 1024 バイト以内で、LF で改行できます。制御文字や孤立したサロゲートは使えません。
 - 非同期の各操作は `DeviceTask` を返します。`cancel()` は処理待ちを中止します。表示中の OS の確認や受け付け済みの通知は取り消しません。画面の破棄に合わせて中止する例は [サンプル](../../examples/notifications/src/App.tsx) にあります。
-- エラーは `velix/device` の `DeviceError` です。`unavailable` は非対応、`denied` は操作や許可の不足、`busy` は処理中、`cancelled` は中止、`invalid` と `too_large` は入力の不備、`io` は端末側の失敗です。拒否時は設定の見直しを案内し、自動で再申請しません。
+- エラーは `ruvo/device` の `DeviceError` です。`unavailable` は非対応、`denied` は操作や許可の不足、`busy` は処理中、`cancelled` は中止、`invalid` と `too_large` は入力の不備、`io` は端末側の失敗です。拒否時は設定の見直しを案内し、自動で再申請しません。
 
 ## 環境による違い
 
-- **iOS と macOS** では [Apple の通知設定](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications) を使います。許可の対象は表示とバッジです。バンドル識別子を持たない Mac の開発用コマンドでは非対応です。`velix build macos` が作るアプリで確認してください。暫定的な許可や集中モードでは表示方法が変わります。設定の読み取りで返答がないときは 2 秒後に一度だけ再照会し、8 秒で `io` になります。許可画面で利用者の回答を待つ時間に制限はありません。
+- **iOS と macOS** では [Apple の通知設定](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications) を使います。許可の対象は表示とバッジです。バンドル識別子を持たない Mac の開発用コマンドでは非対応です。`ruvo build macos` が作るアプリで確認してください。暫定的な許可や集中モードでは表示方法が変わります。設定の読み取りで返答がないときは 2 秒後に一度だけ再照会し、8 秒で `io` になります。許可画面で利用者の回答を待つ時間に制限はありません。
 - **Android** では [Android 13 以降の実行時権限](https://developer.android.com/develop/ui/compose/notifications/notification-permission) とアプリ、チャンネルの設定を確認します。通知を使う同梱版だけが `POST_NOTIFICATIONS` を宣言します。ユーザーが回答したことをアプリ専用の設定に記録し、許可そのものは毎回 OS に確認します。
 - **Web** では [ブラウザの通知 API](https://developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static) を使います。HTTPS またはローカルの安全な環境が必要です。ブラウザが設定を管理し、通知の作成を拒否する場合もあります。サービスワーカーが必要なブラウザでの投稿は未対応です。
-- **ヘッドレス** では非対応です。`velix/notification-mock` はどの環境でも使えます。代役だけを使う同梱版には OS の通知権限を加えません。
+- **ヘッドレス** では非対応です。`ruvo/notification-mock` はどの環境でも使えます。代役だけを使う同梱版には OS の通知権限を加えません。
 
-一件の識別子は `velix.local` に固定しています。通知の表示方法や同じ識別子の扱いは OS によって異なります。識別子を省いた場合の名前です。サーバーからのプッシュ配信には対応していません。開発ホストはほかのプロジェクトと許可状態を共有し得ます。別々に試すにはアプリごとに識別子を指定してビルドしてください。
+一件の識別子は `ruvo.local` に固定しています。通知の表示方法や同じ識別子の扱いは OS によって異なります。識別子を省いた場合の名前です。サーバーからのプッシュ配信には対応していません。開発ホストはほかのプロジェクトと許可状態を共有し得ます。別々に試すにはアプリごとに識別子を指定してビルドしてください。
 
-[設計判断](../decisions/notifications.md) ・ [仮想端末での検査](../mobile-testing.md) ・ [SDK の実装](../../packages/velix/src/notifications.ts)
+[設計判断](../decisions/notifications.md) ・ [仮想端末での検査](../mobile-testing.md) ・ [SDK の実装](../../packages/ruvo/src/notifications.ts)
 
 ## Windows と Linux
 

@@ -5,7 +5,7 @@
 ## TypeScript
 
 ```tsx
-import { OS, Platform, Text, View } from "velix";
+import { OS, Platform, Text, View } from "ruvo";
 
 export default function App() {
 	const label = Platform.select({

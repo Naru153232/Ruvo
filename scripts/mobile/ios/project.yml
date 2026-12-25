@@ -1,25 +1,25 @@
 # 同梱版の画面を操作し、同じ実行ファイルを使って日本語変換と支援技術の操作も検査する。
-name: VelixChecks
+name: RuvoChecks
 options:
   deploymentTarget:
     iOS: "17.0"
 targets:
-  VelixUI:
+  RuvoUI:
     type: bundle.ui-testing
     platform: iOS
     sources: [Tests]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.tests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ruvo.verify.tests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
-  Velix:
+  Ruvo:
     type: application
     platform: iOS
     settings:
       base:
-        VELIX_TEST_SAMPLE: input
-        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.$(VELIX_TEST_SAMPLE)
+        RUVO_TEST_SAMPLE: input
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ruvo.verify.$(RUVO_TEST_SAMPLE)
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -28,9 +28,9 @@ targets:
     postBuildScripts:
       - name: 選択したサンプルの実行ファイルと素材をコピー
         inputFiles:
-          - $(SRCROOT)/$(VELIX_TEST_SAMPLE)/dist/ios/Velix.app/velix-shell-ios
-          - $(SRCROOT)/$(VELIX_TEST_SAMPLE)/dist/ios/Velix.app/application.js
-          - $(SRCROOT)/$(VELIX_TEST_SAMPLE)/dist/ios/Velix.app/resources.json
+          - $(SRCROOT)/$(RUVO_TEST_SAMPLE)/dist/ios/Ruvo.app/ruvo-shell-ios
+          - $(SRCROOT)/$(RUVO_TEST_SAMPLE)/dist/ios/Ruvo.app/application.js
+          - $(SRCROOT)/$(RUVO_TEST_SAMPLE)/dist/ios/Ruvo.app/resources.json
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/application.js
@@ -41,30 +41,30 @@ targets:
           cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
           cp "$SCRIPT_INPUT_FILE_1" "$SCRIPT_OUTPUT_FILE_1"
           cp "$SCRIPT_INPUT_FILE_2" "$SCRIPT_OUTPUT_FILE_2"
-  VelixAPI:
+  RuvoAPI:
     type: bundle.unit-test
     platform: iOS
     sources: [InputTests, NavigationTests]
     dependencies:
-      - target: Velix
+      - target: Ruvo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.velix.verify.api
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ruvo.verify.api
         GENERATE_INFOPLIST_FILE: YES
         ENABLE_DEBUG_DYLIB: NO
         SWIFT_VERSION: "5.0"
 schemes:
-  VelixUI:
+  RuvoUI:
     build:
       targets:
-        VelixUI: [test]
+        RuvoUI: [test]
     test:
       targets:
-        - VelixUI
-  VelixAPI:
+        - RuvoUI
+  RuvoAPI:
     build:
       targets:
-        VelixAPI: [test]
+        RuvoAPI: [test]
     test:
       targets:
-        - VelixAPI
+        - RuvoAPI

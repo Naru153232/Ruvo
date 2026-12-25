@@ -3,8 +3,8 @@
 アプリが手前にあるか背景にあるかを調べます。
 
 ```ts
-import { effect } from "velix";
-import { AppState } from "velix/device";
+import { effect } from "ruvo";
+import { AppState } from "ruvo/device";
 
 effect(() =>
 	AppState.subscribe((status) => {

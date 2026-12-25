@@ -1,10 +1,10 @@
 /**
- * ライブアクティビティ (velix/live-activities) の SDK を代役のホストで検証する。
+ * ライブアクティビティ (ruvo/live-activities) の SDK を代役のホストで検証する。
  * 実行例: node --experimental-strip-types scripts/verify-live-activities.ts
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { LiveActivities } from "../packages/velix/src/live-activities.ts";
+import { LiveActivities } from "../packages/ruvo/src/live-activities.ts";
 
 const host = installNativeHost(["liveActivities"], (call) => (call.method === "start" ? { id: "a1" } : true));
 const endsAt = new Date("2027-01-01T00:30:00Z");

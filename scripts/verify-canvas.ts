@@ -5,13 +5,13 @@
  * 実行: node --experimental-strip-types scripts/verify-canvas.ts
  */
 import assert from "node:assert/strict";
-import { installMockHost } from "../packages/velix/test/mock-host.ts";
+import { installMockHost } from "../packages/ruvo/test/mock-host.ts";
 
 type Call = [name: string, ...values: unknown[]];
 
 const host = installMockHost();
-const { Canvas, render } = await import("../packages/velix/src/index.ts");
-const { jsx } = await import("../packages/velix/src/jsx-runtime.ts");
+const { Canvas, render } = await import("../packages/ruvo/src/index.ts");
+const { jsx } = await import("../packages/ruvo/src/jsx-runtime.ts");
 
 // SDK から Engine へ渡す内容。
 const commands = [
@@ -87,7 +87,7 @@ Object.assign(globalThis, {
 	},
 });
 
-const source = new URL("../crates/velix-shell-web/web/canvas-renderer.js", import.meta.url);
+const source = new URL("../crates/ruvo-shell-web/web/canvas-renderer.js", import.meta.url);
 const { CanvasRenderer } = await import(source.href);
 const renderer = new CanvasRenderer(surface);
 

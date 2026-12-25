@@ -3,7 +3,7 @@
 子の上で右クリックか長押しをすると、その位置にメニューを開きます。項目を選ぶか、外側を押すか、Escape や戻る操作をすると閉じます。
 
 ```tsx
-import { ContextMenu, Text } from "velix";
+import { ContextMenu, Text } from "ruvo";
 
 <ContextMenu
 	items={[
@@ -25,7 +25,7 @@ import { ContextMenu, Text } from "velix";
 
 ## 制限
 
-- メニューは Velix が描きます。OS の標準のメニューとは見た目が違います。
+- メニューは Ruvo が描きます。OS の標準のメニューとは見た目が違います。
 - iPad に接続したマウスの右クリックは区別しません。長押しで開きます。
 - 矢印キーでは項目を移動できません。Tab を使います。
 - テストと画面での確認は行っていません。

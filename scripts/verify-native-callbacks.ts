@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { nativeFunction } from "../packages/velix/src/native.ts";
+import { nativeFunction } from "../packages/ruvo/src/native.ts";
 
 let sent: unknown;
 
@@ -15,5 +15,5 @@ installNativeHost(["app_Loader"], (call) => {
 
 await nativeFunction("app_Loader", "load")("url", () => {});
 
-assert.deepEqual(sent, ["url", { velixCallback: 1 }]);
+assert.deepEqual(sent, ["url", { ruvoCallback: 1 }]);
 console.log("コールバックの受け渡しを検証しました");

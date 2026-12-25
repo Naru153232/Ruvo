@@ -10,7 +10,7 @@
 		"verbatimModuleSyntax": true,
 		"lib": ["es2022"],
 		"types": ["node"],
-		"typeRoots": ["../packages/velix/node_modules/@types"]
+		"typeRoots": ["../packages/ruvo/node_modules/@types"]
 	},
 	"include": ["**/*.ts"]
 }

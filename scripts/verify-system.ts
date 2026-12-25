@@ -1,10 +1,10 @@
 /**
- * 端末とアプリの状態 (velix/system) の SDK を代役のホストで検証する。
+ * 端末とアプリの状態 (ruvo/system) の SDK を代役のホストで検証する。
  * 実行例: node --experimental-strip-types scripts/verify-system.ts
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { System } from "../packages/velix/src/system.ts";
+import { System } from "../packages/ruvo/src/system.ts";
 
 const host = installNativeHost(["system"], (call) => {
 	switch (call.method) {
