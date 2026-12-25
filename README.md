@@ -22,6 +22,8 @@ cd my-app
 ruvo dev web
 ```
 
+Rust がない場合、`node scripts/install.ts` は許可を確認してから導入します。そのほかの足りない道具は `ruvo doctor` が調べて導入を案内します（[ツールの導入](docs/use/tool-install.md)）。
+
 `ruvo init my-app` は `my-app` フォルダーを作り、Hello Ruvo を表示するアプリを置きます。名前を省くと今いるフォルダーに作ります。`src`、`tsconfig.json`、`package.json` が既にある場合は止まります。CLI はクローンしたソースを使うので、`Ruvo` フォルダーは消さないでください。更新は `git pull` の後に `node scripts/install.ts` をもう一度実行します。
 
 ## カウンターを動かす

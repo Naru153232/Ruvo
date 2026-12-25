@@ -11,6 +11,7 @@ mod dev;
 mod devices;
 mod diagnostic;
 mod doctor;
+mod install;
 mod last;
 mod links;
 mod listener;
@@ -38,6 +39,9 @@ use platform::{LaunchOptions, Platform};
 
 /// 失敗は1行で表示して終了コード 1 にする。
 fn main() {
+	// 導入した直後の、端末を開き直す前でも道具が見つかるようにする。スレッドを作る前に行う。
+	install::refresh_path();
+
 	let matches = i18n::localize(Cli::command()).get_matches();
 	let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
 	let json = cli.command.json_name();
@@ -70,8 +74,10 @@ fn run(cli: Cli) -> Result<()> {
 			Some(_) => Default::default(),
 			None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
 		});
+	let yes = cli.yes;
 	// 雛形の生成と診断は、Rust やソースが未導入の状態でも実行できる。
-	let build_env = || -> Result<_> {
+	// `needs` は、始める前に導入を尋ねる対象。JSON の出力中は尋ねないので空にする。
+	let build_env = |needs: Option<(&Path, &[Platform])>| -> Result<_> {
 		anyhow::ensure!(
 			!source.as_os_str().is_empty(),
 			"npm の ruvo には Ruvo のソースがありません。--source か RUVO_SOURCE で指定してください"
@@ -79,6 +85,11 @@ fn run(cli: Cli) -> Result<()> {
 		let source = source
 			.canonicalize()
 			.with_context(|| format!("{} がありません", source.display()))?;
+
+		if let Some((root, platforms)) = needs {
+			doctor::ensure_tools(root, &source, platforms, true, yes);
+		}
+
 		let toolchain = cache::Toolchain::detect(&source)?;
 		let home = cache::ruvo_home()?;
 		let lease = cache::active(&home)?;
@@ -97,6 +108,10 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Format { root, check } => return project::format(&root, &source, check),
 		Command::Upgrade { root } => return project::upgrade(&root),
 		Command::Lint { project, json } => {
+			if !json {
+				doctor::ensure_tools(&project.root, &source, &[], false, yes);
+			}
+
 			project::lint(&project.root, &source, &project.entry)?;
 
 			if json {
@@ -114,7 +129,8 @@ fn run(cli: Cli) -> Result<()> {
 			};
 		}
 		Command::Test(test) => {
-			let (source, home, toolchain, _lease) = build_env()?;
+			let needs: (&Path, &[Platform]) = (&test.project.root, &[Platform::Headless]);
+			let (source, home, toolchain, _lease) = build_env((!test.json).then_some(needs))?;
 			let (_, files) = test.project.checked(&source)?;
 			let target = prepare(
 				&home,
@@ -134,6 +150,10 @@ fn run(cli: Cli) -> Result<()> {
 			json,
 		} => return project.benchmark(&source, iterations, json),
 		Command::Check { root, entry, json } => {
+			if !json {
+				doctor::ensure_tools(&root, &source, &[], false, yes);
+			}
+
 			project::check(&root, &source, &entry)?;
 
 			if json {
@@ -143,7 +163,7 @@ fn run(cli: Cli) -> Result<()> {
 			return Ok(());
 		}
 		Command::Devices { platform, json } => return devices::list(platform, json),
-		Command::Doctor { platform, json } => return doctor::run(&source, platform, json),
+		Command::Doctor { platform, json } => return doctor::run(&source, platform, json, yes),
 		Command::Build {
 			platform,
 			root,
@@ -171,7 +191,9 @@ fn run(cli: Cli) -> Result<()> {
 			let release = release
 				.then(|| signing::Release::resolve(&root, platform, &config))
 				.transpose()?;
-			let (source, home, toolchain, _lease) = build_env()?;
+			let platforms = [platform];
+			let needs: (&Path, &[Platform]) = (&root, &platforms);
+			let (source, home, toolchain, _lease) = build_env((!json).then_some(needs))?;
 			let request = package::Request {
 				release,
 				platform,
@@ -208,7 +230,7 @@ fn run(cli: Cli) -> Result<()> {
 			platforms
 				.iter()
 				.try_for_each(|platform| platform.check_host())?;
-			let (source, home, toolchain, _lease) = build_env()?;
+			let (source, home, toolchain, _lease) = build_env(Some((Path::new("."), &platforms)))?;
 
 			for platform in platforms {
 				let driver = platform.driver(None)?;
@@ -237,7 +259,7 @@ fn run(cli: Cli) -> Result<()> {
 			platforms
 				.iter()
 				.try_for_each(|platform| platform.check_host())?;
-			let (source, home, toolchain, _lease) = build_env()?;
+			let (source, home, toolchain, _lease) = build_env(Some((&root, &platforms)))?;
 			let targets = platforms
 				.iter()
 				.map(|&platform| prepare(&home, &source, &toolchain, platform, frozen, &options))
