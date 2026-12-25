@@ -214,3 +214,99 @@ fn positions_know_their_line() {
 	// 改行だけの行も、選択の範囲として見える。
 	assert_eq!(layout.selection(0..22).len(), 3);
 }
+
+/// 描いた字形の数を、縦の位置ごとに返す。
+fn glyphs_per_line(layout: &dyn TextLayout) -> Vec<usize> {
+	let mut commands = Vec::new();
+	let mut lines: Vec<(f32, usize)> = Vec::new();
+
+	layout.draw(Point { x: 0.0, y: 0.0 }, &mut commands);
+
+	for command in commands {
+		let Command::Glyphs(run) = command else {
+			continue;
+		};
+
+		for glyph in run.glyphs {
+			match lines.last_mut() {
+				Some((y, count)) if *y == glyph.y => *count += 1,
+				_ => lines.push((glyph.y, 1)),
+			}
+		}
+	}
+
+	lines.into_iter().map(|(_, count)| count).collect()
+}
+
+/// 複数行では収まらない行だけを省略し、残りの行と元の文字の位置を保つことを確認する。
+#[test]
+fn each_line_is_truncated() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+	let words = "ab\na long line of text\ncd\nanother long line";
+	let mut long = paragraph(words);
+
+	(long.wrap, long.ellipsis) = (false, true);
+	let width = text.layout(&paragraph("a long"), None).size().width;
+	let layout = text.layout(&long, Some(width));
+	let counts = glyphs_per_line(&*layout);
+
+	assert_eq!(layout.size().height, 80.0);
+	assert!(layout.size().width <= width + 0.1);
+	assert_eq!((counts.len(), counts[0], counts[2]), (4, 2, 2));
+	assert!(counts[1] > 2 && counts[1] <= 6);
+
+	// 省略した行の後も、元の文字列の位置と画面の位置が対応する。
+	for (offset, row) in [(1, 0.0), (4, 1.0), (24, 2.0), (27, 3.0)] {
+		let caret = layout.caret(offset);
+		let point = Point {
+			x: caret.x + 0.1,
+			y: row * 20.0 + 10.0,
+		};
+
+		assert_eq!(caret.y, row * 20.0, "{offset}");
+		assert_eq!(layout.offset_at(point), offset);
+	}
+
+	let end = |row: f32| {
+		layout.offset_at(Point {
+			x: 1000.0,
+			y: row * 20.0 + 10.0,
+		})
+	};
+
+	assert_eq!([end(1.0), end(3.0)], [22, words.len()]);
+	assert_eq!(layout.selection(0..words.len()).len(), 4);
+}
+
+/// タブが、空白 8 つ分の間隔の位置へ進むことを確認する。
+#[test]
+fn tabs_reach_the_next_stop() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+	let blank = text.layout(&paragraph("a a"), None);
+	let stop = (blank.caret(2).x - blank.caret(1).x) * 8.0;
+
+	for wrap in [false, true] {
+		let mut line = paragraph("a\tb\t\tc\n\td");
+
+		line.wrap = wrap;
+		let layout = text.layout(&line, Some(1000.0));
+
+		for (offset, stops) in [(2, 1.0), (4, 2.0), (5, 3.0), (8, 1.0)] {
+			assert!(
+				(layout.caret(offset).x - stop * stops).abs() < 0.1,
+				"{offset}"
+			);
+		}
+	}
+
+	// 折り返した後のタブは、新しい行の始まりから数える。
+	let layout = text.layout(&paragraph("a\tb\tc\td"), Some(stop * 2.0 + 1.0));
+
+	assert_eq!((layout.caret(4).x, layout.caret(4).y), (0.0, 20.0));
+	assert_eq!(layout.caret(6).y, 20.0);
+	assert!((layout.caret(6).x - stop).abs() < 0.1);
+}
