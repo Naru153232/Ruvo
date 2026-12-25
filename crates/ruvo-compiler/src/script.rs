@@ -81,6 +81,10 @@ pub(crate) fn compile_as(
 
 	let mut program = parsed.program;
 
+	if barrel::is_package(id) && original.contains("NODE_ENV") {
+		crate::environment::prune(&allocator, &mut program);
+	}
+
 	let semantic = SemanticBuilder::new()
 		.with_check_syntax_error(true)
 		.with_enum_eval(true)

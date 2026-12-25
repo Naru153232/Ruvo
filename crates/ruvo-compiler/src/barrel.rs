@@ -14,10 +14,12 @@ use std::time::SystemTime;
 
 use oxc::allocator::{Allocator, CloneIn, Vec as ArenaVec};
 use oxc::ast::ast::{
-	Declaration, Expression, IdentifierReference, ImportDeclarationSpecifier, Program, Statement,
-	VariableDeclaration, VariableDeclarationKind,
+	BindingIdentifier, Declaration, Expression, IdentifierReference, ImportDeclarationSpecifier,
+	ImportOrExportKind, ModuleExportName, Program, Statement, VariableDeclaration,
+	VariableDeclarationKind,
 };
-use oxc::ast_visit::Visit;
+use oxc::ast::builder::AstBuilder;
+use oxc::ast_visit::{Visit, VisitMut, walk, walk_mut};
 use oxc::parser::Parser;
 use oxc::semantic::{Scoping, SemanticBuilder, SymbolId};
 use oxc::span::{GetSpan, SourceType};
@@ -597,6 +599,8 @@ pub(crate) fn split_imports<'a>(
 		return;
 	}
 
+	name_namespaces(allocator, root, id, program);
+
 	let body = ArenaVec::with_capacity_in(program.body.len(), &allocator);
 
 	for statement in std::mem::replace(&mut program.body, body) {
@@ -614,6 +618,156 @@ pub(crate) fn split_imports<'a>(
 		if let Some(rest) = without(allocator, &statement, &names) {
 			program.body.push(rest);
 		}
+	}
+}
+
+/// `import * as ns` のうち `ns.名前` の形でしか使わないものを、名前付きの import にする。
+/// 分けられるパッケージだけを対象にして、使う公開名の定義だけを読み込めるようにする。
+fn name_namespaces<'a>(allocator: &'a Allocator, root: &Path, id: &str, program: &mut Program<'a>) {
+	let has_namespace = program.body.iter().any(|statement| {
+		matches!(statement, Statement::ImportDeclaration(import)
+		if import.specifiers.iter().flatten().any(|specifier| {
+			matches!(specifier, ImportDeclarationSpecifier::ImportNamespaceSpecifier(_))
+		}))
+	});
+
+	if !has_namespace {
+		return;
+	}
+
+	let scoping = SemanticBuilder::new()
+		.build(program)
+		.semantic
+		.into_scoping();
+	let mut members = Members {
+		scoping: &scoping,
+		found: HashMap::new(),
+	};
+
+	members.visit_program(program);
+
+	let builder = AstBuilder::new(allocator);
+	let mut renames = HashMap::new();
+
+	for (index, statement) in program.body.iter_mut().enumerate() {
+		let Statement::ImportDeclaration(import) = statement else {
+			continue;
+		};
+
+		if import.with_clause.is_some() {
+			continue;
+		}
+
+		let source = import.source.value.as_str().unwrap_or_default();
+		let Ok(target) = resolve(root, id, source) else {
+			continue;
+		};
+		let Some([ImportDeclarationSpecifier::ImportNamespaceSpecifier(namespace)]) =
+			import.specifiers.as_ref().map(|items| items.as_slice())
+		else {
+			continue;
+		};
+		let symbol = namespace.local.symbol_id();
+		let Some((names, count)) = members.found.get(&symbol) else {
+			continue;
+		};
+
+		// 値として渡すなど、ほかの使い方があれば全体が必要になる。
+		if scoping.get_resolved_references(symbol).count() != *count
+			|| !names
+				.iter()
+				.all(|name| trace(root, &target, name).is_some())
+		{
+			continue;
+		}
+
+		let span = namespace.span;
+		let mut specifiers = ArenaVec::with_capacity_in(names.len(), &allocator);
+
+		for name in names {
+			let local: &'a str = allocator.alloc_str(&format!("__ns{index}_{name}"));
+
+			renames.insert((symbol, name.clone()), local);
+			specifiers.push(ImportDeclarationSpecifier::new_import_specifier(
+				span,
+				ModuleExportName::new_identifier_name(
+					span,
+					allocator.alloc_str(name) as &str,
+					&builder,
+				),
+				BindingIdentifier::new(span, local, &builder),
+				ImportOrExportKind::Value,
+				&builder,
+			));
+		}
+
+		import.specifiers = Some(specifiers);
+	}
+
+	if !renames.is_empty() {
+		Rename {
+			builder,
+			scoping: &scoping,
+			renames,
+		}
+		.visit_program(program);
+	}
+}
+
+/// 式の `ns.名前` が指す束縛と名前。
+fn member_of<'n>(scoping: &Scoping, expression: &'n Expression) -> Option<(SymbolId, &'n str)> {
+	let Expression::StaticMemberExpression(member) = expression else {
+		return None;
+	};
+	let Expression::Identifier(object) = &member.object else {
+		return None;
+	};
+	let symbol = scoping
+		.get_reference(object.reference_id.get()?)
+		.symbol_id()?;
+
+	Some((symbol, member.property.name.as_str()))
+}
+
+/// 束縛ごとに、読んでいる名前と回数を数える。
+struct Members<'s> {
+	scoping: &'s Scoping,
+	found: HashMap<SymbolId, (BTreeSet<String>, usize)>,
+}
+
+impl<'a> Visit<'a> for Members<'_> {
+	/// 値を読む `ns.名前` だけを数える。代入先はこの式にならないので、回数が合わなくなる。
+	fn visit_expression(&mut self, expression: &Expression<'a>) {
+		if let Some((symbol, name)) = member_of(self.scoping, expression) {
+			let (names, count) = self.found.entry(symbol).or_default();
+
+			names.insert(name.to_string());
+			*count += 1;
+		}
+
+		walk::walk_expression(self, expression);
+	}
+}
+
+/// `ns.名前` を、名前付きで取り込んだ束縛に置き換える。
+struct Rename<'a, 's> {
+	builder: AstBuilder<'a>,
+	scoping: &'s Scoping,
+	renames: HashMap<(SymbolId, String), &'a str>,
+}
+
+impl<'a> VisitMut<'a> for Rename<'a, '_> {
+	/// 置き換える対象でなければ、内側を調べる。
+	fn visit_expression(&mut self, expression: &mut Expression<'a>) {
+		let local = member_of(self.scoping, expression)
+			.and_then(|(symbol, name)| self.renames.get(&(symbol, name.to_string())));
+
+		if let Some(local) = local {
+			*expression = Expression::new_identifier(expression.span(), *local, &self.builder);
+			return;
+		}
+
+		walk_mut::walk_expression(self, expression);
 	}
 }
 

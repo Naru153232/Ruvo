@@ -512,6 +512,10 @@ pub(crate) struct Embedded {
 
 /// 組み込みの ID なら、最初に参照された時点で診断も含めて一度だけ変換する。
 pub(crate) fn lookup(name: &str) -> Option<Result<&'static Embedded, &'static Diagnostics>> {
+	if crate::builtins::is_builtin(name) {
+		return crate::builtins::lookup(name);
+	}
+
 	static CACHE: [OnceLock<Result<Embedded, Diagnostics>>; SDK_SOURCES.len()] =
 		[const { OnceLock::new() }; SDK_SOURCES.len()];
 	let index = SDK_SOURCES.iter().position(|(id, _, _)| *id == name)?;

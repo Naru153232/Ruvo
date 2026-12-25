@@ -82,7 +82,7 @@ async function rgb(code: string): Promise<string> {
 - 文字列をそのまま書いた `require("x")` だけをビルド時に解決します。変数や式を渡す `require` は残し、呼ばれたときに例外になります。
 - `import value from` は `module.exports` を受け取ります。`__esModule` の印があるときはその `default` です。名前付きの import は、評価が終わった時点の `module.exports` のキーから読みます。
 - CommonJS から ES モジュールを `require` すると、公開名と `__esModule` を持つオブジェクトを受け取ります。JSON、素材、CSS Modules は値そのものです。通常の CSS は `require` では読み込めません。
-- ファイルは strict モードで評価します。`process` や `Buffer` など Node.js の値は用意しません。`process.env.NODE_ENV` だけは、npm パッケージの中で `"production"` に置き換えます。
+- ファイルは strict モードで評価します。`Buffer` など Node.js のグローバル値は用意しません。`events`、`path`、`util` などの扱いと、`package.json` の `browser` は [npm ライブラリ](use/npm-libraries.md) にまとめています。`process.env.NODE_ENV` だけは、npm パッケージの中で `"production"` に置き換えます。
 - この対応は変換の結果を読んで確認しただけで、テストと実行は行っていません。
 
 ## アイコンのパッケージ
@@ -102,6 +102,6 @@ async function rgb(code: string): Promise<string> {
 - `import()` に指定できるのはビルド時に解決できる文字列リテラル一つです。変数、テンプレート文字列、URL、追加のオプションは使えません。通常の CSS は静的 import で読み込みます。内部の `__importAsync` は名前に使わないでください。
 - Node.js や DOM の機能を必要とする npm パッケージがネイティブホストで動く保証はありません。
 - CSS の `url()` は、CSS ファイルからの相対パスを素材の id (`ruvo-asset:<id>`) に置き換え、指した画像やフォントを素材として一緒に送ります。`./` のない指定も相対パスです。`data:`、`https:` などは書き換えません。`/` で始まる指定、エスケープを含む指定、素材でないファイルは診断になります。`?` と `#` から後ろは無視します。背景画像を描くかどうかは Engine とホストによります。この対応はテストと実行をしていません。
-- 未使用コードの削除は、`"sideEffects": false` の npm パッケージを除いてモジュール単位です。型検査と変換は別の処理なので、型検査を通過しても未対応の構文は変換エラーになる場合があります。
+- 未使用コードの削除は、`"sideEffects": false` の npm パッケージと、npm パッケージの開発用の分岐を除いてモジュール単位です。型検査と変換は別の処理なので、型検査を通過しても未対応の構文は変換エラーになる場合があります。
 
 [変換テスト](../crates/ruvo-compiler/tests/compile.rs) ・ [境界のテスト](../crates/ruvo-compiler/tests/boundaries.rs) ・ [設定](api/configuration.md)
