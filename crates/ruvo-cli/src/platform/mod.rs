@@ -18,6 +18,7 @@ mod permissions;
 mod web;
 
 pub(crate) use desktop_sign::sign_desktop;
+pub(crate) use permissions::overrides as permission_overrides;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 

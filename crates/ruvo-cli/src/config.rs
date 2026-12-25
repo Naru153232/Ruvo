@@ -4,9 +4,10 @@ use std::fs::{self, File};
 use std::io::{ErrorKind, Read};
 use std::path::Path;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use ruvo_compiler::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
 use serde::Deserialize;
+use serde_json::{Map, Value};
 
 use crate::cache::Optimization;
 use crate::platform::{Platform, host_platform};
@@ -35,7 +36,45 @@ pub struct Config {
 	pub dependencies: Dependencies,
 	pub development: Development,
 	pub build: Build,
+	/// `android.usesPermissions`。マニフェストに足す権限の名前。
+	#[serde(skip)]
+	pub uses_permissions: Vec<String>,
+	/// `android.orientation`。省略時は端末の向きに従う。
+	#[serde(skip)]
+	pub orientation: Option<Orientation>,
+	/// `android.metaData`。外部のサービスの鍵の ID などをマニフェストに書く。
+	#[serde(skip)]
+	pub meta_data: std::collections::BTreeMap<String, String>,
+	/// `web` の欄の、ページの指定。
+	#[serde(skip)]
+	pub web: WebPage,
 }
+
+/// 画面の向きの固定。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Orientation {
+	Portrait,
+	Landscape,
+}
+
+/// 配布する Web ページの指定。
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct WebPage {
+	pub lang: Option<String>,
+	pub description: Option<String>,
+	pub theme_color: Option<String>,
+}
+
+/// OS ごとの欄の名前。
+const SECTIONS: [(Platform, &str); 5] = [
+	(Platform::Ios, "ios"),
+	(Platform::Android, "android"),
+	(Platform::Macos, "macos"),
+	(Platform::Windows, "windows"),
+	(Platform::Web, "web"),
+];
 
 /// 書いたアプリだけが取得する外部ライブラリ。
 #[derive(Debug, Default, Deserialize)]
@@ -228,6 +267,10 @@ impl Default for Config {
 			dependencies: Dependencies::default(),
 			development: Development::default(),
 			build: Build::default(),
+			uses_permissions: Vec::new(),
+			web: WebPage::default(),
+			orientation: None,
+			meta_data: Default::default(),
 		}
 	}
 }
@@ -235,6 +278,11 @@ impl Default for Config {
 impl Config {
 	/// 設定がなければ既定値を使う。読み込み失敗は明示し、外部のリンクをたどらない。
 	pub fn load(root: &Path) -> Result<Self> {
+		Self::load_for(root, None)
+	}
+
+	/// 対象の欄がある項目は、共通の値より優先する。
+	pub fn load_for(root: &Path, platform: Option<Platform>) -> Result<Self> {
 		let path = root.join(CONFIG_FILE);
 		let metadata = match fs::symlink_metadata(&path) {
 			Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Self::default()),
@@ -248,12 +296,123 @@ impl Config {
 			.take(MAX_CONFIG_BYTES as u64 + 1)
 			.read_to_string(&mut source)
 			.with_context(|| format!("Cannot read {} as UTF-8", path.display()))?;
-		Self::parse(&source).with_context(|| format!("Check the settings in {}", path.display()))
+		Self::parse_for(&source, platform)
+			.with_context(|| format!("Check the settings in {}", path.display()))
+	}
+
+	/// 使わない対象の欄の誤りも見逃さないよう、すべて調べてから指定の対象を返す。
+	fn parse_for(source: &str, platform: Option<Platform>) -> Result<Self> {
+		let value = parse_config(source)?;
+		let base = Self::merged(value.clone(), None)?;
+
+		// ID は対象の欄だけに書けるので、共通の値には求めない。
+		base.validate(false)?;
+		let mut selected = None;
+
+		for (target, section) in SECTIONS {
+			let config = Self::merged(value.clone(), Some(target))?;
+
+			config
+				.validate(true)
+				.with_context(|| format!("Check the settings for {section}"))?;
+
+			if platform == Some(target) {
+				selected = Some(config);
+			}
+		}
+
+		Ok(selected.unwrap_or(base))
+	}
+
+	/// 対象の欄を共通の項目に重ねる。ほかの対象の欄は使わない。
+	fn merged(mut value: Value, platform: Option<Platform>) -> Result<Self> {
+		let mut selected = None;
+
+		if let Value::Object(root) = &mut value {
+			for (target, name) in SECTIONS {
+				if let Some(section) = root.remove(name)
+					&& platform == Some(target)
+				{
+					selected = Some((name, section));
+				}
+			}
+		}
+
+		let mut uses_permissions = Vec::new();
+		let mut web = Map::new();
+		let mut orientation = None;
+		let mut meta_data = std::collections::BTreeMap::new();
+
+		if let (Some((name, section)), Value::Object(root)) = (selected, &mut value) {
+			let Value::Object(section) = section else {
+				bail!("{name} must be an object");
+			};
+			let apple = matches!(name, "ios" | "macos");
+
+			for (key, item) in section {
+				match key.as_str() {
+					"appId" | "name" | "version" | "icon" | "buildNumber" => {
+						root.insert(key, item);
+					}
+					"splash" if matches!(name, "ios" | "android") => {
+						root.insert(key, item);
+					}
+					"signing" if name != "web" => {
+						overlay(object(root, "signing")?, name, item)?;
+					}
+					"permissions" if apple => {
+						let messages = object(object(root, "permissions")?, "messages")?;
+
+						extend(messages, item, "permissions")?;
+					}
+					"infoPlist" if apple => extend(object(root, "infoPlist")?, item, "infoPlist")?,
+					"usesPermissions" if name == "android" => {
+						uses_permissions = serde_json::from_value(item)?;
+					}
+					"orientation" if name == "android" => {
+						orientation = Some(serde_json::from_value(item)?);
+					}
+					// iOS は Info.plist の向きの一覧に置き換える。infoPlist に書けばそちらが勝つ。
+					"orientation" if name == "ios" => {
+						let list = match serde_json::from_value(item)? {
+							Orientation::Portrait => vec!["UIInterfaceOrientationPortrait"],
+							Orientation::Landscape => vec![
+								"UIInterfaceOrientationLandscapeLeft",
+								"UIInterfaceOrientationLandscapeRight",
+							],
+						};
+						let plist = object(root, "infoPlist")?;
+
+						for key in [
+							"UISupportedInterfaceOrientations",
+							"UISupportedInterfaceOrientations~ipad",
+						] {
+							plist.entry(key).or_insert_with(|| serde_json::json!(list));
+						}
+					}
+					"metaData" if name == "android" => {
+						meta_data = serde_json::from_value(item)?;
+					}
+					"lang" | "description" | "themeColor" if name == "web" => {
+						web.insert(key, item);
+					}
+					_ => bail!("{name}.{key} is not a setting"),
+				}
+			}
+		}
+
+		let mut config: Self = serde_json::from_value(value)?;
+
+		config.uses_permissions = uses_permissions;
+		config.orientation = orientation;
+		config.meta_data = meta_data;
+		config.web = serde_json::from_value(Value::Object(web))?;
+		Ok(config)
 	}
 
 	/// CLI と OS の両方が受け取れる名前、版、対象だけを許可する。
-	fn parse(source: &str) -> Result<Self> {
-		let config: Self = serde_json::from_value(parse_config(source)?)?;
+	fn validate(&self, require_ids: bool) -> Result<()> {
+		let config = self;
 
 		ensure!(
 			valid_title(&config.name),
@@ -277,7 +436,35 @@ impl Config {
 			);
 		}
 
-		if config.permissions.location.is_some() {
+		ensure!(
+			config.uses_permissions.iter().all(|name| {
+				!name.is_empty()
+					&& name
+						.bytes()
+						.all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_'))
+			}),
+			"android.usesPermissions entries must look like android.permission.VIBRATE"
+		);
+		ensure!(
+			config
+				.meta_data
+				.iter()
+				.all(|(name, value)| valid_text(name, 200) && valid_text(value, 1000)),
+			"android.metaData needs names and string values without surrounding spaces"
+		);
+		ensure!(
+			[
+				&config.web.lang,
+				&config.web.description,
+				&config.web.theme_color
+			]
+			.into_iter()
+			.flatten()
+			.all(|text| valid_text(text, 200)),
+			"web settings must be 1 to 200 characters, without surrounding spaces or control characters"
+		);
+
+		if require_ids && config.permissions.location.is_some() {
 			ensure!(
 				config
 					.app_id
@@ -307,10 +494,11 @@ impl Config {
 			crate::links::check(&config.links)?;
 			// 既定の識別子は複数の試作で共有するため、リンクの宛先が入れ替わってしまう。
 			ensure!(
-				config
-					.app_id
-					.as_ref()
-					.is_some_and(|id| !id.eq_ignore_ascii_case("dev.ruvo.app.local")),
+				!require_ids
+					|| config
+						.app_id
+						.as_ref()
+						.is_some_and(|id| !id.eq_ignore_ascii_case("dev.ruvo.app.local")),
 				"links requires an appId specific to the app"
 			);
 		}
@@ -326,7 +514,7 @@ impl Config {
 			);
 		}
 
-		Ok(config)
+		Ok(())
 	}
 
 	/// 権限は import した SDK から決まる。ウィジェットだけは設定も必要。
@@ -388,6 +576,37 @@ impl Config {
 
 		Ok(targets)
 	}
+}
+
+/// 中のオブジェクトを取り出し、なければ作る。
+fn object<'a>(map: &'a mut Map<String, Value>, key: &str) -> Result<&'a mut Map<String, Value>> {
+	map.entry(key)
+		.or_insert_with(|| Value::Object(Map::new()))
+		.as_object_mut()
+		.with_context(|| format!("{key} must be an object"))
+}
+
+/// 欄の項目を、共通の項目に一つずつ重ねる。
+fn extend(map: &mut Map<String, Value>, items: Value, key: &str) -> Result<()> {
+	let Value::Object(items) = items else {
+		bail!("{key} must be an object");
+	};
+
+	map.extend(items);
+	Ok(())
+}
+
+/// `signing` のように、もう一段内側に重ねる。
+fn overlay(map: &mut Map<String, Value>, key: &str, items: Value) -> Result<()> {
+	extend(object(map, key)?, items, key)
+}
+
+/// 前後の空白と制御文字のない、長さの決まった文。
+fn valid_text(text: &str, max: usize) -> bool {
+	!text.is_empty()
+		&& text.trim() == text
+		&& text.chars().count() <= max
+		&& !text.chars().any(char::is_control)
 }
 
 /// 利用者に見せる名前に、前後の空白、制御文字と XML に書けない文字を認めない。
@@ -462,7 +681,7 @@ fn check_info_plist(values: &serde_json::Map<String, serde_json::Value>) -> Resu
 	for (key, value) in values {
 		ensure!(
 			!key.is_empty()
-				&& key.bytes().all(|c| c.is_ascii_alphanumeric())
+				&& key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'~')
 				&& !key.starts_with("CFBundle"),
 			"{key} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription"
 		);
@@ -566,7 +785,49 @@ mod tests {
 			"permissions: { messages: { microphone: 'a' } }",
 		] {
 			assert!(
-				Config::parse(&format!("export default {{ {item} }}")).is_err(),
+				Config::parse_for(&format!("export default {{ {item} }}"), None).is_err(),
+				"{item}"
+			);
+		}
+	}
+
+	/// 対象の欄は共通の値より優先し、ほかの対象には影響しない。
+	#[test]
+	fn platform_sections() {
+		let source = "export default {
+			appId: 'app.common', infoPlist: { NSMicrophoneUsageDescription: 'a' },
+			ios: { appId: 'app.phone', permissions: { camera: 'c' }, signing: { identity: 'i' } },
+			android: { usesPermissions: ['android.permission.VIBRATE'] },
+			web: { lang: 'en' }
+		}";
+		let load = |platform| Config::parse_for(source, platform).unwrap();
+		let ios = load(Some(Platform::Ios));
+
+		assert_eq!(ios.identifier(Platform::Ios), "app.phone");
+		assert_eq!(ios.permissions.messages.camera.as_deref(), Some("c"));
+		assert_eq!(ios.signing.ios.identity.as_deref(), Some("i"));
+		assert_eq!(ios.info_plist.len(), 1);
+		assert_eq!(load(None).identifier(Platform::Linux), "app.common");
+		assert_eq!(load(Some(Platform::Android)).uses_permissions.len(), 1);
+		assert_eq!(load(Some(Platform::Web)).web.lang.as_deref(), Some("en"));
+		let fixed = Config::parse_for(
+			"export default { ios: { orientation: 'portrait' } }",
+			Some(Platform::Ios),
+		)
+		.unwrap();
+
+		assert_eq!(fixed.info_plist.len(), 2);
+
+		for item in [
+			"ios: { lang: 'en' }",
+			"web: { signing: {} }",
+			"android: { appId: 'x' }",
+			"macos: 1",
+			"usesPermissions: []",
+			"android: { orientation: 'up' }",
+		] {
+			assert!(
+				Config::parse_for(&format!("export default {{ {item} }}"), None).is_err(),
 				"{item}"
 			);
 		}

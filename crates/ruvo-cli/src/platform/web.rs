@@ -121,7 +121,7 @@ impl Driver for Web {
 			.replace("<title>Ruvo</title>", &format!("<title>{name}</title>"))
 			.replace("aria-label=\"Ruvo\"", &format!("aria-label=\"{name}\""));
 
-		fs::write(index, html)?;
+		fs::write(index, page_settings(html, app.web))?;
 		app.write(staging)
 	}
 
@@ -152,6 +152,29 @@ impl Driver for Web {
 
 		Ok(Box::new(Browser))
 	}
+}
+
+/// `web` の欄の指定を index.html に書く。
+fn page_settings(mut html: String, page: &crate::config::WebPage) -> String {
+	if let Some(lang) = &page.lang {
+		let lang = crate::package::escape(lang);
+
+		html = html.replace("<html lang=\"ja\">", &format!("<html lang=\"{lang}\">"));
+	}
+
+	for (name, value) in [
+		("description", &page.description),
+		("theme-color", &page.theme_color),
+	] {
+		if let Some(value) = value {
+			let value = crate::package::escape(value);
+			let tag = format!("<meta name=\"{name}\" content=\"{value}\" />\n\t</head>");
+
+			html = html.replacen("</head>", &tag, 1);
+		}
+	}
+
+	html
 }
 
 /// ブラウザは終了を検知できない。閉じても開き直せば全件が届く。

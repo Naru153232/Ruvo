@@ -96,7 +96,15 @@ pub(super) fn develop(
 	code: &NativeCode,
 	macos: bool,
 ) -> Result<Option<PathBuf>> {
-	if !uses_swift(code) && !(macos && code.background) {
+	let extra = if macos {
+		&code.macos_info_plist
+	} else {
+		&code.ios_info_plist
+	};
+	let compiles = uses_swift(code) || (macos && code.background);
+
+	// 設定の項目だけでも、書き込んだ専用の開発用アプリを作る。
+	if !compiles && extra.is_empty() {
 		return Ok(None);
 	}
 
@@ -115,9 +123,11 @@ pub(super) fn develop(
 		};
 
 		crate::cache::copy_artifact(artifact, &app)?;
-		install(source, names, Some(code), None, &app, macos)?;
+		if compiles {
+			install(source, names, Some(code), None, &app, macos)?;
+		}
 
-		for (key, value) in &code.info_plist {
+		for (key, value) in extra {
 			set(&plist, key, value)?;
 		}
 

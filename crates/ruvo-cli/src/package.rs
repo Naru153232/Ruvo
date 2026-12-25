@@ -130,6 +130,11 @@ impl Request {
 			native: features.native,
 			code: Some(&code),
 			info_plist: &self.config.info_plist,
+			uses_permissions: &self.config.uses_permissions,
+			web: &self.config.web,
+			build_number: self.config.build_number.unwrap_or(1),
+			orientation: self.config.orientation,
+			meta_data: &self.config.meta_data,
 			messages: &self.config.permissions.messages,
 			widgets: if features.widgets {
 				&self.config.widgets
@@ -218,6 +223,16 @@ pub struct CompiledApp<'a> {
 	pub messages: &'a crate::config::Messages,
 	/// 中身を送る処理を含むアプリのウィジェット。
 	pub widgets: &'a [crate::config::Widget],
+	/// Android のマニフェストに足す権限。
+	pub uses_permissions: &'a [String],
+	/// ストアと OS が新旧を比べる通し番号。
+	pub build_number: u32,
+	/// Android の画面の向き。
+	pub orientation: Option<crate::config::Orientation>,
+	/// Android のマニフェストの meta-data。
+	pub meta_data: &'a std::collections::BTreeMap<String, String>,
+	/// Web のページの指定。
+	pub web: &'a crate::config::WebPage,
 	pub resources: Vec<u8>,
 	/// Apple と Android の配布版に入れるアイコンと起動画面。
 	pub branding: Branding,
@@ -309,6 +324,11 @@ mod tests {
 			info_plist: &Default::default(),
 			messages: &Default::default(),
 			widgets: &[],
+			uses_permissions: &[],
+			web: &Default::default(),
+			build_number: 1,
+			orientation: None,
+			meta_data: &Default::default(),
 			resources: Vec::new(),
 			name: "A & B <名前> \"' ",
 			version: "1.0.0",

@@ -14,6 +14,43 @@ export default defineConfig({
 
 `appId` は iOS、Android、Windows、macOS で共通の ID です。初めはフォルダー名から作るので、公開する前に自分のドメインを逆順にした形へ変えてください。省略すると、手元で試すための ID になります。
 
+## 対象ごとの欄
+
+`ios`、`android`、`macos`、`windows`、`web` の欄に書いた値は、その対象だけで共通の値より優先します。型があるので、エディターで補完が出ます。
+
+```ts
+export default defineConfig({
+	appId: "com.example.myapp",
+	version: "1.2.0",
+	buildNumber: 5,
+	ios: {
+		buildNumber: 7,
+		orientation: "portrait",
+		permissions: { camera: "書類を撮影するために使います。" },
+		infoPlist: { NSMicrophoneUsageDescription: "音声メモを録音するために使います。" },
+	},
+	android: {
+		appId: "com.example.myapp.droid",
+		usesPermissions: ["android.permission.VIBRATE"],
+		metaData: { "com.example.API_ID": "abc" },
+	},
+	web: { lang: "ja", description: "メモアプリ", themeColor: "#112233" },
+});
+```
+
+| 欄 | 書ける項目 |
+|---|---|
+| どの欄も | `appId`、`name`、`version`、`buildNumber`、`icon` |
+| `ios` | `splash`、`orientation`、`signing`、`permissions`、`infoPlist` |
+| `android` | `splash`、`orientation`、`signing`、`usesPermissions`、`metaData` |
+| `macos` | `signing`、`permissions`、`infoPlist` |
+| `windows` | `signing` |
+| `web` | `lang`、`description`、`themeColor` |
+
+`version` は利用者に見せる版、`buildNumber` はストアと OS が比べる通し番号です。
+
+`ruvo build` は、そのたびに設定から Info.plist とマニフェストを作り直します。使わない機能の権限と説明、設定から消した項目は残りません。`ruvo dev` は、設定を変えたら起動し直してください。開発用アプリに反映するのは、iOS と macOS の `infoPlist`、許可の説明、`ios.orientation` だけです。
+
 ## 署名
 
 署名の指定を書かなければ、手元で試すための署名だけになります (iOS シミュレーターと macOS はアドホック署名、Android はテスト鍵、Windows は署名なし)。

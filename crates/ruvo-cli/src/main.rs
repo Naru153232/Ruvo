@@ -179,7 +179,7 @@ fn run(cli: Cli) -> Result<()> {
 			release,
 			json,
 		} => {
-			let mut config = config::Config::load(&root)?;
+			let mut config = config::Config::load_for(&root, Some(platform))?;
 
 			config.check_platform(platform)?;
 			platform.check_host()?;

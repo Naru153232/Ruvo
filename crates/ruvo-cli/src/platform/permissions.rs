@@ -12,6 +12,39 @@ pub(super) const FACE_ID: &str = "NSFaceIDUsageDescription";
 /// iOS で位置の利用目的を書く項目。開発用アプリには最初から入れてある。
 pub(super) const LOCATION_IOS: &str = "NSLocationWhenInUseUsageDescription";
 
+/// 設定に書いた説明を、Info.plist の項目名と組にする。開発用のアプリの説明を置き換える。
+pub(crate) fn overrides(
+	custom: &crate::config::Messages,
+	macos: bool,
+) -> Vec<(&'static str, &str)> {
+	let location = if macos {
+		"NSLocationUsageDescription"
+	} else {
+		LOCATION_IOS
+	};
+
+	[
+		("NSCameraUsageDescription", &custom.camera),
+		(location, &custom.location),
+		(FACE_ID, &custom.face_id),
+		("NSContactsUsageDescription", &custom.contacts),
+		("NSCalendarsUsageDescription", &custom.calendar),
+		("NSCalendarsFullAccessUsageDescription", &custom.calendar),
+		(
+			"NSCalendarsWriteOnlyAccessUsageDescription",
+			&custom.calendar,
+		),
+		("NSRemindersUsageDescription", &custom.reminders),
+		("NSRemindersFullAccessUsageDescription", &custom.reminders),
+		("NSPhotoLibraryUsageDescription", &custom.photos),
+		("NSPhotoLibraryAddUsageDescription", &custom.photos_add),
+		("NSMotionUsageDescription", &custom.motion),
+	]
+	.into_iter()
+	.filter_map(|(key, text)| text.as_deref().map(|text| (key, text)))
+	.collect()
+}
+
 /// アプリが使う機能の分だけ、項目名と説明の組を返す。
 pub(super) fn apple(data: &CompiledApp, macos: bool) -> Vec<(&'static str, String)> {
 	let custom = data.messages;
