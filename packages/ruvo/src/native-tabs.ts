@@ -24,7 +24,7 @@ export function isNativeTabBarAvailable(): boolean {
 export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 	const { items, value, onChange, tint, children, class: given, className, ...rest } = props;
 	const viewport = useViewport();
-	const { selected, press } = useBottomTabs(value, onChange);
+	const { selected, press } = useBottomTabs(items, value, onChange);
 
 	if (!isNativeTabBarAvailable()) {
 		return jsx(BottomTabs, {
