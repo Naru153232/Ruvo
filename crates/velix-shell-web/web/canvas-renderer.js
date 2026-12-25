@@ -15,6 +15,9 @@ const CAPS = ["butt", "round", "square"];
 /** @type {CanvasLineJoin[]} 線の角の形。番号は src/wasm/renderer.rs と一致させること。 */
 const JOINS = ["miter", "round", "bevel"];
 
+/** 効果のために画面の外へ広げる画素の数の上限。中間の描画対象が大きくなりすぎないようにする。 */
+const MAX_MARGIN = 512;
+
 /**
  * Canvas 2D の描画対象。`shadow*` は変形の影響を受けないため、影だけ手で倍率を掛ける。
  *
@@ -65,7 +68,7 @@ export class CanvasRenderer {
 		this.context = createContext(canvas, false);
 		/** @type {Context[]} 半透明のまとまりの外側の描画対象。 */
 		this.parents = [];
-		/** @type {Float32Array[]} */
+		/** @type {{ filters: Float32Array, margin: number }[]} 閉じていない効果と、外へ広げた画素の数。 */
 		this.filters = [];
 		/** @type {Context[]} 使い回す中間の描画対象。 */
 		this.layers = [];
@@ -104,6 +107,7 @@ export class CanvasRenderer {
 	begin(scale, background) {
 		this.context = this.parents[0] ?? this.context;
 		this.parents = [];
+		this.filters = [];
 		const { context, canvas } = this;
 
 		// reset() は古い Safari にないため、大きさの代入で状態のスタックごと初期化する。
@@ -376,7 +380,8 @@ export class CanvasRenderer {
 	 * @param {Float32Array | null} cutout 描かない部分
 	 */
 	shadow(shape, blur, color, cutout) {
-		const { context, canvas } = this;
+		const { context } = this;
+		const { canvas } = context;
 
 		context.save();
 
@@ -414,7 +419,7 @@ export class CanvasRenderer {
 		context.beginPath();
 		this.addShape(shape);
 		context.setTransform(1, 0, 0, 1, 0, 0);
-		context.rect(0, 0, this.canvas.width, this.canvas.height);
+		context.rect(0, 0, context.canvas.width, context.canvas.height);
 		context.clip("evenodd");
 		context.setTransform(matrix);
 	}
@@ -489,25 +494,38 @@ export class CanvasRenderer {
 	 * 以降の描画を別の描画対象にまとめる。`popOpacity` で重ねる。
 	 *
 	 * @param {number} opacity 不透明度
+	 * @param {number} margin 外側の描画対象より四方へ広げる画素の数
 	 */
-	pushOpacity(opacity) {
+	pushOpacity(opacity, margin = 0) {
 		const parent = this.context;
 
 		// 重ねるときの濃さは、外側の描画対象の状態として覚えさせる。
 		parent.save();
 		parent.globalAlpha = opacity;
-		const layer = this.layers.pop() ?? this.createLayer();
+		const width = parent.canvas.width + margin * 2;
+		const height = parent.canvas.height + margin * 2;
+		const reused = this.isScreenSize(width, height) ? this.layers.pop() : undefined;
+		const layer = reused ?? this.createLayer(width, height);
 
 		layer.save();
 		layer.setTransform(1, 0, 0, 1, 0, 0);
 		layer.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
-		layer.setTransform(parent.getTransform());
+
+		const matrix = parent.getTransform();
+
+		matrix.e += margin;
+		matrix.f += margin;
+		layer.setTransform(matrix);
 		this.parents.push(parent);
 		this.context = layer;
 	}
 
-	/** まとめた描画を外側に重ねる。外側のクリップはここで効く。 */
-	popOpacity() {
+	/**
+	 * まとめた描画を外側に重ねる。外側のクリップはここで効く。
+	 *
+	 * @param {number} margin `pushOpacity` に渡した値
+	 */
+	popOpacity(margin = 0) {
 		const parent = this.parents.pop();
 
 		if (!parent) {
@@ -517,32 +535,40 @@ export class CanvasRenderer {
 		const layer = this.context;
 
 		parent.setTransform(1, 0, 0, 1, 0, 0);
-		parent.drawImage(layer.canvas, 0, 0);
+		parent.drawImage(layer.canvas, -margin, -margin);
 		parent.restore();
 		layer.restore();
-		this.layers.push(layer);
+
+		if (this.isScreenSize(layer.canvas.width, layer.canvas.height)) {
+			this.layers.push(layer);
+		}
+
 		this.context = parent;
 	}
 
 	/**
 	 * 効果をかける描画をまとめ始める。`popFilter` で重ねる。
 	 *
+	 * 影やぼかしは画面の外の中身からも届くので、その分だけ広い描画対象に描く。
+	 *
 	 * @param {Float32Array} filters 効果の並び
 	 */
 	pushFilter(filters) {
-		this.filters.push(filters);
-		this.pushOpacity(1);
+		const margin = Math.min(filterReach(filters, this.context.getTransform()), MAX_MARGIN);
+
+		this.filters.push({ filters, margin });
+		this.pushOpacity(1, margin);
 	}
 
 	/** まとめた描画に効果をかけて、外側に重ねる。 */
 	popFilter() {
-		const filters = this.filters.pop();
+		const group = this.filters.pop();
 
-		if (filters) {
-			this.filterContext(this.context, filters);
+		if (group) {
+			this.filterContext(this.context, group.filters);
 		}
 
-		this.popOpacity();
+		this.popOpacity(group?.margin);
 	}
 
 	/**
@@ -552,7 +578,7 @@ export class CanvasRenderer {
 	 */
 	backdrop(filters) {
 		const context = this.context;
-		const copy = this.createLayer();
+		const copy = this.createLayer(context.canvas.width, context.canvas.height);
 
 		copy.drawImage(context.canvas, 0, 0);
 		this.filterContext(copy, filters);
@@ -583,7 +609,7 @@ export class CanvasRenderer {
 				continue;
 			}
 
-			const source = this.createLayer();
+			const source = this.createLayer(width, height);
 
 			source.drawImage(target.canvas, 0, 0);
 			target.save();
@@ -596,9 +622,7 @@ export class CanvasRenderer {
 			} else {
 				const [x, y, blur, r, g, b, a] = filters.subarray(index + 1, index + 8);
 				const color = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
-				// 効果は変形を外してかけるので、影の向きを自分で変形に合わせる。
-				const across = transform.a * x + transform.c * y;
-				const down = transform.b * x + transform.d * y;
+				const [across, down] = shadowOffset(transform, x, y);
 
 				target.filter = `drop-shadow(${across}px ${down}px ${blur * scale}px ${color})`;
 				index += 8;
@@ -610,17 +634,74 @@ export class CanvasRenderer {
 	}
 
 	/**
-	 * 描画面と同じ大きさの中間の描画対象を作る。
+	 * 描画面と同じ大きさかを返す。中間の描画対象は、この大きさのものだけを使い回す。
 	 *
+	 * @param {number} width 幅
+	 * @param {number} height 高さ
+	 * @returns {boolean} 同じなら真
+	 */
+	isScreenSize(width, height) {
+		return width === this.canvas.width && height === this.canvas.height;
+	}
+
+	/**
+	 * 中間の描画対象を作る。
+	 *
+	 * @param {number} width 幅
+	 * @param {number} height 高さ
 	 * @returns {Context} 描画対象
 	 */
-	createLayer() {
+	createLayer(width, height) {
 		const canvas = document.createElement("canvas");
 
-		canvas.width = this.canvas.width;
-		canvas.height = this.canvas.height;
+		canvas.width = width;
+		canvas.height = height;
 		return createContext(canvas, true);
 	}
+}
+
+/**
+ * `drop-shadow` をずらす長さを、画素の単位で求める。効果は変形を外してかけるので、向きを自分で合わせる。
+ *
+ * @param {DOMMatrix} matrix 変形
+ * @param {number} x 横のずれ
+ * @param {number} y 縦のずれ
+ * @returns {[number, number]} 画素での横と縦のずれ
+ */
+function shadowOffset(matrix, x, y) {
+	return [matrix.a * x + matrix.c * y, matrix.b * x + matrix.d * y];
+}
+
+/**
+ * 効果が中身の外へ届く画素の数を求める。
+ *
+ * @param {Float32Array} filters 効果の並び
+ * @param {DOMMatrix} matrix 変形
+ * @returns {number} 画素の数
+ */
+function filterReach(filters, matrix) {
+	const scale = Math.hypot(matrix.a, matrix.b);
+	let reach = 0;
+
+	for (let index = 0; index < filters.length; ) {
+		switch (filters[index]) {
+			case 0:
+				reach += filters[index + 1] * scale * 3;
+				index += 2;
+				break;
+			case 1: {
+				const [across, down] = shadowOffset(matrix, filters[index + 1], filters[index + 2]);
+
+				reach += filters[index + 3] * scale * 3 + Math.max(Math.abs(across), Math.abs(down));
+				index += 8;
+				break;
+			}
+			default:
+				index += 21;
+		}
+	}
+
+	return Math.ceil(reach);
 }
 
 /**

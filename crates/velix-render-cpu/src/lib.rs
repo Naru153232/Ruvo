@@ -7,6 +7,7 @@ mod bounds;
 mod damage;
 mod filters;
 mod shapes;
+mod workspace;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -29,6 +30,7 @@ use shapes::{
 	affine, brush_paint, clip_path, color, fit_image, path, quad_path, rect, shadow_path, stroke,
 	vector_path,
 };
+use workspace::{Workspace, closing};
 
 /// `vello_cpu` のぼかした四角形に渡す、標準偏差に対する倍率。
 ///
@@ -422,12 +424,12 @@ impl CpuRenderer {
 		open
 	}
 
-	/// まとまりの中身を透明な作業領域に描き、効果を順にかけてから重ねる。
+	/// まとまりの中身を透明な作業領域に描き、効果を順にかけてから、`limit` の中に重ねる。
 	fn filtered(
 		&mut self,
 		commands: &[Command],
 		filters: &[Filter],
-		region: Area,
+		limit: Area,
 		transforms: &[Affine],
 	) {
 		let transform = transforms.last().copied().unwrap_or_default();
@@ -438,11 +440,12 @@ impl CpuRenderer {
 			a: 0.0,
 		};
 
-		if region.is_empty() {
+		let Some(space) = Workspace::new(commands, filters, transform, limit, &mut self.fonts)
+		else {
 			return;
-		}
-
-		let mut pixels = self.offscreen(commands, transform, region, transparent);
+		};
+		let region = space.source;
+		let mut pixels = self.offscreen(commands, space.transform, space.size, region, transparent);
 
 		for filter in filters {
 			crate::filters::apply(
@@ -454,7 +457,7 @@ impl CpuRenderer {
 			);
 		}
 
-		self.paste(pixels, region, None, transform);
+		self.paste(space.cut(&pixels), space.shown, None, transform);
 	}
 
 	/// ここまでに描いた内容を読み、`shape` の中に効果をかけて描き直す。
@@ -476,7 +479,8 @@ impl CpuRenderer {
 			return;
 		}
 
-		let mut pixels = self.offscreen(before, base, region, background);
+		let size = (self.context.width(), self.context.height());
+		let mut pixels = self.offscreen(before, base, size, region, background);
 
 		for filter in filters {
 			crate::filters::apply(
@@ -491,17 +495,17 @@ impl CpuRenderer {
 		self.paste(pixels, region, Some(&shape), transform);
 	}
 
-	/// 命令を新しい作業領域に描き、`region` の画素を返す。
+	/// 命令を `size` の大きさの新しい作業領域に描き、`region` の画素を返す。
 	///
 	/// 今の作業領域と字形のキャッシュは、描き終えるまで脇へ置く。
 	fn offscreen(
 		&mut self,
 		commands: &[Command],
 		transform: Affine,
+		size: (u16, u16),
 		region: Area,
 		background: Color,
 	) -> Vec<u8> {
-		let size = (self.context.width(), self.context.height());
 		let context = std::mem::replace(&mut self.context, RenderContext::new(size.0, size.1));
 		let resources = std::mem::replace(&mut self.resources, Resources::new());
 		let mut transforms = vec![transform];
@@ -807,27 +811,6 @@ fn set_brush(context: &mut RenderContext, brush: &Brush) {
 struct Places<'a> {
 	areas: &'a [Area],
 	drawn: Area,
-}
-
-/// `start` の `PushFilter` を閉じる `PopFilter` の位置を返す。なければ末尾。
-fn closing(commands: &[Command], start: usize) -> usize {
-	let mut depth = 0usize;
-
-	for (index, command) in commands.iter().enumerate().skip(start) {
-		match command {
-			Command::PushFilter(_) => depth += 1,
-			Command::PopFilter => {
-				depth -= 1;
-
-				if depth == 0 {
-					return index;
-				}
-			}
-			_ => {}
-		}
-	}
-
-	commands.len()
 }
 
 /// 周りの画素を読んで描く命令かを返す。
