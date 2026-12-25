@@ -81,7 +81,13 @@ VELIX_EXPORT std::string hello(const std::string& name) {
 - 省略できる項目 (`String?`、`std::optional`) は、TS でも書かなくてかまいません。
 - 項目の型が読めない宣言は対象外です。Swift は `any` になり、ほかの言語はエラーになります。
 - C++ の型は `VELIX_EXPORT` の引数と戻り値で使えます。`velix::emit` には `velix::Json` を渡してください。
-- 値を持つ Swift の `enum` は、型が付きません。
+- 値を持つ Swift の `enum` は、型が付きません。`case blue = "bl"` は、TS でも `"bl"` です。`CodingKeys` で変えた名前も、TS の型に反映します。
+- 数を整数の型で受け取る関数は、端数のある数と範囲を超える数をエラーにします。
+- NaN、無限大、受け渡せない型の戻り値は、理由の付いた `NativeCodeError` になります。Swift の `Velix.emit` では、送らずに理由をログに残します。
+
+## OS ごとに分けて書く
+
+Swift の `#if os(iOS)` と C++ の `#ifdef _WIN32` の枝ごとに、同じ名前の関数を書けます。引数の数はそろえてください。
 
 ## 関数を引数に渡す
 
@@ -238,7 +244,7 @@ export default defineConfig({
 - Android の開発用アプリは、後から権限を増やせません。配布版は、コードに書いた `Manifest.permission.名前` の権限を追加します。
 - Kotlin の `suspend` は呼べます。終わるまで、画面とは別のスレッドで待ちます。
 - Swift では `Bridge`、`Reply`、`Args`、`Arguments`、`Velix` という型名を使えません。
-- ビルド、テスト、どの OS での実行もまだしていません。
+- C++ は Linux で、Java と Swift の値の受け渡しは PC 上の代役で確かめました。iOS、macOS、Android、Windows での実行はまだ確かめていません。
 
 ## Web のカスタム要素を TSX で使う
 

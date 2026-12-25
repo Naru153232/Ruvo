@@ -13,7 +13,7 @@ use std::process::Command;
 use anyhow::{Context, Result};
 use velix_compiler::{NativeFunction, NativeLanguage, NativeShape, NativeSource, NativeType};
 
-use super::{NativeCode, compile, dependencies, reuse, same_file};
+use super::{NativeCode, compile, dependencies, guarded, reuse, same_file};
 use crate::config::Config;
 
 /// アプリが C++ のファイルを import しているか。
@@ -65,8 +65,18 @@ fn entry(function: &NativeFunction) -> String {
 	)
 }
 
-/// アプリの構造体と列挙型を、JSON と変換する特殊化を作る。宣言の順に並べる。
-fn converter(item: &NativeType, outer: Option<&str>) -> String {
+/// アプリの構造体と列挙型を、JSON と変換する特殊化を作る。
+///
+/// 型は互いを項目に持てるので、先にすべてを宣言してから、中身を定義する。
+fn converters<'a>(types: impl IntoIterator<Item = &'a NativeType>, outer: Option<&str>) -> String {
+	let (declared, defined): (String, String) =
+		types.into_iter().map(|item| converter(item, outer)).unzip();
+
+	declared + &defined
+}
+
+/// 型一つの、特殊化の宣言と定義。
+fn converter(item: &NativeType, outer: Option<&str>) -> (String, String) {
 	// 部品の `Props` は、クラスの中に書く。
 	let name = &match outer {
 		Some(outer) if item.name == "Props" => format!("{outer}::Props"),
@@ -80,7 +90,7 @@ fn converter(item: &NativeType, outer: Option<&str>) -> String {
 					let key = &field.name;
 
 					format!(
-						"\t\tresult.{key} = Convert<decltype(result.{key})>::from(value[\"{key}\"]);\n"
+						"\tresult.{key} = Convert<decltype(result.{key})>::from(value[\"{key}\"]);\n"
 					)
 				})
 				.collect();
@@ -89,13 +99,13 @@ fn converter(item: &NativeType, outer: Option<&str>) -> String {
 				.map(|field| {
 					let key = &field.name;
 
-					format!("\t\tresult.set(\"{key}\", to_json(value.{key}));\n")
+					format!("\tresult.set(\"{key}\", to_json(value.{key}));\n")
 				})
 				.collect();
 
 			(
-				format!("\t\t::{name} result{{}};\n\n{from}\t\treturn result;\n"),
-				format!("\t\tJson result = Json::object();\n\n{to}\t\treturn result;\n"),
+				format!("\t::{name} result{{}};\n\n{from}\treturn result;\n"),
+				format!("\tJson result = Json::object();\n\n{to}\treturn result;\n"),
 			)
 		}
 		NativeShape::Choice(names) => {
@@ -103,7 +113,7 @@ fn converter(item: &NativeType, outer: Option<&str>) -> String {
 				.iter()
 				.map(|key| {
 					format!(
-						"\t\tif (value.as_string() == \"{key}\") {{\n\t\t\treturn ::{name}::{key};\n\t\t}}\n"
+						"\tif (value.as_string() == \"{key}\") {{\n\t\treturn ::{name}::{key};\n\t}}\n"
 					)
 				})
 				.collect();
@@ -111,34 +121,40 @@ fn converter(item: &NativeType, outer: Option<&str>) -> String {
 				.iter()
 				.map(|key| {
 					format!(
-						"\t\tif (value == ::{name}::{key}) {{\n\t\t\treturn Json(\"{key}\");\n\t\t}}\n"
+						"\tif (value == ::{name}::{key}) {{\n\t\treturn Json(\"{key}\");\n\t}}\n"
 					)
 				})
 				.collect();
 
 			(
-				format!("{from}\t\tthrow std::invalid_argument(\"{name} の値ではありません\");\n"),
-				format!("{to}\t\treturn Json();\n"),
+				format!("{from}\tthrow std::invalid_argument(\"{name} の値ではありません\");\n"),
+				format!("{to}\treturn Json();\n"),
 			)
 		}
 	};
 
-	format!(
-		"template <>\nstruct velix::detail::Convert<::{name}> {{\n\
-		 \tstatic ::{name} from(const Json& value) {{\n{from}\t}}\n\
-		 \tstatic Json to(const ::{name}& value) {{\n{to}\t}}\n}};\n\n"
+	(
+		format!(
+			"template <>\nstruct velix::detail::Convert<::{name}> {{\n\
+			 \tstatic ::{name} from(const Json& value);\n\
+			 \tstatic Json to(const ::{name}& value);\n}};\n\n"
+		),
+		format!(
+			"inline ::{name} velix::detail::Convert<::{name}>::from(const Json& value) {{\n\
+			 {from}}}\n\n\
+			 inline velix::Json velix::detail::Convert<::{name}>::to(const ::{name}& value) {{\n\
+			 {to}}}\n\n"
+		),
 	)
 }
 
 /// Win32 の部品の操作を、型を消して呼ぶコードを作る。
 fn view(name: &str, source: &NativeSource) -> Result<String> {
 	// `Events` は値の型を TS に見せるだけで、変換しない。
-	let converters: String = source
-		.types
-		.iter()
-		.filter(|item| item.name != "Events")
-		.map(|item| converter(item, Some(name)))
-		.collect();
+	let converters = converters(
+		source.types.iter().filter(|item| item.name != "Events"),
+		Some(name),
+	);
 
 	Ok(format!(
 		"// アプリの部品 {name} を呼ぶ。CLI が作る。\n\
@@ -192,12 +208,12 @@ fn generate(code: &NativeCode, folder: &Path) -> Result<Vec<String>> {
 			continue;
 		}
 
-		let entries: String = source.functions.iter().map(entry).collect();
-		let converters: String = source
-			.types
+		let entries: String = source
+			.functions
 			.iter()
-			.map(|item| converter(item, None))
+			.map(|function| guarded(function, entry(function)))
 			.collect();
+		let converters = converters(&source.types, None);
 		let text = format!(
 			"// アプリの {name} の関数を呼ぶ表。CLI が作る。\n\
 			 #define VELIX_UNIT \"{name}\"\n#include <velix.h>\n{}\n\

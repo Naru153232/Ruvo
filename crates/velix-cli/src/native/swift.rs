@@ -4,7 +4,7 @@
 
 use velix_compiler::{NativeFunction, NativeLanguage, NativeParameter};
 
-use super::NativeCode;
+use super::{NativeCode, guarded};
 
 /// ライブラリのモジュール名。クラスの外の関数を、同じ名前のメソッドと区別して呼ぶ。
 pub const MODULE: &str = "VelixNativeBridge";
@@ -113,6 +113,22 @@ fn case(unit: &str, function: &NativeFunction) -> String {
 	text
 }
 
+/// アプリのクラスのインスタンスを持つ行。状態を持てるように、アプリの終了まで一つだけ使う。
+fn target(name: &str, methods: &[&NativeFunction]) -> String {
+	let line = format!("\t@MainActor private static var target = {name}()\n");
+	let conditions: Option<Vec<String>> = methods
+		.iter()
+		.map(|function| Some(format!("({})", function.condition.as_ref()?)))
+		.collect();
+
+	match conditions {
+		_ if methods.is_empty() => String::new(),
+		// どの関数もない OS では、クラスもないことがある。
+		Some(conditions) => format!("#if {}\n{line}#endif\n", conditions.join(" || ")),
+		None => line,
+	}
+}
+
 /// import された Swift のファイルごとに、受け口のクラスを作る。
 pub fn adapters(code: &NativeCode) -> String {
 	let mut text =
@@ -125,20 +141,16 @@ pub fn adapters(code: &NativeCode) -> String {
 		}
 
 		let name = &unit.name;
-		let methods = source
+		let methods: Vec<&NativeFunction> = source
 			.functions
 			.iter()
-			.any(|function| !function.top_level && !function.is_static);
-		// 状態を持てるように、インスタンスはアプリの終了まで一つだけ使う。
-		let target = if methods {
-			format!("\t@MainActor private static var target = {name}()\n")
-		} else {
-			String::new()
-		};
+			.filter(|function| !function.top_level && !function.is_static)
+			.collect();
+
 		let cases: String = source
 			.functions
 			.iter()
-			.map(|function| case(name, function))
+			.map(|function| guarded(function, case(name, function)))
 			.collect();
 
 		text.push_str(&format!(
@@ -152,6 +164,7 @@ pub fn adapters(code: &NativeCode) -> String {
 			 \t\t\t}} catch {{\n\t\t\t\treply.answer(error)\n\t\t\t}}\n\t\t}}\n\n\
 			 \t\treply.onCancel = {{ work.cancel() }}\n\t}}\n}}\n",
 			class = class_name(name),
+			target = target(name, &methods),
 			module = unit.module(),
 		));
 	}

@@ -7,6 +7,7 @@
 //!
 //! 対象は、ファイルと同じ名前のクラスの中と、クラスの外 (Java を除く) に書かれた関数。
 
+use super::clean::{self, Conditions, clean};
 use super::{NativeFunction, NativeLanguage, NativeParameter, NativeType, decl, types};
 
 /// 位置と説明。
@@ -15,6 +16,8 @@ type Problem = (usize, String);
 /// 一つのファイルから読んだ内容。
 pub(super) struct Parsed {
 	pub package: Option<String>,
+	/// `@file:JvmName` の名前。
+	pub file_class: Option<String>,
 	pub functions: Vec<NativeFunction>,
 	/// 同じファイルの構造体と列挙型。
 	pub types: Vec<NativeType>,
@@ -115,7 +118,7 @@ pub(super) fn missing(language: NativeLanguage, name: &str) -> String {
 
 /// 宣言を読む。位置は `source` のバイト数で返す。
 pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result<Parsed, Problem> {
-	let text = mask(language, source);
+	let text = clean(language, source);
 	let scopes = scopes(&text);
 	let mut types = decl::read(language, source);
 	// 部品のクラスの公開の関数は、TS から呼ぶものではない。
@@ -127,7 +130,7 @@ pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result
 
 	let known: Vec<String> = types.iter().map(|item| item.name.clone()).collect();
 	let known = known.as_slice();
-	let functions = match language {
+	let mut functions = match language {
 		_ if view => Vec::new(),
 		NativeLanguage::Swift => keyword_functions(&text, &scopes, name, "func", known)?,
 		NativeLanguage::Kotlin => keyword_functions(&text, &scopes, name, "fun", known)?,
@@ -153,16 +156,42 @@ pub(super) fn read(language: NativeLanguage, name: &str, source: &str) -> Result
 		}
 	}
 
+	mark_conditions(language, &text, &mut functions);
+
 	let package = matches!(language, NativeLanguage::Java | NativeLanguage::Kotlin)
 		.then(|| package(&text))
 		.flatten();
 
 	Ok(Parsed {
 		package,
+		file_class: (language == NativeLanguage::Kotlin)
+			.then(|| clean::file_class(source))
+			.flatten(),
 		functions,
 		types,
 		view,
 	})
+}
+
+/// `#if` の枝の中の関数に、その条件を付ける。
+fn mark_conditions(language: NativeLanguage, text: &str, functions: &mut [NativeFunction]) {
+	if !matches!(language, NativeLanguage::Swift | NativeLanguage::Cpp) {
+		return;
+	}
+
+	let conditions = Conditions::read(text);
+	let names: Vec<String> = functions.iter().map(|item| item.name.clone()).collect();
+
+	for function in functions {
+		let count = names.iter().filter(|name| **name == function.name).count();
+
+		// C++ の条件は、後の `#define` で変わる (二重読み込みの防止など)。一つだけなら写さない。
+		if language == NativeLanguage::Cpp && count == 1 {
+			continue;
+		}
+
+		(function.condition, function.branches) = conditions.at(function.offset);
+	}
 }
 
 /// Swift は `VelixComponent`、Java と Kotlin は `NativeView` を継いだ、ファイルと同じ名前のクラス。
@@ -200,6 +229,9 @@ pub(super) fn mask(language: NativeLanguage, source: &str) -> String {
 		let raw = language == NativeLanguage::Cpp
 			&& rest.starts_with(b"R\"")
 			&& (index == 0 || !is_word(bytes[index - 1]));
+		let hashes = rest.iter().take_while(|byte| **byte == b'#').count();
+		let swift_raw =
+			language == NativeLanguage::Swift && hashes > 0 && rest.get(hashes) == Some(&b'"');
 		// 1'000 のような桁の区切りは文字ではない。
 		let letter = rest[0] == b'\''
 			&& language != NativeLanguage::Swift
@@ -210,6 +242,8 @@ pub(super) fn mask(language: NativeLanguage, source: &str) -> String {
 			index + comment(rest, nested)
 		} else if raw {
 			index + raw_string(rest)
+		} else if swift_raw {
+			index + swift_raw_string(rest, hashes)
 		} else if rest.starts_with(b"\"\"\"") && language != NativeLanguage::Cpp {
 			index + quoted(rest, b"\"\"\"", language)
 		} else if rest[0] == b'"' {
@@ -297,6 +331,23 @@ fn raw_string(text: &[u8]) -> usize {
 		.windows(end.len())
 		.position(|part| part == end.as_slice())
 		.map_or(text.len(), |found| open + found + end.len())
+}
+
+/// `#"` から始まる Swift の文字列の長さ。`#"""` の行が続くときだけ、複数行になる。
+fn swift_raw_string(text: &[u8], hashes: usize) -> usize {
+	let first = text.split(|byte| *byte == b'\n').next().unwrap_or(text);
+	let quotes = if first[hashes..].trim_ascii_end() == b"\"\"\"" {
+		3
+	} else {
+		1
+	};
+	let start = hashes + quotes;
+	let end = [&b"\"\"\""[..quotes], &text[..hashes]].concat();
+
+	text[start..]
+		.windows(end.len())
+		.position(|part| part == end.as_slice())
+		.map_or(text.len(), |found| start + found + end.len())
 }
 
 /// 先頭の括弧から、対応する括弧までの長さ。
@@ -482,6 +533,13 @@ fn keyword_functions(
 
 		let start = after + (text[after..].len() - text[after..].trim_start().len());
 
+		// Kotlin の `fun interface` は型の宣言で、`fun (` は名前のない関数。
+		let next = words(&text[start..]).next();
+
+		if !swift && (next == Some("interface") || text[start..].starts_with('(')) {
+			continue;
+		}
+
 		if text[start..].starts_with('<') {
 			return Err((offset, "型引数のある関数は TS から呼べません".into()));
 		}
@@ -517,6 +575,8 @@ fn keyword_functions(
 			result_ts,
 			is_static: modifiers.contains(&"static") || modifiers.contains(&"class"),
 			top_level: scope.is_none(),
+			condition: None,
+			branches: Vec::new(),
 			offset,
 		});
 	}
@@ -630,14 +690,12 @@ fn java_functions(
 			continue;
 		}
 
-		// 注釈の括弧を除いた、最初の括弧が引数になる。
-		let plain = without_annotations(header);
-		let Some(open) = plain.find('(') else {
+		let Some(open) = header.find('(') else {
 			continue;
 		};
-		let close = open + balanced(&plain.as_bytes()[open..], b'(', b')');
+		let close = open + balanced(&header.as_bytes()[open..], b'(', b')');
 		let offset = scope.header + (header.len() - header.trim_start().len());
-		let declaration: Vec<&str> = plain[..open].split_whitespace().collect();
+		let declaration: Vec<&str> = header[..open].split_whitespace().collect();
 		let title = declaration.last().copied().unwrap_or_default();
 		let kind = declaration[..declaration.len().saturating_sub(1)]
 			.iter()
@@ -660,7 +718,7 @@ fn java_functions(
 			return Err((offset, "型引数のあるメソッドは TS から呼べません".into()));
 		}
 
-		let inner = &plain[open + 1..close.saturating_sub(1).max(open + 1)];
+		let inner = &header[open + 1..close.saturating_sub(1).max(open + 1)];
 		let mut parameters = Vec::new();
 
 		for item in types::split(inner, ',') {
@@ -693,35 +751,13 @@ fn java_functions(
 			result_ts,
 			is_static: words_of.contains(&"static"),
 			top_level: false,
+			condition: None,
+			branches: Vec::new(),
 			offset,
 		});
 	}
 
 	Ok(found)
-}
-
-/// `@Name` と `@Name(...)` を除く。
-fn without_annotations(text: &str) -> String {
-	let mut result = String::new();
-	let mut rest = text;
-
-	while let Some(at) = rest.find('@') {
-		result.push_str(&rest[..at]);
-		rest = &rest[at + 1..];
-		let end = rest
-			.find(|letter: char| !(letter.is_alphanumeric() || matches!(letter, '_' | '.')))
-			.unwrap_or(rest.len());
-
-		rest = &rest[end..];
-
-		if rest.trim_start().starts_with('(') {
-			rest = rest.trim_start();
-			rest = &rest[balanced(rest.as_bytes(), b'(', b')')..];
-		}
-	}
-
-	result.push_str(rest);
-	result
 }
 
 /// `VELIX_EXPORT` を付けた C++ の関数を読む。
@@ -799,6 +835,8 @@ fn cpp_functions(
 			result_ts,
 			is_static: true,
 			top_level: true,
+			condition: None,
+			branches: Vec::new(),
 			offset,
 		});
 	}

@@ -7,6 +7,7 @@
 //!
 //! ネイティブコードの変換はそれぞれのコンパイラに任せ、ここでは関数の宣言だけを読む。
 
+mod clean;
 mod decl;
 mod parse;
 mod types;
@@ -90,8 +91,21 @@ pub struct NativeFunction {
 	pub is_static: bool,
 	/// クラスの外に書かれているか。
 	pub top_level: bool,
+	/// `#if` の枝の中にあるとき、その枝が選ばれる条件。
+	pub condition: Option<String>,
+	/// 囲む `#if` の番号と、枝の番号を、外側から並べたもの。
+	branches: Vec<(usize, usize)>,
 	/// 診断に使う、ソースの中の位置。
 	offset: usize,
+}
+
+impl NativeFunction {
+	/// 両方が同時にコンパイルされる書き方か。
+	///
+	/// 別の `#if` に分かれたものが同時に選ばれたときは、その言語のコンパイラが知らせる。
+	fn coexists(&self, other: &Self) -> bool {
+		self.branches.starts_with(&other.branches) || other.branches.starts_with(&self.branches)
+	}
 }
 
 /// 一つの言語で書かれた実装。
@@ -104,6 +118,8 @@ pub struct NativeSource {
 	pub path: PathBuf,
 	/// Java と Kotlin のパッケージ。
 	pub package: Option<String>,
+	/// `@file:JvmName` で決めた、クラスの外の関数が入るクラスの名前。
+	pub file_class: Option<String>,
 	pub functions: Vec<NativeFunction>,
 	/// 同じファイルの構造体と列挙型。
 	pub types: Vec<NativeType>,
@@ -161,6 +177,7 @@ impl NativeUnit {
 				id,
 				path,
 				package: parsed.package,
+				file_class: parsed.file_class,
 				functions: parsed.functions,
 				types: parsed.types,
 				view: parsed.view,
@@ -216,7 +233,7 @@ impl NativeUnit {
 				};
 				let repeated = source.functions[..index]
 					.iter()
-					.any(|other| other.name == function.name);
+					.any(|other| other.name == function.name && other.coexists(function));
 
 				if repeated {
 					return Err(fail(format!(

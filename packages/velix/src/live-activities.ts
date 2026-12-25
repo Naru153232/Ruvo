@@ -1,5 +1,5 @@
 // ライブアクティビティ: ロック画面と Dynamic Island に出す、続いている出来事の表示 (iOS 16.2 以降)。
-import { callNative, mapTask, nativeAvailable, onNativeEvent, toMillis } from "velix/native";
+import { callNative, mapTask, nativeAvailable, onHeldEvent, toMillis } from "velix/native";
 import type { DeviceTask } from "velix/operation";
 
 /** 表示する内容。全体で 4 KB まで。 */
@@ -62,11 +62,11 @@ export const LiveActivities = {
 	list: (): DeviceTask<ActivityInfo[]> => callNative("liveActivities", "list"),
 	/** 状態の変化 (利用者が消したなど)。 */
 	onStateChange: (listener: (event: { id: string; state: ActivityState }) => void): (() => void) =>
-		onNativeEvent("liveActivities", "state", listener),
+		onHeldEvent("liveActivities", "state", listener),
 	/** サーバーから更新するための 16 進のトークン。 */
 	onPushToken: (listener: (event: { id: string; token: string }) => void): (() => void) =>
-		onNativeEvent("liveActivities", "pushToken", listener),
+		onHeldEvent("liveActivities", "pushToken", listener),
 	/** サーバーから開始するためのトークン (iOS 17.2 以降)。 */
 	onPushToStartToken: (listener: (event: { token: string }) => void): (() => void) =>
-		onNativeEvent("liveActivities", "pushToStartToken", listener),
+		onHeldEvent("liveActivities", "pushToStartToken", listener),
 };

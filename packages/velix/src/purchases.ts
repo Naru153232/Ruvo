@@ -1,5 +1,5 @@
 // アプリ内課金 (iOS の StoreKit 2)。
-import { callNative, fromMillis, mapTask, nativeAvailable, onNativeEvent, promptNative } from "velix/native";
+import { callNative, fromMillis, mapTask, nativeAvailable, onHeldEvent, promptNative } from "velix/native";
 import type { DeviceTask } from "velix/operation";
 
 export type ProductType = "consumable" | "nonConsumable" | "autoRenewable" | "nonRenewable" | "unknown";
@@ -88,7 +88,7 @@ export const Purchases = {
 		mapTask(promptNative<RawTransaction[]>("purchases", "restore"), (list) => list.map(toTransaction)),
 	/** OS の購読の管理画面を開く。押下の中で呼ぶ。 */
 	manageSubscriptions: (): DeviceTask<void> => promptNative("purchases", "manageSubscriptions"),
-	/** 購入画面の外で確定した取引 (保留の承認、ほかの端末、更新)。 */
+	/** 購入画面の外で確定した取引 (保留の承認、ほかの端末、更新、前回閉じなかった取引)。 */
 	onTransaction: (listener: (transaction: Transaction) => void): (() => void) =>
-		onNativeEvent<RawTransaction>("purchases", "transaction", (raw) => listener(toTransaction(raw))),
+		onHeldEvent<RawTransaction>("purchases", "transaction", (raw) => listener(toTransaction(raw))),
 };

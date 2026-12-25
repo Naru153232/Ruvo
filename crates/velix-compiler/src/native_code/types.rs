@@ -4,6 +4,16 @@ use super::NativeLanguage;
 
 /// `<`、`(`、`[`、`{` の中を除いて、`separator` で分ける。
 pub(super) fn split(text: &str, separator: char) -> Vec<&str> {
+	pieces(text, separator, true)
+}
+
+/// 式の並びを分ける。`1 << 2` の `<` は括弧ではない。
+pub(super) fn split_values(text: &str, separator: char) -> Vec<&str> {
+	pieces(text, separator, false)
+}
+
+/// 括弧の中を除いて分ける。`angles` なら `<` と `>` も括弧とみなす。
+fn pieces(text: &str, separator: char, angles: bool) -> Vec<&str> {
 	let mut parts = Vec::new();
 	let mut depth = 0usize;
 	let mut start = 0;
@@ -11,6 +21,7 @@ pub(super) fn split(text: &str, separator: char) -> Vec<&str> {
 
 	for (index, letter) in text.char_indices() {
 		match letter {
+			'<' | '>' if !angles => {}
 			'<' | '(' | '[' | '{' => depth += 1,
 			// `->` は括弧ではない。
 			'>' if before == '-' => {}
