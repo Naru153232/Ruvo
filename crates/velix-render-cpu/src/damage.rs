@@ -6,12 +6,12 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use velix_platform::{Brush, Command, ImageId, RoundedRect, Scene};
+use velix_platform::{Brush, Command, Filter, ImageId, RoundedRect, Scene};
 use vello_cpu::kurbo::Affine;
 
 use crate::bounds::{Area, Fonts, cover};
-use crate::filters;
 use crate::shapes::{affine, rect};
+use crate::workspace::{Workspace, closing};
 
 /// 命令の数が違うときに、対応する命令を探す距離。
 const REACH: usize = 32;
@@ -51,13 +51,9 @@ pub struct Survey {
 /// まだ閉じていない `Push*`。
 struct Group {
 	index: usize,
-	/// 不透明度と効果なら、[`Survey::marks`] の中の番号。
+	/// 不透明度なら、[`Survey::marks`] の中の番号。
 	mark: Option<usize>,
 	area: Area,
-	/// 効果で中身の外へ広がる画素の数。
-	reach: u16,
-	/// 広げた範囲の上限。
-	limit: Area,
 }
 
 /// 命令を順にたどる途中の状態。
@@ -72,19 +68,10 @@ impl Survey {
 	/// 命令ごとの範囲と、効いている状態を調べる。
 	pub fn new(scene: &Scene, size: (u16, u16), fonts: &mut Fonts) -> Self {
 		let whole = Area::whole(size);
-		let mut walk = Walk {
-			survey: Self {
-				areas: vec![Area::default(); scene.commands.len()],
-				marks: Vec::new(),
-			},
-			transforms: vec![Affine::scale(scene.scale.into())],
-			clips: Vec::new(),
-			groups: Vec::new(),
-		};
+		let base = Affine::scale(scene.scale.into());
+		let mut walk = Walk::new(scene.commands.len(), base);
 
-		for (index, command) in scene.commands.iter().enumerate() {
-			walk.command(index, command, whole, fonts);
-		}
+		walk.run(&scene.commands, whole, fonts);
 
 		// 見えない命令は、画面のどの画素も変えない。
 		walk.survey.marks.retain(|mark| !mark.area.is_empty());
@@ -92,7 +79,70 @@ impl Survey {
 	}
 }
 
+/// 命令が触れる画素をすべて含む範囲を返す。`transform` は一番外側の変形。
+pub fn extent(commands: &[Command], transform: Affine, whole: Area, fonts: &mut Fonts) -> Area {
+	let mut walk = Walk::new(commands.len(), transform);
+
+	walk.run(commands, whole, fonts);
+	// 閉じていないまとまりも数える。
+	(walk.survey.marks.iter()).fold(Area::default(), |all, mark| all.union(&mark.area))
+}
+
 impl Walk {
+	/// 何も調べていない状態で始める。
+	fn new(count: usize, transform: Affine) -> Self {
+		Self {
+			survey: Survey {
+				areas: vec![Area::default(); count],
+				marks: Vec::new(),
+			},
+			transforms: vec![transform],
+			clips: Vec::new(),
+			groups: Vec::new(),
+		}
+	}
+
+	/// 命令を順に調べる。
+	fn run(&mut self, commands: &[Command], whole: Area, fonts: &mut Fonts) {
+		let mut index = 0;
+
+		while index < commands.len() {
+			if let Command::PushFilter(filters) = &commands[index] {
+				index = self.filter(commands, index, filters, whole, fonts) + 1;
+				continue;
+			}
+
+			self.command(index, &commands[index], whole, fonts);
+			index += 1;
+		}
+	}
+
+	/// 効果をかけるまとまりを調べ、閉じる命令の番号を返す。
+	///
+	/// 効果のある画面はいつも全体を描くので、比べる対象には、まとまりだけを加える。
+	fn filter(
+		&mut self,
+		commands: &[Command],
+		start: usize,
+		filters: &[Filter],
+		whole: Area,
+		fonts: &mut Fonts,
+	) -> usize {
+		let end = closing(commands, start);
+		let last = end.min(commands.len() - 1);
+		let transform = self.transforms.last().copied().unwrap_or_default();
+		let limit = self.clips.last().map_or(whole, |clip| clip.area);
+		let inner = &commands[start + 1..end];
+		let area = Workspace::new(inner, filters, transform, limit, fonts)
+			.map_or(Area::default(), |space| space.shown);
+
+		self.survey.areas[start..=last].fill(area);
+		self.grow(area);
+		self.mark(start, Affine::IDENTITY, None, area);
+		self.mark(last, Affine::IDENTITY, None, area);
+		last
+	}
+
 	/// 命令を1つ調べる。
 	fn command(&mut self, index: usize, command: &Command, whole: Area, fonts: &mut Fonts) {
 		let transform = self.transforms.last().copied().unwrap_or_default();
@@ -120,22 +170,6 @@ impl Walk {
 				self.open(index, Some(mark));
 			}
 			Command::PopOpacity => {
-				let area = self.close(index);
-
-				self.mark(index, Affine::IDENTITY, None, area);
-			}
-			Command::PushFilter(filters) => {
-				let mark = self.mark(index, Affine::IDENTITY, None, Area::default());
-				let limit = self.clips.last().map_or(whole, |clip| clip.area);
-
-				self.open(index, Some(mark));
-
-				if let Some(group) = self.groups.last_mut() {
-					group.reach = filters::reach(filters, transform) as u16;
-					group.limit = limit;
-				}
-			}
-			Command::PopFilter => {
 				let area = self.close(index);
 
 				self.mark(index, Affine::IDENTITY, None, area);
@@ -188,20 +222,14 @@ impl Walk {
 			index,
 			mark,
 			area: Area::default(),
-			reach: 0,
-			limit: Area::default(),
 		});
 	}
 
 	/// まとまりを終え、中身全体の範囲を返す。
 	fn close(&mut self, index: usize) -> Area {
-		let Some(mut group) = self.groups.pop() else {
+		let Some(group) = self.groups.pop() else {
 			return Area::default();
 		};
-
-		if group.reach > 0 && !group.area.is_empty() {
-			group.area = group.area.widen(group.reach).intersect(&group.limit);
-		}
 
 		self.survey.areas[group.index] = group.area;
 		self.survey.areas[index] = group.area;

@@ -96,6 +96,18 @@ impl Area {
 		}
 	}
 
+	/// `across` と `down` だけずらす。はみ出す部分は切り取る。
+	pub(crate) fn shifted(&self, across: i32, down: i32) -> Self {
+		let moved = |at: u16, by: i32| (i32::from(at) + by).clamp(0, u16::MAX.into()) as u16;
+
+		Self {
+			left: moved(self.left, across),
+			top: moved(self.top, down),
+			right: moved(self.right, across),
+			bottom: moved(self.bottom, down),
+		}
+	}
+
 	/// 画素を共有するかを返す。
 	pub(crate) fn touches(&self, other: &Self) -> bool {
 		!self.intersect(other).is_empty()

@@ -335,3 +335,55 @@ fn drop_shadow_uses_the_deviation_and_the_transform() {
 
 	assert!((205..=225).contains(&level), "{level}");
 }
+
+/// 画面の外や切り抜いた部分の中身からも、影とぼかしが届く。
+#[test]
+fn filters_read_content_outside_the_view() {
+	let filter = |filter: Filter| Command::PushFilter(vec![filter]);
+	let shadow = |x: f32| Filter::DropShadow {
+		x,
+		y: 0.0,
+		blur: 0.0,
+		color: Color::BLACK,
+	};
+	let left = draw(
+		1.0,
+		vec![
+			filter(shadow(8.0)),
+			black(-6.0, 2.0, 4.0, 4.0),
+			Command::PopFilter,
+		],
+	);
+
+	assert_eq!((left(1, 3), left(2, 3)), (WHITE, BLACK));
+	assert_eq!((left(5, 5), left(6, 3)), (BLACK, WHITE));
+
+	// 影も切り抜きの外には出ない。まとまりは入れ子にできる。
+	let clipped = draw(
+		1.0,
+		vec![
+			Command::PushClip(Rect::new(4.0, 0.0, 4.0, 10.0).into()),
+			filter(shadow(3.0)),
+			filter(shadow(3.0)),
+			black(0.0, 2.0, 3.0, 4.0),
+			Command::PopFilter,
+			Command::PopFilter,
+			Command::PopClip,
+		],
+	);
+
+	assert_eq!((clipped(3, 3), clipped(4, 3)), (WHITE, BLACK));
+	assert_eq!((clipped(7, 3), clipped(8, 3)), (BLACK, WHITE));
+
+	// 画面を覆う四角の縁は外にあり、にじみだけが画面に入る。
+	let soft = draw(
+		1.0,
+		vec![
+			filter(Filter::Blur(2.0)),
+			black(-20.0, -20.0, 19.0, 50.0),
+			Command::PopFilter,
+		],
+	);
+
+	assert!(soft(0, 5)[0] < 230 && soft(9, 5)[0] == 255);
+}
