@@ -130,7 +130,9 @@ define_class!(
 			window.setRootViewController(Some(&controller));
 			*self.ivars().borrow_mut() = Some(Screen { window: window.clone(), controller });
 			// 停止中のアプリをリンクで開いたときは、ここにだけ届く。
-			self.open_links(&options.URLContexts());
+			if let Some(contexts) = url_contexts(options) {
+				self.open_links(&contexts);
+			}
 			#[cfg(feature = "notifications")]
 			if let Some(controller) = self.controller() {
 				controller.watch_notifications();
@@ -181,6 +183,17 @@ define_class!(
 
 	unsafe impl UIWindowSceneDelegate for SceneDelegate {}
 );
+
+/// 起動のきっかけになったリンクを返す。
+///
+/// UIKit のヘッダーでは nil にならない宣言だが、リンクなしの起動で nil が返ることがある。
+/// 生成された `URLContexts()` は nil で panic するため、nil を許す型で受け取る。
+fn url_contexts(options: &UISceneConnectionOptions) -> Option<Retained<NSSet<UIOpenURLContext>>> {
+	// SAFETY: URLContexts は引数のない取得用メソッドで、UIOpenURLContext の NSSet か nil を返す。
+	// options は接続の処理中は有効で、MainThreadOnly の型なのでメインスレッドに限られる。
+	// 戻り値は Retained が保持し、options より長く使っても無効にならない。
+	unsafe { msg_send![options, URLContexts] }
+}
 
 impl SceneDelegate {
 	/// 表示中の画面を返す。
