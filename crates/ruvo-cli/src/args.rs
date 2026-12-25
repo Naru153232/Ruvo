@@ -66,7 +66,7 @@ pub enum Command {
 		#[arg(long)]
 		check: bool,
 	},
-	/// 生成したプロジェクトの types/ruvo をこの CLI の SDK に合わせる
+	/// 生成したプロジェクトの SDK（node_modules/ruvo）をこの CLI の版に合わせる
 	Upgrade {
 		#[arg(long, default_value = ".")]
 		root: PathBuf,

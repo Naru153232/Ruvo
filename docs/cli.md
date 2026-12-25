@@ -9,7 +9,7 @@
 | `ruvo create my-app` | 新規フォルダに TSX、CSS、SDK 型、厳格な tsconfig、package.json を生成する |
 | `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo create my-app` を呼ぶ（npm への公開前は使えない） |
 | `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリを置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
-| `ruvo upgrade` | 生成記録と一致する `types/ruvo` をこの CLI の版に合わせる。CLI 本体、npm パッケージ、アプリの実装は変更しない |
+| `ruvo upgrade` | 生成記録と一致する SDK（`node_modules/ruvo`、以前のプロジェクトは `types/ruvo`）をこの CLI の版に合わせる。CLI 本体、`package.json`、アプリの実装は変更しない |
 | `ruvo version` | 実行中のバージョンを表示する |
 | `ruvo doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
 | `ruvo devices ios --json` | 端末名と識別子を列挙する。android では AVD 名、引数なしでは両方を調べる |

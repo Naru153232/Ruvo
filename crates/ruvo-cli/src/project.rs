@@ -14,6 +14,10 @@ const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 const DECLARATIONS: &str = include_str!("../../../examples/counter/src/ruvo.d.ts");
 const CSS: &str = include_str!("../template/App.css");
 const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
+/// アプリ内で SDK を置く場所。
+const PACKAGE_DIR: &str = "node_modules/ruvo";
+/// 以前の版が型を置いていた場所。
+const LEGACY_DIR: &str = "types/ruvo";
 
 /// パスの末尾だけをアプリ名とし、Windows でも利用できる名前に限定する。
 fn name_of(root: &Path) -> Result<&str> {
@@ -41,7 +45,7 @@ fn name_of(root: &Path) -> Result<&str> {
 	Ok(name)
 }
 
-/// 既存のディレクトリやリンクは上書きしない。生成した型情報は IDE からも直接参照できる。
+/// 既存のディレクトリやリンクは上書きしない。部品と型は node_modules/ruvo から IDE も参照する。
 pub fn create(root: &Path, source: &Path) -> Result<()> {
 	let name = name_of(root)?;
 
@@ -62,7 +66,7 @@ pub fn init(root: &Path, source: &Path) -> Result<()> {
 
 	ensure!(root.is_dir(), "ディレクトリを指定してください");
 
-	for name in ["src", "types", "tsconfig.json", "package.json"] {
+	for name in ["src", "tsconfig.json", "package.json"] {
 		match root.join(name).symlink_metadata() {
 			Err(err) if err.kind() == std::io::ErrorKind::NotFound => (),
 			Ok(_) => bail!("{name} は既にあります。既存のファイルは上書きしません"),
@@ -75,14 +79,14 @@ pub fn init(root: &Path, source: &Path) -> Result<()> {
 	populate(&root, name, source)
 }
 
-/// 新しいプロジェクトのアプリと SDK の型を同じ版から生成する。
+/// 新しいプロジェクトのアプリと npm パッケージ `ruvo` の依存を同じ版で生成する。
 fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	fs::create_dir(root.join("src"))?;
-	fs::create_dir(root.join("types"))?;
-	let config = CONFIG.replace("../../packages/ruvo/src/", "./types/ruvo/");
+	let config = CONFIG.replace("../../packages/ruvo/src/", "./node_modules/ruvo/src/");
 	let package = format!(
-		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
-		name.to_ascii_lowercase()
+		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"dependencies\": {{\n\t\t\"ruvo\": \"{}\"\n\t}},\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
+		name.to_ascii_lowercase(),
+		env!("CARGO_PKG_VERSION")
 	);
 
 	// リポジトリ内の文書への相対リンクは、作成先では辿れないため文字だけにする。
@@ -108,7 +112,11 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		File::create_new(root.join(file))?.write_all(text.as_bytes())?;
 	}
 
-	write_sdk(root)?;
+	// 先に npm install していた場合は、そちらをそのまま使う。
+	if root.join("node_modules/ruvo").symlink_metadata().is_err() {
+		write_sdk(root, PACKAGE_DIR)?;
+	}
+
 	println!("{} を作成しました。", root.display());
 
 	crate::doctor::report_missing(root, source);
@@ -295,36 +303,76 @@ fn validate(
 }
 
 /// 配布物と同じ一括置換を使い、型の一部だけが新しくなる状態を避ける。
-fn write_sdk(root: &Path) -> Result<()> {
-	let output = crate::output::Output::new(root, Path::new("types/ruvo"))?;
+///
+/// `npm install` の前でもエディターと型検査が動くように、CLI に埋め込んだ SDK を
+/// npm の `ruvo` と同じ構成で置く。
+fn write_sdk(root: &Path, relative: &str) -> Result<()> {
+	let output = crate::output::Output::new(root, Path::new(relative))?;
 	let stage = output.staging();
+	// 以前の構成（types/ruvo）はソースを直下に、npm の構成は src/ に置く。
+	let sources = if relative == PACKAGE_DIR {
+		stage.join("src")
+	} else {
+		stage.clone()
+	};
 
 	fs::create_dir(&stage)?;
+
+	if relative == PACKAGE_DIR {
+		fs::create_dir(&sources)?;
+		fs::write(
+			stage.join("package.json"),
+			include_str!("../../../packages/ruvo/package.json"),
+		)?;
+	}
+
 	fs::write(
-		stage.join("config.ts"),
+		sources.join("config.ts"),
 		include_str!("../../../packages/ruvo/src/config.ts"),
 	)?;
 
 	for (_, file, text) in ruvo_compiler::SDK_SOURCES {
-		File::create_new(stage.join(file))?.write_all(text.as_bytes())?;
+		File::create_new(sources.join(file))?.write_all(text.as_bytes())?;
 	}
 
 	output.publish()?;
 	Ok(())
 }
 
-/// インストール済み CLI とアプリの型をそろえる。アプリの実装や npm の依存には触れない。
+/// package.json が npm の `ruvo` に依存しているか調べる。
+fn depends_on_package(root: &Path) -> bool {
+	fs::read_to_string(root.join("package.json"))
+		.ok()
+		.and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+		.is_some_and(|package| package["dependencies"]["ruvo"].is_string())
+}
+
+/// インストール済み CLI とアプリの型をそろえる。アプリの実装や package.json には触れない。
 pub fn upgrade(root: &Path) -> Result<()> {
 	let root = root.canonicalize()?;
+	let version = env!("CARGO_PKG_VERSION");
 
 	ensure!(
-		root.join("tsconfig.json").is_file() && root.join("types/.ruvo.ruvo-sha256").is_file(),
-		"このプロジェクトには SDK の生成記録がありません。ruvo create / init で作成したプロジェクトを指定してください"
+		root.join("tsconfig.json").is_file(),
+		"tsconfig.json がありません。ruvo create / init で作成したプロジェクトを指定してください"
 	);
-	write_sdk(&root)?;
+
+	// types/ruvo を持つ以前のプロジェクトは、同じ場所を更新する。
+	if root.join("types/.ruvo.ruvo-sha256").is_file() {
+		write_sdk(&root, LEGACY_DIR)?;
+		println!("types/ruvo を SDK {version} に更新しました");
+		return Ok(());
+	}
+
+	ensure!(
+		depends_on_package(&root),
+		"package.json の依存に ruvo がありません。ruvo create / init で作成したプロジェクトを指定してください"
+	);
+	write_sdk(&root, PACKAGE_DIR).with_context(|| {
+		format!("npm で入れた ruvo は置き換えません。npm install ruvo@{version} を実行してください")
+	})?;
 	println!(
-		"types/ruvo を SDK {} に更新しました",
-		env!("CARGO_PKG_VERSION")
+		"node_modules/ruvo を SDK {version} に更新しました。package.json の ruvo も {version} にしてください"
 	);
 	Ok(())
 }

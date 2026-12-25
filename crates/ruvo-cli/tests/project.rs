@@ -27,8 +27,8 @@ fn template_is_portable_and_never_overwritten() {
 	for file in [
 		"src/App.tsx",
 		"src/App.css",
-		"types/ruvo/index.ts",
-		"types/ruvo/jsx-runtime.ts",
+		"node_modules/ruvo/src/index.ts",
+		"node_modules/ruvo/src/jsx-runtime.ts",
 	] {
 		assert!(root.join(file).is_file(), "{file}");
 	}
@@ -131,7 +131,7 @@ fn init_preserves_existing_files() {
 	let first = run(root, &["init"]);
 
 	assert!(first.status.success(), "{first:?}");
-	assert!(root.join("types/ruvo/config.ts").is_file());
+	assert!(root.join("node_modules/ruvo/src/config.ts").is_file());
 	assert!(root.join("src/App.tsx").is_file());
 	assert_eq!(
 		fs::read_to_string(root.join(".gitignore")).unwrap(),
@@ -158,7 +158,7 @@ fn init_rejects_conflicts_before_writing() {
 	fs::write(root.join("package.json"), "{}").unwrap();
 	assert!(!run(root, &["init"]).status.success());
 	assert!(!root.join("src").exists());
-	assert!(!root.join("types").exists());
+	assert!(!root.join("node_modules").exists());
 	assert!(!root.join("tsconfig.json").exists());
 }
 
@@ -207,7 +207,7 @@ fn upgrade_only_generated_sdk() {
 		fs::read_to_string(root.join("src/App.tsx")).unwrap(),
 		"アプリ側の編集"
 	);
-	let sdk = root.join("types/ruvo/index.ts");
+	let sdk = root.join("node_modules/ruvo/src/index.ts");
 
 	fs::write(&sdk, "手元の型").unwrap();
 	assert!(!run(root, &["upgrade"]).status.success());
