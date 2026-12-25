@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use velix_compiler::NativeLanguage;
 
-use crate::native::{self, NativeCode, swift};
+use crate::native::{self, NativeCode, reuse, swift};
 use crate::package::{CompiledApp, escape};
 
 /// Swift の機能が使える最も古い iOS。ActivityKit などの新しい API は弱く結び付ける。
@@ -300,20 +300,17 @@ fn compile(files: &[PathBuf], macos: bool, device: bool, live: bool, library: &P
 			format!("{arch}-apple-ios{IOS_VERSION}-simulator"),
 		)
 	};
-	let mut command = Command::new("xcrun");
+	let mut options: Vec<&str> = vec!["-O", "-target", &target, "-emit-library"];
 
-	command
-		.args(["--sdk", sdk, "swiftc", "-O", "-target", &target])
-		.args(["-emit-library", "-parse-as-library"])
-		.args(["-module-name", swift::MODULE]);
+	options.extend(["-parse-as-library", "-module-name", swift::MODULE]);
 
 	if live {
 		// iOS 16 より前の端末でも、ライブラリ全体は開けるようにする。
-		command.args(["-Xlinker", "-weak_framework", "-Xlinker", "ActivityKit"]);
+		options.extend(["-Xlinker", "-weak_framework", "-Xlinker", "ActivityKit"]);
 	}
 
 	if device {
-		command.args([
+		options.extend([
 			"-Xlinker",
 			"-install_name",
 			"-Xlinker",
@@ -321,8 +318,33 @@ fn compile(files: &[PathBuf], macos: bool, device: bool, live: bool, library: &P
 		]);
 	}
 
-	command.arg("-o").arg(library).args(files);
-	native::compile(&mut command, "Xcode をインストールしてください")
+	let name = library
+		.file_name()
+		.context("ライブラリの名前がありません")?;
+	let folder = library
+		.parent()
+		.context("ライブラリの置き場所がありません")?;
+	let mut key = reuse::Key::new()?;
+
+	key.apple(sdk)?;
+	key.feed(options.join("\n"));
+	key.feed(name.as_encoded_bytes());
+
+	for file in files {
+		key.file(file)?;
+	}
+
+	reuse::reuse("swift", key, folder, |stage| {
+		let mut command = Command::new("xcrun");
+
+		command
+			.args(["--sdk", sdk, "swiftc"])
+			.args(&options)
+			.arg("-o")
+			.arg(stage.join(name))
+			.args(files);
+		native::compile(&mut command, "Xcode をインストールしてください")
+	})
 }
 
 /// 機能ごとの OS への申告。利用目的の説明は permissions.rs が書く。

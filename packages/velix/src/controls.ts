@@ -173,6 +173,13 @@ export const Icon: Component<IconProps> = (props) => {
 	});
 };
 
+/** 小数点より後ろの桁数を返す。 */
+function decimals(value: number): number {
+	const [digits = "", exponent = "0"] = String(value).split("e");
+
+	return Math.max((digits.split(".")[1]?.length ?? 0) - Number(exponent), 0);
+}
+
 /** 範囲の中の値を、押す、ドラッグする、矢印キーで選ぶ。 */
 export const Slider: Component<SliderProps> = (props) => {
 	const { value, min = 0, max = 100, step = 1, onChange, disabled, ...rest } = props;
@@ -187,6 +194,22 @@ export const Slider: Component<SliderProps> = (props) => {
 
 	const span = max > min ? max - min : 0;
 	const unit = step > 0 ? step : 1;
+	const digits = Math.min(Math.max(decimals(min), decimals(unit)), 100);
+
+	/** 下限から数えた段。小数の誤差で段の少し横にある値は、その段とみなす。 */
+	const steps = (distance: number): number => {
+		const count = distance / unit;
+		const nearest = Math.round(count);
+
+		return Math.abs(count - nearest) < 1e-9 * Math.max(nearest, 1) ? nearest : count;
+	};
+
+	/** 範囲に収まる最後の段。HTML の range と同じく、上限が段になければ上限には届かない。 */
+	const last = Math.floor(steps(span));
+
+	/** 段の値。0.1 の 3 段目が 0.30000000000000004 にならないよう、刻みの桁に丸める。 */
+	const at = (count: number): number =>
+		Number((min + Math.min(Math.max(count, 0), last) * unit).toFixed(digits));
 
 	/** 範囲に収める。数でなければ下限にする。 */
 	const clamp = (next: number): number =>
@@ -212,7 +235,7 @@ export const Slider: Component<SliderProps> = (props) => {
 
 		const ratio = Math.min(Math.max(event.offsetX / event.width, 0), 1);
 
-		change(min + Math.round((ratio * span) / unit) * unit);
+		change(at(Math.round(steps(ratio * span))));
 	};
 
 	/** ドラッグしているポインターが離れたら終える。 */
@@ -224,13 +247,17 @@ export const Slider: Component<SliderProps> = (props) => {
 
 	/** 矢印キーと支援技術の増減を処理する。 */
 	const press = (event: KeyEvent): void => {
+		const here = steps(now - min);
+		// 上限が段の間にあるときも、増やす操作で値を減らさない。
+		const up = Math.max(at(Math.floor(here) + 1), now);
+		const down = at(Math.ceil(here) - 1);
 		const moves: Record<string, number> = {
-			ArrowUp: now + unit,
-			ArrowRight: now + unit,
-			ArrowDown: now - unit,
-			ArrowLeft: now - unit,
+			ArrowUp: up,
+			ArrowRight: up,
+			ArrowDown: down,
+			ArrowLeft: down,
 			Home: min,
-			End: min + span,
+			End: at(last),
 		};
 		const next = moves[event.key];
 

@@ -13,7 +13,7 @@ use std::process::Command;
 use anyhow::{Context, Result};
 use velix_compiler::{NativeFunction, NativeLanguage, NativeShape, NativeSource, NativeType};
 
-use super::{NativeCode, compile, dependencies, guarded, same_file};
+use super::{NativeCode, compile, dependencies, guarded, reuse, same_file};
 use crate::config::Config;
 
 /// アプリが C++ のファイルを import しているか。
@@ -274,24 +274,83 @@ pub fn build(source: &Path, code: &NativeCode, library: &Path) -> Result<()> {
 	fs::copy(own.join("velix.h"), headers.join("velix.h"))?;
 	fs::copy(own.join("bridge.cpp"), work.path().join("bridge.cpp"))?;
 	files.push("bridge.cpp".to_owned());
-	let mut command = compiler(&headers, Path::new(output))?;
+	// 前処理にも同じ指定を使うので、外部ライブラリの指定を先にまとめる。
+	let mut extra = Vec::new();
+	let mut libraries = Vec::new();
 
 	// 外部ライブラリは、書いた Windows のアプリだけで取得する。
 	if cfg!(windows) {
 		let list = Config::load(&code.root)?.dependencies.windows;
 		let found = dependencies::windows(&code.root, &list, std::env::consts::ARCH)?;
 
-		for include in &found.includes {
-			command.arg("/I").arg(include);
+		for include in found.includes {
+			extra.push(std::ffi::OsString::from("/I"));
+			extra.push(include.into_os_string());
 		}
 
-		command.args(&found.libraries);
+		libraries = found.libraries;
 	}
 
-	compile(command.args(&files).current_dir(work.path()), HELP)?;
-	fs::copy(work.path().join(output), library)
-		.with_context(|| format!("{} を作れません", library.display()))?;
-	Ok(())
+	// 前処理の結果には、include した全てのヘッダーの中身が入る。場所を問わず変更を検出できる。
+	let mut key = reuse::Key::new()?;
+	let mut preprocess = compiler(&headers)?;
+
+	preprocess
+		.args(&extra)
+		.args(if cfg!(windows) {
+			&["/EP"][..]
+		} else {
+			&["-E", "-P"][..]
+		})
+		.args(&files)
+		.current_dir(work.path());
+	key.feed(format!("{preprocess:?}").replace(&format!("{:?}", work.path()), ""));
+	key.output(&mut preprocess, HELP)?;
+	key.feed(compiler_version(&headers)?);
+
+	for path in &libraries {
+		key.file(path)?;
+	}
+
+	let directory = library
+		.parent()
+		.context("ライブラリの置き場所がありません")?;
+
+	reuse::reuse("cpp", key, directory, |stage| {
+		let mut command = compiler(&headers)?;
+
+		command.args(&extra);
+		link(&mut command, Path::new(output));
+		command.args(&libraries);
+		compile(command.args(&files).current_dir(work.path()), HELP)?;
+		fs::copy(work.path().join(output), stage.join(output))
+			.with_context(|| format!("{} を作れません", library.display()))?;
+		Ok(())
+	})
+}
+
+/// コンパイラの版。cl.exe は引数なしで実行すると、標準エラーに版を出す。
+fn compiler_version(headers: &Path) -> Result<Vec<u8>> {
+	let mut command = compiler(headers)?;
+	let mut version = if cfg!(windows) {
+		let mut plain = Command::new(command.get_program());
+
+		plain.envs(
+			command
+				.get_envs()
+				.filter_map(|(name, value)| Some((name, value?))),
+		);
+		plain
+	} else {
+		command = Command::new(command.get_program());
+		command.arg("--version");
+		command
+	};
+	let result = version
+		.output()
+		.with_context(|| format!("コンパイラの版を確認できません。{HELP}"))?;
+
+	Ok([result.stdout, result.stderr].concat())
 }
 
 /// コンパイラがないときの案内。
@@ -305,15 +364,13 @@ const HELP: &str = if cfg!(windows) {
 ///
 /// 実行時ライブラリは dll に含め、利用者の PC に追加のインストールを求めない。
 #[cfg(windows)]
-fn compiler(headers: &Path, output: &Path) -> Result<Command> {
+fn compiler(headers: &Path) -> Result<Command> {
 	let mut command = find_msvc_tools::find_tool(std::env::consts::ARCH, "cl.exe")
 		.with_context(|| format!("cl.exe が見つかりません。{HELP}"))?
 		.to_command();
 	let mut include = std::ffi::OsString::from("/I");
-	let mut result = std::ffi::OsString::from("/Fe:");
 
 	include.push(headers);
-	result.push(output);
 	command
 		.args([
 			"/nologo",
@@ -328,14 +385,22 @@ fn compiler(headers: &Path, output: &Path) -> Result<Command> {
 			"/DUNICODE",
 			"/D_UNICODE",
 		])
-		.arg(include)
-		.arg(result);
+		.arg(include);
 	Ok(command)
+}
+
+/// 出力先の指定。
+#[cfg(windows)]
+fn link(command: &mut Command, output: &Path) {
+	let mut result = std::ffi::OsString::from("/Fe:");
+
+	result.push(output);
+	command.arg(result);
 }
 
 /// PATH にある標準の C++ コンパイラ。
 #[cfg(not(windows))]
-fn compiler(headers: &Path, output: &Path) -> Result<Command> {
+fn compiler(headers: &Path) -> Result<Command> {
 	let mut command = Command::new("c++");
 
 	command
@@ -348,8 +413,12 @@ fn compiler(headers: &Path, output: &Path) -> Result<Command> {
 			"-pthread",
 			"-I",
 		])
-		.arg(headers)
-		.arg("-o")
-		.arg(output);
+		.arg(headers);
 	Ok(command)
+}
+
+/// 出力先の指定。
+#[cfg(not(windows))]
+fn link(command: &mut Command, output: &Path) {
+	command.arg("-o").arg(output);
 }

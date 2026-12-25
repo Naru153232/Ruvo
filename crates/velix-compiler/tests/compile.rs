@@ -1011,3 +1011,47 @@ fn unusable_assets_are_reported() {
 
 	assert!(err.0[0].message.contains("8 MiB"), "{err}");
 }
+
+/// どのホストの JavaScript でも動くとは限らない構文は、実行時ではなく変換時に知らせる。
+#[test]
+fn accessor_fields_and_using_declarations_are_diagnosed() {
+	for (source, needle, line) in [
+		(
+			"export class A {\n\taccessor n = 1;\n}\n",
+			"accessor フィールド",
+			2,
+		),
+		(
+			"export function f(r: any) {\n\tusing x = r;\n\treturn x;\n}\n",
+			"using 宣言",
+			2,
+		),
+		(
+			"export async function f(r: any) {\n\n\tawait using x = r;\n\treturn x;\n}\n",
+			"using 宣言",
+			3,
+		),
+		(
+			"export function f(r: any) {\n\tfor (using x of r) {\n\t\tx.go();\n\t}\n}\n",
+			"using 宣言",
+			2,
+		),
+	] {
+		let dir = project(&[("main.ts", source)]);
+		let error = Compiler::new(dir.path(), "main.ts")
+			.build_all()
+			.unwrap_err();
+
+		assert_eq!(error.0.len(), 1, "{error}");
+		assert!(error.0[0].message.contains(needle), "{error}");
+		assert_eq!(error.0[0].line, Some(line), "{error}");
+	}
+
+	// 値を作らない宣言は、変換で消えるので使える。
+	let dir = project(&[(
+		"main.ts",
+		"export abstract class A {\n\tabstract accessor n: number;\n}\nexport const using = 1;\n",
+	)]);
+
+	Compiler::new(dir.path(), "main.ts").build_all().unwrap();
+}

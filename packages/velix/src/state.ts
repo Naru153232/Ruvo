@@ -4,7 +4,7 @@ import type { Computed, Source } from "velix/reactive";
 import { batch, runtime, schedule } from "velix/runtime";
 import type { Scope } from "velix/reactive";
 import type { Child, Component } from "velix/jsx-runtime";
-import type { Cleanup, EffectCell, Hooks, State, StateCell } from "velix/runtime";
+import type { Cleanup, EffectCell, Hooks, State, StateCell, Work } from "velix/runtime";
 
 // `key` 引数は compiler が変数名から付け、ファイル編集後の再評価でも state を引き継ぐ。
 
@@ -14,7 +14,7 @@ let current: {
 	next: Hooks;
 	index: number;
 	reloaded: boolean;
-	effects: Array<() => void>;
+	work: Work;
 	/** この部品の範囲。親をたどって Provider の値を探す。 */
 	scope: Scope | undefined;
 } | null = null;
@@ -68,10 +68,19 @@ export function renderingScope(): Scope | undefined {
 	return current?.scope;
 }
 
+/**
+ * `key` の値を置く名前を、描画中の部品の中で重ならないように決める。
+ * compiler は関数ごとにキーを付けるので、部品がほかの関数やカスタムフックを呼ぶと、
+ * 同じキーが一度の描画に何度も現れる。2 回目からは呼び出しの順の番号を足して分ける。
+ */
+function uniqueName(key: string): string {
+	return current!.next.has(key) ? `${key}#${current!.index++}` : key;
+}
+
 /** 描画中のコンポーネントの state。描画をまたいで保つ。 */
 function componentState(initial: unknown, key: string | undefined, lazy = false): StateCell {
 	const { previous, next, reloaded } = current!;
-	const name = key ?? `#${current!.index++}`;
+	const name = key === undefined ? `#${current!.index++}` : uniqueName(key);
 	const found = previous.get(name);
 	const kept = found?.kind === "state" && (!reloaded || found.initial === typeName(initial));
 	const cell = kept ? (found as StateCell) : createState(initial, lazy);
@@ -129,12 +138,34 @@ export function useState<T>(
  * compiler を通らないコードには `captured` がないため、描画のたびにも再実行する。
  */
 export function useEffect(effect: () => Cleanup, deps?: unknown[], captured?: unknown[]): void {
+	runHook(effect, deps, captured, false);
+}
+
+/**
+ * `ref` が決まった直後に、どの useEffect よりも先に実行する。ほかの部品の useEffect が
+ * 使う物を用意するときに使う。引数は useEffect と同じ。
+ */
+export function useLayoutEffect(
+	effect: () => Cleanup,
+	deps?: unknown[],
+	captured?: unknown[],
+): void {
+	runHook(effect, deps, captured, true);
+}
+
+/** useEffect と useLayoutEffect の本体。 */
+function runHook(
+	effect: () => Cleanup,
+	deps: unknown[] | undefined,
+	captured: unknown[] | undefined,
+	layout: boolean,
+): void {
 	if (deps) {
-		hookEffect(effect, deps);
+		hookEffect(effect, deps, layout);
 		return;
 	}
 
-	const cell = effectCell();
+	const cell = effectCell(layout);
 
 	cell.latest = effect;
 
@@ -159,7 +190,7 @@ export function useEffect(effect: () => Cleanup, deps?: unknown[], captured?: un
 }
 
 /** この描画の位置にある effect の入れ物を返す。なければ作る。 */
-function effectCell(): EffectCell {
+function effectCell(layout: boolean): EffectCell {
 	if (!current) {
 		throw new Error("velix: hooks can only be called while a component renders");
 	}
@@ -169,7 +200,7 @@ function effectCell(): EffectCell {
 	const cell: EffectCell =
 		found?.kind === "effect"
 			? found
-			: { kind: "effect", ran: false, deps: undefined, cleanup: undefined };
+			: { kind: "effect", ran: false, deps: undefined, cleanup: undefined, layout };
 
 	current.next.set(name, cell);
 	return cell;
@@ -184,24 +215,38 @@ function same(before: unknown[] | undefined, after: unknown[]): boolean {
 	);
 }
 
-/** 描画の後に、前の後処理を実行してから `start` を実行するように予約する。 */
+/**
+ * 描画の後に、前の後処理を実行してから `start` を実行するように予約する。
+ * ほかの部品の後処理もすべて終わってから始められるよう、段階を分ける。
+ */
 function scheduleEffect(cell: EffectCell, deps: unknown[] | undefined, start: () => Cleanup): void {
-	current!.effects.push(() => {
-		const errors: unknown[] = [];
+	/** 残っている後処理を一度だけ実行する。 */
+	const clean = (): void => {
 		const cleanup = cell.cleanup;
 
 		cell.cleanup = undefined;
+		cleanup?.();
+	};
+
+	if (cell.cleanup) {
+		current!.work.push([cell.layout ? "detach" : "cleanups", clean]);
+	}
+
+	current!.work.push([cell.layout ? "attach" : "effects", () => {
+		const errors: unknown[] = [];
+
 		cell.ran = true;
 		cell.deps = deps;
 
-		runAll([() => cleanup?.(), () => { cell.cleanup = start(); }], errors);
+		// 途中で呼ばれた render() が先に始めていれば、その後処理がまだ残っている。
+		runAll([clean, () => { cell.cleanup = start(); }], errors);
 		raise(errors);
-	});
+	}]);
 }
 
 /** 依存を指定した effect の本体。描画をまたいで保つ入れ物を返す。 */
-function hookEffect(effect: () => Cleanup, deps: unknown[]): EffectCell {
-	const cell = effectCell();
+function hookEffect(effect: () => Cleanup, deps: unknown[], layout = false): EffectCell {
+	const cell = effectCell(layout);
 
 	if (!cell.ran || !same(cell.deps, deps)) {
 		scheduleEffect(cell, deps, effect);
@@ -210,19 +255,19 @@ function hookEffect(effect: () => Cleanup, deps: unknown[]): EffectCell {
 	return cell;
 }
 
-/** コンポーネントを呼び出し、結果とその hooks を返す。 */
+/** コンポーネントを呼び出し、結果とその hooks を返す。描画の後の処理は `work` に加える。 */
 export function runComponent(
 	component: (props: any) => Child,
 	props: unknown,
 	previous: Hooks,
 	reloaded: boolean,
-	effects: Array<() => void>,
+	work: Work,
 	scope?: Scope,
 ): { rendered: Child; hooks: Hooks } {
 	const hooks: Hooks = new Map();
 	const outer = current;
 
-	current = { previous, next: hooks, index: 0, reloaded, effects, scope };
+	current = { previous, next: hooks, index: 0, reloaded, work, scope };
 
 	try {
 		return { rendered: component(props), hooks };
@@ -245,7 +290,7 @@ export function computed<T>(evaluate: () => T, key?: string): Computed<T> {
 		return createComputed(evaluate);
 	}
 
-	const name = `computed:${key}`;
+	const name = uniqueName(`computed:${key}`);
 	const found = current.reloaded ? undefined : current.previous.get(name);
 	const cell = found?.kind === "state" ? found : createState(createComputed(evaluate), false);
 

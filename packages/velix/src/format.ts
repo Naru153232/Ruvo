@@ -169,6 +169,14 @@ export function formatNumber(locale: string, value: number, options?: Intl.Numbe
 		return new Intl.NumberFormat(locale, options).format(value);
 	}
 
+	if (options?.style === "currency") {
+		if (!options.currency) {
+			throw new TypeError("velix: style が currency のときは currency を指定してください");
+		}
+
+		return plainCurrency(locale, value, options.currency, options);
+	}
+
 	const minimum = options?.minimumFractionDigits ?? 0;
 	const percent = options?.style === "percent";
 	const maximum = options?.maximumFractionDigits ?? Math.max(minimum, percent ? 0 : 3);
@@ -199,22 +207,38 @@ const SYMBOLS: Record<string, string> = {
 	USD: "$",
 };
 
-/** 金額を言語の書き方にする。 */
-export function formatCurrency(locale: string, value: number, currency: string): string {
-	if (typeof Intl !== "undefined" && Intl.NumberFormat) {
-		return new Intl.NumberFormat(locale, { style: "currency", currency }).format(value);
-	}
-
+/** Intl がないときの金額の書き方。 */
+function plainCurrency(
+	locale: string,
+	value: number,
+	currency: string,
+	options?: Intl.NumberFormatOptions,
+): string {
 	const language = locale.split(/[-_]/)[0]!.toLowerCase();
-	const digits = ["JPY", "KRW", "VND"].includes(currency) ? 0 : 2;
-	const amount = plainNumber(language, value, digits, digits);
-	const symbol = SYMBOLS[currency] ?? currency;
+	const code = currency.toUpperCase();
+	const digits = ["JPY", "KRW", "VND"].includes(code) ? 0 : 2;
+	// 片方だけを指定したときは、もう片方をそれに合わせる。
+	const maximum = options?.maximumFractionDigits
+		?? Math.max(digits, options?.minimumFractionDigits ?? 0);
+	const minimum = options?.minimumFractionDigits ?? Math.min(digits, maximum);
+	const grouping = options?.useGrouping !== false;
+	const amount = plainNumber(language, value, minimum, maximum, grouping);
+	const symbol = SYMBOLS[code] ?? code;
 
 	if (DOT_GROUP.includes(language) || SPACE_GROUP.includes(language)) {
 		return `${amount}\u00a0${symbol}`;
 	}
 
 	return amount.startsWith("-") ? `-${symbol}${amount.slice(1)}` : symbol + amount;
+}
+
+/** 金額を言語の書き方にする。 */
+export function formatCurrency(locale: string, value: number, currency: string): string {
+	if (typeof Intl !== "undefined" && Intl.NumberFormat) {
+		return new Intl.NumberFormat(locale, { style: "currency", currency }).format(value);
+	}
+
+	return plainCurrency(locale, value, currency);
 }
 
 /** 日付を言語の書き方にする。 */

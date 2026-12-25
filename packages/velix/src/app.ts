@@ -198,7 +198,8 @@ function dispatch(id: number, type: string, payload: any): true | undefined {
 			return;
 		}
 
-		let path = runtime.tree && pathTo(id, runtime.tree);
+		// 全体を囲む要素はアプリの要素ではないが、キーはアプリ全体の購読先に渡す。
+		let path = id === runtime.wrapper ? [] : runtime.tree && pathTo(id, runtime.tree);
 
 		if (!path) {
 			return;

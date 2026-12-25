@@ -13,7 +13,7 @@ export {
 	useCallback,
 	useContext,
 	useEffect,
-	useEffect as useLayoutEffect,
+	useLayoutEffect,
 	useMemo,
 	useReducer,
 	useRef,
@@ -128,13 +128,13 @@ export function useSyncExternalStore<T>(
 	return value;
 }
 
-/** 親が `ref` で呼べる操作を、子が決める。 */
+/** 親が `ref` で呼べる操作を、子が決める。どの部品の useEffect よりも先に渡す。 */
 export function useImperativeHandle<T>(
 	ref: Ref<T> | undefined,
 	create: () => T,
 	dependencies?: readonly unknown[],
 ): void {
-	hooks.useEffect(() => {
+	hooks.useLayoutEffect(() => {
 		if (!ref) {
 			return;
 		}
@@ -188,14 +188,34 @@ export function toChildArray(children: Child): Child[] {
 		: [children];
 }
 
+/** 子を順に渡して呼ぶ。React と同じく、入れ子の中も含めて null と真偽値も数え、null として渡す。 */
+function mapChildren<T>(children: Child, convert: (child: Child, index: number) => T): T[] {
+	// 子が一つもないときだけは、null を子として数えない。
+	if (children === null || children === undefined) {
+		return [];
+	}
+
+	const list = (Array.isArray(children) ? children : [children]).flat(Infinity as 1) as Child[];
+
+	return list.map((child, index) =>
+		convert(child === undefined || typeof child === "boolean" ? null : child, index));
+}
+
 /** 子の一覧を扱う関数。 */
 export const Children = {
 	toArray: toChildArray,
-	count: (children: Child): number => toChildArray(children).length,
+	count: (children: Child): number => mapChildren(children, () => null).length,
 	forEach: (children: Child, visit: (child: Child, index: number) => void): void =>
-		toChildArray(children).forEach(visit),
+		void mapChildren(children, visit),
 	map: <T>(children: Child, convert: (child: Child, index: number) => T): T[] =>
-		toChildArray(children).map(convert),
+		mapChildren(children, convert).flatMap((item, index) => {
+			if (item === null || item === undefined) {
+				return [];
+			}
+
+			// 空の結果を除いてもほかの子の state がずれないよう、元の位置を key にする。
+			return [isValidElement(item) && item.key === null ? { ...item, key: `.${index}` } : item];
+		}),
 	only: (children: Child): Child => {
 		if (!isValidElement(children)) {
 			throw new Error("velix: Children.only には要素を一つだけ渡してください");
@@ -222,7 +242,7 @@ const React = {
 	useEffect: hooks.useEffect,
 	useId,
 	useImperativeHandle,
-	useLayoutEffect: hooks.useEffect,
+	useLayoutEffect: hooks.useLayoutEffect,
 	useMemo: hooks.useMemo,
 	useReducer: hooks.useReducer,
 	useRef: hooks.useRef,

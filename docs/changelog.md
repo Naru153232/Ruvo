@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- 2 回目からのビルドを速くしました。型検査は変わった部分だけを調べ、アプリの C++、Java/Kotlin、Swift は入力が同じなら[前回の結果を使います](setup-and-cache.md)。
 - アプリが使う外部ライブラリ (Android の Maven、Windows の NuGet) を `dependencies` で指定できるようにしました。
 - ネイティブの関数の引数にコールバックを渡せるようにし、Kotlin の `suspend` と、Web のカスタム要素の部品 (`webElement`) に対応しました。
 - `Suspense`、`lazy()`、`createResource`、`useResource().read()`、`Skeleton` を追加。
@@ -9,6 +10,8 @@
 
 ### アプリを作る人向け
 
+- `export default` したカスタムフックや、普通の関数として呼んだ大文字の関数の `state` と `computed` が、呼び出し側や別の呼び出しと混ざらないようにしました。
+- 循環する `export *`、変換が使う内部の名前 (`__import` など) と同じ名前の宣言を、標準の TypeScript と同じように動かします。`accessor` フィールドと `using` は変換時のエラーになります。
 - `<svg>` と npm のアイコンの `width` と `height` が、親の幅に広がらず、指定した大きさになるようにしました。CSS で書いた大きさがあれば、そちらを優先します。
 - アプリの Java と Kotlin を Android 向けにビルドできない問題を直しました。
 - `src` に書いた Swift と Java/Kotlin の UI 部品を、[TSX の部品として使える](use/native-code.md#ネイティブの-ui-部品を-tsx-で使う)ようにしました。Windows は C++ の Win32 のコントロールを使えます。ビルド、テスト、実行は行っていません。

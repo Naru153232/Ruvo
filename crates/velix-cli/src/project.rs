@@ -231,10 +231,19 @@ fn validate(
 	// 型検査が読むので、ネイティブコードの宣言を先に用意する。
 	velix_compiler::write_native_types(&root)?;
 
+	// 前回の型検査の記録を使い、変わったファイルとその影響先だけを調べ直す。
+	// 記録の照合は TypeScript が行う。指定の違う lint とは別のファイルにする。
+	let record = root.join(".velix/cache").join(if flags.is_empty() {
+		"typecheck.tsbuildinfo"
+	} else {
+		"lint.tsbuildinfo"
+	});
 	// 型検査は別プロセスで進むので、先に起動して変換と重ねる。
 	let checker = typescript(&root, source)
 		.args(flags)
-		.args(["--noEmit", "--pretty", "false", "-p"])
+		.args(["--noEmit", "--incremental", "--tsBuildInfoFile"])
+		.arg(record)
+		.args(["--pretty", "false", "-p"])
 		.arg(config)
 		.stdout(Stdio::piped())
 		.spawn();

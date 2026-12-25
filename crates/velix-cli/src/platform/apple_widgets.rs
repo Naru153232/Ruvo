@@ -4,12 +4,13 @@
 //! 署名は内側から行うので、アプリ全体の署名より前に呼ぶ。
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
 use crate::config::{Widget, WidgetSize};
+use crate::native::reuse;
 use crate::package::{CompiledApp, escape};
 
 /// 拡張機能と、その中の実行ファイルの名前。
@@ -158,10 +159,10 @@ fn compile_library(target: &Target, swift: &Path, library: &Path, device: bool) 
 		fs::create_dir_all(folder)?;
 	}
 
-	let mut command = swiftc(target);
+	let mut options = Vec::new();
 
 	if device {
-		command.args([
+		options.extend([
 			"-Xlinker",
 			"-install_name",
 			"-Xlinker",
@@ -169,12 +170,39 @@ fn compile_library(target: &Target, swift: &Path, library: &Path, device: bool) 
 		]);
 	}
 
-	run(command
-		.args(["-emit-library", "-parse-as-library"])
-		.args(["-module-name", "VelixWidgetsBridge"])
-		.arg("-o")
-		.arg(library)
-		.arg(swift.join("Reload.swift")))
+	options.extend(["-emit-library", "-parse-as-library"]);
+	options.extend(["-module-name", "VelixWidgetsBridge"]);
+
+	cached_swiftc(target, &options, &[swift.join("Reload.swift")], library)
+}
+
+/// 同じ対象、指定、ソースで作った結果があれば使い回す。署名はコピーした後に行う。
+fn cached_swiftc(
+	target: &Target,
+	options: &[&str],
+	files: &[PathBuf],
+	output: &Path,
+) -> Result<()> {
+	let name = output.file_name().context("出力の名前がありません")?;
+	let folder = output.parent().context("出力の置き場所がありません")?;
+	let mut key = reuse::Key::new()?;
+
+	key.apple(target.sdk)?;
+	key.feed(&target.triple);
+	key.feed(options.join("\n"));
+	key.feed(name.as_encoded_bytes());
+
+	for file in files {
+		key.file(file)?;
+	}
+
+	reuse::reuse("swift-widgets", key, folder, |stage| {
+		run(swiftc(target)
+			.args(options)
+			.arg("-o")
+			.arg(stage.join(name))
+			.args(files))
+	})
 }
 
 /// 設定の一覧を持つ入口を作り、表示側と合わせて `.appex` にする。
@@ -199,28 +227,20 @@ fn build_extension(
 	let entry = work.join("VelixWidgetBundle.swift");
 
 	fs::write(&entry, entry_source(data.widgets, data.name, live))?;
-	let mut command = swiftc(target);
+	let mut options = vec!["-parse-as-library", "-application-extension"];
 
-	command
-		.args(["-parse-as-library", "-application-extension"])
-		.args(["-module-name", EXTENSION])
-		// 拡張機能は、OS の受け口から始める。
-		.args(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])
-		.arg("-o")
-		.arg(bin.join(EXTENSION))
-		.arg(&entry);
+	options.extend(["-module-name", EXTENSION]);
+	// 拡張機能は、OS の受け口から始める。
+	options.extend(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"]);
+	let mut files = vec![entry];
 
-	for name in SOURCES {
-		command.arg(swift.join(name));
-	}
+	files.extend(SOURCES.iter().map(|name| swift.join(name)));
 
 	if live {
-		for name in LIVE_SOURCES {
-			command.arg(native.join(name));
-		}
+		files.extend(LIVE_SOURCES.iter().map(|name| native.join(name)));
 	}
 
-	run(&mut command)?;
+	cached_swiftc(target, &options, &files, &bin.join(EXTENSION))?;
 	fs::write(contents.join("Info.plist"), info(data, macos, live))?;
 	Ok(())
 }

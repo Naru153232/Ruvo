@@ -3,7 +3,7 @@ import { onAppEvent } from "velix/app";
 import { jsx } from "velix/jsx-runtime";
 import type { Child, KeyEvent, VNode } from "velix/jsx-runtime";
 import { untracked } from "velix/reactive";
-import { state, useEffect, useState } from "velix/state";
+import { state, useEffect, useLayoutEffect, useState } from "velix/state";
 import { runtime } from "velix/runtime";
 import type { State } from "velix/runtime";
 import { connectHistory, initialPage } from "velix/history";
@@ -336,7 +336,8 @@ export function Router(props: RouterProps): VNode {
 	// 保存で宣言を取り除いたときだけ、使えなくなった履歴を解消する。
 	const current = valid ? present : first();
 
-	useEffect(() => {
+	// 画面の部品の最初の useEffect からも遷移できるよう、先に結び付ける。
+	useLayoutEffect(() => {
 		owner.routes = routes;
 		owner.prefixes = props.linkPrefixes ?? [];
 
@@ -345,7 +346,7 @@ export function Router(props: RouterProps): VNode {
 			nav.value = current;
 		}
 	});
-	useEffect(() => bind(owner, history), [owner, history]);
+	useLayoutEffect(() => bind(owner, history), [owner, history]);
 	useEffect(() => {
 		owner.keeper?.save(JSON.stringify(snapshot(current)));
 	}, [current, history]);
