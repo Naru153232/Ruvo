@@ -109,7 +109,7 @@ function verify(enabled: boolean, used: boolean): void {
 }
 
 try {
-	run(cli, "create", app);
+	run(cli, "init", app);
 	verify(true, true);
 	verify(false, true);
 	verify(true, false);

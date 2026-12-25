@@ -74,7 +74,7 @@ export function withApp(work: (app: App) => void): void {
 		});
 
 	try {
-		execFileSync(cli, ["create", project]);
+		execFileSync(cli, ["init", project]);
 
 		work({
 			write(source, css) {

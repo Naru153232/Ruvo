@@ -104,7 +104,7 @@ async function measure(name, file, before, after, lines, startRevision) {
 }
 
 try {
-	execFileSync(cli, ["create", project]);
+	execFileSync(cli, ["init", project]);
 	const options = process.argv.includes("--no-open") ? ["--no-open"] : [];
 
 	server = spawn(cli, ["dev", platform, "--root", project, ...options], {

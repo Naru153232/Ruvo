@@ -38,7 +38,7 @@ function check(depth: number, ...labels: string[]): void {
 }
 
 try {
-	execFileSync(cli, ["create", project], { stdio: "pipe" });
+	execFileSync(cli, ["init", project], { stdio: "pipe" });
 	check(200, "外側", "内側");
 	// 上限を超えた部分は消えるが、外側の表示は残る。
 	check(1000, "外側");

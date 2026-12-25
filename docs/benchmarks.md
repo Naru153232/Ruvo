@@ -73,7 +73,7 @@ done
 ## 3. アプリの起動と待機
 
 ```sh
-target/release/ruvo create target/bench-counter
+target/release/ruvo init target/bench-counter
 target/release/ruvo build macos --root target/bench-counter --optimize size
 node benchmarks/idle-macos.mjs target/bench-counter/dist/macos/Ruvo.app
 ```

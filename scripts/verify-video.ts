@@ -46,7 +46,7 @@ function inspect(app: string): Inspection {
 }
 
 try {
-	execFileSync(cli, ["create", "example"], { cwd: scratch, stdio: "inherit" });
+	execFileSync(cli, ["init", "example"], { cwd: scratch, stdio: "inherit" });
 	writeFileSync(join(project, "src/clip.mp4"), emptyMovie());
 
 	const playing = inspect(`import { View } from "ruvo";

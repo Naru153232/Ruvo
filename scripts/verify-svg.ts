@@ -61,7 +61,7 @@ function box(color: string, size = 100): Buffer {
 }
 
 try {
-	execFileSync(cli, ["create", project], { stdio: "pipe" });
+	execFileSync(cli, ["init", project], { stdio: "pipe" });
 	writeFileSync(source, svg(""));
 
 	const red = `<rect width="100" height="100" fill="#ff0000"/>`;

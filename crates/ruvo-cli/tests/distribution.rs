@@ -65,7 +65,7 @@ impl Sandbox {
 
 		let app = sandbox.app();
 
-		success(&sandbox.ruvo(&["create", app.to_str().unwrap()]));
+		success(&sandbox.ruvo(&["init", app.to_str().unwrap()]));
 		sandbox.write("src/App.tsx", APP);
 		sandbox.write("src/App.css", ".screen { gap: 4px; }\n");
 		sandbox.write(

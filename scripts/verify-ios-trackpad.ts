@@ -125,7 +125,7 @@ function configuration(): [string, string] {
 function prepare(root: string): string {
 	const app = join(root, "app");
 
-	run(cli, ["create", app]);
+	run(cli, ["init", app]);
 	writeFileSync(join(app, "src/App.tsx"), source);
 	writeFileSync(join(app, "ruvo.config.ts"),
 		"/** トラックパッドの検査だけに使う一時アプリ。 */\n" +

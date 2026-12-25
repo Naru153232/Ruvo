@@ -7,7 +7,7 @@ npm に公開する単位を 1 フォルダーずつ置きます。Rust の本�
 | `ruvo/` | `ruvo` | TypeScript の SDK と JSX ランタイム（`src/`）、`ruvo` コマンドの起動役（`bin/`） |
 | `create-ruvo/` | `create-ruvo` | `bun create ruvo` / `npm create ruvo` の入口（`bin/`） |
 
-アプリの雛形は `ruvo create`（`crates/ruvo-cli/src/project.rs`）の 1 か所だけで作ります。
+アプリの雛形は `ruvo init`（`crates/ruvo-cli/src/project.rs`）の 1 か所だけで作ります。
 
 ## npm への公開
 
@@ -19,6 +19,6 @@ npm に公開する単位を 1 フォルダーずつ置きます。Rust の本�
 | `@ruvodev/cli` | `ruvo` コマンドの起動役 |
 | `@ruvodev/cli-<OS>-<CPU>` | ビルド済みの本体。実行した PC の分だけを作る |
 
-`ruvo init` / `ruvo create` で作るアプリは `"ruvo": "npm:@ruvodev/core@<版>"` に依存します。CLI は公開前や `npm install` の前でも動くように、同じ中身を `node_modules/ruvo` に自分で置きます。
+`ruvo init` で作るアプリは `"ruvo": "npm:@ruvodev/core@<版>"` に依存します。CLI は公開前や `npm install` の前でも動くように、同じ中身を `node_modules/ruvo` に自分で置きます。
 
 Rust のソースは公開しません。`create-ruvo` はまだ公開しません（`"private": true`）。

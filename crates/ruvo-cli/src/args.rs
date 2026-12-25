@@ -22,8 +22,6 @@ pub struct Cli {
 /// サブコマンド。
 #[derive(Subcommand)]
 pub enum Command {
-	/// Create a Hello Ruvo project in a new folder
-	Create { name: PathBuf },
 	/// Create a Hello Ruvo project; without a name, use the current folder
 	Init {
 		/// Folder to create; if it exists, initialize inside it

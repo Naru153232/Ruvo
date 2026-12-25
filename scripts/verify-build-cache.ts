@@ -27,7 +27,7 @@ function check(): number | null {
 }
 
 try {
-	execFileSync("cargo", ["run", "--quiet", "--package", "ruvo-cli", "--", "create", app], {
+	execFileSync("cargo", ["run", "--quiet", "--package", "ruvo-cli", "--", "init", app], {
 		cwd: source,
 		stdio: "inherit",
 	});

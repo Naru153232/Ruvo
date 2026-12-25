@@ -20,7 +20,7 @@ fn run(dir: &Path, args: &[&str]) -> Output {
 fn template_is_portable_and_never_overwritten() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path().join("my-app");
-	let output = run(tmp.path(), &["create", "my-app"]);
+	let output = run(tmp.path(), &["init", "my-app"]);
 
 	assert!(output.status.success(), "{:?}", output.stderr);
 
@@ -53,7 +53,7 @@ fn template_is_portable_and_never_overwritten() {
 		include_str!("../template/App.ja.tsx")
 	);
 	fs::write(&app, "編集済み").unwrap();
-	assert!(!run(tmp.path(), &["create", "my-app"]).status.success());
+	assert!(!run(tmp.path(), &["init", "my-app"]).status.success());
 	assert_eq!(fs::read_to_string(app).unwrap(), "編集済み");
 }
 
@@ -77,7 +77,7 @@ fn template_follows_the_language() {
 		.current_dir(tmp.path())
 		.env_remove("RUVO_SOURCE")
 		.env("RUVO_LANG", "en")
-		.args(["create", "my-app"])
+		.args(["init", "my-app"])
 		.output()
 		.expect("CLI を起動できません");
 
@@ -105,10 +105,7 @@ fn reject_invalid_name() {
 		"my.app",
 		"a\nb",
 	] {
-		assert!(
-			!run(tmp.path(), &["create", name]).status.success(),
-			"{name}"
-		);
+		assert!(!run(tmp.path(), &["init", name]).status.success(), "{name}");
 	}
 
 	assert_eq!(tmp.path().read_dir().unwrap().count(), 0);

@@ -29,7 +29,7 @@ function failure(config: string, ...args: string[]): string {
 }
 
 try {
-	assert.equal(spawnSync(cli, ["create", app], { encoding: "utf8" }).status, 0);
+	assert.equal(spawnSync(cli, ["init", app], { encoding: "utf8" }).status, 0);
 	const id = 'appId: "dev.ruvo.verify.release"';
 
 	assert.match(failure("", "android", "--release"), /appId/);

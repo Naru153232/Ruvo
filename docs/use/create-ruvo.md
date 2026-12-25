@@ -1,6 +1,6 @@
 # 新しいアプリを作る (create-ruvo)
 
-npm に公開した後は、次のどちらかでアプリを作れるようにします。中身は `ruvo create my-app` と同じです。
+npm に公開した後は、次のどちらかでアプリを作れるようにします。中身は `ruvo init my-app` と同じです。
 
 ```sh
 bun create ruvo my-app

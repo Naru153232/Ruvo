@@ -44,4 +44,4 @@ ruvo test --root examples/location --expect いまの座標 --expect この環�
 
 ## 手元で変更する
 
-例の `tsconfig.json` はリポジトリの SDK を参照します。外に持ち出す場合は `ruvo create my-example` を実行し、作成先の `src` に必要な例の TSX と CSS をコピーしてください。
+例の `tsconfig.json` はリポジトリの SDK を参照します。外に持ち出す場合は `ruvo init my-example` を実行し、作成先の `src` に必要な例の TSX と CSS をコピーしてください。

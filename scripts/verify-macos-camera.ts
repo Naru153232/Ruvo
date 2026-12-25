@@ -44,7 +44,7 @@ function verify(name: string, expected: boolean): void {
 }
 
 try {
-	run(cli, "create", app);
+	run(cli, "init", app);
 	verify("unused", false);
 	cpSync("examples/camera/src", join(app, "src"), { recursive: true });
 	verify("camera", true);

@@ -379,7 +379,7 @@ pub fn upgrade(root: &Path) -> Result<()> {
 
 	ensure!(
 		root.join("tsconfig.json").is_file(),
-		"tsconfig.json is missing. Point to a project created with ruvo create / init"
+		"tsconfig.json is missing. Point to a project created with ruvo init"
 	);
 
 	// types/ruvo を持つ以前のプロジェクトは、同じ場所を更新する。
@@ -391,7 +391,7 @@ pub fn upgrade(root: &Path) -> Result<()> {
 
 	ensure!(
 		depends_on_package(&root),
-		"package.json does not depend on ruvo. Point to a project created with ruvo create / init"
+		"package.json does not depend on ruvo. Point to a project created with ruvo init"
 	);
 	write_sdk(&root, PACKAGE_DIR).with_context(|| {
 		format!(

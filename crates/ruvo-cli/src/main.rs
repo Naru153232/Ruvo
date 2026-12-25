@@ -104,7 +104,6 @@ fn run(cli: Cli) -> Result<()> {
 	};
 
 	match cli.command {
-		Command::Create { name } => return project::create(&name, &source),
 		Command::Clean {
 			root,
 			platform,

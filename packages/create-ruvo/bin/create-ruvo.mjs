@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `bun create ruvo` / `npm create ruvo` の入口。雛形は持たず、`ruvo create` をそのまま使う。
+// `bun create ruvo` / `npm create ruvo` の入口。雛形は持たず、`ruvo init` をそのまま使う。
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -48,7 +48,7 @@ if (!ruvo) {
 	process.exit(1);
 }
 
-const child = spawn(process.execPath, [ruvo, "create", name], { stdio: "inherit" });
+const child = spawn(process.execPath, [ruvo, "init", name], { stdio: "inherit" });
 
 child.on("error", (error) => {
 	console.error(`ruvo を起動できません: ${error.message}`);

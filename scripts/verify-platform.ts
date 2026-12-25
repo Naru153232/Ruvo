@@ -51,7 +51,7 @@ function inspect(): { styles: { id: string; css?: string }[] } {
 }
 
 try {
-	execFileSync(cli, ["create", project]);
+	execFileSync(cli, ["init", project]);
 	write("App.module.css", ".container { padding: 8px; }\n");
 	write("App.ios.module.css", ".container { padding: 16px; }\n");
 	write("App.desktop.module.css", ".wide { width: 400px; }\n");
