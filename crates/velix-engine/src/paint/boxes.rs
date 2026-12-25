@@ -12,7 +12,7 @@ const MAX_TILES: f32 = 8.0;
 const FAR: f32 = 1e6;
 
 /// 角丸の半径を、辺に収まるように縮めて返す。
-pub(super) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
+pub(crate) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
 	let radii = style.paint.radius.map(|radius| Size {
 		width: radius.resolve(rect.width).max(0.0),
 		height: radius.resolve(rect.height).max(0.0),
@@ -29,7 +29,7 @@ pub(super) fn inner_shape(style: &Style, rect: Rect) -> RoundedRect {
 /// 中身を切り抜く形を返す。切り抜かなければ `None`。
 ///
 /// 片方の軸だけを切り抜くときは、もう一方へ十分に広げ、CSS の仕様どおり角を丸めない。
-pub(super) fn clip_shape(style: &Style, rect: Rect) -> Option<RoundedRect> {
+pub(crate) fn clip_shape(style: &Style, rect: Rect) -> Option<RoundedRect> {
 	let inner = inner_shape(style, rect);
 	let Rect {
 		x,

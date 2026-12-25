@@ -1,6 +1,6 @@
 //! UIツリーから描画命令を作る。
 
-mod boxes;
+pub(crate) mod boxes;
 mod canvas;
 mod overlay;
 pub(crate) mod stacking;
