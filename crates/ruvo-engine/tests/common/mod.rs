@@ -37,6 +37,8 @@ pub struct Record {
 	pub released_images: Vec<ImageId>,
 	/// 端より先へ引けるホストとして動くか。
 	pub bounces: bool,
+	/// OS のガラスを表示できるホストとして動くか。
+	pub glass: bool,
 }
 
 /// 頼まれたことを記録するだけのホスト。
@@ -100,6 +102,10 @@ impl Platform for TestPlatform {
 	/// 編集中の文字が変わった知らせを数える。
 	fn text_input_changed(&mut self) {
 		self.0.borrow_mut().text_input_changes += 1;
+	}
+	/// OS のガラスを表示できるかは、テストが決める。
+	fn supports_glass(&self) -> bool {
+		self.0.borrow().glass
 	}
 	/// 架空の座標を返すテスト用ホスト。
 	fn supports_location(&self) -> bool {

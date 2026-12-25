@@ -59,8 +59,8 @@ export type GlassViewProps = ViewProps & {
 };
 
 /**
- * 後ろをぼかす半透明の面。Ruvo が描くので、どの OS でも子に部品を置ける。
- * OS の Liquid Glass そのものではない。
+ * 後ろをぼかす半透明の面。どの OS でも子に部品を置ける。
+ * iOS 26 以降は OS の Liquid Glass になり、ほかは Ruvo がぼかして描く。
  */
 export const GlassView: Component<GlassViewProps> = (props) => {
 	const { variant = "regular", tint, style, ...rest } = props;
@@ -74,7 +74,13 @@ export const GlassView: Component<GlassViewProps> = (props) => {
 			: { backgroundColor: tint, ...style };
 	}
 
-	return view(name, { ...rest, style: shown });
+	// data-glass を持つ要素は、iOS 26 以降で Engine が OS のガラスにする。
+	return view(name, {
+		...rest,
+		style: shown,
+		"data-glass": variant,
+		"data-tint": tint,
+	} as ViewProps);
 };
 
 /** 広い画面で中身の幅を抑えて中央に置く。 */

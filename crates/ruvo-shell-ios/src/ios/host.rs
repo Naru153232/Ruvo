@@ -9,6 +9,8 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use objc2_core_foundation::CFRetained;
+use objc2_core_graphics::CGImage;
 use objc2_foundation::NSLocale;
 use objc2_quartz_core::CALayer;
 #[cfg(feature = "development")]
@@ -161,6 +163,11 @@ impl Host {
 
 		surface::present(layer, &image);
 		true
+	}
+
+	/// [`Self::draw`] で描いた画面の、OS のガラスより手前の面を描く。ガラスがなければ None。
+	pub fn glass_top(&mut self) -> Option<CFRetained<CGImage>> {
+		surface::image(&mut self.renderer, self.engine.glass_layer()?)
 	}
 
 	/// 作り直せるものを捨てる。

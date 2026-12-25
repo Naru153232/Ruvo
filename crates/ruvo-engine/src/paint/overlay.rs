@@ -111,7 +111,8 @@ impl Stack {
 	}
 
 	/// 要素の中身の枠 `rect` に表示を重ねる。`screen` は画面全体。
-	pub fn add(&mut self, node: NodeId, content: OverlayContent, rect: Rect, screen: Rect) {
+	/// 画面に見えるかを返す。
+	pub fn add(&mut self, node: NodeId, content: OverlayContent, rect: Rect, screen: Rect) -> bool {
 		let frame = bounds(&self.transform(), rect);
 		let clip = match self.clips.last() {
 			Some(clip) => clip.intersect(&screen),
@@ -127,7 +128,10 @@ impl Stack {
 			visible: opaque && clip.width > 0.0 && clip.height > 0.0,
 		};
 
+		let visible = overlay.visible;
+
 		self.found.push((overlay, self.layer));
+		visible
 	}
 
 	/// 集めた表示を返す。後から描いた固定の要素の下にあるものは隠す。
@@ -137,10 +141,12 @@ impl Stack {
 		self.found
 			.into_iter()
 			.map(|(mut overlay, layer)| {
-				let covered = fixed
-					.iter()
-					.skip(layer)
-					.any(|rect| overlaps(rect, &overlay.clip));
+				// ガラスより手前の要素は、ガラスより上の面に描くので隠さなくてよい。
+				let covered = !matches!(overlay.content, OverlayContent::Glass { .. })
+					&& fixed
+						.iter()
+						.skip(layer)
+						.any(|rect| overlaps(rect, &overlay.clip));
 
 				overlay.visible &= !covered;
 				overlay

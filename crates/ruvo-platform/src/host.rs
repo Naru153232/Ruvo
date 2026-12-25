@@ -171,6 +171,11 @@ pub trait Platform {
 	/// 一覧にない要素の表示は外す。Engine の処理中に呼ぶので、OS への反映は後でよい。
 	fn set_overlays(&mut self, _overlays: &[crate::Overlay]) {}
 
+	/// [`crate::OverlayContent::Glass`] を OS のガラスで表示できるか。偽なら Engine がぼかして描く。
+	fn supports_glass(&self) -> bool {
+		false
+	}
+
 	/// このホストが概算の位置を返す仕組みを持つか調べる。
 	fn supports_location(&self) -> bool {
 		false

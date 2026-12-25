@@ -3,7 +3,7 @@
 mod common;
 
 use common::App;
-use ruvo_platform::{Event, Insets, Viewport, WheelEvent};
+use ruvo_platform::{Command, Event, Insets, Viewport, WheelEvent};
 
 /// 根の下に `class` を持つ要素を順に置き、色の付いた要素の位置を返す。
 fn place(root: &str, children: &[&str], css: &str) -> Vec<[f32; 4]> {
@@ -197,4 +197,35 @@ fn keyboard_avoiding_view_leaves_the_keyboard_height() {
 	let boxes = on_phone(&safe_screen("ruvo-keyboard-avoiding"), FILL, 150.0).boxes();
 
 	assert_eq!(boxes, [[0.0, 0.0, 400.0, 150.0]]);
+}
+
+/// OS のガラスがあるホストでは、ガラスの中身を手前の面に分け、ガラス自体は塗らない。
+#[test]
+fn native_glass_moves_the_content_to_the_top_layer() {
+	let ops = "['create',1,'view'],['root',1],\
+		['create',2,'view'],['prop',2,'class','g'],['prop',2,'data-glass','regular'],\
+		['insert',1,2,null],\
+		['create',3,'view'],['prop',3,'class','a'],['insert',2,3,null]";
+	let css = ".g{height:100px;background:blue}.a{height:50px;background:red}";
+	let code = format!("globalThis.__ruvo.commit([{ops}]);");
+	let mut app = App::new();
+
+	app.record.borrow_mut().glass = true;
+	app.update(vec![common::module("src/App.tsx", &code)], css);
+
+	let fills = |commands: &[Command]| {
+		commands
+			.iter()
+			.filter(|command| matches!(command, Command::Fill { .. }))
+			.count()
+	};
+	let top = fills(&app.engine.glass_layer().expect("手前の面").commands);
+	let main = fills(&app.engine.frame().commands);
+
+	// 子の赤だけが手前の面に残り、ガラスの青は塗らない。
+	assert_eq!((main, top), (0, 1));
+
+	let plain = App::with_ops(ops, css);
+
+	assert!(plain.engine.glass_layer().is_none());
 }
