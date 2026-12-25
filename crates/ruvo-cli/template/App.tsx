@@ -2,7 +2,7 @@
  * The first screen, which shows Hello Ruvo.
  */
 
-import { Button, Image, Linking, SafeAreaView, Text, View } from "ruvo";
+import { Button, Image, Linking, SafeAreaView, Text, View, type JSXElement } from "ruvo";
 
 import styles from "./App.module.css";
 import logo from "./assets/logo.svg";
@@ -26,7 +26,7 @@ function openWebsite(): void {
 /**
  * Builds the screen.
  */
-export default function App(): import("ruvo/jsx-runtime").JSX.Element {
+export default function App(): JSXElement {
 	return (
 		<SafeAreaView className={styles.container}>
 			<View className={styles.hero}>

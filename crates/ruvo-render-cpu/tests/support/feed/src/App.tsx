@@ -1,11 +1,11 @@
 /** 影と角丸のあるカードを並べた、長い一覧。スクロールの描画を調べる。 */
-import { state, Text, View } from "ruvo";
+import { state, Text, View, type JSXElement } from "ruvo";
 import "./App.css";
 
 const names = Array.from({ length: 60 }, (_, index) => "項目 " + (index + 1));
 
 /** 上の見出しは固定し、押すと数だけが変わる。 */
-export default function App(): import("ruvo/jsx-runtime").JSX.Element {
+export default function App(): JSXElement {
 	const count = state(0);
 
 	return (

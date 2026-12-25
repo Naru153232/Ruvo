@@ -7,14 +7,14 @@
  * - 数値のリセット
  */
 
-import { View, Text, Button, state } from "ruvo";
+import { View, Text, Button, state, type JSXElement } from "ruvo";
 
 import "./App.css";
 
 /**
  * カウンター画面を構築する。
  */
-export default function App(): import("ruvo/jsx-runtime").JSX.Element {
+export default function App(): JSXElement {
 	const count = state(0);
 
 	/**

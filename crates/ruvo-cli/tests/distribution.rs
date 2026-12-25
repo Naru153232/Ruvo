@@ -35,11 +35,11 @@ const FILES: [&str; 22] = [
 	"wasm-memory.js",
 ];
 
-const APP: &str = r#"import { View, Text, Button, state } from "ruvo";
+const APP: &str = r#"import { View, Text, Button, state, type JSXElement } from "ruvo";
 import { label } from "sample";
 import "./App.css";
 
-export default function App(): import("ruvo/jsx-runtime").JSX.Element {
+export default function App(): JSXElement {
 	const tally = state(0);
 
 	return (

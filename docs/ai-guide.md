@@ -6,11 +6,11 @@ Ruvo のアプリは TypeScript、TSX、CSS で書きます。入口は `src/App
 ## 最小の例
 
 ```tsx
-import { Button, Input, Text, View, state } from "ruvo";
+import { Button, Input, Text, View, state, type JSXElement } from "ruvo";
 
 import "./App.css";
 
-export default function App() {
+export default function App(): JSXElement {
 	const name = state("");
 
 	return (
@@ -36,6 +36,7 @@ export default function App() {
 | 条件の中で `state` や `useState` などのフック | コンポーネントの中では毎回同じ順序で呼ぶ |
 
 - フォーカスとスクロールは `ref` で操作します（`const list = useRef<ElementHandle | null>(null)` を `<ScrollView ref={list}>` に渡し、`list.current?.scrollToEnd()`）。`focus()`、`blur()`、`scrollTo({ y: 0 })` もあります。
+- 型は `ruvo` から読み込みます。戻り値は `JSXElement`、子は `ReactNode` か `PropsWithChildren<P>`、部品は `FC<P>`、スタイルは `CSSProperties`、参照は `Ref<T>` と `RefObject<T>`、属性は `ViewProps` `TextProps` `ButtonProps` `InputProps` `ImageProps` など、イベントは `ClickEvent` `InputEvent` `PointerEvent` などです。`ruvo/jsx-runtime` は読み込みません。
 - `onPress` と `onClick` はクリックとタップです。`disabled` で止めます。
 - 並びが変わる要素には `key` を付けます。
 - 簡略化した属性 `center` `gap` `padding` `size` `weight` はどの要素でも使えます。

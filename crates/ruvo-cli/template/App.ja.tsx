@@ -2,7 +2,7 @@
  * Hello Ruvo を表示する最初の画面。
  */
 
-import { Button, Image, Linking, SafeAreaView, Text, View } from "ruvo";
+import { Button, Image, Linking, SafeAreaView, Text, View, type JSXElement } from "ruvo";
 
 import styles from "./App.module.css";
 import logo from "./assets/logo.svg";
@@ -26,7 +26,7 @@ function openWebsite(): void {
 /**
  * 画面を構築する。
  */
-export default function App(): import("ruvo/jsx-runtime").JSX.Element {
+export default function App(): JSXElement {
 	return (
 		<SafeAreaView className={styles.container}>
 			<View className={styles.hero}>
