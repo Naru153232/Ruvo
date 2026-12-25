@@ -162,7 +162,7 @@ impl<'a> VisitMut<'a> for Requires<'a, '_> {
 		if is_css(&target) && !is_css_module(&target) {
 			self.found.push((
 				span.start as usize,
-				"CommonJS の require では通常の CSS を読み込めません。import 文で読み込んでください",
+				"require in CommonJS cannot load plain CSS. Use an import statement",
 			));
 			return;
 		}

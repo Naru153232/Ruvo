@@ -112,7 +112,7 @@ impl Driver for Ios {
 
 		let app = artifact
 			.to_str()
-			.context("キャッシュのパスが UTF-8 ではありません")?;
+			.context("The cache path is not valid UTF-8")?;
 
 		output(&["simctl", "install", &udid, app])?;
 		// 開発用アプリは全プロジェクトで共用するので、前に許した位置を引き継がない。
@@ -130,7 +130,7 @@ impl Driver for Ios {
 			)
 			.stdin(Stdio::null())
 			.spawn()
-			.context("アプリを起動できません")?;
+			.context("Cannot launch the app")?;
 
 		Ok(Box::new(Simulated { child, udid }))
 	}
@@ -162,7 +162,7 @@ fn show_simulator() {
 	}
 
 	if !command.output().is_ok_and(|value| value.status.success()) {
-		eprintln!("シミュレーターの画面は Xcode の Device Hub または Simulator で開いてください");
+		eprintln!("Open the simulator screen with Device Hub or Simulator in Xcode");
 	}
 }
 
@@ -171,12 +171,12 @@ fn output(args: &[&str]) -> Result<String> {
 	let out = Command::new("xcrun")
 		.args(args)
 		.output()
-		.context("xcrun を実行できません。Xcode をインストールしてください")?;
+		.context("Cannot run xcrun. Install Xcode")?;
 
 	if !out.status.success() {
 		let error = String::from_utf8_lossy(&out.stderr);
 
-		bail!("xcrun {} が失敗しました: {}", args.join(" "), error.trim());
+		bail!("xcrun {} failed: {}", args.join(" "), error.trim());
 	}
 
 	Ok(String::from_utf8(out.stdout)?)
@@ -192,8 +192,8 @@ fn pick_device(list: Vec<Simulator>, name: Option<&str>) -> Result<String> {
 		})
 		.map(|device| device.id)
 		.with_context(|| match name {
-			Some(name) => format!("「{name}」がありません。ruvo devices ios で確認してください"),
-			None => "iPhone のシミュレーターがありません。Xcode で追加してください".to_string(),
+			Some(name) => format!("\"{name}\" not found. Check with ruvo devices ios"),
+			None => "No iPhone simulator. Add one in Xcode".to_string(),
 		})
 }
 

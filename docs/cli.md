@@ -130,6 +130,17 @@ Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` な
 
 ## 表示の言語
 
-CLI のメッセージとヘルプは、`RUVO_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG` の順に調べた言語で出ます。日本語か、指定がないときは日本語、ほかの言語は英語です。
+原文は英語です。端末の言語が日本語なら日本語、ほかの言語は英語で出ます。
+初回の対話できる実行では、端末の言語に合わせるかを尋ねます。「いいえ」を選ぶと一覧から選べます。
 
-言語を足すには、`crates/ruvo-cli/locales/en.tsv` を写して `<言語>.tsv` を作り、`crates/ruvo-cli/src/i18n.rs` の `CATALOGS` に 1 行足します。
+```sh
+ruvo language        # 上下の矢印キーで選ぶ
+ruvo language ja     # auto、en、ja を直接指定する
+```
+
+選択は `~/.ruvo/language`(`RUVO_HOME` があればその下)に保存します。
+`RUVO_LANG` を指定すると、保存した選択より優先します。`--yes`、`--json`、対話できない端末では尋ねません。
+
+端末の言語は `LC_ALL`、`LC_MESSAGES`、OS の表示言語(macOS と Windows)、`LANG` の順に調べます。
+
+言語を足すには、`crates/ruvo-cli/locales/ja.tsv` を写して `<言語>.tsv` を作り、`crates/ruvo-cli/src/language.rs` の `Language` と `Choice` に追加します。

@@ -49,7 +49,7 @@ impl AndroidSdk {
 			.ok_or_else(|| {
 				PackageError::missing(
 					"Android SDK",
-					"Android Studio で SDK を入れるか、ANDROID_HOME に場所を設定してください。",
+					"Install the SDK with Android Studio, or set ANDROID_HOME to its location.",
 				)
 			})?;
 
@@ -67,18 +67,18 @@ impl AndroidSdk {
 			.filter(|(version, _)| version[0] >= MIN_BUILD_TOOLS)
 			.ok_or_else(|| {
 				install(
-					"Android SDK の build-tools（35 以上）",
+					"Android SDK build-tools (35 or later)",
 					"build-tools;36.0.0",
 				)
 			})?;
 		let platform = version::newest(&root.join("platforms"), "android-", "android.jar")
 			.filter(|(version, _)| version[0] >= MIN_PLATFORM)
-			.ok_or_else(|| install("Android SDK の platform（35 以上）", "platforms;android-36"))?;
+			.ok_or_else(|| install("Android SDK platform (35 or later)", "platforms;android-36"))?;
 		let ndk = ndk
 			.or_else(|| version::newest(&root.join("ndk"), "", "toolchains").map(|(_, path)| path))
 			.ok_or_else(|| install("Android NDK", "ndk;28.2.13676358"))?;
 		let toolchain =
-			toolchain(&ndk).ok_or_else(|| install("Android NDK の clang", "ndk;28.2.13676358"))?;
+			toolchain(&ndk).ok_or_else(|| install("Android NDK clang", "ndk;28.2.13676358"))?;
 
 		Ok(Self {
 			root: root.to_owned(),
@@ -220,7 +220,7 @@ impl AndroidSdk {
 fn install(what: &'static str, package: &str) -> PackageError {
 	PackageError::missing(
 		what,
-		format!("Android Studio の SDK Manager か `sdkmanager \"{package}\"` で入れてください。"),
+		format!("Install it with the Android Studio SDK Manager or `sdkmanager \"{package}\"`."),
 	)
 }
 

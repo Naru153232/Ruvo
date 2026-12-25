@@ -149,7 +149,7 @@ impl NativeUnit {
 			return Err(fail(
 				id,
 				format!(
-					"ネイティブコードのファイル名は、クラス名に使える {MAX_NAME} 文字以内の英数字にしてください"
+					"Native code file names must be alphanumerics usable as a class name, up to {MAX_NAME} characters"
 				),
 			));
 		}
@@ -213,7 +213,7 @@ impl NativeUnit {
 			return Err(Diagnostics(vec![diagnostics::whole_file(
 				&self.sources[0].id,
 				format!(
-					"{} は、すべての言語で UI 部品にするか、すべて関数にしてください",
+					"{} must be a UI component in every language, or functions in every language",
 					self.name
 				),
 			)]));
@@ -237,7 +237,7 @@ impl NativeUnit {
 
 				if repeated {
 					return Err(fail(format!(
-						"{} が二つあります。TS から呼ぶ関数には別の名前を付けてください",
+						"There are two {}. Give functions called from TS different names",
 						function.name
 					)));
 				}
@@ -249,7 +249,7 @@ impl NativeUnit {
 
 				if !same {
 					return Err(fail(format!(
-						"{} の引数の数を、ほかの言語の実装とそろえてください",
+						"Make the number of arguments of {} match the implementations in other languages",
 						function.name
 					)));
 				}
@@ -544,7 +544,7 @@ pub fn write_native_types(root: &Path) -> Result<(), Diagnostics> {
 				if let Err(error) = save(&base.with_extension("d.ts"), &unit.declarations()) {
 					errors.push(diagnostics::whole_file(
 						&id,
-						format!("型の宣言を書けません: {error}"),
+						format!("Cannot write type declarations: {error}"),
 					));
 				}
 			}

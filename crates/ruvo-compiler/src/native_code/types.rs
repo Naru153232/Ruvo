@@ -74,7 +74,9 @@ fn optional(item: &str) -> String {
 
 /// 渡せない型の説明。
 fn refuse(text: &str) -> String {
-	format!("{text} は TS との受け渡しに使えません。数、文字列、真偽値、配列、辞書を使ってください")
+	format!(
+		"{text} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries"
+	)
 }
 
 /// Swift の型。知らない型は Codable とみなし、TS では any にする。
@@ -281,7 +283,7 @@ pub(super) fn callback(
 		[value] => *value,
 		_ => {
 			return Some(Err(format!(
-				"{text} のコールバックが受け取る値は一つまでです。構造体にまとめてください"
+				"The callback of {text} can receive only one value. Group them in a struct"
 			)));
 		}
 	};

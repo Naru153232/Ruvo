@@ -154,12 +154,12 @@ pub fn read(json: &str) -> (Vec<Item>, Option<String>) {
 		Err(error) => {
 			return (
 				Vec::new(),
-				Some(format!("Canvas の命令を読めません: {error}")),
+				Some(format!("Cannot read the Canvas commands: {error}")),
 			);
 		}
 	};
 	let mut problem = (values.len() > MAX_COMMANDS)
-		.then(|| format!("Canvas の命令は {MAX_COMMANDS} 件までです。残りは描きません"));
+		.then(|| format!("Canvas accepts up to {MAX_COMMANDS} commands. The rest are not drawn"));
 	let mut items = Vec::with_capacity(values.len().min(MAX_COMMANDS));
 
 	for (index, value) in values.into_iter().take(MAX_COMMANDS).enumerate() {
@@ -167,7 +167,7 @@ pub fn read(json: &str) -> (Vec<Item>, Option<String>) {
 			Ok(item) => items.push(item),
 			Err(error) => {
 				problem.get_or_insert_with(|| {
-					format!("Canvas の {} 番目の命令を描けません: {error}", index + 1)
+					format!("Cannot draw Canvas command {}: {error}", index + 1)
 				});
 			}
 		}
@@ -180,7 +180,7 @@ pub fn read(json: &str) -> (Vec<Item>, Option<String>) {
 fn read_item(value: Value) -> Result<Item, String> {
 	let opacity = match value.get("opacity") {
 		None | Some(Value::Null) => 1.0,
-		Some(opacity) => opacity.as_f64().ok_or("opacity が数ではありません")? as f32,
+		Some(opacity) => opacity.as_f64().ok_or("opacity is not a number")? as f32,
 	};
 	let raw = serde_json::from_value(value).map_err(|error| error.to_string())?;
 
@@ -318,7 +318,7 @@ fn polygon(points: &[[f32; 2]], is_closed: bool) -> Result<VectorPath, String> {
 	}
 
 	if segments.len() < 2 {
-		return Err("points には 2 つ以上の点を指定してください".to_owned());
+		return Err("points needs at least 2 points".to_owned());
 	}
 
 	if is_closed {
@@ -347,7 +347,7 @@ fn point(x: f32, y: f32) -> Result<Point, String> {
 	}
 
 	Err(format!(
-		"座標は -{MAX_LENGTH} から {MAX_LENGTH} の範囲で指定してください"
+		"Coordinates must be between -{MAX_LENGTH} and {MAX_LENGTH}"
 	))
 }
 
@@ -357,7 +357,5 @@ fn length(name: &str, value: f32) -> Result<f32, String> {
 		return Ok(value);
 	}
 
-	Err(format!(
-		"{name} は 0 から {MAX_LENGTH} の範囲で指定してください"
-	))
+	Err(format!("{name} must be between 0 and {MAX_LENGTH}"))
 }

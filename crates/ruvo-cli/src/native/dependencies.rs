@@ -43,11 +43,11 @@ fn prepare(folder: &Path) -> Result<()> {
 fn run(command: &mut Command, name: &str, help: &str) -> Result<()> {
 	let output = command
 		.output()
-		.with_context(|| format!("{name} を実行できません。{help}"))?;
+		.with_context(|| format!("Cannot run {name}. {help}"))?;
 
 	ensure!(
 		output.status.success(),
-		"{name} が失敗しました。\n{}{}",
+		"{name} failed.\n{}{}",
 		String::from_utf8_lossy(&output.stdout),
 		String::from_utf8_lossy(&output.stderr)
 	);
@@ -134,7 +134,7 @@ fn gradle_script(list: &[String]) -> String {
 fn unpack(aar: &Path, libs: &Path, jar: &Path) -> Result<()> {
 	let name = aar
 		.file_stem()
-		.context("aar の名前がありません")?
+		.context("The aar has no name")?
 		.to_string_lossy()
 		.into_owned();
 	let out = libs.join(format!("{name}.unpacked"));
@@ -143,14 +143,14 @@ fn unpack(aar: &Path, libs: &Path, jar: &Path) -> Result<()> {
 	run(
 		Command::new(jar).arg("xf").arg(aar).current_dir(&out),
 		"jar",
-		"JDK をインストールしてください",
+		"Install a JDK",
 	)?;
 
 	// リソースと .so は APK の組み立てが違うので、黙って欠けたアプリを作らない。
 	for part in ["res", "jni"] {
 		ensure!(
 			!out.join(part).is_dir(),
-			"{name} はリソースかネイティブライブラリ ({part}) を持つため、まだ使えません"
+			"{name} has resources or native libraries ({part}), so it cannot be used yet"
 		);
 	}
 
@@ -192,7 +192,7 @@ pub fn android(root: &Path, list: &[String], jar: &Path) -> Result<Vec<PathBuf>>
 				.args(["--quiet", "ruvoCopy"])
 				.current_dir(&work),
 			"gradle",
-			"ruvo.json の dependencies.android には Gradle が必要です。PATH に加えてください",
+			"dependencies.android in ruvo.json needs Gradle. Add it to PATH",
 		)?;
 
 		for aar in files(&libs, "aar")? {
@@ -235,7 +235,7 @@ fn collect(package: &Path, arch: &str, found: &mut CppLibraries) -> Result<()> {
 
 	ensure!(
 		files(&dlls, "dll")?.is_empty(),
-		"{} は dll を持つため、まだ使えません。静的ライブラリかヘッダーだけのパッケージにしてください",
+		"{} contains a dll, so it cannot be used yet. Use a static library or header-only package",
 		package.display()
 	);
 	Ok(())
@@ -252,7 +252,7 @@ pub fn windows(root: &Path, list: &BTreeMap<String, String>, arch: &str) -> Resu
 	let arch = match arch {
 		"x86_64" => "x64",
 		"aarch64" => "arm64",
-		other => bail!("dependencies.windows は {other} に対応していません"),
+		other => bail!("dependencies.windows does not support {other}"),
 	};
 	let text: String = list
 		.iter()
@@ -270,7 +270,7 @@ pub fn windows(root: &Path, list: &BTreeMap<String, String>, arch: &str) -> Resu
 					.arg("-OutputDirectory")
 					.arg(&work),
 				"nuget",
-				"ruvo.json の dependencies.windows には nuget.exe が必要です。PATH に加えてください",
+				"dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH",
 			)?;
 		}
 

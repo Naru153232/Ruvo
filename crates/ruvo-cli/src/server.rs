@@ -59,11 +59,13 @@ pub enum Event {
 impl Server {
 	/// ローカルの空きポートで待ち受ける。
 	pub fn start() -> Result<Self> {
-		let listener = TcpListener::bind(("127.0.0.1", 0)).context("開発サーバーを開けません")?;
+		let listener =
+			TcpListener::bind(("127.0.0.1", 0)).context("Cannot start the development server")?;
 		let address = listener.local_addr()?;
 		let mut bytes = [0u8; 32];
 
-		getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("乱数を作れません: {e}"))?;
+		getrandom::fill(&mut bytes)
+			.map_err(|e| anyhow::anyhow!("Cannot generate random numbers: {e}"))?;
 		let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
 
 		let (tx, joined) = mpsc::sync_channel(MAX_CLIENTS);
@@ -231,7 +233,7 @@ fn handshake(stream: TcpStream, token: &str) -> Option<Client> {
 		}
 		other => {
 			if let Ok(EngineMessage::Hello { protocol, .. }) = other {
-				eprintln!("接続を拒否しました（protocol {protocol} またはトークンが違います）");
+				eprintln!("Connection refused (protocol {protocol} or the token differs)");
 			}
 
 			let _ = socket.close(None);

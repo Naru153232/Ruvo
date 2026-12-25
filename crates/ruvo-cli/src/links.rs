@@ -74,16 +74,19 @@ fn valid(link: &str) -> bool {
 
 /// 設定に書かれた接頭辞をすべて調べる。
 pub fn check(links: &[String]) -> Result<()> {
-	ensure!(links.len() <= MAX_LINKS, "links は {MAX_LINKS} 件までです");
+	ensure!(
+		links.len() <= MAX_LINKS,
+		"At most {MAX_LINKS} links are allowed"
+	);
 
 	for (index, link) in links.iter().enumerate() {
 		ensure!(
 			valid(link),
-			"links の {link:?} は使えません。myapp://library のように、小文字で始まるアプリ独自のスキームとホストを指定してください"
+			"links {link:?} cannot be used. Give an app-specific scheme starting with a lowercase letter and a host, such as myapp://library"
 		);
 		ensure!(
 			!links[..index].contains(link),
-			"links の {link:?} が重複しています"
+			"Duplicate links entry {link:?}"
 		);
 	}
 

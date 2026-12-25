@@ -30,7 +30,7 @@ pub fn parse_config(source: &str) -> Result<Value, Diagnostics> {
 	let reader = Reader(source);
 
 	if source.len() > MAX_CONFIG_BYTES {
-		return Err(reader.error(0, "設定ファイルは 64 KiB 以内にしてください"));
+		return Err(reader.error(0, "The config file must be 64 KiB or smaller"));
 	}
 
 	let allocator = Allocator::default();
@@ -52,7 +52,7 @@ pub fn parse_config(source: &str) -> Result<Value, Diagnostics> {
 		_ => {
 			return Err(reader.error(
 				0,
-				"ruvo/config の defineConfig を使い、export default defineConfig({ ... }) と書いてください",
+				"Use defineConfig from ruvo/config and write export default defineConfig({ ... })",
 			));
 		}
 	};
@@ -77,7 +77,7 @@ pub fn parse_config(source: &str) -> Result<Value, Diagnostics> {
 		Some(expr @ Expression::ObjectExpression(_)) => reader.literal(expr, 0),
 		_ => Err(reader.error(
 			export.declaration.span().start,
-			"設定はオブジェクトで指定してください",
+			"The configuration must be an object",
 		)),
 	}
 }
@@ -101,7 +101,7 @@ impl Reader<'_> {
 		let start = expr.span().start;
 
 		if depth > 8 {
-			return Err(self.error(start, "設定の入れ子が深すぎます"));
+			return Err(self.error(start, "The configuration is nested too deeply"));
 		}
 
 		match expr {
@@ -109,7 +109,7 @@ impl Reader<'_> {
 				.value
 				.as_str()
 				.map(Value::from)
-				.ok_or_else(|| self.error(start, "文字列が不正です")),
+				.ok_or_else(|| self.error(start, "Invalid string")),
 			Expression::BooleanLiteral(b) => Ok(Value::Bool(b.value)),
 			// 整数は `buildNumber` などで整数として読めるように、整数のまま渡す。
 			Expression::NumericLiteral(n) if n.value.is_finite() => {
@@ -124,7 +124,7 @@ impl Reader<'_> {
 
 				for item in &array.elements {
 					let value = item.as_expression().ok_or_else(|| {
-						self.error(item.span().start, "配列の各値を直接指定してください")
+						self.error(item.span().start, "Specify each array value directly")
 					})?;
 
 					values.push(self.literal(value, depth + 1)?);
@@ -137,7 +137,8 @@ impl Reader<'_> {
 
 				for item in &object.properties {
 					let offset = item.span().start;
-					let invalid = || self.error(offset, "設定名と値を直接指定してください");
+					let invalid =
+						|| self.error(offset, "Specify setting names and values directly");
 					let ObjectPropertyKind::ObjectProperty(prop) = item else {
 						return Err(invalid());
 					};
@@ -154,7 +155,7 @@ impl Reader<'_> {
 
 					if key == "__proto__" || values.contains_key(key) {
 						return Err(
-							self.error(offset, "使用できない設定名か、設定名が重複しています")
+							self.error(offset, "A setting name is not allowed or duplicated")
 						);
 					}
 
@@ -165,7 +166,7 @@ impl Reader<'_> {
 			}
 			_ => Err(self.error(
 				start,
-				"設定値には文字列、数値、真偽値、配列、オブジェクトを使用してください",
+				"Config values must be strings, numbers, booleans, arrays or objects",
 			)),
 		}
 	}

@@ -8,32 +8,30 @@ use ruvo_engine::css::sheet::{Warning, parse_sheet};
 use ruvo_protocol::Style;
 
 /// Engine がプロパティ名を知らないときの警告の書き出し。
-const UNKNOWN_PROPERTY: &str = "未対応のプロパティです: ";
+const UNKNOWN_PROPERTY: &str = "Unsupported property: ";
 
 /// 警告の種類ごとのコードと解決方法を返す。
 fn classify(message: &str) -> (&'static str, &'static str) {
 	if message.starts_with(UNKNOWN_PROPERTY) {
 		(
 			"RUVO-CSS-001",
-			"綴りを直すか、対応しているプロパティに置き換えてください。",
+			"Fix the spelling or replace it with a supported property.",
 		)
-	} else if message.starts_with("未対応の値です") {
-		("RUVO-CSS-002", "対応している値や単位に置き換えてください。")
-	} else if message.starts_with("未対応のセレクターです") {
-		(
-			"RUVO-CSS-003",
-			"クラスや対応している擬似クラスで指定してください。",
-		)
-	} else if message.starts_with("未対応のルール") || message.starts_with("未対応の条件")
+	} else if message.starts_with("Unsupported value") {
+		("RUVO-CSS-002", "Replace it with a supported value or unit.")
+	} else if message.starts_with("Unsupported selector") {
+		("RUVO-CSS-003", "Use a class or a supported pseudo-class.")
+	} else if message.starts_with("Unsupported rule")
+		|| message.starts_with("Unsupported condition")
 	{
 		(
 			"RUVO-CSS-004",
-			"対応している @ ルールと条件に置き換えてください。",
+			"Replace it with a supported at-rule and condition.",
 		)
 	} else {
 		(
 			"RUVO-CSS-005",
-			"括弧、コロン、セミコロンの抜けを確認してください。",
+			"Check for missing parentheses, colons or semicolons.",
 		)
 	}
 }
@@ -109,7 +107,7 @@ impl fmt::Display for CssWarning {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		write!(
 			f,
-			"警告 {}:{} {} {}",
+			"Warning {}:{} {} {}",
 			self.file, self.line, self.code, self.message
 		)?;
 
@@ -118,12 +116,12 @@ impl fmt::Display for CssWarning {
 		}
 
 		if let Some(candidate) = &self.suggestion {
-			write!(f, "\n  次のプロパティではありませんか: {candidate}")?;
+			write!(f, "\n  Did you mean this property: {candidate}")?;
 		}
 
 		write!(
 			f,
-			"\n  解決方法: {}（docs/cli.md の「CSS の警告」）",
+			"\n  How to fix: {} (\"CSS warnings\" in docs/cli.md)",
 			self.solution
 		)
 	}
@@ -211,7 +209,7 @@ mod tests {
 
 		assert_eq!(found.len(), 1);
 		assert!(
-			found[0].starts_with("警告 src/App.css:2 RUVO-CSS-001 "),
+			found[0].starts_with("Warning src/App.css:2 RUVO-CSS-001 "),
 			"{found:?}"
 		);
 		assert!(
@@ -219,7 +217,7 @@ mod tests {
 			"{found:?}"
 		);
 		assert!(
-			found[0].contains("ではありませんか: background-color\n"),
+			found[0].contains("Did you mean this property: background-color\n"),
 			"{found:?}"
 		);
 	}

@@ -100,7 +100,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		data: &[u8],
 	) -> Result<Self, ScriptError> {
 		let resources = ruvo_protocol::Resources::unpack(data).map_err(|error| ScriptError {
-			message: format!("resources.json を開けません。{error}"),
+			message: format!("Cannot open resources.json. {error}"),
 			..Default::default()
 		})?;
 
@@ -128,7 +128,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if started != "true" {
 			return Err(ScriptError {
-				message: "アプリの開始に失敗しました".to_owned(),
+				message: "The app failed to start".to_owned(),
 				..Default::default()
 			});
 		}

@@ -132,9 +132,7 @@ fn supported(id: String) -> Result<String, String> {
 	if script || is_css(&id) || is_asset(&id) || id.ends_with(DATA) {
 		Ok(id)
 	} else if native_code::is_native(&id) {
-		Err(format!(
-			"ネイティブコード \"{id}\" は、拡張子を付けずに import してください"
-		))
+		Err(format!("Import native code \"{id}\" without an extension"))
 	} else {
 		Err(format!(
 			"cannot import \"{id}\": only scripts, CSS, JSON, images and fonts are supported"
@@ -173,16 +171,16 @@ pub(crate) fn local_file(root: &Path, id: &str) -> Result<PathBuf, String> {
 			.components()
 			.any(|c| !matches!(c, Component::Normal(_)))
 	{
-		return Err("プロジェクト内の相対パスを指定してください".into());
+		return Err("Specify a relative path inside the project".into());
 	}
 
 	let path = root
 		.join(relative)
 		.canonicalize()
-		.map_err(|e| format!("ファイルを確認できません ({e})"))?;
+		.map_err(|e| format!("Cannot check the file ({e})"))?;
 
 	if !path.starts_with(root) || !path.is_file() {
-		return Err("プロジェクト外のファイルやディレクトリは読み込めません".into());
+		return Err("Files and directories outside the project cannot be loaded".into());
 	}
 
 	Ok(path)

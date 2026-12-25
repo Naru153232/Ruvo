@@ -80,7 +80,10 @@ fn private_previews_are_not_logged() {
 			id: 1,
 			result: Err(format!("failed to load {source}")),
 		});
-		assert_eq!(app.record.borrow().logs, ["一時画像を読み込めません"]);
+		assert_eq!(
+			app.record.borrow().logs,
+			["Cannot load the temporary image"]
+		);
 	}
 }
 

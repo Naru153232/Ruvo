@@ -60,7 +60,7 @@ impl Driver for Desktop {
 		match self.platform {
 			"macos" => super::apple::package(source, artifact, staging, app, true, false),
 			"linux" | "windows" => package_folder(source, artifact, staging, app),
-			_ => bail!("この環境の配布には対応していません"),
+			_ => bail!("Distribution is not supported for this environment"),
 		}
 	}
 
@@ -96,7 +96,7 @@ impl Driver for Desktop {
 			.env(ruvo_protocol::STORAGE_SCOPE_ENV, &options.storage_scope)
 			.stdin(Stdio::null())
 			.spawn()
-			.with_context(|| format!("{} を起動できません", artifact.display()))?;
+			.with_context(|| format!("Cannot start {}", artifact.display()))?;
 
 		Ok(Box::new(Process(child)))
 	}
@@ -115,7 +115,7 @@ fn develop_folder(
 
 	let name = artifact
 		.file_name()
-		.context("ホストの実行ファイルの名前がありません")?;
+		.context("The host executable has no name")?;
 	let folder = code.cached(platform, &[NativeLanguage::Cpp], artifact, |stage| {
 		cpp::build(source, code, &stage.join(NATIVE_LIBRARY))?;
 		crate::cache::copy_artifact(artifact, &stage.join(name))

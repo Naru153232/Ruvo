@@ -31,7 +31,7 @@ impl Key {
 	/// CLI を作り直すと組み立て方も変わり得るので、実行ファイル本体を必ず含める。
 	pub fn new() -> Result<Self> {
 		let mut key = Self(Sha256::new());
-		let program = std::env::current_exe().context("CLI の場所が分かりません")?;
+		let program = std::env::current_exe().context("Cannot locate the CLI")?;
 
 		key.file(&program)?;
 		Ok(key)
@@ -47,7 +47,7 @@ impl Key {
 
 	/// ファイルの名前と中身を含める。
 	pub fn file(&mut self, path: &Path) -> Result<()> {
-		let data = fs::read(path).with_context(|| format!("{} を読めません", path.display()))?;
+		let data = fs::read(path).with_context(|| format!("Cannot read {}", path.display()))?;
 
 		self.feed(path.file_name().map_or(&[][..], OsStr::as_encoded_bytes));
 		self.feed(data);
@@ -59,11 +59,11 @@ impl Key {
 		let program = command.get_program().to_string_lossy().into_owned();
 		let result = command
 			.output()
-			.with_context(|| format!("{program} を実行できません。{help}"))?;
+			.with_context(|| format!("Cannot run {program}. {help}"))?;
 
 		ensure!(
 			result.status.success(),
-			"ネイティブコードをコンパイルできません（{program}）\n{}{}",
+			"Cannot compile native code ({program})\n{}{}",
 			String::from_utf8_lossy(&result.stdout),
 			String::from_utf8_lossy(&result.stderr).trim_end()
 		);
@@ -76,7 +76,7 @@ impl Key {
 		for args in [&["swiftc", "--version"][..], &["--show-sdk-build-version"]] {
 			self.output(
 				Command::new("xcrun").args(["--sdk", sdk]).args(args),
-				"Xcode をインストールしてください",
+				"Install Xcode",
 			)?;
 		}
 
@@ -117,7 +117,7 @@ fn reuse_in(
 	let entry = parent.join(key.finish());
 
 	if valid(&entry) {
-		eprintln!("前回のネイティブコードを再利用します（{kind}）");
+		eprintln!("Reusing the previously built native code ({kind})");
 		touch(&entry);
 		return copy(&entry.join(OUTPUT), destination);
 	}

@@ -11,9 +11,9 @@ use oxc::span::SourceType;
 use crate::module::name_of;
 use crate::{Compiler, Diagnostic, diagnostics};
 
-const NO_DEFAULT: &str = "画面を返す関数の default export がありません。`export default function App() { … }` を書いてください";
+const NO_DEFAULT: &str = "No default export of a function returning the screen. Write `export default function App() { … }`";
 const CLASS_DEFAULT: &str =
-	"default export がクラスです。画面を返す関数を default export してください";
+	"The default export is a class. Default export a function returning the screen";
 
 /// ソースを調べ、問題があれば診断を返す。構文エラーは変換時の診断に任せる。
 fn problem(id: &str, source: &str) -> Option<Diagnostic> {

@@ -81,7 +81,7 @@ pub fn parse(text: &str) -> Result<VectorPath, String> {
 			reader.index += 1;
 			command = Some(byte);
 		} else if command.is_none_or(|command| command.eq_ignore_ascii_case(&b'z')) {
-			return Err(reader.error("命令の文字がありません"));
+			return Err(reader.error("The command letter is missing"));
 		}
 
 		let name = command.unwrap_or_default();
@@ -89,7 +89,7 @@ pub fn parse(text: &str) -> Result<VectorPath, String> {
 		pen.draw(name, &mut reader)?;
 
 		if pen.segments.len() > MAX_SEGMENTS {
-			return Err(format!("パスの線は {MAX_SEGMENTS} 本までです"));
+			return Err(format!("A path can have up to {MAX_SEGMENTS} segments"));
 		}
 
 		// `M` に続く座標の組は、線を引く命令として読む。
@@ -130,7 +130,7 @@ impl Pen {
 		let is_move = name.eq_ignore_ascii_case(&b'M');
 
 		if self.segments.is_empty() && !is_move {
-			return Err(reader.error("最初の命令は M にしてください"));
+			return Err(reader.error("The first command must be M"));
 		}
 
 		// 小文字の命令は、今の点からの相対座標で書く。
@@ -211,7 +211,7 @@ impl Pen {
 				self.at = self.start;
 				self.is_closed = true;
 			}
-			_ => return Err(reader.error("知らない命令です")),
+			_ => return Err(reader.error("Unknown command")),
 		}
 
 		Ok(())
@@ -400,7 +400,7 @@ impl Reader<'_> {
 
 		if digits == 0 {
 			self.index = start;
-			return Err(self.error("数がありません"));
+			return Err(self.error("A number is missing"));
 		}
 
 		if matches!(self.peek(), Some(b'e' | b'E')) {
@@ -417,7 +417,7 @@ impl Reader<'_> {
 		let value = std::str::from_utf8(&self.text[start..self.index])
 			.ok()
 			.and_then(|text| text.parse().ok())
-			.ok_or_else(|| self.error("数を読めません"))?;
+			.ok_or_else(|| self.error("Cannot read a number"))?;
 
 		self.skip_separator();
 		Ok(value)
@@ -441,7 +441,7 @@ impl Reader<'_> {
 
 		match value.abs() <= MAX_POSITION {
 			true => Ok(value),
-			false => Err(self.error("座標が大きすぎます")),
+			false => Err(self.error("The coordinate is too large")),
 		}
 	}
 
@@ -457,7 +457,7 @@ impl Reader<'_> {
 		let value = match self.peek() {
 			Some(b'0') => false,
 			Some(b'1') => true,
-			_ => return Err(self.error("0 か 1 がありません")),
+			_ => return Err(self.error("Expected 0 or 1")),
 		};
 
 		self.index += 1;
@@ -467,7 +467,7 @@ impl Reader<'_> {
 
 	/// 今の位置を付けた説明を作る。
 	fn error(&self, message: &str) -> String {
-		format!("パスの {} 文字目: {message}", self.index + 1)
+		format!("Path character {}: {message}", self.index + 1)
 	}
 }
 

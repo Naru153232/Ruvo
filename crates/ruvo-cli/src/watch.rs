@@ -48,11 +48,11 @@ impl Changes {
 					}
 				}
 			})
-			.context("ファイル監視を開始できません")?;
+			.context("Cannot start file watching")?;
 
 		watcher
 			.watch(root, RecursiveMode::Recursive)
-			.with_context(|| format!("{} を監視できません", root.display()))?;
+			.with_context(|| format!("Cannot watch {}", root.display()))?;
 		let now = Instant::now();
 
 		Ok(Self {
@@ -96,7 +96,7 @@ impl Changes {
 					self.pending.insert(path);
 				}
 				Err(RecvTimeoutError::Timeout) => break,
-				Err(RecvTimeoutError::Disconnected) => anyhow::bail!("ファイル監視が止まりました"),
+				Err(RecvTimeoutError::Disconnected) => anyhow::bail!("File watching stopped"),
 			}
 		}
 

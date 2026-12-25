@@ -22,11 +22,11 @@ pub(super) fn bundle(source: &Path, release_dir: &Path, package: &str) -> Result
 
 	fs::create_dir_all(&bin)?;
 	fs::copy(release_dir.join(package), bin.join(package))
-		.context("ビルドした実行ファイルがありません")?;
+		.context("There is no built executable")?;
 	let plist = source.join("crates").join(package).join("Info.plist");
 
 	fs::copy(&plist, contents.join("Info.plist"))
-		.with_context(|| format!("{} がありません", plist.display()))?;
+		.with_context(|| format!("{} does not exist", plist.display()))?;
 	sign(&app)?;
 	Ok(app)
 }
@@ -41,11 +41,11 @@ pub(crate) fn sign(app: &Path) -> Result<()> {
 			.args(args)
 			.arg(app)
 			.output()
-			.context("codesign を実行できません")?;
+			.context("Cannot run codesign")?;
 
 		ensure!(
 			result.status.success(),
-			"codesign が失敗しました。{}",
+			"codesign failed. {}",
 			String::from_utf8_lossy(&result.stderr).trim()
 		);
 	}
@@ -86,11 +86,11 @@ fn register_links(plist: &Path, data: &crate::package::CompiledApp) -> Result<()
 		.args(["-replace", "CFBundleURLTypes", "-json", &types.to_string()])
 		.arg(plist)
 		.output()
-		.context("plutil を実行できません")?;
+		.context("Cannot run plutil")?;
 
 	ensure!(
 		result.status.success(),
-		"Info.plist の CFBundleURLTypes を設定できません"
+		"Cannot set CFBundleURLTypes in Info.plist"
 	);
 	Ok(())
 }
@@ -120,12 +120,9 @@ pub(super) fn package(
 			.args(["-replace", key, "-string", &value])
 			.arg(&plist)
 			.output()
-			.context("plutil を実行できません")?;
+			.context("Cannot run plutil")?;
 
-		ensure!(
-			result.status.success(),
-			"Info.plist の {key} を設定できません"
-		);
+		ensure!(result.status.success(), "Cannot set {key} in Info.plist");
 	}
 
 	// 開発用アプリのための説明を、使わない配布版に残さない。
@@ -141,9 +138,12 @@ pub(super) fn package(
 			.args(["-remove", key])
 			.arg(&plist)
 			.output()
-			.context("plutil を実行できません")?;
+			.context("Cannot run plutil")?;
 
-		ensure!(removed.status.success(), "Info.plist の {key} を除けません");
+		ensure!(
+			removed.status.success(),
+			"Cannot remove {key} from Info.plist"
+		);
 	}
 
 	register_links(&plist, data)?;

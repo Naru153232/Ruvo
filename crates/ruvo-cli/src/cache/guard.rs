@@ -12,7 +12,7 @@ pub(super) fn directory(path: &Path) -> Result<bool> {
 		Err(error) if error.kind() == ErrorKind::NotFound => return Ok(false),
 		result => ensure!(
 			result?.is_dir(),
-			"通常のフォルダが必要です {}",
+			"A regular folder is required {}",
 			path.display()
 		),
 	}
@@ -32,7 +32,7 @@ fn handle(base: &Path) -> Result<File> {
 	let path = base.join(".ruvo-cache-lock");
 
 	if let Ok(meta) = path.symlink_metadata() {
-		ensure!(meta.is_file(), "キャッシュのロックファイルが不正です");
+		ensure!(meta.is_file(), "The cache lock file is invalid");
 	}
 
 	Ok(File::options()
@@ -45,15 +45,15 @@ fn handle(base: &Path) -> Result<File> {
 
 /// 読み込みと整理が競合したら待ち続けず、そのコマンドの開始前に理由を示す。
 pub(super) fn lock(base: &Path, exclusive: bool) -> Result<File> {
-	ensure!(directory(base)?, "キャッシュの保存先がありません");
+	ensure!(directory(base)?, "There is no place to store the cache");
 	let file = handle(base)?;
 
 	if exclusive {
 		file.try_lock()
-			.context("キャッシュを使用中です。利用中の Ruvo を終了してから整理してください")?;
+			.context("The cache is in use. Quit the running Ruvo before cleaning up")?;
 	} else {
 		file.try_lock_shared()
-			.context("キャッシュを整理中です。完了後に再試行してください")?;
+			.context("The cache is being cleaned up. Retry when it finishes")?;
 	}
 
 	Ok(file)

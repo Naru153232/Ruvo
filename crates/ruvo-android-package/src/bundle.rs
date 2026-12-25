@@ -152,7 +152,7 @@ impl AndroidSdk {
 		}
 
 		tool::run(
-			"bundletool（RUVO_BUNDLETOOL に jar の場所を指定できます）",
+			"bundletool (set RUVO_BUNDLETOOL to the jar location)",
 			&mut command,
 		)?;
 		tool::run(

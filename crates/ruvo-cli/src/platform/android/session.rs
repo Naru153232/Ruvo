@@ -27,12 +27,12 @@ struct AndroidSession {
 fn port(url: &str) -> Result<String> {
 	let address: SocketAddrV4 = url
 		.strip_prefix("ws://")
-		.context("開発用 URL の形式が不正です")?
+		.context("Invalid development URL")?
 		.parse()?;
 
 	ensure!(
 		address.ip().is_loopback() && address.port() != 0,
-		"接続先がローカルではありません"
+		"The destination is not local"
 	);
 	Ok(format!("tcp:{}", address.port()))
 }
@@ -50,7 +50,7 @@ pub fn launch(
 
 	ensure!(
 		installed.status.success(),
-		"APK をインストールできません。{} {}",
+		"Cannot install the APK. {} {}",
 		String::from_utf8_lossy(&installed.stdout).trim(),
 		String::from_utf8_lossy(&installed.stderr).trim()
 	);
@@ -84,7 +84,7 @@ pub fn launch(
 
 	ensure!(
 		!status.contains("Error:") && status.contains("Status: ok"),
-		"Android の起動に失敗しました。{status}"
+		"Failed to launch on Android. {status}"
 	);
 	Ok(Box::new(session))
 }
@@ -106,14 +106,14 @@ impl AndroidSession {
 		let result = process
 			.stdin
 			.take()
-			.context("adb の標準入力がありません")?
+			.context("adb has no standard input")?
 			.write_all(&json);
 		let status = process.wait()?;
 
-		result.context("仮想端末へ接続設定を転送できませんでした")?;
+		result.context("Could not send the connection settings to the virtual device")?;
 		ensure!(
 			status.success(),
-			"開発用 APK のアプリ領域に接続設定を書けません"
+			"Cannot write the connection settings to the development APK"
 		);
 		Ok(())
 	}
@@ -139,7 +139,7 @@ impl App for AndroidSession {
 			self.missing += 1;
 			ensure!(
 				self.missing < 2,
-				"Android アプリが終了したか、端末が切断されました"
+				"The Android app exited or the device disconnected"
 			);
 		}
 

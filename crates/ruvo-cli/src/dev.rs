@@ -71,7 +71,7 @@ pub fn run(
 	let artifacts = match state.develop(source, &all) {
 		Ok(artifacts) => artifacts,
 		Err(error) => {
-			eprintln!("{error:#}\nネイティブコードを除いて起動します");
+			eprintln!("{error:#}\nStarting without native code");
 			targets.iter().map(|item| item.artifact.clone()).collect()
 		}
 	};
@@ -80,7 +80,7 @@ pub fn run(
 		apps.push(launch(root, target, artifact, &server, &options)?);
 	}
 
-	eprintln!("Engine の接続を待っています（終了は Ctrl+C）");
+	eprintln!("Waiting for the Engine to connect (Ctrl+C to quit)");
 
 	let mut failure = None;
 	let mut updated = Instant::now();
@@ -101,7 +101,7 @@ pub fn run(
 
 		if let Some(paths) = paths {
 			if paths.contains(&root.join(ruvo_compiler::CONFIG_FILE)) {
-				eprintln!("ruvo.config.ts の設定を読み直すには ruvo dev を再起動してください");
+				eprintln!("Restart ruvo dev to reload ruvo.config.ts");
 			}
 
 			send_changes(&mut state, &mut server, &paths);
@@ -114,7 +114,7 @@ pub fn run(
 	}
 
 	match failure {
-		Some(status) => bail!("アプリが異常終了しました（{status}）"),
+		Some(status) => bail!("The app crashed ({status})"),
 		None => Ok(()),
 	}
 }
@@ -169,7 +169,7 @@ fn restart(
 	let artifacts = match state.develop(source, &targets) {
 		Ok(artifacts) => artifacts,
 		Err(error) => {
-			eprintln!("{error:#}\n前のネイティブコードで動作を続けます");
+			eprintln!("{error:#}\nContinuing with the previous native code");
 			return Ok(());
 		}
 	};
@@ -184,7 +184,7 @@ fn restart(
 		return Ok(());
 	}
 
-	eprintln!("ネイティブコードが変わったため、アプリを起動し直します");
+	eprintln!("Native code changed, restarting the app");
 
 	// 同じ端末で二つ動かさないように、先に古いものをすべて終わらせる。
 	for (running, _) in apps.iter_mut().zip(&stale).filter(|(_, stale)| **stale) {
@@ -199,7 +199,7 @@ fn restart(
 		match launch(&state.root, running.target, artifact, server, options) {
 			Ok(started) => *running = started,
 			Err(error) => eprintln!(
-				"{} を起動し直せません: {error:#}\n次にネイティブコードを保存すると、もう一度起動します",
+				"Cannot restart {}: {error:#}\nIt will start again the next time native code is saved",
 				running.target.platform.name()
 			),
 		}
@@ -227,7 +227,7 @@ fn send_changes(state: &mut State, server: &mut Server, paths: &[PathBuf]) {
 	}
 
 	eprintln!(
-		"#{} 送信: モジュール {}、スタイル {}、アセット {}、削除 {}（変換 {:.0} ms）",
+		"#{} sent: {} modules, {} styles, {} assets, {} removed (compiled in {:.0} ms)",
 		update.rev,
 		update.modules.len(),
 		update.styles.len(),
@@ -243,7 +243,7 @@ fn handle_events(state: &State, server: &mut Server) {
 	for event in server.poll() {
 		match event {
 			Event::Joined(id, platform) => {
-				eprintln!("接続しました: {platform}");
+				eprintln!("Connected: {platform}");
 
 				if let Some(snapshot) = state.compiler.snapshot() {
 					let full = ServerMessage::Update(snapshot.into_update(state.rev));
@@ -255,7 +255,7 @@ fn handle_events(state: &State, server: &mut Server) {
 					server.send(Some(id), &state.diagnostic_json());
 				}
 			}
-			Event::Left(platform) => eprintln!("切断されました: {platform}"),
+			Event::Left(platform) => eprintln!("Disconnected: {platform}"),
 			Event::Message(platform, message) => report(&platform, message),
 		}
 	}
@@ -286,7 +286,7 @@ fn reap(
 			*failure = Some(status);
 		}
 
-		eprintln!("アプリが終了しました");
+		eprintln!("The app exited");
 		apps.remove(index);
 	}
 
@@ -409,7 +409,7 @@ impl State {
 					.map(crate::diagnostic::code)
 					.unwrap_or_default();
 
-				eprintln!("変換エラー {code}:\n{error}");
+				eprintln!("Transform error {code}:\n{error}");
 				None
 			}
 		};
@@ -426,7 +426,7 @@ impl State {
 		}
 
 		if let Some(problem) = self.compiler.entry_problem() {
-			eprintln!("注意: {}", ruvo_compiler::Diagnostics(vec![problem]));
+			eprintln!("Warning: {}", ruvo_compiler::Diagnostics(vec![problem]));
 		}
 	}
 }
@@ -453,16 +453,16 @@ fn printable(text: &str) -> String {
 fn report(platform: &str, message: EngineMessage) {
 	match message {
 		EngineMessage::Applied { rev, ms } => {
-			eprintln!("#{rev} エンジンに反映しました: {platform}（{ms:.2} ms）")
+			eprintln!("#{rev} applied by the engine: {platform} ({ms:.2} ms)")
 		}
 		EngineMessage::Presented { rev } => {
-			eprintln!("#{rev} 描画確認: {platform}")
+			eprintln!("#{rev} frame drawn: {platform}")
 		}
 		EngineMessage::Error(error) => {
 			let (place, stack) = (error.place(), error.stack_text());
 			let text = format!("{place} {}{stack}", error.message);
 
-			eprintln!("エラー ({platform}) {}", printable(&text));
+			eprintln!("Error ({platform}) {}", printable(&text));
 		}
 		EngineMessage::Log { level, message } => {
 			eprintln!("[{platform}] {}: {}", level.name(), printable(&message));

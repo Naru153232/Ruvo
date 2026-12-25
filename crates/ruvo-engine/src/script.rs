@@ -184,7 +184,7 @@ impl Scripts {
 	pub fn drain(&self, js: &mut impl JsEngine) -> Result<(Output, Vec<ScriptError>), ScriptError> {
 		let text = js.call("drain", "")?;
 		let mut output: Output = serde_json::from_str(&text).map_err(|error| ScriptError {
-			message: format!("JSの結果を読めません: {error}"),
+			message: format!("Cannot read the JS result: {error}"),
 			..ScriptError::default()
 		})?;
 		let errors = std::mem::take(&mut output.errors);

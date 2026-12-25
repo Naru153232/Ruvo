@@ -62,7 +62,7 @@ pub(super) fn package(
 		let profile = release
 			.widget_profile
 			.as_deref()
-			.context("拡張機能のプロファイルがありません")?;
+			.context("The extension profile is missing")?;
 		let identifier = format!("{}.widgets", data.identifier);
 		let shared = entitlements_from(profile, &identifier, work.path(), &widget_entitlements)?;
 
@@ -72,7 +72,7 @@ pub(super) fn package(
 					.into_iter()
 					.find(|group| shared.contains(group))
 					.context(
-						"ウィジェットには、アプリと拡張機能の両方のプロファイルに同じ App Group が必要です",
+						"Widgets need the same App Group in both the app and extension profiles",
 					)?,
 			);
 		}
@@ -154,7 +154,7 @@ fn entitlements_from(
 
 	ensure!(
 		matches,
-		"プロビジョニングプロファイルは appId ({identifier}) 向けではありません"
+		"The provisioning profile is not for appId ({identifier})"
 	);
 	run(Command::new("plutil")
 		.args(["-extract", "Entitlements", "xml1", "-o"])
@@ -174,7 +174,9 @@ fn entitlements_from(
 
 	// 開発用のプロファイルで署名した IPA は、ストアに送れない。
 	if extract("Entitlements.get-task-allow").is_ok_and(|value| value == "true") {
-		eprintln!("注意: 開発用のプロファイルです。App Store には配布用のプロファイルが必要です");
+		eprintln!(
+			"Warning: this is a development profile. The App Store needs a distribution profile"
+		);
 	}
 
 	// 名前にピリオドを含む項目は、PlistBuddy で 1 件ずつ読む。
@@ -239,11 +241,11 @@ fn xcode_info(output: &str) -> Result<(String, String)> {
 	let version = lines
 		.next()
 		.and_then(|line| line.strip_prefix("Xcode "))
-		.context("Xcode の版を読めません")?;
+		.context("Cannot read the Xcode version")?;
 	let build = lines
 		.next()
 		.and_then(|line| line.strip_prefix("Build version "))
-		.context("Xcode のビルド番号を読めません")?;
+		.context("Cannot read the Xcode build number")?;
 	let mut parts = version
 		.split('.')
 		.map(|part| part.parse::<u32>().unwrap_or(0));
@@ -280,11 +282,11 @@ fn run(command: &mut Command) -> Result<String> {
 	let name = command.get_program().to_string_lossy().into_owned();
 	let result = command
 		.output()
-		.with_context(|| format!("{name} を実行できません。Xcode をインストールしてください"))?;
+		.with_context(|| format!("Cannot run {name}. Install Xcode"))?;
 
 	ensure!(
 		result.status.success(),
-		"{name} が失敗しました。{}",
+		"{name} failed. {}",
 		String::from_utf8_lossy(&result.stderr).trim()
 	);
 	Ok(String::from_utf8_lossy(&result.stdout).trim().to_owned())

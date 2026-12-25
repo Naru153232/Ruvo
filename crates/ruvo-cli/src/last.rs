@@ -68,7 +68,7 @@ impl Last {
 			let names: Vec<&str> = previous.iter().map(|platform| platform.name()).collect();
 
 			eprintln!(
-				"前回の起動先を使います: {}（変えるには ruvo dev の後に指定します）",
+				"Using the previous target: {} (give one after ruvo dev to change it)",
 				names.join(" ")
 			);
 		}
@@ -109,7 +109,7 @@ impl Last {
 		}
 
 		if let Err(error) = self.write() {
-			eprintln!("今回の起動先を保存できませんでした（{error:#}）");
+			eprintln!("Could not save the current target ({error:#})");
 		}
 	}
 
@@ -118,7 +118,7 @@ impl Last {
 		let Some(path) = &self.path else {
 			return Ok(());
 		};
-		let parent = path.parent().context("保存先がありません")?;
+		let parent = path.parent().context("There is no place to save")?;
 
 		fs::create_dir_all(parent)?;
 

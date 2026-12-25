@@ -13,24 +13,24 @@ const DEFAULT_MIB: u32 = 1024;
 /// 既定の一覧と容量測定は読み取り専用。削除は整理と実行の両方を指定した場合だけ。
 #[derive(clap::Args)]
 pub(crate) struct Options {
-	/// ホストの一覧や整理を一つの対象に絞る
+	/// Limit listing and cleanup of hosts to one target
 	platform: Option<Platform>,
-	/// 成果物を保存時のハッシュと照合する
+	/// Verify artifacts against the hashes recorded when saved
 	#[arg(long, conflicts_with_all = ["usage", "prune"])]
 	verify: bool,
-	/// 全ホストと Cargo の中間生成物のファイル長を集計する
+	/// Total the file lengths of all hosts and Cargo intermediates
 	#[arg(long, conflicts_with_all = ["platform", "prune"])]
 	usage: bool,
-	/// ビルドの種類ごとに最新を残し、古い順に整理候補を示す（既定 1024 MiB）
+	/// Keep the latest of each build type and list older ones as candidates (default 1024 MiB)
 	#[arg(long)]
 	prune: bool,
-	/// 整理後のホスト合計の目標値。0 でも種類ごとの最新は残す
+	/// Target total size of hosts after cleanup. 0 still keeps the latest of each type
 	#[arg(long, requires = "prune", value_name = "MIB")]
 	limit_mib: Option<u32>,
-	/// 候補を再計算し、検査に合格した古いホストを実際に削除する
+	/// Recompute candidates and actually delete old hosts that pass verification
 	#[arg(long, requires = "prune")]
 	apply: bool,
-	/// 検査結果を機械で処理できる形にする
+	/// Output check results in a machine-readable form
 	#[arg(long)]
 	json: bool,
 }

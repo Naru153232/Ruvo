@@ -34,7 +34,7 @@ pub(crate) fn rewrite<'a>(
 	if let Some(hashbang) = &program.hashbang {
 		visitor.found.push((
 			hashbang.span.start as usize,
-			"先頭の #! の行には対応していません。削除してください",
+			"A leading #! line is not supported. Remove it",
 		));
 	}
 
@@ -133,7 +133,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		if statement.r#await && self.depth == 0 {
 			self.found.push((
 				statement.span.start as usize,
-				"モジュール直下の for await には対応していません。async 関数の中に書いてください",
+				"for await at the module top level is not supported. Put it inside an async function",
 			));
 		}
 
@@ -144,7 +144,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 	fn visit_decorator(&mut self, decorator: &mut Decorator<'a>) {
 		self.found.push((
 			decorator.span.start as usize,
-			"デコレーターには対応していません",
+			"Decorators are not supported",
 		));
 		walk_mut::walk_decorator(self, decorator);
 	}
@@ -154,7 +154,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		if property.r#type == AccessorPropertyType::AccessorProperty {
 			self.found.push((
 				property.span.start as usize,
-				"accessor フィールドには対応していません。get と set を書いてください",
+				"accessor fields are not supported. Write get and set",
 			));
 		}
 
@@ -169,7 +169,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		) {
 			self.found.push((
 				declaration.span.start as usize,
-				"using 宣言には対応していません。try と finally で片付けてください",
+				"using declarations are not supported. Clean up with try and finally",
 			));
 		}
 

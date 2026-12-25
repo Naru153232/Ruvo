@@ -213,7 +213,7 @@ fn dash(lengths: &[f32]) -> Result<Vec<f32>, String> {
 	}
 
 	if lengths.len() > MAX_DASHES {
-		return Err(format!("dash に指定できる長さは {MAX_DASHES} 個までです"));
+		return Err(format!("dash accepts up to {MAX_DASHES} lengths"));
 	}
 
 	for value in lengths {
@@ -221,7 +221,7 @@ fn dash(lengths: &[f32]) -> Result<Vec<f32>, String> {
 	}
 
 	if lengths.iter().sum::<f32>() < MIN_DASH {
-		return Err(format!("dash の合計は {MIN_DASH} 以上にしてください"));
+		return Err(format!("The dash total must be {MIN_DASH} or more"));
 	}
 
 	let count = 1 + lengths.len() % 2;
@@ -235,7 +235,7 @@ fn paint(value: Option<&Value>) -> Result<Option<Paint>, String> {
 		None | Some(Value::Null) => return Ok(None),
 		Some(Value::String(text)) => return ink(text).map(|ink| Some(Paint::Solid(ink))),
 		Some(value) => RawGradient::deserialize(value)
-			.map_err(|error| format!("グラデーションを読めません: {error}"))?,
+			.map_err(|error| format!("Cannot read the gradient: {error}"))?,
 	};
 
 	Ok(Some(match gradient {
@@ -266,9 +266,7 @@ fn paint(value: Option<&Value>) -> Result<Option<Paint>, String> {
 /// グラデーションの色を検証する。
 fn read_stops(stops: &[RawStop]) -> Result<Vec<(f32, Ink)>, String> {
 	if !(2..=MAX_STOPS).contains(&stops.len()) {
-		return Err(format!(
-			"グラデーションの色は 2 から {MAX_STOPS} 個で指定してください"
-		));
+		return Err(format!("A gradient needs 2 to {MAX_STOPS} colors"));
 	}
 
 	let mut previous = 0.0;
@@ -276,7 +274,7 @@ fn read_stops(stops: &[RawStop]) -> Result<Vec<(f32, Ink)>, String> {
 
 	for stop in stops {
 		if !(previous..=1.0).contains(&stop.offset) {
-			return Err("グラデーションの offset は 0 から 1 の昇順で指定してください".to_owned());
+			return Err("Gradient offsets must ascend from 0 to 1".to_owned());
 		}
 
 		previous = stop.offset;
@@ -299,5 +297,5 @@ pub fn ink(text: &str) -> Result<Ink, String> {
 
 	color
 		.map(Ink::Fixed)
-		.ok_or_else(|| format!("色を読めません: {text}"))
+		.ok_or_else(|| format!("Cannot read the color: {text}"))
 }

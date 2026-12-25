@@ -448,7 +448,7 @@ impl Driver for Android {
 			packaged,
 		)?;
 		eprintln!(
-			"{} 用 APK はローカル確認用の鍵で署名しています",
+			"The APK for {} is signed with a local test key",
 			self.abi.android_name()
 		);
 		Ok(())
@@ -486,7 +486,7 @@ impl Driver for Android {
 		let device = self
 			.device
 			.clone()
-			.context("Android 仮想端末の指定が必要です")?;
+			.context("Specify an Android virtual device")?;
 
 		session::launch(device, artifact, url, token, &options.storage_scope)
 	}

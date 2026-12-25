@@ -56,7 +56,7 @@ fn value(variable: &str, configured: &Option<String>) -> Option<String> {
 fn required(variable: &str, key: &str, configured: &Option<String>) -> Result<String> {
 	value(variable, configured).with_context(|| {
 		format!(
-			"署名の指定がありません。環境変数 {variable} か ruvo.config.ts の {key} を指定してください"
+			"Signing is not configured. Set the environment variable {variable} or {key} in ruvo.config.ts"
 		)
 	})
 }
@@ -65,9 +65,9 @@ fn required(variable: &str, key: &str, configured: &Option<String>) -> Result<St
 fn file(root: &Path, path: &str) -> Result<PathBuf> {
 	let path = root.join(path);
 
-	ensure!(path.is_file(), "{} がありません", path.display());
+	ensure!(path.is_file(), "{} does not exist", path.display());
 	path.canonicalize()
-		.with_context(|| format!("{} を開けません", path.display()))
+		.with_context(|| format!("Cannot open {}", path.display()))
 }
 
 impl Release {
@@ -78,11 +78,11 @@ impl Release {
 				.app_id
 				.as_ref()
 				.is_some_and(|id| !id.eq_ignore_ascii_case("dev.ruvo.app.local")),
-			"--release にはアプリ専用の appId を指定してください"
+			"--release requires an appId specific to the app"
 		);
 		ensure!(
 			!matches!(config.build.optimize, Optimization::Debug),
-			"--release では optimize に debug を指定できません"
+			"--release does not allow optimize debug"
 		);
 		let build_number = config.build_number.unwrap_or(1);
 
@@ -102,7 +102,7 @@ impl Release {
 
 				ensure!(
 					env::var_os(STORE_PASSWORD).is_some(),
-					"キーストアの合言葉を環境変数 {STORE_PASSWORD} に指定してください"
+					"Set the keystore password in the environment variable {STORE_PASSWORD}"
 				);
 				// 鍵の合言葉を分けていなければ、キーストアと同じものを使う。
 				let key_password_env = if env::var_os(KEY_PASSWORD).is_some() {
@@ -136,7 +136,7 @@ impl Release {
 				// App Store は、アイコンのないアプリを受け付けない。
 				ensure!(
 					config.icon.is_some(),
-					"iOS の --release には icon (1024 画素の透過のない PNG) を指定してください"
+					"iOS --release requires icon (1024 pixel PNG without transparency)"
 				);
 				let widget_profile = value(
 					"RUVO_IOS_WIDGET_PROVISIONING_PROFILE",
@@ -152,7 +152,7 @@ impl Release {
 					build_number,
 				}))
 			}
-			_ => bail!("--release は ios と android だけに対応しています"),
+			_ => bail!("--release supports only ios and android"),
 		}
 	}
 }

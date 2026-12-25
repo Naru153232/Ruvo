@@ -476,7 +476,7 @@ fn invalid_values_are_reported() {
 			.iter()
 			.map(|w| (w.line, &*w.message))
 			.collect();
-		let expected = format!("未対応の値です: {declaration}");
+		let expected = format!("Unsupported value: {declaration}");
 
 		assert_eq!(warnings, [(2, &*expected)]);
 	}

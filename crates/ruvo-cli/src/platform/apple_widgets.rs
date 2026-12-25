@@ -366,11 +366,11 @@ fn run(command: &mut Command) -> Result<()> {
 	let program = command.get_program().to_string_lossy().into_owned();
 	let result = command
 		.output()
-		.with_context(|| format!("{program} を実行できません。Xcode をインストールしてください"))?;
+		.with_context(|| format!("Cannot run {program}. Install Xcode"))?;
 
 	ensure!(
 		result.status.success(),
-		"ウィジェットの作成に失敗しました（{program}）: {}",
+		"Failed to create the widget ({program}): {}",
 		String::from_utf8_lossy(&result.stderr).trim()
 	);
 	Ok(())

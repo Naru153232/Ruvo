@@ -104,20 +104,20 @@ fn ios_splash(splash: &Splash, app: &Path, plist: &Path) -> Result<()> {
 	run(&mut actool(&catalog, app, "iphonesimulator"))?;
 	ensure!(
 		app.join("Assets.car").is_file(),
-		"起動画面の素材を作成できません"
+		"Cannot create the launch screen assets"
 	);
 	set(plist, "UILaunchScreen", &screen)
 }
 
 /// 実機向けのアイコンと起動画面を作る。App Store が求める大きさは actool が 1 枚から作る。
 fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
-	let icon = branding.icon.as_ref().context("icon がありません")?;
+	let icon = branding.icon.as_ref().context("icon is missing")?;
 	let header = fs::read(icon)?;
 
 	// PNG の色の形式 4 と 6 は透過を持ち、App Store が受け付けない。
 	ensure!(
 		!matches!(header.get(25), Some(4 | 6)),
-		"iOS の --release の icon は透過のない PNG にしてください"
+		"The iOS --release icon must be a PNG without transparency"
 	);
 	let work = tempfile::tempdir()?;
 	let catalog = new_catalog(work.path())?;
@@ -145,7 +145,7 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 		.arg(&partial))?;
 	ensure!(
 		app.join("Assets.car").is_file(),
-		"アイコンの素材を作成できません"
+		"Cannot create the icon assets"
 	);
 	run(Command::new("/usr/libexec/PlistBuddy")
 		.arg("-c")
@@ -242,11 +242,11 @@ fn run(command: &mut Command) -> Result<()> {
 	let name = command.get_program().to_string_lossy().into_owned();
 	let result = command
 		.output()
-		.with_context(|| format!("{name} を実行できません"))?;
+		.with_context(|| format!("Cannot run {name}"))?;
 
 	ensure!(
 		result.status.success(),
-		"{name} が失敗しました。{}{}",
+		"{name} failed. {}{}",
 		String::from_utf8_lossy(&result.stdout).trim(),
 		String::from_utf8_lossy(&result.stderr).trim()
 	);

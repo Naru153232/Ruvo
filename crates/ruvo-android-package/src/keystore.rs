@@ -17,8 +17,8 @@ pub const ALIAS: &str = "androiddebugkey";
 
 /// 鍵の場所を返す。なければ作る。
 pub fn ensure(keytool: &Path) -> Result<PathBuf, PackageError> {
-	let home = env::home_dir()
-		.ok_or_else(|| PackageError::missing("ホームディレクトリ", "HOME を設定してください。"))?;
+	let home =
+		env::home_dir().ok_or_else(|| PackageError::missing("the home directory", "Set HOME."))?;
 	let folder = env::var_os("ANDROID_USER_HOME").map_or(home.join(".android"), PathBuf::from);
 	let path = folder.join("debug.keystore");
 

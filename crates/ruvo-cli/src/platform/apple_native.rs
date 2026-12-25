@@ -174,7 +174,7 @@ fn install(
 	let own = |name: &str| -> Result<PathBuf> {
 		let copy = work.path().join(format!("_ruvo_{name}"));
 
-		fs::copy(sources.join(name), &copy).with_context(|| format!("{name} がありません"))?;
+		fs::copy(sources.join(name), &copy).with_context(|| format!("{name} does not exist"))?;
 		Ok(copy)
 	};
 
@@ -318,12 +318,10 @@ fn compile(files: &[PathBuf], macos: bool, device: bool, live: bool, library: &P
 		]);
 	}
 
-	let name = library
-		.file_name()
-		.context("ライブラリの名前がありません")?;
+	let name = library.file_name().context("The library has no name")?;
 	let folder = library
 		.parent()
-		.context("ライブラリの置き場所がありません")?;
+		.context("There is no place to put the library")?;
 	let mut key = reuse::Key::new()?;
 
 	key.apple(sdk)?;
@@ -343,7 +341,7 @@ fn compile(files: &[PathBuf], macos: bool, device: bool, live: bool, library: &P
 			.arg("-o")
 			.arg(stage.join(name))
 			.args(files);
-		native::compile(&mut command, "Xcode をインストールしてください")
+		native::compile(&mut command, "Install Xcode")
 	})
 }
 
@@ -385,11 +383,11 @@ fn run(command: &mut Command) -> Result<()> {
 	let program = command.get_program().to_string_lossy().into_owned();
 	let result = command
 		.output()
-		.with_context(|| format!("{program} を実行できません。Xcode をインストールしてください"))?;
+		.with_context(|| format!("Cannot run {program}. Install Xcode"))?;
 
 	ensure!(
 		result.status.success(),
-		"OS 固有の機能のライブラリを作れませんでした（{program}）: {}",
+		"Could not build the library for OS features ({program}): {}",
 		String::from_utf8_lossy(&result.stderr).trim()
 	);
 	Ok(())

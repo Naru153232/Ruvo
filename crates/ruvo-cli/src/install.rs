@@ -315,10 +315,10 @@ pub fn describe(tool: Tool, root: &Path, source: &Path) {
 	let plan = plan(tool, root, source);
 
 	for step in &plan.steps {
-		println!("  インストール: {}", step.text());
+		println!("  Install: {}", step.text());
 	}
 
-	println!("  入手先: {}", plan.url);
+	println!("  Download: {}", plan.url);
 }
 
 /// `y` か `yes` のときだけ許可とする。
@@ -350,26 +350,26 @@ pub fn offer(tools: &[Tool], root: &Path, source: &Path, yes: bool) -> bool {
 			continue;
 		}
 
-		println!("\n次のコマンドで導入します:");
+		println!("\nThe following commands will install them:");
 
 		for step in &steps {
 			println!("  {}", step.text());
 		}
 
-		if yes || confirm("実行しますか? [y/N]") {
+		if yes || confirm("Run them? [y/N]") {
 			ran = true;
 
 			match steps.iter().find(|step| !step.run()) {
 				Some(failed) => {
-					println!("導入に失敗しました: {}", failed.text());
-					println!("  入手先: {url}");
+					println!("Installation failed: {}", failed.text());
+					println!("  Download: {url}");
 				}
-				None => println!("導入しました。反映されない場合は端末を開き直してください"),
+				None => println!("Installed. If it is not picked up, reopen the terminal"),
 			}
 
 			refresh_path();
 		} else {
-			println!("導入しませんでした。手動で導入する場合は {url}");
+			println!("Skipped. To install it yourself see {url}");
 		}
 
 		seen.extend(steps);
@@ -521,7 +521,7 @@ fn append(file: &Path, line: &str) -> io::Result<()> {
 		.open(file)?;
 
 	// 前の行に改行がなくても続けて書かないように、空行を先に置く。
-	write!(output, "\n# Ruvo が追加\n{line}\n")
+	write!(output, "\n# Added by Ruvo\n{line}\n")
 }
 
 /// Windows の利用者の PATH に追加する。`setx` は長い値を切るので、レジストリを直接書く。
@@ -560,16 +560,16 @@ pub fn offer_path(yes: bool) {
 		}
 
 		if cfg!(windows) {
-			println!("\nPATH に追加します: {}", folder.display());
+			println!("\nAdding to PATH: {}", folder.display());
 
-			if !(yes || confirm("追加しますか? [y/N]")) {
+			if !(yes || confirm("Add it? [y/N]")) {
 				continue;
 			}
 
 			if add_windows_path(&folder) {
-				println!("追加しました。端末を開き直すと使えます");
+				println!("Added. Reopen the terminal to use it");
 			} else {
-				println!("PATH に追加できませんでした: {}", folder.display());
+				println!("Could not add to PATH: {}", folder.display());
 			}
 
 			continue;
@@ -583,17 +583,20 @@ pub fn offer_path(yes: bool) {
 			continue;
 		}
 
-		println!("\nPATH に追加します: {}", folder.display());
-		println!("  {} に次の行を追記します", file.display());
+		println!("\nAdding to PATH: {}", folder.display());
+		println!(
+			"  The following line will be appended to {}",
+			file.display()
+		);
 		println!("  {line}");
 
-		if !(yes || confirm("追加しますか? [y/N]")) {
+		if !(yes || confirm("Add it? [y/N]")) {
 			continue;
 		}
 
 		match append(&file, &line) {
-			Ok(()) => println!("追加しました。端末を開き直すと使えます"),
-			Err(error) => println!("PATH に追加できませんでした: {error}"),
+			Ok(()) => println!("Added. Reopen the terminal to use it"),
+			Err(error) => println!("Could not add to PATH: {error}"),
 		}
 	}
 }

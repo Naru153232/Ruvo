@@ -21,13 +21,13 @@ pub struct Device {
 /// SDK のインストール先からツールを探す。
 fn tool(folder: &str, name: &str) -> Result<PathBuf> {
 	let path = android_home()
-		.context("ANDROID_HOME を設定してください")?
+		.context("Set ANDROID_HOME")?
 		.join(folder)
 		.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
 
 	ensure!(
 		path.is_file(),
-		"{} がありません。ruvo doctor android を確認してください",
+		"{} does not exist. Check ruvo doctor android",
 		path.display()
 	);
 	Ok(path)
@@ -46,9 +46,8 @@ fn serials(list: &str) -> impl Iterator<Item = &str> {
 
 /// Android の ABI から対応するビルド種別を取得する。
 fn abi(name: &str) -> Result<ruvo_android_package::Abi> {
-	ruvo_android_package::Abi::from_device(name).with_context(|| {
-		format!("Android の CPU {name} は未対応です。arm64-v8a または x86_64 を指定してください")
-	})
+	ruvo_android_package::Abi::from_device(name)
+		.with_context(|| format!("Android CPU {name} is not supported. Use arm64-v8a or x86_64"))
 }
 
 /// 起動中なら AVD 名とシリアルの両方で選べる。無指定なら起動中の端末を優先する。
@@ -56,9 +55,9 @@ fn running(adb: &std::path::Path, requested: Option<&str>) -> Result<Option<Devi
 	let devices = Command::new(adb)
 		.arg("devices")
 		.output()
-		.context("adb を起動できません")?;
+		.context("Cannot start adb")?;
 
-	ensure!(devices.status.success(), "adb devices に失敗しました");
+	ensure!(devices.status.success(), "adb devices failed");
 
 	for serial in serials(&String::from_utf8(devices.stdout)?) {
 		let device = Device {
@@ -102,7 +101,7 @@ impl Device {
 
 		ensure!(
 			result.status.success(),
-			"adb {} に失敗しました。{}",
+			"adb {} failed. {}",
 			args[0],
 			String::from_utf8_lossy(&result.stderr).trim()
 		);
@@ -124,7 +123,7 @@ impl Device {
 		{
 			ensure!(
 				Instant::now() < deadline,
-				"Android の起動が時間内に完了しませんでした"
+				"Android did not finish booting in time"
 			);
 			thread::sleep(Duration::from_secs(1));
 		}
@@ -135,11 +134,11 @@ impl Device {
 
 		ensure!(
 			api >= ruvo_android_package::MIN_SDK,
-			"Android 8.0 (API 26) 以上が必要です"
+			"Android 8.0 (API 26) or later is required"
 		);
 		device.abi = abi(&device.read(&["shell", "getprop", "ro.product.cpu.abi"])?)?;
 		eprintln!(
-			"Android 仮想端末 {} • API {api} • {}",
+			"Android virtual device {} • API {api} • {}",
 			device.serial,
 			device.abi.rust_target()
 		);
@@ -153,9 +152,9 @@ fn start(adb: &std::path::Path, requested: Option<&str>) -> Result<Device> {
 	let name = names
 		.iter()
 		.find(|name| requested.is_none_or(|s| s == name.as_str()))
-		.context("指定できる仮想端末がありません。ruvo devices android で確認してください")?;
+		.context("No usable virtual device. Check with ruvo devices android")?;
 
-	eprintln!("Android 仮想端末 {name} を起動します");
+	eprintln!("Starting Android virtual device {name}");
 	let mut emulator = Command::new(tool("emulator", "emulator")?);
 
 	// dev を Ctrl-C で終えても、端末が巻き添えで停止しないようにする。
@@ -176,12 +175,12 @@ fn start(adb: &std::path::Path, requested: Option<&str>) -> Result<Device> {
 		}
 
 		if let Some(status) = child.try_wait()? {
-			bail!("エミュレーターが起動中に終了しました（{status}）");
+			bail!("The emulator exited while booting ({status})");
 		}
 
 		ensure!(
 			Instant::now() < deadline,
-			"仮想端末の接続が時間内に完了しませんでした"
+			"The virtual device did not connect in time"
 		);
 		thread::sleep(Duration::from_millis(800));
 	}

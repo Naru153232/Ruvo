@@ -119,39 +119,39 @@ fn common_checks(root: &Path, source: &Path) -> Vec<Check> {
 			"common",
 			"Ruvo SDK",
 			source.join("packages/ruvo/src/index.ts").is_file(),
-			"アプリが使う型と実行コードを含みます",
-			"RUVO_SOURCE を確認してください",
+			"Includes the types and runtime code the app uses",
+			"Check RUVO_SOURCE",
 		),
 		Check::new(
 			"common",
 			"Rust",
 			available_at(source, "rustc"),
-			"開発ホストのコンパイルに使います",
-			"Rust の stable ツールチェーンを導入してください",
+			"Used to compile the development host",
+			"Install the stable Rust toolchain",
 		)
 		.with(Tool::Rust),
 		Check::new(
 			"common",
 			"Cargo",
 			available_at(source, "cargo"),
-			"開発ホストのビルドに使います",
-			"Cargo の PATH を確認してください",
+			"Used to build the development host",
+			"Check that Cargo is on PATH",
 		)
 		.with(Tool::Rust),
 		Check::new(
 			"common",
 			"Node.js",
 			available("node", &["--version"]),
-			"型検査と npm のパッケージに使います",
-			"Node.js 22 以上を導入してください",
+			"Used for type checking and npm packages",
+			"Install Node.js 22 or later",
 		)
 		.with(Tool::Node),
 		Check::new(
 			"common",
 			"TypeScript",
 			has_typescript(root, source),
-			"check と build の型検査に使います",
-			"アプリで npm install を実行してください",
+			"Used for type checking in check and build",
+			"Run npm install in the app",
 		)
 		.with(Tool::TypeScript),
 	]
@@ -170,8 +170,8 @@ fn apple_checks(target: Platform, source: &Path, launch: bool) -> Vec<Check> {
 			name,
 			"Apple SDK",
 			available("xcrun", &["--sdk", sdk, "--show-sdk-path"]),
-			"Apple の OS 向けのコンパイルに使います",
-			"Mac で Xcode と対象 SDK を導入してください",
+			"Used to compile for Apple operating systems",
+			"Install Xcode and the target SDK on a Mac",
 		)
 		.with(if target == Platform::Ios {
 			Tool::Xcode
@@ -189,14 +189,16 @@ fn apple_checks(target: Platform, source: &Path, launch: bool) -> Vec<Check> {
 	} else {
 		"x86_64-apple-ios"
 	};
-	checks.push(Check::new(
-		name,
-		"Rust / iOS",
-		rust_target(source, rust),
-		"シミュレーターの CPU 向けにコンパイルします",
-		"Ruvo のソースの場所で rustup target add でホスト CPU 用の iOS シミュレーターターゲットを追加してください",
-	)
-	.with(Tool::RustTarget(rust)));
+	checks.push(
+		Check::new(
+			name,
+			"Rust / iOS",
+			rust_target(source, rust),
+			"Compiles for the simulator CPU",
+			"Run rustup target add in the Ruvo source to add the iOS simulator target for your host CPU",
+		)
+		.with(Tool::RustTarget(rust)),
+	);
 
 	if !launch {
 		return checks;
@@ -209,8 +211,8 @@ fn apple_checks(target: Platform, source: &Path, launch: bool) -> Vec<Check> {
 			name,
 			"iOS Simulator",
 			simulator,
-			"ruvo dev ios がアプリを起動する端末です",
-			"Xcode で iOS のシミュレーターを追加してください",
+			"The device where ruvo dev ios launches the app",
+			"Add an iOS simulator in Xcode",
 		)
 		.with(Tool::IosSimulator),
 	);
@@ -240,36 +242,36 @@ fn android_checks(source: &Path, launch: bool) -> Vec<Check> {
 		check(
 			"Rust / Android",
 			rust_target(source, abi.rust_target()),
-			"仮想端末の CPU 向けにコンパイルします",
-			"Ruvo のソースの場所で rustup target add で仮想端末の CPU 用の Android ターゲットを追加してください",
+			"Compiles for the virtual device CPU",
+			"Run rustup target add in the Ruvo source to add the Android target for your virtual device CPU",
 		)
 		.with(Tool::RustTarget(abi.rust_target())),
 		check(
 			"Android build-tools",
 			ruvo_android_package::AndroidSdk::find().is_ok(),
-			"APK の作成と署名に使います",
-			"JDK、SDK platform、build-tools、NDK の場所とバージョンを確認してください",
+			"Used to create and sign the APK",
+			"Check the location and version of the JDK, SDK platform, build-tools and NDK",
 		)
 		.with(Tool::AndroidPackages),
 		check(
 			"Java",
 			available("java", &["-version"]),
-			"Android のホストの Java コードをコンパイルします",
-			"JDK を導入し JAVA_HOME を設定してください",
+			"Compiles the Java code of the Android host",
+			"Install a JDK and set JAVA_HOME",
 		)
 		.with(Tool::Java),
 		check(
 			"Android SDK / adb",
 			root.join(adb).is_file(),
-			"端末へのインストールと起動に使います",
-			"Android SDK の場所を ANDROID_HOME に指定してください",
+			"Used to install and launch on devices",
+			"Set ANDROID_HOME to the Android SDK location",
 		)
 		.with(Tool::AndroidPackages),
 		check(
 			"Android NDK",
 			ndk,
-			"Rust のコードを Android 向けにリンクします",
-			"SDK Manager で NDK (Side by side) を追加してください",
+			"Links Rust code for Android",
+			"Add NDK (Side by side) in SDK Manager",
 		)
 		.with(Tool::AndroidPackages),
 	];
@@ -279,8 +281,8 @@ fn android_checks(source: &Path, launch: bool) -> Vec<Check> {
 			check(
 				"Android Emulator",
 				crate::devices::avd_names().is_ok_and(|items| !items.is_empty()),
-				"ruvo dev android がアプリを起動する端末です",
-				"Android Studio の Device Manager で API 26 以上の仮想端末を作成してください",
+				"The device where ruvo dev android launches the app",
+				"Create a virtual device with API 26 or later in Android Studio's Device Manager",
 			)
 			.with(Tool::AndroidEmulator),
 		);
@@ -342,8 +344,8 @@ fn web_checks(source: &Path) -> Vec<Check> {
 		"web",
 		"Web Browser",
 		has_browser(),
-		"ruvo dev web の画面を表示します",
-		"Chrome などのブラウザを導入してください。導入済みなら ruvo dev web --no-open の URL を開いてください",
+		"Displays the ruvo dev web page",
+		"Install a browser such as Chrome. If you have one, open the URL from ruvo dev web --no-open",
 	)
 	.with(Tool::Browser);
 
@@ -352,8 +354,8 @@ fn web_checks(source: &Path) -> Vec<Check> {
 			"web",
 			"WebAssembly",
 			rust_target(source, "wasm32-unknown-unknown"),
-			"Web 向けのホストは WebAssembly にコンパイルします",
-			"Ruvo のソースの場所で rustup target add wasm32-unknown-unknown を実行してください",
+			"The web host is compiled to WebAssembly",
+			"Run rustup target add wasm32-unknown-unknown in the Ruvo source",
 		)
 		.with(Tool::RustTarget("wasm32-unknown-unknown")),
 		Check {
@@ -370,8 +372,8 @@ fn linux_checks() -> Vec<Check> {
 			"linux",
 			"OS",
 			false,
-			"Linux のホストは Linux 上でだけビルドして動かせます",
-			"この OS では使えません。Linux で診断してください",
+			"The Linux host can only be built and run on Linux",
+			"Not available on this OS. Diagnose on Linux",
 		)];
 	}
 
@@ -382,17 +384,17 @@ fn linux_checks() -> Vec<Check> {
 		"linux",
 		"Wayland / X11",
 		connected,
-		"ruvo dev linux がウィンドウを表示します",
-		"デスクトップにログインした端末で実行してください",
+		"ruvo dev linux shows a window",
+		"Run from a terminal logged in to a desktop session",
 	);
 
 	vec![
 		Check::new(
 			"linux",
-			"C コンパイラー",
+			"C compiler",
 			available("cc", &["--version"]),
-			"JavaScript のエンジン QuickJS をコンパイルします",
-			"gcc か clang を導入してください。Debian と Ubuntu では build-essential に含まれます",
+			"Compiles the QuickJS JavaScript engine",
+			"Install gcc or clang. On Debian and Ubuntu they are in build-essential",
 		)
 		.with(Tool::CCompiler),
 		Check {
@@ -409,17 +411,17 @@ fn windows_checks() -> Vec<Check> {
 			"windows",
 			"OS",
 			false,
-			"Windows のホストは Windows 上でだけビルドして動かせます",
-			"この OS では使えません。Windows で診断してください",
+			"The Windows host can only be built and run on Windows",
+			"Not available on this OS. Diagnose on Windows",
 		)];
 	}
 
 	vec![Check::new(
 		"windows",
-		"MSVC と Windows SDK",
+		"MSVC and Windows SDK",
 		has_msvc(),
-		"ホストと QuickJS を MSVC のリンカーでビルドします",
-		"Visual Studio Build Tools の「C++ によるデスクトップ開発」を導入し、開発者用の端末で実行してください",
+		"Builds the host and QuickJS with the MSVC linker",
+		"Install \"Desktop development with C++\" from Visual Studio Build Tools and run from a developer terminal",
 	)
 	.with(Tool::Msvc)]
 }
@@ -449,8 +451,8 @@ fn target_checks(target: Platform, source: &Path, launch: bool) -> Vec<Check> {
 			target.name(),
 			"OS",
 			false,
-			"Xcode と Apple の SDK は macOS だけで使えます",
-			"この OS では使えません。Mac で診断してください",
+			"Xcode and Apple SDKs are only available on macOS",
+			"Not available on this OS. Diagnose on a Mac",
 		)];
 	}
 
@@ -471,11 +473,11 @@ fn print_check(check: &Check, root: &Path, source: &Path) {
 		return;
 	}
 
-	let optional = if check.required { "" } else { "（任意）" };
+	let optional = if check.required { "" } else { " (optional)" };
 
 	println!("✗ {}{optional}", check.name);
-	println!("  理由: {}", check.reason);
-	println!("  対処: {}", check.hint);
+	println!("  Reason: {}", check.reason);
+	println!("  Fix: {}", check.hint);
 
 	if let Some(tool) = check.tool {
 		install::describe(tool, root, source);
@@ -519,7 +521,7 @@ pub fn ensure_tools(root: &Path, source: &Path, platforms: &[Platform], rust: bo
 	if !missing.is_empty() {
 		for check in &missing {
 			println!("✗ {}", check.name);
-			println!("  理由: {}", check.reason);
+			println!("  Reason: {}", check.reason);
 		}
 
 		offer(&missing, root, source, yes);
@@ -539,14 +541,14 @@ pub fn report_missing(root: &Path, source: &Path) {
 	for check in checks.iter().filter(|check| !check.ok) {
 		if check.target != heading {
 			heading = check.target;
-			println!("開発環境の不足 • {heading}");
+			println!("Missing development tools • {heading}");
 		}
 
 		print_check(check, root, source);
 	}
 
 	if checks.iter().any(|check| !check.ok && check.tool.is_some()) {
-		println!("\nruvo doctor を実行すると、許可を確認しながら不足分を導入できます");
+		println!("\nRun ruvo doctor to install what is missing, with your permission");
 	}
 }
 
@@ -619,7 +621,7 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool, yes: bool) 
 			install::offer_path(yes);
 		} else {
 			checks = collect();
-			println!("\n導入後の状態を調べ直しました");
+			println!("\nChecked again after installing");
 
 			for check in &checks {
 				print_check(check, Path::new("."), source);
@@ -631,7 +633,7 @@ pub fn run(source: &Path, platform: Option<Platform>, machine: bool, yes: bool) 
 		.iter()
 		.any(|check| counted(check) && check.required && !check.ok);
 
-	ensure!(!failed, "不足している開発ツールを確認してください");
+	ensure!(!failed, "Check the missing development tools");
 
 	Ok(())
 }

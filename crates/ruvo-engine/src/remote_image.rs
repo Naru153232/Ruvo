@@ -82,7 +82,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		if !self.platform.load_image_data(id, &data) {
-			self.remote_image_failed(url, "この形式には対応していません");
+			self.remote_image_failed(url, "This format is not supported");
 			self.image_result(id, None);
 		}
 
@@ -108,7 +108,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				Ok(()) => {
 					self.remote_images.loading.insert(token, url);
 				}
-				Err(_) => self.fail_waiting_images(&url, "取得を始められません"),
+				Err(_) => self.fail_waiting_images(&url, "Cannot start the download"),
 			}
 		}
 	}
@@ -135,12 +135,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				}
 
 				if failed {
-					self.remote_image_failed(&url, "この形式には対応していません");
+					self.remote_image_failed(&url, "This format is not supported");
 				} else {
 					self.remote_images.keep(url, data);
 				}
 			}
-			_ => self.fail_waiting_images(&url, "取得できません"),
+			_ => self.fail_waiting_images(&url, "Cannot download"),
 		}
 
 		self.start_remote_images();
@@ -171,7 +171,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 失敗を記録する。URL には秘密の値が含まれることがあるので、問い合わせの部分は出さない。
 	fn remote_image_failed(&mut self, url: &str, reason: &str) {
 		let shown = url.split('?').next().unwrap_or_default();
-		let message = format!("画像を読み込めません: {shown}: {reason}");
+		let message = format!("Cannot load the image: {shown}: {reason}");
 
 		self.log(LogLevel::Error, &message);
 	}

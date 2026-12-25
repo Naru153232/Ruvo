@@ -68,7 +68,7 @@ impl Checker {
 						file: "tsconfig.json".into(),
 						line: None,
 						column: None,
-						message: format!("型検査に失敗しました。{err:#}"),
+						message: format!("Type check failed. {err:#}"),
 					}]));
 				}
 			}
@@ -85,7 +85,7 @@ impl Checker {
 					.args(["--noEmit", "--pretty", "false", "-p", "tsconfig.json"])
 					.current_dir(&self.root)
 					.output()
-					.context("npm install で TypeScript を導入してください")?;
+					.context("Install TypeScript with npm install")?;
 
 				ensure!(
 					output.status.success(),
@@ -101,7 +101,7 @@ impl Checker {
 
 		self.worker
 			.as_mut()
-			.context("TypeScript を初期化できません")?
+			.context("Cannot initialize TypeScript")?
 			.check()
 	}
 }
@@ -123,9 +123,15 @@ impl Worker {
 			.stdin(Stdio::piped())
 			.stdout(Stdio::piped())
 			.spawn()
-			.context("Node.js を起動できません")?;
-		let input = child.stdin.take().context("型検査の入力を開けません")?;
-		let output = child.stdout.take().context("型検査の出力を開けません")?;
+			.context("Cannot start Node.js")?;
+		let input = child
+			.stdin
+			.take()
+			.context("Cannot open the type check input")?;
+		let output = child
+			.stdout
+			.take()
+			.context("Cannot open the type check output")?;
 		let (sender, responses) = sync_channel(1);
 
 		std::thread::spawn(move || {
@@ -148,9 +154,9 @@ impl Worker {
 		let response = self
 			.responses
 			.recv_timeout(Duration::from_secs(30))
-			.context("TypeScript から応答がありません")?;
+			.context("No response from TypeScript")?;
 
-		serde_json::from_str(&response).context("TypeScript の診断を読み取れません")
+		serde_json::from_str(&response).context("Cannot read TypeScript diagnostics")
 	}
 }
 
