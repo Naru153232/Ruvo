@@ -1,0 +1,404 @@
+//! 足りない開発ツールを、利用者の許可を得てから導入する。
+//!
+//! 主な機能
+//! - OS と使えるパッケージ管理に合わせた導入コマンドと入手先を選ぶ
+//! - `y` と答えたとき(または `--yes`)だけ実行する。既定は実行しない
+//! - 導入した道具を、端末を開き直さずに使えるように PATH へ加える
+
+use std::env;
+use std::io::{self, BufRead, IsTerminal};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+/// 導入の対象。
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tool {
+	Rust,
+	RustTarget(&'static str),
+	Node,
+	TypeScript,
+	CCompiler,
+	Msvc,
+	CommandLineTools,
+	Xcode,
+	IosSimulator,
+	Java,
+	AndroidPackages,
+	AndroidEmulator,
+	Browser,
+}
+
+/// 実行する 1 つのコマンド。
+#[derive(PartialEq, Eq)]
+pub struct Step {
+	program: String,
+	args: Vec<String>,
+	/// 実行する場所。指定がなければ今いる場所。
+	folder: Option<PathBuf>,
+}
+
+impl Step {
+	/// プログラムと引数からコマンドを作る。
+	fn new(program: impl Into<String>, args: &[&str]) -> Self {
+		Self {
+			program: program.into(),
+			args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+			folder: None,
+		}
+	}
+
+	/// 利用者がそのまま端末に貼れる形にする。
+	pub fn text(&self) -> String {
+		let quote = |word: &String| {
+			if word.contains([' ', ';', '|', '&']) {
+				format!("\"{}\"", word.replace('"', "\\\""))
+			} else {
+				word.clone()
+			}
+		};
+		let command = std::iter::once(&self.program)
+			.chain(&self.args)
+			.map(quote)
+			.collect::<Vec<_>>()
+			.join(" ");
+
+		match &self.folder {
+			Some(folder) => format!("cd {} && {command}", quote(&folder.display().to_string())),
+			None => command,
+		}
+	}
+
+	/// 入出力をそのまま利用者につないで実行する。パスワードや使用許諾の入力もできる。
+	fn run(&self) -> bool {
+		let mut command = Command::new(&self.program);
+
+		command.args(&self.args);
+
+		if let Some(folder) = &self.folder {
+			command.current_dir(folder);
+		}
+
+		command.status().is_ok_and(|status| status.success())
+	}
+}
+
+/// 導入の方法。`steps` が空なら、入手先から手動で導入する。
+pub struct Plan {
+	pub steps: Vec<Step>,
+	pub url: &'static str,
+}
+
+/// コマンドが PATH にあるかを調べる。
+fn exists(program: &str) -> bool {
+	Command::new(program)
+		.arg("--version")
+		.stdout(Stdio::null())
+		.stderr(Stdio::null())
+		.status()
+		.is_ok_and(|status| status.success())
+}
+
+/// 質問に答えられる端末かを返す。
+pub fn interactive() -> bool {
+	io::stdin().is_terminal() && io::stdout().is_terminal()
+}
+
+/// macOS は Homebrew があるときだけ、そのコマンドを使う。
+fn brew(args: &[&str]) -> Vec<Step> {
+	if exists("brew") {
+		vec![Step::new("brew", args)]
+	} else {
+		Vec::new()
+	}
+}
+
+/// Windows は winget があるときだけ、指定の ID を導入する。
+fn winget(id: &str, extra: &[&str]) -> Vec<Step> {
+	if !exists("winget") {
+		return Vec::new();
+	}
+
+	let mut args = vec!["install", "--id", id, "--exact"];
+
+	args.extend_from_slice(extra);
+	vec![Step::new("winget", &args)]
+}
+
+/// Linux は使えるパッケージ管理を選ぶ。名前はその順に apt、dnf、pacman、zypper 用。
+fn linux_packages(names: [&[&str]; 4]) -> Vec<Step> {
+	let managers: [(&str, &[&str]); 4] = [
+		("apt-get", &["install", "-y"]),
+		("dnf", &["install", "-y"]),
+		("pacman", &["-S", "--needed", "--noconfirm"]),
+		("zypper", &["--non-interactive", "install"]),
+	];
+
+	for ((manager, options), packages) in managers.into_iter().zip(names) {
+		if !exists(manager) {
+			continue;
+		}
+
+		let mut args: Vec<&str> = options.to_vec();
+
+		args.extend_from_slice(packages);
+
+		// root のコンテナには sudo がないことがあるので、あるときだけ使う。
+		let step = if exists("sudo") {
+			args.insert(0, manager);
+			Step::new("sudo", &args)
+		} else {
+			Step::new(manager, &args)
+		};
+
+		return vec![step];
+	}
+
+	Vec::new()
+}
+
+/// SDK に入っている sdkmanager を探す。
+fn sdkmanager() -> Option<PathBuf> {
+	let name = if cfg!(windows) {
+		"sdkmanager.bat"
+	} else {
+		"sdkmanager"
+	};
+	let path = crate::doctor::android_home()?
+		.join("cmdline-tools/latest/bin")
+		.join(name);
+
+	path.is_file().then_some(path)
+}
+
+/// この OS での導入方法を返す。`root` はアプリ、`source` は Ruvo のソースの場所。
+pub fn plan(tool: Tool, root: &Path, source: &Path) -> Plan {
+	let mac = cfg!(target_os = "macos");
+	let windows = cfg!(windows);
+	let (steps, url) = match tool {
+		Tool::Rust => {
+			let steps = if windows {
+				winget("Rustlang.Rustup", &[])
+			} else if exists("curl") {
+				let script = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y";
+
+				vec![Step::new("sh", &["-c", script])]
+			} else {
+				Vec::new()
+			};
+
+			(steps, "https://rustup.rs")
+		}
+		Tool::RustTarget(target) => {
+			// Rust を先に導入する場合に備え、rustup の有無はここでは問わない。
+			let mut step = Step::new("rustup", &["target", "add", target]);
+
+			// ソースで固定した版に追加する。
+			step.folder = source.is_dir().then(|| source.to_owned());
+
+			(vec![step], "https://rustup.rs")
+		}
+		Tool::Node => {
+			let steps = if mac {
+				brew(&["install", "node"])
+			} else if windows {
+				winget("OpenJS.NodeJS.LTS", &[])
+			} else {
+				// Linux の配布版の Node.js は古いことが多いので、公式の手順を案内する。
+				Vec::new()
+			};
+
+			(steps, "https://nodejs.org/ja/download")
+		}
+		Tool::TypeScript => {
+			let npm = if windows { "npm.cmd" } else { "npm" };
+			let sdk = source.join("packages/ruvo");
+			let folder = if root.join("package.json").is_file() {
+				Some((root.to_owned(), "install"))
+			} else {
+				sdk.join("package.json").is_file().then_some((sdk, "ci"))
+			};
+			let steps = folder
+				.map(|(folder, command)| {
+					let mut step = Step::new(npm, &[command]);
+
+					step.folder = Some(folder);
+					vec![step]
+				})
+				.unwrap_or_default();
+
+			(steps, "https://www.typescriptlang.org/download")
+		}
+		Tool::CCompiler => (
+			linux_packages([
+				&["build-essential"],
+				&["gcc", "gcc-c++", "make"],
+				&["base-devel"],
+				&["gcc", "gcc-c++", "make"],
+			]),
+			"https://gcc.gnu.org/install/",
+		),
+		Tool::Msvc => (
+			winget(
+				"Microsoft.VisualStudio.2022.BuildTools",
+				&[
+					"--override",
+					"--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended",
+				],
+			),
+			"https://visualstudio.microsoft.com/ja/downloads/",
+		),
+		Tool::CommandLineTools => (
+			vec![Step::new("xcode-select", &["--install"])],
+			"https://developer.apple.com/xcode/resources/",
+		),
+		Tool::Xcode => (
+			Vec::new(),
+			"https://apps.apple.com/app/xcode/id497799835",
+		),
+		Tool::IosSimulator => (
+			vec![Step::new("xcodebuild", &["-downloadPlatform", "iOS"])],
+			"https://developer.apple.com/documentation/xcode/installing-additional-simulator-runtimes",
+		),
+		Tool::Java => {
+			let steps = if mac {
+				brew(&["install", "--cask", "temurin@17"])
+			} else if windows {
+				winget("EclipseAdoptium.Temurin.17.JDK", &[])
+			} else {
+				linux_packages([
+					&["openjdk-17-jdk"],
+					&["java-17-openjdk-devel"],
+					&["jdk17-openjdk"],
+					&["java-17-openjdk-devel"],
+				])
+			};
+
+			(steps, "https://adoptium.net/temurin/releases/")
+		}
+		Tool::AndroidPackages => {
+			let steps = match sdkmanager() {
+				Some(manager) => vec![Step::new(
+					manager.display().to_string(),
+					&[
+						"platform-tools",
+						"platforms;android-36",
+						"build-tools;36.0.0",
+						"ndk;28.2.13676358",
+						"emulator",
+					],
+				)],
+				// SDK がまだなければ、SDK を含む Android Studio を導入する。
+				None if mac => brew(&["install", "--cask", "android-studio"]),
+				None if windows => winget("Google.AndroidStudio", &[]),
+				None => Vec::new(),
+			};
+
+			(steps, "https://developer.android.com/studio")
+		}
+		Tool::AndroidEmulator => (
+			Vec::new(),
+			"https://developer.android.com/studio/run/managing-avds",
+		),
+		Tool::Browser => (Vec::new(), "https://www.google.com/chrome/"),
+	};
+
+	Plan { steps, url }
+}
+
+/// 不足の表示に、導入コマンドと入手先を添える。
+pub fn describe(tool: Tool, root: &Path, source: &Path) {
+	let plan = plan(tool, root, source);
+
+	for step in &plan.steps {
+		println!("  インストール: {}", step.text());
+	}
+
+	println!("  入手先: {}", plan.url);
+}
+
+/// `y` か `yes` のときだけ許可とする。
+fn confirm() -> bool {
+	println!("実行しますか? [y/N]");
+
+	let mut answer = String::new();
+
+	io::stdin().lock().read_line(&mut answer).is_ok()
+		&& matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes")
+}
+
+/// 道具ごとに許可を確認して導入する。コマンドを 1 つでも実行したら true。
+///
+/// 対話できない端末では、`--yes` がなければ何もしない。
+pub fn offer(tools: &[Tool], root: &Path, source: &Path, yes: bool) -> bool {
+	if !yes && !interactive() {
+		return false;
+	}
+
+	let mut seen: Vec<Step> = Vec::new();
+	let mut ran = false;
+
+	for &tool in tools {
+		// Rust の導入後に決まる内容があるので、直前に組み立てる。
+		let Plan { steps, url } = plan(tool, root, source);
+
+		if steps.is_empty() || steps.iter().all(|step| seen.contains(step)) {
+			continue;
+		}
+
+		println!("\n次のコマンドで導入します:");
+
+		for step in &steps {
+			println!("  {}", step.text());
+		}
+
+		if yes || confirm() {
+			ran = true;
+
+			match steps.iter().find(|step| !step.run()) {
+				Some(failed) => {
+					println!("導入に失敗しました: {}", failed.text());
+					println!("  入手先: {url}");
+				}
+				None => println!("導入しました。反映されない場合は端末を開き直してください"),
+			}
+
+			refresh_path();
+		} else {
+			println!("導入しませんでした。手動で導入する場合は {url}");
+		}
+
+		seen.extend(steps);
+	}
+
+	ran
+}
+
+/// 導入先が PATH になければ加える。`main` の最初と、導入の直後にだけ呼ぶ。
+pub fn refresh_path() {
+	let home = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
+	let cargo = env::var_os("CARGO_HOME")
+		.map(PathBuf::from)
+		.or_else(|| home.map(|home| PathBuf::from(home).join(".cargo")))
+		.map(|folder| folder.join("bin"));
+	let node = cfg!(windows)
+		.then(|| env::var_os("ProgramFiles"))
+		.flatten()
+		.map(|folder| PathBuf::from(folder).join("nodejs"));
+	let current = env::var_os("PATH").unwrap_or_default();
+	let mut paths: Vec<PathBuf> = env::split_paths(&current).collect();
+	let mut changed = false;
+
+	// 利用者が選んだ道具を優先するため、末尾に加える。
+	for folder in [cargo, node].into_iter().flatten() {
+		if folder.is_dir() && !paths.contains(&folder) {
+			paths.push(folder);
+			changed = true;
+		}
+	}
+
+	if changed && let Ok(joined) = env::join_paths(paths) {
+		// SAFETY: 呼ぶのは `main` の最初と導入の直後だけで、このプロセスはまだ他のスレッドを
+		// 作っていないため、環境変数を同時に読む相手はいない。値は呼び出し中だけ借用する。
+		unsafe { env::set_var("PATH", joined) };
+	}
+}

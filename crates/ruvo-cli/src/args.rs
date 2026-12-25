@@ -14,6 +14,9 @@ pub struct Cli {
 	/// Ruvo のソースの場所（省略時は、この ruvo をビルドした場所）
 	#[arg(long, env = "RUVO_SOURCE", global = true)]
 	pub source: Option<PathBuf>,
+	/// 足りないツールの導入を、確認せずに許可する
+	#[arg(short, long, global = true)]
+	pub yes: bool,
 }
 
 /// サブコマンド。

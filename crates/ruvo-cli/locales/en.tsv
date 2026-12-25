@@ -422,3 +422,15 @@ web: 開くブラウザ（chrome、safari、firefox、edge）	web: browser to op
 候補を再計算し、検査に合格した古いホストを実際に削除する	Recompute candidates and actually delete old hosts that pass verification
 検査結果を機械で処理できる形にする	Output check results in a machine-readable form
 npm の ruvo には Ruvo のソースがありません。--source か RUVO_SOURCE で指定してください	The npm build of ruvo has no Ruvo source. Pass --source or set RUVO_SOURCE
+足りないツールの導入を、確認せずに許可する	Approve installing missing tools without asking
+型検査と npm のパッケージに使います	Used for type checking and npm packages
+Node.js 22 以上を導入してください	Install Node.js 22 or later
+  インストール: {}	  Install: {}
+  入手先: {}	  Download: {}
+次のコマンドで導入します:	These commands will run:
+実行しますか? [y/N]	Run them? [y/N]
+導入しませんでした。手動で導入する場合は {}	Skipped. To install it yourself see {}
+導入に失敗しました: {}	Installation failed: {}
+導入しました。反映されない場合は端末を開き直してください	Installed. If it is not picked up, reopen the terminal
+\nruvo doctor を実行すると、許可を確認しながら不足分を導入できます	\nRun ruvo doctor to install what is missing, with your permission
+\n導入後の状態を調べ直しました	\nChecked again after installing
