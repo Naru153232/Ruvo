@@ -40,7 +40,7 @@ export default function App() {
 | `setTray(options)` / `removeTray()` | 通知領域のアイコンとメニュー |
 | `onTrayClick` / `onTraySelect` | アイコンの左クリックと、メニューの選択 |
 | `setKeepRunning(true)` | 閉じるボタンを押しても終了せず、通知領域に残る。先に `setTray` が必要。アイコンを押すと戻る |
-| `showWindow()` / `quit()` | 隠れているウィンドウを戻す / アプリを終える |
+| `showWindow()` / `quit()` | 隠れているか最小化したウィンドウを戻す / アプリを終える |
 | `associateFile({ extension, description })` | 「プログラムから開く」の候補に加える。`removeFileAssociation` で消す |
 | `launchArguments()` / `readLaunchFile()` | 起動時の引数と、渡されたファイルの内容 (UTF-8、512 KiB まで) |
 

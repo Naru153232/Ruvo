@@ -4,20 +4,67 @@
 //! - オンとオフ、開閉、割合を表す値
 //! - 名前の後に読む補足
 //! - 内容が変わったときに知らせる文
+//! - 端末の言語に合わせた言葉の選択
 
 use velix_platform::{Checked, Live, Role, SemanticsNode, ValueRange};
 
+/// 読み上げに使う言葉。
+#[derive(Debug, PartialEq, Eq)]
+pub struct Words {
+	on: &'static str,
+	off: &'static str,
+	mixed: &'static str,
+	expanded: &'static str,
+	collapsed: &'static str,
+	edit: &'static str,
+	/// 言葉をつなぐ区切り。
+	separator: &'static str,
+}
+
+/// 日本語の言葉。
+const JAPANESE: Words = Words {
+	on: "オン",
+	off: "オフ",
+	mixed: "一部オン",
+	expanded: "展開済み",
+	collapsed: "折りたたみ済み",
+	edit: "ダブルタップで編集",
+	separator: "、",
+};
+
+/// 英語の言葉。日本語以外の端末でも使う。
+const ENGLISH: Words = Words {
+	on: "On",
+	off: "Off",
+	mixed: "Mixed",
+	expanded: "Expanded",
+	collapsed: "Collapsed",
+	edit: "Double tap to edit",
+	separator: ", ",
+};
+
+/// `ja-JP` のような言語の名前に合う言葉を返す。
+pub fn words(language: &str) -> &'static Words {
+	let primary = language.split(['-', '_']).next().unwrap_or_default();
+
+	if primary.eq_ignore_ascii_case("ja") {
+		&JAPANESE
+	} else {
+		&ENGLISH
+	}
+}
+
 /// 名前の次に読む値を返す。伝える状態がなければ `None`。
-pub fn value(node: &SemanticsNode) -> Option<String> {
+pub fn value(node: &SemanticsNode, words: &Words) -> Option<String> {
 	let state = &node.state;
 	let checked = state.checked.filter(|_| !is_choice(node.role));
 	let mut parts = Vec::new();
 
 	if let Some(checked) = checked {
 		parts.push(match checked {
-			Checked::True => "オン".to_owned(),
-			Checked::False => "オフ".to_owned(),
-			Checked::Mixed => "一部オン".to_owned(),
+			Checked::True => words.on.to_owned(),
+			Checked::False => words.off.to_owned(),
+			Checked::Mixed => words.mixed.to_owned(),
 		});
 	}
 
@@ -29,19 +76,19 @@ pub fn value(node: &SemanticsNode) -> Option<String> {
 
 	if let Some(expanded) = state.expanded {
 		let text = if expanded {
-			"展開済み"
+			words.expanded
 		} else {
-			"折りたたみ済み"
+			words.collapsed
 		};
 
 		parts.push(text.to_owned());
 	}
 
-	(!parts.is_empty()).then(|| parts.join("、"))
+	(!parts.is_empty()).then(|| parts.join(words.separator))
 }
 
 /// 値の後に読む補足を返す。
-pub fn hint(node: &SemanticsNode) -> Option<String> {
+pub fn hint(node: &SemanticsNode, words: &Words) -> Option<String> {
 	let mut parts = Vec::new();
 
 	if let Some(description) = &node.state.description {
@@ -49,10 +96,10 @@ pub fn hint(node: &SemanticsNode) -> Option<String> {
 	}
 
 	if node.role == Role::TextInput && !node.disabled {
-		parts.push("ダブルタップで編集");
+		parts.push(words.edit);
 	}
 
-	(!parts.is_empty()).then(|| parts.join("、"))
+	(!parts.is_empty()).then(|| parts.join(words.separator))
 }
 
 /// 「選択中」と読む要素かを返す。
@@ -63,16 +110,20 @@ pub fn is_selected(node: &SemanticsNode) -> bool {
 }
 
 /// 変化を知らせる文を返す。`before` は同じ要素の前の内容で、現れたばかりなら `None`。
-pub fn announcement(before: Option<&SemanticsNode>, node: &SemanticsNode) -> Option<String> {
+pub fn announcement(
+	before: Option<&SemanticsNode>,
+	node: &SemanticsNode,
+	words: &Words,
+) -> Option<String> {
 	if node.state.live == Live::Off {
 		return None;
 	}
 
 	let text = |node: &SemanticsNode| {
 		let label = Some(node.label.clone()).filter(|label| !label.is_empty());
-		let parts: Vec<_> = label.into_iter().chain(value(node)).collect();
+		let parts: Vec<_> = label.into_iter().chain(value(node, words)).collect();
 
-		parts.join("、")
+		parts.join(words.separator)
 	};
 	let now = text(node);
 
@@ -126,9 +177,9 @@ mod tests {
 		let checkbox = node(Role::Checkbox, state(Checked::Mixed));
 		let radio = node(Role::Radio, state(Checked::True));
 
-		assert_eq!(value(&checkbox).as_deref(), Some("一部オン"));
+		assert_eq!(value(&checkbox, &JAPANESE).as_deref(), Some("一部オン"));
 		assert!(!is_selected(&checkbox));
-		assert_eq!(value(&radio), None);
+		assert_eq!(value(&radio, &JAPANESE), None);
 		assert!(is_selected(&radio));
 		assert!(!is_selected(&node(Role::Radio, state(Checked::False))));
 	}
@@ -142,11 +193,17 @@ mod tests {
 		};
 		let mut slider = node(Role::Slider, range(10.0, 20.0, Some(15.0)));
 
-		assert_eq!(value(&slider).as_deref(), Some("50%"));
+		assert_eq!(value(&slider, &JAPANESE).as_deref(), Some("50%"));
 		slider.value = Some("中くらい".into());
-		assert_eq!(value(&slider).as_deref(), Some("中くらい"));
-		assert_eq!(value(&node(Role::ProgressBar, range(0.0, 1.0, None))), None);
-		assert_eq!(value(&node(Role::Slider, range(1.0, 1.0, Some(1.0)))), None);
+		assert_eq!(value(&slider, &JAPANESE).as_deref(), Some("中くらい"));
+		assert_eq!(
+			value(&node(Role::ProgressBar, range(0.0, 1.0, None)), &JAPANESE),
+			None
+		);
+		assert_eq!(
+			value(&node(Role::Slider, range(1.0, 1.0, Some(1.0))), &JAPANESE),
+			None
+		);
 	}
 
 	/// 開閉と補足を、値と使い方の案内に加える。
@@ -159,14 +216,14 @@ mod tests {
 		};
 		let mut input = node(Role::TextInput, state);
 
-		assert_eq!(value(&input).as_deref(), Some("折りたたみ済み"));
+		assert_eq!(value(&input, &JAPANESE).as_deref(), Some("折りたたみ済み"));
 		assert_eq!(
-			hint(&input).as_deref(),
+			hint(&input, &JAPANESE).as_deref(),
 			Some("半角で入力、ダブルタップで編集")
 		);
 		input.disabled = true;
-		assert_eq!(hint(&input).as_deref(), Some("半角で入力"));
-		assert_eq!(hint(&node(Role::Text, Default::default())), None);
+		assert_eq!(hint(&input, &JAPANESE).as_deref(), Some("半角で入力"));
+		assert_eq!(hint(&node(Role::Text, Default::default()), &JAPANESE), None);
 	}
 
 	/// 知らせる指定のある要素だけを、内容が変わったときに一度読む。
@@ -180,14 +237,42 @@ mod tests {
 		let mut after = before.clone();
 
 		after.bounds.y = 10.0;
-		assert_eq!(announcement(Some(&before), &after), None);
+		assert_eq!(announcement(Some(&before), &after, &JAPANESE), None);
 		after.label = "保存しました".into();
 		assert_eq!(
-			announcement(Some(&before), &after).as_deref(),
+			announcement(Some(&before), &after, &JAPANESE).as_deref(),
 			Some("保存しました")
 		);
-		assert_eq!(announcement(None, &after).as_deref(), Some("保存しました"));
+		assert_eq!(
+			announcement(None, &after, &JAPANESE).as_deref(),
+			Some("保存しました")
+		);
 		after.state.live = Live::Off;
-		assert_eq!(announcement(Some(&before), &after), None);
+		assert_eq!(announcement(Some(&before), &after, &JAPANESE), None);
+	}
+
+	/// 日本語の端末では日本語、それ以外では英語で読む。
+	#[test]
+	fn follows_device_language() {
+		let state = SemanticsState {
+			checked: Some(Checked::True),
+			expanded: Some(true),
+			..Default::default()
+		};
+		let switch = node(Role::Switch, state);
+		let input = node(Role::TextInput, Default::default());
+
+		assert_eq!(words("ja-JP"), &JAPANESE);
+		assert_eq!(words("ja"), &JAPANESE);
+		assert_eq!(words("jam"), &ENGLISH);
+		assert_eq!(words(""), &ENGLISH);
+		assert_eq!(
+			value(&switch, words("en-US")).as_deref(),
+			Some("On, Expanded")
+		);
+		assert_eq!(
+			hint(&input, words("fr-FR")).as_deref(),
+			Some("Double tap to edit")
+		);
 	}
 }

@@ -8,7 +8,7 @@ use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{
-	NSArray, NSAttributedString, NSAttributedStringKey, NSDictionary, NSNumber, NSString,
+	NSArray, NSAttributedString, NSAttributedStringKey, NSDictionary, NSLocale, NSNumber, NSString,
 };
 use objc2_ui_kit::{
 	NSObjectUIAccessibility, NSObjectUIAccessibilityContainer,
@@ -19,7 +19,7 @@ use objc2_ui_kit::{
 	UIAccessibilityTraitSelected, UIAccessibilityTraitStaticText, UIView,
 };
 use velix_platform::{Lifecycle, Live, NodeId, Role, SemanticsNode};
-use velix_shell_ios::speech;
+use velix_shell_ios::speech::{self, Words};
 
 use super::host::IosEngine;
 use super::text_view::TextView;
@@ -145,13 +145,13 @@ fn create(
 }
 
 /// 座標はコンテナー基準のポイント。UIKit がスクリーンの向きと拡大率を適用する。
-fn update(item: &UIAccessibilityElement, node: &SemanticsNode) {
+fn update(item: &UIAccessibilityElement, node: &SemanticsNode, words: &Words) {
 	item.setIsAccessibilityElement(true);
 	item.setAccessibilityLabel(Some(&NSString::from_str(&node.label)));
-	let value = speech::value(node).map(|value| NSString::from_str(&value));
+	let value = speech::value(node, words).map(|value| NSString::from_str(&value));
 
 	item.setAccessibilityValue(value.as_deref());
-	let hint = speech::hint(node).map(|hint| NSString::from_str(&hint));
+	let hint = speech::hint(node, words).map(|hint| NSString::from_str(&hint));
 
 	item.setAccessibilityHint(hint.as_deref());
 	let rect = node.bounds;
@@ -236,6 +236,8 @@ impl TextView {
 			.ne(last.iter().map(|n| (n.id, n.role, editing(n))));
 		let previous: HashMap<_, _> = last.iter().map(|n| (n.id, n)).collect();
 		let mut news = Vec::new();
+		let language = NSLocale::preferredLanguages().firstObject();
+		let words = speech::words(&language.map(|name| name.to_string()).unwrap_or_default());
 
 		for node in &nodes {
 			let before = previous
@@ -247,12 +249,12 @@ impl TextView {
 				.unwrap_or_else(|| create(&container, self, node));
 
 			if before != Some(node) {
-				update(&item, node);
+				update(&item, node, words);
 			}
 
 			// 最初の画面は、変化ではないので知らせない。
 			if !last.is_empty()
-				&& let Some(text) = speech::announcement(before, node)
+				&& let Some(text) = speech::announcement(before, node, words)
 			{
 				news.push((text, node.state.live));
 			}

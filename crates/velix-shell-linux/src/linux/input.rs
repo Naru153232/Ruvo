@@ -117,7 +117,11 @@ impl Screen {
 	/// スクロールを渡す。winit は中身の動く向きを正とするので、符号を反対にする。
 	fn wheel(&mut self, delta: MouseScrollDelta) {
 		let (x, y) = match delta {
-			MouseScrollDelta::LineDelta(x, y) => (x * LINE, y * LINE),
+			MouseScrollDelta::LineDelta(x, y) => {
+				let (x, y) = turn(x, y, self.modifiers.shift);
+
+				(x * LINE, y * LINE)
+			}
 			MouseScrollDelta::PixelDelta(distance) => {
 				let distance = self.logical(distance);
 
@@ -164,5 +168,25 @@ impl Screen {
 		}
 
 		self.drive(|host| host.engine.handle(Event::Pointer(pointer)));
+	}
+}
+
+/// Shift を押している間、縦だけのホイールを横の動きに変える。
+///
+/// もともと横に動かせるホイールは、そのまま使う。
+fn turn(x: f32, y: f32, shift: bool) -> (f32, f32) {
+	if shift && x == 0.0 { (y, 0.0) } else { (x, y) }
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// Shift を押したときの縦のホイールだけが、横の動きになる。
+	#[test]
+	fn turns_wheel_with_shift() {
+		assert_eq!(turn(0.0, 1.0, false), (0.0, 1.0));
+		assert_eq!(turn(0.0, 1.0, true), (1.0, 0.0));
+		assert_eq!(turn(-1.0, 0.0, true), (-1.0, 0.0));
 	}
 }

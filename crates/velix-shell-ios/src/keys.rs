@@ -40,6 +40,27 @@ const NAVIGATION: [&str; 10] = [
 	"ArrowUp",
 ];
 
+/// 連続した番号に並ぶテンキーの code。先頭は 0x53 (NumLock)。
+const NUMPAD: [&str; 17] = [
+	"NumLock",
+	"NumpadDivide",
+	"NumpadMultiply",
+	"NumpadSubtract",
+	"NumpadAdd",
+	"NumpadEnter",
+	"Numpad1",
+	"Numpad2",
+	"Numpad3",
+	"Numpad4",
+	"Numpad5",
+	"Numpad6",
+	"Numpad7",
+	"Numpad8",
+	"Numpad9",
+	"Numpad0",
+	"NumpadDecimal",
+];
+
 /// 連続した番号に並ぶ修飾キーの code。先頭は 0xE0 (左 Control)。
 const MODIFIERS: [&str; 8] = [
 	"ControlLeft",
@@ -69,6 +90,9 @@ pub fn code(usage: u16) -> String {
 		0x28..=0x39 => at(&CONTROLS, 0x28),
 		0x3A..=0x45 => format!("F{}", usage - 0x39),
 		0x49..=0x52 => at(&NAVIGATION, 0x49),
+		0x53..=0x63 => at(&NUMPAD, 0x53),
+		0x67 => "NumpadEqual".into(),
+		0x85 => "NumpadComma".into(),
 		0x87 => "IntlRo".into(),
 		0x89 => "IntlYen".into(),
 		0x90 => "Lang1".into(),
@@ -86,6 +110,9 @@ pub fn key(usage: u16, characters: &str) -> String {
 	match usage {
 		0x28..=0x2B | 0x39 | 0x3A..=0x45 | 0x49..=0x52 => code(usage),
 		0x2C => " ".into(),
+		// Apple のキーボードでは、NumLock の場所に Clear がある。
+		0x53 => "Clear".into(),
+		0x58 => "Enter".into(),
 		0xE0..=0xE7 => code(usage)
 			.trim_end_matches("Left")
 			.trim_end_matches("Right")
@@ -113,6 +140,13 @@ mod tests {
 			(0x45, "F12"),
 			(0x49, "Insert"),
 			(0x52, "ArrowUp"),
+			(0x53, "NumLock"),
+			(0x58, "NumpadEnter"),
+			(0x59, "Numpad1"),
+			(0x62, "Numpad0"),
+			(0x63, "NumpadDecimal"),
+			(0x67, "NumpadEqual"),
+			(0x85, "NumpadComma"),
 			(0xE0, "ControlLeft"),
 			(0xE7, "MetaRight"),
 			(0xFF, ""),
@@ -129,6 +163,9 @@ mod tests {
 		assert_eq!(key(0x04, "A"), "A");
 		assert_eq!(key(0x50, "UIKeyInputLeftArrow"), "ArrowLeft");
 		assert_eq!(key(0x2C, " "), " ");
+		assert_eq!(key(0x53, ""), "Clear");
+		assert_eq!(key(0x58, "\u{3}"), "Enter");
+		assert_eq!(key(0x59, "1"), "1");
 		assert_eq!(key(0xE1, ""), "Shift");
 		assert_eq!(key(0xE4, ""), "Control");
 		assert_eq!(key(0xFF, ""), "Unidentified");
