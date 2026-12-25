@@ -385,12 +385,32 @@ export function useCallback<F extends (...args: any[]) => unknown>(callback: F, 
 	return useMemo(() => callback, deps);
 }
 
-/** 更新のしかたを `reducer` にまとめた state。 */
+/**
+ * 更新のしかたを `reducer` にまとめた state。React と同じく `dispatch` は描画をまたいで
+ * 同じ関数で、直前の描画の `reducer` を使う。`init` があれば `init(initial)` が最初の値になる。
+ */
 export function useReducer<S, A>(
 	reducer: (state: S, action: A) => S,
 	initial: S,
+): [S, (action: A) => void];
+export function useReducer<S, A, I>(
+	reducer: (state: S, action: A) => S,
+	initial: I,
+	init: (initial: I) => S,
+): [S, (action: A) => void];
+export function useReducer<S, A, I>(
+	reducer: (state: S, action: A) => S,
+	initial: I,
+	init?: (initial: I) => S,
 ): [S, (action: A) => void] {
-	const [value, setValue] = useState<S>(() => initial);
+	const [value, setValue] = useState<S>(() => (init ? init(initial) : (initial as unknown as S)));
+	const latest = useRef(reducer);
 
-	return [value, (action) => setValue((previous) => reducer(previous, action))];
+	latest.current = reducer;
+
+	const [dispatch] = useState(() => (action: A) => {
+		setValue((previous) => latest.current(previous, action));
+	});
+
+	return [value, dispatch];
 }

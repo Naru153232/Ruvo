@@ -1,4 +1,5 @@
 // velix/suspense。部品の遅延読み込みと、Suspense で待てる読み込み結果の保存。
+import { untracked } from "velix/reactive";
 import { jsx, Suspended } from "velix/jsx-runtime";
 import type { Component } from "velix/jsx-runtime";
 import { createCell } from "velix/state";
@@ -150,7 +151,9 @@ export function createResource<T, K = void>(load: (key: K) => Promise<T>): Resou
 				const entry = entries.get(key);
 
 				if (entry) {
-					entry.status.value = { ...entry.status.value, error: undefined };
+					untracked(() => {
+						entry.status.value = { ...entry.status.value, error: undefined };
+					});
 					start(key, entry);
 				}
 			}
