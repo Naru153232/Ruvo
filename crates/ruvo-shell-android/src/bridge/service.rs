@@ -5,7 +5,9 @@
 #[cfg(any(feature = "picker", feature = "clipboard"))]
 use base64::{Engine, prelude::BASE64_STANDARD};
 use jni::errors::{Result as JniResult, ThrowRuntimeExAndDefault};
-use jni::objects::{JByteArray, JClass, JObject, JString};
+#[cfg(feature = "websocket")]
+use jni::objects::JObject;
+use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 use ruvo_platform::{
