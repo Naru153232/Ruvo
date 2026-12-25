@@ -813,7 +813,11 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 
 	const keys = new Set<string>();
 	// 同じ兄弟に同じ key が二度あると、次の描画で古い要素の所有者を見失う。
-	const result = next.map((child, i) => {
+	const result: Instance[] = [];
+
+	// map の呼び出しは要素 1 段ごとにスタックを増やし、深い画面で足りなくなるので for で回す。
+	for (let i = 0; i < next.length; i++) {
+		const child = next[i];
 		const node = toVNode(child);
 		const name = slot(node && typeof node !== "string" ? node.key : null, i);
 
@@ -830,11 +834,13 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 
 			if (i === prefix && prior && sameKind(prior, node)) {
 				prefix++;
-				return reconcile(pass, prior, child);
+				result.push(reconcile(pass, prior, child));
+				continue;
 			}
 
 			if (prefix === previous.length) {
-				return reconcile(pass, null, child);
+				result.push(reconcile(pass, null, child));
+				continue;
 			}
 
 			indexRemaining();
@@ -844,11 +850,12 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 
 		if (match && sameKind(match, node)) {
 			old.delete(name);
-			return reconcile(pass, match, child);
+			result.push(reconcile(pass, match, child));
+			continue;
 		}
 
-		return reconcile(pass, null, child);
-	});
+		result.push(reconcile(pass, null, child));
+	}
 
 	if (!indexed && prefix < previous.length) {
 		indexRemaining();
