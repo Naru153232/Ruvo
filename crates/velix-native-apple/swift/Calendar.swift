@@ -181,6 +181,15 @@ final class CalendarModule: NativeModule {
 			}
 
 			event = found
+
+			// 指定があれば、別のカレンダーへ移す。
+			if let calendarId = args.string("calendarId") {
+				guard let target = calendar(calendarId, .event) else {
+					return reply.fail(.unavailable)
+				}
+
+				event.calendar = target
+			}
 		} else {
 			event = EKEvent(eventStore: store)
 
@@ -303,6 +312,15 @@ final class CalendarModule: NativeModule {
 			}
 
 			reminder = found
+
+			// 指定があれば、別のカレンダーへ移す。
+			if let calendarId = args.string("calendarId") {
+				guard let target = calendar(calendarId, .reminder) else {
+					return reply.fail(.unavailable)
+				}
+
+				reminder.calendar = target
+			}
 		} else {
 			reminder = EKReminder(eventStore: store)
 

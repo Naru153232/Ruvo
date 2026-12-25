@@ -12,7 +12,7 @@ const { Screen, Router, router } = await import("velix/router");
 type Item = { state: unknown; hash: string };
 
 /** ページの状態は複製して保存し、前後の移動で両方のイベントを発生させる。 */
-function browser(hash: string, writable = true) {
+function browser(hash: string, writable = true, later?: (() => void)[]) {
 	const pages: Item[] = [{ state: { unrelated: "値" }, hash }];
 	const location = { hash };
 	let index = 0;
@@ -60,8 +60,17 @@ function browser(hash: string, writable = true) {
 		/** 範囲外への移動を失敗として扱う。 */
 		go(delta: number): void {
 			assert.ok(index + delta >= 0 && index + delta < pages.length);
-			index += delta;
-			send();
+			const move = () => {
+				index += delta;
+				send();
+			};
+
+			// 実際のブラウザは後で移動する。later があれば呼び出し側が進める。
+			if (later) {
+				later.push(move);
+			} else {
+				move();
+			}
 		},
 	};
 	const env = {
@@ -188,4 +197,35 @@ test("履歴に書き込めない環境では画面だけを移動する", (t) =
 	assert.equal(router.back(), true);
 	assert.equal(router.current, "/");
 	assert.equal(web.pages.length, 1);
+});
+
+test("戻り終わる前の移動は、popstate の後に順番どおり行う", (t) => {
+	const later: (() => void)[] = [];
+	const web = browser("", true, later);
+
+	t.after(web.close);
+	render(app([]));
+	router.push("/info");
+	router.push("/edit");
+	assert.equal(router.back(), true);
+	router.push("/books/:id", { id: "1" });
+	assert.equal(web.pages.length, 3);
+	later.shift()!();
+	assert.equal(router.current, "/books/1");
+	assert.equal(web.location.hash, "#/books/1");
+	assert.equal(router.snapshot().tabs[0].stack.length, 3);
+
+	// popToTop の直後の push と、続けて呼んだ back も失わない。
+	router.popToTop();
+	router.push("/edit");
+	router.back();
+	router.push("/info");
+
+	while (later.length) {
+		later.shift()!();
+	}
+
+	assert.equal(router.current, "/info");
+	assert.equal(web.location.hash, "#/info");
+	assert.equal(router.snapshot().tabs[0].stack.length, 2);
 });
