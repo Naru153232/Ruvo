@@ -6,15 +6,96 @@ use velix_platform::Color;
 
 use super::token::Tok;
 use super::value::angle;
+use crate::motion::property::mix_color;
 
 /// 100%にあたる `lab()` の `a` と `b`、`lch()` の鮮やかさ。
 const LAB_AXIS: f32 = 125.0;
 const LCH_CHROMA: f32 = 150.0;
 /// 100%にあたる `oklab()` の `a` と `b`、`oklch()` の鮮やかさ。
 const OK_AXIS: f32 = 0.4;
+/// Oklabで混ぜるグラデーションの、隣り合う色の間を分ける数。
+const STEPS: u8 = 16;
 
-/// `lab()`、`lch()`、`oklab()`、`oklch()`、`hwb()` を読む。区切りは空白だけを使える。
+/// `lab()`、`lch()`、`oklab()`、`oklch()`、`hwb()` を読む。
 pub(super) fn color(name: &str, args: &[Tok]) -> Option<Color> {
+	wide_color(name, args).map(limited)
+}
+
+/// 色の成分を、sRGBで表せる範囲に収める。
+fn limited(color: Color) -> Color {
+	let in_range = |value: f32| value.clamp(0.0, 1.0);
+
+	Color::rgba(
+		in_range(color.r),
+		in_range(color.g),
+		in_range(color.b),
+		color.a,
+	)
+}
+
+/// グラデーションの色をOklabで混ぜる書き方なら、sRGBの範囲に収める前の色を返す。
+pub(super) fn oklab_mixed(token: &Tok) -> Option<Color> {
+	match token {
+		Tok::Func(name, args) if matches!(&**name, "lab" | "lch" | "oklab" | "oklch") => {
+			wide_color(name, args)
+		}
+		_ => None,
+	}
+}
+
+/// Oklabで混ぜた色を間に加える。描画側はsRGBで混ぜるので、細かく分けて近づける。
+///
+/// `stops` の色は、sRGBの範囲の外でもよい。
+pub(super) fn oklab_stops(stops: &[(f32, Color)]) -> Vec<(f32, Color)> {
+	let mut out = Vec::with_capacity(stops.len() * usize::from(STEPS));
+
+	for pair in stops.windows(2) {
+		let [(start, from), (end, to)] = [pair[0], pair[1]];
+		let (first, last) = (to_oklab(from), to_oklab(to));
+
+		out.push((start, limited(from)));
+
+		if end <= start {
+			continue;
+		}
+
+		for step in 1..STEPS {
+			let t = f32::from(step) / f32::from(STEPS);
+			// 不透明度を掛けてから混ぜる計算は、座標の種類によらず同じ。
+			let mixed = mix_color(first, last, t);
+			let [r, g, b] = oklab(mixed.r, mixed.g, mixed.b);
+
+			out.push((
+				start + (end - start) * t,
+				limited(Color::rgba(r, g, b, mixed.a)),
+			));
+		}
+	}
+
+	out.extend(stops.last().map(|(at, color)| (*at, limited(*color))));
+	out
+}
+
+/// sRGBの色を、明るさ、`a`、`b` を順に入れたOklabの値にする。
+fn to_oklab(color: Color) -> Color {
+	let [r, g, b] = [color.r, color.g, color.b].map(|value| match value <= 0.040_45 {
+		true => value / 12.92,
+		false => ((value + 0.055) / 1.055).powf(2.4),
+	});
+	let long = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
+	let medium = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+	let short = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+
+	Color::rgba(
+		0.210_454_26 * long + 0.793_617_8 * medium - 0.004_072_047 * short,
+		1.977_998_5 * long - 2.428_592_2 * medium + 0.450_593_7 * short,
+		0.025_904_037 * long + 0.782_771_77 * medium - 0.808_675_77 * short,
+		color.a,
+	)
+}
+
+/// 色を読み、sRGBの範囲の外の値も残して返す。区切りは空白だけを使える。
+fn wide_color(name: &str, args: &[Tok]) -> Option<Color> {
 	let ([a, b, c], alpha) = match args {
 		[a, b, c] => ([a, b, c], 1.0),
 		[a, b, c, Tok::Delim('/'), alpha] => ([a, b, c], amount(alpha, 1.0)?.clamp(0.0, 1.0)),
@@ -40,14 +121,8 @@ pub(super) fn color(name: &str, args: &[Tok]) -> Option<Color> {
 		"hwb" => hwb(hue(a)?, amount(b, 100.0)?, amount(c, 100.0)?),
 		_ => return None,
 	};
-	let in_range = |value: f32| value.clamp(0.0, 1.0);
 
-	Some(Color::rgba(
-		in_range(red),
-		in_range(green),
-		in_range(blue),
-		alpha,
-	))
+	Some(Color::rgba(red, green, blue, alpha))
 }
 
 /// 数か、`full` を100%とする割合を読む。`none` は0とみなす。

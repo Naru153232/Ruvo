@@ -445,3 +445,28 @@ fn extreme_lengths_are_limited() {
 		assert!(matrix.0.iter().all(|value| value.is_finite()), "{scale}");
 	}
 }
+
+/// 新しい書き方の色を含むグラデーションだけを、Oklabで混ぜることを確認する。
+#[test]
+fn modern_colors_mix_gradients_in_oklab() {
+	let middle = |css: &str| {
+		let gradient = style(&format!("background: linear-gradient({css})"))
+			.paint
+			.gradient
+			.unwrap();
+		let stop = (gradient.stops.iter()).find(|(at, _)| (at - 0.5).abs() < 1e-4);
+
+		stop.map(|(_, color)| color.to_rgba8())
+	};
+
+	assert_eq!(middle("red, blue"), None);
+	assert_eq!(middle("red, hwb(240 0% 0%)"), None);
+	// 値は color-mix(in oklab, red, blue) の結果。
+	let [r, g, b, a] = middle("red, oklch(45.201% 0.31321 264.052)").unwrap();
+
+	assert!(
+		r.abs_diff(140) <= 1 && g.abs_diff(83) <= 1 && b.abs_diff(162) <= 1,
+		"{r} {g} {b}"
+	);
+	assert_eq!(a, 255);
+}

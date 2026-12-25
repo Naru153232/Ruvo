@@ -271,6 +271,13 @@ fn color_function(name: &str, args: &[Tok]) -> Option<Color> {
 	let parts: Vec<&Tok> = args
 		.iter()
 		.filter(|token| !matches!(token, Tok::Comma | Tok::Delim('/')))
+		.map(
+			|token| match token.is("none") && !args.contains(&Tok::Comma) {
+				// 空白区切りの書き方だけで使える。
+				true => &Tok::Number(0.0),
+				false => token,
+			},
+		)
 		.collect();
 	let (a, b, c, alpha) = match parts[..] {
 		[a, b, c] => (a, b, c, 1.0),
@@ -395,6 +402,9 @@ mod tests {
 			("rgb(255, 0, 0)", [255, 0, 0, 255]),
 			("rgb(0 255 0 / 50%)", [0, 255, 0, 128]),
 			("hsl(240, 100%, 50%)", [0, 0, 255, 255]),
+			("hsl(none 100% 50%)", [255, 0, 0, 255]),
+			("rgb(200 none 60)", [200, 0, 60, 255]),
+			("rgb(200 100 60 / none)", [200, 100, 60, 0]),
 			("hwb(240 0% 0%)", [0, 0, 255, 255]),
 			("hwb(none 20% 80%)", [51, 51, 51, 255]),
 			("oklab(1 0 0)", [255, 255, 255, 255]),
