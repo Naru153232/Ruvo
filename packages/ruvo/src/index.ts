@@ -9,7 +9,9 @@ export {
 	Column,
 	Container,
 	Divider,
+	GlassView,
 	Grid,
+	KeyboardAvoidingView,
 	List,
 	Row,
 	SafeAreaView,
@@ -17,7 +19,7 @@ export {
 	Spacer,
 	Stack,
 } from "ruvo/layout";
-export type { GridProps, ListProps } from "ruvo/layout";
+export type { GlassViewProps, GridProps, ListProps } from "ruvo/layout";
 export type { Edge, SafeAreaViewProps } from "ruvo/layout";
 export { Canvas } from "ruvo/canvas";
 export type {

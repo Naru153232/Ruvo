@@ -151,6 +151,45 @@ textarea:focus {
 	border-left-width: 0 !important;
 }
 
+.ruvo-keyboard-avoiding {
+	border-bottom-width: env(keyboard-inset-height) !important;
+}
+
+/* 外側がキーボードを避けたときは、内側で重ねて空けない。 */
+.ruvo-safe-bottom .ruvo-keyboard-avoiding,
+.ruvo-keyboard-avoiding .ruvo-keyboard-avoiding {
+	border-bottom-width: 0 !important;
+}
+
+.ruvo-keyboard-avoiding .ruvo-safe-bottom {
+	border-bottom-width: env(safe-area-inset-bottom) !important;
+}
+
+/* GlassView。後ろに描いたものをぼかす。 */
+.ruvo-glass {
+	border: 1px solid rgba(255, 255, 255, 0.55);
+	border-radius: 22px;
+	background-color: rgba(255, 255, 255, 0.55);
+	backdrop-filter: blur(24px) saturate(1.8);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.ruvo-glass-clear {
+	background-color: rgba(255, 255, 255, 0.18);
+	backdrop-filter: blur(8px) saturate(1.4);
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-glass {
+		border-color: rgba(255, 255, 255, 0.14);
+		background-color: rgba(30, 30, 32, 0.6);
+	}
+
+	.ruvo-glass-clear {
+		background-color: rgba(30, 30, 32, 0.25);
+	}
+}
+
 .ruvo-container {
 	box-sizing: border-box;
 	width: 100%;
@@ -529,6 +568,43 @@ textarea:focus {
 	.ruvo-bottom-android .ruvo-bottom-tab.ruvo-checked .ruvo-bottom-indicator {
 		background-color: #4a4458;
 	}
+}
+
+/* appearance="glass" と NativeBottomTabs の代わりの表示。中身はバーの後ろまで広がる。 */
+.ruvo-bottom-glass .ruvo-bottom-bar {
+	position: absolute;
+	left: 16px;
+	right: 16px;
+	bottom: max(env(safe-area-inset-bottom), 12px);
+	padding: 4px;
+	border: 1px solid rgba(255, 255, 255, 0.6);
+	border-radius: 34px;
+	background-color: rgba(255, 255, 255, 0.6);
+	backdrop-filter: blur(24px) saturate(1.8);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.ruvo-bottom-glass .ruvo-bottom-tab {
+	height: 56px;
+	border-radius: 28px;
+}
+
+.ruvo-bottom-glass .ruvo-bottom-tab.ruvo-checked {
+	background-color: rgba(120, 120, 128, 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-bottom-glass .ruvo-bottom-bar {
+		border-color: rgba(255, 255, 255, 0.14);
+		background-color: rgba(30, 30, 32, 0.6);
+	}
+}
+
+/* 浮かぶバーの後ろに隠れないように、スクロールする中身の最後に置く。 */
+.ruvo-bottom-spacer {
+	flex-shrink: 0;
+	height: 80px;
+	margin-bottom: env(safe-area-inset-bottom);
 }
 
 .ruvo-tab-list {

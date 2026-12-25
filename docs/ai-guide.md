@@ -61,6 +61,8 @@ export default function App(): JSXElement {
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
 | `Grid` | `columns` |
 | `ScrollView` | `horizontal` |
+| `GlassView` | `variant` `tint` |
+| `KeyboardAvoidingView` | `View` と同じ |
 | `SafeAreaView` | `edges` |
 | `RefreshView` | `refreshing` `onRefresh` |
 | `List` | `items` `renderItem` `keyOf` |
@@ -143,7 +145,8 @@ export default function App() {
 | 読み込み先 | 内容 |
 |---|---|
 | `ruvo/router` | `Router` `Screen` `router`（画面の移動） |
-| `ruvo/bottom-tabs` | `BottomTabs` |
+| `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `renderTab` `renderBar`) |
+| `ruvo/native-tabs` | `NativeBottomTabs` `isNativeTabBarAvailable` (iOS の `UITabBar`) |
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `ruvo/video` `ruvo/audio` | 動画、音声 |
 | `ruvo/network` `ruvo/storage` `ruvo/files` | 通信、保存、ファイル |

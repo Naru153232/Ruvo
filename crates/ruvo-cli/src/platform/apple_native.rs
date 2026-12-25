@@ -205,11 +205,17 @@ fn install(
 		}
 	}
 
+	// タブバーは手続きを持たないので、部品の一覧にだけ加える。
+	if names.contains(&"tabBar") {
+		files.push(own("TabBar.swift")?);
+		views.push("\"tabBar\": { RuvoTabBarBox() }".to_owned());
+	}
+
 	if let Some(code) = code {
 		let adapters = work.path().join("_ruvo_Adapters.swift");
 
 		constructors.extend(swift::constructors(code));
-		views = swift::views(code);
+		views.extend(swift::views(code));
 		fs::write(&adapters, swift::adapters(code))?;
 		files.push(adapters);
 		files.push(own("Ruvo.swift")?);
