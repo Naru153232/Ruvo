@@ -54,9 +54,10 @@ export default function App() {
 	);
 }
 `);
-	app.test("--expect", "(0)[a 0]", "--press", "内側", "--expect", "(0)[a 0][a 1]");
-	app.test("--press", "外", "--expect", "(0)[a 0](1)", "--expect", "小 描画 1");
+	// React と同じく、子の副作用が親より先に実行される。
+	app.test("--expect", "[a 0](0)", "--press", "内側", "--expect", "[a 0](0)[a 1]");
+	app.test("--press", "外", "--expect", "[a 0](0)(1)", "--expect", "小 描画 1");
 	app.test("--press", "外", "--press", "外", "--expect", "大 描画 2");
-	app.test("--press", "名前", "--expect", "(0)[a 0][b 0]");
+	app.test("--press", "名前", "--expect", "[a 0](0)[b 0]");
 });
 console.log("自動追跡の検証が通りました");

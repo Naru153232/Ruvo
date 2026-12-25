@@ -9,6 +9,8 @@ use super::{jvm, swift};
 /// `src/N.拡張子` だけを import したアプリの、ネイティブコードを読む。
 fn load(root: &Path, extension: &str, source: &str) -> NativeCode {
 	let id = format!("src/N.{extension}");
+	// 実際の呼び出し元と同じく実体のパスを渡す。macOS の一時フォルダーはリンクの先にある。
+	let root = &root.canonicalize().unwrap();
 
 	fs::create_dir(root.join("src")).unwrap();
 	fs::write(root.join(&id), source).unwrap();
