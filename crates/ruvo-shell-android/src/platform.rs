@@ -272,7 +272,8 @@ impl Platform for AndroidPlatform {
 							"visible": overlay.visible,
 						}))
 					}
-					ruvo_platform::OverlayContent::Video { .. } => None,
+					ruvo_platform::OverlayContent::Video { .. }
+					| ruvo_platform::OverlayContent::Glass { .. } => None,
 				})
 				.collect();
 

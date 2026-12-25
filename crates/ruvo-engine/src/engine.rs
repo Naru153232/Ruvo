@@ -46,6 +46,8 @@ pub struct Engine<P, J, T> {
 	scene: Scene,
 	/// ホストに渡してある、描画面の上に重ねる表示。
 	overlays: Vec<ruvo_platform::Overlay>,
+	/// OS のガラスより手前に描く命令。ガラスがなければ空。
+	top: Scene,
 	pub(crate) input: Input,
 	/// 行の大きさの通知。
 	pub(crate) measures: Measures,
@@ -149,6 +151,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scripts: Scripts::default(),
 			scene: Scene::default(),
 			overlays: Vec::new(),
+			top: Scene::default(),
 			input: Input::default(),
 			measures: Default::default(),
 			image_results: Default::default(),
@@ -466,7 +469,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn drop_closed_overlays(&mut self) {
 		let is_stale = self.overlays.iter().any(|overlay| match &overlay.content {
 			ruvo_platform::OverlayContent::Video { media, .. } => !self.media.is_video(*media),
-			ruvo_platform::OverlayContent::Native { .. } => false,
+			ruvo_platform::OverlayContent::Native { .. }
+			| ruvo_platform::OverlayContent::Glass { .. } => false,
 		});
 
 		if is_stale {
@@ -898,6 +902,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.snapshot_frame()
 	}
 
+	/// 直前の画面で、OS のガラスより手前の面に描くもの。ガラスがなければ None。
+	pub fn glass_layer(&self) -> Option<&Scene> {
+		(!self.top.commands.is_empty()).then_some(&self.top)
+	}
+
 	/// 支援技術や開発時の明示的な変更を1枚に反映する。
 	/// 背面では JS のフレーム処理や慣性スクロールを進めず、次の描画も予約しない。
 	pub fn snapshot_frame(&mut self) -> &Scene {
@@ -927,7 +936,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		commands.clear();
 
-		let (scene, overlays) = paint(Painter {
+		let (scene, overlays, top) = paint(Painter {
 			stacking: Stacking::new(&self.tree),
 			tree: &self.tree,
 			text: &mut self.text,
@@ -938,8 +947,23 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			commands,
 			outlines: Vec::new(),
 			overlays: Default::default(),
+			native_glass: self.platform.supports_glass(),
+			glass: None,
+			split: None,
 		});
 
+		self.top = Scene {
+			size: scene.size,
+			scale: scene.scale,
+			// 何も描かない所は、下のガラスと描画面が見えるように透かす。
+			background: ruvo_platform::Color {
+				r: 0.0,
+				g: 0.0,
+				b: 0.0,
+				a: 0.0,
+			},
+			commands: top,
+		};
 		self.scene = scene;
 		self.update_overlays(overlays);
 		self.dirty = false;
@@ -951,7 +975,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn update_overlays(&mut self, mut overlays: Vec<ruvo_platform::Overlay>) {
 		overlays.retain(|overlay| match &overlay.content {
 			ruvo_platform::OverlayContent::Video { media, .. } => self.media.is_video(*media),
-			ruvo_platform::OverlayContent::Native { .. } => true,
+			ruvo_platform::OverlayContent::Native { .. }
+			| ruvo_platform::OverlayContent::Glass { .. } => true,
 		});
 
 		if overlays != self.overlays {

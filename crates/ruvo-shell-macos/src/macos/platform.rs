@@ -324,7 +324,8 @@ impl Platform for MacPlatform {
 					}
 					#[cfg(not(feature = "video"))]
 					ruvo_platform::OverlayContent::Video { .. } => return None,
-					ruvo_platform::OverlayContent::Native { .. } => None,
+					ruvo_platform::OverlayContent::Native { .. }
+					| ruvo_platform::OverlayContent::Glass { .. } => None,
 				};
 
 				Some((overlay.clone(), layer))

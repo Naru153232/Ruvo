@@ -19,7 +19,6 @@ mod host;
 mod indirect;
 mod input_traits;
 mod keyboard;
-#[cfg(any(feature = "video", feature = "native"))]
 mod overlay;
 #[cfg(feature = "picker")]
 mod picker;

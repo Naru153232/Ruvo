@@ -102,6 +102,8 @@ impl HostView {
 /// 新しい表示を作る。部品を組み込んでいなければ None。
 fn create(mtm: MainThreadMarker, overlay: &Overlay, layer: &OverlayLayer) -> Option<Shown> {
 	match &overlay.content {
+		// ガラスを表示できると答えないので、届かない。
+		OverlayContent::Glass { .. } => None,
 		OverlayContent::Video { .. } => {
 			#[cfg(feature = "video")]
 			{

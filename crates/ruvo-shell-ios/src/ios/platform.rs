@@ -25,11 +25,10 @@ use super::picture::Picture;
 /// 動画の表示に使うレイヤー。部品では None。
 #[cfg(feature = "video")]
 pub type OverlayLayer = Option<objc2::rc::Retained<objc2_quartz_core::CALayer>>;
-#[cfg(all(feature = "native", not(feature = "video")))]
+#[cfg(not(feature = "video"))]
 pub type OverlayLayer = Option<()>;
 
 /// 重ねる表示の一覧。
-#[cfg(any(feature = "video", feature = "native"))]
 pub type OverlayList = Vec<(ruvo_platform::Overlay, OverlayLayer)>;
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
@@ -60,7 +59,6 @@ pub struct Requests {
 	#[cfg(feature = "haptics")]
 	pub impact: Option<ruvo_platform::Impact>,
 	/// 描画面の上に重ねる表示。
-	#[cfg(any(feature = "video", feature = "native"))]
 	pub overlays: Option<OverlayList>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
@@ -427,8 +425,12 @@ impl Platform for IosPlatform {
 		self.media.control(id, command);
 	}
 
+	/// iOS 26 以降は、OS のガラス (UIGlassEffect) を使える。
+	fn supports_glass(&self) -> bool {
+		objc2::runtime::AnyClass::get(c"UIGlassEffect").is_some()
+	}
+
 	/// 映すレイヤーを用意し、ビューへの反映は Engine の処理が終わってから行う。
-	#[cfg(any(feature = "video", feature = "native"))]
 	fn set_overlays(&mut self, overlays: &[ruvo_platform::Overlay]) {
 		let list = overlays
 			.iter()
@@ -440,7 +442,8 @@ impl Platform for IosPlatform {
 					}
 					#[cfg(not(feature = "video"))]
 					ruvo_platform::OverlayContent::Video { .. } => return None,
-					ruvo_platform::OverlayContent::Native { .. } => None,
+					ruvo_platform::OverlayContent::Native { .. }
+					| ruvo_platform::OverlayContent::Glass { .. } => None,
 				};
 
 				Some((overlay.clone(), layer))

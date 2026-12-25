@@ -11,10 +11,10 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
 use dispatch2::{DispatchQueue, DispatchRetained};
-#[cfg(feature = "notifications")]
+#[cfg(any(feature = "notifications", feature = "native"))]
 use objc2::Message;
 use objc2::rc::Retained;
-#[cfg(feature = "notifications")]
+#[cfg(any(feature = "notifications", feature = "native"))]
 use objc2::rc::Weak;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -62,8 +62,7 @@ pub struct Ivars {
 	pub decoder: OnceCell<DispatchRetained<DispatchQueue>>,
 	/// 表示した文字の選択と、そのつまみ。
 	pub selection: Selection,
-	/// 描画面の上に重ねた動画。
-	#[cfg(any(feature = "video", feature = "native"))]
+	/// 描画面の上に重ねた表示。
 	pub overlays: RefCell<super::overlay::OverlayViews>,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
@@ -209,16 +208,21 @@ define_class!(
 			link.setPaused(true);
 			let layer = self.text_view().layer();
 			let mut nodes = None;
+			let mut top = None;
 			self.drive(|host| {
 				if !host.draw(&layer) {
 					return;
 				}
+				top = Some(host.glass_top());
 				#[cfg(feature = "development")]
 				if let Some(link) = self.ivars().link.borrow().as_ref() {
 					link.presented();
 				}
 				nodes = Some(host.engine.semantics());
 			});
+			if let Some(top) = top {
+				self.show_glass_top(top);
+			}
 			if let Some(nodes) = nodes {
 				self.text_view().sync_accessibility(nodes);
 			}
@@ -357,7 +361,6 @@ impl RootController {
 			picker: RefCell::new(None),
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
-			#[cfg(any(feature = "video", feature = "native"))]
 			overlays: RefCell::default(),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),

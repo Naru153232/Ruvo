@@ -1,4 +1,6 @@
-//! 動画の再生とアプリの UI 部品を、描画面の上の要素の位置に重ねる。
+//! 動画の再生、アプリの UI 部品、OS のガラスを、描画面の上の要素の位置に重ねる。
+//!
+//! 重ねる順は、下から OS のガラス、ガラスより手前を描いた面、動画とアプリの部品。
 //!
 //! 要素ごとに、見える範囲で切り抜くビューを置き、その中に AVPlayerLayer か部品のビューを要素の枠で
 //! 置く。動画のビューは触れても入力を受けず、下の描画面に渡す。部品のビューは操作を受ける。
@@ -6,16 +8,24 @@
 use std::collections::HashMap;
 
 use objc2::rc::Retained;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly};
-use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2::runtime::{AnyClass, AnyObject};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
+use objc2_core_foundation::{CFRetained, CGPoint, CGRect, CGSize};
+use objc2_core_graphics::CGImage;
 use objc2_ui_kit::UIView;
-use ruvo_platform::{NodeId, Overlay, OverlayContent, Rect};
+use ruvo_platform::{Color, NodeId, Overlay, OverlayContent, Rect};
+use ruvo_render_apple as surface;
 
 use super::controller::RootController;
 use super::platform::OverlayLayer;
 
 /// 表示している中身。
 enum Content {
+	Glass {
+		view: Retained<UIView>,
+		/// 最後に設定した種類、色、角の丸み。同じなら設定し直さない。
+		look: Option<(bool, Option<Color>, f32)>,
+	},
 	#[cfg(feature = "video")]
 	Video(Retained<objc2_quartz_core::CALayer>),
 	#[cfg(feature = "native")]
@@ -38,6 +48,8 @@ struct Shown {
 #[derive(Default)]
 pub struct OverlayViews {
 	shown: HashMap<NodeId, Shown>,
+	/// ガラスより手前を描いた面。
+	top: Option<Retained<UIView>>,
 }
 
 /// 論理ピクセルの四角形を UIKit の四角形にする。
@@ -65,6 +77,12 @@ impl RootController {
 		let mut views = self.ivars().overlays.borrow_mut();
 		let mut next = HashMap::new();
 
+		// 手前の面は、ガラスのすぐ上、ほかの表示の下に置く。
+		let glasses = list
+			.iter()
+			.filter(|(overlay, _)| matches!(overlay.content, OverlayContent::Glass { .. }))
+			.count();
+
 		for (overlay, layer) in list {
 			let old = views.shown.remove(&overlay.node);
 			let Some(mut shown) = old.or_else(|| create(mtm, &overlay, &layer)) else {
@@ -72,7 +90,11 @@ impl RootController {
 			};
 
 			if shown.clip.superview().is_none() {
-				parent.addSubview(&shown.clip);
+				if matches!(shown.content, Content::Glass { .. }) {
+					parent.insertSubview_atIndex(&shown.clip, 0);
+				} else {
+					parent.addSubview(&shown.clip);
+				}
 			}
 
 			update(&mut shown, &overlay, &layer);
@@ -85,12 +107,133 @@ impl RootController {
 		}
 
 		views.shown = next;
+
+		if let Some(top) = &views.top {
+			parent.insertSubview_atIndex(top, glasses as isize);
+		}
 	}
+
+	/// ガラスより手前の面を差し替える。`image` が None なら外す。
+	pub(super) fn show_glass_top(&self, image: Option<CFRetained<CGImage>>) {
+		let mtm = self.mtm();
+		let parent = self.text_view();
+		let mut views = self.ivars().overlays.borrow_mut();
+		let Some(image) = image else {
+			if let Some(top) = views.top.take() {
+				top.removeFromSuperview();
+			}
+
+			return;
+		};
+		let glasses = views
+			.shown
+			.values()
+			.filter(|shown| matches!(shown.content, Content::Glass { .. }))
+			.count();
+		let top = views.top.get_or_insert_with(|| {
+			let top = clip_view(mtm, false);
+
+			parent.insertSubview_atIndex(&top, glasses as isize);
+			top
+		});
+
+		top.setFrame(parent.bounds());
+		surface::present(&top.layer(), &image);
+	}
+}
+
+/// 色を UIColor にする。
+fn ui_color(color: Color) -> Option<Retained<AnyObject>> {
+	let class = AnyClass::get(c"UIColor")?;
+
+	// SAFETY: UIColor の公開されたクラスメソッドで、4つの値はどれも CGFloat。
+	unsafe {
+		msg_send![
+			class,
+			colorWithRed: f64::from(color.r),
+			green: f64::from(color.g),
+			blue: f64::from(color.b),
+			alpha: f64::from(color.a),
+		]
+	}
+}
+
+/// ガラスの効果を作る。iOS 26 より前なら None。
+fn glass_effect(clear: bool, tint: Option<Color>) -> Option<Retained<AnyObject>> {
+	let class = AnyClass::get(c"UIGlassEffect")?;
+	// UIGlassEffectStyle の Regular は 0、Clear は 1。
+	let style: isize = isize::from(clear);
+	// SAFETY: iOS 26 の公開されたクラスメソッドで、引数は NSInteger。
+	let effect: Option<Retained<AnyObject>> = unsafe { msg_send![class, effectWithStyle: style] };
+	let effect = effect?;
+
+	if let Some(color) = tint.and_then(ui_color) {
+		// SAFETY: UIGlassEffect の tintColor は UIColor を受け取る。
+		let _: () = unsafe { msg_send![&effect, setTintColor: &*color] };
+	}
+
+	Some(effect)
+}
+
+/// ガラスの種類、色、角の丸みを反映する。
+fn style_glass(view: &UIView, clear: bool, tint: Option<Color>, radius: f32) {
+	let Some(effect) = glass_effect(clear, tint) else {
+		return;
+	};
+
+	// SAFETY: view は UIVisualEffectView で、setEffect: は UIVisualEffect を受け取る。
+	let _: () = unsafe { msg_send![view, setEffect: &*effect] };
+	let radius = f64::from(radius);
+	let corners = AnyClass::get(c"UICornerRadius").zip(AnyClass::get(c"UICornerConfiguration"));
+
+	if let Some((corner, configuration)) = corners
+		&& corner.class_method(sel!(fixedRadius:)).is_some()
+		&& configuration
+			.class_method(sel!(configurationWithUniformRadius:))
+			.is_some()
+	{
+		// SAFETY: 上で確かめた iOS 26 のクラスメソッドで、引数の型は宣言に合わせている。
+		let value: Option<Retained<AnyObject>> = unsafe { msg_send![corner, fixedRadius: radius] };
+
+		if let Some(value) = value {
+			// SAFETY: 上と同じ。UICornerRadius を1つ受け取る。
+			let made: Option<Retained<AnyObject>> =
+				unsafe { msg_send![configuration, configurationWithUniformRadius: &*value] };
+
+			if let Some(made) = made {
+				// SAFETY: UIView の cornerConfiguration は UICornerConfiguration を受け取る。
+				let _: () = unsafe { msg_send![view, setCornerConfiguration: &*made] };
+			}
+		}
+	}
+}
+
+/// OS のガラスのビューを作る。
+fn glass_view() -> Option<Retained<UIView>> {
+	let class = AnyClass::get(c"UIVisualEffectView")?;
+	// SAFETY: UIVisualEffectView は UIView の子で、効果なしの指定 (nil) で作れる。
+	let view: Option<Retained<UIView>> = unsafe {
+		let allocated: objc2::rc::Allocated<UIView> = msg_send![class, alloc];
+
+		msg_send![allocated, initWithEffect: std::ptr::null::<AnyObject>()]
+	};
+
+	view.inspect(|view| view.setUserInteractionEnabled(false))
 }
 
 /// 新しい表示を作る。部品を組み込んでいなければ None。
 fn create(mtm: MainThreadMarker, overlay: &Overlay, layer: &OverlayLayer) -> Option<Shown> {
 	match &overlay.content {
+		OverlayContent::Glass { .. } => {
+			let clip = clip_view(mtm, false);
+			let view = glass_view()?;
+
+			clip.addSubview(&view);
+			Some(Shown {
+				clip,
+				content: Content::Glass { view, look: None },
+			})
+		}
 		OverlayContent::Video { .. } => {
 			#[cfg(feature = "video")]
 			{
@@ -133,6 +276,23 @@ fn create(mtm: MainThreadMarker, overlay: &Overlay, layer: &OverlayLayer) -> Opt
 /// 中身の変化を反映する。
 fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 	match &mut shown.content {
+		Content::Glass { view, look } => {
+			let _ = layer;
+			let OverlayContent::Glass {
+				clear,
+				tint,
+				radius,
+			} = overlay.content
+			else {
+				return;
+			};
+			let latest = Some((clear, tint, radius));
+
+			if *look != latest {
+				style_glass(view, clear, tint, radius);
+				*look = latest;
+			}
+		}
 		#[cfg(feature = "video")]
 		Content::Video(current) => {
 			if let Some(layer) = layer
@@ -201,6 +361,7 @@ fn place(shown: &Shown, overlay: &Overlay) {
 	shown.clip.setFrame(cg_rect(clip));
 
 	match &shown.content {
+		Content::Glass { view, .. } => view.setFrame(cg_rect(inside)),
 		#[cfg(feature = "video")]
 		Content::Video(layer) => {
 			// 位置を変えるたびに動きが付かないよう、暗黙のアニメーションを止める。
