@@ -3,6 +3,7 @@
 mod boxes;
 mod canvas;
 mod overlay;
+mod visible;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -249,7 +250,7 @@ impl Painter<'_> {
 				y: origin.y + position.y,
 			};
 
-			if clip.is_none_or(|clip| self.may_show(child, at, clip)) {
+			if clip.is_none_or(|clip| visible::may_show(self.tree, child, at, clip.rect)) {
 				self.node(child, at);
 			}
 		}
@@ -264,32 +265,6 @@ impl Painter<'_> {
 			self.commands.push(Command::PopClip);
 			self.overlays.pop_clip();
 		}
-	}
-
-	/// 切り抜く範囲に、少しでも入りうるかを返す。
-	fn may_show(&self, id: NodeId, at: Point, clip: RoundedRect) -> bool {
-		let node = &self.tree.nodes[&id];
-		let paint = &node.style.paint;
-
-		// 効果の広がりは小さく見積もらないように、常に描く。
-		if paint.has_transform() || !paint.filter.is_empty() {
-			return true;
-		}
-
-		let spill = paint
-			.shadows
-			.iter()
-			.map(|s| s.blur + s.spread.abs() + s.x.abs().max(s.y.abs()))
-			.chain(paint.outline.map(|outline| outline.width + outline.offset))
-			.fold(0.0, f32::max);
-		let extent = node.layout.extent;
-		let width = extent.width.max(node.layout.rect.width);
-		let height = extent.height.max(node.layout.rect.height);
-
-		at.x - spill < clip.rect.right()
-			&& at.x + width + spill > clip.rect.x
-			&& at.y - spill < clip.rect.bottom()
-			&& at.y + height + spill > clip.rect.y
 	}
 
 	/// 動画の要素の中身の枠に、OS の再生の表示を重ねる。開いていない動画なら何もしない。
@@ -532,6 +507,20 @@ pub fn shown_range(
 	};
 
 	convert(range.start)..convert(range.end)
+}
+
+/// 画面に出す文字の位置を、元の文字の位置にする。`shown_range` の逆。
+pub fn source_offset(element: &crate::tree::ElementData, text: &str, shown: usize) -> usize {
+	match element.text("type") {
+		Some("password") => {
+			let index = shown.div_ceil("•".len());
+
+			text.char_indices()
+				.nth(index)
+				.map_or(text.len(), |(at, _)| at)
+		}
+		_ => shown,
+	}
 }
 
 /// 変換中の範囲に下線を引く。
