@@ -34,6 +34,11 @@ pub(super) struct Pull {
 }
 
 impl Pull {
+	/// 引いている要素を返す。
+	pub(super) fn target(&self) -> NodeId {
+		self.target
+	}
+
 	/// 表示のずれを返す。
 	pub(super) fn by(&self) -> Point {
 		self.by

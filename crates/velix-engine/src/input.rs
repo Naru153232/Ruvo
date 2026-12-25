@@ -11,10 +11,11 @@ use velix_platform::{
 };
 
 use crate::autoscroll;
-use crate::containing::ancestors;
+use crate::containing::{ancestors, scrollers};
 use crate::css::style::Display;
 use crate::engine::Engine;
 use crate::hit::{hit, hit_front, local_point, screen_rect, scroll_range};
+use crate::script::Response;
 use crate::scroll::{Drag, Scrolling};
 use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable, role_of};
@@ -254,6 +255,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// 要素のない所を押したときに、前の結果を残さない。
 		self.input.menu_used = false;
 		self.update_layout(now);
+		let moving = self.moving_scrollers();
+
 		self.stop_scroll();
 		let Some(target) = hit(&self.tree, point) else {
 			return false;
@@ -262,6 +265,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.hold_pull(target);
 		let enabled = !is_disabled(&self.tree, target);
 		let primary = event.button == PointerButton::Primary;
+		// 動いている一覧に指で触れたら、止めるだけで押す操作にしない。一覧の外は普段どおり押せる。
+		let stops = event.kind == PointerKind::Touch
+			&& scrollers(&self.tree, target).any(|id| moving.contains(&Some(id)));
+		let pressable = primary && enabled && !stops;
 
 		// 指ではスクロールかもしれないので、離すまで選択を残す。
 		if event.kind != PointerKind::Touch && primary {
@@ -273,8 +280,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			start: point,
 			last: event,
 			last_time: now,
-			clicks: primary && enabled,
-			long_press: (primary && enabled).then_some(now + LONG_PRESS),
+			clicks: pressable,
+			long_press: pressable.then_some(now + LONG_PRESS),
 			scrolls: None,
 			velocity: Point::default(),
 			selecting: None,
@@ -282,7 +289,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		self.input.presses.insert(event.id, press);
-		self.set_active(event.id, (primary && enabled).then_some(target));
+		self.set_active(event.id, pressable.then_some(target));
 
 		// 指ではスクロールかもしれないので、離すまでフォーカスを動かさない。
 		if event.kind != PointerKind::Touch && primary && enabled {
@@ -309,15 +316,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		true
 	}
 
-	/// メニューを開く操作を伝え、アプリが使ったかを返す。
-	fn open_menu(&mut self, target: NodeId, point: Point) -> bool {
+	/// メニューを開く操作を伝え、アプリの反応を返す。
+	fn open_menu(&mut self, target: NodeId, point: Point) -> Response {
 		self.refresh_input_focus();
 
-		let used = input_available(&self.tree, target)
-			&& self.emit(target, "contextmenu", point_payload(point));
+		let response = match input_available(&self.tree, target) {
+			true => self.deliver(target, "contextmenu", point_payload(point)),
+			false => Response::Ignored,
+		};
 
-		self.input.menu_used = used;
-		used
+		self.input.menu_used = response == Response::Prevented;
+		response
 	}
 
 	/// 最後の右クリックで、アプリがメニューを開いたかを返す。OSの標準のメニューを出すかの判断に使う。
@@ -598,7 +607,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for press in self.input.presses.values_mut() {
 			if press.long_press.is_some_and(|at| at <= now) {
 				press.long_press = None;
-				press.clicks = false;
 				let pointer = press.last.id;
 
 				targets.push((pointer, press.target, position(&press.last)));
@@ -606,20 +614,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		for (pointer, target, point) in targets {
-			self.refresh_input_focus();
-
-			if !input_available(&self.tree, target)
-				|| self.emit(target, "longpress", point_payload(point))
+			// 長押しに使われなければ、ゆっくり押しただけなので、離したときにクリックにする。
+			if self.long_press(pointer, target, point)
+				&& let Some(press) = self.input.presses.get_mut(&pointer)
 			{
-				continue;
-			}
-
-			// 指とペンの長押しは、マウスの右クリックと同じ操作として扱う。
-			let is_mouse = (self.input.presses.get(&pointer))
-				.is_some_and(|press| press.last.kind == PointerKind::Mouse);
-
-			if is_mouse || !self.open_menu(target, point) {
-				self.select_by_long_press(pointer, point);
+				press.clicks = false;
 			}
 		}
 
@@ -630,8 +629,39 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
-	/// 指の長押しで単語を選ぶ。そのまま動かすと選択を広げる。
-	fn select_by_long_press(&mut self, pointer: u64, point: Point) {
+	/// 長押しを伝え、使われなければメニューと文字の選択を順に試す。どれかに使われたかを返す。
+	fn long_press(&mut self, pointer: u64, target: NodeId, point: Point) -> bool {
+		self.refresh_input_focus();
+
+		if !input_available(&self.tree, target) {
+			return false;
+		}
+
+		let pressed = self.deliver(target, "longpress", point_payload(point));
+
+		if pressed == Response::Prevented {
+			return true;
+		}
+
+		// 指とペンの長押しは、マウスの右クリックと同じ操作として扱う。
+		let is_mouse = (self.input.presses.get(&pointer))
+			.is_some_and(|press| press.last.kind == PointerKind::Mouse);
+		let menu = match is_mouse {
+			true => Response::Ignored,
+			false => self.open_menu(target, point),
+		};
+
+		if menu == Response::Prevented {
+			return true;
+		}
+
+		let selected = self.select_by_long_press(pointer, point);
+
+		selected || pressed == Response::Heard || menu == Response::Heard
+	}
+
+	/// 指の長押しで単語を選ぶ。そのまま動かすと選択を広げる。選択に使ったかを返す。
+	fn select_by_long_press(&mut self, pointer: u64, point: Point) -> bool {
 		let press = self.input.presses.get(&pointer);
 		let is_touch = press.is_some_and(|press| press.last.kind == PointerKind::Touch);
 		let target = press.map(|press| press.target);
@@ -646,12 +676,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				press.selecting = Some(Selecting::Input(target));
 			}
 
-			return;
+			return true;
 		}
 
 		if !is_touch || !self.platform.selects_text_by_touch() || !self.start_selection(point, true)
 		{
-			return;
+			return false;
 		}
 
 		// 入力欄を編集したままだと、コピーの対象が決まらない。
@@ -662,6 +692,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if let Some(press) = self.input.presses.get_mut(&pointer) {
 			press.selecting = Some(Selecting::Text);
 		}
+
+		true
 	}
 
 	/// フォーカスを失ったとき、離した通知の届かない指も番号順に一度だけ取り消す。
@@ -1093,13 +1125,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		let rect = screen_rect(&self.tree, target);
 
-		self.open_menu(
-			target,
-			Point {
-				x: rect.x + rect.width / 2.0,
-				y: rect.y + rect.height / 2.0,
-			},
-		)
+		let center = Point {
+			x: rect.x + rect.width / 2.0,
+			y: rect.y + rect.height / 2.0,
+		};
+
+		self.open_menu(target, center) == Response::Prevented
 	}
 
 	/// 次か前の要素へフォーカスを移す。移せる要素があったかを返す。
