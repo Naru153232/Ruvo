@@ -15,7 +15,7 @@ use velix_compiler::NativeLanguage;
 use super::{App, Driver, LaunchOptions};
 use crate::cache::{Build, Toolchain};
 use crate::config::{Config, WidgetSize};
-use crate::native::{NativeCode, dependencies, jvm};
+use crate::native::{NativeCode, dependencies, jvm, reuse};
 use crate::signing::AndroidRelease;
 
 /// 予約した通知の表示と、再起動後の予約し直しを受け持つ。ほかのアプリからは呼べない。
@@ -122,6 +122,28 @@ impl CodeFiles {
 			kotlin: &self.kotlin,
 			jars: &self.jars,
 		}
+	}
+
+	/// Java と Kotlin、jar、道具の版が同じ間は、前回の dex を使う。
+	fn compile(&self, sdk: &AndroidSdk, output: &Path) -> Result<()> {
+		let mut key = reuse::Key::new()?;
+
+		key.feed(sdk.code_fingerprint());
+		key.feed(crate::cache::fingerprint(&self.bridge)?.1);
+		key.feed(&self.table);
+
+		// 言語ごとの数を先に書き、同じファイルが別の一覧に移った場合も区別する。
+		for files in [&self.java, &self.kotlin, &self.jars] {
+			key.feed(files.len().to_le_bytes());
+
+			for file in files {
+				key.file(file)?;
+			}
+		}
+
+		reuse::reuse("android", key, output, |stage| {
+			Ok(sdk.compile_code(&self.inputs(), stage)?)
+		})
 	}
 
 	/// ソースに書かれた権限のうち、マニフェストにまだないものを足す。
@@ -356,7 +378,7 @@ impl Driver for Android {
 		};
 
 		if let Some(files) = &files {
-			self.sdk.compile_code(&files.inputs(), code_dex.path())?;
+			files.compile(&self.sdk, code_dex.path())?;
 			files.add_permissions(&mut manifest)?;
 		}
 

@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- 2 回目からのビルドを速くしました。型検査は変わった部分だけを調べ、アプリの C++、Java/Kotlin、Swift は入力が同じなら[前回の結果を使います](setup-and-cache.md)。
 - アプリが使う外部ライブラリ (Android の Maven、Windows の NuGet) を `dependencies` で指定できるようにしました。
 - ネイティブの関数の引数にコールバックを渡せるようにし、Kotlin の `suspend` と、Web のカスタム要素の部品 (`webElement`) に対応しました。
 - `Suspense`、`lazy()`、`createResource`、`useResource().read()`、`Skeleton` を追加。
