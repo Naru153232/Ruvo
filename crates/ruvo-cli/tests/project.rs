@@ -50,7 +50,7 @@ fn template_is_portable_and_never_overwritten() {
 
 	assert_eq!(
 		fs::read_to_string(&app).unwrap(),
-		include_str!("../template/App.tsx")
+		include_str!("../template/App.ja.tsx")
 	);
 	fs::write(&app, "編集済み").unwrap();
 	assert!(!run(tmp.path(), &["create", "my-app"]).status.success());
@@ -67,6 +67,28 @@ fn init_with_name_creates_the_folder() {
 	let app = fs::read_to_string(tmp.path().join("test_ruvo_app/src/App.tsx")).unwrap();
 
 	assert!(app.contains("Hello Ruvo"));
+}
+
+/// 表示言語が日本語でなければ、雛形の画面も英語にする。
+#[test]
+fn template_follows_the_language() {
+	let tmp = tempfile::tempdir().unwrap();
+	let output = Command::new(env!("CARGO_BIN_EXE_ruvo"))
+		.current_dir(tmp.path())
+		.env_remove("RUVO_SOURCE")
+		.env("RUVO_LANG", "en")
+		.args(["create", "my-app"])
+		.output()
+		.expect("CLI を起動できません");
+
+	assert!(output.status.success(), "{output:?}");
+	let read = |file: &str| fs::read_to_string(tmp.path().join("my-app").join(file)).unwrap();
+
+	assert_eq!(read("src/App.tsx"), include_str!("../template/App.tsx"));
+
+	for file in ["src/App.tsx", "src/App.css"] {
+		assert!(read(file).is_ascii(), "{file}");
+	}
 }
 
 /// 不正なアプリ名はディレクトリ作成前に拒否する。

@@ -141,6 +141,8 @@ ruvo language ja     # auto、en、ja を直接指定する
 選択は `~/.ruvo/language`(`RUVO_HOME` があればその下)に保存します。
 `RUVO_LANG` を指定すると、保存した選択より優先します。`--yes`、`--json`、対話できない端末では尋ねません。
 
+`ruvo create` と `ruvo init` が作る画面の文言とコメントも、この表示言語に合わせます。
+
 端末の言語は `LC_ALL`、`LC_MESSAGES`、OS の表示言語(macOS と Windows)、`LANG` の順に調べます。
 
 言語を足すには、`crates/ruvo-cli/locales/ja.tsv` を写して `<言語>.tsv` を作り、`crates/ruvo-cli/src/language.rs` の `Language` と `Choice` に追加します。

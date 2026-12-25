@@ -1,28 +1,28 @@
 /**
- * Hello Ruvo を表示する最初の画面。
+ * The first screen, which shows Hello Ruvo.
  */
 
 import { Button, Linking, SafeAreaView, Text, View } from "ruvo";
 
 import "./App.css";
 
-/** ボタンで開くウェブページ。自分のサイトの URL に置き換える。 */
+/** The web page the button opens. Replace it with the URL of your own site. */
 const WEBSITE_URL = "https://www.npmjs.com/package/ruvo";
 
-/** 画面の下に並べる、対応している端末の名前。 */
+/** The names of the supported platforms, listed at the bottom of the screen. */
 const PLATFORMS = ["iOS", "Android", "macOS", "Windows", "Linux", "Web"];
 
 /**
- * ウェブページを OS のブラウザで開く。開けない環境では記録だけを残す。
+ * Opens the web page in the system browser. Where it cannot, only a log is left.
  */
 function openWebsite(): void {
 	Linking.openURL(WEBSITE_URL).catch((error: unknown) => {
-		console.warn("ウェブページを開けませんでした", error);
+		console.warn("Could not open the web page", error);
 	});
 }
 
 /**
- * 画面を構築する。
+ * Builds the screen.
  */
 export default function App(): import("ruvo/jsx-runtime").JSX.Element {
 	return (
@@ -34,11 +34,11 @@ export default function App(): import("ruvo/jsx-runtime").JSX.Element {
 
 				<Text className="title">Hello Ruvo</Text>
 				<Text className="lead">
-					ひとつの TSX と CSS から、どの端末にも美しいアプリを。
+					Beautiful apps for every device, from one TSX and CSS.
 				</Text>
 
 				<Button className="primary" onPress={openWebsite}>
-					ウェブサイトを開く
+					Open the website
 				</Button>
 
 				<View className="platforms">
@@ -50,7 +50,7 @@ export default function App(): import("ruvo/jsx-runtime").JSX.Element {
 				</View>
 			</View>
 
-			<Text className="hint">src/App.tsx を編集して、自分の画面を作りましょう。</Text>
+			<Text className="hint">Edit src/App.tsx to build your own screen.</Text>
 		</SafeAreaView>
 	);
 }
