@@ -83,6 +83,9 @@ impl RootController {
 			.filter(|(overlay, _)| matches!(overlay.content, OverlayContent::Glass { .. }))
 			.count();
 
+		// 後に描く要素の表示ほど手前にする。先にあった表示の後から作った表示が、手前に残らないように。
+		let mut previous: Option<Retained<UIView>> = None;
+
 		for (overlay, layer) in list {
 			let old = views.shown.remove(&overlay.node);
 			let Some(mut shown) = old.or_else(|| create(mtm, &overlay, &layer)) else {
@@ -95,6 +98,14 @@ impl RootController {
 				} else {
 					parent.addSubview(&shown.clip);
 				}
+			}
+
+			if !matches!(shown.content, Content::Glass { .. }) {
+				if let Some(below) = &previous {
+					parent.insertSubview_aboveSubview(&shown.clip, below);
+				}
+
+				previous = Some(shown.clip.clone());
 			}
 
 			update(&mut shown, &overlay, &layer);
