@@ -6,6 +6,7 @@ import { Button, Image, Linking, SafeAreaView, Text, View } from "ruvo";
 
 import styles from "./App.module.css";
 import logo from "./assets/logo.svg";
+import mascot from "./assets/mascot.svg";
 
 /** ボタンで開くウェブページ。自分のサイトの URL に置き換える。 */
 const WEBSITE_URL = "https://www.npmjs.com/package/ruvo";
@@ -29,6 +30,7 @@ export default function App(): import("ruvo/jsx-runtime").JSX.Element {
 	return (
 		<SafeAreaView className={styles.container}>
 			<View className={styles.hero}>
+				<Image className={styles.mascot} src={mascot} alt="" />
 				<Image className={styles.logo} src={logo} alt="Ruvo" />
 
 				<Text className={styles.title}>Hello Ruvo</Text>

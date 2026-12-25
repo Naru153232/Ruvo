@@ -13,12 +13,6 @@
 			<path stroke="#ffa23e" d="M178 61a18 18 0 1 0 36 0 18 18 0 1 0-36 0"/>
 		</g>
 	</g>
-	<circle cx="196" cy="61" r="12" fill="#ffffff"/>
-	<circle cx="191.5" cy="59" r="2.6" fill="#3b2a4a"/>
-	<circle cx="200.5" cy="59" r="2.6" fill="#3b2a4a"/>
-	<path d="M192.5 65q3.500 3.500 7 0" fill="none" stroke="#3b2a4a" stroke-width="2" stroke-linecap="round"/>
-	<circle cx="188" cy="64.500" r="2.200" fill="#ff9ebb"/>
-	<circle cx="204" cy="64.500" r="2.200" fill="#ff9ebb"/>
 	<path d="M213 10q2 9 11 11-9 2-11 11-2-9-11-11 9-2 11-11z" fill="#ffd34e"/>
 	<circle cx="66" cy="22" r="4" fill="#4ed6c1"/>
 </svg>

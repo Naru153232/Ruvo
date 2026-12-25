@@ -17,6 +17,8 @@ const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 const CSS: &str = include_str!("../template/App.module.css");
 /// 雛形の画面に表示するロゴ。
 const LOGO: &str = include_str!("../template/assets/logo.svg");
+/// 雛形の画面に表示するマスコットのきつね。
+const MASCOT: &str = include_str!("../template/assets/mascot.svg");
 const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
 /// アプリ内で SDK を置く場所。
 const PACKAGE_DIR: &str = "node_modules/ruvo";
@@ -94,6 +96,10 @@ fn english_css() -> String {
 			"横向きの低い画面では、縦の大きさを詰める。",
 			"On short landscape screens, take less vertical space.",
 		),
+		(
+			"縦が短い画面では、マスコットと間隔を小さくする。",
+			"On short screens, make the mascot and the gaps smaller.",
+		),
 	]
 	.into_iter()
 	.fold(CSS.to_owned(), |css, (japanese, english)| {
@@ -124,6 +130,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		("src/App.tsx", app),
 		("src/App.module.css", css.as_str()),
 		("src/assets/logo.svg", LOGO),
+		("src/assets/mascot.svg", MASCOT),
 		("AGENTS.md", guide.as_str()),
 		("tsconfig.json", config.as_str()),
 		("package.json", package.as_str()),
