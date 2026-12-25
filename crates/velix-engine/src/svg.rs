@@ -13,10 +13,13 @@ use velix_platform::{
 };
 
 use crate::css::cascade::apply_one;
+use crate::css::length::Length;
 use crate::css::sheet::{Declaration, parse_inline};
 use crate::css::style::Style;
-use crate::css::token::Vars;
+use crate::css::token::{Tok, Vars, expand_vars, tokenize};
+use crate::css::value;
 use crate::engine::Engine;
+use crate::paint::content_rect;
 use crate::tree::{Content, ElementData, ImageState, Node, Tree};
 
 /// `svg` の中に置く要素。`text` はVelixの部品と同じ名前なので、`svg` の中でだけ加える。
@@ -52,7 +55,7 @@ const PARTS: [&str; 28] = [
 ];
 
 /// ハイフンでつなぐ属性。Reactの書き方では `strokeWidth` のように書く。
-const PRESENTATION: [&str; 26] = [
+const PRESENTATION: [&str; 28] = [
 	"fill",
 	"fill-opacity",
 	"fill-rule",
@@ -78,8 +81,42 @@ const PRESENTATION: [&str; 26] = [
 	"font-family",
 	"font-size",
 	"font-weight",
+	"marker-start",
+	"marker-mid",
 	"marker-end",
 ];
+
+/// 中の要素の `style` でだけ使える、塗りと線のほかの指定。一番外側では共通のCSSが扱う。
+const INNER_STYLE: [&str; 18] = [
+	"color",
+	"opacity",
+	"display",
+	"visibility",
+	"mask",
+	"filter",
+	"mix-blend-mode",
+	"isolation",
+	"x",
+	"y",
+	"cx",
+	"cy",
+	"r",
+	"rx",
+	"ry",
+	"width",
+	"height",
+	"overflow",
+];
+/// 中の要素の `style` に書ける変形。まとめて1つの `transform` 属性に直す。
+const TRANSFORMS: [&str; 5] = [
+	"transform",
+	"transform-origin",
+	"translate",
+	"rotate",
+	"scale",
+];
+/// 色を値に持つ属性。
+const COLORS: [&str; 5] = ["fill", "stroke", "stop-color", "flood-color", "color"];
 
 /// 大きさの指定がまったくないときの値。HTMLに合わせる。
 const DEFAULT_SIZE: (f32, f32) = (300.0, 150.0);
@@ -93,6 +130,8 @@ const CACHE_LIMIT: usize = 256;
 pub struct SvgState {
 	/// 属性や子が変わったか。
 	pub stale: bool,
+	/// 配置の後に、文書を作り直すか。
+	redraw: bool,
 	look: Option<Look>,
 	markup: String,
 }
@@ -139,9 +178,8 @@ impl Look {
 /// 1つの `svg` から作った文書。
 struct Document {
 	markup: String,
-	size: Size,
-	/// `title` 要素の文。
-	title: Option<String>,
+	/// 文書の大きさ。
+	frame: Size,
 }
 
 /// `svg` か、その中だけで使う要素の名前か。
@@ -178,6 +216,128 @@ pub fn size_hint(name: &str, value: &Value) -> Option<Declaration> {
 		.cloned()
 }
 
+/// 中の要素の `style` のうち、使えない値の説明を返す。
+pub fn style_warnings(text: &str) -> Vec<String> {
+	let mut found = Vec::new();
+
+	for (name, value) in declarations(text) {
+		let is_known = match name {
+			"transform-box" => value == "view-box",
+			name if TRANSFORMS.contains(&name) => {
+				!parse_inline(&format!("{name}: {value}")).0.is_empty()
+			}
+			name if COLORS.contains(&name) => is_paint(value),
+			_ => true,
+		};
+
+		if !is_known {
+			found.push(format!(
+				"svg の中の style: {name}: {value} には対応していません"
+			));
+		}
+	}
+
+	found
+}
+
+/// 塗りの値として読めるかを返す。変数は使うときまでわからないので、読めるとみなす。
+fn is_paint(value: &str) -> bool {
+	let Some(tokens) = tokenize(value) else {
+		return false;
+	};
+
+	crate::css::token::has_var(&tokens) || paint_text(&tokens, Color::BLACK).is_some()
+}
+
+/// 塗りの字句を、SVGの処理が読める書き方にする。読めなければ `None`。
+fn paint_text(tokens: &[Tok], current: Color) -> Option<String> {
+	const KEYWORDS: [&str; 7] = [
+		"none",
+		"currentcolor",
+		"inherit",
+		"initial",
+		"unset",
+		"context-fill",
+		"context-stroke",
+	];
+
+	match tokens {
+		[Tok::Ident(name)] if KEYWORDS.iter().any(|word| name.eq_ignore_ascii_case(word)) => {
+			// SVGの処理は、大文字と小文字を区別する。
+			Some(match name.eq_ignore_ascii_case("currentcolor") {
+				true => "currentColor".to_owned(),
+				false => name.to_ascii_lowercase(),
+			})
+		}
+		[token @ Tok::Func(name, _)] if &**name == "url" => plain_token(token),
+		// グラデーションなどが見つからないときの色。
+		[token @ Tok::Func(name, _), fallback @ ..] if &**name == "url" => Some(format!(
+			"{} {}",
+			plain_token(token)?,
+			paint_text(fallback, current)?
+		)),
+		[token] => value::color(token, current).map(hex),
+		_ => None,
+	}
+}
+
+/// 変数を展開した字句を、属性の文字列に戻す。属性に使わない字句は `None`。
+fn plain_token(token: &Tok) -> Option<String> {
+	Some(match token {
+		Tok::Ident(name) => name.to_string(),
+		Tok::Number(value) => value.to_string(),
+		Tok::Percent(value) => format!("{}%", value * 100.0),
+		Tok::Dim(value, unit) => format!("{value}{unit}"),
+		Tok::Hash(value) => format!("#{value}"),
+		Tok::Comma => ",".to_owned(),
+		Tok::Func(name, args) => match (&**name, &args[..]) {
+			("url", [Tok::Str(target)]) => format!("url({target})"),
+			_ => return None,
+		},
+		Tok::Str(_) | Tok::Delim(_) | Tok::Names(_) => return None,
+	})
+}
+
+/// SVGファイルを、比の違う枠の中央に収めるかを返す。`viewBox` がなければ引き伸ばす。
+pub fn file_keeps_ratio(data: &[u8]) -> bool {
+	/// 一番外側の要素を探す範囲。
+	const HEAD: usize = 64 * 1024;
+
+	let head = String::from_utf8_lossy(&data[..data.len().min(HEAD)]);
+	let mut rest = &*head;
+
+	// 注釈の中の `<svg` を、要素と間違えない。
+	let root = loop {
+		let comment = rest.find("<!--");
+		let Some(start) = rest.find("<svg") else {
+			return false;
+		};
+
+		match comment.filter(|at| *at < start) {
+			None => break &rest[start..],
+			Some(at) => match rest[at..].find("-->") {
+				Some(end) => rest = &rest[at + end..],
+				None => return false,
+			},
+		}
+	};
+	let root = &root[..root.find('>').unwrap_or(root.len())];
+	let attribute = |name: &str| {
+		let (_, value) = root.split_once(name)?;
+		let value = value.trim_start().strip_prefix('=')?.trim_start();
+		let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+
+		value[1..].split(quote).next()
+	};
+	let is_centered = attribute("preserveAspectRatio").is_none_or(|value| {
+		let mut words = value.split_whitespace();
+
+		words.next() == Some("xMidYMid") && words.next() != Some("slice")
+	});
+
+	attribute("viewBox").is_some() && is_centered
+}
+
 /// `style` 属性を、名前と値の組に分ける。
 fn declarations(text: &str) -> impl Iterator<Item = (&str, &str)> {
 	text.split(';').filter_map(|declaration| {
@@ -188,7 +348,8 @@ fn declarations(text: &str) -> impl Iterator<Item = (&str, &str)> {
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
-	/// 変わった `svg` を描き直す。色と文字の大きさを使うので、スタイルの計算の後に呼ぶ。
+	/// 変わった `svg` の大きさと読み上げる文を決める。色と文字の大きさを使うので、
+	/// スタイルの計算の後に呼ぶ。絵は、枠の大きさが決まってから [`Self::draw_svgs`] で作る。
 	pub(crate) fn update_svgs(&mut self) {
 		let changed: Vec<NodeId> = (self.tree.svgs.iter())
 			.filter(|(id, state)| needs_update(&self.tree, **id, state))
@@ -198,24 +359,59 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for id in changed {
 			let node = &self.tree.nodes[&id];
 			let look = Look::of(node);
-			let document = document(&self.tree, node, &self.viewport);
+			let size = node.element().and_then(|element| {
+				natural_size(element, view_box(element), node.style.text.font.size)
+			});
+			let title = title(&self.tree, node);
 			let state = self.tree.svgs.entry(id).or_default();
 
 			state.stale = false;
 			state.look = Some(look);
+			state.redraw = size.is_some();
+
+			let Some(size) = size else {
+				continue;
+			};
+			let Some(element) = self.tree.get_mut(id).and_then(Node::element_mut) else {
+				continue;
+			};
+			let image = element.image.get_or_insert_with(|| ImageState {
+				id: 0,
+				source: String::new(),
+				size: None,
+				vector: None,
+				shown: None,
+				frame: None,
+				keeps_ratio: false,
+				title: None,
+			});
+
+			image.title = title;
+
+			if image.size.replace(size) != Some(size) {
+				self.tree.mark_layout(id);
+			}
+		}
+	}
+
+	/// 中身の枠の大きさに合わせて `svg` を描く。配置の後に呼ぶ。
+	pub(crate) fn draw_svgs(&mut self) {
+		let changed: Vec<(NodeId, Size)> = (self.tree.svgs.iter())
+			.filter_map(|(id, state)| Some((*id, next_frame(&self.tree, *id, state)?)))
+			.collect();
+
+		for (id, frame) in changed {
+			let node = &self.tree.nodes[&id];
+			let document = document(&self.tree, node, &self.viewport, frame);
+			let state = self.tree.svgs.entry(id).or_default();
+
+			state.redraw = false;
 
 			let Some(document) = document else {
 				continue;
 			};
 
 			if state.markup == document.markup {
-				// 読み上げ用の文は文書に入らないので、絵が同じでも新しくする。
-				let element = self.tree.get_mut(id).and_then(Node::element_mut);
-
-				if let Some(image) = element.and_then(|element| element.image.as_mut()) {
-					image.title = document.title;
-				}
-
 				continue;
 			}
 
@@ -226,11 +422,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 文書を読んで、要素の画像を差し替える。
 	fn show_svg(&mut self, node: NodeId, document: Document) {
-		let Document {
-			markup,
-			size,
-			title,
-		} = document;
+		let Document { markup, frame } = document;
 		let id = self.next_image;
 
 		self.next_image += 1;
@@ -251,35 +443,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				}
 			},
 		};
-		let Some(element) = self.tree.get_mut(node).and_then(Node::element_mut) else {
+		let Some(image) = (self.tree.get_mut(node))
+			.and_then(Node::element_mut)
+			.and_then(|element| element.image.as_mut())
+		else {
 			return;
 		};
-		let old = element.image.take();
-		let resized = old.as_ref().and_then(|image| image.size) != Some(size);
+
 		// 次の画像の用意ができるまで前の画像を見せ、色を変えたときのちらつきを防ぐ。
-		let shown = old.and_then(|image| {
-			let shown = image.shown;
-
-			if shown != Some(image.id) {
-				self.platform.release_image(image.id);
-			}
-
-			shown
-		});
-
-		element.image = Some(ImageState {
-			id,
-			source: String::new(),
-			size: Some(size),
-			vector,
-			shown,
-			title,
-		});
-		self.dirty = true;
-
-		if resized {
-			self.tree.mark_layout(node);
+		if image.is_requested() && image.shown != Some(image.id) {
+			self.platform.release_image(image.id);
 		}
+
+		image.id = id;
+		image.vector = vector;
+		image.frame = Some(frame);
+		self.dirty = true;
 	}
 
 	/// 同じ絵柄を何度も読まないように、読んだ結果を覚える。
@@ -308,31 +487,90 @@ fn needs_update(tree: &Tree, id: NodeId, state: &SvgState) -> bool {
 	let Some(node) = tree.get(id).filter(|node| node.styled) else {
 		return false;
 	};
-	let is_inner = (node.parent)
-		.and_then(|parent| tree.get(parent))
-		.is_some_and(|parent| is_part(parent.tag()));
-
 	let is_current = (state.look.as_ref()).is_some_and(|look| look.is_current(node));
 
-	!is_inner && (state.stale || !is_current)
+	!is_inner(tree, node) && (state.stale || !is_current)
 }
 
-/// `svg` の中身をまとめる。大きさがなければ `None`。
-fn document(tree: &Tree, node: &Node, viewport: &Viewport) -> Option<Document> {
+/// 別の `svg` の中にあるかを返す。
+fn is_inner(tree: &Tree, node: &Node) -> bool {
+	(node.parent)
+		.and_then(|parent| tree.get(parent))
+		.is_some_and(|parent| is_part(parent.tag()))
+}
+
+/// 文書を作り直すときの、新しい文書の大きさを返す。今の絵をそのまま使えるなら `None`。
+///
+/// `viewBox` があれば、同じ比の枠には拡大と縮小だけで合うので、作り直さない。
+fn next_frame(tree: &Tree, id: NodeId, state: &SvgState) -> Option<Size> {
+	let node = tree.get(id)?;
 	let element = node.element()?;
+	let image = element.image.as_ref()?;
+
+	if !state.redraw && image.frame.is_none() || is_inner(tree, node) {
+		return None;
+	}
+
+	let area = content_rect(node, node.layout.rect);
+
+	// 隠した要素は、表示するまで作らない。
+	if area.width <= 0.0 || area.height <= 0.0 {
+		return None;
+	}
+
+	let area = Size {
+		width: area.width,
+		height: area.height,
+	};
+	let has_view = view_box(element).is_some();
+	let is_stretched = (element.text("preserveAspectRatio"))
+		.is_some_and(|value| value.trim_start().starts_with("none"));
+	let fits =
+		|frame: &Size| *frame == area || has_view && (is_stretched || has_same_ratio(*frame, area));
+
+	if !state.redraw && image.frame.as_ref().is_some_and(fits) {
+		return None;
+	}
+
+	// 元の大きさを優先し、同じ絵柄を使い回しやすくする。
+	Some(image.size.filter(fits).unwrap_or(area))
+}
+
+/// 縦横の比が、見分けられないほど近いかを返す。
+fn has_same_ratio(a: Size, b: Size) -> bool {
+	const TOLERANCE: f32 = 1e-3;
+
+	let (across, down) = (a.width * b.height, a.height * b.width);
+
+	(across - down).abs() <= across * TOLERANCE
+}
+
+/// `svg` の中身を、`size` の大きさの文書にまとめる。
+fn document(tree: &Tree, node: &Node, viewport: &Viewport, size: Size) -> Option<Document> {
+	let element = node.element()?;
+	let view = view_box(element);
 	let writer = Writer {
 		tree,
 		style: &node.style,
 		viewport,
+		view: view.map_or(size, |view| Size {
+			width: view[2],
+			height: view[3],
+		}),
 	};
-	let view = view_box(element);
-	let size = natural_size(element, view, node.style.text.font.size)?;
 	let mut attributes = writer.attributes(element);
 	let mut content = String::new();
 
 	// `width` などは決めた大きさで書き、ほかの指定は重ねない。
 	for name in ["width", "height", "x", "y", "color"] {
 		attributes.remove(name);
+	}
+
+	// CSSで書いた値は要素全体に効くので、同じ名前の属性を重ねない。
+	for (name, _) in declarations(element.text("style").unwrap_or_default()) {
+		if matches!(name, "opacity" | "transform") {
+			attributes.remove(name);
+		}
 	}
 
 	writer.children(node, element, 0, &mut content);
@@ -362,8 +600,7 @@ fn document(tree: &Tree, node: &Node, viewport: &Viewport) -> Option<Document> {
 
 	Some(Document {
 		markup,
-		size,
-		title: title(tree, node),
+		frame: size,
 	})
 }
 
@@ -445,6 +682,8 @@ struct Writer<'a> {
 	/// 一番外側の `svg` のスタイル。CSSの変数を引くのに使う。
 	style: &'a Style,
 	viewport: &'a Viewport,
+	/// 中の座標での、一番外側の `svg` の大きさ。変形の割合の基準になる。
+	view: Size,
 }
 
 impl Writer<'_> {
@@ -462,14 +701,17 @@ impl Writer<'_> {
 
 	/// CSSの色を読む。読めなければ、文字の色にする。
 	fn css_color(&self, value: &str) -> Color {
-		let (declarations, _) = parse_inline(&format!("color: {value}"));
-		let mut style = self.style.clone();
+		let current = self.style.text.font.color;
 
-		for declaration in declarations.iter() {
-			apply_one(&mut style, declaration, self.style, None, self.viewport);
+		match self.tokens(value).as_deref() {
+			Some([token]) => value::color(token, current).unwrap_or(current),
+			_ => current,
 		}
+	}
 
-		style.text.font.color
+	/// 変数を展開した字句にする。
+	fn tokens(&self, value: &str) -> Option<Vec<Tok>> {
+		expand_vars(&tokenize(value)?, &self.style.text.vars)
 	}
 
 	/// 子の要素を順に書く。文字列で渡された中身は、その後ろに加える。
@@ -506,7 +748,7 @@ impl Writer<'_> {
 
 		let _ = write!(out, "<{tag}");
 
-		write_attributes(&self.attributes(element), out);
+		write_attributes(&self.inner_attributes(element), out);
 		out.push('>');
 		self.children(node, element, depth, out);
 		let _ = write!(out, "</{tag}>");
@@ -526,29 +768,92 @@ impl Writer<'_> {
 				_ => continue,
 			};
 
-			found.insert(name, self.value(value));
+			if let Some(value) = self.value(&name, &value) {
+				found.insert(name, value);
+			}
 		}
 
 		// `style` の塗りと線は、同じ名前の属性より優先する。
 		for (name, value) in declarations(element.text("style").unwrap_or_default()) {
-			if PRESENTATION.contains(&name) {
-				found.insert(name.to_owned(), self.value(value.to_owned()));
+			if PRESENTATION.contains(&name)
+				&& let Some(value) = self.value(name, value)
+			{
+				found.insert(name.to_owned(), value);
 			}
 		}
 
 		found
 	}
 
-	/// SVGの処理が読めない、CSSの変数や新しい色の書き方を、普通の色に直す。
-	fn value(&self, value: String) -> String {
-		let is_css = ["var(", "oklch(", "oklab(", "lch(", "lab(", "color-mix("]
-			.iter()
-			.any(|function| value.trim_start().starts_with(function));
+	/// 中の要素の属性を集める。共通のCSSが扱わないので、`style` の不透明度や変形も加える。
+	fn inner_attributes(&self, element: &ElementData) -> BTreeMap<String, String> {
+		let mut found = self.attributes(element);
+		let style = element.text("style").unwrap_or_default();
 
-		match is_css {
-			true => hex(self.css_color(&value)),
-			false => value,
+		for (name, value) in declarations(style) {
+			if INNER_STYLE.contains(&name)
+				&& let Some(value) = self.value(name, value)
+			{
+				found.insert(name.to_owned(), value);
+			}
 		}
+
+		self.transform(style, &mut found);
+		found
+	}
+
+	/// `style` の変形を、`transform` 属性に直す。長さは座標の単位、割合は外側の `svg` に対する値になる。
+	fn transform(&self, text: &str, attributes: &mut BTreeMap<String, String>) {
+		let mut style = Style::inherit(self.style);
+		let mut is_replaced = false;
+		let mut has_other = false;
+
+		// `svg` の中では、左上が変形の基準になる。
+		style.paint.origin = [Length::ZERO; 2];
+
+		for (name, value) in declarations(text).filter(|(name, _)| TRANSFORMS.contains(name)) {
+			let (declarations, _) = parse_inline(&format!("{name}: {value}"));
+
+			for declaration in declarations.iter() {
+				apply_one(&mut style, declaration, self.style, None, self.viewport);
+				is_replaced |= name == "transform";
+				has_other = true;
+			}
+		}
+
+		if !has_other {
+			return;
+		}
+
+		let [a, b, c, d, e, f] = style
+			.paint
+			.transform_matrix(self.view.width, self.view.height)
+			.0;
+		let mut value = format!("matrix({a} {b} {c} {d} {e} {f})");
+		let given = attributes.remove("transform").filter(|_| !is_replaced);
+
+		// `rotate` などの指定だけなら、属性の変形も内側に残す。
+		if let Some(given) = given {
+			value = format!("{value} {given}");
+		}
+
+		attributes.remove("transform-origin");
+		attributes.insert("transform".to_owned(), value);
+	}
+
+	/// SVGの処理が読めない、CSSの変数や新しい色の書き方を、普通の値に直す。使えない値は `None`。
+	fn value(&self, name: &str, value: &str) -> Option<String> {
+		if COLORS.contains(&name) {
+			return paint_text(&self.tokens(value)?, self.style.text.font.color);
+		}
+
+		if !value.contains("var(") {
+			return Some(value.to_owned());
+		}
+
+		let parts: Option<Vec<String>> = self.tokens(value)?.iter().map(plain_token).collect();
+
+		parts.map(|parts| parts.join(" "))
 	}
 }
 
@@ -591,8 +896,11 @@ fn attribute_name(name: &str) -> Option<String> {
 		hyphenated.push(c.to_ascii_lowercase());
 	}
 
+	let is_hyphenated =
+		PRESENTATION.contains(&hyphenated.as_str()) || hyphenated == "transform-origin";
+
 	// `viewBox` や `gradientUnits` は、もともと大文字を含む名前。
-	Some(match PRESENTATION.contains(&hyphenated.as_str()) {
+	Some(match is_hyphenated {
 		true => hyphenated,
 		false => name.to_owned(),
 	})

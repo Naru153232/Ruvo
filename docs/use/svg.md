@@ -16,6 +16,24 @@ import search from "./search.svg";
 - 次の機能は省いて表示し、名前を警告に出します: 文字、埋め込んだ画像、`pattern`、`mask`、`filter`、`mix-blend-mode`、四角形以外の `clipPath`、`spreadMethod` の繰り返し、中心をずらした `radialGradient`。文字は、書き出すときにパスへ直してください。
 - アニメーションとスクリプトは動きません。外部のファイルと URL は読みません。
 - ファイルの `currentColor` は黒になります。要素の `color` は伝わりません。色を変えるアイコンには [npm のアイコン](icon-libraries.md) か、TSX に書いた `<svg>` を使います。
+- 枠の比が違うときは、ブラウザと同じように、`viewBox` があれば中央に収め、なければ引き伸ばします。
+
+## TSX に書いた `<svg>`
+
+```tsx
+<svg viewBox="0 0 320 512" style={{ width: 24, height: 24 }}>
+	<path d="M10 10H310V502H10Z" style={{ fill: "oklch(70% 0.15 200)", opacity: 0.5 }} />
+</svg>
+```
+
+- `preserveAspectRatio` に従って枠に合わせます。`viewBox` がなければ、拡大も縮小もせず左上から描きます。大きさの指定がなければ `viewBox` の大きさになります。
+- 色には、CSS と同じ書き方と変数を使えます。読めない色は使わず、`style` なら警告を出します。
+- 中の要素の `style` には、塗りと線、`opacity`、`transform` (`translate`、`rotate`、`scale`、`transform-origin` も)、`display`、`visibility`、図形の位置と大きさを書けます。変形の基準は `svg` の左上で、割合は `viewBox` に対する値です。`transform-box` は `view-box` だけに対応します。
+- 中の要素には、CSS ファイルのクラスは効きません。
+- 一番外側の `opacity` 属性は、枠線と背景に効きません。`style` に書いてください。
+
+## 描き方の違い
+
 - Web ではブラウザが描くため、省く機能はありません。
 
 関連: [SVG の表示の判断](../decisions/svg.md)

@@ -8,6 +8,7 @@ use velix_platform::{JsEngine, LogLevel, NodeId, Platform, Size, TextSystem, Vec
 use velix_protocol::{ASSET_PREFIX, Asset};
 
 use crate::engine::Engine;
+use crate::svg;
 use crate::tree::ImageState;
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
@@ -91,6 +92,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			size: None,
 			vector: None,
 			shown: None,
+			frame: None,
+			keeps_ratio: false,
 			title: None,
 		});
 
@@ -111,6 +114,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			return self.platform.load_image(id, source);
 		};
+
+		if is_svg(asset)
+			&& let Some(data) = self.assets.get(asset)
+			&& let Some(element) = self.tree.get_mut(node).and_then(|node| node.element_mut())
+			&& let Some(image) = &mut element.image
+		{
+			image.keeps_ratio = svg::file_keeps_ratio(data);
+		}
 
 		if is_svg(asset)
 			&& let Some(data) = self.assets.get(asset)
