@@ -4,12 +4,14 @@
 //! - 変換の結果から、TS が import しているネイティブコードと補助のファイルを集める
 //! - 呼び出しの受け口になるコードを言語ごとに作る
 //! - 開発用に作ったホストを、中身が変わるまで `.velix/native` から使い回す
+//! - 配布用に作ったライブラリと dex を、入力が変わるまで使い回す (reuse)
 //!
 //! コンパイラを動かすのは、各 OS のドライバー (platform) が受け持つ。
 
 pub mod cpp;
 pub mod dependencies;
 pub mod jvm;
+pub mod reuse;
 pub mod swift;
 
 use std::fs;

@@ -36,6 +36,23 @@ struct Kotlin {
 }
 
 impl AndroidSdk {
+	/// `compile_code` の結果を変える道具の版。キャッシュのキーに含める。
+	pub fn code_fingerprint(&self) -> String {
+		let kotlin = Kotlin::find().map(|kotlin| {
+			let size = fs::metadata(&kotlin.library).map_or(0, |data| data.len());
+			let version = kotlin
+				.library
+				.parent()
+				.and_then(Path::parent)
+				.and_then(|home| fs::read_to_string(home.join("build.txt")).ok())
+				.unwrap_or_default();
+
+			format!("{}|{size}|{}", kotlin.compiler.display(), version.trim())
+		});
+
+		format!("{}|{}", self.fingerprint(), kotlin.unwrap_or_default())
+	}
+
 	/// コンパイルした dex を、classes2.dex からの名前で `output` に置く。
 	pub fn compile_code(&self, code: &AppCode<'_>, output: &Path) -> Result<(), PackageError> {
 		let work = tempfile::tempdir_in(output).map_err(PackageError::io(output))?;
