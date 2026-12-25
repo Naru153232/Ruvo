@@ -440,12 +440,12 @@ fn depends_on_package(root: &Path) -> bool {
 }
 
 /// アプリの SDK を新しくする。アプリの実装には触れない。
-pub fn upgrade(root: &Path) -> Result<()> {
+pub fn update(root: &Path) -> Result<()> {
 	let root = root.canonicalize()?;
 
 	ensure!(
 		root.join("tsconfig.json").is_file(),
-		"tsconfig.json is missing. Point to a project created with ruvo init"
+		"tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade"
 	);
 
 	// types/ruvo を持つ以前のプロジェクトは、同じ場所を更新する。

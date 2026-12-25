@@ -222,12 +222,12 @@ fn init_leaves_installation_to_npm() {
 	assert_eq!(package["dependencies"]["ruvo"], "npm:@ruvodev/core@latest");
 }
 
-/// Ruvo のアプリではない場所は、upgrade で変えない。
+/// Ruvo のアプリではない場所は、update で変えない。
 #[test]
-fn upgrade_rejects_other_folders() {
+fn update_rejects_other_folders() {
 	let tmp = tempfile::tempdir().unwrap();
 
-	assert!(!run(tmp.path(), &["upgrade"]).status.success());
+	assert!(!run(tmp.path(), &["update"]).status.success());
 }
 
 /// 検査は書き込まず、整形は複数回実行しても結果が変わらない。構文エラー時は一括で中止する。

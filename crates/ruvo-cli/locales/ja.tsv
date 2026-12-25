@@ -477,7 +477,7 @@ Reusing the previously built native code ({})	前回のネイティブコード�
 {} has no distribution host	{} には配布ホストがありません
 Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	{} のローカルビルドには --format {valid} を使用してください。ストア向けの AAB・IPA と配布証明書による署名は未対応です
 --release produces aab for Android and ipa for iOS	--release の形式は Android が aab、iOS が ipa です
-tsconfig.json is missing. Point to a project created with ruvo init	tsconfig.json がありません。ruvo init で作成したプロジェクトを指定してください
+tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	tsconfig.json がありません。ruvo init で作ったプロジェクトを指定してください。CLI 本体を更新するには ruvo upgrade を実行します
 package.json does not depend on ruvo. Point to a project created with ruvo init	package.json の依存に ruvo がありません。ruvo init で作成したプロジェクトを指定してください
 Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {} • 音声 {} • 動画 {} • SVG {} • WebSocket {}
 Config values must be strings, numbers, booleans, arrays or objects	設定値には文字列、数値、真偽値、配列、オブジェクトを使用してください
@@ -563,3 +563,9 @@ Updating the ruvo SDK of the app	アプリの ruvo SDK を更新しています
 Could not update the SDK: {}	SDK を更新できませんでした: {error}
 Downloading what is needed to build offline	オフラインでもビルドできるように、必要なものを取得しています
 Could not download everything. The first build needs a network connection	すべては取得できませんでした。最初のビルドにはインターネット接続が必要です
+Update the ruvo CLI itself to the latest version	ruvo の CLI 本体を最新の版にする
+Another ruvo comes first on PATH, so the version you run does not change	PATH で別の ruvo が先に見つかるため、実行される版は変わりません
+Remove the ones you do not use, then open a new terminal	使わないものを削除して、端末を開き直してください
+Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	入れたときの方法で更新してください: @ruvodev/cli@latest を npm install -g、bun add -g、pnpm add -g、yarn global add のいずれかで入れます
+The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	この ruvo をビルドしたソースがありません。cargo uninstall ruvo-cli の後に npm install -g @ruvodev/cli を実行してください
+Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{} で git pull の後に cargo install --locked --path crates/ruvo-cli を実行してください

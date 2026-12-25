@@ -9,6 +9,8 @@ cd my-app
 ruvo dev web
 ```
 
+CLI の更新は `ruvo upgrade`、アプリの SDK の更新は `ruvo update` です。
+
 `ruvo init` は依存のインストールまで済ませるので、その後はオフラインでも使えます。`dev` などを実行すると、新しい版があれば自動で更新します（`RUVO_NO_UPDATE=1` で止められます）。
 
 macOS（Apple Silicon、Intel）、Linux（x64、arm64）、Windows（x64、arm64）で使えます。

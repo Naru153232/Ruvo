@@ -28,6 +28,7 @@ mod server;
 mod signing;
 mod styles;
 mod typecheck;
+mod upgrade;
 mod verification;
 mod watch;
 
@@ -127,7 +128,8 @@ fn run(cli: Cli) -> Result<()> {
 		} => return package::clean(&root, platform, dry_run),
 		Command::Cache(options) => return options.run(&cache::ruvo_home()?),
 		Command::Format { root, check } => return project::format(&root, &source, check),
-		Command::Upgrade { root } => return project::upgrade(&root),
+		Command::Upgrade => return upgrade::run(),
+		Command::Update { root } => return project::update(&root),
 		Command::Lint { project, json } => {
 			if !json {
 				doctor::ensure_tools(&project.root, &source, &[], false, yes);

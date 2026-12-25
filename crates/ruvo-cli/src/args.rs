@@ -67,8 +67,10 @@ pub enum Command {
 		#[arg(long)]
 		check: bool,
 	},
+	/// Update the ruvo CLI itself to the latest version
+	Upgrade,
 	/// Update the ruvo SDK of a generated project to the latest version
-	Upgrade {
+	Update {
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 	},

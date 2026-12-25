@@ -142,21 +142,149 @@ async function latestVersion() {
 	}
 }
 
-/** `npm install -g` で入れた起動役かを調べる。 */
-function installedGlobally(npm, shell) {
-	const result = spawnSync(npm, ["root", "-g"], { encoding: "utf8", shell });
+// Windows の npm などは .cmd なのでシェルを通す。引数は固定の文字列と、数字と点だけの版。
+const shell = process.platform === "win32";
 
-	if (result.status !== 0) {
-		return false;
-	}
+/** この起動役を入れた道具。グローバルに入れたものでなければ undefined。 */
+function installer() {
+	let self;
 
 	try {
-		const root = realpathSync(result.stdout.trim());
-
-		return realpathSync(fileURLToPath(import.meta.url)).startsWith(root + sep);
+		self = realpathSync(fileURLToPath(import.meta.url));
 	} catch {
-		return false;
+		return undefined;
 	}
+
+	const path = self.replaceAll("\\", "/");
+
+	if (path.includes("/install/global/node_modules/")) {
+		return { command: "bun", add: ["add", "-g"] };
+	}
+
+	if (path.includes("/pnpm/global/")) {
+		return { command: "pnpm", add: ["add", "-g"] };
+	}
+
+	if (path.includes("/yarn/global/")) {
+		return { command: "yarn", add: ["global", "add"] };
+	}
+
+	const npm = shell ? "npm.cmd" : "npm";
+	const result = spawnSync(npm, ["root", "-g"], { encoding: "utf8", shell });
+
+	try {
+		if (result.status === 0 && self.startsWith(realpathSync(result.stdout.trim()) + sep)) {
+			return { command: "npm", add: ["install", "-g", "--fetch-retries=0"] };
+		}
+	} catch {
+		// グローバルの置き場所がまだない。
+	}
+
+	return undefined;
+}
+
+/** 道具を使って CLI を指定の版にする。成功したら true。 */
+function install(tool, version) {
+	console.error(japanese() ? `ruvo を ${version} に更新しています (${tool.command})` : `Updating ruvo to ${version} with ${tool.command}`);
+
+	// bun は .exe、ほかは Windows では .cmd。
+	const command = shell && tool.command !== "bun" ? `${tool.command}.cmd` : tool.command;
+	const result = spawnSync(command, [...tool.add, `@ruvodev/cli@${version}`], { stdio: ["ignore", 2, 2], shell });
+
+	if (result.status === 0) {
+		return true;
+	}
+
+	const manual = `${tool.command} ${tool.add.join(" ")} @ruvodev/cli@${version}`;
+
+	console.error(
+		japanese()
+			? `更新できませんでした。手動で更新するには ${manual}`
+			: `Could not update. To update manually: ${manual}`,
+	);
+	return false;
+}
+
+/** PATH にある `ruvo` を、使われる順に返す。 */
+function commandsOnPath() {
+	const names = shell ? ["ruvo.exe", "ruvo.cmd"] : ["ruvo"];
+
+	return (process.env.PATH ?? "")
+		.split(delimiter)
+		.filter(Boolean)
+		.flatMap((directory) => names.map((name) => join(directory, name)))
+		.filter((file) => {
+			try {
+				return statSync(file).isFile();
+			} catch {
+				return false;
+			}
+		});
+}
+
+/** 更新しても、PATH で先にある別の古い `ruvo` が使われる場合は知らせる。 */
+function reportShadow(version) {
+	const found = commandsOnPath();
+
+	if (found.length === 0) {
+		return;
+	}
+
+	const result = spawnSync(shell ? `"${found[0]}"` : found[0], ["version"], {
+		encoding: "utf8",
+		env: { ...process.env, RUVO_NO_UPDATE: "1" },
+		shell,
+	});
+	const first = result.stdout?.match(/\d+\.\d+\.\d+/)?.[0];
+
+	if (!first || first === version) {
+		return;
+	}
+
+	console.error(
+		[
+			japanese()
+				? `注意: ターミナルの ruvo は ${found[0]} (${first}) が使われ、${version} になりません。`
+				: `Note: your terminal runs ${found[0]} (${first}), not ${version}.`,
+			...found.map((file) => `  ${file}`),
+			japanese()
+				? "使わないものを削除してください。cargo で入れたものは cargo uninstall ruvo-cli、npm は npm uninstall -g @ruvodev/cli、bun は bun remove -g @ruvodev/cli です。"
+				: "Remove the ones you do not use: cargo uninstall ruvo-cli, npm uninstall -g @ruvodev/cli, or bun remove -g @ruvodev/cli.",
+		].join("\n"),
+	);
+}
+
+/** `ruvo upgrade`。本体を起動する前に行うので、実行中のファイルは置き換えない。 */
+async function upgrade() {
+	const current = createRequire(import.meta.url)("../package.json").version;
+	const latest = await latestVersion();
+
+	if (!latest) {
+		console.error(japanese() ? "最新の版を確認できません。通信を確認してください。" : "Cannot check the latest version. Check your network.");
+		return 1;
+	}
+
+	if (newer(latest, current)) {
+		const tool = installer();
+
+		if (!tool) {
+			console.error(
+				japanese()
+					? "グローバルに入れた ruvo ではありません。プロジェクトの依存にある @ruvodev/cli を更新してください。"
+					: "This ruvo is not installed globally. Update @ruvodev/cli in your project.",
+			);
+			return 1;
+		}
+
+		if (!install(tool, latest)) {
+			return 1;
+		}
+	} else {
+		console.error(japanese() ? `ruvo ${current} は最新です` : `ruvo ${current} is up to date`);
+	}
+
+	reportShadow(newer(latest, current) ? latest : current);
+	return 0;
 }
 
 /**
@@ -182,40 +310,27 @@ async function update(args) {
 		return false;
 	}
 
-	// Windows の npm は .cmd なのでシェルを通す。版は数字と点だけであることを確かめてある。
-	const shell = process.platform === "win32";
-	const npm = shell ? "npm.cmd" : "npm";
-	const command = `npm install -g @ruvodev/cli@${latest}`;
+	const tool = installer();
 
-	if (!installedGlobally(npm, shell)) {
+	if (!tool) {
 		console.error(
 			japanese()
-				? `ruvo ${latest} が公開されています。更新するには、入れたときの方法で @ruvodev/cli を更新してください。`
-				: `ruvo ${latest} is available. Update @ruvodev/cli the way you installed it.`,
+				? `ruvo ${latest} が公開されています。プロジェクトの @ruvodev/cli を更新してください。`
+				: `ruvo ${latest} is available. Update @ruvodev/cli in your project.`,
 		);
 		return false;
 	}
 
-	console.error(japanese() ? `ruvo を ${latest} に更新しています` : `Updating ruvo to ${latest}`);
-
-	const result = spawnSync(npm, ["install", "-g", `@ruvodev/cli@${latest}`, "--fetch-retries=0"], {
-		stdio: ["ignore", 2, 2],
-		shell,
-	});
-
-	if (result.status !== 0) {
-		console.error(
-			japanese()
-				? `更新できませんでした。今の版で続けます。手動で更新するには ${command}`
-				: `Could not update. Continuing with this version. To update manually: ${command}`,
-		);
-		return false;
-	}
-
-	return true;
+	return install(tool, latest);
 }
 
 const args = process.argv.slice(2);
+
+// npm などで入れた本体の更新は、本体を起動せずにここで行う。
+if (args.find((argument) => !argument.startsWith("-")) === "upgrade" && !args.some((a) => a === "--help" || a === "-h") && packagedBinary()) {
+	process.exit(await upgrade());
+}
+
 const updated = await update(args);
 const binary = updated ? undefined : findBinary();
 

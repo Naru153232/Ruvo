@@ -8,7 +8,8 @@
 |---|---|
 | `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo init my-app` を呼ぶ（`create-ruvo` の公開前は使えない） |
 | `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリ(TSX、CSS、SDK 型、厳格な tsconfig、package.json)を置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
-| `ruvo upgrade` | アプリの `ruvo` を公開されている最新の版にする（以前のプロジェクトの `types/ruvo` はこの CLI の版にする）。アプリの実装は変更しない |
+| `ruvo upgrade` | CLI 本体を最新の版にする。npm、bun、pnpm、yarn のうち入れた方法で更新し、クローンから入れた場合は `git pull` と `cargo install` をする。PATH で別の古い `ruvo` が先にある場合は知らせる |
+| `ruvo update` | アプリの `ruvo` を公開されている最新の版にする（以前のプロジェクトの `types/ruvo` はこの CLI の版にする）。アプリの実装は変更しない |
 | `ruvo version` | 実行中のバージョンを表示する |
 | `ruvo doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
 | `ruvo devices ios --json` | 端末名と識別子を列挙する。android では AVD 名、引数なしでは両方を調べる |
@@ -152,9 +153,13 @@ ruvo language ja     # auto、en、ja を直接指定する
 
 ## 自動更新とオフライン
 
-`dev`、`build`、`check`、`lint`、`test`、`setup` は、始める前に npm の最新版を調べます（待つのは最大 1.5 秒）。新しい版があれば、`npm install -g` で入れた CLI を更新してから実行します。ほかの方法で入れた CLI は、知らせるだけです。`ruvo` を `@latest` で依存するアプリは、SDK も CLI の版まで更新します。版を指定した依存は変えません。CLI が変わると、次の `dev` は開発ホストをビルドし直します。
+`dev`、`build`、`check`、`lint`、`test`、`setup` は、始める前に npm の最新版を調べます（待つのは最大 1.5 秒）。新しい版があれば、npm、bun、pnpm、yarn でグローバルに入れた CLI を、入れた方法で更新してから実行します。プロジェクトの依存に入れた CLI は、知らせるだけです。`ruvo` を `@latest` で依存するアプリは、SDK も CLI の版まで更新します。版を指定した依存は変えません。CLI が変わると、次の `dev` は開発ホストをビルドし直します。
 
 オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。クローンから入れた CLI は自動更新しません。
 
 `ruvo init` は、npm の依存に加えて、ホストのビルドに使う Rust のクレートも取得します。その後はオフラインでも `check`、`dev`、`build` を使えます。Xcode や Android SDK などの道具は、先に入れておく必要があります。
+
+## 版が変わらないとき
+
+更新しても `ruvo version` が変わらないときは、PATH で別の `ruvo` が先に見つかっています。`which -a ruvo`（Windows は `where ruvo`）で場所を調べ、使わないものを削除します。`~/.cargo/bin/ruvo` なら `cargo uninstall ruvo-cli` です。
 
