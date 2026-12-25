@@ -44,6 +44,39 @@ export const SafeAreaView: Component<SafeAreaViewProps> = (props) => {
 	return view(["ruvo-safe-area", ...sides].join(" "), rest);
 };
 
+/**
+ * キーボードの高さだけ下を空けて、入力欄が隠れないようにする。画面の下まで届く枠に使う。
+ * 切り欠きも避けるときは `SafeAreaView` を使う。そちらもキーボードを避ける。
+ */
+export const KeyboardAvoidingView: Component<ViewProps> = (props) =>
+	view("ruvo-keyboard-avoiding", props);
+
+export type GlassViewProps = ViewProps & {
+	/** `clear` は背景がより透ける。省略すると `regular`。 */
+	variant?: "regular" | "clear";
+	/** ガラスに重ねる色。透ける色を指定する。 */
+	tint?: string;
+};
+
+/**
+ * 後ろをぼかす半透明の面。Ruvo が描くので、どの OS でも子に部品を置ける。
+ * OS の Liquid Glass そのものではない。
+ */
+export const GlassView: Component<GlassViewProps> = (props) => {
+	const { variant = "regular", tint, style, ...rest } = props;
+	const name = variant === "clear" ? "ruvo-glass ruvo-glass-clear" : "ruvo-glass";
+	let shown = style;
+
+	// 後に書いた `style` の指定が勝つ。
+	if (tint !== undefined) {
+		shown = typeof style === "string"
+			? `background-color: ${tint}; ${style}`
+			: { backgroundColor: tint, ...style };
+	}
+
+	return view(name, { ...rest, style: shown });
+};
+
 /** 広い画面で中身の幅を抑えて中央に置く。 */
 export const Container: Component<ViewProps> = (props) => view("ruvo-container", props);
 

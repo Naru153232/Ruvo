@@ -16,6 +16,16 @@ export type BottomTabItem = {
 	selectedIcon?: string;
 	/** 0 と空文字は表示しない。 */
 	badge?: number | string;
+	/** SF Symbols の名前。`NativeBottomTabs` の iOS のタブだけが使う。 */
+	systemIcon?: string;
+	/** 選んでいる間の SF Symbols の名前。省略すると `systemIcon` を使う。 */
+	selectedSystemIcon?: string;
+};
+
+/** 自分で作るタブやバーに渡す状態。 */
+export type BottomTabState = {
+	selected: boolean;
+	press: () => void;
 };
 
 export type BottomTabsProps = ElementProps["view"] & {
@@ -23,6 +33,12 @@ export type BottomTabsProps = ElementProps["view"] & {
 	/** 省略すると Router の表示中のタブに従う。 */
 	value?: string;
 	onChange?: (value: string) => void;
+	/** `glass` は、中身の上に浮かぶ半透明のバーにする。省略すると `standard`。 */
+	appearance?: "standard" | "glass";
+	/** タブ 1 つの中身を自分で作る。押下、選択の状態、読み上げは BottomTabs が持つ。 */
+	renderTab?: (item: BottomTabItem, state: BottomTabState) => Child;
+	/** バー全体を自分で作る。`states` は `items` と同じ順。 */
+	renderBar?: (items: readonly BottomTabItem[], states: readonly BottomTabState[]) => Child;
 };
 
 /** 100 以上は省略して表示する。 */
@@ -35,7 +51,8 @@ function badgeText(badge: number | string | undefined): string {
 }
 
 /** タブを 1 つ作る。 */
-function tab(item: BottomTabItem, selected: boolean, press: () => void): VNode {
+function tab(item: BottomTabItem, state: BottomTabState, custom?: BottomTabsProps["renderTab"]): VNode {
+	const { selected, press } = state;
 	const source = (selected ? item.selectedIcon : undefined) ?? item.icon;
 	const badge = badgeText(item.badge);
 	const indicator = jsx("view", {
@@ -54,14 +71,14 @@ function tab(item: BottomTabItem, selected: boolean, press: () => void): VNode {
 		"aria-selected": selected,
 		"aria-label": badge ? `${item.label} ${badge}` : item.label,
 		onPress: press,
-		children: [indicator, jsx("text", { children: item.label })],
+		children: custom ? custom(item, state) : [indicator, jsx("text", { children: item.label })],
 	}, item.value);
 }
 
-/** 子の下にタブバーを置く。キーボードの表示中はバーを隠す。 */
-export const BottomTabs: Component<BottomTabsProps> = (props) => {
-	const { items, value, onChange, children, class: given, className, ...rest } = props;
-	const viewport = useViewport();
+/** 選んでいるタブと、押したときの処理を作る。`NativeBottomTabs` と共有する。 */
+export function useBottomTabs(
+	value: string | undefined, onChange: ((value: string) => void) | undefined,
+): { selected: string | undefined; press: (next: string) => void } {
 	const selected = value ?? router.tab;
 
 	/** 選び直したときは、そのタブの最初の画面に戻る。 */
@@ -77,13 +94,39 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		onChange?.(next);
 	};
 
-	const names = ["ruvo-bottom-tabs", `ruvo-bottom-${Platform.name}`, className ?? given];
+	return { selected, press };
+}
+
+/** 子の下にタブバーを置く。キーボードの表示中はバーを隠す。 */
+export const BottomTabs: Component<BottomTabsProps> = (props) => {
+	const {
+		items, value, onChange, appearance = "standard", renderTab, renderBar,
+		children, class: given, className, ...rest
+	} = props;
+	const viewport = useViewport();
+	const { selected, press } = useBottomTabs(value, onChange);
+	const states = items.map((item) => ({
+		selected: item.value === selected,
+		press: () => press(item.value),
+	}));
+	const names = [
+		"ruvo-bottom-tabs",
+		`ruvo-bottom-${Platform.name}`,
+		appearance === "glass" ? "ruvo-bottom-glass" : "",
+		className ?? given,
+	];
 	const content = jsx("view", { class: "ruvo-bottom-tabs-content", children: children as Child });
-	const bar = viewport.keyboardHeight > 0 ? null : jsx("view", {
-		class: "ruvo-bottom-bar",
-		role: "tablist",
-		children: items.map((item) => tab(item, item.value === selected, () => press(item.value))),
-	});
+	let bar: VNode | null = null;
+
+	if (viewport.keyboardHeight <= 0) {
+		bar = renderBar
+			? jsx("view", { class: "ruvo-bottom-custom", children: renderBar(items, states) })
+			: jsx("view", {
+				class: "ruvo-bottom-bar",
+				role: "tablist",
+				children: items.map((item, index) => tab(item, states[index]!, renderTab)),
+			});
+	}
 
 	return jsx("view", {
 		...rest,

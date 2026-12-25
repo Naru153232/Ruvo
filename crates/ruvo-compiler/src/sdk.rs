@@ -338,6 +338,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/bottom-tabs.ts"),
 	),
 	(
+		"ruvo/native-tabs",
+		"native-tabs.ts",
+		include_str!("../../../packages/ruvo/src/native-tabs.ts"),
+	),
+	(
 		"ruvo/windows",
 		"windows.ts",
 		include_str!("../../../packages/ruvo/src/windows.ts"),
@@ -574,8 +579,18 @@ fn implementation(
 		) => Some("ruvo/core"),
 		(
 			"ruvo",
-			"Column" | "Container" | "Divider" | "Grid" | "List" | "Row" | "SafeAreaView"
-			| "ScrollView" | "Spacer" | "Stack",
+			"Column"
+			| "Container"
+			| "Divider"
+			| "GlassView"
+			| "Grid"
+			| "KeyboardAvoidingView"
+			| "List"
+			| "Row"
+			| "SafeAreaView"
+			| "ScrollView"
+			| "Spacer"
+			| "Stack",
 		) => Some("ruvo/layout"),
 		(
 			"ruvo",
