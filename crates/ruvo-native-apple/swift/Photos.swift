@@ -86,7 +86,7 @@ final class PhotosModule: NSObject, NativeModule, PHPickerViewControllerDelegate
 			}
 
 			if success {
-				reply.ok(["id": created ?? NSNull()])
+				reply.ok(["id": created.map { $0 as Any } ?? NSNull()])
 			} else {
 				let denied = (error as NSError?)?.domain == PHPhotosErrorDomain && (error as NSError?)?.code == PHPhotosError.accessUserDenied.rawValue
 

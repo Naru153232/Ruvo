@@ -65,7 +65,7 @@ final class SystemModule: NativeModule {
 		case "appIcon":
 			reply.ok([
 				"supported": UIApplication.shared.supportsAlternateIcons,
-				"name": UIApplication.shared.alternateIconName ?? NSNull(),
+				"name": (UIApplication.shared.alternateIconName as Any?) ?? NSNull(),
 			])
 		case "setAppIcon":
 			guard UIApplication.shared.supportsAlternateIcons else {
