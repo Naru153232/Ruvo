@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use super::apply::{Applied, Context, keyword, single};
-use super::apply_box::{ALIGN, JUSTIFY};
+use super::apply_box::{ALIGN, JUSTIFY, align_content};
 use super::grid::{GridLine, GridStyle, MAX_TRACKS};
 use super::grid_template::{
 	areas, auto_tracks, grid_shorthand, integer, positive_integer, template, template_shorthand,
@@ -53,7 +53,7 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			Some(())
 		}),
 		"place-content" => both(value).and_then(|(align, across)| {
-			layout.align_content = keyword(align, JUSTIFY)?;
+			layout.align_content = align_content(align)?;
 			layout.justify_content = keyword(across, JUSTIFY)?;
 			Some(())
 		}),
@@ -64,7 +64,7 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 }
 
 /// 書き換えられるGridの指定を返す。
-fn grid(layout: &mut LayoutStyle) -> &mut GridStyle {
+pub(super) fn grid(layout: &mut LayoutStyle) -> &mut GridStyle {
 	Rc::make_mut(layout.grid.get_or_insert_default())
 }
 

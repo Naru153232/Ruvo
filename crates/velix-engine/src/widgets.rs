@@ -317,7 +317,7 @@ impl Builder<'_> {
 		if flex {
 			data.insert(
 				"justify".into(),
-				justify(layout.justify_content, reverse).into(),
+				justify(layout.justify_content.along(row, reverse, false), reverse).into(),
 			);
 			data.insert("gap".into(), pixels(gap).into());
 		}
@@ -378,7 +378,7 @@ impl Builder<'_> {
 		}
 
 		for (name, length) in [("width", layout.width), ("height", layout.height)] {
-			if let Some(length) = length.filter(|length| length.percent == 0.0) {
+			if let Some(length) = length.filter(|length| !length.has_percent()) {
 				data.insert(name.into(), length.px.max(0.0).into());
 			}
 		}
@@ -413,7 +413,7 @@ impl Builder<'_> {
 		let Style { layout, paint, .. } = style;
 		let initial = LayoutStyle::default();
 		let sized = |length: Option<Length>| {
-			length.is_some_and(|length| length.percent != 0.0 && length != Length::percent(1.0))
+			length.is_some_and(|length| length.has_percent() && length != Length::percent(1.0))
 		};
 		let checks = [
 			(

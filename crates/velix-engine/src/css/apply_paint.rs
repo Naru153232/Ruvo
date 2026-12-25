@@ -6,9 +6,10 @@ use velix_platform::{Color, Transform};
 
 use super::apply::{Applied, Context, color, four, keyword, side, single};
 use super::apply_filter::filters;
-use super::style::{Gradient, GradientLine, ObjectFit, Radial, Shadow, Style, TransformOp};
+use super::style::{Gradient, GradientLine, Line, ObjectFit, Radial, Shadow, Style, TransformOp};
 use super::token::Tok;
-use super::value::{Length, angle};
+use super::value::{Length, angle, limit_number};
+use crate::motion::property::mix_color;
 
 const OBJECT_FIT: &[(&str, ObjectFit)] = &[
 	("fill", ObjectFit::Fill),
@@ -17,6 +18,9 @@ const OBJECT_FIT: &[(&str, ObjectFit)] = &[
 	("none", ObjectFit::None),
 	("scale-down", ObjectFit::ScaleDown),
 ];
+
+/// 角の名前。`PaintStyle::radius` と同じ順。
+pub(super) const CORNERS: [&str; 4] = ["top-left", "top-right", "bottom-right", "bottom-left"];
 
 /// このファイルが扱うプロパティなら反映する。
 pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
@@ -170,7 +174,7 @@ fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 	Some(Gradient {
 		line: direction.unwrap_or(GradientLine::Angle(std::f32::consts::PI)),
 		radial: shape,
-		stops: fill_stops(stops)?,
+		stops: visible_stops(fill_stops(stops)?, radial),
 	})
 }
 
@@ -255,20 +259,21 @@ fn gradient_line(tokens: &[Tok]) -> Option<GradientLine> {
 	Some(GradientLine::Angle(degrees.to_radians()))
 }
 
-/// 省略された位置を等間隔に埋め、昇順にそろえる。
+/// 省略された位置を等間隔に埋め、昇順にそろえる。位置は0より前や1より後にもなる。
 fn fill_stops(mut stops: Vec<(Option<f32>, Color)>) -> Option<Vec<(f32, Color)>> {
 	if stops.len() < 2 {
 		return None;
 	}
 
 	let last = stops.len() - 1;
+	let low = f32::NEG_INFINITY;
 
 	stops[0].0.get_or_insert(0.0);
 	stops[last].0.get_or_insert(1.0);
 	let mut out: Vec<(f32, Color)> = Vec::with_capacity(stops.len());
 
 	for (index, (position, color)) in stops.iter().enumerate() {
-		let previous = out.last().map_or(0.0, |stop| stop.0);
+		let previous = out.last().map_or(low, |stop| stop.0);
 		let position = position.unwrap_or_else(|| {
 			let (ahead, end) = stops[index..]
 				.iter()
@@ -285,9 +290,49 @@ fn fill_stops(mut stops: Vec<(Option<f32>, Color)>) -> Option<Vec<(f32, Color)>>
 	Some(out)
 }
 
+/// 見えない範囲の色を除き、範囲の端に、そこでの色を置く。
+///
+/// ホストの描画は0から1の位置だけを扱う。円形では1より外側も見えるので、描くときに円を広げる。
+fn visible_stops(stops: Vec<(f32, Color)>, radial: bool) -> Vec<(f32, Color)> {
+	let end = if radial { f32::INFINITY } else { 1.0 };
+	let is_visible = |at: f32| (0.0..=end).contains(&at);
+
+	if stops.iter().all(|(at, _)| is_visible(*at)) {
+		return stops;
+	}
+
+	let first = stops[0];
+	let last = stops[stops.len() - 1];
+	let color_at = |edge: f32| {
+		let pair = stops
+			.windows(2)
+			.find(|pair| (pair[0].0..pair[1].0).contains(&edge));
+
+		match pair {
+			Some([(start, from), (stop, to)]) => {
+				mix_color(*from, *to, (edge - start) / (stop - start))
+			}
+			_ if edge < first.0 => first.1,
+			_ => last.1,
+		}
+	};
+	let mut out = Vec::new();
+
+	if first.0 < 0.0 {
+		out.push((0.0, color_at(0.0)));
+	}
+
+	out.extend(stops.iter().copied().filter(|(at, _)| is_visible(*at)));
+
+	if last.0 > end || out.len() < 2 {
+		out.push((1.0, color_at(1.0)));
+	}
+
+	out
+}
+
 /// 枠線と角丸のプロパティ。
 fn border(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
-	const CORNERS: [&str; 4] = ["top-left", "top-right", "bottom-right", "bottom-left"];
 	let part = name.strip_prefix("border").unwrap_or_default();
 	let part = part.strip_prefix('-').unwrap_or(part);
 
@@ -306,36 +351,42 @@ fn border(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Opt
 		return Some(done.into());
 	}
 
-	let (sides, kind) = match part.split_once('-') {
-		Some((first, kind)) => (vec![side(first)?], kind),
-		None => match side(part) {
-			Some(side) => (vec![side], ""),
-			None => (vec![0, 1, 2, 3], part),
-		},
-	};
+	let (sides, kind) = border_part(part)?;
 	let done = match kind {
 		"" => border_shorthand(style, &sides, value, cx),
-		"width" => four(value, |token| cx.line_width(token))
-			.map(|all| sides.iter().for_each(|s| style.layout.border[*s] = all[*s])),
+		"width" => four(value, |token| cx.line_width(token)).map(|all| {
+			for side in sides {
+				style.layout.set_border(side, |line| line.width = all[side]);
+			}
+		}),
 		"color" => four(value, |token| color(style, token)).map(|all| {
 			sides
 				.iter()
 				.for_each(|s| style.paint.border_color[*s] = Some(all[*s]));
 		}),
-		// 線の種類は実線だけを描く。`none` は幅を0にする。
+		// 線の種類は実線だけを描く。
 		"style" => four(value, line_visible).map(|all| {
 			for side in sides {
-				match (all[side], style.layout.border[side]) {
-					(false, _) => style.layout.border[side] = 0.0,
-					(true, 0.0) => style.layout.border[side] = 3.0,
-					_ => {}
-				}
+				style
+					.layout
+					.set_border(side, |line| line.visible = all[side]);
 			}
 		}),
 		_ => return None,
 	};
 
 	Some(done.into())
+}
+
+/// `top-width` や `color` のような、`border-` の後を、辺の番号と種類に分ける。
+pub(super) fn border_part(part: &str) -> Option<(Vec<usize>, &str)> {
+	Some(match part.split_once('-') {
+		Some((first, kind)) => (vec![side(first)?], kind),
+		None => match side(part) {
+			Some(side) => (vec![side], ""),
+			None => (vec![0, 1, 2, 3], part),
+		},
+	})
 }
 
 /// 角丸の半径を、左上から時計回りに読む。縦横で違う半径には対応しない。
@@ -359,25 +410,20 @@ fn border_shorthand(
 	value: &[Tok],
 	cx: &Context<'_>,
 ) -> Option<()> {
-	let (mut width, mut line, mut paint) = (None, None, None);
+	let (mut line, mut paint) = (Line::default(), None);
 
 	for token in value {
 		if let Some(visible) = line_visible(token) {
-			line = Some(visible);
+			line.visible = visible;
 		} else if let Some(value) = cx.line_width(token) {
-			width = Some(value);
+			line.width = value;
 		} else {
 			paint = Some(color(style, token)?);
 		}
 	}
 
-	let width = match line {
-		Some(true) => width.unwrap_or(3.0),
-		_ => 0.0,
-	};
-
 	for side in sides {
-		style.layout.border[*side] = width;
+		style.layout.set_border(*side, |old| *old = line);
 		style.paint.border_color[*side] = paint;
 	}
 
@@ -457,7 +503,7 @@ fn transform_op(name: &str, args: &[Tok], cx: &Context<'_>) -> Option<TransformO
 	};
 	let number = |index: usize| {
 		args.get(index).and_then(|token| match token {
-			Tok::Percent(value) => Some(*value),
+			Tok::Percent(value) => Some(limit_number(*value)),
 			token => cx.units.number(token),
 		})
 	};

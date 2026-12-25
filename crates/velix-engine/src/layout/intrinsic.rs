@@ -2,8 +2,9 @@
 
 use velix_platform::NodeId;
 
+use super::flex::limit;
 use super::{Edges, Item, Layouter, outer_size, ratio_width};
-use crate::css::style::{ContainerType, Display, LayoutStyle, Outer, Overflow, Style, Wrap};
+use crate::css::style::{Align, ContainerType, Display, LayoutStyle, Outer, Overflow, Style, Wrap};
 
 /// 求める幅の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,21 +19,33 @@ pub(super) enum Fit {
 const INPUT_WIDTH: f32 = 160.0;
 
 impl Layouter<'_> {
-	/// `available` に収まるように、中身に合わせた幅を返す。
-	pub(super) fn fit_width(&mut self, id: NodeId, item: Item, available: f32) -> f32 {
-		let max = self.item_width(id, item, Fit::Max);
+	/// `available` に収まるように、中身に合わせた幅を返す。`height` は、決まっていれば子の高さ。
+	pub(super) fn fit_width(
+		&mut self,
+		id: NodeId,
+		item: Item,
+		available: f32,
+		height: Option<f32>,
+	) -> f32 {
+		let max = self.item_width(id, item, Fit::Max, height);
 
 		if max <= available {
 			return max;
 		}
 
-		self.item_width(id, item, Fit::Min).max(available)
+		self.item_width(id, item, Fit::Min, height).max(available)
 	}
 
 	/// 子の、中身で決まる幅を返す。余白と枠線を含み、外側の余白は含まない。
-	pub(super) fn item_width(&mut self, parent: NodeId, item: Item, fit: Fit) -> f32 {
+	pub(super) fn item_width(
+		&mut self,
+		parent: NodeId,
+		item: Item,
+		fit: Fit,
+		height: Option<f32>,
+	) -> f32 {
 		match item {
-			Item::Node(id) => self.content_width(id, fit),
+			Item::Node(id) => self.content_width(id, fit, height),
 			Item::Run(index) => {
 				let node = self.tree.nodes.get_mut(&parent);
 				let run = &mut node.expect("配置中の要素は残る").layout.runs[index];
@@ -45,8 +58,15 @@ impl Layouter<'_> {
 		}
 	}
 
-	/// 自分の `width` を使わずに、中身で決まる幅を返す。
-	pub(super) fn content_width(&mut self, id: NodeId, fit: Fit) -> f32 {
+	/// 自分の `width` を使わずに、中身で決まる幅を返す。`height` は、決まっていれば自分の高さ。
+	/// 高さが幅に関わるのは、高さを割合や縦横比の基準に使う子孫があるときだけ。
+	pub(super) fn content_width(&mut self, id: NodeId, fit: Fit, height: Option<f32>) -> f32 {
+		if let Some(height) = height
+			&& self.uses_height(Item::Node(id))
+		{
+			return self.width_at_height(id, fit, height);
+		}
+
 		let cache = &self.tree.nodes[&id].layout.cache;
 		let known = match fit {
 			Fit::Min => cache.min_width,
@@ -60,7 +80,7 @@ impl Layouter<'_> {
 		let style = self.style(id);
 		// 割合の余白は、まだ幅が決まらないので0とみなす。
 		let edges = Edges::new(&style.layout, 0.0).x();
-		let width = edges + self.inner_width(id, &style, fit);
+		let width = edges + self.inner_width(id, &style, fit, None);
 		let cache = &mut self.node(id).layout.cache;
 
 		*match fit {
@@ -70,8 +90,31 @@ impl Layouter<'_> {
 		width
 	}
 
-	/// 余白と枠線を除いた、中身の幅を返す。
-	fn inner_width(&mut self, id: NodeId, style: &Style, fit: Fit) -> f32 {
+	/// 自分の高さが決まっているときの、中身で決まる幅を返す。
+	fn width_at_height(&mut self, id: NodeId, fit: Fit, height: f32) -> f32 {
+		let known = (self.tree.nodes[&id].layout.cache.widths.iter())
+			.find(|(kind, at, _)| *kind == fit && *at == height);
+
+		if let Some((_, _, width)) = known {
+			return *width;
+		}
+
+		let style = self.style(id);
+		let edges = Edges::new(&style.layout, 0.0);
+		let inner = (height - edges.y()).max(0.0);
+		let width = edges.x() + self.inner_width(id, &style, fit, Some(inner));
+		let widths = &mut self.node(id).layout.cache.widths;
+
+		if widths.len() == 4 {
+			widths.remove(0);
+		}
+
+		widths.push((fit, height, width));
+		width
+	}
+
+	/// 余白と枠線を除いた、中身の幅を返す。`height` は、決まっていれば中身の高さ。
+	fn inner_width(&mut self, id: NodeId, style: &Style, fit: Fit, height: Option<f32>) -> f32 {
 		let element = self.tree.nodes[&id].element();
 
 		match element.map(|element| (&*element.tag, &element.image)) {
@@ -105,7 +148,7 @@ impl Layouter<'_> {
 			let mut line: f32 = 0.0;
 
 			for item in items.iter() {
-				let Some(width) = self.contribution(id, *item, fit) else {
+				let Some(width) = self.contribution(id, *item, fit, height) else {
 					continue;
 				};
 				let alone = matches!(item, Item::Node(child)
@@ -119,7 +162,7 @@ impl Layouter<'_> {
 		}
 
 		for item in items.iter() {
-			let Some(width) = self.contribution(id, *item, fit) else {
+			let Some(width) = self.contribution(id, *item, fit, height) else {
 				continue;
 			};
 
@@ -151,13 +194,20 @@ impl Layouter<'_> {
 			return width;
 		}
 
-		width.max(self.item_width(parent, item, Fit::Min))
+		width.max(self.item_width(parent, item, Fit::Min, None))
 	}
 
 	/// 子が親の幅に加える大きさを、外側の余白も含めて返す。並びから外れた子は `None`。
-	pub(super) fn contribution(&mut self, parent: NodeId, item: Item, fit: Fit) -> Option<f32> {
+	/// `inner` は、決まっていれば親の中身の高さ。
+	pub(super) fn contribution(
+		&mut self,
+		parent: NodeId,
+		item: Item,
+		fit: Fit,
+		inner: Option<f32>,
+	) -> Option<f32> {
 		let Item::Node(id) = item else {
-			return Some(self.item_width(parent, item, fit));
+			return Some(self.item_width(parent, item, fit, None));
 		};
 		let style = self.style(id);
 		let ratio = self.aspect_ratio(id, &style);
@@ -169,17 +219,18 @@ impl Layouter<'_> {
 
 		let edges = Edges::new(style, 0.0);
 		let size = |length| outer_size(length, None, style.border_box, edges.x());
-		let height = outer_size(style.height, None, style.border_box, edges.y());
-		let from_ratio = height.zip(ratio);
+		let across = |length| outer_size(length, inner, style.border_box, edges.y());
+		let height = across(style.height)
+			.or_else(|| self.stretched_height(parent, style, inner?))
+			.map(|height| limit(height, (across(style.min_height), across(style.max_height))));
+		let from_ratio = height.zip(ratio).map(|(height, ratio)| {
+			let width = ratio_width(style, ratio, height, [edges.x(), edges.y()]);
+
+			self.at_least_content(parent, item, style, width)
+		});
 		let width = size(style.width)
-			.or_else(|| {
-				let (height, ratio) = from_ratio?;
-
-				let width = ratio_width(style, ratio, height, [edges.x(), edges.y()]);
-
-				Some(self.at_least_content(parent, item, style, width))
-			})
-			.unwrap_or_else(|| self.content_width(id, fit));
+			.or(from_ratio)
+			.unwrap_or_else(|| self.content_width(id, fit, height));
 		// 横に並ぶ子は、縮まないなら `flex-basis` より小さく、伸びないならそれより大きくならない。
 		let basis = size(style.basis).filter(|_| {
 			let layout = &self.tree.nodes[&parent].style.layout;
@@ -195,7 +246,9 @@ impl Layouter<'_> {
 					basis
 				} else {
 					// 最小の指定がなければ、中身が収まる幅より小さくならない。
-					basis.max(self.content_width(id, Fit::Min))
+					let by_ratio = from_ratio.filter(|_| style.aspect_ratio.is_some());
+
+					basis.max(by_ratio.unwrap_or_else(|| self.content_width(id, Fit::Min, height)))
 				};
 
 				width.min(most).max(least)
@@ -208,5 +261,17 @@ impl Layouter<'_> {
 		let margin = |side: usize| style.margin[side].map_or(0.0, |length| length.px);
 
 		Some(width + margin(1) + margin(3))
+	}
+
+	/// 折り返さない横並びの親の高さいっぱいに伸びる子の、高さを返す。`inner` は親の中身の高さ。
+	fn stretched_height(&self, parent: NodeId, style: &LayoutStyle, inner: f32) -> Option<f32> {
+		let own = &self.tree.nodes[&parent].style.layout;
+		let align = style.align_self.unwrap_or(own.align_items);
+
+		if !own.is_row() || own.wrap != Wrap::NoWrap || align != Align::Stretch {
+			return None;
+		}
+
+		Some(inner - style.margin[0]?.px - style.margin[2]?.px)
 	}
 }

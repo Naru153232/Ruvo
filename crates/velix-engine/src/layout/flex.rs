@@ -9,7 +9,9 @@ use velix_platform::{NodeId, Rect, Size, TextAlign};
 use super::intrinsic::Fit;
 use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_width};
 
-use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Outer, Overflow, Wrap};
+use crate::css::style::{
+	Align, Direction, Display, Justify, LayoutStyle, Outer, Overflow, Style, Wrap,
+};
 
 /// 並べ方。長さは主軸(並べる向き)と交差軸で表す。
 struct Flow {
@@ -52,6 +54,8 @@ struct Child {
 	frozen: bool,
 	/// 指定された交差軸の大きさ。
 	fixed_cross: Option<f32>,
+	/// 並べる前から決まっている高さ。
+	height: Option<f32>,
 	/// 高さと縦横比から決まる幅。
 	ratio_width: Option<f32>,
 	/// 同じ行にほかの子を置かない。
@@ -106,8 +110,12 @@ impl Child {
 
 impl Flow {
 	/// スタイルから作る。
-	fn new(style: &LayoutStyle, constraint: Constraint, edges: &Edges) -> Self {
+	fn new(style: &LayoutStyle, rtl: bool, constraint: Constraint, edges: &Edges) -> Self {
 		let row = style.is_row();
+		let reverse = matches!(
+			style.direction,
+			Direction::RowReverse | Direction::ColumnReverse
+		);
 		let block = style.display == Display::Block;
 		let width = (constraint.width - edges.x()).max(0.0);
 		let height = constraint.height.map(|h| (h - edges.y()).max(0.0));
@@ -122,20 +130,16 @@ impl Flow {
 
 		Self {
 			row,
-			reverse: !block
-				&& matches!(
-					style.direction,
-					Direction::RowReverse | Direction::ColumnReverse
-				),
+			reverse: !block && reverse,
 			block,
 			lines: false,
 			wrap: if block { Wrap::NoWrap } else { style.wrap },
 			justify: if block {
 				Justify::Start
 			} else {
-				style.justify_content
+				style.justify_content.along(row, reverse, rtl)
 			},
-			align_content: style.align_content,
+			align_content: (style.align_content).along(!row, style.wrap == Wrap::WrapReverse, rtl),
 			align_items: if block {
 				Align::Stretch
 			} else {
@@ -172,10 +176,18 @@ impl Flow {
 		}
 	}
 
-	/// 主軸と交差軸の余白を選ぶ。
+	/// 主軸と交差軸の余白を選ぶ。ブロックの中の `auto` は、ブロックの子の左右だけに効く。
 	fn margins(&self, style: &LayoutStyle) -> [[Option<f32>; 2]; 2] {
 		let side = |side: usize| style.margin[side].map(|length| length.resolve(self.width()));
-		let (x, y) = ([side(3), side(1)], [side(0), side(2)]);
+		let (mut x, mut y) = ([side(3), side(1)], [side(0), side(2)]);
+
+		if self.block {
+			y = y.map(|margin| margin.or(Some(0.0)));
+
+			if style.outer != Outer::Block {
+				x = x.map(|margin| margin.or(Some(0.0)));
+			}
+		}
 
 		if self.row { [x, y] } else { [y, x] }
 	}
@@ -186,11 +198,11 @@ impl Layouter<'_> {
 	pub(super) fn flex(
 		&mut self,
 		id: NodeId,
-		style: &LayoutStyle,
+		style: &Style,
 		constraint: Constraint,
 		edges: &Edges,
 	) -> Output {
-		let mut flow = Flow::new(style, constraint, edges);
+		let mut flow = Flow::new(&style.layout, style.text.rtl, constraint, edges);
 
 		if flow.block && self.has_inline_box(id) {
 			flow.row = true;
@@ -198,7 +210,7 @@ impl Layouter<'_> {
 			flow.wrap = Wrap::Wrap;
 			flow.align_items = Align::Baseline;
 			flow.align_content = Justify::Start;
-			flow.justify = match self.style(id).text.align {
+			flow.justify = match style.text.align {
 				TextAlign::Center => Justify::Center,
 				TextAlign::End => Justify::End,
 				_ => Justify::Start,
@@ -366,6 +378,7 @@ impl Layouter<'_> {
 			main: 0.0,
 			frozen: false,
 			fixed_cross,
+			height,
 			ratio_width,
 			cross_limits: limits[cross],
 			cross: fixed_cross.unwrap_or(0.0),
@@ -385,7 +398,7 @@ impl Layouter<'_> {
 
 					match child.alone {
 						true => available,
-						false => self.fit_width(id, child.item, available),
+						false => self.fit_width(id, child.item, available, child.height),
 					}
 				}
 				false => self.content_main(id, &child, flow),
@@ -423,7 +436,7 @@ impl Layouter<'_> {
 			true => available,
 			false => match child.ratio_width {
 				Some(width) => width,
-				None => self.fit_width(id, child.item, available),
+				None => self.fit_width(id, child.item, available, child.height),
 			},
 		};
 
@@ -440,7 +453,7 @@ impl Layouter<'_> {
 	/// 中身で決まる主軸の大きさを返す。
 	fn content_main(&mut self, id: NodeId, child: &Child, flow: &Flow) -> f32 {
 		match flow.row {
-			true => self.item_width(id, child.item, Fit::Max),
+			true => self.item_width(id, child.item, Fit::Max, child.height),
 			false => {
 				self.child_height(id, child, child.cross, None, flow, Pass::Measure)
 					.height
@@ -457,7 +470,11 @@ impl Layouter<'_> {
 		specified: Option<f32>,
 	) -> f32 {
 		let content = match flow.row {
-			true => self.item_width(id, child.item, Fit::Min),
+			// 高さから縦横比で決まる幅は、中身の幅として扱う。画像は元の大きさまで縮められる。
+			true if child.ratio_width.is_some() && child.style.aspect_ratio.is_some() => {
+				child.ratio_width.unwrap_or(0.0)
+			}
+			true => self.item_width(id, child.item, Fit::Min, child.height),
 			false => self.content_main(id, child, flow),
 		};
 
@@ -576,7 +593,7 @@ impl Layouter<'_> {
 	}
 
 	/// 決まった高さを、割合の高さや縦横比の基準に使う子孫を持つかを返す。
-	fn uses_height(&mut self, item: Item) -> bool {
+	pub(super) fn uses_height(&mut self, item: Item) -> bool {
 		let Item::Node(id) = item else {
 			return false;
 		};
@@ -600,7 +617,7 @@ impl Layouter<'_> {
 
 			layout.basis_percent
 				|| from_ratio
-				|| heights.iter().flatten().any(|height| height.percent != 0.0)
+				|| heights.iter().flatten().any(|height| height.has_percent())
 				|| self.uses_height(*item)
 		});
 
@@ -608,19 +625,27 @@ impl Layouter<'_> {
 		found
 	}
 
-	/// 伸び縮みで高さが決まった、縦に並べる子の幅を返す。幅の指定がなければ縦横比を保つ。
+	/// 伸び縮みで高さが決まった、縦に並べる子の幅を返す。幅の指定がなければ縦横比を保ち、
+	/// 縦横比もなければ、決まった高さを使う子孫に合わせる。
 	fn width_from_height(&mut self, id: NodeId, child: &Child, flow: &Flow) -> f32 {
 		let Item::Node(node) = child.item else {
 			return child.cross;
 		};
-		let (None, Some(ratio)) = (child.fixed_cross, child.style.aspect_ratio) else {
-			return child.cross;
-		};
 
-		if flow.block || self.is_image(node) || (child.stretches() && flow.wrap == Wrap::NoWrap) {
+		if child.fixed_cross.is_some()
+			|| flow.block
+			|| self.is_image(node)
+			|| (child.stretches() && flow.wrap == Wrap::NoWrap)
+		{
 			return child.cross;
 		}
 
+		let Some(ratio) = child.style.aspect_ratio else {
+			let available = (flow.width() - sum(child.cross_margin)).max(0.0);
+			let width = self.fit_width(id, child.item, available, Some(child.main));
+
+			return limit(width, child.cross_limits);
+		};
 		let edges = Edges::new(&child.style, flow.width());
 		let sides = [edges.x(), edges.y()];
 		let width = ratio_width(&child.style, ratio, child.main, sides);
@@ -842,6 +867,8 @@ fn line_length(line: &[Child], gap: f32) -> f32 {
 /// 余った長さを `flex-grow` で、足りない長さを `flex-shrink` で分ける。
 fn resolve_flexible(line: &mut [Child], inner: f32, gap: f32) {
 	let growing = line_length(line, gap) < inner;
+	// 伸び縮みしない子を除いた、最初の余り。
+	let mut initial = None;
 	let factor = |child: &Child| match growing {
 		true => child.style.grow,
 		false => child.style.shrink * (child.base - child.edges).max(0.0),
@@ -876,8 +903,13 @@ fn resolve_flexible(line: &mut [Child], inner: f32, gap: f32) {
 			})
 			.sum();
 
-		// 係数の合計が1未満なら、その割合だけ分ける。
-		free *= weights.min(1.0);
+		// 係数の合計が1未満なら、最初の余りのうち、その割合までを分ける。
+		let part = *initial.get_or_insert(free) * weights;
+
+		if weights < 1.0 && part.abs() < free.abs() {
+			free = part;
+		}
+
 		let mut violation = 0.0;
 
 		for child in line.iter_mut().filter(|child| !child.frozen) {
@@ -953,8 +985,8 @@ pub(super) fn distribute(justify: Justify, free: f32, count: usize) -> (f32, f32
 	let spread = free.max(0.0);
 
 	match justify {
-		Justify::Start | Justify::Stretch => (0.0, 0.0),
-		Justify::End => (free, 0.0),
+		Justify::Start | Justify::Left | Justify::FlexStart | Justify::Stretch => (0.0, 0.0),
+		Justify::End | Justify::Right | Justify::FlexEnd => (free, 0.0),
 		Justify::Center => (free / 2.0, 0.0),
 		Justify::Between if count > 1.0 => (0.0, spread / (count - 1.0)),
 		Justify::Between => (0.0, 0.0),

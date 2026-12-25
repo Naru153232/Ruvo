@@ -419,3 +419,95 @@ fn intrinsic_row_width_uses_the_flex_basis() {
 	assert_eq!(width("0 0 30px;min-width:35px"), 85.0);
 	assert_eq!(width("0 1 30px;padding:0 20px"), 90.0);
 }
+
+/// ブロックの中の `margin: auto` が、縦では0になり、横だけ余りを分けることを確認する。
+#[test]
+fn block_children_ignore_vertical_auto_margins() {
+	let boxes = place(
+		"display:block;height:200px",
+		&["margin:auto;width:50px;height:10px", "height:10px"],
+	);
+
+	assert_eq!(boxes[0], [175.0, 0.0, 50.0, 10.0]);
+	assert_eq!(boxes[1], [0.0, 10.0, 400.0, 10.0]);
+	// 行に並べる箱では、横の `auto` も0になる。
+	let boxes = place(
+		"display:block",
+		&["display:inline-block;margin:auto;width:50px;height:10px"],
+	);
+
+	assert_eq!(boxes[0], [0.0, 0.0, 50.0, 10.0]);
+}
+
+/// `start` と `left` が並びの向きに関係なく寄り、`flex-start` は並びの始まりに寄ることを確認する。
+#[test]
+fn start_and_flex_start_differ_in_reversed_flows() {
+	let at = |axis: usize, root: &str, justify: &str| {
+		let root = format!("align-items:flex-start;{root};justify-content:{justify}");
+
+		place(&root, &["width:50px;height:50px"])[0][axis]
+	};
+	let row = |justify: &str| at(0, "flex-direction:row-reverse", justify);
+	let column = |justify: &str| at(1, "flex-direction:column-reverse", justify);
+	let rtl = |justify: &str| at(0, "flex-direction:row;direction:rtl", justify);
+
+	assert_eq!(["start", "left", "flex-end"].map(row), [0.0; 3]);
+	assert_eq!(["end", "right", "flex-start"].map(row), [350.0; 3]);
+	assert_eq!(["start", "left", "right", "flex-end"].map(column), [0.0; 4]);
+	assert_eq!(["end", "flex-start"].map(column), [250.0; 2]);
+	assert_eq!(["left", "end", "flex-end"].map(rtl), [0.0; 3]);
+	assert_eq!(["right", "start", "flex-start"].map(rtl), [350.0; 3]);
+	assert_eq!(at(1, "flex-direction:column", "right"), 0.0);
+	// 絶対配置の、位置の指定がないときも同じ側に寄せる。
+	let absolute = "position:absolute;width:50px;height:50px";
+	let boxes = place(
+		"flex-direction:row-reverse;justify-content:start",
+		&[absolute],
+	);
+
+	assert_eq!(boxes[0][0], 0.0);
+}
+
+/// `align-content` も、行を逆に積むときの `start` と `flex-start` を区別することを確認する。
+#[test]
+fn align_content_start_ignores_wrap_reverse() {
+	let y = |align: &str| {
+		let root = format!("flex-direction:row;flex-wrap:wrap-reverse;align-content:{align}");
+
+		place(&root, &[BOX])[0][1]
+	};
+
+	assert_eq!((y("start"), y("end")), (0.0, 280.0));
+	assert_eq!((y("flex-start"), y("flex-end")), (280.0, 0.0));
+	// 縦の揃え方に左右はないので、前の宣言が残る。
+	assert_eq!(y("start;align-content:right"), 0.0);
+}
+
+/// 係数の合計が1未満でも、止まった子の残りを、最初の余りを基準に配ることを確認する。
+#[test]
+fn small_flex_factors_share_the_initial_free_space() {
+	let widths = |children: [&str; 2]| {
+		let boxes = place("flex-direction:row;padding-right:316px", &children);
+
+		boxes.iter().map(|rect| rect[2].round()).collect::<Vec<_>>()
+	};
+
+	assert_eq!(widths(["flex:.3", "flex:2;max-width:66px"]), [18.0, 66.0]);
+	assert_eq!(widths(["flex:.2", "flex:.3;max-width:10px"]), [17.0, 10.0]);
+	assert_eq!(widths(["flex:.25", "flex:.25"]), [21.0, 21.0]);
+}
+
+/// 中身に合わせる横並びの幅に、兄弟の高さと縦横比で決まる子の幅が入ることを確認する。
+#[test]
+fn intrinsic_row_width_includes_the_ratio_of_stretched_children() {
+	let boxes = |css: &str| place_row(&format!(".a{{align-self:flex-start}} {css}"));
+	let plain = boxes(".b{aspect-ratio:1}");
+
+	assert_eq!(plain[0], [0.0, 0.0, 90.0, 40.0]);
+	assert_eq!(plain[1], [0.0, 0.0, 40.0, 40.0]);
+	assert_eq!(plain[2], [40.0, 0.0, 50.0, 40.0]);
+	assert_eq!(boxes(".b{aspect-ratio:1;max-height:20px}")[0][2], 70.0);
+	assert_eq!(boxes(".b{aspect-ratio:1} .a{height:60px}")[0][2], 110.0);
+	// 縦横比から決まる幅は、自動の最小の幅にもなる。
+	assert_eq!(boxes(".b{aspect-ratio:1;flex:0 0 10px}")[1][2], 40.0);
+}

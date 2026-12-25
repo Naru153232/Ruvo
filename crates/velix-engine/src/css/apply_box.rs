@@ -30,11 +30,11 @@ pub(super) const JUSTIFY: &[(&str, Justify)] = &[
 	("normal", Justify::Stretch),
 	("stretch", Justify::Stretch),
 	("start", Justify::Start),
-	("flex-start", Justify::Start),
-	("left", Justify::Start),
+	("flex-start", Justify::FlexStart),
+	("left", Justify::Left),
 	("end", Justify::End),
-	("flex-end", Justify::End),
-	("right", Justify::End),
+	("flex-end", Justify::FlexEnd),
+	("right", Justify::Right),
 	("center", Justify::Center),
 	("space-between", Justify::Between),
 	("space-around", Justify::Around),
@@ -177,8 +177,6 @@ fn spacing(
 	value: &[Tok],
 	cx: &Context<'_>,
 ) -> Option<Applied> {
-	// 行の始まりと終わりの側。
-	let (start, end) = if rtl { (1, 3) } else { (3, 1) };
 	let done = match name {
 		"margin" => four(value, |token| cx.auto_length(token)).map(|all| layout.margin = all),
 		"padding" => four(value, |token| cx.positive(token)).map(|all| layout.padding = all),
@@ -192,15 +190,7 @@ fn spacing(
 		"column-gap" => one(value, cx).map(|gap| layout.column_gap = gap),
 		_ => {
 			let (kind, part) = name.split_once('-')?;
-			let sides: &[usize] = match part {
-				"inline" => &[start, end],
-				"block" => &[0, 2],
-				"inline-start" => &[start],
-				"inline-end" => &[end],
-				"block-start" => &[0],
-				"block-end" => &[2],
-				part => &[side(part)?],
-			};
+			let sides = edges(part, rtl)?;
 
 			match kind {
 				"margin" => pair(value, |token| cx.auto_length(token))
@@ -215,6 +205,20 @@ fn spacing(
 	};
 
 	Some(done.into())
+}
+
+/// `left` や `inline-start` のような、辺の名前の後半を辺の番号にする。
+pub(super) fn edges(part: &str, rtl: bool) -> Option<&'static [usize]> {
+	Some(match (part, rtl) {
+		("top" | "block-start", _) => &[0],
+		("right", _) | ("inline-end", false) | ("inline-start", true) => &[1],
+		("bottom" | "block-end", _) => &[2],
+		("left", _) | ("inline-start", false) | ("inline-end", true) => &[3],
+		("block", _) => &[0, 2],
+		("inline", false) => &[3, 1],
+		("inline", true) => &[1, 3],
+		_ => return None,
+	})
 }
 
 /// 負でない長さを1つ読む。
@@ -258,7 +262,7 @@ fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 				.or_else(|| keyword(token, WRAP).map(|value| layout.wrap = value))
 		}),
 		"justify-content" => keyword(value, JUSTIFY).map(|value| layout.justify_content = value),
-		"align-content" => keyword(value, JUSTIFY).map(|value| layout.align_content = value),
+		"align-content" => align_content(value).map(|value| layout.align_content = value),
 		"align-items" => keyword(value, ALIGN).map(|value| layout.align_items = value),
 		"align-self" => match value {
 			[token] if token.is("auto") => Some(None),
@@ -289,7 +293,7 @@ fn basis(token: &Tok, cx: &Context<'_>) -> Option<(Option<Length>, bool)> {
 	}
 
 	let length = cx.positive(token)?;
-	let percent = matches!(token, Tok::Percent(_)) || length.percent != 0.0;
+	let percent = matches!(token, Tok::Percent(_)) || length.has_percent();
 
 	Some((Some(length), percent))
 }
@@ -351,4 +355,9 @@ fn placement(
 	};
 
 	Some(done.into())
+}
+
+/// `align-content` の値を読む。縦の揃え方なので、`left` と `right` は使えない。
+pub(super) fn align_content(value: &[Tok]) -> Option<Justify> {
+	keyword(value, JUSTIFY).filter(|value| !matches!(value, Justify::Left | Justify::Right))
 }

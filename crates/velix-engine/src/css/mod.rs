@@ -3,10 +3,12 @@
 //! - `token`: 値の字句
 //! - `sheet`: ルール、入れ子、`@media`、`@keyframes` の解析
 //! - `selector`: セレクターの解析と照合
-//! - `value`: 長さ、`calc()`、色、角度、時間
+//! - `length`: 計算済みの長さと割合
+//! - `value`: 長さの単位、`calc()`、色、角度、時間
 //! - `style`: 計算済みのスタイル
 //! - `grid`: 計算済みのGridの値。一覧の読み取りは `grid_template`
 //! - `apply`: 宣言を計算済みのスタイルに反映する
+//! - `copy`: `inherit` などのために、別のスタイルから値を写す
 //! - `cascade`: 詳細度、継承、変数をまとめて1要素のスタイルを決める
 
 pub mod apply;
@@ -18,9 +20,11 @@ mod apply_paint;
 pub(crate) mod apply_text;
 pub mod cascade;
 mod container;
+mod copy;
 pub mod grid;
 mod grid_template;
-pub mod media;
+mod length;
+mod media;
 mod motion_lists;
 pub mod selector;
 pub mod sheet;

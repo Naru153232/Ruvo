@@ -123,7 +123,7 @@ impl Layouter<'_> {
 		let width = size_x(style.width)
 			.or_else(|| Some(ratio_width(style, ratio?, height?, [edges.x(), edges.y()])))
 			.or_else(|| stretches_x.then_some(room_x.max(0.0)))
-			.unwrap_or_else(|| self.fit_width(parent, Item::Node(id), room_x.max(0.0)))
+			.unwrap_or_else(|| self.fit_width(parent, Item::Node(id), room_x.max(0.0), height))
 			.min(size_x(style.max_width).unwrap_or(f32::INFINITY))
 			.max(size_x(style.min_width).unwrap_or(0.0));
 		let constraint = self.constraint(
@@ -195,7 +195,7 @@ impl Layouter<'_> {
 			own.direction,
 			Direction::RowReverse | Direction::ColumnReverse
 		);
-		let main = match own.justify_content {
+		let main = match own.justify_content.along(own.is_row(), reverse, false) {
 			Justify::End if flex => 1.0,
 			Justify::Center | Justify::Around | Justify::Evenly if flex => 0.5,
 			_ => 0.0,
