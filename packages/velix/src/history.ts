@@ -19,6 +19,8 @@ type Page = { nav: Navigation; depth: number };
 export type HistorySync = {
 	write(nav: Navigation, mode: "push" | "replace" | "reset"): void;
 	back(steps: number): boolean;
+	/** ブラウザが戻り終わる前なら、操作を順番待ちにして true を返す。 */
+	defer(run: () => void): boolean;
 	close(): void;
 };
 
@@ -91,6 +93,8 @@ export function connectHistory(
 	let depth = page(host, routes())?.depth ?? 0;
 	let pending = false;
 	let listening = true;
+	/** 戻り終わるまで待たせている移動。 */
+	const waiting: (() => void)[] = [];
 
 	/** 画面の追加だけ履歴に積む。置換やタブ選択ではブラウザの行数を増やさない。 */
 	function write(nav: Navigation, mode: "push" | "replace" | "reset"): void {
@@ -115,13 +119,40 @@ export function connectHistory(
 		}
 	}
 
+	/** history.go の完了は popstate で知る。適用してから、待たせた移動を順に行う。 */
+	function arrive(): void {
+		pending = false;
+		receive();
+
+		// 待たせた移動がまた戻る場合は、次の popstate まで残りを持ち越す。
+		while (listening && !pending && waiting.length) {
+			waiting.shift()!();
+		}
+	}
+
+	/** 直前の遷移の hashchange が後から届いても、戻り終わったとは扱わない。 */
+	function change(): void {
+		if (!pending) {
+			receive();
+		}
+	}
+
+	/** history.go は後で動くため、先に履歴を積むと積んだ項目から戻ってしまう。 */
+	function defer(run: () => void): boolean {
+		if (!listening || !pending) {
+			return false;
+		}
+
+		waiting.push(run);
+		return true;
+	}
+
 	/** 同じ遷移で popstate と hashchange の両方が届いても一回だけ適用する。 */
 	function receive(): void {
 		if (!listening || !host) {
 			return;
 		}
 
-		pending = false;
 		const before = current();
 		const next = page(host, routes(), before);
 
@@ -145,10 +176,6 @@ export function connectHistory(
 			return false;
 		}
 
-		if (pending) {
-			return true;
-		}
-
 		try {
 			pending = true;
 			history.go(-steps);
@@ -162,12 +189,13 @@ export function connectHistory(
 	/** コンポーネントの破棄時に、古い履歴のイベントが届かないようにする。 */
 	function close(): void {
 		listening = false;
-		host?.removeEventListener("popstate", receive);
-		host?.removeEventListener("hashchange", receive);
+		waiting.length = 0;
+		host?.removeEventListener("popstate", arrive);
+		host?.removeEventListener("hashchange", change);
 	}
 
-	host.addEventListener("popstate", receive);
-	host.addEventListener("hashchange", receive);
+	host.addEventListener("popstate", arrive);
+	host.addEventListener("hashchange", change);
 	write(current(), "replace");
-	return { write, back, close };
+	return { write, back, defer, close };
 }

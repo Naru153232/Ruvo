@@ -70,6 +70,11 @@ function move(action: Action, path: string, params?: Readonly<Record<string, str
 	untracked(() => {
 		const owner = session();
 		const target = required(owner.routes, formatPath(path, params));
+
+		if (owner.web?.defer(() => move(action, target.path))) {
+			return;
+		}
+
 		const before = owner.nav.value;
 		const next = navigate(before, action, target.path);
 
@@ -84,14 +89,22 @@ function move(action: Action, path: string, params?: Readonly<Record<string, str
 	});
 }
 
-/** ブラウザに対応する履歴がなければ、アプリの画面だけを戻す。 */
-function goBack(owner: Session, steps: number): boolean {
-	return untracked(() => stepBack(owner, steps));
+/**
+ * ブラウザに対応する履歴がなければ、アプリの画面だけを戻す。
+ * 戻る数は、順番待ちの後でも正しくなるよう、実行するときの履歴から求める。
+ */
+function goBack(owner: Session, count: (nav: Navigation) => number): boolean {
+	return untracked(() => stepBack(owner, count));
 }
 
 /** `goBack` の本体。 */
-function stepBack(owner: Session, steps: number): boolean {
+function stepBack(owner: Session, count: (nav: Navigation) => number): boolean {
+	if (owner.web?.defer(() => goBack(owner, count))) {
+		return true;
+	}
+
 	const before = owner.nav.value;
+	const steps = count(before);
 	const next = back(before, steps);
 
 	if (before === next) {
@@ -132,14 +145,14 @@ export const router = {
 	},
 	/** 現在のタブから一つ戻る。先頭であれば false。 */
 	back(): boolean {
-		return untracked(() => !!active.value && goBack(active.value, 1));
+		return untracked(() => !!active.value && goBack(active.value, () => 1));
 	},
 	/** 現在のタブを最初の画面まで戻す。すでに最初の画面なら false。 */
 	popToTop(): boolean {
 		return untracked(() => {
 			const owner = active.value;
 
-			return !!owner && goBack(owner, stack(owner.nav.value).length - 1);
+			return !!owner && goBack(owner, (nav) => stack(nav).length - 1);
 		});
 	},
 	/** 指定した開始パスを持つタブを選ぶ。初回だけタブを作る。 */
@@ -152,7 +165,7 @@ export const router = {
 	},
 	/** 一番手前のモーダルを閉じる。その中で開いた画面も閉じる。 */
 	dismiss(): boolean {
-		return untracked(() => !!active.value && goBack(active.value, modalSteps(active.value.nav.value)));
+		return untracked(() => !!active.value && goBack(active.value, modalSteps));
 	},
 	/** 外部から渡されたリンクを検証し、対応する画面だけを開く。 */
 	open(url: string): boolean {
@@ -187,6 +200,10 @@ export const router = {
 
 			if (!next) {
 				return false;
+			}
+
+			if (active.value.web?.defer(() => router.restore(value))) {
+				return true;
 			}
 
 			active.value.web?.write(next, "reset");
@@ -230,15 +247,22 @@ function receiveLink(owner: Session): boolean {
 
 	owner.keeper?.skip();
 
-	const nav = owner.nav.value;
-	const shown = top(nav);
-
-	if (shown.path !== target.path) {
-		move(shown.key === owner.linked || isFull(nav) ? "replace" : "push", target.path);
-		owner.linked = top(owner.nav.value).key;
+	if (!owner.web?.defer(() => showLink(owner, target.path))) {
+		showLink(owner, target.path);
 	}
 
 	return true;
+}
+
+/** リンクの画面を、表示中の画面に合わせて追加するか置き換える。 */
+function showLink(owner: Session, path: string): void {
+	const nav = owner.nav.value;
+	const shown = top(nav);
+
+	if (shown.path !== path) {
+		move(shown.key === owner.linked || isFull(nav) ? "replace" : "push", path);
+		owner.linked = top(owner.nav.value).key;
+	}
 }
 
 /** 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。 */
