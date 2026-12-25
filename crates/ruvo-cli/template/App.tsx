@@ -2,9 +2,10 @@
  * The first screen, which shows Hello Ruvo.
  */
 
-import { Button, Linking, SafeAreaView, Text, View } from "ruvo";
+import { Button, Image, Linking, SafeAreaView, Text, View } from "ruvo";
 
 import styles from "./App.module.css";
+import logo from "./assets/logo.svg";
 
 /** The web page the button opens. Replace it with the URL of your own site. */
 const WEBSITE_URL = "https://www.npmjs.com/package/ruvo";
@@ -28,9 +29,7 @@ export default function App(): import("ruvo/jsx-runtime").JSX.Element {
 	return (
 		<SafeAreaView className={styles.container}>
 			<View className={styles.hero}>
-				<View className={styles.logo} aria-hidden={true}>
-					<Text className={styles.logoMark}>R</Text>
-				</View>
+				<Image className={styles.logo} src={logo} alt="Ruvo" />
 
 				<Text className={styles.title}>Hello Ruvo</Text>
 				<Text className={styles.lead}>

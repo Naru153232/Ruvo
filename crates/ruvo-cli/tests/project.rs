@@ -27,6 +27,7 @@ fn template_is_portable_and_never_overwritten() {
 	for file in [
 		"src/App.tsx",
 		"src/App.module.css",
+		"src/assets/logo.svg",
 		"node_modules/ruvo/src/index.ts",
 		"node_modules/ruvo/src/jsx-runtime.ts",
 	] {
