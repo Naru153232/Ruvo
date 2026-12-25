@@ -1,6 +1,6 @@
 {
 	"name": "ruvo",
-	"version": "0.1.10",
+	"version": "0.1.11",
 	"description": "TypeScript SDK and JSX runtime for Ruvo apps",
 	"keywords": ["ruvo", "cross-platform", "jsx", "tsx", "ui"],
 	"type": "module",
