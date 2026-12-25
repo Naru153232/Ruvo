@@ -215,6 +215,30 @@ fn configuration_precedes_launch() {
 	);
 }
 
+/// 仮置きの SDK は、package.json の別名の依存と同じ名前と版にする。
+/// 違うと init 直後の npm install が 404 で失敗する。
+#[test]
+fn sdk_placeholder_matches_the_alias_dependency() {
+	let tmp = tempfile::tempdir().unwrap();
+	let root = tmp.path();
+
+	assert!(run(root, &["init"]).status.success());
+	let read = |file: &str| -> serde_json::Value {
+		serde_json::from_str(&fs::read_to_string(root.join(file)).unwrap()).unwrap()
+	};
+	let placeholder = read("node_modules/ruvo/package.json");
+	let dependency = read("package.json")["dependencies"]["ruvo"].clone();
+
+	assert_eq!(
+		dependency.as_str().unwrap(),
+		format!(
+			"npm:{}@{}",
+			placeholder["name"].as_str().unwrap(),
+			placeholder["version"].as_str().unwrap()
+		)
+	);
+}
+
 /// SDK を更新しても src は維持し、生成後に人が手を入れた型の置換は止める。
 #[test]
 fn upgrade_only_generated_sdk() {

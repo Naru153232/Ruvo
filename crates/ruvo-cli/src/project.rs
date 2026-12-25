@@ -425,10 +425,15 @@ fn write_sdk(root: &Path, relative: &str) -> Result<()> {
 
 	if relative == PACKAGE_DIR {
 		fs::create_dir(&sources)?;
-		fs::write(
-			stage.join("package.json"),
-			include_str!("../../../packages/ruvo/package.json"),
-		)?;
+		// アプリは "ruvo": "npm:@ruvodev/core@版" の別名で依存する。名前が違うと、
+		// npm install が仮置きをレジストリの `ruvo` とみなして 404 で失敗する。
+		let manifest = include_str!("../../../packages/ruvo/package.json").replacen(
+			"\"name\": \"ruvo\"",
+			"\"name\": \"@ruvodev/core\"",
+			1,
+		);
+
+		fs::write(stage.join("package.json"), manifest)?;
 	}
 
 	fs::write(
