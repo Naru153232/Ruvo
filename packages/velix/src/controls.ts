@@ -1,5 +1,6 @@
 // 仕様書12章のフォームと進行状況の部品。状態はアプリが持ち、部品は表示と通知だけをする。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { styleText } from "velix/props";
 import { jsx } from "velix/jsx-runtime";
 import type {
 	Component,
@@ -134,7 +135,8 @@ export const Skeleton: Component<SkeletonProps> = (props) => {
 		return view("velix-skeleton", {
 			"aria-hidden": true,
 			...rest,
-			style: typeof style === "string" ? style : { ...box, ...style },
+			// 文字列の style は、大きさの宣言の後ろに足して優先する。
+			style: typeof style === "string" ? `${styleText(box)}; ${style}` : { ...box, ...style },
 		});
 	}
 

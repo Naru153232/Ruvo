@@ -137,6 +137,13 @@ function createTable<T>(file: string, files: TextFileSystem): Table<T> {
 			found.reverse();
 		}
 
+		if (descending && orderBy !== undefined) {
+			// 逆順にしても、値のない行は後ろに置く。
+			const missing = (row: Row<T>) => row.value?.[orderBy] === undefined || row.value[orderBy] === null;
+
+			found = [...found.filter((row) => !missing(row)), ...found.filter(missing)];
+		}
+
 		return found.slice(offset, limit === undefined ? undefined : offset + limit);
 	}
 

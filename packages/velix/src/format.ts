@@ -131,12 +131,23 @@ const DOT_GROUP = "ca da de el es id it nl pt ro sl tr vi".split(" ");
 const SPACE_GROUP = "be bg cs et fi fr hu lt lv nb nn no pl ru sk sv uk".split(" ");
 
 /** Intl がないときの数値の書き方。 */
-function plainNumber(language: string, value: number, minimum: number, maximum: number): string {
+function plainNumber(
+	language: string,
+	value: number,
+	minimum: number,
+	maximum: number,
+	grouping = true,
+): string {
 	if (!Number.isFinite(value)) {
 		return String(value);
 	}
 
-	const [whole = "", decimals = ""] = Math.abs(value).toFixed(maximum).split(".");
+	const absolute = Math.abs(value);
+	// `toFixed` は 1e21 以上を指数で書くので、整数として全部の桁を出す。
+	const fixed = absolute < 1e21
+		? absolute.toFixed(maximum)
+		: `${BigInt(absolute)}${maximum > 0 ? "." + "0".repeat(maximum) : ""}`;
+	const [whole = "", decimals = ""] = fixed.split(".");
 	let fraction = decimals;
 
 	while (fraction.length > minimum && fraction.endsWith("0")) {
@@ -145,9 +156,11 @@ function plainNumber(language: string, value: number, minimum: number, maximum: 
 
 	const group = DOT_GROUP.includes(language) ? "." : SPACE_GROUP.includes(language) ? "\u00a0" : ",";
 	const point = group === "," ? "." : ",";
-	const sign = value < 0 ? "-" : "";
+	// 丸めて 0 になった負の数に、符号を付けない。
+	const sign = value < 0 && /[1-9]/.test(fixed) ? "-" : "";
+	const digits = grouping ? whole.replace(/\B(?=(\d{3})+$)/g, group) : whole;
 
-	return sign + whole.replace(/\B(?=(\d{3})+$)/g, group) + (fraction ? point + fraction : "");
+	return sign + digits + (fraction ? point + fraction : "");
 }
 
 /** 数値を言語の書き方にする。 */
@@ -157,9 +170,23 @@ export function formatNumber(locale: string, value: number, options?: Intl.Numbe
 	}
 
 	const minimum = options?.minimumFractionDigits ?? 0;
-	const maximum = options?.maximumFractionDigits ?? Math.max(minimum, 3);
+	const percent = options?.style === "percent";
+	const maximum = options?.maximumFractionDigits ?? Math.max(minimum, percent ? 0 : 3);
+	const language = locale.split(/[-_]/)[0]!.toLowerCase();
+	const grouping = options?.useGrouping !== false;
+	const text = plainNumber(language, percent ? value * 100 : value, minimum, maximum, grouping);
 
-	return plainNumber(locale.split(/[-_]/)[0]!.toLowerCase(), value, minimum, maximum);
+	if (!percent) {
+		return text;
+	}
+
+	if (language === "tr") {
+		return `%${text}`;
+	}
+
+	const spaced = SPACE_GROUP.includes(language) || ["ca", "da", "de", "es"].includes(language);
+
+	return spaced ? `${text}\u00a0%` : `${text}%`;
 }
 
 const SYMBOLS: Record<string, string> = {

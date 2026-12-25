@@ -81,6 +81,25 @@ export function observe<T>(
 	}
 }
 
+/**
+ * 依存を記録せずに実行する。状態を書き込む公開の関数が effect の中から呼ばれても、
+ * 呼び出し元を書き込む先の状態に購読させないために使う。
+ */
+export function untracked<T>(work: () => T): T {
+	const parent = graph.tracking;
+	const parentReads = graph.reads;
+
+	graph.tracking = undefined;
+	graph.reads = undefined;
+
+	try {
+		return work();
+	} finally {
+		graph.tracking = parent;
+		graph.reads = parentReads;
+	}
+}
+
 /** 読み取った時点の世代を記録し、同じ依存を二重登録しない。 */
 function record(source: Source): void {
 	const { tracking } = graph;
