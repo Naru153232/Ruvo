@@ -1,11 +1,11 @@
 //! 境界の型を、vello_cpuの図形と色に直す。
 
+use std::f64::consts::{FRAC_PI_2, PI};
+
 use velix_platform as api;
 use vello_cpu::PaintType;
 use vello_cpu::color::{AlphaColor, Srgb};
-use vello_cpu::kurbo::{
-	Affine, BezPath, Cap, Join, PathEl, Point, Rect, RoundedRectRadii, Shape, Stroke,
-};
+use vello_cpu::kurbo::{Affine, Arc, BezPath, Cap, Join, PathEl, Point, Rect, Shape, Stroke};
 use vello_cpu::peniko::{ColorStop, Gradient};
 
 /// 曲線を直線の集まりにするときの誤差。
@@ -29,13 +29,53 @@ pub fn affine(transform: &api::Transform) -> Affine {
 }
 
 /// 角丸の四角形をパスにする。
+///
+/// kurbo の `RoundedRect` は半径を短い辺の半分で切り、縦横で違う半径も持てないので、自分で作る。
 pub fn path(shape: &api::RoundedRect) -> BezPath {
-	let [top_left, top_right, bottom_right, bottom_left] = shape.radii.map(f64::from);
-	let radii = RoundedRectRadii::new(top_left, top_right, bottom_right, bottom_left);
+	let area = rect(shape.rect);
 
-	match shape.radii == [0.0; 4] {
-		true => rect(shape.rect).to_path(TOLERANCE),
-		false => rect(shape.rect).to_rounded_rect(radii).to_path(TOLERANCE),
+	if shape.is_sharp() {
+		return area.to_path(TOLERANCE);
+	}
+
+	// 角の位置、弧の中心がある向き、弧を始める角度。左上から時計回り。
+	let corners = [
+		((area.x0, area.y0), (1.0, 1.0), PI),
+		((area.x1, area.y0), (-1.0, 1.0), PI + FRAC_PI_2),
+		((area.x1, area.y1), (-1.0, -1.0), 0.0),
+		((area.x0, area.y1), (1.0, -1.0), FRAC_PI_2),
+	];
+	let mut outline = BezPath::new();
+	let radii = shape.fitted().radii;
+
+	for (((x, y), toward, start), radius) in corners.into_iter().zip(radii) {
+		let (across, down) = (f64::from(radius.width), f64::from(radius.height));
+
+		if across <= 0.0 || down <= 0.0 {
+			extend(&mut outline, Point::new(x, y));
+			continue;
+		}
+
+		let center = Point::new(x + toward.0 * across, y + toward.1 * down);
+		let arc = Arc::new(center, (across, down), start, FRAC_PI_2, 0.0);
+
+		extend(
+			&mut outline,
+			center + (start.cos() * across, start.sin() * down),
+		);
+		outline.extend(arc.append_iter(TOLERANCE));
+	}
+
+	outline.close_path();
+	outline
+}
+
+/// パスの続きに直線を加える。何もなければ、その点から始める。
+fn extend(path: &mut BezPath, to: Point) {
+	// `is_empty` は、始点だけのパスも空とみなす。
+	match path.elements().is_empty() {
+		true => path.move_to(to),
+		false => path.line_to(to),
 	}
 }
 
@@ -49,7 +89,7 @@ pub fn clip_path(shape: &api::RoundedRect, transform: Affine, size: (u16, u16)) 
 	let [a, b, c, d, e, _] = transform.as_coeffs();
 	let right = a * f64::from(shape.rect.x + shape.rect.width) + e;
 
-	if shape.radii == [0.0; 4] || b != 0.0 || c != 0.0 || a <= 0.0 || d <= 0.0 {
+	if shape.is_sharp() || b != 0.0 || c != 0.0 || a <= 0.0 || d <= 0.0 {
 		return outline;
 	}
 

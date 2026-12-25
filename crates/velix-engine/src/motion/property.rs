@@ -1,8 +1,11 @@
 //! 途中の値を計算できるプロパティの一覧。
 
+use std::rc::Rc;
+
 use velix_platform::{Color, Transform};
 
-use crate::css::style::{Shadow, Style, TransformOp};
+use super::matrix::mix_matrix;
+use crate::css::style::{Shadow, Style, TransformMix, TransformOp};
 use crate::css::value::Length;
 
 /// 途中の値を計算できる値。
@@ -93,6 +96,8 @@ pub const PROPERTIES: &[Property] = &[
 	property!("border-top-right-radius", some Length, paint.radius[1]),
 	property!("border-bottom-right-radius", some Length, paint.radius[2]),
 	property!("border-bottom-left-radius", some Length, paint.radius[3]),
+	property!("transform-origin", some Length, paint.origin[0]),
+	property!("transform-origin", some Length, paint.origin[1]),
 	property!("font-size", Number, text.font.size),
 	property!("letter-spacing", Number, text.font.letter_spacing),
 ];
@@ -126,7 +131,7 @@ pub fn mix(a: &Value, b: &Value, t: f32) -> Option<Value> {
 		(Value::Number(a), Value::Number(b)) => Value::Number(lerp(*a, *b, t)),
 		(Value::Length(Some(a)), Value::Length(Some(b))) => Value::Length(Some(a.mix(*b, t))),
 		(Value::Color(Some(a)), Value::Color(Some(b))) => Value::Color(Some(mix_color(*a, *b, t))),
-		(Value::Transform(a), Value::Transform(b)) => Value::Transform(mix_transform(a, b, t)?),
+		(Value::Transform(a), Value::Transform(b)) => Value::Transform(mix_transform(a, b, t)),
 		(Value::Shadows(a), Value::Shadows(b)) => Value::Shadows(mix_shadows(a, b, t)),
 		_ => return None,
 	})
@@ -157,58 +162,85 @@ fn neutral(op: &TransformOp) -> TransformOp {
 		TransformOp::Scale(..) => TransformOp::Scale(1.0, 1.0),
 		TransformOp::Rotate(_) => TransformOp::Rotate(0.0),
 		TransformOp::Skew(..) => TransformOp::Skew(0.0, 0.0),
-		TransformOp::Matrix(_) => TransformOp::Matrix(Transform::IDENTITY),
+		TransformOp::Matrix(_) | TransformOp::Mix(_) => TransformOp::Matrix(Transform::IDENTITY),
 	}
 }
 
-/// 同じ順に並んだ変形を1つずつ混ぜる。短い方は、何も変えない変形で補う。
-fn mix_transform(a: &[TransformOp], b: &[TransformOp], t: f32) -> Option<Vec<TransformOp>> {
-	(0..a.len().max(b.len()))
-		.map(|index| {
-			let other = a.get(index).or(b.get(index))?;
-			let from = a.get(index).copied().unwrap_or_else(|| neutral(other));
-			let to = b.get(index).copied().unwrap_or_else(|| neutral(other));
-
-			Some(match (from, to) {
-				(TransformOp::Translate(a, b), TransformOp::Translate(c, d)) => {
-					TransformOp::Translate(a.mix(c, t), b.mix(d, t))
-				}
-				(TransformOp::Scale(a, b), TransformOp::Scale(c, d)) => {
-					TransformOp::Scale(lerp(a, c, t), lerp(b, d, t))
-				}
-				(TransformOp::Rotate(a), TransformOp::Rotate(b)) => {
-					TransformOp::Rotate(lerp(a, b, t))
-				}
-				(TransformOp::Skew(a, b), TransformOp::Skew(c, d)) => {
-					TransformOp::Skew(lerp(a, c, t), lerp(b, d, t))
-				}
-				(TransformOp::Matrix(a), TransformOp::Matrix(b)) => {
-					let each = std::array::from_fn(|i| lerp(a.0[i], b.0[i], t));
-
-					TransformOp::Matrix(Transform(each))
-				}
-				_ => return None,
-			})
-		})
-		.collect()
+/// 同じ種類の変形を混ぜる。種類が違えば `None`。
+fn mix_op(from: &TransformOp, to: &TransformOp, t: f32) -> Option<TransformOp> {
+	Some(match (from, to) {
+		(TransformOp::Translate(a, b), TransformOp::Translate(c, d)) => {
+			TransformOp::Translate(a.mix(*c, t), b.mix(*d, t))
+		}
+		(TransformOp::Scale(a, b), TransformOp::Scale(c, d)) => {
+			TransformOp::Scale(lerp(*a, *c, t), lerp(*b, *d, t))
+		}
+		(TransformOp::Rotate(a), TransformOp::Rotate(b)) => TransformOp::Rotate(lerp(*a, *b, t)),
+		(TransformOp::Skew(a, b), TransformOp::Skew(c, d)) => {
+			TransformOp::Skew(lerp(*a, *c, t), lerp(*b, *d, t))
+		}
+		(TransformOp::Matrix(a), TransformOp::Matrix(b)) => {
+			TransformOp::Matrix(mix_matrix(a, b, t))
+		}
+		_ => return None,
+	})
 }
 
-/// 影を1つずつ混ぜる。足りない影は、同じ位置の透明な影で補う。
+/// 同じ順に並んだ変形を1つずつ混ぜる。短い方は、何も変えない変形で補う。
+/// 種類の違う変形があれば、そこから後ろをまとめて1つの行列として混ぜる。
+fn mix_transform(a: &[TransformOp], b: &[TransformOp], t: f32) -> Vec<TransformOp> {
+	let mut mixed = Vec::new();
+
+	for index in 0..a.len().max(b.len()) {
+		let op = match (a.get(index), b.get(index)) {
+			(Some(from), Some(to)) => mix_op(from, to, t),
+			(Some(from), None) => mix_op(from, &neutral(from), t),
+			(None, Some(to)) => mix_op(&neutral(to), to, t),
+			(None, None) => unreachable!("長い方の範囲だけを調べる"),
+		};
+
+		match op {
+			Some(op) => mixed.push(op),
+			None => {
+				let rest = |ops: &[TransformOp]| ops.get(index..).unwrap_or_default().to_vec();
+
+				// 端では元の並びをそのまま使い、丸めの違いを出さない。
+				if t == 0.0 {
+					mixed.extend(rest(a));
+				} else if t == 1.0 {
+					mixed.extend(rest(b));
+				} else {
+					mixed.push(TransformOp::Mix(Rc::new(TransformMix {
+						from: rest(a),
+						to: rest(b),
+						at: t,
+					})));
+				}
+
+				break;
+			}
+		}
+	}
+
+	mixed
+}
+
+/// 影を1つずつ混ぜる。足りない影は、広がりのない透明な影で補う。
 fn mix_shadows(a: &[Shadow], b: &[Shadow], t: f32) -> Vec<Shadow> {
-	let clear = |shadow: &Shadow| Shadow {
-		color: Color {
-			a: 0.0,
-			..shadow.color
-		},
-		..*shadow
+	let clear = Shadow {
+		x: 0.0,
+		y: 0.0,
+		blur: 0.0,
+		spread: 0.0,
+		color: Color::TRANSPARENT,
 	};
 
 	(0..a.len().max(b.len()))
 		.map(|index| {
 			let (from, to) = match (a.get(index), b.get(index)) {
 				(Some(from), Some(to)) => (*from, *to),
-				(Some(from), None) => (*from, clear(from)),
-				(None, Some(to)) => (clear(to), *to),
+				(Some(from), None) => (*from, clear),
+				(None, Some(to)) => (clear, *to),
 				(None, None) => unreachable!("長い方の範囲だけを調べる"),
 			};
 

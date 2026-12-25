@@ -305,7 +305,10 @@ impl Restyler<'_> {
 				apply_one(&mut style, declaration, parent, root_size, self.viewport);
 			}
 
-			let written = |property: &str| declarations.iter().any(|d| covers(&d.name, property));
+			let written = |property: &str| {
+				declarations.iter().any(|d| covers(&d.name, property))
+					&& !(base.motion.important.iter()).any(|name| covers(name, property))
+			};
 			let properties = (0..PROPERTIES.len())
 				.filter(|index| written(PROPERTIES[*index].name))
 				.collect();
@@ -347,6 +350,12 @@ impl Restyler<'_> {
 				true => self.tree.invalidate_runs(id),
 				false => self.tree.mark_layout(id),
 			}
+		}
+
+		// 中の `position: fixed` の基準が、画面とこの要素の間で入れ替わる。
+		if old.paint.holds_fixed() != shown.paint.holds_fixed() && !self.tree.out_of_flow.is_empty()
+		{
+			self.tree.mark_layout(id);
 		}
 
 		let rearranged =

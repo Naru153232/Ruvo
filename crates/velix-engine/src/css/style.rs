@@ -8,6 +8,7 @@ use super::grid::{GridLine, GridStyle};
 use super::motion_lists::MotionLists;
 use super::token::Vars;
 use super::value::Length;
+use crate::motion::mix_matrix;
 
 /// 1要素の計算済みのスタイル。
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -376,7 +377,10 @@ pub struct PaintStyle {
 	pub rotate: Vec<TransformOp>,
 	pub scale: Vec<TransformOp>,
 	pub origin: [Length; 2],
-	pub z_index: i32,
+	/// `None` は `auto`。
+	pub z_index: Option<i32>,
+	/// 祖先に関係なく、すべての要素の手前に出すか。SDK の重ねる部品だけが使う。
+	pub top_layer: bool,
 	pub ellipsis: bool,
 	pub object_fit: ObjectFit,
 }
@@ -384,12 +388,36 @@ pub struct PaintStyle {
 /// グラデーション。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Gradient {
-	/// 上向きを0とする時計回りの角度(ラジアン)。
-	pub angle: f32,
+	pub line: GradientLine,
 	/// `radial-gradient()` の形と中心。`None` は線形。
 	pub radial: Option<Radial>,
 	/// 位置は0からの昇順。円形では1より後にもなる。
 	pub stops: Vec<(f32, Color)>,
+}
+
+/// 線形グラデーションの向き。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GradientLine {
+	/// 上向きを0とする時計回りの角度(ラジアン)。
+	Angle(f32),
+	/// 向かう先の角。角度は枠の縦横比で変わる。
+	Corner { right: bool, bottom: bool },
+}
+
+impl GradientLine {
+	/// 枠の大きさが決まったときの角度を返す。
+	pub fn angle(self, width: f32, height: f32) -> f32 {
+		match self {
+			Self::Angle(angle) => angle,
+			// 中間の色の線が、隣り合う2つの角を通る向きにする。
+			Self::Corner { right, bottom } => {
+				let across = if right { height } else { -height };
+				let up = if bottom { -width } else { width };
+
+				across.atan2(up)
+			}
+		}
+	}
 }
 
 /// 円形グラデーションの形。
@@ -420,13 +448,23 @@ pub struct Outline {
 	pub color: Color,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum TransformOp {
 	Translate(Length, Length),
 	Scale(f32, f32),
 	Rotate(f32),
 	Skew(f32, f32),
 	Matrix(Transform),
+	/// 種類の違う変形の間。大きさが決まってから、行列を分けて混ぜる。
+	Mix(Rc<TransformMix>),
+}
+
+/// 1つずつ混ぜられない変形の並びと、進み具合。
+#[derive(Debug, Clone, PartialEq)]
+pub struct TransformMix {
+	pub from: Vec<TransformOp>,
+	pub to: Vec<TransformOp>,
+	pub at: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -443,6 +481,8 @@ pub enum ObjectFit {
 pub struct Motion {
 	pub transitions: Vec<Transition>,
 	pub animations: Vec<AnimationSpec>,
+	/// `!important` で決めたプロパティ。アニメーションでは変わらない。アニメーションがなければ空。
+	pub important: Vec<Rc<str>>,
 	/// プロパティごとに書かれた値。宣言をすべて反映した後に、上の2つにまとめる。
 	lists: Option<Rc<MotionLists>>,
 }
@@ -587,7 +627,8 @@ impl Default for PaintStyle {
 			rotate: Vec::new(),
 			scale: Vec::new(),
 			origin: [Length::percent(0.5); 2],
-			z_index: 0,
+			z_index: None,
+			top_layer: false,
 			ellipsis: false,
 			object_fit: ObjectFit::Fill,
 		}
@@ -658,6 +699,28 @@ impl LayoutStyle {
 	}
 }
 
+impl TransformOp {
+	/// 要素の大きさから行列を求める。
+	pub fn matrix(&self, width: f32, height: f32) -> Transform {
+		match self {
+			Self::Translate(x, y) => Transform::translate(x.resolve(width), y.resolve(height)),
+			Self::Scale(x, y) => Transform::scale(*x, *y),
+			Self::Rotate(angle) => Transform::rotate(*angle),
+			Self::Skew(x, y) => Transform([1.0, y.tan(), x.tan(), 1.0, 0.0, 0.0]),
+			Self::Matrix(matrix) => *matrix,
+			Self::Mix(mix) => {
+				let whole = |ops: &[Self]| {
+					ops.iter().fold(Transform::IDENTITY, |total, op| {
+						total.then_inner(&op.matrix(width, height))
+					})
+				};
+
+				mix_matrix(&whole(&mix.from), &whole(&mix.to), mix.at)
+			}
+		}
+	}
+}
+
 impl PaintStyle {
 	/// 書かれた変形を、外側から順に返す。
 	fn transforms(&self) -> impl Iterator<Item = &TransformOp> {
@@ -671,6 +734,11 @@ impl PaintStyle {
 		self.transforms().next().is_some()
 	}
 
+	/// 中の `position: fixed` を、画面でなくこの要素に固定するかを返す。
+	pub fn holds_fixed(&self) -> bool {
+		self.has_transform() || !self.filter.is_empty() || !self.backdrop_filter.is_empty()
+	}
+
 	/// 大きさが決まった要素の変形を、要素の左上を原点とする座標で返す。
 	pub fn transform_matrix(&self, width: f32, height: f32) -> Transform {
 		let origin = Point {
@@ -681,15 +749,7 @@ impl PaintStyle {
 
 		self.transforms()
 			.fold(start, |total, op| {
-				total.then_inner(&match *op {
-					TransformOp::Translate(x, y) => {
-						Transform::translate(x.resolve(width), y.resolve(height))
-					}
-					TransformOp::Scale(x, y) => Transform::scale(x, y),
-					TransformOp::Rotate(angle) => Transform::rotate(angle),
-					TransformOp::Skew(x, y) => Transform([1.0, y.tan(), x.tan(), 1.0, 0.0, 0.0]),
-					TransformOp::Matrix(matrix) => matrix,
-				})
+				total.then_inner(&op.matrix(width, height))
 			})
 			.then_inner(&Transform::translate(-origin.x, -origin.y))
 	}

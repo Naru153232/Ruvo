@@ -3,6 +3,7 @@
 mod boxes;
 mod canvas;
 mod overlay;
+pub(crate) mod stacking;
 mod visible;
 
 use std::collections::HashMap;
@@ -13,12 +14,13 @@ use velix_platform::{
 	Transform, Viewport,
 };
 
-use crate::css::style::{Display, Position, Style};
+use crate::css::style::{Display, Style};
 use crate::edit::Editor;
 use crate::scroll::Bar;
 use crate::selection::RunKey;
 use crate::text::Run;
 use crate::tree::{Node, Tree};
+use stacking::{Layer, Stacking};
 
 /// 選んだ文字の背景色。
 const SELECTION: Color = Color::rgba(0.23, 0.51, 0.96, 0.3);
@@ -30,6 +32,7 @@ const STRETCH: f32 = 0.3;
 /// 描画命令を作る途中の状態。
 pub struct Painter<'a> {
 	pub tree: &'a Tree,
+	pub stacking: Stacking<'a>,
 	pub text: &'a mut dyn TextSystem,
 	pub viewport: &'a Viewport,
 	/// キャレットを見せるか。点滅の途中では消える。
@@ -43,42 +46,15 @@ pub struct Painter<'a> {
 	pub overlays: overlay::Stack,
 }
 
-/// 描く順に並べた子を返す。`fixed` の要素は根が描くので含まない。
-pub fn paint_order(tree: &Tree, id: NodeId) -> Vec<NodeId> {
-	let mut order: Vec<(i32, bool, NodeId)> = tree.nodes[&id]
-		.children
-		.iter()
-		.map(|child| (child, &tree.nodes[child]))
-		.filter(|(_, node)| {
-			node.element().is_some()
-				&& node.style.layout.display != Display::None
-				&& node.style.layout.position != Position::Fixed
-		})
-		.map(|(child, node)| (node.style.paint.z_index, is_raised(&node.style), *child))
-		.collect();
-
-	order.sort_by_key(|(z, raised, _)| (*z, *raised));
-	order.into_iter().map(|(_, _, id)| id).collect()
-}
-
-/// 同じ `z-index` の兄弟より手前に描くかを返す。
-fn is_raised(style: &Style) -> bool {
-	style.layout.position != Position::Static
-}
-
-/// 画面に固定された要素を、描く順に返す。
-pub fn fixed_nodes(tree: &Tree) -> Vec<NodeId> {
-	let is_shown = |id: &NodeId| {
-		tree.path(*id).last() == tree.root
-			&& tree.nodes[id].style.layout.position == Position::Fixed
-			&& tree
-				.path(*id)
-				.all(|id| tree.nodes[&id].style.layout.display != Display::None)
-	};
-	let mut fixed: Vec<NodeId> = tree.out_of_flow.iter().copied().filter(is_shown).collect();
-
-	fixed.sort_by_key(|id| tree.nodes[id].style.paint.z_index);
-	fixed
+/// 中身を描いている要素。範囲を作る要素から、内側へ順に積む。
+struct Step {
+	id: NodeId,
+	/// 子の位置の原点。スクロールした分だけずれる。
+	origin: Point,
+	/// 切り抜く範囲。
+	clip: Option<Rect>,
+	/// 端より先へ引いて伸ばしているか。
+	stretched: bool,
 }
 
 /// 固定された要素の、画面の左上からの位置を返す。
@@ -117,16 +93,6 @@ pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<velix_platform::Overlay>) 
 		}
 
 		painter.node(root, Point::default());
-
-		for id in fixed_nodes(painter.tree) {
-			let at = fixed_origin(painter.tree, id);
-			let size = painter.tree.nodes[&id].layout.rect;
-
-			painter
-				.overlays
-				.begin_fixed(Rect::new(at.x, at.y, size.width, size.height));
-			painter.node(id, at);
-		}
 	}
 
 	let scene = Scene {
@@ -206,26 +172,23 @@ impl Painter<'_> {
 	}
 
 	/// 中身を描く。はみ出しを隠す指定があれば切り抜く。
+	///
+	/// 重ね合わせの範囲を作る要素では、奥から、負の `z-index` の段、普通の並び、残りの段の順に描く。
 	fn contents(&mut self, id: NodeId, node: &Node, style: &Style, at: Point, rect: Rect) {
-		let clip = style.clips().then(|| boxes::inner_shape(style, rect));
-
-		if let Some(clip) = clip {
-			self.commands.push(Command::PushClip(clip));
-			self.overlays.push_clip(clip.rect);
-		}
-
-		let stretch = clip.and_then(|_| stretch(node, rect));
-
-		if let Some(stretch) = stretch {
-			self.commands.push(Command::PushTransform(stretch));
-			self.overlays.push_transform(&stretch);
-		}
-
-		let offset = node.layout.offset();
-		let origin = Point {
-			x: at.x - offset.x,
-			y: at.y - offset.y,
+		let layers = match self.stacking.is_context(id) {
+			true => self.stacking.layers(id),
+			false => Vec::new(),
 		};
+		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
+		let mut steps = Vec::new();
+
+		for layer in behind {
+			self.layer((id, at, rect), layer, &mut steps);
+		}
+
+		self.align((id, at, rect), &[], &mut steps);
+
+		let Step { origin, clip, .. } = steps[0];
 
 		// 隠した文字は透明になっている。見える部分だけを含むこともあるので、段落ごとは省かない。
 		for (index, run) in node.layout.runs.iter().enumerate() {
@@ -243,27 +206,189 @@ impl Painter<'_> {
 			}
 		}
 
-		for child in paint_order(self.tree, id) {
-			let position = self.tree.nodes[&child].layout.rect;
-			let at = Point {
-				x: origin.x + position.x,
-				y: origin.y + position.y,
-			};
-
-			if clip.is_none_or(|clip| visible::may_show(self.tree, child, at, clip.rect)) {
-				self.node(child, at);
-			}
+		for child in self.stacking.in_flow(id) {
+			self.child(child, origin, clip);
 		}
 
-		if stretch.is_some() {
+		// 画面に固定した要素は、スクロールバーも覆う。
+		let fixed = front.iter().position(|layer| layer.fixed);
+		let (inner, over) = front.split_at(fixed.unwrap_or(front.len()));
+
+		for layer in inner {
+			self.layer((id, at, rect), layer, &mut steps);
+		}
+
+		if self.stacking.is_context(id) {
+			self.bars_within((id, at, rect), &mut steps);
+		}
+
+		for layer in over {
+			self.layer((id, at, rect), layer, &mut steps);
+		}
+
+		self.leave(0, &mut steps);
+	}
+
+	/// 子を、切り抜く範囲に入りうるときだけ描く。`origin` は子の位置の原点。
+	fn child(&mut self, id: NodeId, origin: Point, clip: Option<Rect>) {
+		let place = self.tree.nodes[&id].layout.rect;
+		let at = Point {
+			x: origin.x + place.x,
+			y: origin.y + place.y,
+		};
+
+		if clip.is_none_or(|clip| visible::may_show(self.tree, id, at, clip)) {
+			self.node(id, at);
+		}
+	}
+
+	/// 重ね合わせの範囲の段を1つ描く。`base` は範囲を作る要素と、その位置と枠。
+	fn layer(&mut self, base: (NodeId, Point, Rect), layer: &Layer, steps: &mut Vec<Step>) {
+		if !layer.fixed {
+			self.align(base, &layer.between, steps);
+
+			let origin = steps[steps.len() - 1].origin;
+			let clip = steps.iter().rev().find_map(|step| step.clip);
+
+			self.child(layer.id, origin, clip);
+			return;
+		}
+
+		let node = &self.tree.nodes[&layer.id];
+		let is_faded = |id: NodeId| self.tree.nodes[&id].style.paint.opacity <= 0.0;
+
+		// 透明な範囲の外で描くこともあるので、ここで確かめる。
+		if !node.style.paint.top_layer && self.tree.path(layer.id).any(is_faded) {
+			return;
+		}
+
+		let at = fixed_origin(self.tree, layer.id);
+		let size = node.layout.rect;
+
+		self.leave(0, steps);
+		self.overlays
+			.begin_fixed(Rect::new(at.x, at.y, size.width, size.height));
+		self.node(layer.id, at);
+	}
+
+	/// 範囲を作る要素から `between` の最後の要素までの、中身の座標と切り抜きに合わせる。
+	/// 続けて使う部分は、開いたままにする。
+	fn align(
+		&mut self,
+		(id, at, rect): (NodeId, Point, Rect),
+		between: &[NodeId],
+		steps: &mut Vec<Step>,
+	) {
+		let path = std::iter::once(&id).chain(between);
+		let kept = (steps.iter().zip(path.clone()))
+			.take_while(|(step, id)| step.id == **id)
+			.count();
+
+		self.leave(kept, steps);
+
+		for id in path.skip(kept) {
+			let (at, rect) = match steps.last() {
+				None => (at, rect),
+				Some(Step { origin, .. }) => {
+					let place = self.tree.nodes[id].layout.rect;
+					// 間の要素は変形しないので、[`Self::node`] と同じ丸め方をする。
+					let at = self.snap_point(Point {
+						x: origin.x + place.x,
+						y: origin.y + place.y,
+					});
+
+					(
+						at,
+						self.snap(Rect::new(at.x, at.y, place.width, place.height)),
+					)
+				}
+			};
+			let step = self.enter(*id, at, rect);
+
+			steps.push(step);
+		}
+	}
+
+	/// 要素の中身の切り抜きと、端より先へ引いた変形を始める。
+	fn enter(&mut self, id: NodeId, at: Point, rect: Rect) -> Step {
+		let node = &self.tree.nodes[&id];
+		let clip = (node.style.clips()).then(|| boxes::inner_shape(&node.style, rect));
+
+		if let Some(clip) = clip {
+			self.commands.push(Command::PushClip(clip));
+			self.overlays.push_clip(clip.rect);
+		}
+
+		let stretch = clip.and_then(|_| stretch(node, rect));
+
+		if let Some(stretch) = stretch {
+			self.commands.push(Command::PushTransform(stretch));
+			self.overlays.push_transform(&stretch);
+		}
+
+		let offset = node.layout.offset();
+
+		Step {
+			id,
+			origin: Point {
+				x: at.x - offset.x,
+				y: at.y - offset.y,
+			},
+			clip: clip.map(|clip| clip.rect),
+			stretched: stretch.is_some(),
+		}
+	}
+
+	/// `kept` 個より内側の切り抜きと変形を終える。
+	fn leave(&mut self, kept: usize, steps: &mut Vec<Step>) {
+		while steps.len() > kept
+			&& let Some(mut step) = steps.pop()
+		{
+			self.relax(&mut step);
+
+			if step.clip.is_some() {
+				self.commands.push(Command::PopClip);
+				self.overlays.pop_clip();
+			}
+		}
+	}
+
+	/// 端より先へ引いた変形だけを終える。
+	fn relax(&mut self, step: &mut Step) {
+		if std::mem::take(&mut step.stretched) {
 			self.commands.push(Command::PopTransform);
 			self.overlays.pop_transform();
 		}
+	}
 
-		if let Some(clip) = clip {
-			self.scrollbars(id, node, clip.rect);
-			self.commands.push(Command::PopClip);
-			self.overlays.pop_clip();
+	/// 範囲の中で動いている要素のスクロールバーを、中身の手前に描く。
+	fn bars_within(&mut self, base: (NodeId, Point, Rect), steps: &mut Vec<Step>) {
+		let (tree, bars) = (self.tree, self.bars);
+
+		for target in bars.iter().map(Bar::target) {
+			let mut between: Vec<NodeId> = (tree.path(target))
+				.take_while(|id| !self.stacking.is_context(*id))
+				.collect();
+			let context = tree.path(target).nth(between.len());
+
+			if context != Some(base.0) {
+				continue;
+			}
+
+			between.reverse();
+			self.align(base, &between, steps);
+
+			if let Some(mut step) = steps.pop() {
+				self.relax(&mut step);
+
+				if let Some(clip) = step.clip {
+					self.scrollbars(target, &tree.nodes[&target], clip);
+				}
+
+				// 変形を終えたので、この後の段では開き直す。
+				steps.push(step);
+				self.leave(between.len(), steps);
+			}
 		}
 	}
 

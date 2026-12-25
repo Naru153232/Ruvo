@@ -17,7 +17,7 @@ import { Images } from "./images.js";
 import { call, encodeError } from "./script-host.js";
 import { WasmMemory } from "./wasm-memory.js";
 
-const SHAPE_LENGTH = 8;
+const SHAPE_LENGTH = 12;
 /**
  * Engine の記録を書く関数。番号は src/wasm/platform.rs と一致させること。
  *

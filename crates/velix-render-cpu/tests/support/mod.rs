@@ -46,10 +46,7 @@ pub fn scene(scale: f32, commands: Vec<Command>) -> Scene {
 
 /// 角の半径がすべて同じ四角形を作る。
 pub fn rounded(x: f32, y: f32, width: f32, height: f32, radius: f32) -> RoundedRect {
-	RoundedRect {
-		rect: Rect::new(x, y, width, height),
-		radii: [radius; 4],
-	}
+	RoundedRect::even(Rect::new(x, y, width, height), radius)
 }
 
 /// 1色で塗る。
@@ -94,7 +91,10 @@ fn shapes() -> Vec<Command> {
 	];
 	let mut mixed = rounded(58.5, 8.25, 40.0, 30.0, 0.0);
 
-	mixed.radii = [2.0, 8.0, 14.0, 0.0];
+	mixed.radii = [2.0, 8.0, 14.0, 0.0].map(|radius| Size {
+		width: radius,
+		height: radius,
+	});
 	vec![
 		fill(Rect::new(8.0, 8.0, 40.0, 30.0), navy),
 		fill(mixed, orange),

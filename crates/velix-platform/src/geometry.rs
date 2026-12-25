@@ -29,11 +29,11 @@ pub struct Insets {
 	pub left: f32,
 }
 
-/// 角丸の四角形。半径は左上から時計回り。
+/// 角丸の四角形。半径は左上から時計回りで、角ごとに横と縦の長さを持つ。
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct RoundedRect {
 	pub rect: Rect,
-	pub radii: [f32; 4],
+	pub radii: [Size; 4],
 }
 
 /// sRGBの色。各成分は0から1で、アルファは乗算していない。
@@ -113,8 +113,48 @@ impl From<Rect> for RoundedRect {
 	fn from(rect: Rect) -> Self {
 		Self {
 			rect,
-			radii: [0.0; 4],
+			radii: [Size::default(); 4],
 		}
+	}
+}
+
+impl RoundedRect {
+	/// すべての角を、同じ半径の円の弧にする。
+	pub fn even(rect: Rect, radius: f32) -> Self {
+		let radius = Size {
+			width: radius,
+			height: radius,
+		};
+
+		Self {
+			rect,
+			radii: [radius; 4],
+		}
+	}
+
+	/// 隣り合う角の弧が重ならないように、すべての半径を同じ割合で縮める。
+	pub fn fitted(mut self) -> Self {
+		let [a, b, c, d] = self.radii;
+		let Rect { width, height, .. } = self.rect;
+		let fit = |sum: f32, side: f32| if sum > side { side / sum } else { 1.0 };
+		let factor = fit(a.width + b.width, width)
+			.min(fit(b.height + c.height, height))
+			.min(fit(c.width + d.width, width))
+			.min(fit(d.height + a.height, height));
+
+		if factor < 1.0 {
+			self.radii = self.radii.map(|radius| Size {
+				width: radius.width * factor,
+				height: radius.height * factor,
+			});
+		}
+
+		self
+	}
+
+	/// 角が1つも丸くないかを返す。
+	pub fn is_sharp(&self) -> bool {
+		(self.radii.iter()).all(|radius| radius.width <= 0.0 || radius.height <= 0.0)
 	}
 }
 

@@ -14,7 +14,6 @@ use std::sync::Arc;
 use velix_platform::{
 	Brush, Color, Command, FillRule, Filter, GlyphRun, ImageId, RoundedRect, Scene,
 };
-use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
 use vello_cpu::{
@@ -31,6 +30,10 @@ use shapes::{
 	vector_path,
 };
 
+/// `vello_cpu` のぼかした四角形に渡す、標準偏差に対する倍率。
+///
+/// 辺の濃さを `erf(距離 / σ√2)` でなく `erf(距離 / σ)` で求めるので、渡す前に補う。
+const SHADOW_SCALE: f32 = std::f32::consts::SQRT_2;
 /// 1画素のバイト数。
 const PIXEL: usize = 4;
 
@@ -598,7 +601,7 @@ impl CpuRenderer {
 			Command::Fill { shape, brush } => {
 				set_brush(context, brush);
 
-				match shape.radii == [0.0; 4] {
+				match shape.is_sharp() {
 					true => context.fill_rect(&rect(shape.rect)),
 					false => context.fill_path(&path(shape)),
 				}
@@ -610,10 +613,12 @@ impl CpuRenderer {
 				inner,
 				color: paint,
 			} => {
+				// 内側を逆向きにたどって引く。偶奇の規則では、幅のない辺で重なる縁に線が残る。
 				let mut ring = path(outer);
 
-				ring.extend(path(inner));
-				self.fill_even_odd(&ring, color(*paint));
+				ring.extend(path(inner).reverse_subpaths());
+				context.set_paint(color(*paint));
+				context.fill_path(&ring);
 			}
 			Command::Quad {
 				points,
@@ -650,15 +655,29 @@ impl CpuRenderer {
 			} => {
 				let deviation = blur / 2.0;
 				let area = shadow_path(shape, deviation, cutout.as_ref());
-				let radius = shape.radii.into_iter().fold(0.0, f32::max);
 
 				context.set_paint(color(*paint));
 				context.set_fill_rule(Fill::EvenOdd);
+
+				// ぼかさない影は、形のとおりに塗る。
+				if deviation <= 0.0 {
+					context.push_clip_path(&area);
+					context.set_fill_rule(Fill::NonZero);
+					context.fill_path(&path(shape));
+					context.pop_clip();
+					return;
+				}
+
+				// ぼかす関数は半径を1つしか取れないので、最も大きい角に合わせる。
+				let radius = (shape.fitted().radii.iter())
+					.map(|radius| radius.width.min(radius.height))
+					.fold(0.0, f32::max);
+
 				context.fill_blurred_rounded_rect_in(
 					&area,
 					&rect(shape.rect),
 					radius,
-					deviation.max(0.01),
+					deviation * SHADOW_SCALE,
 					false,
 				);
 				context.set_fill_rule(Fill::NonZero);
@@ -691,7 +710,7 @@ impl CpuRenderer {
 					context.reset_paint_transform();
 				}
 			}
-			Command::PushClip(shape) => match shape.radii == [0.0; 4] {
+			Command::PushClip(shape) => match shape.is_sharp() {
 				true => context.push_clip_rect(&rect(shape.rect)),
 				false => {
 					let transform = transforms.last().copied().unwrap_or_default();
@@ -726,14 +745,6 @@ impl CpuRenderer {
 		let last = transforms.last().copied().unwrap_or_default();
 
 		self.context.set_transform(last);
-	}
-
-	/// 重なった部分を抜いて塗る。
-	fn fill_even_odd(&mut self, path: &vello_cpu::kurbo::BezPath, color: AlphaColor<Srgb>) {
-		self.context.set_paint(color);
-		self.context.set_fill_rule(Fill::EvenOdd);
-		self.context.fill_path(path);
-		self.context.set_fill_rule(Fill::NonZero);
 	}
 
 	/// 字形を描く。

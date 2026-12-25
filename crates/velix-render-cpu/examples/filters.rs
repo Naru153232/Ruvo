@@ -24,15 +24,7 @@ const BLACK: Color = Color {
 
 /// 角の丸くない四角形を作る。
 fn square(x: f32, y: f32, width: f32, height: f32) -> RoundedRect {
-	RoundedRect {
-		rect: Rect {
-			x,
-			y,
-			width,
-			height,
-		},
-		radii: [0.0; 4],
-	}
+	Rect::new(x, y, width, height).into()
 }
 
 /// 単色で塗る命令を作る。

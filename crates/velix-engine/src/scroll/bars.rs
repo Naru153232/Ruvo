@@ -40,6 +40,11 @@ pub struct Bar {
 }
 
 impl Bar {
+	/// バーを出している要素を返す。
+	pub fn target(&self) -> NodeId {
+		self.target
+	}
+
 	/// 消えている途中かを返す。
 	pub(super) fn is_fading(&self) -> bool {
 		self.fading
@@ -170,10 +175,7 @@ impl Painter<'_> {
 
 		color.a *= alpha;
 		self.commands.push(Command::Fill {
-			shape: RoundedRect {
-				rect,
-				radii: [THICKNESS / 2.0; 4],
-			},
+			shape: RoundedRect::even(rect, THICKNESS / 2.0),
 			brush: Brush::Solid(color),
 		});
 	}

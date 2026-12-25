@@ -245,6 +245,7 @@ fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 		"scale" => scale;
 		"transform-origin" => origin;
 		"z-index" => z_index;
+		"-velix-top-layer" => top_layer;
 		"text-overflow" => ellipsis;
 		"object-fit" => object_fit;
 	})

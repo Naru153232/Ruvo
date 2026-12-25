@@ -323,10 +323,10 @@ fn rounded(x: f32, y: f32, width: f32, height: f32, radius: f32) -> Result<Round
 	let (width, height) = (length("width", width)?, length("height", height)?);
 	let radius = length("radius", radius)?.min(width.min(height) / 2.0);
 
-	Ok(RoundedRect {
-		rect: Rect::new(at.x, at.y, width, height),
-		radii: [radius; 4],
-	})
+	Ok(RoundedRect::even(
+		Rect::new(at.x, at.y, width, height),
+		radius,
+	))
 }
 
 /// 座標を検証する。

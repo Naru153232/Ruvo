@@ -333,7 +333,20 @@ fn flatten(shape: &RoundedRect) -> Shape {
 	let RoundedRect { rect, radii } = shape;
 	let [a, b, c, d] = *radii;
 
-	[rect.x, rect.y, rect.width, rect.height, a, b, c, d]
+	[
+		rect.x,
+		rect.y,
+		rect.width,
+		rect.height,
+		a.width,
+		a.height,
+		b.width,
+		b.height,
+		c.width,
+		c.height,
+		d.width,
+		d.height,
+	]
 }
 
 /// 色を 0xRRGGBBAA に詰める。

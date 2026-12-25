@@ -45,7 +45,9 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `justify-content` と `align-content` の `start` `end` は並びを逆にしても変わらず、`flex-start` `flex-end` は並びの向きに従う。`left` `right` は `justify-content` だけで使え、縦の並びでは `start` と同じ |
 | 部分対応 | `flex-wrap: wrap-reverse` の `align-items` と `align-self` は、`start` `end` を `flex-start` `flex-end` と同じに扱う |
 | 対応 | `margin: auto`。`display: block` の中では、ブロックの子の左右だけが余りを分け、上下と `inline-block` などの子では 0 になる |
-| 対応 | `border*`(実線だけ。`border-style` を書かない枠線は描かない)、`border-radius` `outline` `outline-width` `outline-style` `outline-color` `outline-offset` `opacity` `z-index` `object-fit` `box-shadow` |
+| 対応 | `border*`(実線だけ。`border-style` を書かない枠線は描かない)、`outline` `outline-width` `outline-style` `outline-color` `outline-offset` `opacity` `object-fit` `box-shadow` |
+| 対応 | 重なり順。`z-index` は位置を指定した要素と flex / grid の子に効く。`opacity` `transform` `filter` `backdrop-filter` `z-index` などが作る範囲の中で比べ、`order` も反映する |
+| 部分対応 | `border-radius` の `%` は縦横別に決まり、正方形でない要素の `50%` はだ円になる。`40px / 10px` のように縦横を分けた書き方は未対応。ぼかした影は、最も大きい角の半径をすべての角に使う（Web を除く） |
 | 対応 | `color` `font-family` `font-size` `font-weight` `font-style` `letter-spacing` `line-height` `text-align` `white-space` `text-overflow` |
 | 対応 | `cursor` `visibility` `pointer-events` `transform-origin` |
 | 部分対応 | `user-select` は `auto` `text` `none`。子に継承し、段落の途中の `none` は見た目では選べるがコピーには含めない |
@@ -54,12 +56,12 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 未対応 | Grid の `subgrid` |
 | 部分対応 | Grid の線の番号と `span` は 1000 まで。絶対配置の子の `grid-column` と `grid-row` は無視する |
 | 部分対応 | `display` は `flex` `grid` `block` `none` と `inline` `inline-block` `inline-flex` `inline-grid`（制限は上の行を参照） |
-| 部分対応 | `position` は `static` `relative` `absolute` `fixed`。`sticky` は下の行を参照 |
+| 部分対応 | `position` は `static` `relative` `absolute` `fixed`。`sticky` は上の表を参照。`fixed` は、`transform` か `filter` のある祖先があれば、画面でなくその祖先を基準にする。`position` のない親の `overflow: hidden` は、CSS と違い、中の `absolute` も切り抜く |
 | 部分対応 | `overflow` は `auto` は `scroll` と同じ。スクロールバーは描かない |
-| 部分対応 | `background` は 1つの色か `linear-gradient()`。位置は `%` だけで、負の値や 100% を超える値も使える。画像は未対応 |
-| 部分対応 | `transform` は 2 次元だけ |
+| 部分対応 | `background` は 1つの色か `linear-gradient()`。位置は `%` だけで、負の値や 100% を超える値も使える。画像は未対応。枠線の内側を基準にし、枠線の下では繰り返す |
+| 部分対応 | `transform` は 2 次元だけ。種類の違う変形の間のアニメーションは、行列を分けて求める |
 | 部分対応 | `text-decoration` は `underline` と `line-through`。色と種類は未対応 |
-| 対応 | `transition` `animation` と、個別の `transition-*` `animation-*`。`steps()` は `jump-start` `jump-end` `jump-none` `jump-both` に対応。`linear()` は未対応。`translate` `rotate` `scale` は平面の変形だけ |
+| 対応 | `transition` `animation` と、個別の `transition-*` `animation-*`。`steps()` は `jump-start` `jump-end` `jump-none` `jump-both` に対応。`linear()` は未対応。`translate` `rotate` `scale` は平面の変形だけ。`!important` の宣言はアニメーションに勝ち、`@keyframes` の中の `!important` は無視する |
 | 未対応 | `float` `clip-path` `mask` `text-shadow` `text-transform` `border-style` の破線 |
 
 `import` した `.ttf`、`.otf`、`.ttc` は、フォントの中の書体名を `font-family` に書いて使う。複数の書体をまとめた `.ttc` は、ブラウザが読めないため Web では使えない。
