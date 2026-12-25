@@ -91,13 +91,13 @@ declare var performance: Performance;
 declare function setTimeout<T extends unknown[]>(
 	callback: (...values: T) => void,
 	delay?: number,
-	...values: T
+	...values: Partial<T>
 ): number;
 /** 繰り返しの呼び出しを予約する。 */
 declare function setInterval<T extends unknown[]>(
 	callback: (...values: T) => void,
 	delay?: number,
-	...values: T
+	...values: Partial<T>
 ): number;
 /** タイマーを停止する。 */
 declare function clearTimeout(id: number): void;
