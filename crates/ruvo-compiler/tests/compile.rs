@@ -68,13 +68,16 @@ fn first_build_sends_reachable_modules_styles_and_sdk() {
 	let mut ids = module_ids(&u);
 
 	ids.sort();
+	// SDK の名前がアプリのパスより前に並ぶこともあるので、並び順で分けずに選び分ける。
+	let (app_ids, sdk_ids): (Vec<&str>, Vec<&str>) =
+		ids.iter().partition(|id| id.starts_with("src/"));
 	assert_eq!(
-		ids[..3],
+		app_ids,
 		["src/App.tsx", "src/main.tsx", "src/util/index.ts"]
 	);
 	// 残りは SDK のモジュール。
 	assert!(
-		ids[3..]
+		sdk_ids
 			.iter()
 			.all(|id| *id == "ruvo" || id.starts_with("ruvo/")),
 		"{ids:?}"

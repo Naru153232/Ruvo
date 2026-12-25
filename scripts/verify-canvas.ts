@@ -50,7 +50,8 @@ function createContext(calls: Call[], canvas: object): object {
 				calls.push([name, ...args]);
 
 				if (name === "getTransform") {
-					return "matrix";
+					// 描画は位置の項目を書き換えるので、文字列ではなくオブジェクトを返す。
+					return { e: 0, f: 0 };
 				}
 
 				if (name.startsWith("create")) {

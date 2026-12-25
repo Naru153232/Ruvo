@@ -9,9 +9,12 @@ fn load(extension: &str, source: &str) -> Result<NativeSource, String> {
 	let root = tempfile::tempdir().unwrap();
 	let id = format!("src/N.{extension}");
 
-	fs::create_dir(root.path().join("src")).unwrap();
-	fs::write(root.path().join(&id), source).unwrap();
-	NativeUnit::load(root.path(), &id)
+	// 実際の呼び出し元と同じく実体のパスを渡す。macOS の一時フォルダーはリンクの先にある。
+	let path = root.path().canonicalize().unwrap();
+
+	fs::create_dir(path.join("src")).unwrap();
+	fs::write(path.join(&id), source).unwrap();
+	NativeUnit::load(&path, &id)
 		.map(|mut unit| unit.sources.remove(0))
 		.map_err(|error| error.to_string())
 }
