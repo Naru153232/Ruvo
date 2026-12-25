@@ -4,6 +4,27 @@ TypeScript、TSX、CSS で書いた同じ画面を、macOS、iOS シミュレー
 
 表示の順序、レイアウト、描画命令と当たり判定は Rust が計算します。ネイティブのウィンドウには各 OS の API を使います。アプリの実行に npm パッケージは不要です。
 
+## クローンして始める
+
+Node.js 22.18 以上（npm を含む）と [rustup](https://rustup.rs) を入れてから、次を実行します。
+
+```sh
+git clone https://github.com/Naru153232/Velix.git
+cd Velix
+node scripts/install.ts
+```
+
+これで `velix` コマンドが使えるようになります。アプリを作りたい場所で実行してください。
+
+```sh
+mkdir my-app
+cd my-app
+velix init
+velix dev web
+```
+
+`velix init` は今いるフォルダーにアプリを作ります。`src`、`types`、`tsconfig.json`、`package.json` が既にある場合は止まります。CLI はクローンしたソースを使うので、`Velix` フォルダーは消さないでください。更新は `git pull` の後に `node scripts/install.ts` をもう一度実行します。
+
 ## カウンターを動かす
 
 Mac でこのリポジトリを開き、[rustup](https://rustup.rs)（Rust の版は `rust-toolchain.toml` で固定しています）、Node.js と npm、Xcode のコマンドラインツールが使えることを確認します。開発時の動作確認には Node.js 24 を使っています。

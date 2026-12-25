@@ -4,6 +4,8 @@
 
 リポジトリのルートで以下を実行します。Rust は [rustup](https://rustup.rs) で導入します。このリポジトリは [`rust-toolchain.toml`](../../rust-toolchain.toml) で版と対象ターゲットを固定しているため、最初の `cargo` の実行時に自動で取得します。Node.js 24 と npm は型検査と SDK 開発に使います。
 
+まとめて入れる場合は `node scripts/install.ts` を実行します。下の `npm ci` と `cargo install` を順に実行します。
+
 ```sh
 rustc --version
 cargo --version
