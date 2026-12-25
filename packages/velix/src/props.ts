@@ -8,6 +8,8 @@ const UNITLESS = new Set([
 	"flex",
 	"flex-grow",
 	"flex-shrink",
+	"fill-opacity",
+	"flood-opacity",
 	"font-weight",
 	"grid-area",
 	"grid-column",
@@ -20,6 +22,9 @@ const UNITLESS = new Set([
 	"opacity",
 	"order",
 	"scale",
+	"stop-opacity",
+	"stroke-miterlimit",
+	"stroke-opacity",
 	"z-index",
 ]);
 
