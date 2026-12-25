@@ -4,7 +4,8 @@ import { useViewport } from "ruvo/app";
 import { Platform } from "ruvo/environment";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
-import { router } from "ruvo/router";
+import { declareTabs, router } from "ruvo/router";
+import { useLayoutEffect, useState } from "ruvo/state";
 
 export type BottomTabItem = {
 	/** Router と連携するときはタブの開始パス。`value` を指定するときは好きな値。 */
@@ -77,9 +78,18 @@ function tab(item: BottomTabItem, state: BottomTabState, custom?: BottomTabsProp
 
 /** 選んでいるタブと、押したときの処理を作る。`NativeBottomTabs` と共有する。 */
 export function useBottomTabs(
+	items: readonly BottomTabItem[],
 	value: string | undefined, onChange: ((value: string) => void) | undefined,
 ): { selected: string | undefined; press: (next: string) => void } {
 	const selected = value ?? router.tab;
+	const [paths] = useState<string[]>(() => []);
+
+	// 起動時のリンクは Router が結び付くときに届く。それは子の処理で先に動くので、描く間に知らせる。
+	paths.splice(0, paths.length, ...(value === undefined ? items.map((item) => item.value) : []));
+
+	const forget = declareTabs(paths);
+
+	useLayoutEffect(() => () => forget(), []);
 
 	/** 選び直したときは、そのタブの最初の画面に戻る。 */
 	const press = (next: string): void => {
@@ -104,7 +114,7 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		children, class: given, className, ...rest
 	} = props;
 	const viewport = useViewport();
-	const { selected, press } = useBottomTabs(value, onChange);
+	const { selected, press } = useBottomTabs(items, value, onChange);
 	const states = items.map((item) => ({
 		selected: item.value === selected,
 		press: () => press(item.value),

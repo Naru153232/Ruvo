@@ -45,6 +45,32 @@ type Session = {
 /** 表示中の Router。先に描かれた部品も、表示が確定した時点でパスを読み直せるようにする。 */
 const active = state<Session | undefined>(undefined);
 
+/** 下タブが持つ開始パス。表示中の下タブごとに一つ入る。 */
+const tabBars = new Set<readonly string[]>();
+
+/**
+ * 下タブの開始パスを知らせる。リンクや `push` でそのパスへ移ると、画面を積まずにタブを切り替える。
+ * 戻り値で解除する。`ruvo/bottom-tabs` が使う。
+ */
+export function declareTabs(paths: readonly string[]): () => void {
+	tabBars.add(paths);
+	return () => {
+		tabBars.delete(paths);
+	};
+}
+
+/** `path` がタブの開始パスか。 */
+function isTab(path: string): boolean {
+	return [...tabBars].some((paths) => paths.includes(path));
+}
+
+/** タブを選び、その最初の画面まで戻した履歴を返す。 */
+function openTab(nav: Navigation, path: string): Navigation {
+	const selected = navigate(nav, "select", path);
+
+	return back(selected, stack(selected).length - 1);
+}
+
 /** マウントされていない画面に対する操作を明示的に知らせる。 */
 function session(): Session {
 	if (!active.value) {
@@ -76,13 +102,14 @@ function move(action: Action, path: string, params?: Readonly<Record<string, str
 		}
 
 		const before = owner.nav.value;
-		const next = navigate(before, action, target.path);
+		const toTab = (action === "push" || action === "replace") && isTab(target.path);
+		const next = toTab ? openTab(before, target.path) : navigate(before, action, target.path);
 
 		if (before === next) {
 			return;
 		}
 
-		const mode = action === "select" ? "reset" : action === "replace" ? "replace" : "push";
+		const mode = action === "select" || toTab ? "reset" : action === "replace" ? "replace" : "push";
 
 		owner.web?.write(next, mode);
 		owner.nav.value = next;
@@ -261,7 +288,8 @@ function showLink(owner: Session, path: string): void {
 
 	if (shown.path !== path) {
 		move(shown.key === owner.linked || isFull(nav) ? "replace" : "push", path);
-		owner.linked = top(owner.nav.value).key;
+		// タブの画面は、次のリンクで置き換えない。
+		owner.linked = isTab(path) ? undefined : top(owner.nav.value).key;
 	}
 }
 

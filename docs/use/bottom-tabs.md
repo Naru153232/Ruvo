@@ -31,6 +31,7 @@ export default function App() {
 
 - `value` はタブの最初の画面のパスです。タブごとに画面の履歴を持ちます。
 - 選んでいるタブをもう一度押すと、そのタブの最初の画面に戻ります。
+- タブの開始パスへリンクや `router.push`、`router.replace` で移ると、画面を積まずにそのタブの最初の画面を選びます。
 - `value` と `onChange` を BottomTabs に指定すると、Router を使わずに自分で切り替えられます。
 - `icon` と `selectedIcon` には `import` した画像を、`badge` には数か短い文字を指定します。
 - 下の余白(ホームバー)は自動で避けます。キーボードの表示中はバーを隠します。

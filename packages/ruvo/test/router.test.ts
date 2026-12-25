@@ -288,3 +288,32 @@ test("画面の最初の useEffect から、ほかの画面に遷移できる", 
 	}));
 	assert.equal(router.current, "/home");
 });
+
+test("タブの開始パスへの push とリンクは、画面を積まずにタブを切り替える", async () => {
+	const { BottomTabs } = await import("ruvo/bottom-tabs");
+
+	render(jsx(BottomTabs, {
+		items: [{ value: "/", label: "a" }, { value: "/notes", label: "b" }],
+		children: app(),
+	}));
+	router.push("/edit");
+	router.push("/notes");
+	assert.equal(router.tab, "/notes");
+	assert.equal(router.canGoBack, false);
+	assert.equal(router.open("ruvo://library/"), true);
+	assert.equal(router.tab, "/");
+	assert.equal(router.current, "/");
+});
+
+test("起動時のリンクがタブの開始パスなら、そのタブを選ぶ", async () => {
+	const { BottomTabs } = await import("ruvo/bottom-tabs");
+	const { runtime } = await import("ruvo/runtime");
+
+	runtime.link = "ruvo://library/notes";
+	render(jsx(BottomTabs, {
+		items: [{ value: "/", label: "a" }, { value: "/notes", label: "b" }],
+		children: app(),
+	}));
+	assert.equal(router.tab, "/notes");
+	assert.equal(router.current, "/notes");
+});
