@@ -3,6 +3,7 @@
 mod border;
 pub(crate) mod boxes;
 mod canvas;
+mod glass;
 mod overlay;
 pub(crate) mod stacking;
 mod visible;
@@ -51,8 +52,8 @@ pub struct Painter<'a> {
 	pub native_glass: bool,
 	/// OS のガラスにしている要素。この中のガラスは入れ子にせず、Ruvo が描く。
 	pub glass: Option<NodeId>,
-	/// 最初の OS のガラスより後の命令の始まり。これより後は手前の面に描く。
-	pub split: Option<usize>,
+	/// OS のガラスより下と手前への、命令の振り分け。
+	pub layers: glass::Layers,
 }
 
 /// 中身を描いている要素。範囲を作る要素から、内側へ順に積む。
@@ -101,28 +102,6 @@ fn tint(command: &mut Command, color: Color) {
 	}
 }
 
-/// `at` より前で開いたままの `Push*` と、それを閉じる命令を返す。
-fn open_at(commands: &[Command]) -> (Vec<Command>, Vec<Command>) {
-	let mut open = Vec::new();
-
-	for command in commands {
-		match command {
-			Command::PushClip(_) => open.push((command.clone(), Command::PopClip)),
-			Command::PushOpacity(_) => open.push((command.clone(), Command::PopOpacity)),
-			Command::PushFilter(_) => open.push((command.clone(), Command::PopFilter)),
-			Command::PushTransform(_) => open.push((command.clone(), Command::PopTransform)),
-			Command::PopClip | Command::PopOpacity | Command::PopFilter | Command::PopTransform => {
-				open.pop();
-			}
-			_ => {}
-		}
-	}
-
-	let closing = open.iter().rev().map(|(_, pop)| pop.clone()).collect();
-
-	(open.into_iter().map(|(push, _)| push).collect(), closing)
-}
-
 /// 画面全体の描画命令と、描画面の上に重ねる表示を作る。OS のガラスがあれば、その手前に描く
 /// 命令を3つ目に分けて返す。
 pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<ruvo_platform::Overlay>, Vec<Command>) {
@@ -139,16 +118,9 @@ pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<ruvo_platform::Overlay>, V
 		painter.node(root, Point::default(), None);
 	}
 
-	let mut top = Vec::new();
+	painter.layers.route(&painter.commands, false);
 
-	if let Some(split) = painter.split {
-		let (mut open, closing) = open_at(&painter.commands[..split]);
-
-		open.extend(painter.commands.drain(split..));
-		painter.commands.extend(closing);
-		top = open;
-	}
-
+	let (commands, top) = std::mem::take(&mut painter.layers).finish();
 	let scene = Scene {
 		size: Size {
 			width: painter.viewport.width,
@@ -156,7 +128,7 @@ pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<ruvo_platform::Overlay>, V
 		},
 		scale: painter.viewport.scale,
 		background,
-		commands: painter.commands,
+		commands,
 	};
 
 	(scene, painter.overlays.finish(), top)
@@ -210,6 +182,7 @@ impl Painter<'_> {
 		self.contents(id, node, &style, rect, frame);
 
 		if is_glass {
+			self.layers.route(&self.commands, true);
 			self.glass = None;
 		}
 
@@ -228,7 +201,9 @@ impl Painter<'_> {
 		}
 	}
 
-	/// `data-glass` を持つ要素を OS のガラスにする。ここから後の命令は手前の面に分ける。
+	/// `data-glass` を持つ要素を OS のガラスにする。
+	///
+	/// 手前の面に描いたものに重なるガラスは、順番が崩れるので Ruvo が描く。
 	fn glass(&mut self, id: NodeId, node: &Node, style: &Style, rect: Rect) -> bool {
 		if !self.native_glass || self.glass.is_some() || style.text.hidden {
 			return false;
@@ -241,6 +216,14 @@ impl Painter<'_> {
 			return false;
 		};
 		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
+		self.layers.route(&self.commands, false);
+
+		let shown = self.overlays.shown(rect, screen);
+
+		if shown.width <= 0.0 || shown.height <= 0.0 || self.layers.overlaps(&shown) {
+			return false;
+		}
+
 		let content = ruvo_platform::OverlayContent::Glass {
 			clear: variant == "clear",
 			tint: element.text("data-tint").map(|_| style.paint.background),
@@ -251,8 +234,8 @@ impl Painter<'_> {
 			return false;
 		}
 
+		self.layers.claim(shown);
 		self.glass = Some(id);
-		self.split.get_or_insert(self.commands.len());
 		true
 	}
 

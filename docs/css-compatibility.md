@@ -21,6 +21,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `@keyframes`、`!important`、詳細度、継承、`var()` と独自プロパティ |
 | 部分対応 | ファイル冒頭の条件を付けないローカル CSS の `@import` をコンパイラが展開する。外部 URL や CSS Modules の読み込みには使えない |
 | 未対応 | 擬似要素、`[name^=]` などの部分一致、`@font-face` `@layer` |
+| 未対応 | `accent-color`。部品の色は `.ruvo-checked > .ruvo-switch-mark` などの CSS で変える |
 
 ## 値
 

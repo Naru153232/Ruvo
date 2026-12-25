@@ -357,6 +357,11 @@ fn place(shown: &Shown, overlay: &Overlay) {
 		frame.height,
 	);
 
+	// ガラスは自分の影を枠の外に描く。全体が見えるときに切り抜くと、角に影が四角く残る。
+	if matches!(shown.content, Content::Glass { .. }) {
+		shown.clip.setClipsToBounds(clip != frame);
+	}
+
 	shown.clip.setHidden(!overlay.visible);
 	shown.clip.setFrame(cg_rect(clip));
 

@@ -229,3 +229,32 @@ fn native_glass_moves_the_content_to_the_top_layer() {
 
 	assert!(plain.engine.glass_layer().is_none());
 }
+
+/// 後のガラスの背景は、下の面に残る。重なるガラスは Ruvo が描く。
+#[test]
+fn a_later_glass_keeps_its_background_below() {
+	let ops = "['create',1,'view'],['root',1],\
+		['create',2,'view'],['prop',2,'class','g'],['prop',2,'data-glass','regular'],\
+		['insert',1,2,null],\
+		['create',3,'view'],['prop',3,'class','card'],['insert',1,3,null],\
+		['create',4,'view'],['prop',4,'class','g'],['prop',4,'data-glass','regular'],\
+		['insert',3,4,null],\
+		['create',5,'view'],['prop',5,'class','a'],['insert',4,5,null]";
+	let css = ".g{height:60px}.card{background:blue}.a{height:20px;background:red}";
+	let code = format!("globalThis.__ruvo.commit([{ops}]);");
+	let mut app = App::new();
+
+	app.record.borrow_mut().glass = true;
+	app.update(vec![common::module("src/App.tsx", &code)], css);
+
+	let fills = |commands: &[Command]| {
+		commands
+			.iter()
+			.filter(|command| matches!(command, Command::Fill { .. }))
+			.count()
+	};
+	let top = fills(&app.engine.glass_layer().expect("手前の面").commands);
+	let main = fills(&app.engine.frame().commands);
+
+	assert_eq!((main, top), (1, 1));
+}
