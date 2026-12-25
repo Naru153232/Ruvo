@@ -68,6 +68,18 @@ impl Sandbox {
 		success(&sandbox.ruvo(&["init", app.to_str().unwrap()]));
 		sandbox.write("src/App.tsx", APP);
 		sandbox.write("src/App.css", ".screen { gap: 4px; }\n");
+
+		// init は npm install をしないので、型検査が読む SDK はリポジトリから写す。
+		for entry in fs::read_dir(source().join("packages/ruvo/src")).unwrap() {
+			let entry = entry.unwrap();
+
+			if entry.file_type().unwrap().is_file() {
+				let name = entry.file_name().into_string().unwrap();
+				let text = fs::read_to_string(entry.path()).unwrap();
+
+				sandbox.write(&format!("node_modules/ruvo/src/{name}"), &text);
+			}
+		}
 		sandbox.write(
 			"node_modules/sample/package.json",
 			r#"{"name":"sample","type":"module","main":"index.js","types":"index.d.ts"}"#,
@@ -103,6 +115,7 @@ impl Sandbox {
 			.args(args)
 			.env("RUVO_SOURCE", source())
 			.env("RUVO_LANG", "ja")
+			.env("RUVO_NO_INSTALL", "1")
 			.env("RUVO_HOME", self.dir.path().join("home"))
 			.output()
 			.unwrap()

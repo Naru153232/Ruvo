@@ -20,6 +20,6 @@ npm に公開する単位を 1 フォルダーずつ置きます。Rust の本�
 | `@ruvodev/source` | ホストのビルドに使う Rust と SDK のソース（git 管理のファイルだけ、テストは除く）。MIT |
 | `@ruvodev/cli-<OS>-<CPU>` | ビルド済みの本体。macOS、Linux、Windows の x64 と arm64 を Mac で作る |
 
-`ruvo init` で作るアプリは `"ruvo": "npm:@ruvodev/core@<版>"` に依存します。CLI は公開前や `npm install` の前でも動くように、同じ中身を `node_modules/ruvo` に自分で置きます。
+`ruvo init` で作るアプリは `"ruvo": "npm:@ruvodev/core@latest"` に依存します。`init` はインストールせず、`npm install` か最初の `ruvo dev` などで入ります。
 
 `create-ruvo` はまだ公開しません（`"private": true`）。

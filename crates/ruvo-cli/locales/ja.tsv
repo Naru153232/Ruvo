@@ -256,7 +256,7 @@ Specify an existing directory	既存のディレクトリを指定してくだ�
 Specify a directory	ディレクトリを指定してください
 {} already exists. Existing files are not overwritten	{name} は既にあります。既存のファイルは上書きしません
 Created {}.	{} を作成しました。
-Next, go to {} and run ruvo check and ruvo dev {}.	次は {} に移動し、ruvo check と ruvo dev {target} を実行します。
+Next, go to {} and run ruvo dev {}. Dependencies are installed on the first run.	次は {} に移動し、ruvo dev {target} を実行します。依存は最初の実行で自動的に入ります。
 Specify the app directory	アプリのディレクトリを指定してください
 {} does not exist. Point --root to the app	{} がありません。--root でアプリを指定してください
 Cannot start TypeScript. Check Node.js and npm install	TypeScript を起動できません。Node.js と npm install を確認してください
@@ -414,7 +414,6 @@ Keep the latest of each build type and list older ones as candidates (default 10
 Target total size of hosts after cleanup. 0 still keeps the latest of each type	整理後のホスト合計の目標値。0 でも種類ごとの最新は残す
 Recompute candidates and actually delete old hosts that pass verification	候補を再計算し、検査に合格した古いホストを実際に削除する
 Output check results in a machine-readable form	検査結果を機械で処理できる形にする
-The npm build of ruvo has no Ruvo source. Pass --source or set RUVO_SOURCE	npm の ruvo には Ruvo のソースがありません。--source か RUVO_SOURCE で指定してください
 Approve installing missing tools without asking	足りないツールの導入を、確認せずに許可する
 Used for type checking and npm packages	型検査と npm のパッケージに使います
 Install Node.js 22 or later	Node.js 22 以上を導入してください
@@ -480,8 +479,6 @@ Use --format {} for local {} builds. Store AAB/IPA output and distribution certi
 --release produces aab for Android and ipa for iOS	--release の形式は Android が aab、iOS が ipa です
 tsconfig.json is missing. Point to a project created with ruvo init	tsconfig.json がありません。ruvo init で作成したプロジェクトを指定してください
 package.json does not depend on ruvo. Point to a project created with ruvo init	package.json の依存に ruvo がありません。ruvo init で作成したプロジェクトを指定してください
-A ruvo installed by npm is not replaced. Run npm install ruvo@npm:@ruvodev/core@{}	npm で入れた ruvo は置き換えません。npm install ruvo@npm:@ruvodev/core@{version} を実行してください
-Updated node_modules/ruvo to SDK {}. Also set ruvo in package.json to npm:@ruvodev/core@{}	node_modules/ruvo を SDK {version} に更新しました。package.json の ruvo も npm:@ruvodev/core@{version} にしてください
 Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {} • 音声 {} • 動画 {} • SVG {} • WebSocket {}
 Config values must be strings, numbers, booleans, arrays or objects	設定値には文字列、数値、真偽値、配列、オブジェクトを使用してください
 url(\"{}\") cannot be loaded. Write a path relative to the CSS file	url(\"{specifier}\") は読み込めません。CSS ファイルからの相対パスで書いてください
@@ -489,7 +486,7 @@ accessor fields are not supported. Write get and set	accessor フィールドに
 using declarations are not supported. Clean up with try and finally	using 宣言には対応していません。try と finally で片付けてください
 {} must be a UI component in every language, or functions in every language	{} は、すべての言語で UI 部品にするか、すべて関数にしてください
 The callback of {} can receive only one value. Group them in a struct	{text} のコールバックが受け取る値は一つまでです。構造体にまとめてください
-Match the SDK of a generated project (node_modules/ruvo) to this CLI version	生成したプロジェクトの SDK（node_modules/ruvo）をこの CLI の版に合わせる
+Update the ruvo SDK of a generated project to the latest version	生成したプロジェクトの ruvo SDK を最新の版にする
 Device language	端末の言語
 Use your device's language for Ruvo?	Ruvo の表示を端末の言語に合わせますか?
 Yes	はい
@@ -556,3 +553,8 @@ size limits such as min-width	min-width などの大きさの範囲
 Missing separator	区切りがありません
 Ended in the middle of {}	{id} の途中で終わっています
 There is extra data	余分なデータがあります
+Updated ruvo to the latest SDK	ruvo を最新の SDK に更新しました
+Installing the dependencies of the app with {}	{name} でアプリの依存をインストールしています
+Cannot start {}. Install Node.js and try again	{name} を起動できません。Node.js を導入してから、もう一度実行してください
+{} failed. Check the messages above	{name} が失敗しました。上の表示を確認してください
+Downloading the Ruvo SDK {}	Ruvo SDK {version} を取得しています

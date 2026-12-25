@@ -118,7 +118,9 @@ fn common_checks(root: &Path, source: &Path) -> Vec<Check> {
 		Check::new(
 			"common",
 			"Ruvo SDK",
-			source.join("packages/ruvo/src/index.ts").is_file(),
+			// npm 版の本体は、ソースがなければ dev と build の前に取得する。
+			source.join("packages/ruvo/src/index.ts").is_file()
+				|| (source.as_os_str().is_empty() && option_env!("RUVO_DISTRIBUTION").is_some()),
 			"Includes the types and runtime code the app uses",
 			"Check RUVO_SOURCE",
 		),
@@ -149,7 +151,8 @@ fn common_checks(root: &Path, source: &Path) -> Vec<Check> {
 		Check::new(
 			"common",
 			"TypeScript",
-			has_typescript(root, source),
+			// package.json にあれば、最初の実行で入る。
+			has_typescript(root, source) || crate::deps::declares_typescript(root),
 			"Used for type checking in check and build",
 			"Run npm install in the app",
 		)

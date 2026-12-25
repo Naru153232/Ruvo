@@ -8,7 +8,7 @@
 |---|---|
 | `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo init my-app` を呼ぶ（npm への公開前は使えない） |
 | `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリ(TSX、CSS、SDK 型、厳格な tsconfig、package.json)を置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
-| `ruvo upgrade` | 生成記録と一致する SDK（`node_modules/ruvo`、以前のプロジェクトは `types/ruvo`）をこの CLI の版に合わせる。CLI 本体、`package.json`、アプリの実装は変更しない |
+| `ruvo upgrade` | アプリの `ruvo` を公開されている最新の版にする（以前のプロジェクトの `types/ruvo` はこの CLI の版にする）。アプリの実装は変更しない |
 | `ruvo version` | 実行中のバージョンを表示する |
 | `ruvo doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
 | `ruvo devices ios --json` | 端末名と識別子を列挙する。android では AVD 名、引数なしでは両方を調べる |
@@ -145,3 +145,7 @@ ruvo language ja     # auto、en、ja を直接指定する
 端末の言語は `LC_ALL`、`LC_MESSAGES`、OS の表示言語(macOS と Windows)、`LANG` の順に調べます。
 
 言語を足すには、`crates/ruvo-cli/locales/ja.tsv` を写して `<言語>.tsv` を作り、`crates/ruvo-cli/src/language.rs` の `Language` と `Choice` に追加します。
+
+## 依存の自動インストール
+
+`ruvo init` は `node_modules` を作らず、`package.json` に依存を書くだけです。`dev`、`build`、`check`、`lint`、`test`、`format`、`inspect`、`benchmark` は、足りない依存があると先にインストールします。ロックファイルに合わせて npm、bun、pnpm、yarn を使います。止めるときは `RUVO_NO_INSTALL=1` を指定します。npm 版の CLI に Ruvo のソースがない場合は、同じ版の `@ruvodev/source` を `~/.ruvo/sdk/` に取得します。

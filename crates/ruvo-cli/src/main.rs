@@ -7,6 +7,7 @@ mod args;
 mod branding;
 mod cache;
 mod config;
+mod deps;
 mod dev;
 mod devices;
 mod diagnostic;
@@ -81,13 +82,20 @@ fn run(cli: Cli) -> Result<()> {
 			None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
 		});
 	let yes = cli.yes;
+
+	// 型検査と起動の前に、アプリの npm の依存をそろえる。
+	if let Some(root) = cli.command.app_root() {
+		deps::ensure_installed(root)?;
+	}
 	// 雛形の生成と診断は、Rust やソースが未導入の状態でも実行できる。
 	// `needs` は、始める前に導入を尋ねる対象。JSON の出力中は尋ねないので空にする。
 	let build_env = |needs: Option<(&Path, &[Platform])>| -> Result<_> {
-		anyhow::ensure!(
-			!source.as_os_str().is_empty(),
-			"The npm build of ruvo has no Ruvo source. Pass --source or set RUVO_SOURCE"
-		);
+		// npm 版の本体にソースが渡されていなければ、同じ版を取得する。
+		let source = if source.as_os_str().is_empty() {
+			deps::sdk_source()?
+		} else {
+			source.clone()
+		};
 		let source = source
 			.canonicalize()
 			.with_context(|| format!("{} does not exist", source.display()))?;

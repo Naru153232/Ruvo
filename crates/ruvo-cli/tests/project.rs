@@ -10,6 +10,8 @@ fn run(dir: &Path, args: &[&str]) -> Output {
 		.current_dir(dir)
 		.env_remove("RUVO_SOURCE")
 		.env("RUVO_LANG", "ja")
+		// テストはネットワークを使わないので、npm の依存は入れない。
+		.env("RUVO_NO_INSTALL", "1")
 		.args(args)
 		.output()
 		.expect("CLI を起動できません")
@@ -29,8 +31,6 @@ fn template_is_portable_and_never_overwritten() {
 		"src/App.module.css",
 		"src/assets/logo.svg",
 		"src/assets/mascot.svg",
-		"node_modules/ruvo/src/index.ts",
-		"node_modules/ruvo/src/jsx-runtime.ts",
 	] {
 		assert!(root.join(file).is_file(), "{file}");
 	}
@@ -43,12 +43,6 @@ fn template_is_portable_and_never_overwritten() {
 	assert_eq!(config["compilerOptions"]["strict"], true);
 	assert_eq!(config["compilerOptions"]["resolveJsonModule"], true);
 	assert!(!root.join("src/ruvo.d.ts").exists());
-	let types = fs::read_to_string(root.join("node_modules/ruvo/src/env.d.ts")).unwrap();
-
-	for ext in ["png", "jpeg", "webp", "svg", "ttf", "otf"] {
-		assert!(types.contains(&format!("*.{ext}")));
-	}
-
 	let app = root.join("src/App.tsx");
 
 	assert_eq!(
@@ -153,7 +147,6 @@ fn init_preserves_existing_files() {
 	let first = run(root, &["init"]);
 
 	assert!(first.status.success(), "{first:?}");
-	assert!(root.join("node_modules/ruvo/src/config.ts").is_file());
 	assert!(root.join("src/App.tsx").is_file());
 	assert_eq!(
 		fs::read_to_string(root.join(".gitignore")).unwrap(),
@@ -215,49 +208,26 @@ fn configuration_precedes_launch() {
 	);
 }
 
-/// 仮置きの SDK は、package.json の別名の依存と同じ名前と版にする。
-/// 違うと init 直後の npm install が 404 で失敗する。
+/// init は node_modules を作らず、依存を package.json に書くだけにする。
 #[test]
-fn sdk_placeholder_matches_the_alias_dependency() {
+fn init_leaves_installation_to_npm() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path();
 
 	assert!(run(root, &["init"]).status.success());
-	let read = |file: &str| -> serde_json::Value {
-		serde_json::from_str(&fs::read_to_string(root.join(file)).unwrap()).unwrap()
-	};
-	let placeholder = read("node_modules/ruvo/package.json");
-	let dependency = read("package.json")["dependencies"]["ruvo"].clone();
+	assert!(!root.join("node_modules").exists());
+	let package: serde_json::Value =
+		serde_json::from_str(&fs::read_to_string(root.join("package.json")).unwrap()).unwrap();
 
-	assert_eq!(
-		dependency.as_str().unwrap(),
-		format!(
-			"npm:{}@{}",
-			placeholder["name"].as_str().unwrap(),
-			placeholder["version"].as_str().unwrap()
-		)
-	);
+	assert_eq!(package["dependencies"]["ruvo"], "npm:@ruvodev/core@latest");
 }
 
-/// SDK を更新しても src は維持し、生成後に人が手を入れた型の置換は止める。
+/// Ruvo のアプリではない場所は、upgrade で変えない。
 #[test]
-fn upgrade_only_generated_sdk() {
+fn upgrade_rejects_other_folders() {
 	let tmp = tempfile::tempdir().unwrap();
-	let root = tmp.path();
 
-	assert!(!run(root, &["upgrade"]).status.success());
-	assert!(run(root, &["init"]).status.success());
-	fs::write(root.join("src/App.tsx"), "アプリ側の編集").unwrap();
-	assert!(run(root, &["upgrade"]).status.success());
-	assert_eq!(
-		fs::read_to_string(root.join("src/App.tsx")).unwrap(),
-		"アプリ側の編集"
-	);
-	let sdk = root.join("node_modules/ruvo/src/index.ts");
-
-	fs::write(&sdk, "手元の型").unwrap();
-	assert!(!run(root, &["upgrade"]).status.success());
-	assert_eq!(fs::read_to_string(sdk).unwrap(), "手元の型");
+	assert!(!run(tmp.path(), &["upgrade"]).status.success());
 }
 
 /// 検査は書き込まず、整形は複数回実行しても結果が変わらない。構文エラー時は一括で中止する。

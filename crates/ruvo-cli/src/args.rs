@@ -3,7 +3,7 @@
 use crate::platform::{LaunchOptions, Platform};
 use crate::{cache, language, verification};
 use clap::{Parser, Subcommand};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// コマンドライン全体。
 #[derive(Parser)]
@@ -67,7 +67,7 @@ pub enum Command {
 		#[arg(long)]
 		check: bool,
 	},
-	/// Match the SDK of a generated project (node_modules/ruvo) to this CLI version
+	/// Update the ruvo SDK of a generated project to the latest version
 	Upgrade {
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
@@ -167,6 +167,21 @@ impl Command {
 			| Command::Build { json, .. } => !json,
 			Command::Test(test) => !test.json,
 			_ => true,
+		}
+	}
+
+	/// 実行の前に npm の依存が必要なコマンドなら、アプリの場所。
+	pub fn app_root(&self) -> Option<&Path> {
+		match self {
+			Command::Inspect { project, .. }
+			| Command::Benchmark { project, .. }
+			| Command::Lint { project, .. } => Some(&project.root),
+			Command::Test(test) => Some(&test.project.root),
+			Command::Check { root, .. }
+			| Command::Build { root, .. }
+			| Command::Dev { root, .. }
+			| Command::Format { root, .. } => Some(root),
+			_ => None,
 		}
 	}
 

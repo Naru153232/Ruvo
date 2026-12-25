@@ -1,5 +1,5 @@
 /**
- * npm の `ruvo` に入るファイルと、`ruvo init` が部品を node_modules に置くことを調べる。
+ * npm の `ruvo` に入るファイルと、最初の `ruvo check` が部品を node_modules に入れることを調べる。
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -40,8 +40,8 @@ try {
 		throw new Error("types フォルダーが作られています");
 	}
 
-	if (!existsSync(join(root, "node_modules/ruvo/src/index.ts"))) {
-		throw new Error("node_modules/ruvo がありません");
+	if (existsSync(join(root, "node_modules"))) {
+		throw new Error("init が node_modules を作っています");
 	}
 
 	const app = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
@@ -53,6 +53,10 @@ try {
 	}
 
 	run(root, "ruvo", "check");
+
+	if (!existsSync(join(root, "node_modules/ruvo/src/index.ts"))) {
+		throw new Error("node_modules/ruvo がありません");
+	}
 } finally {
 	rmSync(work, { recursive: true, force: true });
 }
