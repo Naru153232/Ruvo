@@ -111,6 +111,8 @@ export type EffectCell = {
 	cleanup: Cleanup;
 	/** 依存配列のない useEffect が、次の再実行で呼ぶ最新の関数。 */
 	latest?: () => Cleanup;
+	/** useLayoutEffect の入れ物か。後片付けも、ほかの effect より先に行う。 */
+	layout?: boolean;
 };
 export type Hooks = Map<string, StateCell | EffectCell>;
 
@@ -143,6 +145,8 @@ export type Runtime = {
 	rootKey?: number;
 	element: Child;
 	tree: Instance | null;
+	/** ルートの部品が要素一つを返さない間、全体を囲む要素の番号。 */
+	wrapper?: number | null;
 	/** コンポーネントの外側で読んだ状態を受け持つ範囲。 */
 	scope: Scope;
 	dirty: boolean;
@@ -202,13 +206,23 @@ export const runtime: Runtime = (host.__velixRuntime ??= {
 	states: new Map(),
 });
 
-/** 1 回の描画で集めるもの。描画に成功するまで、購読と画面には反映しない。 */
-export type Pass = {
-	ops: unknown[][];
-	effects: Array<() => void>;
-	/** `ref` に要素を渡す処理。effect より先に行う。 */
+/** 描画の後に行う処理の段階。React と同じく、この順に一段階ずつ終わらせる。 */
+export type Phases = {
+	/** 前の `ref` を空にする処理と、useLayoutEffect の後片付け。 */
+	detach: Array<() => void>;
+	/** `ref` に要素を渡す処理と、useLayoutEffect。 */
 	attach: Array<() => void>;
+	/** effect の後片付け。 */
 	cleanups: Array<() => void>;
+	effects: Array<() => void>;
+};
+
+/** 一つの部品が予約した処理。子の処理の後ろに並べるために、分けて集める。 */
+export type Work = Array<[phase: keyof Phases, run: () => void]>;
+
+/** 1 回の描画で集めるもの。描画に成功するまで、購読と画面には反映しない。 */
+export type Pass = Phases & {
+	ops: unknown[][];
 	/** 依存にかかわらず、すべてのコンポーネントを評価する。 */
 	full: boolean;
 	/** 開始時に予約されていた範囲と、その祖先。 */
