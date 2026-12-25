@@ -2,23 +2,66 @@
 
 use std::ops::Range;
 
-use parley::{Affinity, BoundingBox, Cursor, GlyphRun, Layout, PositionedLayoutItem, Selection};
+use parley::{
+	Affinity, BoundingBox, Cursor, GlyphRun, Layout, Line, PositionedLayoutItem, Selection,
+};
 use velix_platform::{
 	Brush, Color, Command, FontData, Glyph, GlyphRun as Glyphs, Point, Rect, Size, TextLayout,
 	TextPosition, TextStep,
 };
 
+/// 幅に収まらない行の末尾に置く省略記号。
+pub const ELLIPSIS: &str = "…";
+
+/// 1行の末尾を省略記号に置き換えた所。
+pub struct Cut {
+	/// 元の文字列での、隠した範囲。
+	pub hidden: Range<usize>,
+}
+
 /// 配置の結果。
 pub struct ParleyLayout {
 	layout: Layout<Color>,
-	/// 元の文字列の長さ。末尾を「…」にした段落では、配置した長さと違う。
-	length: usize,
+	/// 省略した所を、前から順に持つ。配置した文字列は、その分だけ元の文字列と違う。
+	cuts: Vec<Cut>,
 }
 
 impl ParleyLayout {
 	/// 行に分け終えた配置から作る。
-	pub fn new(layout: Layout<Color>, length: usize) -> Self {
-		Self { layout, length }
+	pub fn new(layout: Layout<Color>, cuts: Vec<Cut>) -> Self {
+		Self { layout, cuts }
+	}
+
+	/// 元の文字列の位置を、配置した文字列の位置に直す。隠した文字は、省略記号の後にあるとみなす。
+	fn shown(&self, offset: usize) -> usize {
+		let mut shown = offset;
+
+		for Cut { hidden } in &self.cuts {
+			if offset <= hidden.start {
+				break;
+			}
+
+			shown = shown - (offset.min(hidden.end) - hidden.start) + ELLIPSIS.len();
+		}
+
+		shown
+	}
+
+	/// 配置した文字列の位置を、元の文字列の位置に直す。省略記号の後は、隠した範囲の終わりにする。
+	fn original(&self, shown: usize) -> usize {
+		let mut original = shown;
+
+		for Cut { hidden } in &self.cuts {
+			if original <= hidden.start {
+				break;
+			}
+
+			original = (original + hidden.len())
+				.saturating_sub(ELLIPSIS.len())
+				.max(hidden.end);
+		}
+
+		original
 	}
 
 	/// 位置を Parley のカーソルにする。
@@ -28,8 +71,32 @@ impl ParleyLayout {
 			false => Affinity::Downstream,
 		};
 
-		Cursor::from_byte_index(&self.layout, position.offset, affinity)
+		Cursor::from_byte_index(&self.layout, self.shown(position.offset), affinity)
 	}
+}
+
+/// 行の文字ごとの始まりと幅を、読む順に返す。
+pub fn advances(line: &Line<'_, Color>) -> Vec<(usize, f32)> {
+	let clusters = line.runs().flat_map(|run| run.clusters());
+	let mut advances: Vec<_> = clusters
+		.map(|cluster| (cluster.text_range().start, cluster.advance()))
+		.collect();
+
+	// 書く向きの混ざった行は、見た目の順に並んでいる。
+	advances.sort_by_key(|(start, _)| *start);
+	advances
+}
+
+/// 行の範囲から、末尾の改行文字を除いた終わりを返す。
+pub fn visible_end(text: &str, range: Range<usize>) -> usize {
+	let is_newline = |character| {
+		matches!(
+			character,
+			'\n' | '\r' | '\u{b}' | '\u{c}' | '\u{85}' | '\u{2028}' | '\u{2029}'
+		)
+	};
+
+	range.start + text[range].trim_end_matches(is_newline).len()
 }
 
 /// Parleyの矩形を変換する。
@@ -130,19 +197,15 @@ impl TextLayout for ParleyLayout {
 
 	/// キャレットの矩形を返す。
 	fn caret(&self, offset: usize) -> Rect {
-		let cursor = Cursor::from_byte_index(&self.layout, offset, Affinity::Downstream);
+		let cursor =
+			Cursor::from_byte_index(&self.layout, self.shown(offset), Affinity::Downstream);
 
 		rect(cursor.geometry(&self.layout, 0.0))
 	}
 
 	/// 点に近い境界を返す。
 	fn offset_at(&self, point: Point) -> usize {
-		let index = Cursor::from_point(&self.layout, point.x, point.y).index();
-
-		match self.length {
-			0 => index,
-			length => index.min(length),
-		}
+		self.original(Cursor::from_point(&self.layout, point.x, point.y).index())
 	}
 
 	/// 折り返した位置では、指定した側の行にあるキャレットの矩形を返す。
@@ -175,7 +238,7 @@ impl TextLayout for ParleyLayout {
 		};
 
 		Some(TextPosition {
-			offset: moved.index().min(self.length),
+			offset: self.original(moved.index()),
 			line_end: moved.affinity() == Affinity::Upstream,
 		})
 	}
@@ -183,7 +246,10 @@ impl TextLayout for ParleyLayout {
 	/// 範囲を覆う矩形を行ごとに返す。
 	fn selection(&self, range: Range<usize>) -> Vec<Rect> {
 		let cursor = |index| Cursor::from_byte_index(&self.layout, index, Affinity::Downstream);
-		let selection = Selection::new(cursor(range.start), cursor(range.end));
+		let selection = Selection::new(
+			cursor(self.shown(range.start)),
+			cursor(self.shown(range.end)),
+		);
 		let parts = selection.geometry(&self.layout).into_iter();
 
 		parts.map(|(area, _)| rect(area)).collect()
