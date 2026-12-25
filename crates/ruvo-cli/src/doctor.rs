@@ -118,11 +118,10 @@ fn common_checks(root: &Path, source: &Path) -> Vec<Check> {
 		Check::new(
 			"common",
 			"Ruvo SDK",
-			// npm 版の本体は、ソースがなければ dev と build の前に取得する。
-			source.join("packages/ruvo/src/index.ts").is_file()
-				|| (source.as_os_str().is_empty() && option_env!("RUVO_DISTRIBUTION").is_some()),
+			// 指定がなくソースもなければ、dev と build の前に取得する。
+			source.join("packages/ruvo/src/index.ts").is_file() || source.as_os_str().is_empty(),
 			"Includes the types and runtime code the app uses",
-			"Check RUVO_SOURCE",
+			"Unset RUVO_SOURCE and --source to download it automatically",
 		),
 		Check::new(
 			"common",

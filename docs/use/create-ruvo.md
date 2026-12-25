@@ -14,6 +14,6 @@ npm install -g @ruvodev/cli
 ruvo init my-app
 ```
 
-`ruvo init my-app` はフォルダーを作って初期化します。名前を省くと今いるフォルダーに作ります。依存は最初の `ruvo dev` などで自動的に入ります。クローンから入れる場合は `node scripts/install.ts` を実行します。
+`ruvo init my-app` はフォルダーを作って初期化します。名前を省くと今いるフォルダーに作ります。依存のインストールまで自動で済みます。クローンから入れる場合は `node scripts/install.ts` を実行します。
 
 CLI 本体は `RUVO_BIN`、次に PATH の `ruvo` の順で探します。フォルダーの構成と公開の準備は [packages/README.md](../../packages/README.md) にあります。

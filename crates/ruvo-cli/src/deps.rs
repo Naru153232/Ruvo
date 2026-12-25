@@ -72,7 +72,13 @@ fn manager(root: &Path) -> &'static str {
 		}
 	}
 
-	"npm"
+	// ロックファイルがまだなければ、`bunx` などで起動した道具に合わせる。
+	let agent = std::env::var("npm_config_user_agent").unwrap_or_default();
+
+	["bun", "pnpm", "yarn"]
+		.into_iter()
+		.find(|name| agent.starts_with(&format!("{name}/")))
+		.unwrap_or("npm")
 }
 
 /// パッケージ管理の道具を実行する。JSON の出力を壊さないように、表示は標準エラーへ出す。

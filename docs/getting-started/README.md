@@ -74,7 +74,7 @@ ruvo check
 ruvo dev macos
 ```
 
-`ruvo init` は依存をインストールしません。上の `ruvo check` のような最初の実行で自動的に入ります（`npm install` を先に実行しても構いません）。エディターの型補完は、インストールの後に使えます。
+`ruvo init` は依存のインストールまで済ませるので、そのままエディターの型補完が使えます。
 
 既存のフォルダでは `ruvo init` を使えます。`src`、`tsconfig.json`、`package.json` が存在する場合は止まります。既存の `.gitignore` は維持するため、必要に応じて `node_modules/`、`dist/`、`*.ruvo-lock` を追加してください。
 

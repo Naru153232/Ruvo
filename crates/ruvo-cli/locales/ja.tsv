@@ -94,7 +94,7 @@ Check the type of the value you pass and the one that receives it.	渡してい�
 Check the import path and the letter case of file names.	import 先のパスやファイル名の大文字・小文字を確認してください。
 Check for unmatched brackets or missing separators.	括弧の対応や区切り文字が抜けていないか確認してください。
 Includes the types and runtime code the app uses	アプリが使う型と実行コードを含みます
-Check RUVO_SOURCE	RUVO_SOURCE を確認してください
+Unset RUVO_SOURCE and --source to download it automatically	RUVO_SOURCE と --source の指定を外すと、自動で取得します
 Used to compile the development host	開発ホストのコンパイルに使います
 Install the stable Rust toolchain	Rust の stable ツールチェーンを導入してください
 Used to build the development host	開発ホストのビルドに使います
@@ -256,7 +256,7 @@ Specify an existing directory	既存のディレクトリを指定してくだ�
 Specify a directory	ディレクトリを指定してください
 {} already exists. Existing files are not overwritten	{name} は既にあります。既存のファイルは上書きしません
 Created {}.	{} を作成しました。
-Next, go to {} and run ruvo dev {}. Dependencies are installed on the first run.	次は {} に移動し、ruvo dev {target} を実行します。依存は最初の実行で自動的に入ります。
+Next, go to {} and run ruvo dev {}.	次は {} に移動し、ruvo dev {target} を実行します。
 Specify the app directory	アプリのディレクトリを指定してください
 {} does not exist. Point --root to the app	{} がありません。--root でアプリを指定してください
 Cannot start TypeScript. Check Node.js and npm install	TypeScript を起動できません。Node.js と npm install を確認してください
@@ -558,3 +558,4 @@ Installing the dependencies of the app with {}	{name} でアプリの依存を�
 Cannot start {}. Install Node.js and try again	{name} を起動できません。Node.js を導入してから、もう一度実行してください
 {} failed. Check the messages above	{name} が失敗しました。上の表示を確認してください
 Downloading the Ruvo SDK {}	Ruvo SDK {version} を取得しています
+Could not install the dependencies: {}	依存をインストールできませんでした: {error}

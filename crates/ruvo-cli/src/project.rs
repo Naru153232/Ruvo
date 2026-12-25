@@ -106,7 +106,7 @@ fn name_of(root: &Path) -> Result<&str> {
 	Ok(name)
 }
 
-/// 既存のディレクトリやリンクは上書きしない。部品と型は、npm で入る node_modules/ruvo を参照する。
+/// 既存のディレクトリやリンクは上書きしない。部品と型は、最後にインストールする node_modules/ruvo を参照する。
 pub fn create(root: &Path, source: &Path) -> Result<()> {
 	let name = name_of(root)?;
 
@@ -207,6 +207,11 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 
 	println!("Created {}.", root.display());
 
+	// 雛形は作成できているので、インストールの失敗では止めない。次の dev や check でもう一度試す。
+	if let Err(error) = crate::deps::ensure_installed(root) {
+		eprintln!("Could not install the dependencies: {error:#}");
+	}
+
 	crate::doctor::report_missing(root, source);
 
 	let target = if cfg!(target_os = "macos") {
@@ -215,10 +220,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		"web"
 	};
 
-	println!(
-		"Next, go to {} and run ruvo dev {target}. Dependencies are installed on the first run.",
-		root.display()
-	);
+	println!("Next, go to {} and run ruvo dev {target}.", root.display());
 	Ok(())
 }
 

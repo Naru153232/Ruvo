@@ -208,7 +208,7 @@ fn configuration_precedes_launch() {
 	);
 }
 
-/// init は node_modules を作らず、依存を package.json に書くだけにする。
+/// RUVO_NO_INSTALL のときは、init も依存を package.json に書くだけにする。
 #[test]
 fn init_leaves_installation_to_npm() {
 	let tmp = tempfile::tempdir().unwrap();

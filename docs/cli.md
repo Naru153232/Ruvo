@@ -148,4 +148,4 @@ ruvo language ja     # auto、en、ja を直接指定する
 
 ## 依存の自動インストール
 
-`ruvo init` は `node_modules` を作らず、`package.json` に依存を書くだけです。`dev`、`build`、`check`、`lint`、`test`、`format`、`inspect`、`benchmark` は、足りない依存があると先にインストールします。ロックファイルに合わせて npm、bun、pnpm、yarn を使います。止めるときは `RUVO_NO_INSTALL=1` を指定します。npm 版の CLI に Ruvo のソースがない場合は、同じ版の `@ruvodev/source` を `~/.ruvo/sdk/` に取得します。
+`ruvo init` は `package.json` に依存を書き、最後にインストールします。ロックファイルがなければ、起動に使った道具（`bunx` なら bun）、それもなければ npm を使います。インストールに失敗しても雛形は残ります。`dev`、`build`、`check`、`lint`、`test`、`format`、`inspect`、`benchmark` は、足りない依存があると先にインストールします。ロックファイルに合わせて npm、bun、pnpm、yarn を使います。止めるときは `RUVO_NO_INSTALL=1` を指定します。CLI が使える Ruvo のソースがなく、`--source` と `RUVO_SOURCE` の指定もない場合は、同じ版の `@ruvodev/source` を `~/.ruvo/sdk/` に取得します。

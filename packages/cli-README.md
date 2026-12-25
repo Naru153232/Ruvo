@@ -9,7 +9,7 @@ cd my-app
 ruvo dev web
 ```
 
-`ruvo init` は依存をインストールしません。最初の `ruvo dev`、`build`、`check` などが自動で入れます（`npm install` でも入ります）。
+`ruvo init` は依存のインストールまで済ませます。
 
 macOS（Apple Silicon、Intel）、Linux（x64、arm64）、Windows（x64、arm64）で使えます。
 iOS と macOS のアプリは Mac で、Linux と Windows のアプリはそれぞれの OS でビルドします。

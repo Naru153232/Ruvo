@@ -1,6 +1,6 @@
 # TypeScript API
 
-アプリのエントリは既定で `src/App.tsx` です。関数を default export するとコンパイラが起動処理を追加します。`ruvo init` で生成した tsconfig と、`npm install`（または最初の `ruvo dev` など）で入る `node_modules/ruvo` がエディターの型補完に使われます。
+アプリのエントリは既定で `src/App.tsx` です。関数を default export するとコンパイラが起動処理を追加します。`ruvo init` で生成した tsconfig と、`ruvo init` がインストールする `node_modules/ruvo` がエディターの型補完に使われます。
 
 ```tsx
 /** 画面を押すと、値とその 2 倍を同時に更新する。 */

@@ -74,13 +74,19 @@ fn main() {
 
 /// サブコマンドを実行する。
 fn run(cli: Cli) -> Result<()> {
-	// npm で配る本体は、ビルドした PC の場所を持たない。空のままなら指定を求める。
-	let source = cli
-		.source
-		.unwrap_or_else(|| match option_env!("RUVO_DISTRIBUTION") {
-			Some(_) => Default::default(),
-			None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
-		});
+	// npm で配る本体は、ビルドした PC の場所を持たない。クローンから入れた本体も、
+	// 元の場所が消えていれば空にする。空のときは、同じ版の SDK を取得して使う。
+	let source = cli.source.unwrap_or_else(|| {
+		let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+
+		if option_env!("RUVO_DISTRIBUTION").is_none()
+			&& built.join("packages/ruvo/src/index.ts").is_file()
+		{
+			built
+		} else {
+			Default::default()
+		}
+	});
 	let yes = cli.yes;
 
 	// 型検査と起動の前に、アプリの npm の依存をそろえる。
@@ -90,7 +96,7 @@ fn run(cli: Cli) -> Result<()> {
 	// 雛形の生成と診断は、Rust やソースが未導入の状態でも実行できる。
 	// `needs` は、始める前に導入を尋ねる対象。JSON の出力中は尋ねないので空にする。
 	let build_env = |needs: Option<(&Path, &[Platform])>| -> Result<_> {
-		// npm 版の本体にソースが渡されていなければ、同じ版を取得する。
+		// ソースがなければ、同じ版を取得する。
 		let source = if source.as_os_str().is_empty() {
 			deps::sdk_source()?
 		} else {
