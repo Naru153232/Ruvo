@@ -7,14 +7,15 @@ use super::NativeCode;
 /// Android の実装を探す順。
 pub const LANGUAGES: [NativeLanguage; 2] = [NativeLanguage::Kotlin, NativeLanguage::Java];
 
-/// パッケージを付けたクラス名。Kotlin のクラスの外の関数は、`ファイル名Kt` に入る。
+/// パッケージを付けたクラス名。Kotlin のクラスの外の関数は、
+/// `@file:JvmName` の名前か、`ファイル名Kt` に入る。
 fn class_name(source: &NativeSource, unit: &str, top_level: bool) -> String {
-	let mut name = unit.to_owned();
-
-	if top_level {
+	let name = match &source.file_class {
+		_ if !top_level => unit.to_owned(),
+		Some(name) => name.clone(),
 		// Kotlin は、ファイル名の先頭を大文字にしてクラス名を作る。
-		name = format!("{}{}Kt", unit[..1].to_ascii_uppercase(), &unit[1..]);
-	}
+		None => format!("{}{}Kt", unit[..1].to_ascii_uppercase(), &unit[1..]),
+	};
 
 	match &source.package {
 		Some(package) => format!("{package}.{name}"),

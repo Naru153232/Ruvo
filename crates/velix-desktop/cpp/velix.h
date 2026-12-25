@@ -121,15 +121,12 @@ public:
 	/// オブジェクトの項目を読む。なければ null。
 	const Json& operator[](const std::string& name) const {
 		static const Json missing;
-		const auto& names = keys();
 
-		for (std::size_t index = 0; index < names.size(); index++) {
-			if (names[index] == name) {
-				return items_[index];
-			}
-		}
+		expect(Kind::Object, "オブジェクト");
 
-		return missing;
+		const std::size_t index = place(name);
+
+		return index < items_.size() ? items_[index] : missing;
 	}
 
 	/// オブジェクトの項目を書く。null の値はオブジェクトになる。
@@ -140,15 +137,16 @@ public:
 
 		expect(Kind::Object, "オブジェクト");
 
-		for (std::size_t index = 0; index < keys_.size(); index++) {
-			if (keys_[index] == name) {
-				items_[index] = std::move(value);
-				return *this;
-			}
+		const std::size_t index = place(name);
+
+		if (index < items_.size()) {
+			items_[index] = std::move(value);
+			return *this;
 		}
 
 		keys_.push_back(name);
 		items_.push_back(std::move(value));
+		remember(name);
 		return *this;
 	}
 
@@ -183,6 +181,40 @@ private:
 	Array items_;
 	/// オブジェクトの項目の名前。items_ と同じ順に並ぶ。
 	std::vector<std::string> keys_;
+	/// 項目がこの数を超えたら、名前から位置を引く表を作る。
+	static constexpr std::size_t SMALL = 16;
+	/// 名前から位置を引く表。項目の多いオブジェクトだけが一つ持ち、ほかの値を大きくしない。
+	std::vector<std::unordered_map<std::string, std::size_t>> places_;
+
+	/// 項目の位置。なければ項目の数。
+	std::size_t place(const std::string& name) const {
+		if (!places_.empty()) {
+			const auto found = places_[0].find(name);
+
+			return found == places_[0].end() ? keys_.size() : found->second;
+		}
+
+		std::size_t index = 0;
+
+		while (index < keys_.size() && keys_[index] != name) {
+			index++;
+		}
+
+		return index;
+	}
+
+	/// 最後に加えた項目を、表に加える。
+	void remember(const std::string& name) {
+		if (!places_.empty()) {
+			places_[0].emplace(name, keys_.size() - 1);
+		} else if (keys_.size() > SMALL) {
+			places_.emplace_back();
+
+			for (std::size_t index = 0; index < keys_.size(); index++) {
+				places_[0].emplace(keys_[index], index);
+			}
+		}
+	}
 
 	void expect(Kind kind, const char* name) const {
 		if (kind_ != kind) {

@@ -98,6 +98,7 @@ public final class VelixBridge {
 		activity = new WeakReference<>(null);
 		listener = null;
 		SHOWN.clear();
+		FAILED.clear();
 		// 画面を持つインスタンスを残さず、次の画面で作り直す。
 		WORKER.execute(INSTANCES::clear);
 	}
@@ -110,6 +111,8 @@ public final class VelixBridge {
 
 	/** 画面に置いた部品。UI スレッドだけで使う。 */
 	private static final Map<Long, Shown> SHOWN = new HashMap<>();
+	/** 作れなかった部品と、そのときの値。UI スレッドだけで使う。 */
+	private static final Map<Long, String> FAILED = new HashMap<>();
 
 	private static final class Shown {
 		final FrameLayout clip;
@@ -136,33 +139,28 @@ public final class VelixBridge {
 			return;
 		}
 
+		JSONArray items;
+
 		try {
-			JSONArray items = new JSONArray(json);
-
-			for (int index = 0; index < items.length(); index++) {
-				JSONObject item = items.getJSONObject(index);
-				long node = item.getLong("node");
-				Shown shown = SHOWN.get(node);
-
-				if (shown == null) {
-					shown = create(anchor.getContext(), item);
-
-					if (shown == null) {
-						continue;
-					}
-
-					parent.addView(shown.clip);
-					SHOWN.put(node, shown);
-				}
-
-				seen.add(node);
-				update(shown, item.getString("data"));
-				place(shown, anchor, item, density);
-			}
-		} catch (JSONException | ReflectiveOperationException | RuntimeException failure) {
-			// アプリの部品の失敗でホストを止めない。
-			Log.e("velix", "UI 部品を表示できません: " + failure.getClass().getSimpleName());
+			items = new JSONArray(json);
+		} catch (JSONException broken) {
+			report(broken);
+			return;
 		}
+
+		for (int index = 0; index < items.length(); index++) {
+			JSONObject item = items.optJSONObject(index);
+
+			// アプリの部品の失敗で、ホストと後の部品を止めない。
+			try {
+				show(parent, anchor, item, density, seen);
+			} catch (JSONException | ReflectiveOperationException | RuntimeException
+					| LinkageError failure) {
+				report(failure);
+			}
+		}
+
+		FAILED.keySet().retainAll(seen);
 
 		Iterator<Map.Entry<Long, Shown>> entries = SHOWN.entrySet().iterator();
 
@@ -174,6 +172,47 @@ public final class VelixBridge {
 				entries.remove();
 			}
 		}
+	}
+
+	/** 部品一つを作るか、値と位置を変える。一覧にあった番号を seen に加える。 */
+	private static void show(ViewGroup parent, View anchor, JSONObject item, float density,
+			Set<Long> seen) throws JSONException, ReflectiveOperationException {
+		if (item == null) {
+			throw new JSONException("item");
+		}
+
+		long node = item.getLong("node");
+		String data = item.getString("data");
+		Shown shown = SHOWN.get(node);
+
+		seen.add(node);
+
+		if (shown == null) {
+			// 作れなかった部品は、値が変わるまで作り直さない。
+			if (data.equals(FAILED.get(node))) {
+				return;
+			}
+
+			FAILED.put(node, data);
+			shown = create(anchor.getContext(), item);
+
+			if (shown == null) {
+				return;
+			}
+
+			FAILED.remove(node);
+			parent.addView(shown.clip);
+			SHOWN.put(node, shown);
+		}
+
+		// 値を渡せなくても、前の表示のまま位置を合わせる。
+		place(shown, anchor, item, density);
+		update(shown, data);
+	}
+
+	/** 部品の失敗を、内容を除いて記録する。 */
+	private static void report(Throwable failure) {
+		Log.e("velix", "UI 部品を表示できません: " + failure.getClass().getSimpleName());
 	}
 
 	@SuppressWarnings("unchecked")
@@ -617,32 +656,69 @@ public final class VelixBridge {
 	 * 名前は、CLI がコンパイルするときに残す。
 	 */
 	private static Object object(JSONObject values, Class<?> type) throws JSONException {
-		for (Constructor<?> constructor : type.getDeclaredConstructors()) {
-			Parameter[] parameters = constructor.getParameters();
-			Type[] types = constructor.getGenericParameterTypes();
+		Constructor<?> constructor = primary(type);
 
-			if (constructor.isSynthetic() || parameters.length == 0
-					|| types.length != parameters.length) {
-				continue;
-			}
+		if (constructor == null) {
+			throw new ClassCastException(type.getSimpleName());
+		}
 
-			Object[] arguments = new Object[parameters.length];
+		Parameter[] parameters = constructor.getParameters();
+		Type[] types = constructor.getGenericParameterTypes();
+		Object[] arguments = new Object[parameters.length];
 
-			for (int index = 0; index < parameters.length; index++) {
-				Object value = values.opt(parameters[index].getName());
+		for (int index = 0; index < parameters.length; index++) {
+			Object value = values.opt(parameters[index].getName());
 
-				arguments[index] = read(value == null ? JSONObject.NULL : value, types[index]);
-			}
+			arguments[index] = read(value == null ? JSONObject.NULL : value, types[index]);
+		}
 
-			try {
-				constructor.setAccessible(true);
-				return constructor.newInstance(arguments);
-			} catch (ReflectiveOperationException failure) {
-				throw new ClassCastException(type.getSimpleName());
+		try {
+			constructor.setAccessible(true);
+			return constructor.newInstance(arguments);
+		} catch (ReflectiveOperationException failure) {
+			throw new ClassCastException(type.getSimpleName());
+		}
+	}
+
+	/**
+	 * 引数の名前と型がすべて項目と同じコンストラクターのうち、引数の一番多いもの。
+	 * なければ、使える最初のもの。
+	 */
+	private static Constructor<?> primary(Class<?> type) {
+		Map<String, Class<?>> fields = new HashMap<>();
+		Constructor<?> first = null;
+		Constructor<?> best = null;
+
+		for (Field field : type.getDeclaredFields()) {
+			if (!Modifier.isStatic(field.getModifiers())) {
+				fields.put(field.getName(), field.getType());
 			}
 		}
 
-		throw new ClassCastException(type.getSimpleName());
+		for (Constructor<?> constructor : type.getDeclaredConstructors()) {
+			Parameter[] parameters = constructor.getParameters();
+
+			if (constructor.isSynthetic() || parameters.length == 0
+					|| constructor.getGenericParameterTypes().length != parameters.length) {
+				continue;
+			}
+
+			boolean same = true;
+
+			for (Parameter parameter : parameters) {
+				same &= parameter.getType() == fields.get(parameter.getName());
+			}
+
+			if (first == null) {
+				first = constructor;
+			}
+
+			if (same && (best == null || parameters.length > best.getParameterCount())) {
+				best = constructor;
+			}
+		}
+
+		return best == null ? first : best;
 	}
 
 	/** アプリの型の戻り値は、インスタンスの項目をオブジェクトにする。 */
@@ -666,29 +742,45 @@ public final class VelixBridge {
 		return result;
 	}
 
-	/** 数を、受け取る側の大きさに変える。 */
+	/** 数を、受け取る側の大きさに変える。整数の型では、端数と範囲の外を拒む。 */
 	private static Object number(Number value, Class<?> type) {
 		if (type == int.class || type == Integer.class) {
-			return value.intValue();
+			return (int) whole(value, Integer.MIN_VALUE, Integer.MAX_VALUE);
 		}
 
 		if (type == long.class || type == Long.class) {
-			return value.longValue();
+			return whole(value, Long.MIN_VALUE, Long.MAX_VALUE);
+		}
+
+		if (type == short.class || type == Short.class) {
+			return (short) whole(value, Short.MIN_VALUE, Short.MAX_VALUE);
+		}
+
+		if (type == byte.class || type == Byte.class) {
+			return (byte) whole(value, Byte.MIN_VALUE, Byte.MAX_VALUE);
 		}
 
 		if (type == float.class || type == Float.class) {
 			return value.floatValue();
 		}
 
-		if (type == short.class || type == Short.class) {
-			return value.shortValue();
-		}
-
-		if (type == byte.class || type == Byte.class) {
-			return value.byteValue();
-		}
-
 		return type == Number.class ? value : (Object) value.doubleValue();
+	}
+
+	/** 範囲内の整数だけを返す。ほかは、読めない引数として知らせる。 */
+	private static long whole(Number value, long lowest, long highest) {
+		// org.json は、long に入る整数を Integer か Long で渡す。
+		boolean exact = value instanceof Integer || value instanceof Long;
+		double number = value.doubleValue();
+		// 2 の 63 乗は double で正確に表せる。上限は含まない。
+		boolean fits = number >= -0x1p63 && number < 0x1p63 && number == Math.rint(number);
+		long result = value.longValue();
+
+		if (!(exact || fits) || result < lowest || result > highest) {
+			throw new ClassCastException("integer");
+		}
+
+		return result;
 	}
 
 	private static Object array(Object value, Type item) throws JSONException {

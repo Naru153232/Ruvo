@@ -245,10 +245,9 @@ final class SystemModule: NativeModule {
 				["near": UIDevice.current.proximityState]
 			}
 		case "volume":
-			// 音量はオーディオの設定が有効な間だけ変化が届く。再生中の音は止めない。
 			let session = AVAudioSession.sharedInstance()
 
-			try? session.setActive(true)
+			Self.activate(session)
 			Bridge.emit("system", "volume", Double(session.outputVolume))
 			volume = session.observe(\.outputVolume) { session, _ in
 				Bridge.emit("system", "volume", Double(session.outputVolume))
@@ -268,6 +267,19 @@ final class SystemModule: NativeModule {
 			NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
 				Bridge.emit("system", topic, current())
 			}
+		}
+	}
+
+	/// 音量の変化は、オーディオの設定が有効な間だけ届く。ほかのアプリの音を止めずに有効にする。
+	private static func activate(_ session: AVAudioSession) {
+		// 初めの種類 (soloAmbient) は、有効にするとほかのアプリの音を止める。
+		if session.category == .soloAmbient {
+			try? session.setCategory(.ambient, options: .mixWithOthers)
+		}
+
+		// アプリが再生用に決めた種類は変えない。ほかの音があれば、再生が始まって有効になるのを待つ。
+		if session.category == .ambient || !session.isOtherAudioPlaying {
+			try? session.setActive(true)
 		}
 	}
 

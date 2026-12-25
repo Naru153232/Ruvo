@@ -303,6 +303,67 @@ enum Bridge {
 	#endif
 }
 
+/// TS が受け取り口を登録するまで値を持っておく、続けて届く値の送り口。
+///
+/// 起動直後の値は、画面と TS ができる前に届く。TS は登録の後に `listen` を呼び、open につながる。
+final class HeldEvents {
+	private let module: String
+	private let lock = NSLock()
+	/// 登録が済んだ値の名前。
+	private var opened = Set<String>()
+	/// 届いた順の値。
+	private var held: [(name: String, key: String, data: Any)] = []
+
+	init(_ module: String) {
+		self.module = module
+	}
+
+	/// 値を送るか、登録されるまで持っておく。同じ key の値は、最後のものだけを残す。
+	func emit(_ name: String, key: String, _ data: Any) {
+		lock.lock()
+		defer { lock.unlock() }
+
+		if opened.contains(name) {
+			Bridge.emit(module, name, data)
+			return
+		}
+
+		held.removeAll { $0.name == name && $0.key == key }
+		held.append((name, key, data))
+	}
+
+	/// 登録が済んだ。持っていた値を順に送り、以後はすぐに送る。
+	func open(_ name: String) {
+		lock.lock()
+		defer { lock.unlock() }
+
+		opened.insert(name)
+
+		for item in held where item.name == name {
+			Bridge.emit(module, name, item.data)
+		}
+
+		held.removeAll { $0.name == name }
+	}
+
+	/// 済んだ値を、登録の後に送らないようにする。
+	func drop(_ name: String, key: String) {
+		lock.lock()
+		held.removeAll { $0.name == name && $0.key == key }
+		lock.unlock()
+	}
+
+	/// TS の `listen` の依頼に答える。
+	func listen(_ args: Args, _ reply: Reply) {
+		guard let name = args.string("name") else {
+			return reply.fail(.invalid)
+		}
+
+		open(name)
+		reply.ok(nil)
+	}
+}
+
 /// 画面に重ねる部品一つ。CLI が作る Registry.swift の velixViews() が作る。
 protocol ViewBox: AnyObject {
 	/// 届いた JSON を部品に渡し、表示するビューを返す。

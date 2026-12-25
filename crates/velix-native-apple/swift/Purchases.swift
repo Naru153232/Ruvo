@@ -94,6 +94,7 @@ final class PurchasesModule: NativeModule {
 	private var products: [String: Product] = [:]
 	private var unfinished: [UInt64: Transaction] = [:]
 	private var updates: Task<Void, Never>?
+	private let events = HeldEvents("purchases")
 
 	/// 起動直後から更新を受け取る。購入の途中で終わった取引や、ほかの端末の購入もここに届く。
 	func launch() {
@@ -103,7 +104,7 @@ final class PurchasesModule: NativeModule {
 					continue
 				}
 
-				Bridge.emit("purchases", "transaction", item)
+				self.events.emit("transaction", key: item["id"] as? String ?? "", item)
 			}
 		}
 	}
@@ -128,6 +129,8 @@ final class PurchasesModule: NativeModule {
 			purchase(args, reply)
 		case "entitlements":
 			entitlements(reply)
+		case "listen":
+			events.listen(args, reply)
 		case "finish":
 			finish(args, reply)
 		case "restore":
@@ -269,6 +272,7 @@ final class PurchasesModule: NativeModule {
 		lock.lock()
 		let transaction = unfinished.removeValue(forKey: id)
 		lock.unlock()
+		events.drop("transaction", key: String(id))
 
 		Task {
 			if let transaction = transaction {

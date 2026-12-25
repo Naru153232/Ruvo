@@ -11,6 +11,8 @@ pub mod cpp;
 pub mod dependencies;
 pub mod jvm;
 pub mod swift;
+#[cfg(test)]
+mod tests;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,7 +21,8 @@ use std::process::Command;
 use anyhow::{Context, Result, ensure};
 use sha2::{Digest, Sha256};
 use velix_compiler::{
-	NativeLanguage, NativeSource, NativeUnit, UpdateSet, native_files, native_headers, native_jars,
+	NativeFunction, NativeLanguage, NativeSource, NativeUnit, UpdateSet, native_files,
+	native_headers, native_jars,
 };
 
 use crate::config::Config;
@@ -218,6 +221,14 @@ pub fn prune(root: &Path, platform: &str, keep: &Path) {
 		if !keep.starts_with(&path) {
 			let _ = fs::remove_dir_all(path);
 		}
+	}
+}
+
+/// 元のソースで `#if` の枝にあった関数の、呼び出しのコードを同じ条件で囲む。
+fn guarded(function: &NativeFunction, text: String) -> String {
+	match &function.condition {
+		Some(condition) => format!("#if {condition}\n{text}#endif\n"),
+		None => text,
 	}
 }
 
