@@ -355,6 +355,10 @@ impl Platform for AndroidPlatform {
 			width: frame.width(),
 			height: frame.height(),
 			pixels: frame.pixels().to_vec(),
+			natural: ruvo_platform::Size {
+				width: frame.width().into(),
+				height: frame.height().into(),
+			},
 		};
 
 		self.requests.borrow_mut().images.push((id, Ok(image)));

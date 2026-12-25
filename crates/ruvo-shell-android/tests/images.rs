@@ -37,6 +37,10 @@ impl Services for FakeOs {
 			width: 2,
 			height: 1,
 			pixels: [255, 0, 0, 255].repeat(2),
+			natural: ruvo_platform::Size {
+				width: 2.0,
+				height: 1.0,
+			},
 		})
 	}
 }

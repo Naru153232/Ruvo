@@ -225,7 +225,7 @@ impl Layouter<'_> {
 
 					(style, ratio, is_image)
 				}
-				Item::Run(_) => (Rc::default(), None, false),
+				Item::Run(_) => (Style::initial(), None, false),
 			};
 
 			children.push(Child {

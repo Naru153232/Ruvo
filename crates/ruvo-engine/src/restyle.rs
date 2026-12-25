@@ -280,7 +280,7 @@ impl Restyler<'_> {
 		let parent = node
 			.parent
 			.map(|parent| self.tree.nodes[&parent].style.clone());
-		let parent = parent.unwrap_or_default();
+		let parent = parent.unwrap_or_else(Style::initial);
 		let root_size = self.root_font_size(id);
 		let data = node.element().expect("文字列は渡されない");
 		let element = ElementRef {
@@ -312,7 +312,9 @@ impl Restyler<'_> {
 			return;
 		}
 
-		let new = Rc::new(new);
+		// 値の同じ要素と領域を共有する。
+		let new = self.tree.recent_styles.share(new);
+		let node = &self.tree.nodes[&id];
 		let (old, shown, styled) = (node.base.clone(), node.style.clone(), node.styled);
 		let mut motion =
 			std::mem::take(&mut self.tree.nodes.get_mut(&id).expect("確認済み").motion);

@@ -62,6 +62,12 @@ impl RemoteImages {
 		}
 	}
 
+	/// 残した中身をすべて捨てる。表示中の画像の画素はホストが持つので、画面は変わらない。
+	pub(crate) fn forget(&mut self) {
+		self.cache = VecDeque::new();
+		self.size = 0;
+	}
+
 	/// 取得中でも順番待ちでもなければ、順番待ちに加える。
 	fn want(&mut self, url: &str) {
 		let known = self.loading.values().any(|other| other == url)
@@ -174,5 +180,26 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let message = format!("Cannot load the image: {shown}: {reason}");
 
 		self.log(LogLevel::Error, &message);
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 残した中身は上限まで持ち、捨てると合計の大きさも 0 に戻る。
+	#[test]
+	fn kept_data_is_bounded_and_can_be_forgotten() {
+		let mut images = RemoteImages::default();
+
+		images.keep("a".to_owned(), vec![0; CACHE_BYTES / 2]);
+		images.keep("b".to_owned(), vec![0; CACHE_BYTES / 2]);
+		images.keep("c".to_owned(), vec![0; CACHE_BYTES / 2]);
+		assert_eq!(images.size, CACHE_BYTES);
+		assert!(images.take("a").is_none());
+
+		images.forget();
+		assert_eq!(images.size, 0);
+		assert!(images.take("c").is_none());
 	}
 }

@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::css::selector::{Element, State};
 use crate::css::sheet::{Declaration, parse_inline};
-use crate::css::style::{ContainerType, Outer, Style};
+use crate::css::style::{ContainerType, Outer, RecentStyles, Style};
 use crate::edit::Editor;
 use crate::layout::LayoutCache;
 use crate::motion::NodeMotion;
@@ -174,6 +174,8 @@ pub struct Tree {
 	pub released_images: Vec<ImageId>,
 	/// 兄弟の増減で他の要素のスタイルが変わりうるか。
 	pub depends_on_siblings: bool,
+	/// 値の同じ要素で共有する、最近計算したスタイル。
+	pub recent_styles: RecentStyles,
 }
 
 /// 照合に使う要素への参照。
@@ -190,8 +192,9 @@ impl Node {
 			parent: None,
 			children: Vec::new(),
 			content,
-			base: Rc::default(),
-			style: Rc::default(),
+			// 文字列は計算しないので、初期値を持ち続ける。要素ごとに確保しない。
+			base: Style::initial(),
+			style: Style::initial(),
 			styled: false,
 			motion: NodeMotion::default(),
 			layout: NodeLayout::default(),

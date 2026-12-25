@@ -20,6 +20,11 @@ import java.nio.ByteBuffer;
 final class ImageReader {
 	/** 読む画素の数の上限。1画素に4バイト使うので、約130 MB に当たる。 */
 	private static final long MAX_PIXELS = 1L << 25;
+	/**
+	 * 展開した画像の、長い辺の上限。カメラの写真をそのまま展開すると1枚で約48MBになり、
+	 * 数枚でアプリが終了させられるので、縮めて展開する。配置には縮める前の大きさを使う。
+	 */
+	private static final int MAX_SIDE = 2048;
 
 	/** 1画素のバイト数。 */
 	private static final int PIXEL = 4;
@@ -27,7 +32,7 @@ final class ImageReader {
 	/** 作らせない。 */
 	private ImageReader() {}
 
-	/** 画像を読み、大きさと撮影方向を size に書く。読めないか、大きすぎれば null。 */
+	/** 画像を読み、展開した大きさ、撮影方向、縮める前の大きさを size に書く。読めないか、大きすぎれば null。 */
 	static byte[] read(byte[] data, int[] size) {
 		BitmapFactory.Options options = new BitmapFactory.Options();
 
@@ -40,7 +45,16 @@ final class ImageReader {
 		}
 
 		boolean jpeg = "image/jpeg".equals(options.outMimeType);
+		int naturalWidth = options.outWidth;
+		int naturalHeight = options.outHeight;
+		int sample = 1;
 
+		// 長い辺が上限に収まるまで、半分ずつに縮めて展開する。
+		while (Math.max(naturalWidth, naturalHeight) / sample > MAX_SIDE) {
+			sample *= 2;
+		}
+
+		options.inSampleSize = sample;
 		options.inJustDecodeBounds = false;
 		options.inScaled = false;
 		// この形式のメモリの並びは、名前と違って RGBA で、アルファは乗算済みになる。
@@ -64,6 +78,8 @@ final class ImageReader {
 			size[0] = width;
 			size[1] = height;
 			size[2] = jpeg ? orientation(data) : 0;
+			size[3] = naturalWidth;
+			size[4] = naturalHeight;
 			byte[] result = new byte[width * height * PIXEL];
 
 			bitmap.copyPixelsToBuffer(ByteBuffer.wrap(result));
