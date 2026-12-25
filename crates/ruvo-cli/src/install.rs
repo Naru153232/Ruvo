@@ -179,7 +179,8 @@ pub fn plan(tool: Tool, root: &Path, source: &Path) -> Plan {
 			let steps = if windows {
 				winget("Rustlang.Rustup", &[])
 			} else if exists("curl") {
-				let script = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y";
+				let script =
+					"curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y";
 
 				vec![Step::new("sh", &["-c", script])]
 			} else {
@@ -251,10 +252,7 @@ pub fn plan(tool: Tool, root: &Path, source: &Path) -> Plan {
 			vec![Step::new("xcode-select", &["--install"])],
 			"https://developer.apple.com/xcode/resources/",
 		),
-		Tool::Xcode => (
-			Vec::new(),
-			"https://apps.apple.com/app/xcode/id497799835",
-		),
+		Tool::Xcode => (Vec::new(), "https://apps.apple.com/app/xcode/id497799835"),
 		Tool::IosSimulator => (
 			vec![Step::new("xcodebuild", &["-downloadPlatform", "iOS"])],
 			"https://developer.apple.com/documentation/xcode/installing-additional-simulator-runtimes",

@@ -165,18 +165,20 @@ fn apple_checks(target: Platform, source: &Path, launch: bool) -> Vec<Check> {
 	} else {
 		"macosx"
 	};
-	let mut checks = vec![Check::new(
-		name,
-		"Apple SDK",
-		available("xcrun", &["--sdk", sdk, "--show-sdk-path"]),
-		"Apple の OS 向けのコンパイルに使います",
-		"Mac で Xcode と対象 SDK を導入してください",
-	)
-	.with(if target == Platform::Ios {
-		Tool::Xcode
-	} else {
-		Tool::CommandLineTools
-	})];
+	let mut checks = vec![
+		Check::new(
+			name,
+			"Apple SDK",
+			available("xcrun", &["--sdk", sdk, "--show-sdk-path"]),
+			"Apple の OS 向けのコンパイルに使います",
+			"Mac で Xcode と対象 SDK を導入してください",
+		)
+		.with(if target == Platform::Ios {
+			Tool::Xcode
+		} else {
+			Tool::CommandLineTools
+		}),
+	];
 
 	if target != Platform::Ios {
 		return checks;
@@ -202,14 +204,16 @@ fn apple_checks(target: Platform, source: &Path, launch: bool) -> Vec<Check> {
 
 	let simulator = crate::devices::simulators().is_ok_and(|list| !list.is_empty());
 
-	checks.push(Check::new(
-		name,
-		"iOS Simulator",
-		simulator,
-		"ruvo dev ios がアプリを起動する端末です",
-		"Xcode で iOS のシミュレーターを追加してください",
-	)
-	.with(Tool::IosSimulator));
+	checks.push(
+		Check::new(
+			name,
+			"iOS Simulator",
+			simulator,
+			"ruvo dev ios がアプリを起動する端末です",
+			"Xcode で iOS のシミュレーターを追加してください",
+		)
+		.with(Tool::IosSimulator),
+	);
 
 	checks
 }

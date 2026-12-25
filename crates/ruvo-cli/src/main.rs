@@ -230,8 +230,7 @@ fn run(cli: Cli) -> Result<()> {
 			platforms
 				.iter()
 				.try_for_each(|platform| platform.check_host())?;
-			let (source, home, toolchain, _lease) =
-				build_env(Some((Path::new("."), &platforms)))?;
+			let (source, home, toolchain, _lease) = build_env(Some((Path::new("."), &platforms)))?;
 
 			for platform in platforms {
 				let driver = platform.driver(None)?;
