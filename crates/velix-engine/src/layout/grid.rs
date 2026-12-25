@@ -117,11 +117,17 @@ impl Layouter<'_> {
 		};
 		let mut children = self.grid_children(id);
 		let plan = place(style, &mut children, [Room::definite(width), room]);
+		let rtl = self.style(id).text.rtl;
 
 		let gap = style.column_gap.resolve(width);
 		let space = Space::Definite(width);
 		let tracks = self.size_columns(id, style, &plan, &children, (gap, space));
-		let columns = Positions::new(&tracks, gap, style.justify_content, width);
+		let columns = Positions::new(
+			&tracks,
+			gap,
+			style.justify_content.along(true, false, rtl),
+			width,
+		);
 
 		let gap = style.row_gap.resolve(height.unwrap_or(0.0));
 		let space = height.map_or(
@@ -143,7 +149,12 @@ impl Layouter<'_> {
 			tracks = self.size_rows(id, style, &plan, &mut children, &columns, (gap, space));
 		}
 
-		let rows = Positions::new(&tracks, gap, style.align_content, inner);
+		let rows = Positions::new(
+			&tracks,
+			gap,
+			style.align_content.along(false, false, rtl),
+			inner,
+		);
 
 		let (reach, baseline) = self.finish_grid(id, style, &children, [&columns, &rows], edges);
 		let height = (constraint.height)
@@ -261,7 +272,7 @@ impl Layouter<'_> {
 				continue;
 			}
 
-			let mut width = |fit| self.contribution(id, child.item, fit).unwrap_or(0.0);
+			let mut width = |fit| self.contribution(id, child.item, fit, None).unwrap_or(0.0);
 			let min_content = width(Fit::Min);
 			let max_content = if content {
 				width(Fit::Max)
@@ -399,7 +410,7 @@ impl Layouter<'_> {
 				Some(self.at_least_content(id, child.item, own, width))
 			})
 			.or_else(|| child.stretches(parent, 0).then_some(room))
-			.unwrap_or_else(|| self.fit_width(id, child.item, room));
+			.unwrap_or_else(|| self.fit_width(id, child.item, room, None));
 
 		limit(width, (size(own.min_width), size(own.max_width)))
 	}
