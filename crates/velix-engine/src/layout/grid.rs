@@ -18,7 +18,7 @@ use self::plan::{Plan, Positions, Room};
 use self::tracks::{Need, Space, Track, fixed_total, size_tracks, total};
 use super::flex::{limit, sum};
 use super::intrinsic::Fit;
-use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size};
+use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_width};
 
 use crate::css::style::{Align, Justify, LayoutStyle, Overflow, Style};
 use crate::css::value::Length;
@@ -392,7 +392,12 @@ impl Layouter<'_> {
 		let room = (area - sum(child.margins(0, area))).max(0.0);
 		let height = child.outer(own.height, None, 1, area);
 		let width = (size(own.width))
-			.or_else(|| Some(self.at_least_content(id, child.item, own, height? * child.ratio?)))
+			.or_else(|| {
+				let edges = Edges::new(own, area);
+				let width = ratio_width(own, child.ratio?, height?, [edges.x(), edges.y()]);
+
+				Some(self.at_least_content(id, child.item, own, width))
+			})
 			.or_else(|| child.stretches(parent, 0).then_some(room))
 			.unwrap_or_else(|| self.fit_width(id, child.item, room));
 

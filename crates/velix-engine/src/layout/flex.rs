@@ -7,7 +7,7 @@ use std::ops::Range;
 use velix_platform::{NodeId, Rect, Size, TextAlign};
 
 use super::intrinsic::Fit;
-use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_size};
+use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_width};
 
 use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Outer, Overflow, Wrap};
 
@@ -343,8 +343,7 @@ impl Layouter<'_> {
 			sizes[main].map(|size| limit(size, limits[main]))
 		};
 		let ratio_width = height.zip(ratio).map(|(height, ratio)| {
-			let sides = [edges[1], edges[0]];
-			let width = ratio_size(height, ratio, true, style.border_box, sides);
+			let width = ratio_width(&style, ratio, height, edges);
 
 			self.at_least_content(id, item, &style, width)
 		});
@@ -571,26 +570,42 @@ impl Layouter<'_> {
 	fn definite_height(&mut self, child: &Child, flow: &Flow) -> Option<f32> {
 		let definite = child.explicit
 			|| child.main != child.base
-			|| (flow.definite_height && !flow.block && self.has_percent_height(child.item));
+			|| (flow.definite_height && !flow.block && self.uses_height(child.item));
 
 		definite.then_some(child.main)
 	}
 
-	/// 高さか `flex-basis` を割合で指定した子を持つかを返す。
-	fn has_percent_height(&mut self, item: Item) -> bool {
+	/// 決まった高さを、割合の高さや縦横比の基準に使う子孫を持つかを返す。
+	fn uses_height(&mut self, item: Item) -> bool {
 		let Item::Node(id) = item else {
 			return false;
 		};
 
-		self.items(id).iter().any(|item| {
+		if let Some(known) = self.tree.nodes[&id].layout.cache.uses_height {
+			return known;
+		}
+
+		let is_row = self.style(id).layout.is_row();
+		let found = self.items(id).iter().any(|item| {
 			let Item::Node(child) = item else {
 				return false;
 			};
-			let style = &self.tree.nodes[child].style.layout;
-			let heights = [style.height, style.min_height, style.max_height];
+			let style = self.style(*child);
+			let layout = &style.layout;
+			let heights = [layout.height, layout.min_height, layout.max_height];
+			let from_ratio = is_row
+				&& layout.width.is_none()
+				&& layout.height.is_none()
+				&& self.aspect_ratio(*child, &style).is_some();
 
-			style.basis_percent || heights.iter().flatten().any(|height| height.percent != 0.0)
-		})
+			layout.basis_percent
+				|| from_ratio
+				|| heights.iter().flatten().any(|height| height.percent != 0.0)
+				|| self.uses_height(*item)
+		});
+
+		self.node(id).layout.cache.uses_height = Some(found);
+		found
 	}
 
 	/// 伸び縮みで高さが決まった、縦に並べる子の幅を返す。幅の指定がなければ縦横比を保つ。
@@ -607,8 +622,8 @@ impl Layouter<'_> {
 		}
 
 		let edges = Edges::new(&child.style, flow.width());
-		let sides = [edges.y(), edges.x()];
-		let width = ratio_size(child.main, ratio, true, child.style.border_box, sides);
+		let sides = [edges.x(), edges.y()];
+		let width = ratio_width(&child.style, ratio, child.main, sides);
 		let width = self.at_least_content(id, child.item, &child.style, width);
 
 		limit(width, child.cross_limits)

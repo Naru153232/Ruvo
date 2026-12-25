@@ -153,3 +153,19 @@ fn image_results_reach_the_app() {
 		app.texts()
 	);
 }
+
+/// 画像の元の比率は、余白を除いた中身の大きさに使うことを確認する。
+#[test]
+fn padded_images_keep_their_ratio() {
+	for height in ["height:100px", "max-height:100px"] {
+		let css =
+			format!("view{{flex-direction:row}} image{{padding:10px;flex-shrink:0;{height}}}");
+		let code = format!("globalThis.__velix.commit([{IMAGE}]);");
+		let mut app = App::new();
+
+		app.update_asset("src/logo.png", b"one");
+		app.update(vec![common::module("src/App.tsx", &code)], &css);
+		loaded(&mut app, 1, 160.0, 80.0);
+		assert_eq!(drawn(&mut app), [(1, 160.0, 80.0)], "{height}");
+	}
+}

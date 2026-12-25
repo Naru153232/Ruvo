@@ -2,7 +2,7 @@
 
 use velix_platform::NodeId;
 
-use super::{Edges, Item, Layouter, outer_size};
+use super::{Edges, Item, Layouter, outer_size, ratio_width};
 use crate::css::style::{ContainerType, Display, LayoutStyle, Outer, Overflow, Style, Wrap};
 
 /// 求める幅の種類。
@@ -175,9 +175,34 @@ impl Layouter<'_> {
 			.or_else(|| {
 				let (height, ratio) = from_ratio?;
 
-				Some(self.at_least_content(parent, item, style, height * ratio))
+				let width = ratio_width(style, ratio, height, [edges.x(), edges.y()]);
+
+				Some(self.at_least_content(parent, item, style, width))
 			})
-			.unwrap_or_else(|| self.content_width(id, fit))
+			.unwrap_or_else(|| self.content_width(id, fit));
+		// 横に並ぶ子は、縮まないなら `flex-basis` より小さく、伸びないならそれより大きくならない。
+		let basis = size(style.basis).filter(|_| {
+			let layout = &self.tree.nodes[&parent].style.layout;
+
+			layout.is_row() && !style.basis_percent
+		});
+		let width = match basis {
+			Some(basis) => {
+				let least = if style.shrink == 0.0 { basis } else { 0.0 };
+				let most = if style.grow > 0.0 {
+					f32::INFINITY
+				} else if style.min_width.is_some() || style.overflow_x != Overflow::Visible {
+					basis
+				} else {
+					// 最小の指定がなければ、中身が収まる幅より小さくならない。
+					basis.max(self.content_width(id, Fit::Min))
+				};
+
+				width.min(most).max(least)
+			}
+			None => width,
+		};
+		let width = width
 			.min(size(style.max_width).unwrap_or(f32::INFINITY))
 			.max(size(style.min_width).unwrap_or(0.0));
 		let margin = |side: usize| style.margin[side].map_or(0.0, |length| length.px);

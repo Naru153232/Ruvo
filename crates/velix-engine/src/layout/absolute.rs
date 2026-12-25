@@ -3,7 +3,7 @@
 use velix_platform::{NodeId, Point, Rect, Viewport};
 
 use super::flex::limit;
-use super::{Edges, Item, Layouter, outer_size, ratio_size};
+use super::{Edges, Item, Layouter, outer_size, ratio_width};
 use crate::css::style::{Align, Direction, Justify, LayoutStyle, Position};
 
 impl Layouter<'_> {
@@ -100,9 +100,8 @@ impl Layouter<'_> {
 		// 中身と幅の基準にもなるので、先に最小と最大に収める。
 		let limits = (size_y(style.min_height), size_y(style.max_height));
 		let height = height.map(|height| limit(height, limits));
-		let sides = [edges.y(), edges.x()];
 		let width = size_x(style.width)
-			.or_else(|| Some(ratio_size(height?, ratio?, true, style.border_box, sides)))
+			.or_else(|| Some(ratio_width(style, ratio?, height?, [edges.x(), edges.y()])))
 			.or_else(|| stretches_x.then_some(room_x.max(0.0)))
 			.unwrap_or_else(|| self.fit_width(parent, Item::Node(id), room_x.max(0.0)))
 			.min(size_x(style.max_width).unwrap_or(f32::INFINITY))
