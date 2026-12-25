@@ -1,8 +1,10 @@
 //! 取り込んだ名前への参照を `__m0.a` の形に書き換える。
+//! 名前を変える宣言は、宣言と参照の両方を書き換える。
 
 use std::collections::{HashMap, HashSet};
 
 use oxc::ast::ast::{
+	AssignmentTargetPropertyIdentifier, BindingIdentifier, BindingPattern, BindingProperty,
 	CallExpression, ExportFromDeclaration, ExportNamedDeclaration, Expression, IdentifierReference,
 	ImportDeclaration, ObjectProperty, TaggedTemplateExpression,
 };
@@ -26,6 +28,17 @@ impl References<'_> {
 		let symbol = self.scoping.get_reference(reference).symbol_id()?;
 
 		self.bindings.get(&symbol)
+	}
+
+	/// 名前を変える宣言なら、新しい名前を返す。
+	fn renamed(&self, identifier: &BindingIdentifier) -> Option<&String> {
+		self.bindings.get(&identifier.symbol_id.get()?)
+	}
+
+	/// 省略形の `{ a }` に、読む項目の名前を足して `{ a: a }` にする。
+	fn name_property(&mut self, span: Span, name: &str) {
+		self.edits
+			.push((Span::empty(span.start), format!("{name}: ")));
 	}
 }
 
@@ -74,6 +87,42 @@ impl<'a> Visit<'a> for References<'_> {
 		}
 
 		walk::walk_object_property(self, property);
+	}
+
+	/// 名前を変える宣言。import の束縛は文ごと消すので、ここには来ない。
+	fn visit_binding_identifier(&mut self, identifier: &BindingIdentifier<'a>) {
+		if let Some(name) = self.renamed(identifier) {
+			self.edits.push((identifier.span, name.clone()));
+		}
+	}
+
+	/// `const { a } = b` の `a` の名前を変えても、読む項目は変えない。
+	fn visit_binding_property(&mut self, property: &BindingProperty<'a>) {
+		let bound = match &property.value {
+			BindingPattern::AssignmentPattern(pattern) => &pattern.left,
+			value => value,
+		};
+
+		if property.shorthand
+			&& let BindingPattern::BindingIdentifier(identifier) = bound
+			&& self.renamed(identifier).is_some()
+		{
+			self.name_property(property.span, identifier.name.as_str());
+		}
+
+		walk::walk_binding_property(self, property);
+	}
+
+	/// `({ a } = b)` も同じ。
+	fn visit_assignment_target_property_identifier(
+		&mut self,
+		property: &AssignmentTargetPropertyIdentifier<'a>,
+	) {
+		if self.target(&property.binding).is_some() {
+			self.name_property(property.span, property.binding.name.as_str());
+		}
+
+		walk::walk_assignment_target_property_identifier(self, property);
 	}
 
 	/// 文ごと消すので中は書き換えない。

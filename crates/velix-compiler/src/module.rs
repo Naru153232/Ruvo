@@ -3,7 +3,8 @@
 //! JavaScriptCore の公開 API は ES モジュールを読めないため、全ホストで
 //! `__import(id)` / `__export(getters)` / `__exportStar(namespace)` を使う形にする。
 //! 先頭行に export と import をまとめ、元の文は改行数を保って消すので、
-//! ソースマップの行はそのまま使える。
+//! ソースマップの行はそのまま使える。変換が使う名前は利用者の名前と重ならない物を選び、
+//! 直下の宣言が Engine の引数と同じ名前なら、宣言の側を別の名前にする。
 
 use std::collections::{HashMap, HashSet};
 
@@ -14,10 +15,13 @@ use oxc::ast::ast::{
 };
 use oxc::ast_visit::Visit;
 use oxc::parser::Parser;
-use oxc::semantic::{SemanticBuilder, SymbolId};
+use oxc::semantic::{Scoping, SemanticBuilder, SymbolId};
 use oxc::span::{SourceType, Span};
 
 use crate::references::References;
+
+/// Engine がモジュールの関数に渡す引数の名前。関数の直下では宣言し直せない。
+const PARAMETERS: [&str; 4] = ["__import", "__export", "__exportStar", "__importAsync"];
 
 /// 生成済みの ES モジュール `code` を関数本体に変換する。
 pub(crate) fn to_function_body(code: &str) -> String {
@@ -34,13 +38,11 @@ pub(crate) fn to_function_body(code: &str) -> String {
 		.semantic
 		.into_scoping();
 
-	let mut body = Body::default();
+	let mut body = Body::new(&scoping);
 
-	// `export { a }` が import より前にあってもよいように、束縛を先に集める。
+	// `export { a }` が import より前にあってもよいように、依存と束縛を先に集める。
 	for statement in &program.body {
-		if let Statement::ImportDeclaration(import) = statement {
-			body.import(import);
-		}
+		body.dependency(code, statement);
 	}
 
 	for statement in &program.body {
@@ -118,28 +120,79 @@ pub(crate) fn name_of(name: &ModuleExportName) -> String {
 	}
 }
 
+/// `prefix` で始まり、`taken` のどの名前の先頭とも重ならない名前を作る。
+fn unused(prefix: &str, taken: &HashSet<&str>) -> String {
+	let mut name = prefix.to_string();
+
+	while taken.iter().any(|other| other.starts_with(&name)) {
+		name.push('_');
+	}
+
+	name
+}
+
 /// モジュール直下の文から集めた内容。
-#[derive(Default)]
 struct Body {
 	/// `(公開名, 値を返す式)`。
 	exports: Vec<(String, String)>,
-	/// 先頭に置く `__import` の文。
+	/// 先頭に置く `__import` と `__exportStar` の文。依存を書いた順に並ぶ。
 	imports: Vec<String>,
-	/// `export * from` の対象。
-	stars: Vec<String>,
-	/// 取り込んだ束縛と、その参照の書き換え先。
+	/// 取り込んだ束縛と名前を変える宣言から、書き換え先を引く表。
 	bindings: HashMap<SymbolId, String>,
 	/// ローカル名から書き換え先を引く表(`export { a }` 用)。
 	imported: HashMap<String, String>,
 	edits: Vec<(Span, String)>,
 	count: usize,
+	/// 取り込み先の変数名の、番号より前の部分。
+	prefix: String,
+	/// 名前のない default export を入れる変数名。
+	default: String,
 }
 
 impl Body {
+	/// ファイルが使う名前を調べ、生成する名前と、名前を変える宣言を決める。
+	fn new(scoping: &Scoping) -> Self {
+		let mut taken: HashSet<&str> = scoping.symbol_names().collect();
+
+		taken.extend(
+			(scoping.root_unresolved_references().keys())
+				.map(|name| name.as_str())
+				.filter(|name| !PARAMETERS.contains(name)),
+		);
+
+		let mut bindings = HashMap::new();
+		let mut imported = HashMap::new();
+
+		for name in PARAMETERS {
+			if let Some(symbol) = scoping.get_root_binding(name.into()) {
+				let renamed = unused(&format!("__own{name}"), &taken);
+
+				bindings.insert(symbol, renamed.clone());
+				imported.insert(name.to_string(), renamed);
+			}
+		}
+
+		Body {
+			exports: Vec::new(),
+			imports: Vec::new(),
+			bindings,
+			imported,
+			edits: Vec::new(),
+			count: 0,
+			prefix: unused("__m", &taken),
+			default: unused("__default", &taken),
+		}
+	}
+
+	/// 直下の名前 `local` の値を読む式。
+	fn value(&self, local: String) -> String {
+		self.imported.get(&local).cloned().unwrap_or(local)
+	}
+
 	/// 次の取り込み先の変数名。
 	fn variable(&mut self) -> String {
 		self.count += 1;
-		format!("__m{}", self.count - 1)
+		format!("{}{}", self.prefix, self.count - 1)
 	}
 
 	/// 文を消す。行番号がずれないよう改行は残す。
@@ -162,42 +215,12 @@ impl Body {
 			.push((Span::new(span.start, end), replacement.to_string()));
 	}
 
-	/// import / export の文を一つ処理する。
-	fn statement(&mut self, code: &str, statement: &Statement) {
+	/// ほかのモジュールを読む文を一つ処理する。書いた順に評価するよう、上から順に呼ぶ。
+	fn dependency(&mut self, code: &str, statement: &Statement) {
 		match statement {
 			Statement::ImportDeclaration(import) => {
+				self.import(import);
 				self.remove(code, import.span);
-			}
-			Statement::ExportDeclaration(export) => {
-				for name in declared_names(&export.declaration) {
-					self.exports.push((name.clone(), name));
-				}
-
-				self.replace_prefix(code, export.span, "export ", "");
-			}
-			Statement::ExportDefaultDeclaration(export) => {
-				let name = match &export.declaration {
-					ExportDefaultDeclarationKind::FunctionDeclaration(f) => f.id.as_ref(),
-					ExportDefaultDeclarationKind::ClassDeclaration(c) => c.id.as_ref(),
-					_ => None,
-				};
-				let (value, prefix) = match name {
-					Some(id) => (id.name.to_string(), ""),
-					None => ("__default".to_string(), "const __default = "),
-				};
-
-				self.replace_prefix(code, export.span, "export default ", prefix);
-
-				if name.is_none() {
-					self.edits
-						.push((Span::empty(export.span.end), ";".to_string()));
-				}
-
-				self.exports.push(("default".to_string(), value));
-			}
-			Statement::ExportNamedDeclaration(export) => {
-				self.local_exports(export);
-				self.remove(code, export.span);
 			}
 			Statement::ExportFromDeclaration(export) => {
 				self.reexport(export);
@@ -212,9 +235,48 @@ impl Body {
 
 				match &export.exported {
 					Some(name) => self.exports.push((name_of(name), variable)),
-					None => self.stars.push(variable),
+					// 循環する依存が次の評価中に読めるよう、取り込んだらすぐに公開する。
+					None => self.imports.push(format!("__exportStar({variable});")),
 				}
 
+				self.remove(code, export.span);
+			}
+			_ => {}
+		}
+	}
+
+	/// このモジュールの値を公開する文を一つ処理する。
+	fn statement(&mut self, code: &str, statement: &Statement) {
+		match statement {
+			Statement::ExportDeclaration(export) => {
+				for name in declared_names(&export.declaration) {
+					self.exports.push((name.clone(), self.value(name)));
+				}
+
+				self.replace_prefix(code, export.span, "export ", "");
+			}
+			Statement::ExportDefaultDeclaration(export) => {
+				let name = match &export.declaration {
+					ExportDefaultDeclarationKind::FunctionDeclaration(f) => f.id.as_ref(),
+					ExportDefaultDeclarationKind::ClassDeclaration(c) => c.id.as_ref(),
+					_ => None,
+				};
+				let (value, prefix) = match name {
+					Some(id) => (self.value(id.name.to_string()), String::new()),
+					None => (self.default.clone(), format!("const {} = ", self.default)),
+				};
+
+				self.replace_prefix(code, export.span, "export default ", &prefix);
+
+				if name.is_none() {
+					self.edits
+						.push((Span::empty(export.span.end), ";".to_string()));
+				}
+
+				self.exports.push(("default".to_string(), value));
+			}
+			Statement::ExportNamedDeclaration(export) => {
+				self.local_exports(export);
 				self.remove(code, export.span);
 			}
 			_ => {}
@@ -262,7 +324,7 @@ impl Body {
 	fn local_exports(&mut self, export: &ExportNamedDeclaration) {
 		for specifier in &export.specifiers {
 			let local = name_of(&specifier.local);
-			let value = self.imported.get(&local).cloned().unwrap_or(local);
+			let value = self.value(local);
 
 			self.exports.push((name_of(&specifier.exported), value));
 		}
@@ -298,11 +360,6 @@ impl Body {
 		}
 
 		prelude.extend(self.imports.iter().map(String::as_str));
-
-		for star in &self.stars {
-			prelude.push_str(&format!("__exportStar({star});"));
-		}
-
 		prelude
 	}
 }
