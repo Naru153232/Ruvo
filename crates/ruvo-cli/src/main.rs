@@ -63,11 +63,19 @@ fn main() {
 
 /// サブコマンドを実行する。
 fn run(cli: Cli) -> Result<()> {
+	// npm で配る本体は、ビルドした PC の場所を持たない。空のままなら指定を求める。
 	let source = cli
 		.source
-		.unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+		.unwrap_or_else(|| match option_env!("RUVO_DISTRIBUTION") {
+			Some(_) => Default::default(),
+			None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+		});
 	// 雛形の生成と診断は、Rust やソースが未導入の状態でも実行できる。
 	let build_env = || -> Result<_> {
+		anyhow::ensure!(
+			!source.as_os_str().is_empty(),
+			"npm の ruvo には Ruvo のソースがありません。--source か RUVO_SOURCE で指定してください"
+		);
 		let source = source
 			.canonicalize()
 			.with_context(|| format!("{} がありません", source.display()))?;
@@ -149,6 +157,7 @@ fn run(cli: Cli) -> Result<()> {
 			let mut config = config::Config::load(&root)?;
 
 			config.check_platform(platform)?;
+			platform.check_host()?;
 			// ストア向けは形式が決まっているので、確認用の形式とは別に調べる。
 			match format.as_deref() {
 				Some(format) if release => package::check_release_format(platform, format)?,
@@ -193,9 +202,15 @@ fn run(cli: Cli) -> Result<()> {
 		}
 		Command::Version => println!("ruvo {}", env!("CARGO_PKG_VERSION")),
 		Command::Setup { platforms } => {
+			let platforms = config::Config::default().targets(platforms)?;
+
+			// 複数の対象の途中で止まらないよう、準備の前にすべて調べる。
+			platforms
+				.iter()
+				.try_for_each(|platform| platform.check_host())?;
 			let (source, home, toolchain, _lease) = build_env()?;
 
-			for platform in config::Config::default().targets(platforms)? {
+			for platform in platforms {
 				let driver = platform.driver(None)?;
 
 				match cache::setup(&home, &source, &toolchain, driver.as_ref())? {
@@ -218,6 +233,10 @@ fn run(cli: Cli) -> Result<()> {
 
 			last.apply(&mut options);
 			let platforms = config.targets(last.platforms(platforms, &config))?;
+
+			platforms
+				.iter()
+				.try_for_each(|platform| platform.check_host())?;
 			let (source, home, toolchain, _lease) = build_env()?;
 			let targets = platforms
 				.iter()

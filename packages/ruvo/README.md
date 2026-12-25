@@ -15,5 +15,12 @@ export default function App() {
 }
 ```
 
-このパッケージに入るのは SDK と `ruvo` コマンドの起動役です。
-アプリのビルドと実行には、Rust で作った CLI 本体を別に導入する必要があります。
+## 導入
+
+アプリからは `ruvo` の名前で読み込むので、別名を付けて入れます（`ruvo init` で作ったアプリは設定済みです）。
+
+```sh
+npm install ruvo@npm:@ruvodev/core
+```
+
+このパッケージに入るのは SDK だけです。`ruvo` コマンドは `npm install -g @ruvodev/cli` で入ります。

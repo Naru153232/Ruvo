@@ -7,9 +7,9 @@ import { resolve } from "node:path";
 const cli = resolve(process.argv[2] ?? "target/release/ruvo");
 
 for (const [language, expected] of [
-	["ja", "カウンター付きのプロジェクトを作成する"],
-	["en_US.UTF-8", "Create a project with a counter"],
-	["fr_FR.UTF-8", "Create a project with a counter"],
+	["ja", "Hello Ruvo のプロジェクトを作成する"],
+	["en_US.UTF-8", "Create a Hello Ruvo project"],
+	["fr_FR.UTF-8", "Create a Hello Ruvo project"],
 ] as const) {
 	const help = execFileSync(cli, ["--help"], {
 		encoding: "utf8",

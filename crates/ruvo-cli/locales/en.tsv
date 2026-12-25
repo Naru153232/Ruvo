@@ -245,10 +245,10 @@ Xcode の版を読めません	Cannot read the Xcode version
 Xcode のビルド番号を読めません	Cannot read the Xcode build number
 {name} を実行できません。Xcode をインストールしてください	Cannot run {}. Install Xcode
 {name} が失敗しました。{}	{} failed. {}
-macos は macOS 上でのみ実行できます	macos can only run on macOS
+macOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください	Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac
 linux は Linux 上でのみ実行できます	linux can only run on Linux
 windows は Windows 上でのみ実行できます	windows can only run on Windows
-ios は macOS 上でのみ実行できます	ios can only run on macOS
+iOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください	Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac
 ビルドした wasm がありません	There is no built wasm
 Web ホストの {name} がありません	The web host file {} is missing
 Web ホストの media.js がありません	The web host media.js is missing
@@ -421,3 +421,4 @@ web: 開くブラウザ（chrome、safari、firefox、edge）	web: browser to op
 整理後のホスト合計の目標値。0 でも種類ごとの最新は残す	Target total size of hosts after cleanup. 0 still keeps the latest of each type
 候補を再計算し、検査に合格した古いホストを実際に削除する	Recompute candidates and actually delete old hosts that pass verification
 検査結果を機械で処理できる形にする	Output check results in a machine-readable form
+npm の ruvo には Ruvo のソースがありません。--source か RUVO_SOURCE で指定してください	The npm build of ruvo has no Ruvo source. Pass --source or set RUVO_SOURCE

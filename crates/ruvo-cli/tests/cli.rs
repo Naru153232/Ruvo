@@ -392,3 +392,33 @@ fn get_with_headers(address: &str, host: &str, path: &str, headers: &str) -> Str
 	stream.read_to_end(&mut response).unwrap();
 	String::from_utf8_lossy(&response).into_owned()
 }
+
+/// ほかの OS の対象は、型検査や Rust の準備を始める前に断る。ほかの対象と並べても同じ。
+#[test]
+fn unsupported_host_is_reported_before_any_work() {
+	let temporary = tempfile::tempdir().unwrap();
+	let root = temporary.path();
+	let app = root.join("app");
+
+	// 先に型検査へ進むと、この壊れたソースのエラーに変わる。
+	write(&app, "src/App.tsx", "export default 1 +;");
+
+	for arguments in [
+		&["build", "windows", "--root", app.to_str().unwrap()][..],
+		&["dev", "web", "windows", "--root", app.to_str().unwrap()],
+		&["setup", "web", "windows"],
+	] {
+		let output = ruvo(&root.join("missing"), &root.join("home"))
+			.args(arguments)
+			.output()
+			.unwrap();
+		let error = String::from_utf8_lossy(&output.stderr);
+
+		assert_eq!(output.status.code(), Some(1), "{arguments:?}: {error}");
+		assert_eq!(
+			error.trim(),
+			"エラー: windows は Windows 上でのみ実行できます",
+			"{arguments:?}"
+		);
+	}
+}

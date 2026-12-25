@@ -4,6 +4,7 @@
 
 import { spawn } from "node:child_process";
 import { closeSync, openSync, readSync, realpathSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { delimiter, join } from "node:path";
 
 /** 先頭が `#!` のファイル（この起動役や npm の代理スクリプト）を本体と取り違えないようにする。 */
@@ -30,10 +31,27 @@ function isNative(path) {
 	}
 }
 
-/** `RUVO_BIN`、次に PATH の順で本体を探す。 */
+/** この OS と CPU 向けの本体を持つ npm パッケージから探す。 */
+function packagedBinary() {
+	const name = process.platform === "win32" ? "ruvo.exe" : "ruvo";
+
+	try {
+		return createRequire(import.meta.url).resolve(`@ruvodev/cli-${process.platform}-${process.arch}/bin/${name}`);
+	} catch {
+		return undefined;
+	}
+}
+
+/** `RUVO_BIN`、npm で入れた本体、PATH の順で探す。 */
 function findBinary() {
 	if (process.env.RUVO_BIN) {
 		return process.env.RUVO_BIN;
+	}
+
+	const packaged = packagedBinary();
+
+	if (packaged) {
+		return packaged;
 	}
 
 	const name = process.platform === "win32" ? "ruvo.exe" : "ruvo";

@@ -36,6 +36,8 @@ ruvo dev headless
 
 端末名は例です。手元で `ruvo devices` の結果を確認してください。`--device` は起動対象に共通の値なので、異なるモバイル端末名を同時に指定することはできません。
 
+iOS と macOS のアプリを作って動かすには、Xcode を入れた Mac が必要です。Windows と Linux で `ruvo dev ios` や `ruvo build ios` を実行すると、準備を始める前にその旨を表示して終わります。
+
 | 引数 | 意味 |
 |---|---|
 | `--entry src/Main.tsx` | ルートからの相対パスで起点を変える。check、lint、test、inspect、benchmark、build も対応 |

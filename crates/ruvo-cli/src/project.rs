@@ -84,7 +84,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	fs::create_dir(root.join("src"))?;
 	let config = CONFIG.replace("../../packages/ruvo/src/", "./node_modules/ruvo/src/");
 	let package = format!(
-		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"dependencies\": {{\n\t\t\"ruvo\": \"{}\"\n\t}},\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
+		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"dependencies\": {{\n\t\t\"ruvo\": \"npm:@ruvodev/core@{}\"\n\t}},\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
 		name.to_ascii_lowercase(),
 		env!("CARGO_PKG_VERSION")
 	);
@@ -369,10 +369,10 @@ pub fn upgrade(root: &Path) -> Result<()> {
 		"package.json の依存に ruvo がありません。ruvo create / init で作成したプロジェクトを指定してください"
 	);
 	write_sdk(&root, PACKAGE_DIR).with_context(|| {
-		format!("npm で入れた ruvo は置き換えません。npm install ruvo@{version} を実行してください")
+		format!("npm で入れた ruvo は置き換えません。npm install ruvo@npm:@ruvodev/core@{version} を実行してください")
 	})?;
 	println!(
-		"node_modules/ruvo を SDK {version} に更新しました。package.json の ruvo も {version} にしてください"
+		"node_modules/ruvo を SDK {version} に更新しました。package.json の ruvo も npm:@ruvodev/core@{version} にしてください"
 	);
 	Ok(())
 }
