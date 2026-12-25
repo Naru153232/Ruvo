@@ -30,11 +30,11 @@ pub(super) const JUSTIFY: &[(&str, Justify)] = &[
 	("normal", Justify::Stretch),
 	("stretch", Justify::Stretch),
 	("start", Justify::Start),
-	("flex-start", Justify::Start),
-	("left", Justify::Start),
+	("flex-start", Justify::FlexStart),
+	("left", Justify::Left),
 	("end", Justify::End),
-	("flex-end", Justify::End),
-	("right", Justify::End),
+	("flex-end", Justify::FlexEnd),
+	("right", Justify::Right),
 	("center", Justify::Center),
 	("space-between", Justify::Between),
 	("space-around", Justify::Around),
@@ -262,7 +262,7 @@ fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 				.or_else(|| keyword(token, WRAP).map(|value| layout.wrap = value))
 		}),
 		"justify-content" => keyword(value, JUSTIFY).map(|value| layout.justify_content = value),
-		"align-content" => keyword(value, JUSTIFY).map(|value| layout.align_content = value),
+		"align-content" => align_content(value).map(|value| layout.align_content = value),
 		"align-items" => keyword(value, ALIGN).map(|value| layout.align_items = value),
 		"align-self" => match value {
 			[token] if token.is("auto") => Some(None),
@@ -355,4 +355,9 @@ fn placement(
 	};
 
 	Some(done.into())
+}
+
+/// `align-content` の値を読む。縦の揃え方なので、`left` と `right` は使えない。
+pub(super) fn align_content(value: &[Tok]) -> Option<Justify> {
+	keyword(value, JUSTIFY).filter(|value| !matches!(value, Justify::Left | Justify::Right))
 }

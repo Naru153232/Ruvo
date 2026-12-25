@@ -14,6 +14,7 @@ use std::rc::Rc;
 use serde_json::Value;
 use velix_platform::{NodeId, Size, TextSystem, Viewport};
 
+use self::intrinsic::Fit;
 use crate::css::style::{ContainerType, Display, LayoutStyle, Overflow, Position, Style};
 use crate::css::value::Length;
 use crate::text::build_items;
@@ -58,6 +59,8 @@ pub struct LayoutCache {
 	pub items: Option<Rc<[Item]>>,
 	min_width: Option<f32>,
 	max_width: Option<f32>,
+	/// 決まった高さから求めた、中身の幅。並びは種類、高さ、幅。
+	widths: Vec<(Fit, f32, f32)>,
 	/// 決まった高さを使う子孫があるか。
 	uses_height: Option<bool>,
 	/// 子の位置に反映されている計算。
@@ -269,7 +272,7 @@ impl Layouter<'_> {
 			None if style.layout.display == Display::Grid => {
 				self.grid(id, &style.layout, constraint, &edges)
 			}
-			None => self.flex(id, &style.layout, constraint, &edges),
+			None => self.flex(id, &style, constraint, &edges),
 		};
 
 		// 高さも調べるコンテナは、中身がないものとして高さを決める。

@@ -317,7 +317,7 @@ impl Builder<'_> {
 		if flex {
 			data.insert(
 				"justify".into(),
-				justify(layout.justify_content, reverse).into(),
+				justify(layout.justify_content.along(row, reverse, false), reverse).into(),
 			);
 			data.insert("gap".into(), pixels(gap).into());
 		}

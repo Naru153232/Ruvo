@@ -42,6 +42,9 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 |---|---|
 | 対応 | `width` `height` `min-*` `max-*` `aspect-ratio` `box-sizing` `margin*` `padding*` `gap` `row-gap` `column-gap` |
 | 対応 | `flex` `flex-direction` `flex-wrap` `flex-flow` `flex-grow` `flex-shrink` `flex-basis` `justify-content` `align-*` `order` |
+| 対応 | `justify-content` と `align-content` の `start` `end` は並びを逆にしても変わらず、`flex-start` `flex-end` は並びの向きに従う。`left` `right` は `justify-content` だけで使え、縦の並びでは `start` と同じ |
+| 部分対応 | `flex-wrap: wrap-reverse` の `align-items` と `align-self` は、`start` `end` を `flex-start` `flex-end` と同じに扱う |
+| 対応 | `margin: auto`。`display: block` の中では、ブロックの子の左右だけが余りを分け、上下と `inline-block` などの子では 0 になる |
 | 対応 | `border*`(実線だけ。`border-style` を書かない枠線は描かない)、`border-radius` `outline` `outline-width` `outline-style` `outline-color` `outline-offset` `opacity` `z-index` `object-fit` `box-shadow` |
 | 対応 | `color` `font-family` `font-size` `font-weight` `font-style` `letter-spacing` `line-height` `text-align` `white-space` `text-overflow` |
 | 対応 | `cursor` `visibility` `pointer-events` `transform-origin` |
