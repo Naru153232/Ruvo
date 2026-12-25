@@ -84,20 +84,14 @@ public enum Velix {
 	public static func emit<T: Encodable>(
 		_ name: String, _ value: T, from unit: String? = nil, file: String = #fileID
 	) {
-		guard let data = try? encoder.encode(Envelope(value: value)),
-			let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-		else {
-			return
-		}
-
-		Bridge.emit(module(unit, file), name, object["value"])
+		send(name, module(unit, file)) { try encoded(value) }
 	}
 
-	/// 辞書をそのまま送る。値は数、文字列、真偽値、配列、辞書に限る。
+	/// 辞書を送る。値は数、文字列、真偽値、配列、辞書と、Codable の型に限る。
 	public static func emit(
 		_ name: String, _ value: [String: Any], from unit: String? = nil, file: String = #fileID
 	) {
-		Bridge.emit(module(unit, file), name, value)
+		send(name, module(unit, file)) { try plain(value) }
 	}
 
 	/// 値を付けずに送る。
@@ -116,6 +110,15 @@ public enum Velix {
 		return NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first
 	}
 	#endif
+
+	/// JSON にできた値を送る。できなければ、値の中身を除いた理由をログに残す。
+	private static func send(_ name: String, _ module: String, _ value: () throws -> Any) {
+		do {
+			Bridge.emit(module, name, try value())
+		} catch {
+			NSLog("%@", "velix: \(module) の \(name) を送れません。\(error.localizedDescription)")
+		}
+	}
 
 	/// ファイル名から、ホストが使う機能の名前を作る。
 	private static func module(_ unit: String?, _ file: String) -> String {
@@ -144,6 +147,60 @@ private let decoder: JSONDecoder = {
 	decoder.dateDecodingStrategy = .millisecondsSince1970
 	return decoder
 }()
+
+/// TS に渡せない値の説明。
+private struct ValueError: LocalizedError {
+	let errorDescription: String?
+
+	static let number = ValueError(errorDescription: "NaN と無限大は TS に渡せません")
+
+	/// 型の名前だけを説明に入れる。
+	static func type(_ value: Any) -> ValueError {
+		return ValueError(errorDescription: "\(Swift.type(of: value)) は TS に渡せません")
+	}
+}
+
+/// Codable の値を JSON にする。
+private func envelope<T: Encodable>(_ value: T) throws -> Data {
+	do {
+		return try encoder.encode(Envelope(value: value))
+	} catch EncodingError.invalidValue(let item, _) {
+		throw item is any BinaryFloatingPoint ? ValueError.number : ValueError.type(item)
+	}
+}
+
+/// Codable の値を、JSON の部品にする。
+private func encoded<T: Encodable>(_ value: T) throws -> Any {
+	let object = try JSONSerialization.jsonObject(with: envelope(value)) as? [String: Any]
+
+	return object?["value"] ?? NSNull()
+}
+
+/// Any の値を、JSON の部品だけにする。日時などは、Codable の値と同じ形になる。
+private func plain(_ value: Any) throws -> Any {
+	// ほとんどの値は、そのまま渡せる。
+	if JSONSerialization.isValidJSONObject([value]) {
+		return value
+	}
+
+	if value is any BinaryFloatingPoint || value is NSNumber {
+		throw ValueError.number
+	}
+
+	if let item = value as? any Encodable {
+		return try encoded(item)
+	}
+
+	if let items = value as? [Any] {
+		return try items.map(plain)
+	}
+
+	if let items = value as? [String: Any] {
+		return try items.mapValues(plain)
+	}
+
+	throw ValueError.type(value)
+}
 
 /// 引数を読めなかったときの説明。
 private struct ArgumentError: LocalizedError {
@@ -207,20 +264,22 @@ extension Reply {
 		ok([String: Any]())
 	}
 
-	/// 関数の戻り値を返す。
+	/// 関数の戻り値を返す。渡せない値は、エラーの説明にする。
 	func answer<T: Encodable>(_ value: T) {
-		guard let data = try? encoder.encode(Envelope(value: value)),
-			let text = String(data: data, encoding: .utf8)
-		else {
-			return fail(.corrupt)
+		do {
+			ok(text: String(decoding: try envelope(value), as: UTF8.self))
+		} catch {
+			answer(error)
 		}
-
-		ok(text: text)
 	}
 
 	/// Any を含む戻り値を返す。
 	func answer(any value: Any?) {
-		ok(["value": value ?? NSNull()])
+		do {
+			ok(["value": try value.map(plain) ?? NSNull()])
+		} catch {
+			answer(error)
+		}
 	}
 
 	/// 関数が投げたエラーの説明を返す。TS では NativeCodeError になる。

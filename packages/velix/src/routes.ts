@@ -238,6 +238,20 @@ export function match(routes: Definition[], input: string): Match | undefined {
 	}
 }
 
+/**
+ * OS から届くリンクによくある末尾の `/`、`#...`、パスのないクエリを、画面のパスへ直す。
+ * `#/` で始まる部分は、Web 版の画面のパスとして使う。
+ */
+function trimLink(rest: string): string {
+	const hashed = /^\/?#\//.exec(rest);
+	const value = hashed ? rest.slice(hashed[0].length - 1) : rest.split("#")[0];
+	const start = value.indexOf("?");
+	const path = start < 0 ? value : value.slice(0, start);
+	const query = start < 0 ? "" : value.slice(start);
+
+	return (path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path || "/") + query;
+}
+
 /** 外部のリンクは、アプリが許可した接頭辞とパスの境界が一致する場合だけ解決する。 */
 export function linkPath(url: string, prefixes: readonly string[]): string | undefined {
 	if (typeof url !== "string") {
@@ -257,17 +271,13 @@ export function linkPath(url: string, prefixes: readonly string[]): string | und
 			continue;
 		}
 
-		if (url === prefix) {
-			return "/";
-		}
+		const rest = url.slice(prefix.length);
 
-		if (!url.startsWith(prefix + "/")) {
+		if (!url.startsWith(prefix) || (rest && !"/?#".includes(rest[0]))) {
 			continue;
 		}
 
-		const path = url.slice(prefix.length);
-
-		return path.startsWith("/#/") ? path.slice(2) : path;
+		return trimLink(rest);
 	}
 
 	return;

@@ -95,6 +95,22 @@ export function onNativeEvent<T = unknown>(
 	});
 }
 
+/**
+ * 起動直後にも届く値を受け取る。ネイティブ側は、ここで登録が済んだと知らせるまで値を持っておく。
+ */
+export function onHeldEvent<T = unknown>(
+	module: NativeModuleName, name: string, listener: (data: T) => void,
+): () => void {
+	const stop = onNativeEvent<T>(module, name, listener);
+
+	if (nativeAvailable(module)) {
+		// 失敗しても、これから届く値は受け取れる。
+		callNative(module, "listen", { name }).catch(() => {});
+	}
+
+	return stop;
+}
+
 /** 日時を、ホストが読むミリ秒にする。 */
 export function toMillis(value: Date | number | undefined | null): number | null {
 	if (value === undefined || value === null) {

@@ -45,7 +45,7 @@ export default function App() {
 | `entitlements()` | 今有効な権利 (買い切りと有効な購読) |
 | `restore()` | App Store と同期して権利を取り直す |
 | `manageSubscriptions()` | OS の購読の管理画面 |
-| `onTransaction(listener)` | 購入画面の外で確定した取引 |
+| `onTransaction(listener)` | 購入画面の外で確定した取引。前回の起動で閉じなかったものも、最初の登録の後に届く |
 
 - 署名を確かめた取引だけを返します。`jws` を自分のサーバーで確かめることもできます。
 - `purchase`、`restore`、`manageSubscriptions` は押下の中で呼びます。

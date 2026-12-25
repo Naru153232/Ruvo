@@ -8,6 +8,7 @@ const host = installMockHost();
 const { render, state, useEffect, batch } = await import("velix");
 const { jsx, Fragment } = await import("velix/jsx-runtime");
 const { router, Router, Screen } = await import("velix/router");
+const { linkPath } = await import("velix/routes");
 const closed: string[] = [];
 
 /** 表示状態と引数を記録し、画面固有のカウントを持つ。 */
@@ -154,6 +155,27 @@ test("リンクの境界、固定パスの優先、クエリと不正な外部�
 	assert.deepEqual(router.snapshot(), before);
 	assert.throws(() => router.push("/missing"), RangeError);
 	assert.equal(router.open("#/notes"), true);
+});
+
+test("OS から届くリンクの末尾の /、# 以降、パスのないクエリを読める", () => {
+	const prefixes = ["https://books.example", "velix://library"];
+	const cases: [string, string][] = [
+		["https://books.example/books/3/", "/books/3"],
+		["https://books.example/books/3/?a=1#top", "/books/3?a=1"],
+		["https://books.example/books/3#section", "/books/3"],
+		["https://books.example?x=1", "/?x=1"],
+		["https://books.example#top", "/"],
+		["https://books.example/", "/"],
+		["https://books.example/#/books/3/", "/books/3"],
+		["velix://library#/notes", "/notes"],
+		["velix://library/books/3//", "/books/3/"],
+	];
+
+	for (const [url, path] of cases) {
+		assert.equal(linkPath(url, prefixes), path, url);
+	}
+
+	assert.equal(linkPath("https://books.example.evil/books/3", prefixes), undefined);
 });
 
 test("履歴を JSON 経由で復元し、不正な履歴は一部も採用しない", () => {

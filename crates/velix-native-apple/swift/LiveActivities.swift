@@ -47,8 +47,13 @@ final class LiveActivitiesModule: NativeModule {
 	let name = "liveActivities"
 	/// 変化を見ている活動の識別子。同じ活動を二重に見ない。
 	private var watched = Set<String>()
+	private let events = HeldEvents("liveActivities")
 
 	func call(_ method: String, _ args: Args, _ reply: Reply) {
+		if method == "listen" {
+			return events.listen(args, reply)
+		}
+
 		// 内容の指定に ActivityContent を使うため、iOS 16.2 以上に限る。
 		guard #available(iOS 16.2, *) else {
 			return reply.fail(.unavailable)
@@ -83,9 +88,9 @@ final class LiveActivitiesModule: NativeModule {
 		}
 
 		if #available(iOS 17.2, *) {
-			Task {
+			Task { [events] in
 				for await data in Activity<VelixActivityAttributes>.pushToStartTokenUpdates {
-					Bridge.emit("liveActivities", "pushToStartToken", ["token": hexToken(data)])
+					events.emit("pushToStartToken", key: "", ["token": hexToken(data)])
 				}
 			}
 		}
@@ -100,14 +105,14 @@ final class LiveActivitiesModule: NativeModule {
 
 		let id = activity.id
 
-		Task {
+		Task { [events] in
 			for await value in activity.activityStateUpdates {
-				Bridge.emit("liveActivities", "state", ["id": id, "state": phase(value)])
+				events.emit("state", key: id, ["id": id, "state": phase(value)])
 			}
 		}
-		Task {
+		Task { [events] in
 			for await data in activity.pushTokenUpdates {
-				Bridge.emit("liveActivities", "pushToken", ["id": id, "token": hexToken(data)])
+				events.emit("pushToken", key: id, ["id": id, "token": hexToken(data)])
 			}
 		}
 	}
