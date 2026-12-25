@@ -262,7 +262,7 @@ async function navigate(
 	await notes({ expect, tap, input }, id);
 }
 
-/** メモを書いて再起動し、復元、削除の取り消し、削除後の再起動まで調べる。 */
+/** メモを書いて再起動し、画面とメモの復元、削除の取り消し、削除後の再起動まで調べる。 */
 async function notes(
 	{ expect, tap, input }: Pick<Screen, "expect" | "tap" | "input">,
 	id: string,
@@ -279,6 +279,9 @@ async function notes(
 	await expect("Sea82", "メモを修正");
 	adb("shell", "am", "force-stop", id);
 	await launch(id);
+	// 画面履歴も保存されるので、再起動後は読んでいた本に戻る。
+	await expect("Sea82", "メモを修正");
+	input("keyevent", "KEYCODE_BACK");
 	await expect("メモ", "読書ノート");
 	tap("メモ");
 	await expect("波の手紙");
@@ -296,8 +299,8 @@ async function notes(
 	await expect("メモを書く", "メモはまだありません。");
 	adb("shell", "am", "force-stop", id);
 	await launch(id);
-	await expect("メモ");
-	tap("メモ");
+	await expect("メモを書く", "メモはまだありません。");
+	input("keyevent", "KEYCODE_BACK");
 	await expect("本を開いて、最初のメモを書きましょう。");
 }
 
