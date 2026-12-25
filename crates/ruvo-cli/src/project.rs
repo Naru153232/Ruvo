@@ -14,7 +14,7 @@ const APP: &str = include_str!("../template/App.tsx");
 const APP_JAPANESE: &str = include_str!("../template/App.ja.tsx");
 /// 作成したアプリで AI と人が読む書き方の早見表。
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
-const CSS: &str = include_str!("../template/App.css");
+const CSS: &str = include_str!("../template/App.module.css");
 const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
 /// アプリ内で SDK を置く場所。
 const PACKAGE_DIR: &str = "node_modules/ruvo";
@@ -120,7 +120,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 
 	for (file, text) in [
 		("src/App.tsx", app),
-		("src/App.css", css.as_str()),
+		("src/App.module.css", css.as_str()),
 		("AGENTS.md", guide.as_str()),
 		("tsconfig.json", config.as_str()),
 		("package.json", package.as_str()),

@@ -4,7 +4,7 @@
 
 import { Button, Linking, SafeAreaView, Text, View } from "ruvo";
 
-import "./App.css";
+import styles from "./App.module.css";
 
 /** The web page the button opens. Replace it with the URL of your own site. */
 const WEBSITE_URL = "https://www.npmjs.com/package/ruvo";
@@ -26,31 +26,31 @@ function openWebsite(): void {
  */
 export default function App(): import("ruvo/jsx-runtime").JSX.Element {
 	return (
-		<SafeAreaView className="container">
-			<View className="hero">
-				<View className="logo" aria-hidden={true}>
-					<Text className="logo-mark">R</Text>
+		<SafeAreaView className={styles.container}>
+			<View className={styles.hero}>
+				<View className={styles.logo} aria-hidden={true}>
+					<Text className={styles.logoMark}>R</Text>
 				</View>
 
-				<Text className="title">Hello Ruvo</Text>
-				<Text className="lead">
+				<Text className={styles.title}>Hello Ruvo</Text>
+				<Text className={styles.lead}>
 					Beautiful apps for every device, from one TSX and CSS.
 				</Text>
 
-				<Button className="primary" onPress={openWebsite}>
+				<Button className={styles.primary} onPress={openWebsite}>
 					Open the website
 				</Button>
 
-				<View className="platforms">
+				<View className={styles.platforms}>
 					{PLATFORMS.map((name) => (
-						<Text key={name} className="chip">
+						<Text key={name} className={styles.chip}>
 							{name}
 						</Text>
 					))}
 				</View>
 			</View>
 
-			<Text className="hint">Edit src/App.tsx to build your own screen.</Text>
+			<Text className={styles.hint}>Edit src/App.tsx to build your own screen.</Text>
 		</SafeAreaView>
 	);
 }

@@ -26,7 +26,7 @@ fn template_is_portable_and_never_overwritten() {
 
 	for file in [
 		"src/App.tsx",
-		"src/App.css",
+		"src/App.module.css",
 		"node_modules/ruvo/src/index.ts",
 		"node_modules/ruvo/src/jsx-runtime.ts",
 	] {
@@ -87,7 +87,7 @@ fn template_follows_the_language() {
 
 	assert_eq!(read("src/App.tsx"), include_str!("../template/App.tsx"));
 
-	for file in ["src/App.tsx", "src/App.css"] {
+	for file in ["src/App.tsx", "src/App.module.css"] {
 		assert!(read(file).is_ascii(), "{file}");
 	}
 }

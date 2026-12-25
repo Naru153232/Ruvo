@@ -3,6 +3,7 @@
 ## 0.1.0 初期開発版
 
 - `ruvo create` を削除し、`ruvo init` にまとめました。
+- `ruvo init` の最初の画面を CSS Modules（`App.module.css`）の書き方にしました。
 - `ruvo init` で作るアプリは、部品と型を `types/` に写さず、npm パッケージ `ruvo`（`node_modules/ruvo`）から使うようにしました。
 - `ruvo init` の最初の画面を、ウェブページを開くボタンのある明るい・暗い配色の画面にしました。
 - 2 回目からのビルドを速くしました。型検査は変わった部分だけを調べ、アプリの C++、Java/Kotlin、Swift は入力が同じなら[前回の結果を使います](setup-and-cache.md)。
