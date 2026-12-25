@@ -1,6 +1,9 @@
 /**
- * `@ruvodev/core`、`@ruvodev/cli`、実行した PC 向けの本体を npm に公開する。
+ * `@ruvodev/core`、`@ruvodev/cli`、各 OS と CPU 向けの本体を npm に公開する。
  * `--dry-run` を付けると、公開せずに中身だけを表示する。
+ *
+ * Mac で実行すると 6 種類すべてを作る。先に `brew install zig` と
+ * `cargo install --locked cargo-zigbuild` が必要。公開済みの版は飛ばすので、途中からやり直せる。
  */
 import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,8 +14,17 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
 const source = join(root, "packages/ruvo");
 const extra = process.argv.includes("--dry-run") ? ["--dry-run"] : [];
-const executable = process.platform === "win32" ? "ruvo.exe" : "ruvo";
-const platform = `@ruvodev/cli-${process.platform}-${process.arch}`;
+
+/** 配る本体の一覧。Linux は配布元を問わず動くように musl で静的につなぐ。 */
+const targets = [
+	{ os: "darwin", cpu: "arm64", triple: "aarch64-apple-darwin" },
+	{ os: "darwin", cpu: "x64", triple: "x86_64-apple-darwin" },
+	{ os: "linux", cpu: "x64", triple: "x86_64-unknown-linux-musl" },
+	{ os: "linux", cpu: "arm64", triple: "aarch64-unknown-linux-musl" },
+	{ os: "win32", cpu: "x64", triple: "x86_64-pc-windows-gnullvm" },
+	{ os: "win32", cpu: "arm64", triple: "aarch64-pc-windows-gnullvm" },
+];
+type Target = (typeof targets)[number];
 
 /** コマンドを実行し、失敗したら例外にする。 */
 function run(cwd: string, command: string, args: string[], env: NodeJS.ProcessEnv = process.env): void {
@@ -27,26 +39,40 @@ function run(cwd: string, command: string, args: string[], env: NodeJS.ProcessEn
 
 /**
  * 配布用の本体を作る。ビルドした PC のフォルダー名（利用者名）が入らないことを確かめる。
+ * Apple 以外は zig をリンカーにするので、追加の費用や別の PC は要らない。
  */
-function buildBinary(): string {
+function buildBinary(target: Target): string {
 	const env = {
 		...process.env,
 		RUVO_DISTRIBUTION: "1",
 		// 後の指定が優先されるので、リポジトリを最後に置く。
 		RUSTFLAGS: `--remap-path-prefix=${homedir()}=/home --remap-path-prefix=${root}=/ruvo`,
-		CFLAGS: `-ffile-prefix-map=${homedir()}=/home`,
 		CARGO_TARGET_DIR: join(root, "target/npm"),
 	};
+	const build = target.os === "darwin" ? "build" : "zigbuild";
 
-	run(root, "cargo", ["build", "--release", "--locked", "-p", "ruvo-cli"], env);
+	run(root, "cargo", [build, "--release", "--locked", "-p", "ruvo-cli", "--target", target.triple], env);
 
-	const binary = join(root, "target/npm/release", executable);
+	const binary = join(root, "target/npm", target.triple, "release", executable(target));
 
 	if (readFileSync(binary).includes(homedir())) {
 		throw new Error("本体にホームフォルダーの場所が残っています。公開を中止します");
 	}
 
 	return binary;
+}
+
+/** OS ごとの本体のファイル名。 */
+function executable(target: Target): string {
+	return target.os === "win32" ? "ruvo.exe" : "ruvo";
+}
+
+/** 同じ版がすでに公開されているか調べる。 */
+function published(name: string, version: string): boolean {
+	const shell = process.platform === "win32";
+	const result = spawnSync("npm", ["view", `${name}@${version}`, "version"], { encoding: "utf8", shell });
+
+	return result.status === 0 && result.stdout.trim() === version;
 }
 
 const base = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
@@ -67,21 +93,31 @@ function stage(work: string, folder: string, manifest: object): string {
 	return directory;
 }
 
-const binary = buildBinary();
+if (process.platform !== "darwin") {
+	throw new Error("Apple 向けの本体も作るため、Mac で実行してください");
+}
+
+run(root, "rustup", ["target", "add", ...targets.map((target) => target.triple)]);
+
+const binaries = targets.map((target) => ({ target, binary: buildBinary(target) }));
 const work = mkdtempSync(join(tmpdir(), "ruvo-publish-"));
 
 try {
-	const host = stage(work, "host", {
-		name: platform,
-		description: "Ruvo CLI binary",
-		os: [process.platform],
-		cpu: [process.arch],
-		files: ["bin"],
-	});
+	const hosts = binaries.map(({ target, binary }) => {
+		const host = stage(work, `${target.os}-${target.cpu}`, {
+			name: `@ruvodev/cli-${target.os}-${target.cpu}`,
+			description: `Ruvo CLI binary for ${target.os} ${target.cpu}`,
+			os: [target.os],
+			cpu: [target.cpu],
+			files: ["bin"],
+		});
 
-	mkdirSync(join(host, "bin"));
-	copyFileSync(binary, join(host, "bin", executable));
-	chmodSync(join(host, "bin", executable), 0o755);
+		mkdirSync(join(host, "bin"));
+		copyFileSync(binary, join(host, "bin", executable(target)));
+		chmodSync(join(host, "bin", executable(target)), 0o755);
+
+		return host;
+	});
 
 	const cli = stage(work, "cli", {
 		name: "@ruvodev/cli",
@@ -90,7 +126,9 @@ try {
 		engines: base.engines,
 		bin: { ruvo: "bin/ruvo.mjs" },
 		files: ["bin"],
-		optionalDependencies: { [platform]: base.version },
+		optionalDependencies: Object.fromEntries(
+			targets.map((target) => [`@ruvodev/cli-${target.os}-${target.cpu}`, base.version]),
+		),
 	});
 
 	cpSync(join(source, "bin"), join(cli, "bin"), { recursive: true });
@@ -104,7 +142,14 @@ try {
 	copyFileSync(join(source, "README.md"), join(core, "README.md"));
 
 	// 依存される側から順に公開する。
-	for (const directory of [host, cli, core]) {
+	for (const directory of [...hosts, cli, core]) {
+		const { name } = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
+
+		if (extra.length === 0 && published(name, base.version)) {
+			console.log(`${name}@${base.version} は公開済みです`);
+			continue;
+		}
+
 		run(directory, "npm", ["publish", "--access", "public", ...extra]);
 	}
 } finally {
