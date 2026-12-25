@@ -63,11 +63,19 @@ fn main() {
 
 /// サブコマンドを実行する。
 fn run(cli: Cli) -> Result<()> {
+	// npm で配る本体は、ビルドした PC の場所を持たない。空のままなら指定を求める。
 	let source = cli
 		.source
-		.unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+		.unwrap_or_else(|| match option_env!("RUVO_DISTRIBUTION") {
+			Some(_) => Default::default(),
+			None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+		});
 	// 雛形の生成と診断は、Rust やソースが未導入の状態でも実行できる。
 	let build_env = || -> Result<_> {
+		anyhow::ensure!(
+			!source.as_os_str().is_empty(),
+			"npm の ruvo には Ruvo のソースがありません。--source か RUVO_SOURCE で指定してください"
+		);
 		let source = source
 			.canonicalize()
 			.with_context(|| format!("{} がありません", source.display()))?;
