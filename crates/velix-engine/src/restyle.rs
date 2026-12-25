@@ -9,7 +9,7 @@ use velix_platform::{NodeId, Size, Time, Viewport};
 use crate::css::cascade::{StyleSet, apply_one};
 use crate::css::sheet::Rule;
 use crate::css::style::{ContainerType, Display, Style};
-use crate::motion::{Frame, PROPERTIES, covers};
+use crate::motion::{Frame, NodeMotion, PROPERTIES, covers};
 use crate::tree::{Content, ElementRef, Reach, Tree};
 
 /// 根から数えて、表示する要素の深さの上限。配置、描画、当たり判定は子を再帰でたどるので、
@@ -203,12 +203,62 @@ impl Restyler<'_> {
 			}
 
 			let resized = old.text.font.size != node.style.text.font.size;
-			let below = reach.max(self.reach_below(id, resized));
+			let was_hidden = old.layout.display == Display::None;
+			let is_hidden = node.style.layout.display == Display::None;
+			let mut below = reach.max(self.reach_below(id, resized));
 
-			let children = node.children.iter().rev();
+			if was_hidden != is_hidden {
+				if was_hidden {
+					self.tree.revealed.insert(id);
+				}
+
+				// 中の動きは、隠すと終わり、見せると始めからになる。
+				if below == Reach::Own && self.has_motion_below(id) {
+					below = Reach::Subtree;
+				}
+			}
+
+			let children = self.tree.nodes[&id].children.iter().rev();
 
 			stack.extend(children.map(|child| (*child, below, depth + 1)));
 		}
+	}
+
+	/// 子孫に、動いているものか、アニメーションの指定があるかを返す。
+	fn has_motion_below(&self, id: NodeId) -> bool {
+		let mut stack = self.tree.nodes[&id].children.clone();
+
+		while let Some(node) = stack.pop().and_then(|id| self.tree.get(id)) {
+			if node.motion.is_active() || !node.base.motion.animations.is_empty() {
+				return true;
+			}
+
+			stack.extend(&node.children);
+		}
+
+		false
+	}
+
+	/// 根から親までに、条件に合う要素があるかを返す。根の外側は見せないので調べない。
+	fn any_above(&self, id: NodeId, test: impl Fn(NodeId) -> bool) -> bool {
+		let mut next = Some(id);
+
+		while let Some(id) = next.filter(|id| self.tree.root != Some(*id)) {
+			next = self.tree.get(id).and_then(|node| node.parent);
+
+			if next.is_some_and(&test) {
+				return true;
+			}
+		}
+
+		false
+	}
+
+	/// 自分か祖先が `display: none` かを返す。`own` は自分の新しいスタイル。
+	fn is_hidden(&self, id: NodeId, own: &Style) -> bool {
+		let is_none = |style: &Style| style.layout.display == Display::None;
+
+		is_none(own) || self.any_above(id, |above| is_none(&self.tree.nodes[&above].style))
 	}
 
 	/// 1つの要素を計算し直す。深すぎる要素は、異常終了を避けるために表示しない。
@@ -246,7 +296,12 @@ impl Restyler<'_> {
 		// `@keyframes` だけが変わることもあるので、アニメーションのある要素は続ける。
 		let animates = !new.motion.animations.is_empty();
 
-		if node.styled && !animates && *node.base == new {
+		let moves = animates || node.motion.is_active() || !new.motion.transitions.is_empty();
+		// 見えない要素は動かさない。見せたときは、新しい値から始める。
+		let hidden = moves && self.is_hidden(id, &new);
+		let stops = hidden && node.motion.is_active();
+
+		if node.styled && !animates && !stops && *node.base == new {
 			return;
 		}
 
@@ -254,13 +309,20 @@ impl Restyler<'_> {
 		let (old, shown, styled) = (node.base.clone(), node.style.clone(), node.styled);
 		let mut motion =
 			std::mem::take(&mut self.tree.nodes.get_mut(&id).expect("確認済み").motion);
-		let reduced = self.viewport.reduced_motion;
+		let still = hidden || self.viewport.reduced_motion;
 
-		if styled && !reduced {
+		if hidden {
+			motion = NodeMotion::default();
+		}
+
+		let was_shown = old.layout.display != Display::None
+			&& !(moves && self.any_above(id, |above| self.tree.revealed.contains(&above)));
+
+		if styled && !still && was_shown {
 			motion.start_transitions(&old, &new, &shown, self.now);
 		}
 
-		let animations = if reduced {
+		let animations = if still {
 			&[][..]
 		} else {
 			&new.motion.animations[..]

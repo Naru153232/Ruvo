@@ -209,6 +209,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			};
 
 			if state.markup == document.markup {
+				// 読み上げ用の文は文書に入らないので、絵が同じでも新しくする。
+				let element = self.tree.get_mut(id).and_then(Node::element_mut);
+
+				if let Some(image) = element.and_then(|element| element.image.as_mut()) {
+					image.title = document.title;
+				}
+
 				continue;
 			}
 

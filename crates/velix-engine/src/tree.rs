@@ -148,6 +148,8 @@ pub struct Tree {
 	pub out_of_flow: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
 	pub moving: BTreeSet<NodeId>,
+	/// 今回の更新で `display: none` でなくなった要素。中の要素は、値の変化を遷移させない。
+	pub revealed: BTreeSet<NodeId>,
 	pub needs_layout: bool,
 	/// CSSで読めなかった `style` 属性の説明。
 	pub warnings: Vec<String>,
@@ -449,6 +451,7 @@ impl Tree {
 
 			self.out_of_flow.remove(&id);
 			self.moving.remove(&id);
+			self.revealed.remove(&id);
 			self.recolor.remove(&id);
 			self.svgs.remove(&id);
 
