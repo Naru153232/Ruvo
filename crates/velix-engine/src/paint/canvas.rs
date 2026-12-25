@@ -66,7 +66,7 @@ impl Painter<'_> {
 				}
 
 				if let Some((ink, width)) = stroke {
-					self.outline(shape, *width, ink.color(style.color()));
+					self.edge(shape, *width, ink.color(style.color()));
 				}
 			}
 			Shape::Path { .. } => self.canvas_path(&item.shape, style, area),
@@ -86,7 +86,7 @@ impl Painter<'_> {
 	}
 
 	/// 図形の辺を中央とする線を引く。
-	fn outline(&mut self, shape: RoundedRect, width: f32, color: Color) {
+	fn edge(&mut self, shape: RoundedRect, width: f32, color: Color) {
 		if width <= 0.0 || color.is_transparent() {
 			return;
 		}
@@ -180,27 +180,39 @@ impl Painter<'_> {
 			return;
 		}
 
-		let paragraph = Paragraph {
-			spans: vec![Span {
-				// Webの Canvas と同じく、タブを空白として描く。
-				text: text.replace('\t', " "),
-				style: font,
-			}],
-			align: TextAlign::Start,
-			wrap: false,
-			ellipsis: false,
+		// 位置は行ごとに合わせるので、始まりにそろえない文字は、1行ずつ配置する。
+		let lines: Vec<&str> = match align {
+			Align::Start => vec![text],
+			Align::Center | Align::End => text.split('\n').collect(),
 		};
-		let layout = self.text.layout(&paragraph, None);
-		let width = layout.size().width;
-		let mut origin = offset(*at, area);
+		let mut at = offset(*at, area);
 
-		origin.x -= match align {
-			Align::Start => 0.0,
-			Align::Center => width / 2.0,
-			Align::End => width,
-		};
+		for line in lines {
+			let paragraph = Paragraph {
+				spans: vec![Span {
+					// Webの Canvas と同じく、タブを空白として描く。
+					text: line.replace('\t', " "),
+					style: font.clone(),
+				}],
+				align: TextAlign::Start,
+				wrap: false,
+				ellipsis: false,
+			};
+			let layout = self.text.layout(&paragraph, None);
+			let size = layout.size();
+			let shift = match align {
+				Align::Start => 0.0,
+				Align::Center => size.width / 2.0,
+				Align::End => size.width,
+			};
+			let origin = Point {
+				x: at.x - shift,
+				y: at.y,
+			};
 
-		layout.draw(origin, &mut self.commands);
+			layout.draw(origin, &mut self.commands);
+			at.y += size.height;
+		}
 	}
 }
 

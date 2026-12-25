@@ -1,5 +1,6 @@
 //! UIツリーから描画命令を作る。
 
+mod border;
 pub(crate) mod boxes;
 mod canvas;
 mod overlay;
@@ -42,6 +43,8 @@ pub struct Painter<'a> {
 	/// 表示した文字のうち、選ばれている範囲。
 	pub selected: HashMap<RunKey, Range<usize>>,
 	pub commands: Vec<Command>,
+	/// 普通の並びの中身を描いた後に、手前へ描く輪郭。要素とその枠を、描く順に積む。
+	pub outlines: Vec<(NodeId, Rect)>,
 	/// OS の表示を重ねる要素を集める。
 	pub overlays: overlay::Stack,
 }
@@ -192,6 +195,11 @@ impl Painter<'_> {
 		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
 		let mut steps = Vec::new();
 		let mut own = self.stacking.chain(frame.root, id);
+		let is_atomic = self.is_atomic(id, node);
+		let waiting = match is_atomic {
+			true => std::mem::take(&mut self.outlines),
+			false => Vec::new(),
+		};
 
 		self.align(frame, &own, &mut steps);
 
@@ -229,6 +237,17 @@ impl Painter<'_> {
 			self.child(child, origin, clip);
 		}
 
+		// 輪郭は、中身に隠れないように、普通の並びをすべて描いた後に描く。
+		if style.paint.outline.is_some() && !style.text.hidden {
+			self.outlines.push((id, rect));
+		}
+
+		if is_atomic {
+			let outlines = std::mem::replace(&mut self.outlines, waiting);
+
+			self.outlines_within(frame, outlines, &mut steps);
+		}
+
 		// 画面に固定した要素は、スクロールバーも覆う。
 		let fixed = front.iter().position(|layer| layer.fixed);
 		let (inner, over) = front.split_at(fixed.unwrap_or(front.len()));
@@ -246,6 +265,36 @@ impl Painter<'_> {
 		}
 
 		self.leave(0, &mut steps);
+	}
+
+	/// 普通の並びの中身を、輪郭まで含めて続けて描く要素かを返す。
+	///
+	/// 範囲を作る要素、位置を指定した要素、flex と grid の子が当たる。ほかの要素の輪郭は、これらの
+	/// 祖先の中身の後に描くので、後に続く兄弟にも隠れない。
+	fn is_atomic(&self, id: NodeId, node: &Node) -> bool {
+		let parent = node.parent.and_then(|parent| self.tree.get(parent));
+
+		self.stacking.is_layer(id)
+			|| parent.is_some_and(|parent| {
+				matches!(parent.style.layout.display, Display::Flex | Display::Grid)
+			})
+	}
+
+	/// 集めた輪郭を、それぞれの要素に及ぶ切り抜きの中で描く。
+	fn outlines_within(
+		&mut self,
+		frame: Frame,
+		outlines: Vec<(NodeId, Rect)>,
+		steps: &mut Vec<Step>,
+	) {
+		let tree = self.tree;
+
+		for (id, rect) in outlines {
+			let chain = self.stacking.chain(frame.root, id);
+
+			self.align(frame, &chain, steps);
+			self.outline(&tree.nodes[&id].style, rect);
+		}
 	}
 
 	/// 子を、切り抜く範囲に入りうるときだけ描く。`origin` は子の位置の原点。

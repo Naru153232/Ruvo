@@ -4,12 +4,44 @@
 //! 範囲の外は、端の画素が続いているものとして扱う。
 
 use velix_platform::{Color, Filter};
+use vello_cpu::kurbo::Affine;
 
 /// 1画素のバイト数。
 const PIXEL: usize = 4;
 
-/// 効果を1つかける。`scale` は論理ピクセルから画素への倍率。
-pub fn apply(pixels: &mut [u8], width: u16, height: u16, filter: &Filter, scale: f64) {
+/// 変形の、面積から求めた平均の倍率を返す。
+fn scale_of(transform: Affine) -> f64 {
+	transform.determinant().abs().sqrt()
+}
+
+/// 影をずらす長さを、要素の座標から画素の座標に直す。回転と反転も反映する。
+fn shift(transform: Affine, x: f32, y: f32) -> (f64, f64) {
+	let [a, b, c, d, _, _] = transform.as_coeffs();
+	let (x, y) = (f64::from(x), f64::from(y));
+
+	(a * x + c * y, b * x + d * y)
+}
+
+/// 効果によって、内容の外側へ広がる最大の画素数を返す。
+pub fn reach(filters: &[Filter], transform: Affine) -> f64 {
+	let scale = scale_of(transform);
+
+	(filters.iter())
+		.map(|filter| match *filter {
+			Filter::DropShadow { x, y, blur, .. } => {
+				let (across, down) = shift(transform, x, y);
+
+				3.0 * f64::from(blur) * scale + across.abs().max(down.abs())
+			}
+			_ => f64::from(filter.spread()) * scale,
+		})
+		.sum::<f64>()
+		.ceil()
+}
+
+/// 効果を1つかける。`transform` は論理ピクセルから画素への変形。
+pub fn apply(pixels: &mut [u8], width: u16, height: u16, filter: &Filter, transform: Affine) {
+	let scale = scale_of(transform);
 	let size = (usize::from(width), usize::from(height));
 
 	if pixels.len() != size.0 * size.1 * PIXEL || size.0 == 0 || size.1 == 0 {
@@ -19,12 +51,10 @@ pub fn apply(pixels: &mut [u8], width: u16, height: u16, filter: &Filter, scale:
 	match *filter {
 		Filter::Blur(sigma) => blur(pixels, size, sigma * scale as f32),
 		Filter::DropShadow { x, y, blur, color } => {
-			let offset = (
-				(f64::from(x) * scale).round() as isize,
-				(f64::from(y) * scale).round() as isize,
-			);
+			let (across, down) = shift(transform, x, y);
+			let offset = (across.round() as isize, down.round() as isize);
 
-			shadow(pixels, size, offset, blur / 2.0 * scale as f32, color);
+			shadow(pixels, size, offset, blur * scale as f32, color);
 		}
 		Filter::Matrix(matrix) => recolor(pixels, &matrix),
 	}

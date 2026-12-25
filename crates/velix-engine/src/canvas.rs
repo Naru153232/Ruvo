@@ -9,7 +9,9 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::Value;
-use velix_platform::{FillRule, PathSegment, Point, Rect, RoundedRect, Stroke, VectorPath};
+use velix_platform::{
+	FillRule, LineJoin, PathSegment, Point, Rect, RoundedRect, Stroke, VectorPath,
+};
 
 use crate::vector;
 use look::{Look, RawLook, ink};
@@ -268,8 +270,12 @@ fn read_box(shape: RoundedRect, look: RawLook) -> Result<Shape, String> {
 	let look = look.read()?;
 	let stroke = match &look.stroke {
 		None => None,
-		Some((Paint::Solid(ink), stroke)) if stroke.dash.is_empty() => Some((*ink, stroke.width)),
-		// 破線とグラデーションの線は、パスに沿って引く。
+		Some((Paint::Solid(ink), stroke))
+			if stroke.dash.is_empty() && (!shape.is_sharp() || keeps_corners(stroke)) =>
+		{
+			Some((*ink, stroke.width))
+		}
+		// 破線、グラデーションの線、角を尖らせない線は、パスに沿って引く。
 		Some(_) => return Ok(outline(vector::rounded_rect(&shape), Rule::NonZero, look)),
 	};
 
@@ -278,6 +284,11 @@ fn read_box(shape: RoundedRect, look: RawLook) -> Result<Shape, String> {
 		fill: look.fill,
 		stroke,
 	})
+}
+
+/// 直角の角が、尖ったまま残る線かを返す。
+fn keeps_corners(stroke: &Stroke) -> bool {
+	stroke.join == LineJoin::Miter && stroke.miter_limit >= std::f32::consts::SQRT_2
 }
 
 /// パスを、塗りと線を持つ図形にする。

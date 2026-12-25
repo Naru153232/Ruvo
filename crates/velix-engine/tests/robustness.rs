@@ -204,7 +204,7 @@ fn fixed_elements_report_their_drawn_place() {
 	);
 	let css = format!(
 		"{NESTED_CSS} .bar{{position:fixed;left:0;bottom:0;padding:5px}}
-		input{{background:red}}"
+		input{{background:red;border:0}}"
 	);
 	let mut app = app(&ops, "", &css);
 	let bounds = |app: &mut App| {

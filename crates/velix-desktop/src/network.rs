@@ -37,6 +37,17 @@ fn failure(error: ureq::Error) -> DeviceError {
 	}
 }
 
+/// 送る本文を決める。
+///
+/// 本文を持てるメソッドで本文を省くと、ureq は長さのない chunked で送り、411 で断るサーバーが
+/// ある。fetch と同じく `content-length: 0` になるように、空の本文を渡す。
+fn sent_body(method: &str, body: Option<String>) -> Option<String> {
+	match method {
+		"POST" | "PUT" | "PATCH" => Some(body.unwrap_or_default()),
+		_ => body,
+	}
+}
+
 /// 一件を最後まで読む。
 fn run(request: HttpRequest) -> Result<ServiceReply, DeviceError> {
 	let tls = TlsConfig::builder()
@@ -59,7 +70,7 @@ fn run(request: HttpRequest) -> Result<ServiceReply, DeviceError> {
 		builder = builder.header(name, value);
 	}
 
-	let mut response = match request.body {
+	let mut response = match sent_body(&request.method, request.body) {
 		Some(body) => agent.run(builder.body(body).map_err(|_| DeviceError::Invalid)?),
 		None => agent.run(builder.body(()).map_err(|_| DeviceError::Invalid)?),
 	}
@@ -87,4 +98,53 @@ fn run(request: HttpRequest) -> Result<ServiceReply, DeviceError> {
 	}
 
 	HttpResponse::new(status, headers, body).map(ServiceReply::Http)
+}
+
+#[cfg(test)]
+mod tests {
+	use std::io::{Read, Write};
+	use std::net::TcpListener;
+
+	use super::*;
+
+	/// 1回の通信を受け、届いたヘッダーを小文字で返す。
+	fn received(method: &str) -> String {
+		let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+		let url = format!("http://{}/", listener.local_addr().unwrap());
+		let server = std::thread::spawn(move || {
+			let (mut stream, _) = listener.accept().unwrap();
+			let mut head = Vec::new();
+			let mut byte = [0];
+
+			while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap() > 0 {
+				head.push(byte[0]);
+			}
+
+			stream
+				.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+				.unwrap();
+			String::from_utf8(head).unwrap().to_lowercase()
+		});
+		let request = ureq::http::Request::builder().method(method).uri(url);
+		let agent: ureq::Agent = ureq::Agent::config_builder().proxy(None).build().into();
+
+		match sent_body(method, None) {
+			Some(body) => agent.run(request.body(body).unwrap()).unwrap(),
+			None => agent.run(request.body(()).unwrap()).unwrap(),
+		};
+		server.join().unwrap()
+	}
+
+	/// 本文のない POST は長さ0として送り、GET には本文の長さを付けない。
+	#[test]
+	fn missing_bodies_have_a_length() {
+		for method in ["POST", "PUT", "PATCH"] {
+			let head = received(method);
+
+			assert!(head.contains("content-length: 0"), "{head}");
+			assert!(!head.contains("transfer-encoding"), "{head}");
+		}
+
+		assert!(!received("GET").contains("content-length"));
+	}
 }

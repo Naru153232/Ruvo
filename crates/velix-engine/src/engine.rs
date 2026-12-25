@@ -917,6 +917,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),
 			commands: Vec::new(),
+			outlines: Vec::new(),
 			overlays: Default::default(),
 		});
 

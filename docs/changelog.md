@@ -10,6 +10,8 @@
 
 ### アプリを作る人向け
 
+- 描画をブラウザーに合わせました。辺ごとに色の違う枠線が角丸に沿い、`outline` は子に隠れず、`filter: drop-shadow()` のぼかしの強さと、回転した要素での向きを直しました。Canvas の複数行の文字は行ごとに `align` に合わせ、`rect` の `join` も効きます。
+- `TimePicker` と `DatePicker` で、候補にない今の値も表示するようにしました。Windows と Linux で、本文のない POST を `content-length: 0` で送ります。
 - `animation-play-state: paused` で止めたアニメーションが、再開すると止めた所から続くようにしました。`display: none` の間は中の要素を動かさず、見せるとアニメーションを始めから動かします。途中で何度も逆向きにした `transition` の長さも、ブラウザーと同じにしました。
 - `white-space: pre` などで、末尾の改行が空の行を増やす、タブが空白 1 つの幅になる、`text-overflow: ellipsis` で 2 行目からが消える、の 3 つを直しました。
 - 0.5 秒を超えて押してから離しても、`onLongPress`、`onContextMenu`、文字の選択のどれにも使われなければ `onPress` が届くようにしました。慣性や端からの戻りで動いている一覧に指で触れたときは、止めるだけで行を押しません。

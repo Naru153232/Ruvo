@@ -450,7 +450,7 @@ impl CpuRenderer {
 				region.width(),
 				region.height(),
 				filter,
-				scale_of(transform),
+				transform,
 			);
 		}
 
@@ -469,13 +469,8 @@ impl CpuRenderer {
 	) {
 		let transform = transforms.last().copied().unwrap_or_default();
 		let base = transforms.first().copied().unwrap_or_default();
-		let scale = scale_of(transform);
-		let reach: f64 = filters
-			.iter()
-			.map(|filter| f64::from(filter.spread()))
-			.sum::<f64>()
-			* scale;
-		let region = cover(rect(shape.rect), transform, 1.0 + reach.ceil(), limit);
+		let reach = crate::filters::reach(filters, transform);
+		let region = cover(rect(shape.rect), transform, 1.0 + reach, limit);
 
 		if region.is_empty() || filters.is_empty() {
 			return;
@@ -484,7 +479,13 @@ impl CpuRenderer {
 		let mut pixels = self.offscreen(before, base, region, background);
 
 		for filter in filters {
-			crate::filters::apply(&mut pixels, region.width(), region.height(), filter, scale);
+			crate::filters::apply(
+				&mut pixels,
+				region.width(),
+				region.height(),
+				filter,
+				transform,
+			);
 		}
 
 		self.paste(pixels, region, Some(&shape), transform);
@@ -827,11 +828,6 @@ fn closing(commands: &[Command], start: usize) -> usize {
 	}
 
 	commands.len()
-}
-
-/// 変形の、面積から求めた平均の倍率を返す。
-fn scale_of(transform: Affine) -> f64 {
-	transform.determinant().abs().sqrt()
 }
 
 /// 周りの画素を読んで描く命令かを返す。

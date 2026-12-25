@@ -7,7 +7,8 @@ use crate::Color;
 pub enum Filter {
 	/// ガウスぼかし。値は標準偏差。
 	Blur(f32),
-	/// 内容の形をした影を、内容の下に描く。`blur` は CSS の値で、標準偏差はその半分。
+	/// 内容の形をした影を、内容の下に描く。`blur` は標準偏差。
+	/// `box-shadow` のぼかしと違い、CSS の値をそのまま使う。
 	DropShadow {
 		x: f32,
 		y: f32,
@@ -24,7 +25,7 @@ impl Filter {
 	pub fn spread(&self) -> f32 {
 		match *self {
 			Self::Blur(sigma) => 3.0 * sigma,
-			Self::DropShadow { x, y, blur, .. } => 1.5 * blur + x.abs().max(y.abs()),
+			Self::DropShadow { x, y, blur, .. } => 3.0 * blur + x.abs().max(y.abs()),
 			Self::Matrix(_) => 0.0,
 		}
 	}
