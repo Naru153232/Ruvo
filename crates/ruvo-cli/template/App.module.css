@@ -34,6 +34,11 @@
 	max-width: 420px;
 }
 
+.mascot {
+	width: 150px;
+	height: 150px;
+}
+
 .logo {
 	width: 232px;
 	height: 100px;
@@ -127,8 +132,25 @@
 		gap: 8px;
 	}
 
+	.mascot,
 	.logo,
 	.hint {
 		display: none;
+	}
+}
+
+/* 縦が短い画面では、マスコットと間隔を小さくする。 */
+@media (max-height: 760px) {
+	.hero {
+		gap: 8px;
+	}
+
+	.mascot {
+		width: 104px;
+		height: 104px;
+	}
+
+	.platforms {
+		margin-top: 4px;
 	}
 }

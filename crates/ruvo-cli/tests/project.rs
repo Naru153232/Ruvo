@@ -28,6 +28,7 @@ fn template_is_portable_and_never_overwritten() {
 		"src/App.tsx",
 		"src/App.module.css",
 		"src/assets/logo.svg",
+		"src/assets/mascot.svg",
 		"node_modules/ruvo/src/index.ts",
 		"node_modules/ruvo/src/jsx-runtime.ts",
 	] {
