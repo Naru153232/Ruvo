@@ -140,7 +140,7 @@ function play(): void {
 
 ## イベント
 
-- 押下に `onPress` または `onClick` を使います。長押しは `onLongPress` です。
+- 押下に `onPress` または `onClick` を使います。長押しは `onLongPress` です。`onLongPress` か `onContextMenu` が動いた操作では、離しても `onPress` は届きません。どちらもなければ、長く押しても届きます。
 - ポインターの開始・移動・終了・中断、フォーカス、キー、スクロールを受け取れます。コールバックの型は [jsx-runtime.ts](../../packages/velix/src/jsx-runtime.ts) にあります。
 - 同時に触れた指は `pointerId` で区別します。開始時に番号を記録し、`onPointerUp` と `onPointerCancel` の両方でその番号を外します。スクロールへの切り替え、ウィンドウのフォーカス喪失やアプリの中断で取り消しが届きます。指を離すと同じ番号が再利用される場合があります。
 - イベントは対象から親に伝わります。`stopPropagation()` で親への伝播を止め、`preventDefault()` でエンジンの既定の動作を抑制します。

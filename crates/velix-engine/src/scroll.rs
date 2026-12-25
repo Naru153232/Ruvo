@@ -188,6 +188,26 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
+	/// 慣性で動いている要素と、端から戻っている途中の要素を返す。
+	pub(crate) fn moving_scrollers(&self) -> [Option<NodeId>; 2] {
+		let scrolling = &self.input.scrolling;
+		let flung = scrolling.fling.as_ref().and_then(|fling| {
+			self.tree.get(fling.target)?;
+
+			// 内側が端に着いていれば、動いているのは余りを受け取る外側になる。
+			scrollers(&self.tree, fling.target).find(|id| {
+				let (new, _) = self.scroll_step(*id, fling.velocity);
+
+				new != self.tree.nodes[id].layout.scroll
+			})
+		});
+		let returning = (scrolling.pull.as_ref())
+			.filter(|pull| pull.is_returning())
+			.map(Pull::target);
+
+		[flung, returning]
+	}
+
 	/// 時刻に合わせてスクロールを進める。
 	pub(crate) fn advance_scroll(&mut self, now: Time) {
 		self.fling(now);

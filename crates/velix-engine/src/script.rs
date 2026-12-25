@@ -67,17 +67,32 @@ fn call(js: &mut impl JsEngine, function: &str, argument: &Value) -> Result<Stri
 	js.call(function, &argument.to_string())
 }
 
-/// イベントを渡し、アプリが処理したかを返す。
+/// イベントに対するアプリの反応。
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Response {
+	/// 受け取るハンドラーがなかった。
+	Ignored,
+	/// 長押しかメニューのハンドラーが動いた。続くクリックは止めるが、既定の動作は止めない。
+	Heard,
+	/// アプリが既定の動作を止めた。
+	Prevented,
+}
+
+/// イベントを渡し、アプリの反応を返す。
 pub fn dispatch(
 	js: &mut impl JsEngine,
 	now: Time,
 	id: NodeId,
 	kind: &str,
 	payload: &Value,
-) -> Result<bool, ScriptError> {
+) -> Result<Response, ScriptError> {
 	let event = json!({ "now": now, "id": id, "type": kind, "payload": payload });
 
-	Ok(call(js, "event", &event)? == "true")
+	Ok(match call(js, "event", &event)?.as_str() {
+		"true" => Response::Prevented,
+		"heard" => Response::Heard,
+		_ => Response::Ignored,
+	})
 }
 
 /// 時刻を渡して、タイマー(`tick`)か描画前の処理(`frame`)を動かす。
