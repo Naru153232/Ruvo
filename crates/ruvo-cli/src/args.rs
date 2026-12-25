@@ -19,10 +19,13 @@ pub struct Cli {
 /// サブコマンド。
 #[derive(Subcommand)]
 pub enum Command {
-	/// カウンター付きのプロジェクトを作成する
+	/// 新しいフォルダーに Hello Ruvo のプロジェクトを作成する
 	Create { name: PathBuf },
-	/// 既存ディレクトリにカウンター付きの雛形を作成する
+	/// Hello Ruvo のプロジェクトを作成する。名前を省くと今いるフォルダーに作る
 	Init {
+		/// 作成するフォルダー。既にある場合はその中に作る
+		#[arg(conflicts_with = "root")]
+		name: Option<PathBuf>,
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 	},

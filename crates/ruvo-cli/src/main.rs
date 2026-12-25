@@ -97,7 +97,14 @@ fn run(cli: Cli) -> Result<()> {
 
 			return Ok(());
 		}
-		Command::Init { root } => return project::init(&root, &source),
+		Command::Init { name, root } => {
+			return match name {
+				// まだない名前はフォルダーから作り、既にあるフォルダーは中を初期化する。
+				Some(name) if name.symlink_metadata().is_err() => project::create(&name, &source),
+				Some(name) => project::init(&name, &source),
+				None => project::init(&root, &source),
+			};
+		}
 		Command::Test(test) => {
 			let (source, home, toolchain, _lease) = build_env()?;
 			let (_, files) = test.project.checked(&source)?;

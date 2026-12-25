@@ -66,8 +66,8 @@ x86_64 の AVD は `x86_64-linux-android` を使います。SDK の場所を変�
 ## 3. アプリを作る
 
 ```sh
-ruvo create counter-demo
-cd counter-demo
+ruvo init hello-demo
+cd hello-demo
 ruvo check
 ruvo dev macos
 ```
@@ -79,8 +79,7 @@ ruvo dev macos
 ## 4. 最初の確認
 
 ```sh
-ruvo test --size 390x844 --press ＋ --expect 1 --snapshot first.png
-ruvo test --press − --press リセット --expect 0
+ruvo test --size 390x844 --expect "Hello Ruvo" --snapshot first.png
 ruvo build web --optimize size
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/web
 ```

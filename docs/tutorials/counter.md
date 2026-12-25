@@ -1,6 +1,6 @@
 # カウンターを 2 ずつ増やす
 
-作成直後のプロジェクトで `ruvo dev macos web` を実行します。どちらか片方だけでも試せます。初期状態のソースは [App.tsx](../../examples/counter/src/App.tsx) と [App.css](../../examples/counter/src/App.css) です。
+Ruvo のリポジトリで `ruvo dev macos web --root examples/counter` を実行します。どちらか片方だけでも試せます。初期状態のソースは [App.tsx](../../examples/counter/src/App.tsx) と [App.css](../../examples/counter/src/App.css) です。
 
 1. 画面で「＋」を一度押し、表示を 1 にします。別のホストの表示は 0 のままです。
 2. `src/App.css` の `#2563eb` を `#047857` に置き換えて保存します。両方の画面で色が変わり、数字はそのままです。
@@ -21,7 +21,7 @@ function increment(): void {
 
 ## テストに残す
 
-別のターミナルから同じプロジェクトで次を実行します。テストは毎回 0 から始まります。
+別のターミナルから `examples/counter` に移動して次を実行します。テストは毎回 0 から始まります。
 
 ```sh
 ruvo test --press ＋ --press ＋ --expect 4

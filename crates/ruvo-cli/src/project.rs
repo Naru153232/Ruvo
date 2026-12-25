@@ -8,11 +8,11 @@ use std::process::{Child, Command, Stdio};
 use anyhow::{Context, Result, bail, ensure};
 use ruvo_compiler::Compiler;
 
-const APP: &str = include_str!("../../../examples/counter/src/App.tsx");
+const APP: &str = include_str!("../template/App.tsx");
 /// 作成したアプリで AI と人が読む書き方の早見表。
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 const DECLARATIONS: &str = include_str!("../../../examples/counter/src/ruvo.d.ts");
-const CSS: &str = include_str!("../../../examples/counter/src/App.css");
+const CSS: &str = include_str!("../template/App.css");
 const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
 
 /// パスの末尾だけをアプリ名とし、Windows でも利用できる名前に限定する。

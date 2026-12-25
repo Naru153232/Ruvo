@@ -13,6 +13,6 @@ npm create ruvo my-app
 node scripts/install.ts
 ```
 
-その後は、空のフォルダーで `ruvo init`、または新しいフォルダーを作る `ruvo create my-app` を実行します。
+その後は `ruvo init my-app` でフォルダーを作って初期化します。名前を省くと今いるフォルダーに作ります。
 
 CLI 本体は `RUVO_BIN`、次に PATH の `ruvo` の順で探します。フォルダーの構成と公開の準備は [packages/README.md](../../packages/README.md) にあります。
