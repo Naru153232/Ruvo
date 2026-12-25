@@ -4134,14 +4134,14 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "ruvo-android-package"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "ruvo-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -4162,7 +4162,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-compiler"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lightningcss",
  "oxc",
@@ -4175,7 +4175,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "accesskit",
  "libloading",
@@ -4197,7 +4197,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-dev-client"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruvo-protocol",
  "tungstenite",
@@ -4205,7 +4205,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "cssparser 0.38.0",
@@ -4223,14 +4223,14 @@ dependencies = [
 
 [[package]]
 name = "ruvo-js-jsc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruvo-platform",
 ]
 
 [[package]]
 name = "ruvo-js-quickjs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rquickjs",
  "ruvo-platform",
@@ -4238,7 +4238,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-location-apple"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dispatch2",
  "objc2 0.6.5",
@@ -4249,7 +4249,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-media-apple"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -4265,7 +4265,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-native-apple"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dispatch2",
  "objc2 0.6.5",
@@ -4276,7 +4276,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-notifications-apple"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -4288,14 +4288,14 @@ dependencies = [
 
 [[package]]
 name = "ruvo-platform"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruvo-protocol",
 ]
 
 [[package]]
 name = "ruvo-protocol"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -4304,7 +4304,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-render-apple"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "objc2-core-foundation",
  "objc2-core-graphics",
@@ -4315,7 +4315,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-render-cpu"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "glifo",
  "png",
@@ -4331,7 +4331,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-services-apple"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -4347,7 +4347,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-shell-android"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "jni",
@@ -4370,7 +4370,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-shell-headless"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "png",
  "ruvo-compiler",
@@ -4388,7 +4388,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-shell-ios"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -4420,7 +4420,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-shell-linux"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -4438,7 +4438,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-shell-macos"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -4470,7 +4470,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-shell-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruvo-engine",
  "ruvo-platform",
@@ -4484,7 +4484,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-shell-windows"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -4496,7 +4496,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-storage"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "ruvo-platform",
@@ -4506,7 +4506,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-svg"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruvo-platform",
  "usvg",
@@ -4514,7 +4514,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-text-parley"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "parley",
  "ruvo-platform",
@@ -4522,7 +4522,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-websocket"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rustls",
  "rustls-native-certs",
@@ -4534,7 +4534,7 @@ dependencies = [
 
 [[package]]
 name = "ruvo-widgets-apple"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
