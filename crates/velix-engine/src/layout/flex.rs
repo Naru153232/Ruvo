@@ -7,7 +7,7 @@ use std::ops::Range;
 use velix_platform::{NodeId, Rect, Size, TextAlign};
 
 use super::intrinsic::Fit;
-use super::{Constraint, Edges, Item, Layouter, Output, outer_size};
+use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_size};
 
 use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Outer, Overflow, Wrap};
 
@@ -26,6 +26,8 @@ struct Flow {
 	cross_gap: f32,
 	/// 中身の幅と、決まっていれば高さ。
 	inner: [Option<f32>; 2],
+	/// 並べる前から高さが決まっているか。
+	definite_height: bool,
 	/// 高さが中身で決まるときの範囲。
 	min_height: f32,
 	max_height: f32,
@@ -40,6 +42,8 @@ struct Child {
 	cross_margin: [Option<f32>; 2],
 	align: Align,
 	base: f32,
+	/// 主軸の余白と枠線の合計。縮める量の重みには含めない。
+	edges: f32,
 	/// 大きさの指定から決めた `base` か。
 	explicit: bool,
 	min: Option<f32>,
@@ -48,6 +52,8 @@ struct Child {
 	frozen: bool,
 	/// 指定された交差軸の大きさ。
 	fixed_cross: Option<f32>,
+	/// 高さと縦横比から決まる幅。
+	ratio_width: Option<f32>,
 	/// 同じ行にほかの子を置かない。
 	alone: bool,
 	/// 交差軸の最小と最大。
@@ -138,6 +144,7 @@ impl Flow {
 			main_gap: if row { column_gap } else { row_gap },
 			cross_gap: if row { row_gap } else { column_gap },
 			inner: [Some(width), height],
+			definite_height: height.is_some(),
 			min_height: (constraint.min_height - edges.y()).max(0.0),
 			max_height: (constraint.max_height - edges.y()).max(0.0),
 		}
@@ -151,6 +158,18 @@ impl Flow {
 	/// 中身の幅を返す。
 	fn width(&self) -> f32 {
 		self.inner[0].unwrap_or(0.0)
+	}
+
+	/// 子の、交差軸の揃え方を返す。
+	fn child_align(&self, style: &LayoutStyle) -> Align {
+		// ブロックの子には `align-self` が効かない。
+		let own = style.align_self.filter(|_| !self.block);
+
+		match own.unwrap_or(self.align_items) {
+			// 縦に並べる子の基線はそろえられないので、先頭に寄せる。
+			Align::Baseline if !self.row => Align::Start,
+			align => align,
+		}
 	}
 
 	/// 主軸と交差軸の余白を選ぶ。
@@ -268,7 +287,11 @@ impl Layouter<'_> {
 			children.push(self.prepare_child(id, *item, style, ratio, flow));
 		}
 
-		children.sort_by_key(|child| child.style.order);
+		// ブロックの子には `order` が効かない。
+		if !flow.block {
+			children.sort_by_key(|child| child.style.order);
+		}
+
 		children
 	}
 
@@ -294,17 +317,45 @@ impl Layouter<'_> {
 		];
 		let (main, cross) = (flow.main(), 1 - flow.main());
 		let fixed_cross = sizes[cross].map(|size| limit(size, limits[cross]));
-		let across = |ratio: f32, size: f32| if flow.row { size * ratio } else { size / ratio };
-		let explicit = size(style.basis, main)
-			.filter(|_| !flow.block)
-			.or(sizes[main])
-			.or_else(|| Some(across(ratio?, fixed_cross?)));
+		let align = flow.child_align(&style);
+		// 親の高さが決まっていて、いっぱいに伸びる子の高さは、先に決まる。
+		let stretched = (flow.row && flow.wrap == Wrap::NoWrap && align == Align::Stretch)
+			.then(|| {
+				let [Some(before), Some(after)] = cross_margin else {
+					return None;
+				};
+
+				Some(limit(flow.inner[cross]? - before - after, limits[cross]))
+			})
+			.flatten();
+		// 高さが決まらない親では、割合の `flex-basis` は `height` も使わず中身に合わせる。
+		let content_basis =
+			style.basis.is_some() && style.basis_percent && flow.inner[main].is_none();
+		let specified = match (flow.block, style.basis) {
+			(false, Some(_)) if content_basis => None,
+			(false, Some(basis)) => size(Some(basis), main),
+			_ => sizes[main],
+		};
+		// 縦に並べる子の高さは、幅が決まった後に `place` が縦横比から求める。
+		let height = if flow.row {
+			fixed_cross.or(stretched)
+		} else {
+			sizes[main].map(|size| limit(size, limits[main]))
+		};
+		let ratio_width = height.zip(ratio).map(|(height, ratio)| {
+			let sides = [edges[1], edges[0]];
+			let width = ratio_size(height, ratio, true, style.border_box, sides);
+
+			self.at_least_content(id, item, &style, width)
+		});
+		let explicit = specified.or(ratio_width.filter(|_| flow.row));
 		let mut child = Child {
 			item,
 			main_margin,
 			cross_margin,
-			align: style.align_self.unwrap_or(flow.align_items),
+			align,
 			base: explicit.unwrap_or(0.0),
+			edges: edges[main],
 			explicit: explicit.is_some(),
 			min: match (style.overflow_x, style.overflow_y)
 				== (Overflow::Visible, Overflow::Visible)
@@ -316,6 +367,7 @@ impl Layouter<'_> {
 			main: 0.0,
 			frozen: false,
 			fixed_cross,
+			ratio_width,
 			cross_limits: limits[cross],
 			cross: fixed_cross.unwrap_or(0.0),
 			baseline: 0.0,
@@ -357,12 +409,33 @@ impl Layouter<'_> {
 		}
 
 		let available = (flow.width() - sum(child.cross_margin)).max(0.0);
-		let width = match child.stretches() && flow.wrap == Wrap::NoWrap {
+		// ブロックの子は、左右の余白が `auto` でも親の幅に広がる。中身の大きさを持つ部品は除く。
+		let fills = match child.item {
+			Item::Node(node) if flow.block && !self.has_own_width(node) => {
+				if let Some(width) = child.ratio_width {
+					return limit(width, child.cross_limits);
+				}
+
+				true
+			}
+			_ => false,
+		};
+		let width = match fills || (child.stretches() && flow.wrap == Wrap::NoWrap) {
 			true => available,
-			false => self.fit_width(id, child.item, available),
+			false => match child.ratio_width {
+				Some(width) => width,
+				None => self.fit_width(id, child.item, available),
+			},
 		};
 
 		limit(width, child.cross_limits)
+	}
+
+	/// ブロックとして置いても、自分の幅を保つ部品かを返す。
+	fn has_own_width(&self, id: NodeId) -> bool {
+		let tag = self.tree.nodes[&id].tag();
+
+		self.is_image(id) || matches!(tag, "button" | "input" | "textarea")
 	}
 
 	/// 中身で決まる主軸の大きさを返す。
@@ -370,7 +443,7 @@ impl Layouter<'_> {
 		match flow.row {
 			true => self.item_width(id, child.item, Fit::Max),
 			false => {
-				self.child_height(id, child, child.cross, None, flow, false)
+				self.child_height(id, child, child.cross, None, flow, Pass::Measure)
 					.height
 			}
 		}
@@ -409,7 +482,7 @@ impl Layouter<'_> {
 		}
 	}
 
-	/// 幅を決めた子の高さを返す。`place` なら、その結果を画面に出す。
+	/// 幅を決めた子の高さを返す。
 	fn child_height(
 		&mut self,
 		id: NodeId,
@@ -417,7 +490,7 @@ impl Layouter<'_> {
 		width: f32,
 		height: Option<f32>,
 		flow: &Flow,
-		place: bool,
+		pass: Pass,
 	) -> Output {
 		self.item_height(
 			id,
@@ -425,7 +498,7 @@ impl Layouter<'_> {
 			&child.style,
 			(width, height),
 			flow.inner,
-			place,
+			pass,
 		)
 	}
 
@@ -437,15 +510,18 @@ impl Layouter<'_> {
 		style: &LayoutStyle,
 		(width, height): (f32, Option<f32>),
 		inner: [Option<f32>; 2],
-		place: bool,
+		pass: Pass,
 	) -> Output {
 		match item {
 			Item::Node(node) => {
-				let constraint = self.constraint(style, width, height, inner);
+				let constraint = Constraint {
+					natural: pass == Pass::Natural,
+					..self.constraint(style, width, height, inner)
+				};
 
-				match place {
-					true => self.place(node, constraint),
-					false => self.measure(node, constraint),
+				match pass {
+					Pass::Place => self.place(node, constraint),
+					Pass::Measure | Pass::Natural => self.measure(node, constraint),
 				}
 			}
 			Item::Run(index) => {
@@ -457,7 +533,7 @@ impl Layouter<'_> {
 					baseline: layout.baseline(),
 				};
 
-				if place {
+				if pass == Pass::Place {
 					run.shown = Some(layout);
 				}
 
@@ -471,9 +547,17 @@ impl Layouter<'_> {
 		for child in children {
 			let (width, height) = match flow.row {
 				true => (child.main, child.fixed_cross),
-				false => (child.cross, self.definite_height(child)),
+				false => {
+					let height = self.definite_height(child, flow);
+
+					if height.is_some() {
+						child.cross = self.width_from_height(id, child, flow);
+					}
+
+					(child.cross, height)
+				}
 			};
-			let output = self.child_height(id, child, width, height, flow, false);
+			let output = self.child_height(id, child, width, height, flow, Pass::Measure);
 
 			child.baseline = output.baseline;
 
@@ -483,9 +567,51 @@ impl Layouter<'_> {
 		}
 	}
 
-	/// 縦に並べる子の高さが、中身の高さと違うときだけ返す。
-	fn definite_height(&self, child: &Child) -> Option<f32> {
-		(child.explicit || child.main != child.base).then_some(child.main)
+	/// 縦に並べる子の高さが、中身の高さと違うか、子孫の割合の基準になるときだけ返す。
+	fn definite_height(&mut self, child: &Child, flow: &Flow) -> Option<f32> {
+		let definite = child.explicit
+			|| child.main != child.base
+			|| (flow.definite_height && !flow.block && self.has_percent_height(child.item));
+
+		definite.then_some(child.main)
+	}
+
+	/// 高さか `flex-basis` を割合で指定した子を持つかを返す。
+	fn has_percent_height(&mut self, item: Item) -> bool {
+		let Item::Node(id) = item else {
+			return false;
+		};
+
+		self.items(id).iter().any(|item| {
+			let Item::Node(child) = item else {
+				return false;
+			};
+			let style = &self.tree.nodes[child].style.layout;
+			let heights = [style.height, style.min_height, style.max_height];
+
+			style.basis_percent || heights.iter().flatten().any(|height| height.percent != 0.0)
+		})
+	}
+
+	/// 伸び縮みで高さが決まった、縦に並べる子の幅を返す。幅の指定がなければ縦横比を保つ。
+	fn width_from_height(&mut self, id: NodeId, child: &Child, flow: &Flow) -> f32 {
+		let Item::Node(node) = child.item else {
+			return child.cross;
+		};
+		let (None, Some(ratio)) = (child.fixed_cross, child.style.aspect_ratio) else {
+			return child.cross;
+		};
+
+		if flow.block || self.is_image(node) || (child.stretches() && flow.wrap == Wrap::NoWrap) {
+			return child.cross;
+		}
+
+		let edges = Edges::new(&child.style, flow.width());
+		let sides = [edges.y(), edges.x()];
+		let width = ratio_size(child.main, ratio, true, child.style.border_box, sides);
+		let width = self.at_least_content(id, child.item, &child.style, width);
+
+		limit(width, child.cross_limits)
 	}
 
 	/// 子の位置を決め、子がはみ出す右下を返す。
@@ -526,6 +652,14 @@ impl Layouter<'_> {
 			}
 
 			let (mut main, spacing) = distribute(flow.justify, free, members.len());
+
+			// 逆向きに並べてあふれたときの均等な配置は、向きに関係なく左上にそろえる。
+			if flow.reverse
+				&& free < 0.0
+				&& matches!(flow.justify, Justify::Around | Justify::Evenly)
+			{
+				main = free;
+			}
 
 			for child in members {
 				main += child.main_margin[0].unwrap_or(auto);
@@ -590,7 +724,7 @@ impl Layouter<'_> {
 		let height = match flow.row {
 			true if child.stretches() => Some(rect.height),
 			true => child.fixed_cross,
-			false => self.definite_height(child),
+			false => self.definite_height(child, flow),
 		};
 
 		self.finish_item(id, child.item, &child.style, (rect, height), flow.inner)
@@ -605,7 +739,7 @@ impl Layouter<'_> {
 		(mut rect, height): (Rect, Option<f32>),
 		inner: [Option<f32>; 2],
 	) -> Size {
-		let output = self.item_height(id, item, style, (rect.width, height), inner, true);
+		let output = self.item_height(id, item, style, (rect.width, height), inner, Pass::Place);
 		let margin = |side: usize| {
 			style.margin[side].map_or(0.0, |margin| margin.resolve(inner[0].unwrap_or(0.0)))
 		};
@@ -695,7 +829,7 @@ fn resolve_flexible(line: &mut [Child], inner: f32, gap: f32) {
 	let growing = line_length(line, gap) < inner;
 	let factor = |child: &Child| match growing {
 		true => child.style.grow,
-		false => child.style.shrink * child.base,
+		false => child.style.shrink * (child.base - child.edges).max(0.0),
 	};
 
 	for child in line.iter_mut() {

@@ -14,7 +14,7 @@ use std::rc::Rc;
 use serde_json::Value;
 use velix_platform::{NodeId, Size, TextSystem, Viewport};
 
-use crate::css::style::{ContainerType, Display, LayoutStyle, Position, Style};
+use crate::css::style::{ContainerType, Display, LayoutStyle, Overflow, Position, Style};
 use crate::css::value::Length;
 use crate::text::build_items;
 use crate::tree::Tree;
@@ -40,6 +40,8 @@ struct Constraint {
 	max_height: f32,
 	/// 割合で書かれた余白の基準になる、親の幅。
 	basis: f32,
+	/// `aspect-ratio` を使わず、中身だけで高さを決める。
+	natural: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -110,6 +112,29 @@ impl Edges {
 	}
 }
 
+/// 高さの計算の目的。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pass {
+	/// `aspect-ratio` を使わない、中身だけの高さを調べる。
+	Natural,
+	/// 高さを調べる。
+	Measure,
+	/// 結果を画面に出す。
+	Place,
+}
+
+/// 縦横比 `ratio` から、もう一方の軸の大きさを求める。`size` は余白と枠線を含み、`edges` は
+/// `size` の軸、求める軸の順の余白と枠線の合計。`to_width` なら高さから幅を求める。
+fn ratio_size(size: f32, ratio: f32, to_width: bool, border_box: bool, edges: [f32; 2]) -> f32 {
+	let convert = |size: f32| if to_width { size * ratio } else { size / ratio };
+
+	if border_box {
+		convert(size).max(edges[1])
+	} else {
+		convert((size - edges[0]).max(0.0)) + edges[1]
+	}
+}
+
 /// 指定された長さを、余白と枠線を含む大きさにする。
 fn outer_size(
 	length: Option<Length>,
@@ -142,6 +167,7 @@ pub fn layout(tree: &mut Tree, text: &mut dyn TextSystem, viewport: &Viewport) {
 			min_height: 0.0,
 			max_height: f32::INFINITY,
 			basis: viewport.width,
+			natural: false,
 		},
 	);
 	let rect = &mut layouter.node(root).layout.rect;
@@ -200,6 +226,19 @@ impl Layouter<'_> {
 		let style = self.style(id);
 		let edges = Edges::new(&style.layout, constraint.basis);
 
+		if let Some(height) = self.ratio_height(id, &style.layout, constraint, &edges) {
+			let output = self.place(
+				id,
+				Constraint {
+					height: Some(height),
+					..constraint
+				},
+			);
+
+			self.remember(id, constraint, output);
+			return output;
+		}
+
 		self.node(id).layout.padding = edges.padding;
 		let output = match self.leaf_height(id, &style, constraint, &edges) {
 			Some(height) => {
@@ -239,16 +278,57 @@ impl Layouter<'_> {
 		} else {
 			output
 		};
-		let cache = &mut self.node(id).layout.cache;
 
-		cache.current = Some((constraint, output));
+		self.node(id).layout.cache.current = Some((constraint, output));
+		self.remember(id, constraint, output);
+		output
+	}
+
+	/// 計算の結果を、高さだけを知りたいときのために覚える。
+	fn remember(&mut self, id: NodeId, constraint: Constraint, output: Output) {
+		let cache = &mut self.node(id).layout.cache;
 
 		if cache.measured.len() == 4 {
 			cache.measured.remove(0);
 		}
 
 		cache.measured.push((constraint, output));
-		output
+	}
+
+	/// 高さの指定がなく、幅と `aspect-ratio` で決まる要素の高さを返す。
+	/// 画像と svg の比率は `leaf_height` が扱う。
+	fn ratio_height(
+		&mut self,
+		id: NodeId,
+		style: &LayoutStyle,
+		constraint: Constraint,
+		edges: &Edges,
+	) -> Option<f32> {
+		if constraint.height.is_some() || constraint.natural || self.is_image(id) {
+			return None;
+		}
+
+		let ratio = style.aspect_ratio?;
+		let sides = [edges.x(), edges.y()];
+		let height = ratio_size(constraint.width, ratio, false, style.border_box, sides);
+		let mut least = constraint.min_height;
+
+		// 最小の指定がなければ、縦横比を守るより中身が収まることを優先する。
+		if style.min_height.is_none() && style.overflow_y == Overflow::Visible {
+			let natural = Constraint {
+				natural: true,
+				..constraint
+			};
+
+			least = least.max(self.measure(id, natural).height);
+		}
+
+		Some(height.min(constraint.max_height).max(least))
+	}
+
+	/// 自分の縦横比を持つ、中身ごと拡大縮小する要素かを返す。
+	fn is_image(&self, id: NodeId) -> bool {
+		matches!(self.tree.nodes[&id].tag(), "image" | "svg")
 	}
 
 	/// 右から左の向きにする。左から右で配置した子を、左右反対の位置へ移す。
@@ -379,6 +459,7 @@ impl Layouter<'_> {
 			min_height,
 			max_height,
 			basis,
+			natural: false,
 		}
 	}
 }
