@@ -152,6 +152,13 @@ textarea:focus {
 }
 
 .ruvo-keyboard-avoiding {
+	border-style: solid !important;
+	border-color: transparent !important;
+	border-width: 0 !important;
+}
+
+/* 幅の指定は、上の一括指定より後に置く。 */
+.ruvo-keyboard-avoiding {
 	border-bottom-width: env(keyboard-inset-height) !important;
 }
 
