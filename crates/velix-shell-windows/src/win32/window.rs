@@ -93,6 +93,8 @@ pub struct Window {
 	/// 画面に重ねている、アプリの UI 部品。
 	#[cfg(feature = "native")]
 	pub views: RefCell<super::views::Views>,
+	/// タスクバーが作り直されたことを知らせるメッセージの番号。登録できなければ0になる。
+	taskbar: u32,
 	/// 閉じるボタンで終了せず、通知領域に残るか。
 	pub keep_running: Cell<bool>,
 	/// 閉じるボタンで隠れているか。
@@ -131,6 +133,8 @@ impl Window {
 			tray: RefCell::default(),
 			#[cfg(feature = "native")]
 			views: RefCell::default(),
+			// SAFETY: 終わりの印のある固定の名前を渡すだけで、OS は番号を返す。
+			taskbar: unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) },
 			keep_running: Cell::new(false),
 			hidden: Cell::new(false),
 		}
@@ -209,20 +213,31 @@ impl Window {
 		self.update_lifecycle();
 	}
 
-	/// 隠れているウィンドウを戻し、前面に出す。隠れていなければ何もしない。
+	/// 隠れているか最小化したウィンドウを戻し、前面に出す。見えていれば何もしない。
 	pub fn show_window(&self) {
-		if !self.hidden.replace(false) {
+		// SAFETY: ウィンドウの状態を読むだけで、メモリには触れない。
+		let minimized = unsafe { IsIconic(self.handle.get()) }.as_bool();
+
+		if !self.hidden.replace(false) && !minimized {
 			return;
 		}
 
+		// 最小化したまま隠れたウィンドウは、SW_SHOW では最小化したまま戻る。
+		let command = if minimized { SW_RESTORE } else { SW_SHOW };
+
 		// SAFETY: 自分のウィンドウを表示し、前面に出すよう頼むだけである。
 		unsafe {
-			let _ = ShowWindow(self.handle.get(), SW_SHOW);
+			let _ = ShowWindow(self.handle.get(), command);
 			let _ = SetForegroundWindow(self.handle.get());
 		}
 
 		self.update_lifecycle();
 		self.update_viewport();
+	}
+
+	/// 閉じるボタンで隠れているかを返す。
+	pub fn is_hidden(&self) -> bool {
+		self.hidden.get()
 	}
 
 	/// 残る設定に関わらず、アプリを終える。
@@ -348,6 +363,7 @@ impl Window {
 			WM_ACCESSIBILITY => self.perform_accessibility(),
 			WM_NATIVE => self.perform_native(),
 			WM_TRAY => self.tray_message(lparam),
+			_ if self.taskbar != 0 && message == self.taskbar => self.restore_tray(),
 			WM_DWMCOLORIZATIONCOLORCHANGED => {
 				self.accent_changed();
 				return None;

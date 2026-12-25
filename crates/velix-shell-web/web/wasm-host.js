@@ -18,6 +18,10 @@ import { call, encodeError } from "./script-host.js";
 import { WasmMemory } from "./wasm-memory.js";
 
 const SHAPE_LENGTH = 12;
+
+/** ブラウザのタイマーが待てる最長の時間 (約 24.8 日)。超えると、すぐに動いてしまう。 */
+const MAX_DELAY = 2 ** 31 - 1;
+
 /**
  * Engine の記録を書く関数。番号は src/wasm/platform.rs と一致させること。
  *
@@ -163,7 +167,8 @@ export class WasmHost {
 		clearTimeout(this.wakeTimer);
 
 		if (delay >= 0) {
-			this.wakeTimer = setTimeout(() => this.run("velix_wake"), delay);
+			// 上限で起きたときは、Engine が残りの時間でもう一度頼む。
+			this.wakeTimer = setTimeout(() => this.run("velix_wake"), Math.min(delay, MAX_DELAY));
 		}
 	}
 

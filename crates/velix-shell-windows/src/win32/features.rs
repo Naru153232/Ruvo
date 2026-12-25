@@ -267,7 +267,10 @@ impl Window {
 			"removeTray" => {
 				self.remove_tray();
 				// 戻す手段のないまま隠れ続けないようにする。
-				self.show_window();
+				if self.is_hidden() {
+					self.show_window();
+				}
+
 				Ok(())
 			}
 			"setKeepRunning" => self.set_keep_running(&args),

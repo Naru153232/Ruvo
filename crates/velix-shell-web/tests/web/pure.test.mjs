@@ -156,3 +156,23 @@ test("位置がスタックにない例外にだけ、割り出した位置を�
 	Object.assign(error, { sourceURL: "http://127.0.0.1:1/surface.js" });
 	assert.equal(lines.describe(error), error.stack, "ホストのファイルの行番号は使わない");
 });
+
+test("長すぎるタイマーは、ブラウザが待てる上限で切る", async (context) => {
+	// 読み込むだけで診断の表示欄を探すので、何もない文書を置く。
+	Object.assign(globalThis, { document: { getElementById: () => null, querySelector: () => null } });
+	context.after(() => Reflect.deleteProperty(globalThis, "document"));
+	const { WasmHost } = await import("../../web/wasm-host.js");
+	/** @type {number[]} */
+	const delays = [];
+
+	context.mock.method(globalThis, "setTimeout", (/** @type {() => void} */ _run, /** @type {number} */ delay) => {
+		delays.push(delay);
+		return 0;
+	});
+
+	for (const delay of [-1, 0, 100, 2 ** 31, 1e15]) {
+		WasmHost.prototype.wakeAfter.call(/** @type {any} */ ({ wakeTimer: 0 }), delay);
+	}
+
+	assert.deepEqual(delays, [0, 100, 2 ** 31 - 1, 2 ** 31 - 1]);
+});

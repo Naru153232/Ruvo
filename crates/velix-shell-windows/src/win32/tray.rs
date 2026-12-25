@@ -33,6 +33,8 @@ const MAX_ITEMS: usize = 32;
 pub struct Tray {
 	/// 表示しているか。
 	pub(super) added: bool,
+	/// アイコンに重ねたときの説明。タスクバーが作り直されたときに使う。
+	tooltip: Option<String>,
 	/// メニューの項目。`None` は区切り線、値は番号と表示する文字。
 	items: Vec<Option<(String, String)>>,
 }
@@ -111,8 +113,46 @@ impl Window {
 			return Err(DeviceError::Io);
 		}
 
-		self.tray.borrow_mut().added = true;
+		let mut tray = self.tray.borrow_mut();
+
+		tray.added = true;
+
+		if let Some(tooltip) = tooltip {
+			tray.tooltip = Some(tooltip.to_owned());
+		}
+
 		Ok(())
+	}
+
+	/// タスクバーが作り直された後に、消えたアイコンを出し直す。
+	///
+	/// 画面の倍率が変わっただけのときは、アイコンが残っていることもある。
+	pub fn restore_tray(&self) {
+		if !self.tray.borrow().added {
+			return;
+		}
+
+		let tooltip = self.tray.borrow().tooltip.clone();
+
+		self.tray.borrow_mut().added = false;
+
+		if self.show_icon(tooltip.as_deref()).is_ok() {
+			return;
+		}
+
+		// 追加できないのは、同じアイコンが残っているときである。残っていれば更新できる。
+		self.tray.borrow_mut().added = true;
+
+		if self.show_icon(tooltip.as_deref()).is_ok() {
+			return;
+		}
+
+		// 戻す手段のないまま隠れ続けないようにする。
+		self.tray.borrow_mut().added = false;
+
+		if self.is_hidden() {
+			self.show_window();
+		}
 	}
 
 	/// `setTray` を実行する。
@@ -172,7 +212,7 @@ impl Window {
 	pub fn tray_message(&self, lparam: LPARAM) {
 		match lparam.0 as u32 {
 			WM_LBUTTONUP => {
-				// 閉じて隠れているときは、押すとウィンドウが戻る。
+				// 閉じて隠れているときと最小化したときは、押すとウィンドウが戻る。
 				self.show_window();
 				self.emit_native("trayClick", &Value::Null);
 			}
