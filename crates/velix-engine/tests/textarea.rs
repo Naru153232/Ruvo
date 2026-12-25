@@ -211,3 +211,36 @@ fn hidden_text_moves_by_source_offsets() {
 	app.engine.replace_text(None, "!");
 	assert_eq!(caret(&app), ("aあb!".into(), 4));
 }
+
+/// 表示する文字では最後の改行が行を増やさず、編集する欄では次の行を作ることを確認する。
+#[test]
+fn final_newline_only_opens_a_line_while_editing() {
+	let height = |tag: &str, text: &str| {
+		let ops = format!(
+			"['create',1,'view'],['create',2,'text'],['prop',2,'class','{tag}'],['text',3,'{text}'],
+			['insert',2,3,null],['insert',1,2,null],['root',1]"
+		);
+		let css = ".pre{white-space:pre} .wrap{white-space:pre-wrap} .line{white-space:pre-line}
+			text{background:red}";
+
+		App::with_ops(&ops, css).boxes()[0][3]
+	};
+
+	for mode in ["pre", "wrap", "line"] {
+		assert_eq!(height(mode, "a\\n"), 20.0, "{mode}");
+		assert_eq!(height(mode, "a\\r\\n"), 20.0, "{mode}");
+		assert_eq!(height(mode, "\\n"), 20.0, "{mode}");
+		assert_eq!(height(mode, "a\\n\\n"), 40.0, "{mode}");
+	}
+
+	let ops = "['create',1,'view'],['create',2,'textarea'],['prop',2,'value','a\\n'],
+		['insert',1,2,null],['root',1]";
+	let mut app = App::with_ops(
+		ops,
+		"textarea{padding:0;border:none;width:200px;height:60px}",
+	);
+
+	app.click(5.0, 50.0);
+	app.engine.frame();
+	assert_eq!(caret_point(&mut app), (0.0, 20.0));
+}

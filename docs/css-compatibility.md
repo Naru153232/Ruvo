@@ -49,6 +49,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | 重なり順。`z-index` は位置を指定した要素と flex / grid の子に効く。`opacity` `transform` `filter` `backdrop-filter` `z-index` などが作る範囲の中で比べ、`order` も反映する |
 | 部分対応 | `border-radius` の `%` は縦横別に決まり、正方形でない要素の `50%` はだ円になる。`40px / 10px` のように縦横を分けた書き方は未対応。ぼかした影は、最も大きい角の半径をすべての角に使う（Web を除く） |
 | 対応 | `color` `font-family` `font-size` `font-weight` `font-style` `letter-spacing` `line-height` `text-align` `white-space` `text-overflow` |
+| 部分対応 | `white-space: pre` と `pre-wrap` のタブは 8 文字ごとの位置へ進む(`tab-size` は未対応)。間隔は、段落の最初の文字の書式で決まる。末尾の改行は行を増やさない(`textarea` を除く)。`text-overflow: ellipsis` は行ごとに省略する |
 | 対応 | `cursor` `visibility` `pointer-events` `transform-origin` |
 | 部分対応 | `user-select` は `auto` `text` `none`。子に継承し、段落の途中の `none` は見た目では選べるがコピーには含めない |
 | 対応 | `grid-template-columns` `grid-template-rows` `grid-auto-*` `grid-column*` `grid-row*` `justify-items` `justify-self` `place-*` |

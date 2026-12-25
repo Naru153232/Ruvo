@@ -149,7 +149,11 @@ impl<M: Measure> BrowserLayout<M> {
 		let mut ends: Vec<usize> = text.grapheme_indices(true).map(|(at, _)| at).collect();
 
 		ends.push(text.len());
-		let read = |end: usize| self.measure.width_once(self.style(run), &text[..end]);
+		let read = |end: usize| match end == text.len() {
+			// タブの幅は、文字からは測れない。
+			true => run.width,
+			false => self.measure.width_once(self.style(run), &text[..end]),
+		};
 		let after = ends.partition_point(|&end| read(end) <= target);
 		let next = ends[after.min(ends.len() - 1)];
 		let previous = ends[after.saturating_sub(1)];

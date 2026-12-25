@@ -222,3 +222,44 @@ fn selection_covers_each_line() {
 	assert_eq!((rects[1].x, rects[1].width, rects[1].y), (0.0, 10.0, 10.0));
 	assert!(layout.selection(3..3).is_empty());
 }
+
+/// タブは空白 8 つ分の間隔の位置へ進み、折り返すと新しい行の始まりから数える。
+#[test]
+fn tabs_reach_the_next_stop() {
+	let placed = layout(&paragraph(&["a\tb\t", "\tc\n\td"]), None);
+
+	for (offset, x) in [(1, 5.0), (2, 40.0), (4, 80.0), (5, 120.0), (8, 40.0)] {
+		assert_eq!(placed.caret(offset).x, x, "{offset}");
+		assert_eq!(
+			placed.offset_at(Point {
+				x: x + 0.1,
+				y: placed.caret(offset).y + 1.0
+			}),
+			offset
+		);
+	}
+
+	assert_eq!(placed.size().width, 125.0);
+	// 次の区切りが空白の半分より近ければ、その次まで進む。
+	assert_eq!(velix_platform::tab_end(39.0, 5.0, 0.0), 80.0);
+	assert_eq!(velix_platform::tab_end(35.0, 5.0, 0.0), 40.0);
+	assert_eq!(velix_platform::tab_end(0.0, 5.0, 1.0), 48.0);
+
+	let wrapped = layout(&paragraph(&["aaaa bb\tcc"]), Some(48.0));
+
+	assert_eq!((wrapped.caret(5).y, wrapped.caret(8).y), (0.0, 10.0));
+	assert_eq!(wrapped.caret(8).x, 0.0);
+}
+
+/// 複数行では、収まらない行だけを省略する。
+#[test]
+fn truncates_each_line() {
+	let mut lines = paragraph(&["abcdefgh\nab\n\tabcd"]);
+
+	(lines.wrap, lines.ellipsis) = (false, true);
+	let texts: Vec<String> = (runs(&*layout(&lines, Some(30.0))).into_iter())
+		.map(|run| run.0)
+		.collect();
+
+	assert_eq!(texts, ["abcd", "…", "ab", "…"]);
+}

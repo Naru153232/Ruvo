@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use unicode_linebreak::{BreakOpportunity, linebreaks};
 use unicode_segmentation::UnicodeSegmentation;
-use velix_platform::{Paragraph, TextAlign, TextStyle};
+use velix_platform::{Paragraph, TextAlign, TextStyle, tab_end};
 
 use super::bidi::{Directions, is_right_to_left, visual_order};
 use super::measure::{CachedMeasure, Measure};
@@ -118,14 +118,57 @@ impl<'a> Source<'a> {
 		(self.directions.as_ref()).map_or(0, |directions| directions.base(offset))
 	}
 
+	/// 書式が同じ部分を、測った幅と共に返す。タブは1つずつ分け、行の中の位置で幅を決める。
+	///
+	/// `position` は、行の始まりから部分の始まりまでの幅。
+	fn measured<M: Measure>(
+		&self,
+		measure: &CachedMeasure<M>,
+		span: usize,
+		part: Range<usize>,
+		position: f32,
+	) -> Vec<(Range<usize>, f32)> {
+		let style = self.style(span);
+		let mut parts = Vec::new();
+		let mut start = part.start;
+		let mut position = position;
+
+		for text in self.text[part].split_inclusive('\t') {
+			let words = text.strip_suffix('\t').unwrap_or(text);
+			let end = start + words.len();
+
+			if !words.is_empty() {
+				let width = measure.width(style, words);
+
+				parts.push((start..end, width));
+				position += width;
+			}
+
+			if words.len() < text.len() {
+				let first = self.style(0);
+				let space = measure.width(first, " ") - first.letter_spacing;
+				let next = tab_end(position, space, first.letter_spacing);
+
+				parts.push((end..end + 1, next - position));
+				position = next;
+			}
+
+			start += text.len();
+		}
+
+		parts
+	}
+
 	/// 行の中の範囲を、書式と向きが同じまとまりにして測る。横の位置はまだ決めない。
 	///
-	/// `line_end` は行の終わり。その手前の空白は、段落の向きで並べる。
+	/// `line_end` は行の終わり。その手前の空白は、段落の向きで並べる。`position` は、行の
+	/// 始まりから範囲の始まりまでの幅。
 	fn runs<M: Measure>(
 		&self,
 		measure: &CachedMeasure<M>,
 		range: Range<usize>,
 		line_end: usize,
+		mut position: f32,
 	) -> Vec<Run> {
 		let visible_end = range.start + self.text[range.start..line_end].trim_end().len();
 		let mut runs = Vec::new();
@@ -136,18 +179,19 @@ impl<'a> Source<'a> {
 				None => vec![(part, 0)],
 			};
 
-			for (range, level) in parts {
-				let width = measure.width(self.style(span), &self.text[range.clone()]);
-
-				runs.push(Run {
-					span,
-					range,
-					x: 0.0,
-					width,
-					gap: 0.0,
-					level,
-					replacement: None,
-				});
+			for (part, level) in parts {
+				for (range, width) in self.measured(measure, span, part, position) {
+					position += width;
+					runs.push(Run {
+						span,
+						range,
+						x: 0.0,
+						width,
+						gap: 0.0,
+						level,
+						replacement: None,
+					});
+				}
 			}
 		}
 
@@ -161,11 +205,18 @@ impl<'a> Source<'a> {
 		found.unwrap_or(self.spans.len().saturating_sub(1))
 	}
 
-	/// 範囲の幅を、書式ごとに測って足す。
-	fn width<M: Measure>(&self, measure: &CachedMeasure<M>, range: Range<usize>) -> f32 {
-		self.pieces(range)
-			.map(|(span, part)| measure.width(self.style(span), &self.text[part]))
-			.sum()
+	/// 範囲の幅を、書式ごとに測って足す。`position` は、行の始まりから範囲の始まりまでの幅。
+	fn width<M: Measure>(
+		&self,
+		measure: &CachedMeasure<M>,
+		range: Range<usize>,
+		position: f32,
+	) -> f32 {
+		self.pieces(range).fold(0.0, |width, (span, part)| {
+			let parts = self.measured(measure, span, part, position + width);
+
+			width + parts.iter().map(|(_, width)| width).sum::<f32>()
+		})
 	}
 }
 
@@ -217,16 +268,22 @@ fn split<M: Measure>(
 		let visible_end = segment_start + segment.trim_end().len();
 
 		if let Some(limit) = limit {
-			let visible = source.width(measure, segment_start..visible_end);
+			let mut visible = source.width(measure, segment_start..visible_end, width);
 
 			if segment_start > line_start && width + visible > limit + TOLERANCE {
 				lines.push(line_start..segment_start);
 				line_start = segment_start;
 				width = 0.0;
+				// タブの幅は、行の中の位置で変わる。
+				visible = source.width(measure, segment_start..visible_end, width);
 			}
 
-			width +=
-				visible + source.width(measure, visible_end..trim_newline(text, visible_end..end));
+			width += visible;
+			width += source.width(
+				measure,
+				visible_end..trim_newline(text, visible_end..end),
+				width,
+			);
 		}
 
 		segment_start = end;
@@ -278,7 +335,7 @@ fn place_line<M: Measure>(
 		end
 	};
 	let range = full_range.start..end;
-	let mut runs = source.runs(measure, range.clone(), range.end);
+	let mut runs = source.runs(measure, range.clone(), range.end, 0.0);
 	let width = arrange(&mut runs, |_| 0.0);
 	let (above, below) = line_extent(source, measure, &runs, range.start);
 
@@ -358,14 +415,19 @@ fn truncate<M: Measure>(
 		let mark = measure.width(style, ELLIPSIS);
 		let room = max_width - used - mark;
 		let text = &source.text[run.range.clone()];
-		let kept = fitting_prefix(text, room, |part| measure.width_once(style, part));
+		// タブだけのまとまりの幅は、文字からは測れない。
+		let width_of = |part: &str| match part.len() == text.len() {
+			true => run.width,
+			false => measure.width_once(style, part),
+		};
+		let kept = fitting_prefix(text, room, width_of);
 
 		if kept == 0 && !line.runs.is_empty() {
 			continue;
 		}
 
 		let end = run.range.start + kept;
-		let width = measure.width_once(style, &text[..kept]);
+		let width = width_of(&text[..kept]);
 
 		if kept > 0 {
 			line.runs.push(Run {
@@ -473,11 +535,15 @@ fn justify<M: Measure>(
 	let mut runs = Vec::new();
 	let mut last_runs = Vec::new();
 	let mut start = line.range.start;
+	let mut position = 0.0;
 
 	starts.push(line.range.end);
 
 	for end in starts {
-		runs.extend(source.runs(measure, start..end, line.range.end));
+		let part = source.runs(measure, start..end, line.range.end, position);
+
+		position += part.iter().map(|run| run.width).sum::<f32>();
+		runs.extend(part);
 		last_runs.push(runs.len() - 1);
 		start = end;
 	}

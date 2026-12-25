@@ -190,7 +190,8 @@ impl Painter<'_> {
 		for line in lines {
 			let paragraph = Paragraph {
 				spans: vec![Span {
-					text: line.to_owned(),
+					// Webの Canvas と同じく、タブを空白として描く。
+					text: line.replace('\t', " "),
 					style: font.clone(),
 				}],
 				align: TextAlign::Start,
