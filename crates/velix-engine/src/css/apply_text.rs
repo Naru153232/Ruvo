@@ -3,7 +3,7 @@
 use velix_platform::{Cursor, TextAlign};
 
 use super::apply::{Applied, Context, color, keyword, single};
-use super::style::{Style, WhiteSpace};
+use super::style::{Line, Style, WhiteSpace};
 use super::token::Tok;
 
 const SIZES: &[(&str, f32)] = &[
@@ -221,41 +221,52 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		"text-overflow" => keyword(value, &[("clip", false), ("ellipsis", true)])
 			.map(|value| style.paint.ellipsis = value),
 		"outline" => outline(style, value, cx),
+		"outline-width" => single(value)
+			.and_then(|token| cx.line_width(token))
+			.map(|width| style.paint.outline_line.width = width),
+		"outline-style" => single(value)
+			.and_then(outline_visible)
+			.map(|visible| style.paint.outline_line.visible = visible),
+		"outline-color" => single(value)
+			.and_then(|token| color(style, token))
+			.map(|color| style.paint.outline_color = Some(color)),
 		"outline-offset" => single(value)
 			.and_then(|token| cx.units.pixels(token))
-			.map(|offset| {
-				if let Some(outline) = &mut style.paint.outline {
-					outline.offset = offset;
-				}
-			}),
+			.map(|offset| style.paint.outline_offset = offset),
 		_ => return None,
 	};
+
+	if name.starts_with("outline") {
+		style.update_outline();
+	}
 
 	Some(done.into())
 }
 
-/// `outline: 2px solid 色` を読む。線の種類はすべて実線として描く。
+/// 輪郭の線の種類を、描くかどうかにする。`auto` も実線として描く。
+fn outline_visible(token: &Tok) -> Option<bool> {
+	match token.ident()? {
+		"none" => Some(false),
+		"solid" | "auto" => Some(true),
+		_ => None,
+	}
+}
+
+/// `outline: 2px solid 色` を読む。`outline-offset` は変えない。
 fn outline(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
-	let mut outline = super::style::Outline {
-		width: 3.0,
-		offset: style.paint.outline.map_or(0.0, |outline| outline.offset),
-		color: style.color(),
-	};
-	let mut visible = false;
+	let (mut line, mut paint) = (Line::default(), None);
 
 	for token in value {
-		if token.is("none") {
-			visible = false;
-		} else if token.is("solid") || token.is("auto") {
-			visible = true;
+		if let Some(visible) = outline_visible(token) {
+			line.visible = visible;
 		} else if let Some(width) = cx.line_width(token) {
-			outline.width = width;
-			visible |= width == 0.0;
+			line.width = width;
 		} else {
-			outline.color = color(style, token)?;
+			paint = Some(color(style, token)?);
 		}
 	}
 
-	style.paint.outline = (visible && outline.width > 0.0).then_some(outline);
-	Some(())
+	style.paint.outline_line = line;
+	style.paint.outline_color = paint;
+	(!value.is_empty()).then_some(())
 }

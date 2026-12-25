@@ -177,8 +177,6 @@ fn spacing(
 	value: &[Tok],
 	cx: &Context<'_>,
 ) -> Option<Applied> {
-	// 行の始まりと終わりの側。
-	let (start, end) = if rtl { (1, 3) } else { (3, 1) };
 	let done = match name {
 		"margin" => four(value, |token| cx.auto_length(token)).map(|all| layout.margin = all),
 		"padding" => four(value, |token| cx.positive(token)).map(|all| layout.padding = all),
@@ -192,15 +190,7 @@ fn spacing(
 		"column-gap" => one(value, cx).map(|gap| layout.column_gap = gap),
 		_ => {
 			let (kind, part) = name.split_once('-')?;
-			let sides: &[usize] = match part {
-				"inline" => &[start, end],
-				"block" => &[0, 2],
-				"inline-start" => &[start],
-				"inline-end" => &[end],
-				"block-start" => &[0],
-				"block-end" => &[2],
-				part => &[side(part)?],
-			};
+			let sides = edges(part, rtl)?;
 
 			match kind {
 				"margin" => pair(value, |token| cx.auto_length(token))
@@ -215,6 +205,20 @@ fn spacing(
 	};
 
 	Some(done.into())
+}
+
+/// `left` や `inline-start` のような、辺の名前の後半を辺の番号にする。
+pub(super) fn edges(part: &str, rtl: bool) -> Option<&'static [usize]> {
+	Some(match (part, rtl) {
+		("top" | "block-start", _) => &[0],
+		("right", _) | ("inline-end", false) | ("inline-start", true) => &[1],
+		("bottom" | "block-end", _) => &[2],
+		("left", _) | ("inline-start", false) | ("inline-end", true) => &[3],
+		("block", _) => &[0, 2],
+		("inline", false) => &[3, 1],
+		("inline", true) => &[1, 3],
+		_ => return None,
+	})
 }
 
 /// 負でない長さを1つ読む。
@@ -289,7 +293,7 @@ fn basis(token: &Tok, cx: &Context<'_>) -> Option<(Option<Length>, bool)> {
 	}
 
 	let length = cx.positive(token)?;
-	let percent = matches!(token, Tok::Percent(_)) || length.percent != 0.0;
+	let percent = matches!(token, Tok::Percent(_)) || length.has_percent();
 
 	Some((Some(length), percent))
 }

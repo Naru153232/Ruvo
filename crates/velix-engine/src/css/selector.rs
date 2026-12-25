@@ -178,6 +178,8 @@ fn parse_compound(
 ) -> Result<Compound> {
 	let mut compound = Vec::new();
 
+	let mut outers = 0;
+
 	loop {
 		let start = parser.state();
 		let token = match parser.next_including_whitespace() {
@@ -186,10 +188,12 @@ fn parse_compound(
 		};
 
 		compound.push(match token {
-			Token::Ident(tag) if compound.is_empty() => Simple::Tag((&*tag).into()),
-			Token::Delim('*') if compound.is_empty() => Simple::Any,
+			// `&view` のように、入れ子の外側の要素に要素名の条件を足せる。
+			Token::Ident(tag) if compound.len() == outers => Simple::Tag((&*tag).into()),
+			Token::Delim('*') if compound.len() == outers => Simple::Any,
 			Token::Delim('&') => {
 				*uses_outer = true;
+				outers += 1;
 
 				match outer {
 					Some(outer) => Simple::Is(outer.clone()),

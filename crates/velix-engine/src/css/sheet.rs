@@ -122,9 +122,15 @@ impl Sheet {
 		match (name, has_block) {
 			// `:` は字句に含めないので、読む前に空白へ置き換える。
 			("media", true) => {
-				let media = tokenize(&prelude.replace(':', " ")).and_then(|t| Media::parse(&t));
-				let Some(media) = media else {
-					return self.warn(line, format!("未対応の条件です: @media {prelude}"));
+				let media = tokenize(&prelude.replace(':', " ")).map(|t| Media::parse(&t));
+
+				// 読めない条件があっても、残りの条件だけで成り立つことがある。
+				if media.as_ref().is_none_or(Media::has_unknown) {
+					self.warn(line, format!("未対応の条件です: @media {prelude}"));
+				}
+
+				let Some(media) = media.filter(|media| !media.is_unknown()) else {
+					return;
 				};
 				let mut scope = scope.clone();
 
@@ -230,13 +236,8 @@ impl Sheet {
 				return declarations;
 			}
 
-			let start = parser.state();
-			let is_declaration = matches!(parser.next(), Ok(Token::Ident(_)));
-
-			parser.reset(&start);
-
 			match scope {
-				Some(scope) if !is_declaration => {
+				Some(scope) if starts_rule(parser) => {
 					if let Some(outer) = &scope.outer {
 						let done = std::mem::take(&mut declarations);
 
@@ -325,6 +326,28 @@ impl Sheet {
 			frames,
 		}
 	}
+}
+
+/// 次が宣言でなく、入れ子のルールかを返す。読む位置は変えない。
+///
+/// `text:hover { … }` のように要素名で始まるルールは宣言と似ているので、`;` より先に波括弧が
+/// あるかで見分ける。独自プロパティの値には、波括弧も書ける。
+fn starts_rule(parser: &mut Parser<'_>) -> bool {
+	let start = parser.state();
+	let is_rule = match parser.next().cloned() {
+		Ok(Token::Ident(name)) if name.starts_with("--") && parser.expect_colon().is_ok() => false,
+		Ok(Token::Ident(_)) => loop {
+			match parser.next() {
+				Ok(Token::CurlyBracketBlock) => break true,
+				Ok(Token::Semicolon) | Err(_) => break false,
+				Ok(_) => {}
+			}
+		},
+		_ => true,
+	};
+
+	parser.reset(&start);
+	is_rule
 }
 
 /// `from`、`to`、割合を読む。

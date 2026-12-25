@@ -124,9 +124,7 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 pub fn mix(a: &Value, b: &Value, t: f32) -> Option<Value> {
 	Some(match (a, b) {
 		(Value::Number(a), Value::Number(b)) => Value::Number(lerp(*a, *b, t)),
-		(Value::Length(Some(a)), Value::Length(Some(b))) => {
-			Value::Length(Some(mix_length(*a, *b, t)))
-		}
+		(Value::Length(Some(a)), Value::Length(Some(b))) => Value::Length(Some(a.mix(*b, t))),
 		(Value::Color(Some(a)), Value::Color(Some(b))) => Value::Color(Some(mix_color(*a, *b, t))),
 		(Value::Transform(a), Value::Transform(b)) => Value::Transform(mix_transform(a, b, t)?),
 		(Value::Shadows(a), Value::Shadows(b)) => Value::Shadows(mix_shadows(a, b, t)),
@@ -134,16 +132,8 @@ pub fn mix(a: &Value, b: &Value, t: f32) -> Option<Value> {
 	})
 }
 
-/// 長さと割合を別々に混ぜる。
-fn mix_length(a: Length, b: Length, t: f32) -> Length {
-	Length {
-		px: lerp(a.px, b.px, t),
-		percent: lerp(a.percent, b.percent, t),
-	}
-}
-
 /// アルファを乗算してから色を混ぜる。透明な色に引きずられて濁るのを防ぐ。
-fn mix_color(a: Color, b: Color, t: f32) -> Color {
+pub fn mix_color(a: Color, b: Color, t: f32) -> Color {
 	let alpha = lerp(a.a, b.a, t);
 
 	if alpha <= 0.0 {
@@ -181,7 +171,7 @@ fn mix_transform(a: &[TransformOp], b: &[TransformOp], t: f32) -> Option<Vec<Tra
 
 			Some(match (from, to) {
 				(TransformOp::Translate(a, b), TransformOp::Translate(c, d)) => {
-					TransformOp::Translate(mix_length(a, c, t), mix_length(b, d, t))
+					TransformOp::Translate(a.mix(c, t), b.mix(d, t))
 				}
 				(TransformOp::Scale(a, b), TransformOp::Scale(c, d)) => {
 					TransformOp::Scale(lerp(a, c, t), lerp(b, d, t))

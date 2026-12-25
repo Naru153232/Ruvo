@@ -61,7 +61,9 @@ pub struct LayoutStyle {
 	/// 並びは上、右、下、左。`None` は `auto`。
 	pub margin: [Option<Length>; 4],
 	pub padding: [Length; 4],
+	/// 実際に使う枠線の幅。線の種類が `none` の辺は0。`border_line` から求める。
 	pub border: [f32; 4],
+	pub border_line: [Line; 4],
 	pub position: Position,
 	pub inset: [Option<Length>; 4],
 	pub overflow_x: Overflow,
@@ -69,6 +71,31 @@ pub struct LayoutStyle {
 	/// 子孫の `@container` が大きさを調べる要素か。
 	pub container: ContainerType,
 	pub container_name: Vec<Rc<str>>,
+}
+
+/// 枠線と輪郭の、書かれた幅と種類。どちらを先に書いても同じ結果になるよう、別々に持つ。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Line {
+	pub width: f32,
+	/// 線の種類が `none` でないか。
+	pub visible: bool,
+}
+
+impl Default for Line {
+	/// CSSの初期値の `medium none` を返す。
+	fn default() -> Self {
+		Self {
+			width: 3.0,
+			visible: false,
+		}
+	}
+}
+
+impl Line {
+	/// 実際に使う幅を返す。
+	pub fn used_width(self) -> f32 {
+		if self.visible { self.width } else { 0.0 }
+	}
 }
 
 /// `container-type`。大きさを調べる向きは、中身の大きさに影響されない。
@@ -303,6 +330,11 @@ pub struct PaintStyle {
 	pub radius: [Length; 4],
 	pub shadows: Vec<Shadow>,
 	pub outline: Option<Outline>,
+	/// 書かれた輪郭の値。描く値の `outline` はここから求める。
+	pub outline_line: Line,
+	pub outline_offset: f32,
+	/// `None` は文字の色。
+	pub outline_color: Option<Color>,
 	pub opacity: f32,
 	pub transform: Vec<TransformOp>,
 	/// `translate`、`rotate`、`scale`。`none` は空、指定があれば1つだけ入る。この順で `transform` の外側に掛かる。
@@ -322,7 +354,7 @@ pub struct Gradient {
 	pub angle: f32,
 	/// `radial-gradient()` の形と中心。`None` は線形。
 	pub radial: Option<Radial>,
-	/// 位置は0から1の昇順。
+	/// 位置は0からの昇順。円形では1より後にもなる。
 	pub stops: Vec<(f32, Color)>,
 }
 
@@ -382,6 +414,11 @@ pub struct Motion {
 }
 
 impl Motion {
+	/// 書かれた一覧の写しを返す。なければCSSの初期値にする。
+	pub(super) fn lists(&self) -> MotionLists {
+		self.lists.as_deref().cloned().unwrap_or_default()
+	}
+
 	/// 書き換えられる一覧を返す。
 	pub(super) fn lists_mut(&mut self) -> &mut MotionLists {
 		Rc::make_mut(self.lists.get_or_insert_default())
@@ -411,13 +448,26 @@ pub struct Timing {
 	pub easing: Easing,
 }
 
+/// `steps()` で、値が跳ぶ場所。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Jump {
+	/// それぞれの段の始まり。
+	Start,
+	/// それぞれの段の終わり。
+	End,
+	/// 段の間だけ。始まりと終わりの値も1段ずつ見せる。
+	None,
+	/// 段の間と、始まりと終わりの両方。
+	Both,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Easing {
 	Linear,
 	/// 3次ベジエ曲線の2つの制御点。
 	Bezier(f32, f32, f32, f32),
-	/// 段数と、各段の始めに進むか。
-	Steps(u32, bool),
+	/// 段数と、跳ぶ場所。
+	Steps(u32, Jump),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -470,6 +520,7 @@ impl Default for LayoutStyle {
 			margin: [Some(Length::ZERO); 4],
 			padding: [Length::ZERO; 4],
 			border: [0.0; 4],
+			border_line: [Line::default(); 4],
 			position: Position::Static,
 			inset: [None; 4],
 			overflow_x: Overflow::Visible,
@@ -493,6 +544,9 @@ impl Default for PaintStyle {
 			radius: [Length::ZERO; 4],
 			shadows: Vec::new(),
 			outline: None,
+			outline_line: Line::default(),
+			outline_offset: 0.0,
+			outline_color: None,
 			opacity: 1.0,
 			transform: Vec::new(),
 			translate: Vec::new(),
@@ -522,6 +576,17 @@ impl Style {
 		self.text.font.color
 	}
 
+	/// 書かれた値から、描く輪郭を求め直す。
+	pub(super) fn update_outline(&mut self) {
+		let width = self.paint.outline_line.used_width();
+
+		self.paint.outline = (width > 0.0).then(|| Outline {
+			width,
+			offset: self.paint.outline_offset,
+			color: self.paint.outline_color.unwrap_or(self.color()),
+		});
+	}
+
 	/// はみ出した部分を隠すかを返す。
 	pub fn clips(&self) -> bool {
 		self.layout.overflow_x != Overflow::Visible || self.layout.overflow_y != Overflow::Visible
@@ -533,6 +598,12 @@ impl LayoutStyle {
 	pub fn is_row(&self) -> bool {
 		self.display == Display::Flex
 			&& matches!(self.direction, Direction::Row | Direction::RowReverse)
+	}
+
+	/// 辺の枠線の幅と種類を書き換え、使う幅を求め直す。
+	pub(super) fn set_border(&mut self, side: usize, change: impl FnOnce(&mut Line)) {
+		change(&mut self.border_line[side]);
+		self.border[side] = self.border_line[side].used_width();
 	}
 
 	/// 枠線の幅を返す。

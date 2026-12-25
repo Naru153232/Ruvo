@@ -22,7 +22,7 @@ impl Container {
 		let name = (tokens.first().and_then(|token| token.ident()))
 			.filter(|word| !word.eq_ignore_ascii_case("not"))
 			.map(str::to_owned);
-		let condition = Media::parse(&tokens[usize::from(name.is_some())..])?;
+		let condition = Media::parse(&tokens[usize::from(name.is_some())..]);
 
 		condition.is_size_only().then_some(Self { name, condition })
 	}
