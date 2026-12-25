@@ -35,23 +35,8 @@
 }
 
 .logo {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-
-	width: 88px;
-	height: 88px;
-	border-radius: 24px;
-
-	background: linear-gradient(135deg, #6d5dfc, #c44dff 55%, #ff6b9a);
-	box-shadow: 0 16px 32px rgb(109 93 252 / 35%);
-}
-
-.logoMark {
-	font-size: 44px;
-	font-weight: 800;
-
-	color: #ffffff;
+	width: 232px;
+	height: 100px;
 }
 
 .title {

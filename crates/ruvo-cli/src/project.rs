@@ -15,6 +15,8 @@ const APP_JAPANESE: &str = include_str!("../template/App.ja.tsx");
 /// 作成したアプリで AI と人が読む書き方の早見表。
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 const CSS: &str = include_str!("../template/App.module.css");
+/// 雛形の画面に表示するロゴ。
+const LOGO: &str = include_str!("../template/assets/logo.svg");
 const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
 /// アプリ内で SDK を置く場所。
 const PACKAGE_DIR: &str = "node_modules/ruvo";
@@ -101,7 +103,7 @@ fn english_css() -> String {
 
 /// 新しいプロジェクトのアプリと npm パッケージ `ruvo` の依存を同じ版で生成する。
 fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
-	fs::create_dir(root.join("src"))?;
+	fs::create_dir_all(root.join("src/assets"))?;
 	let config = CONFIG.replace("../../packages/ruvo/src/", "./node_modules/ruvo/src/");
 	let package = format!(
 		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"dependencies\": {{\n\t\t\"ruvo\": \"npm:@ruvodev/core@{}\"\n\t}},\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
@@ -121,6 +123,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	for (file, text) in [
 		("src/App.tsx", app),
 		("src/App.module.css", css.as_str()),
+		("src/assets/logo.svg", LOGO),
 		("AGENTS.md", guide.as_str()),
 		("tsconfig.json", config.as_str()),
 		("package.json", package.as_str()),
