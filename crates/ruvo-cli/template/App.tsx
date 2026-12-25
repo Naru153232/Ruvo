@@ -28,7 +28,7 @@ export default function App(): import("ruvo/jsx-runtime").JSX.Element {
 	return (
 		<SafeAreaView className="container">
 			<View className="hero">
-				<View className="logo" aria-hidden="true">
+				<View className="logo" aria-hidden={true}>
 					<Text className="logo-mark">R</Text>
 				</View>
 
