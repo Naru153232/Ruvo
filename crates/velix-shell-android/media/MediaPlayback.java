@@ -124,6 +124,15 @@ final class MediaPlayback implements VelixView.Media {
 		});
 	}
 
+	/** 表示の合わせ方を、今の動画の大きさで作り直させる。 */
+	private void resized(long id) {
+		handler.post(() -> {
+			if (!closed && items.containsKey(id)) {
+				view.videoResized(id);
+			}
+		});
+	}
+
 	/** 開いて準備を始める。data が null なら url から読む。 */
 	@Override
 	public boolean open(long id, String url, byte[] data) {
@@ -156,6 +165,7 @@ final class MediaPlayback implements VelixView.Media {
 			send(id, FAILED, item.isFile && isFormat ? CORRUPT : UNREADABLE);
 			return true;
 		});
+		player.setOnVideoSizeChangedListener((ignored, width, height) -> resized(id));
 		items.put(id, item);
 		player.prepareAsync();
 		return true;
@@ -168,13 +178,14 @@ final class MediaPlayback implements VelixView.Media {
 		}
 
 		item.prepared = true;
+		resized(id);
 		int duration = item.player.getDuration();
 
 		send(id, READY, duration < 0 ? -1 : duration / 1000.0, item.player.getVideoWidth(),
 				item.player.getVideoHeight());
 
 		if (item.target >= 0) {
-			item.player.seekTo(item.target);
+			seek(item.player, item.target);
 			item.target = -1;
 		}
 
@@ -222,7 +233,7 @@ final class MediaPlayback implements VelixView.Media {
 				int target = (int) Math.min(Integer.MAX_VALUE, Math.round(value * 1000));
 
 				if (item.prepared) {
-					player.seekTo(target);
+					seek(player, target);
 				} else {
 					item.target = target;
 				}
@@ -247,6 +258,11 @@ final class MediaPlayback implements VelixView.Media {
 			default:
 				break;
 		}
+	}
+
+	/** 引数が一つの seekTo は前のキーフレームに戻るので、指定の位置に最も近いコマへ移る。 */
+	private static void seek(MediaPlayer player, int milliseconds) {
+		player.seekTo(milliseconds, MediaPlayer.SEEK_CLOSEST);
 	}
 
 	/** MediaPlayer には消音がないので、音量を 0 にして表す。 */
