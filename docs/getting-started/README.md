@@ -72,7 +72,7 @@ ruvo check
 ruvo dev macos
 ```
 
-既存のフォルダでは `ruvo init` を使えます。`src`、`types`、`tsconfig.json`、`package.json` が存在する場合は止まります。既存の `.gitignore` は維持するため、必要に応じて `node_modules/`、`dist/`、`*.ruvo-lock` を追加してください。
+既存のフォルダでは `ruvo init` を使えます。`src`、`tsconfig.json`、`package.json` が存在する場合は止まります。既存の `.gitignore` は維持するため、必要に応じて `node_modules/`、`dist/`、`*.ruvo-lock` を追加してください。
 
 開発中は `src/App.tsx` と `src/App.css` を編集します。型検査はプロジェクトの TypeScript、リポジトリの SDK の TypeScript、PATH にある tsc の順に探します。整形にはモジュール版の TypeScript が必要です。
 

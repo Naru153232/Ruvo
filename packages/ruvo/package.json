@@ -2,8 +2,14 @@
 	"name": "ruvo",
 	"version": "0.1.0",
 	"description": "TypeScript SDK and JSX runtime for Ruvo apps",
+	"keywords": ["ruvo", "cross-platform", "jsx", "tsx", "ui"],
 	"type": "module",
-	"private": true,
+	"publishConfig": {
+		"access": "public"
+	},
+	"engines": {
+		"node": ">=22"
+	},
 	"bin": {
 		"ruvo": "./bin/ruvo.mjs"
 	},
@@ -13,6 +19,7 @@
 	],
 	"exports": {
 		"./bin/ruvo.mjs": "./bin/ruvo.mjs",
+		"./package.json": "./package.json",
 		".": "./src/index.ts",
 		"./animation": "./src/animation.ts",
 		"./config": "./src/config.ts",
