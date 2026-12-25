@@ -2,8 +2,9 @@
 
 use oxc::allocator::{Allocator, TakeIn, Vec as ArenaVec};
 use oxc::ast::ast::{
-	Argument, ArrowFunctionExpression, AwaitExpression, BindingIdentifier, Decorator, Expression,
-	ForOfStatement, Function, ImportMeta, Program, StringLiteral,
+	AccessorProperty, AccessorPropertyType, Argument, ArrowFunctionExpression, AwaitExpression,
+	BindingIdentifier, Decorator, Expression, ForOfStatement, Function, ImportMeta, Program,
+	StringLiteral, VariableDeclaration, VariableDeclarationKind,
 };
 use oxc::ast::builder::AstBuilder;
 use oxc::ast_visit::{VisitMut, walk_mut};
@@ -146,6 +147,33 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 			"デコレーターには対応していません",
 		));
 		walk_mut::walk_decorator(self, decorator);
+	}
+
+	/// `accessor` は変換されずに残り、実行時に構文エラーになる。
+	fn visit_accessor_property(&mut self, property: &mut AccessorProperty<'a>) {
+		if property.r#type == AccessorPropertyType::AccessorProperty {
+			self.found.push((
+				property.span.start as usize,
+				"accessor フィールドには対応していません。get と set を書いてください",
+			));
+		}
+
+		walk_mut::walk_accessor_property(self, property);
+	}
+
+	/// `using` を読めない JavaScript エンジンがあるため、どのホスト向けでも知らせる。
+	fn visit_variable_declaration(&mut self, declaration: &mut VariableDeclaration<'a>) {
+		if matches!(
+			declaration.kind,
+			VariableDeclarationKind::Using | VariableDeclarationKind::AwaitUsing
+		) {
+			self.found.push((
+				declaration.span.start as usize,
+				"using 宣言には対応していません。try と finally で片付けてください",
+			));
+		}
+
+		walk_mut::walk_variable_declaration(self, declaration);
 	}
 
 	/// 関数の中かどうかを数える。

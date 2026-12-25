@@ -68,10 +68,19 @@ export function renderingScope(): Scope | undefined {
 	return current?.scope;
 }
 
+/**
+ * `key` の値を置く名前を、描画中の部品の中で重ならないように決める。
+ * compiler は関数ごとにキーを付けるので、部品がほかの関数やカスタムフックを呼ぶと、
+ * 同じキーが一度の描画に何度も現れる。2 回目からは呼び出しの順の番号を足して分ける。
+ */
+function uniqueName(key: string): string {
+	return current!.next.has(key) ? `${key}#${current!.index++}` : key;
+}
+
 /** 描画中のコンポーネントの state。描画をまたいで保つ。 */
 function componentState(initial: unknown, key: string | undefined, lazy = false): StateCell {
 	const { previous, next, reloaded } = current!;
-	const name = key ?? `#${current!.index++}`;
+	const name = key === undefined ? `#${current!.index++}` : uniqueName(key);
 	const found = previous.get(name);
 	const kept = found?.kind === "state" && (!reloaded || found.initial === typeName(initial));
 	const cell = kept ? (found as StateCell) : createState(initial, lazy);
@@ -281,7 +290,7 @@ export function computed<T>(evaluate: () => T, key?: string): Computed<T> {
 		return createComputed(evaluate);
 	}
 
-	const name = `computed:${key}`;
+	const name = uniqueName(`computed:${key}`);
 	const found = current.reloaded ? undefined : current.previous.get(name);
 	const cell = found?.kind === "state" ? found : createState(createComputed(evaluate), false);
 
