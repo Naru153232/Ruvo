@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import { closeSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 
 /** 先頭が `#!` のファイル（この起動役や npm の代理スクリプト）を本体と取り違えないようにする。 */
 function isNative(path) {
@@ -39,6 +39,21 @@ function packagedBinary() {
 		return createRequire(import.meta.url).resolve(`@ruvodev/cli-${process.platform}-${process.arch}/bin/${name}`);
 	} catch {
 		return undefined;
+	}
+}
+
+/** npm で入れた本体には、同じ版のソースのパッケージを `RUVO_SOURCE` として渡す。 */
+function environment(binary) {
+	if (process.env.RUVO_SOURCE || binary !== packagedBinary()) {
+		return process.env;
+	}
+
+	try {
+		const manifest = createRequire(import.meta.url).resolve("@ruvodev/source/package.json");
+
+		return { ...process.env, RUVO_SOURCE: dirname(manifest) };
+	} catch {
+		return process.env;
 	}
 }
 
@@ -81,7 +96,7 @@ if (!binary) {
 	process.exit(1);
 }
 
-const child = spawn(binary, process.argv.slice(2), { stdio: "inherit" });
+const child = spawn(binary, process.argv.slice(2), { stdio: "inherit", env: environment(binary) });
 
 // Ctrl+C は子にも届くので、親は子の終了を待つ。
 process.on("SIGINT", () => {});

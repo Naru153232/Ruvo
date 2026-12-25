@@ -1,5 +1,5 @@
 /**
- * `@ruvodev/core`、`@ruvodev/cli`、各 OS と CPU 向けの本体を npm に公開する。
+ * `@ruvodev/core`、`@ruvodev/cli`、`@ruvodev/source`（Rust のソース）、各 OS と CPU 向けの本体を npm に公開する。
  * `--dry-run` を付けると、公開せずに中身だけを表示する。
  *
  * Mac で実行すると 6 種類すべてを作る。先に `brew install zig` と
@@ -8,7 +8,7 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
@@ -75,6 +75,37 @@ function published(name: string, version: string): boolean {
 	return result.status === 0 && result.stdout.trim() === version;
 }
 
+/**
+ * ホストのビルドに使うソースを写す。git で管理しているファイルだけなので、
+ * 手元の成果物や秘密の設定は入らない。テストは試験用の素材を含むので入れない。
+ */
+function copySource(directory: string): void {
+	const paths = [
+		"Cargo.toml",
+		"Cargo.lock",
+		"rust-toolchain.toml",
+		"crates",
+		"packages/ruvo/package.json",
+		"packages/ruvo/src",
+		"docs/ai-guide.md",
+		"examples/counter/tsconfig.json",
+	];
+	const listed = spawnSync("git", ["ls-files", "-z", "--", ...paths], { cwd: root, encoding: "utf8" });
+
+	if (listed.status !== 0) {
+		throw new Error("git ls-files が失敗しました");
+	}
+
+	for (const file of listed.stdout.split("\0")) {
+		if (file === "" || /^crates\/[^/]+\/tests\//.test(file)) {
+			continue;
+		}
+
+		mkdirSync(dirname(join(directory, file)), { recursive: true });
+		copyFileSync(join(root, file), join(directory, file));
+	}
+}
+
 const base = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
 const common = {
 	version: base.version as string,
@@ -119,6 +150,14 @@ try {
 		return host;
 	});
 
+	const sources = stage(work, "source", {
+		name: "@ruvodev/source",
+		description: "Ruvo source used to build app hosts",
+		files: ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates", "packages", "docs", "examples"],
+	});
+
+	copySource(sources);
+
 	const cli = stage(work, "cli", {
 		name: "@ruvodev/cli",
 		description: "Ruvo CLI",
@@ -126,6 +165,7 @@ try {
 		engines: base.engines,
 		bin: { ruvo: "bin/ruvo.mjs" },
 		files: ["bin"],
+		dependencies: { "@ruvodev/source": base.version },
 		optionalDependencies: Object.fromEntries(
 			targets.map((target) => [`@ruvodev/cli-${target.os}-${target.cpu}`, base.version]),
 		),
@@ -142,7 +182,7 @@ try {
 	copyFileSync(join(source, "README.md"), join(core, "README.md"));
 
 	// 依存される側から順に公開する。
-	for (const directory of [...hosts, cli, core]) {
+	for (const directory of [sources, ...hosts, cli, core]) {
 		const { name } = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
 
 		if (extra.length === 0 && published(name, base.version)) {
