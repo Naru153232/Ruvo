@@ -596,8 +596,11 @@ export class CanvasRenderer {
 			} else {
 				const [x, y, blur, r, g, b, a] = filters.subarray(index + 1, index + 8);
 				const color = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+				// 効果は変形を外してかけるので、影の向きを自分で変形に合わせる。
+				const across = transform.a * x + transform.c * y;
+				const down = transform.b * x + transform.d * y;
 
-				target.filter = `drop-shadow(${x * scale}px ${y * scale}px ${(blur / 2) * scale}px ${color})`;
+				target.filter = `drop-shadow(${across}px ${down}px ${blur * scale}px ${color})`;
 				index += 8;
 			}
 

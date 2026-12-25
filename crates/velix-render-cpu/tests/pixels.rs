@@ -292,3 +292,46 @@ fn shadows_blur_by_half_of_their_length() {
 		assert!((darkness(x) - expected).abs() <= 5, "{x}: {}", darkness(x));
 	}
 }
+
+/// `drop-shadow` のぼかしは標準偏差で、ずらす向きは要素の変形に従う。
+#[test]
+fn drop_shadow_uses_the_deviation_and_the_transform() {
+	let shadow = |x: f32, blur: f32| {
+		Command::PushFilter(vec![Filter::DropShadow {
+			x,
+			y: 0.0,
+			blur,
+			color: Color::BLACK,
+		}])
+	};
+	let white = Command::Fill {
+		shape: Rect::new(2.0, 2.0, 3.0, 3.0).into(),
+		brush: Brush::Solid(Color::WHITE),
+	};
+	// 90度回すと、要素の右は画面の下になる。(x, y) は (10 - y, x) へ移る。
+	let turned = draw(
+		1.0,
+		vec![
+			Command::PushTransform(Transform([0.0, 1.0, -1.0, 0.0, 10.0, 0.0])),
+			shadow(4.0, 0.0),
+			white,
+			Command::PopFilter,
+			Command::PopTransform,
+		],
+	);
+
+	assert_eq!((turned(6, 7), turned(2, 3)), (BLACK, WHITE));
+
+	// 縁から標準偏差の分だけ離れた所の濃さは、約16%になる。
+	let soft = draw(
+		10.0,
+		vec![
+			shadow(0.0, 1.0),
+			black(-20.0, -20.0, 25.0, 50.0),
+			Command::PopFilter,
+		],
+	);
+	let level = soft(60, 50)[0];
+
+	assert!((205..=225).contains(&level), "{level}");
+}

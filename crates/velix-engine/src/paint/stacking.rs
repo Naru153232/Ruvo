@@ -249,7 +249,7 @@ impl<'a> Stacking<'a> {
 	}
 
 	/// 普通の並びとは別に描く要素かを返す。
-	fn is_layer(&self, id: NodeId) -> bool {
+	pub fn is_layer(&self, id: NodeId) -> bool {
 		let node = &self.tree.nodes[&id];
 
 		node.style.layout.position != Position::Static || is_context(self.tree, node)

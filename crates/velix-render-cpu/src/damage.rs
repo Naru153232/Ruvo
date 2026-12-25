@@ -10,6 +10,7 @@ use velix_platform::{Brush, Command, ImageId, RoundedRect, Scene};
 use vello_cpu::kurbo::Affine;
 
 use crate::bounds::{Area, Fonts, cover};
+use crate::filters;
 use crate::shapes::{affine, rect};
 
 /// 命令の数が違うときに、対応する命令を探す距離。
@@ -125,17 +126,12 @@ impl Walk {
 			}
 			Command::PushFilter(filters) => {
 				let mark = self.mark(index, Affine::IDENTITY, None, Area::default());
-				let spread: f64 = filters
-					.iter()
-					.map(|filter| f64::from(filter.spread()))
-					.sum();
-				let scale = transform.determinant().abs().sqrt();
 				let limit = self.clips.last().map_or(whole, |clip| clip.area);
 
 				self.open(index, Some(mark));
 
 				if let Some(group) = self.groups.last_mut() {
-					group.reach = (spread * scale).ceil() as u16;
+					group.reach = filters::reach(filters, transform) as u16;
 					group.limit = limit;
 				}
 			}

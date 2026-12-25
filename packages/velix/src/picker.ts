@@ -155,6 +155,18 @@ function numbers(from: number, to: number, width: number, step = 1): Option[] {
 	return options;
 }
 
+/** 今の値が候補になければ、数の順の位置に加える。数でない値は加えない。 */
+function including(options: Option[], value: string | undefined): Option[] {
+	if (value === undefined || !/^\d+$/.test(value) || options.some((option) => option.value === value)) {
+		return options;
+	}
+
+	const after = options.findIndex((option) => Number(option.value) > Number(value));
+	const at = after < 0 ? options.length : after;
+
+	return [...options.slice(0, at), { value, label: value }, ...options.slice(at)];
+}
+
 /** 名前と読み上げる名前をそろえた、数の選択欄を作る。 */
 function part(
 	name: string,
@@ -177,7 +189,7 @@ export const TimePicker: Component<TimePickerProps> = (props) => {
 		part("HH", numbers(0, 23, 2), hour, disabled, (next) => {
 			onChange?.(`${next}:${minute ?? "00"}`);
 		}),
-		part("mm", numbers(0, 59, 2, step), minute, disabled, (next) => {
+		part("mm", including(numbers(0, 59, 2, step), minute), minute, disabled, (next) => {
 			onChange?.(`${hour ?? "00"}:${next}`);
 		}),
 	];
@@ -203,7 +215,7 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
 	const fallback = String(Math.min(Math.max(current, first), last));
 	const days = new Date(Date.UTC(Number(year ?? fallback), Number(month ?? "01"), 0));
 	const children = [
-		part("YYYY", numbers(first, last, 4), year, disabled, (next) => {
+		part("YYYY", including(numbers(first, last, 4), year), year, disabled, (next) => {
 			onChange?.(date(next, month ?? "01", day ?? "01"));
 		}),
 		part("MM", numbers(1, 12, 2), month, disabled, (next) => {

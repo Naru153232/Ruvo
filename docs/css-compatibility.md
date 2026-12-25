@@ -12,7 +12,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `:first-child` `:last-child` `:nth-child()` `:nth-last-child()` `:not()` `:is()` `:where()` |
 | 対応 | `:where()` の詳細度は 0。`:is()` と `:not()` は引数のうち最大の詳細度を使う |
 | 部分対応 | `@media` は `width` `height` の `min-` `max-`、`orientation`、`prefers-color-scheme`、`prefers-reduced-motion`、`prefers-contrast`、`platform`。`(400px < width <= 600px)` のような範囲、`and` `or` `not` と括弧の入れ子も使える。読めない条件は警告を出し、成り立たないものとして残りだけで決める |
-| 部分対応 | `filter` と `backdrop-filter`（`blur` `drop-shadow` と色の関数）は Web だけが描く。`blur` と `drop-shadow` はブラウザの `ctx.filter` に従う。`radial-gradient()` は大きさの数値指定が未対応。`background-image: url()` は読むだけで、まだ描かない |
+| 部分対応 | `filter` と `backdrop-filter`（`blur` `drop-shadow` と色の関数）は、CPU で描くホストでは自前で、Web ではブラウザの `ctx.filter` で描く。`drop-shadow` のぼかしは標準偏差で、向きは要素の変形に従う。縦横の倍率が違う変形の中のぼかしは、平均の倍率にする。`radial-gradient()` は大きさの数値指定が未対応。`background-image: url()` は読むだけで、まだ描かない |
 | 部分対応 | `direction: rtl` は flex、grid、ブロックの子と段落を左右反対に置き、`margin-inline-*` などの始まりと終わりを入れ替える。絶対配置の位置は未対応 |
 | 対応 | `position: sticky`（`top` `right` `bottom` `left`）。最も近いスクロールする祖先の余白の内側を基準にし、親の中身の範囲で動く |
 | 部分対応 | `display: inline` は文章の一部になる（箱の背景と余白は描かない）。`inline-block` `inline-flex` `inline-grid` はブロックの中で行に並び、基線でそろい、`text-align` で寄せる。`vertical-align` は未対応 |
@@ -45,7 +45,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `justify-content` と `align-content` の `start` `end` は並びを逆にしても変わらず、`flex-start` `flex-end` は並びの向きに従う。`left` `right` は `justify-content` だけで使え、縦の並びでは `start` と同じ |
 | 部分対応 | `flex-wrap: wrap-reverse` の `align-items` と `align-self` は、`start` `end` を `flex-start` `flex-end` と同じに扱う |
 | 対応 | `margin: auto`。`display: block` の中では、ブロックの子の左右だけが余りを分け、上下と `inline-block` などの子では 0 になる |
-| 対応 | `border*`(実線だけ。`border-style` を書かない枠線は描かない)、`outline` `outline-width` `outline-style` `outline-color` `outline-offset` `opacity` `object-fit` `box-shadow` |
+| 対応 | `border*`(実線だけ。`border-style` を書かない枠線は描かない)、`outline` `outline-width` `outline-style` `outline-color` `outline-offset`(輪郭は中身の後、位置を指定した子の前に描く) `opacity` `object-fit` `box-shadow` |
 | 対応 | 重なり順。`z-index` は位置を指定した要素と flex / grid の子に効く。`opacity` `transform` `filter` `backdrop-filter` `z-index` などが作る範囲の中で比べ、`order` も反映する |
 | 部分対応 | `border-radius` の `%` は縦横別に決まり、正方形でない要素の `50%` はだ円になる。`40px / 10px` のように縦横を分けた書き方は未対応。ぼかした影は、最も大きい角の半径をすべての角に使う（Web を除く） |
 | 対応 | `color` `font-family` `font-size` `font-weight` `font-style` `letter-spacing` `line-height` `text-align` `white-space` `text-overflow` |

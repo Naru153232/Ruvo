@@ -1,4 +1,4 @@
-//! 影、背景、枠線、輪郭、画像の描画。
+//! 影、背景、輪郭、画像の描画。枠線は [`super::border`] が描く。
 
 use velix_platform::{Brush, Color, Command, Insets, Point, Rect, RoundedRect, Size, Transform};
 
@@ -60,7 +60,7 @@ pub(super) fn content_shape(node: &Node, style: &Style, rect: Rect) -> RoundedRe
 }
 
 /// 角丸の形を内側へ縮める。負の値なら広げる。
-fn inset(shape: RoundedRect, by: Insets) -> RoundedRect {
+pub(super) fn inset(shape: RoundedRect, by: Insets) -> RoundedRect {
 	let sides = [
 		(by.left, by.top),
 		(by.right, by.top),
@@ -96,6 +96,42 @@ fn shrink(radius: f32, by: f32) -> f32 {
 	(radius - by * ratio).max(0.0)
 }
 
+/// 枠線を通して背景が見えるかを返す。
+fn shows_below_border(style: &Style) -> bool {
+	(0..4).any(|side| {
+		let color = style.paint.border_color[side].unwrap_or(style.color());
+
+		style.layout.border[side] > 0.0 && color.a < 1.0
+	})
+}
+
+/// 背景を塗る形を返す。
+///
+/// 角の縁では、枠線と背景が同じ画素を半分ずつ塗るので、背景の色が線になって見える。
+/// 不透明な枠線の下では、枠線の太さの半分だけ縮めて避ける。
+fn background_shape(style: &Style, shape: RoundedRect) -> RoundedRect {
+	if shape.is_sharp() || shows_below_border(style) {
+		return shape;
+	}
+
+	let Insets {
+		top,
+		right,
+		bottom,
+		left,
+	} = style.layout.border_insets();
+
+	inset(
+		shape,
+		Insets {
+			top: top / 2.0,
+			right: right / 2.0,
+			bottom: bottom / 2.0,
+			left: left / 2.0,
+		},
+	)
+}
+
 /// 四辺に同じ幅を持つ値を作る。
 fn even(width: f32) -> Insets {
 	Insets {
@@ -107,7 +143,7 @@ fn even(width: f32) -> Insets {
 }
 
 impl Painter<'_> {
-	/// 要素の影、背景、枠線、輪郭を描く。
+	/// 要素の影、背景、枠線を描く。輪郭は中身の後に [`Self::outline`] で描く。
 	pub(super) fn decorations(&mut self, node: &Node, style: &Style, rect: Rect) {
 		let shape = outer_shape(style, rect);
 
@@ -132,21 +168,25 @@ impl Painter<'_> {
 			});
 		}
 
+		let ground = background_shape(style, shape);
 		let is_root = node.parent.is_none();
 
 		// 不透明な根の色は、画面全体を塗る色として渡している。
 		if !(is_root && style.paint.background.a >= 1.0) {
-			self.fill(shape, style.paint.background);
+			self.fill(ground, style.paint.background);
 		}
 
 		if let Some(gradient) = &style.paint.gradient {
-			self.gradient(style, gradient, shape);
+			self.gradient(style, gradient, shape, ground);
 		}
 
 		self.border(style, shape);
+	}
 
+	/// 要素の輪郭を描く。
+	pub(super) fn outline(&mut self, style: &Style, rect: Rect) {
 		if let Some(outline) = style.paint.outline {
-			let inner = inset(shape, even(-outline.offset));
+			let inner = inset(outer_shape(style, rect), even(-outline.offset));
 			let outer = inset(inner, even(-outline.width));
 
 			self.ring(outer, inner, outline.color);
@@ -154,23 +194,25 @@ impl Painter<'_> {
 	}
 
 	/// グラデーションの背景を描く。枠線の内側を基準にし、枠線の下では同じ模様を繰り返す。
-	fn gradient(&mut self, style: &Style, gradient: &Gradient, shape: RoundedRect) {
+	/// 枠線が下を隠すときは、`ground` の中だけを塗る。
+	fn gradient(
+		&mut self,
+		style: &Style,
+		gradient: &Gradient,
+		shape: RoundedRect,
+		ground: RoundedRect,
+	) {
 		let outer = shape.rect;
 		let tile = outer.inset(style.layout.border_insets());
 		let brush = |rect: Rect| match gradient.radial {
 			Some(radial) => radial_brush(gradient, radial, rect),
 			None => linear_brush(gradient, rect),
 		};
-		let shows_below = (0..4).any(|side| {
-			let color = style.paint.border_color[side].unwrap_or(style.color());
-
-			style.layout.border[side] > 0.0 && color.a < 1.0
-		});
 
 		// 不透明な枠線の下は見えないので、繰り返さない。
-		if !shows_below || tile.width <= 0.0 || tile.height <= 0.0 {
+		if !shows_below_border(style) || tile.width <= 0.0 || tile.height <= 0.0 {
 			self.commands.push(Command::Fill {
-				shape,
+				shape: ground,
 				brush: brush(tile),
 			});
 			return;
@@ -200,51 +242,8 @@ impl Painter<'_> {
 		self.commands.push(Command::PopClip);
 	}
 
-	/// 枠線を描く。
-	fn border(&mut self, style: &Style, outer: RoundedRect) {
-		let widths = style.layout.border;
-
-		if widths.iter().all(|width| *width <= 0.0) {
-			return;
-		}
-
-		let colors = style.paint.border_color.map(|c| c.unwrap_or(style.color()));
-		let inner = inset(outer, style.layout.border_insets());
-		let mut used = (0..4)
-			.filter(|side| widths[*side] > 0.0)
-			.map(|side| colors[side]);
-		let first = used.next().unwrap_or_default();
-
-		if used.all(|color| color == first) {
-			return self.ring(outer, inner, first);
-		}
-
-		let corners = |rect: Rect| {
-			let point = |x, y| Point { x, y };
-
-			[
-				point(rect.x, rect.y),
-				point(rect.right(), rect.y),
-				point(rect.right(), rect.bottom()),
-				point(rect.x, rect.bottom()),
-			]
-		};
-		let (o, i) = (corners(outer.rect), corners(inner.rect));
-
-		for side in 0..4 {
-			let next = (side + 1) % 4;
-
-			if widths[side] > 0.0 && !colors[side].is_transparent() {
-				self.commands.push(Command::Quad {
-					points: [o[side], o[next], i[next], i[side]],
-					color: colors[side],
-				});
-			}
-		}
-	}
-
 	/// 2つの形の間を塗る。
-	fn ring(&mut self, outer: RoundedRect, inner: RoundedRect, color: Color) {
+	pub(super) fn ring(&mut self, outer: RoundedRect, inner: RoundedRect, color: Color) {
 		if !color.is_transparent() {
 			self.commands.push(Command::Ring {
 				outer,
