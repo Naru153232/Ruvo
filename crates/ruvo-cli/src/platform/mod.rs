@@ -10,12 +10,14 @@ mod apple_assets;
 mod apple_native;
 mod apple_widgets;
 mod desktop;
+mod desktop_sign;
 mod http;
 mod ios;
 mod ios_release;
 mod permissions;
 mod web;
 
+pub(crate) use desktop_sign::sign_desktop;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 

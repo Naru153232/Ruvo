@@ -5,7 +5,7 @@ ruvo build android --release   # dist/android/Ruvo.aab
 ruvo build ios --release       # dist/ios/Ruvo.ipa (macOS で実行)
 ```
 
-`ruvo.config.ts` にアプリ専用の `appId` が必要です。提出のたびに `buildNumber` を増やします。署名の鍵は自分で用意します。`optimize: "debug"` は指定できません。
+`ruvo.config.ts` にアプリ専用の `appId` が必要です（[アプリの ID と署名](app-signing.md)）。提出のたびに `buildNumber` を増やします。署名の鍵は自分で用意します。`optimize: "debug"` は指定できません。
 
 ## Android
 

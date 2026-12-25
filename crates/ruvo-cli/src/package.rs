@@ -15,7 +15,7 @@ use crate::native::NativeCode;
 use crate::optimize;
 use crate::platform::Platform;
 use crate::project;
-use crate::signing::Release;
+use crate::signing::{DesktopSigning, Release};
 
 /// 1 回のビルドでユーザーが指定した条件。
 pub struct Request {
@@ -60,6 +60,7 @@ impl Request {
 			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
 		// 素材の指定の誤りは、時間のかかる処理の前に知らせる。
 		let branding = Branding::resolve(&root, &self.config)?;
+		let desktop = DesktopSigning::resolve(platform, &self.config)?;
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;
 		// debug の配布版は、JS、CSS、画像を書いたとおりに残して原因を追えるようにする。
@@ -144,6 +145,10 @@ impl Request {
 		};
 
 		driver.package(source, &artifact, &staging, &app)?;
+
+		if let Some(signing) = &desktop {
+			crate::platform::sign_desktop(signing, &staging)?;
+		}
 
 		output.publish()
 	}

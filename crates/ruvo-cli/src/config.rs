@@ -108,6 +108,24 @@ pub struct Permissions {
 pub struct Signing {
 	pub android: AndroidSigning,
 	pub ios: IosSigning,
+	pub macos: MacosSigning,
+	pub windows: WindowsSigning,
+}
+
+/// macOS の配布用の証明書。
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MacosSigning {
+	/// キーチェーンにある証明書の名前。
+	pub identity: Option<String>,
+}
+
+/// Windows の署名に使う証明書。合言葉が要らないように、証明書ストアから選ぶ。
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WindowsSigning {
+	/// 証明書の拇印 (SHA-1 の 16 進 40 桁)。
+	pub thumbprint: Option<String>,
 }
 
 /// Android のアップロード鍵。
