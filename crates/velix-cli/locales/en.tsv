@@ -73,6 +73,7 @@ velix.config.ts の設定を読み直すには velix dev を再起動してく�
 アプリが異常終了しました（{status}）	The app crashed ({})
 {error:#}\n前のネイティブコードで動作を続けます	{}\nContinuing with the previous native code
 ネイティブコードが変わったため、アプリを起動し直します	Native code changed, restarting the app
+{} を起動し直せません: {error:#}\n次にネイティブコードを保存すると、もう一度起動します	Cannot restart {}: {}\nIt will start again the next time native code is saved
 #{} 送信: モジュール {}、スタイル {}、アセット {}、削除 {}（変換 {:.0} ms）	#{} sent: {} modules, {} styles, {} assets, {} removed (transform {} ms)
 接続しました: {platform}	Connected: {}
 切断されました: {platform}	Disconnected: {}
