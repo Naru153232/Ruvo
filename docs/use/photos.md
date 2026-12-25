@@ -1,10 +1,10 @@
 # 写真を保存する、選んでもらう (iOS)
 
-`velix/photos` の `Photos` で、作った画像を写真に保存したり、OS の選択画面で写真を選んでもらったりします。
+`ruvo/photos` の `Photos` で、作った画像を写真に保存したり、OS の選択画面で写真を選んでもらったりします。
 
 ```tsx
-import { Button, Image, View, state } from "velix";
-import { Photos } from "velix/photos";
+import { Button, Image, View, state } from "ruvo";
+import { Photos } from "ruvo/photos";
 
 /** 選んだ写真を表示する。選択画面は写真の許可なしで使える。 */
 export default function App() {

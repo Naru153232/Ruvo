@@ -1,5 +1,5 @@
 /**
- * Velixの基本機能を確認するカウンターアプリ。
+ * Ruvoの基本機能を確認するカウンターアプリ。
  *
  * 主な機能
  * - カウンターの表示
@@ -7,14 +7,14 @@
  * - 数値のリセット
  */
 
-import { View, Text, Button, state } from "velix";
+import { View, Text, Button, state } from "ruvo";
 
 import "./App.css";
 
 /**
  * カウンター画面を構築する。
  */
-export default function App(): import("velix/jsx-runtime").JSX.Element {
+export default function App(): import("ruvo/jsx-runtime").JSX.Element {
 	const count = state(0);
 
 	/**
@@ -41,11 +41,11 @@ export default function App(): import("velix/jsx-runtime").JSX.Element {
 	return (
 		<View className="container">
 			<Text className="title">
-				Velix
+				Ruvo
 			</Text>
 
 			<Text className="subtitle">
-				My first Velix app
+				My first Ruvo app
 			</Text>
 
 			<Text className="counter">

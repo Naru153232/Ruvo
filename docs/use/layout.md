@@ -3,7 +3,7 @@
 `View` にクラスを付けた部品です。`View` と同じ属性を指定でき、見た目の既定値はアプリの CSS で上書きできます。
 
 ```tsx
-import { Container, Divider, Row, Spacer, Text } from "velix";
+import { Container, Divider, Row, Spacer, Text } from "ruvo";
 
 <Container padding={16} gap={12}>
 	<Row gap={8}>

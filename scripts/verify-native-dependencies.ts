@@ -5,7 +5,7 @@
 import { spawnSync } from "node:child_process";
 
 const result = spawnSync(
-	"cargo", ["test", "-p", "velix-cli", "dependencies", "--", "--include-ignored"], { stdio: "inherit" },
+	"cargo", ["test", "-p", "ruvo-cli", "dependencies", "--", "--include-ignored"], { stdio: "inherit" },
 );
 
 process.exit(result.status ?? 1);

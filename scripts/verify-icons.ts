@@ -2,7 +2,7 @@
  * npm のアイコン部品の表示を、画面なしのホストで確かめる。同じ見た目になる `View` の画像と、画素を比べる。
  * パッケージは実物の書き方をまねて合成したもので、npm からは取得しない。
  *
- * 使い方: node --experimental-strip-types scripts/verify-icons.ts [velix の場所]
+ * 使い方: node --experimental-strip-types scripts/verify-icons.ts [ruvo の場所]
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,12 +10,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
-const scratch = mkdtempSync(join(tmpdir(), "velix-icons-"));
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+const scratch = mkdtempSync(join(tmpdir(), "ruvo-icons-"));
 const project = join(scratch, "example");
 let count = 0;
 
-/** velix inspect --json のうち、照合に使う項目。 */
+/** ruvo inspect --json のうち、照合に使う項目。 */
 type Inspection = {
 	modules: { id: string }[];
 };
@@ -39,7 +39,7 @@ function describe(name: string, entry: string): void {
 function show(imports: string, element: string): void {
 	write(
 		"src/App.tsx",
-		`import { View } from "velix";
+		`import { View } from "ruvo";
 ${imports}
 
 export default function App() {

@@ -1,6 +1,6 @@
 # 文字列のコピーと触覚
 
-`velix/device` で色コードをコピーしたり、色を選んだ指に短い反応を返したりできます。まず [和の色見本](../../examples/device/src/App.tsx) を `velix dev macos --root examples/device` で開きます。色の変更だけではコピーされません。
+`ruvo/device` で色コードをコピーしたり、色を選んだ指に短い反応を返したりできます。まず [和の色見本](../../examples/device/src/App.tsx) を `ruvo dev macos --root examples/device` で開きます。色の変更だけではコピーされません。
 
 ## 最小の例
 
@@ -8,8 +8,8 @@
 
 ```tsx
 /** その場で対応状況を確かめ、押した操作だけを実行する。 */
-import { Button, Text, View, state } from "velix";
-import { Clipboard, DeviceError, Haptics } from "velix/device";
+import { Button, Text, View, state } from "ruvo";
+import { Clipboard, DeviceError, Haptics } from "ruvo/device";
 
 /** 非対応の環境でもカラーコード自体は読めるようにする。 */
 export default function App() {
@@ -67,7 +67,7 @@ export default function App() {
 | Web | [Clipboard.writeText](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) のあるセキュアコンテキストで、ブラウザが許可したときのみ | タッチ画面があり、[vibrate](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate) を持つブラウザで短く振動させる。強さは長さで表す。iOS の Safari は非対応 |
 | ヘッドレス | 非対応 | 非対応 |
 
-成功は OS が要求を受け付けたことを示します。振動を実際に感じたかどうかは判定できません。[SDK のテスト](../../packages/velix/test/device.test.ts) と [ホストのテスト](../../crates/velix-engine/tests/device.rs) は、システムのクリップボードや実機の振動に触れずに、許可・拒否・中止を確かめます。
+成功は OS が要求を受け付けたことを示します。振動を実際に感じたかどうかは判定できません。[SDK のテスト](../../packages/ruvo/test/device.test.ts) と [ホストのテスト](../../crates/ruvo-engine/tests/device.rs) は、システムのクリップボードや実機の振動に触れずに、許可・拒否・中止を確かめます。
 
 [テキストファイル](files.md) ・ [端末情報](storage.md) ・ [配布する機能の選択](../decisions/features.md) ・ [API 一覧](README.md)
 - macOS は感圧トラックパッドの感触に置き換えます。トラックパッドがない Mac では何も起きませんが、`isAvailable()` は `true` です。

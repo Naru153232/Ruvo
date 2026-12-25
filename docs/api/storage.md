@@ -1,6 +1,6 @@
 # 配色と設定を保存する
 
-小さな設定を次の起動まで残すには `velix/storage` を使います。キーと値は文字列です。**暗号化しないため、パスワード、認証情報、機密情報は保存しないでください。** この API はファイルのパスを受け取りません。
+小さな設定を次の起動まで残すには `ruvo/storage` を使います。キーと値は文字列です。**暗号化しないため、パスワード、認証情報、機密情報は保存しないでください。** この API はファイルのパスを受け取りません。
 
 ## 最小の例
 
@@ -8,9 +8,9 @@
 
 ```tsx
 /** 一つの設定を書き込み、読み出した値を表示する。 */
-import { Button, Text, View, state } from "velix";
-import { Platform } from "velix/device";
-import { DeviceError, Storage, createMemoryStorage } from "velix/storage";
+import { Button, Text, View, state } from "ruvo";
+import { Platform } from "ruvo/device";
+import { DeviceError, Storage, createMemoryStorage } from "ruvo/storage";
 
 const settings = Platform.is("headless") ? createMemoryStorage() : Storage;
 
@@ -41,8 +41,8 @@ export default function App() {
 [配色設定のサンプル](../../examples/preferences/src/App.tsx) では起動時の読み込み、二重操作の防止、処理の中止、初期設定への復帰も行います。
 
 ```sh
-velix dev macos --root examples/preferences
-velix dev web --port 8080 --root examples/preferences
+ruvo dev macos --root examples/preferences
+ruvo dev web --port 8080 --root examples/preferences
 ```
 
 「ダーク」を選んで「設定を保存しました」と表示されたら、終了して同じコマンドで起動します。Web はブラウザで同じページを再読み込みしても確認できます。「初期設定に戻す」は `remove("theme")` を実行し、端末の配色に従います。
@@ -92,7 +92,7 @@ velix dev web --port 8080 --root examples/preferences
 
 ## 端末の状態
 
-`velix/device` から読み取れます。ホストが既に把握している画面情報を使うため、追加の権限ダイアログは出ません。
+`ruvo/device` から読み取れます。ホストが既に把握している画面情報を使うため、追加の権限ダイアログは出ません。
 
 | API | 内容 |
 |---|---|
@@ -104,4 +104,4 @@ velix dev web --port 8080 --root examples/preferences
 
 表示を更新するコンポーネントでは `useViewport()` の `colorScheme`、`keyboardHeight` も利用できます。`Keyboard.visible` は物理キーボードの有無や入力欄のフォーカスを示しません。
 
-[実装の判断](../decisions/storage.md) ・ [SDK のテスト](../../packages/velix/test/storage.test.ts) ・ [エンジンのテスト](../../crates/velix-engine/tests/storage.rs)
+[実装の判断](../decisions/storage.md) ・ [SDK のテスト](../../packages/ruvo/test/storage.test.ts) ・ [エンジンのテスト](../../crates/ruvo-engine/tests/storage.rs)

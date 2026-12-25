@@ -1,7 +1,7 @@
 /** 色選びには短い触覚を添え、明示的に頼まれたときだけ色コードをコピーする。 */
-import { Button, Text, View, state, useEffect } from "velix";
-import { Clipboard, DeviceError, Haptics } from "velix/device";
-import type { DeviceTask } from "velix/device";
+import { Button, Text, View, state, useEffect } from "ruvo";
+import { Clipboard, DeviceError, Haptics } from "ruvo/device";
+import type { DeviceTask } from "ruvo/device";
 import "./App.css";
 
 const colors = [

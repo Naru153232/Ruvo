@@ -3,7 +3,7 @@
 範囲の中の値を選びます。値はアプリが持ちます。
 
 ```tsx
-import { Slider, state } from "velix";
+import { Slider, state } from "ruvo";
 
 const volume = state(30);
 

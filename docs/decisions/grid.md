@@ -10,7 +10,7 @@
 
 ## 採用した方法と理由
 
-配置処理に Grid を加えました。[計画](../../crates/velix-engine/src/layout/grid/plan.rs) が列と行を展開し、[置き場所](../../crates/velix-engine/src/layout/grid/placement.rs) が子を置き、[大きさ](../../crates/velix-engine/src/layout/grid/tracks.rs) が CSS Grid Layout の手順で列と行を決めます。子の計測と記憶は Flexbox と同じ処理を使うので、変わっていない部分木は計算し直しません。
+配置処理に Grid を加えました。[計画](../../crates/ruvo-engine/src/layout/grid/plan.rs) が列と行を展開し、[置き場所](../../crates/ruvo-engine/src/layout/grid/placement.rs) が子を置き、[大きさ](../../crates/ruvo-engine/src/layout/grid/tracks.rs) が CSS Grid Layout の手順で列と行を決めます。子の計測と記憶は Flexbox と同じ処理を使うので、変わっていない部分木は計算し直しません。
 
 列の幅をすべて決めてから、その幅で子の高さを調べて行を決めます。高さが中身で決まる場合に割合か `fr` の行があれば、決まった高さで行をもう一度だけ計算します。繰り返しは最大 2 回なので、循環する指定でも止まりません。
 
@@ -22,7 +22,7 @@
 
 - 高さが決まらないとき、`auto-fill` の行は 1 回だけ繰り返す。
 - `aspect-ratio` の子が列を広げる量を決めるとき、中身の高さから求めた幅は使わない。
-- 列を指定しない Grid で `grid-column: -4` のように書くと、Velix は前に列を増やす。Chromium は増やさない。
+- 列を指定しない Grid で `grid-column: -4` のように書くと、Ruvo は前に列を増やす。Chromium は増やさない。
 - 余りの一部が最大に達したとき、残りを仕様どおり他の列に配り直す。Chromium は配らないことがある。
 
 上の比較は最初の実装に対するものです。その後に直した、極端な `fr` の比、最小と最大の高さ、画像の縦横比、スクロールできる範囲、置き場所の探し方は、ソースの差分だけで確かめました。テストと画面確認は行っていません。

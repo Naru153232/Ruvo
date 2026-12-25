@@ -20,7 +20,7 @@ if (features && features !== "base") {
 assert(dir, "検査するアプリの場所を指定してください");
 
 const forbidden = [
-	"moduleScopes", "developmentModules", "collectStale", "__velix/dev.json", "VELIX_TOKEN",
+	"moduleScopes", "developmentModules", "collectStale", "__ruvo/dev.json", "RUVO_TOKEN",
 ];
 let app = false;
 let binary = false;
@@ -52,7 +52,7 @@ function checkFeatures(name: string, bytes: Buffer): void {
 		assert.equal(bytes.includes("android.media.action.IMAGE_CAPTURE"), camera, "標準カメラの呼び出し");
 		assert(!bytes.includes("android.permission.CAMERA"), "端末の撮影権限は不要");
 		assert.equal(bytes.includes("LocalNotifications"), notifications, "Android の通知の実装クラス");
-		assert.equal(bytes.includes("velix.local"), notifications, "Android の通知チャンネル");
+		assert.equal(bytes.includes("ruvo.local"), notifications, "Android の通知チャンネル");
 		assert.equal(
 			bytes.includes("Landroid/app/NotificationManager;"),
 			notifications,
@@ -68,20 +68,20 @@ function checkFeatures(name: string, bytes: Buffer): void {
 		assert.equal(bytes.includes("getFilesDir"), storage || files, "Android の保存先の取得");
 	}
 
-	if (["velix-shell-macos", "velix-shell-ios"].includes(name)) {
+	if (["ruvo-shell-macos", "ruvo-shell-ios"].includes(name)) {
 		assert.equal(bytes.includes("currentNotificationCenter"), notifications, name + " の通知 API");
 	}
 
-	if (name === "velix-shell-macos") {
+	if (name === "ruvo-shell-macos") {
 		assert.equal(bytes.includes("AVFoundation.framework"), camera, "macOS の撮影処理");
 	}
 
-	if (name === "velix-shell-ios") {
+	if (name === "ruvo-shell-ios") {
 		assert.equal(bytes.includes("CoreHaptics.framework"), haptics, "iOS の触覚 API");
 		assert.equal(bytes.includes("imagePickerControllerDidCancel:"), camera, "iOS の撮影処理");
 	}
 
-	if (["velix-shell-macos", "velix-shell-ios", "libvelix_shell_android.so"].includes(name)) {
+	if (["ruvo-shell-macos", "ruvo-shell-ios", "libruvo_shell_android.so"].includes(name)) {
 		assert.equal(bytes.includes("settings-v1.json"), storage, name + " の設定ファイル");
 		assert.equal(bytes.includes("files-v1"), files, name + " のテキストファイル");
 	}
@@ -117,7 +117,7 @@ function inspect(directory: string): void {
 			app = true;
 		}
 
-		const hosts = ["velix-shell-macos", "velix-shell-ios", "libvelix_shell_android.so"];
+		const hosts = ["ruvo-shell-macos", "ruvo-shell-ios", "libruvo_shell_android.so"];
 
 		if (hosts.includes(item.name)) {
 			assert(bytes.length > 0, file);

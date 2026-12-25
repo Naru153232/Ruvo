@@ -1,13 +1,13 @@
 # 音声を再生する
 
-`velix/device` の `Audio.load()` は、同梱した音声ファイルか https の音声を開き、再生、停止、位置と音量の変更をすべての対応環境で同じ形で行います。iOS、Android、macOS、Web に対応します。
+`ruvo/device` の `Audio.load()` は、同梱した音声ファイルか https の音声を開き、再生、停止、位置と音量の変更をすべての対応環境で同じ形で行います。iOS、Android、macOS、Web に対応します。
 
 ## 最小の例
 
 ```tsx
 /** 同梱した効果音を、押したときに鳴らす。 */
-import { Button, Text, View } from "velix";
-import { Audio } from "velix/device";
+import { Button, Text, View } from "ruvo";
+import { Audio } from "ruvo/device";
 import chime from "./chime.mp3";
 
 // 部品の本体で開くと描画のたびに開くので、ファイルの直下で開く。

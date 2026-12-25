@@ -2,7 +2,7 @@
  * Video 部品を使うアプリだけに、動画の処理と Android の通信の権限が入ることを確かめる。
  * 作業フォルダにはテスト専用の一時ディレクトリを使い、動画は中身のない合成のファイルにする。
  *
- * 使い方: node scripts/verify-video.ts [velix の実行ファイル]
+ * 使い方: node scripts/verify-video.ts [ruvo の実行ファイル]
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -10,11 +10,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
-const scratch = mkdtempSync(join(tmpdir(), "velix-video-"));
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+const scratch = mkdtempSync(join(tmpdir(), "ruvo-video-"));
 const project = join(scratch, "example");
 
-/** velix inspect --json のうち、照合に使う項目。 */
+/** ruvo inspect --json のうち、照合に使う項目。 */
 type Inspection = {
 	modules: { id: string }[];
 	nativeFeatures: Record<string, boolean>;
@@ -49,8 +49,8 @@ try {
 	execFileSync(cli, ["create", "example"], { cwd: scratch, stdio: "inherit" });
 	writeFileSync(join(project, "src/clip.mp4"), emptyMovie());
 
-	const playing = inspect(`import { View } from "velix";
-import { Video } from "velix/video";
+	const playing = inspect(`import { View } from "ruvo";
+import { Video } from "ruvo/video";
 import clip from "./clip.mp4";
 
 export default function App() {
@@ -64,10 +64,10 @@ export default function App() {
 
 	assert.equal(playing.nativeFeatures.video, true, "動画を使うアプリ");
 	assert.equal(playing.nativeFeatures.audio, false, "動画だけのアプリに音声の機能は要らない");
-	assert(playing.modules.some((item) => item.id === "velix/video"));
-	assert(playing.modules.some((item) => item.id === "velix/media"));
+	assert(playing.modules.some((item) => item.id === "ruvo/video"));
+	assert(playing.modules.some((item) => item.id === "ruvo/media"));
 
-	const still = inspect(`import { Text } from "velix";
+	const still = inspect(`import { Text } from "ruvo";
 
 export default function App() {
 	return <Text>動画なし</Text>;
@@ -75,7 +75,7 @@ export default function App() {
 `);
 
 	assert.equal(still.nativeFeatures.video, false, "動画を使わないアプリ");
-	assert(!still.modules.some((item) => item.id === "velix/media"));
+	assert(!still.modules.some((item) => item.id === "ruvo/media"));
 
 	run("check");
 	console.log("動画の組み込みを確かめました");

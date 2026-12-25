@@ -9,8 +9,8 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 assert.equal(process.platform, "darwin");
-const app = resolve(process.argv[2] ?? "dist/macos/Velix.app");
-const file = join(app, "Contents/MacOS/velix-shell-macos");
+const app = resolve(process.argv[2] ?? "dist/macos/Ruvo.app");
+const file = join(app, "Contents/MacOS/ruvo-shell-macos");
 const repeat = 20;
 const processApp = spawn(file, [], { stdio: ["ignore", "ignore", "inherit"] });
 await once(processApp, "spawn");

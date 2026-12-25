@@ -1,10 +1,10 @@
 /**
- * プッシュ通知の端末トークン (velix/push) の SDK を代役のホストで検証する。
+ * プッシュ通知の端末トークン (ruvo/push) の SDK を代役のホストで検証する。
  * 実行例: node --experimental-strip-types scripts/verify-push.ts
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Push } from "../packages/velix/src/push.ts";
+import { Push } from "../packages/ruvo/src/push.ts";
 
 const host = installNativeHost(["push"], (call) => (call.method === "register" ? { token: "00ff" } : false));
 

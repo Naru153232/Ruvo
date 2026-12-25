@@ -1,13 +1,13 @@
 # ホーム画面のウィジェットを作る
 
-`velix/widgets` の `Widgets.update()` は、アプリの部品と CSS で書いた内容をホーム画面のウィジェットに表示します。押すとアプリが開きます。Android、iOS シミュレーター、macOS の同梱版で使えます。ビルドと表示の確認は行っていません。
+`ruvo/widgets` の `Widgets.update()` は、アプリの部品と CSS で書いた内容をホーム画面のウィジェットに表示します。押すとアプリが開きます。Android、iOS シミュレーター、macOS の同梱版で使えます。ビルドと表示の確認は行っていません。
 
 ## 設定
 
-`velix.config.ts` に、ウィジェットの種類を 8 個まで書きます。
+`ruvo.config.ts` に、ウィジェットの種類を 8 個まで書きます。
 
 ```ts
-import { defineConfig } from "velix/config";
+import { defineConfig } from "ruvo/config";
 
 export default defineConfig({
 	name: "お茶の時間",
@@ -26,8 +26,8 @@ export default defineConfig({
 
 ```tsx
 /** 飲んだ杯数を、アプリの画面とウィジェットの両方に表示する。 */
-import { Button, Text, View, effect, state } from "velix";
-import { Widgets } from "velix/widgets";
+import { Button, Text, View, effect, state } from "ruvo";
+import { Widgets } from "ruvo/widgets";
 
 const cups = state(0);
 
@@ -61,7 +61,7 @@ export default function App() {
 }
 ```
 
-`velix build android`、`velix build ios`、`velix build macos` で作ったアプリを入れ、アプリを一度開いてから、OS のウィジェット追加画面から加えます。macOS ではアプリを `/Applications` に置いてください。アプリを開く前に置いた場合は、アプリの名前を表示します。
+`ruvo build android`、`ruvo build ios`、`ruvo build macos` で作ったアプリを入れ、アプリを一度開いてから、OS のウィジェット追加画面から加えます。macOS ではアプリを `/Applications` に置いてください。アプリを開く前に置いた場合は、アプリの名前を表示します。
 
 ## 呼び出し
 
@@ -96,7 +96,7 @@ export default function App() {
 - iOS の実機には対応していません。iOS と macOS では、WidgetKit が描き直しの時機を決めるため、表示が遅れることがあります。
 - ウィジェットの中では JavaScript が動きません。アプリが動いていない間は、最後に送った内容を表示し続けます。時計のように自分で変わる表示は作れません。
 - 種類を増やすときは `widgets` の末尾に加えます。公開後に並べ替えたり途中を消したりすると、置かれているウィジェットが別の種類に変わります。
-- 開発版（`velix dev`）では使えません。開発用のアプリをすべてのプロジェクトで共有しているためです。
+- 開発版（`ruvo dev`）では使えません。開発用のアプリをすべてのプロジェクトで共有しているためです。
 - 内容はホーム画面に出ます。他人に見られて困る情報を送らないでください。
 
 [設計判断](../decisions/widgets.md) ・ [設定ファイル](../api/configuration.md)

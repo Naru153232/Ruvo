@@ -1,6 +1,6 @@
 /** 同時に触れた点を押した順につなぎ、指を動かすと星座の形が変わる。 */
-import { Button, Text, View, state, useViewport, type PointerEvent } from "velix";
-import type { JSX } from "velix/jsx-runtime";
+import { Button, Text, View, state, useViewport, type PointerEvent } from "ruvo";
+import type { JSX } from "ruvo/jsx-runtime";
 import "./App.css";
 
 type Point = { id: number; x: number; y: number; };

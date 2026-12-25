@@ -1,5 +1,5 @@
 /**
- * Linux の同梱版を検査する。`velix build linux` の出力先を引数に取る。
+ * Linux の同梱版を検査する。`ruvo build linux` の出力先を引数に取る。
  *
  * - 必要なファイルがそろい、開発用の接続が残っていないことを確かめる
  * - 同梱ファイルがなければ、理由を表示して終わることを確かめる
@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
 /** 実行ファイルの名前。CLI の `platform/desktop.rs` が決める。 */
-const EXECUTABLE = "Velix";
+const EXECUTABLE = "Ruvo";
 /** ウィンドウを開いたまま待つ時間（ミリ秒）。 */
 const OPEN_TIME = 5000;
 
@@ -41,7 +41,7 @@ function checkFiles(): void {
 	assert(read("application.js").length > 0, "application.js が空です");
 	assert(Array.isArray(styles) && Array.isArray(assets), "resources.json の形が違います");
 
-	for (const name of ["VELIX_TOKEN", "VELIX_DEV_URL"]) {
+	for (const name of ["RUVO_TOKEN", "RUVO_DEV_URL"]) {
 		assert(!binary.includes(name), "開発用の " + name + " が残っています");
 	}
 }
@@ -86,7 +86,7 @@ async function checkWindow(temporary: string): Promise<void> {
 	}
 }
 
-const temporary = mkdtempSync(join(tmpdir(), "velix-linux-"));
+const temporary = mkdtempSync(join(tmpdir(), "ruvo-linux-"));
 
 try {
 	checkFiles();

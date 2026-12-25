@@ -1,6 +1,6 @@
 /** バイト列のファイルを、メモリの代役で読み書きして確かめる。 */
 import assert from "node:assert/strict";
-import { createMemoryFileSystem } from "../packages/velix/src/files.ts";
+import { createMemoryFileSystem } from "../packages/ruvo/src/files.ts";
 
 const files = createMemoryFileSystem();
 const data = Uint8Array.from({ length: 1000 }, (_, index) => index % 256);

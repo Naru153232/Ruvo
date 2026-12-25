@@ -6,11 +6,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const shell = fileURLToPath(new URL("../crates/velix-shell-android/", import.meta.url));
+const shell = fileURLToPath(new URL("../crates/ruvo-shell-android/", import.meta.url));
 const output = read("src/output.rs");
-const native = read("java/dev/velix/shell/Native.java");
-const autofill = read("java/dev/velix/shell/Autofill.java");
-const keyboard = read("java/dev/velix/shell/Keyboard.java");
+const native = read("java/dev/ruvo/shell/Native.java");
+const autofill = read("java/dev/ruvo/shell/Autofill.java");
+const keyboard = read("java/dev/ruvo/shell/Keyboard.java");
 
 /** Android ホストのファイルを読む。 */
 function read(path: string): string {

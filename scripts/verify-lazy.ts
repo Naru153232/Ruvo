@@ -3,7 +3,7 @@
  */
 import { withApp } from "./lib/app-test.ts";
 
-const source = `import { Button, Suspense, Text, View, lazy, useState } from "velix";
+const source = `import { Button, Suspense, Text, View, lazy, useState } from "ruvo";
 
 const Panel = lazy(() => Promise.resolve({ default: () => <Text>読み込みました</Text> }));
 

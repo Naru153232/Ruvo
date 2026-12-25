@@ -1,10 +1,10 @@
 # 動きのセンサーと歩数を使う (iOS)
 
-`velix/motion` の `Motion.watch` でセンサーの値を受け取り、戻り値の関数で止めます。
+`ruvo/motion` の `Motion.watch` でセンサーの値を受け取り、戻り値の関数で止めます。
 
 ```tsx
-import { Text, View, state, useEffect } from "velix";
-import { Motion } from "velix/motion";
+import { Text, View, state, useEffect } from "ruvo";
+import { Motion } from "ruvo/motion";
 
 /** 端末の傾きを表示する。画面を閉じたら止める。 */
 export default function App() {

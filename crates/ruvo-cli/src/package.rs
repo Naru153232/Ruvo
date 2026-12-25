@@ -1,0 +1,343 @@
+//! 型検査したアプリとオフライン用ホストを組み合わせ、完成したディレクトリだけを公開する。
+
+use crate::output;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Result, ensure};
+use ruvo_protocol::Resources;
+
+use crate::branding::Branding;
+use crate::cache::{self, Optimization, Setup, Toolchain};
+use crate::config::Config;
+use crate::native::NativeCode;
+use crate::optimize;
+use crate::platform::Platform;
+use crate::project;
+use crate::signing::Release;
+
+/// 1 回のビルドでユーザーが指定した条件。
+pub struct Request {
+	pub platform: Platform,
+	pub root: PathBuf,
+	pub entry: String,
+	pub out_dir: Option<PathBuf>,
+	pub config: Config,
+	/// ストア向けに作るときの署名の指定。
+	pub release: Option<Release>,
+}
+
+impl Request {
+	/// アプリの再ビルドに Rust の再コンパイルを必要としないように本体を再利用する。
+	///
+	/// 作成した配布物の大きさと場所を返す。
+	pub fn build(
+		&self,
+		source: &Path,
+		home: &Path,
+		toolchain: &Toolchain,
+	) -> Result<(u64, PathBuf)> {
+		let platform = self.platform;
+
+		ensure!(
+			matches!(
+				platform,
+				Platform::Web
+					| Platform::Macos
+					| Platform::Linux
+					| Platform::Windows
+					| Platform::Ios
+					| Platform::Android
+			),
+			"{} の配布ビルドにはまだ対応していません",
+			platform.name()
+		);
+		let root = self.root.canonicalize()?;
+		let relative = self
+			.out_dir
+			.clone()
+			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
+		// 素材の指定の誤りは、時間のかかる処理の前に知らせる。
+		let branding = Branding::resolve(&root, &self.config)?;
+		let files = project::checked(&root, source, &self.entry)?;
+		let build = self.config.build;
+		// debug の配布版は、JS、CSS、画像を書いたとおりに残して原因を追えるようにする。
+		let debug = matches!(build.optimize, Optimization::Debug);
+		let code = NativeCode::of(&root, &files)?;
+		let bundle = files.package(build.tree_shaking, build.minify && !debug)?;
+		let features = self.config.features(bundle.features);
+		let output = output::Output::new(&root, &relative)?;
+		// 拡張機能には専用のプロファイルが要る。ビルドの前に知らせる。
+		if let Some(Release::Ios(release)) = &self.release
+			&& (features.widgets || features.native.live_activities)
+		{
+			ensure!(
+				release.widget_profile.is_some(),
+				"ウィジェットかライブアクティビティを使うには、{}.widgets 向けのプロファイルを \
+				 RUVO_IOS_WIDGET_PROVISIONING_PROFILE か signing.ios.widgetProvisioningProfile に指定してください",
+				self.config.identifier(platform)
+			);
+		}
+		let driver = match &self.release {
+			Some(release) => platform.release_driver(release)?,
+			None => platform.driver(None)?,
+		};
+		let artifact = match cache::prepare(
+			home,
+			source,
+			toolchain,
+			driver.as_ref(),
+			Some((build.optimize, features)),
+		)? {
+			Setup::Cached(path) | Setup::Built(path) => path,
+		};
+		let mut styles = files.styles;
+		let mut assets = files.assets;
+
+		if !debug {
+			// CSS は JS と同じく `build.minify` に従う。画像は見た目を変えない情報だけを外す。
+			if build.minify {
+				for style in &mut styles {
+					style.css = optimize::css(&style.css);
+				}
+			}
+
+			for asset in &mut assets {
+				optimize::asset(asset);
+			}
+		}
+
+		let resources = Resources { styles, assets };
+		// ブラウザは文字列として読むので、Web だけは素材も JSON に入れる。
+		let resources = if platform == Platform::Web {
+			serde_json::to_vec(&resources)?
+		} else {
+			resources.pack()?
+		};
+		let staging = output.staging();
+		let app = CompiledApp {
+			js: bundle.code,
+			notifications: features.notifications,
+			location: features.location,
+			camera: features.camera,
+			// 権限の指定は通信と同じなので、接続だけのアプリにも通信を許す。
+			network: features.network || features.websocket,
+			clipboard: features.clipboard,
+			biometrics: features.biometrics,
+			audio: features.audio,
+			video: features.video,
+			native: features.native,
+			code: Some(&code),
+			info_plist: &self.config.info_plist,
+			messages: &self.config.permissions.messages,
+			widgets: if features.widgets {
+				&self.config.widgets
+			} else {
+				&[]
+			},
+			resources,
+			name: &self.config.name,
+			version: &self.config.version,
+			identifier: self.config.identifier(platform),
+			links: &self.config.links,
+			branding,
+		};
+
+		driver.package(source, &artifact, &staging, &app)?;
+
+		output.publish()
+	}
+}
+
+/// 標準の配布先にある生成物だけを対象とする。全対象の照合が済むまで削除しない。
+pub fn clean(root: &Path, only: Option<Platform>, dry_run: bool) -> Result<()> {
+	let root = root.canonicalize()?;
+	let mut outputs = Vec::new();
+
+	for platform in [
+		Platform::Web,
+		Platform::Macos,
+		Platform::Linux,
+		Platform::Windows,
+		Platform::Ios,
+		Platform::Android,
+	] {
+		if only.is_some_and(|target| platform != target) {
+			continue;
+		}
+
+		let relative = Path::new("dist").join(platform.name());
+
+		if root.join(&relative).try_exists()? {
+			outputs.push(output::Output::new(&root, &relative)?);
+		}
+	}
+
+	if outputs.is_empty() {
+		println!("削除対象のビルドはありません");
+	}
+
+	for output in outputs {
+		output.remove(dry_run)?;
+	}
+
+	Ok(())
+}
+
+/// 配布ホストが解釈できるファイルだけを保持する。
+pub struct CompiledApp<'a> {
+	pub name: &'a str,
+	pub version: &'a str,
+	pub identifier: &'a str,
+	/// 検査済みのリンクの接頭辞。
+	pub links: &'a [String],
+	pub js: String,
+	pub notifications: bool,
+	pub location: bool,
+	pub camera: bool,
+	/// 通信を使う。
+	pub network: bool,
+	/// クリップボードの読み取りや画像を使う。
+	pub clipboard: bool,
+	/// 生体認証を使う。
+	pub biometrics: bool,
+	pub audio: bool,
+	pub video: bool,
+	/// iOS の OS 固有の機能のうち、アプリが使うもの。
+	pub native: ruvo_compiler::NativeModules,
+	/// アプリのソースに書かれた Swift、Java、Kotlin、C++。
+	pub code: Option<&'a NativeCode>,
+	/// iOS と macOS の Info.plist に足す項目。
+	pub info_plist: &'a serde_json::Map<String, serde_json::Value>,
+	/// 利用目的の説明のうち、設定で置き換えた文。
+	pub messages: &'a crate::config::Messages,
+	/// 中身を送る処理を含むアプリのウィジェット。
+	pub widgets: &'a [crate::config::Widget],
+	pub resources: Vec<u8>,
+	/// Apple と Android の配布版に入れるアイコンと起動画面。
+	pub branding: Branding,
+}
+
+/// 文字列を HTML と XML のテキストや属性に埋め込めるようにする。
+pub fn escape(text: &str) -> String {
+	text.replace('&', "&amp;")
+		.replace('<', "&lt;")
+		.replace('>', "&gt;")
+		.replace('"', "&quot;")
+		.replace('\'', "&apos;")
+}
+
+impl CompiledApp<'_> {
+	/// アプリ名を HTML と XML のテキストや属性に埋め込めるようにする。
+	pub fn escaped_name(&self) -> String {
+		escape(self.name)
+	}
+
+	/// 画面コードと、スタイル・素材のデータを別のファイルとして保存する。
+	pub fn write(&self, root: &Path) -> Result<()> {
+		fs::create_dir_all(root)?;
+		fs::write(root.join("application.js"), &self.js)?;
+		fs::write(root.join("resources.json"), &self.resources)?;
+		Ok(())
+	}
+}
+
+/// ローカルで生成できる形式か確認する。署名・実機向け処理を伴う配布形式と区別する。
+pub fn check_format(platform: Platform, format: Option<&str>) -> Result<()> {
+	let Some(format) = format else { return Ok(()) };
+	let valid = match platform {
+		Platform::Android => "apk",
+		Platform::Ios | Platform::Macos => "app",
+		Platform::Web => "html",
+		Platform::Linux | Platform::Windows => "folder",
+		_ => anyhow::bail!("{} には配布ホストがありません", platform.name()),
+	};
+
+	ensure!(
+		format == valid,
+		"{} のローカルビルドには --format {valid} を使用してください。ストア向けの AAB・IPA と配布証明書による署名は未対応です",
+		platform.name()
+	);
+	Ok(())
+}
+
+/// `--release` で作れる形式か確認する。
+pub fn check_release_format(platform: Platform, format: &str) -> Result<()> {
+	ensure!(
+		matches!(
+			(platform, format),
+			(Platform::Android, "aab") | (Platform::Ios, "ipa")
+		),
+		"--release の形式は Android が aab、iOS が ipa です"
+	);
+	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 拡張子だけ変えてストア用の成果物と誤認させない。
+	#[test]
+	fn reject_mismatched_formats() {
+		assert!(check_format(Platform::Android, Some("apk")).is_ok());
+		assert!(check_format(Platform::Android, Some("aab")).is_err());
+		assert!(check_format(Platform::Ios, Some("ipa")).is_err());
+		assert!(check_format(Platform::Web, Some("apk")).is_err());
+	}
+
+	/// タイトルや属性の途中に記号があっても別の要素を作らない。
+	#[test]
+	fn name_is_plain_text() {
+		let app = CompiledApp {
+			js: String::new(),
+			notifications: false,
+			location: false,
+			camera: false,
+			network: false,
+			clipboard: false,
+			biometrics: false,
+			audio: false,
+			video: false,
+			native: Default::default(),
+			code: None,
+			info_plist: &Default::default(),
+			messages: &Default::default(),
+			widgets: &[],
+			resources: Vec::new(),
+			name: "A & B <名前> \"' ",
+			version: "1.0.0",
+			identifier: "com.example.app",
+			links: &[],
+			branding: Default::default(),
+		};
+
+		assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
+	}
+
+	/// 一つでもユーザーによる編集があれば、他の出力も残す。対象を絞ることもできる。
+	#[test]
+	fn clean_unchanged_outputs_only() -> Result<()> {
+		let base = tempfile::tempdir()?;
+		let root = base.path();
+
+		for dir in ["dist/web", "dist/ios"] {
+			let output = output::Output::new(root, Path::new(dir))?;
+
+			fs::create_dir(output.staging())?;
+			fs::write(output.staging().join("test"), dir)?;
+			output.publish()?;
+		}
+
+		clean(root, None, true)?;
+		assert!(root.join("dist/web/test").is_file());
+		fs::write(root.join("dist/ios/user"), "編集後")?;
+		assert!(clean(root, None, false).is_err());
+		assert!(root.join("dist/web/test").is_file());
+		clean(root, Some(Platform::Web), false)?;
+		assert!(!root.join("dist/web").exists());
+		assert_eq!(fs::read_to_string(root.join("dist/ios/user"))?, "編集後");
+		Ok(())
+	}
+}

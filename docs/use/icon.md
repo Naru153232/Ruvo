@@ -3,7 +3,7 @@
 import した画像を、決まった大きさで表示します。`size` の省略時は 24px です。
 
 ```tsx
-import { Icon } from "velix";
+import { Icon } from "ruvo";
 import search from "./search.png";
 
 <Icon src={search} label="検索" />;

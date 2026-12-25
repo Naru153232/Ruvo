@@ -1,16 +1,16 @@
 # 機密情報を保存する
 
-トークンや鍵のような小さな秘密は、`velix/device` の `SecureStorage` で OS の保管場所に置きます。画面の設定など、秘密でない値には [Storage](../api/storage.md) を使います。
+トークンや鍵のような小さな秘密は、`ruvo/device` の `SecureStorage` で OS の保管場所に置きます。画面の設定など、秘密でない値には [Storage](../api/storage.md) を使います。
 
 ## 最小の例
 
-次の例は代役を使い、値をメモリだけに置きます。実際に保存するときは、代役の代わりに `import { SecureStorage } from "velix/device"` を使います。
+次の例は代役を使い、値をメモリだけに置きます。実際に保存するときは、代役の代わりに `import { SecureStorage } from "ruvo/device"` を使います。
 
 ```tsx
 /** 架空の値を保存し、値そのものは表示しない。 */
-import { Button, Text, View, state } from "velix";
-import { DeviceError } from "velix/device";
-import { createSecretMock } from "velix/secret-mock";
+import { Button, Text, View, state } from "ruvo";
+import { DeviceError } from "ruvo/device";
+import { createSecretMock } from "ruvo/secret-mock";
 
 const secrets = createSecretMock();
 

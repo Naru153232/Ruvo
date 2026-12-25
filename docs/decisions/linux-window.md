@@ -16,7 +16,7 @@ Linux のデスクトップには Wayland と X11 があり、ウィンドウの
 
 winit と softbuffer を使います。レイアウトと入力の意味は Engine が持つので、ホストに必要なのはウィンドウ、イベント、画素の表示だけです。利用者に GTK の開発用パッケージを求めません。読み上げは winit と組み合わせられる AccessKit、表示の設定は XDG Desktop Portal から読みます。JS は Android と同じ QuickJS で動かし、WebView は使いません。
 
-Engine の組み立て、キーの繰り返し、編集のショートカット、同梱ファイルの読み込みは Windows でも同じなので、[velix-desktop](../../crates/velix-desktop) に置きます。Linux のクレートには環境の違いだけを残します。
+Engine の組み立て、キーの繰り返し、編集のショートカット、同梱ファイルの読み込みは Windows でも同じなので、[ruvo-desktop](../../crates/ruvo-desktop) に置きます。Linux のクレートには環境の違いだけを残します。
 
 ## 制約と見直す条件
 

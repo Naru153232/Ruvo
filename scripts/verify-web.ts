@@ -12,7 +12,7 @@ assert(dir, "引数に Web のビルド先を指定してください");
 const names = readdirSync(dir);
 
 const required = [
-	"index.html", "main.js", "resources.json", "application.js", "velix-shell-web.wasm",
+	"index.html", "main.js", "resources.json", "application.js", "ruvo-shell-web.wasm",
 ];
 
 for (const name of required) {
@@ -28,7 +28,7 @@ for (const name of names.filter((file) => file.endsWith(".js"))) {
 
 	assert.doesNotMatch(
 		js,
-		/\b(?:WebSocket|collectStale|moduleScopes)\b|\beval\s*\(|__velix\/dev\.json|VELIX_TOKEN/,
+		/\b(?:WebSocket|collectStale|moduleScopes)\b|\beval\s*\(|__ruvo\/dev\.json|RUVO_TOKEN/,
 		name,
 	);
 
@@ -42,9 +42,9 @@ const resources = JSON.parse(readFileSync(join(dir, "resources.json"), "utf8"));
 assert(Array.isArray(resources.styles) && resources.styles.length > 0);
 assert(Array.isArray(resources.assets));
 
-const binary = readFileSync(join(dir, "velix-shell-web.wasm"));
+const binary = readFileSync(join(dir, "ruvo-shell-web.wasm"));
 
-for (const identifier of ["moduleScopes", "developmentModules", "collectStale", "VELIX_TOKEN"]) {
+for (const identifier of ["moduleScopes", "developmentModules", "collectStale", "RUVO_TOKEN"]) {
 	assert(!binary.includes(identifier), identifier);
 }
 
@@ -53,5 +53,5 @@ const imports = WebAssembly.Module.imports(wasm).map((item) => item.name);
 const exports = WebAssembly.Module.exports(wasm).map((item) => item.name);
 
 assert(!imports.includes("send") && !imports.includes("js_eval"));
-assert(!exports.includes("velix_connected") && !exports.includes("velix_message"));
+assert(!exports.includes("ruvo_connected") && !exports.includes("ruvo_message"));
 console.log("Web の同梱版を検証しました", names.length, "ファイル");

@@ -33,7 +33,7 @@ const graph = new Map(cargo.resolve.nodes.map(({ id, deps }) => [id, deps.map(de
 const local = new Set(cargo.workspace_members);
 const direct = new Set(cargo.workspace_members.flatMap(id => graph.get(id)!));
 const external = cargo.packages.filter(pkg => !local.has(pkg.id));
-const npmLock = readFileSync(join(root, "packages/velix/package-lock.json"), "utf8");
+const npmLock = readFileSync(join(root, "packages/ruvo/package-lock.json"), "utf8");
 const npm: { packages: Record<string, NpmPackage> } = JSON.parse(npmLock);
 const sdk = npm.packages[""];
 const modules = Object.entries(npm.packages).filter(([path]) => path !== "");

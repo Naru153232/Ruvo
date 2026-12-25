@@ -1,12 +1,12 @@
 /**
- * アプリのネイティブコードの呼び出し口 (velix/native) と、Windows の常駐の呼び出しを、代役のホストで
+ * アプリのネイティブコードの呼び出し口 (ruvo/native) と、Windows の常駐の呼び出しを、代役のホストで
  * 検証する。各言語のコンパイルと OS の動作は実機が必要。
  * 実行例: node --experimental-strip-types scripts/verify-native-code.ts
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { nativeEvents, nativeFunction } from "../packages/velix/src/native.ts";
-import { Windows } from "../packages/velix/src/windows.ts";
+import { nativeEvents, nativeFunction } from "../packages/ruvo/src/native.ts";
+import { Windows } from "../packages/ruvo/src/windows.ts";
 
 const host = installNativeHost(["app_Greeter", "windows"], (call) => {
 	switch (call.method) {
@@ -19,8 +19,8 @@ const host = installNativeHost(["app_Greeter", "windows"], (call) => {
 
 const hello = nativeFunction("app_Greeter", "hello");
 
-assert.equal(await hello("Velix"), "Hello, Velix");
-assert.deepEqual(host.calls[0], { module: "app_Greeter", method: "hello", args: ["Velix"] });
+assert.equal(await hello("Ruvo"), "Hello, Ruvo");
+assert.deepEqual(host.calls[0], { module: "app_Greeter", method: "hello", args: ["Ruvo"] });
 
 const seen: number[] = [];
 const stop = nativeEvents("app_Greeter")<number>("tick", (count) => seen.push(count));

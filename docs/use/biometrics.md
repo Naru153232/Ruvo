@@ -1,16 +1,16 @@
 # 指紋や顔で本人か確かめる
 
-`velix/device` の `Biometrics.authenticate()` は、OS の確認画面を一度だけ開きます。指紋や顔の情報はアプリに渡りません。
+`ruvo/device` の `Biometrics.authenticate()` は、OS の確認画面を一度だけ開きます。指紋や顔の情報はアプリに渡りません。
 
 ## 最小の例
 
-次の例は代役を使い、OS の画面を開きません。実際に確かめるときは、代役の代わりに `import { Biometrics } from "velix/device"` を使います。
+次の例は代役を使い、OS の画面を開きません。実際に確かめるときは、代役の代わりに `import { Biometrics } from "ruvo/device"` を使います。
 
 ```tsx
 /** 架空の本人確認で、メモの表示を切り替える。 */
-import { Button, Text, View, state } from "velix";
-import { DeviceError } from "velix/device";
-import { createBiometricMock } from "velix/biometric-mock";
+import { Button, Text, View, state } from "ruvo";
+import { DeviceError } from "ruvo/device";
+import { createBiometricMock } from "ruvo/biometric-mock";
 
 const biometrics = createBiometricMock("success");
 

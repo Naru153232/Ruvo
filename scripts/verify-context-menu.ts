@@ -3,12 +3,12 @@
  * 使い方: node --experimental-strip-types scripts/verify-context-menu.ts
  */
 import assert from "node:assert/strict";
-import { installMockHost } from "../packages/velix/test/mock-host.ts";
-import type { MockNode } from "../packages/velix/test/mock-host.ts";
+import { installMockHost } from "../packages/ruvo/test/mock-host.ts";
+import type { MockNode } from "../packages/ruvo/test/mock-host.ts";
 
 const host = installMockHost();
-const { ContextMenu, render } = await import("../packages/velix/src/index.ts");
-const { jsx } = await import("../packages/velix/src/jsx-runtime.ts");
+const { ContextMenu, render } = await import("../packages/ruvo/src/index.ts");
+const { jsx } = await import("../packages/ruvo/src/jsx-runtime.ts");
 
 const chosen: string[] = [];
 
@@ -30,7 +30,7 @@ function open(): MockNode {
 	assert(host.root);
 	assert(host.emit(host.root.id, "contextmenu", { x: 10, y: 20 }), "操作を使ったと伝える");
 
-	const overlay = findByClass("velix-menu-overlay");
+	const overlay = findByClass("ruvo-menu-overlay");
 
 	assert(overlay, "メニューが開く");
 	return overlay;
@@ -38,7 +38,7 @@ function open(): MockNode {
 
 /** 閉じたことを確かめる。 */
 function assertClosed(): void {
-	assert.equal(findByClass("velix-menu-overlay"), undefined, "メニューが閉じる");
+	assert.equal(findByClass("ruvo-menu-overlay"), undefined, "メニューが閉じる");
 }
 
 const items = [
@@ -50,7 +50,7 @@ render(jsx(ContextMenu, { items, children: "一覧" }));
 assertClosed();
 
 open();
-const remove = findByClass("velix-menu-destructive");
+const remove = findByClass("ruvo-menu-destructive");
 
 assert(remove);
 host.emit(remove.id, "click", { x: 0, y: 0 });

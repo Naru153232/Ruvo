@@ -11,10 +11,10 @@ function expect(path: string, part: string): void {
 }
 
 for (const name of ["focus", "blur", "scrollTo", "scrollToEnd"]) {
-	expect("packages/velix/src/render.ts", `"${name}"`);
-	expect("crates/velix-engine/src/engine.rs", `"${name}" => Command::`);
+	expect("packages/ruvo/src/render.ts", `"${name}"`);
+	expect("crates/ruvo-engine/src/engine.rs", `"${name}" => Command::`);
 }
 
-execFileSync("npm", ["run", "--prefix", "packages/velix", "typecheck"], { stdio: "inherit" });
-execFileSync("cargo", ["test", "-p", "velix-engine"], { stdio: "inherit" });
+execFileSync("npm", ["run", "--prefix", "packages/ruvo", "typecheck"], { stdio: "inherit" });
+execFileSync("cargo", ["test", "-p", "ruvo-engine"], { stdio: "inherit" });
 console.log("ref: ok");

@@ -1,7 +1,7 @@
 /**
  * Web で、指の長押しによる文字の選択と、つまみとメニューを検証する。
  *
- * 使い方: 文字を表示するアプリを `velix dev web` で開き、
+ * 使い方: 文字を表示するアプリを `ruvo dev web` で開き、
  * `node scripts/verify-web-selection.ts <URL>` を実行する。
  */
 import assert from "node:assert/strict";
@@ -11,13 +11,13 @@ import { localUrl, withPage } from "./web/browser.ts";
 
 /** 長押しとみなされるまで、余裕を持って待つ時間。 */
 const LONG_PRESS = 900;
-const SHOWN = "!document.querySelector('#velix-selection').hidden";
-const MENU_SHOWN = `${SHOWN} && !document.querySelector('.velix-selection-menu').hidden`;
+const SHOWN = "!document.querySelector('#ruvo-selection').hidden";
+const MENU_SHOWN = `${SHOWN} && !document.querySelector('.ruvo-selection-menu').hidden`;
 
 /** つまみの左上の位置を読む式を作る。 */
 function handleAt(index: number): string {
 	return `(() => {
-		const handle = document.querySelectorAll(".velix-selection-handle")[${index}];
+		const handle = document.querySelectorAll(".ruvo-selection-handle")[${index}];
 		const { x, y, width } = handle.getBoundingClientRect();
 		return { x: x + width / 2, y: y + 8 };
 	})()`;
@@ -26,7 +26,7 @@ function handleAt(index: number): string {
 await withPage(localUrl(), async (page) => {
 	// 読み上げ用の要素は、画面の文字と同じ位置にある。
 	const text = await page.evaluate(`(() => {
-		const items = [...document.querySelectorAll("#velix-accessibility > span:not([role])")];
+		const items = [...document.querySelectorAll("#ruvo-accessibility > span:not([role])")];
 		const item = items.find((element) => element.textContent.trim().length > 3);
 		if (!item) return null;
 		const { x, y, height } = item.getBoundingClientRect();
@@ -58,7 +58,7 @@ await withPage(localUrl(), async (page) => {
 	const copied = await page.evaluate(`(() => {
 		let text = "";
 		navigator.clipboard.writeText = async (value) => { text = value; };
-		const [copy, selectAll] = document.querySelectorAll(".velix-selection-menu > button");
+		const [copy, selectAll] = document.querySelectorAll(".ruvo-selection-menu > button");
 		selectAll.click();
 		copy.click();
 		return text;

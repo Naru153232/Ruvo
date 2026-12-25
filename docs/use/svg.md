@@ -3,7 +3,7 @@
 `.svg` のファイルを、ほかの画像と同じように表示します。拡大してもぼけません。
 
 ```tsx
-import { Icon, Image } from "velix";
+import { Icon, Image } from "ruvo";
 import chart from "./chart.svg";
 import search from "./search.svg";
 

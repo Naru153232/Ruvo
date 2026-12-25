@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-const runner = "dev.velix.checks.VelixChecks";
+const runner = "dev.ruvo.checks.RuvoChecks";
 
 /** CLI と同様に番号が一番大きい正式版のツールを選ぶ。 */
 function latest(parent: string, filter: RegExp, file: string): string {
@@ -28,7 +28,7 @@ function compile(dir: string, id: string, target: string): string {
 	const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin") : "";
 	const userHome = process.env.ANDROID_USER_HOME ?? join(homedir(), ".android");
 	const debug = join(userHome, "debug.keystore");
-	const source = resolve("scripts/mobile/android/VelixChecks.java");
+	const source = resolve("scripts/mobile/android/RuvoChecks.java");
 
 	/** 引数をシェルで展開せず、テスト専用の場所だけに出力する。 */
 	function run(command: string, ...args: string[]): void {
@@ -67,7 +67,7 @@ export function verifyInput(
 ): void {
 	assert.match(
 		target,
-		/^dev\.velix\.verify\.v\d+\.(input|touch|notifications|denied|camera|location)$/,
+		/^dev\.ruvo\.verify\.v\d+\.(input|touch|notifications|denied|camera|location)$/,
 	);
 
 	const id = target + ".tests";

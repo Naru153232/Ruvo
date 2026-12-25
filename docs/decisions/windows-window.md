@@ -16,8 +16,8 @@ Windows のホストには、ウィンドウ、画面ごとの倍率、マウス
 
 Win32 を `windows` クレートで直接扱います。依存は既にロックファイルにある版を使います。画素は `SetDIBitsToDevice` で RGBA のまま渡し、色の位置だけを伝えて並べ替えを省きます。描く時期は `DwmFlush` で画面の更新に合わせ、枠の移動やメニューで OS がメッセージを処理する間だけタイマーで描きます。画像の展開は WIC で、乗算済みの RGBA にしてから縮めます。
 
-Engine の組み立て、キーの繰り返し、編集のショートカット、同梱ファイルの読み込みは [velix-desktop](../../crates/velix-desktop) で Linux と共有し、[velix-shell-windows](../../crates/velix-shell-windows) には Windows の違いだけを置きます。
+Engine の組み立て、キーの繰り返し、編集のショートカット、同梱ファイルの読み込みは [ruvo-desktop](../../crates/ruvo-desktop) で Linux と共有し、[ruvo-shell-windows](../../crates/ruvo-shell-windows) には Windows の違いだけを置きます。
 
 ## 制約と見直す条件
 
-Windows の環境がないため、ビルドも画面の確認もしていません。名前と型は `windows` 0.62.2 のソースと照らし合わせただけです。日本語入力は IMM32 を直接扱います。読み上げは Linux と同じ AccessKit の木を velix-desktop で作り、accesskit_windows で UI Automation に渡します。UI Automation の要素を自作しないのは、COM の要素と出来事の通知を保守する量が大きいためです。GDI への転送が律速になる場合は、DXGI のスワップチェーンに切り替えます。
+Windows の環境がないため、ビルドも画面の確認もしていません。名前と型は `windows` 0.62.2 のソースと照らし合わせただけです。日本語入力は IMM32 を直接扱います。読み上げは Linux と同じ AccessKit の木を ruvo-desktop で作り、accesskit_windows で UI Automation に渡します。UI Automation の要素を自作しないのは、COM の要素と出来事の通知を保守する量が大きいためです。GDI への転送が律速になる場合は、DXGI のスワップチェーンに切り替えます。

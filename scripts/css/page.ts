@@ -1,7 +1,7 @@
 /**
  * CSS の機能ごとの検査で使う、合成の画面。
  *
- * 一時プロジェクトに TSX と CSS を書き、`velix test --snapshot` の画像から色を読む。
+ * 一時プロジェクトに TSX と CSS を書き、`ruvo test --snapshot` の画像から色を読む。
  * 画面は 800 × 600、1 CSS ピクセルが 1 画素になる。
  */
 import assert from "node:assert/strict";
@@ -64,15 +64,15 @@ export class Page {
 
 /** 一時プロジェクトを作り、検査の後に消す。CLI の場所はコマンドの最初の引数で変えられる。 */
 export function check(title: string, body: (draw: (tsx: string, css: string) => Page) => void): void {
-	const cli = resolve(process.argv[2] ?? "target/release/velix");
-	const scratch = mkdtempSync(join(tmpdir(), "velix-css-"));
+	const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+	const scratch = mkdtempSync(join(tmpdir(), "ruvo-css-"));
 	const project = join(scratch, "page");
 	let count = 0;
 
 	const draw = (tsx: string, css: string): Page => {
 		const image = join(scratch, `${count++}.png`);
 		const source = [
-			'import { View, Text } from "velix";',
+			'import { View, Text } from "ruvo";',
 			'import "./App.css";',
 			"",
 			"export default function App() {",

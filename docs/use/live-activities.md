@@ -1,10 +1,10 @@
 # ライブアクティビティを出す (iOS 16.2 以降)
 
-`velix/live-activities` の `LiveActivities` で、配達や試合、タイマーなど続いている出来事を、ロック画面と Dynamic Island に表示します。
+`ruvo/live-activities` の `LiveActivities` で、配達や試合、タイマーなど続いている出来事を、ロック画面と Dynamic Island に表示します。
 
 ```tsx
-import { Button, View } from "velix";
-import { LiveActivities } from "velix/live-activities";
+import { Button, View } from "ruvo";
+import { LiveActivities } from "ruvo/live-activities";
 
 let current = "";
 
@@ -55,5 +55,5 @@ export default function App() {
 | `list()` | 今の活動 |
 | `onStateChange` / `onPushToken` / `onPushToStartToken` | 状態の変化とトークン |
 
-- 表示はウィジェットと同じ拡張機能に入ります。`velix build ios` が、使うアプリにだけ入れて Info.plist に `NSSupportsLiveActivities` を書きます。
+- 表示はウィジェットと同じ拡張機能に入ります。`ruvo build ios` が、使うアプリにだけ入れて Info.plist に `NSSupportsLiveActivities` を書きます。
 - 内容は全体で 4 KB までです。自由な部品の組み合わせは未対応です。

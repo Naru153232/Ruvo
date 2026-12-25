@@ -9,8 +9,8 @@ function read(path: string): string {
 }
 
 const guide = read("docs/ai-guide.md");
-const manifest = JSON.parse(read("packages/velix/package.json")) as { exports: Record<string, string> };
-const source = read("packages/velix/src/index.ts") + read("packages/velix/src/core.ts");
+const manifest = JSON.parse(read("packages/ruvo/package.json")) as { exports: Record<string, string> };
+const source = read("packages/ruvo/src/index.ts") + read("packages/ruvo/src/core.ts");
 const names: string[] = [];
 const failures: string[] = [];
 
@@ -24,7 +24,7 @@ for (const [, name] of source.matchAll(/^export const (\w+)/gm)) {
 }
 
 // アプリが直接呼ばない名前は載せない。
-const internal = new Set(["__velixStart", "createElement", "Fragment", "render", "getViewport", "onAppEvent", "systemLocale"]);
+const internal = new Set(["__ruvoStart", "createElement", "Fragment", "render", "getViewport", "onAppEvent", "systemLocale"]);
 
 for (const name of names) {
 	if (!internal.has(name) && !new RegExp(`\`${name}\\b`).test(guide)) {
@@ -32,9 +32,9 @@ for (const name of names) {
 	}
 }
 
-for (const [, path] of guide.matchAll(/`velix\/([a-z-]+)`/g)) {
+for (const [, path] of guide.matchAll(/`ruvo\/([a-z-]+)`/g)) {
 	if (!(`./${path}` in manifest.exports)) {
-		failures.push(`公開していない読み込み先: velix/${path}`);
+		failures.push(`公開していない読み込み先: ruvo/${path}`);
 	}
 }
 

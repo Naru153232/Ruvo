@@ -5,15 +5,15 @@ CLI で同梱版をビルドし、OS が公開した要素の名前や座標か�
 [開発環境](getting-started/README.md) を準備し、リポジトリ直下で次のコマンドを実行します。
 
 ```sh
-npm ci --prefix packages/velix
-cargo build --release --locked -p velix-cli
-target/release/velix devices
+npm ci --prefix packages/ruvo
+cargo build --release --locked -p ruvo-cli
+target/release/ruvo devices
 ```
 
 ## iOS
 
 ```sh
-target/release/velix doctor ios
+target/release/ruvo doctor ios
 xcodegen version
 node --experimental-strip-types scripts/verify-ios.ts
 ```
@@ -22,7 +22,7 @@ iPad のトラックパッドの慣性は、[別のスクリプト](../scripts/v
 
 `xcresulttool get test-results summary` を使える Xcode、iOS 17 以降の iPhone シミュレーター、XcodeGen が必要です。[実行スクリプト](../scripts/verify-ios.ts) は、利用できる機種と OS を選び、データを引き継がずに新しい検査専用端末を作ります。参照する機種と OS を指定するときは、引数に既存の端末の UDID を一つ渡します。元の端末上で操作しません。XCTest の一件の実行時間は既定 180 秒、上限 240 秒です。検査が終了処理で止まっても `xcodebuild` 一回につき 15 分で中断を要求します。選択した件数と実行結果の成功数を照合し、検査終了時に作成した端末だけを削除します。
 
-[XCTest](../scripts/mobile/ios/Tests/VelixTests.swift) のターゲットは [設定](../scripts/mobile/ios/project.yml) から一時生成します。テストは各アプリの識別子から同梱版を開き、実際のボタン名とテキストの存在を確かめます。文字入力の検査はソフトウェアキーボードを使います。参照先の UDID に続けて `input touch` などの名前を指定すると、そのサンプルだけを検査します。
+[XCTest](../scripts/mobile/ios/Tests/RuvoTests.swift) のターゲットは [設定](../scripts/mobile/ios/project.yml) から一時生成します。テストは各アプリの識別子から同梱版を開き、実際のボタン名とテキストの存在を確かめます。文字入力の検査はソフトウェアキーボードを使います。参照先の UDID に続けて `input touch` などの名前を指定すると、そのサンプルだけを検査します。
 
 `input` では画面操作を終えてから、[日本語変換のテスト](../scripts/mobile/ios/InputTests/InputTests.swift) も実行します。検査用の Xcode ターゲットに対象サンプルの同梱版の実行ファイル、JS と素材をコピーし、キーボードの表示完了後にアプリが実装する `UITextInput` を呼びます。通常ビルドにテストのコードは入りません。
 
@@ -33,10 +33,10 @@ iPad のトラックパッドの慣性は、[別のスクリプト](../scripts/v
 ## Android
 
 ```sh
-target/release/velix doctor android
+target/release/ruvo doctor android
 adb devices
 node --experimental-strip-types scripts/verify-android.ts emulator-5554
-VELIX_TEST_ROTATE=1 node --experimental-strip-types scripts/verify-android.ts emulator-5554 counter
+RUVO_TEST_ROTATE=1 node --experimental-strip-types scripts/verify-android.ts emulator-5554 counter
 node --experimental-strip-types scripts/verify-android.ts emulator-5554 input touch
 ```
 
@@ -44,11 +44,11 @@ node --experimental-strip-types scripts/verify-android.ts emulator-5554 input to
 
 末尾に `counter`、`input`、`touch`、`navigation`、`preferences`、`device`、`notifications`、`denied`、`camera`、`location` の名前を並べると対象を絞れます。横画面の検査を有効にするときは自動回転を有効にした AVD を使います。検査はエミュレーターを 90 度ずつ合計 4 回回し、元の向きに戻します。検査のためにインストールした APK は終了時にアンインストールします。
 
-`input`、`touch`、`notifications`、`denied`、`camera` と `location` では [検査用 APK](../scripts/mobile/android.ts) を一時作成し、[Instrumentation](../scripts/mobile/android/VelixChecks.java) を起動します。アプリと同じローカル開発用の鍵で署名し、操作ごとに前面と検査用 ID を照合します。タッチイベントと文字入力は対象アプリのビューだけに送り、検査用 APK も終了時に取り除きます。
+`input`、`touch`、`notifications`、`denied`、`camera` と `location` では [検査用 APK](../scripts/mobile/android.ts) を一時作成し、[Instrumentation](../scripts/mobile/android/RuvoChecks.java) を起動します。アプリと同じローカル開発用の鍵で署名し、操作ごとに前面と検査用 ID を照合します。タッチイベントと文字入力は対象アプリのビューだけに送り、検査用 APK も終了時に取り除きます。
 
 ## 位置の許可を拒否して検査する
 
-`location` は専用の一時アプリで、起動だけでは測位せず、押下後の許可画面が対象の名前と位置権限を示す場合だけ拒否を選びます。拒否後の表示と OS の未許可状態を確認します。成功時の座標は [JNI](../crates/velix-shell-android/tests/jni.rs) と [JS エンジンの試験](../crates/velix-engine/tests/location.rs) で架空の値を使用します。
+`location` は専用の一時アプリで、起動だけでは測位せず、押下後の許可画面が対象の名前と位置権限を示す場合だけ拒否を選びます。拒否後の表示と OS の未許可状態を確認します。成功時の座標は [JNI](../crates/ruvo-shell-android/tests/jni.rs) と [JS エンジンの試験](../crates/ruvo-engine/tests/location.rs) で架空の値を使用します。
 
 ## 合成画像でプレビューを検査する
 

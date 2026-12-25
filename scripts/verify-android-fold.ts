@@ -6,11 +6,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const shell = fileURLToPath(new URL("../crates/velix-shell-android/", import.meta.url));
-const observer = read("java/dev/velix/shell/FoldObserver.java");
-const metrics = read("java/dev/velix/shell/WindowMetrics.java");
+const shell = fileURLToPath(new URL("../crates/ruvo-shell-android/", import.meta.url));
+const observer = read("java/dev/ruvo/shell/FoldObserver.java");
+const metrics = read("java/dev/ruvo/shell/WindowMetrics.java");
 const bridge = read("src/bridge.rs");
-const jni = read("tests/java/dev/velix/shell/JniTest.java");
+const jni = read("tests/java/dev/ruvo/shell/JniTest.java");
 const manifest = read("AndroidManifest.xml");
 
 /** Android ホストのファイルを読む。 */

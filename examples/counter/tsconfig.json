@@ -8,19 +8,19 @@
 		"skipLibCheck": true,
 		"noEmit": true,
 		"jsx": "react-jsx",
-		"jsxImportSource": "velix",
+		"jsxImportSource": "ruvo",
 		"lib": ["es2022"],
 		"types": [],
 		"allowImportingTsExtensions": true,
 		"paths": {
-			"velix": ["../../packages/velix/src/index.ts"],
-			"velix/*": ["../../packages/velix/src/*.ts"],
-			"react": ["../../packages/velix/src/react.ts"],
-			"react/jsx-runtime": ["../../packages/velix/src/jsx-runtime.ts"],
-			"preact": ["../../packages/velix/src/react.ts"],
-			"solid-js": ["../../packages/velix/src/solid.ts"],
-			"solid-js/web": ["../../packages/velix/src/solid.ts"]
+			"ruvo": ["../../packages/ruvo/src/index.ts"],
+			"ruvo/*": ["../../packages/ruvo/src/*.ts"],
+			"react": ["../../packages/ruvo/src/react.ts"],
+			"react/jsx-runtime": ["../../packages/ruvo/src/jsx-runtime.ts"],
+			"preact": ["../../packages/ruvo/src/react.ts"],
+			"solid-js": ["../../packages/ruvo/src/solid.ts"],
+			"solid-js/web": ["../../packages/ruvo/src/solid.ts"]
 		}
 	},
-	"include": ["src", "velix.config.ts"]
+	"include": ["src", "ruvo.config.ts"]
 }

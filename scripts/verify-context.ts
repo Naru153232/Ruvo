@@ -2,14 +2,14 @@
  * createContext と追加したフック、入力欄の onChange が SDK で動くかを調べる。
  */
 import assert from "node:assert/strict";
-import { jsx } from "../packages/velix/src/jsx-runtime.ts";
-import { Input, render } from "../packages/velix/src/core.ts";
-import { createContext, useContext, useMemo, useState } from "../packages/velix/src/state.ts";
+import { jsx } from "../packages/ruvo/src/jsx-runtime.ts";
+import { Input, render } from "../packages/ruvo/src/core.ts";
+import { createContext, useContext, useMemo, useState } from "../packages/ruvo/src/state.ts";
 
 const ops: unknown[][] = [];
 let dispatch: (id: number, type: string, payload: unknown) => unknown = () => undefined;
 
-(globalThis as any).__velix = {
+(globalThis as any).__ruvo = {
 	commit: (next: unknown[][]) => ops.push(...next),
 	onEvent: (handler: typeof dispatch) => void (dispatch = handler),
 };

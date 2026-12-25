@@ -1,12 +1,12 @@
-# Velix の書き方（AI と人のための早見表）
+# Ruvo の書き方（AI と人のための早見表）
 
-Velix のアプリは TypeScript、TSX、CSS で書きます。入口は `src/App.tsx` の default export です。
+Ruvo のアプリは TypeScript、TSX、CSS で書きます。入口は `src/App.tsx` の default export です。
 書き方は React に似ていますが、React でも React Native でもありません。アプリのコードで `react` や `react-native` は読み込まず、npm の UI ライブラリも使いません。ただし `lucide-react` や `react-icons` などの SVG のアイコン集は、インストールして import すれば全 OS で表示できます。
 
 ## 最小の例
 
 ```tsx
-import { Button, Input, Text, View, state } from "velix";
+import { Button, Input, Text, View, state } from "ruvo";
 
 import "./App.css";
 
@@ -25,7 +25,7 @@ export default function App() {
 
 ## 間違えやすいところ
 
-| 書かない | Velix の書き方 |
+| 書かない | Ruvo の書き方 |
 |---|---|
 | `<div>` `<span>` `<img>` `<button>` | `View` `Text` `Image` `Button` |
 | `onChange={(e) => e.target.value}`、`onChangeText` | `onChange={(event) => event.value}` |
@@ -43,9 +43,9 @@ export default function App() {
 - CSS は一部だけに対応します。[CSS 対応表](css-compatibility.md) にないものは使いません。
 - 端末ごとの見た目は `@media (platform: ios)`（`mobile` `desktop` `macos` なども可）か、`App.ios.css` / `App.ios.module.css` を元の CSS の隣に置く。import は元のファイルだけ。
 - クラス名を分けたいときは `import styles from "./App.module.css"` と `className={styles.container}`。
-- `fetch`、DOM、`window`、`localStorage`、Node の API はありません。下の Velix の API を使います。
+- `fetch`、DOM、`window`、`localStorage`、Node の API はありません。下の Ruvo の API を使います。
 
-## 部品（`velix` から読み込む）
+## 部品（`ruvo` から読み込む）
 
 表の props のほかに、`className`、`style`、`aria-*` などの共通の属性を指定できます。
 
@@ -78,7 +78,7 @@ export default function App() {
 | `Skeleton` | `width` `height` `radius` `lines`（読み込み中の形） |
 | `FeedbackHost` | `showToast` や `confirmDialog` を使うときに画面の根へ置く |
 
-## 状態と機能（`velix` から読み込む）
+## 状態と機能（`ruvo` から読み込む）
 
 | 名前 | 使い方 |
 |---|---|
@@ -103,8 +103,8 @@ export default function App() {
 React と同じ書き方です。`use` で始まる関数はフック、値を配る部品はプロバイダーにします。
 
 ```tsx
-import { Button, Text, View, createContext, useContext, useState } from "velix";
-import type { Child } from "velix";
+import { Button, Text, View, createContext, useContext, useState } from "ruvo";
+import type { Child } from "ruvo";
 
 /** 数と、1つ増やす関数を返す。 */
 function useCounter() {
@@ -141,24 +141,24 @@ export default function App() {
 
 | 読み込み先 | 内容 |
 |---|---|
-| `velix/router` | `Router` `Screen` `router`（画面の移動） |
-| `velix/bottom-tabs` | `BottomTabs` |
-| `velix/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
-| `velix/video` `velix/audio` | 動画、音声 |
-| `velix/network` `velix/storage` `velix/files` | 通信、保存、ファイル |
-| `velix/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
-| `velix/camera` `velix/location` `velix/notifications` | カメラ、位置、通知 |
-| `velix/window` `velix/menu` | デスクトップのウィンドウとメニュー |
-| `velix/background-tasks` | バックグラウンド処理（iOS、macOS、Windows、Linux） |
-| `velix/windows` | 通知領域、閉じても動かし続けるなど |
-| `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `velix/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `velix.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
+| `ruvo/router` | `Router` `Screen` `router`（画面の移動） |
+| `ruvo/bottom-tabs` | `BottomTabs` |
+| `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
+| `ruvo/video` `ruvo/audio` | 動画、音声 |
+| `ruvo/network` `ruvo/storage` `ruvo/files` | 通信、保存、ファイル |
+| `ruvo/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
+| `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |
+| `ruvo/window` `ruvo/menu` | デスクトップのウィンドウとメニュー |
+| `ruvo/background-tasks` | バックグラウンド処理（iOS、macOS、Windows、Linux） |
+| `ruvo/windows` | 通知領域、閉じても動かし続けるなど |
+| `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `ruvo/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `ruvo.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
 
-ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `types/velix/`、Velix のリポジトリでは `packages/velix/src/` です。推測で props を足さないでください。
+ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `types/ruvo/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
 
-ストアに提出するファイルは `velix build android --release` と `velix build ios --release` で作る（`docs/use/release.md`）。
+ストアに提出するファイルは `ruvo build android --release` と `ruvo build ios --release` で作る（`docs/use/release.md`）。
 
-権限は import した SDK から `velix build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `velix.config.ts` の `permissions.messages` で変えられる。
+権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
 
 ## 確認
 
-`velix check` で型と構文を確認します。
+`ruvo check` で型と構文を確認します。

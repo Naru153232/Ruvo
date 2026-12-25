@@ -12,8 +12,8 @@ function expect(path: string, part: string): void {
 	}
 }
 
-expect("crates/velix-engine/src/assets.rs", "load_remote_image");
-expect("crates/velix-services-apple/src/network.rs", "ServiceReply::image");
-expect("crates/velix-shell-android/services/NetworkRequests.java", "VelixView.Service.IMAGE");
-execFileSync("cargo", ["test", "-p", "velix-engine", "-p", "velix-platform"], { stdio: "inherit" });
+expect("crates/ruvo-engine/src/assets.rs", "load_remote_image");
+expect("crates/ruvo-services-apple/src/network.rs", "ServiceReply::image");
+expect("crates/ruvo-shell-android/services/NetworkRequests.java", "RuvoView.Service.IMAGE");
+execFileSync("cargo", ["test", "-p", "ruvo-engine", "-p", "ruvo-platform"], { stdio: "inherit" });
 console.log("remote image: ok");

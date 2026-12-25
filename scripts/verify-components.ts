@@ -7,16 +7,16 @@ import { withApp } from "./lib/app-test.ts";
 
 /** 左上から順に、幅 200px、高さ 40px の操作先が並ぶようにする。 */
 const css = `.root { align-items: flex-start; gap: 0; padding: 0; }
-.velix-checkbox, .velix-radio, .velix-switch, .velix-slider {
+.ruvo-checkbox, .ruvo-radio, .ruvo-switch, .ruvo-slider {
 	width: 200px; height: 40px; margin: 0; padding: 0;
 }
-.velix-tab-list { flex-direction: row; gap: 0; padding: 0; }
-.velix-tab { width: 200px; height: 40px; margin: 0; }
+.ruvo-tab-list { flex-direction: row; gap: 0; padding: 0; }
+.ruvo-tab { width: 200px; height: 40px; margin: 0; }
 `;
 
 withApp((app) => {
 	app.write(`/** 切り替えの部品を上から順に並べる。 */
-import { Checkbox, Radio, Switch, Text, View, state } from "velix";
+import { Checkbox, Radio, Switch, Text, View, state } from "ruvo";
 
 const agreed = state(false);
 const chosen = state(false);
@@ -40,7 +40,7 @@ export default function App() {
 	app.test("--tap", "100,100", "--expect", "false false true");
 
 	app.write(`/** スライダーと進み具合を表示する。 */
-import { Progress, Slider, Spinner, Text, View, state } from "velix";
+import { Progress, Slider, Spinner, Text, View, state } from "ruvo";
 
 const volume = state(0);
 
@@ -60,7 +60,7 @@ export default function App() {
 	app.test("--tap", "100,20", "--expect", "音量 50", "--expect", "送信");
 
 	app.write(`/** 見出しで内容を切り替える。 */
-import { Tabs, Text, View, state } from "velix";
+import { Tabs, Text, View, state } from "ruvo";
 
 const tab = state("home");
 
@@ -82,7 +82,7 @@ export default function App() {
 	app.test("--expect", "表示 home", "--tap", "300,20", "--expect", "表示 set");
 
 	app.write(`/** 選択欄と重ねる部品を操作する。 */
-import { Button, Dialog, Drawer, Modal, Select, Sheet, Text, View, state } from "velix";
+import { Button, Dialog, Drawer, Modal, Select, Sheet, Text, View, state } from "ruvo";
 
 const color = state("red");
 const open = state("");
@@ -117,14 +117,14 @@ export default function App() {
 	app.test("--press", "全面を開く", "--expect", "全面");
 	app.test("--press", "下を開く", "--expect", "下");
 	app.test("--press", "横を開く", "--expect", "横");
-	assert(app.modules().includes("velix/overlay"));
-	assert(app.modules().includes("velix/picker"));
+	assert(app.modules().includes("ruvo/overlay"));
+	assert(app.modules().includes("ruvo/picker"));
 
 	app.write(`/** 表示だけの部品と入力欄をまとめて描く。 */
 import {
 	Canvas, Column, Container, DatePicker, Divider, Row, SafeAreaView, ScrollView,
 	Spacer, Stack, Text, TextArea, TimePicker, View,
-} from "velix";
+} from "ruvo";
 
 /** 型と変換を通り、文字が画面に出ることを確かめる。 */
 export default function App() {

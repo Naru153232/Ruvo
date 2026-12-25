@@ -3,7 +3,7 @@
 画面の値を入れて、変わったときに必要な部分だけ再描画するための箱です。
 
 ```tsx
-import { View, Text, Button, state } from "velix";
+import { View, Text, Button, state } from "ruvo";
 
 const count = state(0);
 

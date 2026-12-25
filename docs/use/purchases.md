@@ -1,10 +1,10 @@
 # アプリ内課金を使う (iOS の StoreKit 2)
 
-`velix/purchases` の `Purchases` で、App Store Connect に登録した商品を表示し、購入してもらいます。
+`ruvo/purchases` の `Purchases` で、App Store Connect に登録した商品を表示し、購入してもらいます。
 
 ```tsx
-import { Button, Text, View, state, useEffect } from "velix";
-import { Purchases } from "velix/purchases";
+import { Button, Text, View, state, useEffect } from "ruvo";
+import { Purchases } from "ruvo/purchases";
 
 /** 買い切りの「Pro」を売り、購入済みなら機能を開く。 */
 export default function App() {

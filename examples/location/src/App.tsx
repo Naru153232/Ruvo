@@ -1,7 +1,7 @@
 /** おおよその緯度と経度を一度だけ表示し、利用者の操作で消去する。 */
-import { Button, Text, View, state, useEffect } from "velix";
-import { DeviceError, Location } from "velix/device";
-import type { DeviceTask, Position } from "velix/device";
+import { Button, Text, View, state, useEffect } from "ruvo";
+import { DeviceError, Location } from "ruvo/device";
+import type { DeviceTask, Position } from "ruvo/device";
 import "./App.css";
 
 /** 経度と緯度を経緯線上に置く。取得前は測定点を描かない。 */

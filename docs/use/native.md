@@ -4,23 +4,23 @@
 
 | モジュール | 機能 | 使い方 |
 |---|---|---|
-| `velix/contacts` | 連絡先の検索、追加、更新、削除、選択画面 | [contacts.md](contacts.md) |
-| `velix/calendar` | 予定とリマインダー | [calendar.md](calendar.md) |
-| `velix/photos` | 写真への保存、写真の選択画面 | [photos.md](photos.md) |
-| `velix/motion` | 加速度、ジャイロ、磁気、姿勢、気圧、歩数 | [motion.md](motion.md) |
-| `velix/live-activities` | ロック画面と Dynamic Island のライブアクティビティ | [live-activities.md](live-activities.md) |
-| `velix/purchases` | アプリ内課金 (StoreKit 2) | [purchases.md](purchases.md) |
-| `velix/app-review` | App Store の評価の依頼 | [app-review.md](app-review.md) |
-| `velix/system` | 電池、省電力、通信状態、明るさ、アイコン、設定画面 | [system.md](system.md) |
-| `velix/background-tasks` | バックグラウンドでの更新と処理 | [background-tasks.md](background-tasks.md) |
-| `velix/push` | リモート通知の端末トークン | [push.md](push.md) |
+| `ruvo/contacts` | 連絡先の検索、追加、更新、削除、選択画面 | [contacts.md](contacts.md) |
+| `ruvo/calendar` | 予定とリマインダー | [calendar.md](calendar.md) |
+| `ruvo/photos` | 写真への保存、写真の選択画面 | [photos.md](photos.md) |
+| `ruvo/motion` | 加速度、ジャイロ、磁気、姿勢、気圧、歩数 | [motion.md](motion.md) |
+| `ruvo/live-activities` | ロック画面と Dynamic Island のライブアクティビティ | [live-activities.md](live-activities.md) |
+| `ruvo/purchases` | アプリ内課金 (StoreKit 2) | [purchases.md](purchases.md) |
+| `ruvo/app-review` | App Store の評価の依頼 | [app-review.md](app-review.md) |
+| `ruvo/system` | 電池、省電力、通信状態、明るさ、アイコン、設定画面 | [system.md](system.md) |
+| `ruvo/background-tasks` | バックグラウンドでの更新と処理 | [background-tasks.md](background-tasks.md) |
+| `ruvo/push` | リモート通知の端末トークン | [push.md](push.md) |
 
-ウィジェットは [widgets.md](widgets.md)、ローカル通知は `velix/notifications`、位置、カメラ、生体認証、共有などは `velix/device` を使います。
+ウィジェットは [widgets.md](widgets.md)、ローカル通知は `ruvo/notifications`、位置、カメラ、生体認証、共有などは `ruvo/device` を使います。
 
 ## しくみ
 
 - SDK は `["service", id, "native", 機能, 手続き, 引数の JSON]` を Engine に送ります。Engine は名前と大きさ (引数 64 KiB、結果 4 MiB) だけを確かめ、iOS ホストに渡します。
-- 中身は `crates/velix-native-apple/swift` の Swift です。`velix build ios` は、アプリが import したモジュールの Swift だけを `libVelixNative.dylib` にまとめ、Info.plist に利用目的の説明を書きます。
+- 中身は `crates/ruvo-native-apple/swift` の Swift です。`ruvo build ios` は、アプリが import したモジュールの Swift だけを `libRuvoNative.dylib` にまとめ、Info.plist に利用目的の説明を書きます。
 - センサーの値や購入の更新など、続けて届く値は `onNativeEvent` (各モジュールの `on...`) で受け取ります。
 - OS の画面を開く手続き (連絡先と写真の選択、購入、復元、購読の管理、評価の依頼) は、押下の処理の中で最初の `await` より前に呼びます。
 
@@ -37,9 +37,9 @@
 
 ## 制限
 
-- この表の機能は iOS 向けです。`velix/background-tasks` は macOS、Windows、Linux でも、`velix/motion` と `velix/system` は Android (`velix/system` はデスクトップも) で一部が使えます。まとめて受け取るには [events.md](events.md) を使います。ほかの環境では `isAvailable()` が false です。
+- この表の機能は iOS 向けです。`ruvo/background-tasks` は macOS、Windows、Linux でも、`ruvo/motion` と `ruvo/system` は Android (`ruvo/system` はデスクトップも) で一部が使えます。まとめて受け取るには [events.md](events.md) を使います。ほかの環境では `isAvailable()` が false です。
 - 表にない機能は、[自分で Swift、Java、Kotlin、C++ を書いて](native-code.md)呼べます。
-- `velix dev ios` の開発用アプリには、この表の機能のライブラリが入らないため使えません。`velix build ios` の配布版で使います。
+- `ruvo dev ios` の開発用アプリには、この表の機能のライブラリが入らないため使えません。`ruvo build ios` の配布版で使います。
 - 提出用の IPA と、実機向けの App Group やプッシュ通知の権限は [リリースの手順](release.md) を参照してください。実機では確かめていません。
 - 利用目的の説明文は既定の日本語で、[`permissions.messages`](permissions.md) で置き換えられます。
 - ビルド、テスト、画面での確認はまだしていません。

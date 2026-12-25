@@ -1,0 +1,377 @@
+//! 描画命令を Canvas 2D に渡す [`Renderer`] と、文字の計測。
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use ruvo_platform::{
+	Brush, Color, Command, FillRule, Filter, LineCap, LineJoin, PathSegment, Rect, RenderError,
+	Renderer, RoundedRect, Scene, Stroke, TextRun, VectorPath,
+};
+
+use super::ffi::{self, Shape};
+use crate::text::{FontFile, FontKey, FontMetrics, Measure, css_string};
+
+/// 不透明度の違う2色の間を分ける数。
+const FADE_STEPS: u8 = 16;
+
+/// ブラウザ側に登録したフォントの番号。計測と描画で共有する。
+#[derive(Clone, Default)]
+pub struct FontTable(Rc<RefCell<Fonts>>);
+
+#[derive(Default)]
+struct Fonts {
+	ids: HashMap<FontKey, u32>,
+	/// アプリが加えた書体の名前。CSS の `font-family` の形で、コンマで始まる。
+	fallback: String,
+}
+
+impl FontTable {
+	/// 番号を返す。初めてのフォントは登録する。
+	fn id(&self, font: &FontKey) -> u32 {
+		if let Some(id) = self.0.borrow().ids.get(font) {
+			return *id;
+		}
+
+		let mut fonts = self.0.borrow_mut();
+		// 指定した書体にない文字は、OS のフォントより先にアプリの書体で探す。
+		let id = ffi::font_register(&format!("{}{}", font.to_css(), fonts.fallback));
+
+		fonts.ids.insert(font.clone(), id);
+		id
+	}
+}
+
+impl Measure for FontTable {
+	/// `measureText` で測る。
+	fn width(&self, font: &FontKey, letter_spacing: f32, text: &str) -> f32 {
+		ffi::font_width(self.id(font), letter_spacing, text)
+	}
+
+	/// フォントが持つ高さを読む。
+	fn metrics(&self, font: &FontKey) -> FontMetrics {
+		let (ascent, descent) = ffi::font_metrics(self.id(font));
+
+		FontMetrics { ascent, descent }
+	}
+
+	/// すべての別名で登録する。
+	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
+		for family in &file.families {
+			if !ffi::font_add(family, &file.weight, file.italic, bytes) {
+				return Err("ブラウザがこのフォントを読めません".to_owned());
+			}
+		}
+
+		let mut fonts = self.0.borrow_mut();
+		// 別名はどれも同じ書体なので、候補には1つだけ加える。
+		let name = format!(", {}", css_string(&file.families[0]));
+
+		if !fonts.fallback.contains(&name) {
+			fonts.fallback.push_str(&name);
+			fonts.ids.clear();
+		}
+
+		Ok(())
+	}
+}
+
+pub struct CanvasRenderer {
+	fonts: FontTable,
+}
+
+impl CanvasRenderer {
+	/// 計測と同じフォントの一覧を使って作る。
+	pub fn new(fonts: FontTable) -> Self {
+		Self { fonts }
+	}
+
+	/// 命令を1つ描く。
+	fn draw(&self, command: &Command) {
+		match command {
+			Command::Fill { shape, brush } => draw_fill(shape, brush),
+			Command::Ring {
+				outer,
+				inner,
+				color,
+			} => ffi::draw_ring(&flatten(outer), &flatten(inner), pack(*color)),
+			Command::Quad { points, color } => {
+				let [a, b, c, d] = points;
+				let points = [a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y];
+
+				ffi::draw_quad(&points, pack(*color));
+			}
+			Command::Path { path, rule, brush } => {
+				choose_brush(brush);
+				ffi::draw_path(&encode_path(path), *rule == FillRule::EvenOdd);
+			}
+			Command::Stroke {
+				path,
+				stroke,
+				brush,
+			} => {
+				choose_brush(brush);
+				ffi::draw_stroke(&encode_path(path), &encode_stroke(stroke), &stroke.dash);
+			}
+			Command::Shadow {
+				shape,
+				blur,
+				color,
+				cutout,
+			} => {
+				let cutout = cutout.as_ref().map(flatten);
+
+				ffi::draw_shadow(&flatten(shape), *blur, pack(*color), cutout.as_ref());
+			}
+			// 字形を直接描く方法が Canvas にはなく、Web の文字の配置もこの命令を作らない。
+			Command::Glyphs(_) => {}
+			Command::Text(run) => self.draw_text(run),
+			Command::Image { id, rect, clip } => {
+				let rect = [rect.x, rect.y, rect.width, rect.height];
+
+				ffi::draw_image(*id, &rect, &flatten(clip));
+			}
+			Command::PushClip(shape) => ffi::draw_push_clip(&flatten(shape)),
+			Command::PushTransform(transform) => ffi::draw_push_transform(&transform.0),
+			Command::PopClip | Command::PopTransform => ffi::draw_pop(),
+			Command::PushOpacity(opacity) => ffi::draw_push_opacity(*opacity),
+			Command::PopOpacity => ffi::draw_pop_opacity(),
+			Command::PushFilter(filters) => ffi::draw_push_filter(&encode_filters(filters)),
+			Command::PopFilter => ffi::draw_pop_filter(),
+			Command::Backdrop { shape, filters } => {
+				ffi::draw_push_clip(&flatten(shape));
+				ffi::draw_backdrop(&encode_filters(filters));
+				ffi::draw_pop();
+			}
+		}
+	}
+
+	/// 文字と、下線や取り消し線を描く。
+	fn draw_text(&self, run: &TextRun) {
+		let style = &run.style;
+		let color = pack(style.color);
+		let font = self.fonts.id(&FontKey::new(style));
+		let (x, y) = (run.origin.x, run.origin.y);
+
+		ffi::draw_text(font, &run.text, x, y, color, style.letter_spacing);
+
+		if !style.underline && !style.strikethrough {
+			return;
+		}
+
+		let width = ffi::font_width(font, style.letter_spacing, &run.text);
+		let thickness = (style.size / 16.0).max(1.0);
+		let line = |top: f32| {
+			let rect = Rect::new(x, top, width, thickness);
+
+			ffi::draw_fill(&flatten(&rect.into()), color);
+		};
+
+		if style.underline {
+			line(y + style.size * 0.1);
+		}
+
+		if style.strikethrough {
+			line(y - style.size * 0.3);
+		}
+	}
+}
+
+impl Renderer for CanvasRenderer {
+	/// 描画面の大きさを変える。中身は消える。
+	fn resize(&mut self, width: u32, height: u32) {
+		ffi::draw_resize(width, height);
+	}
+
+	/// 命令を順に描く。Canvas 2D は失敗を返さず、失われた描画面には何も描かない。
+	fn render(&mut self, scene: &Scene) -> Result<(), RenderError> {
+		ffi::draw_begin(scene.scale, pack(scene.background));
+
+		for command in &scene.commands {
+			self.draw(command);
+		}
+
+		Ok(())
+	}
+
+	/// ブラウザ側のキャッシュを捨てる。
+	fn trim(&mut self) {
+		ffi::draw_trim();
+	}
+}
+
+/// 図形を単色かグラデーションで塗る。
+fn draw_fill(shape: &RoundedRect, brush: &Brush) {
+	let shape = flatten(shape);
+
+	match brush {
+		Brush::Solid(color) => ffi::draw_fill(&shape, pack(*color)),
+		Brush::Linear { .. } | Brush::Radial { .. } => {
+			choose_brush(brush);
+			ffi::draw_shape(&shape);
+		}
+	}
+}
+
+/// 続く図形の塗り方を選ぶ。
+fn choose_brush(brush: &Brush) {
+	let (is_radial, place, stops) = match brush {
+		Brush::Solid(color) => return ffi::draw_brush_color(pack(*color)),
+		Brush::Linear { from, to, stops } => (false, [from.x, from.y, to.x, to.y], stops),
+		Brush::Radial {
+			center,
+			radii,
+			stops,
+		} => (true, [center.x, center.y, radii.width, radii.height], stops),
+	};
+	let (offsets, colors): (Vec<f32>, Vec<u32>) = fade_stops(stops)
+		.into_iter()
+		.map(|(offset, color)| (offset, pack(color)))
+		.unzip();
+
+	ffi::draw_brush_gradient(is_radial, &place, &offsets, &colors);
+}
+
+/// 不透明度の違う2色の間に、CSSと同じ混ぜ方の色を加える。
+///
+/// Canvas 2Dはアルファを乗算せずに混ぜるので、そのままでは透明な側の色が混ざる。
+fn fade_stops(stops: &[(f32, Color)]) -> Vec<(f32, Color)> {
+	let mut result = Vec::with_capacity(stops.len());
+
+	for (index, &(offset, color)) in stops.iter().enumerate() {
+		result.push((offset, color));
+
+		let Some(&(next_offset, next)) = stops.get(index + 1) else {
+			continue;
+		};
+
+		if color.a == next.a || next_offset <= offset {
+			continue;
+		}
+
+		// 端の色も、相手の色をした透明にそろえるため、0と1の位置にも置く。
+		for step in 0..=FADE_STEPS {
+			let rate = f32::from(step) / f32::from(FADE_STEPS);
+
+			result.push((
+				offset + (next_offset - offset) * rate,
+				mix(color, next, rate),
+			));
+		}
+	}
+
+	result
+}
+
+/// アルファを乗算した値で2色を混ぜる。
+fn mix(from: Color, to: Color, rate: f32) -> Color {
+	let alpha = from.a + (to.a - from.a) * rate;
+	let part = |from_part: f32, to_part: f32| {
+		(from_part * from.a * (1.0 - rate) + to_part * to.a * rate) / alpha
+	};
+
+	// 完全に透明な端では、隣の色を保つ。
+	if alpha <= 0.0 {
+		let visible = if from.a > to.a { from } else { to };
+
+		return Color { a: 0.0, ..visible };
+	}
+
+	Color {
+		r: part(from.r, to.r),
+		g: part(from.g, to.g),
+		b: part(from.b, to.b),
+		a: alpha,
+	}
+}
+
+/// パスを、種類の番号と座標の並びにする。番号は `canvas-renderer.js` の `addPath` と一致させる。
+fn encode_path(path: &VectorPath) -> Vec<f32> {
+	let mut values = Vec::with_capacity(path.0.len() * 4);
+
+	for segment in &path.0 {
+		match *segment {
+			PathSegment::Move(to) => values.extend([0.0, to.x, to.y]),
+			PathSegment::Line(to) => values.extend([1.0, to.x, to.y]),
+			PathSegment::Quad(control, to) => {
+				values.extend([2.0, control.x, control.y, to.x, to.y]);
+			}
+			PathSegment::Cubic(first, second, to) => {
+				values.extend([3.0, first.x, first.y, second.x, second.y, to.x, to.y]);
+			}
+			PathSegment::Close => values.push(4.0),
+		}
+	}
+
+	values
+}
+
+/// 線の引き方を数値の並びにする。番号は `canvas-renderer.js` の配列の順。
+fn encode_stroke(stroke: &Stroke) -> [f32; 5] {
+	let cap = match stroke.cap {
+		LineCap::Butt => 0.0,
+		LineCap::Round => 1.0,
+		LineCap::Square => 2.0,
+	};
+	let join = match stroke.join {
+		LineJoin::Miter => 0.0,
+		LineJoin::Round => 1.0,
+		LineJoin::Bevel => 2.0,
+	};
+
+	[
+		stroke.width,
+		stroke.miter_limit,
+		stroke.dash_offset,
+		cap,
+		join,
+	]
+}
+
+/// 角丸の四角形を数値の並びにする。
+fn flatten(shape: &RoundedRect) -> Shape {
+	let RoundedRect { rect, radii } = shape;
+	let [a, b, c, d] = *radii;
+
+	[
+		rect.x,
+		rect.y,
+		rect.width,
+		rect.height,
+		a.width,
+		a.height,
+		b.width,
+		b.height,
+		c.width,
+		c.height,
+		d.width,
+		d.height,
+	]
+}
+
+/// 色を 0xRRGGBBAA に詰める。
+fn pack(color: Color) -> u32 {
+	u32::from_be_bytes(color.to_rgba8())
+}
+
+/// 効果を、種類の番号と値の並びにする。並びは `web/canvas-renderer.js` と合わせる。
+fn encode_filters(filters: &[Filter]) -> Vec<f32> {
+	let mut out = Vec::new();
+
+	for filter in filters {
+		match *filter {
+			Filter::Blur(sigma) => out.extend([0.0, sigma]),
+			Filter::DropShadow { x, y, blur, color } => {
+				let [r, g, b, a] = pack(color).to_be_bytes().map(f32::from);
+
+				out.extend([1.0, x, y, blur, r, g, b, a]);
+			}
+			Filter::Matrix(matrix) => {
+				out.push(2.0);
+				out.extend(matrix);
+			}
+		}
+	}
+
+	out
+}

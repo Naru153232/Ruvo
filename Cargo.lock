@@ -4133,6 +4133,415 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "ruvo-android-package"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
+name = "ruvo-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "ctrlc",
+ "find-msvc-tools",
+ "getrandom 0.3.4",
+ "notify",
+ "ruvo-android-package",
+ "ruvo-compiler",
+ "ruvo-engine",
+ "ruvo-protocol",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tungstenite",
+]
+
+[[package]]
+name = "ruvo-compiler"
+version = "0.1.0"
+dependencies = [
+ "lightningcss",
+ "oxc",
+ "oxc_codegen",
+ "ruvo-protocol",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "ruvo-desktop"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "libloading",
+ "notify-rust",
+ "rfd",
+ "ruvo-dev-client",
+ "ruvo-engine",
+ "ruvo-js-quickjs",
+ "ruvo-platform",
+ "ruvo-protocol",
+ "ruvo-render-cpu",
+ "ruvo-storage",
+ "ruvo-svg",
+ "ruvo-text-parley",
+ "ruvo-websocket",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "ruvo-dev-client"
+version = "0.1.0"
+dependencies = [
+ "ruvo-protocol",
+ "tungstenite",
+]
+
+[[package]]
+name = "ruvo-engine"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "cssparser 0.38.0",
+ "ruvo-compiler",
+ "ruvo-js-jsc",
+ "ruvo-js-quickjs",
+ "ruvo-platform",
+ "ruvo-protocol",
+ "ruvo-storage",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "ruvo-js-jsc"
+version = "0.1.0"
+dependencies = [
+ "ruvo-platform",
+]
+
+[[package]]
+name = "ruvo-js-quickjs"
+version = "0.1.0"
+dependencies = [
+ "rquickjs",
+ "ruvo-platform",
+]
+
+[[package]]
+name = "ruvo-location-apple"
+version = "0.1.0"
+dependencies = [
+ "dispatch2",
+ "objc2 0.6.5",
+ "objc2-core-location 0.3.2",
+ "objc2-foundation 0.3.2",
+ "ruvo-platform",
+]
+
+[[package]]
+name = "ruvo-media-apple"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "dispatch2",
+ "objc2 0.6.5",
+ "objc2-av-foundation",
+ "objc2-avf-audio",
+ "objc2-core-foundation",
+ "objc2-core-media",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "ruvo-platform",
+]
+
+[[package]]
+name = "ruvo-native-apple"
+version = "0.1.0"
+dependencies = [
+ "dispatch2",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "ruvo-platform",
+ "serde_json",
+]
+
+[[package]]
+name = "ruvo-notifications-apple"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "dispatch2",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "objc2-user-notifications 0.3.2",
+ "ruvo-platform",
+]
+
+[[package]]
+name = "ruvo-platform"
+version = "0.1.0"
+dependencies = [
+ "ruvo-protocol",
+]
+
+[[package]]
+name = "ruvo-protocol"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ruvo-render-apple"
+version = "0.1.0"
+dependencies = [
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-quartz-core 0.3.2",
+ "ruvo-platform",
+ "ruvo-render-cpu",
+]
+
+[[package]]
+name = "ruvo-render-cpu"
+version = "0.1.0"
+dependencies = [
+ "glifo",
+ "png",
+ "ruvo-compiler",
+ "ruvo-engine",
+ "ruvo-js-quickjs",
+ "ruvo-platform",
+ "ruvo-protocol",
+ "ruvo-text-parley",
+ "skrifa",
+ "vello_cpu",
+]
+
+[[package]]
+name = "ruvo-services-apple"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "dispatch2",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "objc2-local-authentication",
+ "objc2-security",
+ "ruvo-platform",
+ "ruvo-protocol",
+ "ruvo-websocket",
+]
+
+[[package]]
+name = "ruvo-shell-android"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "jni",
+ "ruvo-compiler",
+ "ruvo-dev-client",
+ "ruvo-engine",
+ "ruvo-js-quickjs",
+ "ruvo-platform",
+ "ruvo-protocol",
+ "ruvo-render-cpu",
+ "ruvo-storage",
+ "ruvo-svg",
+ "ruvo-text-parley",
+ "ruvo-websocket",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tungstenite",
+]
+
+[[package]]
+name = "ruvo-shell-headless"
+version = "0.1.0"
+dependencies = [
+ "png",
+ "ruvo-compiler",
+ "ruvo-dev-client",
+ "ruvo-engine",
+ "ruvo-js-quickjs",
+ "ruvo-platform",
+ "ruvo-protocol",
+ "ruvo-render-cpu",
+ "ruvo-svg",
+ "ruvo-text-parley",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "ruvo-shell-ios"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "dispatch2",
+ "objc2 0.6.5",
+ "objc2-av-foundation",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-haptics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "objc2-ui-kit 0.3.2",
+ "ruvo-dev-client",
+ "ruvo-engine",
+ "ruvo-js-jsc",
+ "ruvo-location-apple",
+ "ruvo-media-apple",
+ "ruvo-native-apple",
+ "ruvo-notifications-apple",
+ "ruvo-platform",
+ "ruvo-protocol",
+ "ruvo-render-apple",
+ "ruvo-render-cpu",
+ "ruvo-services-apple",
+ "ruvo-storage",
+ "ruvo-svg",
+ "ruvo-text-parley",
+ "ruvo-widgets-apple",
+]
+
+[[package]]
+name = "ruvo-shell-linux"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "accesskit_winit",
+ "arboard",
+ "image",
+ "ruvo-desktop",
+ "ruvo-engine",
+ "ruvo-platform",
+ "ruvo-render-cpu",
+ "ruvo-text-parley",
+ "softbuffer",
+ "winit",
+ "zbus 5.19.0",
+]
+
+[[package]]
+name = "ruvo-shell-macos"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "dispatch2",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-av-foundation",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-image-io",
+ "objc2-quartz-core 0.3.2",
+ "ruvo-dev-client",
+ "ruvo-engine",
+ "ruvo-js-jsc",
+ "ruvo-location-apple",
+ "ruvo-media-apple",
+ "ruvo-native-apple",
+ "ruvo-notifications-apple",
+ "ruvo-platform",
+ "ruvo-protocol",
+ "ruvo-render-apple",
+ "ruvo-render-cpu",
+ "ruvo-services-apple",
+ "ruvo-storage",
+ "ruvo-svg",
+ "ruvo-text-parley",
+ "ruvo-widgets-apple",
+]
+
+[[package]]
+name = "ruvo-shell-web"
+version = "0.1.0"
+dependencies = [
+ "ruvo-engine",
+ "ruvo-platform",
+ "ruvo-protocol",
+ "serde_json",
+ "ttf-parser",
+ "unicode-bidi",
+ "unicode-linebreak",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "ruvo-shell-windows"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "accesskit_windows",
+ "ruvo-desktop",
+ "ruvo-platform",
+ "serde_json",
+ "windows",
+]
+
+[[package]]
+name = "ruvo-storage"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "ruvo-platform",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "ruvo-svg"
+version = "0.1.0"
+dependencies = [
+ "ruvo-platform",
+ "usvg",
+]
+
+[[package]]
+name = "ruvo-text-parley"
+version = "0.1.0"
+dependencies = [
+ "parley",
+ "ruvo-platform",
+]
+
+[[package]]
+name = "ruvo-websocket"
+version = "0.1.0"
+dependencies = [
+ "rustls",
+ "rustls-native-certs",
+ "ruvo-platform",
+ "serde_json",
+ "tungstenite",
+ "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "ruvo-widgets-apple"
+version = "0.1.0"
+dependencies = [
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "ruvo-platform",
+]
+
+[[package]]
 name = "same-file"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4942,415 +5351,6 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "velix-android-package"
-version = "0.1.0"
-dependencies = [
- "tempfile",
-]
-
-[[package]]
-name = "velix-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "ctrlc",
- "find-msvc-tools",
- "getrandom 0.3.4",
- "notify",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tungstenite",
- "velix-android-package",
- "velix-compiler",
- "velix-engine",
- "velix-protocol",
-]
-
-[[package]]
-name = "velix-compiler"
-version = "0.1.0"
-dependencies = [
- "lightningcss",
- "oxc",
- "oxc_codegen",
- "serde",
- "serde_json",
- "tempfile",
- "velix-protocol",
-]
-
-[[package]]
-name = "velix-desktop"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "libloading",
- "notify-rust",
- "rfd",
- "serde_json",
- "ureq",
- "velix-dev-client",
- "velix-engine",
- "velix-js-quickjs",
- "velix-platform",
- "velix-protocol",
- "velix-render-cpu",
- "velix-storage",
- "velix-svg",
- "velix-text-parley",
- "velix-websocket",
-]
-
-[[package]]
-name = "velix-dev-client"
-version = "0.1.0"
-dependencies = [
- "tungstenite",
- "velix-protocol",
-]
-
-[[package]]
-name = "velix-engine"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "cssparser 0.38.0",
- "serde",
- "serde_json",
- "tempfile",
- "unicode-segmentation",
- "velix-compiler",
- "velix-js-jsc",
- "velix-js-quickjs",
- "velix-platform",
- "velix-protocol",
- "velix-storage",
-]
-
-[[package]]
-name = "velix-js-jsc"
-version = "0.1.0"
-dependencies = [
- "velix-platform",
-]
-
-[[package]]
-name = "velix-js-quickjs"
-version = "0.1.0"
-dependencies = [
- "rquickjs",
- "velix-platform",
-]
-
-[[package]]
-name = "velix-location-apple"
-version = "0.1.0"
-dependencies = [
- "dispatch2",
- "objc2 0.6.5",
- "objc2-core-location 0.3.2",
- "objc2-foundation 0.3.2",
- "velix-platform",
-]
-
-[[package]]
-name = "velix-media-apple"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "dispatch2",
- "objc2 0.6.5",
- "objc2-av-foundation",
- "objc2-avf-audio",
- "objc2-core-foundation",
- "objc2-core-media",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "velix-platform",
-]
-
-[[package]]
-name = "velix-native-apple"
-version = "0.1.0"
-dependencies = [
- "dispatch2",
- "objc2 0.6.5",
- "objc2-foundation 0.3.2",
- "serde_json",
- "velix-platform",
-]
-
-[[package]]
-name = "velix-notifications-apple"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "dispatch2",
- "objc2 0.6.5",
- "objc2-foundation 0.3.2",
- "objc2-user-notifications 0.3.2",
- "velix-platform",
-]
-
-[[package]]
-name = "velix-platform"
-version = "0.1.0"
-dependencies = [
- "velix-protocol",
-]
-
-[[package]]
-name = "velix-protocol"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "velix-render-apple"
-version = "0.1.0"
-dependencies = [
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-quartz-core 0.3.2",
- "velix-platform",
- "velix-render-cpu",
-]
-
-[[package]]
-name = "velix-render-cpu"
-version = "0.1.0"
-dependencies = [
- "glifo",
- "png",
- "skrifa",
- "velix-compiler",
- "velix-engine",
- "velix-js-quickjs",
- "velix-platform",
- "velix-protocol",
- "velix-text-parley",
- "vello_cpu",
-]
-
-[[package]]
-name = "velix-services-apple"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "dispatch2",
- "objc2 0.6.5",
- "objc2-core-foundation",
- "objc2-foundation 0.3.2",
- "objc2-local-authentication",
- "objc2-security",
- "velix-platform",
- "velix-protocol",
- "velix-websocket",
-]
-
-[[package]]
-name = "velix-shell-android"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "jni",
- "serde",
- "serde_json",
- "tempfile",
- "tungstenite",
- "velix-compiler",
- "velix-dev-client",
- "velix-engine",
- "velix-js-quickjs",
- "velix-platform",
- "velix-protocol",
- "velix-render-cpu",
- "velix-storage",
- "velix-svg",
- "velix-text-parley",
- "velix-websocket",
-]
-
-[[package]]
-name = "velix-shell-headless"
-version = "0.1.0"
-dependencies = [
- "png",
- "serde_json",
- "tempfile",
- "velix-compiler",
- "velix-dev-client",
- "velix-engine",
- "velix-js-quickjs",
- "velix-platform",
- "velix-protocol",
- "velix-render-cpu",
- "velix-svg",
- "velix-text-parley",
-]
-
-[[package]]
-name = "velix-shell-ios"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "dispatch2",
- "objc2 0.6.5",
- "objc2-av-foundation",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-haptics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "objc2-ui-kit 0.3.2",
- "velix-dev-client",
- "velix-engine",
- "velix-js-jsc",
- "velix-location-apple",
- "velix-media-apple",
- "velix-native-apple",
- "velix-notifications-apple",
- "velix-platform",
- "velix-protocol",
- "velix-render-apple",
- "velix-render-cpu",
- "velix-services-apple",
- "velix-storage",
- "velix-svg",
- "velix-text-parley",
- "velix-widgets-apple",
-]
-
-[[package]]
-name = "velix-shell-linux"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "accesskit_winit",
- "arboard",
- "image",
- "softbuffer",
- "velix-desktop",
- "velix-engine",
- "velix-platform",
- "velix-render-cpu",
- "velix-text-parley",
- "winit",
- "zbus 5.19.0",
-]
-
-[[package]]
-name = "velix-shell-macos"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "dispatch2",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-av-foundation",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-image-io",
- "objc2-quartz-core 0.3.2",
- "velix-dev-client",
- "velix-engine",
- "velix-js-jsc",
- "velix-location-apple",
- "velix-media-apple",
- "velix-native-apple",
- "velix-notifications-apple",
- "velix-platform",
- "velix-protocol",
- "velix-render-apple",
- "velix-render-cpu",
- "velix-services-apple",
- "velix-storage",
- "velix-svg",
- "velix-text-parley",
- "velix-widgets-apple",
-]
-
-[[package]]
-name = "velix-shell-web"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "ttf-parser",
- "unicode-bidi",
- "unicode-linebreak",
- "unicode-segmentation",
- "velix-engine",
- "velix-platform",
- "velix-protocol",
-]
-
-[[package]]
-name = "velix-shell-windows"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "accesskit_windows",
- "serde_json",
- "velix-desktop",
- "velix-platform",
- "windows",
-]
-
-[[package]]
-name = "velix-storage"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "serde_json",
- "tempfile",
- "velix-platform",
-]
-
-[[package]]
-name = "velix-svg"
-version = "0.1.0"
-dependencies = [
- "usvg",
- "velix-platform",
-]
-
-[[package]]
-name = "velix-text-parley"
-version = "0.1.0"
-dependencies = [
- "parley",
- "velix-platform",
-]
-
-[[package]]
-name = "velix-websocket"
-version = "0.1.0"
-dependencies = [
- "rustls",
- "rustls-native-certs",
- "serde_json",
- "tungstenite",
- "velix-platform",
- "webpki-roots 1.0.12",
-]
-
-[[package]]
-name = "velix-widgets-apple"
-version = "0.1.0"
-dependencies = [
- "objc2 0.6.5",
- "objc2-foundation 0.3.2",
- "velix-platform",
 ]
 
 [[package]]

@@ -3,7 +3,7 @@
  * 最初の TSX のコードブロックが `export default` を持つガイドだけを対象にし、部品の断片は除く。
  * 画像などの素材を読み込む例は、素材がないため対象にしない。
  *
- * 使い方: node --experimental-strip-types scripts/verify-guides.ts [velix の実行ファイル]
+ * 使い方: node --experimental-strip-types scripts/verify-guides.ts [ruvo の実行ファイル]
  */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";

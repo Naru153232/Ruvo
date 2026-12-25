@@ -3,8 +3,8 @@
 ステータスバーの表示、画面の向き、自動消灯を、表示している間だけ変えます。
 
 ```tsx
-import { View, useEffect } from "velix";
-import { Screen } from "velix/device";
+import { View, useEffect } from "ruvo";
+import { Screen } from "ruvo/device";
 
 export function Player() {
 	useEffect(() => Screen.apply({ statusBarHidden: true, orientation: "landscape", keepAwake: true }), []);
@@ -38,7 +38,7 @@ export function Player() {
 
 - ステータスバーは、省略時も OS の規則に従います。横向きの iPhone では、指定がなくても隠れます。
 - iOS 15 では、向きを指定しても画面はすぐに回りません。次に端末を回したときから、指定した向きに限られます。
-- iPad では、画面分割やウィンドウ表示ができるアプリの向きの指定を OS が無視します。Velix のアプリはこれに当たります。
+- iPad では、画面分割やウィンドウ表示ができるアプリの向きの指定を OS が無視します。Ruvo のアプリはこれに当たります。
 - 縦向きの上下の反転は iPad だけです。
 - 権限は追加しません。
 

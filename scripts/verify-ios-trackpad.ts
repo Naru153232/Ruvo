@@ -1,7 +1,7 @@
 /**
  * iPad のトラックパッドでのスクロールを、新しい検査専用のシミュレーターで調べる。
  *
- * 使い方: node --experimental-strip-types scripts/verify-ios-trackpad.ts [velix の場所]
+ * 使い方: node --experimental-strip-types scripts/verify-ios-trackpad.ts [ruvo の場所]
  * 必要なもの: Xcode、xcodegen、iOS 17 以降の iPad シミュレーター
  */
 import assert from "node:assert/strict";
@@ -13,12 +13,12 @@ import { join, resolve } from "node:path";
 /** simctl の一覧のうち、端末の選択に使う項目。 */
 type Device = { deviceTypeIdentifier?: string };
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
-const appId = "dev.velix.verify.trackpad";
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+const appId = "dev.ruvo.verify.trackpad";
 
 /** 行を押せる長い一覧。位置を文字で表示する。 */
 const source = `/** トラックパッドの検査に使う一覧。 */
-import { ScrollView, Text, View, state } from "velix";
+import { ScrollView, Text, View, state } from "ruvo";
 
 const top = state(0);
 
@@ -127,7 +127,7 @@ function prepare(root: string): string {
 
 	run(cli, ["create", app]);
 	writeFileSync(join(app, "src/App.tsx"), source);
-	writeFileSync(join(app, "velix.config.ts"),
+	writeFileSync(join(app, "ruvo.config.ts"),
 		"/** トラックパッドの検査だけに使う一時アプリ。 */\n" +
 		`export default { appId: "${appId}" };\n`);
 	run(cli, ["build", "ios", "--root", app]);
@@ -137,15 +137,15 @@ function prepare(root: string): string {
 	writeFileSync(join(root, "project.yml"), project);
 	run("xcodegen", ["generate"], root);
 
-	return join(app, "dist/ios/Velix.app");
+	return join(app, "dist/ios/Ruvo.app");
 }
 
 const model = configuration();
-const root = mkdtempSync(join(tmpdir(), "velix-trackpad-"));
+const root = mkdtempSync(join(tmpdir(), "ruvo-trackpad-"));
 
 try {
 	const app = prepare(root);
-	const id = run("xcrun", ["simctl", "create", "Velix Trackpad " + process.pid, ...model]);
+	const id = run("xcrun", ["simctl", "create", "Ruvo Trackpad " + process.pid, ...model]);
 
 	assert.match(id, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
 

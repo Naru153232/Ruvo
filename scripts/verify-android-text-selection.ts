@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const shell = fileURLToPath(new URL("../crates/velix-shell-android/", import.meta.url));
-const native = read("java/dev/velix/shell/Native.java");
-const handles = read("java/dev/velix/shell/SelectionHandles.java");
+const shell = fileURLToPath(new URL("../crates/ruvo-shell-android/", import.meta.url));
+const native = read("java/dev/ruvo/shell/Native.java");
+const handles = read("java/dev/ruvo/shell/SelectionHandles.java");
 const bridge = read("src/bridge.rs");
 const platform = read("src/platform.rs");
 const output = read("src/output.rs");

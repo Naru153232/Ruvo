@@ -5,7 +5,7 @@
 ## 行の大きさがそろっている一覧
 
 ```tsx
-import { Text, VirtualList } from "velix";
+import { Text, VirtualList } from "ruvo";
 
 export default function App() {
 	const items = Array.from({ length: 10000 }, (_, i) => `項目 ${i + 1}`);

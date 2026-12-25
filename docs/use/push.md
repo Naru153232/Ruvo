@@ -1,10 +1,10 @@
 # リモート通知の端末トークンを得る (iOS)
 
-`velix/push` の `Push.register()` で APNs に登録し、サーバーに送る端末トークンを受け取ります。通知の表示の許可と、押されたときの処理は `velix/notifications` を使います。
+`ruvo/push` の `Push.register()` で APNs に登録し、サーバーに送る端末トークンを受け取ります。通知の表示の許可と、押されたときの処理は `ruvo/notifications` を使います。
 
 ```ts
-import { Permissions } from "velix/notifications";
-import { Push } from "velix/push";
+import { Permissions } from "ruvo/notifications";
+import { Push } from "ruvo/push";
 
 /** 表示の許可を得てから登録し、トークンを自分のサーバーに送る。 */
 export async function enablePush(send: (token: string) => Promise<void>): Promise<void> {

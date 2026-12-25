@@ -1,11 +1,11 @@
 # BottomTabs
 
-画面の下にタブバーを置きます。iOS と Android では、それぞれの標準に似せた見た目になります。OS の部品(UITabBar など)は使わず、Velix が描きます。
+画面の下にタブバーを置きます。iOS と Android では、それぞれの標準に似せた見た目になります。OS の部品(UITabBar など)は使わず、Ruvo が描きます。
 
 ```tsx
-import { Text, View } from "velix";
-import { BottomTabs } from "velix/bottom-tabs";
-import { Router, Screen } from "velix/router";
+import { Text, View } from "ruvo";
+import { BottomTabs } from "ruvo/bottom-tabs";
+import { Router, Screen } from "ruvo/router";
 
 /** ホーム画面。 */
 function Home() {
@@ -34,6 +34,6 @@ export default function App() {
 - `value` と `onChange` を BottomTabs に指定すると、Router を使わずに自分で切り替えられます。
 - `icon` と `selectedIcon` には `import` した画像を、`badge` には数か短い文字を指定します。
 - 下の余白(ホームバー)は自動で避けます。キーボードの表示中はバーを隠します。
-- 見た目はアプリの CSS で `.velix-bottom-bar`、`.velix-bottom-tab`、`.velix-checked` を指定して変えられます。
+- 見た目はアプリの CSS で `.ruvo-bottom-bar`、`.ruvo-bottom-tab`、`.ruvo-checked` を指定して変えられます。
 
 テスト・ビルド・画面での確認は行っていません。

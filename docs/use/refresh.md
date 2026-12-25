@@ -1,7 +1,7 @@
 # 引いて更新(RefreshView)
 
 ```tsx
-import { RefreshView, Text, View, state } from "velix";
+import { RefreshView, Text, View, state } from "ruvo";
 
 const loading = state(false);
 const count = state(0);

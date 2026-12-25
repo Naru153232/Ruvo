@@ -8,11 +8,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
-const scratch = mkdtempSync(join(tmpdir(), "velix-examples-"));
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+const scratch = mkdtempSync(join(tmpdir(), "ruvo-examples-"));
 const project = join(scratch, "example");
 
-/** velix inspect --json のうち、照合に使う項目。 */
+/** ruvo inspect --json のうち、照合に使う項目。 */
 type Inspection = {
 	entry: string;
 	bundleBytes: number;
@@ -114,7 +114,7 @@ try {
 	run("upgrade");
 	run("test", "--press", "＋", "--press", "リセット", "--expect", "0");
 	snapshots();
-	writeFileSync(join(project, "velix.config.ts"), snippet("docs/api/configuration.md"));
+	writeFileSync(join(project, "ruvo.config.ts"), snippet("docs/api/configuration.md"));
 
 	writeFileSync(entry, snippet("docs/api/README.md"));
 	run("test", "--press", "増やす", "--expect", "1 の 2 倍は 2");
@@ -125,15 +125,15 @@ try {
 
 	const routeInfo: Inspection = JSON.parse(run("inspect", "--json"));
 
-	assert(routeInfo.modules.some((item) => item.id === "velix/router"));
+	assert(routeInfo.modules.some((item) => item.id === "ruvo/router"));
 
 	writeFileSync(entry, snippet("docs/api/storage.md"));
 	run("test", "--press", "ダークを保存", "--expect", "dark");
 
 	const storeInfo: Inspection = JSON.parse(run("inspect", "--json"));
 
-	assert(storeInfo.modules.some((item) => item.id === "velix/storage"));
-	assert(!storeInfo.modules.some((item) => item.id === "velix/router"));
+	assert(storeInfo.modules.some((item) => item.id === "ruvo/storage"));
+	assert(!storeInfo.modules.some((item) => item.id === "ruvo/router"));
 	assert.deepEqual(storeInfo.nativeFeatures, {
 		storage: true, files: false, haptics: false,
 		notifications: false, camera: false, location: false,
@@ -150,8 +150,8 @@ try {
 		notifications: false, camera: false, location: false,
 		...unusedServices,
 	});
-	assert(files.modules.some((item) => item.id === "velix/files"));
-	assert(!files.modules.some((item) => item.id === "velix/storage"));
+	assert(files.modules.some((item) => item.id === "ruvo/files"));
+	assert(!files.modules.some((item) => item.id === "ruvo/storage"));
 
 	writeFileSync(entry, snippet("docs/api/device.md"));
 	run("test", "--press", "色コードをコピー", "--expect", "コピーには対応していません");
@@ -166,21 +166,21 @@ try {
 	const deviceInfo: Inspection = JSON.parse(run("inspect", "--json"));
 
 	assert.deepEqual(deviceInfo.lazyModules, []);
-	assert(!colors.modules.some((m) => m.id === "velix/animation"));
+	assert(!colors.modules.some((m) => m.id === "ruvo/animation"));
 
 	const motion: Inspection = JSON.parse(
 		run("inspect", "--json", "--root", resolve("examples/motion")),
 	);
 
-	assert(motion.modules.some((m) => m.id === "velix/animation"));
+	assert(motion.modules.some((m) => m.id === "ruvo/animation"));
 	assert.deepEqual(deviceInfo.nativeFeatures, {
 		storage: false, files: false, haptics: true,
 		notifications: false, camera: false, location: false,
 		...unusedServices,
 		clipboard: true,
 	});
-	assert(deviceInfo.modules.some((item) => item.id === "velix/clipboard"));
-	assert(!deviceInfo.modules.some((item) => item.id === "velix/environment"));
+	assert(deviceInfo.modules.some((item) => item.id === "ruvo/clipboard"));
+	assert(!deviceInfo.modules.some((item) => item.id === "ruvo/environment"));
 
 	writeFileSync(entry, snippet("docs/api/notifications.md"));
 	run("test", "--press", "許可を確認", "--press", "一件送る", "--expect", "記録 1 件");
@@ -188,7 +188,7 @@ try {
 	const fake: Inspection = JSON.parse(run("inspect", "--json"));
 
 	assert(!fake.nativeFeatures.notifications);
-	assert(fake.modules.some((item) => item.id === "velix/notification-mock"));
+	assert(fake.modules.some((item) => item.id === "ruvo/notification-mock"));
 
 	const real: Inspection = JSON.parse(
 		run("inspect", "--json", "--root", resolve("examples/notifications")),
@@ -199,7 +199,7 @@ try {
 		notifications: true, camera: false, location: false,
 		...unusedServices,
 	});
-	assert(!real.modules.some((item) => item.id === "velix/notification-mock"));
+	assert(!real.modules.some((item) => item.id === "ruvo/notification-mock"));
 
 	writeFileSync(entry, snippet("docs/api/camera.md"));
 	run("test", "--press", "撮影を試す", "--expect", "撮影は許可されませんでした");
@@ -207,8 +207,8 @@ try {
 	const fakePhoto: Inspection = JSON.parse(run("inspect", "--json"));
 
 	assert(!fakePhoto.nativeFeatures.camera);
-	assert(fakePhoto.modules.some((item) => item.id === "velix/camera-mock"));
-	assert(!fakePhoto.modules.some((item) => item.id === "velix/camera-web"));
+	assert(fakePhoto.modules.some((item) => item.id === "ruvo/camera-mock"));
+	assert(!fakePhoto.modules.some((item) => item.id === "ruvo/camera-web"));
 
 	const photo: Inspection = JSON.parse(
 		run("inspect", "--json", "--root", resolve("examples/camera")),
@@ -219,7 +219,7 @@ try {
 		notifications: false, camera: true, location: false,
 		...unusedServices,
 	});
-	assert(!photo.modules.some((item) => item.id === "velix/camera-mock"));
+	assert(!photo.modules.some((item) => item.id === "ruvo/camera-mock"));
 
 	writeFileSync(entry, snippet("docs/api/location.md"));
 	run("test", "--press", "座標を試す", "--expect", "12.35 / -45.68");
@@ -227,16 +227,16 @@ try {
 	const fakeLocation: Inspection = JSON.parse(run("inspect", "--json"));
 
 	assert(!fakeLocation.nativeFeatures.location);
-	assert(fakeLocation.modules.some((item) => item.id === "velix/location-mock"));
-	assert(!fakeLocation.modules.some((item) => item.id === "velix/location-web"));
+	assert(fakeLocation.modules.some((item) => item.id === "ruvo/location-mock"));
+	assert(!fakeLocation.modules.some((item) => item.id === "ruvo/location-web"));
 
 	const location: Inspection = JSON.parse(
 		run("inspect", "--json", "--root", resolve("examples/location")),
 	);
 
 	assert(location.nativeFeatures.location);
-	assert(location.modules.some((item) => item.id === "velix/location-web"));
-	assert(!location.modules.some((item) => item.id === "velix/location-mock"));
+	assert(location.modules.some((item) => item.id === "ruvo/location-web"));
+	assert(!location.modules.some((item) => item.id === "ruvo/location-mock"));
 
 	const code = snippet("docs/tutorials/counter.md");
 	const tutorial = original.replace(/\/\*\*\s*\* カウントを1増加[\s\S]*?\n\t\}/, () => code);
@@ -259,7 +259,7 @@ try {
 		...unusedServices,
 	});
 
-	const unused = ["velix/router", "velix/storage", "velix/device", "velix/animation"];
+	const unused = ["ruvo/router", "ruvo/storage", "ruvo/device", "ruvo/animation"];
 
 	assert(!info.modules.some((item) => unused.includes(item.id)));
 	assert(info.modules.length >= 2 && info.styles.length === 1 && info.bundleBytes > 0);

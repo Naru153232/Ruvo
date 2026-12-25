@@ -1,9 +1,9 @@
 # View、Text、Button
 
-画面の基本の部品です。`velix` から読み込みます。
+画面の基本の部品です。`ruvo` から読み込みます。
 
 ```tsx
-import { View, Text, Button } from "velix";
+import { View, Text, Button } from "ruvo";
 
 export default function App() {
 	return (

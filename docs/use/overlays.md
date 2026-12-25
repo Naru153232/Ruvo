@@ -3,7 +3,7 @@
 画面に重ねて表示します。`visible` が `true` の間だけ表示し、閉じる操作があると `onClose` を呼びます。
 
 ```tsx
-import { Button, Dialog, Text, state } from "velix";
+import { Button, Dialog, Text, state } from "ruvo";
 
 const open = state(false);
 

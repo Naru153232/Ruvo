@@ -10,8 +10,8 @@ function expect(path: string, part: string): void {
 	}
 }
 
-expect("packages/velix/src/jsx-runtime.ts", "$$memo");
-expect("packages/velix/src/render.ts", "unchanged(");
-execFileSync("npm", ["run", "--prefix", "packages/velix", "typecheck"], { stdio: "inherit" });
-execFileSync("npm", ["test", "--prefix", "packages/velix"], { stdio: "inherit" });
+expect("packages/ruvo/src/jsx-runtime.ts", "$$memo");
+expect("packages/ruvo/src/render.ts", "unchanged(");
+execFileSync("npm", ["run", "--prefix", "packages/ruvo", "typecheck"], { stdio: "inherit" });
+execFileSync("npm", ["test", "--prefix", "packages/ruvo"], { stdio: "inherit" });
 console.log("memo: ok");

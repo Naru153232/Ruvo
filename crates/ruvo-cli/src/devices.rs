@@ -1,0 +1,155 @@
+//! iOS シミュレーターと Android 仮想端末を列挙し、起動時と同じ候補を表示する。
+
+use std::process::Command;
+
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
+
+use crate::doctor::android_home;
+use crate::platform::Platform;
+
+/// Xcode が返す端末のうち使用可能な iOS の端末。
+pub struct Simulator {
+	pub id: String,
+	pub name: String,
+	pub booted: bool,
+	pub version: Vec<u32>,
+}
+
+/// 端末固有のランタイム識別子はバージョン比較の対象から外す。
+pub fn ios_devices(list: &Value) -> Result<Vec<Simulator>> {
+	let mut rows = Vec::new();
+
+	for (runtime, devices) in list["devices"]
+		.as_object()
+		.context("端末一覧の形式が違います")?
+	{
+		let Some((_, suffix)) = runtime.split_once("SimRuntime.iOS-") else {
+			continue;
+		};
+		let version: Vec<u32> = suffix
+			.split('-')
+			.map_while(|part| part.parse().ok())
+			.collect();
+
+		for device in devices.as_array().into_iter().flatten() {
+			if device["isAvailable"] == false {
+				continue;
+			}
+
+			if let (Some(id), Some(name)) = (device["udid"].as_str(), device["name"].as_str()) {
+				rows.push(Simulator {
+					id: id.to_string(),
+					name: name.to_string(),
+					booted: device["state"] == "Booted",
+					version: version.clone(),
+				});
+			}
+		}
+	}
+
+	rows.sort_by(|a, b| (b.booted, &b.version).cmp(&(a.booted, &a.version)));
+	Ok(rows)
+}
+
+/// Xcode のシミュレーター一覧を取得する。端末の起動、停止、インストールは行わない。
+pub fn simulators() -> Result<Vec<Simulator>> {
+	let result = Command::new("xcrun")
+		.args(["simctl", "list", "devices", "available", "--json"])
+		.output()
+		.context("iOS の一覧取得には macOS と Xcode が必要です")?;
+
+	ensure!(
+		result.status.success(),
+		"simctl が失敗しました。ruvo doctor ios で確認してください"
+	);
+	ios_devices(&serde_json::from_slice(&result.stdout)?)
+}
+
+/// Android SDK から AVD 名を取得する。接続済みの実機にはアクセスしない。
+pub fn avd_names() -> Result<Vec<String>> {
+	let sdk = android_home().context("ANDROID_HOME を指定してください")?;
+	let binary = if cfg!(windows) {
+		"emulator.exe"
+	} else {
+		"emulator"
+	};
+	let output = Command::new(sdk.join("emulator").join(binary))
+		.arg("-list-avds")
+		.output()
+		.context("Android Emulator が見つかりません")?;
+
+	ensure!(
+		output.status.success(),
+		"Android の仮想端末を列挙できません"
+	);
+	Ok(String::from_utf8(output.stdout)?
+		.lines()
+		.map(str::trim)
+		.filter(|name| !name.is_empty())
+		.map(String::from)
+		.collect())
+}
+
+/// iOS のバージョンを表示用に整形する。
+fn row(simulator: Simulator) -> Value {
+	let version = simulator
+		.version
+		.iter()
+		.map(u32::to_string)
+		.collect::<Vec<_>>()
+		.join(".");
+
+	json!({"platform":"ios","name":simulator.name,"id":simulator.id,
+		"kind":"simulator","booted":simulator.booted,"version":version})
+}
+
+/// プラットフォームを省略した場合は利用できる仮想端末をすべて表示する。
+pub fn list(platform: Option<Platform>, machine: bool) -> Result<()> {
+	let mut rows: Vec<Value> = Vec::new();
+	let targets = match platform {
+		None => vec![Platform::Ios, Platform::Android],
+		Some(target) => vec![target],
+	};
+
+	for target in targets {
+		let result: Result<Vec<Value>> = match target {
+			Platform::Ios => simulators().map(|s| s.into_iter().map(row).collect()),
+			Platform::Android => avd_names().map(|names| {
+				names
+					.into_iter()
+					.map(|name| json!({"platform":"android","name":name,"id":name,"kind":"avd"}))
+					.collect()
+			}),
+			_ => bail!("devices には ios または android を指定してください"),
+		};
+
+		match result {
+			Ok(devices) => rows.extend(devices),
+			Err(error) if platform.is_none() => eprintln!("{}: {error}", target.name()),
+			Err(error) => return Err(error),
+		}
+	}
+
+	if machine {
+		println!("{}", Value::Array(rows));
+	} else if rows.is_empty() {
+		println!("仮想端末がありません。Xcode または Android Studio で追加してください。");
+	} else {
+		for device in rows {
+			let os = device["platform"].as_str().unwrap_or_default();
+			let name = device["name"].as_str().unwrap_or_default();
+			let version = device["version"].as_str().unwrap_or_default();
+			let id = device["id"].as_str().unwrap_or_default();
+			let active = if device["booted"] == true {
+				"（起動中）"
+			} else {
+				""
+			};
+
+			println!("{os} {version}\t{name}{active}\t{id}");
+		}
+	}
+
+	Ok(())
+}

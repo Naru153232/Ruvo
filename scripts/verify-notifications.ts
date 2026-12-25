@@ -5,15 +5,15 @@
  * 実行: node --experimental-strip-types scripts/verify-notifications.ts
  */
 import assert from "node:assert/strict";
-import { installMockHost } from "../packages/velix/test/mock-host.ts";
-import type { Engine } from "../packages/velix/src/runtime.ts";
+import { installMockHost } from "../packages/ruvo/test/mock-host.ts";
+import type { Engine } from "../packages/ruvo/src/runtime.ts";
 
 const host = installMockHost();
-const engine = (globalThis as unknown as { __velix: Engine }).__velix;
-const { render } = await import("../packages/velix/src/index.ts");
-const { jsx } = await import("../packages/velix/src/jsx-runtime.ts");
-const { Notifications } = await import("../packages/velix/src/notifications.ts");
-const { createNotificationMock } = await import("../packages/velix/src/notification-mock.ts");
+const engine = (globalThis as unknown as { __ruvo: Engine }).__ruvo;
+const { render } = await import("../packages/ruvo/src/index.ts");
+const { jsx } = await import("../packages/ruvo/src/jsx-runtime.ts");
+const { Notifications } = await import("../packages/ruvo/src/notifications.ts");
+const { createNotificationMock } = await import("../packages/ruvo/src/notification-mock.ts");
 
 const ops: unknown[][] = [];
 const commit = engine.commit;

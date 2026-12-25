@@ -13,7 +13,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const serial = process.argv[2];
 const runId = "v" + process.pid + Date.now();
-const activity = "dev.velix.shell.MainActivity";
+const activity = "dev.ruvo.shell.MainActivity";
 
 assert(/^emulator-\d+$/.test(serial), "検査専用のエミュレーターを指定してください");
 
@@ -144,7 +144,7 @@ type Exercise = (ui: Screen, id: string) => Promise<void>;
 
 /** インストールに成功した今回のアプリだけを検査終了時に削除する。 */
 async function verify(root: string, name: string, exercise: Exercise): Promise<void> {
-	const id = "dev.velix.verify." + runId + "." + name;
+	const id = "dev.ruvo.verify." + runId + "." + name;
 
 	console.log("検査開始", id);
 
@@ -173,7 +173,7 @@ async function counter({ expect, tap, input, landscape }: Screen, id: string): P
 	tap("＋");
 	await expect("1");
 
-	if (process.env.VELIX_TEST_ROTATE === "1") {
+	if (process.env.RUVO_TEST_ROTATE === "1") {
 		await rotate(id, expect, tap, landscape);
 	} else {
 		tap("＋");
@@ -353,7 +353,7 @@ const names = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(test
 
 assert(names.every((name) => Object.hasOwn(tests, name)), "サンプルの名前を確認してください");
 
-const root = mkdtempSync(join(tmpdir(), "velix-android-"));
+const root = mkdtempSync(join(tmpdir(), "ruvo-android-"));
 
 try {
 	for (const name of new Set(names)) {

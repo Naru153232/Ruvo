@@ -2,7 +2,7 @@
  * 音声の再生を使うアプリだけに、再生の処理と Android の通信の権限が入ることを確かめる。
  * 作業フォルダにはテスト専用の一時ディレクトリを使い、音声は合成した無音のファイルにする。
  *
- * 使い方: node scripts/verify-audio.ts [velix の実行ファイル]
+ * 使い方: node scripts/verify-audio.ts [ruvo の実行ファイル]
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -10,11 +10,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
-const scratch = mkdtempSync(join(tmpdir(), "velix-audio-"));
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+const scratch = mkdtempSync(join(tmpdir(), "ruvo-audio-"));
 const project = join(scratch, "example");
 
-/** velix inspect --json のうち、照合に使う項目。 */
+/** ruvo inspect --json のうち、照合に使う項目。 */
 type Inspection = {
 	modules: { id: string }[];
 	nativeFeatures: Record<string, boolean>;
@@ -59,8 +59,8 @@ try {
 	execFileSync(cli, ["create", "example"], { cwd: scratch, stdio: "inherit" });
 	writeFileSync(join(project, "src/chime.wav"), silence());
 
-	const playing = inspect(`import { Button } from "velix";
-import { Audio } from "velix/device";
+	const playing = inspect(`import { Button } from "ruvo";
+import { Audio } from "ruvo/device";
 import chime from "./chime.wav";
 
 const sound = Audio.load(chime, { loop: true });
@@ -71,10 +71,10 @@ export default function App() {
 `);
 
 	assert.equal(playing.nativeFeatures.audio, true, "音声を使うアプリ");
-	assert(playing.modules.some((item) => item.id === "velix/audio"));
-	assert(playing.modules.some((item) => item.id === "velix/media"));
+	assert(playing.modules.some((item) => item.id === "ruvo/audio"));
+	assert(playing.modules.some((item) => item.id === "ruvo/media"));
 
-	const silent = inspect(`import { Text } from "velix";
+	const silent = inspect(`import { Text } from "ruvo";
 
 export default function App() {
 	return <Text>音なし</Text>;
@@ -82,7 +82,7 @@ export default function App() {
 `);
 
 	assert.equal(silent.nativeFeatures.audio, false, "音声を使わないアプリ");
-	assert(!silent.modules.some((item) => item.id === "velix/media"));
+	assert(!silent.modules.some((item) => item.id === "ruvo/media"));
 
 	run("check");
 	console.log("音声の組み込みを確かめました");

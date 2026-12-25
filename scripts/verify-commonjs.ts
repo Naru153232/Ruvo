@@ -2,7 +2,7 @@
  * CommonJS のファイルと npm パッケージの読み込みを、生成直後のプロジェクトで確かめる。
  * 作業フォルダにはテスト専用の一時ディレクトリを使う。パッケージは合成したもので、npm からは取得しない。
  *
- * 使い方: node scripts/verify-commonjs.ts [velix の実行ファイル]
+ * 使い方: node scripts/verify-commonjs.ts [ruvo の実行ファイル]
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -10,11 +10,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
-const scratch = mkdtempSync(join(tmpdir(), "velix-commonjs-"));
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+const scratch = mkdtempSync(join(tmpdir(), "ruvo-commonjs-"));
 const project = join(scratch, "example");
 
-/** velix inspect --json のうち、照合に使う項目。 */
+/** ruvo inspect --json のうち、照合に使う項目。 */
 type Inspection = {
 	modules: { id: string }[];
 };
@@ -47,7 +47,7 @@ function failure(...args: string[]): string {
 	assert.fail(args.join(" ") + " が成功した");
 }
 
-const app = `import { Text, View } from "velix";
+const app = `import { Text, View } from "ruvo";
 // @ts-ignore: 型定義のない CommonJS を読み込む確認。
 import total, { add } from "sum";
 // @ts-ignore: 型定義のない CommonJS を読み込む確認。

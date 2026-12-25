@@ -3,7 +3,7 @@
 明るい配色と暗い配色の値をまとめます。`mode` が `system` の間は端末の設定に従います。
 
 ```tsx
-import { Button, Text, View, createTheme } from "velix";
+import { Button, Text, View, createTheme } from "ruvo";
 
 const theme = createTheme({
 	light: { background: "#ffffff", text: "#111827" },

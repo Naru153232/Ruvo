@@ -3,12 +3,12 @@
 import { execFileSync } from "node:child_process";
 
 for (const feature of ["network", "picker", "notifications"]) {
-	execFileSync("cargo", ["build", "-p", "velix-desktop", "--features", feature], {
+	execFileSync("cargo", ["build", "-p", "ruvo-desktop", "--features", feature], {
 		stdio: "inherit",
 	});
 }
 
-const host = process.platform === "win32" ? "velix-shell-windows" : "velix-shell-linux";
+const host = process.platform === "win32" ? "ruvo-shell-windows" : "ruvo-shell-linux";
 
 execFileSync("cargo", ["build", "-p", host], { stdio: "inherit" });
 console.log("desktop services: ok");

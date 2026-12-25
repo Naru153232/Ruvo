@@ -3,7 +3,7 @@
 `createForm` は、値、初期値、変更の有無、検証エラー、送信中の状態をまとめて持ちます。画面の部品は自由で、`value` や `checked` と変更の通知でつなぎます。
 
 ```tsx
-import { Button, Checkbox, Input, Text, View, createForm } from "velix";
+import { Button, Checkbox, Input, Text, View, createForm } from "ruvo";
 
 export default function App() {
 	const form = createForm({

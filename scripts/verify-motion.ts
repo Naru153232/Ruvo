@@ -1,10 +1,10 @@
 /**
- * センサーと歩数 (velix/motion) の SDK を代役のホストで検証する。
+ * センサーと歩数 (ruvo/motion) の SDK を代役のホストで検証する。
  * 実行例: node --experimental-strip-types scripts/verify-motion.ts
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Motion } from "../packages/velix/src/motion.ts";
+import { Motion } from "../packages/ruvo/src/motion.ts";
 
 const host = installNativeHost(["motion"], (call) => {
 	if (call.method === "pedometerQuery") {

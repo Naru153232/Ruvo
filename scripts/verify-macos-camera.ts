@@ -8,11 +8,11 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
 
 assert.equal(process.platform, "darwin", "macOS で実行してください");
 
-const work = mkdtempSync(join(tmpdir(), "velix-macos-camera-"));
+const work = mkdtempSync(join(tmpdir(), "ruvo-macos-camera-"));
 const app = join(work, "app");
 
 /** CLI と OS のコマンドに、パスを別々の引数で渡す。 */
@@ -27,14 +27,14 @@ function verify(name: string, expected: boolean): void {
 	assert.equal(info.nativeFeatures.camera, expected, name + " の機能の判定");
 	run(cli, "build", "macos", "--optimize", "size", "--root", app);
 
-	const bundle = join(app, "dist/macos/Velix.app");
+	const bundle = join(app, "dist/macos/Ruvo.app");
 	const plist = run("plutil", "-convert", "json", "-o", "-", join(bundle, "Contents/Info.plist"));
 	const settings = JSON.parse(plist);
 
 	assert.equal("NSCameraUsageDescription" in settings, expected, name + " の利用目的の文");
 	run("codesign", "--verify", "--strict", bundle);
 
-	const binary = readFileSync(join(bundle, "Contents/MacOS/velix-shell-macos"));
+	const binary = readFileSync(join(bundle, "Contents/MacOS/ruvo-shell-macos"));
 
 	assert.equal(binary.includes("AVFoundation.framework"), expected, name + " の AVFoundation");
 	assert.equal(binary.includes("captureOutput:didFinishProcessingPhoto:error:"), expected,
@@ -49,8 +49,8 @@ try {
 	cpSync("examples/camera/src", join(app, "src"), { recursive: true });
 	verify("camera", true);
 	writeFileSync(join(app, "src/App.tsx"), `/** 撮影の代役だけを使う。 */
-import { Text } from "velix";
-import { createCameraMock } from "velix/camera-mock";
+import { Text } from "ruvo";
+import { createCameraMock } from "ruvo/camera-mock";
 const fixture = createCameraMock("cancelled");
 /** 実際のカメラを使わない。 */
 export default function App() {

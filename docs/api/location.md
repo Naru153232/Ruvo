@@ -8,8 +8,8 @@
 
 ```tsx
 /** 架空の測定値で緯度と経度の表示を確認する。 */
-import { Button, Text, View, state } from "velix";
-import { createLocationMock } from "velix/location-mock";
+import { Button, Text, View, state } from "ruvo";
+import { createLocationMock } from "ruvo/location-mock";
 
 const location = createLocationMock({
 	latitude: 12.346, longitude: -45.676, accuracy: 20, timestamp: 1234567,
@@ -39,7 +39,7 @@ export default function App() {
 ## 端末の位置を使う
 
 ```tsx
-import { Location } from "velix/device";
+import { Location } from "ruvo/device";
 ```
 
 | 呼び出し | 結果 |
@@ -70,34 +70,34 @@ Web は安全なコンテキストでブラウザの位置情報 API が必要�
 
 ```ts
 /** アプリ単位で概算の位置を選ぶ。 */
-import { defineConfig } from "velix/config";
+import { defineConfig } from "ruvo/config";
 export default defineConfig({
 	name: "いまの座標",
-	appId: "dev.velix.examples.coordinates",
+	appId: "dev.ruvo.examples.coordinates",
 });
 ```
 
 ```sh
-velix inspect --json --root examples/location
-velix build android --root examples/location --optimize size
+ruvo inspect --json --root examples/location
+ruvo build android --root examples/location --optimize size
 ```
 
 Android 11（API 30）以降の同梱版で、アプリが `Location` の実装を含む場合にだけ、概算の位置を取得できます。位置情報を求めることをアプリ内で説明した上で、確認ボタンから `current()` を使ってください。端末で位置情報がオフの場合や利用できる測位元がない場合は `unavailable` を返します。OS が未選択と再確認可能な状態を区別できない場合があります。
 
-`velix dev android` でも使えます。開発用 APK は共用なので、起動のたびに CLI が位置の許可を取り消します（[理由](../decisions/location.md#android-の開発版での扱い)）。ヘッドレスでは `isAvailable()` が `false` になります。
+`ruvo dev android` でも使えます。開発用 APK は共用なので、起動のたびに CLI が位置の許可を取り消します（[理由](../decisions/location.md#android-の開発版での扱い)）。ヘッドレスでは `isAvailable()` が `false` になります。
 
 ## macOS と iOS のアプリに組み込む
 
-設定は Android と同じです。`velix build macos --root examples/location`（iOS は `velix build ios`）で作った同梱版だけが位置を取得できます。初めて `current()` を呼ぶと OS の許可画面が開きます。iOS ではおおよその位置だけを求め、正確な位置は頼みません。後から変えるには、iOS では「設定」、macOS では「システム設定」の「プライバシーとセキュリティ」にある「位置情報サービス」を使います。位置情報サービス全体がオフの場合も `denied` になります。
+設定は Android と同じです。`ruvo build macos --root examples/location`（iOS は `ruvo build ios`）で作った同梱版だけが位置を取得できます。初めて `current()` を呼ぶと OS の許可画面が開きます。iOS ではおおよその位置だけを求め、正確な位置は頼みません。後から変えるには、iOS では「設定」、macOS では「システム設定」の「プライバシーとセキュリティ」にある「位置情報サービス」を使います。位置情報サービス全体がオフの場合も `denied` になります。
 
-`velix dev ios` でも使えます。`velix dev macos` では `isAvailable()` が `false` になるため、代役で試してください。iOS と macOS の許可画面と測位は未確認です。
+`ruvo dev ios` でも使えます。`ruvo dev macos` では `isAvailable()` が `false` になるため、代役で試してください。iOS と macOS の許可画面と測位は未確認です。
 
 ## 実際の位置を使わず Web 画面を試す
 
 配布用のファイルを一時領域にコピーし、そのコピーだけに[検査用の代役](../../scripts/web/location-fixture.js) を設置します。
 
 ```sh
-velix build web --root examples/location
+ruvo build web --root examples/location
 work=$(mktemp -d)
 cp -R examples/location/dist/web/. "$work"
 cp scripts/web/location-fixture.js "$work/"
@@ -107,4 +107,4 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory "$work"
 
 `http://127.0.0.1:8080/` を開き、タイトルが「架空の座標テスト」で始まることを確認します。「現在地を確認」で北緯と西経を表示し、「座標を消す」で空にします。次の取得では拒否、その次は中止待ちです。「中止する」を押して再度取得すると時間切れになり、もう一度試すと南緯と東経を表示します。画面を閉じたらサーバーを Ctrl+C で終了します。
 
-[設計判断と参照した仕様](../decisions/location.md) ・ [SDK の試験](../../packages/velix/test/location.test.ts)
+[設計判断と参照した仕様](../decisions/location.md) ・ [SDK の試験](../../packages/ruvo/test/location.test.ts)

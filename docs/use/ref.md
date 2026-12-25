@@ -3,8 +3,8 @@
 表示中の要素にフォーカスを移したり、スクロールしたりします。
 
 ```tsx
-import { Button, Input, ScrollView, Text, useRef, View } from "velix";
-import type { ElementHandle } from "velix";
+import { Button, Input, ScrollView, Text, useRef, View } from "ruvo";
+import type { ElementHandle } from "ruvo";
 
 export default function App() {
 	const name = useRef<ElementHandle | null>(null);

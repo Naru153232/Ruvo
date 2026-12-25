@@ -24,7 +24,7 @@
 ```
 
 ```tsx
-import { View, Text, Button } from "velix";
+import { View, Text, Button } from "ruvo";
 
 import "./App.css";
 

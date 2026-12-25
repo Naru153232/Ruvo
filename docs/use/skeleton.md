@@ -3,7 +3,7 @@
 内容が出る前に、同じ形の面を点滅させて示します。
 
 ```tsx
-import { Skeleton, Suspense, Text, View, createResource } from "velix";
+import { Skeleton, Suspense, Text, View, createResource } from "ruvo";
 
 const article = createResource(async () => "本文");
 

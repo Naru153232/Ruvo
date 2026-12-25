@@ -3,7 +3,7 @@
 選んだ値はアプリが持ちます。
 
 ```tsx
-import { DatePicker, Select, TimePicker, state } from "velix";
+import { DatePicker, Select, TimePicker, state } from "ruvo";
 
 const color = state("red");
 const day = state("2026-01-01");

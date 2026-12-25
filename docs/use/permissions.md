@@ -1,6 +1,6 @@
 # 権限の設定
 
-Info.plist や AndroidManifest.xml を編集する必要はありません。`velix build` が、アプリの import した SDK から必要な項目だけを書きます。
+Info.plist や AndroidManifest.xml を編集する必要はありません。`ruvo build` が、アプリの import した SDK から必要な項目だけを書きます。
 
 | 使う SDK | iOS / macOS に書く説明 | Android の権限 |
 |---|---|---|
@@ -9,7 +9,7 @@ Info.plist や AndroidManifest.xml を編集する必要はありません。`ve
 | `Notifications` | なし | `POST_NOTIFICATIONS` |
 | `Network`、`Audio`、`Video` | なし | `INTERNET` |
 | `Biometrics` | Face ID (iOS) | `USE_BIOMETRIC` |
-| `velix/contacts`、`calendar`、`photos`、`motion` | 各機能 (iOS) | 未対応 |
+| `ruvo/contacts`、`calendar`、`photos`、`motion` | 各機能 (iOS) | 未対応 |
 
 Windows と Linux の配布版は、権限の申告がいらない実行ファイルです。
 
@@ -19,7 +19,7 @@ Windows と Linux の配布版は、権限の申告がいらない実行ファ�
 
 ```ts
 /** 許可の画面に出す説明を指定する。 */
-import { defineConfig } from "velix/config";
+import { defineConfig } from "ruvo/config";
 
 export default defineConfig({
 	appId: "com.example.travel",
@@ -40,7 +40,7 @@ export default defineConfig({
 
 ## 制限
 
-- `velix dev` の Android と iOS では位置を使えます。開発用アプリは共用なので、起動のたびに位置の許可を取り消します。macOS の開発版では使えません。
-- `import * as device from "velix/device"` のように丸ごと読み込むと、使わない権限も入ります。名前を指定して読み込んでください。
+- `ruvo dev` の Android と iOS では位置を使えます。開発用アプリは共用なので、起動のたびに位置の許可を取り消します。macOS の開発版では使えません。
+- `import * as device from "ruvo/device"` のように丸ごと読み込むと、使わない権限も入ります。名前を指定して読み込んでください。
 - ストアに提出するファイルと署名は [release.md](release.md) を見てください。
 - ビルド、テスト、画面での確認はまだしていません。

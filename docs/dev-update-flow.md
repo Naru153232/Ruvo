@@ -1,6 +1,6 @@
 # 開発時の保存と復旧
 
-[開発サーバー](../crates/velix-cli/src/dev.rs) は一つのアプリを監視し、接続中の端末に同じ変換結果を送ります。端末間で状態値や入力を送信する機能はありません。
+[開発サーバー](../crates/ruvo-cli/src/dev.rs) は一つのアプリを監視し、接続中の端末に同じ変換結果を送ります。端末間で状態値や入力を送信する機能はありません。
 
 ## 保存から描画まで
 
@@ -18,7 +18,7 @@
 
 ## タイマーと購読の寿命
 
-開発時には [モジュール別の管理処理](../crates/velix-engine/src/scope.js) が通常の `setTimeout`、`setInterval`、`requestAnimationFrame` を記録します。モジュール直下の `effect` や `onAppEvent` の解除関数も登録します。更新が成功してから、差し替えたモジュールと削除したモジュールの古い処理を止めます。宣言が消えたモジュール直下の状態も破棄します。
+開発時には [モジュール別の管理処理](../crates/ruvo-engine/src/scope.js) が通常の `setTimeout`、`setInterval`、`requestAnimationFrame` を記録します。モジュール直下の `effect` や `onAppEvent` の解除関数も登録します。更新が成功してから、差し替えたモジュールと削除したモジュールの古い処理を止めます。宣言が消えたモジュール直下の状態も破棄します。
 
 評価が失敗した場合は、今回登録した処理を取り消し、前回の処理を残します。`globalThis.setInterval` などの明示的なグローバル呼び出しや外部ライブラリが独自に保持した処理は管理の対象外です。コンポーネント単位で止める必要がある処理は `useEffect` の戻り値で解除してください。
 
@@ -49,4 +49,4 @@ CLI は接続ごとの受信を待たず、届いたメッセージを順番に�
 
 WebSocket の 1 フレームに JSON を 1 件入れます。`hello` でバージョン、起動ごとのトークンと環境を確認します。`update` は更新番号 `rev`、エントリ、モジュール、スタイル、素材、削除 ID を運び、必要な場合だけ `reset_state` を含めます。ホストは `applied` または `error` を返し、描画確認に対応するホストは `presented` を返します。`error` は呼び出しの一覧 `stack` を、`log` は重要度 `level` と本文 `message` を運びます。どちらも更新がなくても届きます。
 
-[通信の型](../crates/velix-protocol/src/lib.rs) ・ [状態の再利用](runtime-sdk.md) ・ [計測方法](benchmarks.md)
+[通信の型](../crates/ruvo-protocol/src/lib.rs) ・ [状態の再利用](runtime-sdk.md) ・ [計測方法](benchmarks.md)

@@ -1,7 +1,7 @@
 /** 旅先の一枚を画面で確認する。写真の読み込みはボタンを押すまで行わない。 */
-import { Button, Image, Text, View, state, useEffect } from "velix";
-import { Camera, DeviceError, Platform } from "velix/device";
-import type { DeviceTask, Photo } from "velix/device";
+import { Button, Image, Text, View, state, useEffect } from "ruvo";
+import { Camera, DeviceError, Platform } from "ruvo/device";
+import type { DeviceTask, Photo } from "ruvo/device";
 import "./App.css";
 
 /** 写真のないときは、夕日の差す海と小さな灯台を共通の図形で描く。 */

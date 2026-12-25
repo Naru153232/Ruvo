@@ -4,17 +4,17 @@
 
 | 対象 | 実行環境・描画 | 動作を確認した内容 | 未検証・制限 |
 |---|---|---|---|
-| macOS | Apple Silicon、AppKit、JavaScriptCore、CPU 描画と Core Graphics | Hello Velix、カウンター、日本語、ボタン、キーボード、状態を保った更新、診断からの復旧、ウインドウの拡大と復元、終了、単独起動 | Intel、複数ウインドウ、異なる倍率の画面間の移動、IME の候補位置 |
+| macOS | Apple Silicon、AppKit、JavaScriptCore、CPU 描画と Core Graphics | Hello Ruvo、カウンター、日本語、ボタン、キーボード、状態を保った更新、診断からの復旧、ウインドウの拡大と復元、終了、単独起動 | Intel、複数ウインドウ、異なる倍率の画面間の移動、IME の候補位置 |
 | iOS | Apple Silicon 上の iPhone 18 Pro シミュレーター、iOS 27.2、UIKit、JavaScriptCore | インストール、起動、画面の回転と復元、CSS 色・TSX 見出しの更新、日本語と診断、復旧、タップ、ソフトウェアキーボードでの英数字入力と消去、画面遷移と左端からのスワイプ、支援技術からの閉じる操作、背面からの復帰、2 本指タップ、`UITextInput` による日本語の未確定文字・選択と確定 | 実機、日本語キーボードでの候補選択、選択メニュー、全機種のセーフエリア |
 | Android | Pixel 10 Pro 相当の AVD、API 37、arm64-v8a、16 KB ページ、Java・JNI・QuickJS | APK の生成と起動、開発接続、CSS・TSX の差分と描画面への提出、JVM での描画・入力・画像のテスト、AVD でタップ、回転、英数字入力、システムの戻る操作、背面での更新と復帰、2 本指の移動・解放・中断、`InputConnection` による日本語変換と絵文字の削除 | 実機、日本語キーボードでの候補選択、x86_64。API 26〜36 の実行も未検証 |
 | Web | ブラウザの JS、Rust の WebAssembly、Canvas | カウンター、ボタンとキーボード、縦横と狭い画面、入力、状態保持の有効・無効、診断と復帰、静的ビルド | Safari・Firefox・Edge の網羅試験、スマートフォン上のソフトキーボード、IME の候補位置 |
 | headless | QuickJS、CPU 描画と PNG | CLI の操作と表示検査、スナップショット、訂正前後の更新、JS エンジン間のカウンター比較 | OS の入力メソッド、実際のウインドウ、端末上の支援技術は含まない |
-| Linux | Wayland と X11、winit、QuickJS、CPU 描画、AT-SPI | なし。実装だけを行い、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/velix-shell-linux/README.md) |
-| Windows | Win32、QuickJS、CPU 描画、GDI、IMM32、UI Automation | なし。Windows の環境がなく、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/velix-shell-windows/README.md) |
+| Linux | Wayland と X11、winit、QuickJS、CPU 描画、AT-SPI | なし。実装だけを行い、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/ruvo-shell-linux/README.md) |
+| Windows | Win32、QuickJS、CPU 描画、GDI、IMM32、UI Automation | なし。Windows の環境がなく、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/ruvo-shell-windows/README.md) |
 
 ## 同一ソースと更新
 
-`velix dev macos ios android web` は 1 回の更新を全対象に届けます。カウンターで CSS の色、TSX の見出しと加算量の変更、型エラー、修正の順に実行しました。状態値は端末間で独立です。フォント、画素密度、ソフトキーボード、安全領域の違いがあります。JS の適用通知と描画通知の解釈は [開発時の流れ](dev-update-flow.md) を参照してください。
+`ruvo dev macos ios android web` は 1 回の更新を全対象に届けます。カウンターで CSS の色、TSX の見出しと加算量の変更、型エラー、修正の順に実行しました。状態値は端末間で独立です。フォント、画素密度、ソフトキーボード、安全領域の違いがあります。JS の適用通知と描画通知の解釈は [開発時の流れ](dev-update-flow.md) を参照してください。
 
 ## 設定と端末情報
 
@@ -54,9 +54,9 @@ Rust が意味情報を作り、ホストが OS やブラウザにラベル、�
 
 | コマンド | 出力先 | 用途 |
 |---|---|---|
-| `velix build macos` | `dist/macos/Velix.app` | この Mac でのテスト用。アドホック署名 |
-| `velix build ios` | `dist/ios/Velix.app` | シミュレーター用。`--release` で提出用の IPA を作る（[リリースの手順](use/release.md)） |
-| `velix build android` | `dist/android/Velix.apk` | 1 ABI のローカル署名 APK。`--release` で提出用の AAB を作る（[リリースの手順](use/release.md)） |
-| `velix build web` | `dist/web/` | HTTP で提供する静的ファイル一式。WASM の MIME 型は `application/wasm` |
+| `ruvo build macos` | `dist/macos/Ruvo.app` | この Mac でのテスト用。アドホック署名 |
+| `ruvo build ios` | `dist/ios/Ruvo.app` | シミュレーター用。`--release` で提出用の IPA を作る（[リリースの手順](use/release.md)） |
+| `ruvo build android` | `dist/android/Ruvo.apk` | 1 ABI のローカル署名 APK。`--release` で提出用の AAB を作る（[リリースの手順](use/release.md)） |
+| `ruvo build web` | `dist/web/` | HTTP で提供する静的ファイル一式。WASM の MIME 型は `application/wasm` |
 
 開発版の接続は手元のアプリの確認に限ります。提出用のファイルの作成は実際の鍵と実機で試していません。公証と端末への直接の配布は含みません。[安全上の制約](security.md) を読んでから配布の判断をしてください。

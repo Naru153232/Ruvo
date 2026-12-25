@@ -3,7 +3,7 @@
 折り目の位置と開き具合を `useViewport()` の `fold` で受け取ります。折り目がない端末では `null` です。
 
 ```tsx
-import { Row, Text, View, useViewport } from "velix";
+import { Row, Text, View, useViewport } from "ruvo";
 
 export default function App() {
 	const { width, fold } = useViewport();

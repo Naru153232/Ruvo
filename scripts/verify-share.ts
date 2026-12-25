@@ -3,7 +3,7 @@
  * 実行例: node --experimental-strip-types scripts/verify-share.ts
  */
 import assert from "node:assert/strict";
-import { createShareMock } from "../packages/velix/src/share-mock.ts";
+import { createShareMock } from "../packages/ruvo/src/share-mock.ts";
 
 const received: string[] = [];
 const share = createShareMock(({ text, url }) => { received.push(text, url); });

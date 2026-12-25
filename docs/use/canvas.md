@@ -3,7 +3,7 @@
 四角形、円、線、多角形、曲線、文字、画像を座標で置きます。グラフや図のように、レイアウトの部品では作りにくい表示に使います。
 
 ```tsx
-import { Canvas } from "velix";
+import { Canvas } from "ruvo";
 
 const values = [40, 90, 65];
 

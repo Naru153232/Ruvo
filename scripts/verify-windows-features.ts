@@ -1,10 +1,10 @@
 /**
- * Windows だけの機能 (velix/windows) の SDK を代役のホストで検証する。OS の動作は実機が必要。
+ * Windows だけの機能 (ruvo/windows) の SDK を代役のホストで検証する。OS の動作は実機が必要。
  * 実行例: node --experimental-strip-types scripts/verify-windows-features.ts
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Windows } from "../packages/velix/src/windows.ts";
+import { Windows } from "../packages/ruvo/src/windows.ts";
 
 const host = installNativeHost(["windows"], (call) => {
 	switch (call.method) {

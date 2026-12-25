@@ -1,5 +1,5 @@
 /**
- * BottomTabs (velix/bottom-tabs) と Router の連携を確かめる。見た目は端末での確認が必要。
+ * BottomTabs (ruvo/bottom-tabs) と Router の連携を確かめる。見た目は端末での確認が必要。
  */
 import { snippet, withApp } from "./lib/app-test.ts";
 

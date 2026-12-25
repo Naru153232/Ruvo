@@ -1,11 +1,11 @@
 # サーバーと続けて送受信する
 
-`velix/websocket` の `Socket.connect()` で、`wss://` の宛先と文字列を送受信できます。
+`ruvo/websocket` の `Socket.connect()` で、`wss://` の宛先と文字列を送受信できます。
 
 ```tsx
 /** 届いた文字列を表示し、ボタンで送る。 */
-import { Button, Text, View, state } from "velix";
-import { Socket, type SocketConnection } from "velix/websocket";
+import { Button, Text, View, state } from "ruvo";
+import { Socket, type SocketConnection } from "ruvo/websocket";
 
 export default function App() {
 	const message = state("未接続");

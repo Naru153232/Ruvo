@@ -3,12 +3,12 @@
 画像を表示する部品です。
 
 ```tsx
-import { Image } from "velix";
+import { Image } from "ruvo";
 
 import logo from "./logo.png";
 
 export default function App() {
-	return <Image className="logo" src={logo} alt="Velix のロゴ" />;
+	return <Image className="logo" src={logo} alt="Ruvo のロゴ" />;
 }
 ```
 
@@ -28,7 +28,7 @@ export default function App() {
 
 - 取得した中身はメモリに合計 32 MiB まで残し、同じ URL は取得し直しません。終了すると消えます。Web はブラウザのキャッシュに任せます。
 - 1 枚は 8 MiB までです。`http://` と、ヘッダーの指定はできません。
-- コードに `https://` があるアプリには、通信と画像の展開の機能を自動で入れます。URL をサーバーから受け取るだけの場合は `velix/network` を使っていれば入ります。
+- コードに `https://` があるアプリには、通信と画像の展開の機能を自動で入れます。URL をサーバーから受け取るだけの場合は `ruvo/network` を使っていれば入ります。
 
 ## 注意
 

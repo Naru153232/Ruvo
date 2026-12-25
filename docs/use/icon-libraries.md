@@ -7,7 +7,7 @@ npm install lucide-react
 ```
 
 ```tsx
-import { View } from "velix";
+import { View } from "ruvo";
 import { Camera, Heart } from "lucide-react";
 
 <View gap={8}>
@@ -30,19 +30,19 @@ SVG を部品として配る、React、Preact、Solid 向けのパッケージ�
 
 ## 以前に作ったプロジェクト
 
-`velix create` で作ったプロジェクトは、そのままで使えます。以前に作ったものは `velix upgrade` で型を更新してから、`tsconfig.json` の `compilerOptions` に次を足します。
+`ruvo create` で作ったプロジェクトは、そのままで使えます。以前に作ったものは `ruvo upgrade` で型を更新してから、`tsconfig.json` の `compilerOptions` に次を足します。
 
 ```json
 {
 	"skipLibCheck": true,
 	"paths": {
-		"velix": ["./types/velix/index.ts"],
-		"velix/*": ["./types/velix/*.ts"],
-		"react": ["./types/velix/react.ts"],
-		"react/jsx-runtime": ["./types/velix/jsx-runtime.ts"],
-		"preact": ["./types/velix/react.ts"],
-		"solid-js": ["./types/velix/solid.ts"],
-		"solid-js/web": ["./types/velix/solid.ts"]
+		"ruvo": ["./types/ruvo/index.ts"],
+		"ruvo/*": ["./types/ruvo/*.ts"],
+		"react": ["./types/ruvo/react.ts"],
+		"react/jsx-runtime": ["./types/ruvo/jsx-runtime.ts"],
+		"preact": ["./types/ruvo/react.ts"],
+		"solid-js": ["./types/ruvo/solid.ts"],
+		"solid-js/web": ["./types/ruvo/solid.ts"]
 	}
 }
 ```

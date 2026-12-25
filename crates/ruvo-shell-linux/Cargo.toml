@@ -1,0 +1,44 @@
+[package]
+name = "ruvo-shell-linux"
+description = "Ruvo を Wayland と X11 の上で動かす Linux 用のホスト"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+default = ["development"]
+development = ["storage", "files", "native", "network", "websocket", "picker", "notifications", "svg", "png", "jpeg", "gif", "webp", "ruvo-desktop/development"]
+packaged = []
+# アプリの C++ のコードと、バックグラウンド処理。
+native = ["ruvo-desktop/native"]
+network = ["native", "ruvo-desktop/network"]
+websocket = ["native", "ruvo-desktop/websocket"]
+picker = ["native", "ruvo-desktop/picker"]
+notifications = ["native", "ruvo-desktop/notifications"]
+storage = ["ruvo-desktop/storage"]
+files = ["ruvo-desktop/files"]
+# SVG の素材を含むアプリだけに入れる。
+svg = ["ruvo-desktop/svg"]
+# 素材に含まれる形式の画像だけを展開できるようにする。
+png = ["images", "image/png"]
+jpeg = ["images", "image/jpeg"]
+gif = ["images", "image/gif"]
+webp = ["images", "image/webp"]
+# 上の4つに共通する処理。直接は選ばない。
+images = ["dep:image"]
+
+# ウィンドウとの接続。Linux 以外では使わない。
+[target.'cfg(target_os = "linux")'.dependencies]
+accesskit = "0.25"
+accesskit_winit = "0.34"
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+image = { version = "0.25", default-features = false, optional = true }
+softbuffer = { version = "0.4.8", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "x11-dlopen"] }
+ruvo-desktop.workspace = true
+ruvo-engine.workspace = true
+ruvo-platform.workspace = true
+ruvo-render-cpu.workspace = true
+ruvo-text-parley.workspace = true
+winit = "0.30.13"
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }

@@ -3,7 +3,7 @@
 子の読み込みが終わるまで `fallback` を表示します。読み込み中かどうかを部品ごとに調べる必要はありません。
 
 ```tsx
-import { Button, Suspense, Text, View, createResource } from "velix";
+import { Button, Suspense, Text, View, createResource } from "ruvo";
 
 const names = createResource(async (id: number) => `利用者${id}`);
 

@@ -1,5 +1,5 @@
 /**
- * クローンした Velix を、この PC の `velix` コマンドとして使えるようにする。
+ * クローンした Ruvo を、この PC の `ruvo` コマンドとして使えるようにする。
  * npm に公開するまでの導入手順で、更新後にもう一度実行してもよい。
  */
 import { spawnSync } from "node:child_process";
@@ -24,19 +24,19 @@ function run(command: string, missing: string): void {
 	}
 }
 
-run("npm ci --prefix packages/velix", "Node.js と npm を確認してください。");
+run("npm ci --prefix packages/ruvo", "Node.js と npm を確認してください。");
 run(
-	"cargo install --locked --path crates/velix-cli",
+	"cargo install --locked --path crates/ruvo-cli",
 	"Rust がない場合は https://rustup.rs から導入し、端末を開き直してください。",
 );
 
 const bin = join(process.env.CARGO_INSTALL_ROOT ?? process.env.CARGO_HOME ?? join(homedir(), ".cargo"), "bin");
-const installed = join(bin, process.platform === "win32" ? "velix.exe" : "velix");
+const installed = join(bin, process.platform === "win32" ? "ruvo.exe" : "ruvo");
 
 console.log("\n導入できました。アプリを作りたい空のフォルダーで、次を実行してください。\n");
-console.log("  velix init");
-console.log("  velix dev web\n");
-console.log(`velix が見つからない場合は ${bin} を PATH に追加してください。`);
+console.log("  ruvo init");
+console.log("  ruvo dev web\n");
+console.log(`ruvo が見つからない場合は ${bin} を PATH に追加してください。`);
 
 if (!existsSync(installed)) {
 	console.log(`(${installed} が見当たりません。cargo の出力先の設定を確認してください)`);

@@ -1,7 +1,7 @@
 /**
  * iOS の入力欄で、長押しの選択と、切り取り、貼り付けのメニューを新しい検査専用のシミュレーターで調べる。
  *
- * 使い方: node --experimental-strip-types scripts/verify-ios-input-selection.ts [velix の場所]
+ * 使い方: node --experimental-strip-types scripts/verify-ios-input-selection.ts [ruvo の場所]
  * 必要なもの: Xcode、xcodegen、iOS 17 以降の iPhone シミュレーター
  */
 import assert from "node:assert/strict";
@@ -13,12 +13,12 @@ import { join, resolve } from "node:path";
 /** simctl の一覧のうち、端末の選択に使う項目。 */
 type Device = { deviceTypeIdentifier?: string };
 
-const cli = resolve(process.argv[2] ?? "target/release/velix");
-const appId = "dev.velix.verify.selection";
+const cli = resolve(process.argv[2] ?? "target/release/ruvo");
+const appId = "dev.ruvo.verify.selection";
 
 /** 入力欄と、その値を写した文字。 */
 const source = `/** 入力欄の選択の検査に使う画面。 */
-import { Input, Text, View, state } from "velix";
+import { Input, Text, View, state } from "ruvo";
 
 const note = state("sea wind");
 
@@ -127,7 +127,7 @@ function prepare(root: string): string {
 
 	run(cli, ["create", app]);
 	writeFileSync(join(app, "src/App.tsx"), source);
-	writeFileSync(join(app, "velix.config.ts"),
+	writeFileSync(join(app, "ruvo.config.ts"),
 		"/** 入力欄の選択の検査だけに使う一時アプリ。 */\n" +
 		`export default { appId: "${appId}" };\n`);
 	run(cli, ["build", "ios", "--root", app]);
@@ -137,15 +137,15 @@ function prepare(root: string): string {
 	writeFileSync(join(root, "project.yml"), project);
 	run("xcodegen", ["generate"], root);
 
-	return join(app, "dist/ios/Velix.app");
+	return join(app, "dist/ios/Ruvo.app");
 }
 
 const model = configuration();
-const root = mkdtempSync(join(tmpdir(), "velix-selection-"));
+const root = mkdtempSync(join(tmpdir(), "ruvo-selection-"));
 
 try {
 	const app = prepare(root);
-	const id = run("xcrun", ["simctl", "create", "Velix Selection " + process.pid, ...model]);
+	const id = run("xcrun", ["simctl", "create", "Ruvo Selection " + process.pid, ...model]);
 
 	assert.match(id, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
 

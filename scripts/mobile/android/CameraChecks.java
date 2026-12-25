@@ -1,5 +1,5 @@
 /** 標準カメラを起動せず、検査対象の画像処理と描画を確かめる。 */
-package dev.velix.checks;
+package dev.ruvo.checks;
 
 import android.app.Activity;
 import android.app.Instrumentation.ActivityMonitor;
@@ -24,12 +24,12 @@ final class CameraChecks extends ActivityMonitor {
 	private static final String ACTION = MediaStore.ACTION_IMAGE_CAPTURE;
 	private static final int LEFT = 0xff9335e2;
 	private static final int RIGHT = 0xff14e457;
-	private final VelixChecks test;
+	private final RuvoChecks test;
 	private volatile int calls;
 	private volatile boolean invalid;
 
 	/** この起動だけを担当する検査用 Instrumentation を受け取る。 */
-	CameraChecks(VelixChecks test) {
+	CameraChecks(RuvoChecks test) {
 		this.test = test;
 	}
 

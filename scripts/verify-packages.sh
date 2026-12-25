@@ -2,9 +2,9 @@
 # 指定したホストの同梱版を一時ディレクトリでビルドし、内容を検査する。
 set -eu
 cd "$(dirname "$0")/.."
-cargo build --release --locked -p velix-cli
-cli="${CARGO_TARGET_DIR:-target}/release/velix"
-work=$(mktemp -d "${TMPDIR:-/tmp}/velix-check.XXXXXXXX")
+cargo build --release --locked -p ruvo-cli
+cli="${CARGO_TARGET_DIR:-target}/release/ruvo"
+work=$(mktemp -d "${TMPDIR:-/tmp}/ruvo-check.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 app="$work/example"
 "$cli" create "$app"
@@ -36,27 +36,27 @@ android_build_tools() {
 for platform in "$@"; do
 	"$cli" setup "$platform"
 	"$cli" cache "$platform" --verify
-	"$cli" build "$platform" --root "$app" --optimize "${VELIX_OPTIMIZE:-balanced}"
+	"$cli" build "$platform" --root "$app" --optimize "${RUVO_OPTIMIZE:-balanced}"
 	output="$app/dist/$platform"
 	case "$platform" in
 		web)
 			node --experimental-strip-types scripts/verify-web.ts "$output"
 			;;
 		macos|ios)
-			codesign --verify --strict "$output/Velix.app"
-			dir="$output/Velix.app"
+			codesign --verify --strict "$output/Ruvo.app"
+			dir="$output/Ruvo.app"
 			if [ "$platform" = macos ]; then dir="$dir/Contents/Resources"; fi
 			test -s "$dir/application.js"
 			test -s "$dir/resources.json"
-			node --experimental-strip-types scripts/verify-runtime.ts "$output/Velix.app" base
+			node --experimental-strip-types scripts/verify-runtime.ts "$output/Ruvo.app" base
 			;;
 		android)
 			tools=$(android_build_tools)
-			apk="$output/Velix.apk"
+			apk="$output/Ruvo.apk"
 			"$tools/apksigner" verify "$apk"
 			"$tools/zipalign" -c -P 16 4 "$apk"
 			"$tools/aapt2" dump badging "$apk" >"$work/badging"
-			grep -q "^package: name='dev.velix.app.local'" "$work/badging"
+			grep -q "^package: name='dev.ruvo.app.local'" "$work/badging"
 			if grep -Eq "android.permission.INTERNET|android.permission.VIBRATE|android.permission.CAMERA|android.permission.ACCESS_.*LOCATION|android.permission.POST_NOTIFICATIONS|application-debuggable" "$work/badging"; then
 				echo "開発設定が APK に含まれています" >&2
 				exit 1
@@ -64,7 +64,7 @@ for platform in "$@"; do
 			unzip -tq "$apk" assets/application.js assets/resources.json classes.dex
 			unzip -q "$apk" 'assets/*' 'lib/*' classes.dex -d "$work/android"
 			node --experimental-strip-types scripts/verify-runtime.ts "$work/android" base
-			if [ "${VELIX_OPTIMIZE:-balanced}" = size ]; then
+			if [ "${RUVO_OPTIMIZE:-balanced}" = size ]; then
 				node --experimental-strip-types scripts/verify-android-location.ts "$cli" "$tools"
 			fi
 			;;

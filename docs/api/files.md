@@ -1,6 +1,6 @@
 # アプリにテキストファイルを残す
 
-下書きや読書メモを一件ずつ保存するには、`velix/device` の `FileSystem` を使います。小さな配色や動作の設定には [Storage](storage.md) があります。**どちらもアプリ側で暗号化しません。パスワードや認証情報、機密情報は保存しないでください。**
+下書きや読書メモを一件ずつ保存するには、`ruvo/device` の `FileSystem` を使います。小さな配色や動作の設定には [Storage](storage.md) があります。**どちらもアプリ側で暗号化しません。パスワードや認証情報、機密情報は保存しないでください。**
 
 ## 最小の例
 
@@ -8,8 +8,8 @@
 
 ```tsx
 /** アプリ専用の下書きを保存してから、読み取った本文を表示する。 */
-import { Button, Text, View, state } from "velix";
-import { DeviceError, FileSystem, Platform, createMemoryFileSystem } from "velix/device";
+import { Button, Text, View, state } from "ruvo";
+import { DeviceError, FileSystem, Platform, createMemoryFileSystem } from "ruvo/device";
 
 const files = Platform.is("headless") ? createMemoryFileSystem() : FileSystem;
 
@@ -45,7 +45,7 @@ export default function App() {
 
 ## 使える操作
 
-`velix/files` からも同じ `FileSystem` と型 `TextFileSystem`、`WriteOptions`、`DeviceTask`、`DeviceErrorCode` を読み込めます。
+`ruvo/files` からも同じ `FileSystem` と型 `TextFileSystem`、`WriteOptions`、`DeviceTask`、`DeviceErrorCode` を読み込めます。
 
 | 操作 | 戻り値 | 動作 |
 |---|---|---|

@@ -1,8 +1,8 @@
 /**
- * OS 固有の機能 (velix/native) の検証で共通の、代役のホスト。OS には触れない。
+ * OS 固有の機能 (ruvo/native) の検証で共通の、代役のホスト。OS には触れない。
  * SDK が送る ["service", id, "native", module, method, args] を記録し、answer の値を返す。
  */
-import { runtime } from "../../packages/velix/src/runtime.ts";
+import { runtime } from "../../packages/ruvo/src/runtime.ts";
 
 /** 記録した一回の呼び出し。args は JSON を読んだ値。 */
 export type NativeCall = { module: string; method: string; args: any };
@@ -19,7 +19,7 @@ export type NativeHost = {
 	reset(): void;
 };
 
-/** 代役のホストを globalThis.__velix に置く。modules は使える機能の名前。 */
+/** 代役のホストを globalThis.__ruvo に置く。modules は使える機能の名前。 */
 export function installNativeHost(modules: string[], answer: Answer): NativeHost {
 	const calls: NativeCall[] = [];
 	const engine: any = {
@@ -48,7 +48,7 @@ export function installNativeHost(modules: string[], answer: Answer): NativeHost
 		},
 	};
 
-	(globalThis as any).__velix = engine;
+	(globalThis as any).__ruvo = engine;
 	return {
 		calls,
 		emit(module, name, data) {

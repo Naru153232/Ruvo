@@ -1,10 +1,10 @@
 /**
- * 連絡先 (velix/contacts) の SDK を代役のホストで検証する。OS の連絡先には触れない。
+ * 連絡先 (ruvo/contacts) の SDK を代役のホストで検証する。OS の連絡先には触れない。
  * 実行例: node --experimental-strip-types scripts/verify-contacts.ts
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Contacts } from "../packages/velix/src/contacts.ts";
+import { Contacts } from "../packages/ruvo/src/contacts.ts";
 
 const sample = { id: "c1", givenName: "花子", familyName: "山田", phones: [{ label: "携帯", value: "090-0000-0000" }] };
 const host = installNativeHost(["contacts"], (call) => {
