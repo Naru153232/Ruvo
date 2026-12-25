@@ -9,7 +9,9 @@ use std::process::{Child, Command, Stdio};
 use anyhow::{Context, Result, bail, ensure};
 use ruvo_compiler::Compiler;
 
+/// 雛形の画面。表示言語に合わせて選ぶ。
 const APP: &str = include_str!("../template/App.tsx");
+const APP_JAPANESE: &str = include_str!("../template/App.ja.tsx");
 /// 作成したアプリで AI と人が読む書き方の早見表。
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 const DECLARATIONS: &str = include_str!("../../../examples/counter/src/ruvo.d.ts");
@@ -80,6 +82,24 @@ pub fn init(root: &Path, source: &Path) -> Result<()> {
 	populate(&root, name, source)
 }
 
+/// 雛形の CSS のコメントを英語にする。スタイルは言語で変わらない。
+fn english_css() -> String {
+	[
+		(
+			"最初の画面のスタイル。明るい配色と暗い配色の両方に対応する。",
+			"Styles of the first screen, for both light and dark color schemes.",
+		),
+		(
+			"横向きの低い画面では、縦の大きさを詰める。",
+			"On short landscape screens, take less vertical space.",
+		),
+	]
+	.into_iter()
+	.fold(CSS.to_owned(), |css, (japanese, english)| {
+		css.replace(japanese, english)
+	})
+}
+
 /// 新しいプロジェクトのアプリと npm パッケージ `ruvo` の依存を同じ版で生成する。
 fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	fs::create_dir(root.join("src"))?;
@@ -90,12 +110,18 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		env!("CARGO_PKG_VERSION")
 	);
 
+	// 画面の文言とコメントは、CLI の表示言語に合わせる。
+	let (app, css) = match language::current() {
+		Language::English => (APP, english_css()),
+		Language::Japanese => (APP_JAPANESE, CSS.to_owned()),
+	};
+
 	// リポジトリ内の文書への相対リンクは、作成先では辿れないため文字だけにする。
 	let guide = GUIDE.replace("[CSS 対応表](css-compatibility.md)", "Ruvo の CSS 対応表");
 
 	for (file, text) in [
-		("src/App.tsx", APP),
-		("src/App.css", CSS),
+		("src/App.tsx", app),
+		("src/App.css", css.as_str()),
 		("src/ruvo.d.ts", DECLARATIONS),
 		("AGENTS.md", guide.as_str()),
 		("tsconfig.json", config.as_str()),

@@ -8,7 +8,8 @@ import { join } from "node:path";
 
 /** 指定のフォルダーで `ruvo` を実行し、失敗を例外にする。 */
 function ruvo(cwd: string, ...args: string[]): void {
-	const result = spawnSync("ruvo", args, { cwd, stdio: "inherit" });
+	const env = { ...process.env, RUVO_LANG: "ja" };
+	const result = spawnSync("ruvo", args, { cwd, env, stdio: "inherit" });
 
 	if (result.status !== 0) {
 		throw new Error(`ruvo ${args.join(" ")} が失敗しました`);
