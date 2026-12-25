@@ -14,7 +14,6 @@ const APP: &str = include_str!("../template/App.tsx");
 const APP_JAPANESE: &str = include_str!("../template/App.ja.tsx");
 /// 作成したアプリで AI と人が読む書き方の早見表。
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
-const DECLARATIONS: &str = include_str!("../../../examples/counter/src/ruvo.d.ts");
 const CSS: &str = include_str!("../template/App.css");
 const CONFIG: &str = include_str!("../../../examples/counter/tsconfig.json");
 /// アプリ内で SDK を置く場所。
@@ -122,7 +121,6 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	for (file, text) in [
 		("src/App.tsx", app),
 		("src/App.css", css.as_str()),
-		("src/ruvo.d.ts", DECLARATIONS),
 		("AGENTS.md", guide.as_str()),
 		("tsconfig.json", config.as_str()),
 		("package.json", package.as_str()),
@@ -354,6 +352,12 @@ fn write_sdk(root: &Path, relative: &str) -> Result<()> {
 	fs::write(
 		sources.join("config.ts"),
 		include_str!("../../../packages/ruvo/src/config.ts"),
+	)?;
+
+	// 型だけのファイルは変換の対象ではないので、SDK_SOURCES に含まれない。
+	fs::write(
+		sources.join("env.d.ts"),
+		include_str!("../../../packages/ruvo/src/env.d.ts"),
 	)?;
 
 	for (_, file, text) in ruvo_compiler::SDK_SOURCES {
