@@ -280,6 +280,14 @@ pub struct InheritedStyle {
 	pub no_select: bool,
 	pub vars: Vars,
 	pub scale: TextScale,
+	/// OSの文字サイズの倍率の上限。`None` は上限なし。0 は設定を反映せず、常に 1 倍。
+	pub max_scale: Option<f32>,
+	/// 選んだ範囲の背景の色。`None` は標準の色。
+	pub selection_color: Option<Color>,
+	/// `caret-color`。`None` は文字の色。
+	pub caret_color: Option<Color>,
+	/// 入力欄の案内の文字の色。`None` は文字の色を薄くする。
+	pub placeholder_color: Option<Color>,
 }
 
 /// OSの文字サイズの設定。CSSの長さには影響させず、文字を並べるときにだけ掛ける。
@@ -318,6 +326,8 @@ impl PartialEq for InheritedStyle {
 			&& self.hidden == other.hidden
 			&& self.no_pointer == other.no_pointer
 			&& self.no_select == other.no_select
+			&& self.caret_color == other.caret_color
+			&& self.placeholder_color == other.placeholder_color
 			&& (Rc::ptr_eq(&self.vars, &other.vars) || self.vars == other.vars)
 	}
 }
@@ -338,6 +348,10 @@ impl InheritedStyle {
 			no_pointer: _,
 			no_select: _,
 			vars: _,
+			max_scale,
+			selection_color,
+			caret_color: _,
+			placeholder_color: _,
 		} = self;
 		let TextStyle {
 			family,
@@ -356,6 +370,9 @@ impl InheritedStyle {
 			&& *rtl == other.rtl
 			&& *white_space == other.white_space
 			&& *scale == other.scale
+			&& *max_scale == other.max_scale
+			// 段落は、部分ごとの選択の色を作るときに持つ。
+			&& *selection_color == other.selection_color
 			&& *family == other.font.family
 			&& *size == other.font.size
 			&& *weight == other.font.weight
@@ -378,6 +395,12 @@ impl InheritedStyle {
 	/// OSの設定を掛けた、実際に並べる文字の書式を返す。
 	pub fn scaled_font(&self) -> TextStyle {
 		let scale = self.scale.factor();
+		let scale = match self.max_scale {
+			// 1 未満の OS の設定も反映しない。
+			Some(0.0) => 1.0,
+			Some(max) => scale.min(max),
+			None => scale,
+		};
 		let mut font = self.font.clone();
 
 		font.size *= scale;
@@ -429,6 +452,8 @@ pub struct PaintStyle {
 	/// 祖先に関係なく、すべての要素の手前に出すか。SDK の重ねる部品だけが使う。
 	pub top_layer: bool,
 	pub ellipsis: bool,
+	/// `line-clamp` の行数と、切った行の末尾に「…」を付けるか。
+	pub line_clamp: Option<(u32, bool)>,
 	pub object_fit: ObjectFit,
 	/// 画像の透けていない部分を塗る色。`None` は画像の色のまま。
 	pub tint_color: Option<Color>,
@@ -679,6 +704,7 @@ impl Default for PaintStyle {
 			z_index: None,
 			top_layer: false,
 			ellipsis: false,
+			line_clamp: None,
 			object_fit: ObjectFit::Fill,
 			tint_color: None,
 		}

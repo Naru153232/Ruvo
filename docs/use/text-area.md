@@ -1,6 +1,6 @@
 # TextArea
 
-複数行の入力欄です。`value` と `onChange` の使い方は `Input` と同じで、改行は `\n` です。
+複数行の入力欄です。改行は `\n` です。
 
 ```tsx
 import { TextArea, state } from "ruvo";
@@ -11,16 +11,31 @@ const memo = state("");
 	value={memo.value}
 	rows={4}
 	placeholder="メモ"
-	onChange={(event) => (memo.value = event.value)}
+	onChangeText={(text) => (memo.value = text)}
 />;
 ```
 
-- `rows` は初めの高さの行数です。省略すると 2 です。
-- `placeholder`、`disabled`、`aria-label` を指定できます。`type` はありません。
-- 中身がはみ出すと欄の中でスクロールし、`onScroll` が届きます。
+[Input の props](input.md) を `type` のほかすべて使えます。中身がはみ出すと欄の中でスクロールし、`onScroll` が届きます。
 
-## 入力の制限と最初のフォーカス
+## Props
 
-- `autoFocus` は、表示したときにフォーカスを移します。
-- `readOnly` は、利用者が文字を変えられなくします。選択とコピーはできます。画面のキーボードは出ることがあります。
-- `maxLength` は、利用者が入力できる長さの上限です。HTML と同じく UTF-16 の単位で数え、絵文字などの途中では切りません。日本語などの変換中は超えることがあり、確定するときに切り詰めます。アプリが `value` に入れた長い文字は切り詰めません。
+### `numberOfLines`
+
+`rows` の React Native の名前です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | 2 | すべて |
+
+### `rows`
+
+初めの高さの行数です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | 2 | すべて |
+
+## React Native との違い
+
+- `submitBehavior` を省略すると、確定キーは改行を入れます。
+- ほかは [Input](input.md) の「React Native との違い」と同じです。

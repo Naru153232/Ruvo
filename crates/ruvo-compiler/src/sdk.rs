@@ -423,6 +423,21 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/jsx-runtime.ts"),
 	),
 	(
+		"ruvo/section-list",
+		"section-list.ts",
+		include_str!("../../../packages/ruvo/src/section-list.ts"),
+	),
+	(
+		"ruvo/pressable",
+		"pressable.ts",
+		include_str!("../../../packages/ruvo/src/pressable.ts"),
+	),
+	(
+		"ruvo/pan-responder",
+		"pan-responder.ts",
+		include_str!("../../../packages/ruvo/src/pan-responder.ts"),
+	),
+	(
 		"ruvo/image",
 		"image.ts",
 		include_str!("../../../packages/ruvo/src/image.ts"),
@@ -623,6 +638,9 @@ fn implementation(
 		("ruvo", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => {
 			Some("ruvo/feedback")
 		}
+		("ruvo", "SectionList") => Some("ruvo/section-list"),
+		("ruvo", "Pressable") => Some("ruvo/pressable"),
+		("ruvo", "PanResponder") => Some("ruvo/pan-responder"),
 		("ruvo", "GlassPanel") => Some("ruvo/glass-panel"),
 		("ruvo", "BottomTab") => Some("ruvo/bottom-tab"),
 		("ruvo", "Tab") => Some("ruvo/tab"),

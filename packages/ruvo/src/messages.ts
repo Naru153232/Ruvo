@@ -71,9 +71,17 @@ const MESSAGES = {
 		"ruvo: style が currency のときは currency を指定してください",
 		"ruvo: currency is required when style is currency",
 	],
-	"layout.columns": [
-		"ruvo: Grid の columns には 1 以上の整数か文字列を指定してください",
-		"ruvo: Grid columns must be an integer of 1 or more, or a string",
+	"layout.tracks": [
+		"ruvo: Grid の {} には 1 以上の整数か文字列を指定してください",
+		"ruvo: Grid {} must be an integer of 1 or more, or a string",
+	],
+	"list.columns": [
+		"ruvo: numColumns には 1 以上の整数を指定してください",
+		"ruvo: numColumns must be an integer of 1 or more",
+	],
+	"list.horizontal_columns": [
+		"ruvo: 横向きの VirtualList には numColumns を指定できません",
+		"ruvo: a horizontal VirtualList cannot use numColumns",
 	],
 	"list.size": [
 		"ruvo: VirtualList の行の大きさには 0 より大きい数を指定してください",

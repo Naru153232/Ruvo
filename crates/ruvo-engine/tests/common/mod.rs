@@ -229,6 +229,12 @@ impl TextSystem for TestText {
 			lines.push(text.len()..text.len());
 		}
 
+		lines.truncate(
+			paragraph
+				.max_lines
+				.map_or(usize::MAX, |lines| lines as usize),
+		);
+
 		let mut end = 0;
 		let styles = paragraph.spans.iter().map(|span| {
 			end += span.text.len();

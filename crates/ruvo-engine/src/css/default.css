@@ -115,6 +115,19 @@ textarea:focus {
 	flex-direction: row;
 }
 
+.ruvo-horizontal > .ruvo-virtual-list-row {
+	flex-direction: row;
+}
+
+.ruvo-list-columns {
+	flex-direction: row;
+}
+
+.ruvo-list-cell {
+	flex: 1;
+	min-width: 0;
+}
+
 .ruvo-center-content {
 	margin: auto;
 }
@@ -125,7 +138,8 @@ textarea:focus {
 	z-index: 1;
 }
 
-.ruvo-horizontal .ruvo-sticky-header {
+.ruvo-horizontal > .ruvo-sticky-header,
+.ruvo-horizontal > .ruvo-scroll-content > .ruvo-sticky-header {
 	top: auto;
 	left: 0;
 }
@@ -182,7 +196,12 @@ textarea:focus {
 
 /* 幅の指定は、上の一括指定より後に置く。 */
 .ruvo-keyboard-avoiding {
-	border-bottom-width: env(keyboard-inset-height) !important;
+	border-bottom-width: var(--ruvo-keyboard-space, env(keyboard-inset-height)) !important;
+}
+
+/* `behavior="position"` は、大きさを変えずに中身ごと上へ動かす。 */
+.ruvo-keyboard-lifting {
+	translate: 0 calc(0px - var(--ruvo-keyboard-space, env(keyboard-inset-height))) !important;
 }
 
 /* 外側がキーボードを避けたときは、内側で重ねて空けない。 */
@@ -258,13 +277,22 @@ textarea:focus {
 	flex-shrink: 0;
 	/* 中央寄せの親でも、線の長さを保つ。 */
 	align-self: stretch;
-	height: 1px;
+	height: var(--ruvo-divider-thickness, 1px);
+	margin: 0 var(--ruvo-divider-inset, 0);
 	background-color: #d1d5db;
 }
 
-.ruvo-row > .ruvo-divider {
-	width: 1px;
+.ruvo-row > .ruvo-divider,
+.ruvo-divider-vertical {
+	width: var(--ruvo-divider-thickness, 1px);
 	height: auto;
+	margin: var(--ruvo-divider-inset, 0) 0;
+}
+
+.ruvo-row > .ruvo-divider-horizontal {
+	width: auto;
+	height: var(--ruvo-divider-thickness, 1px);
+	margin: 0 var(--ruvo-divider-inset, 0);
 }
 
 /* SDK の部品(packages/ruvo/src/controls.ts)が付けるクラス。 */

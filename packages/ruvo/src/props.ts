@@ -33,9 +33,12 @@ const SHORTHANDS = ["center", "gap", "padding", "size", "weight"];
 
 /** 関数は送れないので、受け取る関数があることだけを Engine に知らせる属性。 */
 const LISTENED = new Set([
+	"onAccessibilityEscape",
+	"onAccessibilityTap",
 	"onHoverIn",
 	"onHoverOut",
 	"onLayout",
+	"onMagicTap",
 	"onMoveShouldSetResponder",
 	"onMoveShouldSetResponderCapture",
 	"onPointerEnter",
@@ -68,6 +71,10 @@ const ROLES: Record<string, string> = {
 	image: "img",
 	imagebutton: "button",
 	keyboardkey: "button",
+	menubar: "menu",
+	summary: "group",
+	tabbar: "tablist",
+	timer: "group",
 	togglebutton: "button",
 };
 
@@ -89,7 +96,6 @@ const SAME: Record<string, string> = {
 	accessibilityElementsHidden: "aria-hidden",
 	accessibilityHint: "aria-description",
 	accessibilityLabel: "aria-label",
-	accessibilityLabelledBy: "aria-labelledby",
 	accessibilityLanguage: "lang",
 	accessibilityViewIsModal: "aria-modal",
 	nativeID: "id",
@@ -100,6 +106,8 @@ type Props = Record<string, any>;
 /** 値の形も変える属性。`set` は、まだ指定のない名前だけに入れる。 */
 const CONVERTED: Record<string, (value: any, set: (name: string, value: unknown) => void) => void> = {
 	accessibilityActions: (value, set) => set("accessibilityActions", value && JSON.stringify(value)),
+	accessibilityLabelledBy: (value, set) =>
+		set("aria-labelledby", Array.isArray(value) ? value.join(" ") : value),
 	accessibilityLiveRegion: (value, set) => set("aria-live", value === "none" ? "off" : value),
 	accessibilityOrder: (value, set) => set("accessibilityOrder", value && JSON.stringify(value)),
 	accessibilityRole: (value, set) => set("role", ROLES[value] ?? value),
@@ -195,6 +203,13 @@ function propValue(name: string, value: unknown): PropValue {
 
 	if (LISTENED.has(name)) {
 		return typeof value === "function" ? true : null;
+	}
+
+	// `Input` の選択範囲は、`"開始,終了"` の形で送る。
+	if (name === "selection" && typeof value === "object") {
+		const { start, end = start } = value as { start: number; end?: number };
+
+		return `${start},${end}`;
 	}
 
 	// npm の部品が渡す関数や ref は、Engine では使えない。

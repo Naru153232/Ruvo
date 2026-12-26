@@ -157,5 +157,6 @@ fn paragraph(message: &str) -> Paragraph {
 		align: TextAlign::Start,
 		wrap: true,
 		ellipsis: false,
+		max_lines: None,
 	}
 }

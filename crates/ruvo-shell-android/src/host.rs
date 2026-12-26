@@ -700,6 +700,11 @@ impl Host {
 		self.engine.accessibility_adjust(node, increase)
 	}
 
+	/// アプリが用意した支援技術の操作を伝え、受け取ったかを返す。
+	pub fn accessibility_action(&mut self, node: u64, name: &str) -> bool {
+		self.engine.accessibility_action(node, name)
+	}
+
 	/// 画面の代わりに表示する説明を返す。
 	pub fn status(&self) -> Option<&str> {
 		self.status.as_deref()
