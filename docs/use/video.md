@@ -1,6 +1,6 @@
 # 動画を再生する
 
-`ruvo/video` の `Video` 部品は、同梱した mp4 か https の動画を、画面の中の要素の位置に表示します。iOS、Android、macOS、Web に対応します。再生は [音声](audio.md) と同じ仕組みを使い、映像は各 OS の再生表示を描画面の上に重ねます。
+`ruvo/video` の `Video` 部品は、同梱した mp4 か https の動画を、画面の中の要素の位置に表示します。iOS、Android、macOS、Windows、Web に対応します。再生は [音声](audio.md) と同じ仕組みを使い、映像は各 OS の再生表示を描画面の上に重ねます。
 
 ## 最小の例
 
@@ -25,7 +25,7 @@ export default function App() {
 
 ## Props
 
-[View の props](view.md) も使えます(子は置けません)。「すべて」は、動画に対応する iOS、Android、macOS、Web です。
+[View の props](view.md) も使えます(子は置けません)。「すべて」は、動画に対応する iOS、Android、macOS、Windows、Web です。
 
 ### `autoPlay`
 
@@ -180,7 +180,8 @@ Video は React Native の本体にはありません。`react-native-video` の
 - 画面から外れたり、スクロールで隠れたり、後から描く固定の要素（Modal など）に重なったりした部分は表示しません。動画の上に Ruvo の要素を重ねて描くことはできません。
 - 音を出す動画の自動再生は、ブラウザが利用者の操作まで断ることがあります。そのときは `onError` に `blocked` が届きます。`muted` にすると断られにくくなります。
 - iOS と Android では、アプリが背面に移ると止まり、前面に戻ると再開します。
-- `isVideoAvailable()` は、その環境で再生できるかを返します。Linux、Windows、headless は `false` です。
+- `isVideoAvailable()` は、その環境で再生できるかを返します。Linux と headless は `false` です。
+- Windows は OS の Media Foundation で再生します。使える形式は OS に入っているものです。Media Foundation を含まない Windows N では、OS の「メディア機能パック」を入れるまで `isVideoAvailable()` が `false` になります。最小化しても再生を続けます。
 - 動画を使うアプリにだけ、再生の処理と Android の通信の権限が入ります。
 
-確かめるスクリプトは `scripts/verify-video.ts` です。ビルド、テスト、再生の確認はまだ行っていません。
+確かめるスクリプトは `scripts/verify-video.ts` と、Windows の再生を調べる `scripts/verify-video-desktop.ts` です。Windows はコンパイルの確認だけを行い、再生と画面は未確認です。ほかの OS も、再生の確認はまだ行っていません。

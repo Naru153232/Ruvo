@@ -8,7 +8,7 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "native", "network", "websocket", "picker", "photos", "notifications", "svg", "ruvo-desktop/development"]
+development = ["storage", "files", "native", "network", "websocket", "picker", "photos", "notifications", "audio", "video", "svg", "ruvo-desktop/development"]
 packaged = []
 # アプリの C++ のコードと、バックグラウンド処理。
 native = ["ruvo-desktop/native"]
@@ -17,6 +17,11 @@ websocket = ["native", "ruvo-desktop/websocket"]
 picker = ["native", "ruvo-desktop/picker"]
 photos = ["picker", "ruvo-desktop/photos"]
 notifications = ["native", "ruvo-desktop/notifications"]
+# 音声と動画の再生。どちらも Media Foundation を使う。
+audio = ["media", "ruvo-desktop/audio"]
+video = ["media", "ruvo-desktop/video"]
+# 上の2つに共通する処理。直接は選ばない。
+media = ["ruvo-desktop/media", "windows/Win32_Media_MediaFoundation"]
 storage = ["ruvo-desktop/storage"]
 files = ["ruvo-desktop/files"]
 # SVG の素材を含むアプリだけに入れる。

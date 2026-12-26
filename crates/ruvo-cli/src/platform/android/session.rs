@@ -55,20 +55,29 @@ pub fn launch(
 		String::from_utf8_lossy(&installed.stderr).trim()
 	);
 	device.read(&["shell", "am", "force-stop", ID])?;
-	// 開発用アプリは全プロジェクトで共用するので、前に許した位置を引き継がない。
-	let location = "android.permission.ACCESS_COARSE_LOCATION";
+	// 開発用アプリは全プロジェクトで共用するので、前に許した位置などを引き継がない。
+	for permission in [
+		"ACCESS_COARSE_LOCATION",
+		"READ_CONTACTS",
+		"WRITE_CONTACTS",
+		"READ_CALENDAR",
+		"WRITE_CALENDAR",
+	] {
+		let permission = format!("android.permission.{permission}");
 
-	device.read(&["shell", "pm", "revoke", ID, location])?;
-	// 拒否の記録も消す。古い端末にはこの命令がないので、失敗は無視する。
-	let _ = device.read(&[
-		"shell",
-		"pm",
-		"clear-permission-flags",
-		ID,
-		location,
-		"user-set",
-		"user-fixed",
-	]);
+		device.read(&["shell", "pm", "revoke", ID, &permission])?;
+		// 拒否の記録も消す。古い端末にはこの命令がないので、失敗は無視する。
+		let _ = device.read(&[
+			"shell",
+			"pm",
+			"clear-permission-flags",
+			ID,
+			&permission,
+			"user-set",
+			"user-fixed",
+		]);
+	}
+
 	device.read(&["reverse", "--no-rebind", &endpoint, &endpoint])?;
 	let session = AndroidSession {
 		device,

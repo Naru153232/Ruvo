@@ -58,6 +58,8 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 			motion: requested.motion,
 			system: requested.system,
 			background: requested.background,
+			contacts: requested.contacts,
+			calendar: requested.calendar,
 			..Default::default()
 		},
 		_ => Default::default(),
@@ -114,8 +116,16 @@ impl Build {
 					"ios" | "macos" | "android" | "linux" | "windows"
 				),
 			clipboard: requested.clipboard && matches!(self.platform, "ios" | "macos" | "android"),
-			audio: requested.audio && matches!(self.platform, "ios" | "android" | "macos" | "web"),
-			video: requested.video && matches!(self.platform, "ios" | "android" | "macos" | "web"),
+			audio: requested.audio
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows" | "web"
+				),
+			video: requested.video
+				&& matches!(
+					self.platform,
+					"ios" | "android" | "macos" | "linux" | "windows" | "web"
+				),
 			svg: requested.svg
 				&& matches!(
 					self.platform,

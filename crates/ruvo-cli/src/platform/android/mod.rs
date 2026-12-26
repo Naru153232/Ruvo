@@ -211,7 +211,7 @@ fn add_permissions(manifest: &mut String, names: &[impl std::fmt::Display]) {
 	}
 }
 
-/// センサーと端末の状態を使うアプリに要る権限。
+/// 端末の状態、予約、連絡先などを使うアプリに要る権限。
 fn device_permissions(used: ruvo_compiler::NativeModules) -> String {
 	let mut names = Vec::new();
 
@@ -226,6 +226,14 @@ fn device_permissions(used: ruvo_compiler::NativeModules) -> String {
 
 	if used.motion {
 		names.push("ACTIVITY_RECOGNITION");
+	}
+
+	if used.contacts {
+		names.extend(["READ_CONTACTS", "WRITE_CONTACTS"]);
+	}
+
+	if used.calendar {
+		names.extend(["READ_CALENDAR", "WRITE_CALENDAR"]);
 	}
 
 	names
@@ -304,6 +312,8 @@ impl Driver for Android {
 				photos: features.native.photos,
 				device: features.native.motion || features.native.system,
 				background: features.native.background,
+				contacts: features.native.contacts,
+				calendar: features.native.calendar,
 			},
 		)?)
 	}
