@@ -1,6 +1,7 @@
 //! Engine が持つ内容と、前回送った内容との差分。
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use ruvo_protocol::{Asset, Module, Style};
 
@@ -15,7 +16,7 @@ pub(crate) struct State {
 	pub sdk: Vec<&'static Module>,
 	pub modules: Vec<Module>,
 	pub styles: Vec<Style>,
-	pub assets: Vec<Asset>,
+	pub assets: Vec<Arc<Asset>>,
 }
 
 impl State {
@@ -75,11 +76,64 @@ fn changed_styles(before: &[Style], now: &[Style]) -> Vec<Style> {
 }
 
 /// 新しい asset と、中身が変わった asset。
-fn changed_assets(before: &[Asset], now: &[Asset]) -> Vec<Asset> {
-	let old: HashMap<&str, &Asset> = before.iter().map(|a| (a.id.as_str(), a)).collect();
+fn changed_assets(before: &[Arc<Asset>], now: &[Arc<Asset>]) -> Vec<Asset> {
+	let old: HashMap<_, _> = before.iter().map(|a| (a.id.as_str(), a)).collect();
 
 	now.iter()
-		.filter(|asset| old.get(asset.id.as_str()) != Some(asset))
-		.cloned()
+		.filter(|asset| {
+			old.get(asset.id.as_str())
+				.is_none_or(|prev| !Arc::ptr_eq(prev, asset) && prev.data != asset.data)
+		})
+		.map(|asset| (**asset).clone())
 		.collect()
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::Compiler;
+	use std::fs;
+
+	/// 記述だけの変更では素材を共有し、変換失敗後にも直前の内容を送れる。
+	#[test]
+	fn assets_are_shared_until_replaced() {
+		let dir = tempfile::tempdir().unwrap();
+		let main = dir.path().join("entry.ts");
+		let image = dir.path().join("pic.png");
+		let source = "import pic from './pic.png'; export default pic;";
+
+		fs::write(&main, source).unwrap();
+		fs::write(&image, b"first").unwrap();
+		let mut compiler = Compiler::new(dir.path(), "entry.ts");
+		let first = compiler.build_all().unwrap().assets;
+		let original = compiler.assets["pic.png"].clone();
+
+		fs::write(&main, format!("{source} // edit")).unwrap();
+		let edit = compiler.apply_changes(std::slice::from_ref(&main)).unwrap();
+
+		assert!(edit.assets.is_empty());
+		assert!(Arc::ptr_eq(
+			&original,
+			&compiler.sent.as_ref().unwrap().assets[0]
+		));
+		assert!(
+			compiler
+				.apply_changes(std::slice::from_ref(&image))
+				.unwrap()
+				.assets
+				.is_empty()
+		);
+
+		fs::write(&image, b"next").unwrap();
+		fs::write(&main, "export default (").unwrap();
+		assert!(compiler.apply_changes(&[main.clone(), image]).is_err());
+		assert_eq!(compiler.snapshot().unwrap().assets, first);
+
+		fs::write(&main, source).unwrap();
+		let fixed = compiler.apply_changes(&[main]).unwrap();
+
+		assert_eq!(fixed.assets.len(), 1);
+		assert_eq!(fixed.assets[0].data, b"next");
+		assert_eq!(Arc::strong_count(&original), 1);
+	}
 }
