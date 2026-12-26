@@ -196,7 +196,12 @@ textarea:focus {
 
 /* 幅の指定は、上の一括指定より後に置く。 */
 .ruvo-keyboard-avoiding {
-	border-bottom-width: env(keyboard-inset-height) !important;
+	border-bottom-width: var(--ruvo-keyboard-space, env(keyboard-inset-height)) !important;
+}
+
+/* `behavior="position"` は、大きさを変えずに中身ごと上へ動かす。 */
+.ruvo-keyboard-lifting {
+	translate: 0 calc(0px - var(--ruvo-keyboard-space, env(keyboard-inset-height))) !important;
 }
 
 /* 外側がキーボードを避けたときは、内側で重ねて空けない。 */

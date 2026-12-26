@@ -101,7 +101,7 @@ export default function App(): JSXElement {
 | `useResource(load, deps)` | `{ data, error, loading, reload, read }`。`read()` は下の部品で呼ぶと `Suspense` が待つ |
 | `createResource(load)` | `read(key)` `preload(key)` `reload(key)` `remove(key)`。ファイルの直下で作る |
 | `lazy(() => import("./X"))` | 遅延読み込みの部品。`preload()`。`Suspense` で囲む。ファイルの直下で作る |
-| `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `submit` |
+| `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `setValues` `setError` `touched` `field(name)` `submit` |
 | `createI18n` `localeDirection` `createTheme` | 多言語(複数形、`i18n.direction`、言語のタグから書く向きを返す `localeDirection(locale)`、`formatNumber` / `formatCurrency` / `formatDate`)、配色。`createTheme` はファイルの直下で作る |
 | `showToast` `alertDialog` `confirmDialog` | 通知（`position`）と確認（`cancelable` `destructive`） |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
