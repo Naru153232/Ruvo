@@ -107,6 +107,11 @@ export interface Config {
 	 * Router の `linkPrefixes` にも同じ値を指定する。
 	 */
 	links?: readonly string[];
+	/**
+	 * アプリに入れてよい設定の名前。`RUVO_PUBLIC_` で始まる名前だけを書ける。
+	 * `import.meta.env.名前` で読む。値はアプリを持つ人なら読めるので、秘密の値は書かない。
+	 */
+	publicEnv?: readonly `RUVO_PUBLIC_${string}`[];
 	/** ストアに送る版の通し番号。提出のたびに増やす。省略時は 1。 */
 	buildNumber?: number;
 	/** 配布用の署名の指定。合言葉は書かず、環境変数で渡す。 */

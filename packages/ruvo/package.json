@@ -22,6 +22,10 @@
 		"./bin/ruvo.mjs": "./bin/ruvo.mjs",
 		"./package.json": "./package.json",
 		".": "./src/index.ts",
+		"./clock": {
+			"node": "./src/clock-node.d.ts",
+			"default": "./src/clock.d.ts"
+		},
 		"./animation": "./src/animation.ts",
 		"./config": "./src/config.ts",
 		"./core": "./src/core.ts",

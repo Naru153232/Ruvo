@@ -208,7 +208,13 @@ impl crate::Compiler {
 
 		self.scripts.remove(id);
 
-		let script = load_script(&self.root, &self.entry, self.cache.as_ref(), id)?;
+		let script = load_script(
+			&self.root,
+			&self.entry,
+			self.cache.as_ref(),
+			&self.public_env,
+			id,
+		)?;
 
 		self.scripts.insert(id.to_string(), script);
 		Ok(())
@@ -221,6 +227,7 @@ pub(crate) fn load_script(
 	root: &Path,
 	entry: &str,
 	cache: Option<&Store>,
+	env: &crate::PublicEnv,
 	id: &str,
 ) -> Result<Script, Vec<crate::Diagnostic>> {
 	// ネイティブコードは宣言を読むだけで済むため保存しない。
@@ -250,9 +257,10 @@ pub(crate) fn load_script(
 		return Ok(script);
 	}
 
-	let script = crate::script::compile_as(root, id, &source, entry)?;
+	let script = crate::script::compile_as(root, id, &source, entry, env)?;
 
-	if let Some(store) = store {
+	// 公開値を埋め込んだ結果は保存しない。値を変えた後に古い値が残らないようにする。
+	if let Some(store) = store.filter(|_| !script.uses_public_env) {
 		store.save(id, entry, &source, &script);
 	}
 

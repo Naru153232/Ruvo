@@ -551,7 +551,6 @@ size limits such as min-width	حدود الحجم مثل min-width
 Missing separator	فاصل مفقود
 Ended in the middle of {}	انتهى في منتصف {}
 There is extra data	توجد بيانات زائدة
-Updated ruvo to the latest SDK	حُدّث ruvo إلى أحدث SDK
 Installing the dependencies of the app with {}	تثبيت اعتماديات التطبيق باستخدام {}
 Cannot start {}. Install Node.js and try again	تعذّر تشغيل {}. ثبّت Node.js وأعد المحاولة
 {} failed. Check the messages above	فشل {}. راجع الرسائل أعلاه
@@ -571,3 +570,19 @@ The file changed while formatting {}	تغيّر الملف أثناء تنسيق
 A src directory is required	مطلوب مجلد src
 Checked {} files, {} differ	فُحص {} ملف، المختلف منها {}
 Checked {} files, {} formatted	فُحص {} ملف، نُسّق منها {}
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	يجب أن تبدأ الأسماء في publicEnv بـ RUVO_PUBLIC_ وأن تستخدم A-Z أو 0-9 أو _ فقط
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	يبدو {} اسمًا لقيمة سرية. يمكن لأي شخص لديه التطبيق قراءة قيم publicEnv
+publicEnv lists {} twice	يتكرر {} مرتين في publicEnv
+{} has no value. Set it in .env or the environment	لا توجد قيمة لـ {}. حدّدها في .env أو في متغيرات البيئة
+{} is not listed in publicEnv in ruvo.config.ts	{} غير مدرج في publicEnv داخل ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	الصيغة المدعومة هي كتابة import.meta.env.RUVO_PUBLIC_NAME مباشرةً فقط
+The value of {} is not UTF-8	قيمة {} ليست بترميز UTF-8
+The value of {} must be one line of at most 8 KiB	يجب أن تكون قيمة {} سطرًا واحدًا لا يتجاوز 8 KiB
+{} must be a regular file of at most 64 KiB	يجب أن يكون {} ملفًا عاديًا لا يتجاوز 64 KiB
+{} line {} is not NAME=value	{}: السطر {} ليس بصيغة NAME=value
+{} line {} has a quote that does not close	{}: في السطر {} علامة اقتباس غير مغلقة
+{} line {} sets a name that an earlier line already set	{}: السطر {} يعيّن اسمًا سبق تعيينه
+Restart ruvo dev to reload .env	أعد تشغيل ruvo dev لإعادة قراءة .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	تعذر تثبيت ruvo {}، وهي حزمة SDK المطابقة لهذه الأداة. تحقق من الشبكة وحاول مجددًا، أو ثبّت إصدارًا منشورًا من CLI بالأمر npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	إصدار SDK في مصدر Ruvo ليس {}
+Updated ruvo to SDK {}	تم تحديث ruvo إلى SDK {}

@@ -35,6 +35,7 @@ mod native_code;
 mod package;
 mod packages;
 mod parallel;
+mod public_env;
 mod references;
 mod release;
 mod resolve;
@@ -55,6 +56,7 @@ pub use native_code::{
 	NativeField, NativeFunction, NativeLanguage, NativeParameter, NativeShape, NativeSource,
 	NativeType, NativeUnit, native_files, native_headers, native_jars, write_native_types,
 };
+pub use public_env::{PUBLIC_PREFIX, PublicEnv, check_public_name};
 pub use ruvo_protocol::{Asset, Module, Style};
 pub use sdk::SDK_SOURCES;
 pub use types::*;
@@ -70,6 +72,8 @@ pub struct Compiler {
 	cache: Option<cache::Store>,
 	/// 全変換で使うスレッドの上限。None なら CPU の数に合わせる。
 	threads: Option<usize>,
+	/// `import.meta.env` で読める公開設定。
+	public_env: PublicEnv,
 	/// 最後に成功した呼び出しで返した内容。
 	sent: Option<State>,
 }
@@ -87,8 +91,15 @@ impl Compiler {
 			assets: HashMap::new(),
 			cache: None,
 			threads: None,
+			public_env: PublicEnv::new(),
 			sent: None,
 		}
+	}
+
+	/// アプリのコードが `import.meta.env` で読める公開設定を指定する。
+	pub fn with_public_env(mut self, public_env: PublicEnv) -> Self {
+		self.public_env = public_env;
+		self
 	}
 
 	/// プロジェクト全体を最初から変換して全件を返す。

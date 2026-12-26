@@ -172,6 +172,7 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 	}
 
 	reader.rest.is_empty().then(|| Script {
+		uses_public_env: false,
 		ui,
 		code,
 		map: has_map.then(|| map.to_string()),
@@ -193,6 +194,7 @@ mod tests {
 	/// 正しい内容の本体と、その前に付く 3 行を分けて返す。
 	fn parts() -> (String, Vec<u8>) {
 		let script = Script {
+			uses_public_env: false,
 			ui: Some(UiCounts {
 				static_elements: 1,
 				dynamic_elements: 2,

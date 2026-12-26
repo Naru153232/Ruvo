@@ -166,6 +166,8 @@ export default function App() {
 
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
 
+- 公開してよい設定は `.env` に `RUVO_PUBLIC_名前=値` を書き、ruvo.config.ts の `publicEnv: ["RUVO_PUBLIC_名前"]` に登録して、`import.meta.env.RUVO_PUBLIC_名前` と直接読む。秘密の値はアプリに入れない。
+
 ## 確認
 
 `ruvo check` で型と構文を確認します。

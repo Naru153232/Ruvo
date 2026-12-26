@@ -74,7 +74,7 @@ done
 for feature in app-state audio auto-tracking bottom-tabs commonjs components css-url \
 	database deep-tree error-boundary feedback forms i18n icons cli-languages i18n-languages lazy linking persisted permissions release app-signing app-icon reactivity \
 	refresh resource services skeleton suspense svg text-selection theme video guides platform \
-	tool-install; do
+	tool-install sdk-version; do
 	node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"
 done
 

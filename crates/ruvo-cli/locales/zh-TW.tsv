@@ -551,7 +551,6 @@ size limits such as min-width	min-width 等尺寸限制
 Missing separator	缺少分隔符
 Ended in the middle of {}	在 {} 中途結束
 There is extra data	存在多餘資料
-Updated ruvo to the latest SDK	已將 ruvo 更新到最新 SDK
 Installing the dependencies of the app with {}	正在用 {} 安裝應用程式的相依套件
 Cannot start {}. Install Node.js and try again	無法啟動 {}。請安裝 Node.js 後重試
 {} failed. Check the messages above	{} 失敗。請檢視上面的訊息
@@ -571,3 +570,19 @@ The file changed while formatting {}	格式化過程中檔案發生了變化 {}
 A src directory is required	需要 src 目錄
 Checked {} files, {} differ	已檢查 {} 個檔案，{} 個有差異
 Checked {} files, {} formatted	已檢查 {} 個檔案，已格式化 {} 個
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicEnv 中的名稱必須以 RUVO_PUBLIC_ 開頭，且只能使用 A-Z、0-9 或 _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} 看起來是機密資訊的名稱。任何拿到應用程式的人都能讀取 publicEnv 的值
+publicEnv lists {} twice	publicEnv 中 {} 出現了兩次
+{} has no value. Set it in .env or the environment	{} 沒有值。請在 .env 或環境變數中設定
+{} is not listed in publicEnv in ruvo.config.ts	{} 未登記在 ruvo.config.ts 的 publicEnv
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	只支援直接寫成 import.meta.env.RUVO_PUBLIC_NAME 的形式
+The value of {} is not UTF-8	{} 的值不是 UTF-8
+The value of {} must be one line of at most 8 KiB	{} 的值必須是不超過 8 KiB 的單行文字
+{} must be a regular file of at most 64 KiB	{} 必須是不超過 64 KiB 的一般檔案
+{} line {} is not NAME=value	{} 第 {} 行不是 NAME=value 的格式
+{} line {} has a quote that does not close	{} 第 {} 行的引號沒有閉合
+{} line {} sets a name that an earlier line already set	{} 第 {} 行設定了前面某行已設定過的名稱
+Restart ruvo dev to reload .env	請重新啟動 ruvo dev 以重新讀取 .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	無法安裝與此 CLI 相符的 SDK：ruvo {}。請檢查網路後重試，或用 npm install -g @ruvodev/cli@latest 安裝已發布的 CLI
+The SDK in the Ruvo source is not version {}	Ruvo 原始碼中的 SDK 版本不是 {}
+Updated ruvo to SDK {}	已將 ruvo 更新為 SDK {}

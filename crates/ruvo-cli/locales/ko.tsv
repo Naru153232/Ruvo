@@ -551,7 +551,6 @@ size limits such as min-width	min-width 같은 크기 제한
 Missing separator	구분 기호가 없습니다
 Ended in the middle of {}	{} 중간에 끝났습니다
 There is extra data	남는 데이터가 있습니다
-Updated ruvo to the latest SDK	ruvo를 최신 SDK로 업데이트했습니다
 Installing the dependencies of the app with {}	{}(으)로 앱의 의존성을 설치하는 중
 Cannot start {}. Install Node.js and try again	{}을(를) 시작할 수 없습니다. Node.js를 설치한 뒤 다시 시도하세요
 {} failed. Check the messages above	{} 실패. 위의 메시지를 확인하세요
@@ -571,3 +570,19 @@ The file changed while formatting {}	서식을 정리하는 동안 파일이 바
 A src directory is required	src 디렉터리가 필요합니다
 Checked {} files, {} differ	파일 {}개 확인, {}개가 다릅니다
 Checked {} files, {} formatted	파일 {}개 확인, {}개 서식 정리
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicEnv의 이름은 RUVO_PUBLIC_로 시작하고 A-Z, 0-9, _만 사용해야 합니다
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{}은(는) 비밀 값의 이름처럼 보입니다. 앱을 가진 사람은 누구나 publicEnv 값을 읽을 수 있습니다
+publicEnv lists {} twice	publicEnv에 {}이(가) 두 번 있습니다
+{} has no value. Set it in .env or the environment	{}에 값이 없습니다. .env 또는 환경 변수에 설정하세요
+{} is not listed in publicEnv in ruvo.config.ts	{}은(는) ruvo.config.ts의 publicEnv에 등록되어 있지 않습니다
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	import.meta.env.RUVO_PUBLIC_NAME처럼 직접 쓰는 형식만 지원합니다
+The value of {} is not UTF-8	{}의 값이 UTF-8이 아닙니다
+The value of {} must be one line of at most 8 KiB	{}의 값은 8 KiB 이하의 한 줄이어야 합니다
+{} must be a regular file of at most 64 KiB	{}은(는) 64 KiB 이하의 일반 파일이어야 합니다
+{} line {} is not NAME=value	{}의 {}번째 줄이 NAME=value 형식이 아닙니다
+{} line {} has a quote that does not close	{}의 {}번째 줄에 닫히지 않은 따옴표가 있습니다
+{} line {} sets a name that an earlier line already set	{}의 {}번째 줄이 앞 줄에서 설정한 이름을 다시 설정합니다
+Restart ruvo dev to reload .env	.env를 다시 읽으려면 ruvo dev를 다시 시작하세요
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	이 CLI에 맞는 SDK인 ruvo {}을(를) 설치할 수 없습니다. 네트워크를 확인하고 다시 시도하거나 npm install -g @ruvodev/cli@latest로 게시된 CLI를 설치하세요
+The SDK in the Ruvo source is not version {}	Ruvo 소스의 SDK 버전이 {}이(가) 아닙니다
+Updated ruvo to SDK {}	ruvo를 SDK {}(으)로 업데이트했습니다

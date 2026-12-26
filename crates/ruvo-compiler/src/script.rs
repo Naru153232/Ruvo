@@ -16,7 +16,7 @@ use crate::assets::is_asset;
 use crate::css_modules::is_css_module;
 use crate::json::is_json;
 use crate::resolve::{self, is_css, resolve};
-use crate::{Diagnostic, barrel, diagnostics, keys, module};
+use crate::{Diagnostic, PublicEnv, barrel, diagnostics, keys, module};
 
 pub(crate) struct Import {
 	pub specifier: String,
@@ -29,11 +29,13 @@ pub(crate) struct Script {
 	pub map: Option<String>,
 	/// 静的な依存、遅延評価する依存の順。CSS も含む。
 	pub imports: Vec<Import>,
+	/// 公開値を埋め込んだ。保存先に残さない。
+	pub uses_public_env: bool,
 }
 
 /// entry 以外のモジュールを変換する。
 pub(crate) fn compile(root: &Path, id: &str, source: &str) -> Result<Script, Vec<Diagnostic>> {
-	compile_as(root, id, source, false)
+	compile_as(root, id, source, false, &PublicEnv::new())
 }
 
 /// `entry` は default export がアプリになるモジュール。
@@ -42,6 +44,7 @@ pub(crate) fn compile_as(
 	id: &str,
 	original: &str,
 	entry: bool,
+	env: &PublicEnv,
 ) -> Result<Script, Vec<Diagnostic>> {
 	if is_json(id) {
 		return crate::json::compile(id, original);
@@ -115,7 +118,17 @@ pub(crate) fn compile_as(
 
 	crate::sdk::split_imports(&allocator, &mut program);
 	crate::barrel::split_imports(&allocator, root, id, &mut program);
-	let imports = rewrite_imports(&allocator, root, id, &at, required.as_ref(), &mut program)?;
+	// 公開値はアプリ自身のコードだけに入れる。SDK と依存パッケージには渡さない。
+	let env = (!barrel::is_package(id) && !root.as_os_str().is_empty()).then_some(env);
+	let (imports, uses_public_env) = rewrite_imports(
+		&allocator,
+		root,
+		id,
+		&at,
+		required.as_ref(),
+		env,
+		&mut program,
+	)?;
 
 	let generated = Codegen::new()
 		.with_options(CodegenOptions {
@@ -136,6 +149,7 @@ pub(crate) fn compile_as(
 		code: absent + &code,
 		map: generated.map.map(|map| map.to_json_string()),
 		imports,
+		uses_public_env,
 	})
 }
 
@@ -172,8 +186,9 @@ fn rewrite_imports<'a>(
 	id: &str,
 	at: &dyn Fn(usize, String) -> Diagnostic,
 	required: Option<&HashSet<u32>>,
+	env: Option<&PublicEnv>,
 	program: &mut Program<'a>,
-) -> Result<Vec<Import>, Vec<Diagnostic>> {
+) -> Result<(Vec<Import>, bool), Vec<Diagnostic>> {
 	let common = required.is_some();
 	let mut errors = Vec::new();
 
@@ -259,16 +274,21 @@ fn rewrite_imports<'a>(
 	});
 
 	// CommonJS の require は、書かれた場所で評価する依存として静的な import の後に並べる。
-	let mut found = match required {
-		Some(calls) => crate::commonjs::rewrite(allocator, program, calls, &mut rewrite),
+	let mut found: Vec<(usize, String)> = match required {
+		Some(calls) => crate::commonjs::rewrite(allocator, program, calls, &mut rewrite)
+			.into_iter()
+			.map(|(offset, message)| (offset, message.to_string()))
+			.collect(),
 		None => Vec::new(),
 	};
 
 	// その後に、必要になったときだけ評価する依存先をたどる。
-	found.extend(crate::expressions::rewrite(allocator, program, rewrite));
+	let expressions = crate::expressions::rewrite(allocator, program, env, rewrite);
+
+	found.extend(expressions.found);
 
 	for (offset, message) in found {
-		errors.push(at(offset, message.to_string()));
+		errors.push(at(offset, message));
 	}
 
 	for offset in named_css {
@@ -291,7 +311,7 @@ fn rewrite_imports<'a>(
 	}
 
 	if errors.is_empty() {
-		Ok(imports)
+		Ok((imports, expressions.uses_public_env))
 	} else {
 		Err(errors)
 	}

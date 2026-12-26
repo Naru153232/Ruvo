@@ -24,6 +24,7 @@ pub(crate) fn compile(id: &str, source: &str) -> Result<Script, Vec<Diagnostic>>
 	let code = format!("export default JSON.parse({});\n", module::quote(text));
 
 	Ok(Script {
+		uses_public_env: false,
 		code: module::to_function_body(&code),
 		ui: None,
 		map: None,

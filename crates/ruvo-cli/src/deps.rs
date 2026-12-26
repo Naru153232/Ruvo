@@ -1,4 +1,7 @@
 //! npm の依存が足りないときに、利用者の代わりにインストールする。
+//!
+//! SDK はこの CLI と同じ版にする。package.json に `"ruvoSdk": "cli"` があるアプリは、版を
+//! CLI が管理する。利用者が版を指定したアプリは、書かれた版のまま使う。
 
 use std::fs;
 use std::io;
@@ -7,6 +10,17 @@ use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
+
+/// npm で配る SDK の名前。アプリは別名 `ruvo` で依存する。
+const CORE: &str = "@ruvodev/core";
+/// SDK の版を CLI が管理するアプリの、package.json の印。
+pub const MARKER: &str = "ruvoSdk";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// この CLI と組になる SDK の依存の書き方。
+pub fn sdk_spec() -> String {
+	format!("npm:{CORE}@{VERSION}")
+}
 
 /// アプリの package.json。読めなければ `None`。
 fn manifest(root: &Path) -> Option<Value> {
@@ -100,24 +114,181 @@ fn run(root: &Path, name: &str, args: &[&str]) -> Result<()> {
 	Ok(())
 }
 
+/// CLI が SDK の版を決めるアプリか。
+fn managed(package: &Value) -> bool {
+	package[MARKER] == "cli"
+}
+
+/// git のクローンにあるソースか。その SDK は、公開されていない変更も含めて CLI と組になる。
+fn is_clone(source: &Path) -> bool {
+	!source.as_os_str().is_empty() && source.join(".git").exists()
+}
+
+/// 内容が違うときだけ書き、型検査の記録を無効にしない。
+fn write_changed(path: &Path, bytes: &[u8]) -> Result<()> {
+	if fs::read(path).ok().as_deref() != Some(bytes) {
+		fs::write(path, bytes).with_context(|| format!("Cannot write {}", path.display()))?;
+	}
+
+	Ok(())
+}
+
+/// CLI と同じ版の SDK がソースにあれば、node_modules/ruvo に置いて true を返す。
+///
+/// package.json にはソースの場所を書かない。リンクは利用者が張ったものなので触らない。
+fn provide_sdk(root: &Path, source: &Path) -> Result<bool> {
+	if source.as_os_str().is_empty() {
+		return Ok(false);
+	}
+
+	let sdk = source.join("packages/ruvo");
+	let Some(mut package) = manifest(&sdk).filter(|package| package["version"] == VERSION) else {
+		return Ok(false);
+	};
+	let modules = root.join("node_modules");
+	let target = modules.join("ruvo");
+
+	if [&modules, &target, &target.join("src")]
+		.iter()
+		.any(|path| path.is_symlink())
+	{
+		return Ok(true);
+	}
+
+	// 公開する package.json と同じ形にする。起動役と開発用の項目は入れない。
+	if let Some(fields) = package.as_object_mut() {
+		for key in ["bin", "scripts", "devDependencies"] {
+			fields.remove(key);
+		}
+
+		fields.insert("name".to_owned(), CORE.into());
+	}
+
+	if let Some(exports) = package["exports"].as_object_mut() {
+		exports.remove("./bin/ruvo.mjs");
+	}
+
+	fs::create_dir_all(target.join("src"))?;
+	let mut names = Vec::new();
+
+	for entry in fs::read_dir(sdk.join("src"))? {
+		let entry = entry?;
+
+		if entry.file_type()?.is_file() {
+			write_changed(
+				&target.join("src").join(entry.file_name()),
+				&fs::read(entry.path())?,
+			)?;
+			names.push(entry.file_name());
+		}
+	}
+
+	// 前の版にだけあったファイルを残さない。
+	for entry in fs::read_dir(target.join("src"))? {
+		let entry = entry?;
+
+		if entry.file_type()?.is_file() && !names.contains(&entry.file_name()) {
+			fs::remove_file(entry.path())?;
+		}
+	}
+
+	write_changed(
+		&target.join("package.json"),
+		&serde_json::to_vec_pretty(&package)?,
+	)?;
+	Ok(true)
+}
+
+/// package.json の SDK の依存をこの CLI の版にする。ほかの行と並び順は変えない。
+fn pin_sdk(root: &Path) -> Result<()> {
+	let path = root.join("package.json");
+	let mut text = fs::read_to_string(&path).context("Cannot read package.json")?;
+	let package: Value = serde_json::from_str(&text).context("package.json is not valid JSON")?;
+
+	if let Some(spec) = package["dependencies"]["ruvo"].as_str() {
+		text = text.replace(&format!("\"{spec}\""), &format!("\"{}\"", sdk_spec()));
+	}
+
+	if !managed(&package)
+		&& let Some(at) = text.find('{')
+	{
+		text.insert_str(at + 1, &format!("\n\t\"{MARKER}\": \"cli\","));
+	}
+
+	write_changed(&path, text.as_bytes())
+}
+
+/// 管理しているアプリの SDK の版が、この CLI より古いか。
+fn pinned_older(package: &Value) -> bool {
+	package["dependencies"]["ruvo"]
+		.as_str()
+		.and_then(|spec| number(spec.strip_prefix("npm:@ruvodev/core@")?))
+		.zip(number(VERSION))
+		.is_some_and(|(pinned, cli)| pinned < cli)
+}
+
 /// 依存が足りなければインストールする。`RUVO_NO_INSTALL` を指定すると何もしない。
-pub fn ensure_installed(root: &Path) -> Result<()> {
-	if std::env::var_os("RUVO_NO_INSTALL").is_some() || !missing(root) {
+pub fn ensure_installed(root: &Path, source: &Path) -> Result<()> {
+	if std::env::var_os("RUVO_NO_INSTALL").is_some() {
+		return Ok(());
+	}
+
+	let package = manifest(root);
+	let is_managed = package.as_ref().is_some_and(managed);
+
+	// クローンから使う CLI は、公開先の有無や古さに関係なく、手元の SDK を使う。
+	if is_managed && is_clone(source) {
+		if package.as_ref().is_some_and(pinned_older) {
+			pin_sdk(root)?;
+		}
+
+		provide_sdk(root, source)?;
+	}
+
+	if !missing(root) {
 		return Ok(());
 	}
 
 	let name = manager(root);
 
 	eprintln!("Installing the dependencies of the app with {name}");
-	run(root, name, &["install"])
+	let Err(error) = run(root, name, &["install"]) else {
+		return Ok(());
+	};
+	let wants_this =
+		manifest(root).is_some_and(|package| package["dependencies"]["ruvo"] == sdk_spec());
+
+	// 公開前の版やオフラインでは、CLI に付くソースの SDK を置いてから、残りをもう一度入れる。
+	if wants_this && provide_sdk(root, source)? {
+		return run(root, name, &["install"]);
+	}
+
+	Err(error.context(format!(
+		"Could not install ruvo {VERSION}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest"
+	)))
 }
 
-/// アプリの SDK を公開されている最新の版にする。
-pub fn upgrade_sdk(root: &Path) -> Result<()> {
+/// この CLI の版の SDK を入れる。
+fn install_sdk(root: &Path) -> Result<()> {
 	let name = manager(root);
 	let add = if name == "npm" { "install" } else { "add" };
 
-	run(root, name, &[add, "ruvo@npm:@ruvodev/core@latest"])
+	run(root, name, &[add, "-E", &format!("ruvo@{}", sdk_spec())])
+}
+
+/// アプリの SDK をこの CLI の版にし、以後も CLI の版に合わせる。
+pub fn upgrade_sdk(root: &Path, source: &Path) -> Result<()> {
+	if is_clone(source) {
+		pin_sdk(root)?;
+		ensure!(
+			provide_sdk(root, source)?,
+			"The SDK in the Ruvo source is not version {VERSION}"
+		);
+		return Ok(());
+	}
+
+	install_sdk(root)?;
+	pin_sdk(root)
 }
 
 /// `x.y.z` の版を数の組にする。
@@ -132,7 +303,7 @@ fn number(version: &str) -> Option<[u32; 3]> {
 	Some(number)
 }
 
-/// CLI を更新した後、`@latest` で依存するアプリの SDK が古ければ入れ直す。
+/// CLI を更新した後、版を CLI が管理するアプリと `@latest` で依存するアプリの SDK が古ければ入れ直す。
 ///
 /// 通信できなくても、今の SDK のまま続ける。
 pub fn update_sdk(root: &Path, source: &Path) {
@@ -143,6 +314,7 @@ pub fn update_sdk(root: &Path, source: &Path) {
 		return;
 	}
 
+	let is_managed = manifest(root).as_ref().is_some_and(managed);
 	let follows_latest = manifest(root).is_some_and(|package| {
 		package["dependencies"]["ruvo"]
 			.as_str()
@@ -156,7 +328,18 @@ pub fn update_sdk(root: &Path, source: &Path) {
 		.zip(number(env!("CARGO_PKG_VERSION")))
 		.is_some_and(|(installed, cli)| installed < cli);
 
-	if !follows_latest || !outdated {
+	if !(is_managed || follows_latest) || !outdated {
+		return;
+	}
+
+	if is_managed {
+		eprintln!("Updating the ruvo SDK of the app");
+
+		match install_sdk(root) {
+			Ok(()) => fetch_crates(source),
+			Err(error) => eprintln!("Could not update the SDK: {error:#}"),
+		}
+
 		return;
 	}
 

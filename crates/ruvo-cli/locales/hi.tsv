@@ -551,7 +551,6 @@ size limits such as min-width	min-width जैसी आकार सीमा�
 Missing separator	विभाजक मौजूद नहीं है
 Ended in the middle of {}	{} के बीच में ही खत्म हो गया
 There is extra data	अतिरिक्त डेटा मौजूद है
-Updated ruvo to the latest SDK	ruvo को नवीनतम SDK पर अपडेट किया गया
 Installing the dependencies of the app with {}	{} से ऐप की निर्भरताएँ इंस्टॉल हो रही हैं
 Cannot start {}. Install Node.js and try again	{} शुरू नहीं हो सका। Node.js इंस्टॉल करके दोबारा कोशिश करें
 {} failed. Check the messages above	{} विफल रहा। ऊपर के संदेश देखें
@@ -571,3 +570,19 @@ The file changed while formatting {}	फ़ॉर्मेट करते स�
 A src directory is required	src डायरेक्टरी चाहिए
 Checked {} files, {} differ	{} फ़ाइलें जाँची गईं, {} में अंतर है
 Checked {} files, {} formatted	{} फ़ाइलें जाँची गईं, {} फ़ॉर्मेट हुईं
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicEnv के नाम RUVO_PUBLIC_ से शुरू होने चाहिए और उनमें केवल A-Z, 0-9 या _ हो
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} किसी गुप्त मान का नाम लगता है। जिसके पास ऐप है वह publicEnv के मान पढ़ सकता है
+publicEnv lists {} twice	publicEnv में {} दो बार है
+{} has no value. Set it in .env or the environment	{} का कोई मान नहीं है। इसे .env या environment में सेट करें
+{} is not listed in publicEnv in ruvo.config.ts	{} ruvo.config.ts के publicEnv में नहीं है
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	केवल सीधे लिखा गया import.meta.env.RUVO_PUBLIC_NAME समर्थित है
+The value of {} is not UTF-8	{} का मान UTF-8 नहीं है
+The value of {} must be one line of at most 8 KiB	{} का मान अधिकतम 8 KiB की एक पंक्ति होना चाहिए
+{} must be a regular file of at most 64 KiB	{} अधिकतम 64 KiB की सामान्य फ़ाइल होनी चाहिए
+{} line {} is not NAME=value	{}: पंक्ति {} NAME=value के रूप में नहीं है
+{} line {} has a quote that does not close	{}: पंक्ति {} में उद्धरण चिह्न बंद नहीं हुआ है
+{} line {} sets a name that an earlier line already set	{}: पंक्ति {} वही नाम दोबारा सेट करती है जो पहले सेट हो चुका है
+Restart ruvo dev to reload .env	.env दोबारा पढ़ने के लिए ruvo dev फिर से शुरू करें
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	इस CLI से मेल खाने वाला SDK ruvo {} इंस्टॉल नहीं हो सका। नेटवर्क जाँचकर फिर कोशिश करें, या npm install -g @ruvodev/cli@latest से प्रकाशित CLI इंस्टॉल करें
+The SDK in the Ruvo source is not version {}	Ruvo स्रोत का SDK संस्करण {} नहीं है
+Updated ruvo to SDK {}	ruvo को SDK {} पर अपडेट किया गया

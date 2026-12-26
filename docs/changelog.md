@@ -2,6 +2,10 @@
 
 ## 0.1.0 初期開発版
 
+- 公開してよい設定を `.env` から読み、`import.meta.env.RUVO_PUBLIC_…` で使えるようにしました。
+- `ruvo init` は SDK を CLI と同じ版にします。公開されている SDK が古くても、作った直後のアプリは型検査を通ります。
+- Node.js の型と SDK の `performance` の型が競合しないようにしました。
+
 - CLI の表示と `ruvo init` の雛形の文を、中国語、韓国語、スペイン語など 15 言語に追加で対応しました。
 - `ruvo create` を削除し、`ruvo init` にまとめました。
 - `ruvo init` の最初の画面を CSS Modules（`App.module.css`）の書き方にしました。

@@ -12,6 +12,7 @@ mod dev;
 mod devices;
 mod diagnostic;
 mod doctor;
+mod env_file;
 mod icons;
 mod install;
 mod language;
@@ -94,7 +95,7 @@ fn run(cli: Cli) -> Result<()> {
 
 	// 型検査と起動の前に、アプリの npm の依存をそろえる。
 	if let Some(root) = cli.command.app_root() {
-		deps::ensure_installed(root)?;
+		deps::ensure_installed(root, &source)?;
 		deps::update_sdk(root, &source);
 	}
 	// 雛形の生成と診断は、Rust やソースが未導入の状態でも実行できる。
@@ -130,7 +131,7 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Cache(options) => return options.run(&cache::ruvo_home()?),
 		Command::Format { root, check } => return project::format(&root, &source, check),
 		Command::Upgrade => return upgrade::run(),
-		Command::Update { root } => return project::update(&root),
+		Command::Update { root } => return project::update(&root, &source),
 		Command::Lint { project, json } => {
 			if !json {
 				doctor::ensure_tools(&project.root, &source, &[], false, yes);

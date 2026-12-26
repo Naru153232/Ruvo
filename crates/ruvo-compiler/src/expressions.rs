@@ -11,7 +11,7 @@ use oxc::ast_visit::{VisitMut, walk_mut};
 use oxc::span::Span;
 use oxc::syntax::scope::ScopeFlags;
 
-use crate::{css_modules::is_css_module, resolve::is_css};
+use crate::{PublicEnv, css_modules::is_css_module, resolve::is_css};
 
 const LOADER: &str = "__importAsync";
 
@@ -19,8 +19,9 @@ const LOADER: &str = "__importAsync";
 pub(crate) fn rewrite<'a>(
 	allocator: &'a Allocator,
 	program: &mut Program<'a>,
+	env: Option<&PublicEnv>,
 	mut resolve: impl FnMut(&mut StringLiteral<'a>) -> Option<String>,
-) -> Vec<(usize, &'static str)> {
+) -> Rewritten {
 	let mut visitor = Expressions {
 		builder: AstBuilder::new(allocator),
 		resolve: &mut resolve,
@@ -28,13 +29,16 @@ pub(crate) fn rewrite<'a>(
 		depth: 0,
 		lazy: false,
 		shadow: None,
+		env,
+		allocator,
+		uses_public_env: false,
 	};
 
 	// 先頭の `#!` は関数の本体に入れると構文エラーになる。
 	if let Some(hashbang) = &program.hashbang {
 		visitor.found.push((
 			hashbang.span.start as usize,
-			"A leading #! line is not supported. Remove it",
+			"A leading #! line is not supported. Remove it".to_owned(),
 		));
 	}
 
@@ -45,25 +49,87 @@ pub(crate) fn rewrite<'a>(
 	{
 		visitor.found.push((
 			offset,
-			"rename __importAsync; it is reserved for dynamic import()",
+			"rename __importAsync; it is reserved for dynamic import()".to_owned(),
 		));
 	}
 
-	visitor.found
+	Rewritten {
+		found: visitor.found,
+		uses_public_env: visitor.uses_public_env,
+	}
+}
+
+/// 書き換えの結果。
+pub(crate) struct Rewritten {
+	/// 使えない式の位置と理由。
+	pub found: Vec<(usize, String)>,
+	pub uses_public_env: bool,
 }
 
 struct Expressions<'a, 'b> {
 	builder: AstBuilder<'a>,
 	resolve: &'b mut dyn FnMut(&mut StringLiteral<'a>) -> Option<String>,
-	found: Vec<(usize, &'static str)>,
+	found: Vec<(usize, String)>,
 	depth: usize,
 	lazy: bool,
 	shadow: Option<usize>,
+	/// アプリのコードなら公開設定の一覧。
+	env: Option<&'b PublicEnv>,
+	allocator: &'a Allocator,
+	uses_public_env: bool,
+}
+
+impl<'a> Expressions<'a, '_> {
+	/// `import.meta.env.名前` を公開値の文字列にする。対象の形なら true。
+	fn public_value(&mut self, expression: &mut Expression<'a>) -> bool {
+		let Some(env) = self.env else {
+			return false;
+		};
+		let Expression::StaticMemberExpression(member) = expression else {
+			return false;
+		};
+		let Expression::StaticMemberExpression(object) = &member.object else {
+			return false;
+		};
+
+		if object.property.name != "env" || !matches!(object.object, Expression::ImportMeta(_)) {
+			return false;
+		}
+
+		let span = member.span;
+		let name = member.property.name.as_str();
+
+		// 値は診断に含めない。
+		match env.get(name) {
+			Some(Some(value)) => {
+				let value = self.allocator.alloc_str(value);
+
+				self.uses_public_env = true;
+				*expression = Expression::new_string_literal(span, value, None, &self.builder);
+			}
+			Some(None) => {
+				let message = format!("{name} has no value. Set it in .env or the environment");
+
+				self.found.push((span.start as usize, message));
+			}
+			None => {
+				let message = format!("{name} is not listed in publicEnv in ruvo.config.ts");
+
+				self.found.push((span.start as usize, message));
+			}
+		}
+
+		true
+	}
 }
 
 impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 	/// 計算式や属性をホストへ渡さず、ビルド時に解決できた ID だけを引数にする。
 	fn visit_expression(&mut self, expression: &mut Expression<'a>) {
+		if self.public_value(expression) {
+			return;
+		}
+
 		let Expression::ImportExpression(import) = expression else {
 			return walk_mut::walk_expression(self, expression);
 		};
@@ -73,14 +139,16 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		if import.options.is_some() || import.phase.is_some() {
 			self.found.push((
 				offset,
-				"dynamic import() does not support options or phases",
+				"dynamic import() does not support options or phases".to_owned(),
 			));
 			return;
 		}
 
 		let Expression::StringLiteral(literal) = &mut import.source else {
-			self.found
-				.push((offset, "dynamic import() requires a string literal"));
+			self.found.push((
+				offset,
+				"dynamic import() requires a string literal".to_owned(),
+			));
 			return;
 		};
 		let Some(target) = (self.resolve)(literal) else {
@@ -89,7 +157,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 
 		if is_css(&target) && !is_css_module(&target) {
 			self.found
-				.push((offset, "use a static import for global CSS"));
+				.push((offset, "use a static import for global CSS".to_owned()));
 			return;
 		}
 
@@ -110,10 +178,16 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		}
 	}
 
-	/// `import.meta` は未対応。
+	/// `import.meta.env.名前` として直接読んだ場合のほかは未対応。
 	fn visit_import_meta(&mut self, meta: &mut ImportMeta) {
-		self.found
-			.push((meta.span.start as usize, "import.meta is not supported"));
+		self.found.push((
+			meta.span.start as usize,
+			match self.env {
+				Some(_) => "Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported",
+				None => "import.meta is not supported",
+			}
+			.to_owned(),
+		));
 	}
 
 	/// モジュール直下の `await` は使えない。
@@ -121,7 +195,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		if self.depth == 0 {
 			self.found.push((
 				expression.span.start as usize,
-				"top-level await is not supported",
+				"top-level await is not supported".to_owned(),
 			));
 		}
 
@@ -132,8 +206,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 	fn visit_for_of_statement(&mut self, statement: &mut ForOfStatement<'a>) {
 		if statement.r#await && self.depth == 0 {
 			self.found.push((
-				statement.span.start as usize,
-				"for await at the module top level is not supported. Put it inside an async function",
+				statement.span.start as usize, "for await at the module top level is not supported. Put it inside an async function".to_owned(),
 			));
 		}
 
@@ -144,7 +217,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 	fn visit_decorator(&mut self, decorator: &mut Decorator<'a>) {
 		self.found.push((
 			decorator.span.start as usize,
-			"Decorators are not supported",
+			"Decorators are not supported".to_owned(),
 		));
 		walk_mut::walk_decorator(self, decorator);
 	}
@@ -154,7 +227,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		if property.r#type == AccessorPropertyType::AccessorProperty {
 			self.found.push((
 				property.span.start as usize,
-				"accessor fields are not supported. Write get and set",
+				"accessor fields are not supported. Write get and set".to_owned(),
 			));
 		}
 
@@ -169,7 +242,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 		) {
 			self.found.push((
 				declaration.span.start as usize,
-				"using declarations are not supported. Clean up with try and finally",
+				"using declarations are not supported. Clean up with try and finally".to_owned(),
 			));
 		}
 

@@ -551,7 +551,6 @@ size limits such as min-width	límites de tamaño como min-width
 Missing separator	Falta un separador
 Ended in the middle of {}	Terminó en medio de {}
 There is extra data	Hay datos sobrantes
-Updated ruvo to the latest SDK	ruvo se actualizó al SDK más reciente
 Installing the dependencies of the app with {}	Instalando las dependencias de la app con {}
 Cannot start {}. Install Node.js and try again	No se puede iniciar {}. Instala Node.js y vuelve a intentarlo
 {} failed. Check the messages above	{} falló. Revisa los mensajes anteriores
@@ -571,3 +570,19 @@ The file changed while formatting {}	El archivo cambió mientras se formateaba {
 A src directory is required	Se necesita un directorio src
 Checked {} files, {} differ	{} archivos comprobados, {} difieren
 Checked {} files, {} formatted	{} archivos comprobados, {} formateados
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Los nombres de publicEnv deben empezar por RUVO_PUBLIC_ y usar A-Z, 0-9 o _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} parece el nombre de un secreto. Cualquiera que tenga la app puede leer los valores de publicEnv
+publicEnv lists {} twice	publicEnv incluye {} dos veces
+{} has no value. Set it in .env or the environment	{} no tiene valor. Defínelo en .env o en el entorno
+{} is not listed in publicEnv in ruvo.config.ts	{} no está en publicEnv de ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Solo se admite import.meta.env.RUVO_PUBLIC_NAME escrito directamente
+The value of {} is not UTF-8	El valor de {} no es UTF-8
+The value of {} must be one line of at most 8 KiB	El valor de {} debe ser una sola línea de 8 KiB como máximo
+{} must be a regular file of at most 64 KiB	{} debe ser un archivo normal de 64 KiB como máximo
+{} line {} is not NAME=value	{}: la línea {} no tiene la forma NAME=value
+{} line {} has a quote that does not close	{}: la línea {} tiene una comilla sin cerrar
+{} line {} sets a name that an earlier line already set	{}: la línea {} repite un nombre definido antes
+Restart ruvo dev to reload .env	Reinicia ruvo dev para volver a leer .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	No se pudo instalar ruvo {}, el SDK que corresponde a esta CLI. Revisa la red e inténtalo de nuevo, o instala una CLI publicada con npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	El SDK del código fuente de Ruvo no es la versión {}
+Updated ruvo to SDK {}	ruvo actualizado al SDK {}
