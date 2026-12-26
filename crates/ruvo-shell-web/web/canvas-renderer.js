@@ -559,7 +559,7 @@ export class CanvasRenderer {
 	pushProjection(matrix, place, width, height) {
 		const layer = this.createLayer(width, height);
 
-		layer.setTransform(...place);
+		layer.setTransform(place[0], place[1], place[2], place[3], place[4], place[5]);
 		this.parents.push(this.context);
 		this.projections.push(matrix);
 		this.context = layer;
