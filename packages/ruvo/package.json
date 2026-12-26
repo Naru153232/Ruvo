@@ -29,6 +29,8 @@
 		"./canvas": "./src/canvas.ts",
 		"./image": "./src/image.ts",
 		"./controls": "./src/controls.ts",
+		"./pressable": "./src/pressable.ts",
+		"./pan-responder": "./src/pan-responder.ts",
 		"./overlay": "./src/overlay.ts",
 		"./context-menu": "./src/context-menu.ts",
 		"./picker": "./src/picker.ts",
