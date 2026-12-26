@@ -125,6 +125,8 @@ mod tests {
 			wrap: true,
 			ellipsis: false,
 			max_lines: None,
+			tabs: ruvo_platform::Tabs::default(),
+			boxes: Vec::new(),
 		};
 		let mut commands = Vec::new();
 
