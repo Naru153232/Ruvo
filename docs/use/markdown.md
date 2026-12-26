@@ -1,6 +1,6 @@
 # Markdown
 
-Markdown の文章をそのまま表示する部品です。説明書、記事、利用規約、チャットの返事などに使います。
+Ruvo 0.1.15 から使えます。Markdown の文章をそのまま表示する部品です。説明書、記事、利用規約、チャットの返事などに使います。
 
 ```tsx
 import { Markdown, ScrollView } from "ruvo";
@@ -127,6 +127,14 @@ GitHub の拡張と脚注を読むかを指定します。
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `(level, text, content) => Child \| undefined` | なし | すべて |
+
+### `renderTable`
+
+表を自分で描きます。`head` と `rows` は書式を付けた中身、`headText` と `rowsText` は文字だけです。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(table) => Child \| undefined` | なし | すべて |
 
 ## 見た目
 

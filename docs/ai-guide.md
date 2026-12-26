@@ -58,7 +58,7 @@ export default function App(): JSXElement {
 | 部品 | 主な props |
 |---|---|
 | `View` `Text` `Button` | `onPress`。`Button` は `title` `color` でもよい |
-| `Markdown` | `source`（または子の文字列） `onLinkPress(href)` `resolveImage(src)` `renderCode` `renderHeading` `copyable` `highlight`。説明文や記事は、部品を並べずに Markdown で書ける |
+| `Markdown`（0.1.15 から） | `source`（または子の文字列） `onLinkPress(href)` `resolveImage(src)` `renderCode` `renderHeading` `copyable` `highlight`。説明文や記事は、部品を並べずに Markdown で書ける |
 | `Pressable` | `style` と `children` に `({ pressed, hovered, focused }) => ...` を書ける |
 | `PanResponder` | `PanResponder.create({ onMoveShouldSetPanResponder, onPanResponderMove, onPanResponderRelease }).panHandlers` を `View` に渡す。第2引数に `dx` `dy` `vx` `vy` |
 | `Text`(追加) | `numberOfLines` `ellipsizeMode` `selectable` `selectionColor` `allowFontScaling` `maxFontSizeMultiplier` |
@@ -176,7 +176,14 @@ export default function App() {
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
 
-ストアに提出するファイルは `ruvo build android --release` と `ruvo build ios --release` で作る（`docs/use/release.md`）。アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決め、対象ごとの値や iOS の許可の説明は `ios` などの欄に書く。アプリのアイコンは `icon` に正方形の PNG を 1 枚指定する（`docs/use/app-icon.md`）。アプリ内から切り替えるアイコンは `alternateIcons` に書き、`ruvo/system` の `System.setAppIcon(名前)` を呼ぶ（iOS と Android）（`docs/use/app-signing.md`）。
+ストアに提出するファイルは次のコマンドで作る（`docs/use/release.md`）。
+
+```sh
+ruvo build android --release
+ruvo build ios --release
+```
+
+アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決め、対象ごとの値や iOS の許可の説明は `ios` などの欄に書く。アプリのアイコンは `icon` に正方形の PNG を 1 枚指定する（`docs/use/app-icon.md`）。アプリ内から切り替えるアイコンは `alternateIcons` に書き、`ruvo/system` の `System.setAppIcon(名前)` を呼ぶ（iOS と Android）（`docs/use/app-signing.md`）。
 
 フォントは直下の `fonts/` に `.ttf` `.otf` `.ttc` を置くだけで開発とビルドに入る。CSS の `font-family` にはフォントの中の書体名を書く（`docs/use/fonts.md`）。
 
@@ -184,4 +191,8 @@ export default function App() {
 
 ## 確認
 
-`ruvo check` で型と構文を確認します。
+型と構文は次のコマンドで確認します。
+
+```sh
+ruvo check
+```
