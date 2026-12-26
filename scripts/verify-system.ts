@@ -34,3 +34,13 @@ assert.deepEqual(states, [false]);
 assert.deepEqual(host.calls.filter((call) => call.method.endsWith("watch")).map((call) => call.method), ["watch", "unwatch"]);
 
 console.log("端末の状態の SDK を検証しました");
+
+// ブラウザでは、ない機能は unavailable になり、ネイティブは呼ばない。
+(globalThis as any).__ruvo.hostInfo.name = "web";
+host.reset();
+await assert.rejects(System.app(), { code: "unavailable" });
+await assert.rejects(System.brightness(), { code: "unavailable" });
+assert.equal(typeof (await System.device()).timeZone, "string");
+assert.equal(host.calls.length, 0);
+
+console.log("Web の端末の状態を検証しました");

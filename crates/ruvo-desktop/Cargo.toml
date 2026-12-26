@@ -8,7 +8,7 @@ publish.workspace = true
 
 [features]
 default = []
-development = ["svg", "storage", "files", "native", "network", "websocket", "picker", "notifications", "audio", "video", "dep:ruvo-dev-client"]
+development = ["svg", "storage", "files", "native", "network", "websocket", "picker", "photos", "notifications", "audio", "video", "dep:ruvo-dev-client"]
 storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
 files = ["dep:ruvo-storage", "ruvo-storage/files"]
 # アプリの C++ のコードと、バックグラウンド処理。
@@ -18,6 +18,8 @@ svg = ["dep:ruvo-svg"]
 network = ["native", "dep:ureq"]
 websocket = ["native", "dep:ruvo-websocket"]
 picker = ["native", "dep:rfd"]
+# 写真の選択と保存。ファイルの選択画面を使い、画像を JPEG に変換する。
+photos = ["picker", "dep:image", "dep:base64"]
 notifications = ["native", "dep:notify-rust"]
 # 音声と動画の再生。再生の本体は各ホストが持つ。
 media = []
@@ -28,6 +30,8 @@ accessibility = ["dep:accesskit"]
 
 [dependencies]
 accesskit = { version = "0.25", optional = true }
+base64 = { version = "0.22", optional = true }
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"], optional = true }
 libloading = { version = "0.8", optional = true }
 notify-rust = { version = "4.19", optional = true }
 rfd = { version = "0.17", optional = true }

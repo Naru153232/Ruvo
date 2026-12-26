@@ -1,7 +1,9 @@
-// 端末とアプリの状態 (iOS、Android): 電池、省電力、温度、通信状態、画面の明るさ、アイコン、設定画面。
+// 端末とアプリの状態 : 電池、省電力、温度、通信状態、画面の明るさ、アイコン、設定画面。
+// OS ごとに使える呼び出しは docs/use/system.md の表にまとめる。
 import { callNative, nativeAvailable, onNativeEvent, promptNative } from "ruvo/native";
-import { DeviceError, task } from "ruvo/operation";
+import { DeviceError, host, task } from "ruvo/operation";
 import type { DeviceTask } from "ruvo/operation";
+import { webSystem } from "ruvo/system-web";
 
 export type DeviceInfo = {
 	model: string;
@@ -26,8 +28,44 @@ export type Connectivity = {
 	interfaces: ("wifi" | "cellular" | "wired")[];
 };
 
+/** openURL が受け付ける種類。 */
+const URL_SCHEMES = /^(?:https|http|mailto|tel|sms|facetime|maps|itms-apps):/i;
+
+/** 引数の誤りを、どの OS でも同じ失敗にする。 */
+function invalid<T>(): DeviceTask<T> {
+	return task<T>((_, fail) => fail(new DeviceError("invalid")));
+}
+
+/** 種類を確かめてから、OS かブラウザに渡す。 */
+function openURL(url: string): DeviceTask<void> {
+	if (typeof url !== "string" || !URL_SCHEMES.test(url)) {
+		return invalid();
+	}
+
+	return onWeb() ? webSystem.openURL(url) : promptNative("system", "openURL", { url });
+}
+
+/** ブラウザで動いているか。ネイティブの代わりに system-web.ts を使う。 */
+function onWeb(): boolean {
+	return host()?.hostInfo?.name === "web";
+}
+
+/** ネイティブの手続きを呼ぶ。ブラウザでは、代わりの処理がないものは unavailable になる。 */
+function call<T>(method: string, args?: unknown, web?: () => DeviceTask<T>): DeviceTask<T> {
+	if (onWeb()) {
+		return web ? web() : webSystem.unavailable<T>();
+	}
+
+	return callNative<T>("system", method, args);
+}
+
 /** 変化を受け取り始め、戻り値で止める。 */
 function watch<T>(topic: "battery" | "power" | "connectivity", listener: (value: T) => void): () => void {
+	if (onWeb()) {
+		// ブラウザは省電力と温度を知らせない。
+		return topic === "power" ? () => undefined : webSystem.watch<T>(topic, listener);
+	}
+
 	const unsubscribe = onNativeEvent<T>("system", topic, listener);
 
 	void callNative("system", "watch", { topic }).catch(() => undefined);
@@ -69,28 +107,30 @@ function appIcon(): DeviceTask<AppIconState> {
 }
 
 export const System = {
-	isAvailable: (): boolean => nativeAvailable("system"),
-	device: (): DeviceTask<DeviceInfo> => callNative("system", "device"),
-	app: (): DeviceTask<AppInfo> => callNative("system", "app"),
-	battery: (): DeviceTask<Battery> => callNative("system", "battery"),
-	power: (): DeviceTask<PowerState> => callNative("system", "power"),
-	connectivity: (): DeviceTask<Connectivity> => callNative("system", "connectivity"),
+	isAvailable: (): boolean => onWeb() || nativeAvailable("system"),
+	device: (): DeviceTask<DeviceInfo> => call("device", undefined, webSystem.device),
+	/** ブラウザにはアプリの識別子と版がないので、Web では unavailable。 */
+	app: (): DeviceTask<AppInfo> => call("app"),
+	battery: (): DeviceTask<Battery> => call("battery", undefined, webSystem.battery),
+	power: (): DeviceTask<PowerState> => call("power"),
+	connectivity: (): DeviceTask<Connectivity> => call("connectivity", undefined, webSystem.connectivity),
 	onBatteryChange: (listener: (value: Battery) => void): (() => void) => watch("battery", listener),
 	onPowerChange: (listener: (value: PowerState) => void): (() => void) => watch("power", listener),
 	onConnectivityChange: (listener: (value: Connectivity) => void): (() => void) =>
 		watch("connectivity", listener),
 	/** 0 から 1。 */
-	brightness: (): DeviceTask<number> => callNative("system", "brightness"),
-	setBrightness: (value: number): DeviceTask<void> => callNative("system", "setBrightness", { value }),
-	/** このアプリの設定画面を開く。 */
-	openSettings: (): DeviceTask<void> => callNative("system", "openSettings"),
-	/** https、mailto、tel、sms、facetime、maps、itms-apps のリンクを OS で開く。押下の中で呼ぶ。 */
-	openURL: (url: string): DeviceTask<void> => promptNative("system", "openURL", { url }),
+	brightness: (): DeviceTask<number> => call("brightness"),
+	setBrightness: (value: number): DeviceTask<void> =>
+		Number.isFinite(value) ? call("setBrightness", { value }) : invalid(),
+	/** このアプリの設定画面を開く。アプリごとの画面がない OS では、近い設定画面を開く。 */
+	openSettings: (): DeviceTask<void> => call("openSettings"),
+	/** https、http、mailto、tel、sms、facetime、maps、itms-apps のリンクを OS で開く。押下の中で呼ぶ。 */
+	openURL,
 	/** 今のアイコンと、切り替えられるか。iOS と Android 以外は supported が false。 */
 	appIcon,
 	/** 設定の alternateIcons の名前のアイコンに切り替える。null で元に戻す。 */
-	setAppIcon: (name: string | null): DeviceTask<void> => callNative("system", "setAppIcon", { name }),
+	setAppIcon: (name: string | null): DeviceTask<void> => call("setAppIcon", { name }),
 	/** 自動ロックを止める。Screen.keepAwake と同じ効果。 */
 	setIdleTimerDisabled: (disabled: boolean): DeviceTask<void> =>
-		callNative("system", "setIdleTimer", { disabled }),
+		call("setIdleTimer", { disabled }, () => webSystem.setIdleTimerDisabled(disabled)),
 };

@@ -28,6 +28,8 @@ mod native;
 mod network;
 #[cfg(feature = "notifications")]
 mod notifications;
+#[cfg(feature = "photos")]
+mod photos;
 #[cfg(feature = "picker")]
 mod picker;
 mod picture;
