@@ -19,6 +19,18 @@ $env:RUVO_DEV_URL="ws://127.0.0.1:ポート"; $env:RUVO_TOKEN="トークン"; ta
 これでコンパイルする。`ruvo build windows` は、開発サーバーにつながない `Ruvo.exe` と `resources` を
 1 つのフォルダに出力する。配布版はコンソールのウィンドウを出さず、起動できない理由をメッセージボックスで示す。
 
+### コンパイラの種類
+
+| ターゲット | 扱い | QuickJS の定義 | 確かめた範囲 (2026-12-26、Linux 上) |
+|---|---|---|---|
+| `x86_64-pc-windows-msvc`、`aarch64-pc-windows-msvc` | 対応の対象。CLI と `ruvo doctor` はこれを使う | 同梱の生成済み | Rust の型検査と Clippy だけ。C のコードのコンパイルとリンクは未確認 |
+| `x86_64-pc-windows-gnu` | ほかの OS での検査用 | 同梱の生成済み | Clippy と、開発用の構成のリンク |
+| `x86_64-pc-windows-gnullvm`、`aarch64-pc-windows-gnullvm` | ほかの OS での検査用 | ビルド時に bindgen で作る。libclang が要る | C のコードのコンパイルと Clippy。リンクは未確認 |
+
+`aarch64-pc-windows-gnu` と 32 ビット版には対応しない。どのターゲットでも、起動は確かめていない。
+Linux から GNULLVM を調べるときは、mingw のヘッダーの場所を
+`BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnullvm` で渡す。
+
 出力したフォルダは次のスクリプトで検査できる。まだ実行していない。`--window` を付けると、ウィンドウも開く。
 
 ```powershell
