@@ -72,6 +72,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `BottomTabs` (`ruvo/bottom-tabs`) | 画面下のタブ。[使い方](../use/bottom-tabs.md) |
 | `NativeBottomTabs` (`ruvo/native-tabs`) | iOS 標準のタブバー。[使い方](../use/bottom-tabs.md) |
 | `GlassView` | 後ろをぼかす面。[使い方](../use/glass-view.md) |
+| `GlassPanel` | 見出しと説明を持つガラスの板。[使い方](../use/glass-panel.md) |
 | `KeyboardAvoidingView` | キーボードを避ける枠。[使い方](../use/keyboard-avoiding-view.md) |
 | `Windows` (`ruvo/windows`) | Windows だけの機能。[使い方](../use/windows.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |

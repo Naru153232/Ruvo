@@ -338,6 +338,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/bottom-tabs.ts"),
 	),
 	(
+		"ruvo/glass-panel",
+		"glass-panel.ts",
+		include_str!("../../../packages/ruvo/src/glass-panel.ts"),
+	),
+	(
 		"ruvo/native-tabs",
 		"native-tabs.ts",
 		include_str!("../../../packages/ruvo/src/native-tabs.ts"),
@@ -568,6 +573,7 @@ fn implementation(
 		("ruvo", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => {
 			Some("ruvo/feedback")
 		}
+		("ruvo", "GlassPanel") => Some("ruvo/glass-panel"),
 		("ruvo", "VirtualList") => Some("ruvo/list"),
 		(
 			"ruvo",

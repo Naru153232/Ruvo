@@ -59,6 +59,8 @@ pub struct NativeModules {
 	pub push: bool,
 	/// OS 標準のタブバー。
 	pub tab_bar: bool,
+	/// ガラスの板。
+	pub glass_panel: bool,
 	/// アプリ自身が書いたネイティブコード。SDK の機能ではないので [`Self::names`] には含めない。
 	pub app: bool,
 }
@@ -89,7 +91,7 @@ impl NativeFeatures {
 
 impl NativeModules {
 	/// SDK のモジュール名と、ホストの機能名の対応。
-	pub const SDK: [(&'static str, &'static str); 11] = [
+	pub const SDK: [(&'static str, &'static str); 12] = [
 		("ruvo/contacts", "contacts"),
 		("ruvo/calendar", "calendar"),
 		("ruvo/photos", "photos"),
@@ -101,6 +103,7 @@ impl NativeModules {
 		("ruvo/background-tasks", "background"),
 		("ruvo/push", "push"),
 		("ruvo/native-tabs", "tabBar"),
+		("ruvo/glass-panel", "glassPanel"),
 	];
 
 	/// SDK のモジュールを使うなら、その機能を有効にする。
@@ -124,6 +127,7 @@ impl NativeModules {
 			"system" => &mut self.system,
 			"background" => &mut self.background,
 			"tabBar" => &mut self.tab_bar,
+			"glassPanel" => &mut self.glass_panel,
 			_ => &mut self.push,
 		}
 	}
@@ -142,6 +146,7 @@ impl NativeModules {
 			self.background,
 			self.push,
 			self.tab_bar,
+			self.glass_panel,
 		];
 
 		Self::SDK

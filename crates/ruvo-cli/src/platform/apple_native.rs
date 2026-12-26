@@ -211,6 +211,11 @@ fn install(
 		views.push("\"tabBar\": { RuvoTabBarBox() }".to_owned());
 	}
 
+	if names.contains(&"glassPanel") {
+		files.push(own("GlassPanel.swift")?);
+		views.push("\"glassPanel\": { RuvoGlassPanelBox() }".to_owned());
+	}
+
 	if let Some(code) = code {
 		let adapters = work.path().join("_ruvo_Adapters.swift");
 

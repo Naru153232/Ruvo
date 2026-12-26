@@ -62,6 +62,7 @@ export default function App(): JSXElement {
 | `Grid` | `columns` |
 | `ScrollView` | `horizontal` |
 | `GlassView` | `variant` `tint` |
+| `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
 | `KeyboardAvoidingView` | `View` と同じ |
 | `SafeAreaView` | `edges` |
 | `RefreshView` | `refreshing` `onRefresh` |

@@ -108,6 +108,7 @@
 		"./widgets": "./src/widgets.ts",
 		"./bottom-tabs": "./src/bottom-tabs.ts",
 		"./native-tabs": "./src/native-tabs.ts",
+		"./glass-panel": "./src/glass-panel.ts",
 		"./windows": "./src/windows.ts",
 		"./native": "./src/native.ts",
 		"./contacts": "./src/contacts.ts",
