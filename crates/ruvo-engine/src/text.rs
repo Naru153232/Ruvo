@@ -13,6 +13,8 @@ use crate::tree::{Content, Node, NodeLayout, Tree};
 pub struct Run {
 	/// 元の要素と、その文字が段落の中で終わる位置。
 	pub sources: Vec<(NodeId, usize)>,
+	/// 選択の色が同じ部分の終わる位置と、その色。`None` は標準の色。
+	pub selection_colors: Vec<(usize, Option<Color>)>,
 	pub paragraph: Paragraph,
 	/// 使った幅ごとの配置の結果。
 	layouts: Vec<(Option<u32>, Rc<dyn TextLayout>)>,
@@ -221,6 +223,7 @@ fn collect(
 fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 	let mut spans: Vec<Span> = Vec::new();
 	let mut sources = Vec::new();
+	let mut selection_colors: Vec<(usize, Option<Color>)> = Vec::new();
 	let mut end = 0;
 	// 行の先頭では空白を捨てるので、空白の直後と同じに扱う。
 	let mut after_space = true;
@@ -230,6 +233,12 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 
 		end += text.len();
 		sources.push((id, end));
+
+		match selection_colors.last_mut() {
+			Some(last) if last.1 == style.text.selection_color => last.0 = end,
+			_ => selection_colors.push((end, style.text.selection_color)),
+		}
+
 		let mut font = style.text.scaled_font();
 
 		font.color = style.text.visible_color();
@@ -282,6 +291,7 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 
 	Some(Run {
 		sources,
+		selection_colors,
 		paragraph: Paragraph {
 			spans,
 			align: match container.text.rtl {
