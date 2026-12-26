@@ -1,0 +1,68 @@
+# BottomTab
+
+画面の下のタブを、`BottomTab.View` の中に `BottomTab.Item` を並べて作ります。切り替えと状態の管理は部品が行います。
+
+```tsx
+import { BottomTab, Text, View } from "ruvo";
+
+/** ホームの内容。 */
+function Home() {
+	return <View><Text>ホームの内容</Text></View>;
+}
+
+export default function App() {
+	return (
+		<BottomTab.View options={{ appearance: "glass", tint: "#007aff" }}>
+			<BottomTab.Item title="ホーム" component={Home} />
+			<BottomTab.Item title="通知" options={{ badge: 3 }}>
+				<Text>通知の内容</Text>
+			</BottomTab.Item>
+		</BottomTab.View>
+	);
+}
+```
+
+## 項目 (`BottomTab.Item`)
+
+下の属性は、直接書くことも `options` にまとめることもできます。
+
+| 属性 | 意味 |
+|---|---|
+| `name` | 項目を区別する値。省略すると `title` |
+| `title` | 見出し |
+| `icon`、`selectedIcon` | `import` した画像、`<House />` のような部品、`({ selected }) => …` のいずれか |
+| `badge` | 数か短い文字 |
+| `disabled` | 押せなくする |
+| `systemIcon`、`selectedSystemIcon` | SF Symbols の名前。`NativeBottomTab` 用 |
+| `component`、子 | 選んだときに表示する内容 |
+
+## 全体 (`BottomTab.View`)
+
+| 属性 | 意味 |
+|---|---|
+| `options.appearance` | `"standard"` (省略時) か、浮かぶ半透明の `"glass"` |
+| `options.tint` | 選んだタブの色 |
+| `options.labels` | `false` で見出しを隠す |
+| `options.hidden` | バーを隠す |
+| `value`、`defaultValue`、`onChange` | 選んでいる項目を自分で扱う |
+
+一度開いた内容は隠して残すので、切り替えても入力中の値などは消えません。`renderTab` と `renderBar` は [BottomTabs](bottom-tabs.md) と同じです。`Item` は `View` の直下に置きます。自分の部品で包むと項目になりません。
+
+## Router と使う
+
+タブごとに画面の履歴が必要なときは、`name` を開始パスにして内容を書かず、`Router` を子に置きます。
+
+```tsx
+<BottomTab.View>
+	<BottomTab.Item name="/" title="ホーム" />
+	<BottomTab.Item name="/settings" title="設定" />
+	<Router>
+		<Screen path="/" component={Home} />
+		<Screen path="/settings" component={Settings} />
+	</Router>
+</BottomTab.View>
+```
+
+## iOS 標準のタブバー
+
+`import { NativeBottomTab } from "ruvo/native-tabs";` の `NativeBottomTab.View` と `NativeBottomTab.Item` は、同じ書き方で OS の `UITabBar` を使います。アイコンは `systemIcon` で指定します。詳しくは [BottomTabs](bottom-tabs.md#ios-標準のタブバー-liquid-glass) を見てください。画面での確認は行っていません。
