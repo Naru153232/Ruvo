@@ -353,8 +353,6 @@ fn connect(url: &str) -> Option<WebSocket<MaybeTlsStream<TcpStream>>> {
 	stream.set_read_timeout(Some(CONNECT)).ok()?;
 	stream.set_write_timeout(Some(CONNECT)).ok()?;
 
-	// 読み取りの区切りは、開始の後で短くする。
-	let control = stream.try_clone().ok()?;
 	let config = WebSocketConfig::default()
 		.max_message_size(Some(SOCKET_MESSAGE_BYTES))
 		.max_frame_size(Some(SOCKET_MESSAGE_BYTES));
@@ -362,7 +360,15 @@ fn connect(url: &str) -> Option<WebSocket<MaybeTlsStream<TcpStream>>> {
 	let (socket, _) =
 		tungstenite::client_tls_with_config(url, stream, Some(config), Some(connector)).ok()?;
 
-	control.set_read_timeout(Some(TICK)).ok()?;
+	// 読み取りの区切りは、開始の後で短くする。Windows では待ち時間が複製したソケットに
+	// 共有されないため、実際に読むソケットに設定する。
+	let stream = match socket.get_ref() {
+		MaybeTlsStream::Plain(stream) => stream,
+		MaybeTlsStream::Rustls(stream) => &stream.sock,
+		_ => return None,
+	};
+
+	stream.set_read_timeout(Some(TICK)).ok()?;
 	Some(socket)
 }
 
