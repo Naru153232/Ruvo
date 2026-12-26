@@ -67,3 +67,11 @@ test("ScrollView wraps content only when asked", () => {
 		"<view class=ruvo-scroll-view><view class=ruvo-sticky-header><text>\"a\"</text></view></view>",
 	);
 });
+
+test("layout props become styles before the app's style", () => {
+	render(jsx(Row, { align: "end", justify: "between", style: "color: red" }));
+	assert.match(host.dump(), /style=align-items: flex-end; justify-content: space-between; color: red/);
+
+	render(jsx(Divider, { thickness: 2 }));
+	assert.match(host.dump(), /--ruvo-divider-thickness: 2px/);
+});
