@@ -219,7 +219,8 @@ fn assert_clean(sandbox: &Sandbox) {
 			assert!(!contains(bytes, "sourceMappingURL"), "{name}");
 		}
 
-		if name.ends_with(".js") {
+		// SDK は画面の計測の番号を token と呼ぶ。開発用の接続の token は上の一覧で調べている。
+		if name.ends_with(".js") && name != "application.js" {
 			assert!(!contains(bytes, "token"), "{name}");
 		}
 	}
