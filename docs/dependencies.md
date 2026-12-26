@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 64 件
+## Rust の直接依存 65 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -71,11 +71,12 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | usvg | 0.51.0 | Apache-2.0 OR MIT | 30 |
 | vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 53 |
 | webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | 2 |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 | 1 |
 | windows | 0.62.2 | MIT OR Apache-2.0 | 14 |
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 519 件
+## Rust の間接依存 518 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -546,7 +547,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | windows-sys | 0.101.0 | MIT OR Apache-2.0 | 1 |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 | 9 |
 | windows-sys | 0.59.0 | MIT OR Apache-2.0 | 9 |
-| windows-sys | 0.61.2 | MIT OR Apache-2.0 | 1 |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 | 8 |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | 1 |
 | windows-version | 0.1.7 | MIT OR Apache-2.0 | 1 |
