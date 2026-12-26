@@ -278,7 +278,6 @@ Cannot open {}	{} नहीं खोला जा सकता
 Set the keystore password in the environment variable {}	एनवायरनमेंट वेरिएबल {} में keystore का पासवर्ड सेट करें
 iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release के लिए icon चाहिए (बिना पारदर्शिता वाली 1024 पिक्सेल PNG)
 --release supports only ios and android	--release सिर्फ़ ios और android को सपोर्ट करता है
-Unsupported property: 	असमर्थित प्रॉपर्टी: 
 Fix the spelling or replace it with a supported property.	वर्तनी ठीक करें या समर्थित प्रॉपर्टी से बदलें।
 Unsupported value	असमर्थित मान
 Replace it with a supported value or unit.	इसे समर्थित मान या इकाई से बदलें।

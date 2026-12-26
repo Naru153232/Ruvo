@@ -33,18 +33,9 @@ fn parse(table: &str) -> Vec<Entry> {
 		.lines()
 		.filter(|line| !line.starts_with('#'))
 		.filter_map(|line| line.split_once('\t'))
-		.map(|(source, translation)| {
-			let mut parts = split(source);
-
-			// `…: ` のように後ろに値を足して使う原文は、その値も受け取る。
-			if parts.len() == 1 && parts[0].ends_with(": ") {
-				parts.push(String::new());
-			}
-
-			Entry {
-				parts,
-				translation: split(translation),
-			}
+		.map(|(source, translation)| Entry {
+			parts: split(source),
+			translation: split(translation),
 		})
 		.collect();
 
@@ -216,13 +207,89 @@ mod tests {
 		);
 	}
 
+	/// 値の名前だけが違う原文は同じ文に当たり、片方の訳が使われない。`: ` で終わる原文は、
+	/// 後ろの値を受け取れず表示から落とす。どちらも表に置かない。
+	#[test]
+	fn catalog_sources_are_unambiguous() {
+		for language in &language::LANGUAGES[1..] {
+			let mut seen = std::collections::HashSet::new();
+
+			for line in rows(language.messages) {
+				let (source, _) = line.split_once('\t').expect(line);
+				let parts = split(source);
+
+				assert!(
+					!(parts.len() == 1 && source.ends_with(": ")),
+					"{}: 値の場所がありません: {line}",
+					language.code
+				);
+				assert!(
+					seen.insert(parts),
+					"{}: 原文が重複しています: {line}",
+					language.code
+				);
+			}
+		}
+	}
+
+	/// どの言語でも、原文に入れた値は訳した文に残る。別の原文に先に当たって落ちることもない。
+	#[test]
+	fn values_survive_translation() {
+		for language in &language::LANGUAGES[1..] {
+			let entries = parse(language.messages);
+
+			for line in rows(language.messages) {
+				let (source, _) = line.split_once('\t').expect(line);
+				let parts = split(source);
+				let mut text = parts[0].clone();
+
+				for (index, part) in parts.iter().enumerate().skip(1) {
+					text.push_str(&format!("<{index}>{part}"));
+				}
+
+				let translated = translate(&entries, &text, 0);
+
+				for index in 1..parts.len() {
+					assert!(
+						translated.contains(&format!("<{index}>")),
+						"{}: {index} 番目の値がありません: {line} -> {translated}",
+						language.code
+					);
+				}
+			}
+		}
+	}
+
+	/// 打ち間違えたプロパティの名前と候補を、どの言語でも表示する。
+	#[test]
+	fn unknown_property_keeps_its_name() {
+		let text = "Warning app.css:3 RUVO-CSS-001 Unsupported property: backgroud-color\n    \
+			backgroud-color: red;\n  Did you mean this property: background-color";
+
+		for language in &language::LANGUAGES[1..] {
+			let translated = translate(&parse(language.messages), text, 0);
+			let mut lines = translated.lines();
+			let first = lines.next().unwrap();
+
+			assert!(first.contains("backgroud-color"), "{translated}");
+			assert!(!first.contains("Unsupported"), "{translated}");
+			assert!(
+				lines.last().unwrap().contains("background-color"),
+				"{translated}"
+			);
+		}
+	}
+
+	/// 訳の表の、注釈を除いた行。
+	fn rows(table: &str) -> impl Iterator<Item = &str> {
+		table.lines().filter(|line| !line.starts_with('#'))
+	}
+
 	/// 訳の表の各行は、原文と訳で値の数が同じ。どの言語も同じ原文を持つ。
 	#[test]
 	fn catalog_placeholders_match() {
 		let sources = |table: &'static str| {
-			let mut sources: Vec<&str> = table
-				.lines()
-				.filter(|line| !line.starts_with('#'))
+			let mut sources: Vec<&str> = rows(table)
 				.map(|line| {
 					let (source, translation) = line.split_once('\t').expect(line);
 

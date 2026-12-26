@@ -28,6 +28,10 @@ webp = ["images", "image/webp"]
 # 上の4つに共通する処理。直接は選ばない。
 images = ["dep:image"]
 
+[dependencies]
+# 表示する文は、Linux 以外で起動を断るときにも使う。
+ruvo-platform.workspace = true
+
 # ウィンドウとの接続。Linux 以外では使わない。
 [target.'cfg(target_os = "linux")'.dependencies]
 accesskit = "0.25"
@@ -37,7 +41,6 @@ image = { version = "0.25", default-features = false, optional = true }
 softbuffer = { version = "0.4.8", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "x11-dlopen"] }
 ruvo-desktop = { workspace = true, features = ["accessibility"] }
 ruvo-engine.workspace = true
-ruvo-platform.workspace = true
 ruvo-render-cpu.workspace = true
 ruvo-text-parley.workspace = true
 winit = "0.30.13"

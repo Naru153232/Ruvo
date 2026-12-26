@@ -278,7 +278,6 @@ Cannot open {}	Tidak dapat membuka {}
 Set the keystore password in the environment variable {}	Atur kata sandi keystore di variabel lingkungan {}
 iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release memerlukan icon (PNG 1024 piksel tanpa transparansi)
 --release supports only ios and android	--release hanya mendukung ios dan android
-Unsupported property: 	Properti tidak didukung: 
 Fix the spelling or replace it with a supported property.	Perbaiki ejaannya atau ganti dengan properti yang didukung.
 Unsupported value	Nilai tidak didukung
 Replace it with a supported value or unit.	Ganti dengan nilai atau satuan yang didukung.

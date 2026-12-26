@@ -278,7 +278,6 @@ Cannot open {}	无法打开 {}
 Set the keystore password in the environment variable {}	请在环境变量 {} 中设置密钥库密码
 iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release 需要 icon（1024 像素、不透明的 PNG）
 --release supports only ios and android	--release 仅支持 ios 和 android
-Unsupported property: 	不支持的属性：
 Fix the spelling or replace it with a supported property.	请修正拼写，或换成受支持的属性。
 Unsupported value	不支持的值
 Replace it with a supported value or unit.	请换成受支持的值或单位。

@@ -22,17 +22,31 @@ fn check_warns_about_unsupported_css() {
 	)
 	.unwrap();
 	fs::write(root.join("base.css"), "view::before { color: red; }\n").unwrap();
-	let out = Command::new(env!("CARGO_BIN_EXE_ruvo"))
-		.current_dir(root)
-		.env_remove("RUVO_SOURCE")
-		.env("RUVO_LANG", "ja")
-		.args(["check", "--entry", "app.ts"])
-		.output()
-		.unwrap();
-	let text = String::from_utf8_lossy(&out.stderr);
 
-	assert!(out.status.success(), "{text}");
-	assert!(text.contains("警告 app.css:3 "), "{text}");
-	assert!(text.contains("backgroud-color"), "{text}");
-	assert!(text.contains("警告 base.css:1 "), "{text}");
+	// 訳の表に置き換えても、原文と同じ名前と候補を示す。
+	for (language, label) in [("ja", "警告"), ("en", "Warning"), ("de", "Warnung")] {
+		let out = Command::new(env!("CARGO_BIN_EXE_ruvo"))
+			.current_dir(root)
+			.env_remove("RUVO_SOURCE")
+			.env("RUVO_LANG", language)
+			.args(["check", "--entry", "app.ts"])
+			.output()
+			.unwrap();
+		let text = String::from_utf8_lossy(&out.stderr);
+
+		assert!(out.status.success(), "{text}");
+
+		let warning = text
+			.lines()
+			.find(|line| line.contains(&format!("{label} app.css:3 ")))
+			.unwrap_or_else(|| panic!("{text}"));
+
+		assert!(warning.contains("backgroud-color"), "{text}");
+		assert!(
+			text.lines()
+				.any(|line| line.ends_with(": background-color")),
+			"{text}"
+		);
+		assert!(text.contains(&format!("{label} base.css:1 ")), "{text}");
+	}
 }

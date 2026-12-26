@@ -113,14 +113,18 @@ impl Screen {
 
 	/// 描いた画素を表示し、開発サーバーに知らせる。
 	fn present(&mut self, width: u32, height: u32, pixels: &[u8]) {
-		if let Err(message) = self.canvas.present(width, height, pixels) {
-			eprintln!("[error] {message}");
-			return;
+		let result = self.canvas.present(width, height, pixels);
+
+		// 画面に出せなかったときは、表示したとは知らせない。
+		#[cfg(feature = "development")]
+		if result.is_ok()
+			&& let Some(connection) = &self.connection
+		{
+			connection.presented();
 		}
 
-		#[cfg(feature = "development")]
-		if let Some(connection) = &self.connection {
-			connection.presented();
+		if let Err(message) = result {
+			eprintln!("[error] {message}");
 		}
 	}
 

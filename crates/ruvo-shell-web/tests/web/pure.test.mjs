@@ -64,8 +64,27 @@ test("ブラウザごとのスタックから、アプリの最初の位置を�
 	assert.equal(findLocation("    at wasm://wasm/0a1b:wasm-function[3]:0x12"), null);
 });
 
-test("失敗の理由にプレビューの URL を含めず、解放済みの画像を保持しない", async (t) => {
+for (const [language, message] of [
+	["ja-JP", "一時画像を読み込めません"],
+	["en-US", "Cannot load the temporary image"],
+]) {
+	test(`失敗の理由にプレビューの URL を含めず、解放済みの画像を保持しない (${language})`, async (t) => {
+		await checkBrokenImages(t, language, message);
+	});
+}
+
+/**
+ * 読み込めない画像の通知と解放を、指定した言語のブラウザで確かめる。
+ *
+ * @param {import("node:test").TestContext} t 後始末を登録するテスト
+ * @param {string} language ブラウザの言語
+ * @param {string} message 一時画像の失敗の文
+ */
+async function checkBrokenImages(t, language, message) {
+	/** @type {[number, string][]} */
 	const failed = [];
+
+	t.mock.getter(navigator, "language", () => language);
 
 	/** 画像を読み込めないブラウザを用意する。 */
 	class BrokenImage {
@@ -89,10 +108,11 @@ test("失敗の理由にプレビューの URL を含めず、解放済みの画
 
 	images.release(2);
 	await job;
-	assert.deepEqual(failed, [[1, "一時画像を読み込めません"]]);
+	assert.deepEqual(failed, [[1, message]]);
+	assert.doesNotMatch(failed[0][1], /blob:|example\.test/);
 	assert.equal(images.get(1), undefined);
 	assert.equal(images.get(2), undefined);
-});
+}
 
 test("SVG だけ種類を伝える", () => {
 	const type = (/** @type {string} */ text) => imageType(new TextEncoder().encode(text));
