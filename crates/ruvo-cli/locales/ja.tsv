@@ -574,3 +574,5 @@ The file changed while formatting {}	整形中にファイルが変わりまし�
 A src directory is required	src ディレクトリが必要です
 Checked {} files, {} differ	検査 {} 件、差分 {} 件
 Checked {} files, {} formatted	検査 {} 件、整形 {} 件
+Private folder inside the project for the JS source map and the file digests of this build	このビルドの JS のソースマップとファイルの照合値を置く、配布しないフォルダー (プロジェクト内)
+Choose a --symbols folder outside the output so it is not distributed	配布されないように、--symbols には出力先の外のフォルダーを選んでください

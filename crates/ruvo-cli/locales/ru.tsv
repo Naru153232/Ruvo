@@ -571,3 +571,5 @@ The file changed while formatting {}	Файл изменился во время
 A src directory is required	Требуется каталог src
 Checked {} files, {} differ	Проверено файлов: {}, отличаются: {}
 Checked {} files, {} formatted	Проверено файлов: {}, отформатировано: {}
+Private folder inside the project for the JS source map and the file digests of this build	Закрытая папка внутри проекта для карты исходного кода JS и хешей файлов этой сборки
+Choose a --symbols folder outside the output so it is not distributed	Выберите для --symbols папку вне каталога вывода, чтобы она не распространялась
