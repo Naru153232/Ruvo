@@ -282,9 +282,17 @@ fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
 
 	if build.remaps_paths() {
 		// 生成コードの場所も残さない。ソースなどの指定が重なる場合は後者を優先する。
-		let mut remaps = vec![key::remap(Path::new(target_dir), "/ruvo-target")];
+		let mut prefixes = vec![(PathBuf::from(target_dir), "/ruvo-target")];
 
-		remaps.extend(key::path_remaps(source));
+		prefixes.extend(key::path_prefixes(source));
+		env.extend(
+			key::c_remaps(&build.target, &prefixes).map(|(name, value)| (name, value.into())),
+		);
+
+		let remaps: Vec<_> = prefixes
+			.iter()
+			.map(|(path, name)| key::remap(path, name))
+			.collect();
 
 		if let Some(mut flags) = user_rustflags() {
 			// 環境変数の指定があると設定は読まれないので、利用者の指定の後ろに足す。

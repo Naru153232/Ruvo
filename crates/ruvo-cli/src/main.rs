@@ -29,6 +29,7 @@ mod report;
 mod server;
 mod signing;
 mod styles;
+mod symbols;
 mod typecheck;
 mod upgrade;
 mod verification;
@@ -196,6 +197,7 @@ fn run(cli: Cli) -> Result<()> {
 			root,
 			entry,
 			out_dir,
+			symbols,
 			optimize,
 			format,
 			release,
@@ -230,6 +232,7 @@ fn run(cli: Cli) -> Result<()> {
 				root,
 				entry,
 				out_dir,
+				symbols,
 				config,
 			};
 

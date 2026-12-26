@@ -589,3 +589,5 @@ Updated ruvo to SDK {}	อัปเดต ruvo เป็น SDK {} แล้ว
 {} is not valid JSON	{} ไม่ใช่ JSON ที่ถูกต้อง
 Could not update the lock file: {}	อัปเดตไฟล์ล็อกไม่ได้: {}
 Cannot read package.json	อ่าน package.json ไม่ได้
+Private folder inside the project for the JS source map and the file digests of this build	โฟลเดอร์ส่วนตัวในโปรเจกต์สำหรับซอร์สแมป JS และค่าแฮชไฟล์ของบิลด์นี้
+Choose a --symbols folder outside the output so it is not distributed	เลือกโฟลเดอร์นอกเอาต์พุตสำหรับ --symbols เพื่อไม่ให้ถูกแจกจ่าย

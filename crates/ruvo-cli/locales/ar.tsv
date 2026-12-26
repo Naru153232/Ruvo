@@ -589,3 +589,5 @@ Updated ruvo to SDK {}	تم تحديث ruvo إلى SDK {}
 {} is not valid JSON	{} ليس ملف JSON صالحًا
 Could not update the lock file: {}	تعذر تحديث ملف القفل: {}
 Cannot read package.json	تعذرت قراءة package.json
+Private folder inside the project for the JS source map and the file digests of this build	مجلد خاص داخل المشروع لخريطة مصدر JS وبصمات ملفات هذا البناء
+Choose a --symbols folder outside the output so it is not distributed	اختر لـ --symbols مجلدًا خارج مجلد الإخراج حتى لا يتم توزيعه

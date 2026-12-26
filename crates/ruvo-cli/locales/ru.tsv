@@ -589,3 +589,5 @@ Updated ruvo to SDK {}	ruvo обновлён до SDK {}
 {} is not valid JSON	{} не является корректным JSON
 Could not update the lock file: {}	Не удалось обновить lock-файл: {}
 Cannot read package.json	Не удалось прочитать package.json
+Private folder inside the project for the JS source map and the file digests of this build	Закрытая папка внутри проекта для карты исходного кода JS и хешей файлов этой сборки
+Choose a --symbols folder outside the output so it is not distributed	Выберите для --symbols папку вне каталога вывода, чтобы она не распространялась

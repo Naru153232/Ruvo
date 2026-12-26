@@ -10,7 +10,7 @@ use tempfile::TempDir;
 use crate::cache::fingerprint;
 
 /// 一時ファイルとロックの寿命をビルドの終わりまで保つ。
-pub(super) struct Output {
+pub(crate) struct Output {
 	path: PathBuf,
 	record: PathBuf,
 	tray: TempDir,
@@ -29,7 +29,7 @@ impl Drop for OutputLock {
 
 impl Output {
 	/// アプリ外へのパスと既存のリンクを拒み、同じ場所への同時出力を防ぐ。
-	pub(super) fn new(root: &Path, relative: &Path) -> Result<Self> {
+	pub(crate) fn new(root: &Path, relative: &Path) -> Result<Self> {
 		ensure!(
 			relative
 				.components()

@@ -589,3 +589,5 @@ Updated ruvo to SDK {}	ruvo को SDK {} पर अपडेट किया �
 {} is not valid JSON	{} मान्य JSON नहीं है
 Could not update the lock file: {}	लॉक फ़ाइल अपडेट नहीं हो सकी: {}
 Cannot read package.json	package.json पढ़ी नहीं जा सकी
+Private folder inside the project for the JS source map and the file digests of this build	इस बिल्ड के JS सोर्स मैप और फ़ाइल हैश के लिए प्रोजेक्ट के अंदर का निजी फ़ोल्डर
+Choose a --symbols folder outside the output so it is not distributed	--symbols के लिए आउटपुट के बाहर का फ़ोल्डर चुनें ताकि वह वितरित न हो

@@ -589,3 +589,5 @@ Updated ruvo to SDK {}	已将 ruvo 更新到 SDK {}
 {} is not valid JSON	{} 不是有效的 JSON
 Could not update the lock file: {}	无法更新锁定文件：{}
 Cannot read package.json	无法读取 package.json
+Private folder inside the project for the JS source map and the file digests of this build	项目内的私有文件夹，用于存放此构建的 JS 源映射和文件校验值
+Choose a --symbols folder outside the output so it is not distributed	请为 --symbols 选择输出目录之外的文件夹，以免被分发

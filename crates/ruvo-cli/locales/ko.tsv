@@ -589,3 +589,5 @@ Updated ruvo to SDK {}	ruvo를 SDK {}(으)로 업데이트했습니다
 {} is not valid JSON	{}이(가) 올바른 JSON이 아닙니다
 Could not update the lock file: {}	잠금 파일을 업데이트할 수 없습니다: {}
 Cannot read package.json	package.json을 읽을 수 없습니다
+Private folder inside the project for the JS source map and the file digests of this build	이 빌드의 JS 소스 맵과 파일 해시를 두는, 배포하지 않는 프로젝트 내 폴더
+Choose a --symbols folder outside the output so it is not distributed	배포되지 않도록 --symbols에는 출력 위치 밖의 폴더를 선택하세요

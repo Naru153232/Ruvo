@@ -589,3 +589,5 @@ Updated ruvo to SDK {}	ruvo atualizado para o SDK {}
 {} is not valid JSON	{} não é um JSON válido
 Could not update the lock file: {}	Não foi possível atualizar o arquivo de lock: {}
 Cannot read package.json	Não foi possível ler package.json
+Private folder inside the project for the JS source map and the file digests of this build	Pasta privada dentro do projeto para o source map de JS e os hashes dos arquivos desta compilação
+Choose a --symbols folder outside the output so it is not distributed	Escolha para --symbols uma pasta fora da saída para que ela não seja distribuída

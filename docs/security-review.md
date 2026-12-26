@@ -30,7 +30,7 @@
 | 低 | `Storage`、`FileSystem`、`openDatabase` と画面の履歴は暗号化しない。履歴には URL の検索文字列も残る | トークンや個人情報は `SecureStorage` に置き、画面のパスに入れない |
 | 低 | アプリ独自のスキームは、ほかのアプリも登録できる | リンクで認証情報を受け取らない。所有を確かめる https のリンクは未対応 |
 | 低 | 開発用プロファイルで `ruvo build ios --release` を行うと、デバッガーを接続できる IPA になる | 注意を表示する。ストアは受け付けない |
-| 低 | 依存の `ttf-parser`、`zbus_names`、`zvariant`、`zvariant_derive` は保守が終わっている | 既知の脆弱性はなく、代わりの版もまだない |
+| 低 | 依存の `ttf-parser`、`zbus_names`、`zvariant`、`zvariant_derive` は保守が終わっている | 既知の脆弱性はない。経路、代わり、替える条件は[追跡している依存](../DEPENDENCIES.md#追跡している依存)にある |
 
 ## 問題が見つからなかった範囲
 

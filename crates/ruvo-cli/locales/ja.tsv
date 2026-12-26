@@ -592,3 +592,5 @@ Updated ruvo to SDK {}	ruvo を SDK {} に更新しました
 {} is not valid JSON	{} が正しい JSON ではありません
 Could not update the lock file: {}	ロックファイルを更新できませんでした: {}
 Cannot read package.json	package.json を読めません
+Private folder inside the project for the JS source map and the file digests of this build	このビルドの JS のソースマップとファイルの照合値を置く、配布しないフォルダー (プロジェクト内)
+Choose a --symbols folder outside the output so it is not distributed	配布されないように、--symbols には出力先の外のフォルダーを選んでください

@@ -589,3 +589,5 @@ Updated ruvo to SDK {}	Đã cập nhật ruvo lên SDK {}
 {} is not valid JSON	{} không phải JSON hợp lệ
 Could not update the lock file: {}	Không thể cập nhật tệp khóa: {}
 Cannot read package.json	Không thể đọc package.json
+Private folder inside the project for the JS source map and the file digests of this build	Thư mục riêng trong dự án để chứa source map JS và mã băm tệp của bản dựng này
+Choose a --symbols folder outside the output so it is not distributed	Hãy chọn cho --symbols một thư mục nằm ngoài đầu ra để không bị phân phối
