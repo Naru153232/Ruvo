@@ -174,8 +174,10 @@ fn add_settings(
 		};
 
 		*manifest = manifest.replacen(
-			"android:name=\".MainActivity\"",
-			&format!("android:name=\".MainActivity\"\n\t\t\tandroid:screenOrientation=\"{value}\""),
+			"android:name=\"dev.ruvo.shell.MainActivity\"",
+			&format!(
+				"android:name=\"dev.ruvo.shell.MainActivity\"\n\t\t\tandroid:screenOrientation=\"{value}\""
+			),
 			1,
 		);
 	}
@@ -541,5 +543,24 @@ mod tests {
 			device.abi.rust_target(),
 			"aarch64-linux-android" | "x86_64-linux-android"
 		));
+	}
+}
+
+#[cfg(test)]
+mod manifest_tests {
+	use super::*;
+
+	/// 配布版の実際のマニフェストに、画面の向きが書かれる。
+	#[test]
+	fn orientation_reaches_the_packaged_manifest() {
+		let mut manifest =
+			include_str!("../../../../ruvo-shell-android/packaged/AndroidManifest.xml").to_owned();
+
+		add_settings(
+			&mut manifest,
+			Some(Orientation::Portrait),
+			&Default::default(),
+		);
+		assert!(manifest.contains("android:screenOrientation=\"portrait\""));
 	}
 }

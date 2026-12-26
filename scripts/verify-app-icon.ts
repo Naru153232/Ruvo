@@ -1,4 +1,4 @@
-// `icon` の 1 枚から、Web の配布版にアイコン一式ができることを確かめる。
+// `icon` の 1 枚から Web の配布版にアイコン一式ができ、切り替え用の指定の誤りが分かることを確かめる。
 // 使い方: node --experimental-strip-types scripts/verify-app-icon.ts <ruvo の CLI>
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -70,6 +70,12 @@ try {
 
 	assert.equal(manifest.name, "アイコン");
 	assert.match(readFileSync(join(out, "index.html"), "utf8"), /rel="manifest"/);
+	// 切り替え用のアイコンは、元のアイコンがないと作れない。
+	writeFileSync(join(app, "ruvo.config.ts"), 'export default { alternateIcons: { dark: "icon.png" } };\n');
+	const without = spawnSync(cli, ["build", "web", "--root", app], { encoding: "utf8", timeout: 900000, env });
+
+	assert.notEqual(without.status, 0);
+	assert.match(without.stdout + without.stderr, /alternateIcons needs icon/);
 	console.log("アプリのアイコンの確認に成功しました");
 } finally {
 	rmSync(work, { recursive: true, force: true });

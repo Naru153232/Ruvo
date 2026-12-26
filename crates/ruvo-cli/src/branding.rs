@@ -19,6 +19,8 @@ const MIN_ICON: u32 = 192;
 #[derive(Debug, Default)]
 pub struct Branding {
 	pub icon: Option<PathBuf>,
+	/// 切り替え用のアイコンの名前と場所。
+	pub alternates: Vec<(String, PathBuf)>,
 	pub splash: Option<Splash>,
 }
 
@@ -34,17 +36,18 @@ impl Branding {
 	/// ビルドを始める前に、画像の場所と形式、色の書き方を確かめる。
 	pub fn resolve(root: &Path, config: &Config) -> Result<Self> {
 		let icon = match &config.icon {
-			Some(file) => {
-				let (path, width, height) = png(root, file)?;
-
-				ensure!(
-					width == height && width >= MIN_ICON,
-					"icon must be a square PNG at least {MIN_ICON} pixels on a side ({width} x {height})"
-				);
-				Some(path)
-			}
+			Some(file) => Some(icon_file(root, file)?),
 			None => None,
 		};
+		ensure!(
+			icon.is_some() || config.alternate_icons.is_empty(),
+			"alternateIcons needs icon as the default"
+		);
+		let alternates = config
+			.alternate_icons
+			.iter()
+			.map(|(name, file)| Ok((name.clone(), icon_file(root, file)?)))
+			.collect::<Result<_>>()?;
 		let splash = match &config.splash {
 			Some(splash) => {
 				let image = match &splash.image {
@@ -65,8 +68,23 @@ impl Branding {
 			None => None,
 		};
 
-		Ok(Self { icon, splash })
+		Ok(Self {
+			icon,
+			alternates,
+			splash,
+		})
 	}
+}
+
+/// アイコンにできる大きさの正方形の PNG か確かめる。
+fn icon_file(root: &Path, file: &str) -> Result<PathBuf> {
+	let (path, width, height) = png(root, file)?;
+
+	ensure!(
+		width == height && width >= MIN_ICON,
+		"icon must be a square PNG at least {MIN_ICON} pixels on a side ({width} x {height})"
+	);
+	Ok(path)
 }
 
 /// プロジェクト内の PNG だけを受け付け、実体の場所と大きさを返す。
