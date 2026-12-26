@@ -5,6 +5,8 @@
 //! 回数は `RUVO_ENDURANCE_COUNT` で変えられる。
 
 mod common;
+#[path = "../../../benchmarks/rss.rs"]
+mod rss;
 
 use common::App;
 use ruvo_compiler::Compiler;
@@ -55,7 +57,7 @@ const STYLE: &str = "src/App.css";
 /// 準備の後に許す Rust 側の増加。容量の倍増が一度起きても越えない大きさ。
 const RUST_LIMIT: usize = 512 * 1024;
 /// 準備の後に許す RSS の増加。確保器の保持分の揺れを含む。
-const RSS_LIMIT: usize = 16 * 1024 * 1024;
+const RSS_LIMIT_KIB: u64 = 16 * 1024;
 
 /// 反復回数。指定がなければ1万回。
 fn count() -> usize {
@@ -65,20 +67,12 @@ fn count() -> usize {
 		.unwrap_or(10_000)
 }
 
-/// 現在の常駐量。`/proc` のない環境では測らない。
-fn rss() -> Option<usize> {
-	let status = fs::read_to_string("/proc/self/status").ok()?;
-	let line = status.lines().find(|line| line.starts_with("VmRSS:"))?;
-
-	Some(line.split_whitespace().nth(1)?.parse::<usize>().ok()? * 1024)
-}
-
 /// ある時点の集計。
 #[derive(Clone, Copy)]
 struct Sample {
 	at: usize,
 	rust: usize,
-	rss: Option<usize>,
+	rss_kib: Option<u64>,
 }
 
 /// 回収できるものを回収してから測る。
@@ -89,7 +83,7 @@ fn sample(app: &mut App, at: usize) -> Sample {
 	Sample {
 		at,
 		rust: LIVE.load(Ordering::Relaxed),
-		rss: rss(),
+		rss_kib: rss::rss_kib(),
 	}
 }
 
@@ -130,10 +124,12 @@ fn measure(name: &str, app: &mut App, mut step: impl FnMut(&mut App, usize)) {
 
 	for sample in &samples {
 		println!(
-			"[{name}] {:>7} 回後: Rust {:>10} B、RSS {} KiB",
+			"[{name}] {:>7} 回後: Rust {:>10} B、RSS {}",
 			sample.at,
 			sample.rust,
-			sample.rss.map_or(0, |bytes| bytes / 1024)
+			sample
+				.rss_kib
+				.map_or_else(|| "欠測".to_owned(), |kib| format!("{kib} KiB"))
 		);
 	}
 
@@ -145,12 +141,12 @@ fn measure(name: &str, app: &mut App, mut step: impl FnMut(&mut App, usize)) {
 		"{name}: Rust 側が {rust} バイト増えました"
 	);
 
-	if let (Some(before), Some(after)) = (first.rss, last.rss) {
+	if let (Some(before), Some(after)) = (first.rss_kib, last.rss_kib) {
 		let grown = after.saturating_sub(before);
 
 		assert!(
-			grown <= RSS_LIMIT,
-			"{name}: RSS が {grown} バイト増えました"
+			grown <= RSS_LIMIT_KIB,
+			"{name}: RSS が {grown} KiB 増えました"
 		);
 	}
 }
@@ -316,8 +312,8 @@ fn style_update(css: &str) -> Vec<ruvo_protocol::Style> {
 }
 
 /// 検出の仕組みそのものを確かめる。わざと値をためるアプリは失敗しなければならない。
-/// ためる値は QuickJS 側にあり、増加は RSS でしか分からないので、`/proc` のある Linux だけで試す。
-#[cfg(target_os = "linux")]
+/// ためる値は QuickJS 側にあり、増加は RSS でしか分からないので、Linux と macOS で試す。
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 #[ignore = "長時間試験"]
 #[should_panic(expected = "増えました")]

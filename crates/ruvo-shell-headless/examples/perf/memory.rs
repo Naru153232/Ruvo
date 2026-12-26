@@ -3,33 +3,9 @@
 use super::{CHURN, Result, compile, mount, press};
 use std::time::Instant;
 
-/// macOS の ps は現在の常駐量を KiB で返す。取得できなければ JSON の null とする。
-#[cfg(target_os = "macos")]
-fn rss_kib() -> Option<u64> {
-	let output = std::process::Command::new("/bin/ps")
-		.args(["-o", "rss=", "-p", &std::process::id().to_string()])
-		.output()
-		.ok()?;
-
-	if !output.status.success() {
-		return None;
-	}
-
-	std::str::from_utf8(&output.stdout)
-		.ok()?
-		.trim()
-		.parse()
-		.ok()
-}
-
-/// procfs がない環境や、常駐量が記録されていない環境では欠測とする。
-#[cfg(not(target_os = "macos"))]
-fn rss_kib() -> Option<u64> {
-	let status = std::fs::read_to_string("/proc/self/status").ok()?;
-	let line = status.lines().find(|line| line.starts_with("VmRSS:"))?;
-
-	line.split_whitespace().nth(1)?.parse().ok()
-}
+#[path = "../../../../benchmarks/rss.rs"]
+mod rss;
+use rss::rss_kib;
 
 /// 比較する一覧。同じ一万行を通常の View と VirtualList で表示する。
 fn list(mode: &str) -> Result<String> {

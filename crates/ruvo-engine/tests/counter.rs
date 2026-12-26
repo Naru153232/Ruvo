@@ -1,6 +1,9 @@
 //! 仕様書のカウンターを実際の SDK、コンパイラと JS エンジンで動かして描画命令を確認する。
 
 mod common;
+#[cfg(unix)]
+#[path = "../../../benchmarks/rss.rs"]
+mod rss;
 
 use common::App;
 use ruvo_compiler::Compiler;
@@ -131,17 +134,6 @@ fn counter_javascriptcore() {
 	counter(ruvo_js_jsc::JscEngine::new().unwrap());
 }
 
-/// アプリから独立したテストプロセスの常駐メモリを KiB で記録する。
-#[cfg(unix)]
-fn resident_kib() -> Option<u64> {
-	let result = std::process::Command::new("ps")
-		.args(["-o", "rss=", "-p", &std::process::id().to_string()])
-		.output()
-		.ok()?;
-
-	String::from_utf8(result.stdout).ok()?.trim().parse().ok()
-}
-
 /// 反復更新でボタンのハンドラーが重複せず、状態が失われず、命令数も増えないことを検証する。
 #[cfg(unix)]
 fn repeated<J: JsEngine>(js: J, name: &str) {
@@ -190,8 +182,8 @@ fn repeated<J: JsEngine>(js: J, name: &str) {
 
 		if i % 100 == 0 || i == count {
 			println!(
-				"engine={name} updates={i} rss_kib={:?}",
-				resident_kib().unwrap_or_default()
+				"engine={name} updates={i} rss_kib={}",
+				rss::rss_kib().map_or_else(|| "null".to_owned(), |kib| kib.to_string())
 			);
 		}
 	}
