@@ -18,7 +18,10 @@ export function buildSample(root: string, os: "ios" | "android", name: string, i
 	const permission = os === "android" && sample === "location"
 		? ', permissions: { location: "approximate" }' : "";
 
-	cpSync(join("examples", sample, "src"), join(dir, "src"), { recursive: true });
+	// 安全な保存は、検査専用の小さなアプリで確かめる。
+	const source = sample === "secrets" ? join("scripts/mobile", sample) : join("examples", sample, "src");
+
+	cpSync(source, join(dir, "src"), { recursive: true });
 	writeFileSync(join(dir, "ruvo.config.ts"),
 		'/** 今回の検証にだけ使うアプリ ID。 */\nimport { defineConfig } from "ruvo/config";\n' +
 		'export default defineConfig({ name: "' + label + '", appId: "' + id + '"' +

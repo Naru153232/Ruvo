@@ -3,10 +3,10 @@
  * 指定された端末は同じ機種と OS を選ぶためだけに使い、データを複製しない。
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { buildSample } from "./mobile/build.ts";
 import { picture } from "./mobile/picture.ts";
 
@@ -45,6 +45,7 @@ const cases: Record<string, string> = {
 	counter: "testCounter", input: "testTyping", touch: "testTouches",
 	navigation: "testNavigation", device: "testPalette", preferences: "testStorage",
 	notifications: "testNotifications", denied: "testDenial", camera: "testCamera",
+	secrets: "testSecrets",
 };
 const selected = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(cases);
 
@@ -52,15 +53,52 @@ assert(selected.every((name) => Object.hasOwn(cases, name)), "サンプルの名
 
 const names = [...new Set(selected)];
 
+/** 利用目的の文を外した複製を作る。ホストはカメラのない端末と同じく写真選択を開く。 */
+function withoutCamera(root: string, app: string): string {
+	const copy = join(root, "picker", "Ruvo.app");
+	const plist = join(copy, "Info.plist");
+
+	cpSync(app, copy, { recursive: true });
+	execFileSync("plutil", ["-remove", "NSCameraUsageDescription", plist]);
+	execFileSync("plutil", ["-replace", "CFBundleIdentifier", "-string", "dev.ruvo.verify.picker", plist]);
+	execFileSync("codesign", ["--force", "--sign", "-", copy]);
+	return copy;
+}
+
 /** コードと設定だけを一時フォルダに移し、テスト専用プロジェクトを作る。 */
 function prepare(root: string): string[] {
 	cpSync("scripts/mobile/ios", root, { recursive: true });
 	execFileSync("xcodegen", ["generate"], { cwd: root, stdio: "inherit" });
-	return names.map((name) => buildSample(root, "ios", name, "dev.ruvo.verify." + name));
+	return names.flatMap((name) => {
+		const app = buildSample(root, "ios", name, "dev.ruvo.verify." + name);
+
+		if (name === "secrets") {
+			// 同梱版の実行ファイルには、開発用ではなくアプリの識別子の権限が入る。
+			assert(readFileSync(join(app, "ruvo-shell-ios"))
+				.includes("<string>dev.ruvo.verify.secrets</string>"), "埋め込みの権限が置き換わっていません");
+		}
+		return name === "camera" ? [app, withoutCamera(root, app)] : [app];
+	});
+}
+
+/** 開発サーバーで開発版を起動し、検査を一つ実行してサーバーを止める。 */
+async function development(root: string, id: string, filter: string): Promise<void> {
+	const cli = resolve(process.env.CARGO_TARGET_DIR ?? "target", "release/ruvo");
+	// 開発版は CLI が起動するときに接続先を受け取るので、テストは起動済みのアプリを前面に出す。
+	const server = spawn(cli, ["dev", "ios", "--root", join(root, "secrets"), "--device", id, "--no-open"],
+		{ stdio: "inherit" });
+	const closed = new Promise<void>((done) => server.once("close", () => done()));
+
+	try {
+		test(root, id, "RuvoUI", ["-only-testing:RuvoUI/RuvoTests/" + filter]);
+	} finally {
+		server.kill("SIGINT");
+		await closed;
+	}
 }
 
 /** 選択されたアプリを入れ、同じ端末を使って一つずつ操作する。 */
-function verify(root: string, id: string, apps: string[]): void {
+async function verify(root: string, id: string, apps: string[]): Promise<void> {
 	simulator("bootstatus", id, "-b");
 
 	for (const app of apps) {
@@ -74,9 +112,21 @@ function verify(root: string, id: string, apps: string[]): void {
 		simulator("addmedia", id, file);
 	}
 
-	const filters = names.map((name) => "-only-testing:RuvoUI/RuvoTests/" + cases[name]);
+	const only = (test: string) => "-only-testing:RuvoUI/RuvoTests/" + test;
+	// カメラの検査は、シミュレーターがシャッターに応えないので失敗する。ほかの検査の後に回す。
+	const filters = names.filter((name) => name !== "camera").map((name) => only(cases[name]));
+
+	if (names.includes("camera")) {
+		filters.push(only("testPhotoPicker"));
+	}
 
 	test(root, id, "RuvoUI", filters);
+
+	if (names.includes("secrets")) {
+		// 開発サーバーを一度止め、次の起動で保存した値が残ることを確かめる。
+		await development(root, id, "testSecretsDevelopmentSave");
+		await development(root, id, "testSecretsDevelopmentRemain");
+	}
 
 	for (const [sample, target] of [["input", "InputTests"], ["navigation", "NavigationTests"]]) {
 		if (names.includes(sample)) {
@@ -85,11 +135,16 @@ function verify(root: string, id: string, apps: string[]): void {
 			test(root, id, "RuvoAPI", ["-only-testing:RuvoAPI/" + target], sample);
 		}
 	}
+
+	if (names.includes("camera")) {
+		test(root, id, "RuvoUI", [only(cases.camera)]);
+	}
 }
 
 /** 通常の画面操作を先に検査し、API を検査するサンプルごとに同梱版をホストへ移す。 */
 function test(root: string, id: string, scheme: string, filters: string[], sample?: string): void {
-	const report = join(root, (sample ?? "screens") + ".xcresult");
+	// 同じ組を何度か実行するので、検査の名前ごとに結果を分ける。
+	const report = join(root, (sample ?? filters[0].split("/").at(-1)) + ".xcresult");
 	const settings = sample ? ["RUVO_TEST_SAMPLE=" + sample] : [];
 
 	execFileSync("xcodebuild", [
@@ -124,7 +179,7 @@ try {
 	console.log("検査専用のシミュレーターを作成しました", id);
 
 	try {
-		verify(root, id, apps);
+		await verify(root, id, apps);
 	} finally {
 		try {
 			simulator("shutdown", id);

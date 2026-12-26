@@ -38,6 +38,9 @@ storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
 files = ["dep:ruvo-storage", "ruvo-storage/files"]
 haptics = ["dep:objc2-core-haptics"]
 
+[build-dependencies]
+ruvo-protocol.workspace = true
+
 [dependencies]
 ruvo-platform.workspace = true
 
