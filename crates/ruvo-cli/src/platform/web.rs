@@ -10,6 +10,7 @@ use anyhow::{Context, Result};
 
 use super::{App, Driver, LaunchOptions, http};
 use crate::cache::{Build, Toolchain};
+use crate::icons::Image;
 
 const PACKAGE: &str = "ruvo-shell-web";
 const TARGET: &str = "wasm32-unknown-unknown";
@@ -121,7 +122,19 @@ impl Driver for Web {
 			.replace("<title>Ruvo</title>", &format!("<title>{name}</title>"))
 			.replace("aria-label=\"Ruvo\"", &format!("aria-label=\"{name}\""));
 
-		fs::write(index, page_settings(html, app.web))?;
+		let mut html = page_settings(html, app.web);
+
+		if let Some(icon) = &app.branding.icon {
+			html = add_icons(
+				&html,
+				staging,
+				icon,
+				app.name,
+				app.web.theme_color.as_deref(),
+			)?;
+		}
+
+		fs::write(index, html)?;
 		app.write(staging)
 	}
 
@@ -152,6 +165,54 @@ impl Driver for Web {
 
 		Ok(Box::new(Browser))
 	}
+}
+
+/// タブ、ホーム画面、インストールで使うアイコンと、その一覧を置く。
+fn add_icons(
+	html: &str,
+	folder: &Path,
+	icon: &Path,
+	name: &str,
+	theme: Option<&str>,
+) -> Result<String> {
+	let source = Image::read(icon)?;
+
+	for (file, side) in [
+		("favicon.png", 48),
+		("apple-touch-icon.png", 180),
+		("icon-192.png", 192),
+		("icon-512.png", 512),
+	] {
+		fs::write(folder.join(file), source.resized(side).png()?)?;
+	}
+
+	let icons: Vec<_> = [192, 512]
+		.map(|side| {
+			serde_json::json!({
+				"src": format!("icon-{side}.png"),
+				"sizes": format!("{side}x{side}"),
+				"type": "image/png",
+			})
+		})
+		.into();
+	let mut manifest = serde_json::json!({
+		"name": name,
+		"start_url": ".",
+		"display": "standalone",
+		"icons": icons,
+	});
+
+	if let Some(theme) = theme {
+		manifest["theme_color"] = theme.into();
+	}
+
+	fs::write(folder.join("manifest.webmanifest"), manifest.to_string())?;
+	Ok(html.replace(
+		"<link rel=\"icon\" href=\"data:,\" />",
+		"<link rel=\"icon\" href=\"favicon.png\" />\n\t\t\
+		 <link rel=\"apple-touch-icon\" href=\"apple-touch-icon.png\" />\n\t\t\
+		 <link rel=\"manifest\" href=\"manifest.webmanifest\" />",
+	))
 }
 
 /// `web` の欄の指定を index.html に書く。

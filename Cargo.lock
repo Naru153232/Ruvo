@@ -4167,6 +4167,7 @@ dependencies = [
  "find-msvc-tools",
  "getrandom 0.3.4",
  "notify",
+ "png",
  "ruvo-android-package",
  "ruvo-compiler",
  "ruvo-engine",

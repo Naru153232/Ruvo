@@ -21,6 +21,8 @@ pub struct Bundle {
 	pub name: String,
 	/// 保存先を分ける識別子。
 	pub identifier: String,
+	/// ウィンドウのアイコンの RGBA の画素。指定のないアプリは持たない。
+	pub window_icon: Option<Vec<u8>>,
 	/// 起動のときに一度だけ使うファイル。
 	files: Cell<Option<Files>>,
 }
@@ -46,6 +48,7 @@ impl Bundle {
 		Ok(Self {
 			name: text("name")?,
 			identifier: text("identifier")?,
+			window_icon: fs::read(root.join("window-icon.rgba")).ok(),
 			files: Cell::new(Some(Files {
 				script: fs::read_to_string(root.join("application.js"))?,
 				resources: fs::read(root.join("resources.json"))?,

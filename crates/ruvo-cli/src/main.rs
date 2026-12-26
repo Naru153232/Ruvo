@@ -12,6 +12,7 @@ mod dev;
 mod devices;
 mod diagnostic;
 mod doctor;
+mod icons;
 mod install;
 mod language;
 mod last;
