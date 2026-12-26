@@ -70,9 +70,9 @@ export default function App(): JSXElement {
 | `RefreshView` | `refreshing` `onRefresh` |
 | `List` | `items` `renderItem` `keyOf` |
 | `VirtualList` | `items` `renderItem` `keyOf` `itemSize` `height` `onEndReached` `empty`（件数が多い一覧） |
-| `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` |
-| `Slider` | `value` `min` `max` `step` `onChange(next)` |
-| `Progress` / `Spinner` | `value` `max` / `aria-label` |
+| `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` `color`（`Switch` は `trackColor` `thumbColor`） |
+| `Slider` | `value` `min` `max` `step` `onChange(next)` `onSlidingComplete` `inverted` |
+| `Progress` / `Spinner` | `value` `max` `indeterminate` `color` / `aria-label` `size` `animating` |
 | `Select` | `options={[{ value, label }]}` `value` `onChange(next)` `placeholder` |
 | `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` |
