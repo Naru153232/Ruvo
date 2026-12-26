@@ -3,6 +3,7 @@
 //! ブロックは、伸び縮みしない縦のFlexboxとして扱う。余白の相殺はしない。
 
 use std::ops::Range;
+use std::rc::Rc;
 
 use ruvo_platform::{NodeId, Rect, TextAlign};
 
@@ -46,7 +47,8 @@ struct Flow {
 /// 並べている途中の子。大きさは余白と枠線を含み、`margin` は含まない。
 struct Child {
 	item: Item,
-	style: LayoutStyle,
+	/// 配置中も要素と共有し、子の数だけスタイルを複製しない。
+	style: Rc<Style>,
 	/// 主軸の前と後ろ、交差軸の前と後ろ。`None` は `auto`。
 	main_margin: [Option<f32>; 2],
 	cross_margin: [Option<f32>; 2],
@@ -312,9 +314,10 @@ impl Layouter<'_> {
 
 	/// 並びに入る子の、伸び縮みする前の大きさを求める。
 	fn prepare(&mut self, id: NodeId, flow: &Flow) -> Vec<Child> {
-		let mut children = Vec::new();
+		let items = self.items(id);
+		let mut children = Vec::with_capacity(items.len());
 
-		for item in self.items(id).iter() {
+		for item in items.iter() {
 			let (style, ratio, rtl) = match item {
 				Item::Node(child) => {
 					let style = self.style(*child);
@@ -324,19 +327,20 @@ impl Layouter<'_> {
 					}
 
 					let ratio = self.aspect_ratio(*child, &style);
+					let rtl = style.text.rtl;
 
-					(style.layout.clone(), ratio, style.text.rtl)
+					(style, ratio, rtl)
 				}
 				// 段落は、`min-width: auto` の要素と同じに扱う。
-				Item::Run(_) => (LayoutStyle::default(), None, flow.rtl),
+				Item::Run(_) => (Style::initial(), None, flow.rtl),
 			};
 
 			children.push(self.prepare_child(id, *item, (style, ratio, rtl), flow));
 		}
 
-		// ブロックの子には `order` が効かない。
-		if !flow.block {
-			children.sort_by_key(|child| child.style.order);
+		// ブロックには `order` が効かない。すでに順番通りなら安定ソートの作業領域も不要。
+		if !flow.block && !children.is_sorted_by_key(|child| child.style.layout.order) {
+			children.sort_by_key(|child| child.style.layout.order);
 		}
 
 		children
@@ -347,11 +351,12 @@ impl Layouter<'_> {
 		&mut self,
 		id: NodeId,
 		item: Item,
-		(style, ratio, rtl): (LayoutStyle, Option<f32>, bool),
+		(shared, ratio, rtl): (Rc<Style>, Option<f32>, bool),
 		flow: &Flow,
 	) -> Child {
-		let [main_margin, cross_margin] = flow.margins(&style);
-		let edges = Edges::new(&style, flow.width());
+		let style = &shared.layout;
+		let [main_margin, cross_margin] = flow.margins(style);
+		let edges = Edges::new(style, flow.width());
 		let edges = [edges.x(), edges.y()];
 		let size = |length, axis: usize| {
 			outer_size(length, flow.inner[axis], style.border_box, edges[axis])
@@ -363,7 +368,7 @@ impl Layouter<'_> {
 		];
 		let (main, cross) = (flow.main(), 1 - flow.main());
 		let fixed_cross = sizes[cross].map(|size| limit(size, limits[cross]));
-		let align = flow.child_align(&style, rtl);
+		let align = flow.child_align(style, rtl);
 		// 親の高さが決まっていて、いっぱいに伸びる子の高さは、先に決まる。
 		let stretched = (flow.row && flow.wrap == Wrap::NoWrap && align == Align::Stretch)
 			.then(|| {
@@ -389,9 +394,9 @@ impl Layouter<'_> {
 			sizes[main].map(|size| limit(size, limits[main]))
 		};
 		let ratio_width = height.zip(ratio).map(|(height, ratio)| {
-			let width = ratio_width(&style, ratio, height, edges);
+			let width = ratio_width(style, ratio, height, edges);
 
-			self.at_least_content(id, item, &style, width)
+			self.at_least_content(id, item, style, width)
 		});
 		let explicit = specified.or(ratio_width.filter(|_| flow.row));
 		let mut child = Child {
@@ -416,7 +421,7 @@ impl Layouter<'_> {
 			cross: fixed_cross.unwrap_or(0.0),
 			baseline: 0.0,
 			alone: flow.lines && matches!(item, Item::Node(_)) && style.outer == Outer::Block,
-			style,
+			style: shared,
 		};
 
 		if !flow.row {
@@ -438,7 +443,7 @@ impl Layouter<'_> {
 		}
 
 		// 小さい `flex-basis` でも、中身より小さくはしない。
-		if child.style.basis.is_some() && child.min.is_none() && !flow.block {
+		if child.style.layout.basis.is_some() && child.min.is_none() && !flow.block {
 			child.min = Some(self.automatic_minimum(id, &child, flow, sizes[main]));
 		}
 
@@ -503,7 +508,7 @@ impl Layouter<'_> {
 	) -> f32 {
 		let content = match flow.row {
 			// 高さから縦横比で決まる幅は、中身の幅として扱う。画像は元の大きさまで縮められる。
-			true if child.ratio_width.is_some() && child.style.aspect_ratio.is_some() => {
+			true if child.ratio_width.is_some() && child.style.layout.aspect_ratio.is_some() => {
 				child.ratio_width.unwrap_or(0.0)
 			}
 			true => self.item_width(id, child.item, Fit::Min, child.height),
@@ -543,7 +548,7 @@ impl Layouter<'_> {
 		self.item_height(
 			id,
 			child.item,
-			&child.style,
+			&child.style.layout,
 			(width, height),
 			flow.inner,
 			pass,
@@ -629,7 +634,7 @@ impl Layouter<'_> {
 		let font = self.style(id).text.scaled_font();
 		let above = child.cross_margin[0].unwrap_or(0.0);
 
-		match child.style.vertical_align {
+		match child.style.layout.vertical_align {
 			VerticalAlign::Baseline | VerticalAlign::Top | VerticalAlign::Bottom => child.baseline,
 			VerticalAlign::Sub => child.baseline - font.size * SUB_SHIFT,
 			VerticalAlign::Super => child.baseline + font.size * SUPER_SHIFT,
@@ -721,16 +726,16 @@ impl Layouter<'_> {
 			return child.cross;
 		}
 
-		let Some(ratio) = child.style.aspect_ratio else {
+		let Some(ratio) = child.style.layout.aspect_ratio else {
 			let available = (flow.width() - sum(child.cross_margin)).max(0.0);
 			let width = self.fit_width(id, child.item, available, Some(child.main));
 
 			return limit(width, child.cross_limits);
 		};
-		let edges = Edges::new(&child.style, flow.width());
+		let edges = Edges::new(&child.style.layout, flow.width());
 		let sides = [edges.x(), edges.y()];
-		let width = ratio_width(&child.style, ratio, child.main, sides);
-		let width = self.at_least_content(id, child.item, &child.style, width);
+		let width = ratio_width(&child.style.layout, ratio, child.main, sides);
+		let width = self.at_least_content(id, child.item, &child.style.layout, width);
 
 		limit(width, child.cross_limits)
 	}
@@ -856,7 +861,13 @@ impl Layouter<'_> {
 			false => self.definite_height(child, flow),
 		};
 
-		self.finish_item(id, child.item, &child.style, (rect, height), flow.inner)
+		self.finish_item(
+			id,
+			child.item,
+			&child.style.layout,
+			(rect, height),
+			flow.inner,
+		)
 	}
 
 	/// `rect` の位置に子を置き、余白まで含めた範囲を返す。`position: relative` のずれは含めない。`height` は、中身に合わせるなら `None`。
@@ -958,8 +969,8 @@ fn resolve_flexible(line: &mut [Child], inner: f32, gap: f32) {
 	// 伸び縮みしない子を除いた、最初の余り。
 	let mut initial = None;
 	let factor = |child: &Child| match growing {
-		true => child.style.grow,
-		false => child.style.shrink * (child.base - child.edges).max(0.0),
+		true => child.style.layout.grow,
+		false => child.style.layout.shrink * (child.base - child.edges).max(0.0),
 	};
 
 	for child in line.iter_mut() {
@@ -984,9 +995,9 @@ fn resolve_flexible(line: &mut [Child], inner: f32, gap: f32) {
 		let weights: f32 = active
 			.map(|child| {
 				if growing {
-					child.style.grow
+					child.style.layout.grow
 				} else {
-					child.style.shrink
+					child.style.layout.shrink
 				}
 			})
 			.sum();
