@@ -1,6 +1,6 @@
 # ScrollView
 
-中身が収まらないときにスクロールします。大きさは親か CSS で決めます。子は縮みません。[View の props](view.md) をすべて使えます。
+中身が収まらないときにスクロールします。大きさは親か CSS で決めます。子は縮みません。[View の props](view-text-button.md) をすべて使えます。
 
 ```tsx
 import { ScrollView, Text } from "ruvo";
