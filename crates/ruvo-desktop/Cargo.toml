@@ -19,7 +19,7 @@ network = ["native", "dep:ureq"]
 websocket = ["native", "dep:ruvo-websocket"]
 picker = ["native", "dep:rfd"]
 # 写真の選択と保存。ファイルの選択画面を使い、画像を JPEG に変換する。
-photos = ["picker", "dep:image", "dep:base64"]
+photos = ["picker", "dep:image", "dep:base64", "dep:windows-sys"]
 notifications = ["native", "dep:notify-rust"]
 # 音声と動画の再生。再生の本体は各ホストが持つ。
 media = []
@@ -47,3 +47,7 @@ ruvo-storage = { workspace = true, optional = true }
 ruvo-svg = { workspace = true, optional = true }
 ruvo-text-parley.workspace = true
 ruvo-websocket = { workspace = true, optional = true }
+
+# 移された「ピクチャ」フォルダの場所を OS に尋ねる。Windows だけで使う。
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", optional = true, features = ["Win32_System_Com", "Win32_UI_Shell"] }
