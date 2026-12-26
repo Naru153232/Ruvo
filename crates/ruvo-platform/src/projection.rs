@@ -177,7 +177,7 @@ impl Projection {
 		}
 
 		let fit = |scale: f32, length: f32, side: f32| {
-			scale.clamp(1e-3, (side * 2.0).min(MAX_SIDE).max(1.0) / length.max(1e-3))
+			scale.min((side * 2.0).clamp(1.0, MAX_SIDE) / length.max(1e-3))
 		};
 		let scale = [
 			fit(scale[0], shown.width, screen.width.max(screen.height)),

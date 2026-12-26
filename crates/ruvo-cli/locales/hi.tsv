@@ -515,6 +515,7 @@ A gradient needs 2 to {} colors	ग्रेडिएंट में 2 से {
 Gradient offsets must ascend from 0 to 1	ग्रेडिएंट के offset 0 से 1 तक बढ़ते क्रम में होने चाहिए
 Cannot read the color: {}	रंग नहीं पढ़ा जा सका: {}
 Unsupported condition: @media {}	असमर्थित शर्त: @media {}
+Cannot read a name: @layer {}	नाम पढ़ा नहीं जा सका: @layer {}
 Unsupported condition, cannot read: @supports {}	असमर्थित शर्त, पढ़ी नहीं जा सकी: @supports {}
 Unsupported condition: @container {}	असमर्थित शर्त: @container {}
 Unsupported rule: @{}	असमर्थित नियम: @{}

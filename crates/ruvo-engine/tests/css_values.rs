@@ -10,7 +10,7 @@ use ruvo_engine::css::selector::{Element, State};
 use ruvo_engine::css::sheet::{Declaration, is_supported, parse_inline, parse_sheet};
 use ruvo_engine::css::style::{Easing, Jump, Outline, PaintStyle, Style};
 use ruvo_engine::css::value::Length;
-use ruvo_platform::{Color, LinePlace, LineShape, Viewport};
+use ruvo_platform::{Color, LinePlace, LineShape, TabSize, Viewport};
 
 /// 根の `view.app` と、その中の `view.a` だけの木。番号は0が根。
 #[derive(Clone, Copy)]
@@ -676,4 +676,19 @@ fn backgrounds_are_read_per_layer() {
 	for wrong in ["red, blue", "url(a.png) red, none", "none / cover cover"] {
 		assert!(!is_supported(&format!("background: {wrong}")), "{wrong}");
 	}
+}
+
+/// タブの幅は、空白の数か長さで決まる。
+#[test]
+fn tabs_have_a_size() {
+	let interval = |css: &str| {
+		let style = style(&format!("white-space: pre; {css}"));
+
+		style.text.tab_size
+	};
+
+	assert_eq!(interval(""), TabSize::Spaces(8.0));
+	assert_eq!(interval("tab-size: 4"), TabSize::Spaces(4.0));
+	assert_eq!(interval("tab-size: 30px"), TabSize::Length(30.0));
+	assert!(!is_supported("tab-size: -1"));
 }

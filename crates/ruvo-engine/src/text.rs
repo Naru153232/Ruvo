@@ -386,8 +386,8 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 	let mut sources = Vec::new();
 	let mut selection_colors: Vec<(usize, Option<Color>)> = Vec::new();
 	let mut end = 0;
-	// 文中の要素ごとの、囲む範囲。文字がなければ空になる。
-	let mut ranges = vec![usize::MAX..0; pieces.nested.len()];
+	// 文中の要素ごとの、囲む範囲の始まりと終わり。文字がなければ、始まりが終わりより後になる。
+	let mut ranges = vec![(usize::MAX, 0); pieces.nested.len()];
 	// 行の先頭では空白を捨てるので、空白の直後と同じに扱う。
 	let mut after_space = true;
 
@@ -402,8 +402,8 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 		let mut next = owner.filter(|_| !text.is_empty());
 
 		while let Some(index) = next {
-			ranges[index].start = ranges[index].start.min(end);
-			ranges[index].end = end + text.len();
+			ranges[index].0 = ranges[index].0.min(end);
+			ranges[index].1 = end + text.len();
 			next = pieces.nested[index].1;
 		}
 
@@ -471,9 +471,9 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 	);
 
 	let (boxes, inner) = (pieces.nested.into_iter().zip(ranges))
-		.map(|(nested, range)| {
-			let range = match range.start < end {
-				true => range.start..range.end.min(end),
+		.map(|(nested, (start, last))| {
+			let range = match start < end {
+				true => start..last.min(end),
 				false => 0..0,
 			};
 

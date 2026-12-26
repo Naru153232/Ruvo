@@ -515,6 +515,7 @@ A gradient needs 2 to {} colors	Un degradado necesita de 2 a {} colores
 Gradient offsets must ascend from 0 to 1	Las posiciones del degradado deben ir en orden ascendente de 0 a 1
 Cannot read the color: {}	No se puede leer el color: {}
 Unsupported condition: @media {}	Condición no compatible: @media {}
+Cannot read a name: @layer {}	No se puede leer el nombre: @layer {}
 Unsupported condition, cannot read: @supports {}	Condición no compatible, no se puede leer: @supports {}
 Unsupported condition: @container {}	Condición no compatible: @container {}
 Unsupported rule: @{}	Regla no compatible: @{}

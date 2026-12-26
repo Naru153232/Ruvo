@@ -56,7 +56,7 @@ pub fn project(pixels: &[u8], sheet: &Sheet, area: Area) -> Vec<u8> {
 	};
 	let width = usize::from(area.width());
 
-	for (index, pixel) in target.chunks_exact_mut(PIXEL).enumerate() {
+	for (index, pixel) in target.as_chunks_mut::<PIXEL>().0.iter_mut().enumerate() {
 		let left = f32::from(area.left) + (index % width) as f32;
 		let top = f32::from(area.top) + (index / width) as f32;
 		let mut sum = [0.0f32; PIXEL];

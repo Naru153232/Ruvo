@@ -515,6 +515,7 @@ A gradient needs 2 to {} colors	그라데이션에는 색이 2~{}개 필요합�
 Gradient offsets must ascend from 0 to 1	그라데이션 offset은 0부터 1까지 오름차순이어야 합니다
 Cannot read the color: {}	색을 읽을 수 없습니다: {}
 Unsupported condition: @media {}	지원하지 않는 조건: @media {}
+Cannot read a name: @layer {}	이름을 읽을 수 없음: @layer {}
 Unsupported condition, cannot read: @supports {}	지원하지 않는 조건, 읽을 수 없음: @supports {}
 Unsupported condition: @container {}	지원하지 않는 조건: @container {}
 Unsupported rule: @{}	지원하지 않는 규칙: @{}

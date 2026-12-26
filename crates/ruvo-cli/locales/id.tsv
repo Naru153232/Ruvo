@@ -515,6 +515,7 @@ A gradient needs 2 to {} colors	Gradien memerlukan 2 sampai {} warna
 Gradient offsets must ascend from 0 to 1	Offset gradien harus naik dari 0 ke 1
 Cannot read the color: {}	Tidak dapat membaca warna: {}
 Unsupported condition: @media {}	Kondisi tidak didukung: @media {}
+Cannot read a name: @layer {}	Tidak dapat membaca nama: @layer {}
 Unsupported condition, cannot read: @supports {}	Kondisi tidak didukung, tidak dapat dibaca: @supports {}
 Unsupported condition: @container {}	Kondisi tidak didukung: @container {}
 Unsupported rule: @{}	Aturan tidak didukung: @{}

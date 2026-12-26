@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Brush, Color, Command, FillRule, Filter, LineCap, LineJoin, PathSegment, Projection, Rect, RenderError,
-	Renderer, RoundedRect, Scene, Stroke, TextRun, Transform, VectorPath,
+	Brush, Color, Command, FillRule, Filter, LineCap, LineJoin, PathSegment, Projection, Rect,
+	RenderError, Renderer, RoundedRect, Scene, Stroke, TextRun, Transform, VectorPath,
 };
 
 use super::ffi::{self, Shape};

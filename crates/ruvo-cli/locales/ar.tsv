@@ -515,6 +515,7 @@ A gradient needs 2 to {} colors	يحتاج التدرج اللوني من 2 إل
 Gradient offsets must ascend from 0 to 1	يجب أن تتصاعد مواضع التدرج من 0 إلى 1
 Cannot read the color: {}	تعذّرت قراءة اللون: {}
 Unsupported condition: @media {}	شرط غير مدعوم: @media {}
+Cannot read a name: @layer {}	تعذّرت قراءة الاسم: @layer {}
 Unsupported condition, cannot read: @supports {}	شرط غير مدعوم، تعذّرت قراءته: @supports {}
 Unsupported condition: @container {}	شرط غير مدعوم: @container {}
 Unsupported rule: @{}	قاعدة غير مدعومة: @{}
