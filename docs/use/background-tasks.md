@@ -43,4 +43,3 @@ export function setupRefresh(load: () => Promise<void>): void {
 - iOS の識別子は「アプリの識別子.refresh」と「.processing」で、CLI が Info.plist に書きます。
 - デスクトップでは、アプリが起動している間だけ動きます。最小化していても、別のアプリの後ろでも動きます。
 - Windows で閉じるボタンの後も動かし続けるには、[`Windows.setKeepRunning`](windows.md) を使います。
-- ビルド、テスト、実行はまだしていません。

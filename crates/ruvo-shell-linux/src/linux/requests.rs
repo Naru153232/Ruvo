@@ -48,6 +48,11 @@ impl Screen {
 			self.clock.request_frame();
 		}
 
+		#[cfg(feature = "video")]
+		if let Some(overlays) = requests.overlays {
+			self.players.set_overlays(&overlays);
+		}
+
 		if requests.frame {
 			self.clock.request_frame();
 		}
@@ -73,15 +78,45 @@ impl Screen {
 			self.drive(|host| host.engine.handle(Event::Wake));
 		}
 
+		#[cfg(feature = "media")]
+		self.poll_media();
+
 		if !self.hidden && self.clock.take_frame_due() {
 			self.window.request_redraw();
 		}
 
-		self.clock.next(!self.hidden)
+		let next = self.clock.next(!self.hidden);
+
+		#[cfg(feature = "media")]
+		let next = [next, self.players.next()].into_iter().flatten().min();
+
+		next
+	}
+
+	/// 再生の変化を Engine に伝え、動画が進んでいれば描き直すよう頼む。
+	#[cfg(feature = "media")]
+	fn poll_media(&mut self) {
+		let (events, _has_picture) = self.players.poll(!self.hidden);
+
+		for (id, event) in events {
+			self.drive(|host| host.engine.media_event(id, event));
+		}
+
+		#[cfg(feature = "video")]
+		if _has_picture && !self.advancing && self.players.has_pictures() {
+			self.advancing = true;
+			self.window.request_redraw();
+		}
 	}
 
 	/// 今の画面を描いて表示する。続きが必要なら、Engine の依頼で次の描画が決まる。
 	pub fn draw(&mut self) {
+		#[cfg(feature = "video")]
+		if std::mem::take(&mut self.advancing) && !self.clock.needs_frame() {
+			self.show();
+			return;
+		}
+
 		self.clock.start_frame();
 		let mut pixels = std::mem::take(&mut self.pixels);
 		let drawn = self.drive(|host| host.draw(&mut pixels)).flatten();
@@ -97,18 +132,64 @@ impl Screen {
 			}
 		};
 
-		if width > 0 && height > 0 {
-			self.status.draw(Target {
+		self.pixels = pixels;
+
+		#[cfg(feature = "video")]
+		{
+			self.painted = (width, height);
+		}
+
+		self.show_size(width, height);
+		self.sync_accessibility();
+	}
+
+	/// 最後に描いた画素に、進んだ動画を重ねて表示する。
+	#[cfg(feature = "video")]
+	fn show(&mut self) {
+		let (width, height) = self.painted;
+
+		self.show_size(width, height);
+	}
+
+	/// 描いた画素に、動画と接続の状況を重ねて表示する。
+	fn show_size(&mut self, width: u32, height: u32) {
+		if width == 0 || height == 0 {
+			return;
+		}
+
+		let mut pixels = std::mem::take(&mut self.pixels);
+
+		// 動画の下の画素は次の表示でも使うので、写しに重ねる。
+		#[cfg(feature = "video")]
+		if self.players.has_pictures() {
+			let mut composed = std::mem::take(&mut self.composed);
+
+			composed.clone_from(&pixels);
+			self.players.compose(super::video_picture::Canvas {
 				width: width as usize,
 				height: height as usize,
 				scale: self.scale as f32,
-				pixels: &mut pixels,
+				pixels: &mut composed,
 			});
-			self.present(width, height, &pixels);
+			self.finish(width, height, &mut composed);
+			self.composed = composed;
+			self.pixels = pixels;
+			return;
 		}
 
+		self.finish(width, height, &mut pixels);
 		self.pixels = pixels;
-		self.sync_accessibility();
+	}
+
+	/// 接続の状況を重ねて表示する。
+	fn finish(&mut self, width: u32, height: u32, pixels: &mut [u8]) {
+		self.status.draw(Target {
+			width: width as usize,
+			height: height as usize,
+			scale: self.scale as f32,
+			pixels,
+		});
+		self.present(width, height, pixels);
 	}
 
 	/// 描いた画素を表示し、開発サーバーに知らせる。

@@ -52,4 +52,3 @@ export default function App() {
 - 動画の選択は未対応です。
 - Windows と Linux で選べるのは PNG、JPEG、GIF、WebP です (HEIC は未対応)。
 - macOS と iOS の開発用アプリ (`ruvo dev`) では使えません。`ruvo build` で作ったアプリで使います。
-- macOS、Android、Windows、Linux、Web の動作は、実機や画面では未確認です。
