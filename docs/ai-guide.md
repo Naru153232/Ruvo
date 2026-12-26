@@ -75,7 +75,7 @@ export default function App(): JSXElement {
 | `Select` | `options={[{ value, label }]}` `value` `onChange(next)` `placeholder` |
 | `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` |
-| `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose`（`Drawer` は `side`） |
+| `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
 | `ContextMenu` | `items={[{ label, onPress, disabled, destructive }]}` |
 | `Canvas` | `commands`（図形、文字、画像の配列） |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
