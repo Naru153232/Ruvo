@@ -210,7 +210,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			},
 		};
 
-		let secret = element.text("type") == Some("password");
+		let secret = crate::hints::is_secure(element);
 		let value = match role {
 			Role::TextInput => element
 				.editor

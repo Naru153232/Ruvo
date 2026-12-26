@@ -197,6 +197,13 @@ function propValue(name: string, value: unknown): PropValue {
 		return typeof value === "function" ? true : null;
 	}
 
+	// `Input` の選択範囲は、`"開始,終了"` の形で送る。
+	if (name === "selection" && typeof value === "object") {
+		const { start, end = start } = value as { start: number; end?: number };
+
+		return `${start},${end}`;
+	}
+
 	// npm の部品が渡す関数や ref は、Engine では使えない。
 	if (typeof value === "function") {
 		return null;

@@ -338,8 +338,34 @@ impl Tree {
 		}
 	}
 
+	/// `defaultValue` を、画面に置く前の欄の最初の文字にする。`value` があれば使わない。
+	fn set_default_value(&mut self, id: NodeId, value: &Value) {
+		let Some(node) = self.nodes.get_mut(&id).filter(|node| node.parent.is_none()) else {
+			return;
+		};
+		let Some(element) = node.element_mut() else {
+			return;
+		};
+
+		if element.props.contains_key("value") {
+			return;
+		}
+
+		if let Some(editor) = &mut element.editor {
+			match value {
+				Value::String(text) => editor.set_text(text),
+				Value::Number(number) => editor.set_text(&number.to_string()),
+				_ => {}
+			}
+		}
+	}
+
 	/// 属性を変える。`null` は削除する。
 	pub fn set_prop(&mut self, id: NodeId, name: &str, value: &Value) {
+		if name == "defaultValue" {
+			self.set_default_value(id, value);
+		}
+
 		let Some(element) = self.nodes.get_mut(&id).and_then(Node::element_mut) else {
 			return;
 		};
@@ -397,11 +423,12 @@ impl Tree {
 			"value" => {
 				if let Some(editor) = &mut element.editor {
 					editor.set_text(text);
+					select_range(editor, element.props.get("selection"));
 				}
 			}
-			"readOnly" => {
+			"selection" => {
 				if let Some(editor) = &mut element.editor {
-					editor.read_only = value.as_bool() == Some(true);
+					select_range(editor, Some(value));
 				}
 			}
 			"maxLength" => {
@@ -409,7 +436,7 @@ impl Tree {
 					editor.max_length = value.as_u64().and_then(|max| usize::try_from(max).ok());
 				}
 			}
-			"type" if text == "password" => {
+			"type" | "secureTextEntry" if text == "password" || value.as_bool() == Some(true) => {
 				// 隠す前に打った文字も残さない。
 				if let Some(editor) = &mut element.editor {
 					editor.forget_history();
@@ -447,6 +474,13 @@ impl Tree {
 			false => element.props.insert(name.to_owned(), value.clone()),
 		};
 
+		let flag = |name| element.props.get(name).and_then(Value::as_bool);
+		let locked = flag("readOnly") == Some(true) || flag("editable") == Some(false);
+
+		if let Some(editor) = &mut element.editor {
+			editor.read_only = locked;
+		}
+
 		if matches!(&*element.tag, "text" | "input" | "textarea") {
 			element.hints = crate::hints::style_hints(element);
 		}
@@ -455,7 +489,9 @@ impl Tree {
 		self.mark_restyle(id);
 
 		// 複数行の欄では、文字と行数で中身の高さが変わる。
-		if name == "src" || is_multiline && matches!(name, "value" | "rows") {
+		if name == "src"
+			|| is_multiline && matches!(name, "value" | "rows" | "numberOfLines" | "defaultValue")
+		{
 			self.mark_layout(id);
 		}
 	}
@@ -761,5 +797,20 @@ impl Element for ElementRef<'_> {
 		let before = self.family().take_while(|id| *id != self.id).count();
 
 		(before, self.family().count().saturating_sub(before + 1))
+	}
+}
+
+/// `selection` の `"開始,終了"`(UTF-16)を、入力欄の選択範囲にする。
+fn select_range(editor: &mut Editor, value: Option<&Value>) {
+	let range = value.and_then(Value::as_str).and_then(|value| {
+		let (start, end) = value.split_once(',')?;
+
+		Some(start.parse().ok()?..end.parse().ok()?)
+	});
+
+	if let Some(range) = range {
+		let range = editor.to_utf8(range);
+
+		editor.select(range.start, range.end);
 	}
 }
