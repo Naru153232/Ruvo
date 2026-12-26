@@ -4,12 +4,12 @@ import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps } from "ruvo/jsx-runtime";
 import { nativeAvailable, nativeView } from "ruvo/native";
 
-export type SymbolViewProps = Omit<ElementProps["view"], "children"> & {
+export type SymbolViewProps = Omit<ElementProps["view"], "children" | "weight"> & {
 	/** SF Symbols の名前。`house.fill` など。 */
 	name: string;
 	/** 縦横の大きさ。省略すると 24。 */
 	size?: number;
-	/** 絵柄の色。`#rrggbb` で指定する。省略すると OS の文字の色。 */
+	/** 絵柄の色。`#rrggbb` で指定する。省略すると CSS の文字の色 (タブの中では選択の色)。 */
 	color?: string;
 	/** 線の太さ。省略すると `regular`。 */
 	weight?: "light" | "regular" | "medium" | "semibold" | "bold";
