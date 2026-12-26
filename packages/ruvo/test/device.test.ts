@@ -43,7 +43,12 @@ function press<T>(handler: () => T, type = "click"): T {
 	let result!: T;
 	const action = () => { result = handler(); };
 
-	render(jsx("button", { onPress: action, onLongPress: action, children: "操作" }));
+	render(jsx("button", {
+		onPress: action,
+		onLongPress: action,
+		onAccessibilityTap: action,
+		children: "操作",
+	}));
 	host.emit(host.root!.id, type);
 	return result;
 }
@@ -68,10 +73,11 @@ test("Web は押下と長押しの間に一度だけ書き込み、遅延呼び�
 	await first;
 	await assert.rejects(duplicate, { code: "denied" });
 	await press(() => Clipboard.writeText("夜"), "longpress");
+	await press(() => Clipboard.writeText("星"), "accessibilitytap");
 	const late = press(() => Promise.resolve().then(() => Clipboard.writeText("後から")));
 
 	await assert.rejects(late, { code: "denied" });
-	assert.deepEqual(writes, ["朝🌄", "夜"]);
+	assert.deepEqual(writes, ["朝🌄", "夜", "星"]);
 });
 
 test("不正な文字列、容量超過、取り消した要求はブラウザに届かない", async (t) => {
