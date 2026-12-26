@@ -13,11 +13,51 @@ use crate::tree::ElementData;
 /// 4つの属性をまとめて読む。
 pub fn input_hints(element: &ElementData) -> InputHints {
 	InputHints {
-		enter_key: element.text("enterKeyHint").and_then(enter_key),
+		// `returnKeyType` と `textContentType` は React Native の名前。HTML の名前が勝つ。
+		enter_key: (element
+			.text("enterKeyHint")
+			.or(element.text("returnKeyType")))
+		.and_then(enter_key),
 		capitalize: element.text("autoCapitalize").and_then(capitalize),
 		autocorrect: element.props.get("autoCorrect").and_then(autocorrect),
-		fill: element.text("autoComplete").and_then(fill),
+		fill: (element.text("autoComplete").and_then(fill))
+			.or_else(|| element.text("textContentType").and_then(content_type)),
 	}
+}
+
+/// 文字を隠す欄かを返す。
+pub fn is_secure(element: &ElementData) -> bool {
+	element.text("type") == Some("password")
+		|| element
+			.props
+			.get("secureTextEntry")
+			.and_then(Value::as_bool)
+			== Some(true)
+}
+
+/// React Native の `textContentType` を、`autoComplete` と同じ種類にする。
+fn content_type(name: &str) -> Option<AutoFill> {
+	Some(match name {
+		"none" => AutoFill::Off,
+		"username" => AutoFill::Username,
+		"password" => AutoFill::CurrentPassword,
+		"newPassword" => AutoFill::NewPassword,
+		"oneTimeCode" => AutoFill::OneTimeCode,
+		"name" => AutoFill::Name,
+		"givenName" => AutoFill::GivenName,
+		"familyName" => AutoFill::FamilyName,
+		"emailAddress" => AutoFill::Email,
+		"telephoneNumber" => AutoFill::Phone,
+		"URL" => AutoFill::Url,
+		"organizationName" => AutoFill::Organization,
+		"fullStreetAddress" => AutoFill::StreetAddress,
+		"addressState" => AutoFill::Region,
+		"addressCity" => AutoFill::City,
+		"postalCode" => AutoFill::PostalCode,
+		"countryName" => AutoFill::Country,
+		"creditCardNumber" => AutoFill::CardNumber,
+		_ => return None,
+	})
 }
 
 /// 文字の部品の属性を、CSS より弱い宣言にする。

@@ -18,6 +18,7 @@ use ruvo_platform::{
 
 use crate::css::style::{Display, Style};
 use crate::edit::Editor;
+use crate::hints::is_secure;
 use crate::scroll::Bar;
 use crate::selection::RunKey;
 use crate::text::Run;
@@ -769,9 +770,9 @@ pub fn text_origin(node: &Node, editor: &Editor, inner: Rect, height: f32) -> Po
 
 /// 画面に出す文字を返す。隠す欄では、1文字を1つの点にする。
 pub fn shown_text(element: &crate::tree::ElementData, text: &str) -> String {
-	match element.text("type") {
-		Some("password") => "•".repeat(text.chars().count()),
-		_ => text.to_owned(),
+	match is_secure(element) {
+		true => "•".repeat(text.chars().count()),
+		false => text.to_owned(),
 	}
 }
 
@@ -781,9 +782,10 @@ pub fn shown_range(
 	text: &str,
 	range: std::ops::Range<usize>,
 ) -> std::ops::Range<usize> {
-	let convert = |offset: usize| match element.text("type") {
-		Some("password") => text[..offset].chars().count() * "•".len(),
-		_ => offset,
+	let secure = is_secure(element);
+	let convert = |offset: usize| match secure {
+		true => text[..offset].chars().count() * "•".len(),
+		false => offset,
 	};
 
 	convert(range.start)..convert(range.end)
@@ -791,15 +793,15 @@ pub fn shown_range(
 
 /// 画面に出す文字の位置を、元の文字の位置にする。`shown_range` の逆。
 pub fn source_offset(element: &crate::tree::ElementData, text: &str, shown: usize) -> usize {
-	match element.text("type") {
-		Some("password") => {
+	match is_secure(element) {
+		true => {
 			let index = shown.div_ceil("•".len());
 
 			text.char_indices()
 				.nth(index)
 				.map_or(text.len(), |(at, _)| at)
 		}
-		_ => shown,
+		false => shown,
 	}
 }
 

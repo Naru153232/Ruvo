@@ -1180,6 +1180,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.focus(None, false);
 				true
 			}
+			"Enter" if event.down && self.submit_input(event.repeat) => true,
 			"Enter" | " " if is_button => {
 				let id = focus.expect("確認済み");
 				// DOMと同じく、Enterは押したとき、空白は離したときにクリックする。

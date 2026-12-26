@@ -56,6 +56,7 @@ export default function App(): JSXElement {
 | `Text`(追加) | `numberOfLines` `ellipsizeMode` `selectable` `selectionColor` `allowFontScaling` `maxFontSizeMultiplier` |
 | `Input` | `value` `onChange(event)` `placeholder` `type` `autoFocus` `readOnly` `maxLength` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
+| `Input` `TextArea`(追加) | `defaultValue` `onChangeText(text)` `onSubmitEditing` `onEndEditing` `onSelectionChange` `selection` `submitBehavior` `editable` `secureTextEntry` `keyboardType` `selectTextOnFocus` `clearTextOnFocus` `placeholderTextColor` `cursorColor` |
 | `Image` | `src`（`import` した画像か https）か `source` `alt` `resizeMode` `tintColor` `blurRadius` `width` `height` `onLoadStart` `onLoad` `onError` `onLoadEnd` |
 | `ImageBackground` | `Image` の属性 `imageStyle` と子 |
 | `Video`（`ruvo/video`） | `src` `autoPlay` `paused` `loop` `muted` `volume` `rate` `resizeMode` `onLoad` `onProgress` `onPlay` `onPause` `onEnded` `onError` `onReady` |
