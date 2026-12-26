@@ -38,6 +38,7 @@ export default defineConfig({
 | `icon` | 各 OS の標準 | 配布版のアイコン。プロジェクト内の正方形の PNG（192 画素以上、1024 を推奨）。macOS、iOS、Android に使う |
 | `splash` | 空の起動画面 | iOS と Android の起動画面。`image` はプロジェクト内の PNG で 3 倍の解像度として中央に置く。`backgroundColor` は `#RRGGBB`（省略時は白）。Android 12 以降は画像が OS の起動画面の丸い枠に収まるので、余白を持たせる |
 | `widgets` | なし | Android、iOS、macOS の同梱版の[ウィジェット](../use/widgets.md)。`name`、`title`、`size` の一覧を 8 個まで |
+| `publicEnv` | なし | アプリに入れてよい[公開設定](../use/public-env.md)の名前。値は `.env` と環境変数から読む |
 | `appId` | dev.ruvo.app.local、macOS は末尾に .macos | Apple と Android の識別子。英字で始まる英数字の区間を 2 個以上、ピリオドでつなぐ。開発ホストの ID は予約済み |
 | `platforms` | 全対象 | `dev` と `build` の対象を制限する。省略時の起動対象は Mac なら macOS、ほかは Web。対象外ならリスト先頭を使う |
 | `development.hotReload` | true | false で保存の監視を停止する。初回の変換と接続は行う |
@@ -53,4 +54,4 @@ export default defineConfig({
 
 `defineConfig` の例のほかに `export default { ... }` も使えます。CLI は構文木から文字列、真偽値、配列、オブジェクトを取り出します。ファイル内の関数、別モジュールの読み込み、環境変数、スプレッド、計算式は実行しません。重複キー、未知の項目、64 KiB を超える設定や外部へのリンクはエラーになります。
 
-秘密鍵、トークン、署名パスワード、API キーをこのファイルに書かないでください。
+秘密鍵、トークン、署名パスワード、API キーをこのファイルに書かないでください。`publicEnv` に書くのは名前だけです。値はアプリを持つ人なら読めるので、接続先の URL のような[公開できる設定](../use/public-env.md)に限ります。

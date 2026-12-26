@@ -137,6 +137,11 @@ fn is_source(root: &Path, path: &Path) -> bool {
 		return false;
 	}
 
+	// 公開設定の変更は、dev を起動し直すように知らせる。
+	if rel == Path::new(".env") || rel == Path::new(".env.local") {
+		return true;
+	}
+
 	let ignored = rel.components().any(|c| {
 		let name = c.as_os_str().to_string_lossy();
 

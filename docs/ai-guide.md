@@ -75,7 +75,7 @@ export default function App(): JSXElement {
 | `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
 | `GlassView` | `variant` `tint` |
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
-| `KeyboardAvoidingView` | `View` と同じ |
+| `KeyboardAvoidingView` | `View` と同じ。`type KeyboardAvoidingViewProps` |
 | `SafeAreaView` | `edges` |
 | `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
 | `RefreshView` | `refreshing` `onRefresh` `tintColor` `title` `enabled` |
@@ -188,6 +188,8 @@ ruvo build ios --release
 フォントは直下の `fonts/` に `.ttf` `.otf` `.ttc` を置くだけで開発とビルドに入る。CSS の `font-family` にはフォントの中の書体名を書く（`docs/use/fonts.md`）。
 
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
+
+- 公開してよい設定は `.env` に `RUVO_PUBLIC_名前=値` を書き、ruvo.config.ts の `publicEnv: ["RUVO_PUBLIC_名前"]` に登録して、`import.meta.env.RUVO_PUBLIC_名前` と直接読む。秘密の値はアプリに入れない。
 
 ## 確認
 

@@ -155,13 +155,15 @@ fn localized(language: &Language, text: &str) -> String {
 		})
 }
 
-/// 新しいプロジェクトのアプリと npm パッケージ `ruvo` の依存を同じ版で生成する。
+/// 新しいプロジェクトのアプリと、この CLI と同じ版の npm パッケージ `ruvo` の依存を生成する。
 fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	fs::create_dir_all(root.join("src/assets"))?;
 	let config = CONFIG.replace("../../packages/ruvo/src/", "./node_modules/ruvo/src/");
 	let package = format!(
-		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"dependencies\": {{\n\t\t\"ruvo\": \"npm:@ruvodev/core@latest\"\n\t}},\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
-		name.to_ascii_lowercase()
+		"{{\n\t\"name\": \"{}\",\n\t\"private\": true,\n\t\"{}\": \"cli\",\n\t\"dependencies\": {{\n\t\t\"ruvo\": \"{}\"\n\t}},\n\t\"devDependencies\": {{\n\t\t\"typescript\": \"5.9.3\"\n\t}}\n}}\n",
+		name.to_ascii_lowercase(),
+		crate::deps::MARKER,
+		crate::deps::sdk_spec()
 	);
 
 	// 画面の文言とコメントは、CLI の表示言語に合わせる。
@@ -186,7 +188,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		("package.json", package.as_str()),
 		(
 			".gitignore",
-			".ruvo/\n*.ruvo-lock\nnode_modules/\ndist/\n.DS_Store\n.env\n",
+			".ruvo/\n*.ruvo-lock\nnode_modules/\ndist/\n.DS_Store\n.env\n.env.*\n!.env.example\n",
 		),
 	] {
 		if matches!(file, ".gitignore" | "AGENTS.md" | "ruvo.config.ts")
@@ -201,7 +203,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	println!("Created {}.", root.display());
 
 	// 雛形は作成できているので、インストールの失敗では止めない。次の dev や check でもう一度試す。
-	if let Err(error) = crate::deps::ensure_installed(root) {
+	if let Err(error) = crate::deps::ensure_installed(root, source) {
 		eprintln!("Could not install the dependencies: {error:#}");
 	}
 
@@ -356,6 +358,10 @@ fn validate(
 		"{} does not exist. Point --root to the app",
 		config.display()
 	);
+	// 開発以外は、配布と同じ入力の公開設定を使う。
+	let names = crate::config::Config::load(&root)?.public_env;
+	let public_env = crate::env_file::load(&root, &names, crate::env_file::Mode::Build)?;
+
 	// 型検査が読むので、ネイティブコードの宣言を先に用意する。
 	ruvo_compiler::write_native_types(&root)?;
 
@@ -375,7 +381,9 @@ fn validate(
 		.arg(config)
 		.stdout(Stdio::piped())
 		.spawn();
-	let mut compiler = Compiler::new(&root, entry).with_cache(compiler_cache(&root));
+	let mut compiler = Compiler::new(&root, entry)
+		.with_cache(compiler_cache(&root))
+		.with_public_env(public_env);
 	let update = match compiler.build_all() {
 		Ok(update) => update,
 		Err(error) => {
@@ -442,6 +450,12 @@ fn write_sdk(root: &Path, relative: &str) -> Result<()> {
 		include_str!("../../../packages/ruvo/src/env.d.ts"),
 	)?;
 
+	// `ruvo/clock` は exports で選ぶので、paths で読む以前の構成には同じ名前で置く。
+	fs::write(
+		stage.join("clock.ts"),
+		include_str!("../../../packages/ruvo/src/clock-app.d.ts"),
+	)?;
+
 	for (_, file, text) in ruvo_compiler::SDK_SOURCES {
 		File::create_new(stage.join(file))?.write_all(text.as_bytes())?;
 	}
@@ -459,7 +473,7 @@ fn depends_on_package(root: &Path) -> bool {
 }
 
 /// アプリの SDK を新しくする。アプリの実装には触れない。
-pub fn update(root: &Path) -> Result<()> {
+pub fn update(root: &Path, source: &Path) -> Result<()> {
 	let root = root.canonicalize()?;
 
 	ensure!(
@@ -478,8 +492,8 @@ pub fn update(root: &Path) -> Result<()> {
 		depends_on_package(&root),
 		"package.json does not depend on ruvo. Point to a project created with ruvo init"
 	);
-	crate::deps::upgrade_sdk(&root)?;
-	println!("Updated ruvo to the latest SDK");
+	crate::deps::upgrade_sdk(&root, source)?;
+	println!("Updated ruvo to SDK {}", env!("CARGO_PKG_VERSION"));
 	Ok(())
 }
 

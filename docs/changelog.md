@@ -2,6 +2,10 @@
 
 ## 0.1.0 初期開発版
 
+- 公開してよい設定を `.env` から読み、`import.meta.env.RUVO_PUBLIC_…` で使えるようにしました。
+- `ruvo init` は SDK を CLI と同じ版にします。公開されている SDK が古くても、作った直後のアプリは型検査を通ります。
+- Node.js の型と SDK の `performance` の型が競合しないようにしました。
+
 - Web の配布版でホストの JS と CSS も圧縮し、Linux の配布版の C++ から内部の名前と絶対パスを除きました。圧縮しても `/*! */` と `@license` の表記は残します。
 - `ruvo build --symbols <フォルダー>` で、エラーの位置を元の行に戻す対応表を配布物とは別に作れるようにしました。
 - すべての部品で、React Native の `View` と同じ名前の共通の [props](use/view.md)（`onLayout`、`hitSlop`、`pointerEvents`、Responder、`accessibility*` など）を使えるようにしました。[Pressable](use/pressable.md) と [PanResponder](use/pan-responder.md) も追加しました。画面と実機では未確認です。

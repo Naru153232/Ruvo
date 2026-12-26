@@ -106,6 +106,7 @@ pub(crate) fn script(id: &str) -> Script {
 	let value = module::quote(&format!("{ASSET_PREFIX}{id}"));
 
 	Script {
+		uses_public_env: false,
 		code: module::to_function_body(&format!("export default {value};\n")),
 		ui: None,
 		map: None,

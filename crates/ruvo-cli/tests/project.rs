@@ -261,7 +261,11 @@ fn init_leaves_installation_to_npm() {
 	let package: serde_json::Value =
 		serde_json::from_str(&fs::read_to_string(root.join("package.json")).unwrap()).unwrap();
 
-	assert_eq!(package["dependencies"]["ruvo"], "npm:@ruvodev/core@latest");
+	// SDK は CLI と同じ版。開発機の場所は残さない。
+	let spec = format!("npm:@ruvodev/core@{}", env!("CARGO_PKG_VERSION"));
+
+	assert_eq!(package["dependencies"]["ruvo"], spec);
+	assert_eq!(package["ruvoSdk"], "cli");
 }
 
 /// Ruvo のアプリではない場所は、update で変えない。
