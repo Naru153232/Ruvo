@@ -20,6 +20,8 @@ pub struct Config {
 	pub app_id: Option<String>,
 	/// プロジェクトからの相対パスで指定する、正方形の PNG。
 	pub icon: Option<String>,
+	/// アプリ内から切り替える別のアイコン。名前と PNG の場所。iOS と Android だけで使う。
+	pub alternate_icons: std::collections::BTreeMap<String, String>,
 	pub splash: Option<SplashScreen>,
 	pub platforms: Option<Vec<Platform>>,
 	pub permissions: Permissions,
@@ -68,12 +70,13 @@ pub struct WebPage {
 }
 
 /// OS ごとの欄の名前。
-const SECTIONS: [(Platform, &str); 5] = [
+const SECTIONS: [(Platform, &str); 6] = [
 	(Platform::Ios, "ios"),
 	(Platform::Android, "android"),
 	(Platform::Macos, "macos"),
 	(Platform::Windows, "windows"),
 	(Platform::Web, "web"),
+	(Platform::Linux, "linux"),
 ];
 
 /// 書いたアプリだけが取得する外部ライブラリ。
@@ -256,6 +259,7 @@ impl Default for Config {
 			version: "0.1.0".to_owned(),
 			app_id: None,
 			icon: None,
+			alternate_icons: Default::default(),
 			splash: None,
 			platforms: None,
 			permissions: Permissions::default(),
@@ -354,10 +358,10 @@ impl Config {
 					"appId" | "name" | "version" | "icon" | "buildNumber" => {
 						root.insert(key, item);
 					}
-					"splash" if matches!(name, "ios" | "android") => {
+					"splash" | "alternateIcons" if matches!(name, "ios" | "android") => {
 						root.insert(key, item);
 					}
-					"signing" if name != "web" => {
+					"signing" if !matches!(name, "web" | "linux") => {
 						overlay(object(root, "signing")?, name, item)?;
 					}
 					"permissions" if apple => {
@@ -436,6 +440,17 @@ impl Config {
 			);
 		}
 
+		ensure!(
+			config.alternate_icons.len() <= 10
+				&& config.alternate_icons.keys().all(|name| {
+					name.len() <= 40
+						&& name.starts_with(|c: char| c.is_ascii_lowercase())
+						&& name
+							.bytes()
+							.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+				}),
+			"alternateIcons takes up to 10 names of lowercase letters, digits or _"
+		);
 		ensure!(
 			config.uses_permissions.iter().all(|name| {
 				!name.is_empty()
@@ -808,6 +823,13 @@ mod tests {
 		assert_eq!(ios.signing.ios.identity.as_deref(), Some("i"));
 		assert_eq!(ios.info_plist.len(), 1);
 		assert_eq!(load(None).identifier(Platform::Linux), "app.common");
+		let linux = Config::parse_for(
+			"export default { linux: { icon: 'l.png' } }",
+			Some(Platform::Linux),
+		)
+		.unwrap();
+
+		assert_eq!(linux.icon.as_deref(), Some("l.png"));
 		assert_eq!(load(Some(Platform::Android)).uses_permissions.len(), 1);
 		assert_eq!(load(Some(Platform::Web)).web.lang.as_deref(), Some("en"));
 		let fixed = Config::parse_for(
@@ -825,6 +847,8 @@ mod tests {
 			"macos: 1",
 			"usesPermissions: []",
 			"android: { orientation: 'up' }",
+			"alternateIcons: { 'Dark-1': 'd.png' }",
+			"web: { alternateIcons: {} }",
 		] {
 			assert!(
 				Config::parse_for(&format!("export default {{ {item} }}"), None).is_err(),

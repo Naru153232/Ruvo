@@ -16,7 +16,7 @@ export default defineConfig({
 
 ## 対象ごとの欄
 
-`ios`、`android`、`macos`、`windows`、`web` の欄に書いた値は、その対象だけで共通の値より優先します。型があるので、エディターで補完が出ます。
+`ios`、`android`、`macos`、`windows`、`linux`、`web` の欄に書いた値は、その対象だけで共通の値より優先します。型があるので、エディターで補完が出ます。
 
 ```ts
 export default defineConfig({
@@ -46,6 +46,8 @@ export default defineConfig({
 | `macos` | `signing`、`permissions`、`infoPlist` |
 | `windows` | `signing` |
 | `web` | `lang`、`description`、`themeColor` |
+
+`linux` は共通の項目だけです。`ios` と `android` には [`alternateIcons`](app-icon.md) も書けます。
 
 `version` は利用者に見せる版、`buildNumber` はストアと OS が比べる通し番号です。
 
