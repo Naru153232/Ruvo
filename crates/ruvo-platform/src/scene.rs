@@ -151,6 +151,20 @@ pub struct Stroke {
 	pub dash_offset: f32,
 }
 
+impl Default for Stroke {
+	/// 太さ1の実線を返す。
+	fn default() -> Self {
+		Self {
+			width: 1.0,
+			cap: LineCap::default(),
+			join: LineJoin::default(),
+			miter_limit: 10.0,
+			dash: Vec::new(),
+			dash_offset: 0.0,
+		}
+	}
+}
+
 /// 線の端の形。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LineCap {

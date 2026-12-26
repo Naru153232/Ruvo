@@ -3,7 +3,8 @@
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Command, Paragraph, Point, Span, TextAlign, TextLayout, TextStyle, TextSystem,
+	BoxPart, Command, InlineAlign, InlineBox, Paragraph, Point, Span, TextAlign, TextLayout,
+	TextStyle, TextSystem,
 };
 use ruvo_shell_web::text::{BrowserText, FontFile, FontKey, FontMetrics, Measure};
 
@@ -51,6 +52,7 @@ fn paragraph(texts: &[&str]) -> Paragraph {
 		ellipsis: false,
 		max_lines: None,
 		tabs: ruvo_platform::Tabs::default(),
+		boxes: Vec::new(),
 	}
 }
 
@@ -278,4 +280,78 @@ fn justified_clamp_keeps_the_ellipsis() {
 	let drawn = runs(&*layout(&paragraph, Some(50.0)));
 
 	assert!(drawn.iter().any(|run| run.0 == "…"), "{drawn:?}");
+}
+
+/// 文中の要素の余白は幅を増やし、改行できる所を変えない。
+#[test]
+fn inline_boxes_take_space() {
+	let mut boxed = paragraph(&["aa ", "bb", ", cc"]);
+
+	boxed.boxes = vec![InlineBox {
+		range: 3..5,
+		parent: None,
+		before: 10.0,
+		after: 10.0,
+		style: boxed.spans[0].style.clone(),
+		align: InlineAlign::Raise(4.0),
+	}];
+	boxed.tabs.style = Some(boxed.spans[0].style.clone());
+
+	let wide = layout(&boxed, None);
+
+	assert_eq!(
+		runs(&*wide),
+		[
+			("aa ".into(), 0.0, 12.0),
+			("bb".into(), 25.0, 8.0),
+			(", cc".into(), 45.0, 12.0)
+		]
+	);
+	assert_eq!((wide.size().width, wide.size().height), (65.0, 14.0));
+	assert_eq!(
+		wide.boxes(),
+		[BoxPart {
+			index: 0,
+			rect: ruvo_platform::Rect::new(15.0, 0.0, 30.0, 10.0),
+			starts: true,
+			ends: true,
+		}]
+	);
+
+	let narrow: Vec<String> = runs(&*layout(&boxed, Some(40.0)))
+		.into_iter()
+		.map(|run| run.0)
+		.collect();
+
+	assert_eq!(narrow, ["aa", "bb", ",", "cc"]);
+}
+
+/// 行の端にそろえる要素は、ほかの部分で決まった行の高さを使う。
+#[test]
+fn inline_boxes_reach_line_edges() {
+	let mut boxed = paragraph(&["a", "b"]);
+	let mut large = boxed.spans[0].style.clone();
+
+	large.size = 20.0;
+	boxed.tabs.style = Some(large);
+	boxed.boxes = vec![InlineBox {
+		range: 1..2,
+		parent: None,
+		before: 0.0,
+		after: 0.0,
+		style: boxed.spans[0].style.clone(),
+		align: InlineAlign::Top,
+	}];
+
+	let top = layout(&boxed, None);
+
+	boxed.boxes[0].align = InlineAlign::Bottom;
+
+	let bottom = layout(&boxed, None);
+
+	assert_eq!(top.size().height, 20.0);
+	assert_eq!(
+		(top.boxes()[0].rect.y, bottom.boxes()[0].rect.y),
+		(0.0, 10.0)
+	);
 }

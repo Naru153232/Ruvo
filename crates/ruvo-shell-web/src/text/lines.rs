@@ -7,6 +7,7 @@ use unicode_linebreak::{BreakOpportunity, linebreaks};
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::bidi::{Directions, is_right_to_left, visual_order};
+use super::boxes::{Extent, innermost, line_box, place};
 use super::measure::{CachedMeasure, Measure};
 
 const ELLIPSIS: &str = "…";
@@ -28,6 +29,8 @@ pub(super) struct Run {
 	pub level: u8,
 	/// 元の文字列の代わりに描く文字。省略記号だけに使う。
 	pub replacement: Option<&'static str>,
+	/// 文中の要素の余白なら、その要素の番号。文字は持たない。
+	pub edge: Option<usize>,
 }
 
 impl Run {
@@ -53,6 +56,8 @@ pub(super) struct Line {
 	pub height: f32,
 	/// 段落の上端からの基線の位置。
 	pub baseline: f32,
+	/// 文中の要素ごとの、基線を持ち上げる長さ。
+	pub raises: Vec<f32>,
 }
 
 impl Line {
@@ -118,6 +123,23 @@ impl<'a> Source<'a> {
 		(self.directions.as_ref()).map_or(0, |directions| directions.base(offset))
 	}
 
+	/// 範囲の始まりにある、文中の要素の始まりの余白を、外側から順に返す。
+	fn openings(&self, start: usize) -> impl Iterator<Item = (usize, f32)> + '_ {
+		(self.paragraph.boxes.iter().enumerate())
+			.filter(move |(_, item)| item.range.start == start && !item.range.is_empty())
+			.filter(|(_, item)| item.before != 0.0)
+			.map(|(index, item)| (index, item.before))
+	}
+
+	/// 範囲の終わりにある、文中の要素の終わりの余白を、内側から順に返す。`skipped` は、範囲の後に
+	/// 続く、行の終わりで消した空白の終わり。
+	fn closings(&self, end: usize, skipped: usize) -> impl Iterator<Item = (usize, f32)> + '_ {
+		(self.paragraph.boxes.iter().enumerate().rev())
+			.filter(move |(_, item)| (end..=skipped).contains(&item.range.end))
+			.filter(|(_, item)| item.after != 0.0 && !item.range.is_empty())
+			.map(|(index, item)| (index, item.after))
+	}
+
 	/// 書式が同じ部分を、測った幅と共に返す。タブは1つずつ分け、行の中の位置で幅を決める。
 	///
 	/// `position` は、行の始まりから部分の始まりまでの幅。
@@ -162,23 +184,40 @@ impl<'a> Source<'a> {
 
 	/// 行の中の範囲を、書式と向きが同じまとまりにして測る。横の位置はまだ決めない。
 	///
-	/// `line_end` は行の終わり。その手前の空白は、段落の向きで並べる。`position` は、行の
-	/// 始まりから範囲の始まりまでの幅。
+	/// `line_end` は行の終わりと、その後で消した空白の終わり。手前の空白は、段落の向きで並べる。
+	/// `position` は、行の始まりから範囲の始まりまでの幅。
 	fn runs<M: Measure>(
 		&self,
 		measure: &CachedMeasure<M>,
 		range: Range<usize>,
-		line_end: usize,
+		(line_end, skipped): (usize, usize),
 		mut position: f32,
 	) -> Vec<Run> {
+		let edge = |span: usize, at: usize, level: u8, (index, width): (usize, f32)| Run {
+			span,
+			range: at..at,
+			x: 0.0,
+			width,
+			gap: 0.0,
+			level,
+			replacement: None,
+			edge: Some(index),
+		};
 		let visible_end = range.start + self.text[range.start..line_end].trim_end().len();
 		let mut runs = Vec::new();
 
 		for (span, part) in self.pieces(range) {
 			let parts = match &self.directions {
-				Some(directions) => directions.split(part, visible_end),
-				None => vec![(part, 0)],
+				Some(directions) => directions.split(part.clone(), visible_end),
+				None => vec![(part.clone(), 0)],
 			};
+			let level_of = |piece: Option<&(Range<usize>, u8)>| piece.map_or(0, |piece| piece.1);
+			let (first, last) = (level_of(parts.first()), level_of(parts.last()));
+
+			for opening in self.openings(part.start) {
+				position += opening.1;
+				runs.push(edge(span, part.start, first, opening));
+			}
 
 			for (part, level) in parts {
 				for (range, width) in self.measured(measure, span, part, position) {
@@ -191,8 +230,19 @@ impl<'a> Source<'a> {
 						gap: 0.0,
 						level,
 						replacement: None,
+						edge: None,
 					});
 				}
+			}
+
+			let skipped = match part.end == line_end {
+				true => skipped,
+				false => part.end,
+			};
+
+			for closing in self.closings(part.end, skipped) {
+				position += closing.1;
+				runs.push(edge(span, part.end, last, closing));
 			}
 		}
 
@@ -214,9 +264,13 @@ impl<'a> Source<'a> {
 		position: f32,
 	) -> f32 {
 		self.pieces(range).fold(0.0, |width, (span, part)| {
-			let parts = self.measured(measure, span, part, position + width);
+			let before: f32 = self.openings(part.start).map(|(_, width)| width).sum();
+			let after: f32 = (self.closings(part.end, part.end))
+				.map(|(_, width)| width)
+				.sum();
+			let parts = self.measured(measure, span, part, position + width + before);
 
-			width + parts.iter().map(|(_, width)| width).sum::<f32>()
+			width + before + after + parts.iter().map(|(_, width)| width).sum::<f32>()
 		})
 	}
 }
@@ -350,9 +404,9 @@ fn place_line<M: Measure>(
 		end
 	};
 	let range = full_range.start..end;
-	let mut runs = source.runs(measure, range.clone(), range.end, 0.0);
+	let mut runs = source.runs(measure, range.clone(), (range.end, full_range.end), 0.0);
 	let width = arrange(&mut runs, |_| 0.0);
-	let (above, below) = line_extent(source, measure, &runs, range.start);
+	let (Extent { above, below }, raises) = line_extent(source, measure, &runs, range.start);
 
 	Line {
 		level: source.level(range.start),
@@ -364,6 +418,7 @@ fn place_line<M: Measure>(
 		top,
 		height: above + below,
 		baseline: top + above,
+		raises,
 	}
 }
 
@@ -385,29 +440,32 @@ fn arrange(runs: &mut [Run], gap: impl Fn(usize) -> f32) -> f32 {
 	x
 }
 
-/// 行の基線より上と下の長さを求める。文字のない行でも、その位置の書式の高さを持つ。
+/// 行の基線より上と下の長さと、文中の要素ごとの持ち上げる長さを求める。文字のない行でも、その
+/// 位置の書式の高さを持つ。
 fn line_extent<M: Measure>(
 	source: &Source<'_>,
 	measure: &CachedMeasure<M>,
 	runs: &[Run],
 	offset: usize,
-) -> (f32, f32) {
+) -> (Extent, Vec<f32>) {
 	let empty = [source.span_at(offset)];
 	let spans = runs.iter().map(|run| run.span);
 	let spans = spans.chain(empty.into_iter().filter(|_| runs.is_empty()));
 
-	spans.fold((0.0, 0.0), |(above, below): (f32, f32), span| {
-		let style = source.style(span);
-		let metrics = measure.metrics(style);
-		let content = metrics.ascent + metrics.descent;
-		// CSS と同じく、行の高さとの差を上下に半分ずつ分ける。
-		let leading = style.line_height.map_or(0.0, |height| height - content) / 2.0;
+	if !source.paragraph.boxes.is_empty() {
+		let owner = |span| source.spans.get(span);
+		let owners =
+			spans.map(|span| owner(span).and_then(|range| innermost(source.paragraph, range)));
 
-		(
-			above.max(metrics.ascent + leading),
-			below.max(metrics.descent + leading),
-		)
-	})
+		return place(measure, source.paragraph, owners);
+	}
+
+	let extent = spans.fold(Extent::default(), |mut extent, span| {
+		extent.cover(line_box(measure, source.style(span)));
+		extent
+	});
+
+	(extent, Vec::new())
 }
 
 /// 幅に収まらない行の末尾を省略記号に置き換える。`force` は、収まる行にも省略記号を付ける。
@@ -458,6 +516,7 @@ fn truncate<M: Measure>(
 			width: mark,
 			level: line.level,
 			replacement: Some(ELLIPSIS),
+			edge: None,
 			..run.clone()
 		});
 		line.width = arrange(&mut line.runs, |_| 0.0);
@@ -559,7 +618,12 @@ fn justify<M: Measure>(
 	starts.push(line.range.end);
 
 	for end in starts {
-		let part = source.runs(measure, start..end, line.range.end, position);
+		let part = source.runs(
+			measure,
+			start..end,
+			(line.range.end, line.full_range.end),
+			position,
+		);
 
 		position += part.iter().map(|run| run.width).sum::<f32>();
 		runs.extend(part);

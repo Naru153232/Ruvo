@@ -60,8 +60,8 @@ impl Search<'_> {
 			.map(|filter| filter.spread())
 			.sum();
 		let blur = blur + spread * stretch_of(&place);
-		let spill = spill(&style.paint);
-		let own = Rect::new(-spill, -spill, width + 2.0 * spill, height + 2.0 * spill);
+		let reach = spill(&style.paint);
+		let own = Rect::new(-reach, -reach, width + 2.0 * reach, height + 2.0 * reach);
 
 		if self.overlaps(own, &place, blur) {
 			return true;
@@ -81,6 +81,23 @@ impl Search<'_> {
 				height: run.rect.height.max(shown.height),
 				..run.rect
 			};
+			// 文中の要素の余白と影は、行の上下へはみ出す。
+			let spills = run.boxes.iter().filter_map(|item| {
+				let style = &self.tree.get(item.id)?.style;
+				let layout = &style.layout;
+				let edge = |side: usize| {
+					layout.padding[side].resolve(run.rect.width) + layout.border[side]
+				};
+
+				Some(spill(&style.paint) + edge(0).max(edge(2)))
+			});
+			let by = spills.fold(0.0, f32::max);
+			let rect = Rect::new(
+				rect.x - by,
+				rect.y - by,
+				rect.width + by * 2.0,
+				rect.height + by * 2.0,
+			);
 
 			self.overlaps(rect, &place, blur)
 		});

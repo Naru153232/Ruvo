@@ -10,10 +10,11 @@ mod visible;
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 
 use ruvo_platform::{
-	Brush, Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextPosition, TextSystem,
-	Transform, Viewport,
+	Brush, Color, Command, Decoration, LinePlace, NodeId, Point, Rect, RoundedRect, Scene, Size,
+	TextPosition, TextSystem, Transform, Viewport,
 };
 
 use crate::css::style::{Display, Style};
@@ -21,7 +22,7 @@ use crate::edit::Editor;
 use crate::hints::is_secure;
 use crate::scroll::Bar;
 use crate::selection::{RunKey, selectable_parts};
-use crate::text::Run;
+use crate::text::{Enclosing, Run};
 use crate::tree::{Node, Tree};
 use stacking::{Layer, Stacking};
 
@@ -98,7 +99,9 @@ fn tint(command: &mut Command, color: Color) {
 	match command {
 		Command::Glyphs(run) => run.color = color,
 		Command::Text(run) => run.style.color = color,
-		Command::Fill { brush, .. } => *brush = Brush::Solid(color),
+		Command::Fill { brush, .. } | Command::Stroke { brush, .. } => {
+			*brush = Brush::Solid(color);
+		}
 		_ => {}
 	}
 }
@@ -588,6 +591,11 @@ impl Painter<'_> {
 				x: origin.x + run.rect.x,
 				y: origin.y + run.rect.y,
 			});
+			let parts = self.enclosed(run, layout.as_ref(), at);
+
+			for (id, style, rect) in &parts {
+				self.decorations(&self.tree.nodes[id], style, *rect);
+			}
 
 			if let Some(range) = self.selected.get(&key).cloned() {
 				let mut start = 0;
@@ -619,7 +627,72 @@ impl Painter<'_> {
 					tint(command, color);
 				}
 			}
+
+			for (_, style, rect) in &parts {
+				self.outline(style, *rect);
+			}
 		}
+	}
+
+	/// 段落の中の、見える要素の枠を行ごとに返す。行で分かれた所の枠線と角の丸みは除く。
+	fn enclosed(
+		&self,
+		run: &Run,
+		layout: &dyn ruvo_platform::TextLayout,
+		at: Point,
+	) -> Vec<(NodeId, Rc<Style>, Rect)> {
+		let shown = |item: &Enclosing| {
+			// 配置し直す前は、消えた要素が残っていることがある。
+			let node = self.tree.get(item.id)?;
+
+			(!node.style.text.hidden && node.style.paint.has_box(&node.style.layout))
+				.then_some(node)
+		};
+
+		if run.boxes.iter().all(|item| shown(item).is_none()) {
+			return Vec::new();
+		}
+
+		let parts = layout.boxes().into_iter().filter_map(|part| {
+			let item = &run.boxes[part.index];
+			let mut style = shown(item)?.style.clone();
+			let base = run.rect.width;
+			let layout = &style.layout;
+			let outer = |side: usize| layout.padding[side].resolve(base) + layout.border[side];
+			let margin = |side: usize| layout.margin[side].map_or(0.0, |size| size.resolve(base));
+			let rtl = run.rtl;
+			// 右から左へ書く段落では、右の端が始まりになる。
+			let (left, right) = match rtl {
+				true => (part.ends, part.starts),
+				false => (part.starts, part.ends),
+			};
+			let left_margin = if left { margin(3) } else { 0.0 };
+			let right_margin = if right { margin(1) } else { 0.0 };
+			let rect = Rect::new(
+				at.x + part.rect.x + left_margin,
+				at.y + part.rect.y - outer(0),
+				part.rect.width - left_margin - right_margin,
+				part.rect.height + outer(0) + outer(2),
+			);
+
+			if !(left && right) {
+				let cut = Rc::make_mut(&mut style);
+
+				for (kept, side, corners) in [(left, 3, [0, 3]), (right, 1, [1, 2])] {
+					if !kept {
+						cut.layout.border[side] = 0.0;
+
+						for corner in corners {
+							cut.paint.radius[corner] = Default::default();
+						}
+					}
+				}
+			}
+
+			Some((item.id, style, self.snap(rect)))
+		});
+
+		parts.collect()
 	}
 
 	/// 入力欄の文字、選択範囲、キャレットを描く。
@@ -822,7 +895,10 @@ fn underline(paragraph: &mut ruvo_platform::Paragraph, range: std::ops::Range<us
 	let part = |text: &str, underline: bool| {
 		let mut style = span.style.clone();
 
-		style.underline |= underline;
+		if underline {
+			style.decorations.push(Decoration::new(LinePlace::Under));
+		}
+
 		ruvo_platform::Span {
 			text: text.to_owned(),
 			style,

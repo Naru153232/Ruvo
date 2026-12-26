@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use crate::{Color, Command, Point, Rect, Size};
+use crate::{Color, Command, Decoration, Point, Rect, Size};
 
 /// 段落を行に分けて配置する。
 pub trait TextSystem {
@@ -56,6 +56,11 @@ pub trait TextLayout {
 
 	/// 範囲を覆う矩形を行ごとに返す。
 	fn selection(&self, range: Range<usize>) -> Vec<Rect>;
+
+	/// 文中の要素の位置を、行ごとに、[`Paragraph::boxes`] の順で返す。
+	fn boxes(&self) -> Vec<BoxPart> {
+		Vec::new()
+	}
 }
 
 /// 文字の境界の位置。折り返した所では、同じ境界が前の行の末尾と次の行の先頭の両方にある。
@@ -142,6 +147,54 @@ pub struct Paragraph {
 	/// 表示する行数の上限。超える分は切り、`ellipsis` なら末尾を「…」にする。
 	pub max_lines: Option<u32>,
 	pub tabs: Tabs,
+	/// 文字を囲む文中の要素。親を子より先に並べる。空でなければ、行は `tabs.style` の高さも持つ。
+	pub boxes: Vec<InlineBox>,
+}
+
+/// 文中の要素が囲む範囲。余白を取り、行の中で文字を上下に動かす。
+#[derive(Debug, Clone, PartialEq)]
+pub struct InlineBox {
+	/// 段落の文字列での範囲。空なら、何も囲まない。両端は、スパンの境目にある。
+	pub range: Range<usize>,
+	/// 外側の要素の番号。`None` は段落そのもの。
+	pub parent: Option<usize>,
+	/// 最初の文字の前に空ける幅。
+	pub before: f32,
+	/// 最後の文字の後に空ける幅。
+	pub after: f32,
+	/// 上下の位置と高さの基準にする書式。
+	pub style: TextStyle,
+	pub align: InlineAlign,
+}
+
+/// 文中の要素を、外側の要素に対してそろえる位置。CSSの `vertical-align`。
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum InlineAlign {
+	#[default]
+	Baseline,
+	/// 基線から持ち上げる長さ。
+	Raise(f32),
+	Sub,
+	Super,
+	Middle,
+	TextTop,
+	TextBottom,
+	/// 行の上端。
+	Top,
+	/// 行の下端。
+	Bottom,
+}
+
+/// 文中の要素のうち、1つの行に入った部分。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoxPart {
+	/// [`Paragraph::boxes`] の番号。
+	pub index: usize,
+	/// 左右に空けた幅を含む。上下は、フォントの高さになる。
+	pub rect: Rect,
+	/// 要素の始まりと終わりを含むか。
+	pub starts: bool,
+	pub ends: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -162,8 +215,8 @@ pub struct TextStyle {
 	pub line_height: Option<f32>,
 	pub letter_spacing: f32,
 	pub color: Color,
-	pub underline: bool,
-	pub strikethrough: bool,
+	/// 引く線を、奥から順に並べる。
+	pub decorations: Vec<Decoration>,
 }
 
 impl Default for TextStyle {
@@ -177,8 +230,7 @@ impl Default for TextStyle {
 			line_height: None,
 			letter_spacing: 0.0,
 			color: Color::BLACK,
-			underline: false,
-			strikethrough: false,
+			decorations: Vec::new(),
 		}
 	}
 }

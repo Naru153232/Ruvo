@@ -2,10 +2,13 @@
 
 use std::rc::Rc;
 
-use ruvo_platform::{Color, NodeId, Paragraph, Rect, Size, Span, TextLayout, TextSystem};
+use ruvo_platform::{
+	Color, InlineAlign, InlineBox, NodeId, Paragraph, Rect, Size, Span, TextLayout, TextSystem,
+};
 
 use crate::css::apply_text::opposite;
-use crate::css::style::{Display, Outer, Style, WhiteSpace};
+use crate::css::length::Length;
+use crate::css::style::{Display, Outer, Style, VerticalAlign, WhiteSpace};
 use crate::layout::Item;
 use crate::tree::{Content, Node, NodeLayout, Tree};
 
@@ -16,6 +19,10 @@ pub struct Run {
 	/// 選択の色が同じ部分の終わる位置と、その色。`None` は標準の色。
 	pub selection_colors: Vec<(usize, Option<Color>)>,
 	pub paragraph: Paragraph,
+	/// 文中の要素。`paragraph.boxes` と同じ順に並べる。
+	pub boxes: Vec<Enclosing>,
+	/// 右から左へ書く段落か。
+	pub rtl: bool,
 	/// 使った幅ごとの配置の結果。
 	layouts: Vec<(Option<u32>, Rc<dyn TextLayout>)>,
 	/// いま見せている配置。
@@ -26,11 +33,49 @@ pub struct Run {
 	pub tint: Option<Color>,
 }
 
+/// 段落の一部を囲む、文中の要素。
+pub struct Enclosing {
+	pub id: NodeId,
+	/// 始まりと終わりに空ける余白。割合は、段落の幅が基準になる。
+	sides: [[Length; 2]; 2],
+	/// 枠線も含めて、割合によらず空ける幅。
+	borders: [f32; 2],
+}
+
+impl Enclosing {
+	/// 始まりと終わりに空ける幅を返す。
+	fn widths(&self, base: f32) -> [f32; 2] {
+		std::array::from_fn(|side| {
+			let lengths = self.sides[side].iter().map(|length| length.resolve(base));
+
+			self.borders[side] + lengths.sum::<f32>()
+		})
+	}
+
+	/// 段落の幅で、空ける幅が変わるかを返す。
+	fn has_percent(&self) -> bool {
+		self.sides
+			.iter()
+			.flatten()
+			.any(|length| length.has_percent())
+	}
+}
+
 /// 段落になる前の、書式ごとの文字列。
 struct Segment {
 	id: NodeId,
 	text: String,
 	style: Rc<Style>,
+	/// 直接囲む文中の要素の番号。
+	owner: Option<usize>,
+}
+
+/// 段落になる前の、文字列と文中の要素。
+#[derive(Default)]
+struct Pieces {
+	segments: Vec<Segment>,
+	/// 要素と、外側の要素の番号。外側を先に並べる。
+	nested: Vec<(NodeId, Option<usize>)>,
 }
 
 /// 配置の結果として覚えておく幅の数。
@@ -47,6 +92,12 @@ impl Run {
 
 		if let Some((_, layout)) = self.layouts.iter().find(|(width, _)| *width == key) {
 			return layout.clone();
+		}
+
+		for (item, inner) in self.boxes.iter().zip(&mut self.paragraph.boxes) {
+			if item.has_percent() {
+				[inner.before, inner.after] = item.widths(max_width.unwrap_or(0.0));
+			}
 		}
 
 		let layout = text.layout(&self.paragraph, max_width);
@@ -77,6 +128,12 @@ impl Run {
 		let (Some(_), Some(color)) = (only_color(old), only_color(new)) else {
 			return false;
 		};
+		let mut lines = (self.paragraph.spans.iter()).flat_map(|span| &span.style.decorations);
+
+		// 文字と違う色の線があると、まとめて塗り替えられない。
+		if lines.any(|line| line.color.is_some()) {
+			return false;
+		}
 
 		for span in &mut self.paragraph.spans {
 			span.style.color = color;
@@ -172,11 +229,11 @@ fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>,
 	let node = &tree.nodes[&id];
 	let mut items = Vec::new();
 	let mut runs = Vec::new();
-	let mut segments = Vec::new();
+	let mut pieces = Pieces::default();
 	let mut joined = Vec::new();
 	let mut dissolved = Vec::new();
-	let mut finish = |segments: &mut Vec<Segment>, items: &mut Vec<Item>| {
-		if let Some(run) = build_run(&node.style, std::mem::take(segments)) {
+	let mut finish = |pieces: &mut Pieces, items: &mut Vec<Item>| {
+		if let Some(run) = build_run(tree, &node.style, std::mem::take(pieces)) {
 			items.push(Item::Run(runs.len()));
 			runs.push(run);
 		}
@@ -192,7 +249,8 @@ fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>,
 				child,
 				&tree.nodes[&holder].style,
 				holder,
-				&mut segments,
+				None,
+				&mut pieces,
 			);
 
 			if child_node.element().is_some() {
@@ -202,12 +260,12 @@ fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>,
 			// 子の位置の原点になるので、前の配置の結果を残さない。
 			dissolved.push(child);
 		} else if child_node.style.layout.display != Display::None {
-			finish(&mut segments, &mut items);
+			finish(&mut pieces, &mut items);
 			items.push(Item::Node(child));
 		}
 	}
 
-	finish(&mut segments, &mut items);
+	finish(&mut pieces, &mut items);
 	(items, runs, joined, dissolved)
 }
 
@@ -242,36 +300,112 @@ fn collect(
 	id: NodeId,
 	style: &Rc<Style>,
 	source: NodeId,
-	segments: &mut Vec<Segment>,
+	owner: Option<usize>,
+	pieces: &mut Pieces,
 ) {
 	let node = &tree.nodes[&id];
 
 	match &node.content {
-		Content::Text(text) => segments.push(Segment {
+		Content::Text(text) => pieces.segments.push(Segment {
 			id: source,
 			text: text.clone(),
 			style: style.clone(),
+			owner,
 		}),
 		Content::Element(_) if node.style.layout.display == Display::None => {}
 		Content::Element(_) => {
+			// 箱のない要素は、何も囲まない。
+			let owner = match node.style.layout.display {
+				Display::Contents => owner,
+				_ => {
+					pieces.nested.push((id, owner));
+					Some(pieces.nested.len() - 1)
+				}
+			};
+
 			for child in &node.children {
-				collect(tree, *child, &node.style, id, segments);
+				collect(tree, *child, &node.style, id, owner, pieces);
 			}
 		}
 	}
 }
 
+/// 段落の文中の要素を作る。`rtl` は、段落を右から左へ書くか。
+fn enclosing(
+	tree: &Tree,
+	(id, parent): (NodeId, Option<usize>),
+	rtl: bool,
+	range: std::ops::Range<usize>,
+) -> (Enclosing, InlineBox) {
+	let style = &tree.nodes[&id].style;
+	let layout = &style.layout;
+	let font = style.text.scaled_font();
+	let sides = if rtl { [1, 3] } else { [3, 1] };
+	let item = Enclosing {
+		id,
+		sides: sides.map(|side| {
+			[
+				layout.margin[side].unwrap_or_default(),
+				layout.padding[side],
+			]
+		}),
+		borders: sides.map(|side| layout.border[side]),
+	};
+	let [before, after] = item.widths(0.0);
+	let align = match layout.vertical_align {
+		VerticalAlign::Baseline => InlineAlign::Baseline,
+		VerticalAlign::Raise(length) => {
+			// フォントが決める行の高さは、文字の大きさの 1.2 倍とみなす。
+			let line = font.line_height.unwrap_or(font.size * 1.2);
+
+			InlineAlign::Raise(length.resolve(line))
+		}
+		VerticalAlign::Sub => InlineAlign::Sub,
+		VerticalAlign::Super => InlineAlign::Super,
+		VerticalAlign::Middle => InlineAlign::Middle,
+		VerticalAlign::TextTop => InlineAlign::TextTop,
+		VerticalAlign::TextBottom => InlineAlign::TextBottom,
+		VerticalAlign::Top => InlineAlign::Top,
+		VerticalAlign::Bottom => InlineAlign::Bottom,
+	};
+	let inner = InlineBox {
+		range,
+		parent,
+		before,
+		after,
+		style: font,
+		align,
+	};
+
+	(item, inner)
+}
+
 /// 空白をまとめて段落を作る。見える文字がなければ `None`。
-fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
+fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 	let mut spans: Vec<Span> = Vec::new();
 	let mut sources = Vec::new();
 	let mut selection_colors: Vec<(usize, Option<Color>)> = Vec::new();
 	let mut end = 0;
+	// 文中の要素ごとの、囲む範囲。文字がなければ空になる。
+	let mut ranges = vec![usize::MAX..0; pieces.nested.len()];
 	// 行の先頭では空白を捨てるので、空白の直後と同じに扱う。
 	let mut after_space = true;
 
-	for Segment { id, text, style } in segments {
+	for Segment {
+		id,
+		text,
+		style,
+		owner,
+	} in pieces.segments
+	{
 		let text = collapse(&text, style.text.white_space, &mut after_space);
+		let mut next = owner.filter(|_| !text.is_empty());
+
+		while let Some(index) = next {
+			ranges[index].start = ranges[index].start.min(end);
+			ranges[index].end = end + text.len();
+			next = pieces.nested[index].1;
+		}
 
 		end += text.len();
 		sources.push((id, end));
@@ -284,6 +418,11 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 		let mut font = style.text.scaled_font();
 
 		font.color = style.text.visible_color();
+
+		// 色を決めた線も、文字と一緒に隠す。
+		if style.text.hidden {
+			font.decorations.clear();
+		}
 
 		spans.push(Span { text, style: font });
 	}
@@ -331,6 +470,17 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 		WhiteSpace::NoWrap | WhiteSpace::Pre
 	);
 
+	let (boxes, inner) = (pieces.nested.into_iter().zip(ranges))
+		.map(|(nested, range)| {
+			let range = match range.start < end {
+				true => range.start..range.end.min(end),
+				false => 0..0,
+			};
+
+			enclosing(tree, nested, container.text.rtl, range)
+		})
+		.unzip();
+
 	Some(Run {
 		sources,
 		selection_colors,
@@ -347,7 +497,10 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 			},
 			max_lines: container.paint.line_clamp.map(|(lines, _)| lines),
 			tabs: container.text.tabs(),
+			boxes: inner,
 		},
+		boxes,
+		rtl: container.text.rtl,
 		layouts: Vec::new(),
 		shown: None,
 		rect: Rect::default(),

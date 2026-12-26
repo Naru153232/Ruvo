@@ -4538,6 +4538,7 @@ version = "0.1.14"
 dependencies = [
  "parley",
  "ruvo-platform",
+ "unicode-linebreak",
 ]
 
 [[package]]

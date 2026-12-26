@@ -1,9 +1,10 @@
 //! 文字と、子に継承するプロパティ。
 
-use ruvo_platform::{Color, Cursor, TabSize, TextAlign};
+use ruvo_platform::{Color, Cursor, LineShape, TabSize, TextAlign};
 
 use super::apply::{Applied, Context, color, keyword, single};
-use super::style::{Line, Style, UserSelect, WhiteSpace};
+use super::length::Length;
+use super::style::{Line, Style, TextLine, UserSelect, WhiteSpace};
 use super::token::Tok;
 
 const SIZES: &[(&str, f32)] = &[
@@ -22,6 +23,15 @@ const ALIGN: &[(&str, TextAlign)] = &[
 	("end", TextAlign::End),
 	("right", TextAlign::End),
 	("justify", TextAlign::Justify),
+];
+/// 線を引く場所。順は [`TextLine::places`] と同じ。
+const LINE_PLACE: [&str; 3] = ["underline", "overline", "line-through"];
+const LINE_SHAPE: &[(&str, LineShape)] = &[
+	("solid", LineShape::Solid),
+	("double", LineShape::Double),
+	("dotted", LineShape::Dotted),
+	("dashed", LineShape::Dashed),
+	("wavy", LineShape::Wavy),
 ];
 const WHITE_SPACE: &[(&str, WhiteSpace)] = &[
 	("normal", WhiteSpace::Normal),
@@ -48,7 +58,96 @@ const CURSOR: &[(&str, Option<Cursor>)] = &[
 
 /// このファイルが扱うプロパティなら反映する。
 pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
-	font(style, name, value, cx).or_else(|| paragraph(style, name, value, cx))
+	font(style, name, value, cx)
+		.or_else(|| decoration(style, name, value, cx))
+		.or_else(|| paragraph(style, name, value, cx))
+}
+
+/// 文字に引く線のプロパティ。
+fn decoration(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
+	let line = &mut style.paint.text_line;
+	let done = match name {
+		"text-decoration" => decoration_shorthand(style, value, cx),
+		"text-decoration-line" => line_places(value).map(|places| line.places = places),
+		"text-decoration-style" => keyword(value, LINE_SHAPE).map(|shape| line.shape = shape),
+		"text-decoration-color" => single(value)
+			.and_then(|token| line_color(style, token))
+			.map(|color| style.paint.text_line.color = color),
+		"text-decoration-thickness" => single(value)
+			.and_then(|token| line_length(token, &["auto", "from-font"], cx))
+			.map(|thickness| line.thickness = thickness),
+		"text-underline-offset" => single(value)
+			.and_then(|token| line_length(token, &["auto"], cx))
+			.map(|offset| style.text.underline_offset = offset),
+		_ => return None,
+	};
+
+	style.update_decorations();
+	Some(done.into())
+}
+
+/// 線を引く場所を、下、上、中央の順に読む。
+fn line_places(value: &[Tok]) -> Option<[bool; 3]> {
+	let mut places = [false; 3];
+
+	if matches!(value, [token] if token.is("none")) {
+		return Some(places);
+	}
+
+	for token in value {
+		let place = LINE_PLACE.iter().position(|name| token.is(name))?;
+
+		// 同じ場所は、1度しか書けない。
+		if std::mem::replace(&mut places[place], true) {
+			return None;
+		}
+	}
+
+	(!value.is_empty()).then_some(places)
+}
+
+/// 線の色を読む。文字の色のままなら `None` にし、後で変わった文字の色にも従わせる。
+fn line_color(style: &Style, token: &Tok) -> Option<Option<Color>> {
+	match token.is("currentcolor") {
+		true => Some(None),
+		false => color(style, token).map(Some),
+	}
+}
+
+/// 線の太さか位置を読む。`auto` にあたる語は `None` にする。
+fn line_length(token: &Tok, automatic: &[&str], cx: &Context<'_>) -> Option<Option<Length>> {
+	match automatic.iter().any(|name| token.is(name)) {
+		true => Some(None),
+		false => cx.units.length(token).map(Some),
+	}
+}
+
+/// `text-decoration: underline wavy red 2px` を読む。書かれていない値は初期値に戻す。
+fn decoration_shorthand(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
+	let mut line = TextLine {
+		inherited: style.paint.text_line.inherited,
+		..TextLine::default()
+	};
+	let is_place =
+		|token: &&Tok| token.is("none") || (LINE_PLACE.iter()).any(|name| token.is(name));
+	let places: Vec<Tok> = value.iter().filter(is_place).cloned().collect();
+
+	if !places.is_empty() {
+		line.places = line_places(&places)?;
+	}
+
+	for token in value.iter().filter(|token| !is_place(token)) {
+		if let Some(shape) = keyword(std::slice::from_ref(token), LINE_SHAPE) {
+			line.shape = shape;
+		} else if let Some(color) = line_color(style, token) {
+			line.color = color;
+		} else {
+			line.thickness = line_length(token, &["auto", "from-font"], cx)?;
+		}
+	}
+
+	style.paint.text_line = line;
+	(!value.is_empty()).then_some(())
 }
 
 /// 字形と色のプロパティ。
@@ -84,17 +183,6 @@ fn font(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Optio
 			})
 			.map(|spacing| style.text.font.letter_spacing = spacing),
 		"line-height" => single(value).and_then(|token| line_height(style, token, cx)),
-		"text-decoration" | "text-decoration-line" => {
-			style.text.font.underline = value.iter().any(|token| token.is("underline"));
-			style.text.font.strikethrough = value.iter().any(|token| token.is("line-through"));
-			let known = value.iter().all(|token| {
-				["none", "underline", "line-through"]
-					.iter()
-					.any(|name| token.is(name))
-			});
-
-			known.then_some(())
-		}
 		_ => return None,
 	};
 

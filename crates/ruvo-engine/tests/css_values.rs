@@ -7,7 +7,7 @@ use ruvo_engine::css::selector::{Element, State};
 use ruvo_engine::css::sheet::{Declaration, is_supported, parse_inline, parse_sheet};
 use ruvo_engine::css::style::{Easing, Jump, Outline, Style};
 use ruvo_engine::css::value::Length;
-use ruvo_platform::{Color, Viewport};
+use ruvo_platform::{Color, LinePlace, LineShape, Viewport};
 
 /// 根の `view.app` と、その中の `view.a` だけの木。番号は0が根。
 #[derive(Clone, Copy)]
@@ -250,7 +250,11 @@ fn every_property_can_be_unset() {
 		("color", "red"),
 		("font-weight", "bold"),
 		("line-height", "2"),
-		("text-decoration", "underline"),
+		("text-decoration", "underline wavy red 2px"),
+		("text-decoration-line", "overline"),
+		("text-underline-offset", "3px"),
+		("tab-size", "4"),
+		("user-select", "none"),
 		("visibility", "hidden"),
 	] {
 		assert_ne!(
@@ -592,4 +596,40 @@ fn colors_remember_how_they_were_written() {
 
 	assert!(!plain.paint.wide_background);
 	assert_eq!(plain.paint.wide_border, [false; 4]);
+}
+
+/// 文字の線は、色や太さを持ち、子の `none` では消えず、子の文字の色にも従わない。
+#[test]
+fn text_lines_are_passed_down() {
+	let own = style("font-size: 20px; text-decoration: line-through dashed 10% underline");
+	let lines = &own.text.font.decorations;
+
+	assert_eq!(
+		lines.iter().map(|line| line.place).collect::<Vec<_>>(),
+		[LinePlace::Under, LinePlace::Through]
+	);
+	assert!(lines.iter().all(|line| line.shape == LineShape::Dashed));
+	assert_eq!((lines[0].thickness, lines[0].color), (Some(2.0), None));
+
+	let css = ".app { color: red; text-decoration: underline } .a { color: blue; text-decoration: ";
+	let child = |value: &str| {
+		let style = style_at(
+			&format!("{css}{value} }}"),
+			&Viewport::new(100.0, 100.0, 1.0),
+		);
+
+		style
+			.text
+			.font
+			.decorations
+			.iter()
+			.map(|line| line.color)
+			.collect::<Vec<_>>()
+	};
+	let red = Some(Color::from_rgba8(255, 0, 0, 255));
+
+	assert_eq!(child("none"), [red]);
+	assert_eq!(child("overline"), [red, None]);
+	assert_eq!(child("none; display: inline-block"), []);
+	assert!(parse_inline("text-decoration: underline underline").1.len() <= 1);
 }

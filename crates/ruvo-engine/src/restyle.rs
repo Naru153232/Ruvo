@@ -453,7 +453,11 @@ impl Restyler<'_> {
 			node.layout.cache.items = None;
 		}
 
-		if rearranged || old.layout.is_out_of_flow() != shown.layout.is_out_of_flow() {
+		// 文中の要素の余白と上下の位置は、段落が持つ。
+		let in_text = old.layout != shown.layout && self.tree.nodes[&id].may_join_run();
+		let left_flow = old.layout.is_out_of_flow() != shown.layout.is_out_of_flow();
+
+		if rearranged || in_text || left_flow {
 			self.tree.invalidate_runs(id);
 		} else if old.layout != shown.layout {
 			self.tree.mark_layout(id);

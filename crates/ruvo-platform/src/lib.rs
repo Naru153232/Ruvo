@@ -11,6 +11,7 @@
 //! ここにはOS、JSエンジン、スレッド、時計に依存するものを置かない。どのtraitもSendを求めない。
 
 mod camera;
+mod decoration;
 mod device;
 mod event;
 mod files;
@@ -35,6 +36,7 @@ mod window;
 pub use ruvo_protocol::{message, msg};
 
 pub use camera::*;
+pub use decoration::*;
 pub use device::*;
 pub use event::*;
 pub use files::*;

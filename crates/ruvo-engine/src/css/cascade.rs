@@ -488,6 +488,7 @@ fn compute_style<'a>(
 		apply_one(&mut style, found.declaration, around_of(found));
 	}
 
+	style.settle_decorations(parent);
 	style.motion.resolve();
 
 	if !style.motion.animations.is_empty() {

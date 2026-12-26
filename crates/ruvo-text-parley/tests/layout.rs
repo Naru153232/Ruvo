@@ -18,6 +18,7 @@ fn paragraph(text: &str) -> Paragraph {
 		ellipsis: false,
 		max_lines: None,
 		tabs: ruvo_platform::Tabs::default(),
+		boxes: Vec::new(),
 	}
 }
 
@@ -333,4 +334,85 @@ fn lines_are_clamped() {
 		assert_eq!(size.height, 40.0);
 		assert!(size.width <= width + 0.1);
 	}
+}
+
+/// `a <b>b</b>, c` のように、2つ目のスパンを文中の要素で囲んだ段落を作る。
+fn boxed(texts: [&str; 3], width: f32, align: InlineAlign) -> Paragraph {
+	let mut result = paragraph(texts[0]);
+	let style = result.spans[0].style.clone();
+	let start = texts[0].len();
+
+	result.spans = (texts.iter())
+		.map(|text| Span {
+			text: (*text).into(),
+			style: style.clone(),
+		})
+		.collect();
+	result.boxes = vec![InlineBox {
+		range: start..start + texts[1].len(),
+		parent: None,
+		before: width,
+		after: width,
+		style,
+		align,
+	}];
+	result
+}
+
+/// 文中の要素の余白は幅を増やし、位置の数え方と改行できる所を変えない。
+#[test]
+fn inline_boxes_take_space() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+	let plain = text.layout(&paragraph("aa bb, cc"), None);
+	let boxed_text = boxed(["aa ", "bb", ", cc"], 10.0, InlineAlign::Baseline);
+	let layout = text.layout(&boxed_text, None);
+	let parts = layout.boxes();
+
+	assert!((layout.size().width - plain.size().width - 20.0).abs() < 0.5);
+	assert_eq!(layout.size().height, 20.0);
+	assert!((layout.caret(9).x - plain.caret(9).x - 20.0).abs() < 0.5);
+	assert_eq!(
+		layout.offset_at(Point {
+			x: layout.caret(8).x,
+			y: 10.0
+		}),
+		8
+	);
+	assert_eq!(parts.len(), 1);
+	assert!((parts[0].rect.x - plain.caret(3).x).abs() < 0.5);
+	assert!(parts[0].starts && parts[0].ends);
+
+	// 句点は要素から離れず、要素の前の空白では改行する。
+	let narrow = text.layout(&boxed_text, Some(plain.caret(5).x + 5.0));
+	let line_of = |offset| (narrow.caret(offset).y / 20.0).round();
+
+	assert_eq!(
+		[line_of(0), line_of(3), line_of(5), line_of(7)],
+		[0.0, 1.0, 1.0, 2.0]
+	);
+}
+
+/// 上下の揃え方は、行の高さと、囲む枠の位置を変える。
+#[test]
+fn inline_boxes_are_raised() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+	let mut part = |align| {
+		let layout = text.layout(&boxed(["a", "b", "c"], 0.0, align), None);
+
+		(
+			layout.size().height,
+			layout.boxes()[0].rect.y - (layout.baseline()),
+		)
+	};
+	let base = part(InlineAlign::Baseline);
+	let raised = part(InlineAlign::Raise(6.0));
+	let lowered = part(InlineAlign::Raise(-6.0));
+
+	assert_eq!([base.0, raised.0, lowered.0], [20.0, 26.0, 26.0]);
+	assert!((base.1 - raised.1 - 6.0).abs() < 0.6);
+	assert!((lowered.1 - base.1 - 6.0).abs() < 0.6);
 }

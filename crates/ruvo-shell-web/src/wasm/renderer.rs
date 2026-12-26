@@ -147,7 +147,7 @@ impl CanvasRenderer {
 		}
 	}
 
-	/// 文字と、下線や取り消し線を描く。
+	/// 文字を描く。飾り線は、別の命令になっている。
 	fn draw_text(&self, run: &TextRun) {
 		let style = &run.style;
 		let color = pack(style.color);
@@ -155,26 +155,6 @@ impl CanvasRenderer {
 		let (x, y) = (run.origin.x, run.origin.y);
 
 		ffi::draw_text(font, &run.text, x, y, color, style.letter_spacing);
-
-		if !style.underline && !style.strikethrough {
-			return;
-		}
-
-		let width = ffi::font_width(font, style.letter_spacing, &run.text);
-		let thickness = (style.size / 16.0).max(1.0);
-		let line = |top: f32| {
-			let rect = Rect::new(x, top, width, thickness);
-
-			ffi::draw_fill(&flatten(&rect.into()), color);
-		};
-
-		if style.underline {
-			line(y + style.size * 0.1);
-		}
-
-		if style.strikethrough {
-			line(y - style.size * 0.3);
-		}
 	}
 }
 

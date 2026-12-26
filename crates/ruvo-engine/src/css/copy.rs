@@ -39,6 +39,10 @@ pub fn copy_property(style: &mut Style, name: &str, from: &Style) -> Applied {
 		style.update_outline();
 	}
 
+	if name.starts_with("text-decoration") || name == "text-underline-offset" {
+		style.update_decorations();
+	}
+
 	if found {
 		Applied::Yes
 	} else {
@@ -53,7 +57,11 @@ fn copy_all(style: &mut Style, from: &Style) {
 	style.text.rtl = own.text.rtl;
 	style.text.vars = own.text.vars;
 	style.text.scale = own.text.scale;
+	// 受け継いだ線は、親の値に関係なく残る。
+	style.text.font.decorations = own.text.font.decorations;
+	style.paint.text_line.inherited = own.paint.text_line.inherited;
 	style.update_outline();
+	style.update_decorations();
 }
 
 /// 文字と、子に継承する値。
@@ -85,7 +93,7 @@ fn text(style: &mut Style, name: &str, from: &Style) -> bool {
 		"font-weight" => font.weight;
 		"font-style" => font.italic;
 		"letter-spacing" => font.letter_spacing;
-		"text-decoration" | "text-decoration-line" => font.underline, font.strikethrough;
+		"text-underline-offset" => underline_offset;
 		"text-align" => align;
 		"direction" => rtl;
 		"white-space" => white_space;
@@ -260,6 +268,11 @@ fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 		"filter" => filter;
 		"backdrop-filter" | "-webkit-backdrop-filter" => backdrop_filter;
 		"box-shadow" => shadows;
+		"text-decoration" => text_line.places, text_line.shape, text_line.color, text_line.thickness;
+		"text-decoration-line" => text_line.places;
+		"text-decoration-style" => text_line.shape;
+		"text-decoration-color" => text_line.color;
+		"text-decoration-thickness" => text_line.thickness;
 		"outline" => outline_line, outline_color;
 		"outline-width" => outline_line.width;
 		"outline-style" => outline_line.visible;

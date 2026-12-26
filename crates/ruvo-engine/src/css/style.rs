@@ -3,7 +3,8 @@
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Color, Cursor, Filter, Insets, Point, TabSize, Tabs, TextAlign, TextStyle, Transform,
+	Color, Cursor, Decoration, Filter, Insets, LinePlace, LineShape, Point, TabSize, Tabs,
+	TextAlign, TextStyle, Transform,
 };
 
 use super::grid::{GridLine, GridStyle};
@@ -345,6 +346,8 @@ pub struct InheritedStyle {
 	pub white_space: WhiteSpace,
 	/// `tab-size`。OSの文字の大きさの倍率は掛けていない。
 	pub tab_size: TabSize,
+	/// `text-underline-offset`。割合は文字の大きさが基準。`None` はフォントに任せる。
+	pub underline_offset: Option<Length>,
 	pub cursor: Option<Cursor>,
 	pub hidden: bool,
 	pub no_pointer: bool,
@@ -395,6 +398,7 @@ impl PartialEq for InheritedStyle {
 		self.has_same_shape(other)
 			&& self.font.color == other.font.color
 			&& self.wide_color == other.wide_color
+			&& self.underline_offset == other.underline_offset
 			&& self.cursor == other.cursor
 			&& self.hidden == other.hidden
 			&& self.no_pointer == other.no_pointer
@@ -417,6 +421,8 @@ impl InheritedStyle {
 			white_space,
 			tab_size,
 			scale,
+			// 線の値は `decorations` に含む。
+			underline_offset: _,
 			cursor: _,
 			hidden: _,
 			no_pointer: _,
@@ -436,8 +442,7 @@ impl InheritedStyle {
 			line_height,
 			letter_spacing,
 			color: _,
-			underline,
-			strikethrough,
+			decorations,
 		} = font;
 
 		*line_height_factor == other.line_height_factor
@@ -455,8 +460,7 @@ impl InheritedStyle {
 			&& *italic == other.font.italic
 			&& *line_height == other.font.line_height
 			&& *letter_spacing == other.font.letter_spacing
-			&& *underline == other.font.underline
-			&& *strikethrough == other.font.strikethrough
+			&& *decorations == other.font.decorations
 	}
 
 	/// 実際に描く文字の色を返す。隠した文字は、場所を残すために透明にする。
@@ -499,6 +503,11 @@ impl InheritedStyle {
 		font.size *= scale;
 		font.letter_spacing *= scale;
 		font.line_height = font.line_height.map(|height| height * scale);
+
+		for line in &mut font.decorations {
+			line.thickness = line.thickness.map(|length| length * scale);
+			line.offset = line.offset.map(|length| length * scale);
+		}
 
 		font
 	}
@@ -546,6 +555,8 @@ pub struct PaintStyle {
 	pub outline_offset: f32,
 	/// `None` は文字の色。
 	pub outline_color: Option<Color>,
+	/// この要素が文字に引く線。描く値の `decorations` はここから求める。
+	pub text_line: TextLine,
 	/// `user-select: contain`。中から始めた選択を、外へ広げない。
 	pub contains_selection: bool,
 	pub opacity: f32,
@@ -567,6 +578,20 @@ pub struct PaintStyle {
 	pub tint_color: Option<Color>,
 }
 
+/// `text-decoration` の値。
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TextLine {
+	/// 下線、上の線、取り消し線を引くか。
+	pub places: [bool; 3],
+	pub shape: LineShape,
+	/// `None` は文字の色。
+	pub color: Option<Color>,
+	/// 割合は文字の大きさが基準。`None` はフォントに任せる。
+	pub thickness: Option<Length>,
+	/// 文字の `decorations` の先頭にある、親から受け継いだ線の数。
+	pub inherited: usize,
+}
+
 /// グラデーション。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Gradient {
@@ -584,6 +609,19 @@ pub enum GradientLine {
 	Angle(f32),
 	/// 向かう先の角。角度は枠の縦横比で変わる。
 	Corner { right: bool, bottom: bool },
+}
+
+impl PaintStyle {
+	/// 文中の要素が、文字の他に描くものを持つかを返す。
+	pub fn has_box(&self, layout: &LayoutStyle) -> bool {
+		self.background.a > 0.0
+			|| self.gradient.is_some()
+			|| self.background_url.is_some()
+			|| self.outline.is_some()
+			|| !self.shadows.is_empty()
+			|| !self.backdrop_filter.is_empty()
+			|| layout.border.iter().any(|width| *width > 0.0)
+	}
 }
 
 impl GradientLine {
@@ -808,6 +846,7 @@ impl Default for PaintStyle {
 			outline_line: Line::default(),
 			outline_offset: 0.0,
 			outline_color: None,
+			text_line: TextLine::default(),
 			contains_selection: false,
 			opacity: 1.0,
 			transform: Vec::new(),
@@ -831,7 +870,13 @@ impl Style {
 		Self {
 			layout: LayoutStyle::default(),
 			text: parent.text.clone(),
-			paint: PaintStyle::default(),
+			paint: PaintStyle {
+				text_line: TextLine {
+					inherited: parent.text.font.decorations.len(),
+					..TextLine::default()
+				},
+				..PaintStyle::default()
+			},
 			motion: Motion::default(),
 		}
 	}
@@ -839,6 +884,48 @@ impl Style {
 	/// 文字の色を返す。
 	pub fn color(&self) -> Color {
 		self.text.font.color
+	}
+
+	/// 親から受け継いだ線の後に、この要素の線を並べ直す。線は、引いた要素の文字の色と大きさに従う。
+	pub(super) fn update_decorations(&mut self) {
+		let line = self.paint.text_line;
+		let size = self.text.font.size;
+		let places = [LinePlace::Under, LinePlace::Over, LinePlace::Through];
+		let offset = self.text.underline_offset;
+		let own = places.into_iter().zip(line.places);
+		let own = own.filter(|(_, used)| *used).map(|(place, _)| Decoration {
+			place,
+			shape: line.shape,
+			color: line.color,
+			thickness: line.thickness.map(|length| length.resolve(size)),
+			offset: offset.map(|length| length.resolve(size)),
+		});
+		let decorations = &mut self.text.font.decorations;
+
+		decorations.truncate(line.inherited);
+		decorations.extend(own);
+	}
+
+	/// 親の線を受け継ぐ形を決める。行に並べる箱と、並びから外した要素は受け継がない。
+	pub(super) fn settle_decorations(&mut self, parent: &Self) {
+		let layout = &self.layout;
+		let color = self.text.font.color;
+		let inherits = layout.outer != Outer::InlineBox && !layout.is_out_of_flow();
+
+		if !inherits {
+			self.text.font.decorations.clear();
+			self.paint.text_line.inherited = 0;
+		}
+
+		if parent.color() != color {
+			let inherited = self.paint.text_line.inherited;
+
+			for line in &mut self.text.font.decorations[..inherited] {
+				line.color.get_or_insert(parent.color());
+			}
+		}
+
+		self.update_decorations();
 	}
 
 	/// 書かれた値から、描く輪郭を求め直す。
