@@ -1,0 +1,64 @@
+# PR と main の更新で、標準検証 (scripts/verify.sh) を実行する。
+# 秘密の値は使わず、公開、署名、デプロイ、キャッシュ、成果物の保存はしない。
+# macOS と Windows の実行時間は利用枠を多く使うため、main の更新と手動実行だけで走らせる。
+name: Verify
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  standard:
+    name: standard (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.24.0"
+      # 版と対象は rust-toolchain.toml で指定する。
+      - run: rustup toolchain install
+      - run: npm ci --prefix packages/ruvo
+      - run: sh scripts/verify.sh
+  linux-desktop:
+    name: desktop (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.24.0"
+      - run: rustup toolchain install
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libxkbcommon-dev libdbus-1-dev
+      - run: npm ci --prefix packages/ruvo
+      - run: node --experimental-strip-types scripts/verify-desktop-services.ts
+      - run: node --experimental-strip-types scripts/verify-photos-hosts.ts
+  native:
+    name: native (${{ matrix.os }})
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --locked --workspace
