@@ -79,6 +79,8 @@ struct Press {
 	selecting: Option<Selecting>,
 	/// 拡大と回転に使った指か。押す操作は既に取り消した。
 	claimed: bool,
+	/// アプリの要素が操作を受け持っているので、スクロールを始めない指か。
+	held: bool,
 }
 
 /// 押したまま動かして広げる、文字の選択の種類。
@@ -182,13 +184,30 @@ pub(crate) fn focus_target(tree: &Tree, id: NodeId) -> Option<NodeId> {
 /// フォーカスを受け取れる要素かを返す。
 fn is_focusable(tree: &Tree, id: NodeId) -> bool {
 	let node = &tree.nodes[&id];
+	let focusable = focusable(node).unwrap_or_else(|| has_role(node, is_operable));
 
-	has_role(node, is_operable) && !node.is_disabled()
+	focusable && !node.is_disabled()
+}
+
+/// `focusable` の指定を返す。
+fn focusable(node: &Node) -> Option<bool> {
+	node.element()?.props.get("focusable")?.as_bool()
+}
+
+/// Enter と空白でクリックになる要素かを返す。フォーカスできると指定した要素も押せる。
+fn is_key_pressable(node: &Node) -> bool {
+	has_role(node, is_pressable) || focusable(node) == Some(true) && !node.is_text_field()
 }
 
 /// 使えない指定のある要素か、その中かを返す。
 pub(crate) fn is_disabled(tree: &Tree, id: NodeId) -> bool {
 	tree.path(id).any(|id| tree.nodes[&id].is_disabled())
+}
+
+/// 表示中で、配置の結果を持つ要素かを返す。
+pub(crate) fn is_laid_out(tree: &Tree, id: NodeId) -> bool {
+	tree.is_shown(id)
+		&& (tree.path(id)).all(|id| tree.nodes[&id].style.layout.display != Display::None)
 }
 
 /// 入力の途中で対象を削除したり、親ごと隠したり、無効にしたり、根を替えた場合を除く。
@@ -281,15 +300,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			last: event,
 			last_time: now,
 			clicks: pressable,
-			long_press: pressable.then_some(now + LONG_PRESS),
+			long_press: pressable
+				.then(|| now + self.tree.long_press_delay(target).unwrap_or(LONG_PRESS)),
 			scrolls: None,
 			velocity: Point::default(),
 			selecting: None,
 			claimed: false,
+			held: false,
 		};
 
 		self.input.presses.insert(event.id, press);
-		self.set_active(event.id, pressable.then_some(target));
+		self.set_active(&event, pressable.then_some(target));
 
 		// 指ではスクロールかもしれないので、離すまでフォーカスを動かさない。
 		if event.kind != PointerKind::Touch && primary && enabled {
@@ -298,11 +319,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		if enabled {
-			self.emit(
-				target,
-				"pointerdown",
-				pointer_payload(&self.tree, target, &event),
-			);
+			let payload = pointer_payload(&self.tree, target, &event);
+			let held = self.emit(target, "pointerdown", payload);
+
+			if let Some(press) = self.input.presses.get_mut(&event.id) {
+				press.held = held;
+			}
+		}
+
+		if pressable && self.tree.hears_press && self.tree.get(target).is_some() {
+			let payload = pointer_payload(&self.tree, target, &event);
+
+			self.emit(target, "pressin", payload);
 		}
 
 		if event.button == PointerButton::Secondary {
@@ -398,8 +426,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		let is_touch = event.kind == PointerKind::Touch;
-		let starts =
-			is_touch && press.scrolls.is_none() && selecting.is_none() && distance > TOUCH_SLOP;
+		let starts = is_touch
+			&& press.scrolls.is_none()
+			&& selecting.is_none()
+			&& !press.held
+			&& distance > TOUCH_SLOP;
+
+		// スクロールより先に、受け持つ要素があるかを尋ねる。
+		let offered = starts && self.tree.has_responders;
+
+		if offered && self.offer_move(&event, target) {
+			return true;
+		}
 
 		// スライダーの上のドラッグは、値の変更に使う。
 		let slides =
@@ -453,12 +491,35 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.input.auto_scroll = Some(now);
 		}
 
-		if self.tree.get(target).is_some() && !is_disabled(&self.tree, target) {
-			self.emit(
-				target,
-				"pointermove",
-				pointer_payload(&self.tree, target, &event),
-			);
+		if !offered {
+			self.offer_move(&event, target);
+		}
+
+		true
+	}
+
+	/// 動きを伝える。アプリの要素が操作を受け持ったら、押す操作とスクロールを止めて `true` を返す。
+	fn offer_move(&mut self, event: &PointerEvent, target: NodeId) -> bool {
+		if self.tree.get(target).is_none() || is_disabled(&self.tree, target) {
+			return false;
+		}
+
+		let payload = pointer_payload(&self.tree, target, event);
+
+		if !self.emit(target, "pointermove", payload) {
+			return false;
+		}
+
+		let Some(press) = self.input.presses.get_mut(&event.id) else {
+			return true;
+		};
+
+		press.last = *event;
+
+		// 触れた時点で受け持っていた要素は、動かしても押す操作を続ける。
+		if !press.held && self.tree.has_responders {
+			(press.held, press.clicks, press.long_press) = (true, false, None);
+			self.set_active(event, None);
 		}
 
 		true
@@ -475,7 +536,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		let claimed = press.claimed;
 
-		self.set_active(event.id, None);
+		self.set_active(event, None);
 
 		if claimed {
 			return;
@@ -494,7 +555,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 
-		self.set_active(event.id, None);
+		self.set_active(&event, None);
 		self.end_touch_gesture(event.id);
 		let now = self.platform.now();
 
@@ -547,7 +608,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// 押した要素と離した要素の、共通の祖先がクリックを受ける。
 		let released = hit(&self.tree, point);
 		let path: Vec<NodeId> = released.map_or(Vec::new(), |id| self.tree.path(id).collect());
+		// 指が少しずれて離れても、`pressRetentionOffset` の中なら押した要素のクリックにする。
+		let kept = self.tree.path(press.target).find(|id| {
+			let Some(sides) = self.tree.nodes[id]
+				.touch()
+				.and_then(|touch| touch.retention)
+			else {
+				return false;
+			};
+			let at = local_point(&self.tree, *id, point);
+
+			at.is_some_and(|at| self.tree.nodes[id].is_within(sides, at))
+		});
 		let common = self.tree.path(press.target).find(|id| path.contains(id));
+		let common = kept.or(common);
 
 		if let Some(target) = common {
 			if event.kind == PointerKind::Touch {
@@ -587,7 +661,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 
-		self.set_active(event.id, None);
+		self.set_active(&event, None);
 		self.end_touch_gesture(event.id);
 		self.release_idle_pull();
 
@@ -718,14 +792,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 対象の指だけを更新する。ほかの指が同じ要素を押していれば表示が変わらない。
-	fn set_active(&mut self, pointer: u64, id: Option<NodeId>) {
+	fn set_active(&mut self, event: &PointerEvent, id: Option<NodeId>) {
 		let active = &mut self.tree.interaction.active;
 		let old = match id {
-			Some(id) => active.insert(pointer, id),
-			None => active.remove(&pointer),
+			Some(id) => active.insert(event.id, id),
+			None => active.remove(&event.id),
 		};
 
 		self.mark_changed_state(old, id);
+
+		if let Some(old) = old.filter(|_| self.tree.hears_press) {
+			let payload = pointer_payload(&self.tree, old, event);
+
+			self.emit(old, "pressout", payload);
+		}
 	}
 
 	/// マウスの下の要素を調べ直し、ホバーとカーソルを変える。
@@ -737,6 +817,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let old = std::mem::replace(&mut self.tree.interaction.hover, id);
 
 		self.mark_changed_state(old, id);
+		self.report_hover(old, id);
+		// 通知を受けたアプリが、消していることがある。
+		let id = id.filter(|id| self.tree.get(*id).is_some());
 		let cursor = id.and_then(|id| self.tree.nodes[&id].style.text.cursor);
 		let cursor = cursor.unwrap_or(match is_text {
 			true => Cursor::Text,
@@ -746,6 +829,52 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if cursor != self.input.cursor {
 			self.input.cursor = cursor;
 			self.platform.set_cursor(cursor);
+		}
+	}
+
+	/// マウスが出入りした要素のうち、通知を求めたものへ伝える。
+	fn report_hover(&mut self, old: Option<NodeId>, new: Option<NodeId>) {
+		if old == new {
+			return;
+		}
+
+		let path = |id: Option<NodeId>| -> Vec<NodeId> {
+			id.map_or(Vec::new(), |id| self.tree.path(id).collect())
+		};
+		let (before, after) = (path(old), path(new));
+		let hears = |id: &NodeId, names: [&str; 2]| {
+			let element = self.tree.nodes[id].element();
+
+			element.is_some_and(|element| names.iter().any(|name| element.flag(name)))
+		};
+		let left = (before.iter())
+			.filter(|id| !after.contains(id) && hears(id, ["onPointerLeave", "onHoverOut"]))
+			.map(|id| (*id, "pointerleave"));
+		// 外側の要素から順に入る。
+		let entered = (after.iter().rev())
+			.filter(|id| !before.contains(id) && hears(id, ["onPointerEnter", "onHoverIn"]))
+			.map(|id| (*id, "pointerenter"));
+		let events: Vec<_> = left.chain(entered).collect();
+		let at = self.input.mouse.unwrap_or_default();
+
+		for (id, kind) in events {
+			if self.tree.get(id).is_none() {
+				continue;
+			}
+
+			let event = PointerEvent {
+				id: 0,
+				phase: PointerPhase::Move,
+				kind: PointerKind::Mouse,
+				button: PointerButton::Primary,
+				x: at.x,
+				y: at.y,
+				modifiers: Default::default(),
+				pen: Default::default(),
+			};
+			let payload = pointer_payload(&self.tree, id, &event);
+
+			self.emit(id, kind, payload);
 		}
 	}
 
@@ -975,10 +1104,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// キーボードと支援技術からのボタン操作には現在の表示領域の中心を渡す。
 	pub(crate) fn press_button(&mut self, id: NodeId) {
-		if self
-			.tree
-			.get(id)
-			.is_none_or(|node| !has_role(node, is_pressable))
+		if self.tree.get(id).is_none_or(|node| !is_key_pressable(node))
 			|| is_disabled(&self.tree, id)
 		{
 			return;
@@ -1026,8 +1152,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.refresh_input_focus();
 		let focus = self.tree.interaction.focus;
 		let is_button = focus.is_some_and(|id| {
-			has_role(&self.tree.nodes[&id], is_pressable) && !is_disabled(&self.tree, id)
+			is_key_pressable(&self.tree.nodes[&id]) && !is_disabled(&self.tree, id)
 		});
+
+		if event.down && self.focus_named(event) {
+			return true;
+		}
 
 		match &*event.key {
 			"Tab" if event.down => self.move_focus(event.modifiers.shift),
@@ -1055,6 +1185,30 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			_ => self.scroll_key(event),
 		}
+	}
+
+	/// `nextFocusDown` などで指定した要素へフォーカスを移す。移せたかを返す。
+	fn focus_named(&mut self, event: &KeyEvent) -> bool {
+		let name = match &*event.key {
+			"ArrowDown" => "nextFocusDown",
+			"ArrowUp" => "nextFocusUp",
+			"ArrowLeft" => "nextFocusLeft",
+			"ArrowRight" => "nextFocusRight",
+			"Tab" if !event.modifiers.shift => "nextFocusForward",
+			_ => return false,
+		};
+		let focus = self.tree.interaction.focus;
+		let target = focus
+			.and_then(|id| self.tree.nodes[&id].element()?.text(name))
+			.and_then(|name| self.tree.find_id(name))
+			.filter(|id| is_focusable(&self.tree, *id) && input_available(&self.tree, *id));
+
+		if let Some(target) = target {
+			self.focus(Some(target), true);
+			self.select_all_text(target);
+		}
+
+		target.is_some()
 	}
 
 	/// タブとラジオボタンは、WAI-ARIA と同じく矢印キーで隣を選ぶ。範囲は `tablist` か

@@ -824,6 +824,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					"blur" => Command::Blur,
 					"scrollTo" => Command::ScrollTo(number(3), number(4)),
 					"scrollToEnd" => Command::ScrollToEnd,
+					"measure" => match op.get(3).and_then(Value::as_u64) {
+						Some(token) => Command::Measure(token),
+						None => return,
+					},
 					_ => return,
 				};
 
