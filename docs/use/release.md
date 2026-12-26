@@ -34,6 +34,16 @@ Apple の配布用の証明書をキーチェーンに入れ、App Store 用の�
 
 環境変数は設定より優先します。相対パスはプロジェクトから数えます。合言葉は設定に書けず、CLI は引数にも出力にも出しません。鍵とプロファイルはリポジトリに入れないでください。
 
+## Windows と Linux、macOS
+
+```sh
+ruvo build windows   # dist/windows (Windows で実行)
+ruvo build linux     # dist/linux (Linux で実行)
+ruvo build macos     # dist/macos/Ruvo.app (macOS で実行)
+```
+
+Windows と macOS の署名は [アプリの ID と署名](app-signing.md#署名) の指定を使います。指定がなければ Windows は署名なし、macOS はアドホック署名です。Linux には署名の仕組みがありません。どれもストアへの提出、インストーラーの作成、公証は行いません。確認した範囲は [環境別の対応状況](../platform-support.md#署名と配布) にあります。
+
 ## 配布物の中身
 
 配布したアプリは、受け取った人が解析できます。圧縮、記号の除去、署名のどれも、中の文字列を秘密にはしません。
