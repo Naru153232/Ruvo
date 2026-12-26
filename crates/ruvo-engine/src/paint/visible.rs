@@ -7,16 +7,21 @@ use ruvo_platform::{NodeId, Point, Rect, Size, Transform};
 use super::depth::has_depth;
 use super::stacking::{Stacking, is_fixed_to_screen};
 use crate::css::style::{Display, PaintStyle};
-use crate::tree::Tree;
+use crate::tree::{Node, Tree};
 
 /// 調べている範囲。
 struct Search<'a> {
 	tree: &'a Tree,
 	stacking: &'a Stacking<'a>,
 	clip: Rect,
+	/// OS の表示を重ねる要素は、範囲の外にあっても描く。
+	keeps_surfaces: bool,
 }
 
 /// 枠の左上を `at` に置いた要素か子孫が、`clip` に少しでも入りうるかを返す。
+///
+/// `keeps_surfaces` なら、OS の表示を重ねる要素とその祖先は、範囲の外でも真にする。描くのを省くと、
+/// プレビューの枠などが作り直され、中の状態が失われる。
 ///
 /// 縦横を切り抜く要素の中は、切り抜きの及ばない子孫があるときだけ調べる。入るとわかった要素の子孫は続けて調べ直さないので、
 /// 1回の描画で同じ要素を何度も調べることはない。
@@ -26,11 +31,13 @@ pub(super) fn may_show(
 	id: NodeId,
 	at: Point,
 	clip: Rect,
+	keeps_surfaces: bool,
 ) -> bool {
 	let search = Search {
 		tree,
 		stacking,
 		clip,
+		keeps_surfaces,
 	};
 
 	search.reaches(id, Transform::translate(at.x, at.y), 0.0)
@@ -49,6 +56,10 @@ impl Search<'_> {
 
 		// 奥行きのある変形では、投影した位置を調べず、いつも描く。
 		if has_depth(self.tree, id) {
+			return true;
+		}
+
+		if self.keeps_surfaces && has_surface(node) {
 			return true;
 		}
 
@@ -77,7 +88,9 @@ impl Search<'_> {
 			return true;
 		}
 
-		if style.layout.clip_axes() == [true; 2] && !self.stacking.is_passed(id) {
+		let is_closed = style.layout.clip_axes() == [true; 2] && !self.stacking.is_passed(id);
+
+		if is_closed && !self.keeps_surfaces {
 			return false;
 		}
 
@@ -150,6 +163,14 @@ impl Search<'_> {
 			&& low(|at| at.y) - blur < self.clip.bottom()
 			&& high(|at| at.y) + blur > self.clip.y
 	}
+}
+
+/// OS の表示を重ねる要素か、入力中の状態を持つ要素かを返す。
+fn has_surface(node: &Node) -> bool {
+	matches!(node.tag(), "input" | "textarea" | "video" | "native")
+		|| node
+			.element()
+			.is_some_and(|element| element.text("data-glass").is_some())
 }
 
 /// 影と輪郭が枠の外へ広がる、最大の長さを返す。
