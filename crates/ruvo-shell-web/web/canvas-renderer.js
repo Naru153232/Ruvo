@@ -33,13 +33,47 @@ const MAX_MARGIN = 512;
  */
 
 /**
+ * 色を一色に置き換え、透け具合を定数倍するだけの行列かを返す。
+ *
+ * @param {Float32Array} m 4行5列の行列
+ * @returns {boolean}
+ */
+function isTint(m) {
+	return m.every((value, at) => value === 0 || at === 4 || at === 9 || at === 14 || at === 18)
+		&& m[18] >= 0 && m[18] <= 1;
+}
+
+/**
  * 色の行列を、描画対象のすべての画素にかける。
  *
  * @param {Context} target 描画対象
  * @param {Float32Array} m 4行5列の行列
  */
 function colorMatrix(target, m) {
-	const image = target.getImageData(0, 0, target.canvas.width, target.canvas.height);
+	// 単色の塗り替えは合成で行う。別のサーバーの画像を描いた面は、画素を読めない。
+	if (isTint(m)) {
+		target.save();
+		target.setTransform(1, 0, 0, 1, 0, 0);
+		target.globalCompositeOperation = "source-in";
+		target.fillStyle = `rgba(${m[4] * 255}, ${m[9] * 255}, ${m[14] * 255}, ${m[18]})`;
+		target.fillRect(0, 0, target.canvas.width, target.canvas.height);
+		target.restore();
+		return;
+	}
+
+	let image;
+
+	try {
+		image = target.getImageData(0, 0, target.canvas.width, target.canvas.height);
+	} catch (error) {
+		// 画素を読めないときは効果を掛けずに表示し、アプリは止めない。
+		if (error.name !== "SecurityError") {
+			throw error;
+		}
+
+		return;
+	}
+
 	const data = image.data;
 
 	for (let at = 0; at < data.length; at += 4) {

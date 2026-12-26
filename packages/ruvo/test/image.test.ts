@@ -51,3 +51,14 @@ test("Icon color, ImageBackground and Canvas ellipse", () => {
 		JSON.stringify([{ type: "path", d: "M6 10A4 2 0 1 0 14 10A4 2 0 1 0 6 10Z" }]),
 	);
 });
+
+test("ImageBackground keeps container props on the outer view", () => {
+	render(jsx(ImageBackground, { src: "a.png", disabled: true, "aria-label": "card", resizeMode: "contain" }));
+	assert.equal(host.root!.props.disabled, true);
+	assert.equal(host.root!.props["aria-label"], "card");
+
+	const image = host.root!.children[0]!;
+
+	assert.equal(image.props.disabled, undefined);
+	assert.match(String(image.props.style), /object-fit: contain/);
+});
