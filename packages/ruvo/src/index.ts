@@ -12,6 +12,7 @@ export {
 	GlassView,
 	Grid,
 	KeyboardAvoidingView,
+	type KeyboardAvoidingViewProps,
 	List,
 	Row,
 	SafeAreaView,
@@ -19,8 +20,8 @@ export {
 	Spacer,
 	Stack,
 } from "ruvo/layout";
-export type { GlassViewProps, GridProps, ListProps } from "ruvo/layout";
-export type { ScrollProps, ScrollViewProps } from "ruvo/layout";
+export type { GlassViewProps, GridProps, ListItemsProps, ListProps } from "ruvo/layout";
+export type { DividerProps, FlexProps, ScrollProps, ScrollViewProps } from "ruvo/layout";
 export type { Edge, SafeAreaViewProps } from "ruvo/layout";
 export { SplashView } from "ruvo/splash";
 export type { SplashViewProps } from "ruvo/splash";
@@ -73,9 +74,16 @@ export { Tab } from "ruvo/tab";
 export type { TabViewOptions, TabViewProps } from "ruvo/tab";
 export type { TabIcon, TabItemOptions, TabItemProps } from "ruvo/tab-items";
 export { VirtualList } from "ruvo/list";
-export type { VirtualListProps } from "ruvo/list";
+export type {
+	ViewableItemsChanged,
+	ViewToken,
+	VirtualListHandle,
+	VirtualListProps,
+} from "ruvo/list";
+export { SectionList } from "ruvo/section-list";
+export type { Section, SectionListHandle, SectionListProps } from "ruvo/section-list";
 export { createForm } from "ruvo/form";
-export type { Form, FormErrors, FormOptions } from "ruvo/form";
+export type { Form, FormErrors, FormField, FormOptions } from "ruvo/form";
 export { createI18n, systemLocale } from "ruvo/i18n";
 export { localeDirection } from "ruvo/locale";
 export type { I18n, I18nOptions, Messages, Plural } from "ruvo/i18n";

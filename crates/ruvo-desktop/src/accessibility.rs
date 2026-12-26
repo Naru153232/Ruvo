@@ -6,7 +6,9 @@
 //!
 //! OS とのやり取りは、各ホストが AccessKit の OS 別のクレートで行う。
 
-use accesskit::{Action, ActionData, ActionRequest, Affine, Node, NodeId, Rect, TreeUpdate};
+use accesskit::{
+	Action, ActionData, ActionRequest, Affine, CustomAction, Node, NodeId, Rect, TreeUpdate,
+};
 use accesskit::{Live as NativeLive, Role as NativeRole, Toggled, TreeId, TreeInfo};
 use ruvo_engine::EditCommand;
 use ruvo_platform::{Checked, Live, Role, SemanticsNode};
@@ -84,6 +86,18 @@ pub fn perform(host: &mut Host, request: &ActionRequest) {
 			if host.engine.focused_input() == Some(id) {
 				host.engine.edit(EditCommand::SelectAll);
 				host.engine.replace_text(None, text);
+			}
+		}
+		Action::CustomAction => {
+			let Some(ActionData::CustomAction(index)) = request.data else {
+				return;
+			};
+			let nodes = host.engine.semantics();
+			let node = nodes.iter().find(|node| node.id == id);
+			let action = node.and_then(|node| node.state.actions.get(usize::try_from(index).ok()?));
+
+			if let Some(action) = action {
+				host.engine.accessibility_action(id, &action.name);
 			}
 		}
 		_ => {}
@@ -182,12 +196,28 @@ fn add_actions(native: &mut Node, node: &SemanticsNode) {
 			native.add_action(Action::Focus);
 			native.add_action(Action::SetValue);
 		}
-		Role::Slider => {
-			native.add_action(Action::Focus);
-			native.add_action(Action::Increment);
-			native.add_action(Action::Decrement);
-		}
+		Role::Slider | Role::SpinButton => native.add_action(Action::Focus),
 		_ => {}
+	}
+
+	if node.state.adjustable {
+		native.add_action(Action::Increment);
+		native.add_action(Action::Decrement);
+	}
+
+	if !node.state.actions.is_empty() {
+		let actions = (0..).zip(&node.state.actions);
+
+		// 番号は一覧の中の位置。選ばれたときに名前へ戻す。
+		native.add_action(Action::CustomAction);
+		native.set_custom_actions(
+			actions
+				.map(|(id, action)| CustomAction {
+					id,
+					description: action.label.as_str().into(),
+				})
+				.collect::<Vec<_>>(),
+		);
 	}
 }
 
@@ -228,6 +258,18 @@ fn set_state(native: &mut Node, node: &SemanticsNode) {
 		native.set_description(description.as_str());
 	}
 
+	if state.busy {
+		native.set_busy();
+	}
+
+	if let Some(identifier) = &state.identifier {
+		native.set_author_id(identifier.as_str());
+	}
+
+	if let Some(language) = &state.language {
+		native.set_language(language.as_str());
+	}
+
 	match state.live {
 		Live::Off => {}
 		Live::Polite => native.set_live(NativeLive::Polite),
@@ -253,5 +295,15 @@ fn role(node: &SemanticsNode) -> NativeRole {
 		Role::ProgressBar => NativeRole::ProgressIndicator,
 		Role::Dialog => NativeRole::Dialog,
 		Role::TabList => NativeRole::TabList,
+		Role::RadioGroup => NativeRole::RadioGroup,
+		Role::List => NativeRole::List,
+		Role::ListItem => NativeRole::ListItem,
+		Role::Menu => NativeRole::Menu,
+		Role::ToolBar => NativeRole::Toolbar,
+		Role::Search => NativeRole::Search,
+		Role::MenuItem => NativeRole::MenuItem,
+		Role::ComboBox => NativeRole::ComboBox,
+		Role::SpinButton => NativeRole::SpinButton,
+		Role::Group => NativeRole::Group,
 	}
 }

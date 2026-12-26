@@ -53,24 +53,27 @@ export default function App(): JSXElement {
 | 部品 | 主な props |
 |---|---|
 | `View` `Text` `Button` | `onPress` |
+| `Text`(追加) | `numberOfLines` `ellipsizeMode` `selectable` `selectionColor` `allowFontScaling` `maxFontSizeMultiplier` |
 | `Input` | `value` `onChange(event)` `placeholder` `type` `autoFocus` `readOnly` `maxLength` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
+| `Input` `TextArea`(追加) | `defaultValue` `onChangeText(text)` `onSubmitEditing` `onEndEditing` `onSelectionChange` `selection` `submitBehavior` `editable` `secureTextEntry` `keyboardType` `selectTextOnFocus` `clearTextOnFocus` `placeholderTextColor` `cursorColor` |
 | `Image` | `src`（`import` した画像か https）か `source` `alt` `resizeMode` `tintColor` `blurRadius` `width` `height` `onLoadStart` `onLoad` `onError` `onLoadEnd` |
 | `ImageBackground` | `Image` の属性 `imageStyle` と子 |
 | `Video`（`ruvo/video`） | `src` `autoPlay` `paused` `loop` `muted` `volume` `rate` `resizeMode` `onLoad` `onProgress` `onPlay` `onPause` `onEnded` `onError` `onReady` |
 | `Icon` | `src` `size` `label`（画像ファイル用） |
 | npm のアイコン | `import { Camera } from "lucide-react"` と書き、`size` `color` `aria-label` を渡す。`Icon` で包まない |
-| `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
-| `Grid` | `columns` |
+| `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱（`Row`/`Column` は `align` `justify` `wrap`、`Spacer` は `size`、`Divider` は `thickness` `color` `inset`） |
+| `Grid` | `columns` `rows` `columnGap` `rowGap` |
 | `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
 | `GlassView` | `variant` `tint` |
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
 | `KeyboardAvoidingView` | `View` と同じ |
 | `SafeAreaView` | `edges` |
 | `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
-| `RefreshView` | `refreshing` `onRefresh` |
-| `List` | `items` `renderItem` `keyOf` |
-| `VirtualList` | `items` `renderItem` `keyOf` `itemSize` `height` `onEndReached` `empty`（件数が多い一覧） |
+| `RefreshView` | `refreshing` `onRefresh` `tintColor` `title` `enabled` |
+| `List` | `data` `renderItem` `keyExtractor` `ListHeaderComponent` `ItemSeparatorComponent` `numColumns` |
+| `VirtualList` | `List` の props と `itemSize` `height` `onEndReached` `onRefresh` `refreshing` `inverted` `initialScrollIndex`、`ref` の `scrollToIndex`（件数が多い一覧） |
+| `SectionList` | `sections={[{ title, data }]}` `renderItem` `renderSectionHeader` |
 | `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` `color`（`Switch` は `trackColor` `thumbColor`） |
 | `Slider` | `value` `min` `max` `step` `onChange(next)` `onSlidingComplete` `inverted` |
 | `Progress` / `Spinner` | `value` `max` `indeterminate` `color` / `aria-label` `size` `animating` |
@@ -98,7 +101,7 @@ export default function App(): JSXElement {
 | `useResource(load, deps)` | `{ data, error, loading, reload, read }`。`read()` は下の部品で呼ぶと `Suspense` が待つ |
 | `createResource(load)` | `read(key)` `preload(key)` `reload(key)` `remove(key)`。ファイルの直下で作る |
 | `lazy(() => import("./X"))` | 遅延読み込みの部品。`preload()`。`Suspense` で囲む。ファイルの直下で作る |
-| `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `submit` |
+| `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `setValues` `setError` `touched` `field(name)` `submit` |
 | `createI18n` `localeDirection` `createTheme` | 多言語(複数形、`i18n.direction`、言語のタグから書く向きを返す `localeDirection(locale)`、`formatNumber` / `formatCurrency` / `formatDate`)、配色。`createTheme` はファイルの直下で作る |
 | `showToast` `alertDialog` `confirmDialog` | 通知（`position`）と確認（`cancelable` `destructive`） |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
@@ -166,6 +169,8 @@ export default function App() {
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
 
 ストアに提出するファイルは `ruvo build android --release` と `ruvo build ios --release` で作る（`docs/use/release.md`）。アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決め、対象ごとの値や iOS の許可の説明は `ios` などの欄に書く。アプリのアイコンは `icon` に正方形の PNG を 1 枚指定する（`docs/use/app-icon.md`）。アプリ内から切り替えるアイコンは `alternateIcons` に書き、`ruvo/system` の `System.setAppIcon(名前)` を呼ぶ（iOS と Android）（`docs/use/app-signing.md`）。
+
+フォントは直下の `fonts/` に `.ttf` `.otf` `.ttc` を置くだけで開発とビルドに入る。CSS の `font-family` にはフォントの中の書体名を書く（`docs/use/fonts.md`）。
 
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
 

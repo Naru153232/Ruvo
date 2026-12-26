@@ -67,4 +67,4 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `transition` `animation` と、個別の `transition-*` `animation-*`。`steps()` は `jump-start` `jump-end` `jump-none` `jump-both` に対応。`linear()` は未対応。`translate` `rotate` `scale` は平面の変形だけ。`!important` の宣言はアニメーションに勝ち、`@keyframes` の中の `!important` は無視する |
 | 未対応 | `float` `clip-path` `mask` `text-shadow` `text-transform` `border-style` の破線 |
 
-`import` した `.ttf`、`.otf`、`.ttc` は、フォントの中の書体名を `font-family` に書いて使う。複数の書体をまとめた `.ttc` は、ブラウザが読めないため Web では使えない。
+`fonts/` に置いた（または `import` した）`.ttf`、`.otf`、`.ttc` は、フォントの中の書体名を `font-family` に書いて使う。複数の書体をまとめた `.ttc` は、ブラウザが読めないため Web では使えない。

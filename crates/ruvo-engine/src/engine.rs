@@ -803,7 +803,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					// 配置が決まってから、`ref` の `scrollTo` と同じように移す。
 					"contentOffset" => {
 						if let Some((x, y)) = value.as_str().and_then(|text| text.split_once(',')) {
-							let (x, y) = (x.trim().parse().ok(), y.trim().parse().ok());
+							let read = |text: &str| {
+								text.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+							};
+							let (x, y) = (read(x), read(y));
 
 							self.commands.push((target, Command::ScrollTo(x, y, false)));
 						}

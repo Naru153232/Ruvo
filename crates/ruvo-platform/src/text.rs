@@ -113,6 +113,8 @@ pub struct Paragraph {
 	pub wrap: bool,
 	/// 幅に収まらない行の末尾を「…」にするか。改行しない段落だけで使う。
 	pub ellipsis: bool,
+	/// 表示する行数の上限。超える分は切り、`ellipsis` なら末尾を「…」にする。
+	pub max_lines: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

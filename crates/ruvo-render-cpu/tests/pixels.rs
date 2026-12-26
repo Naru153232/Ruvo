@@ -190,6 +190,7 @@ fn text_is_drawn() {
 		align: TextAlign::Start,
 		wrap: false,
 		ellipsis: false,
+		max_lines: None,
 	};
 	let layout = text.layout(&paragraph, None);
 

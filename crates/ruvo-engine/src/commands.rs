@@ -36,7 +36,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn move_scroll(&mut self, id: NodeId, to: Point, animated: bool) {
 		self.stop_scroll();
 
-		let now = self.tree.nodes[&id].layout.scroll;
+		// 慣性を止めた通知で、アプリが要素を消すことがある。
+		let Some(node) = self.tree.get(id) else {
+			return;
+		};
+		let now = node.layout.scroll;
 
 		if animated {
 			let to = scroll_range(&self.tree, id, &self.viewport).clamp(to);
