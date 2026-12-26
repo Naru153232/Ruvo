@@ -201,6 +201,14 @@ pub(crate) fn local_file(root: &Path, id: &str) -> Result<PathBuf, String> {
 		return Err("Specify a relative path inside the project".into());
 	}
 
+	// `.env.json` のような隠しファイルは、import しても配布物に入れない。
+	if relative
+		.file_name()
+		.is_some_and(|name| name.to_string_lossy().starts_with('.'))
+	{
+		return Err("Files whose names start with a dot cannot be imported".into());
+	}
+
 	let path = root
 		.join(relative)
 		.canonicalize()
@@ -217,4 +225,23 @@ pub(crate) fn local_file(root: &Path, id: &str) -> Result<PathBuf, String> {
 pub(crate) fn is_script(id: &str) -> bool {
 	id.rsplit_once('.')
 		.is_some_and(|(_, ext)| SCRIPTS.contains(&ext))
+}
+
+#[cfg(test)]
+mod dot_file_tests {
+	use super::local_file;
+	use std::fs;
+
+	/// 架空の内容の隠しファイルは、プロジェクト内にあっても読み込まない。
+	#[test]
+	fn refuses_dot_files() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path().canonicalize().unwrap();
+
+		fs::write(root.join(".env.json"), "{}").unwrap();
+		fs::write(root.join("shown.json"), "{}").unwrap();
+
+		assert!(local_file(&root, ".env.json").is_err());
+		assert!(local_file(&root, "shown.json").is_ok());
+	}
 }

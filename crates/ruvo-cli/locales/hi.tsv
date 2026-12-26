@@ -358,6 +358,7 @@ Give argument {} a type and a name	आर्ग्युमेंट {} को �
 {} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{} का TS के साथ लेन-देन नहीं हो सकता। संख्या, स्ट्रिंग, बूलियन, array या dictionary इस्तेमाल करें
 Import native code "{}" without an extension	नेटिव कोड "{}" को एक्सटेंशन के बिना import करें
 Specify a relative path inside the project	प्रोजेक्ट के अंदर का रिलेटिव पाथ दें
+Files whose names start with a dot cannot be imported	जिन फ़ाइलों का नाम बिंदु से शुरू होता है, उन्हें import नहीं किया जा सकता
 Cannot check the file ({})	फ़ाइल की जाँच नहीं हो सकी ({})
 Files and directories outside the project cannot be loaded	प्रोजेक्ट के बाहर की फ़ाइलें और डायरेक्टरी लोड नहीं की जा सकतीं
 Cannot resolve a CommonJS dependency: {}	CommonJS निर्भरता हल नहीं हो सकी: {}

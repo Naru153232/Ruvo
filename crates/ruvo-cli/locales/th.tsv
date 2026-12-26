@@ -358,6 +358,7 @@ Give argument {} a type and a name	ระบุชนิดและชื่อ
 {} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	แลกเปลี่ยน {} กับ TS ไม่ได้ ใช้ตัวเลข สตริง บูลีน อาร์เรย์ หรือดิกชันนารี
 Import native code "{}" without an extension	import โค้ดเนทีฟ "{}" โดยไม่ใส่นามสกุล
 Specify a relative path inside the project	ระบุพาธสัมพัทธ์ภายในโปรเจกต์
+Files whose names start with a dot cannot be imported	ไม่สามารถ import ไฟล์ที่ชื่อขึ้นต้นด้วยจุด
 Cannot check the file ({})	ตรวจสอบไฟล์ไม่ได้ ({})
 Files and directories outside the project cannot be loaded	โหลดไฟล์และโฟลเดอร์นอกโปรเจกต์ไม่ได้
 Cannot resolve a CommonJS dependency: {}	แก้หา dependency ของ CommonJS ไม่ได้: {}

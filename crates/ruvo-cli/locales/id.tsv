@@ -358,6 +358,7 @@ Give argument {} a type and a name	Beri argumen {} sebuah tipe dan nama
 {} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{} tidak dapat dipertukarkan dengan TS. Gunakan angka, string, boolean, array, atau dictionary
 Import native code "{}" without an extension	Impor kode native "{}" tanpa ekstensi
 Specify a relative path inside the project	Tentukan jalur relatif di dalam proyek
+Files whose names start with a dot cannot be imported	File yang namanya diawali titik tidak dapat diimpor
 Cannot check the file ({})	Tidak dapat memeriksa file ({})
 Files and directories outside the project cannot be loaded	File dan direktori di luar proyek tidak dapat dimuat
 Cannot resolve a CommonJS dependency: {}	Tidak dapat menyelesaikan dependensi CommonJS: {}
