@@ -49,4 +49,3 @@ export default function App() {
 - `pick()` は許可がなくても使えますが、そのときは `id` と `givenName` (表示名) だけを返します。電話番号なども要るときは、先に `requestAccess()` を呼びます。
 - 追加した連絡先は、端末の中に保存します。
 - `ruvo dev android` では、起動のたびに前の許可を取り消します。
-- 実機では未確認です。

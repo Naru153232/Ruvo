@@ -41,4 +41,3 @@ export async function addMeeting(): Promise<string> {
 - 予定の `url` は、このアプリ用の欄に保存するので、ほかのカレンダーアプリには表示されません。
 - 繰り返しの予定は、`updateEvent` で時刻を変えられず (`invalid`)、ほかの項目はすべての回が変わります。`removeEvent` は `future: true` で全部、省くと最初の一回だけを消します。
 - 一度断られると、尋ね直しません。`ruvo dev android` では、起動のたびに前の許可を取り消します。
-- 実機では未確認です。
