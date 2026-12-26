@@ -18,6 +18,11 @@
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<!-- 開発中に位置を使う。起動のたびに CLI が許可を取り消し、別のアプリに引き継がない。 -->
 	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+	<!-- 開発中の連絡先とカレンダー。位置と同じく、起動のたびに CLI が許可を取り消す。 -->
+	<uses-permission android:name="android.permission.READ_CONTACTS" />
+	<uses-permission android:name="android.permission.WRITE_CONTACTS" />
+	<uses-permission android:name="android.permission.READ_CALENDAR" />
+	<uses-permission android:name="android.permission.WRITE_CALENDAR" />
 	<!-- 予約した通知を、再起動の後に戻す。 -->
 	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 	<!-- 開発中の端末の状態と歩数。歩数の許可は、始めたときにアプリの中で尋ねる。 -->
@@ -55,6 +60,11 @@
 		<uses-library
 			android:name="androidx.window.extensions"
 			android:required="false" />
+		<!-- バックグラウンドの予約を OS が始めるサービス。 -->
+		<service
+			android:name="dev.ruvo.shell.BackgroundJobs"
+			android:exported="false"
+			android:permission="android.permission.BIND_JOB_SERVICE" />
 		<receiver
 			android:name="dev.ruvo.shell.NotificationReceiver"
 			android:exported="false">

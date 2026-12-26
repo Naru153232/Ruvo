@@ -1,4 +1,5 @@
 /// <reference path="./env.d.ts" />
+import type {} from "ruvo/clock";
 // ruvo の公開窓口。通常の画面だけを使う場合は compiler が core を直接参照する。
 export * from "ruvo/core";
 export { OS, Platform } from "ruvo/environment";

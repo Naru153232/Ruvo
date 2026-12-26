@@ -22,6 +22,10 @@
 		"./bin/ruvo.mjs": "./bin/ruvo.mjs",
 		"./package.json": "./package.json",
 		".": "./src/index.ts",
+		"./clock": {
+			"node": "./src/clock-node.d.ts",
+			"default": "./src/clock-app.d.ts"
+		},
 		"./animation": "./src/animation.ts",
 		"./section-list": "./src/section-list.ts",
 		"./markdown": "./src/markdown.ts",
@@ -132,6 +136,7 @@
 		"./contacts": "./src/contacts.ts",
 		"./calendar": "./src/calendar.ts",
 		"./photos": "./src/photos.ts",
+		"./photos-web": "./src/photos-web.ts",
 		"./motion": "./src/motion.ts",
 		"./live-activities": "./src/live-activities.ts",
 		"./purchases": "./src/purchases.ts",
@@ -140,7 +145,8 @@
 		"./background-tasks": "./src/background-tasks.ts",
 		"./push": "./src/push.ts",
 		"./events": "./src/events.ts",
-		"./events-web": "./src/events-web.ts"
+		"./events-web": "./src/events-web.ts",
+		"./system-web": "./src/system-web.ts"
 	},
 	"scripts": {
 		"test": "node --experimental-strip-types --test test/*.test.ts",

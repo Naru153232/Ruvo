@@ -1,4 +1,4 @@
-# 写真を保存する、選んでもらう (iOS)
+# 写真を保存する、選んでもらう
 
 `ruvo/photos` の `Photos` で、作った画像を写真に保存したり、OS の選択画面で写真を選んでもらったりします。
 
@@ -33,4 +33,23 @@ export default function App() {
 | `save(base64, { kind?, extension? })` | 画像か動画を保存し、`{ id }` を返す |
 | `pick({ limit?, maxDimension?, quality? })` | JPEG に変換した画像の配列。`limit` は 1 から 10 (0 は無制限)、長辺の既定は 2048 |
 
-選んだ画像の合計はおよそ 2.8 MB までです。超えると `too_large` になるので、`maxDimension` か `quality` を下げます。動画の選択は未対応です。
+## OS ごとの動き
+
+| OS | `pick` | `save` | 許可 |
+|---|---|---|---|
+| iOS | OS の写真選択画面 | 写真ライブラリ | 保存に必要 |
+| macOS | ファイルの選択画面 (サイドバーの「写真」も選べる) | 写真ライブラリ | 保存に必要 |
+| Android | 写真選択画面 (Android 12 以前は書類の選択画面) | MediaStore。Android 9 以前は保存先を選ぶ画面 | 不要 |
+| Windows、Linux | ファイルの選択画面 | 「ピクチャ」フォルダ。`id` はファイル名 | 不要 |
+| Web | ブラウザのファイル選択 | ダウンロード。`id` は null | 不要 |
+
+許可が不要な OS では、`status` と `requestAccess` は `"authorized"` を返します。
+
+## 制限
+
+- 選んだ画像の合計はおよそ 2.8 MB までです。超えると `too_large` になるので、`maxDimension` か `quality` を下げます。
+- `save` に渡せる base64 は、引数全体で 64 KiB までです。大きな画像は `too_large` になります。
+- 動画の選択は未対応です。
+- Windows と Linux で選べるのは PNG、JPEG、GIF、WebP です (HEIC は未対応)。
+- macOS と iOS の開発用アプリ (`ruvo dev`) では使えません。`ruvo build` で作ったアプリで使います。
+- macOS、Android、Windows、Linux、Web の動作は、実機や画面では未確認です。

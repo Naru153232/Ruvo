@@ -58,7 +58,7 @@ export default function App(): JSXElement {
 | 部品 | 主な props |
 |---|---|
 | `View` `Text` `Button` | `onPress`。`Button` は `title` `color` でもよい |
-| `Markdown`（0.1.15 から） | `source`（または子の文字列） `onLinkPress(href)` `resolveImage(src)` `renderCode` `renderHeading` `copyable` `highlight`。説明文や記事は、部品を並べずに Markdown で書ける。解析だけなら `parseMarkdown(text)` |
+| `Markdown`（0.1.15 から） | `source`（または子の文字列） `onLinkPress(href)` `resolveImage(src)` `renderCode` `renderHeading` `copyable` `highlight`。説明文や記事は、部品を並べずに Markdown で書ける。解析だけなら `parseMarkdown(source)` |
 | `Pressable` | `style` と `children` に `({ pressed, hovered, focused }) => ...` を書ける |
 | `PanResponder` | `PanResponder.create({ onMoveShouldSetPanResponder, onPanResponderMove, onPanResponderRelease }).panHandlers` を `View` に渡す。第2引数に `dx` `dy` `vx` `vy` |
 | `Text`(追加) | `numberOfLines` `ellipsizeMode` `selectable` `selectionColor` `allowFontScaling` `maxFontSizeMultiplier` |
@@ -75,7 +75,7 @@ export default function App(): JSXElement {
 | `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
 | `GlassView` | `variant` `tint` |
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
-| `KeyboardAvoidingView` | `View` の属性と `behavior` `keyboardVerticalOffset` など |
+| `KeyboardAvoidingView` | `View` と同じ。`type KeyboardAvoidingViewProps` |
 | `SafeAreaView` | `edges` |
 | `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
 | `RefreshView` | `refreshing` `onRefresh` `tintColor` `title` `enabled` |
@@ -170,7 +170,7 @@ export default function App() {
 | `ruvo/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
 | `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |
 | `ruvo/window` `ruvo/menu` | デスクトップのウィンドウとメニュー |
-| `ruvo/background-tasks` | バックグラウンド処理（iOS、macOS、Windows、Linux） |
+| `ruvo/background-tasks` | バックグラウンド処理（iOS、Android、macOS、Windows、Linux） |
 | `ruvo/windows` | 通知領域、閉じても動かし続けるなど |
 | `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `ruvo/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `ruvo.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
 
@@ -188,6 +188,8 @@ ruvo build ios --release
 フォントは直下の `fonts/` に `.ttf` `.otf` `.ttc` を置くだけで開発とビルドに入る。CSS の `font-family` にはフォントの中の書体名を書く（`docs/use/fonts.md`）。
 
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
+
+- 公開してよい設定は `.env` に `RUVO_PUBLIC_名前=値` を書き、ruvo.config.ts の `publicEnv: ["RUVO_PUBLIC_名前"]` に登録して、`import.meta.env.RUVO_PUBLIC_名前` と直接読む。秘密の値はアプリに入れない。
 
 ## 確認
 

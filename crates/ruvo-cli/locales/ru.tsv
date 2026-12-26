@@ -551,7 +551,6 @@ size limits such as min-width	ограничения размера, такие 
 Missing separator	Отсутствует разделитель
 Ended in the middle of {}	Обрывается в середине {}
 There is extra data	Есть лишние данные
-Updated ruvo to the latest SDK	ruvo обновлён до последнего SDK
 Installing the dependencies of the app with {}	Установка зависимостей приложения с помощью {}
 Cannot start {}. Install Node.js and try again	Не удаётся запустить {}. Установите Node.js и повторите попытку
 {} failed. Check the messages above	Ошибка {}. См. сообщения выше
@@ -571,5 +570,24 @@ The file changed while formatting {}	Файл изменился во время
 A src directory is required	Требуется каталог src
 Checked {} files, {} differ	Проверено файлов: {}, отличаются: {}
 Checked {} files, {} formatted	Проверено файлов: {}, отформатировано: {}
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Имена в publicEnv должны начинаться с RUVO_PUBLIC_ и содержать только A-Z, 0-9 или _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} похоже на имя секрета. Значения publicEnv может прочитать любой, у кого есть приложение
+publicEnv lists {} twice	publicEnv содержит {} дважды
+{} has no value. Set it in .env or the environment	У {} нет значения. Задайте его в .env или в окружении
+{} is not listed in publicEnv in ruvo.config.ts	{} нет в publicEnv в ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Поддерживается только прямая запись import.meta.env.RUVO_PUBLIC_NAME
+The value of {} is not UTF-8	Значение {} не в UTF-8
+The value of {} must be one line of at most 8 KiB	Значение {} должно быть одной строкой не больше 8 КиБ
+{} must be a regular file of at most 64 KiB	{} должен быть обычным файлом не больше 64 КиБ
+{} line {} is not NAME=value	{}: строка {} не в формате NAME=value
+{} line {} has a quote that does not close	{}: в строке {} не закрыта кавычка
+{} line {} sets a name that an earlier line already set	{}: строка {} задаёт имя, уже заданное раньше
+Restart ruvo dev to reload .env	Перезапустите ruvo dev, чтобы перечитать .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Не удалось установить ruvo {} — SDK, соответствующий этой CLI. Проверьте сеть и повторите попытку или установите опубликованную CLI командой npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	Версия SDK в исходниках Ruvo не {}
+Updated ruvo to SDK {}	ruvo обновлён до SDK {}
+{} is not valid JSON	{} не является корректным JSON
+Could not update the lock file: {}	Не удалось обновить lock-файл: {}
+Cannot read package.json	Не удалось прочитать package.json
 Private folder inside the project for the JS source map and the file digests of this build	Закрытая папка внутри проекта для карты исходного кода JS и хешей файлов этой сборки
 Choose a --symbols folder outside the output so it is not distributed	Выберите для --symbols папку вне каталога вывода, чтобы она не распространялась

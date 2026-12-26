@@ -181,8 +181,8 @@ try {
 	cpSync(join(source, "src"), join(core, "src"), { recursive: true });
 	copyFileSync(join(source, "README.md"), join(core, "README.md"));
 
-	// 依存される側から順に公開する。
-	for (const directory of [sources, ...hosts, cli, core]) {
+	// 依存される側から順に公開する。`ruvo init` は CLI と同じ版の SDK を書くので、SDK も CLI より先に出す。
+	for (const directory of [sources, core, ...hosts, cli]) {
 		const { name } = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
 
 		if (extra.length === 0 && published(name, base.version)) {

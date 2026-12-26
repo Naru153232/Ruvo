@@ -1,4 +1,4 @@
-// 連絡先の読み取り、追加、更新、削除と、OS の選択画面 (iOS)。
+// 連絡先の読み取り、追加、更新、削除と、OS の選択画面 (iOS、Android)。
 import { callNative, nativeAvailable, promptNative } from "ruvo/native";
 import type { DeviceTask } from "ruvo/operation";
 

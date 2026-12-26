@@ -33,6 +33,8 @@ pub struct Config {
 	pub signing: Signing,
 	/// 同梱版を開けるリンクの接頭辞。OS に登録する。
 	pub links: Vec<String>,
+	/// アプリに入れてよい公開設定の名前。値は `.env` と環境変数から読む。
+	pub public_env: Vec<String>,
 	pub widgets: Vec<Widget>,
 	/// iOS と macOS の Info.plist に足す項目。Swift のコードが使う機能の利用目的などを書く。
 	pub info_plist: serde_json::Map<String, serde_json::Value>,
@@ -272,6 +274,7 @@ impl Default for Config {
 			build_number: None,
 			signing: Signing::default(),
 			links: Vec::new(),
+			public_env: Vec::new(),
 			widgets: Vec::new(),
 			info_plist: serde_json::Map::new(),
 			dependencies: Dependencies::default(),
@@ -532,6 +535,14 @@ impl Config {
 						.as_ref()
 						.is_some_and(|id| !id.eq_ignore_ascii_case("dev.ruvo.app.local")),
 				"links requires an appId specific to the app"
+			);
+		}
+
+		for (index, name) in config.public_env.iter().enumerate() {
+			ruvo_compiler::check_public_name(name).map_err(anyhow::Error::msg)?;
+			ensure!(
+				!config.public_env[..index].contains(name),
+				"publicEnv lists {name} twice"
 			);
 		}
 
@@ -815,6 +826,10 @@ mod tests {
 			"build: { optimize: 'all' }",
 			"permissions: { messages: { camera: '' } }",
 			"permissions: { messages: { microphone: 'a' } }",
+			"publicEnv: ['API_URL']",
+			"publicEnv: ['RUVO_PUBLIC_SECRET']",
+			"publicEnv: ['RUVO_PUBLIC_A', 'RUVO_PUBLIC_A']",
+			"publicEnv: 'RUVO_PUBLIC_A'",
 		] {
 			assert!(
 				Config::parse_for(&format!("export default {{ {item} }}"), None).is_err(),

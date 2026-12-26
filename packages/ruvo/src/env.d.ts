@@ -81,11 +81,6 @@ interface Console {
 }
 declare var console: Console;
 
-interface Performance {
-	/** この実行環境の時計の値をミリ秒で返す。 */
-	now(): number;
-}
-declare var performance: Performance;
 
 /** 遅延後に一度呼び出す。 */
 declare function setTimeout<T extends unknown[]>(
@@ -109,3 +104,12 @@ declare function requestAnimationFrame(callback: (ms: number) => void): number;
 declare function cancelAnimationFrame(id: number): void;
 /** 現在の同期処理の後に呼び出す。 */
 declare function queueMicrotask(callback: () => void): void;
+
+// 公開してよい設定だけを読む `import.meta.env`。名前は ruvo.config.ts の publicEnv に
+// 登録したものに限り、登録していない名前はコンパイラがエラーにする。
+interface ImportMetaEnv {
+	readonly [name: `RUVO_PUBLIC_${string}`]: string;
+}
+interface ImportMeta {
+	readonly env: ImportMetaEnv;
+}

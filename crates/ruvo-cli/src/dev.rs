@@ -13,7 +13,7 @@ use crate::server::{Event, Server};
 use crate::typecheck::Checker;
 use crate::watch::Changes;
 use anyhow::{Result, bail};
-use ruvo_compiler::Compiler;
+use ruvo_compiler::{Compiler, PublicEnv};
 use ruvo_protocol::{EngineMessage, ServerMessage, Update};
 
 /// 監視と通信を確認する間隔。
@@ -56,7 +56,10 @@ pub fn run(
 		.hot_reload
 		.then(|| Changes::watch(root))
 		.transpose()?;
-	let mut state = State::new(root, source, entry, development.preserve_state);
+	// 開発では `.env.local` も読む。値の変更は、起動し直すと反映する。
+	let names = crate::config::Config::load(root)?.public_env;
+	let public_env = crate::env_file::load(root, &names, crate::env_file::Mode::Development)?;
+	let mut state = State::new(root, source, entry, development.preserve_state, public_env);
 
 	state.compile(&[]);
 
@@ -102,6 +105,11 @@ pub fn run(
 		if let Some(paths) = paths {
 			if paths.contains(&root.join(ruvo_compiler::CONFIG_FILE)) {
 				eprintln!("Restart ruvo dev to reload ruvo.config.ts");
+			} else if [".env", ".env.local"]
+				.iter()
+				.any(|file| paths.contains(&root.join(file)))
+			{
+				eprintln!("Restart ruvo dev to reload .env");
 			}
 
 			send_changes(&mut state, &mut server, &paths);
@@ -311,12 +319,20 @@ struct State {
 
 impl State {
 	/// 検査と変換を同じプロジェクトのルートで開始する。
-	fn new(root: &Path, source: &Path, entry: &str, preserve_state: bool) -> Self {
+	fn new(
+		root: &Path,
+		source: &Path,
+		entry: &str,
+		preserve_state: bool,
+		public_env: PublicEnv,
+	) -> Self {
 		Self {
 			root: root.to_owned(),
 			diagnostic: None,
 			css_warnings: Vec::new(),
-			compiler: Compiler::new(root, entry).with_cache(crate::project::compiler_cache(root)),
+			compiler: Compiler::new(root, entry)
+				.with_cache(crate::project::compiler_cache(root))
+				.with_public_env(public_env),
 			preserve_state,
 			checker: Checker::new(root, source),
 			rev: 0,
@@ -533,7 +549,7 @@ mod tests {
 		};
 		let server = Server::start().unwrap();
 		let options = LaunchOptions::default();
-		let mut state = State::new(root, root, "app.ts", true);
+		let mut state = State::new(root, root, "app.ts", true, Default::default());
 		let mut apps = vec![launch(root, &target, &target.artifact, &server, &options).unwrap()];
 		let mut save = |apps: &mut Vec<Running<'_>>| {
 			state.native_changed = true;
@@ -604,7 +620,7 @@ mod tests {
 		.unwrap();
 		fs::write(&dep, "export const x = 42;").unwrap();
 		fs::write(&style, "text { color: red; }").unwrap();
-		let mut state = State::new(root, &source, "app.ts", true);
+		let mut state = State::new(root, &source, "app.ts", true, Default::default());
 		let initial = state.compile(&[]).unwrap();
 		let last = state.compiler.snapshot();
 

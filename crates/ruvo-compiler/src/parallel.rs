@@ -118,12 +118,13 @@ impl Compiler {
 			level.retain(|id| seen.insert(id.clone()) && self.is_plain_file(id));
 
 			let (root, entry, store) = (&self.root, &self.entry, self.cache.as_ref());
+			let env = &self.public_env;
 			let loaded: Vec<Option<Loaded>> = map(&level, self.threads, |id| {
 				if resolve::is_css(id) {
 					return crate::load_sheet(root, id).ok().map(Loaded::Sheet);
 				}
 
-				let script = cache::load_script(root, entry, store, id).ok()?;
+				let script = cache::load_script(root, entry, store, env, id).ok()?;
 
 				Some(Loaded::Script(script))
 			});

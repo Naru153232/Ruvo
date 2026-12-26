@@ -21,7 +21,10 @@ function isApp(): boolean {
 	return String(manifest.dependencies?.ruvo ?? "").startsWith("npm:@ruvodev/core@");
 }
 
-if (args.length === 1 && args[0] === "install" && isApp()) {
+// 手元の代わりの公開先を指定した検査は、本物の npm の動きを調べるのでそのまま渡す。
+const local = process.env.npm_config_registry?.startsWith("http://127.0.0.1:") ?? false;
+
+if (!local && args.length === 1 && args[0] === "install" && isApp()) {
 	mkdirSync("node_modules", { recursive: true });
 
 	for (const [name, path] of [

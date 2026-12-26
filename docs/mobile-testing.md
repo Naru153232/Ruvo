@@ -20,9 +20,9 @@ node --experimental-strip-types scripts/verify-ios.ts
 
 iPad のトラックパッドの慣性は、[別のスクリプト](../scripts/verify-ios-trackpad.ts)が新しい iPad シミュレーターで調べます。まだ実行していません。入力欄の長押しのメニューは[こちら](../scripts/verify-ios-input-selection.ts)で調べます。これも未実行です。
 
-`xcresulttool get test-results summary` を使える Xcode、iOS 17 以降の iPhone シミュレーター、XcodeGen が必要です。[実行スクリプト](../scripts/verify-ios.ts) は、利用できる機種と OS を選び、データを引き継がずに新しい検査専用端末を作ります。参照する機種と OS を指定するときは、引数に既存の端末の UDID を一つ渡します。元の端末上で操作しません。XCTest の一件の実行時間は既定 180 秒、上限 240 秒です。検査が終了処理で止まっても `xcodebuild` 一回につき 15 分で中断を要求します。選択した件数と実行結果の成功数を照合し、検査終了時に作成した端末だけを削除します。
+`xcresulttool get test-results summary` を使える Xcode、iOS 17 以降の iPhone シミュレーター、XcodeGen が必要です。[実行スクリプト](../scripts/verify-ios.ts) は、利用できる機種と OS を選び、データを引き継がずに新しい検査専用端末を作ります。指定がなければ、番号の付いた iPhone を折りたたみの機種より先に選びます。参照する機種と OS を指定するときは、引数に既存の端末の UDID を一つ渡します。元の端末上で操作しません。XCTest の一件の実行時間は既定 180 秒、上限 240 秒です。検査が終了処理で止まっても `xcodebuild` 一回につき 15 分で中断を要求します。選択した件数と実行結果の成功数を照合し、検査終了時に作成した端末だけを削除します。
 
-[XCTest](../scripts/mobile/ios/Tests/RuvoTests.swift) のターゲットは [設定](../scripts/mobile/ios/project.yml) から一時生成します。テストは各アプリの識別子から同梱版を開き、実際のボタン名とテキストの存在を確かめます。文字入力の検査はソフトウェアキーボードを使います。参照先の UDID に続けて `input touch` などの名前を指定すると、そのサンプルだけを検査します。
+[XCTest](../scripts/mobile/ios/Tests/RuvoTests.swift) のターゲットは [設定](../scripts/mobile/ios/project.yml) から一時生成します。テストは各アプリの識別子から同梱版を開き、実際のボタン名とテキストの存在を確かめます。文字入力の検査はソフトウェアキーボードを使います。参照先の UDID に続けて `input touch` などの名前を指定すると、そのサンプルだけを検査します。機種を指定しないでサンプルを絞るときは、UDID の代わりに空文字 `""` を渡します。
 
 `input` では画面操作を終えてから、[日本語変換のテスト](../scripts/mobile/ios/InputTests/InputTests.swift) も実行します。検査用の Xcode ターゲットに対象サンプルの同梱版の実行ファイル、JS と素材をコピーし、キーボードの表示完了後にアプリが実装する `UITextInput` を呼びます。通常ビルドにテストのコードは入りません。
 

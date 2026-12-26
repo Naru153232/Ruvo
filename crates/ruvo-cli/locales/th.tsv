@@ -551,7 +551,6 @@ size limits such as min-width	ขีดจำกัดขนาดเช่น m
 Missing separator	ไม่มีตัวคั่น
 Ended in the middle of {}	จบกลางคันใน {}
 There is extra data	มีข้อมูลเกินมา
-Updated ruvo to the latest SDK	อัปเดต ruvo เป็น SDK ล่าสุดแล้ว
 Installing the dependencies of the app with {}	กำลังติดตั้ง dependency ของแอปด้วย {}
 Cannot start {}. Install Node.js and try again	เริ่ม {} ไม่ได้ ติดตั้ง Node.js แล้วลองอีกครั้ง
 {} failed. Check the messages above	{} ล้มเหลว ดูข้อความด้านบน
@@ -571,5 +570,24 @@ The file changed while formatting {}	ไฟล์เปลี่ยนไปร�
 A src directory is required	ต้องมีโฟลเดอร์ src
 Checked {} files, {} differ	ตรวจ {} ไฟล์, แตกต่าง {} ไฟล์
 Checked {} files, {} formatted	ตรวจ {} ไฟล์, จัดรูปแบบแล้ว {} ไฟล์
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	ชื่อใน publicEnv ต้องขึ้นต้นด้วย RUVO_PUBLIC_ และใช้ได้เฉพาะ A-Z, 0-9 หรือ _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} ดูเหมือนชื่อของข้อมูลลับ ใครก็ตามที่มีแอปสามารถอ่านค่าใน publicEnv ได้
+publicEnv lists {} twice	publicEnv มี {} ซ้ำสองครั้ง
+{} has no value. Set it in .env or the environment	{} ไม่มีค่า กำหนดใน .env หรือตัวแปรสภาพแวดล้อม
+{} is not listed in publicEnv in ruvo.config.ts	{} ไม่ได้อยู่ใน publicEnv ของ ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	รองรับเฉพาะการเขียน import.meta.env.RUVO_PUBLIC_NAME โดยตรง
+The value of {} is not UTF-8	ค่าของ {} ไม่ใช่ UTF-8
+The value of {} must be one line of at most 8 KiB	ค่าของ {} ต้องเป็นบรรทัดเดียวและไม่เกิน 8 KiB
+{} must be a regular file of at most 64 KiB	{} ต้องเป็นไฟล์ปกติขนาดไม่เกิน 64 KiB
+{} line {} is not NAME=value	{}: บรรทัด {} ไม่ได้อยู่ในรูป NAME=value
+{} line {} has a quote that does not close	{}: บรรทัด {} มีเครื่องหมายคำพูดที่ไม่ได้ปิด
+{} line {} sets a name that an earlier line already set	{}: บรรทัด {} กำหนดชื่อที่บรรทัดก่อนหน้ากำหนดไว้แล้ว
+Restart ruvo dev to reload .env	เริ่ม ruvo dev ใหม่เพื่ออ่าน .env อีกครั้ง
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	ติดตั้ง ruvo {} ซึ่งเป็น SDK ที่ตรงกับ CLI นี้ไม่ได้ ตรวจสอบเครือข่ายแล้วลองอีกครั้ง หรือติดตั้ง CLI ที่เผยแพร่แล้วด้วย npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	SDK ในซอร์สของ Ruvo ไม่ใช่เวอร์ชัน {}
+Updated ruvo to SDK {}	อัปเดต ruvo เป็น SDK {} แล้ว
+{} is not valid JSON	{} ไม่ใช่ JSON ที่ถูกต้อง
+Could not update the lock file: {}	อัปเดตไฟล์ล็อกไม่ได้: {}
+Cannot read package.json	อ่าน package.json ไม่ได้
 Private folder inside the project for the JS source map and the file digests of this build	โฟลเดอร์ส่วนตัวในโปรเจกต์สำหรับซอร์สแมป JS และค่าแฮชไฟล์ของบิลด์นี้
 Choose a --symbols folder outside the output so it is not distributed	เลือกโฟลเดอร์นอกเอาต์พุตสำหรับ --symbols เพื่อไม่ให้ถูกแจกจ่าย

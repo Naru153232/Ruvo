@@ -3,7 +3,7 @@
 共通 Engine を Win32 の上で動かす、Windows 用のホスト。WebView も WinUI も使わない。
 JS は QuickJS で動かし、Engine の描画命令を CPU で描いて GDI で表示する。
 
-**Windows の環境がないため、ビルド、テスト、画面の確認は一度も行っていない。** 以下は、ソースに書いた
+**Linux 上の mingw でコンパイルと Clippy を通しただけで、Windows 上のビルド、起動、画面の確認は行っていない。** 以下は、ソースに書いた
 動きの説明である。Win32 の名前と引数の型は、`windows` クレート 0.62.2 のソースと照らし合わせただけである。
 
 ## 起動
@@ -40,6 +40,7 @@ Engine の組み立て、依頼の取りまとめ、キーの繰り返し、編�
 | `src/win32/ime.rs` | 日本語入力（IMM32） |
 | `src/win32/accessibility.rs` | 読み上げ（UI Automation）。木の作り方は ruvo-desktop の `accessibility` にあり、Linux と同じ形 |
 | `src/win32/os.rs`、`clipboard.rs`、`picture.rs` | 保存先、言語、クリップボード、WIC による画像の展開 |
+| `src/win32/video.rs`、`video_surface.rs`、`video_notify.rs` | Media Foundation による音声と動画の再生、映像の子ウィンドウ、通知の受け取り |
 | `src/win32/settings.rs` | 配色、コントラスト、動き、文字の大きさの設定 |
 | `src/win32/startup.rs`、`status.rs` | 開発サーバーとの接続、接続の状況とエラーの表示 |
 
@@ -57,6 +58,7 @@ Engine の組み立て、依頼の取りまとめ、キーの繰り返し、編�
 - 開発版のエラーの表示。最初の画面が出た後は、直前の画面の上に重ねる
 - 日本語入力（IMM32）。変換中の文字は欄の中に Engine が描き、候補はキャレットの下に出す。クリックやフォーカスの移動で変換を終える。パスワードの欄では使わない
 - 読み上げ（UI Automation）。AccessKit を通して、役割、名前、値、状態、押下、値の増減、文字の入力を支援技術に渡す。支援技術がつながっていない間は木を作らない
+- 音声と動画の再生。映像は描画面の上に子ウィンドウとして重ねる。再生と画面は未確認
 
 ## 未実装
 

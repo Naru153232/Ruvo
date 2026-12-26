@@ -62,6 +62,20 @@ pub(super) fn apple(data: &CompiledApp, macos: bool) -> Vec<(&'static str, Strin
 		);
 	}
 
+	// 写真は iOS と macOS の両方で、利用目的の説明がいる。
+	if data.native.photos {
+		add(
+			"NSPhotoLibraryUsageDescription",
+			&custom.photos,
+			"写真を選んだり、保存したりするために使います。",
+		);
+		add(
+			"NSPhotoLibraryAddUsageDescription",
+			&custom.photos_add,
+			"作った画像を写真に保存するために使います。",
+		);
+	}
+
 	// 以下の OS 固有の機能は、今は iOS だけにある。
 	if !macos && data.native.contacts {
 		add(
@@ -91,19 +105,6 @@ pub(super) fn apple(data: &CompiledApp, macos: bool) -> Vec<(&'static str, Strin
 			"NSRemindersFullAccessUsageDescription",
 			&custom.reminders,
 			reminder,
-		);
-	}
-
-	if !macos && data.native.photos {
-		add(
-			"NSPhotoLibraryUsageDescription",
-			&custom.photos,
-			"写真を選んだり、保存したりするために使います。",
-		);
-		add(
-			"NSPhotoLibraryAddUsageDescription",
-			&custom.photos_add,
-			"作った画像を写真に保存するために使います。",
 		);
 	}
 

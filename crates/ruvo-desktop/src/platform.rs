@@ -53,6 +53,12 @@ pub trait Os {
 		&[]
 	}
 
+	/// 音声と動画の再生。対応しないホストでは `None`。
+	#[cfg(feature = "media")]
+	fn players(&self) -> Option<&dyn crate::Players> {
+		None
+	}
+
 	/// バックグラウンド処理の条件の調べ方。
 	#[cfg(feature = "native")]
 	fn conditions(&self) -> crate::Conditions;
@@ -76,7 +82,7 @@ pub struct Requests {
 	/// OS 固有の機能への呼び出しと、結果を返すときの番号。ホストが処理する。
 	pub native: Vec<(u64, NativeCall)>,
 	/// 描画面の上に重ねる表示の一覧。変わったときだけ入る。
-	#[cfg(feature = "native")]
+	#[cfg(any(feature = "native", feature = "video"))]
 	pub overlays: Option<Vec<ruvo_platform::Overlay>>,
 }
 
@@ -223,13 +229,51 @@ impl Platform for DesktopPlatform {
 		}
 	}
 
-	/// 呼び出しをためる。Engine の処理が終わってから、ホストが実行して結果を返す。
 	/// ホストが Engine の処理の後で反映する。
-	#[cfg(feature = "native")]
+	#[cfg(any(feature = "native", feature = "video"))]
 	fn set_overlays(&mut self, overlays: &[ruvo_platform::Overlay]) {
 		self.requests.borrow_mut().overlays = Some(overlays.to_vec());
 	}
 
+	/// 組み込んだ機能のうち、この環境で再生できるものを返す。
+	#[cfg(feature = "media")]
+	fn media_support(&self) -> ruvo_platform::MediaSupport {
+		let support = self
+			.os
+			.players()
+			.map(crate::Players::support)
+			.unwrap_or_default();
+
+		ruvo_platform::MediaSupport {
+			audio: support.audio && cfg!(feature = "audio"),
+			video: support.video && cfg!(feature = "video"),
+			..support
+		}
+	}
+
+	/// 開いて準備を始める。
+	#[cfg(feature = "media")]
+	fn open_media(
+		&mut self,
+		id: u64,
+		kind: ruvo_platform::MediaKind,
+		source: ruvo_platform::MediaSource,
+	) -> Result<(), DeviceError> {
+		self.os
+			.players()
+			.ok_or(DeviceError::Unavailable)?
+			.open(id, kind, source)
+	}
+
+	/// 開いた再生に指示する。
+	#[cfg(feature = "media")]
+	fn control_media(&mut self, id: u64, command: ruvo_platform::MediaCommand) {
+		if let Some(players) = self.os.players() {
+			players.control(id, command);
+		}
+	}
+
+	/// 呼び出しをためる。Engine の処理が終わってから、ホストが実行して結果を返す。
 	fn start_service(&mut self, token: u64, request: ServiceRequest) -> Result<(), DeviceError> {
 		let call = match request {
 			ServiceRequest::Native(call) => call,

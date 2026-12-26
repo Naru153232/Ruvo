@@ -37,6 +37,7 @@
 		<!-- RUVO_CLIPBOARD -->
 		<!-- RUVO_WIDGETS -->
 		<!-- RUVO_NOTIFICATION_RECEIVER -->
+		<!-- RUVO_BACKGROUND -->
 		<!-- 折りたたみ端末の折り目を読む OS の拡張。ない端末でもインストールできる。 -->
 		<uses-library
 			android:name="androidx.window.extensions"
