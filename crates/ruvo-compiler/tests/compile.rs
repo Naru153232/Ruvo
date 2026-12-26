@@ -874,8 +874,15 @@ fn css_import_conditions_wrap_the_imported_files() {
 	let outer = "@media (min-width: 400px) {@supports (display: grid) {@layer low {";
 
 	assert_eq!(css[0], "@layer low, high;");
-	assert_eq!(css[1], format!("{outer}@media screen {{.c {{}}\n\n}}\n}}\n}}\n}}"));
-	assert!(css[2].starts_with(&format!("{outer}\n.b {{}}")), "{}", css[2]);
+	assert_eq!(
+		css[1],
+		format!("{outer}@media screen {{.c {{}}\n\n}}\n}}\n}}\n}}")
+	);
+	assert!(
+		css[2].starts_with(&format!("{outer}\n.b {{}}")),
+		"{}",
+		css[2]
+	);
 	assert!(css[3].starts_with("@media print {.m"), "{}", css[3]);
 	assert!(css[4].ends_with(".a {}"), "{}", css[4]);
 	// 条件なしでも読み込めば、別のスタイルとして残る。

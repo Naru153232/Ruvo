@@ -471,3 +471,82 @@ fn modern_colors_mix_gradients_in_oklab() {
 	);
 	assert_eq!(a, 255);
 }
+
+/// `@layer` の順番が、詳細度や書いた順より先に効くことを確認する。
+#[test]
+fn layers_decide_before_specificity() {
+	let viewport = Viewport::new(600.0, 400.0, 1.0);
+
+	for (css, width) in [
+		// 後に現れた層が強い。層の外は、どの層よりも強い。
+		(
+			"@layer a, b; @layer b { .a { width: 1px } } @layer a { view.a.a { width: 2px } }",
+			1.0,
+		),
+		(
+			".a { width: 1px } @layer a { view.a.a { width: 2px } }",
+			1.0,
+		),
+		// `!important` では逆になる。
+		(
+			"@layer a, b; @layer a { .a { width: 1px !important } } @layer b { .a { width: 2px !important } } .a { width: 3px !important }",
+			1.0,
+		),
+		// 層に直接書いたルールは、その中の層より強い。
+		(
+			"@layer a { .a { width: 1px } @layer b { .a { width: 2px } } }",
+			1.0,
+		),
+		(
+			"@layer a.b, c; @layer c { .a { width: 1px } } @layer a { .a { width: 2px } }",
+			1.0,
+		),
+		// 名前のない層は、それぞれ別の層になる。
+		(
+			"@layer { view.a { width: 2px } } @layer { .a { width: 1px } }",
+			1.0,
+		),
+		// 入れ子の中にも書ける。
+		(".a { width: 1px; @layer a { width: 2px } }", 1.0),
+		// `revert-layer` は1つ弱い層に、`revert` は既定のスタイルに戻す。
+		(
+			"@layer a, b; @layer a { .a { width: 1px } } @layer b { .a { width: 2px; width: revert-layer } }",
+			1.0,
+		),
+		(
+			"@layer a { .a { width: 1px } } .a { width: revert-layer }",
+			1.0,
+		),
+		(
+			"@layer a { .a { --w: 1px } } .a { --w: revert-layer; width: var(--w) }",
+			1.0,
+		),
+	] {
+		assert!(parse_sheet(css).warnings.is_empty(), "{css}");
+		assert_eq!(
+			style_at(css, &viewport).layout.width,
+			Some(Length::px(width)),
+			"{css}"
+		);
+	}
+
+	assert_eq!(
+		style_at(
+			"@layer a { .a { width: 1px } } .a { width: revert }",
+			&viewport
+		)
+		.layout
+		.width,
+		None
+	);
+	assert!(
+		!parse_sheet("@layer a b { .a { width: 1px } }")
+			.warnings
+			.is_empty()
+	);
+	assert!(
+		!parse_sheet("@layer a, b { .a { width: 1px } }")
+			.warnings
+			.is_empty()
+	);
+}

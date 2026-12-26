@@ -21,6 +21,8 @@ type Result<T> = std::result::Result<T, ParseError<()>>;
 pub struct Sheet {
 	pub rules: Vec<Rule>,
 	pub keyframes: Vec<Keyframes>,
+	/// `@layer` の名前。外側の層も含め、現れた順に重なりなく並べる。
+	pub layers: Vec<Rc<str>>,
 	pub warnings: Vec<Warning>,
 }
 
@@ -31,6 +33,8 @@ pub struct Rule {
 	pub media: Vec<Rc<Media>>,
 	/// すべて成り立つときだけ使う。要素ごとに調べる。
 	pub containers: Vec<Rc<Container>>,
+	/// `@layer` の名前。入れ子は `外側.内側` とする。
+	pub layer: Option<Rc<str>>,
 	pub declarations: Rc<[Declaration]>,
 }
 
@@ -45,6 +49,8 @@ pub struct Declaration {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Keyframes {
 	pub name: Rc<str>,
+	/// 書かれた `@layer` の名前。
+	pub layer: Option<Rc<str>>,
 	/// 位置(0から1)の昇順。
 	pub frames: Vec<(f32, Rc<[Declaration]>)>,
 }
@@ -62,7 +68,11 @@ struct Scope {
 	outer: Option<Rc<[Selector]>>,
 	media: Vec<Rc<Media>>,
 	containers: Vec<Rc<Container>>,
+	layer: Option<Rc<str>>,
 }
+
+/// 名前のない `@layer` に付ける名前の始まり。
+pub const ANONYMOUS: char = ' ';
 
 /// CSSを読む。失敗はせず、読めなかった部分は警告に入る。
 pub fn parse_sheet(css: &str) -> Sheet {
@@ -157,13 +167,60 @@ impl Sheet {
 			}
 			("keyframes", true) => {
 				let keyframes = parser.parse_nested_block(|parser| {
-					Ok::<_, ParseError<()>>(self.parse_keyframes(&prelude, parser))
+					Ok::<_, ParseError<()>>(self.parse_keyframes(&prelude, parser, scope))
 				});
 
 				self.keyframes.extend(keyframes);
 			}
+			("layer", _) => {
+				let names: Option<Vec<_>> = prelude.split(',').map(layer_name).collect();
+
+				match (names, has_block) {
+					(_, true) if prelude.is_empty() => {
+						// 名前のない層は、書いた場所ごとに別の層にする。空白で始まる名前は書けない。
+						let name = format!("{ANONYMOUS}{}", self.layers.len());
+						let layer = self.add_layer(scope, &name);
+
+						self.parse_block(parser, &layer);
+					}
+					(Some(names), true) if names.len() == 1 => {
+						let layer = self.add_layer(scope, &names[0]);
+
+						self.parse_block(parser, &layer);
+					}
+					(Some(names), false) => {
+						for name in &names {
+							self.add_layer(scope, name);
+						}
+					}
+					_ => self.warn(line, format!("Cannot read a name: @layer {prelude}")),
+				}
+			}
 			("charset", false) => {}
 			_ => self.warn(line, format!("Unsupported rule: @{name}")),
+		}
+	}
+
+	/// `scope` の中の層を、外側の層とともに登録し、その層の中の条件を返す。
+	fn add_layer(&mut self, scope: &Scope, name: &str) -> Scope {
+		let mut layer = scope.layer.clone();
+
+		for part in name.split('.') {
+			let path: Rc<str> = match &layer {
+				Some(outer) => format!("{outer}.{part}").into(),
+				None => part.into(),
+			};
+
+			if !self.layers.contains(&path) {
+				self.layers.push(path.clone());
+			}
+
+			layer = Some(path);
+		}
+
+		Scope {
+			layer,
+			..scope.clone()
 		}
 	}
 
@@ -204,6 +261,7 @@ impl Sheet {
 			outer: Some(selectors.into()),
 			media: scope.media.clone(),
 			containers: scope.containers.clone(),
+			layer: scope.layer.clone(),
 		};
 
 		self.parse_block(parser, &inner);
@@ -221,6 +279,7 @@ impl Sheet {
 				selectors,
 				media: scope.media.clone(),
 				containers: scope.containers.clone(),
+				layer: scope.layer.clone(),
 				declarations: declarations.into(),
 			});
 		}
@@ -295,7 +354,7 @@ impl Sheet {
 	}
 
 	/// `@keyframes` の中を読む。
-	fn parse_keyframes(&mut self, name: &str, parser: &mut Parser<'_>) -> Keyframes {
+	fn parse_keyframes(&mut self, name: &str, parser: &mut Parser<'_>, scope: &Scope) -> Keyframes {
 		let mut frames: Vec<(f32, Rc<[Declaration]>)> = Vec::new();
 
 		while !parser.is_exhausted() {
@@ -327,7 +386,30 @@ impl Sheet {
 		frames.sort_by(|a, b| a.0.total_cmp(&b.0));
 		Keyframes {
 			name: name.into(),
+			layer: scope.layer.clone(),
 			frames,
+		}
+	}
+}
+
+/// `@layer` の `a.b` の形の名前を確かめ、注釈と前後の空白を除いて返す。
+fn layer_name(text: &str) -> Option<String> {
+	let mut input = Parser::new(text);
+	let mut name = String::new();
+
+	input.skip_whitespace();
+
+	loop {
+		match input.next_including_whitespace() {
+			Ok(Token::Ident(part)) => name.push_str(part),
+			_ => return None,
+		}
+
+		match input.next_including_whitespace() {
+			Ok(Token::Delim('.')) => name.push('.'),
+			Ok(Token::WhiteSpace(_)) => return input.is_exhausted().then_some(name),
+			Err(_) => return Some(name),
+			_ => return None,
 		}
 	}
 }

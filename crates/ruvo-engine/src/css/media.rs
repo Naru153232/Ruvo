@@ -493,11 +493,7 @@ impl Feature {
 
 	/// 記号で比べる条件を読む。`name` は、大きさや比の名前1つ。
 	fn compare(name: &[Tok], compare: Compare, value: &[Tok]) -> Option<Self> {
-		Self::measure(
-			&single(name)?.ident()?.to_ascii_lowercase(),
-			compare,
-			value,
-		)
+		Self::measure(&single(name)?.ident()?.to_ascii_lowercase(), compare, value)
 	}
 
 	/// 大きさ、比、解像度などを `value` と比べる条件を作る。
