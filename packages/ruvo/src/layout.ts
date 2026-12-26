@@ -1,7 +1,15 @@
 // 仕様書12章のレイアウト部品。View にクラスを付けて組み合わせるだけにする。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { jsx } from "ruvo/jsx-runtime";
-import type { Child, Component, ElementProps, Key, Style, VNode } from "ruvo/jsx-runtime";
+import type {
+	Child,
+	Component,
+	ElementProps,
+	Key,
+	ScrollEvent,
+	Style,
+	VNode,
+} from "ruvo/jsx-runtime";
 
 type ViewProps = ElementProps["view"];
 
@@ -19,9 +27,123 @@ export const Row: Component<ViewProps> = (props) => view("ruvo-row", props);
 /** 子を縦に並べる。 */
 export const Column: Component<ViewProps> = (props) => view("ruvo-column", props);
 
+/** スクロールする部品(`ScrollView`、`VirtualList`、`RefreshView`)に共通の属性。 */
+export type ScrollProps = {
+	/** 指やホイールで動かせるようにする。省略すると `true`。`ref` の操作はいつでも動く。 */
+	scrollEnabled?: boolean;
+	/** スクロールバーを出す。省略すると `true`。 */
+	showsHorizontalScrollIndicator?: boolean;
+	showsVerticalScrollIndicator?: boolean;
+	/** スクロールバーを出したままにする。 */
+	persistentScrollbar?: boolean;
+	/** スクロールバーの色。 */
+	indicatorStyle?: "default" | "black" | "white";
+	/** 端より先へ引けるようにする。省略すると `true`。引けるのは iOS、macOS、Android。 */
+	bounces?: boolean;
+	/** 中身が収まる向きにも引けるようにする。iOS、macOS、Android。 */
+	alwaysBounceHorizontal?: boolean;
+	alwaysBounceVertical?: boolean;
+	/** `never` は引けなくする。`always` は中身が収まっても縦に引ける。iOS、macOS、Android。 */
+	overScrollMode?: "auto" | "always" | "never";
+	/** 慣性の弱まり方。数値は 1 ミリ秒ごとに残る速さの割合(0 より大きく 1 より小さい)。 */
+	decelerationRate?: "normal" | "fast" | number;
+	/** 枠の大きさごとに止める。 */
+	pagingEnabled?: boolean;
+	/** この間隔ごとに止める(px)。`pagingEnabled` より勝つ。 */
+	snapToInterval?: number;
+	/** これらの位置で止める(px)。`snapToInterval` より勝つ。 */
+	snapToOffsets?: readonly number[];
+	/** `snapToInterval` の位置を、枠のどこに合わせるか。 */
+	snapToAlignment?: "start" | "center" | "end";
+	/** `false` にすると、最初の位置より前では自由に止まる。 */
+	snapToStart?: boolean;
+	/** `false` にすると、最後の位置より後では自由に止まる。 */
+	snapToEnd?: boolean;
+	/** 1 回の操作で、隣の止まる位置までしか進まない。 */
+	disableIntervalMomentum?: boolean;
+	/** 指で動かし始めたら、キーボードを閉じる。 */
+	keyboardDismissMode?: "none" | "on-drag";
+	/** 指で動かし始めた。 */
+	onScrollBeginDrag?: (event: ScrollEvent) => void;
+	/** 指を離した。 */
+	onScrollEndDrag?: (event: ScrollEvent) => void;
+	/** 指を離した後の慣性が始まった。 */
+	onMomentumScrollBegin?: (event: ScrollEvent) => void;
+	/** 慣性が止まった。 */
+	onMomentumScrollEnd?: (event: ScrollEvent) => void;
+	/** 中身の大きさが決まったときと変わったときに呼ぶ。 */
+	onContentSizeChange?: (width: number, height: number) => void;
+	/** 中身の位置(px)。値を変えるたびに、その位置へ移る。 */
+	contentOffset?: { x?: number; y?: number };
+};
+
+export type ScrollViewProps = ViewProps & ScrollProps & {
+	/** 横に並べて横へスクロールする。 */
+	horizontal?: boolean;
+	/** 子をまとめる内側の枠の指定。 */
+	contentContainerStyle?: Style;
+	/** 中身が枠より小さいときに、中央に置く。 */
+	centerContent?: boolean;
+	/** この番号の子を、次の見出しに重ねられるまで上端に残す。 */
+	stickyHeaderIndices?: readonly number[];
+};
+
+type ContentSizeEvent = { width: number; height: number; stopPropagation(): void };
+
+/** `onContentSizeChange` と `contentOffset` を、Engine が読む属性に変える。 */
+export function scrollAttributes(props: Record<string, any>): Record<string, any> {
+	const { onContentSizeChange, contentOffset, ...rest } = props;
+
+	if (onContentSizeChange) {
+		rest["data-ruvo-content-size"] = true;
+		rest.onContentSizeChange = (event: ContentSizeEvent) => {
+			event.stopPropagation();
+			onContentSizeChange(event.width, event.height);
+		};
+	}
+
+	if (contentOffset) {
+		rest.contentOffset = `${contentOffset.x ?? ""},${contentOffset.y ?? ""}`;
+	}
+
+	return rest;
+}
+
+/** 指定した番号の子を、上端に残る枠で包む。 */
+function withSticky(children: Child, indices: readonly number[]): Child[] {
+	const list = [children]
+		.flat(Infinity as 1)
+		.filter((child) => child !== null && child !== undefined && typeof child !== "boolean");
+
+	return list.map((child, index) => {
+		if (!indices.includes(index)) {
+			return child;
+		}
+
+		const key = typeof child === "object" ? (child as VNode).key : null;
+
+		return jsx("view", { class: "ruvo-sticky-header", children: child }, key ?? undefined);
+	});
+}
+
 /** 中身が収まらないときにスクロールする。`horizontal` で横向きにする。 */
-export const ScrollView: Component<ViewProps & { horizontal?: boolean }> = (props) => {
-	const { horizontal, ...rest } = props;
+export const ScrollView: Component<ScrollViewProps> = (props) => {
+	const { horizontal, contentContainerStyle, centerContent, stickyHeaderIndices, ...given } =
+		props;
+	const rest = scrollAttributes(given);
+
+	if (stickyHeaderIndices?.length) {
+		rest.children = withSticky(rest.children, stickyHeaderIndices);
+	}
+
+	// 内側の枠は、使うときだけ作る。
+	if (contentContainerStyle !== undefined || centerContent) {
+		rest.children = jsx("view", {
+			class: centerContent ? "ruvo-scroll-content ruvo-center-content" : "ruvo-scroll-content",
+			style: contentContainerStyle,
+			children: rest.children,
+		});
+	}
 
 	return view(horizontal ? "ruvo-scroll-view ruvo-horizontal" : "ruvo-scroll-view", rest);
 };

@@ -32,6 +32,10 @@ import search from "./search.svg";
 - 中の要素には、CSS ファイルのクラスは効きません。
 - 一番外側の `opacity` 属性は、枠線と背景に効きません。`style` に書いてください。
 
+## react-native-svg との違い
+
+要素は小文字（`<svg>`、`<path>`）で書きます。属性の名前は同じです。`Text`、`Image`、`Pattern`、`Filter` と、図形ごとのイベントはありません。
+
 ## 描き方の違い
 
 - Web ではブラウザが描くため、省く機能はありません。

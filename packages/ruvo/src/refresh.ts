@@ -3,8 +3,10 @@ import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps } from "ruvo/jsx-runtime";
 import { Spinner } from "ruvo/controls";
 import { builtinLabel } from "ruvo/locale";
+import { scrollAttributes } from "ruvo/layout";
+import type { ScrollProps } from "ruvo/layout";
 
-export type RefreshViewProps = ElementProps["view"] & {
+export type RefreshViewProps = ElementProps["view"] & ScrollProps & {
 	/** 更新中。上に進行中の表示を出し、次の依頼は受け付けない。 */
 	refreshing: boolean;
 	onRefresh: () => void;
@@ -16,7 +18,9 @@ export const RefreshView: Component<RefreshViewProps> = (props) => {
 	const names = ["ruvo-scroll-view", className ?? given].filter(Boolean).join(" ");
 
 	return jsx("view", {
-		...rest,
+		// 中身が収まっていても、引いて更新できるようにする。
+		alwaysBounceVertical: true,
+		...scrollAttributes(rest),
 		class: names,
 		onRefresh: () => {
 			if (!refreshing) {

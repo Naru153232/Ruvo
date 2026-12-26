@@ -26,7 +26,7 @@ export type TextProps = ElementProps["text"];
 export type ButtonProps = ElementProps["button"];
 export type InputProps = ElementProps["input"];
 export type TextAreaProps = ElementProps["textarea"];
-export type ImageProps = ElementProps["image"];
+export type { ImageBackgroundProps, ImageProps, ImageResizeMode } from "ruvo/image";
 export type ScrollViewProps = ViewProps & { horizontal?: boolean };
 export type {
 	Child,
@@ -34,13 +34,17 @@ export type {
 	Component,
 	ElementHandle,
 	ElementRef,
+	EdgeInsets,
 	ErrorBoundaryProps,
 	FocusEvent,
 	GestureEvent,
 	InputEvent,
 	Key,
 	KeyEvent,
+	LayoutEvent,
+	NativePressEvent,
 	PointerEvent,
+	ResponderProps,
 	Role,
 	ScrollEvent,
 	Style,
@@ -76,5 +80,4 @@ export const Button = "button" as unknown as Component<ElementProps["button"]>;
 export const Input = "input" as unknown as Component<ElementProps["input"]>;
 /** 複数行の入力欄。入力は `onChange` の `event.value` で受け取る。 */
 export const TextArea = "textarea" as unknown as Component<ElementProps["textarea"]>;
-/** 画像。`src` には import した画像を渡し、内容を `alt` で伝える。 */
-export const Image = "image" as unknown as Component<ElementProps["image"]>;
+export { Image, ImageBackground } from "ruvo/image";

@@ -103,6 +103,22 @@ export function createElement(
 	return { type, props: rest, key: key ?? null };
 }
 
+/** React Native の `PressEvent` と同じ名前の値。 */
+export type NativePressEvent = {
+	identifier: number;
+	/** 要素の左上からの位置。 */
+	locationX: number;
+	locationY: number;
+	/** 画面の左上からの位置。 */
+	pageX: number;
+	pageY: number;
+	force: number;
+	timestamp: number;
+	/** 画面に触れているすべての点。Responder の通知だけが持ち、ほかは空。 */
+	touches: ReadonlyArray<Omit<NativePressEvent, "touches" | "changedTouches">>;
+	changedTouches: ReadonlyArray<Omit<NativePressEvent, "touches" | "changedTouches">>;
+};
+
 export type PointerEvent = {
 	type: string;
 	pointerId: number;
@@ -120,6 +136,8 @@ export type PointerEvent = {
 	tiltX: number;
 	tiltY: number;
 	button: number;
+	/** React Native と同じ名前の値。 */
+	readonly nativeEvent: NativePressEvent;
 	stopPropagation(): void;
 	preventDefault(): void;
 };
@@ -134,6 +152,8 @@ export type GestureEvent = {
 	scale: number;
 	/** 始めたときからの角度。時計回りの度。 */
 	rotation: number;
+	/** React Native と同じ名前の値。 */
+	readonly nativeEvent: NativePressEvent;
 	stopPropagation(): void;
 	preventDefault(): void;
 };
@@ -142,6 +162,8 @@ export type ClickEvent = {
 	type: string;
 	x: number;
 	y: number;
+	/** React Native と同じ名前の値。 */
+	readonly nativeEvent: NativePressEvent;
 	stopPropagation(): void;
 	preventDefault(): void;
 };
@@ -172,6 +194,20 @@ export type InputEvent = {
 	preventDefault(): void;
 };
 
+/** 要素を配置した位置と大きさ。`x` と `y` は親の左上から数える。 */
+export type LayoutEvent = {
+	type: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** React Native と同じ名前の値。 */
+	readonly nativeEvent: { layout: { x: number; y: number; width: number; height: number } };
+};
+
+/** 四辺の幅(px)。数を一つだけ書くと四辺に使う。 */
+export type EdgeInsets = number | { top?: number; right?: number; bottom?: number; left?: number };
+
 export type Style = string | Record<string, string | number | null | undefined>;
 
 export type Role =
@@ -199,10 +235,23 @@ export type ElementHandle = {
 	focus(): void;
 	/** この要素にフォーカスがあれば外す。 */
 	blur(): void;
-	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。 */
-	scrollTo(position: { x?: number; y?: number }): void;
+	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。`animated` は滑らかに移る。 */
+	scrollTo(position: { x?: number; y?: number; animated?: boolean }): void;
 	/** スクロールする要素を、下端と右端まで動かす。 */
-	scrollToEnd(): void;
+	scrollToEnd(options?: { animated?: boolean }): void;
+	/** スクロールバーを少しの間出す。 */
+	flashScrollIndicators(): void;
+	/** 親の左上からの位置、大きさ、画面の左上からの位置を調べる。次の配置の後に呼ぶ。 */
+	measure(
+		callback: (x: number, y: number, width: number, height: number, pageX: number, pageY: number) => void,
+	): void;
+	/** 画面の左上からの位置と大きさを調べる。 */
+	measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void;
+	/** ほかの要素の左上からの位置と大きさを調べる。 */
+	measureLayout(
+		relativeTo: ElementHandle,
+		callback: (x: number, y: number, width: number, height: number) => void,
+	): void;
 };
 
 /** `useRef<ElementHandle | null>(null)` の値か、要素を受け取る関数。 */
@@ -231,6 +280,31 @@ type BaseProps = {
 	"aria-valuetext"?: string;
 	"aria-description"?: string;
 	"aria-live"?: "off" | "polite" | "assertive";
+	/** 要素を見分ける名前。`aria-labelledby` や `nextFocusDown` から指し、OS の自動テストにも渡す。 */
+	id?: string;
+	/** `id` の React Native での名前。両方を書くと `id` を使う。 */
+	nativeID?: string;
+	/**
+	 * 触れる操作の届き方。`none` は自分も中も受け取らず、後ろの要素へ通す。`box-none` は自分だけ、
+	 * `box-only` は中の要素だけが受け取らない。省略すると `auto`。
+	 */
+	pointerEvents?: "auto" | "none" | "box-none" | "box-only";
+	/** 触れられる範囲を、見た目の外側へ広げる幅(px)。 */
+	hitSlop?: EdgeInsets;
+	/** 押したまま指がずれても、離したときにクリックにする外側の幅(px)。省略すると 0。 */
+	pressRetentionOffset?: EdgeInsets;
+	/** 長押しと判断するまでの時間(ミリ秒)。省略すると 500。中の要素にも効く。 */
+	delayLongPress?: number;
+	/** キーボードでフォーカスを移せるか。省略すると、ボタンや入力欄など操作できる要素だけ移せる。 */
+	focusable?: boolean;
+	/** `0` は `focusable`、`-1` は `focusable={false}` と同じ。 */
+	tabIndex?: 0 | -1;
+	/** 矢印キーと Tab で次に移る要素の `id`。 */
+	nextFocusDown?: string;
+	nextFocusUp?: string;
+	nextFocusLeft?: string;
+	nextFocusRight?: string;
+	nextFocusForward?: string;
 	/** 操作を止める。子の要素も操作できなくなる。 */
 	disabled?: boolean;
 	/**
@@ -249,6 +323,23 @@ type BaseProps = {
 	onPress?: (event: ClickEvent) => void;
 	onClick?: (event: ClickEvent) => void;
 	onLongPress?: (event: ClickEvent) => void;
+	/** 押し始めた。無効な要素とスクロールを止めた指では呼ばない。 */
+	onPressIn?: (event: PointerEvent) => void;
+	/** 離したか、スクロールなどで押す操作が取り消された。 */
+	onPressOut?: (event: PointerEvent) => void;
+	/** マウスが要素の上に入ったときと、外へ出たとき。中の要素へ移っても呼ばない。 */
+	onPointerEnter?: (event: PointerEvent) => void;
+	onPointerLeave?: (event: PointerEvent) => void;
+	/** `onPointerEnter` と `onPointerLeave` の React Native での名前。 */
+	onHoverIn?: (event: PointerEvent) => void;
+	onHoverOut?: (event: PointerEvent) => void;
+	/** 指かペンの操作だけで呼ぶ。マウスも受け取るときは `onPointerDown` などを使う。 */
+	onTouchStart?: (event: PointerEvent) => void;
+	onTouchMove?: (event: PointerEvent) => void;
+	onTouchEnd?: (event: PointerEvent) => void;
+	onTouchCancel?: (event: PointerEvent) => void;
+	/** 配置した位置か大きさが変わるたびに呼ぶ。最初の配置でも呼ぶ。 */
+	onLayout?: (event: LayoutEvent) => void;
 	/** 右クリック、指の長押し、メニューのキー。使ったら `preventDefault` を呼ぶ。 */
 	onContextMenu?: (event: ClickEvent) => void;
 	onPointerDown?: (event: PointerEvent) => void;
@@ -266,6 +357,31 @@ type BaseProps = {
 	onScroll?: (event: ScrollEvent) => void;
 	/** 上端より下へ引いて離した。引くと跳ね返る環境だけで届く。 */
 	onRefresh?: () => void;
+} & ResponderProps;
+
+/**
+ * 指の操作をどの要素が受け持つかを決める。受け持つ間、その指ではスクロールしない。
+ * `true` を返した要素が受け持ち、`Capture` は外側の要素から先に尋ねる。
+ */
+export type ResponderProps = {
+	onStartShouldSetResponder?: (event: PointerEvent) => boolean;
+	onStartShouldSetResponderCapture?: (event: PointerEvent) => boolean;
+	onMoveShouldSetResponder?: (event: PointerEvent) => boolean;
+	onMoveShouldSetResponderCapture?: (event: PointerEvent) => boolean;
+	/** 受け持ち始めた。 */
+	onResponderGrant?: (event: PointerEvent) => void;
+	/** ほかの要素が受け持っていて、譲らなかった。 */
+	onResponderReject?: (event: PointerEvent) => void;
+	/** 受け持つ間に、指が触れた、動いた、離れた。 */
+	onResponderStart?: (event: PointerEvent) => void;
+	onResponderMove?: (event: PointerEvent) => void;
+	onResponderEnd?: (event: PointerEvent) => void;
+	/** すべての指が離れた。 */
+	onResponderRelease?: (event: PointerEvent) => void;
+	/** ほかの要素か OS に操作を取られた。 */
+	onResponderTerminate?: (event: PointerEvent) => void;
+	/** ほかの要素が受け持とうとしている。`false` を返すと譲らない。省略すると譲る。 */
+	onResponderTerminationRequest?: (event: PointerEvent) => boolean;
 };
 
 /** 入力欄の制限と、表示したときの動き。 */

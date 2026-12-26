@@ -1,32 +1,66 @@
-# 読み込み中の形(Skeleton)
+# Skeleton
 
-内容が出る前に、同じ形の面を点滅させて示します。
+内容が出る前に、同じ形の面を点滅させて示します。読み上げの対象外なので、読み込み中と伝える必要がある場面では `Spinner` に `aria-label` を付けます。
 
 ```tsx
-import { Skeleton, Suspense, Text, View, createResource } from "ruvo";
+import { Skeleton } from "ruvo";
 
-const article = createResource(async () => "本文");
-
-function Body() {
-	return <Text>{article.read()}</Text>;
-}
-
-export default function App() {
-	return (
-		<View aria-label="記事">
-			<Suspense fallback={<Skeleton lines={3} />}>
-				<Body />
-			</Suspense>
-			<Skeleton width={48} height={48} radius={24} />
-		</View>
-	);
-}
+<Skeleton lines={3} />;
+<Skeleton width={48} height={48} radius={24} />;
 ```
 
-| 属性 | 意味 |
-|---|---|
-| `width` `height` | 大きさ。数値は px。高さの省略時は 16 |
-| `radius` | 角の丸み。丸は大きさの半分 |
-| `lines` | 文字の行のように並べる本数。最後は短くする |
+[View の props](view-text-button.md) も使えます。
 
-`class` と `style` で色を変えられます。読み上げの対象外なので、読み込み中と伝える必要がある場面では `Spinner` に `aria-label` を付けます。
+## Props
+
+### `animated`
+
+`false` で点滅を止めます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
+
+### `color`
+
+面の色。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `height`
+
+1本の高さ。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number \| string` | `16` | すべて |
+
+### `lines`
+
+文字の行のように並べる本数。最後は短くします。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `1` | すべて |
+
+### `radius`
+
+角の丸み(px)。丸は大きさの半分。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | なし | すべて |
+
+### `width`
+
+横幅。数値は px。省略すると親の幅。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number \| string` | なし | すべて |
+
+## React Native との違い
+
+React Native には同じ部品がありません。`Suspense` の `fallback` にも使えます([Suspense](suspense.md))。

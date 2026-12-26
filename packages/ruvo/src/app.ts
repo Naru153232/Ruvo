@@ -1,7 +1,9 @@
 // Engine とのつなぎ: 接続、イベント、viewport、render の入口。
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component } from "ruvo/jsx-runtime";
+import { nativeEvent } from "ruvo/native-event";
 import { flush, recheck } from "ruvo/render";
+import { respond } from "ruvo/responder";
 import { batch, runtime } from "ruvo/runtime";
 import type { AppEvent, Engine, Instance, Viewport } from "ruvo/runtime";
 import { useEffect, useState } from "ruvo/state";
@@ -144,11 +146,47 @@ function pathTo(id: number, instance: Instance): HostInstance[] | null {
 	return null;
 }
 
+/** 番号の要素を返す。画面になければ `null`。 */
+function find(id: number): HostInstance | null {
+	return (runtime.tree && pathTo(id, runtime.tree)?.[0]) ?? null;
+}
+
 /** 利用者の操作として、端末の操作を一度だけ許すイベント。 */
 const PRESSES: readonly string[] = ["click", "longpress", "contextmenu"];
 
 /** 押し続けている間に届き、ハンドラーが動いたら続くクリックを止めるイベント。 */
 const HOLDS: readonly string[] = ["longpress", "contextmenu"];
+
+/** 親に伝えないイベント。 */
+const DIRECT: readonly string[] = [
+	"error", "layout", "load", "pointerenter", "pointerleave",
+];
+
+/** ポインターのイベントと、指だけに届ける React Native の名前。 */
+const TOUCHES: Readonly<Record<string, string>> = {
+	pointercancel: "ontouchcancel",
+	pointerdown: "ontouchstart",
+	pointermove: "ontouchmove",
+	pointerup: "ontouchend",
+};
+
+/** 一つのイベントに複数の名前があるもの。先の名前があれば、後の名前は呼ばない。 */
+const NAMES: Readonly<Record<string, readonly string[]>> = {
+	click: ["onpress", "onclick"],
+	input: ["onchange", "oninput"],
+	pointerenter: ["onpointerenter", "onhoverin"],
+	pointerleave: ["onpointerleave", "onhoverout"],
+};
+
+/** 要素の属性から、イベントを受け取る関数の名前を探す。大文字と小文字は区別しない。 */
+function handlerOf(props: Record<string, any>, wanted: readonly string[]): string | undefined {
+	const names = Object.keys(props);
+
+	return wanted
+		// `onChange={undefined}` があっても、もう一方の名前を呼ぶ。
+		.map((w) => names.find((key) => key.toLowerCase() === w && props[key]))
+		.find(Boolean);
+}
 
 /**
  * Engine のイベントをアプリか要素のハンドラーへ配る。
@@ -214,8 +252,16 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 			return;
 		}
 
-		// 画像の読み込みの結果は、親に伝えない。
-		if (type === "load" || type === "error") {
+		// `ref` の `measure` への答え。
+		if (type === "measured") {
+			const answer = runtime.measuring?.get(payload.token);
+
+			runtime.measuring?.delete(payload.token);
+			answer?.(payload);
+			return;
+		}
+
+		if (DIRECT.includes(type)) {
 			path = path.slice(0, 1);
 		}
 
@@ -226,31 +272,46 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 
 		let stopped = false;
 		const stopPropagation = () => void (stopped = true);
-		const event = { ...payload, type, stopPropagation, preventDefault };
+		const event = {
+			...payload,
+			type,
+			stopPropagation,
+			preventDefault,
+			/** React Native と同じ名前の値。読んだときだけ作る。 */
+			get nativeEvent() {
+				return nativeEvent(type, this);
+			},
+		};
 		// `onPress` はクリックとタップの共通名。入力は `onChange` で、`onInput` も受け付ける。
-		const wanted = type === "click"
-			? ["onpress", "onclick"]
-			: type === "input" ? ["onchange", "oninput"] : [`on${type}`];
+		const wanted = [NAMES[type] ?? [`on${type}`]];
+
+		if (TOUCHES[type] && payload?.pointerType !== "mouse") {
+			wanted.push([TOUCHES[type]]);
+		}
+
 		const previous = runtime.gesture;
 
 		runtime.gesture = PRESSES.includes(type) ? {} : undefined;
 
 		try {
 			for (const element of path) {
-				const names = Object.keys(element.props);
-				const name = wanted
-					// `onChange={undefined}` があっても、もう一方の名前を呼ぶ。
-					.map((w) => names.find((key) => key.toLowerCase() === w && element.props[key]))
-					.find(Boolean);
+				for (const names of wanted) {
+					const name = handlerOf(element.props, names);
 
-				if (name) {
-					heard = HOLDS.includes(type);
-					element.props[name]?.(event);
+					if (name) {
+						heard = HOLDS.includes(type);
+						element.props[name]?.(event);
+					}
 				}
 
 				if (stopped) {
 					break;
 				}
+			}
+
+			// 受け持つ要素があれば、Engine はこの指でスクロールを始めない。
+			if (TOUCHES[type] && respond(event, path, find)) {
+				handled = true;
 			}
 		} finally {
 			runtime.gesture = previous;

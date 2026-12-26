@@ -26,6 +26,8 @@ export default function App() {
 
 上端より下へ引いて離すと `onRefresh` が届きます。
 
+[ScrollView](scroll-view.md) のスクロールの props も使えます。中身が収まっていても引けます。
+
 ## 制限
 
 - 端より先へ引ける環境(iOS、macOS、Android)だけで届きます。Web と「動きを減らす」設定では届かないので、更新ボタンも用意してください。

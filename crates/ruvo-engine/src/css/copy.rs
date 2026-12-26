@@ -253,6 +253,7 @@ fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 		"text-overflow" => ellipsis;
 		"line-clamp" | "-webkit-line-clamp" => line_clamp;
 		"object-fit" => object_fit;
+		"tint-color" => tint_color;
 	})
 }
 

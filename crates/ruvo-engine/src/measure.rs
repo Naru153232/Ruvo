@@ -2,14 +2,15 @@
 //!
 //! `data-ruvo-measure` を持つ要素は、配置した大きさが変わると `measure` で通知する。
 //! `data-ruvo-anchor`(`x` か `y`)を持つスクロール要素は、見えている先頭の行を同じ位置に残す。
-//! SDK の VirtualList が使う。
+//! SDK の VirtualList が使う。`onLayout` を持つ要素には、位置と大きさを `layout` で通知する。
 
 use std::collections::HashMap;
 
-use ruvo_platform::{JsEngine, NodeId, Platform, TextSystem};
+use ruvo_platform::{JsEngine, NodeId, Platform, Rect, TextSystem};
 use serde_json::{Value, json};
 
 use crate::engine::Engine;
+use crate::input;
 use crate::overflow::starts_at_end;
 use crate::tree::{Content, Node, Tree};
 
@@ -17,6 +18,9 @@ use crate::tree::{Content, Node, Tree};
 #[derive(Default)]
 pub(crate) struct Measures {
 	reported: HashMap<NodeId, (f32, f32)>,
+	/// `onLayout` で最後に知らせた、親の左上からの位置と大きさ。
+	layouts: HashMap<NodeId, Rect>,
+	moved: Vec<NodeId>,
 	sizes: Vec<NodeId>,
 	scrolls: Vec<NodeId>,
 }
@@ -24,7 +28,7 @@ pub(crate) struct Measures {
 impl Measures {
 	/// まだ送っていない通知があるかを返す。
 	pub(crate) fn is_pending(&self) -> bool {
-		!self.sizes.is_empty() || !self.scrolls.is_empty()
+		!self.sizes.is_empty() || !self.moved.is_empty() || !self.scrolls.is_empty()
 	}
 }
 
@@ -169,6 +173,27 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.measures.sizes.push(id);
 			}
 		}
+
+		let listeners = &self.tree.layout_listeners;
+
+		self.measures.layouts.retain(|id, _| listeners.contains(id));
+
+		for &id in listeners {
+			// まだ画面につないでいない要素と、隠した要素は配置されない。
+			let Some(node) = nodes.get(&id).filter(|node| node.styled) else {
+				continue;
+			};
+
+			if !input::is_laid_out(&self.tree, id) {
+				continue;
+			}
+
+			let rect = node.layout.rect;
+
+			if self.measures.layouts.insert(id, rect) != Some(rect) {
+				self.measures.moved.push(id);
+			}
+		}
 	}
 
 	/// 行の大きさ、直したスクロール位置の順に SDK へ知らせる。
@@ -190,6 +215,25 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				id,
 				"measure",
 				json!({ "width": rect.width, "height": rect.height }),
+			);
+		}
+
+		for id in std::mem::take(&mut self.measures.moved) {
+			// 前の通知を受けたアプリが、消していることがある。
+			let Some(node) = self.tree.get(id) else {
+				continue;
+			};
+			let rect = node.layout.rect;
+
+			self.emit(
+				id,
+				"layout",
+				json!({
+					"x": rect.x,
+					"y": rect.y,
+					"width": rect.width,
+					"height": rect.height,
+				}),
 			);
 		}
 

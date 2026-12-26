@@ -449,6 +449,8 @@ pub struct PaintStyle {
 	/// `line-clamp` の行数と、切った行の末尾に「…」を付けるか。
 	pub line_clamp: Option<(u32, bool)>,
 	pub object_fit: ObjectFit,
+	/// 画像の透けていない部分を塗る色。`None` は画像の色のまま。
+	pub tint_color: Option<Color>,
 }
 
 /// グラデーション。
@@ -698,6 +700,7 @@ impl Default for PaintStyle {
 			ellipsis: false,
 			line_clamp: None,
 			object_fit: ObjectFit::Fill,
+			tint_color: None,
 		}
 	}
 }
