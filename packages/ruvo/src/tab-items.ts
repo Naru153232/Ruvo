@@ -1,4 +1,5 @@
 // タブの部品 (Tab、BottomTab) が共有する、項目の読み取りと選択中の内容の表示。
+import { message } from "ruvo/messages";
 import { Fragment, jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, VNode } from "ruvo/jsx-runtime";
 import { useState } from "ruvo/state";
@@ -102,7 +103,7 @@ export function collectTabs(children: Child, item: Component<TabItemProps>): { e
 		const id = name ?? merged.title;
 
 		if (id === undefined) {
-			throw new Error("ruvo: タブの項目には name か title が必要です");
+			throw new Error(message("tabs.name"));
 		}
 
 		entries.push({ ...merged, name: id, component, content });

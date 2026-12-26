@@ -47,8 +47,8 @@ export class Images {
 	 * @param {string} source 画像の場所
 	 */
 	load(id, source) {
-		const message = source.startsWith("blob:") ? "一時画像を読み込めません"
-			: `画像を読み込めません: ${source}`;
+		const message = source.startsWith("blob:") ? (navigator.language.startsWith("ja") ? "一時画像を読み込めません" : "Cannot load the temporary image")
+			: (navigator.language.startsWith("ja") ? `画像を読み込めません: ${source}` : `Cannot load the image: ${source}`);
 
 		return this.decode(id, source, message);
 	}
@@ -62,7 +62,7 @@ export class Images {
 	async loadData(id, bytes) {
 		const url = URL.createObjectURL(new Blob([bytes], { type: imageType(bytes) }));
 
-		await this.decode(id, url, "このブラウザでは読めない形式か、壊れたファイルです");
+		await this.decode(id, url, (navigator.language.startsWith("ja") ? "このブラウザでは読めない形式か、壊れたファイルです" : "The browser cannot read this format, or the file is broken"));
 		URL.revokeObjectURL(url);
 	}
 

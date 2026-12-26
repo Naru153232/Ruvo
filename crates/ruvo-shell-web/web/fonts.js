@@ -22,7 +22,7 @@ export class Fonts {
 		const context = document.createElement("canvas").getContext("2d");
 
 		if (!context) {
-			throw new Error("このブラウザでは Canvas 2D を使えません");
+			throw new Error((navigator.language.startsWith("ja") ? "このブラウザでは Canvas 2D を使えません" : "Canvas 2D is not available in this browser"));
 		}
 
 		this.context = context;
@@ -56,7 +56,7 @@ export class Fonts {
 
 		if (face.status === "error") {
 			face.loaded.catch((error) => {
-				console.error(`フォントを読み込めません: ${family}: ${error}`);
+				console.error((navigator.language.startsWith("ja") ? `フォントを読み込めません: ${family}: ${error}` : `Cannot load the font: ${family}: ${error}`));
 			});
 			return false;
 		}
@@ -74,7 +74,7 @@ export class Fonts {
 		// すぐに使えるかはブラウザによる。後から準備が終わったら測り直す。
 		if (face.status !== "loaded") {
 			face.load().then(this.onLoad, (error) => {
-				console.error(`フォントを読み込めません: ${family}: ${error}`);
+				console.error((navigator.language.startsWith("ja") ? `フォントを読み込めません: ${family}: ${error}` : `Cannot load the font: ${family}: ${error}`));
 			});
 		}
 

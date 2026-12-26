@@ -7,6 +7,7 @@
 //! OS は、ウィンドウの操作の途中でもメッセージを届けることがある。Engine の処理中に OS を動かすと
 //! Engine を二重に借用してしまうため、値を返す必要のある操作だけをその場で行う。
 
+use ruvo_platform::msg;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -319,7 +320,7 @@ impl Platform for DesktopPlatform {
 
 	/// `import` していない画像は、まだ読み込めないことを返す。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
-		let reason = format!("{} では、import した画像だけを表示できます", self.os.name());
+		let reason = msg!("image.only_import", self.os.name());
 
 		self.requests.borrow_mut().images.push((id, Err(reason)));
 	}

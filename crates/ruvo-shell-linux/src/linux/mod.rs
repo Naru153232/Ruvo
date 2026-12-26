@@ -7,6 +7,7 @@
 //! ウィンドウ、Engine、JS はすべてメインスレッドで動く。開発サーバーとの通信、読み上げ、
 //! デスクトップの設定の監視だけが別のスレッドにあり、[`Signal`] を送ってイベントループを起こす。
 
+use ruvo_platform::msg;
 mod accessibility;
 mod app;
 mod canvas;
@@ -68,9 +69,7 @@ pub fn run() -> ExitCode {
 fn start() -> Result<(), String> {
 	let events = EventLoop::<Signal>::with_user_event()
 		.build()
-		.map_err(|error| {
-			format!("画面に接続できません（WAYLAND_DISPLAY か DISPLAY が必要です）: {error}")
-		})?;
+		.map_err(|error| msg!("screen.connect", error))?;
 	let mut app = App::new(events.create_proxy())?;
 
 	settings::watch(events.create_proxy());
@@ -87,6 +86,6 @@ fn start() -> Result<(), String> {
 
 	events
 		.run_app(&mut app)
-		.map_err(|error| format!("イベントループが止まりました: {error}"))?;
+		.map_err(|error| msg!("loop.stopped", error))?;
 	app.finish()
 }

@@ -14,6 +14,8 @@
 //! `rev` のないエラーは、イベント処理中の例外など、更新が原因ではないものを表す。
 //! [`EngineMessage::Log`] は開発中の記録で、返事は要らない。同梱版は接続を持たないので送らない。
 
+pub mod message;
+
 use std::fmt;
 
 use serde::{Deserialize, Serialize};

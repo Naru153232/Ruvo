@@ -6,6 +6,7 @@
 //! - 画面の更新に合わせた描画の準備
 //! - Engine と通信の終了
 
+use ruvo_platform::msg;
 #[cfg(feature = "development")]
 use std::rc::Rc;
 #[cfg(feature = "development")]
@@ -34,7 +35,7 @@ impl HostView {
 	/// Engine を作り、開発時だけサーバーにつなぐ。ウィンドウに入れてから一度だけ呼ぶ。
 	pub fn start(&self) {
 		let Some(viewport) = self.read_viewport() else {
-			eprintln!("[error] ウィンドウの大きさを読めません");
+			eprintln!("[error] {}", msg!("window.size"));
 			return;
 		};
 
@@ -82,7 +83,7 @@ impl HostView {
 				}
 			}
 			Err(error) => {
-				let message = format!("Engineを起動できません: {}", error.message);
+				let message = msg!("engine.start", error.message);
 
 				eprintln!("[error] {message}");
 				self.show_status(Some(&message));
@@ -138,7 +139,7 @@ impl HostView {
 	fn connect(&self) -> Result<DevLink, String> {
 		let config = DevConfig::from_env().map_err(|e| e.to_string())?;
 
-		self.show_status(Some("開発サーバーに接続しています…"));
+		self.show_status(Some(msg!("dev.connecting")));
 		// 別スレッドには弱参照だけを渡し、使うのも解放するのもメインスレッドに限る。
 		let view = Weak::from_retained(&self.retain());
 		let view = Arc::new(MainThreadBound::new(view, self.mtm()));
@@ -154,14 +155,14 @@ impl HostView {
 				}
 			});
 		})
-		.map_err(|e| format!("通信を始められません: {e}"))
+		.map_err(|e| msg!("net.start_ios", e))
 	}
 
 	/// 接続の状態と、届いたメッセージを処理する。
 	#[cfg(feature = "development")]
 	fn link_event(&self, event: LinkEvent) {
 		match event {
-			LinkEvent::Connected => self.show_status(Some("最初の画面を待っています…")),
+			LinkEvent::Connected => self.show_status(Some(msg!("dev.waiting"))),
 			LinkEvent::Message(json) => {
 				self.drive(|host| host.receive(&json));
 
@@ -172,8 +173,8 @@ impl HostView {
 			}
 			// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
 			LinkEvent::Disconnected(reason) => {
-				eprintln!("[warn] 開発サーバーと切れました: {reason}");
-				self.show_status(Some("開発サーバーに接続できません。再接続を待っています…"));
+				eprintln!("[warn] {}", msg!("dev.disconnected", reason));
+				self.show_status(Some(msg!("dev.retrying")));
 			}
 		}
 	}

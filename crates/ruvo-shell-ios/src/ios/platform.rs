@@ -7,6 +7,7 @@
 //! UIKit はキーボードを出す途中などに、入力中の文字を同期で読み返す。Engine の処理中に
 //! UIKit を動かすと Engine を二重に借用してしまうため、必ず後から反映する。
 
+use ruvo_platform::msg;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
@@ -558,7 +559,7 @@ impl Platform for IosPlatform {
 
 	/// アプリに含まれない画像を断る。
 	fn load_image(&mut self, id: ImageId, source: &str) {
-		let result = Err(format!("{source}: 画像は import して使ってください"));
+		let result = Err(msg!("image.use_import", source));
 
 		self.requests.borrow_mut().images.push((id, result));
 	}

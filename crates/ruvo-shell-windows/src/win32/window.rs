@@ -7,6 +7,7 @@
 //!
 //! イベントの作り方は pointer.rs と keyboard.rs、Engine の依頼の反映は requests.rs に分けている。
 
+use ruvo_platform::msg;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::c_void;
 use std::rc::Rc;
@@ -420,7 +421,7 @@ pub fn open() -> Result<(), String> {
 	let window = Rc::new(Window::new());
 	let created = create(&window, application.name());
 
-	created.map_err(|error| format!("ウィンドウを作れません: {error}"))?;
+	created.map_err(|error| msg!("window.create", error))?;
 	window.title.replace(application.name().to_owned());
 	// UI Automation は、最初の問い合わせより前に用意しておく必要がある。
 	let _ = window

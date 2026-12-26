@@ -32,6 +32,8 @@ mod storage;
 mod text;
 mod window;
 
+pub use ruvo_protocol::{message, msg};
+
 pub use camera::*;
 pub use device::*;
 pub use event::*;

@@ -6,6 +6,7 @@
 //!
 //! UIKit、Engine、JS はすべてメインスレッドで動く。例外は、開発サーバーとの通信と画像の展開だけ。
 
+use ruvo_platform::msg;
 mod accessibility;
 mod app;
 mod back;
@@ -46,7 +47,7 @@ use ruvo_render_apple as surface;
 pub fn run() {
 	abort_on_panic();
 	let Some(mtm) = MainThreadMarker::new() else {
-		eprintln!("ruvo: メインスレッド以外からは起動できません");
+		eprintln!("{}", msg!("thread.main_only"));
 		return;
 	};
 	let delegate = NSString::from_class(app::AppDelegate::class());

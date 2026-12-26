@@ -4,6 +4,7 @@
 //! - Wayland と X11 の共有メモリの面の用意
 //! - RGBA の画素から、画面の形式への変換
 
+use ruvo_platform::msg;
 use std::num::NonZeroU32;
 use std::rc::Rc;
 
@@ -35,7 +36,7 @@ impl Canvas {
 			self.surface = None;
 		}
 
-		result.map_err(|error| format!("画面を表示できません（{width}x{height}）: {error}"))
+		result.map_err(|error| msg!("screen.show_size_error", width, height, error))
 	}
 
 	/// 面の大きさを合わせ、画素を写して表示する。

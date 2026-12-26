@@ -4,6 +4,7 @@
 //! fontconfig、WindowsではDirectWriteの一覧から探す。[`TextSystem::register_font`] で足した
 //! フォントは、名前で選べるほか、OSのフォントにない文字を表示する候補にもなる。
 
+use ruvo_platform::msg;
 mod result;
 
 use std::borrow::Cow;
@@ -418,7 +419,7 @@ impl TextSystem for ParleyText {
 		let added = collection.register_fonts(Blob::from(bytes), None);
 
 		if added.is_empty() {
-			return Err("フォントとして読めません".to_owned());
+			return Err(msg!("font.unreadable").to_owned());
 		}
 
 		let families: Vec<_> = added.iter().map(|(family, _)| *family).collect();

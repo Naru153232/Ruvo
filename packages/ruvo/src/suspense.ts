@@ -1,4 +1,5 @@
 // ruvo/suspense。部品の遅延読み込みと、Suspense で待てる読み込み結果の保存。
+import { message } from "ruvo/messages";
 import { untracked } from "ruvo/reactive";
 import { jsx, Suspended } from "ruvo/jsx-runtime";
 import type { Component } from "ruvo/jsx-runtime";
@@ -29,7 +30,7 @@ export function lazy<P extends object = {}>(
 			.then(
 				(module) => {
 					if (typeof module.default !== "function") {
-						throw new Error("ruvo: lazy() のモジュールには default export の部品が必要です");
+						throw new Error(message("suspense.lazy"));
 					}
 
 					status.value = { component: module.default };

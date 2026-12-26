@@ -9,6 +9,13 @@
  * EngineとJSのやり取りは、どのJSエンジンでも使えるように文字列だけで行う。JSが残した結果は
  * ためておき、Engineが `drain` でまとめて受け取る。
  */
+// 表示する文。Rust が端末の言語の表を `__ruvoMessages` に入れる。
+globalThis.__ruvoMessage = (id, ...values) => {
+	let index = 0;
+
+	return (globalThis.__ruvoMessages?.[id] ?? id).replace(/\{\}/g, () => String(values[index++] ?? ""));
+};
+
 function installRuvoRuntime(provideModules) {
 	const global = globalThis;
 
@@ -78,7 +85,7 @@ function installRuvoRuntime(provideModules) {
 		const record = modules.get(id);
 
 		if (!record) {
-			throw new Error(`モジュールが見つかりません: ${id}`);
+			throw new Error(__ruvoMessage("js.module_not_found", id));
 		}
 
 		if ("error" in record) {
@@ -99,7 +106,7 @@ function installRuvoRuntime(provideModules) {
 		function loadLater(next) {
 			return Promise.resolve().then(() => {
 				if (modules.get(id) !== record || "error" in record) {
-					throw new Error(`呼び出し元のモジュールは無効です: ${id}`);
+					throw new Error(__ruvoMessage("js.invalid_importer", id));
 				}
 
 				return requireModule(next);
@@ -196,7 +203,7 @@ function installRuvoRuntime(provideModules) {
 		}
 
 		if (count === MAX_LOGS) {
-			output.logs.push(["warn", "ログが多すぎるため、一部を省略しました"]);
+			output.logs.push(["warn", __ruvoMessage("js.logs_dropped")]);
 			return;
 		}
 
@@ -206,7 +213,7 @@ function installRuvoRuntime(provideModules) {
 			// 文字の途中で切ると、Engineが読めない文字列になる。
 			const head = text.slice(0, MAX_LOG_LENGTH).replace(/[\uD800-\uDBFF]$/, "");
 
-			text = `${head}…（残り ${text.length - head.length} 文字を省略）`;
+			text = __ruvoMessage("js.log_truncated", head, text.length - head.length);
 		}
 
 		output.logs.push([level, text]);

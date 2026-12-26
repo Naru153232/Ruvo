@@ -84,9 +84,9 @@ function findBinary() {
 function explain() {
 	console.error(
 		[
-			"Ruvo の CLI 本体が見つかりません。",
-			"Ruvo のソースで `cargo install --locked --path crates/ruvo-cli` を実行するか、",
-			"RUVO_BIN に本体の場所を指定してください。",
+			japanese() ? "Ruvo の CLI 本体が見つかりません。" : "The Ruvo CLI binary was not found.",
+			japanese() ? "Ruvo のソースで `cargo install --locked --path crates/ruvo-cli` を実行するか、" : "Run `cargo install --locked --path crates/ruvo-cli` in the Ruvo source,",
+			japanese() ? "RUVO_BIN に本体の場所を指定してください。" : "or set RUVO_BIN to the location of the binary.",
 		].join("\n"),
 	);
 }
