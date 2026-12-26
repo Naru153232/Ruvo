@@ -208,12 +208,39 @@ fn save(args: &Value) -> Result<Value, DeviceError> {
 	Err(DeviceError::Io)
 }
 
-/// 「ピクチャ」フォルダ。Linux は XDG の設定があれば、その場所にする。
+/// 「ピクチャ」フォルダ。OneDrive などに移されていれば、その場所になる。
+#[cfg(windows)]
 fn pictures() -> Option<PathBuf> {
-	if cfg!(windows) {
-		return std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("Pictures"));
-	}
+	use std::os::windows::ffi::OsStringExt;
 
+	use windows_sys::Win32::System::Com::CoTaskMemFree;
+	use windows_sys::Win32::UI::Shell::{FOLDERID_Pictures, SHGetKnownFolderPath};
+
+	let mut text = std::ptr::null_mut();
+	// SAFETY: 引数は有効な番号と書き込み先で、利用者は今のプロセスの持ち主。
+	let status =
+		unsafe { SHGetKnownFolderPath(&FOLDERID_Pictures, 0, std::ptr::null_mut(), &mut text) };
+	let path = (status >= 0 && !text.is_null()).then(|| {
+		let mut length = 0;
+
+		// SAFETY: 成功した文字列は NUL で終わるので、そこまでを読む。
+		unsafe {
+			while *text.add(length) != 0 {
+				length += 1;
+			}
+
+			std::ffi::OsString::from_wide(std::slice::from_raw_parts(text, length)).into()
+		}
+	});
+
+	// SAFETY: OS が確保した領域は、失敗しても一度だけ返す。null も渡せる。
+	unsafe { CoTaskMemFree(text.cast()) };
+	path
+}
+
+/// 「ピクチャ」フォルダ。XDG の設定があれば、その場所にする。
+#[cfg(not(windows))]
+fn pictures() -> Option<PathBuf> {
 	let home = PathBuf::from(std::env::var_os("HOME")?);
 	let config =
 		std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from);
