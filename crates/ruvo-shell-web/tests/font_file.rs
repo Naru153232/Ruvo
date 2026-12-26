@@ -306,3 +306,14 @@ fn keeps_accepted_faces() {
 	assert_eq!(*added.borrow(), ["Mincho", "Gothic"]);
 	assert!(text.register_font(broken).is_err());
 }
+
+/// 空の素材は不正なファイルであり、ブラウザからの完了通知と区別する。
+#[test]
+fn empty_asset_is_not_a_ready_notification() {
+	let added = Rc::new(RefCell::new(Vec::new()));
+	let mut text = BrowserText::new(Recorder(added.clone()));
+
+	assert!(text.register_font_asset(1, Default::default()).is_err());
+	assert!(text.register_font(Vec::new()).unwrap().is_empty());
+	assert!(added.borrow().is_empty());
+}
