@@ -439,6 +439,47 @@ textarea:focus {
 	background-color: #ffffff;
 }
 
+/* animationType。開くときだけ動かす。 */
+.ruvo-animate-fade {
+	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+.ruvo-animate-slide > .ruvo-panel {
+	animation: ruvo-slide-up 0.25s ease-out;
+}
+
+.ruvo-animate-slide > .ruvo-drawer-panel {
+	animation: ruvo-slide-right 0.25s ease-out;
+}
+
+.ruvo-animate-slide > .ruvo-drawer-right-panel {
+	animation: ruvo-slide-left 0.25s ease-out;
+}
+
+@keyframes ruvo-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes ruvo-slide-up {
+	from {
+		transform: translateY(100%);
+	}
+}
+
+@keyframes ruvo-slide-right {
+	from {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ruvo-slide-left {
+	from {
+		transform: translateX(100%);
+	}
+}
+
 .ruvo-modal-panel {
 	flex-grow: 1;
 	padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
