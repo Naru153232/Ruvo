@@ -26,6 +26,8 @@ jobs:
           node-version: "22.24.0"
       # 版と対象は rust-toolchain.toml で指定する。
       - run: rustup toolchain install
+      # 文字の描画 (fontconfig) をビルドするための開発用ファイル。
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev
       - run: npm ci --prefix packages/ruvo
       - run: sh scripts/verify.sh
   linux-desktop:
@@ -42,7 +44,7 @@ jobs:
       - run: rustup toolchain install
       - run: |
           sudo apt-get update
-          sudo apt-get install -y libwayland-dev libxkbcommon-dev libdbus-1-dev
+          sudo apt-get install -y libfontconfig1-dev libwayland-dev libxkbcommon-dev libdbus-1-dev
       - run: npm ci --prefix packages/ruvo
       - run: node --experimental-strip-types scripts/verify-desktop-services.ts
       - run: node --experimental-strip-types scripts/verify-photos-hosts.ts
