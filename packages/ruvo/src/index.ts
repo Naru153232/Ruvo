@@ -51,6 +51,8 @@ export type {
 	TabsProps,
 	TimePickerProps,
 } from "ruvo/picker";
+export { GlassPanel } from "ruvo/glass-panel";
+export type { GlassPanelProps } from "ruvo/glass-panel";
 export { VirtualList } from "ruvo/list";
 export type { VirtualListProps } from "ruvo/list";
 export { createForm } from "ruvo/form";

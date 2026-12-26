@@ -13,7 +13,8 @@ const MAX_ARGS = 64 * 1024;
 /** ホストが知らせる、使える機能の名前。 */
 export type NativeModuleName =
 	| "contacts" | "calendar" | "photos" | "motion" | "liveActivities" | "purchases" | "review"
-	| "system" | "background" | "push" | "tabBar" | "windows";
+	| "system" | "background" | "push" | "tabBar" | "glassPanel"
+	| "windows";
 
 /** 続けて届く値。module と name で種類を見分ける。 */
 export type NativeEvent<T = unknown> = { module: NativeModuleName; name: string; data: T };
