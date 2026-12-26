@@ -118,7 +118,7 @@ impl Converter {
 				self.report_spread(gradient.spread_method());
 
 				if gradient.fx() != gradient.cx() || gradient.fy() != gradient.cy() {
-					self.skip("radialGradient の fx、fy");
+					self.skip("radialGradient fx, fy");
 				}
 
 				let radius = gradient.r().get();

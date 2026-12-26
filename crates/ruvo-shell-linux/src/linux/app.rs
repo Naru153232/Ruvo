@@ -7,6 +7,8 @@
 
 #[cfg(not(feature = "development"))]
 use ruvo_desktop::Bundle;
+#[cfg(not(feature = "development"))]
+use ruvo_platform::msg;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
@@ -51,7 +53,7 @@ impl App {
 	pub fn new(proxy: EventLoopProxy<Signal>) -> Result<Self, String> {
 		let bundle = std::env::current_exe()
 			.and_then(|path| Bundle::read(&path.with_file_name("resources")))
-			.map_err(|error| format!("同梱ファイルを読み込めません: {error}"))?;
+			.map_err(|error| msg!("app.bundle_read_colon", error))?;
 
 		Ok(Self {
 			proxy,

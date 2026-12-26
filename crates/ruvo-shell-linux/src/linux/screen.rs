@@ -7,6 +7,7 @@
 //! 依頼の反映と描画は requests.rs、入力の渡し方は input.rs と keyboard.rs、IME は ime.rs、
 //! 読み上げは accessibility.rs に分けている。
 
+use ruvo_platform::msg;
 use std::rc::Rc;
 
 #[cfg(not(feature = "development"))]
@@ -94,7 +95,7 @@ impl Screen {
 			WindowAttributesExtWayland::with_name(attributes, identity.identifier, "ruvo");
 		let window = event_loop
 			.create_window(attributes)
-			.map_err(|error| format!("ウィンドウを作れません: {error}"))?;
+			.map_err(|error| msg!("window.create", error))?;
 		let window = Rc::new(window);
 		let accessibility = Accessibility::new(event_loop, &window, proxy.clone());
 
@@ -139,7 +140,7 @@ impl Screen {
 		match connection {
 			Ok(connection) => {
 				self.connection = Some(connection);
-				self.status.inform("開発サーバーに接続しています…");
+				self.status.inform(msg!("dev.connecting"));
 			}
 			Err(message) => {
 				eprintln!("[error] {message}");
@@ -152,7 +153,7 @@ impl Screen {
 		match Host::new(Box::new(LinuxOs::default()), self.viewport(), link) {
 			Ok(host) => self.begin(host),
 			Err(error) => {
-				let message = format!("Engineを起動できません: {}", error.message);
+				let message = msg!("engine.start", error.message);
 
 				eprintln!("[error] {message}");
 				self.status.fail(&message);
@@ -166,7 +167,7 @@ impl Screen {
 	#[cfg(not(feature = "development"))]
 	pub fn start(&mut self, bundle: &Bundle) -> Result<(), String> {
 		let host = Host::new(Box::new(LinuxOs::default()), self.viewport(), bundle)
-			.map_err(|error| format!("アプリを起動できません: {}", error.message))?;
+			.map_err(|error| msg!("app.start", error.message))?;
 
 		self.begin(host);
 		self.clock.request_frame();
@@ -185,15 +186,14 @@ impl Screen {
 	pub fn receive_link_events(&mut self) {
 		while let Some(event) = self.connection.as_ref().and_then(Connection::take_event) {
 			match event {
-				LinkEvent::Connected => self.status.inform("最初の画面を待っています…"),
+				LinkEvent::Connected => self.status.inform(msg!("dev.waiting")),
 				LinkEvent::Message(json) => {
 					self.drive(|host| host.receive(&json));
 				}
 				// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
 				LinkEvent::Disconnected(reason) => {
-					eprintln!("[warn] 開発サーバーと切れました: {reason}");
-					self.status
-						.inform("開発サーバーに接続できません。再接続を待っています…");
+					eprintln!("[warn] {}", msg!("dev.disconnected", reason));
+					self.status.inform(msg!("dev.retrying"));
 				}
 			}
 

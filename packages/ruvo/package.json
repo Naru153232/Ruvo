@@ -87,6 +87,7 @@
 		"./refresh": "./src/refresh.ts",
 		"./i18n": "./src/i18n.ts",
 		"./locale": "./src/locale.ts",
+		"./messages": "./src/messages.ts",
 		"./format": "./src/format.ts",
 		"./theme": "./src/theme.ts",
 		"./resource": "./src/resource.ts",

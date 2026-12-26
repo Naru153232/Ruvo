@@ -1,5 +1,6 @@
 // 仕様書12章のレイアウト部品。View にクラスを付けて組み合わせるだけにする。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { message } from "ruvo/messages";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child,
@@ -244,7 +245,7 @@ export const Grid: Component<GridProps> = (props) => {
 	}
 
 	if (typeof columns === "number" && !(Number.isInteger(columns) && columns > 0)) {
-		throw new Error("ruvo: Grid の columns には 1 以上の整数か文字列を指定してください");
+		throw new Error(message("layout.columns"));
 	}
 
 	return view("ruvo-grid", { ...rest, style: withColumns(columns, style) });

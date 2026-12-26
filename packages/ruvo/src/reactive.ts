@@ -1,4 +1,6 @@
 // 依存の自動追跡と計算値のキャッシュ、副作用の購読と解除を管理する。
+import { message } from "ruvo/messages";
+
 
 type Run = () => void;
 type Cleanup = void | Run;
@@ -273,7 +275,7 @@ export function computed<T>(evaluate: () => T): Computed<T> {
 		/** 計算中の自分自身への参照は循環とみなす。 */
 		get value(): T {
 			if (evaluating) {
-				throw new Error("Ruvo: computed に循環依存があります");
+				throw new Error(message("reactive.cycle"));
 			}
 
 			if (!cache || stale(cache.dependencies)) {

@@ -7,6 +7,7 @@
 use ruvo_desktop::Host;
 #[cfg(feature = "development")]
 use ruvo_desktop::{Connection, LinkEvent};
+use ruvo_platform::msg;
 use ruvo_platform::{Event, ScriptError, Viewport};
 #[cfg(any(feature = "development", feature = "native"))]
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -46,7 +47,7 @@ impl Application {
 			.and_then(|path| ruvo_desktop::Bundle::read(&path.with_file_name("resources")));
 
 		Ok(Self {
-			bundle: bundle.map_err(|error| format!("同梱ファイルを読み込めません: {error}"))?,
+			bundle: bundle.map_err(|error| msg!("app.bundle_read_colon", error))?,
 		})
 	}
 
@@ -60,7 +61,7 @@ impl Window {
 	/// Engine を作り、開発時だけサーバーにつなぐ。ウィンドウを作ってから一度だけ呼ぶ。
 	pub fn start(&self, application: &Application) {
 		let Some(viewport) = self.read_viewport() else {
-			self.fail("ウィンドウの大きさを読めません");
+			self.fail(msg!("window.size"));
 			return;
 		};
 
@@ -72,7 +73,7 @@ impl Window {
 				self.host.replace(Some(host));
 			}
 			Err(error) => {
-				self.fail(&format!("Engineを起動できません: {}", error.message));
+				self.fail(&msg!("engine.start", error.message));
 				return;
 			}
 		}
@@ -144,7 +145,7 @@ impl Window {
 			Ok(connection) => {
 				let link = connection.link();
 
-				self.show_status(Some("開発サーバーに接続しています…"));
+				self.show_status(Some(msg!("dev.connecting")));
 				self.connection.replace(Some(connection));
 				Host::new(self.os(), viewport, Some(link))
 			}
@@ -170,14 +171,14 @@ impl Window {
 	pub fn receive_events(&self) {
 		while let Some(event) = self.next_event() {
 			match event {
-				LinkEvent::Connected => self.show_status(Some("最初の画面を待っています…")),
+				LinkEvent::Connected => self.show_status(Some(msg!("dev.waiting"))),
 				LinkEvent::Message(json) => {
 					self.drive(|host| host.receive(&json));
 				}
 				// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
 				LinkEvent::Disconnected(reason) => {
-					eprintln!("[warn] 開発サーバーと切れました: {reason}");
-					self.show_status(Some("開発サーバーに接続できません。再接続を待っています…"));
+					eprintln!("[warn] {}", msg!("dev.disconnected", reason));
+					self.show_status(Some(msg!("dev.retrying")));
 				}
 			}
 		}

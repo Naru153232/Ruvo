@@ -7,6 +7,7 @@
 //!
 //! JNI にも Android にも依存しない。どの操作の後でも、[`Host::take_output`] で依頼を受け取る。
 
+use ruvo_platform::msg;
 use std::cell::RefCell;
 use std::rc::Rc;
 #[cfg(feature = "development")]
@@ -49,10 +50,6 @@ const TRIM_MEMORY_RUNNING_LOW: i32 = 10;
 
 /// 触れただけとみなす動きの上限。Engine がスクロールを始める距離と同じ論理ピクセル。
 const TAP_SLOP: f32 = 8.0;
-
-/// 接続設定がないときに表示する説明。
-#[cfg(feature = "development")]
-const NO_SERVER: &str = "開発サーバーの接続先がありません。\nruvo dev android から起動してください";
 
 /// 触れている指かペン。
 struct Touch {
@@ -114,7 +111,9 @@ impl Host {
 		language: &str,
 		notify: impl Fn() + Send + 'static,
 	) -> Result<Self, String> {
-		let viewport = metrics.viewport().ok_or("画面の大きさが決まっていません")?;
+		// 起動に失敗したときの文も、端末の言語で出す。
+		ruvo_platform::message::set_language(language);
+		let viewport = metrics.viewport().ok_or(msg!("screen.unknown_size"))?;
 		let (sender, inbox) = channel();
 		let on_event = move |event| {
 			// 受け取る側がなくなるのは終了するときだけなので、失敗は無視してよい。
@@ -124,18 +123,15 @@ impl Host {
 		};
 		let mut storage_scope = None;
 		let link = config
-			.ok_or_else(|| NO_SERVER.to_owned())
+			.ok_or_else(|| msg!("dev.server_missing_android").to_owned())
 			.and_then(config::parse_with_scope)
 			.and_then(|(config, scope)| {
 				storage_scope = scope;
 				DevLink::start(config, "android", on_event)
-					.map_err(|error| format!("通信を始められません: {error}"))
+					.map_err(|error| msg!("net.start", error))
 			});
 		let (link, status) = match link {
-			Ok(link) => (
-				Some(Rc::new(link)),
-				"開発サーバーに接続しています…".to_owned(),
-			),
+			Ok(link) => (Some(Rc::new(link)), msg!("dev.connecting").to_owned()),
 			Err(message) => (None, message),
 		};
 		let requests = Rc::<RefCell<Requests>>::default();
@@ -151,7 +147,7 @@ impl Host {
 		text.set_language(language);
 		let engine = QuickJsEngine::new()
 			.and_then(|js| Engine::new(platform, js, text, viewport))
-			.map_err(|error| format!("Engineを起動できません: {}", error.message))?;
+			.map_err(|error| msg!("engine.start", error.message))?;
 
 		Ok(Self::assemble(
 			engine,
@@ -173,7 +169,9 @@ impl Host {
 		script: &str,
 		resources: &[u8],
 	) -> Result<Self, String> {
-		let viewport = metrics.viewport().ok_or("画面の大きさが決まっていません")?;
+		// 起動に失敗したときの文も、端末の言語で出す。
+		ruvo_platform::message::set_language(language);
+		let viewport = metrics.viewport().ok_or(msg!("screen.unknown_size"))?;
 		let requests = Rc::<RefCell<Requests>>::default();
 		let mut platform = AndroidPlatform::new(requests.clone(), services.clone());
 		platform.set_locale(language);
@@ -182,7 +180,7 @@ impl Host {
 		text.set_language(language);
 		let engine = QuickJsEngine::new()
 			.and_then(|js| Engine::from_files(platform, js, text, viewport, script, resources))
-			.map_err(|error| format!("Engineを起動できません: {}", error.message))?;
+			.map_err(|error| msg!("engine.start", error.message))?;
 
 		Ok(Self::assemble(engine, requests, services, viewport, None))
 	}
@@ -233,7 +231,7 @@ impl Host {
 		while let Ok(event) = self.inbox.try_recv() {
 			match event {
 				LinkEvent::Connected if self.status.is_some() => {
-					let message = "最初の画面を待っています…\nエラーはターミナルに表示されます";
+					let message = msg!("dev.waiting_android");
 
 					self.set_status(Some(message.to_owned()));
 				}
@@ -241,7 +239,7 @@ impl Host {
 				LinkEvent::Message(json) => self.receive(&json),
 				// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
 				LinkEvent::Disconnected(reason) => {
-					let message = format!("開発サーバーと切れました: {reason}");
+					let message = msg!("dev.disconnected", reason);
 
 					self.services.log(LogLevel::Warn, &message);
 				}
@@ -262,7 +260,7 @@ impl Host {
 				self.engine.apply_update(update);
 			}
 			Err(error) => {
-				let message = format!("開発サーバーのメッセージを読めません: {error}");
+				let message = msg!("dev.bad_message", error);
 
 				self.services.log(LogLevel::Error, &message);
 			}
@@ -349,7 +347,7 @@ impl Host {
 		self.dirty = true;
 		self.surface_failures += 1;
 		self.recreate_surface = self.surface_failures <= MAX_SURFACE_RETRIES;
-		let message = format!("画面を表示できません: {error}");
+		let message = msg!("screen.show", error);
 
 		self.services.log(LogLevel::Error, &message);
 	}
@@ -543,10 +541,8 @@ impl Host {
 	/// Java の読み上げ機能からの要求時だけ一覧を生成する。非公開の値は共通側で取り除く。
 	pub fn accessibility(&self) -> String {
 		ruvo_engine::encode_semantics(&self.engine.semantics()).unwrap_or_else(|error| {
-			self.services.log(
-				LogLevel::Error,
-				&format!("読み上げ情報を作れません。{error}"),
-			);
+			self.services
+				.log(LogLevel::Error, &msg!("a11y.build", error));
 			"[]".to_owned()
 		})
 	}
@@ -743,7 +739,7 @@ impl Host {
 				} = image;
 
 				if !self.renderer.set_image(id, width, height, pixels) {
-					return Err("画素の数が画像の大きさと合いません".to_owned());
+					return Err(msg!("image.pixels").to_owned());
 				}
 
 				Ok(natural)

@@ -2,6 +2,7 @@
  * 数値の状態を時刻に応じて更新する。複数の値は一つのフレームでまとめて反映する。
  * CSS のアニメーションはこの経路を通さず Rust が描画時に計算する。
  */
+import { message } from "ruvo/messages";
 import { untracked } from "ruvo/reactive";
 import { batch, runtime } from "ruvo/runtime";
 import type { Engine, State } from "ruvo/runtime";
@@ -137,19 +138,19 @@ function start(value: State<number>, to: number, sample: Sample): AnimationHandl
 /** 同じ状態の古い動作を終了し、途中の値から新しい動作を始める。 */
 function begin(value: State<number>, to: number, sample: Sample): AnimationHandle {
 	if (disposed) {
-		throw new Error("破棄されたモジュールからは補間を始められません");
+		throw new Error(message("animation.disposed"));
 	}
 
 	const from = value.value;
 
 	if (![from, to, to - from].every(Number.isFinite)) {
-		throw new RangeError("アニメーションには有限の数値を指定してください");
+		throw new RangeError(message("animation.finite"));
 	}
 
 	const immediate = runtime.viewport.reducedMotion || from === to || sample(0) === null;
 
 	if (!immediate && typeof clock.requestAnimationFrame !== "function") {
-		throw new Error("アニメーションには Ruvo の描画環境が必要です");
+		throw new Error(message("animation.environment"));
 	}
 
 	current.get(value)?.handle.cancel();
@@ -272,11 +273,11 @@ export function animate(
 	const { duration = 300, easing = "linear" } = options;
 
 	if (!Number.isFinite(duration) || duration < 0) {
-		throw new RangeError("duration は 0 以上の有限のミリ秒で指定してください");
+		throw new RangeError(message("animation.duration"));
 	}
 
 	if (!["linear", "easeIn", "easeOut", "easeInOut"].includes(easing)) {
-		throw new RangeError("未対応の easing です");
+		throw new RangeError(message("animation.easing"));
 	}
 
 	return start(value, to, ms => ms >= duration ? null : ease(easing, ms / duration));
@@ -294,7 +295,7 @@ export function spring(
 
 	if (![stiffness, damping, mass, alpha, alpha ** 2, frequency2]
 		.every(n => n > 0 && Number.isFinite(n))) {
-		throw new RangeError("ばねの強さ、減衰、質量には正の有限値を指定してください");
+		throw new RangeError(message("animation.spring"));
 	}
 
 	const discriminant = alpha ** 2 - frequency2;

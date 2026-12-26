@@ -27,6 +27,11 @@ import org.json.JSONObject;
 
 /** 1回分の表示を組み立てる。 */
 final class WidgetViews {
+	/** 端末の言語に合わせる。日本語以外では英語にする。 */
+	private static String text(String japanese, String english) {
+		return java.util.Locale.getDefault().getLanguage().equals("ja") ? japanese : english;
+	}
+
 	private static final int ROOT = android.R.id.background;
 	private static final int ITEM = android.R.id.content;
 	private static final int VERSION = 1;
@@ -48,7 +53,7 @@ final class WidgetViews {
 		try {
 			return views.root(root == null ? views.placeholder() : root);
 		} catch (JSONException error) {
-			throw new IllegalArgumentException("ウィジェットの表示データが正しくありません", error);
+			throw new IllegalArgumentException(text("ウィジェットの表示データが正しくありません", "The widget display data is invalid"), error);
 		}
 	}
 
@@ -251,7 +256,7 @@ final class WidgetViews {
 		int id = context.getResources().getIdentifier("ruvo_widget_" + name, "layout", owner);
 
 		if (id == 0) {
-			throw new IllegalArgumentException("ウィジェットの部品がありません: " + name);
+			throw new IllegalArgumentException(text("ウィジェットの部品がありません: ", "Missing widget part: ") + name);
 		}
 
 		return new RemoteViews(owner, id);

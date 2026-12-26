@@ -4,6 +4,7 @@
 //! - PNG、JPEG、GIF、WebP の1枚目の読み込みと、写真の向きの反映
 //! - 大きすぎる画像の縮小
 
+use ruvo_platform::msg;
 use std::io::Cursor;
 
 use image::error::{LimitError, LimitErrorKind};
@@ -17,7 +18,7 @@ pub fn decode(data: &[u8]) -> Option<Picture> {
 	let image = match read(data) {
 		Ok(image) => image,
 		Err(error) => {
-			eprintln!("[warn] 画像を展開できません: {error}");
+			eprintln!("[warn] {}", msg!("image.decode_colon", error));
 			return None;
 		}
 	};

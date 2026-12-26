@@ -82,7 +82,7 @@ export class WasmHost {
 		const response = await fetch(url);
 
 		if (!response.ok) {
-			throw new Error(`Engine を取得できません（${response.status}）: ${url}`);
+			throw new Error((navigator.language.startsWith("ja") ? `Engine を取得できません（${response.status}）: ${url}` : `Cannot fetch the engine (${response.status}): ${url}`));
 		}
 
 		const imports = { ruvo: { ...this.createImports(), ...this.createDrawImports() } };
@@ -115,7 +115,7 @@ export class WasmHost {
 			const element = document.getElementById("ruvo-diagnostics");
 
 			if (element?.hidden) {
-				showDiagnostic(`Engine が停止しました。再読み込みしてください。\n${error}`);
+				showDiagnostic((navigator.language.startsWith("ja") ? `Engine が停止しました。再読み込みしてください。\n${error}` : `The engine stopped. Please reload.\n${error}`));
 			}
 
 			return 0;
@@ -232,7 +232,7 @@ export class WasmHost {
 				}
 
 				navigator.clipboard?.writeText(read(text, length)).catch((error) => {
-					console.warn(`クリップボードに書けません: ${error}`);
+					console.warn((navigator.language.startsWith("ja") ? `クリップボードに書けません: ${error}` : `Cannot write to the clipboard: ${error}`));
 				});
 			},
 			text_selection: (numbers, count) => {

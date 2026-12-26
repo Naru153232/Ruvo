@@ -1,5 +1,7 @@
 // ruvo/format。言語ごとの複数形、数値、通貨、日付の書き方。
 // Intl があれば任せる。ない環境(QuickJS を使う Android など)では、主な言語の規則を使う。
+import { message } from "ruvo/messages";
+
 
 export type PluralCategory = "zero" | "one" | "two" | "few" | "many" | "other";
 
@@ -171,7 +173,7 @@ export function formatNumber(locale: string, value: number, options?: Intl.Numbe
 
 	if (options?.style === "currency") {
 		if (!options.currency) {
-			throw new TypeError("ruvo: style が currency のときは currency を指定してください");
+			throw new TypeError(message("format.currency"));
 		}
 
 		return plainCurrency(locale, value, options.currency, options);

@@ -1,5 +1,6 @@
 // 仕様書12章の VirtualList。見えている行だけを作り、スクロールに合わせて入れ替える。
 // 行の大きさは固定するか、表示した行から順に Engine の通知で確定する。
+import { message } from "ruvo/messages";
 import { useViewport } from "ruvo/app";
 import { scrollAttributes } from "ruvo/layout";
 import type { ScrollProps } from "ruvo/layout";
@@ -68,7 +69,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const estimate = itemSize ?? estimatedItemSize;
 
 	if (!Number.isFinite(estimate) || estimate <= 0) {
-		throw new Error("ruvo: VirtualList の行の大きさには 0 より大きい数を指定してください");
+		throw new Error(message("list.size"));
 	}
 
 	const viewport = useViewport();
