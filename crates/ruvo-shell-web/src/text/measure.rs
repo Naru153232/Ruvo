@@ -61,6 +61,14 @@ pub trait Measure {
 
 	/// フォントを使えるようにする。以後の計測と、名前が一致しない文字の表示にも使われる。
 	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String>;
+
+	/// ファイルごとの番号を付けて登録する。0 はホストが直接追加した書体。
+	fn add_font_for(&self, _key: u32, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
+		self.add_font(file, bytes)
+	}
+
+	/// 一覧から外れたファイルの書体を取り除く。
+	fn release_fonts(&self, _keys: &[u32]) {}
 }
 
 /// 幅を決めるフォントと字間。
@@ -86,10 +94,16 @@ impl<M: Measure> CachedMeasure<M> {
 	}
 
 	/// フォントを加え、古いフォントで測った結果を捨てる。
-	pub fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
-		self.inner.add_font(file, bytes)?;
+	pub fn add_font(&self, key: u32, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
+		self.inner.add_font_for(key, file, bytes)?;
 		self.clear();
 		Ok(())
+	}
+
+	/// 書体を取り除き、古い幅と高さを捨てる。
+	pub fn release_fonts(&self, keys: &[u32]) {
+		self.inner.release_fonts(keys);
+		self.clear();
 	}
 
 	/// 覚えた結果をすべて捨てる。
