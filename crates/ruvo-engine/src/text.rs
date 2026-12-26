@@ -233,6 +233,11 @@ fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>,
 	let mut dissolved = Vec::new();
 	let mut finish = |pieces: &mut Pieces, items: &mut Vec<Item>| {
 		if let Some(run) = build_run(tree, &node.style, std::mem::take(pieces)) {
+			// 文字だけの行は段落が一つ。最初の push で複数の段落分を確保しない。
+			if runs.is_empty() {
+				runs.reserve_exact(1);
+			}
+
 			items.push(Item::Run(runs.len()));
 			runs.push(run);
 		}
@@ -381,8 +386,8 @@ fn enclosing(
 
 /// 空白をまとめて段落を作る。見える文字がなければ `None`。
 fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
-	let mut spans: Vec<Span> = Vec::new();
-	let mut sources = Vec::new();
+	let mut spans = Vec::with_capacity(pieces.segments.len());
+	let mut sources = Vec::with_capacity(pieces.segments.len());
 	let mut selection_colors: Vec<(usize, Option<Color>)> = Vec::new();
 	let mut end = 0;
 	// 文中の要素ごとの、囲む範囲の始まりと終わり。文字がなければ、始まりが終わりより後になる。

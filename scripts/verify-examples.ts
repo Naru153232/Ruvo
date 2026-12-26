@@ -3,7 +3,7 @@
  * 作業フォルダにはテスト専用の一時ディレクトリを使う。
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -40,13 +40,16 @@ const unusedServices = {
 		background: false,
 		calendar: false,
 		contacts: false,
+		glass_panel: false,
 		live_activities: false,
 		motion: false,
 		photos: false,
 		purchases: false,
 		push: false,
 		review: false,
+		symbol: false,
 		system: false,
+		tab_bar: false,
 	},
 };
 
@@ -106,12 +109,19 @@ try {
 	execFileSync(cli, ["init", project]);
 
 	const entry = join(project, "src/App.tsx");
-	const original = readFileSync(entry, "utf8");
 
+	// 生成直後の画面は、その文言と部品で確かめる。
 	run("check");
 	run("lint");
 	run("format", "--check");
-	run("upgrade");
+	run("test", "--expect", "Hello Ruvo");
+
+	// 増減、リセット、画像の照合は、カウンターのサンプルを一時プロジェクトに写して行う。
+	cpSync("examples/counter/src", join(project, "src"), { recursive: true });
+
+	const original = readFileSync(entry, "utf8");
+
+	run("check");
 	run("test", "--press", "＋", "--press", "リセット", "--expect", "0");
 	snapshots();
 	writeFileSync(join(project, "ruvo.config.ts"), snippet("docs/api/configuration.md"));

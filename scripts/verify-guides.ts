@@ -2,6 +2,7 @@
  * 使い方のガイド (docs/use) に載せた、アプリ一式の例をそのまま型検査する。
  * 最初の TSX のコードブロックが `export default` を持つガイドだけを対象にし、部品の断片は除く。
  * 画像などの素材を読み込む例は、素材がないため対象にしない。
+ * 名前を付けない CSS の読み込みは、その行だけを除いて検査する。
  *
  * 使い方: node --experimental-strip-types scripts/verify-guides.ts [ruvo の実行ファイル]
  */
@@ -27,7 +28,7 @@ withApp((app) => {
 			continue;
 		}
 
-		const usesFile = /from "\.\/[^"]+\.(?:png|jpe?g|gif|webp|svg|mp3|mp4|wav)"/.test(code);
+		const usesFile = /from "\.\/[^"]+\.(?:png|jpe?g|gif|webp|svg|mp3|mp4|wav|css)"/.test(code);
 		// 別のファイルを読み込む例も、単独では型検査できないので対象にしない。
 		const usesModule = /import\("\./.test(code);
 
@@ -36,7 +37,8 @@ withApp((app) => {
 		}
 
 		console.log("検査", name);
-		app.write(code);
+		// 見た目だけの CSS は素材がないため取り除き、型と画面の記述を検査する。
+		app.write(code.replace(/^import "\.\/[^"]+\.css";\n/gm, ""));
 		app.check();
 		checked.push(name);
 	}

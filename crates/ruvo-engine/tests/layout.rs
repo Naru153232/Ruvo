@@ -330,6 +330,24 @@ fn shrinking_ignores_padding() {
 	assert_eq!((boxes[0][2], boxes[1][2]), (229.0, 171.0));
 }
 
+/// 並べ替えが必要な場合も不要な場合も、同じ order の子は指定順に置く。
+#[test]
+fn flex_preserves_ties_in_order() {
+	let first = "order:-1;width:10px;height:10px";
+	let second = "order:1;width:20px;height:10px";
+	let third = "order:1;width:30px;height:10px";
+
+	for children in [[first, second, third], [second, first, third]] {
+		let mut boxes = place("display:flex", &children);
+
+		boxes.sort_by(|a, b| a[2].total_cmp(&b[2]));
+		assert_eq!(
+			boxes.iter().map(|b| b[0]).collect::<Vec<_>>(),
+			[0.0, 10.0, 30.0]
+		);
+	}
+}
+
 /// ブロックの子に `align-self` と `order` が効かず、左右の余白が `auto` でも幅が残ることを確認する。
 #[test]
 fn block_children_ignore_flex_properties() {

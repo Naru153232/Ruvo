@@ -16,7 +16,7 @@ const failures: string[] = [];
 
 // 型を除く再公開と、core.ts で定義する部品の名前を集める。
 for (const [, list] of source.matchAll(/^export \{([^}]*)\}/gm)) {
-	names.push(...list.split(",").map((name) => name.trim()).filter(Boolean));
+	names.push(...list.split(",").map((name) => name.trim()).filter((name) => name && !name.startsWith("type ")));
 }
 
 for (const [, name] of source.matchAll(/^export const (\w+)/gm)) {

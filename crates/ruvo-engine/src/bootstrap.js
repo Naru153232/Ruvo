@@ -32,6 +32,9 @@ function installRuvoRuntime(provideModules) {
 
 	/** Engineにまだ渡していない結果。 */
 	let output = { ops: [], logs: [], errors: [] };
+	/** 大きい変更を渡すときの1回分の件数と、残りの変更。 */
+	const BATCH = 4096;
+	let pending = [];
 	/** Engineから呼ばれている最中か。 */
 	let depth = 0;
 	/** Engineが知らせた時刻と、そのときの `Date.now()`。 */
@@ -296,7 +299,10 @@ function installRuvoRuntime(provideModules) {
 		frameTime: isBrowser ? () => global.performance.now() : currentTime,
 		/** 画面の変更を、書かれた順にためる。 */
 		commit(ops) {
-			output.ops.push(...ops);
+			for (const op of ops) {
+				output.ops.push(op);
+			}
+
 			notify();
 		},
 		/** イベントを受け取る関数を登録する。 */
@@ -377,21 +383,42 @@ function installRuvoRuntime(provideModules) {
 
 			return "";
 		},
-		/** たまった結果を渡す。何もなければ空文字列を返す。 */
-		drain() {
+		/** 先の drain で確定させた変更を順番に渡す。 */
+		drainOps() {
+			return pending.pop() ?? "";
+		},
+		/** たまった結果を渡す。大量の変更では、全件を含む巨大な文字列を作らない。 */
+		drain(mode) {
 			let wake = null;
 
 			for (const timer of timers.values()) {
 				wake = Math.min(wake ?? Infinity, timer.at);
 			}
 
+			// 前の読み取りが途中で失敗していても、次の結果と混ぜない。
+			pending.length = 0;
+			const count = output.ops.length;
+			const split = mode === "batch" && count > BATCH;
 			const result = JSON.stringify({
 				...output,
+				ops: split ? output.ops.slice(0, BATCH) : output.ops,
+				remaining: split ? count - BATCH : undefined,
 				// ブラウザは自身のconsoleで表示する。
 				isShown: isBrowser,
 				wake,
 				frame: frameCallbacks.size > 0,
 			});
+
+			// Promise の処理で次の変更が届いても、今回の中身は変わらないよう先に文字列にする。
+			if (split) {
+				const rest = [];
+
+				for (let at = BATCH; at < count; at += BATCH) {
+					rest.push(JSON.stringify(output.ops.slice(at, Math.min(at + BATCH, count))));
+				}
+
+				pending = rest.reverse();
+			}
 
 			output = { ops: [], logs: [], errors: [] };
 			return result;

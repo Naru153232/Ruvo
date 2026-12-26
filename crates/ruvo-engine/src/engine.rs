@@ -651,8 +651,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				}
 			}
 
-			for op in &output.ops {
-				self.apply_op(op, &mut gesture);
+			if self.tree.nodes.is_empty() {
+				self.tree.nodes.reserve(script::initial_nodes(&output.ops));
+			}
+
+			for op in output.ops {
+				self.apply_op(&op, &mut gesture);
 			}
 
 			if idle {
