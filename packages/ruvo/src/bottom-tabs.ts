@@ -5,7 +5,7 @@ import { Platform } from "ruvo/environment";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
 import { declareTabs, router } from "ruvo/router";
-import { useLayoutEffect, useState } from "ruvo/state";
+import { createContext, useContext, useLayoutEffect, useState } from "ruvo/state";
 import { badgeText, iconView } from "ruvo/tab-items";
 import type { TabIcon } from "ruvo/tab-items";
 
@@ -33,6 +33,9 @@ export type BottomTabState = {
 	press: () => void;
 };
 
+/** 外側にタブバーがあるか。内側のバーは、画面の端の余白を重ねて入れない。 */
+export const InsideBottomTabs = createContext(false);
+
 export type BottomTabsProps = ElementProps["view"] & {
 	items: readonly BottomTabItem[];
 	/** 省略すると Router の表示中のタブに従う。 */
@@ -44,6 +47,8 @@ export type BottomTabsProps = ElementProps["view"] & {
 	labels?: boolean;
 	/** バーを隠す。 */
 	hidden?: boolean;
+	/** 下と左右の安全な領域の余白を入れるか。省略すると、ほかのタブの中に置いたときだけ入れない。 */
+	safeArea?: boolean;
 	/** `glass` は、中身の上に浮かぶ半透明のバーにする。省略すると `standard`。 */
 	appearance?: "standard" | "glass";
 	/** タブ 1 つの中身を自分で作る。押下、選択の状態、読み上げは BottomTabs が持つ。 */
@@ -114,9 +119,10 @@ export function useBottomTabs(
 export const BottomTabs: Component<BottomTabsProps> = (props) => {
 	const {
 		items, value, onChange, appearance = "standard", renderTab, renderBar,
-		children, tint, labels, hidden, class: given, className, ...rest
+		children, tint, labels, hidden, safeArea, class: given, className, ...rest
 	} = props;
 	const viewport = useViewport();
+	const nested = useContext(InsideBottomTabs);
 	const { selected, press } = useBottomTabs(items, value, onChange);
 	const states = items.map((item) => ({
 		selected: item.value === selected,
@@ -126,6 +132,7 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		"ruvo-bottom-tabs",
 		`ruvo-bottom-${Platform.name}`,
 		appearance === "glass" ? "ruvo-bottom-glass" : "",
+		(safeArea ?? !nested) ? "" : "ruvo-bottom-inline",
 		className ?? given,
 	];
 	const content = jsx("view", { class: "ruvo-bottom-tabs-content", children: children as Child });
@@ -141,9 +148,12 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 			});
 	}
 
-	return jsx("view", {
-		...rest,
-		class: names.filter(Boolean).join(" "),
-		children: [content, bar],
+	return jsx(InsideBottomTabs.Provider, {
+		value: true,
+		children: jsx("view", {
+			...rest,
+			class: names.filter(Boolean).join(" "),
+			children: [content, bar],
+		}),
 	});
 };

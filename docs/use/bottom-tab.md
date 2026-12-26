@@ -44,6 +44,7 @@ export default function App() {
 | `options.tint` | 選んだタブの色 |
 | `options.labels` | `false` で見出しを隠す |
 | `options.hidden` | バーを隠す |
+| `safeArea` | 下の安全な領域の余白を入れるか。ほかのタブの中では自動で入れない。画面の途中に単独で置くときは `false` |
 | `value`、`defaultValue`、`onChange` | 選んでいる項目を自分で扱う |
 
 一度開いた内容は隠して残すので、切り替えても入力中の値などは消えません。`renderTab` と `renderBar` は [BottomTabs](bottom-tabs.md) と同じです。`Item` は `View` の直下に置きます。自分の部品で包むと項目になりません。
@@ -62,6 +63,8 @@ export default function App() {
 	</Router>
 </BottomTab.View>
 ```
+
+リンク (`ruvo://…`) の画面は、表示中のタブに積まれます。ほかのタブへ移っても残り、そのタブに戻ると同じ画面が出ます。選んでいるタブをもう一度押すと最初の画面に戻ります。画面の履歴は次の起動でも復元するので、不要なら `<Router history={false}>` にします。
 
 ## iOS 標準のタブバー
 
