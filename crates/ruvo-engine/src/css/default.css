@@ -271,13 +271,22 @@ textarea:focus {
 	flex-shrink: 0;
 	/* 中央寄せの親でも、線の長さを保つ。 */
 	align-self: stretch;
-	height: 1px;
+	height: var(--ruvo-divider-thickness, 1px);
+	margin: 0 var(--ruvo-divider-inset, 0);
 	background-color: #d1d5db;
 }
 
-.ruvo-row > .ruvo-divider {
-	width: 1px;
+.ruvo-row > .ruvo-divider,
+.ruvo-divider-vertical {
+	width: var(--ruvo-divider-thickness, 1px);
 	height: auto;
+	margin: var(--ruvo-divider-inset, 0) 0;
+}
+
+.ruvo-row > .ruvo-divider-horizontal {
+	width: auto;
+	height: var(--ruvo-divider-thickness, 1px);
+	margin: 0 var(--ruvo-divider-inset, 0);
 }
 
 /* SDK の部品(packages/ruvo/src/controls.ts)が付けるクラス。 */

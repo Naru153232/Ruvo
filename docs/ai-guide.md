@@ -61,15 +61,15 @@ export default function App(): JSXElement {
 | `Video`（`ruvo/video`） | `src` `autoPlay` `paused` `loop` `muted` `volume` `rate` `resizeMode` `onLoad` `onProgress` `onPlay` `onPause` `onEnded` `onError` `onReady` |
 | `Icon` | `src` `size` `label`（画像ファイル用） |
 | npm のアイコン | `import { Camera } from "lucide-react"` と書き、`size` `color` `aria-label` を渡す。`Icon` で包まない |
-| `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
-| `Grid` | `columns` |
+| `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱（`Row`/`Column` は `align` `justify` `wrap`、`Spacer` は `size`、`Divider` は `thickness` `color` `inset`） |
+| `Grid` | `columns` `rows` `columnGap` `rowGap` |
 | `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
 | `GlassView` | `variant` `tint` |
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
 | `KeyboardAvoidingView` | `View` と同じ |
 | `SafeAreaView` | `edges` |
 | `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
-| `RefreshView` | `refreshing` `onRefresh` |
+| `RefreshView` | `refreshing` `onRefresh` `tintColor` `title` `enabled` |
 | `List` | `data` `renderItem` `keyExtractor` `ListHeaderComponent` `ItemSeparatorComponent` `numColumns` |
 | `VirtualList` | `List` の props と `itemSize` `height` `onEndReached` `onRefresh` `refreshing` `inverted` `initialScrollIndex`、`ref` の `scrollToIndex`（件数が多い一覧） |
 | `SectionList` | `sections={[{ title, data }]}` `renderItem` `renderSectionHeader` |

@@ -28,3 +28,15 @@ import { Container, Divider, Row, Spacer, Text } from "ruvo";
 `* { margin: 0 }` のような一括指定は、`Container` の中央寄せも上書きします。
 
 [SafeAreaView](safe-area-view.md) ・ [ScrollView](scroll-view.md)
+
+## 部品ごとの props
+
+ここに挙げた props の対応 OS は、iOS、Android、macOS、Windows、Linux、Web です。[View の props](view-text-button.md) も使えます。`style` に同じ指定を書くと `style` が勝ちます。
+
+| 部品 | props |
+|---|---|
+| `Row` / `Column` | `align`(`start` `center` `end` `stretch` `baseline`)、`justify`(`start` `center` `end` `between` `around` `evenly`)、`wrap`、`reverse` |
+| `Grid` | `columns`、`rows`(数か CSS の値)、`columnGap`、`rowGap`(px) |
+| `Container` | `maxWidth`(省略時 960px) |
+| `Spacer` | `size`(px)。指定すると、その長さだけ空ける |
+| `Divider` | `thickness`、`inset`(px)、`color`、`orientation`(`horizontal` `vertical`) |
