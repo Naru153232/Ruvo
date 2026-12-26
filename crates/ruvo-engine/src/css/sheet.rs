@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use cssparser::{Delimiter, ParseError, Parser, Token};
-use ruvo_platform::Viewport;
+use ruvo_platform::{Size, Viewport};
 
 use super::apply::{Applied, Context, apply};
 use super::container::Container;
@@ -410,6 +410,7 @@ fn check(declaration: &Declaration) -> Applied {
 			font_size: 16.0,
 			root_font_size: 16.0,
 			viewport: &viewport,
+			query: Size::default(),
 		},
 		parent: &parent,
 	};

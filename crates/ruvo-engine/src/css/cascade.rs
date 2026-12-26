@@ -3,14 +3,15 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ruvo_platform::Viewport;
+use ruvo_platform::{Size, Viewport};
 
 use super::apply::{Applied, Context, apply};
 use super::copy::copy_property;
+use super::media::Facts;
 use super::selector::{Element, Specificity};
 use super::sheet::{Declaration, Keyframes, Rule, Sheet, parse_sheet};
 use super::style::{Display, Style, TextScale};
-use super::token::{Vars, expand_vars};
+use super::token::{Tok, Vars, expand_vars, has_container_unit, has_keyword};
 use super::value::Units;
 
 /// すべてのスタイルシート。最初の1つはEngineの既定のスタイル。
@@ -37,6 +38,36 @@ struct Source {
 pub struct Snapshot {
 	rules: Vec<Rule>,
 	keyframes: Vec<Keyframes>,
+}
+
+/// 宣言を読むときの、要素の周りの値。
+#[derive(Clone, Copy)]
+pub struct Around<'a> {
+	pub parent: &'a Style,
+	/// 根の文字の大きさ。根自身では `None`。
+	pub root_font_size: Option<f32>,
+	pub viewport: &'a Viewport,
+	/// `cqw` などの基準になる大きさ。
+	pub query: Size,
+	/// `revert` と `revert-layer` で戻す先。どちらもなければ `unset` と同じにする。
+	pub origins: Option<&'a Origins>,
+}
+
+/// 弱い宣言だけで求めたスタイル。
+pub struct Origins {
+	/// 既定のスタイルだけの結果。
+	default: Style,
+	/// `style` 属性を除いた結果。
+	sheets: Style,
+}
+
+/// 集めた宣言と、書かれた場所。
+struct Found<'a> {
+	declaration: &'a Declaration,
+	/// アプリが書いたか。
+	author: bool,
+	/// `style` 属性に書いたか。
+	inline: bool,
 }
 
 /// 並べ替えのキー。`!important`、作者、`style` 属性、詳細度、順番。
@@ -137,7 +168,11 @@ impl StyleSet {
 	fn update_flags(&mut self) {
 		self.has_containers = (self.sheets.iter())
 			.flat_map(|source| &source.sheet.rules)
-			.any(|rule| !rule.containers.is_empty());
+			.any(|rule| {
+				// 単位の基準になる大きさが変わったときも、計算し直す。
+				!rule.containers.is_empty()
+					|| (rule.declarations.iter()).any(|item| has_container_unit(&item.value))
+			});
 		self.depends_on_siblings = self
 			.sheets
 			.iter()
@@ -166,9 +201,51 @@ impl StyleSet {
 		root_font_size: Option<f32>,
 		viewport: &Viewport,
 	) -> Style {
-		let declarations = self.collect(element, hints, inline, viewport);
+		let declarations = self.collect(element, hints, inline, parent, viewport);
+		let query = query_size(element, viewport);
+		let around = Around {
+			parent,
+			root_font_size,
+			viewport,
+			query,
+			origins: None,
+		};
+		let reverts = (declarations.iter()).any(|found| {
+			has_keyword(&found.declaration.value, "revert")
+				|| has_keyword(&found.declaration.value, "revert-layer")
+		});
 
-		compute_style(&declarations, parent, root_font_size, viewport)
+		if !reverts {
+			return compute_style(&declarations, around);
+		}
+
+		// 戻す先は、弱い宣言だけでもう一度計算して求める。
+		let only = |keep: fn(&Found<'_>) -> bool, around: Around<'_>| {
+			let weaker: Vec<_> = declarations.iter().filter(|found| keep(found)).collect();
+
+			compute_style(weaker, around)
+		};
+		let default = only(|found| !found.author, around);
+		let mut origins = Origins {
+			sheets: default.clone(),
+			default,
+		};
+		let sheets = only(
+			|found| !found.inline,
+			Around {
+				origins: Some(&origins),
+				..around
+			},
+		);
+
+		origins.sheets = sheets;
+		compute_style(
+			&declarations,
+			Around {
+				origins: Some(&origins),
+				..around
+			},
+		)
 	}
 
 	/// 当てはまる宣言を、優先度の低い順に集める。
@@ -177,12 +254,18 @@ impl StyleSet {
 		element: E,
 		hints: &'a [Declaration],
 		inline: &'a Rc<[Declaration]>,
+		parent: &Style,
 		viewport: &Viewport,
-	) -> Vec<&'a Declaration> {
+	) -> Vec<Found<'a>> {
 		let sheets = std::iter::once((false, &self.default))
 			.chain(self.sheets.iter().map(|source| (true, &source.sheet)));
 		let rules = sheets.flat_map(|(author, sheet)| sheet.rules.iter().map(move |r| (author, r)));
 		let mut found: Vec<(Priority, &Declaration)> = Vec::new();
+		let facts = Facts {
+			viewport,
+			host: &self.platform,
+			vars: None,
+		};
 
 		for (order, (author, rule)) in rules.enumerate() {
 			let specificity = rule
@@ -198,8 +281,9 @@ impl StyleSet {
 			let applies = rule
 				.media
 				.iter()
-				.all(|media| media.matches(viewport, &self.platform))
-				&& (rule.containers.iter()).all(|query| query.matches(element, viewport));
+				.all(|media| media.matches(facts))
+				&& (rule.containers.iter())
+					.all(|query| query.matches(element, viewport, &parent.text.vars));
 
 			if applies {
 				found.extend(rule.declarations.iter().map(|declaration| {
@@ -225,7 +309,9 @@ impl StyleSet {
 		// 既定の `view` は縦並びだが、アプリが `display` を書いたらCSSの初期値の横並びに戻す。
 		if found
 			.iter()
-			.any(|item| item.0.1 && &*item.1.name == "display")
+			.any(|item| {
+				item.0.1 && &*item.1.name == "display" && !has_keyword(&item.1.value, "revert")
+			})
 		{
 			found.retain(|item| &*item.1.name != "flex-direction" || item.0.1);
 		}
@@ -234,32 +320,69 @@ impl StyleSet {
 		found.sort_by_key(|(priority, _)| *priority);
 		found
 			.into_iter()
-			.map(|(_, declaration)| declaration)
+			.map(|((_, author, inline, ..), declaration)| Found {
+				declaration,
+				author,
+				inline,
+			})
 			.collect()
 	}
 }
 
+/// `cqw` などの基準になる大きさを返す。コンテナのない向きは、画面の大きさにする。
+pub fn query_size<E: Element>(element: E, viewport: &Viewport) -> Size {
+	let size = |needs_height| element.container(None, needs_height);
+
+	Size {
+		width: size(false).map_or(viewport.width, |size| size.width),
+		height: size(true).map_or(viewport.height, |size| size.height),
+	}
+}
+
+/// `all` が書き換えないプロパティかを返す。
+fn survives_all(name: &str) -> bool {
+	name.starts_with("--") || name == "direction"
+}
+
 /// 並べ替え済みの宣言からスタイルを作る。
-fn compute_style(
-	declarations: &[&Declaration],
-	parent: &Style,
-	root_font_size: Option<f32>,
-	viewport: &Viewport,
+fn compute_style<'a>(
+	declarations: impl IntoIterator<Item = &'a Found<'a>>,
+	around: Around<'_>,
 ) -> Style {
+	let parent = around.parent;
+	let mut declarations: Vec<&Declaration> = (declarations.into_iter())
+		.map(|found| found.declaration)
+		.collect();
+
+	// `all` はほぼすべての値を書き換えるので、それより弱い宣言は読まなくてよい。
+	if let Some(last) = declarations.iter().rposition(|item| &*item.name == "all") {
+		let mut index = 0;
+
+		declarations.retain(|item| {
+			index += 1;
+			index > last || survives_all(&item.name)
+		});
+	}
+
 	let mut style = Style::inherit(parent);
 
-	style.text.vars = compute_vars(declarations, &parent.text.vars);
-	style.text.scale = TextScale::new(viewport.font_scale);
+	style.text.vars = compute_vars(&declarations, &parent.text.vars);
+	style.text.scale = TextScale::new(around.viewport.font_scale);
 	// `em` は文字の大きさに、`currentColor` は文字の色に、`flex-direction` は `display` に
-	// 依存するので、先に反映する。
+	// 依存するので、先に反映する。`all` は、それより強い宣言の前に反映する。
 	let (first, rest): (Vec<&Declaration>, Vec<&Declaration>) = declarations
 		.iter()
 		.copied()
 		.filter(|declaration| !declaration.name.starts_with("--"))
-		.partition(|d| matches!(&*d.name, "font-size" | "color" | "display" | "direction"));
+		.partition(|d| {
+			matches!(
+				&*d.name,
+				"all" | "font-size" | "color" | "display" | "direction"
+			)
+		});
 
 	for declaration in &first {
-		apply_one(&mut style, declaration, parent, root_font_size, viewport);
+		apply_one(&mut style, declaration, around);
 	}
 
 	if let Some(factor) = style.text.line_height_factor {
@@ -267,7 +390,7 @@ fn compute_style(
 	}
 
 	for declaration in &rest {
-		apply_one(&mut style, declaration, parent, root_font_size, viewport);
+		apply_one(&mut style, declaration, around);
 	}
 
 	style.motion.resolve();
@@ -290,13 +413,8 @@ fn compute_style(
 ///
 /// 変数を展開できない宣言と、展開した値が読めない宣言は、CSSの仕様どおり `unset` と同じにする。
 /// 使えない値だとわかるのは優先する宣言を選んだ後なので、弱い宣言の値には戻さない。
-pub fn apply_one(
-	style: &mut Style,
-	declaration: &Declaration,
-	parent: &Style,
-	root_font_size: Option<f32>,
-	viewport: &Viewport,
-) {
+pub fn apply_one(style: &mut Style, declaration: &Declaration, around: Around<'_>) {
+	let Around { parent, .. } = around;
 	let expanded;
 	let value = if declaration.has_var {
 		match expand_vars(&declaration.value, &style.text.vars) {
@@ -312,12 +430,29 @@ pub fn apply_one(
 	} else {
 		&declaration.value
 	};
+
+	if let [Tok::Ident(keyword)] = value.as_slice()
+		&& let Some(origins) = around.origins
+	{
+		let source = match &**keyword {
+			"revert" => Some(&origins.default),
+			"revert-layer" => Some(&origins.sheets),
+			_ => None,
+		};
+
+		if let Some(source) = source {
+			copy_property(style, &declaration.name, source);
+			return;
+		}
+	}
+
 	let font_size = style.text.font.size;
 	let cx = Context {
 		units: Units {
 			font_size,
-			root_font_size: root_font_size.unwrap_or(font_size),
-			viewport,
+			root_font_size: around.root_font_size.unwrap_or(font_size),
+			viewport: around.viewport,
+			query: around.query,
 		},
 		parent,
 	};
@@ -352,7 +487,26 @@ fn compute_vars(declarations: &[&Declaration], parent: &Vars) -> Vars {
 	let mut vars: HashMap<_, _> = (**parent).clone();
 
 	for declaration in &own {
-		vars.insert(declaration.name.clone(), declaration.value.clone());
+		// 変数の値が `initial` などだけなら、値でなく、ほかのプロパティと同じ指定になる。
+		let keyword = match declaration.value.as_slice() {
+			[Tok::Ident(keyword)] => &**keyword,
+			_ => "",
+		};
+
+		match keyword {
+			"initial" => {
+				vars.remove(&declaration.name);
+			}
+			"inherit" | "unset" | "revert" | "revert-layer" => {
+				match parent.get(&declaration.name) {
+					Some(value) => vars.insert(declaration.name.clone(), value.clone()),
+					None => vars.remove(&declaration.name),
+				};
+			}
+			_ => {
+				vars.insert(declaration.name.clone(), declaration.value.clone());
+			}
+		}
 	}
 
 	// 他の変数への参照は、CSSの仕様どおり、宣言した要素で展開してから子に継承する。

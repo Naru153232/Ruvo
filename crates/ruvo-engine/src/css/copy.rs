@@ -21,6 +21,11 @@ macro_rules! copy {
 
 /// `name` の値を `from` から写す。省略形なら、含まれる値をすべて写す。
 pub fn copy_property(style: &mut Style, name: &str, from: &Style) -> Applied {
+	if name == "all" {
+		copy_all(style, from);
+		return Applied::Yes;
+	}
+
 	let rtl = style.text.rtl;
 	let found = text(style, name, from)
 		|| layout(&mut style.layout, name, &from.layout)
@@ -39,6 +44,16 @@ pub fn copy_property(style: &mut Style, name: &str, from: &Style) -> Applied {
 	} else {
 		Applied::UnknownProperty
 	}
+}
+
+/// 書く向き、変数、OSの設定を除く、すべての値を写す。
+fn copy_all(style: &mut Style, from: &Style) {
+	let own = std::mem::replace(style, from.clone());
+
+	style.text.rtl = own.text.rtl;
+	style.text.vars = own.text.vars;
+	style.text.scale = own.text.scale;
+	style.update_outline();
 }
 
 /// 文字と、子に継承する値。

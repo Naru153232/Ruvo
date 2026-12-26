@@ -90,6 +90,13 @@ fn is_dark() -> bool {
 	registry(path, w!("AppsUseLightTheme")) == Some(0)
 }
 
+/// 「透明効果」を切っているかを返す。
+fn reduces_transparency() -> bool {
+	let path = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+
+	registry(path, w!("EnableTransparency")) == Some(0)
+}
+
 impl Window {
 	/// 今の画面の状態を返す。最小化などで大きさがなければ `None`。
 	pub fn read_viewport(&self) -> Option<Viewport> {
@@ -117,6 +124,7 @@ impl Window {
 
 		viewport.reduced_motion = reduces_motion();
 		viewport.high_contrast = high_contrast();
+		viewport.reduced_transparency = reduces_transparency();
 		self.darken_title(is_dark);
 		Some(viewport)
 	}

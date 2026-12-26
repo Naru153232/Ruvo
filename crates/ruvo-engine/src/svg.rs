@@ -12,7 +12,7 @@ use ruvo_platform::{
 };
 use serde_json::Value;
 
-use crate::css::cascade::apply_one;
+use crate::css::cascade::{Around, apply_one};
 use crate::css::length::Length;
 use crate::css::sheet::{Declaration, parse_inline};
 use crate::css::style::Style;
@@ -811,6 +811,17 @@ impl Writer<'_> {
 		let mut is_replaced = false;
 		let mut has_other = false;
 
+		let around = Around {
+			parent: self.style,
+			root_font_size: None,
+			viewport: self.viewport,
+			query: Size {
+				width: self.viewport.width,
+				height: self.viewport.height,
+			},
+			origins: None,
+		};
+
 		// `svg` の中では、左上が変形の基準になる。
 		style.paint.origin = [Length::ZERO; 2];
 
@@ -818,7 +829,7 @@ impl Writer<'_> {
 			let (declarations, _) = parse_inline(&format!("{name}: {value}"));
 
 			for declaration in declarations.iter() {
-				apply_one(&mut style, declaration, self.style, None, self.viewport);
+				apply_one(&mut style, declaration, around);
 				is_replaced |= name == "transform";
 				has_other = true;
 			}

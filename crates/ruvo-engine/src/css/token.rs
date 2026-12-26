@@ -110,6 +110,23 @@ pub fn has_var(tokens: &[Tok]) -> bool {
 	})
 }
 
+/// 識別子 `keyword` を、関数の中も含めて探す。
+pub fn has_keyword(tokens: &[Tok], keyword: &str) -> bool {
+	tokens.iter().any(|token| match token {
+		Tok::Func(_, args) => has_keyword(args, keyword),
+		token => token.is(keyword),
+	})
+}
+
+/// `cqw` などの、コンテナの大きさで決まる単位を含むかを返す。
+pub fn has_container_unit(tokens: &[Tok]) -> bool {
+	tokens.iter().any(|token| match token {
+		Tok::Func(_, args) => has_container_unit(args),
+		Tok::Dim(_, unit) => unit.starts_with("cq"),
+		_ => false,
+	})
+}
+
 /// `var()` を展開する。定義も代わりの値もない、または循環しているときは `None`。
 pub fn expand_vars(tokens: &[Tok], vars: &Vars) -> Option<Vec<Tok>> {
 	let mut out = Vec::new();
