@@ -100,9 +100,9 @@ impl Toolchain {
 	}
 }
 
-/// 依存ソースやツールチェーンの絶対パスを、配布物に残さないための rustc の引数。
-/// ビルドした人のユーザー名が含まれるため、固定の名前に置き換える。後の指定が優先される。
-pub fn path_remaps(source: &Path) -> Vec<String> {
+/// 依存ソースやツールチェーンの絶対パスと、配布物に残す固定の名前。
+/// ビルドした人のユーザー名が含まれるため置き換える。後の指定が優先される。
+pub(super) fn path_prefixes(source: &Path) -> Vec<(PathBuf, &'static str)> {
 	let user = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
 	let home_of = |variable: &str, default: &str| {
 		std::env::var_os(variable)
@@ -114,27 +114,51 @@ pub fn path_remaps(source: &Path) -> Vec<String> {
 		(home_of("RUSTUP_HOME", ".rustup"), "/rustup"),
 		(Some(source.to_path_buf()), "/ruvo"),
 	];
-	let mut flags = Vec::new();
+	let mut found = Vec::new();
 
 	for (path, name) in prefixes {
 		let Some(path) = path else {
 			continue;
 		};
+		let real = fs::canonicalize(&path).ok().filter(|real| *real != path);
 
-		flags.push(remap(&path, name));
+		found.push((path, name));
 
 		// リンクをたどった場所が記録される場合にも備える。
-		if let Ok(real) = fs::canonicalize(&path)
-			&& real != path
+		found.extend(real.map(|real| (real, name)));
+	}
+
+	found
+}
+
+/// 依存に含まれる C のコードから、`assert` などが残すパスを除く環境変数。
+///
+/// cc クレートは値を空白で区切るので、空白を含むパスは指定できず、その場合は残る。
+/// MSVC には同じ指定がない。
+pub(super) fn c_remaps(
+	target: &str,
+	prefixes: &[(PathBuf, &'static str)],
+) -> Option<(String, String)> {
+	if target.ends_with("-msvc") {
+		return None;
+	}
+
+	let name = format!("CFLAGS_{}", target.replace('-', "_"));
+	let mut flags = std::env::var(&name).unwrap_or_default();
+
+	for (path, to) in prefixes {
+		if let Some(path) = path
+			.to_str()
+			.filter(|path| !path.contains(char::is_whitespace))
 		{
-			flags.push(remap(&real, name));
+			flags.push_str(&format!(" -ffile-prefix-map={path}={to}"));
 		}
 	}
 
-	flags
+	Some((name, flags.trim_start().to_owned()))
 }
 
-/// 1 つの置き換え。
+/// パスを置き換える rustc の引数。
 pub(super) fn remap(from: &Path, to: &str) -> String {
 	format!("--remap-path-prefix={}={to}", from.display())
 }
@@ -191,8 +215,15 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	}
 
 	if build.remaps_paths() {
-		for flag in path_remaps(source) {
-			feed(flag.as_bytes());
+		let prefixes = path_prefixes(source);
+
+		for (path, name) in &prefixes {
+			feed(remap(path, name).as_bytes());
+		}
+
+		if let Some((name, flags)) = c_remaps(&build.target, &prefixes) {
+			feed(name.as_bytes());
+			feed(flags.as_bytes());
 		}
 	}
 

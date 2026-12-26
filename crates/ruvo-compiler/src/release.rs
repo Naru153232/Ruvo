@@ -46,7 +46,11 @@ pub(crate) fn strip(code: &str) -> String {
 	let mut stripped = code.to_string();
 
 	for span in finder.remove.iter().rev() {
-		stripped.replace_range(span.start as usize..span.end as usize, "");
+		let range = span.start as usize..span.end as usize;
+		// エラーの位置を元の行に戻せるように、行数は変えない。
+		let lines = "\n".repeat(stripped[range.clone()].matches('\n').count());
+
+		stripped.replace_range(range, &lines);
 	}
 
 	stripped

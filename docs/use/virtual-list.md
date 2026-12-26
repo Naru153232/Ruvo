@@ -232,7 +232,6 @@ export default function App() {
 - 行の間隔は `gap` ではなく行の中身の余白か `ItemSeparatorComponent` で作ります。
 - 行の位置の表は `items` が別の配列になったときに作り直します。同じ配列を書き換えず、新しい配列を渡します。
 - `itemSize` を指定した行は、OS の文字サイズを大きくしても大きさが変わりません。
-- 画面の確認はしていません。
 
 ## React Native との違い
 

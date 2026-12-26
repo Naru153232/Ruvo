@@ -5,10 +5,11 @@ use std::collections::{HashMap, HashSet};
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{CallExpression, Expression};
 use oxc::ast_visit::{Visit, walk};
-use oxc::codegen::{Codegen, CodegenOptions};
+use oxc::codegen::{Codegen, CodegenOptions, CommentOptions, LegalComment};
 use oxc::parser::Parser;
 use oxc::span::SourceType;
 
+use crate::trace::{self, Section};
 use crate::{AppBundle, Diagnostics, NativeFeatures, UpdateSet, diagnostics};
 
 const RUNTIME: &str = include_str!("../../ruvo-engine/src/bootstrap.js");
@@ -31,6 +32,26 @@ impl UpdateSet {
 
 	/// 出力する SDK モジュールと同じ走査で配布用ホストの機能を決める。
 	pub fn package(&self, tree_shaking: bool, minify: bool) -> Result<AppBundle, Diagnostics> {
+		self.assemble(tree_shaking, minify, false)
+	}
+
+	/// [`Self::package`] と同じコードに、エラーの位置を調べるための対応表を添える。
+	pub fn package_with_map(
+		&self,
+		tree_shaking: bool,
+		minify: bool,
+	) -> Result<AppBundle, Diagnostics> {
+		self.assemble(tree_shaking, minify, true)
+	}
+
+	/// 対応表を作るかどうかで、配布するコードは変わらない。
+	fn assemble(
+		&self,
+		tree_shaking: bool,
+		minify: bool,
+		trace: bool,
+	) -> Result<AppBundle, Diagnostics> {
+		let mut sections = Vec::new();
 		let mut features = NativeFeatures::default();
 		let mut output = String::from("(() => {\n\"use strict\";\n");
 
@@ -82,7 +103,17 @@ impl UpdateSet {
 			output.push_str(&crate::module::quote(&module.id));
 			output.push_str(", function(__import, __export, __exportStar, __importAsync) {\n");
 			// 再読み込み用のキーと識別子は、配布するコードに残さない。
-			output.push_str(&crate::release::strip(&module.code));
+			let code = crate::release::strip(&module.code);
+
+			if trace {
+				sections.push(Section {
+					module,
+					start: count_lines(&output),
+					lines: count_lines(&code) + 1,
+				});
+			}
+
+			output.push_str(&code);
 			output.push_str("\n}],\n");
 		}
 
@@ -115,19 +146,27 @@ impl UpdateSet {
 			)]));
 		}
 
-		let code = if minify {
-			Codegen::new()
-				.with_options(CodegenOptions::minify())
-				.build(&parsed.program)
-				.code
+		let (code, map) = if minify {
+			let generated = Codegen::new()
+				.with_options(CodegenOptions {
+					source_map_path: trace.then(|| "application.js".into()),
+					..compressed()
+				})
+				.build(&parsed.program);
+			let map = (generated.map.as_ref()).map(|map| trace::compose(&sections, Some(map)));
+
+			(generated.code, map)
 		} else {
-			output
+			let map = trace.then(|| trace::compose(&sections, None));
+
+			(output, map)
 		};
 
 		Ok(AppBundle {
 			code,
 			features,
 			lazy_modules: reachable.map(|ids| ids.lazy),
+			map,
 		})
 	}
 
@@ -175,6 +214,44 @@ impl UpdateSet {
 		reached.lazy.sort_unstable();
 		Some(reached)
 	}
+}
+
+/// 空白とコメントを除く指定。`/*! */` と `@license` は、再配布の条件なので残す。
+fn compressed() -> CodegenOptions {
+	CodegenOptions {
+		comments: CommentOptions {
+			legal: LegalComment::Inline,
+			..CommentOptions::disabled()
+		},
+		..CodegenOptions::minify()
+	}
+}
+
+/// Web のホストのように、変換の要らない ES モジュールを圧縮する。
+pub fn compact(name: &str, source: &str) -> Result<String, Diagnostics> {
+	let allocator = Allocator::default();
+	let parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+
+	if let Some(error) = parsed.diagnostics.first() {
+		let offset = error.labels.iter().next().map_or(0, |l| l.offset()) as usize;
+
+		return Err(Diagnostics(vec![diagnostics::at(
+			name,
+			source,
+			offset,
+			error.message.to_string(),
+		)]));
+	}
+
+	Ok(Codegen::new()
+		.with_options(compressed())
+		.build(&parsed.program)
+		.code)
+}
+
+/// 改行の数。最後の行の番号 (0 から) と同じになる。
+fn count_lines(text: &str) -> u32 {
+	text.bytes().filter(|byte| *byte == b'\n').count() as u32
 }
 
 #[derive(Default)]

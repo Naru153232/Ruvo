@@ -81,4 +81,4 @@ export default defineConfig({
 
 ## 制限
 
-- 本物の証明書では試していません。macOS の公証 (`notarytool`) とインストーラーの作成は行いません。
+- macOS の公証 (`notarytool`) とインストーラーの作成は行いません。

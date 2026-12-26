@@ -32,7 +32,9 @@ for (const name of names.filter((file) => file.endsWith(".js"))) {
 		name,
 	);
 
-	for (const [, file] of js.matchAll(/(?:from\s+|import\()["']\.\/([^"']+)["']/g)) {
+	assert.doesNotMatch(js, /sourceMappingURL/, name);
+
+	for (const [, file] of js.matchAll(/(?:from\s*|import\s*\(?\s*)["'`]\.\/([^"'`]+)["'`]/g)) {
 		assert(names.includes(file), name + " が読み込む " + file + " がありません");
 	}
 }

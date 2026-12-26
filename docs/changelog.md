@@ -2,6 +2,8 @@
 
 ## 0.1.0 初期開発版
 
+- Web の配布版でホストの JS と CSS も圧縮し、Linux の配布版の C++ から内部の名前と絶対パスを除きました。圧縮しても `/*! */` と `@license` の表記は残します。
+- `ruvo build --symbols <フォルダー>` で、エラーの位置を元の行に戻す対応表を配布物とは別に作れるようにしました。
 - すべての部品で、React Native の `View` と同じ名前の共通の [props](use/view.md)（`onLayout`、`hitSlop`、`pointerEvents`、Responder、`accessibility*` など）を使えるようにしました。[Pressable](use/pressable.md) と [PanResponder](use/pan-responder.md) も追加しました。画面と実機では未確認です。
 - 共通の API キーをサーバーに置き、利用者ごとの短期の認証情報だけをアプリで使う[ガイド](use/credentials.md)と例を追加しました。
 - CLI の表示と `ruvo init` の雛形の文を、中国語、韓国語、スペイン語など 15 言語に追加で対応しました。

@@ -571,3 +571,5 @@ The file changed while formatting {}	Tệp đã thay đổi trong khi định d�
 A src directory is required	Cần có thư mục src
 Checked {} files, {} differ	Đã kiểm tra {} tệp, {} tệp có khác biệt
 Checked {} files, {} formatted	Đã kiểm tra {} tệp, đã định dạng {}
+Private folder inside the project for the JS source map and the file digests of this build	Thư mục riêng trong dự án để chứa source map JS và mã băm tệp của bản dựng này
+Choose a --symbols folder outside the output so it is not distributed	Hãy chọn cho --symbols một thư mục nằm ngoài đầu ra để không bị phân phối

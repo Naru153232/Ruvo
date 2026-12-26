@@ -4186,6 +4186,7 @@ dependencies = [
  "lightningcss",
  "oxc",
  "oxc_codegen",
+ "oxc_sourcemap",
  "ruvo-protocol",
  "serde",
  "serde_json",
