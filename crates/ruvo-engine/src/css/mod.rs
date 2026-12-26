@@ -18,6 +18,7 @@ mod apply_grid;
 mod apply_motion;
 mod apply_paint;
 pub(crate) mod apply_text;
+pub mod background;
 pub mod cascade;
 pub(crate) mod color_space;
 mod container;

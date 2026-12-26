@@ -895,6 +895,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.log(LogLevel::Warn, &warning);
 		}
 
+		self.sync_pictures();
+
 		for image in std::mem::take(&mut self.tree.released_images) {
 			self.platform.release_image(image);
 		}

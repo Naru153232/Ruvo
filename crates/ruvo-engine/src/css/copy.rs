@@ -259,12 +259,45 @@ fn border(style: &mut Style, name: &str, from: &Style) -> bool {
 	true
 }
 
+/// 背景の画像の値。
+fn background(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
+	let from = from.backgrounds.as_deref().cloned().unwrap_or_default();
+	let mut found = true;
+
+	paint.edit_backgrounds(|to| {
+		found = copy!(to, from, name, {
+			"background-image" => images;
+			"background-position" => positions;
+			"background-size" => sizes;
+			"background-repeat" => repeats;
+			"background-origin" => origins;
+			"background-clip" => clips;
+			"background-attachment" => attachments;
+		});
+
+		if let Some(axis) = name.strip_prefix("background-position-") {
+			let axis = usize::from(axis == "y");
+			let position = from.positions.first().copied().unwrap_or_default();
+
+			to.positions
+				.iter_mut()
+				.for_each(|both| both[axis] = position[axis]);
+			found = true;
+		}
+	});
+
+	found
+}
+
 /// 見た目だけの値。
 fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
+	if name.starts_with("background-") && name != "background-color" {
+		return background(paint, name, from);
+	}
+
 	copy!(paint, from, name, {
-		"background" => background, wide_background, gradient, background_url;
+		"background" => background, wide_background, backgrounds;
 		"background-color" => background, wide_background;
-		"background-image" => gradient, background_url;
 		"filter" => filter;
 		"backdrop-filter" | "-webkit-backdrop-filter" => backdrop_filter;
 		"box-shadow" => shadows;

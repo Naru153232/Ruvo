@@ -81,6 +81,29 @@ pub struct ImageState {
 }
 
 impl ImageState {
+	/// まだ読み込んでいない画像を作る。
+	pub fn new(id: ImageId, source: &str) -> Self {
+		Self {
+			id,
+			source: source.to_owned(),
+			size: None,
+			vector: None,
+			shown: None,
+			frame: None,
+			keeps_ratio: false,
+			title: None,
+		}
+	}
+
+	/// ホストが持っている、またはこれから持つ画像の番号を返す。
+	pub fn host_images(&self) -> impl Iterator<Item = ImageId> + use<> {
+		let current = self.is_requested().then_some(self.id);
+
+		current
+			.into_iter()
+			.chain(self.shown.filter(|shown| Some(*shown) != current))
+	}
+
 	/// ホストに読み込みを頼んだか。`svg` 要素は、枠が決まるまで頼まない。
 	pub fn is_requested(&self) -> bool {
 		self.id != 0
@@ -160,6 +183,10 @@ pub struct Tree {
 	pub focus_return: Option<NodeId>,
 	/// スタイルを計算し直す要素と、その範囲。
 	pub restyle: Vec<(NodeId, Reach)>,
+	/// 背景の `url()` で使う画像。同じ指定先の要素で共有する。
+	pub pictures: BTreeMap<Rc<str>, ImageState>,
+	/// 背景で使う画像が、増えたか減ったかもしれないか。
+	pub stale_pictures: bool,
 	/// 文字の色だけが変わったので、段落の色を合わせる要素。
 	pub recolor: BTreeSet<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
@@ -542,6 +569,7 @@ impl Tree {
 			};
 
 			stack.extend(node.children);
+			self.stale_pictures |= node.style.paint.background_urls().next().is_some();
 
 			// 根が別の要素の中へ移された後に、その要素ごと消えることもある。
 			if self.root == Some(id) {

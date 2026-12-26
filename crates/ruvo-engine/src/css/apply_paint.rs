@@ -1,16 +1,14 @@
 //! 背景、枠線、影、変形など、見た目のプロパティ。
 
-use std::rc::Rc;
-
-use ruvo_platform::{Color, Transform};
+use ruvo_platform::Transform;
 
 use super::apply::{Applied, Context, color, four, keyword, side, single};
 use super::apply_filter::filters;
+use super::background::background;
 use super::color_space;
-use super::style::{Gradient, GradientLine, Line, ObjectFit, Radial, Shadow, Style, TransformOp};
+use super::style::{Line, ObjectFit, Shadow, Style, TransformOp};
 use super::token::Tok;
 use super::value::{Length, angle, limit_number};
-use crate::motion::property::mix_color;
 
 const OBJECT_FIT: &[(&str, ObjectFit)] = &[
 	("fill", ObjectFit::Fill),
@@ -29,24 +27,16 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		return border(style, name, value, cx);
 	}
 
+	if name != "background-color" && name.starts_with("background") {
+		return background(style, name, value, cx).map(Applied::from);
+	}
+
 	let done = match name {
-		"background" => background(style, value, cx),
 		"background-color" => single(value)
 			.and_then(|token| Some((color(style, token)?, is_wide(style, token))))
 			.map(|(value, wide)| {
 				(style.paint.background, style.paint.wide_background) = (value, wide);
 			}),
-		"background-image" => match value {
-			[token] if token.is("none") => Some((None, None)),
-			[token] => match url(token) {
-				Some(url) => Some((None, Some(url))),
-				None => gradient(style, token, cx).map(|gradient| (Some(gradient), None)),
-			},
-			_ => None,
-		}
-		.map(|(gradient, url)| {
-			(style.paint.gradient, style.paint.background_url) = (gradient, url);
-		}),
 		"filter" => filters(style, value, cx).map(|value| style.paint.filter = value),
 		"backdrop-filter" | "-webkit-backdrop-filter" => {
 			filters(style, value, cx).map(|value| style.paint.backdrop_filter = value)
@@ -92,269 +82,6 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 	};
 
 	Some(done.into())
-}
-
-/// `background` の省略形を読む。色、グラデーション、`url()` に対応する。
-fn background(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
-	let (mut fill, mut image, mut link) = (Color::TRANSPARENT, None, None);
-	let mut wide = false;
-
-	for token in value {
-		if token.is("none") {
-			continue;
-		}
-
-		if let Some(value) = url(token) {
-			link = Some(value);
-			continue;
-		}
-
-		match color(style, token) {
-			Some(value) => (fill, wide) = (value, is_wide(style, token)),
-			None => image = Some(gradient(style, token, cx)?),
-		}
-	}
-
-	style.paint.background = fill;
-	style.paint.wide_background = wide;
-	style.paint.gradient = image;
-	style.paint.background_url = link;
-	(!value.is_empty()).then_some(())
-}
-
-/// `url()` の指定先を返す。
-fn url(token: &Tok) -> Option<Rc<str>> {
-	match token {
-		Tok::Func(name, args) if &**name == "url" => match args.as_slice() {
-			[Tok::Str(url)] => Some(url.clone()),
-			_ => None,
-		},
-		_ => None,
-	}
-}
-
-/// `linear-gradient()` と `radial-gradient()` を読む。
-fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
-	let Tok::Func(name, args) = token else {
-		return None;
-	};
-
-	let radial = match &**name {
-		"linear-gradient" => false,
-		"radial-gradient" => true,
-		_ => return None,
-	};
-
-	let mut parts = args.split(|token| *token == Tok::Comma).peekable();
-	let direction = match radial {
-		true => None,
-		false => parts.peek().and_then(|part| gradient_line(part)),
-	};
-	// 先頭が色でなければ、形と中心の指定。
-	let first = parts.peek().and_then(|part| part.first());
-	let has_shape = radial && first.is_some_and(|token| color(style, token).is_none());
-	let shape = match (radial, has_shape) {
-		(false, _) => None,
-		(true, false) => Some(radial_shape(&[], cx)?),
-		(true, true) => Some(radial_shape(parts.peek()?, cx)?),
-	};
-
-	if direction.is_some() || has_shape {
-		parts.next();
-	}
-
-	let mut stops: Vec<(Option<f32>, Color)> = Vec::new();
-	// 新しい書き方の色が1つでもあれば、すべての色をOklabで混ぜる。
-	let mut uses_oklab = false;
-
-	for part in parts {
-		let (first, positions) = part.split_first()?;
-		let wide = color_space::oklab_mixed(first);
-
-		uses_oklab |= wide.is_some();
-
-		let color = match wide {
-			Some(color) => color,
-			None => color(style, first)?,
-		};
-
-		if positions.is_empty() {
-			stops.push((None, color));
-		}
-
-		for position in positions {
-			let Tok::Percent(position) = position else {
-				return None;
-			};
-
-			stops.push((Some(*position), color));
-		}
-	}
-
-	let stops = fill_stops(stops)?;
-	let stops = match uses_oklab {
-		true => color_space::oklab_stops(&stops),
-		false => stops,
-	};
-
-	Some(Gradient {
-		line: direction.unwrap_or(GradientLine::Angle(std::f32::consts::PI)),
-		radial: shape,
-		stops: visible_stops(stops, radial),
-	})
-}
-
-/// `circle closest-side at 50% 0` のような指定を読む。大きさの数値は未対応。
-fn radial_shape(tokens: &[Tok], cx: &Context<'_>) -> Option<Radial> {
-	let mut shape = Radial {
-		circle: false,
-		farthest: true,
-		corner: true,
-		at: [Length::percent(0.5); 2],
-	};
-	let mut tokens = tokens.iter();
-
-	while let Some(token) = tokens.next() {
-		if token.is("at") {
-			let rest: Vec<&Tok> = tokens.collect();
-
-			shape.at = position(&rest, cx)?;
-			break;
-		}
-
-		match token {
-			token if token.is("circle") => shape.circle = true,
-			token if token.is("ellipse") => shape.circle = false,
-			token if token.is("closest-side") => (shape.farthest, shape.corner) = (false, false),
-			token if token.is("closest-corner") => (shape.farthest, shape.corner) = (false, true),
-			token if token.is("farthest-side") => (shape.farthest, shape.corner) = (true, false),
-			token if token.is("farthest-corner") => (shape.farthest, shape.corner) = (true, true),
-			_ => return None,
-		}
-	}
-
-	Some(shape)
-}
-
-/// 中心の位置を、横と縦の順に読む。
-fn position(tokens: &[&Tok], cx: &Context<'_>) -> Option<[Length; 2]> {
-	let read = |token: &Tok| match token {
-		token if token.is("left") || token.is("top") => Some(Length::percent(0.0)),
-		token if token.is("center") => Some(Length::percent(0.5)),
-		token if token.is("right") || token.is("bottom") => Some(Length::percent(1.0)),
-		token => cx.auto_length(token)?,
-	};
-	let half = Length::percent(0.5);
-	let vertical = |token: &Tok| token.is("top") || token.is("bottom");
-
-	match tokens {
-		[one] if vertical(one) => Some([half, read(one)?]),
-		[one] => Some([read(one)?, half]),
-		[first, second] if vertical(first) => Some([read(second)?, read(first)?]),
-		[first, second] => Some([read(first)?, read(second)?]),
-		_ => None,
-	}
-}
-
-/// `to right` や `45deg` を向きにする。
-fn gradient_line(tokens: &[Tok]) -> Option<GradientLine> {
-	if let [token] = tokens {
-		return angle(token).map(GradientLine::Angle);
-	}
-
-	let (first, sides) = tokens.split_first()?;
-
-	if !first.is("to") {
-		return None;
-	}
-
-	let has = |name: &str| sides.iter().any(|token| token.is(name));
-	let corner = |right, bottom| Some(GradientLine::Corner { right, bottom });
-	let degrees: f32 = match (has("top"), has("right"), has("bottom"), has("left")) {
-		(true, true, false, false) => return corner(true, false),
-		(false, true, true, false) => return corner(true, true),
-		(false, false, true, true) => return corner(false, true),
-		(true, false, false, true) => return corner(false, false),
-		(true, false, false, false) => 0.0,
-		(false, true, false, false) => 90.0,
-		(false, false, true, false) => 180.0,
-		(false, false, false, true) => 270.0,
-		_ => return None,
-	};
-
-	Some(GradientLine::Angle(degrees.to_radians()))
-}
-
-/// 省略された位置を等間隔に埋め、昇順にそろえる。位置は0より前や1より後にもなる。
-fn fill_stops(mut stops: Vec<(Option<f32>, Color)>) -> Option<Vec<(f32, Color)>> {
-	if stops.len() < 2 {
-		return None;
-	}
-
-	let last = stops.len() - 1;
-	let low = f32::NEG_INFINITY;
-
-	stops[0].0.get_or_insert(0.0);
-	stops[last].0.get_or_insert(1.0);
-	let mut out: Vec<(f32, Color)> = Vec::with_capacity(stops.len());
-
-	for (index, (position, color)) in stops.iter().enumerate() {
-		let previous = out.last().map_or(low, |stop| stop.0);
-		let position = position.unwrap_or_else(|| {
-			let (ahead, end) = stops[index..]
-				.iter()
-				.enumerate()
-				.find_map(|(ahead, stop)| Some((ahead, stop.0?)))
-				.unwrap_or((1, 1.0));
-
-			previous + (end - previous) / (ahead + 1) as f32
-		});
-
-		out.push((position.max(previous), *color));
-	}
-
-	Some(out)
-}
-
-/// 見えない範囲の色を除き、範囲の端に、そこでの色を置く。
-///
-/// ホストの描画は0から1の位置だけを扱う。円形では1より外側も見えるので、描くときに円を広げる。
-fn visible_stops(stops: Vec<(f32, Color)>, radial: bool) -> Vec<(f32, Color)> {
-	let end = if radial { f32::INFINITY } else { 1.0 };
-	let is_visible = |at: f32| (0.0..=end).contains(&at);
-
-	if stops.iter().all(|(at, _)| is_visible(*at)) {
-		return stops;
-	}
-
-	let first = stops[0];
-	let last = stops[stops.len() - 1];
-	let color_at = |edge: f32| {
-		let pair = stops
-			.windows(2)
-			.find(|pair| (pair[0].0..pair[1].0).contains(&edge));
-
-		match pair {
-			Some([(start, from), (stop, to)]) => {
-				mix_color(*from, *to, (edge - start) / (stop - start))
-			}
-			_ if edge < first.0 => first.1,
-			_ => last.1,
-		}
-	};
-	let mut out = Vec::new();
-
-	if first.0 < 0.0 {
-		out.push((0.0, color_at(0.0)));
-	}
-
-	out.extend(stops.iter().copied().filter(|(at, _)| is_visible(*at)));
-
-	if last.0 > end || out.len() < 2 {
-		out.push((1.0, color_at(1.0)));
-	}
-
-	out
 }
 
 /// 枠線と角丸のプロパティ。

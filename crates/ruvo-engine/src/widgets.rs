@@ -437,7 +437,7 @@ impl Builder<'_> {
 				"overflow",
 				id != self.root && layout.overflow_y != initial.overflow_y,
 			),
-			("background-image", paint.gradient.is_some()),
+			("background-image", paint.has_background_image()),
 			("box-shadow", !paint.shadows.is_empty()),
 			("transform", paint.has_transform()),
 			("opacity", paint.opacity < 1.0),

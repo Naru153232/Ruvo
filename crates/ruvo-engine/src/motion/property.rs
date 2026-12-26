@@ -5,6 +5,7 @@ use std::rc::Rc;
 use ruvo_platform::{Color, Transform};
 
 use super::matrix::mix_matrix;
+use crate::css::background::BackgroundSize;
 use crate::css::color_space::mix_oklab;
 use crate::css::style::{Shadow, Style, TransformMix, TransformOp};
 use crate::css::value::Length;
@@ -17,6 +18,8 @@ pub enum Value {
 	Length(Option<Length>),
 	/// 後ろの値は、Oklab で混ぜる書き方で指定したか。
 	Color(Option<Color>, bool),
+	/// 横と縦の長さの一覧。
+	Points(Vec<[Length; 2]>),
 	Transform(Vec<TransformOp>),
 	Shadows(Vec<Shadow>),
 }
@@ -85,6 +88,44 @@ pub const PROPERTIES: &[Property] = &[
 	property!("rotate", Transform, paint.rotate),
 	property!("scale", Transform, paint.scale),
 	property!("background-color", some Color, [paint.background], [paint.wide_background]),
+	Property {
+		name: "background-position",
+		get: |style| match &style.paint.backgrounds {
+			Some(value) if !value.positions.is_empty() => Value::Points(value.positions.clone()),
+			_ => Value::Points(vec![Default::default()]),
+		},
+		set: |style, value| {
+			if let Value::Points(points) = value {
+				(style.paint).edit_backgrounds(|value| value.positions = points);
+			}
+		},
+	},
+	Property {
+		name: "background-size",
+		get: |style| {
+			let sizes = style.paint.backgrounds.as_ref().map(|value| &value.sizes);
+			let lengths = sizes.into_iter().flatten().map(|size| match size {
+				BackgroundSize::Lengths([Some(across), Some(down)]) => Some([*across, *down]),
+				_ => None,
+			});
+			let lengths: Option<Vec<_>> = lengths.collect();
+
+			// `auto` や `cover` との間の値は作れない。
+			match lengths.filter(|lengths| !lengths.is_empty()) {
+				Some(lengths) => Value::Points(lengths),
+				None => Value::Length(None),
+			}
+		},
+		set: |style, value| {
+			if let Value::Points(points) = value {
+				let sizes = points
+					.into_iter()
+					.map(|size| BackgroundSize::Lengths(size.map(Some)));
+
+				(style.paint).edit_backgrounds(|value| value.sizes = sizes.collect());
+			}
+		},
+	},
 	property!("color", some Color, [text.font.color], [text.wide_color]),
 	property!("box-shadow", Shadows, paint.shadows),
 	property!("width", Length, layout.width),
@@ -184,6 +225,15 @@ pub fn mix(a: &Value, b: &Value, t: f32) -> Option<Value> {
 			let wide = *first || *last;
 
 			Value::Color(Some(mix_written(*a, *b, t, wide)), wide)
+		}
+		(Value::Points(a), Value::Points(b)) if a.len() == b.len() => {
+			let pairs = a.iter().zip(b);
+
+			Value::Points(
+				pairs
+					.map(|([x, y], [to_x, to_y])| [x.mix(*to_x, t), y.mix(*to_y, t)])
+					.collect(),
+			)
 		}
 		(Value::Transform(a), Value::Transform(b)) => Value::Transform(mix_transform(a, b, t)),
 		(Value::Shadows(a), Value::Shadows(b)) => Value::Shadows(mix_shadows(a, b, t)),

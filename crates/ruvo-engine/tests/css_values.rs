@@ -2,10 +2,13 @@
 
 use std::rc::Rc;
 
+use ruvo_engine::css::background::{
+	Attachment, BackgroundImage, BackgroundSize, BoxArea, Gradient, Repeat,
+};
 use ruvo_engine::css::cascade::StyleSet;
 use ruvo_engine::css::selector::{Element, State};
 use ruvo_engine::css::sheet::{Declaration, is_supported, parse_inline, parse_sheet};
-use ruvo_engine::css::style::{Easing, Jump, Outline, Style};
+use ruvo_engine::css::style::{Easing, Jump, Outline, PaintStyle, Style};
 use ruvo_engine::css::value::Length;
 use ruvo_platform::{Color, LinePlace, LineShape, Viewport};
 
@@ -337,13 +340,21 @@ fn media_conditions_follow_the_standard() {
 	}
 }
 
+/// 最初の背景のグラデーションを取り出す。
+fn first_gradient(paint: &PaintStyle) -> Rc<Gradient> {
+	match &paint.backgrounds.as_ref().unwrap().images[0] {
+		BackgroundImage::Gradient(gradient) => gradient.clone(),
+		other => panic!("グラデーションでない: {other:?}"),
+	}
+}
+
 /// 範囲の外の位置が、詰められずに、範囲の端での色として残ることを確認する。
 #[test]
 fn gradient_stops_may_be_outside_the_box() {
 	let stops = |css: &str| {
-		let gradient = style(&format!("background: {css}")).paint.gradient.unwrap();
+		let paint = style(&format!("background: {css}")).paint;
 
-		(gradient.stops.into_iter())
+		(first_gradient(&paint).stops_at(100.0, 1.0).into_iter())
 			.map(|(at, color)| (at, color.to_rgba8()))
 			.collect::<Vec<_>>()
 	};
@@ -455,11 +466,9 @@ fn extreme_lengths_are_limited() {
 #[test]
 fn modern_colors_mix_gradients_in_oklab() {
 	let middle = |css: &str| {
-		let gradient = style(&format!("background: linear-gradient({css})"))
-			.paint
-			.gradient
-			.unwrap();
-		let stop = (gradient.stops.iter()).find(|(at, _)| (at - 0.5).abs() < 1e-4);
+		let paint = style(&format!("background: linear-gradient({css})")).paint;
+		let stops = first_gradient(&paint).stops_at(100.0, 1.0);
+		let stop = (stops.iter()).find(|(at, _)| (at - 0.5).abs() < 1e-4);
 
 		stop.map(|(_, color)| color.to_rgba8())
 	};
@@ -632,4 +641,38 @@ fn text_lines_are_passed_down() {
 	assert_eq!(child("overline"), [red, None]);
 	assert_eq!(child("none; display: inline-block"), []);
 	assert!(parse_inline("text-decoration: underline underline").1.len() <= 1);
+}
+
+/// `background` の一括指定を重なりごとに読み、書いていない値を初期値へ戻す。
+#[test]
+fn backgrounds_are_read_per_layer() {
+	let paint = style(
+		"background-attachment: fixed;\
+		background: url(a.png) right 10px top / cover space no-repeat content-box,\
+			linear-gradient(red, blue) local padding-box border-box red",
+	)
+	.paint;
+	let backgrounds = paint.backgrounds.as_ref().unwrap();
+	let [back, front] = &backgrounds.layers().collect::<Vec<_>>()[..] else {
+		panic!("重なりは2つ");
+	};
+
+	assert_eq!(front.position[0], Length::linear(-10.0, 1.0));
+	assert_eq!(front.size, BackgroundSize::Cover);
+	assert_eq!(front.repeat, [Repeat::Space, Repeat::Once]);
+	assert_eq!(
+		(front.origin, front.clip),
+		(BoxArea::Content, BoxArea::Content)
+	);
+	assert_eq!(front.attachment, Attachment::Scroll);
+	assert_eq!(
+		(back.origin, back.clip),
+		(BoxArea::Padding, BoxArea::Border)
+	);
+	assert_eq!(back.attachment, Attachment::Local);
+	assert_eq!(paint.background.to_rgba8(), [255, 0, 0, 255]);
+
+	for wrong in ["red, blue", "url(a.png) red, none", "none / cover cover"] {
+		assert!(!is_supported(&format!("background: {wrong}")), "{wrong}");
+	}
 }

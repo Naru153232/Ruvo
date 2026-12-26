@@ -7,6 +7,7 @@ use ruvo_platform::{
 	TextAlign, TextStyle, Transform,
 };
 
+use super::background::Backgrounds;
 use super::grid::{GridLine, GridStyle};
 use super::motion_lists::MotionLists;
 use super::token::Vars;
@@ -536,9 +537,8 @@ pub enum WhiteSpace {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PaintStyle {
 	pub background: Color,
-	pub gradient: Option<Gradient>,
-	/// `background-image: url()` の指定先。
-	pub background_url: Option<Rc<str>>,
+	/// 背景の画像とグラデーション。すべて初期値なら `None`。
+	pub backgrounds: Option<Rc<Backgrounds>>,
 	pub filter: Vec<Filter>,
 	pub backdrop_filter: Vec<Filter>,
 	/// 上、右、下、左の枠線の色。`None` は文字の色。
@@ -592,64 +592,16 @@ pub struct TextLine {
 	pub inherited: usize,
 }
 
-/// グラデーション。
-#[derive(Debug, Clone, PartialEq)]
-pub struct Gradient {
-	pub line: GradientLine,
-	/// `radial-gradient()` の形と中心。`None` は線形。
-	pub radial: Option<Radial>,
-	/// 位置は0からの昇順。円形では1より後にもなる。
-	pub stops: Vec<(f32, Color)>,
-}
-
-/// 線形グラデーションの向き。
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum GradientLine {
-	/// 上向きを0とする時計回りの角度(ラジアン)。
-	Angle(f32),
-	/// 向かう先の角。角度は枠の縦横比で変わる。
-	Corner { right: bool, bottom: bool },
-}
-
 impl PaintStyle {
 	/// 文中の要素が、文字の他に描くものを持つかを返す。
 	pub fn has_box(&self, layout: &LayoutStyle) -> bool {
 		self.background.a > 0.0
-			|| self.gradient.is_some()
-			|| self.background_url.is_some()
+			|| self.has_background_image()
 			|| self.outline.is_some()
 			|| !self.shadows.is_empty()
 			|| !self.backdrop_filter.is_empty()
 			|| layout.border.iter().any(|width| *width > 0.0)
 	}
-}
-
-impl GradientLine {
-	/// 枠の大きさが決まったときの角度を返す。
-	pub fn angle(self, width: f32, height: f32) -> f32 {
-		match self {
-			Self::Angle(angle) => angle,
-			// 中間の色の線が、隣り合う2つの角を通る向きにする。
-			Self::Corner { right, bottom } => {
-				let across = if right { height } else { -height };
-				let up = if bottom { -width } else { width };
-
-				across.atan2(up)
-			}
-		}
-	}
-}
-
-/// 円形グラデーションの形。
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Radial {
-	pub circle: bool,
-	/// 半径を遠い辺や角に合わせるか。`false` は近い方。
-	pub farthest: bool,
-	/// 半径を角に合わせるか。`false` は辺。
-	pub corner: bool,
-	/// 枠の左上からの中心の位置。
-	pub at: [Length; 2],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -833,8 +785,7 @@ impl Default for PaintStyle {
 	fn default() -> Self {
 		Self {
 			background: Color::TRANSPARENT,
-			gradient: None,
-			background_url: None,
+			backgrounds: None,
 			filter: Vec::new(),
 			backdrop_filter: Vec::new(),
 			border_color: [None; 4],

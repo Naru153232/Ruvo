@@ -1,5 +1,6 @@
 //! UIツリーから描画命令を作る。
 
+mod background;
 mod border;
 pub(crate) mod boxes;
 mod canvas;

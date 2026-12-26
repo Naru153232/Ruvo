@@ -412,6 +412,15 @@ impl Restyler<'_> {
 		let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 		let old = std::mem::replace(&mut node.style, shown.clone());
 
+		if old.paint.backgrounds != shown.paint.backgrounds {
+			let mut urls = old
+				.paint
+				.background_urls()
+				.chain(shown.paint.background_urls());
+
+			self.tree.stale_pictures |= urls.next().is_some();
+		}
+
 		if shown.layout.is_out_of_flow() {
 			self.tree.out_of_flow.insert(id);
 		} else {
