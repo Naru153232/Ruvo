@@ -35,7 +35,11 @@ try {
 	assert.match(failure("", "android", "--release"), /appId/);
 	assert.match(failure(id, "android", "--release"), /RUVO_ANDROID_KEYSTORE/);
 	assert.match(failure(id, "android", "--release", "--format", "apk"), /aab/);
-	assert.match(failure(id, "ios", "--release"), /RUVO_IOS_IDENTITY/);
+	// iOS は Mac でしかビルドできないため、他の OS では Mac が必要という案内になる。
+	assert.match(
+		failure(id, "ios", "--release"),
+		process.platform === "darwin" ? /RUVO_IOS_IDENTITY/ : /Xcode/,
+	);
 	assert.match(failure(id, "web", "--release"), /--release/);
 	assert.match(failure(`${id}, buildNumber: 0`, "android", "--release"), /buildNumber/);
 	// 拡張機能を持つアプリは、専用のプロファイルがないと組み立て前に止まる。
