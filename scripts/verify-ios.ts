@@ -29,21 +29,16 @@ function configuration(reference: string | undefined): [string, string] {
 
 	versions.sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
 
-	for (const runtime of versions) {
-		const candidates = devices[runtime].filter((device) =>
-			device.deviceTypeIdentifier?.includes(".iPhone-") &&
-				(!reference || reference === device.udid));
-		// 折りたたみの iPhone は横向きにしても画面の幅が変わらず、回転の検査に使えない。
-		// 指定がなければ、番号の付いた機種を先に選ぶ。
-		const match = candidates.find((device) => /\.iPhone-\d/.test(device.deviceTypeIdentifier!)) ??
-			candidates[0];
+	const found = versions.flatMap((runtime) => devices[runtime].filter((device) =>
+		device.deviceTypeIdentifier?.includes(".iPhone-") &&
+			(!reference || reference === device.udid))
+		.map((device): [string, string] => [device.deviceTypeIdentifier!, runtime]));
+	// 折りたたみの iPhone は横向きにしても画面の幅が変わらず、回転の検査に使えない。
+	// 指定がなければ、新しい OS の順で、番号の付いた機種を先に選ぶ。
+	const match = found.find(([type]) => /\.iPhone-\d/.test(type)) ?? found[0];
 
-		if (match) {
-			return [match.deviceTypeIdentifier!, runtime];
-		}
-	}
-
-	throw Error("iOS 17 以降の iPhone シミュレーターを準備してください");
+	assert(match, "iOS 17 以降の iPhone シミュレーターを準備してください");
+	return match;
 }
 
 const cases: Record<string, string> = {
@@ -85,6 +80,8 @@ function verify(root: string, id: string, apps: string[]): void {
 
 	for (const [sample, target] of [["input", "InputTests"], ["navigation", "NavigationTests"]]) {
 		if (names.includes(sample)) {
+			// 画面の検査で保存された画面履歴やメモが残ると、最初の画面から始められない。
+			simulator("uninstall", id, "dev.ruvo.verify." + sample);
 			test(root, id, "RuvoAPI", ["-only-testing:RuvoAPI/" + target], sample);
 		}
 	}
