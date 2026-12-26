@@ -8,13 +8,14 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["storage", "files", "native", "network", "websocket", "picker", "notifications", "svg", "ruvo-desktop/development"]
+development = ["storage", "files", "native", "network", "websocket", "picker", "photos", "notifications", "svg", "ruvo-desktop/development"]
 packaged = []
 # アプリの C++ のコードと、バックグラウンド処理。
 native = ["ruvo-desktop/native"]
 network = ["native", "ruvo-desktop/network"]
 websocket = ["native", "ruvo-desktop/websocket"]
 picker = ["native", "ruvo-desktop/picker"]
+photos = ["picker", "ruvo-desktop/photos"]
 notifications = ["native", "ruvo-desktop/notifications"]
 storage = ["ruvo-desktop/storage"]
 files = ["ruvo-desktop/files"]

@@ -32,6 +32,8 @@ pub struct AppFeatures {
 	pub video: bool,
 	/// アプリのソースに書かれた Java と Kotlin の呼び出し。
 	pub native: bool,
+	/// `ruvo/photos` の写真の選択と保存。
+	pub photos: bool,
 	/// センサーと端末の状態 (ruvo/motion と ruvo/system)。
 	pub device: bool,
 	/// バックグラウンドの予約 (ruvo/background-tasks)。
@@ -83,6 +85,12 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			"appNative",
 			features.native,
 			"AppNative",
+			"view, activity, handler",
+		),
+		(
+			"photos",
+			features.photos,
+			"Photos",
 			"view, activity, handler",
 		),
 		(
@@ -313,6 +321,7 @@ impl AndroidSdk {
 					audio: true,
 					video: true,
 					native: true,
+					photos: true,
 					device: true,
 					background: true,
 				},
