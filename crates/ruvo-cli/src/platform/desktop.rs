@@ -117,7 +117,7 @@ fn develop_folder(
 		.file_name()
 		.context("The host executable has no name")?;
 	let folder = code.cached(platform, &[NativeLanguage::Cpp], artifact, |stage| {
-		cpp::build(source, code, &stage.join(NATIVE_LIBRARY))?;
+		cpp::build(source, code, &stage.join(NATIVE_LIBRARY), false)?;
 		crate::cache::copy_artifact(artifact, &stage.join(name))
 	})?;
 
@@ -140,7 +140,7 @@ fn package_folder(
 	crate::cache::copy_artifact(artifact, &executable)?;
 
 	if let Some(code) = app.code.filter(|code| cpp::is_used(code)) {
-		cpp::build(source, code, &staging.join(NATIVE_LIBRARY))?;
+		cpp::build(source, code, &staging.join(NATIVE_LIBRARY), !app.debug)?;
 	}
 
 	app.write(&resources)?;

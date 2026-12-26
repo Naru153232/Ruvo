@@ -571,3 +571,5 @@ The file changed while formatting {}	格式化過程中檔案發生了變化 {}
 A src directory is required	需要 src 目錄
 Checked {} files, {} differ	已檢查 {} 個檔案，{} 個有差異
 Checked {} files, {} formatted	已檢查 {} 個檔案，已格式化 {} 個
+Private folder inside the project for the JS source map and the file digests of this build	專案內的私人資料夾，用來存放此建置的 JS 來源對應和檔案校驗值
+Choose a --symbols folder outside the output so it is not distributed	請為 --symbols 選擇輸出目錄以外的資料夾，以免被散布

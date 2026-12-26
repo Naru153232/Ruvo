@@ -571,3 +571,5 @@ The file changed while formatting {}	File berubah saat memformat {}
 A src directory is required	Diperlukan direktori src
 Checked {} files, {} differ	{} file diperiksa, {} berbeda
 Checked {} files, {} formatted	{} file diperiksa, {} diformat
+Private folder inside the project for the JS source map and the file digests of this build	Folder privat di dalam proyek untuk source map JS dan hash berkas dari build ini
+Choose a --symbols folder outside the output so it is not distributed	Pilih folder di luar keluaran untuk --symbols agar tidak ikut didistribusikan
