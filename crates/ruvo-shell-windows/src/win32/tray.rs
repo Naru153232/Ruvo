@@ -10,14 +10,14 @@ use windows::Win32::UI::Shell::{
 	NIN_BALLOONUSERCLICK, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-	AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, IDI_APPLICATION, LoadIconW,
-	MF_SEPARATOR, MF_STRING, PostMessageW, SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-	TrackPopupMenu, WM_APP, WM_CONTEXTMENU, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP,
+	AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, MF_SEPARATOR, MF_STRING, PostMessageW,
+	SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_APP, WM_CONTEXTMENU,
+	WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP,
 };
 use windows::core::{HSTRING, PCWSTR};
 
 use super::features::text;
-use super::window::Window;
+use super::window::{Window, app_icon};
 
 /// アイコンへの操作を知らせるメッセージ。
 pub const WM_TRAY: u32 = WM_APP + 4;
@@ -97,9 +97,7 @@ impl Window {
 
 		data.uFlags = NIF_MESSAGE | NIF_ICON;
 		data.uCallbackMessage = WM_TRAY;
-		// SAFETY: OS が持つ標準のアイコンを読むだけで、解放はしない。
-		data.hIcon =
-			unsafe { LoadIconW(None, IDI_APPLICATION) }.map_err(|_| DeviceError::Unavailable)?;
+		data.hIcon = app_icon().map_err(|_| DeviceError::Unavailable)?;
 
 		if let Some(tooltip) = tooltip {
 			data.uFlags |= NIF_TIP;

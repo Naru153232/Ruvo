@@ -18,7 +18,7 @@ use ruvo_platform::{Event, Lifecycle, Modifiers, Point, TextInput, Viewport};
 use winit::dpi::{LogicalSize, PhysicalSize};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::platform::wayland::{ActiveEventLoopExtWayland, WindowAttributesExtWayland};
-use winit::window::Window;
+use winit::window::{Icon, Window};
 
 use super::Signal;
 use super::accessibility::Accessibility;
@@ -36,6 +36,8 @@ const MIN_SIZE: LogicalSize<f64> = LogicalSize::new(200.0, 150.0);
 pub struct Identity<'a> {
 	pub name: &'a str,
 	pub identifier: &'a str,
+	/// 一辺 256 画素の RGBA。X11 のウィンドウに使う。Wayland は `.desktop` の指定を使う。
+	pub icon: Option<&'a [u8]>,
 }
 
 /// ウィンドウと、その中の状態。
@@ -80,6 +82,11 @@ impl Screen {
 			.with_title(identity.name)
 			.with_inner_size(SIZE)
 			.with_min_inner_size(MIN_SIZE)
+			.with_window_icon(
+				identity
+					.icon
+					.and_then(|pixels| Icon::from_rgba(pixels.to_vec(), 256, 256).ok()),
+			)
 			// 支援技術との接続は、表示する前に用意する必要がある。
 			.with_visible(false);
 		// Wayland の app_id と、X11 の WM_CLASS の両方に使われる。

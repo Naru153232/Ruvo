@@ -84,7 +84,8 @@ export interface Config {
 	name?: string;
 	version?: string;
 	appId?: string;
-	/** 配布版のアイコン。プロジェクトからの相対パスで指定する正方形の PNG (192 画素以上、1024 を推奨)。 */
+	/** 配布版のアイコン。プロジェクトからの相対パスで指定する正方形の PNG (192 画素以上、1024 を推奨)。
+	 * この 1 枚から、iOS、Android、macOS、Windows、Linux、Web のアイコンを作る。 */
 	icon?: string;
 	/** iOS と Android の配布版の起動画面。 */
 	splash?: {

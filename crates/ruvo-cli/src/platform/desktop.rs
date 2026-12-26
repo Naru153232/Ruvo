@@ -135,10 +135,9 @@ fn package_folder(
 	let identity = serde_json::json!({ "name": app.name, "identifier": app.identifier });
 
 	fs::create_dir(staging)?;
-	crate::cache::copy_artifact(
-		artifact,
-		&staging.join(format!("Ruvo{}", std::env::consts::EXE_SUFFIX)),
-	)?;
+	let executable = staging.join(format!("Ruvo{}", std::env::consts::EXE_SUFFIX));
+
+	crate::cache::copy_artifact(artifact, &executable)?;
 
 	if let Some(code) = app.code.filter(|code| cpp::is_used(code)) {
 		cpp::build(source, code, &staging.join(NATIVE_LIBRARY))?;
@@ -149,6 +148,15 @@ fn package_folder(
 		resources.join("application.json"),
 		serde_json::to_vec(&identity)?,
 	)?;
+
+	if let Some(icon) = &app.branding.icon {
+		if cfg!(windows) {
+			super::desktop_icon::windows(&executable, icon)?;
+		} else {
+			super::desktop_icon::linux(staging, &resources, icon, app.name, app.identifier)?;
+		}
+	}
+
 	Ok(())
 }
 

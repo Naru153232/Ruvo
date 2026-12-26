@@ -10,6 +10,7 @@ mod apple_assets;
 mod apple_native;
 mod apple_widgets;
 mod desktop;
+mod desktop_icon;
 mod desktop_sign;
 mod http;
 mod ios;

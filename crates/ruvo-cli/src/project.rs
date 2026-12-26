@@ -58,6 +58,7 @@ export default defineConfig({{
 	name: \"{title}\",
 	version: \"0.1.0\",
 	buildNumber: 1,
+	// icon: \"icon.png\",
 
 	// ios: {{ permissions: {{ camera: \"...\" }}, infoPlist: {{ NSMicrophoneUsageDescription: \"...\" }} }},
 	// android: {{ orientation: \"portrait\" }},
