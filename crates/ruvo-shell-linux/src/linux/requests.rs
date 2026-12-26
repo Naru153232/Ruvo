@@ -103,7 +103,7 @@ impl Screen {
 		}
 
 		#[cfg(feature = "video")]
-		if _has_picture && !self.advancing && self.players.has_pictures() {
+		if _has_picture && !self.hidden && !self.advancing && self.players.has_pictures() {
 			self.advancing = true;
 			self.window.request_redraw();
 		}
