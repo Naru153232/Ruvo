@@ -7,7 +7,7 @@ import { Linking } from "ruvo/linking";
 import { highlightCode } from "ruvo/markdown-highlight";
 import { applyHtml } from "ruvo/markdown-html";
 import { parseMarkdown, plainText } from "ruvo/markdown-parser";
-import type { MarkdownBlock, MarkdownInline, MarkdownItem } from "ruvo/markdown-parser";
+import type { MarkdownAlign, MarkdownBlock, MarkdownInline, MarkdownItem } from "ruvo/markdown-parser";
 import { useMemo, useState } from "ruvo/state";
 
 export { highlightCode, parseMarkdown };
@@ -45,6 +45,17 @@ export type MarkdownProps = Omit<ElementProps["view"], "children"> & {
 	renderCode?: (code: string, lang: string, info: string) => Child | undefined;
 	/** 見出しを自分で描く。`content` は書式を付けた中身。`undefined` を返すと、いつもの見出し。 */
 	renderHeading?: (level: number, text: string, content: Child) => Child | undefined;
+	/** 表を自分で描く。`undefined` を返すと、いつもの表になる。 */
+	renderTable?: (table: MarkdownTable) => Child | undefined;
+};
+
+/** `renderTable` が受け取る表。`head` と `rows` は書式を付けた中身、`text` が付くものは文字だけ。 */
+export type MarkdownTable = {
+	head: Child[];
+	rows: Child[][];
+	headText: string[];
+	rowsText: string[][];
+	align: MarkdownAlign[];
 };
 
 type Options = MarkdownProps;
@@ -280,14 +291,25 @@ function blocks(list: MarkdownBlock[], options: Options): Child[] {
 					),
 				});
 			case "table": {
+				const content = (cell: MarkdownInline[], i: number) =>
+					flow(cell, `ruvo-md-cell-text ruvo-md-align-${block.align[i] ?? "default"}`, options);
+				const custom = options.renderTable?.({
+					head: block.head.map(content),
+					rows: block.rows.map((cells) => cells.map(content)),
+					headText: block.head.map(plainText),
+					rowsText: block.rows.map((cells) => cells.map(plainText)),
+					align: block.align,
+				});
+
+				if (custom !== undefined) {
+					return custom;
+				}
+
 				const row = (cells: MarkdownInline[][], className: string) =>
 					jsx("view", {
 						class: className,
 						children: cells.map((cell, i) =>
-							jsx("view", {
-								class: "ruvo-md-cell",
-								children: flow(cell, `ruvo-md-cell-text ruvo-md-align-${block.align[i] ?? "default"}`, options),
-							}),
+							jsx("view", { class: "ruvo-md-cell", children: content(cell, i) }),
 						),
 					});
 
@@ -312,6 +334,7 @@ export const Markdown: Component<MarkdownProps> = (props) => {
 		source, children, gfm = true, html = true, highlight: _highlight, copyable: _copyable,
 		copyLabel: _copyLabel, copiedLabel: _copiedLabel, onLinkPress: _onLinkPress,
 		resolveImage: _resolveImage, renderCode: _renderCode, renderHeading: _renderHeading,
+		renderTable: _renderTable,
 		class: given, className, ...rest
 	} = props;
 	const text = source ?? children ?? "";
