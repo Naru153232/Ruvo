@@ -60,7 +60,11 @@ fn enter_submits() {
 	let mut app = input("['prop',2,'value','abc'],");
 
 	app.key("Enter");
-	assert!(app.texts().join("").contains("submitediting;"), "{:?}", app.texts());
+	assert!(
+		app.texts().join("").contains("submitediting;"),
+		"{:?}",
+		app.texts()
+	);
 	assert!(app.engine.focused_input().is_some());
 
 	let mut app = input("['prop',2,'submitBehavior','blurAndSubmit'],");
@@ -81,6 +85,10 @@ fn selection_is_set_and_reported() {
 
 	app.engine.set_selection(2..4);
 	assert_eq!(state(&app).1, 2..4);
-	assert!(app.texts().join("").contains("selectionchange;"), "{:?}", app.texts());
+	assert!(
+		app.texts().join("").contains("selectionchange;"),
+		"{:?}",
+		app.texts()
+	);
 	assert!(!app.engine.edit(EditCommand::InsertNewline));
 }

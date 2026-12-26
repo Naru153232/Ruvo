@@ -1,5 +1,6 @@
 // 仕様書12章のレイアウト部品。View にクラスを付けて組み合わせるだけにする。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child,
@@ -221,12 +222,33 @@ export const SafeAreaView: Component<SafeAreaViewProps> = (props) => {
 	return view(["ruvo-safe-area", ...sides].join(" "), rest);
 };
 
+export type KeyboardAvoidingViewProps = ViewProps & {
+	/**
+	 * 避け方。省略すると `padding`(下を空ける)。`position` は中身ごと上へ動かす。
+	 * `height` は Ruvo では `padding` と同じ結果になる。
+	 */
+	behavior?: "padding" | "height" | "position";
+	/** `false` は避けない。 */
+	enabled?: boolean;
+	/** キーボードの高さに足す長さ。画面の上端とこの枠の間にヘッダーがあるときに使う。 */
+	keyboardVerticalOffset?: number;
+};
+
 /**
  * キーボードの高さだけ下を空けて、入力欄が隠れないようにする。画面の下まで届く枠に使う。
  * 切り欠きも避けるときは `SafeAreaView` を使う。そちらもキーボードを避ける。
  */
-export const KeyboardAvoidingView: Component<ViewProps> = (props) =>
-	view("ruvo-keyboard-avoiding", props);
+export const KeyboardAvoidingView: Component<KeyboardAvoidingViewProps> = (props) => {
+	const { behavior = "padding", enabled = true, keyboardVerticalOffset, style, ...rest } = props;
+	// 足す長さがある枠だけが、画面の状態の変化で描き直される。
+	const height = keyboardVerticalOffset ? useViewport().keyboardHeight : 0;
+	const shown = height > 0
+		? withStyle({ "--ruvo-keyboard-space": `${height + keyboardVerticalOffset!}px` }, style)
+		: style;
+	const name = behavior === "position" ? "ruvo-keyboard-lifting" : "ruvo-keyboard-avoiding";
+
+	return view(enabled ? name : "", { ...rest, style: shown });
+};
 
 export type GlassViewProps = ViewProps & {
 	/** `clear` は背景がより透ける。省略すると `regular`。 */
