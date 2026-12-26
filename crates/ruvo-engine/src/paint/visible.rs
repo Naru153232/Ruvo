@@ -4,6 +4,7 @@
 
 use ruvo_platform::{NodeId, Point, Rect, Size, Transform};
 
+use super::depth::has_depth;
 use super::stacking::{Stacking, is_fixed_to_screen};
 use crate::css::style::{Display, PaintStyle};
 use crate::tree::Tree;
@@ -46,6 +47,11 @@ impl Search<'_> {
 			return false;
 		}
 
+		// 奥行きのある変形では、投影した位置を調べず、いつも描く。
+		if has_depth(self.tree, id) {
+			return true;
+		}
+
 		// 調べている切り抜きが、中の要素には及ばないことがある。
 		if self.stacking.is_leaky(id) {
 			return true;
@@ -53,15 +59,19 @@ impl Search<'_> {
 
 		let Rect { width, height, .. } = layout.rect;
 		let place = match style.paint.has_transform() {
-			true => place.then_inner(&style.paint.transform_matrix(width, height)),
+			true => {
+				let own = style.paint.flat_matrix(width, height);
+
+				place.then_inner(&own.unwrap_or_default())
+			}
 			false => place,
 		};
 		let spread: f32 = (style.paint.filter.iter())
 			.map(|filter| filter.spread())
 			.sum();
 		let blur = blur + spread * stretch_of(&place);
-		let spill = spill(&style.paint);
-		let own = Rect::new(-spill, -spill, width + 2.0 * spill, height + 2.0 * spill);
+		let reach = spill(&style.paint);
+		let own = Rect::new(-reach, -reach, width + 2.0 * reach, height + 2.0 * reach);
 
 		if self.overlaps(own, &place, blur) {
 			return true;
@@ -81,6 +91,23 @@ impl Search<'_> {
 				height: run.rect.height.max(shown.height),
 				..run.rect
 			};
+			// 文中の要素の余白と影は、行の上下へはみ出す。
+			let spills = run.boxes.iter().filter_map(|item| {
+				let style = &self.tree.get(item.id)?.style;
+				let layout = &style.layout;
+				let edge = |side: usize| {
+					layout.padding[side].resolve(run.rect.width) + layout.border[side]
+				};
+
+				Some(spill(&style.paint) + edge(0).max(edge(2)))
+			});
+			let by = spills.fold(0.0, f32::max);
+			let rect = Rect::new(
+				rect.x - by,
+				rect.y - by,
+				rect.width + by * 2.0,
+				rect.height + by * 2.0,
+			);
 
 			self.overlaps(rect, &place, blur)
 		});

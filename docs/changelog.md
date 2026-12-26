@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- Linux で [Video](use/video.md) と [Audio](use/audio.md) を使えるようにしました。OS に入っている GStreamer を実行時に読み込みます。仮想の画面で合成した動画の再生を確認しました。
 - Windows で [Video](use/video.md) と [Audio](use/audio.md) を使えるようにしました。OS の Media Foundation で再生します。コンパイルだけを確認し、再生と画面は未確認です。
 - `ruvo/contacts` と `ruvo/calendar` (予定) を Android でも使えるようにしました。実機では未確認です。
 - `ruvo/background-tasks` を Android でも使えるようにしました。OS の JobScheduler を使い、画面のないときに始まった分は次に開いたときに実行します。実機では未確認です。

@@ -326,6 +326,10 @@ export class WasmHost {
 			},
 			draw_push_clip: (shape) => renderer.pushClip(floats(shape)),
 			draw_push_transform: (matrix) => renderer.pushTransform(floats(matrix, 6)),
+			draw_push_projection: (matrix, place, width, height) => {
+				renderer.pushProjection(floats(matrix, 9).slice(), floats(place, 6), width, height);
+			},
+			draw_pop_projection: () => renderer.popProjection(),
 			draw_pop: () => renderer.pop(),
 			draw_push_opacity: (opacity) => renderer.pushOpacity(opacity),
 			draw_pop_opacity: () => renderer.popOpacity(),

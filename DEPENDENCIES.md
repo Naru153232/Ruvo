@@ -25,7 +25,7 @@
 | jni | Android の Java と Rust 間で例外や参照の寿命を管理する | JNI 呼び出しコード、ローカル参照と必要なデータの複製 | Android の橋渡し部分 |
 | windows | Windows でウィンドウ、入力、クリップボード、WIC による画像の展開を、OS 標準の Win32 と COM で扱う。winit を使わないのは、IME と UI Automation をメッセージ単位で扱うため | Windows のホストだけ。使う機能の宣言と関数の呼び出しだけで、OS の DLL は同梱しない。ビルド時間は選んだ feature の数に比例する | ruvo-shell-windows の `src/win32` |
 | winit、softbuffer | Linux で Wayland と X11 のウィンドウ、入力、IME を 1 つの形で受け取り、CPU で描いた画素を共有メモリで表示する | Linux のホストだけ。画面 2〜3 枚分の共有メモリと、OS のライブラリを実行時に読み込むコード | ruvo-shell-linux のウィンドウと描画面 |
-| libloading | アプリの C++ から作った共有ライブラリを、Windows と Linux のホストで実行時に開く。C++ がないアプリでは開かない | 小さな読み込みコードだけ。ロックファイルに既にある版を使う | ruvo-desktop の native |
+| libloading | アプリの C++ から作った共有ライブラリを、Windows と Linux のホストで実行時に開く。C++ がないアプリでは開かない。Linux では、動画と音声を使うアプリが OS の GStreamer を開くのにも使い、ビルドに開発用のファイルを求めない | 小さな読み込みコードだけ。ロックファイルに既にある版を使う | ruvo-desktop の native、ruvo-shell-linux の media |
 | accesskit、accesskit_winit | 要素の役割と状態を、Linux の支援技術が使う AT-SPI に渡す | Linux のホストだけ。支援技術がつながっている間は要素の一覧を保持し、通信用のスレッドを使う | ruvo-shell-linux の accessibility |
 | accesskit_windows | 要素の役割と状態を、Windows の支援技術が使う UI Automation に渡す。accesskit の木は ruvo-desktop の `accessibility` で Linux と同じ形に作る | Windows のホストだけ。支援技術がつながっている間は要素の一覧を保持する。ロックファイルに既にある版を使う | ruvo-shell-windows の accessibility、ruvo-desktop の accessibility |
 | console | CLI の表示言語を矢印キーで選ぶため、端末のキー入力と行の消去を OS ごとに扱う | CLI だけが使う小さなコード。配るアプリには含めない | ruvo-cli の language |
@@ -34,6 +34,7 @@
 | image、base64 | Windows と Linux の `ruvo/photos` で、選んだ画像の向きを直して縮め、JPEG にする。結果を base64 にする | `ruvo/photos` を使う Windows と Linux のアプリだけに入れる。4 形式のデコーダー、JPEG のエンコーダー、展開中の画素。ロックファイルに既にある版を使う | ruvo-desktop の photos |
 | zbus | 配色、コントラスト、動き、文字の大きさの設定を XDG Desktop Portal から読む。accesskit_winit が既に使う版を直接参照する | Linux のホストだけ。設定の変化を待つスレッドを 1 つ使う | ruvo-shell-linux の settings |
 | ttf-parser、unicode-linebreak、unicode-bidi | Web でフォントの属性を読み、改行候補と、右から左へ書く文字の並びを求める | WASM に解析コードと表を加える。フォント読み込み中は元データを保持する | Web の文字処理 |
+| unicode-linebreak（ネイティブ） | 文中の要素の余白の前後で、改行してよいかを決める。Parley には余白だけを入れる方法がなく、置いた目印が改行の判定を変えるため | 改行の表。ロックファイルに既にある版を使う | ruvo-text-parley の `inline` |
 | png | headless の画像入出力とスナップショットに使う。CLI は配布版のアイコンの大きさを変える | headless と CLI。配るアプリには含めない。展開した画像、圧縮用領域を使う | 画像デコーダーと PNG 出力 |
 
 [ruvo-storage](crates/ruvo-storage) はワークスペース内のクレートです。既存の `serde_json` と標準ライブラリを再利用し、外部パッケージは増やしていません。最初の操作時にネイティブの作業スレッドを 1 本作ります。受理済みの要求は最大 64 件で、辞書を読み書きする間は最大 1 MiB の JSON のほかに解析済みの文字列と処理中の値を保持します。テキストファイルは 1 件 256 KiB までで、設定の処理とは別に有効化できます。Web とヘッドレスにこの Rust 実装は組み込みません。Web はブラウザ標準の保存領域とロックを利用します。

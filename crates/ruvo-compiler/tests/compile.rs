@@ -833,9 +833,8 @@ fn css_imports_are_followed_and_removed() {
 fn unsupported_css_imports_are_reported() {
 	for (rule, word) in [
 		("@import \"./gone.css\";", "cannot find"),
-		("@import \"./b.css\" screen;", "conditions"),
+		("@import \"./b.css\" layer(x;", "conditions"),
 		("@import \"https://example.com/x.css\";", "local"),
-		("@import \"./A.module.css\";", "module"),
 		("@import \"./main.ts\";", "CSS"),
 	] {
 		let dir = project(&[
@@ -855,6 +854,40 @@ fn unsupported_css_imports_are_reported() {
 		);
 		assert!(err.0[0].message.contains(word), "{rule}: {err}");
 	}
+}
+
+/// `@import` の条件は、読み込んだ CSS とその先の CSS を囲むブロックになる。
+#[test]
+fn css_import_conditions_wrap_the_imported_files() {
+	let dir = project(&[
+		("main.ts", "import \"./a.css\";\nimport \"./b.css\";\n"),
+		(
+			"a.css",
+			"@layer low, high;\n@import \"b.css\" layer(low) supports(display: grid) (min-width: 400px);\n@import \"A.module.css\" print;\n.a {}\n",
+		),
+		("b.css", "@import \"c.css\" screen;\n.b {}\n"),
+		("c.css", ".c {}\n"),
+		("A.module.css", ".m {}\n"),
+	]);
+	let all = Compiler::new(dir.path(), "main.ts").build_all().unwrap();
+	let css: Vec<&str> = all.styles.iter().map(|style| style.css.trim()).collect();
+	let outer = "@media (min-width: 400px) {@supports (display: grid) {@layer low {";
+
+	assert_eq!(css[0], "@layer low, high;");
+	assert_eq!(
+		css[1],
+		format!("{outer}@media screen {{.c {{}}\n\n}}\n}}\n}}\n}}")
+	);
+	assert!(
+		css[2].starts_with(&format!("{outer}\n.b {{}}")),
+		"{}",
+		css[2]
+	);
+	assert!(css[3].starts_with("@media print {.m"), "{}", css[3]);
+	assert!(css[4].ends_with(".a {}"), "{}", css[4]);
+	// 条件なしでも読み込めば、別のスタイルとして残る。
+	assert_eq!(css[6], ".b {}");
+	assert_eq!(all.styles[6].id, "b.css");
 }
 
 /// npm パッケージは package.json の exports、module、main の順に入口を選ぶ。

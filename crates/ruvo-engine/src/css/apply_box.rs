@@ -9,6 +9,8 @@ const DISPLAY: &[(&str, (Display, Outer))] = &[
 	("block", (Display::Block, Outer::Block)),
 	("flex", (Display::Flex, Outer::Block)),
 	("grid", (Display::Grid, Outer::Block)),
+	("flow-root", (Display::Block, Outer::Block)),
+	("contents", (Display::Contents, Outer::Block)),
 	("none", (Display::None, Outer::Block)),
 	("inline", (Display::Block, Outer::Inline)),
 	("inline-block", (Display::Block, Outer::InlineBox)),
@@ -44,11 +46,23 @@ pub(super) const ALIGN: &[(&str, Align)] = &[
 	("normal", Align::Stretch),
 	("stretch", Align::Stretch),
 	("start", Align::Start),
-	("flex-start", Align::Start),
+	("flex-start", Align::FlexStart),
+	("self-start", Align::SelfStart),
 	("end", Align::End),
-	("flex-end", Align::End),
+	("flex-end", Align::FlexEnd),
+	("self-end", Align::SelfEnd),
 	("center", Align::Center),
 	("baseline", Align::Baseline),
+];
+const VERTICAL_ALIGN: &[(&str, VerticalAlign)] = &[
+	("baseline", VerticalAlign::Baseline),
+	("sub", VerticalAlign::Sub),
+	("super", VerticalAlign::Super),
+	("middle", VerticalAlign::Middle),
+	("text-top", VerticalAlign::TextTop),
+	("text-bottom", VerticalAlign::TextBottom),
+	("top", VerticalAlign::Top),
+	("bottom", VerticalAlign::Bottom),
 ];
 const CONTAINER: &[(&str, ContainerType)] = &[
 	("normal", ContainerType::Normal),
@@ -70,6 +84,34 @@ const OVERFLOW: &[(&str, Overflow)] = &[
 	("scroll", Overflow::Scroll),
 	("auto", Overflow::Scroll),
 ];
+
+/// `display` を読む。`inline flex` のように、外側と内側の並べ方を分けた書き方もできる。
+fn display(value: &[Tok]) -> Option<(Display, Outer)> {
+	let [first, second] = value else {
+		return keyword(value, DISPLAY);
+	};
+	let is_outer = |token: &Tok| token.is("block") || token.is("inline");
+	let (outer, inner) = match is_outer(first) {
+		true => (first, second),
+		false => (second, first),
+	};
+	let display = match inner.ident()? {
+		"flow" | "flow-root" => Display::Block,
+		"flex" => Display::Flex,
+		"grid" => Display::Grid,
+		_ => return None,
+	};
+
+	Some((
+		display,
+		match (outer.is("inline"), inner.is("flow")) {
+			_ if !is_outer(outer) => return None,
+			(false, _) => Outer::Block,
+			(true, true) => Outer::Inline,
+			(true, false) => Outer::InlineBox,
+		},
+	))
+}
 
 /// このファイルが扱うプロパティなら反映する。
 pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
@@ -246,7 +288,7 @@ fn set<T: Copy>(target: &mut [T; 4], sides: &[usize], values: [T; 2]) {
 fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {
 	let number = || single(value).and_then(|token| cx.units.number(token));
 	let done = match name {
-		"display" => keyword(value, DISPLAY).map(|(display, outer)| {
+		"display" => display(value).map(|(display, outer)| {
 			layout.display = display;
 			layout.outer = outer;
 			// 既定が縦並びの要素でも、`display: flex` と書けばCSSの初期値の横並びになる。
@@ -269,6 +311,13 @@ fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 			_ => keyword(value, ALIGN).map(Some),
 		}
 		.map(|value| layout.align_self = value),
+		"vertical-align" => keyword(value, VERTICAL_ALIGN)
+			.or_else(|| {
+				let length = single(value).and_then(|token| cx.units.length(token))?;
+
+				Some(VerticalAlign::Raise(length))
+			})
+			.map(|value| layout.vertical_align = value),
 		"order" => number().map(|value| layout.order = value as i32),
 		"flex-grow" => number()
 			.filter(|value| *value >= 0.0)

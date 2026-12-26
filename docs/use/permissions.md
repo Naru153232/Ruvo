@@ -9,7 +9,9 @@ Info.plist や AndroidManifest.xml を編集する必要はありません。`ru
 | `Notifications` | なし | `POST_NOTIFICATIONS` |
 | `Network`、`Audio`、`Video` | なし | `INTERNET` |
 | `Biometrics` | Face ID (iOS) | `USE_BIOMETRIC` |
-| `ruvo/contacts`、`calendar`、`photos`、`motion` | 各機能 (iOS) | 未対応 |
+| `ruvo/contacts`、`ruvo/calendar` | 各機能 (iOS) | `READ_CONTACTS` `WRITE_CONTACTS` `READ_CALENDAR` `WRITE_CALENDAR` |
+| `ruvo/motion` | 各機能 (iOS) | `ACTIVITY_RECOGNITION` |
+| `ruvo/photos` | 各機能 (iOS / macOS) | なし |
 
 Windows と Linux の配布版は、権限の申告がいらない実行ファイルです。
 

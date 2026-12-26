@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use crate::filter::Filter;
-use crate::{Color, ImageId, Point, Rect, RoundedRect, Size, TextStyle, Transform};
+use crate::{Color, ImageId, Point, Projection, Rect, RoundedRect, Size, TextStyle, Transform};
 
 /// 1画面分の描画命令。
 #[derive(Debug, Clone, Default)]
@@ -94,6 +94,13 @@ pub enum Command {
 	/// 外側の変形の内側に重ねる。
 	PushTransform(Transform),
 	PopTransform,
+	/// ここから対応する [`Command::PopProjection`] までを1枚の平面にまとめ、奥行きのある空間に
+	/// 置いて重ねる。`area` は中身が収まる範囲で、中の座標で表す。
+	PushProjection {
+		area: Rect,
+		matrix: Projection,
+	},
+	PopProjection,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -149,6 +156,20 @@ pub struct Stroke {
 	/// 線と隙間の長さの繰り返し。偶数個で、合計は正の値。空なら実線。
 	pub dash: Vec<f32>,
 	pub dash_offset: f32,
+}
+
+impl Default for Stroke {
+	/// 太さ1の実線を返す。
+	fn default() -> Self {
+		Self {
+			width: 1.0,
+			cap: LineCap::default(),
+			join: LineJoin::default(),
+			miter_limit: 10.0,
+			dash: Vec::new(),
+			dash_offset: 0.0,
+		}
+	}
 }
 
 /// 線の端の形。

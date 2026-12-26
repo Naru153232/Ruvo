@@ -84,14 +84,14 @@ impl Workspace {
 	}
 }
 
-/// `start` の `PushFilter` を閉じる `PopFilter` の位置を返す。なければ末尾。
+/// `start` の `PushFilter` か `PushProjection` を閉じる命令の位置を返す。なければ末尾。
 pub fn closing(commands: &[Command], start: usize) -> usize {
 	let mut depth = 0usize;
 
 	for (index, command) in commands.iter().enumerate().skip(start) {
 		match command {
-			Command::PushFilter(_) => depth += 1,
-			Command::PopFilter => {
+			Command::PushFilter(_) | Command::PushProjection { .. } => depth += 1,
+			Command::PopFilter | Command::PopProjection => {
 				depth -= 1;
 
 				if depth == 0 {

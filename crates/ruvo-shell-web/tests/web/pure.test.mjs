@@ -10,6 +10,7 @@ import { splitId } from "../../web/accessibility.js";
 import { LineMap } from "../../web/evaluate.js";
 import { Images, imageType } from "../../web/images.js";
 import { encodeError, findLocation } from "../../web/script-host.js";
+import { flattened, projected } from "../../web/projector.js";
 import { parseSettings } from "../../web/settings.js";
 import { compositionRange } from "../../web/text-input.js";
 import { keyboardOverlap } from "../../web/viewport.js";
@@ -178,4 +179,18 @@ test("長すぎるタイマーは、ブラウザが待てる上限で切る", as
 	}
 
 	assert.deepEqual(delays, [0, 100, 2 ** 31 - 1, 2 ** 31 - 1]);
+});
+
+test("射影変換に外側の変形を重ね、指定した点のまわりで平らにする", () => {
+	const outer = { a: 2, b: 0, c: 0, d: 2, e: 10, f: 0 };
+	const whole = projected(outer, [1, 0, 0, 0, 1, 0, 0.01, 0, 1]);
+
+	assert.deepEqual(whole, [2.1, 0, 10, 0, 2, 0, 0.01, 0, 1]);
+
+	// (100, 50) は、2で割った (50, 25) を2倍して右へ10ずらした位置に移る。
+	const [a, b, c, d, e, f] = flattened(whole, 100, 50);
+
+	assert.ok(Math.abs(a * 100 + c * 50 + e - 110) < 1e-9);
+	assert.ok(Math.abs(b * 100 + d * 50 + f - 50) < 1e-9);
+	assert.deepEqual([d, b], [1, -0.25]);
 });

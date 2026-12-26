@@ -320,6 +320,11 @@ pub struct Viewport {
 	pub font_scale: f32,
 	/// OSの「コントラストを上げる」設定。CSSの `prefers-contrast: more` になる。
 	pub high_contrast: bool,
+	/// OSの「透明度を下げる」設定。CSSの `prefers-reduced-transparency: reduce` になる。
+	pub reduced_transparency: bool,
+	/// 主に指で操作するか。iOS と Android では、値によらず指とみなす。
+	/// CSSの `hover: none` と `pointer: coarse` になる。
+	pub touch: bool,
 	/// 折りたたみ端末の折り目。なければ `None`。
 	pub fold: Option<Fold>,
 }
@@ -348,6 +353,8 @@ impl Viewport {
 			reduced_motion: false,
 			font_scale: 1.0,
 			high_contrast: false,
+			reduced_transparency: false,
+			touch: false,
 			fold: None,
 		}
 	}

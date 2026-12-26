@@ -4,10 +4,12 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Command, Paragraph, Point, Rect, Size, TextLayout, TextPosition, TextRun, TextStep, TextStyle,
+	BoxPart, Command, DecoratedText, Decoration, LinePlace, Paragraph, Point, Rect, Size,
+	TextLayout, TextPosition, TextRun, TextStep, TextStyle,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::boxes::{innermost, parts};
 use super::lines::{Line, Run};
 use super::measure::{CachedMeasure, Measure};
 
@@ -33,7 +35,8 @@ impl<M: Measure> BrowserLayout<M> {
 	///
 	/// 書く向きが変わる境目では、`before` なら前の文字の側、そうでなければ次の文字の側にする。
 	pub fn run_at(&self, line: &Line, offset: usize, before: bool) -> Option<usize> {
-		let index = line.runs.iter().position(|run| offset <= run.range.end)?;
+		let index =
+			(line.runs.iter()).position(|run| run.edge.is_none() && offset <= run.range.end)?;
 		let run = &line.runs[index];
 		let is_next = |next: &Run| {
 			next.range.start == offset && !next.range.is_empty() && next.is_rtl() != run.is_rtl()
@@ -215,7 +218,22 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 	/// 文字列のままの描画命令を加える。
 	fn draw(&self, origin: Point, commands: &mut Vec<Command>) {
 		for line in &self.lines {
-			for run in &line.runs {
+			for run in line.runs.iter().filter(|run| run.edge.is_none()) {
+				let style = self.style(run);
+				let owner = innermost(&self.paragraph, &run.range);
+				let start = Point {
+					x: origin.x + run.x,
+					y: origin.y + line.baseline - owner.map_or(0.0, |owner| line.raises[owner]),
+				};
+				let decorated = DecoratedText {
+					start,
+					width: run.width + run.gap,
+					color: style.color,
+					ascent: self.measure.metrics(style).ascent,
+					underline: (style.size * 0.1, style.size / 16.0),
+					strike: (style.size * 0.3, style.size / 16.0),
+				};
+				let is_front = |line: &&Decoration| line.place == LinePlace::Through;
 				let text = run.replacement.unwrap_or(&self.text[run.range.clone()]);
 				// まとまりだけを渡すので、かっこや空白の向きが周りの文字で変わらないようにする。
 				let text = if run.is_rtl() {
@@ -224,14 +242,20 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 					text.to_owned()
 				};
 
+				for line in style.decorations.iter().filter(|line| !is_front(line)) {
+					decorated.draw(line, commands);
+				}
+
 				commands.push(Command::Text(TextRun {
 					text,
-					style: self.style(run).clone(),
-					origin: Point {
-						x: origin.x + run.x,
-						y: origin.y + line.baseline,
-					},
+					style: style.clone(),
+					origin: start,
 				}));
+
+				// 取り消し線は、文字の手前に引く。
+				for line in style.decorations.iter().filter(is_front) {
+					decorated.draw(line, commands);
+				}
 			}
 		}
 	}
@@ -288,6 +312,11 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 			.flat_map(|line| self.selection_in_line(line, &(start..end)))
 			.filter(|rect| rect.width > 0.0)
 			.collect()
+	}
+
+	/// 文中の要素の位置を返す。
+	fn boxes(&self) -> Vec<BoxPart> {
+		parts(&self.measure, &self.paragraph, &self.lines)
 	}
 }
 

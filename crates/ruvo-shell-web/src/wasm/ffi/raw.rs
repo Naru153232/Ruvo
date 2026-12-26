@@ -123,6 +123,10 @@ unsafe extern "C" {
 	pub fn draw_push_clip(shape: *const f32);
 	/// 座標変換を追加し以前の状態を保存する。
 	pub fn draw_push_transform(matrix: *const f32);
+	/// 奥行きのある平面の中身を描くレイヤーを開始する。
+	pub fn draw_push_projection(matrix: *const f32, place: *const f32, width: u32, height: u32);
+	/// レイヤーを平面として写す。
+	pub fn draw_pop_projection();
 	/// 保存したクリップまたは座標変換の状態を戻す。
 	pub fn draw_pop();
 	/// 半透明のレイヤーを開始する。

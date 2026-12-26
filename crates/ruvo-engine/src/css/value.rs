@@ -1,6 +1,6 @@
 //! 長さ、割合、角度、時間、色を読む。
 
-use ruvo_platform::{Color, Viewport};
+use ruvo_platform::{Color, Size, Viewport};
 
 use super::color_space;
 pub use super::length::Length;
@@ -12,6 +12,8 @@ pub struct Units<'a> {
 	pub font_size: f32,
 	pub root_font_size: f32,
 	pub viewport: &'a Viewport,
+	/// `cqw` などの基準になる、祖先のコンテナの中身の大きさ。
+	pub query: Size,
 }
 
 /// 計算の途中の値。
@@ -78,6 +80,12 @@ impl Units<'_> {
 			"vh" | "dvh" | "svh" | "lvh" => height / 100.0,
 			"vmin" => width.min(height) / 100.0,
 			"vmax" => width.max(height) / 100.0,
+			"vi" | "dvi" | "svi" | "lvi" => width / 100.0,
+			"vb" | "dvb" | "svb" | "lvb" => height / 100.0,
+			"cqw" | "cqi" => self.query.width / 100.0,
+			"cqh" | "cqb" => self.query.height / 100.0,
+			"cqmin" => self.query.width.min(self.query.height) / 100.0,
+			"cqmax" => self.query.width.max(self.query.height) / 100.0,
 			"pt" => 4.0 / 3.0,
 			_ => return None,
 		})
@@ -342,6 +350,7 @@ mod tests {
 			font_size: 10.0,
 			root_font_size: 16.0,
 			viewport: &viewport,
+			query: Size::default(),
 		};
 
 		units.length(&tokenize(text)?[0])
