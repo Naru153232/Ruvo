@@ -326,11 +326,31 @@ type SvgTag =
 /** `Image` の読み込みの成功。 */
 export type ImageLoadEvent = { width: number; height: number };
 
+/** 文字の大きさと、選んだ範囲の見た目。`Text`、`Input`、`TextArea` で使う。 */
+export type FontScaling = {
+	/** OS の文字サイズの設定を反映するか。省略すると `true`。子の文字にも継承する。 */
+	allowFontScaling?: boolean;
+	/** OS の文字サイズの倍率の上限。1 以上。子の文字にも継承する。 */
+	maxFontSizeMultiplier?: number;
+	/** 選んだ範囲の背景の色。透ける色を指定する。 */
+	selectionColor?: string;
+};
+
+/** `Text` の行数と選択。 */
+export type TextLines = {
+	/** 表示する行数の上限。超える分は切り、末尾を「…」にする。0 か省略は上限なし。 */
+	numberOfLines?: number;
+	/** 切った所の見せ方。省略すると `tail`(末尾に「…」)。`clip` は「…」を付けない。 */
+	ellipsizeMode?: "tail" | "clip";
+	/** 利用者が文字を選べるか。省略すると親に従う(画面の文字は選べる)。 */
+	selectable?: boolean;
+};
+
 export type ElementProps = { [name in SvgTag]: SvgProps } & {
 	view: BaseProps;
-	text: BaseProps;
+	text: BaseProps & TextLines & FontScaling;
 	button: BaseProps;
-	input: BaseProps & InputHints & InputLimits & {
+	input: BaseProps & InputHints & InputLimits & FontScaling & {
 		type?: "text" | "password" | "number" | "email" | "url" | "tel" | "search";
 		value?: string;
 		placeholder?: string;
@@ -339,7 +359,7 @@ export type ElementProps = { [name in SvgTag]: SvgProps } & {
 		/** `onChange` の以前の名前。両方を指定すると `onChange` だけを呼ぶ。 */
 		onInput?: (event: InputEvent) => void;
 	};
-	textarea: BaseProps & InputHints & InputLimits & {
+	textarea: BaseProps & InputHints & InputLimits & FontScaling & {
 		value?: string;
 		placeholder?: string;
 		/** 初めの高さの行数。省略すると 2。 */

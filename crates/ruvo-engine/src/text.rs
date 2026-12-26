@@ -289,7 +289,11 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 				false => container.text.align,
 			},
 			wrap,
-			ellipsis: container.paint.ellipsis && !wrap,
+			ellipsis: match container.paint.line_clamp {
+				Some((_, ellipsis)) => ellipsis,
+				None => container.paint.ellipsis && !wrap,
+			},
+			max_lines: container.paint.line_clamp.map(|(lines, _)| lines),
 		},
 		layouts: Vec::new(),
 		shown: None,

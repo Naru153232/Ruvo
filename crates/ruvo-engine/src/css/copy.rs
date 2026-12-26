@@ -72,6 +72,10 @@ fn text(style: &mut Style, name: &str, from: &Style) -> bool {
 		"visibility" => hidden;
 		"pointer-events" => no_pointer;
 		"user-select" => no_select;
+		"-ruvo-max-font-scale" => max_scale;
+		"-ruvo-selection-color" => selection_color;
+		"caret-color" => caret_color;
+		"-ruvo-placeholder-color" => placeholder_color;
 	})
 }
 
@@ -247,6 +251,7 @@ fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 		"z-index" => z_index;
 		"-ruvo-top-layer" => top_layer;
 		"text-overflow" => ellipsis;
+		"line-clamp" | "-webkit-line-clamp" => line_clamp;
 		"object-fit" => object_fit;
 	})
 }

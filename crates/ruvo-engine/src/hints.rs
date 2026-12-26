@@ -2,9 +2,12 @@
 //!
 //! 知らない値は、書いていないものとして扱う。
 
+use std::fmt::Write;
+
 use ruvo_platform::{AutoFill, Capitalize, EnterKey, InputHints};
 use serde_json::Value;
 
+use crate::css::sheet::{Declaration, parse_inline};
 use crate::tree::ElementData;
 
 /// 4つの属性をまとめて読む。
@@ -15,6 +18,65 @@ pub fn input_hints(element: &ElementData) -> InputHints {
 		autocorrect: element.props.get("autoCorrect").and_then(autocorrect),
 		fill: element.text("autoComplete").and_then(fill),
 	}
+}
+
+/// 文字の部品の属性を、CSS より弱い宣言にする。
+pub fn style_hints(element: &ElementData) -> Vec<Declaration> {
+	let text = &*element.tag == "text";
+
+	if !text && !matches!(&*element.tag, "input" | "textarea") {
+		return Vec::new();
+	}
+
+	let flag = |name| element.props.get(name).and_then(Value::as_bool);
+	// 宣言を足して書けないように、区切りを含む値は使わない。
+	let color = |name| (element.text(name)).filter(|value| !value.contains([';', '{', '}', '!']));
+	let mut css = String::new();
+	let mut add = |property: &str, value: &dyn std::fmt::Display| {
+		let _ = write!(css, "{property}: {value};");
+	};
+
+	if text {
+		let lines = element.props.get("numberOfLines").and_then(Value::as_u64);
+
+		if let Some(lines) = lines.filter(|lines| *lines > 0) {
+			match element.text("ellipsizeMode") {
+				Some("clip") => add("line-clamp", &format_args!("{lines} no-ellipsis")),
+				_ => add("line-clamp", &lines),
+			}
+		}
+
+		if let Some(selectable) = flag("selectable") {
+			add("user-select", &if selectable { "text" } else { "none" });
+		}
+	} else {
+		if let Some(value) = color("placeholderTextColor") {
+			add("-ruvo-placeholder-color", &value);
+		}
+
+		if flag("caretHidden") == Some(true) {
+			add("caret-color", &"transparent");
+		} else if let Some(value) = color("cursorColor") {
+			add("caret-color", &value);
+		}
+	}
+
+	if let Some(value) = color("selectionColor") {
+		add("-ruvo-selection-color", &value);
+	}
+
+	if flag("allowFontScaling") == Some(false) {
+		add("-ruvo-max-font-scale", &1);
+	} else if let Some(max) = element
+		.props
+		.get("maxFontSizeMultiplier")
+		.and_then(Value::as_f64)
+		&& max >= 1.0
+	{
+		add("-ruvo-max-font-scale", &max);
+	}
+
+	parse_inline(&css).0.to_vec()
 }
 
 /// 確定キーの表示を選ぶ。
