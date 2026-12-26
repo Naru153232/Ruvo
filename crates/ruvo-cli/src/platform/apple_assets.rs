@@ -37,7 +37,7 @@ pub(super) fn add(
 		if macos {
 			mac_icon(icon, resources, plist)?;
 		} else {
-			ios_icon(icon, app, plist)?;
+			ios_icon(icon, &branding.alternates, app, plist)?;
 		}
 	}
 
@@ -81,15 +81,40 @@ fn mac_icon(icon: &Path, resources: &Path, plist: &Path) -> Result<()> {
 }
 
 /// iPhone と iPad のホーム画面に使う大きさをそろえる。
-fn ios_icon(icon: &Path, app: &Path, plist: &Path) -> Result<()> {
+fn ios_icon(icon: &Path, alternates: &[(String, PathBuf)], app: &Path, plist: &Path) -> Result<()> {
 	for (name, size) in IOS_ICONS {
 		resize(icon, &app.join(name), size)?;
 	}
 
-	let phone = json!({"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60"]}});
-	let pad = json!({
+	let mut other_phone = serde_json::Map::new();
+	let mut other_pad = serde_json::Map::new();
+
+	for (alternate, file) in alternates {
+		let prefix = format!("Alternate_{alternate}");
+
+		for (name, size) in IOS_ICONS {
+			resize(file, &app.join(name.replace("AppIcon", &prefix)), size)?;
+		}
+
+		let files = |sizes: &[&str]| {
+			let names: Vec<String> = sizes.iter().map(|size| format!("{prefix}{size}")).collect();
+
+			json!({"CFBundleIconFiles": names})
+		};
+
+		other_phone.insert(alternate.clone(), files(&["60x60"]));
+		other_pad.insert(alternate.clone(), files(&["60x60", "76x76", "83.5x83.5"]));
+	}
+
+	let mut phone = json!({"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60"]}});
+	let mut pad = json!({
 		"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60", "AppIcon76x76", "AppIcon83.5x83.5"]}
 	});
+
+	if !alternates.is_empty() {
+		phone["CFBundleAlternateIcons"] = other_phone.into();
+		pad["CFBundleAlternateIcons"] = other_pad.into();
+	}
 
 	set(plist, "CFBundleIcons", &phone)?;
 	set(plist, "CFBundleIcons~ipad", &pad)
@@ -112,27 +137,15 @@ fn ios_splash(splash: &Splash, app: &Path, plist: &Path) -> Result<()> {
 /// 実機向けのアイコンと起動画面を作る。App Store が求める大きさは actool が 1 枚から作る。
 fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 	let icon = branding.icon.as_ref().context("icon is missing")?;
-	let header = fs::read(icon)?;
-
-	// PNG の色の形式 4 と 6 は透過を持ち、App Store が受け付けない。
-	ensure!(
-		!matches!(header.get(25), Some(4 | 6)),
-		"The iOS --release icon must be a PNG without transparency"
-	);
 	let work = tempfile::tempdir()?;
 	let catalog = new_catalog(work.path())?;
-	let set_folder = catalog.join("AppIcon.appiconset");
 
-	write_contents(
-		&set_folder,
-		&json!({
-			"images": [{
-				"idiom": "universal", "platform": "ios", "size": "1024x1024", "filename": "icon.png",
-			}],
-			"info": {"author": "xcode", "version": 1},
-		}),
-	)?;
-	resize(icon, &set_folder.join("icon.png"), 1024)?;
+	app_icon_set(&catalog, "AppIcon", icon)?;
+
+	for (name, file) in &branding.alternates {
+		app_icon_set(&catalog, name, file)?;
+	}
+
 	let screen = branding
 		.splash
 		.as_ref()
@@ -140,7 +153,13 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 		.transpose()?;
 	let partial = work.path().join("partial.plist");
 
-	run(actool(&catalog, app, "iphoneos")
+	let mut command = actool(&catalog, app, "iphoneos");
+
+	for (name, _) in &branding.alternates {
+		command.args(["--alternate-app-icon", name]);
+	}
+
+	run(command
 		.args(["--app-icon", "AppIcon", "--output-partial-info-plist"])
 		.arg(&partial))?;
 	ensure!(
@@ -160,6 +179,29 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 	}
 
 	Ok(())
+}
+
+/// App Store 向けの、1024 画素の画像 1 枚のアイコンを素材カタログに加える。
+fn app_icon_set(catalog: &Path, name: &str, icon: &Path) -> Result<()> {
+	let header = fs::read(icon)?;
+
+	// PNG の色の形式 4 と 6 は透過を持ち、App Store が受け付けない。
+	ensure!(
+		!matches!(header.get(25), Some(4 | 6)),
+		"The iOS --release icon must be a PNG without transparency"
+	);
+	let folder = catalog.join(format!("{name}.appiconset"));
+
+	write_contents(
+		&folder,
+		&json!({
+			"images": [{
+				"idiom": "universal", "platform": "ios", "size": "1024x1024", "filename": "icon.png",
+			}],
+			"info": {"author": "xcode", "version": 1},
+		}),
+	)?;
+	resize(icon, &folder.join("icon.png"), 1024)
 }
 
 /// 空の素材カタログを作る。
@@ -201,7 +243,13 @@ fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 				"info": info,
 			}),
 		)?;
-		fs::copy(image, set.join("image.png"))?;
+		// アイコンは 120 ポイント (3 倍で 360 画素) にして中央に置く。
+		if splash.from_icon {
+			resize(image, &set.join("image.png"), 360)?;
+		} else {
+			fs::copy(image, set.join("image.png"))?;
+		}
+
 		screen["UIImageName"] = json!("RuvoSplashImage");
 	}
 

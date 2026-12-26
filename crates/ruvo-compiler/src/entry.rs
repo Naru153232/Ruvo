@@ -1,4 +1,4 @@
-//! エントリが、画面を返す関数を default export しているかを調べる。
+//! エントリが、画面を表示するか (`render` を呼ぶか、画面を返す関数を default export する) を調べる。
 //!
 //! default export がなくても、クラスでも、変換は成功して空の画面になる。変換そのものは
 //! 画面を持たないモジュールにも使うため失敗にはせず、CLI が開発者に知らせるための診断を返す。
@@ -22,6 +22,17 @@ fn problem(id: &str, source: &str) -> Option<Diagnostic> {
 	let parsed = Parser::new(&allocator, source, source_type).parse();
 
 	if !parsed.diagnostics.is_empty() {
+		return None;
+	}
+
+	// `render(App)` を自分で呼ぶ入口 (src/index.ts) は、default export がなくてよい。
+	let renders = parsed.program.body.iter().any(|statement| {
+		matches!(statement, Statement::ImportDeclaration(import)
+			if matches!(import.source.value.as_str(), Some("ruvo" | "ruvo/core" | "ruvo/app"))
+				&& import.specifiers.iter().flatten().any(|item| item.local().name == "render"))
+	});
+
+	if renders {
 		return None;
 	}
 

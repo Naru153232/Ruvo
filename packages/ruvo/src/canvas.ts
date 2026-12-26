@@ -76,6 +76,15 @@ export type CanvasCircle = Common & Outline & {
 	radius: number;
 };
 
+/** 楕円。`x` と `y` は中心。 */
+export type CanvasEllipse = Common & Outline & {
+	type: "ellipse";
+	x: number;
+	y: number;
+	radiusX: number;
+	radiusY: number;
+};
+
 /** 2 点を結ぶ線。`stroke` を省略すると、要素の文字の色で引く。 */
 export type CanvasLine = Common & Stroke & {
 	type: "line";
@@ -127,6 +136,7 @@ export type CanvasImage = Common & {
 export type CanvasCommand =
 	| CanvasRect
 	| CanvasCircle
+	| CanvasEllipse
 	| CanvasLine
 	| CanvasPolygon
 	| CanvasPath
@@ -137,6 +147,22 @@ export type CanvasProps = Omit<ElementProps["view"], "children"> & {
 	/** 描く順に並べた命令。後のものほど手前になる。 */
 	commands: readonly CanvasCommand[];
 };
+
+/** 楕円は、2 本の弧を持つ path にして Engine へ送る。 */
+function plain(command: CanvasCommand): Exclude<CanvasCommand, CanvasEllipse> {
+	if (command.type !== "ellipse") {
+		return command;
+	}
+
+	const { x, y, radiusX, radiusY, ...rest } = command;
+	const arc = `A${radiusX} ${radiusY} 0 1 0 `;
+
+	return {
+		...rest,
+		type: "path",
+		d: `M${x - radiusX} ${y}${arc}${x + radiusX} ${y}${arc}${x - radiusX} ${y}Z`,
+	};
+}
 
 /**
  * 図形、文字、画像を座標で置く。大きさは CSS で決め、省略すると 300 × 150。
@@ -159,7 +185,7 @@ export const Canvas: Component<CanvasProps> = (props) => {
 	return jsx("canvas", {
 		role: rest["aria-label"] === undefined ? undefined : "img",
 		...rest,
-		commands: JSON.stringify(commands),
+		commands: JSON.stringify(commands.map(plain)),
 		children: images,
 	});
 };

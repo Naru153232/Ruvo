@@ -7,17 +7,31 @@ import type {
 	ElementProps,
 	KeyEvent,
 	PointerEvent,
+	Style,
 	VNode,
 } from "ruvo/jsx-runtime";
-import { useEffect, useState } from "ruvo/state";
+import { useEffect, useRef, useState } from "ruvo/state";
 
 type ViewProps = ElementProps["view"];
 
+/** 選んでいるかは、`checked` か React Native の名前の `value` で渡す。 */
+type Checked = { checked: boolean; value?: never } | { value: boolean; checked?: never };
+
 /** 押したときの通知は `onChange` だけなので、`onPress` と `onClick` は指定できない。 */
-export type ToggleProps = Omit<ViewProps, "onPress" | "onClick"> & {
-	checked: boolean;
+export type ToggleProps = Omit<ViewProps, "onPress" | "onClick"> & Checked & {
 	/** 利用者が押したときに、次の状態を受け取る。 */
 	onChange?: (checked: boolean) => void;
+	/** `onChange` と同じ。React Native の名前。 */
+	onValueChange?: (checked: boolean) => void;
+	/** 選んでいるときの印の色。 */
+	color?: string;
+};
+
+export type SwitchProps = ToggleProps & {
+	/** 切っているとき(`false`)と入れているとき(`true`)の、下の帯の色。 */
+	trackColor?: { false?: string; true?: string };
+	/** つまみの色。 */
+	thumbColor?: string;
 };
 
 export type IconProps = Omit<ElementProps["image"], "alt" | "size"> & {
@@ -25,17 +39,61 @@ export type IconProps = Omit<ElementProps["image"], "alt" | "size"> & {
 	size?: number;
 	/** 読み上げる名前。省略すると飾りとして扱う。 */
 	label?: string;
+	/** 絵柄を塗る色。省略すると画像の色のまま。 */
+	color?: string;
 };
 
 export type SliderProps = ViewProps & {
 	value: number;
 	min?: number;
 	max?: number;
+	/** `min` と `max` の React Native での名前。両方あれば `min` と `max` を使う。 */
+	minimumValue?: number;
+	maximumValue?: number;
 	step?: number;
 	onChange?: (value: number) => void;
+	/** `onChange` と同じ。 */
+	onValueChange?: (value: number) => void;
+	/** 押す、ドラッグする、キーで変える操作を始めた。 */
+	onSlidingStart?: (value: number) => void;
+	/** 操作を終えた。最後の値を受け取る。 */
+	onSlidingComplete?: (value: number) => void;
+	/** 利用者が選べる下限と上限。棒の長さは `min` から `max` のまま。 */
+	lowerLimit?: number;
+	upperLimit?: number;
+	/** 右端を下限にする。 */
+	inverted?: boolean;
+	/** つまみより下限側の帯の色。 */
+	minimumTrackTintColor?: string;
+	/** つまみより上限側の帯の色。 */
+	maximumTrackTintColor?: string;
+	thumbTintColor?: string;
 };
 
-export type ProgressProps = ViewProps & { value: number; max?: number };
+export type ProgressProps = ViewProps & {
+	/** 0 から `max` の値。 */
+	value?: number;
+	max?: number;
+	/** 0 から 1 の割合。`value` がないときに使う。 */
+	progress?: number;
+	/** 終わった割合を示さず、棒を動かし続ける。 */
+	indeterminate?: boolean;
+	/** 棒の色。 */
+	color?: string;
+	/** 下の帯の色。 */
+	trackColor?: string;
+};
+
+export type SpinnerProps = Omit<ViewProps, "size"> & {
+	/** `"small"` は 24px(省略時)、`"large"` は 36px。数値は px。 */
+	size?: "small" | "large" | number;
+	/** 回る点の色。 */
+	color?: string;
+	/** `false` で止める。 */
+	animating?: boolean;
+	/** 止めている間は隠す。省略すると `true`。場所は空けたままにする。 */
+	hidesWhenStopped?: boolean;
+};
 
 export type SkeletonProps = ViewProps & {
 	/** 横幅。数値は px。省略すると親の幅。 */
@@ -46,7 +104,20 @@ export type SkeletonProps = ViewProps & {
 	radius?: number;
 	/** 文字の行のように並べる本数。最後の行は短くする。 */
 	lines?: number;
+	/** 面の色。 */
+	color?: string;
+	/** `false` で点滅を止める。 */
+	animated?: boolean;
 };
+
+/** 部品が決める宣言の後ろにアプリの `style` を足して、アプリの指定を優先する。 */
+function merge(own: Record<string, string | number>, style: Style | undefined): Style | undefined {
+	if (Object.keys(own).length === 0) {
+		return style;
+	}
+
+	return typeof style === "string" ? `${styleText(own)}; ${style}` : { ...own, ...style };
+}
 
 /** 既定のクラスをアプリのクラスの前に付けて View を作る。 */
 function view(name: string, props: ViewProps): VNode {
@@ -59,11 +130,47 @@ function view(name: string, props: ViewProps): VNode {
 }
 
 /** 印と中身を持つ、押して切り替える部品を作る。 */
-function toggle(role: "checkbox" | "radio" | "switch", props: ToggleProps): VNode {
-	const { checked, onChange, children, ...rest } = props;
+function toggle(role: "checkbox" | "radio" | "switch", props: SwitchProps): VNode {
+	const {
+		checked: given,
+		value,
+		onChange,
+		onValueChange,
+		color,
+		trackColor,
+		thumbColor,
+		children,
+		...rest
+	} = props;
+	const checked = given ?? value ?? false;
+	const markStyle: Record<string, string> = {};
+	const knobStyle: Record<string, string> = {};
+
+	if (role === "switch") {
+		const track = checked ? (trackColor?.true ?? color) : trackColor?.false;
+
+		if (track !== undefined) {
+			markStyle["background-color"] = track;
+		}
+
+		if (thumbColor !== undefined) {
+			knobStyle["background-color"] = thumbColor;
+		}
+	} else if (checked && color !== undefined) {
+		markStyle["border-color"] = color;
+
+		if (role === "checkbox") {
+			markStyle["background-color"] = color;
+		}
+	}
+
 	// 印の中の要素は、チェックの形やスイッチのつまみになる。
-	const knob = view(`ruvo-${role}-knob`, {});
-	const mark = view(`ruvo-${role}-mark`, { "aria-hidden": true, children: knob });
+	const knob = view(`ruvo-${role}-knob`, { style: merge(knobStyle, undefined) });
+	const mark = view(`ruvo-${role}-mark`, {
+		"aria-hidden": true,
+		style: merge(markStyle, undefined),
+		children: knob,
+	});
 	const name = checked ? `ruvo-${role} ruvo-checked` : `ruvo-${role}`;
 
 	// `checked` は型にない属性で、CSS の `:checked` が参照する。
@@ -79,6 +186,7 @@ function toggle(role: "checkbox" | "radio" | "switch", props: ToggleProps): VNod
 			}
 
 			onChange?.(!checked);
+			onValueChange?.(!checked);
 		},
 		children: [mark, children],
 	});
@@ -91,36 +199,70 @@ export const Checkbox: Component<ToggleProps> = (props) => toggle("checkbox", pr
 export const Radio: Component<ToggleProps> = (props) => toggle("radio", props);
 
 /** 設定の入り切りを切り替える。 */
-export const Switch: Component<ToggleProps> = (props) => toggle("switch", props);
+export const Switch: Component<SwitchProps> = (props) => toggle("switch", props);
 
 /** 全体のうち終わった割合を棒で示す。 */
 export const Progress: Component<ProgressProps> = (props) => {
-	const { value, max = 1, ...rest } = props;
+	const { value, max = 1, progress, indeterminate, color, trackColor, style, ...rest } = props;
 	const limit = Number.isFinite(max) && max > 0 ? max : 1;
-	const now = Number.isFinite(value) ? Math.min(Math.max(value, 0), limit) : 0;
-	const width = (now / limit) * 100;
+	const given = value ?? (progress ?? 0) * limit;
+	const now = Number.isFinite(given) ? Math.min(Math.max(given, 0), limit) : 0;
+	const bar: Record<string, string> = indeterminate ? {} : { width: `${(now / limit) * 100}%` };
+
+	if (color !== undefined) {
+		bar["background-color"] = color;
+	}
 
 	return view("ruvo-progress", {
 		role: "progressbar",
-		"aria-valuemin": 0,
-		"aria-valuemax": limit,
-		"aria-valuenow": now,
+		// 割合が分からない間は、値を伝えない。
+		...(indeterminate
+			? {}
+			: { "aria-valuemin": 0, "aria-valuemax": limit, "aria-valuenow": now }),
 		...rest,
-		children: view("ruvo-progress-bar", { style: { width: `${width}%` } }),
+		style: merge(trackColor === undefined ? {} : { "background-color": trackColor }, style),
+		children: view(
+			indeterminate ? "ruvo-progress-bar ruvo-progress-indeterminate" : "ruvo-progress-bar",
+			{ style: merge(bar, undefined) },
+		),
 	});
 };
 
 /** 終わりの分からない処理中を示す。`aria-label` で内容を伝える。 */
-export const Spinner: Component<ViewProps> = (props) =>
-	view("ruvo-spinner", {
+export const Spinner: Component<SpinnerProps> = (props) => {
+	const { size, color, animating = true, hidesWhenStopped = true, style, ...rest } = props;
+	const box: Record<string, string> = {};
+
+	if (size !== undefined && size !== "small") {
+		const length = size === "large" ? 36 : size;
+
+		box.width = `${length}px`;
+		box.height = `${length}px`;
+		box["border-radius"] = `${length / 2}px`;
+	}
+
+	if (!animating) {
+		box.animation = "none";
+
+		if (hidesWhenStopped) {
+			box.visibility = "hidden";
+		}
+	}
+
+	return view("ruvo-spinner", {
 		role: "progressbar",
-		...props,
-		children: view("ruvo-spinner-dot", {}),
+		"aria-hidden": !animating && hidesWhenStopped ? true : undefined,
+		...rest,
+		style: merge(box, style),
+		children: view("ruvo-spinner-dot", {
+			style: color === undefined ? undefined : { "background-color": color },
+		}),
 	});
+};
 
 /** 読み込み中の内容の形を、点滅する面で先に示す。飾りなので読み上げない。 */
 export const Skeleton: Component<SkeletonProps> = (props) => {
-	const { width, height = 16, radius, lines = 1, style, ...rest } = props;
+	const { width, height = 16, radius, lines = 1, color, animated = true, style, ...rest } = props;
 	const box: Record<string, string | number> = { height: px(height) };
 
 	if (width !== undefined) {
@@ -131,12 +273,19 @@ export const Skeleton: Component<SkeletonProps> = (props) => {
 		box["border-radius"] = px(radius);
 	}
 
+	if (color !== undefined) {
+		box["background-color"] = color;
+	}
+
+	if (!animated) {
+		box.animation = "none";
+	}
+
 	if (lines <= 1) {
 		return view("ruvo-skeleton", {
 			"aria-hidden": true,
 			...rest,
-			// 文字列の style は、大きさの宣言の後ろに足して優先する。
-			style: typeof style === "string" ? `${styleText(box)}; ${style}` : { ...box, ...style },
+			style: merge(box, style),
 		});
 	}
 
@@ -157,8 +306,8 @@ function px(value: number | string): string {
 
 /** 決まった大きさの画像。`src` には import した画像を渡す。 */
 export const Icon: Component<IconProps> = (props) => {
-	const { size = 24, label, style, ...rest } = props;
-	const box = { width: size, height: size };
+	const { size = 24, label, color, style, ...rest } = props;
+	const box = { width: size, height: size, ...(color === undefined ? {} : { tintColor: color }) };
 	// ほかの部品と同じ `aria-label` でも、読み上げる名前を指定できる。
 	const name = label ?? rest["aria-label"];
 
@@ -166,7 +315,9 @@ export const Icon: Component<IconProps> = (props) => {
 		...rest,
 		alt: name,
 		"aria-hidden": name === undefined ? true : undefined,
-		style: typeof style === "string" ? `width: ${size}px; height: ${size}px; ${style}` : {
+		style: typeof style === "string"
+			? `width: ${size}px; height: ${size}px; ${color === undefined ? "" : `tint-color: ${color}; `}${style}`
+			: {
 			...box,
 			...style,
 		},
@@ -182,7 +333,31 @@ function decimals(value: number): number {
 
 /** 範囲の中の値を、押す、ドラッグする、矢印キーで選ぶ。 */
 export const Slider: Component<SliderProps> = (props) => {
-	const { value, min = 0, max = 100, step = 1, onChange, disabled, ...rest } = props;
+	const {
+		value,
+		minimumValue,
+		maximumValue,
+		min = minimumValue ?? 0,
+		max = maximumValue ?? 100,
+		step = 1,
+		onChange,
+		onValueChange,
+		onSlidingStart,
+		onSlidingComplete,
+		lowerLimit,
+		upperLimit,
+		inverted,
+		minimumTrackTintColor,
+		maximumTrackTintColor,
+		thumbTintColor,
+		disabled,
+		onPointerDown,
+		onPointerMove,
+		onPointerUp,
+		onPointerCancel,
+		onKeyDown,
+		...rest
+	} = props;
 	/** ドラッグしているポインターの番号。ほかの指の操作は受けない。 */
 	const [owner, setOwner] = useState<number | null>(null);
 
@@ -218,12 +393,19 @@ export const Slider: Component<SliderProps> = (props) => {
 	const now = clamp(value);
 	const percent = span > 0 ? ((now - min) / span) * 100 : 0;
 
-	/** 変わったときだけ知らせる。 */
-	const change = (next: number): void => {
-		const clamped = clamp(next);
+	/** 操作の中で最後に選んだ値。描き直しの前に指を離しても、この値を知らせる。 */
+	const latest = useRef(now);
 
-		if (clamped !== now) {
+	/** 利用者が選べる範囲に収め、変わったときだけ知らせる。 */
+	const change = (next: number): void => {
+		const clamped = clamp(
+			Math.min(Math.max(next, lowerLimit ?? -Infinity), upperLimit ?? Infinity),
+		);
+
+		if (clamped !== latest.current) {
+			latest.current = clamped;
 			onChange?.(clamped);
+			onValueChange?.(clamped);
 		}
 	};
 
@@ -233,7 +415,8 @@ export const Slider: Component<SliderProps> = (props) => {
 			return;
 		}
 
-		const ratio = Math.min(Math.max(event.offsetX / event.width, 0), 1);
+		const across = Math.min(Math.max(event.offsetX / event.width, 0), 1);
+		const ratio = inverted ? 1 - across : across;
 
 		change(at(Math.round(steps(ratio * span))));
 	};
@@ -242,6 +425,7 @@ export const Slider: Component<SliderProps> = (props) => {
 	const release = (event: PointerEvent): void => {
 		if (owner === event.pointerId) {
 			setOwner(null);
+			onSlidingComplete?.(latest.current);
 		}
 	};
 
@@ -253,9 +437,9 @@ export const Slider: Component<SliderProps> = (props) => {
 		const down = at(Math.ceil(here) - 1);
 		const moves: Record<string, number> = {
 			ArrowUp: up,
-			ArrowRight: up,
+			ArrowRight: inverted ? down : up,
 			ArrowDown: down,
-			ArrowLeft: down,
+			ArrowLeft: inverted ? up : down,
 			Home: min,
 			End: at(last),
 		};
@@ -263,13 +447,37 @@ export const Slider: Component<SliderProps> = (props) => {
 
 		if (next !== undefined && !disabled) {
 			event.preventDefault();
+			latest.current = now;
+			onSlidingStart?.(now);
 			change(next);
+			onSlidingComplete?.(latest.current);
 		}
 	};
 
-	const fill = view("ruvo-slider-fill", { style: { width: `${percent}%` } });
-	const track = view("ruvo-slider-track", { children: fill });
-	const thumb = view("ruvo-slider-thumb", { style: { left: `${percent}%` } });
+	const filled: Record<string, string> = { width: `${percent}%` };
+	const thumbStyle: Record<string, string> = { left: `${inverted ? 100 - percent : percent}%` };
+
+	if (inverted) {
+		filled["align-self"] = "flex-end";
+	}
+
+	if (minimumTrackTintColor !== undefined) {
+		filled["background-color"] = minimumTrackTintColor;
+	}
+
+	if (thumbTintColor !== undefined) {
+		thumbStyle["background-color"] = thumbTintColor;
+		thumbStyle["border-color"] = thumbTintColor;
+	}
+
+	const fill = view("ruvo-slider-fill", { style: filled });
+	const track = view("ruvo-slider-track", {
+		style: maximumTrackTintColor === undefined
+			? undefined
+			: { "background-color": maximumTrackTintColor },
+		children: fill,
+	});
+	const thumb = view("ruvo-slider-thumb", { style: thumbStyle });
 
 	return view("ruvo-slider", {
 		role: "slider",
@@ -279,21 +487,39 @@ export const Slider: Component<SliderProps> = (props) => {
 		disabled,
 		...rest,
 		onPointerDown: (event: PointerEvent) => {
+			onPointerDown?.(event);
+
 			if (owner !== null && owner !== event.pointerId) {
 				return;
+			}
+
+			if (owner === null) {
+				latest.current = now;
+				onSlidingStart?.(now);
 			}
 
 			setOwner(event.pointerId);
 			pick(event);
 		},
 		onPointerMove: (event: PointerEvent) => {
+			onPointerMove?.(event);
+
 			if (owner === event.pointerId) {
 				pick(event);
 			}
 		},
-		onPointerUp: release,
-		onPointerCancel: release,
-		onKeyDown: press,
+		onPointerUp: (event: PointerEvent) => {
+			onPointerUp?.(event);
+			release(event);
+		},
+		onPointerCancel: (event: PointerEvent) => {
+			onPointerCancel?.(event);
+			release(event);
+		},
+		onKeyDown: (event: KeyEvent) => {
+			onKeyDown?.(event);
+			press(event);
+		},
 		children: [track, thumb],
 	});
 };

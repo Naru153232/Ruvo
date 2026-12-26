@@ -49,11 +49,14 @@ export interface InfoPlist {
 	[key: string]: string | boolean | readonly string[] | undefined;
 }
 
+/** 切り替え用のアイコン。名前 (英小文字、数字、_) と PNG の場所。 */
+type AlternateIcons = Readonly<Record<string, string>>;
 type Splash = { image?: string; backgroundColor?: string };
 type Orientation = "portrait" | "landscape";
 
 export interface Config {
 	ios?: Overrides & {
+		alternateIcons?: AlternateIcons;
 		splash?: Splash;
 		orientation?: Orientation;
 		signing?: { identity?: string; provisioningProfile?: string; widgetProvisioningProfile?: string };
@@ -61,6 +64,7 @@ export interface Config {
 		infoPlist?: InfoPlist;
 	};
 	android?: Overrides & {
+		alternateIcons?: AlternateIcons;
 		splash?: Splash;
 		orientation?: Orientation;
 		signing?: { keystore?: string; keyAlias?: string };
@@ -75,6 +79,7 @@ export interface Config {
 		infoPlist?: InfoPlist;
 	};
 	windows?: Overrides & { signing?: { thumbprint?: string } };
+	linux?: Overrides;
 	web?: Overrides & {
 		/** 配布版の index.html の言語、説明、テーマの色。 */
 		lang?: string;
@@ -87,7 +92,14 @@ export interface Config {
 	/** 配布版のアイコン。プロジェクトからの相対パスで指定する正方形の PNG (192 画素以上、1024 を推奨)。
 	 * この 1 枚から、iOS、Android、macOS、Windows、Linux、Web のアイコンを作る。 */
 	icon?: string;
-	/** iOS と Android の配布版の起動画面。 */
+	/**
+	 * 最初に実行するファイル。プロジェクトからの相対パス。省略時は `src/App.tsx`。
+	 * `render(App)` を呼ぶか、画面を返す関数を default export する。
+	 */
+	entry?: string;
+	/** iOS と Android で、`System.setAppIcon(名前)` で切り替える別のアイコン。10 個まで。 */
+	alternateIcons?: AlternateIcons;
+	/** iOS と Android の配布版の起動画面。省略時はアイコンを中央に置く。 */
 	splash?: {
 		/** 中央に置く PNG。3 倍の解像度として扱う。 */
 		image?: string;

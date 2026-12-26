@@ -1,6 +1,6 @@
 # Ruvo の書き方（AI と人のための早見表）
 
-Ruvo のアプリは TypeScript、TSX、CSS で書きます。入口は `src/App.tsx` の default export です。
+Ruvo のアプリは TypeScript、TSX、CSS で書きます。画面は `src/App.tsx` の default export に書きます。最初に実行する `src/index.ts` が `render(App)` で表示します（`ruvo.config.ts` の `entry`。省略時は `src/App.tsx`）。Provider と最初の読み込みは `App.tsx` に書きます。
 書き方は React に似ていますが、React でも React Native でもありません。アプリのコードで `react` や `react-native` は読み込まず、npm の UI ライブラリも使いません。画面を持たない npm ライブラリは `import` して使えます。ただし `lucide-react` や `react-icons` などの SVG のアイコン集は、インストールして import すれば全 OS で表示できます。
 
 ## 最小の例
@@ -55,7 +55,8 @@ export default function App(): JSXElement {
 | `View` `Text` `Button` | `onPress` |
 | `Input` | `value` `onChange(event)` `placeholder` `type` `autoFocus` `readOnly` `maxLength` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
-| `Image` | `src`（`import` した画像か https） `alt` `onLoad` `onError` |
+| `Image` | `src`（`import` した画像か https）か `source` `alt` `resizeMode` `tintColor` `blurRadius` `width` `height` `onLoadStart` `onLoad` `onError` `onLoadEnd` |
+| `ImageBackground` | `Image` の属性 `imageStyle` と子 |
 | `Icon` | `src` `size` `label`（画像ファイル用） |
 | npm のアイコン | `import { Camera } from "lucide-react"` と書き、`size` `color` `aria-label` を渡す。`Icon` で包まない |
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
@@ -65,16 +66,17 @@ export default function App(): JSXElement {
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
 | `KeyboardAvoidingView` | `View` と同じ |
 | `SafeAreaView` | `edges` |
+| `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
 | `RefreshView` | `refreshing` `onRefresh` |
 | `List` | `items` `renderItem` `keyOf` |
 | `VirtualList` | `items` `renderItem` `keyOf` `itemSize` `height` `onEndReached` `empty`（件数が多い一覧） |
-| `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` |
-| `Slider` | `value` `min` `max` `step` `onChange(next)` |
-| `Progress` / `Spinner` | `value` `max` / `aria-label` |
+| `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` `color`（`Switch` は `trackColor` `thumbColor`） |
+| `Slider` | `value` `min` `max` `step` `onChange(next)` `onSlidingComplete` `inverted` |
+| `Progress` / `Spinner` | `value` `max` `indeterminate` `color` / `aria-label` `size` `animating` |
 | `Select` | `options={[{ value, label }]}` `value` `onChange(next)` `placeholder` |
 | `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` |
-| `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose`（`Drawer` は `side`） |
+| `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
 | `ContextMenu` | `items={[{ label, onPress, disabled, destructive }]}` |
 | `Canvas` | `commands`（図形、文字、画像の配列） |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
@@ -162,7 +164,7 @@ export default function App() {
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
 
-ストアに提出するファイルは `ruvo build android --release` と `ruvo build ios --release` で作る（`docs/use/release.md`）。アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決め、対象ごとの値や iOS の許可の説明は `ios` などの欄に書く。アプリのアイコンは `icon` に正方形の PNG を 1 枚指定する（`docs/use/app-icon.md`）（`docs/use/app-signing.md`）。
+ストアに提出するファイルは `ruvo build android --release` と `ruvo build ios --release` で作る（`docs/use/release.md`）。アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決め、対象ごとの値や iOS の許可の説明は `ios` などの欄に書く。アプリのアイコンは `icon` に正方形の PNG を 1 枚指定する（`docs/use/app-icon.md`）。アプリ内から切り替えるアイコンは `alternateIcons` に書き、`ruvo/system` の `System.setAppIcon(名前)` を呼ぶ（iOS と Android）（`docs/use/app-signing.md`）。
 
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
 

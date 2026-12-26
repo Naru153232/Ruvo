@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 use crate::branding::{Branding, Splash};
 
@@ -20,6 +20,10 @@ pub(super) fn apply(branding: &Branding, res: &Path, manifest: &mut String) -> R
 		);
 	}
 
+	if !branding.alternates.is_empty() {
+		add_aliases(&branding.alternates, res, manifest)?;
+	}
+
 	if let Some(splash) = &branding.splash {
 		write_splash(splash, res)?;
 		*manifest = manifest.replace(
@@ -28,6 +32,55 @@ pub(super) fn apply(branding: &Branding, res: &Path, manifest: &mut String) -> R
 		);
 	}
 
+	Ok(())
+}
+
+/// 起動の入口をアイコンごとの別名に移し、アプリが有効にする別名を選べるようにする。
+fn add_aliases(
+	alternates: &[(String, std::path::PathBuf)],
+	res: &Path,
+	manifest: &mut String,
+) -> Result<()> {
+	let start = manifest
+		.find("android:name=\"dev.ruvo.shell.MainActivity\"")
+		.context("The manifest has no main activity")?;
+	// 最初の intent-filter がランチャーの指定。
+	let filter = start
+		+ manifest[start..]
+			.find("<intent-filter>")
+			.context("The manifest has no launcher")?;
+	let end = filter
+		+ manifest[filter..]
+			.find("</intent-filter>")
+			.context("The manifest has no launcher")?
+		+ "</intent-filter>".len();
+	let launcher = manifest[filter..end].to_owned();
+
+	manifest.replace_range(filter..end, "");
+	let alias = |name: &str, icon: &str, enabled: bool| {
+		format!(
+			"<activity-alias android:name=\"dev.ruvo.shell.{name}\" \
+			 android:targetActivity=\"dev.ruvo.shell.MainActivity\" \
+			 android:icon=\"@drawable/{icon}\" android:enabled=\"{enabled}\" \
+			 android:exported=\"true\">{launcher}</activity-alias>\n\t\t"
+		)
+	};
+	let mut aliases = alias("IconDefault", "ruvo_icon", true);
+
+	for (name, file) in alternates {
+		let icon = format!("ruvo_icon_{name}");
+
+		copy(file, &res.join("drawable-nodpi"), &format!("{icon}.png"))?;
+		aliases.push_str(&alias(&format!("IconAlias_{name}"), &icon, false));
+	}
+
+	let after = start
+		+ manifest[start..]
+			.find("</activity>")
+			.context("The manifest has no main activity")?
+		+ "</activity>".len();
+
+	manifest.insert_str(after, &format!("\n\t\t{aliases}"));
 	Ok(())
 }
 
@@ -41,9 +94,16 @@ fn write_splash(splash: &Splash, res: &Path) -> Result<()> {
 
 	if let Some(image) = &splash.image {
 		copy(image, &res.join("drawable-xxhdpi"), "ruvo_splash_image.png")?;
-		layers.push_str(
-			"<item><bitmap android:src=\"@drawable/ruvo_splash_image\" android:gravity=\"center\"/></item>",
-		);
+		// アイコンを流用するときは、画面からはみ出ないように大きさを指定する。
+		let size = if splash.from_icon {
+			" android:width=\"120dp\" android:height=\"120dp\" android:gravity=\"center\""
+		} else {
+			""
+		};
+
+		layers.push_str(&format!(
+			"<item{size}><bitmap android:src=\"@drawable/ruvo_splash_image\" android:gravity=\"center\"/></item>"
+		));
 		modern.push_str(
 			"<item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/ruvo_splash_image</item>",
 		);
@@ -85,4 +145,32 @@ fn write(folder: &Path, name: &str, body: &str) -> Result<()> {
 	fs::create_dir_all(folder)?;
 	fs::write(folder.join(name), body)?;
 	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// ランチャーの指定は別名だけに残り、元の画面はリンクの指定を保つ。
+	#[test]
+	fn moves_the_launcher_to_aliases() {
+		let dir = tempfile::tempdir().unwrap();
+		let icon = dir.path().join("a.png");
+
+		fs::write(&icon, b"png").unwrap();
+		let mut manifest =
+			include_str!("../../../../ruvo-shell-android/packaged/AndroidManifest.xml").to_owned();
+
+		add_aliases(&[("dark".to_owned(), icon)], dir.path(), &mut manifest).unwrap();
+		assert_eq!(
+			manifest.matches("android.intent.category.LAUNCHER").count(),
+			2
+		);
+		assert!(manifest.find("<!-- RUVO_LINKS -->") < manifest.find("<activity-alias"));
+		assert!(
+			dir.path()
+				.join("drawable-nodpi/ruvo_icon_dark.png")
+				.is_file()
+		);
+	}
 }
