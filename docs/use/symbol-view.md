@@ -8,7 +8,7 @@ import { SymbolView, Text, View } from "ruvo";
 export default function App() {
 	return (
 		<View style="padding: 16px; gap: 8px">
-			<SymbolView name="house.fill" size={32} color="#007aff" label="ホーム" fallback={<Text>⌂</Text>} />
+			<SymbolView name="house.fill" size={32} weight="light" color="#007aff" label="ホーム" fallback={<Text>⌂</Text>} />
 		</View>
 	);
 }
@@ -18,7 +18,7 @@ export default function App() {
 |---|---|
 | `name` | SF Symbols の名前。Apple の「SF Symbols」アプリで調べます |
 | `size` | 縦横の大きさ。省略すると 24 |
-| `color` | `#rrggbb`。省略すると OS の文字の色 (明暗に合わせて変わる) |
+| `color` | `#rrggbb`。省略すると CSS の文字の色。タブの `icon` では選択の色になる |
 | `weight` | `light` `regular` `medium` `semibold` `bold` |
 | `label` | 読み上げる名前。省略すると飾り |
 | `fallback` | SF Symbols を使えない環境で表示するもの |

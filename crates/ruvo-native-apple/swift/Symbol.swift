@@ -6,6 +6,8 @@ private struct SymbolProps: Decodable {
 	let name: String
 	let size: Double?
 	let color: String?
+	/// CSS の文字の色。Engine が足す。
+	let inherited: String?
 	let weight: String?
 }
 
@@ -58,7 +60,7 @@ private func symbolWeight(_ text: String?) -> UIImage.SymbolWeight {
 		image = view
 		view.contentMode = .scaleAspectFit
 		view.image = UIImage(systemName: props.name, withConfiguration: configuration)
-		view.tintColor = symbolColor(props.color)
+		view.tintColor = symbolColor(props.color ?? props.inherited)
 		return view
 	}
 }
