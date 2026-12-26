@@ -32,6 +32,23 @@ struct AccessibleElement<'a> {
 	live: Option<&'static str>,
 	#[serde(skip_serializing_if = "std::ops::Not::not")]
 	multiline: bool,
+	#[serde(skip_serializing_if = "std::ops::Not::not")]
+	busy: bool,
+	#[serde(skip_serializing_if = "std::ops::Not::not")]
+	adjustable: bool,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	identifier: Option<&'a str>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	language: Option<&'a str>,
+	#[serde(skip_serializing_if = "Vec::is_empty")]
+	actions: Vec<Action<'a>>,
+}
+
+/// アプリが用意した操作。
+#[derive(serde::Serialize)]
+struct Action<'a> {
+	name: &'a str,
+	label: &'a str,
 }
 
 /// スライダーと進み具合の値。
@@ -84,6 +101,16 @@ fn element(node: &SemanticsNode) -> AccessibleElement<'_> {
 			Live::Assertive => Some("assertive"),
 		},
 		multiline: state.multiline,
+		busy: state.busy,
+		adjustable: state.adjustable,
+		identifier: state.identifier.as_deref(),
+		language: state.language.as_deref(),
+		actions: (state.actions.iter())
+			.map(|action| Action {
+				name: &action.name,
+				label: &action.label,
+			})
+			.collect(),
 	}
 }
 
@@ -104,6 +131,16 @@ fn role_name(role: Role) -> &'static str {
 		Role::ProgressBar => "progressbar",
 		Role::Dialog => "dialog",
 		Role::TabList => "tablist",
+		Role::RadioGroup => "radiogroup",
+		Role::List => "list",
+		Role::ListItem => "listitem",
+		Role::Menu => "menu",
+		Role::ToolBar => "toolbar",
+		Role::Search => "search",
+		Role::MenuItem => "menuitem",
+		Role::ComboBox => "combobox",
+		Role::SpinButton => "spinbutton",
+		Role::Group => "group",
 	}
 }
 

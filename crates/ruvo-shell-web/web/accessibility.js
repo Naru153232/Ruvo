@@ -23,6 +23,9 @@ import { createEditor } from "./text-input.js";
  * @property {{ min: number, max: number, now: number | null }} [range] スライダーと進み具合の値
  * @property {string} [description] 名前の後に読み上げる補足
  * @property {"polite" | "assertive"} [live] 変わったときに読み上げる方法
+ * @property {boolean} [busy] 内容を更新している途中か
+ * @property {string} [identifier] 自動テストが要素を探すときの名前
+ * @property {string} [language] 読み上げる言語のタグ
  */
 
 /**
@@ -61,6 +64,9 @@ function describeStates(item) {
 		"aria-valuetext": hasRange ? item.value : null,
 		"aria-description": item.description,
 		"aria-live": item.live,
+		"aria-busy": item.busy,
+		"data-testid": item.identifier,
+		lang: item.language,
 	};
 }
 
@@ -314,7 +320,7 @@ export class Accessibility {
 			updateStates(element, item);
 
 			if (item.role !== "slider"
-				&& (item.pressable || item.role === "text" || item.role === "heading")) {
+				&& (item.pressable || item.role === "text" || item.role === "heading" || item.role === "listitem")) {
 				if (element.textContent !== item.label) {
 					element.textContent = item.label;
 				}
