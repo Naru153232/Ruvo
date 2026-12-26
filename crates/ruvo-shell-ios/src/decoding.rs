@@ -3,52 +3,46 @@
 //! 待機中は画面側がファイルを持つ。最後の要素が消えたら、キューには弱参照しか残らない。
 
 use std::borrow::Borrow;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Weak};
 
-use ruvo_platform::ImageId;
+use ruvo_platform::{AssetBytes, ImageId};
 
 /// キューに渡す仕事。番号は最初の依頼のもので、受取人とは独立に最後まで使う。
 pub struct Decode {
 	pub token: ImageId,
-	pub bytes: Weak<Vec<u8>>,
-}
-
-/// 借りたスライスで検索し、最初の依頼でだけバイト列を複製する。
-#[derive(Clone, PartialEq, Eq, Hash)]
-struct File(Arc<Vec<u8>>);
-
-impl Borrow<[u8]> for File {
-	/// ファイル全体で比べる。Exif の向きが違う写真も別の仕事になる。
-	fn borrow(&self) -> &[u8] {
-		&self.0
-	}
+	pub bytes: Weak<AssetBytes>,
 }
 
 /// 展開の上限と色空間が同じ画面内の依頼だけをまとめる。
 #[derive(Default)]
 pub struct Decoding {
-	files: HashMap<File, ImageId>,
-	jobs: HashMap<ImageId, (File, BTreeSet<ImageId>)>,
+	files: BTreeMap<AssetBytes, ImageId>,
+	jobs: HashMap<ImageId, (Arc<AssetBytes>, BTreeSet<ImageId>)>,
 	owners: HashMap<ImageId, ImageId>,
 }
 
 impl Decoding {
 	/// 展開中なら受取人を足す。初めてならキューに渡す仕事を返す。
-	pub fn request(&mut self, id: ImageId, bytes: &[u8]) -> Option<Decode> {
-		if let Some(&token) = self.files.get(bytes) {
+	pub fn request(
+		&mut self,
+		id: ImageId,
+		bytes: impl Borrow<[u8]> + Into<AssetBytes>,
+	) -> Option<Decode> {
+		if let Some(&token) = self.files.get(bytes.borrow()) {
 			self.jobs.get_mut(&token)?.1.insert(id);
 			self.owners.insert(id, token);
 			return None;
 		}
 
-		let file = File(Arc::new(bytes.to_vec()));
+		// 元の素材が Engine に残っていても、仕事を取り消せば弱参照が切れるようにする。
+		let file = Arc::new(bytes.into());
 		let task = Decode {
 			token: id,
-			bytes: Arc::downgrade(&file.0),
+			bytes: Arc::downgrade(&file),
 		};
 
-		self.files.insert(file.clone(), id);
+		self.files.insert((*file).clone(), id);
 		self.jobs.insert(id, (file, BTreeSet::from([id])));
 		self.owners.insert(id, id);
 		Some(task)
@@ -75,7 +69,7 @@ impl Decoding {
 			return BTreeSet::new();
 		};
 
-		self.files.remove(&file);
+		self.files.remove(file.as_ref());
 
 		for id in &users {
 			self.owners.remove(id);
@@ -93,14 +87,14 @@ mod tests {
 	#[test]
 	fn keeps_the_other_users() {
 		let mut decoding = Decoding::default();
-		let task = decoding.request(1, b"photo").unwrap();
+		let task = decoding.request(1, b"photo".as_slice()).unwrap();
 
 		for id in 2..=100 {
-			assert!(decoding.request(id, b"photo").is_none());
+			assert!(decoding.request(id, b"photo".as_slice()).is_none());
 		}
 
 		decoding.cancel(1);
-		assert_eq!(task.bytes.upgrade().unwrap().as_slice(), b"photo");
+		assert_eq!(&**task.bytes.upgrade().unwrap(), b"photo");
 		assert_eq!(decoding.finish(task.token), (2..=100).collect());
 		assert!(task.bytes.upgrade().is_none());
 		assert!(decoding.owners.is_empty());
@@ -112,12 +106,13 @@ mod tests {
 	#[test]
 	fn ignores_cancelled_decodes() {
 		let mut decoding = Decoding::default();
-		let old = decoding.request(1, b"photo").unwrap();
-		let other = decoding.request(2, b"PHOTO").unwrap();
+		let asset = AssetBytes::from(b"photo".to_vec());
+		let old = decoding.request(1, asset.clone()).unwrap();
+		let other = decoding.request(2, b"PHOTO".as_slice()).unwrap();
 
 		decoding.cancel(1);
 		assert!(old.bytes.upgrade().is_none());
-		let fresh = decoding.request(3, b"photo").unwrap();
+		let fresh = decoding.request(3, asset).unwrap();
 
 		assert!(decoding.finish(old.token).is_empty());
 		assert_eq!(decoding.finish(other.token), BTreeSet::from([2]));

@@ -578,6 +578,15 @@ impl Platform for IosPlatform {
 		true
 	}
 
+	/// 同梱画像の中身は Engine と共有し、同時に複数の画像を読むときも複製しない。
+	fn load_image_asset(&mut self, id: ImageId, data: &ruvo_platform::AssetBytes) -> bool {
+		if let Some(job) = self.decoding.request(id, data.clone()) {
+			self.requests.borrow_mut().encoded.push(job);
+		}
+
+		true
+	}
+
 	/// SVG を描画命令に直す。
 	#[cfg(feature = "svg")]
 	fn read_svg(&mut self, data: &[u8]) -> Option<Result<ruvo_platform::VectorImage, String>> {

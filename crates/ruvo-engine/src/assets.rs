@@ -34,10 +34,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 						self.log(LogLevel::Error, &message);
 					}
 				}
-			} else if self.assets.get(&id) != Some(&data) {
+			} else if self.assets.get(&id).is_none_or(|file| **file != data) {
 				let source = format!("{ASSET_PREFIX}{id}");
 
-				self.assets.insert(id, data);
+				self.assets.insert(id, data.into());
 				self.reload_images(&source);
 			}
 		}
@@ -139,7 +139,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		let problem = match self.assets.get(asset) {
-			Some(data) if self.platform.load_image_data(id, data) => return,
+			Some(data) if self.platform.load_image_asset(id, data) => return,
 			Some(_) => "This format is not supported",
 			None => "The file has not arrived",
 		};

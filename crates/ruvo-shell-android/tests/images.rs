@@ -12,7 +12,7 @@ use ruvo_shell_android::host::Host;
 use ruvo_shell_android::services::{Image, Services, Surface};
 use ruvo_shell_android::viewport::WindowMetrics;
 
-/// `red` だけを、幅2、高さ1の赤い画像として読む OS。
+/// `red` と `large` を、それぞれ違う解像度の赤い画像として読む OS。
 #[derive(Default)]
 struct FakeOs {
 	logs: RefCell<Vec<String>>,
@@ -133,8 +133,9 @@ fn shows_imported_images() {
 /// OS が読めない画像は、ファイル名の分かる記録になる。
 #[test]
 fn reports_unreadable_images() {
-	let (pixel, logs, _) = show("ruvo-asset:src/logo.png", b"broken", 1);
+	let (pixel, logs, decodes) = show("ruvo-asset:src/logo.png", b"broken", 3);
 
+	assert_eq!(decodes, 1);
 	assert_ne!(pixel, [255, 0, 0, 255]);
 	assert!(
 		logs.iter().any(|log| log.contains("src/logo.png")),
@@ -142,7 +143,7 @@ fn reports_unreadable_images() {
 	);
 }
 
-/// 同じ画像を100行で使っても、OSに頼む展開は1回だけ。
+/// 同じ画像を 100 行で使っても、OS に頼む展開は 1 回だけ。
 #[test]
 fn decodes_repeated_rows_once() {
 	let (pixel, logs, decodes) = show("ruvo-asset:src/logo.png", b"large", 100);

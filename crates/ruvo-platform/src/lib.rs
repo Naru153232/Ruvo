@@ -10,6 +10,7 @@
 //! Engineは描画面を持たない。描画面を失ったホストは、作り直してから同じ [`Scene`] を描けばよい。
 //! ここにはOS、JSエンジン、スレッド、時計に依存するものを置かない。どのtraitもSendを求めない。
 
+mod asset;
 mod camera;
 mod device;
 mod event;
@@ -34,6 +35,7 @@ mod window;
 
 pub use ruvo_protocol::{message, msg};
 
+pub use asset::AssetBytes;
 pub use camera::*;
 pub use device::*;
 pub use event::*;

@@ -1,8 +1,9 @@
 //! 同じ画像を複数の要素が使うときに、一度の展開で全要素に画素を渡す。
 
-use std::collections::HashMap;
+use std::borrow::Borrow;
+use std::collections::BTreeMap;
 
-use ruvo_platform::{ImageId, Size};
+use ruvo_platform::{AssetBytes, ImageId, Size};
 
 use crate::CpuRenderer;
 
@@ -26,7 +27,7 @@ enum Load {
 #[derive(Default)]
 pub struct ImageBatch {
 	/// 圧縮データ全体で照合する。None は、この回の展開が失敗したもの。
-	known: HashMap<Vec<u8>, Option<usize>>,
+	known: BTreeMap<AssetBytes, Option<usize>>,
 	loads: Vec<(ImageId, Load)>,
 }
 
@@ -35,10 +36,10 @@ impl ImageBatch {
 	pub fn decode(
 		&mut self,
 		id: ImageId,
-		data: &[u8],
+		data: impl Borrow<[u8]> + Into<AssetBytes>,
 		decode: impl FnOnce(&[u8]) -> Option<DecodedImage>,
 	) -> bool {
-		if let Some(previous) = self.known.get(data) {
+		if let Some(previous) = self.known.get(data.borrow()) {
 			if let Some(index) = previous {
 				self.loads.push((id, Load::Shared(*index)));
 			}
@@ -46,10 +47,10 @@ impl ImageBatch {
 			return previous.is_some();
 		}
 
-		let image = decode(data);
+		let image = decode(data.borrow());
 		let index = image.as_ref().map(|_| self.loads.len());
 
-		self.known.insert(data.to_vec(), index);
+		self.known.insert(data.into(), index);
 
 		if let Some(image) = image {
 			self.push(id, Ok(image));
@@ -146,9 +147,9 @@ mod tests {
 		let mut batch = ImageBatch::default();
 		let mut renderer = CpuRenderer::new();
 
-		assert!(batch.decode(1, &[1], |_| Some(picture(1))));
-		assert!(batch.decode(2, &[2], |_| Some(picture(2))));
-		assert!(batch.decode(3, &[1], |_| panic!("二重の展開")));
+		assert!(batch.decode(1, AssetBytes::from(vec![1]), |_| Some(picture(1))));
+		assert!(batch.decode(2, AssetBytes::from(vec![2]), |_| Some(picture(2))));
+		assert!(batch.decode(3, [1].as_slice(), |_| panic!("二重の展開")));
 		let results = batch.install(&mut renderer, String::new);
 
 		assert_eq!(results, [1, 2, 3].map(|id| (id, Ok(picture(1).natural))));
@@ -168,8 +169,8 @@ mod tests {
 		let mut batch = ImageBatch::default();
 		let mut renderer = CpuRenderer::new();
 
-		assert!(!batch.decode(1, b"broken", |_| None));
-		assert!(!batch.decode(2, b"broken", |_| panic!("二重の展開")));
+		assert!(!batch.decode(1, b"broken".as_slice(), |_| None));
+		assert!(!batch.decode(2, b"broken".as_slice(), |_| panic!("二重の展開")));
 		assert!(batch.is_empty());
 		batch.push_shared([3, 4], Err("decode".into()));
 		let mut invalid = picture(1);
@@ -190,6 +191,6 @@ mod tests {
 		assert!(renderer.images.is_empty());
 		let mut next = ImageBatch::default();
 
-		assert!(next.decode(7, b"broken", |_| Some(picture(3))));
+		assert!(next.decode(7, b"broken".as_slice(), |_| Some(picture(3))));
 	}
 }
