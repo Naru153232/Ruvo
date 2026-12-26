@@ -430,6 +430,8 @@ pub struct PaintStyle {
 	pub top_layer: bool,
 	pub ellipsis: bool,
 	pub object_fit: ObjectFit,
+	/// 画像の透けていない部分を塗る色。`None` は画像の色のまま。
+	pub tint_color: Option<Color>,
 }
 
 /// グラデーション。
@@ -678,6 +680,7 @@ impl Default for PaintStyle {
 			top_layer: false,
 			ellipsis: false,
 			object_fit: ObjectFit::Fill,
+			tint_color: None,
 		}
 	}
 }
