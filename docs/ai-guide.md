@@ -166,6 +166,8 @@ export default function App() {
 
 ストアに提出するファイルは `ruvo build android --release` と `ruvo build ios --release` で作る（`docs/use/release.md`）。アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決め、対象ごとの値や iOS の許可の説明は `ios` などの欄に書く。アプリのアイコンは `icon` に正方形の PNG を 1 枚指定する（`docs/use/app-icon.md`）。アプリ内から切り替えるアイコンは `alternateIcons` に書き、`ruvo/system` の `System.setAppIcon(名前)` を呼ぶ（iOS と Android）（`docs/use/app-signing.md`）。
 
+フォントは直下の `fonts/` に `.ttf` `.otf` `.ttc` を置くだけで開発とビルドに入る。CSS の `font-family` にはフォントの中の書体名を書く（`docs/use/fonts.md`）。
+
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
 
 ## 確認
