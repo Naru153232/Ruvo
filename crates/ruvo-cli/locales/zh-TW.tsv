@@ -358,6 +358,7 @@ Give argument {} a type and a name	請為引數 {} 指定型別和名稱
 {} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{} 無法與 TS 交換。請使用數字、字串、布林值、陣列或字典
 Import native code "{}" without an extension	匯入原生程式碼「{}」時不要帶副檔名
 Specify a relative path inside the project	請指定專案內的相對路徑
+Files whose names start with a dot cannot be imported	無法匯入名稱以點開頭的檔案
 Cannot check the file ({})	無法檢查檔案（{}）
 Files and directories outside the project cannot be loaded	無法載入專案外的檔案和目錄
 Cannot resolve a CommonJS dependency: {}	無法解析 CommonJS 相依套件：{}

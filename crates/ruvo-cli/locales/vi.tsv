@@ -358,6 +358,7 @@ Give argument {} a type and a name	Hãy cho đối số {} một kiểu và mộ
 {} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	Không trao đổi được {} với TS. Hãy dùng số, chuỗi, boolean, mảng hoặc dictionary
 Import native code "{}" without an extension	Import mã native "{}" không kèm phần mở rộng
 Specify a relative path inside the project	Hãy chỉ định đường dẫn tương đối trong dự án
+Files whose names start with a dot cannot be imported	Không thể import tệp có tên bắt đầu bằng dấu chấm
 Cannot check the file ({})	Không kiểm tra được tệp ({})
 Files and directories outside the project cannot be loaded	Không nạp được tệp và thư mục nằm ngoài dự án
 Cannot resolve a CommonJS dependency: {}	Không phân giải được phụ thuộc CommonJS: {}

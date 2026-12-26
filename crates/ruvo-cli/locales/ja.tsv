@@ -358,6 +358,7 @@ Give argument {} a type and a name	引数 {item} に型と名前を付けてく�
 {} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{text} は TS との受け渡しに使えません。数、文字列、真偽値、配列、辞書を使ってください
 Import native code "{}" without an extension	ネイティブコード \"{id}\" は、拡張子を付けずに import してください
 Specify a relative path inside the project	プロジェクト内の相対パスを指定してください
+Files whose names start with a dot cannot be imported	名前がドットで始まるファイルは import できません
 Cannot check the file ({})	ファイルを確認できません ({e})
 Files and directories outside the project cannot be loaded	プロジェクト外のファイルやディレクトリは読み込めません
 Cannot resolve a CommonJS dependency: {}	CommonJS のファイルの依存を解決できません: {message}

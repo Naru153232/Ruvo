@@ -358,6 +358,7 @@ Give argument {} a type and a name	{} argümanına bir tür ve ad verin
 {} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{} TS ile alınıp verilemez. Sayı, dize, boole, dizi veya sözlük kullanın
 Import native code "{}" without an extension	"{}" yerel kodunu uzantısız içe aktarın
 Specify a relative path inside the project	Proje içinde göreli bir yol belirtin
+Files whose names start with a dot cannot be imported	Adı nokta ile başlayan dosyalar import edilemez
 Cannot check the file ({})	Dosya denetlenemiyor ({})
 Files and directories outside the project cannot be loaded	Proje dışındaki dosya ve dizinler yüklenemez
 Cannot resolve a CommonJS dependency: {}	Bir CommonJS bağımlılığı çözümlenemiyor: {}

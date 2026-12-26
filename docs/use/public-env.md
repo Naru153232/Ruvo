@@ -35,6 +35,7 @@ const apiUrl = import.meta.env.RUVO_PUBLIC_API_URL;
 - 参照した名前の値がどこにもなければ、エラーで止まります。空の値（`NAME=`）は指定ありです。
 - 値を変えた後は、`dev` を起動し直してください。`.env` と `.env.local` の保存は端末に知らせます。
   次のビルドでは必ず新しい値を使います。
+- 名前がドットで始まるファイルは `import` できません。
 - `.env` と `.env.*` は Git に入れません。例を共有するときは、公開できる値だけを `.env.example` に書きます。
 
 ## ファイルの書き方
@@ -51,3 +52,16 @@ const apiUrl = import.meta.env.RUVO_PUBLIC_API_URL;
 `import.meta.env.名前` と直接書いた場所を、ビルド時に文字列へ置き換えます。
 `import.meta.env[name]`、分割代入、`Object.keys(import.meta.env)`、依存パッケージからの参照はエラーです。
 値を埋め込んだファイルの変換結果は `.ruvo` に保存しません。
+
+## 以前に作ったアプリの `.gitignore`
+
+`ruvo init` は既存の `.gitignore` を変えません。以前に作ったアプリでは、次の行を追記してください。
+
+```gitignore
+.env
+.env.*
+!.env.example
+```
+
+すでに Git に入れたファイルは、追記しても追跡が続きます。`git rm --cached .env` で追跡をやめ、
+書いていた秘密の値は作り直してください。

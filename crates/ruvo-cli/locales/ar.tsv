@@ -358,6 +358,7 @@ Give argument {} a type and a name	أعطِ الوسيط {} نوعًا واسم�
 {} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	لا يمكن تبادل {} مع TS. استخدم الأرقام أو السلاسل أو القيم المنطقية أو المصفوفات أو القواميس
 Import native code "{}" without an extension	استورد الشيفرة الأصلية "{}" دون امتداد
 Specify a relative path inside the project	حدّد مسارًا نسبيًا داخل المشروع
+Files whose names start with a dot cannot be imported	لا يمكن استيراد الملفات التي يبدأ اسمها بنقطة
 Cannot check the file ({})	تعذّر فحص الملف ({})
 Files and directories outside the project cannot be loaded	لا يمكن تحميل ملفات ومجلدات من خارج المشروع
 Cannot resolve a CommonJS dependency: {}	تعذّر حل اعتمادية CommonJS: {}

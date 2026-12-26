@@ -358,6 +358,7 @@ Give argument {} a type and a name	Donnez un type et un nom à l’argument {}
 {} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{} ne peut pas être échangé avec TS. Utilisez des nombres, des chaînes, des booléens, des tableaux ou des dictionnaires
 Import native code "{}" without an extension	Importez le code natif « {} » sans extension
 Specify a relative path inside the project	Indiquez un chemin relatif à l’intérieur du projet
+Files whose names start with a dot cannot be imported	Impossible d’importer les fichiers dont le nom commence par un point
 Cannot check the file ({})	Impossible de vérifier le fichier ({})
 Files and directories outside the project cannot be loaded	Les fichiers et dossiers situés hors du projet ne peuvent pas être chargés
 Cannot resolve a CommonJS dependency: {}	Impossible de résoudre une dépendance CommonJS : {}
