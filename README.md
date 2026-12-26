@@ -161,5 +161,5 @@ ruvo dev web --root examples/location
 | アプリを書く | [書き方の早見表（AI にも）](docs/ai-guide.md) ・ [SDK とイベント](docs/api/README.md) ・ [CSS 対応表](docs/css-compatibility.md) ・ [ファイル保存](docs/api/files.md) ・ [設定](docs/api/configuration.md) |
 | コマンドを調べる | [CLI](docs/cli.md) ・ [セットアップとキャッシュ](docs/setup-and-cache.md) ・ [更新と復旧](docs/dev-update-flow.md) |
 | 実装を理解する | [アーキテクチャ](docs/architecture.md) ・ [設計判断](docs/decisions/README.md) ・ [依存関係](DEPENDENCIES.md) |
-| 動作と性能を検証する | [検証結果](docs/verification.md) ・ [検証手順](docs/contributing.md) ・ [性能の考え方](docs/performance.md) ・ [実測](docs/benchmarks.md) ・ [安全上の制約](docs/security.md) |
+| 動作と性能を検証する | [検証結果](docs/verification.md) ・ [検証手順](docs/contributing.md) ・ [リリース前の確認](docs/release-check.md) ・ [性能の考え方](docs/performance.md) ・ [実測](docs/benchmarks.md) ・ [安全上の制約](docs/security.md) |
 | 開発状況を追う | [ロードマップ](docs/roadmap.md) ・ [変更履歴](docs/changelog.md) ・ [初期仕様](docs/initial-specification.md) |

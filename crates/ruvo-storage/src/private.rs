@@ -4,8 +4,14 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use ruvo_platform::{StorageError as Error, StorageOp, StorageResult};
+
+/// ほかの画面やプロセスの短い書き込みが終わるのを待つ上限と、確かめる間隔。
+const LOCK_WAIT: Duration = Duration::from_millis(250);
+const LOCK_INTERVAL: Duration = Duration::from_millis(5);
 
 /// プラットフォーム固有のエラー情報やファイル名はプロセス外に出さない。
 pub(super) fn io_error(error: io::Error) -> Error {
@@ -58,6 +64,21 @@ pub(super) fn exists(path: &Path) -> Result<bool, Error> {
 		Ok(_) => Err(Error::Denied),
 		Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
 		Err(error) => Err(io_error(error)),
+	}
+}
+
+/// 使用中なら少しだけ待つ。開き直した直後は、前の画面が最後の保存を終えていないことがある。
+fn wait_lock(path: &Path, cancelled: &AtomicBool) -> Result<File, Error> {
+	let start = Instant::now();
+
+	loop {
+		match lock(path) {
+			Err(Error::Busy) if start.elapsed() < LOCK_WAIT => {
+				check(cancelled)?;
+				thread::sleep(LOCK_INTERVAL);
+			}
+			result => return result,
+		}
 	}
 }
 
@@ -152,7 +173,7 @@ pub(super) fn execute(
 	fs::create_dir_all(base).map_err(io_error)?;
 	let root = directory(base, "RuvoStorage")?;
 	let folder = directory(&root, scope)?;
-	let _guard = lock(&folder.join("store.lock"))?;
+	let _guard = wait_lock(&folder.join("store.lock"), cancelled)?;
 
 	match op {
 		#[cfg(feature = "files")]
@@ -192,5 +213,27 @@ mod tests {
 		assert!(matches!(lock(&path), Err(Error::Busy)));
 		drop(owner);
 		assert!(lock(&path).is_ok());
+	}
+
+	/// 短い競合は待って通し、長く続く競合と中止は待ち続けない。
+	#[test]
+	fn waits_for_short_contention() {
+		let temp = tempfile::tempdir().unwrap();
+		let path = temp.path().join("store.lock");
+		let owner = lock(&path).unwrap();
+		let active = AtomicBool::new(false);
+
+		assert!(matches!(wait_lock(&path, &active), Err(Error::Busy)));
+		assert!(matches!(
+			wait_lock(&path, &AtomicBool::new(true)),
+			Err(Error::Cancelled)
+		));
+		let release = thread::spawn(move || {
+			thread::sleep(Duration::from_millis(30));
+			drop(owner);
+		});
+
+		assert!(wait_lock(&path, &active).is_ok());
+		release.join().unwrap();
 	}
 }
