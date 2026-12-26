@@ -20,7 +20,7 @@ import { Container, Divider, Row, Spacer, Text } from "ruvo";
 | `Row` / `Column` | 子を横、縦に並べる。CSS で `display: flex` を指定し直すと、向きも指定が必要になる |
 | `Container` | 中身の幅を 960px までにして中央に置く |
 | `Grid` | 子を格子に並べる。`columns={3}` で同じ幅の3列。文字列なら `grid-template-columns` の値になる |
-| `List` | `items` を `renderItem` で1行ずつ並べる。件数が多いときは `VirtualList` を使う |
+| `List` | `data`(`items`)を `renderItem` で並べる。`ListHeaderComponent`、`ListFooterComponent`、`ListEmptyComponent`、`ItemSeparatorComponent`、`numColumns` も使える。件数が多いときは [VirtualList](virtual-list.md) か [SectionList](section-list.md) を使う |
 | `Stack` | 子を同じ場所に重ねる。大きさは CSS か親で指定する |
 | `Spacer` | 並びの残りの空間を埋める |
 | `Divider` | 区切りの線。`Row` の直下では縦線になる |

@@ -115,6 +115,19 @@ textarea:focus {
 	flex-direction: row;
 }
 
+.ruvo-horizontal > .ruvo-virtual-list-row {
+	flex-direction: row;
+}
+
+.ruvo-list-columns {
+	flex-direction: row;
+}
+
+.ruvo-list-cell {
+	flex: 1;
+	min-width: 0;
+}
+
 .ruvo-center-content {
 	margin: auto;
 }
