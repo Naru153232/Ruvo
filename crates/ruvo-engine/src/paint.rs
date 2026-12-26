@@ -60,6 +60,8 @@ pub struct Painter<'a> {
 	pub glass: Option<NodeId>,
 	/// OS のガラスより下と手前への、命令の振り分け。
 	pub layers: glass::Layers,
+	/// 変形か効果を掛けている祖先の数。この中では、描く位置と画面の位置が一致しない。
+	pub displaced: usize,
 }
 
 /// 中身を描いている要素。範囲を作る要素から、内側へ順に積む。
@@ -224,9 +226,13 @@ impl Painter<'_> {
 		}
 
 		let frame = frame.unwrap_or(Frame { root: id, at, rect });
+		let displaces = usize::from(transformed || filtered);
+
+		self.displaced += displaces;
 		let is_glass = self.glass(id, node, &style, rect);
 
 		self.contents(id, node, &style, rect, frame);
+		self.displaced -= displaces;
 
 		if is_glass {
 			self.layers.route(&self.commands, true);
@@ -413,7 +419,7 @@ impl Painter<'_> {
 		}
 	}
 
-	/// 子を、切り抜く範囲に入りうるときだけ描く。`origin` は子の位置の原点。
+	/// 子を、切り抜く範囲と画面に入りうるときだけ描く。`origin` は子の位置の原点。
 	fn child(&mut self, id: NodeId, origin: Point, clip: Option<Rect>) {
 		let place = self.tree.nodes[&id].layout.rect;
 		let at = Point {
@@ -421,9 +427,21 @@ impl Painter<'_> {
 			y: origin.y + place.y,
 		};
 
-		if clip.is_none_or(|clip| visible::may_show(self.tree, &self.stacking, id, at, clip)) {
-			self.node(id, at, None);
+		let may_show = |clip, keeps_surfaces| {
+			visible::may_show(self.tree, &self.stacking, id, at, clip, keeps_surfaces)
+		};
+		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
+
+		if clip.is_some_and(|clip| !may_show(clip, false)) {
+			return;
 		}
+
+		// 親が切り抜かない要素にも、画面の外は描かない。外側のスクロールの中の子孫がこれに当たる。
+		if self.displaced == 0 && !may_show(screen, true) {
+			return;
+		}
+
+		self.node(id, at, None);
 	}
 
 	/// 重ね合わせの範囲の段を1つ描く。
