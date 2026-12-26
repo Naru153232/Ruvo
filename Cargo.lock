@@ -4448,6 +4448,7 @@ dependencies = [
  "accesskit_winit",
  "arboard",
  "image",
+ "libloading",
  "ruvo-desktop",
  "ruvo-engine",
  "ruvo-platform",

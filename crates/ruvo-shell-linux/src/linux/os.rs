@@ -16,7 +16,10 @@ use ruvo_platform::DeviceError;
 #[derive(Default)]
 pub struct LinuxOs {
 	/// 最初に使うときにつなぐ。コピーした文字は、これを持っている間だけほかのアプリに渡せる。
-	clipboard: Option<Clipboard>,
+	pub(super) clipboard: Option<Clipboard>,
+	/// ウィンドウと共有する、音声と動画の再生。
+	#[cfg(feature = "media")]
+	pub players: std::rc::Rc<super::video::Players>,
 }
 
 impl LinuxOs {
@@ -48,6 +51,12 @@ impl Os for LinuxOs {
 		};
 
 		directory("XDG_DATA_HOME").or_else(|| Some(directory("HOME")?.join(".local/share")))
+	}
+
+	/// GStreamer で再生する。
+	#[cfg(feature = "media")]
+	fn players(&self) -> Option<&dyn ruvo_desktop::Players> {
+		Some(self.players.as_ref())
 	}
 
 	/// カーネルが公開するファイルから調べる。

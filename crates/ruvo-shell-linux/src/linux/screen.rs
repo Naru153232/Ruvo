@@ -54,6 +54,18 @@ pub struct Screen {
 	pub(super) clock: Clock,
 	/// 描いた画素。確保し直さないように使い回す。
 	pub(super) pixels: Vec<u8>,
+	/// 最後に描いた画面の幅と高さ。動画だけが進んだときに、同じ画素を使う。
+	#[cfg(feature = "video")]
+	pub(super) painted: (u32, u32),
+	/// 動画を重ねた画素。
+	#[cfg(feature = "video")]
+	pub(super) composed: Vec<u8>,
+	/// 動画だけを描き直すよう、画面側に頼んであるか。
+	#[cfg(feature = "video")]
+	pub(super) advancing: bool,
+	/// 音声と動画の再生。
+	#[cfg(feature = "media")]
+	pub(super) players: Rc<super::video::Players>,
 	pub(super) size: PhysicalSize<u32>,
 	/// 論理ピクセル1つあたりの物理ピクセル数。
 	pub(super) scale: f64,
@@ -114,6 +126,14 @@ impl Screen {
 			status: Status::default(),
 			clock: Clock::new(event_loop.is_wayland(), rate),
 			pixels: Vec::new(),
+			#[cfg(feature = "video")]
+			painted: (0, 0),
+			#[cfg(feature = "video")]
+			composed: Vec::new(),
+			#[cfg(feature = "video")]
+			advancing: false,
+			#[cfg(feature = "media")]
+			players: Rc::default(),
 			size: window.inner_size(),
 			scale: window.scale_factor(),
 			window,
@@ -150,7 +170,7 @@ impl Screen {
 
 		let link = self.connection.as_ref().map(Connection::link);
 
-		match Host::new(Box::new(LinuxOs::default()), self.viewport(), link) {
+		match Host::new(self.os(), self.viewport(), link) {
 			Ok(host) => self.begin(host),
 			Err(error) => {
 				let message = msg!("engine.start", error.message);
@@ -166,12 +186,21 @@ impl Screen {
 	/// 同梱したアプリを始める。
 	#[cfg(not(feature = "development"))]
 	pub fn start(&mut self, bundle: &Bundle) -> Result<(), String> {
-		let host = Host::new(Box::new(LinuxOs::default()), self.viewport(), bundle)
+		let host = Host::new(self.os(), self.viewport(), bundle)
 			.map_err(|error| msg!("app.start", error.message))?;
 
 		self.begin(host);
 		self.clock.request_frame();
 		Ok(())
+	}
+
+	/// Engine に渡す、Linux の操作を作る。
+	fn os(&self) -> Box<LinuxOs> {
+		Box::new(LinuxOs {
+			#[cfg(feature = "media")]
+			players: self.players.clone(),
+			..LinuxOs::default()
+		})
 	}
 
 	/// Engine に、今のウィンドウの状態を伝える。

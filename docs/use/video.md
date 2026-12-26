@@ -1,6 +1,6 @@
 # 動画を再生する
 
-`ruvo/video` の `Video` 部品は、同梱した mp4 か https の動画を、画面の中の要素の位置に表示します。iOS、Android、macOS、Windows、Web に対応します。再生は [音声](audio.md) と同じ仕組みを使い、映像は各 OS の再生表示を描画面の上に重ねます。
+`ruvo/video` の `Video` 部品は、同梱した mp4 か https の動画を、画面の中の要素の位置に表示します。iOS、Android、macOS、Windows、Linux、Web に対応します。再生は [音声](audio.md) と同じ仕組みを使い、映像は各 OS の再生表示を描画面の上に重ねます。
 
 ## 最小の例
 
@@ -25,7 +25,7 @@ export default function App() {
 
 ## Props
 
-[View の props](view.md) も使えます(子は置けません)。「すべて」は、動画に対応する iOS、Android、macOS、Windows、Web です。
+[View の props](view.md) も使えます(子は置けません)。「すべて」は、動画に対応する iOS、Android、macOS、Windows、Linux、Web です。
 
 ### `autoPlay`
 
@@ -180,8 +180,10 @@ Video は React Native の本体にはありません。`react-native-video` の
 - 画面から外れたり、スクロールで隠れたり、後から描く固定の要素（Modal など）に重なったりした部分は表示しません。動画の上に Ruvo の要素を重ねて描くことはできません。
 - 音を出す動画の自動再生は、ブラウザが利用者の操作まで断ることがあります。そのときは `onError` に `blocked` が届きます。`muted` にすると断られにくくなります。
 - iOS と Android では、アプリが背面に移ると止まり、前面に戻ると再開します。
-- `isVideoAvailable()` は、その環境で再生できるかを返します。Linux と headless は `false` です。
+- `isVideoAvailable()` は、その環境で再生できるかを返します。headless は `false` です。
 - Windows は OS の Media Foundation で再生します。使える形式は OS に入っているものです。Media Foundation を含まない Windows N では、OS の「メディア機能パック」を入れるまで `isVideoAvailable()` が `false` になります。最小化しても再生を続けます。
+- Linux は、OS に入っている GStreamer 1.0 で再生します。X11 と Wayland のどちらでも、動画の画面をアプリの描画面に写して重ねます。GStreamer と基本の部品（Ubuntu と Debian では `gstreamer1.0-plugins-base`）がなければ、`isVideoAvailable()` は `false` です。https の動画には `gstreamer1.0-plugins-good`、mp4 で一般的な H.264 には `gstreamer1.0-libav` なども必要です。デコーダーがなければ `onError` に `unavailable` が届きます。配るアプリの説明に、必要なパッケージを書いてください。
+- Linux の映像は CPU で展開して写すので、大きな動画は処理が重くなります。
 - 動画を使うアプリにだけ、再生の処理と Android の通信の権限が入ります。
 
-確かめるスクリプトは `scripts/verify-video.ts` と、Windows の再生を調べる `scripts/verify-video-desktop.ts` です。Windows はコンパイルの確認だけを行い、再生と画面は未確認です。ほかの OS も、再生の確認はまだ行っていません。
+確かめるスクリプトは `scripts/verify-video.ts` と、Windows と Linux の再生を調べる `scripts/verify-video-desktop.ts` です。Linux は、仮想の画面（X11 と Wayland）で合成した動画の再生、合わせ方、切り抜き、繰り返し、位置の移動、速さを確認しました。実機の音と https の動画は未確認です。Windows はコンパイルの確認だけを行い、再生と画面は未確認です。ほかの OS も、再生の確認はまだ行っていません。
