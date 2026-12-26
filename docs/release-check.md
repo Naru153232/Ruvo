@@ -30,7 +30,7 @@
 
 | 確認 | Linux x86_64 | macOS (Apple Silicon) | Windows x86_64 |
 |---|---|---|---|
-| Clippy とワークスペースのテスト | 成功 | 成功 (Actions) | 失敗 (WebSocket の試験が時間切れ)。PR 359 で修正し、結果待ち |
+| Clippy とワークスペースのテスト | 成功 | 成功 (Actions) | 成功 (Actions、`24c21c86`)。`3b5c4695` は WebSocket の試験が失敗し、PR 359 で修正 |
 | 標準検証 (`verify.sh`) のすべて | 成功 | 未実施 | 未実施 |
 | 作った直後のアプリの `init`、`check`、`test` | 成功 | 成功 | 未実施 |
 | 作った直後のアプリの `build` | 成功 (Web) | 成功 (macOS) | 未実施 |
