@@ -24,6 +24,9 @@ pub mod secrets;
 #[cfg(feature = "picker")]
 pub mod files;
 
+mod queue;
+pub use queue::Queue;
+
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
