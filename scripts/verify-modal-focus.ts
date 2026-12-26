@@ -11,7 +11,7 @@ function expect(path: string, part: string): void {
 }
 
 expect("packages/ruvo/src/overlay.ts", "data-ruvo-modal");
-expect("crates/ruvo-engine/src/input.rs", "top_modal");
+expect("crates/ruvo-engine/src/input/keyboard.rs", "top_modal");
 expect("crates/ruvo-engine/src/semantics.rs", "top_modal");
 execFileSync("cargo", ["test", "-p", "ruvo-engine"], { stdio: "inherit" });
 console.log("modal focus: ok");
