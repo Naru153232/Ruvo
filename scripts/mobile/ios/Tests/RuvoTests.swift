@@ -251,17 +251,89 @@ final class RuvoTests: XCTestCase {
 		visible(app.staticTexts["初期設定に戻しました"])
 	}
 
-	/// カメラのないシミュレーターで OS の写真選択を開き、取り消しと合成画像の受け取りを検査する。
-	/// 検査専用の端末に入れた 1280 × 640 の画像が、長辺 640 に縮小されて届くまで選び直す。
+	/// 撮影を依頼する。カメラのある端末では許可の確認が、ない端末では写真選択が開く。
 	func testCamera() {
 		let app = openSample("camera")
 		visible(app.staticTexts["旅の一枚"])
 		XCTAssertFalse(app.alerts.firstMatch.exists)
 		visible(app.buttons["写真を撮る"])
 		app.buttons["写真を撮る"].tap()
+		let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		let permission = system.alerts.firstMatch
 		let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["キャンセル", "Cancel"]))
-		visible(close.firstMatch)
-		close.firstMatch.tap()
+
+		for _ in 0..<20 where !permission.exists && !close.firstMatch.exists {
+			_ = permission.waitForExistence(timeout: 0.5)
+		}
+
+		if permission.exists {
+			checkCapture(app)
+		} else {
+			checkPicker(app, close.firstMatch)
+		}
+	}
+
+	/// 利用目的の文を外した複製は、カメラのない端末と同じく OS の写真選択を開く。
+	func testPhotoPicker() {
+		let app = openSample("picker")
+		visible(app.staticTexts["旅の一枚"])
+		visible(app.buttons["写真を撮る"])
+		app.buttons["写真を撮る"].tap()
+		let close = app.buttons.matching(
+			NSPredicate(format: "label IN %@", ["キャンセル", "Cancel", "閉じる", "Close"]))
+		checkPicker(app, close.firstMatch)
+	}
+
+	/// 表示中のカメラの許可の確認に答える。OS の版で識別子が違うので、表示名で選ぶ。
+	private func answerCamera(allow: Bool) {
+		let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		let alert = system.alerts.firstMatch
+		visible(alert)
+		let names = allow ? ["Allow", "許可"] : ["Don’t Allow", "Don't Allow", "許可しない"]
+		alert.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch.tap()
+	}
+
+	/// 拒否、許可、取り消し、撮影した写真の表示と消去を確かめる。
+	private func checkCapture(_ app: XCUIApplication) {
+		answerCamera(allow: false)
+		visible(app.staticTexts["操作が許可されませんでした"])
+		// 拒否した後は OS が確認を出さないので、もう一度押しても同じ結果になる。
+		app.buttons["写真を撮る"].tap()
+		visible(app.staticTexts["操作が許可されませんでした"])
+
+		app.terminate()
+		app.resetAuthorizationStatus(for: .camera)
+		app.launch()
+		visible(app.buttons["写真を撮る"])
+		app.buttons["写真を撮る"].tap()
+		answerCamera(allow: true)
+		// 閉じるボタンの識別子は OS の版で違う。
+		let dismiss = app.buttons.matching(NSPredicate(format: "identifier IN %@",
+			["DismissButton", "DismissImagePickerButton"])).firstMatch
+		XCTAssertTrue(dismiss.waitForExistence(timeout: 20))
+		dismiss.tap()
+		visible(app.staticTexts["操作を中止しました"])
+
+		app.buttons["写真を撮る"].tap()
+		let shutter = app.buttons["PhotoCapture"]
+		XCTAssertTrue(shutter.waitForExistence(timeout: 20))
+		shutter.tap()
+		let use = app.buttons.matching(NSPredicate(format: "label IN %@", ["写真を使用", "Use Photo"]))
+		XCTAssertTrue(use.firstMatch.waitForExistence(timeout: 20),
+			"シャッターの後に確認画面が出ません。iOS 26.5 と 27.2 のシミュレーターは写真を返しません")
+		use.firstMatch.tap()
+		visible(app.buttons["プレビューを消す"])
+		visible(app.staticTexts["プレビュー"])
+		app.buttons["プレビューを消す"].tap()
+		visible(app.staticTexts["夕暮れの岬"])
+		visible(app.buttons["写真を撮る"])
+	}
+
+	/// 写真選択の取り消しと、合成画像の受け取りを検査する。
+	/// 検査専用の端末に入れた 1280 × 640 の画像が、長辺 640 に縮小されて届くまで選び直す。
+	private func checkPicker(_ app: XCUIApplication, _ close: XCUIElement) {
+		visible(close)
+		close.tap()
 		visible(app.staticTexts["操作を中止しました"])
 
 		let photos = app.images.matching(
@@ -276,7 +348,9 @@ final class RuvoTests: XCTestCase {
 			let count = photos.count
 			let position = index % 2 == 0 ? index / 2 : count - 1 - index / 2
 
-			photos.element(boundBy: position).tap()
+			// 写真選択は別プロセスの画面で、26.5 では要素が押せないと判定されるため、中央の座標を押す。
+			photos.element(boundBy: position)
+				.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 			visible(app.buttons["プレビューを消す"])
 			index += 1
 

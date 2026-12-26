@@ -53,11 +53,23 @@ assert(selected.every((name) => Object.hasOwn(cases, name)), "サンプルの名
 
 const names = [...new Set(selected)];
 
+/** 利用目的の文を外した複製を作る。ホストはカメラのない端末と同じく写真選択を開く。 */
+function withoutCamera(root: string, app: string): string {
+	const copy = join(root, "picker", "Ruvo.app");
+	const plist = join(copy, "Info.plist");
+
+	cpSync(app, copy, { recursive: true });
+	execFileSync("plutil", ["-remove", "NSCameraUsageDescription", plist]);
+	execFileSync("plutil", ["-replace", "CFBundleIdentifier", "-string", "dev.ruvo.verify.picker", plist]);
+	execFileSync("codesign", ["--force", "--sign", "-", copy]);
+	return copy;
+}
+
 /** コードと設定だけを一時フォルダに移し、テスト専用プロジェクトを作る。 */
 function prepare(root: string): string[] {
 	cpSync("scripts/mobile/ios", root, { recursive: true });
 	execFileSync("xcodegen", ["generate"], { cwd: root, stdio: "inherit" });
-	return names.map((name) => {
+	return names.flatMap((name) => {
 		const app = buildSample(root, "ios", name, "dev.ruvo.verify." + name);
 
 		if (name === "secrets") {
@@ -65,7 +77,7 @@ function prepare(root: string): string[] {
 			assert(readFileSync(join(app, "ruvo-shell-ios"))
 				.includes("<string>dev.ruvo.verify.secrets</string>"), "埋め込みの権限が置き換わっていません");
 		}
-		return app;
+		return name === "camera" ? [app, withoutCamera(root, app)] : [app];
 	});
 }
 
@@ -100,7 +112,13 @@ async function verify(root: string, id: string, apps: string[]): Promise<void> {
 		simulator("addmedia", id, file);
 	}
 
-	const filters = names.map((name) => "-only-testing:RuvoUI/RuvoTests/" + cases[name]);
+	const only = (test: string) => "-only-testing:RuvoUI/RuvoTests/" + test;
+	// カメラの検査は、シミュレーターがシャッターに応えないので失敗する。ほかの検査の後に回す。
+	const filters = names.filter((name) => name !== "camera").map((name) => only(cases[name]));
+
+	if (names.includes("camera")) {
+		filters.push(only("testPhotoPicker"));
+	}
 
 	test(root, id, "RuvoUI", filters);
 
@@ -116,6 +134,10 @@ async function verify(root: string, id: string, apps: string[]): Promise<void> {
 			simulator("uninstall", id, "dev.ruvo.verify." + sample);
 			test(root, id, "RuvoAPI", ["-only-testing:RuvoAPI/" + target], sample);
 		}
+	}
+
+	if (names.includes("camera")) {
+		test(root, id, "RuvoUI", [only(cases.camera)]);
 	}
 }
 

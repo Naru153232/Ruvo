@@ -306,7 +306,9 @@ iOS の画面の検査 (`verify-ios.ts`) の結果です。
 |---|---|
 | counter、navigation、input (iPhone 18 Pro、`8dd29d6c`) | 画面テスト 3 件、日本語変換 (`InputTests`)、支援技術の「閉じる」(`NavigationTests`) が成功 |
 | touch、device、preferences、notifications、denied (iPhone 18 Pro、`33a5a219`) | 成功 |
-| camera (`33a5a219`) | 失敗。iOS 27.2 ではシミュレーターにもカメラがある扱いで、写真の選択ではなくカメラの許可の確認が出る |
+| camera の写真選択 (`testPhotoPicker`、iOS 27.2 と 26.5) | 成功。利用目的の文を外した複製で、取り消し、選択、長辺 640 への縮小、表示、消去を確認 |
+| camera のカメラ (`testCamera`、iOS 27.2 と 26.5) | 拒否と取り消しまでは確認。シャッターを押しても確認画面が出ず失敗する。Ruvo を使わない UIKit アプリでも同じ (27.2 で確認) ため、シミュレーターの制限と考えられる。撮影した写真の表示と消去は未確認 |
+| secrets (`testSecrets` と開発版の 2 件、iOS 27.2 と 26.5) | 成功 |
 | counter、input、navigation の回転や表示 (iPhone Duo、`33a5a219`) | 失敗。横向きにしても画面が 466 × 678 のまま。検査は番号の付いた機種を先に選ぶように直した |
 
 `scripts/verify-runtime.ts` は、SDK の中の文字列 `eval` を開発用のコードと誤って判定していました。呼び出しだけを調べるように直し、`8b947768` の macOS と iOS の同梱版で成功しました。
@@ -316,7 +318,7 @@ iOS の画面の検査 (`verify-ios.ts`) の結果です。
 | 対象 | SecureStorage |
 |---|---|
 | Android | 可否、架空の値の保存、読み出し、削除が成功 |
-| iOS シミュレーター | `isAvailable()` は `true`。保存は `unavailable` (アドホック署名にキーチェーンの権限がないためと推定) |
+| iOS シミュレーター | 同梱版と開発版で、架空の値の保存、読み出し、アプリ再起動後の読み出し、削除が成功 (`verify-ios.ts`)。以前はキーチェーンの権限がなく `-34018` で `unavailable` だった。実行ファイルに権限を埋め込んで直した |
 | macOS | 未実施 (開発に使う Mac のキーチェーンに書き込むため) |
 | Web、Linux | `isAvailable()` は `false`。保存は失敗し、Web の `localStorage`、`sessionStorage`、IndexedDB、Cookie と、Linux のデータ保存先に値は残らない |
 

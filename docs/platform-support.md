@@ -66,7 +66,7 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 [WebSocket](use/websocket.md) は Web、iOS、Android、macOS、Windows、Linux に実装しました。実機や画面での動作は未確認です。
 
-[通信](use/network.md)は Web、iOS、Android、macOS、Windows、Linux、[機密情報の保存](use/secure-storage.md)と[生体認証](use/biometrics.md)は iOS、Android、macOS、[共有](use/share.md)は iOS、Android、macOS と対応するブラウザに実装しました。Android エミュレーターでは保存、読み出し、削除に成功しました。iOS シミュレーターでは `isAvailable()` は `true` ですが、手元用のアドホック署名では保存が `unavailable` になります (2026-12-26)。macOS はキーチェーンへの書き込みを試していません。Web、ヘッドレス、Linux は `isAvailable()` が `false` で、通常の保存先への代わりの保存はしません。そのほかの実機や画面での動作は未確認です。
+[通信](use/network.md)は Web、iOS、Android、macOS、Windows、Linux、[機密情報の保存](use/secure-storage.md)と[生体認証](use/biometrics.md)は iOS、Android、macOS、[共有](use/share.md)は iOS、Android、macOS と対応するブラウザに実装しました。Android エミュレーターでは保存、読み出し、削除に成功しました。iOS シミュレーターでも保存、再起動後の読み出し、削除に成功しました (2026-12-26)。macOS はキーチェーンへの書き込みを試していません。Web、ヘッドレス、Linux は `isAvailable()` が `false` で、通常の保存先への代わりの保存はしません。そのほかの実機や画面での動作は未確認です。
 
 ## 位置情報
 
