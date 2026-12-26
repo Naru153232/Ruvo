@@ -5,7 +5,8 @@ use std::sync::mpsc;
 
 use super::*;
 
-/// 依頼を始め、結果を待つ。
+/// 依頼を始め、結果を待つ。失敗したら、呼び出した行を示す。
+#[track_caller]
 fn ask(token: u64, op: SocketOp) -> Reply {
 	let (send, receive) = mpsc::channel();
 
@@ -14,6 +15,7 @@ fn ask(token: u64, op: SocketOp) -> Reply {
 }
 
 /// 次の出来事を読む。
+#[track_caller]
 fn next(session: u64, socket: u32) -> Value {
 	match ask(session << 32 | 1, SocketOp::Receive { socket }) {
 		Ok(ServiceReply::Json(text)) => serde_json::from_str(&text).unwrap(),
