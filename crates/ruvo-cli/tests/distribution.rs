@@ -52,7 +52,13 @@ export default function App(): JSXElement {
 }
 "#;
 
-/// 一時ディレクトリのアプリと、ビルドに使う保存先。
+/// テスト用の保存先。アプリと配布物は個別に作り、同じエンジンの再ビルドだけを省く。
+/// ソースと機能構成の照合、同時ビルドの排他は CLI の通常の処理を通す。
+fn test_home() -> PathBuf {
+	Path::new(env!("CARGO_TARGET_TMPDIR")).join("distribution")
+}
+
+/// テストごとに独立したアプリ。
 struct Sandbox {
 	dir: tempfile::TempDir,
 }
@@ -121,7 +127,7 @@ impl Sandbox {
 			.env("RUVO_SOURCE", source())
 			.env("RUVO_LANG", "ja")
 			.env("RUVO_NO_INSTALL", "1")
-			.env("RUVO_HOME", self.dir.path().join("home"))
+			.env("RUVO_HOME", test_home())
 			.output()
 			.unwrap()
 	}
@@ -208,7 +214,7 @@ fn assert_clean(sandbox: &Sandbox) {
 	];
 
 	// macOS の一時ディレクトリのように、実体と表記が違う場所は両方を探す。
-	for path in [sandbox.dir.path().to_path_buf(), source()] {
+	for path in [sandbox.dir.path().to_path_buf(), source(), test_home()] {
 		forbidden.push(path.to_str().unwrap().to_string());
 		forbidden.push(path.canonicalize().unwrap().to_str().unwrap().to_string());
 	}
@@ -342,7 +348,7 @@ fn linux_package_has_no_build_paths() {
 
 	let mut forbidden = vec![std::env::var("HOME").unwrap() + "/"];
 
-	for path in [sandbox.dir.path().to_path_buf(), source()] {
+	for path in [sandbox.dir.path().to_path_buf(), source(), test_home()] {
 		forbidden.push(path.to_str().unwrap().to_string());
 	}
 
