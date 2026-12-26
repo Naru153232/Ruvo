@@ -202,7 +202,6 @@ fn assert_clean(sandbox: &Sandbox) {
 		"collectStale".to_string(),
 		"WebSocket".to_string(),
 		"ws://".to_string(),
-		"sourceMappingURL".to_string(),
 		"sourcesContent".to_string(),
 	];
 
@@ -215,7 +214,11 @@ fn assert_clean(sandbox: &Sandbox) {
 	assert_absent(&files, &forbidden);
 
 	for (name, bytes) in &files {
-		// wasm は CSS の解析で token という語を正当に含む。
+		// wasm は CSS の解析で、token という語と、コメントの sourceMappingURL を読む処理を正当に含む。
+		if !name.ends_with(".wasm") {
+			assert!(!contains(bytes, "sourceMappingURL"), "{name}");
+		}
+
 		if name.ends_with(".js") {
 			assert!(!contains(bytes, "token"), "{name}");
 		}
