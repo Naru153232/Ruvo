@@ -45,10 +45,15 @@ export default function App() {
 | `submitting` | `onSubmit` の完了を待っている |
 | `submitError` | `submit()` の中で `onSubmit` や `validate` が投げた値 |
 | `set(name, value)` | 一つの項目を変える |
+| `setValues(values)` | 複数の項目をまとめて変える |
+| `setError(name, message?)` | 項目のエラーを置き換える。サーバーの検証の結果などに使う |
+| `touched` | 入力を終えた項目。`field` でつないだ欄がフォーカスを失うと `true` |
+| `field(name)` | 文字の欄につなぐ `value`、`onChangeText`、`onEndEditing` |
 | `reset(initial?)` | 基準の値に戻す。引数を渡すと基準の値を置き換える |
 | `validate()` | 今の値を調べ、問題がなければ `true` |
 | `submit()` | 検証してから `onSubmit` を呼ぶ。送信できたら `true` |
 
+- `<Input {...form.field("name")} />` のように、1 行で欄とつなげます。
 - エラーは最初の `validate()` か `submit()` まで表示されず、その後は入力のたびに更新します。
 - 送信中にもう一度 `submit()` を呼んでも、二重には送りません。`reset()` すると、それより前の送信の結果は状態に反映しません。`onSubmit` の処理そのものは中止しません。
 - `createForm` はコンポーネントの中で、毎回同じ順序で呼びます。モジュール直下でも宣言できますが、開発中にそのファイルを保存すると値は戻ります。

@@ -28,6 +28,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/app.ts"),
 	),
 	(
+		"ruvo/native-event",
+		"native-event.ts",
+		include_str!("../../../packages/ruvo/src/native-event.ts"),
+	),
+	(
+		"ruvo/responder",
+		"responder.ts",
+		include_str!("../../../packages/ruvo/src/responder.ts"),
+	),
+	(
 		"ruvo/history",
 		"history.ts",
 		include_str!("../../../packages/ruvo/src/history.ts"),
@@ -413,6 +423,26 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/jsx-runtime.ts"),
 	),
 	(
+		"ruvo/section-list",
+		"section-list.ts",
+		include_str!("../../../packages/ruvo/src/section-list.ts"),
+	),
+	(
+		"ruvo/pressable",
+		"pressable.ts",
+		include_str!("../../../packages/ruvo/src/pressable.ts"),
+	),
+	(
+		"ruvo/pan-responder",
+		"pan-responder.ts",
+		include_str!("../../../packages/ruvo/src/pan-responder.ts"),
+	),
+	(
+		"ruvo/image",
+		"image.ts",
+		include_str!("../../../packages/ruvo/src/image.ts"),
+	),
+	(
 		"ruvo/canvas",
 		"canvas.ts",
 		include_str!("../../../packages/ruvo/src/canvas.ts"),
@@ -501,6 +531,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"ruvo/list",
 		"list.ts",
 		include_str!("../../../packages/ruvo/src/list.ts"),
+	),
+	(
+		"ruvo/app-info",
+		"app-info.ts",
+		include_str!("../../../packages/ruvo/src/app-info.ts"),
+	),
+	(
+		"ruvo/splash",
+		"splash.ts",
+		include_str!("../../../packages/ruvo/src/splash.ts"),
 	),
 	(
 		"ruvo/layout",
@@ -593,6 +633,9 @@ fn implementation(
 		("ruvo", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => {
 			Some("ruvo/feedback")
 		}
+		("ruvo", "SectionList") => Some("ruvo/section-list"),
+		("ruvo", "Pressable") => Some("ruvo/pressable"),
+		("ruvo", "PanResponder") => Some("ruvo/pan-responder"),
 		("ruvo", "GlassPanel") => Some("ruvo/glass-panel"),
 		("ruvo", "BottomTab") => Some("ruvo/bottom-tab"),
 		("ruvo", "Tab") => Some("ruvo/tab"),
@@ -605,7 +648,7 @@ fn implementation(
 			| "createElement" | "ErrorBoundary" | "Suspense" | "batch" | "computed" | "effect"
 			| "state" | "useEffect" | "useState" | "createContext" | "useContext" | "useRef"
 			| "useMemo" | "useCallback" | "useReducer" | "View" | "Text" | "Button" | "Input"
-			| "TextArea" | "Image",
+			| "TextArea" | "Image" | "ImageBackground",
 		) => Some("ruvo/core"),
 		(
 			"ruvo",
@@ -628,6 +671,7 @@ fn implementation(
 			| "Switch",
 		) => Some("ruvo/controls"),
 		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
+		("ruvo", "SplashView") => Some("ruvo/splash"),
 		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),
 		("ruvo", "OS" | "Platform")
 		| ("ruvo/device", "AppState" | "OS" | "Platform" | "Keyboard" | "SystemTheme") => {

@@ -44,6 +44,8 @@ pub enum MediaCommand {
 	Volume(f64),
 	Loop(bool),
 	Muted(bool),
+	/// 再生の速さ。0.5 から 2 で、1 が通常。
+	Rate(f64),
 	/// 止めて、使っている資源を手放す。以後は通知しない。
 	Close,
 }
@@ -81,6 +83,7 @@ impl MediaCommand {
 			Self::Loop(enabled) => (4, f64::from(u8::from(enabled))),
 			Self::Muted(enabled) => (5, f64::from(u8::from(enabled))),
 			Self::Close => (6, 0.0),
+			Self::Rate(rate) => (7, rate),
 		}
 	}
 }

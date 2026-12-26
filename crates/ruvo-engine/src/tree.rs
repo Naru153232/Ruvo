@@ -19,6 +19,7 @@ use crate::selection::Selection;
 use crate::sticky::Stuck;
 use crate::svg::{self, SvgState};
 use crate::text::Run;
+use crate::touch::Touch;
 
 /// 1つの要素、または文字列。
 pub struct Node {
@@ -54,6 +55,8 @@ pub struct ElementData {
 	/// `input` と `textarea` の編集状態。
 	pub editor: Option<Box<Editor>>,
 	pub image: Option<ImageState>,
+	/// 触れる操作の受け取り方。指定のある要素だけが持つ。
+	pub touch: Option<Box<Touch>>,
 	/// `canvas` に描く図形。
 	pub drawing: Vec<crate::canvas::Item>,
 }
@@ -164,6 +167,14 @@ pub struct Tree {
 	/// `@container` があるときだけ記録する。自分と中の要素は、値の変化を遷移させない。
 	pub revealed: BTreeSet<NodeId>,
 	pub needs_layout: bool,
+	/// 配置の結果を `layout` で受け取る要素。
+	pub layout_listeners: BTreeSet<NodeId>,
+	/// 触れる操作を通す指定が、一度でもあったか。
+	pub limits_touch: bool,
+	/// `pressin` と `pressout` を受け取る要素が、一度でもあったか。
+	pub hears_press: bool,
+	/// 指の操作をスクロールより先に受け持ちうる要素が、一度でもあったか。
+	pub has_responders: bool,
 	/// CSSで読めなかった `style` 属性の説明。
 	pub warnings: Vec<String>,
 	/// 深すぎる要素があることを、すでに知らせたか。
@@ -327,8 +338,34 @@ impl Tree {
 		}
 	}
 
+	/// `defaultValue` を、画面に置く前の欄の最初の文字にする。`value` があれば使わない。
+	fn set_default_value(&mut self, id: NodeId, value: &Value) {
+		let Some(node) = self.nodes.get_mut(&id).filter(|node| node.parent.is_none()) else {
+			return;
+		};
+		let Some(element) = node.element_mut() else {
+			return;
+		};
+
+		if element.props.contains_key("value") {
+			return;
+		}
+
+		if let Some(editor) = &mut element.editor {
+			match value {
+				Value::String(text) => editor.set_text(text),
+				Value::Number(number) => editor.set_text(&number.to_string()),
+				_ => {}
+			}
+		}
+	}
+
 	/// 属性を変える。`null` は削除する。
 	pub fn set_prop(&mut self, id: NodeId, name: &str, value: &Value) {
+		if name == "defaultValue" {
+			self.set_default_value(id, value);
+		}
+
 		let Some(element) = self.nodes.get_mut(&id).and_then(Node::element_mut) else {
 			return;
 		};
@@ -386,11 +423,12 @@ impl Tree {
 			"value" => {
 				if let Some(editor) = &mut element.editor {
 					editor.set_text(text);
+					select_range(editor, element.props.get("selection"));
 				}
 			}
-			"readOnly" => {
+			"selection" => {
 				if let Some(editor) = &mut element.editor {
-					editor.read_only = value.as_bool() == Some(true);
+					select_range(editor, Some(value));
 				}
 			}
 			"maxLength" => {
@@ -398,7 +436,7 @@ impl Tree {
 					editor.max_length = value.as_u64().and_then(|max| usize::try_from(max).ok());
 				}
 			}
-			"type" if text == "password" => {
+			"type" | "secureTextEntry" if text == "password" || value.as_bool() == Some(true) => {
 				// 隠す前に打った文字も残さない。
 				if let Some(editor) = &mut element.editor {
 					editor.forget_history();
@@ -407,15 +445,53 @@ impl Tree {
 			_ => {}
 		}
 
+		if matches!(
+			name,
+			"pointerEvents" | "hitSlop" | "pressRetentionOffset" | "delayLongPress"
+		) {
+			element.touch.get_or_insert_default().set(name, value);
+			self.limits_touch |= name == "pointerEvents";
+			// 見た目には影響しない。
+			return;
+		}
+
+		match name {
+			"onLayout" if value.is_null() => {
+				self.layout_listeners.remove(&id);
+			}
+			"onLayout" => {
+				self.layout_listeners.insert(id);
+			}
+			"onPressIn" | "onPressOut" => self.hears_press = true,
+			_ if name.starts_with("on") && name.contains("ShouldSetResponder") => {
+				self.has_responders = true;
+			}
+			_ => {}
+		}
+
 		match value.is_null() {
 			true => element.props.remove(name),
 			false => element.props.insert(name.to_owned(), value.clone()),
 		};
+
+		let flag = |name| element.props.get(name).and_then(Value::as_bool);
+		let locked = flag("readOnly") == Some(true) || flag("editable") == Some(false);
+
+		if let Some(editor) = &mut element.editor {
+			editor.read_only = locked;
+		}
+
+		if matches!(&*element.tag, "text" | "input" | "textarea") {
+			element.hints = crate::hints::style_hints(element);
+		}
+
 		self.touch_svg(id);
 		self.mark_restyle(id);
 
 		// 複数行の欄では、文字と行数で中身の高さが変わる。
-		if name == "src" || is_multiline && matches!(name, "value" | "rows") {
+		if name == "src"
+			|| is_multiline && matches!(name, "value" | "rows" | "numberOfLines" | "defaultValue")
+		{
 			self.mark_layout(id);
 		}
 	}
@@ -472,6 +548,7 @@ impl Tree {
 			self.revealed.remove(&id);
 			self.recolor.remove(&id);
 			self.svgs.remove(&id);
+			self.layout_listeners.remove(&id);
 
 			if let Content::Element(ElementData {
 				image: Some(image), ..
@@ -720,5 +797,20 @@ impl Element for ElementRef<'_> {
 		let before = self.family().take_while(|id| *id != self.id).count();
 
 		(before, self.family().count().saturating_sub(before + 1))
+	}
+}
+
+/// `selection` の `"開始,終了"`(UTF-16)を、入力欄の選択範囲にする。
+fn select_range(editor: &mut Editor, value: Option<&Value>) {
+	let range = value.and_then(Value::as_str).and_then(|value| {
+		let (start, end) = value.split_once(',')?;
+
+		Some(start.parse().ok()?..end.parse().ok()?)
+	});
+
+	if let Some(range) = range {
+		let range = editor.to_utf8(range);
+
+		editor.select(range.start, range.end);
 	}
 }

@@ -44,6 +44,7 @@ mod storage;
 mod svg;
 mod text;
 mod text_input;
+mod touch;
 mod touch_edit;
 mod tree;
 mod vector;

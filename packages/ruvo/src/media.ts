@@ -17,6 +17,8 @@ export type MediaOptions = {
 	volume?: number;
 	/** 音を出さない。省略すると `false`。 */
 	muted?: boolean;
+	/** 再生の速さ。0.5 から 2。省略すると 1。 */
+	rate?: number;
 };
 
 /** 開いている一つの再生。値はどれも状態なので、画面で読むと変わったときに描き直す。 */
@@ -31,6 +33,8 @@ export type MediaPlayer = {
 	loop: boolean;
 	volume: number;
 	muted: boolean;
+	/** 再生の速さ。0.5 から 2。 */
+	rate: number;
 	/** 再生する。最後まで再生した後なら先頭から始める。準備中なら、できしだい始める。 */
 	play(): void;
 	/** 今の位置で止める。 */
@@ -52,8 +56,8 @@ export type OpenedMedia = {
 	listen(handler: (change: MediaChange) => void): () => void;
 };
 
-/** `listen` に届く変化。`blocked` は OS かブラウザが再生を始めさせなかったこと。 */
-export type MediaChange = "playing" | "paused" | "ended" | "blocked" | "failed";
+/** `listen` に届く変化。`ready` は準備の完了、`time` は位置の変化、`blocked` は OS かブラウザが再生を始めさせなかったこと。 */
+export type MediaChange = "ready" | "time" | "playing" | "paused" | "ended" | "blocked" | "failed";
 
 type Payload = { id: number; type: string; [name: string]: unknown };
 
@@ -106,6 +110,11 @@ function level(value: unknown): number {
 	return Math.min(1, Math.max(0, finite(value)));
 }
 
+/** 速さを、どのホストでも使える範囲に収める。 */
+function speed(value: unknown): number {
+	return Math.min(2, Math.max(0.5, finite(value)));
+}
+
 /** 閉じた後に届いた通知は捨てる。 */
 function receive(payload: Payload): void {
 	const receiver = receivers.get(payload.id);
@@ -134,6 +143,7 @@ export function openMedia(kind: MediaKind, src: string, options: MediaOptions = 
 	const loop = cell(options.loop === true);
 	const muted = cell(options.muted === true);
 	const volume = cell(level(options.volume ?? 1));
+	const rate = cell(speed(options.rate ?? 1));
 	const listeners = new Set<(change: MediaChange) => void>();
 	/** アプリが再生を望んでいるか。準備が終わったときの状態を決める。 */
 	let wanted = false;
@@ -213,10 +223,8 @@ export function openMedia(kind: MediaKind, src: string, options: MediaOptions = 
 				break;
 		}
 
-		if (payload.type !== "ready" && payload.type !== "time") {
-			for (const handler of [...listeners]) {
-				handler(payload.type as MediaChange);
-			}
+		for (const handler of [...listeners]) {
+			handler(payload.type as MediaChange);
 		}
 	}
 
@@ -253,6 +261,13 @@ export function openMedia(kind: MediaKind, src: string, options: MediaOptions = 
 		set muted(next) {
 			muted.set(next === true);
 			send("muted", muted.peek());
+		},
+		get rate() {
+			return rate.get();
+		},
+		set rate(next) {
+			rate.set(speed(next));
+			send("rate", rate.peek());
 		},
 		/** 押した直後に表示を変えるため、ホストの通知を待たない。断られたら通知で戻す。 */
 		play() {
@@ -331,6 +346,10 @@ export function openMedia(kind: MediaKind, src: string, options: MediaOptions = 
 
 	if (muted.peek()) {
 		send("muted", true);
+	}
+
+	if (rate.peek() !== 1) {
+		send("rate", rate.peek());
 	}
 
 	// 開発中にファイルを差し替えたとき、直下で開いた前の再生を鳴らし続けない。

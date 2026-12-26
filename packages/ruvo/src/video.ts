@@ -16,10 +16,24 @@ export type VideoProps = Omit<ElementProps["view"], "children"> & {
 	autoPlay?: boolean;
 	loop?: boolean;
 	muted?: boolean;
+	/** true で止め、false で再生する。指定すると `autoPlay` より優先する。 */
+	paused?: boolean;
+	/** 0 から 1 の音量。省略すると 1。 */
+	volume?: number;
+	/** 再生の速さ。0.5 から 2。省略すると 1。 */
+	rate?: number;
 	/** OS の再生操作を重ねる。今は Web だけが対応する。 */
 	controls?: boolean;
 	/** 枠と縦横比が違うときの合わせ方。省略すると `"contain"`。 */
 	fit?: "contain" | "cover" | "fill";
+	/** React Native の書き方。`fit` があれば `fit` が勝つ。 */
+	resizeMode?: "contain" | "cover" | "stretch";
+	/** 開き始めるときに呼ぶ。 */
+	onLoadStart?: () => void;
+	/** 準備ができたら、長さ(秒)と大きさを受け取る。 */
+	onLoad?: (event: { duration: number | null; width: number; height: number }) => void;
+	/** 再生の位置が変わるたびに、毎秒 4 回ほど呼ぶ。 */
+	onProgress?: (event: { position: number; duration: number | null }) => void;
 	/** 再生の操作に使う。開き直すたびに新しいものが届く。 */
 	onReady?: (player: MediaPlayer) => void;
 	onPlay?: () => void;
@@ -29,13 +43,19 @@ export type VideoProps = Omit<ElementProps["view"], "children"> & {
 };
 
 /** 変化に応じて呼ぶ属性。 */
-type Handlers = Pick<VideoProps, "onPlay" | "onPause" | "onEnded" | "onError">;
+type Handlers = Pick<VideoProps, "onPlay" | "onPause" | "onEnded" | "onError" | "onLoad" | "onProgress">;
 
 /** 開いた動画に変化を伝える。 */
 function notify(opened: OpenedMedia, handlers: Handlers, change: MediaChange): void {
 	const error = opened.player.error;
 
 	switch (change) {
+		case "ready":
+			handlers.onLoad?.({ duration: opened.player.duration, ...opened.size() });
+			break;
+		case "time":
+			handlers.onProgress?.({ position: opened.player.position, duration: opened.player.duration });
+			break;
 		case "playing":
 			handlers.onPlay?.();
 			break;
@@ -70,8 +90,15 @@ export const Video: Component<VideoProps> = (props) => {
 		autoPlay,
 		loop,
 		muted,
+		paused,
+		volume,
+		rate,
 		controls,
 		fit,
+		resizeMode,
+		onLoadStart,
+		onLoad,
+		onProgress,
 		onReady,
 		onPlay,
 		onPause,
@@ -80,20 +107,22 @@ export const Video: Component<VideoProps> = (props) => {
 		style,
 		...rest
 	} = props;
-	const [box] = useState(() => ({ opened: null as OpenedMedia | null, handlers: {} as Handlers }));
+	const [box] = useState(() => ({ opened: null as OpenedMedia | null, handlers: {} as Handlers, paused: undefined as boolean | undefined }));
 	const [, redraw] = useState(0);
 
-	box.handlers = { onPlay, onPause, onEnded, onError };
+	box.handlers = { onPlay, onPause, onEnded, onError, onLoad, onProgress };
 	useEffect(() => {
-		const opened = openMedia("video", src, { loop, muted });
+		onLoadStart?.();
+		const opened = openMedia("video", src, { loop, muted, volume, rate });
 		const stop = opened.listen((change) => notify(opened, box.handlers, change));
 
 		box.opened = opened;
+		box.paused = paused;
 		redraw((count) => count + 1);
 
 		if (opened.player.error) {
 			box.handlers.onError?.(opened.player.error);
-		} else if (autoPlay) {
+		} else if (paused === false || (autoPlay && paused !== true)) {
 			opened.player.play();
 		}
 
@@ -114,7 +143,33 @@ export const Video: Component<VideoProps> = (props) => {
 		if (player && player.muted !== (muted === true)) {
 			player.muted = muted === true;
 		}
-	}, [loop, muted]);
+
+		// 範囲の外の値は丸められるので、同じ丸め方で比べる。
+		const loud = Math.min(1, Math.max(0, volume ?? 1));
+		const speed = Math.min(2, Math.max(0.5, rate ?? 1));
+
+		if (player && player.volume !== loud) {
+			player.volume = loud;
+		}
+
+		if (player && player.rate !== speed) {
+			player.rate = speed;
+		}
+	}, [loop, muted, volume, rate]);
+	useEffect(() => {
+		// 開いた直後は上で再生を決めたので、値が変わったときだけ指示する。
+		if (paused === box.paused) {
+			return;
+		}
+
+		box.paused = paused;
+
+		if (paused === true) {
+			box.opened?.player.pause();
+		} else if (paused === false) {
+			box.opened?.player.play();
+		}
+	}, [paused]);
 
 	// 描画の後に開くので、最初の描画では番号がない。開いたら描き直し、以後は状態の変化で描き直す。
 	const opened = box.opened;
@@ -132,7 +187,7 @@ export const Video: Component<VideoProps> = (props) => {
 		...rest,
 		style: merged || undefined,
 		player: opened?.id ?? 0,
-		fit: fit ?? "contain",
+		fit: fit ?? (resizeMode === "stretch" ? "fill" : resizeMode) ?? "contain",
 		controls: controls === true,
 	});
 };

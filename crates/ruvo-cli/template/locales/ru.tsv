@@ -14,3 +14,5 @@ On a short screen, make the mascot and the spacing smaller.	На невысок�
 App settings. Every item is optional.	Настройки приложения. Все пункты необязательны.
 App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	Идентификатор приложения для iOS, Android, Windows и macOS. Перед публикацией замените его на идентификатор на основе своего домена.
 Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Подпись для распространения. Без неё подписываются только локальные тестовые сборки. Пароли передаются через переменные окружения.
+The first file to run. It shows the screen written in App.tsx.	Файл, который запускается первым. Он показывает экран из App.tsx.
+The first file to run. Without it, src/App.tsx is used.	Файл, который запускается первым. Если не указан, используется src/App.tsx.

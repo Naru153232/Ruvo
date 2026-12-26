@@ -4,15 +4,17 @@
 
 use std::collections::HashMap;
 
+use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::AnyObject;
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
+use objc2::runtime::{AnyObject, Bool};
+use objc2::{AnyThread, DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_app_kit::{
 	NSAccessibility, NSAccessibilityAnnouncementKey,
 	NSAccessibilityAnnouncementRequestedNotification, NSAccessibilityButtonRole,
-	NSAccessibilityCheckBoxRole, NSAccessibilityElement,
-	NSAccessibilityFocusedUIElementChangedNotification, NSAccessibilityImageRole,
-	NSAccessibilityLayoutChangedNotification, NSAccessibilityLinkRole,
+	NSAccessibilityCheckBoxRole, NSAccessibilityComboBoxRole, NSAccessibilityCustomAction,
+	NSAccessibilityElement, NSAccessibilityFocusedUIElementChangedNotification,
+	NSAccessibilityImageRole, NSAccessibilityIncrementorRole,
+	NSAccessibilityLayoutChangedNotification, NSAccessibilityLinkRole, NSAccessibilityMenuItemRole,
 	NSAccessibilityPostNotification, NSAccessibilityPostNotificationWithUserInfo,
 	NSAccessibilityPriorityKey, NSAccessibilityPriorityLevel, NSAccessibilityProgressIndicatorRole,
 	NSAccessibilityRadioButtonRole, NSAccessibilitySliderRole, NSAccessibilityStaticTextRole,
@@ -30,6 +32,7 @@ use super::host::Host;
 use super::view::HostView;
 
 /// ビューは OS への要素一覧を所有する。逆向きには弱参照だけを持つ。
+#[derive(Clone)]
 struct Target {
 	view: Weak<HostView>,
 	id: NodeId,
@@ -120,7 +123,7 @@ pub struct Accessibility {
 /// 要素を作り直すかを決める特徴。
 ///
 /// 一度伝えた状態の種類は取り消せないので、種類が変わったら新しい要素にする。
-fn kind(node: &SemanticsNode) -> (NodeId, Role, [bool; 4]) {
+fn kind(node: &SemanticsNode) -> (NodeId, Role, [bool; 5]) {
 	let state = &node.state;
 
 	(
@@ -128,6 +131,7 @@ fn kind(node: &SemanticsNode) -> (NodeId, Role, [bool; 4]) {
 		node.role,
 		[
 			node.pressable,
+			state.adjustable,
 			state.checked.is_some(),
 			state.selected.is_some(),
 			state.expanded.is_some(),
@@ -141,7 +145,7 @@ fn create(view: &HostView, node: &SemanticsNode) -> Retained<NSAccessibilityElem
 		view: Weak::from_retained(&view.retain()),
 		id: node.id,
 	};
-	let element = if node.role == Role::Slider {
+	let element = if node.state.adjustable {
 		let this = SliderElement::alloc(view.mtm()).set_ivars(target);
 		// SAFETY: 親の init は追加引数がなく、初期化済みの同じ型を所有権付きで返す。
 		let item: Retained<SliderElement> = unsafe { msg_send![super(this), init] };
@@ -173,8 +177,19 @@ fn create(view: &HostView, node: &SemanticsNode) -> Retained<NSAccessibilityElem
 			Role::Checkbox | Role::Switch => NSAccessibilityCheckBoxRole,
 			Role::Radio | Role::Tab => NSAccessibilityRadioButtonRole,
 			Role::Slider => NSAccessibilitySliderRole,
+			Role::SpinButton => NSAccessibilityIncrementorRole,
+			Role::MenuItem => NSAccessibilityMenuItemRole,
+			Role::ComboBox => NSAccessibilityComboBoxRole,
 			Role::ProgressBar => NSAccessibilityProgressIndicatorRole,
-			Role::Dialog | Role::TabList => NSAccessibilityStaticTextRole,
+			Role::Dialog
+			| Role::TabList
+			| Role::RadioGroup
+			| Role::List
+			| Role::ListItem
+			| Role::Menu
+			| Role::ToolBar
+			| Role::Search
+			| Role::Group => NSAccessibilityStaticTextRole,
 		}));
 
 		match node.role {
@@ -225,19 +240,19 @@ fn value(node: &SemanticsNode) -> Option<Retained<AnyObject>> {
 
 			checked.map(Into::into)
 		}
-		Role::Slider | Role::ProgressBar => {
+		Role::Slider | Role::ProgressBar | Role::SpinButton => {
 			let now = state.range.and_then(|range| range.now);
 
 			now.map(|now| NSNumber::new_f32(now).into())
 		}
-		Role::Image | Role::Link | Role::Dialog | Role::TabList => None,
+		_ => None,
 	}
 }
 
 /// 画面内の座標は親ビュー基準で渡す。ウィンドウの移動は AppKit が処理する。
 ///
 /// `height` は親ビューの高さ。支援技術向けの枠だけは左下が原点なので、上下を直して渡す。
-fn update(item: &NSAccessibilityElement, node: &SemanticsNode, height: f64) {
+fn update(view: &HostView, item: &NSAccessibilityElement, node: &SemanticsNode, height: f64) {
 	let rect = node.bounds;
 	let bottom = geometry::from_bottom(rect.y.into(), rect.height.into(), height);
 
@@ -256,6 +271,35 @@ fn update(item: &NSAccessibilityElement, node: &SemanticsNode, height: f64) {
 	// SAFETY: 役割ごとに AppKit が求める型の値を渡す。必要な参照は AppKit が保持する。
 	unsafe { item.setAccessibilityValue(value(node).as_deref()) };
 	update_state(item, node);
+	update_actions(view, item, node);
+}
+
+/// 自動テスト用の名前と、アプリが用意した操作を渡す。
+fn update_actions(view: &HostView, item: &NSAccessibilityElement, node: &SemanticsNode) {
+	let identifier = node.state.identifier.as_deref().map(NSString::from_str);
+	let target = Target {
+		view: Weak::from_retained(&view.retain()),
+		id: node.id,
+	};
+	let actions = node.state.actions.iter().map(|action| {
+		let (target, name) = (target.clone(), action.name.clone());
+		// AppKit がブロックを保持する。ビューは弱参照なので、循環しない。
+		let handler = RcBlock::new(move || {
+			let run = |host: &mut Host, id| host.engine.accessibility_action(id, &name);
+
+			Bool::new(target.perform(run))
+		});
+
+		NSAccessibilityCustomAction::initWithName_handler(
+			NSAccessibilityCustomAction::alloc(),
+			&NSString::from_str(&action.label),
+			Some(&handler),
+		)
+	});
+	let actions: Vec<_> = actions.filter(|_| !node.disabled).collect();
+
+	item.setAccessibilityIdentifier(identifier.as_deref());
+	item.setAccessibilityCustomActions(Some(&NSArray::from_retained_slice(&actions)));
 }
 
 /// 補足、選択、開閉、量の範囲を渡す。その状態を持たない要素には、開閉などを伝えない。
@@ -273,7 +317,10 @@ fn update_state(item: &NSAccessibilityElement, node: &SemanticsNode) {
 		item.setAccessibilityExpanded(expanded);
 	}
 
-	if matches!(node.role, Role::Slider | Role::ProgressBar) {
+	if matches!(
+		node.role,
+		Role::Slider | Role::ProgressBar | Role::SpinButton
+	) {
 		let text = node.value.as_deref().map(NSString::from_str);
 		let min = state.range.map(|range| NSNumber::new_f32(range.min));
 		let max = state.range.map(|range| NSNumber::new_f32(range.max));
@@ -340,7 +387,7 @@ impl HostView {
 				.unwrap_or_else(|| create(self, node));
 
 			if resized || before != Some(node) {
-				update(&item, node, height);
+				update(self, &item, node, height);
 
 				if before.is_some_and(|before| is_value_changed(before, node)) {
 					changed.push(item.clone());
