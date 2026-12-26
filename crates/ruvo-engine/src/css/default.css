@@ -334,6 +334,22 @@ textarea:focus {
 	background-color: #2563eb;
 }
 
+/* 割合が分からないときは、短い棒が左から右へ流れ続ける。 */
+.ruvo-progress-indeterminate {
+	width: 40%;
+	animation: ruvo-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes ruvo-indeterminate {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(250%);
+	}
+}
+
 .ruvo-spinner {
 	box-sizing: border-box;
 	width: 24px;
