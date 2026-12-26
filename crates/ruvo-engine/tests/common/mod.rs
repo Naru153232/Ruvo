@@ -437,6 +437,7 @@ impl<J: JsEngine> App<J> {
 
 		self.engine.apply_update(Update {
 			reset_state: false,
+			full_assets: false,
 			rev: self.rev,
 			entry: "src/App.tsx".into(),
 			modules,

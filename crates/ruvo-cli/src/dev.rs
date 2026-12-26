@@ -254,7 +254,10 @@ fn handle_events(state: &State, server: &mut Server) {
 				eprintln!("Connected: {platform}");
 
 				if let Some(snapshot) = state.compiler.snapshot() {
-					let full = ServerMessage::Update(snapshot.into_update(state.rev));
+					let mut update = snapshot.into_update(state.rev);
+
+					update.full_assets = true;
+					let full = ServerMessage::Update(update);
 
 					server.send(Some(id), &full.to_json());
 				}
