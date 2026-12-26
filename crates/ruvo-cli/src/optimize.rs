@@ -10,7 +10,7 @@ const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// 表示に使わない PNG の区画。色、向き、アニメーションの区画は含めない。
 const PNG_UNUSED: [&[u8]; 4] = [b"tEXt", b"zTXt", b"iTXt", b"tIME"];
 
-/// コメントと余分な空白を取り除く。文字列、引用符のない `url()`、エスケープは変えない。
+/// `/*! */` のほかのコメントと、余分な空白を取り除く。文字列、引用符のない `url()`、エスケープは変えない。
 pub fn css(source: &str) -> String {
 	let mut output = String::with_capacity(source.len());
 	let mut rest = source;
@@ -20,6 +20,11 @@ pub fn css(source: &str) -> String {
 	while let Some(first) = rest.chars().next() {
 		if let Some(body) = rest.strip_prefix("/*") {
 			let end = body.find("*/").map_or(rest.len(), |end| end + 4);
+
+			// 再配布の条件になる表記は残す。
+			if body.starts_with('!') {
+				output.push_str(&rest[..end]);
+			}
 
 			rest = &rest[end..];
 			// 前後がつながると別の語になるので、空白がない場所には空のコメントを残す。

@@ -43,6 +43,7 @@ mod script;
 mod sdk;
 mod stable;
 mod style;
+mod trace;
 mod types;
 mod ui;
 mod update;
@@ -56,6 +57,7 @@ pub use native_code::{
 	NativeField, NativeFunction, NativeLanguage, NativeParameter, NativeShape, NativeSource,
 	NativeType, NativeUnit, native_files, native_headers, native_jars, write_native_types,
 };
+pub use package::compact;
 pub use ruvo_protocol::{Asset, Module, Style};
 pub use sdk::SDK_SOURCES;
 pub use types::*;

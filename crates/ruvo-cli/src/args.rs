@@ -114,6 +114,9 @@ pub enum Command {
 		/// Output directory inside the project (default: dist/<platform>)
 		#[arg(long)]
 		out_dir: Option<PathBuf>,
+		/// Private folder inside the project for the JS source map and the file digests of this build
+		#[arg(long)]
+		symbols: Option<PathBuf>,
 		#[arg(long, value_enum)]
 		optimize: Option<cache::Optimization>,
 		/// Output format (apk for Android, app for macOS and iOS Simulator, html for Web)

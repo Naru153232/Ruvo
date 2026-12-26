@@ -16,6 +16,7 @@ use crate::optimize;
 use crate::platform::Platform;
 use crate::project;
 use crate::signing::{DesktopSigning, Release};
+use crate::symbols;
 
 /// 1 回のビルドでユーザーが指定した条件。
 pub struct Request {
@@ -23,6 +24,8 @@ pub struct Request {
 	pub root: PathBuf,
 	pub entry: String,
 	pub out_dir: Option<PathBuf>,
+	/// 配布しない対応表と照合用の一覧の置き場所。
+	pub symbols: Option<PathBuf>,
 	pub config: Config,
 	/// ストア向けに作るときの署名の指定。
 	pub release: Option<Release>,
@@ -66,9 +69,17 @@ impl Request {
 		// debug の配布版は、JS、CSS、画像を書いたとおりに残して原因を追えるようにする。
 		let debug = matches!(build.optimize, Optimization::Debug);
 		let code = NativeCode::of(&root, &files)?;
-		let bundle = files.package(build.tree_shaking, build.minify && !debug)?;
+		let minify = build.minify && !debug;
+		let bundle = if self.symbols.is_some() {
+			files.package_with_map(build.tree_shaking, minify)?
+		} else {
+			files.package(build.tree_shaking, minify)?
+		};
 		let features = self.config.features(bundle.features);
 		let output = output::Output::new(&root, &relative)?;
+		let symbols = (self.symbols.as_ref())
+			.map(|path| symbols::prepare(&root, path, &relative))
+			.transpose()?;
 		// 拡張機能には専用のプロファイルが要る。ビルドの前に知らせる。
 		if let Some(Release::Ios(release)) = &self.release
 			&& (features.widgets || features.native.live_activities)
@@ -118,6 +129,8 @@ impl Request {
 		let staging = output.staging();
 		let app = CompiledApp {
 			js: bundle.code,
+			minify,
+			debug,
 			notifications: features.notifications,
 			location: features.location,
 			camera: features.camera,
@@ -155,7 +168,32 @@ impl Request {
 			crate::platform::sign_desktop(signing, &staging)?;
 		}
 
-		output.publish()
+		// 途中で失敗しても、前の配布物と対応表の組が残るように、書き終えてから両方を入れ替える。
+		if let Some(symbols) = &symbols {
+			let identity = serde_json::json!({
+				"platform": platform.name(),
+				"identifier": app.identifier,
+				"version": app.version,
+				"buildNumber": app.build_number,
+				"optimize": build.optimize.name(),
+				"ruvo": env!("CARGO_PKG_VERSION"),
+			});
+
+			symbols::write(
+				&symbols.staging(),
+				&staging,
+				bundle.map.as_deref().unwrap_or_default(),
+				identity,
+			)?;
+		}
+
+		let published = output.publish()?;
+
+		if let Some(symbols) = symbols {
+			symbols.publish()?;
+		}
+
+		Ok(published)
 	}
 }
 
@@ -202,6 +240,10 @@ pub struct CompiledApp<'a> {
 	/// 検査済みのリンクの接頭辞。
 	pub links: &'a [String],
 	pub js: String,
+	/// ホストの JS と CSS も圧縮する。
+	pub minify: bool,
+	/// 原因を調べるための配布版。記号を残す。
+	pub debug: bool,
 	pub notifications: bool,
 	pub location: bool,
 	pub camera: bool,
@@ -311,6 +353,8 @@ mod tests {
 	fn name_is_plain_text() {
 		let app = CompiledApp {
 			js: String::new(),
+			minify: true,
+			debug: false,
 			notifications: false,
 			location: false,
 			camera: false,

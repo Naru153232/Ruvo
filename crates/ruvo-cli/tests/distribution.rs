@@ -10,12 +10,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// Web の配布先に置かれるファイル。増減するときは混入がないかを確認して更新する。
-const FILES: [&str; 22] = [
+const FILES: [&str; 24] = [
 	"accessibility.js",
 	"application.js",
 	"canvas-renderer.js",
 	"device.js",
 	"diagnostics.js",
+	"elements.js",
+	"features.js",
 	"fonts.js",
 	"host.css",
 	"images.js",
@@ -229,6 +231,49 @@ fn web_package_has_no_development_data() {
 	success(&sandbox.build());
 
 	assert_clean(&sandbox);
+
+	// ホストの JS と CSS のコメントは、動作に要らないので配らない。
+	for (name, bytes) in sandbox.package() {
+		if name.ends_with(".js") || name.ends_with(".css") {
+			assert!(!contains(&bytes, "/**"), "{name}");
+		}
+	}
+}
+
+/// 対応表と照合用の一覧は配布先の外に作り、配布物そのものは変えない。
+#[test]
+#[ignore = "実際の wasm をビルドする"]
+fn symbols_are_kept_apart_from_the_package() {
+	let sandbox = Sandbox::new();
+	let app = sandbox.app();
+
+	success(&sandbox.build());
+
+	let plain = sandbox.package();
+	let args = ["build", "web", "--root", app.to_str().unwrap(), "--symbols"];
+
+	success(&sandbox.ruvo(&[&args[..], &["dist/web-symbols"]].concat()));
+	assert!(
+		sandbox.package() == plain,
+		"対応表の有無で配布物が変わりました"
+	);
+	assert_clean(&sandbox);
+
+	let map = fs::read_to_string(app.join("dist/web-symbols/application.js.map")).unwrap();
+	let build = fs::read_to_string(app.join("dist/web-symbols/build.json")).unwrap();
+
+	assert!(map.contains("src/App.tsx"));
+	assert!(!map.contains("増やす"), "元のソースの中身が入っています");
+	assert_eq!(build.matches("\"sha256\"").count(), FILES.len());
+
+	for text in [&map, &build] {
+		assert!(!text.contains(app.to_str().unwrap()));
+	}
+
+	let inside = sandbox.ruvo(&[&args[..], &["dist/web/symbols"]].concat());
+
+	assert!(!inside.status.success());
+	assert!(sandbox.package() == plain);
 }
 
 /// 圧縮を止めても、依存パッケージのソースマップ指定などが配布されない。
