@@ -84,17 +84,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		};
 
-		if let Some(old) = element.image.take() {
-			self.platform.release_image(old.id);
-		}
-
-		let Some(source) = source else {
-			return;
-		};
+		let old = element.image.take();
 		let id = self.next_image;
 
-		self.next_image += 1;
-		element.image = Some(ImageState {
+		element.image = source.map(|source| ImageState {
 			id,
 			source: source.to_owned(),
 			size: None,
@@ -104,6 +97,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			keeps_ratio: false,
 			title: None,
 		});
+
+		if let Some(old) = old {
+			self.tree.release_image(old);
+		}
+
+		let Some(source) = source else {
+			return;
+		};
+
+		self.next_image += 1;
+		self.tree.image_owners.insert(id, node);
 
 		// 期限切れや別の撮影の名前は外部の URL として読み込まない。
 		if source.starts_with("ruvo-photo:") {
@@ -193,15 +197,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		id: u64,
 		result: Result<ruvo_platform::Size, String>,
 	) -> bool {
-		let owner = self.tree.nodes.iter_mut().find_map(|(node, value)| {
-			let image = value.element_mut()?.image.as_mut()?;
+		let owner = self.tree.image_owners.get(&id).copied().and_then(|node| {
+			let image = self.tree.get_mut(node)?.element_mut()?.image.as_mut()?;
 
-			(image.id == id).then_some((*node, image))
+			Some((node, image))
 		});
 		let Some((node, image)) = owner else {
 			self.platform.release_image(id);
 			return true;
 		};
+
+		// 次の SVG を待つ間は表示中の古い画像を解放せず、重複した結果だけを捨てる。
+		if image.id != id {
+			return true;
+		}
 
 		match result {
 			Ok(size) => {
@@ -216,6 +225,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.tree.mark_layout(node);
 
 				if let Some(previous) = previous {
+					self.tree.image_owners.remove(&previous);
 					self.platform.release_image(previous);
 				}
 
@@ -250,10 +260,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// ためた結果を、画像を持つ要素に知らせる。差し替えや削除の済んだ画像は捨てる。
 	pub(crate) fn emit_image_results(&mut self) {
 		for (id, size) in std::mem::take(&mut self.image_results) {
-			let owner = self.tree.nodes.iter().find_map(|(node, value)| {
-				let image = value.element()?.image.as_ref()?;
+			// 一つ前の通知を受けた JS が、要素を消したり画像を変えたりすることがある。
+			let owner = self.tree.image_owners.get(&id).copied().and_then(|node| {
+				let image = self.tree.get(node)?.element()?.image.as_ref()?;
 
-				(image.id == id).then_some(*node)
+				(image.id == id).then_some(node)
 			});
 			let Some(node) = owner else {
 				continue;

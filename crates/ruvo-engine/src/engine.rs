@@ -342,6 +342,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.svg_cache.shrink_to_fit();
 		self.scene.commands.shrink_to_fit();
 		self.tree.restyle.shrink_to_fit();
+		self.tree.image_owners.shrink_to_fit();
 		self.image_results.shrink_to_fit();
 		self.commands.shrink_to_fit();
 	}
@@ -895,10 +896,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.log(LogLevel::Warn, &warning);
 		}
 
-		for image in std::mem::take(&mut self.tree.released_images) {
+		for (image, source) in std::mem::take(&mut self.tree.released_images) {
+			self.remote_images
+				.release(&mut self.platform, &source, image);
 			self.platform.release_image(image);
 		}
 
+		// 消えた要素の通信をすべて外してから、空いた枠で次の取得を始める。
+		self.start_remote_images();
 		self.sync_focus();
 
 		if self.needs_frame() {
