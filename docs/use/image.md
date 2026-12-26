@@ -20,7 +20,7 @@ export default function App() {
 - `https://` の URL も渡せます。取得した中身はメモリに合計 32 MiB まで残し、同じ URL は取得し直しません。Web はブラウザのキャッシュに任せます。`http://` とヘッダーの指定はできません。
 - 1 枚は 8 MiB までです。
 - 撮影した写真は、[カメラ](../api/camera.md) の `src` を渡します。
-- [View の props](view-text-button.md) も使えます。
+- [View の props](view.md) も使えます。
 
 ## Props
 

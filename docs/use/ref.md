@@ -27,6 +27,9 @@ export default function App() {
 |---|---|
 | `focus()` | フォーカスを移す。押せる要素と入力欄だけが受け取る |
 | `blur()` | この要素にフォーカスがあれば外す |
+| `measure(callback)` | 親の左上からの `x`、`y`、`width`、`height` と、画面の左上からの `pageX`、`pageY` を調べる |
+| `measureInWindow(callback)` | 画面の左上からの `x`、`y`、`width`、`height` を調べる |
+| `measureLayout(relativeTo, callback)` | ほかの要素の左上からの `x`、`y`、`width`、`height` を調べる。`relativeTo` には相手の `ref.current` を渡す |
 | `scrollTo({ x, y })` | `ScrollView` などの位置を px で指定する。`column-reverse` や `rtl` で逆向きに並べた要素では、始まりが 0 で、上と左は負の値 |
 | `scrollToEnd()` | 下端と右端まで動かす |
 

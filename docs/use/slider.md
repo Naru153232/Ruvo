@@ -10,7 +10,7 @@ const volume = state(30);
 <Slider aria-label="音量" value={volume.value} onChange={(next) => (volume.value = next)} />;
 ```
 
-[View の props](view-text-button.md) も使えます。
+[View の props](view.md) も使えます。
 
 ## Props
 

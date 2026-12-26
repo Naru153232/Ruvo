@@ -16,7 +16,7 @@ export default function App() {
 }
 ```
 
-[View の props](view-text-button.md) に加えて、次の props を使えます。
+[View の props](view.md) に加えて、次の props を使えます。
 
 ## Props
 

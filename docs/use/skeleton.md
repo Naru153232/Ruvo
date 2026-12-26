@@ -9,7 +9,7 @@ import { Skeleton } from "ruvo";
 <Skeleton width={48} height={48} radius={24} />;
 ```
 
-[View の props](view-text-button.md) も使えます。
+[View の props](view.md) も使えます。
 
 ## Props
 

@@ -16,7 +16,7 @@ import { ContextMenu, Text } from "ruvo";
 </ContextMenu>;
 ```
 
-[View の props](view-text-button.md) も使えます。
+[View の props](view.md) も使えます。
 
 ## Props
 
