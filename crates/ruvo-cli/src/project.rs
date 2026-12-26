@@ -450,6 +450,12 @@ fn write_sdk(root: &Path, relative: &str) -> Result<()> {
 		include_str!("../../../packages/ruvo/src/env.d.ts"),
 	)?;
 
+	// `ruvo/clock` は exports で選ぶので、paths で読む以前の構成には同じ名前で置く。
+	fs::write(
+		stage.join("clock.ts"),
+		include_str!("../../../packages/ruvo/src/clock-app.d.ts"),
+	)?;
+
 	for (_, file, text) in ruvo_compiler::SDK_SOURCES {
 		File::create_new(stage.join(file))?.write_all(text.as_bytes())?;
 	}

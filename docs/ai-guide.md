@@ -74,7 +74,7 @@ export default function App(): JSXElement {
 | `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
 | `GlassView` | `variant` `tint` |
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
-| `KeyboardAvoidingView` | `View` と同じ |
+| `KeyboardAvoidingView` | `View` と同じ。型は `KeyboardAvoidingViewProps` |
 | `SafeAreaView` | `edges` |
 | `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
 | `RefreshView` | `refreshing` `onRefresh` `tintColor` `title` `enabled` |

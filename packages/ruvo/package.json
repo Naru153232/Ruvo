@@ -24,7 +24,7 @@
 		".": "./src/index.ts",
 		"./clock": {
 			"node": "./src/clock-node.d.ts",
-			"default": "./src/clock.d.ts"
+			"default": "./src/clock-app.d.ts"
 		},
 		"./animation": "./src/animation.ts",
 		"./section-list": "./src/section-list.ts",
