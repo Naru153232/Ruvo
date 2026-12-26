@@ -37,7 +37,7 @@
 
 ## 制限
 
-- この表の機能は iOS 向けです。`ruvo/background-tasks` は macOS、Windows、Linux でも、`ruvo/motion` と `ruvo/system` は Android (`ruvo/system` はデスクトップも) で一部が使えます。まとめて受け取るには [events.md](events.md) を使います。ほかの環境では `isAvailable()` が false です。
+- この表の機能は iOS 向けです。`ruvo/background-tasks` は Android、macOS、Windows、Linux でも、`ruvo/motion` と `ruvo/system` は Android (`ruvo/system` はデスクトップも) で一部が使えます。まとめて受け取るには [events.md](events.md) を使います。ほかの環境では `isAvailable()` が false です。
 - 表にない機能は、[自分で Swift、Java、Kotlin、C++ を書いて](native-code.md)呼べます。
 - `ruvo dev ios` の開発用アプリには、この表の機能のライブラリが入らないため使えません。`ruvo build ios` の配布版で使います。
 - 提出用の IPA と、実機向けの App Group やプッシュ通知の権限は [リリースの手順](release.md) を参照してください。
