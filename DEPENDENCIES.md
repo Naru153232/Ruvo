@@ -31,6 +31,7 @@
 | console | CLI の表示言語を矢印キーで選ぶため、端末のキー入力と行の消去を OS ごとに扱う | CLI だけが使う小さなコード。配るアプリには含めない | ruvo-cli の language |
 | arboard | Wayland と X11 のクリップボードの文字を読み書きする。コピーした側がデータを渡し続ける仕組みを自作しない | Linux のホストだけ。最初に使うときに接続し、コピーした文字を保持する。画像の機能は無効 | ruvo-shell-linux の Os の実装 |
 | image | Linux には画像を展開する共通の OS の API がないため、PNG、JPEG、GIF、WebP を読む | Linux のホストだけ。4 形式のデコーダーと、展開中の画素 | ruvo-shell-linux の picture |
+| image、base64 | Windows と Linux の `ruvo/photos` で、選んだ画像の向きを直して縮め、JPEG にする。結果を base64 にする | `ruvo/photos` を使う Windows と Linux のアプリだけに入れる。4 形式のデコーダー、JPEG のエンコーダー、展開中の画素。ロックファイルに既にある版を使う | ruvo-desktop の photos |
 | zbus | 配色、コントラスト、動き、文字の大きさの設定を XDG Desktop Portal から読む。accesskit_winit が既に使う版を直接参照する | Linux のホストだけ。設定の変化を待つスレッドを 1 つ使う | ruvo-shell-linux の settings |
 | ttf-parser、unicode-linebreak、unicode-bidi | Web でフォントの属性を読み、改行候補と、右から左へ書く文字の並びを求める | WASM に解析コードと表を加える。フォント読み込み中は元データを保持する | Web の文字処理 |
 | png | headless の画像入出力とスナップショットに使う。CLI は配布版のアイコンの大きさを変える | headless と CLI。配るアプリには含めない。展開した画像、圧縮用領域を使う | 画像デコーダーと PNG 出力 |

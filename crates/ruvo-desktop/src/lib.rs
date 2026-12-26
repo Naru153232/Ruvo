@@ -19,6 +19,8 @@ mod connection;
 pub mod editing;
 mod host;
 pub mod keyboard;
+#[cfg(feature = "media")]
+mod media;
 pub mod mouse;
 #[cfg(feature = "native")]
 mod native;
@@ -26,6 +28,8 @@ mod native;
 mod network;
 #[cfg(feature = "notifications")]
 mod notifications;
+#[cfg(feature = "photos")]
+mod photos;
 #[cfg(feature = "picker")]
 mod picker;
 mod picture;
@@ -39,6 +43,10 @@ pub use bundle::Bundle;
 #[cfg(feature = "development")]
 pub use connection::Connection;
 pub use host::{DesktopEngine, Host};
+#[cfg(feature = "media")]
+pub use media::Players;
+#[cfg(feature = "video")]
+pub use media::fit_video;
 #[cfg(feature = "native")]
 pub use native::{ViewHandle, set_wake};
 pub use picture::{MAX_SIDE, Picture, fit};

@@ -25,6 +25,10 @@ mod settings;
 mod startup;
 mod status;
 mod tray;
+#[cfg(feature = "media")]
+mod video;
+#[cfg(feature = "media")]
+mod video_notify;
 #[cfg(feature = "native")]
 mod views;
 mod window;
