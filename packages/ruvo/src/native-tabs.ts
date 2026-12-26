@@ -4,11 +4,12 @@
 import { useViewport } from "ruvo/app";
 import { useBottomTabView } from "ruvo/bottom-tab";
 import type { BottomTabViewProps } from "ruvo/bottom-tab";
-import { BottomTabs, useBottomTabs } from "ruvo/bottom-tabs";
+import { BottomTabs, InsideBottomTabs, useBottomTabs } from "ruvo/bottom-tabs";
 import type { BottomTabsProps } from "ruvo/bottom-tabs";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component } from "ruvo/jsx-runtime";
 import { nativeAvailable, nativeView } from "ruvo/native";
+import { useContext } from "ruvo/state";
 import type { TabItemProps } from "ruvo/tab-items";
 
 export type NativeBottomTabsProps = Omit<BottomTabsProps, "appearance" | "renderTab" | "renderBar" | "labels">;
@@ -22,8 +23,10 @@ export function isNativeTabBarAvailable(): boolean {
 
 /** OS 標準のタブバーを、子の上に重ねて下に置く。 */
 export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
-	const { items, value, onChange, tint, hidden, children, class: given, className, ...rest } = props;
+	const { items, value, onChange, tint, hidden, safeArea, children, class: given, className, ...rest } = props;
 	const viewport = useViewport();
+	const nested = useContext(InsideBottomTabs);
+	const inset = safeArea ?? !nested;
 	const { selected, press } = useBottomTabs(items, value, onChange);
 
 	if (!isNativeTabBarAvailable()) {
@@ -35,6 +38,7 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 			onChange,
 			tint,
 			hidden,
+			safeArea: inset,
 			appearance: "glass",
 			children: children as Child,
 		});
@@ -49,7 +53,7 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 			left: 0,
 			right: 0,
 			bottom: 0,
-			height: "calc(49px + env(safe-area-inset-bottom))",
+			height: inset ? "calc(49px + env(safe-area-inset-bottom))" : "49px",
 		},
 		items: items.map((item) => ({
 			value: item.value,
@@ -64,10 +68,13 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 		onSelect: (next: string) => press(next),
 	});
 
-	return jsx("view", {
-		...rest,
-		class: names.filter(Boolean).join(" "),
-		children: [content, bar],
+	return jsx(InsideBottomTabs.Provider, {
+		value: true,
+		children: jsx("view", {
+			...rest,
+			class: names.filter(Boolean).join(" "),
+			children: [content, bar],
+		}),
 	});
 };
 

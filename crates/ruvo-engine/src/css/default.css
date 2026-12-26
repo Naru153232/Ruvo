@@ -629,6 +629,18 @@ textarea:focus {
 	}
 }
 
+/* ほかのタブの中や safeArea={false} では、画面の端の余白を入れない。 */
+.ruvo-bottom-inline > .ruvo-bottom-bar {
+	padding-bottom: 0;
+	padding-left: 0;
+	padding-right: 0;
+}
+
+.ruvo-bottom-inline.ruvo-bottom-glass > .ruvo-bottom-bar {
+	bottom: 12px;
+	padding: 4px;
+}
+
 /* 浮かぶバーの後ろに隠れないように、スクロールする中身の最後に置く。 */
 .ruvo-bottom-spacer {
 	flex-shrink: 0;

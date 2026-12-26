@@ -79,3 +79,38 @@ test("BottomTab: 内容のないパスの項目は Router のタブになる", (
 	assert.equal(router.current, "/settings");
 	assert.equal(tabs()[1]!.props["aria-selected"], true);
 });
+
+test("BottomTab: 入れ子の内側と safeArea={false} は端の余白を入れない", () => {
+	const bars = () => find((node) => String(node.props.class).includes("ruvo-bottom-tabs "))
+		.map((node) => String(node.props.class).includes("ruvo-bottom-inline"));
+	const inner = jsx(BottomTab.View, { children: jsx(BottomTab.Item, { title: "内", children: "中" }) });
+
+	render(jsx(BottomTab.View, { children: jsx(BottomTab.Item, { title: "外", children: inner }) }));
+	assert.deepEqual(bars(), [false, true]);
+
+	render(jsx("view", {}));
+	render(jsx(BottomTab.View, { safeArea: false, children: jsx(BottomTab.Item, { title: "外" }) }));
+	assert.deepEqual(bars(), [true]);
+});
+
+test("リンクは表示中のタブに積み、ほかのタブへ移っても残る", () => {
+	render(jsx(BottomTab.View, {
+		children: [
+			jsx(BottomTab.Item, { name: "/", title: "ホーム" }),
+			jsx(BottomTab.Item, { name: "/tabs", title: "タブ" }),
+			jsx(Router, {
+				children: ["/", "/tabs", "/info"].map((path) =>
+					jsx(Screen, { path, component: () => jsx("text", { children: path }) }),
+				),
+			}),
+		],
+	}));
+
+	router.open("/tabs");
+	router.open("/info");
+	router.open("/");
+	press(1);
+	assert.equal(router.current, "/info");
+	press(1);
+	assert.equal(router.current, "/tabs");
+});
