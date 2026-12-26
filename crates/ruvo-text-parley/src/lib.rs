@@ -44,8 +44,15 @@ impl Default for ParleyText {
 impl ParleyText {
 	/// OSのフォントを使えるようにする。
 	pub fn new() -> Self {
+		// Core Text がフォントを列挙するときの一時 URL や文字列を、ここで返す。
+		// ヘッドレスでは次のイベントで自動解放する OS のプールがない。
+		#[cfg(target_vendor = "apple")]
+		let fonts = objc2::rc::autoreleasepool(|_| FontContext::new());
+		#[cfg(not(target_vendor = "apple"))]
+		let fonts = FontContext::new();
+
 		Self {
-			fonts: FontContext::new(),
+			fonts,
 			registered: Vec::new(),
 			context: LayoutContext::new(),
 			language: None,

@@ -129,3 +129,7 @@ Rust 1.90、Parley 0.14 を使う文字組み、デスクトップと各ネイ�
 QuickJS の定義を同梱しない Android と Windows の GNU LLVM ターゲットでは、
 ビルド中に bindgen を使います。対象の C ヘッダーとホストの libclang が必要です。
 MSVC と通常の Windows GNU では引き続き生成済みの定義を読みます。
+
+Apple では `ruvo-text-parley` が既存の `objc2` を直接使い、Core Text の書体列挙に
+自動解放プールを設けます。書体一覧の初期化時だけ作ります。新たなパッケージや
+他の OS の依存は増えません。

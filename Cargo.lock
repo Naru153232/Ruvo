@@ -4538,6 +4538,7 @@ dependencies = [
 name = "ruvo-text-parley"
 version = "0.1.14"
 dependencies = [
+ "objc2 0.6.5",
  "parley",
  "ruvo-platform",
 ]
