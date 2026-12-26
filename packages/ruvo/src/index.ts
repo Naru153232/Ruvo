@@ -27,6 +27,7 @@ export { Canvas } from "ruvo/canvas";
 export type {
 	CanvasCircle,
 	CanvasCommand,
+	CanvasEllipse,
 	CanvasImage,
 	CanvasLine,
 	CanvasLinearGradient,
