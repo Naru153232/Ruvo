@@ -20,13 +20,51 @@ const EXTENSIONS: [&str; 33] = [
 ];
 const IGNORED_DIRS: [&str; 3] = ["node_modules", "target", "dist"];
 
+/// 通知されたパスを1回分にまとめる。時刻は引数で受け取るので、OS の通知と切り離して検査できる。
+struct Batch {
+	pending: BTreeSet<PathBuf>,
+	first: Instant,
+	last: Instant,
+}
+
+impl Batch {
+	/// 空の状態で作る。
+	fn new(now: Instant) -> Self {
+		Self {
+			pending: BTreeSet::new(),
+			first: now,
+			last: now,
+		}
+	}
+
+	/// 通知されたパスを加える。同じパスは1つにする。
+	fn push(&mut self, path: PathBuf, now: Instant) {
+		if self.pending.is_empty() {
+			self.first = now;
+		}
+
+		self.last = now;
+		self.pending.insert(path);
+	}
+
+	/// 集約中なら、まとめて返す時刻。
+	fn deadline(&self) -> Option<Instant> {
+		(!self.pending.is_empty()).then(|| (self.last + QUIET).min(self.first + MAX_WAIT))
+	}
+
+	/// 期限を過ぎていれば、ここまでの分を取り出す。
+	fn take(&mut self, now: Instant) -> Option<Vec<PathBuf>> {
+		self.deadline()
+			.is_some_and(|deadline| now >= deadline)
+			.then(|| std::mem::take(&mut self.pending).into_iter().collect())
+	}
+}
+
 /// 監視中のプロジェクト。
 pub struct Changes {
 	_watcher: notify::RecommendedWatcher,
 	rx: Receiver<PathBuf>,
-	pending: BTreeSet<PathBuf>,
-	first: Instant,
-	last: Instant,
+	batch: Batch,
 }
 
 impl Changes {
@@ -53,14 +91,11 @@ impl Changes {
 		watcher
 			.watch(root, RecursiveMode::Recursive)
 			.with_context(|| format!("Cannot watch {}", root.display()))?;
-		let now = Instant::now();
 
 		Ok(Self {
 			_watcher: watcher,
 			rx,
-			pending: BTreeSet::new(),
-			first: now,
-			last: now,
+			batch: Batch::new(Instant::now()),
 		})
 	}
 
@@ -70,11 +105,7 @@ impl Changes {
 
 		loop {
 			// 次の定期確認よりも保存の集約期限が早ければ、期限に合わせて起こす。
-			let deadline = if self.pending.is_empty() {
-				until
-			} else {
-				until.min(self.last + QUIET).min(self.first + MAX_WAIT)
-			};
+			let deadline = self.batch.deadline().map_or(until, |due| until.min(due));
 			let now = Instant::now();
 
 			if now >= deadline && !timeout.is_zero() {
@@ -85,25 +116,13 @@ impl Changes {
 				.rx
 				.recv_timeout(deadline.saturating_duration_since(now))
 			{
-				Ok(path) => {
-					let now = Instant::now();
-
-					if self.pending.is_empty() {
-						self.first = now;
-					}
-
-					self.last = now;
-					self.pending.insert(path);
-				}
+				Ok(path) => self.batch.push(path, Instant::now()),
 				Err(RecvTimeoutError::Timeout) => break,
 				Err(RecvTimeoutError::Disconnected) => anyhow::bail!("File watching stopped"),
 			}
 		}
 
-		let due = !self.pending.is_empty()
-			&& (self.last.elapsed() >= QUIET || self.first.elapsed() >= MAX_WAIT);
-
-		Ok(due.then(|| std::mem::take(&mut self.pending).into_iter().collect()))
+		Ok(self.batch.take(Instant::now()))
 	}
 }
 
@@ -171,29 +190,89 @@ mod tests {
 		}
 	}
 
-	/// 連続した保存はまとめ、削除も通知する。
+	/// 静かになるまでの連続した保存はまとめ、その後の削除は次の1回分にする。
 	#[test]
-	fn batches_saves_and_reports_deletes() {
+	fn batch_groups_events_until_quiet() {
+		let start = Instant::now();
+		let mut batch = Batch::new(start);
+		let step = QUIET / 2;
+
+		assert_eq!(batch.take(start + MAX_WAIT), None);
+
+		batch.push("b.css".into(), start);
+		batch.push("a.tsx".into(), start + step);
+		batch.push("b.css".into(), start + step);
+		assert_eq!(batch.take(start + step), None);
+		assert_eq!(
+			batch.take(start + step + QUIET),
+			Some(vec!["a.tsx".into(), "b.css".into()])
+		);
+
+		batch.push("a.tsx".into(), start + MAX_WAIT);
+		assert_eq!(
+			batch.take(start + MAX_WAIT + QUIET),
+			Some(vec!["a.tsx".into()])
+		);
+	}
+
+	/// 通知が途切れなくても、最初の通知から `MAX_WAIT` で返す。
+	#[test]
+	fn batch_does_not_wait_forever() {
+		let start = Instant::now();
+		let mut batch = Batch::new(start);
+		let step = QUIET / 2;
+		let mut now = start;
+
+		while now < start + MAX_WAIT {
+			assert_eq!(batch.take(now), None);
+			batch.push("a.tsx".into(), now);
+			now += step;
+		}
+
+		assert_eq!(batch.take(now), Some(vec!["a.tsx".into()]));
+	}
+
+	/// 実際の OS の通知で、保存と削除がすべて届くことを調べる。
+	///
+	/// OS (macOS の FSEvents など) は通知を分けたり、前の保存を遅れて重ねて届けたりする。
+	/// 何回に分かれるかは仕様にしないので、届いたパスを集めて調べる。まとめ方は上の2件で調べる。
+	#[test]
+	fn reports_saves_and_deletes() {
+		/// 通知が途切れたとみなす時間。前の操作の通知を、次の操作の確認に使わないために待つ。
+		const SETTLE: Duration = Duration::from_millis(500);
 		let dir = tempfile::tempdir().unwrap();
 		let root = dir.path().canonicalize().unwrap();
 		let mut changes = Changes::watch(&root).unwrap();
-		let next = |changes: &mut Changes| {
+		// `expected` がすべて届き、通知が途切れるまで集める。
+		let collect = |changes: &mut Changes, expected: &[PathBuf]| {
 			let start = Instant::now();
+			let mut quiet = start;
+			let mut seen = BTreeSet::new();
 
-			while start.elapsed() < Duration::from_secs(5) {
+			while !expected.iter().all(|path| seen.contains(path)) || quiet.elapsed() < SETTLE {
+				assert!(
+					start.elapsed() < Duration::from_secs(5),
+					"expected {expected:?}, got {seen:?}"
+				);
+
 				if let Some(batch) = changes.poll(Duration::from_millis(10)).unwrap() {
-					return batch;
+					seen.extend(batch);
+					quiet = Instant::now();
 				}
 			}
 
-			panic!("no change");
+			seen
 		};
+		let saved = [root.join("a.tsx"), root.join("b.css")];
 
-		fs::write(root.join("a.tsx"), "1").unwrap();
-		fs::write(root.join("b.css"), "2").unwrap();
-		assert_eq!(next(&mut changes), [root.join("a.tsx"), root.join("b.css")]);
+		fs::write(&saved[0], "1").unwrap();
+		fs::write(&saved[1], "2").unwrap();
+		assert_eq!(
+			collect(&mut changes, &saved),
+			saved.iter().cloned().collect()
+		);
 
-		fs::remove_file(root.join("a.tsx")).unwrap();
-		assert_eq!(next(&mut changes), [root.join("a.tsx")]);
+		fs::remove_file(&saved[0]).unwrap();
+		collect(&mut changes, &saved[..1]);
 	}
 }

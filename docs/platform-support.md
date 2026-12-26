@@ -1,6 +1,32 @@
 # 環境別の対応状況
 
-0.1.0 の初期開発版を Mac とブラウザ、モバイルの仮想端末で確認しました。環境の準備は [導入ガイド](getting-started/README.md)、測定条件は [ベンチマーク](benchmarks.md) を参照してください。
+このページを対応状況の基準にします。README やガイドと食い違う場合は、ここを優先して直してください。環境の準備は [導入ガイド](getting-started/README.md)、確認の手順は [OS ごとの確認手順](os-checks.md)、日付と版ごとの記録は [確認記録](verification.md) にあります。
+
+## 確認の段階
+
+| 段階 | 意味 |
+|---|---|
+| 実装 | コードがある。動くとは限らない |
+| ビルド | 対象向けのコンパイルに成功した |
+| 画面 | 仮想端末、シミュレーター、この OS 上のウィンドウかブラウザで操作した |
+| 実機 | 物理的な端末で操作した |
+| ストア提出 | 本物の署名で提出し、ストアが受け付けた |
+
+2026-12-26 時点の状態です。「済」はカウンターなどの基本の操作についての結果で、すべての部品と API を確かめたという意味ではありません。
+
+| 対象 | 実装 | ビルド | 画面 | 実機 | ストア提出 | 確認した版 |
+|---|---|---|---|---|---|---|
+| macOS | 済 | 済 | 一部 (配布版の起動と終了、開発版の更新と復旧) | 開発に使う Mac の 1 台 | 未確認 | 0.1.14 (`33a5a219`) |
+| iOS | 済 | 済 (シミュレーター向け) | 済 (シミュレーター。撮影の検査は失敗) | 未確認 | 未確認 | 0.1.14 (`33a5a219`、`8dd29d6c`) |
+| Android | 済 | 済 | 済 (エミュレーター) | 未確認 | 未確認 | 0.1.14 (`33a5a219`) |
+| Web | 済 | 済 | 済 (Chromium) | スマートフォンは未確認 | 対象外 | 0.1.14 (`23de4d8`) |
+| Linux | 済 | 済 (x86_64) | 済 (仮想の X11 画面。Wayland は起動だけ) | 未確認 | 対象外 | 0.1.14 (`23de4d8`、`8b947768`) |
+| Windows | 済 | クロスコンパイルだけ (mingw) | 未確認 | 未確認 | 未確認 | 0.1.14 (`23de4d8`) |
+| headless | 済 | 済 | 対象外 (PNG と検査コマンドで確認) | 対象外 | 対象外 | 0.1.14 (`23de4d8`) |
+
+## 確認した内容と残り
+
+過去の版 (0.1.0、iOS 27.2、Android API 37) で確かめた内容を含みます。版ごとの条件は [確認記録](verification.md) を参照してください。
 
 | 対象 | 実行環境・描画 | 動作を確認した内容 | 未検証・制限 |
 |---|---|---|---|
@@ -9,8 +35,20 @@
 | Android | Pixel 10 Pro 相当の AVD、API 37、arm64-v8a、16 KB ページ、Java・JNI・QuickJS | APK の生成と起動、開発接続、CSS・TSX の差分と描画面への提出、JVM での描画・入力・画像のテスト、AVD でタップ、回転、英数字入力、システムの戻る操作、背面での更新と復帰、2 本指の移動・解放・中断、`InputConnection` による日本語変換と絵文字の削除 | 実機、日本語キーボードでの候補選択、x86_64。API 26〜36 の実行も未検証 |
 | Web | ブラウザの JS、Rust の WebAssembly、Canvas | カウンター、ボタンとキーボード、縦横と狭い画面、入力、状態保持の有効・無効、診断と復帰、静的ビルド | Safari・Firefox・Edge の網羅試験、スマートフォン上のソフトキーボード、IME の候補位置 |
 | headless | QuickJS、CPU 描画と PNG | CLI の操作と表示検査、スナップショット、訂正前後の更新、JS エンジン間のカウンター比較 | OS の入力メソッド、実際のウインドウ、端末上の支援技術は含まない |
-| Linux | Wayland と X11、winit、QuickJS、CPU 描画、AT-SPI | なし。実装だけを行い、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/ruvo-shell-linux/README.md) |
-| Windows | Win32、QuickJS、CPU 描画、GDI、IMM32、UI Automation | なし。Windows の環境がなく、ビルド、テスト、画面の確認は行っていません | すべての動作。[実装の範囲と制限](../crates/ruvo-shell-windows/README.md) |
+| Linux | Wayland と X11、winit、QuickJS、CPU 描画、AT-SPI | x86_64 のビルド、開発版と同梱版の起動、仮想の X11 画面でカウンター、日本語、大きさの変更、更新、型エラーからの復旧、終了。仮想の Wayland では同梱版の起動 | 実際のデスクトップ、arm64、日本語入力、支援技術、複数の倍率。[実装の範囲と制限](../crates/ruvo-shell-linux/README.md) |
+| Windows | Win32、QuickJS、CPU 描画、GDI、IMM32、UI Automation | Linux 上で mingw を使ったホストのコンパイルと Clippy | Windows 上のビルド (MSVC)、起動、すべての操作。[実装の範囲と制限](../crates/ruvo-shell-windows/README.md) |
+
+## 署名と配布
+
+| 対象 | 使える操作 | 署名 | 未確認 |
+|---|---|---|---|
+| Android | `ruvo build android` (APK)、`--release` (AAB) | 手元用はテスト鍵、`--release` は自分の鍵 | 本物の鍵での AAB、実機、ストア提出 |
+| iOS | `ruvo build ios` (シミュレーター用)、`--release` (IPA、macOS で実行) | 手元用はアドホック、`--release` は配布用の証明書 | IPA の作成と提出、実機 |
+| macOS | `ruvo build macos` | アドホックか Developer ID。公証はしない | 本物の証明書、公証、ほかの Mac での起動 |
+| Windows | `ruvo build windows` | 指定があれば `signtool`、なければ署名なし。インストーラーは作らない | ビルドと署名の実行 |
+| Linux | `ruvo build linux` (フォルダー) | なし | 配布先のディストリビューションでの起動、パッケージ形式 |
+
+コマンドと必要な値は [リリースの手順](use/release.md) と [アプリの ID と署名](use/app-signing.md) にあります。実機へ直接インストールするコマンドはありません。
 
 ## 同一ソースと更新
 
@@ -28,7 +66,7 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 [WebSocket](use/websocket.md) は Web、iOS、Android、macOS、Windows、Linux に実装しました。実機や画面での動作は未確認です。
 
-[通信](use/network.md)は Web、iOS、Android、macOS、Windows、Linux、[機密情報の保存](use/secure-storage.md)と[生体認証](use/biometrics.md)は iOS、Android、macOS、[共有](use/share.md)は iOS、Android、macOS と対応するブラウザに実装しました。実機や画面での動作は未確認です。
+[通信](use/network.md)は Web、iOS、Android、macOS、Windows、Linux、[機密情報の保存](use/secure-storage.md)と[生体認証](use/biometrics.md)は iOS、Android、macOS、[共有](use/share.md)は iOS、Android、macOS と対応するブラウザに実装しました。Android エミュレーターでは保存、読み出し、削除に成功しました。iOS シミュレーターでは `isAvailable()` は `true` ですが、手元用のアドホック署名では保存が `unavailable` になります (2026-12-26)。macOS はキーチェーンへの書き込みを試していません。Web、ヘッドレス、Linux は `isAvailable()` が `false` で、通常の保存先への代わりの保存はしません。そのほかの実機や画面での動作は未確認です。
 
 ## 位置情報
 
@@ -36,7 +74,7 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 ## 写真のプレビュー
 
-[Camera.capture](api/camera.md) は Android と iOS の撮影画面、Web の画像選択に対応します。iOS のシミュレーターでは OS の写真選択で代用します。macOS は同梱版でシートに映像を表示して撮影します（未確認）。ヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
+[Camera.capture](api/camera.md) は Android と iOS の撮影画面、Web の画像選択に対応します。iOS のシミュレーターでは OS の写真選択で代用する想定ですが、iOS 27.2 ではカメラの許可の確認が出て、画面の検査が失敗します。macOS は同梱版でシートに映像を表示して撮影します（未確認）。ヘッドレスでは `isAvailable()` が `false` を返します。検査では Android エミュレーターで撮影先に代役を使い、Web では選択するファイルを合成画像に置き換えました。実際のカメラと写真ライブラリでの動作は未確認です。
 
 ## ウィジェット
 

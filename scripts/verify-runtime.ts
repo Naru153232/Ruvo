@@ -113,7 +113,8 @@ function inspect(directory: string): void {
 
 		if (item.name === "application.js") {
 			assert(bytes.includes("installPackage"), file);
-			assert.doesNotMatch(bytes.toString("utf8"), /\b(?:WebSocket|eval)\b/, file);
+			// SDK のブートストラップはスタックの関数名として "eval" の語を含むので、呼び出しだけを調べる。
+			assert.doesNotMatch(bytes.toString("utf8"), /\bWebSocket\b|\beval\s*\(/, file);
 			app = true;
 		}
 

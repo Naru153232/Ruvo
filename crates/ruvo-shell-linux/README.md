@@ -3,7 +3,7 @@
 共通 Engine を Wayland と X11 の上で動かす、Linux 用のホスト。WebView も GTK も使わない。
 JS は QuickJS で動かし、Engine の描画命令を CPU で描いて共有メモリで表示する。
 
-**ビルド、テスト、画面の確認はまだ一度も行っていない。** 以下は、ソースに書いた動きの説明である。
+仮想の画面で起動と基本の操作を確認した ([対応状況](../../docs/platform-support.md))。以下は、ソースに書いた動きの説明で、すべてを確かめたわけではない。
 
 ## 起動
 
@@ -17,7 +17,7 @@ RUVO_DEV_URL=ws://127.0.0.1:ポート RUVO_TOKEN=トークン target/release/ruv
 ビルドには C コンパイラーが要る。Wayland、X11、キー配列のライブラリは実行時に読み込む。
 `ruvo build linux` は、開発サーバーにつながない実行ファイルと `resources` を1つのフォルダに出力する。
 
-出力したフォルダは次のスクリプトで検査できる。まだ実行していない。`--window` を付けると、ウィンドウも開く。
+出力したフォルダは次のスクリプトで検査できる。`--window` を付けると、ウィンドウも開く。開発版の画面操作は [verify-linux-ui.ts](../../scripts/verify-linux-ui.ts) で調べる。
 
 ```bash
 node --experimental-strip-types scripts/verify-linux.ts dist/linux --window
