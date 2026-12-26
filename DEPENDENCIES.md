@@ -12,7 +12,7 @@
 | parley | フォント検索、多言語の文字整形と改行をまとめて処理する | 文字処理コード、フォント情報、整形結果のキャッシュ | TextSystem |
 | vello_cpu、glifo | GPU の有無に左右されず、図形と字形を描く | ラスター化コード、画素バッファと字形キャッシュ。解像度に応じて増える | Scene を受ける Renderer |
 | skrifa | 描き直す範囲を決めるために、字形が収まる枠をフォントから読む | parley と glifo が既に使う版を直接参照する。フォントごとに枠を 1 つ保持する | ruvo-render-cpu の範囲の見積もり |
-| rquickjs | Android と headless に組み込める QuickJS を呼び出す | JS エンジン本体、ヒープと評価済みモジュール。C のビルドが必要 | JsEngine。Apple では OS の JavaScriptCore、Web ではブラウザの JS を使う |
+| rquickjs | Android と headless に組み込める QuickJS を呼び出す | JS エンジン本体、ヒープと評価済みモジュール。C のビルドが必要。生成済みの定義がない Android と Windows の GNULLVM だけは、ビルドに bindgen と libclang も使う | JsEngine。Apple では OS の JavaScriptCore、Web ではブラウザの JS を使う |
 | objc2、objc2-app-kit、objc2-foundation、objc2-core-foundation、objc2-core-graphics、objc2-quartz-core、objc2-ui-kit | Apple のウィンドウ、入力、画像、アクセシビリティを型付きで扱う | バインディングと OS オブジェクトへの参照。システムのフレームワークは同梱しない | 各 Apple ホストの実装 |
 | block2、dispatch2 | Apple のコールバックとメインスレッドへの引き渡しを担う | クロージャーとキューに残る参照 | タイマー、通知、開発時の接続処理、iOS の画像の展開 |
 | objc2-user-notifications | iOS と macOS の許可状態の照会とローカル通知に OS 標準の API を使う | 既存のロックファイル内のバインディングを直接参照する。配布版は通知を使う場合だけ受信用オブジェクトと一件分の非同期処理を保持する | [Apple の通知処理](crates/ruvo-notifications-apple) |

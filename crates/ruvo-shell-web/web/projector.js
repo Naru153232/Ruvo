@@ -62,10 +62,12 @@ export function projected(outer, inner) {
  * @returns {[number, number, number, number, number, number]} CSS の matrix() と同じ並び
  */
 export function flattened(matrix, x, y) {
-	const row = (at) => matrix[at] * x + matrix[at + 1] * y + matrix[at + 2];
+	const row = (/** @type {number} */ at) => matrix[at] * x + matrix[at + 1] * y + matrix[at + 2];
 	const depth = row(6);
 	const [left, top] = [row(0) / depth, row(3) / depth];
-	const slope = (at, place, axis) => (matrix[at + axis] - place * matrix[6 + axis]) / depth;
+	const slope = (/** @type {number} */ at, /** @type {number} */ place, /** @type {number} */ axis) => {
+		return (matrix[at + axis] - place * matrix[6 + axis]) / depth;
+	};
 	const [a, b, c, d] = [slope(0, left, 0), slope(3, top, 0), slope(0, left, 1), slope(3, top, 1)];
 
 	return [a, b, c, d, left - a * x - c * y, top - b * x - d * y];
@@ -111,7 +113,7 @@ export class Projector {
 			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
 		} catch (error) {
 			// 別のサーバーの画像を描いた面は、WebGL に渡せない。
-			if (error.name !== "SecurityError") {
+			if (!(error instanceof DOMException && error.name === "SecurityError")) {
 				throw error;
 			}
 
@@ -144,8 +146,16 @@ function prepare(canvas) {
 
 	const program = gl.createProgram();
 
-	for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+	for (const { kind, source } of [
+		{ kind: gl.VERTEX_SHADER, source: VERTEX },
+		{ kind: gl.FRAGMENT_SHADER, source: FRAGMENT },
+	]) {
 		const shader = gl.createShader(kind);
+
+		// 文脈が失われているときは作れない。
+		if (!shader) {
+			return null;
+		}
 
 		gl.shaderSource(shader, source);
 		gl.compileShader(shader);
