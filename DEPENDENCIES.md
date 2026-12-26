@@ -61,11 +61,46 @@ CLI はワークスペース内の `ruvo-engine` を参照し、Engine と同じ
 
 ## 更新手順
 
+次の 3 つは別の検査です。1 つが成功しても、残りの確認にはなりません。
+
+| 検査 | 分かること | 分からないこと |
+|---|---|---|
+| `dependencies.ts --check` | 一覧の文書が、ロックファイルと一致する | 新しい版や脆弱性の有無 |
+| `verify-packaged-dependencies.ts` | 配布用の 6 構成の通常の依存に、開発用の `ruvo-dev-client` が入らない | 作った配布物の中身 |
+| `verify-packages.sh`、`verify-web.ts` | 実際に作った配布物に、開発用のファイル、接続先、ソースマップなどがない | 作っていない対象の中身 |
+
 ```sh
-node --experimental-strip-types scripts/dependencies.ts
+# 一覧と構成の検査。scripts/verify.sh にも含まれる
 node --experimental-strip-types scripts/dependencies.ts --check
-cargo tree --locked -e normal -p ruvo-shell-macos --no-default-features --features packaged
+node --experimental-strip-types scripts/verify-packaged-dependencies.ts
+
+# 更新が要るかの確認。何も書き換えない
+cargo install cargo-audit --locked
+cargo audit
+cargo update --dry-run --verbose
+npm --prefix packages/ruvo audit
+npm --prefix packages/ruvo outdated
+
+# 取り込んだ後
+node --experimental-strip-types scripts/dependencies.ts
+scripts/verify.sh
+scripts/verify-packages.sh web
 ```
+
+更新の知らせは [Dependabot の設定](.github/dependabot.yml)で月に一度だけ受け取ります。QuickJS とほかの依存を分けた、多くて 3 件の PR が届きます。大きい版への変更は知らせず、下の表の条件で調べます。届いた PR は一覧の文書を直さないので、取り込む人が上の手順で作り直します。更新したら、ロックファイル、理由、配布物の大きさ、ビルド時間、テストの結果を PR に書きます。
+
+## 追跡している依存
+
+2026-12-26 に、crates.io、各リポジトリ、`cargo audit` で確かめました。
+
+| 依存 | 今の版と経路 | 保守の状態 | 判断 | 次に確かめる条件 |
+|---|---|---|---|---|
+| rquickjs、rquickjs-sys と、同梱の QuickJS-NG | 0.15.0（最新）、QuickJS-NG 0.18.0。`ruvo-js-quickjs` が直接使い、Android、Windows、Linux、headless に入る | 続いている。[コードの読解による報告 27 件](https://github.com/quickjs-ng/quickjs/issues/1902)は未解決 | 更新する版がないので据え置く。同梱したコードだけを実行し、報告にあるバイトコードの読み込みを使わない | rquickjs か QuickJS-NG の新しい版、報告の更新、外から受け取った JS を実行する変更。ひと月に一度は見る |
+| ttf-parser | 0.25.1（最新）。`ruvo-shell-web` が直接使う。Linux では winit、sctk-adwaita、ab_glyph、owned_ttf_parser を通る | 2026-06-28 に終了（RUSTSEC-2026-0192）。既知の脆弱性はない | 据え置く。代わりの skrifa は既に使っているが、Web の WASM の大きさと文字の幅の結果が変わるため、測ってから替える。Linux の経路は winit の更新を待つ | 脆弱性の報告、Web の文字処理の変更、winit か sctk-adwaita の更新 |
+| zvariant、zvariant_derive、zbus_names | 5.15.1、5.15.1、4.3.5。zbus 5.19.0 を通り Linux だけに入る。zbus は `ruvo-shell-linux` が直接使い、accesskit_unix と atspi も使う | 2026-10-16 に zbus 6 へ統合して終了（RUSTSEC-2026-0370、0372、0371）。既知の脆弱性はない | 据え置く。accesskit_unix 0.24.2 が zbus 5 を求めるので、Ruvo だけを 6 に上げると二つの版が入る | accesskit_unix が zbus 6 に対応したとき、脆弱性の報告 |
+| lightningcss | 1.0.0-alpha.72。CLI だけ | 続いている。安定版はない | 据え置く | 安定版、CSS の診断の変更 |
+
+`cargo update --dry-run` では、範囲内の新しい版が 12 件ありました。どれも上の依存ではなく、脆弱性の警告もないので、今回はロックファイルを変えていません。TypeScript 7 と @types/node 26 は大きい版の変更なので、別に互換性を調べます。
 
 追加・更新時は差分を確認し、対象ごとの利用機能と再配布するファイルを確認します。OS の SDK、ビルドツールやアプリが個別に読み込む素材は一覧に含まれません。個々のライブラリの独立した寄与はリンク時の最適化や共有部分の影響があるため未測定です。[実測値](docs/benchmarks.md) は成果物やプロセス単位です。
 
