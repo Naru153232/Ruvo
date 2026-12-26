@@ -537,6 +537,7 @@ impl Painter<'_> {
 		if let Some(stretch) = stretch {
 			self.commands.push(Command::PushTransform(stretch));
 			self.overlays.push_transform(&stretch.into());
+			self.displaced += 1;
 		}
 
 		let offset = match holds {
@@ -573,6 +574,7 @@ impl Painter<'_> {
 	/// 端より先へ引いた変形だけを終える。
 	fn relax(&mut self, step: &mut Step) {
 		if std::mem::take(&mut step.stretched) {
+			self.displaced -= 1;
 			self.commands.push(Command::PopTransform);
 			self.overlays.pop_transform();
 		}
