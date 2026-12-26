@@ -147,6 +147,19 @@ try {
 		expect(result.ok, `${args[0]} が失敗しました\n${result.output}`);
 	}
 
+	// CLI が新しくなった形にして、依存の指定とロックファイルがそろうことを確かめる。
+	const lockPath = join(app, "package-lock.json");
+
+	for (const file of [join(app, "package.json"), lockPath]) {
+		writeFileSync(file, readFileSync(file, "utf8").replaceAll(version, "0.0.1"));
+	}
+
+	expect((await run(app, ["check"], env)).ok, "更新後の check が失敗しました");
+	const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+
+	expect(lock.packages[""].dependencies.ruvo === `npm:@ruvodev/core@${version}`, "ロックファイルの指定が古いままです");
+	expect(lock.packages["node_modules/ruvo"].version === version, "ロックファイルの版が古いままです");
+
 	// 2. npm の配布版でも、同じ版が公開される前は、付属のソースから入れる。
 	env = environment(server.url, "early", published);
 	app = join(work, "early-app");

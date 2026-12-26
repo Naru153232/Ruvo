@@ -586,3 +586,6 @@ Restart ruvo dev to reload .env	Reinicia ruvo dev para volver a leer .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	No se pudo instalar ruvo {}, el SDK que corresponde a esta CLI. Revisa la red e inténtalo de nuevo, o instala una CLI publicada con npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	El SDK del código fuente de Ruvo no es la versión {}
 Updated ruvo to SDK {}	ruvo actualizado al SDK {}
+{} is not valid JSON	{} no es un JSON válido
+Could not update the lock file: {}	No se pudo actualizar el archivo de bloqueo: {}
+Cannot read package.json	No se puede leer package.json

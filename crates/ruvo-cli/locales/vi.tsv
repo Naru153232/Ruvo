@@ -586,3 +586,6 @@ Restart ruvo dev to reload .env	Khởi động lại ruvo dev để đọc lại
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Không thể cài ruvo {}, SDK khớp với CLI này. Hãy kiểm tra mạng rồi thử lại, hoặc cài CLI đã phát hành bằng npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	SDK trong mã nguồn Ruvo không phải phiên bản {}
 Updated ruvo to SDK {}	Đã cập nhật ruvo lên SDK {}
+{} is not valid JSON	{} không phải JSON hợp lệ
+Could not update the lock file: {}	Không thể cập nhật tệp khóa: {}
+Cannot read package.json	Không thể đọc package.json
