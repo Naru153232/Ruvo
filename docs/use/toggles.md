@@ -13,7 +13,7 @@ const agreed = state(false);
 <Switch value={agreed.value} onValueChange={(next) => (agreed.value = next)} trackColor={{ true: "#16a34a" }} />;
 ```
 
-[View の props](view-text-button.md) も使えます。
+[View の props](view.md) も使えます。
 
 ## Props
 

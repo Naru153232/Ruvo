@@ -1,6 +1,6 @@
 # VirtualList
 
-長い一覧を表示します。見えている行と前後の数行だけを作ります。[ScrollView](scroll-view.md) のスクロールの props と [View の props](view-text-button.md) を使えます。
+長い一覧を表示します。見えている行と前後の数行だけを作ります。[ScrollView](scroll-view.md) のスクロールの props と [View の props](view.md) を使えます。
 
 ```tsx
 import { Text, VirtualList } from "ruvo";
@@ -212,7 +212,7 @@ export default function App() {
 
 ## ref の操作
 
-`ref` には [View の操作](view-text-button.md) に加えて次の操作があります。
+`ref` には [View の操作](view.md) に加えて次の操作があります。
 
 ### `scrollToIndex({ index, animated, viewPosition, viewOffset })`
 

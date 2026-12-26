@@ -22,7 +22,7 @@ const time = state("09:00");
 <TimePicker value={time.value} minuteStep={5} onChange={(next) => (time.value = next)} />;
 ```
 
-[View の props](view-text-button.md) も使えます。
+[View の props](view.md) も使えます。
 
 ## Props
 
