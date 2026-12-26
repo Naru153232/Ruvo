@@ -49,6 +49,8 @@ final class MediaPlayback implements RuvoView.Media {
 		int target = -1;
 		float volume = 1;
 		boolean muted;
+		/** 再生の速さ。指示がなければ 0 で、OS の設定に触らない。 */
+		float rate;
 
 		Item(boolean isFile) {
 			this.isFile = isFile;
@@ -255,8 +257,30 @@ final class MediaPlayback implements RuvoView.Media {
 				player.release();
 				releaseFocus();
 				break;
+			case 7:
+				item.rate = (float) value;
+
+				// 止まっている間に速さを入れると再生が始まるので、次の開始まで待つ。
+				if (item.prepared && player.isPlaying()) {
+					applyRate(item);
+				}
+
+				break;
 			default:
 				break;
+		}
+	}
+
+	/** 端末が対応しない速さは、通常の速さのままにする。 */
+	private static void applyRate(Item item) {
+		if (item.rate == 0) {
+			return;
+		}
+
+		try {
+			item.player.setPlaybackParams(item.player.getPlaybackParams().setSpeed(item.rate));
+		} catch (IllegalArgumentException | IllegalStateException error) {
+			// 速さを変えられないだけなので、再生は続ける。
 		}
 	}
 
@@ -286,6 +310,7 @@ final class MediaPlayback implements RuvoView.Media {
 		}
 
 		item.player.start();
+		applyRate(item);
 		send(id, PLAYING, 0);
 
 		if (!ticking) {

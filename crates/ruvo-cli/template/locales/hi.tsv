@@ -14,3 +14,5 @@ On a short screen, make the mascot and the spacing smaller.	कम ऊँचा�
 App settings. Every item is optional.	ऐप की सेटिंग। हर आइटम वैकल्पिक है।
 App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS, Android, Windows और macOS के लिए ऐप ID। प्रकाशित करने से पहले इसे अपने डोमेन के अनुसार बदलें।
 Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	वितरण के लिए साइनिंग। इसके बिना सिर्फ़ लोकल टेस्ट बिल्ड साइन होते हैं। पासवर्ड एनवायरनमेंट वेरिएबल में दें।
+The first file to run. It shows the screen written in App.tsx.	सबसे पहले चलने वाली फ़ाइल। यह App.tsx में लिखी स्क्रीन दिखाती है।
+The first file to run. Without it, src/App.tsx is used.	सबसे पहले चलने वाली फ़ाइल। न लिखने पर src/App.tsx का उपयोग होता है।

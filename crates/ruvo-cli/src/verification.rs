@@ -21,8 +21,8 @@ pub struct Project {
 	#[arg(long, default_value = ".")]
 	pub root: PathBuf,
 	/// The first file to run
-	#[arg(long, default_value = "src/App.tsx")]
-	pub entry: String,
+	#[arg(long)]
+	pub entry: Option<String>,
 }
 
 /// 画面操作と最終表示の確認条件。
@@ -161,18 +161,26 @@ impl Test {
 }
 
 impl Project {
+	/// 最初に実行するファイル。
+	pub fn entry(&self) -> Result<String> {
+		Config::entry_of(&self.root, self.entry.clone())
+	}
+
 	/// 通常のビルドと同じ手順で設定と依存関係を検査する。
 	pub fn checked(&self, source: &Path) -> Result<(Config, UpdateSet)> {
 		let config = Config::load(&self.root)?;
 
-		Ok((config, project::checked(&self.root, source, &self.entry)?))
+		Ok((
+			config,
+			project::checked(&self.root, source, &self.entry()?)?,
+		))
 	}
 
 	/// アプリを起動せず、依存ファイルとホストを除いた配布時の容量を報告する。
 	pub fn inspect(&self, source: &Path, json: bool) -> Result<()> {
 		let config = Config::load(&self.root)?;
 		let build = config.build;
-		let (files, ui) = project::inspected(&self.root, source, &self.entry)?;
+		let (files, ui) = project::inspected(&self.root, source, &self.entry()?)?;
 		let mut bundle = files.package(build.tree_shaking, build.minify)?;
 
 		bundle.features = config.features(bundle.features);
@@ -257,10 +265,11 @@ impl Project {
 	pub fn benchmark(&self, source: &Path, iterations: u32, json: bool) -> Result<()> {
 		self.checked(source)?;
 		let root = self.root.canonicalize()?;
-		let mut compiler = Compiler::new(&root, &self.entry);
+		let file = self.entry()?;
+		let mut compiler = Compiler::new(&root, &file);
 
 		compiler.build_all()?;
-		let entry = [root.join(&self.entry)];
+		let entry = [root.join(&file)];
 		let mut reports = Vec::new();
 
 		for name in ["full", "entry-unchanged"] {

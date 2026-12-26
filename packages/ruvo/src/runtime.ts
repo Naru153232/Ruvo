@@ -174,6 +174,10 @@ export type Runtime = {
 	flush?: () => void;
 	/** 描き直しの後に Engine へ送る、要素への操作。 */
 	commands?: unknown[][];
+	/** `ref` の `measure` の答えを待つ関数。 */
+	measuring?: Map<number, (rect: any) => void>;
+	/** `measure` に最後に付けた番号。 */
+	measureId?: number;
 };
 
 const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };

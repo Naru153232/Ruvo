@@ -1,6 +1,6 @@
 # Ruvo CLI 0.1.0
 
-`ruvo help` でコマンド一覧、`ruvo help dev` などで個別の引数を確認できます。アプリを対象とするコマンドの既定は現在のディレクトリと `src/App.tsx` です。リポジトリから試す場合は `--root examples/counter` を追加します。
+`ruvo help` でコマンド一覧、`ruvo help dev` などで個別の引数を確認できます。アプリを対象とするコマンドの既定は現在のディレクトリです。最初に実行するファイルは `ruvo.config.ts` の `entry`、なければ `src/App.tsx` です（[起動画面と最初に実行するファイル](use/splash.md)）。リポジトリから試す場合は `--root examples/counter` を追加します。
 
 ## 作成・準備
 
@@ -40,7 +40,7 @@ iOS と macOS のアプリを作って動かすには、Xcode を入れた Mac �
 
 | 引数 | 意味 |
 |---|---|
-| `--entry src/Main.tsx` | ルートからの相対パスで起点を変える。check、lint、test、inspect、benchmark、build も対応 |
+| `--entry src/Main.tsx` | ルートからの相対パスで起点を変える（設定の `entry` より優先）。check、lint、test、inspect、benchmark、build も対応 |
 | `--frozen` | キャッシュがなければ準備せず終了する。test でも使用可能 |
 | `--no-open` | ブラウザやシミュレーターの GUI を自動で開かない |
 | `--browser` | chrome、safari、firefox、edge から指定する。対象ブラウザの導入が必要 |

@@ -1,11 +1,13 @@
 // 仕様書12章の VirtualList。見えている行だけを作り、スクロールに合わせて入れ替える。
 // 行の大きさは固定するか、表示した行から順に Engine の通知で確定する。
 import { useViewport } from "ruvo/app";
+import { scrollAttributes } from "ruvo/layout";
+import type { ScrollProps } from "ruvo/layout";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, ElementProps, Key, ScrollEvent, VNode } from "ruvo/jsx-runtime";
 import { useEffect, useState } from "ruvo/state";
 
-export type VirtualListProps<T> = Omit<ElementProps["view"], "children"> & {
+export type VirtualListProps<T> = Omit<ElementProps["view"], "children"> & ScrollProps & {
 	items: readonly T[];
 	/** 表示する1行分を作る。 */
 	renderItem: (item: T, index: number) => Child;
@@ -60,8 +62,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		className,
 		style,
 		onScroll,
-		...rest
+		...others
 	} = props;
+	const rest = scrollAttributes(others);
 	const estimate = itemSize ?? estimatedItemSize;
 
 	if (!Number.isFinite(estimate) || estimate <= 0) {

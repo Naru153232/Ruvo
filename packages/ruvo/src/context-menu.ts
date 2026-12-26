@@ -15,6 +15,11 @@ export type ContextMenuItem = {
 
 export type ContextMenuProps = ElementProps["view"] & {
 	items: readonly ContextMenuItem[];
+	/** メニューの上に出す見出し。 */
+	title?: string;
+	/** メニューを開いたときと閉じたときに呼ぶ。 */
+	onOpen?: () => void;
+	onClose?: () => void;
 };
 
 type Position = { x: number; y: number };
@@ -41,10 +46,13 @@ export function place(at: Position, width: number, height: number): Record<strin
 
 /** 子の上で右クリックか長押しをすると、`items` のメニューを開く。 */
 export const ContextMenu: Component<ContextMenuProps> = (props) => {
-	const { items, children, onContextMenu, ...rest } = props;
+	const { items, title, onOpen, onClose, children, onContextMenu, ...rest } = props;
 	const [at, setAt] = useState<Position | null>(null);
 	const { width, height } = useViewport();
-	const close = () => setAt(null);
+	const close = () => {
+		setAt(null);
+		onClose?.();
+	};
 
 	/** メニューの1行。 */
 	const row = (item: ContextMenuItem, index: number): VNode =>
@@ -90,7 +98,12 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 				class: "ruvo-panel ruvo-menu-panel",
 				style: place(at, width, height),
 				onPress: (event: ClickEvent) => event.stopPropagation(),
-				children: items.map(row),
+				children: [
+					title === undefined
+						? null
+						: jsx("text", { class: "ruvo-menu-title", children: title }),
+					items.map(row),
+				],
 			}),
 		});
 
@@ -103,6 +116,7 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 				event.preventDefault();
 				event.stopPropagation();
 				setAt({ x: event.x, y: event.y });
+				onOpen?.();
 			}
 		},
 		children: [children, menu],

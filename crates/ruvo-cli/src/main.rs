@@ -136,7 +136,7 @@ fn run(cli: Cli) -> Result<()> {
 				doctor::ensure_tools(&project.root, &source, &[], false, yes);
 			}
 
-			project::lint(&project.root, &source, &project.entry)?;
+			project::lint(&project.root, &source, &project.entry()?)?;
 
 			if json {
 				report::success("lint", serde_json::json!({}));
@@ -178,6 +178,8 @@ fn run(cli: Cli) -> Result<()> {
 				doctor::ensure_tools(&root, &source, &[], false, yes);
 			}
 
+			let entry = config::Config::entry_of(&root, entry)?;
+
 			project::check(&root, &source, &entry)?;
 
 			if json {
@@ -218,6 +220,9 @@ fn run(cli: Cli) -> Result<()> {
 			let platforms = [platform];
 			let needs: (&Path, &[Platform]) = (&root, &platforms);
 			let (source, home, toolchain, _lease) = build_env((!json).then_some(needs))?;
+			let entry = entry
+				.or_else(|| config.entry.clone())
+				.unwrap_or_else(|| config::DEFAULT_ENTRY.to_owned());
 			let request = package::Request {
 				release,
 				platform,
@@ -292,6 +297,9 @@ fn run(cli: Cli) -> Result<()> {
 				.collect::<Result<Vec<_>>>()?;
 
 			last.save(&platforms, options.device.as_deref());
+			let entry = entry
+				.or_else(|| config.entry.clone())
+				.unwrap_or_else(|| config::DEFAULT_ENTRY.to_owned());
 			let root = root
 				.canonicalize()
 				.with_context(|| format!("{} does not exist", root.display()))?;
