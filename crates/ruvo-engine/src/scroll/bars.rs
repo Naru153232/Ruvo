@@ -4,6 +4,7 @@ use ruvo_platform::{
 	Brush, Color, Command, JsEngine, NodeId, Platform, Point, Rect, RoundedRect, TextSystem, Time,
 };
 
+use super::options;
 use crate::css::style::Overflow;
 use crate::engine::Engine;
 use crate::hit::scroll_range;
@@ -66,7 +67,7 @@ fn thumb(track: f32, view: f32, range: f32, scroll: f32, over: f32) -> (f32, f32
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// スクロールバーを出し、消えるまでの時間を数え直す。
-	pub(super) fn show_bar(&mut self, id: NodeId) {
+	pub(crate) fn show_bar(&mut self, id: NodeId) {
 		if !self.platform.scroll_style().bars {
 			return;
 		}
@@ -109,14 +110,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 impl Painter<'_> {
 	/// 要素のスクロールバーを、枠線の内側の `inner` に重ねて描く。
 	pub fn scrollbars(&mut self, id: NodeId, node: &Node, inner: Rect) {
-		let Some(alpha) = self
-			.bars
-			.iter()
-			.find(|bar| bar.target == id)
-			.map(|bar| bar.alpha)
-		else {
-			return;
+		let shown = self.bars.iter().find(|bar| bar.target == id);
+		let alpha = match options::persistent_bar(self.tree, id) {
+			true => 1.0,
+			false => match shown {
+				Some(bar) => bar.alpha,
+				None => return,
+			},
 		};
+		let (show_across, show_down) = options::indicators(self.tree, id);
 		let limits = scroll_range(self.tree, id, self.viewport);
 		let range = limits.size();
 		let (layout, style) = (&node.layout, &node.style.layout);
@@ -141,9 +143,14 @@ impl Painter<'_> {
 		};
 		let shows = |overflow: Overflow, range: f32| overflow == Overflow::Scroll && range > 0.0;
 		let (across, down) = (
-			shows(style.overflow_x, range.x),
-			shows(style.overflow_y, range.y),
+			show_across && shows(style.overflow_x, range.x),
+			show_down && shows(style.overflow_y, range.y),
 		);
+		let color = match options::indicator_style(self.tree, id) {
+			Some("black") => Color::rgba(0.0, 0.0, 0.0, 0.5),
+			Some("white") => Color::rgba(1.0, 1.0, 1.0, 0.6),
+			_ => COLOR,
+		};
 		// 縦横の両方があれば、角で重ならないように短くする。
 		let corner = match across && down {
 			true => THICKNESS + MARGIN,
@@ -155,7 +162,11 @@ impl Painter<'_> {
 			let (at, size) = thumb(track, view.y, range.y, scrolled.y, over.y);
 			let x = inner.right() - MARGIN - THICKNESS;
 
-			self.thumb(Rect::new(x, inner.y + MARGIN + at, THICKNESS, size), alpha);
+			self.thumb(
+				Rect::new(x, inner.y + MARGIN + at, THICKNESS, size),
+				color,
+				alpha,
+			);
 		}
 
 		if across {
@@ -163,17 +174,19 @@ impl Painter<'_> {
 			let (at, size) = thumb(track, view.x, range.x, scrolled.x, over.x);
 			let y = inner.y + view.y - MARGIN - THICKNESS;
 
-			self.thumb(Rect::new(inner.x + MARGIN + at, y, size, THICKNESS), alpha);
+			self.thumb(
+				Rect::new(inner.x + MARGIN + at, y, size, THICKNESS),
+				color,
+				alpha,
+			);
 		}
 	}
 
 	/// つまみを描く。
-	fn thumb(&mut self, rect: Rect, alpha: f32) {
+	fn thumb(&mut self, rect: Rect, mut color: Color, alpha: f32) {
 		if rect.width <= 0.0 || rect.height <= 0.0 {
 			return;
 		}
-
-		let mut color = COLOR;
 
 		if self.viewport.high_contrast {
 			color.a = HIGH_CONTRAST;

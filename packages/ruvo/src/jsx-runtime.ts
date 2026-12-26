@@ -199,10 +199,12 @@ export type ElementHandle = {
 	focus(): void;
 	/** この要素にフォーカスがあれば外す。 */
 	blur(): void;
-	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。 */
-	scrollTo(position: { x?: number; y?: number }): void;
+	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。`animated` は滑らかに移る。 */
+	scrollTo(position: { x?: number; y?: number; animated?: boolean }): void;
 	/** スクロールする要素を、下端と右端まで動かす。 */
-	scrollToEnd(): void;
+	scrollToEnd(options?: { animated?: boolean }): void;
+	/** スクロールバーを少しの間出す。 */
+	flashScrollIndicators(): void;
 };
 
 /** `useRef<ElementHandle | null>(null)` の値か、要素を受け取る関数。 */

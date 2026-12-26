@@ -52,3 +52,18 @@ test("SafeAreaView avoids all edges unless told otherwise", () => {
 	render(jsx(SafeAreaView, { edges: ["bottom"] }));
 	assert.equal(host.dump(), "<view class=ruvo-safe-area ruvo-safe-bottom></view>");
 });
+
+test("ScrollView wraps content only when asked", () => {
+	render(jsx(ScrollView, { contentContainerStyle: "gap: 4px", children: jsx(Text, { children: "a" }) }));
+	assert.equal(
+		host.dump(),
+		"<view class=ruvo-scroll-view><view class=ruvo-scroll-content style=gap: 4px>" +
+			"<text>\"a\"</text></view></view>",
+	);
+
+	render(jsx(ScrollView, { stickyHeaderIndices: [0], children: [jsx(Text, { children: "a" })] }));
+	assert.equal(
+		host.dump(),
+		"<view class=ruvo-scroll-view><view class=ruvo-sticky-header><text>\"a\"</text></view></view>",
+	);
+});

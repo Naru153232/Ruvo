@@ -743,8 +743,11 @@ function handle(id: number): ElementHandle {
 	return {
 		focus: () => command(["command", id, "focus"]),
 		blur: () => command(["command", id, "blur"]),
-		scrollTo: ({ x, y }) => command(["command", id, "scrollTo", x ?? null, y ?? null]),
-		scrollToEnd: () => command(["command", id, "scrollToEnd"]),
+		scrollTo: ({ x, y, animated }) =>
+			command(["command", id, "scrollTo", x ?? null, y ?? null, animated === true]),
+		scrollToEnd: (options) =>
+			command(["command", id, "scrollToEnd", options?.animated === true]),
+		flashScrollIndicators: () => command(["command", id, "flashScrollIndicators"]),
 	};
 }
 
