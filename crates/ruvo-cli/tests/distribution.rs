@@ -201,7 +201,6 @@ fn assert_clean(sandbox: &Sandbox) {
 		"developmentModules".to_string(),
 		"collectStale".to_string(),
 		"WebSocket".to_string(),
-		"ws://".to_string(),
 		"sourcesContent".to_string(),
 	];
 
@@ -215,8 +214,10 @@ fn assert_clean(sandbox: &Sandbox) {
 
 	for (name, bytes) in &files {
 		// wasm は CSS の解析で、token という語と、コメントの sourceMappingURL を読む処理を正当に含む。
+		// ws:// は、全部の構成が共有するメッセージの表に、書き方の説明としてだけ現れる。
 		if !name.ends_with(".wasm") {
 			assert!(!contains(bytes, "sourceMappingURL"), "{name}");
+			assert!(!contains(bytes, "ws://"), "{name}");
 		}
 
 		// SDK は画面の計測の番号を token と呼ぶ。開発用の接続の token は上の一覧で調べている。
@@ -317,6 +318,35 @@ fn web_package_has_no_cargo_paths() {
 	}
 
 	assert_absent(&sandbox.package(), &forbidden);
+}
+
+/// Linux の実行ファイルに、記号と、ビルドした場所のパスが残らない。同梱の C のコードも含む。
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "実際の Linux ホストをビルドする"]
+fn linux_package_has_no_build_paths() {
+	let sandbox = Sandbox::new();
+	let app = sandbox.app();
+
+	success(&sandbox.ruvo(&["build", "linux", "--root", app.to_str().unwrap()]));
+
+	let folder = app.join("dist/linux");
+	let mut files = BTreeMap::new();
+
+	for name in ["Ruvo", "resources/application.js"] {
+		files.insert(name.to_string(), fs::read(folder.join(name)).unwrap());
+	}
+
+	let mut forbidden = vec![std::env::var("HOME").unwrap() + "/"];
+
+	for path in [sandbox.dir.path().to_path_buf(), source()] {
+		forbidden.push(path.to_str().unwrap().to_string());
+	}
+
+	forbidden.push("X-Ruvo-Dev".to_string());
+	forbidden.push("__ruvo/dev.json".to_string());
+	forbidden.push(".symtab".to_string());
+	assert_absent(&files, &forbidden);
 }
 
 /// ホットリロードで状態を引き継ぐためのキーは、配布用の JS に不要。
