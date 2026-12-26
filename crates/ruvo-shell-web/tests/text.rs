@@ -264,3 +264,17 @@ fn truncates_each_line() {
 
 	assert_eq!(texts, ["abcd", "…", "ab", "…"]);
 }
+
+/// 両端揃えでも、行数で切った行の「…」は残る。
+#[test]
+fn justified_clamp_keeps_the_ellipsis() {
+	let mut paragraph = paragraph(&["aa bb cccccccccccc dd"]);
+
+	paragraph.align = TextAlign::Justify;
+	paragraph.ellipsis = true;
+	paragraph.max_lines = Some(1);
+
+	let drawn = runs(&*layout(&paragraph, Some(50.0)));
+
+	assert!(drawn.iter().any(|run| run.0 == "…"), "{drawn:?}");
+}

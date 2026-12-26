@@ -106,7 +106,7 @@ pub fn style_hints(element: &ElementData) -> Vec<Declaration> {
 	}
 
 	if flag("allowFontScaling") == Some(false) {
-		add("-ruvo-max-font-scale", &1);
+		add("-ruvo-max-font-scale", &"off");
 	} else if let Some(max) = element
 		.props
 		.get("maxFontSizeMultiplier")

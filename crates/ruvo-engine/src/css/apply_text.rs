@@ -229,9 +229,10 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			auto_color(style, value).map(|color| style.text.placeholder_color = color)
 		}
 		"-ruvo-max-font-scale" => single(value)
-			.and_then(|token| match token.is("none") {
-				true => Some(None),
-				false => cx.units.number(token).filter(|max| *max >= 1.0).map(Some),
+			.and_then(|token| match () {
+				_ if token.is("none") => Some(None),
+				_ if token.is("off") => Some(Some(0.0)),
+				_ => cx.units.number(token).filter(|max| *max >= 1.0).map(Some),
 			})
 			.map(|max| style.text.max_scale = max),
 		"text-overflow" => keyword(value, &[("clip", false), ("ellipsis", true)])

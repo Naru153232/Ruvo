@@ -590,12 +590,21 @@ impl Painter<'_> {
 			});
 
 			if let Some(range) = self.selected.get(&key).cloned() {
-				let color = (self.tree.get(key.0))
-					.and_then(|node| node.style.text.selection_color)
-					.unwrap_or(SELECTION);
+				let mut start = 0;
 
-				for part in layout.selection(range) {
-					self.fill(part.offset(at.x, at.y).into(), color);
+				// 入れ子の `Text` は、部分ごとに違う色を持てる。
+				for &(end, color) in &run.selection_colors {
+					let piece = range.start.max(start)..range.end.min(end);
+
+					start = end;
+
+					if piece.is_empty() {
+						continue;
+					}
+
+					for part in layout.selection(piece) {
+						self.fill(part.offset(at.x, at.y).into(), color.unwrap_or(SELECTION));
+					}
 				}
 			}
 
