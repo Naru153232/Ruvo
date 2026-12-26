@@ -48,7 +48,13 @@ fn is_context(tree: &Tree, node: &Node) -> bool {
 /// 効果のある `z-index` を返す。位置を指定した要素と、flex と grid の子にだけ効く。
 fn z_index(tree: &Tree, node: &Node) -> Option<i32> {
 	let positioned = node.style.layout.position != Position::Static;
-	let parent = node.parent.and_then(|parent| tree.get(parent));
+	let holder = node
+		.parent
+		.and_then(|parent| match tree.get(parent)?.style.layout.display {
+			Display::Contents => tree.box_parent(parent),
+			_ => Some(parent),
+		});
+	let parent = holder.and_then(|parent| tree.get(parent));
 	let is_item = parent
 		.is_some_and(|parent| matches!(parent.style.layout.display, Display::Flex | Display::Grid));
 

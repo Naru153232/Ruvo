@@ -393,7 +393,7 @@ impl Builder<'_> {
 			data.insert("background".into(), json!(colors));
 		}
 
-		let radius = pixels(light.paint.radius[0]);
+		let radius = pixels(light.paint.radius[0][0]);
 
 		if radius > 0.0 {
 			data.insert("radius".into(), radius.into());
@@ -533,9 +533,11 @@ fn hex(color: Color) -> String {
 /// 交差する向きの揃え方の名前を返す。
 fn cross(align: Align) -> &'static str {
 	match align {
-		Align::Start | Align::Baseline => "start",
+		Align::Start | Align::FlexStart | Align::SelfStart | Align::Left | Align::Baseline => {
+			"start"
+		}
 		Align::Center => "center",
-		Align::End => "end",
+		Align::End | Align::FlexEnd | Align::SelfEnd | Align::Right => "end",
 		Align::Stretch => "stretch",
 	}
 }

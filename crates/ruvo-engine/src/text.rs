@@ -114,10 +114,16 @@ fn only_color(mut colors: impl Iterator<Item = Color>) -> Option<Color> {
 ///
 /// 段落に入れた要素は自分では配置されないので、前に配置した結果が残らないように消す。
 pub fn build_items(tree: &mut Tree, id: NodeId) -> (Vec<Item>, Vec<Run>) {
-	let (items, runs, joined) = split_children(tree, id);
+	let (items, runs, joined, dissolved) = split_children(tree, id);
 
 	for child in joined {
 		forget_layout(tree, child);
+	}
+
+	for child in dissolved {
+		if let Some(node) = tree.get_mut(child) {
+			node.layout = NodeLayout::default();
+		}
 	}
 
 	(items, runs)
@@ -141,13 +147,34 @@ fn forget_layout(tree: &mut Tree, id: NodeId) {
 	}
 }
 
-/// 子を分けた結果と、段落に入れた要素を返す。
-fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>) {
+/// 子を、書いた親と合わせて順に返す。`display: contents` の要素は、自分に続けて中の子も返す。
+fn flat_children(tree: &Tree, id: NodeId) -> Vec<(NodeId, NodeId)> {
+	let mut children = Vec::new();
+	let mut stack = vec![(id, id)];
+
+	while let Some((holder, child)) = stack.pop() {
+		let node = &tree.nodes[&child];
+
+		if child != id {
+			children.push((holder, child));
+		}
+
+		if child == id || node.style.layout.display == Display::Contents {
+			stack.extend(node.children.iter().rev().map(|inner| (child, *inner)));
+		}
+	}
+
+	children
+}
+
+/// 子を分けた結果と、段落に入れた要素と、箱のない要素を返す。
+fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>, Vec<NodeId>) {
 	let node = &tree.nodes[&id];
 	let mut items = Vec::new();
 	let mut runs = Vec::new();
 	let mut segments = Vec::new();
 	let mut joined = Vec::new();
+	let mut dissolved = Vec::new();
 	let mut finish = |segments: &mut Vec<Segment>, items: &mut Vec<Item>| {
 		if let Some(run) = build_run(&node.style, std::mem::take(segments)) {
 			items.push(Item::Run(runs.len()));
@@ -155,23 +182,33 @@ fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>)
 		}
 	};
 
-	for child in &node.children {
-		let child_node = &tree.nodes[child];
+	for (holder, child) in flat_children(tree, id) {
+		let child_node = &tree.nodes[&child];
 
 		if is_inline(tree, node, child_node) {
-			collect(tree, *child, &node.style, id, &mut segments);
+			// 箱のない要素の文字は、その要素の書式で並べる。
+			collect(
+				tree,
+				child,
+				&tree.nodes[&holder].style,
+				holder,
+				&mut segments,
+			);
 
 			if child_node.element().is_some() {
-				joined.push(*child);
+				joined.push(child);
 			}
+		} else if child_node.style.layout.display == Display::Contents {
+			// 子の位置の原点になるので、前の配置の結果を残さない。
+			dissolved.push(child);
 		} else if child_node.style.layout.display != Display::None {
 			finish(&mut segments, &mut items);
-			items.push(Item::Node(*child));
+			items.push(Item::Node(child));
 		}
 	}
 
 	finish(&mut segments, &mut items);
-	(items, runs, joined)
+	(items, runs, joined, dissolved)
 }
 
 /// 段落の一部になるかを返す。表示しない要素は段落を分けないので、中を調べない。
@@ -179,6 +216,11 @@ fn is_inline(tree: &Tree, parent: &Node, node: &Node) -> bool {
 	match node.content {
 		Content::Text(_) => true,
 		Content::Element(_) if node.style.layout.display == Display::None => true,
+		// 中の子を、親の子として別に調べる。
+		Content::Element(_) if node.style.layout.display == Display::Contents => {
+			parent.style.layout.outer == Outer::Inline
+				&& (node.children.iter()).all(|child| is_inline(tree, parent, &tree.nodes[child]))
+		}
 		Content::Element(_) => {
 			let layout = &node.style.layout;
 			// `<Text>` の中の `<Text>` と、ブロックの中の `display: inline` の要素。
@@ -304,6 +346,7 @@ fn build_run(container: &Style, segments: Vec<Segment>) -> Option<Run> {
 				None => container.paint.ellipsis && !wrap,
 			},
 			max_lines: container.paint.line_clamp.map(|(lines, _)| lines),
+			tabs: container.text.tabs(),
 		},
 		layouts: Vec::new(),
 		shown: None,

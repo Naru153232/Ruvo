@@ -191,6 +191,7 @@ fn text_is_drawn() {
 		wrap: false,
 		ellipsis: false,
 		max_lines: None,
+		tabs: ruvo_platform::Tabs::default(),
 	};
 	let layout = text.layout(&paragraph, None);
 

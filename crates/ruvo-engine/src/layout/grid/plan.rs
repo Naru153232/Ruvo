@@ -4,10 +4,10 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use super::names::{LineMap, resolve};
-use super::placement::{Flow, Placement, Span, place_items};
+use super::placement::{Edge, Flow, Placement, Span, place_items};
 use super::tracks::{Track, total};
 use crate::css::grid::{
-	AutoRepeat, Breadth, GridStyle, LineName, MAX_NAMES, MAX_TRACKS, TrackList, TrackSize,
+	AutoRepeat, Breadth, GridLine, GridStyle, LineName, MAX_NAMES, MAX_TRACKS, TrackList, TrackSize,
 };
 use crate::css::style::{Justify, LayoutStyle};
 use crate::css::value::Length;
@@ -37,6 +37,8 @@ pub struct Plan {
 	explicit: [Vec<TrackSize>; 2],
 	/// `auto-fit` で増やした範囲。
 	fit: [Range<usize>; 2],
+	/// 名前の付いた線。
+	maps: [LineMap; 2],
 }
 
 /// 位置まで決まった列か行。
@@ -167,6 +169,67 @@ fn expand_names(list: &TrackList, repeat: &AutoRepeat, len: usize) -> Vec<LineNa
 	names
 }
 
+/// 並びから外れた子を置くための、決まった線の位置。
+pub struct GridLines {
+	maps: [LineMap; 2],
+	before: [usize; 2],
+	positions: [Positions; 2],
+}
+
+impl GridLines {
+	/// 配置の結果から作る。
+	pub fn new(plan: Plan, positions: [Positions; 2]) -> Self {
+		Self {
+			before: plan.placement.before,
+			maps: plan.maps,
+			positions,
+		}
+	}
+
+	/// `lines` の始まりと終わりの位置を、中身の始まりからの距離で返す。`auto` と、ない線は `None`。
+	pub fn range(&self, axis: usize, lines: &[GridLine; 2]) -> [Option<f32>; 2] {
+		let edges = resolve(lines, &self.maps[axis]);
+		let [mut start, mut end] = match edges {
+			[Edge::Line(start), Edge::Span(count)] => {
+				[Some(start), Some(start.saturating_add(count as i32))]
+			}
+			[Edge::Span(count), Edge::Line(end)] => {
+				[Some(end.saturating_sub(count as i32)), Some(end)]
+			}
+			edges => edges.map(|edge| match edge {
+				Edge::Line(line) => Some(line),
+				_ => None,
+			}),
+		};
+
+		// 逆に書いた線は入れ替え、同じ線なら終わりを捨てる。
+		if let (Some(from), Some(to)) = (start, end) {
+			if from > to {
+				(start, end) = (Some(to), Some(from));
+			} else if from == to {
+				end = None;
+			}
+		}
+
+		let tracks = &self.positions[axis].0;
+		let index = |line: i32| usize::try_from(line + self.before[axis] as i32).ok();
+
+		[
+			start
+				.and_then(index)
+				.and_then(|line| match tracks.get(line) {
+					Some((start, _)) => Some(*start),
+					None if line == tracks.len() => tracks.last().map(|(_, end)| *end),
+					None => None,
+				}),
+			end.and_then(index).and_then(|line| match line {
+				0 => tracks.first().map(|(start, _)| *start),
+				line => tracks.get(line - 1).map(|(_, end)| *end),
+			}),
+		]
+	}
+}
+
 impl Plan {
 	/// 列と行を展開し、子を置く。
 	pub fn new(style: &LayoutStyle, items: &[&LayoutStyle], rooms: [Room; 2]) -> Self {
@@ -206,6 +269,7 @@ impl Plan {
 			placement,
 			explicit: [columns.tracks, rows.tracks],
 			fit: [columns.fit, rows.fit],
+			maps,
 		}
 	}
 

@@ -550,3 +550,46 @@ fn layers_decide_before_specificity() {
 			.is_empty()
 	);
 }
+
+/// 角丸の横と縦の半径を別に書けることを確認する。
+#[test]
+fn radii_may_differ_between_axes() {
+	let px = Length::px;
+
+	assert_eq!(
+		style("border-radius: 1px 2px / 3px 4px 5px").paint.radius,
+		[
+			[px(1.0), px(3.0)],
+			[px(2.0), px(4.0)],
+			[px(1.0), px(5.0)],
+			[px(2.0), px(4.0)]
+		]
+	);
+	assert_eq!(
+		style("border-top-right-radius: 1px 50%").paint.radius[1],
+		[px(1.0), Length::percent(0.5)]
+	);
+
+	for wrong in ["1px /", "/ 1px", "1px / 2px / 3px", "1px / -2px"] {
+		assert!(!is_supported(&format!("border-radius: {wrong}")), "{wrong}");
+	}
+}
+
+/// Oklab で混ぜる書き方の色を、省略形や `currentColor` を通しても覚えることを確認する。
+#[test]
+fn colors_remember_how_they_were_written() {
+	let wide = style(
+		"color: oklch(0.7 0.1 20); border: 1px solid; background: lab(50 10 10); box-shadow: 0 0 1px",
+	);
+
+	assert!(wide.text.wide_color && wide.paint.wide_background);
+	assert_eq!(wide.paint.wide_border, [true; 4]);
+	assert!(wide.paint.shadows[0].wide);
+
+	let plain = style(
+		"color: oklch(0.7 0.1 20); border: 1px solid red; background: lab(50 10 10); background: red",
+	);
+
+	assert!(!plain.paint.wide_background);
+	assert_eq!(plain.paint.wide_border, [false; 4]);
+}

@@ -198,6 +198,7 @@ impl Painter<'_> {
 				wrap: false,
 				ellipsis: false,
 				max_lines: None,
+				tabs: ruvo_platform::Tabs::default(),
 			};
 			let layout = self.text.layout(&paragraph, None);
 			let size = layout.size();

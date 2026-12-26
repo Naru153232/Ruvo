@@ -72,8 +72,14 @@ fn text(style: &mut Style, name: &str, from: &Style) -> bool {
 		return true;
 	}
 
+	if name == "user-select" {
+		style.text.select = from.text.select;
+		style.paint.contains_selection = from.paint.contains_selection;
+		return true;
+	}
+
 	copy!(style.text, from.text, name, {
-		"color" => font.color;
+		"color" => font.color, wide_color;
 		"font-family" => font.family;
 		"font-size" => font.size;
 		"font-weight" => font.weight;
@@ -83,10 +89,10 @@ fn text(style: &mut Style, name: &str, from: &Style) -> bool {
 		"text-align" => align;
 		"direction" => rtl;
 		"white-space" => white_space;
+		"tab-size" => tab_size;
 		"cursor" => cursor;
 		"visibility" => hidden;
 		"pointer-events" => no_pointer;
-		"user-select" => no_select;
 		"-ruvo-max-font-scale" => max_scale;
 		"-ruvo-selection-color" => selection_color;
 		"caret-color" => caret_color;
@@ -119,6 +125,7 @@ fn layout(layout: &mut LayoutStyle, name: &str, from: &LayoutStyle) -> bool {
 		"justify-items" => justify_items;
 		"place-items" => align_items, justify_items;
 		"align-self" => align_self;
+		"vertical-align" => vertical_align;
 		"justify-self" => justify_self;
 		"place-self" => align_self, justify_self;
 		"order" => order;
@@ -237,6 +244,7 @@ fn border(style: &mut Style, name: &str, from: &Style) -> bool {
 
 		if matches!(kind, "" | "color") {
 			style.paint.border_color[side] = from.paint.border_color[side];
+			style.paint.wide_border[side] = from.paint.wide_border[side];
 		}
 	}
 
@@ -246,8 +254,8 @@ fn border(style: &mut Style, name: &str, from: &Style) -> bool {
 /// 見た目だけの値。
 fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 	copy!(paint, from, name, {
-		"background" => background, gradient, background_url;
-		"background-color" => background;
+		"background" => background, wide_background, gradient, background_url;
+		"background-color" => background, wide_background;
 		"background-image" => gradient, background_url;
 		"filter" => filter;
 		"backdrop-filter" | "-webkit-backdrop-filter" => backdrop_filter;

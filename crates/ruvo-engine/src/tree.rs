@@ -10,9 +10,10 @@ use serde_json::Value;
 
 use crate::css::selector::{Element, State};
 use crate::css::sheet::{Declaration, parse_inline};
-use crate::css::style::{ContainerType, Outer, RecentStyles, Style};
+use crate::css::style::{ContainerType, Display, Outer, RecentStyles, Style};
+use crate::css::token::has_container_unit;
 use crate::edit::Editor;
-use crate::layout::LayoutCache;
+use crate::layout::{GridLines, LayoutCache};
 use crate::motion::NodeMotion;
 use crate::overflow::Bounds;
 use crate::selection::Selection;
@@ -108,6 +109,8 @@ pub struct NodeLayout {
 	pub padding: [f32; 4],
 	/// `@container` の条件に使った、中身の大きさ。コンテナでなければ `None`。
 	pub container: Option<Size>,
+	/// Grid の線の位置。並びから外れた子を置くのに使う。
+	pub grid_lines: Option<Rc<GridLines>>,
 	/// `position: sticky` でずらした位置。
 	pub stuck: Option<Stuck>,
 }
@@ -166,6 +169,8 @@ pub struct Tree {
 	/// 今回の更新で `display: none` でなくなったか、新しく加わった要素。新しく加わったものは
 	/// `@container` があるときだけ記録する。自分と中の要素は、値の変化を遷移させない。
 	pub revealed: BTreeSet<NodeId>,
+	/// `style` 属性に `cqw` などの単位を書いた要素が、これまでにあったか。
+	pub has_container_units: bool,
 	pub needs_layout: bool,
 	/// 配置の結果を `layout` で受け取る要素。
 	pub layout_listeners: BTreeSet<NodeId>,
@@ -241,7 +246,9 @@ impl Node {
 
 	/// 外側の段落の一部になりうるかを返す。実際になるかは、親と子孫にもよる。
 	pub fn may_join_run(&self) -> bool {
-		self.tag() == "text" || self.style.layout.outer == Outer::Inline
+		let layout = &self.style.layout;
+
+		self.tag() == "text" || layout.outer == Outer::Inline || layout.display == Display::Contents
 	}
 
 	/// 操作できない指定があるかを返す。
@@ -409,6 +416,8 @@ impl Tree {
 				let layout = (&*element.tag == "svg").then(|| svg::layout_style(text));
 				let (declarations, warnings) = parse_inline(layout.as_deref().unwrap_or(text));
 
+				self.has_container_units |=
+					(declarations.iter()).any(|item| has_container_unit(&item.value));
 				element.inline = declarations;
 				self.warnings.extend(
 					warnings
@@ -648,6 +657,13 @@ impl Tree {
 				"Elements are nested more than {limit} levels, so deeper ones are not shown"
 			));
 		}
+	}
+
+	/// 実際に並べる親を返す。`display: contents` の要素は飛ばす。
+	pub fn box_parent(&self, id: NodeId) -> Option<NodeId> {
+		self.path(id)
+			.skip(1)
+			.find(|id| self.nodes[id].style.layout.display != Display::Contents)
 	}
 
 	/// 子孫も含めて、スタイルを計算し直す印を付ける。

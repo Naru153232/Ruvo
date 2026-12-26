@@ -80,31 +80,57 @@ pub enum TextStep {
 	LineEnd,
 }
 
-/// タブを揃える間隔。空白の幅の何倍かで表す(CSSの `tab-size` の初期値)。
-const TAB_SIZE: f32 = 8.0;
+/// タブを揃える間隔。CSSの `tab-size`。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TabSize {
+	/// 空白の幅の何倍か。
+	Spaces(f32),
+	/// 決まった長さ。
+	Length(f32),
+}
 
-/// 行の始まりから `position` 進んだ所にあるタブの、終わりの位置を返す。
-///
-/// `space` は字間を含まない空白の幅。次の区切りが空白の半分より近ければ、その次の区切りまで進む。
-pub fn tab_end(position: f32, space: f32, letter_spacing: f32) -> f32 {
-	let step = (space + letter_spacing) * TAB_SIZE;
+/// 段落のタブの揃え方。
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Tabs {
+	pub size: TabSize,
+	/// 空白の幅を測る書式。`None` は最初のスパンの書式。
+	pub style: Option<TextStyle>,
+}
 
-	if step <= 0.0 {
-		return position;
+impl Default for TabSize {
+	/// CSSの初期値を返す。
+	fn default() -> Self {
+		Self::Spaces(8.0)
 	}
+}
 
-	let next = ((position / step).floor() + 1.0) * step;
+impl TabSize {
+	/// 行の始まりから `position` 進んだ所にあるタブの、終わりの位置を返す。
+	///
+	/// `space` は字間を含まない空白の幅。次の区切りが空白の半分より近ければ、その次の区切りまで進む。
+	pub fn end(self, position: f32, space: f32, letter_spacing: f32) -> f32 {
+		let step = match self {
+			Self::Spaces(count) => (space + letter_spacing) * count,
+			Self::Length(length) => length,
+		};
 
-	if next - position < space / 2.0 {
-		next + step
-	} else {
-		next
+		if step <= 0.0 {
+			return position;
+		}
+
+		let next = ((position / step).floor() + 1.0) * step;
+
+		if next - position < space / 2.0 {
+			next + step
+		} else {
+			next
+		}
 	}
 }
 
 /// まとめて改行する文字列。空白の扱いはEngineが済ませている。
 ///
-/// タブは [`tab_end`] の位置まで進める。間隔は最初のスパンの書式で決める。
+/// タブは [`TabSize::end`] の位置まで進める。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Paragraph {
 	pub spans: Vec<Span>,
@@ -115,6 +141,7 @@ pub struct Paragraph {
 	pub ellipsis: bool,
 	/// 表示する行数の上限。超える分は切り、`ellipsis` なら末尾を「…」にする。
 	pub max_lines: Option<u32>,
+	pub tabs: Tabs,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -5,6 +5,7 @@ use std::rc::Rc;
 use ruvo_platform::{Color, Transform};
 
 use super::matrix::mix_matrix;
+use crate::css::color_space::mix_oklab;
 use crate::css::style::{Shadow, Style, TransformMix, TransformOp};
 use crate::css::value::Length;
 
@@ -14,7 +15,8 @@ pub enum Value {
 	Number(f32),
 	/// `None` は `auto` や `currentColor`。途中の値は作れない。
 	Length(Option<Length>),
-	Color(Option<Color>),
+	/// 後ろの値は、Oklab で混ぜる書き方で指定したか。
+	Color(Option<Color>, bool),
 	Transform(Vec<TransformOp>),
 	Shadows(Vec<Shadow>),
 }
@@ -28,6 +30,30 @@ pub struct Property {
 
 /// 値の種類ごとに、読み書きの関数を作る。
 macro_rules! property {
+	($name:literal, Color, [$($path:tt)+], [$($wide:tt)+]) => {
+		Property {
+			name: $name,
+			get: |style| Value::Color(style.$($path)+, style.$($wide)+),
+			set: |style, value| {
+				if let Value::Color(value, wide) = value {
+					style.$($path)+ = value;
+					style.$($wide)+ = wide;
+				}
+			},
+		}
+	};
+	($name:literal, some Color, [$($path:tt)+], [$($wide:tt)+]) => {
+		Property {
+			name: $name,
+			get: |style| Value::Color(Some(style.$($path)+), style.$($wide)+),
+			set: |style, value| {
+				if let Value::Color(Some(value), wide) = value {
+					style.$($path)+ = value;
+					style.$($wide)+ = wide;
+				}
+			},
+		}
+	};
 	($name:literal, $kind:ident, $($path:tt)+) => {
 		Property {
 			name: $name,
@@ -58,8 +84,8 @@ pub const PROPERTIES: &[Property] = &[
 	property!("translate", Transform, paint.translate),
 	property!("rotate", Transform, paint.rotate),
 	property!("scale", Transform, paint.scale),
-	property!("background-color", some Color, paint.background),
-	property!("color", some Color, text.font.color),
+	property!("background-color", some Color, [paint.background], [paint.wide_background]),
+	property!("color", some Color, [text.font.color], [text.wide_color]),
 	property!("box-shadow", Shadows, paint.shadows),
 	property!("width", Length, layout.width),
 	property!("height", Length, layout.height),
@@ -88,14 +114,38 @@ pub const PROPERTIES: &[Property] = &[
 	property!("border-right-width", Number, layout.border[1]),
 	property!("border-bottom-width", Number, layout.border[2]),
 	property!("border-left-width", Number, layout.border[3]),
-	property!("border-top-color", Color, paint.border_color[0]),
-	property!("border-right-color", Color, paint.border_color[1]),
-	property!("border-bottom-color", Color, paint.border_color[2]),
-	property!("border-left-color", Color, paint.border_color[3]),
-	property!("border-top-left-radius", some Length, paint.radius[0]),
-	property!("border-top-right-radius", some Length, paint.radius[1]),
-	property!("border-bottom-right-radius", some Length, paint.radius[2]),
-	property!("border-bottom-left-radius", some Length, paint.radius[3]),
+	property!(
+		"border-top-color",
+		Color,
+		[paint.border_color[0]],
+		[paint.wide_border[0]]
+	),
+	property!(
+		"border-right-color",
+		Color,
+		[paint.border_color[1]],
+		[paint.wide_border[1]]
+	),
+	property!(
+		"border-bottom-color",
+		Color,
+		[paint.border_color[2]],
+		[paint.wide_border[2]]
+	),
+	property!(
+		"border-left-color",
+		Color,
+		[paint.border_color[3]],
+		[paint.wide_border[3]]
+	),
+	property!("border-top-left-radius", some Length, paint.radius[0][0]),
+	property!("border-top-left-radius", some Length, paint.radius[0][1]),
+	property!("border-top-right-radius", some Length, paint.radius[1][0]),
+	property!("border-top-right-radius", some Length, paint.radius[1][1]),
+	property!("border-bottom-right-radius", some Length, paint.radius[2][0]),
+	property!("border-bottom-right-radius", some Length, paint.radius[2][1]),
+	property!("border-bottom-left-radius", some Length, paint.radius[3][0]),
+	property!("border-bottom-left-radius", some Length, paint.radius[3][1]),
 	property!("transform-origin", some Length, paint.origin[0]),
 	property!("transform-origin", some Length, paint.origin[1]),
 	property!("font-size", Number, text.font.size),
@@ -130,7 +180,11 @@ pub fn mix(a: &Value, b: &Value, t: f32) -> Option<Value> {
 	Some(match (a, b) {
 		(Value::Number(a), Value::Number(b)) => Value::Number(lerp(*a, *b, t)),
 		(Value::Length(Some(a)), Value::Length(Some(b))) => Value::Length(Some(a.mix(*b, t))),
-		(Value::Color(Some(a)), Value::Color(Some(b))) => Value::Color(Some(mix_color(*a, *b, t))),
+		(Value::Color(Some(a), first), Value::Color(Some(b), last)) => {
+			let wide = *first || *last;
+
+			Value::Color(Some(mix_written(*a, *b, t, wide)), wide)
+		}
 		(Value::Transform(a), Value::Transform(b)) => Value::Transform(mix_transform(a, b, t)),
 		(Value::Shadows(a), Value::Shadows(b)) => Value::Shadows(mix_shadows(a, b, t)),
 		_ => return None,
@@ -153,6 +207,14 @@ pub fn mix_color(a: Color, b: Color, t: f32) -> Color {
 		channel(a.b, b.b),
 		alpha,
 	)
+}
+
+/// 書き方に合わせて色を混ぜる。`wide` なら、ブラウザと同じように Oklab で混ぜる。
+fn mix_written(a: Color, b: Color, t: f32, wide: bool) -> Color {
+	match wide {
+		true => mix_oklab(a, b, t),
+		false => mix_color(a, b, t),
+	}
 }
 
 /// 何も変えない、同じ種類の変形を返す。
@@ -233,6 +295,7 @@ fn mix_shadows(a: &[Shadow], b: &[Shadow], t: f32) -> Vec<Shadow> {
 		blur: 0.0,
 		spread: 0.0,
 		color: Color::TRANSPARENT,
+		wide: false,
 	};
 
 	(0..a.len().max(b.len()))
@@ -244,12 +307,15 @@ fn mix_shadows(a: &[Shadow], b: &[Shadow], t: f32) -> Vec<Shadow> {
 				(None, None) => unreachable!("長い方の範囲だけを調べる"),
 			};
 
+			let wide = from.wide || to.wide;
+
 			Shadow {
 				x: lerp(from.x, to.x, t),
 				y: lerp(from.y, to.y, t),
 				blur: lerp(from.blur, to.blur, t),
 				spread: lerp(from.spread, to.spread, t),
-				color: mix_color(from.color, to.color, t),
+				color: mix_written(from.color, to.color, t, wide),
+				wide,
 			}
 		})
 		.collect()

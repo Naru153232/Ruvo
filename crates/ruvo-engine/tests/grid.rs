@@ -481,3 +481,30 @@ fn invalid_values_are_reported() {
 		assert_eq!(warnings, [(2, &*expected)]);
 	}
 }
+
+/// 絶対配置の子は、`grid-column` と `grid-row` で決まる場所を基準にすることを確認する。
+#[test]
+fn absolute_children_use_the_grid_area() {
+	let root = "position:relative;padding:10px;grid-template-columns:[a] 100px [b] 50px 60px;\
+		grid-template-rows:20px 30px;gap:5px;align-content:start;justify-content:start";
+	let at = |style: &str, extra: &str| {
+		let child = format!("position:absolute;inset:0;{style}");
+
+		place(&format!("{root};{extra}"), &[&child])[0]
+	};
+
+	assert_eq!(
+		at("grid-column:2/3;grid-row:2/3", ""),
+		[115.0, 35.0, 50.0, 30.0]
+	);
+	assert_eq!(
+		at("grid-column:a / b;grid-row:1 / -1", ""),
+		[10.0, 10.0, 100.0, 55.0]
+	);
+	// `auto` の側は、余白の外側の端まで広がる。
+	assert_eq!(at("grid-column:2 / auto", ""), [115.0, 0.0, 285.0, 300.0]);
+	assert_eq!(
+		at("grid-column:1/2;grid-row:1/2", "direction:rtl"),
+		[290.0, 10.0, 100.0, 20.0]
+	);
+}

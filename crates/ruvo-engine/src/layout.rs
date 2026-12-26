@@ -14,6 +14,7 @@ use std::rc::Rc;
 use ruvo_platform::{NodeId, TextSystem, Viewport};
 use serde_json::Value;
 
+pub use self::grid::GridLines;
 use self::intrinsic::Fit;
 use crate::css::style::{ContainerType, Display, LayoutStyle, Position, Style};
 use crate::css::value::Length;

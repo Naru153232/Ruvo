@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use ruvo_platform::{Color, Cursor, Filter, Insets, Point, TextAlign, TextStyle, Transform};
+use ruvo_platform::{
+	Color, Cursor, Filter, Insets, Point, TabSize, Tabs, TextAlign, TextStyle, Transform,
+};
 
 use super::grid::{GridLine, GridStyle};
 use super::motion_lists::MotionLists;
@@ -79,6 +81,7 @@ pub struct LayoutStyle {
 	pub align_items: Align,
 	/// `None` は親の `align-items` に従う。
 	pub align_self: Option<Align>,
+	pub vertical_align: VerticalAlign,
 	/// 列の中での横の揃え方。Gridの子にだけ効く。
 	pub justify_items: Align,
 	pub justify_self: Option<Align>,
@@ -160,6 +163,8 @@ pub enum Display {
 	Block,
 	Flex,
 	Grid,
+	/// 自分の箱を作らず、子を親に直接並べる。
+	Contents,
 	None,
 }
 
@@ -236,11 +241,74 @@ impl Justify {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Align {
+	/// 書字方向の始まり。`wrap-reverse` でも変わらない。
 	Start,
 	End,
+	/// 並びの始まり。`wrap-reverse` では反対側になる。
+	FlexStart,
+	FlexEnd,
+	/// 揃える要素自身の、書字方向の始まり。
+	SelfStart,
+	SelfEnd,
+	/// 画面の左。横の揃え方だけで使う。
+	Left,
+	/// 画面の右。
+	Right,
 	Center,
 	Stretch,
 	Baseline,
+}
+
+impl Align {
+	/// 横の揃え方の左右を、親の書字方向の始まりか終わりに直す。
+	pub fn across(self, rtl: bool) -> Self {
+		match self {
+			Self::Left if rtl => Self::End,
+			Self::Right if rtl => Self::Start,
+			Self::Left => Self::Start,
+			Self::Right => Self::End,
+			other => other,
+		}
+	}
+
+	/// 並びの始まりを `Start`、終わりを `End` として、寄せる側を表し直す。
+	/// `reverse` は逆向きに並べるか、`turned` は揃える要素の書字方向が親と反対か。
+	/// 左右は、[`Self::across`] で先に直しておく。
+	pub fn along(self, reverse: bool, turned: bool) -> Self {
+		let side = match self {
+			Self::SelfStart if turned => Self::End,
+			Self::SelfEnd if turned => Self::Start,
+			Self::SelfStart => Self::Start,
+			Self::SelfEnd => Self::End,
+			other => other,
+		};
+
+		match side {
+			Self::Start if reverse => Self::End,
+			Self::End if reverse => Self::Start,
+			Self::FlexStart => Self::Start,
+			Self::FlexEnd => Self::End,
+			other => other,
+		}
+	}
+}
+
+/// 行の中での縦の揃え方。`vertical-align`。
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum VerticalAlign {
+	#[default]
+	Baseline,
+	/// 基線から持ち上げる長さ。割合は行の高さが基準。
+	Raise(Length),
+	Sub,
+	Super,
+	Middle,
+	TextTop,
+	TextBottom,
+	/// 行の上端。
+	Top,
+	/// 行の下端。
+	Bottom,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -267,17 +335,21 @@ pub enum Overflow {
 pub struct InheritedStyle {
 	/// 色と字形。`line_height` は `line_height_factor` から求めた値も含む。
 	pub font: TextStyle,
+	/// 文字の色を Oklab で混ぜる書き方で指定したか。
+	pub wide_color: bool,
 	/// 単位のない `line-height`。子は自分の文字の大きさに掛け直す。
 	pub line_height_factor: Option<f32>,
 	pub align: TextAlign,
 	/// `direction: rtl`。flex と grid の子、行の端の向きを左右反対にする。
 	pub rtl: bool,
 	pub white_space: WhiteSpace,
+	/// `tab-size`。OSの文字の大きさの倍率は掛けていない。
+	pub tab_size: TabSize,
 	pub cursor: Option<Cursor>,
 	pub hidden: bool,
 	pub no_pointer: bool,
-	/// 文字を選べないようにするか。
-	pub no_select: bool,
+	/// `user-select`。`auto` は親の値に、`contain` は `text` に置き換えてある。
+	pub select: UserSelect,
 	pub vars: Vars,
 	pub scale: TextScale,
 	/// OSの文字サイズの倍率の上限。`None` は上限なし。0 は設定を反映せず、常に 1 倍。
@@ -322,10 +394,11 @@ impl PartialEq for InheritedStyle {
 	fn eq(&self, other: &Self) -> bool {
 		self.has_same_shape(other)
 			&& self.font.color == other.font.color
+			&& self.wide_color == other.wide_color
 			&& self.cursor == other.cursor
 			&& self.hidden == other.hidden
 			&& self.no_pointer == other.no_pointer
-			&& self.no_select == other.no_select
+			&& self.select == other.select
 			&& self.caret_color == other.caret_color
 			&& self.placeholder_color == other.placeholder_color
 			&& (Rc::ptr_eq(&self.vars, &other.vars) || self.vars == other.vars)
@@ -342,11 +415,13 @@ impl InheritedStyle {
 			align,
 			rtl,
 			white_space,
+			tab_size,
 			scale,
 			cursor: _,
 			hidden: _,
 			no_pointer: _,
-			no_select: _,
+			select: _,
+			wide_color: _,
 			vars: _,
 			max_scale,
 			selection_color,
@@ -369,6 +444,7 @@ impl InheritedStyle {
 			&& *align == other.align
 			&& *rtl == other.rtl
 			&& *white_space == other.white_space
+			&& *tab_size == other.tab_size
 			&& *scale == other.scale
 			&& *max_scale == other.max_scale
 			// 段落は、部分ごとの選択の色を作るときに持つ。
@@ -392,15 +468,32 @@ impl InheritedStyle {
 		}
 	}
 
-	/// OSの設定を掛けた、実際に並べる文字の書式を返す。
-	pub fn scaled_font(&self) -> TextStyle {
+	/// OSの設定と上限から、実際に掛ける倍率を返す。
+	fn factor(&self) -> f32 {
 		let scale = self.scale.factor();
-		let scale = match self.max_scale {
+
+		match self.max_scale {
 			// 1 未満の OS の設定も反映しない。
 			Some(0.0) => 1.0,
 			Some(max) => scale.min(max),
 			None => scale,
-		};
+		}
+	}
+
+	/// この書式で始まる段落の、タブの揃え方を返す。
+	pub fn tabs(&self) -> Tabs {
+		Tabs {
+			size: match self.tab_size {
+				TabSize::Length(length) => TabSize::Length(length * self.factor()),
+				size => size,
+			},
+			style: Some(self.scaled_font()),
+		}
+	}
+
+	/// OSの設定を掛けた、実際に並べる文字の書式を返す。
+	pub fn scaled_font(&self) -> TextStyle {
+		let scale = self.factor();
 		let mut font = self.font.clone();
 
 		font.size *= scale;
@@ -409,6 +502,16 @@ impl InheritedStyle {
 
 		font
 	}
+}
+
+/// 文字の選び方。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum UserSelect {
+	#[default]
+	Text,
+	None,
+	/// 一部だけは選べず、要素の文字をまとめて選ぶ。
+	All,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -431,8 +534,11 @@ pub struct PaintStyle {
 	pub backdrop_filter: Vec<Filter>,
 	/// 上、右、下、左の枠線の色。`None` は文字の色。
 	pub border_color: [Option<Color>; 4],
-	/// 左上から時計回り。
-	pub radius: [Length; 4],
+	/// 色を `oklch()` などの Oklab で混ぜる書き方で指定したか。枠線は `border_color` と同じ順。
+	pub wide_background: bool,
+	pub wide_border: [bool; 4],
+	/// 左上から時計回りの、横と縦の半径。
+	pub radius: [[Length; 2]; 4],
 	pub shadows: Vec<Shadow>,
 	pub outline: Option<Outline>,
 	/// 書かれた輪郭の値。描く値の `outline` はここから求める。
@@ -440,6 +546,8 @@ pub struct PaintStyle {
 	pub outline_offset: f32,
 	/// `None` は文字の色。
 	pub outline_color: Option<Color>,
+	/// `user-select: contain`。中から始めた選択を、外へ広げない。
+	pub contains_selection: bool,
 	pub opacity: f32,
 	pub transform: Vec<TransformOp>,
 	/// `translate`、`rotate`、`scale`。`none` は空、指定があれば1つだけ入る。この順で `transform` の外側に掛かる。
@@ -513,6 +621,8 @@ pub struct Shadow {
 	pub blur: f32,
 	pub spread: f32,
 	pub color: Color,
+	/// 色を Oklab で混ぜる書き方で指定したか。
+	pub wide: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -645,6 +755,7 @@ impl Default for LayoutStyle {
 			align_content: Justify::Stretch,
 			align_items: Align::Stretch,
 			align_self: None,
+			vertical_align: VerticalAlign::Baseline,
 			justify_items: Align::Stretch,
 			justify_self: None,
 			grid: None,
@@ -689,12 +800,15 @@ impl Default for PaintStyle {
 			filter: Vec::new(),
 			backdrop_filter: Vec::new(),
 			border_color: [None; 4],
-			radius: [Length::ZERO; 4],
+			wide_background: false,
+			wide_border: [false; 4],
+			radius: [[Length::ZERO; 2]; 4],
 			shadows: Vec::new(),
 			outline: None,
 			outline_line: Line::default(),
 			outline_offset: 0.0,
 			outline_color: None,
+			contains_selection: false,
 			opacity: 1.0,
 			transform: Vec::new(),
 			translate: Vec::new(),

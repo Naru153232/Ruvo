@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use ruvo_platform::{Paragraph, TextAlign, TextStyle, tab_end};
+use ruvo_platform::{Paragraph, TextAlign, TextStyle};
 use unicode_linebreak::{BreakOpportunity, linebreaks};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -145,9 +145,10 @@ impl<'a> Source<'a> {
 			}
 
 			if words.len() < text.len() {
-				let first = self.style(0);
+				let tabs = &self.paragraph.tabs;
+				let first = tabs.style.as_ref().unwrap_or(self.style(0));
 				let space = measure.width(first, " ") - first.letter_spacing;
-				let next = tab_end(position, space, first.letter_spacing);
+				let next = tabs.size.end(position, space, first.letter_spacing);
 
 				parts.push((end..end + 1, next - position));
 				position = next;

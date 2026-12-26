@@ -1,9 +1,9 @@
 //! 文字と、子に継承するプロパティ。
 
-use ruvo_platform::{Color, Cursor, TextAlign};
+use ruvo_platform::{Color, Cursor, TabSize, TextAlign};
 
 use super::apply::{Applied, Context, color, keyword, single};
-use super::style::{Line, Style, WhiteSpace};
+use super::style::{Line, Style, UserSelect, WhiteSpace};
 use super::token::Tok;
 
 const SIZES: &[(&str, f32)] = &[
@@ -57,8 +57,14 @@ fn font(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Optio
 	let done = match name {
 		"color" => single(value)
 			// 文字の色での `currentColor` は親の色を指す。
-			.and_then(|token| super::value::color(token, parent.color))
-			.map(|color| style.text.font.color = color),
+			.and_then(|token| {
+				let color = super::value::color(token, parent.color)?;
+
+				Some((color, super::apply_paint::is_wide(cx.parent, token)))
+			})
+			.map(|(color, wide)| {
+				(style.text.font.color, style.text.wide_color) = (color, wide);
+			}),
 		"font-size" => single(value)
 			.and_then(|token| font_size(token, cx))
 			.map(|size| style.text.font.size = size),
@@ -200,6 +206,17 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			keyword(value, &[("ltr", false), ("rtl", true)]).map(|rtl| style.text.rtl = rtl)
 		}
 		"white-space" => keyword(value, WHITE_SPACE).map(|value| style.text.white_space = value),
+		"tab-size" => single(value)
+			.and_then(|token| match cx.units.number(token) {
+				Some(count) => Some(TabSize::Spaces(count)),
+				None => cx.units.pixels(token).map(TabSize::Length),
+			})
+			.filter(|size| {
+				let (TabSize::Spaces(size) | TabSize::Length(size)) = size;
+
+				*size >= 0.0
+			})
+			.map(|size| style.text.tab_size = size),
 		"cursor" => keyword(value, CURSOR).map(|value| style.text.cursor = value),
 		"visibility" => keyword(
 			value,
@@ -208,15 +225,21 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		.map(|value| style.text.hidden = value),
 		"pointer-events" => keyword(value, &[("auto", false), ("none", true)])
 			.map(|value| style.text.no_pointer = value),
-		// 継承するので、`auto` は親の値に戻す。
 		"user-select" => {
-			let inherited = cx.parent.text.no_select;
+			// 継承するので、`auto` は親の値に戻す。
+			let inherited = cx.parent.text.select;
+			let table = [
+				("auto", (inherited, false)),
+				("text", (UserSelect::Text, false)),
+				("none", (UserSelect::None, false)),
+				("all", (UserSelect::All, false)),
+				("contain", (UserSelect::Text, true)),
+			];
 
-			keyword(
-				value,
-				&[("auto", inherited), ("text", false), ("none", true)],
-			)
-			.map(|value| style.text.no_select = value)
+			keyword(value, &table).map(|(select, contains)| {
+				style.text.select = select;
+				style.paint.contains_selection = contains;
+			})
 		}
 		"line-clamp" | "-webkit-line-clamp" => {
 			line_clamp(value, cx).map(|clamp| style.paint.line_clamp = clamp)

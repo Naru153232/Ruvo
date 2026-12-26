@@ -10,7 +10,7 @@ use super::copy::copy_property;
 use super::media::Facts;
 use super::selector::{Element, Specificity};
 use super::sheet::{ANONYMOUS, Declaration, Keyframes, Rule, Sheet, parse_sheet};
-use super::style::{Display, Style, TextScale};
+use super::style::{Display, LayoutStyle, PaintStyle, Style, TextScale};
 use super::token::{Tok, Vars, expand_vars, has_container_unit, has_keyword};
 use super::value::Units;
 
@@ -500,6 +500,15 @@ fn compute_style<'a>(
 
 	if style.layout.display == Display::None {
 		style.motion = Default::default();
+	}
+
+	// 箱がないので、文字の書式の他は効かない。
+	if style.layout.display == Display::Contents {
+		style.layout = LayoutStyle {
+			display: Display::Contents,
+			..LayoutStyle::default()
+		};
+		style.paint = PaintStyle::default();
 	}
 
 	style

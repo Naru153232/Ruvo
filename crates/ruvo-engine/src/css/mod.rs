@@ -19,7 +19,7 @@ mod apply_motion;
 mod apply_paint;
 pub(crate) mod apply_text;
 pub mod cascade;
-mod color_space;
+pub(crate) mod color_space;
 mod container;
 mod copy;
 pub mod grid;

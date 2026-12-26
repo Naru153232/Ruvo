@@ -332,7 +332,7 @@ impl Restyler<'_> {
 		}
 
 		// `@container` の計算し直しは、初めて見せる値を決める途中なので、遷移させない。
-		if !styled && self.styles.has_containers {
+		if !styled && (self.styles.has_containers || self.tree.has_container_units) {
 			self.tree.revealed.insert(id);
 		}
 

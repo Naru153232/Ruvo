@@ -20,7 +20,7 @@ use crate::css::style::{Display, Style};
 use crate::edit::Editor;
 use crate::hints::is_secure;
 use crate::scroll::Bar;
-use crate::selection::RunKey;
+use crate::selection::{RunKey, selectable_parts};
 use crate::text::Run;
 use crate::tree::{Node, Tree};
 use stacking::{Layer, Stacking};
@@ -251,7 +251,7 @@ impl Painter<'_> {
 		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
 		let mut steps = Vec::new();
 		let mut own = self.stacking.chain(frame.root, id);
-		let is_atomic = self.is_atomic(id, node);
+		let is_atomic = self.is_atomic(id);
 		let waiting = match is_atomic {
 			true => std::mem::take(&mut self.outlines),
 			false => Vec::new(),
@@ -328,8 +328,8 @@ impl Painter<'_> {
 	///
 	/// 範囲を作る要素、位置を指定した要素、flex と grid の子が当たる。ほかの要素の輪郭は、これらの
 	/// 祖先の中身の後に描くので、後に続く兄弟にも隠れない。
-	fn is_atomic(&self, id: NodeId, node: &Node) -> bool {
-		let parent = node.parent.and_then(|parent| self.tree.get(parent));
+	fn is_atomic(&self, id: NodeId) -> bool {
+		let parent = (self.tree.box_parent(id)).and_then(|parent| self.tree.get(parent));
 
 		self.stacking.is_layer(id)
 			|| parent.is_some_and(|parent| {
@@ -602,8 +602,10 @@ impl Painter<'_> {
 						continue;
 					}
 
-					for part in layout.selection(piece) {
-						self.fill(part.offset(at.x, at.y).into(), color.unwrap_or(SELECTION));
+					for piece in selectable_parts(self.tree, run, piece) {
+						for part in layout.selection(piece) {
+							self.fill(part.offset(at.x, at.y).into(), color.unwrap_or(SELECTION));
+						}
 					}
 				}
 			}

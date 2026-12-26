@@ -17,9 +17,7 @@ use parley::{
 	Language, Layout, LayoutContext, LineHeight, TextStyle as ParleyStyle, TextWrapMode,
 	WhiteSpaceCollapse,
 };
-use ruvo_platform::{
-	Color, Paragraph, Span, TextAlign, TextLayout, TextStyle, TextSystem, tab_end,
-};
+use ruvo_platform::{Color, Paragraph, Span, TextAlign, TextLayout, TextStyle, TextSystem};
 
 use result::{Cut, ELLIPSIS, ParleyLayout, advances, visible_end};
 
@@ -142,16 +140,22 @@ impl ParleyText {
 		let Some(first) = paragraph.spans.first().filter(|_| !offsets.is_empty()) else {
 			return layout;
 		};
+		let style = paragraph
+			.tabs
+			.style
+			.as_ref()
+			.unwrap_or(&first.style)
+			.clone();
+		let letter_spacing = style.letter_spacing;
 		let mut space = paragraph.clone();
 
 		space.spans = vec![Span {
 			text: " ".to_owned(),
-			style: first.style.clone(),
+			style,
 		}];
 		let mut blank = self.shape(&space, &[]);
 
 		blank.break_all_lines(None);
-		let letter_spacing = first.style.letter_spacing;
 		let space = blank.full_width() - letter_spacing;
 		let mut tabs = vec![0.0; offsets.len()];
 		// 折り返さなければ、行の分け方はタブの幅で変わらない。
@@ -163,7 +167,7 @@ impl ParleyText {
 		for _ in 0..passes {
 			layout.break_all_lines(width);
 			let next = tab_widths(&layout, &offsets, &tabs, |position| {
-				tab_end(position, space, letter_spacing)
+				(paragraph.tabs.size).end(position, space, letter_spacing)
 			});
 			let is_settled = (next.iter().zip(&tabs)).all(|(new, old)| (new - old).abs() < 0.01);
 

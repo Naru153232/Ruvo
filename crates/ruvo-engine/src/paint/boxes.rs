@@ -15,9 +15,9 @@ const FAR: f32 = 1e6;
 
 /// 角丸の半径を、辺に収まるように縮めて返す。
 pub(crate) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
-	let radii = style.paint.radius.map(|radius| Size {
-		width: radius.resolve(rect.width).max(0.0),
-		height: radius.resolve(rect.height).max(0.0),
+	let radii = style.paint.radius.map(|[across, down]| Size {
+		width: across.resolve(rect.width).max(0.0),
+		height: down.resolve(rect.height).max(0.0),
 	});
 
 	RoundedRect { rect, radii }.fitted()

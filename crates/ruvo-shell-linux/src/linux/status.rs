@@ -158,5 +158,6 @@ fn paragraph(message: &str) -> Paragraph {
 		wrap: true,
 		ellipsis: false,
 		max_lines: None,
+		tabs: ruvo_platform::Tabs::default(),
 	}
 }

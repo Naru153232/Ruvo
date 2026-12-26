@@ -32,8 +32,10 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 	let done = match name {
 		"background" => background(style, value, cx),
 		"background-color" => single(value)
-			.and_then(|token| color(style, token))
-			.map(|value| style.paint.background = value),
+			.and_then(|token| Some((color(style, token)?, is_wide(style, token))))
+			.map(|(value, wide)| {
+				(style.paint.background, style.paint.wide_background) = (value, wide);
+			}),
 		"background-image" => match value {
 			[token] if token.is("none") => Some((None, None)),
 			[token] => match url(token) {
@@ -95,6 +97,7 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 /// `background` の省略形を読む。色、グラデーション、`url()` に対応する。
 fn background(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
 	let (mut fill, mut image, mut link) = (Color::TRANSPARENT, None, None);
+	let mut wide = false;
 
 	for token in value {
 		if token.is("none") {
@@ -107,12 +110,13 @@ fn background(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> 
 		}
 
 		match color(style, token) {
-			Some(value) => fill = value,
+			Some(value) => (fill, wide) = (value, is_wide(style, token)),
 			None => image = Some(gradient(style, token, cx)?),
 		}
 	}
 
 	style.paint.background = fill;
+	style.paint.wide_background = wide;
 	style.paint.gradient = image;
 	style.paint.background_url = link;
 	(!value.is_empty()).then_some(())
@@ -363,9 +367,15 @@ fn border(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Opt
 			.iter()
 			.position(|name| corner.strip_suffix('-') == Some(name))
 		{
-			Some(corner) => single(value)
-				.and_then(|token| cx.positive(token))
-				.map(|radius| style.paint.radius[corner] = radius),
+			Some(corner) => match value {
+				[both] => cx.positive(both).map(|radius| [radius; 2]),
+				[across, down] => cx
+					.positive(across)
+					.zip(cx.positive(down))
+					.map(<[_; 2]>::from),
+				_ => None,
+			}
+			.map(|radius| style.paint.radius[corner] = radius),
 			None if corner.is_empty() => corners(value, cx).map(|all| style.paint.radius = all),
 			None => return None,
 		};
@@ -381,10 +391,14 @@ fn border(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Opt
 				style.layout.set_border(side, |line| line.width = all[side]);
 			}
 		}),
-		"color" => four(value, |token| color(style, token)).map(|all| {
-			sides
-				.iter()
-				.for_each(|s| style.paint.border_color[*s] = Some(all[*s]));
+		"color" => four(value, |token| {
+			Some((color(style, token)?, is_wide(style, token)))
+		})
+		.map(|all| {
+			for side in sides {
+				style.paint.border_color[side] = Some(all[side].0);
+				style.paint.wide_border[side] = all[side].1;
+			}
 		}),
 		// 線の種類は実線だけを描く。
 		"style" => four(value, line_visible).map(|all| {
@@ -411,9 +425,25 @@ pub(super) fn border_part(part: &str) -> Option<(Vec<usize>, &str)> {
 	})
 }
 
-/// 角丸の半径を、左上から時計回りに読む。縦横で違う半径には対応しない。
-fn corners(value: &[Tok], cx: &Context<'_>) -> Option<[Length; 4]> {
-	four(value, |token| cx.positive(token))
+/// 角丸の半径を、左上から時計回りに読む。`/` の後は縦の半径。
+fn corners(value: &[Tok], cx: &Context<'_>) -> Option<[[Length; 2]; 4]> {
+	let read = |part: &[Tok]| four(part, |token| cx.positive(token));
+	let mut parts = value.split(|token| *token == Tok::Delim('/'));
+	let across = read(parts.next()?)?;
+	let down = match parts.next() {
+		Some(part) => read(part)?,
+		None => across,
+	};
+
+	(parts.next().is_none()).then(|| std::array::from_fn(|corner| [across[corner], down[corner]]))
+}
+
+/// 途中の値を Oklab で混ぜる書き方の色かを返す。`currentColor` は文字の色の書き方に従う。
+pub(super) fn is_wide(style: &Style, token: &Tok) -> bool {
+	match token.is("currentcolor") {
+		true => style.text.wide_color,
+		false => color_space::oklab_mixed(token).is_some(),
+	}
 }
 
 /// 線の種類を、描くかどうかにする。
@@ -433,6 +463,7 @@ fn border_shorthand(
 	cx: &Context<'_>,
 ) -> Option<()> {
 	let (mut line, mut paint) = (Line::default(), None);
+	let mut wide = style.text.wide_color;
 
 	for token in value {
 		if let Some(visible) = line_visible(token) {
@@ -441,12 +472,14 @@ fn border_shorthand(
 			line.width = value;
 		} else {
 			paint = Some(color(style, token)?);
+			wide = is_wide(style, token);
 		}
 	}
 
 	for side in sides {
 		style.layout.set_border(*side, |old| *old = line);
 		style.paint.border_color[*side] = paint;
+		style.paint.wide_border[*side] = wide;
 	}
 
 	(!value.is_empty()).then_some(())
@@ -462,12 +495,15 @@ fn shadows(style: &Style, value: &[Tok], cx: &Context<'_>) -> Option<Vec<Shadow>
 		.split(|token| *token == Tok::Comma)
 		.map(|part| {
 			let mut lengths = Vec::new();
-			let mut paint = style.color();
+			let (mut paint, mut wide) = (style.color(), style.text.wide_color);
 
 			for token in part {
 				match cx.units.pixels(token) {
 					Some(length) => lengths.push(length),
-					None => paint = color(style, token)?,
+					None => {
+						paint = color(style, token)?;
+						wide = is_wide(style, token);
+					}
 				}
 			}
 
@@ -479,6 +515,7 @@ fn shadows(style: &Style, value: &[Tok], cx: &Context<'_>) -> Option<Vec<Shadow>
 				blur: at(2),
 				spread: at(3),
 				color: paint,
+				wide,
 			})
 		})
 		.collect()

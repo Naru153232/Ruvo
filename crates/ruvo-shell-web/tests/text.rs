@@ -50,6 +50,7 @@ fn paragraph(texts: &[&str]) -> Paragraph {
 		wrap: true,
 		ellipsis: false,
 		max_lines: None,
+		tabs: ruvo_platform::Tabs::default(),
 	}
 }
 
@@ -242,9 +243,9 @@ fn tabs_reach_the_next_stop() {
 
 	assert_eq!(placed.size().width, 125.0);
 	// 次の区切りが空白の半分より近ければ、その次まで進む。
-	assert_eq!(ruvo_platform::tab_end(39.0, 5.0, 0.0), 80.0);
-	assert_eq!(ruvo_platform::tab_end(35.0, 5.0, 0.0), 40.0);
-	assert_eq!(ruvo_platform::tab_end(0.0, 5.0, 1.0), 48.0);
+	assert_eq!(ruvo_platform::TabSize::default().end(39.0, 5.0, 0.0), 80.0);
+	assert_eq!(ruvo_platform::TabSize::default().end(35.0, 5.0, 0.0), 40.0);
+	assert_eq!(ruvo_platform::TabSize::default().end(0.0, 5.0, 1.0), 48.0);
 
 	let wrapped = layout(&paragraph(&["aaaa bb\tcc"]), Some(48.0));
 
