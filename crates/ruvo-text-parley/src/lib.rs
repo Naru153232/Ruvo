@@ -4,18 +4,17 @@
 //! fontconfig、WindowsではDirectWriteの一覧から探す。[`TextSystem::register_font`] で足した
 //! フォントは、名前で選べるほか、OSのフォントにない文字を表示する候補にもなる。
 
-use ruvo_platform::msg;
+mod fonts;
 mod result;
 
 use std::borrow::Cow;
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use parley::fontique::{Blob, Script};
 use parley::{
-	Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, GenericFamily,
-	Language, Layout, LayoutContext, LineHeight, TextStyle as ParleyStyle, TextWrapMode,
-	WhiteSpaceCollapse,
+	Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, Language, Layout,
+	LayoutContext, LineHeight, TextStyle as ParleyStyle, TextWrapMode, WhiteSpaceCollapse,
 };
 use ruvo_platform::{
 	Color, Paragraph, Span, TextAlign, TextLayout, TextStyle, TextSystem, tab_end,
@@ -26,14 +25,10 @@ use result::{Cut, ELLIPSIS, ParleyLayout, advances, visible_end};
 /// 折り返しとタブの幅は互いに影響するので、決まるまで配置し直す。その回数の上限。
 const MAX_TAB_PASSES: usize = 8;
 
-/// 足したフォントを、OSのフォントにない文字の候補にする文字体系。
-const FALLBACK_SCRIPTS: [&[u8; 4]; 8] = [
-	b"Latn", b"Hira", b"Kana", b"Hani", b"Hang", b"Cyrl", b"Grek", b"Zyyy",
-];
-
 /// フォントの一覧と、配置に使う作業領域。
 pub struct ParleyText {
 	fonts: FontContext,
+	registered: Vec<fonts::Registered>,
 	context: LayoutContext<Color>,
 	/// 漢字の字形を選ぶ言語。
 	language: Option<Language>,
@@ -51,6 +46,7 @@ impl ParleyText {
 	pub fn new() -> Self {
 		Self {
 			fonts: FontContext::new(),
+			registered: Vec::new(),
 			context: LayoutContext::new(),
 			language: None,
 		}
@@ -415,32 +411,21 @@ impl TextSystem for ParleyText {
 
 	/// フォントを足し、書体の名前を返す。
 	fn register_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
-		let collection = &mut self.fonts.collection;
-		let added = collection.register_fonts(Blob::from(bytes), None);
+		self.register(0, Arc::new(bytes))
+	}
 
-		if added.is_empty() {
-			return Err(msg!("font.unreadable").to_owned());
-		}
+	/// Engine から渡された素材の中身を複製せずに登録する。
+	fn register_font_asset(
+		&mut self,
+		key: u32,
+		bytes: Arc<Vec<u8>>,
+	) -> Result<Vec<String>, String> {
+		self.register(key, bytes)
+	}
 
-		let families: Vec<_> = added.iter().map(|(family, _)| *family).collect();
-
-		for script in FALLBACK_SCRIPTS {
-			let script = Script::from_bytes(*script);
-
-			collection.append_fallbacks(script, families.iter().copied());
-		}
-
-		for generic in [GenericFamily::SansSerif, GenericFamily::SystemUi] {
-			collection.append_generic_families(generic, families.iter().copied());
-		}
-
-		let mut names = Vec::new();
-
-		for family in families {
-			names.extend(collection.family_name(family).map(str::to_owned));
-		}
-
-		Ok(names)
+	/// 書体の削除で同名の別の太さやホスト用の書体が失われないようにする。
+	fn release_font_assets(&mut self, keys: &[u32]) {
+		self.release(keys);
 	}
 
 	/// 読み込んだフォントファイルのうち、使っていないものを手放す。

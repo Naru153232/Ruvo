@@ -149,6 +149,9 @@ pub struct Update {
 	/// 空なら、`removed` のもの以外は前のままにする。
 	#[serde(default)]
 	pub styles: Vec<Style>,
+	/// 全件を送る接続・再接続時だけ true。省略時は以前の CLI と同じく差分として扱う。
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub full_assets: bool,
 	/// `import` された画像とフォント。
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub assets: Vec<Asset>,

@@ -27,6 +27,7 @@ fn hello_carries_protocol_token_and_platform() {
 fn update_is_flat_and_omits_a_missing_map() {
 	let message = ServerMessage::Update(Update {
 		reset_state: false,
+		full_assets: false,
 		rev: 3,
 		entry: "src/main.tsx".into(),
 		modules: vec![Module {
@@ -73,6 +74,21 @@ fn update_lists_default_to_empty() {
 
 	assert!(update.modules.is_empty() && update.styles.is_empty() && update.removed.is_empty());
 	assert!(update.assets.is_empty());
+	assert!(!update.full_assets);
+}
+
+/// 素材がすべてなくなった場合も、全件送信の印を伝える。
+#[test]
+fn full_update_can_remove_every_asset() {
+	let message = ServerMessage::Update(Update {
+		full_assets: true,
+		..Update::default()
+	});
+
+	assert_eq!(
+		ServerMessage::from_json(&message.to_json()).unwrap(),
+		message
+	);
 }
 
 /// 壊れたアセットを、空として扱わずに断ることを確認する。

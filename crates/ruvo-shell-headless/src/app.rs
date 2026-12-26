@@ -205,6 +205,7 @@ mod tests {
 			entry: "timer.ts".into(),
 			rev: 1,
 			reset_state: false,
+			full_assets: false,
 			modules: vec![Module {
 				id: "timer.ts".into(),
 				code: "setTimeout(() => {}, 25);".into(),
