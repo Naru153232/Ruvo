@@ -6,9 +6,6 @@
 // 配布版ではコンソールのウィンドウを出さない。開発版は、記録を起動した端末に表示する。
 #![cfg_attr(not(feature = "development"), windows_subsystem = "windows")]
 
-#[cfg(not(target_os = "windows"))]
-use ruvo_platform::msg;
-
 #[cfg(windows)]
 mod win32;
 
@@ -21,6 +18,6 @@ fn main() -> std::process::ExitCode {
 /// Windows 以外では動かせないことを伝える。ワークスペース全体のビルドを通すために置いている。
 #[cfg(not(windows))]
 fn main() {
-	eprintln!("{}", msg!("build.windows_only"));
+	eprintln!("Build ruvo-shell-windows for Windows. See README.md");
 	std::process::exit(1);
 }

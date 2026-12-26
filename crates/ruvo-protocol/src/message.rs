@@ -161,11 +161,6 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
 		"require({}) cannot be resolved. Pass a string literal to require",
 		"require({}) を解決できません。require には文字列をそのまま書いてください",
 	),
-	(
-		"build.windows_only",
-		"Build ruvo-shell-windows for Windows. See README.md",
-		"ruvo-shell-windows は Windows 向けにビルドしてください。詳しくは README.md を参照",
-	),
 	("camera.cancel", "Cancel", "キャンセル"),
 	("camera.shoot", "Capture", "撮影"),
 	(
