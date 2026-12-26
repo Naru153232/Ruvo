@@ -3,13 +3,13 @@
 use super::{HOSTS, JavaServices, LAST_ID, metrics, write_log};
 use crate::host::Host;
 use jni::errors::{Error, Result};
+#[cfg(feature = "development")]
+use jni::jni_sig;
 #[cfg(not(feature = "development"))]
 use jni::objects::JByteArray;
 use jni::objects::{JClass, JFloatArray, JObject, JString};
 use jni::sys::{jboolean, jlong};
-use jni::{Env, EnvUnowned, jni_mangle};
-#[cfg(feature = "development")]
-use jni::{jni_sig, jni_str};
+use jni::{Env, EnvUnowned, jni_mangle, jni_str};
 use ruvo_platform::{LogLevel, msg};
 use std::cell::RefCell;
 use std::rc::Rc;
