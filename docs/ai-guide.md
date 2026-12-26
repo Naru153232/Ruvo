@@ -58,6 +58,7 @@ export default function App(): JSXElement {
 | 部品 | 主な props |
 |---|---|
 | `View` `Text` `Button` | `onPress`。`Button` は `title` `color` でもよい |
+| `Markdown` | `source`（または子の文字列） `onLinkPress(href)` `resolveImage(src)` `renderCode` `renderHeading` `copyable` `highlight`。説明文や記事は、部品を並べずに Markdown で書ける |
 | `Pressable` | `style` と `children` に `({ pressed, hovered, focused }) => ...` を書ける |
 | `PanResponder` | `PanResponder.create({ onMoveShouldSetPanResponder, onPanResponderMove, onPanResponderRelease }).panHandlers` を `View` に渡す。第2引数に `dx` `dy` `vx` `vy` |
 | `Text`(追加) | `numberOfLines` `ellipsizeMode` `selectable` `selectionColor` `allowFontScaling` `maxFontSizeMultiplier` |
