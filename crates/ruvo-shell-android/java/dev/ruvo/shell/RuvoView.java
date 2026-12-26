@@ -217,6 +217,8 @@ final class RuvoView extends SurfaceView
 	private final Service[] services;
 	/** センサーと端末の状態。使わないアプリでは null。 */
 	private final Service device;
+	/** 写真の選択と保存。使わないアプリでは null。 */
+	private final Service photos;
 	private final Media media;
 	private final Overlays overlays;
 	private final Accessibility accessibility;
@@ -273,6 +275,7 @@ final class RuvoView extends SurfaceView
 			DeviceFeatures.appNative(this, context, handler),
 		};
 		device = DeviceFeatures.device(this, context, handler);
+		photos = DeviceFeatures.photos(this, context, handler);
 		media = DeviceFeatures.media(this, context, handler);
 		overlays = media == null ? null : DeviceFeatures.overlays(this, context, media);
 		accessibility = new Accessibility(this);
@@ -360,6 +363,10 @@ final class RuvoView extends SurfaceView
 		}
 
 		fold.close();
+
+		if (photos != null) {
+			photos.close();
+		}
 
 		if (device != null) {
 			device.close();
@@ -867,11 +874,19 @@ final class RuvoView extends SurfaceView
 
 		String names = code == null || finished ? "[]" : code.modules();
 
-		if (device == null || finished) {
-			return names;
+		StringBuilder own = new StringBuilder();
+
+		if (device != null && !finished) {
+			own.append("\"motion\",\"system\"");
 		}
 
-		String own = "\"motion\",\"system\"";
+		if (photos != null && !finished) {
+			own.append(own.length() == 0 ? "\"photos\"" : ",\"photos\"");
+		}
+
+		if (own.length() == 0) {
+			return names;
+		}
 
 		return names.length() <= 2 ? "[" + own + "]" : "[" + own + "," + names.substring(1);
 	}
@@ -889,7 +904,7 @@ final class RuvoView extends SurfaceView
 	/** 種類ごとの窓口に渡す。内容は記録しない。 */
 	@Override
 	public boolean startService(int kind, long token, String request) {
-		boolean own = kind == services.length - 1 && device != null;
+		boolean own = kind == services.length - 1 && (device != null || photos != null);
 
 		if (kind < 0 || kind >= services.length || (services[kind] == null && !own) || finished) {
 			return false;
@@ -904,6 +919,15 @@ final class RuvoView extends SurfaceView
 				return device.start(token, body);
 			}
 
+			if (kind == services.length - 1 && photos != null
+					&& "photos".equals(body.optString("module"))) {
+				return photos.start(token, body);
+			}
+
+			if (services[kind] == null) {
+				return false;
+			}
+
 			return services[kind].start(token, body);
 		} catch (org.json.JSONException invalid) {
 			return false;
@@ -913,6 +937,10 @@ final class RuvoView extends SurfaceView
 	/** 番号は全種類で重ならないので、すべての窓口に取り消しを伝える。 */
 	@Override
 	public void cancelService(long token) {
+		if (photos != null) {
+			photos.cancel(token);
+		}
+
 		for (Service service : services) {
 			if (service != null) {
 				service.cancel(token);
@@ -922,6 +950,10 @@ final class RuvoView extends SurfaceView
 
 	/** 開いた画面の閉じた通知を、依頼した窓口に渡す。 */
 	boolean serviceScreenClosed(int request, int result, android.content.Intent data) {
+		if (photos != null && !finished && photos.receive(request, result, data)) {
+			return true;
+		}
+
 		for (Service service : services) {
 			if (service != null && !finished && service.receive(request, result, data)) {
 				return true;

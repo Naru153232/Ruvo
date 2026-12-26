@@ -308,6 +308,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/photos.ts"),
 	),
 	(
+		"ruvo/photos-web",
+		"photos-web.ts",
+		include_str!("../../../packages/ruvo/src/photos-web.ts"),
+	),
+	(
 		"ruvo/motion",
 		"motion.ts",
 		include_str!("../../../packages/ruvo/src/motion.ts"),

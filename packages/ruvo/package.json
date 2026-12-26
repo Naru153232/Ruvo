@@ -136,6 +136,7 @@
 		"./contacts": "./src/contacts.ts",
 		"./calendar": "./src/calendar.ts",
 		"./photos": "./src/photos.ts",
+		"./photos-web": "./src/photos-web.ts",
 		"./motion": "./src/motion.ts",
 		"./live-activities": "./src/live-activities.ts",
 		"./purchases": "./src/purchases.ts",

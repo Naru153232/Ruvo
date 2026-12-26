@@ -290,6 +290,7 @@ impl Driver for Android {
 				audio: features.audio,
 				video: features.video,
 				native: features.native.app,
+				photos: features.native.photos,
 				device: features.native.motion || features.native.system,
 			},
 		)?)

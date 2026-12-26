@@ -219,6 +219,9 @@ pub(crate) fn modules(own: &[&'static str]) -> &'static [&'static str] {
 		names.push(background::MODULE);
 		names.push(system::MODULE);
 
+		#[cfg(feature = "photos")]
+		names.push(crate::photos::MODULE);
+
 		if let Some(library) = library() {
 			// SAFETY: C++ は解放しない、NUL で終わる文字列を返す。
 			let listed = unsafe { CStr::from_ptr((library.modules)()) };
@@ -239,6 +242,11 @@ pub(crate) fn modules(own: &[&'static str]) -> &'static [&'static str] {
 
 /// 画面のスレッドの外で処理する機能か。違うものはホストが処理する。
 pub(crate) fn owns(call: &NativeCall) -> bool {
+	#[cfg(feature = "photos")]
+	if call.module == crate::photos::MODULE {
+		return true;
+	}
+
 	call.module == background::MODULE
 		|| call.module == system::MODULE
 		|| call.module.starts_with(PREFIX)
@@ -253,6 +261,12 @@ pub(crate) fn start(token: u64, call: NativeCall) {
 
 	if call.module == system::MODULE {
 		system::start(token, call);
+		return;
+	}
+
+	#[cfg(feature = "photos")]
+	if call.module == crate::photos::MODULE {
+		crate::photos::start(token, call);
 		return;
 	}
 
