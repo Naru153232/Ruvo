@@ -28,6 +28,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/app.ts"),
 	),
 	(
+		"ruvo/native-event",
+		"native-event.ts",
+		include_str!("../../../packages/ruvo/src/native-event.ts"),
+	),
+	(
+		"ruvo/responder",
+		"responder.ts",
+		include_str!("../../../packages/ruvo/src/responder.ts"),
+	),
+	(
 		"ruvo/history",
 		"history.ts",
 		include_str!("../../../packages/ruvo/src/history.ts"),
