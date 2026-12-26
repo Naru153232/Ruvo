@@ -51,12 +51,6 @@ pub struct Scripts {
 
 /// 共通の土台を評価する。
 pub fn start(js: &mut impl JsEngine) -> Result<(), ScriptError> {
-	// 共通の JS が出す文を、端末の言語で渡す。
-	let messages: serde_json::Map<String, Value> = message::MESSAGES
-		.iter()
-		.filter(|entry| entry.0.starts_with("js."))
-		.map(|entry| (entry.0.to_owned(), message::text(entry.0).into()))
-		.collect();
 	let runtime = concat!(
 		"(() => {\n",
 		include_str!("bootstrap.js"),
@@ -65,10 +59,20 @@ pub fn start(js: &mut impl JsEngine) -> Result<(), ScriptError> {
 		"installRuvoRuntime(developmentModules);\n})();"
 	);
 
-	let messages = Value::Object(messages);
-	let source = format!("globalThis.__ruvoMessages = {messages};\n{runtime}");
+	js.eval("ruvo:bootstrap", runtime)?;
+	send_messages(js)
+}
 
-	js.eval("ruvo:bootstrap", &source)
+/// 共通の JS が出す文を、端末の言語で渡す。配布版の起動でも呼ぶ。
+pub(crate) fn send_messages(js: &mut impl JsEngine) -> Result<(), ScriptError> {
+	let messages: serde_json::Map<String, Value> = message::MESSAGES
+		.iter()
+		.filter(|entry| entry.0.starts_with("js."))
+		.map(|entry| (entry.0.to_owned(), message::text(entry.0).into()))
+		.collect();
+
+	js.call("messages", &Value::Object(messages).to_string())
+		.map(drop)
 }
 
 /// 土台の関数を呼ぶ。土台は例外を外へ出さないので、失敗はJSエンジン自体の問題を表す。

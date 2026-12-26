@@ -122,6 +122,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		engine.apply_assets(resources.assets, &[]);
 		engine.apply_styles(resources.styles, &[]);
+		script::send_messages(&mut engine.js)?;
 		let started = engine.js.call("start", "")?;
 
 		if let Some(error) = engine.collect(false).into_iter().next() {
