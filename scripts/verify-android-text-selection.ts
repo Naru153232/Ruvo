@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const shell = fileURLToPath(new URL("../crates/ruvo-shell-android/", import.meta.url));
 const native = read("java/dev/ruvo/shell/Native.java");
 const handles = read("java/dev/ruvo/shell/SelectionHandles.java");
-const bridge = read("src/bridge.rs");
+const bridge = read("src/bridge/accessibility.rs");
 const platform = read("src/platform.rs");
 const output = read("src/output.rs");
 
