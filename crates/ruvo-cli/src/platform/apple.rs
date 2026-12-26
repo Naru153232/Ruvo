@@ -152,12 +152,65 @@ pub(super) fn package(
 	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos, device)?;
 	super::apple_native::add(source, data, &app, &plist, macos, device)?;
 	super::apple_widgets::add(source, data, &app, &plist, macos, device)?;
+	// iOS シミュレーター用は、キーチェーンの保存先をアプリごとに分ける。
+	if !macos && !device {
+		identify(&app.join("ruvo-shell-ios"), data.identifier)?;
+	}
+
 	sign(&app)
+}
+
+/// 実行ファイルに埋め込んだ開発用の権限を、アプリの識別子のものに置き換える。署名より前に行う。
+fn identify(executable: &Path, identifier: &str) -> Result<()> {
+	let entitlements = |identifier: &str| {
+		ruvo_protocol::simulator_entitlements(identifier)
+			.with_context(|| format!("The app identifier is too long: {identifier}"))
+	};
+	let (from, to) = (entitlements("dev.ruvo.shell")?, entitlements(identifier)?);
+	let mut bytes = fs::read(executable).context("There is no built executable")?;
+	// CPU ごとの複数の中身を持つ実行ファイルにも備えて、すべて置き換える。
+	let found: Vec<usize> = bytes
+		.windows(from.len())
+		.enumerate()
+		.filter_map(|(start, window)| (window == from).then_some(start))
+		.collect();
+
+	ensure!(
+		!found.is_empty(),
+		"The iOS Simulator host has no entitlements to replace"
+	);
+
+	for start in found {
+		bytes[start..start + to.len()].copy_from_slice(&to);
+	}
+
+	fs::write(executable, bytes).context("Cannot write the executable")?;
+	Ok(())
 }
 
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// 埋め込みの権限は、長さを変えずにアプリの識別子へ置き換える。なければ失敗にする。
+	#[test]
+	fn identifies_the_simulator_executable() {
+		let dir = tempfile::tempdir().unwrap();
+		let path = dir.path().join("host");
+		let embed = |identifier| {
+			let mut bytes = b"before".to_vec();
+
+			bytes.extend(ruvo_protocol::simulator_entitlements(identifier).unwrap());
+			bytes.extend(b"after");
+			bytes
+		};
+
+		fs::write(&path, embed("dev.ruvo.shell")).unwrap();
+		identify(&path, "com.example.app").unwrap();
+		assert_eq!(fs::read(&path).unwrap(), embed("com.example.app"));
+		assert!(identify(&path, "com.example.other").is_err());
+		assert!(identify(&path, &"a".repeat(2000)).is_err());
+	}
 
 	/// カメラか位置を使う iOS と macOS の配布版だけに、利用目的の文を足す。
 	#[test]

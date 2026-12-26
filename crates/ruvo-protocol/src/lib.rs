@@ -39,6 +39,29 @@ pub const NATIVE_LIBRARY: &str = if cfg!(windows) {
 /// 同じ開発ホストを使うプロジェクトを区別する値。実際のパスは端末へ送らない。
 pub const STORAGE_SCOPE_ENV: &str = "RUVO_STORAGE_SCOPE";
 
+/// iOS シミュレーターのホストが、埋め込みの権限を書き換えられるように固定する長さ。
+pub const SIMULATOR_ENTITLEMENTS_LENGTH: usize = 1024;
+
+/// iOS シミュレーターのホストに埋め込む権限。キーチェーンはアプリの識別子がないと使えない。
+///
+/// CLI は同梱版を作るとき、実行ファイルの中のこの並びを同じ長さのまま置き換える。
+/// 識別子が長すぎて固定の長さに収まらなければ `None`。
+pub fn simulator_entitlements(identifier: &str) -> Option<Vec<u8>> {
+	let mut plist = format!(
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\
+		 <key>application-identifier</key><string>{identifier}</string></dict></plist>\n"
+	)
+	.into_bytes();
+
+	if plist.len() > SIMULATOR_ENTITLEMENTS_LENGTH {
+		return None;
+	}
+
+	// 閉じタグの後の空白は、plist の内容を変えない。
+	plist.resize(SIMULATOR_ENTITLEMENTS_LENGTH, b' ');
+	Some(plist)
+}
+
 /// アセットを `import` した値の先頭に付く文字。例: `ruvo-asset:src/logo.png`。
 pub const ASSET_PREFIX: &str = "ruvo-asset:";
 

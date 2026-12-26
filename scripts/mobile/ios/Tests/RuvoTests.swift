@@ -292,6 +292,55 @@ final class RuvoTests: XCTestCase {
 		visible(app.buttons["写真を撮る"])
 	}
 
+	/// ボタンを押し、結果の文字が出ることを確かめる。
+	private func press(_ app: XCUIApplication, _ button: String, _ result: String) {
+		app.buttons[button].tap()
+		visible(app.staticTexts[result])
+	}
+
+	/// 同梱版で架空の値を保存し、再起動後の読み出しと削除を確かめる。
+	func testSecrets() {
+		let app = openSample("secrets")
+		visible(app.staticTexts["使えます"])
+		press(app, "削除する", "削除しました")
+		press(app, "読み出す", "値はありません")
+		press(app, "保存する", "保存しました")
+		press(app, "読み出す", "値が一致しました")
+		app.terminate()
+		app.launch()
+		press(app, "読み出す", "値が一致しました")
+		press(app, "削除する", "削除しました")
+		press(app, "読み出す", "値はありません")
+	}
+
+	/// CLI が起動した開発版を前面に出す。起動し直すと接続先が失われる。
+	private func openDevelopment() -> XCUIApplication {
+		continueAfterFailure = false
+		let app = XCUIApplication(bundleIdentifier: "dev.ruvo.shell")
+		XCTAssertTrue(app.wait(for: .runningForeground, timeout: 150)
+			|| app.wait(for: .runningBackground, timeout: 5))
+		app.activate()
+		XCTAssertTrue(app.staticTexts["使えます"].waitForExistence(timeout: 60))
+		return app
+	}
+
+	/// 開発版で架空の値を保存して読み出す。
+	func testSecretsDevelopmentSave() {
+		let app = openDevelopment()
+		press(app, "削除する", "削除しました")
+		press(app, "読み出す", "値はありません")
+		press(app, "保存する", "保存しました")
+		press(app, "読み出す", "値が一致しました")
+	}
+
+	/// 開発版を起動し直した後も値が残ることを確かめ、削除する。
+	func testSecretsDevelopmentRemain() {
+		let app = openDevelopment()
+		press(app, "読み出す", "値が一致しました")
+		press(app, "削除する", "削除しました")
+		press(app, "読み出す", "値はありません")
+	}
+
 	/// 色の変更を文字列と選択状態で検査する。クリップボードは変更しない。
 	func testPalette() {
 		let app = openSample("device")
