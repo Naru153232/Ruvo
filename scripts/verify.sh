@@ -89,7 +89,7 @@ for feature in android-fold android-input-hints android-screen android-text-sele
 	notifications photos purchases push secure-storage share system events virtual-list \
 	windows-features ai-guide context memo modal-focus native-callbacks native-code \
 	native-view ref remote-image web-element build-cache \
-	npm-package websocket photos-hosts; do
+	npm-package websocket; do
 	node --experimental-strip-types "scripts/verify-$feature.ts"
 done
 
@@ -104,7 +104,7 @@ done
 
 # 次は OS の追加ライブラリ、ネットワーク、端末、ブラウザが必要なので、ここでは実行しない。手順は各ファイルの冒頭にある。
 # android、android-background、android-contacts-calendar、android-location、android-usercode、ios、ios-input-selection、ios-trackpad、linux、linux-ui、macos-camera、video-desktop、
-# desktop-services (Linux では Wayland などの開発用ライブラリ)、native-dependencies (Gradle と
+# desktop-services、photos-hosts (Linux では Wayland などの開発用ライブラリ)、native-dependencies (Gradle と
 # Maven への接続)、install (CLI を実際に導入する)、package-size (対象ごとの配布版ビルド)、
 # runtime、web、web-device、web-page-keys、web-selection、widgets、windows、
 # windows-accessibility
