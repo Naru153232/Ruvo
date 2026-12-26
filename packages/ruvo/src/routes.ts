@@ -1,4 +1,5 @@
 // 画面の宣言を照合し、URL とパラメータを相互変換する。DOM の URL API は使わない。
+import { message } from "ruvo/messages";
 import { Fragment } from "ruvo/jsx-runtime";
 import type { Child, Component } from "ruvo/jsx-runtime";
 
@@ -30,7 +31,7 @@ type ScreenProps<P extends Path> = {
 
 /** Router の直下で、パスと表示するコンポーネントを結び付ける。 */
 export function Screen<const P extends Path>(_props: ScreenProps<P>): never {
-	throw new Error("Screen は Router の中に置いてください");
+	throw new Error(message("routes.outside"));
 }
 
 type Segment = { literal: string } | { name: string };
@@ -55,7 +56,7 @@ function decode(value: string): string {
 	const result = decodeURIComponent(value);
 
 	if (FORBIDDEN.test(result)) {
-		throw new RangeError("パスに使用できない文字があります");
+		throw new RangeError(message("routes.character"));
 	}
 
 	return result;
@@ -64,7 +65,7 @@ function decode(value: string): string {
 /** 絶対パスの各区間を調べる。上位階層や空の区間は許可しない。 */
 function segments(path: string): string[] {
 	if (!path.startsWith("/") || /[?#]/.test(path)) {
-		throw new RangeError("パスが不正です");
+		throw new RangeError(message("routes.invalid"));
 	}
 
 	if (path === "/") {
@@ -74,7 +75,7 @@ function segments(path: string): string[] {
 	const parts = path.slice(1).split("/").map(decode);
 
 	if (parts.some((part) => !part || part === "." || part === "..")) {
-		throw new RangeError("空の区間、. と .. は使えません");
+		throw new RangeError(message("routes.segment"));
 	}
 
 	return parts;
@@ -92,7 +93,7 @@ function patternParts(pattern: string): Segment[] {
 		const name = part.slice(1);
 
 		if (!/^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name) || names.has(name)) {
-			throw new RangeError("パスの引数名が不正または重複しています");
+			throw new RangeError(message("routes.param_name"));
 		}
 
 		names.add(name);
@@ -104,7 +105,7 @@ function patternParts(pattern: string): Segment[] {
 export function formatPath(pattern: string, params?: Readonly<Record<string, string>>): string {
 	if (!params) {
 		if (pattern.split("?")[0].split("/").some((part) => part.startsWith(":"))) {
-			throw new TypeError("パス引数がありません");
+			throw new TypeError(message("routes.no_params"));
 		}
 
 		return pattern;
@@ -118,7 +119,7 @@ export function formatPath(pattern: string, params?: Readonly<Record<string, str
 
 		if (!Object.prototype.hasOwnProperty.call(params, part.name)
 			|| typeof params[part.name] !== "string") {
-			throw new TypeError("必要なパス引数がありません " + part.name);
+			throw new TypeError(message("routes.missing_param", part.name));
 		}
 
 		used++;
@@ -126,7 +127,7 @@ export function formatPath(pattern: string, params?: Readonly<Record<string, str
 	});
 
 	if (used !== Object.keys(params).length) {
-		throw new TypeError("余分なパス引数があります");
+		throw new TypeError(message("routes.extra"));
 	}
 
 	return "/" + parts.map(encodeURIComponent).join("/");
@@ -152,20 +153,20 @@ export function definitions(children: Child): Definition[] {
 		}
 
 		if (typeof child !== "object" || child.type !== Screen) {
-			throw new TypeError("Router の子は Screen にしてください");
+			throw new TypeError(message("routes.child"));
 		}
 
 		const { path, component, animation } = child.props;
 
 		if (typeof path !== "string" || typeof component !== "function") {
-			throw new TypeError("Screen には path と component が必要です");
+			throw new TypeError(message("routes.props"));
 		}
 
 		const parts = patternParts(path);
 		const key = JSON.stringify(parts.map((part) => "literal" in part ? part.literal : null));
 
 		if (known.has(key)) {
-			throw new RangeError("重複した画面です " + path);
+			throw new RangeError(message("routes.duplicate", path));
 		}
 
 		known.add(key);
@@ -176,7 +177,7 @@ export function definitions(children: Child): Definition[] {
 	add(children);
 
 	if (!result.length) {
-		throw new RangeError("Router には画面が必要です");
+		throw new RangeError(message("routes.empty"));
 	}
 
 	return result.sort((a, b) => a.score < b.score ? 1 : a.score === b.score ? 0 : -1);

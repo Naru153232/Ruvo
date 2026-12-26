@@ -10,6 +10,7 @@
 //! - `RUVO_HEADLESS_SIZE`: 画面の大きさ。例: `800x600`(既定)。
 //! - `RUVO_HEADLESS_SCALE`: 物理ピクセルの倍率。既定は1。
 
+use ruvo_platform::msg;
 mod actions;
 mod app;
 mod host;
@@ -71,15 +72,15 @@ fn run_live() -> Result<()> {
 						eprintln!("{message}");
 					}
 				}
-				Err(error) => eprintln!("更新を読めません: {error}"),
+				Err(error) => eprintln!("{}", msg!("headless.update", error)),
 			},
 			Ok(LinkEvent::Connected) => {
 				app.set_connected(true);
-				println!("開発サーバーに接続しました");
+				println!("{}", msg!("dev.connected"));
 			}
 			Ok(LinkEvent::Disconnected(reason)) => {
 				app.set_connected(false);
-				eprintln!("開発サーバーとの接続が切れました: {reason}");
+				eprintln!("{}", msg!("dev.lost", reason));
 			}
 			Err(RecvTimeoutError::Timeout) => {}
 			Err(RecvTimeoutError::Disconnected) => return Ok(()),
@@ -97,7 +98,7 @@ fn run_live() -> Result<()> {
 fn run_once(file: &str, arguments: &[String]) -> Result<()> {
 	let ServerMessage::Update(update) = ServerMessage::from_json(&std::fs::read_to_string(file)?)?
 	else {
-		return Err("画面の初期化には update が必要です".into());
+		return Err(msg!("headless.needs_update").into());
 	};
 	let mut app = App::new(viewport()?, Some(0.0))?;
 
@@ -114,7 +115,7 @@ fn run_once(file: &str, arguments: &[String]) -> Result<()> {
 	});
 
 	if failed {
-		return Err("アプリでエラーが起きました".into());
+		return Err(msg!("app.failed").into());
 	}
 
 	result

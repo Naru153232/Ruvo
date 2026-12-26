@@ -510,6 +510,34 @@ fn relations_change_names_and_order() {
 		ids("['prop',2,'accessibilityOrder','[\"b\",\"a\"]'],"),
 		[4, 3]
 	);
+	// 読み上げから外した箱の中は、順に書いても読まない。
+	let hidden = "['create',5,'view'],['prop',5,'aria-hidden',true],['insert',2,5,null],
+		['insert',5,3,null],['prop',2,'accessibilityOrder','[\"b\",\"a\"]'],";
+
+	assert_eq!(ids(hidden), [4]);
+}
+
+/// 押したときの関数を持つ要素は、押せると伝える。
+#[test]
+fn accessibility_tap_makes_an_element_pressable() {
+	let node = only(
+		"view",
+		"['prop',2,'accessible',true],['prop',2,'onAccessibilityTap',true],",
+	);
+
+	assert!(node.pressable);
+}
+
+/// 一覧から消えた要素での「閉じる」は、祖先の関数を呼ばない。
+#[test]
+fn stale_elements_cannot_escape() {
+	let ops = "['create',1,'view'],['prop',1,'onAccessibilityEscape',true],['create',2,'view'],
+		['prop',2,'aria-hidden',true],['insert',1,2,null],['create',3,'button'],['insert',2,3,null],
+		['root',1]";
+	let mut app = App::with_ops(ops, "");
+
+	assert!(!app.engine.accessibility_escape(3));
+	assert!(!app.engine.accessibility_magic_tap(3));
 }
 
 /// 支援技術の操作はアプリに届き、用意していない操作は断る。

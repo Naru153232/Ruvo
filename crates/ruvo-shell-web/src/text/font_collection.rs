@@ -3,6 +3,7 @@
 //! ブラウザの `FontFace` には、まとめたファイルの中の書体を選ぶ方法がない。書体ごとに使う
 //! 表を集め、単独のフォントとして組み直して渡す。
 
+use ruvo_platform::msg;
 use std::borrow::Cow;
 
 use ttf_parser::{RawFace, Tag};
@@ -36,7 +37,7 @@ impl<'a> FontParts<'a> {
 		let count = ttf_parser::fonts_in_collection(bytes);
 
 		if count.is_some_and(|count| count == 0 || count > MAX_FACES) {
-			return Err(format!("書体の数が 1 から {MAX_FACES} の範囲にありません"));
+			return Err(msg!("font.faces", MAX_FACES));
 		}
 
 		let faces = (0..count.unwrap_or(0))
@@ -48,9 +49,7 @@ impl<'a> FontParts<'a> {
 			.fold(0, usize::saturating_add);
 
 		if total > MAX_TOTAL_LENGTH {
-			return Err(format!(
-				"書体ごとに分けると {MAX_TOTAL_LENGTH} バイトを超えます"
-			));
+			return Err(msg!("font.split", MAX_TOTAL_LENGTH));
 		}
 
 		Ok(Self { bytes, faces })
@@ -101,7 +100,7 @@ fn rebuild(bytes: &[u8], face: &RawFace<'_>) -> Result<Vec<u8>, String> {
 		let table = start
 			.checked_add(record.length as usize)
 			.and_then(|end| bytes.get(start..end))
-			.ok_or_else(|| format!("フォントの表 {} が壊れています", tag_name(record.tag)))?;
+			.ok_or_else(|| msg!("font.table", tag_name(record.tag)))?;
 		let padded = table.len().next_multiple_of(4);
 
 		directory.extend(record.tag.to_bytes());

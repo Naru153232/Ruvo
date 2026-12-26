@@ -6,6 +6,7 @@
 //!
 //! AppKit、Engine、JS はすべてメインスレッドで動く。例外は開発サーバーとの通信だけ。
 
+use ruvo_platform::msg;
 mod accessibility;
 mod app;
 #[cfg(feature = "camera")]
@@ -47,8 +48,9 @@ fn prefers_japanese() -> bool {
 /// AppKit のアプリを起動する。
 pub fn run() {
 	abort_on_panic();
+	ruvo_platform::message::set_language(if prefers_japanese() { "ja" } else { "en" });
 	let Some(mtm) = MainThreadMarker::new() else {
-		eprintln!("ruvo: メインスレッド以外からは起動できません");
+		eprintln!("{}", msg!("thread.main_only"));
 		return;
 	};
 	let app = NSApplication::sharedApplication(mtm);

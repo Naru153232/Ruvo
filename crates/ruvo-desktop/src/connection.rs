@@ -6,6 +6,7 @@
 //!
 //! 配布版には含めない。
 
+use ruvo_platform::msg;
 use std::rc::Rc;
 use std::sync::mpsc::{self, Receiver};
 
@@ -31,7 +32,7 @@ impl Connection {
 				wake();
 			}
 		})
-		.map_err(|error| format!("通信を始められません: {error}"))?;
+		.map_err(|error| msg!("net.start", error))?;
 
 		Ok(Self {
 			link: Rc::new(link),

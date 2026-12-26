@@ -7,6 +7,7 @@
 //! 結果はどのスレッドからも届く。C の関数には受け取り手を渡せないので、プロセスに一つだけの
 //! 待ち行列を使う。引数と戻り値は記録しない。
 
+use ruvo_platform::msg;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -127,7 +128,7 @@ fn load() -> Option<Library> {
 	let library = match unsafe { libloading::Library::new(&path) } {
 		Ok(library) => library,
 		Err(error) => {
-			eprintln!("[error] ネイティブコードを読み込めません: {error}");
+			eprintln!("[error] {}", msg!("native.load", error));
 			return None;
 		}
 	};

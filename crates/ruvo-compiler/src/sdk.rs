@@ -463,6 +463,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/locale.ts"),
 	),
 	(
+		"ruvo/messages",
+		"messages.ts",
+		include_str!("../../../packages/ruvo/src/messages.ts"),
+	),
+	(
 		"ruvo/format",
 		"format.ts",
 		include_str!("../../../packages/ruvo/src/format.ts"),

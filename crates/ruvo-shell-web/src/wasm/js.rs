@@ -1,5 +1,6 @@
 //! ブラウザ自身の JS でアプリを動かす [`JsEngine`]。
 
+use ruvo_platform::msg;
 use ruvo_platform::{JsEngine, ScriptError};
 
 use super::ffi;
@@ -20,7 +21,7 @@ impl JsEngine for BrowserJs {
 	#[cfg(feature = "packaged")]
 	fn eval(&mut self, _: &str, _: &str) -> Result<(), ScriptError> {
 		Err(ScriptError {
-			message: "同梱したアプリのみ実行できます".into(),
+			message: msg!("app.bundled_only").into(),
 			..Default::default()
 		})
 	}
@@ -37,7 +38,7 @@ fn parse_error(text: &str) -> ScriptError {
 	let mut next = || fields.next().filter(|field| !field.is_empty());
 
 	ScriptError {
-		message: next().unwrap_or("不明なエラー").to_owned(),
+		message: next().unwrap_or(msg!("error.unknown")).to_owned(),
 		module: next().map(str::to_owned),
 		line: next().and_then(|line| line.parse().ok()),
 		column: next().and_then(|column| column.parse().ok()),

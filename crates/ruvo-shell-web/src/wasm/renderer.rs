@@ -1,5 +1,6 @@
 //! 描画命令を Canvas 2D に渡す [`Renderer`] と、文字の計測。
 
+use ruvo_platform::msg;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -59,7 +60,7 @@ impl Measure for FontTable {
 	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
 		for family in &file.families {
 			if !ffi::font_add(family, &file.weight, file.italic, bytes) {
-				return Err("ブラウザがこのフォントを読めません".to_owned());
+				return Err(msg!("font.browser").to_owned());
 			}
 		}
 

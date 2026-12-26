@@ -9,6 +9,11 @@ import java.io.InputStream;
 
 /** 配布用ホストの起動元。 */
 final class AppSource {
+	/** 端末の言語に合わせる。日本語以外では英語にする。 */
+	private static String text(String japanese, String english) {
+		return java.util.Locale.getDefault().getLanguage().equals("ja") ? japanese : english;
+	}
+
 	/** 作らせない。 */
 	private AppSource() {}
 
@@ -20,7 +25,7 @@ final class AppSource {
 			return Native.createApp(callbacks, read(assets, "application.js"), read(assets, "resources.json"),
 					metrics.values, metrics.dark, metrics.reducedMotion, language);
 		} catch (IOException error) {
-			throw new IllegalStateException("同梱されたアプリを読み込めません。", error);
+			throw new IllegalStateException(text("同梱されたアプリを読み込めません。", "Cannot load the bundled app."), error);
 		}
 	}
 

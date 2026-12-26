@@ -3,6 +3,8 @@
 //! 主な機能
 //! - Wayland か X11 のウィンドウでアプリを起動する
 
+#[cfg(not(target_os = "linux"))]
+use ruvo_platform::msg;
 #[cfg(target_os = "linux")]
 mod linux;
 
@@ -15,6 +17,6 @@ fn main() -> std::process::ExitCode {
 /// Linux 以外では動かせないことを伝える。ワークスペース全体のビルドを通すために置いている。
 #[cfg(not(target_os = "linux"))]
 fn main() {
-	eprintln!("ruvo-shell-linux は Linux 向けにビルドしてください。詳しくは README.md を参照");
+	eprintln!("{}", msg!("build.linux_only"));
 	std::process::exit(1);
 }

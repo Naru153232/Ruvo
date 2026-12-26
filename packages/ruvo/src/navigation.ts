@@ -1,4 +1,5 @@
 // タブごとの履歴、モーダルの境界、画面の同一性と復元を管理する。
+import { message } from "ruvo/messages";
 import { match } from "ruvo/routes";
 import type { Definition } from "ruvo/routes";
 
@@ -51,7 +52,7 @@ export function isFull(nav: Navigation): boolean {
 /** 新しい画面を追加できるか調べる。戻る操作と置き換えは上限にかかわらず可能。 */
 function checkCapacity(nav: Navigation): void {
 	if (isFull(nav)) {
-		throw new RangeError("保持できる画面数を超えました");
+		throw new RangeError(message("navigation.limit"));
 	}
 }
 

@@ -18,6 +18,6 @@ fn main() -> std::process::ExitCode {
 /// Windows 以外では動かせないことを伝える。ワークスペース全体のビルドを通すために置いている。
 #[cfg(not(windows))]
 fn main() {
-	eprintln!("ruvo-shell-windows は Windows 向けにビルドしてください。詳しくは README.md を参照");
+	eprintln!("Build ruvo-shell-windows for Windows. See README.md");
 	std::process::exit(1);
 }

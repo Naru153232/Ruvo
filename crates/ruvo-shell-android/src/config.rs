@@ -7,6 +7,7 @@
 //! 開発マシンへ中継するので、外部のアドレスは必要ない。
 
 use ruvo_dev_client::DevConfig;
+use ruvo_platform::msg;
 use serde::Deserialize;
 
 /// 設定ファイルの形。
@@ -26,9 +27,8 @@ pub fn parse(json: &str) -> Result<DevConfig, String> {
 /// 端末の開発ホストで使うプロジェクト識別値も受け取る。旧 CLI の設定でも起動できる。
 pub(crate) fn parse_with_scope(json: &str) -> Result<(DevConfig, Option<String>), String> {
 	// serde_json の理由には値が含まれることがあるので、捨てる。
-	let file: File = serde_json::from_str(json).map_err(|_| {
-		"開発サーバーの接続設定を読めません。\nruvo dev android から起動し直してください".to_owned()
-	})?;
+	let file: File =
+		serde_json::from_str(json).map_err(|_| msg!("dev.config_android").to_owned())?;
 	let config = DevConfig::new(&file.url, &file.token).map_err(|error| error.to_string())?;
 
 	Ok((config, file.storage_scope))
