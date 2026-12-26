@@ -216,6 +216,11 @@ fn install(
 		views.push("\"glassPanel\": { RuvoGlassPanelBox() }".to_owned());
 	}
 
+	if names.contains(&"symbol") {
+		files.push(own("Symbol.swift")?);
+		views.push("\"symbol\": { RuvoSymbolBox() }".to_owned());
+	}
+
 	if let Some(code) = code {
 		let adapters = work.path().join("_ruvo_Adapters.swift");
 
