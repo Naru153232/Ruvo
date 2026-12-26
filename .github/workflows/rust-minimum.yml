@@ -1,0 +1,27 @@
+# 通常依存の下限を検査する。テストと例はコンパイラも使うため固定版で検査する。
+name: Rust minimum
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rust: "1.90.0"
+            packages: -p ruvo-engine -p ruvo-render-cpu -p ruvo-platform -p ruvo-js-quickjs
+          - rust: "1.96.0"
+            packages: -p ruvo-text-parley -p ruvo-shell-headless -p ruvo-desktop -p ruvo-shell-macos
+          - rust: "1.97.0"
+            packages: -p ruvo-cli -p ruvo-compiler
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal
+      - run: cargo +${{ matrix.rust }} check --locked ${{ matrix.packages }}

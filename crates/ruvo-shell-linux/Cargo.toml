@@ -3,7 +3,8 @@ name = "ruvo-shell-linux"
 description = "Ruvo を Wayland と X11 の上で動かす Linux 用のホスト"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
 publish.workspace = true
 
 [features]
