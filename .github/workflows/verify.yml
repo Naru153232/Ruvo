@@ -17,6 +17,10 @@ jobs:
     name: standard (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # 実行環境の空き容量が足りなくなるため、使わないデバッグ情報と差分ビルドの記録を作らない。
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
         with:
