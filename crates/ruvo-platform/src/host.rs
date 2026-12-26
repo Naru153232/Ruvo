@@ -148,6 +148,13 @@ pub trait Platform {
 	/// 未完了の依頼を止める。既に OS が確定した変更は戻さなくてよい。
 	fn cancel_service(&mut self, _token: u64) {}
 
+	/// 画像の通信を止め、同時実行の枠を空けてよいときは true を返す。
+	/// 通信が止められず、必ず後で完了を通知するホストだけ false を返す。
+	fn cancel_image_download(&mut self, token: u64) -> bool {
+		self.cancel_service(token);
+		true
+	}
+
 	/// 再生できるものを返す。
 	fn media_support(&self) -> crate::MediaSupport {
 		crate::MediaSupport::default()
