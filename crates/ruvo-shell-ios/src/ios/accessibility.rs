@@ -366,6 +366,24 @@ impl TextView {
 			mtm,
 		);
 
+		self.setAccessibilityIdentifier(
+			editor
+				.and_then(|item| item.accessibilityIdentifier())
+				.as_deref(),
+		);
+		self.setAccessibilityLanguage(
+			editor
+				.and_then(|item| item.accessibilityLanguage(mtm))
+				.as_deref(),
+			mtm,
+		);
+		self.setAccessibilityCustomActions(
+			editor
+				.and_then(|item| item.accessibilityCustomActions(mtm))
+				.as_deref(),
+			mtm,
+		);
+
 		if let Some(item) = editor {
 			self.setAccessibilityFrame(item.accessibilityFrame(), mtm);
 		}
