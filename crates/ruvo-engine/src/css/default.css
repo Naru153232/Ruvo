@@ -107,6 +107,29 @@ textarea:focus {
 	flex-direction: row;
 }
 
+.ruvo-scroll-content > * {
+	flex-shrink: 0;
+}
+
+.ruvo-horizontal > .ruvo-scroll-content {
+	flex-direction: row;
+}
+
+.ruvo-center-content {
+	margin: auto;
+}
+
+.ruvo-sticky-header {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+.ruvo-horizontal .ruvo-sticky-header {
+	top: auto;
+	left: 0;
+}
+
 /*
  * 避ける幅は透明な枠にする。アプリの余白はその内側に足され、背景は画面の端まで塗られる。
  * アプリの CSS の一括指定で内容が隠れないよう、枠だけは !important にする。

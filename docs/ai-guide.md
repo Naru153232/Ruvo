@@ -61,7 +61,7 @@ export default function App(): JSXElement {
 | npm のアイコン | `import { Camera } from "lucide-react"` と書き、`size` `color` `aria-label` を渡す。`Icon` で包まない |
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
 | `Grid` | `columns` |
-| `ScrollView` | `horizontal` |
+| `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
 | `GlassView` | `variant` `tint` |
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
 | `KeyboardAvoidingView` | `View` と同じ |

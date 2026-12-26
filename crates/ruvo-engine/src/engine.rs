@@ -796,6 +796,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				self.tree.set_prop(target, name, value);
 
+				match name {
+					"data-ruvo-content-size" => {
+						self.watch_content(target, value.as_bool() == Some(true));
+					}
+					// 配置が決まってから、`ref` の `scrollTo` と同じように移す。
+					"contentOffset" => {
+						if let Some((x, y)) = value.as_str().and_then(|text| text.split_once(',')) {
+							let (x, y) = (x.trim().parse().ok(), y.trim().parse().ok());
+
+							self.commands.push((target, Command::ScrollTo(x, y, false)));
+						}
+					}
+					_ => {}
+				}
+
 				// 配置が決まってから、`ref` の `focus` と同じ条件で移す。
 				if name == "autoFocus" && value.as_bool() == Some(true) {
 					self.commands.push((target, Command::Focus));
@@ -819,11 +834,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			("root", _) => self.tree.set_root(target),
 			("command", Some(name)) => {
 				let number = |index: usize| op.get(index).and_then(Value::as_f64).map(|v| v as f32);
+				let flag = |index: usize| op.get(index).and_then(Value::as_bool) == Some(true);
 				let command = match name {
 					"focus" => Command::Focus,
 					"blur" => Command::Blur,
-					"scrollTo" => Command::ScrollTo(number(3), number(4)),
-					"scrollToEnd" => Command::ScrollToEnd,
+					"scrollTo" => Command::ScrollTo(number(3), number(4), flag(5)),
+					"scrollToEnd" => Command::ScrollToEnd(flag(3)),
+					"flashScrollIndicators" => Command::FlashScrollIndicators,
 					"measure" => match op.get(3).and_then(Value::as_u64) {
 						Some(token) => Command::Measure(token),
 						None => return,
@@ -932,6 +949,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.emit_measures();
 		self.emit_image_results();
 		self.report_clamped();
+		self.report_content_sizes();
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
 		self.update_layout(now);
