@@ -14,6 +14,9 @@ import { parseSettings } from "../../web/settings.js";
 import { compositionRange } from "../../web/text-input.js";
 import { keyboardOverlap } from "../../web/viewport.js";
 
+// 画面の文は端末の言語で変わるため、試験を動かす環境によらず日本語に固定する。
+Object.defineProperty(globalThis, "navigator", { value: { language: "ja" }, configurable: true });
+
 test("設定は CLI が開いたローカルの WebSocket だけを受け付ける", () => {
 	const token = "a".repeat(64);
 	const url = "ws://127.0.0.1:41234";
