@@ -8,6 +8,16 @@ import { command, runtime, setFlush } from "ruvo/runtime";
 import type { EffectCell, Hooks, Instance, Pass, State, StateCell, Work } from "ruvo/runtime";
 import { runComponent, state } from "ruvo/state";
 
+/** `measure` の答え。`pageX` と `pageY` は画面の左上からの位置。 */
+type MeasuredRect = {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	pageX: number;
+	pageY: number;
+};
+
 type Group = Extract<Instance, { kind: "group" }>;
 
 /** 予約された範囲と、そこへたどる祖先を集める。 */
@@ -738,6 +748,15 @@ function sameOrder(before: Instance[], next: Instance[]): boolean {
 	return true;
 }
 
+/** 要素の位置と大きさを Engine に尋ねる。要素が消えていれば呼ばない。 */
+function measure(id: number, answer: (rect: MeasuredRect) => void): void {
+	const token = (runtime.measureId ?? 0) + 1;
+
+	runtime.measureId = token;
+	(runtime.measuring ??= new Map()).set(token, answer);
+	command(["command", id, "measure", token]);
+}
+
 /** 要素への操作を作る。 */
 function handle(id: number): ElementHandle {
 	return {
@@ -745,6 +764,17 @@ function handle(id: number): ElementHandle {
 		blur: () => command(["command", id, "blur"]),
 		scrollTo: ({ x, y }) => command(["command", id, "scrollTo", x ?? null, y ?? null]),
 		scrollToEnd: () => command(["command", id, "scrollToEnd"]),
+		measure: (callback) => measure(id, ({ x, y, width, height, pageX, pageY }) => {
+			callback(x, y, width, height, pageX, pageY);
+		}),
+		measureInWindow: (callback) => measure(id, ({ width, height, pageX, pageY }) => {
+			callback(pageX, pageY, width, height);
+		}),
+		measureLayout: (relativeTo, callback) => relativeTo.measureInWindow((left, top) => {
+			measure(id, ({ width, height, pageX, pageY }) => {
+				callback(pageX - left, pageY - top, width, height);
+			});
+		}),
 	};
 }
 

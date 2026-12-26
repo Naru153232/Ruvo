@@ -19,6 +19,7 @@ use crate::selection::Selection;
 use crate::sticky::Stuck;
 use crate::svg::{self, SvgState};
 use crate::text::Run;
+use crate::touch::Touch;
 
 /// 1つの要素、または文字列。
 pub struct Node {
@@ -54,6 +55,8 @@ pub struct ElementData {
 	/// `input` と `textarea` の編集状態。
 	pub editor: Option<Box<Editor>>,
 	pub image: Option<ImageState>,
+	/// 触れる操作の受け取り方。指定のある要素だけが持つ。
+	pub touch: Option<Box<Touch>>,
 	/// `canvas` に描く図形。
 	pub drawing: Vec<crate::canvas::Item>,
 }
@@ -164,6 +167,14 @@ pub struct Tree {
 	/// `@container` があるときだけ記録する。自分と中の要素は、値の変化を遷移させない。
 	pub revealed: BTreeSet<NodeId>,
 	pub needs_layout: bool,
+	/// 配置の結果を `layout` で受け取る要素。
+	pub layout_listeners: BTreeSet<NodeId>,
+	/// 触れる操作を通す指定が、一度でもあったか。
+	pub limits_touch: bool,
+	/// `pressin` と `pressout` を受け取る要素が、一度でもあったか。
+	pub hears_press: bool,
+	/// 指の操作をスクロールより先に受け持ちうる要素が、一度でもあったか。
+	pub has_responders: bool,
 	/// CSSで読めなかった `style` 属性の説明。
 	pub warnings: Vec<String>,
 	/// 深すぎる要素があることを、すでに知らせたか。
@@ -407,6 +418,30 @@ impl Tree {
 			_ => {}
 		}
 
+		if matches!(
+			name,
+			"pointerEvents" | "hitSlop" | "pressRetentionOffset" | "delayLongPress"
+		) {
+			element.touch.get_or_insert_default().set(name, value);
+			self.limits_touch |= name == "pointerEvents";
+			// 見た目には影響しない。
+			return;
+		}
+
+		match name {
+			"onLayout" if value.is_null() => {
+				self.layout_listeners.remove(&id);
+			}
+			"onLayout" => {
+				self.layout_listeners.insert(id);
+			}
+			"onPressIn" | "onPressOut" => self.hears_press = true,
+			_ if name.starts_with("on") && name.contains("ShouldSetResponder") => {
+				self.has_responders = true;
+			}
+			_ => {}
+		}
+
 		match value.is_null() {
 			true => element.props.remove(name),
 			false => element.props.insert(name.to_owned(), value.clone()),
@@ -472,6 +507,7 @@ impl Tree {
 			self.revealed.remove(&id);
 			self.recolor.remove(&id);
 			self.svgs.remove(&id);
+			self.layout_listeners.remove(&id);
 
 			if let Content::Element(ElementData {
 				image: Some(image), ..
