@@ -278,7 +278,6 @@ Cannot open {}	تعذّر فتح {}
 Set the keystore password in the environment variable {}	عيّن كلمة مرور مخزن المفاتيح في متغير البيئة {}
 iOS --release requires icon (1024 pixel PNG without transparency)	يتطلب iOS --release وجود icon (صورة PNG بحجم 1024 بكسل دون شفافية)
 --release supports only ios and android	يدعم --release نظامي ios وandroid فقط
-Unsupported property: 	خاصية غير مدعومة: 
 Fix the spelling or replace it with a supported property.	صحّح الكتابة أو استبدلها بخاصية مدعومة.
 Unsupported value	قيمة غير مدعومة
 Replace it with a supported value or unit.	استبدلها بقيمة أو وحدة مدعومة.

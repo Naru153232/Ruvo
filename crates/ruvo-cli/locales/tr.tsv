@@ -278,7 +278,6 @@ Cannot open {}	{} açılamıyor
 Set the keystore password in the environment variable {}	Anahtar deposu parolasını {} ortam değişkeninde ayarlayın
 iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release için icon gerekir (saydamlığı olmayan 1024 piksel PNG)
 --release supports only ios and android	--release yalnızca ios ve android'i destekler
-Unsupported property: 	Desteklenmeyen özellik: 
 Fix the spelling or replace it with a supported property.	Yazımı düzeltin veya desteklenen bir özellikle değiştirin.
 Unsupported value	Desteklenmeyen değer
 Replace it with a supported value or unit.	Desteklenen bir değer veya birimle değiştirin.
