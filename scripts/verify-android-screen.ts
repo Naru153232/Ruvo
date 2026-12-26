@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const sdk = read("packages/ruvo/src/screen.ts");
 const engine = read("crates/ruvo-engine/src/screen.rs");
-const bridge = read("crates/ruvo-shell-android/src/bridge.rs");
+const bridge = read("crates/ruvo-shell-android/src/bridge/callbacks.rs");
 const activity = read("crates/ruvo-shell-android/java/dev/ruvo/shell/MainActivity.java");
 
 /** リポジトリのファイルを読む。 */

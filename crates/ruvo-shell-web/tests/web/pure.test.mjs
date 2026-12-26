@@ -69,50 +69,36 @@ for (const [language, message] of [
 	["ja-JP", "一時画像を読み込めません"],
 	["en-US", "Cannot load the temporary image"],
 ]) {
-	test(`失敗の理由にプレビューの URL を含めず、解放済みの画像を保持しない (${language})`, async (t) => {
-		await checkBrokenImages(t, language, message);
-	});
-}
+	test(`${language} で失敗の理由にプレビューの URL を含めず、解放済みの画像を保持しない`, async (t) => {
+		const failed = [];
 
-/**
- * 読み込めない画像の通知と解放を、指定した言語のブラウザで確かめる。
- *
- * @param {import("node:test").TestContext} t 後始末を登録するテスト
- * @param {string} language ブラウザの言語
- * @param {string} message 一時画像の失敗の文
- */
-async function checkBrokenImages(t, language, message) {
-	/** @type {[number, string][]} */
-	const failed = [];
-
-	t.mock.getter(navigator, "language", () => language);
-
-	/** 画像を読み込めないブラウザを用意する。 */
-	class BrokenImage {
-		/** 正常な画素を受け取れなかったことを通知する。 */
-		async decode() { throw new Error("decode"); }
-	}
-	const original = Object.getOwnPropertyDescriptor(globalThis, "Image");
-
-	t.after(() => {
-		if (original) {
-			Object.defineProperty(globalThis, "Image", original);
-		} else {
-			delete globalThis.Image;
+		/** 画像を読み込めないブラウザを用意する。 */
+		class BrokenImage {
+			/** 正常な画素を受け取れなかったことを通知する。 */
+			async decode() { throw new Error("decode"); }
 		}
+		t.mock.getter(navigator, "language", () => language);
+		const original = Object.getOwnPropertyDescriptor(globalThis, "Image");
+
+		t.after(() => {
+			if (original) {
+				Object.defineProperty(globalThis, "Image", original);
+			} else {
+				delete globalThis.Image;
+			}
+		});
+		globalThis.Image = BrokenImage;
+		const images = new Images((id, width, height, error) => failed.push([id, error]));
+
+		await images.load(1, "blob:https://example.test/preview");
+		const job = images.load(2, "blob:https://example.test/previous");
+
+		images.release(2);
+		await job;
+		assert.deepEqual(failed, [[1, message]]);
+		assert.equal(images.get(1), undefined);
+		assert.equal(images.get(2), undefined);
 	});
-	globalThis.Image = BrokenImage;
-	const images = new Images((id, width, height, error) => failed.push([id, error]));
-
-	await images.load(1, "blob:https://example.test/preview");
-	const job = images.load(2, "blob:https://example.test/previous");
-
-	images.release(2);
-	await job;
-	assert.deepEqual(failed, [[1, message]]);
-	assert.doesNotMatch(failed[0][1], /blob:|example\.test/);
-	assert.equal(images.get(1), undefined);
-	assert.equal(images.get(2), undefined);
 }
 
 test("SVG だけ種類を伝える", () => {

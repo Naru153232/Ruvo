@@ -239,6 +239,7 @@ fn pending_style_cancels_input_before_the_next_frame() {
 	editor.engine.apply_update(ruvo_protocol::Update {
 		rev: 2,
 		reset_state: false,
+		full_assets: false,
 		entry: "src/App.tsx".into(),
 		modules: vec![],
 		styles: vec![ruvo_protocol::Style {

@@ -20,8 +20,8 @@ const PLAY_SOFT_VOLUME: c_uint = 1 << 4;
 const PLAY_DEINTERLACE: c_uint = 1 << 9;
 
 /// 映像を RGBA の並びに直し、最新の画面だけを残す受け口。
-const VIDEO_SINK: &str =
-	"videoconvert ! video/x-raw,format=RGBx ! appsink name=frames max-buffers=1 drop=true";
+const VIDEO_SINK: &str = "videoconvert ! video/x-raw,format=RGBx ! appsink name=frames max-buffers=1 drop=true \
+	 wait-on-eos=false";
 /// 撮影したときの向きに合わせて回す部品。
 const TURN: &str = "videoflip video-direction=auto ! ";
 
@@ -308,11 +308,12 @@ impl Pipeline {
 
 		// SAFETY: 所有している受け口から、待たずに取り出す。参照は写した後に一度だけ手放す。
 		unsafe {
-			let mut sample = (gst.gst_app_sink_try_pull_sample)(self.frames, 0);
+			// 止まっているときと、位置を移した直後の画面は、別に届く。再生中の画面を先に求めると、
+			// こちらは捨てられる。
+			let mut sample = (gst.gst_app_sink_try_pull_preroll)(self.frames, 0);
 
-			// 止まっているときと、位置を移した直後の画面は、別に届く。
 			if sample.is_null() {
-				sample = (gst.gst_app_sink_try_pull_preroll)(self.frames, 0);
+				sample = (gst.gst_app_sink_try_pull_sample)(self.frames, 0);
 			}
 
 			if sample.is_null() {

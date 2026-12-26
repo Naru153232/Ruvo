@@ -56,34 +56,27 @@ fn suggest(name: &str) -> Option<String> {
 	}
 
 	let letters = || (b'a'..=b'z').chain(*b"-").map(char::from);
-	let mut candidates = Vec::new();
+	// 独自プロパティを除き、位置・挿入・置換・交換・削除の順で最初の一致まで調べる。
+	let known = |s: &String| !s.starts_with('-') && !s.is_empty() && is_known(s);
 
 	for at in 0..=name.len() {
 		let (head, tail) = name.split_at(at);
+		let insert = letters().map(|letter| format!("{head}{letter}{tail}"));
+		let replace = letters()
+			.filter_map(|letter| tail.get(1..).map(|rest| format!("{head}{letter}{rest}")));
+		let swap = std::iter::once_with(|| {
+			(tail.len() > 1).then(|| format!("{head}{}{}{}", &tail[1..2], &tail[..1], &tail[2..]))
+		})
+		.flatten();
+		let remove =
+			std::iter::once_with(|| tail.get(1..).map(|rest| format!("{head}{rest}"))).flatten();
 
-		for letter in letters() {
-			candidates.push(format!("{head}{letter}{tail}"));
+		if let Some(found) = insert.chain(replace).chain(swap).chain(remove).find(known) {
+			return Some(found);
 		}
-
-		if tail.is_empty() {
-			continue;
-		}
-
-		for letter in letters() {
-			candidates.push(format!("{head}{letter}{}", &tail[1..]));
-		}
-
-		if tail.len() > 1 {
-			candidates.push(format!("{head}{}{}{}", &tail[1..2], &tail[..1], &tail[2..]));
-		}
-
-		candidates.push(format!("{head}{}", &tail[1..]));
 	}
 
-	// `--` で始まる名前は独自プロパティとして何でも読めるので、候補にしない。
-	candidates
-		.into_iter()
-		.find(|c| !c.starts_with('-') && !c.is_empty() && is_known(c))
+	None
 }
 
 /// 1 件の CSS の警告。端末の表示と機械向けの出力で同じ内容を使う。

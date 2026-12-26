@@ -15,8 +15,11 @@ use ruvo_platform::{
 	ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, TextSelection, Time,
 };
 use ruvo_protocol::EngineMessage;
+use ruvo_render_cpu::ImageBatch;
 
-use crate::services::{Image, Services};
+#[cfg(feature = "camera")]
+use crate::services::Image;
+use crate::services::Services;
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
 #[derive(Default)]
@@ -32,7 +35,7 @@ pub struct Requests {
 	/// 更新の成否に応じて、表示する診断を変更する。
 	pub update: Option<Result<(), String>>,
 	/// 読み込みが終わり、まだ Engine に知らせていない画像。
-	pub images: Vec<(ImageId, Result<Image, String>)>,
+	pub images: ImageBatch,
 	/// もう使わない画像。
 	pub released: Vec<ImageId>,
 }
@@ -363,7 +366,7 @@ impl Platform for AndroidPlatform {
 			},
 		};
 
-		self.requests.borrow_mut().images.push((id, Ok(image)));
+		self.requests.borrow_mut().images.push(id, Ok(image));
 	}
 
 	/// OS が通知に対応しているかを返す。許可状態は別途取得する。
@@ -413,17 +416,23 @@ impl Platform for AndroidPlatform {
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let result = Err(msg!("image.only_import_android").to_owned());
 
-		self.requests.borrow_mut().images.push((id, result));
+		self.requests.borrow_mut().images.push(id, result);
 	}
 
 	/// アプリに含まれる画像を読む。大きさは処理の後に知らせる。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		let Some(image) = self.services.decode_image(data) else {
-			return false;
-		};
+		self.requests
+			.borrow_mut()
+			.images
+			.decode(id, data, |bytes| self.services.decode_image(bytes))
+	}
 
-		self.requests.borrow_mut().images.push((id, Ok(image)));
-		true
+	/// 同梱画像の中身は Engine と共有し、同時に複数の画像を読むときも複製しない。
+	fn load_image_asset(&mut self, id: ImageId, data: &ruvo_platform::AssetBytes) -> bool {
+		self.requests
+			.borrow_mut()
+			.images
+			.decode(id, data.clone(), |bytes| self.services.decode_image(bytes))
 	}
 
 	/// SVG を描画命令に直す。

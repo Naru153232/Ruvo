@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::{Color, Command, Decoration, Point, Rect, Size};
 
@@ -14,6 +15,19 @@ pub trait TextSystem {
 	/// アプリやホストが用意したフォントを加え、含まれていた書体の名前を返す。
 	/// 名前が一致しない文字を表示する候補にもなる。
 	fn register_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String>;
+
+	/// 素材の書体を登録する。番号は Engine が内容ごとに割り振り、0 はホスト用に予約する。
+	/// 失敗時には同じ名前で登録済みの書体を残す。
+	fn register_font_asset(
+		&mut self,
+		_key: u32,
+		bytes: Arc<Vec<u8>>,
+	) -> Result<Vec<String>, String> {
+		self.register_font(Arc::unwrap_or_clone(bytes))
+	}
+
+	/// 最後の利用元がなくなった素材だけを手放す。ホストが直接登録した書体は残す。
+	fn release_font_assets(&mut self, _keys: &[u32]) {}
 
 	/// 作り直せるキャッシュを捨てる。
 	fn trim(&mut self) {}

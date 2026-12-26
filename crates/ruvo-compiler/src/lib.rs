@@ -12,6 +12,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 mod app_info;
 mod assets;
@@ -71,7 +72,8 @@ pub struct Compiler {
 	entry: String,
 	scripts: HashMap<String, script::Script>,
 	styles: HashMap<String, Sheet>,
-	assets: HashMap<String, Asset>,
+	/// 送信済みの状態と中身を共有し、未変更の素材を保存のたびに複製しない。
+	assets: HashMap<String, Arc<Asset>>,
 	/// 変換結果のディスク上の保存先。指定しなければ保存しない。
 	cache: Option<cache::Store>,
 	/// 全変換で使うスレッドの上限。None なら CPU の数に合わせる。
@@ -180,7 +182,7 @@ impl Compiler {
 			entry: self.entry.clone(),
 			modules: state.all_modules().cloned().collect(),
 			styles: state.styles.clone(),
-			assets: state.assets.clone(),
+			assets: state.assets.iter().map(|asset| (**asset).clone()).collect(),
 			removed: Vec::new(),
 		})
 	}
@@ -460,12 +462,12 @@ impl Compiler {
 	}
 
 	/// 画像やフォントを読んでキャッシュする。
-	fn asset(&mut self, id: &str) -> Result<Asset, Diagnostic> {
+	fn asset(&mut self, id: &str) -> Result<Arc<Asset>, Diagnostic> {
 		if let Some(asset) = self.assets.get(id) {
 			return Ok(asset.clone());
 		}
 
-		let asset = assets::read(&self.root, id)?;
+		let asset = Arc::new(assets::read(&self.root, id)?);
 
 		self.assets.insert(id.to_string(), asset.clone());
 		Ok(asset)
@@ -547,7 +549,7 @@ struct Walk {
 
 impl Walk {
 	/// asset と、その id を表すモジュールを加える。
-	fn asset(&mut self, asset: Asset) {
+	fn asset(&mut self, asset: Arc<Asset>) {
 		let script = assets::script(&asset.id);
 
 		self.state.modules.push(Module {

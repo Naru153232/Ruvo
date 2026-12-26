@@ -202,6 +202,7 @@ impl UpdateSet {
 		Update {
 			rev,
 			reset_state: false,
+			full_assets: false,
 			entry: self.entry,
 			modules: self.modules,
 			styles: self.styles,

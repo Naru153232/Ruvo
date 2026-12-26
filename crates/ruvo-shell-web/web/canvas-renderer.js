@@ -72,7 +72,7 @@ function colorMatrix(target, m) {
 		image = target.getImageData(0, 0, target.canvas.width, target.canvas.height);
 	} catch (error) {
 		// 画素を読めないときは効果を掛けずに表示し、アプリは止めない。
-		if (!(error instanceof DOMException && error.name === "SecurityError")) {
+		if (!(error instanceof DOMException) || error.name !== "SecurityError") {
 			throw error;
 		}
 
@@ -558,6 +558,7 @@ export class CanvasRenderer {
 	 */
 	pushProjection(matrix, place, width, height) {
 		const layer = this.createLayer(width, height);
+
 		const [a, b, c, d, e, f] = place;
 
 		layer.setTransform(a, b, c, d, e, f);

@@ -7,7 +7,6 @@
 
 use ruvo_platform::msg;
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use objc2_core_foundation::CFRetained;
@@ -19,10 +18,9 @@ use ruvo_dev_client::DevLink;
 use ruvo_engine::Engine;
 use ruvo_js_jsc::JscEngine;
 use ruvo_platform::{Event, ImageId, ScriptError, Viewport};
-use ruvo_render_cpu::CpuRenderer;
+use ruvo_render_cpu::{CpuRenderer, DecodedImage as Picture};
 use ruvo_text_parley::ParleyText;
 
-use super::picture::Picture;
 use super::platform::{IosPlatform, Requests};
 use super::surface;
 
@@ -33,8 +31,6 @@ pub struct Host {
 	pub engine: IosEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
-	/// 別のスレッドで展開している画像。解放した画像の結果を捨てるために使う。
-	decoding: HashSet<ImageId>,
 }
 
 impl Host {
@@ -83,7 +79,6 @@ impl Host {
 			engine,
 			requests,
 			renderer: CpuRenderer::new(),
-			decoding: HashSet::new(),
 		})
 	}
 
@@ -111,9 +106,9 @@ impl Host {
 
 	/// 別のスレッドで展開した結果を受け取る。待つ間に解放された画像は捨てる。
 	pub fn image_decoded(&mut self, id: ImageId, result: Result<Picture, String>) {
-		if self.decoding.remove(&id) {
-			self.requests.borrow_mut().images.push((id, result));
-		}
+		let users = self.engine.platform_mut().decoding.finish(id);
+
+		self.requests.borrow_mut().images.push_shared(users, result);
 	}
 
 	/// 展開した画像を描画側に渡し、結果を Engine に返す。
@@ -127,28 +122,15 @@ impl Host {
 				break;
 			}
 
-			for (id, result) in images {
-				let result = result.and_then(|picture| {
-					let (width, height) = (picture.width, picture.height);
-					let size = picture.size();
-
-					self.renderer
-						.set_image(id, width, height, picture.pixels)
-						.then_some(size)
-						.ok_or_else(|| msg!("image.pass").to_owned())
-				});
-
+			for (id, result) in images.install(&mut self.renderer, || msg!("image.pass").to_owned())
+			{
 				self.engine.handle(Event::ImageLoaded { id, result });
 			}
 		}
 
 		let mut requests = self.requests.borrow_mut();
 
-		self.decoding
-			.extend(requests.encoded.iter().map(|(id, _)| *id));
-
 		for id in std::mem::take(&mut requests.released) {
-			self.decoding.remove(&id);
 			self.renderer.remove_image(id);
 		}
 	}

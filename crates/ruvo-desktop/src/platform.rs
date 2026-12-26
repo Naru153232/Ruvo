@@ -303,6 +303,12 @@ impl Platform for DesktopPlatform {
 		Ok(())
 	}
 
+	/// 画像の通信スレッドは途中で止められない。結果を返すまで同時実行の枠を使う。
+	#[cfg(feature = "network")]
+	fn cancel_image_download(&mut self, _token: u64) -> bool {
+		false
+	}
+
 	/// まだ渡していない呼び出しは取り消す。
 	fn cancel_service(&mut self, token: u64) {
 		#[cfg(feature = "websocket")]

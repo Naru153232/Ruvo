@@ -343,6 +343,19 @@ mod tests {
 		table.lines().filter(|line| !line.starts_with('#'))
 	}
 
+	/// 警告のプロパティ名も、その下のソース行や候補も失わない。
+	#[test]
+	fn property_diagnostic_keeps_details() {
+		let details = "backgroud-color\n    backgroud-color: red;\n  background-color";
+
+		for language in &language::LANGUAGES[1..] {
+			let entries = parse(language.messages);
+			let message = translate(&entries, &format!("Unsupported property: {details}"), 0);
+
+			assert!(message.contains(details), "{}: {message}", language.code);
+		}
+	}
+
 	/// 訳の表の各行は、原文と訳で値の数が同じ。どの言語も同じ原文を持つ。
 	#[test]
 	fn catalog_placeholders_match() {

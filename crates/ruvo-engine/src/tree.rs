@@ -62,7 +62,13 @@ pub struct ElementData {
 	pub drawing: Vec<crate::canvas::Item>,
 }
 
-/// `image` が使う画像。
+/// 画像の読み込み結果を反映する先。背景は同じ URL の複数要素で共有する。
+pub enum ImageOwner {
+	Node(NodeId),
+	Background(Rc<str>),
+}
+
+/// 要素か背景が使う画像。
 pub struct ImageState {
 	pub id: ImageId,
 	pub source: String,
@@ -93,15 +99,6 @@ impl ImageState {
 			keeps_ratio: false,
 			title: None,
 		}
-	}
-
-	/// ホストが持っている、またはこれから持つ画像の番号を返す。
-	pub fn host_images(&self) -> impl Iterator<Item = ImageId> + use<> {
-		let current = self.is_requested().then_some(self.id);
-
-		current
-			.into_iter()
-			.chain(self.shown.filter(|shown| Some(*shown) != current))
 	}
 
 	/// ホストに読み込みを頼んだか。`svg` 要素は、枠が決まるまで頼まない。
@@ -213,8 +210,10 @@ pub struct Tree {
 	warned_too_deep: bool,
 	/// `svg` 要素と、最後に描画用に直した内容。
 	pub svgs: BTreeMap<NodeId, SvgState>,
-	/// 使わなくなった画像。
-	pub released_images: Vec<ImageId>,
+	/// 画像番号から要素か背景を引く。SVG の差し替え中は、表示中と読み込み中の両方を持つ。
+	pub image_owners: HashMap<ImageId, ImageOwner>,
+	/// 使わなくなった画像と、取得の中止に使う元の場所。
+	pub released_images: Vec<(ImageId, String)>,
 	/// 兄弟の増減で他の要素のスタイルが変わりうるか。
 	pub depends_on_siblings: bool,
 	/// 値の同じ要素で共有する、最近計算したスタイル。
@@ -555,6 +554,19 @@ impl Tree {
 		self.touch_svg(child);
 	}
 
+	/// 表示と読み込みを終えた画像を索引から外し、更新の最後にホストへ返す。
+	pub fn release_image(&mut self, image: ImageState) {
+		if image.is_requested() {
+			self.image_owners.remove(&image.id);
+			self.released_images.push((image.id, image.source));
+		}
+
+		if let Some(previous) = image.shown.filter(|shown| *shown != image.id) {
+			self.image_owners.remove(&previous);
+			self.released_images.push((previous, String::new()));
+		}
+	}
+
 	/// 子孫ごと消す。
 	pub fn remove(&mut self, id: NodeId) {
 		let parent = self.nodes.get(&id).and_then(|node| node.parent);
@@ -591,13 +603,7 @@ impl Tree {
 				image: Some(image), ..
 			}) = node.content
 			{
-				let previous = image.shown.filter(|shown| *shown != image.id);
-
-				if image.is_requested() {
-					self.released_images.push(image.id);
-				}
-
-				self.released_images.extend(previous);
+				self.release_image(image);
 			}
 
 			let Interaction {

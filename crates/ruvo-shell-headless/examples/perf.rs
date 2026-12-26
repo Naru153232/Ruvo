@@ -5,6 +5,11 @@
 //! - `cargo run --release -p ruvo-shell-headless --example perf`: 時間を測る。
 //! - `... --example perf -- cold <更新.json>`: 更新の書き出し。起動をプロセスごと測るときに使う。
 //! - `... --example perf -- soak [回数]`: 文字が毎回変わる画面を描き続けて、常駐量を記録する。
+//! - `... --example perf -- remount plain 100`: 一覧を作り直し、毎回破棄した後に測る。
+//!   `virtual` も同じ行数、同じ大きさで試せる。
+
+#[path = "perf/memory.rs"]
+mod memory;
 
 #[path = "../src/app.rs"]
 #[allow(dead_code)]
@@ -344,40 +349,6 @@ fn timings() -> Result<()> {
 	animation()
 }
 
-/// このプロセスの常駐量(KiB)。`/proc` のない環境では 0。
-fn rss_kib() -> u64 {
-	let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
-	let line = status.lines().find(|line| line.starts_with("VmRSS:"));
-
-	line.and_then(|line| line.split_whitespace().nth(1)?.parse().ok())
-		.unwrap_or(0)
-}
-
-/// 文字が変わる画面を `total` 回描き、10分の1ごとの常駐量を出す。
-/// メモリ不足の通知は送らない。通常の利用でキャッシュが際限なく増えないかを見るため。
-fn soak(total: usize) -> Result<()> {
-	let mut app = mount(&compile(CHURN, ".page{padding:8px;gap:4px}")?)?;
-	let every = (total / 10).max(1);
-	let start = Instant::now();
-
-	println!("{}", serde_json::json!({"at": 0, "rssKiB": rss_kib()}));
-
-	for index in 1..=total {
-		press(&mut app, "増やす")?;
-
-		if index % every == 0 {
-			println!(
-				"{}",
-				serde_json::json!({
-					"at": index, "rssKiB": rss_kib(), "seconds": start.elapsed().as_secs_f64(),
-				})
-			);
-		}
-	}
-
-	Ok(())
-}
-
 /// 引数で測る内容を選ぶ。
 fn main() -> Result<()> {
 	// ホストは保存先があると毎回 PNG を書くので、その時間を測定に混ぜない。
@@ -395,9 +366,10 @@ fn main() -> Result<()> {
 
 			Ok(fs::write(path, serde_json::to_string(&message)?)?)
 		}
-		["soak"] => soak(10_000),
-		["soak", total] => soak(total.parse()?),
-		_ => Err("引数は cold <保存先> か soak [回数] です".into()),
+		["soak"] => memory::soak(10_000),
+		["soak", total] => memory::soak(total.parse()?),
+		["remount", mode, total] => memory::remount(mode, total.parse()?),
+		_ => Err("引数は cold <保存先>、soak [回数]、remount <plain|virtual> <回数> です".into()),
 	}
 }
 

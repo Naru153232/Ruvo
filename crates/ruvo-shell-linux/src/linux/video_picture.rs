@@ -97,27 +97,28 @@ fn blit(canvas: &mut Canvas<'_>, picture: &Picture, video: Rect, clip: [Rect; 2]
 	}
 }
 
-/// 見せる要素と合わせ方があれば、置く場所を返す。
-fn placement(item: &Item) -> Option<(&Overlay, Rect)> {
-	let overlay = item.overlay.as_ref().filter(|overlay| overlay.visible)?;
+/// 見せる要素と合わせ方があれば、重ねる順番と置く場所を返す。
+fn placement(item: &Item) -> Option<(usize, &Overlay, Rect)> {
+	let (order, overlay) = item.overlay.as_ref()?;
 	let OverlayContent::Video { fit, .. } = &overlay.content else {
 		return None;
 	};
 	let size = (item.picture.width, item.picture.height);
+	let video = fit_video(overlay.frame, size, *fit)?;
 
-	Some((overlay, fit_video(overlay.frame, size, *fit)?))
+	overlay.visible.then_some((*order, overlay, video))
 }
 
 impl Players {
-	/// 重ねる動画の一覧を覚える。一覧にないものは見せない。
+	/// 重ねる動画の一覧を、順番と一緒に覚える。一覧にないものは見せない。
 	pub fn set_overlays(&self, overlays: &[Overlay]) {
 		for (id, item) in self.items.borrow_mut().iter_mut() {
 			item.overlay = overlays
 				.iter()
-				.find(
+				.position(
 					|overlay| matches!(&overlay.content, OverlayContent::Video { media, .. } if media == id),
 				)
-				.cloned();
+				.map(|order| (order, overlays[order].clone()));
 		}
 	}
 
@@ -129,17 +130,18 @@ impl Players {
 			.any(|item| placement(item).is_some())
 	}
 
-	/// 見せる動画をすべて重ねる。
+	/// 見せる動画を一覧の順番に重ねる。後の要素ほど手前になる。
 	pub fn compose(&self, mut canvas: Canvas<'_>) {
-		for item in self.items.borrow().values() {
-			if let Some((overlay, video)) = placement(item) {
-				blit(
-					&mut canvas,
-					&item.picture,
-					video,
-					[overlay.frame, overlay.clip],
-				);
-			}
+		let items = self.items.borrow();
+		let mut shown: Vec<_> = items
+			.values()
+			.filter_map(|item| Some((placement(item)?, &item.picture)))
+			.collect();
+
+		shown.sort_by_key(|((order, ..), _)| *order);
+
+		for ((_, overlay, video), picture) in shown {
+			blit(&mut canvas, picture, video, [overlay.frame, overlay.clip]);
 		}
 	}
 }

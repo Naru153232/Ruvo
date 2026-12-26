@@ -103,7 +103,7 @@ impl Screen {
 		}
 
 		#[cfg(feature = "video")]
-		if _has_picture && !self.advancing && self.players.has_pictures() {
+		if _has_picture && !self.hidden && !self.advancing && self.players.has_pictures() {
 			self.advancing = true;
 			self.window.request_redraw();
 		}
@@ -194,18 +194,15 @@ impl Screen {
 
 	/// 描いた画素を表示し、開発サーバーに知らせる。
 	fn present(&mut self, width: u32, height: u32, pixels: &[u8]) {
-		let result = self.canvas.present(width, height, pixels);
-
-		// 画面に出せなかったときは、表示したとは知らせない。
-		#[cfg(feature = "development")]
-		if result.is_ok()
-			&& let Some(connection) = &self.connection
-		{
-			connection.presented();
-		}
-
-		if let Err(message) = result {
-			eprintln!("[error] {message}");
+		match self.canvas.present(width, height, pixels) {
+			Ok(()) =>
+			{
+				#[cfg(feature = "development")]
+				if let Some(connection) = &self.connection {
+					connection.presented();
+				}
+			}
+			Err(message) => eprintln!("[error] {message}"),
 		}
 	}
 

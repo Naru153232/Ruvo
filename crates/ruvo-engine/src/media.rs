@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use ruvo_platform::{
-	DeviceError, HTTP_URL_BYTES, HttpRequest, JsEngine, MEDIA_LIMIT, MediaCommand, MediaEvent,
-	MediaKind, MediaSource, Platform, ScriptError, Time,
+	AssetBytes, DeviceError, HTTP_URL_BYTES, HttpRequest, JsEngine, MEDIA_LIMIT, MediaCommand,
+	MediaEvent, MediaKind, MediaSource, Platform, ScriptError, Time,
 };
 use ruvo_protocol::ASSET_PREFIX;
 use serde_json::{Value, json};
@@ -32,7 +32,7 @@ pub(super) struct Media {
 }
 
 /// 再生する場所を確かめる。https の URL か、アプリに含まれるファイルだけを認める。
-fn source(assets: &HashMap<String, Vec<u8>>, name: &str) -> Result<MediaSource, DeviceError> {
+fn source(assets: &HashMap<String, AssetBytes>, name: &str) -> Result<MediaSource, DeviceError> {
 	let Some(id) = name.strip_prefix(ASSET_PREFIX) else {
 		if name.len() > HTTP_URL_BYTES {
 			return Err(DeviceError::TooLarge);
@@ -47,7 +47,7 @@ fn source(assets: &HashMap<String, Vec<u8>>, name: &str) -> Result<MediaSource, 
 
 	Ok(MediaSource::File {
 		extension: extension.to_ascii_lowercase(),
-		bytes: bytes.clone(),
+		bytes: bytes.to_vec(),
 	})
 }
 
@@ -105,7 +105,7 @@ impl Media {
 		&mut self,
 		platform: &mut impl Platform,
 		js: &mut impl JsEngine,
-		assets: &HashMap<String, Vec<u8>>,
+		assets: &HashMap<String, AssetBytes>,
 		id: u64,
 		args: &[Value],
 	) -> Result<(), ScriptError> {
@@ -132,7 +132,7 @@ impl Media {
 	fn open(
 		&mut self,
 		platform: &mut impl Platform,
-		assets: &HashMap<String, Vec<u8>>,
+		assets: &HashMap<String, AssetBytes>,
 		id: u64,
 		args: &[Value],
 	) -> Result<(), DeviceError> {

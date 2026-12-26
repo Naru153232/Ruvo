@@ -32,7 +32,7 @@ use crate::keys;
 use crate::motion::{ACTION_DOWN, Motion, Pointers};
 use crate::output::Output;
 use crate::platform::{AndroidPlatform, Requests};
-use crate::services::{Image, Services, Surface};
+use crate::services::{Services, Surface};
 use crate::text::{ImeSession, TextState};
 use crate::viewport::WindowMetrics;
 
@@ -734,22 +734,7 @@ impl Host {
 
 		drop(requests);
 
-		for (id, result) in images {
-			let result = result.and_then(|image| {
-				let Image {
-					width,
-					height,
-					pixels,
-					natural,
-				} = image;
-
-				if !self.renderer.set_image(id, width, height, pixels) {
-					return Err(msg!("image.pixels").to_owned());
-				}
-
-				Ok(natural)
-			});
-
+		for (id, result) in images.install(&mut self.renderer, || msg!("image.pixels").to_owned()) {
 			self.engine.handle(Event::ImageLoaded { id, result });
 		}
 

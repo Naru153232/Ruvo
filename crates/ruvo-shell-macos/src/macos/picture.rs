@@ -15,17 +15,8 @@ use objc2_core_graphics::{
 };
 use objc2_image_io::{CGImageSource, kCGImagePropertyOrientation};
 use ruvo_platform::Size;
+use ruvo_render_cpu::DecodedImage as Picture;
 use ruvo_shell_macos::picture::{MAX_SIDE, fit_within, is_sideways, upright};
-
-/// 展開した画像。
-pub struct Picture {
-	pub width: u16,
-	pub height: u16,
-	/// RGBA8（アルファ乗算済み）の画素。
-	pub pixels: Vec<u8>,
-	/// 縮める前の、向きを正した大きさ。配置にはこちらを使う。
-	pub size: Size,
-}
 
 /// ファイルの中身を展開する。読めない形式なら `None`。
 pub fn decode(data: &[u8]) -> Option<Picture> {
@@ -76,7 +67,7 @@ pub fn decode_within(data: &[u8], max: u16) -> Option<Picture> {
 		width,
 		height,
 		pixels,
-		size: Size {
+		natural: Size {
 			width: size.0 as f32,
 			height: size.1 as f32,
 		},
