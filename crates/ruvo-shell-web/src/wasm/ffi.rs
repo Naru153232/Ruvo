@@ -379,6 +379,19 @@ pub fn draw_push_transform(matrix: &[f32; 6]) {
 	unsafe { raw::draw_push_transform(matrix.as_ptr()) }
 }
 
+/// 奥行きのある平面の中身を、別の描画面に描き始める。`matrix` は、その描画面の画素から外側の
+/// 座標への変形。`place` は、中身の座標から描画面の画素への変形。
+pub fn draw_push_projection(matrix: &[f32; 9], place: &[f32; 6], width: u32, height: u32) {
+	// SAFETY: 上記のとおり。
+	unsafe { raw::draw_push_projection(matrix.as_ptr(), place.as_ptr(), width, height) }
+}
+
+/// 平面の中身を描き終え、外側に写す。
+pub fn draw_pop_projection() {
+	// SAFETY: 引数がない。
+	unsafe { raw::draw_pop_projection() }
+}
+
 /// 直前の範囲または変形を取り消す。
 pub fn draw_pop() {
 	// SAFETY: 引数がない。

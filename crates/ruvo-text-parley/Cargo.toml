@@ -9,3 +9,4 @@ publish.workspace = true
 [dependencies]
 ruvo-platform.workspace = true
 parley = "0.14"
+unicode-linebreak = "0.1"

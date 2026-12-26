@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use ruvo_platform::{NodeId, Size, Time, Viewport};
 
-use crate::css::cascade::{StyleSet, apply_one};
+use crate::css::cascade::{Around, StyleSet, apply_one, query_size};
 use crate::css::sheet::Rule;
 use crate::css::style::{ContainerType, Display, Style};
 use crate::motion::{Frame, NodeMotion, PROPERTIES, covers};
@@ -287,6 +287,7 @@ impl Restyler<'_> {
 			tree: self.tree,
 			id,
 		};
+		let query = query_size(element, self.viewport);
 		let mut new = self.styles.compute(
 			element,
 			&data.hints,
@@ -331,7 +332,7 @@ impl Restyler<'_> {
 		}
 
 		// `@container` の計算し直しは、初めて見せる値を決める途中なので、遷移させない。
-		if !styled && self.styles.has_containers {
+		if !styled && (self.styles.has_containers || self.tree.has_container_units) {
 			self.tree.revealed.insert(id);
 		}
 
@@ -342,7 +343,7 @@ impl Restyler<'_> {
 		};
 
 		motion.set_animations(animations, self.now, |name| {
-			self.frames(name, &new, &parent, root_size)
+			self.frames(name, &new, &parent, root_size, query)
 		});
 		let (shown, continues) = motion.sample(&new, self.now);
 
@@ -371,13 +372,21 @@ impl Restyler<'_> {
 		base: &Style,
 		parent: &Style,
 		root_size: Option<f32>,
+		query: Size,
 	) -> Option<Vec<Frame>> {
 		let keyframes = self.styles.keyframes(name)?;
+		let around = Around {
+			parent,
+			root_font_size: root_size,
+			viewport: self.viewport,
+			query,
+			origins: None,
+		};
 		let frames = keyframes.frames.iter().map(|(at, declarations)| {
 			let mut style = base.clone();
 
 			for declaration in declarations.iter() {
-				apply_one(&mut style, declaration, parent, root_size, self.viewport);
+				apply_one(&mut style, declaration, around);
 			}
 
 			let written = |property: &str| {
@@ -402,6 +411,15 @@ impl Restyler<'_> {
 	fn show(&mut self, id: NodeId, shown: Rc<Style>) {
 		let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 		let old = std::mem::replace(&mut node.style, shown.clone());
+
+		if old.paint.backgrounds != shown.paint.backgrounds {
+			let mut urls = old
+				.paint
+				.background_urls()
+				.chain(shown.paint.background_urls());
+
+			self.tree.stale_pictures |= urls.next().is_some();
+		}
 
 		if shown.layout.is_out_of_flow() {
 			self.tree.out_of_flow.insert(id);
@@ -444,7 +462,11 @@ impl Restyler<'_> {
 			node.layout.cache.items = None;
 		}
 
-		if rearranged || old.layout.is_out_of_flow() != shown.layout.is_out_of_flow() {
+		// 文中の要素の余白と上下の位置は、段落が持つ。
+		let in_text = old.layout != shown.layout && self.tree.nodes[&id].may_join_run();
+		let left_flow = old.layout.is_out_of_flow() != shown.layout.is_out_of_flow();
+
+		if rearranged || in_text || left_flow {
 			self.tree.invalidate_runs(id);
 		} else if old.layout != shown.layout {
 			self.tree.mark_layout(id);

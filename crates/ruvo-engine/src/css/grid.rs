@@ -5,7 +5,7 @@ use std::rc::Rc;
 use super::value::Length;
 
 /// 1つの方向に作る列や行、線の番号の上限。壊れた値でメモリを使い切らないようにする。
-pub const MAX_TRACKS: usize = 1000;
+pub const MAX_TRACKS: usize = 10_000;
 
 /// 1つの一覧で覚える線の名前の上限。
 pub const MAX_NAMES: usize = 10_000;

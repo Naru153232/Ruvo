@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use ruvo_platform::{
-	DeviceError, HttpRequest, JsEngine, LogLevel, NodeId, Platform, ServiceReply, ServiceRequest,
+	DeviceError, HttpRequest, JsEngine, LogLevel, Platform, ServiceReply, ServiceRequest,
 	TextSystem,
 };
 
@@ -81,7 +81,7 @@ impl RemoteImages {
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 残した中身があればすぐに展開し、なければ取得を頼む。
-	pub(crate) fn load_remote_image(&mut self, node: NodeId, id: u64, url: &str) {
+	pub(crate) fn load_remote_image(&mut self, id: u64, url: &str) {
 		let Some(data) = self.remote_images.take(url) else {
 			self.remote_images.want(url);
 			return self.start_remote_images();
@@ -93,7 +93,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.remote_images.keep(url.to_owned(), data);
-		self.tree.mark_layout(node);
 	}
 
 	/// 空きがある間、順番待ちの取得を始める。
@@ -154,14 +153,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// この URL の画像がまだ表示されていない要素の、読み込みの番号を集める。
 	fn waiting_images(&mut self, url: &str) -> Vec<u64> {
-		self.tree
-			.nodes
-			.values_mut()
-			.filter_map(|node| {
-				let image = node.element_mut()?.image.as_ref()?;
+		let owned = (self.tree.nodes.values()).filter_map(|node| node.element()?.image.as_ref());
 
-				(image.source == url && image.shown != Some(image.id)).then_some(image.id)
-			})
+		owned
+			.chain(self.tree.pictures.values())
+			.filter(|image| image.source == url && image.shown != Some(image.id))
+			.map(|image| image.id)
 			.collect()
 	}
 

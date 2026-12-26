@@ -135,6 +135,8 @@ extern "C" fn ruvo_viewport(
 	is_dark: u32,
 	reduced_motion: u32,
 	high_contrast: u32,
+	reduced_transparency: u32,
+	is_touch: u32,
 ) {
 	let viewport = Viewport {
 		width,
@@ -155,6 +157,8 @@ extern "C" fn ruvo_viewport(
 		reduced_motion: reduced_motion != 0,
 		font_scale,
 		high_contrast: high_contrast != 0,
+		reduced_transparency: reduced_transparency != 0,
+		touch: is_touch != 0,
 		// 折り目の位置はまだ受け取らない。
 		fold: None,
 	};

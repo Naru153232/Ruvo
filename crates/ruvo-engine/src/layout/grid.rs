@@ -14,6 +14,7 @@ use std::rc::Rc;
 use ruvo_platform::{NodeId, Rect};
 
 use self::placement::Span;
+pub use self::plan::GridLines;
 use self::plan::{Plan, Positions, Room};
 use self::tracks::{Need, Space, Track, fixed_total, size_tracks, total};
 use super::flex::{limit, sum};
@@ -31,6 +32,9 @@ struct Child {
 	/// 幅を高さで割った比。
 	ratio: Option<f32>,
 	is_image: bool,
+	/// 書字方向が親と反対か。
+	turned: bool,
+	parent_rtl: bool,
 	/// 列と行の範囲。
 	area: [Span; 2],
 	width: f32,
@@ -51,8 +55,10 @@ impl Child {
 		let own = &self.style.layout;
 
 		match axis {
-			0 => own.justify_self.unwrap_or(parent.justify_items),
-			_ => own.align_self.unwrap_or(parent.align_items),
+			0 => (own.justify_self.unwrap_or(parent.justify_items))
+				.across(self.parent_rtl)
+				.along(false, self.turned),
+			_ => (own.align_self.unwrap_or(parent.align_items)).along(false, false),
 		}
 	}
 
@@ -162,6 +168,13 @@ impl Layouter<'_> {
 			.unwrap_or(inner + edges.y())
 			.clamp(constraint.min_height, constraint.max_height);
 
+		let holds_absolute = self.items(id).iter().any(|item| match item {
+			Item::Node(child) => self.tree.nodes[child].style.layout.is_out_of_flow(),
+			Item::Run(_) => false,
+		});
+		let lines = holds_absolute.then(|| Rc::new(GridLines::new(plan, [columns, rows])));
+
+		self.node(id).layout.grid_lines = lines;
 		self.node(id).layout.flow = reach;
 		Output {
 			height,
@@ -209,6 +222,7 @@ impl Layouter<'_> {
 	/// 並びに入る子を、置く順に集める。
 	fn grid_children(&mut self, id: NodeId) -> Vec<Child> {
 		let mut children = Vec::new();
+		let rtl = self.style(id).text.rtl;
 
 		for item in self.items(id).iter() {
 			let (style, ratio, is_image) = match item {
@@ -230,6 +244,8 @@ impl Layouter<'_> {
 
 			children.push(Child {
 				item: *item,
+				turned: matches!(item, Item::Node(_)) && style.text.rtl != rtl,
+				parent_rtl: rtl,
 				style,
 				ratio,
 				is_image,
@@ -557,9 +573,9 @@ fn align(align: Align, margins: [Option<f32>; 2], free: f32) -> f32 {
 		[None, Some(_)] => free.max(0.0),
 		[Some(_), None] => start,
 		_ => match align {
-			Align::Start | Align::Stretch | Align::Baseline => start,
-			Align::End => start + free,
 			Align::Center => start + free / 2.0,
+			Align::End | Align::FlexEnd | Align::SelfEnd => start + free,
+			_ => start,
 		},
 	}
 }
