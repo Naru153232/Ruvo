@@ -334,7 +334,7 @@ A leading #! line is not supported. Remove it	Uma linha #! no início não é co
 for await at the module top level is not supported. Put it inside an async function	for await no nível superior do módulo não é compatível. Coloque-o em uma função async
 Decorators are not supported	Decorators não são compatíveis
 The entry must be a .ts / .tsx / .js / .jsx file	A entrada deve ser um arquivo .ts / .tsx / .js / .jsx
-@import cannot be used in platform-specific CSS	@import não pode ser usado em CSS específico de plataforma
+cannot read the @import conditions: {}	Não foi possível ler as condições de @import: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	Nomes de arquivos de código nativo devem ser alfanuméricos e utilizáveis como nome de classe, com até {} caracteres
 There are two {}. Give functions called from TS different names	Há dois {}. Dê nomes diferentes às funções chamadas pelo TS
 Make the number of arguments of {} match the implementations in other languages	Faça o número de argumentos de {} coincidir com as implementações em outras linguagens

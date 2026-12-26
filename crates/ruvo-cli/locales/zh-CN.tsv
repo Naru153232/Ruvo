@@ -334,7 +334,7 @@ A leading #! line is not supported. Remove it	不支持开头的 #! 行。请删
 for await at the module top level is not supported. Put it inside an async function	不支持模块顶层的 for await。请放入 async 函数中
 Decorators are not supported	不支持装饰器
 The entry must be a .ts / .tsx / .js / .jsx file	入口必须是 .ts / .tsx / .js / .jsx 文件
-@import cannot be used in platform-specific CSS	不能在平台专用 CSS 中使用 @import
+cannot read the @import conditions: {}	无法读取 @import 的条件: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	原生代码文件名须为可用作类名的字母数字，最多 {} 个字符
 There are two {}. Give functions called from TS different names	有两个 {}。请为从 TS 调用的函数取不同的名称
 Make the number of arguments of {} match the implementations in other languages	请让 {} 的参数个数与其他语言的实现一致

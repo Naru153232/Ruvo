@@ -334,7 +334,7 @@ A leading #! line is not supported. Remove it	ไม่รองรับบร�
 for await at the module top level is not supported. Put it inside an async function	ไม่รองรับ for await ที่ระดับบนสุดของโมดูล ให้ใส่ในฟังก์ชัน async
 Decorators are not supported	ไม่รองรับ decorator
 The entry must be a .ts / .tsx / .js / .jsx file	จุดเริ่มต้องเป็นไฟล์ .ts / .tsx / .js / .jsx
-@import cannot be used in platform-specific CSS	ใช้ @import ใน CSS เฉพาะแพลตฟอร์มไม่ได้
+cannot read the @import conditions: {}	อ่านเงื่อนไขของ @import ไม่ได้: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	ชื่อไฟล์โค้ดเนทีฟต้องเป็นตัวอักษรและตัวเลขที่ใช้เป็นชื่อคลาสได้ ไม่เกิน {} อักขระ
 There are two {}. Give functions called from TS different names	มี {} สองรายการ ตั้งชื่อฟังก์ชันที่เรียกจาก TS ให้ต่างกัน
 Make the number of arguments of {} match the implementations in other languages	ให้จำนวนอาร์กิวเมนต์ของ {} ตรงกับการเขียนในภาษาอื่น

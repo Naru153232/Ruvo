@@ -48,6 +48,7 @@ mod types;
 mod ui;
 mod update;
 
+use css_import::Wrap;
 use update::State;
 
 pub use audit::PackageReport;
@@ -178,6 +179,7 @@ impl Compiler {
 		let mut walk = Walk {
 			state: State::default(),
 			seen: HashSet::new(),
+			files: HashSet::new(),
 			errors: Vec::new(),
 		};
 		let entry = self.entry.clone();
@@ -200,7 +202,7 @@ impl Compiler {
 
 		// 到達できなくなった依存をキャッシュから除く。
 		self.scripts.retain(|id, _| walk.seen.contains(id));
-		self.styles.retain(|id, _| walk.seen.contains(id));
+		self.styles.retain(|id, _| walk.files.contains(id));
 		self.assets.retain(|id, _| walk.seen.contains(id));
 
 		if walk.errors.is_empty() {
@@ -271,27 +273,7 @@ impl Compiler {
 		}
 
 		if resolve::is_css(id) {
-			match self.style(id) {
-				Ok(sheet) => {
-					// 参照先を先に並べて、import 元の指定が後に勝つようにする。
-					for import in &sheet.imports {
-						match css_import::target(&self.root, id, import) {
-							Ok(target) => self.visit(&target, walk),
-							Err(message) => walk.errors.push(sheet.error(id, import, message)),
-						}
-					}
-
-					let mut sheet = sheet;
-
-					self.link_urls(id, &mut sheet, walk);
-					let variants = self.platform_styles(id, &mut sheet, walk);
-
-					walk.style(id, sheet);
-					walk.state.styles.extend(variants);
-				}
-				Err(error) => walk.errors.push(error),
-			}
-
+			self.visit_style(id, &Wrap::default(), walk);
 			return;
 		}
 
@@ -332,6 +314,59 @@ impl Compiler {
 		});
 	}
 
+	/// CSS と、その `@import` 先を順に集める。`wrap` は、外側の `@import` に書いた条件。
+	fn visit_style(&mut self, id: &str, wrap: &Wrap, walk: &mut Walk) {
+		let mut sheet = match self.style(id) {
+			Ok(sheet) => sheet,
+			Err(error) => return walk.errors.push(error),
+		};
+
+		walk.files.insert(id.to_string());
+		self.visit_imports(id, &sheet, wrap, walk);
+		self.link_urls(id, &mut sheet, walk);
+
+		let variants = self.platform_styles(id, &mut sheet, wrap, walk);
+
+		// 対応表は、TypeScript から import したときに、条件のない CSS と一緒に作る。
+		if !wrap.is_empty() {
+			sheet.names = None;
+			sheet.css = wrap.apply(&sheet.css);
+		}
+
+		walk.style(&wrap.id(id), sheet);
+		walk.state.styles.extend(variants);
+	}
+
+	/// 参照先を先に並べて、import 元の指定が後に勝つようにする。
+	fn visit_imports(&mut self, id: &str, sheet: &Sheet, wrap: &Wrap, walk: &mut Walk) {
+		if !sheet.layers.is_empty() {
+			walk.state.styles.push(Style {
+				id: format!("{}#layers", wrap.id(id)),
+				css: wrap.apply(&sheet.layers),
+			});
+		}
+
+		for import in &sheet.imports {
+			let target = css_import::target(&self.root, id, import);
+			let inner = css_import::wrap(id, import);
+
+			match (target, inner) {
+				(Ok(target), Ok(inner)) => {
+					let inner = wrap.then(&inner);
+
+					if inner.is_empty() {
+						self.visit(&target, walk);
+					} else if walk.seen.insert(inner.id(&target)) {
+						self.visit_style(&target, &inner, walk);
+					}
+				}
+				(Err(message), _) | (_, Err(message)) => {
+					walk.errors.push(sheet.error(id, import, message));
+				}
+			}
+		}
+	}
+
 	/// `url()` の素材を先に送り、CSS の指定を素材の id に置き換える。
 	fn link_urls(&mut self, id: &str, sheet: &mut Sheet, walk: &mut Walk) {
 		if sheet.urls.is_empty() {
@@ -359,13 +394,21 @@ impl Compiler {
 
 	/// `base` の隣にある端末別の CSS を読み、その端末だけに当たる条件で囲んで返す。
 	/// CSS Modules では、別版だけにあるクラス名も `base` の対応表に加える。
-	fn platform_styles(&mut self, id: &str, base: &mut Sheet, walk: &mut Walk) -> Vec<Style> {
+	///
+	/// 別版の `@import` 先は、共通の CSS より前に並ぶ。
+	fn platform_styles(
+		&mut self,
+		id: &str,
+		base: &mut Sheet,
+		wrap: &Wrap,
+		walk: &mut Walk,
+	) -> Vec<Style> {
 		let mut styles = Vec::new();
 
 		for platform in css_modules::PLATFORMS {
 			let variant = css_modules::variant(id, platform);
 
-			if !self.root.join(&variant).is_file() || !walk.seen.insert(variant.clone()) {
+			if !self.root.join(&variant).is_file() || !walk.seen.insert(wrap.id(&variant)) {
 				continue;
 			}
 
@@ -382,13 +425,10 @@ impl Compiler {
 				}
 			};
 
-			if let Some(import) = sheet.imports.first() {
-				let message = "@import cannot be used in platform-specific CSS".to_string();
+			let inner = wrap.then(&Wrap::platform(platform));
 
-				walk.errors.push(sheet.error(&variant, import, message));
-				continue;
-			}
-
+			walk.files.insert(variant.clone());
+			self.visit_imports(&variant, &sheet, &inner, walk);
 			self.link_urls(&variant, &mut sheet, walk);
 
 			if let (Some(names), Some(more)) = (&mut base.names, sheet.names) {
@@ -400,8 +440,8 @@ impl Compiler {
 			}
 
 			styles.push(Style {
-				css: format!("@media (platform: {platform}) {{{}\n}}", sheet.css),
-				id: variant,
+				css: inner.apply(&sheet.css),
+				id: wrap.id(&variant),
 			});
 		}
 
@@ -436,7 +476,7 @@ impl Compiler {
 /// CSS を読んで検査する。共有する状態を書き換えないので、複数のスレッドから同時に呼べる。
 fn load_sheet(root: &Path, id: &str) -> Result<Sheet, Diagnostic> {
 	let source = read(root, id)?;
-	let (css, imports) = css_import::extract(&source);
+	let (css, imports, layers) = css_import::extract(&source);
 
 	style::check(id, &css)?;
 
@@ -460,6 +500,7 @@ fn load_sheet(root: &Path, id: &str) -> Result<Sheet, Diagnostic> {
 			source
 		},
 		imports,
+		layers,
 	})
 }
 
@@ -472,6 +513,8 @@ struct Sheet {
 	/// CSS Modules のときの、クラス名の一覧。
 	names: Option<Vec<String>>,
 	imports: Vec<css_import::CssImport>,
+	/// `@import` より前に書いた、レイヤーの順番の指定。
+	layers: String,
 	/// `@import` の位置を診断で示すための元のソース。`@import` がなければ空。
 	source: String,
 }
@@ -486,6 +529,8 @@ impl Sheet {
 struct Walk {
 	state: State,
 	seen: HashSet<String>,
+	/// 読んだ CSS のファイル。条件を付けて読み込んだものも含む。
+	files: HashSet<String>,
 	errors: Vec<Diagnostic>,
 }
 

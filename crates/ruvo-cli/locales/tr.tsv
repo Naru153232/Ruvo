@@ -334,7 +334,7 @@ A leading #! line is not supported. Remove it	Baştaki #! satırı desteklenmez.
 for await at the module top level is not supported. Put it inside an async function	Modülün en üst düzeyinde for await desteklenmez. Bir async işlevin içine koyun
 Decorators are not supported	Decorator'lar desteklenmez
 The entry must be a .ts / .tsx / .js / .jsx file	Giriş dosyası .ts / .tsx / .js / .jsx olmalı
-@import cannot be used in platform-specific CSS	@import platforma özgü CSS'te kullanılamaz
+cannot read the @import conditions: {}	@import koşulları okunamıyor: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	Yerel kod dosya adları sınıf adı olarak kullanılabilecek harf-rakamlardan oluşmalı, en fazla {} karakter
 There are two {}. Give functions called from TS different names	{} adlı iki işlev var. TS'ten çağrılan işlevlere farklı adlar verin
 Make the number of arguments of {} match the implementations in other languages	{} işlevinin argüman sayısını diğer dillerdeki uygulamalarla eşleştirin

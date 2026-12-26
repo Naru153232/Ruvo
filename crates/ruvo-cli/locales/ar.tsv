@@ -334,7 +334,7 @@ A leading #! line is not supported. Remove it	سطر #! في البداية غي
 for await at the module top level is not supported. Put it inside an async function	for await في أعلى مستوى للوحدة غير مدعوم. ضعه داخل دالة async
 Decorators are not supported	المزخرفات (decorators) غير مدعومة
 The entry must be a .ts / .tsx / .js / .jsx file	يجب أن يكون المدخل ملف .ts / .tsx / .js / .jsx
-@import cannot be used in platform-specific CSS	لا يمكن استخدام @import في CSS خاص بمنصة
+cannot read the @import conditions: {}	تعذّرت قراءة شروط ‎@import: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	يجب أن تكون أسماء ملفات الشيفرة الأصلية أحرفًا وأرقامًا تصلح اسمًا لصنف، بطول {} حرفًا على الأكثر
 There are two {}. Give functions called from TS different names	يوجد اثنان باسم {}. أعطِ الدوال المستدعاة من TS أسماء مختلفة
 Make the number of arguments of {} match the implementations in other languages	اجعل عدد وسائط {} مطابقًا لتنفيذاتها في اللغات الأخرى

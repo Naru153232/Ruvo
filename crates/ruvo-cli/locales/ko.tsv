@@ -334,7 +334,7 @@ A leading #! line is not supported. Remove it	맨 앞의 #! 줄은 지원하지 
 for await at the module top level is not supported. Put it inside an async function	모듈 최상위의 for await는 지원하지 않습니다. async 함수 안에 넣으세요
 Decorators are not supported	데코레이터는 지원하지 않습니다
 The entry must be a .ts / .tsx / .js / .jsx file	진입 파일은 .ts / .tsx / .js / .jsx 파일이어야 합니다
-@import cannot be used in platform-specific CSS	플랫폼 전용 CSS에서는 @import를 사용할 수 없습니다
+cannot read the @import conditions: {}	@import 조건을 읽을 수 없습니다: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	네이티브 코드 파일 이름은 클래스 이름으로 쓸 수 있는 영숫자여야 하며, 최대 {}자입니다
 There are two {}. Give functions called from TS different names	{}이(가) 두 개 있습니다. TS에서 호출하는 함수에는 서로 다른 이름을 붙이세요
 Make the number of arguments of {} match the implementations in other languages	{}의 인수 개수를 다른 언어의 구현과 맞추세요

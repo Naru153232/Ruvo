@@ -334,7 +334,7 @@ A leading #! line is not supported. Remove it	先頭の #! の行には対応し
 for await at the module top level is not supported. Put it inside an async function	モジュール直下の for await には対応していません。async 関数の中に書いてください
 Decorators are not supported	デコレーターには対応していません
 The entry must be a .ts / .tsx / .js / .jsx file	エントリには .ts / .tsx / .js / .jsx を指定してください
-@import cannot be used in platform-specific CSS	端末別の CSS では @import を使えません
+cannot read the @import conditions: {}	@import の条件を読めません: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	ネイティブコードのファイル名は、クラス名に使える {MAX_NAME} 文字以内の英数字にしてください
 There are two {}. Give functions called from TS different names	{} が二つあります。TS から呼ぶ関数には別の名前を付けてください
 Make the number of arguments of {} match the implementations in other languages	{} の引数の数を、ほかの言語の実装とそろえてください
