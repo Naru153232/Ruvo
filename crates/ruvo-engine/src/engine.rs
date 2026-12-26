@@ -74,6 +74,8 @@ pub struct Engine<P, J, T> {
 	media: crate::media::Media,
 	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
 	pub(crate) camera: crate::camera::Camera,
+	/// 文字の配置に使うフォントの素材。
+	pub(crate) font_assets: crate::fonts::FontAssets,
 	/// 受け取った画像ファイルの中身。
 	pub(crate) assets: HashMap<String, Vec<u8>>,
 	pub(crate) next_image: u64,
@@ -120,7 +122,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	) -> Result<Self, ScriptError> {
 		let mut engine = Self::initialize(platform, js, text, viewport);
 
-		engine.apply_assets(resources.assets, &[]);
+		engine.apply_assets(resources.assets, &[], false);
+		// 配布版に再送はない。比較専用のバイト列とパスは残さず、書体だけをホストに委ねる。
+		engine.font_assets = Default::default();
 		engine.apply_styles(resources.styles, &[]);
 		script::send_messages(&mut engine.js)?;
 		let started = engine.js.call("start", "")?;
@@ -168,6 +172,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			remote_images: Default::default(),
 			media: Default::default(),
 			camera: Default::default(),
+			font_assets: Default::default(),
 			assets: HashMap::new(),
 			next_image: 1,
 			commands: Vec::new(),
@@ -217,8 +222,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 書体を加え、名前を返す。
 	pub fn register_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
-		let names = self.add_font(bytes)?;
+		let names = self.text.register_font(bytes)?;
 
+		self.invalidate_fonts();
 		self.settle();
 		Ok(names)
 	}
@@ -227,7 +233,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub fn apply_update(&mut self, update: Update) {
 		let start = self.platform.now();
 
-		self.apply_assets(update.assets, &update.removed);
+		self.apply_assets(update.assets, &update.removed, update.full_assets);
 		self.apply_styles(update.styles, &update.removed);
 		let entry = &update.entry;
 		let result = self.scripts.apply(

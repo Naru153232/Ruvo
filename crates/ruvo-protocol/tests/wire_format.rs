@@ -85,7 +85,10 @@ fn full_update_can_remove_every_asset() {
 		..Update::default()
 	});
 
-	assert_eq!(ServerMessage::from_json(&message.to_json()).unwrap(), message);
+	assert_eq!(
+		ServerMessage::from_json(&message.to_json()).unwrap(),
+		message
+	);
 }
 
 /// 壊れたアセットを、空として扱わずに断ることを確認する。

@@ -14,6 +14,7 @@ pub mod css;
 mod device;
 mod edit;
 mod engine;
+mod fonts;
 mod hints;
 mod history;
 mod hit;

@@ -1,6 +1,7 @@
 //! アプリの画像とフォントを受け取り、画像の読み込みをホストに頼む。
 
 use serde_json::json;
+use std::collections::HashSet;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -13,17 +14,33 @@ use crate::tree::ImageState;
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 届いたファイルを反映する。中身が変わった画像は読み直す。
-	pub(crate) fn apply_assets(&mut self, assets: Vec<Asset>, removed: &[String]) {
-		for id in removed {
-			// 表示中の画像はホストが画素を持っているので、要素が消えるまで残る。
-			self.assets.remove(id);
+	pub(crate) fn apply_assets(&mut self, assets: Vec<Asset>, removed: &[String], full: bool) {
+		if full || !removed.is_empty() {
+			let active: HashSet<_> = assets.iter().map(|asset| asset.id.as_str()).collect();
+
+			if full {
+				// 切断中の削除は差分に出てこないので、再接続時に現行の一覧と照合する。
+				self.assets.retain(|id, _| active.contains(id.as_str()));
+				self.font_assets.retain(&active);
+			} else {
+				for id in removed {
+					// 差し替えも含むときは、登録に成功するまで旧版を残す。
+					if !active.contains(id.as_str()) {
+						self.assets.remove(id);
+						self.font_assets.remove(id);
+					}
+				}
+			}
 		}
+
+		let mut added = false;
 
 		for Asset { id, data } in assets {
 			if is_font(&id) {
-				match self.add_font(data) {
-					// `font-family` に書く名前は、ファイル名ではなくフォントの中の名前。
-					Ok(names) => {
+				match self.font_assets.register(&mut self.text, &id, data) {
+					Ok(None) => continue,
+					Ok(Some(names)) => {
+						added = true;
 						let message = format!("Loaded the font: {id}: {}", names.join(", "));
 
 						self.log(LogLevel::Info, &message);
@@ -41,18 +58,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.reload_images(&source);
 			}
 		}
+
+		// 改名や複数の差し替えもあるので、全件を処理してから一度だけ配置し直す。
+		if self.font_assets.release_unused(&mut self.text) || added {
+			self.invalidate_fonts();
+		}
 	}
 
-	/// 書体を加え、すべての文字を配置し直す。
-	pub(crate) fn add_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
-		let names = self.text.register_font(bytes)?;
-
+	/// 書体の変更後は、非表示の要素も古い字形や計測結果を持ち続けない。
+	pub(crate) fn invalidate_fonts(&mut self) {
 		for node in self.tree.nodes.values_mut() {
+			node.layout.runs.clear();
 			node.layout.cache = Default::default();
 		}
 
 		self.tree.needs_layout = true;
-		Ok(names)
 	}
 
 	/// 同じ画像を使うすべての要素で、読み込みをやり直す。
