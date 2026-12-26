@@ -324,3 +324,39 @@ fn reset_on_script_change_only() {
 	click(&mut app, "b2-1");
 	assert_eq!(app.texts(), ["b3-2"]);
 }
+
+/// 配布版でも、共通の JS の文は ID ではなく端末の言語で出る。
+#[test]
+fn packaged_messages_are_translated() {
+	use common::{Record, TestPlatform, TestText};
+	use std::{cell::RefCell, rc::Rc};
+
+	let dir = tempfile::tempdir().unwrap();
+	fs::write(
+		dir.path().join("main.ts"),
+		"console.log(\"a\".repeat(9000));\n",
+	)
+	.unwrap();
+	let files = Compiler::new(dir.path(), "main.ts").build_all().unwrap();
+	let mut js = QuickJsEngine::new().unwrap();
+
+	js.eval("application.js", &files.bundle().unwrap()).unwrap();
+	let record = Rc::new(RefCell::new(Record::default()));
+	ruvo_platform::message::set_language("ja");
+	ruvo_engine::Engine::from_package(
+		TestPlatform(record.clone(), None),
+		js,
+		TestText,
+		Viewport::new(390.0, 844.0, 2.0),
+		ruvo_protocol::Resources {
+			styles: files.styles,
+			assets: files.assets,
+		},
+	)
+	.unwrap();
+
+	let logs = format!("{:?}", record.borrow().logs);
+
+	assert!(logs.contains("aaaa"), "{logs}");
+	assert!(logs.contains("文字を省略"), "{logs}");
+}
