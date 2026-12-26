@@ -138,7 +138,8 @@ textarea:focus {
 	z-index: 1;
 }
 
-.ruvo-horizontal .ruvo-sticky-header {
+.ruvo-horizontal > .ruvo-sticky-header,
+.ruvo-horizontal > .ruvo-scroll-content > .ruvo-sticky-header {
 	top: auto;
 	left: 0;
 }

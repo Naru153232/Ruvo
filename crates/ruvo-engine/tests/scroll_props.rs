@@ -118,3 +118,51 @@ fn content_offset_and_content_size() {
 			.any(|log| log == "contentsizechange")
 	);
 }
+
+#[test]
+fn content_size_is_the_content_even_when_it_fits() {
+	let mut app = App::new();
+	let code = "const v = globalThis.__ruvo;\n\
+		v.onEvent((id, type, payload) => {\n\
+		if (type === 'contentsizechange') console.log(String(payload.height));\n\
+		});\n\
+		v.commit([['create',99,'view'],['create',1,'view'],['prop',1,'class','list'],\
+		['prop',1,'data-ruvo-content-size',true],['create',2,'view'],['prop',2,'style','height:50px'],\
+		['insert',1,2,null],['insert',99,1,null],['root',99]]);";
+
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		".list{height:200px;overflow:auto}",
+	);
+	app.engine.frame();
+	assert_eq!(app.record.borrow().logs, ["50"]);
+}
+
+#[test]
+fn unmounting_in_momentum_end_does_not_break_a_command() {
+	let mut app = App::new();
+	let code = "const v = globalThis.__ruvo;\n\
+		v.onEvent((id, type) => {\n\
+		if (type === 'momentumscrollend') v.commit([['remove',1]]);\n\
+		if (type === 'momentumscrollbegin') v.commit([['command',1,'scrollTo',null,0,false]]);\n\
+		});\n\
+		v.commit([['create',99,'view'],['create',1,'view'],['prop',1,'class','list'],\
+		['create',2,'view'],['prop',2,'style','height:500px;flex-shrink:0'],\
+		['insert',1,2,null],['insert',99,1,null],['root',99]]);";
+
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		".list{height:100px;overflow:auto}",
+	);
+	app.pointer(PointerKind::Touch, PointerPhase::Down, 10.0, 90.0);
+	app.advance(16.0);
+	app.pointer(PointerKind::Touch, PointerPhase::Move, 10.0, 30.0);
+	app.pointer(PointerKind::Touch, PointerPhase::Up, 10.0, 30.0);
+
+	for _ in 0..5 {
+		app.advance(16.0);
+		app.engine.frame();
+	}
+
+	assert_eq!(app.errors(), Vec::<String>::new());
+}
