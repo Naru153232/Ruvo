@@ -195,6 +195,7 @@ impl Painter<'_> {
 					style: font.clone(),
 				}],
 				align: TextAlign::Start,
+				rtl: false,
 				wrap: false,
 				ellipsis: false,
 				max_lines: None,

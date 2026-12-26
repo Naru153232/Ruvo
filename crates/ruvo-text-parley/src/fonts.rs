@@ -122,6 +122,7 @@ mod tests {
 				},
 			}],
 			align: TextAlign::Start,
+			rtl: false,
 			wrap: true,
 			ellipsis: false,
 			max_lines: None,

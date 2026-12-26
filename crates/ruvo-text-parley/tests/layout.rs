@@ -14,6 +14,7 @@ fn paragraph(text: &str) -> Paragraph {
 			},
 		}],
 		align: TextAlign::Start,
+		rtl: false,
 		wrap: true,
 		ellipsis: false,
 		max_lines: None,
@@ -415,4 +416,25 @@ fn inline_boxes_are_raised() {
 	assert_eq!([base.0, raised.0, lowered.0], [20.0, 26.0, 26.0]);
 	assert!((base.1 - raised.1 - 6.0).abs() < 0.6);
 	assert!((lowered.1 - base.1 - 6.0).abs() < 0.6);
+}
+
+/// 右から左へ書く段落は、最初の文字の種類によらず右端から並べる。
+#[test]
+fn right_to_left_paragraphs_start_at_the_right() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+
+	for words in ["\u{05d0}\u{05d1}", "ab"] {
+		let mut value = paragraph(words);
+
+		value.rtl = true;
+		let start = text.layout(&value, Some(200.0)).selection(0..words.len());
+
+		assert!((start[0].x + start[0].width - 200.0).abs() < 0.1, "{words}");
+		value.align = TextAlign::End;
+		let end = text.layout(&value, Some(200.0)).selection(0..words.len());
+
+		assert!(end[0].x.abs() < 0.1, "{words}");
+	}
 }

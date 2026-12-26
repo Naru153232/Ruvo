@@ -108,3 +108,25 @@ fn enforces_user_gesture_at_engine_boundary() {
 	assert_eq!(app.record.borrow().impacts, [Impact::Light]);
 	assert!(app.errors().is_empty());
 }
+
+/// 写真の保存は 8 MiB の中身まで受け付け、ほかの手続きの上限は変えないことを確認する。
+#[test]
+fn photos_accept_larger_arguments() {
+	for (method, bytes, starts) in [
+		("save", 8 * 1024 * 1024, 1),
+		("save", 9 * 1024 * 1024, 0),
+		("status", 64 * 1024, 0),
+	] {
+		let size = usize::div_ceil(bytes, 3) * 4;
+		let ops = format!(
+			r#"["service", 1, "native", "photos", "{method}", JSON.stringify({{ data: "A".repeat({size}) }})]"#
+		);
+		let app = App::with_ops(&ops, "");
+
+		assert_eq!(
+			app.record.borrow().services.len(),
+			starts,
+			"{method} {bytes}"
+		);
+	}
+}

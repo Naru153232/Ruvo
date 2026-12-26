@@ -16,6 +16,8 @@ use super::measure::{CachedMeasure, Measure};
 /// 右から左へ書く文字を、周りから切り離して描くための制御文字。幅はない。
 const RIGHT_TO_LEFT_ISOLATE: char = '\u{2067}';
 const POP_ISOLATE: char = '\u{2069}';
+/// 描画には現れない、左から右へ書く印。
+const LEFT_TO_RIGHT_MARK: char = '\u{200e}';
 
 /// 配置済みの段落。位置を問われたときだけ、文字の途中までの幅を測る。
 pub(super) struct BrowserLayout<M> {
@@ -236,8 +238,9 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 				let is_front = |line: &&Decoration| line.place == LinePlace::Through;
 				let text = run.replacement.unwrap_or(&self.text[run.range.clone()]);
 				// まとまりだけを渡すので、かっこや空白の向きが周りの文字で変わらないようにする。
+				// 末尾の印がないと、端の空白が行末の空白とみなされ、反対側に描かれる。
 				let text = if run.is_rtl() {
-					format!("{RIGHT_TO_LEFT_ISOLATE}{text}{POP_ISOLATE}")
+					format!("{RIGHT_TO_LEFT_ISOLATE}{text}{POP_ISOLATE}{LEFT_TO_RIGHT_MARK}")
 				} else {
 					text.to_owned()
 				};

@@ -113,7 +113,7 @@ fn parse(args: &[Value]) -> Result<ServiceRequest, DeviceError> {
 		}
 		["native", module, method, args] => {
 			// 大きさを先に確かめてから、JSON として読めるかを調べる。
-			if args.len() > ruvo_platform::NATIVE_ARGS_BYTES {
+			if args.len() > NativeCall::args_limit(module, method) {
 				return Err(DeviceError::TooLarge);
 			}
 

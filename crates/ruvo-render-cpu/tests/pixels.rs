@@ -188,6 +188,7 @@ fn text_is_drawn() {
 			},
 		}],
 		align: TextAlign::Start,
+		rtl: false,
 		wrap: false,
 		ellipsis: false,
 		max_lines: None,
