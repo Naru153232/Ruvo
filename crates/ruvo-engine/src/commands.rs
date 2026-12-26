@@ -1,9 +1,10 @@
 //! `ref` からの要素への操作。新しい内容の配置が決まってから行う。
 
 use ruvo_platform::{JsEngine, NodeId, Platform, Point, TextSystem};
+use serde_json::json;
 
 use crate::engine::Engine;
-use crate::hit::scroll_range;
+use crate::hit::{screen_rect, scroll_range};
 use crate::input::focus_target;
 
 /// 一度の配置では届かない大きさ。範囲の端に丸められる。
@@ -17,6 +18,8 @@ pub(crate) enum Command {
 	ScrollTo(Option<f32>, Option<f32>, bool),
 	ScrollToEnd(bool),
 	FlashScrollIndicators,
+	/// 位置と大きさを、番号を付けて返す。
+	Measure(u64),
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
@@ -79,6 +82,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			Command::ScrollToEnd(animated) => {
 				self.move_scroll(id, Point { x: END, y: END }, animated);
+			}
+			Command::Measure(token) => {
+				let own = self.tree.nodes[&id].layout.rect;
+				let page = screen_rect(&self.tree, id);
+				let payload = json!({
+					"token": token,
+					"x": own.x,
+					"y": own.y,
+					"width": own.width,
+					"height": own.height,
+					"pageX": page.x,
+					"pageY": page.y,
+				});
+
+				self.emit(id, "measured", payload);
 			}
 			Command::FlashScrollIndicators => self.show_bar(id),
 		}
