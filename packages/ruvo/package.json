@@ -144,7 +144,8 @@
 		"./background-tasks": "./src/background-tasks.ts",
 		"./push": "./src/push.ts",
 		"./events": "./src/events.ts",
-		"./events-web": "./src/events-web.ts"
+		"./events-web": "./src/events-web.ts",
+		"./system-web": "./src/system-web.ts"
 	},
 	"scripts": {
 		"test": "node --experimental-strip-types --test test/*.test.ts",

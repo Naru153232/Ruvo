@@ -1,8 +1,10 @@
-// macOS の端末の状態: 電池、省電力と温度、通信状態。
+// macOS の端末の状態: 端末とアプリ、電池、省電力と温度、通信状態、設定と URL を開く、自動スリープ。
 //
 // iOS の System.swift と同じ手続きとイベントの名前を使う。ここにない手続きは使えないと答える。
-import Foundation
+// 画面の明るさは公開の API がないので、ここにはない。
+import AppKit
 import IOKit.ps
+import IOKit.pwr_mgt
 import Network
 
 final class SystemModule: NativeModule {
@@ -11,6 +13,8 @@ final class SystemModule: NativeModule {
 	private var timer: Timer?
 	private var lastBattery = ""
 	private var monitor: NWPathMonitor?
+	/// 自動スリープを止めている間の番号。
+	private var assertion: IOPMAssertionID?
 
 	func call(_ method: String, _ args: Args, _ reply: Reply) {
 		DispatchQueue.main.async {
@@ -20,6 +24,30 @@ final class SystemModule: NativeModule {
 
 	private func run(_ method: String, _ args: Args, _ reply: Reply) {
 		switch method {
+		case "device":
+			reply.ok(device())
+		case "app":
+			let info = Bundle.main.infoDictionary ?? [:]
+
+			reply.ok([
+				"identifier": Bundle.main.bundleIdentifier ?? "",
+				"version": info["CFBundleShortVersionString"] as? String ?? "",
+				"build": info["CFBundleVersion"] as? String ?? "",
+			])
+		case "openSettings":
+			// アプリごとの画面はないので、許可を変えるプライバシーの画面を開く。
+			open("x-apple.systempreferences:com.apple.preference.security?Privacy", reply)
+		case "openURL":
+			let text = args.string("url") ?? ""
+			let scheme = URL(string: text)?.scheme?.lowercased() ?? ""
+
+			guard ["https", "http", "mailto", "tel", "sms", "facetime", "maps", "itms-apps"].contains(scheme) else {
+				return reply.fail(.invalid)
+			}
+
+			open(text, reply)
+		case "setIdleTimer":
+			setIdleTimer(args.bool("disabled") == true, reply)
 		case "battery":
 			reply.ok(battery())
 		case "power":
@@ -40,6 +68,67 @@ final class SystemModule: NativeModule {
 		default:
 			reply.fail(.unavailable)
 		}
+	}
+
+	private func device() -> [String: Any] {
+		var size = 0
+
+		sysctlbyname("hw.model", nil, &size, nil, 0)
+		var buffer = [CChar](repeating: 0, count: max(size, 1))
+
+		sysctlbyname("hw.model", &buffer, &size, nil, 0)
+		let version = ProcessInfo.processInfo.operatingSystemVersion
+
+		return [
+			"model": "Mac",
+			"modelIdentifier": String(cString: buffer),
+			"systemName": "macOS",
+			"systemVersion": "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)",
+			"idiom": "mac",
+			"locale": Locale.current.identifier,
+			"languages": Locale.preferredLanguages,
+			"timeZone": TimeZone.current.identifier,
+			"isSimulator": false,
+		]
+	}
+
+	private func open(_ text: String, _ reply: Reply) {
+		guard let url = URL(string: text) else {
+			return reply.fail(.invalid)
+		}
+
+		if NSWorkspace.shared.open(url) {
+			reply.ok(nil)
+		} else {
+			reply.fail(.unavailable)
+		}
+	}
+
+	/// 画面の自動スリープを止める。アプリが終了すると OS が外す。
+	private func setIdleTimer(_ disabled: Bool, _ reply: Reply) {
+		if !disabled {
+			if let held = assertion {
+				IOPMAssertionRelease(held)
+				assertion = nil
+			}
+
+			return reply.ok(nil)
+		}
+
+		if assertion == nil {
+			var made = IOPMAssertionID(0)
+			let result = IOPMAssertionCreateWithName(
+				kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+				IOPMAssertionLevel(kIOPMAssertionLevelOn), "Ruvo setIdleTimerDisabled" as CFString, &made)
+
+			guard result == kIOReturnSuccess else {
+				return reply.fail(.unavailable)
+			}
+
+			assertion = made
+		}
+
+		reply.ok(nil)
 	}
 
 	private func watch(_ topic: String, _ reply: Reply) {
