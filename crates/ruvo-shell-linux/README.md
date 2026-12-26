@@ -35,6 +35,7 @@ Engine の組み立て、依頼の取りまとめ、キーの繰り返し、編�
 | `src/linux/requests.rs`、`clock.rs`、`canvas.rs` | Engine の依頼の反映、描く時期、画素の表示 |
 | `src/linux/input.rs`、`keyboard.rs`、`keys.rs`、`ime.rs` | マウス、タッチ、キー、日本語入力 |
 | `src/linux/os.rs`、`picture.rs` | クリップボード、保存先、言語、画像の展開 |
+| `src/linux/video.rs`、`video_pipeline.rs`、`video_gst.rs`、`video_picture.rs` | GStreamer による音声と動画の再生、関数の読み込み、描いた画素への重ね合わせ |
 | `src/linux/settings.rs` | 配色、コントラスト、動き、文字の大きさの設定 |
 | `src/linux/status.rs` | 接続の状況とエラーの表示 |
 | `src/linux/accessibility.rs` | Orca などの支援技術との接続 |

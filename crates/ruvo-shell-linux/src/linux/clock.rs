@@ -46,6 +46,12 @@ impl Clock {
 		self.frame = true;
 	}
 
+	/// Engine の描画が必要で、まだ始めていないかを返す。
+	#[cfg(feature = "video")]
+	pub fn needs_frame(&self) -> bool {
+		self.frame
+	}
+
 	/// 間隔を待たずに描くよう予約する。ウィンドウの大きさを変えている間に使う。
 	pub fn request_frame_now(&mut self) {
 		self.frame = true;
