@@ -268,7 +268,7 @@ fn line_height(style: &mut Style, token: &Tok, cx: &Context<'_>) -> Option<()> {
 }
 
 /// 行の始まりと終わりを入れ替える。
-pub(crate) fn opposite(align: TextAlign) -> TextAlign {
+fn opposite(align: TextAlign) -> TextAlign {
 	match align {
 		TextAlign::Start => TextAlign::End,
 		TextAlign::End => TextAlign::Start,

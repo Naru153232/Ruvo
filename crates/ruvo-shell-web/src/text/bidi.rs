@@ -5,29 +5,31 @@
 //! - 同じ向きの文字のまとまりへの分割
 //! - まとまりを見た目の順に並べる計算
 //!
-//! 向きは Unicode の双方向アルゴリズム（UAX #9）で決まる。段落の向きは、ほかの OS と同じく
-//! 最初に現れる向きの決まった文字に合わせる。
+//! 向きは Unicode の双方向アルゴリズム（UAX #9）で決まる。段落の向きは、右から左への指定が
+//! なければ、ほかの OS と同じく最初に現れる向きの決まった文字に合わせる。
 
 use std::ops::Range;
 
-use unicode_bidi::BidiInfo;
+use unicode_bidi::{BidiInfo, Level};
 
-/// 段落全体の文字の向き。左から右へ書く文字だけの段落では作らない。
+/// 段落全体の文字の向き。左から右へ書くだけの段落では作らない。
 pub(super) struct Directions {
 	/// バイトごとの向きの深さ。奇数なら右から左へ書く。
 	levels: Vec<u8>,
 	/// 改行で区切った範囲と、その向きの深さ。
 	paragraphs: Vec<(Range<usize>, u8)>,
+	/// 文字のない段落の向きの深さ。
+	empty: u8,
 }
 
 impl Directions {
-	/// 向きを調べる。右から左へ書く文字がなければ `None`。
-	pub fn new(text: &str) -> Option<Self> {
-		if !text.chars().any(may_be_right_to_left) {
+	/// 向きを調べる。`rtl` は、段落を右から左へ書く指定。指定も、その向きの文字もなければ `None`。
+	pub fn new(text: &str, rtl: bool) -> Option<Self> {
+		if !rtl && !text.chars().any(may_be_right_to_left) {
 			return None;
 		}
 
-		let info = BidiInfo::new(text, None);
+		let info = BidiInfo::new(text, rtl.then(Level::rtl));
 		let paragraphs = (info.paragraphs.iter())
 			.map(|paragraph| (paragraph.range.clone(), paragraph.level.number()))
 			.collect();
@@ -35,6 +37,7 @@ impl Directions {
 		Some(Self {
 			levels: info.levels.iter().map(|level| level.number()).collect(),
 			paragraphs,
+			empty: u8::from(rtl),
 		})
 	}
 
@@ -45,7 +48,7 @@ impl Directions {
 
 		self.paragraphs
 			.get(index.min(last))
-			.map_or(0, |(_, level)| *level)
+			.map_or(self.empty, |(_, level)| *level)
 	}
 
 	/// 行の中の範囲を、同じ深さの部分に分ける。

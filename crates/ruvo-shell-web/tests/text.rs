@@ -48,6 +48,7 @@ fn paragraph(texts: &[&str]) -> Paragraph {
 			})
 			.collect(),
 		align: TextAlign::Start,
+		rtl: false,
 		wrap: true,
 		ellipsis: false,
 		max_lines: None,
@@ -354,4 +355,56 @@ fn inline_boxes_reach_line_edges() {
 		(top.boxes()[0].rect.y, bottom.boxes()[0].rect.y),
 		(0.0, 10.0)
 	);
+}
+
+/// 右から左へ書く段落は、最初の文字の種類によらず右端から並べる。
+#[test]
+fn right_to_left_paragraphs_start_at_the_right() {
+	let at = |text: &str, rtl: bool, align: TextAlign| {
+		let mut value = paragraph(&[text]);
+
+		value.rtl = rtl;
+		value.align = align;
+		let layout = layout(&value, Some(100.0));
+		let left = (runs(&*layout).iter())
+			.map(|run| run.1)
+			.fold(f32::MAX, f32::min);
+
+		(left, left + layout.size().width)
+	};
+
+	for text in ["\u{05d0}\u{05d1}", "ab"] {
+		assert_eq!(at(text, true, TextAlign::Start).1, 100.0, "{text}");
+		assert_eq!(at(text, true, TextAlign::End).0, 0.0, "{text}");
+	}
+
+	// 向きの指定がなければ、文字に合わせる。
+	assert_eq!(at("\u{05d0}\u{05d1}", false, TextAlign::Start).1, 100.0);
+	assert_eq!(at("ab", false, TextAlign::Start).0, 0.0);
+}
+
+/// 左から右へ書く語で始まっても、続く語は左に置く。空の段落のキャレットも右端に置く。
+#[test]
+fn right_to_left_paragraphs_order_mixed_words() {
+	let mut value = paragraph(&["ab \u{05d0}\u{05d1}"]);
+
+	value.rtl = true;
+	let layout_mixed = layout(&value, Some(100.0));
+	let found = runs(&*layout_mixed);
+	let x = |part: &str| found.iter().find(|run| run.0.contains(part)).unwrap().1;
+
+	assert!(x("\u{05d0}") < x("ab"));
+
+	value.spans[0].text.clear();
+	assert_eq!(layout(&value, Some(100.0)).caret(0).x, 100.0);
+}
+
+/// 右から左へ書くまとまりの端の空白を、ブラウザが行末の空白として反対側へ動かさないようにする。
+#[test]
+fn right_to_left_runs_keep_their_spaces_inside() {
+	let found = layout(&paragraph(&["\u{05d0} ab"]), None);
+	let found = runs(&*found);
+
+	assert_eq!(found[0].0, "\u{2067}\u{05d0} \u{2069}\u{200e}");
+	assert_eq!(found[1].0, "ab");
 }

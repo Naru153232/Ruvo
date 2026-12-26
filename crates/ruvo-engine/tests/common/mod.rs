@@ -169,6 +169,7 @@ impl Platform for TestPlatform {
 		ServiceSupport {
 			secrets: true,
 			network: self.0.borrow().network,
+			native: &["photos"],
 			..ServiceSupport::default()
 		}
 	}

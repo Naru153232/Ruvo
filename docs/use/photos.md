@@ -48,7 +48,7 @@ export default function App() {
 ## 制限
 
 - 選んだ画像の合計はおよそ 2.8 MB までです。超えると `too_large` になるので、`maxDimension` か `quality` を下げます。
-- `save` に渡せる base64 は、引数全体で 64 KiB までです。大きな画像は `too_large` になります。
+- `save` で保存できる画像や動画は、1 件 8 MiB までです。超えると `too_large` になります。
 - 動画の選択は未対応です。
 - Windows と Linux で選べるのは PNG、JPEG、GIF、WebP です (HEIC は未対応)。
 - macOS と iOS の開発用アプリ (`ruvo dev`) では使えません。`ruvo build` で作ったアプリで使います。

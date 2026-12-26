@@ -14,8 +14,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use parley::{
-	Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, Language,
-	LayoutContext, LineHeight, StyleRunBuilder, TextStyle as ParleyStyle, TextWrapMode,
+	Alignment, AlignmentOptions, BaseDirection, FontContext, FontFamily, FontStyle, FontWeight,
+	Language, LayoutContext, LineHeight, StyleRunBuilder, TextStyle as ParleyStyle, TextWrapMode,
 	WhiteSpaceCollapse,
 };
 use ruvo_platform::{Color, Paragraph, Span, TextAlign, TextLayout, TextStyle, TextSystem};
@@ -85,6 +85,12 @@ impl ParleyText {
 		let mut tabs = tabs.iter().copied();
 		let language = self.language_of(&source);
 		let mut builder = self.context.style_run_builder(&mut self.fonts, 1.0, false);
+
+		// 指定がなければ、最初に現れる向きの決まった文字に合わせる。
+		if paragraph.rtl {
+			builder.set_base_direction(BaseDirection::Rtl);
+		}
+
 		let mut text = String::with_capacity(source.len());
 		let mut inserts = Inserts::default();
 		let mut spacers = Vec::new();

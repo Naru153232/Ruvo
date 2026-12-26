@@ -26,6 +26,8 @@ pub const SHARE_TITLE_BYTES: usize = 256;
 pub const SHARE_TEXT_BYTES: usize = 64 * 1024;
 /// OS 固有の機能に渡す引数と、返す JSON の上限。
 pub const NATIVE_ARGS_BYTES: usize = 64 * 1024;
+/// 写真に保存する画像か動画、一件の上限。
+pub const PHOTO_SAVE_BYTES: usize = 8 * 1024 * 1024;
 pub const NATIVE_REPLY_BYTES: usize = 4 * 1024 * 1024;
 /// 機能と手続きの名前の上限。
 pub const NATIVE_NAME_BYTES: usize = 64;
@@ -423,7 +425,7 @@ impl ShareContent {
 impl NativeCall {
 	/// 名前は英数字で始まる短い識別子に限る。引数は JSON として読めるものだけを渡す。
 	fn validate(&self) -> Result<(), DeviceError> {
-		if self.args.len() > NATIVE_ARGS_BYTES {
+		if self.args.len() > Self::args_limit(&self.module, &self.method) {
 			return Err(DeviceError::TooLarge);
 		}
 
@@ -439,6 +441,15 @@ impl NativeCall {
 		}
 
 		Ok(())
+	}
+
+	/// 引数の上限。写真の保存だけは、中身を base64 で渡すので大きくする。
+	pub fn args_limit(module: &str, method: &str) -> usize {
+		match (module, method) {
+			// 残りの 1 KiB は、種類と拡張子の分。
+			("photos", "save") => PHOTO_SAVE_BYTES.div_ceil(3) * 4 + 1024,
+			_ => NATIVE_ARGS_BYTES,
+		}
 	}
 
 	/// OS の画面を開くため、押下を必要とする手続きか。

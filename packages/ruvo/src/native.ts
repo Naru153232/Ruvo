@@ -9,6 +9,8 @@ import { useEffect, useState } from "ruvo/state";
 
 /** 引数の JSON の上限。Engine の NATIVE_ARGS_BYTES と合わせる。 */
 const MAX_ARGS = 64 * 1024;
+/** 写真の保存だけの上限。Engine の NativeCall::args_limit と合わせる。 */
+const MAX_PHOTO = Math.ceil(8 * 1024 * 1024 / 3) * 4 + 1024;
 
 /** ホストが知らせる、使える機能の名前。 */
 export type NativeModuleName =
@@ -43,6 +45,21 @@ function encode(args: unknown): string {
 	return text;
 }
 
+/** 手続きの引数を JSON にする。写真の中身は大きいので、文字数だけを見て、残りの確認は Engine に任せる。 */
+function encodeCall(module: NativeModuleName, method: string, args: unknown): string {
+	if (module !== "photos" || method !== "save") {
+		return encode(args);
+	}
+
+	const text = JSON.stringify(args);
+
+	if (text.length > MAX_PHOTO) {
+		throw new DeviceError("too_large");
+	}
+
+	return text;
+}
+
 /** ホストに渡し、返った JSON を読む。 */
 function send<T>(
 	module: NativeModuleName, method: string, text: string, finish: Finish<T>, fail: Fail,
@@ -67,7 +84,7 @@ function send<T>(
 
 /** 画面を開かない手続きを呼ぶ。 */
 export function callNative<T>(module: NativeModuleName, method: string, args?: unknown): DeviceTask<T> {
-	return task<T>((finish, fail) => send(module, method, encode(args), finish, fail));
+	return task<T>((finish, fail) => send(module, method, encodeCall(module, method, args), finish, fail));
 }
 
 /** OS の画面を開く手続きを呼ぶ。押下の処理の中で、最初の await より前に呼ぶ。 */
