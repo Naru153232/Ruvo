@@ -351,8 +351,8 @@ https の動画、4K などの大きな動画の重さ、実機の Linux は未�
 
 | 検査 | 修正前 | 修正後 |
 |---|---|---|
-| Mac の Clippy とテスト (ワークスペース全体) | `ruvo-shell-linux` が E0432 で停止 | Clippy 警告 0、テスト 824 件成功、対象外 17 件 (`de76143b`) |
-| Linux の Clippy とテスト (ワークスペース全体) | 成功 | Clippy 警告 0、テスト成功 |
+| Mac の Clippy とテスト (ワークスペース全体) | `ruvo-shell-linux` が E0432 で停止 | Clippy 警告 0、テスト 853 件成功、対象外 18 件 (`be656208`) |
+| Linux の Clippy とテスト (ワークスペース全体) | 成功 | Clippy 警告 0、テスト 829 件成功、対象外 18 件 (`be656208`) |
 | Linux ホストの配布用の構成の Clippy | `needless_return` で失敗 | 警告 0 |
 | `css_warnings` | 日本語でプロパティ名と候補が消えて失敗 | 成功 |
 | `distribution` | 2 件失敗。main の途中の版では、検査用のアプリが `ruvo/clock` を解決できず全件失敗 | Linux 7 件、Mac 6 件が成功 |
