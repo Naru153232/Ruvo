@@ -59,9 +59,9 @@ pub(super) struct Item {
 	told: Option<Instant>,
 	/// 必要なデコーダーがなかったか。
 	missing: bool,
-	/// 映す要素。外れていれば `None`。
+	/// 一覧の中の順番と、映す要素。外れていれば `None`。
 	#[cfg(feature = "video")]
-	pub(super) overlay: Option<ruvo_platform::Overlay>,
+	pub(super) overlay: Option<(usize, ruvo_platform::Overlay)>,
 	pub(super) picture: super::video_pipeline::Picture,
 }
 
@@ -139,7 +139,7 @@ impl Players {
 
 	/// 時刻が来ていれば変化を集める。Engine に渡す変化と、新しい画面が届いたかを返す。
 	///
-	/// `visible` でない間は、画面を取り出さない。
+	/// `visible` でない間は、読む間隔を長くする。
 	pub fn poll(&self, visible: bool) -> (Vec<(u64, MediaEvent)>, bool) {
 		let now = Instant::now();
 		let mut events = Vec::new();
@@ -152,7 +152,7 @@ impl Players {
 		let mut interval = None::<Duration>;
 
 		for (id, item) in self.items.borrow_mut().iter_mut() {
-			has_picture |= item.check(visible, now, &mut |event| events.push((*id, event)));
+			has_picture |= item.check(now, &mut |event| events.push((*id, event)));
 
 			if let Some(wait) = item.interval(visible) {
 				interval = Some(interval.map_or(wait, |interval| interval.min(wait)));
@@ -235,7 +235,7 @@ impl Item {
 	}
 
 	/// 前に読んだときからの変化を渡す。新しい画面が届いたかを返す。
-	fn check(&mut self, visible: bool, now: Instant, send: &mut impl FnMut(MediaEvent)) -> bool {
+	fn check(&mut self, now: Instant, send: &mut impl FnMut(MediaEvent)) -> bool {
 		if self.failed {
 			return false;
 		}
@@ -262,7 +262,8 @@ impl Item {
 		// 移し終えたかを先に調べる。後に調べると、その間に届いた画面を残したまま読むのをやめる。
 		self.seeking &= !settled;
 
-		let has_picture = visible && self.pipeline.pull(&mut self.picture);
+		// 隠れていても取り出す。残すと、終わりの知らせが遅れ、戻ったときに前の画面が見える。
+		let has_picture = self.pipeline.pull(&mut self.picture);
 
 		self.follow_buffering(&signals);
 		self.report(settled, now, send);

@@ -112,6 +112,7 @@ try {
 		[...positions].sort((a, b) => a - b),
 		`通知の順番が違います\n${log}`,
 	);
+	assert.match(log, /video load [1-9]\d* [1-9]\d* [\d.]+/, `動画の大きさがありません\n${log}`);
 	await expect("broken error corrupt");
 	assert(!log.includes("video error"), `再生に失敗しました\n${log}`);
 } finally {
