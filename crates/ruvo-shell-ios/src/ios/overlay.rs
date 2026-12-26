@@ -267,7 +267,8 @@ fn create(mtm: MainThreadMarker, overlay: &Overlay, layer: &OverlayLayer) -> Opt
 			#[cfg(feature = "native")]
 			{
 				Some(Shown {
-					clip: clip_view(mtm, true),
+					// 絵柄は操作を受けず、下のボタンに通す。
+					clip: clip_view(mtm, module != "symbol"),
 					content: Content::Native {
 						handle: ruvo_native_apple::ViewHandle::create(module)?,
 						data: String::new(),

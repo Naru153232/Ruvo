@@ -55,6 +55,8 @@ export { GlassPanel } from "ruvo/glass-panel";
 export type { GlassPanelProps } from "ruvo/glass-panel";
 export { BottomTab } from "ruvo/bottom-tab";
 export type { BottomTabViewOptions, BottomTabViewProps } from "ruvo/bottom-tab";
+export { isSymbolAvailable, SymbolView } from "ruvo/symbol-view";
+export type { SymbolViewProps } from "ruvo/symbol-view";
 export { Tab } from "ruvo/tab";
 export type { TabViewOptions, TabViewProps } from "ruvo/tab";
 export type { TabIcon, TabItemOptions, TabItemProps } from "ruvo/tab-items";

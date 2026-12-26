@@ -5,7 +5,7 @@ import type { MockNode } from "./mock-host.ts";
 import { installMockHost } from "./mock-host.ts";
 
 const host = installMockHost();
-const { render, state, BottomTab, Tab } = await import("ruvo");
+const { render, state, BottomTab, SymbolView, Tab } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 const { router, Router, Screen } = await import("ruvo/router");
 
@@ -113,4 +113,14 @@ test("リンクは表示中のタブに積み、ほかのタブへ移っても�
 	assert.equal(router.current, "/info");
 	press(1);
 	assert.equal(router.current, "/tabs");
+});
+
+test("SymbolView: OS の絵柄がない環境では fallback を出す", () => {
+	render(jsx(SymbolView, { name: "house", size: 20, label: "ホーム", fallback: "⌂" }));
+
+	const [symbol] = find((node) => node.props.class === "ruvo-symbol");
+
+	assert.equal(symbol!.props["aria-label"], "ホーム");
+	assert.match(host.dump(symbol), /⌂/);
+	assert.equal(find((node) => node.tag === "native").length, 0);
 });
