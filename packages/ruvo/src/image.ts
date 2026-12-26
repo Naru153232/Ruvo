@@ -105,29 +105,49 @@ export const Image: Component<ImageProps> = (props) => {
 
 /** 画像を背景にして、子を手前に重ねる。大きさは `style` か子の中身で決まる。 */
 export const ImageBackground: Component<ImageBackgroundProps> = (props) => {
-	const { children, style, class: given, className, imageStyle, width, height, ...image } = props;
-	const box = [
+	const {
+		src,
+		source,
+		alt,
+		resizeMode,
+		tintColor,
+		blurRadius,
+		onLoad,
+		onError,
+		onLoadStart,
+		onLoadEnd,
+		imageStyle,
+		children,
+		style,
+		width,
+		height,
+		...box
+	} = props;
+	const size = [
 		"position: relative; overflow: hidden; z-index: 0",
 		width === undefined ? "" : `width: ${length(width)}`,
 		height === undefined ? "" : `height: ${length(height)}`,
 		styleText(style),
 	];
 	const fill = "position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; object-fit: cover";
+	const look = declarations({ resizeMode, tintColor, blurRadius });
 
+	// 押す、無効、読み上げなどの属性は、子を含む外側の箱に渡す。
 	return jsx("view", {
-		class: className ?? given,
-		style: box.filter(Boolean).join("; "),
+		...box,
+		style: size.filter(Boolean).join("; "),
 		children: [
 			jsx(Image, {
-				...image,
-				"aria-hidden": image.alt === undefined ? true : undefined,
+				src,
+				source,
+				alt,
+				onLoad,
+				onError,
+				onLoadStart,
+				onLoadEnd,
+				"aria-hidden": alt === undefined ? true : undefined,
 				// `resizeMode` などは `imageStyle` より前に置く。
-				style: [fill, declarations(image as ImageProps), styleText(imageStyle)]
-					.filter(Boolean)
-					.join("; "),
-				resizeMode: undefined,
-				tintColor: undefined,
-				blurRadius: undefined,
+				style: [fill, look, styleText(imageStyle)].filter(Boolean).join("; "),
 			}, "background"),
 			children,
 		],
