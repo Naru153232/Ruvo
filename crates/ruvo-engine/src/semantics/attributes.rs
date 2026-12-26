@@ -1,6 +1,6 @@
 //! `role` と `aria-*` 属性から、役割と状態を決める。知らない値は指定がないものとして扱う。
 
-use ruvo_platform::{Checked, Live, Role, SemanticsState, ValueRange};
+use ruvo_platform::{Checked, Live, Role, SemanticsAction, SemanticsState, ValueRange};
 use serde_json::Value;
 
 use crate::tree::{ElementData, Node};
@@ -72,27 +72,90 @@ fn named_role(name: &str) -> Option<Role> {
 		"progressbar" => Role::ProgressBar,
 		"dialog" | "alertdialog" => Role::Dialog,
 		"tablist" => Role::TabList,
+		"radiogroup" => Role::RadioGroup,
+		"list" | "grid" | "table" => Role::List,
+		"listitem" | "row" => Role::ListItem,
+		"menu" | "menubar" => Role::Menu,
+		"toolbar" => Role::ToolBar,
+		"search" => Role::Search,
+		"menuitem" => Role::MenuItem,
+		"combobox" => Role::ComboBox,
+		"spinbutton" => Role::SpinButton,
+		"group" => Role::Group,
 		"img" => Role::Image,
 		_ => return None,
 	})
+}
+
+/// 読み上げの一覧での役割を返す。`accessible` は、役割のない要素をまとめて読ませるか、外す。
+pub fn shown_role(element: &ElementData) -> Option<Role> {
+	match element.props.get("accessible").and_then(Value::as_bool) {
+		Some(false) => None,
+		Some(true) => role_of(element).or(Some(Role::Group)),
+		None => role_of(element),
+	}
+}
+
+/// 支援技術の操作の名前のうち、押す、増減する、閉じるの操作として扱うもの。
+const STANDARD: [&str; 5] = ["activate", "increment", "decrement", "escape", "magicTap"];
+
+/// アプリが `accessibilityActions` に書いた操作を返す。
+fn listed_actions(element: &ElementData) -> Vec<SemanticsAction> {
+	let Some(text) = element.text("accessibilityActions") else {
+		return Vec::new();
+	};
+	let list: Vec<Value> = serde_json::from_str(text).unwrap_or_default();
+	let actions = list.iter().filter_map(|action| {
+		let name = action.get("name")?.as_str()?;
+		let label = action.get("label").and_then(Value::as_str).unwrap_or(name);
+
+		Some(SemanticsAction {
+			name: name.to_owned(),
+			label: label.to_owned(),
+		})
+	});
+
+	actions.collect()
+}
+
+/// アプリがその名前の操作を用意しているかを返す。
+pub fn has_action(element: &ElementData, name: &str) -> bool {
+	(listed_actions(element).iter()).any(|action| action.name == name)
 }
 
 /// 押すとクリックになる役割かを返す。
 pub fn is_pressable(role: Role) -> bool {
 	matches!(
 		role,
-		Role::Button | Role::Link | Role::Checkbox | Role::Radio | Role::Switch | Role::Tab
+		Role::Button
+			| Role::Link
+			| Role::Checkbox
+			| Role::Radio
+			| Role::Switch
+			| Role::Tab
+			| Role::MenuItem
+			| Role::ComboBox
 	)
 }
 
 /// フォーカスを受け取って操作できる役割かを返す。
 pub fn is_operable(role: Role) -> bool {
-	is_pressable(role) || matches!(role, Role::TextInput | Role::Slider)
+	is_pressable(role) || matches!(role, Role::TextInput | Role::Slider | Role::SpinButton)
 }
 
 /// 中の要素を別々に読む入れ物の役割かを返す。
 pub fn is_container(role: Role) -> bool {
-	matches!(role, Role::Dialog | Role::TabList)
+	matches!(
+		role,
+		Role::Dialog
+			| Role::TabList
+			| Role::RadioGroup
+			| Role::List
+			| Role::ListItem
+			| Role::Menu
+			| Role::ToolBar
+			| Role::Search
+	)
 }
 
 /// 中に操作できる部品を置ける役割かを返す。ほかの役割では、中の要素は見た目だけになる。
@@ -108,18 +171,26 @@ pub fn has_role(node: &Node, matches: fn(Role) -> bool) -> bool {
 /// 属性から状態を読む。
 pub fn state_of(element: &ElementData, role: Role, live: Live) -> SemanticsState {
 	let flag = |name: &str| given(element, name).map(|_| element.flag(name));
+	let (standard, actions): (Vec<_>, Vec<_>) =
+		(listed_actions(element).into_iter()).partition(|action| STANDARD.contains(&&*action.name));
+	let steps = |action: &SemanticsAction| matches!(&*action.name, "increment" | "decrement");
 
 	SemanticsState {
 		checked: checked(element, role),
 		selected: flag("aria-selected").or((role == Role::Tab).then_some(false)),
 		expanded: flag("aria-expanded"),
 		level: (role == Role::Heading).then(|| level(element)),
-		range: matches!(role, Role::Slider | Role::ProgressBar)
+		range: matches!(role, Role::Slider | Role::ProgressBar | Role::SpinButton)
 			.then(|| range(element))
 			.flatten(),
 		description: element.text("aria-description").map(str::to_owned),
 		live,
 		multiline: &*element.tag == "textarea",
+		busy: element.flag("aria-busy"),
+		adjustable: matches!(role, Role::Slider | Role::SpinButton) || standard.iter().any(steps),
+		identifier: (element.text("testID").or(element.text("id"))).map(str::to_owned),
+		language: element.text("lang").map(str::to_owned),
+		actions,
 	}
 }
 

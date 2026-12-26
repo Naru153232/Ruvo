@@ -33,9 +33,12 @@ const SHORTHANDS = ["center", "gap", "padding", "size", "weight"];
 
 /** 関数は送れないので、受け取る関数があることだけを Engine に知らせる属性。 */
 const LISTENED = new Set([
+	"onAccessibilityEscape",
+	"onAccessibilityTap",
 	"onHoverIn",
 	"onHoverOut",
 	"onLayout",
+	"onMagicTap",
 	"onMoveShouldSetResponder",
 	"onMoveShouldSetResponderCapture",
 	"onPointerEnter",
