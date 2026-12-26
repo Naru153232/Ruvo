@@ -31,7 +31,7 @@ import { Container, Divider, Row, Spacer, Text } from "ruvo";
 
 ## 部品ごとの props
 
-ここに挙げた props の対応 OS は、iOS、Android、macOS、Windows、Linux、Web です。[View の props](view-text-button.md) も使えます。`style` に同じ指定を書くと `style` が勝ちます。
+ここに挙げた props の対応 OS は、iOS、Android、macOS、Windows、Linux、Web です。[View の props](view.md) も使えます。`style` に同じ指定を書くと `style` が勝ちます。
 
 | 部品 | props |
 |---|---|

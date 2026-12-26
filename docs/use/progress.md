@@ -9,7 +9,7 @@ import { Progress, Spinner } from "ruvo";
 <Spinner size="large" aria-label="読み込み中" />;
 ```
 
-[View の props](view-text-button.md) も使えます。
+[View の props](view.md) も使えます。
 
 ## Props
 

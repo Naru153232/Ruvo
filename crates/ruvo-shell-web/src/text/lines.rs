@@ -507,7 +507,10 @@ fn align<M: Measure>(
 				let ends_paragraph =
 					ends_with_newline(&source.text[line.full_range.clone()]) || !wrapped;
 
-				if !ends_paragraph && max_width.is_some() {
+				// 省略記号のある行は、配り直すと記号が消える。
+				let cut = line.runs.iter().any(|run| run.replacement.is_some());
+
+				if !ends_paragraph && !cut && max_width.is_some() {
 					justify(source, measure, line, free);
 				}
 

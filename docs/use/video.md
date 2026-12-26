@@ -25,7 +25,7 @@ export default function App() {
 
 ## Props
 
-[View の props](view-text-button.md) も使えます(子は置けません)。「すべて」は、動画に対応する iOS、Android、macOS、Web です。
+[View の props](view.md) も使えます(子は置けません)。「すべて」は、動画に対応する iOS、Android、macOS、Web です。
 
 ### `autoPlay`
 

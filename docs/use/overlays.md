@@ -13,7 +13,7 @@ const open = state(false);
 </Dialog>;
 ```
 
-[View の props](view-text-button.md) も使えます。
+[View の props](view.md) も使えます。
 
 ## Props
 

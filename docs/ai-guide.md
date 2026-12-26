@@ -48,11 +48,18 @@ export default function App(): JSXElement {
 
 ## 部品（`ruvo` から読み込む）
 
-表の props のほかに、`className`、`style`、`aria-*` などの共通の属性を指定できます。
+表の props のほかに、`className`、`style`、`aria-*` などの共通の属性を指定できます。共通の属性は React Native の `View` と同じ名前で書けます（一覧は docs/use/view.md）。
+
+- 押す操作: `onPress` `onPressIn` `onPressOut` `onLongPress` `delayLongPress` `hitSlop` `pressRetentionOffset` `disabled`
+- マウスと指: `onHoverIn` `onHoverOut` `onPointerDown` `onTouchStart` `pointerEvents` と、`onStartShouldSetResponder` などの Responder
+- 配置とフォーカス: `onLayout` `id` `testID` `focusable` `nextFocusDown` `onFocus` `onBlur`
+- 読み上げ: `accessible` `role` `aria-*` `lang` `accessibilityActions` `onAccessibilityAction`。`accessibilityLabel` などの名前でもよい
 
 | 部品 | 主な props |
 |---|---|
-| `View` `Text` `Button` | `onPress` |
+| `View` `Text` `Button` | `onPress`。`Button` は `title` `color` でもよい |
+| `Pressable` | `style` と `children` に `({ pressed, hovered, focused }) => ...` を書ける |
+| `PanResponder` | `PanResponder.create({ onMoveShouldSetPanResponder, onPanResponderMove, onPanResponderRelease }).panHandlers` を `View` に渡す。第2引数に `dx` `dy` `vx` `vy` |
 | `Text`(追加) | `numberOfLines` `ellipsizeMode` `selectable` `selectionColor` `allowFontScaling` `maxFontSizeMultiplier` |
 | `Input` | `value` `onChange(event)` `placeholder` `type` `autoFocus` `readOnly` `maxLength` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
