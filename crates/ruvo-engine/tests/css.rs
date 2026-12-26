@@ -320,7 +320,10 @@ fn counter_styles_match_the_sample() {
 	assert_eq!(button.motion.transitions[0].timing.duration, 150.0);
 	let pressed = compute(CSS, &one("button.button._pressed"));
 
-	assert_eq!(pressed.paint.transform, [TransformOp::Scale(0.95, 0.95)]);
+	assert_eq!(
+		pressed.paint.transform,
+		[TransformOp::Scale(0.95, 0.95, 1.0)]
+	);
 	let reset = compute(CSS, &one("button.reset-button._pressed"));
 
 	assert_eq!(reset.paint.opacity, 0.7);

@@ -4,6 +4,8 @@ mod background;
 mod border;
 pub(crate) mod boxes;
 mod canvas;
+pub(crate) mod depth;
+mod extent;
 mod glass;
 mod overlay;
 pub(crate) mod stacking;
@@ -23,6 +25,7 @@ use crate::edit::Editor;
 use crate::hints::is_secure;
 use crate::scroll::Bar;
 use crate::selection::{RunKey, selectable_parts};
+use crate::space::Space;
 use crate::text::{Enclosing, Run};
 use crate::tree::{Node, Tree};
 use stacking::{Layer, Stacking};
@@ -141,7 +144,27 @@ pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<ruvo_platform::Overlay>, V
 
 impl Painter<'_> {
 	/// 要素を、枠の左上を `at` に置いて描く。`frame` は、外側の切り抜きを中で開き直すときに渡す。
+	///
+	/// 奥行きがあれば、同じ空間にある子孫と合わせて、奥の平面から順に描く。
 	fn node(&mut self, id: NodeId, at: Point, frame: Option<Frame>) {
+		let tree = self.tree;
+
+		if !depth::has_depth(tree, id) {
+			self.plane(id, at, frame, None);
+			return;
+		}
+
+		let planes = depth::planes(tree, id, at);
+
+		for plane in planes.iter().filter(|plane| !depth::is_hidden(tree, plane)) {
+			let frame = frame.filter(|_| plane.id == id);
+
+			self.plane(plane.id, plane.at, frame, Some(&plane.space));
+		}
+	}
+
+	/// 1つの要素の平面を描く。`space` は、奥行きがあるときの、平面から外側の座標への変形。
+	fn plane(&mut self, id: NodeId, at: Point, frame: Option<Frame>, space: Option<&Space>) {
 		let tree = self.tree;
 		let node = &tree.nodes[&id];
 		let style = node.style.clone();
@@ -151,16 +174,35 @@ impl Painter<'_> {
 			return;
 		}
 
-		let transformed = style.paint.has_transform();
+		let transformed = style.paint.has_transform() || space.is_some();
 		let at = if transformed { at } else { self.snap_point(at) };
+		let mut sheet = None;
 
 		if transformed {
-			let own = style.paint.transform_matrix(size.width, size.height);
-			let moved = Transform::translate(at.x, at.y)
-				.then_inner(&own)
-				.then_inner(&Transform::translate(-at.x, -at.y));
+			let moved = match space {
+				Some(space) => space.flatten(),
+				None => {
+					let own =
+						(style.paint.flat_matrix(size.width, size.height)).unwrap_or_default();
 
-			self.commands.push(Command::PushTransform(moved));
+					Transform::translate(at.x, at.y)
+						.then_inner(&own)
+						.then_inner(&Transform::translate(-at.x, -at.y))
+						.into()
+				}
+			};
+
+			match moved.affine() {
+				Some(moved) => self.commands.push(Command::PushTransform(moved)),
+				None => {
+					sheet = Some(self.commands.len());
+					self.commands.push(Command::PushProjection {
+						area: Rect::default(),
+						matrix: moved,
+					});
+				}
+			}
+
 			self.overlays.push_transform(&moved);
 		}
 
@@ -201,7 +243,20 @@ impl Painter<'_> {
 		}
 
 		if transformed {
-			self.commands.push(Command::PopTransform);
+			let end = match sheet {
+				Some(start) => {
+					let inner = extent::extent(&self.commands[start + 1..]);
+
+					if let Command::PushProjection { area, .. } = &mut self.commands[start] {
+						*area = inner;
+					}
+
+					Command::PopProjection
+				}
+				None => Command::PopTransform,
+			};
+
+			self.commands.push(end);
 			self.overlays.pop_transform();
 		}
 	}
@@ -463,7 +518,7 @@ impl Painter<'_> {
 
 		if let Some(stretch) = stretch {
 			self.commands.push(Command::PushTransform(stretch));
-			self.overlays.push_transform(&stretch);
+			self.overlays.push_transform(&stretch.into());
 		}
 
 		let offset = match holds {

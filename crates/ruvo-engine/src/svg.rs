@@ -839,10 +839,10 @@ impl Writer<'_> {
 			return;
 		}
 
-		let [a, b, c, d, e, f] = style
-			.paint
-			.transform_matrix(self.view.width, self.view.height)
-			.0;
+		let (width, height) = (self.view.width, self.view.height);
+		// 中の図形には奥行きがない。ブラウザーと同じように、奥行きのある変形は平らにつぶす。
+		let matrix = style.paint.space(width, height).0;
+		let [a, b, c, d, e, f] = [0, 1, 4, 5, 12, 13].map(|at| matrix[at]);
 		let mut value = format!("matrix({a} {b} {c} {d} {e} {f})");
 		let given = attributes.remove("transform").filter(|_| !is_replaced);
 

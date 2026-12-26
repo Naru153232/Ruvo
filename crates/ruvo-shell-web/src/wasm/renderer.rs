@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Brush, Color, Command, FillRule, Filter, LineCap, LineJoin, PathSegment, Rect, RenderError,
-	Renderer, RoundedRect, Scene, Stroke, TextRun, VectorPath,
+	Brush, Color, Command, FillRule, Filter, LineCap, LineJoin, PathSegment, Projection, Rect, RenderError,
+	Renderer, RoundedRect, Scene, Stroke, TextRun, Transform, VectorPath,
 };
 
 use super::ffi::{self, Shape};
@@ -135,6 +135,8 @@ impl CanvasRenderer {
 			Command::PushClip(shape) => ffi::draw_push_clip(&flatten(shape)),
 			Command::PushTransform(transform) => ffi::draw_push_transform(&transform.0),
 			Command::PopClip | Command::PopTransform => ffi::draw_pop(),
+			// 描画面の大きさを決める [`Depth`] が呼ぶ。
+			Command::PushProjection { .. } | Command::PopProjection => {}
 			Command::PushOpacity(opacity) => ffi::draw_push_opacity(*opacity),
 			Command::PopOpacity => ffi::draw_pop_opacity(),
 			Command::PushFilter(filters) => ffi::draw_push_filter(&encode_filters(filters)),
@@ -168,8 +170,12 @@ impl Renderer for CanvasRenderer {
 	fn render(&mut self, scene: &Scene) -> Result<(), RenderError> {
 		ffi::draw_begin(scene.scale, pack(scene.background));
 
+		let mut depth = Depth::new(scene);
+
 		for command in &scene.commands {
-			self.draw(command);
+			if depth.follow(command) {
+				self.draw(command);
+			}
 		}
 
 		Ok(())
@@ -178,6 +184,102 @@ impl Renderer for CanvasRenderer {
 	/// ブラウザ側のキャッシュを捨てる。
 	fn trim(&mut self) {
 		ffi::draw_trim();
+	}
+}
+
+/// 効果が描画面の外の中身を読む長さの上限。`canvas-renderer.js` の値と同じ。
+const MAX_MARGIN: f32 = 512.0;
+
+/// 描いている面の変形と範囲。
+struct Surface {
+	transforms: Vec<Projection>,
+	/// 見える画素の範囲。
+	screen: Rect,
+}
+
+/// 奥行きのある平面を描く面を、入れ子の順に覚える。
+struct Depth {
+	surfaces: Vec<Surface>,
+	/// 見えない平面の中にいるときの、平面の入れ子の数。
+	skipped: usize,
+}
+
+impl Depth {
+	/// 画面全体を描く状態で始める。
+	fn new(scene: &Scene) -> Self {
+		let scale = scene.scale;
+		let screen = Rect::new(
+			-MAX_MARGIN,
+			-MAX_MARGIN,
+			scene.size.width * scale + MAX_MARGIN * 2.0,
+			scene.size.height * scale + MAX_MARGIN * 2.0,
+		);
+
+		Self {
+			surfaces: vec![Surface {
+				transforms: vec![Transform::scale(scale, scale).into()],
+				screen,
+			}],
+			skipped: 0,
+		}
+	}
+
+	/// 命令の前後の変形を追い、平面の始まりと終わりを描画側へ伝える。命令を描くかを返す。
+	fn follow(&mut self, command: &Command) -> bool {
+		if self.skipped > 0 {
+			match command {
+				Command::PushProjection { .. } => self.skipped += 1,
+				Command::PopProjection => self.skipped -= 1,
+				_ => {}
+			}
+
+			return false;
+		}
+
+		let Some(surface) = self.surfaces.last_mut() else {
+			return true;
+		};
+		let Some(transform) = surface.transforms.last().copied() else {
+			return true;
+		};
+
+		match command {
+			Command::PushTransform(inner) => {
+				(surface.transforms).push(transform.then_inner(&(*inner).into()));
+			}
+			Command::PopTransform => {
+				surface.transforms.pop();
+			}
+			Command::PushProjection { area, matrix } => {
+				let whole = transform.then_inner(matrix);
+				let sheet = (whole.sheet(*area, surface.screen))
+					.and_then(|sheet| Some((sheet, sheet.place.invert()?)));
+				let Some((sheet, back)) = sheet else {
+					self.skipped = 1;
+					return false;
+				};
+				let [width, height] = sheet.size;
+
+				// 今の描画面の変形は、描画側が覚えているものを掛ける。
+				ffi::draw_push_projection(
+					&matrix.then_inner(&back.into()).0,
+					&sheet.place.0,
+					width,
+					height,
+				);
+				self.surfaces.push(Surface {
+					transforms: vec![sheet.place.into()],
+					screen: Rect::new(0.0, 0.0, width as f32, height as f32),
+				});
+			}
+			Command::PopProjection => {
+				self.surfaces.pop();
+				ffi::draw_pop_projection();
+			}
+			_ => {}
+		}
+
+		true
 	}
 }
 

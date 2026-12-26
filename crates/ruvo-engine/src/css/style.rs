@@ -13,6 +13,7 @@ use super::motion_lists::MotionLists;
 use super::token::Vars;
 use super::value::Length;
 use crate::motion::mix_matrix;
+use crate::space::{Space, mix_space};
 
 /// 1要素の計算済みのスタイル。
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -566,6 +567,16 @@ pub struct PaintStyle {
 	pub rotate: Vec<TransformOp>,
 	pub scale: Vec<TransformOp>,
 	pub origin: [Length; 2],
+	/// `transform-origin` の奥行き。
+	pub origin_depth: f32,
+	/// 子を見る視点までの距離。`None` は遠近を付けない。
+	pub perspective: Option<f32>,
+	/// 子を見る視点の位置。
+	pub perspective_origin: [Length; 2],
+	/// `transform-style: preserve-3d`。子を同じ空間に置く。
+	pub keeps_depth: bool,
+	/// `backface-visibility: hidden`。
+	pub hides_back: bool,
 	/// `None` は `auto`。
 	pub z_index: Option<i32>,
 	/// 祖先に関係なく、すべての要素の手前に出すか。SDK の重ねる部品だけが使う。
@@ -624,11 +635,18 @@ pub struct Outline {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TransformOp {
-	Translate(Length, Length),
-	Scale(f32, f32),
+	/// 横、縦、奥行きの順。
+	Translate(Length, Length, f32),
+	Scale(f32, f32, f32),
+	/// 画面の中での回転。
 	Rotate(f32),
+	/// 軸のまわりの回転。
+	Turn([f32; 3], f32),
 	Skew(f32, f32),
 	Matrix(Transform),
+	Space(Space),
+	/// 視点までの距離の逆数。
+	Perspective(f32),
 	/// 種類の違う変形の間。大きさが決まってから、行列を分けて混ぜる。
 	Mix(Rc<TransformMix>),
 }
@@ -805,6 +823,11 @@ impl Default for PaintStyle {
 			rotate: Vec::new(),
 			scale: Vec::new(),
 			origin: [Length::percent(0.5); 2],
+			origin_depth: 0.0,
+			perspective: None,
+			perspective_origin: [Length::percent(0.5); 2],
+			keeps_depth: false,
+			hides_back: false,
 			z_index: None,
 			top_layer: false,
 			ellipsis: false,
@@ -943,23 +966,50 @@ impl LayoutStyle {
 }
 
 impl TransformOp {
-	/// 要素の大きさから行列を求める。
-	pub fn matrix(&self, width: f32, height: f32) -> Transform {
-		match self {
-			Self::Translate(x, y) => Transform::translate(x.resolve(width), y.resolve(height)),
-			Self::Scale(x, y) => Transform::scale(*x, *y),
+	/// 平面の中だけの変形なら、要素の大きさから行列を求める。奥行きがあれば `None`。
+	fn flat(&self, width: f32, height: f32) -> Option<Transform> {
+		Some(match self {
+			Self::Translate(x, y, 0.0) => Transform::translate(x.resolve(width), y.resolve(height)),
+			Self::Scale(x, y, 1.0) => Transform::scale(*x, *y),
 			Self::Rotate(angle) => Transform::rotate(*angle),
 			Self::Skew(x, y) => Transform([1.0, y.tan(), x.tan(), 1.0, 0.0, 0.0]),
 			Self::Matrix(matrix) => *matrix,
 			Self::Mix(mix) => {
 				let whole = |ops: &[Self]| {
-					ops.iter().fold(Transform::IDENTITY, |total, op| {
-						total.then_inner(&op.matrix(width, height))
+					ops.iter().try_fold(Transform::IDENTITY, |total, op| {
+						Some(total.then_inner(&op.flat(width, height)?))
 					})
 				};
 
-				mix_matrix(&whole(&mix.from), &whole(&mix.to), mix.at)
+				mix_matrix(&whole(&mix.from)?, &whole(&mix.to)?, mix.at)
 			}
+			_ => return None,
+		})
+	}
+
+	/// 要素の大きさから、奥行きのある行列を求める。
+	fn space(&self, width: f32, height: f32) -> Space {
+		if let Some(flat) = self.flat(width, height) {
+			return flat.into();
+		}
+
+		match self {
+			Self::Translate(x, y, z) => Space::translate(x.resolve(width), y.resolve(height), *z),
+			Self::Scale(x, y, z) => Space::scale(*x, *y, *z),
+			Self::Turn(axis, angle) => Space::rotate(*axis, *angle),
+			Self::Space(space) => *space,
+			Self::Perspective(strength) => Space::perspective(*strength),
+			Self::Mix(mix) => {
+				let whole = |ops: &[Self]| {
+					ops.iter().fold(Space::IDENTITY, |total, op| {
+						total.then_inner(&op.space(width, height))
+					})
+				};
+
+				mix_space(&whole(&mix.from), &whole(&mix.to), mix.at)
+			}
+			// 平面の中だけの変形は、上で返している。
+			Self::Rotate(_) | Self::Skew(..) | Self::Matrix(_) => Space::IDENTITY,
 		}
 	}
 }
@@ -979,22 +1029,42 @@ impl PaintStyle {
 
 	/// 中の `position: fixed` を、画面でなくこの要素に固定するかを返す。
 	pub fn holds_fixed(&self) -> bool {
-		self.has_transform() || !self.filter.is_empty() || !self.backdrop_filter.is_empty()
+		self.has_transform()
+			|| !self.filter.is_empty()
+			|| !self.backdrop_filter.is_empty()
+			|| self.perspective.is_some()
+			|| self.keeps_depth
 	}
 
-	/// 大きさが決まった要素の変形を、要素の左上を原点とする座標で返す。
-	pub fn transform_matrix(&self, width: f32, height: f32) -> Transform {
+	/// 平面の中だけの変形なら、要素の左上を原点とする座標で返す。奥行きがあれば `None`。
+	pub fn flat_matrix(&self, width: f32, height: f32) -> Option<Transform> {
 		let origin = Point {
 			x: self.origin[0].resolve(width),
 			y: self.origin[1].resolve(height),
 		};
 		let start = Transform::translate(origin.x, origin.y);
+		let whole = self.transforms().try_fold(start, |total, op| {
+			Some(total.then_inner(&op.flat(width, height)?))
+		})?;
 
-		self.transforms()
-			.fold(start, |total, op| {
-				total.then_inner(&op.matrix(width, height))
+		Some(whole.then_inner(&Transform::translate(-origin.x, -origin.y)))
+	}
+
+	/// 大きさが決まった要素の変形を、要素の左上を原点とする空間で返す。
+	pub fn space(&self, width: f32, height: f32) -> Space {
+		if let Some(flat) = self.flat_matrix(width, height) {
+			return flat.into();
+		}
+
+		(self.transforms())
+			.fold(Space::IDENTITY, |total, op| {
+				total.then_inner(&op.space(width, height))
 			})
-			.then_inner(&Transform::translate(-origin.x, -origin.y))
+			.around(
+				self.origin[0].resolve(width),
+				self.origin[1].resolve(height),
+				self.origin_depth,
+			)
 	}
 }
 

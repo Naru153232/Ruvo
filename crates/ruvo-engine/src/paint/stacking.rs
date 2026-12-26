@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use ruvo_platform::NodeId;
 
+use super::depth::{is_plane, joins_space};
 use crate::containing::ancestors;
 use crate::css::style::{Display, Position, Style};
 use crate::tree::{Node, Tree};
@@ -43,6 +44,7 @@ fn is_context(tree: &Tree, node: &Node) -> bool {
 		|| paint.opacity < 1.0
 		|| paint.holds_fixed()
 		|| z_index(tree, node).is_some()
+		|| (paint.hides_back && joins_space(tree, node))
 }
 
 /// 効果のある `z-index` を返す。位置を指定した要素と、flex と grid の子にだけ効く。
@@ -287,6 +289,12 @@ impl<'a> Stacking<'a> {
 		for child in children(self.tree, id) {
 			let node = &self.tree.nodes[&child];
 			let is_fixed = is_fixed_to_screen(self.tree, child);
+
+			// 同じ空間の平面は、奥行きの順に別に描く。
+			if is_plane(self.tree, child) {
+				continue;
+			}
+
 			let z = z_index(self.tree, node).unwrap_or(0);
 
 			if self.is_layer(child) && !is_fixed {

@@ -4,6 +4,7 @@
 
 use ruvo_platform::{NodeId, Point, Rect, Size, Transform};
 
+use super::depth::has_depth;
 use super::stacking::{Stacking, is_fixed_to_screen};
 use crate::css::style::{Display, PaintStyle};
 use crate::tree::Tree;
@@ -46,6 +47,11 @@ impl Search<'_> {
 			return false;
 		}
 
+		// 奥行きのある変形では、投影した位置を調べず、いつも描く。
+		if has_depth(self.tree, id) {
+			return true;
+		}
+
 		// 調べている切り抜きが、中の要素には及ばないことがある。
 		if self.stacking.is_leaky(id) {
 			return true;
@@ -53,7 +59,11 @@ impl Search<'_> {
 
 		let Rect { width, height, .. } = layout.rect;
 		let place = match style.paint.has_transform() {
-			true => place.then_inner(&style.paint.transform_matrix(width, height)),
+			true => {
+				let own = style.paint.flat_matrix(width, height);
+
+				place.then_inner(&own.unwrap_or_default())
+			}
 			false => place,
 		};
 		let spread: f32 = (style.paint.filter.iter())

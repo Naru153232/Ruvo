@@ -9,6 +9,7 @@ use super::color_space;
 use super::style::{Line, ObjectFit, Shadow, Style, TransformOp};
 use super::token::Tok;
 use super::value::{Length, angle, limit_number};
+use crate::space::Space;
 
 const OBJECT_FIT: &[(&str, ObjectFit)] = &[
 	("fill", ObjectFit::Fill),
@@ -53,16 +54,32 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			"scale" => style.paint.scale = value,
 			_ => style.paint.translate = value,
 		}),
-		"rotate" => {
-			// 平面では、`z` 軸の指定は省略したときと同じ。
-			let angle = match value {
-				[axis, angle] if axis.is("z") => std::slice::from_ref(angle),
-				value => value,
+		"rotate" => rotate(value).map(|value| style.paint.rotate = value),
+		"transform-origin" => {
+			let (place, depth) = match value {
+				[x, y, z] => (&[x.clone(), y.clone()][..], cx.units.pixels(z)),
+				value => (value, Some(0.0)),
 			};
 
-			single_transform(name, angle, cx).map(|value| style.paint.rotate = value)
+			(origin(place, cx).zip(depth)).map(|(place, depth)| {
+				(style.paint.origin, style.paint.origin_depth) = (place, depth)
+			})
 		}
-		"transform-origin" => origin(value, cx).map(|value| style.paint.origin = value),
+		"perspective-origin" => {
+			origin(value, cx).map(|value| style.paint.perspective_origin = value)
+		}
+		"perspective" => single(value)
+			.and_then(|token| match token.is("none") {
+				true => Some(None),
+				false => distance(token, cx).map(Some),
+			})
+			.map(|value| style.paint.perspective = value),
+		"transform-style" => keyword(value, &[("flat", false), ("preserve-3d", true)])
+			.map(|value| style.paint.keeps_depth = value),
+		"backface-visibility" | "-webkit-backface-visibility" => {
+			keyword(value, &[("visible", false), ("hidden", true)])
+				.map(|value| style.paint.hides_back = value)
+		}
 		"z-index" => match value {
 			[token] if token.is("auto") => Some(None),
 			[token] => cx.units.number(token).map(|value| Some(value as i32)),
@@ -248,7 +265,7 @@ fn shadows(style: &Style, value: &[Tok], cx: &Context<'_>) -> Option<Vec<Shadow>
 		.collect()
 }
 
-/// `transform` の関数の並びを読む。3次元の変形には対応しない。
+/// `transform` の関数の並びを読む。
 fn transform(value: &[Tok], cx: &Context<'_>) -> Option<Vec<TransformOp>> {
 	if single(value).is_some_and(|token| token.is("none")) {
 		return Some(Vec::new());
@@ -263,21 +280,54 @@ fn transform(value: &[Tok], cx: &Context<'_>) -> Option<Vec<TransformOp>> {
 		.collect()
 }
 
-/// `translate`、`rotate`、`scale` の値を、同じ名前の変形の関数として読む。
+/// `translate` と `scale` の値を、同じ名前の変形の関数として読む。
 fn single_transform(name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Vec<TransformOp>> {
 	if single(value).is_some_and(|token| token.is("none")) {
 		return Some(Vec::new());
 	}
 
-	// 3つ目の値は奥行きなので、0のときだけ受け付ける。
-	let value = match value {
-		[x, y, z] if cx.units.number(z) == Some(0.0) || cx.units.pixels(z) == Some(0.0) => {
-			&[x.clone(), y.clone()][..]
-		}
-		value => value,
+	let name = match value.len() {
+		3 => format!("{name}3d"),
+		_ => name.to_owned(),
 	};
 
-	transform_op(name, value, cx).map(|op| vec![op])
+	transform_op(&name, value, cx).map(|op| vec![op])
+}
+
+/// `rotate` の値を読む。軸は、角度の前にも後にも書ける。
+fn rotate(value: &[Tok]) -> Option<Vec<TransformOp>> {
+	let (turn, axis) = match value {
+		[token] if token.is("none") => return Some(Vec::new()),
+		value => match (value.first().and_then(angle), value.last().and_then(angle)) {
+			// `0` は軸の成分にも書けるので、単位のある方を角度とみなす。
+			(_, Some(turn)) if !matches!(value.last(), Some(Tok::Number(_))) => {
+				(turn, &value[..value.len() - 1])
+			}
+			(Some(turn), _) => (turn, &value[1..]),
+			(None, Some(turn)) => (turn, &value[..value.len() - 1]),
+			(None, None) => return None,
+		},
+	};
+	let axis = match axis {
+		[] => return Some(vec![TransformOp::Rotate(turn)]),
+		[token] => match token.ident()? {
+			"x" => [1.0, 0.0, 0.0],
+			"y" => [0.0, 1.0, 0.0],
+			"z" => return Some(vec![TransformOp::Rotate(turn)]),
+			_ => return None,
+		},
+		[Tok::Number(x), Tok::Number(y), Tok::Number(z)] => [*x, *y, *z],
+		_ => return None,
+	};
+
+	Some(vec![TransformOp::Turn(axis, turn)])
+}
+
+/// 視点までの距離を読む。1ピクセルより近い視点は、1ピクセルとして扱う。
+fn distance(token: &Tok, cx: &Context<'_>) -> Option<f32> {
+	(cx.units.pixels(token))
+		.filter(|length| *length >= 0.0)
+		.map(|length| length.max(1.0))
 }
 
 /// 変形の関数を1つ読む。
@@ -287,25 +337,39 @@ fn transform_op(name: &str, args: &[Tok], cx: &Context<'_>) -> Option<TransformO
 		args.get(index)
 			.map_or(Some(Length::ZERO), |t| cx.units.length(t))
 	};
+	let depth = |index: usize| args.get(index).and_then(|token| cx.units.pixels(token));
 	let number = |index: usize| {
 		args.get(index).and_then(|token| match token {
 			Tok::Percent(value) => Some(limit_number(*value)),
 			token => cx.units.number(token),
 		})
 	};
-	let first_angle = || args.first().and_then(|token| angle(token));
+	let turn = |index: usize| args.get(index).and_then(|token| angle(token));
 
 	Some(match (name, args.len()) {
-		("translate", 1 | 2) => TransformOp::Translate(length(0)?, length(1)?),
-		("translatex", 1) => TransformOp::Translate(length(0)?, Length::ZERO),
-		("translatey", 1) => TransformOp::Translate(Length::ZERO, length(0)?),
-		("scale", 1) => TransformOp::Scale(number(0)?, number(0)?),
-		("scale", 2) => TransformOp::Scale(number(0)?, number(1)?),
-		("scalex", 1) => TransformOp::Scale(number(0)?, 1.0),
-		("scaley", 1) => TransformOp::Scale(1.0, number(0)?),
-		("rotate" | "rotatez", 1) => TransformOp::Rotate(first_angle()?),
-		("skewx", 1) => TransformOp::Skew(first_angle()?, 0.0),
-		("skewy", 1) => TransformOp::Skew(0.0, first_angle()?),
+		("translate", 1 | 2) => TransformOp::Translate(length(0)?, length(1)?, 0.0),
+		("translatex", 1) => TransformOp::Translate(length(0)?, Length::ZERO, 0.0),
+		("translatey", 1) => TransformOp::Translate(Length::ZERO, length(0)?, 0.0),
+		("translatez", 1) => TransformOp::Translate(Length::ZERO, Length::ZERO, depth(0)?),
+		("translate3d", 3) => TransformOp::Translate(length(0)?, length(1)?, depth(2)?),
+		("scale", 1) => TransformOp::Scale(number(0)?, number(0)?, 1.0),
+		("scale", 2) => TransformOp::Scale(number(0)?, number(1)?, 1.0),
+		("scalex", 1) => TransformOp::Scale(number(0)?, 1.0, 1.0),
+		("scaley", 1) => TransformOp::Scale(1.0, number(0)?, 1.0),
+		("scalez", 1) => TransformOp::Scale(1.0, 1.0, number(0)?),
+		("scale3d", 3) => TransformOp::Scale(number(0)?, number(1)?, number(2)?),
+		("rotate" | "rotatez", 1) => TransformOp::Rotate(turn(0)?),
+		("rotatex", 1) => TransformOp::Turn([1.0, 0.0, 0.0], turn(0)?),
+		("rotatey", 1) => TransformOp::Turn([0.0, 1.0, 0.0], turn(0)?),
+		("rotate3d", 4) => TransformOp::Turn([number(0)?, number(1)?, number(2)?], turn(3)?),
+		("skew", 1) => TransformOp::Skew(turn(0)?, 0.0),
+		("skew", 2) => TransformOp::Skew(turn(0)?, turn(1)?),
+		("skewx", 1) => TransformOp::Skew(turn(0)?, 0.0),
+		("skewy", 1) => TransformOp::Skew(0.0, turn(0)?),
+		("perspective", 1) => TransformOp::Perspective(match args[0].is("none") {
+			true => 0.0,
+			false => 1.0 / distance(args[0], cx)?,
+		}),
 		("matrix", 6) => {
 			let mut matrix = [0.0; 6];
 
@@ -315,11 +379,20 @@ fn transform_op(name: &str, args: &[Tok], cx: &Context<'_>) -> Option<TransformO
 
 			TransformOp::Matrix(Transform(matrix))
 		}
+		("matrix3d", 16) => {
+			let mut matrix = [0.0; 16];
+
+			for (index, value) in matrix.iter_mut().enumerate() {
+				*value = number(index)?;
+			}
+
+			TransformOp::Space(Space(matrix))
+		}
 		_ => return None,
 	})
 }
 
-/// `transform-origin` を読む。
+/// `transform-origin` と `perspective-origin` の、横と縦の位置を読む。
 fn origin(value: &[Tok], cx: &Context<'_>) -> Option<[Length; 2]> {
 	let mut origin = [Length::percent(0.5); 2];
 

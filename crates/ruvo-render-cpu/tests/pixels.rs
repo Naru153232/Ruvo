@@ -467,3 +467,44 @@ fn filters_read_content_outside_the_view() {
 
 	assert!(soft(0, 5)[0] < 230 && soft(9, 5)[0] == 255);
 }
+
+/// 奥行きのある平面は、遠い側が小さく見える。中の文字以外の命令も同じ平面に載る。
+#[test]
+fn projections_shrink_the_far_side() {
+	// 左端は元の高さのまま、右へ行くほど遠くなる。
+	let matrix = Projection([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.1, 0.0, 1.0]);
+	let far = draw(
+		1.0,
+		vec![
+			Command::PushProjection {
+				area: Rect::new(0.0, 0.0, 10.0, 10.0),
+				matrix,
+			},
+			black(0.0, 0.0, 10.0, 10.0),
+			Command::PopProjection,
+		],
+	);
+
+	// x=10 は 10/2 = 5 に、そこでの高さは 10/2 = 5 になる。
+	assert_eq!((far(1, 7), far(3, 3), far(6, 2)), (BLACK, BLACK, WHITE));
+	assert_eq!((far(4, 4), far(4, 7)), (BLACK, WHITE));
+
+	let hidden = draw(
+		1.0,
+		vec![
+			Command::PushClip(Rect::new(2.0, 0.0, 2.0, 10.0).into()),
+			Command::PushProjection {
+				area: Rect::new(0.0, 0.0, 10.0, 10.0),
+				matrix,
+			},
+			black(0.0, 0.0, 10.0, 10.0),
+			Command::PopProjection,
+			Command::PopClip,
+		],
+	);
+
+	assert_eq!(
+		(hidden(1, 1), hidden(2, 1), hidden(4, 1)),
+		(WHITE, BLACK, WHITE)
+	);
+}

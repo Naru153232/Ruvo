@@ -9,6 +9,7 @@ use crate::css::background::BackgroundSize;
 use crate::css::color_space::mix_oklab;
 use crate::css::style::{Shadow, Style, TransformMix, TransformOp};
 use crate::css::value::Length;
+use crate::space::{Space, mix_space};
 
 /// 途中の値を計算できる値。
 #[derive(Debug, Clone, PartialEq)]
@@ -189,6 +190,22 @@ pub const PROPERTIES: &[Property] = &[
 	property!("border-bottom-left-radius", some Length, paint.radius[3][1]),
 	property!("transform-origin", some Length, paint.origin[0]),
 	property!("transform-origin", some Length, paint.origin[1]),
+	property!("transform-origin", Number, paint.origin_depth),
+	property!("perspective-origin", some Length, paint.perspective_origin[0]),
+	property!("perspective-origin", some Length, paint.perspective_origin[1]),
+	Property {
+		name: "perspective",
+		get: |style| match style.paint.perspective {
+			Some(distance) => Value::Number(distance),
+			// `none` との間の値は作れない。
+			None => Value::Length(None),
+		},
+		set: |style, value| {
+			if let Value::Number(distance) = value {
+				style.paint.perspective = Some(distance);
+			}
+		},
+	},
 	property!("font-size", Number, text.font.size),
 	property!("letter-spacing", Number, text.font.letter_spacing),
 ];
@@ -199,6 +216,8 @@ pub fn covers(written: &str, property: &str) -> bool {
 
 	match written {
 		"all" => true,
+		// `-origin` で終わるのは、別のプロパティ。
+		"transform" | "perspective" => property == written,
 		"inset" => matches!(property, "top" | "right" | "bottom" | "left"),
 		"gap" => matches!(property, "row-gap" | "column-gap"),
 		"border-color" => part("-color"),
@@ -270,22 +289,59 @@ fn mix_written(a: Color, b: Color, t: f32, wide: bool) -> Color {
 /// 何も変えない、同じ種類の変形を返す。
 fn neutral(op: &TransformOp) -> TransformOp {
 	match op {
-		TransformOp::Translate(..) => TransformOp::Translate(Length::ZERO, Length::ZERO),
-		TransformOp::Scale(..) => TransformOp::Scale(1.0, 1.0),
+		TransformOp::Translate(..) => TransformOp::Translate(Length::ZERO, Length::ZERO, 0.0),
+		TransformOp::Scale(..) => TransformOp::Scale(1.0, 1.0, 1.0),
 		TransformOp::Rotate(_) => TransformOp::Rotate(0.0),
+		TransformOp::Turn(axis, _) => TransformOp::Turn(*axis, 0.0),
 		TransformOp::Skew(..) => TransformOp::Skew(0.0, 0.0),
 		TransformOp::Matrix(_) | TransformOp::Mix(_) => TransformOp::Matrix(Transform::IDENTITY),
+		TransformOp::Space(_) => TransformOp::Space(Space::IDENTITY),
+		TransformOp::Perspective(_) => TransformOp::Perspective(0.0),
 	}
+}
+
+/// 回転の軸と角度を返す。回転でなければ `None`。
+fn turn_of(op: &TransformOp) -> Option<([f32; 3], f32)> {
+	match op {
+		TransformOp::Rotate(angle) => Some(([0.0, 0.0, 1.0], *angle)),
+		TransformOp::Turn(axis, angle) => Some((*axis, *angle)),
+		_ => None,
+	}
+}
+
+/// 要素の大きさによらない行列を返す。行列で書いた変形でなければ `None`。
+fn space_of(op: &TransformOp) -> Option<Space> {
+	match op {
+		TransformOp::Matrix(matrix) => Some((*matrix).into()),
+		TransformOp::Space(space) => Some(*space),
+		_ => None,
+	}
+}
+
+/// 軸のまわりの2つの回転の間を返す。軸が違えば、四元数で混ぜる。
+fn mix_turn((axis, a): ([f32; 3], f32), (to, b): ([f32; 3], f32), t: f32) -> TransformOp {
+	let is_still = |angle: f32| angle == 0.0;
+
+	// 回っていない側の軸は、もう片方に合わせる。
+	if axis == to || is_still(b) {
+		return TransformOp::Turn(axis, lerp(a, b, t));
+	}
+
+	if is_still(a) {
+		return TransformOp::Turn(to, lerp(a, b, t));
+	}
+
+	TransformOp::Space(mix_space(&Space::rotate(axis, a), &Space::rotate(to, b), t))
 }
 
 /// 同じ種類の変形を混ぜる。種類が違えば `None`。
 fn mix_op(from: &TransformOp, to: &TransformOp, t: f32) -> Option<TransformOp> {
 	Some(match (from, to) {
-		(TransformOp::Translate(a, b), TransformOp::Translate(c, d)) => {
-			TransformOp::Translate(a.mix(*c, t), b.mix(*d, t))
+		(TransformOp::Translate(a, b, near), TransformOp::Translate(c, d, far)) => {
+			TransformOp::Translate(a.mix(*c, t), b.mix(*d, t), lerp(*near, *far, t))
 		}
-		(TransformOp::Scale(a, b), TransformOp::Scale(c, d)) => {
-			TransformOp::Scale(lerp(*a, *c, t), lerp(*b, *d, t))
+		(TransformOp::Scale(a, b, near), TransformOp::Scale(c, d, far)) => {
+			TransformOp::Scale(lerp(*a, *c, t), lerp(*b, *d, t), lerp(*near, *far, t))
 		}
 		(TransformOp::Rotate(a), TransformOp::Rotate(b)) => TransformOp::Rotate(lerp(*a, *b, t)),
 		(TransformOp::Skew(a, b), TransformOp::Skew(c, d)) => {
@@ -294,7 +350,13 @@ fn mix_op(from: &TransformOp, to: &TransformOp, t: f32) -> Option<TransformOp> {
 		(TransformOp::Matrix(a), TransformOp::Matrix(b)) => {
 			TransformOp::Matrix(mix_matrix(a, b, t))
 		}
-		_ => return None,
+		(TransformOp::Perspective(a), TransformOp::Perspective(b)) => {
+			TransformOp::Perspective(lerp(*a, *b, t))
+		}
+		_ => match (space_of(from), space_of(to)) {
+			(Some(a), Some(b)) => TransformOp::Space(mix_space(&a, &b, t)),
+			_ => mix_turn(turn_of(from)?, turn_of(to)?, t),
+		},
 	})
 }
 

@@ -316,7 +316,11 @@ fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 		"translate" => translate;
 		"rotate" => rotate;
 		"scale" => scale;
-		"transform-origin" => origin;
+		"transform-origin" => origin, origin_depth;
+		"transform-style" => keeps_depth;
+		"perspective" => perspective;
+		"perspective-origin" => perspective_origin;
+		"backface-visibility" | "-webkit-backface-visibility" => hides_back;
 		"z-index" => z_index;
 		"-ruvo-top-layer" => top_layer;
 		"text-overflow" => ellipsis;

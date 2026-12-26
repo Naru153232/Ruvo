@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use crate::filter::Filter;
-use crate::{Color, ImageId, Point, Rect, RoundedRect, Size, TextStyle, Transform};
+use crate::{Color, ImageId, Point, Projection, Rect, RoundedRect, Size, TextStyle, Transform};
 
 /// 1画面分の描画命令。
 #[derive(Debug, Clone, Default)]
@@ -94,6 +94,13 @@ pub enum Command {
 	/// 外側の変形の内側に重ねる。
 	PushTransform(Transform),
 	PopTransform,
+	/// ここから対応する [`Command::PopProjection`] までを1枚の平面にまとめ、奥行きのある空間に
+	/// 置いて重ねる。`area` は中身が収まる範囲で、中の座標で表す。
+	PushProjection {
+		area: Rect,
+		matrix: Projection,
+	},
+	PopProjection,
 }
 
 #[derive(Debug, Clone, PartialEq)]

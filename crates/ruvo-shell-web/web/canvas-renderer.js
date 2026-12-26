@@ -9,6 +9,8 @@
  * メソッドの引数の並びは Rust 側の src/ffi.rs と一致させること。
  */
 
+import { Projector, flattened, projected } from "./projector.js";
+
 const MAX_CACHED_COLORS = 1024;
 /** @type {CanvasLineCap[]} 線の端の形。番号は src/wasm/renderer.rs と一致させること。 */
 const CAPS = ["butt", "round", "square"];
@@ -107,6 +109,10 @@ export class CanvasRenderer {
 		this.parents = [];
 		/** @type {{ filters: Float32Array, margin: number }[]} 閉じていない効果と、外へ広げた画素の数。 */
 		this.filters = [];
+		/** @type {Float32Array[]} 閉じていない平面の、外側の座標への変形。 */
+		this.projections = [];
+		/** @type {Projector | null} 平面を写す描画対象。はじめて使うときに作る。 */
+		this.projector = null;
 		/** @type {Context[]} 使い回す中間の描画対象。 */
 		this.layers = [];
 		/** @type {Map<number, string>} */
@@ -540,6 +546,56 @@ export class CanvasRenderer {
 
 		this.context.save();
 		this.context.transform(a, b, c, d, e, f);
+	}
+
+	/**
+	 * 奥行きのある平面の中身を、平らなまま別の描画対象に描き始める。`popProjection` で写す。
+	 *
+	 * @param {Float32Array} matrix 描画対象の画素から外側の座標への、3行3列の射影変換
+	 * @param {Float32Array} place 中身の座標から描画対象の画素への変形
+	 * @param {number} width 幅
+	 * @param {number} height 高さ
+	 */
+	pushProjection(matrix, place, width, height) {
+		const layer = this.createLayer(width, height);
+
+		layer.setTransform(...place);
+		this.parents.push(this.context);
+		this.projections.push(matrix);
+		this.context = layer;
+	}
+
+	/** 平面の中身を描き終え、奥行きを付けて外側に重ねる。 */
+	popProjection() {
+		const parent = this.parents.pop();
+		const matrix = this.projections.pop();
+
+		if (!parent || !matrix) {
+			return;
+		}
+
+		const layer = this.context;
+		const { canvas } = parent;
+
+		this.context = parent;
+		parent.save();
+
+		const whole = projected(parent.getTransform(), matrix);
+
+		this.projector ??= new Projector();
+		parent.setTransform(1, 0, 0, 1, 0, 0);
+
+		const picture = this.projector.draw(layer.canvas, whole, canvas.width, canvas.height);
+
+		if (picture) {
+			parent.drawImage(picture, 0, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+		} else {
+			// WebGL が使えなければ、中央での見え方に合わせた、遠近のない変形で描く。
+			parent.setTransform(...flattened(whole, layer.canvas.width / 2, layer.canvas.height / 2));
+			parent.drawImage(layer.canvas, 0, 0);
+		}
+
+		parent.restore();
 	}
 
 	/** 直前のクリップまたは変形を取り消す。 */

@@ -456,7 +456,8 @@ fn extreme_lengths_are_limited() {
 	for scale in ["1e38", "1e38%"] {
 		let matrix = style(&format!("scale: {scale}"))
 			.paint
-			.transform_matrix(1e7, 1e7);
+			.flat_matrix(1e7, 1e7)
+			.unwrap();
 
 		assert!(matrix.0.iter().all(|value| value.is_finite()), "{scale}");
 	}

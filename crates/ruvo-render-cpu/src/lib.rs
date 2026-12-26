@@ -6,6 +6,7 @@
 mod bounds;
 mod damage;
 mod filters;
+mod project;
 mod shadow;
 mod shapes;
 mod workspace;
@@ -14,7 +15,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ruvo_platform::{
-	Brush, Color, Command, FillRule, Filter, GlyphRun, ImageId, RoundedRect, Scene,
+	Brush, Color, Command, FillRule, Filter, GlyphRun, ImageId, Projection, Rect, RoundedRect,
+	Scene,
 };
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
@@ -419,6 +421,15 @@ impl CpuRenderer {
 					index = end + 1;
 					continue;
 				}
+				Command::PushProjection { area, matrix } => {
+					let end = closing(commands, index);
+					let region =
+						places.map_or(limit, |places| places.areas[index].intersect(&limit));
+
+					self.projected(&commands[index + 1..end], *area, matrix, region, transforms);
+					index = end + 1;
+					continue;
+				}
 				Command::Backdrop { shape, filters } => {
 					self.backdrop(
 						&commands[..index],
@@ -479,6 +490,45 @@ impl CpuRenderer {
 		}
 
 		self.paste(space.cut(&pixels), space.shown, None, transform);
+	}
+
+	/// まとまりの中身を平らなまま別の作業領域に描き、奥行きのある平面として `limit` の中に重ねる。
+	fn projected(
+		&mut self,
+		commands: &[Command],
+		area: Rect,
+		matrix: &Projection,
+		limit: Area,
+		transforms: &[Affine],
+	) {
+		let transform = transforms.last().copied().unwrap_or_default();
+		let matrix = project::placed(transform, matrix);
+		let shown = project::touched(&matrix, area, limit);
+
+		if shown.is_empty() {
+			return;
+		}
+
+		let Some(sheet) = matrix.sheet(area, project::screen_of(shown)) else {
+			return;
+		};
+		let size = sheet.size.map(|length| length as u16);
+		let whole = Area::whole((size[0], size[1]));
+		let place = affine(&sheet.place);
+		let pixels = self.offscreen(
+			commands,
+			place,
+			(size[0], size[1]),
+			whole,
+			Color::TRANSPARENT,
+		);
+
+		self.paste(
+			project::project(&pixels, &sheet, shown),
+			shown,
+			None,
+			transform,
+		);
 	}
 
 	/// ここまでに描いた内容を読み、`shape` の中に効果をかけて描き直す。
@@ -765,7 +815,11 @@ impl CpuRenderer {
 			Command::PushOpacity(opacity) => context.push_opacity_layer(*opacity),
 			Command::PopOpacity => context.pop_layer(),
 			// 効果は [`Self::run`] が別の作業領域で描く。
-			Command::PushFilter(_) | Command::PopFilter | Command::Backdrop { .. } => {}
+			Command::PushFilter(_)
+			| Command::PopFilter
+			| Command::PushProjection { .. }
+			| Command::PopProjection
+			| Command::Backdrop { .. } => {}
 			Command::PushTransform(transform) => {
 				let last = transforms.last().copied().unwrap_or_default();
 
@@ -864,7 +918,10 @@ struct Places<'a> {
 
 /// 周りの画素を読んで描く命令かを返す。
 fn reads_pixels(command: &Command) -> bool {
-	matches!(command, Command::PushFilter(_) | Command::Backdrop { .. })
+	matches!(
+		command,
+		Command::PushFilter(_) | Command::PushProjection { .. } | Command::Backdrop { .. }
+	)
 }
 
 #[cfg(test)]

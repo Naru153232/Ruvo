@@ -26,6 +26,7 @@ const FILES: [&str; 24] = [
 	"lifecycle.js",
 	"main.js",
 	"pointer-input.js",
+	"projector.js",
 	"resources.json",
 	"ruvo-shell-web.wasm",
 	"script-host.js",
