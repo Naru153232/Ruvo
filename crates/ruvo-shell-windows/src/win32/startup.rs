@@ -122,6 +122,8 @@ impl Window {
 	fn os(&self) -> Box<Windows> {
 		Box::new(Windows {
 			window: self.handle.get(),
+			#[cfg(feature = "media")]
+			players: self.players(),
 		})
 	}
 

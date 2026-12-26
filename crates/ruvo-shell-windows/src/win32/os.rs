@@ -18,6 +18,9 @@ const LOCALE_LENGTH: usize = 85;
 /// Windows の操作。クリップボードの持ち主になるウィンドウを覚える。
 pub struct Windows {
 	pub window: HWND,
+	/// ウィンドウと共有する、音声と動画の再生。
+	#[cfg(feature = "media")]
+	pub players: std::rc::Rc<super::video::Players>,
 }
 
 impl Os for Windows {
@@ -29,6 +32,12 @@ impl Os for Windows {
 	/// Windows だけの機能を使えることを知らせる。
 	fn native_modules(&self) -> &'static [&'static str] {
 		&["windows"]
+	}
+
+	/// Media Foundation で再生する。
+	#[cfg(feature = "media")]
+	fn players(&self) -> Option<&dyn ruvo_desktop::Players> {
+		Some(self.players.as_ref())
 	}
 
 	/// OS の通信と電源の状態から調べる。
