@@ -210,6 +210,9 @@ final class RuvoTests: XCTestCase {
 		visible(app.staticTexts["Sea82"])
 		app.terminate()
 		app.launch()
+		// 画面履歴も保存されるので、再起動後は読んでいた本に戻る。
+		visible(app.staticTexts["Sea82"])
+		app.buttons["一覧に戻る"].tap()
 		visible(app.buttons["メモ"])
 		app.buttons["メモ"].tap()
 		visible(app.buttons["波の手紙"])
@@ -227,8 +230,8 @@ final class RuvoTests: XCTestCase {
 		visible(app.staticTexts["メモはまだありません。"])
 		app.terminate()
 		app.launch()
-		visible(app.buttons["メモ"])
-		app.buttons["メモ"].tap()
+		visible(app.staticTexts["メモはまだありません。"])
+		app.buttons["一覧に戻る"].tap()
 		visible(app.staticTexts["本を開いて、最初のメモを書きましょう。"])
 	}
 

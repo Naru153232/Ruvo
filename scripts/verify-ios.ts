@@ -30,9 +30,13 @@ function configuration(reference: string | undefined): [string, string] {
 	versions.sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
 
 	for (const runtime of versions) {
-		const match = devices[runtime].find((device) =>
+		const candidates = devices[runtime].filter((device) =>
 			device.deviceTypeIdentifier?.includes(".iPhone-") &&
 				(!reference || reference === device.udid));
+		// 折りたたみの iPhone は横向きにしても画面の幅が変わらず、回転の検査に使えない。
+		// 指定がなければ、番号の付いた機種を先に選ぶ。
+		const match = candidates.find((device) => /\.iPhone-\d/.test(device.deviceTypeIdentifier!)) ??
+			candidates[0];
 
 		if (match) {
 			return [match.deviceTypeIdentifier!, runtime];
