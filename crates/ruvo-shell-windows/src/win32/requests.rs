@@ -68,10 +68,16 @@ impl Window {
 
 		self.queue_native(requests.native);
 
-		#[cfg(feature = "native")]
+		#[cfg(any(feature = "native", feature = "video"))]
 		if let Some(overlays) = requests.overlays {
+			#[cfg(feature = "native")]
 			self.apply_overlays(&overlays);
+			#[cfg(feature = "video")]
+			self.players().set_overlays(&overlays);
 		}
+
+		#[cfg(feature = "video")]
+		self.players().place(self.scale());
 
 		self.sync_composing();
 	}
@@ -170,6 +176,9 @@ impl Window {
 
 		#[cfg(feature = "development")]
 		self.connection.take();
+
+		#[cfg(feature = "media")]
+		self.players().close_all();
 
 		// 使用中なら、ここでは破棄せず、プロセスの終了時に手放す。
 		if let Ok(mut host) = self.host.try_borrow_mut() {
