@@ -98,7 +98,7 @@ for feature in app-state audio auto-tracking bottom-tabs commonjs components css
 	database deep-tree error-boundary feedback forms i18n icons cli-languages i18n-languages lazy linking persisted permissions release app-signing app-icon reactivity \
 	refresh resource services skeleton suspense svg text-selection theme video guides platform \
 	tool-install tabs glass glass-panel symbol-view native-tabs init-name init-screen npm-libraries \
-	upgrade; do
+	markdown splash upgrade; do
 	node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"
 done
 
