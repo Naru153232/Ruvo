@@ -21,13 +21,13 @@ files = ["ruvo-desktop/files"]
 # SVG の素材を含むアプリだけに入れる。
 svg = ["ruvo-desktop/svg"]
 
-[dependencies]
+# 依存を使うのは src/win32 だけなので、すべて Windows に限る。ほかの OS で無条件に宣言すると、
+# Cargo が未使用の依存 (cargo::unused_dependencies) と警告する。
+[target.'cfg(windows)'.dependencies]
 serde_json.workspace = true
 ruvo-desktop = { workspace = true, features = ["accessibility"] }
 ruvo-platform.workspace = true
-
-# 読み上げの木を UI Automation の要素として公開する。Windows 以外では使わない。
-[target.'cfg(windows)'.dependencies]
+# 読み上げの木を UI Automation の要素として公開する。
 accesskit = "0.25"
 accesskit_windows = "0.35"
 
