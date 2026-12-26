@@ -316,9 +316,32 @@ fn style_update(css: &str) -> Vec<ruvo_protocol::Style> {
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 #[ignore = "長時間試験"]
-#[should_panic(expected = "増えました")]
 fn detector_reports_a_deliberate_leak() {
-	let _serial = SERIAL.lock().unwrap_or_else(|error| error.into_inner());
+	const CHILD: &str = "RUVO_ENDURANCE_LEAK_CHILD";
+
+	// 確保器が保持する大量の空き領域を、後続の測定に持ち込まない。
+	// 検出器自身が RSS の増加を理由に停止したことまで確かめる。
+	if std::env::var_os(CHILD).is_none() {
+		let output = std::process::Command::new(std::env::current_exe().unwrap())
+			.args([
+				"--ignored",
+				"--exact",
+				"detector_reports_a_deliberate_leak",
+				"--nocapture",
+			])
+			.env(CHILD, "1")
+			.output()
+			.unwrap();
+		let stderr = String::from_utf8_lossy(&output.stderr);
+
+		assert!(
+			!output.status.success() && stderr.contains("leak: RSS が "),
+			"RSS の増加を検出できませんでした。{} {stderr}",
+			String::from_utf8_lossy(&output.stdout)
+		);
+		return;
+	}
+
 	let source = COUNTER.replace(
 		"onPress={() => count.value++}",
 		"onPress={() => { count.value++; kept.push(new Array(4096).fill(count.value)); }}",
