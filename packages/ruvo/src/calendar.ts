@@ -1,4 +1,4 @@
-// カレンダーの予定とリマインダー (iOS の EventKit)。
+// カレンダーの予定とリマインダー (iOS の EventKit)。Android は予定だけを扱う。
 import { callNative, fromMillis, mapTask, nativeAvailable, toMillis } from "ruvo/native";
 import { DeviceError, task } from "ruvo/operation";
 import type { DeviceTask } from "ruvo/operation";

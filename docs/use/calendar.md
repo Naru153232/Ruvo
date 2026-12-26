@@ -1,4 +1,4 @@
-# カレンダーとリマインダーを使う (iOS)
+# カレンダーとリマインダーを使う (iOS、Android)
 
 `ruvo/calendar` の `Calendar` で、予定とリマインダーを読み書きします。日時は `Date` かミリ秒で渡し、`Date` で受け取ります。
 
@@ -31,3 +31,14 @@ export async function addMeeting(): Promise<string> {
 | `createReminder(input)` / `updateReminder(id, input)` / `removeReminder(id)` | リマインダーの追加、更新、削除。`alarm: true` で期限に通知 |
 
 `writeOnly` の許可では予定を読めません。まだ尋ねていなければ、読み書きの呼び出しが許可画面を出します。
+
+## Android
+
+予定の呼び方と結果の形は iOS と同じです。権限 (`READ_CALENDAR`、`WRITE_CALENDAR`) は、`ruvo/calendar` を import したアプリのマニフェストにだけ書きます。
+
+- Android には標準のリマインダーがないので、`"reminder"` を指定した呼び出しと `...Reminder` の呼び出しは `unavailable` です。
+- `writeOnly` の許可で `createEvent` するときは、`calendarId` を指定します。指定がないと `unavailable` です。
+- 予定の `url` は、このアプリ用の欄に保存するので、ほかのカレンダーアプリには表示されません。
+- 繰り返しの予定は、`updateEvent` で時刻を変えられず (`invalid`)、ほかの項目はすべての回が変わります。`removeEvent` は `future: true` で全部、省くと最初の一回だけを消します。
+- 一度断られると、尋ね直しません。`ruvo dev android` では、起動のたびに前の許可を取り消します。
+- 実機では未確認です。
