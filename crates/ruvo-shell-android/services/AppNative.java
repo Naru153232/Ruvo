@@ -20,6 +20,11 @@ import java.util.function.Consumer;
  * アプリのコードはホストとは別の dex に入るので、名前で探す。見つからなければ使えないと答える。
  */
 final class AppNative implements RuvoView.Service {
+	/** 端末の言語に合わせる。日本語以外では英語にする。 */
+	private static String text(String japanese, String english) {
+		return java.util.Locale.getDefault().getLanguage().equals("ja") ? japanese : english;
+	}
+
 	private static final String BRIDGE = "dev.ruvo.RuvoBridge";
 
 	private final RuvoView view;
@@ -120,7 +125,7 @@ final class AppNative implements RuvoView.Service {
 
 			return method.invoke(null, values);
 		} catch (ReflectiveOperationException failure) {
-			throw new IllegalStateException("RuvoBridge の " + name + " を呼べません", failure);
+			throw new IllegalStateException(text("RuvoBridge の ", "Cannot call RuvoBridge.") + name + text(" を呼べません", ""), failure);
 		}
 	}
 }

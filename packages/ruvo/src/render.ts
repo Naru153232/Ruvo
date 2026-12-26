@@ -1,4 +1,5 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
+import { message } from "ruvo/messages";
 import { ErrorBoundary, Fragment, Suspended, Suspense } from "ruvo/jsx-runtime";
 import type { Child, ElementHandle, ElementRef, Memoized, VNode } from "ruvo/jsx-runtime";
 import { observe, outdated, raise, read, retain, runAll, settle, unwatch, watch } from "ruvo/reactive";
@@ -7,6 +8,16 @@ import { diffProps } from "ruvo/props";
 import { command, runtime, setFlush } from "ruvo/runtime";
 import type { EffectCell, Hooks, Instance, Pass, State, StateCell, Work } from "ruvo/runtime";
 import { runComponent, state } from "ruvo/state";
+
+/** `measure` の答え。`pageX` と `pageY` は画面の左上からの位置。 */
+type MeasuredRect = {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	pageX: number;
+	pageY: number;
+};
 
 type Group = Extract<Instance, { kind: "group" }>;
 
@@ -243,24 +254,23 @@ function invalidChild(child: unknown): string {
 	if (typeof child === "function") {
 		const name = child.name || "App";
 
-		return `ruvo: 関数 ${name} は子に置けません。部品なら <${name} />、値なら ${name}() と書いてください`;
+		return message("render.function", name, name, name);
 	}
 
 	if (typeof child !== "object" || child === null) {
-		return `ruvo: ${typeof child} の値は子に置けません`;
+		return message("render.primitive", typeof child);
 	}
 
 	if ("type" in child && "props" in child) {
-		return `ruvo: 要素の種類が ${child.type === null ? "null" : typeof child.type} です。`
-			+ "部品の import と export の名前を確認してください";
+		return message("render.element_type", child.type === null ? "null" : typeof child.type);
 	}
 
 	const kind = Object.prototype.toString.call(child).slice(8, -1);
 	const keys = Object.keys(child);
 	const shown = keys.slice(0, 5).join(", ") + (keys.length > 5 ? ", …" : "");
+	const fields = message("render.object_keys", shown || message("render.object_none"));
 
-	return `ruvo: オブジェクト (${kind === "Object" ? `項目: ${shown || "なし"}` : kind}) は子に置けません。`
-		+ "文字列にするか、表示する項目を選んでください";
+	return message("render.object", kind === "Object" ? fields : kind);
 }
 
 /** モジュールが再評価されても、コンポーネントの同一性は保つ。 */
@@ -738,13 +748,36 @@ function sameOrder(before: Instance[], next: Instance[]): boolean {
 	return true;
 }
 
+/** 要素の位置と大きさを Engine に尋ねる。要素が消えていれば呼ばない。 */
+function measure(id: number, answer: (rect: MeasuredRect) => void): void {
+	const token = (runtime.measureId ?? 0) + 1;
+
+	runtime.measureId = token;
+	(runtime.measuring ??= new Map()).set(token, answer);
+	command(["command", id, "measure", token]);
+}
+
 /** 要素への操作を作る。 */
 function handle(id: number): ElementHandle {
 	return {
 		focus: () => command(["command", id, "focus"]),
 		blur: () => command(["command", id, "blur"]),
-		scrollTo: ({ x, y }) => command(["command", id, "scrollTo", x ?? null, y ?? null]),
-		scrollToEnd: () => command(["command", id, "scrollToEnd"]),
+		scrollTo: ({ x, y, animated }) =>
+			command(["command", id, "scrollTo", x ?? null, y ?? null, animated === true]),
+		scrollToEnd: (options) =>
+			command(["command", id, "scrollToEnd", options?.animated === true]),
+		flashScrollIndicators: () => command(["command", id, "flashScrollIndicators"]),
+		measure: (callback) => measure(id, ({ x, y, width, height, pageX, pageY }) => {
+			callback(x, y, width, height, pageX, pageY);
+		}),
+		measureInWindow: (callback) => measure(id, ({ width, height, pageX, pageY }) => {
+			callback(pageX, pageY, width, height);
+		}),
+		measureLayout: (relativeTo, callback) => relativeTo.measureInWindow((left, top) => {
+			measure(id, ({ width, height, pageX, pageY }) => {
+				callback(pageX - left, pageY - top, width, height);
+			});
+		}),
 	};
 }
 
@@ -823,7 +856,7 @@ function reconcileList(pass: Pass, previous: Instance[], next: Child[]): Instanc
 
 		if (name.startsWith("k")) {
 			if (keys.has(name)) {
-				throw new Error("Ruvo: 同じ親の中で key が重複しています");
+				throw new Error(message("render.duplicate_key"));
 			}
 
 			keys.add(name);

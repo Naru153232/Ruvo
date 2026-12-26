@@ -6,6 +6,7 @@
 //! - 画面を止めないための、別スレッドでの展開
 //! - アルファ乗算済みの RGBA8 への変換
 
+use ruvo_platform::msg;
 use std::ffi::c_void;
 use std::sync::Arc;
 
@@ -51,7 +52,7 @@ impl Picture {
 	/// ファイルの中身を展開する。
 	pub fn decode(data: &[u8]) -> Result<Self, String> {
 		let image =
-			UIImage::imageWithData(&NSData::with_bytes(data)).ok_or("画像の形式を読めません")?;
+			UIImage::imageWithData(&NSData::with_bytes(data)).ok_or(msg!("image.format"))?;
 		// SAFETY: 引数のないプロパティを読むだけである。UIImage はどのスレッドからも読める。
 		let size = unsafe { image.size() };
 		let side = |length: f64| {
@@ -60,12 +61,12 @@ impl Picture {
 			(side >= 1.0 && side <= f64::from(u16::MAX)).then_some(side as u16)
 		};
 		let (Some(width), Some(height)) = (side(size.width), side(size.height)) else {
-			return Err("画像の大きさが範囲の外です".into());
+			return Err(msg!("image.size_range").into());
 		};
 		let count = usize::from(width) * usize::from(height);
 
 		if count > MAX_PIXELS {
-			return Err("画像が大きすぎます".into());
+			return Err(msg!("image.too_large").into());
 		}
 
 		let natural = Size {
@@ -113,7 +114,7 @@ pub(super) fn draw(
 			CGImageAlphaInfo::PremultipliedLast.0,
 		)
 	}
-	.ok_or("画像を展開できません")?;
+	.ok_or(msg!("image.decode"))?;
 	let (width, height) = (f64::from(width), f64::from(height));
 
 	// CoreGraphics は下が原点、UIKit は上が原点なので、上下を入れ替える。

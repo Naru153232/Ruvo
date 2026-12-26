@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use ruvo_platform::{JsEngine, NodeId, ScriptError, Time};
+use ruvo_platform::{JsEngine, NodeId, ScriptError, Time, message};
 use ruvo_protocol::{Module, StackFrame};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -51,7 +51,13 @@ pub struct Scripts {
 
 /// 共通の土台を評価する。
 pub fn start(js: &mut impl JsEngine) -> Result<(), ScriptError> {
-	let source = concat!(
+	// 共通の JS が出す文を、端末の言語で渡す。
+	let messages: serde_json::Map<String, Value> = message::MESSAGES
+		.iter()
+		.filter(|entry| entry.0.starts_with("js."))
+		.map(|entry| (entry.0.to_owned(), message::text(entry.0).into()))
+		.collect();
+	let runtime = concat!(
 		"(() => {\n",
 		include_str!("bootstrap.js"),
 		include_str!("scope.js"),
@@ -59,7 +65,10 @@ pub fn start(js: &mut impl JsEngine) -> Result<(), ScriptError> {
 		"installRuvoRuntime(developmentModules);\n})();"
 	);
 
-	js.eval("ruvo:bootstrap", source)
+	let messages = Value::Object(messages);
+	let source = format!("globalThis.__ruvoMessages = {messages};\n{runtime}");
+
+	js.eval("ruvo:bootstrap", &source)
 }
 
 /// 土台の関数を呼ぶ。土台は例外を外へ出さないので、失敗はJSエンジン自体の問題を表す。

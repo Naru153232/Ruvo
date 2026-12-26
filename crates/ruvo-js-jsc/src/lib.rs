@@ -9,6 +9,8 @@
 
 #![cfg(any(target_vendor = "apple", feature = "gtk"))]
 
+use ruvo_platform::msg;
+
 mod ffi;
 
 use std::ptr;
@@ -30,7 +32,7 @@ impl JscEngine {
 		let context = unsafe { ffi::JSGlobalContextCreate(ptr::null_mut()) };
 
 		if context.is_null() {
-			return Err(message("JavaScriptCore の実行環境を作れません"));
+			return Err(message(msg!("js.context")));
 		}
 
 		Ok(Self { context })
@@ -102,7 +104,7 @@ impl JscEngine {
 		let mut error = message(
 			self.text(exception)
 				.filter(|text| !text.is_empty())
-				.unwrap_or_else(|| "内容を読めない例外が起きました".into()),
+				.unwrap_or_else(|| msg!("js.unreadable").into()),
 		);
 
 		if self.is_object(exception) {
@@ -152,16 +154,14 @@ impl JsEngine for JscEngine {
 		let host = self.property(global, "__ruvoHost").map_err(fail)?;
 
 		if !self.is_object(host) {
-			return Err(message("共通の JS (__ruvoHost) が読み込まれていません"));
+			return Err(message(msg!("js.host_missing")));
 		}
 
 		let callee = self.property(host, function).map_err(fail)?;
 
 		// SAFETY: オブジェクトと確かめた、この実行環境の値を渡している。
 		if !self.is_object(callee) || !unsafe { ffi::JSObjectIsFunction(self.context, callee) } {
-			return Err(message(format!(
-				"__ruvoHost.{function} は関数ではありません"
-			)));
+			return Err(message(msg!("js.not_function", function)));
 		}
 
 		let argument = OwnedText::new(argument);

@@ -225,13 +225,13 @@ test("values keep their type and handler names match the engine's event names", 
 	host.batches.length = 0;
 	render(
 		jsx("view", {
-			tabIndex: 2,
+			"aria-level": 2,
 			onLongPress: () => seen.push("longpress"),
 			onKeyDown: (e: { key: string }) => seen.push(e.key),
 		} as any),
 	);
 	assert.ok(
-		host.batches[0]!.some((op) => op[0] === "prop" && op[2] === "tabIndex" && op[3] === 2),
+		host.batches[0]!.some((op) => op[0] === "prop" && op[2] === "aria-level" && op[3] === 2),
 	);
 	// 長押しのハンドラーがあれば、続くクリックを止めるよう Engine に伝える。
 	assert.equal(host.emit(host.root!.id, "longpress", { x: 0, y: 0 }), "heard");

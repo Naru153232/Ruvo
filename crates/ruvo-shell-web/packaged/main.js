@@ -12,7 +12,7 @@ async function start() {
 	const [response] = await Promise.all([resources, import("./application.js")]);
 
 	if (!response.ok) {
-		throw new Error(`素材を読み込めません（${response.status}）`);
+		throw new Error((navigator.language.startsWith("ja") ? `素材を読み込めません（${response.status}）` : `Cannot load the assets (${response.status})`));
 	}
 
 	await mount(await response.text(), { imports });

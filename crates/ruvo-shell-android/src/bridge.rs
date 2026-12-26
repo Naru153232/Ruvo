@@ -8,6 +8,7 @@
 //! Java にはポインターではなく番号を渡す。知らない番号や、作ったのと別のスレッドからの
 //! 呼び出しは、何もせずに戻る。panic は Java の例外になり、JNI の境界を越えない。
 
+use ruvo_platform::msg;
 #[cfg(feature = "camera")]
 mod camera;
 #[cfg(feature = "media")]
@@ -82,10 +83,7 @@ impl JavaServices {
 
 		result
 			.inspect_err(|error: &Error| {
-				write_log(
-					LogLevel::Error,
-					&format!("Java の呼び出しに失敗しました: {error}"),
-				);
+				write_log(LogLevel::Error, &msg!("java.call", error));
 			})
 			.ok()
 	}
@@ -605,7 +603,7 @@ fn install_panic_hook() {
 	static INSTALLED: Once = Once::new();
 	INSTALLED.call_once(|| {
 		std::panic::set_hook(Box::new(|info| {
-			write_log(LogLevel::Error, &format!("内部エラー: {info}"));
+			write_log(LogLevel::Error, &msg!("error.internal", info));
 		}));
 	});
 }
@@ -747,7 +745,7 @@ pub extern "system" fn create_app<'a>(
 			callbacks: env.new_global_ref(&callbacks)?,
 		});
 		let script = String::from_utf8(env.convert_byte_array(script)?)
-			.map_err(|_| CreateError("application.js の文字コードが不正です".to_owned()))?;
+			.map_err(|_| CreateError(msg!("app.bad_encoding").to_owned()))?;
 		let resources = env.convert_byte_array(resources)?;
 		let host = Host::from_files(services, &metrics, &language, &script, &resources)?;
 
@@ -801,7 +799,7 @@ impl jni::errors::ErrorPolicy<jlong, CreateError> for ThrowText {
 		Self::on_error(
 			env,
 			captures,
-			CreateError("Engineの起動中に内部エラーが起きました".to_owned()),
+			CreateError(msg!("engine.start_internal").to_owned()),
 		)
 	}
 }
@@ -1360,6 +1358,24 @@ pub extern "system" fn adjust<'a>(
 		let adjusted = with_host(id, |host| host.adjust(node as u64, increase));
 
 		Ok(adjusted.unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// アプリが用意した支援技術の操作を伝える。古い要素や、ない名前なら `false`。
+#[jni_mangle("dev.ruvo.shell.Native")]
+pub extern "system" fn accessibility_action<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+	name: JString<'a>,
+) -> jboolean {
+	env.with_env(|env| -> Result<jboolean> {
+		let name = name.try_to_string(env)?;
+		let handled = with_host(id, |host| host.accessibility_action(node as u64, &name));
+
+		Ok(handled.unwrap_or(false))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
 }

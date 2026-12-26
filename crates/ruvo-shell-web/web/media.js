@@ -181,6 +181,11 @@ class Media {
 			case 6:
 				this.close(id, item);
 				break;
+			case 7:
+				// 読み込みで戻らないように、既定の速さも変える。
+				element.defaultPlaybackRate = value;
+				element.playbackRate = value;
+				break;
 		}
 	}
 

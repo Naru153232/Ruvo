@@ -113,7 +113,8 @@ impl<'a> Stacking<'a> {
 		};
 
 		for id in tree.out_of_flow.iter().copied().filter(is_shown) {
-			if tree.nodes[&id].style.paint.top_layer {
+			// 根の要素を最前面に回すと、根を描くたびに根を描き直して終わらないので除く。
+			if tree.nodes[&id].style.paint.top_layer && tree.root != Some(id) {
 				let z = z_index(tree, &tree.nodes[&id]).unwrap_or(0);
 
 				stacking.top.push(Layer { id, z, fixed: true });

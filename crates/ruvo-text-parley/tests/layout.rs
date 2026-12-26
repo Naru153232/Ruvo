@@ -16,6 +16,7 @@ fn paragraph(text: &str) -> Paragraph {
 		align: TextAlign::Start,
 		wrap: true,
 		ellipsis: false,
+		max_lines: None,
 	}
 }
 
@@ -309,4 +310,26 @@ fn tabs_reach_the_next_stop() {
 	assert_eq!((layout.caret(4).x, layout.caret(4).y), (0.0, 20.0));
 	assert_eq!(layout.caret(6).y, 20.0);
 	assert!((layout.caret(6).x - stop).abs() < 0.1);
+}
+
+/// 行数の上限を超えた分を切り、高さを上限の行数にすることを確認する。
+#[test]
+fn lines_are_clamped() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+	let words = "hello world again and again";
+	let width = text.layout(&paragraph("hello world"), None).size().width;
+
+	for ellipsis in [true, false] {
+		let mut clamped = paragraph(words);
+
+		clamped.ellipsis = ellipsis;
+		clamped.max_lines = Some(2);
+
+		let size = text.layout(&clamped, Some(width)).size();
+
+		assert_eq!(size.height, 40.0);
+		assert!(size.width <= width + 0.1);
+	}
 }

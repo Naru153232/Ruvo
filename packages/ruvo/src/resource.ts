@@ -1,4 +1,5 @@
 // ruvo/resource。非同期の読み込みを、値、失敗、読み込み中の状態としてコンポーネントで扱う。
+import { message } from "ruvo/messages";
 import { Suspended } from "ruvo/jsx-runtime";
 import { renderingScope, useEffect, useState } from "ruvo/state";
 
@@ -73,7 +74,7 @@ export function useResource<T>(
 		read: () => {
 			// 呼んだ部品が待つと state ごと作り直され、読み込みが始まらない。
 			if (renderingScope() === owner) {
-				throw new Error("ruvo: read() は useResource を呼んだ部品より下の部品で呼びます");
+				throw new Error(message("resource.outside"));
 			}
 
 			if (status.data !== undefined) {

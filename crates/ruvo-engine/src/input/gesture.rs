@@ -154,7 +154,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		(press.clicks, press.claimed) = (false, true);
 		(press.scrolls, press.long_press) = (None, None);
-		self.set_active(id, None);
+		self.set_active(&last, None);
 
 		if cancels && self.tree.get(target).is_some() {
 			let payload = pointer_payload(&self.tree, target, &last);

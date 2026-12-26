@@ -23,19 +23,157 @@ export default function App() {
 }
 ```
 
-## 属性
+## Props
 
-| 属性 | 意味 |
-|---|---|
-| `src` | import した mp4 か、https の URL。変えると開き直す |
-| `autoPlay` | 準備ができたら再生する |
-| `loop`、`muted` | 繰り返しと消音。変えるとすぐ反映する |
-| `controls` | OS の再生操作を重ねる。今は Web だけが表示する |
-| `fit` | `"contain"`（既定）、`"cover"`、`"fill"` |
-| `onReady` | 再生の操作に使う `MediaPlayer` を受け取る。`play()`、`pause()`、`seek()`、`setVolume()` と、`status`、`position`、`duration` |
-| `onPlay`、`onPause`、`onEnded`、`onError` | 状態の変化 |
+[View の props](view.md) も使えます(子は置けません)。「すべて」は、動画に対応する iOS、Android、macOS、Web です。
 
-ほかに `View` と同じ `style` と属性を使えます。既定の大きさは幅いっぱいで、縦横比は動画の大きさが分かるまで 16:9、分かった後はその比です。
+### `autoPlay`
+
+準備ができたら再生する。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | false | すべて |
+
+### `controls`
+
+OS の再生操作を重ねる。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | false | Web |
+
+### `fit`
+
+枠への合わせ方。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"contain" \| "cover" \| "fill"` | "contain" | すべて |
+
+### `loop`
+
+繰り返す。変えるとすぐ反映する。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | false | すべて |
+
+### `muted`
+
+消音。変えるとすぐ反映する。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | false | すべて |
+
+### `onEnded`
+
+最後まで再生した。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `onError`
+
+開けないか、再生を断られた。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(error: DeviceError) => void` | なし | すべて |
+
+### `onLoad`
+
+準備ができた。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(event: { duration, width, height }) => void` | なし | すべて |
+
+### `onLoadStart`
+
+開き始める。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `onPause`
+
+止まった。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `onPlay`
+
+再生を始めた。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `onProgress`
+
+再生の位置が変わった。毎秒 4 回ほど。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(event: { position, duration }) => void` | なし | すべて |
+
+### `onReady`
+
+再生の操作に使う `MediaPlayer` を受け取る。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(player: MediaPlayer) => void` | なし | すべて |
+
+### `paused`
+
+true で止め、false で再生する。`autoPlay` より優先する。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | なし | すべて |
+
+### `rate`
+
+再生の速さ。0.5〜2。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | 1 | すべて |
+
+### `resizeMode`
+
+React Native の書き方。`fit` があれば `fit` が勝つ。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"contain" \| "cover" \| "stretch"` | "contain" | すべて |
+
+### `src`
+
+import した mp4 か、https の URL。変えると開き直す。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | 必須 | すべて |
+
+### `volume`
+
+音量。0〜1。iPhone と iPad のブラウザでは端末の音量だけが効く。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | 1 | すべて |
+
+## React Native との違い
+
+Video は React Native の本体にはありません。`react-native-video` の `repeat` は `loop` です。`poster`、全画面表示、字幕はありません。Camera は画面に置く部品ではなく `Camera.capture()` だけなので、props はありません。前後のカメラの指定と画質の指定はできません。
 
 ## 注意
 

@@ -14,3 +14,5 @@ On a short screen, make the mascot and the spacing smaller.	在高度较小的�
 App settings. Every item is optional.	应用设置。所有项目均可省略。
 App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS、Android、Windows 和 macOS 通用的应用 ID。发布前请改为基于您自己域名的 ID。
 Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	发布用签名。不设置时，仅对本地测试构建进行签名。密码通过环境变量传递。
+The first file to run. It shows the screen written in App.tsx.	首先运行的文件。显示 App.tsx 中编写的界面。
+The first file to run. Without it, src/App.tsx is used.	首先运行的文件。省略时使用 src/App.tsx。

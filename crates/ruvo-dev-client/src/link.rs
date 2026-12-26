@@ -8,6 +8,7 @@
 //! iOS と Android は背面へ回ったアプリのソケットを予告なく無効にする。そのため背面では自分から閉じ、
 //! 復帰時につなぎ直す。サーバーは接続のたびに全件を送るので、背面にいた間の変更も届く。
 
+use ruvo_protocol::msg;
 use std::cell::Cell;
 use std::io::{self, ErrorKind};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -173,7 +174,7 @@ fn run(
 /// サーバーにつなぎ、`hello` を送る。
 fn connect(config: &DevConfig, platform: &str) -> Result<WebSocket<TcpStream>, String> {
 	let text = |e: io::Error| e.to_string();
-	let mut last = "接続先が見つかりません".to_owned();
+	let mut last = msg!("dev.not_found").to_owned();
 
 	// localhost は IPv6 と IPv4 の両方になり得るので、つながるものを順に探す。
 	for address in config.authority.to_socket_addrs().map_err(text)? {

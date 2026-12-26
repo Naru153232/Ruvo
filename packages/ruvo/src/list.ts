@@ -1,37 +1,91 @@
 // 仕様書12章の VirtualList。見えている行だけを作り、スクロールに合わせて入れ替える。
 // 行の大きさは固定するか、表示した行から順に Engine の通知で確定する。
+import { message } from "ruvo/messages";
 import { useViewport } from "ruvo/app";
+import { Spinner } from "ruvo/controls";
+import { builtinLabel } from "ruvo/locale";
+import { listColumns, listPart, listRow, scrollAttributes } from "ruvo/layout";
+import type { ListItemsProps, ScrollProps } from "ruvo/layout";
 import { jsx } from "ruvo/jsx-runtime";
-import type { Child, ElementProps, Key, ScrollEvent, VNode } from "ruvo/jsx-runtime";
+import type {
+	ElementHandle,
+	ElementProps,
+	ElementRef,
+	Key,
+	ScrollEvent,
+	VNode,
+} from "ruvo/jsx-runtime";
 import { useEffect, useState } from "ruvo/state";
 
-export type VirtualListProps<T> = Omit<ElementProps["view"], "children"> & {
-	items: readonly T[];
-	/** 表示する1行分を作る。 */
-	renderItem: (item: T, index: number) => Child;
-	/** 行を見分ける値。省略すると位置で見分ける。 */
-	keyOf?: (item: T, index: number) => Key;
-	/**
-	 * すべての行で同じ大きさ(px)。縦は高さ、横は幅。
-	 * 省略すると行ごとの大きさを中身に合わせる。
-	 */
-	itemSize?: number;
-	/** `itemSize` を省略したときの、まだ表示していない行の見積もり(px)。省略すると 44。 */
-	estimatedItemSize?: number;
-	/** 横に並べて横へスクロールする。 */
-	horizontal?: boolean;
-	/** 一覧の高さと幅(px)。省略すると CSS か親で決め、画面に収まる分の行を作る。 */
-	height?: number;
-	width?: number;
-	/** 見える範囲の前後に余分に作る行の数。省略すると 4。 */
-	overscan?: number;
-	/** 末尾が近づいたら呼ぶ。続きの読み込みに使う。件数が変わるまで、二度は呼ばない。 */
-	onEndReached?: () => void;
-	/** `onEndReached` を呼ぶ、末尾までの残りの行の数。省略すると 0 で、末尾の行を作ったとき。 */
-	endReachedThreshold?: number;
-	/** `items` が空のときに表示する。 */
-	empty?: Child;
+export type ViewToken<T> = {
+	item: T;
+	index: number;
+	key: Key;
+	isViewable: boolean;
 };
+
+export type ViewableItemsChanged<T> = { viewableItems: ViewToken<T>[]; changed: ViewToken<T>[] };
+
+/** `ref` で受け取る一覧への操作。 */
+export type VirtualListHandle<T = unknown> = ElementHandle & {
+	/** 番号の行へ移る。`viewPosition` は 0 が上端、0.5 が中央、1 が下端。 */
+	scrollToIndex(to: {
+		index: number;
+		animated?: boolean;
+		viewPosition?: number;
+		viewOffset?: number;
+	}): void;
+	/** 値の行へ移る。 */
+	scrollToItem(to: { item: T; animated?: boolean; viewPosition?: number }): void;
+	/** 一覧の始まりからの位置(px)へ移る。 */
+	scrollToOffset(to: { offset: number; animated?: boolean }): void;
+};
+
+export type VirtualListProps<T> =
+	& Omit<ElementProps["view"], "children" | "ref">
+	& ScrollProps
+	& ListItemsProps<T>
+	& {
+		ref?: { current: VirtualListHandle<T> | null } | ((list: VirtualListHandle<T> | null) => void);
+		/**
+		 * すべての行で同じ大きさ(px)。縦は高さ、横は幅。区切りも含む。
+		 * 省略すると行ごとの大きさを中身に合わせる。
+		 */
+		itemSize?: number;
+		/** `itemSize` を省略したときの、まだ表示していない行の見積もり(px)。省略すると 44。 */
+		estimatedItemSize?: number;
+		/** 横に並べて横へスクロールする。 */
+		horizontal?: boolean;
+		/** 始まりを下(横向きは右)にして、逆向きに並べる。 */
+		inverted?: boolean;
+		/** 一覧の高さと幅(px)。省略すると CSS か親で決め、画面に収まる分の行を作る。 */
+		height?: number;
+		width?: number;
+		/** 見える範囲の前後に余分に作る行の数。省略すると 4。 */
+		overscan?: number;
+		/** 最初に見せる値の番号。 */
+		initialScrollIndex?: number;
+		/** この番号の値の行を、次の見出しに重ねられるまで始まりの端に残す。 */
+		stickyHeaderIndices?: readonly number[];
+		/** 末尾が近づいたら呼ぶ。続きの読み込みに使う。件数が変わるまで、二度は呼ばない。 */
+		onEndReached?: () => void;
+		/** `onEndReached` を呼ぶ、末尾までの残りの行の数。省略すると 0 で、末尾の行を作ったとき。 */
+		endReachedThreshold?: number;
+		/** 残りを、見える範囲の長さの倍数で指定する。`endReachedThreshold` より勝つ。 */
+		onEndReachedThreshold?: number;
+		/** 始まりが近づいたら呼ぶ。 */
+		onStartReached?: () => void;
+		/** `onStartReached` を呼ぶ、始まりまでの距離。見える範囲の長さの倍数。省略すると 0。 */
+		onStartReachedThreshold?: number;
+		/** 見えている値が変わったら呼ぶ。 */
+		onViewableItemsChanged?: (info: ViewableItemsChanged<T>) => void;
+		/** 行のこの割合(%)が見えたら、見えているとみなす。省略すると 0 で、少しでも見えたとき。 */
+		viewabilityConfig?: { itemVisiblePercentThreshold?: number };
+		/** 引いて更新する。iOS、macOS、Android だけで届く。 */
+		onRefresh?: () => void;
+		/** 更新中。先頭に進行中の表示を出し、次の依頼は受け付けない。 */
+		refreshing?: boolean;
+	};
 
 /** 大きさが確定した行の位置と、それより前の見積もりとの差の累計。`extra` は1つ多い。 */
 type Measured = { indices: number[]; extra: number[] };
@@ -44,41 +98,74 @@ type MeasureEvent = { width: number; height: number; stopPropagation(): void };
  */
 export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const {
-		items,
+		items: givenItems,
+		data,
 		renderItem,
-		keyOf,
+		keyOf: givenKeyOf,
+		keyExtractor,
+		ListHeaderComponent,
+		ListFooterComponent,
+		ListEmptyComponent,
+		empty,
+		ItemSeparatorComponent,
+		numColumns,
+		columnWrapperStyle,
 		itemSize,
 		estimatedItemSize = 44,
 		horizontal = false,
+		inverted = false,
 		height,
 		width,
 		overscan = 4,
+		initialScrollIndex,
+		stickyHeaderIndices,
 		onEndReached,
 		endReachedThreshold = 0,
-		empty,
+		onEndReachedThreshold,
+		onStartReached,
+		onStartReachedThreshold = 0,
+		onViewableItemsChanged,
+		viewabilityConfig,
+		onRefresh,
+		refreshing = false,
 		class: given,
 		className,
 		style,
 		onScroll,
-		...rest
+		ref,
+		...others
 	} = props;
+	const rest = scrollAttributes(others);
+	const items = givenItems ?? data ?? [];
+	const keyOf = givenKeyOf ?? keyExtractor;
+	const columns = listColumns(numColumns);
 	const estimate = itemSize ?? estimatedItemSize;
 
 	if (!Number.isFinite(estimate) || estimate <= 0) {
-		throw new Error("ruvo: VirtualList の行の大きさには 0 より大きい数を指定してください");
+		throw new Error(message("list.size"));
+	}
+
+	if (horizontal && columns > 1) {
+		throw new Error(message("list.horizontal_columns"));
 	}
 
 	const viewport = useViewport();
-	const [scrolled, setScrolled] = useState(0);
+	const initial = Math.max(Math.floor((initialScrollIndex ?? 0) / columns), 0);
+	const [scrolled, setScrolled] = useState(initial);
+	// 位置そのものは、見えている値や端までの距離を知らせるときだけ覚える。
+	const [position, setPosition] = useState(0);
+	const [headerSize, setHeaderSize] = useState(0);
 	// 確定した大きさは行の key ごとに覚える。変わったら描き直す。
 	const [sizes] = useState(() => new Map<Key, number>());
 	const [, setMeasured] = useState(0);
 
-	const count = items.length;
+	// 以降の番号は行の番号。1行の値は `columns` 件。
+	const count = Math.ceil(items.length / columns);
 	const extent = horizontal ? (width ?? viewport.width) : (height ?? viewport.height);
 
 	/** 行を見分ける値。 */
-	const keyAt = (index: number): Key => (keyOf ? keyOf(items[index] as T, index) : index);
+	const keyAt = (index: number): Key =>
+		keyOf ? keyOf(items[index * columns] as T, index * columns) : index;
 
 	/** 確定した大きさ。まだなければ見積もり。 */
 	const sizeAt = (index: number): number => itemSize ?? sizes.get(keyAt(index)) ?? estimate;
@@ -220,7 +307,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	useEffect(() => {
 		if (!nearEnd) {
 			reached.count = -1;
-		} else if (onEndReached && reached.count !== count) {
+		} else if (onEndReached && onEndReachedThreshold === undefined && reached.count !== count) {
 			reached.count = count;
 			onEndReached();
 		}
@@ -251,45 +338,200 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 
 	/** 主な向きの大きさを style にする。 */
 	const along = (size: number) => (horizontal ? { width: size } : { height: size });
-	const rows: VNode[] = [];
 
-	for (let index = start; index < end; index++) {
+	/** 大きさを Engine に知らせてもらう属性。 */
+	const measuring = (set: (size: number) => void) => ({
+		"data-ruvo-measure": true,
+		onMeasure: (event: MeasureEvent) => {
+			event.stopPropagation();
+			set(horizontal ? event.width : event.height);
+		},
+	});
+
+	const sticky = new Set((stickyHeaderIndices ?? []).map((index) => Math.floor(index / columns)));
+
+	/** 行を1つ作る。 */
+	const rowAt = (index: number): VNode => {
 		const key = keyAt(index);
 		// 固定の大きさでは中身を切り取り、そうでなければ Engine に大きさを知らせてもらう。
 		const sizing = itemSize === undefined
-			? {
-				"data-ruvo-measure": true,
-				onMeasure: (event: MeasureEvent) => {
-					const size = horizontal ? event.width : event.height;
-
-					event.stopPropagation();
-
-					if (sizes.get(key) !== size) {
-						sizes.set(key, size);
-						cache.measured = null;
-						setMeasured((version) => version + 1);
-					}
-				},
-			}
+			? measuring((size) => {
+				if (sizes.get(key) !== size) {
+					sizes.set(key, size);
+					cache.measured = null;
+					setMeasured((version) => version + 1);
+				}
+			})
 			: { style: { ...along(itemSize), overflow: "hidden" } };
-		const row = jsx(
+
+		return jsx(
 			"view",
 			{
-				class: "ruvo-virtual-list-row",
+				class: sticky.has(index)
+					? "ruvo-virtual-list-row ruvo-sticky-header"
+					: "ruvo-virtual-list-row",
 				...sizing,
 				// 行の中のスクロールは、一覧の位置として扱わない。
 				onScroll: (event: ScrollEvent) => event.stopPropagation(),
-				children: renderItem(items[index] as T, index),
+				children: listRow(props, items, index * columns, columns),
 			},
 			key,
 		);
+	};
 
-		rows.push(row);
+	const rows: VNode[] = [];
+	// 始まりより前の見出しは、一番近いものだけを残して端に表示し続ける。
+	const pinned = Math.max(-1, ...[...sticky].filter((index) => index < start));
+
+	if (pinned >= 0) {
+		const gap = { "aria-hidden": true, style: along(span(pinned + 1, start)) };
+
+		rows.push(rowAt(pinned), jsx("view", gap, "ruvo-sticky-gap"));
+	}
+
+	for (let index = start; index < end; index++) {
+		rows.push(rowAt(index));
 	}
 
 	// 作らない行の分を前後の余白にして、スクロールできる量を全件分に保つ。
-	const before = jsx("view", { "aria-hidden": true, style: along(span(0, start)) });
+	const before = jsx("view", {
+		"aria-hidden": true,
+		style: along(span(0, pinned >= 0 ? pinned : start)),
+	});
 	const after = jsx("view", { "aria-hidden": true, style: along(span(end, count)) });
+
+	/** 先頭と末尾の部品。 */
+	const hasHeader = ListHeaderComponent !== undefined || refreshing;
+	const header = hasHeader
+		? jsx("view", {
+			class: "ruvo-list-header",
+			...measuring(setHeaderSize),
+			onScroll: (event: ScrollEvent) => event.stopPropagation(),
+			children: [
+				refreshing ? jsx(Spinner, { "aria-label": builtinLabel("refreshing") }) : null,
+				listPart(ListHeaderComponent),
+			],
+		})
+		: null;
+	const headerLength = hasHeader ? headerSize : 0;
+
+	const itemKey = (index: number): Key => (keyOf ? keyOf(items[index] as T, index) : index);
+
+	/** 見えている値を調べる。 */
+	const viewable = (): number[] => {
+		const need = (viewabilityConfig?.itemVisiblePercentThreshold ?? 0) / 100;
+		const top = position - headerLength;
+		const found: number[] = [];
+
+		for (let row = start; row < end; row++) {
+			const from = offsetOf(row);
+			const size = sizeAt(row);
+			const shown = Math.min(from + size, top + extent) - Math.max(from, top);
+
+			if (shown > 0 && shown >= size * need) {
+				for (let index = row * columns; index < (row + 1) * columns; index++) {
+					if (index < items.length) {
+						found.push(index);
+					}
+				}
+			}
+		}
+
+		return found;
+	};
+
+	const visible = onViewableItemsChanged ? viewable() : [];
+	const [seen] = useState(() => ({ tokens: new Map<Key, ViewToken<T>>() }));
+
+	useEffect(() => {
+		if (!onViewableItemsChanged) {
+			return;
+		}
+
+		const next = new Map<Key, ViewToken<T>>();
+
+		for (const index of visible) {
+			const key = itemKey(index);
+
+			next.set(key, { item: items[index] as T, index, key, isViewable: true });
+		}
+
+		const changed = [...next.values()].filter((token) => !seen.tokens.has(token.key));
+
+		for (const [key, token] of seen.tokens) {
+			if (!next.has(key)) {
+				changed.push({ ...token, isViewable: false });
+			}
+		}
+
+		seen.tokens = next;
+
+		if (changed.length > 0) {
+			onViewableItemsChanged({ viewableItems: [...next.values()], changed });
+		}
+	}, [visible.join()]);
+
+	// 始まりに戻るたびに一度だけ呼ぶ。
+	const nearStart = count > 0 && position <= extent * Math.max(onStartReachedThreshold, 0);
+
+	useEffect(() => {
+		if (nearStart) {
+			onStartReached?.();
+		}
+	}, [nearStart]);
+
+	// `ref` の操作は、最新の配置を `box` から読む。
+	const [box] = useState(() => ({ ref: undefined as VirtualListProps<T>["ref"] } as {
+		ref: VirtualListProps<T>["ref"];
+		offset(index: number, viewPosition: number): number;
+		find(item: T): number;
+	}));
+
+	box.ref = ref;
+	box.offset = (index, viewPosition) => {
+		const row = Math.min(Math.max(Math.floor(index / columns), 0), Math.max(count - 1, 0));
+		const space = viewPosition * Math.max(extent - sizeAt(row), 0);
+
+		return Math.max(headerLength + offsetOf(row) - space, 0);
+	};
+	box.find = (item) => items.indexOf(item);
+
+	const [attach] = useState((): ElementRef => (element) => {
+		const sign = inverted ? -1 : 1;
+		const move = (offset: number, animated?: boolean) => element?.scrollTo(
+			horizontal ? { x: sign * offset, animated } : { y: sign * offset, animated },
+		);
+		const handle: VirtualListHandle<T> | null = element && {
+			...element,
+			scrollToOffset: ({ offset, animated }) => move(offset, animated),
+			scrollToIndex: ({ index, animated, viewPosition = 0, viewOffset = 0 }) =>
+				move(box.offset(index, viewPosition) - viewOffset, animated),
+			scrollToItem: ({ item, animated, viewPosition = 0 }) => {
+				const index = box.find(item);
+
+				if (index >= 0) {
+					move(box.offset(index, viewPosition), animated);
+				}
+			},
+		};
+
+		if (typeof box.ref === "function") {
+			box.ref(handle);
+		} else if (box.ref) {
+			box.ref.current = handle;
+		}
+	});
+
+	// 最初の位置は一度だけ指定する。
+	const [startAt] = useState(() => {
+		if (!initialScrollIndex) {
+			return undefined;
+		}
+
+		const to = (inverted ? -1 : 1) * offsetOf(Math.min(initial, Math.max(count - 1, 0)));
+
+		return horizontal ? `${to},` : `,${to}`;
+	});
 
 	const names = [
 		"ruvo-scroll-view ruvo-virtual-list",
@@ -300,32 +542,77 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		.join(" ");
 	let sized = style;
 
+	if (inverted) {
+		const reverse = horizontal ? "row-reverse" : "column-reverse";
+
+		sized = typeof style === "string"
+			? `flex-direction: ${reverse}; ${style}`
+			: { flexDirection: reverse, ...style };
+	}
+
 	if (height !== undefined || width !== undefined) {
-		const box = {
+		const size = {
 			...(height === undefined ? {} : { height }),
 			...(width === undefined ? {} : { width }),
 		};
-		const text = Object.entries(box)
+		const text = Object.entries(size)
 			.map(([name, value]) => `${name}: ${value}px;`)
 			.join(" ");
 
-		sized = typeof style === "string" ? `${text} ${style}` : { ...box, ...style };
+		sized = typeof sized === "string" ? `${text} ${sized}` : { ...size, ...sized };
 	}
 
+	const total = offsetOf(count) + headerLength;
+	const nearByLength = onEndReachedThreshold !== undefined && count > 0 &&
+		total - position - extent <= extent * Math.max(onEndReachedThreshold, 0);
+	const [far] = useState(() => ({ count: -1 }));
+
+	useEffect(() => {
+		if (!nearByLength) {
+			far.count = -1;
+		} else if (onEndReached && far.count !== count) {
+			far.count = count;
+			onEndReached();
+		}
+	}, [nearByLength, count]);
+
+	const tracks = onViewableItemsChanged || onStartReached || onEndReachedThreshold !== undefined;
+
 	return jsx("view", {
+		// 中身が収まっていても、引いて更新できるようにする。
+		...(onRefresh ? { alwaysBounceVertical: !horizontal } : {}),
 		...rest,
+		ref: ref ? attach : undefined,
 		class: names,
 		style: sized,
+		contentOffset: startAt ?? rest.contentOffset,
+		onRefresh: onRefresh && (() => {
+			if (!refreshing) {
+				onRefresh();
+			}
+		}),
 		// 行の大きさが確定して位置がずれないように、Engine に基準の行を保たせる。
 		"data-ruvo-anchor": itemSize === undefined ? (horizontal ? "x" : "y") : null,
 		onScroll: (event: ScrollEvent) => {
 			// 逆向きに並べた一覧では、始まりから負の向きに動く。
-			const position = Math.abs(horizontal ? event.left : event.top);
+			const at = Math.abs(horizontal ? event.left : event.top);
 
 			// 行が変わらない間は同じ値になり、描き直さない。
-			setScrolled(indexAt(position));
+			setScrolled(indexAt(Math.max(at - headerLength, 0)));
+
+			if (tracks) {
+				setPosition(at);
+			}
+
 			onScroll?.(event);
 		},
-		children: [before, rows, after, count === 0 ? empty : null],
+		children: [
+			header,
+			before,
+			rows,
+			after,
+			items.length === 0 ? listPart(ListEmptyComponent ?? empty) : null,
+			ListFooterComponent === undefined ? null : listPart(ListFooterComponent),
+		],
 	});
 }

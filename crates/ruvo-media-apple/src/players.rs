@@ -76,6 +76,8 @@ struct Item {
 	/// 再生中だと知らせてあるか。
 	reported: bool,
 	looping: bool,
+	/// 再生の速さ。
+	rate: f32,
 	/// 最後まで再生して止まっているか。
 	at_end: bool,
 	/// 準備ができたら移る位置。
@@ -173,6 +175,7 @@ impl Players {
 				wanted: false,
 				reported: false,
 				looping: false,
+				rate: 1.0,
 				at_end: false,
 				target: None,
 				position: 0.0,
@@ -328,7 +331,7 @@ impl Item {
 					}
 
 					self.wanted = true;
-					self.player.play();
+					self.start();
 				}
 				MediaCommand::Pause => {
 					self.wanted = false;
@@ -338,7 +341,27 @@ impl Item {
 				MediaCommand::Volume(volume) => self.player.setVolume(volume as f32),
 				MediaCommand::Loop(enabled) => self.looping = enabled,
 				MediaCommand::Muted(enabled) => self.player.setMuted(enabled),
+				MediaCommand::Rate(rate) => {
+					self.rate = rate as f32;
+
+					// 止まっている間に速さを入れると再生が始まる。
+					if self.wanted {
+						self.player.setRate(self.rate);
+					}
+				}
 				MediaCommand::Close => {}
+			}
+		}
+	}
+
+	/// 指定の速さで再生を始める。
+	fn start(&self) {
+		// SAFETY: メインスレッドで呼ぶ。
+		unsafe {
+			self.player.play();
+
+			if self.rate != 1.0 {
+				self.player.setRate(self.rate);
 			}
 		}
 	}
@@ -461,8 +484,7 @@ impl Item {
 
 		if self.looping {
 			self.seek(0.0);
-			// SAFETY: メインスレッドで呼ぶ。
-			unsafe { self.player.play() };
+			self.start();
 			return false;
 		}
 

@@ -1,8 +1,6 @@
-# 長い一覧 (VirtualList)
+# VirtualList
 
-`VirtualList` は、見えている行と前後の数行だけを作ります。テストと画面確認は行っていません。
-
-## 行の大きさがそろっている一覧
+長い一覧を表示します。見えている行と前後の数行だけを作ります。[ScrollView](scroll-view.md) のスクロールの props と [View の props](view.md) を使えます。
 
 ```tsx
 import { Text, VirtualList } from "ruvo";
@@ -10,39 +8,236 @@ import { Text, VirtualList } from "ruvo";
 export default function App() {
 	const items = Array.from({ length: 10000 }, (_, i) => `項目 ${i + 1}`);
 
-	return <VirtualList items={items} itemSize={44} height={400} renderItem={(item) => <Text>{item}</Text>} />;
+	return <VirtualList data={items} itemSize={44} height={400} renderItem={(item) => <Text>{item}</Text>} />;
 }
 ```
 
-## 行ごとに大きさが違う一覧
+`itemSize` を省くと、行は中身の大きさになります。表示した行から順に大きさが確定し、それより前の行の大きさが分かっても、見えている位置は動きません。
 
-`itemSize` を省略すると、行は中身の大きさになります。表示した行から順に大きさが確定し、
-それより前の行の大きさが分かっても、見えている位置は動きません。
-まだ表示していない行は `estimatedItemSize`(省略時は 44)で見積もるため、スクロールできる量は読み進めると変わります。
+`ListPart` は要素か、要素を作るコンポーネントです。
 
-## 横向き
+## Props
 
-`horizontal` を指定すると横に並びます。`itemSize` は幅になり、一覧の大きさは `width` か CSS で決めます。
+### `columnWrapperStyle`
 
-## 属性
+`numColumns` が 2 以上のときの、行の指定です。
 
-| 属性 | 内容 |
-| --- | --- |
-| `items` / `renderItem` | 一覧の値と、1行分を作る関数 |
-| `keyOf` | 行を見分ける値。並べ替えや先頭への追加がある一覧では指定する |
-| `itemSize` | 全行で同じ大きさ(px)。はみ出す中身は切り取る |
-| `estimatedItemSize` | 大きさが違う行の見積もり(px) |
-| `horizontal` | 横向き |
-| `height` / `width` | 一覧の大きさ(px)。省略すると CSS か親で決める |
-| `overscan` | 前後に余分に作る行の数。省略時は 4 |
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Style` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `data / items`
+
+一覧の値です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `readonly T[]` | `[]` | iOS、Android、macOS、Windows、Linux、Web |
+
+### `endReachedThreshold`
+
+末尾までの残りの行の数で、`onEndReached` を早めます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `0` | iOS、Android、macOS、Windows、Linux、Web |
+
+### `estimatedItemSize`
+
+大きさが違う行の、表示する前の見積もり(px)です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `44` | iOS、Android、macOS、Windows、Linux、Web |
+
+### `height / width`
+
+一覧の大きさ(px)です。省くと CSS か親で決めます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `horizontal`
+
+横に並べます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `false` | iOS、Android、macOS、Windows、Linux、Web |
+
+### `initialScrollIndex`
+
+最初に見せる値の番号です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `0` | iOS、Android、macOS、Windows、Linux、Web |
+
+### `inverted`
+
+下(横向きは右)を始まりにして逆向きに並べます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `false` | iOS、Android、macOS、Windows、Linux、Web |
+
+### `ItemSeparatorComponent`
+
+行と行の間に置きます。コンポーネントには直前の値が `leadingItem` で渡ります。`itemSize` を指定したときは、区切りも含めた大きさにします。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `ListPart` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `itemSize`
+
+全行で同じ大きさ(px)です。はみ出す中身は切り取ります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `keyExtractor / keyOf`
+
+行を見分ける値です。並べ替えや先頭への追加がある一覧では指定します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(item: T, index: number) => Key` | 位置 | iOS、Android、macOS、Windows、Linux、Web |
+
+### `ListEmptyComponent / empty`
+
+件数が 0 のときに表示します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `ListPart` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `ListFooterComponent`
+
+末尾に置きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `ListPart` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `ListHeaderComponent`
+
+先頭に置きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `ListPart` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `numColumns`
+
+1 行に並べる件数です。横向きでは使えません。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `1` | iOS、Android、macOS、Windows、Linux、Web |
+
+### `onEndReached`
+
+末尾が近づいたら呼びます。件数が変わるまで二度は呼びません。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `onEndReachedThreshold`
+
+残りを、見える範囲の長さの倍数で指定します。`endReachedThreshold` より勝ちます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `onRefresh / refreshing`
+
+引いて更新します。`refreshing` の間は先頭に進行中の表示を出します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` / `boolean` | なし | iOS、Android、macOS |
+
+### `onStartReached / onStartReachedThreshold`
+
+始まりが近づいたら呼びます。距離は見える範囲の長さの倍数です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` / `number` | なし / `0` | iOS、Android、macOS、Windows、Linux、Web |
+
+### `onViewableItemsChanged`
+
+見えている値が変わったら呼びます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `({ viewableItems, changed }) => void` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `overscan`
+
+見える範囲の前後に余分に作る行の数です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `4` | iOS、Android、macOS、Windows、Linux、Web |
+
+### `renderItem`
+
+1 件分を作ります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(item: T, index: number) => Child` | 必須 | iOS、Android、macOS、Windows、Linux、Web |
+
+### `stickyHeaderIndices`
+
+この番号の値の行を、次の見出しに重ねられるまで端に残します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number[]` | なし | iOS、Android、macOS、Windows、Linux、Web |
+
+### `viewabilityConfig`
+
+行のこの割合が見えたら、見えているとみなします。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `{ itemVisiblePercentThreshold?: number }` | `0` | iOS、Android、macOS、Windows、Linux、Web |
+
+## ref の操作
+
+`ref` には [View の操作](view.md) に加えて次の操作があります。
+
+### `scrollToIndex({ index, animated, viewPosition, viewOffset })`
+
+番号の行へ移ります。`viewPosition` は 0 が始まりの端、0.5 が中央、1 が末尾の端です。まだ表示していない行の位置は見積もりです。
+
+### `scrollToItem({ item, animated, viewPosition })`
+
+値の行へ移ります。
+
+### `scrollToOffset({ offset, animated })`
+
+始まりからの位置(px)へ移ります。
 
 ## 制限
 
 - 画面外へ出た行の中の状態は残りません。残す値は行の外の `state` に持ちます。
-- 行の間隔は `gap` ではなく行の中身の余白で作ります。
-- 行の位置の表は `items` が別の配列になったときに作り直します。同じ配列の中身を書き換えず、新しい配列を渡します。
+- 行の間隔は `gap` ではなく行の中身の余白か `ItemSeparatorComponent` で作ります。
+- 行の位置の表は `items` が別の配列になったときに作り直します。同じ配列を書き換えず、新しい配列を渡します。
 - `itemSize` を指定した行は、OS の文字サイズを大きくしても大きさが変わりません。
+- 画面の確認はしていません。
 
-## 続きの読み込みと空の表示
+## React Native との違い
 
-`onEndReached` は末尾の行が見えたときに呼びます。件数が変わるまで、二度は呼びません。早めに呼ぶには `endReachedThreshold` に残りの行の数を指定します。`empty` は `items` が空のときに表示します。
+- `renderItem` は `{ item, index }` ではなく `(item, index)` を受け取ります。
+- `getItemLayout` の代わりに `itemSize` を使います。`windowSize` の代わりは `overscan` です。
+- `initialNumToRender`、`maxToRenderPerBatch`、`updateCellsBatchingPeriod`、`removeClippedSubviews` はありません。作る行は画面の大きさから決まります。
+- `extraData` は不要です。state が変われば行を作り直します。
+- `contentContainerStyle` はありません。`style` の `padding` を使います。

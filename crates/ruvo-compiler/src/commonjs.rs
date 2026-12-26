@@ -36,8 +36,7 @@ const HEAD: &str = concat!(
 /// 本体の後に置く文。`module.exports` のキーを名前付きの公開値にする。
 const TAIL: &str = concat!(
 	"\n}).call(__cjs.exports, __cjs, __cjs.exports, ",
-	"function (name) { throw new Error(\"require(\" + JSON.stringify(name) + \") を解決できません。",
-	"require には文字列をそのまま書いてください\"); }, ",
+	"function (name) { throw new Error(__ruvoMessage(\"js.require_unresolved\", JSON.stringify(name))); }, ",
 	"function (m) { if (\"module.exports\" in m) { return m[\"module.exports\"]; } ",
 	// 同じ依存先には同じ値を返すので、ファイルをまたいで覚えておく。
 	"const cache = globalThis.__ruvoInterop || (globalThis.__ruvoInterop = new WeakMap()); ",

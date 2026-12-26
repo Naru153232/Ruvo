@@ -5,8 +5,9 @@
 use ruvo_platform::{JsEngine, NodeId, OverscrollStyle, Platform, Point, TextSystem, Time};
 use serde_json::json;
 
-use super::{length, zip};
+use super::{length, options, zip};
 use crate::containing::scrollers;
+use crate::css::style::Overflow;
 use crate::engine::Engine;
 
 /// 引いた距離に対して、表示が動き始めるときの割合。
@@ -109,7 +110,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		scrollers(&self.tree, target).find_map(|id| {
-			let range = self.user_range(id).size();
+			if !options::bounces(&self.tree, id) {
+				return None;
+			}
+
+			let range = self.pull_range(id);
 			let rest = zip(rest, range, |rest, range| match range > 0.0 {
 				true => rest,
 				false => 0.0,
@@ -117,6 +122,27 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			(rest != Point::default()).then_some((id, rest))
 		})
+	}
+
+	/// 引ける向きを、動かせる量で返す。収まる向きにも引く指定では、0 より大きくする。
+	pub(super) fn pull_range(&self, id: NodeId) -> Point {
+		let range = self.user_range(id).size();
+
+		if !options::enabled(&self.tree, id) || !options::bounces(&self.tree, id) {
+			return range;
+		}
+
+		let (across, down) = options::always_bounces(&self.tree, id);
+		let style = &self.tree.nodes[&id].style.layout;
+		let allow = |range: f32, always: bool, overflow: Overflow| match always {
+			true if overflow == Overflow::Scroll => range.max(1.0),
+			_ => range,
+		};
+
+		Point {
+			x: allow(range.x, across, style.overflow_x),
+			y: allow(range.y, down, style.overflow_y),
+		}
 	}
 
 	/// 引いている要素の、枠の大きさを返す。`target` の祖先でなければ `None`。

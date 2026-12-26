@@ -4,6 +4,7 @@
 //! - 依頼の記録。反映は host.rs が処理の後にまとめて行う
 //! - 時計、記録、クリップボード、開発サーバーへの送信
 
+use ruvo_platform::msg;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
@@ -410,7 +411,7 @@ impl Platform for AndroidPlatform {
 
 	/// バンドルの画像と撮影プレビュー以外の URL やファイルは読まない。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
-		let result = Err("Android で表示できるのは import した画像だけです".to_owned());
+		let result = Err(msg!("image.only_import_android").to_owned());
 
 		self.requests.borrow_mut().images.push((id, result));
 	}

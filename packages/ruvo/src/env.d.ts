@@ -95,7 +95,7 @@ declare function setInterval<T extends unknown[]>(
 	...values: Partial<T>
 ): number;
 /** タイマーを停止する。 */
-declare function clearTimeout(id: number): void;
+declare function clearTimeout(id: number | undefined): void;
 /** 繰り返しを停止する。 */
 declare function clearInterval(id: number): void;
 /** 次の描画機会に時刻を受け取る。 */

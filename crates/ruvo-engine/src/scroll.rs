@@ -5,6 +5,7 @@
 //! - 縦か横だけに動かす固定
 
 mod bars;
+mod options;
 mod overscroll;
 
 use ruvo_platform::{
@@ -18,6 +19,7 @@ use crate::engine::Engine;
 use crate::hit::{ScrollRange, hit, scroll_range};
 
 pub use bars::Bar;
+pub(crate) use options::dismisses_keyboard;
 use overscroll::Pull;
 
 /// 指を離した後のスクロールが弱まる速さ。
@@ -47,6 +49,8 @@ pub struct Scrolling {
 	trackpad: Trackpad,
 	/// 中身が縮んで位置を戻したが、まだアプリに伝えていない要素。
 	clamped: Vec<NodeId>,
+	/// `onContentSizeChange` のある要素と、最後に伝えた中身の大きさ。
+	watched: Vec<(NodeId, Option<Point>)>,
 }
 
 /// 指を離した後に続くスクロール。
@@ -54,6 +58,8 @@ struct Fling {
 	target: NodeId,
 	velocity: Point,
 	time: Time,
+	/// 弱まる時間の定数。
+	decay: f32,
 }
 
 /// キーで選んだ位置への移動。
@@ -71,6 +77,8 @@ struct Trackpad {
 	travel: Point,
 	/// 最後に動いた時刻。
 	time: Time,
+	/// 最後に動かした要素。指を離し終えたときの吸着に使う。
+	target: Option<NodeId>,
 }
 
 /// トラックパッドのスクロールの段階。
@@ -183,9 +191,156 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub(crate) fn stop_scroll(&mut self) {
 		self.input.scrolling.glide = None;
 
-		if self.input.scrolling.fling.take().is_some() {
+		if let Some(fling) = self.input.scrolling.fling.take() {
 			self.release_pull(Point::default());
+			self.emit_position(fling.target, "momentumscrollend");
 		}
+	}
+
+	/// 今のスクロール位置を添えて、アプリに伝える。
+	pub(crate) fn emit_position(&mut self, id: NodeId, kind: &str) {
+		let Some(node) = self.tree.get(id) else {
+			return;
+		};
+		let scroll = node.layout.scroll;
+
+		self.emit(id, kind, json!({ "left": scroll.x, "top": scroll.y }));
+	}
+
+	/// 中身の大きさを知らせる要素を登録するか、外す。
+	pub(crate) fn watch_content(&mut self, id: NodeId, watch: bool) {
+		let watched = &mut self.input.scrolling.watched;
+
+		watched.retain(|(target, _)| *target != id);
+
+		if watch {
+			watched.push((id, None));
+		}
+	}
+
+	/// 中身の大きさが変わった要素を、アプリに伝える。
+	pub(crate) fn report_content_sizes(&mut self) {
+		if self.input.scrolling.watched.is_empty() {
+			return;
+		}
+
+		let mut watched = std::mem::take(&mut self.input.scrolling.watched);
+		let mut changed = Vec::new();
+
+		watched.retain_mut(|(id, last)| {
+			let Some(node) = self.tree.get(*id) else {
+				return false;
+			};
+			let range = scroll_range(&self.tree, *id, &self.viewport).size();
+			// 収まっている向きは、枠ではなく中身の大きさを伝える。
+			let (flow, [top, right, bottom, left]) = (node.layout.flow, node.layout.padding);
+			let along = |range: f32, view: f32, content: f32| match range > 0.0 {
+				true => view + range,
+				false => content,
+			};
+			let size = Point {
+				x: along(
+					range.x,
+					node.layout.rect.width,
+					flow.right - flow.left + left + right,
+				),
+				y: along(
+					range.y,
+					node.layout.rect.height,
+					flow.bottom - flow.top + top + bottom,
+				),
+			};
+
+			if *last != Some(size) {
+				*last = Some(size);
+				changed.push((*id, size));
+			}
+
+			true
+		});
+		self.input.scrolling.watched = watched;
+
+		for (id, size) in changed {
+			self.emit(
+				id,
+				"contentsizechange",
+				json!({ "width": size.x, "height": size.y }),
+			);
+		}
+	}
+
+	/// 指を離したときの吸着先を返す。指定がなければ `None`。
+	fn snap_to(&self, id: NodeId, velocity: Point) -> Option<Point> {
+		let node = self.tree.get(id)?;
+		let range = self.user_range(id);
+		let size = range.size();
+		// 縦横の両方に動く枠では、払った向きに合わせる。止めて離したら、枠の並びの向き。
+		let sideways = match velocity == Point::default() {
+			true => node
+				.element()
+				.is_some_and(|element| element.classes.iter().any(|c| &**c == "ruvo-horizontal")),
+			false => velocity.x.abs() > velocity.y.abs(),
+		};
+		let horizontal = size.x > 0.0 && (sideways || size.y <= 0.0);
+		let pick = |point: Point| options::component(point, horizontal);
+		let now = node.layout.scroll;
+		let decay = options::decay(&self.tree, id, FLING_DECAY);
+		let axis = options::Axis {
+			now: pick(now),
+			// ほとんど止まっている指は、勢いを付けない。
+			end: match pick(velocity).abs() > FLING_STOP {
+				true => pick(now) + pick(velocity) * decay,
+				false => pick(now),
+			},
+			min: pick(range.min),
+			max: pick(range.max),
+			view: match horizontal {
+				true => node.layout.rect.width,
+				false => node.layout.rect.height,
+			},
+		};
+		let to = options::target(&self.tree, id, &axis)?;
+
+		Some(match horizontal {
+			true => Point { x: to, ..now },
+			false => Point { y: to, ..now },
+		})
+	}
+
+	/// 吸着先があれば、そこへの移動を始める。始めたら `true`。
+	fn start_snap(&mut self, target: NodeId, velocity: Point) -> bool {
+		// ホストは指の下の子を渡すことがあるので、実際に動く祖先を選ぶ。
+		let Some(id) = scrollers(&self.tree, target)
+			.find(|id| self.user_range(*id).size() != Point::default())
+		else {
+			return false;
+		};
+		let Some(to) = self.snap_to(id, velocity) else {
+			return false;
+		};
+
+		self.glide_to(id, to);
+		true
+	}
+
+	/// `to` までの移動を始める。動きを減らす設定では、すぐに移る。
+	pub(crate) fn glide_to(&mut self, id: NodeId, to: Point) {
+		let Some(node) = self.tree.get(id) else {
+			return;
+		};
+		let now = node.layout.scroll;
+
+		if self.viewport.reduced_motion {
+			self.scroll_node(id, zip(to, now, |to, now| to - now));
+			return;
+		}
+
+		self.input.scrolling.glide = Some(Glide {
+			target: id,
+			to,
+			time: self.platform.now(),
+		});
+		self.dirty = true;
 	}
 
 	/// 慣性で動いている要素と、端から戻っている途中の要素を返す。
@@ -240,6 +395,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		if by == Point::default() && self.start_snap(target, velocity) {
+			return;
+		}
+
 		if length(velocity) <= FLING_STOP {
 			self.release_pull(Point::default());
 			return;
@@ -249,7 +408,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			target,
 			velocity,
 			time: self.platform.now(),
+			decay: options::decay(&self.tree, target, FLING_DECAY),
 		});
+		self.emit_position(target, "momentumscrollbegin");
 	}
 
 	/// ドラッグで動かす要素と向きを返す。動かせるものがなければ `None`。
@@ -262,7 +423,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return None;
 		}
 
-		let is_scrollable = |id: &NodeId| self.user_range(*id).size() != Point::default();
+		let is_scrollable = |id: &NodeId| self.pull_range(*id) != Point::default();
 		let target = scrollers(&self.tree, target).find(is_scrollable)?;
 
 		Some(Drag { target, axis })
@@ -296,6 +457,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn user_range(&self, id: NodeId) -> ScrollRange {
 		let mut range = scroll_range(&self.tree, id, &self.viewport);
 		let style = &self.tree.nodes[&id].style.layout;
+
+		if !options::enabled(&self.tree, id) {
+			return ScrollRange {
+				min: Point::default(),
+				max: Point::default(),
+			};
+		}
 
 		if style.overflow_x != Overflow::Scroll {
 			(range.min.x, range.max.x) = (0.0, 0.0);
@@ -418,8 +586,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		let elapsed = (now - fling.time) as f32;
-		let decay = (-elapsed / FLING_DECAY).exp();
-		let distance = FLING_DECAY * (1.0 - decay);
+		let decay = (-elapsed / fling.decay).exp();
+		let distance = fling.decay * (1.0 - decay);
 		let delta = Point {
 			x: fling.velocity.x * distance,
 			y: fling.velocity.y * distance,
@@ -445,6 +613,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.input.scrolling.fling = Some(fling);
 		} else {
 			self.release_pull(Point::default());
+			self.emit_position(fling.target, "momentumscrollend");
 		}
 	}
 
@@ -508,6 +677,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return self.scroll(target, delta) != delta;
 		}
 
+		self.input.scrolling.trackpad.target = scrollers(&self.tree, target)
+			.find(|id| self.user_range(*id).size() != Point::default());
+
 		let delta = self.lock_trackpad(target, delta);
 		let left = match stage {
 			Stage::Held => self.relax_pull(target, delta),
@@ -553,6 +725,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					stage: Stage::Held,
 					travel: Point::default(),
 					time: self.platform.now(),
+					target: None,
 				};
 			}
 			WheelPhase::Released => {
@@ -566,8 +739,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.release_pull(Point::default());
 			}
 			WheelPhase::Ended => {
-				self.input.scrolling.trackpad = Trackpad::default();
+				let trackpad = std::mem::take(&mut self.input.scrolling.trackpad);
+				let pulled = self.input.scrolling.pull.is_some();
+
 				self.release_pull(Point::default());
+
+				if let Some(target) = trackpad.target.filter(|_| !pulled) {
+					self.start_snap(target, Point::default());
+				}
 			}
 		}
 	}
@@ -671,16 +850,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let to = range.clamp(zip(from, by, |from, by| from + by));
 
 		self.stop_scroll();
-
-		if self.viewport.reduced_motion {
-			self.scroll_node(id, zip(to, now, |to, now| to - now));
-			return;
-		}
-
-		self.input.scrolling.glide = Some(Glide {
-			target: id,
-			to,
-			time: self.platform.now(),
-		});
+		self.glide_to(id, to);
 	}
 }

@@ -1058,3 +1058,26 @@ fn accessor_fields_and_using_declarations_are_diagnosed() {
 
 	Compiler::new(dir.path(), "main.ts").build_all().unwrap();
 }
+
+/// `fonts/` のフォントは import しなくても入り、足すと差分に含まれる。WOFF は知らせる。
+#[test]
+fn fonts_folder_is_bundled_without_import() {
+	let dir = project(&[("main.ts", "export {};\n"), ("fonts/a.ttf", "x")]);
+	let mut compiler = Compiler::new(dir.path(), "main.ts");
+	let first = compiler.build_all().unwrap();
+
+	assert_eq!(first.assets[0].id, "fonts/a.ttf");
+
+	write(&dir, "fonts/sub/b.OTF", "y");
+	let update = compiler.apply_changes(&["fonts/sub/b.OTF".into()]).unwrap();
+
+	assert_eq!(update.assets.len(), 1);
+	assert_eq!(update.assets[0].id, "fonts/sub/b.OTF");
+
+	write(&dir, "fonts/c.woff2", "z");
+	let err = compiler
+		.apply_changes(&["fonts/c.woff2".into()])
+		.unwrap_err();
+
+	assert!(err.0[0].message.contains("WOFF"), "{err}");
+}

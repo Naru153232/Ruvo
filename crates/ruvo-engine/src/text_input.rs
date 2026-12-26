@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::edit::{EditCommand, Editor, TextInputState};
 use crate::engine::Engine;
-use crate::hints::input_hints;
+use crate::hints::{input_hints, is_secure};
 use crate::hit::screen_rect;
 use crate::paint::{content_rect, shown_range, shown_text, source_offset, text_origin};
 use crate::tree::ElementData;
@@ -27,6 +27,8 @@ pub struct Caret {
 	next: Option<Time>,
 	/// ホストに伝えたフォーカス。
 	focus: Option<NodeId>,
+	/// `selectTextOnFocus` で全体を選び、まだキャレットを置かせていない欄。
+	select_on_focus: Option<NodeId>,
 	reported: Option<TextInput>,
 }
 
@@ -68,12 +70,20 @@ impl Caret {
 
 /// 入力欄の種類を、属性から決める。
 fn input_kind(element: &ElementData) -> TextInputKind {
-	match element.text("type") {
-		Some("number") => TextInputKind::Number,
-		Some("email") => TextInputKind::Email,
+	// `type`、`inputMode`、`keyboardType` の順で、最初の指定を使う。
+	let name = element
+		.text("type")
+		.filter(|name| !matches!(*name, "text" | "password"));
+	let name = name.or(element.text("inputMode"));
+
+	match name.or(element.text("keyboardType")) {
+		Some("number" | "numeric" | "decimal" | "number-pad" | "decimal-pad") => {
+			TextInputKind::Number
+		}
+		Some("email" | "email-address") => TextInputKind::Email,
 		Some("url") => TextInputKind::Url,
-		Some("tel") => TextInputKind::Phone,
-		Some("search") => TextInputKind::Search,
+		Some("tel" | "phone-pad") => TextInputKind::Phone,
+		Some("search" | "web-search") => TextInputKind::Search,
 		_ => TextInputKind::Text,
 	}
 }
@@ -112,12 +122,97 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.input.reveal_focus = id.is_some();
 		self.input.reveal_caret = id.is_some();
 
+		self.input.caret.select_on_focus = None;
+
+		if let Some(id) = id {
+			self.prepare_input(id);
+		}
+
 		if let Some(old) = old {
+			if let Some(editor) = self.editor(old) {
+				let value = editor.text().to_owned();
+
+				self.emit(old, "endediting", json!({ "value": value }));
+			}
+
 			self.emit(old, "blur", Value::Null);
 		}
 
 		if let Some(id) = id {
 			self.emit(id, "focus", Value::Null);
+		}
+	}
+
+	/// フォーカスした欄の `clearTextOnFocus` と `selectTextOnFocus` を行う。
+	fn prepare_input(&mut self, id: NodeId) {
+		let Some(element) = self.tree.get_mut(id).and_then(|node| node.element_mut()) else {
+			return;
+		};
+		let flag = |name| element.props.get(name).and_then(Value::as_bool) == Some(true);
+		let (clears, selects) = (flag("clearTextOnFocus"), flag("selectTextOnFocus"));
+		let Some(editor) = &mut element.editor else {
+			return;
+		};
+
+		if clears && !editor.read_only && !editor.text().is_empty() {
+			editor.set_text("");
+			element
+				.props
+				.insert("value".to_owned(), Value::String(String::new()));
+			self.tree.mark_layout(id);
+			self.emit(id, "input", json!({ "value": "" }));
+		} else if selects {
+			editor.run(EditCommand::SelectAll);
+			self.input.caret.select_on_focus = Some(id);
+		}
+	}
+
+	/// 1行の欄の確定キーと、`submitBehavior` を指定した欄の改行キーで、送信を知らせる。
+	/// 改行を入れさせないときは `true` を返す。
+	pub(crate) fn submit_input(&mut self, repeat: bool) -> bool {
+		let Some(id) = self.focused_input() else {
+			return false;
+		};
+		let element = self.tree.get(id).and_then(|node| node.element());
+		let element = element.expect("確認済み");
+		let editor = element.editor.as_ref().expect("確認済み");
+		let multiline = editor.is_multiline();
+		let blur = match element.text("submitBehavior") {
+			Some("blurAndSubmit") => true,
+			Some("submit") => false,
+			Some("newline") => return false,
+			_ if multiline => return false,
+			_ => element.props.get("blurOnSubmit").and_then(Value::as_bool) == Some(true),
+		};
+		let value = editor.text().to_owned();
+
+		if !repeat {
+			self.emit(id, "submitediting", json!({ "value": value }));
+
+			// 通知の中で、アプリがフォーカスを移すことがある。
+			if blur && self.focused_input() == Some(id) {
+				self.focus(None, false);
+			}
+		}
+
+		multiline
+	}
+
+	/// 選択範囲が `before` から変わっていれば、アプリに知らせる。
+	fn report_selection(&mut self, id: NodeId, before: Range<usize>) {
+		let Some(editor) = self.editor(id) else {
+			return;
+		};
+		let range = editor.selection();
+
+		if range != before {
+			let range = editor.to_utf16(range);
+
+			self.emit(
+				id,
+				"selectionchange",
+				json!({ "selection": { "start": range.start, "end": range.end } }),
+			);
 		}
 	}
 
@@ -175,7 +270,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn is_secret(&self, id: NodeId) -> bool {
 		let element = self.tree.get(id).and_then(|node| node.element());
 
-		element.is_some_and(|element| element.text("type") == Some("password"))
+		element.is_some_and(is_secure)
 	}
 
 	/// 元に戻せるかを返す。メニューの表示に使う。
@@ -211,6 +306,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		let before = editor.text().to_owned();
+		let selected = editor.selection();
 
 		edit(editor);
 
@@ -242,6 +338,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if let Some(editor) = self.editor(id) {
 			editor.reported();
 		}
+
+		self.report_selection(id, selected);
 
 		self.settle();
 		true
@@ -404,9 +502,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub(crate) fn place_caret(&mut self, id: NodeId, point: Point, extend: bool) {
 		let position = self.position_at(id, point);
 
+		// フォーカスと同じ操作でキャレットを置くと、選んだ全体が消えてしまう。
+		let keeps = self.input.caret.select_on_focus.take() == Some(id) && !extend;
+
 		self.edit_focused(|editor| {
 			editor.finish_composing();
-			editor.move_to(position, extend, None);
+
+			if keeps {
+				editor.run(EditCommand::SelectAll);
+			} else {
+				editor.move_to(position, extend, None);
+			}
 		});
 		self.platform.text_input_changed();
 	}
@@ -414,9 +520,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// キャレットの位置の単語を選ぶ。
 	pub(crate) fn select_word(&mut self, id: NodeId) {
 		if let Some(editor) = self.editor(id) {
+			let before = editor.selection();
+
 			editor.select_word(editor.caret());
 			self.dirty = true;
 			self.platform.text_input_changed();
+			self.report_selection(id, before);
 		}
 	}
 
@@ -490,7 +599,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let input = TextInput {
 			caret,
 			kind: input_kind(element),
-			secure: element.text("type") == Some("password"),
+			secure: is_secure(element),
 			multiline: is_multiline,
 			hints: input_hints(element),
 		};

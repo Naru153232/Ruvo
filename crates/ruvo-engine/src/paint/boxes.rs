@@ -1,6 +1,8 @@
 //! 影、背景、輪郭、画像の描画。枠線は [`super::border`] が描く。
 
-use ruvo_platform::{Brush, Color, Command, Insets, Point, Rect, RoundedRect, Size, Transform};
+use ruvo_platform::{
+	Brush, Color, Command, Filter, Insets, Point, Rect, RoundedRect, Size, Transform,
+};
 
 use super::{Painter, content_rect};
 use crate::css::style::{Gradient, ObjectFit, Radial, Style};
@@ -260,7 +262,30 @@ impl Painter<'_> {
 			return;
 		};
 		let area = content_rect(node, rect);
+		let tint = style.paint.tint_color;
 
+		if let Some(color) = tint {
+			self.commands
+				.push(Command::PushFilter(vec![tint_filter(color)]));
+		}
+
+		self.fitted_image(node, style, image, size, area, rect);
+
+		if tint.is_some() {
+			self.commands.push(Command::PopFilter);
+		}
+	}
+
+	/// 枠の中で画像を置く位置を決めて描く。
+	fn fitted_image(
+		&mut self,
+		node: &Node,
+		style: &Style,
+		image: &ImageState,
+		size: Size,
+		area: Rect,
+		rect: Rect,
+	) {
 		// `svg` 要素の文書は中身の枠と同じ比で作ってあり、`object-fit` は効かない。
 		if node.tag() == "svg" {
 			if image.is_requested() {
@@ -313,6 +338,17 @@ impl Painter<'_> {
 		self.commands.push(Command::PopTransform);
 		self.commands.push(Command::PopClip);
 	}
+}
+
+/// 色を `color` に置き換え、透け具合は元の画像に `color` の分を掛ける色の行列。
+fn tint_filter(color: Color) -> Filter {
+	let mut matrix = [0.0; 20];
+
+	matrix[4] = color.r;
+	matrix[9] = color.g;
+	matrix[14] = color.b;
+	matrix[18] = color.a;
+	Filter::Matrix(matrix)
 }
 
 /// 中心から、近いか遠い辺や角までの半径を求める。

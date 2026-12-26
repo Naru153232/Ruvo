@@ -6,6 +6,7 @@
 //! - 画面の更新に合わせた描画の準備
 //! - 表示できるものがない間の説明の表示
 
+use ruvo_platform::msg;
 #[cfg(feature = "development")]
 use std::rc::Rc;
 #[cfg(feature = "development")]
@@ -72,7 +73,7 @@ impl RootController {
 				self.watch_native();
 			}
 			Err(error) => {
-				self.show_status(Some(&format!("Engineを起動できません: {}", error.message)));
+				self.show_status(Some(&msg!("engine.start", error.message)));
 			}
 		}
 	}
@@ -105,7 +106,7 @@ impl RootController {
 	fn connect(&self) -> Result<DevLink, String> {
 		let config = DevConfig::from_env().map_err(|e| e.to_string())?;
 
-		self.show_status(Some("開発サーバーに接続しています…"));
+		self.show_status(Some(msg!("dev.connecting")));
 		// 別スレッドには弱参照だけを渡し、使うのも解放するのもメインスレッドに限る。
 		let controller = Weak::from_retained(&self.retain());
 		let controller = Arc::new(MainThreadBound::new(controller, self.mtm()));
@@ -121,7 +122,7 @@ impl RootController {
 				}
 			});
 		})
-		.map_err(|e| format!("通信を始められません: {e}"))
+		.map_err(|e| msg!("net.start_ios", e))
 	}
 
 	/// 接続の状態と、届いたメッセージを処理する。
@@ -130,9 +131,7 @@ impl RootController {
 		match event {
 			LinkEvent::Connected => {
 				if self.text_view().has_status() {
-					self.show_status(Some(
-						"最初の画面を待っています…\nエラーがあればターミナルに表示されます",
-					));
+					self.show_status(Some(msg!("dev.waiting_ios")));
 				}
 			}
 			LinkEvent::Message(json) => match ServerMessage::from_json(&json) {
@@ -140,11 +139,11 @@ impl RootController {
 					self.drive(|host| host.engine.apply_update(update));
 				}
 				Ok(ServerMessage::Diagnostic { message }) => self.show_status(message.as_deref()),
-				Err(error) => eprintln!("開発サーバーの応答を読み取れません。{error}"),
+				Err(error) => eprintln!("{}", msg!("dev.bad_response", error)),
 			},
 			// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
 			LinkEvent::Disconnected(reason) => {
-				eprintln!("[warn] 開発サーバーと切れました: {reason}");
+				eprintln!("[warn] {}", msg!("dev.disconnected", reason));
 			}
 		}
 	}

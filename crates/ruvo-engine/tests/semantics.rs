@@ -451,3 +451,119 @@ fn arrow_keys_move_between_tabs() {
 	assert!(logs.iter().any(|log| log == "click 3"), "{logs:?}");
 	assert!(logs.iter().any(|log| log == "click 2"), "{logs:?}");
 }
+
+/// `accessible` は、中の文字を一つにまとめて読ませるか、その要素だけを外す。
+#[test]
+fn accessible_groups_or_hides_an_element() {
+	let children = "['create',3,'text'],['text',4,'東京'],\
+		['insert',3,4,null],['insert',2,3,null],";
+	let more = "['create',5,'text'],['text',6,'25度'],['insert',5,6,null],['insert',2,5,null],";
+	let group = only(
+		"view",
+		&format!("{children}{more}['prop',2,'accessible',true],"),
+	);
+	let plain = only("view", &format!("{children}['prop',2,'accessible',false],"));
+	let hidden = nodes("button", "['prop',2,'accessible',false],");
+
+	assert_eq!((group.role, &*group.label), (Role::Group, "東京 25度"));
+	assert!(!group.pressable);
+	assert_eq!((plain.id, plain.role), (3, Role::Text));
+	assert_eq!(hidden, Vec::new());
+}
+
+/// 更新中、言語、テスト用の名前、増減の可否を伝える。言語は外側の指定も使う。
+#[test]
+fn details_are_reported() {
+	let node = only(
+		"button",
+		"['prop',1,'lang','en-US'],['prop',2,'aria-busy',true],['prop',2,'id','send'],
+		['prop',2,'accessibilityActions','[{\"name\":\"increment\"},{\"name\":\"copy\",\"label\":\"複製\"}]'],",
+	);
+	let state = &node.state;
+
+	assert!(state.busy && state.adjustable);
+	assert_eq!(state.language.as_deref(), Some("en-US"));
+	assert_eq!(state.identifier.as_deref(), Some("send"));
+	assert_eq!(state.actions.len(), 1);
+	assert_eq!(
+		(&*state.actions[0].name, &*state.actions[0].label),
+		("copy", "複製")
+	);
+}
+
+/// `aria-labelledby` で別の要素の文字を名前にし、`aria-modal` と順の指定で読む範囲を変える。
+#[test]
+fn relations_change_names_and_order() {
+	let two = "['create',3,'button'],['create',4,'button'],['prop',3,'id','a'],['prop',4,'id','b'],
+		['prop',3,'aria-label','保存'],['insert',2,3,null],['insert',2,4,null],
+		['prop',4,'aria-labelledby','a'],";
+	let ids = |ops: &str| {
+		let nodes = nodes("view", &format!("{two}{ops}"));
+
+		nodes.iter().map(|node| node.id).collect::<Vec<_>>()
+	};
+
+	assert_eq!(nodes("view", two)[1].label, "保存");
+	assert_eq!(ids(""), [3, 4]);
+	assert_eq!(ids("['prop',4,'aria-modal',true],"), [4]);
+	assert_eq!(
+		ids("['prop',2,'accessibilityOrder','[\"b\",\"a\"]'],"),
+		[4, 3]
+	);
+	// 読み上げから外した箱の中は、順に書いても読まない。
+	let hidden = "['create',5,'view'],['prop',5,'aria-hidden',true],['insert',2,5,null],
+		['insert',5,3,null],['prop',2,'accessibilityOrder','[\"b\",\"a\"]'],";
+
+	assert_eq!(ids(hidden), [4]);
+}
+
+/// 押したときの関数を持つ要素は、押せると伝える。
+#[test]
+fn accessibility_tap_makes_an_element_pressable() {
+	let node = only(
+		"view",
+		"['prop',2,'accessible',true],['prop',2,'onAccessibilityTap',true],",
+	);
+
+	assert!(node.pressable);
+}
+
+/// 一覧から消えた要素での「閉じる」は、祖先の関数を呼ばない。
+#[test]
+fn stale_elements_cannot_escape() {
+	let ops = "['create',1,'view'],['prop',1,'onAccessibilityEscape',true],['create',2,'view'],
+		['prop',2,'aria-hidden',true],['insert',1,2,null],['create',3,'button'],['insert',2,3,null],
+		['root',1]";
+	let mut app = App::with_ops(ops, "");
+
+	assert!(!app.engine.accessibility_escape(3));
+	assert!(!app.engine.accessibility_magic_tap(3));
+}
+
+/// 支援技術の操作はアプリに届き、用意していない操作は断る。
+#[test]
+fn accessibility_actions_reach_the_app() {
+	let mut app = App::new();
+	let code = "const v = globalThis.__ruvo;
+		v.commit([['create',1,'view'],['prop',1,'onAccessibilityEscape',true],
+		['create',2,'button'],['insert',1,2,null],
+		['prop',2,'accessibilityActions','[{\"name\":\"copy\"},{\"name\":\"activate\"}]'],
+		['create',3,'button'],['insert',1,3,null],['prop',3,'onAccessibilityTap',true],['root',1]]);
+		v.onEvent((id, type, e) => console.log(type + ' ' + id + ' ' + (e?.actionName ?? '')));";
+
+	app.update(vec![module("src/App.tsx", code)], "");
+	assert!(app.engine.accessibility_action(2, "copy"));
+	assert!(!app.engine.accessibility_action(2, "paste"));
+	assert!(app.engine.accessibility_activate(2));
+	assert!(app.engine.accessibility_activate(3));
+	assert!(app.engine.accessibility_escape(3));
+	assert_eq!(
+		app.record.borrow().logs,
+		[
+			"accessibilityaction 2 copy",
+			"accessibilityaction 2 activate",
+			"accessibilitytap 3 ",
+			"accessibilityescape 1 "
+		]
+	);
+}

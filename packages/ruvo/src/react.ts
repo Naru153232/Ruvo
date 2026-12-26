@@ -1,5 +1,6 @@
 // npm の部品が `react` から読む名前を、Ruvo の機能で用意する。React の実装は含まない。
 // 対象はアイコンのように SVG とフックだけで作られた部品で、DOM とクラスの部品は動かない。
+import { message } from "ruvo/messages";
 import { createElement as createNode, Fragment, jsx, memo, Suspense } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, Key, Style, VNode } from "ruvo/jsx-runtime";
 import * as hooks from "ruvo/state";
@@ -218,7 +219,7 @@ export const Children = {
 		}),
 	only: (children: Child): Child => {
 		if (!isValidElement(children)) {
-			throw new Error("ruvo: Children.only には要素を一つだけ渡してください");
+			throw new Error(message("react.only"));
 		}
 
 		return children;

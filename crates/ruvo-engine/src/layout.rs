@@ -400,7 +400,11 @@ impl Layouter<'_> {
 		match &*element.tag {
 			"input" => Some(self.line_height(style)),
 			"textarea" => {
-				let rows = element.props.get("rows").and_then(Value::as_f64);
+				let rows = element
+					.props
+					.get("rows")
+					.or(element.props.get("numberOfLines"));
+				let rows = rows.and_then(Value::as_f64);
 				let rows = rows.filter(|rows| *rows >= 1.0).unwrap_or(DEFAULT_ROWS);
 
 				Some(self.line_height(style) * rows as f32)

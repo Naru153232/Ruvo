@@ -89,6 +89,7 @@ impl Painter {
 
 		if let Some(language) = language() {
 			text.set_language(&language);
+			ruvo_platform::message::set_language(&language);
 		}
 
 		Self {
@@ -156,5 +157,6 @@ fn paragraph(message: &str) -> Paragraph {
 		align: TextAlign::Start,
 		wrap: true,
 		ellipsis: false,
+		max_lines: None,
 	}
 }

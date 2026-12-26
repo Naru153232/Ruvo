@@ -6,6 +6,7 @@
 import { ContextMenu, Text } from "ruvo";
 
 <ContextMenu
+	title="買い物リスト"
 	items={[
 		{ label: "名前を変える", onPress: () => rename() },
 		{ label: "削除", destructive: true, onPress: () => remove() },
@@ -14,6 +15,44 @@ import { ContextMenu, Text } from "ruvo";
 	<Text>買い物リスト</Text>
 </ContextMenu>;
 ```
+
+[View の props](view.md) も使えます。
+
+## Props
+
+### `items`
+
+メニューの項目。`destructive` は赤い文字です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `{ label: string; onPress: () => void; disabled?: boolean; destructive?: boolean }[]` | なし | すべて |
+
+### `onClose`
+
+閉じたときに呼びます。項目を選んだときは `onPress` の前です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `onOpen`
+
+メニューを開いたときに呼びます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `title`
+
+メニューの上に出す見出し。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+## 開く操作
 
 独自のメニューを作るときは、どの要素でも `onContextMenu` を使えます。`x` と `y` は開いた位置です。使ったら `event.preventDefault()` を呼びます。
 
@@ -28,4 +67,7 @@ import { ContextMenu, Text } from "ruvo";
 - メニューは Ruvo が描きます。OS の標準のメニューとは見た目が違います。
 - iPad に接続したマウスの右クリックは区別しません。長押しで開きます。
 - 矢印キーでは項目を移動できません。Tab を使います。
-- テストと画面での確認は行っていません。
+
+## React Native との違い
+
+React Native には同じ部品がありません。`ActionSheetIOS` の代わりにも使えます。

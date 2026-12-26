@@ -15,6 +15,11 @@ import android.widget.RemoteViews;
 
 /** アプリの画面が開いている間、UI スレッドで使う。 */
 final class WidgetUpdater implements RuvoView.Widgets {
+	/** 端末の言語に合わせる。日本語以外では英語にする。 */
+	private static String text(String japanese, String english) {
+		return java.util.Locale.getDefault().getLanguage().equals("ja") ? japanese : english;
+	}
+
 	private static final String STORE = "ruvo.widgets";
 	private static final int UPDATED = 0;
 	private static final int UNKNOWN = 1;
@@ -64,7 +69,7 @@ final class WidgetUpdater implements RuvoView.Widgets {
 			manager.updateAppWidget(component, views);
 			return UPDATED;
 		} catch (RuntimeException error) {
-			Log.e("Ruvo", "ウィジェットを更新できません", error);
+			Log.e("Ruvo", text("ウィジェットを更新できません", "Cannot update the widget"), error);
 			return FAILED;
 		}
 	}

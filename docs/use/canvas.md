@@ -1,6 +1,6 @@
 # Canvas
 
-四角形、円、線、多角形、曲線、文字、画像を座標で置きます。グラフや図のように、レイアウトの部品では作りにくい表示に使います。
+四角形、円、楕円、線、多角形、曲線、文字、画像を座標で置きます。グラフや図のように、レイアウトの部品では作りにくい表示に使います。
 
 ```tsx
 import { Canvas } from "ruvo";
@@ -29,6 +29,7 @@ const values = [40, 90, 65];
 |---|---|
 | `rect` | `x`、`y`、`width`、`height`、`radius`、塗りと線 |
 | `circle` | 中心の `x` と `y`、`radius`、塗りと線 |
+| `ellipse` | 中心の `x` と `y`、`radiusX`、`radiusY`、塗りと線 |
 | `line` | `x1`、`y1`、`x2`、`y2`、線 |
 | `polygon` | `points`（`[x, y]` の並び）、`closed`（`false` で折れ線）、`fillRule`、塗りと線 |
 | `path` | `d`（SVG の `d` 属性の書き方）、`fillRule`、塗りと線 |

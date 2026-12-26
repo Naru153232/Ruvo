@@ -98,8 +98,8 @@ pub enum Command {
 	Check {
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
-		#[arg(long, default_value = "src/App.tsx")]
-		entry: String,
+		#[arg(long)]
+		entry: Option<String>,
 		/// Output results and diagnostics as JSON
 		#[arg(long)]
 		json: bool,
@@ -109,8 +109,8 @@ pub enum Command {
 		platform: Platform,
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
-		#[arg(long, default_value = "src/App.tsx")]
-		entry: String,
+		#[arg(long)]
+		entry: Option<String>,
 		/// Output directory inside the project (default: dist/<platform>)
 		#[arg(long)]
 		out_dir: Option<PathBuf>,
@@ -146,8 +146,8 @@ pub enum Command {
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 		/// The first file to run (relative to the project)
-		#[arg(long, default_value = "src/App.tsx")]
-		entry: String,
+		#[arg(long)]
+		entry: Option<String>,
 		/// Forbid a first build and use only artifacts already set up
 		#[arg(long)]
 		frozen: bool,

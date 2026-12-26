@@ -6,6 +6,8 @@
 - `ruvo init` は SDK を CLI と同じ版にします。公開されている SDK が古くても、作った直後のアプリは型検査を通ります。
 - Node.js の型と SDK の `performance` の型が競合しないようにしました。
 
+- すべての部品で、React Native の `View` と同じ名前の共通の [props](use/view.md)（`onLayout`、`hitSlop`、`pointerEvents`、Responder、`accessibility*` など）を使えるようにしました。[Pressable](use/pressable.md) と [PanResponder](use/pan-responder.md) も追加しました。画面と実機では未確認です。
+- 共通の API キーをサーバーに置き、利用者ごとの短期の認証情報だけをアプリで使う[ガイド](use/credentials.md)と例を追加しました。
 - CLI の表示と `ruvo init` の雛形の文を、中国語、韓国語、スペイン語など 15 言語に追加で対応しました。
 - `ruvo create` を削除し、`ruvo init` にまとめました。
 - `ruvo init` の最初の画面を CSS Modules（`App.module.css`）の書き方にしました。

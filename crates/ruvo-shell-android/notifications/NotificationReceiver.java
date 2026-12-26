@@ -24,6 +24,11 @@ import org.json.JSONObject;
 
 /** OS が起こすため、状態を持たない。 */
 public final class NotificationReceiver extends BroadcastReceiver {
+	/** 端末の言語に合わせる。日本語以外では英語にする。 */
+	private static String text(String japanese, String english) {
+		return java.util.Locale.getDefault().getLanguage().equals("ja") ? japanese : english;
+	}
+
 	static final String CHANNEL = "ruvo.local";
 	private static final String SCHEDULED = "ruvo.local.scheduled";
 	private static final String SHOW = "dev.ruvo.shell.SHOW";
@@ -58,7 +63,7 @@ public final class NotificationReceiver extends BroadcastReceiver {
 		}
 
 		NotificationChannel channel = new NotificationChannel(
-				CHANNEL, "アプリからのお知らせ", NotificationManager.IMPORTANCE_LOW);
+				CHANNEL, text("アプリからのお知らせ", "App notifications"), NotificationManager.IMPORTANCE_LOW);
 
 		channel.setSound(null, null);
 		channel.enableVibration(false);

@@ -3,6 +3,7 @@
 //! ブラウザはフォントに含まれる書体の名前を教えない。他のホストと同じく、ファイルの中の
 //! 名前を `font-family` に書けるように、ここで読み取る。
 
+use ruvo_platform::msg;
 use ttf_parser::{Face, Tag, name_id};
 
 /// ブラウザに登録するときに使う、書体の説明。
@@ -27,7 +28,7 @@ impl FontFile {
 		}
 
 		if families.is_empty() {
-			return Err("書体の名前がありません".to_owned());
+			return Err(msg!("font.no_name").to_owned());
 		}
 
 		let axes = face.variation_axes();
