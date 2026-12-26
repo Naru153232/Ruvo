@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- `ruvo/background-tasks` を Android でも使えるようにしました。OS の JobScheduler を使い、画面のないときに始まった分は次に開いたときに実行します。実機では未確認です。
 - 公開してよい設定を `.env` から読み、`import.meta.env.RUVO_PUBLIC_…` で使えるようにしました。
 - `ruvo init` は SDK を CLI と同じ版にします。公開されている SDK が古くても、作った直後のアプリは型検査を通ります。
 - Node.js の型と SDK の `performance` の型が競合しないようにしました。

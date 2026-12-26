@@ -55,6 +55,9 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 		"android" => NativeModules {
 			app: requested.app,
 			photos: requested.photos,
+			motion: requested.motion,
+			system: requested.system,
+			background: requested.background,
 			..Default::default()
 		},
 		_ => Default::default(),

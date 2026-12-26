@@ -1,6 +1,6 @@
 # バックグラウンドで更新する
 
-`ruvo/background-tasks` の `BackgroundTasks` で、アプリが前面にないときの更新を予約します。iOS、macOS、Windows、Linux で同じ書き方です。
+`ruvo/background-tasks` の `BackgroundTasks` で、アプリが前面にないときの更新を予約します。iOS、Android、macOS、Windows、Linux で同じ書き方です。
 
 ```ts
 import { BackgroundTasks } from "ruvo/background-tasks";
@@ -30,12 +30,16 @@ export function setupRefresh(load: () => Promise<void>): void {
 
 ## OS ごとの違い
 
-| | iOS | macOS | Windows、Linux |
-|---|---|---|---|
-| 始める時刻 | OS が決める | OS が決める | `earliest` の後、条件がそろったとき (60 秒ごとに確かめる) |
-| アプリの終了後 | 画面のない起動では何もしない | 予約は消える | 予約は消える |
+| | iOS | Android | macOS | Windows、Linux |
+|---|---|---|---|---|
+| 始める時刻 | OS が決める | `earliest` の後で OS が決める | OS が決める | `earliest` の後、条件がそろったとき (60 秒ごとに確かめる) |
+| アプリの終了後 | 画面のない起動では何もしない | 次に開いたときに実行する | 予約は消える | 予約は消える |
 
-- Android と Web では使えません。
+- Web では使えません。
+- Android は OS の JobScheduler を使います。`network` は通信できること、`power` は充電中を条件にします。
+- Android で画面がないときに始まった分は、JavaScript を動かせないので覚えておきます。次にアプリを開き、`onRun` を登録してから `schedule` や `pending` などを呼ぶと届きます。
+- Android の予約は、端末を再起動すると消えます。
+- 使うアプリにだけ、CLI が AndroidManifest.xml にサービスと `ACCESS_NETWORK_STATE` の権限を書きます。
 - iOS の識別子は「アプリの識別子.refresh」と「.processing」で、CLI が Info.plist に書きます。
 - デスクトップでは、アプリが起動している間だけ動きます。最小化していても、別のアプリの後ろでも動きます。
 - Windows で閉じるボタンの後も動かし続けるには、[`Windows.setKeepRunning`](windows.md) を使います。

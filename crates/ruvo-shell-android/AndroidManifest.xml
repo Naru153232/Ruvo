@@ -55,6 +55,11 @@
 		<uses-library
 			android:name="androidx.window.extensions"
 			android:required="false" />
+		<!-- バックグラウンドの予約を OS が始めるサービス。 -->
+		<service
+			android:name="dev.ruvo.shell.BackgroundJobs"
+			android:exported="false"
+			android:permission="android.permission.BIND_JOB_SERVICE" />
 		<receiver
 			android:name="dev.ruvo.shell.NotificationReceiver"
 			android:exported="false">

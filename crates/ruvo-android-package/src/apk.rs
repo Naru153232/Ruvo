@@ -36,6 +36,8 @@ pub struct AppFeatures {
 	pub photos: bool,
 	/// センサーと端末の状態 (ruvo/motion と ruvo/system)。
 	pub device: bool,
+	/// バックグラウンドの予約 (ruvo/background-tasks)。
+	pub background: bool,
 }
 
 /// 通信などの窓口を作る Java のメソッドを返し、選んだ実装だけを javac に渡す。
@@ -97,11 +99,20 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			"DeviceEvents",
 			"view, activity, handler",
 		),
+		(
+			"background",
+			features.background,
+			"BackgroundJobs.Screen",
+			"view, activity, handler",
+		),
 	]
 	.into_iter()
 	.map(|(name, used, class, arguments)| {
 		let value = if used {
-			files.push(folder.join(format!("{class}.java")));
+			// 内側のクラスは、外側のクラスのファイルにある。
+			let file = class.split('.').next().unwrap_or(class);
+
+			files.push(folder.join(format!("{file}.java")));
 
 			if class == "ClipboardData" {
 				files.push(folder.join("ClipImageProvider.java"));
@@ -312,6 +323,7 @@ impl AndroidSdk {
 					native: true,
 					photos: true,
 					device: true,
+					background: true,
 				},
 				work,
 				&contents,
