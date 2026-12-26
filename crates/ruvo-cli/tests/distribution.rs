@@ -72,6 +72,11 @@ impl Sandbox {
 		sandbox.write("src/App.css", ".screen { gap: 4px; }\n");
 
 		// init は npm install をしないので、型検査が読む SDK はリポジトリから写す。
+		// `ruvo/clock` のように src の名前と違う入口は、package.json の exports が決める。
+		let manifest = fs::read_to_string(source().join("packages/ruvo/package.json")).unwrap();
+
+		sandbox.write("node_modules/ruvo/package.json", &manifest);
+
 		for entry in fs::read_dir(source().join("packages/ruvo/src")).unwrap() {
 			let entry = entry.unwrap();
 

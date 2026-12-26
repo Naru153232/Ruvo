@@ -24,7 +24,11 @@ fn check_warns_about_unsupported_css() {
 	fs::write(root.join("base.css"), "view::before { color: red; }\n").unwrap();
 
 	// 訳の表に置き換えても、原文と同じ名前と候補を示す。
-	for (language, label) in [("ja", "警告"), ("en", "Warning"), ("de", "Warnung")] {
+	for (language, label, hint) in [
+		("ja", "警告", "次のプロパティではありませんか"),
+		("en", "Warning", "Did you mean this property"),
+		("de", "Warnung", "Meintest du diese Eigenschaft"),
+	] {
 		let out = Command::new(env!("CARGO_BIN_EXE_ruvo"))
 			.current_dir(root)
 			.env_remove("RUVO_SOURCE")
@@ -43,8 +47,7 @@ fn check_warns_about_unsupported_css() {
 
 		assert!(warning.contains("backgroud-color"), "{text}");
 		assert!(
-			text.lines()
-				.any(|line| line.ends_with(": background-color")),
+			text.contains(&format!("{hint}: background-color")),
 			"{text}"
 		);
 		assert!(text.contains(&format!("{label} base.css:1 ")), "{text}");
