@@ -35,7 +35,7 @@ accesskit_winit = "0.34"
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
 image = { version = "0.25", default-features = false, optional = true }
 softbuffer = { version = "0.4.8", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "x11-dlopen"] }
-ruvo-desktop.workspace = true
+ruvo-desktop = { workspace = true, features = ["accessibility"] }
 ruvo-engine.workspace = true
 ruvo-platform.workspace = true
 ruvo-render-cpu.workspace = true

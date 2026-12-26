@@ -7,6 +7,9 @@ package dev.ruvo.shell;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.LocaleSpan;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewParent;
@@ -34,6 +37,9 @@ final class Accessibility extends AccessibilityNodeProvider {
 	/** 標準の部品にない役割の呼び名を渡すキー。AndroidX と TalkBack が使う。 */
 	private static final String ROLE_DESCRIPTION =
 			"AccessibilityNodeInfo.roleDescription";
+
+	/** アプリが用意した操作の番号の始まり。標準の操作と重ならない範囲を使う。 */
+	private static final int CUSTOM_ACTION = 0x7f000000;
 
 	private final RuvoView view;
 	private final AccessibilityManager manager;
@@ -73,6 +79,18 @@ final class Accessibility extends AccessibilityNodeProvider {
 		/** 値の範囲と今の値。伝えるものがなければ null。 */
 		final float[] range;
 
+		final boolean busy;
+		final boolean canAdjust;
+
+		/** 自動テストが要素を探すときの名前。なければ null。 */
+		final String identifier;
+
+		/** 読み上げる言語のタグ。端末の言語と同じなら空。 */
+		final String language;
+
+		/** アプリが用意した操作の、アプリに渡す名前と利用者に見せる名前。 */
+		final List<String[]> actions = new ArrayList<>();
+
 		/** Engine の論理ピクセルを、Android の画面上のピクセルに直す。 */
 		Item(JSONObject json, float density) throws JSONException {
 			node = Long.parseUnsignedLong(json.getString("id"));
@@ -88,6 +106,18 @@ final class Accessibility extends AccessibilityNodeProvider {
 			description = json.optString("description");
 			live = json.optString("live");
 			range = range(json.optJSONObject("range"));
+
+			busy = json.optBoolean("busy");
+			canAdjust = json.optBoolean("adjustable");
+			identifier = json.has("identifier") ? json.getString("identifier") : null;
+			language = json.optString("language");
+			JSONArray list = json.optJSONArray("actions");
+
+			for (int i = 0; list != null && i < list.length(); i++) {
+				JSONObject action = list.getJSONObject(i);
+
+				actions.add(new String[] {action.getString("name"), action.getString("label")});
+			}
 
 			JSONArray box = json.getJSONArray("bounds");
 			float x = (float) box.getDouble(0) * density;
@@ -116,15 +146,32 @@ final class Accessibility extends AccessibilityNodeProvider {
 			return !disabled && (pressable || role.equals("textbox"));
 		}
 
-		/** スライダーとして増減できるかを返す。 */
+		/** 名前や値に、読み上げる言語を付ける。指定がなければそのまま返す。 */
+		CharSequence spoken(String text) {
+			if (text == null || language.isEmpty()) {
+				return text;
+			}
+
+			SpannableString spoken = new SpannableString(text);
+
+			spoken.setSpan(new LocaleSpan(Locale.forLanguageTag(language)), 0, text.length(),
+					Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+			return spoken;
+		}
+
+		/** 値を増減できるかを返す。 */
 		boolean adjustable() {
-			return !disabled && role.equals("slider");
+			return !disabled && canAdjust;
 		}
 
 		/** 名前とは別に読み上げる今の状態を返す。なければ null。 */
 		String state() {
 			if (!role.equals("textbox") && value != null && !value.isEmpty()) {
 				return value;
+			}
+
+			if (busy) {
+				return localized("更新中", "Busy");
 			}
 
 			return "mixed".equals(checked) ? localized("一部を選択", "Partially checked") : null;
@@ -137,6 +184,14 @@ final class Accessibility extends AccessibilityNodeProvider {
 				case "tab": return localized("タブ", "Tab");
 				case "dialog": return localized("ダイアログ", "Dialog");
 				case "tablist": return localized("タブの一覧", "Tab list");
+				case "radiogroup": return localized("選択肢の一覧", "Radio group");
+				case "list": return localized("リスト", "List");
+				case "listitem": return localized("リストの項目", "List item");
+				case "menu": return localized("メニュー", "Menu");
+				case "menuitem": return localized("メニューの項目", "Menu item");
+				case "toolbar": return localized("ツールバー", "Toolbar");
+				case "search": return localized("検索", "Search");
+				case "spinbutton": return localized("増減できる値", "Spin button");
 				default: return null;
 			}
 		}
@@ -156,6 +211,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 					|| !Objects.equals(checked, old.checked)
 					|| !Objects.equals(expanded, old.expanded)
 					|| selected != old.selected
+					|| busy != old.busy
 					|| !Arrays.equals(range, old.range);
 		}
 
@@ -170,9 +226,11 @@ final class Accessibility extends AccessibilityNodeProvider {
 				case "radio": return "android.widget.RadioButton";
 				case "switch": return "android.widget.Switch";
 				case "slider": return "android.widget.SeekBar";
+				case "combobox": return "android.widget.Spinner";
 				case "progressbar": return "android.widget.ProgressBar";
 				case "textbox": return "android.widget.EditText";
 				case "img": return "android.widget.ImageView";
+				case "group": return "android.view.ViewGroup";
 				default: return "android.widget.TextView";
 			}
 		}
@@ -339,9 +397,9 @@ final class Accessibility extends AccessibilityNodeProvider {
 				info.addAction(AccessibilityNodeInfo.ACTION_SET_TEXT);
 			}
 		} else if (item.role.equals("img")) {
-			info.setContentDescription(item.label);
+			info.setContentDescription(item.spoken(item.label));
 		} else {
-			info.setText(item.label);
+			info.setText(item.spoken(item.label));
 		}
 
 		describe(info, item);
@@ -362,6 +420,15 @@ final class Accessibility extends AccessibilityNodeProvider {
 		info.setSelected(item.selected);
 		info.setCheckable(item.checked != null);
 		info.setChecked("true".equals(item.checked));
+
+		if (item.identifier != null) {
+			info.setViewIdResourceName(item.identifier);
+		}
+
+		for (int i = 0; !item.disabled && i < item.actions.size(); i++) {
+			info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+					CUSTOM_ACTION + i, item.actions.get(i)[1]));
+		}
 
 		if (role != null) {
 			info.getExtras().putCharSequence(ROLE_DESCRIPTION, role);
@@ -472,6 +539,15 @@ final class Accessibility extends AccessibilityNodeProvider {
 
 			view.flush();
 			return adjusted;
+		}
+
+		int custom = action - CUSTOM_ACTION;
+
+		if (!item.disabled && custom >= 0 && custom < item.actions.size()) {
+			boolean handled = Native.accessibilityAction(host, item.node, item.actions.get(custom)[0]);
+
+			view.flush();
+			return handled;
 		}
 
 		if (!item.clickable()) {

@@ -1,8 +1,11 @@
 //! 支援技術に見せる要素の一覧を作る。
 
 use ruvo_platform::{
-	Event, JsEngine, KeyEvent, Live, NodeId, Platform, Rect, Role, SemanticsNode, TextSystem,
+	Event, JsEngine, KeyEvent, Live, NodeId, Platform, Rect, Role, SemanticsNode, SemanticsState,
+	TextSystem,
 };
+
+use serde_json::{Value, json};
 
 use crate::css::style::Display;
 use crate::engine::Engine;
@@ -18,7 +21,9 @@ pub use encode::encode_semantics;
 
 /// 一覧を作るときに、外側の要素から引き継ぐもの。
 #[derive(Clone, Copy, Default)]
-struct Inherited {
+struct Inherited<'a> {
+	/// 外側の要素が指定した、読み上げる言語。
+	language: Option<&'a str>,
 	live: Live,
 	/// 中の文字を名前に含めた、外側の要素の位置。
 	named: Option<Rect>,
@@ -69,10 +74,78 @@ fn text_of(tree: &Tree, id: NodeId) -> String {
 	}
 }
 
+/// まとめて読む要素の名前を作る。別々の文字がつながって聞こえないよう、間に空白を入れる。
+fn phrases_of(tree: &Tree, id: NodeId) -> String {
+	let node = &tree.nodes[&id];
+	let is_box = node.element().is_some_and(|element| {
+		&*element.tag == "view" && !element.flag("aria-hidden") && own_name(element).is_none()
+	});
+
+	if !is_box || node.style.layout.display == Display::None {
+		return text_of(tree, id).trim().to_owned();
+	}
+
+	let parts = node.children.iter().map(|child| phrases_of(tree, *child));
+
+	parts
+		.filter(|part| !part.is_empty())
+		.collect::<Vec<_>>()
+		.join(" ")
+}
+
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// 要素か祖先が関数を持っていれば、支援技術の操作を伝える。伝えたかを返す。
+	fn tell_accessibility(&mut self, id: NodeId, handler: &str, kind: &str) -> bool {
+		let hears = |id: &NodeId| {
+			let element = self.tree.nodes[id].element();
+
+			element.is_some_and(|element| element.flag(handler))
+		};
+		let Some(target) = self.tree.path(id).find(hears) else {
+			return false;
+		};
+
+		self.emit(target, kind, Value::Null);
+		self.settle();
+		true
+	}
+
+	/// `accessibilityActions` にある操作をアプリに伝える。古い一覧の操作は受け付けない。
+	pub fn accessibility_action(&mut self, id: NodeId, name: &str) -> bool {
+		self.refresh_input_focus();
+		let is_shown = self
+			.semantics()
+			.iter()
+			.any(|node| node.id == id && !node.disabled);
+		let element = self.tree.get(id).and_then(|node| node.element());
+
+		if !is_shown || !element.is_some_and(|element| attributes::has_action(element, name)) {
+			return false;
+		}
+
+		self.emit(id, "accessibilityaction", json!({ "actionName": name }));
+		self.settle();
+		true
+	}
+
+	/// VoiceOver の、2本の指のダブルタップをアプリに伝える。
+	pub fn accessibility_magic_tap(&mut self, id: NodeId) -> bool {
+		self.refresh_input_focus();
+
+		self.accessibility_action(id, "magicTap")
+			|| self.tell_accessibility(id, "onMagicTap", "magictap")
+	}
+
 	/// 「閉じる」を求めた要素が現在の画面の所属であり、実際に画面が変わったときだけ成功する。
 	pub fn accessibility_escape(&mut self, id: NodeId) -> bool {
 		self.refresh_input_focus();
+
+		if self.accessibility_action(id, "escape")
+			|| self.tell_accessibility(id, "onAccessibilityEscape", "accessibilityescape")
+		{
+			return true;
+		}
+
 		let Some(screen) = self.back_target() else {
 			return false;
 		};
@@ -90,10 +163,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 支援技術から要素を操作する。古い一覧の ID で非表示の要素を押さない。
 	pub fn accessibility_activate(&mut self, id: NodeId) -> bool {
 		self.refresh_input_focus();
-		let target = self
-			.semantics()
-			.into_iter()
-			.find(|node| node.id == id && !node.disabled && is_operable(node.role));
+		let own = self.tree.get(id).and_then(|node| node.element());
+
+		if own.is_some_and(|element| element.flag("onAccessibilityTap"))
+			&& self
+				.semantics()
+				.iter()
+				.any(|node| node.id == id && !node.disabled)
+		{
+			return self.tell_accessibility(id, "onAccessibilityTap", "accessibilitytap");
+		}
+
+		if self.accessibility_action(id, "activate") {
+			return true;
+		}
+
+		let target = self.semantics().into_iter().find(|node| {
+			node.id == id && !node.disabled && (node.pressable || is_operable(node.role))
+		});
 		let mut activated = false;
 
 		if let Some(target) = target {
@@ -116,7 +203,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// アプリが受け取ったかを返す。
 	pub fn accessibility_adjust(&mut self, id: NodeId, increase: bool) -> bool {
 		self.refresh_input_focus();
-		let slider = |node: &SemanticsNode| node.id == id && node.role == Role::Slider;
+
+		if self.accessibility_action(id, if increase { "increment" } else { "decrement" }) {
+			return true;
+		}
+
+		let slider = |node: &SemanticsNode| {
+			node.id == id && matches!(node.role, Role::Slider | Role::SpinButton)
+		};
 
 		if !self.semantics().iter().any(slider) || !self.accessibility_activate(id) {
 			return false;
@@ -146,7 +240,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let mut result = Vec::new();
 		let modal = crate::modal::top_modal(&self.tree);
 		let root = self.tree.root.map(|root| (root, Inherited::default()));
-		let mut stack: Vec<(NodeId, Inherited)> = root.into_iter().collect();
+		let mut stack: Vec<(NodeId, Inherited<'_>)> = root.into_iter().collect();
 
 		while let Some((id, mut inherited)) = stack.pop() {
 			let node = &self.tree.nodes[&id];
@@ -158,12 +252,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				continue;
 			}
 
+			inherited.language = element.text("lang").or(inherited.language);
 			inherited.live = attributes::live_of(element).unwrap_or(inherited.live);
 			inherited.inside |= modal == Some(id);
 			// 後ろの要素は読ませない。自動で読み上げる知らせだけは残す。
 			let reachable = modal.is_none() || inherited.inside || inherited.live != Live::Off;
 			// 隠した要素の中にも、見える要素を置ける。
-			let role = attributes::role_of(element)
+			let role = attributes::shown_role(element)
 				.filter(|_| reachable && !node.style.text.hidden)
 				// 外側の名前に含めた文字は、もう一度読まない。
 				.filter(|role| inherited.named.is_none() || is_operable(*role));
@@ -184,10 +279,53 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				}
 			}
 
-			stack.extend(node.children.iter().rev().map(|child| (*child, inherited)));
+			let children = self.reading_order(id);
+
+			stack.extend(children.into_iter().rev().map(|child| (child, inherited)));
 		}
 
 		result
+	}
+
+	/// 要素の中を読む順を返す。`accessibilityOrder` があれば、そこに書いた要素だけを順に読む。
+	/// `aria-modal` の要素があれば、その兄弟は読まない。
+	fn reading_order(&self, id: NodeId) -> Vec<NodeId> {
+		let node = &self.tree.nodes[&id];
+		let element = node.element();
+
+		if let Some(order) = element.and_then(|element| element.text("accessibilityOrder")) {
+			let names: Vec<String> = serde_json::from_str(order).unwrap_or_default();
+			let found = names.iter().filter_map(|name| self.tree.find_id(name));
+
+			return found
+				.filter(|found| *found != id && self.tree.path(*found).any(|node| node == id))
+				.collect();
+		}
+
+		let is_modal = |child: &&NodeId| {
+			let child = &self.tree.nodes[*child];
+
+			child.style.layout.display != Display::None
+				&& (child.element()).is_some_and(|child| child.flag("aria-modal"))
+		};
+
+		match node.children.iter().rev().find(is_modal) {
+			Some(modal) => vec![*modal],
+			None => node.children.clone(),
+		}
+	}
+
+	/// `aria-labelledby` が指す要素の文字を返す。空白で区切って複数を書ける。
+	fn label_by_id(&self, element: &ElementData) -> Option<String> {
+		let names = element.text("aria-labelledby")?.split_whitespace();
+		let labels = names.filter_map(|name| {
+			let label = text_of(&self.tree, self.tree.find_id(name)?);
+
+			Some(label.trim().to_owned())
+		});
+		let label = labels.collect::<Vec<_>>().join(" ");
+
+		(!label.is_empty()).then_some(label)
 	}
 
 	/// 1つの要素の読み上げ情報を作る。
@@ -196,9 +334,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		id: NodeId,
 		element: &ElementData,
 		role: Role,
-		inherited: &Inherited,
+		inherited: &Inherited<'_>,
 	) -> SemanticsNode {
+		let named = match element.text("aria-label") {
+			Some(_) => None,
+			None => self.label_by_id(element),
+		};
 		let label = match role {
+			_ if named.is_some() => named.unwrap_or_default(),
 			Role::TextInput => {
 				let label = element.text("aria-label").or(element.text("placeholder"));
 
@@ -206,6 +349,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			_ => match own_name(element) {
 				Some(label) => label.to_owned(),
+				None if role == Role::Group => phrases_of(&self.tree, id),
 				None => text_of(&self.tree, id).trim().to_owned(),
 			},
 		};
@@ -232,8 +376,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			bounds: inherited.named.filter(|_| is_inline).unwrap_or(own),
 			focused: self.tree.interaction.focus == Some(id),
 			disabled: is_disabled(&self.tree, id) || element.flag("aria-disabled"),
-			pressable: is_pressable(role),
-			state: attributes::state_of(element, role, inherited.live),
+			// 役割がなくても、フォーカスできると指定した要素は押せる。
+			pressable: is_pressable(role) || role == Role::Group && element.flag("focusable"),
+			state: SemanticsState {
+				language: inherited.language.map(str::to_owned),
+				..attributes::state_of(element, role, inherited.live)
+			},
 		}
 	}
 }
