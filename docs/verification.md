@@ -229,7 +229,29 @@ Linux の配布物は 12,136,427 バイトで、実行ファイルが 12,061,864
 
 ## Miri と Sanitizer
 
-[初期仕様](initial-specification.md) 第 36 章の Miri と Sanitizer の記録です。**この項目は完了していません。** 2026 年 12 月 24 日（日本時間）に検査を中止する指示があり、途中で止めました。次の結果は中止前の実行で、その後の main では確認していません。
+[初期仕様](initial-specification.md) 第 36 章の Miri と Sanitizer の記録です。**すべての対象は終わっていません。** 境界ごとの所有者、解放の時点、終わった後に届く結果の扱いは[ネイティブとの境界](decisions/native-boundaries.md)にあります。
+
+### 2026-12-26 の再検査
+
+Linux x86_64、nightly の cargo 1.103.0（2026-12-22）、clang で実行しました。製品のビルドに使う版は変えていません。
+
+```sh
+rustup toolchain install nightly --component miri,rust-src --profile minimal
+scripts/verify-memory.sh miri      # 10 分以上かかる
+scripts/verify-memory.sh address
+```
+
+| 検査 | 対象 | 成功 | 失敗 | 対象外 |
+|---|---|---:|---:|---:|
+| AddressSanitizer | js-quickjs、desktop（`native`）、storage、websocket、engine、protocol、platform、svg | 367 | 0 | 6 |
+| Miri | protocol、platform、storage、shell-web の `edit` と `text`、android-package の単体、desktop の C++ の受け口 | 49 | 0 | 0 |
+
+- AddressSanitizer では QuickJS の C のコードも計測しました。メモリの誤りと漏れの報告はありません。スタックの上限は製品のままで、テストのスレッドだけ `RUST_MIN_STACK` で広げています。対象外の 6 件は、`#[ignore]` の付いた長いテストなどで、実行していません。
+- 初回は位置情報の時間切れのテストが 1 件失敗しました。JS の時計が実際の経過時間も足すのに、テストの余裕が 1 ミリ秒しかなかったためです。製品の問題ではなく、余裕を広げて成功しました。
+- Miri で完了しなかったものは、shell-web の `font_file`（15 分で打ち切り）、websocket（テストの 10 秒の期限に間に合わない）、android-package の `sdk`（プロセスの起動を実行できない）です。成功には数えていません。
+- 計測していないもの: Apple と Windows と Android のホスト、JavaScriptCore、JNI、アプリの C++ と Swift、GPU。ThreadSanitizer も再実行していません。
+
+次の結果は 2026 年 12 月 24 日（日本時間）に途中で止めた検査のもので、今の main では確認していません。
 
 ### Miri
 

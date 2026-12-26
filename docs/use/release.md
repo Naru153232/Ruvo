@@ -20,7 +20,11 @@ ruvo build ios --release       # dist/ios/Ruvo.ipa (macOS で実行)
 
 ## iOS
 
-Apple の配布用の証明書をキーチェーンに入れ、App Store 用のプロビジョニングプロファイルをダウンロードします。権限 (プッシュ通知の `aps-environment` など) は、プロファイルの内容を使います。`rustup target add aarch64-apple-ios` はリポジトリの中で実行してください。
+Apple の配布用の証明書をキーチェーンに入れ、App Store 用のプロビジョニングプロファイルをダウンロードします。権限 (プッシュ通知の `aps-environment` など) は、プロファイルの内容を使います。次のコマンドは、リポジトリの中で実行してください。
+
+```sh
+rustup target add aarch64-apple-ios
+```
 
 | 環境変数 | ruvo.config.ts | 内容 |
 |---|---|---|
