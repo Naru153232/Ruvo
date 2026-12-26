@@ -503,6 +503,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/list.ts"),
 	),
 	(
+		"ruvo/app-info",
+		"app-info.ts",
+		include_str!("../../../packages/ruvo/src/app-info.ts"),
+	),
+	(
+		"ruvo/splash",
+		"splash.ts",
+		include_str!("../../../packages/ruvo/src/splash.ts"),
+	),
+	(
 		"ruvo/layout",
 		"layout.ts",
 		include_str!("../../../packages/ruvo/src/layout.ts"),
@@ -628,6 +638,7 @@ fn implementation(
 			| "Switch",
 		) => Some("ruvo/controls"),
 		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
+		("ruvo", "SplashView") => Some("ruvo/splash"),
 		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),
 		("ruvo", "OS" | "Platform")
 		| ("ruvo/device", "AppState" | "OS" | "Platform" | "Keyboard" | "SystemTheme") => {

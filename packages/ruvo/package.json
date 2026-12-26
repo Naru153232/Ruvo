@@ -92,6 +92,8 @@
 		"./feedback": "./src/feedback.ts",
 		"./jsx-runtime": "./src/jsx-runtime.ts",
 		"./layout": "./src/layout.ts",
+		"./splash": "./src/splash.ts",
+		"./app-info": "./src/app-info.ts",
 		"./list": "./src/list.ts",
 		"./props": "./src/props.ts",
 		"./reactive": "./src/reactive.ts",

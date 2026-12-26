@@ -14,3 +14,5 @@ On a short screen, make the mascot and the spacing smaller.	บนหน้า�
 App settings. Every item is optional.	การตั้งค่าแอป ทุกรายการไม่จำเป็นต้องระบุ
 App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID ของแอปสำหรับ iOS, Android, Windows และ macOS ให้เปลี่ยนเป็นโดเมนของคุณเองก่อนเผยแพร่
 Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	การเซ็นสำหรับแจกจ่าย หากไม่ระบุ จะเซ็นเฉพาะบิลด์ทดสอบในเครื่อง รหัสผ่านให้ส่งผ่านตัวแปรสภาพแวดล้อม
+The first file to run. It shows the screen written in App.tsx.	ไฟล์แรกที่ทำงาน แสดงหน้าจอที่เขียนไว้ใน App.tsx
+The first file to run. Without it, src/App.tsx is used.	ไฟล์แรกที่ทำงาน หากไม่ระบุจะใช้ src/App.tsx
