@@ -22,6 +22,8 @@ use objc2_core_graphics::{
 use objc2_foundation::NSData;
 use objc2_ui_kit::{UIGraphicsPopContext, UIGraphicsPushContext, UIImage};
 use ruvo_platform::{ImageId, Size};
+use ruvo_render_cpu::DecodedImage as Picture;
+use ruvo_shell_ios::decoding::Decode;
 
 use super::controller::RootController;
 
@@ -34,59 +36,42 @@ const MAX_PIXELS: usize = 50_000_000;
 /// 終了させられる。画面の幅より十分に大きいので、画面いっぱいに見せても粗く見えにくい。
 const MAX_SIDE: f64 = 2048.0;
 
-/// 展開した画像。画素は sRGB、アルファ乗算済みの RGBA8 で、上の行から並ぶ。
-pub struct Picture {
-	pub width: u16,
-	pub height: u16,
-	pub pixels: Vec<u8>,
-	/// 縮める前の大きさ。配置にはこちらを使う。
-	pub natural: Size,
-}
+/// ファイルの中身を展開する。
+fn decode(data: &[u8]) -> Result<Picture, String> {
+	let image = UIImage::imageWithData(&NSData::with_bytes(data)).ok_or(msg!("image.format"))?;
+	// SAFETY: 引数のないプロパティを読むだけである。UIImage はどのスレッドからも読める。
+	let size = unsafe { image.size() };
+	let side = |length: f64| {
+		let side = length.round();
 
-impl Picture {
-	/// 配置に使う、縮める前の大きさを返す。
-	pub fn size(&self) -> Size {
-		self.natural
+		(side >= 1.0 && side <= f64::from(u16::MAX)).then_some(side as u16)
+	};
+	let (Some(width), Some(height)) = (side(size.width), side(size.height)) else {
+		return Err(msg!("image.size_range").into());
+	};
+	let count = usize::from(width) * usize::from(height);
+
+	if count > MAX_PIXELS {
+		return Err(msg!("image.too_large").into());
 	}
 
-	/// ファイルの中身を展開する。
-	pub fn decode(data: &[u8]) -> Result<Self, String> {
-		let image =
-			UIImage::imageWithData(&NSData::with_bytes(data)).ok_or(msg!("image.format"))?;
-		// SAFETY: 引数のないプロパティを読むだけである。UIImage はどのスレッドからも読める。
-		let size = unsafe { image.size() };
-		let side = |length: f64| {
-			let side = length.round();
+	let natural = Size {
+		width: width.into(),
+		height: height.into(),
+	};
+	// 縦横比を保って、上限に収まる大きさに縮める。
+	let ratio = (MAX_SIDE / f64::from(width.max(height))).min(1.0);
+	let fit = |length: u16| (f64::from(length) * ratio).round().max(1.0) as u16;
+	let (width, height) = (fit(width), fit(height));
+	let mut pixels = vec![0; usize::from(width) * usize::from(height) * 4];
 
-			(side >= 1.0 && side <= f64::from(u16::MAX)).then_some(side as u16)
-		};
-		let (Some(width), Some(height)) = (side(size.width), side(size.height)) else {
-			return Err(msg!("image.size_range").into());
-		};
-		let count = usize::from(width) * usize::from(height);
-
-		if count > MAX_PIXELS {
-			return Err(msg!("image.too_large").into());
-		}
-
-		let natural = Size {
-			width: width.into(),
-			height: height.into(),
-		};
-		// 縦横比を保って、上限に収まる大きさに縮める。
-		let ratio = (MAX_SIDE / f64::from(width.max(height))).min(1.0);
-		let fit = |length: u16| (f64::from(length) * ratio).round().max(1.0) as u16;
-		let (width, height) = (fit(width), fit(height));
-		let mut pixels = vec![0; usize::from(width) * usize::from(height) * 4];
-
-		draw(&image, &mut pixels, width, height)?;
-		Ok(Self {
-			width,
-			height,
-			pixels,
-			natural,
-		})
-	}
+	draw(&image, &mut pixels, width, height)?;
+	Ok(Picture {
+		width,
+		height,
+		pixels,
+		natural,
+	})
 }
 
 /// 画像を画素の並びに描く。UIImage に描かせるので、写真の向きも正しくなる。
@@ -133,7 +118,7 @@ pub(super) fn draw(
 
 impl RootController {
 	/// 画像を別のスレッドで1枚ずつ展開し、できたものから描画側に渡す。
-	pub fn decode_images(&self, images: Vec<(ImageId, Vec<u8>)>) {
+	pub fn decode_images(&self, images: Vec<Decode>) {
 		if images.is_empty() {
 			return;
 		}
@@ -154,16 +139,21 @@ impl RootController {
 		let controller = Arc::new(MainThreadBound::new(controller, self.mtm()));
 
 		queue.exec_async(move || {
-			for (id, data) in images {
+			for Decode { token, bytes } in images {
+				// 待つ間に最後の要素も消えたら、展開せずに次の依頼を処理する。
+				let Some(data) = bytes.upgrade() else {
+					continue;
+				};
+
 				// 途中で作られる大きなオブジェクトを、次の画像の前に解放する。
-				let result = autoreleasepool(|_| Picture::decode(&data));
+				let result = autoreleasepool(|_| decode(&data));
 				let controller = controller.clone();
 
 				DispatchQueue::main().exec_async(move || {
 					let mtm = MainThreadMarker::new().expect("メインキューの処理");
 
 					if let Some(controller) = controller.get(mtm).load() {
-						controller.image_decoded(id, result);
+						controller.image_decoded(token, result);
 					}
 				});
 			}

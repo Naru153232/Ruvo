@@ -28,8 +28,11 @@ use ruvo_platform::{
 	Cursor, ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time,
 };
 use ruvo_protocol::EngineMessage;
+#[cfg(feature = "camera")]
+use ruvo_render_cpu::DecodedImage as Picture;
+use ruvo_render_cpu::ImageBatch;
 
-use super::picture::{Picture, decode};
+use super::picture::decode;
 
 /// 動画の表示に使うレイヤー。部品では None。
 #[cfg(feature = "video")]
@@ -79,7 +82,7 @@ pub struct Requests {
 	pub text_input: Option<Option<TextInput>>,
 	pub cursor: Option<Cursor>,
 	/// 読み込みを頼まれた画像と、その結果。
-	pub images: Vec<(ImageId, Result<Picture, String>)>,
+	pub images: ImageBatch,
 	/// 使わなくなった画像。
 	pub released: Vec<ImageId>,
 	/// 更新を反映できたか、できなかった理由。
@@ -465,10 +468,10 @@ impl Platform for MacPlatform {
 			width: frame.width(),
 			height: frame.height(),
 			pixels: frame.pixels().to_vec(),
-			size,
+			natural: size,
 		};
 
-		self.requests.borrow_mut().images.push((id, Ok(picture)));
+		self.requests.borrow_mut().images.push(id, Ok(picture));
 	}
 
 	/// キーボード操作と SDK の両方から標準の書き込みを使う。
@@ -545,17 +548,12 @@ impl Platform for MacPlatform {
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let reason = msg!("image.only_import_macos").to_owned();
 
-		self.requests.borrow_mut().images.push((id, Err(reason)));
+		self.requests.borrow_mut().images.push(id, Err(reason));
 	}
 
 	/// アプリに含まれる画像を展開する。結果は、Engine の処理が終わってから返す。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		let Some(picture) = decode(data) else {
-			return false;
-		};
-
-		self.requests.borrow_mut().images.push((id, Ok(picture)));
-		true
+		self.requests.borrow_mut().images.decode(id, data, decode)
 	}
 
 	/// SVG を描画命令に直す。
