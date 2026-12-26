@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::{Color, Command, Point, Rect, Size};
+use crate::{Color, Command, Decoration, Point, Rect, Size};
 
 /// 段落を行に分けて配置する。
 pub trait TextSystem {
@@ -70,6 +70,11 @@ pub trait TextLayout {
 
 	/// 範囲を覆う矩形を行ごとに返す。
 	fn selection(&self, range: Range<usize>) -> Vec<Rect>;
+
+	/// 文中の要素の位置を、行ごとに、[`Paragraph::boxes`] の順で返す。
+	fn boxes(&self) -> Vec<BoxPart> {
+		Vec::new()
+	}
 }
 
 /// 文字の境界の位置。折り返した所では、同じ境界が前の行の末尾と次の行の先頭の両方にある。
@@ -94,31 +99,57 @@ pub enum TextStep {
 	LineEnd,
 }
 
-/// タブを揃える間隔。空白の幅の何倍かで表す(CSSの `tab-size` の初期値)。
-const TAB_SIZE: f32 = 8.0;
+/// タブを揃える間隔。CSSの `tab-size`。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TabSize {
+	/// 空白の幅の何倍か。
+	Spaces(f32),
+	/// 決まった長さ。
+	Length(f32),
+}
 
-/// 行の始まりから `position` 進んだ所にあるタブの、終わりの位置を返す。
-///
-/// `space` は字間を含まない空白の幅。次の区切りが空白の半分より近ければ、その次の区切りまで進む。
-pub fn tab_end(position: f32, space: f32, letter_spacing: f32) -> f32 {
-	let step = (space + letter_spacing) * TAB_SIZE;
+/// 段落のタブの揃え方。
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Tabs {
+	pub size: TabSize,
+	/// 空白の幅を測る書式。`None` は最初のスパンの書式。
+	pub style: Option<TextStyle>,
+}
 
-	if step <= 0.0 {
-		return position;
+impl Default for TabSize {
+	/// CSSの初期値を返す。
+	fn default() -> Self {
+		Self::Spaces(8.0)
 	}
+}
 
-	let next = ((position / step).floor() + 1.0) * step;
+impl TabSize {
+	/// 行の始まりから `position` 進んだ所にあるタブの、終わりの位置を返す。
+	///
+	/// `space` は字間を含まない空白の幅。次の区切りが空白の半分より近ければ、その次の区切りまで進む。
+	pub fn end(self, position: f32, space: f32, letter_spacing: f32) -> f32 {
+		let step = match self {
+			Self::Spaces(count) => (space + letter_spacing) * count,
+			Self::Length(length) => length,
+		};
 
-	if next - position < space / 2.0 {
-		next + step
-	} else {
-		next
+		if step <= 0.0 {
+			return position;
+		}
+
+		let next = ((position / step).floor() + 1.0) * step;
+
+		if next - position < space / 2.0 {
+			next + step
+		} else {
+			next
+		}
 	}
 }
 
 /// まとめて改行する文字列。空白の扱いはEngineが済ませている。
 ///
-/// タブは [`tab_end`] の位置まで進める。間隔は最初のスパンの書式で決める。
+/// タブは [`TabSize::end`] の位置まで進める。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Paragraph {
 	pub spans: Vec<Span>,
@@ -129,6 +160,55 @@ pub struct Paragraph {
 	pub ellipsis: bool,
 	/// 表示する行数の上限。超える分は切り、`ellipsis` なら末尾を「…」にする。
 	pub max_lines: Option<u32>,
+	pub tabs: Tabs,
+	/// 文字を囲む文中の要素。親を子より先に並べる。空でなければ、行は `tabs.style` の高さも持つ。
+	pub boxes: Vec<InlineBox>,
+}
+
+/// 文中の要素が囲む範囲。余白を取り、行の中で文字を上下に動かす。
+#[derive(Debug, Clone, PartialEq)]
+pub struct InlineBox {
+	/// 段落の文字列での範囲。空なら、何も囲まない。両端は、スパンの境目にある。
+	pub range: Range<usize>,
+	/// 外側の要素の番号。`None` は段落そのもの。
+	pub parent: Option<usize>,
+	/// 最初の文字の前に空ける幅。
+	pub before: f32,
+	/// 最後の文字の後に空ける幅。
+	pub after: f32,
+	/// 上下の位置と高さの基準にする書式。
+	pub style: TextStyle,
+	pub align: InlineAlign,
+}
+
+/// 文中の要素を、外側の要素に対してそろえる位置。CSSの `vertical-align`。
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum InlineAlign {
+	#[default]
+	Baseline,
+	/// 基線から持ち上げる長さ。
+	Raise(f32),
+	Sub,
+	Super,
+	Middle,
+	TextTop,
+	TextBottom,
+	/// 行の上端。
+	Top,
+	/// 行の下端。
+	Bottom,
+}
+
+/// 文中の要素のうち、1つの行に入った部分。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoxPart {
+	/// [`Paragraph::boxes`] の番号。
+	pub index: usize,
+	/// 左右に空けた幅を含む。上下は、フォントの高さになる。
+	pub rect: Rect,
+	/// 要素の始まりと終わりを含むか。
+	pub starts: bool,
+	pub ends: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -149,8 +229,8 @@ pub struct TextStyle {
 	pub line_height: Option<f32>,
 	pub letter_spacing: f32,
 	pub color: Color,
-	pub underline: bool,
-	pub strikethrough: bool,
+	/// 引く線を、奥から順に並べる。
+	pub decorations: Vec<Decoration>,
 }
 
 impl Default for TextStyle {
@@ -164,8 +244,7 @@ impl Default for TextStyle {
 			line_height: None,
 			letter_spacing: 0.0,
 			color: Color::BLACK,
-			underline: false,
-			strikethrough: false,
+			decorations: Vec::new(),
 		}
 	}
 }

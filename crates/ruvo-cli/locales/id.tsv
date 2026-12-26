@@ -333,7 +333,7 @@ A leading #! line is not supported. Remove it	Baris #! di awal tidak didukung. H
 for await at the module top level is not supported. Put it inside an async function	for await di level teratas modul tidak didukung. Letakkan di dalam fungsi async
 Decorators are not supported	Decorator tidak didukung
 The entry must be a .ts / .tsx / .js / .jsx file	Entri harus berupa file .ts / .tsx / .js / .jsx
-@import cannot be used in platform-specific CSS	@import tidak dapat digunakan di CSS khusus platform
+cannot read the @import conditions: {}	Tidak dapat membaca kondisi @import: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	Nama file kode native harus alfanumerik yang dapat dipakai sebagai nama class, maksimal {} karakter
 There are two {}. Give functions called from TS different names	Ada dua fungsi {}. Beri nama berbeda pada fungsi yang dipanggil dari TS
 Make the number of arguments of {} match the implementations in other languages	Samakan jumlah argumen {} dengan implementasi di bahasa lain
@@ -514,6 +514,7 @@ A gradient needs 2 to {} colors	Gradien memerlukan 2 sampai {} warna
 Gradient offsets must ascend from 0 to 1	Offset gradien harus naik dari 0 ke 1
 Cannot read the color: {}	Tidak dapat membaca warna: {}
 Unsupported condition: @media {}	Kondisi tidak didukung: @media {}
+Cannot read a name: @layer {}	Tidak dapat membaca nama: @layer {}
 Unsupported condition, cannot read: @supports {}	Kondisi tidak didukung, tidak dapat dibaca: @supports {}
 Unsupported condition: @container {}	Kondisi tidak didukung: @container {}
 Unsupported rule: @{}	Aturan tidak didukung: @{}

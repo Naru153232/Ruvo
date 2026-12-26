@@ -1,23 +1,20 @@
 //! 影、背景、輪郭、画像の描画。枠線は [`super::border`] が描く。
 
-use ruvo_platform::{
-	Brush, Color, Command, Filter, Insets, Point, Rect, RoundedRect, Size, Transform,
-};
+use ruvo_platform::{Color, Command, Filter, Insets, Rect, RoundedRect, Size, Transform};
 
 use super::{Painter, content_rect};
-use crate::css::style::{Gradient, ObjectFit, Radial, Style};
+use crate::css::background::BoxArea;
+use crate::css::style::{ObjectFit, Style};
 use crate::tree::{ImageState, Node};
 
-/// 枠線の下で背景の模様を繰り返す回数の、片側の上限。
-const MAX_TILES: f32 = 8.0;
 /// 切り抜かない軸で、切り抜く形を枠の外へ広げる長さ。画面の大きさより十分に長い。
 const FAR: f32 = 1e6;
 
 /// 角丸の半径を、辺に収まるように縮めて返す。
 pub(crate) fn outer_shape(style: &Style, rect: Rect) -> RoundedRect {
-	let radii = style.paint.radius.map(|radius| Size {
-		width: radius.resolve(rect.width).max(0.0),
-		height: radius.resolve(rect.height).max(0.0),
+	let radii = style.paint.radius.map(|[across, down]| Size {
+		width: across.resolve(rect.width).max(0.0),
+		height: down.resolve(rect.height).max(0.0),
 	});
 
 	RoundedRect { rect, radii }.fitted()
@@ -99,7 +96,7 @@ fn shrink(radius: f32, by: f32) -> f32 {
 }
 
 /// 枠線を通して背景が見えるかを返す。
-fn shows_below_border(style: &Style) -> bool {
+pub(super) fn shows_below_border(style: &Style) -> bool {
 	(0..4).any(|side| {
 		let color = style.paint.border_color[side].unwrap_or(style.color());
 
@@ -175,12 +172,18 @@ impl Painter<'_> {
 
 		// 不透明な根の色は、画面全体を塗る色として渡している。
 		if !(is_root && style.paint.background.a >= 1.0) {
-			self.fill(ground, style.paint.background);
+			let clip = (style.paint.backgrounds.as_ref())
+				.map_or(BoxArea::Border, |backgrounds| backgrounds.color_clip());
+			let area = match clip {
+				BoxArea::Border => ground,
+				BoxArea::Padding => inner_shape(style, rect),
+				BoxArea::Content => content_shape(node, style, rect),
+			};
+
+			self.fill(area, style.paint.background);
 		}
 
-		if let Some(gradient) = &style.paint.gradient {
-			self.gradient(style, gradient, shape, ground);
-		}
+		self.backgrounds(node, style, rect, ground);
 
 		self.border(style, shape);
 	}
@@ -193,55 +196,6 @@ impl Painter<'_> {
 
 			self.ring(outer, inner, outline.color);
 		}
-	}
-
-	/// グラデーションの背景を描く。枠線の内側を基準にし、枠線の下では同じ模様を繰り返す。
-	/// 枠線が下を隠すときは、`ground` の中だけを塗る。
-	fn gradient(
-		&mut self,
-		style: &Style,
-		gradient: &Gradient,
-		shape: RoundedRect,
-		ground: RoundedRect,
-	) {
-		let outer = shape.rect;
-		let tile = outer.inset(style.layout.border_insets());
-		let brush = |rect: Rect| match gradient.radial {
-			Some(radial) => radial_brush(gradient, radial, rect),
-			None => linear_brush(gradient, rect),
-		};
-
-		// 不透明な枠線の下は見えないので、繰り返さない。
-		if !shows_below_border(style) || tile.width <= 0.0 || tile.height <= 0.0 {
-			self.commands.push(Command::Fill {
-				shape: ground,
-				brush: brush(tile),
-			});
-			return;
-		}
-
-		self.commands.push(Command::PushClip(shape));
-
-		// 枠線が中身より太ければ、2つ以上並ぶ。
-		let steps = |before: f32, after: f32, size: f32| {
-			let count = |border: f32| (border / size).ceil().min(MAX_TILES) as i32;
-
-			-count(before)..=count(after)
-		};
-		let border = style.layout.border_insets();
-
-		for down in steps(border.top, border.bottom, tile.height) {
-			for across in steps(border.left, border.right, tile.width) {
-				let place = tile.offset(across as f32 * tile.width, down as f32 * tile.height);
-
-				self.commands.push(Command::Fill {
-					shape: place.intersect(&outer).into(),
-					brush: brush(place),
-				});
-			}
-		}
-
-		self.commands.push(Command::PopClip);
 	}
 
 	/// 2つの形の間を塗る。
@@ -349,73 +303,4 @@ fn tint_filter(color: Color) -> Filter {
 	matrix[14] = color.b;
 	matrix[18] = color.a;
 	Filter::Matrix(matrix)
-}
-
-/// 中心から、近いか遠い辺や角までの半径を求める。
-fn radial_brush(gradient: &Gradient, radial: Radial, rect: Rect) -> Brush {
-	let x = radial.at[0].resolve(rect.width);
-	let y = radial.at[1].resolve(rect.height);
-	let pick = |a: f32, b: f32| match radial.farthest {
-		true => a.abs().max(b.abs()),
-		false => a.abs().min(b.abs()),
-	};
-	let (side_x, side_y) = (pick(x, rect.width - x), pick(y, rect.height - y));
-	let (width, height) = match (radial.circle, radial.corner) {
-		(true, true) => {
-			let radius = side_x.hypot(side_y);
-
-			(radius, radius)
-		}
-		(true, false) => {
-			let radius = match radial.farthest {
-				true => side_x.max(side_y),
-				false => side_x.min(side_y),
-			};
-
-			(radius, radius)
-		}
-		// 角を通る楕円は、辺に合わせた楕円と同じ縦横比にする。
-		(false, true) => (
-			side_x * std::f32::consts::SQRT_2,
-			side_y * std::f32::consts::SQRT_2,
-		),
-		(false, false) => (side_x, side_y),
-	};
-
-	// ホストは0から1の位置だけを扱うので、それより外側に色があれば、円の方を広げる。
-	let reach = gradient.stops.last().map_or(1.0, |stop| stop.0.max(1.0));
-
-	Brush::Radial {
-		center: Point {
-			x: rect.x + x,
-			y: rect.y + y,
-		},
-		radii: Size {
-			width: width.max(0.5) * reach,
-			height: height.max(0.5) * reach,
-		},
-		stops: (gradient.stops.iter())
-			.map(|(at, color)| (at / reach, *color))
-			.collect(),
-	}
-}
-
-/// CSSの角度から、グラデーションの始点と終点を求める。
-fn linear_brush(gradient: &Gradient, rect: Rect) -> Brush {
-	let (sin, cos) = gradient.line.angle(rect.width, rect.height).sin_cos();
-	let half = (rect.width * sin.abs() + rect.height * cos.abs()) / 2.0;
-	let center = Point {
-		x: rect.x + rect.width / 2.0,
-		y: rect.y + rect.height / 2.0,
-	};
-	let at = |distance: f32| Point {
-		x: center.x + sin * distance,
-		y: center.y - cos * distance,
-	};
-
-	Brush::Linear {
-		from: at(-half),
-		to: at(half),
-		stops: gradient.stops.clone(),
-	}
 }

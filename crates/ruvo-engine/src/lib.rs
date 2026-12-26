@@ -40,6 +40,7 @@ mod selection;
 mod semantics;
 mod service;
 mod sourcemap;
+mod space;
 mod sticky;
 mod storage;
 mod svg;

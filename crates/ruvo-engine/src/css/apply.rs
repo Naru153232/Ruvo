@@ -39,7 +39,8 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		let source = match &**keyword {
 			"inherit" => Some(cx.parent.clone()),
 			"initial" => Some(Style::default()),
-			"unset" => Some(Style::inherit(cx.parent)),
+			// 戻す先があるときは、ここへ来る前に反映している。
+			"unset" | "revert" | "revert-layer" => Some(Style::inherit(cx.parent)),
 			_ => None,
 		};
 

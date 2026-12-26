@@ -2,13 +2,18 @@
 
 use std::rc::Rc;
 
-use ruvo_platform::{Color, Cursor, Filter, Insets, Point, TextAlign, TextStyle, Transform};
+use ruvo_platform::{
+	Color, Cursor, Decoration, Filter, Insets, LinePlace, LineShape, Point, TabSize, Tabs,
+	TextAlign, TextStyle, Transform,
+};
 
+use super::background::Backgrounds;
 use super::grid::{GridLine, GridStyle};
 use super::motion_lists::MotionLists;
 use super::token::Vars;
 use super::value::Length;
 use crate::motion::mix_matrix;
+use crate::space::{Space, mix_space};
 
 /// 1要素の計算済みのスタイル。
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -79,6 +84,7 @@ pub struct LayoutStyle {
 	pub align_items: Align,
 	/// `None` は親の `align-items` に従う。
 	pub align_self: Option<Align>,
+	pub vertical_align: VerticalAlign,
 	/// 列の中での横の揃え方。Gridの子にだけ効く。
 	pub justify_items: Align,
 	pub justify_self: Option<Align>,
@@ -160,6 +166,8 @@ pub enum Display {
 	Block,
 	Flex,
 	Grid,
+	/// 自分の箱を作らず、子を親に直接並べる。
+	Contents,
 	None,
 }
 
@@ -236,11 +244,74 @@ impl Justify {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Align {
+	/// 書字方向の始まり。`wrap-reverse` でも変わらない。
 	Start,
 	End,
+	/// 並びの始まり。`wrap-reverse` では反対側になる。
+	FlexStart,
+	FlexEnd,
+	/// 揃える要素自身の、書字方向の始まり。
+	SelfStart,
+	SelfEnd,
+	/// 画面の左。横の揃え方だけで使う。
+	Left,
+	/// 画面の右。
+	Right,
 	Center,
 	Stretch,
 	Baseline,
+}
+
+impl Align {
+	/// 横の揃え方の左右を、親の書字方向の始まりか終わりに直す。
+	pub fn across(self, rtl: bool) -> Self {
+		match self {
+			Self::Left if rtl => Self::End,
+			Self::Right if rtl => Self::Start,
+			Self::Left => Self::Start,
+			Self::Right => Self::End,
+			other => other,
+		}
+	}
+
+	/// 並びの始まりを `Start`、終わりを `End` として、寄せる側を表し直す。
+	/// `reverse` は逆向きに並べるか、`turned` は揃える要素の書字方向が親と反対か。
+	/// 左右は、[`Self::across`] で先に直しておく。
+	pub fn along(self, reverse: bool, turned: bool) -> Self {
+		let side = match self {
+			Self::SelfStart if turned => Self::End,
+			Self::SelfEnd if turned => Self::Start,
+			Self::SelfStart => Self::Start,
+			Self::SelfEnd => Self::End,
+			other => other,
+		};
+
+		match side {
+			Self::Start if reverse => Self::End,
+			Self::End if reverse => Self::Start,
+			Self::FlexStart => Self::Start,
+			Self::FlexEnd => Self::End,
+			other => other,
+		}
+	}
+}
+
+/// 行の中での縦の揃え方。`vertical-align`。
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum VerticalAlign {
+	#[default]
+	Baseline,
+	/// 基線から持ち上げる長さ。割合は行の高さが基準。
+	Raise(Length),
+	Sub,
+	Super,
+	Middle,
+	TextTop,
+	TextBottom,
+	/// 行の上端。
+	Top,
+	/// 行の下端。
+	Bottom,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -267,17 +338,23 @@ pub enum Overflow {
 pub struct InheritedStyle {
 	/// 色と字形。`line_height` は `line_height_factor` から求めた値も含む。
 	pub font: TextStyle,
+	/// 文字の色を Oklab で混ぜる書き方で指定したか。
+	pub wide_color: bool,
 	/// 単位のない `line-height`。子は自分の文字の大きさに掛け直す。
 	pub line_height_factor: Option<f32>,
 	pub align: TextAlign,
 	/// `direction: rtl`。flex と grid の子、行の端の向きを左右反対にする。
 	pub rtl: bool,
 	pub white_space: WhiteSpace,
+	/// `tab-size`。OSの文字の大きさの倍率は掛けていない。
+	pub tab_size: TabSize,
+	/// `text-underline-offset`。割合は文字の大きさが基準。`None` はフォントに任せる。
+	pub underline_offset: Option<Length>,
 	pub cursor: Option<Cursor>,
 	pub hidden: bool,
 	pub no_pointer: bool,
-	/// 文字を選べないようにするか。
-	pub no_select: bool,
+	/// `user-select`。`auto` は親の値に、`contain` は `text` に置き換えてある。
+	pub select: UserSelect,
 	pub vars: Vars,
 	pub scale: TextScale,
 	/// OSの文字サイズの倍率の上限。`None` は上限なし。0 は設定を反映せず、常に 1 倍。
@@ -322,10 +399,12 @@ impl PartialEq for InheritedStyle {
 	fn eq(&self, other: &Self) -> bool {
 		self.has_same_shape(other)
 			&& self.font.color == other.font.color
+			&& self.wide_color == other.wide_color
+			&& self.underline_offset == other.underline_offset
 			&& self.cursor == other.cursor
 			&& self.hidden == other.hidden
 			&& self.no_pointer == other.no_pointer
-			&& self.no_select == other.no_select
+			&& self.select == other.select
 			&& self.caret_color == other.caret_color
 			&& self.placeholder_color == other.placeholder_color
 			&& (Rc::ptr_eq(&self.vars, &other.vars) || self.vars == other.vars)
@@ -342,11 +421,15 @@ impl InheritedStyle {
 			align,
 			rtl,
 			white_space,
+			tab_size,
 			scale,
+			// 線の値は `decorations` に含む。
+			underline_offset: _,
 			cursor: _,
 			hidden: _,
 			no_pointer: _,
-			no_select: _,
+			select: _,
+			wide_color: _,
 			vars: _,
 			max_scale,
 			selection_color,
@@ -361,14 +444,14 @@ impl InheritedStyle {
 			line_height,
 			letter_spacing,
 			color: _,
-			underline,
-			strikethrough,
+			decorations,
 		} = font;
 
 		*line_height_factor == other.line_height_factor
 			&& *align == other.align
 			&& *rtl == other.rtl
 			&& *white_space == other.white_space
+			&& *tab_size == other.tab_size
 			&& *scale == other.scale
 			&& *max_scale == other.max_scale
 			// 段落は、部分ごとの選択の色を作るときに持つ。
@@ -379,8 +462,7 @@ impl InheritedStyle {
 			&& *italic == other.font.italic
 			&& *line_height == other.font.line_height
 			&& *letter_spacing == other.font.letter_spacing
-			&& *underline == other.font.underline
-			&& *strikethrough == other.font.strikethrough
+			&& *decorations == other.font.decorations
 	}
 
 	/// 実際に描く文字の色を返す。隠した文字は、場所を残すために透明にする。
@@ -392,23 +474,55 @@ impl InheritedStyle {
 		}
 	}
 
-	/// OSの設定を掛けた、実際に並べる文字の書式を返す。
-	pub fn scaled_font(&self) -> TextStyle {
+	/// OSの設定と上限から、実際に掛ける倍率を返す。
+	fn factor(&self) -> f32 {
 		let scale = self.scale.factor();
-		let scale = match self.max_scale {
+
+		match self.max_scale {
 			// 1 未満の OS の設定も反映しない。
 			Some(0.0) => 1.0,
 			Some(max) => scale.min(max),
 			None => scale,
-		};
+		}
+	}
+
+	/// この書式で始まる段落の、タブの揃え方を返す。
+	pub fn tabs(&self) -> Tabs {
+		Tabs {
+			size: match self.tab_size {
+				TabSize::Length(length) => TabSize::Length(length * self.factor()),
+				size => size,
+			},
+			style: Some(self.scaled_font()),
+		}
+	}
+
+	/// OSの設定を掛けた、実際に並べる文字の書式を返す。
+	pub fn scaled_font(&self) -> TextStyle {
+		let scale = self.factor();
 		let mut font = self.font.clone();
 
 		font.size *= scale;
 		font.letter_spacing *= scale;
 		font.line_height = font.line_height.map(|height| height * scale);
 
+		for line in &mut font.decorations {
+			line.thickness = line.thickness.map(|length| length * scale);
+			line.offset = line.offset.map(|length| length * scale);
+		}
+
 		font
 	}
+}
+
+/// 文字の選び方。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum UserSelect {
+	#[default]
+	Text,
+	None,
+	/// 一部だけは選べず、要素の文字をまとめて選ぶ。
+	All,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -424,15 +538,17 @@ pub enum WhiteSpace {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PaintStyle {
 	pub background: Color,
-	pub gradient: Option<Gradient>,
-	/// `background-image: url()` の指定先。
-	pub background_url: Option<Rc<str>>,
+	/// 背景の画像とグラデーション。すべて初期値なら `None`。
+	pub backgrounds: Option<Rc<Backgrounds>>,
 	pub filter: Vec<Filter>,
 	pub backdrop_filter: Vec<Filter>,
 	/// 上、右、下、左の枠線の色。`None` は文字の色。
 	pub border_color: [Option<Color>; 4],
-	/// 左上から時計回り。
-	pub radius: [Length; 4],
+	/// 色を `oklch()` などの Oklab で混ぜる書き方で指定したか。枠線は `border_color` と同じ順。
+	pub wide_background: bool,
+	pub wide_border: [bool; 4],
+	/// 左上から時計回りの、横と縦の半径。
+	pub radius: [[Length; 2]; 4],
 	pub shadows: Vec<Shadow>,
 	pub outline: Option<Outline>,
 	/// 書かれた輪郭の値。描く値の `outline` はここから求める。
@@ -440,6 +556,10 @@ pub struct PaintStyle {
 	pub outline_offset: f32,
 	/// `None` は文字の色。
 	pub outline_color: Option<Color>,
+	/// この要素が文字に引く線。描く値の `decorations` はここから求める。
+	pub text_line: TextLine,
+	/// `user-select: contain`。中から始めた選択を、外へ広げない。
+	pub contains_selection: bool,
 	pub opacity: f32,
 	pub transform: Vec<TransformOp>,
 	/// `translate`、`rotate`、`scale`。`none` は空、指定があれば1つだけ入る。この順で `transform` の外側に掛かる。
@@ -447,6 +567,16 @@ pub struct PaintStyle {
 	pub rotate: Vec<TransformOp>,
 	pub scale: Vec<TransformOp>,
 	pub origin: [Length; 2],
+	/// `transform-origin` の奥行き。
+	pub origin_depth: f32,
+	/// 子を見る視点までの距離。`None` は遠近を付けない。
+	pub perspective: Option<f32>,
+	/// 子を見る視点の位置。
+	pub perspective_origin: [Length; 2],
+	/// `transform-style: preserve-3d`。子を同じ空間に置く。
+	pub keeps_depth: bool,
+	/// `backface-visibility: hidden`。
+	pub hides_back: bool,
 	/// `None` は `auto`。
 	pub z_index: Option<i32>,
 	/// 祖先に関係なく、すべての要素の手前に出すか。SDK の重ねる部品だけが使う。
@@ -459,51 +589,30 @@ pub struct PaintStyle {
 	pub tint_color: Option<Color>,
 }
 
-/// グラデーション。
-#[derive(Debug, Clone, PartialEq)]
-pub struct Gradient {
-	pub line: GradientLine,
-	/// `radial-gradient()` の形と中心。`None` は線形。
-	pub radial: Option<Radial>,
-	/// 位置は0からの昇順。円形では1より後にもなる。
-	pub stops: Vec<(f32, Color)>,
+/// `text-decoration` の値。
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TextLine {
+	/// 下線、上の線、取り消し線を引くか。
+	pub places: [bool; 3],
+	pub shape: LineShape,
+	/// `None` は文字の色。
+	pub color: Option<Color>,
+	/// 割合は文字の大きさが基準。`None` はフォントに任せる。
+	pub thickness: Option<Length>,
+	/// 文字の `decorations` の先頭にある、親から受け継いだ線の数。
+	pub inherited: usize,
 }
 
-/// 線形グラデーションの向き。
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum GradientLine {
-	/// 上向きを0とする時計回りの角度(ラジアン)。
-	Angle(f32),
-	/// 向かう先の角。角度は枠の縦横比で変わる。
-	Corner { right: bool, bottom: bool },
-}
-
-impl GradientLine {
-	/// 枠の大きさが決まったときの角度を返す。
-	pub fn angle(self, width: f32, height: f32) -> f32 {
-		match self {
-			Self::Angle(angle) => angle,
-			// 中間の色の線が、隣り合う2つの角を通る向きにする。
-			Self::Corner { right, bottom } => {
-				let across = if right { height } else { -height };
-				let up = if bottom { -width } else { width };
-
-				across.atan2(up)
-			}
-		}
+impl PaintStyle {
+	/// 文中の要素が、文字の他に描くものを持つかを返す。
+	pub fn has_box(&self, layout: &LayoutStyle) -> bool {
+		self.background.a > 0.0
+			|| self.has_background_image()
+			|| self.outline.is_some()
+			|| !self.shadows.is_empty()
+			|| !self.backdrop_filter.is_empty()
+			|| layout.border.iter().any(|width| *width > 0.0)
 	}
-}
-
-/// 円形グラデーションの形。
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Radial {
-	pub circle: bool,
-	/// 半径を遠い辺や角に合わせるか。`false` は近い方。
-	pub farthest: bool,
-	/// 半径を角に合わせるか。`false` は辺。
-	pub corner: bool,
-	/// 枠の左上からの中心の位置。
-	pub at: [Length; 2],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -513,6 +622,8 @@ pub struct Shadow {
 	pub blur: f32,
 	pub spread: f32,
 	pub color: Color,
+	/// 色を Oklab で混ぜる書き方で指定したか。
+	pub wide: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -524,11 +635,18 @@ pub struct Outline {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TransformOp {
-	Translate(Length, Length),
-	Scale(f32, f32),
+	/// 横、縦、奥行きの順。
+	Translate(Length, Length, f32),
+	Scale(f32, f32, f32),
+	/// 画面の中での回転。
 	Rotate(f32),
+	/// 軸のまわりの回転。
+	Turn([f32; 3], f32),
 	Skew(f32, f32),
 	Matrix(Transform),
+	Space(Space),
+	/// 視点までの距離の逆数。
+	Perspective(f32),
 	/// 種類の違う変形の間。大きさが決まってから、行列を分けて混ぜる。
 	Mix(Rc<TransformMix>),
 }
@@ -645,6 +763,7 @@ impl Default for LayoutStyle {
 			align_content: Justify::Stretch,
 			align_items: Align::Stretch,
 			align_self: None,
+			vertical_align: VerticalAlign::Baseline,
 			justify_items: Align::Stretch,
 			justify_self: None,
 			grid: None,
@@ -684,23 +803,31 @@ impl Default for PaintStyle {
 	fn default() -> Self {
 		Self {
 			background: Color::TRANSPARENT,
-			gradient: None,
-			background_url: None,
+			backgrounds: None,
 			filter: Vec::new(),
 			backdrop_filter: Vec::new(),
 			border_color: [None; 4],
-			radius: [Length::ZERO; 4],
+			wide_background: false,
+			wide_border: [false; 4],
+			radius: [[Length::ZERO; 2]; 4],
 			shadows: Vec::new(),
 			outline: None,
 			outline_line: Line::default(),
 			outline_offset: 0.0,
 			outline_color: None,
+			text_line: TextLine::default(),
+			contains_selection: false,
 			opacity: 1.0,
 			transform: Vec::new(),
 			translate: Vec::new(),
 			rotate: Vec::new(),
 			scale: Vec::new(),
 			origin: [Length::percent(0.5); 2],
+			origin_depth: 0.0,
+			perspective: None,
+			perspective_origin: [Length::percent(0.5); 2],
+			keeps_depth: false,
+			hides_back: false,
 			z_index: None,
 			top_layer: false,
 			ellipsis: false,
@@ -717,7 +844,13 @@ impl Style {
 		Self {
 			layout: LayoutStyle::default(),
 			text: parent.text.clone(),
-			paint: PaintStyle::default(),
+			paint: PaintStyle {
+				text_line: TextLine {
+					inherited: parent.text.font.decorations.len(),
+					..TextLine::default()
+				},
+				..PaintStyle::default()
+			},
 			motion: Motion::default(),
 		}
 	}
@@ -725,6 +858,48 @@ impl Style {
 	/// 文字の色を返す。
 	pub fn color(&self) -> Color {
 		self.text.font.color
+	}
+
+	/// 親から受け継いだ線の後に、この要素の線を並べ直す。線は、引いた要素の文字の色と大きさに従う。
+	pub(super) fn update_decorations(&mut self) {
+		let line = self.paint.text_line;
+		let size = self.text.font.size;
+		let places = [LinePlace::Under, LinePlace::Over, LinePlace::Through];
+		let offset = self.text.underline_offset;
+		let own = places.into_iter().zip(line.places);
+		let own = own.filter(|(_, used)| *used).map(|(place, _)| Decoration {
+			place,
+			shape: line.shape,
+			color: line.color,
+			thickness: line.thickness.map(|length| length.resolve(size)),
+			offset: offset.map(|length| length.resolve(size)),
+		});
+		let decorations = &mut self.text.font.decorations;
+
+		decorations.truncate(line.inherited);
+		decorations.extend(own);
+	}
+
+	/// 親の線を受け継ぐ形を決める。行に並べる箱と、並びから外した要素は受け継がない。
+	pub(super) fn settle_decorations(&mut self, parent: &Self) {
+		let layout = &self.layout;
+		let color = self.text.font.color;
+		let inherits = layout.outer != Outer::InlineBox && !layout.is_out_of_flow();
+
+		if !inherits {
+			self.text.font.decorations.clear();
+			self.paint.text_line.inherited = 0;
+		}
+
+		if parent.color() != color {
+			let inherited = self.paint.text_line.inherited;
+
+			for line in &mut self.text.font.decorations[..inherited] {
+				line.color.get_or_insert(parent.color());
+			}
+		}
+
+		self.update_decorations();
 	}
 
 	/// 書かれた値から、描く輪郭を求め直す。
@@ -791,23 +966,50 @@ impl LayoutStyle {
 }
 
 impl TransformOp {
-	/// 要素の大きさから行列を求める。
-	pub fn matrix(&self, width: f32, height: f32) -> Transform {
-		match self {
-			Self::Translate(x, y) => Transform::translate(x.resolve(width), y.resolve(height)),
-			Self::Scale(x, y) => Transform::scale(*x, *y),
+	/// 平面の中だけの変形なら、要素の大きさから行列を求める。奥行きがあれば `None`。
+	fn flat(&self, width: f32, height: f32) -> Option<Transform> {
+		Some(match self {
+			Self::Translate(x, y, 0.0) => Transform::translate(x.resolve(width), y.resolve(height)),
+			Self::Scale(x, y, 1.0) => Transform::scale(*x, *y),
 			Self::Rotate(angle) => Transform::rotate(*angle),
 			Self::Skew(x, y) => Transform([1.0, y.tan(), x.tan(), 1.0, 0.0, 0.0]),
 			Self::Matrix(matrix) => *matrix,
 			Self::Mix(mix) => {
 				let whole = |ops: &[Self]| {
-					ops.iter().fold(Transform::IDENTITY, |total, op| {
-						total.then_inner(&op.matrix(width, height))
+					ops.iter().try_fold(Transform::IDENTITY, |total, op| {
+						Some(total.then_inner(&op.flat(width, height)?))
 					})
 				};
 
-				mix_matrix(&whole(&mix.from), &whole(&mix.to), mix.at)
+				mix_matrix(&whole(&mix.from)?, &whole(&mix.to)?, mix.at)
 			}
+			_ => return None,
+		})
+	}
+
+	/// 要素の大きさから、奥行きのある行列を求める。
+	fn space(&self, width: f32, height: f32) -> Space {
+		if let Some(flat) = self.flat(width, height) {
+			return flat.into();
+		}
+
+		match self {
+			Self::Translate(x, y, z) => Space::translate(x.resolve(width), y.resolve(height), *z),
+			Self::Scale(x, y, z) => Space::scale(*x, *y, *z),
+			Self::Turn(axis, angle) => Space::rotate(*axis, *angle),
+			Self::Space(space) => *space,
+			Self::Perspective(strength) => Space::perspective(*strength),
+			Self::Mix(mix) => {
+				let whole = |ops: &[Self]| {
+					ops.iter().fold(Space::IDENTITY, |total, op| {
+						total.then_inner(&op.space(width, height))
+					})
+				};
+
+				mix_space(&whole(&mix.from), &whole(&mix.to), mix.at)
+			}
+			// 平面の中だけの変形は、上で返している。
+			Self::Rotate(_) | Self::Skew(..) | Self::Matrix(_) => Space::IDENTITY,
 		}
 	}
 }
@@ -827,22 +1029,42 @@ impl PaintStyle {
 
 	/// 中の `position: fixed` を、画面でなくこの要素に固定するかを返す。
 	pub fn holds_fixed(&self) -> bool {
-		self.has_transform() || !self.filter.is_empty() || !self.backdrop_filter.is_empty()
+		self.has_transform()
+			|| !self.filter.is_empty()
+			|| !self.backdrop_filter.is_empty()
+			|| self.perspective.is_some()
+			|| self.keeps_depth
 	}
 
-	/// 大きさが決まった要素の変形を、要素の左上を原点とする座標で返す。
-	pub fn transform_matrix(&self, width: f32, height: f32) -> Transform {
+	/// 平面の中だけの変形なら、要素の左上を原点とする座標で返す。奥行きがあれば `None`。
+	pub fn flat_matrix(&self, width: f32, height: f32) -> Option<Transform> {
 		let origin = Point {
 			x: self.origin[0].resolve(width),
 			y: self.origin[1].resolve(height),
 		};
 		let start = Transform::translate(origin.x, origin.y);
+		let whole = self.transforms().try_fold(start, |total, op| {
+			Some(total.then_inner(&op.flat(width, height)?))
+		})?;
 
-		self.transforms()
-			.fold(start, |total, op| {
-				total.then_inner(&op.matrix(width, height))
+		Some(whole.then_inner(&Transform::translate(-origin.x, -origin.y)))
+	}
+
+	/// 大きさが決まった要素の変形を、要素の左上を原点とする空間で返す。
+	pub fn space(&self, width: f32, height: f32) -> Space {
+		if let Some(flat) = self.flat_matrix(width, height) {
+			return flat.into();
+		}
+
+		(self.transforms())
+			.fold(Space::IDENTITY, |total, op| {
+				total.then_inner(&op.space(width, height))
 			})
-			.then_inner(&Transform::translate(-origin.x, -origin.y))
+			.around(
+				self.origin[0].resolve(width),
+				self.origin[1].resolve(height),
+				self.origin_depth,
+			)
 	}
 }
 

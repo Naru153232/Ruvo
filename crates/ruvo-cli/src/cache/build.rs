@@ -58,6 +58,8 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 			motion: requested.motion,
 			system: requested.system,
 			background: requested.background,
+			contacts: requested.contacts,
+			calendar: requested.calendar,
 			..Default::default()
 		},
 		_ => Default::default(),

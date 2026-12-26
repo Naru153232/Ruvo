@@ -10,8 +10,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use ruvo_platform::{
-	DeviceError, HTTP_URL_BYTES, HttpRequest, ImageId, JsEngine, LogLevel, NodeId, Platform,
-	ServiceReply, ServiceRequest, TextSystem,
+	DeviceError, HTTP_URL_BYTES, HttpRequest, ImageId, JsEngine, LogLevel, Platform, ServiceReply,
+	ServiceRequest, TextSystem,
 };
 
 use crate::engine::Engine;
@@ -131,7 +131,7 @@ impl RemoteImages {
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 残した中身があればすぐに展開し、なければ取得を頼む。
-	pub(crate) fn load_remote_image(&mut self, node: NodeId, id: u64, url: &str) {
+	pub(crate) fn load_remote_image(&mut self, id: u64, url: &str) {
 		if url.len() > HTTP_URL_BYTES {
 			self.log(LogLevel::Error, "Cannot load the image: URL too long");
 			return self.image_result(id, None);
@@ -150,8 +150,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.remote_image_failed(url, "This format is not supported");
 			self.image_result(id, None);
 		}
-
-		self.tree.mark_layout(node);
 	}
 
 	/// 空きがある間、順番待ちの取得を始める。

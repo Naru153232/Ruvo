@@ -186,7 +186,9 @@ impl Fonts {
 			| Command::PushFilter(_)
 			| Command::PopFilter
 			| Command::PushTransform(_)
-			| Command::PopTransform => return Area::default(),
+			| Command::PopTransform
+			| Command::PushProjection { .. }
+			| Command::PopProjection => return Area::default(),
 		};
 
 		cover(shape, transform, EDGE, limit)

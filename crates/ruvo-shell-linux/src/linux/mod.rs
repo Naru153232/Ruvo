@@ -25,6 +25,14 @@ mod requests;
 mod screen;
 mod settings;
 mod status;
+#[cfg(feature = "media")]
+mod video;
+#[cfg(feature = "media")]
+mod video_gst;
+#[cfg(feature = "video")]
+mod video_picture;
+#[cfg(feature = "media")]
+mod video_pipeline;
 
 use std::process::ExitCode;
 

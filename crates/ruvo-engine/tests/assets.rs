@@ -219,6 +219,7 @@ fn svg_part_styles_become_attributes() {
 			"",
 			"\"matrix(2 0 0 2 -10 -5)\"",
 		),
+		("transform:scale3d(2,3,4)", "", "\"matrix(2 0 0 3 0 0)\""),
 	] {
 		let ops = svg_ops(&format!(
 			"['prop',2,'viewBox','0 0 24 24'],['prop',3,'transform','{given}'],['prop',3,'style','{style}'],"
@@ -230,7 +231,7 @@ fn svg_part_styles_become_attributes() {
 		assert_eq!(app.record.borrow().logs, [""; 0], "{style}");
 	}
 
-	let style = "transform:rotate3d(1,1,1,4deg);transform-box:fill-box;fill:nothing";
+	let style = "transform:rotate3d(1,1,4deg);transform-box:fill-box;fill:nothing";
 	let app = App::with_ops(&svg_ops(&format!("['prop',3,'style','{style}'],")), "");
 
 	assert_eq!(app.record.borrow().logs.len(), 3);

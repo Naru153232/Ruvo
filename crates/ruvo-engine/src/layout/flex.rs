@@ -9,8 +9,15 @@ use ruvo_platform::{NodeId, Rect, TextAlign};
 use super::intrinsic::Fit;
 use super::{Constraint, Edges, Item, Layouter, Output, Pass, outer_size, ratio_width};
 
-use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Outer, Style, Wrap};
+use crate::css::style::{
+	Align, Direction, Display, Justify, LayoutStyle, Outer, Style, VerticalAlign, Wrap,
+};
 use crate::overflow::Bounds;
+
+/// `vertical-align: sub` で下げる、親の文字の大きさに対する割合。ブラウザと同じ値。
+const SUB_SHIFT: f32 = 0.2;
+/// `vertical-align: super` で上げる割合。
+const SUPER_SHIFT: f32 = 1.0 / 3.0;
 
 /// 並べ方。長さは主軸(並べる向き)と交差軸で表す。
 struct Flow {
@@ -167,11 +174,23 @@ impl Flow {
 	}
 
 	/// 子の、交差軸の揃え方を返す。
-	fn child_align(&self, style: &LayoutStyle) -> Align {
+	/// 行に並べる箱は、`vertical-align` で決める。
+	fn child_align(&self, style: &LayoutStyle, rtl: bool) -> Align {
+		if self.lines {
+			return match style.vertical_align {
+				VerticalAlign::Top => Align::Start,
+				VerticalAlign::Bottom => Align::End,
+				_ => Align::Baseline,
+			};
+		}
+
 		// ブロックの子には `align-self` が効かない。
 		let own = style.align_self.filter(|_| !self.block);
 
-		match own.unwrap_or(self.align_items) {
+		let align = own.unwrap_or(self.align_items);
+		let turned = !self.row && rtl != self.rtl;
+
+		match align.along(self.wrap == Wrap::WrapReverse, turned) {
 			// 縦に並べる子の基線はそろえられないので、先頭に寄せる。
 			Align::Baseline if !self.row => Align::Start,
 			align => align,
@@ -296,7 +315,7 @@ impl Layouter<'_> {
 		let mut children = Vec::new();
 
 		for item in self.items(id).iter() {
-			let (style, ratio) = match item {
+			let (style, ratio, rtl) = match item {
 				Item::Node(child) => {
 					let style = self.style(*child);
 
@@ -304,13 +323,15 @@ impl Layouter<'_> {
 						continue;
 					}
 
-					(style.layout.clone(), self.aspect_ratio(*child, &style))
+					let ratio = self.aspect_ratio(*child, &style);
+
+					(style.layout.clone(), ratio, style.text.rtl)
 				}
 				// 段落は、`min-width: auto` の要素と同じに扱う。
-				Item::Run(_) => (LayoutStyle::default(), None),
+				Item::Run(_) => (LayoutStyle::default(), None, flow.rtl),
 			};
 
-			children.push(self.prepare_child(id, *item, style, ratio, flow));
+			children.push(self.prepare_child(id, *item, (style, ratio, rtl), flow));
 		}
 
 		// ブロックの子には `order` が効かない。
@@ -326,8 +347,7 @@ impl Layouter<'_> {
 		&mut self,
 		id: NodeId,
 		item: Item,
-		style: LayoutStyle,
-		ratio: Option<f32>,
+		(style, ratio, rtl): (LayoutStyle, Option<f32>, bool),
 		flow: &Flow,
 	) -> Child {
 		let [main_margin, cross_margin] = flow.margins(&style);
@@ -343,7 +363,7 @@ impl Layouter<'_> {
 		];
 		let (main, cross) = (flow.main(), 1 - flow.main());
 		let fixed_cross = sizes[cross].map(|size| limit(size, limits[cross]));
-		let align = flow.child_align(&style);
+		let align = flow.child_align(&style, rtl);
 		// 親の高さが決まっていて、いっぱいに伸びる子の高さは、先に決まる。
 		let stretched = (flow.row && flow.wrap == Wrap::NoWrap && align == Align::Stretch)
 			.then(|| {
@@ -592,6 +612,55 @@ impl Layouter<'_> {
 			if flow.row {
 				child.cross = output.height;
 			}
+
+			if flow.lines {
+				child.baseline = self.raised_baseline(id, child);
+			}
+
+			// 裏返した向きでは、下端からの距離で基線をそろえる。
+			if flow.row && flow.wrap == Wrap::WrapReverse {
+				child.baseline = child.cross - child.baseline;
+			}
+		}
+	}
+
+	/// 行に並べる箱の、行の基線にそろえる位置を、`vertical-align` に合わせて上端からの距離で返す。
+	fn raised_baseline(&mut self, id: NodeId, child: &Child) -> f32 {
+		let font = self.style(id).text.scaled_font();
+		let above = child.cross_margin[0].unwrap_or(0.0);
+
+		match child.style.vertical_align {
+			VerticalAlign::Baseline | VerticalAlign::Top | VerticalAlign::Bottom => child.baseline,
+			VerticalAlign::Sub => child.baseline - font.size * SUB_SHIFT,
+			VerticalAlign::Super => child.baseline + font.size * SUPER_SHIFT,
+			VerticalAlign::Raise(length) => {
+				let line = match (child.item, length.has_percent()) {
+					(Item::Node(node), true) => {
+						let style = self.style(node);
+
+						self.line_height(&style)
+					}
+					_ => 0.0,
+				};
+
+				child.baseline + length.resolve(line)
+			}
+			// 小文字の高さは、文字の大きさの半分とみなす。
+			VerticalAlign::Middle => (child.outer_cross() + font.size * 0.5) / 2.0 - above,
+			align @ (VerticalAlign::TextTop | VerticalAlign::TextBottom) => {
+				let mut style = (*self.style(id)).clone();
+
+				style.text.font.line_height = None;
+
+				let paragraph = crate::edit::paragraph("x", &style, false);
+				let layout = self.text.layout(&paragraph, None);
+				let (ascent, height) = (layout.baseline(), layout.size().height);
+
+				match align {
+					VerticalAlign::TextTop => ascent - above,
+					_ => child.outer_cross() - (height - ascent) - above,
+				}
+			}
 		}
 	}
 
@@ -765,9 +834,13 @@ impl Layouter<'_> {
 			(None, Some(_)) => free.max(0.0),
 			(Some(_), None) => start,
 			_ => match child.align {
-				Align::Start | Align::Stretch => start,
-				Align::End => start + free,
 				Align::Center => start + free / 2.0,
+				Align::End | Align::FlexEnd | Align::SelfEnd | Align::Right => start + free,
+				Align::Start
+				| Align::FlexStart
+				| Align::SelfStart
+				| Align::Left
+				| Align::Stretch => start,
 				Align::Baseline => line.baseline - child.baseline,
 			},
 		};

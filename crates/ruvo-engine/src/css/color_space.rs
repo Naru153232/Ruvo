@@ -43,6 +43,15 @@ pub(super) fn oklab_mixed(token: &Tok) -> Option<Color> {
 	}
 }
 
+/// 2つの色を Oklab で混ぜ、sRGB の範囲に収める。
+pub(crate) fn mix_oklab(from: Color, to: Color, t: f32) -> Color {
+	// 不透明度を掛けてから混ぜる計算は、座標の種類によらず同じ。
+	let mixed = mix_color(to_oklab(from), to_oklab(to), t);
+	let [r, g, b] = oklab(mixed.r, mixed.g, mixed.b);
+
+	limited(Color::rgba(r, g, b, mixed.a))
+}
+
 /// Oklabで混ぜた色を間に加える。描画側はsRGBで混ぜるので、細かく分けて近づける。
 ///
 /// `stops` の色は、sRGBの範囲の外でもよい。
@@ -51,8 +60,6 @@ pub(super) fn oklab_stops(stops: &[(f32, Color)]) -> Vec<(f32, Color)> {
 
 	for pair in stops.windows(2) {
 		let [(start, from), (end, to)] = [pair[0], pair[1]];
-		let (first, last) = (to_oklab(from), to_oklab(to));
-
 		out.push((start, limited(from)));
 
 		if end <= start {
@@ -61,14 +68,8 @@ pub(super) fn oklab_stops(stops: &[(f32, Color)]) -> Vec<(f32, Color)> {
 
 		for step in 1..STEPS {
 			let t = f32::from(step) / f32::from(STEPS);
-			// 不透明度を掛けてから混ぜる計算は、座標の種類によらず同じ。
-			let mixed = mix_color(first, last, t);
-			let [r, g, b] = oklab(mixed.r, mixed.g, mixed.b);
 
-			out.push((
-				start + (end - start) * t,
-				limited(Color::rgba(r, g, b, mixed.a)),
-			));
+			out.push((start + (end - start) * t, mix_oklab(from, to, t)));
 		}
 	}
 

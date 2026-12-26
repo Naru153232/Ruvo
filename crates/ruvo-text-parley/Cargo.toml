@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 ruvo-platform.workspace = true
 parley = "0.14"
+unicode-linebreak = "0.1"
 
 # ウィンドウのイベントループを持たないヘッドレスでも一時オブジェクトを解放する。
 [target.'cfg(target_vendor = "apple")'.dependencies]

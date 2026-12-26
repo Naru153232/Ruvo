@@ -12,7 +12,9 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSValue};
 use objc2_ui_kit::{
 	NSValueUIGeometryExtensions, UIAccessibilityDarkerSystemColorsEnabled,
 	UIAccessibilityDarkerSystemColorsStatusDidChangeNotification,
-	UIAccessibilityIsReduceMotionEnabled, UIAccessibilityReduceMotionStatusDidChangeNotification,
+	UIAccessibilityIsReduceMotionEnabled, UIAccessibilityIsReduceTransparencyEnabled,
+	UIAccessibilityReduceMotionStatusDidChangeNotification,
+	UIAccessibilityReduceTransparencyStatusDidChangeNotification,
 	UIContentSizeCategoryDidChangeNotification, UICoordinateSpace, UIFontMetrics,
 	UIKeyboardFrameEndUserInfoKey, UIKeyboardWillChangeFrameNotification, UITraitEnvironment,
 	UIUserInterfaceStyle,
@@ -39,6 +41,7 @@ impl RootController {
 
 			for name in [
 				UIAccessibilityReduceMotionStatusDidChangeNotification,
+				UIAccessibilityReduceTransparencyStatusDidChangeNotification,
 				UIAccessibilityDarkerSystemColorsStatusDidChangeNotification,
 				UIContentSizeCategoryDidChangeNotification,
 			] {
@@ -105,6 +108,8 @@ impl RootController {
 			reduced_motion: UIAccessibilityIsReduceMotionEnabled(),
 			font_scale: font_scale(),
 			high_contrast: UIAccessibilityDarkerSystemColorsEnabled(),
+			reduced_transparency: UIAccessibilityIsReduceTransparencyEnabled(),
+			touch: true,
 			// 折り目の位置を知らせる公開 API はない。
 			fold: None,
 		})

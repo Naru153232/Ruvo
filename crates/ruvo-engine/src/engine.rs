@@ -902,6 +902,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.log(LogLevel::Warn, &warning);
 		}
 
+		self.sync_pictures();
+
 		for (image, source) in std::mem::take(&mut self.tree.released_images) {
 			self.remote_images
 				.release(&mut self.platform, &source, image);
@@ -1064,7 +1066,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// `@container` の結果を反映する。コンテナの大きさが変わった子孫を計算し直し、配置し直す。
 	/// 条件が互いに大きさを変え続けても止まるように、回数を限る。
 	fn apply_containers(&mut self, now: Time) {
-		if !self.styles.has_containers {
+		if !self.styles.has_containers && !self.tree.has_container_units {
 			return;
 		}
 

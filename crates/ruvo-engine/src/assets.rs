@@ -1,7 +1,7 @@
 //! アプリの画像とフォントを受け取り、画像の読み込みをホストに頼む。
 
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -10,7 +10,7 @@ use ruvo_protocol::{ASSET_PREFIX, Asset};
 
 use crate::engine::Engine;
 use crate::svg;
-use crate::tree::ImageState;
+use crate::tree::{ImageOwner, ImageState};
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 届いたファイルを反映する。中身が変わった画像は読み直す。
@@ -86,6 +86,73 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		for node in users.collect::<Vec<_>>() {
 			self.start_image(node, Some(source));
 		}
+
+		if let Some(old) = self.tree.pictures.remove(source) {
+			self.tree.release_image(old);
+			self.start_picture(source.into());
+		}
+	}
+
+	/// 背景で使う画像を、いま使う指定先に合わせる。使わなくなった画像は手放す。
+	pub(crate) fn sync_pictures(&mut self) {
+		if !std::mem::take(&mut self.tree.stale_pictures) {
+			return;
+		}
+
+		let used: BTreeSet<Rc<str>> = (self.tree.nodes.values())
+			.flat_map(|node| node.style.paint.background_urls().cloned())
+			.collect();
+		let unused: Vec<_> = self
+			.tree
+			.pictures
+			.keys()
+			.filter(|url| !used.contains(*url))
+			.cloned()
+			.collect();
+
+		for url in unused {
+			if let Some(image) = self.tree.pictures.remove(&url) {
+				self.tree.release_image(image);
+			}
+		}
+
+		for url in used {
+			if !self.tree.pictures.contains_key(&url) {
+				self.start_picture(url);
+			}
+		}
+	}
+
+	/// 背景で使う画像の読み込みをホストに頼む。
+	fn start_picture(&mut self, url: Rc<str>) {
+		let image = ImageState::new(self.next_image, &url);
+		let id = image.id;
+
+		self.next_image += 1;
+		self.tree.pictures.insert(url.clone(), image);
+		self.tree
+			.image_owners
+			.insert(id, ImageOwner::Background(url.clone()));
+		self.fetch_image(id, &url);
+		self.dirty = true;
+	}
+
+	/// 読み込みの番号から、画像と、それを持つ要素を返す。背景の画像は、要素を持たない。
+	fn image_mut(&mut self, id: u64) -> Option<(Option<NodeId>, &mut ImageState)> {
+		match self.tree.image_owners.get(&id)? {
+			ImageOwner::Background(url) => Some((None, self.tree.pictures.get_mut(url)?)),
+			ImageOwner::Node(node) => {
+				let image = self
+					.tree
+					.nodes
+					.get_mut(node)?
+					.element_mut()?
+					.image
+					.as_mut()?;
+
+				Some((Some(*node), image))
+			}
+		}
 	}
 
 	/// `src` が変わったときに読み込む。同じ値なら何もしない。
@@ -107,16 +174,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let old = element.image.take();
 		let id = self.next_image;
 
-		element.image = source.map(|source| ImageState {
-			id,
-			source: source.to_owned(),
-			size: None,
-			vector: None,
-			shown: None,
-			frame: None,
-			keeps_ratio: false,
-			title: None,
-		});
+		element.image = source.map(|source| ImageState::new(id, source));
 
 		if let Some(old) = old {
 			self.tree.release_image(old);
@@ -127,8 +185,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		self.next_image += 1;
-		self.tree.image_owners.insert(id, node);
+		self.tree.image_owners.insert(id, ImageOwner::Node(node));
+		self.fetch_image(id, source);
+		self.tree.mark_layout(node);
+	}
 
+	/// 画像の中身を探し、展開をホストに頼む。
+	fn fetch_image(&mut self, id: u64, source: &str) {
 		// 期限切れや別の撮影の名前は外部の URL として読み込まない。
 		if source.starts_with("ruvo-photo:") {
 			if let Some(frame) = self.camera.frame(source) {
@@ -141,7 +204,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(asset) = source.strip_prefix(ASSET_PREFIX) else {
 			// 自分で画像を取得できないホストは、通信の窓口で取得してから展開する。
 			if source.starts_with("https://") && self.platform.service_support().network {
-				return self.load_remote_image(node, id, source);
+				return self.load_remote_image(id, source);
 			}
 
 			return self.platform.load_image(id, source);
@@ -149,17 +212,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if is_svg(asset)
 			&& let Some(data) = self.assets.get(asset)
-			&& let Some(element) = self.tree.get_mut(node).and_then(|node| node.element_mut())
-			&& let Some(image) = &mut element.image
 		{
-			image.keeps_ratio = svg::file_keeps_ratio(data);
+			let keeps_ratio = svg::file_keeps_ratio(data);
+
+			if let Some((_, image)) = self.image_mut(id) {
+				image.keeps_ratio = keeps_ratio;
+			}
 		}
 
 		if is_svg(asset)
 			&& let Some(data) = self.assets.get(asset)
 			&& let Some(result) = self.platform.read_svg(data)
 		{
-			return self.show_vector(node, id, asset, result);
+			return self.show_vector(id, asset, result);
 		}
 
 		let problem = match self.assets.get(asset) {
@@ -175,13 +240,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// SVG から作った描画命令を要素に持たせる。描けない部分があれば警告する。
-	fn show_vector(
-		&mut self,
-		node: NodeId,
-		id: u64,
-		asset: &str,
-		result: Result<VectorImage, String>,
-	) {
+	fn show_vector(&mut self, id: u64, asset: &str, result: Result<VectorImage, String>) {
 		let image = match result {
 			Ok(image) => image,
 			Err(error) => {
@@ -199,14 +258,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.log(LogLevel::Warn, &message);
 		}
 
-		let element = self.tree.get_mut(node).and_then(|node| node.element_mut());
-
-		if let Some(state) = element.and_then(|element| element.image.as_mut()) {
+		if let Some((node, state)) = self.image_mut(id) {
 			let size = image.size;
 
 			state.size = Some(size);
 			state.vector = Some(Rc::new(image));
-			self.tree.mark_layout(node);
+			self.mark_image(node);
 			self.image_result(id, Some(size));
 		}
 	}
@@ -217,12 +274,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		id: u64,
 		result: Result<ruvo_platform::Size, String>,
 	) -> bool {
-		let owner = self.tree.image_owners.get(&id).copied().and_then(|node| {
-			let image = self.tree.get_mut(node)?.element_mut()?.image.as_mut()?;
-
-			Some((node, image))
-		});
-		let Some((node, image)) = owner else {
+		let Some((node, image)) = self.image_mut(id) else {
 			self.platform.release_image(id);
 			return true;
 		};
@@ -242,7 +294,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					image.size = Some(size);
 				}
 
-				self.tree.mark_layout(node);
+				self.mark_image(node);
 
 				if let Some(previous) = previous {
 					self.tree.image_owners.remove(&previous);
@@ -271,9 +323,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		true
 	}
 
+	/// 画像が変わったので、要素を配置し直すか、背景を描き直す。
+	fn mark_image(&mut self, node: Option<NodeId>) {
+		match node {
+			Some(node) => self.tree.mark_layout(node),
+			None => self.dirty = true,
+		}
+	}
+
 	/// 読み込みの結果を、次のフレームでアプリに知らせる。コミットの途中で JS を呼ばない。
 	pub(crate) fn image_result(&mut self, id: u64, size: Option<Size>) {
-		self.image_results.push((id, size));
+		// CSS の背景には load と error の通知先がない。
+		if matches!(self.tree.image_owners.get(&id), Some(ImageOwner::Node(_))) {
+			self.image_results.push((id, size));
+		}
+
 		self.dirty = true;
 	}
 
@@ -281,14 +345,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub(crate) fn emit_image_results(&mut self) {
 		for (id, size) in std::mem::take(&mut self.image_results) {
 			// 一つ前の通知を受けた JS が、要素を消したり画像を変えたりすることがある。
-			let owner = self.tree.image_owners.get(&id).copied().and_then(|node| {
-				let image = self.tree.get(node)?.element()?.image.as_ref()?;
-
-				(image.id == id).then_some(node)
-			});
-			let Some(node) = owner else {
+			let Some(&ImageOwner::Node(node)) = self.tree.image_owners.get(&id) else {
 				continue;
 			};
+			let current = self
+				.tree
+				.get(node)
+				.and_then(|value| value.element())
+				.and_then(|element| element.image.as_ref());
+
+			if current.is_none_or(|image| image.id != id) {
+				continue;
+			}
 
 			match size {
 				Some(size) => {

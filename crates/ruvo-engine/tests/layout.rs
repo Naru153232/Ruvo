@@ -569,3 +569,102 @@ fn single_auto_margins_push_away_in_rtl() {
 		assert_eq!(at(root, "margin-right:auto"), 6.0, "{root}");
 	}
 }
+
+/// `wrap-reverse` では、`start` は上のまま、`flex-start` だけが下になることを確認する。
+#[test]
+fn wrap_reverse_flips_only_flex_sides() {
+	let y = |align: &str| {
+		let root = format!("display:flex;flex-wrap:wrap-reverse;align-items:{align}");
+
+		place(&root, &[BOX, "width:50px;height:60px"])[0][1]
+	};
+
+	assert_eq!(y("start"), 0.0);
+	assert_eq!(y("end"), 280.0);
+	assert_eq!(y("flex-start"), 280.0);
+	assert_eq!(y("flex-end"), 0.0);
+	assert_eq!(y("center"), 140.0);
+}
+
+/// `self-start` は、揃える子自身の書字方向に従うことを確認する。
+#[test]
+fn self_sides_follow_the_item_direction() {
+	let x = |align: &str| {
+		let child = format!("{BOX};direction:rtl;align-self:{align}");
+
+		place("display:flex;flex-direction:column", &[&child])[0][0]
+	};
+
+	assert_eq!(x("start"), 0.0);
+	assert_eq!(x("self-start"), 350.0);
+	assert_eq!(x("self-end"), 0.0);
+}
+
+/// 右から左の向きの親で、絶対配置の子の位置を確認する。
+#[test]
+fn absolute_children_follow_the_direction() {
+	let x = |root: &str, child: &str| {
+		let child = format!("position:absolute;{BOX};{child}");
+
+		place(&format!("direction:rtl;{root}"), &[&child])[0][0]
+	};
+
+	assert_eq!(x("display:block", ""), 350.0);
+	assert_eq!(
+		x("display:block;padding-right:10px", "margin-right:5px"),
+		335.0
+	);
+	assert_eq!(x("display:flex", ""), 350.0);
+	assert_eq!(x("display:flex;justify-content:flex-end", ""), 0.0);
+	assert_eq!(
+		x(
+			"display:flex;flex-direction:column;align-items:flex-end",
+			""
+		),
+		0.0
+	);
+	assert_eq!(x("display:block", "left:10px;right:20px"), 330.0);
+	assert_eq!(x("display:block", "left:10px"), 10.0);
+	assert_eq!(x("display:grid;justify-items:left", ""), 0.0);
+}
+
+/// `display: contents` の要素の子を、親の子として並べることを確認する。
+#[test]
+fn contents_disappear_from_the_layout() {
+	let ops = "['create',1,'view'],['prop',1,'class','root'],['root',1],
+		['create',2,'view'],['prop',2,'class','c'],['insert',1,2,null],
+		['create',3,'view'],['prop',3,'class','a'],['insert',2,3,null],
+		['create',4,'view'],['prop',4,'class','a'],['insert',2,4,null],
+		['create',5,'view'],['prop',5,'class','a'],['insert',1,5,null]";
+	let css = ".root{display:flex} .a{background:red;flex:1;height:10px}
+		.c{display:contents;background:blue;padding:20px;opacity:0.5}";
+
+	assert_eq!(
+		App::with_ops(ops, css)
+			.boxes()
+			.iter()
+			.map(|rect| (rect[0], rect[1], rect[2]))
+			.collect::<Vec<_>>(),
+		[(0.0, 0.0, 133.0), (133.0, 0.0, 133.0), (267.0, 0.0, 133.0)]
+	);
+}
+
+/// 行に並べた箱の `vertical-align` を確認する。
+#[test]
+fn inline_boxes_are_aligned_in_the_line() {
+	let y = |align: &str| {
+		let child = format!("display:inline-block;{BOX};vertical-align:{align}");
+
+		place(
+			"display:block",
+			&["display:inline-block;width:10px;height:100px", &child],
+		)[1][1]
+	};
+
+	assert_eq!(y("top"), 0.0);
+	assert_eq!(y("bottom"), 80.0);
+	assert_eq!(y("baseline"), 80.0);
+	assert_eq!(y("30px"), 50.0);
+	// 中央は、基線から小文字の高さの半分だけ上。
+	assert_eq!(y("middle"), 86.0);
+}

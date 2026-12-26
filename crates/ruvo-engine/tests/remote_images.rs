@@ -3,7 +3,7 @@
 mod common;
 
 use common::{App, module};
-use ruvo_platform::{Event, ServiceReply};
+use ruvo_platform::{Command, Event, ServiceReply, Size};
 
 /// 親一つと、それぞれ違う URL の画像を用意する。
 fn images(count: u64) -> String {
@@ -176,4 +176,99 @@ fn separate_engines_do_not_reuse_a_download_token() {
 	app.engine
 		.complete_service(first, Ok(ServiceReply::Image(vec![1])));
 	assert!(app.record.borrow().images.is_empty());
+}
+
+/// 背景と画像要素で通信を共有するが、読み込みの通知は画像要素だけに送る。
+#[test]
+fn shared_background_repaints_without_emitting_a_load_event() {
+	let mut app = App::new();
+	let code = "const v = globalThis.__ruvo;
+		v.commit([['create',1,'view'],['root',1],['create',2,'image'],
+			['prop',2,'src','https://example.org/2.png'],['insert',1,2,null],
+			['create',3,'text'],['text',4,''],['insert',3,4,null],['insert',1,3,null]]);
+		let seen = '';
+		v.onEvent((id, type) => {
+			if (type === 'load' || type === 'error') {
+				seen += `${id}:${type};`;
+				v.commit([['setText',4,seen]]);
+			}
+		});";
+	let css = "view{background:url('https://example.org/2.png') no-repeat}
+		image{width:20px;height:20px}";
+
+	app.record.borrow_mut().network = true;
+	app.update(vec![module("src/App.tsx", code)], css);
+	assert_eq!(app.record.borrow().services.len(), 1);
+	let token = app.record.borrow().services[0];
+
+	app.engine
+		.complete_service(token, Ok(ServiceReply::Image(vec![42])));
+	assert_eq!(app.record.borrow().images, [(1, vec![42]), (2, vec![42])]);
+
+	for id in [2, 1] {
+		app.engine.handle(Event::ImageLoaded {
+			id,
+			result: Ok(Size {
+				width: 20.0,
+				height: 20.0,
+			}),
+		});
+	}
+
+	assert_eq!(app.texts(), ["2:load;"]);
+	assert_eq!(drawn(&mut app), [2, 1]);
+}
+
+/// 遅れて届く背景の結果を見分けるため、描画する画像番号を順に集める。
+fn drawn(app: &mut App) -> Vec<u64> {
+	app.engine
+		.frame()
+		.commands
+		.iter()
+		.filter_map(|command| match command {
+			Command::Image { id, .. } => Some(*id),
+			_ => None,
+		})
+		.collect()
+}
+
+/// 要素を消しても背景が必要な間は続行し、背景が消えた時点で初めて通信を止める。
+#[test]
+fn a_background_can_be_the_last_download_owner() {
+	let mut app = app(&[&images(1), "['remove',2]"]);
+	let first = app.record.borrow().services[0];
+	let css = "view{background:url('https://example.org/2.png') no-repeat}";
+
+	app.update(vec![], css);
+	app.key("x");
+	assert!(app.record.borrow().cancelled_services.is_empty());
+	assert_eq!(app.record.borrow().released_images, [1]);
+	app.update(vec![], "view{background:none}");
+	assert_eq!(app.record.borrow().cancelled_services, [first]);
+	assert_eq!(app.record.borrow().released_images, [1, 2]);
+
+	app.update(vec![], css);
+	let second = app.record.borrow().services[1];
+
+	app.engine
+		.complete_service(first, Ok(ServiceReply::Image(vec![1])));
+	assert!(app.record.borrow().images.is_empty());
+	app.engine
+		.complete_service(second, Ok(ServiceReply::Image(vec![2])));
+	assert_eq!(app.record.borrow().images, [(3, vec![2])]);
+
+	// 展開中に CSS で別の画像に切り替えた場合も、旧画像は描かない。
+	app.update(
+		vec![],
+		"view{background:url('https://example.org/3.png') no-repeat}",
+	);
+	app.engine.handle(Event::ImageLoaded {
+		id: 3,
+		result: Ok(Size {
+			width: 30.0,
+			height: 20.0,
+		}),
+	});
+	assert!(drawn(&mut app).is_empty());
+	assert!(app.record.borrow().released_images.contains(&3));
 }

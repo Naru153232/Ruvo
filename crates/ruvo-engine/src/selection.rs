@@ -7,7 +7,7 @@ use ruvo_platform::{
 	JsEngine, NodeId, Platform, Point, Rect, TextPosition, TextSelection, TextSystem,
 };
 
-use crate::css::style::Display;
+use crate::css::style::{Display, UserSelect};
 use crate::edit::{EditCommand, word_at};
 use crate::engine::Engine;
 use crate::hit::{hit_text, screen_rect};
@@ -42,6 +42,8 @@ pub struct Selection {
 	/// 広げても動かない端。
 	anchor: End,
 	focus: End,
+	/// 選び始めた文字の位置。`user-select` の `all` と `contain` の範囲を決める。
+	origin: TextPoint,
 }
 
 /// ホストのつまみで動かす端。
@@ -75,8 +77,9 @@ impl End {
 
 		is_visible
 			&& tree.is_shown(owner)
-			&& is_selectable(tree, owner)
-			&& run_at(tree, self.at.run).is_some_and(|run| run.text().starts_with(&self.before))
+			&& run_at(tree, self.at.run).is_some_and(|run| {
+				has_selectable(tree, run) && run.text().starts_with(&self.before)
+			})
 	}
 }
 
@@ -92,17 +95,89 @@ fn run_at(tree: &Tree, (owner, index): RunKey) -> Option<&Run> {
 	tree.get(owner)?.layout.runs.get(index)
 }
 
-/// 段落を持つ要素が、文字の選択を許しているかを返す。
+/// 要素が、直接持つ文字の選択を許しているかを返す。
 fn is_selectable(tree: &Tree, owner: NodeId) -> bool {
 	tree.get(owner)
-		.is_some_and(|node| !node.style.text.no_select && !node.style.text.hidden)
+		.is_some_and(|node| node.style.text.select != UserSelect::None && !node.style.text.hidden)
+}
+
+/// 段落に、選べる文字があるかを返す。
+fn has_selectable(tree: &Tree, run: &Run) -> bool {
+	run.sources
+		.iter()
+		.any(|(source, _)| is_selectable(tree, *source))
+}
+
+/// 位置にある文字を書いた要素を返す。
+fn source_at(tree: &Tree, at: TextPoint) -> Option<NodeId> {
+	run_at(tree, at.run)?.source_at(at.offset)
+}
+
+/// 段落の範囲のうち、選べる部分だけを順に返す。
+pub fn selectable_parts(tree: &Tree, run: &Run, range: Range<usize>) -> Vec<Range<usize>> {
+	let mut parts = Vec::new();
+	let mut start = 0;
+
+	for (source, end) in &run.sources {
+		let part = range.start.max(start)..range.end.min(*end);
+
+		start = *end;
+
+		if !part.is_empty() && is_selectable(tree, *source) {
+			parts.push(part);
+		}
+	}
+
+	parts
+}
+
+/// `at` の文字をまとめて選ぶ、`user-select: all` の最も外側の要素を返す。
+fn whole_owner(tree: &Tree, at: TextPoint) -> Option<NodeId> {
+	tree.path(source_at(tree, at)?)
+		.take_while(|id| tree.nodes[id].style.text.select == UserSelect::All)
+		.last()
+}
+
+/// `at` から始めた選択を中に留める、最も近い要素を返す。
+fn containing_owner(tree: &Tree, at: TextPoint) -> Option<NodeId> {
+	tree.path(source_at(tree, at)?)
+		.find(|id| tree.nodes[id].style.paint.contains_selection)
+}
+
+/// 要素の中の文字の、最初と最後の位置を返す。
+fn text_bounds(tree: &Tree, owner: NodeId) -> Option<(TextPoint, TextPoint)> {
+	let mut bounds: Option<(TextPoint, TextPoint)> = None;
+
+	for run in text_runs(tree) {
+		let mut start = 0;
+
+		for (source, end) in &run_at(tree, run)?.sources {
+			let from = TextPoint { run, offset: start };
+			let to = TextPoint { run, offset: *end };
+
+			start = *end;
+
+			if tree.path(*source).any(|id| id == owner) {
+				bounds = Some((bounds.map_or(from, |(first, _)| first), to));
+			}
+		}
+	}
+
+	bounds
+}
+
+/// 書かれた順を比べられる値にする。
+fn text_order(tree: &Tree, at: TextPoint) -> (Option<usize>, usize) {
+	let index = text_runs(tree).iter().position(|run| *run == at.run);
+
+	(index, at.offset)
 }
 
 /// 押した位置から選択を始められるかを返す。ボタンなどの上では、押す操作を優先する。
 pub fn can_start_selection(tree: &Tree, at: TextPoint) -> bool {
 	let (owner, _) = at.run;
 
-	is_selectable(tree, owner)
+	source_at(tree, at).is_some_and(|source| is_selectable(tree, source))
 		&& !is_disabled(tree, owner)
 		&& !tree
 			.path(owner)
@@ -121,7 +196,9 @@ fn text_runs(tree: &Tree) -> Vec<RunKey> {
 	while let Some((owner, item)) = stack.pop() {
 		match item {
 			Item::Run(index) => {
-				if is_selectable(tree, owner) && run_at(tree, (owner, index)).is_some() {
+				let run = run_at(tree, (owner, index));
+
+				if run.is_some_and(|run| has_selectable(tree, run)) {
 					runs.push((owner, index));
 				}
 			}
@@ -192,25 +269,15 @@ pub fn selected_ranges(tree: &Tree) -> HashMap<RunKey, Range<usize>> {
 
 /// 範囲の文字を返す。隠した部分と、選べない部分は含めない。
 fn part_text(tree: &Tree, part: &Part) -> String {
-	let mut result = String::new();
 	let Some(run) = run_at(tree, part.run) else {
-		return result;
+		return String::new();
 	};
 	let text = run.text();
-	let mut source_start = 0;
 
-	for (source, source_end) in &run.sources {
-		let start = part.range.start.max(source_start);
-		let end = part.range.end.min(*source_end);
-
-		source_start = *source_end;
-
-		if is_selectable(tree, *source) {
-			result.push_str(text.get(start..end).unwrap_or_default());
-		}
-	}
-
-	result
+	selectable_parts(tree, run, part.range.clone())
+		.into_iter()
+		.filter_map(|range| text.get(range))
+		.collect()
 }
 
 /// 段落の、画面での位置を返す。変形は考えない。
@@ -223,10 +290,22 @@ fn run_rect(tree: &Tree, (owner, index): RunKey) -> Option<Rect> {
 }
 
 /// 点に最も近い、選べる文字の位置を返す。上下の近さを左右より優先する。
-fn nearest_text(tree: &Tree, point: Point) -> Option<TextPoint> {
+/// `within` があれば、最初から最後までの段落だけを調べる。
+fn nearest_text(
+	tree: &Tree,
+	point: Point,
+	within: Option<(TextPoint, TextPoint)>,
+) -> Option<TextPoint> {
 	let mut best: Option<((f32, f32), RunKey, Rect)> = None;
+	let mut runs = text_runs(tree);
 
-	for run in text_runs(tree) {
+	if let Some((first, last)) = within {
+		let index = |at: TextPoint| runs.iter().position(|run| *run == at.run);
+
+		runs = runs.get(index(first)?..=index(last)?)?.to_vec();
+	}
+
+	for run in runs {
 		let Some(rect) = run_rect(tree, run) else {
 			continue;
 		};
@@ -322,8 +401,23 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		match end {
-			SelectionEnd::Start => self.select_between(finish, start),
-			SelectionEnd::End => self.select_between(start, finish),
+			SelectionEnd::Start => {
+				// 終わりの位置は次の文字を指すので、選んだ最後の文字を始まりとする。
+				let text = run_at(&self.tree, finish.run).map(Run::text);
+				let last = text.and_then(|text| {
+					text.get(..finish.offset)?
+						.char_indices()
+						.next_back()
+						.map(|(offset, _)| offset)
+				});
+				let origin = TextPoint {
+					offset: last.unwrap_or(finish.offset),
+					..finish
+				};
+
+				self.select_between(finish, start, origin);
+			}
+			SelectionEnd::End => self.select_between(start, finish, start),
 		}
 	}
 
@@ -339,12 +433,43 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(selection) = &self.tree.interaction.selection else {
 			return;
 		};
-		let anchor = selection.anchor.at;
-		let under = hit_text(&self.tree, point).filter(|at| is_selectable(&self.tree, at.run.0));
+		let (anchor, origin) = (selection.anchor.at, selection.origin);
+		let tree = &self.tree;
+		let within = containing_owner(tree, origin).and_then(|owner| text_bounds(tree, owner));
+		let order = |at: TextPoint| text_order(tree, at);
+		let under = hit_text(tree, point)
+			.filter(|at| source_at(tree, *at).is_some_and(|id| is_selectable(tree, id)))
+			.filter(|at| {
+				within
+					.is_none_or(|(first, last)| (order(first)..=order(last)).contains(&order(*at)))
+			});
+		let Some(mut focus) = under.or_else(|| nearest_text(tree, point, within)) else {
+			return;
+		};
 
-		if let Some(focus) = under.or_else(|| nearest_text(&self.tree, point)) {
-			self.select_between(anchor, focus);
+		// 段落の途中だけが `contain` のときは、その端で止める。
+		if let Some((first, last)) = within {
+			if order(focus) < order(first) {
+				focus = first;
+			} else if order(focus) > order(last) {
+				focus = last;
+			}
 		}
+
+		// `all` の要素にかかった端は、要素の端まで広げる。
+		let whole = |at: TextPoint| {
+			let owner = whole_owner(tree, at)?;
+
+			text_bounds(tree, owner)
+		};
+		let (first, last) = whole(origin).unwrap_or((anchor, anchor));
+		let (start, end) = whole(focus).unwrap_or((focus, focus));
+		let (anchor, focus) = match order(focus) < order(origin) {
+			true => (last, start),
+			false => (first, end),
+		};
+
+		self.select_between(anchor, focus, origin);
 	}
 
 	/// 点の下の文字から選択を始め、始められたかを返す。`word` なら単語を選ぶ。
@@ -354,6 +479,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let Some(at) = found else {
 			return false;
 		};
+
+		if let Some((first, last)) =
+			whole_owner(&self.tree, at).and_then(|owner| text_bounds(&self.tree, owner))
+		{
+			self.select_between(first, last, at);
+			return true;
+		}
+
 		let text = run_at(&self.tree, at.run).map(Run::text);
 		let range = text
 			.filter(|_| word)
@@ -369,17 +502,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				offset: range.end,
 				..at
 			},
+			at,
 		);
 		true
 	}
 
-	/// 2つの位置の間を選ぶ。
-	fn select_between(&mut self, anchor: TextPoint, focus: TextPoint) {
+	/// 2つの位置の間を選ぶ。`origin` は選び始めた文字の位置。
+	fn select_between(&mut self, anchor: TextPoint, focus: TextPoint, origin: TextPoint) {
 		let anchor = End::new(&self.tree, anchor);
 		let focus = End::new(&self.tree, focus);
 
 		if let (Some(anchor), Some(focus)) = (anchor, focus) {
-			self.tree.interaction.selection = Some(Selection { anchor, focus });
+			self.tree.interaction.selection = Some(Selection {
+				anchor,
+				focus,
+				origin,
+			});
 			self.dirty = true;
 		}
 	}
@@ -400,6 +538,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			TextPoint {
 				run: *last,
 				offset: end,
+			},
+			TextPoint {
+				run: *first,
+				offset: 0,
 			},
 		);
 		true

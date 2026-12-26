@@ -43,4 +43,3 @@ export default function App() {
 - 加速度の符号は iOS と Android でそろえています。Web はブラウザによって異なります。
 - `proximity` は iPhone では近づくと画面が消えます。`volume` の Android と iOS の値は再生の音量です。
 - macOS の `ruvo dev macos` の開発用アプリでは端末の状態は使えません。`ruvo build macos` で使います。
-- ビルド、テスト、画面や実機での確認はまだしていません。
