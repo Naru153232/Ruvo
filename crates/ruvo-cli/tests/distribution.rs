@@ -1,8 +1,7 @@
 //! `ruvo build web` の実際の成果物に開発用の情報が入らないことと、失敗後のやり直しを検査する。
 //!
 //! 実際の wasm をビルドするため標準では保留する。次のコマンドで実行する。
-//! `cargo test -p ruvo-cli --test distribution -- --ignored --skip pending_`
-//! `pending_` で始まる項目は混入が残っていて失敗する。担当の修正後に接頭辞と理由を外す。
+//! `cargo test -p ruvo-cli --test distribution -- --ignored --test-threads=1`
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -71,7 +70,11 @@ impl Sandbox {
 		sandbox.write("src/App.tsx", APP);
 		sandbox.write("src/App.css", ".screen { gap: 4px; }\n");
 
-		// init は npm install をしないので、型検査が読む SDK はリポジトリから写す。
+		// インストールを省くため、ruvo/clock の条件付き exports も含めて手元の SDK を使う。
+		sandbox.write(
+			"node_modules/ruvo/package.json",
+			&fs::read_to_string(source().join("packages/ruvo/package.json")).unwrap(),
+		);
 		for entry in fs::read_dir(source().join("packages/ruvo/src")).unwrap() {
 			let entry = entry.unwrap();
 
