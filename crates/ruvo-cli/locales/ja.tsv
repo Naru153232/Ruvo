@@ -554,7 +554,6 @@ size limits such as min-width	min-width などの大きさの範囲
 Missing separator	区切りがありません
 Ended in the middle of {}	{id} の途中で終わっています
 There is extra data	余分なデータがあります
-Updated ruvo to the latest SDK	ruvo を最新の SDK に更新しました
 Installing the dependencies of the app with {}	{name} でアプリの依存をインストールしています
 Cannot start {}. Install Node.js and try again	{name} を起動できません。Node.js を導入してから、もう一度実行してください
 {} failed. Check the messages above	{name} が失敗しました。上の表示を確認してください
@@ -574,5 +573,24 @@ The file changed while formatting {}	整形中にファイルが変わりまし�
 A src directory is required	src ディレクトリが必要です
 Checked {} files, {} differ	検査 {} 件、差分 {} 件
 Checked {} files, {} formatted	検査 {} 件、整形 {} 件
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicEnv の名前は RUVO_PUBLIC_ で始め、A〜Z、0〜9、_ だけを使ってください
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} は秘密の値の名前に見えます。publicEnv の値はアプリを持つ人なら読めます
+publicEnv lists {} twice	publicEnv に {} が 2 回書かれています
+{} has no value. Set it in .env or the environment	{} の値がありません。.env か環境変数で指定してください
+{} is not listed in publicEnv in ruvo.config.ts	{} は ruvo.config.ts の publicEnv に登録されていません
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	使えるのは import.meta.env.RUVO_PUBLIC_NAME と直接書く形だけです
+The value of {} is not UTF-8	{} の値が UTF-8 ではありません
+The value of {} must be one line of at most 8 KiB	{} の値は 8 KiB 以下の 1 行にしてください
+{} must be a regular file of at most 64 KiB	{} は 64 KiB 以下の通常のファイルにしてください
+{} line {} is not NAME=value	{} の {} 行目が NAME=value の形ではありません
+{} line {} has a quote that does not close	{} の {} 行目の引用符が閉じていません
+{} line {} sets a name that an earlier line already set	{} の {} 行目は、前の行で指定した名前をもう一度指定しています
+Restart ruvo dev to reload .env	.env を読み直すには ruvo dev を再起動してください
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	この CLI と組になる SDK の ruvo {} をインストールできません。通信を確認してもう一度試すか、npm install -g @ruvodev/cli@latest で公開済みの CLI を入れてください
+The SDK in the Ruvo source is not version {}	Ruvo のソースにある SDK の版が {} ではありません
+Updated ruvo to SDK {}	ruvo を SDK {} に更新しました
+{} is not valid JSON	{} が正しい JSON ではありません
+Could not update the lock file: {}	ロックファイルを更新できませんでした: {}
+Cannot read package.json	package.json を読めません
 Private folder inside the project for the JS source map and the file digests of this build	このビルドの JS のソースマップとファイルの照合値を置く、配布しないフォルダー (プロジェクト内)
 Choose a --symbols folder outside the output so it is not distributed	配布されないように、--symbols には出力先の外のフォルダーを選んでください

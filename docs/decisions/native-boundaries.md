@@ -1,0 +1,33 @@
+# 031 ネイティブとの境界
+
+Rust と、C、Swift、Java の間で受け渡すものの所有者と寿命をまとめます。境界を変えるときは、この表とテストを一緒に直します。
+
+## 境界ごとの約束
+
+| 境界 | 所有者 | 解放の時点 | スレッド | 終わった後や中止した後に届いたもの |
+|---|---|---|---|---|
+| [QuickJS](../../crates/ruvo-js-quickjs/src/lib.rs) | `QuickJsEngine` が実行環境を持つ。値は外に出さず、文字列に複製して返す | `QuickJsEngine` を破棄したとき。未完了の Promise と循環参照も解放する | 作ったスレッドだけ | 届かない。待っている処理は呼び出しの中で進める |
+| [JavaScriptCore](../../crates/ruvo-js-jsc/src/lib.rs) | `JscEngine` がコンテキストを持つ。値はスタックにある間だけ使う | `Drop` で一度だけ返す | 作ったスレッドだけ | 届かない |
+| [Apple の Swift](../../crates/ruvo-native-apple/src/bridge.rs) | 依頼は Rust が番号で持つ。文字列は呼び出しの間だけ有効で、両側が複製する。UI 部品は `ViewHandle` が持つ | 依頼は結果か中止で取り除く。UI 部品は `Drop`。ライブラリは終了まで閉じない | 開始と中止はメイン。結果は任意のスレッドから受け、メインキューに移す | 番号が登録にないので捨てる |
+| [Apple のサービス](../../crates/ruvo-services-apple/src/lib.rs) | 依頼は Rust が番号で持ち、画面は弱参照で借りる | 結果か中止で取り除く | 同上。キーチェーンは専用の直列キュー | 捨てる。閉じた画面を生かし続けない。確定した保存は戻らない |
+| [Android の JNI](../../crates/ruvo-shell-android/src/bridge.rs) | Java には番号だけを渡し、`Host` は UI スレッドの一覧が持つ。Java への参照は `Global` が持つ | `destroy` で一覧から取り出してから破棄する | UI スレッドだけ。通信のスレッドは Java を通して移す | 知らない番号と、別のスレッドからの呼び出しは何もしない。panic は Java の例外にする |
+| [Windows と Linux の C++](../../crates/ruvo-desktop/src/native.rs) | 文字列は呼び出しの間だけ有効で、両側が複製する。結果はプロセスに一つの待ち行列が持つ | 画面のスレッドが受け取ったとき。ライブラリと C++ のスレッドは終了まで残す | 結果は任意のスレッドから受ける。Windows の UI 部品は作ったスレッドだけ | Engine が番号で捨てる |
+
+通信や値の保管など（`complete_service` で返すもの）の番号は、上位の桁が Engine ごとに違うので、前のアプリへの結果が次のアプリに届くことはありません。位置情報、撮影、通知の番号は Engine ごとに 1 から始まるので、ホストが画面ごとに渡し先を分けます。
+
+## 確かめるテスト
+
+| 起きること | テスト | 使うもの |
+|---|---|---|
+| 作成と破棄の繰り返し、未完了の処理を残した終了 | [js-quickjs の engine.rs](../../crates/ruvo-js-quickjs/tests/engine.rs) | QuickJS の C のコード |
+| 別スレッドからの結果、null と不正な文字列、起こし方の差し替え、同時の結果 | [desktop の native.rs](../../crates/ruvo-desktop/src/native.rs) | Rust だけ。Miri でも動く |
+| 中止後と二重の結果、画面の差し替え、終了後の結果、値の表示 | [engine の secrets.rs](../../crates/ruvo-engine/tests/secrets.rs) | QuickJS と代役のホスト。Apple では JavaScriptCore も |
+| モジュールの差し替えとタイマー | [engine の disposal.rs](../../crates/ruvo-engine/tests/disposal.rs) | QuickJS |
+
+Apple の Swift と Android の JNI は、上の表をソースから読み取りました。生成と破棄を実機で繰り返すテストはまだありません。優先順は、Android の `destroy` の後に届く結果、Apple の UI 部品の解放です。
+
+## 秘密の値
+
+`SecureStorage` の依頼と結果の型には `Debug` を付けず、記録とエラーに値を出しません。テストの失敗表示にも値を出しません。JS に渡した文字列は、JS のエンジンと OS がメモリに複製するので、使った後に完全に消えることは保証できません。
+
+検査の実行方法と結果は[検証結果](../verification.md#miri-と-sanitizer)にあります。

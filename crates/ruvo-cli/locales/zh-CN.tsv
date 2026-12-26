@@ -551,7 +551,6 @@ size limits such as min-width	min-width 等尺寸限制
 Missing separator	缺少分隔符
 Ended in the middle of {}	在 {} 中途结束
 There is extra data	存在多余数据
-Updated ruvo to the latest SDK	已将 ruvo 更新到最新 SDK
 Installing the dependencies of the app with {}	正在用 {} 安装应用的依赖
 Cannot start {}. Install Node.js and try again	无法启动 {}。请安装 Node.js 后重试
 {} failed. Check the messages above	{} 失败。请查看上面的信息
@@ -571,5 +570,24 @@ The file changed while formatting {}	格式化过程中文件发生了变化 {}
 A src directory is required	需要 src 目录
 Checked {} files, {} differ	已检查 {} 个文件，{} 个有差异
 Checked {} files, {} formatted	已检查 {} 个文件，已格式化 {} 个
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicEnv 中的名称必须以 RUVO_PUBLIC_ 开头，且只能使用 A-Z、0-9 或 _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} 看起来是机密信息的名称。任何拿到应用的人都能读取 publicEnv 的值
+publicEnv lists {} twice	publicEnv 中 {} 出现了两次
+{} has no value. Set it in .env or the environment	{} 没有值。请在 .env 或环境变量中设置
+{} is not listed in publicEnv in ruvo.config.ts	{} 未在 ruvo.config.ts 的 publicEnv 中登记
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	只支持直接写作 import.meta.env.RUVO_PUBLIC_NAME 的形式
+The value of {} is not UTF-8	{} 的值不是 UTF-8
+The value of {} must be one line of at most 8 KiB	{} 的值必须是不超过 8 KiB 的单行文本
+{} must be a regular file of at most 64 KiB	{} 必须是不超过 64 KiB 的普通文件
+{} line {} is not NAME=value	{} 第 {} 行不是 NAME=value 的格式
+{} line {} has a quote that does not close	{} 第 {} 行的引号没有闭合
+{} line {} sets a name that an earlier line already set	{} 第 {} 行设置了前面某行已设置过的名称
+Restart ruvo dev to reload .env	请重新启动 ruvo dev 以重新读取 .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	无法安装与此 CLI 匹配的 SDK：ruvo {}。请检查网络后重试，或用 npm install -g @ruvodev/cli@latest 安装已发布的 CLI
+The SDK in the Ruvo source is not version {}	Ruvo 源代码中的 SDK 版本不是 {}
+Updated ruvo to SDK {}	已将 ruvo 更新到 SDK {}
+{} is not valid JSON	{} 不是有效的 JSON
+Could not update the lock file: {}	无法更新锁定文件：{}
+Cannot read package.json	无法读取 package.json
 Private folder inside the project for the JS source map and the file digests of this build	项目内的私有文件夹，用于存放此构建的 JS 源映射和文件校验值
 Choose a --symbols folder outside the output so it is not distributed	请为 --symbols 选择输出目录之外的文件夹，以免被分发

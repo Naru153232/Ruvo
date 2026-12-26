@@ -229,7 +229,29 @@ Linux の配布物は 12,136,427 バイトで、実行ファイルが 12,061,864
 
 ## Miri と Sanitizer
 
-[初期仕様](initial-specification.md) 第 36 章の Miri と Sanitizer の記録です。**この項目は完了していません。** 2026 年 12 月 24 日（日本時間）に検査を中止する指示があり、途中で止めました。次の結果は中止前の実行で、その後の main では確認していません。
+[初期仕様](initial-specification.md) 第 36 章の Miri と Sanitizer の記録です。**すべての対象は終わっていません。** 境界ごとの所有者、解放の時点、終わった後に届く結果の扱いは[ネイティブとの境界](decisions/native-boundaries.md)にあります。
+
+### 2026-12-26 の再検査
+
+Linux x86_64、nightly の cargo 1.103.0（2026-12-22）、clang で実行しました。製品のビルドに使う版は変えていません。
+
+```sh
+rustup toolchain install nightly --component miri,rust-src --profile minimal
+scripts/verify-memory.sh miri      # 10 分以上かかる
+scripts/verify-memory.sh address
+```
+
+| 検査 | 対象 | 成功 | 失敗 | 対象外 |
+|---|---|---:|---:|---:|
+| AddressSanitizer | js-quickjs、desktop（`native`）、storage、websocket、engine、protocol、platform、svg | 367 | 0 | 6 |
+| Miri | protocol、platform、storage、shell-web の `edit` と `text`、android-package の単体、desktop の C++ の受け口 | 49 | 0 | 0 |
+
+- AddressSanitizer では QuickJS の C のコードも計測しました。メモリの誤りと漏れの報告はありません。スタックの上限は製品のままで、テストのスレッドだけ `RUST_MIN_STACK` で広げています。対象外の 6 件は、`#[ignore]` の付いた長いテストなどで、実行していません。
+- 初回は位置情報の時間切れのテストが 1 件失敗しました。JS の時計が実際の経過時間も足すのに、テストの余裕が 1 ミリ秒しかなかったためです。製品の問題ではなく、余裕を広げて成功しました。
+- Miri で完了しなかったものは、shell-web の `font_file`（15 分で打ち切り）、websocket（テストの 10 秒の期限に間に合わない）、android-package の `sdk`（プロセスの起動を実行できない）です。成功には数えていません。
+- 計測していないもの: Apple と Windows と Android のホスト、JavaScriptCore、JNI、アプリの C++ と Swift、GPU。ThreadSanitizer も再実行していません。
+
+次の結果は 2026 年 12 月 24 日（日本時間）に途中で止めた検査のもので、今の main では確認していません。
 
 ### Miri
 
@@ -261,3 +283,51 @@ Mac の担当の報告です。`df15933`、rustc 1.100.0、aarch64-apple-darwin 
 ## 対象外
 
 実機のタッチと音声読み上げ、異なる機種での IME、長時間の温度変化は確認していません。安定版の Rust ツールチェーンで検証したため、Miri や nightly のサニタイザーによる判定は含みません。ホスト別の差は [対応表](platform-support.md)、処理時間とメモリの観測方法は [ベンチマーク](benchmarks.md) にまとめています。
+
+## OS ごとの確認 (2026-12-26)
+
+クラウドの Linux x86_64 (仮想の画面) と、Mac (macOS 27.2.1、Apple Silicon、Xcode 27.3、iOS 27.2 シミュレーターの iPhone 18 Pro と iPhone Duo、Android 17 の AVD Pixel_10_Pro) で調べました。実機は使っていません。手順は [OS ごとの確認手順](os-checks.md) です。
+
+Mac の確認では、npm の SDK が 0.1.12、CLI が 0.1.14 のため新しいアプリの型検査が失敗し、一時アプリの SDK を同じコミットのものに差し替えました。
+
+| 対象 (コミット) | コンパイル | 起動 | 画面操作 | 配布版の起動 |
+|---|---|---|---|---|
+| macOS (`33a5a219`) | 成功 | 成功 | 更新、型エラー、復旧は成功。ウィンドウ内のボタンと大きさの変更は未実施 (ウィンドウを手前に出せなかった) | 成功 (日本語と終了を含む) |
+| iOS シミュレーター (`33a5a219`、`8dd29d6c`) | 成功 | 成功 | 下の表 | 成功 |
+| Android エミュレーター (`33a5a219`) | 成功 | 成功 | 10 項目と回転、更新、復旧が成功 | 成功 |
+| Web (`23de4d8`) | 成功 | 成功 | 増加、日本語、更新、復旧、320 × 568 が成功 | 増加、減少、リセットが成功 |
+| Linux (`23de4d8`、`8b947768`) | 成功 | 成功 | X11 で増減、リセット、日本語、更新、復旧、360 × 600、終了が成功 | X11 と Wayland で起動 |
+| Windows (`23de4d8`) | mingw のクロスコンパイルだけ成功 | 未実施 (Wine がこの環境で動かなかった) | 未実施 | 未実施 |
+| headless (`23de4d8`) | 成功 | 成功 | 増加、リセットの検査が成功 | 対象外 |
+
+iOS の画面の検査 (`verify-ios.ts`) の結果です。
+
+| 検査 | 結果 |
+|---|---|
+| counter、navigation、input (iPhone 18 Pro、`8dd29d6c`) | 画面テスト 3 件、日本語変換 (`InputTests`)、支援技術の「閉じる」(`NavigationTests`) が成功 |
+| touch、device、preferences、notifications、denied (iPhone 18 Pro、`33a5a219`) | 成功 |
+| camera (`33a5a219`) | 失敗。iOS 27.2 ではシミュレーターにもカメラがある扱いで、写真の選択ではなくカメラの許可の確認が出る |
+| counter、input、navigation の回転や表示 (iPhone Duo、`33a5a219`) | 失敗。横向きにしても画面が 466 × 678 のまま。検査は番号の付いた機種を先に選ぶように直した |
+
+`scripts/verify-runtime.ts` は、SDK の中の文字列 `eval` を開発用のコードと誤って判定していました。呼び出しだけを調べるように直し、`8b947768` の macOS と iOS の同梱版で成功しました。
+
+値と秘密の扱いは次のとおりです。`publicEnv` は調べた版にないため未実施です。
+
+| 対象 | SecureStorage |
+|---|---|
+| Android | 可否、架空の値の保存、読み出し、削除が成功 |
+| iOS シミュレーター | `isAvailable()` は `true`。保存は `unavailable` (アドホック署名にキーチェーンの権限がないためと推定) |
+| macOS | 未実施 (開発に使う Mac のキーチェーンに書き込むため) |
+| Web、Linux | `isAvailable()` は `false`。保存は失敗し、Web の `localStorage`、`sessionStorage`、IndexedDB、Cookie と、Linux のデータ保存先に値は残らない |
+
+### ファイル監視テスト
+
+以前の `batches_saves_and_reports_deletes` は、保存が 1 回にまとまり、削除の通知に前の保存が混ざらないことを期待していました。
+
+| 環境 | 単独 | 並列 | 観測 |
+|---|---|---|---|
+| Linux (inotify、`23de4d8`) | 500 回で失敗 0 (うち 200 回は CPU に負荷) | bin テスト全体 100 回で失敗 0 | 期待どおり |
+| macOS (FSEvents、`33a5a219`) | 100 回で失敗 3 | 50 回で失敗 3 | 最初が `a.tsx` だけ、削除後が `b.css`、削除後が `a.tsx` と `b.css` |
+| macOS (分割後、`8b947768`) | 100 回で失敗 0 | 50 回で失敗 0 | |
+
+FSEvents は通知を分けたり、遅れて重ねて届けたりします。開発サーバーでは変換が 1 回増えるだけなので、監視の動きは変えていません。集約の条件は時刻を渡すテストで、OS の通知は届いたパスの集合で調べます。`.` で始まる名前のファイル (`.env` など) は監視の対象外です。

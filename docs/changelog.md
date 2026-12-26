@@ -2,6 +2,10 @@
 
 ## 0.1.0 初期開発版
 
+- 公開してよい設定を `.env` から読み、`import.meta.env.RUVO_PUBLIC_…` で使えるようにしました。
+- `ruvo init` は SDK を CLI と同じ版にします。公開されている SDK が古くても、作った直後のアプリは型検査を通ります。
+- Node.js の型と SDK の `performance` の型が競合しないようにしました。
+
 - Web の配布版でホストの JS と CSS も圧縮し、Linux の配布版の C++ から内部の名前と絶対パスを除きました。圧縮しても `/*! */` と `@license` の表記は残します。
 - `ruvo build --symbols <フォルダー>` で、エラーの位置を元の行に戻す対応表を配布物とは別に作れるようにしました。
 - すべての部品で、React Native の `View` と同じ名前の共通の [props](use/view.md)（`onLayout`、`hitSlop`、`pointerEvents`、Responder、`accessibility*` など）を使えるようにしました。[Pressable](use/pressable.md) と [PanResponder](use/pan-responder.md) も追加しました。画面と実機では未確認です。
@@ -125,6 +129,8 @@
 
 ### 開発・検証向け
 
+- [環境別の対応状況](platform-support.md) を確認の段階ごとの表にし、[OS ごとの確認手順](os-checks.md) と Linux の画面操作の検査を追加しました。
+- ファイル監視の集約を時刻で調べるテストと、OS の通知を調べるテストに分けました。macOS で通知が分かれたり遅れて届いたりしても失敗しません。
 - コンパイラの全変換で、スクリプトと CSS を import の探索より前に[まとめて変換](compiler.md)します。複数のスレッドも使えますが、測定した 4 コアの環境ではスレッドの数による差はありませんでした。
 - コンパイラが変換結果を[ディスクに保存](decisions/compiler-cache.md)できます。入力、エントリの指定、コンパイラが変わった結果や壊れた保存ファイルは使わずに変換し直します。
 - `ruvo inspect` に [固定・動的な JSX の内訳](compiler.md) を追加しました。同じ表示を保つ末端の再利用とキー付きリストの照合を改善し、[両 JS エンジンでの測定](benchmarks.md) を追加しました。

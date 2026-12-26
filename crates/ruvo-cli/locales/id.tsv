@@ -551,7 +551,6 @@ size limits such as min-width	batas ukuran seperti min-width
 Missing separator	Pemisah tidak ada
 Ended in the middle of {}	Berakhir di tengah {}
 There is extra data	Ada data berlebih
-Updated ruvo to the latest SDK	ruvo diperbarui ke SDK terbaru
 Installing the dependencies of the app with {}	Memasang dependensi aplikasi dengan {}
 Cannot start {}. Install Node.js and try again	Tidak dapat memulai {}. Pasang Node.js lalu coba lagi
 {} failed. Check the messages above	{} gagal. Periksa pesan di atas
@@ -571,5 +570,24 @@ The file changed while formatting {}	File berubah saat memformat {}
 A src directory is required	Diperlukan direktori src
 Checked {} files, {} differ	{} file diperiksa, {} berbeda
 Checked {} files, {} formatted	{} file diperiksa, {} diformat
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Nama di publicEnv harus diawali RUVO_PUBLIC_ dan hanya memakai A-Z, 0-9, atau _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} tampak seperti nama rahasia. Siapa pun yang memiliki aplikasi dapat membaca nilai publicEnv
+publicEnv lists {} twice	publicEnv mencantumkan {} dua kali
+{} has no value. Set it in .env or the environment	{} tidak punya nilai. Atur di .env atau di lingkungan
+{} is not listed in publicEnv in ruvo.config.ts	{} tidak tercantum di publicEnv pada ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Hanya import.meta.env.RUVO_PUBLIC_NAME yang ditulis langsung yang didukung
+The value of {} is not UTF-8	Nilai {} bukan UTF-8
+The value of {} must be one line of at most 8 KiB	Nilai {} harus satu baris maksimal 8 KiB
+{} must be a regular file of at most 64 KiB	{} harus berupa berkas biasa maksimal 64 KiB
+{} line {} is not NAME=value	{}: baris {} tidak berbentuk NAME=value
+{} line {} has a quote that does not close	{}: baris {} memiliki tanda kutip yang tidak ditutup
+{} line {} sets a name that an earlier line already set	{}: baris {} mengatur nama yang sudah diatur sebelumnya
+Restart ruvo dev to reload .env	Jalankan ulang ruvo dev untuk membaca ulang .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Tidak dapat memasang ruvo {}, SDK yang cocok dengan CLI ini. Periksa jaringan lalu coba lagi, atau pasang CLI yang sudah terbit dengan npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	SDK di sumber Ruvo bukan versi {}
+Updated ruvo to SDK {}	ruvo diperbarui ke SDK {}
+{} is not valid JSON	{} bukan JSON yang valid
+Could not update the lock file: {}	Tidak dapat memperbarui berkas lock: {}
+Cannot read package.json	Tidak dapat membaca package.json
 Private folder inside the project for the JS source map and the file digests of this build	Folder privat di dalam proyek untuk source map JS dan hash berkas dari build ini
 Choose a --symbols folder outside the output so it is not distributed	Pilih folder di luar keluaran untuk --symbols agar tidak ikut didistribusikan

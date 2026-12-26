@@ -551,7 +551,6 @@ size limits such as min-width	giới hạn kích thước như min-width
 Missing separator	Thiếu dấu phân tách
 Ended in the middle of {}	Kết thúc giữa chừng {}
 There is extra data	Có dữ liệu thừa
-Updated ruvo to the latest SDK	Đã cập nhật ruvo lên SDK mới nhất
 Installing the dependencies of the app with {}	Đang cài phụ thuộc của ứng dụng bằng {}
 Cannot start {}. Install Node.js and try again	Không khởi động được {}. Cài Node.js rồi thử lại
 {} failed. Check the messages above	{} thất bại. Xem các thông báo ở trên
@@ -571,5 +570,24 @@ The file changed while formatting {}	Tệp đã thay đổi trong khi định d�
 A src directory is required	Cần có thư mục src
 Checked {} files, {} differ	Đã kiểm tra {} tệp, {} tệp có khác biệt
 Checked {} files, {} formatted	Đã kiểm tra {} tệp, đã định dạng {}
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Tên trong publicEnv phải bắt đầu bằng RUVO_PUBLIC_ và chỉ dùng A-Z, 0-9 hoặc _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} trông giống tên của một bí mật. Bất kỳ ai có ứng dụng đều đọc được giá trị trong publicEnv
+publicEnv lists {} twice	publicEnv liệt kê {} hai lần
+{} has no value. Set it in .env or the environment	{} chưa có giá trị. Hãy đặt trong .env hoặc biến môi trường
+{} is not listed in publicEnv in ruvo.config.ts	{} không có trong publicEnv của ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Chỉ hỗ trợ viết trực tiếp import.meta.env.RUVO_PUBLIC_NAME
+The value of {} is not UTF-8	Giá trị của {} không phải UTF-8
+The value of {} must be one line of at most 8 KiB	Giá trị của {} phải là một dòng tối đa 8 KiB
+{} must be a regular file of at most 64 KiB	{} phải là tệp thường tối đa 64 KiB
+{} line {} is not NAME=value	{}: dòng {} không có dạng NAME=value
+{} line {} has a quote that does not close	{}: dòng {} có dấu nháy chưa đóng
+{} line {} sets a name that an earlier line already set	{}: dòng {} đặt lại tên đã được đặt ở dòng trước
+Restart ruvo dev to reload .env	Khởi động lại ruvo dev để đọc lại .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Không thể cài ruvo {}, SDK khớp với CLI này. Hãy kiểm tra mạng rồi thử lại, hoặc cài CLI đã phát hành bằng npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	SDK trong mã nguồn Ruvo không phải phiên bản {}
+Updated ruvo to SDK {}	Đã cập nhật ruvo lên SDK {}
+{} is not valid JSON	{} không phải JSON hợp lệ
+Could not update the lock file: {}	Không thể cập nhật tệp khóa: {}
+Cannot read package.json	Không thể đọc package.json
 Private folder inside the project for the JS source map and the file digests of this build	Thư mục riêng trong dự án để chứa source map JS và mã băm tệp của bản dựng này
 Choose a --symbols folder outside the output so it is not distributed	Hãy chọn cho --symbols một thư mục nằm ngoài đầu ra để không bị phân phối

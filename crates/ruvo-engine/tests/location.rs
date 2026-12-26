@@ -67,7 +67,8 @@ fn check(js: impl JsEngine) {
 	app.engine.handle(Event::Lifecycle(Lifecycle::Active));
 	assert_eq!(app.texts(), ["cancelled"]);
 	assert!(app.key("Enter"));
-	app.advance(30_001.0);
+	// JS の時計は Date.now() の経過も足すので、遅い実行（Sanitizer など）でも期限を過ぎる幅にする。
+	app.advance(60_000.0);
 	assert_eq!(app.texts(), ["timeout"]);
 	assert!(app.key("Enter"));
 	app.engine.complete_location(5, Ok(fixture()));

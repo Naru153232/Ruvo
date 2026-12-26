@@ -551,7 +551,6 @@ size limits such as min-width	les limites de taille comme min-width
 Missing separator	Séparateur manquant
 Ended in the middle of {}	Fin inattendue au milieu de {}
 There is extra data	Il reste des données en trop
-Updated ruvo to the latest SDK	ruvo a été mis à jour vers le dernier SDK
 Installing the dependencies of the app with {}	Installation des dépendances de l’application avec {}
 Cannot start {}. Install Node.js and try again	Impossible de démarrer {}. Installez Node.js et réessayez
 {} failed. Check the messages above	{} a échoué. Consultez les messages ci-dessus
@@ -571,5 +570,24 @@ The file changed while formatting {}	Le fichier a changé pendant le formatage d
 A src directory is required	Un dossier src est requis
 Checked {} files, {} differ	{} fichiers vérifiés, {} diffèrent
 Checked {} files, {} formatted	{} fichiers vérifiés, {} formatés
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Les noms de publicEnv doivent commencer par RUVO_PUBLIC_ et utiliser A-Z, 0-9 ou _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} ressemble au nom d'un secret. Toute personne qui a l'application peut lire les valeurs de publicEnv
+publicEnv lists {} twice	publicEnv contient {} deux fois
+{} has no value. Set it in .env or the environment	{} n'a pas de valeur. Définissez-la dans .env ou dans l'environnement
+{} is not listed in publicEnv in ruvo.config.ts	{} n'est pas dans publicEnv de ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Seule l'écriture directe import.meta.env.RUVO_PUBLIC_NAME est prise en charge
+The value of {} is not UTF-8	La valeur de {} n'est pas en UTF-8
+The value of {} must be one line of at most 8 KiB	La valeur de {} doit tenir sur une ligne de 8 Kio au maximum
+{} must be a regular file of at most 64 KiB	{} doit être un fichier ordinaire de 64 Kio au maximum
+{} line {} is not NAME=value	{} : la ligne {} n'est pas de la forme NAME=value
+{} line {} has a quote that does not close	{} : la ligne {} a un guillemet non fermé
+{} line {} sets a name that an earlier line already set	{} : la ligne {} redéfinit un nom déjà défini
+Restart ruvo dev to reload .env	Redémarrez ruvo dev pour relire .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Impossible d'installer ruvo {}, le SDK qui correspond à cette CLI. Vérifiez le réseau et réessayez, ou installez une CLI publiée avec npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	Le SDK des sources de Ruvo n'est pas à la version {}
+Updated ruvo to SDK {}	ruvo a été mis à jour avec le SDK {}
+{} is not valid JSON	{} n'est pas un JSON valide
+Could not update the lock file: {}	Impossible de mettre à jour le fichier de verrouillage : {}
+Cannot read package.json	Impossible de lire package.json
 Private folder inside the project for the JS source map and the file digests of this build	Dossier privé dans le projet pour la source map JS et les empreintes des fichiers de ce build
 Choose a --symbols folder outside the output so it is not distributed	Choisissez pour --symbols un dossier hors de la sortie afin qu'il ne soit pas distribué
