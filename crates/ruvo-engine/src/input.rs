@@ -16,7 +16,7 @@ use crate::css::style::Display;
 use crate::engine::Engine;
 use crate::hit::{hit, hit_front, local_point, screen_rect, scroll_range};
 use crate::script::Response;
-use crate::scroll::{Drag, Scrolling};
+use crate::scroll::{Drag, Scrolling, dismisses_keyboard};
 use crate::selection::can_start_selection;
 use crate::semantics::{has_role, is_operable, is_pressable, role_of};
 use crate::text_input::Caret;
@@ -538,6 +538,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.set_active(event, None);
 
+		// 中身を動かし始めたら、指定した一覧ではキーボードを閉じる。
+		let dismisses = self
+			.tree
+			.path(drag.target)
+			.any(|id| dismisses_keyboard(&self.tree, id));
+
+		if dismisses && self.focused_input().is_some() {
+			self.focus(None, false);
+		}
+
+		self.emit_position(drag.target, "scrollbegindrag");
+
 		if claimed {
 			return;
 		}
@@ -566,6 +578,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				false => Point::default(),
 			};
 
+			self.emit_position(drag.target, "scrollenddrag");
 			self.throw_scroll(drag.target, velocity);
 			return true;
 		}

@@ -29,9 +29,9 @@ export default function App() {
 | 呼び出し | 結果 |
 |---|---|
 | `Audio.isAvailable()` | この環境で再生できるか |
-| `Audio.load(src, { loop, volume, muted })` | 準備を始めたプレーヤー。音は `play()` まで出ない |
+| `Audio.load(src, { loop, volume, muted, rate })` | 準備を始めたプレーヤー。音は `play()` まで出ない |
 | `play()`、`pause()`、`seek(秒)` | 再生、停止、位置の移動 |
-| `loop`、`volume`、`muted` | 書き換えると、すぐに反映する |
+| `loop`、`volume`、`muted`、`rate`（再生の速さ。0.5〜2） | 書き換えると、すぐに反映する |
 | `status`、`position`、`duration`、`error` | 画面で読むと、変わったときに描き直す |
 | `dispose()` | 止めて資源を手放す。使わなくなったら呼ぶ |
 

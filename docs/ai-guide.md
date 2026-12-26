@@ -57,11 +57,12 @@ export default function App(): JSXElement {
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
 | `Image` | `src`（`import` した画像か https）か `source` `alt` `resizeMode` `tintColor` `blurRadius` `width` `height` `onLoadStart` `onLoad` `onError` `onLoadEnd` |
 | `ImageBackground` | `Image` の属性 `imageStyle` と子 |
+| `Video`（`ruvo/video`） | `src` `autoPlay` `paused` `loop` `muted` `volume` `rate` `resizeMode` `onLoad` `onProgress` `onPlay` `onPause` `onEnded` `onError` `onReady` |
 | `Icon` | `src` `size` `label`（画像ファイル用） |
 | npm のアイコン | `import { Camera } from "lucide-react"` と書き、`size` `color` `aria-label` を渡す。`Icon` で包まない |
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
 | `Grid` | `columns` |
-| `ScrollView` | `horizontal` |
+| `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
 | `GlassView` | `variant` `tint` |
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
 | `KeyboardAvoidingView` | `View` と同じ |

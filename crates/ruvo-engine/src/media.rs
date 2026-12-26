@@ -65,6 +65,7 @@ fn command(args: &[Value]) -> Option<MediaCommand> {
 		"volume" => MediaCommand::Volume(number?.clamp(0.0, 1.0)),
 		"loop" => MediaCommand::Loop(flag?),
 		"muted" => MediaCommand::Muted(flag?),
+		"rate" => MediaCommand::Rate(number?.clamp(0.5, 2.0)),
 		"close" => MediaCommand::Close,
 		_ => return None,
 	})

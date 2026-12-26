@@ -235,10 +235,12 @@ export type ElementHandle = {
 	focus(): void;
 	/** この要素にフォーカスがあれば外す。 */
 	blur(): void;
-	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。 */
-	scrollTo(position: { x?: number; y?: number }): void;
+	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。`animated` は滑らかに移る。 */
+	scrollTo(position: { x?: number; y?: number; animated?: boolean }): void;
 	/** スクロールする要素を、下端と右端まで動かす。 */
-	scrollToEnd(): void;
+	scrollToEnd(options?: { animated?: boolean }): void;
+	/** スクロールバーを少しの間出す。 */
+	flashScrollIndicators(): void;
 	/** 親の左上からの位置、大きさ、画面の左上からの位置を調べる。次の配置の後に呼ぶ。 */
 	measure(
 		callback: (x: number, y: number, width: number, height: number, pageX: number, pageY: number) => void,
