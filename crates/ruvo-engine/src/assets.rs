@@ -21,10 +21,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		for Asset { id, data } in assets {
 			if is_font(&id) {
-				if let Err(error) = self.add_font(data) {
-					let message = format!("Cannot load the font: {id}: {error}");
+				match self.add_font(data) {
+					// `font-family` に書く名前は、ファイル名ではなくフォントの中の名前。
+					Ok(names) => {
+						let message = format!("Loaded the font: {id}: {}", names.join(", "));
 
-					self.log(LogLevel::Error, &message);
+						self.log(LogLevel::Info, &message);
+					}
+					Err(error) => {
+						let message = format!("Cannot load the font: {id}: {error}");
+
+						self.log(LogLevel::Error, &message);
+					}
 				}
 			} else if self.assets.get(&id) != Some(&data) {
 				let source = format!("{ASSET_PREFIX}{id}");

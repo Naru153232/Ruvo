@@ -21,11 +21,66 @@ function view(name: string, props: ViewProps): VNode {
 	return jsx("view", { ...rest, class: names });
 }
 
+export type FlexProps = ViewProps & {
+	/** 並びと直角の向きの揃え方(`align-items`)。 */
+	align?: "start" | "center" | "end" | "stretch" | "baseline";
+	/** 並びの向きの揃え方(`justify-content`)。 */
+	justify?: "start" | "center" | "end" | "between" | "around" | "evenly";
+	/** 収まらないときに折り返す。 */
+	wrap?: boolean;
+	/** 逆向きに並べる。 */
+	reverse?: boolean;
+};
+
+const PLACE: Record<string, string> = {
+	start: "flex-start",
+	end: "flex-end",
+	between: "space-between",
+	around: "space-around",
+	evenly: "space-evenly",
+};
+
+/** 属性で指定した宣言を `style` の前に足す。後に書いた `style` の指定が勝つ。 */
+function withStyle(
+	declarations: Record<string, string | undefined>,
+	style: Style | undefined,
+): Style | undefined {
+	const given = Object.entries(declarations).filter(([, value]) => value !== undefined);
+
+	if (given.length === 0) {
+		return style;
+	}
+
+	if (typeof style === "string") {
+		return `${given.map(([name, value]) => `${name}: ${value}`).join("; ")}; ${style}`;
+	}
+
+	return { ...Object.fromEntries(given), ...style } as Style;
+}
+
+/** `Row` と `Column` を作る。 */
+function flex(name: string, direction: "row" | "column", props: FlexProps): VNode {
+	const { align, justify, wrap, reverse, style, ...rest } = props;
+
+	return view(name, {
+		...rest,
+		style: withStyle(
+			{
+				"align-items": align && (PLACE[align] ?? align),
+				"justify-content": justify && (PLACE[justify] ?? justify),
+				"flex-wrap": wrap ? "wrap" : undefined,
+				"flex-direction": reverse ? `${direction}-reverse` : undefined,
+			},
+			style,
+		),
+	});
+}
+
 /** 子を横に並べる。 */
-export const Row: Component<ViewProps> = (props) => view("ruvo-row", props);
+export const Row: Component<FlexProps> = (props) => flex("ruvo-row", "row", props);
 
 /** 子を縦に並べる。 */
-export const Column: Component<ViewProps> = (props) => view("ruvo-column", props);
+export const Column: Component<FlexProps> = (props) => flex("ruvo-column", "column", props);
 
 /** スクロールする部品(`ScrollView`、`VirtualList`、`RefreshView`)に共通の属性。 */
 export type ScrollProps = {
@@ -206,15 +261,53 @@ export const GlassView: Component<GlassViewProps> = (props) => {
 };
 
 /** 広い画面で中身の幅を抑えて中央に置く。 */
-export const Container: Component<ViewProps> = (props) => view("ruvo-container", props);
+export const Container: Component<ViewProps & { maxWidth?: number | string }> = (props) => {
+	const { maxWidth, style, ...rest } = props;
+	const width = typeof maxWidth === "number" ? `${maxWidth}px` : maxWidth;
 
-/** 並びの残りの空間を埋める。 */
-export const Spacer: Component<ViewProps> = (props) =>
-	view("ruvo-spacer", { "aria-hidden": true, ...props });
+	return view("ruvo-container", { ...rest, style: withStyle({ "max-width": width }, style) });
+};
+
+/** 並びの残りの空間を埋める。`size` を指定すると、その長さ(px)だけ空ける。 */
+export const Spacer: Component<ViewProps & { size?: number }> = (props) => {
+	const { size, style, ...rest } = props;
+	const fixed = size === undefined ? undefined : `0 0 ${size}px`;
+
+	return view("ruvo-spacer", {
+		"aria-hidden": true,
+		...rest,
+		style: withStyle({ flex: fixed }, style),
+	});
+};
+
+export type DividerProps = ViewProps & {
+	/** 線の太さ(px)。省略すると 1。 */
+	thickness?: number;
+	color?: string;
+	/** 線の両端を空ける長さ(px)。 */
+	inset?: number;
+	/** 線の向き。省略すると `Row` の中では縦、ほかは横。 */
+	orientation?: "horizontal" | "vertical";
+};
 
 /** 区切りの線。Row の中では縦線になる。 */
-export const Divider: Component<ViewProps> = (props) =>
-	view("ruvo-divider", { "aria-hidden": true, ...props });
+export const Divider: Component<DividerProps> = (props) => {
+	const { thickness, color, inset, orientation, style, ...rest } = props;
+	const names = orientation ? `ruvo-divider ruvo-divider-${orientation}` : "ruvo-divider";
+
+	return view(names, {
+		"aria-hidden": true,
+		...rest,
+		style: withStyle(
+			{
+				"--ruvo-divider-thickness": thickness === undefined ? undefined : `${thickness}px`,
+				"--ruvo-divider-inset": inset === undefined ? undefined : `${inset}px`,
+				"background-color": color,
+			},
+			style,
+		),
+	});
+};
 
 /** 子を同じ場所に重ねる。大きさは中身から決まらないので、CSS か親で指定する。 */
 export const Stack: Component<ViewProps> = (props) => view("ruvo-stack", props);
@@ -222,50 +315,169 @@ export const Stack: Component<ViewProps> = (props) => view("ruvo-stack", props);
 export type GridProps = ViewProps & {
 	/** 列の数か、`grid-template-columns` の値。数は同じ幅の列になる。 */
 	columns?: number | string;
+	/** 行の数か、`grid-template-rows` の値。数は同じ高さの行になる。 */
+	rows?: number | string;
+	columnGap?: number;
+	rowGap?: number;
 };
 
-/** 列の指定を `style` の前に足す。後に書いた `style` の指定が勝つ。 */
-function withColumns(columns: number | string, style: Style | undefined): Style {
-	const template = typeof columns === "number" ? `repeat(${columns}, minmax(0, 1fr))` : columns;
-
-	if (typeof style === "string") {
-		return `grid-template-columns: ${template}; ${style}`;
+/** 列か行の数を、同じ大きさの並びにする。 */
+function tracks(value: number | string | undefined, name: string): string | undefined {
+	if (typeof value !== "number") {
+		return value;
 	}
 
-	return { gridTemplateColumns: template, ...style };
+	if (!(Number.isInteger(value) && value > 0)) {
+		throw new Error(`ruvo: Grid の ${name} には 1 以上の整数か文字列を指定してください`);
+	}
+
+	return `repeat(${value}, minmax(0, 1fr))`;
 }
 
 /** 子を格子に並べる。 */
 export const Grid: Component<GridProps> = (props) => {
-	const { columns, style, ...rest } = props;
+	const { columns, rows, columnGap, rowGap, style, ...rest } = props;
+	const px = (value: number | undefined) => (value === undefined ? undefined : `${value}px`);
 
-	if (columns === undefined) {
-		return view("ruvo-grid", { ...rest, style });
-	}
-
-	if (typeof columns === "number" && !(Number.isInteger(columns) && columns > 0)) {
-		throw new Error("ruvo: Grid の columns には 1 以上の整数か文字列を指定してください");
-	}
-
-	return view("ruvo-grid", { ...rest, style: withColumns(columns, style) });
+	return view("ruvo-grid", {
+		...rest,
+		style: withStyle(
+			{
+				"grid-template-columns": tracks(columns, "columns"),
+				"grid-template-rows": tracks(rows, "rows"),
+				"column-gap": px(columnGap),
+				"row-gap": px(rowGap),
+			},
+			style,
+		),
+	});
 };
 
-export type ListProps<T> = Omit<ElementProps["view"], "children"> & {
-	items: readonly T[];
-	/** 表示する1行分を作る。 */
+/** 要素か、要素を作るコンポーネント。 */
+export type ListPart = Child | Component<any>;
+
+/** `List` と `VirtualList` に共通の属性。 */
+export type ListItemsProps<T> = {
+	/** 一覧の値。`data` でも指定できる。 */
+	items?: readonly T[];
+	/** `items` の別名。 */
+	data?: readonly T[];
+	/** 表示する1件分を作る。 */
 	renderItem: (item: T, index: number) => Child;
 	/** 行を見分ける値。省略すると位置で見分ける。 */
 	keyOf?: (item: T, index: number) => Key;
+	/** `keyOf` の別名。 */
+	keyExtractor?: (item: T, index: number) => Key;
+	/** 一覧の先頭に置く。 */
+	ListHeaderComponent?: ListPart;
+	/** 一覧の末尾に置く。 */
+	ListFooterComponent?: ListPart;
+	/** 件数が 0 のときに表示する。 */
+	ListEmptyComponent?: ListPart;
+	/** `ListEmptyComponent` の別名。 */
+	empty?: Child;
+	/** 行と行の間に置く。コンポーネントには直前の値が `leadingItem` で渡る。 */
+	ItemSeparatorComponent?: ListPart;
+	/** 1行に並べる件数。省略すると 1。 */
+	numColumns?: number;
+	/** `numColumns` が 2 以上のときの、行の指定。 */
+	columnWrapperStyle?: Style;
 };
+
+export type ListProps<T> = Omit<ElementProps["view"], "children"> & ListItemsProps<T>;
+
+/** 関数はコンポーネントとして呼び、ほかはそのまま使う。 */
+export function listPart(part: ListPart, props: Record<string, unknown> = {}): Child {
+	return typeof part === "function" ? jsx(part, props) : part;
+}
+
+/** 1行の中身を作る。`first` はこの行の最初の値の番号。 */
+export function listRow<T>(
+	props: ListItemsProps<T>,
+	items: readonly T[],
+	first: number,
+	columns: number,
+): Child {
+	const { renderItem, columnWrapperStyle, ItemSeparatorComponent } = props;
+	const keyOf = props.keyOf ?? props.keyExtractor;
+	let content: Child;
+
+	if (columns === 1) {
+		content = renderItem(items[first] as T, first);
+	} else {
+		const cells: VNode[] = [];
+
+		// 足りない分は空の枠にして、幅をそろえる。
+		for (let index = first; index < first + columns; index++) {
+			const shown = index < items.length;
+			const key = shown && keyOf ? keyOf(items[index] as T, index) : index;
+
+			cells.push(jsx(
+				"view",
+				{ class: "ruvo-list-cell", children: shown ? renderItem(items[index] as T, index) : null },
+				key,
+			));
+		}
+
+		content = jsx("view", { class: "ruvo-list-columns", style: columnWrapperStyle, children: cells });
+	}
+
+	const last = first + columns - 1;
+
+	if (ItemSeparatorComponent === undefined || last >= items.length - 1) {
+		return content;
+	}
+
+	return [content, listPart(ItemSeparatorComponent, { leadingItem: items[last] })];
+}
+
+/** 1行に並べる件数を確かめる。 */
+export function listColumns(numColumns = 1): number {
+	if (!Number.isInteger(numColumns) || numColumns < 1) {
+		throw new Error("ruvo: numColumns には 1 以上の整数を指定してください");
+	}
+
+	return numColumns;
+}
 
 /** 項目を縦に並べる。すべての行を作るので、件数が多いときは `VirtualList` を使う。 */
 export function List<T>(props: ListProps<T>): VNode {
-	const { items, renderItem, keyOf, ...rest } = props;
-	const rows = items.map((item, index) => {
-		const key = keyOf ? keyOf(item, index) : index;
+	const {
+		items: given,
+		data,
+		renderItem,
+		keyOf,
+		keyExtractor,
+		ListHeaderComponent,
+		ListFooterComponent,
+		ListEmptyComponent,
+		empty,
+		ItemSeparatorComponent,
+		numColumns,
+		columnWrapperStyle,
+		...rest
+	} = props;
+	const items = given ?? data ?? [];
+	const columns = listColumns(numColumns);
+	const rows: Child[] = [];
 
-		return jsx("view", { class: "ruvo-list-row", children: renderItem(item, index) }, key);
+	for (let first = 0; first < items.length; first += columns) {
+		const key = (keyOf ?? keyExtractor)?.(items[first] as T, first) ?? first;
+
+		rows.push(jsx(
+			"view",
+			{ class: "ruvo-list-row", children: listRow(props, items, first, columns) },
+			key,
+		));
+	}
+
+	return view("ruvo-list", {
+		...rest,
+		children: [
+			listPart(ListHeaderComponent),
+			rows,
+			items.length === 0 ? listPart(ListEmptyComponent ?? empty) : null,
+			listPart(ListFooterComponent),
+		],
 	});
-
-	return view("ruvo-list", { ...rest, children: rows });
 }

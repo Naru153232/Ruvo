@@ -232,9 +232,23 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				return false;
 			};
 			let range = scroll_range(&self.tree, *id, &self.viewport).size();
+			// 収まっている向きは、枠ではなく中身の大きさを伝える。
+			let (flow, [top, right, bottom, left]) = (node.layout.flow, node.layout.padding);
+			let along = |range: f32, view: f32, content: f32| match range > 0.0 {
+				true => view + range,
+				false => content,
+			};
 			let size = Point {
-				x: node.layout.rect.width + range.x,
-				y: node.layout.rect.height + range.y,
+				x: along(
+					range.x,
+					node.layout.rect.width,
+					flow.right - flow.left + left + right,
+				),
+				y: along(
+					range.y,
+					node.layout.rect.height,
+					flow.bottom - flow.top + top + bottom,
+				),
 			};
 
 			if *last != Some(size) {
@@ -259,7 +273,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn snap_to(&self, id: NodeId, velocity: Point) -> Option<Point> {
 		let node = self.tree.get(id)?;
 		let range = self.user_range(id);
-		let horizontal = range.size().x > 0.0 && range.size().y <= 0.0;
+		let size = range.size();
+		// 縦横の両方に動く枠では、払った向きに合わせる。止めて離したら、枠の並びの向き。
+		let sideways = match velocity == Point::default() {
+			true => node
+				.element()
+				.is_some_and(|element| element.classes.iter().any(|c| &**c == "ruvo-horizontal")),
+			false => velocity.x.abs() > velocity.y.abs(),
+		};
+		let horizontal = size.x > 0.0 && (sideways || size.y <= 0.0);
 		let pick = |point: Point| options::component(point, horizontal);
 		let now = node.layout.scroll;
 		let decay = options::decay(&self.tree, id, FLING_DECAY);
@@ -286,7 +308,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 吸着先があれば、そこへの移動を始める。始めたら `true`。
-	fn start_snap(&mut self, id: NodeId, velocity: Point) -> bool {
+	fn start_snap(&mut self, target: NodeId, velocity: Point) -> bool {
+		// ホストは指の下の子を渡すことがあるので、実際に動く祖先を選ぶ。
+		let Some(id) = scrollers(&self.tree, target)
+			.find(|id| self.user_range(*id).size() != Point::default())
+		else {
+			return false;
+		};
 		let Some(to) = self.snap_to(id, velocity) else {
 			return false;
 		};

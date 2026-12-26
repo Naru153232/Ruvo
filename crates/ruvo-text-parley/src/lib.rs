@@ -195,6 +195,67 @@ impl ParleyText {
 		layout
 	}
 
+	/// `lines` 行より後を切り、`ellipsis` なら最後の行の末尾を「…」にする。
+	fn clamp(
+		&mut self,
+		paragraph: &Paragraph,
+		full: &Layout<Color>,
+		lines: usize,
+		max_width: Option<f32>,
+	) -> (Paragraph, Vec<Cut>) {
+		let text: String = paragraph.spans.iter().map(|span| &*span.text).collect();
+		let mut result = paragraph.clone();
+		let Some(line) = full.get(lines.saturating_sub(1)) else {
+			return (result, Vec::new());
+		};
+		let range = line.text_range();
+		let line_end = visible_end(&text, range.clone());
+
+		if !paragraph.ellipsis {
+			result.spans = slice(paragraph, 0..line_end);
+
+			// 空の段落にも、1行の高さと書式を残す。
+			if result.spans.is_empty() {
+				result.spans = paragraph.spans.iter().take(1).cloned().collect();
+				result.spans.iter_mut().for_each(|span| span.text.clear());
+			}
+
+			return (result, Vec::new());
+		}
+
+		let mut mark = paragraph.clone();
+
+		mark.spans = vec![Span {
+			text: ELLIPSIS.to_owned(),
+			style: style_before(paragraph, line_end),
+		}];
+		let width = max_width.unwrap_or(f32::INFINITY);
+		let room = (width - self.arrange(&mark, None).width()).max(0.0);
+		let mut used = 0.0;
+		let mut end = line_end;
+
+		for (start, advance) in advances(&line) {
+			used += advance;
+
+			if used > room && start < line_end {
+				end = start;
+				break;
+			}
+		}
+
+		let end = range.start + text[range.start..end].trim_end().len();
+
+		result.spans = slice(paragraph, 0..end);
+		result.spans.extend(mark.spans);
+
+		(
+			result,
+			vec![Cut {
+				hidden: end..text.len(),
+			}],
+		)
+	}
+
 	/// 収まらない行の末尾を「…」に置き換え、隠した範囲と共に返す。
 	fn truncate(
 		&mut self,
@@ -331,6 +392,14 @@ impl TextSystem for ParleyText {
 	/// 段落を配置する。
 	fn layout(&mut self, paragraph: &Paragraph, max_width: Option<f32>) -> Rc<dyn TextLayout> {
 		let layout = self.arrange(paragraph, max_width);
+
+		if let Some(lines) = paragraph.max_lines.map(|lines| lines as usize)
+			&& layout.len() > lines
+		{
+			let (shorter, cuts) = self.clamp(paragraph, &layout, lines, max_width);
+
+			return Rc::new(ParleyLayout::new(self.arrange(&shorter, max_width), cuts));
+		}
 
 		if let Some(width) = max_width.filter(|_| paragraph.ellipsis)
 			&& layout.width() > width + 0.01

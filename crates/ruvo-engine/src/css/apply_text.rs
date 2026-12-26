@@ -1,6 +1,6 @@
 //! 文字と、子に継承するプロパティ。
 
-use ruvo_platform::{Cursor, TextAlign};
+use ruvo_platform::{Color, Cursor, TextAlign};
 
 use super::apply::{Applied, Context, color, keyword, single};
 use super::style::{Line, Style, WhiteSpace};
@@ -218,6 +218,22 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			)
 			.map(|value| style.text.no_select = value)
 		}
+		"line-clamp" | "-webkit-line-clamp" => {
+			line_clamp(value, cx).map(|clamp| style.paint.line_clamp = clamp)
+		}
+		"caret-color" => auto_color(style, value).map(|color| style.text.caret_color = color),
+		"-ruvo-selection-color" => {
+			auto_color(style, value).map(|color| style.text.selection_color = color)
+		}
+		"-ruvo-placeholder-color" => {
+			auto_color(style, value).map(|color| style.text.placeholder_color = color)
+		}
+		"-ruvo-max-font-scale" => single(value)
+			.and_then(|token| match token.is("none") {
+				true => Some(None),
+				false => cx.units.number(token).filter(|max| *max >= 1.0).map(Some),
+			})
+			.map(|max| style.text.max_scale = max),
 		"text-overflow" => keyword(value, &[("clip", false), ("ellipsis", true)])
 			.map(|value| style.paint.ellipsis = value),
 		"outline" => outline(style, value, cx),
@@ -241,6 +257,33 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 	}
 
 	Some(done.into())
+}
+
+/// `auto` か色を読む。`auto` は `None`。
+fn auto_color(style: &Style, value: &[Tok]) -> Option<Option<Color>> {
+	let token = single(value)?;
+
+	match token.is("auto") {
+		true => Some(None),
+		false => color(style, token).map(Some),
+	}
+}
+
+/// `line-clamp: none | <行数> [no-ellipsis]` を読む。
+fn line_clamp(value: &[Tok], cx: &Context<'_>) -> Option<Option<(u32, bool)>> {
+	let (first, ellipsis) = match value {
+		[first] => (first, true),
+		[first, second] if second.is("no-ellipsis") => (first, false),
+		_ => return None,
+	};
+
+	if first.is("none") {
+		return Some(None);
+	}
+
+	let lines = cx.units.number(first)?;
+
+	(lines >= 1.0 && lines.fract() == 0.0).then_some(Some((lines as u32, ellipsis)))
 }
 
 /// 輪郭の線の種類を、描くかどうかにする。`auto` も実線として描く。

@@ -49,6 +49,7 @@ fn paragraph(texts: &[&str]) -> Paragraph {
 		align: TextAlign::Start,
 		wrap: true,
 		ellipsis: false,
+		max_lines: None,
 	}
 }
 

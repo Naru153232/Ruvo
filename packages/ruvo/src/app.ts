@@ -174,6 +174,7 @@ const TOUCHES: Readonly<Record<string, string>> = {
 const NAMES: Readonly<Record<string, readonly string[]>> = {
 	click: ["onpress", "onclick"],
 	input: ["onchange", "oninput"],
+	keydown: ["onkeydown", "onkeypress"],
 	pointerenter: ["onpointerenter", "onhoverin"],
 	pointerleave: ["onpointerleave", "onhoverout"],
 };
@@ -295,6 +296,11 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 
 		try {
 			for (const element of path) {
+				// `onChangeText` は `onChange` と別に、新しい文字だけを受け取る。
+				if (type === "input" && element === path[0]) {
+					element.props.onChangeText?.(payload?.value);
+				}
+
 				for (const names of wanted) {
 					const name = handlerOf(element.props, names);
 

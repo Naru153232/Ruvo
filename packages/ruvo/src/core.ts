@@ -50,6 +50,7 @@ export type {
 	ResponderProps,
 	Role,
 	ScrollEvent,
+	SelectionEvent,
 	Style,
 	SuspenseProps,
 	VNode,

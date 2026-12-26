@@ -498,6 +498,66 @@ export type InputHints = {
 	autoCorrect?: boolean;
 };
 
+/** `Input` と `TextArea` で使える、React Native の `TextInput` の props。 */
+export type TextInputProps = {
+	value?: string;
+	/** `value` を指定しない欄の、最初の文字。後から変えても反映しない。 */
+	defaultValue?: string;
+	placeholder?: string;
+	/** 案内の文字の色。省略すると、文字の色を薄くする。 */
+	placeholderTextColor?: string;
+	/** 入力が変わるたびに呼ぶ。新しい値は `event.value`。 */
+	onChange?: (event: InputEvent) => void;
+	/** `onChange` の以前の名前。両方を指定すると `onChange` だけを呼ぶ。 */
+	onInput?: (event: InputEvent) => void;
+	/** 入力が変わるたびに、新しい文字を渡して呼ぶ。`onChange` と両方指定できる。 */
+	onChangeText?: (text: string) => void;
+	/** `onKeyDown` の React Native の名前。両方を指定すると `onKeyDown` だけを呼ぶ。 */
+	onKeyPress?: (event: KeyEvent) => void;
+	/** 確定キーを押した。 */
+	onSubmitEditing?: (event: InputEvent) => void;
+	/** フォーカスを失って、入力を終えた。 */
+	onEndEditing?: (event: InputEvent) => void;
+	/** 選択範囲かキャレットが変わった。位置は UTF-16 の単位。 */
+	onSelectionChange?: (event: SelectionEvent) => void;
+	/** 選択範囲。`value` と一緒に指定する。 */
+	selection?: { start: number; end?: number };
+	/** 確定キーでの動き。省略すると1行の欄は `submit`、複数行の欄は `newline`。 */
+	submitBehavior?: "submit" | "blurAndSubmit" | "newline";
+	/** `false` は `readOnly` と同じ。 */
+	editable?: boolean;
+	/** フォーカスしたときに、全体を選ぶ。 */
+	selectTextOnFocus?: boolean;
+	/** フォーカスしたときに、文字を消す。 */
+	clearTextOnFocus?: boolean;
+	/** キャレットの色。CSS の `caret-color` と同じ。 */
+	cursorColor?: string;
+	/** キャレットを描かない。 */
+	caretHidden?: boolean;
+	/** `true` は文字を隠す。`type="password"` と同じ。 */
+	secureTextEntry?: boolean;
+	/** キーボードの種類。`type`、`inputMode`、`keyboardType` の順で、最初の指定を使う。 */
+	inputMode?: "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
+	keyboardType?:
+		| "default" | "email-address" | "numeric" | "number-pad" | "decimal-pad"
+		| "phone-pad" | "url" | "web-search";
+	/** `enterKeyHint` の React Native の名前。両方あれば `enterKeyHint` を使う。 */
+	returnKeyType?: "default" | "done" | "go" | "next" | "previous" | "search" | "send";
+	/** `autoComplete` の React Native の名前。両方あれば `autoComplete` を使う。 */
+	textContentType?:
+		| "none" | "username" | "password" | "newPassword" | "oneTimeCode" | "name"
+		| "givenName" | "familyName" | "emailAddress" | "telephoneNumber" | "URL"
+		| "organizationName" | "fullStreetAddress" | "addressState" | "addressCity"
+		| "postalCode" | "countryName" | "creditCardNumber";
+};
+
+export type SelectionEvent = {
+	type: string;
+	selection: { start: number; end: number };
+	stopPropagation(): void;
+	preventDefault(): void;
+};
+
 export type AutoComplete =
 	| "off" | "username" | "current-password" | "new-password" | "one-time-code"
 	| "name" | "given-name" | "family-name" | "email" | "tel" | "url" | "organization"
@@ -534,28 +594,38 @@ type SvgTag =
 /** `Image` の読み込みの成功。 */
 export type ImageLoadEvent = { width: number; height: number };
 
+/** 文字の大きさと、選んだ範囲の見た目。`Text`、`Input`、`TextArea` で使う。 */
+export type FontScaling = {
+	/** OS の文字サイズの設定を反映するか。省略すると `true`。子の文字にも継承する。 */
+	allowFontScaling?: boolean;
+	/** OS の文字サイズの倍率の上限。1 以上。子の文字にも継承する。 */
+	maxFontSizeMultiplier?: number;
+	/** 選んだ範囲の背景の色。透ける色を指定する。 */
+	selectionColor?: string;
+};
+
+/** `Text` の行数と選択。 */
+export type TextLines = {
+	/** 表示する行数の上限。超える分は切り、末尾を「…」にする。0 か省略は上限なし。 */
+	numberOfLines?: number;
+	/** 切った所の見せ方。省略すると `tail`(末尾に「…」)。`clip` は「…」を付けない。 */
+	ellipsizeMode?: "tail" | "clip";
+	/** 利用者が文字を選べるか。省略すると親に従う(画面の文字は選べる)。 */
+	selectable?: boolean;
+};
+
 export type ElementProps = { [name in SvgTag]: SvgProps } & {
 	view: BaseProps;
-	text: BaseProps;
+	text: BaseProps & TextLines & FontScaling;
 	button: BaseProps;
-	input: BaseProps & InputHints & InputLimits & {
+	input: BaseProps & InputHints & InputLimits & FontScaling & TextInputProps & {
 		type?: "text" | "password" | "number" | "email" | "url" | "tel" | "search";
-		value?: string;
-		placeholder?: string;
-		/** 入力が変わるたびに呼ぶ。新しい値は `event.value`。 */
-		onChange?: (event: InputEvent) => void;
-		/** `onChange` の以前の名前。両方を指定すると `onChange` だけを呼ぶ。 */
-		onInput?: (event: InputEvent) => void;
 	};
-	textarea: BaseProps & InputHints & InputLimits & {
-		value?: string;
-		placeholder?: string;
+	textarea: BaseProps & InputHints & InputLimits & FontScaling & TextInputProps & {
 		/** 初めの高さの行数。省略すると 2。 */
 		rows?: number;
-		/** 入力が変わるたびに呼ぶ。改行は `\n`。 */
-		onChange?: (event: InputEvent) => void;
-		/** `onChange` の以前の名前。 */
-		onInput?: (event: InputEvent) => void;
+		/** `rows` の React Native の名前。 */
+		numberOfLines?: number;
 	};
 	image: BaseProps & {
 		src: string;

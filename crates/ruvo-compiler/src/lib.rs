@@ -194,6 +194,8 @@ impl Compiler {
 			));
 		}
 
+		self.visit_fonts(&mut walk);
+
 		// 到達できなくなった依存をキャッシュから除く。
 		self.scripts.retain(|id, _| walk.seen.contains(id));
 		self.styles.retain(|id, _| walk.seen.contains(id));
@@ -203,6 +205,31 @@ impl Compiler {
 			Ok(walk.state)
 		} else {
 			Err(Diagnostics(walk.errors))
+		}
+	}
+
+	/// `fonts/` に置いたフォントは、import しなくてもアプリに入れる。
+	fn visit_fonts(&mut self, walk: &mut Walk) {
+		for id in assets::fonts(&self.root) {
+			if !walk.seen.insert(id.clone()) {
+				continue;
+			}
+
+			if !assets::is_font(&id) {
+				let message = "Web fonts (WOFF) are not supported. Use a TTF, OTF or TTC file";
+
+				walk.errors.push(diagnostics::whole_file(&id, message));
+				continue;
+			}
+
+			let asset = resolve::local_file(&self.root, &id)
+				.map_err(|reason| diagnostics::whole_file(&id, reason))
+				.and_then(|_| self.asset(&id));
+
+			match asset {
+				Ok(asset) => walk.state.assets.push(asset),
+				Err(error) => walk.errors.push(error),
+			}
 		}
 	}
 
