@@ -60,6 +60,22 @@ cargo test --locked -p ruvo-cli --bin ruvo connect_to_avd -- --ignored
 5. 準備した端末でも同じ変更を試します。回転、入力、背面への移動と復帰、終了時の接続解放を確認し、実施できなかった条件を記録します。
 6. CLI を Ctrl+C で止め、同梱版を単独で起動します。開発中と同じ操作ができるか確認します。
 
+## 自動テスト (GitHub Actions)
+
+`.github/workflows/verify.yml` が、秘密の値を使わず読み取り権限だけで次を実行します。公開と署名はしません。
+
+| チェック名 | 内容 | 実行するとき |
+|---|---|---|
+| `standard (Linux)` | `sh scripts/verify.sh`。架空の値による混入の検査を含みます | PR、`main` の更新 |
+| `desktop (Linux)` | `verify-desktop-services.ts` と `verify-photos-hosts.ts` | PR、`main` の更新 |
+| `native (macos-latest)`、`native (windows-latest)` | Clippy と Rust のテスト | `main` の更新、手動 |
+
+`.github/workflows/rust-minimum.yml` は、通常依存の Rust の下限版を調べます。
+
+必須チェックにする場合は、リポジトリの Settings の Branches (または Rules) で `main` を選び、
+`standard (Linux)` と `desktop (Linux)` を指定します。端末、ブラウザ、ストアが必要な検査は
+含みません (`scripts/verify.sh` の末尾を参照)。
+
 ## 変更を提出する前に
 
 - 新しい挙動と不具合の再現をテストに加えます。Rust の整形には `cargo fmt --all` を使います。
