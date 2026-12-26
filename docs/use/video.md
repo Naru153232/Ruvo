@@ -185,5 +185,3 @@ Video は React Native の本体にはありません。`react-native-video` の
 - Linux は、OS に入っている GStreamer 1.0 で再生します。X11 と Wayland のどちらでも、動画の画面をアプリの描画面に写して重ねます。GStreamer と基本の部品（Ubuntu と Debian では `gstreamer1.0-plugins-base`）がなければ、`isVideoAvailable()` は `false` です。https の動画には `gstreamer1.0-plugins-good`、mp4 で一般的な H.264 には `gstreamer1.0-libav` なども必要です。デコーダーがなければ `onError` に `unavailable` が届きます。配るアプリの説明に、必要なパッケージを書いてください。
 - Linux の映像は CPU で展開して写すので、大きな動画は処理が重くなります。
 - 動画を使うアプリにだけ、再生の処理と Android の通信の権限が入ります。
-
-確かめるスクリプトは `scripts/verify-video.ts` と、Windows と Linux の再生を調べる `scripts/verify-video-desktop.ts` です。Linux は、仮想の画面（X11 と Wayland）で合成した動画の再生、合わせ方、切り抜き、繰り返し、位置の移動、速さを確認しました。実機の音と https の動画は未確認です。Windows はコンパイルの確認だけを行い、再生と画面は未確認です。ほかの OS も、再生の確認はまだ行っていません。
