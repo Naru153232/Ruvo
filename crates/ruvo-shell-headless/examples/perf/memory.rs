@@ -33,10 +33,11 @@ fn list(mode: &str) -> Result<String> {
 	))
 }
 
+const LIST_CSS: &str = ".list{height:800px;overflow:auto}.row{height:40px;flex-shrink:0}";
+
 /// 最初の描画まで進め、破棄が終わってから次を作る前に同じプロセスの RSS を読む。
 pub(super) fn remount(mode: &str, total: usize) -> Result<()> {
-	let css = ".list{height:800px;overflow:auto}.row{height:40px;flex-shrink:0}";
-	let update = compile(&list(mode)?, css)?;
+	let update = compile(&list(mode)?, LIST_CSS)?;
 	let every = (total / 10).max(1);
 
 	for index in 1..=total {
@@ -89,6 +90,21 @@ pub(super) fn soak(total: usize) -> Result<()> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// 仮想化しない一覧は、画面外を含む全行を指定した順に持つ。
+	#[test]
+	fn mounts_every_plain_row() {
+		let update = compile(&list("plain").unwrap(), LIST_CSS).unwrap();
+		let app = mount(&update).unwrap();
+		let nodes = app.engine.semantics();
+		let mut rows = nodes.iter().filter(|node| node.label.starts_with("項目 "));
+
+		for i in 0..10_000 {
+			assert_eq!(rows.next().unwrap().label, format!("項目 {i}"));
+		}
+
+		assert!(rows.next().is_none());
+	}
 
 	/// 両方の画面で最初の行が見え、取得できた常駐量は正の値になる。
 	#[test]
