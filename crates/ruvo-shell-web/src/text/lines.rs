@@ -90,7 +90,7 @@ impl<'a> Source<'a> {
 		}
 
 		Self {
-			directions: Directions::new(&text),
+			directions: Directions::new(&text, paragraph.rtl),
 			text,
 			spans,
 			paragraph,

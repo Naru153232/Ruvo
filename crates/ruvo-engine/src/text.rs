@@ -6,7 +6,6 @@ use ruvo_platform::{
 	Color, InlineAlign, InlineBox, NodeId, Paragraph, Rect, Size, Span, TextLayout, TextSystem,
 };
 
-use crate::css::apply_text::opposite;
 use crate::css::length::Length;
 use crate::css::style::{Display, Outer, Style, VerticalAlign, WhiteSpace};
 use crate::layout::Item;
@@ -486,10 +485,8 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 		selection_colors,
 		paragraph: Paragraph {
 			spans,
-			align: match container.text.rtl {
-				true => opposite(container.text.align),
-				false => container.text.align,
-			},
+			align: container.text.align,
+			rtl: container.text.rtl,
 			wrap,
 			ellipsis: match container.paint.line_clamp {
 				Some((_, ellipsis)) => ellipsis,

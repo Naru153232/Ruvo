@@ -154,6 +154,9 @@ impl TabSize {
 pub struct Paragraph {
 	pub spans: Vec<Span>,
 	pub align: TextAlign,
+	/// 右から左へ書く段落か。CSS の `direction: rtl`。`false` なら、最初に現れる向きの決まった
+	/// 文字に合わせる。
+	pub rtl: bool,
 	/// 幅に合わせて改行するか。
 	pub wrap: bool,
 	/// 幅に収まらない行の末尾を「…」にするか。改行しない段落だけで使う。

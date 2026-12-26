@@ -102,6 +102,7 @@ pub fn paragraph(text: &str, style: &Style, wrap: bool) -> Paragraph {
 			style: style.text.scaled_font(),
 		}],
 		align: TextAlign::Start,
+		rtl: false,
 		wrap,
 		ellipsis: false,
 		max_lines: None,

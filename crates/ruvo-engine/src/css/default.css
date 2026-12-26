@@ -1069,7 +1069,9 @@ textarea:focus {
 	cursor: pointer;
 }
 
+/* コードは、右から左へ書く文書の中でも左から並べる。 */
 .ruvo-md-pre {
+	direction: ltr;
 	flex-shrink: 0;
 	border-radius: 8px;
 	background-color: #1e1e2e;
