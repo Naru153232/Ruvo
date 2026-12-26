@@ -15,7 +15,7 @@ pub enum Optimization {
 
 impl Optimization {
 	/// 生成物とキャッシュの区別に使う安定した名前。
-	pub(super) fn name(self) -> &'static str {
+	pub(crate) fn name(self) -> &'static str {
 		match self {
 			Self::Debug => "debug",
 			Self::Balanced => "balanced",

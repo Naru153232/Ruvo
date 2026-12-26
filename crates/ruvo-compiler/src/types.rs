@@ -174,6 +174,8 @@ pub struct AppBundle {
 	pub features: NativeFeatures,
 	/// 静的な経路がなく、import() を経由したときだけ評価する ID。解析できない場合は None。
 	pub lazy_modules: Option<Vec<String>>,
+	/// 頼まれたときだけ作る、元のファイルと行への対応表。配布物には入れない。
+	pub map: Option<String>,
 }
 
 /// ruvo-protocol の `update` から `rev` を除いたもの。

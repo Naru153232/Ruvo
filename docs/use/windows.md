@@ -62,4 +62,3 @@ Windows.onTraySelect((id) => { if (id === "quit") void Windows.quit(); });
 - 通知は通知領域のアイコンから出すので、通知を出すとアイコンが残ります (`removeTray()` で消せます)。
 - アイコンは OS の標準の絵柄です。
 - 関連付けとジャンプリストは、起動した実行ファイルを登録します。`ruvo build windows` の配布版で使ってください。
-- ビルド、テスト、Windows での実行はまだしていません。

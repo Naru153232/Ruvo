@@ -260,7 +260,7 @@ fn generate(code: &NativeCode, folder: &Path) -> Result<Vec<String>> {
 }
 
 /// C++ をすべてコンパイルし、`library` に置く。
-pub fn build(source: &Path, code: &NativeCode, library: &Path) -> Result<()> {
+pub fn build(source: &Path, code: &NativeCode, library: &Path, strip: bool) -> Result<()> {
 	let work = tempfile::tempdir()?;
 	let own = source.join("crates/ruvo-desktop/cpp");
 	// エディターの補完にも使えるように、ヘッダーはプロジェクトの中の決まった場所に置く。
@@ -305,6 +305,7 @@ pub fn build(source: &Path, code: &NativeCode, library: &Path) -> Result<()> {
 	key.feed(format!("{preprocess:?}").replace(&format!("{:?}", work.path()), ""));
 	key.output(&mut preprocess, HELP)?;
 	key.feed(compiler_version(&headers)?);
+	key.feed([u8::from(strip)]);
 
 	for path in &libraries {
 		key.file(path)?;
@@ -318,7 +319,13 @@ pub fn build(source: &Path, code: &NativeCode, library: &Path) -> Result<()> {
 		let mut command = compiler(&headers)?;
 
 		command.args(&extra);
-		link(&mut command, Path::new(output));
+		link(&mut command, Path::new(output), strip);
+
+		// `__FILE__` と `assert` に、ビルドした人のフォルダー名を残さない。
+		if strip && cfg!(not(windows)) {
+			command.arg(format!("-ffile-prefix-map={}=app", code.root.display()));
+		}
+
 		command.args(&libraries);
 		compile(command.args(&files).current_dir(work.path()), HELP)?;
 		fs::copy(work.path().join(output), stage.join(output))
@@ -387,9 +394,9 @@ fn compiler(headers: &Path) -> Result<Command> {
 	Ok(command)
 }
 
-/// 出力先の指定。
+/// 出力先の指定。cl.exe は頼まない限り記号を dll に入れないので、取り除く指定は要らない。
 #[cfg(windows)]
-fn link(command: &mut Command, output: &Path) {
+fn link(command: &mut Command, output: &Path, _strip: bool) {
 	let mut result = std::ffi::OsString::from("/Fe:");
 
 	result.push(output);
@@ -415,8 +422,12 @@ fn compiler(headers: &Path) -> Result<Command> {
 	Ok(command)
 }
 
-/// 出力先の指定。
+/// 出力先の指定。`strip` なら、公開しない関数の名前などの記号を配布物に入れない。
 #[cfg(not(windows))]
-fn link(command: &mut Command, output: &Path) {
+fn link(command: &mut Command, output: &Path, strip: bool) {
 	command.arg("-o").arg(output);
+
+	if strip {
+		command.arg("-s");
+	}
 }

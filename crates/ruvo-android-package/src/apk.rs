@@ -164,6 +164,7 @@ impl AndroidSdk {
 		self.compile_java(
 			&shell.join("java"),
 			&shell.join("packaged/AppSource.java"),
+			"--release",
 			features,
 			work.path(),
 			&contents,
@@ -282,6 +283,7 @@ impl AndroidSdk {
 			self.compile_java(
 				&inputs.shell.join("java"),
 				&inputs.shell.join("development/AppSource.java"),
+				"--debug",
 				AppFeatures {
 					storage: true,
 					haptics: true,
@@ -389,10 +391,13 @@ impl AndroidSdk {
 	}
 
 	/// Java のソースを `classes.dex` に変換し、`contents` に置く。
+	///
+	/// `mode` は D8 の指定。`--release` は局所変数の名前などを除き、例外の行番号は残す。
 	fn compile_java(
 		&self,
 		sources: &Path,
 		entry: &Path,
+		mode: &str,
 		features: AppFeatures,
 		work: &Path,
 		contents: &Path,
@@ -498,7 +503,7 @@ impl AndroidSdk {
 			Command::new(self.java_tool("java"))
 				.arg("-cp")
 				.arg(self.build_jar("d8.jar"))
-				.args(["com.android.tools.r8.D8", "--min-api"])
+				.args(["com.android.tools.r8.D8", mode, "--min-api"])
 				.arg(MIN_SDK.to_string())
 				.arg("--lib")
 				.arg(self.android_jar())

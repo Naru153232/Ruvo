@@ -433,3 +433,21 @@ fn asset_formats_select_native_decoders() {
 	assert_eq!(features("ios"), "packaged,svg");
 	assert_eq!(features("web"), "packaged");
 }
+
+/// C のコードのパスも置き換える。空白を含むパスと MSVC では、ビルドを壊さないように指定しない。
+#[test]
+fn c_sources_hide_the_build_location() {
+	let prefixes = [
+		(PathBuf::from("/home/a/.cache/ruvo/build"), "/ruvo-target"),
+		(PathBuf::from("/home/a b/.cargo"), "/cargo"),
+	];
+	// 利用者が使っていない名前の対象で確かめる。
+	let (name, value) = super::key::c_remaps("test-unknown-none", &prefixes).unwrap();
+
+	assert_eq!(name, "CFLAGS_test_unknown_none");
+	assert_eq!(
+		value,
+		"-ffile-prefix-map=/home/a/.cache/ruvo/build=/ruvo-target"
+	);
+	assert!(super::key::c_remaps("x86_64-pc-windows-msvc", &prefixes).is_none());
+}

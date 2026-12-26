@@ -312,6 +312,11 @@ function installRuvoRuntime(provideModules) {
 	/** Engineが呼ぶ関数。引数と戻り値は文字列。 */
 	global.__ruvoHost = {
 		...provideModules(modules, load, guard, isBrowser ? addLog : null),
+		/** 共通の JS が出す文を、端末の言語で受け取る。 */
+		messages(json) {
+			global.__ruvoMessages = JSON.parse(json);
+			return "";
+		},
 		/**
 		 * イベントを配り、アプリが処理したら `"true"` を返す。
 		 * 長押しとメニューは、処理を止めなくてもハンドラーが動いたら `"heard"` を返す。
