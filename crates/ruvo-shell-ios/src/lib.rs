@@ -9,6 +9,7 @@
 
 pub mod back;
 pub mod capture;
+pub mod decoding;
 pub mod keys;
 pub mod pointers;
 pub mod speech;

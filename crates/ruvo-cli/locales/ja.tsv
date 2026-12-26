@@ -278,7 +278,6 @@ Cannot open {}	{} を開けません
 Set the keystore password in the environment variable {}	キーストアの合言葉を環境変数 {STORE_PASSWORD} に指定してください
 iOS --release requires icon (1024 pixel PNG without transparency)	iOS の --release には icon (1024 画素の透過のない PNG) を指定してください
 --release supports only ios and android	--release は ios と android だけに対応しています
-Unsupported property: 	未対応のプロパティです: 
 Fix the spelling or replace it with a supported property.	綴りを直すか、対応しているプロパティに置き換えてください。
 Unsupported value	未対応の値です
 Replace it with a supported value or unit.	対応している値や単位に置き換えてください。

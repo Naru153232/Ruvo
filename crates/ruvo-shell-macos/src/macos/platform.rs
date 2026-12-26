@@ -28,8 +28,11 @@ use ruvo_platform::{
 	Cursor, ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time,
 };
 use ruvo_protocol::EngineMessage;
+#[cfg(feature = "camera")]
+use ruvo_render_cpu::DecodedImage as Picture;
+use ruvo_render_cpu::ImageBatch;
 
-use super::picture::{Picture, decode};
+use super::picture::decode;
 
 /// 動画の表示に使うレイヤー。部品では None。
 #[cfg(feature = "video")]
@@ -57,16 +60,10 @@ pub struct Requests {
 	pub location: Option<u64>,
 	/// 通信、機密情報、生体認証、共有の依頼。続けて届くので、すべて残す。
 	#[cfg(feature = "services")]
-	pub services: Vec<(u64, ruvo_platform::ServiceRequest)>,
-	/// 閉じるよう頼まれた共有画面。
-	#[cfg(feature = "share")]
-	pub share_cancelled: Vec<u64>,
+	pub services: ruvo_services_apple::Queue,
 	/// 描画面の上に重ねる表示。
 	#[cfg(any(feature = "video", feature = "native"))]
 	pub overlays: Option<OverlayList>,
-	/// 閉じるよう頼まれたファイルの画面。
-	#[cfg(feature = "picker")]
-	pub picker_cancelled: Vec<u64>,
 	/// 撮影の依頼を、Engine が返るまで保留する。
 	#[cfg(feature = "camera")]
 	pub capture: Option<u64>,
@@ -79,7 +76,7 @@ pub struct Requests {
 	pub text_input: Option<Option<TextInput>>,
 	pub cursor: Option<Cursor>,
 	/// 読み込みを頼まれた画像と、その結果。
-	pub images: Vec<(ImageId, Result<Picture, String>)>,
+	pub images: ImageBatch,
 	/// 使わなくなった画像。
 	pub released: Vec<ImageId>,
 	/// 更新を反映できたか、できなかった理由。
@@ -370,35 +367,7 @@ impl Platform for MacPlatform {
 	/// 組み込んだ機能のうち、この端末とアプリの設定で使えるものを返す。
 	#[cfg(feature = "services")]
 	fn service_support(&self) -> ruvo_platform::ServiceSupport {
-		#[cfg_attr(
-			not(any(feature = "secrets", feature = "biometrics", feature = "native")),
-			allow(unused_mut)
-		)]
-		let mut support = ruvo_platform::ServiceSupport {
-			network: cfg!(feature = "network"),
-			share: cfg!(feature = "share"),
-			picker: cfg!(feature = "picker"),
-			clipboard: cfg!(feature = "clipboard"),
-			websocket: cfg!(feature = "websocket"),
-			..Default::default()
-		};
-
-		#[cfg(feature = "secrets")]
-		{
-			support.secrets = ruvo_services_apple::secrets::available();
-		}
-
-		#[cfg(feature = "biometrics")]
-		{
-			support.biometrics = ruvo_services_apple::biometrics::available();
-		}
-
-		#[cfg(feature = "native")]
-		{
-			support.native = ruvo_native_apple::modules();
-		}
-
-		support
+		ruvo_services_apple::service_support!()
 	}
 
 	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
@@ -408,24 +377,14 @@ impl Platform for MacPlatform {
 		token: u64,
 		request: ruvo_platform::ServiceRequest,
 	) -> Result<(), ruvo_platform::DeviceError> {
-		self.requests.borrow_mut().services.push((token, request));
+		self.requests.borrow_mut().services.push(token, request);
 		Ok(())
 	}
 
 	/// 預かったままの依頼を捨て、始めた処理も止める。
 	#[cfg(feature = "services")]
 	fn cancel_service(&mut self, token: u64) {
-		let mut requests = self.requests.borrow_mut();
-
-		requests.services.retain(|(waiting, _)| *waiting != token);
-
-		#[cfg(feature = "share")]
-		requests.share_cancelled.push(token);
-
-		#[cfg(feature = "picker")]
-		requests.picker_cancelled.push(token);
-
-		ruvo_services_apple::cancel(token);
+		self.requests.borrow_mut().services.cancel(token);
 
 		#[cfg(feature = "native")]
 		ruvo_native_apple::cancel(token);
@@ -465,10 +424,10 @@ impl Platform for MacPlatform {
 			width: frame.width(),
 			height: frame.height(),
 			pixels: frame.pixels().to_vec(),
-			size,
+			natural: size,
 		};
 
-		self.requests.borrow_mut().images.push((id, Ok(picture)));
+		self.requests.borrow_mut().images.push(id, Ok(picture));
 	}
 
 	/// キーボード操作と SDK の両方から標準の書き込みを使う。
@@ -545,17 +504,20 @@ impl Platform for MacPlatform {
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let reason = msg!("image.only_import_macos").to_owned();
 
-		self.requests.borrow_mut().images.push((id, Err(reason)));
+		self.requests.borrow_mut().images.push(id, Err(reason));
 	}
 
 	/// アプリに含まれる画像を展開する。結果は、Engine の処理が終わってから返す。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		let Some(picture) = decode(data) else {
-			return false;
-		};
+		self.requests.borrow_mut().images.decode(id, data, decode)
+	}
 
-		self.requests.borrow_mut().images.push((id, Ok(picture)));
-		true
+	/// 同梱画像の中身は Engine と共有し、同時に複数の画像を読むときも複製しない。
+	fn load_image_asset(&mut self, id: ImageId, data: &ruvo_platform::AssetBytes) -> bool {
+		self.requests
+			.borrow_mut()
+			.images
+			.decode(id, data.clone(), decode)
 	}
 
 	/// SVG を描画命令に直す。

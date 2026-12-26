@@ -33,6 +33,7 @@ fn check_warns_about_unsupported_css() {
 
 	assert!(out.status.success(), "{text}");
 	assert!(text.contains("警告 app.css:3 "), "{text}");
-	assert!(text.contains("backgroud-color"), "{text}");
+	assert!(text.contains("backgroud-color: red;"), "{text}");
+	assert!(text.contains("background-color"), "{text}");
 	assert!(text.contains("警告 base.css:1 "), "{text}");
 }

@@ -10,6 +10,6 @@ publish.workspace = true
 ruvo-platform.workspace = true
 rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 
-# rquickjsはAndroid用の生成済みの定義を持たないので、ビルドのときに作る。
-[target.'cfg(target_os = "android")'.dependencies]
+# rquickjs に定義のない Android と Windows GNU LLVM だけで生成する。
+[target.'cfg(any(target_os = "android", all(target_os = "windows", target_abi = "llvm")))'.dependencies]
 rquickjs = { version = "0.15", default-features = false, features = ["std", "bindgen"] }

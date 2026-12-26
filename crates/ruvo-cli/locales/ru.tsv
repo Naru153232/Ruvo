@@ -278,7 +278,6 @@ Cannot open {}	Не удаётся открыть {}
 Set the keystore password in the environment variable {}	Задайте пароль хранилища ключей в переменной окружения {}
 iOS --release requires icon (1024 pixel PNG without transparency)	Для iOS --release нужен icon (PNG 1024 пикселя без прозрачности)
 --release supports only ios and android	--release поддерживает только ios и android
-Unsupported property: 	Неподдерживаемое свойство: 
 Fix the spelling or replace it with a supported property.	Исправьте написание или замените на поддерживаемое свойство.
 Unsupported value	Неподдерживаемое значение
 Replace it with a supported value or unit.	Замените на поддерживаемое значение или единицу измерения.

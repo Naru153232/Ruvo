@@ -1,7 +1,7 @@
 //! アプリの画像とフォントを受け取り、画像の読み込みをホストに頼む。
 
 use serde_json::json;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -10,21 +10,37 @@ use ruvo_protocol::{ASSET_PREFIX, Asset};
 
 use crate::engine::Engine;
 use crate::svg;
-use crate::tree::ImageState;
+use crate::tree::{ImageOwner, ImageState};
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 届いたファイルを反映する。中身が変わった画像は読み直す。
-	pub(crate) fn apply_assets(&mut self, assets: Vec<Asset>, removed: &[String]) {
-		for id in removed {
-			// 表示中の画像はホストが画素を持っているので、要素が消えるまで残る。
-			self.assets.remove(id);
+	pub(crate) fn apply_assets(&mut self, assets: Vec<Asset>, removed: &[String], full: bool) {
+		if full || !removed.is_empty() {
+			let active: HashSet<_> = assets.iter().map(|asset| asset.id.as_str()).collect();
+
+			if full {
+				// 切断中の削除は差分に出てこないので、再接続時に現行の一覧と照合する。
+				self.assets.retain(|id, _| active.contains(id.as_str()));
+				self.font_assets.retain(&active);
+			} else {
+				for id in removed {
+					// 差し替えも含むときは、登録に成功するまで旧版を残す。
+					if !active.contains(id.as_str()) {
+						self.assets.remove(id);
+						self.font_assets.remove(id);
+					}
+				}
+			}
 		}
+
+		let mut added = false;
 
 		for Asset { id, data } in assets {
 			if is_font(&id) {
-				match self.add_font(data) {
-					// `font-family` に書く名前は、ファイル名ではなくフォントの中の名前。
-					Ok(names) => {
+				match self.font_assets.register(&mut self.text, &id, data) {
+					Ok(None) => continue,
+					Ok(Some(names)) => {
+						added = true;
 						let message = format!("Loaded the font: {id}: {}", names.join(", "));
 
 						self.log(LogLevel::Info, &message);
@@ -35,25 +51,28 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 						self.log(LogLevel::Error, &message);
 					}
 				}
-			} else if self.assets.get(&id) != Some(&data) {
+			} else if self.assets.get(&id).is_none_or(|file| **file != data) {
 				let source = format!("{ASSET_PREFIX}{id}");
 
-				self.assets.insert(id, data);
+				self.assets.insert(id, data.into());
 				self.reload_images(&source);
 			}
 		}
+
+		// 改名や複数の差し替えもあるので、全件を処理してから一度だけ配置し直す。
+		if self.font_assets.release_unused(&mut self.text) || added {
+			self.invalidate_fonts();
+		}
 	}
 
-	/// 書体を加え、すべての文字を配置し直す。
-	pub(crate) fn add_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
-		let names = self.text.register_font(bytes)?;
-
+	/// 書体の変更後は、非表示の要素も古い字形や計測結果を持ち続けない。
+	pub(crate) fn invalidate_fonts(&mut self) {
 		for node in self.tree.nodes.values_mut() {
+			node.layout.runs.clear();
 			node.layout.cache = Default::default();
 		}
 
 		self.tree.needs_layout = true;
-		Ok(names)
 	}
 
 	/// 同じ画像を使うすべての要素で、読み込みをやり直す。
@@ -69,7 +88,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		if let Some(old) = self.tree.pictures.remove(source) {
-			self.tree.released_images.extend(old.host_images());
+			self.tree.release_image(old);
 			self.start_picture(source.into());
 		}
 	}
@@ -83,17 +102,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let used: BTreeSet<Rc<str>> = (self.tree.nodes.values())
 			.flat_map(|node| node.style.paint.background_urls().cloned())
 			.collect();
-		let released = &mut self.tree.released_images;
+		let unused: Vec<_> = self
+			.tree
+			.pictures
+			.keys()
+			.filter(|url| !used.contains(*url))
+			.cloned()
+			.collect();
 
-		self.tree.pictures.retain(|url, image| {
-			let is_used = used.contains(url);
-
-			if !is_used {
-				released.extend(image.host_images());
+		for url in unused {
+			if let Some(image) = self.tree.pictures.remove(&url) {
+				self.tree.release_image(image);
 			}
-
-			is_used
-		});
+		}
 
 		for url in used {
 			if !self.tree.pictures.contains_key(&url) {
@@ -109,23 +130,29 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.next_image += 1;
 		self.tree.pictures.insert(url.clone(), image);
+		self.tree
+			.image_owners
+			.insert(id, ImageOwner::Background(url.clone()));
 		self.fetch_image(id, &url);
 		self.dirty = true;
 	}
 
 	/// 読み込みの番号から、画像と、それを持つ要素を返す。背景の画像は、要素を持たない。
 	fn image_mut(&mut self, id: u64) -> Option<(Option<NodeId>, &mut ImageState)> {
-		let mut pictures = self.tree.pictures.values_mut();
+		match self.tree.image_owners.get(&id)? {
+			ImageOwner::Background(url) => Some((None, self.tree.pictures.get_mut(url)?)),
+			ImageOwner::Node(node) => {
+				let image = self
+					.tree
+					.nodes
+					.get_mut(node)?
+					.element_mut()?
+					.image
+					.as_mut()?;
 
-		if let Some(image) = pictures.find(|image| image.id == id) {
-			return Some((None, image));
+				Some((Some(*node), image))
+			}
 		}
-
-		self.tree.nodes.iter_mut().find_map(|(node, value)| {
-			let image = value.element_mut()?.image.as_mut()?;
-
-			(image.id == id).then_some((Some(*node), image))
-		})
 	}
 
 	/// `src` が変わったときに読み込む。同じ値なら何もしない。
@@ -144,17 +171,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		};
 
-		if let Some(old) = element.image.take() {
-			self.platform.release_image(old.id);
+		let old = element.image.take();
+		let id = self.next_image;
+
+		element.image = source.map(|source| ImageState::new(id, source));
+
+		if let Some(old) = old {
+			self.tree.release_image(old);
 		}
 
 		let Some(source) = source else {
 			return;
 		};
-		let id = self.next_image;
 
 		self.next_image += 1;
-		element.image = Some(ImageState::new(id, source));
+		self.tree.image_owners.insert(id, ImageOwner::Node(node));
 		self.fetch_image(id, source);
 		self.tree.mark_layout(node);
 	}
@@ -197,7 +228,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		let problem = match self.assets.get(asset) {
-			Some(data) if self.platform.load_image_data(id, data) => return,
+			Some(data) if self.platform.load_image_asset(id, data) => return,
 			Some(_) => "This format is not supported",
 			None => "The file has not arrived",
 		};
@@ -248,6 +279,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return true;
 		};
 
+		// 次の SVG を待つ間は表示中の古い画像を解放せず、重複した結果だけを捨てる。
+		if image.id != id {
+			return true;
+		}
+
 		match result {
 			Ok(size) => {
 				let first = image.shown != Some(id);
@@ -261,6 +297,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.mark_image(node);
 
 				if let Some(previous) = previous {
+					self.tree.image_owners.remove(&previous);
 					self.platform.release_image(previous);
 				}
 
@@ -296,21 +333,30 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 読み込みの結果を、次のフレームでアプリに知らせる。コミットの途中で JS を呼ばない。
 	pub(crate) fn image_result(&mut self, id: u64, size: Option<Size>) {
-		self.image_results.push((id, size));
+		// CSS の背景には load と error の通知先がない。
+		if matches!(self.tree.image_owners.get(&id), Some(ImageOwner::Node(_))) {
+			self.image_results.push((id, size));
+		}
+
 		self.dirty = true;
 	}
 
 	/// ためた結果を、画像を持つ要素に知らせる。差し替えや削除の済んだ画像は捨てる。
 	pub(crate) fn emit_image_results(&mut self) {
 		for (id, size) in std::mem::take(&mut self.image_results) {
-			let owner = self.tree.nodes.iter().find_map(|(node, value)| {
-				let image = value.element()?.image.as_ref()?;
-
-				(image.id == id).then_some(*node)
-			});
-			let Some(node) = owner else {
+			// 一つ前の通知を受けた JS が、要素を消したり画像を変えたりすることがある。
+			let Some(&ImageOwner::Node(node)) = self.tree.image_owners.get(&id) else {
 				continue;
 			};
+			let current = self
+				.tree
+				.get(node)
+				.and_then(|value| value.element())
+				.and_then(|element| element.image.as_ref());
+
+			if current.is_none_or(|image| image.id != id) {
+				continue;
+			}
 
 			match size {
 				Some(size) => {

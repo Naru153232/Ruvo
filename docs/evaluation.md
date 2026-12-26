@@ -29,7 +29,7 @@
 | 1 | 今ある機能を各 OS でビルドして動かす | 確認済みなのは 0.1.0 の初期版の範囲だけ。Windows は一度もビルドしておらず、Linux は画面の動作が未確認。ほかの改善の成否もこれがないと判断できない |
 | 2 | `Image` で https の画像を表示し、`onLoad`、`onError`、代わりの画像を足す | iOS、macOS、Android、Windows、Linux の `load_image` は必ず失敗を返す（例: [iOS](../crates/ruvo-shell-ios/src/ios/platform.rs)）。`Network` の応答も文字列だけなので、アプリ側で補えない。一覧、プロフィール、商品の画面が作れない |
 | 3 | 要素への参照（`ref`）と、`focus()`、`blur()`、`scrollTo()`、`scrollToIndex()`、大きさの取得 | [SDK](../packages/ruvo/src/jsx-runtime.ts) に命令で操作する手段がない。検証に失敗した欄への移動、チャットの末尾への移動、`autoFocus` ができない |
-| 4 | 重ねる部品の中にフォーカスを閉じ込め、後ろを読み上げから外す | [Modal などの制限](use/overlays.md)に記載済み。[Tab の移動](../crates/ruvo-engine/src/input.rs)は画面全体を回る。`dialog` の役割もない。支援技術とキーボードの利用者が迷う |
+| 4 | 重ねる部品の中にフォーカスを閉じ込め、後ろを読み上げから外す | [Modal などの制限](use/overlays.md)に記載済み。[Tab の移動](../crates/ruvo-engine/src/input/keyboard.rs)は画面全体を回る。`dialog` の役割もない。支援技術とキーボードの利用者が迷う |
 | 5 | 関数を渡した子の不要な再評価をなくす | [`sameProps`](../packages/ruvo/src/render.ts) は、関数があれば参照が同じでも評価し直す。`useCallback` で固定しても効かず、`memo` は比較関数を無視して[部品をそのまま返す](../packages/ruvo/src/react.ts)。`onPress` を持つ行の一覧で、親の更新が全行に広がる |
 
 ### 優先度 2: 実用の品質に必要

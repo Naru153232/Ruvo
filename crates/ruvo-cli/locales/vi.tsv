@@ -278,7 +278,6 @@ Cannot open {}	Không mở được {}
 Set the keystore password in the environment variable {}	Đặt mật khẩu keystore trong biến môi trường {}
 iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release yêu cầu icon (PNG 1024 pixel không trong suốt)
 --release supports only ios and android	--release chỉ hỗ trợ ios và android
-Unsupported property: 	Thuộc tính không được hỗ trợ: 
 Fix the spelling or replace it with a supported property.	Sửa chính tả hoặc thay bằng thuộc tính được hỗ trợ.
 Unsupported value	Giá trị không được hỗ trợ
 Replace it with a supported value or unit.	Thay bằng giá trị hoặc đơn vị được hỗ trợ.

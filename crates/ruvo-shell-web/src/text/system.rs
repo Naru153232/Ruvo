@@ -1,6 +1,7 @@
 //! ブラウザの計測を使う [`TextSystem`]。
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use ruvo_platform::{Paragraph, TextLayout, TextSystem};
 
@@ -20,6 +21,40 @@ impl<M: Measure> BrowserText<M> {
 	pub fn new(measure: M) -> Self {
 		Self {
 			measure: Rc::new(CachedMeasure::new(measure)),
+		}
+	}
+
+	/// まとめたファイルでは書体ごとに、同じ登録番号で計測側に渡す。
+	fn install(&self, key: u32, bytes: &[u8]) -> Result<Vec<String>, String> {
+		let parts = FontParts::read(bytes)?;
+		// 一部だけを登録した状態にならないよう、先にすべてを読む。
+		let faces = (0..parts.count())
+			.map(|index| FontFile::parse(bytes, index))
+			.collect::<Result<Vec<_>, _>>()?;
+		let mut families = Vec::new();
+		let mut failure = None;
+
+		for (index, face) in (0..).zip(faces) {
+			let added = parts
+				.build(index)
+				.and_then(|bytes| self.measure.add_font(key, &face, &bytes));
+
+			// ブラウザが一部の書体だけを断っても、残りは使える。理由はブラウザの記録に残る。
+			if let Err(error) = added {
+				failure = Some(error);
+				continue;
+			}
+
+			for family in face.families {
+				if !families.contains(&family) {
+					families.push(family);
+				}
+			}
+		}
+
+		match failure {
+			Some(error) if families.is_empty() => Err(error),
+			_ => Ok(families),
 		}
 	}
 }
@@ -48,36 +83,27 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 			return Ok(Vec::new());
 		}
 
-		let parts = FontParts::read(&bytes)?;
-		// 一部だけを登録した状態にならないよう、先にすべてを読む。
-		let faces = (0..parts.count())
-			.map(|index| FontFile::parse(&bytes, index))
-			.collect::<Result<Vec<_>, _>>()?;
-		let mut families = Vec::new();
-		let mut failure = None;
+		self.install(0, &bytes)
+	}
 
-		for (index, face) in (0..).zip(faces) {
-			let added = parts
-				.build(index)
-				.and_then(|bytes| self.measure.add_font(&face, &bytes));
+	/// 空の素材は読み込み完了の合図とは区別し、登録に失敗したら追加分だけを戻す。
+	fn register_font_asset(
+		&mut self,
+		key: u32,
+		bytes: Arc<Vec<u8>>,
+	) -> Result<Vec<String>, String> {
+		let result = self.install(key, &bytes);
 
-			// ブラウザが一部の書体だけを断っても、残りは使える。理由はブラウザの記録に残る。
-			if let Err(error) = added {
-				failure = Some(error);
-				continue;
-			}
-
-			for family in face.families {
-				if !families.contains(&family) {
-					families.push(family);
-				}
-			}
+		if result.is_err() {
+			self.measure.release_fonts(&[key]);
 		}
 
-		match failure {
-			Some(error) if families.is_empty() => Err(error),
-			_ => Ok(families),
-		}
+		result
+	}
+
+	/// 素材に含まれる別名とすべての太さを登録番号でまとめて取り除く。
+	fn release_font_assets(&mut self, keys: &[u32]) {
+		self.measure.release_fonts(keys);
 	}
 
 	/// 計測結果を捨てる。

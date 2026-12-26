@@ -278,7 +278,6 @@ Cannot open {}	เปิด {} ไม่ได้
 Set the keystore password in the environment variable {}	ตั้งรหัสผ่าน keystore ในตัวแปรสภาพแวดล้อม {}
 iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release ต้องมี icon (PNG 1024 พิกเซลที่ไม่มีความโปร่งใส)
 --release supports only ios and android	--release รองรับเฉพาะ ios และ android
-Unsupported property: 	พร็อพเพอร์ตีที่ไม่รองรับ: 
 Fix the spelling or replace it with a supported property.	แก้ตัวสะกดหรือเปลี่ยนเป็นพร็อพเพอร์ตีที่รองรับ
 Unsupported value	ค่าที่ไม่รองรับ
 Replace it with a supported value or unit.	เปลี่ยนเป็นค่าหรือหน่วยที่รองรับ

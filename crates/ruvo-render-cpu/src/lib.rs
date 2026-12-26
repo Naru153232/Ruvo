@@ -6,6 +6,7 @@
 mod bounds;
 mod damage;
 mod filters;
+mod images;
 mod project;
 mod shadow;
 mod shapes;
@@ -26,6 +27,7 @@ use vello_cpu::{
 };
 
 pub use bounds::Area;
+pub use images::{DecodedImage, ImageBatch};
 
 use bounds::{Fonts, cover};
 use damage::{Mark, Side, Survey};
@@ -201,7 +203,7 @@ impl CpuRenderer {
 			return false;
 		}
 
-		let survey = Survey::new(scene, size, &mut self.fonts);
+		let survey = Survey::new(scene, size, &mut self.fonts, self.partial);
 		let kept = match self.shown.as_mut().map(|shown| &mut shown.pixels) {
 			Some(pixels @ Kept::Host(_)) => std::mem::replace(pixels, Kept::Nowhere),
 			_ => Kept::Nowhere,
@@ -240,7 +242,7 @@ impl CpuRenderer {
 	/// 再利用する内部バッファに描く。部分再描画が有効なら、変わった部分だけを描き直す。
 	pub fn draw(&mut self, scene: &Scene) -> Frame<'_> {
 		let size = Self::dimensions(scene);
-		let survey = Survey::new(scene, size, &mut self.fonts);
+		let survey = Survey::new(scene, size, &mut self.fonts, self.partial);
 		let is_inside = |shown: &Shown| matches!(shown.pixels, Kept::Inside);
 		let areas = match self.shown.as_ref().is_some_and(is_inside) {
 			true => self.changes(scene, &survey, size),

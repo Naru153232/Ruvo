@@ -278,7 +278,6 @@ Cannot open {}	No se puede abrir {}
 Set the keystore password in the environment variable {}	Define la contraseña del almacén de claves en la variable de entorno {}
 iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release requiere icon (PNG de 1024 píxeles sin transparencia)
 --release supports only ios and android	--release solo admite ios y android
-Unsupported property: 	Propiedad no compatible: 
 Fix the spelling or replace it with a supported property.	Corrige la ortografía o sustitúyela por una propiedad compatible.
 Unsupported value	Valor no compatible
 Replace it with a supported value or unit.	Sustitúyelo por un valor o una unidad compatibles.

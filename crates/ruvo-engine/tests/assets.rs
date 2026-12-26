@@ -345,3 +345,59 @@ fn svg_title_changes_update_the_label() {
 	app.engine.frame();
 	assert_eq!(label(&mut app), "後");
 }
+
+/// 一つ目の通知で次の要素の番号が再利用されても、前の画像の通知は配らない。
+#[test]
+fn image_results_follow_the_current_owner() {
+	let mut app = App::new();
+	let code = "const v = globalThis.__ruvo;
+		v.commit([['create',1,'view'],['create',2,'image'],['prop',2,'src','a.png'],
+			['insert',1,2,null],['create',3,'image'],['prop',3,'src','b.png'],
+			['insert',1,3,null],['create',4,'text'],['text',5,''],['insert',4,5,null],
+			['insert',1,4,null],['root',1]]);
+		let seen = '';
+		v.onEvent((id, type, e) => {
+			if (type !== 'load' && type !== 'error') {
+				return;
+			}
+
+			seen += `${id}:${type}:${e.width};`;
+			v.commit([['setText',5,seen]]);
+
+			if (id === 2) {
+				v.commit([['remove',3],['create',3,'image'],['prop',3,'src','c.png'],
+					['insert',1,3,null]]);
+			}
+		});";
+
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		"image{width:24px;height:24px}",
+	);
+	loaded(&mut app, 1, 10.0, 20.0);
+	loaded(&mut app, 2, 20.0, 20.0);
+	assert_eq!(app.texts(), ["2:load:10;"]);
+	assert_eq!(app.record.borrow().released_images, [2]);
+
+	loaded(&mut app, 2, 99.0, 20.0);
+	loaded(&mut app, 3, 30.0, 20.0);
+	assert_eq!(app.texts(), ["2:load:10;3:load:30;"]);
+}
+
+/// SVG の差し替え中に届いた前の画像の完了で、表示中の画素を解放しない。
+#[test]
+fn svg_holds_the_previous_image_until_the_replacement_is_ready() {
+	let mut app = App::with_ops(&svg_ops(""), "svg{width:24px;height:24px}");
+
+	loaded(&mut app, 1, 24.0, 24.0);
+	assert_eq!(drawn(&mut app), [(1, 24.0, 24.0)]);
+	app.update(vec![], "svg{width:48px;height:24px}");
+	assert_eq!(app.record.borrow().images.len(), 2);
+
+	loaded(&mut app, 1, 24.0, 24.0);
+	assert!(app.record.borrow().released_images.is_empty());
+	assert_eq!(drawn(&mut app)[0].0, 1);
+	loaded(&mut app, 2, 48.0, 24.0);
+	assert_eq!(app.record.borrow().released_images, [1]);
+	assert_eq!(drawn(&mut app), [(2, 48.0, 24.0)]);
+}

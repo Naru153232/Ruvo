@@ -121,62 +121,8 @@ impl RootController {
 
 		self.apply_screen();
 
-		#[cfg(feature = "share")]
-		for token in requests.share_cancelled {
-			self.cancel_share(token);
-		}
-
-		#[cfg(feature = "picker")]
-		for token in requests.picker_cancelled {
-			self.cancel_picker(token);
-		}
-
 		#[cfg(feature = "services")]
-		for (token, request) in requests.services {
-			self.start_service(token, request);
-		}
-	}
-
-	/// 共有だけはこのホストの画面で受け持ち、それ以外は OS のサービスに渡す。
-	#[cfg(feature = "services")]
-	fn start_service(&self, token: u64, request: ruvo_platform::ServiceRequest) {
-		let request = match request {
-			#[cfg(feature = "share")]
-			ruvo_platform::ServiceRequest::Share(content) => {
-				return self.open_share(token, &content);
-			}
-			#[cfg(feature = "picker")]
-			ruvo_platform::ServiceRequest::PickFile(kind) => {
-				return self.open_picker(token, kind);
-			}
-			#[cfg(feature = "picker")]
-			ruvo_platform::ServiceRequest::ExportFile { name, data } => {
-				return self.open_export(token, &name, &data);
-			}
-			#[cfg(feature = "clipboard")]
-			ruvo_platform::ServiceRequest::ReadClipboardText => {
-				return self.service_result(token, super::clipboard::read_text());
-			}
-			#[cfg(feature = "clipboard")]
-			ruvo_platform::ServiceRequest::ReadClipboardImage => {
-				return self.service_result(token, super::clipboard::read_image());
-			}
-			#[cfg(feature = "clipboard")]
-			ruvo_platform::ServiceRequest::WriteClipboardImage(data) => {
-				return self.service_result(token, super::clipboard::write_image(&data));
-			}
-			#[cfg(feature = "native")]
-			ruvo_platform::ServiceRequest::Native(call) => {
-				return self.start_native(token, call);
-			}
-			other => other,
-		};
-
-		let started = ruvo_services_apple::start(self, token, request, Self::service_result);
-
-		if let Err(error) = started {
-			self.service_result(token, Err(error));
-		}
+		ruvo_services_apple::apply_services!(self, requests.services);
 	}
 
 	/// OS 固有の機能を Swift のライブラリに渡す。画面は弱参照で借り、閉じた画面を生かさない。

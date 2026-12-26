@@ -20,7 +20,7 @@ use crate::css::token::{Tok, Vars, expand_vars, tokenize};
 use crate::css::value;
 use crate::engine::Engine;
 use crate::paint::content_rect;
-use crate::tree::{Content, ElementData, ImageState, Node, Tree};
+use crate::tree::{Content, ElementData, ImageOwner, ImageState, Node, Tree};
 
 /// `svg` の中に置く要素。`text` はRuvoの部品と同じ名前なので、`svg` の中でだけ加える。
 const PARTS: [&str; 28] = [
@@ -454,13 +454,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		// 次の画像の用意ができるまで前の画像を見せ、色を変えたときのちらつきを防ぐ。
-		if image.is_requested() && image.shown != Some(image.id) {
-			self.platform.release_image(image.id);
-		}
+		let obsolete = (image.is_requested() && image.shown != Some(image.id)).then_some(image.id);
 
 		image.id = id;
 		image.vector = vector;
 		image.frame = Some(frame);
+
+		if let Some(previous) = obsolete {
+			self.tree.image_owners.remove(&previous);
+			self.platform.release_image(previous);
+		}
+
+		self.tree.image_owners.insert(id, ImageOwner::Node(node));
 		self.dirty = true;
 	}
 

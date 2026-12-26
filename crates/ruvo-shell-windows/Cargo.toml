@@ -3,7 +3,8 @@ name = "ruvo-shell-windows"
 description = "Ruvo を Win32 上で動かす Windows 用のホスト"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
 publish.workspace = true
 
 [features]

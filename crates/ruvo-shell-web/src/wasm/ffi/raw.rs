@@ -64,7 +64,12 @@ unsafe extern "C" {
 		is_italic: u32,
 		data: *const u8,
 		len: usize,
+		key: u32,
 	) -> u32;
+	/// 素材の番号を指定し、その書体を取り除く。
+	pub fn font_release(key: u32);
+	/// 使用しなくなった CSS 文字列の一覧を捨てる。
+	pub fn font_reset();
 	/// 字間を含む文字列の幅を計測する。
 	pub fn font_width(font: u32, letter_spacing: f32, text: *const u8, len: usize) -> f32;
 	/// ベースラインより上の寸法を返す。

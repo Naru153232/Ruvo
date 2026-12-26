@@ -20,8 +20,10 @@ use objc2_ui_kit::UIPasteboard;
 use ruvo_dev_client::DevLink;
 use ruvo_platform::{ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time};
 use ruvo_protocol::EngineMessage;
-
-use super::picture::Picture;
+#[cfg(feature = "camera")]
+use ruvo_render_cpu::DecodedImage as Picture;
+use ruvo_render_cpu::ImageBatch;
+use ruvo_shell_ios::decoding::{Decode, Decoding};
 
 /// 動画の表示に使うレイヤー。部品では None。
 #[cfg(feature = "video")]
@@ -44,13 +46,7 @@ pub struct Requests {
 	pub location: Option<u64>,
 	/// 通信、機密情報、生体認証、共有の依頼。続けて届くので、すべて残す。
 	#[cfg(feature = "services")]
-	pub services: Vec<(u64, ruvo_platform::ServiceRequest)>,
-	/// 閉じるよう頼まれた共有画面。
-	#[cfg(feature = "share")]
-	pub share_cancelled: Vec<u64>,
-	/// 閉じるよう頼まれたファイルの画面。
-	#[cfg(feature = "picker")]
-	pub picker_cancelled: Vec<u64>,
+	pub services: ruvo_services_apple::Queue,
 	/// 新しい撮影の依頼と、許可待ちの撮影の中止。
 	#[cfg(feature = "camera")]
 	pub capture: Option<u64>,
@@ -71,9 +67,9 @@ pub struct Requests {
 	pub text_input: Option<Option<TextInput>>,
 	pub text_changed: bool,
 	/// これから展開する、同梱画像のファイルの中身。
-	pub encoded: Vec<(ImageId, Vec<u8>)>,
+	pub encoded: Vec<Decode>,
 	/// 展開した画像。
-	pub images: Vec<(ImageId, Result<Picture, String>)>,
+	pub images: ImageBatch,
 	pub released: Vec<ImageId>,
 	/// 更新に成功したか、表示するエラー。
 	pub update: Option<Result<(), String>>,
@@ -81,6 +77,8 @@ pub struct Requests {
 
 /// iOS で Engine の依頼を受ける。
 pub struct IosPlatform {
+	/// 別のスレッドからの結果を受け取るまで、複数の画面更新にまたがって保持する。
+	pub(super) decoding: Decoding,
 	#[cfg(any(feature = "storage", feature = "files"))]
 	storage: Option<ruvo_storage::FileStorage>,
 	haptics: bool,
@@ -131,6 +129,7 @@ impl IosPlatform {
 
 		Self {
 			started: Instant::now(),
+			decoding: Decoding::default(),
 			haptics,
 			#[cfg(any(feature = "storage", feature = "files"))]
 			storage: storage(),
@@ -299,35 +298,7 @@ impl Platform for IosPlatform {
 	/// 組み込んだ機能のうち、この端末とアプリの設定で使えるものを返す。
 	#[cfg(feature = "services")]
 	fn service_support(&self) -> ruvo_platform::ServiceSupport {
-		#[cfg_attr(
-			not(any(feature = "secrets", feature = "biometrics", feature = "native")),
-			allow(unused_mut)
-		)]
-		let mut support = ruvo_platform::ServiceSupport {
-			network: cfg!(feature = "network"),
-			share: cfg!(feature = "share"),
-			picker: cfg!(feature = "picker"),
-			clipboard: cfg!(feature = "clipboard"),
-			websocket: cfg!(feature = "websocket"),
-			..Default::default()
-		};
-
-		#[cfg(feature = "secrets")]
-		{
-			support.secrets = ruvo_services_apple::secrets::available();
-		}
-
-		#[cfg(feature = "biometrics")]
-		{
-			support.biometrics = ruvo_services_apple::biometrics::available();
-		}
-
-		#[cfg(feature = "native")]
-		{
-			support.native = ruvo_native_apple::modules();
-		}
-
-		support
+		ruvo_services_apple::service_support!()
 	}
 
 	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
@@ -337,24 +308,14 @@ impl Platform for IosPlatform {
 		token: u64,
 		request: ruvo_platform::ServiceRequest,
 	) -> Result<(), ruvo_platform::DeviceError> {
-		self.requests.borrow_mut().services.push((token, request));
+		self.requests.borrow_mut().services.push(token, request);
 		Ok(())
 	}
 
 	/// 預かったままの依頼を捨て、始めた処理も止める。
 	#[cfg(feature = "services")]
 	fn cancel_service(&mut self, token: u64) {
-		let mut requests = self.requests.borrow_mut();
-
-		requests.services.retain(|(waiting, _)| *waiting != token);
-
-		#[cfg(feature = "share")]
-		requests.share_cancelled.push(token);
-
-		#[cfg(feature = "picker")]
-		requests.picker_cancelled.push(token);
-
-		ruvo_services_apple::cancel(token);
+		self.requests.borrow_mut().services.cancel(token);
 
 		#[cfg(feature = "native")]
 		ruvo_native_apple::cancel(token);
@@ -396,7 +357,7 @@ impl Platform for IosPlatform {
 			},
 		};
 
-		self.requests.borrow_mut().images.push((id, Ok(picture)));
+		self.requests.borrow_mut().images.push(id, Ok(picture));
 	}
 
 	/// 組み込んだ再生機能を返す。背面での再生は宣言していないので、Engine が止める。
@@ -561,12 +522,24 @@ impl Platform for IosPlatform {
 	fn load_image(&mut self, id: ImageId, source: &str) {
 		let result = Err(msg!("image.use_import", source));
 
-		self.requests.borrow_mut().images.push((id, result));
+		self.requests.borrow_mut().images.push(id, result);
 	}
 
 	/// アプリに含まれる画像の展開を頼む。結果は後で Engine に届く。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		self.requests.borrow_mut().encoded.push((id, data.to_vec()));
+		if let Some(job) = self.decoding.request(id, data) {
+			self.requests.borrow_mut().encoded.push(job);
+		}
+
+		true
+	}
+
+	/// 同梱画像の中身は Engine と共有し、同時に複数の画像を読むときも複製しない。
+	fn load_image_asset(&mut self, id: ImageId, data: &ruvo_platform::AssetBytes) -> bool {
+		if let Some(job) = self.decoding.request(id, data.clone()) {
+			self.requests.borrow_mut().encoded.push(job);
+		}
+
 		true
 	}
 
@@ -578,6 +551,7 @@ impl Platform for IosPlatform {
 
 	/// 解放する画像を記録する。
 	fn release_image(&mut self, id: ImageId) {
+		self.decoding.cancel(id);
 		self.requests.borrow_mut().released.push(id);
 	}
 }

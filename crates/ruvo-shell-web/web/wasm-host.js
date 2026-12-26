@@ -259,11 +259,15 @@ export class WasmHost {
 				return this.runScript("", () => call(method, value));
 			},
 			font_register: (css, length) => fonts.register(read(css, length)),
-			font_add: (family, familyLength, weight, weightLength, isItalic, data, length) => {
+			font_add: (family, familyLength, weight, weightLength, isItalic, data, length, key) => {
 				const bytes = this.memory.copyBytes(data, length);
 				const [name, range] = [read(family, familyLength), read(weight, weightLength)];
 
-				return Number(fonts.add(name, range, isItalic !== 0, bytes));
+				return Number(fonts.add(name, range, isItalic !== 0, bytes, key));
+			},
+			font_release: (key) => fonts.release(key),
+			font_reset: () => {
+				fonts.list.length = 0;
 			},
 			font_width: (font, letterSpacing, text, length) => fonts.width(font, read(text, length), letterSpacing),
 			font_ascent: (font) => fonts.ascent(font),

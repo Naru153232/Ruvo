@@ -33,18 +33,9 @@ fn parse(table: &str) -> Vec<Entry> {
 		.lines()
 		.filter(|line| !line.starts_with('#'))
 		.filter_map(|line| line.split_once('\t'))
-		.map(|(source, translation)| {
-			let mut parts = split(source);
-
-			// `…: ` のように後ろに値を足して使う原文は、その値も受け取る。
-			if parts.len() == 1 && parts[0].ends_with(": ") {
-				parts.push(String::new());
-			}
-
-			Entry {
-				parts,
-				translation: split(translation),
-			}
+		.map(|(source, translation)| Entry {
+			parts: split(source),
+			translation: split(translation),
 		})
 		.collect();
 
@@ -214,6 +205,19 @@ mod tests {
 			translate(&entries, "Error: app does not exist", 0),
 			"エラー: app がありません"
 		);
+	}
+
+	/// 警告のプロパティ名も、その下のソース行や候補も失わない。
+	#[test]
+	fn property_diagnostic_keeps_details() {
+		let details = "backgroud-color\n    backgroud-color: red;\n  background-color";
+
+		for language in &language::LANGUAGES[1..] {
+			let entries = parse(language.messages);
+			let message = translate(&entries, &format!("Unsupported property: {details}"), 0);
+
+			assert!(message.contains(details), "{}: {message}", language.code);
+		}
 	}
 
 	/// 訳の表の各行は、原文と訳で値の数が同じ。どの言語も同じ原文を持つ。

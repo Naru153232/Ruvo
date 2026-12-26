@@ -119,3 +119,18 @@ scripts/verify-packages.sh web
 | 依存 | 理由 | コスト |
 |---|---|---|
 | `tungstenite`、`rustls` (ring)、`rustls-native-certs`、`webpki-roots` | `wss://` の接続。開発用の接続で使う版を参照し、5 つのネイティブ OS で同じ処理にする | TLS と接続の実装、同梱の証明書の一覧が加わる。`ruvo/websocket` を使うアプリだけに入れる |
+
+## ビルド対象ごとの Rust 下限
+
+開発と配布には `rust-toolchain.toml` の固定版を使います。通常依存の下限は共通部分が
+Rust 1.90、Parley 0.14 を使う文字組み、デスクトップと各ネイティブホスト、
+ヘッドレスが 1.96、OXC を使う CLI とコンパイラが 1.97 です。
+コンパイラを開発依存に持つテストやベンチマークも 1.97 以上で実行します。
+
+QuickJS の定義を同梱しない Android と Windows の GNU LLVM ターゲットでは、
+ビルド中に bindgen を使います。対象の C ヘッダーとホストの libclang が必要です。
+MSVC と通常の Windows GNU では引き続き生成済みの定義を読みます。
+
+Apple では `ruvo-text-parley` が既存の `objc2` を直接使い、Core Text の書体列挙に
+自動解放プールを設けます。書体一覧の初期化時だけ作ります。新たなパッケージや
+他の OS の依存は増えません。

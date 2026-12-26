@@ -278,7 +278,6 @@ Cannot open {}	Impossible d’ouvrir {}
 Set the keystore password in the environment variable {}	Définissez le mot de passe du magasin de clés dans la variable d’environnement {}
 iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release nécessite icon (PNG de 1024 pixels sans transparence)
 --release supports only ios and android	--release ne prend en charge que ios et android
-Unsupported property: 	Propriété non prise en charge : 
 Fix the spelling or replace it with a supported property.	Corrigez l’orthographe ou remplacez-la par une propriété prise en charge.
 Unsupported value	Valeur non prise en charge
 Replace it with a supported value or unit.	Remplacez-la par une valeur ou une unité prise en charge.

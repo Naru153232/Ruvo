@@ -34,6 +34,10 @@ pub struct Record {
 	pub cancelled_notifications: Vec<u64>,
 	/// 後から結果を返す依頼の番号と、中止された番号。中身は残さない。
 	pub services: Vec<u64>,
+	/// 実際に通信せず画像の取得を受け付ける。
+	pub network: bool,
+	/// 通信中のスレッドが止まらず、必ず完了を通知するホストを模擬する。
+	pub waits_for_download: bool,
 	pub cancelled_services: Vec<u64>,
 	/// 画像として渡された番号とバイト列。
 	pub images: Vec<(ImageId, Vec<u8>)>,
@@ -160,10 +164,11 @@ impl Platform for TestPlatform {
 	fn cancel_notification(&mut self, token: u64) {
 		self.0.borrow_mut().cancelled_notifications.push(token);
 	}
-	/// 値の保管だけに対応する。実際の保管場所には触れない。
+	/// 値の保管と、明示された場合だけ通信を模擬する。
 	fn service_support(&self) -> ServiceSupport {
 		ServiceSupport {
 			secrets: true,
+			network: self.0.borrow().network,
 			..ServiceSupport::default()
 		}
 	}
@@ -175,6 +180,15 @@ impl Platform for TestPlatform {
 	/// 中止された番号を後から確かめる。
 	fn cancel_service(&mut self, token: u64) {
 		self.0.borrow_mut().cancelled_services.push(token);
+	}
+	/// 画像を取得している最中に中止できるかはテストで決める。
+	fn cancel_image_download(&mut self, token: u64) -> bool {
+		if self.0.borrow().waits_for_download {
+			return false;
+		}
+
+		self.cancel_service(token);
+		true
 	}
 	/// クリップボードを読む。
 	fn read_clipboard(&mut self) -> Option<String> {
@@ -437,6 +451,7 @@ impl<J: JsEngine> App<J> {
 
 		self.engine.apply_update(Update {
 			reset_state: false,
+			full_assets: false,
 			rev: self.rev,
 			entry: "src/App.tsx".into(),
 			modules,

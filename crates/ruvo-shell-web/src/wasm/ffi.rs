@@ -227,7 +227,7 @@ pub fn font_register(css: &str) -> u32 {
 }
 
 /// フォントファイルを、1つの書体の名前で使えるようにする。ブラウザが読めなければ false を返す。
-pub fn font_add(family: &str, weight: &str, is_italic: bool, data: &[u8]) -> bool {
+pub fn font_add(key: u32, family: &str, weight: &str, is_italic: bool, data: &[u8]) -> bool {
 	let ((family, family_len), (weight, weight_len)) = (slice!(family), slice!(weight));
 	let (data, len) = slice!(data);
 	// SAFETY: 上記のとおり。
@@ -240,10 +240,23 @@ pub fn font_add(family: &str, weight: &str, is_italic: bool, data: &[u8]) -> boo
 			is_italic.into(),
 			data,
 			len,
+			key,
 		)
 	};
 
 	result != 0
+}
+
+/// 素材の番号を伝え、そのファイルで登録した書体をすべて取り除く。
+pub fn font_release(key: u32) {
+	// SAFETY: 画面スレッドから番号だけを渡す。ブラウザが所有する書体の参照は受け取らない。
+	unsafe { raw::font_release(key) }
+}
+
+/// フォントの指定を作り直すため、古い CSS の一覧を手放す。
+pub fn font_reset() {
+	// SAFETY: 画面スレッドで同期して呼ぶ。ブラウザとポインターをやり取りしない。
+	unsafe { raw::font_reset() }
 }
 
 /// 文字列の幅を測る。

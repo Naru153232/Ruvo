@@ -252,6 +252,7 @@ fn pictures() -> Option<PathBuf> {
 }
 
 /// `user-dirs.dirs` の `XDG_PICTURES_DIR="$HOME/..."` を読む。
+#[cfg(not(windows))]
 fn xdg_pictures(text: &str, home: &std::path::Path) -> Option<PathBuf> {
 	let value = text
 		.lines()
@@ -265,7 +266,7 @@ fn xdg_pictures(text: &str, home: &std::path::Path) -> Option<PathBuf> {
 	path.is_absolute().then_some(path)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(windows)))]
 mod tests {
 	use super::*;
 

@@ -9,15 +9,8 @@
 use ruvo_platform::{LogLevel, RenderError};
 use ruvo_render_cpu::Frame;
 
-/// 読み込んだ画像。画素はアルファを乗算済みの RGBA8 で、上の行から並ぶ。
-#[derive(Debug, Clone, PartialEq)]
-pub struct Image {
-	pub width: u16,
-	pub height: u16,
-	pub pixels: Vec<u8>,
-	/// 縮めて展開する前の大きさ。配置にはこちらを使う。
-	pub natural: ruvo_platform::Size,
-}
+/// JNI で受け取る画像も共通の描画器と同じ配置で持つ。
+pub use ruvo_render_cpu::DecodedImage as Image;
 
 /// OS に頼む処理。Engine の処理中に呼ばれるので、ここから Engine を呼び返さない。
 pub trait Services {

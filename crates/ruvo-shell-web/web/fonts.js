@@ -17,7 +17,7 @@ export class Fonts {
 	 */
 	constructor(onLoad) {
 		this.onLoad = onLoad;
-		/** @type {Map<string, FontFace>} 名前、太さ、傾きごとの、使っているフォント。 */
+		/** @type {Map<number, Map<string, FontFace>>} 素材ごとに所有する書体。 */
 		this.faces = new Map();
 		const context = document.createElement("canvas").getContext("2d");
 
@@ -41,18 +41,26 @@ export class Fonts {
 	}
 
 	/**
-	 * フォントファイルを使えるようにする。同じ名前、太さ、傾きのものは置き換える。
+	 * フォントファイルを使えるようにする。同じ素材内で名前、太さ、傾きが同じなら置き換える。
 	 *
 	 * @param {string} family 書体の名前
 	 * @param {string} weight 太さ、またはその範囲
 	 * @param {boolean} isItalic 斜体か
 	 * @param {Uint8Array<ArrayBuffer>} bytes ファイルの中身
+	 * @param {number} owner 素材の登録番号。0 はホストが用意した書体
 	 * @returns {boolean} 読めないことがすぐに分かったら false
 	 */
-	add(family, weight, isItalic, bytes) {
+	add(family, weight, isItalic, bytes, owner = 0) {
 		const style = isItalic ? "italic" : "normal";
 		// 名前は CSS の文字列ではなく、そのままの文字として扱われる。引用符を付けてはいけない。
-		const face = new FontFace(family, bytes, { weight, style });
+		let face;
+
+		try {
+			face = new FontFace(family, bytes, { weight, style });
+		} catch {
+			// 読めない素材の差し替えが、画面全体の停止にならないようにする。
+			return false;
+		}
 
 		if (face.status === "error") {
 			face.loaded.catch((error) => {
@@ -62,23 +70,52 @@ export class Fonts {
 		}
 
 		const key = JSON.stringify([family, weight, style]);
-		const old = this.faces.get(key);
+		const faces = this.faces.get(owner) ?? new Map();
+		const old = faces.get(key);
 
 		if (old) {
 			document.fonts.delete(old);
 		}
 
 		document.fonts.add(face);
-		this.faces.set(key, face);
+		faces.set(key, face);
+		this.faces.set(owner, faces);
 
 		// すぐに使えるかはブラウザによる。後から準備が終わったら測り直す。
 		if (face.status !== "loaded") {
-			face.load().then(this.onLoad, (error) => {
+			face.load().then(() => {
+				if (this.faces.get(owner)?.get(key) === face) {
+					this.onLoad();
+				}
+			}, (error) => {
+				if (this.faces.get(owner)?.get(key) !== face) {
+					return;
+				}
+
 				console.error((navigator.language.startsWith("ja") ? `フォントを読み込めません: ${family}: ${error}` : `Cannot load the font: ${family}: ${error}`));
 			});
 		}
 
 		return true;
+	}
+
+	/**
+	 * 素材を削除する。ページやほかの素材が用意した同名の書体には触れない。
+	 *
+	 * @param {number} owner 素材の登録番号
+	 */
+	release(owner) {
+		const faces = this.faces.get(owner);
+
+		if (!faces) {
+			return;
+		}
+
+		for (const face of faces.values()) {
+			document.fonts.delete(face);
+		}
+
+		this.faces.delete(owner);
 	}
 
 	/**
