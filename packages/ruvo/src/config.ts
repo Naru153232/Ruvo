@@ -86,7 +86,12 @@ export interface Config {
 	appId?: string;
 	/** 配布版のアイコン。プロジェクトからの相対パスで指定する正方形の PNG (192 画素以上、1024 を推奨)。 */
 	icon?: string;
-	/** iOS と Android の配布版の起動画面。 */
+	/**
+	 * 最初に実行するファイル。プロジェクトからの相対パス。省略時は `src/App.tsx`。
+	 * `render(App)` を呼ぶか、画面を返す関数を default export する。
+	 */
+	entry?: string;
+	/** iOS と Android の配布版の起動画面。省略時はアイコンを中央に置く。 */
 	splash?: {
 		/** 中央に置く PNG。3 倍の解像度として扱う。 */
 		image?: string;

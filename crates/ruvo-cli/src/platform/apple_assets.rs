@@ -201,7 +201,13 @@ fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 				"info": info,
 			}),
 		)?;
-		fs::copy(image, set.join("image.png"))?;
+		// アイコンは 120 ポイント (3 倍で 360 画素) にして中央に置く。
+		if splash.from_icon {
+			resize(image, &set.join("image.png"), 360)?;
+		} else {
+			fs::copy(image, set.join("image.png"))?;
+		}
+
 		screen["UIImageName"] = json!("RuvoSplashImage");
 	}
 

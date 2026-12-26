@@ -20,6 +20,8 @@ pub struct Config {
 	pub app_id: Option<String>,
 	/// プロジェクトからの相対パスで指定する、正方形の PNG。
 	pub icon: Option<String>,
+	/// 最初に実行するファイル。プロジェクトからの相対パス。
+	pub entry: Option<String>,
 	pub splash: Option<SplashScreen>,
 	pub platforms: Option<Vec<Platform>>,
 	pub permissions: Permissions,
@@ -49,6 +51,9 @@ pub struct Config {
 	#[serde(skip)]
 	pub web: WebPage,
 }
+
+/// `entry` を指定しないアプリの、最初に実行するファイル。
+pub const DEFAULT_ENTRY: &str = "src/App.tsx";
 
 /// 画面の向きの固定。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -256,6 +261,7 @@ impl Default for Config {
 			version: "0.1.0".to_owned(),
 			app_id: None,
 			icon: None,
+			entry: None,
 			splash: None,
 			platforms: None,
 			permissions: Permissions::default(),
@@ -279,6 +285,17 @@ impl Config {
 	/// 設定がなければ既定値を使う。読み込み失敗は明示し、外部のリンクをたどらない。
 	pub fn load(root: &Path) -> Result<Self> {
 		Self::load_for(root, None)
+	}
+
+	/// 最初に実行するファイル。コマンドの指定、設定の `entry`、`src/App.tsx` の順に使う。
+	pub fn entry_of(root: &Path, given: Option<String>) -> Result<String> {
+		if let Some(entry) = given {
+			return Ok(entry);
+		}
+
+		Ok(Self::load(root)?
+			.entry
+			.unwrap_or_else(|| DEFAULT_ENTRY.to_owned()))
 	}
 
 	/// 対象の欄がある項目は、共通の値より優先する。

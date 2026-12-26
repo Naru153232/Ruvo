@@ -1,6 +1,7 @@
 //! 配布版に入れるアプリのアイコンと起動画面を、設定から読み取って確かめる。
 //!
 //! 設定がなければ何も足さず、各 OS の標準のアイコンと空の起動画面のままにする。
+//! アイコンだけを指定した場合は、起動画面の中央にアイコンを置く。
 
 use std::fs;
 use std::io::Read;
@@ -28,6 +29,8 @@ pub struct Splash {
 	pub image: Option<PathBuf>,
 	/// `#RRGGBB` の形の背景色。
 	pub color: String,
+	/// 指定がなくアイコンを流用したか。大きな画像なので、小さくして置く。
+	pub from_icon: bool,
 }
 
 impl Branding {
@@ -60,9 +63,17 @@ impl Branding {
 				});
 
 				ensure!(valid, "splash.backgroundColor must be given as #RRGGBB");
-				Some(Splash { image, color })
+				Some(Splash {
+					image,
+					color,
+					from_icon: false,
+				})
 			}
-			None => None,
+			None => icon.clone().map(|image| Splash {
+				image: Some(image),
+				color: "#FFFFFF".to_owned(),
+				from_icon: true,
+			}),
 		};
 
 		Ok(Self { icon, splash })

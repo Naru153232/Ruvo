@@ -1,6 +1,6 @@
 # Ruvo の書き方（AI と人のための早見表）
 
-Ruvo のアプリは TypeScript、TSX、CSS で書きます。入口は `src/App.tsx` の default export です。
+Ruvo のアプリは TypeScript、TSX、CSS で書きます。画面は `src/App.tsx` の default export に書きます。最初に実行する `src/index.ts` が `render(App)` で表示します（`ruvo.config.ts` の `entry`。省略時は `src/App.tsx`）。Provider と最初の読み込みは `App.tsx` に書きます。
 書き方は React に似ていますが、React でも React Native でもありません。アプリのコードで `react` や `react-native` は読み込まず、npm の UI ライブラリも使いません。画面を持たない npm ライブラリは `import` して使えます。ただし `lucide-react` や `react-icons` などの SVG のアイコン集は、インストールして import すれば全 OS で表示できます。
 
 ## 最小の例
@@ -65,6 +65,7 @@ export default function App(): JSXElement {
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
 | `KeyboardAvoidingView` | `View` と同じ |
 | `SafeAreaView` | `edges` |
+| `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
 | `RefreshView` | `refreshing` `onRefresh` |
 | `List` | `items` `renderItem` `keyOf` |
 | `VirtualList` | `items` `renderItem` `keyOf` `itemSize` `height` `onEndReached` `empty`（件数が多い一覧） |

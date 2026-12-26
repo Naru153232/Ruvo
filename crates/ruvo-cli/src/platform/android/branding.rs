@@ -41,9 +41,16 @@ fn write_splash(splash: &Splash, res: &Path) -> Result<()> {
 
 	if let Some(image) = &splash.image {
 		copy(image, &res.join("drawable-xxhdpi"), "ruvo_splash_image.png")?;
-		layers.push_str(
-			"<item><bitmap android:src=\"@drawable/ruvo_splash_image\" android:gravity=\"center\"/></item>",
-		);
+		// アイコンを流用するときは、画面からはみ出ないように大きさを指定する。
+		let size = if splash.from_icon {
+			" android:width=\"120dp\" android:height=\"120dp\" android:gravity=\"center\""
+		} else {
+			""
+		};
+
+		layers.push_str(&format!(
+			"<item{size}><bitmap android:src=\"@drawable/ruvo_splash_image\" android:gravity=\"center\"/></item>"
+		));
 		modern.push_str(
 			"<item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/ruvo_splash_image</item>",
 		);

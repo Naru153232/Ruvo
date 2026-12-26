@@ -84,9 +84,13 @@ export function useViewport(): Viewport {
 	return viewport;
 }
 
-/** `element` を画面に出す。型が一致する部分は再利用するので、再読み込みでも state が残る。 */
-export function render(element: Child): void {
+/**
+ * `element` か部品 (`render(App)`) を画面に出す。
+ * 型が一致する部分は再利用するので、再読み込みでも state が残る。
+ */
+export function render(root: Child | Component): void {
 	connect();
+	const element = typeof root === "function" ? jsx(root, {}, runtime.rootKey) : root;
 	const previous = { element: runtime.element, tree: runtime.tree };
 
 	runtime.element = element;

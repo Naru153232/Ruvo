@@ -389,6 +389,33 @@ textarea:focus {
 	background-color: rgba(0, 0, 0, 0.4);
 }
 
+/* SDK の部品(packages/ruvo/src/splash.ts)が付けるクラス。 */
+.ruvo-splash {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 1100;
+	-ruvo-top-layer: auto;
+	align-items: center;
+	justify-content: center;
+	background-color: #ffffff;
+	color: #111827;
+}
+
+.ruvo-splash-icon {
+	width: 120px;
+	height: 120px;
+	border-radius: 27px;
+	object-fit: contain;
+}
+
+.ruvo-splash-name {
+	font-size: 28px;
+	font-weight: 600;
+}
+
 .ruvo-panel {
 	box-sizing: border-box;
 	padding: 16px;

@@ -16,6 +16,8 @@ const APP: &str = include_str!("../template/App.tsx");
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 /// 雛形の画面のスタイル。コメントは表示言語に訳して置く。
 const CSS: &str = include_str!("../template/App.module.css");
+/// 最初に実行するファイル。`render` で画面を表示する。
+const INDEX: &str = include_str!("../template/index.ts");
 /// 雛形の画面に表示するロゴ。
 const LOGO: &str = include_str!("../template/assets/logo.svg");
 /// 雛形の画面に表示するマスコットのきつね。
@@ -45,6 +47,7 @@ fn app_config(name: &str) -> String {
 		"App settings. Every item is optional.",
 		"App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.",
 		"Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.",
+		"The first file to run. Without it, src/App.tsx is used.",
 	]
 	.map(|line| localized(language, line));
 
@@ -59,6 +62,9 @@ export default defineConfig({{
 	version: \"0.1.0\",
 	buildNumber: 1,
 
+	// {}
+	entry: \"src/index.ts\",
+
 	// ios: {{ permissions: {{ camera: \"...\" }}, infoPlist: {{ NSMicrophoneUsageDescription: \"...\" }} }},
 	// android: {{ orientation: \"portrait\" }},
 	// web: {{ description: \"...\" }},
@@ -72,7 +78,7 @@ export default defineConfig({{
 	// }},
 }});
 ",
-		lines[0], lines[1], lines[2]
+		lines[0], lines[1], lines[3], lines[2]
 	)
 }
 
@@ -160,6 +166,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 	// 画面の文言とコメントは、CLI の表示言語に合わせる。
 	let language = language::current();
 	let (app, css) = (localized(language, APP), localized(language, CSS));
+	let index = localized(language, INDEX);
 
 	// リポジトリ内の文書への相対リンクは、作成先では辿れないため文字だけにする。
 	let guide = GUIDE.replace("[CSS 対応表](css-compatibility.md)", "Ruvo の CSS 対応表");
@@ -168,6 +175,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 
 	for (file, text) in [
 		("ruvo.config.ts", settings.as_str()),
+		("src/index.ts", index.as_str()),
 		("src/App.tsx", app.as_str()),
 		("src/App.module.css", css.as_str()),
 		("src/assets/logo.svg", LOGO),

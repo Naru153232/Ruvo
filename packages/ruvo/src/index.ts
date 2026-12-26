@@ -21,6 +21,8 @@ export {
 } from "ruvo/layout";
 export type { GlassViewProps, GridProps, ListProps } from "ruvo/layout";
 export type { Edge, SafeAreaViewProps } from "ruvo/layout";
+export { SplashView } from "ruvo/splash";
+export type { SplashViewProps } from "ruvo/splash";
 export { Canvas } from "ruvo/canvas";
 export type {
 	CanvasCircle,

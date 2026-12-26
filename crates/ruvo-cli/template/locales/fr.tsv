@@ -14,3 +14,5 @@ On a short screen, make the mascot and the spacing smaller.	Sur un écran peu ha
 App settings. Every item is optional.	Réglages de l’application. Tous les éléments sont facultatifs.
 App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID d’application pour iOS, Android, Windows et macOS. Remplacez-le par votre propre domaine avant de publier.
 Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Signature pour la distribution. Sans elle, seuls les builds de test locaux sont signés. Les mots de passe passent par des variables d’environnement.
+The first file to run. It shows the screen written in App.tsx.	Le premier fichier exécuté. Il affiche l’écran écrit dans App.tsx.
+The first file to run. Without it, src/App.tsx is used.	Le premier fichier exécuté. Sans lui, src/App.tsx est utilisé.

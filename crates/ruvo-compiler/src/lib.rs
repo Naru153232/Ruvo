@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod app_info;
 mod assets;
 mod audit;
 mod barrel;
@@ -208,6 +209,12 @@ impl Compiler {
 	/// id のモジュールと、その import 先を順に集める。
 	fn visit(&mut self, id: &str, walk: &mut Walk) {
 		if !walk.seen.insert(id.to_string()) {
+			return;
+		}
+
+		// アプリの名前とアイコンは、SDK の既定値をプロジェクトの設定に差し替える。
+		if id == app_info::ID {
+			self.app_info(walk);
 			return;
 		}
 
