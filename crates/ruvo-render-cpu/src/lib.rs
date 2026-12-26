@@ -6,6 +6,7 @@
 mod bounds;
 mod damage;
 mod filters;
+mod images;
 mod shapes;
 mod workspace;
 
@@ -23,6 +24,7 @@ use vello_cpu::{
 };
 
 pub use bounds::Area;
+pub use images::{DecodedImage, ImageBatch};
 
 use bounds::{Fonts, cover};
 use damage::{Mark, Side, Survey};

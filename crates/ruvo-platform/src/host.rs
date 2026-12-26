@@ -274,6 +274,11 @@ pub trait Platform {
 		false
 	}
 
+	/// 同梱画像を共有する。展開を保留しないホストはこれまで通りバイト列だけを借りる。
+	fn load_image_asset(&mut self, id: ImageId, bytes: &crate::AssetBytes) -> bool {
+		self.load_image_data(id, bytes)
+	}
+
 	/// SVG を描画命令に直す。`None` なら、[`Self::load_image_data`] に渡す。
 	/// SVG を自分で描けるブラウザ以外のホストは、`ruvo-svg` を呼ぶ。
 	fn read_svg(&mut self, _data: &[u8]) -> Option<Result<crate::VectorImage, String>> {

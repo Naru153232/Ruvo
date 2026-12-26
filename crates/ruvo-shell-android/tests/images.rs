@@ -2,7 +2,7 @@
 
 #![cfg(feature = "development")]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use ruvo_platform::{LogLevel, RenderError};
@@ -12,10 +12,11 @@ use ruvo_shell_android::host::Host;
 use ruvo_shell_android::services::{Image, Services, Surface};
 use ruvo_shell_android::viewport::WindowMetrics;
 
-/// `red` だけを、幅2、高さ1の赤い画像として読む OS。
+/// `red` と `large` を、それぞれ違う解像度の赤い画像として読む OS。
 #[derive(Default)]
 struct FakeOs {
 	logs: RefCell<Vec<String>>,
+	decodes: Cell<usize>,
 }
 
 impl Services for FakeOs {
@@ -33,6 +34,20 @@ impl Services for FakeOs {
 	}
 	/// 決まった画像を返す。
 	fn decode_image(&self, data: &[u8]) -> Option<Image> {
+		self.decodes.set(self.decodes.get() + 1);
+
+		if data == b"large" {
+			return Some(Image {
+				width: 512,
+				height: 512,
+				pixels: [255, 0, 0, 255].repeat(512 * 512),
+				natural: ruvo_platform::Size {
+					width: 2.0,
+					height: 1.0,
+				},
+			});
+		}
+
 		(data == b"red").then(|| Image {
 			width: 2,
 			height: 1,
@@ -56,8 +71,8 @@ impl Surface for FakeSurface {
 	}
 }
 
-/// 左上に `source` の画像を1つ置いたアプリへ `data` を送り、左上の画素と記録を返す。
-fn show(source: &str, data: &[u8]) -> ([u8; 4], Vec<String>) {
+/// 左上に `source` の画像を縦に並べ、左上の画素、記録と展開した回数を返す。
+fn show(source: &str, data: &[u8], count: u32) -> ([u8; 4], Vec<String>, usize) {
 	let metrics = WindowMetrics {
 		width: 20.0,
 		height: 20.0,
@@ -76,8 +91,12 @@ fn show(source: &str, data: &[u8]) -> ([u8; 4], Vec<String>) {
 
 	host.set_surface(Some(Box::new(FakeSurface(Rc::clone(&pixels)))));
 	let code = format!(
-		"globalThis.__ruvo.commit([['create',1,'view'],['create',2,'image'],
-			['prop',2,'src','{source}'],['insert',1,2,null],['root',1]]);"
+		"const commands = [['create',1,'view']];
+		for (let id = 2; id < {count} + 2; id++) {{
+			commands.push(['create',id,'image'],['prop',id,'src','{source}'],['insert',1,id,null]);
+		}}
+		commands.push(['root',1]);
+		globalThis.__ruvo.commit(commands);"
 	);
 	let update = ServerMessage::Update(Update {
 		reset_state: false,
@@ -100,13 +119,13 @@ fn show(source: &str, data: &[u8]) -> ([u8; 4], Vec<String>) {
 	host.draw();
 	let pixel = pixels.borrow()[..4].try_into().unwrap();
 
-	(pixel, os.logs.take())
+	(pixel, os.logs.take(), os.decodes.get())
 }
 
 /// 読み込んだ画像の画素が、そのまま画面に出る。
 #[test]
 fn shows_imported_images() {
-	let (pixel, logs) = show("ruvo-asset:src/logo.png", b"red");
+	let (pixel, logs, _) = show("ruvo-asset:src/logo.png", b"red", 1);
 
 	assert_eq!(pixel, [255, 0, 0, 255], "{logs:?}");
 }
@@ -114,11 +133,21 @@ fn shows_imported_images() {
 /// OS が読めない画像は、ファイル名の分かる記録になる。
 #[test]
 fn reports_unreadable_images() {
-	let (pixel, logs) = show("ruvo-asset:src/logo.png", b"broken");
+	let (pixel, logs, decodes) = show("ruvo-asset:src/logo.png", b"broken", 3);
 
+	assert_eq!(decodes, 1);
 	assert_ne!(pixel, [255, 0, 0, 255]);
 	assert!(
 		logs.iter().any(|log| log.contains("src/logo.png")),
 		"{logs:?}"
 	);
+}
+
+/// 同じ画像を 100 行で使っても、OS に頼む展開は 1 回だけ。
+#[test]
+fn decodes_repeated_rows_once() {
+	let (pixel, logs, decodes) = show("ruvo-asset:src/logo.png", b"large", 100);
+
+	assert_eq!(pixel, [255, 0, 0, 255], "{logs:?}");
+	assert_eq!(decodes, 1);
 }

@@ -18,10 +18,9 @@ use ruvo_js_jsc::JscEngine;
 use ruvo_platform::{Event, ImageId, ScriptError, Viewport};
 #[cfg(feature = "development")]
 use ruvo_protocol::ServerMessage;
-use ruvo_render_cpu::CpuRenderer;
+use ruvo_render_cpu::{CpuRenderer, ImageBatch};
 use ruvo_text_parley::ParleyText;
 
-use super::picture::Picture;
 use super::platform::{MacPlatform, Requests};
 use super::surface;
 
@@ -94,15 +93,8 @@ impl Host {
 	}
 
 	/// 展開した画像を描画側に渡し、結果を Engine に返す。
-	pub fn finish_images(&mut self, images: Vec<(ImageId, Result<Picture, String>)>) {
-		for (id, result) in images {
-			let result = result.and_then(|picture| {
-				self.renderer
-					.set_image(id, picture.width, picture.height, picture.pixels)
-					.then_some(picture.size)
-					.ok_or_else(|| msg!("image.pass").to_owned())
-			});
-
+	pub fn finish_images(&mut self, images: ImageBatch) {
+		for (id, result) in images.install(&mut self.renderer, || msg!("image.pass").to_owned()) {
 			self.engine.handle(Event::ImageLoaded { id, result });
 		}
 	}

@@ -75,7 +75,7 @@ pub struct Engine<P, J, T> {
 	/// 標準カメラの保留中の操作と、明示的に受け取った最後のプレビュー。
 	pub(crate) camera: crate::camera::Camera,
 	/// 受け取った画像ファイルの中身。
-	pub(crate) assets: HashMap<String, Vec<u8>>,
+	pub(crate) assets: HashMap<String, ruvo_platform::AssetBytes>,
 	pub(crate) next_image: u64,
 	pub(crate) commands: Vec<(NodeId, Command)>,
 	/// 開いている重ねた部品と、開く前のフォーカス。
