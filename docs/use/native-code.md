@@ -244,7 +244,6 @@ export default defineConfig({
 - Android の開発用アプリは、後から権限を増やせません。配布版は、コードに書いた `Manifest.permission.名前` の権限を追加します。
 - Kotlin の `suspend` は呼べます。終わるまで、画面とは別のスレッドで待ちます。
 - Swift では `Bridge`、`Reply`、`Args`、`Arguments`、`Ruvo` という型名を使えません。
-- C++ は Linux で、Java と Swift の値の受け渡しは PC 上の代役で確かめました。iOS、macOS、Android、Windows での実行はまだ確かめていません。
 
 ## Web のカスタム要素を TSX で使う
 
