@@ -1,5 +1,7 @@
 /// <reference path="./env.d.ts" />
 // `ruvo/jsx-runtime`: JSX が呼ぶ関数と型。実行時の import を持たず、特定の JS エンジンに依存しない。
+import { message } from "ruvo/messages";
+
 
 export type Key = string | number;
 export type Child = VNode | string | number | boolean | null | undefined | Child[];
@@ -40,7 +42,7 @@ export class Suspended extends Error {
 	readonly wait: () => void;
 
 	constructor(wait: () => void = () => {}) {
-		super("ruvo: 読み込みを待つ部品は <Suspense> の中に置いてください");
+		super(message("suspense.boundary"));
 		this.wait = wait;
 	}
 }

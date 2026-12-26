@@ -1,6 +1,7 @@
 // 仕様書12章のレイアウト部品。View にクラスを付けて組み合わせるだけにする。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { useViewport } from "ruvo/app";
+import { message } from "ruvo/messages";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child,
@@ -350,7 +351,7 @@ function tracks(value: number | string | undefined, name: string): string | unde
 	}
 
 	if (!(Number.isInteger(value) && value > 0)) {
-		throw new Error(`ruvo: Grid の ${name} には 1 以上の整数か文字列を指定してください`);
+		throw new Error(message("layout.tracks", name));
 	}
 
 	return `repeat(${value}, minmax(0, 1fr))`;
@@ -456,7 +457,7 @@ export function listRow<T>(
 /** 1行に並べる件数を確かめる。 */
 export function listColumns(numColumns = 1): number {
 	if (!Number.isInteger(numColumns) || numColumns < 1) {
-		throw new Error("ruvo: numColumns には 1 以上の整数を指定してください");
+		throw new Error(message("list.columns"));
 	}
 
 	return numColumns;

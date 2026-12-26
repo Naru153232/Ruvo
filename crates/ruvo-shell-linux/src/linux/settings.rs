@@ -7,6 +7,7 @@
 //! デスクトップごとの違いは XDG Desktop Portal が吸収する。GNOME だけが持つ設定も同じ窓口で読む。
 //! ポータルのない環境では、標準の設定のまま動く。
 
+use ruvo_platform::msg;
 use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::{OwnedValue, Value};
 
@@ -77,12 +78,12 @@ pub fn watch(proxy: EventLoopProxy<Signal>) {
 		.name("ruvo-settings".into())
 		.spawn(move || {
 			if let Err(error) = run(&proxy) {
-				eprintln!("[warn] デスクトップの表示の設定を読めません: {error}");
+				eprintln!("[warn] {}", msg!("settings.read", error));
 			}
 		});
 
 	if let Err(error) = started {
-		eprintln!("[warn] デスクトップの設定の監視を始められません: {error}");
+		eprintln!("[warn] {}", msg!("settings.watch", error));
 	}
 }
 

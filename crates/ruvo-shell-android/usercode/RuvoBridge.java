@@ -54,6 +54,11 @@ import java.util.function.Consumer;
 
 /** 公開しているのは、ホストが名前で呼ぶためのもの。アプリは Ruvo を使う。 */
 public final class RuvoBridge {
+	/** 端末の言語に合わせる。日本語以外では英語にする。 */
+	private static String text(String japanese, String english) {
+		return java.util.Locale.getDefault().getLanguage().equals("ja") ? japanese : english;
+	}
+
 	/** 順番を保つため、一つのスレッドだけで動かす。 */
 	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(work -> {
 		Thread thread = new Thread(work, "ruvo-native");
@@ -212,7 +217,7 @@ public final class RuvoBridge {
 
 	/** 部品の失敗を、内容を除いて記録する。 */
 	private static void report(Throwable failure) {
-		Log.e("ruvo", "UI 部品を表示できません: " + failure.getClass().getSimpleName());
+		Log.e("ruvo", text("UI 部品を表示できません: ", "Cannot show the UI component: ") + failure.getClass().getSimpleName());
 	}
 
 	@SuppressWarnings("unchecked")
@@ -294,7 +299,7 @@ public final class RuvoBridge {
 		try {
 			sink.accept(new String[] {module, name, text(json(value))});
 		} catch (JSONException failure) {
-			throw new IllegalArgumentException("TS に渡せない値です: " + failure.getMessage());
+			throw new IllegalArgumentException(text("TS に渡せない値です: ", "The value cannot be passed to TS: ") + failure.getMessage());
 		}
 	}
 
@@ -335,7 +340,7 @@ public final class RuvoBridge {
 			}
 		}
 
-		throw new NoSuchMethodException(name + " は Android の実装にありません");
+		throw new NoSuchMethodException(name + text(" は Android の実装にありません", " is not in the Android implementation"));
 	}
 
 	private static Object invoke(String module, String type, String name, int count, JSONArray args)
@@ -375,7 +380,7 @@ public final class RuvoBridge {
 				values[index] = read(value, types[index]);
 			} catch (ClassCastException | NumberFormatException failure) {
 				throw new IllegalArgumentException(
-						(index + 1) + " 番目の引数を " + label(types[index]) + " として読めません");
+						(index + 1) + text(" 番目の引数を ", ": cannot read the argument as ") + label(types[index]) + text(" として読めません", ""));
 			}
 		}
 
@@ -458,7 +463,7 @@ public final class RuvoBridge {
 			done.await();
 		} catch (InterruptedException stopped) {
 			Thread.currentThread().interrupt();
-			throw new IllegalStateException("中断されました");
+			throw new IllegalStateException(text("中断されました", "Interrupted"));
 		}
 
 		if (resumed[0] != null && resumed[0].getClass().getName().equals("kotlin.Result$Failure")) {
@@ -485,7 +490,7 @@ public final class RuvoBridge {
 			}
 		}
 
-		throw new NoSuchMethodException(owner.getName() + " に " + name + " がありません");
+		throw new NoSuchMethodException(owner.getName() + text(" に ", " has no member ") + name + text(" がありません", ""));
 	}
 
 	/** Kotlin の object、引数のないコンストラクター、Context か Activity を取るものの順に使う。 */
@@ -538,7 +543,7 @@ public final class RuvoBridge {
 		}
 
 		throw new InstantiationException(owner.getSimpleName()
-				+ " のコンストラクターは、引数なしか、Context または Activity を一つにしてください");
+				+ text(" のコンストラクターは、引数なしか、Context または Activity を一つにしてください", " must have a constructor with no parameters, or a single Context or Activity"));
 	}
 
 	/** JSON の値を、関数が受け取る型に変える。 */
@@ -735,7 +740,7 @@ public final class RuvoBridge {
 				field.setAccessible(true);
 				result.put(field.getName(), json(field.get(value)));
 			} catch (IllegalAccessException failure) {
-				throw new JSONException(field.getName() + " を読めません");
+				throw new JSONException(field.getName() + text(" を読めません", " cannot be read"));
 			}
 		}
 
@@ -881,7 +886,7 @@ public final class RuvoBridge {
 			return fields(value);
 		}
 
-		throw new JSONException(value.getClass().getSimpleName() + " は TS に渡せません");
+		throw new JSONException(value.getClass().getSimpleName() + text(" は TS に渡せません", " cannot be passed to TS"));
 	}
 
 	/** 配列に入れて書くことで、単独の値も JSON にする。NaN と無限大は例外になる。 */
@@ -890,7 +895,7 @@ public final class RuvoBridge {
 
 		// 書けない値を含む JSONArray の toString は null を返す。
 		if (wrapped == null) {
-			throw new JSONException("NaN と無限大は TS に渡せません");
+			throw new JSONException(text("NaN と無限大は TS に渡せません", "NaN and infinity cannot be passed to TS"));
 		}
 
 		return wrapped.substring(1, wrapped.length() - 1);

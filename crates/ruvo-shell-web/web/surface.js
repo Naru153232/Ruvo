@@ -238,6 +238,8 @@ export async function mount(initial, services = {}, onResume) {
 	await host.load(new URL("ruvo-shell-web.wasm", import.meta.url));
 	await connectViewport(host, canvas);
 
+	host.run("ruvo_language", ...host.memory.writeString(navigator.language));
+
 	if (!host.run("ruvo_start", ...host.memory.writeString(initial))) {
 		return null;
 	}

@@ -571,3 +571,5 @@ The file changed while formatting {}	서식을 정리하는 동안 파일이 바
 A src directory is required	src 디렉터리가 필요합니다
 Checked {} files, {} differ	파일 {}개 확인, {}개가 다릅니다
 Checked {} files, {} formatted	파일 {}개 확인, {}개 서식 정리
+Private folder inside the project for the JS source map and the file digests of this build	이 빌드의 JS 소스 맵과 파일 해시를 두는, 배포하지 않는 프로젝트 내 폴더
+Choose a --symbols folder outside the output so it is not distributed	배포되지 않도록 --symbols에는 출력 위치 밖의 폴더를 선택하세요

@@ -1,4 +1,5 @@
 // ruvo/router の公開 API。アプリ内の画面履歴を通常の SDK ツリーへ変換する。
+import { message } from "ruvo/messages";
 import { onAppEvent } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, KeyEvent, VNode } from "ruvo/jsx-runtime";
@@ -74,7 +75,7 @@ function openTab(nav: Navigation, path: string): Navigation {
 /** マウントされていない画面に対する操作を明示的に知らせる。 */
 function session(): Session {
 	if (!active.value) {
-		throw new Error("表示中の Router がありません");
+		throw new Error(message("router.none"));
 	}
 
 	return active.value;
@@ -85,7 +86,7 @@ function required(routes: Definition[], path: string): Match {
 	const target = match(routes, path);
 
 	if (!target) {
-		throw new RangeError("登録されていない画面か不正なパスです");
+		throw new RangeError(message("router.unknown"));
 	}
 
 	return target;
@@ -321,7 +322,7 @@ function screen(
 /** 表示が確定した後にだけ、外部からの操作とブラウザの履歴を結び付ける。 */
 function bind(owner: Session, history: boolean): () => void {
 	if (active.value && active.value !== owner) {
-		throw new Error("同時に表示できる Router は一つです");
+		throw new Error(message("router.single"));
 	}
 
 	active.value = owner;

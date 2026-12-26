@@ -7,6 +7,13 @@ import { createRequire } from "node:module";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
+/** 端末の言語が日本語かを返す。 */
+function japanese() {
+	const locale = process.env.RUVO_LANG || process.env.LANG || Intl.DateTimeFormat().resolvedOptions().locale;
+
+	return locale.startsWith("ja");
+}
+
 /** インストール済みの `ruvo`、なければ同じリポジトリ内の起動役を使う。 */
 function launcher() {
 	try {
@@ -29,7 +36,7 @@ async function projectName() {
 	const prompt = createInterface({ input: process.stdin, output: process.stdout });
 
 	try {
-		return (await prompt.question("プロジェクト名 (my-app): ")).trim() || "my-app";
+		return (await prompt.question(japanese() ? "プロジェクト名 (my-app): " : "Project name (my-app): ")).trim() || "my-app";
 	} finally {
 		prompt.close();
 	}
@@ -39,19 +46,19 @@ const name = await projectName();
 const ruvo = launcher();
 
 if (!name || name.startsWith("-")) {
-	console.error("使い方: bun create ruvo <プロジェクト名>");
+	console.error(japanese() ? "使い方: bun create ruvo <プロジェクト名>" : "Usage: bun create ruvo <project name>");
 	process.exit(1);
 }
 
 if (!ruvo) {
-	console.error("`ruvo` パッケージが見つかりません。インストールし直してください。");
+	console.error(japanese() ? "`ruvo` パッケージが見つかりません。インストールし直してください。" : "The `ruvo` package was not found. Please reinstall.");
 	process.exit(1);
 }
 
 const child = spawn(process.execPath, [ruvo, "init", name], { stdio: "inherit" });
 
 child.on("error", (error) => {
-	console.error(`ruvo を起動できません: ${error.message}`);
+	console.error(japanese() ? `ruvo を起動できません: ${error.message}` : `Cannot start ruvo: ${error.message}`);
 	process.exit(1);
 });
 

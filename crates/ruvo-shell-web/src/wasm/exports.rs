@@ -3,6 +3,7 @@
 //! 文字列の引数は、`ruvo_alloc` で確保した領域の番地と長さで受け取り、この側で解放する。
 //! panic は WebAssembly の停止になる。ブラウザ側はそれを捉え、以後の呼び出しをやめる。
 
+use ruvo_platform::msg;
 use std::cell::RefCell;
 
 use ruvo_engine::{Motion, SelectionEnd};
@@ -26,7 +27,7 @@ pub(super) fn with_app<R: Default>(force_text_input: bool, work: impl FnOnce(&mu
 	let (result, update, selection) = APP.with(|slot| {
 		// Engine の処理中に同期で届いたイベントは、二重に借用できないので捨てる。
 		let Ok(mut slot) = slot.try_borrow_mut() else {
-			ffi::log(2, "Engine の処理中に届いたイベントを無視しました");
+			ffi::log(2, msg!("engine.event_ignored"));
 			return (R::default(), None, None);
 		};
 		let Some(app) = slot.as_mut() else {
@@ -72,6 +73,18 @@ unsafe extern "C" fn ruvo_set_result(text: *mut u8, len: usize) {
 	ffi::set_result(unsafe { ffi::take_string(text, len) });
 }
 
+/// ブラウザーの言語を受け取る。`ruvo_start` より先に呼ぶ。
+///
+/// # Safety
+/// `text` は `ruvo_alloc(len)` が返し、まだ渡していない領域であること。
+#[unsafe(no_mangle)]
+unsafe extern "C" fn ruvo_language(text: *mut u8, len: usize) {
+	// SAFETY: 呼び出し条件と同じ。
+	let language = unsafe { ffi::take_string(text, len) };
+
+	ruvo_platform::message::set_language(&language);
+}
+
 /// Engine を始める。先に `ruvo_viewport` を呼ぶこと。成功したら1を返す。
 ///
 /// # Safety
@@ -80,9 +93,7 @@ unsafe extern "C" fn ruvo_set_result(text: *mut u8, len: usize) {
 unsafe extern "C" fn ruvo_start(initial: *mut u8, len: usize) -> u32 {
 	std::panic::set_hook(Box::new(|info| {
 		ffi::log(3, &info.to_string());
-		ffi::diagnostic(&format!(
-			"Engine が停止しました。再読み込みしてください。\n{info}"
-		));
+		ffi::diagnostic(&msg!("engine.stopped", info));
 	}));
 	// SAFETY: 呼び出し条件と同じ。
 	let initial = unsafe { ffi::take_string(initial, len) };
@@ -99,7 +110,7 @@ unsafe extern "C" fn ruvo_start(initial: *mut u8, len: usize) -> u32 {
 			1
 		}
 		Err(error) => {
-			ffi::diagnostic(&format!("Engine を開始できません: {}", error.message));
+			ffi::diagnostic(&msg!("engine.start_web", error.message));
 			0
 		}
 	}

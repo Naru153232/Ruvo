@@ -152,7 +152,10 @@ function find(id: number): HostInstance | null {
 }
 
 /** 利用者の操作として、端末の操作を一度だけ許すイベント。 */
-const PRESSES: readonly string[] = ["click", "longpress", "contextmenu"];
+const PRESSES: readonly string[] = [
+	"accessibilityaction", "accessibilityescape", "accessibilitytap", "click", "contextmenu",
+	"longpress", "magictap",
+];
 
 /** 押し続けている間に届き、ハンドラーが動いたら続くクリックを止めるイベント。 */
 const HOLDS: readonly string[] = ["longpress", "contextmenu"];

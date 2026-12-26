@@ -749,7 +749,7 @@ function createContext(canvas, alpha) {
 	const context = canvas.getContext("2d", { alpha });
 
 	if (!context) {
-		throw new Error("このブラウザでは Canvas 2D を使えません");
+		throw new Error((navigator.language.startsWith("ja") ? "このブラウザでは Canvas 2D を使えません" : "Canvas 2D is not available in this browser"));
 	}
 
 	return context;

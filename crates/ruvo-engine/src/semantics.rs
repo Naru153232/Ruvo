@@ -95,7 +95,12 @@ fn phrases_of(tree: &Tree, id: NodeId) -> String {
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 要素か祖先が関数を持っていれば、支援技術の操作を伝える。伝えたかを返す。
+	/// 隠れた画面などの、古い一覧の要素からの操作は受け付けない。
 	fn tell_accessibility(&mut self, id: NodeId, handler: &str, kind: &str) -> bool {
+		if !self.semantics().iter().any(|node| node.id == id) {
+			return false;
+		}
+
 		let hears = |id: &NodeId| {
 			let element = self.tree.nodes[id].element();
 
@@ -297,9 +302,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let names: Vec<String> = serde_json::from_str(order).unwrap_or_default();
 			let found = names.iter().filter_map(|name| self.tree.find_id(name));
 
-			return found
-				.filter(|found| *found != id && self.tree.path(*found).any(|node| node == id))
-				.collect();
+			return found.filter(|found| self.is_readable(*found, id)).collect();
 		}
 
 		let is_modal = |child: &&NodeId| {
@@ -313,6 +316,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Some(modal) => vec![*modal],
 			None => node.children.clone(),
 		}
+	}
+
+	/// `id` が `ancestor` の中にあり、間に読み上げから外した要素がないかを返す。
+	fn is_readable(&self, id: NodeId, ancestor: NodeId) -> bool {
+		let hides = |id: NodeId| {
+			let node = &self.tree.nodes[&id];
+
+			node.style.layout.display == Display::None
+				|| (node.element()).is_some_and(|element| element.flag("aria-hidden"))
+		};
+		let mut path = self.tree.path(id).skip(1);
+
+		id != ancestor
+			&& path
+				.find(|outer| *outer == ancestor || hides(*outer))
+				.is_some_and(|outer| outer == ancestor)
 	}
 
 	/// `aria-labelledby` が指す要素の文字を返す。空白で区切って複数を書ける。
@@ -376,8 +395,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			bounds: inherited.named.filter(|_| is_inline).unwrap_or(own),
 			focused: self.tree.interaction.focus == Some(id),
 			disabled: is_disabled(&self.tree, id) || element.flag("aria-disabled"),
-			// 役割がなくても、フォーカスできると指定した要素は押せる。
-			pressable: is_pressable(role) || role == Role::Group && element.flag("focusable"),
+			// 役割がなくても、フォーカスできると指定した要素と、支援技術で押したときの
+			// 関数を持つ要素は押せる。
+			pressable: is_pressable(role)
+				|| role == Role::Group && element.flag("focusable")
+				|| role != Role::TextInput
+					&& (element.flag("onAccessibilityTap")
+						|| attributes::has_action(element, "activate")),
 			state: SemanticsState {
 				language: inherited.language.map(str::to_owned),
 				..attributes::state_of(element, role, inherited.live)

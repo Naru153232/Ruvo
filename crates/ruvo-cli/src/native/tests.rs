@@ -90,7 +90,7 @@ fn call_cpp(source: &str, calls: &[(&str, &str)]) -> Vec<String> {
 	let driver = root.path().join("driver");
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 
-	super::cpp::build(&repository, &code, &library).unwrap();
+	super::cpp::build(&repository, &code, &library, false).unwrap();
 	fs::write(root.path().join("driver.cpp"), DRIVER).unwrap();
 	super::compile(
 		Command::new("c++")
@@ -116,6 +116,37 @@ fn call_cpp(source: &str, calls: &[(&str, &str)]) -> Vec<String> {
 
 	assert!(output.status.success(), "{text}");
 	text.lines().map(str::to_owned).collect()
+}
+
+/// 配布するライブラリには、内部の関数の名前とソースの場所を残さず、開発用には残す。
+#[cfg(target_os = "linux")]
+#[test]
+fn packaged_cpp_hides_names_and_paths() {
+	let source = r#"#include <ruvo.h>
+		__attribute__((noinline)) std::string hidden_helper() { return __FILE__; }
+		RUVO_EXPORT std::string where() { return hidden_helper(); }
+	"#;
+	let root = tempfile::tempdir().unwrap();
+	let code = load(root.path(), "cpp", source);
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+	let place = root.path().canonicalize().unwrap();
+
+	for strip in [false, true] {
+		let library = root.path().join(format!("{strip}/libn.so"));
+
+		super::cpp::build(&repository, &code, &library, strip).unwrap();
+
+		let bytes = fs::read(&library).unwrap();
+		let has = |text: &str| {
+			bytes
+				.windows(text.len())
+				.any(|part| part == text.as_bytes())
+		};
+
+		assert_eq!(has("hidden_helper"), !strip);
+		assert_eq!(has(place.to_str().unwrap()), !strip);
+		assert!(has("ruvo_native_start"));
+	}
 }
 
 /// 列挙型と、後に書いた構造体や自分自身を持つ構造体を、受け取って返せる。

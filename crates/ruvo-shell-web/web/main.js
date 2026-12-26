@@ -17,7 +17,7 @@ async function start() {
 	let settings = await loadSettings();
 
 	if (!settings) {
-		showDiagnostic("接続先がありません。`ruvo dev web` が開いた URL から開いてください。");
+		showDiagnostic((navigator.language.startsWith("ja") ? "接続先がありません。`ruvo dev web` が開いた URL から開いてください。" : "No server address. Open the URL that `ruvo dev web` opened."));
 		return;
 	}
 
@@ -69,7 +69,7 @@ async function start() {
 		onClose: (failures) => {
 			if (failures === FAILURES_BEFORE_NOTICE) {
 				hasNotice = true;
-				showDiagnostic("開発サーバーにつながりません。`ruvo dev web` が動いているか確認してください。");
+				showDiagnostic((navigator.language.startsWith("ja") ? "開発サーバーにつながりません。`ruvo dev web` が動いているか確認してください。" : "Cannot connect to the development server. Check that `ruvo dev web` is running."));
 			}
 		},
 	});

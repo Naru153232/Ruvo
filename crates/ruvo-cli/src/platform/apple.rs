@@ -169,6 +169,8 @@ mod tests {
 				identifier: "com.example.app",
 				links: &[],
 				js: String::new(),
+				minify: true,
+				debug: false,
 				notifications: false,
 				location,
 				camera,

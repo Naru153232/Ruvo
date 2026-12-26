@@ -43,4 +43,3 @@ export default defineConfig({
 - `ruvo dev` の Android と iOS では位置を使えます。開発用アプリは共用なので、起動のたびに位置の許可を取り消します。macOS の開発版では使えません。
 - `import * as device from "ruvo/device"` のように丸ごと読み込むと、使わない権限も入ります。名前を指定して読み込んでください。
 - ストアに提出するファイルと署名は [release.md](release.md) を見てください。
-- ビルド、テスト、画面での確認はまだしていません。

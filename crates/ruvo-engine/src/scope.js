@@ -31,7 +31,7 @@ function moduleScopes(guard) {
 			}
 
 			if (typeof callback !== "function") {
-				throw new TypeError("タイマーには関数が必要です");
+				throw new TypeError(__ruvoMessage("js.timer_function"));
 			}
 
 			const id = request.call(global, (...values) => {

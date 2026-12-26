@@ -11,6 +11,11 @@ import AppKit
 #endif
 
 #if canImport(UIKit)
+/// 端末の言語に合わせる。日本語以外では英語にする。
+private func ruvoText(_ japanese: String, _ english: String) -> String {
+	Locale.preferredLanguages.first?.hasPrefix("ja") == true ? japanese : english
+}
+
 /// この OS の表示の型。
 public typealias RuvoPlatformView = UIView
 #else
@@ -116,7 +121,7 @@ public enum Ruvo {
 		do {
 			Bridge.emit(module, name, try value())
 		} catch {
-			NSLog("%@", "ruvo: \(module) の \(name) を送れません。\(error.localizedDescription)")
+			NSLog("%@", ruvoText("ruvo: \(module) の \(name) を送れません。", "ruvo: cannot send \(name) of \(module). ") + error.localizedDescription)
 		}
 	}
 
@@ -152,11 +157,11 @@ private let decoder: JSONDecoder = {
 private struct ValueError: LocalizedError {
 	let errorDescription: String?
 
-	static let number = ValueError(errorDescription: "NaN と無限大は TS に渡せません")
+	static let number = ValueError(errorDescription: ruvoText("NaN と無限大は TS に渡せません", "NaN and infinity cannot be passed to TS"))
 
 	/// 型の名前だけを説明に入れる。
 	static func type(_ value: Any) -> ValueError {
-		return ValueError(errorDescription: "\(Swift.type(of: value)) は TS に渡せません")
+		return ValueError(errorDescription: ruvoText("\(Swift.type(of: value)) は TS に渡せません", "\(Swift.type(of: value)) cannot be passed to TS"))
 	}
 }
 
@@ -208,7 +213,7 @@ private struct ArgumentError: LocalizedError {
 	let kind: String
 
 	var errorDescription: String? {
-		return "\(index + 1) 番目の引数を \(kind) として読めません"
+		return ruvoText("\(index + 1) 番目の引数を \(kind) として読めません", "Cannot read argument \(index + 1) as \(kind)")
 	}
 }
 
@@ -228,7 +233,7 @@ struct Arguments {
 	/// TS のコールバックの番号を読む。
 	func callback(_ index: Int) throws -> Int {
 		guard let id = (item(index) as? [String: Any])?["ruvoCallback"] as? Int else {
-			throw ArgumentError(index: index, kind: "関数")
+			throw ArgumentError(index: index, kind: ruvoText("関数", "function"))
 		}
 
 		return id

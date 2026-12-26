@@ -571,3 +571,5 @@ The file changed while formatting {}	تغيّر الملف أثناء تنسيق
 A src directory is required	مطلوب مجلد src
 Checked {} files, {} differ	فُحص {} ملف، المختلف منها {}
 Checked {} files, {} formatted	فُحص {} ملف، نُسّق منها {}
+Private folder inside the project for the JS source map and the file digests of this build	مجلد خاص داخل المشروع لخريطة مصدر JS وبصمات ملفات هذا البناء
+Choose a --symbols folder outside the output so it is not distributed	اختر لـ --symbols مجلدًا خارج مجلد الإخراج حتى لا يتم توزيعه

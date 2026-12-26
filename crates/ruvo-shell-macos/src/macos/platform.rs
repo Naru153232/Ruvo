@@ -7,6 +7,7 @@
 //! AppKit は IME の処理の途中などに、入力中の文字を同期で読み返す。Engine の処理中に
 //! AppKit を動かすと Engine を二重に借用してしまうため、必ず後から反映する。
 
+use ruvo_platform::msg;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
@@ -542,7 +543,7 @@ impl Platform for MacPlatform {
 
 	/// `import` していない画像は、まだ読み込めないことを返す。
 	fn load_image(&mut self, id: ImageId, _source: &str) {
-		let reason = "macOS では、import した画像だけを表示できます".to_owned();
+		let reason = msg!("image.only_import_macos").to_owned();
 
 		self.requests.borrow_mut().images.push((id, Err(reason)));
 	}

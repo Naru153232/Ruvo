@@ -423,6 +423,31 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/jsx-runtime.ts"),
 	),
 	(
+		"ruvo/markdown",
+		"markdown.ts",
+		include_str!("../../../packages/ruvo/src/markdown.ts"),
+	),
+	(
+		"ruvo/markdown-parser",
+		"markdown-parser.ts",
+		include_str!("../../../packages/ruvo/src/markdown-parser.ts"),
+	),
+	(
+		"ruvo/markdown-entities",
+		"markdown-entities.ts",
+		include_str!("../../../packages/ruvo/src/markdown-entities.ts"),
+	),
+	(
+		"ruvo/markdown-html",
+		"markdown-html.ts",
+		include_str!("../../../packages/ruvo/src/markdown-html.ts"),
+	),
+	(
+		"ruvo/markdown-highlight",
+		"markdown-highlight.ts",
+		include_str!("../../../packages/ruvo/src/markdown-highlight.ts"),
+	),
+	(
 		"ruvo/section-list",
 		"section-list.ts",
 		include_str!("../../../packages/ruvo/src/section-list.ts"),
@@ -461,6 +486,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"ruvo/locale",
 		"locale.ts",
 		include_str!("../../../packages/ruvo/src/locale.ts"),
+	),
+	(
+		"ruvo/messages",
+		"messages.ts",
+		include_str!("../../../packages/ruvo/src/messages.ts"),
 	),
 	(
 		"ruvo/format",
@@ -622,6 +652,7 @@ fn implementation(
 		("ruvo", "Canvas") => Some("ruvo/canvas"),
 		("ruvo", "createForm") => Some("ruvo/form"),
 		("ruvo", "Linking") => Some("ruvo/linking"),
+		("ruvo", "Markdown" | "parseMarkdown") => Some("ruvo/markdown"),
 		("ruvo", "openDatabase") => Some("ruvo/database"),
 		("ruvo", "RefreshView") => Some("ruvo/refresh"),
 		("ruvo", "createI18n" | "systemLocale") => Some("ruvo/i18n"),

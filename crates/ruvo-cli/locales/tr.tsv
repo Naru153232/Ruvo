@@ -571,3 +571,5 @@ The file changed while formatting {}	Biçimlendirme sırasında dosya değişti 
 A src directory is required	Bir src dizini gerekli
 Checked {} files, {} differ	{} dosya denetlendi, {} tanesi farklı
 Checked {} files, {} formatted	{} dosya denetlendi, {} tanesi biçimlendirildi
+Private folder inside the project for the JS source map and the file digests of this build	Bu derlemenin JS kaynak haritası ve dosya özetleri için proje içindeki özel klasör
+Choose a --symbols folder outside the output so it is not distributed	Dağıtılmaması için --symbols olarak çıktının dışında bir klasör seçin

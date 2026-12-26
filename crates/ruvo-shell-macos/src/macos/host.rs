@@ -5,6 +5,7 @@
 //! - 開発サーバーから届いたメッセージの解釈
 //! - 画像の受け渡しと、1画面分の描画
 
+use ruvo_platform::msg;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -54,7 +55,7 @@ impl Host {
 		#[cfg(not(feature = "development"))]
 		let engine = {
 			let (script, resources) = read_bundle().map_err(|error| ScriptError {
-				message: format!("同梱ファイルを読み込めません。{error}"),
+				message: msg!("app.bundle_read", error),
 				..Default::default()
 			})?;
 
@@ -88,7 +89,7 @@ impl Host {
 			Ok(ServerMessage::Diagnostic { message }) => {
 				self.requests.borrow_mut().update = Some(message.map_or(Ok(()), Err));
 			}
-			Err(error) => eprintln!("[error] 開発サーバーのメッセージを読めません: {error}"),
+			Err(error) => eprintln!("[error] {}", msg!("dev.bad_message", error)),
 		}
 	}
 
@@ -99,7 +100,7 @@ impl Host {
 				self.renderer
 					.set_image(id, picture.width, picture.height, picture.pixels)
 					.then_some(picture.size)
-					.ok_or_else(|| "画像を描画側に渡せません".to_owned())
+					.ok_or_else(|| msg!("image.pass").to_owned())
 			});
 
 			self.engine.handle(Event::ImageLoaded { id, result });
@@ -126,7 +127,7 @@ impl Host {
 		if image.is_none() {
 			let (width, height) = CpuRenderer::dimensions(scene);
 
-			eprintln!("[error] 画面を表示できません（{width}x{height}）");
+			eprintln!("[error] {}", msg!("screen.show_size_named", width, height));
 		}
 
 		image
@@ -138,7 +139,7 @@ impl Host {
 fn read_bundle() -> std::io::Result<(String, Vec<u8>)> {
 	let path = objc2_foundation::NSBundle::mainBundle()
 		.resourcePath()
-		.ok_or_else(|| std::io::Error::other("アプリのリソースがありません"))?;
+		.ok_or_else(|| std::io::Error::other(msg!("app.no_resources")))?;
 	let root = std::path::PathBuf::from(path.to_string());
 
 	Ok((

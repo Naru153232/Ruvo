@@ -571,3 +571,5 @@ The file changed while formatting {}	O arquivo mudou durante a formatação de {
 A src directory is required	É necessária uma pasta src
 Checked {} files, {} differ	{} arquivos verificados, {} diferentes
 Checked {} files, {} formatted	{} arquivos verificados, {} formatados
+Private folder inside the project for the JS source map and the file digests of this build	Pasta privada dentro do projeto para o source map de JS e os hashes dos arquivos desta compilação
+Choose a --symbols folder outside the output so it is not distributed	Escolha para --symbols uma pasta fora da saída para que ela não seja distribuída

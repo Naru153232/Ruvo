@@ -5,6 +5,7 @@
 //! - アプリのデータを置く場所と、利用者の言語
 //! - 画像の展開
 
+use ruvo_platform::msg;
 use std::path::PathBuf;
 
 use arboard::Clipboard;
@@ -24,7 +25,7 @@ impl LinuxOs {
 		if self.clipboard.is_none() {
 			match Clipboard::new() {
 				Ok(clipboard) => self.clipboard = Some(clipboard),
-				Err(error) => eprintln!("[warn] クリップボードを使えません: {error}"),
+				Err(error) => eprintln!("[warn] {}", msg!("clipboard.use", error)),
 			}
 		}
 
@@ -82,7 +83,7 @@ impl Os for LinuxOs {
 		let clipboard = self.clipboard().ok_or(DeviceError::Unavailable)?;
 
 		clipboard.set_text(text).map_err(|error| {
-			eprintln!("[warn] クリップボードに書けません: {error}");
+			eprintln!("[warn] {}", msg!("clipboard.write", error));
 			DeviceError::Denied
 		})
 	}
