@@ -7,6 +7,8 @@ if [ ! -x packages/ruvo/node_modules/.bin/tsc ]; then
 	echo '先に npm ci --prefix packages/ruvo を実行してください' >&2
 	exit 1
 fi
+# 検証は作業ツリーを書き換えない。終わりに、始めと同じ状態かを確かめる。
+before="$(git status --porcelain)"
 # scripts は Node.js が型を取り除いて実行するため、型検査を別に行う。
 packages/ruvo/node_modules/.bin/tsc -p scripts/tsconfig.json
 cargo fmt --all --check
@@ -27,7 +29,24 @@ packages/ruvo/node_modules/.bin/tsc --allowJs --checkJs --target es2022 \
 node --test crates/ruvo-shell-web/tests/web/*.mjs
 
 cargo build --locked --release -p ruvo-cli
-cli="${CARGO_TARGET_DIR:-target}/release/ruvo"
+cli="$(cd "${CARGO_TARGET_DIR:-target}/release" && pwd)/ruvo"
+
+# ここからは実際の CLI を使う。利用者のキャッシュ、グローバルの CLI、公開中の SDK に
+# 触れないように、置き場所を一時フォルダーにし、アプリの `npm install` は代役にする。
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/bin"
+RUVO_VERIFY_NPM="$(command -v npm)"
+RUVO_VERIFY_SOURCE="$(pwd)"
+export RUVO_VERIFY_NPM RUVO_VERIFY_SOURCE
+printf '#!/bin/sh\nexec node --experimental-strip-types "%s/scripts/lib/npm-stub.ts" "$@"\n' \
+	"$RUVO_VERIFY_SOURCE" >"$work/bin/npm"
+chmod +x "$work/bin/npm"
+export PATH="$work/bin:${cli%/*}:$PATH"
+export RUVO_HOME="$work/home"
+export RUVO_NO_UPDATE=1
+export RUVO_LANG=ja
+unset npm_config_user_agent
 "$cli" setup headless
 for sample in hello counter input touch motion navigation preferences device notifications camera location; do
 	"$cli" lint --root "examples/$sample"
@@ -66,7 +85,8 @@ for feature in android-fold android-input-hints android-screen android-text-sele
 	context-menu css-filters file-picker gestures haptics live-activities motion network \
 	notifications photos purchases push secure-storage share system events virtual-list \
 	windows-features ai-guide context memo modal-focus native-callbacks native-code \
-	native-view ref remote-image web-element; do
+	native-view ref remote-image web-element build-cache \
+	npm-package websocket; do
 	node --experimental-strip-types "scripts/verify-$feature.ts"
 done
 
@@ -74,11 +94,20 @@ done
 for feature in app-state audio auto-tracking bottom-tabs commonjs components css-url \
 	database deep-tree error-boundary feedback forms i18n icons cli-languages i18n-languages lazy linking persisted permissions release app-signing app-icon reactivity \
 	refresh resource services skeleton suspense svg text-selection theme video guides platform \
-	tool-install; do
+	tool-install tabs glass glass-panel symbol-view native-tabs init-name init-screen npm-libraries \
+	upgrade; do
 	node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"
 done
 
-# 次は OS、端末、ブラウザが必要なので、ここでは実行しない。手順は各ファイルの冒頭にある。
+# 次は OS の追加ライブラリ、ネットワーク、端末、ブラウザが必要なので、ここでは実行しない。手順は各ファイルの冒頭にある。
 # android、android-location、android-usercode、ios、ios-input-selection、ios-trackpad、linux、macos-camera、
+# desktop-services (Linux では Wayland などの開発用ライブラリ)、native-dependencies (Gradle と
+# Maven への接続)、install (CLI を実際に導入する)、package-size (対象ごとの配布版ビルド)、
 # runtime、web、web-device、web-page-keys、web-selection、widgets、windows、
 # windows-accessibility
+
+if [ "$(git status --porcelain)" != "$before" ]; then
+	echo '検証中に作業ツリーが変わりました' >&2
+	git status --short >&2
+	exit 1
+fi

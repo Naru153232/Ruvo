@@ -24,7 +24,7 @@ export type App = {
 export function snippet(file: string): string {
 	// ruvo.config.ts の例は画面のコードではないので飛ばす。
 	const blocks = readFileSync(file, "utf8").matchAll(/```tsx?\n([\s\S]*?)\n```/g);
-	const match = [...blocks].find((block) => !block[1].includes('from "ruvo/config"'));
+	const match = [...blocks].find((block) => !block[1].includes("defineConfig("));
 
 	assert(match, file);
 	return match[1] + "\n";
