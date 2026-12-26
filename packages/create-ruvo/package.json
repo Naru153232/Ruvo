@@ -1,6 +1,6 @@
 {
 	"name": "create-ruvo",
-	"version": "0.1.14",
+	"version": "0.1.15",
 	"description": "Create a new Ruvo app",
 	"type": "module",
 	"private": true,
@@ -11,7 +11,7 @@
 		"bin"
 	],
 	"dependencies": {
-		"ruvo": "0.1.14"
+		"ruvo": "0.1.15"
 	},
 	"engines": {
 		"node": ">=22"
