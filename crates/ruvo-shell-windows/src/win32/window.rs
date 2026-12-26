@@ -23,7 +23,7 @@ use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, w};
+use windows::core::{HSTRING, PCWSTR, w};
 
 use super::accessibility::{Accessibility, WM_ACCESSIBILITY};
 use super::features::WM_NATIVE;
@@ -439,6 +439,17 @@ pub fn open() -> Result<(), String> {
 	Ok(())
 }
 
+/// 配布版の実行ファイルに書いたアイコン (番号 1)。なければ OS の標準のもの。
+pub(super) fn app_icon() -> windows::core::Result<HICON> {
+	// SAFETY: 番号はポインターに見せて渡す決まりで、参照はされない。読んだアイコンは解放しない。
+	unsafe {
+		let instance = GetModuleHandleW(None)?.into();
+
+		LoadIconW(Some(instance), PCWSTR(std::ptr::without_provenance(1)))
+			.or_else(|_| LoadIconW(None, IDI_APPLICATION))
+	}
+}
+
 /// ウィンドウを作り、画面の倍率に合わせた大きさにする。
 fn create(window: &Rc<Window>, title: &str) -> windows::core::Result<()> {
 	let class = w!("RuvoWindow");
@@ -451,7 +462,7 @@ fn create(window: &Rc<Window>, title: &str) -> windows::core::Result<()> {
 			cbSize: size_of::<WNDCLASSEXW>() as u32,
 			lpfnWndProc: Some(procedure),
 			hInstance: instance,
-			hIcon: LoadIconW(None, IDI_APPLICATION)?,
+			hIcon: app_icon()?,
 			hCursor: LoadCursorW(None, IDC_ARROW)?,
 			lpszClassName: class,
 			..Default::default()

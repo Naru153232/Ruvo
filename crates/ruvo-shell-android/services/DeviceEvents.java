@@ -3,9 +3,12 @@ package dev.ruvo.shell;
 
 import android.app.Activity;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.hardware.Sensor;
@@ -30,8 +33,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -380,8 +385,86 @@ final class DeviceEvents implements RuvoView.Service {
 				.put("z", values[2] * scale);
 	}
 
+	/** 配布版のマニフェストに CLI が書く、アイコンごとの起動の入口。 */
+	private static final String DEFAULT_ICON = "dev.ruvo.shell.IconDefault";
+	private static final String ICON_PREFIX = "dev.ruvo.shell.IconAlias_";
+
+	/** 切り替えられるアイコンの名前。開発用アプリと指定のないアプリは空。 */
+	private List<String> icons() throws Unavailable {
+		try {
+			PackageInfo info = activity.getPackageManager().getPackageInfo(activity.getPackageName(),
+					PackageManager.GET_ACTIVITIES | PackageManager.MATCH_DISABLED_COMPONENTS);
+			List<String> names = new ArrayList<>();
+
+			for (ActivityInfo entry : info.activities) {
+				if (entry.name.startsWith(ICON_PREFIX)) {
+					names.add(entry.name.substring(ICON_PREFIX.length()));
+				}
+			}
+
+			return names;
+		} catch (PackageManager.NameNotFoundException missing) {
+			throw new Unavailable(RuvoView.Service.UNAVAILABLE);
+		}
+	}
+
+	private ComponentName component(String name) {
+		return new ComponentName(activity.getPackageName(), name);
+	}
+
+	private JSONObject appIcon() throws JSONException, Unavailable {
+		List<String> names = icons();
+		Object current = JSONObject.NULL;
+
+		for (String name : names) {
+			if (activity.getPackageManager().getComponentEnabledSetting(component(ICON_PREFIX + name))
+					== PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+				current = name;
+			}
+		}
+
+		return new JSONObject().put("supported", !names.isEmpty()).put("name", current);
+	}
+
+	/** 先に新しい入口を有効にして、起動できない間を作らない。 */
+	private void setAppIcon(String name) throws Unavailable {
+		List<String> names = icons();
+
+		if (names.isEmpty()) {
+			throw new Unavailable(RuvoView.Service.UNAVAILABLE);
+		}
+
+		if (name != null && !names.contains(name)) {
+			throw new Unavailable(RuvoView.Service.IO);
+		}
+
+		String chosen = name == null ? DEFAULT_ICON : ICON_PREFIX + name;
+		List<String> all = new ArrayList<>();
+
+		all.add(DEFAULT_ICON);
+
+		for (String other : names) {
+			all.add(ICON_PREFIX + other);
+		}
+
+		all.remove(chosen);
+		all.add(0, chosen);
+
+		for (String entry : all) {
+			activity.getPackageManager().setComponentEnabledSetting(component(entry),
+					entry.equals(chosen) ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+							: PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+					PackageManager.DONT_KILL_APP);
+		}
+	}
+
 	private Object system(String method, JSONObject args) throws JSONException, Unavailable {
 		switch (method) {
+			case "appIcon":
+				return appIcon();
+			case "setAppIcon":
+				setAppIcon(args.isNull("name") ? null : args.getString("name"));
+				return null;
 			case "battery":
 				return battery(activity.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
 			case "power":

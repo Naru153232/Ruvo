@@ -73,11 +73,13 @@ impl App {
 		let identity = Identity {
 			name: DEVELOPMENT_NAME,
 			identifier: DEVELOPMENT_ID,
+			icon: None,
 		};
 		#[cfg(not(feature = "development"))]
 		let identity = Identity {
 			name: &self.bundle.name,
 			identifier: &self.bundle.identifier,
+			icon: self.bundle.window_icon.as_deref(),
 		};
 		let mut screen = Screen::open(event_loop, &self.proxy, identity, self.settings)?;
 

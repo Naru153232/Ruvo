@@ -33,7 +33,7 @@
 | image | Linux には画像を展開する共通の OS の API がないため、PNG、JPEG、GIF、WebP を読む | Linux のホストだけ。4 形式のデコーダーと、展開中の画素 | ruvo-shell-linux の picture |
 | zbus | 配色、コントラスト、動き、文字の大きさの設定を XDG Desktop Portal から読む。accesskit_winit が既に使う版を直接参照する | Linux のホストだけ。設定の変化を待つスレッドを 1 つ使う | ruvo-shell-linux の settings |
 | ttf-parser、unicode-linebreak、unicode-bidi | Web でフォントの属性を読み、改行候補と、右から左へ書く文字の並びを求める | WASM に解析コードと表を加える。フォント読み込み中は元データを保持する | Web の文字処理 |
-| png | headless の画像入出力とスナップショットに使う | headless のみ。展開した画像、圧縮用領域を使う | 画像デコーダーと PNG 出力 |
+| png | headless の画像入出力とスナップショットに使う。CLI は配布版のアイコンの大きさを変える | headless と CLI。配るアプリには含めない。展開した画像、圧縮用領域を使う | 画像デコーダーと PNG 出力 |
 
 [ruvo-storage](crates/ruvo-storage) はワークスペース内のクレートです。既存の `serde_json` と標準ライブラリを再利用し、外部パッケージは増やしていません。最初の操作時にネイティブの作業スレッドを 1 本作ります。受理済みの要求は最大 64 件で、辞書を読み書きする間は最大 1 MiB の JSON のほかに解析済みの文字列と処理中の値を保持します。テキストファイルは 1 件 256 KiB までで、設定の処理とは別に有効化できます。Web とヘッドレスにこの Rust 実装は組み込みません。Web はブラウザ標準の保存領域とロックを利用します。
 
