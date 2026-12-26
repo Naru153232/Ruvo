@@ -4215,6 +4215,7 @@ dependencies = [
  "ruvo-websocket",
  "serde_json",
  "ureq",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
