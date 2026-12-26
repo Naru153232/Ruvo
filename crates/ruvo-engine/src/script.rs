@@ -20,6 +20,9 @@ const PREFIX: &str = concat!(
 pub struct Output {
 	/// 画面の変更。1つ目が命令の名前。
 	pub ops: Vec<Vec<Value>>,
+	/// 最初の分に含まれない操作の件数。
+	#[serde(default)]
+	remaining: usize,
 	pub logs: Vec<(String, String)>,
 	/// ブラウザの開発者ツールのように、記録をJSの側で表示し終えているか。
 	#[serde(rename = "isShown")]
@@ -29,6 +32,28 @@ pub struct Output {
 	pub wake: Option<Time>,
 	/// 次に描く前に呼ぶ処理があるか。
 	pub frame: bool,
+}
+
+/// 空のツリーに必要なノード数の下限。SDK が昇順に作る番号を数え、大きな表の再確保を避ける。
+/// 番号自体を容量に使わず、重複や削除で過大にならない範囲だけを数える。
+pub(super) fn initial_nodes(ops: &[Vec<Value>]) -> usize {
+	let mut last = 0;
+	let mut count = 0;
+
+	for op in ops {
+		match op.first().and_then(Value::as_str) {
+			Some("remove") => break,
+			Some("create" | "text") if op.get(2).is_some_and(Value::is_string) => {
+				if let Some(id) = op[1].as_u64().filter(|id| *id > last) {
+					last = id;
+					count += 1;
+				}
+			}
+			_ => {}
+		}
+	}
+
+	count
 }
 
 /// JSで起きた例外。
@@ -195,11 +220,32 @@ impl Scripts {
 
 	/// JSがためた結果を受け取る。
 	pub fn drain(&self, js: &mut impl JsEngine) -> Result<(Output, Vec<ScriptError>), ScriptError> {
-		let text = js.call("drain", "")?;
-		let mut output: Output = serde_json::from_str(&text).map_err(|error| ScriptError {
+		let text = js.call("drain", "batch")?;
+		let invalid = |error: serde_json::Error| ScriptError {
 			message: format!("Cannot read the JS result: {error}"),
 			..ScriptError::default()
-		})?;
+		};
+		let mut output: Output = serde_json::from_str(&text).map_err(invalid)?;
+		drop(text);
+
+		// 途中で失敗してもツリーの一部だけを更新しないよう、全件を確認してから返す。
+		let batch = output.ops.len();
+
+		while output.remaining > 0 {
+			let chunk = js.call("drainOps", "")?;
+			let ops: Vec<Vec<Value>> = serde_json::from_str(&chunk).map_err(invalid)?;
+
+			if ops.is_empty() || ops.len() != output.remaining.min(batch) {
+				return Err(ScriptError {
+					message: "Unexpected number of pending operations".into(),
+					..ScriptError::default()
+				});
+			}
+
+			output.remaining -= ops.len();
+			output.ops.extend(ops);
+		}
+
 		let errors = std::mem::take(&mut output.errors);
 		let errors = errors.into_iter().map(|failure| self.resolve(failure));
 		let errors = errors.collect();
@@ -259,3 +305,6 @@ fn restore((line, column): Place, shift: u32, map: Option<&str>) -> Place {
 
 	position.map_or((line, column), |(line, column)| (line, Some(column)))
 }
+
+#[cfg(test)]
+mod tests;
