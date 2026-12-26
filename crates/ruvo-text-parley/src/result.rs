@@ -6,9 +6,11 @@ use parley::{
 	Affinity, BoundingBox, Cursor, GlyphRun, Layout, Line, PositionedLayoutItem, Selection,
 };
 use ruvo_platform::{
-	Brush, Color, Command, FontData, Glyph, GlyphRun as Glyphs, Point, Rect, Size, TextLayout,
-	TextPosition, TextStep,
+	BoxPart, Color, Command, DecoratedText, Decoration, FontData, Glyph, GlyphRun as Glyphs,
+	InlineBox, LinePlace, Point, Rect, Size, TextLayout, TextPosition, TextStep,
 };
+
+use crate::inline::Inserts;
 
 /// 幅に収まらない行の末尾に置く省略記号。
 pub const ELLIPSIS: &str = "…";
@@ -19,37 +21,143 @@ pub struct Cut {
 	pub hidden: Range<usize>,
 }
 
+/// 元の文字列の位置を、省略した文字列の位置に直す。隠した文字は、省略記号の後にあるとみなす。
+pub fn shown(cuts: &[Cut], offset: usize) -> usize {
+	let mut shown = offset;
+
+	for Cut { hidden } in cuts {
+		if offset <= hidden.start {
+			break;
+		}
+
+		shown = shown - (offset.min(hidden.end) - hidden.start) + ELLIPSIS.len();
+	}
+
+	shown
+}
+
+/// 文中の要素の余白を挟んだ配置。
+pub struct Arranged {
+	pub layout: Layout<Color>,
+	pub inserts: Inserts,
+	/// 書式の番号ごとの、直接囲む文中の要素。
+	pub owners: Vec<Option<usize>>,
+	/// 書式の番号ごとの飾り線。
+	pub lines: Vec<Vec<Decoration>>,
+	pub boxes: Vec<InlineBox>,
+}
+
+impl Arranged {
+	/// 行の、元の文字列での範囲を返す。
+	pub fn range(&self, line: &Line<'_, Color>) -> Range<usize> {
+		let range = line.text_range();
+
+		self.inserts.original(range.start)..self.inserts.original(range.end)
+	}
+
+	/// 行の文字ごとの、元の文字列での始まりと幅を、読む順に返す。文中の要素の余白も含む。
+	pub fn advances(&self, line: &Line<'_, Color>) -> Vec<(usize, f32)> {
+		let clusters = line.runs().flat_map(|run| run.clusters());
+		let mut advances: Vec<_> = clusters
+			.map(|cluster| (cluster.text_range().start, cluster.advance()))
+			.collect();
+
+		// 書く向きの混ざった行は、見た目の順に並んでいる。
+		advances.sort_by_key(|(start, _)| *start);
+		advances
+			.into_iter()
+			.map(|(start, advance)| (self.inserts.original(start), advance))
+			.collect()
+	}
+
+	/// 文中の要素が、外側の要素の中にあるかを返す。自分自身も含む。
+	fn is_inside(&self, mut inner: usize, outer: usize) -> bool {
+		while inner > outer {
+			match self.boxes[inner].parent {
+				Some(parent) => inner = parent,
+				None => return false,
+			}
+		}
+
+		inner == outer
+	}
+
+	/// 1行の中で、文中の要素が占める範囲を返す。行に入っていなければ `None`。
+	fn part(&self, line: &Line<'_, Color>, index: usize) -> Option<Rect> {
+		let mut left = f32::INFINITY;
+		let mut right = f32::NEG_INFINITY;
+		// 要素自身の文字の、基線の位置と上下の長さ。なければ、中の要素の文字のもの。
+		let mut own = None;
+		let mut inner = None;
+		let mut baseline = None;
+
+		for item in line.items() {
+			let (x, width) = match &item {
+				PositionedLayoutItem::GlyphRun(run) => {
+					let owner = self.owners[usize::from(run.style_index())];
+					let Some(owner) = owner.filter(|owner| self.is_inside(*owner, index)) else {
+						continue;
+					};
+					let metrics = run.span_metrics();
+					let height = Some((run.baseline(), metrics.ascent, metrics.descent));
+
+					match owner == index {
+						true => own = own.or(height),
+						false => inner = inner.or(height),
+					}
+
+					(run.offset(), run.advance())
+				}
+				PositionedLayoutItem::InlineBox(spacer) => {
+					if !self.is_inside(spacer.id as usize, index) {
+						continue;
+					}
+
+					if spacer.id as usize == index {
+						baseline = Some(spacer.y);
+					}
+
+					(spacer.x, spacer.width)
+				}
+			};
+
+			left = left.min(x);
+			right = right.max(x + width);
+		}
+
+		let (found, ascent, descent) = own.or(inner)?;
+		let baseline = baseline.filter(|_| own.is_none()).unwrap_or(found);
+
+		Some(Rect::new(
+			left,
+			baseline - ascent,
+			right - left,
+			ascent + descent,
+		))
+	}
+}
+
 /// 配置の結果。
 pub struct ParleyLayout {
-	layout: Layout<Color>,
+	arranged: Arranged,
 	/// 省略した所を、前から順に持つ。配置した文字列は、その分だけ元の文字列と違う。
 	cuts: Vec<Cut>,
 }
 
 impl ParleyLayout {
 	/// 行に分け終えた配置から作る。
-	pub fn new(layout: Layout<Color>, cuts: Vec<Cut>) -> Self {
-		Self { layout, cuts }
+	pub fn new(arranged: Arranged, cuts: Vec<Cut>) -> Self {
+		Self { arranged, cuts }
 	}
 
-	/// 元の文字列の位置を、配置した文字列の位置に直す。隠した文字は、省略記号の後にあるとみなす。
+	/// 元の文字列の位置を、配置した文字列の位置に直す。文中の要素の余白がある所では、その後にする。
 	fn shown(&self, offset: usize) -> usize {
-		let mut shown = offset;
-
-		for Cut { hidden } in &self.cuts {
-			if offset <= hidden.start {
-				break;
-			}
-
-			shown = shown - (offset.min(hidden.end) - hidden.start) + ELLIPSIS.len();
-		}
-
-		shown
+		self.arranged.inserts.after(shown(&self.cuts, offset))
 	}
 
 	/// 配置した文字列の位置を、元の文字列の位置に直す。省略記号の後は、隠した範囲の終わりにする。
 	fn original(&self, shown: usize) -> usize {
-		let mut original = shown;
+		let mut original = self.arranged.inserts.original(shown);
 
 		for Cut { hidden } in &self.cuts {
 			if original <= hidden.start {
@@ -71,20 +179,22 @@ impl ParleyLayout {
 			false => Affinity::Downstream,
 		};
 
-		Cursor::from_byte_index(&self.layout, self.shown(position.offset), affinity)
+		Cursor::from_byte_index(&self.arranged.layout, self.shown(position.offset), affinity)
 	}
-}
 
-/// 行の文字ごとの始まりと幅を、読む順に返す。
-pub fn advances(line: &Line<'_, Color>) -> Vec<(usize, f32)> {
-	let clusters = line.runs().flat_map(|run| run.clusters());
-	let mut advances: Vec<_> = clusters
-		.map(|cluster| (cluster.text_range().start, cluster.advance()))
-		.collect();
+	/// カーソルを1回動かす。
+	fn moved(&self, cursor: Cursor, step: TextStep) -> Cursor {
+		let selection = Selection::new(cursor, cursor);
 
-	// 書く向きの混ざった行は、見た目の順に並んでいる。
-	advances.sort_by_key(|(start, _)| *start);
-	advances
+		match step {
+			TextStep::Left => cursor.previous_visual(&self.arranged.layout),
+			TextStep::Right => cursor.next_visual(&self.arranged.layout),
+			TextStep::WordLeft => cursor.previous_visual_word(&self.arranged.layout),
+			TextStep::WordRight => cursor.next_visual_word(&self.arranged.layout),
+			TextStep::LineStart => selection.line_start(&self.arranged.layout, false).focus(),
+			TextStep::LineEnd => selection.line_end(&self.arranged.layout, false).focus(),
+		}
+	}
 }
 
 /// 行の範囲から、末尾の改行文字を除いた終わりを返す。
@@ -109,37 +219,31 @@ fn rect(area: BoundingBox) -> Rect {
 	)
 }
 
-/// 同じ書式の字形の並びと、下線、取り消し線を描く。
-fn draw_run(run: &GlyphRun<'_, Color>, origin: Point, commands: &mut Vec<Command>) {
+/// 同じ書式の字形の並びと、飾り線を描く。
+fn draw_run(
+	run: &GlyphRun<'_, Color>,
+	lines: &[Decoration],
+	origin: Point,
+	commands: &mut Vec<Command>,
+) {
 	let style = run.style();
 	let shaped = run.run();
 	let metrics = shaped.font_metrics();
-	let baseline = origin.y + run.baseline();
-	let mut line = |color: Color, offset: f32, size: f32| {
-		commands.push(Command::Fill {
-			shape: Rect::new(
-				origin.x + run.offset(),
-				baseline - offset,
-				run.advance(),
-				size.max(1.0),
-			)
-			.into(),
-			brush: Brush::Solid(color),
-		});
+	let text = DecoratedText {
+		start: Point {
+			x: origin.x + run.offset(),
+			y: origin.y + run.baseline(),
+		},
+		width: run.advance(),
+		color: style.brush,
+		ascent: metrics.ascent,
+		underline: (-metrics.underline_offset, metrics.underline_size),
+		strike: (metrics.strikethrough_offset, metrics.strikethrough_size),
 	};
+	let is_front = |line: &&Decoration| line.place == LinePlace::Through;
 
-	if let Some(underline) = &style.underline {
-		let offset = underline.offset.unwrap_or(metrics.underline_offset);
-		let size = underline.size.unwrap_or(metrics.underline_size);
-
-		line(underline.brush, offset, size);
-	}
-
-	if let Some(strike) = &style.strikethrough {
-		let offset = strike.offset.unwrap_or(metrics.strikethrough_offset);
-		let size = strike.size.unwrap_or(metrics.strikethrough_size);
-
-		line(strike.brush, offset, size);
+	for line in lines.iter().filter(|line| !is_front(line)) {
+		text.draw(line, commands);
 	}
 
 	let font = shaped.font();
@@ -168,28 +272,35 @@ fn draw_run(run: &GlyphRun<'_, Color>, origin: Point, commands: &mut Vec<Command
 		embolden: synthesis.embolden(),
 		glyphs: glyphs.collect(),
 	}));
+
+	// 取り消し線は、文字の手前に引く。
+	for line in lines.iter().filter(is_front) {
+		text.draw(line, commands);
+	}
 }
 
 impl TextLayout for ParleyLayout {
 	/// 末尾の空白を除いた幅と、全行の高さを返す。
 	fn size(&self) -> Size {
 		Size {
-			width: self.layout.width(),
-			height: self.layout.height(),
+			width: self.arranged.layout.width(),
+			height: self.arranged.layout.height(),
 		}
 	}
 
 	/// 1行目の基線を返す。
 	fn baseline(&self) -> f32 {
-		self.layout.first_baseline().unwrap_or(0.0)
+		self.arranged.layout.first_baseline().unwrap_or(0.0)
 	}
 
 	/// 字形と下線を描く。
 	fn draw(&self, origin: Point, commands: &mut Vec<Command>) {
-		for line in self.layout.lines() {
+		for line in self.arranged.layout.lines() {
 			for item in line.items() {
 				if let PositionedLayoutItem::GlyphRun(run) = item {
-					draw_run(&run, origin, commands);
+					let lines = &self.arranged.lines[usize::from(run.style_index())];
+
+					draw_run(&run, lines, origin, commands);
 				}
 			}
 		}
@@ -197,25 +308,28 @@ impl TextLayout for ParleyLayout {
 
 	/// キャレットの矩形を返す。
 	fn caret(&self, offset: usize) -> Rect {
-		let cursor =
-			Cursor::from_byte_index(&self.layout, self.shown(offset), Affinity::Downstream);
+		let cursor = Cursor::from_byte_index(
+			&self.arranged.layout,
+			self.shown(offset),
+			Affinity::Downstream,
+		);
 
-		rect(cursor.geometry(&self.layout, 0.0))
+		rect(cursor.geometry(&self.arranged.layout, 0.0))
 	}
 
 	/// 点に近い境界を返す。
 	fn offset_at(&self, point: Point) -> usize {
-		self.original(Cursor::from_point(&self.layout, point.x, point.y).index())
+		self.original(Cursor::from_point(&self.arranged.layout, point.x, point.y).index())
 	}
 
 	/// 折り返した位置では、指定した側の行にあるキャレットの矩形を返す。
 	fn caret_at(&self, position: TextPosition) -> Rect {
-		rect(self.cursor(position).geometry(&self.layout, 0.0))
+		rect(self.cursor(position).geometry(&self.arranged.layout, 0.0))
 	}
 
 	/// 点に近い境界を、どちらの行かも含めて返す。
 	fn position_at(&self, point: Point) -> TextPosition {
-		let cursor = Cursor::from_point(&self.layout, point.x, point.y);
+		let cursor = Cursor::from_point(&self.arranged.layout, point.x, point.y);
 
 		TextPosition {
 			offset: self.offset_at(point),
@@ -225,17 +339,17 @@ impl TextLayout for ParleyLayout {
 
 	/// 見た目の左右か、行の端へ動かす。
 	fn step(&self, from: TextPosition, step: TextStep) -> Option<TextPosition> {
-		let cursor = self.cursor(from);
-		let selection = Selection::new(cursor, cursor);
+		let mut cursor = self.cursor(from);
+		let mut moved = self.moved(cursor, step);
 
-		let moved = match step {
-			TextStep::Left => cursor.previous_visual(&self.layout),
-			TextStep::Right => cursor.next_visual(&self.layout),
-			TextStep::WordLeft => cursor.previous_visual_word(&self.layout),
-			TextStep::WordRight => cursor.next_visual_word(&self.layout),
-			TextStep::LineStart => selection.line_start(&self.layout, false).focus(),
-			TextStep::LineEnd => selection.line_end(&self.layout, false).focus(),
-		};
+		// 余白に挟んだ文字は、元の文字列にないので、続けて越える。
+		while matches!(step, TextStep::Left | TextStep::Right)
+			&& self.original(moved.index()) == from.offset
+			&& moved != cursor
+		{
+			cursor = moved;
+			moved = self.moved(cursor, step);
+		}
 
 		Some(TextPosition {
 			offset: self.original(moved.index()),
@@ -245,13 +359,46 @@ impl TextLayout for ParleyLayout {
 
 	/// 範囲を覆う矩形を行ごとに返す。
 	fn selection(&self, range: Range<usize>) -> Vec<Rect> {
-		let cursor = |index| Cursor::from_byte_index(&self.layout, index, Affinity::Downstream);
+		let cursor =
+			|index| Cursor::from_byte_index(&self.arranged.layout, index, Affinity::Downstream);
+		let end = shown(&self.cuts, range.end);
 		let selection = Selection::new(
 			cursor(self.shown(range.start)),
-			cursor(self.shown(range.end)),
+			// 選んだ文字の後の余白は含めない。
+			cursor(self.arranged.inserts.before(end)),
 		);
-		let parts = selection.geometry(&self.layout).into_iter();
+		let parts = selection.geometry(&self.arranged.layout).into_iter();
 
 		parts.map(|(area, _)| rect(area)).collect()
+	}
+
+	/// 文中の要素の位置を返す。
+	fn boxes(&self) -> Vec<BoxPart> {
+		let arranged = &self.arranged;
+		let mut parts = Vec::new();
+
+		for index in 0..arranged.boxes.len() {
+			let first = parts.len();
+			let lines = arranged.layout.lines();
+
+			parts.extend(lines.filter_map(|line| {
+				Some(BoxPart {
+					index,
+					rect: arranged.part(&line, index)?,
+					starts: false,
+					ends: false,
+				})
+			}));
+
+			if let [part, ..] = &mut parts[first..] {
+				part.starts = true;
+			}
+
+			if let [.., part] = &mut parts[first..] {
+				part.ends = true;
+			}
+		}
+
+		parts
 	}
 }

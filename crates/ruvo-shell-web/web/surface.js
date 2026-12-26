@@ -23,6 +23,9 @@ function connectViewport(host, canvas) {
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 	// Windows のコントラストテーマは、prefers-contrast の more に当たるとは限らない。
 	const contrast = matchMedia("(prefers-contrast: more), (forced-colors: active)");
+	const opaque = matchMedia("(prefers-reduced-transparency: reduce)");
+	const touch = matchMedia("(hover: none), (pointer: coarse)");
+	const settings = [dark, reduced, contrast, opaque, touch];
 	let fontScale = 1;
 
 	return new Promise((resolve) => {
@@ -32,7 +35,7 @@ function connectViewport(host, canvas) {
 		const send = () => {
 			if (latest) {
 				const { width, height, scale, safeArea, keyboardHeight } = latest;
-				const flags = [dark, reduced, contrast].map((query) => Number(query.matches));
+				const flags = settings.map((query) => Number(query.matches));
 				const lengths = [width, height, scale, ...safeArea, keyboardHeight];
 
 				host.run("ruvo_viewport", ...lengths, fontScale, ...flags);
@@ -40,9 +43,7 @@ function connectViewport(host, canvas) {
 			}
 		};
 
-		dark.addEventListener("change", send);
-		reduced.addEventListener("change", send);
-		contrast.addEventListener("change", send);
+		settings.forEach((query) => query.addEventListener("change", send));
 		watchFontScale((value) => {
 			if (value !== fontScale) {
 				fontScale = value;

@@ -3,9 +3,10 @@
 use ruvo_platform::{NodeId, Point, Rect, Viewport};
 
 use super::flex::limit;
-use super::{Edges, Item, Layouter, outer_size, ratio_width};
+use super::{Edges, GridLines, Item, Layouter, outer_size, ratio_width};
 use crate::containing::Basis;
-use crate::css::style::{Align, Direction, Justify, LayoutStyle};
+use crate::css::style::{Align, Direction, Display, Justify, LayoutStyle, Wrap};
+use crate::tree::Node;
 
 impl Layouter<'_> {
 	/// 並びから外れた要素を、外側のものから順に置く。
@@ -27,8 +28,15 @@ impl Layouter<'_> {
 		}
 	}
 
-	/// 基準になる四角形を、`parent` の枠の左上を原点として返す。
-	fn containing_block(&self, parent: NodeId, basis: Basis, viewport: &Viewport) -> Rect {
+	/// 基準になる四角形を、`parent` の枠の左上を原点として返す。基準の書字方向が右から左かも返す。
+	/// Grid が基準の子は、`own` の `grid-column` と `grid-row` で決まる場所を基準にする。
+	fn containing_block(
+		&self,
+		parent: NodeId,
+		own: &LayoutStyle,
+		basis: Basis,
+		viewport: &Viewport,
+	) -> (Rect, bool) {
 		let mut offset = Point::default();
 
 		for id in self.tree.path(parent) {
@@ -39,28 +47,76 @@ impl Layouter<'_> {
 			if basis.accepts(node) {
 				let whole = Rect::new(offset.x, offset.y, rect.width, rect.height);
 
-				return whole.inset(style.layout.border_insets());
+				let mut block = whole.inset(style.layout.border_insets());
+
+				if id == parent
+					&& let Some(lines) = &node.layout.grid_lines
+				{
+					block = self.grid_area(node, lines, own, block);
+				}
+
+				return (block, style.text.rtl);
 			}
 
 			offset.x -= rect.x;
 			offset.y -= rect.y;
 		}
 
-		Rect::new(offset.x, offset.y, viewport.width, viewport.height)
+		let rtl = (self.tree.root).is_some_and(|root| self.tree.nodes[&root].style.text.rtl);
+
+		(
+			Rect::new(offset.x, offset.y, viewport.width, viewport.height),
+			rtl,
+		)
+	}
+
+	/// 線で決まる場所を返す。`auto` の側は、余白の外側の端 `block` を使う。
+	fn grid_area(&self, node: &Node, lines: &GridLines, own: &LayoutStyle, block: Rect) -> Rect {
+		let layout = &node.layout;
+		let border = node.style.layout.border;
+		let origin = [border[3] + layout.padding[3], border[0] + layout.padding[0]];
+		let whole = [
+			[block.x, block.x + block.width],
+			[block.y, block.y + block.height],
+		];
+		let side = |axis: usize, lines: [Option<f32>; 2]| {
+			// 横は左から右で並べた位置なので、右から左の向きでは裏返す。
+			let mirrored = axis == 0 && node.style.text.rtl;
+			let edge = block.x + block.width - layout.padding[1];
+			let at = |line: f32| match mirrored {
+				true => edge - line,
+				false => origin[axis] + line,
+			};
+			let mut found = lines.map(|line| line.map(at));
+
+			if mirrored {
+				found.reverse();
+			}
+
+			[
+				found[0].unwrap_or(whole[axis][0]),
+				found[1].unwrap_or(whole[axis][1]),
+			]
+		};
+		let [left, right] = side(0, lines.range(0, &own.grid_column));
+		let [top, bottom] = side(1, lines.range(1, &own.grid_row));
+
+		Rect::new(left, top, (right - left).max(0.0), (bottom - top).max(0.0))
 	}
 
 	/// 1つの要素を置く。
 	fn place_absolute(&mut self, id: NodeId, viewport: &Viewport) {
 		let style = self.style(id);
 		let style = &style.layout;
-		let Some(parent) = self.tree.nodes[&id].parent else {
+		// 箱のない親は、実際に並べる親と同じ位置にある。
+		let Some(parent) = self.tree.box_parent(id) else {
 			return;
 		};
 
 		if self
 			.tree
 			.path(id)
-			.any(|id| self.tree.nodes[&id].style.layout.display == crate::css::style::Display::None)
+			.any(|id| self.tree.nodes[&id].style.layout.display == Display::None)
 		{
 			return;
 		}
@@ -68,7 +124,7 @@ impl Layouter<'_> {
 		let Some(basis) = Basis::of(self.tree, id) else {
 			return;
 		};
-		let block = self.containing_block(parent, basis, viewport);
+		let (block, rtl) = self.containing_block(parent, style, basis, viewport);
 		let edges = Edges::new(style, block.width);
 		let inset = [
 			style.inset[0].map(|length| length.resolve(block.height)),
@@ -106,22 +162,28 @@ impl Layouter<'_> {
 			[Some(block.width), Some(block.height)],
 		);
 		let output = self.place(id, constraint);
-		let still = self.static_position(parent, style, width, output.height);
+		let still = self.static_position(
+			parent,
+			id,
+			width + margin(1) + margin(3),
+			output.height + margin(0) + margin(2),
+		);
 		let along = |start: usize, end: usize, base: f32, room: f32, size: f32, still: f32| {
 			let autos = [style.margin[start], style.margin[end]].map(|m| m.is_none());
 
 			match (inset[start], inset[end]) {
 				(Some(before), Some(after)) => {
-					let free =
-						(room - before - after - size - margin(start) - margin(end)).max(0.0);
+					let free = room - before - after - size - margin(start) - margin(end);
+					let at = base + before + margin(start);
 
-					base + before
-						+ margin(start)
-						+ match autos {
-							[true, true] => free / 2.0,
-							[true, false] => free,
-							_ => 0.0,
-						}
+					match autos {
+						// 右から左の向きでは、余るか足りない分を左に回す。
+						[false, false] if start == 3 && rtl => at + free,
+						[true, true] if start == 3 && rtl && free < 0.0 => at + free,
+						[true, true] => at + free.max(0.0) / 2.0,
+						[true, false] => at + free,
+						_ => at,
+					}
 				}
 				(Some(before), None) => base + before + margin(start),
 				(None, Some(after)) => base + room - after - margin(end) - size,
@@ -138,59 +200,60 @@ impl Layouter<'_> {
 		self.node(id).layout.rect = rect;
 	}
 
-	/// 位置の指定がないときの位置を、親の中身に1つだけあるものとして返す。
-	fn static_position(
-		&self,
-		parent: NodeId,
-		style: &LayoutStyle,
-		width: f32,
-		height: f32,
-	) -> Point {
+	/// 位置の指定がないときの、外側の余白も含めた箱の左上を、親の中身に1つだけあるものとして返す。
+	fn static_position(&self, parent: NodeId, id: NodeId, width: f32, height: f32) -> Point {
 		let node = &self.tree.nodes[&parent];
+		let child = &self.tree.nodes[&id].style;
+		let style = &child.layout;
 		let own = &node.style.layout;
+		let rtl = node.style.text.rtl;
 		let (rect, padding) = (node.layout.rect, node.layout.padding);
 		let start = [padding[3] + own.border[3], padding[0] + own.border[0]];
 		let end = [
 			rect.width - padding[1] - own.border[1] - width,
 			rect.height - padding[2] - own.border[2] - height,
 		];
-		let flex = own.display == crate::css::style::Display::Flex;
-		let reverse = matches!(
-			own.direction,
-			Direction::RowReverse | Direction::ColumnReverse
-		);
-		let main = match own.justify_content.along(own.is_row(), reverse, false) {
-			Justify::End if flex => 1.0,
-			Justify::Center | Justify::Around | Justify::Evenly if flex => 0.5,
+		let turned = child.text.rtl != rtl;
+		let part = |align: Align| match align {
+			Align::End => 1.0,
+			Align::Center => 0.5,
 			_ => 0.0,
 		};
-		let main = if flex && reverse { 1.0 - main } else { main };
-		let cross = match style.align_self.unwrap_or(own.align_items) {
-			Align::End if flex => 1.0,
-			Align::Center if flex => 0.5,
-			_ => 0.0,
+		let align = style.align_self.unwrap_or(own.align_items);
+		let [x, y] = match own.display {
+			Display::Flex => {
+				let row = own.is_row();
+				let reverse = matches!(
+					own.direction,
+					Direction::RowReverse | Direction::ColumnReverse
+				);
+				let wraps_back = own.wrap == Wrap::WrapReverse;
+				let main = match own.justify_content.along(row, reverse, rtl) {
+					Justify::End => 1.0,
+					Justify::Center | Justify::Around | Justify::Evenly => 0.5,
+					_ => 0.0,
+				};
+				let cross = part(align.along(wraps_back, !row && turned));
+				let main = if reverse { 1.0 - main } else { main };
+				let cross = if wraps_back { 1.0 - cross } else { cross };
+
+				match row {
+					true => [main, cross],
+					false => [cross, main],
+				}
+			}
+			Display::Grid => {
+				let across = style.justify_self.unwrap_or(own.justify_items);
+
+				[
+					part(across.across(rtl).along(false, turned)),
+					part(align.along(false, false)),
+				]
+			}
+			_ => [0.0, 0.0],
 		};
-
-		if own.display == crate::css::style::Display::Grid {
-			let part = |align: Align| match align {
-				Align::End => 1.0,
-				Align::Center => 0.5,
-				_ => 0.0,
-			};
-			let x = part(style.justify_self.unwrap_or(own.justify_items));
-			let y = part(style.align_self.unwrap_or(own.align_items));
-
-			return Point {
-				x: start[0] + (end[0] - start[0]) * x,
-				y: start[1] + (end[1] - start[1]) * y,
-			};
-		}
-
-		let [x, y] = if own.is_row() {
-			[main, cross]
-		} else {
-			[cross, main]
-		};
+		// ここまでの横の値は、読み始める側からの割合。
+		let x = if rtl { 1.0 - x } else { x };
 
 		Point {
 			x: start[0] + (end[0] - start[0]) * x,

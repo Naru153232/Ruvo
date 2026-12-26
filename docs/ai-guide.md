@@ -41,7 +41,7 @@ export default function App(): JSXElement {
 - 並びが変わる要素には `key` を付けます。
 - 簡略化した属性 `center` `gap` `padding` `size` `weight` はどの要素でも使えます。
 - アイコンだけのボタンや入力欄には `aria-label` を付けます。
-- CSS は一部だけに対応します。[CSS 対応表](css-compatibility.md) にないものは使いません。
+- CSS は[CSS 対応表](css-compatibility.md) にあるものを使います。`background-image: url()`、`@layer`、`perspective` と `rotateY()` などの奥行きのある変形も使えます。
 - 端末ごとの見た目は `@media (platform: ios)`（`mobile` `desktop` `macos` なども可）か、`App.ios.css` / `App.ios.module.css` を元の CSS の隣に置く。import は元のファイルだけ。
 - クラス名を分けたいときは `import styles from "./App.module.css"` と `className={styles.container}`。
 - `fetch`、DOM、`window`、`localStorage`、Node の API はありません。下の Ruvo の API を使います。

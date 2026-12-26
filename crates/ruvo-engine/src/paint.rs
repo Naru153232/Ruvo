@@ -1,8 +1,11 @@
 //! UIツリーから描画命令を作る。
 
+mod background;
 mod border;
 pub(crate) mod boxes;
 mod canvas;
+pub(crate) mod depth;
+mod extent;
 mod glass;
 mod overlay;
 pub(crate) mod stacking;
@@ -10,18 +13,20 @@ mod visible;
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 
 use ruvo_platform::{
-	Brush, Color, Command, NodeId, Point, Rect, RoundedRect, Scene, Size, TextPosition, TextSystem,
-	Transform, Viewport,
+	Brush, Color, Command, Decoration, LinePlace, NodeId, Point, Rect, RoundedRect, Scene, Size,
+	TextPosition, TextSystem, Transform, Viewport,
 };
 
 use crate::css::style::{Display, Style};
 use crate::edit::Editor;
 use crate::hints::is_secure;
 use crate::scroll::Bar;
-use crate::selection::RunKey;
-use crate::text::Run;
+use crate::selection::{RunKey, selectable_parts};
+use crate::space::Space;
+use crate::text::{Enclosing, Run};
 use crate::tree::{Node, Tree};
 use stacking::{Layer, Stacking};
 
@@ -98,7 +103,9 @@ fn tint(command: &mut Command, color: Color) {
 	match command {
 		Command::Glyphs(run) => run.color = color,
 		Command::Text(run) => run.style.color = color,
-		Command::Fill { brush, .. } => *brush = Brush::Solid(color),
+		Command::Fill { brush, .. } | Command::Stroke { brush, .. } => {
+			*brush = Brush::Solid(color);
+		}
 		_ => {}
 	}
 }
@@ -137,7 +144,27 @@ pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<ruvo_platform::Overlay>, V
 
 impl Painter<'_> {
 	/// 要素を、枠の左上を `at` に置いて描く。`frame` は、外側の切り抜きを中で開き直すときに渡す。
+	///
+	/// 奥行きがあれば、同じ空間にある子孫と合わせて、奥の平面から順に描く。
 	fn node(&mut self, id: NodeId, at: Point, frame: Option<Frame>) {
+		let tree = self.tree;
+
+		if !depth::has_depth(tree, id) {
+			self.plane(id, at, frame, None);
+			return;
+		}
+
+		let planes = depth::planes(tree, id, at);
+
+		for plane in planes.iter().filter(|plane| !depth::is_hidden(tree, plane)) {
+			let frame = frame.filter(|_| plane.id == id);
+
+			self.plane(plane.id, plane.at, frame, Some(&plane.space));
+		}
+	}
+
+	/// 1つの要素の平面を描く。`space` は、奥行きがあるときの、平面から外側の座標への変形。
+	fn plane(&mut self, id: NodeId, at: Point, frame: Option<Frame>, space: Option<&Space>) {
 		let tree = self.tree;
 		let node = &tree.nodes[&id];
 		let style = node.style.clone();
@@ -147,16 +174,35 @@ impl Painter<'_> {
 			return;
 		}
 
-		let transformed = style.paint.has_transform();
+		let transformed = style.paint.has_transform() || space.is_some();
 		let at = if transformed { at } else { self.snap_point(at) };
+		let mut sheet = None;
 
 		if transformed {
-			let own = style.paint.transform_matrix(size.width, size.height);
-			let moved = Transform::translate(at.x, at.y)
-				.then_inner(&own)
-				.then_inner(&Transform::translate(-at.x, -at.y));
+			let moved = match space {
+				Some(space) => space.flatten(),
+				None => {
+					let own =
+						(style.paint.flat_matrix(size.width, size.height)).unwrap_or_default();
 
-			self.commands.push(Command::PushTransform(moved));
+					Transform::translate(at.x, at.y)
+						.then_inner(&own)
+						.then_inner(&Transform::translate(-at.x, -at.y))
+						.into()
+				}
+			};
+
+			match moved.affine() {
+				Some(moved) => self.commands.push(Command::PushTransform(moved)),
+				None => {
+					sheet = Some(self.commands.len());
+					self.commands.push(Command::PushProjection {
+						area: Rect::default(),
+						matrix: moved,
+					});
+				}
+			}
+
 			self.overlays.push_transform(&moved);
 		}
 
@@ -197,7 +243,20 @@ impl Painter<'_> {
 		}
 
 		if transformed {
-			self.commands.push(Command::PopTransform);
+			let end = match sheet {
+				Some(start) => {
+					let inner = extent::extent(&self.commands[start + 1..]);
+
+					if let Command::PushProjection { area, .. } = &mut self.commands[start] {
+						*area = inner;
+					}
+
+					Command::PopProjection
+				}
+				None => Command::PopTransform,
+			};
+
+			self.commands.push(end);
 			self.overlays.pop_transform();
 		}
 	}
@@ -251,7 +310,7 @@ impl Painter<'_> {
 		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
 		let mut steps = Vec::new();
 		let mut own = self.stacking.chain(frame.root, id);
-		let is_atomic = self.is_atomic(id, node);
+		let is_atomic = self.is_atomic(id);
 		let waiting = match is_atomic {
 			true => std::mem::take(&mut self.outlines),
 			false => Vec::new(),
@@ -328,8 +387,8 @@ impl Painter<'_> {
 	///
 	/// 範囲を作る要素、位置を指定した要素、flex と grid の子が当たる。ほかの要素の輪郭は、これらの
 	/// 祖先の中身の後に描くので、後に続く兄弟にも隠れない。
-	fn is_atomic(&self, id: NodeId, node: &Node) -> bool {
-		let parent = node.parent.and_then(|parent| self.tree.get(parent));
+	fn is_atomic(&self, id: NodeId) -> bool {
+		let parent = (self.tree.box_parent(id)).and_then(|parent| self.tree.get(parent));
 
 		self.stacking.is_layer(id)
 			|| parent.is_some_and(|parent| {
@@ -459,7 +518,7 @@ impl Painter<'_> {
 
 		if let Some(stretch) = stretch {
 			self.commands.push(Command::PushTransform(stretch));
-			self.overlays.push_transform(&stretch);
+			self.overlays.push_transform(&stretch.into());
 		}
 
 		let offset = match holds {
@@ -588,6 +647,11 @@ impl Painter<'_> {
 				x: origin.x + run.rect.x,
 				y: origin.y + run.rect.y,
 			});
+			let parts = self.enclosed(run, layout.as_ref(), at);
+
+			for (id, style, rect) in &parts {
+				self.decorations(&self.tree.nodes[id], style, *rect);
+			}
 
 			if let Some(range) = self.selected.get(&key).cloned() {
 				let mut start = 0;
@@ -602,8 +666,10 @@ impl Painter<'_> {
 						continue;
 					}
 
-					for part in layout.selection(piece) {
-						self.fill(part.offset(at.x, at.y).into(), color.unwrap_or(SELECTION));
+					for piece in selectable_parts(self.tree, run, piece) {
+						for part in layout.selection(piece) {
+							self.fill(part.offset(at.x, at.y).into(), color.unwrap_or(SELECTION));
+						}
 					}
 				}
 			}
@@ -617,7 +683,72 @@ impl Painter<'_> {
 					tint(command, color);
 				}
 			}
+
+			for (_, style, rect) in &parts {
+				self.outline(style, *rect);
+			}
 		}
+	}
+
+	/// 段落の中の、見える要素の枠を行ごとに返す。行で分かれた所の枠線と角の丸みは除く。
+	fn enclosed(
+		&self,
+		run: &Run,
+		layout: &dyn ruvo_platform::TextLayout,
+		at: Point,
+	) -> Vec<(NodeId, Rc<Style>, Rect)> {
+		let shown = |item: &Enclosing| {
+			// 配置し直す前は、消えた要素が残っていることがある。
+			let node = self.tree.get(item.id)?;
+
+			(!node.style.text.hidden && node.style.paint.has_box(&node.style.layout))
+				.then_some(node)
+		};
+
+		if run.boxes.iter().all(|item| shown(item).is_none()) {
+			return Vec::new();
+		}
+
+		let parts = layout.boxes().into_iter().filter_map(|part| {
+			let item = &run.boxes[part.index];
+			let mut style = shown(item)?.style.clone();
+			let base = run.rect.width;
+			let layout = &style.layout;
+			let outer = |side: usize| layout.padding[side].resolve(base) + layout.border[side];
+			let margin = |side: usize| layout.margin[side].map_or(0.0, |size| size.resolve(base));
+			let rtl = run.rtl;
+			// 右から左へ書く段落では、右の端が始まりになる。
+			let (left, right) = match rtl {
+				true => (part.ends, part.starts),
+				false => (part.starts, part.ends),
+			};
+			let left_margin = if left { margin(3) } else { 0.0 };
+			let right_margin = if right { margin(1) } else { 0.0 };
+			let rect = Rect::new(
+				at.x + part.rect.x + left_margin,
+				at.y + part.rect.y - outer(0),
+				part.rect.width - left_margin - right_margin,
+				part.rect.height + outer(0) + outer(2),
+			);
+
+			if !(left && right) {
+				let cut = Rc::make_mut(&mut style);
+
+				for (kept, side, corners) in [(left, 3, [0, 3]), (right, 1, [1, 2])] {
+					if !kept {
+						cut.layout.border[side] = 0.0;
+
+						for corner in corners {
+							cut.paint.radius[corner] = Default::default();
+						}
+					}
+				}
+			}
+
+			Some((item.id, style, self.snap(rect)))
+		});
+
+		parts.collect()
 	}
 
 	/// 入力欄の文字、選択範囲、キャレットを描く。
@@ -820,7 +951,10 @@ fn underline(paragraph: &mut ruvo_platform::Paragraph, range: std::ops::Range<us
 	let part = |text: &str, underline: bool| {
 		let mut style = span.style.clone();
 
-		style.underline |= underline;
+		if underline {
+			style.decorations.push(Decoration::new(LinePlace::Under));
+		}
+
 		ruvo_platform::Span {
 			text: text.to_owned(),
 			style,

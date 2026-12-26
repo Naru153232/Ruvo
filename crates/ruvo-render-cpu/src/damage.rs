@@ -6,10 +6,11 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ruvo_platform::{Brush, Command, Filter, ImageId, RoundedRect, Scene};
+use ruvo_platform::{Brush, Command, ImageId, RoundedRect, Scene};
 use vello_cpu::kurbo::Affine;
 
 use crate::bounds::{Area, Fonts, cover};
+use crate::project;
 use crate::shapes::{affine, rect};
 use crate::workspace::{Workspace, closing};
 
@@ -107,8 +108,11 @@ impl Walk {
 		let mut index = 0;
 
 		while index < commands.len() {
-			if let Command::PushFilter(filters) = &commands[index] {
-				index = self.filter(commands, index, filters, whole, fonts) + 1;
+			if matches!(
+				commands[index],
+				Command::PushFilter(_) | Command::PushProjection { .. }
+			) {
+				index = self.group(commands, index, whole, fonts) + 1;
 				continue;
 			}
 
@@ -117,14 +121,13 @@ impl Walk {
 		}
 	}
 
-	/// 効果をかけるまとまりを調べ、閉じる命令の番号を返す。
+	/// 別の作業領域に描くまとまりを調べ、閉じる命令の番号を返す。
 	///
-	/// 効果のある画面はいつも全体を描くので、比べる対象には、まとまりだけを加える。
-	fn filter(
+	/// まとまりのある画面はいつも全体を描くので、比べる対象には、まとまりだけを加える。
+	fn group(
 		&mut self,
 		commands: &[Command],
 		start: usize,
-		filters: &[Filter],
 		whole: Area,
 		fonts: &mut Fonts,
 	) -> usize {
@@ -133,8 +136,14 @@ impl Walk {
 		let transform = self.transforms.last().copied().unwrap_or_default();
 		let limit = self.clips.last().map_or(whole, |clip| clip.area);
 		let inner = &commands[start + 1..end];
-		let area = Workspace::new(inner, filters, transform, limit, fonts)
-			.map_or(Area::default(), |space| space.shown);
+		let area = match &commands[start] {
+			Command::PushFilter(filters) => Workspace::new(inner, filters, transform, limit, fonts)
+				.map_or(Area::default(), |space| space.shown),
+			Command::PushProjection { area, matrix } => {
+				project::touched(&project::placed(transform, matrix), *area, limit)
+			}
+			_ => Area::default(),
+		};
 
 		self.survey.areas[start..=last].fill(area);
 		self.grow(area);

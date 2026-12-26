@@ -12,7 +12,7 @@ use ruvo_platform::{
 };
 use serde_json::Value;
 
-use crate::css::cascade::apply_one;
+use crate::css::cascade::{Around, apply_one};
 use crate::css::length::Length;
 use crate::css::sheet::{Declaration, parse_inline};
 use crate::css::style::Style;
@@ -811,6 +811,17 @@ impl Writer<'_> {
 		let mut is_replaced = false;
 		let mut has_other = false;
 
+		let around = Around {
+			parent: self.style,
+			root_font_size: None,
+			viewport: self.viewport,
+			query: Size {
+				width: self.viewport.width,
+				height: self.viewport.height,
+			},
+			origins: None,
+		};
+
 		// `svg` の中では、左上が変形の基準になる。
 		style.paint.origin = [Length::ZERO; 2];
 
@@ -818,7 +829,7 @@ impl Writer<'_> {
 			let (declarations, _) = parse_inline(&format!("{name}: {value}"));
 
 			for declaration in declarations.iter() {
-				apply_one(&mut style, declaration, self.style, None, self.viewport);
+				apply_one(&mut style, declaration, around);
 				is_replaced |= name == "transform";
 				has_other = true;
 			}
@@ -828,10 +839,10 @@ impl Writer<'_> {
 			return;
 		}
 
-		let [a, b, c, d, e, f] = style
-			.paint
-			.transform_matrix(self.view.width, self.view.height)
-			.0;
+		let (width, height) = (self.view.width, self.view.height);
+		// 中の図形には奥行きがない。ブラウザーと同じように、奥行きのある変形は平らにつぶす。
+		let matrix = style.paint.space(width, height).0;
+		let [a, b, c, d, e, f] = [0, 1, 4, 5, 12, 13].map(|at| matrix[at]);
 		let mut value = format!("matrix({a} {b} {c} {d} {e} {f})");
 		let given = attributes.remove("transform").filter(|_| !is_replaced);
 

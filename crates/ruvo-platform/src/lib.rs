@@ -11,6 +11,7 @@
 //! ここにはOS、JSエンジン、スレッド、時計に依存するものを置かない。どのtraitもSendを求めない。
 
 mod camera;
+mod decoration;
 mod device;
 mod event;
 mod files;
@@ -24,6 +25,7 @@ mod media;
 mod menu;
 mod notifications;
 mod overlay;
+mod projection;
 mod scene;
 mod screen;
 mod semantics;
@@ -35,6 +37,7 @@ mod window;
 pub use ruvo_protocol::{message, msg};
 
 pub use camera::*;
+pub use decoration::*;
 pub use device::*;
 pub use event::*;
 pub use files::*;
@@ -48,6 +51,7 @@ pub use media::*;
 pub use menu::*;
 pub use notifications::*;
 pub use overlay::*;
+pub use projection::*;
 pub use scene::*;
 pub use screen::*;
 pub use semantics::*;

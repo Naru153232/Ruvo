@@ -6,6 +6,8 @@
 mod bounds;
 mod damage;
 mod filters;
+mod project;
+mod shadow;
 mod shapes;
 mod workspace;
 
@@ -13,7 +15,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ruvo_platform::{
-	Brush, Color, Command, FillRule, Filter, GlyphRun, ImageId, RoundedRect, Scene,
+	Brush, Color, Command, FillRule, Filter, GlyphRun, ImageId, Projection, Rect, RoundedRect,
+	Scene,
 };
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
@@ -418,6 +421,15 @@ impl CpuRenderer {
 					index = end + 1;
 					continue;
 				}
+				Command::PushProjection { area, matrix } => {
+					let end = closing(commands, index);
+					let region =
+						places.map_or(limit, |places| places.areas[index].intersect(&limit));
+
+					self.projected(&commands[index + 1..end], *area, matrix, region, transforms);
+					index = end + 1;
+					continue;
+				}
 				Command::Backdrop { shape, filters } => {
 					self.backdrop(
 						&commands[..index],
@@ -478,6 +490,45 @@ impl CpuRenderer {
 		}
 
 		self.paste(space.cut(&pixels), space.shown, None, transform);
+	}
+
+	/// まとまりの中身を平らなまま別の作業領域に描き、奥行きのある平面として `limit` の中に重ねる。
+	fn projected(
+		&mut self,
+		commands: &[Command],
+		area: Rect,
+		matrix: &Projection,
+		limit: Area,
+		transforms: &[Affine],
+	) {
+		let transform = transforms.last().copied().unwrap_or_default();
+		let matrix = project::placed(transform, matrix);
+		let shown = project::touched(&matrix, area, limit);
+
+		if shown.is_empty() {
+			return;
+		}
+
+		let Some(sheet) = matrix.sheet(area, project::screen_of(shown)) else {
+			return;
+		};
+		let size = sheet.size.map(|length| length as u16);
+		let whole = Area::whole((size[0], size[1]));
+		let place = affine(&sheet.place);
+		let pixels = self.offscreen(
+			commands,
+			place,
+			(size[0], size[1]),
+			whole,
+			Color::TRANSPARENT,
+		);
+
+		self.paste(
+			project::project(&pixels, &sheet, shown),
+			shown,
+			None,
+			transform,
+		);
 	}
 
 	/// ここまでに描いた内容を読み、`shape` の中に効果をかけて描き直す。
@@ -693,10 +744,23 @@ impl CpuRenderer {
 					return;
 				}
 
-				// ぼかす関数は半径を1つしか取れないので、最も大きい角に合わせる。
-				let radius = (shape.fitted().radii.iter())
-					.map(|radius| radius.width.min(radius.height))
-					.fold(0.0, f32::max);
+				let radii = shape.fitted().radii;
+				let radius = radii[0].width;
+
+				// ぼかす関数は半径を1つしか取れないので、角ごとに違う丸みは濃さの画像にする。
+				if (radii.iter()).any(|size| size.width != radius || size.height != radius) {
+					let mask = shadow::soften(shape, deviation);
+
+					context.set_paint(Image {
+						image: ImageSource::Pixmap(Arc::new(tinted(&mask, *paint))),
+						sampler: ImageSampler::default(),
+					});
+					context.set_paint_transform(mask.place);
+					context.fill_path(&area);
+					context.reset_paint_transform();
+					context.set_fill_rule(Fill::NonZero);
+					return;
+				}
 
 				context.fill_blurred_rounded_rect_in(
 					&area,
@@ -751,7 +815,11 @@ impl CpuRenderer {
 			Command::PushOpacity(opacity) => context.push_opacity_layer(*opacity),
 			Command::PopOpacity => context.pop_layer(),
 			// 効果は [`Self::run`] が別の作業領域で描く。
-			Command::PushFilter(_) | Command::PopFilter | Command::Backdrop { .. } => {}
+			Command::PushFilter(_)
+			| Command::PopFilter
+			| Command::PushProjection { .. }
+			| Command::PopProjection
+			| Command::Backdrop { .. } => {}
 			Command::PushTransform(transform) => {
 				let last = transforms.last().copied().unwrap_or_default();
 
@@ -826,6 +894,21 @@ fn set_brush(context: &mut RenderContext, brush: &Brush) {
 	context.set_paint_transform(transform);
 }
 
+/// 影の濃さに色を付けた画像を返す。
+fn tinted(mask: &shadow::Mask, paint: Color) -> Pixmap {
+	let opaque = [paint.r, paint.g, paint.b, 1.0].map(|value| value.clamp(0.0, 1.0));
+	let opacity = paint.a.clamp(0.0, 1.0) * 255.0;
+	let pixels = (mask.values.iter())
+		.flat_map(|value| opaque.map(|channel| (channel * value * opacity).round() as u8))
+		.collect();
+	let metadata = PixelMetadata {
+		may_have_transparency: true,
+		alpha_type: ImageAlphaType::AlphaPremultiplied,
+	};
+
+	Pixmap::from_parts(pixels, mask.width, mask.height, metadata)
+}
+
 /// 描く範囲を決めるための、命令ごとの範囲。
 #[derive(Clone, Copy)]
 struct Places<'a> {
@@ -835,7 +918,10 @@ struct Places<'a> {
 
 /// 周りの画素を読んで描く命令かを返す。
 fn reads_pixels(command: &Command) -> bool {
-	matches!(command, Command::PushFilter(_) | Command::Backdrop { .. })
+	matches!(
+		command,
+		Command::PushFilter(_) | Command::PushProjection { .. } | Command::Backdrop { .. }
+	)
 }
 
 #[cfg(test)]

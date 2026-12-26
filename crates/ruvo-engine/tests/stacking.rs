@@ -253,9 +253,15 @@ fn gradients_repeat_below_translucent_borders() {
 		background:linear-gradient(90deg,red,blue)";
 	let boxes = screen(&[(style, &[])], "").boxes();
 
-	assert_eq!(boxes.len(), 9);
-	assert!(boxes.contains(&[0.0, 10.0, 10.0, 60.0]), "{boxes:?}");
-	assert!(boxes.contains(&[10.0, 10.0, 100.0, 60.0]), "{boxes:?}");
+	// 色の変わらない縦の向きは、1枚にまとめる。
+	assert_eq!(
+		boxes,
+		[
+			[-90.0, 0.0, 100.0, 80.0],
+			[10.0, 0.0, 100.0, 80.0],
+			[110.0, 0.0, 100.0, 80.0]
+		]
+	);
 }
 
 /// 割合の角丸は縦横別に決め、枠線の内側では辺ごとの太さだけ縮める。

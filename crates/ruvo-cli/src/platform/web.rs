@@ -78,6 +78,7 @@ impl Driver for Web {
 			"keyboard-input.js",
 			"lifecycle.js",
 			"pointer-input.js",
+			"projector.js",
 			"script-host.js",
 			"selection-handles.js",
 			"surface.js",
