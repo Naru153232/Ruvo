@@ -1,5 +1,7 @@
 # BottomTabs
 
+項目を子に並べて書く [BottomTab](bottom-tab.md) もあります。通常はそちらが簡単です。
+
 画面の下にタブバーを置きます。iOS と Android では、それぞれの標準に似せた見た目になります。OS の部品(UITabBar など)は使わず、Ruvo が描きます。
 
 ```tsx

@@ -636,6 +636,92 @@ textarea:focus {
 	margin-bottom: env(safe-area-inset-bottom);
 }
 
+/* Tab.View (packages/ruvo/src/tab.ts) と、タブの内容。 */
+.ruvo-tab-pane {
+	flex: 1;
+	min-height: 0;
+}
+
+.ruvo-top-tabs {
+	width: 100%;
+	height: 100%;
+}
+
+.ruvo-top-content {
+	flex: 1;
+	min-height: 0;
+}
+
+.ruvo-top-bar {
+	flex-direction: row;
+	flex-shrink: 0;
+	border-bottom: 1px solid #d1d5db;
+}
+
+.ruvo-top-scrollable {
+	overflow-x: auto;
+}
+
+.ruvo-top-tab {
+	flex: 1;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 8px 12px;
+	border-bottom: 2px solid transparent;
+	border-radius: 0;
+	color: #6b7280;
+	background-color: transparent;
+}
+
+.ruvo-top-scrollable .ruvo-top-tab {
+	flex: 0 0 auto;
+}
+
+.ruvo-top-tab.ruvo-checked {
+	color: #007aff;
+	border-bottom-color: #007aff;
+}
+
+.ruvo-top-at-bottom .ruvo-top-bar {
+	border-bottom: none;
+	border-top: 1px solid #d1d5db;
+}
+
+.ruvo-top-pill .ruvo-top-bar {
+	gap: 4px;
+	padding: 4px 8px;
+	border-bottom: none;
+}
+
+.ruvo-top-pill .ruvo-top-tab {
+	min-height: 36px;
+	border-bottom: none;
+	border-radius: 18px;
+}
+
+.ruvo-top-pill .ruvo-top-tab.ruvo-checked {
+	color: #ffffff;
+	background-color: #007aff;
+}
+
+.ruvo-top-icon {
+	width: 20px;
+	height: 20px;
+}
+
+.ruvo-top-badge {
+	min-width: 16px;
+	padding: 0 4px;
+	border-radius: 8px;
+	color: #ffffff;
+	background-color: #dc2626;
+	font-size: 11px;
+	text-align: center;
+}
+
 .ruvo-tab-list {
 	flex-direction: row;
 	gap: 4px;

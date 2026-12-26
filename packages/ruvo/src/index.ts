@@ -53,6 +53,11 @@ export type {
 } from "ruvo/picker";
 export { GlassPanel } from "ruvo/glass-panel";
 export type { GlassPanelProps } from "ruvo/glass-panel";
+export { BottomTab } from "ruvo/bottom-tab";
+export type { BottomTabViewOptions, BottomTabViewProps } from "ruvo/bottom-tab";
+export { Tab } from "ruvo/tab";
+export type { TabViewOptions, TabViewProps } from "ruvo/tab";
+export type { TabIcon, TabItemOptions, TabItemProps } from "ruvo/tab-items";
 export { VirtualList } from "ruvo/list";
 export type { VirtualListProps } from "ruvo/list";
 export { createForm } from "ruvo/form";

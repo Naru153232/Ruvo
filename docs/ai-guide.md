@@ -146,8 +146,9 @@ export default function App() {
 | 読み込み先 | 内容 |
 |---|---|
 | `ruvo/router` | `Router` `Screen` `router`（画面の移動） |
+| `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う |
 | `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `renderTab` `renderBar`) |
-| `ruvo/native-tabs` | `NativeBottomTabs` `isNativeTabBarAvailable` (iOS の `UITabBar`) |
+| `ruvo/native-tabs` | `NativeBottomTab` `NativeBottomTabs` `isNativeTabBarAvailable` (iOS の `UITabBar`) |
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `ruvo/video` `ruvo/audio` | 動画、音声 |
 | `ruvo/network` `ruvo/storage` `ruvo/files` | 通信、保存、ファイル |

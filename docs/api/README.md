@@ -69,6 +69,8 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `onGestureStart` など | 拡大と回転、ペンの筆圧と傾き。[使い方](../use/gestures.md) |
 | `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
+| `BottomTab.View` / `BottomTab.Item` | 画面下のタブ。[使い方](../use/bottom-tab.md) |
+| `Tab.View` / `Tab.Item` | 上部にも置けるタブ。[使い方](../use/tab.md) |
 | `BottomTabs` (`ruvo/bottom-tabs`) | 画面下のタブ。[使い方](../use/bottom-tabs.md) |
 | `NativeBottomTabs` (`ruvo/native-tabs`) | iOS 標準のタブバー。[使い方](../use/bottom-tabs.md) |
 | `GlassView` | 後ろをぼかす面。[使い方](../use/glass-view.md) |

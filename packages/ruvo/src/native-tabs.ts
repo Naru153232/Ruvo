@@ -2,16 +2,16 @@
 // 使えない環境では、Ruvo が描くガラス風の BottomTabs にする。
 // このモジュールを import したアプリだけに、タブバーの Swift を組み込む。
 import { useViewport } from "ruvo/app";
+import { useBottomTabView } from "ruvo/bottom-tab";
+import type { BottomTabViewProps } from "ruvo/bottom-tab";
 import { BottomTabs, useBottomTabs } from "ruvo/bottom-tabs";
 import type { BottomTabsProps } from "ruvo/bottom-tabs";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component } from "ruvo/jsx-runtime";
 import { nativeAvailable, nativeView } from "ruvo/native";
+import type { TabItemProps } from "ruvo/tab-items";
 
-export type NativeBottomTabsProps = Omit<BottomTabsProps, "appearance" | "renderTab" | "renderBar"> & {
-	/** 選んでいるタブの色。`#rrggbb` で指定する。 */
-	tint?: string;
-};
+export type NativeBottomTabsProps = Omit<BottomTabsProps, "appearance" | "renderTab" | "renderBar" | "labels">;
 
 const SystemBar = nativeView("tabBar", ["select"]);
 
@@ -22,7 +22,7 @@ export function isNativeTabBarAvailable(): boolean {
 
 /** OS 標準のタブバーを、子の上に重ねて下に置く。 */
 export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
-	const { items, value, onChange, tint, children, class: given, className, ...rest } = props;
+	const { items, value, onChange, tint, hidden, children, class: given, className, ...rest } = props;
 	const viewport = useViewport();
 	const { selected, press } = useBottomTabs(items, value, onChange);
 
@@ -33,6 +33,8 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 			items,
 			value,
 			onChange,
+			tint,
+			hidden,
 			appearance: "glass",
 			children: children as Child,
 		});
@@ -40,7 +42,7 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 
 	const names = ["ruvo-bottom-tabs", "ruvo-bottom-system", className ?? given];
 	const content = jsx("view", { class: "ruvo-bottom-tabs-content", children: children as Child });
-	const bar = viewport.keyboardHeight > 0 ? null : jsx(SystemBar, {
+	const bar = viewport.keyboardHeight > 0 || hidden ? null : jsx(SystemBar, {
 		// 部品の大きさは CSS で決まる。
 		style: {
 			position: "absolute",
@@ -55,6 +57,7 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 			icon: item.systemIcon ?? null,
 			selectedIcon: item.selectedSystemIcon ?? null,
 			badge: item.badge ? String(item.badge) : null,
+			disabled: item.disabled === true,
 		})),
 		selected: selected ?? null,
 		tint: tint ?? null,
@@ -67,3 +70,20 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 		children: [content, bar],
 	});
 };
+
+export type NativeBottomTabViewProps = Omit<NativeBottomTabsProps, "items" | "value" | "onChange">
+	& Pick<BottomTabViewProps, "value" | "defaultValue" | "onChange">
+	& { options?: Pick<NativeBottomTabsProps, "tint" | "hidden"> };
+
+/** タブ 1 つ。`NativeBottomTab.View` の直下に置く。 */
+const Item: Component<TabItemProps> = () => null;
+
+const View: Component<NativeBottomTabViewProps> = (props) => {
+	const { options, value, defaultValue, onChange, children, ...given } = props;
+	const tabs = useBottomTabView(Item, { value, defaultValue, onChange, children });
+
+	return jsx(NativeBottomTabs, { ...given, ...options, ...tabs });
+};
+
+/** `BottomTab` と同じ書き方で、OS 標準のタブバーを使う。 */
+export const NativeBottomTab = { View, Item };

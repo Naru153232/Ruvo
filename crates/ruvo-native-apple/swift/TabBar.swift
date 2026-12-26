@@ -9,6 +9,7 @@ private struct TabItem: Decodable, Equatable {
 	let icon: String?
 	let selectedIcon: String?
 	let badge: String?
+	let disabled: Bool?
 }
 
 /// TS から届く部品の値。
@@ -69,6 +70,7 @@ private func tabColor(_ text: String?) -> UIColor? {
 
 				made.selectedImage = item.selectedIcon.flatMap { UIImage(systemName: $0) } ?? image
 				made.badgeValue = item.badge
+				made.isEnabled = item.disabled != true
 				return made
 			}
 		}
