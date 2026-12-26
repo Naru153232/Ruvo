@@ -510,6 +510,13 @@ textarea:focus {
 	background-color: transparent;
 }
 
+.ruvo-menu-title {
+	flex-shrink: 0;
+	padding: 8px 12px 4px;
+	color: #6b7280;
+	font-size: 13px;
+}
+
 .ruvo-menu-destructive {
 	color: #b91c1c;
 }
@@ -899,6 +906,16 @@ textarea:focus {
 	border-radius: 8px;
 	color: #ffffff;
 	background-color: rgba(17, 24, 39, 0.92);
+}
+
+.ruvo-toast-top {
+	top: max(16px, env(safe-area-inset-top));
+	bottom: auto;
+}
+
+.ruvo-toast-center {
+	top: 45%;
+	bottom: auto;
 }
 
 .ruvo-dialog-actions {
