@@ -446,6 +446,11 @@ impl Tree {
 			true => element.props.remove(name),
 			false => element.props.insert(name.to_owned(), value.clone()),
 		};
+
+		if matches!(&*element.tag, "text" | "input" | "textarea") {
+			element.hints = crate::hints::style_hints(element);
+		}
+
 		self.touch_svg(id);
 		self.mark_restyle(id);
 

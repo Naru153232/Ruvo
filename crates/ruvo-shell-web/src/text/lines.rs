@@ -238,12 +238,26 @@ pub(super) fn break_lines<M: Measure>(
 		lines.push(line);
 	}
 
-	if let Some(max_width) = max_width
+	let clamp = (source.paragraph.max_lines).map(|lines| lines.max(1) as usize);
+
+	if let Some(count) = clamp
+		&& lines.len() > count
+	{
+		lines.truncate(count);
+
+		if source.paragraph.ellipsis
+			&& let Some(line) = lines.last_mut()
+		{
+			let width = max_width.unwrap_or(f32::INFINITY);
+
+			truncate(source, measure, line, width, true);
+		}
+	} else if let Some(max_width) = max_width
 		&& source.paragraph.ellipsis
 		&& !source.paragraph.wrap
 	{
 		for line in &mut lines {
-			truncate(source, measure, line, max_width);
+			truncate(source, measure, line, max_width, false);
 		}
 	}
 
@@ -395,14 +409,15 @@ fn line_extent<M: Measure>(
 	})
 }
 
-/// 幅に収まらない行の末尾を省略記号に置き換える。
+/// 幅に収まらない行の末尾を省略記号に置き換える。`force` は、収まる行にも省略記号を付ける。
 fn truncate<M: Measure>(
 	source: &Source<'_>,
 	measure: &CachedMeasure<M>,
 	line: &mut Line,
 	max_width: f32,
+	force: bool,
 ) {
-	if line.width <= max_width + TOLERANCE {
+	if !force && line.width <= max_width + TOLERANCE {
 		return;
 	}
 

@@ -53,6 +53,7 @@ export default function App(): JSXElement {
 | 部品 | 主な props |
 |---|---|
 | `View` `Text` `Button` | `onPress` |
+| `Text`(追加) | `numberOfLines` `ellipsizeMode` `selectable` `selectionColor` `allowFontScaling` `maxFontSizeMultiplier` |
 | `Input` | `value` `onChange(event)` `placeholder` `type` `autoFocus` `readOnly` `maxLength` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
 | `Image` | `src`（`import` した画像か https）か `source` `alt` `resizeMode` `tintColor` `blurRadius` `width` `height` `onLoadStart` `onLoad` `onError` `onLoadEnd` |

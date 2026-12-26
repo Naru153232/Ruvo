@@ -104,6 +104,7 @@ pub fn paragraph(text: &str, style: &Style, wrap: bool) -> Paragraph {
 		align: TextAlign::Start,
 		wrap,
 		ellipsis: false,
+		max_lines: None,
 	}
 }
 

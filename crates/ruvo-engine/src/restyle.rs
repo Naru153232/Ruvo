@@ -409,8 +409,9 @@ impl Restyler<'_> {
 			self.tree.out_of_flow.remove(&id);
 		}
 
-		let reshaped =
-			!old.text.has_same_shape(&shown.text) || old.paint.ellipsis != shown.paint.ellipsis;
+		let reshaped = !old.text.has_same_shape(&shown.text)
+			|| old.paint.ellipsis != shown.paint.ellipsis
+			|| old.paint.line_clamp != shown.paint.line_clamp;
 
 		if !reshaped && old.text.visible_color() != shown.text.visible_color() {
 			self.mark_recolor(id);

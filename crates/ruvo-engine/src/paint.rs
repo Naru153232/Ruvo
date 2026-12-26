@@ -589,8 +589,12 @@ impl Painter<'_> {
 			});
 
 			if let Some(range) = self.selected.get(&key).cloned() {
+				let color = (self.tree.get(key.0))
+					.and_then(|node| node.style.text.selection_color)
+					.unwrap_or(SELECTION);
+
 				for part in layout.selection(range) {
-					self.fill(part.offset(at.x, at.y).into(), SELECTION);
+					self.fill(part.offset(at.x, at.y).into(), color);
 				}
 			}
 
@@ -623,7 +627,11 @@ impl Painter<'_> {
 			let placeholder = element.text("placeholder").unwrap_or_default();
 
 			placeholder.clone_into(&mut paragraph.spans[0].text);
-			paragraph.spans[0].style.color.a *= PLACEHOLDER_ALPHA;
+
+			match style.text.placeholder_color {
+				Some(color) => paragraph.spans[0].style.color = color,
+				None => paragraph.spans[0].style.color.a *= PLACEHOLDER_ALPHA,
+			}
 		} else if let (Some(range), true) = (editor.composing(), focused) {
 			underline(&mut paragraph, shown_range(element, editor.text(), range));
 		}
@@ -640,7 +648,9 @@ impl Painter<'_> {
 			let selection = shown_range(element, editor.text(), editor.selection());
 
 			for part in layout.selection(selection) {
-				self.fill(part.offset(origin.x, origin.y).into(), SELECTION);
+				let color = style.text.selection_color.unwrap_or(SELECTION);
+
+				self.fill(part.offset(origin.x, origin.y).into(), color);
 			}
 		}
 
@@ -660,7 +670,9 @@ impl Painter<'_> {
 			caret.x = caret.x.min(inner.right() - caret.width);
 			let caret = self.snap(caret);
 
-			self.fill(caret.into(), style.color());
+			let color = style.text.caret_color.unwrap_or(style.color());
+
+			self.fill(caret.into(), color);
 		}
 
 		if !editor.is_multiline() {

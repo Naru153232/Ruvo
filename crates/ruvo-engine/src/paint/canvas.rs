@@ -197,6 +197,7 @@ impl Painter<'_> {
 				align: TextAlign::Start,
 				wrap: false,
 				ellipsis: false,
+				max_lines: None,
 			};
 			let layout = self.text.layout(&paragraph, None);
 			let size = layout.size();
