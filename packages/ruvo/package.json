@@ -26,6 +26,7 @@
 		"./config": "./src/config.ts",
 		"./core": "./src/core.ts",
 		"./canvas": "./src/canvas.ts",
+		"./image": "./src/image.ts",
 		"./controls": "./src/controls.ts",
 		"./overlay": "./src/overlay.ts",
 		"./context-menu": "./src/context-menu.ts",

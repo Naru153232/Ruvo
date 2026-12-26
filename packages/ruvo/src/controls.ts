@@ -25,6 +25,8 @@ export type IconProps = Omit<ElementProps["image"], "alt" | "size"> & {
 	size?: number;
 	/** 読み上げる名前。省略すると飾りとして扱う。 */
 	label?: string;
+	/** 絵柄を塗る色。省略すると画像の色のまま。 */
+	color?: string;
 };
 
 export type SliderProps = ViewProps & {
@@ -157,8 +159,8 @@ function px(value: number | string): string {
 
 /** 決まった大きさの画像。`src` には import した画像を渡す。 */
 export const Icon: Component<IconProps> = (props) => {
-	const { size = 24, label, style, ...rest } = props;
-	const box = { width: size, height: size };
+	const { size = 24, label, color, style, ...rest } = props;
+	const box = { width: size, height: size, ...(color === undefined ? {} : { tintColor: color }) };
 	// ほかの部品と同じ `aria-label` でも、読み上げる名前を指定できる。
 	const name = label ?? rest["aria-label"];
 
@@ -166,7 +168,9 @@ export const Icon: Component<IconProps> = (props) => {
 		...rest,
 		alt: name,
 		"aria-hidden": name === undefined ? true : undefined,
-		style: typeof style === "string" ? `width: ${size}px; height: ${size}px; ${style}` : {
+		style: typeof style === "string"
+			? `width: ${size}px; height: ${size}px; ${color === undefined ? "" : `tint-color: ${color}; `}${style}`
+			: {
 			...box,
 			...style,
 		},
