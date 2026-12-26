@@ -108,5 +108,7 @@ export type { AlertOptions, ConfirmOptions, ToastOptions } from "ruvo/feedback";
 export { Linking } from "ruvo/linking";
 export { openDatabase } from "ruvo/database";
 export type { Database, Query, Row as DatabaseRow, Table } from "ruvo/database";
+export { Markdown, parseMarkdown } from "ruvo/markdown";
+export type { MarkdownProps, MarkdownTable } from "ruvo/markdown";
 export { RefreshView } from "ruvo/refresh";
 export type { RefreshViewProps } from "ruvo/refresh";
