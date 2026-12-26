@@ -19,7 +19,7 @@ network = ["native", "dep:ureq"]
 websocket = ["native", "dep:ruvo-websocket"]
 picker = ["native", "dep:rfd"]
 notifications = ["native", "dep:notify-rust"]
-# 読み上げ情報を AccessKit の木に直す。Windows のホストが使う。
+# 読み上げ情報を AccessKit の木に直す。Windows と Linux のホストが使う。
 accessibility = ["dep:accesskit"]
 
 [dependencies]

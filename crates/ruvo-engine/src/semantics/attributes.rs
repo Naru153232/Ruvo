@@ -31,9 +31,11 @@ pub fn role_of(element: &ElementData) -> Option<Role> {
 	// 名前のない入れ物は、何の画面か分からないので伝えない。
 	let role = role.filter(|role| {
 		!is_container(*role)
-			|| element
-				.text("aria-label")
-				.is_some_and(|label| !label.is_empty())
+			|| ["aria-label", "aria-labelledby"].iter().any(|name| {
+				let label = element.text(name);
+
+				label.is_some_and(|label| !label.is_empty())
+			})
 	});
 
 	role.or(native)
@@ -62,6 +64,7 @@ pub fn is_decorative(element: &ElementData) -> bool {
 fn named_role(name: &str) -> Option<Role> {
 	Some(match name {
 		"button" => Role::Button,
+		"text" => Role::Text,
 		"link" => Role::Link,
 		"heading" => Role::Heading,
 		"checkbox" => Role::Checkbox,
@@ -189,7 +192,8 @@ pub fn state_of(element: &ElementData, role: Role, live: Live) -> SemanticsState
 		busy: element.flag("aria-busy"),
 		adjustable: matches!(role, Role::Slider | Role::SpinButton) || standard.iter().any(steps),
 		identifier: (element.text("testID").or(element.text("id"))).map(str::to_owned),
-		language: element.text("lang").map(str::to_owned),
+		// 外側の指定も効くので、呼び出し側が入れる。
+		language: None,
 		actions,
 	}
 }

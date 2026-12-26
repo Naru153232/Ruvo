@@ -227,7 +227,99 @@ export type Role =
 	| "radiogroup"
 	| "alert"
 	| "status"
+	| "combobox"
+	| "grid"
+	| "group"
+	| "list"
+	| "listitem"
+	| "menu"
+	| "menubar"
+	| "menuitem"
+	| "search"
+	| "spinbutton"
+	| "summary"
+	| "table"
+	| "timer"
+	| "toolbar"
 	| "none";
+
+/** React Native の `accessibilityRole` で使う名前。`Role` の名前も書ける。 */
+export type AccessibilityRole =
+	| Role
+	| "adjustable"
+	| "header"
+	| "image"
+	| "imagebutton"
+	| "keyboardkey"
+	| "tabbar"
+	| "text"
+	| "togglebutton";
+
+/** 支援技術のメニューから選べる操作。`name` をアプリが受け取り、`label` を利用者に見せる。 */
+export type AccessibilityAction = {
+	/** 好きな名前か、標準の操作の `activate`、`increment`、`decrement`、`escape`、`magicTap`。 */
+	name: string;
+	label?: string;
+};
+
+/** 支援技術の操作のイベント。 */
+export type AccessibilityActionEvent = { readonly nativeEvent: { actionName: string } };
+
+/** 読み上げと支援技術の属性。`aria-*` と React Native の名前の両方があれば `aria-*` を使う。 */
+type AccessibilityProps = {
+	/** `true` は中の文字をまとめて一つの要素として読ませ、`false` はこの要素だけを読み上げから外す。 */
+	accessible?: boolean;
+	/** `aria-label` と同じ。 */
+	accessibilityLabel?: string;
+	/** `aria-description` と同じ。 */
+	accessibilityHint?: string;
+	/** `role` と同じ。 */
+	accessibilityRole?: AccessibilityRole;
+	/** 状態。`aria-disabled` などをまとめて書く。 */
+	accessibilityState?: {
+		disabled?: boolean;
+		selected?: boolean;
+		checked?: boolean | "mixed";
+		busy?: boolean;
+		expanded?: boolean;
+	};
+	/** 値。`aria-valuemin` などをまとめて書く。 */
+	accessibilityValue?: { min?: number; max?: number; now?: number; text?: string };
+	/** `aria-live` と同じ。`none` は `off` にあたる。 */
+	accessibilityLiveRegion?: "none" | "polite" | "assertive";
+	/** `aria-hidden` と同じ。 */
+	accessibilityElementsHidden?: boolean;
+	/** `aria-modal` と同じ。 */
+	accessibilityViewIsModal?: boolean;
+	/** `aria-labelledby` と同じ。配列でも書ける。 */
+	accessibilityLabelledBy?: string | string[];
+	/** `lang` と同じ。 */
+	accessibilityLanguage?: string;
+	/** `yes` は `accessible`、`no` は `accessible={false}`、`no-hide-descendants` は `aria-hidden` と同じ。 */
+	importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
+	/** 支援技術から選べる操作。選ばれると `onAccessibilityAction` を呼ぶ。 */
+	accessibilityActions?: readonly AccessibilityAction[];
+	/** 中の要素を読む順。`id` を並べる。書かなかった要素は読まない。 */
+	accessibilityOrder?: readonly string[];
+	/** `accessibilityActions` の操作が選ばれたとき。 */
+	onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
+	/** 支援技術で押したとき。書くと、代わりに `onClick` を呼ばない。 */
+	onAccessibilityTap?: () => void;
+	/** 支援技術の「閉じる」の操作。中の要素での操作も受け取る。 */
+	onAccessibilityEscape?: () => void;
+	/** VoiceOver の、2本の指のダブルタップ。iOS だけで呼ぶ。 */
+	onMagicTap?: () => void;
+	/** 読み上げる名前にする要素の `id`。空白で区切って複数を書ける。 */
+	"aria-labelledby"?: string;
+	/** 兄弟の要素を読み上げから外し、この中だけを読む。 */
+	"aria-modal"?: boolean;
+	/** 内容を更新している途中か。 */
+	"aria-busy"?: boolean;
+	/** 読み上げる言語(`ja-JP` など)。中の要素にも効く。 */
+	lang?: string;
+	/** 自動テストが要素を探すときの名前。読み上げの対象になる要素にだけ付く。 */
+	testID?: string;
+};
 
 /** `ref` で受け取る、表示中の要素への操作。要素が画面から消えると `ref` は `null` に戻る。 */
 export type ElementHandle = {
@@ -257,7 +349,7 @@ export type ElementHandle = {
 /** `useRef<ElementHandle | null>(null)` の値か、要素を受け取る関数。 */
 export type ElementRef = { current: ElementHandle | null } | ((element: ElementHandle | null) => void);
 
-type BaseProps = {
+type BaseProps = AccessibilityProps & {
 	key?: Key;
 	ref?: ElementRef;
 	class?: string;

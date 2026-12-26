@@ -2,21 +2,24 @@
 //! 表示の更新では識別子と役割が同じ要素を再利用して、読み上げの位置を保つ。
 
 use std::collections::HashMap;
+use std::ptr::NonNull;
 
+use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyObject, Bool};
 use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{
 	NSArray, NSAttributedString, NSAttributedStringKey, NSDictionary, NSLocale, NSNumber, NSString,
 };
 use objc2_ui_kit::{
-	NSObjectUIAccessibility, NSObjectUIAccessibilityContainer,
-	UIAccessibilityAnnouncementNotification, UIAccessibilityElement,
-	UIAccessibilityLayoutChangedNotification, UIAccessibilityPostNotification,
-	UIAccessibilityTraitAdjustable, UIAccessibilityTraitButton, UIAccessibilityTraitHeader,
-	UIAccessibilityTraitImage, UIAccessibilityTraitLink, UIAccessibilityTraitNotEnabled,
-	UIAccessibilityTraitSelected, UIAccessibilityTraitStaticText, UIView,
+	NSObjectUIAccessibility, NSObjectUIAccessibilityAction, NSObjectUIAccessibilityContainer,
+	UIAccessibilityAnnouncementNotification, UIAccessibilityCustomAction, UIAccessibilityElement,
+	UIAccessibilityIdentification, UIAccessibilityLayoutChangedNotification,
+	UIAccessibilityPostNotification, UIAccessibilityTraitAdjustable, UIAccessibilityTraitButton,
+	UIAccessibilityTraitHeader, UIAccessibilityTraitImage, UIAccessibilityTraitLink,
+	UIAccessibilityTraitNotEnabled, UIAccessibilityTraitSearchField, UIAccessibilityTraitSelected,
+	UIAccessibilityTraitStaticText, UIView,
 };
 use ruvo_platform::{Lifecycle, Live, NodeId, Role, SemanticsNode};
 use ruvo_shell_ios::speech::{self, Words};
@@ -25,6 +28,7 @@ use super::host::IosEngine;
 use super::text_view::TextView;
 
 /// コンテナーが要素を所有するため、逆向きには弱参照だけを置く。
+#[derive(Clone)]
 struct Target {
 	view: Weak<TextView>,
 	id: NodeId,
@@ -32,7 +36,7 @@ struct Target {
 
 impl Target {
 	/// 現在の画面を確認してから操作する。完了時にビューやコントローラーを保持し続けない。
-	fn perform(&self, action: fn(&mut IosEngine, NodeId) -> bool) -> bool {
+	fn perform(&self, action: impl FnOnce(&mut IosEngine, NodeId) -> bool) -> bool {
 		let Some(controller) = self
 			.view
 			.load()
@@ -52,7 +56,7 @@ impl Target {
 	}
 
 	/// 値を1段階動かす。VoiceOver はこの直後に値を読むので、次の描画を待たずに伝える。
-	fn adjust(&self, action: fn(&mut IosEngine, NodeId) -> bool) {
+	fn adjust(&self, action: impl FnOnce(&mut IosEngine, NodeId) -> bool) {
 		if !self.perform(action) {
 			return;
 		}
@@ -96,6 +100,13 @@ define_class!(
 		#[unsafe(method(accessibilityPerformEscape))]
 		fn escape(&self) -> bool {
 			self.ivars().perform(IosEngine::accessibility_escape)
+		}
+
+		/// 2本の指でのダブルタップ。再生と停止のような、画面の主な操作に使う。
+		// SAFETY: accessibilityPerformEscape と同じ。
+		#[unsafe(method(accessibilityPerformMagicTap))]
+		fn magic_tap(&self) -> bool {
+			self.ivars().perform(IosEngine::accessibility_magic_tap)
 		}
 
 		/// スライダーの上へのスワイプ。値を1段階増やす。
@@ -144,8 +155,51 @@ fn create(
 	item.into_super()
 }
 
+/// VoiceOver の「アクション」に並べる、アプリが用意した操作を作る。
+fn custom_actions(
+	view: &TextView,
+	node: &SemanticsNode,
+) -> Option<Retained<NSArray<UIAccessibilityCustomAction>>> {
+	if node.disabled || node.state.actions.is_empty() {
+		return None;
+	}
+
+	let target = Target {
+		view: Weak::from_retained(&view.retain()),
+		id: node.id,
+	};
+	let actions = node.state.actions.iter().map(|action| {
+		let (target, name) = (target.clone(), action.name.clone());
+		let handler = RcBlock::new(move |_: NonNull<UIAccessibilityCustomAction>| {
+			let run = |engine: &mut IosEngine, id| engine.accessibility_action(id, &name);
+
+			Bool::new(target.perform(run))
+		});
+
+		// SAFETY: 初期化子がブロックを複製して保持し、UIKit はメインスレッドから呼ぶ。
+		// ブロックはビューを弱参照でだけ持つので、循環しない。
+		unsafe {
+			UIAccessibilityCustomAction::initWithName_actionHandler(
+				UIAccessibilityCustomAction::alloc(view.mtm()),
+				&NSString::from_str(&action.label),
+				RcBlock::as_ptr(&handler),
+			)
+		}
+	});
+
+	Some(NSArray::from_retained_slice(&actions.collect::<Vec<_>>()))
+}
+
 /// 座標はコンテナー基準のポイント。UIKit がスクリーンの向きと拡大率を適用する。
-fn update(item: &UIAccessibilityElement, node: &SemanticsNode, words: &Words) {
+fn update(view: &TextView, item: &UIAccessibilityElement, node: &SemanticsNode, words: &Words) {
+	let mtm = view.mtm();
+	let state = &node.state;
+	let identifier = state.identifier.as_deref().map(NSString::from_str);
+	let language = state.language.as_deref().map(NSString::from_str);
+
+	item.setAccessibilityIdentifier(identifier.as_deref());
+	item.setAccessibilityLanguage(language.as_deref(), mtm);
+	item.setAccessibilityCustomActions(custom_actions(view, node).as_deref(), mtm);
 	item.setIsAccessibilityElement(true);
 	item.setAccessibilityLabel(Some(&NSString::from_str(&node.label)));
 	let value = speech::value(node, words).map(|value| NSString::from_str(&value));
@@ -168,14 +222,29 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode, words: &Words) {
 			| Role::Checkbox
 			| Role::Radio
 			| Role::Switch
-			| Role::Tab => UIAccessibilityTraitButton,
+			| Role::Tab
+			| Role::MenuItem
+			| Role::ComboBox => UIAccessibilityTraitButton,
 			Role::Link => UIAccessibilityTraitLink,
 			Role::Heading => UIAccessibilityTraitHeader,
-			Role::Slider => UIAccessibilityTraitAdjustable,
-			Role::Text | Role::ProgressBar | Role::Dialog | Role::TabList => {
-				UIAccessibilityTraitStaticText
-			}
+			Role::Slider | Role::SpinButton => UIAccessibilityTraitAdjustable,
+			Role::Search => UIAccessibilityTraitSearchField,
+			Role::Text
+			| Role::ProgressBar
+			| Role::Dialog
+			| Role::TabList
+			| Role::RadioGroup
+			| Role::List
+			| Role::ListItem
+			| Role::Menu
+			| Role::ToolBar
+			| Role::Group => UIAccessibilityTraitStaticText,
 			Role::Image => UIAccessibilityTraitImage,
+		};
+		let adjustable = if state.adjustable {
+			UIAccessibilityTraitAdjustable
+		} else {
+			0
 		};
 		let disabled = if node.disabled {
 			UIAccessibilityTraitNotEnabled
@@ -188,7 +257,7 @@ fn update(item: &UIAccessibilityElement, node: &SemanticsNode, words: &Words) {
 			0
 		};
 
-		role | disabled | selected
+		role | adjustable | disabled | selected
 	};
 
 	item.setAccessibilityTraits(traits);
@@ -249,7 +318,7 @@ impl TextView {
 				.unwrap_or_else(|| create(&container, self, node));
 
 			if before != Some(node) {
-				update(&item, node, words);
+				update(self, &item, node, words);
 			}
 
 			// 最初の画面は、変化ではないので知らせない。

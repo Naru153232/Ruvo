@@ -1,7 +1,8 @@
 //! 支援技術に見せる要素の一覧を作る。
 
 use ruvo_platform::{
-	Event, JsEngine, KeyEvent, Live, NodeId, Platform, Rect, Role, SemanticsNode, TextSystem,
+	Event, JsEngine, KeyEvent, Live, NodeId, Platform, Rect, Role, SemanticsNode, SemanticsState,
+	TextSystem,
 };
 
 use serde_json::{Value, json};
@@ -20,7 +21,9 @@ pub use encode::encode_semantics;
 
 /// 一覧を作るときに、外側の要素から引き継ぐもの。
 #[derive(Clone, Copy, Default)]
-struct Inherited {
+struct Inherited<'a> {
+	/// 外側の要素が指定した、読み上げる言語。
+	language: Option<&'a str>,
 	live: Live,
 	/// 中の文字を名前に含めた、外側の要素の位置。
 	named: Option<Rect>,
@@ -69,6 +72,25 @@ fn text_of(tree: &Tree, id: NodeId) -> String {
 			parts.collect::<String>()
 		}
 	}
+}
+
+/// まとめて読む要素の名前を作る。別々の文字がつながって聞こえないよう、間に空白を入れる。
+fn phrases_of(tree: &Tree, id: NodeId) -> String {
+	let node = &tree.nodes[&id];
+	let is_box = node.element().is_some_and(|element| {
+		&*element.tag == "view" && !element.flag("aria-hidden") && own_name(element).is_none()
+	});
+
+	if !is_box || node.style.layout.display == Display::None {
+		return text_of(tree, id).trim().to_owned();
+	}
+
+	let parts = node.children.iter().map(|child| phrases_of(tree, *child));
+
+	parts
+		.filter(|part| !part.is_empty())
+		.collect::<Vec<_>>()
+		.join(" ")
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
@@ -218,7 +240,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let mut result = Vec::new();
 		let modal = crate::modal::top_modal(&self.tree);
 		let root = self.tree.root.map(|root| (root, Inherited::default()));
-		let mut stack: Vec<(NodeId, Inherited)> = root.into_iter().collect();
+		let mut stack: Vec<(NodeId, Inherited<'_>)> = root.into_iter().collect();
 
 		while let Some((id, mut inherited)) = stack.pop() {
 			let node = &self.tree.nodes[&id];
@@ -230,6 +252,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				continue;
 			}
 
+			inherited.language = element.text("lang").or(inherited.language);
 			inherited.live = attributes::live_of(element).unwrap_or(inherited.live);
 			inherited.inside |= modal == Some(id);
 			// 後ろの要素は読ませない。自動で読み上げる知らせだけは残す。
@@ -311,7 +334,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		id: NodeId,
 		element: &ElementData,
 		role: Role,
-		inherited: &Inherited,
+		inherited: &Inherited<'_>,
 	) -> SemanticsNode {
 		let named = match element.text("aria-label") {
 			Some(_) => None,
@@ -326,6 +349,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 			_ => match own_name(element) {
 				Some(label) => label.to_owned(),
+				None if role == Role::Group => phrases_of(&self.tree, id),
 				None => text_of(&self.tree, id).trim().to_owned(),
 			},
 		};
@@ -354,7 +378,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			disabled: is_disabled(&self.tree, id) || element.flag("aria-disabled"),
 			// 役割がなくても、フォーカスできると指定した要素は押せる。
 			pressable: is_pressable(role) || role == Role::Group && element.flag("focusable"),
-			state: attributes::state_of(element, role, inherited.live),
+			state: SemanticsState {
+				language: inherited.language.map(str::to_owned),
+				..attributes::state_of(element, role, inherited.live)
+			},
 		}
 	}
 }

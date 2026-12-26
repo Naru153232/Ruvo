@@ -112,6 +112,9 @@ final class Native {
 	/** スライダーを1段階だけ上げるか下げる。アプリが受け取らなければ false。 */
 	static native boolean adjust(long id, long node, boolean increase);
 
+	/** アプリが用意した支援技術の操作を伝える。アプリが受け取らなければ false。 */
+	static native boolean accessibilityAction(long id, long node, String name);
+
 	/** 検査対象の一回分の観測値を当該ホストへ返す。失敗時に位置は渡さない。 */
 	static native void locationResult(long id, long token, int code, double latitude,
 			double longitude, double accuracy, long timestamp);

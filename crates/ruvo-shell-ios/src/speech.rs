@@ -16,6 +16,7 @@ pub struct Words {
 	mixed: &'static str,
 	expanded: &'static str,
 	collapsed: &'static str,
+	busy: &'static str,
 	edit: &'static str,
 	/// 言葉をつなぐ区切り。
 	separator: &'static str,
@@ -28,6 +29,7 @@ const JAPANESE: Words = Words {
 	mixed: "一部オン",
 	expanded: "展開済み",
 	collapsed: "折りたたみ済み",
+	busy: "更新中",
 	edit: "ダブルタップで編集",
 	separator: "、",
 };
@@ -39,6 +41,7 @@ const ENGLISH: Words = Words {
 	mixed: "Mixed",
 	expanded: "Expanded",
 	collapsed: "Collapsed",
+	busy: "Busy",
 	edit: "Double tap to edit",
 	separator: ", ",
 };
@@ -82,6 +85,10 @@ pub fn value(node: &SemanticsNode, words: &Words) -> Option<String> {
 		};
 
 		parts.push(text.to_owned());
+	}
+
+	if state.busy {
+		parts.push(words.busy.to_owned());
 	}
 
 	(!parts.is_empty()).then(|| parts.join(words.separator))

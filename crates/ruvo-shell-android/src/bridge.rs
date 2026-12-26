@@ -1363,3 +1363,21 @@ pub extern "system" fn adjust<'a>(
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
 }
+
+/// アプリが用意した支援技術の操作を伝える。古い要素や、ない名前なら `false`。
+#[jni_mangle("dev.ruvo.shell.Native")]
+pub extern "system" fn accessibility_action<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+	name: JString<'a>,
+) -> jboolean {
+	env.with_env(|env| -> Result<jboolean> {
+		let name = name.try_to_string(env)?;
+		let handled = with_host(id, |host| host.accessibility_action(node as u64, &name));
+
+		Ok(handled.unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
