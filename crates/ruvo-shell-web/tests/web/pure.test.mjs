@@ -64,35 +64,41 @@ test("ブラウザごとのスタックから、アプリの最初の位置を�
 	assert.equal(findLocation("    at wasm://wasm/0a1b:wasm-function[3]:0x12"), null);
 });
 
-test("失敗の理由にプレビューの URL を含めず、解放済みの画像を保持しない", async (t) => {
-	const failed = [];
+for (const [language, message] of [
+	["ja-JP", "一時画像を読み込めません"],
+	["en-US", "Cannot load the temporary image"],
+]) {
+	test(`${language} で失敗の理由にプレビューの URL を含めず、解放済みの画像を保持しない`, async (t) => {
+		const failed = [];
 
-	/** 画像を読み込めないブラウザを用意する。 */
-	class BrokenImage {
-		/** 正常な画素を受け取れなかったことを通知する。 */
-		async decode() { throw new Error("decode"); }
-	}
-	const original = Object.getOwnPropertyDescriptor(globalThis, "Image");
-
-	t.after(() => {
-		if (original) {
-			Object.defineProperty(globalThis, "Image", original);
-		} else {
-			delete globalThis.Image;
+		/** 画像を読み込めないブラウザを用意する。 */
+		class BrokenImage {
+			/** 正常な画素を受け取れなかったことを通知する。 */
+			async decode() { throw new Error("decode"); }
 		}
+		t.mock.getter(navigator, "language", () => language);
+		const original = Object.getOwnPropertyDescriptor(globalThis, "Image");
+
+		t.after(() => {
+			if (original) {
+				Object.defineProperty(globalThis, "Image", original);
+			} else {
+				delete globalThis.Image;
+			}
+		});
+		globalThis.Image = BrokenImage;
+		const images = new Images((id, width, height, error) => failed.push([id, error]));
+
+		await images.load(1, "blob:https://example.test/preview");
+		const job = images.load(2, "blob:https://example.test/previous");
+
+		images.release(2);
+		await job;
+		assert.deepEqual(failed, [[1, message]]);
+		assert.equal(images.get(1), undefined);
+		assert.equal(images.get(2), undefined);
 	});
-	globalThis.Image = BrokenImage;
-	const images = new Images((id, width, height, error) => failed.push([id, error]));
-
-	await images.load(1, "blob:https://example.test/preview");
-	const job = images.load(2, "blob:https://example.test/previous");
-
-	images.release(2);
-	await job;
-	assert.deepEqual(failed, [[1, "一時画像を読み込めません"]]);
-	assert.equal(images.get(1), undefined);
-	assert.equal(images.get(2), undefined);
-});
+}
 
 test("SVG だけ種類を伝える", () => {
 	const type = (/** @type {string} */ text) => imageType(new TextEncoder().encode(text));
