@@ -5,6 +5,7 @@ use ruvo_platform::{NodeId, Point, Rect, Viewport};
 use crate::containing::ancestors;
 use crate::css::style::{Display, Overflow};
 use crate::paint::boxes::{clip_shape, outer_shape};
+use crate::paint::depth::{self, Plane};
 use crate::paint::stacking::{Layer, Stacking, is_fixed_to_screen};
 use crate::paint::{fixed_origin, stretch};
 use crate::selection::TextPoint;
@@ -82,16 +83,45 @@ impl Search<'_> {
 			return None;
 		}
 
+		if depth::has_depth(self.tree, id) {
+			let planes = depth::planes(self.tree, id, Point::default());
+
+			return planes
+				.iter()
+				.rev()
+				.find_map(|plane| self.plane(plane, point));
+		}
+
 		let point = match !style.paint.has_transform() {
 			true => point,
 			false => {
-				let matrix = style.paint.transform_matrix(rect.width, rect.height);
+				let matrix = style.paint.flat_matrix(rect.width, rect.height)?;
 
 				matrix.invert()?.apply(point)
 			}
 		};
 
 		self.within(id, Frame { root: id, point }, Some(point))
+	}
+
+	/// 奥行きのある平面の中から探す。`point` は、空間の外側の座標での位置。
+	fn plane(&self, plane: &Plane, point: Point) -> Option<Hit> {
+		let outer = self.tree.nodes[&plane.id].parent;
+
+		if depth::is_hidden(self.tree, plane)
+			|| outer.is_some_and(|outer| self.tree.blocks_inside(outer))
+		{
+			return None;
+		}
+
+		let point = plane.space.flatten().invert()?.apply(point)?;
+		let point = shift(point, plane.at.x, plane.at.y);
+		let frame = Frame {
+			root: plane.id,
+			point,
+		};
+
+		self.within(plane.id, frame, Some(point))
 	}
 
 	/// 要素と子孫から探す。`point` は枠の左上からの位置で、外側で切り抜かれていれば `None`。
@@ -280,15 +310,29 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 		false => point,
 	};
 	let mut outer = chain.into_iter().rev().peekable();
+	// 同じ空間の平面の並びと、その外側での点の位置。
+	let mut shared: Option<(Vec<Plane>, Point)> = None;
 
 	while let Some((id, holds)) = outer.next() {
 		let node = &tree.nodes[&id];
-		let rect = node.layout.rect;
 
-		if node.style.paint.has_transform() {
-			let matrix = node.style.paint.transform_matrix(rect.width, rect.height);
+		if !depth::is_plane(tree, id) {
+			shared = depth::keeps_depth(tree, id)
+				.then(|| (depth::planes(tree, id, Point::default()), point));
+		}
 
-			point = matrix.invert()?.apply(point);
+		let plane = (shared.as_ref()).and_then(|(planes, point)| {
+			let plane = planes.iter().find(|plane| plane.id == id)?;
+
+			Some((plane, *point))
+		});
+
+		if let Some((plane, outside)) = plane {
+			let inside = plane.space.flatten().invert()?.apply(outside)?;
+
+			point = shift(inside, plane.at.x, plane.at.y);
+		} else if node.style.paint.has_transform() {
+			point = depth::projection(tree, id).invert()?.apply(point)?;
 		}
 
 		if let Some((child, _)) = outer.peek() {

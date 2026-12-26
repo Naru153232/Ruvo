@@ -1,10 +1,22 @@
 //! `@media` の条件。画面の状態が変わるたびに評価し直す。
 
-use ruvo_platform::{ColorScheme, Viewport};
+use std::rc::Rc;
+
+use ruvo_platform::{ColorScheme, Size, Viewport};
 
 use super::apply::single;
-use super::token::Tok;
+use super::token::{Tok, Vars};
 use super::value::Units;
+
+/// 条件を調べるときの、画面とホストの状態。
+#[derive(Clone, Copy)]
+pub struct Facts<'a> {
+	pub viewport: &'a Viewport,
+	/// ホストの名前。
+	pub host: &'a str,
+	/// `style()` で調べる要素の変数。`@container` の外では `None`。
+	pub vars: Option<&'a Vars>,
+}
 
 /// コンマで区切った条件。どれか1つを満たせば成り立つ。
 #[derive(Debug, Clone, PartialEq)]
@@ -34,10 +46,19 @@ enum Feature {
 	Dark(bool),
 	ReducedMotion(bool),
 	HighContrast(bool),
+	ReducedTransparency(bool),
+	/// 幅を高さで割った比。
+	Ratio(Compare, f32),
+	/// 1 CSS ピクセルあたりの物理ピクセル。
+	Resolution(Compare, f32),
+	/// 指でなく、重ねて指せる装置(マウスなど)で操作するか。
+	Hover(bool),
 	Platform(PlatformQuery),
+	/// 変数の値。値がなければ、宣言されているかだけを調べる。
+	Style(Rc<str>, Option<Vec<Tok>>),
 }
 
-/// 画面の大きさを左に置いた比べ方。
+/// 大きさや比を左に置いた比べ方。
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Compare {
 	Less,
@@ -104,6 +125,8 @@ enum PlatformQuery {
 	Headless,
 	Mobile,
 	Desktop,
+	/// ブラウザ以外のすべて。`display-mode` の判定だけに使う。
+	App,
 }
 
 impl PlatformQuery {
@@ -135,6 +158,7 @@ impl PlatformQuery {
 			Self::Headless => host == "headless",
 			Self::Mobile => matches!(host, "ios" | "android"),
 			Self::Desktop => matches!(host, "macos" | "windows" | "linux"),
+			Self::App => host != "web",
 		}
 	}
 }
@@ -165,14 +189,28 @@ impl Media {
 			&& !self.has_feature(|feature| {
 				!matches!(
 					feature,
-					Feature::Width(..) | Feature::Height(..) | Feature::Landscape(_)
+					Feature::Width(..)
+						| Feature::Height(..)
+						| Feature::Ratio(..)
+						| Feature::Landscape(_)
+						| Feature::Style(..)
 				)
 			})
 	}
 
 	/// 高さがわからないと決まらない条件があるかを返す。
 	pub fn needs_height(&self) -> bool {
-		self.has_feature(|feature| !matches!(feature, Feature::Width(..)))
+		self.has_feature(|feature| !matches!(feature, Feature::Width(..) | Feature::Style(..)))
+	}
+
+	/// 大きさを調べる条件があるかを返す。
+	pub fn needs_size(&self) -> bool {
+		self.has_feature(|feature| !matches!(feature, Feature::Style(..)))
+	}
+
+	/// 変数を調べる条件があるかを返す。
+	pub fn needs_style(&self) -> bool {
+		self.has_feature(|feature| matches!(feature, Feature::Style(..)))
 	}
 
 	/// `found` に当たる条件が1つでもあるかを返す。
@@ -184,11 +222,11 @@ impl Media {
 		})
 	}
 
-	/// 現在の画面とホストの名前で成り立つかを返す。
-	pub fn matches(&self, viewport: &Viewport, host: &str) -> bool {
+	/// 今の状態で成り立つかを返す。
+	pub fn matches(&self, facts: Facts<'_>) -> bool {
 		self.0
 			.iter()
-			.any(|query| query.evaluate(viewport, host) == Some(true))
+			.any(|query| query.evaluate(facts) == Some(true))
 	}
 }
 
@@ -225,22 +263,27 @@ impl Condition {
 
 	/// `not A`、`A and B`、`A or B` を読む。`and` と `or` は混ぜられない。
 	fn parse(tokens: &[Tok]) -> Self {
+		Self::combine(tokens, Self::group)
+	}
+
+	/// `not`、`and`、`or` でつないだ条件を読む。`group` は、つなぐ条件の1つを読む。
+	fn combine(tokens: &[Tok], group: fn(&Tok) -> Self) -> Self {
 		if let [word, condition] = tokens
 			&& word.is("not")
 		{
-			return Self::Not(Box::new(Self::group(condition)));
+			return Self::Not(Box::new(group(condition)));
 		}
 
 		let Some((first, rest)) = tokens.split_first() else {
 			return Self::Unknown;
 		};
-		let mut parts = vec![Self::group(first)];
+		let mut parts = vec![group(first)];
 		let is_any = rest.first().is_some_and(|word| word.is("or"));
 		let joiner = if is_any { "or" } else { "and" };
 
 		for pair in rest.chunks(2) {
 			match pair {
-				[word, condition] if word.is(joiner) => parts.push(Self::group(condition)),
+				[word, condition] if word.is(joiner) => parts.push(group(condition)),
 				_ => return Self::Unknown,
 			}
 		}
@@ -264,26 +307,44 @@ impl Condition {
 			(true, Some(_)) => Self::range(args)
 				.or_else(|| Feature::parse(args).map(Self::Feature))
 				.unwrap_or(Self::Unknown),
+			(false, Some(_)) if &**name == "style" => Self::style(args),
 			_ => Self::Unknown,
+		}
+	}
+
+	/// `style(--名前: 値)` の中を読む。条件ごとに括弧で囲めば、`and` などでつなげる。
+	fn style(tokens: &[Tok]) -> Self {
+		let group = |token: &Tok| match token {
+			Tok::Func(name, args) if name.is_empty() => Self::style(args),
+			_ => Self::Unknown,
+		};
+
+		match tokens {
+			[Tok::Ident(name), value @ ..] if name.starts_with("--") => {
+				let value = (!value.is_empty()).then(|| value.to_vec());
+
+				Self::Feature(Feature::Style(name.clone(), value))
+			}
+			tokens => Self::combine(tokens, group),
 		}
 	}
 
 	/// `width >= 600px`、`600px <= width`、`400px < width < 600px` を読む。
 	fn range(tokens: &[Tok]) -> Option<Self> {
-		let (left, rest) = tokens.split_first()?;
-		let (first, rest) = Compare::parse(rest)?;
-		let (middle, rest) = rest.split_first()?;
-
-		if rest.is_empty() {
-			return Feature::size(left, first, middle)
-				.or_else(|| Feature::size(middle, first.flipped(), left))
-				.map(Self::Feature);
-		}
-
-		let (second, rest) = Compare::parse(rest)?;
-		let [right] = rest else {
-			return None;
+		let sign = |tokens: &[Tok]| {
+			tokens
+				.iter()
+				.position(|token| matches!(token, Tok::Delim('<' | '>' | '=')))
 		};
+		let (left, rest) = tokens.split_at(sign(tokens)?);
+		let (first, rest) = Compare::parse(rest)?;
+		let Some(end) = sign(rest) else {
+			return Feature::compare(left, first, rest)
+				.or_else(|| Feature::compare(rest, first.flipped(), left))
+				.map(Self::Feature);
+		};
+		let (middle, rest) = rest.split_at(end);
+		let (second, right) = Compare::parse(rest)?;
 
 		// 2つの記号は同じ向きでなければならない。
 		if first.is_upper()? != second.is_upper()? {
@@ -291,8 +352,8 @@ impl Condition {
 		}
 
 		Some(Self::All(vec![
-			Self::Feature(Feature::size(middle, first.flipped(), left)?),
-			Self::Feature(Feature::size(middle, second, right)?),
+			Self::Feature(Feature::compare(middle, first.flipped(), left)?),
+			Self::Feature(Feature::compare(middle, second, right)?),
 		]))
 	}
 
@@ -318,13 +379,13 @@ impl Condition {
 	}
 
 	/// 成り立つかを返す。読めない条件のために決まらなければ `None`。
-	fn evaluate(&self, viewport: &Viewport, host: &str) -> Option<bool> {
+	fn evaluate(&self, facts: Facts<'_>) -> Option<bool> {
 		// `decisive` が1つでもあれば決まり、なければ、決まらないものが残るかを見る。
 		let combine = |list: &[Self], decisive: bool| {
 			let mut result = Some(!decisive);
 
 			for condition in list {
-				match condition.evaluate(viewport, host) {
+				match condition.evaluate(facts) {
 					Some(value) if value == decisive => return Some(decisive),
 					Some(_) => {}
 					None => result = None,
@@ -336,77 +397,264 @@ impl Condition {
 
 		match self {
 			Self::Unknown => None,
-			Self::Feature(feature) => Some(feature.matches(viewport, host)),
-			Self::Not(inner) => inner.evaluate(viewport, host).map(|value| !value),
+			Self::Feature(feature) => Some(feature.matches(facts)),
+			Self::Not(inner) => inner.evaluate(facts).map(|value| !value),
 			Self::All(list) => combine(list, false),
 			Self::Any(list) => combine(list, true),
 		}
 	}
 }
+
 impl Feature {
 	/// `名前: 値` を読む。`:` は字句にする前に空白へ置き換えてある。
 	fn parse(tokens: &[Tok]) -> Option<Self> {
 		let (name, rest) = tokens.split_first()?;
+		let name = name.ident()?.to_ascii_lowercase();
 		let word = |yes: &str, no: &str| match rest {
 			[token] if token.is(yes) => Some(true),
 			[token] if token.is(no) => Some(false),
 			_ => None,
 		};
+		// どのホストでも結果が同じ条件。値のない書き方は、`none` などの「ない」値でないかを表す。
+		let fixed = |current: &str, others: &[&str], plain: bool| match rest {
+			[] => Some(Self::constant(plain)),
+			[token] if token.is(current) => Some(Self::Always),
+			[token] if others.iter().any(|other| token.is(other)) => Some(Self::Never),
+			_ => None,
+		};
 
-		Some(match &*name.ident()?.to_ascii_lowercase() {
-			"width" | "height" => Self::size(name, Compare::Equal, single(rest)?)?,
-			"min-width" => Self::Width(Compare::AtLeast, pixels(single(rest)?)?),
-			"max-width" => Self::Width(Compare::AtMost, pixels(single(rest)?)?),
-			"min-height" => Self::Height(Compare::AtLeast, pixels(single(rest)?)?),
-			"max-height" => Self::Height(Compare::AtMost, pixels(single(rest)?)?),
+		if let Some(base) = name.strip_prefix("min-") {
+			return Self::measure(base, Compare::AtLeast, rest);
+		}
+
+		if let Some(base) = name.strip_prefix("max-") {
+			return Self::measure(base, Compare::AtMost, rest);
+		}
+
+		if let Some(measured) = Self::measure(&name, Compare::Equal, rest) {
+			return Some(measured);
+		}
+
+		Some(match &*name {
+			// 値のない書き方は、0 でないかを表す。
+			"width" | "inline-size" if rest.is_empty() => Self::Width(Compare::More, 0.0),
+			"height" | "block-size" if rest.is_empty() => Self::Height(Compare::More, 0.0),
+			"aspect-ratio" if rest.is_empty() => Self::Ratio(Compare::More, 0.0),
+			"resolution" if rest.is_empty() => Self::Resolution(Compare::More, 0.0),
 			"platform" => Self::Platform(PlatformQuery::parse(single(rest)?.ident()?)?),
+			"orientation" if rest.is_empty() => Self::Always,
 			"orientation" => Self::Landscape(word("landscape", "portrait")?),
+			"prefers-color-scheme" if rest.is_empty() => Self::Always,
 			"prefers-color-scheme" => Self::Dark(word("dark", "light")?),
 			"prefers-reduced-motion" => {
 				Self::ReducedMotion(rest.is_empty() || word("reduce", "no-preference")?)
+			}
+			"prefers-reduced-transparency" => {
+				Self::ReducedTransparency(rest.is_empty() || word("reduce", "no-preference")?)
 			}
 			"prefers-contrast" => match rest {
 				// OSの設定は上げるか標準かだけなので、下げる条件は成り立たない。
 				[token] if token.is("less") || token.is("custom") => Self::Never,
 				_ => Self::HighContrast(rest.is_empty() || word("more", "no-preference")?),
 			},
+			"hover" | "any-hover" => Self::Hover(rest.is_empty() || word("hover", "none")?),
+			"pointer" | "any-pointer" => match rest {
+				[] => Self::Always,
+				[token] if token.is("none") => Self::Never,
+				_ => Self::Hover(word("fine", "coarse")?),
+			},
+			// 描く色は sRGB の8ビットで、OS が色を置き換えることはない。
+			"color-gamut" => fixed("srgb", &["p3", "rec2020"], true)?,
+			"dynamic-range" | "video-dynamic-range" => fixed("standard", &["high"], true)?,
+			"forced-colors" => fixed("none", &["active"], false)?,
+			"inverted-colors" => fixed("none", &["inverted"], false)?,
+			"prefers-reduced-data" => fixed("no-preference", &["reduce"], false)?,
+			"scripting" => fixed("enabled", &["none", "initial-only"], true)?,
+			"update" => fixed("fast", &["slow", "none"], true)?,
+			"overflow-block" => fixed("scroll", &["none", "paged"], true)?,
+			"overflow-inline" => fixed("scroll", &["none"], true)?,
+			"scan" => fixed("progressive", &["interlace"], true)?,
+			"display-mode" => match rest {
+				[] => Self::Always,
+				// ブラウザのタブで動くのは Web だけで、ほかは独立したアプリになる。
+				[token] if token.is("browser") => Self::Platform(PlatformQuery::Web),
+				[token] if token.is("standalone") => Self::Platform(PlatformQuery::App),
+				[token] if token.is("fullscreen") || token.is("minimal-ui") => Self::Never,
+				_ => return None,
+			},
 			_ => return None,
 		})
 	}
 
-	/// 幅か高さを `value` と比べる条件を作る。
-	fn size(name: &Tok, compare: Compare, value: &Tok) -> Option<Self> {
+	/// 常に同じ結果の条件を作る。
+	fn constant(value: bool) -> Self {
+		if value { Self::Always } else { Self::Never }
+	}
+
+	/// 記号で比べる条件を読む。`name` は、大きさや比の名前1つ。
+	fn compare(name: &[Tok], compare: Compare, value: &[Tok]) -> Option<Self> {
+		Self::measure(&single(name)?.ident()?.to_ascii_lowercase(), compare, value)
+	}
+
+	/// 大きさ、比、解像度などを `value` と比べる条件を作る。
+	fn measure(name: &str, compare: Compare, value: &[Tok]) -> Option<Self> {
+		// 整数の条件は、どのホストでも同じ値になる。
+		let count = |actual: f32| {
+			let value = number(single(value)?)?;
+
+			(value.fract() == 0.0).then(|| Self::constant(compare.matches(actual, value)))
+		};
+
 		match name {
-			name if name.is("width") => Some(Self::Width(compare, pixels(value)?)),
-			name if name.is("height") => Some(Self::Height(compare, pixels(value)?)),
+			"width" | "inline-size" | "device-width" => {
+				Some(Self::Width(compare, pixels(single(value)?)?))
+			}
+			"height" | "block-size" | "device-height" => {
+				Some(Self::Height(compare, pixels(single(value)?)?))
+			}
+			"aspect-ratio" | "device-aspect-ratio" => Some(Self::Ratio(compare, ratio(value)?)),
+			"resolution" => Some(Self::Resolution(compare, resolution(single(value)?)?)),
+			"color" => match value {
+				[] => Some(Self::Always),
+				_ => count(8.0),
+			},
+			"color-index" | "monochrome" | "grid" => match value {
+				[] => Some(Self::Never),
+				_ => count(0.0),
+			},
 			_ => None,
 		}
 	}
 
-	/// 現在の画面とホストの名前で成り立つかを返す。
-	fn matches(&self, viewport: &Viewport, host: &str) -> bool {
-		match *self {
+	/// 今の状態で成り立つかを返す。
+	fn matches(&self, facts: Facts<'_>) -> bool {
+		let Facts { viewport, host, .. } = facts;
+
+		match self {
 			Self::Always => true,
 			Self::Never => false,
 			Self::Platform(query) => query.matches(host),
-			Self::Width(compare, value) => compare.matches(viewport.width, value),
-			Self::Height(compare, value) => compare.matches(viewport.height, value),
-			Self::Landscape(expected) => viewport.is_landscape() == expected,
-			Self::Dark(expected) => (viewport.color_scheme == ColorScheme::Dark) == expected,
-			Self::ReducedMotion(expected) => viewport.reduced_motion == expected,
-			Self::HighContrast(expected) => viewport.high_contrast == expected,
+			Self::Width(compare, value) => compare.matches(viewport.width, *value),
+			Self::Height(compare, value) => compare.matches(viewport.height, *value),
+			// 割り算の誤差を避けるため、幅と、高さから求めた幅を比べる。
+			Self::Ratio(compare, value) => {
+				compare.matches(viewport.width, viewport.height * *value)
+			}
+			Self::Resolution(compare, value) => compare.matches(viewport.scale, *value),
+			Self::Landscape(expected) => viewport.is_landscape() == *expected,
+			Self::Dark(expected) => (viewport.color_scheme == ColorScheme::Dark) == *expected,
+			Self::ReducedMotion(expected) => viewport.reduced_motion == *expected,
+			Self::HighContrast(expected) => viewport.high_contrast == *expected,
+			Self::ReducedTransparency(expected) => viewport.reduced_transparency == *expected,
+			Self::Hover(expected) => {
+				let is_touch = viewport.touch || PlatformQuery::Mobile.matches(host);
+
+				is_touch != *expected
+			}
+			Self::Style(name, value) => {
+				let own = facts.vars.and_then(|vars| vars.get(name));
+
+				match value {
+					Some(value) => own == Some(value),
+					None => own.is_some(),
+				}
+			}
 		}
 	}
 }
 
 /// 条件の中の長さを読む。em と rem は、CSSの仕様どおり初期の文字の大きさを使う。
 fn pixels(value: &Tok) -> Option<f32> {
-	let viewport = Viewport::new(0.0, 0.0, 1.0);
-	let units = Units {
+	units(&Viewport::new(0.0, 0.0, 1.0)).pixels(value)
+}
+
+/// 条件の中の数を読む。
+fn number(value: &Tok) -> Option<f32> {
+	units(&Viewport::new(0.0, 0.0, 1.0)).number(value)
+}
+
+/// 画面に依存しない、条件の中の値の読み方を返す。
+fn units(viewport: &Viewport) -> Units<'_> {
+	Units {
 		font_size: 16.0,
 		root_font_size: 16.0,
-		viewport: &viewport,
+		viewport,
+		query: Size::default(),
+	}
+}
+
+/// `16 / 9` か1つの数を、比にする。
+fn ratio(value: &[Tok]) -> Option<f32> {
+	let (width, height) = match value {
+		[width] => (number(width)?, 1.0),
+		[width, Tok::Delim('/'), height] => (number(width)?, number(height)?),
+		_ => return None,
 	};
 
-	units.pixels(value)
+	(width >= 0.0 && height >= 0.0 && (width > 0.0 || height > 0.0)).then_some(width / height)
+}
+
+/// 解像度を、1 CSS ピクセルあたりの物理ピクセルで読む。
+fn resolution(value: &Tok) -> Option<f32> {
+	match value {
+		Tok::Dim(value, unit) => match &**unit {
+			"dppx" | "x" => Some(*value),
+			"dpi" => Some(value / 96.0),
+			"dpcm" => Some(value * 2.54 / 96.0),
+			_ => None,
+		},
+		token if token.is("infinite") => Some(f32::INFINITY),
+		_ => None,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::super::token::tokenize;
+	use super::*;
+
+	/// 条件が、横 800、縦 600、2倍の画面で成り立つかを返す。読めない条件は `None`。
+	fn matches(condition: &str, host: &str) -> Option<bool> {
+		let viewport = Viewport::new(800.0, 600.0, 2.0);
+		let media = Media::parse(&tokenize(&condition.replace(':', " "))?);
+		let facts = Facts {
+			viewport: &viewport,
+			host,
+			vars: None,
+		};
+
+		(!media.has_unknown()).then(|| media.matches(facts))
+	}
+
+	/// 比、解像度、操作の装置などの条件を、書き方ごとに確認する。
+	#[test]
+	fn media_features_are_evaluated() {
+		for (condition, expected) in [
+			("(aspect-ratio: 4 / 3)", true),
+			("(min-aspect-ratio: 3/2)", false),
+			("(1 < aspect-ratio <= 4/3)", true),
+			("(resolution: 2dppx)", true),
+			("(min-resolution: 200dpi)", false),
+			("(resolution >= 1.5x)", true),
+			("(width)", true),
+			("(color)", true),
+			("(min-color: 8)", true),
+			("(monochrome)", false),
+			("(color-gamut: srgb)", true),
+			("(color-gamut: p3)", false),
+			("(forced-colors: none)", true),
+			("(prefers-reduced-transparency)", false),
+			("(display-mode: standalone)", true),
+			("(scripting: enabled) and (update: fast)", true),
+			("(min-width: calc(20em + 10px))", true),
+		] {
+			assert_eq!(matches(condition, "macos"), Some(expected), "{condition}");
+		}
+
+		assert_eq!(matches("(hover: hover)", "macos"), Some(true));
+		assert_eq!(matches("(hover: hover)", "ios"), Some(false));
+		assert_eq!(matches("(any-pointer: coarse)", "android"), Some(true));
+		assert_eq!(matches("(hover: maybe)", "ios"), None);
+		assert_eq!(matches("(1 < aspect-ratio > 2)", "ios"), None);
+	}
 }

@@ -5,7 +5,6 @@
 
 use std::path::Path;
 
-use crate::css_modules::is_css_module;
 use crate::resolve::{is_css, resolve};
 
 /// `@import` 文 1 つ。
@@ -14,17 +13,136 @@ pub(crate) struct CssImport {
 	pub specifier: String,
 	/// 元のソースでの文の開始位置。
 	pub offset: usize,
-	/// url の後ろに media などの条件がある。
-	pub conditional: bool,
+	/// url の後ろに書いた、layer、supports、media の条件。
+	pub conditions: String,
+}
+
+/// 読み込む CSS を囲む、条件のブロック。外側の `@import` の条件ほど外に置く。
+#[derive(Clone, Default)]
+pub(crate) struct Wrap {
+	open: String,
+	close: String,
+}
+
+impl Wrap {
+	/// 端末だけに当てる条件を作る。
+	pub(crate) fn platform(name: &str) -> Self {
+		Self {
+			open: format!("@media (platform: {name}) {{"),
+			close: "\n}".into(),
+		}
+	}
+
+	/// 条件がないかを返す。
+	pub(crate) fn is_empty(&self) -> bool {
+		self.open.is_empty()
+	}
+
+	/// この条件の内側に、`inner` の条件を重ねる。
+	pub(crate) fn then(&self, inner: &Self) -> Self {
+		Self {
+			open: format!("{}{}", self.open, inner.open),
+			close: format!("{}{}", inner.close, self.close),
+		}
+	}
+
+	/// CSS を条件で囲む。行番号は変えない。
+	pub(crate) fn apply(&self, css: &str) -> String {
+		format!("{}{css}{}", self.open, self.close)
+	}
+
+	/// 同じファイルを違う条件で読み込んだものを区別する id を返す。
+	pub(crate) fn id(&self, file: &str) -> String {
+		match self.is_empty() {
+			true => file.to_owned(),
+			false => format!("{file}?import={:016x}", hash(&self.open)),
+		}
+	}
+}
+
+/// 実行のたびに変わらない短い値を求める (FNV-1a)。
+fn hash(text: &str) -> u64 {
+	text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+		(hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+	})
+}
+
+/// `@import` の条件を、読み込む CSS を囲むブロックに直す。
+///
+/// 書く順は、CSS の決まりどおり、layer、supports、media。
+pub(crate) fn wrap(importer: &str, import: &CssImport) -> Result<Wrap, String> {
+	let mut rest = import.conditions.as_str();
+	let mut wrap = Wrap::default();
+	let mut add = |rule: String| {
+		wrap = Wrap {
+			open: rule,
+			close: "\n}".into(),
+		}
+		.then(&wrap);
+	};
+	let unreadable = || format!("cannot read the @import conditions: {}", import.conditions);
+
+	if let Some(after) = rest.get(5..).filter(|_| starts_with_word(rest, "layer")) {
+		if after.starts_with('(') {
+			let (name, after) = parenthesized(after).ok_or_else(unreadable)?;
+
+			add(format!("@layer {name} {{"));
+			rest = after;
+		} else if after.is_empty() || after.starts_with(char::is_whitespace) {
+			// 名前のないレイヤーは、参照先が読み込む CSS も同じレイヤーに入れるため、名前を付ける。
+			let place = hash(&format!("{importer}:{}", import.offset));
+
+			add(format!("@layer ruvo-import-{place:016x} {{"));
+			rest = after;
+		}
+	}
+
+	rest = rest.trim_start();
+
+	if starts_with_word(rest, "supports(") {
+		let (condition, after) = parenthesized(&rest["supports".len()..]).ok_or_else(unreadable)?;
+		let is_condition = ["(", "not ", "not(", "selector("]
+			.iter()
+			.any(|head| starts_with_word(condition, head));
+
+		add(match is_condition {
+			true => format!("@supports {condition} {{"),
+			false => format!("@supports ({condition}) {{"),
+		});
+		rest = after.trim_start();
+	}
+
+	if !rest.is_empty() {
+		add(format!("@media {rest} {{"));
+	}
+
+	Ok(wrap)
+}
+
+/// 先頭の括弧の中身と、その後ろを返す。
+fn parenthesized(text: &str) -> Option<(&str, &str)> {
+	let mut depth = 0usize;
+
+	for (at, c) in text.char_indices() {
+		match c {
+			'(' => depth += 1,
+			')' => {
+				depth = depth.checked_sub(1)?;
+
+				if depth == 0 {
+					return Some((text[1..at].trim(), &text[at + 1..]));
+				}
+			}
+			_ => {}
+		}
+	}
+
+	None
 }
 
 /// `importer` の `@import` が指す CSS の id。CSS では `./` のない指定も相対パス。
 pub(crate) fn target(root: &Path, importer: &str, import: &CssImport) -> Result<String, String> {
 	let specifier = import.specifier.as_str();
-
-	if import.conditional {
-		return Err("@import with media, layer or supports conditions is not supported".into());
-	}
 
 	if specifier.is_empty() || specifier.contains(':') || specifier.starts_with('/') {
 		return Err(format!(
@@ -45,19 +163,16 @@ pub(crate) fn target(root: &Path, importer: &str, import: &CssImport) -> Result<
 		));
 	}
 
-	if is_css_module(&id) {
-		return Err(format!(
-			"cannot @import the CSS module \"{id}\"; import it from TypeScript"
-		));
-	}
-
 	Ok(id)
 }
 
-/// `source` から `@import` を取り除いた CSS と、取り除いた内容を返す。
-pub(crate) fn extract(source: &str) -> (String, Vec<CssImport>) {
+/// `source` から `@import` を取り除いた CSS と、取り除いた内容、`@import` より前に書いた
+/// レイヤーの順番の指定を返す。
+pub(crate) fn extract(source: &str) -> (String, Vec<CssImport>, String) {
 	let mut css = String::with_capacity(source.len());
 	let mut imports = Vec::new();
+	let mut layers = String::new();
+	let mut waiting = String::new();
 	let (mut copied, mut at) = (0, 0);
 
 	loop {
@@ -81,18 +196,22 @@ pub(crate) fn extract(source: &str) -> (String, Vec<CssImport>) {
 			imports.push(CssImport {
 				specifier,
 				offset: at,
-				conditional: !after.trim().is_empty(),
+				conditions: after.trim().to_owned(),
 			});
+			// 読み込む CSS より先にレイヤーの順番を決めるため、import 元より前へ送る。
+			layers.push_str(&std::mem::take(&mut waiting));
 			css.push_str(&source[copied..at]);
 			css.extend(rest[..end].matches('\n'));
 			copied = at + end;
+		} else if starts_with_word(rest, "@layer") {
+			waiting.push_str(&rest[..end]);
 		}
 
 		at += end;
 	}
 
 	css.push_str(&source[copied..]);
-	(css, imports)
+	(css, imports, layers)
 }
 
 /// 大文字小文字を区別せず、`word` で始まるかを調べる。

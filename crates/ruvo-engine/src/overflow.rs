@@ -3,10 +3,11 @@
 //! 配置が終わった後に木を一度たどる。変形は配置に影響しないが、はみ出しには影響するので、
 //! 配置し直さなかったときも調べ直す。決め方は docs/decisions/scroll-range.md。
 
-use ruvo_platform::{NodeId, Point, Rect, Transform};
+use ruvo_platform::{NodeId, Point, Projection, Rect};
 
 use crate::containing::Basis;
 use crate::css::style::{Direction, Display, Style, Wrap};
+use crate::paint::depth::projection;
 use crate::tree::{Node, Tree};
 
 /// 四角形を囲む範囲。
@@ -114,24 +115,15 @@ impl Bounds {
 	}
 
 	/// 変形した後の形を囲む範囲を返す。
-	fn transform(self, matrix: &Transform) -> Self {
-		let corners = [
-			(self.left, self.top),
-			(self.right, self.top),
-			(self.left, self.bottom),
-			(self.right, self.bottom),
-		];
-		let points = corners.map(|(x, y)| matrix.apply(Point { x, y }));
-		let at = |point: Point| Self {
-			left: point.x,
-			top: point.y,
-			right: point.x,
-			bottom: point.y,
-		};
+	fn transform(self, matrix: &Projection) -> Self {
+		let rect = Rect::new(
+			self.left,
+			self.top,
+			self.right - self.left,
+			self.bottom - self.top,
+		);
 
-		(points.into_iter().map(at))
-			.reduce(Self::union)
-			.unwrap_or(self)
+		matrix.bounds(rect).map_or(self, Self::new)
 	}
 }
 
@@ -248,7 +240,7 @@ impl Search<'_> {
 		let whole = shown.map_or(Bounds::new(frame), |shown| shown.union(Bounds::new(frame)));
 
 		match style.paint.has_transform() {
-			true => whole.transform(&style.paint.transform_matrix(frame.width, frame.height)),
+			true => whole.transform(&projection(self.tree, id)),
 			false => whole,
 		}
 	}

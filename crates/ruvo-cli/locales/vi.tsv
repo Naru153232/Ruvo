@@ -333,7 +333,7 @@ A leading #! line is not supported. Remove it	Không hỗ trợ dòng #! ở đ�
 for await at the module top level is not supported. Put it inside an async function	Không hỗ trợ for await ở cấp cao nhất của module. Hãy đặt vào hàm async
 Decorators are not supported	Không hỗ trợ decorator
 The entry must be a .ts / .tsx / .js / .jsx file	Điểm vào phải là tệp .ts / .tsx / .js / .jsx
-@import cannot be used in platform-specific CSS	Không dùng được @import trong CSS riêng cho nền tảng
+cannot read the @import conditions: {}	Không đọc được điều kiện của @import: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	Tên tệp mã native phải gồm chữ và số dùng được làm tên class, tối đa {} ký tự
 There are two {}. Give functions called from TS different names	Có hai {}. Hãy đặt tên khác nhau cho các hàm được gọi từ TS
 Make the number of arguments of {} match the implementations in other languages	Hãy để số đối số của {} khớp với phần triển khai ở ngôn ngữ khác
@@ -514,6 +514,7 @@ A gradient needs 2 to {} colors	Gradient cần từ 2 đến {} màu
 Gradient offsets must ascend from 0 to 1	Các offset của gradient phải tăng dần từ 0 đến 1
 Cannot read the color: {}	Không đọc được màu: {}
 Unsupported condition: @media {}	Điều kiện không được hỗ trợ: @media {}
+Cannot read a name: @layer {}	Không đọc được tên: @layer {}
 Unsupported condition, cannot read: @supports {}	Điều kiện không được hỗ trợ, không đọc được: @supports {}
 Unsupported condition: @container {}	Điều kiện không được hỗ trợ: @container {}
 Unsupported rule: @{}	Quy tắc không được hỗ trợ: @{}

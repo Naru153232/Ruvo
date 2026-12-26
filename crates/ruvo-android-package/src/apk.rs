@@ -32,10 +32,16 @@ pub struct AppFeatures {
 	pub video: bool,
 	/// アプリのソースに書かれた Java と Kotlin の呼び出し。
 	pub native: bool,
+	/// `ruvo/photos` の写真の選択と保存。
+	pub photos: bool,
 	/// センサーと端末の状態 (ruvo/motion と ruvo/system)。
 	pub device: bool,
 	/// バックグラウンドの予約 (ruvo/background-tasks)。
 	pub background: bool,
+	/// 連絡先 (ruvo/contacts)。
+	pub contacts: bool,
+	/// カレンダーの予定 (ruvo/calendar)。
+	pub calendar: bool,
 }
 
 /// 通信などの窓口を作る Java のメソッドを返し、選んだ実装だけを javac に渡す。
@@ -86,6 +92,12 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			"view, activity, handler",
 		),
 		(
+			"photos",
+			features.photos,
+			"Photos",
+			"view, activity, handler",
+		),
+		(
 			"device",
 			features.device,
 			"DeviceEvents",
@@ -95,6 +107,18 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			"background",
 			features.background,
 			"BackgroundJobs.Screen",
+			"view, activity, handler",
+		),
+		(
+			"contacts",
+			features.contacts,
+			"Contacts",
+			"view, activity, handler",
+		),
+		(
+			"calendar",
+			features.calendar,
+			"CalendarEvents",
 			"view, activity, handler",
 		),
 	]
@@ -122,6 +146,17 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 		)
 	})
 	.collect()
+}
+
+/// 連絡先とカレンダーの窓口が共有する土台。どちらかを使うときに一度だけ javac に渡す。
+fn permission_service(sources: &Path, features: AppFeatures, files: &mut Vec<PathBuf>) {
+	if features.contacts || features.calendar {
+		files.push(
+			sources
+				.with_file_name("services")
+				.join("PermissionService.java"),
+		);
+	}
 }
 
 /// APK に入れる共有ライブラリ。
@@ -313,8 +348,11 @@ impl AndroidSdk {
 					audio: true,
 					video: true,
 					native: true,
+					photos: true,
 					device: true,
 					background: true,
+					contacts: true,
+					calendar: true,
 				},
 				work,
 				&contents,
@@ -448,6 +486,8 @@ impl AndroidSdk {
 			"null"
 		};
 		let services = service_factories(sources, features, &mut files);
+
+		permission_service(sources, features, &mut files);
 		let media = if features.audio || features.video {
 			files.push(sources.with_file_name("media").join("MediaPlayback.java"));
 			"new MediaPlayback(view, activity, handler)"

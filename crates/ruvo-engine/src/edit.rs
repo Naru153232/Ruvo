@@ -105,6 +105,8 @@ pub fn paragraph(text: &str, style: &Style, wrap: bool) -> Paragraph {
 		wrap,
 		ellipsis: false,
 		max_lines: None,
+		tabs: style.text.tabs(),
+		boxes: Vec::new(),
 	}
 }
 

@@ -4198,6 +4198,8 @@ name = "ruvo-desktop"
 version = "0.1.14"
 dependencies = [
  "accesskit",
+ "base64 0.22.1",
+ "image",
  "libloading",
  "notify-rust",
  "rfd",
@@ -4213,6 +4215,7 @@ dependencies = [
  "ruvo-websocket",
  "serde_json",
  "ureq",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4538,6 +4541,7 @@ version = "0.1.14"
 dependencies = [
  "parley",
  "ruvo-platform",
+ "unicode-linebreak",
 ]
 
 [[package]]

@@ -315,12 +315,15 @@ fn counter_styles_match_the_sample() {
 	assert_eq!(button.layout.width, Some(Length::px(64.0)));
 	assert_eq!(button.layout.height, Some(Length::px(56.0)));
 	assert_eq!(button.paint.background.to_rgba8(), rgb(&count));
-	assert_eq!(button.paint.radius, [Length::px(16.0); 4]);
+	assert_eq!(button.paint.radius, [[Length::px(16.0); 2]; 4]);
 	assert!(button.paint.transform.is_empty());
 	assert_eq!(button.motion.transitions[0].timing.duration, 150.0);
 	let pressed = compute(CSS, &one("button.button._pressed"));
 
-	assert_eq!(pressed.paint.transform, [TransformOp::Scale(0.95, 0.95)]);
+	assert_eq!(
+		pressed.paint.transform,
+		[TransformOp::Scale(0.95, 0.95, 1.0)]
+	);
 	let reset = compute(CSS, &one("button.reset-button._pressed"));
 
 	assert_eq!(reset.paint.opacity, 0.7);

@@ -94,6 +94,9 @@ pub struct Window {
 	/// 画面に重ねている、アプリの UI 部品。
 	#[cfg(feature = "native")]
 	pub views: RefCell<super::views::Views>,
+	/// 音声と動画の再生。Engine を作るときに用意する。
+	#[cfg(feature = "media")]
+	pub media: OnceCell<Rc<super::video::Players>>,
 	/// タスクバーが作り直されたことを知らせるメッセージの番号。登録できなければ0になる。
 	taskbar: u32,
 	/// 閉じるボタンで終了せず、通知領域に残るか。
@@ -134,6 +137,8 @@ impl Window {
 			tray: RefCell::default(),
 			#[cfg(feature = "native")]
 			views: RefCell::default(),
+			#[cfg(feature = "media")]
+			media: OnceCell::new(),
 			// SAFETY: 終わりの印のある固定の名前を渡すだけで、OS は番号を返す。
 			taskbar: unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) },
 			keep_running: Cell::new(false),
@@ -363,6 +368,8 @@ impl Window {
 			WM_GETOBJECT => return self.get_object(wparam, lparam),
 			WM_ACCESSIBILITY => self.perform_accessibility(),
 			WM_NATIVE => self.perform_native(),
+			#[cfg(feature = "media")]
+			super::video_notify::WM_MEDIA => self.receive_media(),
 			WM_TRAY => self.tray_message(lparam),
 			_ if self.taskbar != 0 && message == self.taskbar => self.restore_tray(),
 			WM_DWMCOLORIZATIONCOLORCHANGED => {

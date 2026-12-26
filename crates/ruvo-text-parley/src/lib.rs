@@ -5,6 +5,7 @@
 //! フォントは、名前で選べるほか、OSのフォントにない文字を表示する候補にもなる。
 
 use ruvo_platform::msg;
+mod inline;
 mod result;
 
 use std::borrow::Cow;
@@ -14,14 +15,13 @@ use std::rc::Rc;
 use parley::fontique::{Blob, Script};
 use parley::{
 	Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, GenericFamily,
-	Language, Layout, LayoutContext, LineHeight, TextStyle as ParleyStyle, TextWrapMode,
+	Language, LayoutContext, LineHeight, StyleRunBuilder, TextStyle as ParleyStyle, TextWrapMode,
 	WhiteSpaceCollapse,
 };
-use ruvo_platform::{
-	Color, Paragraph, Span, TextAlign, TextLayout, TextStyle, TextSystem, tab_end,
-};
+use ruvo_platform::{Color, Paragraph, Span, TextAlign, TextLayout, TextStyle, TextSystem};
 
-use result::{Cut, ELLIPSIS, ParleyLayout, advances, visible_end};
+use inline::{Inserts, Mark, insert, marks, vertical_align};
+use result::{Arranged, Cut, ELLIPSIS, ParleyLayout, visible_end};
 
 /// 折り返しとタブの幅は互いに影響するので、決まるまで配置し直す。その回数の上限。
 const MAX_TAB_PASSES: usize = 8;
@@ -74,84 +74,144 @@ impl ParleyText {
 	/// 段落を字形にする。行にはまだ分けない。
 	///
 	/// タブは空白の字形にし、`tabs` にある幅を後ろに足す。足りない分は 0 とみなす。
-	fn shape(&mut self, paragraph: &Paragraph, tabs: &[f32]) -> Layout<Color> {
-		let text: String = paragraph.spans.iter().map(|span| &*span.text).collect();
+	fn shape(&mut self, paragraph: &Paragraph, tabs: &[f32]) -> Arranged {
+		let source: String = paragraph.spans.iter().map(|span| &*span.text).collect();
+		let marks = marks(paragraph, &source);
+		let mut marks = marks.iter().peekable();
 		let mut tabs = tabs.iter().copied();
-		let language = self.language_of(&text);
+		let language = self.language_of(&source);
 		let mut builder = self.context.style_run_builder(&mut self.fonts, 1.0, false);
+		let mut text = String::with_capacity(source.len());
+		let mut inserts = Inserts::default();
+		let mut spacers = Vec::new();
+		// 書式の番号ごとの、直接囲む文中の要素。
+		let mut owners = Vec::new();
+		let mut lines = Vec::new();
+		let mut box_styles = Vec::with_capacity(paragraph.boxes.len());
+
+		// 最初の書式は、行の最小の高さを決める。
+		if !paragraph.boxes.is_empty() {
+			builder.push_style(
+				parley_style(base_style(paragraph), language, paragraph.wrap),
+				None,
+			);
+			owners.push(None);
+		}
+
+		for (index, item) in paragraph.boxes.iter().enumerate() {
+			let style = ParleyStyle {
+				vertical_align: vertical_align(item.align),
+				..parley_style(&item.style, language, paragraph.wrap)
+			};
+			let parent = item.parent.map(|parent| box_styles[parent]);
+
+			box_styles.push(builder.push_style(style, parent));
+			owners.push(Some(index));
+		}
+
 		let mut start = 0;
 
 		for span in &paragraph.spans {
-			let style = &span.style;
-			let base = ParleyStyle {
-				font_family: FontFamily::Source(Cow::Borrowed(&style.family)),
-				font_size: style.size,
-				font_style: match style.italic {
-					true => FontStyle::Italic,
-					false => FontStyle::Normal,
-				},
-				font_weight: FontWeight::new(style.weight.into()),
-				locale: language,
-				brush: style.color,
-				has_underline: style.underline,
-				has_strikethrough: style.strikethrough,
-				line_height: match style.line_height {
-					Some(height) => LineHeight::Absolute(height),
-					None => LineHeight::NORMAL,
-				},
-				letter_spacing: style.letter_spacing,
-				text_wrap_mode: match paragraph.wrap {
-					true => TextWrapMode::Wrap,
-					false => TextWrapMode::NoWrap,
-				},
-				// 空白はEngineがまとめている。
-				white_space_collapse: WhiteSpaceCollapse::Preserve,
-				..ParleyStyle::default()
-			};
-			let index = builder.push_style(base.clone(), None);
+			let base = parley_style(&span.style, language, paragraph.wrap);
+			let end = start + span.text.len();
+			let owner = innermost(paragraph, start..end);
+			let parent = owner.map(|owner| box_styles[owner]);
+
+			while let Some((at, marks)) = marks.next_if(|(at, _)| *at <= start) {
+				let from = text.len();
+
+				insert(&mut text, *at, marks, &mut inserts, &mut spacers);
+				spaced(
+					&mut builder,
+					&mut owners,
+					(from..text.len(), marks),
+					paragraph,
+					&box_styles,
+					language,
+				);
+			}
+
+			let index = builder.push_style(base.clone(), parent);
+
+			owners.push(owner);
+			lines.resize(owners.len() - 1, Vec::new());
+			lines.push(span.style.decorations.clone());
 
 			for part in span.text.split_inclusive('\t') {
-				let end = start + part.len();
-				let words_end = end - usize::from(part.ends_with('\t'));
+				let words = part.strip_suffix('\t').unwrap_or(part);
+				let from = text.len();
 
-				if start < words_end || part.is_empty() {
-					builder.push_style_run(index, start..words_end);
+				text.push_str(words);
+
+				if !words.is_empty() || part.is_empty() {
+					builder.push_style_run(index, from..text.len());
 				}
 
-				if words_end < end {
+				if words.len() < part.len() {
 					let tab = ParleyStyle {
 						word_spacing: tabs.next().unwrap_or(0.0),
 						..base.clone()
 					};
-					let index = builder.push_style(tab, None);
+					let index = builder.push_style(tab, parent);
+					let from = text.len();
 
-					builder.push_style_run(index, words_end..end);
+					owners.push(owner);
+					lines.push(span.style.decorations.clone());
+					text.push(' ');
+					builder.push_style_run(index, from..text.len());
 				}
-
-				start = end;
 			}
+
+			start = end;
 		}
 
-		builder.build(text.replace('\t', " "))
+		for (at, marks) in marks {
+			let from = text.len();
+
+			insert(&mut text, *at, marks, &mut inserts, &mut spacers);
+			spaced(
+				&mut builder,
+				&mut owners,
+				(from..text.len(), marks),
+				paragraph,
+				&box_styles,
+				language,
+			);
+		}
+
+		lines.resize(owners.len(), Vec::new());
+
+		for spacer in spacers {
+			builder.push_inline_box(spacer);
+		}
+
+		Arranged {
+			layout: builder.build(text),
+			inserts,
+			owners,
+			lines,
+			boxes: paragraph.boxes.clone(),
+		}
 	}
 
 	/// 段落を字形にし、行の中の位置に合わせてタブの幅を決める。
-	fn shape_with_tabs(&mut self, paragraph: &Paragraph, width: Option<f32>) -> Layout<Color> {
-		let mut layout = self.shape(paragraph, &[]);
+	fn shape_with_tabs(&mut self, paragraph: &Paragraph, width: Option<f32>) -> Arranged {
+		let mut arranged = self.shape(paragraph, &[]);
 		let offsets = tab_offsets(paragraph);
 		let Some(first) = paragraph.spans.first().filter(|_| !offsets.is_empty()) else {
-			return layout;
+			return arranged;
 		};
-		let mut space = paragraph.clone();
-
-		space.spans = vec![Span {
-			text: " ".to_owned(),
-			style: first.style.clone(),
-		}];
-		let mut blank = self.shape(&space, &[]);
+		let style = paragraph
+			.tabs
+			.style
+			.as_ref()
+			.unwrap_or(&first.style)
+			.clone();
+		let letter_spacing = style.letter_spacing;
+		let space = alone(paragraph, " ", style);
+		let mut blank = self.shape(&space, &[]).layout;
 
 		blank.break_all_lines(None);
-		let letter_spacing = first.style.letter_spacing;
 		let space = blank.full_width() - letter_spacing;
 		let mut tabs = vec![0.0; offsets.len()];
 		// 折り返さなければ、行の分け方はタブの幅で変わらない。
@@ -161,9 +221,9 @@ impl ParleyText {
 		};
 
 		for _ in 0..passes {
-			layout.break_all_lines(width);
-			let next = tab_widths(&layout, &offsets, &tabs, |position| {
-				tab_end(position, space, letter_spacing)
+			arranged.layout.break_all_lines(width);
+			let next = tab_widths(&arranged, &offsets, &tabs, |position| {
+				(paragraph.tabs.size).end(position, space, letter_spacing)
 			});
 			let is_settled = (next.iter().zip(&tabs)).all(|(new, old)| (new - old).abs() < 0.01);
 
@@ -172,17 +232,18 @@ impl ParleyText {
 			}
 
 			tabs = next;
-			layout = self.shape(paragraph, &tabs);
+			arranged = self.shape(paragraph, &tabs);
 		}
 
-		layout
+		arranged
 	}
 
 	/// 行に分けて揃える。
-	fn arrange(&mut self, paragraph: &Paragraph, max_width: Option<f32>) -> Layout<Color> {
+	fn arrange(&mut self, paragraph: &Paragraph, max_width: Option<f32>) -> Arranged {
 		// 幅の計算の誤差で、収まるはずの行が折り返すのを防ぐ。
 		let width = max_width.map(|width| width + 0.01);
-		let mut layout = self.shape_with_tabs(paragraph, width);
+		let mut arranged = self.shape_with_tabs(paragraph, width);
+		let layout = &mut arranged.layout;
 		let alignment = match paragraph.align {
 			TextAlign::Start => Alignment::Start,
 			TextAlign::Center => Alignment::Center,
@@ -193,27 +254,36 @@ impl ParleyText {
 		// Parley は改行位置を決めるときに、その時点の行揃えを反映する。
 		layout.set_alignment(alignment, AlignmentOptions::default());
 		layout.break_all_lines(width);
-		layout
+		arranged
 	}
 
 	/// `lines` 行より後を切り、`ellipsis` なら最後の行の末尾を「…」にする。
 	fn clamp(
 		&mut self,
 		paragraph: &Paragraph,
-		full: &Layout<Color>,
+		full: &Arranged,
 		lines: usize,
 		max_width: Option<f32>,
 	) -> (Paragraph, Vec<Cut>) {
 		let text: String = paragraph.spans.iter().map(|span| &*span.text).collect();
 		let mut result = paragraph.clone();
-		let Some(line) = full.get(lines.saturating_sub(1)) else {
+		let Some(line) = full.layout.get(lines.saturating_sub(1)) else {
 			return (result, Vec::new());
 		};
-		let range = line.text_range();
+		let range = full.range(&line);
 		let line_end = visible_end(&text, range.clone());
 
 		if !paragraph.ellipsis {
 			result.spans = slice(paragraph, 0..line_end);
+			result.boxes.iter_mut().for_each(|item| {
+				// 切った先の余白は、行に残さない。
+				if item.range.end > line_end {
+					item.after = 0.0;
+				}
+
+				item.range.start = item.range.start.min(line_end);
+				item.range.end = item.range.end.min(line_end);
+			});
 
 			// 空の段落にも、1行の高さと書式を残す。
 			if result.spans.is_empty() {
@@ -224,18 +294,13 @@ impl ParleyText {
 			return (result, Vec::new());
 		}
 
-		let mut mark = paragraph.clone();
-
-		mark.spans = vec![Span {
-			text: ELLIPSIS.to_owned(),
-			style: style_before(paragraph, line_end),
-		}];
+		let mark = alone(paragraph, ELLIPSIS, style_before(paragraph, line_end));
 		let width = max_width.unwrap_or(f32::INFINITY);
-		let room = (width - self.arrange(&mark, None).width()).max(0.0);
+		let room = (width - self.arrange(&mark, None).layout.width()).max(0.0);
 		let mut used = 0.0;
 		let mut end = line_end;
 
-		for (start, advance) in advances(&line) {
+		for (start, advance) in full.advances(&line) {
 			used += advance;
 
 			if used > room && start < line_end {
@@ -249,19 +314,19 @@ impl ParleyText {
 		result.spans = slice(paragraph, 0..end);
 		result.spans.extend(mark.spans);
 
-		(
-			result,
-			vec![Cut {
-				hidden: end..text.len(),
-			}],
-		)
+		let cuts = vec![Cut {
+			hidden: end..text.len(),
+		}];
+
+		cut_boxes(&mut result, &cuts);
+		(result, cuts)
 	}
 
 	/// 収まらない行の末尾を「…」に置き換え、隠した範囲と共に返す。
 	fn truncate(
 		&mut self,
 		paragraph: &Paragraph,
-		full: &Layout<Color>,
+		full: &Arranged,
 		width: f32,
 	) -> (Paragraph, Vec<Cut>) {
 		let text: String = paragraph.spans.iter().map(|span| &*span.text).collect();
@@ -271,9 +336,9 @@ impl ParleyText {
 
 		result.spans.clear();
 
-		for line in full.lines() {
+		for line in full.layout.lines() {
 			let metrics = line.metrics();
-			let range = line.text_range();
+			let range = full.range(&line);
 			let line_end = visible_end(&text, range.clone());
 
 			if metrics.advance - metrics.hanging_advance <= width + 0.01 || line_end == range.start
@@ -281,17 +346,12 @@ impl ParleyText {
 				continue;
 			}
 
-			let mut mark = paragraph.clone();
-
-			mark.spans = vec![Span {
-				text: ELLIPSIS.to_owned(),
-				style: style_before(paragraph, line_end),
-			}];
-			let room = (width - self.arrange(&mark, None).width()).max(0.0);
+			let mark = alone(paragraph, ELLIPSIS, style_before(paragraph, line_end));
+			let room = (width - self.arrange(&mark, None).layout.width()).max(0.0);
 			let mut used = 0.0;
 			let mut end = range.start;
 
-			for (start, advance) in advances(&line) {
+			for (start, advance) in full.advances(&line) {
 				end = start;
 				used += advance;
 
@@ -309,7 +369,113 @@ impl ParleyText {
 		}
 
 		result.spans.extend(slice(paragraph, copied..text.len()));
+		cut_boxes(&mut result, &cuts);
 		(result, cuts)
+	}
+}
+
+/// 書式を Parley の値にする。飾り線は、配置の後に別に描く。
+fn parley_style(
+	style: &TextStyle,
+	language: Option<Language>,
+	wrap: bool,
+) -> ParleyStyle<'_, 'static, Color> {
+	ParleyStyle {
+		font_family: FontFamily::Source(Cow::Borrowed(&style.family)),
+		font_size: style.size,
+		font_style: match style.italic {
+			true => FontStyle::Italic,
+			false => FontStyle::Normal,
+		},
+		font_weight: FontWeight::new(style.weight.into()),
+		locale: language,
+		brush: style.color,
+		line_height: match style.line_height {
+			Some(height) => LineHeight::Absolute(height),
+			None => LineHeight::NORMAL,
+		},
+		letter_spacing: style.letter_spacing,
+		text_wrap_mode: match wrap {
+			true => TextWrapMode::Wrap,
+			false => TextWrapMode::NoWrap,
+		},
+		// 空白はEngineがまとめている。
+		white_space_collapse: WhiteSpaceCollapse::Preserve,
+		..ParleyStyle::default()
+	}
+}
+
+/// 挟んだ文字のそれぞれに、囲む要素の書式を付ける。字間は足さない。
+fn spaced(
+	builder: &mut StyleRunBuilder<'_, Color>,
+	owners: &mut Vec<Option<usize>>,
+	(range, marks): (Range<usize>, &[Mark]),
+	paragraph: &Paragraph,
+	box_styles: &[u16],
+	language: Option<Language>,
+) {
+	let mut start = range.start;
+
+	for mark in marks {
+		let (owner, len) = match mark {
+			Mark::Joiner => (None, inline::JOINER.len_utf8()),
+			Mark::Spacer { index, .. } => (Some(*index), inline::SPACER.len_utf8()),
+		};
+		let style = match owner {
+			Some(owner) => &paragraph.boxes[owner].style,
+			None => base_style(paragraph),
+		};
+		let style = ParleyStyle {
+			letter_spacing: 0.0,
+			..parley_style(style, language, paragraph.wrap)
+		};
+		let index = builder.push_style(style, owner.map(|owner| box_styles[owner]));
+
+		owners.push(owner);
+		builder.push_style_run(index, start..start + len);
+		start += len;
+	}
+}
+
+/// 段落そのものの書式を返す。文中の要素のある段落には、必ずスパンがある。
+fn base_style(paragraph: &Paragraph) -> &TextStyle {
+	(paragraph.tabs.style.as_ref()).unwrap_or(&paragraph.spans[0].style)
+}
+
+/// 範囲を囲む、最も内側の文中の要素を返す。
+fn innermost(paragraph: &Paragraph, range: Range<usize>) -> Option<usize> {
+	(paragraph.boxes.iter()).rposition(|item| {
+		item.range.start <= range.start && range.end <= item.range.end && !item.range.is_empty()
+	})
+}
+
+/// 同じ設定で、1つの文字列だけの段落を作る。
+fn alone(paragraph: &Paragraph, text: &str, style: TextStyle) -> Paragraph {
+	Paragraph {
+		spans: vec![Span {
+			text: text.to_owned(),
+			style,
+		}],
+		boxes: Vec::new(),
+		..paragraph.clone()
+	}
+}
+
+/// 省略した文字列に、文中の要素の範囲を合わせる。終わりを隠した要素は、省略記号まで囲む。
+fn cut_boxes(paragraph: &mut Paragraph, cuts: &[Cut]) {
+	for item in &mut paragraph.boxes {
+		let is_hidden = |at: usize| (cuts.iter()).any(|cut| cut.hidden.contains(&at));
+
+		// 始まりを隠した要素は、残った部分にも余白を付けない。
+		if is_hidden(item.range.start) {
+			item.before = 0.0;
+		}
+
+		if is_hidden(item.range.end - usize::from(item.range.end > 0)) {
+			item.after = 0.0;
+		}
+
+		item.range = result::shown(cuts, item.range.start)..result::shown(cuts, item.range.end);
 	}
 }
 
@@ -330,17 +496,17 @@ fn tab_offsets(paragraph: &Paragraph) -> Vec<usize> {
 ///
 /// `current` は、今の配置で足してある幅。`tab_end` は、行の中の位置からタブの終わりを返す。
 fn tab_widths(
-	layout: &Layout<Color>,
+	arranged: &Arranged,
 	offsets: &[usize],
 	current: &[f32],
 	tab_end: impl Fn(f32) -> f32,
 ) -> Vec<f32> {
 	let mut widths = current.to_vec();
 
-	for line in layout.lines() {
+	for line in arranged.layout.lines() {
 		let mut position = 0.0;
 
-		for (start, advance) in advances(&line) {
+		for (start, advance) in arranged.advances(&line) {
 			let Ok(index) = offsets.binary_search(&start) else {
 				position += advance;
 				continue;
@@ -392,25 +558,25 @@ fn style_before(paragraph: &Paragraph, offset: usize) -> TextStyle {
 impl TextSystem for ParleyText {
 	/// 段落を配置する。
 	fn layout(&mut self, paragraph: &Paragraph, max_width: Option<f32>) -> Rc<dyn TextLayout> {
-		let layout = self.arrange(paragraph, max_width);
+		let arranged = self.arrange(paragraph, max_width);
 
 		if let Some(lines) = paragraph.max_lines.map(|lines| lines as usize)
-			&& layout.len() > lines
+			&& arranged.layout.len() > lines
 		{
-			let (shorter, cuts) = self.clamp(paragraph, &layout, lines, max_width);
+			let (shorter, cuts) = self.clamp(paragraph, &arranged, lines, max_width);
 
 			return Rc::new(ParleyLayout::new(self.arrange(&shorter, max_width), cuts));
 		}
 
 		if let Some(width) = max_width.filter(|_| paragraph.ellipsis)
-			&& layout.width() > width + 0.01
+			&& arranged.layout.width() > width + 0.01
 		{
-			let (shorter, cuts) = self.truncate(paragraph, &layout, width);
+			let (shorter, cuts) = self.truncate(paragraph, &arranged, width);
 
 			return Rc::new(ParleyLayout::new(self.arrange(&shorter, max_width), cuts));
 		}
 
-		Rc::new(ParleyLayout::new(layout, Vec::new()))
+		Rc::new(ParleyLayout::new(arranged, Vec::new()))
 	}
 
 	/// フォントを足し、書体の名前を返す。

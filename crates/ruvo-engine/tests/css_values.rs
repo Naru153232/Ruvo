@@ -2,12 +2,15 @@
 
 use std::rc::Rc;
 
+use ruvo_engine::css::background::{
+	Attachment, BackgroundImage, BackgroundSize, BoxArea, Gradient, Repeat,
+};
 use ruvo_engine::css::cascade::StyleSet;
 use ruvo_engine::css::selector::{Element, State};
 use ruvo_engine::css::sheet::{Declaration, is_supported, parse_inline, parse_sheet};
-use ruvo_engine::css::style::{Easing, Jump, Outline, Style};
+use ruvo_engine::css::style::{Easing, Jump, Outline, PaintStyle, Style};
 use ruvo_engine::css::value::Length;
-use ruvo_platform::{Color, Viewport};
+use ruvo_platform::{Color, LinePlace, LineShape, TabSize, Viewport};
 
 /// 根の `view.app` と、その中の `view.a` だけの木。番号は0が根。
 #[derive(Clone, Copy)]
@@ -250,7 +253,11 @@ fn every_property_can_be_unset() {
 		("color", "red"),
 		("font-weight", "bold"),
 		("line-height", "2"),
-		("text-decoration", "underline"),
+		("text-decoration", "underline wavy red 2px"),
+		("text-decoration-line", "overline"),
+		("text-underline-offset", "3px"),
+		("tab-size", "4"),
+		("user-select", "none"),
 		("visibility", "hidden"),
 	] {
 		assert_ne!(
@@ -333,13 +340,21 @@ fn media_conditions_follow_the_standard() {
 	}
 }
 
+/// 最初の背景のグラデーションを取り出す。
+fn first_gradient(paint: &PaintStyle) -> Rc<Gradient> {
+	match &paint.backgrounds.as_ref().unwrap().images[0] {
+		BackgroundImage::Gradient(gradient) => gradient.clone(),
+		other => panic!("グラデーションでない: {other:?}"),
+	}
+}
+
 /// 範囲の外の位置が、詰められずに、範囲の端での色として残ることを確認する。
 #[test]
 fn gradient_stops_may_be_outside_the_box() {
 	let stops = |css: &str| {
-		let gradient = style(&format!("background: {css}")).paint.gradient.unwrap();
+		let paint = style(&format!("background: {css}")).paint;
 
-		(gradient.stops.into_iter())
+		(first_gradient(&paint).stops_at(100.0, 1.0).into_iter())
 			.map(|(at, color)| (at, color.to_rgba8()))
 			.collect::<Vec<_>>()
 	};
@@ -441,7 +456,8 @@ fn extreme_lengths_are_limited() {
 	for scale in ["1e38", "1e38%"] {
 		let matrix = style(&format!("scale: {scale}"))
 			.paint
-			.transform_matrix(1e7, 1e7);
+			.flat_matrix(1e7, 1e7)
+			.unwrap();
 
 		assert!(matrix.0.iter().all(|value| value.is_finite()), "{scale}");
 	}
@@ -451,11 +467,9 @@ fn extreme_lengths_are_limited() {
 #[test]
 fn modern_colors_mix_gradients_in_oklab() {
 	let middle = |css: &str| {
-		let gradient = style(&format!("background: linear-gradient({css})"))
-			.paint
-			.gradient
-			.unwrap();
-		let stop = (gradient.stops.iter()).find(|(at, _)| (at - 0.5).abs() < 1e-4);
+		let paint = style(&format!("background: linear-gradient({css})")).paint;
+		let stops = first_gradient(&paint).stops_at(100.0, 1.0);
+		let stop = (stops.iter()).find(|(at, _)| (at - 0.5).abs() < 1e-4);
 
 		stop.map(|(_, color)| color.to_rgba8())
 	};
@@ -470,4 +484,211 @@ fn modern_colors_mix_gradients_in_oklab() {
 		"{r} {g} {b}"
 	);
 	assert_eq!(a, 255);
+}
+
+/// `@layer` の順番が、詳細度や書いた順より先に効くことを確認する。
+#[test]
+fn layers_decide_before_specificity() {
+	let viewport = Viewport::new(600.0, 400.0, 1.0);
+
+	for (css, width) in [
+		// 後に現れた層が強い。層の外は、どの層よりも強い。
+		(
+			"@layer a, b; @layer b { .a { width: 1px } } @layer a { view.a.a { width: 2px } }",
+			1.0,
+		),
+		(
+			".a { width: 1px } @layer a { view.a.a { width: 2px } }",
+			1.0,
+		),
+		// `!important` では逆になる。
+		(
+			"@layer a, b; @layer a { .a { width: 1px !important } } @layer b { .a { width: 2px !important } } .a { width: 3px !important }",
+			1.0,
+		),
+		// 層に直接書いたルールは、その中の層より強い。
+		(
+			"@layer a { .a { width: 1px } @layer b { .a { width: 2px } } }",
+			1.0,
+		),
+		(
+			"@layer a.b, c; @layer c { .a { width: 1px } } @layer a { .a { width: 2px } }",
+			1.0,
+		),
+		// 名前のない層は、それぞれ別の層になる。
+		(
+			"@layer { view.a { width: 2px } } @layer { .a { width: 1px } }",
+			1.0,
+		),
+		// 入れ子の中にも書ける。
+		(".a { width: 1px; @layer a { width: 2px } }", 1.0),
+		// `revert-layer` は1つ弱い層に、`revert` は既定のスタイルに戻す。
+		(
+			"@layer a, b; @layer a { .a { width: 1px } } @layer b { .a { width: 2px; width: revert-layer } }",
+			1.0,
+		),
+		(
+			"@layer a { .a { width: 1px } } .a { width: revert-layer }",
+			1.0,
+		),
+		(
+			"@layer a { .a { --w: 1px } } .a { --w: revert-layer; width: var(--w) }",
+			1.0,
+		),
+	] {
+		assert!(parse_sheet(css).warnings.is_empty(), "{css}");
+		assert_eq!(
+			style_at(css, &viewport).layout.width,
+			Some(Length::px(width)),
+			"{css}"
+		);
+	}
+
+	assert_eq!(
+		style_at(
+			"@layer a { .a { width: 1px } } .a { width: revert }",
+			&viewport
+		)
+		.layout
+		.width,
+		None
+	);
+	assert!(
+		!parse_sheet("@layer a b { .a { width: 1px } }")
+			.warnings
+			.is_empty()
+	);
+	assert!(
+		!parse_sheet("@layer a, b { .a { width: 1px } }")
+			.warnings
+			.is_empty()
+	);
+}
+
+/// 角丸の横と縦の半径を別に書けることを確認する。
+#[test]
+fn radii_may_differ_between_axes() {
+	let px = Length::px;
+
+	assert_eq!(
+		style("border-radius: 1px 2px / 3px 4px 5px").paint.radius,
+		[
+			[px(1.0), px(3.0)],
+			[px(2.0), px(4.0)],
+			[px(1.0), px(5.0)],
+			[px(2.0), px(4.0)]
+		]
+	);
+	assert_eq!(
+		style("border-top-right-radius: 1px 50%").paint.radius[1],
+		[px(1.0), Length::percent(0.5)]
+	);
+
+	for wrong in ["1px /", "/ 1px", "1px / 2px / 3px", "1px / -2px"] {
+		assert!(!is_supported(&format!("border-radius: {wrong}")), "{wrong}");
+	}
+}
+
+/// Oklab で混ぜる書き方の色を、省略形や `currentColor` を通しても覚えることを確認する。
+#[test]
+fn colors_remember_how_they_were_written() {
+	let wide = style(
+		"color: oklch(0.7 0.1 20); border: 1px solid; background: lab(50 10 10); box-shadow: 0 0 1px",
+	);
+
+	assert!(wide.text.wide_color && wide.paint.wide_background);
+	assert_eq!(wide.paint.wide_border, [true; 4]);
+	assert!(wide.paint.shadows[0].wide);
+
+	let plain = style(
+		"color: oklch(0.7 0.1 20); border: 1px solid red; background: lab(50 10 10); background: red",
+	);
+
+	assert!(!plain.paint.wide_background);
+	assert_eq!(plain.paint.wide_border, [false; 4]);
+}
+
+/// 文字の線は、色や太さを持ち、子の `none` では消えず、子の文字の色にも従わない。
+#[test]
+fn text_lines_are_passed_down() {
+	let own = style("font-size: 20px; text-decoration: line-through dashed 10% underline");
+	let lines = &own.text.font.decorations;
+
+	assert_eq!(
+		lines.iter().map(|line| line.place).collect::<Vec<_>>(),
+		[LinePlace::Under, LinePlace::Through]
+	);
+	assert!(lines.iter().all(|line| line.shape == LineShape::Dashed));
+	assert_eq!((lines[0].thickness, lines[0].color), (Some(2.0), None));
+
+	let css = ".app { color: red; text-decoration: underline } .a { color: blue; text-decoration: ";
+	let child = |value: &str| {
+		let style = style_at(
+			&format!("{css}{value} }}"),
+			&Viewport::new(100.0, 100.0, 1.0),
+		);
+
+		style
+			.text
+			.font
+			.decorations
+			.iter()
+			.map(|line| line.color)
+			.collect::<Vec<_>>()
+	};
+	let red = Some(Color::from_rgba8(255, 0, 0, 255));
+
+	assert_eq!(child("none"), [red]);
+	assert_eq!(child("overline"), [red, None]);
+	assert_eq!(child("none; display: inline-block"), []);
+	assert!(parse_inline("text-decoration: underline underline").1.len() <= 1);
+}
+
+/// `background` の一括指定を重なりごとに読み、書いていない値を初期値へ戻す。
+#[test]
+fn backgrounds_are_read_per_layer() {
+	let paint = style(
+		"background-attachment: fixed;\
+		background: url(a.png) right 10px top / cover space no-repeat content-box,\
+			linear-gradient(red, blue) local padding-box border-box red",
+	)
+	.paint;
+	let backgrounds = paint.backgrounds.as_ref().unwrap();
+	let [back, front] = &backgrounds.layers().collect::<Vec<_>>()[..] else {
+		panic!("重なりは2つ");
+	};
+
+	assert_eq!(front.position[0], Length::linear(-10.0, 1.0));
+	assert_eq!(front.size, BackgroundSize::Cover);
+	assert_eq!(front.repeat, [Repeat::Space, Repeat::Once]);
+	assert_eq!(
+		(front.origin, front.clip),
+		(BoxArea::Content, BoxArea::Content)
+	);
+	assert_eq!(front.attachment, Attachment::Scroll);
+	assert_eq!(
+		(back.origin, back.clip),
+		(BoxArea::Padding, BoxArea::Border)
+	);
+	assert_eq!(back.attachment, Attachment::Local);
+	assert_eq!(paint.background.to_rgba8(), [255, 0, 0, 255]);
+
+	for wrong in ["red, blue", "url(a.png) red, none", "none / cover cover"] {
+		assert!(!is_supported(&format!("background: {wrong}")), "{wrong}");
+	}
+}
+
+/// タブの幅は、空白の数か長さで決まる。
+#[test]
+fn tabs_have_a_size() {
+	let interval = |css: &str| {
+		let style = style(&format!("white-space: pre; {css}"));
+
+		style.text.tab_size
+	};
+
+	assert_eq!(interval(""), TabSize::Spaces(8.0));
+	assert_eq!(interval("tab-size: 4"), TabSize::Spaces(4.0));
+	assert_eq!(interval("tab-size: 30px"), TabSize::Length(30.0));
+	assert!(!is_supported("tab-size: -1"));
 }

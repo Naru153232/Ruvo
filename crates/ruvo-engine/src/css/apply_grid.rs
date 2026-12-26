@@ -12,7 +12,7 @@ use super::style::{Align, LayoutStyle, Style};
 use super::token::Tok;
 
 /// `justify-items` などで、`ALIGN` に加えて使える値。
-const SIDES: &[(&str, Align)] = &[("left", Align::Start), ("right", Align::End)];
+const SIDES: &[(&str, Align)] = &[("left", Align::Left), ("right", Align::Right)];
 
 /// このファイルが扱うプロパティなら反映する。
 pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Option<Applied> {

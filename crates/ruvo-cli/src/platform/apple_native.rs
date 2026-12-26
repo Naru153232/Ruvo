@@ -53,8 +53,8 @@ pub(super) fn add(
 		.native
 		.names()
 		.into_iter()
-		// macOS で動くのはバックグラウンド処理と端末の状態だけ。
-		.filter(|name| !macos || *name == "background" || *name == "system")
+		// macOS で動くのはバックグラウンド処理、端末の状態、写真だけ。
+		.filter(|name| !macos || matches!(*name, "background" | "system" | "photos"))
 		.collect();
 	let has_code = data.code.is_some_and(uses_swift);
 
@@ -197,6 +197,7 @@ fn install(
 			// macOS は UIKit がないので、別の実装を使う。
 			let file = match (macos, *module) {
 				(true, "system") => "MacSystem.swift",
+				(true, "photos") => file,
 				(true, _) => "MacBackground.swift",
 				_ => file,
 			};

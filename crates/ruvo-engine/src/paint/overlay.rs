@@ -3,12 +3,12 @@
 //! 描画命令の変形、切り抜き、透明度と同じ順に積み、要素の画面上の位置と見える範囲を求める。
 //! 手前に描く固定の要素と重なる表示は隠す。OS の表示は描画面より常に手前に出るためである。
 
-use ruvo_platform::{NodeId, Overlay, OverlayContent, Point, Rect, Transform};
+use ruvo_platform::{NodeId, Overlay, OverlayContent, Projection, Rect, Transform};
 
 /// 描いている位置の変形、切り抜き、透明度。
 #[derive(Default)]
 pub struct Stack {
-	transforms: Vec<Transform>,
+	transforms: Vec<Projection>,
 	clips: Vec<Rect>,
 	opacity: Vec<f32>,
 	/// 描いている固定の要素の順番。根は 0。
@@ -19,39 +19,9 @@ pub struct Stack {
 	found: Vec<(Overlay, usize)>,
 }
 
-/// 四角形を変形し、それを囲む四角形を返す。
-pub(super) fn bounds(transform: &Transform, rect: Rect) -> Rect {
-	let corners = [
-		Point {
-			x: rect.x,
-			y: rect.y,
-		},
-		Point {
-			x: rect.right(),
-			y: rect.y,
-		},
-		Point {
-			x: rect.x,
-			y: rect.bottom(),
-		},
-		Point {
-			x: rect.right(),
-			y: rect.bottom(),
-		},
-	]
-	.map(|point| transform.apply(point));
-	let left = corners.iter().map(|p| p.x).fold(f32::INFINITY, f32::min);
-	let top = corners.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
-	let right = corners
-		.iter()
-		.map(|p| p.x)
-		.fold(f32::NEG_INFINITY, f32::max);
-	let bottom = corners
-		.iter()
-		.map(|p| p.y)
-		.fold(f32::NEG_INFINITY, f32::max);
-
-	Rect::new(left, top, right - left, bottom - top)
+/// 四角形を変形し、それを囲む四角形を返す。見えない位置なら大きさは 0。
+pub(super) fn bounds(transform: &Projection, rect: Rect) -> Rect {
+	transform.bounds(rect).unwrap_or_default()
 }
 
 /// 二つの範囲が、面積を持って重なるか。
@@ -63,12 +33,15 @@ fn overlaps(a: &Rect, b: &Rect) -> bool {
 
 impl Stack {
 	/// 今の変形を返す。
-	fn transform(&self) -> Transform {
-		self.transforms.last().copied().unwrap_or_default()
+	fn transform(&self) -> Projection {
+		self.transforms
+			.last()
+			.copied()
+			.unwrap_or_else(|| Transform::IDENTITY.into())
 	}
 
 	/// 変形を重ねる。`inner` は今の座標で表したもの。
-	pub fn push_transform(&mut self, inner: &Transform) {
+	pub fn push_transform(&mut self, inner: &Projection) {
 		let next = self.transform().then_inner(inner);
 
 		self.transforms.push(next);

@@ -333,7 +333,7 @@ A leading #! line is not supported. Remove it	Eine führende #!-Zeile wird nicht
 for await at the module top level is not supported. Put it inside an async function	for await auf oberster Modulebene wird nicht unterstützt. Setze es in eine async-Funktion
 Decorators are not supported	Decorators werden nicht unterstützt
 The entry must be a .ts / .tsx / .js / .jsx file	Der Einstieg muss eine .ts / .tsx / .js / .jsx-Datei sein
-@import cannot be used in platform-specific CSS	@import kann in plattformspezifischem CSS nicht verwendet werden
+cannot read the @import conditions: {}	Die Bedingungen von @import sind nicht lesbar: {}
 Native code file names must be alphanumerics usable as a class name, up to {} characters	Dateinamen von nativem Code müssen alphanumerisch und als Klassenname verwendbar sein, höchstens {} Zeichen
 There are two {}. Give functions called from TS different names	Es gibt zwei {}. Gib von TS aufgerufenen Funktionen unterschiedliche Namen
 Make the number of arguments of {} match the implementations in other languages	Die Anzahl der Argumente von {} muss zu den Implementierungen in anderen Sprachen passen
@@ -514,6 +514,7 @@ A gradient needs 2 to {} colors	Ein Verlauf benötigt 2 bis {} Farben
 Gradient offsets must ascend from 0 to 1	Die Positionen des Verlaufs müssen von 0 bis 1 aufsteigen
 Cannot read the color: {}	Die Farbe kann nicht gelesen werden: {}
 Unsupported condition: @media {}	Nicht unterstützte Bedingung: @media {}
+Cannot read a name: @layer {}	Name kann nicht gelesen werden: @layer {}
 Unsupported condition, cannot read: @supports {}	Nicht unterstützte Bedingung, nicht lesbar: @supports {}
 Unsupported condition: @container {}	Nicht unterstützte Bedingung: @container {}
 Unsupported rule: @{}	Nicht unterstützte Regel: @{}

@@ -36,6 +36,7 @@ impl HostView {
 
 		viewport.reduced_motion = workspace.accessibilityDisplayShouldReduceMotion();
 		viewport.high_contrast = workspace.accessibilityDisplayShouldIncreaseContrast();
+		viewport.reduced_transparency = workspace.accessibilityDisplayShouldReduceTransparency();
 		Some(viewport)
 	}
 
