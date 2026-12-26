@@ -342,6 +342,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.svg_cache.shrink_to_fit();
 		self.scene.commands.shrink_to_fit();
 		self.tree.restyle.shrink_to_fit();
+		self.tree.image_owners.shrink_to_fit();
 		self.image_results.shrink_to_fit();
 		self.commands.shrink_to_fit();
 	}
