@@ -59,6 +59,8 @@ struct Group {
 /// 命令を順にたどる途中の状態。
 struct Walk {
 	survey: Survey,
+	/// 全体を描くときは命令ごとの範囲だけを残す。
+	compare: bool,
 	transforms: Vec<Affine>,
 	clips: Vec<Arc<Clip>>,
 	groups: Vec<Group>,
@@ -66,10 +68,10 @@ struct Walk {
 
 impl Survey {
 	/// 命令ごとの範囲と、効いている状態を調べる。
-	pub fn new(scene: &Scene, size: (u16, u16), fonts: &mut Fonts) -> Self {
+	pub fn new(scene: &Scene, size: (u16, u16), fonts: &mut Fonts, compare: bool) -> Self {
 		let whole = Area::whole(size);
 		let base = Affine::scale(scene.scale.into());
-		let mut walk = Walk::new(scene.commands.len(), base);
+		let mut walk = Walk::new(scene.commands.len(), base, compare);
 
 		walk.run(&scene.commands, whole, fonts);
 
@@ -81,7 +83,7 @@ impl Survey {
 
 /// 命令が触れる画素をすべて含む範囲を返す。`transform` は一番外側の変形。
 pub fn extent(commands: &[Command], transform: Affine, whole: Area, fonts: &mut Fonts) -> Area {
-	let mut walk = Walk::new(commands.len(), transform);
+	let mut walk = Walk::new(commands.len(), transform, true);
 
 	walk.run(commands, whole, fonts);
 	// 閉じていないまとまりも数える。
@@ -90,8 +92,9 @@ pub fn extent(commands: &[Command], transform: Affine, whole: Area, fonts: &mut 
 
 impl Walk {
 	/// 何も調べていない状態で始める。
-	fn new(count: usize, transform: Affine) -> Self {
+	fn new(count: usize, transform: Affine, compare: bool) -> Self {
 		Self {
+			compare,
 			survey: Survey {
 				areas: vec![Area::default(); count],
 				marks: Vec::new(),
@@ -167,7 +170,7 @@ impl Walk {
 			Command::PushOpacity(_) => {
 				let mark = self.mark(index, Affine::IDENTITY, None, Area::default());
 
-				self.open(index, Some(mark));
+				self.open(index, mark);
 			}
 			Command::PopOpacity => {
 				let area = self.close(index);
@@ -175,13 +178,14 @@ impl Walk {
 				self.mark(index, Affine::IDENTITY, None, area);
 			}
 			_ => {
-				let clip = self.clips.last().cloned();
-				let limit = clip.as_ref().map_or(whole, |clip| clip.area);
+				let limit = self.clips.last().map_or(whole, |clip| clip.area);
 				let area = fonts.area(command, transform, limit);
 
 				self.survey.areas[index] = area;
 				self.grow(area);
-				self.mark(index, transform, clip, area);
+				if self.compare {
+					self.mark(index, transform, self.clips.last().cloned(), area);
+				}
 			}
 		}
 	}
@@ -206,14 +210,18 @@ impl Walk {
 		transform: Affine,
 		clip: Option<Arc<Clip>>,
 		area: Area,
-	) -> usize {
+	) -> Option<usize> {
+		if !self.compare {
+			return None;
+		}
+
 		self.survey.marks.push(Mark {
 			index,
 			transform,
 			clip,
 			area,
 		});
-		self.survey.marks.len() - 1
+		Some(self.survey.marks.len() - 1)
 	}
 
 	/// まとまりを始める。
@@ -466,4 +474,38 @@ fn is_close(a: &Area, b: &Area) -> bool {
 	let apart = a.pixels() + b.pixels();
 
 	a.touches(b) || a.union(b).pixels() <= apart + apart / 4 + SLACK
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use ruvo_platform::{Color, Rect};
+
+	/// 全体描画では範囲を保ち、入れ子の不透明度も比較用の領域を確保しない。
+	#[test]
+	fn full_draw_only_collects_bounds() {
+		let shape = RoundedRect::even(Rect::new(2., 3., 8., 9.), 1.);
+		let scene = Scene {
+			scale: 1.,
+			commands: vec![
+				Command::PushClip(shape),
+				Command::PushOpacity(0.5),
+				Command::Fill {
+					shape,
+					brush: Brush::Solid(Color::default()),
+				},
+				Command::PopOpacity,
+				Command::PopClip,
+			],
+			..Scene::default()
+		};
+		let mut fonts = Fonts::default();
+		let full = Survey::new(&scene, (20, 20), &mut fonts, false);
+		let partial = Survey::new(&scene, (20, 20), &mut fonts, true);
+
+		assert_eq!(full.marks.capacity(), 0);
+		assert_eq!(partial.marks.len(), 3);
+		assert_eq!(partial.areas, full.areas);
+		assert!(full.areas.iter().all(|area| !area.is_empty()));
+	}
 }
