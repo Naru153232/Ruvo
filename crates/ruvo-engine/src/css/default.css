@@ -357,6 +357,22 @@ textarea:focus {
 	background-color: #2563eb;
 }
 
+/* 割合が分からないときは、短い棒が左から右へ流れ続ける。 */
+.ruvo-progress-indeterminate {
+	width: 40%;
+	animation: ruvo-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes ruvo-indeterminate {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(250%);
+	}
+}
+
 .ruvo-spinner {
 	box-sizing: border-box;
 	width: 24px;
@@ -446,6 +462,47 @@ textarea:focus {
 	background-color: #ffffff;
 }
 
+/* animationType。開くときだけ動かす。 */
+.ruvo-animate-fade {
+	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+.ruvo-animate-slide > .ruvo-panel {
+	animation: ruvo-slide-up 0.25s ease-out;
+}
+
+.ruvo-animate-slide > .ruvo-drawer-panel {
+	animation: ruvo-slide-right 0.25s ease-out;
+}
+
+.ruvo-animate-slide > .ruvo-drawer-right-panel {
+	animation: ruvo-slide-left 0.25s ease-out;
+}
+
+@keyframes ruvo-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes ruvo-slide-up {
+	from {
+		transform: translateY(100%);
+	}
+}
+
+@keyframes ruvo-slide-right {
+	from {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ruvo-slide-left {
+	from {
+		transform: translateX(100%);
+	}
+}
+
 .ruvo-modal-panel {
 	flex-grow: 1;
 	padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
@@ -474,6 +531,13 @@ textarea:focus {
 	border: none;
 	border-radius: 4px;
 	background-color: transparent;
+}
+
+.ruvo-menu-title {
+	flex-shrink: 0;
+	padding: 8px 12px 4px;
+	color: #6b7280;
+	font-size: 13px;
 }
 
 .ruvo-menu-destructive {
@@ -865,6 +929,16 @@ textarea:focus {
 	border-radius: 8px;
 	color: #ffffff;
 	background-color: rgba(17, 24, 39, 0.92);
+}
+
+.ruvo-toast-top {
+	top: max(16px, env(safe-area-inset-top));
+	bottom: auto;
+}
+
+.ruvo-toast-center {
+	top: 45%;
+	bottom: auto;
 }
 
 .ruvo-dialog-actions {

@@ -28,6 +28,7 @@ export { Canvas } from "ruvo/canvas";
 export type {
 	CanvasCircle,
 	CanvasCommand,
+	CanvasEllipse,
 	CanvasImage,
 	CanvasLine,
 	CanvasLinearGradient,
@@ -41,7 +42,15 @@ export type {
 	CanvasText,
 } from "ruvo/canvas";
 export { Checkbox, Icon, Progress, Radio, Skeleton, Slider, Spinner, Switch } from "ruvo/controls";
-export type { IconProps, ProgressProps, SkeletonProps, SliderProps, ToggleProps } from "ruvo/controls";
+export type {
+	IconProps,
+	ProgressProps,
+	SkeletonProps,
+	SliderProps,
+	SpinnerProps,
+	SwitchProps,
+	ToggleProps,
+} from "ruvo/controls";
 export { ContextMenu } from "ruvo/context-menu";
 export type { ContextMenuItem, ContextMenuProps } from "ruvo/context-menu";
 export { Dialog, Drawer, Modal, Sheet } from "ruvo/overlay";

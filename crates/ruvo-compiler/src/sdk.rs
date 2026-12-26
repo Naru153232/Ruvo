@@ -413,6 +413,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/jsx-runtime.ts"),
 	),
 	(
+		"ruvo/image",
+		"image.ts",
+		include_str!("../../../packages/ruvo/src/image.ts"),
+	),
+	(
 		"ruvo/canvas",
 		"canvas.ts",
 		include_str!("../../../packages/ruvo/src/canvas.ts"),
@@ -615,7 +620,7 @@ fn implementation(
 			| "createElement" | "ErrorBoundary" | "Suspense" | "batch" | "computed" | "effect"
 			| "state" | "useEffect" | "useState" | "createContext" | "useContext" | "useRef"
 			| "useMemo" | "useCallback" | "useReducer" | "View" | "Text" | "Button" | "Input"
-			| "TextArea" | "Image",
+			| "TextArea" | "Image" | "ImageBackground",
 		) => Some("ruvo/core"),
 		(
 			"ruvo",

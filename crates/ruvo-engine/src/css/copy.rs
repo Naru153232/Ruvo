@@ -248,6 +248,7 @@ fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 		"-ruvo-top-layer" => top_layer;
 		"text-overflow" => ellipsis;
 		"object-fit" => object_fit;
+		"tint-color" => tint_color;
 	})
 }
 

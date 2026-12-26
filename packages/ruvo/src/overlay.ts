@@ -2,6 +2,8 @@
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { jsx } from "ruvo/jsx-runtime";
 import type { ClickEvent, Component, ElementProps, KeyEvent, VNode } from "ruvo/jsx-runtime";
+import { styleText } from "ruvo/props";
+import { useEffect, useRef } from "ruvo/state";
 
 type ViewProps = ElementProps["view"];
 
@@ -9,40 +11,108 @@ export type ModalProps = Omit<ViewProps, "onPress" | "onClick"> & {
 	visible: boolean;
 	/** 背景を押すか、Escape か戻る操作をすると呼ぶ。閉じるのはアプリが行う。 */
 	onClose?: () => void;
+	/** `onClose` と同じ。React Native の名前。 */
+	onRequestClose?: () => void;
+	/** 表示したときに呼ぶ。 */
+	onShow?: () => void;
+	/** 表示をやめたときに呼ぶ。 */
+	onDismiss?: () => void;
+	/** 開くときの動き。省略すると `"none"`。閉じるときは動かない。 */
+	animationType?: "none" | "fade" | "slide";
+	/** 面と背景を塗らず、後ろの画面を見せる。 */
+	transparent?: boolean;
+	/** 背景の色。`Modal` は面の色。`transparent` より優先する。 */
+	backdropColor?: string;
+	/** `false` で、背景を押しても閉じる通知をしない。 */
+	closeOnBackdrop?: boolean;
 };
 
 export type DrawerProps = ModalProps & { side?: "left" | "right" };
 
+/** 表示の始めと終わりを知らせる。 */
+function useShown(props: ModalProps): void {
+	// 閉じるときは、最後に描いたときの関数を呼ぶ。
+	const latest = useRef(props);
+
+	latest.current = props;
+
+	useEffect(() => {
+		if (!props.visible) {
+			return;
+		}
+
+		latest.current.onShow?.();
+
+		return () => latest.current.onDismiss?.();
+	}, [props.visible]);
+}
+
 /** 背景と、その上の面を作る。属性と子は面に渡す。 */
 function overlay(kind: string, props: ModalProps): VNode | null {
-	const { visible, onClose, class: given, className, ...rest } = props;
+	const {
+		visible,
+		onClose,
+		onRequestClose,
+		onShow,
+		onDismiss,
+		animationType = "none",
+		transparent,
+		backdropColor,
+		closeOnBackdrop = true,
+		class: given,
+		className,
+		style,
+		...rest
+	} = props;
+
+	useShown(props);
 
 	if (!visible) {
 		return null;
 	}
 
+	const closable = onClose !== undefined || onRequestClose !== undefined;
+	const close = () => {
+		onClose?.();
+		onRequestClose?.();
+	};
+
+	// `Modal` は面が画面を覆うので、背景の色は面に付ける。
+	const isFull = kind === "modal";
+	const panelColor = (isFull ? backdropColor : undefined)
+		?? (transparent ? "transparent" : undefined);
+	const backdrop = (isFull ? undefined : backdropColor)
+		?? (transparent ? "transparent" : undefined);
+	const own = panelColor === undefined ? "" : `background-color: ${panelColor}`;
 	const names = [`ruvo-panel ruvo-${kind}-panel`, className ?? given].filter(Boolean).join(" ");
 	const panel = jsx("view", {
 		// `aria-label` があれば、支援技術にダイアログの名前として伝える。
 		role: "dialog",
 		...rest,
 		class: names,
+		style: own ? [own, styleText(style)].filter(Boolean).join("; ") : style,
 		// 面の上の操作が、背景を押したことにならないようにする。
 		onPress: (event: ClickEvent) => event.stopPropagation(),
 	});
+	const motion = animationType === "none" ? "" : ` ruvo-animate-${animationType}`;
 
 	return jsx("view", {
-		class: `ruvo-overlay ruvo-${kind}-overlay`,
+		class: `ruvo-overlay ruvo-${kind}-overlay${motion}`,
+		style: backdrop === undefined ? undefined : { "background-color": backdrop },
 		// 閉じられる間は、Escape と OS の戻る操作の届け先になる。
-		ruvoBack: onClose ? true : undefined,
+		ruvoBack: closable ? true : undefined,
 		// Engine が、フォーカスと読み上げをこの中に閉じ込める。
 		"data-ruvo-modal": true,
-		onPress: () => onClose?.(),
+		onPress: () => {
+			if (closeOnBackdrop) {
+				close();
+			}
+		},
 		onKeyDown: (event: KeyEvent) => {
 			if (event.key === "Escape" || event.key === "GoBack") {
 				event.preventDefault();
 				event.stopPropagation();
-				onClose?.();
+				close();
 			}
 		},
 		children: panel,

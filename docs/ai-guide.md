@@ -55,7 +55,8 @@ export default function App(): JSXElement {
 | `View` `Text` `Button` | `onPress` |
 | `Input` | `value` `onChange(event)` `placeholder` `type` `autoFocus` `readOnly` `maxLength` |
 | `TextArea` | `value` `onChange(event)` `placeholder` `rows` |
-| `Image` | `src`（`import` した画像か https） `alt` `onLoad` `onError` |
+| `Image` | `src`（`import` した画像か https）か `source` `alt` `resizeMode` `tintColor` `blurRadius` `width` `height` `onLoadStart` `onLoad` `onError` `onLoadEnd` |
+| `ImageBackground` | `Image` の属性 `imageStyle` と子 |
 | `Icon` | `src` `size` `label`（画像ファイル用） |
 | npm のアイコン | `import { Camera } from "lucide-react"` と書き、`size` `color` `aria-label` を渡す。`Icon` で包まない |
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱 |
@@ -69,14 +70,14 @@ export default function App(): JSXElement {
 | `RefreshView` | `refreshing` `onRefresh` |
 | `List` | `items` `renderItem` `keyOf` |
 | `VirtualList` | `items` `renderItem` `keyOf` `itemSize` `height` `onEndReached` `empty`（件数が多い一覧） |
-| `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` |
-| `Slider` | `value` `min` `max` `step` `onChange(next)` |
-| `Progress` / `Spinner` | `value` `max` / `aria-label` |
-| `Select` | `options={[{ value, label }]}` `value` `onChange(next)` `placeholder` |
+| `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` `color`（`Switch` は `trackColor` `thumbColor`） |
+| `Slider` | `value` `min` `max` `step` `onChange(next)` `onSlidingComplete` `inverted` |
+| `Progress` / `Spinner` | `value` `max` `indeterminate` `color` / `aria-label` `size` `animating` |
+| `Select` | `options={[{ value, label, disabled }]}` `value` `onChange(next)` `placeholder` `onOpen` `onClose` `itemStyle` |
 | `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
-| `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` |
-| `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose`（`Drawer` は `side`） |
-| `ContextMenu` | `items={[{ label, onPress, disabled, destructive }]}` |
+| `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` `minimumDate` `maximumDate` `minuteStep` |
+| `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
+| `ContextMenu` | `items={[{ label, onPress, disabled, destructive }]}` `title` |
 | `Canvas` | `commands`（図形、文字、画像の配列） |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
 | `Suspense` | `fallback={…}`（子の読み込みを待つ） |
@@ -98,7 +99,7 @@ export default function App(): JSXElement {
 | `lazy(() => import("./X"))` | 遅延読み込みの部品。`preload()`。`Suspense` で囲む。ファイルの直下で作る |
 | `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `submit` |
 | `createI18n` `localeDirection` `createTheme` | 多言語(複数形、`i18n.direction`、言語のタグから書く向きを返す `localeDirection(locale)`、`formatNumber` / `formatCurrency` / `formatDate`)、配色。`createTheme` はファイルの直下で作る |
-| `showToast` `alertDialog` `confirmDialog` | 通知と確認 |
+| `showToast` `alertDialog` `confirmDialog` | 通知（`position`）と確認（`cancelable` `destructive`） |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
 | `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |
 | `OS` `Platform` | `Platform.os === OS.IOS`、`Platform.isMobile` / `isDesktop`、`Platform.select({ [OS.MacOS]: a, mobile: b, default: c })` |
