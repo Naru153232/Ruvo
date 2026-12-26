@@ -170,7 +170,7 @@ export default function App() {
 | `ruvo/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
 | `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |
 | `ruvo/window` `ruvo/menu` | デスクトップのウィンドウとメニュー |
-| `ruvo/background-tasks` | バックグラウンド処理（iOS、macOS、Windows、Linux） |
+| `ruvo/background-tasks` | バックグラウンド処理（iOS、Android、macOS、Windows、Linux） |
 | `ruvo/windows` | 通知領域、閉じても動かし続けるなど |
 | `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `ruvo/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `ruvo.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
 

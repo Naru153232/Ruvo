@@ -45,6 +45,7 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 	let desktop = NativeModules {
 		app: requested.app,
 		background: requested.background,
+		photos: requested.photos,
 		..Default::default()
 	};
 
@@ -53,6 +54,10 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 		"macos" | "linux" | "windows" => desktop,
 		"android" => NativeModules {
 			app: requested.app,
+			photos: requested.photos,
+			motion: requested.motion,
+			system: requested.system,
+			background: requested.background,
 			..Default::default()
 		},
 		_ => Default::default(),
@@ -251,6 +256,11 @@ impl Build {
 
 		if self.features.native.any() {
 			features.push_str(",native");
+		}
+
+		// Windows と Linux は、画像の変換を含む写真の処理を別に選ぶ。
+		if self.features.native.photos && matches!(self.platform, "linux" | "windows") {
+			features.push_str(",photos");
 		}
 
 		features

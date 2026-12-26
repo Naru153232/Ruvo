@@ -136,6 +136,7 @@
 		"./contacts": "./src/contacts.ts",
 		"./calendar": "./src/calendar.ts",
 		"./photos": "./src/photos.ts",
+		"./photos-web": "./src/photos-web.ts",
 		"./motion": "./src/motion.ts",
 		"./live-activities": "./src/live-activities.ts",
 		"./purchases": "./src/purchases.ts",
@@ -144,7 +145,8 @@
 		"./background-tasks": "./src/background-tasks.ts",
 		"./push": "./src/push.ts",
 		"./events": "./src/events.ts",
-		"./events-web": "./src/events-web.ts"
+		"./events-web": "./src/events-web.ts",
+		"./system-web": "./src/system-web.ts"
 	},
 	"scripts": {
 		"test": "node --experimental-strip-types --test test/*.test.ts",

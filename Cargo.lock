@@ -4198,6 +4198,8 @@ name = "ruvo-desktop"
 version = "0.1.14"
 dependencies = [
  "accesskit",
+ "base64 0.22.1",
+ "image",
  "libloading",
  "notify-rust",
  "rfd",

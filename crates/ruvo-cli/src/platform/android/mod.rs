@@ -29,6 +29,12 @@ const NOTIFICATION_RECEIVER: &str = r#"<receiver
 			</intent-filter>
 		</receiver>"#;
 
+/// ruvo/background-tasks の予約を OS が始めるサービス。OS だけが呼べる。
+const BACKGROUND_SERVICE: &str = r#"<service
+			android:name="dev.ruvo.shell.BackgroundJobs"
+			android:exported="false"
+			android:permission="android.permission.BIND_JOB_SERVICE" />"#;
+
 /// setup はホスト CPU に対応した ABI を選び、dev は接続した仮想端末の ABI を使う。
 pub struct Android {
 	sdk: AndroidSdk,
@@ -209,8 +215,13 @@ fn add_permissions(manifest: &mut String, names: &[impl std::fmt::Display]) {
 fn device_permissions(used: ruvo_compiler::NativeModules) -> String {
 	let mut names = Vec::new();
 
+	// Android 14 以降は、通信を条件にする予約にも状態を読む権限が要る。
+	if used.system || used.background {
+		names.push("ACCESS_NETWORK_STATE");
+	}
+
 	if used.system {
-		names.extend(["ACCESS_NETWORK_STATE", "DETECT_SCREEN_CAPTURE"]);
+		names.push("DETECT_SCREEN_CAPTURE");
 	}
 
 	if used.motion {
@@ -290,7 +301,9 @@ impl Driver for Android {
 				audio: features.audio,
 				video: features.video,
 				native: features.native.app,
+				photos: features.native.photos,
 				device: features.native.motion || features.native.system,
+				background: features.native.background,
 			},
 		)?)
 	}
@@ -374,6 +387,14 @@ impl Driver for Android {
 				},
 			)
 			.replace("<!-- RUVO_DEVICE -->", &device_permissions(app.native))
+			.replace(
+				"<!-- RUVO_BACKGROUND -->",
+				if app.native.background {
+					BACKGROUND_SERVICE
+				} else {
+					""
+				},
+			)
 			.replace(
 				"<!-- RUVO_CLIPBOARD -->",
 				&if app.clipboard {

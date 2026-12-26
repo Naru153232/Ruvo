@@ -132,7 +132,12 @@ fn package_folder(
 	app: &crate::package::CompiledApp,
 ) -> Result<()> {
 	let resources = staging.join("resources");
-	let identity = serde_json::json!({ "name": app.name, "identifier": app.identifier });
+	// version は `ruvo/system` の app() が読む。
+	let identity = serde_json::json!({
+		"name": app.name,
+		"identifier": app.identifier,
+		"version": app.version,
+	});
 
 	fs::create_dir(staging)?;
 	let executable = staging.join(format!("Ruvo{}", std::env::consts::EXE_SUFFIX));

@@ -273,6 +273,7 @@ fn failure(code: jint) -> DeviceError {
 		4 => DeviceError::Timeout,
 		5 => DeviceError::TooLarge,
 		6 => DeviceError::Corrupt,
+		8 => DeviceError::Invalid,
 		_ => DeviceError::Io,
 	}
 }

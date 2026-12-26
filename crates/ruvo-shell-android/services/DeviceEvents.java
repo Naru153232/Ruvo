@@ -2,6 +2,7 @@
 package dev.ruvo.shell;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -10,6 +11,7 @@ import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.database.ContentObserver;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -21,6 +23,8 @@ import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.view.WindowManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -34,10 +38,13 @@ import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 
 /**
  * 値の形と単位は iOS の実装に合わせる。すべて UI スレッドで扱う。
@@ -48,6 +55,9 @@ final class DeviceEvents implements RuvoView.Service {
 	private static final String MOTION = "motion";
 	private static final String SYSTEM = "system";
 	private static final int ACTIVITY_REQUEST = 4243;
+	/** openURL が受け付ける種類。 */
+	private static final List<String> URL_SCHEMES =
+			Arrays.asList("https", "http", "mailto", "tel", "sms", "facetime", "maps", "itms-apps");
 
 	private final RuvoView view;
 	private final Activity activity;
@@ -55,6 +65,8 @@ final class DeviceEvents implements RuvoView.Service {
 	/** 名前から、登録を解除する処理。 */
 	private final Map<String, Runnable> watching = new HashMap<>();
 	private boolean hidden;
+	/** setBrightness で決めた、このアプリの画面だけの明るさ。なければ負。 */
+	private float ownBrightness = -1;
 	/** 隠れている間に変わった状態の、名前ごとの最後の値。戻ったときに送る。 */
 	private final Map<String, String> missed = new LinkedHashMap<>();
 
@@ -124,6 +136,7 @@ final class DeviceEvents implements RuvoView.Service {
 
 		watching.clear();
 		missed.clear();
+		view.setKeepScreenOn(false);
 	}
 
 	/** 使えない理由。 */
@@ -473,6 +486,24 @@ final class DeviceEvents implements RuvoView.Service {
 				return connectivity();
 			case "brightness":
 				return brightness();
+			case "setBrightness":
+				setBrightness(args);
+				return null;
+			case "device":
+				return device();
+			case "app":
+				return app();
+			case "openSettings":
+				open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+						Uri.fromParts("package", activity.getPackageName(), null)));
+				return null;
+			case "openURL":
+				openUrl(args.optString("url"));
+				return null;
+			case "setIdleTimer":
+				// Screen.keepAwake のウィンドウの指定とは別に持ち、互いに消さない。
+				view.setKeepScreenOn(args.optBoolean("disabled"));
+				return null;
 			case "watch":
 				watch(args.getString("topic"));
 				return null;
@@ -662,9 +693,92 @@ final class DeviceEvents implements RuvoView.Service {
 		send.run();
 	}
 
+	/** このアプリの画面で決めた値があればそれを、なければ端末の設定を返す。 */
 	private Double brightness() {
+		if (ownBrightness >= 0) {
+			return (double) ownBrightness;
+		}
+
 		return Settings.System.getInt(activity.getContentResolver(),
 				Settings.System.SCREEN_BRIGHTNESS, 0) / 255.0;
+	}
+
+	/** 端末全体の設定は特別な許可がいるので、このアプリの画面の明るさだけを変える。 */
+	private void setBrightness(JSONObject args) throws Unavailable {
+		double value = args.optDouble("value");
+
+		if (Double.isNaN(value)) {
+			throw new Unavailable(RuvoView.Service.IO);
+		}
+
+		ownBrightness = (float) Math.max(0, Math.min(1, value));
+		WindowManager.LayoutParams layout = activity.getWindow().getAttributes();
+
+		layout.screenBrightness = ownBrightness;
+		activity.getWindow().setAttributes(layout);
+	}
+
+	/** 値の形は iOS の UIDevice に合わせる。 */
+	private JSONObject device() throws JSONException {
+		Configuration configuration = activity.getResources().getConfiguration();
+		JSONArray languages = new JSONArray();
+
+		for (int index = 0; index < configuration.getLocales().size(); index++) {
+			languages.put(configuration.getLocales().get(index).toLanguageTag());
+		}
+
+		int type = configuration.uiMode & Configuration.UI_MODE_TYPE_MASK;
+		String idiom = type == Configuration.UI_MODE_TYPE_TELEVISION ? "tv"
+				: type == Configuration.UI_MODE_TYPE_CAR ? "unknown"
+				: configuration.smallestScreenWidthDp >= 600 ? "pad" : "phone";
+
+		return new JSONObject()
+				.put("model", Build.MODEL)
+				.put("modelIdentifier", Build.DEVICE)
+				.put("systemName", "Android")
+				.put("systemVersion", Build.VERSION.RELEASE)
+				.put("idiom", idiom)
+				.put("locale", Locale.getDefault().toString())
+				.put("languages", languages)
+				.put("timeZone", TimeZone.getDefault().getID())
+				.put("isSimulator", "ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE));
+	}
+
+	@SuppressWarnings("deprecation")
+	private JSONObject app() throws JSONException, Unavailable {
+		try {
+			PackageInfo info = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
+			long build = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+					? info.getLongVersionCode() : info.versionCode;
+
+			return new JSONObject()
+					.put("identifier", activity.getPackageName())
+					.put("version", info.versionName == null ? "" : info.versionName)
+					.put("build", String.valueOf(build));
+		} catch (PackageManager.NameNotFoundException missing) {
+			throw new Unavailable(RuvoView.Service.UNAVAILABLE);
+		}
+	}
+
+	/** iOS と同じ種類の URL だけを、ほかのアプリで開く。 */
+	private void openUrl(String text) throws Unavailable {
+		Uri uri = Uri.parse(text);
+		String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+
+		if (!URL_SCHEMES.contains(scheme)) {
+			throw new Unavailable(RuvoView.Service.IO);
+		}
+
+		open(new Intent(Intent.ACTION_VIEW, uri.normalizeScheme()));
+	}
+
+	/** 開けるアプリがなければ unavailable にする。 */
+	private void open(Intent intent) throws Unavailable {
+		try {
+			activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+		} catch (ActivityNotFoundException | SecurityException missing) {
+			throw new Unavailable(RuvoView.Service.UNAVAILABLE);
+		}
 	}
 
 	private Double volume() {
