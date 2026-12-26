@@ -19,7 +19,7 @@ const tab = state("home");
 </Tabs>;
 ```
 
-[View の props](view-text-button.md) も使えます。
+[View の props](view.md) も使えます。
 
 ## Props
 
