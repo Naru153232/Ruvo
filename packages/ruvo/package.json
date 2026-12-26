@@ -23,6 +23,7 @@
 		"./package.json": "./package.json",
 		".": "./src/index.ts",
 		"./animation": "./src/animation.ts",
+		"./section-list": "./src/section-list.ts",
 		"./config": "./src/config.ts",
 		"./core": "./src/core.ts",
 		"./canvas": "./src/canvas.ts",

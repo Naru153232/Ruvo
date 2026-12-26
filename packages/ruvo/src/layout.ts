@@ -250,22 +250,131 @@ export const Grid: Component<GridProps> = (props) => {
 	return view("ruvo-grid", { ...rest, style: withColumns(columns, style) });
 };
 
-export type ListProps<T> = Omit<ElementProps["view"], "children"> & {
-	items: readonly T[];
-	/** 表示する1行分を作る。 */
+/** 要素か、要素を作るコンポーネント。 */
+export type ListPart = Child | Component<any>;
+
+/** `List` と `VirtualList` に共通の属性。 */
+export type ListItemsProps<T> = {
+	/** 一覧の値。`data` でも指定できる。 */
+	items?: readonly T[];
+	/** `items` の別名。 */
+	data?: readonly T[];
+	/** 表示する1件分を作る。 */
 	renderItem: (item: T, index: number) => Child;
 	/** 行を見分ける値。省略すると位置で見分ける。 */
 	keyOf?: (item: T, index: number) => Key;
+	/** `keyOf` の別名。 */
+	keyExtractor?: (item: T, index: number) => Key;
+	/** 一覧の先頭に置く。 */
+	ListHeaderComponent?: ListPart;
+	/** 一覧の末尾に置く。 */
+	ListFooterComponent?: ListPart;
+	/** 件数が 0 のときに表示する。 */
+	ListEmptyComponent?: ListPart;
+	/** `ListEmptyComponent` の別名。 */
+	empty?: Child;
+	/** 行と行の間に置く。コンポーネントには直前の値が `leadingItem` で渡る。 */
+	ItemSeparatorComponent?: ListPart;
+	/** 1行に並べる件数。省略すると 1。 */
+	numColumns?: number;
+	/** `numColumns` が 2 以上のときの、行の指定。 */
+	columnWrapperStyle?: Style;
 };
+
+export type ListProps<T> = Omit<ElementProps["view"], "children"> & ListItemsProps<T>;
+
+/** 関数はコンポーネントとして呼び、ほかはそのまま使う。 */
+export function listPart(part: ListPart, props: Record<string, unknown> = {}): Child {
+	return typeof part === "function" ? jsx(part, props) : part;
+}
+
+/** 1行の中身を作る。`first` はこの行の最初の値の番号。 */
+export function listRow<T>(
+	props: ListItemsProps<T>,
+	items: readonly T[],
+	first: number,
+	columns: number,
+): Child {
+	const { renderItem, columnWrapperStyle, ItemSeparatorComponent } = props;
+	const keyOf = props.keyOf ?? props.keyExtractor;
+	let content: Child;
+
+	if (columns === 1) {
+		content = renderItem(items[first] as T, first);
+	} else {
+		const cells: VNode[] = [];
+
+		// 足りない分は空の枠にして、幅をそろえる。
+		for (let index = first; index < first + columns; index++) {
+			const shown = index < items.length;
+			const key = shown && keyOf ? keyOf(items[index] as T, index) : index;
+
+			cells.push(jsx(
+				"view",
+				{ class: "ruvo-list-cell", children: shown ? renderItem(items[index] as T, index) : null },
+				key,
+			));
+		}
+
+		content = jsx("view", { class: "ruvo-list-columns", style: columnWrapperStyle, children: cells });
+	}
+
+	const last = first + columns - 1;
+
+	if (ItemSeparatorComponent === undefined || last >= items.length - 1) {
+		return content;
+	}
+
+	return [content, listPart(ItemSeparatorComponent, { leadingItem: items[last] })];
+}
+
+/** 1行に並べる件数を確かめる。 */
+export function listColumns(numColumns = 1): number {
+	if (!Number.isInteger(numColumns) || numColumns < 1) {
+		throw new Error("ruvo: numColumns には 1 以上の整数を指定してください");
+	}
+
+	return numColumns;
+}
 
 /** 項目を縦に並べる。すべての行を作るので、件数が多いときは `VirtualList` を使う。 */
 export function List<T>(props: ListProps<T>): VNode {
-	const { items, renderItem, keyOf, ...rest } = props;
-	const rows = items.map((item, index) => {
-		const key = keyOf ? keyOf(item, index) : index;
+	const {
+		items: given,
+		data,
+		renderItem,
+		keyOf,
+		keyExtractor,
+		ListHeaderComponent,
+		ListFooterComponent,
+		ListEmptyComponent,
+		empty,
+		ItemSeparatorComponent,
+		numColumns,
+		columnWrapperStyle,
+		...rest
+	} = props;
+	const items = given ?? data ?? [];
+	const columns = listColumns(numColumns);
+	const rows: Child[] = [];
 
-		return jsx("view", { class: "ruvo-list-row", children: renderItem(item, index) }, key);
+	for (let first = 0; first < items.length; first += columns) {
+		const key = (keyOf ?? keyExtractor)?.(items[first] as T, first) ?? first;
+
+		rows.push(jsx(
+			"view",
+			{ class: "ruvo-list-row", children: listRow(props, items, first, columns) },
+			key,
+		));
+	}
+
+	return view("ruvo-list", {
+		...rest,
+		children: [
+			listPart(ListHeaderComponent),
+			rows,
+			items.length === 0 ? listPart(ListEmptyComponent ?? empty) : null,
+			listPart(ListFooterComponent),
+		],
 	});
-
-	return view("ruvo-list", { ...rest, children: rows });
 }
