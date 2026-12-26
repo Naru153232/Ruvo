@@ -154,7 +154,7 @@ function play(): void {
 
 [おおよその位置](location.md) では `ruvo/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
 
-[外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。
+[外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。共通の API キーをアプリに入れずに使う形は [API キーと利用者の認証情報を分ける](../use/credentials.md) にあります。
 
 [音声の再生](../use/audio.md) では `Audio.load()` で、同梱した音声と https の音声を再生します。[動画の再生](../use/video.md) では `ruvo/video` の `Video` 部品で、動画を要素の位置に表示します。
 

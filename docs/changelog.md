@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- 共通の API キーをサーバーに置き、利用者ごとの短期の認証情報だけをアプリで使う[ガイド](use/credentials.md)と例を追加しました。
 - CLI の表示と `ruvo init` の雛形の文を、中国語、韓国語、スペイン語など 15 言語に追加で対応しました。
 - `ruvo create` を削除し、`ruvo init` にまとめました。
 - `ruvo init` の最初の画面を CSS Modules（`App.module.css`）の書き方にしました。

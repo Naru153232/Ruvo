@@ -58,10 +58,12 @@ export default function App() {
 
 ## 対応状況と制限
 
-- **Web では使えません。** ブラウザには、同じページのスクリプトから守られた保存場所がないためです。`isAvailable()` は `false` です。`Storage` に置き換えず、サーバーの HttpOnly Cookie などを使ってください。
+- **Web では使えません。** ブラウザには、同じページのスクリプトから守られた保存場所がないためです。`isAvailable()` は `false` です。`Storage` に置き換えず、値をメモリにだけ置いてください。`Network` は Cookie を送らないため、HttpOnly Cookie には[追加の設計](credentials.md#web)が要ります。
 - ヘッドレスでは `false` です。Android は AndroidKeyStore の鍵で暗号化し、バックアップに含まれないアプリ専用領域に置きます。
 - iOS と macOS ではキーチェーンに置きます。iOS の値はロック中に読めず、ほかの端末に移りません。アプリを削除してもキーチェーンの値は残ることがあるため、不要になったら `remove()` を呼んでください。
 - macOS では、署名の異なるビルドから同じ値を読むと OS が確認画面を出します。開発時はプロジェクトごとに保存先を分けます。
 - 読み出した値は JS のメモリに残ります。ログ、URL、画面、クリップボードに出さず、使い終えたら参照を手放してください。
 
-[設計判断](../decisions/services.md) ・ [生体認証](biometrics.md)
+開発者が契約した共通の API キーは、ここにも置かないでください。アプリに渡した時点で利用者が取り出せます。[サーバーに置く方法](credentials.md)を使います。
+
+[認証情報の分け方](credentials.md) ・ [設計判断](../decisions/services.md) ・ [生体認証](biometrics.md)
