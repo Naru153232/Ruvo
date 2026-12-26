@@ -344,3 +344,24 @@ FSEvents は通知を分けたり、遅れて重ねて届けたりします。�
 | Windows | `x86_64-pc-windows-gnu` 向けのコンパイルとリンクだけを確認。再生、映像の位置、音は未確認 |
 
 https の動画、4K などの大きな動画の重さ、実機の Linux は未確認です。
+
+## ワークスペース全体の検証 (2026-12-26)
+
+`528fb169` で見つかった問題を直し、必須の検査をやり直しました。Linux はクラウドの x86_64、Mac は macOS 27.2.1 (Apple Silicon、Xcode 27.3) です。Rust は 1.100.1 です。
+
+| 検査 | 修正前 | 修正後 |
+|---|---|---|
+| Mac の Clippy とテスト (ワークスペース全体) | `ruvo-shell-linux` が E0432 で停止 | Clippy 警告 0、テスト 853 件成功、対象外 18 件 (`be656208`) |
+| Linux の Clippy とテスト (ワークスペース全体) | 成功 | Clippy 警告 0、テスト 829 件成功、対象外 18 件 (`be656208`) |
+| Linux ホストの配布用の構成の Clippy | `needless_return` で失敗 | 警告 0 |
+| `css_warnings` | 日本語でプロパティ名と候補が消えて失敗 | 成功 |
+| `distribution` | 2 件失敗。main の途中の版では、検査用のアプリが `ruvo/clock` を解決できず全件失敗 | Linux 7 件、Mac 6 件が成功 |
+| Web の JS の単体テスト | 英語の環境で 1 件失敗 | 日本語と英語で 19 件ずつ成功 |
+
+各ホストの開発用と配布用の構成です。「Clippy」は起動していないことを示します。
+
+| ホスト | 確かめた範囲 | 確かめていない範囲 |
+|---|---|---|
+| macOS、iOS (シミュレーター向け)、Android (arm64)、Web (wasm) | 両方の構成の Clippy。Web は配布物の作成も成功 | この検証での起動と画面操作 |
+| Linux | 両方の構成の Clippy と配布物の作成 | この検証での起動と画面操作 |
+| Windows | 両方の構成の Clippy。範囲は [ホストの README](../crates/ruvo-shell-windows/README.md#コンパイラの種類) | Windows 上のビルド、MSVC と GNULLVM のリンク、起動、テストの実行 |
