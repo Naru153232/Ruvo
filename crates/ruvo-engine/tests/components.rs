@@ -3,7 +3,7 @@
 mod common;
 
 use common::App;
-use ruvo_platform::{Command, Event, Insets, Viewport, WheelEvent};
+use ruvo_platform::{Command, Event, Insets, Transform, Viewport, WheelEvent};
 
 /// 根の下に `class` を持つ要素を順に置き、色の付いた要素の位置を返す。
 fn place(root: &str, children: &[&str], css: &str) -> Vec<[f32; 4]> {
@@ -197,6 +197,35 @@ fn keyboard_avoiding_view_leaves_the_keyboard_height() {
 	let boxes = on_phone(&safe_screen("ruvo-keyboard-avoiding"), FILL, 150.0).boxes();
 
 	assert_eq!(boxes, [[0.0, 0.0, 400.0, 150.0]]);
+}
+
+/// `position` は大きさを変えずに上へ動かし、足す長さは下の余白に加える。
+#[test]
+fn keyboard_avoiding_view_lifts_and_adds_an_offset() {
+	// 根の枠は画面いっぱいに置くので、子で確かめる。
+	let ops = "['create',1,'view'],['root',1],\
+		['create',2,'view'],['prop',2,'class','ruvo-keyboard-lifting a'],['insert',1,2,null]";
+	let mut app = on_phone(ops, FILL, 150.0);
+	let lifted = app
+		.engine
+		.frame()
+		.commands
+		.iter()
+		.find_map(|command| match command {
+			Command::PushTransform(Transform(matrix)) => Some(matrix[5]),
+			_ => None,
+		});
+
+	assert_eq!(lifted, Some(-150.0));
+
+	let ops = "['create',1,'view'],['prop',1,'class','ruvo-keyboard-avoiding'],['root',1],\
+		['prop',1,'style','--ruvo-keyboard-space: 170px'],\
+		['create',2,'view'],['prop',2,'class','a'],['insert',1,2,null]";
+
+	assert_eq!(
+		on_phone(ops, FILL, 150.0).boxes(),
+		[[0.0, 0.0, 400.0, 130.0]]
+	);
 }
 
 /// OS のガラスがあるホストでは、ガラスの中身を手前の面に分け、ガラス自体は塗らない。
