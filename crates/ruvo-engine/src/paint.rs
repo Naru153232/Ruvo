@@ -567,7 +567,12 @@ impl Painter<'_> {
 		};
 		let content = ruvo_platform::OverlayContent::Native {
 			module: module.to_owned(),
-			data: data.to_owned(),
+			// 絵柄は OS が描くので、タブの選択色などの CSS の文字の色を知らせる。
+			data: if module == "symbol" {
+				with_color(data, node.style.text.visible_color())
+			} else {
+				data.to_owned()
+			},
 		};
 		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
 
@@ -806,4 +811,50 @@ fn underline(paragraph: &mut ruvo_platform::Paragraph, range: std::ops::Range<us
 	let parts = parts.into_iter().filter(|span| !span.text.is_empty());
 
 	paragraph.spans.extend(parts);
+}
+
+/// 部品の値の `props` に、`inherited` として色を `#rrggbb` で足す。読めない値はそのまま返す。
+fn with_color(data: &str, color: Color) -> String {
+	let Ok(mut value) = serde_json::from_str::<serde_json::Value>(data) else {
+		return data.to_owned();
+	};
+	let byte = |part: f32| (part.clamp(0.0, 1.0) * 255.0).round() as u8;
+
+	if let Some(props) = value
+		.get_mut("props")
+		.and_then(serde_json::Value::as_object_mut)
+	{
+		let hex = format!(
+			"#{:02x}{:02x}{:02x}",
+			byte(color.r),
+			byte(color.g),
+			byte(color.b)
+		);
+
+		props.insert("inherited".to_owned(), hex.into());
+	}
+
+	value.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 絵柄の値に CSS の色が入り、ほかの値は残る。
+	#[test]
+	fn symbol_receives_the_text_color() {
+		let color = Color {
+			r: 0.0,
+			g: 122.0 / 255.0,
+			b: 1.0,
+			a: 1.0,
+		};
+		let data = with_color(r#"{"instance":1,"props":{"name":"house"}}"#, color);
+		let value: serde_json::Value = serde_json::from_str(&data).unwrap();
+
+		assert_eq!(value["props"]["inherited"], "#007aff");
+		assert_eq!(value["props"]["name"], "house");
+		assert_eq!(value["instance"], 1);
+	}
 }
