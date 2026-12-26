@@ -1,7 +1,8 @@
 //! Windows と Linux の `ruvo/system`。電池、省電力、通信の状態を、専用のスレッドで読む。
 //!
 //! OS の通知は使わず、受け手がいる間だけ 2 秒ごとに読み直し、変わったときに知らせる。
-//! 明るさや設定画面などの手続きは使えないと答える。
+//! 端末とアプリ、明るさ、設定画面、URL、自動スリープは `system` の下の OS ごとの部分が行う。
+//! アイコンの切り替えは使えないと答える。
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -14,6 +15,10 @@ use serde_json::{Value, json};
 
 use crate::background::Conditions;
 use crate::native::{Outcome, deliver};
+
+#[cfg_attr(windows, path = "system/windows.rs")]
+#[cfg_attr(not(windows), path = "system/linux.rs")]
+mod os;
 
 /// 機能の名前。
 pub(crate) const MODULE: &str = "system";
@@ -46,6 +51,7 @@ pub(crate) fn start(token: u64, call: NativeCall) {
 fn run(receiver: &Receiver<(u64, NativeCall)>) {
 	// 見ている名前と、最後に送った値。
 	let mut watching: BTreeMap<&'static str, Value> = BTreeMap::new();
+	let mut awake = os::Awake::default();
 
 	loop {
 		let received = if watching.is_empty() {
@@ -56,8 +62,8 @@ fn run(receiver: &Receiver<(u64, NativeCall)>) {
 
 		match received {
 			Ok((token, call)) => {
-				let result =
-					handle(&call, &mut watching).map(|value| ServiceReply::Json(value.to_string()));
+				let result = handle(&call, &mut watching, &mut awake)
+					.map(|value| ServiceReply::Json(value.to_string()));
 
 				deliver(Outcome::Reply(token, result));
 			}
@@ -89,6 +95,7 @@ fn emit(topic: &str, value: &Value) {
 fn handle(
 	call: &NativeCall,
 	watching: &mut BTreeMap<&'static str, Value>,
+	awake: &mut os::Awake,
 ) -> Result<Value, DeviceError> {
 	let args: Value = serde_json::from_str(&call.args).map_err(|_| DeviceError::Invalid)?;
 	let topic = match args["topic"].as_str() {
@@ -116,8 +123,78 @@ fn handle(
 
 			Ok(Value::Null)
 		}
+		"device" => Ok(os::device()),
+		"app" => Ok(app()),
+		"brightness" => os::brightness()
+			.map(Value::from)
+			.ok_or(DeviceError::Unavailable),
+		"setBrightness" => {
+			let value = args["value"].as_f64().ok_or(DeviceError::Invalid)?;
+
+			os::set_brightness(value.clamp(0.0, 1.0))?;
+			Ok(Value::Null)
+		}
+		"openSettings" => {
+			os::open_settings()?;
+			Ok(Value::Null)
+		}
+		"openURL" => {
+			let url = args["url"]
+				.as_str()
+				.filter(|url| allowed(url))
+				.ok_or(DeviceError::Invalid)?;
+
+			os::open_url(url)?;
+			Ok(Value::Null)
+		}
+		"setIdleTimer" => {
+			awake.set(args["disabled"].as_bool() == Some(true))?;
+			Ok(Value::Null)
+		}
 		_ => Err(DeviceError::Unavailable),
 	}
+}
+
+/// iOS と同じ種類の URL か。空白と制御文字は受け付けない。
+fn allowed(url: &str) -> bool {
+	const SCHEMES: [&str; 8] = [
+		"https",
+		"http",
+		"mailto",
+		"tel",
+		"sms",
+		"facetime",
+		"maps",
+		"itms-apps",
+	];
+
+	url.bytes().all(|byte| byte.is_ascii_graphic())
+		&& url.split_once(':').is_some_and(|(scheme, rest)| {
+			!rest.is_empty() && SCHEMES.iter().any(|name| name.eq_ignore_ascii_case(scheme))
+		})
+}
+
+/// 配布版は実行ファイルの隣の設定を読む。開発用アプリは実行ファイルの名前だけを返す。
+fn app() -> Value {
+	let executable = std::env::current_exe().ok();
+	let data: Value = executable
+		.as_ref()
+		.and_then(|path| std::fs::read(path.parent()?.join("resources/application.json")).ok())
+		.and_then(|bytes| serde_json::from_slice(&bytes).ok())
+		.unwrap_or_default();
+	let name = executable
+		.as_ref()
+		.and_then(|path| path.file_stem())
+		.map(|name| name.to_string_lossy().into_owned())
+		.unwrap_or_default();
+	let version = data["version"].as_str().unwrap_or("");
+
+	// デスクトップにはビルド番号がないので、版と同じにする。
+	json!({
+		"identifier": data["identifier"].as_str().unwrap_or(&name),
+		"version": version,
+		"build": version,
+	})
 }
 
 /// 今の値を SDK の形にする。
@@ -141,5 +218,21 @@ fn read(topic: &str) -> Option<Value> {
 			"interfaces": [],
 		})),
 		_ => None,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// openURL の種類の制限を確かめる。
+	#[test]
+	fn url_schemes_are_limited() {
+		assert!(allowed("https://example.com/"));
+		assert!(allowed("MAILTO:a@example.com"));
+		assert!(!allowed("file:///etc/passwd"));
+		assert!(!allowed("javascript:alert(1)"));
+		assert!(!allowed("https://example.com/ a"));
+		assert!(!allowed("https:"));
 	}
 }
