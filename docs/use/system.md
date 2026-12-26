@@ -31,7 +31,7 @@ export default function App() {
 
 ## OS ごとの対応
 
-○ は使える、△ は制限つき、× は `unavailable` です。iOS 以外は実機で未確認です。
+○ は使える、△ は制限つき、× は `unavailable` です。
 
 | 呼び出し | iOS | Android | macOS | Windows | Linux | Web |
 |---|---|---|---|---|---|---|
