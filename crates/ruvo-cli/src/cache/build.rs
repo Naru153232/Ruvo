@@ -53,6 +53,9 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 		"macos" | "linux" | "windows" => desktop,
 		"android" => NativeModules {
 			app: requested.app,
+			motion: requested.motion,
+			system: requested.system,
+			background: requested.background,
 			..Default::default()
 		},
 		_ => Default::default(),
