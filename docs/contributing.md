@@ -63,6 +63,6 @@ cargo test --locked -p ruvo-cli --bin ruvo connect_to_avd -- --ignored
 ## 変更を提出する前に
 
 - 新しい挙動と不具合の再現をテストに加えます。Rust の整形には `cargo fmt --all` を使います。
-- 依存を変更した場合は [採用理由](../DEPENDENCIES.md) と `node --experimental-strip-types scripts/dependencies.ts` の出力を更新します。API の影響は [変更履歴](changelog.md) とガイドに残します。
+- 依存を変更した場合は [採用理由](../DEPENDENCIES.md) と `node --experimental-strip-types scripts/dependencies.ts` の出力を更新します。更新が要るかの確認と、次に見直す条件は [更新手順](../DEPENDENCIES.md#更新手順)にあります。API の影響は [変更履歴](changelog.md) とガイドに残します。
 - `git diff --check` と `git status --short` を確認し、成果物、秘密情報、個人の設定を含めずに変更を機能ごとに分けます。重要な判断は [設計記録](decisions/README.md) に記載します。
 - 速度の主張には再現手順、測定条件、回数、分布を添えます。未検証の環境と既知の制限は [対応表](platform-support.md) に記載します。

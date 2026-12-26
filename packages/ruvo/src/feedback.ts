@@ -3,13 +3,17 @@
 import { jsx } from "ruvo/jsx-runtime";
 import { builtinLabel } from "ruvo/locale";
 import { untracked } from "ruvo/reactive";
-import type { Component, VNode } from "ruvo/jsx-runtime";
+import type { Component, Style, VNode } from "ruvo/jsx-runtime";
 import { Dialog } from "ruvo/overlay";
 import { state, useEffect } from "ruvo/state";
 
 export type ToastOptions = {
 	/** 表示する時間(ミリ秒)。省略すると 3000。 */
 	duration?: number;
+	/** 表示する所。省略すると `"bottom"`。 */
+	position?: "top" | "center" | "bottom";
+	/** 通知の見た目に足すスタイル。 */
+	style?: Style;
 };
 
 export type AlertOptions = {
@@ -17,6 +21,10 @@ export type AlertOptions = {
 	message?: string;
 	/** 進むボタンの文字。省略すると `OK`。 */
 	okLabel?: string;
+	/** `false` で、背景、Escape、戻る操作では閉じない。省略すると `true`。 */
+	cancelable?: boolean;
+	/** 進むボタンを、元に戻せない操作の色にする。 */
+	destructive?: boolean;
 };
 
 export type ConfirmOptions = AlertOptions & {
@@ -24,18 +32,25 @@ export type ConfirmOptions = AlertOptions & {
 	cancelLabel?: string;
 };
 
-type Toast = { id: number; message: string; duration: number };
+type Toast = ToastOptions & { id: number; message: string; duration: number };
 type Question = ConfirmOptions & { id: number; cancel: boolean; answer(ok: boolean): void };
 
 const toasts = state<readonly Toast[]>([]);
 const questions = state<readonly Question[]>([]);
 let nextId = 1;
 
-/** 下の端に短い通知を出す。順番に一つずつ表示する。 */
-export function showToast(message: string, options: ToastOptions = {}): void {
-	const toast = { id: nextId++, message, duration: options.duration ?? 3000 };
+/** 短い通知を出す。順番に一つずつ表示する。返す関数を呼ぶと、時間の前に消す。 */
+export function showToast(message: string, options: ToastOptions = {}): () => void {
+	const toast = { ...options, id: nextId++, message, duration: options.duration ?? 3000 };
 
 	untracked(() => { toasts.value = [...toasts.value, toast]; });
+
+	return () => untracked(() => removeToast(toast.id));
+}
+
+/** 表示中か順番待ちの通知を取り除く。 */
+function removeToast(id: number): void {
+	toasts.value = toasts.value.filter((item) => item.id !== id);
 }
 
 /** 確認の画面を順番待ちに加える。 */
@@ -76,15 +91,14 @@ function answer(question: Question, ok: boolean): void {
 /** 通知を一つ表示し、時間が来たら消す。 */
 const ToastView: Component<{ toast: Toast }> = ({ toast }) => {
 	useEffect(() => {
-		const timer = clock.setTimeout(() => {
-			toasts.value = toasts.value.filter((item) => item.id !== toast.id);
-		}, toast.duration);
+		const timer = clock.setTimeout(() => removeToast(toast.id), toast.duration);
 
 		return () => clock.clearTimeout(timer);
 	}, [toast.id]);
 
 	return jsx("view", {
-		class: "ruvo-toast",
+		class: `ruvo-toast ruvo-toast-${toast.position ?? "bottom"}`,
+		style: toast.style,
 		role: "status",
 		"aria-live": "polite",
 		children: jsx("text", { children: toast.message }),
@@ -94,11 +108,20 @@ const ToastView: Component<{ toast: Toast }> = ({ toast }) => {
 /** 確認の画面を作る。 */
 function dialog(question: Question): VNode {
 	const button = (label: string, ok: boolean): VNode =>
-		jsx("button", { onPress: () => answer(question, ok), children: label });
+		jsx("button", {
+			class: ok && question.destructive ? "ruvo-menu-destructive" : undefined,
+			onPress: () => answer(question, ok),
+			children: label,
+		});
 
 	return jsx(Dialog, {
 		visible: true,
-		onClose: () => answer(question, false),
+		// 閉じない場合も、戻る操作は受け取って後ろの画面へ渡さない。
+		onClose: () => {
+			if (question.cancelable !== false) {
+				answer(question, false);
+			}
+		},
 		"aria-label": question.title,
 		children: [
 			jsx("text", { role: "heading", weight: "bold", children: question.title }),

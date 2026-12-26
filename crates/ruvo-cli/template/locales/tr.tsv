@@ -14,3 +14,5 @@ On a short screen, make the mascot and the spacing smaller.	Kısa ekranda maskot
 App settings. Every item is optional.	Uygulama ayarları. Her öğe isteğe bağlıdır.
 App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS, Android, Windows ve macOS için uygulama kimliği. Yayımlamadan önce kendi alan adınıza göre değiştirin.
 Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Dağıtım için imzalama. Belirtilmezse yalnızca yerel test derlemeleri imzalanır. Parolalar ortam değişkenleriyle verilir.
+The first file to run. It shows the screen written in App.tsx.	İlk çalıştırılan dosya. App.tsx içinde yazılan ekranı gösterir.
+The first file to run. Without it, src/App.tsx is used.	İlk çalıştırılan dosya. Belirtilmezse src/App.tsx kullanılır.

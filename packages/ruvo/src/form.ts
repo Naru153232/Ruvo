@@ -27,12 +27,27 @@ export type Form<V> = {
 	readonly submitError: unknown;
 	/** 一つの項目を変える。 */
 	set<K extends keyof V>(name: K, value: V[K]): void;
+	/** 複数の項目をまとめて変える。 */
+	setValues(values: Partial<V>): void;
+	/** 項目のエラーを置き換える。サーバーの検証の結果などに使う。省くと消す。 */
+	setError<K extends keyof V>(name: K, message?: string): void;
+	/** 利用者が一度でも入力を終えた項目。 */
+	readonly touched: Readonly<Partial<Record<keyof V, boolean>>>;
+	/** 文字の項目を `Input` と `TextArea` につなぐ属性を作る。`<Input {...form.field("name")} />`。 */
+	field<K extends keyof V>(name: K): FormField;
 	/** 基準の値に戻し、エラーと送信の状態を消す。引数を渡すと基準の値を置き換える。 */
 	reset(initial?: V): void;
 	/** 今の値を調べてエラーを更新する。問題がなければ true。 */
 	validate(): boolean;
 	/** 検証して送信する。送信できたら true。検証の失敗、送信の失敗、送信中は false。 */
 	submit(): Promise<boolean>;
+};
+
+/** `field` が返す、入力欄の属性。 */
+export type FormField = {
+	value: string;
+	onChangeText: (text: string) => void;
+	onEndEditing: () => void;
 };
 
 type FormData<V> = {
@@ -43,6 +58,7 @@ type FormData<V> = {
 	/** 利用者が変えた項目だけを持つ。 */
 	changes: Partial<V>;
 	errors: FormErrors<V>;
+	touched: Partial<Record<keyof V, boolean>>;
 	/** 一度検証した後は、入力のたびに調べ直す。 */
 	validated: boolean;
 	submitting: boolean;
@@ -58,6 +74,7 @@ function emptyData<V>(initial: V, replaced: boolean, generation: number): FormDa
 		replaced,
 		changes: {},
 		errors: {},
+		touched: {},
 		validated: false,
 		submitting: false,
 		submitError: undefined,
@@ -133,6 +150,18 @@ export function createForm<V extends object>(options: FormOptions<V>): Form<V> {
 		return true;
 	}
 
+	/** 項目を変える。一度検証した後は、エラーも調べ直す。 */
+	function setValues(values: Partial<V>): void {
+		untracked(() => {
+			// 検証が例外を投げても、入力した値は残す。
+			update({ changes: { ...data.value.changes, ...values } });
+
+			if (data.value.validated) {
+				update({ errors: check(currentValues()) });
+			}
+		});
+	}
+
 	return {
 		/** 今の値。 */
 		get values() {
@@ -163,17 +192,32 @@ export function createForm<V extends object>(options: FormOptions<V>): Form<V> {
 		get submitError() {
 			return data.value.submitError;
 		},
-		set: (name, value) => untracked(() => {
-			const changes: Partial<V> = { ...data.value.changes };
+		/** 入力を終えた項目。 */
+		get touched() {
+			return data.value.touched;
+		},
+		set: (name, value) => setValues({ [name]: value } as unknown as Partial<V>),
+		setValues,
+		setError: (name, message) => untracked(() => {
+			const errors = { ...data.value.errors };
 
-			changes[name] = value;
-
-			// 検証が例外を投げても、入力した値は残す。
-			update({ changes });
-
-			if (data.value.validated) {
-				update({ errors: check(currentValues()) });
+			if (message) {
+				errors[name] = message;
+			} else {
+				delete errors[name];
 			}
+
+			update({ errors });
+		}),
+		field: (name) => ({
+			/** 今の値を文字にする。値がなければ空にする。 */
+			get value() {
+				return String(currentValues()[name] ?? "");
+			},
+			onChangeText: (text) => setValues({ [name]: text } as unknown as Partial<V>),
+			onEndEditing: () => untracked(() => {
+				update({ touched: { ...data.value.touched, [name]: true } });
+			}),
 		}),
 		reset: (initial) => untracked(() => {
 			const { replaced, generation } = data.value;

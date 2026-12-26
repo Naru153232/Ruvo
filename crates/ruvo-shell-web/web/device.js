@@ -109,7 +109,7 @@ export class Device {
 		lockableOrientation()?.lock?.(next).catch((error) => {
 			// 続けて別の向きを頼むと、前の依頼は取り消しとして失敗する。
 			if (this.orientation === next) {
-				console.warn(`画面の向きを固定できません: ${error}`);
+				console.warn((navigator.language.startsWith("ja") ? `画面の向きを固定できません: ${error}` : `Cannot lock the screen orientation: ${error}`));
 			}
 		});
 	}
@@ -138,7 +138,7 @@ export class Device {
 			this.wakeLock = await navigator.wakeLock.request("screen");
 		} catch (error) {
 			// 省電力の設定などで断られる。タブが次に見えたときに、もう一度頼む。
-			console.warn(`画面を消さない設定にできません: ${error}`);
+			console.warn((navigator.language.startsWith("ja") ? `画面を消さない設定にできません: ${error}` : `Cannot keep the screen on: ${error}`));
 		} finally {
 			this.isRequesting = false;
 		}

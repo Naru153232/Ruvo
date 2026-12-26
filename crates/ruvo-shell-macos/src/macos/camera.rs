@@ -8,6 +8,7 @@
 //! macOS には標準の撮影画面がないため、AVFoundation の映像をここで表示する。カメラは
 //! シートを開いている間だけ動かし、写真はファイルに保存しない。
 
+use ruvo_platform::msg;
 use std::sync::Arc;
 
 use block2::RcBlock;
@@ -450,7 +451,7 @@ impl HostView {
 			(
 				NSButton::buttonWithTitle_target_action(
 					&NSString::from_str(if super::prefers_japanese() {
-						"撮影"
+						msg!("camera.shoot")
 					} else {
 						"Take Photo"
 					}),
@@ -460,7 +461,7 @@ impl HostView {
 				),
 				NSButton::buttonWithTitle_target_action(
 					&NSString::from_str(if super::prefers_japanese() {
-						"キャンセル"
+						msg!("camera.cancel")
 					} else {
 						"Cancel"
 					}),

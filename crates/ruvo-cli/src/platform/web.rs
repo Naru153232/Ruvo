@@ -115,6 +115,11 @@ impl Driver for Web {
 		app: &crate::package::CompiledApp,
 	) -> Result<()> {
 		crate::cache::copy_artifact(artifact, staging)?;
+
+		if app.minify {
+			compact(staging)?;
+		}
+
 		let index = staging.join("index.html");
 		let html = fs::read_to_string(&index)?;
 		let name = app.escaped_name();
@@ -165,6 +170,30 @@ impl Driver for Web {
 
 		Ok(Box::new(Browser))
 	}
+}
+
+/// ホストの JS と CSS から、コメントと空白を除く。動作とファイルの構成は変えない。
+fn compact(folder: &Path) -> Result<()> {
+	for entry in fs::read_dir(folder)? {
+		let entry = entry?;
+		let path = entry.path();
+		let extension = path.extension().and_then(|name| name.to_str());
+
+		if !matches!(extension, Some("js" | "css")) {
+			continue;
+		}
+
+		let source = fs::read_to_string(&path)?;
+		let smaller = if extension == Some("js") {
+			ruvo_compiler::compact(&entry.file_name().to_string_lossy(), &source)?
+		} else {
+			crate::optimize::css(&source)
+		};
+
+		fs::write(&path, smaller)?;
+	}
+
+	Ok(())
 }
 
 /// タブ、ホーム画面、インストールで使うアイコンと、その一覧を置く。

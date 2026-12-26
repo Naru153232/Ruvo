@@ -1,5 +1,7 @@
 /// <reference path="./env.d.ts" />
 // `ruvo/jsx-runtime`: JSX が呼ぶ関数と型。実行時の import を持たず、特定の JS エンジンに依存しない。
+import { message } from "ruvo/messages";
+
 
 export type Key = string | number;
 export type Child = VNode | string | number | boolean | null | undefined | Child[];
@@ -40,7 +42,7 @@ export class Suspended extends Error {
 	readonly wait: () => void;
 
 	constructor(wait: () => void = () => {}) {
-		super("ruvo: 読み込みを待つ部品は <Suspense> の中に置いてください");
+		super(message("suspense.boundary"));
 		this.wait = wait;
 	}
 }
@@ -103,6 +105,22 @@ export function createElement(
 	return { type, props: rest, key: key ?? null };
 }
 
+/** React Native の `PressEvent` と同じ名前の値。 */
+export type NativePressEvent = {
+	identifier: number;
+	/** 要素の左上からの位置。 */
+	locationX: number;
+	locationY: number;
+	/** 画面の左上からの位置。 */
+	pageX: number;
+	pageY: number;
+	force: number;
+	timestamp: number;
+	/** 画面に触れているすべての点。Responder の通知だけが持ち、ほかは空。 */
+	touches: ReadonlyArray<Omit<NativePressEvent, "touches" | "changedTouches">>;
+	changedTouches: ReadonlyArray<Omit<NativePressEvent, "touches" | "changedTouches">>;
+};
+
 export type PointerEvent = {
 	type: string;
 	pointerId: number;
@@ -120,6 +138,8 @@ export type PointerEvent = {
 	tiltX: number;
 	tiltY: number;
 	button: number;
+	/** React Native と同じ名前の値。 */
+	readonly nativeEvent: NativePressEvent;
 	stopPropagation(): void;
 	preventDefault(): void;
 };
@@ -134,6 +154,8 @@ export type GestureEvent = {
 	scale: number;
 	/** 始めたときからの角度。時計回りの度。 */
 	rotation: number;
+	/** React Native と同じ名前の値。 */
+	readonly nativeEvent: NativePressEvent;
 	stopPropagation(): void;
 	preventDefault(): void;
 };
@@ -142,6 +164,8 @@ export type ClickEvent = {
 	type: string;
 	x: number;
 	y: number;
+	/** React Native と同じ名前の値。 */
+	readonly nativeEvent: NativePressEvent;
 	stopPropagation(): void;
 	preventDefault(): void;
 };
@@ -172,6 +196,20 @@ export type InputEvent = {
 	preventDefault(): void;
 };
 
+/** 要素を配置した位置と大きさ。`x` と `y` は親の左上から数える。 */
+export type LayoutEvent = {
+	type: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** React Native と同じ名前の値。 */
+	readonly nativeEvent: { layout: { x: number; y: number; width: number; height: number } };
+};
+
+/** 四辺の幅(px)。数を一つだけ書くと四辺に使う。 */
+export type EdgeInsets = number | { top?: number; right?: number; bottom?: number; left?: number };
+
 export type Style = string | Record<string, string | number | null | undefined>;
 
 export type Role =
@@ -191,7 +229,99 @@ export type Role =
 	| "radiogroup"
 	| "alert"
 	| "status"
+	| "combobox"
+	| "grid"
+	| "group"
+	| "list"
+	| "listitem"
+	| "menu"
+	| "menubar"
+	| "menuitem"
+	| "search"
+	| "spinbutton"
+	| "summary"
+	| "table"
+	| "timer"
+	| "toolbar"
 	| "none";
+
+/** React Native の `accessibilityRole` で使う名前。`Role` の名前も書ける。 */
+export type AccessibilityRole =
+	| Role
+	| "adjustable"
+	| "header"
+	| "image"
+	| "imagebutton"
+	| "keyboardkey"
+	| "tabbar"
+	| "text"
+	| "togglebutton";
+
+/** 支援技術のメニューから選べる操作。`name` をアプリが受け取り、`label` を利用者に見せる。 */
+export type AccessibilityAction = {
+	/** 好きな名前か、標準の操作の `activate`、`increment`、`decrement`、`escape`、`magicTap`。 */
+	name: string;
+	label?: string;
+};
+
+/** 支援技術の操作のイベント。 */
+export type AccessibilityActionEvent = { readonly nativeEvent: { actionName: string } };
+
+/** 読み上げと支援技術の属性。`aria-*` と React Native の名前の両方があれば `aria-*` を使う。 */
+type AccessibilityProps = {
+	/** `true` は中の文字をまとめて一つの要素として読ませ、`false` はこの要素だけを読み上げから外す。 */
+	accessible?: boolean;
+	/** `aria-label` と同じ。 */
+	accessibilityLabel?: string;
+	/** `aria-description` と同じ。 */
+	accessibilityHint?: string;
+	/** `role` と同じ。 */
+	accessibilityRole?: AccessibilityRole;
+	/** 状態。`aria-disabled` などをまとめて書く。 */
+	accessibilityState?: {
+		disabled?: boolean;
+		selected?: boolean;
+		checked?: boolean | "mixed";
+		busy?: boolean;
+		expanded?: boolean;
+	};
+	/** 値。`aria-valuemin` などをまとめて書く。 */
+	accessibilityValue?: { min?: number; max?: number; now?: number; text?: string };
+	/** `aria-live` と同じ。`none` は `off` にあたる。 */
+	accessibilityLiveRegion?: "none" | "polite" | "assertive";
+	/** `aria-hidden` と同じ。 */
+	accessibilityElementsHidden?: boolean;
+	/** `aria-modal` と同じ。 */
+	accessibilityViewIsModal?: boolean;
+	/** `aria-labelledby` と同じ。配列でも書ける。 */
+	accessibilityLabelledBy?: string | string[];
+	/** `lang` と同じ。 */
+	accessibilityLanguage?: string;
+	/** `yes` は `accessible`、`no` は `accessible={false}`、`no-hide-descendants` は `aria-hidden` と同じ。 */
+	importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
+	/** 支援技術から選べる操作。選ばれると `onAccessibilityAction` を呼ぶ。 */
+	accessibilityActions?: readonly AccessibilityAction[];
+	/** 中の要素を読む順。`id` を並べる。書かなかった要素は読まない。 */
+	accessibilityOrder?: readonly string[];
+	/** `accessibilityActions` の操作が選ばれたとき。 */
+	onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
+	/** 支援技術で押したとき。書くと、代わりに `onClick` を呼ばない。 */
+	onAccessibilityTap?: () => void;
+	/** 支援技術の「閉じる」の操作。中の要素での操作も受け取る。 */
+	onAccessibilityEscape?: () => void;
+	/** VoiceOver の、2本の指のダブルタップ。iOS だけで呼ぶ。 */
+	onMagicTap?: () => void;
+	/** 読み上げる名前にする要素の `id`。空白で区切って複数を書ける。 */
+	"aria-labelledby"?: string;
+	/** 兄弟の要素を読み上げから外し、この中だけを読む。 */
+	"aria-modal"?: boolean;
+	/** 内容を更新している途中か。 */
+	"aria-busy"?: boolean;
+	/** 読み上げる言語(`ja-JP` など)。中の要素にも効く。 */
+	lang?: string;
+	/** 自動テストが要素を探すときの名前。読み上げの対象になる要素にだけ付く。 */
+	testID?: string;
+};
 
 /** `ref` で受け取る、表示中の要素への操作。要素が画面から消えると `ref` は `null` に戻る。 */
 export type ElementHandle = {
@@ -199,16 +329,29 @@ export type ElementHandle = {
 	focus(): void;
 	/** この要素にフォーカスがあれば外す。 */
 	blur(): void;
-	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。 */
-	scrollTo(position: { x?: number; y?: number }): void;
+	/** スクロールする要素の位置を px で指定する。省いた方向は変えない。`animated` は滑らかに移る。 */
+	scrollTo(position: { x?: number; y?: number; animated?: boolean }): void;
 	/** スクロールする要素を、下端と右端まで動かす。 */
-	scrollToEnd(): void;
+	scrollToEnd(options?: { animated?: boolean }): void;
+	/** スクロールバーを少しの間出す。 */
+	flashScrollIndicators(): void;
+	/** 親の左上からの位置、大きさ、画面の左上からの位置を調べる。次の配置の後に呼ぶ。 */
+	measure(
+		callback: (x: number, y: number, width: number, height: number, pageX: number, pageY: number) => void,
+	): void;
+	/** 画面の左上からの位置と大きさを調べる。 */
+	measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void;
+	/** ほかの要素の左上からの位置と大きさを調べる。 */
+	measureLayout(
+		relativeTo: ElementHandle,
+		callback: (x: number, y: number, width: number, height: number) => void,
+	): void;
 };
 
 /** `useRef<ElementHandle | null>(null)` の値か、要素を受け取る関数。 */
 export type ElementRef = { current: ElementHandle | null } | ((element: ElementHandle | null) => void);
 
-type BaseProps = {
+type BaseProps = AccessibilityProps & {
 	key?: Key;
 	ref?: ElementRef;
 	class?: string;
@@ -231,6 +374,31 @@ type BaseProps = {
 	"aria-valuetext"?: string;
 	"aria-description"?: string;
 	"aria-live"?: "off" | "polite" | "assertive";
+	/** 要素を見分ける名前。`aria-labelledby` や `nextFocusDown` から指し、OS の自動テストにも渡す。 */
+	id?: string;
+	/** `id` の React Native での名前。両方を書くと `id` を使う。 */
+	nativeID?: string;
+	/**
+	 * 触れる操作の届き方。`none` は自分も中も受け取らず、後ろの要素へ通す。`box-none` は自分だけ、
+	 * `box-only` は中の要素だけが受け取らない。省略すると `auto`。
+	 */
+	pointerEvents?: "auto" | "none" | "box-none" | "box-only";
+	/** 触れられる範囲を、見た目の外側へ広げる幅(px)。 */
+	hitSlop?: EdgeInsets;
+	/** 押したまま指がずれても、離したときにクリックにする外側の幅(px)。省略すると 0。 */
+	pressRetentionOffset?: EdgeInsets;
+	/** 長押しと判断するまでの時間(ミリ秒)。省略すると 500。中の要素にも効く。 */
+	delayLongPress?: number;
+	/** キーボードでフォーカスを移せるか。省略すると、ボタンや入力欄など操作できる要素だけ移せる。 */
+	focusable?: boolean;
+	/** `0` は `focusable`、`-1` は `focusable={false}` と同じ。 */
+	tabIndex?: 0 | -1;
+	/** 矢印キーと Tab で次に移る要素の `id`。 */
+	nextFocusDown?: string;
+	nextFocusUp?: string;
+	nextFocusLeft?: string;
+	nextFocusRight?: string;
+	nextFocusForward?: string;
 	/** 操作を止める。子の要素も操作できなくなる。 */
 	disabled?: boolean;
 	/**
@@ -249,6 +417,23 @@ type BaseProps = {
 	onPress?: (event: ClickEvent) => void;
 	onClick?: (event: ClickEvent) => void;
 	onLongPress?: (event: ClickEvent) => void;
+	/** 押し始めた。無効な要素とスクロールを止めた指では呼ばない。 */
+	onPressIn?: (event: PointerEvent) => void;
+	/** 離したか、スクロールなどで押す操作が取り消された。 */
+	onPressOut?: (event: PointerEvent) => void;
+	/** マウスが要素の上に入ったときと、外へ出たとき。中の要素へ移っても呼ばない。 */
+	onPointerEnter?: (event: PointerEvent) => void;
+	onPointerLeave?: (event: PointerEvent) => void;
+	/** `onPointerEnter` と `onPointerLeave` の React Native での名前。 */
+	onHoverIn?: (event: PointerEvent) => void;
+	onHoverOut?: (event: PointerEvent) => void;
+	/** 指かペンの操作だけで呼ぶ。マウスも受け取るときは `onPointerDown` などを使う。 */
+	onTouchStart?: (event: PointerEvent) => void;
+	onTouchMove?: (event: PointerEvent) => void;
+	onTouchEnd?: (event: PointerEvent) => void;
+	onTouchCancel?: (event: PointerEvent) => void;
+	/** 配置した位置か大きさが変わるたびに呼ぶ。最初の配置でも呼ぶ。 */
+	onLayout?: (event: LayoutEvent) => void;
 	/** 右クリック、指の長押し、メニューのキー。使ったら `preventDefault` を呼ぶ。 */
 	onContextMenu?: (event: ClickEvent) => void;
 	onPointerDown?: (event: PointerEvent) => void;
@@ -266,6 +451,31 @@ type BaseProps = {
 	onScroll?: (event: ScrollEvent) => void;
 	/** 上端より下へ引いて離した。引くと跳ね返る環境だけで届く。 */
 	onRefresh?: () => void;
+} & ResponderProps;
+
+/**
+ * 指の操作をどの要素が受け持つかを決める。受け持つ間、その指ではスクロールしない。
+ * `true` を返した要素が受け持ち、`Capture` は外側の要素から先に尋ねる。
+ */
+export type ResponderProps = {
+	onStartShouldSetResponder?: (event: PointerEvent) => boolean;
+	onStartShouldSetResponderCapture?: (event: PointerEvent) => boolean;
+	onMoveShouldSetResponder?: (event: PointerEvent) => boolean;
+	onMoveShouldSetResponderCapture?: (event: PointerEvent) => boolean;
+	/** 受け持ち始めた。 */
+	onResponderGrant?: (event: PointerEvent) => void;
+	/** ほかの要素が受け持っていて、譲らなかった。 */
+	onResponderReject?: (event: PointerEvent) => void;
+	/** 受け持つ間に、指が触れた、動いた、離れた。 */
+	onResponderStart?: (event: PointerEvent) => void;
+	onResponderMove?: (event: PointerEvent) => void;
+	onResponderEnd?: (event: PointerEvent) => void;
+	/** すべての指が離れた。 */
+	onResponderRelease?: (event: PointerEvent) => void;
+	/** ほかの要素か OS に操作を取られた。 */
+	onResponderTerminate?: (event: PointerEvent) => void;
+	/** ほかの要素が受け持とうとしている。`false` を返すと譲らない。省略すると譲る。 */
+	onResponderTerminationRequest?: (event: PointerEvent) => boolean;
 };
 
 /** 入力欄の制限と、表示したときの動き。 */
@@ -288,6 +498,66 @@ export type InputHints = {
 	autoCapitalize?: "none" | "sentences" | "words" | "characters";
 	/** 綴りを自動で直すか。 */
 	autoCorrect?: boolean;
+};
+
+/** `Input` と `TextArea` で使える、React Native の `TextInput` の props。 */
+export type TextInputProps = {
+	value?: string;
+	/** `value` を指定しない欄の、最初の文字。後から変えても反映しない。 */
+	defaultValue?: string;
+	placeholder?: string;
+	/** 案内の文字の色。省略すると、文字の色を薄くする。 */
+	placeholderTextColor?: string;
+	/** 入力が変わるたびに呼ぶ。新しい値は `event.value`。 */
+	onChange?: (event: InputEvent) => void;
+	/** `onChange` の以前の名前。両方を指定すると `onChange` だけを呼ぶ。 */
+	onInput?: (event: InputEvent) => void;
+	/** 入力が変わるたびに、新しい文字を渡して呼ぶ。`onChange` と両方指定できる。 */
+	onChangeText?: (text: string) => void;
+	/** `onKeyDown` の React Native の名前。両方を指定すると `onKeyDown` だけを呼ぶ。 */
+	onKeyPress?: (event: KeyEvent) => void;
+	/** 確定キーを押した。 */
+	onSubmitEditing?: (event: InputEvent) => void;
+	/** フォーカスを失って、入力を終えた。 */
+	onEndEditing?: (event: InputEvent) => void;
+	/** 選択範囲かキャレットが変わった。位置は UTF-16 の単位。 */
+	onSelectionChange?: (event: SelectionEvent) => void;
+	/** 選択範囲。`value` と一緒に指定する。 */
+	selection?: { start: number; end?: number };
+	/** 確定キーでの動き。省略すると1行の欄は `submit`、複数行の欄は `newline`。 */
+	submitBehavior?: "submit" | "blurAndSubmit" | "newline";
+	/** `false` は `readOnly` と同じ。 */
+	editable?: boolean;
+	/** フォーカスしたときに、全体を選ぶ。 */
+	selectTextOnFocus?: boolean;
+	/** フォーカスしたときに、文字を消す。 */
+	clearTextOnFocus?: boolean;
+	/** キャレットの色。CSS の `caret-color` と同じ。 */
+	cursorColor?: string;
+	/** キャレットを描かない。 */
+	caretHidden?: boolean;
+	/** `true` は文字を隠す。`type="password"` と同じ。 */
+	secureTextEntry?: boolean;
+	/** キーボードの種類。`type`、`inputMode`、`keyboardType` の順で、最初の指定を使う。 */
+	inputMode?: "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
+	keyboardType?:
+		| "default" | "email-address" | "numeric" | "number-pad" | "decimal-pad"
+		| "phone-pad" | "url" | "web-search";
+	/** `enterKeyHint` の React Native の名前。両方あれば `enterKeyHint` を使う。 */
+	returnKeyType?: "default" | "done" | "go" | "next" | "previous" | "search" | "send";
+	/** `autoComplete` の React Native の名前。両方あれば `autoComplete` を使う。 */
+	textContentType?:
+		| "none" | "username" | "password" | "newPassword" | "oneTimeCode" | "name"
+		| "givenName" | "familyName" | "emailAddress" | "telephoneNumber" | "URL"
+		| "organizationName" | "fullStreetAddress" | "addressState" | "addressCity"
+		| "postalCode" | "countryName" | "creditCardNumber";
+};
+
+export type SelectionEvent = {
+	type: string;
+	selection: { start: number; end: number };
+	stopPropagation(): void;
+	preventDefault(): void;
 };
 
 export type AutoComplete =
@@ -326,28 +596,38 @@ type SvgTag =
 /** `Image` の読み込みの成功。 */
 export type ImageLoadEvent = { width: number; height: number };
 
+/** 文字の大きさと、選んだ範囲の見た目。`Text`、`Input`、`TextArea` で使う。 */
+export type FontScaling = {
+	/** OS の文字サイズの設定を反映するか。省略すると `true`。子の文字にも継承する。 */
+	allowFontScaling?: boolean;
+	/** OS の文字サイズの倍率の上限。1 以上。子の文字にも継承する。 */
+	maxFontSizeMultiplier?: number;
+	/** 選んだ範囲の背景の色。透ける色を指定する。 */
+	selectionColor?: string;
+};
+
+/** `Text` の行数と選択。 */
+export type TextLines = {
+	/** 表示する行数の上限。超える分は切り、末尾を「…」にする。0 か省略は上限なし。 */
+	numberOfLines?: number;
+	/** 切った所の見せ方。省略すると `tail`(末尾に「…」)。`clip` は「…」を付けない。 */
+	ellipsizeMode?: "tail" | "clip";
+	/** 利用者が文字を選べるか。省略すると親に従う(画面の文字は選べる)。 */
+	selectable?: boolean;
+};
+
 export type ElementProps = { [name in SvgTag]: SvgProps } & {
 	view: BaseProps;
-	text: BaseProps;
+	text: BaseProps & TextLines & FontScaling;
 	button: BaseProps;
-	input: BaseProps & InputHints & InputLimits & {
+	input: BaseProps & InputHints & InputLimits & FontScaling & TextInputProps & {
 		type?: "text" | "password" | "number" | "email" | "url" | "tel" | "search";
-		value?: string;
-		placeholder?: string;
-		/** 入力が変わるたびに呼ぶ。新しい値は `event.value`。 */
-		onChange?: (event: InputEvent) => void;
-		/** `onChange` の以前の名前。両方を指定すると `onChange` だけを呼ぶ。 */
-		onInput?: (event: InputEvent) => void;
 	};
-	textarea: BaseProps & InputHints & InputLimits & {
-		value?: string;
-		placeholder?: string;
+	textarea: BaseProps & InputHints & InputLimits & FontScaling & TextInputProps & {
 		/** 初めの高さの行数。省略すると 2。 */
 		rows?: number;
-		/** 入力が変わるたびに呼ぶ。改行は `\n`。 */
-		onChange?: (event: InputEvent) => void;
-		/** `onChange` の以前の名前。 */
-		onInput?: (event: InputEvent) => void;
+		/** `rows` の React Native の名前。 */
+		numberOfLines?: number;
 	};
 	image: BaseProps & {
 		src: string;

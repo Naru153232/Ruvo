@@ -1,5 +1,6 @@
 //! PNGの読み書き。
 
+use ruvo_platform::msg;
 use std::fs::File;
 use std::io::{BufRead, BufWriter, Seek};
 use std::path::Path;
@@ -31,7 +32,7 @@ pub fn read_png(source: impl BufRead + Seek) -> Result<Pixels, String> {
 		png::Transformations::normalize_to_color8() | png::Transformations::ALPHA,
 	);
 	let mut reader = decoder.read_info().map_err(|error| error.to_string())?;
-	let size = reader.output_buffer_size().ok_or("画像が大きすぎます")?;
+	let size = reader.output_buffer_size().ok_or(msg!("image.too_large"))?;
 	let mut buffer = vec![0; size];
 	let info = reader
 		.next_frame(&mut buffer)
@@ -64,9 +65,9 @@ pub fn read_png(source: impl BufRead + Seek) -> Result<Pixels, String> {
 				[gray, gray, gray, p[1]]
 			})
 			.collect(),
-		other => return Err(format!("未対応の色の形式です: {other:?}")),
+		other => return Err(msg!("image.color", format!("{other:?}"))),
 	};
-	let side = |length: u32| u16::try_from(length).map_err(|_| "画像が大きすぎます".to_owned());
+	let side = |length: u32| u16::try_from(length).map_err(|_| msg!("image.too_large").to_owned());
 
 	Ok(Pixels {
 		width: side(info.width)?,

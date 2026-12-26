@@ -7,6 +7,7 @@
 //! 結果はどのスレッドからも届く。C の関数には受け取り手を渡せないので、プロセスに一つだけの
 //! 待ち行列を使う。引数と戻り値は記録しない。
 
+use ruvo_platform::msg;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -127,7 +128,7 @@ fn load() -> Option<Library> {
 	let library = match unsafe { libloading::Library::new(&path) } {
 		Ok(library) => library,
 		Err(error) => {
-			eprintln!("[error] ネイティブコードを読み込めません: {error}");
+			eprintln!("[error] {}", msg!("native.load", error));
 			return None;
 		}
 	};
@@ -318,5 +319,111 @@ extern "C" fn event(module: *const c_char, name: *const c_char, data: *const c_c
 
 	if let (Some(module), Some(name), Some(data)) = (module, name, data) {
 		deliver(Outcome::Event { module, name, data });
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use std::sync::Arc;
+	use std::sync::atomic::{AtomicUsize, Ordering};
+
+	use super::*;
+
+	/// テスト用の JSON の応答かどうか。
+	fn is_json(outcome: &Outcome, id: u64, expected: &str) -> bool {
+		matches!(outcome, Outcome::Reply(token, Ok(ServiceReply::Json(text)))
+			if *token == id && text == expected)
+	}
+
+	/// 失敗の応答かどうか。
+	fn is_error(outcome: &Outcome, id: u64, expected: DeviceError) -> bool {
+		matches!(outcome, Outcome::Reply(token, Err(error)) if *token == id && *error == expected)
+	}
+
+	/// C++ と同じ呼び方で、別のスレッドからの結果、不正な文字列、起こし方の差し替えを確かめる。
+	///
+	/// 待ち行列はプロセスに一つなので、順番の要る確認を一つのテストにまとめる。
+	#[test]
+	fn callbacks_copy_values_and_survive_replacement() {
+		let wakes = Arc::new(AtomicUsize::new(0));
+		let old = Arc::new(());
+		let held = Arc::clone(&old);
+
+		// 画面ができる前に届いた結果も、待ち行列に残る。
+		std::thread::spawn(|| {
+			let text = CString::new("[1]").unwrap();
+
+			done(1, 0, text.as_ptr());
+			// 呼び出しから戻った後に、C++ は文字列を解放する。複製していなければ壊れる。
+			drop(text);
+		})
+		.join()
+		.unwrap();
+
+		set_wake(move || {
+			let _ = &held;
+		});
+		let count = Arc::clone(&wakes);
+
+		set_wake(move || {
+			count.fetch_add(1, Ordering::SeqCst);
+		});
+		assert_eq!(Arc::strong_count(&old), 1, "前の起こし方が残っています");
+		assert_eq!(wakes.load(Ordering::SeqCst), 1);
+
+		let found = take();
+
+		assert_eq!(found.len(), 1);
+		assert!(is_json(&found[0], 1, "[1]"));
+
+		// null と UTF-8 でない文字列は、読まずに失敗にする。
+		let broken = CString::new([0xff]).unwrap();
+		let name = CString::new("app_sample").unwrap();
+
+		done(2, 0, std::ptr::null());
+		done(3, 0, broken.as_ptr());
+		done(4, 1, std::ptr::null());
+		event(name.as_ptr(), std::ptr::null(), name.as_ptr());
+		event(name.as_ptr(), name.as_ptr(), broken.as_ptr());
+		event(name.as_ptr(), name.as_ptr(), name.as_ptr());
+		// まとめて受け取るので、起こすのは最初の一回だけ。
+		assert_eq!(wakes.load(Ordering::SeqCst), 2);
+
+		let found = take();
+
+		assert_eq!(found.len(), 4);
+		assert!(is_error(&found[0], 2, DeviceError::Corrupt));
+		assert!(is_error(&found[1], 3, DeviceError::Corrupt));
+		assert!(is_error(&found[2], 4, DeviceError::Unavailable));
+		assert!(matches!(&found[3], Outcome::Event { module, .. } if module == "app_sample"));
+
+		// 同時に届いても、失わず、二重にもならない。
+		let threads: Vec<_> = (0..8)
+			.map(|index| {
+				std::thread::spawn(move || {
+					for id in 0..50 {
+						let text = CString::new(id.to_string()).unwrap();
+
+						done(100 + index * 50 + id, 0, text.as_ptr());
+					}
+				})
+			})
+			.collect();
+
+		for thread in threads {
+			thread.join().unwrap();
+		}
+
+		let mut ids: Vec<u64> = take()
+			.iter()
+			.filter_map(|outcome| match outcome {
+				Outcome::Reply(id, Ok(_)) => Some(*id),
+				_ => None,
+			})
+			.collect();
+
+		ids.sort_unstable();
+		assert_eq!(ids, (100..500).collect::<Vec<_>>());
+		assert!(take().is_empty());
 	}
 }

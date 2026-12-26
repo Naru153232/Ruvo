@@ -32,6 +32,9 @@ pub struct Record {
 	pub cancelled_captures: Vec<u64>,
 	pub notifications: Vec<NotificationRequest>,
 	pub cancelled_notifications: Vec<u64>,
+	/// 後から結果を返す依頼の番号と、中止された番号。中身は残さない。
+	pub services: Vec<u64>,
+	pub cancelled_services: Vec<u64>,
 	/// 画像として渡された番号とバイト列。
 	pub images: Vec<(ImageId, Vec<u8>)>,
 	pub released_images: Vec<ImageId>,
@@ -157,6 +160,22 @@ impl Platform for TestPlatform {
 	fn cancel_notification(&mut self, token: u64) {
 		self.0.borrow_mut().cancelled_notifications.push(token);
 	}
+	/// 値の保管だけに対応する。実際の保管場所には触れない。
+	fn service_support(&self) -> ServiceSupport {
+		ServiceSupport {
+			secrets: true,
+			..ServiceSupport::default()
+		}
+	}
+	/// 完了は試験側が決める。依頼の中身は受け取った時点で捨てる。
+	fn start_service(&mut self, token: u64, _: ServiceRequest) -> Result<(), DeviceError> {
+		self.0.borrow_mut().services.push(token);
+		Ok(())
+	}
+	/// 中止された番号を後から確かめる。
+	fn cancel_service(&mut self, token: u64) {
+		self.0.borrow_mut().cancelled_services.push(token);
+	}
 	/// クリップボードを読む。
 	fn read_clipboard(&mut self) -> Option<String> {
 		Some(self.0.borrow().clipboard.clone())
@@ -228,6 +247,12 @@ impl TextSystem for TestText {
 		if text.ends_with('\n') {
 			lines.push(text.len()..text.len());
 		}
+
+		lines.truncate(
+			paragraph
+				.max_lines
+				.map_or(usize::MAX, |lines| lines as usize),
+		);
 
 		let mut end = 0;
 		let styles = paragraph.spans.iter().map(|span| {

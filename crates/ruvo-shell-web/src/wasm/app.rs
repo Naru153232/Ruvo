@@ -1,6 +1,7 @@
 //! Engine と描画、ブラウザの入力欄をまとめて持つ。
 
 use ruvo_engine::{EditCommand, Engine, Motion, SelectionEnd};
+use ruvo_platform::msg;
 use ruvo_platform::{
 	AutoFill, Capitalize, EnterKey, Event, InputHints, Point, Renderer, ScriptError, TextInput,
 	TextInputKind, TextSelection, Viewport,
@@ -49,7 +50,7 @@ impl App {
 		#[cfg(feature = "packaged")]
 		let engine = {
 			let resources = serde_json::from_str(&initial).map_err(|error| ScriptError {
-				message: format!("アプリの素材を読めません。{error}"),
+				message: msg!("app.assets_read", error),
 				..Default::default()
 			})?;
 
@@ -85,7 +86,7 @@ impl App {
 			Ok(ServerMessage::Diagnostic { message }) => {
 				ffi::diagnostic(message.as_deref().unwrap_or(""))
 			}
-			Err(error) => ffi::log(3, &format!("開発サーバーの応答を読めません: {error}")),
+			Err(error) => ffi::log(3, &msg!("dev.bad_response_web", error)),
 		}
 	}
 

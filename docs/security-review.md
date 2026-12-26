@@ -24,13 +24,13 @@
 | 深刻度 | 内容 | 扱い |
 |---|---|---|
 | 中 | 同梱する QuickJS-NG 0.18.0 には、[コードの読解で見つかった問題の報告](https://github.com/quickjs-ng/quickjs/issues/1902)がある。修正版は確認できていない | Ruvo は同梱したコードだけを実行し、報告にあるバイトコードの読み込みを使わない。修正版が出たら更新する。外から受け取った JS を実行しない |
-| 中 | `unsafe` と FFI の Miri と Sanitizer の検査が完了していない | [検証結果](verification.md) に範囲がある |
+| 中 | `unsafe` と FFI の Miri と Sanitizer の検査が、Apple、Windows、Android のホストで終わっていない | Linux で動く範囲は 2026-12-26 に再検査し、誤りの報告はない。範囲は[検証結果](verification.md)にある |
 | 低 | `Biometrics` は成否だけを返し、鍵とは結び付かない。Android では精度の低い顔認証（クラス 2）も受け付ける | 画面の保護に使い、送金などの重要な操作はサーバーでも確かめる |
 | 低 | macOS の `SecureStorage` は従来のキーチェーンに置き、iOS のような「ロック中は読めない」指定がない | データ保護キーチェーンには本番の署名と権限が必要 |
 | 低 | `Storage`、`FileSystem`、`openDatabase` と画面の履歴は暗号化しない。履歴には URL の検索文字列も残る | トークンや個人情報は `SecureStorage` に置き、画面のパスに入れない |
 | 低 | アプリ独自のスキームは、ほかのアプリも登録できる | リンクで認証情報を受け取らない。所有を確かめる https のリンクは未対応 |
 | 低 | 開発用プロファイルで `ruvo build ios --release` を行うと、デバッガーを接続できる IPA になる | 注意を表示する。ストアは受け付けない |
-| 低 | 依存の `ttf-parser`、`zbus_names`、`zvariant`、`zvariant_derive` は保守が終わっている | 既知の脆弱性はなく、代わりの版もまだない |
+| 低 | 依存の `ttf-parser`、`zbus_names`、`zvariant`、`zvariant_derive` は保守が終わっている | 既知の脆弱性はない。経路、代わり、替える条件は[追跡している依存](../DEPENDENCIES.md#追跡している依存)にある |
 
 ## 問題が見つからなかった範囲
 

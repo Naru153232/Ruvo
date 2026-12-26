@@ -1,0 +1,33 @@
+# 依存の更新を月に一度だけ知らせる。取り込む前の確認は DEPENDENCIES.md の「更新手順」にある。
+#
+# 大きい版の変更は、互換性を調べてから手で行う。既知の脆弱性の警告とは別の設定である。
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # JS エンジンは、ほかの更新と分けて確かめる。
+      quickjs:
+        patterns: ["rquickjs*"]
+      compatible:
+        patterns: ["*"]
+        exclude-patterns: ["rquickjs*"]
+  - package-ecosystem: npm
+    directory: /packages/ruvo
+    schedule:
+      interval: monthly
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 1
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      compatible:
+        patterns: ["*"]

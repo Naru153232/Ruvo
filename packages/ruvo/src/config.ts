@@ -92,9 +92,14 @@ export interface Config {
 	/** 配布版のアイコン。プロジェクトからの相対パスで指定する正方形の PNG (192 画素以上、1024 を推奨)。
 	 * この 1 枚から、iOS、Android、macOS、Windows、Linux、Web のアイコンを作る。 */
 	icon?: string;
+	/**
+	 * 最初に実行するファイル。プロジェクトからの相対パス。省略時は `src/App.tsx`。
+	 * `render(App)` を呼ぶか、画面を返す関数を default export する。
+	 */
+	entry?: string;
 	/** iOS と Android で、`System.setAppIcon(名前)` で切り替える別のアイコン。10 個まで。 */
 	alternateIcons?: AlternateIcons;
-	/** iOS と Android の配布版の起動画面。 */
+	/** iOS と Android の配布版の起動画面。省略時はアイコンを中央に置く。 */
 	splash?: {
 		/** 中央に置く PNG。3 倍の解像度として扱う。 */
 		image?: string;

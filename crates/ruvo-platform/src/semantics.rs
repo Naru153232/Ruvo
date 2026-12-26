@@ -37,6 +37,21 @@ pub enum Role {
 	Dialog,
 	/// タブの並び。名前があるときだけ伝え、中のタブはそのまま読む。
 	TabList,
+	/// ラジオボタンのまとまり。以下 [`Role::Search`] までは、[`Role::TabList`] と同じ入れ物。
+	RadioGroup,
+	List,
+	ListItem,
+	Menu,
+	ToolBar,
+	/// 検索の欄とボタンのまとまり。
+	Search,
+	MenuItem,
+	/// 押すと候補を開く部品。
+	ComboBox,
+	/// 増減できる数の部品。
+	SpinButton,
+	/// 役割はないが、中の文字をまとめて一つとして読む要素。
+	Group,
 }
 
 /// 役割に加えて伝える状態。`None` は、その状態を持たない要素を表す。
@@ -55,6 +70,25 @@ pub struct SemanticsState {
 	pub live: Live,
 	/// 改行を入れられる入力欄か。
 	pub multiline: bool,
+	/// 内容を更新している途中か。
+	pub busy: bool,
+	/// 値を1段階ずつ増減できるか。
+	pub adjustable: bool,
+	/// 自動テストが要素を探すときの名前。
+	pub identifier: Option<String>,
+	/// 読み上げる言語のタグ (BCP 47)。端末の言語と同じなら `None`。
+	pub language: Option<String>,
+	/// 押す、増減する以外にアプリが用意した操作。
+	pub actions: Vec<SemanticsAction>,
+}
+
+/// 支援技術のメニューから選べる操作。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SemanticsAction {
+	/// アプリに渡す名前。
+	pub name: String,
+	/// 利用者に見せる名前。
+	pub label: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

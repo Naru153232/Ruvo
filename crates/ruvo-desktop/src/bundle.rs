@@ -8,6 +8,7 @@
 // 開発版は同梱した中身を使わないので、未使用の警告を出さない。
 #![cfg_attr(feature = "development", allow(dead_code))]
 
+use ruvo_platform::msg;
 use std::cell::Cell;
 use std::fs;
 use std::io;
@@ -42,7 +43,7 @@ impl Bundle {
 				.as_str()
 				.filter(|value| !value.is_empty())
 				.map(str::to_owned)
-				.ok_or_else(|| io::Error::other(format!("application.json に {name} がありません")))
+				.ok_or_else(|| io::Error::other(msg!("app.no_resource", name)))
 		};
 
 		Ok(Self {

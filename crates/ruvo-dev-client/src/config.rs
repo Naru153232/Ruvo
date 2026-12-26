@@ -4,6 +4,7 @@
 //! - 環境変数か引数から、接続先とトークンを受け取る
 //! - 接続先をこの端末自身（ループバック）に限定する
 
+use ruvo_protocol::msg;
 use std::fmt;
 
 use ruvo_protocol::{DEV_URL_ENV, TOKEN_ENV};
@@ -34,9 +35,9 @@ impl fmt::Display for ConfigError {
 	/// 開発者が次に取る行動の分かる文を書く。
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.write_str(match self {
-			Self::Missing => "開発サーバーの接続先がありません。ruvo dev から起動してください",
-			Self::InvalidUrl => "接続先は ws://127.0.0.1:ポート の形で指定してください",
-			Self::NotLocal => "接続先に指定できるのは、この端末自身のアドレスだけです",
+			Self::Missing => msg!("dev.server_missing"),
+			Self::InvalidUrl => msg!("dev.url_invalid"),
+			Self::NotLocal => msg!("dev.not_local"),
 		})
 	}
 }

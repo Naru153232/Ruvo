@@ -12,6 +12,7 @@ export {
 	GlassView,
 	Grid,
 	KeyboardAvoidingView,
+	type KeyboardAvoidingViewProps,
 	List,
 	Row,
 	SafeAreaView,
@@ -19,12 +20,16 @@ export {
 	Spacer,
 	Stack,
 } from "ruvo/layout";
-export type { GlassViewProps, GridProps, ListProps } from "ruvo/layout";
+export type { GlassViewProps, GridProps, ListItemsProps, ListProps } from "ruvo/layout";
+export type { DividerProps, FlexProps, ScrollProps, ScrollViewProps } from "ruvo/layout";
 export type { Edge, SafeAreaViewProps } from "ruvo/layout";
+export { SplashView } from "ruvo/splash";
+export type { SplashViewProps } from "ruvo/splash";
 export { Canvas } from "ruvo/canvas";
 export type {
 	CanvasCircle,
 	CanvasCommand,
+	CanvasEllipse,
 	CanvasImage,
 	CanvasLine,
 	CanvasLinearGradient,
@@ -38,7 +43,23 @@ export type {
 	CanvasText,
 } from "ruvo/canvas";
 export { Checkbox, Icon, Progress, Radio, Skeleton, Slider, Spinner, Switch } from "ruvo/controls";
-export type { IconProps, ProgressProps, SkeletonProps, SliderProps, ToggleProps } from "ruvo/controls";
+export type {
+	IconProps,
+	ProgressProps,
+	SkeletonProps,
+	SliderProps,
+	SpinnerProps,
+	SwitchProps,
+	ToggleProps,
+} from "ruvo/controls";
+export { Pressable } from "ruvo/pressable";
+export type { PressableProps, PressableState } from "ruvo/pressable";
+export { PanResponder } from "ruvo/pan-responder";
+export type {
+	PanResponderCallbacks,
+	PanResponderGestureState,
+	PanResponderInstance,
+} from "ruvo/pan-responder";
 export { ContextMenu } from "ruvo/context-menu";
 export type { ContextMenuItem, ContextMenuProps } from "ruvo/context-menu";
 export { Dialog, Drawer, Modal, Sheet } from "ruvo/overlay";
@@ -61,9 +82,16 @@ export { Tab } from "ruvo/tab";
 export type { TabViewOptions, TabViewProps } from "ruvo/tab";
 export type { TabIcon, TabItemOptions, TabItemProps } from "ruvo/tab-items";
 export { VirtualList } from "ruvo/list";
-export type { VirtualListProps } from "ruvo/list";
+export type {
+	ViewableItemsChanged,
+	ViewToken,
+	VirtualListHandle,
+	VirtualListProps,
+} from "ruvo/list";
+export { SectionList } from "ruvo/section-list";
+export type { Section, SectionListHandle, SectionListProps } from "ruvo/section-list";
 export { createForm } from "ruvo/form";
-export type { Form, FormErrors, FormOptions } from "ruvo/form";
+export type { Form, FormErrors, FormField, FormOptions } from "ruvo/form";
 export { createI18n, systemLocale } from "ruvo/i18n";
 export { localeDirection } from "ruvo/locale";
 export type { I18n, I18nOptions, Messages, Plural } from "ruvo/i18n";
@@ -80,5 +108,7 @@ export type { AlertOptions, ConfirmOptions, ToastOptions } from "ruvo/feedback";
 export { Linking } from "ruvo/linking";
 export { openDatabase } from "ruvo/database";
 export type { Database, Query, Row as DatabaseRow, Table } from "ruvo/database";
+export { Markdown, parseMarkdown } from "ruvo/markdown";
+export type { MarkdownProps, MarkdownTable } from "ruvo/markdown";
 export { RefreshView } from "ruvo/refresh";
 export type { RefreshViewProps } from "ruvo/refresh";

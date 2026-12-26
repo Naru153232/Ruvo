@@ -7,6 +7,7 @@
 //!
 //! 使う関数は NDK の libandroid と liblog の公開 API で、API 26 以前からある。
 
+use ruvo_platform::msg;
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::ptr::{NonNull, null_mut};
 
@@ -115,7 +116,7 @@ impl Window {
 		};
 
 		if status != 0 {
-			return Err(RenderError(format!("大きさを変えられません（{status}）")));
+			return Err(RenderError(msg!("screen.resize", status)));
 		}
 
 		self.size = (width, height);
@@ -141,7 +142,7 @@ impl Surface for Window {
 			unsafe { ANativeWindow_lock(self.window.as_ptr(), &raw mut buffer, null_mut()) };
 
 		if status != 0 {
-			return Err(RenderError(format!("描画面を使えません（{status}）")));
+			return Err(RenderError(msg!("screen.surface", status)));
 		}
 
 		copy(&buffer, frame);
@@ -149,7 +150,7 @@ impl Surface for Window {
 		let status = unsafe { ANativeWindow_unlockAndPost(self.window.as_ptr()) };
 
 		if status != 0 {
-			return Err(RenderError(format!("画面に送れません（{status}）")));
+			return Err(RenderError(msg!("screen.post", status)));
 		}
 
 		Ok(())

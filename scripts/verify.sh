@@ -17,6 +17,7 @@ cargo test --locked --workspace
 cargo test --locked -p ruvo-cli --bin ruvo typed_updates -- --ignored
 cargo test --locked -p ruvo-cli --test project format_is_idempotent -- --ignored
 node --experimental-strip-types scripts/dependencies.ts --check
+node --experimental-strip-types scripts/verify-packaged-dependencies.ts
 node --experimental-strip-types scripts/verify-docs.ts
 node --experimental-strip-types scripts/verify-create-ruvo.ts
 npm --prefix packages/ruvo run typecheck
@@ -48,7 +49,7 @@ export RUVO_NO_UPDATE=1
 export RUVO_LANG=ja
 unset npm_config_user_agent
 "$cli" setup headless
-for sample in hello counter input touch motion navigation preferences device notifications camera location; do
+for sample in hello counter input touch motion navigation preferences device notifications camera location session; do
 	"$cli" lint --root "examples/$sample"
 	"$cli" format --check --root "examples/$sample"
 done
@@ -77,12 +78,14 @@ done
 "$cli" test --frozen --root examples/notifications --expect お茶の時間 --expect 非対応
 "$cli" test --frozen --root examples/camera --expect 旅の一枚 --expect この環境では利用できません
 "$cli" test --frozen --root examples/location --expect いまの座標 --expect この環境では利用できません
+"$cli" test --frozen --root examples/session --expect ログインしてください
+"$cli" test --frozen --root examples/session --press ログイン --expect ログインできませんでした
 node --experimental-strip-types scripts/verify-examples.ts "$cli"
 
 # SDK とソースだけを調べる検証。代役のホストを使い、OS と端末には触れない。
 for feature in android-fold android-input-hints android-screen android-text-selection \
 	app-review background-tasks binary-files biometrics calendar canvas clipboard contacts \
-	context-menu css-filters file-picker gestures haptics live-activities motion network \
+	context-menu credentials css-filters file-picker gestures haptics live-activities motion network \
 	notifications photos purchases push secure-storage share system events virtual-list \
 	windows-features ai-guide context memo modal-focus native-callbacks native-code \
 	native-view ref remote-image web-element build-cache \

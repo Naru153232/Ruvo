@@ -197,9 +197,61 @@ Web の同梱版は[架空の座標を返す代役](../scripts/web/location-fixt
 | iOS シミュレーター | 2,524,203 B | 2,440,763 B | 83,440 B |
 | Android arm64 | 4,739,700 B | 4,629,108 B | 110,592 B |
 
+## 配布物に残る情報の検査
+
+2026-12-26 に Linux x86_64 で、テスト用のアプリと [examples/session](../examples/session) を使って調べました。本物の証明書、署名鍵、外部の署名サービスは使っていません。
+
+| 対象 | 作って調べたこと | 結果 |
+|---|---|---|
+| Web | [配布物の検査](../crates/ruvo-cli/tests/distribution.rs) 6 件、[verify-web.ts](../scripts/verify-web.ts)、Chromium で起動してログイン操作 | 開発用の接続、ソースマップ、コメント、絶対パスはない。起動時のエラーもない |
+| Web の対応表 | `--symbols` の有無で配布物を比較し、対応表から 3 か所の位置を戻した | 配布物は同じ。元のファイルと行に戻った |
+| Linux | 実行ファイルの記号、文字列、共有ライブラリを読み、仮想の画面で起動 | 記号とデバッグ情報はない。5 秒後も動作し、最初の画面を表示した |
+
+Linux では、同梱の QuickJS の C のコードから、ビルドした人のキャッシュの絶対パスが 4 種類見つかりました。C のコンパイラーにもパスの置き換えを渡して除き、同じ検査に加えました。パスに空白を含む環境と、MSVC でコンパイルする Windows では、C のコードのパスが残る可能性があります。
+
+開発版と配布版の違いは次のとおりです。
+
+| 項目 | 開発版 | 配布版 |
+|---|---|---|
+| 開発サーバーとの接続、差し替え | ある | ホストに含めない |
+| Web のホストの JS と CSS | 読める形 | 圧縮する。19 ファイルの合計は 121,081 から 53,549 バイト、gzip では 46,909 から 20,684 バイト |
+| 絶対パス、記号 | 残す | 除く |
+| 対応表 | 画面と端末の表示に使う | `--symbols` で、公開しない場所に別に作る |
+
+Linux の配布物は 12,136,427 バイトで、実行ファイルが 12,061,864 バイトです。
+
+次は確かめていません。
+
+- macOS と iOS の配布物、コード署名とその検証、Windows の配布物と署名: この環境では作れません。
+- Android の配布物、apksigner による署名の検証、Java のデバッグ情報を除く指定の結果: Android SDK がありません。
+- Linux には、実行ファイルの署名の仕組みを用意していません。
+- 複数の OS の版での起動、長時間の使用、難読化の強さ。解析を防ぐものとしては扱いません。
+
 ## Miri と Sanitizer
 
-[初期仕様](initial-specification.md) 第 36 章の Miri と Sanitizer の記録です。**この項目は完了していません。** 2026 年 12 月 24 日（日本時間）に検査を中止する指示があり、途中で止めました。次の結果は中止前の実行で、その後の main では確認していません。
+[初期仕様](initial-specification.md) 第 36 章の Miri と Sanitizer の記録です。**すべての対象は終わっていません。** 境界ごとの所有者、解放の時点、終わった後に届く結果の扱いは[ネイティブとの境界](decisions/native-boundaries.md)にあります。
+
+### 2026-12-26 の再検査
+
+Linux x86_64、nightly の cargo 1.103.0（2026-12-22）、clang で実行しました。製品のビルドに使う版は変えていません。
+
+```sh
+rustup toolchain install nightly --component miri,rust-src --profile minimal
+scripts/verify-memory.sh miri      # 10 分以上かかる
+scripts/verify-memory.sh address
+```
+
+| 検査 | 対象 | 成功 | 失敗 | 対象外 |
+|---|---|---:|---:|---:|
+| AddressSanitizer | js-quickjs、desktop（`native`）、storage、websocket、engine、protocol、platform、svg | 367 | 0 | 6 |
+| Miri | protocol、platform、storage、shell-web の `edit` と `text`、android-package の単体、desktop の C++ の受け口 | 49 | 0 | 0 |
+
+- AddressSanitizer では QuickJS の C のコードも計測しました。メモリの誤りと漏れの報告はありません。スタックの上限は製品のままで、テストのスレッドだけ `RUST_MIN_STACK` で広げています。対象外の 6 件は、`#[ignore]` の付いた長いテストなどで、実行していません。
+- 初回は位置情報の時間切れのテストが 1 件失敗しました。JS の時計が実際の経過時間も足すのに、テストの余裕が 1 ミリ秒しかなかったためです。製品の問題ではなく、余裕を広げて成功しました。
+- Miri で完了しなかったものは、shell-web の `font_file`（15 分で打ち切り）、websocket（テストの 10 秒の期限に間に合わない）、android-package の `sdk`（プロセスの起動を実行できない）です。成功には数えていません。
+- 計測していないもの: Apple と Windows と Android のホスト、JavaScriptCore、JNI、アプリの C++ と Swift、GPU。ThreadSanitizer も再実行していません。
+
+次の結果は 2026 年 12 月 24 日（日本時間）に途中で止めた検査のもので、今の main では確認していません。
 
 ### Miri
 

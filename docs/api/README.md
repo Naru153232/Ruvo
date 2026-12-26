@@ -49,9 +49,11 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 
 | 名前 | 主な使い方 |
 |---|---|
-| `View` | 子をまとめる。Flexbox、余白、スクロールなどを CSS で指定する |
+| `View` | 子をまとめる。Flexbox、余白、スクロールなどを CSS で指定する。共通の props の一覧も[使い方](../use/view.md)にある |
 | `Text` | 文字列や数値を表示する |
-| `Button` | `onPress` が押下を受ける。`disabled` で操作を停止する |
+| `Button` | `onPress` が押下を受ける。`disabled` で操作を停止する。[使い方](../use/button.md) |
+| `Pressable` | 押している間などの状態で見た目を変えられる、押せる箱。[使い方](../use/pressable.md) |
+| `PanResponder` | 指の動いた量と速さを数える。[使い方](../use/pan-responder.md) |
 | `Input` | `value` と `onChange`（以前の名前は `onInput`）で入力を管理する。`event.value` が編集後の値。`type`、`placeholder`、`disabled` を指定できる |
 | `TextArea` | 複数行の入力欄。[使い方](../use/text-area.md)。自動入力や確定キーは[入力欄の補助](../use/input-hints.md) |
 | `Image` | import した画像を `src` に渡す。内容を伝える `alt` を付ける。対応形式はホストにより異なる。[SVG](../use/svg.md) はすべてのホストで使える |
@@ -154,7 +156,7 @@ function play(): void {
 
 [おおよその位置](location.md) では `ruvo/device` の `Location.current()` と、実際の位置や許可に触れない `createLocationMock` を説明します。
 
-[外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。
+[外部のサーバーとの通信](../use/network.md) では `Network.request()` と、接続せずに試せる `createNetworkMock` を説明します。共通の API キーをアプリに入れずに使う形は [API キーと利用者の認証情報を分ける](../use/credentials.md) にあります。
 
 [音声の再生](../use/audio.md) では `Audio.load()` で、同梱した音声と https の音声を再生します。[動画の再生](../use/video.md) では `ruvo/video` の `Video` 部品で、動画を要素の位置に表示します。
 

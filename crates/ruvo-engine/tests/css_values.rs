@@ -245,6 +245,7 @@ fn every_property_can_be_unset() {
 		("z-index", "3"),
 		("filter", "blur(2px)"),
 		("object-fit", "cover"),
+		("tint-color", "red"),
 		("text-overflow", "ellipsis"),
 		("color", "red"),
 		("font-weight", "bold"),

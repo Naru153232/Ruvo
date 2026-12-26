@@ -90,7 +90,7 @@ static std::string call(Json (*function)(const Arguments&), const Json& args) {
 	} catch (const std::exception& failure) {
 		reason = failure.what();
 	} catch (...) {
-		reason = "C++ の関数が失敗しました";
+		reason = "The C++ function failed";
 	}
 
 	return Json::object({{"error", reason}}).dump();
@@ -98,7 +98,7 @@ static std::string call(Json (*function)(const Arguments&), const Json& args) {
 
 void ruvo::detail::send(const char* unit, const std::string& name, const Json& value) {
 	if (unit == nullptr) {
-		throw std::invalid_argument("ruvo::emit に、TS が import したファイルの名前を渡してください");
+		throw std::invalid_argument("Pass ruvo::emit the name of a file imported by TS");
 	}
 
 	const Event event = listener.load();

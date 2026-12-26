@@ -14,3 +14,5 @@ On a short screen, make the mascot and the spacing smaller.	Trên màn hình th�
 App settings. Every item is optional.	Cài đặt ứng dụng. Mọi mục đều không bắt buộc.
 App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID ứng dụng cho iOS, Android, Windows và macOS. Hãy đổi sang tên miền của bạn trước khi phát hành.
 Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Chữ ký để phân phối. Không có thì chỉ ký các bản build thử cục bộ. Mật khẩu truyền qua biến môi trường.
+The first file to run. It shows the screen written in App.tsx.	Tệp chạy đầu tiên. Tệp này hiển thị màn hình được viết trong App.tsx.
+The first file to run. Without it, src/App.tsx is used.	Tệp chạy đầu tiên. Nếu bỏ trống, src/App.tsx sẽ được dùng.

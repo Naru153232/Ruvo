@@ -15,6 +15,7 @@ Ruvo のソースのルートで実行します。開発を終えるときは Ct
 | [お茶の時間](../../examples/notifications/src/App.tsx) | [許可の確認と通知の投稿](../api/notifications.md) | `ruvo dev ios android --root examples/notifications` |
 | [旅の一枚](../../examples/camera/src/App.tsx) | [写真のプレビュー](../api/camera.md)、撮り直し、消去 | `ruvo dev android web --root examples/camera` |
 | [いまの座標](../../examples/location/src/App.tsx) | [位置の一回取得](../api/location.md)、中止、消去 | `ruvo dev web --root examples/location` |
+| [要約サービス](../../examples/session/src/App.tsx) | [共通の API キーを持たないログインと利用](../use/credentials.md)、ログアウト | `ruvo dev web --root examples/session` |
 
 ## 画面なしで操作する
 

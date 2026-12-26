@@ -1,45 +1,130 @@
-# Image（画像）
+# Image
 
-画像を表示する部品です。
+画像を表示します。画像を背景にして子を重ねるときは `ImageBackground` を使います。
 
 ```tsx
-import { Image } from "ruvo";
-
+import { Image, ImageBackground, Text } from "ruvo";
 import logo from "./logo.png";
 
 export default function App() {
-	return <Image className="logo" src={logo} alt="Ruvo のロゴ" />;
+	return (
+		<ImageBackground src="https://example.com/sky.jpg" style={{ height: 200 }}>
+			<Text>背景の上の文字</Text>
+			<Image src={logo} alt="Ruvo のロゴ" width={64} height={64} resizeMode="contain" />
+		</ImageBackground>
+	);
 }
 ```
 
-## 使い方
-
 - 画像ファイル（png、jpg、jpeg、webp、gif、svg）を `import` すると、識別子の文字列が得られます。その文字列を `src` に渡します。
-- `alt` は読み上げと代替の文字です。省略できますが、意味のある画像には付けてください。
-- 大きさは `className` か `style` で指定します。
+- `https://` の URL も渡せます。取得した中身はメモリに合計 32 MiB まで残し、同じ URL は取得し直しません。Web はブラウザのキャッシュに任せます。`http://` とヘッダーの指定はできません。
+- 1 枚は 8 MiB までです。
+- 撮影した写真は、[カメラ](../api/camera.md) の `src` を渡します。
+- [View の props](view.md) も使えます。
 
-## サーバーの画像
+## Props
 
-`src` に `https://` の URL を渡すと、取得して表示します。
+### `alt`
 
-```tsx
-<Image className="photo" src="https://example.com/photo.jpg" alt="商品の写真" />
-```
+読み上げと代替の文字です。
 
-- 取得した中身はメモリに合計 32 MiB まで残し、同じ URL は取得し直しません。終了すると消えます。Web はブラウザのキャッシュに任せます。
-- 1 枚は 8 MiB までです。`http://` と、ヘッダーの指定はできません。
-- コードに `https://` があるアプリには、通信と画像の展開の機能を自動で入れます。URL をサーバーから受け取るだけの場合は `ruvo/network` を使っていれば入ります。
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
 
-## 注意
+### `blurRadius`
 
-- 1 ファイルは 8 MiB までです。
-- SVG はすべての環境で表示します。`viewBox` があれば、枠の比が違っても引き伸ばさず、中央に収めます。詳しくは [SVG](svg.md) を参照してください。
-- 撮影した写真などの実行時の画像は、[カメラ](../api/camera.md) の `src` を渡します。
+ぼかしの強さ(px)です。ぼかしは枠の外側にも少し広がります。指定すると CSS の `filter` より後に書いた扱いになり、`style` の `filter` があればそちらが勝ちます。
 
-## 対応状況
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | なし | すべて |
 
-対応する環境は [プラットフォーム対応表](../platform-support.md) を参照してください。
+### `imageStyle`
 
-## 読み込みの通知
+`ImageBackground` だけの属性です。背景の画像に当てる CSS を指定します。`style` は全体の箱に当たります。
 
-`onLoad` は表示できるようになったときに画像の `width` と `height` を受け取ります。`onError` は読み込みに失敗したときに呼びます。理由は記録に出ます。親の要素には伝わりません。
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Style` | なし | すべて |
+
+### `onError`
+
+読み込みに失敗したときに呼びます。理由は記録に出ます。親の要素には伝わりません。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `onLoad`
+
+表示できるようになったときに、画像の大きさを受け取ります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(event: { width: number; height: number }) => void` | なし | すべて |
+
+### `onLoadEnd`
+
+成功でも失敗でも、読み込みが終わったら呼びます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `onLoadStart`
+
+読み込みを始めるときに呼びます。`src` が変わるたびに呼びます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `resizeMode`
+
+枠への合わせ方です。`cover` は枠を埋めてはみ出しを切り、`contain` は全体を収め、`stretch` は引き伸ばし、`center` は大きいときだけ縮めて中央に置きます。CSS の `object-fit` でも指定できます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"cover" \| "contain" \| "stretch" \| "center"` | CSS に従う(`ImageBackground` は `cover`) | すべて |
+
+### `source`
+
+React Native の書き方です。`src` があれば `src` が勝ちます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string \| { uri: string; width?: number; height?: number }` | なし | すべて |
+
+### `src`
+
+画像の場所です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `tintColor`
+
+透けていない部分を、指定の色一色で塗ります。単色のアイコンの色を変えるのに使います。CSS では `tint-color` と書きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `width`、`height`
+
+縦横の大きさです。数値は px です。`className` や `style` でも指定できます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number \| string` | 画像の大きさ | すべて |
+
+## React Native との違い
+
+- `resizeMode` の既定値は `cover` ではなく、CSS と同じ引き伸ばしです。
+- `resizeMode="repeat"`、`capInsets`、`resizeMethod`、`resizeMultiplier`、`progressiveRenderingEnabled`、`fadeDuration` はありません。
+- `defaultSource` と `loadingIndicatorSource` はありません。`onLoad` と `useState` で代わりの表示を切り替えます。
+- `onProgress`、`onPartialLoad`、`Image.getSize`、`Image.prefetch` はありません。取得は一括で、途中の量を通知しません。
+- `srcSet`、`crossOrigin`、`referrerPolicy` はありません。画面の密度ごとの切り替えとヘッダーの指定に対応していません。
+- 対応する環境は [プラットフォーム対応表](../platform-support.md) を参照してください。

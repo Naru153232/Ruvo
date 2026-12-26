@@ -9,6 +9,7 @@ use crate::paint::stacking::{Layer, Stacking, is_fixed_to_screen};
 use crate::paint::{fixed_origin, stretch};
 use crate::selection::TextPoint;
 use crate::text::Run;
+use crate::touch::{PointerEvents, Touch};
 use crate::tree::{Node, Tree};
 
 /// 点の下にあるもの。
@@ -102,7 +103,14 @@ impl Search<'_> {
 			return None;
 		}
 
-		let layers = match self.stacking.is_context(id) {
+		let events = node.pointer_events();
+
+		if events == PointerEvents::None {
+			return None;
+		}
+
+		let inner = events != PointerEvents::BoxOnly;
+		let layers = match inner && self.stacking.is_context(id) {
 			true => self.stacking.layers(id),
 			false => Vec::new(),
 		};
@@ -111,12 +119,20 @@ impl Search<'_> {
 			|layers: &[Layer]| (layers.iter().rev()).find_map(|layer| self.layer(frame, layer));
 
 		find(front)
-			.or_else(|| self.content(id, node, point?))
+			.or_else(|| self.content(id, node, point?).filter(|_| inner))
 			.or_else(|| find(behind))
 			.or_else(|| {
-				let accepts = !style.text.no_pointer && !style.text.hidden;
+				let accepts = !style.text.no_pointer
+					&& !style.text.hidden
+					&& events != PointerEvents::BoxNone;
+				let point = point?;
+				let touches = || {
+					let near = |touch: &Touch| node.is_within(touch.slop, point);
 
-				(accepts && is_inside(node, point?)).then_some(Hit { id, text: None })
+					is_inside(node, point) || node.touch().is_some_and(near)
+				};
+
+				(accepts && touches()).then_some(Hit { id, text: None })
 			})
 	}
 
@@ -135,9 +151,11 @@ impl Search<'_> {
 
 		// 配置し直す前は、消えた要素が段落に残っていることがある。
 		let accepts = |id: &NodeId| {
-			let text = self.tree.get(*id).map(|node| &node.style.text);
+			self.tree.get(*id).is_some_and(|node| {
+				let text = &node.style.text;
 
-			text.is_some_and(|text| !text.no_pointer && !text.hidden)
+				!text.no_pointer && !text.hidden && node.pointer_events() != PointerEvents::BoxNone
+			})
 		};
 		let mut runs = node.layout.runs.iter().enumerate();
 		let text = runs.find_map(|(index, run)| {
@@ -158,6 +176,13 @@ impl Search<'_> {
 
 	/// 重ね合わせの範囲の段から探す。
 	fn layer(&self, frame: Frame, layer: &Layer) -> Option<Hit> {
+		// 重ね合わせの段は、外側の `pointerEvents` を通らずに届く。
+		let outer = self.tree.nodes[&layer.id].parent;
+
+		if outer.is_some_and(|outer| self.tree.blocks_inside(outer)) {
+			return None;
+		}
+
 		if layer.fixed {
 			let at = fixed_origin(self.tree, layer.id);
 

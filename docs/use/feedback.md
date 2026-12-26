@@ -23,3 +23,30 @@ export default function App() {
 ```
 
 `alertDialog({ title, message })` は閉じるまで待ちます。通知も確認の画面も、順番に一つずつ表示します。`FeedbackHost` がない間は表示されず、`await` は待ち続けます。
+
+## 指定
+
+### `showToast(message, options)`
+
+返す関数を呼ぶと、時間の前に通知を消します。
+
+| 名前 | 型 | 既定値 |
+|---|---|---|
+| `duration` | `number`(ミリ秒) | `3000` |
+| `position` | `"top" \| "center" \| "bottom"` | `"bottom"` |
+| `style` | `Style` | なし |
+
+### `alertDialog(options)` と `confirmDialog(options)`
+
+| 名前 | 型 | 既定値 |
+|---|---|---|
+| `title` | `string` | 必須 |
+| `message` | `string` | なし |
+| `okLabel` | `string` | `OK` |
+| `cancelLabel`(`confirmDialog`) | `string` | `キャンセル` |
+| `cancelable` | `boolean`。`false` は背景や戻る操作で閉じない | `true` |
+| `destructive` | `boolean`。進むボタンを赤い文字にする | `false` |
+
+## React Native との違い
+
+`Alert` と `ToastAndroid` にあたります。どの OS でも Ruvo が描きます。`Alert` の3つ以上のボタンはありません。`Dialog` を使ってください。

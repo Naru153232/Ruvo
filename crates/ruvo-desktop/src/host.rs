@@ -5,6 +5,7 @@
 //! - 開発サーバーから届いたメッセージの解釈
 //! - 画像の受け渡しと、1画面分の描画
 
+use ruvo_platform::msg;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -32,6 +33,7 @@ fn text_system(os: &dyn Os) -> ParleyText {
 
 	if let Some(language) = os.language() {
 		text.set_language(&language);
+		ruvo_platform::message::set_language(&language);
 	}
 
 	text
@@ -64,7 +66,7 @@ impl Host {
 	#[cfg(not(feature = "development"))]
 	pub fn new(os: Box<dyn Os>, viewport: Viewport, bundle: &Bundle) -> Result<Self, ScriptError> {
 		let files = bundle.take_files().ok_or_else(|| ScriptError {
-			message: "同梱ファイルは一度しか読み込めません".to_owned(),
+			message: msg!("app.bundle_once").to_owned(),
 			..Default::default()
 		})?;
 		let requests = Rc::<RefCell<Requests>>::default();
@@ -123,7 +125,7 @@ impl Host {
 				self.renderer
 					.set_image(id, picture.width, picture.height, picture.pixels)
 					.then_some(picture.size)
-					.ok_or_else(|| "画像を描画側に渡せません".to_owned())
+					.ok_or_else(|| msg!("image.pass").to_owned())
 			});
 
 			self.engine.handle(Event::ImageLoaded { id, result });
@@ -173,7 +175,7 @@ impl Host {
 			Ok(ServerMessage::Diagnostic { message }) => {
 				self.requests.borrow_mut().update = Some(message.map_or(Ok(()), Err));
 			}
-			Err(error) => eprintln!("[error] 開発サーバーのメッセージを読めません: {error}"),
+			Err(error) => eprintln!("[error] {}", msg!("dev.bad_message", error)),
 		}
 	}
 
@@ -189,7 +191,7 @@ impl Host {
 		pixels.resize(usize::from(width) * usize::from(height) * 4, 0);
 
 		if !self.renderer.draw_into(scene, pixels) {
-			eprintln!("[error] 画面を描けません（{width}x{height}）");
+			eprintln!("[error] {}", msg!("screen.draw", width, height));
 			return None;
 		}
 

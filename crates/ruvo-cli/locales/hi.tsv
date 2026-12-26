@@ -571,3 +571,5 @@ The file changed while formatting {}	फ़ॉर्मेट करते स�
 A src directory is required	src डायरेक्टरी चाहिए
 Checked {} files, {} differ	{} फ़ाइलें जाँची गईं, {} में अंतर है
 Checked {} files, {} formatted	{} फ़ाइलें जाँची गईं, {} फ़ॉर्मेट हुईं
+Private folder inside the project for the JS source map and the file digests of this build	इस बिल्ड के JS सोर्स मैप और फ़ाइल हैश के लिए प्रोजेक्ट के अंदर का निजी फ़ोल्डर
+Choose a --symbols folder outside the output so it is not distributed	--symbols के लिए आउटपुट के बाहर का फ़ोल्डर चुनें ताकि वह वितरित न हो

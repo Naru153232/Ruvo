@@ -28,6 +28,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/app.ts"),
 	),
 	(
+		"ruvo/native-event",
+		"native-event.ts",
+		include_str!("../../../packages/ruvo/src/native-event.ts"),
+	),
+	(
+		"ruvo/responder",
+		"responder.ts",
+		include_str!("../../../packages/ruvo/src/responder.ts"),
+	),
+	(
 		"ruvo/history",
 		"history.ts",
 		include_str!("../../../packages/ruvo/src/history.ts"),
@@ -413,6 +423,51 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/jsx-runtime.ts"),
 	),
 	(
+		"ruvo/markdown",
+		"markdown.ts",
+		include_str!("../../../packages/ruvo/src/markdown.ts"),
+	),
+	(
+		"ruvo/markdown-parser",
+		"markdown-parser.ts",
+		include_str!("../../../packages/ruvo/src/markdown-parser.ts"),
+	),
+	(
+		"ruvo/markdown-entities",
+		"markdown-entities.ts",
+		include_str!("../../../packages/ruvo/src/markdown-entities.ts"),
+	),
+	(
+		"ruvo/markdown-html",
+		"markdown-html.ts",
+		include_str!("../../../packages/ruvo/src/markdown-html.ts"),
+	),
+	(
+		"ruvo/markdown-highlight",
+		"markdown-highlight.ts",
+		include_str!("../../../packages/ruvo/src/markdown-highlight.ts"),
+	),
+	(
+		"ruvo/section-list",
+		"section-list.ts",
+		include_str!("../../../packages/ruvo/src/section-list.ts"),
+	),
+	(
+		"ruvo/pressable",
+		"pressable.ts",
+		include_str!("../../../packages/ruvo/src/pressable.ts"),
+	),
+	(
+		"ruvo/pan-responder",
+		"pan-responder.ts",
+		include_str!("../../../packages/ruvo/src/pan-responder.ts"),
+	),
+	(
+		"ruvo/image",
+		"image.ts",
+		include_str!("../../../packages/ruvo/src/image.ts"),
+	),
+	(
 		"ruvo/canvas",
 		"canvas.ts",
 		include_str!("../../../packages/ruvo/src/canvas.ts"),
@@ -431,6 +486,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"ruvo/locale",
 		"locale.ts",
 		include_str!("../../../packages/ruvo/src/locale.ts"),
+	),
+	(
+		"ruvo/messages",
+		"messages.ts",
+		include_str!("../../../packages/ruvo/src/messages.ts"),
 	),
 	(
 		"ruvo/format",
@@ -501,6 +561,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"ruvo/list",
 		"list.ts",
 		include_str!("../../../packages/ruvo/src/list.ts"),
+	),
+	(
+		"ruvo/app-info",
+		"app-info.ts",
+		include_str!("../../../packages/ruvo/src/app-info.ts"),
+	),
+	(
+		"ruvo/splash",
+		"splash.ts",
+		include_str!("../../../packages/ruvo/src/splash.ts"),
 	),
 	(
 		"ruvo/layout",
@@ -582,6 +652,7 @@ fn implementation(
 		("ruvo", "Canvas") => Some("ruvo/canvas"),
 		("ruvo", "createForm") => Some("ruvo/form"),
 		("ruvo", "Linking") => Some("ruvo/linking"),
+		("ruvo", "Markdown" | "parseMarkdown") => Some("ruvo/markdown"),
 		("ruvo", "openDatabase") => Some("ruvo/database"),
 		("ruvo", "RefreshView") => Some("ruvo/refresh"),
 		("ruvo", "createI18n" | "systemLocale") => Some("ruvo/i18n"),
@@ -593,6 +664,9 @@ fn implementation(
 		("ruvo", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => {
 			Some("ruvo/feedback")
 		}
+		("ruvo", "SectionList") => Some("ruvo/section-list"),
+		("ruvo", "Pressable") => Some("ruvo/pressable"),
+		("ruvo", "PanResponder") => Some("ruvo/pan-responder"),
 		("ruvo", "GlassPanel") => Some("ruvo/glass-panel"),
 		("ruvo", "BottomTab") => Some("ruvo/bottom-tab"),
 		("ruvo", "Tab") => Some("ruvo/tab"),
@@ -605,7 +679,7 @@ fn implementation(
 			| "createElement" | "ErrorBoundary" | "Suspense" | "batch" | "computed" | "effect"
 			| "state" | "useEffect" | "useState" | "createContext" | "useContext" | "useRef"
 			| "useMemo" | "useCallback" | "useReducer" | "View" | "Text" | "Button" | "Input"
-			| "TextArea" | "Image",
+			| "TextArea" | "Image" | "ImageBackground",
 		) => Some("ruvo/core"),
 		(
 			"ruvo",
@@ -628,6 +702,7 @@ fn implementation(
 			| "Switch",
 		) => Some("ruvo/controls"),
 		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
+		("ruvo", "SplashView") => Some("ruvo/splash"),
 		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),
 		("ruvo", "OS" | "Platform")
 		| ("ruvo/device", "AppState" | "OS" | "Platform" | "Keyboard" | "SystemTheme") => {

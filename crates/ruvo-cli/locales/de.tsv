@@ -571,3 +571,5 @@ The file changed while formatting {}	Die Datei hat sich beim Formatieren von {} 
 A src directory is required	Ein src-Verzeichnis ist erforderlich
 Checked {} files, {} differ	{} Dateien geprüft, {} weichen ab
 Checked {} files, {} formatted	{} Dateien geprüft, {} formatiert
+Private folder inside the project for the JS source map and the file digests of this build	Privater Ordner im Projekt für die JS-Source-Map und die Datei-Prüfsummen dieses Builds
+Choose a --symbols folder outside the output so it is not distributed	Wähle für --symbols einen Ordner außerhalb der Ausgabe, damit er nicht verteilt wird

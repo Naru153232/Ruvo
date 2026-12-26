@@ -3,6 +3,8 @@
 //! 主な機能
 //! - AppKit のアプリを起動する
 
+#[cfg(not(target_os = "macos"))]
+use ruvo_platform::msg;
 #[cfg(target_os = "macos")]
 mod macos;
 
@@ -15,6 +17,6 @@ fn main() {
 /// macOS 以外では動かせないことを伝える。ワークスペース全体のビルドを通すために置いている。
 #[cfg(not(target_os = "macos"))]
 fn main() {
-	eprintln!("ruvo-shell-macos は macOS 向けにビルドしてください。詳しくは README.md を参照");
+	eprintln!("{}", msg!("build.macos_only"));
 	std::process::exit(1);
 }
