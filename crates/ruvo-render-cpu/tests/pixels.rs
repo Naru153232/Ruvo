@@ -296,6 +296,83 @@ fn shadows_blur_by_half_of_their_length() {
 	}
 }
 
+/// 影の角の濃さが、その角の丸みだけで決まる。
+#[test]
+fn shadows_follow_each_corner() {
+	let shadow = |radii: [f32; 4]| {
+		let shape = RoundedRect {
+			rect: Rect::new(20.0, 20.0, 60.0, 60.0),
+			radii: radii.map(|radius| Size {
+				width: radius,
+				height: radius,
+			}),
+		};
+		let scene = Scene {
+			size: Size {
+				width: 100.0,
+				height: 100.0,
+			},
+			scale: 1.0,
+			background: Color::WHITE,
+			commands: vec![Command::Shadow {
+				shape,
+				blur: 8.0,
+				color: Color::BLACK,
+				cutout: None,
+			}],
+		};
+
+		CpuRenderer::new().draw(&scene).pixels.to_vec()
+	};
+	let level = |pixels: &[u8], x: usize, y: usize| i32::from(pixels[(y * 100 + x) * 4]);
+	let mixed = shadow([0.0, 20.0, 0.0, 20.0]);
+	let sharp = shadow([0.0; 4]);
+	let round = shadow([20.0; 4]);
+
+	for (x, y, same) in [
+		(21, 21, &sharp),
+		(78, 78, &sharp),
+		(78, 21, &round),
+		(21, 78, &round),
+		(50, 19, &sharp),
+		(50, 50, &sharp),
+	] {
+		let (found, expected) = (level(&mixed, x, y), level(same, x, y));
+
+		assert!((found - expected).abs() <= 8, "{x},{y}: {found} {expected}");
+	}
+}
+
+/// 縦横で倍率の違う変形の中では、ぼかしもその倍率で広がる。
+#[test]
+fn blurs_follow_uneven_scales() {
+	let blurred = |transform: [f32; 6]| {
+		draw(
+			1.0,
+			vec![
+				Command::PushTransform(Transform(transform)),
+				Command::PushFilter(vec![Filter::Blur(1.0)]),
+				black(-50.0, -50.0, 50.0, 100.0),
+				Command::PopFilter,
+				Command::PopTransform,
+			],
+		)
+	};
+	// 縁の右を横に3倍ぼかす。画素の中央までの距離は 2.5 で、標準偏差の 0.83 倍なので約20%になる。
+	let wide = blurred([3.0, 0.0, 0.0, 0.1, 5.0, 5.0]);
+	// 同じ変形を45度回す。どの画素も、縁から垂直に 3.54 離れているので約12%になる。
+	let half = std::f32::consts::FRAC_1_SQRT_2;
+	let turned = blurred([3.0 * half, 3.0 * half, -0.1 * half, 0.1 * half, 5.0, 5.0]);
+
+	assert!((199..=209).contains(&wide(7, 5)[0]), "{:?}", wide(7, 5));
+
+	for (x, y) in [(7, 7), (6, 8), (8, 6)] {
+		let level = turned(x, y)[0];
+
+		assert!((217..=231).contains(&level), "{x},{y}: {level}");
+	}
+}
+
 /// `drop-shadow` のぼかしは標準偏差で、ずらす向きは要素の変形に従う。
 #[test]
 fn drop_shadow_uses_the_deviation_and_the_transform() {

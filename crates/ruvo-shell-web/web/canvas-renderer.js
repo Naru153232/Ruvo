@@ -18,6 +18,9 @@ const JOINS = ["miter", "round", "bevel"];
 /** 効果のために画面の外へ広げる画素の数の上限。中間の描画対象が大きくなりすぎないようにする。 */
 const MAX_MARGIN = 512;
 
+/** 効果のために変形を戻して描く描画対象の、1辺の画素の数の上限。超えれば円いぼかしで済ませる。 */
+const MAX_LAYER = 8192;
+
 /**
  * Canvas 2D の描画対象。`shadow*` は変形の影響を受けないため、影だけ手で倍率を掛ける。
  *
@@ -424,6 +427,26 @@ export class CanvasRenderer {
 		}
 
 		const matrix = context.getTransform();
+		const scale = widestScale(matrix);
+		const spread = blur * 2;
+		const width = Math.ceil((Math.abs(shape[2]) + spread * 2) * scale);
+		const height = Math.ceil((Math.abs(shape[3]) + spread * 2) * scale);
+
+		// Canvas の影は円くしかぼけない。縦横で倍率が違えば、変形する前の形で描いてから伸ばす。
+		if (blur > 0 && !isEven(matrix) && Math.max(width, height) <= MAX_LAYER) {
+			const left = Math.min(shape[0], shape[0] + shape[2]) - spread;
+			const top = Math.min(shape[1], shape[1] + shape[3]) - spread;
+			const layer = this.createLayer(Math.max(width, 1), Math.max(height, 1));
+
+			layer.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+			this.context = layer;
+			this.shadow(shape, blur, color, null);
+			this.context = context;
+			context.drawImage(layer.canvas, left, top, layer.canvas.width / scale, layer.canvas.height / scale);
+			context.restore();
+			return;
+		}
+
 		// 回転や拡大のかかった図形も確実に外へ出る距離。
 		const reach = (Math.abs(shape[2]) + Math.abs(shape[3]) + blur * 2) * matrixScale(matrix);
 		const distance = Math.ceil(canvas.width + Math.abs(matrix.e) + reach * 2);
@@ -632,7 +655,22 @@ export class CanvasRenderer {
 	filterContext(target, filters) {
 		const { width, height } = target.canvas;
 		const transform = target.getTransform();
-		const scale = Math.hypot(transform.a, transform.b);
+		const scale = widestScale(transform);
+		const flat = isEven(transform) ? null : this.flatten(transform, scale, width, height);
+
+		// Canvas の効果は円くしかぼけない。縦横で倍率が違えば、変形する前の形に戻してかける。
+		if (flat) {
+			flat.context.drawImage(target.canvas, 0, 0);
+			flat.context.setTransform(scale, 0, 0, scale, 0, 0);
+			this.filterContext(flat.context, filters);
+			target.save();
+			target.setTransform(1, 0, 0, 1, 0, 0);
+			target.clearRect(0, 0, width, height);
+			target.setTransform(flat.back);
+			target.drawImage(flat.context.canvas, 0, 0);
+			target.restore();
+			return;
+		}
 
 		for (let index = 0; index < filters.length; ) {
 			const kind = filters[index];
@@ -665,6 +703,35 @@ export class CanvasRenderer {
 			target.drawImage(source.canvas, 0, 0);
 			target.restore();
 		}
+	}
+
+	/**
+	 * 描画対象の全体を、伸び縮みとゆがみを除いた形で写せる描画対象を作る。
+	 *
+	 * @param {DOMMatrix} matrix 除く変形
+	 * @param {number} scale 除いた後の拡大率
+	 * @param {number} width 写す描画対象の幅
+	 * @param {number} height 写す描画対象の高さ
+	 * @returns {{ context: Context, back: DOMMatrix } | null} 写す変形を設定した描画対象と、元の形に戻す変形。大きすぎれば null
+	 */
+	flatten(matrix, scale, width, height) {
+		const back = new DOMMatrix([matrix.a / scale, matrix.b / scale, matrix.c / scale, matrix.d / scale, 0, 0]);
+		const into = back.inverse();
+		const corners = [[0, 0], [width, 0], [0, height], [width, height]].map(([x, y]) => shadowOffset(into, x, y));
+		const left = Math.min(...corners.map(([x]) => x));
+		const top = Math.min(...corners.map(([, y]) => y));
+		const across = Math.ceil(Math.max(...corners.map(([x]) => x)) - left);
+		const down = Math.ceil(Math.max(...corners.map(([, y]) => y)) - top);
+
+		// つぶれた変形は戻せず、数にならない。
+		if (!(Math.max(across, down) <= MAX_LAYER)) {
+			return null;
+		}
+
+		const context = this.createLayer(Math.max(across, 1), Math.max(down, 1));
+
+		context.setTransform(into.a, into.b, into.c, into.d, -left, -top);
+		return { context, back: back.translate(left, top) };
 	}
 
 	/**
@@ -714,7 +781,7 @@ function shadowOffset(matrix, x, y) {
  * @returns {number} 画素の数
  */
 function filterReach(filters, matrix) {
-	const scale = Math.hypot(matrix.a, matrix.b);
+	const scale = widestScale(matrix);
 	let reach = 0;
 
 	for (let index = 0; index < filters.length; ) {
@@ -763,4 +830,29 @@ function createContext(canvas, alpha) {
  */
 function matrixScale(matrix) {
 	return Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c));
+}
+
+/**
+ * 変形の、横と縦のうち広い方の拡大率を求める。
+ *
+ * @param {DOMMatrix} matrix 変形
+ * @returns {number} 拡大率
+ */
+function widestScale(matrix) {
+	return Math.max(Math.hypot(matrix.a, matrix.c), Math.hypot(matrix.b, matrix.d));
+}
+
+/**
+ * 変形がどの向きにも同じ倍率かを返す。
+ *
+ * @param {DOMMatrix} matrix 変形
+ * @returns {boolean} 移動、回転、反転、同じ倍率の拡大だけなら真
+ */
+function isEven(matrix) {
+	const across = matrix.a * matrix.a + matrix.c * matrix.c;
+	const down = matrix.b * matrix.b + matrix.d * matrix.d;
+	const both = matrix.a * matrix.b + matrix.c * matrix.d;
+	const allowed = Math.max(across, down) * 0.001;
+
+	return Math.abs(across - down) <= allowed && Math.abs(both) <= allowed;
 }

@@ -9,9 +9,30 @@ use vello_cpu::kurbo::Affine;
 /// 1画素のバイト数。
 const PIXEL: usize = 4;
 
-/// 変形の、面積から求めた平均の倍率を返す。
-fn scale_of(transform: Affine) -> f64 {
-	transform.determinant().abs().sqrt()
+/// 要素の座標で円いぼかしの、画素の座標での広がり。標準偏差1に対する分散と共分散で表す。
+#[derive(Clone, Copy)]
+struct Spread {
+	across: f64,
+	both: f64,
+	down: f64,
+}
+
+impl Spread {
+	/// 変形した後の広がりを返す。縦横で倍率が違えば、だ円になる。
+	fn new(transform: Affine) -> Self {
+		let [a, b, c, d, _, _] = transform.as_coeffs();
+
+		Self {
+			across: a * a + c * c,
+			both: a * b + c * d,
+			down: b * b + d * d,
+		}
+	}
+
+	/// 横と縦のうち、広い方の標準偏差を返す。
+	fn widest(&self) -> f64 {
+		self.across.max(self.down).sqrt()
+	}
 }
 
 /// 影をずらす長さを、要素の座標から画素の座標に直す。回転と反転も反映する。
@@ -24,7 +45,7 @@ fn shift(transform: Affine, x: f32, y: f32) -> (f64, f64) {
 
 /// 効果によって、内容の外側へ広がる最大の画素数を返す。
 pub fn reach(filters: &[Filter], transform: Affine) -> f64 {
-	let scale = scale_of(transform);
+	let scale = Spread::new(transform).widest();
 
 	(filters.iter())
 		.map(|filter| match *filter {
@@ -41,7 +62,7 @@ pub fn reach(filters: &[Filter], transform: Affine) -> f64 {
 
 /// 効果を1つかける。`transform` は論理ピクセルから画素への変形。
 pub fn apply(pixels: &mut [u8], width: u16, height: u16, filter: &Filter, transform: Affine) {
-	let scale = scale_of(transform);
+	let spread = Spread::new(transform);
 	let size = (usize::from(width), usize::from(height));
 
 	if pixels.len() != size.0 * size.1 * PIXEL || size.0 == 0 || size.1 == 0 {
@@ -49,12 +70,12 @@ pub fn apply(pixels: &mut [u8], width: u16, height: u16, filter: &Filter, transf
 	}
 
 	match *filter {
-		Filter::Blur(sigma) => blur(pixels, size, sigma * scale as f32),
+		Filter::Blur(sigma) => blur(pixels, size, sigma, spread),
 		Filter::DropShadow { x, y, blur, color } => {
 			let (across, down) = shift(transform, x, y);
 			let offset = (across.round() as isize, down.round() as isize);
 
-			shadow(pixels, size, offset, blur * scale as f32, color);
+			shadow(pixels, size, offset, (blur, spread), color);
 		}
 		Filter::Matrix(matrix) => recolor(pixels, &matrix),
 	}
@@ -79,56 +100,81 @@ fn kernel(sigma: f32) -> Vec<f32> {
 	weights
 }
 
-/// 横と縦の順に、ガウスぼかしをかける。σ は画素の単位。
-fn blur(pixels: &mut [u8], (width, height): (usize, usize), sigma: f32) {
+/// 1行または1列の向きに、ガウスぼかしをかける。σ は画素の単位。
+///
+/// 縦に進むときは、1画素ごとに `lean` だけ横へずれた線に沿って混ぜる。横に進むときは `None`。
+fn smear(
+	pixels: Vec<f32>,
+	(width, height): (usize, usize),
+	sigma: f32,
+	lean: Option<f32>,
+) -> Vec<f32> {
 	if !sigma.is_finite() || sigma < 0.01 {
-		return;
+		return pixels;
 	}
 
 	let weights = kernel(sigma);
 	let radius = (weights.len() / 2) as isize;
-	let mut across = vec![0.0f32; pixels.len()];
+	// 混ぜる画素までの距離と重み。画素の間を読むときは、両隣に分ける。
+	let steps: Vec<(isize, isize, f32)> = (weights.iter().zip(-radius..=radius))
+		.flat_map(|(&weight, step)| {
+			let (across, down) = match lean {
+				Some(lean) => (lean * step as f32, step),
+				None => (step as f32, 0),
+			};
+			let left = across.floor();
+			let rest = across - left;
 
-	// 横に混ぜる。
-	for y in 0..height {
-		let row = y * width;
+			[
+				(left as isize, down, weight * (1.0 - rest)),
+				(left as isize + 1, down, weight * rest),
+			]
+		})
+		.filter(|(_, _, weight)| *weight > 0.0)
+		.collect();
+	let mut mixed = vec![0.0f32; pixels.len()];
 
-		for x in 0..width {
-			let mut sum = [0.0f32; PIXEL];
-
-			for (step, weight) in weights.iter().enumerate() {
-				let from = (x as isize + step as isize - radius).clamp(0, width as isize - 1);
-				let at = (row + from as usize) * PIXEL;
-
-				for channel in 0..PIXEL {
-					sum[channel] += weight * f32::from(pixels[at + channel]);
-				}
-			}
-
-			across[(row + x) * PIXEL..(row + x + 1) * PIXEL].copy_from_slice(&sum);
-		}
-	}
-
-	// 縦に混ぜて、元の領域へ戻す。
 	for y in 0..height {
 		for x in 0..width {
 			let mut sum = [0.0f32; PIXEL];
 
-			for (step, weight) in weights.iter().enumerate() {
-				let from = (y as isize + step as isize - radius).clamp(0, height as isize - 1);
-				let at = (from as usize * width + x) * PIXEL;
+			for (across, down, weight) in &steps {
+				let column = (x as isize + across).clamp(0, width as isize - 1) as usize;
+				let row = (y as isize + down).clamp(0, height as isize - 1) as usize;
+				let at = (row * width + column) * PIXEL;
 
 				for channel in 0..PIXEL {
-					sum[channel] += weight * across[at + channel];
+					sum[channel] += weight * pixels[at + channel];
 				}
 			}
 
 			let at = (y * width + x) * PIXEL;
 
-			for channel in 0..PIXEL {
-				pixels[at + channel] = sum[channel].round().clamp(0.0, 255.0) as u8;
-			}
+			mixed[at..at + PIXEL].copy_from_slice(&sum);
 		}
+	}
+
+	mixed
+}
+
+/// 要素の座標での標準偏差が σ の、ガウスぼかしをかける。
+///
+/// 傾いただ円のぼかしも、傾いた線に沿ったぼかしと、残りの横のぼかしの2回で正確に求まる。
+fn blur(pixels: &mut [u8], size: (usize, usize), sigma: f32, spread: Spread) {
+	let lean = match spread.down > 0.0 {
+		true => spread.both / spread.down,
+		false => 0.0,
+	};
+	let across = (spread.across - spread.both * lean).max(0.0).sqrt() as f32;
+	let down = spread.down.sqrt() as f32;
+	// 丸めの誤差だけの傾きでは、画素の間を読まない。
+	let lean = if lean.abs() < 1e-6 { 0.0 } else { lean as f32 };
+	let source = pixels.iter().map(|&value| f32::from(value)).collect();
+	let mixed = smear(source, size, sigma * across, None);
+	let mixed = smear(mixed, size, sigma * down, Some(lean));
+
+	for (pixel, value) in pixels.iter_mut().zip(mixed) {
+		*pixel = value.round().clamp(0.0, 255.0) as u8;
 	}
 }
 
@@ -137,7 +183,7 @@ fn shadow(
 	pixels: &mut [u8],
 	(width, height): (usize, usize),
 	(dx, dy): (isize, isize),
-	sigma: f32,
+	(sigma, spread): (f32, Spread),
 	color: Color,
 ) {
 	let mut shape = vec![0u8; pixels.len()];
@@ -157,7 +203,7 @@ fn shadow(
 		}
 	}
 
-	blur(&mut shape, (width, height), sigma);
+	blur(&mut shape, (width, height), sigma, spread);
 
 	let paint =
 		[color.r, color.g, color.b].map(|value| value.clamp(0.0, 1.0) * color.a.clamp(0.0, 1.0));

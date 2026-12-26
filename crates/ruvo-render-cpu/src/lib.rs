@@ -6,6 +6,7 @@
 mod bounds;
 mod damage;
 mod filters;
+mod shadow;
 mod shapes;
 mod workspace;
 
@@ -693,10 +694,23 @@ impl CpuRenderer {
 					return;
 				}
 
-				// ぼかす関数は半径を1つしか取れないので、最も大きい角に合わせる。
-				let radius = (shape.fitted().radii.iter())
-					.map(|radius| radius.width.min(radius.height))
-					.fold(0.0, f32::max);
+				let radii = shape.fitted().radii;
+				let radius = radii[0].width;
+
+				// ぼかす関数は半径を1つしか取れないので、角ごとに違う丸みは濃さの画像にする。
+				if (radii.iter()).any(|size| size.width != radius || size.height != radius) {
+					let mask = shadow::soften(shape, deviation);
+
+					context.set_paint(Image {
+						image: ImageSource::Pixmap(Arc::new(tinted(&mask, *paint))),
+						sampler: ImageSampler::default(),
+					});
+					context.set_paint_transform(mask.place);
+					context.fill_path(&area);
+					context.reset_paint_transform();
+					context.set_fill_rule(Fill::NonZero);
+					return;
+				}
 
 				context.fill_blurred_rounded_rect_in(
 					&area,
@@ -824,6 +838,21 @@ fn set_brush(context: &mut RenderContext, brush: &Brush) {
 
 	context.set_paint(paint);
 	context.set_paint_transform(transform);
+}
+
+/// 影の濃さに色を付けた画像を返す。
+fn tinted(mask: &shadow::Mask, paint: Color) -> Pixmap {
+	let opaque = [paint.r, paint.g, paint.b, 1.0].map(|value| value.clamp(0.0, 1.0));
+	let opacity = paint.a.clamp(0.0, 1.0) * 255.0;
+	let pixels = (mask.values.iter())
+		.flat_map(|value| opaque.map(|channel| (channel * value * opacity).round() as u8))
+		.collect();
+	let metadata = PixelMetadata {
+		may_have_transparency: true,
+		alpha_type: ImageAlphaType::AlphaPremultiplied,
+	};
+
+	Pixmap::from_parts(pixels, mask.width, mask.height, metadata)
 }
 
 /// 描く範囲を決めるための、命令ごとの範囲。
