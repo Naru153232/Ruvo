@@ -1,0 +1,98 @@
+# BottomSheet
+
+画面の下から出る面です。指で引いて高さを変えるか、下へ引いて閉じます。開閉の状態はアプリが持ちます。
+
+```tsx
+import { BottomSheet, Button, Text, View, state } from "ruvo";
+
+const open = state(false);
+
+export default function App() {
+	return (
+		<View>
+			<Button onPress={() => (open.value = true)}>絞り込む</Button>
+			<BottomSheet
+				visible={open.value}
+				detents={["auto", "full"]}
+				onClose={() => (open.value = false)}
+			>
+				<Text>条件を選ぶ</Text>
+			</BottomSheet>
+		</View>
+	);
+}
+```
+
+[View の props](view.md) も使えます。
+
+## Props
+
+### `backdrop`
+
+`false` で背景を暗くせず、後ろの画面も操作できます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
+
+### `detents`
+
+止まる高さの一覧。`"auto"` は中身の高さ、`"half"` は画面の半分、`"full"` は画面いっぱい、1 以下の数は画面に対する割合、大きい数は px です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `("auto" \| "half" \| "full" \| number)[]` | `["auto"]` | すべて |
+
+### `dismissible`
+
+`false` で、引いても背景を押しても閉じません。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
+
+### `handle`
+
+上端のつまみを出すか。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
+
+### `initialDetent`
+
+開いたときの高さの番号。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `0` | すべて |
+
+### `onClose`
+
+下へ引く、背景を押す、Escape か戻る操作をすると呼びます。閉じるのはアプリが行います。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `onDetentChange`
+
+止まる高さが変わると、`detents` の番号を受け取ります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(index: number) => void` | なし | すべて |
+
+### `visible`
+
+`true` の間だけ表示します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | なし | すべて |
+
+## 動き
+
+- 中身が長いと、面の中でスクロールします。いちばん上までスクロールした中身を下へ引くと、面が下がります。
+- 離した速さも見て、近い高さに止めます。どの OS でも Ruvo が描きます。中身も Ruvo の部品なので、OS のシートには入れられないためです。
+- 引く操作のいらない面は [Sheet](overlays.md)、操作を選ぶだけの一覧は [ActionSheet](feedback.md) を使います。

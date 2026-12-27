@@ -2,6 +2,9 @@
 
 ## 0.1.0 初期開発版
 
+- `Switch`、`Slider`、`Progress`、`Spinner`、`Checkbox`、`Radio`、`SegmentedControl`、`Stepper`、`PageControl` を、OS に部品がある iOS、macOS、Android ではその部品で表示するようにしました。`native={false}` でこれまでの表示になります。Ruvo が描く部品にも動きを付け、`Spinner` は回る輪にしました。実機では未確認です。
+- OS の表示を使う [Alert、ActionSheet、promptDialog](use/feedback.md)、[MenuButton](use/context-menu.md) を追加し、`ContextMenu`、`Select`、`DatePicker`、`TimePicker` も OS のメニューと選択画面を開くようにしました。実機では未確認です。
+- [BottomSheet](use/bottom-sheet.md)、[SwipeActions](use/swipe-actions.md)、[Popover と Tooltip](use/popover.md)、[Pager](use/pager.md)、[Avatar、Badge、Chip、Card、Accordion、FloatingButton、SearchBar](use/display.md) を追加しました。
 - [ウィジェット](use/widgets.md)を `<Widget name="today" title="今日">…</Widget>` で定義できるようにしました。設定ファイルに書く必要はなく、中身が読む state が変わると自動で更新します。8 個までの制限もなくしました。Android では種類を順番ではなく名前で区別するようにしたため、前の版で置いたウィジェットは一度置き直してください。Xcode と Android SDK でのビルドと画面は未確認です。
 - `ruvo dev` の実行中に、`r` で再読み込み、`R` でアプリの起動し直し、`c` で再コンパイル、`q` で終了できる[キー操作](cli.md#実行中のキー操作)を追加しました。iOS のシミュレーターでは未確認です。
 - [CSS](css-compatibility.md) で部分対応だった項目をすべて対応にしました。複数の背景画像と `url()`、`@layer`、`@import` と `@media` の条件、`vertical-align`、`text-decoration` の種類と色、縦横を分けた `border-radius`、`perspective` と `rotateY()` などの奥行きのある変形を使えます。実機とブラウザの画面では未確認です。

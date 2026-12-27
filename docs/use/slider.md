@@ -95,6 +95,14 @@ const size = state("M");
 |---|---|---|
 | `number` | なし | すべて |
 
+### `native`
+
+`false` で、OS の部品があっても Ruvo が描きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
+
 ### `onChange`
 
 値が変わるたびに呼びます。
@@ -166,6 +174,14 @@ const size = state("M");
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `readonly string[]`、`readonly number[]` | なし | すべて |
+
+## OS の部品
+
+| 部品 | iOS | macOS | Android | Windows、Linux、Web |
+|---|---|---|---|---|
+| `Slider` | `UISlider` | `NSSlider` | `SeekBar` | Ruvo が描く |
+
+色を指定して OS の部品がその色に対応しないとき、`lowerLimit`、`upperLimit`、`inverted` を使うとき、`native={false}` のときは、Ruvo が描きます。実機では未確認です。
 
 ## 操作
 

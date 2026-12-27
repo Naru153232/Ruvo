@@ -41,6 +41,14 @@ const agreed = state(false);
 |---|---|---|
 | `boolean` | `false` | すべて |
 
+### `native`
+
+`false` で、OS の部品があっても Ruvo が描きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
+
 ### `onChange`
 
 利用者が押したときに、次の状態を受け取ります。
@@ -80,6 +88,15 @@ const agreed = state(false);
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `boolean` | なし | すべて |
+
+## OS の部品
+
+| 部品 | iOS | macOS | Android | Windows、Linux、Web |
+|---|---|---|---|---|
+| `Switch` | `UISwitch` | `NSSwitch` | `Switch` | Ruvo が描く |
+| `Checkbox`、`Radio` | Ruvo が描く(標準の部品がない) | `NSButton` | `CheckBox`、`RadioButton` | Ruvo が描く |
+
+色を指定して OS の部品がその色に対応しないときと、`native={false}` のときは、Ruvo が描きます。実機では未確認です。
 
 ## 動き
 
