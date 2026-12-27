@@ -235,6 +235,7 @@ mod tests {
 				native: Default::default(),
 				code: None,
 				info_plist: &Default::default(),
+				allow_http: false,
 				messages: &Default::default(),
 				widgets: &[],
 				uses_permissions: &[],

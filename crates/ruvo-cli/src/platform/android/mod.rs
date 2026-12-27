@@ -19,6 +19,9 @@ use crate::config::{Config, WidgetSize};
 use crate::native::{NativeCode, dependencies, jvm, reuse};
 use crate::signing::AndroidRelease;
 
+/// 配布版のマニフェストで http を止める指定。`allowHttp` のアプリだけ true に置き換える。
+const CLEARTEXT_OFF: &str = r#"android:usesCleartextTraffic="false""#;
+
 /// 予約した通知の表示と、再起動後の予約し直しを受け持つ。ほかのアプリからは呼べない。
 const NOTIFICATION_RECEIVER: &str = r#"<receiver
 			android:name="dev.ruvo.shell.NotificationReceiver"
@@ -402,6 +405,14 @@ impl Driver for Android {
 				},
 			)
 			.replace(
+				CLEARTEXT_OFF,
+				if app.allow_http {
+					"android:usesCleartextTraffic=\"true\""
+				} else {
+					CLEARTEXT_OFF
+				},
+			)
+			.replace(
 				"<!-- RUVO_NETWORK -->",
 				if app.network {
 					r#"<uses-permission android:name="android.permission.INTERNET" />"#
@@ -618,5 +629,13 @@ mod manifest_tests {
 			&Default::default(),
 		);
 		assert!(manifest.contains("android:screenOrientation=\"portrait\""));
+	}
+
+	/// `allowHttp` で置き換える指定が、配布版の実際のマニフェストに一つだけある。
+	#[test]
+	fn packaged_manifest_blocks_http() {
+		let manifest = include_str!("../../../../ruvo-shell-android/packaged/AndroidManifest.xml");
+
+		assert_eq!(manifest.matches(CLEARTEXT_OFF).count(), 1);
 	}
 }

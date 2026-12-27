@@ -1,4 +1,4 @@
-// WebSocket の公開窓口。wss の文字列だけを扱い、接続はブラウザかホストの OS に任せる。
+// WebSocket の公開窓口。wss と ws の文字列だけを扱い、接続はブラウザかホストの OS に任せる。
 import { byteLength, DeviceError, host, submit } from "ruvo/operation";
 import type { Engine } from "ruvo/runtime";
 
@@ -6,7 +6,7 @@ import type { Engine } from "ruvo/runtime";
 const LIMIT = 4;
 /** 一件の文字列の UTF-8 の上限。 */
 const MAX_MESSAGE = 512 * 1024;
-const ADDRESS = /^wss:\/\/[A-Za-z0-9.:[\]-]+(?:[/?][!"$-[\]-~]*)?$/;
+const ADDRESS = /^wss?:\/\/[A-Za-z0-9.:[\]-]+(?:[/?][!"$-[\]-~]*)?$/;
 
 export type SocketHandlers = {
 	onOpen?(): void;

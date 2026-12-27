@@ -203,7 +203,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		let Some(asset) = source.strip_prefix(ASSET_PREFIX) else {
 			// 自分で画像を取得できないホストは、通信の窓口で取得してから展開する。
-			if source.starts_with("https://") && self.platform.service_support().network {
+			if (source.starts_with("https://") || source.starts_with("http://"))
+				&& self.platform.service_support().network
+			{
 				return self.load_remote_image(id, source);
 			}
 

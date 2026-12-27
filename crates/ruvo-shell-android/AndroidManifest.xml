@@ -5,6 +5,7 @@
 	- debuggable: ruvo dev android が run-as で接続設定を書くために要る。開発専用で、配布しない。
 	- extractNativeLibs: 共有ライブラリを展開せず、16 KB に整列した APK から直接読み込む。
 	- configChanges: 回転などで Activity を作り直さず、アプリの状態を保つ。
+	- usesCleartextTraffic: http を使えるかは、アプリの設定を持つ Engine が決める。
 	- INTERNET: 端末自身の開発サーバーへの中継と、アプリの通信に要る。
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -37,6 +38,7 @@
 		android:extractNativeLibs="false"
 		android:hasCode="true"
 		android:supportsRtl="true"
+		android:usesCleartextTraffic="true"
 		android:theme="@android:style/Theme.Material.Light.NoActionBar">
 		<activity
 			android:name=".MainActivity"

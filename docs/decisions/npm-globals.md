@@ -15,7 +15,7 @@
 - 三つ目を採用します。[globals.rs](../../crates/ruvo-compiler/src/globals.rs) が宣言のない名前、`globalThis.名前`、分割代入を調べ、必要なモジュールを読む文をファイルの先頭の行に足します。`typeof` で有無を調べるだけなら足しません。行番号は変わりません。
 - 代わりの中身は [node/web](../../crates/ruvo-compiler/src/node/web) と [node](../../crates/ruvo-compiler/src/node) に自作し、ホストにない名前だけを `globalThis` に置きます。ブラウザ自身の実装は置き換えません。代わりどうしは `ruvo-node:` と `ruvo-web:` の id で直接読み、アプリに入った同名のパッケージを読みません。
 - npm パッケージには `window` と `document` がないと知らせます。Web のホストでも、部品が操作できる DOM はないためです。
-- 通信は[既存の依頼](services.md)に `raw` を加え、本文を base64 で受け渡します。https だけを許し、Cookie を扱わない点は同じです。転送は JS 側でたどり、出どころが変わったら `Authorization` を外します。`ruvo/network` の動作は変えません。
+- 通信は[既存の依頼](services.md)に `raw` を加え、本文を base64 で受け渡します。http に設定が要り、Cookie を扱わない点は同じです。転送は JS 側でたどり、出どころが変わったら `Authorization` を外します。`ruvo/network` の動作は変えません。
 - 乱数は、Engine が起動時に OS から受け取る 32 バイトを元に、ChaCha20 で作ります。取り出すたびに鍵を次の値に替えるので、後から前の値を求められません。元を受け取れなければ、弱い乱数で代えずに例外にします。
 - ファイル、プロセス、サーバーのように、アプリの中で同じ意味を持てない機能は用意しません。
 

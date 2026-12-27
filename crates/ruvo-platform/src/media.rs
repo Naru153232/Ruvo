@@ -26,7 +26,7 @@ pub enum MediaKind {
 /// 再生するデータの場所。渡す前に Engine が検査する。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MediaSource {
-	/// https の URL。
+	/// https か http の URL。
 	Url(String),
 	/// アプリに含まれるファイル。`extension` は小文字の拡張子で、形式の手掛かりにする。
 	File { extension: String, bytes: Vec<u8> },

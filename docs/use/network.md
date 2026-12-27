@@ -1,6 +1,6 @@
 # 外部のサーバーと通信する
 
-`ruvo/device` の `Network.request()` で、https の宛先に文字列を送り、応答を受け取れます。Cookie、認証情報、キャッシュを暗黙に使いません。
+`ruvo/device` の `Network.request()` で、サーバーに文字列を送り、応答を受け取れます。Cookie、認証情報、キャッシュを暗黙に使いません。
 
 ## 最小の例
 
@@ -71,9 +71,29 @@ export default function App() {
 | `corrupt` | 応答が UTF-8 でない、または `json()` で読めない |
 | `io` | 接続、証明書、CORS、転送などの失敗。詳しい理由は区別しません |
 
+## http で通信する
+
+LAN の機器や手元の開発サーバーなど、`https://` を使えない相手とは、設定で許すと `http://` で通信できます。
+
+```ts
+import { defineConfig } from "ruvo/config";
+
+export default defineConfig({
+	allowHttp: true,
+});
+```
+
+- `Network.request()`、標準の `fetch`、`XMLHttpRequest`、画像、音声、動画の `http://` と、`WebSocket` と `Socket.connect()` の `ws://` を使えるようになります。npm ライブラリの通信も同じです。
+- 省略すると `http://` は `invalid` になり、理由を開発中のログに出します。
+- 設定を変えたら `ruvo dev` を起動し直してください。
+- 内容は暗号化されず、途中で読まれたり書き換えられたりします。パスワードや個人の情報は `https://` で送ってください。
+- iOS と macOS では `NSAppTransportSecurity`、Android では `usesCleartextTraffic` を自動で書きます。App Store の審査では、http が必要な理由を聞かれることがあります。
+- iOS は、LAN の機器に初めてつなぐときに利用者の許可を求めます。説明の文は `ios.infoPlist` の `NSLocalNetworkUsageDescription` に書きます。
+- Web はこの設定に関係なくブラウザの規則に従います。`https://` で開いたページからは、`localhost` などを除き `http://` と `ws://` につなげません。
+
 ## 制限
 
-- 宛先は `https://` だけです。日本語などの文字は `encodeURIComponent()` で変換してください。利用者名を含む宛先と `#` 以降は指定できません。
+- 宛先は `https://` と、上の設定をした場合の `http://` です。日本語などの文字は `encodeURIComponent()` で変換してください。利用者名を含む宛先と `#` 以降は指定できません。
 - 転送（3xx）はたどらず `io` になります。認証用のヘッダーが別の宛先に渡ることを防ぐためです。
 - `Cookie`、`Host`、`Origin` など、接続の管理に使うヘッダーは指定できません。応答の `Set-Cookie` は渡しません。
 - 応答は 4 MiB までの UTF-8 の文字列です。画像などのバイナリと転送が必要なら、標準の [`fetch`](npm-libraries.md#ブラウザ標準の機能) を使います。逐次の受信には対応しません。

@@ -29,16 +29,20 @@ struct Item {
 pub(super) struct Media {
 	items: BTreeMap<u64, Item>,
 	background: bool,
+	/// 設定の `allowHttp`。
+	pub(super) allow_http: bool,
+	/// 設定がなくて `http://` を断ったか。Engine が読み取って理由を記録する。
+	pub(super) refused_http: bool,
 }
 
-/// 再生する場所を確かめる。https の URL か、アプリに含まれるファイルだけを認める。
+/// 再生する場所を確かめる。https か http の URL か、アプリに含まれるファイルだけを認める。
 fn source(assets: &HashMap<String, AssetBytes>, name: &str) -> Result<MediaSource, DeviceError> {
 	let Some(id) = name.strip_prefix(ASSET_PREFIX) else {
 		if name.len() > HTTP_URL_BYTES {
 			return Err(DeviceError::TooLarge);
 		}
 
-		return HttpRequest::valid_url(name)
+		return HttpRequest::valid_address(name)
 			.then(|| MediaSource::Url(name.to_owned()))
 			.ok_or(DeviceError::Invalid);
 	};
@@ -152,6 +156,11 @@ impl Media {
 
 		if self.items.contains_key(&id) || self.items.len() >= MEDIA_LIMIT {
 			return Err(DeviceError::Busy);
+		}
+
+		if name.starts_with("http://") && !self.allow_http {
+			self.refused_http = true;
+			return Err(DeviceError::Invalid);
 		}
 
 		platform.open_media(id, kind, source(assets, name)?)?;

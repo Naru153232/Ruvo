@@ -10,7 +10,7 @@
 
 - SDK は再生ごとに番号を付け、`["media", 番号, "open", 種類, 場所]` と `play`、`pause`、`seek`、`volume`、`loop`、`muted`、`close` を Engine に渡します。Engine は番号をそのままホストに使います。番号は同じ JS の中で再利用しないので、閉じた後に届いた通知を捨てられます。
 - ホストの通知は `ready`、`playing`、`paused`、`time`、`ended`、`blocked`、`failed` の 7 種類で、Engine が `mediaEvent` として SDK に渡します。数字だけを受け渡す Web と Android は、`ruvo-platform` の `MediaCommand::encode` と `MediaEvent::decode` の番号を共用します。
-- 再生できる場所は、同梱したファイル（`ruvo-asset:`）と https の URL だけです。同時に開けるのは 32 件までです。
+- 再生できる場所は、同梱したファイル（`ruvo-asset:`）と https の URL、`allowHttp` を設定したアプリの http の URL だけです。同時に開けるのは 32 件までです。
 - 背面で鳴らし続けるには OS への宣言が要ります。iOS と Android は宣言せず、背面に移ると Engine が止め、前面に戻ると再開します。macOS、Windows、Linux、ブラウザは鳴らし続けます。
 - ほかのアプリが鳴らし始めたときや、ブラウザが利用者の操作前の再生を断ったときは、`paused` か `blocked` で知らせ、勝手に再開しません。
 - 使うアプリだけに処理と許可が入るよう、`ruvo/audio` を読み込むアプリでだけ Cargo の `audio` 機能、Android の `MediaPlayback.java`、Web の `media.js` を組み込みます。Android の同梱版は、音声を使うときだけ通信の権限を宣言します。開発用のホストは常に含みます。

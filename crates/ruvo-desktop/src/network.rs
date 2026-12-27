@@ -1,8 +1,8 @@
-//! https の通信を、一件ごとに別のスレッドで行う。
+//! 通信を、一件ごとに別のスレッドで行う。
 //!
 //! 主な機能
 //! - Cookie と認証情報を付けず、通常の通信は転送をたどらない
-//! - 画像の取得は、https の転送をたどる
+//! - 画像の取得は転送をたどる。https から http へは進まない
 //! - 上限を超えた応答の打ち切り
 //!
 //! 証明書の検証は OS に任せる。内容は記録しない。
@@ -53,7 +53,7 @@ fn run(request: HttpRequest) -> Result<ServiceReply, DeviceError> {
 		.build();
 	let agent: ureq::Agent = ureq::Agent::config_builder()
 		.http_status_as_error(false)
-		.https_only(true)
+		.https_only(request.url.starts_with("https://"))
 		.max_redirects(if request.binary { 5 } else { 0 })
 		.max_redirects_will_error(false)
 		.timeout_global(Some(Duration::from_secs(LIMIT)))

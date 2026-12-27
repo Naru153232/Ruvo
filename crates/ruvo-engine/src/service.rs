@@ -28,6 +28,10 @@ static ENGINES: AtomicU64 = AtomicU64::new(0);
 pub(super) struct Services {
 	last_token: u64,
 	pending: BTreeMap<u64, Pending>,
+	/// 設定の `allowHttp`。
+	pub(super) allow_http: bool,
+	/// 設定がなくて `http://` か `ws://` を断ったか。Engine が読み取って理由を記録する。
+	pub(super) refused_http: bool,
 }
 
 impl Default for Services {
@@ -36,6 +40,8 @@ impl Default for Services {
 		Self {
 			last_token: ENGINES.fetch_add(1, Ordering::Relaxed) << 32,
 			pending: BTreeMap::new(),
+			allow_http: false,
+			refused_http: false,
 		}
 	}
 }
@@ -241,6 +247,11 @@ impl Services {
 		args: &[Value],
 	) -> Result<(), DeviceError> {
 		let request = parse(args)?;
+
+		if request.is_plain() && !self.allow_http {
+			self.refused_http = true;
+			return Err(DeviceError::Invalid);
+		}
 
 		if !platform.service_support().accepts(&request) {
 			return Err(DeviceError::Unavailable);

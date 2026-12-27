@@ -22,6 +22,7 @@ fn update(click: &str) -> String {
 	);
 
 	ServerMessage::Update(Update {
+		allow_http: false,
 		reset_state: false,
 		full_assets: false,
 		rev: 1,

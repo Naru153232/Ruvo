@@ -26,6 +26,7 @@ fn hello_carries_protocol_token_and_platform() {
 #[test]
 fn update_is_flat_and_omits_a_missing_map() {
 	let message = ServerMessage::Update(Update {
+		allow_http: false,
 		reset_state: false,
 		full_assets: false,
 		rev: 3,
@@ -172,6 +173,7 @@ fn update_diagnostic_preserves_source_location() {
 #[test]
 fn packed_resources_keep_raw_assets() {
 	let resources = Resources {
+		allow_http: false,
 		styles: vec![Style {
 			id: "a.css".into(),
 			css: ".a{}\n.b{}".into(),

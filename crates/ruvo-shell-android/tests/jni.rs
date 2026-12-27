@@ -289,6 +289,7 @@ fn java_drives_the_host() {
 		std::fs::write(
 			&resources,
 			ruvo_protocol::Resources {
+				allow_http: false,
 				styles: files.styles,
 				assets: files.assets,
 			}

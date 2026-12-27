@@ -58,8 +58,8 @@ pub fn run(
 		.then(|| Changes::watch(root))
 		.transpose()?;
 	// 開発では `.env.local` も読む。値の変更は、起動し直すと反映する。
-	let public_env = public_env(root)?;
-	let mut state = State::new(root, source, entry, development.preserve_state, public_env);
+	let settings = app_settings(root)?;
+	let mut state = State::new(root, source, entry, development.preserve_state, settings);
 
 	state.compile(&[]);
 
@@ -157,11 +157,22 @@ pub fn run(
 	}
 }
 
-/// 開発で使う公開の環境変数を読む。
-fn public_env(root: &Path) -> Result<PublicEnv> {
-	let names = crate::config::Config::load(root)?.public_env;
+/// アプリのコードと一緒に Engine へ渡す設定。
+#[derive(Default)]
+struct AppSettings {
+	public_env: PublicEnv,
+	allow_http: bool,
+}
 
-	crate::env_file::load(root, &names, crate::env_file::Mode::Development)
+/// 開発で使う公開の環境変数と、通信の設定を読む。
+fn app_settings(root: &Path) -> Result<AppSettings> {
+	let config = crate::config::Config::load(root)?;
+	let mode = crate::env_file::Mode::Development;
+
+	Ok(AppSettings {
+		public_env: crate::env_file::load(root, &config.public_env, mode)?,
+		allow_http: config.allow_http,
+	})
 }
 
 /// 最後に成功した内容の全件を送り、画面を最初の状態から表示し直す。
@@ -237,8 +248,8 @@ fn recompile(
 	apps: &mut Vec<Running<'_>>,
 ) -> Result<()> {
 	let started = Instant::now();
-	let env = match public_env(&state.root) {
-		Ok(env) => env,
+	let settings = match app_settings(&state.root) {
+		Ok(settings) => settings,
 		Err(error) => {
 			eprintln!("{error:#}");
 			return Ok(());
@@ -246,7 +257,7 @@ fn recompile(
 	};
 	// 保存分がなくても失敗ではないので、結果は見ない。
 	let _ = std::fs::remove_dir_all(crate::project::compiler_cache(&state.root));
-	let mut next = State::new(&state.root, source, entry, state.preserve_state, env);
+	let mut next = State::new(&state.root, source, entry, state.preserve_state, settings);
 
 	next.rev = state.rev;
 
@@ -497,7 +508,7 @@ impl State {
 		source: &Path,
 		entry: &str,
 		preserve_state: bool,
-		public_env: PublicEnv,
+		settings: AppSettings,
 	) -> Self {
 		Self {
 			root: root.to_owned(),
@@ -505,7 +516,8 @@ impl State {
 			css_warnings: Vec::new(),
 			compiler: Compiler::new(root, entry)
 				.with_cache(crate::project::compiler_cache(root))
-				.with_public_env(public_env),
+				.with_public_env(settings.public_env)
+				.with_allow_http(settings.allow_http),
 			preserve_state,
 			checker: Checker::new(root, source),
 			rev: 0,

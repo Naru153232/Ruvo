@@ -31,6 +31,10 @@ const MAX_DRAINS: usize = 16;
 /// 入れ子のコンテナのために、配置をやり直す回数の上限。
 const MAX_CONTAINER_PASSES: usize = 4;
 
+/// 設定のないアプリが暗号化しない宛先を使ったときの記録。
+pub(crate) const HTTP_REFUSED: &str =
+	"http:// and ws:// are blocked. Set allowHttp: true in ruvo.config.ts to use them";
+
 /// OSから受け取るリンクの上限。Routerが扱うパスの上限に、接頭辞の分を加える。
 pub(crate) const LINK_BYTES: usize = 8 * 1024;
 
@@ -126,6 +130,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	) -> Result<Self, ScriptError> {
 		let mut engine = Self::initialize(platform, js, text, viewport);
 
+		engine.set_allow_http(resources.allow_http);
 		engine.apply_assets(resources.assets, &[], false);
 		// 配布版に再送はない。比較専用のバイト列とパスは残さず、書体だけをホストに委ねる。
 		engine.font_assets = Default::default();
@@ -247,6 +252,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub fn apply_update(&mut self, update: Update) {
 		let start = self.platform.now();
 
+		self.set_allow_http(update.allow_http);
 		self.apply_assets(update.assets, &update.removed, update.full_assets);
 		self.apply_styles(update.styles, &update.removed);
 		let entry = &update.entry;
@@ -287,6 +293,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.settle();
+	}
+
+	/// 設定の `allowHttp` を、宛先を調べる各機能に伝える。
+	fn set_allow_http(&mut self, allowed: bool) {
+		self.services.allow_http = allowed;
+		self.media.allow_http = allowed;
+	}
+
+	/// 暗号化しない通信を許しているか。
+	pub(crate) fn allows_http(&self) -> bool {
+		self.services.allow_http
 	}
 
 	/// スタイルを入れ替える。JSは動かさない。
@@ -757,6 +774,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				self.report(&error, None);
 			}
 
+			if std::mem::take(&mut self.services.refused_http) {
+				self.log(LogLevel::Error, HTTP_REFUSED);
+			}
+
 			return;
 		}
 
@@ -769,6 +790,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				&op[2..],
 			) {
 				self.report(&error, None);
+			}
+
+			if std::mem::take(&mut self.media.refused_http) {
+				self.log(LogLevel::Error, HTTP_REFUSED);
 			}
 
 			self.drop_closed_overlays();

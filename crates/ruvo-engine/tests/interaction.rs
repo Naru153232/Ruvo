@@ -237,6 +237,7 @@ fn pending_style_cancels_input_before_the_next_frame() {
 	let mut editor = input("");
 
 	editor.engine.apply_update(ruvo_protocol::Update {
+		allow_http: false,
 		rev: 2,
 		reset_state: false,
 		full_assets: false,

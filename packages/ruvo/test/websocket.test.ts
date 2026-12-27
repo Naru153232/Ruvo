@@ -59,8 +59,8 @@ test("Socket はホストの出来事を順に知らせる", () => {
 	assert.equal(sent.filter((op) => op[3] === "receive").length, receives);
 });
 
-test("Socket は平文の宛先と使えない番号を拒否し、数を制限する", () => {
-	assert.throws(() => Socket.connect("ws://example.com"), { code: "invalid" });
+test("Socket は使えない宛先と番号を拒否し、数を制限する", () => {
+	assert.throws(() => Socket.connect("ftp://example.com"), { code: "invalid" });
 	assert.throws(() => Socket.connect("wss://user@example.com"), { code: "invalid" });
 
 	const sockets = Array.from({ length: 4 }, () => Socket.connect("wss://example.com"));

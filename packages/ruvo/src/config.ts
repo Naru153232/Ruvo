@@ -117,6 +117,11 @@ export interface Config {
 	 * `import.meta.env.名前` で読む。値はアプリを持つ人なら読めるので、秘密の値は書かない。
 	 */
 	publicEnv?: readonly `RUVO_PUBLIC_${string}`[];
+	/**
+	 * 暗号化しない `http://` と `ws://` の通信を許す。省略時は false で、`https://` と `wss://` だけを使える。
+	 * 内容は途中で読まれたり書き換えられたりするので、LAN の機器など、https を使えない相手がある場合だけ指定する。
+	 */
+	allowHttp?: boolean;
 	/** ストアに送る版の通し番号。提出のたびに増やす。省略時は 1。 */
 	buildNumber?: number;
 	/** 配布用の署名の指定。合言葉は書かず、環境変数で渡す。 */

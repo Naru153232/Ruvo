@@ -11,14 +11,21 @@ use ruvo_platform::{HttpResponse, ServiceReply};
 
 /// `body` を実行し、`show(値)` で渡した値を画面に出すアプリを動かす。
 fn start(body: &str) -> App<QuickJsEngine> {
+	start_with(body, false)
+}
+
+/// `allowHttp` の値を選んで [`start`] と同じアプリを動かす。
+fn start_with(body: &str, allow_http: bool) -> App<QuickJsEngine> {
 	let source = format!(
 		"import {{ state }} from \"ruvo\";\n\
 		 import {{ createHash, createHmac }} from \"node:crypto\";\n\
 		 import {{ Buffer }} from \"node:buffer\";\n\
+		 import http from \"node:http\";\n\
+		 import https from \"node:https\";\n\
 		 import {{ Network }} from \"ruvo/network\";\n\
 		 const shown = state(\"\");\n\
 		 const show = (value) => {{ shown.value = typeof value === \"string\" ? value : JSON.stringify(value); }};\n\
-		 void [createHash, createHmac, Buffer, Network];\n\
+		 void [createHash, createHmac, Buffer, Network, http, https];\n\
 		 async function run() {{ {body} }}\n\
 		 run().catch((error) => show(`${{error.name}}: ${{error.message}}`));\n\
 		 export default function App() {{ return <text>{{shown.value}}</text>; }}\n"
@@ -32,7 +39,10 @@ fn start(body: &str) -> App<QuickJsEngine> {
 
 	std::fs::write(root.path().join("App.tsx"), source).unwrap();
 
-	let output = Compiler::new(root.path(), "App.tsx").build_all().unwrap();
+	let output = Compiler::new(root.path(), "App.tsx")
+		.with_allow_http(allow_http)
+		.build_all()
+		.unwrap();
 
 	app.engine.apply_update(output.into_update(1));
 	app
@@ -178,10 +188,40 @@ fn fetch_refuses_plain_http() {
 	let mut app = start("await fetch(\"https://example.com/a\");");
 	let mut direct = start("await fetch(\"http://example.com/a\");");
 
-	assert!(direct.texts().join("").contains("only https"));
+	assert!(direct.texts().join("").contains("fetch failed"));
 	assert!(direct.record.borrow().services.is_empty());
 	answer(&mut app, 301, &[("location", "http://example.com/a")], b"");
-	assert!(app.texts().join("").contains("only https"));
+	assert!(app.texts().join("").contains("fetch failed"));
+	assert_eq!(app.record.borrow().services.len(), 1);
+}
+
+/// 設定で許したアプリは、`fetch`、`Network`、Node.js の `http` のどれでも平文の宛先に送れる。
+#[test]
+fn allowed_apps_use_plain_http() {
+	let mut app = start_with(
+		"const r = await fetch(\"http://192.168.0.2:8080/a\"); show(await r.text());",
+		true,
+	);
+
+	answer(&mut app, 200, &[], b"ok");
+	assert_eq!(app.texts().join(""), "ok");
+	assert_eq!(
+		app.record.borrow().fetches[0].url,
+		"http://192.168.0.2:8080/a"
+	);
+
+	let app = start_with("Network.request(\"http://localhost/a\");", true);
+
+	assert_eq!(app.record.borrow().services.len(), 1);
+
+	let app = start_with(
+		"http.get({ host: \"a.test\" }); https.get({ host: \"b.test\" });",
+		true,
+	);
+	let record = app.record.borrow();
+	let urls: Vec<_> = record.fetches.iter().map(|item| &item.url).collect();
+
+	assert_eq!(urls, ["http://a.test/", "https://b.test/"]);
 }
 
 /// 中止はホストにも伝える。

@@ -123,7 +123,11 @@ impl Request {
 			}
 		}
 
-		let resources = Resources { styles, assets };
+		let resources = Resources {
+			allow_http: self.config.allow_http,
+			styles,
+			assets,
+		};
 		// ブラウザは文字列として読むので、Web だけは素材も JSON に入れる。
 		let resources = if platform == Platform::Web {
 			serde_json::to_vec(&resources)?
@@ -147,6 +151,7 @@ impl Request {
 			native: features.native,
 			code: Some(&code),
 			info_plist: &self.config.info_plist,
+			allow_http: self.config.allow_http,
 			uses_permissions: &self.config.uses_permissions,
 			web: &self.config.web,
 			build_number: self.config.build_number.unwrap_or(1),
@@ -259,6 +264,8 @@ pub struct CompiledApp<'a> {
 	pub native: ruvo_compiler::NativeModules,
 	/// アプリのソースに書かれた Swift、Java、Kotlin、C++。
 	pub code: Option<&'a NativeCode>,
+	/// 暗号化しない通信を許すか。
+	pub allow_http: bool,
 	/// iOS と macOS の Info.plist に足す項目。
 	pub info_plist: &'a serde_json::Map<String, serde_json::Value>,
 	/// 利用目的の説明のうち、設定で置き換えた文。
@@ -366,6 +373,7 @@ mod tests {
 			native: Default::default(),
 			code: None,
 			info_plist: &Default::default(),
+			allow_http: false,
 			messages: &Default::default(),
 			widgets: &[],
 			uses_permissions: &[],
