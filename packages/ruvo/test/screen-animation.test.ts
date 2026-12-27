@@ -27,7 +27,7 @@ test("A screen enters and leaves with its animation", async () => {
 	assert.match(pages()[1], /ruvo-screen-zoom/);
 	router.back();
 	await wait();
-	assert.match(pages()[1], /ruvo-screen-zoom ruvo-leaving/);
+	assert.match(pages()[1], /ruvo-screen-zoom ruvo-transition ruvo-leaving/);
 	await wait(100);
 	assert.equal(pages().length, 1);
 });
@@ -46,5 +46,53 @@ test("animation none removes the screen at once", async () => {
 	await wait();
 	router.back();
 	await wait();
+	assert.equal(pages().length, 1);
+});
+
+test("A pushed screen keeps the previous one underneath while it enters", async () => {
+	render(jsx("view", {}));
+	render(jsx(Router, {
+		history: false,
+		animationDuration: 50,
+		children: [
+			jsx(Screen, { path: "/", component: page }),
+			jsx(Screen, { path: "/next", component: page }),
+		],
+	}));
+	router.push("/next");
+	await wait();
+	assert.match(pages()[0], /ruvo-under/);
+	assert.match(pages()[1], /ruvo-transition/);
+	await wait(100);
+	assert.doesNotMatch(pages().join(" "), /ruvo-transition/);
+});
+
+test("A drag from the edge brings the previous screen back", async () => {
+	render(jsx("view", {}));
+	render(jsx(Router, {
+		history: false,
+		animation: "none",
+		gestureEnabled: true,
+		children: [
+			jsx(Screen, { path: "/", component: page }),
+			jsx(Screen, { path: "/next", component: page }),
+		],
+	}));
+	router.push("/next");
+	await wait();
+
+	/** 左端から指を動かして離す。 */
+	const touch = (type: string, x: number) => host.emit(host.root!.id, `pointer${type}`, {
+		pointerId: 1, pointerType: "touch", x, y: 100, offsetX: x, offsetY: 100, pressure: 0,
+	});
+
+	host.emit(host.root!.id, "layout", { x: 0, y: 0, width: 300, height: 600 });
+	touch("down", 5);
+	touch("move", 40);
+	touch("move", 250);
+	await wait();
+	assert.match(pages()[0], /ruvo-under/);
+	touch("up", 250);
+	await wait(300);
 	assert.equal(pages().length, 1);
 });

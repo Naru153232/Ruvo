@@ -323,6 +323,7 @@ fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 		"backface-visibility" | "-webkit-backface-visibility" => hides_back;
 		"z-index" => z_index;
 		"-ruvo-top-layer" => top_layer;
+		"-ruvo-backdrop" => page_fill;
 		"text-overflow" => ellipsis;
 		"line-clamp" | "-webkit-line-clamp" => line_clamp;
 		"object-fit" => object_fit;
