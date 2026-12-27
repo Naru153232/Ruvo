@@ -1,6 +1,9 @@
 //! 許可を尋ねずに貼り付ける、OS のボタン。iOS 16 以降の UIPasteControl を使う。
+//!
+//! 部品のビューは自前の UIView で、UIPasteControl はその中に同じ大きさで置く。貼り付けたものは、
+//! 受け手に指定したこのビューの pasteItemProviders: に届く。
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::sync::Arc;
 
 use block2::RcBlock;
@@ -10,51 +13,75 @@ use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
 use objc2::{
 	ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
 };
-use objc2_core_foundation::CGSize;
-use objc2_foundation::{
-	NSArray, NSError, NSItemProvider, NSObject, NSObjectProtocol, NSProgress, NSString,
+use objc2_core_foundation::CGRect;
+use objc2_foundation::{NSArray, NSError, NSItemProvider, NSObjectProtocol, NSProgress, NSString};
+use objc2_ui_kit::{
+	UIColor, UIPasteConfiguration, UIPasteConfigurationSupporting, UIPasteControl,
+	UIPasteControlConfiguration, UIPasteControlDisplayMode, UIView,
 };
-use objc2_ui_kit::{UIPasteConfiguration, UIPasteConfigurationSupporting, UIPasteControl, UIView};
 use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
 
-use super::{Change, Moment, Part, measured};
+use super::{Change, Moment, Part};
 use crate::ios::controller::RootController;
+
+/// ボタンの幅。
+const WIDTH: f32 = 140.0;
+/// ボタンの高さ。指で押せる最小の大きさでもある。
+const HEIGHT: f32 = 44.0;
 
 /// 受け取った文字と、その届け先。
 struct Ivars {
 	controller: Weak<RootController>,
-	view: Weak<UIPasteControl>,
-	/// 受け付ける種類。UIKit が書き換えることもできる。
-	accepts: RefCell<Option<Retained<UIPasteConfiguration>>>,
+	/// ウィンドウに入ってから作るボタン。
+	button: OnceCell<Retained<UIPasteControl>>,
 	/// 受け取って、まだ Engine に渡していない文字。
 	pasted: RefCell<Option<String>>,
 }
 
 define_class!(
-	/// 貼り付けたものを受け取る。
-	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
-	#[unsafe(super(NSObject))]
+	/// UIPasteControl を載せ、貼り付けたものを受け取るビュー。
+	// SAFETY: 上書きするメソッドは UIView と UIResponder の約束を守る。Drop はない。
+	#[unsafe(super(UIView))]
 	#[thread_kind = MainThreadOnly]
 	#[ivars = Ivars]
-	struct PasteTarget;
+	struct PasteView;
 
-	// SAFETY: 継承した NSObject が各メソッドの条件を満たす。
-	unsafe impl NSObjectProtocol for PasteTarget {}
+	// SAFETY: 継承した UIView が各メソッドの条件を満たす。
+	unsafe impl NSObjectProtocol for PasteView {}
 
-	// SAFETY: 引数と戻り値の型は UIKit の宣言に合わせた。引数は呼び出しの間だけ借りる。
-	unsafe impl UIPasteConfigurationSupporting for PasteTarget {
-		/// 受け付ける種類。UIKit は、合うものがクリップボードにあるときだけ押せるようにする。
-		#[unsafe(method_id(pasteConfiguration))]
-		fn accepts(&self) -> Option<Retained<UIPasteConfiguration>> {
-			self.ivars().accepts.borrow().clone()
+	impl PasteView {
+		/// 画面に出るまで、OS はボタンの中身を組めない。出てから作る。
+		#[unsafe(method(didMoveToWindow))]
+		fn did_move_to_window(&self) {
+			// SAFETY: UIView の同じ名前のメソッドで、引数はない。
+			let _: () = unsafe { msg_send![super(self), didMoveToWindow] };
+
+			if self.window().is_some() {
+				self.ivars().button.get_or_init(|| {
+					let button = button(self.mtm());
+
+					button.setTarget(Some(ProtocolObject::from_ref(self)));
+					button.setFrame(self.bounds());
+					self.addSubview(&button);
+					button
+				});
+			}
 		}
 
-		/// 受け付ける種類を変える。
-		#[unsafe(method(setPasteConfiguration:))]
-		fn set_accepts(&self, accepts: Option<&UIPasteConfiguration>) {
-			*self.ivars().accepts.borrow_mut() = accepts.map(Message::retain);
-		}
+		/// ボタンをビューと同じ大きさにする。
+		#[unsafe(method(layoutSubviews))]
+		fn layout(&self) {
+			// SAFETY: UIView の同じ名前のメソッドで、引数はない。
+			let _: () = unsafe { msg_send![super(self), layoutSubviews] };
 
+			if let Some(button) = self.ivars().button.get() {
+				button.setFrame(self.bounds());
+			}
+		}
+	}
+
+	// SAFETY: 残りのメソッドは UIResponder の実装を使う。引数の型は UIKit の宣言に合わせた。
+	unsafe impl UIPasteConfigurationSupporting for PasteView {
 		/// 貼り付けた。文字として読める最初のものを読む。
 		#[unsafe(method(pasteItemProviders:))]
 		fn paste(&self, providers: &NSArray<NSItemProvider>) {
@@ -63,7 +90,29 @@ define_class!(
 	}
 );
 
-impl PasteTarget {
+impl PasteView {
+	/// 文字だけを受け付けるビューを作る。
+	fn new(owner: &RootController) -> Retained<Self> {
+		let mtm = owner.mtm();
+		let this = Self::alloc(mtm).set_ivars(Ivars {
+			controller: Weak::from_retained(&owner.retain()),
+			button: OnceCell::new(),
+			pasted: RefCell::default(),
+		});
+		// SAFETY: UIView の initWithFrame: の形と一致する。
+		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };
+		// SAFETY: NSString は NSItemProviderReading を満たす。
+		let accepts = unsafe {
+			UIPasteConfiguration::initWithTypeIdentifiersForAcceptingClass(
+				UIPasteConfiguration::alloc(mtm),
+				NSString::class(),
+			)
+		};
+
+		this.setPasteConfiguration(Some(&accepts));
+		this
+	}
+
 	/// 文字を読み始める。読み終えた知らせは任意のスレッドに届くので、メインスレッドへ戻す。
 	fn load(&self, providers: &NSArray<NSItemProvider>) {
 		let class = NSString::class();
@@ -87,10 +136,10 @@ impl PasteTarget {
 			let (this, text) = (this.clone(), text.to_string());
 
 			DispatchQueue::main().exec_async(move || {
-				let target = MainThreadMarker::new().and_then(|mtm| this.get(mtm).load());
+				let view = MainThreadMarker::new().and_then(|mtm| this.get(mtm).load());
 
-				if let Some(target) = target {
-					target.finish(text);
+				if let Some(view) = view {
+					view.finish(text);
 				}
 			});
 		});
@@ -107,29 +156,40 @@ impl PasteTarget {
 
 		*ivars.pasted.borrow_mut() = Some(text);
 
-		if let Some((controller, view)) = ivars.controller.load().zip(ivars.view.load()) {
-			controller.control_moved(&view, Moment::Changed);
+		if let Some(controller) = ivars.controller.load() {
+			controller.control_moved(self, Moment::Changed);
 		}
 	}
 }
 
-/// 貼り付けるボタンと、弱く参照される受け手。
-pub struct Paste {
-	view: Retained<UIPasteControl>,
-	target: Retained<PasteTarget>,
+/// アイコンと文字を見せるボタンを作る。中身が薄いと OS が描かないので、色ははっきりさせる。
+fn button(mtm: MainThreadMarker) -> Retained<UIPasteControl> {
+	let configuration = UIPasteControlConfiguration::new(mtm);
+
+	configuration.setDisplayMode(UIPasteControlDisplayMode::IconAndLabel);
+	configuration.setBaseForegroundColor(Some(&UIColor::whiteColor()));
+	configuration.setBaseBackgroundColor(Some(&UIColor::systemBlueColor()));
+
+	UIPasteControl::initWithConfiguration(UIPasteControl::alloc(mtm), &configuration)
 }
 
-/// 標準の大きさを返す。iOS 15 では None。文字は OS が端末の言語で入れる。
-pub fn supported(mtm: MainThreadMarker) -> Option<ControlSupport> {
-	AnyClass::get(c"UIPasteControl")?;
+/// 貼り付けるボタン。
+pub struct Paste {
+	view: Retained<PasteView>,
+}
 
-	let size = measured(&UIPasteControl::new(mtm), 0.0, CGSize::new(100.0, 35.0));
+/// 大きさを返す。iOS 15 では None。文字は OS が端末の言語で入れる。
+///
+/// ボタンは内容に合う大きさを答えない。アイコンと文字が入りきらないと、OS は中身を描かず
+/// 押せもしないので (100x35 では日本語の「ペースト」で起きた)、余裕のある大きさにする。
+pub fn supported(_mtm: MainThreadMarker) -> Option<ControlSupport> {
+	AnyClass::get(c"UIPasteControl")?;
 
 	Some(ControlSupport {
 		kind: ControlKind::Paste,
 		variant: "",
-		width: size.width as f32,
-		height: size.height as f32,
+		width: WIDTH,
+		height: HEIGHT,
 		options: &[],
 	})
 }
@@ -139,27 +199,9 @@ impl Paste {
 	pub fn new(owner: &RootController) -> Option<Self> {
 		AnyClass::get(c"UIPasteControl")?;
 
-		let mtm = owner.mtm();
-		let view = UIPasteControl::new(mtm);
-		// SAFETY: NSString は NSItemProviderReading を満たす。
-		let accepts = unsafe {
-			UIPasteConfiguration::initWithTypeIdentifiersForAcceptingClass(
-				UIPasteConfiguration::alloc(mtm),
-				NSString::class(),
-			)
-		};
-		let target = PasteTarget::alloc(mtm).set_ivars(Ivars {
-			controller: Weak::from_retained(&owner.retain()),
-			view: Weak::from_retained(&view),
-			accepts: RefCell::new(Some(accepts)),
-			pasted: RefCell::default(),
-		});
-		// SAFETY: NSObject の init の形と一致する。
-		let target: Retained<PasteTarget> = unsafe { msg_send![super(target), init] };
-
-		view.setTarget(Some(ProtocolObject::from_ref(&*target)));
-
-		Some(Self { view, target })
+		Some(Self {
+			view: PasteView::new(owner),
+		})
 	}
 }
 
@@ -174,6 +216,6 @@ impl Part for Paste {
 
 	/// 受け取った文字を一度だけ返す。
 	fn event(&self) -> Option<ControlEvent> {
-		self.target.ivars().pasted.take().map(ControlEvent::Text)
+		self.view.ivars().pasted.take().map(ControlEvent::Text)
 	}
 }

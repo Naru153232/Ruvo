@@ -19,6 +19,8 @@ export default function App() {
 
 [View の props](view.md) も使えます。
 
+iOS 16 以降の `PasteButton` は OS のボタンで、文字は端末の言語で入ります。大きさは幅 140、高さ 44 が標準です。これより小さくすると、アイコンと文字が入りきらず、OS が中身を描かないことがあります。
+
 ## Props
 
 ### `destructive`
