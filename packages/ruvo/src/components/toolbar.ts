@@ -1,5 +1,7 @@
 // 画面の端の操作の並び(Toolbar)、ボタンをまとめる枠(ControlGroup)、
 // 中身がないときの表示(EmptyState)。どの OS でも Ruvo が描く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
 
@@ -14,7 +16,7 @@ export type ToolbarProps = Omit<ViewProps, "title"> & {
 	trailing?: Child;
 	/** 下の帯に置く。 */
 	bottom?: Child;
-};
+} & Parts<"top" | "heading" | "content" | "bottom">;
 
 export type ControlGroupProps = ViewProps & {
 	/** 縦に並べる。省略すると横。 */
@@ -28,7 +30,7 @@ export type EmptyStateProps = Omit<ViewProps, "title"> & {
 	description?: string;
 	/** 下に並べるボタンなど。 */
 	actions?: Child;
-};
+} & Parts<"icon" | "title" | "description" | "actions">;
 
 /** 中身があるかを返す。 */
 function present(child: Child): boolean {
@@ -116,3 +118,16 @@ export const EmptyState: Component<EmptyStateProps> = (props) => {
 		],
 	});
 };
+
+withParts(Toolbar, {
+	top: "ruvo-toolbar-top",
+	heading: "ruvo-toolbar-heading",
+	content: "ruvo-toolbar-content",
+	bottom: "ruvo-toolbar-bottom",
+});
+withParts(EmptyState, {
+	icon: "ruvo-empty-icon",
+	title: "ruvo-empty-title",
+	description: "ruvo-empty-description",
+	actions: "ruvo-empty-actions",
+});

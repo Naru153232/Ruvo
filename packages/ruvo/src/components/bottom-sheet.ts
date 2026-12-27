@@ -1,5 +1,7 @@
 // 画面の下から出る、指で引いて高さを変えられる面。開閉の状態はアプリが持つ。
 // 中身も Ruvo が描くので、どの OS でも同じに動く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
@@ -34,7 +36,7 @@ export type BottomSheetProps = Omit<ElementProps["view"], "onPress" | "onClick">
 	dismissible?: boolean;
 	/** `false` で背景を暗くせず、後ろの画面も操作できるようにする。 */
 	backdrop?: boolean;
-};
+} & Parts<"overlay" | "grip" | "handle" | "body" | "content">;
 
 /** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-bottom-sheet` と合わせる。 */
 const CLOSING = 250;
@@ -276,3 +278,11 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 		children: panel,
 	});
 };
+
+withParts(BottomSheet, {
+	overlay: "ruvo-bottom-sheet-overlay",
+	grip: "ruvo-bottom-sheet-grip",
+	handle: "ruvo-bottom-sheet-handle",
+	body: "ruvo-bottom-sheet-body",
+	content: "ruvo-bottom-sheet-content",
+});

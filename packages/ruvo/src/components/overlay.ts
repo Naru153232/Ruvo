@@ -1,5 +1,7 @@
 // 仕様書12章の、画面に重ねて表示する部品。開閉の状態はアプリが持つ。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type { ClickEvent, Component, ElementProps, KeyEvent, VNode } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
@@ -26,9 +28,9 @@ export type ModalProps = Omit<ViewProps, "onPress" | "onClick"> & {
 	backdropColor?: string;
 	/** `false` で、背景を押しても閉じる通知をしない。 */
 	closeOnBackdrop?: boolean;
-};
+} & Parts<"overlay" | "panel">;
 
-export type DrawerProps = ModalProps & { side?: "left" | "right" };
+export type DrawerProps = ModalProps & { side?: "left" | "right" } & Parts<"overlay" | "panel">;
 
 /** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
 const CLOSING = { none: 0, fade: 200, slide: 250 };
@@ -148,3 +150,8 @@ export const Drawer: Component<DrawerProps> = (props) => {
 
 	return overlay(side === "right" ? "drawer-right" : "drawer", rest);
 };
+
+withParts(Modal, { overlay: "ruvo-modal-overlay", panel: "ruvo-modal-panel" });
+withParts(Dialog, { overlay: "ruvo-dialog-overlay", panel: "ruvo-dialog-panel" });
+withParts(Sheet, { overlay: "ruvo-sheet-overlay", panel: "ruvo-sheet-panel" });
+withParts(Drawer, { overlay: "ruvo-drawer-overlay", panel: "ruvo-drawer-panel" });

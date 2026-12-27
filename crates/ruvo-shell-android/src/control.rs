@@ -15,12 +15,13 @@ const MEASURED: [(ControlKind, &[&str]); 5] = [
 	(ControlKind::Progress, &["tint", "track", "indeterminate"]),
 ];
 
-/// 大きさを測らずに決められる部品。種類、見せ方、幅、高さ、変えられる色の順。0 はアプリの指定に合わせる。
+/// 大きさを測らずに決められる部品。Android の Spinner は輪の形なので入れず、Ruvo が棒を描く。
+///
+/// 種類、見せ方、幅、高さ、変えられる色の順。0 はアプリの指定に合わせる。
 ///
 /// 暦や時計は作るだけで時間がかかるので、起動時には測らない。端末の部品がこの大きさより大きいときは、
 /// Java が縮めて枠に収める。
-const FIXED: [(ControlKind, &str, f32, f32, &[&str]); 14] = [
-	(ControlKind::Spinner, "", 0.0, 0.0, &["tint"]),
+const FIXED: [(ControlKind, &str, f32, f32, &[&str]); 13] = [
 	(ControlKind::Wheel, "", 0.0, 180.0, &[]),
 	(ControlKind::Select, "", 0.0, 48.0, &[]),
 	(ControlKind::Button, "", 0.0, 48.0, &["tint"]),

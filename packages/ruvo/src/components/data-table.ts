@@ -1,5 +1,7 @@
 // 列と行の表。見出しで並べ替え、行を選ぶ。狭い画面では横へ、件数が多いときは縦に必要な行だけを
 // 作る。どの OS でも Ruvo が描く。SQL の表の型 `Table` と重ならないように `DataTable` と呼ぶ。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child, ClickEvent, ElementHandle, ElementProps, Key, KeyEvent, VNode,
@@ -25,7 +27,7 @@ export type TableColumn<T = any> = {
 export type TableSort = { key: string; direction: "ascending" | "descending" };
 
 export type DataTableProps<T = any> = ElementProps["view"] & {
-	columns: readonly TableColumn<T>[];
+	columns: readonly TableColumn<T>[] & Parts<"head" | "row" | "cell" | "mark" | "select">;
 	data: readonly T[];
 	keyExtractor: (row: T, index: number) => Key;
 	/** 並べ替えの状態。省略すると部品が持つ。`null` は並べ替えない。 */
@@ -318,3 +320,11 @@ export function DataTable<T>(props: DataTableProps<T>): VNode {
 		}),
 	});
 }
+
+withParts(DataTable, {
+	head: "ruvo-table-head",
+	row: "ruvo-table-row",
+	cell: "ruvo-table-cell",
+	mark: "ruvo-table-mark",
+	select: "ruvo-table-select",
+});

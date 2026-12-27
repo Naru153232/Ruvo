@@ -1,4 +1,6 @@
 // 小さな表示の部品。人の印、件数、札、枠、開閉する見出し、浮かぶボタン、検索欄。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child, ClickEvent, Component, ElementHandle, ElementProps,
@@ -20,7 +22,7 @@ export type AvatarProps = ViewProps & {
 	size?: number;
 	/** 頭文字の後ろの色。省略すると、名前ごとに決まった色。 */
 	color?: string;
-};
+} & Parts<"image" | "text">;
 
 export type BadgeProps = ViewProps & {
 	/** 出す件数か文字。省略すると、点だけを出す。0 は出さない。 */
@@ -30,7 +32,7 @@ export type BadgeProps = ViewProps & {
 	color?: string;
 	/** 印を付ける要素。省略すると、印だけを出す。 */
 	children?: Child;
-};
+} & Parts<"badge" | "text">;
 
 export type ChipProps = ViewProps & {
 	label: string;
@@ -39,7 +41,7 @@ export type ChipProps = ViewProps & {
 	icon?: Child;
 	/** 指定すると、取り除くボタンを出す。 */
 	onRemove?: () => void;
-};
+} & Parts<"label" | "remove">;
 
 export type AccordionProps = Omit<ViewProps, "title"> & {
 	/** 見出し。押すと開閉する。 */
@@ -49,7 +51,7 @@ export type AccordionProps = Omit<ViewProps, "title"> & {
 	/** 部品が状態を持つときの、最初の状態。 */
 	defaultOpen?: boolean;
 	onChange?: (open: boolean) => void;
-};
+} & Parts<"header" | "title" | "mark" | "body">;
 
 export type FloatingButtonProps = ElementProps["button"] & {
 	/** 絵柄。 */
@@ -59,7 +61,7 @@ export type FloatingButtonProps = ElementProps["button"] & {
 	/** 画面の角。省略すると右下。 */
 	position?: "bottom-right" | "bottom-left" | "bottom-center";
 	color?: string;
-};
+} & Parts<"label">;
 
 export type SearchBarProps = Omit<ElementProps["input"], "type" | "value" | "onChange"> & {
 	value: string;
@@ -70,7 +72,7 @@ export type SearchBarProps = Omit<ElementProps["input"], "type" | "value" | "onC
 	onCancel?: () => void;
 	/** `true` のときだけ、OS の検索欄があればそれを使う。 */
 	native?: boolean;
-};
+} & Parts<"box" | "lens" | "input" | "clear" | "cancel">;
 
 /** 既定のクラスをアプリのクラスの前に付ける。 */
 function names(own: string, props: { class?: string; className?: string }): string {
@@ -122,7 +124,7 @@ export const Avatar: Component<AvatarProps> = (props) => {
 			? jsx("image", {
 				class: "ruvo-avatar-image", src, alt: "", onError: () => setFailed(src),
 			})
-			: jsx("text", { children: initials(name) }),
+			: jsx("text", { class: "ruvo-avatar-text", children: initials(name) }),
 	});
 };
 
@@ -137,7 +139,9 @@ export const Badge: Component<BadgeProps> = (props) => {
 		: jsx("view", {
 			class: text === undefined ? "ruvo-badge ruvo-badge-dot" : "ruvo-badge",
 			style: color === undefined ? undefined : { "background-color": color },
-			children: text === undefined ? null : jsx("text", { children: String(text) }),
+			children: text === undefined
+				? null
+				: jsx("text", { class: "ruvo-badge-text", children: String(text) }),
 		});
 	const hasTarget = children !== undefined && children !== null;
 
@@ -169,7 +173,7 @@ export const Chip: Component<ChipProps> = (props) => {
 		onPress: press,
 		children: [
 			icon ?? null,
-			jsx("text", { children: label }),
+			jsx("text", { class: "ruvo-chip-label", children: label }),
 			onRemove
 				? jsx("button", {
 					class: "ruvo-chip-remove",
@@ -252,7 +256,7 @@ export const FloatingButton: Component<FloatingButtonProps> = (props) => {
 		style: merge(color === undefined ? {} : { "background-color": color }, style),
 		children: [
 			icon ?? null,
-			label === undefined ? null : jsx("text", { children: label }),
+			label === undefined ? null : jsx("text", { class: "ruvo-fab-label", children: label }),
 			children,
 		],
 	});
@@ -352,3 +356,21 @@ export const SearchBar: Component<SearchBarProps> = (props) => {
 		],
 	});
 };
+
+withParts(Avatar, { image: "ruvo-avatar-image", text: "ruvo-avatar-text" });
+withParts(Badge, { badge: "ruvo-badge", text: "ruvo-badge-text" });
+withParts(Chip, { label: "ruvo-chip-label", remove: "ruvo-chip-remove" });
+withParts(Accordion, {
+	header: "ruvo-accordion-header",
+	title: "ruvo-accordion-title",
+	mark: "ruvo-accordion-mark",
+	body: "ruvo-accordion-body",
+});
+withParts(FloatingButton, { label: "ruvo-fab-label" });
+withParts(SearchBar, {
+	box: "ruvo-search-box",
+	lens: "ruvo-search-lens",
+	input: "ruvo-search-input",
+	clear: "ruvo-chip-remove",
+	cancel: "ruvo-search-cancel",
+}, true);

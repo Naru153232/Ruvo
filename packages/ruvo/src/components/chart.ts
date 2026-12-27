@@ -1,5 +1,7 @@
 // 棒、折れ線、面、点、円のグラフ。Canvas に描き、凡例、読み上げの説明、触れた位置の値を添える。
 // 系列の色は CSS の `color` で決めるので、系列ごとに Canvas を重ねる。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { Canvas } from "ruvo/canvas";
 import type { CanvasCommand } from "ruvo/canvas";
 import { axes, bars, extent, finite, frame, lines, slices } from "ruvo/chart-shapes";
@@ -27,7 +29,7 @@ export type ChartProps = ElementProps["view"] & {
 	formatValue?: (value: number) => string;
 	/** 値を選んだら番号を、外したら `null` を渡す。 */
 	onSelect?: (index: number | null) => void;
-};
+} & Parts<"plot" | "legend" | "key" | "swatch" | "readout" | "empty">;
 
 /** 色の数。これを超えると、色は繰り返す。 */
 const COLORS = 8;
@@ -233,3 +235,12 @@ export const Chart: Component<ChartProps> = (props) => {
 		],
 	});
 };
+
+withParts(Chart, {
+	plot: "ruvo-chart-plot",
+	legend: "ruvo-chart-legend",
+	key: "ruvo-chart-key",
+	swatch: "ruvo-chart-swatch",
+	readout: "ruvo-chart-readout",
+	empty: "ruvo-chart-empty",
+});

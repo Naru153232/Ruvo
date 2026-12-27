@@ -24,6 +24,8 @@ export default function App() {
 
 押せる箱は [Pressable](pressable.md)、指で動かす操作は [PanResponder](pan-responder.md) を使うと短く書けます。
 
+部品の中の部分 (つまみ、帯、見出しなど) は、[部品の中の見た目を変える](parts.md) を参照してください。
+
 ## Props
 
 ### `center`

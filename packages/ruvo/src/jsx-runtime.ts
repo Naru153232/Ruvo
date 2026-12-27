@@ -80,6 +80,23 @@ export function memo<P>(
 }
 
 /** JSX 要素を作る。 */
+/**
+ * 部品の中の部分ごとの指定。`classNames` はクラスを足し、`styles` は部品が決めた宣言より優先する。
+ * 指定した部品は、OS の部品ではなく Ruvo が描く。
+ */
+export type Parts<Slot extends string> = {
+	classNames?: Partial<Record<Slot, string>>;
+	styles?: Partial<Record<Slot, Style>>;
+};
+
+/** 部品が持つ部分の名前と、その要素のクラス。 */
+export type PartTable = { $$parts?: Record<string, string>; $$native?: boolean };
+
+/** 部品に部分の指定を受け付けさせる。`native` は `native` の指定を持つ部品で `true` にする。 */
+export function withParts(component: unknown, parts: Record<string, string>, native = false): void {
+	Object.assign(component as PartTable, { $$parts: parts, $$native: native });
+}
+
 export function jsx(type: VNode["type"], props: Record<string, any>, key?: Key): VNode {
 	return { type, props, key: key ?? null };
 }

@@ -1,4 +1,6 @@
 // 階層を開閉して選ぶ一覧。どの OS でも Ruvo が描く。件数が多いときは VirtualList で表示する。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, VNode,
@@ -29,7 +31,7 @@ export type TreeViewProps = ElementProps["view"] & {
 	onSelect?: (id: string, node: TreeNode) => void;
 	/** 一覧の高さ(px)。件数が多いときに使う。省略すると 400。 */
 	height?: number;
-};
+} & Parts<"row" | "toggle" | "mark" | "icon" | "label">;
 
 /** 画面に出る 1 行。 */
 export type TreeRow = {
@@ -223,3 +225,11 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 			: rows.map(item),
 	});
 };
+
+withParts(TreeView, {
+	row: "ruvo-tree-row",
+	toggle: "ruvo-tree-toggle",
+	mark: "ruvo-tree-mark",
+	icon: "ruvo-tree-icon",
+	label: "ruvo-tree-label",
+});

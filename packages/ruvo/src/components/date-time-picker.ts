@@ -1,4 +1,6 @@
 // 日付と時刻をまとめて選ぶ部品と、日を何日でも選ぶ部品。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { DateDisplay } from "ruvo/date-display";
 import type { PickerDisplay } from "ruvo/date-display";
 import { jsx } from "ruvo/jsx-runtime";
@@ -24,7 +26,7 @@ export type DateTimePickerProps = ViewProps & {
 	disabled?: boolean;
 	/** `false` で、OS の部品があっても Ruvo が描く。 */
 	native?: boolean;
-};
+} & Parts<"head" | "title" | "weekday" | "week" | "day">;
 
 export type MultiDatePickerProps = ViewProps & {
 	/** 選んでいる日 (`YYYY-MM-DD`)。 */
@@ -36,7 +38,7 @@ export type MultiDatePickerProps = ViewProps & {
 	disabled?: boolean;
 	/** `false` で、OS の部品があっても Ruvo が描く。 */
 	native?: boolean;
-};
+} & Parts<"head" | "title" | "weekday" | "week" | "day">;
 
 /** 範囲の指定を `YYYY-MM-DDTHH:MM` にそろえる。日だけなら、その日の初めか終わり。 */
 function edge(value: string | Date | undefined, time: string): string | undefined {
@@ -133,3 +135,18 @@ export const MultiDatePicker: Component<MultiDatePickerProps> = (props) => {
 		}),
 	});
 };
+
+withParts(DateTimePicker, {
+	head: "ruvo-calendar-head",
+	title: "ruvo-calendar-title",
+	weekday: "ruvo-calendar-weekday",
+	week: "ruvo-calendar-week",
+	day: "ruvo-calendar-day",
+}, true);
+withParts(MultiDatePicker, {
+	head: "ruvo-calendar-head",
+	title: "ruvo-calendar-title",
+	weekday: "ruvo-calendar-weekday",
+	week: "ruvo-calendar-week",
+	day: "ruvo-calendar-day",
+}, true);

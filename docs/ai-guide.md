@@ -48,7 +48,7 @@ export default function App(): JSXElement {
 
 ## 部品（`ruvo` から読み込む）
 
-表の props のほかに、`className`、`style`、`aria-*` などの共通の属性を指定できます。共通の属性は React Native の `View` と同じ名前で書けます（一覧は docs/use/view.md）。
+表の props のほかに、`className`、`style`、`aria-*` などの共通の属性を指定できます。共通の属性は React Native の `View` と同じ名前で書けます（一覧は docs/use/view.md）。部品の中の部分は `classNames={{ thumb: s.thumb }}` や `styles={{ knob: {...} }}` で変えられます（部分の名前は docs/use/parts.md）。
 
 - 押す操作: `onPress` `onPressIn` `onPressOut` `onLongPress` `delayLongPress` `hitSlop` `pressRetentionOffset` `disabled`
 - マウスと指: `onHoverIn` `onHoverOut` `onPointerDown` `onTouchStart` `pointerEvents` と、`onStartShouldSetResponder` などの Responder

@@ -1,5 +1,7 @@
 // 見出しと説明を持つ Liquid Glass の板。iOS と macOS は OS の部品にし、ほかは GlassView で描く。
 // この部品を使うアプリだけに、板の Swift を組み込む。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps } from "ruvo/jsx-runtime";
 import { GlassView } from "ruvo/layout";
@@ -18,7 +20,7 @@ export type GlassPanelProps = Omit<ElementProps["view"], "children" | "onPress">
 	interactive?: boolean;
 	/** 板を押したとき。 */
 	onTap?: () => void;
-};
+} & Parts<"title" | "subtitle">;
 
 const SystemPanel = nativeView("glassPanel", ["tap"]);
 
@@ -72,3 +74,8 @@ export const GlassPanel: Component<GlassPanelProps> = (props) => {
 		],
 	});
 };
+
+withParts(GlassPanel, {
+	title: "ruvo-glass-panel-title",
+	subtitle: "ruvo-glass-panel-subtitle",
+});

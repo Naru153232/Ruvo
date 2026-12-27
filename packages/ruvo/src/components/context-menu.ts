@@ -1,5 +1,7 @@
 // 右クリックか長押しで開くメニュー。開閉の状態は部品が持つ。OS のメニューがあれば、それを開く。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import { beside } from "ruvo/popover";
@@ -34,7 +36,7 @@ export type ContextMenuProps = ElementProps["view"] & {
 	onClose?: () => void;
 	/** `false` で、OS のメニューがあっても Ruvo が描く。 */
 	native?: boolean;
-};
+} & Parts<"overlay" | "panel" | "title" | "item">;
 
 /** `width` と `height` は、下に開くときの基準の要素の大きさ。 */
 type Position = { x: number; y: number; width?: number; height?: number };
@@ -251,7 +253,7 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 	});
 };
 
-export type MenuButtonProps = Omit<ElementProps["button"], "onPress" | "onClick"> & MenuOptions;
+export type MenuButtonProps = Omit<ElementProps["button"], "onPress" | "onClick"> & MenuOptions & Parts<"overlay" | "panel" | "title" | "item">;
 
 /** 押すとメニューを開くボタン。 */
 export const MenuButton: Component<MenuButtonProps> = (props) => {
@@ -276,3 +278,16 @@ export const MenuButton: Component<MenuButtonProps> = (props) => {
 		],
 	});
 };
+
+withParts(ContextMenu, {
+	overlay: "ruvo-menu-overlay",
+	panel: "ruvo-menu-panel",
+	title: "ruvo-menu-title",
+	item: "ruvo-menu-item",
+}, true);
+withParts(MenuButton, {
+	overlay: "ruvo-menu-overlay",
+	panel: "ruvo-menu-panel",
+	title: "ruvo-menu-title",
+	item: "ruvo-menu-item",
+}, true);

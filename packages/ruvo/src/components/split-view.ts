@@ -1,5 +1,7 @@
 // 一覧、内容、詳細、調査の欄を並べる画面(NavigationSplitView)。広い画面では並べて境目を引き、
 // 狭い画面では 1 つだけを出して前の欄へ戻れる。どの OS でも Ruvo が描く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
@@ -32,7 +34,7 @@ export type SplitViewProps = ElementProps["view"] & {
 	/** 欄の幅(px)。指定しない欄の幅は部品が持つ。 */
 	widths?: Partial<SplitWidths>;
 	onWidthsChange?: (widths: SplitWidths) => void;
-};
+} & Parts<"pane" | "handle" | "line" | "bar" | "back">;
 
 const DEFAULTS: SplitWidths = { sidebar: 240, content: 300, inspector: 260 };
 /** 欄の幅の下限と上限。 */
@@ -248,3 +250,11 @@ export const SplitView: Component<SplitViewProps> = (props) => {
 		children,
 	});
 };
+
+withParts(SplitView, {
+	pane: "ruvo-split-pane",
+	handle: "ruvo-split-handle",
+	line: "ruvo-split-line",
+	bar: "ruvo-split-bar",
+	back: "ruvo-split-back",
+});

@@ -1,5 +1,7 @@
 // 並べ替えと削除のできる一覧。つまみを引くか、行を長押しして動かす。キーボードと支援技術でも
 // 同じ操作ができる。並びはアプリが持ち、部品は通知だけする。どの OS でも Ruvo が描く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { jsx, memo } from "ruvo/jsx-runtime";
 import type {
@@ -18,7 +20,7 @@ import { SwipeActions } from "ruvo/swipe-actions";
 import { clock } from "ruvo/timer";
 
 export type ReorderableListProps<T = any> = Omit<ElementProps["view"], "children"> & {
-	data: readonly T[];
+	data: readonly T[] & Parts<"row" | "content" | "grip" | "line">;
 	renderItem: (item: T, index: number) => Child;
 	keyExtractor: (item: T, index: number) => Key;
 	/** 行を動かしたら呼ぶ。`to` は動かした後の番号。 */
@@ -496,3 +498,10 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		children: data.length === 0 ? ListEmptyComponent : data.map(row),
 	});
 }
+
+withParts(ReorderableList, {
+	row: "ruvo-reorder-row",
+	content: "ruvo-reorder-content",
+	grip: "ruvo-reorder-grip",
+	line: "ruvo-reorder-line",
+});

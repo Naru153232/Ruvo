@@ -3060,7 +3060,7 @@ textarea:focus {
 }
 
 .ruvo-ring-indeterminate {
-	animation: ruvo-spin 0.8s linear infinite;
+	animation: ruvo-spin 1s steps(12) infinite;
 }
 
 /* SDK の部品(rating.ts)が付けるクラス。 */

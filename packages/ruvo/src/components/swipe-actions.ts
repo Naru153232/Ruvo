@@ -1,5 +1,7 @@
 // 一覧の行を横へ引くと、後ろから操作のボタンが出る部品。
 // OS の同じ操作は OS の表の行にしか付けられないので、どの環境でも Ruvo が描く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { onAppEvent } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
@@ -31,7 +33,7 @@ export type SwipeActionsProps = ElementProps["view"] & {
 	actionWidth?: number;
 	/** 開いたときと閉じたときに呼ぶ。 */
 	onOpenChange?: (side: "leading" | "trailing" | null) => void;
-};
+} & Parts<"side" | "action" | "label" | "content">;
 
 /** 横へこれだけ速く払うと、短くても開く(px/ミリ秒)。 */
 const FLICK = 0.4;
@@ -266,3 +268,10 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 		],
 	});
 };
+
+withParts(SwipeActions, {
+	side: "ruvo-swipe-side",
+	action: "ruvo-swipe-action",
+	label: "ruvo-swipe-label",
+	content: "ruvo-swipe-content",
+});
