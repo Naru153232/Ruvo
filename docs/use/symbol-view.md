@@ -14,14 +14,55 @@ export default function App() {
 }
 ```
 
-| 属性 | 意味 |
-|---|---|
-| `name` | SF Symbols の名前。Apple の「SF Symbols」アプリで調べます |
-| `size` | 縦横の大きさ。省略すると 24 |
-| `color` | `#rrggbb`。省略すると CSS の文字の色。タブの `icon` では選択の色になる |
-| `weight` | `light` `regular` `medium` `semibold` `bold` |
-| `label` | 読み上げる名前。省略すると飾り |
-| `fallback` | SF Symbols を使えない環境で表示するもの |
+## Props
+
+### `name`
+
+SF Symbols の名前。Apple の「SF Symbols」アプリで調べます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `size`
+
+縦横の大きさ。省略すると 24。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `24` | すべて |
+
+### `color`
+
+`#rrggbb`。省略すると CSS の文字の色。タブの `icon` では選択の色になる。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `weight`
+
+`light` `regular` `medium` `semibold` `bold`。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"light" \| "regular" \| "medium" \| "semibold" \| "bold"` | なし | すべて |
+
+### `label`
+
+読み上げる名前。省略すると飾り。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `fallback`
+
+SF Symbols を使えない環境で表示するもの。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Child` | なし | すべて |
 
 ## OS ごとの表示
 

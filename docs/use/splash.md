@@ -34,13 +34,33 @@ export default function App(): JSXElement {
 </SplashView>
 ```
 
-| 属性 | 意味 |
-|---|---|
-| `visible` | `false` にすると消えます。省略すると表示します。`<SplashView visible={!ready} />` と画面に重ねて使えます |
-| `className` `style` | 見た目。指定すると `splash.backgroundColor` は使いません |
-| 子 | 中央に置くもの。省略するとアイコン、アイコンの指定がなければアプリ名 |
-
 `<Suspense fallback={<SplashView />}>` のように、読み込み中の表示にも使えます。
+
+## Props
+
+### `visible`
+
+`false` にすると消えます。省略すると表示します。`<SplashView visible={!ready} />` と画面に重ねて使えます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
+
+### `className` `style`
+
+見た目。指定すると `splash.backgroundColor` は使いません。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` / `Style` | なし | すべて |
+
+### `children`
+
+中央に置くもの。省略するとアイコン、アイコンの指定がなければアプリ名。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Child` | なし | すべて |
 
 ## 最初に実行するファイル
 

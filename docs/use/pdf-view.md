@@ -27,16 +27,57 @@ export default function App() {
 }
 ```
 
-| 属性 | 意味 |
-|---|---|
-| `src` | https の URL、`import` した PDF、`{ file: "名前" }`、`{ data, name }` のどれか |
-| `page` | 見せるページ。1 から数えます。値を変えるとそのページへ移ります |
-| `onPageChange(page)` | 利用者がめくって、今のページが変わったとき |
-| `scale` | `"fit"` で幅に合わせます。数は元の大きさに対する倍率。省略すると `"fit"` |
-| `onLoad({ pages })` `onError` | 開けたときの枚数と、失敗 |
-| `fallback` | 使えない環境で表示するもの。`isPdfAvailable()` で分かります |
-
 [View の props](view.md) も使えます。子は置けません。高さを省くと 300px です。
+
+## Props
+
+### `src`
+
+https の URL、`import` した PDF、`{ file: "名前" }`、`{ data, name }` のどれか。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `DocumentSource` | なし | すべて |
+
+### `page`
+
+見せるページ。1 から数えます。値を変えるとそのページへ移ります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `1` | すべて |
+
+### `onPageChange(page)`
+
+利用者がめくって、今のページが変わったとき。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(page: number) => void` | なし | すべて |
+
+### `scale`
+
+`"fit"` で幅に合わせます。数は元の大きさに対する倍率。省略すると `"fit"`。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"fit" \| number` | `"fit"` | すべて |
+
+### `onLoad({ pages })` `onError`
+
+開けたときの枚数と、失敗。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(event) => void` | なし | すべて |
+
+### `fallback`
+
+使えない環境で表示するもの。`isPdfAvailable()` で分かります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Child` | なし | すべて |
 
 ## 渡せるもの
 
