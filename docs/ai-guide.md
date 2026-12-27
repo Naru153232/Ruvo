@@ -73,6 +73,7 @@ export default function App(): JSXElement {
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱（`Row`/`Column` は `align` `justify` `wrap`、`Spacer` は `size`、`Divider` は `thickness` `color` `inset`） |
 | `Grid` | `columns` `rows` `columnGap` `rowGap` |
 | `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
+| `GlassContainer` | `spacing`（中の `GlassView` をつなげる距離。iOS 26 と macOS 26 以降） |
 | `GlassView` | `variant` `tint` `interactive`（触れると反応） |
 | `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `interactive` `onTap`（Liquid Glass の板） |
 | `KeyboardAvoidingView` | `View` と同じ。`type KeyboardAvoidingViewProps` |

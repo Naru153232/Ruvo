@@ -14,11 +14,36 @@ export default function App() {
 }
 ```
 
-- `variant="clear"` は背景がより透けます。
-- `tint` に透ける色 (`rgba(0, 122, 255, 0.25)` など) を指定すると、色が付きます。
-- `interactive` を付けると、触れている間にガラスが反応します。省略すると反応しません。Ruvo 0.1.21 以降で使えます。
 - 角の丸みや影は `style` や CSS の `.ruvo-glass` で変えられます。
 - ガラスの後ろに何かを描くと効果が見えます。`Stack` で背景の画像の上に重ねるなどします。
+
+## Props
+
+### `variant`
+
+`clear` は背景がより透けます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"regular" \| "clear"` | `"regular"` | すべて |
+
+### `tint`
+
+ガラスに付ける色。透ける色 (`rgba(0, 122, 255, 0.25)` など) を指定します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `interactive`
+
+触れている間にガラスが反応します。Ruvo 0.1.21 以降で使えます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `false` | すべて |
+
+近い `GlassView` をつなげるには [GlassContainer](glass-container.md) を使います。
 
 ## iOS と macOS の Liquid Glass
 

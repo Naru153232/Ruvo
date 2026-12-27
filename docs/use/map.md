@@ -20,25 +20,94 @@ export default function App() {
 }
 ```
 
-| 属性 | 意味 |
-|---|---|
-| `region` | 見せる範囲 `{ latitude, longitude, latitudeDelta, longitudeDelta }`。`center` より優先します |
-| `center` `zoom` | 中心と段階。0 で世界全体、1 増えるごとに 2 倍。0 から 20 で、省略すると 12 |
-| `markers` | 目印 `{ id, latitude, longitude, title, color }` の配列。`id` は重ねません |
-| `polylines` | 線 `{ points, color, width }` の配列。色は `#rrggbb` |
-| `mapType` | `"standard"` `"satellite"` `"hybrid"` |
-| `showsUserLocation` | 今の位置を出します |
-| `interactive` | `false` で、利用者が動かせなくなります |
-| `onRegionChange` | 動きが止まったときの範囲と `zoom` |
-| `onMarkerPress(id)` `onPress({ latitude, longitude })` | 目印を押したとき、ほかの場所を押したとき |
-| `fallback` | 使えない環境で表示するもの。`isMapAvailable()` で分かります |
-
 [View の props](view.md) も使えます。子は置けません。高さを省くと 300px です。
 
 - 利用者が動かした後の範囲は `onRegionChange` で届きます。`region` か `center` の値を変えると、地図がそこへ移ります。
 - `showsUserLocation` は、`ruvo/location` で[位置の許可](permissions.md)を得た後だけ効きます。地図が許可を求めることはありません。許可はおおよその位置なので、点もおおよその場所に出ます。
 - 範囲の外の座標は無視します。
 - 地図だけに意味を持たせず、住所などの文字も画面に置いてください。
+
+## Props
+
+### `region`
+
+見せる範囲 `{ latitude, longitude, latitudeDelta, longitudeDelta }`。`center` より優先します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `MapRegion` | なし | すべて |
+
+### `center` `zoom`
+
+中心と段階。0 で世界全体、1 増えるごとに 2 倍。0 から 20 で、省略すると 12。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Coordinate` / `number` | `zoom`: `12` | すべて |
+
+### `markers`
+
+目印 `{ id, latitude, longitude, title, color }` の配列。`id` は重ねません。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `MapMarker[]` | なし | すべて |
+
+### `polylines`
+
+線 `{ points, color, width }` の配列。色は `#rrggbb`。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `MapPolyline[]` | なし | すべて |
+
+### `mapType`
+
+`"standard"` `"satellite"` `"hybrid"`。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `MapType` | `"standard"` | すべて |
+
+### `showsUserLocation`
+
+今の位置を出します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `false` | すべて |
+
+### `interactive`
+
+`false` で、利用者が動かせなくなります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
+
+### `onRegionChange`
+
+動きが止まったときの範囲と `zoom`。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(region) => void` | なし | すべて |
+
+### `onMarkerPress(id)` `onPress({ latitude, longitude })`
+
+目印を押したとき、ほかの場所を押したとき。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(id: string) => void` / `(at: Coordinate) => void` | なし | すべて |
+
+### `fallback`
+
+使えない環境で表示するもの。`isMapAvailable()` で分かります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Child` | なし | すべて |
 
 ## OS ごとの表示
 

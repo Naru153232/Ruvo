@@ -40,7 +40,6 @@ const unusedServices = {
 		background: false,
 		calendar: false,
 		contacts: false,
-		glass_panel: false,
 		live_activities: false,
 		motion: false,
 		photos: false,

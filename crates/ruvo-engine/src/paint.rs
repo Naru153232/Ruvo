@@ -60,6 +60,8 @@ pub struct Painter<'a> {
 	pub native_glass: bool,
 	/// OS のガラスにしている要素。この中のガラスは入れ子にせず、Ruvo が描く。
 	pub glass: Option<NodeId>,
+	/// 今の要素を含む、ガラスのまとまりと、つなげる距離。
+	pub glass_container: Option<(NodeId, f32)>,
 	/// OS のガラスより下と手前への、命令の振り分け。
 	pub layers: glass::Layers,
 	/// 変形か効果を掛けている祖先の数。この中では、描く位置と画面の位置が一致しない。
@@ -255,7 +257,17 @@ impl Painter<'_> {
 		if !self.control(id, node, &style, rect) {
 			let is_glass = self.glass(id, node, &style, rect);
 
+			let outer = self.glass_container;
+			let spacing = node
+				.element()
+				.and_then(|element| element.text("data-glass-container"));
+
+			if let Some(spacing) = spacing {
+				self.glass_container = Some((id, spacing.parse().unwrap_or(0.0)));
+			}
+
 			self.contents(id, node, &style, rect, frame);
+			self.glass_container = outer;
 			self.control_drawn(id);
 
 			if is_glass {
@@ -323,6 +335,7 @@ impl Painter<'_> {
 			tint: element.text("data-tint").map(|_| style.paint.background),
 			radius: boxes::outer_shape(style, rect).radii[0].width,
 			interactive: element.text("data-glass-interactive").is_some(),
+			container: self.glass_container,
 		};
 
 		if !self.overlays.add(id, content, rect, screen) {

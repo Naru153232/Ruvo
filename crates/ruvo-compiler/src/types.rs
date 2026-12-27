@@ -60,7 +60,6 @@ pub struct NativeModules {
 	/// OS 標準のタブバー。
 	pub tab_bar: bool,
 	/// ガラスの板。
-	pub glass_panel: bool,
 	/// SF Symbols の絵柄。
 	pub symbol: bool,
 	/// Dock やツールバーなど、macOS だけの機能。Swift を使わないので [`Self::names`] には含めない。
@@ -105,7 +104,7 @@ impl NativeFeatures {
 
 impl NativeModules {
 	/// SDK のモジュール名と、ホストの機能名の対応。
-	pub const SDK: [(&'static str, &'static str); 18] = [
+	pub const SDK: [(&'static str, &'static str); 17] = [
 		("ruvo/contacts", "contacts"),
 		("ruvo/calendar", "calendar"),
 		("ruvo/photos", "photos"),
@@ -117,7 +116,6 @@ impl NativeModules {
 		("ruvo/background-tasks", "background"),
 		("ruvo/push", "push"),
 		("ruvo/native-tabs", "tabBar"),
-		("ruvo/glass-panel", "glassPanel"),
 		("ruvo/symbol-view", "symbol"),
 		("ruvo/web-view", "webView"),
 		("ruvo/map", "map"),
@@ -155,7 +153,6 @@ impl NativeModules {
 			"system" => &mut self.system,
 			"background" => &mut self.background,
 			"tabBar" => &mut self.tab_bar,
-			"glassPanel" => &mut self.glass_panel,
 			"symbol" => &mut self.symbol,
 			"webView" => &mut self.web_view,
 			"map" => &mut self.map,
@@ -180,7 +177,6 @@ impl NativeModules {
 			self.background,
 			self.push,
 			self.tab_bar,
-			self.glass_panel,
 			self.symbol,
 			self.web_view,
 			self.map,

@@ -49,6 +49,8 @@ pub enum OverlayContent {
 		radius: f32,
 		/// 触れている間に OS のガラスを反応させるか。反応の指定がない OS では使わない。
 		interactive: bool,
+		/// 近いガラスをつなげるまとまりの要素と、つなげる距離。
+		container: Option<(crate::NodeId, f32)>,
 	},
 }
 
