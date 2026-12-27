@@ -252,7 +252,7 @@ impl Platform for AndroidPlatform {
 		ruvo_platform::DialogSupport {
 			date: true,
 			time: true,
-			steps: false,
+			steps: true,
 			color: false,
 			alert: true,
 			sheet: false,

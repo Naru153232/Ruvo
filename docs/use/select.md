@@ -162,7 +162,7 @@ const time = state("09:00");
 | `DatePicker` | `UIDatePicker` の暦 | `NSDatePicker` の暦 | `DatePickerDialog` | 年、月、日の一覧 |
 | `TimePicker` | `UIDatePicker` の回す輪 | `NSDatePicker` | `TimePickerDialog` | 時、分の一覧 |
 
-OS の選択画面では、欄は一つになり、決めるボタンを押すと `onChange` を呼びます。`minuteStep` を扱えるのは iOS だけで、macOS と Android で 1 以外を指定すると Ruvo が描きます。実機では未確認です。
+OS の選択画面では、欄は一つになり、決めるボタンを押すと `onChange` を呼びます。`minuteStep` は iOS と Android で使えます。Android で 1 以外を指定すると、時計の画面ではなく、回して選ぶ画面になります。macOS で 1 以外を指定すると Ruvo が描きます。実機では未確認です。
 
 ## 動き
 
