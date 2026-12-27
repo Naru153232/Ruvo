@@ -54,6 +54,11 @@ impl RootController {
 
 		if phase == PointerPhase::Up {
 			self.text_view().show_keyboard();
+
+			// Ruvo の入力欄と同じく、ほかの所を押したら編集をやめる。動かした指は 0 回と数える。
+			if touches.iter().any(|touch| touch.tapCount() > 0) {
+				self.leave_search();
+			}
 		}
 
 		if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {

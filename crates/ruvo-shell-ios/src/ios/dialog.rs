@@ -1,4 +1,4 @@
-//! 警告、操作の一覧、メニュー、日付と時刻の選択を、UIKit の表示で出す。
+//! 警告、操作の一覧、メニュー、日付と時刻、色の選択を、UIKit の表示で出す。
 //!
 //! 同時に開くのは一つだけで、順番は SDK が守る。メニューは、押せる場所を持たない小さなボタンに
 //! 付けて開く。その方法のない iOS 17.4 より前では使えないと答え、Ruvo が描く。
@@ -22,6 +22,7 @@ use objc2_ui_kit::{
 };
 use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogSupport};
 
+use super::color_dialog::ColorScreen;
 use super::controller::RootController;
 
 /// 開いている表示。
@@ -29,6 +30,7 @@ enum Shown {
 	Alert(Retained<UIAlertController>),
 	Picker(Retained<UINavigationController>),
 	Menu(Retained<MenuButton>),
+	Color(ColorScreen),
 }
 
 /// 開いている表示と、結果に付ける番号。
@@ -98,7 +100,7 @@ pub fn supported() -> DialogSupport {
 			.is_some_and(|class| class.instance_method(sel!(performPrimaryAction)).is_some()),
 		date: true,
 		time: true,
-		color: false,
+		color: true,
 		steps: true,
 	}
 }
@@ -122,8 +124,7 @@ impl RootController {
 			DialogKind::Alert | DialogKind::Sheet => self.open_alert(request),
 			DialogKind::Menu => self.open_menu(request),
 			DialogKind::Date | DialogKind::Time => self.open_moment(request),
-			// 使えると答えていないので、届かない。
-			DialogKind::Color => self.finish_dialog(request.id, DialogAnswer::default()),
+			DialogKind::Color => self.open_color(request),
 		}
 	}
 
@@ -330,6 +331,19 @@ impl RootController {
 			.presentViewController_animated_completion(&screen, true, None);
 	}
 
+	/// 色を選ぶ画面を開く。
+	fn open_color(&self, request: &DialogRequest) {
+		let color = ColorScreen::new(self, request);
+		let screen = color.screen.clone();
+
+		*self.ivars().dialog.borrow_mut() = Some(Open {
+			id: request.id,
+			shown: Shown::Color(color),
+		});
+		self.top_screen()
+			.presentViewController_animated_completion(&screen, true, None);
+	}
+
 	/// 今いちばん手前にある画面。共有や撮影の画面の上にも出せるようにする。
 	fn top_screen(&self) -> Retained<UIViewController> {
 		let mut top: Retained<UIViewController> = self.retain().into_super();
@@ -431,6 +445,12 @@ impl RootController {
 			}) if *current == id => screen.dismissViewControllerAnimated_completion(true, None),
 			Some(Open {
 				id: current,
+				shown: Shown::Color(color),
+			}) if *current == id => color
+				.screen
+				.dismissViewControllerAnimated_completion(true, None),
+			Some(Open {
+				id: current,
 				shown: Shown::Menu(button),
 			}) if *current == id => {
 				if let Some(interaction) = button.contextMenuInteraction() {
@@ -442,7 +462,7 @@ impl RootController {
 	}
 
 	/// 答えを一度だけアプリに伝える。
-	fn finish_dialog(&self, id: u32, answer: DialogAnswer) {
+	pub(super) fn finish_dialog(&self, id: u32, answer: DialogAnswer) {
 		let open = self
 			.ivars()
 			.dialog

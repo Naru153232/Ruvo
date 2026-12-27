@@ -14,6 +14,7 @@ mod back;
 mod camera;
 #[cfg(feature = "clipboard")]
 mod clipboard;
+mod color_dialog;
 mod control;
 mod controller;
 mod dialog;
