@@ -259,8 +259,85 @@ test("Pager は止まったページを知らせ、番号が変わるとそこ�
 	render(pager(1));
 	await drawn();
 	assert.deepEqual(calls.splice(0).map((call) => call.slice(2)), [["scrollTo", 300, null, true]]);
-	host.emit(find("ruvo-pager-pages").id, "momentumscrollend", { left: 0, top: 0 });
+	flip(300, 0);
 	assert.deepEqual(pages, [0]);
+});
+
+/** 指で横へ引き、`from` で離して `to` で止まった通知を送る。 */
+function flip(from: number, to: number, id = find("ruvo-pager-pages").id): void {
+	host.emit(id, "scrollbegindrag", { left: from, top: 0 });
+	host.emit(find("ruvo-pager-pages").id, "scroll", { left: from, top: 0 });
+	host.emit(id, "scrollenddrag", { left: from, top: 0 });
+
+	if (to !== from) {
+		host.emit(find("ruvo-pager-pages").id, "scroll", { left: to, top: 0 });
+	}
+}
+
+/** 幅 300 の枠で、`count` 枚のページを出す。 */
+async function paging(index: number, count: number, onChange: (next: number) => void) {
+	const pager = (at: number, total: number) => jsx(Pager, {
+		index: at, onChange,
+		children: Array.from({ length: total }, (_, page) => jsx("view", {
+			class: "inside", children: jsx("text", { children: String(page) }),
+		}, page)),
+	});
+
+	render(jsx("text", { children: "" }));
+	render(pager(index, count));
+	host.emit(find("ruvo-pager-pages").id, "layout", { x: 0, y: 0, width: 300, height: 100 });
+	await drawn();
+	calls = [];
+
+	return async (at: number, total: number) => {
+		render(pager(at, total));
+		await drawn();
+	};
+}
+
+/** 送った `scrollTo` の横の位置。 */
+const moves = () => calls.splice(0).filter((call) => call[2] === "scrollTo").map((call) => call[3]);
+
+test("Pager は離した位置でなく、止まったページを知らせる", async () => {
+	const pages: number[] = [];
+	const draw = await paging(0, 3, (next) => pages.push(next));
+
+	// 短く払う: 離した位置は手前でも、次のページで止まる。
+	flip(80, 300);
+	assert.deepEqual(pages, [1]);
+	await draw(1, 3);
+
+	// 半分を越えて離しても戻ったら、知らせない。
+	flip(500, 300);
+	assert.deepEqual(pages, [1]);
+});
+
+test("Pager は親が番号を変えなければ、元のページに戻す", async () => {
+	await paging(0, 2, () => {});
+	flip(200, 300);
+	await drawn();
+	assert.deepEqual(moves(), [0]);
+});
+
+test("Pager はページの中のスクロールを、ページめくりと数えない", async () => {
+	const pages: number[] = [];
+
+	await paging(1, 3, (next) => pages.push(next));
+
+	const inner = find("inside").id;
+
+	host.emit(inner, "scrollbegindrag", { left: 0, top: 0 });
+	host.emit(inner, "scroll", { left: 0, top: 40 });
+	host.emit(inner, "scrollenddrag", { left: 0, top: 40 });
+	host.emit(inner, "momentumscrollend", { left: 0, top: 90 });
+	assert.deepEqual(pages, []);
+});
+
+test("Pager はページが後から増えても、今の番号のページを出す", async () => {
+	const draw = await paging(2, 0, () => {});
+
+	await draw(2, 3);
+	assert.deepEqual(moves(), [600]);
 });
 
 test("Popover は指す要素のそばに開き、画面の広い側へ伸びる", async () => {

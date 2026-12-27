@@ -608,8 +608,11 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		// 行の大きさが確定して位置がずれないように、Engine に基準の行を保たせる。
 		"data-ruvo-anchor": itemSize === undefined ? (horizontal ? "x" : "y") : null,
 		onScroll: (event: ScrollEvent) => {
-			// 外側の `ScrollView` が、この一覧の位置を自分の位置と数えないようにする。
-			trackScroll({ element: null, top: 0 }, event);
+			// 末尾の部品などにある入れ物の通知は、この一覧の位置ではない。
+			// 外側の `ScrollView` も、この一覧の位置を自分の位置と数えないようになる。
+			if (!trackScroll({ element: null, top: 0 }, event)) {
+				return;
+			}
 
 			// 逆向きに並べた一覧では、始まりから負の向きに動く。
 			const at = Math.abs(horizontal ? event.left : event.top);
