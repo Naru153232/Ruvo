@@ -182,6 +182,26 @@ pub extern "system" fn compose_text<'a>(
 	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
+/// 重ねた部品の、文字の値が変わったことを伝える。
+#[jni_mangle("dev.ruvo.shell.Native")]
+pub extern "system" fn control_text<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+	text: JString<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let text = text.try_to_string(env)?;
+
+		with_host(id, |host| {
+			host.control_event(node as u64, ruvo_platform::ControlEvent::Text(text));
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
 /// 警告かメニューへの答えを伝える。`button` は、選ばずに閉じたら負の数。
 #[jni_mangle("dev.ruvo.shell.Native")]
 pub extern "system" fn dialog_answer<'a>(

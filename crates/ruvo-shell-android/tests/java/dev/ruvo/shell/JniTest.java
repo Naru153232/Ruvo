@@ -283,6 +283,8 @@ final class JniTest implements HostCallbacks {
 		check("古いスライダー", false, Native.adjust(id, 10, true));
 		check("古い読み上げ一覧", null, Native.semantics(id));
 		check("戻る", false, Native.goBack(id));
+		// 画面にない部品への通知は、何もせずに終わる。
+		Native.controlText(id, 999, "日本");
 		Native.surface(id, null);
 		Native.draw(id);
 		Native.destroy(id);
