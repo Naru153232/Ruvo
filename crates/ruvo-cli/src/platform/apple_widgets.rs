@@ -15,6 +15,8 @@ use crate::package::{CompiledApp, escape};
 
 /// 拡張機能と、その中の実行ファイルの名前。
 const EXTENSION: &str = "RuvoWidgets";
+/// SwiftUI の `WidgetBundle` が、1 つの一覧で受け取れる数。
+const GROUP: usize = 10;
 /// 表示の計算に使う SwiftUI の Layout が使える、最も古い版。
 const IOS_VERSION: &str = "16.0";
 const MACOS_VERSION: &str = "13.0";
@@ -248,7 +250,7 @@ fn build_extension(
 /// 設定ファイルの一覧を、WidgetKit の入口にする。
 fn entry_source(widgets: &[Widget], application: &str, live: bool) -> String {
 	let application = literal(application);
-	let mut list = String::new();
+	let mut items = Vec::new();
 	let mut types = String::new();
 
 	for (index, widget) in widgets.iter().enumerate() {
@@ -259,7 +261,7 @@ fn entry_source(widgets: &[Widget], application: &str, live: bool) -> String {
 		};
 		let (name, title) = (literal(&widget.name), literal(&widget.title));
 
-		list.push_str(&format!("\t\tWidget{index}()\n"));
+		items.push(format!("Widget{index}()"));
 		types.push_str(&format!(
 			"\nstruct Widget{index}: Widget {{\n\
 			 \tvar body: some WidgetConfiguration {{\n\
@@ -270,8 +272,29 @@ fn entry_source(widgets: &[Widget], application: &str, live: bool) -> String {
 	}
 
 	if live {
-		list.push_str("\t\tRuvoLiveActivity()\n");
+		items.push("RuvoLiveActivity()".into());
 	}
+
+	let mut groups = 0;
+
+	// 一覧に書ける数を超えたら、小さな一覧に分けて、その一覧を並べる。収まるまで繰り返す。
+	while items.len() > GROUP {
+		items = items
+			.chunks(GROUP)
+			.map(|chunk| {
+				let name = format!("WidgetGroup{groups}");
+
+				groups += 1;
+				types.push_str(&format!(
+					"\nstruct {name}: WidgetBundle {{\n\tvar body: some Widget {{\n{}\t}}\n}}\n",
+					lines(chunk)
+				));
+				format!("{name}().body")
+			})
+			.collect();
+	}
+
+	let list = lines(&items);
 
 	format!(
 		"// 設定ファイルから作った、ウィジェットの一覧。\n\
@@ -279,6 +302,11 @@ fn entry_source(widgets: &[Widget], application: &str, live: bool) -> String {
 		 @main\nstruct RuvoWidgetBundle: WidgetBundle {{\n\
 		 \tvar body: some Widget {{\n{list}\t}}\n}}\n{types}"
 	)
+}
+
+/// 一覧の中身を 1 行ずつ書く。
+fn lines(items: &[String]) -> String {
+	items.iter().map(|item| format!("\t\t{item}\n")).collect()
 }
 
 /// Swift の文字列にする。制御文字は、設定の検査で除いてある。
@@ -374,4 +402,37 @@ fn run(command: &mut Command) -> Result<()> {
 		String::from_utf8_lossy(&result.stderr).trim()
 	);
 	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 1 つの一覧に 10 個を超えて並べず、すべてのウィジェットを一度ずつ登録する。
+	#[test]
+	fn splits_long_lists_into_groups() {
+		for count in [1, 10, 11, 120] {
+			let widgets: Vec<_> = (0..count)
+				.map(|index| Widget {
+					name: format!("w-{index}"),
+					title: "今日".into(),
+					size: WidgetSize::Small,
+				})
+				.collect();
+			let source = entry_source(&widgets, "app", true);
+
+			for body in source.split("var body: some Widget {\n").skip(1) {
+				let items = body.split("\t}\n").next().unwrap().lines().count();
+
+				assert!((1..=GROUP).contains(&items), "{count}: {items}");
+			}
+
+			for index in 0..count {
+				assert_eq!(source.matches(&format!("\tWidget{index}()\n")).count(), 1);
+			}
+
+			assert_eq!(source.matches("RuvoLiveActivity()").count(), 1);
+			assert_eq!(source.contains("WidgetGroup0().body"), count >= GROUP);
+		}
+	}
 }

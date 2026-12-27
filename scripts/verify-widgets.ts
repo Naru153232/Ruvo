@@ -1,5 +1,6 @@
 /**
  * ウィジェットの設定と使用の有無を変え、配布版に受け口や拡張機能が入る条件を調べる。
+ * `<Widget>` での定義と、以前の上限の 8 個を超える数も確かめる。
  * 使い方: verify-widgets.ts <ruvo> <android|ios|macos> [Android の Build-Tools]
  */
 import assert from "node:assert/strict";
@@ -51,21 +52,49 @@ export default function App() {
 `);
 }
 
+/** 設定を使わず、`<Widget>` で 23 個を定義する。SwiftUI の一覧の上限の 10 個も超える。 */
+function sourceMany(): string[] {
+	const names = Array.from({ length: 23 }, (_, index) => `kind-${index}`);
+	const widgets = names.map((name) =>
+		`<Widget name="${name}" title="${name}"><Text>{count.value}</Text></Widget>`);
+
+	writeFileSync(join(app, "src/App.tsx"), `/** 多くのウィジェットを定義する画面。 */
+import { state, Text, View } from "ruvo";
+import { Widget } from "ruvo/widgets";
+
+const count = state(0);
+
+/** 画面の隣にウィジェットを並べる。 */
+export default function App() {
+	return <><View><Text>確認</Text></View>${widgets.join("")}</>;
+}
+`);
+	return names;
+}
+
 /** APK の受け口、配置ファイル、開発版との違いを調べる。 */
-function checkAndroid(expected: boolean): void {
+function checkAndroid(names: string[]): void {
 	const apk = join(app, "dist/android/Ruvo.apk");
 	const aapt = join(tools, "aapt2");
 	const manifest = run(aapt, "dump", "xmltree", "--file", "AndroidManifest.xml", apk);
 	const files = run("unzip", "-Z1", apk);
+	const symbols = names.map((name) => name.replaceAll("-", "_"));
+	const receivers = manifest.match(/dev\.ruvo\.shell\.AppWidgets\$W_\w+/g) ?? [];
 
-	assert.equal(manifest.includes("dev.ruvo.shell.WidgetProvider$Slot2"), expected);
-	assert.equal(manifest.includes("WidgetProvider$Slot3"), false);
-	assert.equal(files.includes("res/xml/ruvo_widget_2.xml"), expected);
-	assert.equal(files.includes("res/layout/ruvo_widget_root.xml"), expected);
+	assert.deepEqual([...new Set(receivers)].sort(),
+		symbols.map((symbol) => `dev.ruvo.shell.AppWidgets$W_${symbol}`).sort());
+
+	for (const symbol of symbols) {
+		assert(files.includes(`res/xml/ruvo_widget_${symbol}.xml`), symbol);
+	}
+
+	assert.equal(files.includes("res/layout/ruvo_widget_root.xml"), names.length > 0);
+	assert.equal(files.includes("classes2.dex"), names.length > 0);
 }
 
 /** 拡張機能、ライブラリ、名前の一覧、署名を調べる。 */
-function checkApple(expected: boolean): void {
+function checkApple(names: string[]): void {
+	const expected = names.length > 0;
 	const bundle = join(app, "dist", platform, "Ruvo.app");
 	const contents = platform === "macos" ? join(bundle, "Contents") : bundle;
 	const appex = join(contents, "PlugIns/RuvoWidgets.appex");
@@ -83,36 +112,38 @@ function checkApple(expected: boolean): void {
 	const info = platform === "macos" ? join(appex, "Contents/Info.plist") : join(appex, "Info.plist");
 	const extension = JSON.parse(run("plutil", "-convert", "json", "-o", "-", info));
 
-	assert.deepEqual(plist.RuvoWidgets, ["today", "week"]);
+	assert.deepEqual(plist.RuvoWidgets, names);
 	assert.equal(extension.CFBundleIdentifier, "dev.ruvo.verify.widgets.widgets");
 	assert.equal(extension.NSExtension.NSExtensionPointIdentifier, "com.apple.widgetkit-extension");
 }
 
-/** 条件を1つ適用してビルドし、機能の判定と成果物を照合する。 */
-function verify(enabled: boolean, used: boolean): void {
-	configure(enabled);
-	source(used);
-
-	const expected = enabled && used;
+/** ビルドし、機能の判定と成果物が `names` のウィジェットだけを持つことを照合する。 */
+function verify(label: string, names: string[]): void {
 	const info = JSON.parse(run(cli, "inspect", "--root", app, "--json"));
 
-	assert.equal(info.nativeFeatures.widgets, expected);
+	assert.equal(info.nativeFeatures.widgets, names.length > 0);
 	run(cli, "build", platform, "--root", app);
 
 	if (platform === "android") {
-		checkAndroid(expected);
+		checkAndroid(names);
 	} else {
-		checkApple(expected);
+		checkApple(names);
 	}
 
-	console.log("成功", platform, { enabled, used });
+	console.log("成功", platform, label);
 }
 
 try {
 	run(cli, "init", app);
-	verify(true, true);
-	verify(false, true);
-	verify(true, false);
+	configure(true);
+	source(true);
+	verify("設定と Widgets.update", ["today", "week"]);
+	configure(false);
+	verify("設定なし", []);
+	verify("<Widget> で 23 個", sourceMany());
+	configure(true);
+	source(false);
+	verify("使わない", []);
 } finally {
 	rmSync(work, { recursive: true, force: true });
 }

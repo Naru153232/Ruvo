@@ -45,6 +45,27 @@ pub struct Android {
 }
 
 impl Android {
+	/// ウィジェットの種類ごとの受け口を、アプリの dex の後ろに加える。名前が同じ間は使い回す。
+	fn add_widget_classes(
+		&self,
+		widgets: &[ruvo_android_package::Widget],
+		code: &Path,
+	) -> Result<()> {
+		let names: Vec<_> = widgets.iter().map(|widget| widget.name).collect();
+		let output = tempfile::tempdir()?;
+		let mut key = reuse::Key::new()?;
+
+		key.feed(self.sdk.fingerprint());
+		names.iter().for_each(|name| key.feed(name));
+		reuse::reuse("android-widgets", key, output.path(), |stage| {
+			Ok(self.sdk.compile_widgets(&names, stage)?)
+		})?;
+		Ok(ruvo_android_package::add_dex(
+			&output.path().join("classes.dex"),
+			code,
+		)?)
+	}
+
 	/// ストアが求める arm64 の AAB を作る。端末は使わない。
 	pub fn release(release: AndroidRelease) -> Result<Self> {
 		Ok(Self {
@@ -451,6 +472,10 @@ impl Driver for Android {
 			files.add_permissions(&mut manifest)?;
 		}
 
+		if !widgets.is_empty() {
+			self.add_widget_classes(&widgets, code_dex.path())?;
+		}
+
 		branding::apply(&app.branding, res.path(), &mut manifest)?;
 
 		for (name, bytes) in ruvo_android_package::widget_resources(&widgets) {
@@ -485,7 +510,7 @@ impl Driver for Android {
 			manifest: &manifest,
 			dex: &dex,
 			res: has_resources.then(|| res.path()),
-			code: files.is_some().then(|| code_dex.path()),
+			code: (files.is_some() || !widgets.is_empty()).then(|| code_dex.path()),
 		};
 
 		if let Some(release) = &self.release {

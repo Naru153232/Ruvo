@@ -135,7 +135,7 @@ export interface Config {
 		/** 許可の画面に出す説明を、iOS と macOS の配布版で置き換える。 */
 		messages?: PermissionMessages;
 	};
-	/** ホーム画面などに置くウィジェット。中身は ruvo/widgets で送る。8 個まで。 */
+	/** `Widgets.update` で中身を送るウィジェット。`<Widget>` で定義したものは書かない。 */
 	widgets?: readonly {
 		/** 英小文字で始まる英小文字、数字、ハイフン。`Widgets.update` に渡す。 */
 		name: string;

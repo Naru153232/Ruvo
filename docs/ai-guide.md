@@ -169,6 +169,7 @@ export default function App() {
 | `ruvo/network` `ruvo/storage` `ruvo/files` | 通信、保存、ファイル |
 | `ruvo/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
 | `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |
+| `ruvo/widgets` | ホーム画面のウィジェット。App の一番外側に `<Widget name="today" title="今日">…</Widget>` を書く。設定は不要 |
 | `ruvo/window` `ruvo/menu` | デスクトップのウィンドウとメニュー |
 | `ruvo/background-tasks` | バックグラウンド処理（iOS、Android、macOS、Windows、Linux） |
 | `ruvo/windows-os` | 通知領域、閉じても動かし続けるなど |

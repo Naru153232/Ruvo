@@ -21,11 +21,19 @@
 
 計算済みの要素の木を送ります。
 
-1. [SDK](../../packages/ruvo/src/device/widgets.ts) がアプリの実行中に部品を呼び出し、要素を作る命令の列にします。画面の状態には触れません。
+1. [SDK](../../packages/ruvo/src/device/widgets.ts) がアプリの実行中に部品を呼び出し、要素を作る命令の列にします。画面の状態には触れません。`<Widget>` は描画の中でこれを行うので、中身が読んだ state が変わったときだけ作り直し、結果が前と違うときだけ送ります。
 2. [Engine](../../crates/ruvo-engine/src/widgets.rs) が画面とは別の木を作り、同じ CSS を明るい配色と暗い配色で一度ずつ計算します。`vw` などの基準は 160 × 160 の仮の画面です。
 3. ホストは結果を保存し、OS に描き直しを頼みます。アプリが終了しても保存した内容が残ります。
 
 `view` と `text` 以外の要素は、黙って消さずに `invalid` で断ります。移せない CSS は名前をログに出します。中身の更新は、アプリが動いている間に限ります。時間ごとの自動更新は、背面で JS を動かす仕組みが別に必要なため含めません。
+
+### 種類の定義
+
+OS は種類の一覧を、アプリを入れるときにマニフェストや拡張機能から読みます。実行中に増やす手段がないため、[コンパイラ](../../crates/ruvo-compiler/src/widgets.rs)がソースの `<Widget>` から `name`、`title`、`size` を集め、CLI が登録します。値を固定の文字列に限るのはこのためです。
+
+`<Widget>` は SDK の部品で、型は普通の JSX の要素と同じです。専用の構文を作らなくても、部品への分割、条件、Context がそのまま使えます。`View` などの中に書くと画面の一部に見えるので、コンパイラが断ります。
+
+設定ファイルの `widgets` は、`Widgets.update()` だけを使う場合のために残します。
 
 ### 表示データ
 
@@ -47,7 +55,7 @@
 
 [配置ファイル](../../crates/ruvo-android-package/src/widgets.rs)は、部品が 1 つだけのものを向きと揃え方の組み合わせごとに作り、[RemoteViews](../../crates/ruvo-shell-android/widgets/WidgetViews.java) の入れ子で木を組み立てます。Gradle と AndroidX は加えません。
 
-種類は OS がクラスで見分けます。アプリごとに Java を変換し直さないよう、8 個の受け口を先に変換し、マニフェストで使う分だけを登録します。番号は設定の並び順なので、公開後の並べ替えには対応しません。`ruvo/widgets` を使わないアプリには、Java も配置ファイルも入りません。共用の開発用アプリにも含めません。
+種類は OS がクラスで見分けます。処理を持つ共通のクラスはホストと一緒に変換し、[種類ごとの中身のない子クラス](../../crates/ruvo-android-package/src/widget_classes.rs)だけをアプリごとに別の dex にします。初めは 8 個の受け口を先に変換していましたが、個数に上限があり、番号が並び順で変わるため、名前から作るクラスに替えました。変換結果は名前が同じ間は使い回します。`ruvo/widgets` を使わないアプリには、Java も配置ファイルも入りません。共用の開発用アプリにも含めません。
 
 ### iOS と macOS
 
@@ -55,6 +63,7 @@ WidgetKit の表示は SwiftUI でしか書けず、objc2 だけでは作れま�
 
 - [表示側の Swift](../../crates/ruvo-widgets-apple/swift/WidgetViews.swift) は、JSON を読む処理と SwiftUI への変換だけにします。計算は Engine に残し、iOS と macOS で同じファイルを使います。並べ方は `HStack` ではなく独自の `Layout` で、子ごとの揃え方と残りの分け合いを CSS に合わせます。
 - Xcode のプロジェクトは加えません。CLI が `xcrun swiftc` で変換し、[`.appex` を組み立てて署名](../../crates/ruvo-cli/src/platform/apple_widgets.rs)します。ウィジェットを使わないアプリは Swift を必要としません。
+- SwiftUI の `WidgetBundle` は 1 つの一覧に 10 個までしか書けないため、CLI が 10 個ずつの一覧に分け、入れ子にします。
 - `WidgetCenter` を呼ぶ 1 つの関数は、別の小さなライブラリにしてアプリの `Frameworks` に入れます。ホストの Rust が実行中に開くので、ホストのビルドに Swift は要りません。
 - 対応は iOS 16 と macOS 13 以降です。それより古い OS では `Widgets.isAvailable()` が `false` になります。
 - App Group は、ローカル署名で使えるかが分からないため使いません。iOS のシミュレーターでは端末ごとの共有フォルダー、macOS ではユーザーの `Library/Application Support/dev.ruvo.widgets/<appId>` を使います。macOS の拡張機能はサンドボックスが必須なので、このフォルダーの読み取りだけを署名の設定で許します。

@@ -113,7 +113,7 @@ pub struct Build {
 }
 
 /// ホーム画面などに置くウィジェット。中身はアプリが実行中に送る。
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Widget {
 	/// アプリのコードで指定する名前。
@@ -560,13 +560,22 @@ impl Config {
 		Ok(())
 	}
 
-	/// 権限は import した SDK から決まる。ウィジェットだけは設定も必要。
-	pub fn features(
-		&self,
-		mut used: ruvo_compiler::NativeFeatures,
-	) -> ruvo_compiler::NativeFeatures {
-		used.widgets &= !self.widgets.is_empty();
-		used
+	/// 設定ファイルの一覧に、ソースの `<Widget>` を加える。同じ名前は 1 か所だけに書ける。
+	pub fn all_widgets(&self, defined: &[ruvo_compiler::WidgetDefinition]) -> Result<Vec<Widget>> {
+		let mut widgets = self.widgets.clone();
+
+		widgets.extend(defined.iter().map(|widget| Widget {
+			name: widget.name.clone(),
+			title: widget.title.clone(),
+			// 値は compiler が確かめている。
+			size: match widget.size.as_deref() {
+				Some("medium") => WidgetSize::Medium,
+				Some("large") => WidgetSize::Large,
+				_ => WidgetSize::Small,
+			},
+		}));
+		check_widgets(&widgets)?;
+		Ok(widgets)
 	}
 
 	/// ユーザー指定の識別子は全環境で同一とする。省略時は開発用と区別する。
@@ -662,12 +671,8 @@ fn valid_title(title: &str) -> bool {
 			.any(|c| c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}'))
 }
 
-/// ウィジェットの数と名前を確かめる。名前の規則は Engine の widgets.rs と合わせる。
+/// ウィジェットの名前と題名を確かめる。名前の規則は Engine の widgets.rs と合わせる。
 fn check_widgets(widgets: &[Widget]) -> Result<()> {
-	let max = ruvo_android_package::MAX_WIDGETS;
-
-	ensure!(widgets.len() <= max, "At most {max} widgets are allowed");
-
 	for (index, widget) in widgets.iter().enumerate() {
 		let name = &widget.name;
 
@@ -790,16 +795,28 @@ mod tests {
 		assert!(config.check_platform(Platform::Android).is_err());
 	}
 
-	/// 位置の API を使えば、設定がなくても権限を有効にする。
+	/// 設定とソースの定義を個数の上限なしに合わせ、重複と不正な名前を断る。
 	#[test]
-	fn location_permission_follows_import() {
-		let wants = ruvo_compiler::NativeFeatures {
-			location: true,
-			..Default::default()
+	fn widgets_from_config_and_source() {
+		let define = |name: &str, size: Option<&str>| ruvo_compiler::WidgetDefinition {
+			name: name.into(),
+			title: "今日".into(),
+			size: size.map(str::to_string),
 		};
+		let list: String = (0..20)
+			.map(|index| format!("{{ name: 'w-{index}', title: 'a' }},"))
+			.collect();
+		let source = format!("export default {{ widgets: [{list}] }}");
+		let config = Config::parse_for(&source, None).unwrap();
+		let widgets = config
+			.all_widgets(&[define("today", Some("large")), define("week", None)])
+			.unwrap();
 
-		assert!(Config::default().features(wants).location);
-		assert!(!Config::default().features(Default::default()).location);
+		assert_eq!(widgets.len(), 22);
+		assert_eq!(widgets[20].size, WidgetSize::Large);
+		assert_eq!(widgets[21].size, WidgetSize::Small);
+		assert!(config.all_widgets(&[define("w-3", None)]).is_err());
+		assert!(config.all_widgets(&[define("Today", None)]).is_err());
 	}
 
 	/// 不正な識別子、設定ミスや秘密情報を含み得る追加項目は通さない。

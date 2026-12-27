@@ -109,6 +109,7 @@ pub(crate) fn script(id: &str) -> Script {
 		uses_public_env: false,
 		code: module::to_function_body(&format!("export default {value};\n")),
 		ui: None,
+		widgets: Vec::new(),
 		map: None,
 		imports: Vec::new(),
 	}

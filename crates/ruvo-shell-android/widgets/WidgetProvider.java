@@ -11,7 +11,10 @@ import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 
-/** ウィジェット1種類ごとの受け口。マニフェストの番号と名前の対応を読む。 */
+/**
+ * ウィジェットの受け口の共通の処理。マニフェストから、自分のクラスに対応する名前を読む。
+ * 種類ごとの中身のない子クラスは、ruvo-android-package の widget_classes.rs がアプリごとに作る。
+ */
 public class WidgetProvider extends AppWidgetProvider {
 	private static final String NAME_KEY = "dev.ruvo.widget";
 	private static final String NAME_PREFIX = "ruvo:";
@@ -44,30 +47,4 @@ public class WidgetProvider extends AppWidgetProvider {
 			return null;
 		}
 	}
-
-	// OS は種類をクラスで見分ける。設定の順に、マニフェストから使う分だけを登録する。
-
-	/** 1 番目の種類。 */
-	public static final class Slot1 extends WidgetProvider {}
-
-	/** 2 番目の種類。 */
-	public static final class Slot2 extends WidgetProvider {}
-
-	/** 3 番目の種類。 */
-	public static final class Slot3 extends WidgetProvider {}
-
-	/** 4 番目の種類。 */
-	public static final class Slot4 extends WidgetProvider {}
-
-	/** 5 番目の種類。 */
-	public static final class Slot5 extends WidgetProvider {}
-
-	/** 6 番目の種類。 */
-	public static final class Slot6 extends WidgetProvider {}
-
-	/** 7 番目の種類。 */
-	public static final class Slot7 extends WidgetProvider {}
-
-	/** 8 番目の種類。 */
-	public static final class Slot8 extends WidgetProvider {}
 }
