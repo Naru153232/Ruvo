@@ -57,6 +57,27 @@ test("Slider keeps the value inside the limits and reports the gesture", () => {
 	assert.deepEqual(seen, ["start 50", "change 60", "end 60"]);
 });
 
+test("Slider picks from values and reports the value itself", () => {
+	const seen: string[] = [];
+
+	render(jsx(Slider, {
+		values: ["S", "M", "L", "XL"],
+		value: "M",
+		upperLimit: "L",
+		onValueChange: (value: string) => seen.push(value),
+		onSlidingComplete: (value: string) => seen.push(`end ${value}`),
+	} as never));
+
+	assert.equal(host.root!.props["aria-valuetext"], "M");
+	assert.equal(host.root!.props["aria-valuenow"], 1);
+
+	const pointer = { pointerId: 1, offsetX: 100, offsetY: 0, width: 100, height: 24 };
+
+	host.emit(host.root!.id, "pointerdown", pointer);
+	host.emit(host.root!.id, "pointerup", pointer);
+	assert.deepEqual(seen, ["L", "end L"]);
+});
+
 test("Progress takes a ratio, and hides the value while indeterminate", () => {
 	render(jsx(Progress, { progress: 0.25, max: 8 }));
 	assert.equal(host.root!.props["aria-valuenow"], 2);

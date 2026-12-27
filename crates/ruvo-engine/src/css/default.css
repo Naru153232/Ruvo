@@ -623,6 +623,17 @@ textarea:focus {
 	flex-shrink: 0;
 }
 
+/* 候補は面を持たない行にして、選んでいる1つだけを塗る。 */
+.ruvo-select-option {
+	border-radius: 4px;
+	background-color: transparent;
+}
+
+.ruvo-select-option.ruvo-checked {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
 .ruvo-picker {
 	flex-direction: row;
 	align-items: flex-start;

@@ -10,6 +10,15 @@ const volume = state(30);
 <Slider aria-label="音量" value={volume.value} onChange={(next) => (volume.value = next)} />;
 ```
 
+数値以外の候補は `values` で指定します。`value` と通知の引数は、候補の値そのものです。
+
+```tsx
+const size = state("M");
+
+<Slider aria-label="サイズ" values={["S", "M", "L", "XL"]} value={size.value}
+	onChange={(next) => (size.value = next)} />;
+```
+
 [View の props](view.md) も使えます。
 
 ## Props
@@ -144,11 +153,19 @@ const volume = state(30);
 
 ### `value`
 
-今の値。
+今の値。`values` を指定したときは候補の1つです。一覧にない値は先頭として表示します。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `number` | なし | すべて |
+| `number`、`values` の要素 | なし | すべて |
+
+### `values`
+
+選べる候補。左から順に同じ間隔で並びます。指定すると `min` `max` `step` は使えません。`lowerLimit` と `upperLimit` は候補の値で指定し、通知の引数も候補の値になります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `readonly string[]`、`readonly number[]` | なし | すべて |
 
 ## 操作
 

@@ -43,24 +43,19 @@ export type IconProps = Omit<ElementProps["image"], "alt" | "size"> & {
 	color?: string;
 };
 
-export type SliderProps = ViewProps & {
-	value: number;
-	min?: number;
-	max?: number;
-	/** `min` と `max` の React Native での名前。両方あれば `min` と `max` を使う。 */
-	minimumValue?: number;
-	maximumValue?: number;
-	step?: number;
-	onChange?: (value: number) => void;
+/** 数値の範囲と候補の一覧の、どちらの指定でも使う props。 */
+type SliderCommon<T> = ViewProps & {
+	value: T;
+	onChange?: (value: T) => void;
 	/** `onChange` と同じ。 */
-	onValueChange?: (value: number) => void;
+	onValueChange?: (value: T) => void;
 	/** 押す、ドラッグする、キーで変える操作を始めた。 */
-	onSlidingStart?: (value: number) => void;
+	onSlidingStart?: (value: T) => void;
 	/** 操作を終えた。最後の値を受け取る。 */
-	onSlidingComplete?: (value: number) => void;
-	/** 利用者が選べる下限と上限。棒の長さは `min` から `max` のまま。 */
-	lowerLimit?: number;
-	upperLimit?: number;
+	onSlidingComplete?: (value: T) => void;
+	/** 利用者が選べる下限と上限。棒の長さは全体のまま。 */
+	lowerLimit?: T;
+	upperLimit?: T;
 	/** 右端を下限にする。 */
 	inverted?: boolean;
 	/** つまみより下限側の帯の色。 */
@@ -68,6 +63,26 @@ export type SliderProps = ViewProps & {
 	/** つまみより上限側の帯の色。 */
 	maximumTrackTintColor?: string;
 	thumbTintColor?: string;
+};
+
+export type SliderProps = SliderCommon<number> & {
+	values?: never;
+	min?: number;
+	max?: number;
+	/** `min` と `max` の React Native での名前。両方あれば `min` と `max` を使う。 */
+	minimumValue?: number;
+	maximumValue?: number;
+	step?: number;
+};
+
+/** `values` の中から1つを選ぶ。候補は左から順に同じ間隔で並ぶ。 */
+export type SliderValuesProps<T extends string | number = string> = SliderCommon<T> & {
+	values: readonly T[];
+	min?: never;
+	max?: never;
+	minimumValue?: never;
+	maximumValue?: never;
+	step?: never;
 };
 
 export type ProgressProps = ViewProps & {
@@ -331,8 +346,61 @@ function decimals(value: number): number {
 	return Math.max((digits.split(".")[1]?.length ?? 0) - Number(exponent), 0);
 }
 
-/** 範囲の中の値を、押す、ドラッグする、矢印キーで選ぶ。 */
-export const Slider: Component<SliderProps> = (props) => {
+/** 候補の指定を、候補の番号を選ぶ数値のスライダーに直す。一覧にない `value` は先頭にする。 */
+function byIndex(props: SliderValuesProps<string | number>): SliderProps {
+	const {
+		values,
+		value,
+		lowerLimit,
+		upperLimit,
+		onChange,
+		onValueChange,
+		onSlidingStart,
+		onSlidingComplete,
+		...rest
+	} = props;
+
+	/** 候補の番号。一覧になければ `undefined`。 */
+	const indexOf = (item: string | number | undefined): number | undefined => {
+		const index = item === undefined ? -1 : values.indexOf(item);
+
+		return index < 0 ? undefined : index;
+	};
+
+	/** 番号で呼ばれる通知を、候補の値で呼ぶ通知にする。 */
+	const picked = (listener: ((value: string | number) => void) | undefined) =>
+		listener && ((index: number) => {
+			const item = values[index];
+
+			if (item !== undefined) {
+				listener(item);
+			}
+		});
+
+	const index = indexOf(value) ?? 0;
+	const text = values[index];
+	const given: Record<string, unknown> = {
+		"aria-valuetext": text === undefined ? undefined : String(text),
+	};
+
+	return {
+		...given,
+		...rest,
+		min: 0,
+		max: Math.max(values.length - 1, 0),
+		step: 1,
+		value: index,
+		lowerLimit: indexOf(lowerLimit),
+		upperLimit: indexOf(upperLimit),
+		onChange: picked(onChange),
+		onValueChange: picked(onValueChange),
+		onSlidingStart: picked(onSlidingStart),
+		onSlidingComplete: picked(onSlidingComplete),
+	};
+}
+
+/** 範囲や候補の中の値を、押す、ドラッグする、矢印キーで選ぶ。 */
+function slider(props: SliderProps | SliderValuesProps<string | number>): VNode {
 	const {
 		value,
 		minimumValue,
@@ -357,7 +425,7 @@ export const Slider: Component<SliderProps> = (props) => {
 		onPointerCancel,
 		onKeyDown,
 		...rest
-	} = props;
+	} = props.values === undefined ? props : byIndex(props);
 	/** ドラッグしているポインターの番号。ほかの指の操作は受けない。 */
 	const [owner, setOwner] = useState<number | null>(null);
 
@@ -522,4 +590,10 @@ export const Slider: Component<SliderProps> = (props) => {
 		},
 		children: [track, thumb],
 	});
+}
+
+/** 数値の範囲か、`values` の候補から1つを選ぶ。 */
+export const Slider = slider as {
+	<const T extends string | number>(props: SliderValuesProps<T>): VNode;
+	(props: SliderProps): VNode;
 };
