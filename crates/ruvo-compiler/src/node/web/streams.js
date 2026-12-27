@@ -12,6 +12,14 @@ function defer() {
 	return result;
 }
 
+/** 一度でも読んだか、取りやめたストリーム。 */
+const disturbed = new WeakSet();
+
+/** 内容の一部でも、既に取り出されているか。 */
+export function isDisturbed(stream) {
+	return disturbed.has(stream);
+}
+
 class ReadableStream {
 	/** たまった値、待っている読み手、`open`、`closed`、`errored` の状態。 */
 	#queue = [];
@@ -128,6 +136,8 @@ class ReadableStream {
 	}
 
 	#read() {
+		disturbed.add(this);
+
 		if (this.#state === "errored") {
 			return Promise.reject(this.#error);
 		}
@@ -152,6 +162,8 @@ class ReadableStream {
 	}
 
 	async #cancel(reason) {
+		disturbed.add(this);
+
 		if (this.#state === "errored") {
 			throw this.#error;
 		}
@@ -481,6 +493,15 @@ class TransformStream {
 			},
 			cancel: (reason) => transformer.cancel?.(reason),
 		}, { highWaterMark: 0 });
+		/** 変換する側の失敗を、読む側にも伝える。 */
+		const guard = async (work) => {
+			try {
+				await work();
+			} catch (error) {
+				output.error(error);
+				throw error;
+			}
+		};
 		const controller = {
 			enqueue: (value) => output.enqueue(value),
 			error: (error) => output.error(error),
@@ -491,7 +512,11 @@ class TransformStream {
 		};
 
 		this.writable = new WritableStream({
-			start: () => transformer.start?.(controller),
+			start() {
+				const started = transformer.start?.(controller);
+
+				return guard(() => started);
+			},
 			async write(value) {
 				// 読む側が求めるまで、次の値を作らない。
 				if (output.desiredSize < 0) {
@@ -500,19 +525,11 @@ class TransformStream {
 
 				wait.current = defer();
 
-				try {
-					if (transformer.transform) {
-						await transformer.transform(value, controller);
-					} else {
-						controller.enqueue(value);
-					}
-				} catch (error) {
-					output.error(error);
-					throw error;
-				}
+				await guard(() => (transformer.transform
+					? transformer.transform(value, controller) : controller.enqueue(value)));
 			},
 			async close() {
-				await transformer.flush?.(controller);
+				await guard(() => transformer.flush?.(controller));
 
 				try {
 					output.close();

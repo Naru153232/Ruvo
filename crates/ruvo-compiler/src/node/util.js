@@ -121,6 +121,15 @@ function format(...args) {
 	return [text, ...rest.map(plain)].join(" ");
 }
 
+/** ArrayBuffer と DataView の、範囲の中のバイトがすべて同じか。 */
+function sameBytes(a, b) {
+	const bytes = (value) => (ArrayBuffer.isView(value)
+		? new Uint8Array(value.buffer, value.byteOffset, value.byteLength) : new Uint8Array(value));
+	const other = bytes(b);
+
+	return a.byteLength === b.byteLength && bytes(a).every((byte, index) => byte === other[index]);
+}
+
 /** 中身まで同じかを調べる。 */
 function isDeepStrictEqual(a, b, pairs = []) {
 	if (Object.is(a, b)) {
@@ -158,6 +167,10 @@ function isDeepStrictEqual(a, b, pairs = []) {
 	if (a instanceof Set) {
 		return a.size === b.size
 			&& [...a].every((value) => b.has(value) || [...b].some((other) => same(value, other)));
+	}
+
+	if (types.isAnyArrayBuffer(a) || a instanceof DataView) {
+		return sameBytes(a, b);
 	}
 
 	const keys = Object.keys(a);
@@ -254,9 +267,11 @@ module.exports = {
 	types,
 	/** 使うときだけ読めるよう、Node.js と同じ名前で全体の値を返す。 */
 	get TextEncoder() {
+		require("ruvo-web:text");
 		return globalThis.TextEncoder;
 	},
 	get TextDecoder() {
+		require("ruvo-web:text");
 		return globalThis.TextDecoder;
 	},
 };

@@ -20,7 +20,7 @@ pub(crate) const MISSING: &str = "ruvo-node:missing";
 const FILES: &str = "ruvo-node:fs";
 
 /// id と埋め込んだソース。`ruvo-web:` は、ブラウザ標準の機能がないホストに同じ機能を足す。
-const SOURCES: [(&str, &str); 40] = [
+const SOURCES: [(&str, &str); 41] = [
 	(EMPTY, include_str!("node/empty.js")),
 	// 使わなくても、読み込み時に `fs.promises` の中身を取り出すライブラリがある。
 	(FILES, "exports.constants = {}; exports.promises = {};"),
@@ -38,6 +38,10 @@ const SOURCES: [(&str, &str); 40] = [
 		include_str!("node/string_decoder.js"),
 	),
 	("ruvo-node:assert", include_str!("node/assert.js")),
+	(
+		"ruvo-node:assert/strict",
+		"module.exports = require('ruvo-node:assert').strict;",
+	),
 	("ruvo-node:http", include_str!("node/http.js")),
 	("ruvo-node:https", include_str!("node/https.js")),
 	("ruvo-node:hashes", include_str!("node/hashes.js")),
@@ -135,7 +139,6 @@ pub(crate) fn provided(specifier: &str) -> Option<&'static str> {
 	let name = specifier.strip_prefix("node:").unwrap_or(specifier);
 	let name = match name {
 		"path/posix" | "path/win32" => "path",
-		"assert/strict" => "assert",
 		// 中で分けて使うための名前と、中身のない `fs`。
 		"hashes" | "small" | "missing" | "empty" | "fs" => return None,
 		other => other,

@@ -43,6 +43,15 @@ function clone(value, seen) {
 		return keep(new Type(buffer, value.byteOffset, length));
 	}
 
+	// Blob と File の中身は列挙されないので、それぞれの作り方で写す。
+	if (globalThis.File && value instanceof File) {
+		return keep(new File([value], value.name, { type: value.type, lastModified: value.lastModified }));
+	}
+
+	if (globalThis.Blob && value instanceof Blob) {
+		return keep(value.slice(0, value.size, value.type));
+	}
+
 	if (value instanceof Map) {
 		const copy = keep(new Map());
 
