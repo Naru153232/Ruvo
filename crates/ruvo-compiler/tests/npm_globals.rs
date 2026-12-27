@@ -166,6 +166,22 @@ fn app_code_imports_provided_builtins() {
 	);
 }
 
+/// `assert/strict` は、厳しく比べる側を別のモジュールとして読む。
+#[test]
+fn strict_assert_is_a_separate_module() {
+	let modules = build(&project(
+		USES_LIB,
+		&[(
+			"lib/index.js",
+			"module.exports = require(\"node:assert/strict\");\n",
+		)],
+	));
+
+	assert!(modules["ruvo-node:assert/strict"].contains(".strict"));
+	assert!(modules.contains_key("ruvo-node:assert"));
+	assert!(modules["node_modules/lib/index.js"].contains("ruvo-node:assert/strict"));
+}
+
 /// 用意した代わりどうしは、同じ名前のパッケージが入っていても、互いを直接読む。
 #[test]
 fn builtins_read_each_other_by_id() {

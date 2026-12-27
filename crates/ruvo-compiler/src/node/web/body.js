@@ -1,9 +1,9 @@
 // 通信で受け渡す内容。Blob、File、FormData、Headers、Request、Response を用意する。
 import "ruvo-web:events";
-import "ruvo-web:streams";
 import "ruvo-web:text";
 import "ruvo-web:url";
 import { install } from "ruvo-web:install";
+import { isDisturbed } from "ruvo-web:streams";
 
 const encoder = new TextEncoder();
 
@@ -372,22 +372,31 @@ class Body {
 	}
 
 	get body() {
-		this.#stream ??= this.#content.stream
-			?? (this.#content.bytes ? streamOf(this.#content.bytes) : null);
-		return this.#stream;
+		if (!this.#stream && this.#content.bytes) {
+			this.#stream = streamOf(this.#used ? new Uint8Array(0) : this.#content.bytes);
+
+			// 既に text() などで読んだ内容は、もう一度読ませない。
+			if (this.#used) {
+				this.#stream.getReader();
+			}
+		}
+
+		return this.#stream ?? this.#content.stream;
 	}
 
 	get bodyUsed() {
-		return this.#used;
+		const stream = this.#stream ?? this.#content.stream;
+
+		return this.#used || (stream !== null && isDisturbed(stream));
 	}
 
 	/** 一度だけ、最後まで読む。 */
 	async bytes() {
-		if (this.#used || this.#stream?.locked || this.#content.stream?.locked) {
+		const stream = this.#stream ?? this.#content.stream;
+
+		if (this.bodyUsed || stream?.locked) {
 			throw new TypeError("The body has already been used");
 		}
-
-		const stream = this.#stream ?? this.#content.stream;
 
 		if (!stream) {
 			this.#used = this.#content.bytes !== null;

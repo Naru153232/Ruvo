@@ -17,10 +17,27 @@ const FORBIDDEN = new Set([
 let running = 0;
 const waiting = [];
 
+/** 枠が空くまで待つ。待つ間に中止されたら、列から外してすぐに失敗させる。 */
+function turn(signal) {
+	return new Promise((resolve, reject) => {
+		const abort = () => {
+			waiting.splice(waiting.indexOf(start), 1);
+			reject(signal.reason);
+		};
+		const start = () => {
+			signal.removeEventListener("abort", abort);
+			resolve();
+		};
+
+		waiting.push(start);
+		signal.addEventListener("abort", abort, { once: true });
+	});
+}
+
 /** 送信中の数を抑え、空くまで待つ。 */
-async function limited(work) {
+async function limited(work, signal) {
 	if (running >= PARALLEL) {
-		await new Promise((resolve) => waiting.push(resolve));
+		await turn(signal);
 	} else {
 		running++;
 	}
@@ -182,7 +199,7 @@ async function fetch(input, init) {
 		return readData(request.url);
 	}
 
-	return limited(() => exchange(request));
+	return limited(() => exchange(request), request.signal);
 }
 
 install({ fetch });
