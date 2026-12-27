@@ -20,7 +20,8 @@ function normalize(path) {
 
 	var joined = (absolute ? "/" : "") + parts.join("/");
 
-	return joined || ".";
+	// 末尾の区切りは残す。
+	return joined ? joined + (joined !== "/" && /[^/]\/$/.test(path) ? "/" : "") : ".";
 }
 
 // 部分をつないで整える。
@@ -38,14 +39,14 @@ function resolve() {
 		}
 	}
 
-	return normalize(result.charAt(0) === "/" ? result : "/" + result);
+	return normalize(result.charAt(0) === "/" ? result : "/" + result).replace(/(.)\/$/, "$1");
 }
 
 // 最後の区切りより前を返す。
 function dirname(path) {
 	var index = path.replace(/\/+$/, "").lastIndexOf("/");
 
-	return index < 0 ? "." : path.slice(0, index) || "/";
+	return index < 0 ? (path.charAt(0) === "/" ? "/" : ".") : path.slice(0, index) || "/";
 }
 
 // 最後の名前を返す。末尾が suffix なら取り除く。
@@ -60,7 +61,7 @@ function extname(path) {
 	var name = basename(path);
 	var index = name.lastIndexOf(".");
 
-	return index > 0 ? name.slice(index) : "";
+	return index > 0 && name !== ".." ? name.slice(index) : "";
 }
 
 // from から to への相対パスを返す。
@@ -78,6 +79,30 @@ function relative(from, to) {
 	}).concat(b.slice(same)).join("/");
 }
 
+// 名前と場所に分ける。
+function parse(path) {
+	var base = basename(path);
+	var ext = extname(path);
+	var root = path.charAt(0) === "/" ? "/" : "";
+	var dir = dirname(path);
+
+	return {
+		root: root,
+		dir: dir === "." && !/^\.\//.test(path) ? "" : dir,
+		base: base,
+		ext: ext,
+		name: ext ? base.slice(0, -ext.length) : base,
+	};
+}
+
+// 分けた部分をつなぐ。
+function format(parts) {
+	var dir = parts.dir || parts.root || "";
+	var base = parts.base || (parts.name || "") + (parts.ext || "");
+
+	return dir ? (dir === parts.root ? dir + base : dir + "/" + base) : base;
+}
+
 module.exports = {
 	sep: "/",
 	delimiter: ":",
@@ -88,8 +113,11 @@ module.exports = {
 	basename: basename,
 	extname: extname,
 	relative: relative,
+	parse: parse,
+	format: format,
 	isAbsolute: function (path) {
 		return path.charAt(0) === "/";
 	},
 };
 module.exports.posix = module.exports;
+module.exports.win32 = module.exports;

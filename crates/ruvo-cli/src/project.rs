@@ -449,6 +449,10 @@ fn write_sdk(root: &Path, relative: &str) -> Result<()> {
 		stage.join("env.d.ts"),
 		include_str!("../../../packages/ruvo/src/env.d.ts"),
 	)?;
+	fs::write(
+		stage.join("web.d.ts"),
+		include_str!("../../../packages/ruvo/src/web.d.ts"),
+	)?;
 
 	// `ruvo/clock` は exports で選ぶので、paths で読む以前の構成には同じ名前で置く。
 	fs::write(

@@ -15,6 +15,10 @@ serde_json.workspace = true
 cssparser = { version = "0.38", default-features = false }
 unicode-segmentation = "1"
 
+# ブラウザは自身の乱数を使う。
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+getrandom = "0.4"
+
 [dev-dependencies]
 ruvo-storage = { workspace = true, features = ["settings", "files"] }
 ruvo-js-quickjs.workspace = true

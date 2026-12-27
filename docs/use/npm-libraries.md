@@ -15,14 +15,52 @@ ES モジュールと CommonJS の両方を読み込みます。
 ## Node.js とブラウザ向けのパッケージ
 
 - `package.json` の `browser` (入口、ファイルの置き換え、`false`) と `exports` の `browser` 条件を使い、Node.js の機能を使わない版を選びます。
-- npm パッケージが読む `events`、`path`、`util` は、よく使う範囲を Ruvo が用意します。`util` は `inherits`、`deprecate`、`promisify`、`format` です。
-- `fs`、`net`、`crypto`、`stream`、`buffer` などは空のモジュールになります。読み込みは通りますが、その機能を使う処理は実行時に失敗します。同じ名前の npm パッケージ (`buffer` など) を入れると、そちらを使います。
-- アプリ自身のコードからは、Node.js の組み込みモジュールを import できません。
-- `window`、`document` はありません。DOM を操作するライブラリと、Node.js のネイティブアドオン (`.node`) は動きません。
+- 次の Node.js のモジュールは、よく使う範囲を Ruvo が用意します。`node:` を付けた名前でも読めます。npm パッケージでは、同じ名前のパッケージ (`buffer` など) が入っていれば、そちらを使います。
 
-## 読み込めても実行時に失敗するもの
+| モジュール | 使える範囲 |
+|---|---|
+| `buffer`、`string_decoder` | `Buffer` と文字コードの変換 |
+| `stream`、`stream/promises`、`stream/web` | `Readable`、`Writable`、`Duplex`、`Transform`、`pipeline` |
+| `crypto` | 要約 (MD5、SHA-1、SHA-2)、HMAC、PBKDF2、乱数、`randomUUID`、`timingSafeEqual` |
+| `events`、`util`、`assert`、`path`、`url`、`querystring` | よく使う関数とクラス。`path` は `/` 区切りだけ |
+| `http`、`https` | 送信だけ。`https` の宛先につなぐ |
+| `process`、`os`、`timers`、`perf_hooks`、`async_hooks` など | 値を読む処理と、非同期の予約 |
 
-iOS、Android、macOS、Windows、Linux の JavaScript エンジンには、ブラウザの `fetch`、`XMLHttpRequest`、`crypto`、`URL`、`TextEncoder` がありません。これらを呼ぶ処理 (axios の通信、`uuid` の `v4` など) は失敗します。通信は `ruvo/network` を使います。
+- `Buffer`、`process`、`global`、`setImmediate` は、npm パッケージの中でそのまま使えます。
+- アプリ自身のコードでも、上の表のモジュールを import できます。型が必要なら `@types/node` を入れます。
+- `package.json` の `imports` (`#` で始まる名前)、`import.meta.url`、`try` の中の `require` に対応します。
+- `fs`、`net`、`child_process`、`zlib` などは空のモジュールになります。読み込みは通りますが、その機能を使う処理は実行時に失敗します。
+
+## ブラウザ標準の機能
+
+iOS、Android、macOS、Windows、Linux でも、次の機能をブラウザと同じ名前で使えます。npm パッケージからも、アプリのコードからも使えます。追加の設定はありません。
+
+- 通信: `fetch`、`Headers`、`Request`、`Response`、`FormData`、`Blob`、`File`、`XMLHttpRequest`、`WebSocket`
+- 宛先と文字: `URL`、`URLSearchParams`、`TextEncoder`、`TextDecoder`、`atob`、`btoa`
+- 乱数と要約: `crypto.getRandomValues()`、`crypto.randomUUID()`、`crypto.subtle` の要約、HMAC、PBKDF2、HKDF
+- 中止とイベント: `AbortController`、`AbortSignal`、`Event`、`EventTarget`、`DOMException`
+- そのほか: `ReadableStream`、`WritableStream`、`TransformStream`、`structuredClone`、`MessageChannel`
+
+```ts
+const response = await fetch("https://example.com/items", {
+	method: "POST",
+	headers: { "content-type": "application/json" },
+	body: JSON.stringify({ name: "sample" }),
+});
+const items = await response.json();
+```
+
+axios、ky、GraphQL のクライアント、Supabase、`uuid`、`nanoid`、`jose`、`jsonwebtoken` (HMAC の署名) などが、この仕組みで動きます。使うファイルがある機能だけをアプリに入れるので、使わないアプリの大きさは変わりません。ブラウザでは、ブラウザ自身の機能を使います。
+
+## 制限
+
+- `window` と `document` はありません。DOM を操作するライブラリは動きません。
+- Node.js のネイティブアドオン (`.node`)、ファイルの操作、別のプロセスの実行、サーバーとしての待ち受けを使うライブラリは動きません。
+- 実行時に組み立てた名前の `require()` と `import()` は、呼んだ時点で失敗します。
+- `fetch` と `XMLHttpRequest` の宛先は `https://` だけです。送信と応答の本文は、それぞれ 8 MiB までです。`fetch` は応答を最後まで受け取ってから返し、逐次の受信はしません。Cookie は送らず、`Set-Cookie` は読めません。
+- `WebSocket` は `wss://` の宛先と文字列だけを扱います。バイナリとサブプロトコルは使えません。
+- `crypto.subtle` の AES、RSA、楕円曲線の処理と、Node.js の `crypto` の暗号化、公開鍵の署名には対応しません。
+- `Intl` は Android、Windows、Linux にはありません。`Intl` を使う日付や数値の書式は、そのライブラリの別の書式を使います。
 
 ## アプリに入れない部分
 

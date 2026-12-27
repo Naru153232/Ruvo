@@ -2,7 +2,6 @@
 //!
 //! 依頼と結果には秘密が含まれることがあるので、記録しない。
 
-#[cfg(any(feature = "picker", feature = "clipboard"))]
 use base64::{Engine, prelude::BASE64_STANDARD};
 use jni::errors::{Result as JniResult, ThrowRuntimeExAndDefault};
 #[cfg(feature = "websocket")]
@@ -11,9 +10,9 @@ use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 use ruvo_platform::{
-	DeviceError, FILE_BYTES, HTTP_HEADER_BYTES, HTTP_IMAGE_BYTES, HTTP_RESPONSE_BYTES,
-	HttpResponse, NATIVE_REPLY_BYTES, PickKind, PickedFile, SECRET_VALUE_BYTES, SecretOp,
-	ServiceReply, ServiceRequest, ServiceSupport,
+	DeviceError, FILE_BYTES, HTTP_HEADER_BYTES, HTTP_IMAGE_BYTES, HTTP_RAW_BYTES, HttpResponse,
+	NATIVE_REPLY_BYTES, PickKind, PickedFile, SECRET_VALUE_BYTES, SecretOp, ServiceReply,
+	ServiceRequest, ServiceSupport,
 };
 use serde_json::{Value, json};
 
@@ -101,7 +100,8 @@ fn encode(request: ServiceRequest, scope: &str) -> (i32, Value) {
 				"method": request.method,
 				"url": request.url,
 				"headers": request.headers,
-				"body": request.body,
+				"body": request.body.map(|body| BASE64_STANDARD.encode(body)),
+				"raw": request.raw,
 				"image": request.binary,
 			}),
 		),
@@ -321,7 +321,7 @@ fn reply(
 			};
 			let status = u16::try_from(status).unwrap_or(0);
 
-			bytes(env, body, HTTP_RESPONSE_BYTES)?.and_then(|body| {
+			bytes(env, body, HTTP_RAW_BYTES)?.and_then(|body| {
 				HttpResponse::new(status, headers(&head)?, body.unwrap_or_default())
 					.map(ServiceReply::Http)
 			})

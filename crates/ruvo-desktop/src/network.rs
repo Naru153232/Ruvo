@@ -9,9 +9,7 @@
 
 use std::time::Duration;
 
-use ruvo_platform::{
-	DeviceError, HTTP_IMAGE_BYTES, HTTP_RESPONSE_BYTES, HttpRequest, HttpResponse, ServiceReply,
-};
+use ruvo_platform::{DeviceError, HttpRequest, HttpResponse, ServiceReply};
 use ureq::tls::{RootCerts, TlsConfig};
 
 use crate::native::{Outcome, deliver};
@@ -41,7 +39,7 @@ fn failure(error: ureq::Error) -> DeviceError {
 ///
 /// 本文を持てるメソッドで本文を省くと、ureq は長さのない chunked で送り、411 で断るサーバーが
 /// ある。fetch と同じく `content-length: 0` になるように、空の本文を渡す。
-fn sent_body(method: &str, body: Option<String>) -> Option<String> {
+fn sent_body(method: &str, body: Option<Vec<u8>>) -> Option<Vec<u8>> {
 	match method {
 		"POST" | "PUT" | "PATCH" => Some(body.unwrap_or_default()),
 		_ => body,
@@ -70,6 +68,7 @@ fn run(request: HttpRequest) -> Result<ServiceReply, DeviceError> {
 		builder = builder.header(name, value);
 	}
 
+	let limit = request.response_limit();
 	let mut response = match sent_body(&request.method, request.body) {
 		Some(body) => agent.run(builder.body(body).map_err(|_| DeviceError::Invalid)?),
 		None => agent.run(builder.body(()).map_err(|_| DeviceError::Invalid)?),
@@ -81,11 +80,6 @@ fn run(request: HttpRequest) -> Result<ServiceReply, DeviceError> {
 		.iter()
 		.filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_owned())))
 		.collect();
-	let limit = if request.binary {
-		HTTP_IMAGE_BYTES
-	} else {
-		HTTP_RESPONSE_BYTES
-	};
 	let body = response
 		.body_mut()
 		.with_config()

@@ -14,5 +14,5 @@
 		"types": ["node"]
 	},
 	"include": ["src", "test"],
-	"exclude": ["src/clock-app.d.ts"]
+	"exclude": ["src/clock-app.d.ts", "src/web.d.ts"]
 }

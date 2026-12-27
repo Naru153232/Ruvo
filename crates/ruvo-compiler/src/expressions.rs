@@ -8,19 +8,23 @@ use oxc::ast::ast::{
 };
 use oxc::ast::builder::AstBuilder;
 use oxc::ast_visit::{VisitMut, walk_mut};
-use oxc::span::Span;
+use oxc::span::{GetSpan, Span};
 use oxc::syntax::scope::ScopeFlags;
 
 use crate::{PublicEnv, css_modules::is_css_module, resolve::is_css};
 
 const LOADER: &str = "__importAsync";
 
+/// パッケージのコードで `import.meta` の代わりに読む値の名前。
+pub(crate) const META: &str = "__ruvoMeta";
+
 /// 静的な import と同じ解決処理を使い、変換後のソースマップに元の範囲を残す。
 pub(crate) fn rewrite<'a>(
 	allocator: &'a Allocator,
 	program: &mut Program<'a>,
 	env: Option<&PublicEnv>,
-	mut resolve: impl FnMut(&mut StringLiteral<'a>) -> Option<String>,
+	is_package: bool,
+	mut resolve: impl FnMut(&mut StringLiteral<'a>, bool) -> Option<String>,
 ) -> Rewritten {
 	let mut visitor = Expressions {
 		builder: AstBuilder::new(allocator),
@@ -32,7 +36,14 @@ pub(crate) fn rewrite<'a>(
 		env,
 		allocator,
 		uses_public_env: false,
+		is_package,
+		uses_meta: false,
 	};
+
+	// パッケージの `#!` はコマンドとして使うための行なので、取り除いて読む。
+	if is_package {
+		program.hashbang = None;
+	}
 
 	// 先頭の `#!` は関数の本体に入れると構文エラーになる。
 	if let Some(hashbang) = &program.hashbang {
@@ -56,6 +67,7 @@ pub(crate) fn rewrite<'a>(
 	Rewritten {
 		found: visitor.found,
 		uses_public_env: visitor.uses_public_env,
+		uses_meta: visitor.uses_meta,
 	}
 }
 
@@ -64,11 +76,13 @@ pub(crate) struct Rewritten {
 	/// 使えない式の位置と理由。
 	pub found: Vec<(usize, String)>,
 	pub uses_public_env: bool,
+	/// パッケージの `import.meta` を [`META`] に置き換えた。
+	pub uses_meta: bool,
 }
 
 struct Expressions<'a, 'b> {
 	builder: AstBuilder<'a>,
-	resolve: &'b mut dyn FnMut(&mut StringLiteral<'a>) -> Option<String>,
+	resolve: &'b mut dyn FnMut(&mut StringLiteral<'a>, bool) -> Option<String>,
 	found: Vec<(usize, String)>,
 	depth: usize,
 	lazy: bool,
@@ -77,6 +91,8 @@ struct Expressions<'a, 'b> {
 	env: Option<&'b PublicEnv>,
 	allocator: &'a Allocator,
 	uses_public_env: bool,
+	is_package: bool,
+	uses_meta: bool,
 }
 
 impl<'a> Expressions<'a, '_> {
@@ -130,11 +146,30 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 			return;
 		}
 
+		if self.is_package
+			&& let Expression::ImportMeta(meta) = expression
+		{
+			self.uses_meta = true;
+			*expression = Expression::new_identifier(meta.span, META, &self.builder);
+			return;
+		}
+
 		let Expression::ImportExpression(import) = expression else {
 			return walk_mut::walk_expression(self, expression);
 		};
 		let span = import.span;
 		let offset = span.start as usize;
+
+		// パッケージが実行時に選ぶ部品は同梱できない。使った時点で失敗する Promise にする。
+		if self.is_package && !matches!(import.source, Expression::StringLiteral(_)) {
+			import.source = Expression::new_string_literal(
+				import.source.span(),
+				crate::builtins::MISSING,
+				None,
+				&self.builder,
+			);
+			import.options = None;
+		}
 
 		if import.options.is_some() || import.phase.is_some() {
 			self.found.push((
@@ -151,7 +186,7 @@ impl<'a> VisitMut<'a> for Expressions<'a, '_> {
 			));
 			return;
 		};
-		let Some(target) = (self.resolve)(literal) else {
+		let Some(target) = (self.resolve)(literal, self.is_package) else {
 			return;
 		};
 

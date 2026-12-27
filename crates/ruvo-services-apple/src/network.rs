@@ -21,9 +21,7 @@ use objc2_foundation::{
 	NSURLSessionDataDelegate, NSURLSessionDataTask, NSURLSessionDelegate,
 	NSURLSessionResponseDisposition as Disposition, NSURLSessionTask, NSURLSessionTaskDelegate,
 };
-use ruvo_platform::{
-	DeviceError, HTTP_IMAGE_BYTES, HTTP_RESPONSE_BYTES, HttpRequest, HttpResponse, ServiceReply,
-};
+use ruvo_platform::{DeviceError, HttpRequest, HttpResponse, ServiceReply};
 
 use crate::{Reply, Stop, post};
 
@@ -38,6 +36,8 @@ struct Transfer {
 	body: Vec<u8>,
 	/// 画像の取得。
 	binary: bool,
+	/// 本文の上限。
+	limit: usize,
 	/// 途中で打ち切った理由。
 	failed: Option<DeviceError>,
 }
@@ -150,6 +150,7 @@ unsafe impl Sync for Delegate {}
 /// 通信を始め、止める手続きを返す。
 pub fn start(id: u64, request: &HttpRequest) -> Result<Stop, DeviceError> {
 	let binary = request.binary;
+	let limit = request.response_limit();
 	let request = build(request)?;
 	let task = session().dataTaskWithRequest(&request);
 	let transfer = Transfer {
@@ -158,6 +159,7 @@ pub fn start(id: u64, request: &HttpRequest) -> Result<Stop, DeviceError> {
 		headers: Vec::new(),
 		body: Vec::new(),
 		binary,
+		limit,
 		failed: None,
 	};
 
@@ -187,7 +189,7 @@ fn build(request: &HttpRequest) -> Result<Retained<NSMutableURLRequest>, DeviceE
 	}
 
 	if let Some(body) = &request.body {
-		result.setHTTPBody(Some(&NSData::with_bytes(body.as_bytes())));
+		result.setHTTPBody(Some(&NSData::with_bytes(body)));
 	}
 
 	Ok(result)
@@ -247,13 +249,7 @@ fn read_head(transfer: &mut Transfer, response: &NSURLResponse) {
 
 /// 上限に収まる間だけ本文に足す。超えたら、受け取った分も捨てる。
 fn append(transfer: &mut Transfer, data: &NSData) -> bool {
-	let limit = if transfer.binary {
-		HTTP_IMAGE_BYTES
-	} else {
-		HTTP_RESPONSE_BYTES
-	};
-
-	if transfer.failed.is_some() || transfer.body.len() + data.length() > limit {
+	if transfer.failed.is_some() || transfer.body.len() + data.length() > transfer.limit {
 		transfer.body = Vec::new();
 		transfer.failed = Some(DeviceError::TooLarge);
 		return false;

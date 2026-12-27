@@ -85,11 +85,42 @@ pub fn start(js: &mut impl JsEngine) -> Result<(), ScriptError> {
 	);
 
 	js.eval("ruvo:bootstrap", runtime)?;
+	prepare(js)
+}
+
+/// 土台を評価した後に、端末から渡す値を送る。配布版の起動でも呼ぶ。
+pub(crate) fn prepare(js: &mut impl JsEngine) -> Result<(), ScriptError> {
+	send_entropy(js)?;
 	send_messages(js)
 }
 
-/// 共通の JS が出す文を、端末の言語で渡す。配布版の起動でも呼ぶ。
-pub(crate) fn send_messages(js: &mut impl JsEngine) -> Result<(), ScriptError> {
+/// 乱数の元を OS から渡す。得られない環境では、乱数を使う処理だけが失敗する。
+#[cfg(not(target_arch = "wasm32"))]
+fn send_entropy(js: &mut impl JsEngine) -> Result<(), ScriptError> {
+	let mut bytes = [0_u8; 32];
+
+	if getrandom::fill(&mut bytes).is_err() {
+		return Ok(());
+	}
+
+	let words: Vec<u32> = bytes
+		.as_chunks()
+		.0
+		.iter()
+		.map(|part| u32::from_le_bytes(*part))
+		.collect();
+
+	js.call("entropy", &json!(words).to_string()).map(drop)
+}
+
+/// ブラウザでは、部品がブラウザ自身の `crypto` を使う。
+#[cfg(target_arch = "wasm32")]
+fn send_entropy(_js: &mut impl JsEngine) -> Result<(), ScriptError> {
+	Ok(())
+}
+
+/// 共通の JS が出す文を、端末の言語で渡す。
+fn send_messages(js: &mut impl JsEngine) -> Result<(), ScriptError> {
 	let messages: serde_json::Map<String, Value> = message::MESSAGES
 		.iter()
 		.filter(|entry| entry.0.starts_with("js."))

@@ -1,5 +1,5 @@
 /**
- * Node.js 向けの npm パッケージの読み込みと検査の表示を、合成したプロジェクトで確かめる。
+ * Node.js 向けの npm パッケージの読み込み、標準の機能の型と検査の表示を、合成したプロジェクトで確かめる。
  * パッケージは npm から取得しない。
  *
  * 使い方: node scripts/verify-npm-libraries.ts [ruvo の実行ファイル]
@@ -48,6 +48,23 @@ try {
 	assert.match(checked.stderr, /Check this package: plain 1\.0\.0/);
 	assert.match(checked.stderr, /example\.com/);
 	assert.match(checked.stderr, /postinstall/);
+
+	// 足りない標準の機能を、使うモジュールの前に足すかを、型検査と変換で確かめる。
+	write(
+		"src/App.tsx",
+		'import { createHash } from "node:crypto";\nimport { Text } from "ruvo";\n\n' +
+			"export default function App() {\n" +
+			'\tvoid fetch("https://example.com/a").catch(() => undefined);\n' +
+			'\treturn <Text>{createHash("sha256").update(btoa("a")).digest("hex")}</Text>;\n}\n',
+	);
+	write(
+		"src/node.d.ts",
+		'declare module "node:crypto" {\n\texport function createHash(name: string): ' +
+			"{ update(data: string): { digest(encoding: string): string } };\n}\n",
+	);
+	const standard = spawnSync(cli, ["check"], { cwd: project, encoding: "utf8" });
+
+	assert.equal(standard.status, 0, standard.stdout + standard.stderr);
 	console.log("npm libraries: OK");
 } finally {
 	rmSync(scratch, { recursive: true, force: true });

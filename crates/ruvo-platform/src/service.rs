@@ -16,6 +16,8 @@ pub const HTTP_HEADER_BYTES: usize = 16 * 1024;
 pub const HTTP_HEADERS: usize = 64;
 pub const HTTP_REQUEST_BYTES: usize = 1024 * 1024;
 pub const HTTP_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+/// `fetch` がバイト列のまま扱う本文の上限。送信と応答のどちらにも使う。
+pub const HTTP_RAW_BYTES: usize = 8 * 1024 * 1024;
 /// `Image` が取得する https の画像一件の上限。同梱する素材と同じ値。
 pub const HTTP_IMAGE_BYTES: usize = 8 * 1024 * 1024;
 /// 機密情報一件の上限。鍵やトークンを想定し、大きなデータの保存には使わない。
@@ -92,7 +94,9 @@ pub struct HttpRequest {
 	pub method: String,
 	pub url: String,
 	pub headers: Vec<(String, String)>,
-	pub body: Option<String>,
+	pub body: Option<Vec<u8>>,
+	/// `fetch` の依頼。UTF-8 でない本文と転送の応答も、そのまま返す。転送はたどらない。
+	pub raw: bool,
 	/// `Image` のための取得。結果は [`ServiceReply::Image`] で返し、https の転送はたどる。
 	pub binary: bool,
 }
@@ -105,7 +109,19 @@ impl HttpRequest {
 			url,
 			headers: Vec::new(),
 			body: None,
+			raw: false,
 			binary: true,
+		}
+	}
+
+	/// 応答の本文として受け取る上限。ホストは、超えた分を読まずに打ち切る。
+	pub fn response_limit(&self) -> usize {
+		if self.binary {
+			HTTP_IMAGE_BYTES
+		} else if self.raw {
+			HTTP_RAW_BYTES
+		} else {
+			HTTP_RESPONSE_BYTES
 		}
 	}
 }
@@ -114,7 +130,7 @@ impl HttpRequest {
 pub struct HttpResponse {
 	pub status: u16,
 	pub headers: Vec<(String, String)>,
-	pub body: String,
+	pub body: Vec<u8>,
 }
 
 /// OS の鍵の保管場所に対する操作。
@@ -245,26 +261,28 @@ impl HttpRequest {
 	/// 行の区切りの混入や、同じヘッダーの重複を OS に渡す前に拒否する。
 	fn validate(&self) -> Result<(), DeviceError> {
 		let size: usize = self.headers.iter().map(|(k, v)| k.len() + v.len()).sum();
+		let limit = if self.raw {
+			HTTP_RAW_BYTES
+		} else {
+			HTTP_REQUEST_BYTES
+		};
 
 		if self.url.len() > HTTP_URL_BYTES
 			|| self.headers.len() > HTTP_HEADERS
 			|| size > HTTP_HEADER_BYTES
-			|| self
-				.body
-				.as_ref()
-				.is_some_and(|b| b.len() > HTTP_REQUEST_BYTES)
+			|| self.body.as_ref().is_some_and(|b| b.len() > limit)
 		{
 			return Err(DeviceError::TooLarge);
 		}
 
 		let bodiless = matches!(self.method.as_str(), "GET" | "HEAD");
 
-		if !matches!(
+		let known = matches!(
 			self.method.as_str(),
 			"GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"
-		) || (bodiless && self.body.is_some())
-			|| !Self::valid_url(&self.url)
-		{
+		) || (self.raw && self.method == "OPTIONS");
+
+		if !known || (bodiless && self.body.is_some()) || !Self::valid_url(&self.url) {
 			return Err(DeviceError::Invalid);
 		}
 
@@ -325,17 +343,18 @@ impl ServiceReply {
 
 impl HttpResponse {
 	/// ホストの値を検査し、画面側で使わない cookie を取り除く。
+	///
+	/// 転送の応答と本文の文字は、依頼の種類を知る Engine が確かめる。
 	pub fn new(
 		status: u16,
 		headers: impl IntoIterator<Item = (String, String)>,
 		body: Vec<u8>,
 	) -> Result<Self, DeviceError> {
-		// 転送は認証用のヘッダーを別の宛先に渡しうるため、たどらずに失敗とする。
-		if !(200..=599).contains(&status) || matches!(status, 301 | 302 | 303 | 307 | 308) {
+		if !(200..=599).contains(&status) {
 			return Err(DeviceError::Io);
 		}
 
-		if body.len() > HTTP_RESPONSE_BYTES {
+		if body.len() > HTTP_RAW_BYTES {
 			return Err(DeviceError::TooLarge);
 		}
 
@@ -364,17 +383,31 @@ impl HttpResponse {
 			}
 		}
 
-		let mut body = String::from_utf8(body).map_err(|_| DeviceError::Corrupt)?;
-
-		if body.starts_with('\u{feff}') {
-			body.replace_range(..'\u{feff}'.len_utf8(), "");
-		}
-
 		Ok(Self {
 			status,
 			headers: kept,
 			body,
 		})
+	}
+
+	/// `ruvo/network` に返す本文。転送の応答、大きすぎる本文と UTF-8 でない本文は失敗とする。
+	pub fn into_text(self) -> Result<String, DeviceError> {
+		// 転送は認証用のヘッダーを別の宛先に渡しうるため、たどらずに失敗とする。
+		if matches!(self.status, 301 | 302 | 303 | 307 | 308) {
+			return Err(DeviceError::Io);
+		}
+
+		if self.body.len() > HTTP_RESPONSE_BYTES {
+			return Err(DeviceError::TooLarge);
+		}
+
+		let mut body = String::from_utf8(self.body).map_err(|_| DeviceError::Corrupt)?;
+
+		if body.starts_with('\u{feff}') {
+			body.replace_range(..'\u{feff}'.len_utf8(), "");
+		}
+
+		Ok(body)
 	}
 }
 

@@ -7,7 +7,9 @@
 use std::collections::HashSet;
 
 use oxc::allocator::{Allocator, TakeIn, Vec as ArenaVec};
-use oxc::ast::ast::{Argument, CallExpression, Expression, Program, Statement, StringLiteral};
+use oxc::ast::ast::{
+	Argument, CallExpression, Expression, Program, Statement, StringLiteral, TryStatement,
+};
 use oxc::ast::builder::AstBuilder;
 use oxc::ast_visit::{Visit, VisitMut, walk, walk_mut};
 use oxc::semantic::Scoping;
@@ -28,7 +30,7 @@ const REQUIRE_DEFAULT: &str = "__ruvoRequireDefault";
 const HEAD: &str = concat!(
 	"const __cjs = { exports: {} };",
 	"__export({ \"default\": () => { const e = __cjs.exports; ",
-	"return e && e.__esModule ? e.default : e; }, ",
+	"return e && e.__esModule && \"default\" in e ? e.default : e; }, ",
 	"\"module.exports\": () => __cjs.exports });",
 	"(function (module, exports, require, __ruvoRequire, __ruvoRequireDefault) {"
 );
@@ -41,6 +43,11 @@ const TAIL: &str = concat!(
 	// 同じ依存先には同じ値を返すので、ファイルをまたいで覚えておく。
 	"const cache = globalThis.__ruvoInterop || (globalThis.__ruvoInterop = new WeakMap()); ",
 	"if (cache.has(m)) { return cache.get(m); } ",
+	// default だけを公開する ES モジュールは、CommonJS 版の `module.exports` と同じ値にする。
+	"const only = Object.keys(m).join() === \"default\" ? m.default : null; ",
+	"if (typeof only === \"function\" && Object.isExtensible(only)) { ",
+	"if (!(\"default\" in only)) { Object.defineProperty(only, \"default\", { value: only, configurable: true, writable: true }); } ",
+	"cache.set(m, only); return only; } ",
 	"const copy = { __esModule: true }; ",
 	"for (const key of Object.keys(m)) { ",
 	"Object.defineProperty(copy, key, { enumerable: true, get: () => m[key] }); } ",
@@ -109,13 +116,14 @@ pub(crate) fn rewrite<'a>(
 	allocator: &'a Allocator,
 	program: &mut Program<'a>,
 	calls: &HashSet<u32>,
-	mut resolve: impl FnMut(&mut StringLiteral<'a>) -> Option<String>,
+	mut resolve: impl FnMut(&mut StringLiteral<'a>, bool) -> Option<String>,
 ) -> Vec<(usize, &'static str)> {
 	let mut visitor = Requires {
 		builder: AstBuilder::new(allocator),
 		resolve: &mut resolve,
 		calls,
 		found: Vec::new(),
+		is_guarded: false,
 	};
 
 	visitor.visit_program(program);
@@ -124,12 +132,30 @@ pub(crate) fn rewrite<'a>(
 
 struct Requires<'a, 'b> {
 	builder: AstBuilder<'a>,
-	resolve: &'b mut dyn FnMut(&mut StringLiteral<'a>) -> Option<String>,
+	resolve: &'b mut dyn FnMut(&mut StringLiteral<'a>, bool) -> Option<String>,
 	calls: &'b HashSet<u32>,
 	found: Vec<(usize, &'static str)>,
+	/// 失敗を受け止める `try` の中か。
+	is_guarded: bool,
 }
 
 impl<'a> VisitMut<'a> for Requires<'a, '_> {
+	/// `try` の中の `require` は、なくてもよい部品を読むためのものとして扱う。
+	fn visit_try_statement(&mut self, statement: &mut TryStatement<'a>) {
+		let before = std::mem::replace(&mut self.is_guarded, statement.handler.is_some());
+
+		self.visit_block_statement(&mut statement.block);
+		self.is_guarded = before;
+
+		if let Some(handler) = &mut statement.handler {
+			self.visit_catch_clause(handler);
+		}
+
+		if let Some(finalizer) = &mut statement.finalizer {
+			self.visit_block_statement(finalizer);
+		}
+	}
+
 	/// 引数の中の `require` を先に処理してから、この式が対象かを調べる。
 	fn visit_expression(&mut self, expression: &mut Expression<'a>) {
 		walk_mut::walk_expression(self, expression);
@@ -153,7 +179,7 @@ impl<'a> VisitMut<'a> for Requires<'a, '_> {
 		let Some(Argument::StringLiteral(literal)) = call.arguments.first_mut() else {
 			return;
 		};
-		let Some(target) = (self.resolve)(literal) else {
+		let Some(target) = (self.resolve)(literal, self.is_guarded) else {
 			return;
 		};
 

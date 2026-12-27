@@ -62,6 +62,34 @@ test("Node.js の型がないアプリで performance と公開設定を使え�
 	typecheck("App.tsx", source, { module: "preserve", moduleResolution: "bundler", types: [], paths });
 });
 
+/** ブラウザ標準の機能を使うソース。 */
+const web = `import { state } from "ruvo";
+
+export const value = state("");
+
+export async function load(): Promise<void> {
+	const controller = new AbortController();
+	const url = new URL("/a", "https://example.com");
+	const response = await fetch(url, {
+		method: "POST", headers: { "x-a": btoa("a") }, body: new TextEncoder().encode("a"), signal: controller.signal,
+	});
+	const size: number = (await response.arrayBuffer()).byteLength;
+	const id: string = crypto.randomUUID();
+
+	value.value = response.ok ? \`\${size}\${id}\${response.headers.get("x-b") ?? ""}\` : structuredClone(url.href);
+}
+`;
+
+test("ブラウザ標準の機能を、DOM の型がなくても、あっても使える", () => {
+	const paths = { ruvo: [join(sdk, "src/index.ts")], "ruvo/*": [join(sdk, "src/*.ts")] };
+	const options = { module: "preserve", moduleResolution: "bundler", types: [], paths };
+
+	typecheck("main.ts", web, options);
+	typecheck("main.ts", web, { ...options, lib: ["es2022", "dom", "dom.iterable"], skipLibCheck: true });
+	typecheck("main.ts", web, { ...options, types: ["node"], skipLibCheck: true });
+	typecheck("main.ts", web, { module: "nodenext", types: ["node"] });
+});
+
 test("Node.js の型と一緒に読み込んでも競合しない", () => {
 	const source = `import { state } from "ruvo";
 

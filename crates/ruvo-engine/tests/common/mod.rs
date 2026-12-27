@@ -34,6 +34,8 @@ pub struct Record {
 	pub cancelled_notifications: Vec<u64>,
 	/// 後から結果を返す依頼の番号と、中止された番号。中身は残さない。
 	pub services: Vec<u64>,
+	/// `fetch` の依頼。秘密の値を含まない架空の内容だけを使う。
+	pub fetches: Vec<ruvo_platform::HttpRequest>,
 	/// 実際に通信せず画像の取得を受け付ける。
 	pub network: bool,
 	/// 通信中のスレッドが止まらず、必ず完了を通知するホストを模擬する。
@@ -184,9 +186,18 @@ impl Platform for TestPlatform {
 			..ServiceSupport::default()
 		}
 	}
-	/// 完了は試験側が決める。依頼の中身は受け取った時点で捨てる。
-	fn start_service(&mut self, token: u64, _: ServiceRequest) -> Result<(), DeviceError> {
-		self.0.borrow_mut().services.push(token);
+	/// 完了は試験側が決める。`fetch` のほかの依頼の中身は、受け取った時点で捨てる。
+	fn start_service(&mut self, token: u64, request: ServiceRequest) -> Result<(), DeviceError> {
+		let mut record = self.0.borrow_mut();
+
+		record.services.push(token);
+
+		if let ServiceRequest::Http(request) = request
+			&& request.raw
+		{
+			record.fetches.push(request);
+		}
+
 		Ok(())
 	}
 	/// 中止された番号を後から確かめる。
@@ -435,7 +446,12 @@ impl<J: JsEngine> App<J> {
 
 	/// 指定されたストレージを使う。テストの実行環境のユーザー設定には触れない。
 	pub fn with_storage(js: J, storage: Option<ruvo_storage::FileStorage>) -> Self {
-		let record = Rc::new(RefCell::new(Record::default()));
+		Self::with_record(js, storage, Record::default())
+	}
+
+	/// ホストの能力は起動時に伝わるので、`record` で先に決めておく。
+	pub fn with_record(js: J, storage: Option<ruvo_storage::FileStorage>, record: Record) -> Self {
+		let record = Rc::new(RefCell::new(record));
 		let engine = Engine::new(
 			TestPlatform(record.clone(), storage),
 			js,

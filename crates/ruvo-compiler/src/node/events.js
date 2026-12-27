@@ -1,102 +1,163 @@
 // Node.js の events のうち、npm の部品が使う範囲を用意する。
 "use strict";
 
-// 名前ごとの受け取り手を持つ。
+/** 名前ごとの受け取り手を持つ。関数なので、古い継承の書き方からも呼べる。 */
 function EventEmitter() {
-	this._events = this._events || Object.create(null);
+	this._events = Object.create(null);
 }
 
-var proto = EventEmitter.prototype;
-
-// 名前の受け取り手の一覧を返す。継承先が初期化を呼ばなくても使える。
+/** 名前の受け取り手の一覧を返す。継承先が初期化を呼ばなくても使える。 */
 function listOf(emitter, name) {
-	var events = emitter._events || (emitter._events = Object.create(null));
+	if (!Object.prototype.hasOwnProperty.call(emitter, "_events") || !emitter._events) {
+		emitter._events = Object.create(null);
+	}
 
-	return events[name] || (events[name] = []);
+	return emitter._events[name] ?? [];
 }
 
-// 受け取り手を足す。
-proto.on = proto.addListener = function (name, listener) {
-	listOf(this, name).push(listener);
-	return this;
-};
+/** 受け取り手を足す。足す前に、`newListener` の受け取り手に知らせる。 */
+function add(emitter, name, listener, first) {
+	if (typeof listener !== "function") {
+		throw new TypeError("The \"listener\" argument must be of type function");
+	}
 
-// 先頭に受け取り手を足す。
-proto.prependListener = function (name, listener) {
-	listOf(this, name).unshift(listener);
-	return this;
-};
+	if (listOf(emitter, "newListener").length) {
+		emitter.emit("newListener", name, listener.listener ?? listener);
+	}
 
-// 一度だけ呼ぶ受け取り手を足す。
-proto.once = function (name, listener) {
-	var self = this;
+	const list = listOf(emitter, name);
 
-	function wrapper() {
-		self.removeListener(name, wrapper);
-		listener.apply(self, arguments);
+	emitter._events[name] = first ? [listener, ...list] : [...list, listener];
+	return emitter;
+}
+
+/** 一度だけ呼ぶ関数で包む。 */
+function wrapOnce(emitter, name, listener) {
+	function wrapper(...args) {
+		emitter.removeListener(name, wrapper);
+		return listener.apply(emitter, args);
 	}
 
 	wrapper.listener = listener;
-	return this.on(name, wrapper);
-};
+	return wrapper;
+}
 
-// 受け取り手を一つ外す。
-proto.off = proto.removeListener = function (name, listener) {
-	var list = listOf(this, name);
+Object.assign(EventEmitter.prototype, {
+	_events: undefined,
+	on(name, listener) {
+		return add(this, name, listener, false);
+	},
+	addListener(name, listener) {
+		return add(this, name, listener, false);
+	},
+	prependListener(name, listener) {
+		return add(this, name, listener, true);
+	},
+	once(name, listener) {
+		return this.on(name, wrapOnce(this, name, listener));
+	},
+	prependOnceListener(name, listener) {
+		return add(this, name, wrapOnce(this, name, listener), true);
+	},
+	off(name, listener) {
+		return this.removeListener(name, listener);
+	},
+	/** 最後に足したものから、一つだけ外す。 */
+	removeListener(name, listener) {
+		const list = listOf(this, name);
+		let at = list.length - 1;
 
-	for (var i = list.length - 1; i >= 0; i--) {
-		if (list[i] === listener || list[i].listener === listener) {
-			list.splice(i, 1);
-			break;
+		while (at >= 0 && list[at] !== listener && list[at].listener !== listener) {
+			at--;
 		}
-	}
 
-	return this;
-};
+		if (at >= 0) {
+			this._events[name] = list.filter((_, index) => index !== at);
 
-// 名前を指定しなければ、すべての受け取り手を外す。
-proto.removeAllListeners = function (name) {
-	if (name === undefined) {
-		this._events = Object.create(null);
-	} else if (this._events) {
-		delete this._events[name];
-	}
+			if (!this._events[name].length) {
+				delete this._events[name];
+			}
 
-	return this;
-};
+			if (listOf(this, "removeListener").length) {
+				this.emit("removeListener", name, listener);
+			}
+		}
 
-// 受け取り手を順に呼ぶ。受け手のいない error は例外にする。
-proto.emit = function (name) {
-	var list = listOf(this, name).slice();
-	var args = Array.prototype.slice.call(arguments, 1);
+		return this;
+	},
+	/** 名前を指定しなければ、すべての受け取り手を外す。 */
+	removeAllListeners(name) {
+		listOf(this, "");
 
-	if (name === "error" && list.length === 0) {
-		throw args[0] instanceof Error ? args[0] : new Error("Unhandled error event");
-	}
+		if (name === undefined) {
+			this._events = Object.create(null);
+		} else {
+			delete this._events[name];
+		}
 
-	for (var i = 0; i < list.length; i++) {
-		list[i].apply(this, args);
-	}
+		return this;
+	},
+	/** 受け取り手を順に呼ぶ。受け手のいない error は例外にする。 */
+	emit(name, ...args) {
+		const list = listOf(this, name);
 
-	return list.length > 0;
-};
+		if (name === "error" && !list.length) {
+			throw args[0] instanceof Error ? args[0] : new Error(`Unhandled error. (${args[0]})`);
+		}
 
-// 登録された受け取り手の写しを返す。
-proto.listeners = function (name) {
-	return listOf(this, name).map(function (item) {
-		return item.listener || item;
-	});
-};
+		for (const listener of list) {
+			listener.apply(this, args);
+		}
 
-// 受け取り手の数を返す。
-proto.listenerCount = function (name) {
-	return listOf(this, name).length;
-};
-
-// 上限の警告は出さないので、指定は受け付けるだけにする。
-proto.setMaxListeners = function () {
-	return this;
-};
+		return list.length > 0;
+	},
+	listeners(name) {
+		return listOf(this, name).map((item) => item.listener ?? item);
+	},
+	rawListeners(name) {
+		return [...listOf(this, name)];
+	},
+	listenerCount(name) {
+		return listOf(this, name).length;
+	},
+	eventNames() {
+		listOf(this, "");
+		return Reflect.ownKeys(this._events);
+	},
+	/** 上限の警告は出さないので、指定は受け付けるだけにする。 */
+	setMaxListeners() {
+		return this;
+	},
+	getMaxListeners() {
+		return EventEmitter.defaultMaxListeners;
+	},
+});
 
 EventEmitter.EventEmitter = EventEmitter;
+EventEmitter.defaultMaxListeners = 10;
+EventEmitter.setMaxListeners = () => {};
+EventEmitter.listenerCount = (emitter, name) => emitter.listenerCount(name);
+/** 次の一回を待つ。待つ間の error は失敗にする。 */
+EventEmitter.once = (emitter, name) => new Promise((resolve, reject) => {
+	if (typeof emitter.addEventListener === "function") {
+		emitter.addEventListener(name, (...args) => resolve(args), { once: true });
+		return;
+	}
+
+	const fail = (error) => {
+		emitter.removeListener(name, done);
+		reject(error);
+	};
+	const done = (...args) => {
+		emitter.removeListener("error", fail);
+		resolve(args);
+	};
+
+	emitter.once(name, done);
+
+	if (name !== "error") {
+		emitter.once("error", fail);
+	}
+});
+
 module.exports = EventEmitter;

@@ -64,14 +64,25 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 		|| specifier == "."
 		|| specifier == "..")
 	{
-		if specifier.starts_with('/') || specifier.starts_with('#') {
+		// `package.json` の `imports` に書いた、パッケージの中だけの名前。
+		if specifier.starts_with('#') {
+			return packages::internal(root, importer, specifier).and_then(supported_or_builtin);
+		}
+
+		if specifier.starts_with('/') {
 			return Err(format!(
 				"cannot import \"{specifier}\": this form is not supported"
 			));
 		}
 
 		if !crate::barrel::is_package(importer) {
-			return packages::resolve(root, importer, specifier).and_then(supported);
+			return packages::resolve(root, importer, specifier)
+				.or_else(|error| {
+					crate::builtins::provided(specifier)
+						.map(str::to_string)
+						.ok_or(error)
+				})
+				.and_then(supported_or_builtin);
 		}
 
 		if let Some(replaced) = packages::replaced(root, importer, specifier) {
@@ -85,13 +96,7 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 					.map(str::to_string)
 					.ok_or(error)
 			})
-			.and_then(|id| {
-				if crate::builtins::is_builtin(&id) {
-					Ok(id)
-				} else {
-					supported(id)
-				}
-			});
+			.and_then(supported_or_builtin);
 	}
 
 	let folder = importer.rsplit_once('/').map_or("", |(folder, _)| folder);
@@ -147,6 +152,15 @@ pub(crate) fn probe(root: &Path, base: &str) -> Option<String> {
 
 	candidates.extend(SCRIPTS.iter().map(|ext| format!("{index}.{ext}")));
 	candidates.into_iter().find(|id| root.join(id).is_file())
+}
+
+/// 用意した代わりのモジュールか、import できる種類のファイルかを調べる。
+fn supported_or_builtin(id: String) -> Result<String, String> {
+	if crate::builtins::is_builtin(&id) || is_sdk(&id) {
+		Ok(id)
+	} else {
+		supported(id)
+	}
 }
 
 /// import できる種類のファイルかを調べる。

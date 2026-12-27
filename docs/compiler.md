@@ -82,8 +82,9 @@ async function rgb(code: string): Promise<string> {
 - 文字列をそのまま書いた `require("x")` だけをビルド時に解決します。変数や式を渡す `require` は残し、呼ばれたときに例外になります。
 - `import value from` は `module.exports` を受け取ります。`__esModule` の印があるときはその `default` です。名前付きの import は、評価が終わった時点の `module.exports` のキーから読みます。
 - CommonJS から ES モジュールを `require` すると、公開名と `__esModule` を持つオブジェクトを受け取ります。JSON、素材、CSS Modules は値そのものです。通常の CSS は `require` では読み込めません。
-- ファイルは strict モードで評価します。`Buffer` など Node.js のグローバル値は用意しません。`events`、`path`、`util` などの扱いと、`package.json` の `browser` は [npm ライブラリ](use/npm-libraries.md) にまとめています。`process.env.NODE_ENV` だけは、npm パッケージの中で `"production"` に置き換えます。
-- この対応は変換の結果を読んで確認しただけで、テストと実行は行っていません。
+- ファイルは strict モードで評価します。パッケージのコードが宣言なしで使う `Buffer`、`process`、`global` と、`fetch` などブラウザ標準の値は、[使うファイルの前にだけ](../crates/ruvo-compiler/src/globals.rs)読み込む文を足します。Node.js の組み込みモジュールの扱いと、`package.json` の `browser` は [npm ライブラリ](use/npm-libraries.md) にまとめています。`process.env.NODE_ENV` だけは、npm パッケージの中で `"production"` に置き換えます。
+- `try` の中の `require` が見付からないときは、ビルドを止めず、呼ばれたときに例外になります。
+- default だけを公開する ES モジュールを `require` すると、関数の場合はその値を直接受け取ります。
 
 ## アイコンのパッケージ
 

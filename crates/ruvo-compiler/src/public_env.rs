@@ -114,7 +114,7 @@ mod tests {
 		}
 	}
 
-	/// 依存パッケージからは読めない。
+	/// 依存パッケージの `import.meta.env` には、公開値を渡さない。
 	#[test]
 	fn packages_cannot_read_values() {
 		let dir = tempfile::tempdir().unwrap();
@@ -133,7 +133,9 @@ mod tests {
 		.unwrap();
 		let source = "import { url } from 'dep'; export default () => url;";
 
-		assert!(build(dir.path(), env(), source).is_err());
+		let code = build(dir.path(), env(), source).unwrap();
+
+		assert!(!code.contains("api.example.invalid"), "{code}");
 	}
 
 	/// 値を変えた後は、保存した変換結果を使わない。
