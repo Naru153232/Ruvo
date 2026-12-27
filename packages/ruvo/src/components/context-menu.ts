@@ -2,7 +2,9 @@
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
-import type { ClickEvent, Component, ElementProps, KeyEvent, VNode } from "ruvo/jsx-runtime";
+import type {
+	ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, VNode,
+} from "ruvo/jsx-runtime";
 import { hasDialog, openDialog } from "ruvo/native-dialog";
 import { useEffect, useRef, useState } from "ruvo/state";
 
@@ -49,28 +51,43 @@ export function place(at: Position, width: number, height: number): Record<strin
 	};
 }
 
-/** 子の上で右クリックか長押しをすると、`items` のメニューを開く。 */
-export const ContextMenu: Component<ContextMenuProps> = (props) => {
-	const { items, title, onOpen, onClose, native, children, onContextMenu, ...rest } = props;
+type MenuOptions = Pick<ContextMenuProps, "items" | "title" | "onOpen" | "onClose" | "native">;
+
+/** メニューを開く関数と、Ruvo が描くときに表示する要素を返す。 */
+export function useMenu(options: MenuOptions): {
+	open: (x: number, y: number) => void;
+	isOpen: boolean;
+	menu: VNode | null;
+} {
+	const { items, title, onOpen, onClose, native } = options;
 	const [at, setAt] = useState<Position | null>(null);
+	/** 開いている OS のメニューを閉じる関数。 */
+	const [shut, setShut] = useState<(() => void) | null>(null);
 	const { width, height } = useViewport();
+	const latest = useRef({ options, shut });
+
+	latest.current = { options, shut };
+
+	// 部品が消えたら、OS のメニューも残さない。
+	useEffect(() => () => latest.current.shut?.(), []);
+
 	const close = () => {
 		setAt(null);
 		onClose?.();
 	};
 
-	const latest = useRef(props);
-	/** 開いている OS のメニューを閉じる関数。 */
-	const shut = useRef<(() => void) | undefined>(undefined);
+	const open = (x: number, y: number): void => {
+		if (items.length === 0) {
+			return;
+		}
 
-	latest.current = props;
+		if (native === false || !hasDialog("menu")) {
+			setAt({ x, y });
+			onOpen?.();
+			return;
+		}
 
-	// 部品が消えたら、OS のメニューも残さない。
-	useEffect(() => () => shut.current?.(), []);
-
-	/** OS のメニューを開く。選んだ項目の処理は、開いた後に変わっていても最新のものを呼ぶ。 */
-	const openNative = (x: number, y: number): void => {
-		shut.current = openDialog({
+		const dismiss = openDialog({
 			kind: "menu",
 			title,
 			at: [x, y],
@@ -79,13 +96,19 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 				label, disabled, checked, role: destructive ? "destructive" : undefined,
 			})),
 		}, ({ button }) => {
-			shut.current = undefined;
-			latest.current.onClose?.();
+			// 開いた後に描き直していても、最新の処理を呼ぶ。
+			const now = latest.current.options;
+
+			setShut(null);
+			now.onClose?.();
 
 			if (button !== null) {
-				latest.current.items[button]?.onPress();
+				now.items[button]?.onPress();
 			}
 		});
+
+		setShut(() => dismiss);
+		onOpen?.();
 	};
 
 	/** メニューの1行。 */
@@ -97,12 +120,12 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 					? "ruvo-menu-item ruvo-menu-destructive"
 					: "ruvo-menu-item",
 				disabled: item.disabled,
+				"aria-checked": item.checked,
 				onPress: (event: ClickEvent) => {
 					event.stopPropagation();
 					close();
 					item.onPress();
 				},
-				"aria-checked": item.checked,
 				children: item.checked ? `✓ ${item.label}` : item.label,
 			},
 			index,
@@ -142,6 +165,14 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 			}),
 		});
 
+	return { open, isOpen: at !== null || shut !== null, menu };
+}
+
+/** 子の上で右クリックか長押しをすると、`items` のメニューを開く。 */
+export const ContextMenu: Component<ContextMenuProps> = (props) => {
+	const { items, title, onOpen, onClose, native, children, onContextMenu, ...rest } = props;
+	const { open, menu } = useMenu({ items, title, onOpen, onClose, native });
+
 	return jsx("view", {
 		...rest,
 		onContextMenu: (event: ClickEvent) => {
@@ -150,16 +181,37 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 			if (items.length > 0) {
 				event.preventDefault();
 				event.stopPropagation();
-
-				if (native !== false && hasDialog("menu")) {
-					openNative(event.x, event.y);
-				} else {
-					setAt({ x: event.x, y: event.y });
-				}
-
-				onOpen?.();
+				open(event.x, event.y);
 			}
 		},
 		children: [children, menu],
+	});
+};
+
+export type MenuButtonProps = Omit<ElementProps["button"], "onPress" | "onClick"> & MenuOptions;
+
+/** 押すとメニューを開くボタン。 */
+export const MenuButton: Component<MenuButtonProps> = (props) => {
+	const { items, title, onOpen, onClose, native, children, ...rest } = props;
+	const button = useRef<ElementHandle | null>(null);
+	const { open, isOpen, menu } = useMenu({ items, title, onOpen, onClose, native });
+	const scope: Record<string, unknown> = { ruvoFocusScope: true };
+
+	return jsx("view", {
+		class: "ruvo-menu-anchor",
+		...scope,
+		children: [
+			jsx("button", {
+				"aria-expanded": isOpen,
+				...rest,
+				ref: button,
+				// ボタンのすぐ下に開く。
+				onPress: () => button.current?.measureInWindow((x, y, _, height) => {
+					open(x, y + height + 4);
+				}),
+				children,
+			}),
+			menu,
+		],
 	});
 };

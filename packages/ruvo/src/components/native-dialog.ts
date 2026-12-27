@@ -1,8 +1,8 @@
-// OS の警告、操作の一覧、メニューを開く、部品どうしで共通の処理。アプリは直接使わない。
+// OS の警告、操作の一覧、メニュー、日付と時刻の選択を開く、部品どうしで共通の処理。アプリは直接使わない。
 import { onAppEvent } from "ruvo/app";
 import { host } from "ruvo/operation";
 
-export type DialogKind = "alert" | "sheet" | "menu";
+export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time";
 
 export type DialogButton = {
 	label: string;
@@ -22,9 +22,11 @@ export type DialogRequest = {
 	input?: DialogInput;
 	/** メニューを出す位置。 */
 	at?: readonly [number, number];
+	/** 日付(`YYYY-MM-DD`)か時刻(`HH:MM`)の最初の値と範囲、分の刻み。 */
+	moment?: { value: string; min?: string; max?: string; step?: number };
 };
 
-/** 押したボタンの番号と、入力した文字。選ばずに閉じたら `button` は null。 */
+/** 押したボタンの番号と、入力した文字か選んだ日付か時刻。選ばずに閉じたら `button` は null。 */
 export type DialogAnswer = { button: number | null; text: string };
 
 const answers = new Map<number, (answer: DialogAnswer) => void>();
@@ -32,6 +34,11 @@ const answers = new Map<number, (answer: DialogAnswer) => void>();
 /** この種類を OS が表示できるか。 */
 export function hasDialog(kind: DialogKind): boolean {
 	return host()?.hostInfo?.dialogs?.[kind] === true;
+}
+
+/** OS の時刻の選択で、分の刻みを指定できるか。 */
+export function hasTimeSteps(): boolean {
+	return host()?.hostInfo?.dialogs?.steps === true;
 }
 
 /** OS の表示を開き、答えずに閉じる関数を返す。`answer` は一度だけ、押下と同じ扱いで呼ぶ。 */

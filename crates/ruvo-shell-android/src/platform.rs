@@ -250,6 +250,9 @@ impl Platform for AndroidPlatform {
 	/// 警告とメニューを OS の表示で出せる。
 	fn dialog_support(&self) -> ruvo_platform::DialogSupport {
 		ruvo_platform::DialogSupport {
+			date: true,
+			time: true,
+			steps: false,
 			alert: true,
 			sheet: false,
 			menu: true,

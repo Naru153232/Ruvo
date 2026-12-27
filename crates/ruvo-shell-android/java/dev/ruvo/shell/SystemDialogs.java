@@ -1,5 +1,5 @@
 /**
- * 警告とメニューを、Android の表示で出す。
+ * 警告、メニュー、日付と時刻の選択を、Android の表示で出す。
  *
  * 同時に開くのは一つだけで、順番は SDK が守る。画面の下から出る一覧は標準の部品にないので、
  * Ruvo が描く。
@@ -8,11 +8,14 @@ package dev.ruvo.shell;
 
 import android.R;
 import android.app.AlertDialog;
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Handler;
 import android.text.InputType;
+import android.text.format.DateFormat;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
 import android.view.ContextThemeWrapper;
@@ -22,9 +25,13 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.DatePicker;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.PopupMenu;
+import java.util.Calendar;
+import java.util.Locale;
+import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -61,10 +68,18 @@ final class SystemDialogs {
 
 				current = request.getLong("id");
 
-				if (request.getString("kind").equals("menu")) {
-					openMenu(request);
-				} else {
-					openAlert(request);
+				switch (request.getString("kind")) {
+					case "menu":
+						openMenu(request);
+						break;
+					case "date":
+						openDate(request);
+						break;
+					case "time":
+						openTime(request);
+						break;
+					default:
+						openAlert(request);
 				}
 			} catch (JSONException broken) {
 				throw new IllegalStateException(broken);
@@ -192,6 +207,74 @@ final class SystemDialogs {
 
 			button.setEnabled(!buttons.getJSONObject(at).optBoolean("disabled"));
 		}
+	}
+
+	/** 協定世界時の秒数を、年月日と時分に分ける。 */
+	private static Calendar moment(long seconds) {
+		Calendar moment = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.ROOT);
+
+		moment.setTimeInMillis(seconds * 1000);
+		return moment;
+	}
+
+	/** 選べる範囲の端を、部品が使う端末の時差の正午にする。 */
+	private static long localNoon(long seconds) {
+		Calendar day = moment(seconds);
+		Calendar local = Calendar.getInstance();
+
+		local.clear();
+		local.set(day.get(Calendar.YEAR), day.get(Calendar.MONTH),
+				day.get(Calendar.DAY_OF_MONTH), 12, 0);
+		return local.getTimeInMillis();
+	}
+
+	/** 日付の選択を開く。 */
+	private void openDate(JSONObject request) throws JSONException {
+		long id = request.getLong("id");
+		Calendar day = moment(request.getLong("value"));
+		DatePickerDialog dialog = new DatePickerDialog(theme(),
+				(picker, year, month, date) -> answer(id, done(request), String.format(
+						Locale.ROOT, "%04d-%02d-%02d", year, month + 1, date)),
+				day.get(Calendar.YEAR), day.get(Calendar.MONTH), day.get(Calendar.DAY_OF_MONTH));
+		DatePicker picker = dialog.getDatePicker();
+
+		if (!request.isNull("min")) {
+			picker.setMinDate(localNoon(request.getLong("min")));
+		}
+
+		if (!request.isNull("max")) {
+			picker.setMaxDate(localNoon(request.getLong("max")));
+		}
+
+		show(id, dialog, request);
+	}
+
+	/** 時刻の選択を開く。12 時間か 24 時間かは、端末の設定に合わせる。 */
+	private void openTime(JSONObject request) throws JSONException {
+		long id = request.getLong("id");
+		Calendar time = moment(request.getLong("value"));
+
+		show(id, new TimePickerDialog(theme(),
+				(picker, hour, minute) -> answer(id, done(request),
+						String.format(Locale.ROOT, "%02d:%02d", hour, minute)),
+				time.get(Calendar.HOUR_OF_DAY), time.get(Calendar.MINUTE),
+				DateFormat.is24HourFormat(view.getContext())), request);
+	}
+
+	/** 決めるボタンは、依頼の最後のボタン。 */
+	private static int done(JSONObject request) {
+		return request.optJSONArray("buttons").length() - 1;
+	}
+
+	/** 日付か時刻の選択を出す。決めたときの通知は、閉じた通知より先に届く。 */
+	private void show(long id, AlertDialog dialog, JSONObject request) {
+		if (!request.optString("title").isEmpty()) {
+			dialog.setTitle(request.optString("title"));
+		}
+
+		dialog.setOnDismissListener((closed) -> handler.post(() -> answer(id, -1, "")));
+		close = dialog::dismiss;
+		dialog.show();
 	}
 
 	/** やめるボタンを左、最後のボタンを右、残りを端に置く。 */

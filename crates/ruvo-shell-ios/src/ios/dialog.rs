@@ -1,4 +1,4 @@
-//! 警告、操作の一覧、メニューを、UIKit の表示で出す。
+//! 警告、操作の一覧、メニュー、日付と時刻の選択を、UIKit の表示で出す。
 //!
 //! 同時に開くのは一つだけで、順番は SDK が守る。メニューは、押せる場所を持たない小さなボタンに
 //! 付けて開く。その方法のない iOS 17.4 より前では使えないと答え、Ruvo が描く。
@@ -10,13 +10,15 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyClass, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSArray, NSObjectProtocol, NSString};
+use objc2_foundation::{NSArray, NSDate, NSObjectProtocol, NSString, NSTimeZone};
 use objc2_ui_kit::{
 	UIAction, UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle,
-	UIButton, UIContextMenuConfiguration, UIContextMenuConfigurationElementOrder,
-	UIContextMenuInteraction, UIContextMenuInteractionAnimating, UIMenu, UIMenuElement,
-	UIMenuElementAttributes, UIMenuElementState, UIPopoverArrowDirection, UITextField,
-	UIViewController,
+	UIBarButtonItem, UIButton, UIColor, UIContextMenuConfiguration,
+	UIContextMenuConfigurationElementOrder, UIContextMenuInteraction,
+	UIContextMenuInteractionAnimating, UIDatePicker, UIDatePickerMode, UIDatePickerStyle, UIMenu,
+	UIMenuElement, UIMenuElementAttributes, UIMenuElementState, UIModalPresentationStyle,
+	UINavigationController, UIPopoverArrowDirection, UISheetPresentationControllerDetent,
+	UITextField, UIViewAutoresizing, UIViewController,
 };
 use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogSupport};
 
@@ -25,6 +27,7 @@ use super::controller::RootController;
 /// 開いている表示。
 enum Shown {
 	Alert(Retained<UIAlertController>),
+	Picker(Retained<UINavigationController>),
 	Menu(Retained<MenuButton>),
 }
 
@@ -93,6 +96,9 @@ pub fn supported() -> DialogSupport {
 		sheet: true,
 		menu: AnyClass::get(c"UIControl")
 			.is_some_and(|class| class.instance_method(sel!(performPrimaryAction)).is_some()),
+		date: true,
+		time: true,
+		steps: true,
 	}
 }
 
@@ -114,6 +120,7 @@ impl RootController {
 		match request.kind {
 			DialogKind::Alert | DialogKind::Sheet => self.open_alert(request),
 			DialogKind::Menu => self.open_menu(request),
+			DialogKind::Date | DialogKind::Time => self.open_picker(request),
 		}
 	}
 
@@ -207,6 +214,117 @@ impl RootController {
 		});
 		self.top_screen()
 			.presentViewController_animated_completion(&alert, true, None);
+	}
+
+	/// 日付は暦、時刻は回す輪で選ぶ画面を、下から出す。
+	fn open_picker(&self, request: &DialogRequest) {
+		let mtm = self.mtm();
+		let (id, kind) = (request.id, request.kind);
+		let date = |seconds: i64| NSDate::dateWithTimeIntervalSince1970(seconds as f64);
+		let picker = UIDatePicker::new(mtm);
+		let is_date = kind == DialogKind::Date;
+
+		picker.setDatePickerMode(if is_date {
+			UIDatePickerMode::Date
+		} else {
+			UIDatePickerMode::Time
+		});
+		picker.setPreferredDatePickerStyle(if is_date {
+			UIDatePickerStyle::Inline
+		} else {
+			UIDatePickerStyle::Wheels
+		});
+		// 端末の時差で日付がずれないよう、協定世界時で表す。
+		picker.setTimeZone(Some(&NSTimeZone::timeZoneForSecondsFromGMT(0)));
+		picker.setMinuteInterval(request.moment.step.into());
+		picker.setMinimumDate(request.moment.min.map(date).as_deref());
+		picker.setMaximumDate(request.moment.max.map(date).as_deref());
+		picker.setDate(&date(request.moment.value));
+
+		let content = UIViewController::new(mtm);
+
+		if let Some(view) = content.view() {
+			let size = view.bounds().size;
+			let wanted = picker.sizeThatFits(size);
+
+			view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
+			// 題名の下に置き、画面の幅が変わっても中央に保つ。
+			picker.setFrame(CGRect::new(
+				CGPoint::new((size.width - wanted.width) / 2.0, 64.0),
+				wanted,
+			));
+			picker.setAutoresizingMask(
+				UIViewAutoresizing::FlexibleLeftMargin | UIViewAutoresizing::FlexibleRightMargin,
+			);
+			view.addSubview(&picker);
+		}
+
+		let screen = UINavigationController::initWithRootViewController(
+			UINavigationController::alloc(mtm),
+			&content,
+		);
+		let item = content.navigationItem();
+
+		item.setTitle(text(&request.title).as_deref());
+
+		for (index, button) in request.buttons.iter().enumerate() {
+			let controller = Weak::from_retained(&self.retain());
+			let shown = Weak::from_retained(&screen);
+			let source = picker.clone();
+			let chosen = RcBlock::new(move |_: NonNull<UIAction>| {
+				let seconds = source.date().timeIntervalSince1970() as i64;
+
+				if let Some(screen) = shown.load() {
+					screen.dismissViewControllerAnimated_completion(true, None);
+				}
+
+				if let Some(controller) = controller.load() {
+					controller.finish_dialog(
+						id,
+						DialogAnswer {
+							button: Some(index),
+							text: DialogRequest::moment_text(kind, seconds),
+						},
+					);
+				}
+			});
+			// SAFETY: block は UIKit がコピーして持ち、メインスレッドで呼ぶ。引数の型は宣言に合わせた。
+			let action = unsafe {
+				UIAction::actionWithTitle_image_identifier_handler(
+					&NSString::from_str(&button.label),
+					None,
+					None,
+					RcBlock::as_ptr(&chosen),
+					mtm,
+				)
+			};
+			let button_item =
+				UIBarButtonItem::initWithPrimaryAction(UIBarButtonItem::alloc(mtm), Some(&action));
+
+			if button.role == DialogRole::Cancel {
+				item.setLeftBarButtonItem(Some(&button_item));
+			} else {
+				item.setRightBarButtonItem(Some(&button_item));
+			}
+		}
+
+		// 下へ引いて閉じると答えが届かないので、ボタンだけで閉じる。
+		screen.setModalInPresentation(true);
+		screen.setModalPresentationStyle(UIModalPresentationStyle::PageSheet);
+
+		if let Some(sheet) = screen.sheetPresentationController() {
+			sheet.setDetents(&NSArray::from_retained_slice(&[
+				UISheetPresentationControllerDetent::mediumDetent(mtm),
+				UISheetPresentationControllerDetent::largeDetent(mtm),
+			]));
+		}
+
+		*self.ivars().dialog.borrow_mut() = Some(Open {
+			id,
+			shown: Shown::Picker(screen.clone()),
+		});
+		self.top_screen()
+			.presentViewController_animated_completion(&screen, true, None);
 	}
 
 	/// 今いちばん手前にある画面。共有や撮影の画面の上にも出せるようにする。
@@ -304,6 +422,10 @@ impl RootController {
 				id: current,
 				shown: Shown::Alert(alert),
 			}) if *current == id => alert.dismissViewControllerAnimated_completion(true, None),
+			Some(Open {
+				id: current,
+				shown: Shown::Picker(screen),
+			}) if *current == id => screen.dismissViewControllerAnimated_completion(true, None),
 			Some(Open {
 				id: current,
 				shown: Shown::Menu(button),

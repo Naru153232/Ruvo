@@ -22,7 +22,11 @@ export type Engine = {
 		window?: boolean;
 		menu?: boolean;
 		/** OS の警告、操作の一覧、メニューのうち、使える種類。 */
-		dialogs?: Readonly<{ alert: boolean; sheet: boolean; menu: boolean }>;
+		dialogs?: Readonly<{
+			alert: boolean; sheet: boolean; menu: boolean; date?: boolean; time?: boolean;
+			/** 時刻の選択で、分の刻みを指定できる。 */
+			steps?: boolean;
+		}>;
 		network?: boolean;
 		websocket?: boolean;
 		secrets?: boolean;

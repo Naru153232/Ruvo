@@ -1,8 +1,8 @@
 //! SDK が送る警告、操作の一覧、メニューの依頼を読み、利用者の答えをアプリに伝える。
 
 use ruvo_platform::{
-	DialogAnswer, DialogButton, DialogInput, DialogKind, DialogRequest, DialogRole, JsEngine,
-	Platform, TextSystem,
+	DialogAnswer, DialogButton, DialogInput, DialogKind, DialogMoment, DialogRequest, DialogRole,
+	JsEngine, Platform, TextSystem, parse_date, parse_time,
 };
 use serde_json::{Value, json};
 
@@ -20,14 +20,18 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 		return None;
 	}
 
+	let kind = match value.get("kind")?.as_str()? {
+		"alert" => DialogKind::Alert,
+		"sheet" => DialogKind::Sheet,
+		"menu" => DialogKind::Menu,
+		"date" => DialogKind::Date,
+		"time" => DialogKind::Time,
+		_ => return None,
+	};
+
 	Some(DialogRequest {
 		id,
-		kind: match value.get("kind")?.as_str()? {
-			"alert" => DialogKind::Alert,
-			"sheet" => DialogKind::Sheet,
-			"menu" => DialogKind::Menu,
-			_ => return None,
-		},
+		kind,
 		title: text(value, "title")?,
 		message: text(value, "message")?,
 		buttons: buttons.iter().map(button).collect::<Option<_>>()?,
@@ -44,6 +48,37 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 			None | Some(Value::Null) => None,
 			Some(at) => Some([side(at.get(0)?)?, side(at.get(1)?)?]),
 		},
+		moment: match kind {
+			DialogKind::Date => moment(value.get("moment")?, parse_date)?,
+			DialogKind::Time => moment(value.get("moment")?, parse_time)?,
+			_ => DialogMoment::default(),
+		},
+	})
+}
+
+/// 日付か時刻の値と範囲を読む。範囲の外の値は、近い端に直す。
+fn moment(value: &Value, parse: fn(&str) -> Option<i64>) -> Option<DialogMoment> {
+	let limit = |name: &str| match value.get(name) {
+		None | Some(Value::Null) => Some(None),
+		Some(limit) => parse(limit.as_str()?).map(Some),
+	};
+	let (min, max) = (limit("min")?, limit("max")?);
+	let step = value.get("step").and_then(Value::as_u64).unwrap_or(1);
+
+	if min.zip(max).is_some_and(|(min, max)| min > max) {
+		return None;
+	}
+
+	Some(DialogMoment {
+		value: parse(value.get("value")?.as_str()?)?
+			.max(min.unwrap_or(i64::MIN))
+			.min(max.unwrap_or(i64::MAX)),
+		min,
+		max,
+		// OS の選択画面は、60 を割り切る刻みだけを受け付ける。
+		step: u8::try_from(step)
+			.ok()
+			.filter(|step| (1..=30).contains(step) && 60 % step == 0)?,
 	})
 }
 
@@ -114,6 +149,41 @@ mod tests {
 		assert_eq!(request.at, Some([10.0, 20.0]));
 		assert_eq!(request.buttons[0].role, DialogRole::Destructive);
 		assert!(request.buttons[1].checked && request.title.is_empty());
+	}
+
+	/// 日付は範囲に収め、暦にない日と逆の範囲、割り切れない刻みは受け付けない。
+	#[test]
+	fn reads_moments() {
+		let read = |kind: &str, moment: Value| {
+			let value = json!({ "kind": kind, "buttons": [{ "label": "OK" }], "moment": moment });
+
+			parse(1, &value).map(|request| request.moment)
+		};
+		let day = |text| parse_date(text).expect("暦にある日");
+		let found = read(
+			"date",
+			json!({ "value": "2026-01-01", "min": "2026-03-01" }),
+		);
+
+		assert_eq!(found.map(|found| found.value), Some(day("2026-03-01")));
+		assert_eq!(
+			read("time", json!({ "value": "09:30", "step": 15 })),
+			Some(DialogMoment {
+				value: 34_200,
+				min: None,
+				max: None,
+				step: 15
+			})
+		);
+		assert_eq!(read("date", json!({ "value": "2026-02-30" })), None);
+		assert_eq!(
+			read(
+				"date",
+				json!({ "value": "2026-01-01", "min": "2026-02-01", "max": "2026-01-01" })
+			),
+			None
+		);
+		assert_eq!(read("time", json!({ "value": "09:30", "step": 7 })), None);
 	}
 
 	/// ボタンのない依頼と、形の違う依頼は受け付けない。

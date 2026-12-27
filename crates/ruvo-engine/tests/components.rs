@@ -287,3 +287,44 @@ fn a_later_glass_keeps_its_background_below() {
 
 	assert_eq!((main, top), (1, 1));
 }
+
+/// BottomSheet の面は下端に付き、中身の高さになる。後ろを操作できる形では、背景を塗らない。
+#[test]
+fn bottom_sheet_sits_at_the_bottom() {
+	let ops = "['create',1,'view'],['root',1],\
+		['create',2,'view'],['prop',2,'class','ruvo-overlay ruvo-bottom-sheet-overlay ruvo-bottom-sheet-clear'],['insert',1,2,null],\
+		['create',3,'view'],['prop',3,'class','ruvo-bottom-sheet'],['insert',2,3,null],\
+		['create',4,'view'],['prop',4,'class','ruvo-bottom-sheet-body'],['insert',3,4,null],\
+		['create',5,'view'],['prop',5,'class','ruvo-bottom-sheet-content'],['insert',4,5,null],\
+		['create',6,'view'],['prop',6,'class','item'],['insert',5,6,null]";
+	let css = ".item{height:60px;background:red}\
+		.ruvo-bottom-sheet{background:blue;box-shadow:none;border-radius:0;animation:none}\
+		.ruvo-bottom-sheet-overlay{animation:none}";
+	let boxes = App::with_ops(ops, css).boxes();
+
+	// 中身の下には 16px の余白が付く。
+	assert_eq!(
+		boxes,
+		[[0.0, 224.0, 400.0, 76.0], [16.0, 224.0, 368.0, 60.0]]
+	);
+	let limited = css.replace("border-radius:0", "border-radius:0;max-height:50px");
+	let boxes = App::with_ops(ops, &limited).boxes();
+
+	assert_eq!(boxes[0], [0.0, 250.0, 400.0, 50.0]);
+}
+
+/// SwipeActions のボタンは、出ている幅を同じ幅ずつ分ける。
+#[test]
+fn swipe_buttons_share_the_open_width() {
+	let ops = "['create',1,'view'],['prop',1,'class','ruvo-swipe'],['root',1],\
+		['create',2,'view'],['prop',2,'class','ruvo-swipe-side ruvo-swipe-trailing'],\
+		['prop',2,'style','width: 160px'],['insert',1,2,null],\
+		['create',3,'button'],['prop',3,'class','ruvo-swipe-action'],['insert',2,3,null],\
+		['create',4,'button'],['prop',4,'class','ruvo-swipe-action'],['insert',2,4,null]";
+	let boxes = App::with_ops(ops, "").boxes();
+
+	assert_eq!(
+		boxes,
+		[[240.0, 0.0, 80.0, 300.0], [320.0, 0.0, 80.0, 300.0]]
+	);
+}

@@ -206,7 +206,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			},
 			"window": engine.platform.supports_window(),
 			"menu": engine.platform.supports_menu(),
-			"dialogs": { "alert": dialogs.alert, "sheet": dialogs.sheet, "menu": dialogs.menu },
+			"dialogs": {
+				"alert": dialogs.alert, "sheet": dialogs.sheet, "menu": dialogs.menu,
+				"date": dialogs.date, "time": dialogs.time, "steps": dialogs.steps,
+			},
 			"openUrl": engine.platform.supports_open_url(),
 			"network": services.network, "websocket": services.websocket, "secrets": services.secrets,
 			"biometrics": services.biometrics, "share": services.share,

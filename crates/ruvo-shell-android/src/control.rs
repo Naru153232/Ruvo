@@ -110,7 +110,12 @@ pub fn dialog(request: &DialogRequest) -> String {
 
 	json!({
 		"id": request.id,
-		"kind": if request.kind == DialogKind::Menu { "menu" } else { "alert" },
+		"kind": match request.kind {
+			DialogKind::Menu => "menu",
+			DialogKind::Date => "date",
+			DialogKind::Time => "time",
+			DialogKind::Alert | DialogKind::Sheet => "alert",
+		},
 		"title": request.title,
 		"message": request.message,
 		"buttons": buttons,
@@ -119,6 +124,9 @@ pub fn dialog(request: &DialogRequest) -> String {
 			"value": input.value, "placeholder": input.placeholder, "secure": input.secure,
 		})),
 		"at": request.at,
+		"value": request.moment.value,
+		"min": request.moment.min,
+		"max": request.moment.max,
 	})
 	.to_string()
 }

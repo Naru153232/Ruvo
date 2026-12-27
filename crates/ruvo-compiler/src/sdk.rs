@@ -543,6 +543,36 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/choice-controls.ts"),
 	),
 	(
+		"ruvo/timer",
+		"timer.ts",
+		include_str!("../../../packages/ruvo/src/components/timer.ts"),
+	),
+	(
+		"ruvo/bottom-sheet",
+		"bottom-sheet.ts",
+		include_str!("../../../packages/ruvo/src/components/bottom-sheet.ts"),
+	),
+	(
+		"ruvo/swipe-actions",
+		"swipe-actions.ts",
+		include_str!("../../../packages/ruvo/src/components/swipe-actions.ts"),
+	),
+	(
+		"ruvo/popover",
+		"popover.ts",
+		include_str!("../../../packages/ruvo/src/components/popover.ts"),
+	),
+	(
+		"ruvo/pager",
+		"pager.ts",
+		include_str!("../../../packages/ruvo/src/components/pager.ts"),
+	),
+	(
+		"ruvo/display",
+		"display.ts",
+		include_str!("../../../packages/ruvo/src/components/display.ts"),
+	),
+	(
 		"ruvo/native-dialog",
 		"native-dialog.ts",
 		include_str!("../../../packages/ruvo/src/components/native-dialog.ts"),
@@ -691,6 +721,15 @@ fn implementation(
 			"ActionSheet" | "Alert" | "alertDialog" | "confirmDialog" | "FeedbackHost"
 			| "promptDialog" | "showToast",
 		) => Some("ruvo/feedback"),
+		("ruvo", "ContextMenu" | "MenuButton") => Some("ruvo/context-menu"),
+		("ruvo", "BottomSheet") => Some("ruvo/bottom-sheet"),
+		("ruvo", "SwipeActions") => Some("ruvo/swipe-actions"),
+		("ruvo", "Popover" | "Tooltip") => Some("ruvo/popover"),
+		("ruvo", "Pager") => Some("ruvo/pager"),
+		(
+			"ruvo",
+			"Accordion" | "Avatar" | "Badge" | "Card" | "Chip" | "FloatingButton" | "SearchBar",
+		) => Some("ruvo/display"),
 		("ruvo", "SectionList") => Some("ruvo/section-list"),
 		("ruvo", "Pressable") => Some("ruvo/pressable"),
 		("ruvo", "PanResponder") => Some("ruvo/pan-responder"),

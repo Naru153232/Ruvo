@@ -1,4 +1,4 @@
-//! 警告、操作の一覧、メニューを、AppKit の表示で出す。
+//! 警告、操作の一覧、メニュー、日付と時刻の選択を、AppKit の表示で出す。
 //!
 //! macOS に画面の下から出る一覧はないので、操作の一覧も警告として出す。
 //! メニューは閉じるまで戻らないので、依頼の反映が終わった次の番に開く。
@@ -7,10 +7,13 @@ use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly, Message, sel};
 use objc2_app_kit::{
-	NSAlert, NSAlertFirstButtonReturn, NSControlStateValueOn, NSMenu, NSMenuItem, NSModalResponse,
+	NSAlert, NSAlertFirstButtonReturn, NSControlStateValueOn, NSDatePicker,
+	NSDatePickerElementFlags, NSDatePickerStyle, NSMenu, NSMenuItem, NSModalResponse,
 	NSSecureTextField, NSTextField,
 };
-use objc2_foundation::{NSObjectNSDelayedPerforming, NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{
+	NSDate, NSObjectNSDelayedPerforming, NSPoint, NSRect, NSSize, NSString, NSTimeZone,
+};
 use ruvo_platform::{
 	DialogAnswer, DialogButton, DialogKind, DialogRequest, DialogRole, DialogSupport,
 };
@@ -34,6 +37,9 @@ pub const SUPPORT: DialogSupport = DialogSupport {
 	alert: true,
 	sheet: true,
 	menu: true,
+	date: true,
+	time: true,
+	steps: false,
 };
 
 /// 警告のボタンを足す順。AppKit は最初のボタンを標準にして右端か一番上に置く。
@@ -44,7 +50,7 @@ fn order(buttons: &[DialogButton], kind: DialogKind) -> Vec<usize> {
 		.collect();
 
 	// 確認の画面は最後のボタンが進む操作、一覧は書いた順に並べる。
-	if kind == DialogKind::Alert {
+	if kind != DialogKind::Sheet {
 		order.reverse();
 	}
 
@@ -68,8 +74,8 @@ impl HostView {
 
 		for request in waiting {
 			match request.kind {
-				DialogKind::Alert | DialogKind::Sheet => self.open_alert(&request),
 				DialogKind::Menu => self.open_menu(&request),
+				_ => self.open_alert(&request),
 			}
 		}
 	}
@@ -118,11 +124,26 @@ impl HostView {
 			alert.window().setInitialFirstResponder(Some(&field));
 			field
 		});
+		let kind = request.kind;
+		let picker = matches!(kind, DialogKind::Date | DialogKind::Time).then(|| {
+			let picker = self.date_picker(request);
+
+			alert.setAccessoryView(Some(&picker));
+			alert.window().setInitialFirstResponder(Some(&picker));
+			picker
+		});
 		let view = Weak::from_retained(&self.retain());
 		let done = RcBlock::new(move |response: NSModalResponse| {
 			let place = usize::try_from(response - NSAlertFirstButtonReturn).ok();
 			let button = place.and_then(|place| order.get(place).copied());
-			let text = field.as_ref().map(|field| field.stringValue().to_string());
+			let text = match (&field, &picker) {
+				(Some(field), _) => Some(field.stringValue().to_string()),
+				(None, Some(picker)) => Some(DialogRequest::moment_text(
+					kind,
+					picker.dateValue().timeIntervalSince1970() as i64,
+				)),
+				(None, None) => None,
+			};
 
 			if let Some(view) = view.load() {
 				view.answer_dialog(
@@ -140,6 +161,30 @@ impl HostView {
 			shown: Shown::Alert(alert.clone()),
 		});
 		alert.beginSheetModalForWindow_completionHandler(&window, Some(&done));
+	}
+
+	/// 日付は暦、時刻は数字の欄で選ぶ部品を作る。端末の時差でずれないよう、協定世界時で表す。
+	fn date_picker(&self, request: &DialogRequest) -> Retained<NSDatePicker> {
+		let picker = NSDatePicker::new(self.mtm());
+		let date = |seconds: i64| NSDate::dateWithTimeIntervalSince1970(seconds as f64);
+		let is_date = request.kind == DialogKind::Date;
+
+		picker.setTimeZone(Some(&NSTimeZone::timeZoneForSecondsFromGMT(0)));
+		picker.setDatePickerStyle(if is_date {
+			NSDatePickerStyle::ClockAndCalendar
+		} else {
+			NSDatePickerStyle::TextFieldAndStepper
+		});
+		picker.setDatePickerElements(if is_date {
+			NSDatePickerElementFlags::YearMonthDay
+		} else {
+			NSDatePickerElementFlags::HourMinute
+		});
+		picker.setMinDate(request.moment.min.map(date).as_deref());
+		picker.setMaxDate(request.moment.max.map(date).as_deref());
+		picker.setDateValue(&date(request.moment.value));
+		picker.sizeToFit();
+		picker
 	}
 
 	/// 指定した位置からメニューを開き、閉じるまで待つ。
