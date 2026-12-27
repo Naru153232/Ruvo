@@ -138,25 +138,39 @@ pub fn update_command(name: &str) -> &'static str {
 	}
 }
 
-/// yarn の設定で、依存の置き方を利用者が決めているか。
-fn chose_linker(root: &Path) -> bool {
-	env::var_os("YARN_NODE_LINKER").is_some()
-		|| root.ancestors().any(|folder| {
+/// yarn 4 は公開直後の版を断るので、CLI と組になる Ruvo のパッケージだけを対象から外す。
+///
+/// 利用者が除外の一覧を決めている場合は、上書きしない。
+fn allows_new_ruvo(root: &Path) -> bool {
+	env::var_os("YARN_NPM_PREAPPROVED_PACKAGES").is_none()
+		&& !root.ancestors().any(|folder| {
 			fs::read_to_string(folder.join(".yarnrc.yml"))
-				.is_ok_and(|text| text.contains("nodeLinker"))
+				.is_ok_and(|text| text.contains("npmPreapprovedPackages"))
 		})
+}
+
+/// yarn 2 と 3 にはこの設定がなく、知らない設定があると失敗する。
+fn has_age_gate() -> bool {
+	version("yarn")
+		.and_then(|version| version.split('.').next()?.parse::<u32>().ok())
+		.is_some_and(|major| major >= 4)
 }
 
 /// パッケージ管理の道具を実行する。JSON の出力を壊さないように、表示は標準エラーへ出す。
 pub fn run(root: &Path, name: &str, args: &[&str]) -> Result<()> {
+	run_with(root, name, args, &[])
+}
+
+/// 環境変数を足して実行する。
+pub fn run_with(root: &Path, name: &str, args: &[&str], envs: &[(&str, &str)]) -> Result<()> {
 	let mut command = Command::new(program(name));
 
-	// Ruvo は node_modules を読むので、yarn 2 以降の初期設定 (PnP) は使わない。
-	if name == "yarn" && !chose_linker(root) {
-		command.env("YARN_NODE_LINKER", "node-modules");
+	if name == "yarn" && allows_new_ruvo(root) && has_age_gate() {
+		command.env("YARN_NPM_PREAPPROVED_PACKAGES", "@ruvodev/*");
 	}
 
 	let status = command
+		.envs(envs.iter().copied())
 		.args(args)
 		.current_dir(root)
 		.stdout(Stdio::from(io::stderr()))

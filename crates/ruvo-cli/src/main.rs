@@ -26,6 +26,7 @@ mod output;
 mod package;
 mod package_manager;
 mod platform;
+mod pnp;
 mod project;
 mod report;
 mod server;

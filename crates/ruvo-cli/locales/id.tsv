@@ -614,3 +614,5 @@ Press c to reload .env	Tekan c untuk memuat ulang .env
 No permission to write {}. Check the permissions, or close programs that use it	Tidak ada izin menulis ke {list}. Periksa izinnya, atau tutup program yang menggunakannya
 No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Tidak ada izin menulis ke {list}. Ini sering terjadi setelah memakai sudo. Untuk memperbaikinya, jalankan: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
 Package manager for the app dependencies (default: detected from package.json and lock files)	Pengelola paket untuk dependensi aplikasi (bawaan: dikenali dari package.json dan file lock)
+Preparing the Yarn PnP packages for Ruvo	Menyiapkan paket Yarn PnP untuk Ruvo
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	Tidak dapat menyiapkan paket Yarn PnP. Jalankan yarn install lalu coba lagi

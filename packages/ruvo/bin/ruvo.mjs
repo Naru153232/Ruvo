@@ -60,7 +60,16 @@ function globalInstaller(path) {
 /** 本体に、導入元の道具と、同じ版のソースのパッケージを伝える。 */
 function environment(binary) {
 	const tool = globalInstaller(fileURLToPath(import.meta.url).replaceAll("\\", "/"));
-	const base = tool ? { ...process.env, RUVO_CLI_INSTALLER: tool } : process.env;
+	const base = { ...process.env };
+
+	if (tool) {
+		base.RUVO_CLI_INSTALLER = tool;
+	}
+
+	// yarn の PnP が足す読み込みは、CLI が起動するアプリ側の Node.js には使わない。
+	if (base.NODE_OPTIONS?.includes(".pnp.")) {
+		base.NODE_OPTIONS = base.NODE_OPTIONS.replace(/(--require|-r|--experimental-loader)[ =]("[^"]*\.pnp\.[^"]*"|\S*\.pnp\.\S*)/g, "").trim();
+	}
 
 	if (process.env.RUVO_SOURCE || binary !== packagedBinary()) {
 		return base;
