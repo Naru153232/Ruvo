@@ -338,6 +338,8 @@ impl Driver for Android {
 				background: features.native.background,
 				contacts: features.native.contacts,
 				calendar: features.native.calendar,
+				web_view: features.native.web_view,
+				pdf: features.native.pdf,
 			},
 		)?)
 	}
@@ -381,7 +383,7 @@ impl Driver for Android {
 			)
 			.replace(
 				"<!-- RUVO_INTERNET -->",
-				if app.audio || app.video {
+				if app.audio || app.video || app.native.web_view || app.native.pdf {
 					r#"<uses-permission android:name="android.permission.INTERNET" />"#
 				} else {
 					""

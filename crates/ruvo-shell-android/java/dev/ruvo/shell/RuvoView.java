@@ -229,6 +229,8 @@ final class RuvoView extends SurfaceView
 	/** 連絡先とカレンダー。使わないアプリでは null。 */
 	private final Service contacts;
 	private final Service calendar;
+	/** Web のページと PDF の表示。使わない配布版では空。 */
+	private final Service[] pages;
 	private final Media media;
 	private final Overlays overlays;
 	private final SystemControls controls;
@@ -291,6 +293,10 @@ final class RuvoView extends SurfaceView
 		background = DeviceFeatures.background(this, context, handler);
 		contacts = DeviceFeatures.contacts(this, context, handler);
 		calendar = DeviceFeatures.calendar(this, context, handler);
+		pages = java.util.stream.Stream.of(
+				DeviceFeatures.webView(this, context, handler),
+				DeviceFeatures.pdf(this, context, handler))
+				.filter(java.util.Objects::nonNull).toArray(Service[]::new);
 		media = DeviceFeatures.media(this, context, handler);
 		overlays = media == null ? null : DeviceFeatures.overlays(this, context, media);
 		controls = new SystemControls(this);
@@ -401,6 +407,10 @@ final class RuvoView extends SurfaceView
 
 		if (calendar != null) {
 			calendar.close();
+		}
+
+		for (Service page : pages) {
+			page.close();
 		}
 
 		for (Service service : services) {
@@ -933,6 +943,10 @@ final class RuvoView extends SurfaceView
 			own.add("\"calendar\"");
 		}
 
+		for (Service page : pages) {
+			own.add("\"" + page.modules() + "\"");
+		}
+
 		if (own.isEmpty()) {
 			return names;
 		}
@@ -957,7 +971,7 @@ final class RuvoView extends SurfaceView
 	public boolean startService(int kind, long token, String request) {
 		boolean own = kind == services.length - 1
 				&& (device != null || background != null || photos != null
-						|| contacts != null || calendar != null);
+						|| contacts != null || calendar != null || pages.length > 0);
 
 		if (kind < 0 || kind >= services.length || (services[kind] == null && !own) || finished) {
 			return false;
@@ -989,6 +1003,12 @@ final class RuvoView extends SurfaceView
 				if (calendar != null && "calendar".equals(module)) {
 					return calendar.start(token, body);
 				}
+
+				for (Service page : pages) {
+					if (page.modules().equals(module)) {
+						return page.start(token, body);
+					}
+				}
 			}
 
 			if (services[kind] == null) {
@@ -1014,6 +1034,10 @@ final class RuvoView extends SurfaceView
 
 		if (calendar != null) {
 			calendar.cancel(token);
+		}
+
+		for (Service page : pages) {
+			page.cancel(token);
 		}
 
 		for (Service service : services) {
@@ -1124,10 +1148,18 @@ final class RuvoView extends SurfaceView
 	public void setNativeViews(String json) {
 		Service code = services[services.length - 1];
 
-		if (code != null) {
+		if (code != null || pages.length > 0) {
 			handler.post(() -> {
-				if (!finished) {
+				if (finished) {
+					return;
+				}
+
+				if (code != null) {
 					code.views(json);
+				}
+
+				for (Service page : pages) {
+					page.views(json);
 				}
 			});
 		}

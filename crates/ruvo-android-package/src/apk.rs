@@ -42,11 +42,20 @@ pub struct AppFeatures {
 	pub contacts: bool,
 	/// カレンダーの予定 (ruvo/calendar)。
 	pub calendar: bool,
+	/// Web のページの表示 (ruvo/web-view)。
+	pub web_view: bool,
+	/// PDF の表示 (ruvo/pdf-view)。
+	pub pdf: bool,
 }
 
 /// 通信などの窓口を作る Java のメソッドを返し、選んだ実装だけを javac に渡す。
 fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<PathBuf>) -> String {
-	let folder = sources.with_file_name("services");
+	let services = sources.with_file_name("services");
+	let pages = sources.with_file_name("pages");
+
+	if features.web_view || features.pdf {
+		files.push(pages.join("PageOverlays.java"));
+	}
 
 	[
 		(
@@ -121,12 +130,24 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 			"CalendarEvents",
 			"view, activity, handler",
 		),
+		(
+			"webView",
+			features.web_view,
+			"WebPages",
+			"view, activity, handler",
+		),
+		("pdf", features.pdf, "PdfPages", "view, activity, handler"),
 	]
 	.into_iter()
 	.map(|(name, used, class, arguments)| {
 		let value = if used {
 			// 内側のクラスは、外側のクラスのファイルにある。
 			let file = class.split('.').next().unwrap_or(class);
+			let folder = if matches!(name, "webView" | "pdf") {
+				&pages
+			} else {
+				&services
+			};
 
 			files.push(folder.join(format!("{file}.java")));
 
@@ -353,6 +374,8 @@ impl AndroidSdk {
 					background: true,
 					contacts: true,
 					calendar: true,
+					web_view: true,
+					pdf: true,
 				},
 				work,
 				&contents,
