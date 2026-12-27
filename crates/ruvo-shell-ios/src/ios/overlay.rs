@@ -6,6 +6,7 @@
 //! 置く。動画のビューは触れても入力を受けず、下の描画面に渡す。部品のビューは操作を受ける。
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
@@ -26,6 +27,8 @@ enum Content {
 		view: Retained<UIView>,
 		/// 最後に設定した種類、色、角の丸み、反応の有無。同じなら設定し直さない。
 		look: Option<(bool, Option<Color>, f32, bool)>,
+		/// つなげるまとまり。
+		container: Option<NodeId>,
 	},
 	#[cfg(feature = "video")]
 	Video(Retained<objc2_quartz_core::CALayer>),
@@ -55,9 +58,26 @@ pub struct OverlayViews {
 	shown: HashMap<NodeId, Shown>,
 	/// ガラスより手前を描いた面。
 	top: Option<Retained<UIView>>,
+	/// 近いガラスをつなげる面と、つなげる距離。
+	containers: HashMap<NodeId, (Retained<UIView>, f32)>,
 }
 
 impl OverlayViews {
+	/// 画面の一番下に並ぶ、ガラスの面の数。
+	fn glass_layers(&self) -> usize {
+		let alone = |shown: &&Shown| {
+			matches!(
+				shown.content,
+				Content::Glass {
+					container: None,
+					..
+				}
+			)
+		};
+
+		self.shown.values().filter(alone).count() + self.containers.len()
+	}
+
 	/// 操作を知らせてきた部品の要素と、`read` ならその値を返す。
 	pub fn find_control(
 		&self,
@@ -124,12 +144,6 @@ impl RootController {
 		let mut next = HashMap::new();
 		let mut left = Vec::new();
 
-		// 手前の面は、ガラスのすぐ上、ほかの表示の下に置く。
-		let glasses = list
-			.iter()
-			.filter(|(overlay, _)| matches!(overlay.content, OverlayContent::Glass { .. }))
-			.count();
-
 		// 後に描く要素の表示ほど手前にする。先にあった表示の後から作った表示が、手前に残らないように。
 		let mut previous: Option<Retained<UIView>> = None;
 
@@ -142,12 +156,31 @@ impl RootController {
 				continue;
 			};
 
-			if shown.clip.superview().is_none() {
-				if matches!(shown.content, Content::Glass { .. }) {
-					parent.insertSubview_atIndex(&shown.clip, 0);
-				} else {
-					parent.addSubview(&shown.clip);
+			if let OverlayContent::Glass {
+				container: wanted,
+				interactive,
+				..
+			} = overlay.content
+			{
+				let grouped = wanted.and_then(|(node, spacing)| {
+					let content = container_content(self, &mut views.containers, node, spacing)?;
+
+					Some((node, content, interactive))
+				});
+				let target: &UIView = match &grouped {
+					Some((_, content, _)) => content,
+					None => parent,
+				};
+
+				if (shown.clip.superview()).is_none_or(|current| !std::ptr::eq(&*current, target)) {
+					target.insertSubview_atIndex(&shown.clip, 0);
 				}
+
+				if let Content::Glass { container, .. } = &mut shown.content {
+					*container = grouped.map(|(node, ..)| node);
+				}
+			} else if shown.clip.superview().is_none() {
+				parent.addSubview(&shown.clip);
 			}
 
 			if !matches!(shown.content, Content::Glass { .. }) {
@@ -175,8 +208,10 @@ impl RootController {
 			remove(shown);
 		}
 
+		arrange_containers(&mut views);
+
 		if let Some(top) = &views.top {
-			parent.insertSubview_atIndex(top, glasses as isize);
+			parent.insertSubview_atIndex(top, views.glass_layers() as isize);
 		}
 
 		Leaving(typing)
@@ -224,11 +259,7 @@ impl RootController {
 
 			return;
 		};
-		let glasses = views
-			.shown
-			.values()
-			.filter(|shown| matches!(shown.content, Content::Glass { .. }))
-			.count();
+		let glasses = views.glass_layers();
 		let top = views.top.get_or_insert_with(|| {
 			let top = clip_view(mtm, false);
 
@@ -239,6 +270,70 @@ impl RootController {
 		top.setFrame(parent.bounds());
 		surface::present(&top.layer(), &image);
 	}
+}
+
+/// まとまりの面を用意して、ガラスを置くビューを返す。iOS 26 より前なら None。
+fn container_content(
+	owner: &RootController,
+	containers: &mut HashMap<NodeId, (Retained<UIView>, f32)>,
+	node: NodeId,
+	spacing: f32,
+) -> Option<Retained<UIView>> {
+	let class = AnyClass::get(c"UIGlassContainerEffect")?;
+	let parent = owner.text_view();
+
+	if containers
+		.get(&node)
+		.is_none_or(|(_, current)| *current != spacing)
+	{
+		// SAFETY: iOS 26 の公開されたクラスで、引数のない new で作れる。
+		let effect: Option<Retained<AnyObject>> = unsafe { msg_send![class, new] };
+		let effect = effect?;
+		// SAFETY: UIGlassContainerEffect の spacing は CGFloat を受け取る。
+		let _: () = unsafe { msg_send![&effect, setSpacing: f64::from(spacing)] };
+
+		if let Entry::Vacant(entry) = containers.entry(node) {
+			let view = glass_view()?;
+
+			parent.insertSubview_atIndex(&view, 0);
+			entry.insert((view, spacing));
+		}
+
+		let (view, current) = containers.get_mut(&node)?;
+
+		// SAFETY: view は UIVisualEffectView で、setEffect: は UIVisualEffect を受け取る。
+		let _: () = unsafe { msg_send![&**view, setEffect: &*effect] };
+		*current = spacing;
+	}
+
+	let (view, _) = containers.get(&node)?;
+
+	view.setFrame(parent.bounds());
+	// SAFETY: view は UIVisualEffectView で、contentView はその子の UIView を返す。
+	unsafe { msg_send![&**view, contentView] }
+}
+
+/// 中のガラスがなくなった面を外し、反応するガラスがある面だけを触れられるようにする。
+fn arrange_containers(views: &mut OverlayViews) {
+	let OverlayViews {
+		shown, containers, ..
+	} = views;
+
+	containers.retain(|node, (view, _)| {
+		let mut members = shown.values().filter(
+			|shown| matches!(shown.content, Content::Glass { container: Some(it), .. } if it == *node),
+		);
+		let Some(first) = members.next() else {
+			view.removeFromSuperview();
+			return false;
+		};
+		let interactive = std::iter::once(first)
+			.chain(members)
+			.any(|shown| shown.clip.isUserInteractionEnabled());
+
+		view.setUserInteractionEnabled(interactive);
+		true
+	});
 }
 
 /// 色を UIColor にする。
@@ -351,7 +446,11 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 			clip.addSubview(&view);
 			Some(Shown {
 				clip,
-				content: Content::Glass { view, look: None },
+				content: Content::Glass {
+					view,
+					look: None,
+					container: None,
+				},
 			})
 		}
 		OverlayContent::Video { .. } => {
@@ -409,13 +508,14 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 /// 中身の変化を反映する。
 fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 	match &mut shown.content {
-		Content::Glass { view, look } => {
+		Content::Glass { view, look, .. } => {
 			let _ = layer;
 			let OverlayContent::Glass {
 				clear,
 				tint,
 				radius,
 				interactive,
+				..
 			} = overlay.content
 			else {
 				return;

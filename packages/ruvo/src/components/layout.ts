@@ -342,6 +342,24 @@ export const GlassView: Component<GlassViewProps> = (props) => {
 	} as ViewProps);
 };
 
+export type GlassContainerProps = ViewProps & {
+	/** この距離(px)より近い `GlassView` が、つながって見える。省略すると 16。 */
+	spacing?: number;
+};
+
+/**
+ * 中の `GlassView` を一まとまりにして、近いものをつなげる。
+ * iOS 26 と macOS 26 以降だけがつながり、ほかは別々のガラスのまま表示する。
+ */
+export const GlassContainer: Component<GlassContainerProps> = (props) => {
+	const { spacing = 16, ...rest } = props;
+
+	return view("ruvo-glass-container", {
+		...rest,
+		"data-glass-container": String(spacing),
+	} as ViewProps);
+};
+
 /** 広い画面で中身の幅を抑えて中央に置く。 */
 export const Container: Component<ViewProps & { maxWidth?: number | string }> = (props) => {
 	const { maxWidth, style, ...rest } = props;

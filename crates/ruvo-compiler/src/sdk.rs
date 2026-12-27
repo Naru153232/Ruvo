@@ -932,6 +932,7 @@ fn implementation(
 			"Column"
 			| "Container"
 			| "Divider"
+			| "GlassContainer"
 			| "GlassView"
 			| "Grid"
 			| "KeyboardAvoidingView"
