@@ -24,6 +24,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		// 要素のない所を押したときに、前の結果を残さない。
 		self.input.menu_used = false;
+		self.input.left_control = None;
 		self.update_layout(now);
 		let moving = self.moving_scrollers();
 

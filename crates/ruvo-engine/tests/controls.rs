@@ -3,7 +3,10 @@
 mod common;
 
 use common::App;
-use ruvo_platform::{Command, ControlEvent, ControlKind, Event, Overlay, OverlayContent, Viewport};
+use ruvo_platform::{
+	Command, ControlEvent, ControlKind, Event, KeyEvent, Modifiers, Overlay, OverlayContent,
+	Viewport,
+};
 
 /// 入れたスイッチを1つ置く操作。
 const SWITCH: &str = "['create',1,'view'],['root',1],\
@@ -192,6 +195,58 @@ fn a_typing_control_stays_above_the_keyboard() {
 	before.engine.control_focus(3, true);
 	before.engine.frame();
 	assert_eq!(search_top(&before), 110.0);
+}
+
+/// 入力欄、中に欄を持つ OS の部品、入力欄2つを順に置く操作。
+const FIELDS: &str = "['create',1,'view'],['root',1],['create',2,'input'],['insert',1,2,null],\
+	['create',3,'view'],['prop',3,'data-control','{\"kind\":\"combo\",\"text\":\"\"}'],\
+	['insert',1,3,null],['create',4,'input'],['insert',3,4,null],\
+	['create',5,'input'],['insert',1,5,null],['create',6,'input'],['insert',1,6,null]";
+
+/// OS の部品の編集を終えたところまで進める。
+fn left_control() -> App {
+	let mut app = App::with_ops(FIELDS, "input,view{height:40px;flex-shrink:0}");
+
+	app.engine.frame();
+	app.engine.control_focus(3, true);
+	app.engine.control_focus(3, false);
+	app
+}
+
+/// Tab を押し、フォーカスのある入力欄を返す。
+fn tab(app: &mut App, shift: bool) -> Option<u64> {
+	app.engine.handle(Event::Key(KeyEvent {
+		down: true,
+		key: "Tab".into(),
+		code: "Tab".into(),
+		repeat: false,
+		modifiers: Modifiers {
+			shift,
+			..Modifiers::default()
+		},
+	}));
+	app.engine.focused_input()
+}
+
+/// OS の部品から出た後の Tab は、部品の中を飛ばして次の要素へ、Shift と一緒なら前の要素へ移る。
+#[test]
+fn tab_continues_from_the_left_control() {
+	let mut forward = left_control();
+
+	assert_eq!(tab(&mut forward, false), Some(5));
+	assert_eq!(tab(&mut forward, false), Some(6));
+	assert_eq!(tab(&mut forward, false), Some(2));
+
+	let mut backward = left_control();
+
+	assert_eq!(tab(&mut backward, true), Some(2));
+	assert_eq!(tab(&mut backward, true), Some(6));
+
+	// 何もない所を押した後は、最初から始める。
+	let mut pressed = left_control();
+
+	pressed.click(10.0, 290.0);
+	assert_eq!(tab(&mut pressed, false), Some(2));
 }
 
 /// 編集を終えた部品と、フォーカスが Ruvo の要素に移った後の部品は、見せる対象から外す。
