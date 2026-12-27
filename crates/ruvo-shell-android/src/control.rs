@@ -127,6 +127,7 @@ pub fn dialog(request: &DialogRequest) -> String {
 		"value": request.moment.value,
 		"min": request.moment.min,
 		"max": request.moment.max,
+		"step": request.moment.step,
 	})
 	.to_string()
 }
