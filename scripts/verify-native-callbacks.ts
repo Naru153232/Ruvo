@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { nativeFunction } from "../packages/ruvo/src/native.ts";
+import { nativeFunction } from "../packages/ruvo/src/device/native.ts";
 
 let sent: unknown;
 

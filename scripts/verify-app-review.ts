@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { AppReview } from "../packages/ruvo/src/app-review.ts";
+import { AppReview } from "../packages/ruvo/src/device/app-review.ts";
 
 const host = installNativeHost(["review"], () => null);
 

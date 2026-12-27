@@ -5,8 +5,8 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { nativeEvents, nativeFunction } from "../packages/ruvo/src/native.ts";
-import { Windows } from "../packages/ruvo/src/windows.ts";
+import { nativeEvents, nativeFunction } from "../packages/ruvo/src/device/native.ts";
+import { Windows } from "../packages/ruvo/src/device/windows.ts";
 
 const host = installNativeHost(["app_Greeter", "windows"], (call) => {
 	switch (call.method) {

@@ -13,7 +13,7 @@
 		"allowImportingTsExtensions": true,
 		"paths": {
 			"ruvo": ["../../packages/ruvo/src/index.ts"],
-			"ruvo/*": ["../../packages/ruvo/src/*.ts"]
+			"ruvo/*": ["../../packages/ruvo/src/*.ts", "../../packages/ruvo/src/core/*.ts", "../../packages/ruvo/src/components/*.ts", "../../packages/ruvo/src/navigation/*.ts", "../../packages/ruvo/src/markdown/*.ts", "../../packages/ruvo/src/i18n/*.ts", "../../packages/ruvo/src/data/*.ts", "../../packages/ruvo/src/device/*.ts"]
 		}
 	},
 	"include": ["src"]

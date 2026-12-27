@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createSession } from "../examples/session/src/session.ts";
 import type { Session } from "../examples/session/src/session.ts";
-import { createNetworkMock } from "../packages/ruvo/src/network-mock.ts";
-import type { Prepared } from "../packages/ruvo/src/network-data.ts";
-import { createSecretMock } from "../packages/ruvo/src/secret-mock.ts";
-import type { SecretService } from "../packages/ruvo/src/secret-data.ts";
+import { createNetworkMock } from "../packages/ruvo/src/data/network-mock.ts";
+import type { Prepared } from "../packages/ruvo/src/data/network-data.ts";
+import { createSecretMock } from "../packages/ruvo/src/data/secret-mock.ts";
+import type { SecretService } from "../packages/ruvo/src/data/secret-data.ts";
 import { LIFETIME, QUOTA, createCredentialServer } from "./lib/credential-server.ts";
 import type { Upstream } from "./lib/credential-server.ts";
 

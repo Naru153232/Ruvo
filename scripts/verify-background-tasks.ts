@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { BackgroundTasks } from "../packages/ruvo/src/background-tasks.ts";
+import { BackgroundTasks } from "../packages/ruvo/src/device/background-tasks.ts";
 
 const host = installNativeHost(["background"], (call) => (call.method === "complete" ? true : null));
 const earliest = new Date("2027-01-01T03:00:00Z");

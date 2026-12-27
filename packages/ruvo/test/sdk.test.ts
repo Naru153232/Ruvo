@@ -367,7 +367,7 @@ test("SDK を評価し直すと、イベントの受け口も新しくなる", a
 	const { getViewport } = await import("ruvo");
 
 	host.emit(0, "viewport", { width: 390, height: 844 });
-	await import("../src/app.ts" + "?again");
+	await import("../src/core/app.ts" + "?again");
 	engine.onEvent = original;
 	assert.equal(registered, 1);
 	// 起動時の viewport で、届いた後の値を上書きしない。

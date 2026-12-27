@@ -10,7 +10,7 @@ function read(path: string): string {
 
 const guide = read("docs/ai-guide.md");
 const manifest = JSON.parse(read("packages/ruvo/package.json")) as { exports: Record<string, string> };
-const source = read("packages/ruvo/src/index.ts") + read("packages/ruvo/src/core.ts");
+const source = read("packages/ruvo/src/index.ts") + read("packages/ruvo/src/core/core.ts");
 const names: string[] = [];
 const failures: string[] = [];
 

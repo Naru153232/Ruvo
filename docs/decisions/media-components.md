@@ -37,7 +37,7 @@
 - 図形の文字には OS の文字サイズの倍率を掛けません。座標で合わせた図形とずれるためです。
 - 描けない命令は飛ばし、残りを描きます。座標と長さは絶対値 1,000,000 まで、命令は 20,000 件までです。
 
-[命令の検証](../../crates/ruvo-engine/src/canvas.rs) ・ [パスの読み取り](../../crates/ruvo-engine/src/vector.rs) ・ [描画](../../crates/ruvo-engine/src/paint/canvas.rs) ・ [SDK](../../packages/ruvo/src/canvas.ts) ・ [使い方](../use/canvas.md)
+[命令の検証](../../crates/ruvo-engine/src/canvas.rs) ・ [パスの読み取り](../../crates/ruvo-engine/src/vector.rs) ・ [描画](../../crates/ruvo-engine/src/paint/canvas.rs) ・ [SDK](../../packages/ruvo/src/components/canvas.ts) ・ [使い方](../use/canvas.md)
 
 ## 進める順
 
