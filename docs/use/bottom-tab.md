@@ -68,4 +68,4 @@ export default function App() {
 
 ## iOS 標準のタブバー
 
-`import { NativeBottomTab } from "ruvo/native-tabs";` の `NativeBottomTab.View` と `NativeBottomTab.Item` は、同じ書き方で OS の `UITabBar` を使います。アイコンは `systemIcon` で指定します。詳しくは [BottomTabs](bottom-tabs.md#ios-標準のタブバー-liquid-glass) を見てください。画面での確認は行っていません。
+`import { NativeBottomTab } from "ruvo/native-tabs";` の `NativeBottomTab.View` と `NativeBottomTab.Item` は、同じ書き方で OS の `UITabBar` を使います。アイコンは `systemIcon` で指定します。詳しくは [BottomTabs](bottom-tabs.md#ios-標準のタブバー-liquid-glass) を見てください。

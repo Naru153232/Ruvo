@@ -45,4 +45,3 @@ export default function App() {
 - iOS と macOS は MapKit です。API キーはいりません。使わないアプリには組み込みません。`ruvo dev` でも使えます。
 - Android、Web、Windows、Linux は `fallback` を表示します。Android の OS には地図の部品がなく、外部のライブラリと API キーが要るためです。
 - 重ねた地図は、Modal などが重なる間は隠れます。
-- Apple の Swift はコンパイルしておらず、実機と画面では未確認です。
