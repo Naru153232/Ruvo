@@ -673,8 +673,13 @@ impl Painter<'_> {
 		let (Some(module), Some(data)) = (element.text("view"), element.text("data")) else {
 			return;
 		};
+		let icons = match module {
+			"tabBar" => node.children.iter().map(|id| self.icon_scene(*id)).collect(),
+			_ => Vec::new(),
+		};
 		let content = ruvo_platform::OverlayContent::Native {
 			module: module.to_owned(),
+			icons,
 			// 絵柄は OS が描くので、タブの選択色などの CSS の文字の色を知らせる。
 			data: if module == "symbol" {
 				with_color(data, node.style.text.visible_color())
@@ -686,6 +691,35 @@ impl Painter<'_> {
 
 		self.overlays
 			.add(id, content, content_rect(node, rect), screen);
+	}
+
+	/// 要素の中で最初に見つかる画像か `svg` を、左上を原点にした別の画面として描く。
+	///
+	/// OS の部品に渡す絵柄は、画面に出さない (`visibility: hidden`) ので、ここで描く。
+	fn icon_scene(&mut self, id: NodeId) -> Option<Scene> {
+		let tree = self.tree;
+		let node = tree.nodes.get(&id)?;
+
+		if !matches!(node.tag(), "image" | "svg") {
+			return node.children.iter().find_map(|child| self.icon_scene(*child));
+		}
+
+		let size = Size {
+			width: node.layout.rect.width,
+			height: node.layout.rect.height,
+		};
+		let held = std::mem::take(&mut self.commands);
+
+		self.image(node, &node.style, Rect::new(0.0, 0.0, size.width, size.height));
+
+		let commands = std::mem::replace(&mut self.commands, held);
+
+		(!commands.is_empty()).then(|| Scene {
+			size,
+			scale: self.viewport.scale,
+			background: Color::TRANSPARENT,
+			commands,
+		})
 	}
 
 	/// 段落と、その中の選択範囲を描く。

@@ -18,6 +18,8 @@ use ruvo_dev_client::DevLink;
 use ruvo_engine::Engine;
 use ruvo_js_jsc::JscEngine;
 use ruvo_platform::{Event, ImageId, ScriptError, Viewport};
+#[cfg(feature = "native")]
+use base64::Engine as _;
 use ruvo_render_cpu::{CpuRenderer, DecodedImage as Picture};
 use ruvo_text_parley::ParleyText;
 
@@ -84,7 +86,7 @@ impl Host {
 
 	/// 初回起動で画面が操作可能になるまで、通知センターへの設定照会を保留する。
 	/// 照会は元の待ち行列に残すので、前面に出る前の中止にも同じ番号を使える。
-	pub fn take_requests(&self, active: bool) -> Requests {
+	pub fn take_requests(&mut self, active: bool) -> Requests {
 		#[cfg(feature = "notifications")]
 		if !active {
 			let mut ready = self.requests.take();
@@ -101,7 +103,14 @@ impl Host {
 		#[cfg(not(feature = "notifications"))]
 		let _ = active;
 
-		self.requests.take()
+		let mut ready = self.requests.take();
+
+		#[cfg(feature = "native")]
+		for (overlay, _) in ready.overlays.iter_mut().flatten() {
+			attach_icons(&mut self.renderer, &mut overlay.content);
+		}
+
+		ready
 	}
 
 	/// 別のスレッドで展開した結果を受け取る。待つ間に解放された画像は捨てる。
@@ -168,6 +177,41 @@ impl Host {
 
 /// アプリのリソースだけを読み、作業ディレクトリや外部の設定は参照しない。
 #[cfg(not(feature = "development"))]
+/// OS の部品に渡す絵柄を画素にして、部品の値の先頭に `icons` として足す。
+///
+/// 1 つの絵柄は `[幅, 高さ, 倍率, RGBA8 の base64]`。アルファは乗算済み。
+#[cfg(feature = "native")]
+fn attach_icons(renderer: &mut CpuRenderer, content: &mut ruvo_platform::OverlayContent) {
+	let ruvo_platform::OverlayContent::Native { data, icons, .. } = content else {
+		return;
+	};
+
+	if icons.is_empty() || !data.starts_with("{\"") {
+		return;
+	}
+
+	let list: Vec<String> = icons
+		.iter()
+		.map(|icon| {
+			let Some(scene) = icon else {
+				return "null".to_owned();
+			};
+			let (width, height) = CpuRenderer::dimensions(scene);
+			let mut pixels = vec![0; usize::from(width) * usize::from(height) * 4];
+
+			if !renderer.draw_into(scene, &mut pixels) {
+				return "null".to_owned();
+			}
+
+			let encoded = base64::engine::general_purpose::STANDARD.encode(&pixels);
+
+			format!("[{width},{height},{},\"{encoded}\"]", scene.scale)
+		})
+		.collect();
+
+	data.insert_str(1, &format!("\"icons\":[{}],", list.join(",")));
+}
+
 fn read_bundle() -> std::io::Result<(String, Vec<u8>)> {
 	let path = objc2_foundation::NSBundle::mainBundle()
 		.resourcePath()

@@ -1,9 +1,10 @@
-// 画面下のタブ。iOS と Android の見た目に合わせ、Router のタブと連携する。
+// 画面下のタブ。iOS では OS のタブバー (SwiftUI の TabView) を使い、ほかは Ruvo が描く。Router のタブと連携する。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { useViewport } from "ruvo/app";
 import { Platform } from "ruvo/environment";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
+import { nativeAvailable, nativeView } from "ruvo/native";
 import { declareTabs, router } from "ruvo/router";
 import { createContext, useContext, useLayoutEffect, useState } from "ruvo/state";
 import { badgeText, iconView } from "ruvo/tab-items";
@@ -21,7 +22,7 @@ export type BottomTabItem = {
 	disabled?: boolean;
 	/** 0 と空文字は表示しない。 */
 	badge?: number | string;
-	/** SF Symbols の名前。`NativeBottomTabs` の iOS のタブだけが使う。 */
+	/** SF Symbols の名前。iOS の OS のタブバーで、`icon` より優先する。 */
 	systemIcon?: string;
 	/** 選んでいる間の SF Symbols の名前。省略すると `systemIcon` を使う。 */
 	selectedSystemIcon?: string;
@@ -51,11 +52,53 @@ export type BottomTabsProps = ElementProps["view"] & {
 	safeArea?: boolean;
 	/** `glass` は、中身の上に浮かぶ半透明のバーにする。省略すると `standard`。 */
 	appearance?: "standard" | "glass";
+	/** `false` は、iOS でも OS のタブバーを使わず Ruvo が描く。CSS でバーの見た目を変えるときに使う。 */
+	native?: boolean;
 	/** タブ 1 つの中身を自分で作る。押下、選択の状態、読み上げは BottomTabs が持つ。 */
 	renderTab?: (item: BottomTabItem, state: BottomTabState) => Child;
 	/** バー全体を自分で作る。`states` は `items` と同じ順。 */
 	renderBar?: (items: readonly BottomTabItem[], states: readonly BottomTabState[]) => Child;
 };
+
+const SystemBar = nativeView("tabBar", ["select"]);
+
+/** OS のタブバー。子は OS に渡す絵柄で、画面には出さない。 */
+function systemBar(
+	props: BottomTabsProps, selected: string | undefined, press: (next: string) => void, inset: boolean,
+): VNode {
+	const { items, tint, labels = true, appearance = "standard" } = props;
+	const height = inset ? "calc(49px + env(safe-area-inset-bottom))" : "49px";
+	// ガラスは中身の上に重ね、ほかは中身の下に場所を取る。
+	const place = appearance === "glass"
+		? { position: "absolute", left: 0, right: 0, bottom: 0, height }
+		: { flexShrink: 0, height };
+	const slot = (item: BottomTabItem, chosen: boolean): VNode => {
+		const source = chosen ? item.selectedIcon : item.icon;
+
+		return jsx("view", {
+			style: { position: "absolute", visibility: "hidden" },
+			children: source && !item.systemIcon ? iconView(source, chosen, "ruvo-bottom-icon") : null,
+		}, `${item.value}:${chosen}`);
+	};
+
+	return jsx(SystemBar, {
+		style: place,
+		items: items.map((item) => ({
+			value: item.value,
+			label: item.label,
+			icon: item.systemIcon ?? null,
+			selectedIcon: item.selectedSystemIcon ?? null,
+			badge: badgeText(item.badge) || null,
+			disabled: item.disabled === true,
+		})),
+		selected: selected ?? null,
+		tint: tint ?? null,
+		labels,
+		onSelect: (next: string) => press(next),
+		// 項目ごとに、通常と選択中の 2 つを順に並べる。
+		children: items.flatMap((item) => [slot(item, false), slot(item, true)]),
+	});
+}
 
 /** タブを 1 つ作る。 */
 function tab(item: BottomTabItem, state: BottomTabState, props: BottomTabsProps): VNode {
@@ -119,7 +162,7 @@ export function useBottomTabs(
 export const BottomTabs: Component<BottomTabsProps> = (props) => {
 	const {
 		items, value, onChange, appearance = "standard", renderTab, renderBar,
-		children, tint, labels, hidden, safeArea, class: given, className, ...rest
+		children, tint, labels, hidden, safeArea, class: given, className, native = true, ...rest
 	} = props;
 	const viewport = useViewport();
 	const nested = useContext(InsideBottomTabs);
@@ -128,18 +171,20 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		selected: item.value === selected,
 		press: () => press(item.value),
 	}));
+	const system = native && !renderTab && !renderBar && nativeAvailable("tabBar");
+	const inset = safeArea ?? !nested;
 	const names = [
 		"ruvo-bottom-tabs",
 		`ruvo-bottom-${Platform.name}`,
-		appearance === "glass" ? "ruvo-bottom-glass" : "",
-		(safeArea ?? !nested) ? "" : "ruvo-bottom-inline",
+		system ? "ruvo-bottom-system" : appearance === "glass" ? "ruvo-bottom-glass" : "",
+		inset ? "" : "ruvo-bottom-inline",
 		className ?? given,
 	];
 	const content = jsx("view", { class: "ruvo-bottom-tabs-content", children: children as Child });
 	let bar: VNode | null = null;
 
 	if (viewport.keyboardHeight <= 0 && !hidden) {
-		bar = renderBar
+		bar = system ? systemBar(props, selected, press, inset) : renderBar
 			? jsx("view", { class: "ruvo-bottom-custom", children: renderBar(items, states) })
 			: jsx("view", {
 				class: "ruvo-bottom-bar",
