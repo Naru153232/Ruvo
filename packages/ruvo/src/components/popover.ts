@@ -5,7 +5,7 @@ import type {
 	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, PointerEvent,
 } from "ruvo/jsx-runtime";
 import { useEffect, useRef, useState } from "ruvo/state";
-import { clock } from "ruvo/timer";
+import { clock, useLingeringValue } from "ruvo/timer";
 
 type ViewProps = ElementProps["view"];
 type Box = { x: number; y: number; width: number; height: number };
@@ -14,6 +14,8 @@ export type PopoverProps = ViewProps & {
 	visible: boolean;
 	/** 外側を押すか、Escape か戻る操作をすると呼ぶ。閉じるのはアプリが行う。 */
 	onClose?: () => void;
+	/** 閉じる動きが終わって、面が消えたときに呼ぶ。 */
+	onDismiss?: () => void;
 	/** 出す面の中身。`children` は、面が指す要素。 */
 	content: Child;
 	/** 出す側。省略すると、広いほうの上か下。 */
@@ -30,6 +32,9 @@ export type TooltipProps = ViewProps & {
 
 /** 要素と面、面と画面の端の間に残す幅。 */
 const GAP = 8;
+
+/** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
+const CLOSING = 150;
 
 /** 指す要素の上か下で、画面からはみ出さない側に寄せた位置を返す。 */
 export function beside(
@@ -52,7 +57,7 @@ export function beside(
 
 /** 要素のそばに、好きな中身の面を出す。 */
 export const Popover: Component<PopoverProps> = (props) => {
-	const { visible, onClose, content, placement, children, ...rest } = props;
+	const { visible, onClose, onDismiss, content, placement, children, ...rest } = props;
 	const anchor = useRef<ElementHandle | null>(null);
 	const [box, setBox] = useState<Box | null>(null);
 	const { width, height } = useViewport();
@@ -68,11 +73,29 @@ export const Popover: Component<PopoverProps> = (props) => {
 		}
 	}, [visible, width, height]);
 
-	const panel = visible && box
+	const at = useLingeringValue(visible ? box : null, CLOSING);
+	const closing = !visible;
+	const isShown = at !== null;
+	const dismissed = useRef(onDismiss);
+
+	dismissed.current = onDismiss;
+
+	useEffect(() => {
+		if (isShown) {
+			return () => dismissed.current?.();
+		}
+
+		return;
+	}, [isShown]);
+
+	const panel = at
 		? jsx("view", {
-			class: "ruvo-overlay ruvo-menu-overlay",
-			ruvoBack: true,
-			"data-ruvo-modal": true,
+			class: closing
+				? "ruvo-overlay ruvo-menu-overlay ruvo-leaving"
+				: "ruvo-overlay ruvo-menu-overlay",
+			ruvoBack: closing ? undefined : true,
+			"data-ruvo-modal": closing ? undefined : true,
+			pointerEvents: closing ? "none" : undefined,
 			onPress: (event: ClickEvent) => {
 				event.stopPropagation();
 				onClose?.();
@@ -87,7 +110,7 @@ export const Popover: Component<PopoverProps> = (props) => {
 			children: jsx("view", {
 				class: "ruvo-panel ruvo-popover",
 				role: "dialog",
-				style: beside(box, width, height, placement),
+				style: beside(at, width, height, placement),
 				onPress: (event: ClickEvent) => event.stopPropagation(),
 				children: content,
 			}),
@@ -121,6 +144,8 @@ export const Tooltip: Component<TooltipProps> = (props) => {
 
 	useEffect(() => hide, []);
 
+	const at = useLingeringValue(box, CLOSING);
+
 	return jsx("view", {
 		"aria-description": label,
 		...rest,
@@ -146,10 +171,10 @@ export const Tooltip: Component<TooltipProps> = (props) => {
 		},
 		children: [
 			children,
-			box && jsx("view", {
-				class: "ruvo-tooltip",
+			at && jsx("view", {
+				class: box ? "ruvo-tooltip" : "ruvo-tooltip ruvo-leaving",
 				"aria-hidden": true,
-				style: beside(box, width, height, placement),
+				style: beside(at, width, height, placement),
 				children: jsx("text", { children: label }),
 			}),
 		],

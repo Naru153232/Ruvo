@@ -16,6 +16,16 @@ import { ContextMenu, Text } from "ruvo";
 </ContextMenu>;
 ```
 
+`mode="dropdown"` にすると、右クリックや長押しではなく、子を押すと下にメニューを開きます。
+
+```tsx
+import { Button, ContextMenu } from "ruvo";
+
+<ContextMenu mode="dropdown" items={[{ label: "名前の順", onPress: () => {} }]}>
+	<Button>並べ替え</Button>
+</ContextMenu>;
+```
+
 `MenuButton` は、押すとすぐ下に同じメニューを開くボタンです。
 
 ```tsx
@@ -35,6 +45,14 @@ import { MenuButton } from "ruvo";
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `{ label: string; onPress: () => void; disabled?: boolean; destructive?: boolean; checked?: boolean }[]` | なし | すべて |
+
+### `mode`
+
+`ContextMenu` だけ。`"dropdown"` は、押すと子の下にメニューを開きます。下に入りきらない位置では上に出ます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"context" \| "dropdown"` | `"context"` | すべて |
 
 ### `native`
 

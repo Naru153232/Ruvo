@@ -18,6 +18,10 @@ export type BottomSheetProps = Omit<ElementProps["view"], "onPress" | "onClick">
 	visible: boolean;
 	/** 下へ引く、背景を押す、Escape か戻る操作をすると呼ぶ。閉じるのはアプリが行う。 */
 	onClose?: () => void;
+	/** 表示したときに呼ぶ。 */
+	onShow?: () => void;
+	/** 閉じる動きが終わって、表示をやめたときに呼ぶ。 */
+	onDismiss?: () => void;
 	/** 止まる高さ。省略すると `["auto"]`。 */
 	detents?: readonly SheetDetent[];
 	/** 開いたときの高さの番号。省略すると 0。 */
@@ -75,10 +79,24 @@ export function settle(
 export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	const {
 		visible, onClose, detents = ["auto"], initialDetent = 0, onDetentChange, handle = true,
-		dismissible = true, backdrop = true, class: given, className, style, children, ...rest
+		dismissible = true, backdrop = true, onShow, onDismiss, class: given, className, style, children, ...rest
 	} = props;
 	const viewport = useViewport();
 	const shown = useLingering(visible, CLOSING);
+	const events = useRef({ onShow, onDismiss });
+
+	events.current = { onShow, onDismiss };
+
+	useEffect(() => {
+		if (!shown) {
+			return;
+		}
+
+		events.current.onShow?.();
+
+		return () => events.current.onDismiss?.();
+	}, [shown]);
+
 	const [index, setIndex] = useState(initialDetent);
 	/** 指で動かしている間の高さ。 */
 	const [held, setHeld] = useState<number | null>(null);

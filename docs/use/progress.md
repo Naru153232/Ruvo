@@ -23,7 +23,7 @@ import { Progress, Spinner } from "ruvo";
 
 ### `color`
 
-棒(`Spinner` は回る輪)の色。
+棒(`Spinner` は回る12本の短い棒)の色。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|

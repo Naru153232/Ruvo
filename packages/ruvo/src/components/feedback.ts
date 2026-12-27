@@ -9,6 +9,7 @@ import { hasDialog, openDialog } from "ruvo/native-dialog";
 import type { DialogAnswer, DialogButton, DialogInput } from "ruvo/native-dialog";
 import { Dialog, Sheet } from "ruvo/overlay";
 import { state, useEffect, useState } from "ruvo/state";
+import { useLingeringValue } from "ruvo/timer";
 
 export type ToastOptions = {
 	/** 表示する時間(ミリ秒)。省略すると 3000。 */
@@ -82,6 +83,10 @@ export type ActionSheetOptions = {
 	onCancel?: () => void;
 	native?: boolean;
 };
+
+/** 閉じる動きの長さ(ミリ秒)。overlay.ts と default.css の動きと合わせる。 */
+const TOAST_CLOSING = 200;
+const QUESTION_CLOSING = 250;
 
 type Toast = ToastOptions & { id: number; message: string; duration: number };
 
@@ -323,7 +328,7 @@ function answer(question: Question, button: number | null, text = ""): void {
 }
 
 /** 通知を一つ表示し、時間が来たら消す。 */
-const ToastView: Component<{ toast: Toast }> = ({ toast }) => {
+const ToastView: Component<{ toast: Toast; leaving: boolean }> = ({ toast, leaving }) => {
 	useEffect(() => {
 		const timer = clock.setTimeout(() => removeToast(toast.id), toast.duration);
 
@@ -331,7 +336,7 @@ const ToastView: Component<{ toast: Toast }> = ({ toast }) => {
 	}, [toast.id]);
 
 	return jsx("view", {
-		class: `ruvo-toast ruvo-toast-${toast.position ?? "bottom"}`,
+		class: `ruvo-toast ruvo-toast-${toast.position ?? "bottom"}${leaving ? " ruvo-leaving" : ""}`,
 		style: toast.style,
 		role: "status",
 		"aria-live": "polite",
@@ -340,7 +345,7 @@ const ToastView: Component<{ toast: Toast }> = ({ toast }) => {
 };
 
 /** 確認の画面か操作の一覧を、Ruvo の部品で作る。 */
-const QuestionView: Component<{ question: Question }> = ({ question }) => {
+const QuestionView: Component<{ question: Question; visible: boolean }> = ({ question, visible }) => {
 	const { kind, title, message, buttons, input } = question;
 	const [text, setText] = useState(input?.value ?? "");
 	const isSheet = kind === "sheet";
@@ -362,7 +367,7 @@ const QuestionView: Component<{ question: Question }> = ({ question }) => {
 		}, index);
 
 	return jsx(isSheet ? Sheet : Dialog, {
-		visible: true,
+		visible,
 		animationType: isSheet ? "slide" : "fade",
 		// 閉じない場合も、戻る操作は受け取って後ろの画面へ渡さない。
 		onClose: () => {
@@ -407,14 +412,17 @@ const QuestionView: Component<{ question: Question }> = ({ question }) => {
 
 /** 通知、確認の画面、操作の一覧を表示する。画面の外枠の中に一つだけ置く。 */
 export const FeedbackHost: Component = () => {
-	const toast = toasts.value[0];
-	const question = questions.value[0];
+	const current = toasts.value[0];
+	const asked = questions.value[0];
+	// 次がなければ、閉じる動きの間だけ直前のものを残す。
+	const toast = useLingeringValue(current ?? null, TOAST_CLOSING);
+	const question = useLingeringValue(asked ?? null, QUESTION_CLOSING);
 
 	return jsx("view", {
 		class: "ruvo-feedback",
 		children: [
-			toast ? jsx(ToastView, { toast }, toast.id) : null,
-			question ? jsx(QuestionView, { question }, question.id) : null,
+			toast ? jsx(ToastView, { toast, leaving: !current }, toast.id) : null,
+			question ? jsx(QuestionView, { question, visible: asked !== undefined }, question.id) : null,
 		],
 	});
 };

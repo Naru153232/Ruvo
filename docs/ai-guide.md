@@ -91,7 +91,7 @@ export default function App(): JSXElement {
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` `minimumDate` `maximumDate` `minuteStep` |
 | `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
 | `BottomSheet` | `visible` `onClose` `detents={["auto", "half", "full"]}` `dismissible` `backdrop`（指で引ける面） |
-| `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title` |
+| `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く |
 | `SwipeActions` | `leading` `trailing`（`[{ label, onPress, color, destructive }]`） `fullSwipe`。一覧の行を包む |
 | `Popover` `Tooltip` | `visible` `content` `onClose` / `label` |
 | `Pager` | `index` `onChange(next)` `indicator`（子が 1 ページずつ） |

@@ -19,11 +19,11 @@ const open = state(false);
 
 ### `animationType`
 
-開くときの動き。`slide` は `Drawer` では横から、ほかは下から出ます。
+開閉の動き。`slide` は `Drawer` では横から、ほかは下から出て、閉じるときは同じ側へ戻ります。`"none"` で動きをなくします。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `"none" \| "fade" \| "slide"` | `"none"` | すべて |
+| `"none" \| "fade" \| "slide"` | `Drawer` と `Sheet` は `"slide"`、ほかは `"fade"` | すべて |
 
 ### `backdropColor`
 
@@ -51,7 +51,7 @@ const open = state(false);
 
 ### `onDismiss`
 
-表示をやめたときに呼びます。画面から取り除いたときも含みます。
+閉じる動きが終わって、表示をやめたときに呼びます。画面から取り除いたときも含みます。閉じる操作がされた時点は `onClose` で分かります。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
@@ -105,6 +105,6 @@ const open = state(false);
 
 ## React Native との違い
 
-- 閉じるときの動きはありません。指で引いて閉じる面には [BottomSheet](bottom-sheet.md) を使います。
+- `animationType` の既定値は `"none"` ではありません。指で引いて閉じる面には [BottomSheet](bottom-sheet.md) を使います。
 - `presentationStyle` はありません。`Sheet` や `Dialog` を使います。
 - `supportedOrientations`、`onOrientationChange`、`statusBarTranslucent`、`navigationBarTranslucent`、`hardwareAccelerated`、`allowSwipeDismissal` はありません。画面の向きや帯は OS の設定で決まり、Ruvo の面は画面の中に描きます。

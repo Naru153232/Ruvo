@@ -483,7 +483,8 @@ textarea:focus {
 	flex-shrink: 0;
 	width: 24px;
 	height: 24px;
-	animation: ruvo-spin 0.8s linear infinite;
+	/* 棒1本分ずつ回す。 */
+	animation: ruvo-spin 1s steps(12) infinite;
 }
 
 /* 回転は OS の部品がする。 */
@@ -491,7 +492,7 @@ textarea:focus {
 	animation: none;
 }
 
-.ruvo-spinner-ring {
+.ruvo-spinner-spokes {
 	width: 100%;
 	height: 100%;
 }
@@ -565,9 +566,18 @@ textarea:focus {
 	background-color: #ffffff;
 }
 
-/* animationType。開くときだけ動かす。 */
+/* animationType。閉じるときは、部品が `ruvo-leaving` を付けて残す。 */
 .ruvo-animate-fade {
 	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+.ruvo-animate-fade > .ruvo-dialog-panel {
+	animation: ruvo-pop-in 0.2s ease-out;
+}
+
+/* 面を出し入れする間に、背景の色を濃くしたり薄くしたりする。 */
+.ruvo-animate-slide {
+	animation: ruvo-dim-in 0.25s ease-out;
 }
 
 .ruvo-animate-slide > .ruvo-panel {
@@ -580,6 +590,183 @@ textarea:focus {
 
 .ruvo-animate-slide > .ruvo-drawer-right-panel {
 	animation: ruvo-slide-left 0.25s ease-out;
+}
+
+.ruvo-leaving.ruvo-animate-fade {
+	animation: ruvo-fade-out 0.2s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-fade > .ruvo-dialog-panel {
+	animation: ruvo-pop-out 0.2s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-slide {
+	animation: ruvo-dim-out 0.25s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-slide > .ruvo-panel {
+	animation: ruvo-slide-down-out 0.25s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-slide > .ruvo-drawer-panel {
+	animation: ruvo-slide-left-out 0.25s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-slide > .ruvo-drawer-right-panel {
+	animation: ruvo-slide-right-out 0.25s ease-in forwards;
+}
+
+@keyframes ruvo-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes ruvo-pop-in {
+	from {
+		scale: 0.94;
+	}
+}
+
+@keyframes ruvo-pop-out {
+	to {
+		scale: 0.94;
+	}
+}
+
+@keyframes ruvo-dim-in {
+	from {
+		background-color: transparent;
+	}
+}
+
+@keyframes ruvo-dim-out {
+	to {
+		background-color: transparent;
+	}
+}
+
+@keyframes ruvo-slide-down-out {
+	to {
+		transform: translateY(100%);
+	}
+}
+
+@keyframes ruvo-slide-left-out {
+	to {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ruvo-slide-right-out {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+/* メニューと選択欄の一覧。 */
+.ruvo-menu-panel {
+	animation: ruvo-menu-in 0.15s ease-out;
+}
+
+.ruvo-leaving > .ruvo-menu-panel,
+.ruvo-leaving > .ruvo-popover,
+.ruvo-tooltip.ruvo-leaving,
+.ruvo-accordion-body.ruvo-leaving {
+	animation: ruvo-fade-out 0.15s ease-in forwards;
+}
+
+/* 通知は、出る側の端から入って同じ側へ戻る。 */
+.ruvo-toast {
+	animation: ruvo-toast-up 0.2s ease-out;
+}
+
+.ruvo-toast-top {
+	animation: ruvo-toast-down 0.2s ease-out;
+}
+
+.ruvo-toast-center {
+	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+.ruvo-toast.ruvo-leaving {
+	animation: ruvo-toast-up-out 0.2s ease-in forwards;
+}
+
+.ruvo-toast-top.ruvo-leaving {
+	animation: ruvo-toast-down-out 0.2s ease-in forwards;
+}
+
+.ruvo-toast-center.ruvo-leaving {
+	animation: ruvo-fade-out 0.2s ease-in forwards;
+}
+
+@keyframes ruvo-toast-up {
+	from {
+		opacity: 0;
+		translate: 0 24px;
+	}
+}
+
+@keyframes ruvo-toast-up-out {
+	to {
+		opacity: 0;
+		translate: 0 24px;
+	}
+}
+
+@keyframes ruvo-toast-down {
+	from {
+		opacity: 0;
+		translate: 0 -24px;
+	}
+}
+
+@keyframes ruvo-toast-down-out {
+	to {
+		opacity: 0;
+		translate: 0 -24px;
+	}
+}
+
+/* Router の画面の移り変わりと、タブの内容の切り替え。 */
+.ruvo-screen-push {
+	animation: ruvo-screen-push 0.25s ease-out;
+}
+
+.ruvo-screen-push.ruvo-modal {
+	animation: ruvo-slide-up 0.3s ease-out;
+}
+
+.ruvo-screen-reveal,
+.ruvo-tab-pane {
+	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+@keyframes ruvo-screen-push {
+	from {
+		opacity: 0;
+		transform: translateX(30%);
+	}
+}
+
+/* 途中で現れる印とボタン。 */
+.ruvo-badge,
+.ruvo-bottom-badge,
+.ruvo-top-badge,
+.ruvo-fab {
+	animation: ruvo-menu-in 0.2s ease-out;
+}
+
+.ruvo-splash.ruvo-leaving {
+	animation: ruvo-fade-out 0.25s ease-in forwards;
+}
+
+@keyframes ruvo-menu-in {
+	from {
+		opacity: 0;
+		scale: 0.95;
+	}
 }
 
 @keyframes ruvo-fade-in {
@@ -702,6 +889,7 @@ textarea:focus {
 .ruvo-select-option {
 	border-radius: 4px;
 	background-color: transparent;
+	transition: background-color 0.15s ease-out;
 }
 
 .ruvo-select-option.ruvo-checked {
@@ -749,6 +937,7 @@ textarea:focus {
 	color: #6b7280;
 	background-color: transparent;
 	font-size: 11px;
+	transition: color 0.2s ease-out, background-color 0.2s ease-out;
 }
 
 .ruvo-bottom-tab.ruvo-checked {
@@ -914,6 +1103,7 @@ textarea:focus {
 	border-radius: 0;
 	color: #6b7280;
 	background-color: transparent;
+	transition: color 0.2s ease-out, border-color 0.2s ease-out, background-color 0.2s ease-out;
 }
 
 .ruvo-top-scrollable .ruvo-top-tab {
@@ -1436,6 +1626,7 @@ textarea:focus {
 	border: 1px solid #d1d5db;
 	border-radius: 9999px;
 	font-size: 14px;
+	transition: color 0.15s ease-out, border-color 0.15s ease-out, background-color 0.15s ease-out;
 }
 
 .ruvo-chip.ruvo-checked {
