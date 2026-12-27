@@ -614,3 +614,5 @@ Press c to reload .env	اضغط c لإعادة تحميل .env
 No permission to write {}. Check the permissions, or close programs that use it	لا توجد صلاحية للكتابة في {list}. تحقق من الصلاحيات أو أغلق البرامج التي تستخدمه
 No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	لا توجد صلاحية للكتابة في {list}. يحدث هذا غالبًا بعد استخدام sudo. لإصلاحه، نفّذ: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
 Package manager for the app dependencies (default: detected from package.json and lock files)	مدير الحزم لتبعيات التطبيق (الافتراضي: يُحدد من package.json وملفات القفل)
+Preparing the Yarn PnP packages for Ruvo	يجري تجهيز حزم Yarn PnP من أجل Ruvo
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	تعذر تجهيز حزم Yarn PnP. نفّذ yarn install ثم حاول مرة أخرى

@@ -12,6 +12,7 @@ use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
 use crate::package_manager::{self as manager, has_lock, run};
+use crate::pnp;
 
 /// npm で配る SDK の名前。アプリは別名 `ruvo` で依存する。
 const CORE: &str = "@ruvodev/core";
@@ -251,6 +252,15 @@ pub fn ensure_installed(root: &Path, source: &Path) -> Result<()> {
 		return Ok(());
 	}
 
+	// yarn の PnP は、入れた後と `yarn add` の後に node_modules へ写す。
+	// package.json を直しただけのときは写せないので、先の失敗は入れた後にもう一度確かめる。
+	let _ = pnp::link(root);
+	install_missing(root, source)?;
+	pnp::link(root)
+}
+
+/// クローンの SDK を置き、足りない依存を入れる。
+fn install_missing(root: &Path, source: &Path) -> Result<()> {
 	let package = manifest(root);
 	let is_managed = package.as_ref().is_some_and(managed);
 
@@ -324,7 +334,8 @@ pub fn upgrade_sdk(root: &Path, source: &Path) -> Result<()> {
 	}
 
 	install_sdk(root, &[])?;
-	pin_sdk(root)
+	pin_sdk(root)?;
+	pnp::link(root)
 }
 
 /// `x.y.z` の版を数の組にする。
@@ -372,7 +383,10 @@ pub fn update_sdk(root: &Path, source: &Path) {
 		eprintln!("Updating the ruvo SDK of the app");
 
 		match install_sdk(root, &QUICK) {
-			Ok(()) => fetch_crates(source),
+			Ok(()) => {
+				relink(root);
+				fetch_crates(source);
+			}
 			Err(error) => eprintln!("Could not update the SDK: {error:#}"),
 		}
 
@@ -390,8 +404,18 @@ pub fn update_sdk(root: &Path, source: &Path) {
 
 	match run(root, name, &update) {
 		// 次にオフラインでビルドできるように、新しい版が使うクレートも取得する。
-		Ok(()) => fetch_crates(source),
+		Ok(()) => {
+			relink(root);
+			fetch_crates(source);
+		}
 		Err(error) => eprintln!("Could not update the SDK: {error:#}"),
+	}
+}
+
+/// 自動の更新の後に PnP の写しをそろえる。失敗しても続ける。
+fn relink(root: &Path) {
+	if let Err(error) = pnp::link(root) {
+		eprintln!("Could not update the SDK: {error:#}");
 	}
 }
 
@@ -453,7 +477,13 @@ pub fn sdk_source() -> Result<PathBuf> {
 				fs::write(folder.join("yarn.lock"), "")?;
 			}
 
-			run(&folder, name, &["add", &package])?;
+			// ここは CLI の保存場所なので、yarn 2 以降でも node_modules に入れる。
+			manager::run_with(
+				&folder,
+				name,
+				&["add", &package],
+				&[("YARN_NODE_LINKER", "node-modules")],
+			)?;
 		}
 	}
 

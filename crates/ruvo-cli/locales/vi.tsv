@@ -614,3 +614,5 @@ Press c to reload .env	Nhấn c để đọc lại .env
 No permission to write {}. Check the permissions, or close programs that use it	Không có quyền ghi vào {list}. Hãy kiểm tra quyền, hoặc đóng các chương trình đang dùng nó
 No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Không có quyền ghi vào {list}. Việc này thường xảy ra sau khi dùng sudo. Để khắc phục, hãy chạy: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
 Package manager for the app dependencies (default: detected from package.json and lock files)	Trình quản lý gói cho các phần phụ thuộc của ứng dụng (mặc định: xác định từ package.json và tệp khóa)
+Preparing the Yarn PnP packages for Ruvo	Đang chuẩn bị các gói Yarn PnP cho Ruvo
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	Không thể chuẩn bị các gói Yarn PnP. Hãy chạy yarn install rồi thử lại

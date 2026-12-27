@@ -614,3 +614,5 @@ Press c to reload .env	Premi c per ricaricare .env
 No permission to write {}. Check the permissions, or close programs that use it	Nessun permesso di scrittura su {list}. Controlla i permessi o chiudi i programmi che lo usano
 No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Nessun permesso di scrittura su {list}. Succede spesso dopo aver usato sudo. Per risolvere, esegui: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
 Package manager for the app dependencies (default: detected from package.json and lock files)	Gestore di pacchetti per le dipendenze dell'app (predefinito: in base a package.json e ai file di lock)
+Preparing the Yarn PnP packages for Ruvo	Preparazione dei pacchetti Yarn PnP per Ruvo
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	Impossibile preparare i pacchetti Yarn PnP. Esegui yarn install e riprova

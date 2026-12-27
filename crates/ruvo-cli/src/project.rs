@@ -188,7 +188,7 @@ fn populate(root: &Path, name: &str, source: &Path) -> Result<()> {
 		("package.json", package.as_str()),
 		(
 			".gitignore",
-			".ruvo/\n*.ruvo-lock\nnode_modules/\ndist/\n.DS_Store\n.env\n.env.*\n!.env.example\n",
+			".ruvo/\n*.ruvo-lock\nnode_modules/\n.yarn/\n.pnp.*\ndist/\n.DS_Store\n.env\n.env.*\n!.env.example\n",
 		),
 	] {
 		if matches!(file, ".gitignore" | "AGENTS.md" | "ruvo.config.ts")

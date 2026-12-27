@@ -614,3 +614,5 @@ Press c to reload .env	Нажмите c, чтобы перечитать .env
 No permission to write {}. Check the permissions, or close programs that use it	Нет прав на запись в {list}. Проверьте права или закройте программы, которые это используют
 No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Нет прав на запись в {list}. Так часто бывает после использования sudo. Чтобы исправить, выполните: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
 Package manager for the app dependencies (default: detected from package.json and lock files)	Менеджер пакетов для зависимостей приложения (по умолчанию определяется по package.json и lock-файлам)
+Preparing the Yarn PnP packages for Ruvo	Подготовка пакетов Yarn PnP для Ruvo
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	Не удалось подготовить пакеты Yarn PnP. Выполните yarn install и повторите попытку

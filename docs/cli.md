@@ -186,7 +186,9 @@ npm、bun、yarn、pnpm に対応します。次の順で、最初に決まっ�
 4. 起動に使った道具（`bunx` など）、または CLI をグローバルに入れた道具
 5. 入っている道具（npm、bun、pnpm、yarn の順）
 
-yarn 2 以降は、`nodeLinker` を指定していなければ `node_modules` に入れます（Plug'n'Play には対応していません）。自分で `yarn install` する場合は `.yarnrc.yml` に `nodeLinker: node-modules` を書いてください。
+yarn 3 と 4 は、初期設定の Plug'n'Play のまま使えます。Ruvo は `node_modules` を読むので、zip にあるパッケージをアプリの `node_modules` に写します。yarn の設定、`.pnp.cjs`、ロックファイルは変えません。`yarn add` などで依存が変わると、次の `ruvo` のコマンドで写し直します。ワークスペースのパッケージは毎回写し直すので、`ruvo dev` の実行中の編集は起動し直すと反映されます。yarn 4 は公開直後の版を断るため、`npmPreapprovedPackages` を自分で指定していなければ、`ruvo` が実行する yarn では `@ruvodev/*` をその対象から外します。
+
+yarn 2 は、yarn 自体が TypeScript 5 をインストールできません（`YN0066` で失敗します）。`yarn set version stable` で新しい版にしてください。
 
 権限がなくてインストールできないときは、書き込めない場所と直し方を表示します。`sudo` で `npm install` などを実行した後は、ファイルが管理者のものになって起こりがちです。
 

@@ -614,3 +614,5 @@ Press c to reload .env	按 c 重新讀取 .env
 No permission to write {}. Check the permissions, or close programs that use it	沒有寫入 {list} 的權限。請檢查權限，或關閉正在使用它的程式
 No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	沒有寫入 {list} 的權限。使用 sudo 之後常會發生這種情況。執行以下指令即可修正：sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
 Package manager for the app dependencies (default: detected from package.json and lock files)	安裝應用程式相依套件的套件管理工具（預設依 package.json 和鎖定檔判斷）
+Preparing the Yarn PnP packages for Ruvo	正在為 Ruvo 準備 Yarn PnP 的套件
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	無法準備 Yarn PnP 的套件。請執行 yarn install 後再試一次

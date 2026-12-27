@@ -141,6 +141,8 @@ try {
 			os: [target.os],
 			cpu: [target.cpu],
 			files: ["bin"],
+			// yarn の PnP は zip のままだと本体を起動できないので、展開させる。
+			preferUnplugged: true,
 		});
 
 		mkdirSync(join(host, "bin"));
@@ -154,6 +156,7 @@ try {
 		name: "@ruvodev/source",
 		description: "Ruvo source used to build app hosts",
 		files: ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates", "packages", "docs", "examples"],
+		preferUnplugged: true,
 	});
 
 	copySource(sources);
@@ -164,6 +167,7 @@ try {
 		type: "module",
 		engines: base.engines,
 		bin: { ruvo: "bin/ruvo.mjs" },
+		preferUnplugged: true,
 		files: ["bin"],
 		dependencies: { "@ruvodev/source": base.version },
 		optionalDependencies: Object.fromEntries(
