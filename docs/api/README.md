@@ -97,6 +97,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `Tab.View` / `Tab.Item` | 上部にも置けるタブ。[使い方](../use/tab.md) |
 | `BottomTabs` (`ruvo/bottom-tabs`) | 画面下のタブ。[使い方](../use/bottom-tabs.md) |
 | `NativeBottomTabs` (`ruvo/native-tabs`) | iOS 標準のタブバー。[使い方](../use/bottom-tabs.md) |
+| `GlassContainer` | 近い `GlassView` をつなげる。[使い方](../use/glass-view.md#glasscontainer-でつなげる) |
 | `GlassView` | 後ろをぼかす面。[使い方](../use/glass-view.md) |
 | `GlassPanel` | 見出しと説明を持つガラスの板。[使い方](../use/glass-panel.md) |
 | `KeyboardAvoidingView` | キーボードを避ける枠。[使い方](../use/keyboard-avoiding-view.md) |

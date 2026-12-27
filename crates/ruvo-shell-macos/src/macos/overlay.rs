@@ -6,10 +6,11 @@
 //! 置く。動画のビューはマウスの操作を受けず、親の HostView に渡る。部品のビューは操作を受ける。
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{NSColor, NSView, NSWindowOrderingMode};
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::CGImage;
@@ -27,6 +28,8 @@ enum Content {
 		view: Retained<NSView>,
 		/// 最後に設定した種類、色、角の丸み。同じなら設定し直さない。
 		look: Option<(bool, Option<Color>, f32)>,
+		/// つなげるまとまり。
+		container: Option<NodeId>,
 	},
 	#[cfg(feature = "video")]
 	Video {
@@ -56,6 +59,8 @@ pub struct OverlayViews {
 	shown: HashMap<NodeId, Shown>,
 	/// ガラスより手前を描いた面。
 	top: Option<Retained<NSView>>,
+	/// 近いガラスをつなげる面と、つなげる距離。
+	containers: HashMap<NodeId, (Retained<NSView>, f32)>,
 }
 
 impl OverlayViews {
@@ -146,20 +151,38 @@ impl HostView {
 				continue;
 			};
 
-			let is_glass = matches!(shown.content, Content::Glass { .. });
+			if let OverlayContent::Glass {
+				container: wanted, ..
+			} = overlay.content
+			{
+				let grouped = wanted.and_then(|(node, spacing)| {
+					let content = container_content(self, &mut views.containers, node, spacing)?;
 
-			// SAFETY: メインスレッドで、親を読むだけである。
-			if unsafe { shown.clip.superview() }.is_none() {
-				if is_glass {
+					Some((node, content))
+				});
+				let target: &NSView = match &grouped {
+					Some((_, content)) => content,
+					None => self,
+				};
+
+				// SAFETY: メインスレッドで、親を読むだけである。
+				let current = unsafe { shown.clip.superview() };
+
+				if current.is_none_or(|current| !std::ptr::eq(&*current, target)) {
 					// ガラスは、手前の面とほかの表示の下に置く。
-					self.addSubview_positioned_relativeTo(
+					target.addSubview_positioned_relativeTo(
 						&shown.clip,
 						NSWindowOrderingMode::Below,
 						None,
 					);
-				} else {
-					self.addSubview(&shown.clip);
 				}
+
+				if let Content::Glass { container, .. } = &mut shown.content {
+					*container = grouped.map(|(node, _)| node);
+				}
+			// SAFETY: メインスレッドで、親を読むだけである。
+			} else if unsafe { shown.clip.superview() }.is_none() {
+				self.addSubview(&shown.clip);
 			}
 
 			update(&mut shown, &overlay, &layer);
@@ -169,6 +192,23 @@ impl HostView {
 
 		gone.extend(views.shown.drain().map(|(_, shown)| shown));
 		views.shown = next;
+
+		// 中のガラスがなくなった面を外す。
+		let OverlayViews {
+			shown, containers, ..
+		} = &mut *views;
+
+		containers.retain(|node, (view, _)| {
+			let used = shown.values().any(
+				|shown| matches!(shown.content, Content::Glass { container: Some(it), .. } if it == *node),
+			);
+
+			if !used {
+				view.removeFromSuperview();
+			}
+
+			used
+		});
 		drop(views);
 
 		// 入力中の部品を外すと AppKit が知らせてくるので、一覧の借用を終えてから外す。
@@ -240,16 +280,30 @@ impl HostView {
 
 			return;
 		};
-		let OverlayViews { shown, top } = &mut *views;
+		let OverlayViews {
+			shown,
+			top,
+			containers,
+		} = &mut *views;
 		let top = top.get_or_insert_with(|| {
 			let view = plain_view(self.mtm());
 
 			view.setWantsLayer(true);
 			view
 		});
-		let glasses = shown
+		let alone = shown
 			.values()
-			.filter(|shown| matches!(shown.content, Content::Glass { .. }));
+			.filter(|shown| {
+				matches!(
+					shown.content,
+					Content::Glass {
+						container: None,
+						..
+					}
+				)
+			})
+			.map(|shown| &shown.clip);
+		let glasses = alone.chain(containers.values().map(|(view, _)| view));
 
 		// どのガラスよりも上で、ほかの表示よりは下になる位置に置く。一度置けば順は変わらないので、
 		// 後から足したガラスは一番下に入る。
@@ -259,7 +313,7 @@ impl HostView {
 
 			for glass in glasses {
 				self.addSubview_positioned_relativeTo(
-					&glass.clip,
+					glass,
 					NSWindowOrderingMode::Below,
 					Some(top),
 				);
@@ -274,6 +328,65 @@ impl HostView {
 	}
 }
 
+define_class!(
+	/// まとまりの中身。画面と同じく、左上を原点にする。
+	// SAFETY: 上書きするメソッドは NSView の約束を守る。Drop はない。
+	#[unsafe(super(NSView))]
+	#[thread_kind = MainThreadOnly]
+	struct FlippedView;
+
+	impl FlippedView {
+		#[unsafe(method(isFlipped))]
+		fn is_flipped(&self) -> bool {
+			true
+		}
+	}
+);
+
+/// まとまりの面を用意して、ガラスを置くビューを返す。macOS 26 より前なら None。
+fn container_content(
+	owner: &HostView,
+	containers: &mut HashMap<NodeId, (Retained<NSView>, f32)>,
+	node: NodeId,
+	spacing: f32,
+) -> Option<Retained<NSView>> {
+	let class = AnyClass::get(c"NSGlassEffectContainerView")?;
+
+	if let Entry::Vacant(entry) = containers.entry(node) {
+		// SAFETY: NSGlassEffectContainerView は NSView の子で、引数のない new で作れる。
+		let view: Option<Retained<NSView>> = unsafe { msg_send![class, new] };
+		let view = view?;
+		let content = FlippedView::alloc(owner.mtm()).set_ivars(());
+		// SAFETY: NSView の initWithFrame: の型と一致する。
+		let content: Retained<FlippedView> =
+			unsafe { msg_send![super(content), initWithFrame: NSRect::ZERO] };
+
+		// SAFETY: contentView は NSView を受け取る。
+		let _: () = unsafe { msg_send![&view, setContentView: &**content] };
+		owner.addSubview_positioned_relativeTo(&view, NSWindowOrderingMode::Below, None);
+		entry.insert((view, f32::NAN));
+	}
+
+	let (view, current) = containers.get_mut(&node)?;
+
+	if *current != spacing {
+		// SAFETY: NSGlassEffectContainerView の spacing は CGFloat を受け取る。
+		let _: () = unsafe { msg_send![&**view, setSpacing: f64::from(spacing)] };
+		*current = spacing;
+	}
+
+	view.setFrame(owner.bounds());
+
+	// SAFETY: contentView は上で設定した NSView を返す。
+	let content: Option<Retained<NSView>> = unsafe { msg_send![&**view, contentView] };
+
+	if let Some(content) = &content {
+		content.setFrame(owner.bounds());
+	}
+
+	content
+}
+
 /// 新しい表示を作る。部品を組み込んでいなければ None。
 fn create(owner: &HostView, overlay: &Overlay, layer: &OverlayLayer) -> Option<Shown> {
 	let mtm = owner.mtm();
@@ -286,7 +399,11 @@ fn create(owner: &HostView, overlay: &Overlay, layer: &OverlayLayer) -> Option<S
 			clip.addSubview(&view);
 			Some(Shown {
 				clip,
-				content: Content::Glass { view, look: None },
+				content: Content::Glass {
+					view,
+					look: None,
+					container: None,
+				},
 			})
 		}
 		OverlayContent::Video { .. } => {
@@ -346,7 +463,7 @@ fn create(owner: &HostView, overlay: &Overlay, layer: &OverlayLayer) -> Option<S
 /// 中身の変化を反映する。
 fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 	match &mut shown.content {
-		Content::Glass { view, look } => {
+		Content::Glass { view, look, .. } => {
 			let _ = layer;
 			let OverlayContent::Glass {
 				clear,

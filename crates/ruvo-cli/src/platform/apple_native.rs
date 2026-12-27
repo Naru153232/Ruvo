@@ -47,9 +47,8 @@ const MODULES: [(&str, &[&str], &str); 14] = [
 /// 画面に重ねる部品の名前、Swift のファイル、部品を作る型の名前。
 ///
 /// 手続きも持つものは [`MODULES`] にもあり、同じファイルに両方の型を書く。
-const VIEWS: [(&str, &str, &str); 7] = [
+const VIEWS: [(&str, &str, &str); 6] = [
 	("tabBar", "TabBar.swift", "RuvoTabBarBox"),
-	("glassPanel", "GlassPanel.swift", "RuvoGlassPanelBox"),
 	("symbol", "Symbol.swift", "RuvoSymbolBox"),
 	("webView", "WebView.swift", "RuvoWebViewBox"),
 	("map", "Map.swift", "RuvoMapBox"),
@@ -63,11 +62,10 @@ const VIEWS: [(&str, &str, &str); 7] = [
 const MAP_LOCATION: &str = "mapLocation";
 
 /// macOS にも実装がある機能。
-const MACOS: [&str; 8] = [
+const MACOS: [&str; 7] = [
 	"background",
 	"system",
 	"photos",
-	"glassPanel",
 	"symbol",
 	"webView",
 	"map",
@@ -77,9 +75,8 @@ const MACOS: [&str; 8] = [
 /// 開発用のアプリにも入れる機能。
 ///
 /// ほかの機能は、Info.plist の申告、利用目的の説明、開発者ごとの権限のどれかが要る。
-const DEVELOPMENT: [&str; 9] = [
+const DEVELOPMENT: [&str; 8] = [
 	"tabBar",
-	"glassPanel",
 	"symbol",
 	"webView",
 	"map",
@@ -129,7 +126,6 @@ fn swift_files(names: &[&str], macos: bool) -> Vec<&'static str> {
 		let file = match (macos, name) {
 			(true, "system") => "MacSystem.swift",
 			(true, "background") => "MacBackground.swift",
-			(true, "glassPanel") => "MacGlassPanel.swift",
 			(true, "symbol") => "MacSymbol.swift",
 			_ => file,
 		};

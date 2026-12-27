@@ -23,7 +23,6 @@ pub const MODULES: [&str; 18] = [
 	"push",
 	// 画面に重ねる部品だけを持つ。手続きはない。
 	"tabBar",
-	"glassPanel",
 	"symbol",
 	// 画面に重ねる部品と、その操作や中身の受け渡しを持つ。
 	"webView",
