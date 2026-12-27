@@ -285,6 +285,8 @@ final class JniTest implements HostCallbacks {
 		check("戻る", false, Native.goBack(id));
 		// 画面にない部品への通知は、何もせずに終わる。
 		Native.controlText(id, 999, "日本");
+		Native.controlFocus(id, 999, true);
+		Native.controlFocus(id, 999, false);
 		Native.surface(id, null);
 		Native.draw(id);
 		Native.destroy(id);
