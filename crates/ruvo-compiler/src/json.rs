@@ -23,9 +23,18 @@ pub(crate) fn compile(id: &str, source: &str) -> Result<Script, Vec<Diagnostic>>
 
 	let code = format!("export default JSON.parse({});\n", module::quote(text));
 
+	let mut code = module::to_function_body(&code);
+
+	// パッケージには、`import { version } from "./package.json"` のように読むものがある。
+	if crate::barrel::is_package(id) {
+		let data = format!("JSON.parse({})", module::quote(text));
+
+		code.push_str(&format!("__exportStar(Object({data}));\n"));
+	}
+
 	Ok(Script {
 		uses_public_env: false,
-		code: module::to_function_body(&code),
+		code,
 		ui: None,
 		map: None,
 		imports: Vec::new(),

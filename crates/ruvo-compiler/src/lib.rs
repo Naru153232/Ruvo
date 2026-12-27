@@ -30,6 +30,7 @@ mod diagnostics;
 mod entry;
 mod environment;
 mod expressions;
+mod globals;
 mod json;
 mod keys;
 mod module;

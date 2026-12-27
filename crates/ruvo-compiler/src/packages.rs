@@ -155,6 +155,40 @@ fn substituted(root: &Path, package: &str, manifest: &Value, target: &str) -> Op
 	}
 }
 
+/// `#` で始まる名前を、`importer` を含むパッケージの `imports` から探す。
+pub(crate) fn internal(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {
+	let missing = || format!("\"{specifier}\" is not listed in the package's imports");
+	let mut folder = importer;
+
+	loop {
+		folder = folder.rsplit_once('/').map_or("", |(parent, _)| parent);
+		let metadata = join(folder, "package.json").ok_or_else(missing)?;
+		let manifest: Option<Value> = local_file(root, &metadata)
+			.ok()
+			.and_then(|path| fs::read_to_string(path).ok())
+			.and_then(|text| serde_json::from_str(&text).ok());
+
+		if let Some(imports) = manifest.as_ref().and_then(|value| value.get("imports")) {
+			let target = imports
+				.as_object()
+				.and_then(|paths| matching(paths, specifier))
+				.ok_or_else(missing)?;
+
+			return if target.starts_with("./") {
+				join(folder, &target)
+					.and_then(|id| probe(root, &id))
+					.ok_or_else(missing)
+			} else {
+				crate::resolve::resolve(root, &metadata, &target)
+			};
+		}
+
+		if folder.is_empty() || manifest.is_some_and(|value| value.get("name").is_some()) {
+			return Err(missing());
+		}
+	}
+}
+
 /// `exports` の中で `subpath` に対応するファイル。`./a/*` の形にも対応する。
 fn exported(exports: &Value, subpath: &str) -> Option<String> {
 	let key = if subpath.is_empty() {
@@ -169,7 +203,12 @@ fn exported(exports: &Value, subpath: &str) -> Option<String> {
 		return (key == ".").then(|| condition(exports)).flatten();
 	};
 
-	if let Some(value) = paths.get(&key) {
+	matching(paths, &key)
+}
+
+/// `key` と同じか、`*` を含む指定に当たるものを選ぶ。
+fn matching(paths: &serde_json::Map<String, Value>, key: &str) -> Option<String> {
+	if let Some(value) = paths.get(key) {
 		return condition(value);
 	}
 

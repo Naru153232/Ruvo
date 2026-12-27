@@ -78,6 +78,16 @@ interface Console {
 	warn(...values: unknown[]): void;
 	/** エラーを出力する。 */
 	error(...values: unknown[]): void;
+	/** 呼び出しの経路を付けて出力する。 */
+	trace(...values: unknown[]): void;
+	/** 条件が成り立たないときだけ、エラーを出力する。 */
+	assert(condition?: boolean, ...values: unknown[]): void;
+	/** 名前ごとに、呼び出した回数を出力する。 */
+	count(label?: string): void;
+	/** 時間を計り始める。 */
+	time(label?: string): void;
+	/** `time` からの時間を出力する。 */
+	timeEnd(label?: string): void;
 }
 declare var console: Console;
 

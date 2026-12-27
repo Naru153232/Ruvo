@@ -126,7 +126,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// 配布版に再送はない。比較専用のバイト列とパスは残さず、書体だけをホストに委ねる。
 		engine.font_assets = Default::default();
 		engine.apply_styles(resources.styles, &[]);
-		script::send_messages(&mut engine.js)?;
+		script::prepare(&mut engine.js)?;
 		let started = engine.js.call("start", "")?;
 
 		if let Some(error) = engine.collect(false).into_iter().next() {

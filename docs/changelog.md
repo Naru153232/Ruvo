@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- [npm ライブラリ](use/npm-libraries.md)で使える範囲を広げました。どの OS でも `fetch`、`XMLHttpRequest`、`URL`、`TextEncoder`、`crypto` などブラウザ標準の機能と、`Buffer`、`stream`、`crypto`、`http` などの Node.js の機能を使えます。axios や uuid がそのまま動きます。アプリのコードからも `fetch` などを呼べ、型も付きます。
 - `ruvo dev` の実行中に、`r` で再読み込み、`R` でアプリの起動し直し、`c` で再コンパイル、`q` で終了できる[キー操作](cli.md#実行中のキー操作)を追加しました。iOS のシミュレーターでは未確認です。
 - [CSS](css-compatibility.md) で部分対応だった項目をすべて対応にしました。複数の背景画像と `url()`、`@layer`、`@import` と `@media` の条件、`vertical-align`、`text-decoration` の種類と色、縦横を分けた `border-radius`、`perspective` と `rotateY()` などの奥行きのある変形を使えます。実機とブラウザの画面では未確認です。
 - Linux で [Video](use/video.md) と [Audio](use/audio.md) を使えるようにしました。OS に入っている GStreamer を実行時に読み込みます。仮想の画面で合成した動画の再生を確認しました。

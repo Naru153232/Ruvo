@@ -233,6 +233,101 @@ function installRuvoRuntime(provideModules) {
 			warn: log("warn"),
 			error: log("error"),
 		};
+		installConsoleExtras(global.console);
+	}
+
+	/** npm のパッケージが呼ぶことのある、残りの記録の関数を足す。 */
+	function installConsoleExtras(console) {
+		const counts = new Map();
+		const starts = new Map();
+		const elapsed = (label) => `${label}: ${Date.now() - (starts.get(label) ?? Date.now())}ms`;
+
+		Object.assign(console, {
+			trace: console.debug,
+			dir: (value) => console.log(value),
+			dirxml: console.log,
+			table: (value) => console.log(value),
+			group: console.log,
+			groupCollapsed: console.log,
+			groupEnd() {},
+			assert(passed, ...values) {
+				if (!passed) {
+					console.error("Assertion failed:", ...values);
+				}
+			},
+			count(label = "default") {
+				counts.set(label, (counts.get(label) ?? 0) + 1);
+				console.log(`${label}: ${counts.get(label)}`);
+			},
+			countReset: (label = "default") => void counts.delete(label),
+			time: (label = "default") => void starts.set(label, Date.now()),
+			timeLog: (label = "default", ...values) => console.log(elapsed(label), ...values),
+			timeEnd(label = "default") {
+				console.log(elapsed(label));
+				starts.delete(label);
+			},
+		});
+	}
+
+	// ---- 乱数 ----
+
+	/** OS の乱数から作った、次の計算に使う鍵。 */
+	let seed = null;
+
+	/** ChaCha20 の一区切り、64 バイトを作る。 */
+	function chacha(key, counter) {
+		const start = Uint32Array.of(
+			0x61707865, 0x3320646e, 0x79622d32, 0x6b206574, ...key, counter, 0, 0, 0,
+		);
+		const state = start.slice();
+		const mix = (a, b, turn) => {
+			const value = state[a] ^ state[b];
+
+			state[a] = (value << turn) | (value >>> (32 - turn));
+		};
+		const quarter = (a, b, c, d) => {
+			state[a] += state[b];
+			mix(d, a, 16);
+			state[c] += state[d];
+			mix(b, c, 12);
+			state[a] += state[b];
+			mix(d, a, 8);
+			state[c] += state[d];
+			mix(b, c, 7);
+		};
+
+		for (let round = 0; round < 10; round++) {
+			quarter(0, 4, 8, 12);
+			quarter(1, 5, 9, 13);
+			quarter(2, 6, 10, 14);
+			quarter(3, 7, 11, 15);
+			quarter(0, 5, 10, 15);
+			quarter(1, 6, 11, 12);
+			quarter(2, 7, 8, 13);
+			quarter(3, 4, 9, 14);
+		}
+
+		return state.map((value, index) => value + start[index]);
+	}
+
+	/** 推測できないバイト列を作る。鍵は毎回作り直し、前の結果をたどれないようにする。 */
+	function random(count) {
+		if (!seed) {
+			throw new Error("Random values are not available");
+		}
+
+		const key = seed;
+		const bytes = new Uint8Array(count);
+
+		seed = chacha(key, 0).slice(0, 8);
+
+		for (let at = 0, counter = 1; at < count; at += 64, counter++) {
+			const block = new Uint8Array(chacha(key, counter).buffer);
+
+			bytes.set(block.subarray(0, count - at), at);
+		}
+
+		return bytes;
 	}
 
 	// ---- タイマー ----
@@ -295,6 +390,8 @@ function installRuvoRuntime(provideModules) {
 
 	global.__ruvo = {
 		viewport: undefined,
+		/** 指定した数の乱数のバイト列を返す。ブラウザでは自身の `crypto` を使う。 */
+		random,
 		/** 描画コールバックと時間の原点を合わせる。QuickJS 自身の時計とは起点が異なる。 */
 		frameTime: isBrowser ? () => global.performance.now() : currentTime,
 		/** 画面の変更を、書かれた順にためる。 */
@@ -321,6 +418,11 @@ function installRuvoRuntime(provideModules) {
 		/** 共通の JS が出す文を、端末の言語で受け取る。 */
 		messages(json) {
 			global.__ruvoMessages = JSON.parse(json);
+			return "";
+		},
+		/** 起動時に、OS の乱数 32 バイトを 8 個の整数で受け取る。 */
+		entropy(json) {
+			seed = Uint32Array.from(JSON.parse(json));
 			return "";
 		},
 		/**

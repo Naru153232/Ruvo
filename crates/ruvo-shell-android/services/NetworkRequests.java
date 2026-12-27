@@ -2,6 +2,7 @@
 package dev.ruvo.shell;
 
 import android.os.Handler;
+import android.util.Base64;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -14,7 +15,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,8 +27,8 @@ final class NetworkRequests implements RuvoView.Service {
 	private static final int LIMIT_MS = 130_000;
 	/** src/ruvo-platform の HTTP_RESPONSE_BYTES と同じ値。 */
 	private static final int MAX_BODY = 4 * 1024 * 1024;
-	/** src/ruvo-platform の HTTP_IMAGE_BYTES と同じ値。 */
-	private static final int MAX_IMAGE = 8 * 1024 * 1024;
+	/** src/ruvo-platform の HTTP_IMAGE_BYTES、HTTP_RAW_BYTES と同じ値。 */
+	private static final int MAX_LARGE = 8 * 1024 * 1024;
 
 	private final RuvoView view;
 	private final Handler handler;
@@ -107,7 +107,9 @@ final class NetworkRequests implements RuvoView.Service {
 			send(connection, request);
 			status = connection.getResponseCode();
 			head = headers(connection);
-			body = read(connection, status, request.optBoolean("image") ? MAX_IMAGE : MAX_BODY);
+			boolean large = request.optBoolean("image") || request.optBoolean("raw");
+
+			body = read(connection, status, large ? MAX_LARGE : MAX_BODY);
 			code = body == null ? RuvoView.Service.TOO_LARGE : RuvoView.Service.OK;
 		} catch (SocketTimeoutException timeout) {
 			code = RuvoView.Service.TIMEOUT;
@@ -167,7 +169,7 @@ final class NetworkRequests implements RuvoView.Service {
 			return;
 		}
 
-		byte[] bytes = request.getString("body").getBytes(StandardCharsets.UTF_8);
+		byte[] bytes = Base64.decode(request.getString("body"), Base64.DEFAULT);
 
 		connection.setDoOutput(true);
 		connection.setFixedLengthStreamingMode(bytes.length);

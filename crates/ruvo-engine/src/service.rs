@@ -5,9 +5,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use ruvo_platform::{
-	DeviceError, FILE_BYTES, HttpRequest, HttpResponse, JsEngine, NATIVE_REPLY_BYTES, NativeCall,
-	PickKind, Platform, SERVICE_IN_FLIGHT, ScriptError, SecretOp, ServiceReply, ServiceRequest,
-	ShareContent, SocketOp, Time,
+	DeviceError, FILE_BYTES, HTTP_RAW_BYTES, HttpRequest, HttpResponse, JsEngine,
+	NATIVE_REPLY_BYTES, NativeCall, PickKind, Platform, SERVICE_IN_FLIGHT, ScriptError, SecretOp,
+	ServiceReply, ServiceRequest, ShareContent, SocketOp, Time,
 };
 use serde_json::{Map, Value, json};
 
@@ -17,6 +17,8 @@ use crate::device::{Gesture, reply};
 struct Pending {
 	id: u64,
 	prompt: bool,
+	/// 応答の本文を base64 で返す通信。
+	raw: bool,
 }
 
 /// 画面を作り直した回数。ホストの番号の上位に入れ、前の画面への遅い結果と区別する。
@@ -58,9 +60,22 @@ fn http(source: &str) -> Result<HttpRequest, DeviceError> {
 			Ok((name.clone(), value.to_owned()))
 		})
 		.collect::<Result<Vec<_>, DeviceError>>()?;
+	let raw = value.get("raw") == Some(&Value::Bool(true));
 	let body = match value.get("body") {
 		None | Some(Value::Null) => None,
-		Some(Value::String(body)) => Some(body.clone()),
+		Some(Value::String(body)) if raw => {
+			// 復号する前に大きさを確かめ、上限を超えるメモリを確保しない。
+			if body.len() > HTTP_RAW_BYTES.div_ceil(3) * 4 {
+				return Err(DeviceError::TooLarge);
+			}
+
+			Some(
+				BASE64_STANDARD
+					.decode(body)
+					.map_err(|_| DeviceError::Invalid)?,
+			)
+		}
+		Some(Value::String(body)) => Some(body.clone().into_bytes()),
 		Some(_) => return Err(DeviceError::Invalid),
 	};
 
@@ -69,6 +84,7 @@ fn http(source: &str) -> Result<HttpRequest, DeviceError> {
 		url: text("url").ok_or(DeviceError::Invalid)?.to_owned(),
 		headers,
 		body,
+		raw,
 		binary: false,
 	})
 }
@@ -162,15 +178,21 @@ fn parse(args: &[Value]) -> Result<ServiceRequest, DeviceError> {
 	Ok(request)
 }
 
-/// 応答を SDK が検査する一つの文字列にまとめる。
-fn response(response: HttpResponse) -> String {
-	let headers: Map<String, Value> = response
-		.headers
+/// 応答を SDK が検査する一つの文字列にまとめる。`raw` の本文は base64 にする。
+fn response(mut response: HttpResponse, raw: bool) -> Result<String, DeviceError> {
+	let status = response.status;
+	let headers = std::mem::take(&mut response.headers);
+	let body = if raw {
+		BASE64_STANDARD.encode(response.body)
+	} else {
+		response.into_text()?
+	};
+	let headers: Map<String, Value> = headers
 		.into_iter()
 		.map(|(name, value)| (name, Value::String(value)))
 		.collect();
 
-	json!({"status": response.status, "headers": headers, "body": response.body}).to_string()
+	Ok(json!({"status": status, "headers": headers, "body": body}).to_string())
 }
 
 impl Services {
@@ -225,6 +247,7 @@ impl Services {
 		}
 
 		let prompt = request.is_prompt();
+		let raw = matches!(&request, ServiceRequest::Http(request) if request.raw);
 
 		if prompt && !gesture.take_prompt() {
 			return Err(DeviceError::Denied);
@@ -241,7 +264,7 @@ impl Services {
 		let token = self.last_token;
 
 		platform.start_service(token, request)?;
-		self.pending.insert(token, Pending { id, prompt });
+		self.pending.insert(token, Pending { id, prompt, raw });
 		Ok(())
 	}
 
@@ -264,21 +287,27 @@ impl Services {
 				}
 				other => Ok(other),
 			})
-			.map(|answer| match answer {
-				ServiceReply::Http(value) => Some(response(value)),
-				ServiceReply::Secret(value) => value,
-				ServiceReply::File(file) => Some(
-					json!({"name": file.name, "data": BASE64_STANDARD.encode(file.data)})
-						.to_string(),
-				),
-				ServiceReply::ClipboardText(text) => text,
-				ServiceReply::ClipboardImage(data) => data.map(|data| BASE64_STANDARD.encode(data)),
-				ServiceReply::Json(text) => Some(text),
-				// 画像の取得は Engine が番号で先に受け取り、ここには来ない。
-				ServiceReply::Image(_) | ServiceReply::Done => None,
+			.and_then(|answer| match answer {
+				ServiceReply::Http(value) => response(value, item.raw).map(Some),
+				other => Ok(value(other)),
 			});
 
 		reply(js, now, item.id, result)?;
 		Ok(true)
+	}
+}
+
+/// 通信のほかの結果を、SDK が読む文字列にする。値のない成功は None。
+fn value(answer: ServiceReply) -> Option<String> {
+	match answer {
+		ServiceReply::Secret(value) => value,
+		ServiceReply::File(file) => {
+			Some(json!({"name": file.name, "data": BASE64_STANDARD.encode(file.data)}).to_string())
+		}
+		ServiceReply::ClipboardText(text) => text,
+		ServiceReply::ClipboardImage(data) => data.map(|data| BASE64_STANDARD.encode(data)),
+		ServiceReply::Json(text) => Some(text),
+		// 通信は呼び出し元が、画像の取得は Engine が番号で先に受け取り、ここには来ない。
+		ServiceReply::Http(_) | ServiceReply::Image(_) | ServiceReply::Done => None,
 	}
 }

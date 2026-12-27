@@ -4233,6 +4233,7 @@ version = "0.1.17"
 dependencies = [
  "base64 0.22.1",
  "cssparser 0.38.0",
+ "getrandom 0.4.4",
  "ruvo-compiler",
  "ruvo-js-jsc",
  "ruvo-js-quickjs",

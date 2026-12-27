@@ -8,7 +8,7 @@ use oxc::ast::ast::{ImportDeclarationSpecifier, Program, Statement, StringLitera
 use oxc::codegen::{Codegen, CodegenOptions};
 use oxc::diagnostics::OxcDiagnostic;
 use oxc::parser::Parser;
-use oxc::semantic::{Scoping, SemanticBuilder};
+use oxc::semantic::SemanticBuilder;
 use oxc::span::SourceType;
 use oxc::transformer::{TransformOptions, Transformer};
 
@@ -104,7 +104,7 @@ pub(crate) fn compile_as(
 
 	// 変換の前に、宣言のない `require` の位置を調べておく。変換は名前の解決結果を消費する。
 	let required = crate::commonjs::find(&program, &scoping);
-	let absent = absent_globals(id, &scoping);
+	let globals = crate::globals::find(root, id, &program, &scoping);
 
 	let mut options = TransformOptions::default();
 
@@ -120,7 +120,7 @@ pub(crate) fn compile_as(
 	crate::barrel::split_imports(&allocator, root, id, &mut program);
 	// 公開値はアプリ自身のコードだけに入れる。SDK と依存パッケージには渡さない。
 	let env = (!barrel::is_package(id) && !root.as_os_str().is_empty()).then_some(env);
-	let (imports, uses_public_env) = rewrite_imports(
+	let (mut imports, expressions) = rewrite_imports(
 		&allocator,
 		root,
 		id,
@@ -144,39 +144,26 @@ pub(crate) fn compile_as(
 		body
 	};
 
-	Ok(Script {
-		ui,
-		code: absent + &code,
-		map: generated.map.map(|map| map.to_json_string()),
-		imports,
-		uses_public_env,
-	})
-}
+	let mut prelude = globals.prelude;
 
-/// npm のパッケージが調べるブラウザと Node.js の値を、どのホストでも同じ内容にする文。
-///
-/// Ruvo の Web ホストにも、部品が操作できる DOM はない。`typeof window` で処理を分ける
-/// パッケージに、すべての OS で DOM を使わない側を選ばせる。
-fn absent_globals(id: &str, scoping: &Scoping) -> String {
-	const VALUES: [(&str, &str); 3] = [
-		("window", "undefined"),
-		("document", "undefined"),
-		("process", "{ env: { NODE_ENV: \"production\" } }"),
-	];
+	imports.extend(globals.imports);
 
-	if !crate::barrel::is_package(id) {
-		return String::new();
+	if expressions.uses_meta {
+		let url = module::quote(&format!("file:///{id}"));
+
+		prelude.push_str(&format!(
+			"const {} = {{ url: {url}, env: {{ MODE: \"production\", PROD: true, DEV: false, SSR: false }} }};",
+			crate::expressions::META,
+		));
 	}
 
-	let used: HashSet<&str> = (scoping.root_unresolved_references().keys())
-		.map(|name| name.as_str())
-		.collect();
-
-	VALUES
-		.iter()
-		.filter(|(name, _)| used.contains(name))
-		.map(|(name, value)| format!("const {name} = {value};"))
-		.collect()
+	Ok(Script {
+		ui,
+		code: prelude + &code,
+		map: generated.map.map(|map| map.to_json_string()),
+		imports,
+		uses_public_env: expressions.uses_public_env,
+	})
 }
 
 /// import の指定子を解決先の id に置き換え、別に送る CSS の import は取り除く。
@@ -188,12 +175,13 @@ fn rewrite_imports<'a>(
 	required: Option<&HashSet<u32>>,
 	env: Option<&PublicEnv>,
 	program: &mut Program<'a>,
-) -> Result<(Vec<Import>, bool), Vec<Diagnostic>> {
+) -> Result<(Vec<Import>, crate::expressions::Rewritten), Vec<Diagnostic>> {
 	let common = required.is_some();
 	let mut errors = Vec::new();
 
 	let mut imports = Vec::new();
-	let mut rewrite = |literal: &mut StringLiteral<'a>| -> Option<String> {
+	// `optional` なら、見つからない部品を、読んだ時点で失敗するモジュールで代える。
+	let mut rewrite = |literal: &mut StringLiteral<'a>, optional: bool| -> Option<String> {
 		// 孤立サロゲートを含む指定子はファイル名になれない。
 		let specifier = literal.value.as_str().unwrap_or_default().to_string();
 
@@ -204,7 +192,13 @@ fn rewrite_imports<'a>(
 
 				(target.id, source)
 			}),
-			None => resolve(root, id, &specifier).map(|target| (target.clone(), target)),
+			None => resolve(root, id, &specifier)
+				.or_else(|error| {
+					(optional && barrel::is_package(id))
+						.then(|| crate::builtins::MISSING.to_string())
+						.ok_or(error)
+				})
+				.map(|target| (target.clone(), target)),
 		};
 
 		match found {
@@ -243,12 +237,16 @@ fn rewrite_imports<'a>(
 				matches!(specifier, ImportDeclarationSpecifier::ImportSpecifier(_))
 			});
 
-			match rewrite(&mut import.source) {
+			match rewrite(&mut import.source, false) {
 				Some(target) if named && is_css_module(&target) => {
 					named_css.push(offset);
 					true
 				}
-				Some(target) if named && (is_json(&target) || is_asset(&target)) => {
+				Some(target)
+					if named
+						&& (is_asset(&target)
+							|| (is_json(&target) && !barrel::is_package(&target))) =>
+				{
 					named_data.push(offset);
 					true
 				}
@@ -263,11 +261,11 @@ fn rewrite_imports<'a>(
 			}
 		}
 		Statement::ExportAllDeclaration(export) => {
-			rewrite(&mut export.source);
+			rewrite(&mut export.source, false);
 			true
 		}
 		Statement::ExportFromDeclaration(export) => {
-			rewrite(&mut export.source);
+			rewrite(&mut export.source, false);
 			true
 		}
 		_ => true,
@@ -283,9 +281,10 @@ fn rewrite_imports<'a>(
 	};
 
 	// その後に、必要になったときだけ評価する依存先をたどる。
-	let expressions = crate::expressions::rewrite(allocator, program, env, rewrite);
+	let mut expressions =
+		crate::expressions::rewrite(allocator, program, env, barrel::is_package(id), rewrite);
 
-	found.extend(expressions.found);
+	found.append(&mut expressions.found);
 
 	for (offset, message) in found {
 		errors.push(at(offset, message));
@@ -311,7 +310,7 @@ fn rewrite_imports<'a>(
 	}
 
 	if errors.is_empty() {
-		Ok((imports, expressions.uses_public_env))
+		Ok((imports, expressions))
 	} else {
 		Err(errors)
 	}

@@ -77,7 +77,7 @@ impl UpdateSet {
 			features.notifications |= module.id == "ruvo/notifications";
 			features.camera |= module.id == "ruvo/camera";
 			features.location |= module.id == "ruvo/location";
-			features.network |= module.id == "ruvo/network";
+			features.network |= matches!(module.id.as_str(), "ruvo/network" | "ruvo-web:fetch");
 			features.websocket |= module.id == "ruvo/websocket";
 			features.secrets |= module.id == "ruvo/secrets";
 			features.biometrics |= module.id == "ruvo/biometrics";

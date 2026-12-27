@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 66 件
+## Rust の直接依存 67 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -24,6 +24,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | 5 |
 | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | 0 |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | 5 |
+| getrandom | 0.4.4 | MIT OR Apache-2.0 | 21 |
 | glifo | 0.6.0 | Apache-2.0 OR MIT | 52 |
 | image | 0.25.10 | MIT OR Apache-2.0 | 29 |
 | jni | 0.22.5 | MIT OR Apache-2.0 | 19 |
@@ -77,7 +78,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 517 件
+## Rust の間接依存 516 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -229,7 +230,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | generic-array | 0.14.7 | MIT | 2 |
 | gethostname | 1.1.0 | Apache-2.0 | 9 |
 | getrandom | 0.2.17 | MIT OR Apache-2.0 | 3 |
-| getrandom | 0.4.4 | MIT OR Apache-2.0 | 21 |
 | gif | 0.14.2 | MIT OR Apache-2.0 | 2 |
 | glob | 0.3.4 | MIT OR Apache-2.0 | 0 |
 | guillotiere | 0.7.0 | MIT/Apache-2.0 | 3 |
