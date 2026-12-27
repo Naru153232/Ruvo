@@ -592,3 +592,16 @@ Could not update the lock file: {}	Tidak dapat memperbarui berkas lock: {}
 Cannot read package.json	Tidak dapat membaca package.json
 Private folder inside the project for the JS source map and the file digests of this build	Folder privat di dalam proyek untuk source map JS dan hash berkas dari build ini
 Choose a --symbols folder outside the output so it is not distributed	Pilih folder di luar keluaran untuk --symbols agar tidak ikut didistribusikan
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Tekan r untuk memuat ulang, R untuk memulai ulang aplikasi, c untuk kompilasi ulang, h untuk bantuan, q untuk keluar
+r: reload the screen from the start	r: muat ulang layar dari awal
+R: restart the app	R: mulai ulang aplikasi
+c: recompile everything and reload	c: kompilasi ulang semuanya dan muat ulang
+q: quit	q: keluar
+Reloading	Memuat ulang
+Restarting the app	Memulai ulang aplikasi
+Recompiling everything	Mengompilasi ulang semuanya
+Recompiled in {:.0} ms	Kompilasi ulang selesai dalam {} ms
+No Engine is connected	Tidak ada Engine yang tersambung
+Nothing to reload yet. Fix the error first	Belum ada yang bisa dimuat ulang. Perbaiki kesalahannya dulu
+Press R to try again	Tekan R untuk mencoba lagi
+Press c to reload .env	Tekan c untuk memuat ulang .env

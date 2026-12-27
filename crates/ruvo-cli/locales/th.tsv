@@ -592,3 +592,16 @@ Could not update the lock file: {}	อัปเดตไฟล์ล็อกไ
 Cannot read package.json	อ่าน package.json ไม่ได้
 Private folder inside the project for the JS source map and the file digests of this build	โฟลเดอร์ส่วนตัวในโปรเจกต์สำหรับซอร์สแมป JS และค่าแฮชไฟล์ของบิลด์นี้
 Choose a --symbols folder outside the output so it is not distributed	เลือกโฟลเดอร์นอกเอาต์พุตสำหรับ --symbols เพื่อไม่ให้ถูกแจกจ่าย
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	กด r เพื่อโหลดใหม่, R เพื่อเริ่มแอปใหม่, c เพื่อคอมไพล์ใหม่, h เพื่อดูวิธีใช้, q เพื่อออก
+r: reload the screen from the start	r: โหลดหน้าจอใหม่ตั้งแต่ต้น
+R: restart the app	R: เริ่มแอปใหม่
+c: recompile everything and reload	c: คอมไพล์ทั้งหมดใหม่แล้วโหลดใหม่
+q: quit	q: ออก
+Reloading	กำลังโหลดใหม่
+Restarting the app	กำลังเริ่มแอปใหม่
+Recompiling everything	กำลังคอมไพล์ทั้งหมดใหม่
+Recompiled in {:.0} ms	คอมไพล์ใหม่เสร็จใน {} ms
+No Engine is connected	ไม่มี Engine ที่เชื่อมต่ออยู่
+Nothing to reload yet. Fix the error first	ยังไม่มีอะไรให้โหลดใหม่ โปรดแก้ข้อผิดพลาดก่อน
+Press R to try again	กด R เพื่อลองอีกครั้ง
+Press c to reload .env	กด c เพื่ออ่าน .env ใหม่

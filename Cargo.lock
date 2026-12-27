@@ -4166,6 +4166,7 @@ dependencies = [
  "ctrlc",
  "find-msvc-tools",
  "getrandom 0.3.4",
+ "libc",
  "notify",
  "png",
  "ruvo-android-package",

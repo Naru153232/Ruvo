@@ -592,3 +592,16 @@ Could not update the lock file: {}	Die Sperrdatei konnte nicht aktualisiert werd
 Cannot read package.json	package.json kann nicht gelesen werden
 Private folder inside the project for the JS source map and the file digests of this build	Privater Ordner im Projekt für die JS-Source-Map und die Datei-Prüfsummen dieses Builds
 Choose a --symbols folder outside the output so it is not distributed	Wähle für --symbols einen Ordner außerhalb der Ausgabe, damit er nicht verteilt wird
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r lädt neu, R startet die App neu, c kompiliert neu, h zeigt die Hilfe, q beendet
+r: reload the screen from the start	r: Bildschirm von Anfang an neu laden
+R: restart the app	R: App neu starten
+c: recompile everything and reload	c: alles neu kompilieren und neu laden
+q: quit	q: beenden
+Reloading	Wird neu geladen
+Restarting the app	Die App wird neu gestartet
+Recompiling everything	Alles wird neu kompiliert
+Recompiled in {:.0} ms	In {} ms neu kompiliert
+No Engine is connected	Keine Engine ist verbunden
+Nothing to reload yet. Fix the error first	Noch nichts zum Neuladen vorhanden. Beheben Sie zuerst den Fehler
+Press R to try again	Drücken Sie R, um es erneut zu versuchen
+Press c to reload .env	Drücken Sie c, um .env neu zu laden

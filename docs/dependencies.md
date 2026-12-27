@@ -6,7 +6,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 「下位」はそのパッケージから直接または間接的に参照する外部パッケージの数です。
 同一の名前と版を重複して数えず、別の版は別々に扱います。ライセンスは各パッケージの宣言です。
 
-## Rust の直接依存 65 件
+## Rust の直接依存 66 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -27,6 +27,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | glifo | 0.6.0 | Apache-2.0 OR MIT | 52 |
 | image | 0.25.10 | MIT OR Apache-2.0 | 29 |
 | jni | 0.22.5 | MIT OR Apache-2.0 | 19 |
+| libc | 0.2.192 | MIT OR Apache-2.0 | 0 |
 | libloading | 0.8.9 | ISC | 2 |
 | lightningcss | 1.0.0-alpha.72 | MPL-2.0 | 75 |
 | notify-rust | 4.19.1 | MIT OR Apache-2.0 | 88 |
@@ -76,7 +77,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 518 件
+## Rust の間接依存 517 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -273,7 +274,6 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | kqueue | 1.2.1 | MIT | 3 |
 | kurbo | 0.13.2 | Apache-2.0 OR MIT | 13 |
 | lazy_static | 1.5.1 | MIT OR Apache-2.0 | 0 |
-| libc | 0.2.192 | MIT OR Apache-2.0 | 0 |
 | libredox | 0.1.25 | MIT | 4 |
 | lightningcss-derive | 1.0.0-alpha.43 | MPL-2.0 | 6 |
 | linebender_resource_handle | 0.1.1 | Apache-2.0 OR MIT | 0 |

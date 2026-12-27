@@ -28,6 +28,10 @@ tungstenite = "0.30"
 tempfile = "3"
 console = { version = "0.16", default-features = false, features = ["std"] }
 
+# `ruvo dev` のキー操作で、端末の入力の設定を切り替える。
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 # アプリの C++ のコードをコンパイルする cl.exe を探す。Windows 以外では使わない。
 [target.'cfg(windows)'.dependencies]
 find-msvc-tools = "0.1"

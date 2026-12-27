@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::keys::{self, Command, Keys};
 use crate::native::{self, NativeCode};
 use crate::platform::{App, Driver, LaunchOptions, Platform};
 use crate::server::{Event, Server};
@@ -57,8 +58,7 @@ pub fn run(
 		.then(|| Changes::watch(root))
 		.transpose()?;
 	// 開発では `.env.local` も読む。値の変更は、起動し直すと反映する。
-	let names = crate::config::Config::load(root)?.public_env;
-	let public_env = crate::env_file::load(root, &names, crate::env_file::Mode::Development)?;
+	let public_env = public_env(root)?;
 	let mut state = State::new(root, source, entry, development.preserve_state, public_env);
 
 	state.compile(&[]);
@@ -85,6 +85,12 @@ pub fn run(
 
 	eprintln!("Waiting for the Engine to connect (Ctrl+C to quit)");
 
+	let keys = Keys::start();
+
+	if keys.is_some() {
+		eprintln!("Press r to reload, R to restart the app, c to recompile, h for help, q to quit");
+	}
+
 	let mut failure = None;
 	let mut updated = Instant::now();
 
@@ -109,12 +115,36 @@ pub fn run(
 				.iter()
 				.any(|file| paths.contains(&root.join(file)))
 			{
-				eprintln!("Restart ruvo dev to reload .env");
+				if keys.is_some() {
+					eprintln!("Press c to reload .env");
+				} else {
+					eprintln!("Restart ruvo dev to reload .env");
+				}
 			}
 
 			send_changes(&mut state, &mut server, &paths);
 			restart(&mut state, source, &server, &options, &mut apps)?;
 			updated = Instant::now();
+		}
+
+		while let Some(command) = keys.as_ref().and_then(Keys::next) {
+			match command {
+				Command::Reload => {
+					eprintln!("Reloading");
+					reload(&mut state, &mut server);
+				}
+				Command::Restart => {
+					eprintln!("Restarting the app");
+					relaunch(&mut state, &mut server, &options, &mut apps);
+				}
+				Command::Recompile => {
+					eprintln!("Recompiling everything");
+					recompile(&mut state, source, entry, &mut server, &options, &mut apps)?;
+					updated = Instant::now();
+				}
+				Command::Help => keys::help(),
+				Command::Quit => stop.store(true, Ordering::SeqCst),
+			}
 		}
 
 		handle_events(&state, &mut server);
@@ -125,6 +155,120 @@ pub fn run(
 		Some(status) => bail!("The app crashed ({status})"),
 		None => Ok(()),
 	}
+}
+
+/// 開発で使う公開の環境変数を読む。
+fn public_env(root: &Path) -> Result<PublicEnv> {
+	let names = crate::config::Config::load(root)?.public_env;
+
+	crate::env_file::load(root, &names, crate::env_file::Mode::Development)
+}
+
+/// 最後に成功した内容の全件を送り、画面を最初の状態から表示し直す。
+fn reload(state: &mut State, server: &mut Server) {
+	if !server.has_clients() {
+		eprintln!("No Engine is connected");
+		return;
+	}
+
+	let Some(snapshot) = state.compiler.snapshot() else {
+		eprintln!("Nothing to reload yet. Fix the error first");
+		return;
+	};
+
+	state.rev += 1;
+	let mut update = snapshot.into_update(state.rev);
+
+	update.reset_state = true;
+	update.full_assets = true;
+	server.send(None, &ServerMessage::Update(update).to_json());
+
+	// 直っていないエラーの表示は残す。
+	if state.diagnostic.is_some() {
+		server.send(None, &state.diagnostic_json());
+	}
+}
+
+/// アプリを終了して起動し直す。ブラウザは終了できないので、画面の読み込み直しだけにする。
+fn relaunch(
+	state: &mut State,
+	server: &mut Server,
+	options: &LaunchOptions,
+	apps: &mut [Running<'_>],
+) {
+	// 起動し直す相手には、つながったときに全件を送る。ここではブラウザの画面を戻す。
+	if apps
+		.iter()
+		.any(|running| running.target.platform == Platform::Web)
+	{
+		reload(state, server);
+	}
+
+	for running in apps
+		.iter_mut()
+		.filter(|running| running.target.platform != Platform::Web)
+	{
+		// 同じ端末で二つ動かさないように、先に古いものを終わらせる。
+		running.app = None;
+
+		match launch(
+			&state.root,
+			running.target,
+			&running.artifact,
+			server,
+			options,
+		) {
+			Ok(started) => *running = started,
+			Err(error) => eprintln!(
+				"Cannot restart {}: {error:#}\nPress R to try again",
+				running.target.platform.name()
+			),
+		}
+	}
+}
+
+/// 変換の保存分を捨てて全部を作り直し、`.env` も読み直す。失敗した場合は前の画面を保つ。
+fn recompile(
+	state: &mut State,
+	source: &Path,
+	entry: &str,
+	server: &mut Server,
+	options: &LaunchOptions,
+	apps: &mut Vec<Running<'_>>,
+) -> Result<()> {
+	let started = Instant::now();
+	let env = match public_env(&state.root) {
+		Ok(env) => env,
+		Err(error) => {
+			eprintln!("{error:#}");
+			return Ok(());
+		}
+	};
+	// 保存分がなくても失敗ではないので、結果は見ない。
+	let _ = std::fs::remove_dir_all(crate::project::compiler_cache(&state.root));
+	let mut next = State::new(&state.root, source, entry, state.preserve_state, env);
+
+	next.rev = state.rev;
+
+	let Some(mut update) = next.compile(&[]) else {
+		state.diagnostic = next.diagnostic;
+		server.send(None, &state.diagnostic_json());
+		return Ok(());
+	};
+
+	// ネイティブコードをやめた場合も、ホストを作り直す。
+	next.native_changed |= !state.native.is_empty();
+	*state = next;
+	update.reset_state = true;
+	update.full_assets = true;
+	eprintln!(
+		"Recompiled in {:.0} ms",
+		started.elapsed().as_secs_f64() * 1000.0
+	);
+	server.send(None, &state.diagnostic_json());
+	server.send(None, &ServerMessage::Update(update).to_json());
+
+	restart(state, source, server, options, apps)
 }
 
 /// 起動したアプリと、その相手。
@@ -574,6 +718,40 @@ mod tests {
 
 		save(&mut apps);
 		assert_eq!(launches.load(Ordering::SeqCst), 3);
+	}
+
+	/// キーでの起動し直しは、失敗しても相手を残す。ブラウザは起動し直さない。
+	#[test]
+	fn relaunch_restarts_apps_but_not_browsers() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let launches = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+		let target = |platform| Target {
+			platform,
+			driver: Box::new(Fake {
+				launches: launches.clone(),
+				fail_at: 3,
+				made: Default::default(),
+			}),
+			artifact: root.join("shared"),
+		};
+		let targets = [target(Platform::Ios), target(Platform::Web)];
+		let mut server = Server::start().unwrap();
+		let options = LaunchOptions::default();
+		let mut state = State::new(root, root, "app.ts", true, Default::default());
+		let mut apps: Vec<Running<'_>> = targets
+			.iter()
+			.map(|item| launch(root, item, &item.artifact, &server, &options).unwrap())
+			.collect();
+
+		relaunch(&mut state, &mut server, &options, &mut apps);
+		assert_eq!(launches.load(Ordering::SeqCst), 3);
+		assert!(apps[0].app.is_none());
+		assert!(apps[1].app.is_some());
+
+		relaunch(&mut state, &mut server, &options, &mut apps);
+		assert!(apps[0].app.is_some());
+		assert_eq!(launches.load(Ordering::SeqCst), 4);
 	}
 
 	/// 改行とタブだけを残し、端末への命令になる文字は見える形にする。

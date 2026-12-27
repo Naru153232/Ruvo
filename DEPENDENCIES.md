@@ -28,6 +28,7 @@
 | libloading | アプリの C++ から作った共有ライブラリを、Windows と Linux のホストで実行時に開く。C++ がないアプリでは開かない。Linux では、動画と音声を使うアプリが OS の GStreamer を開くのにも使い、ビルドに開発用のファイルを求めない | 小さな読み込みコードだけ。ロックファイルに既にある版を使う | ruvo-desktop の native、ruvo-shell-linux の media |
 | accesskit、accesskit_winit | 要素の役割と状態を、Linux の支援技術が使う AT-SPI に渡す | Linux のホストだけ。支援技術がつながっている間は要素の一覧を保持し、通信用のスレッドを使う | ruvo-shell-linux の accessibility |
 | accesskit_windows | 要素の役割と状態を、Windows の支援技術が使う UI Automation に渡す。accesskit の木は ruvo-desktop の `accessibility` で Linux と同じ形に作る | Windows のホストだけ。支援技術がつながっている間は要素の一覧を保持する。ロックファイルに既にある版を使う | ruvo-shell-windows の accessibility、ruvo-desktop の accessibility |
+| libc | `ruvo dev` のキー操作で、macOS と Linux の端末を 1 文字ずつ読む状態にする | ほかの依存が使う版と同じで、追加の取得はない。配るアプリには含めない | ruvo-cli の keys |
 | console | CLI の表示言語を矢印キーで選ぶため、端末のキー入力と行の消去を OS ごとに扱う | CLI だけが使う小さなコード。配るアプリには含めない | ruvo-cli の language |
 | arboard | Wayland と X11 のクリップボードの文字を読み書きする。コピーした側がデータを渡し続ける仕組みを自作しない | Linux のホストだけ。最初に使うときに接続し、コピーした文字を保持する。画像の機能は無効 | ruvo-shell-linux の Os の実装 |
 | image | Linux には画像を展開する共通の OS の API がないため、PNG、JPEG、GIF、WebP を読む | Linux のホストだけ。4 形式のデコーダーと、展開中の画素 | ruvo-shell-linux の picture |
