@@ -11,6 +11,7 @@ use objc2_ui_kit::{
 use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
 
 use super::color::ui_color;
+use super::segments::Segments;
 use super::slider::watch_taps;
 use super::{Change, Part, listen};
 use crate::ios::controller::RootController;
@@ -86,7 +87,7 @@ impl Basic {
 			ControlKind::Slider => Self::Slider(UISlider::new(mtm)),
 			ControlKind::Progress => Self::Progress(UIProgressView::new(mtm)),
 			ControlKind::Spinner => Self::Spinner(UIActivityIndicatorView::new(mtm)),
-			ControlKind::Segments => Self::Segments(UISegmentedControl::new(mtm)),
+			ControlKind::Segments => Self::Segments(Segments::create(mtm)),
 			ControlKind::Stepper => Self::Stepper(UIStepper::new(mtm)),
 			ControlKind::Pages => Self::Pages(UIPageControl::new(mtm)),
 			_ => return None,

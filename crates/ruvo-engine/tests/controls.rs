@@ -380,3 +380,30 @@ fn drags_over_a_control_scroll_the_list() {
 		assert!(!logs.iter().any(|line| line.ends_with("click")), "{logs:?}");
 	}
 }
+
+/// SDK が指で戻す画面では、左の端から内側へ引いた指を、横に動く部品より戻る操作に使う。
+#[test]
+fn edge_drags_over_a_control_go_back() {
+	let point = |x| Point { x, y: 20.0 };
+
+	for (back, yields) in [("drag", true), ("true", false)] {
+		let code = format!(
+			"const v = globalThis.__ruvo;
+			v.onEvent(() => {{}});
+			v.commit([['create',1,'view'],['prop',1,'class','screen'],['prop',1,'ruvoBack','{back}'],
+			['prop',1,'onMoveShouldSetResponder',true],['root',1],
+			['create',2,'view'],['prop',2,'class','part'],['insert',1,2,null],
+			['prop',2,'data-control','{{\"kind\":\"slider\",\"value\":1}}']]);"
+		);
+		let mut app = App::new();
+
+		app.update(
+			vec![common::module("src/App.tsx", &code)],
+			".screen{height:100px} .part{width:80px;height:40px}",
+		);
+		app.engine.frame();
+		assert_eq!(app.engine.control_yields(point(12.0), point(40.0)), yields);
+		assert!(!app.engine.control_yields(point(30.0), point(60.0)));
+		assert!(!app.engine.control_yields(point(20.0), point(5.0)));
+	}
+}

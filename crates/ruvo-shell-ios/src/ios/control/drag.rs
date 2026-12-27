@@ -8,13 +8,14 @@
 use std::cell::{Cell, OnceCell, RefCell};
 
 use objc2::rc::Retained;
-use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadOnly, sel};
+use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::{DefinedClass, MainThreadOnly, Message, sel};
 use objc2_core_foundation::CGPoint;
 use objc2_foundation::{NSArray, NSNumber};
 use objc2_ui_kit::{
 	UIButton, UIGestureRecognizer, UIGestureRecognizerState as State, UIHoverGestureRecognizer,
-	UIPanGestureRecognizer as Pan, UIScreenEdgePanGestureRecognizer, UITouch, UITouchType, UIView,
+	UIPanGestureRecognizer as Pan, UIScreenEdgePanGestureRecognizer, UISwitch, UITouch,
+	UITouchType, UIView,
 };
 use ruvo_platform::{
 	Event, Modifiers, Point, PointerButton, PointerEvent, PointerKind, PointerPhase,
@@ -31,6 +32,15 @@ pub struct ControlDrag {
 	guard: RefCell<Option<Retained<UIView>>>,
 	/// 触れ始めの、描画面での位置。
 	start: Cell<CGPoint>,
+	/// 触れたスイッチと、触れる前の値。
+	held: RefCell<Option<(Retained<UISwitch>, bool)>>,
+	/// この指を後ろの操作に取り上げたか。
+	taken: Cell<bool>,
+}
+
+/// 切り抜きの中のスイッチを返す。
+fn switch_in(view: &UIView) -> Option<Retained<UISwitch>> {
+	(view.subviews().iter()).find_map(|child| child.downcast_ref::<UISwitch>().map(Message::retain))
 }
 
 /// 触れたビューを含む、部品の切り抜きのビューを返す。
@@ -120,6 +130,12 @@ impl RootController {
 		let found = guard.is_some();
 
 		drag.start.set(touch.locationInView(Some(self.text_view())));
+		drag.taken.set(false);
+		drag.held.replace(
+			(guard.as_deref())
+				.and_then(switch_in)
+				.map(|switch| (switch.clone(), switch.isOn())),
+		);
 		drag.guard.replace(guard);
 		found
 	}
@@ -187,12 +203,35 @@ impl RootController {
 				.is_some()
 	}
 
+	/// 取り上げた指で UIKit が切り替えたスイッチなら、触れる前の値に戻して true を返す。
+	///
+	/// スイッチは、中の認識器を取り消されると、値を切り替えて知らせてくる。
+	pub(super) fn revert_taken_switch(&self, sender: &AnyObject) -> bool {
+		let drag = &self.ivars().control_drag;
+		let Some(switch) = sender.downcast_ref::<UISwitch>() else {
+			return false;
+		};
+		let held = drag.held.borrow();
+		let Some((kept, on)) = held.as_ref() else {
+			return false;
+		};
+
+		if !drag.taken.get() || !std::ptr::eq::<UISwitch>(&**kept, switch) {
+			return false;
+		}
+
+		switch.setOn_animated(*on, false);
+		true
+	}
+
 	/// 取り上げた指を、ほかの指と同じように Engine に渡す。
 	pub(in super::super) fn control_dragged(&self, pan: &Pan) {
 		let drag = &self.ivars().control_drag;
 		let key = std::ptr::from_ref(pan).addr();
 		let phase = match pan.state() {
 			State::Began => {
+				drag.taken.set(true);
+
 				// 借りたまま取り消すと、部品からの知らせの途中でこの指を調べられない。
 				let guard = drag.guard.borrow().clone();
 

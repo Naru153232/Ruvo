@@ -12,6 +12,9 @@ use ruvo_platform::{
 	TextSystem,
 };
 
+/// SDK の Router が、戻る操作を始められる端からの幅。router の EDGE と合わせる。
+const BACK_EDGE: f32 = 24.0;
+
 /// 部品が自分の操作に使う向きかを返す。`horizontal` は、指が主に横へ動いたか。
 fn keeps_drag(control: &Control, horizontal: bool) -> bool {
 	match control.kind {
@@ -70,7 +73,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 
-		if keeps_drag(control, horizontal) || is_disabled(&self.tree, target) {
+		// SDK が指で戻す画面では、左の端から内側へ引いた指を、部品より戻る操作に使う。
+		let backs = horizontal
+			&& travel.x < 0.0
+			&& start.x <= BACK_EDGE
+			&& (self.back_target()).is_some_and(|id| self.tree.drag_backs.contains(&id));
+
+		if (!backs && keeps_drag(control, horizontal)) || is_disabled(&self.tree, target) {
 			return false;
 		}
 
