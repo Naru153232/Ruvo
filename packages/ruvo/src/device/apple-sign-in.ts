@@ -48,7 +48,7 @@ export type AppleSignInButtonProps = Omit<ElementProps["view"], "children" | "on
 
 const SystemButton = nativeView("appleSignIn", ["signIn", "error"]);
 
-/** Apple でサインインを使えるか。iOS の配布版だけで true になる。 */
+/** Apple でサインインを使えるか。`ruvo build ios` で作ったアプリだけで true になる。 */
 export function isAppleSignInAvailable(): boolean {
 	return nativeAvailable("appleSignIn");
 }

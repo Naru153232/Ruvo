@@ -30,7 +30,7 @@ export default function App() {
 
 ## OS ごとの表示
 
-- `ruvo build ios` の配布版は OS の部品になります。iOS 26 以降は、触れると反応する Liquid Glass で、それより前は通常のぼかしです。
-- `ruvo dev ios` と他の OS は [GlassView](glass-view.md) で描きます。iOS 26 以降の見た目は Liquid Glass ですが、触れたときの反応はありません。
+- iOS は OS の部品になります。`ruvo dev ios` でも同じです。iOS 26 以降は、触れると反応する Liquid Glass で、それより前は通常のぼかしです。
+- 他の OS は [GlassView](glass-view.md) で描きます。
 - 子の部品は置けません。中に部品を置くときは `GlassView` を使います。
 - iOS の板の見た目と押した反応は、画面で確認していません。

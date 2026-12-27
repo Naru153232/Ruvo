@@ -174,6 +174,11 @@ export default function App() {
 | `ruvo/native-tabs` | `NativeBottomTab` `NativeBottomTabs` `isNativeTabBarAvailable` (iOS の `UITabBar`) |
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `ruvo/video` `ruvo/audio` | 動画、音声 |
+| `ruvo/web-view` | `WebView` (`src` `html` `allowedHosts` `allowsLink` `onLoad` `onError` `onNavigate` `onMessage` `onReady` `fallback`)、`isWebViewAvailable`。既にある Web のページを見せる部品。画面は Ruvo の部品で作る（`docs/use/web-view.md`） |
+| `ruvo/map` | `MapView` (`region` か `center` と `zoom`、`markers` `polylines` `mapType` `showsUserLocation` `interactive` `onRegionChange` `onMarkerPress` `onPress` `fallback`)、`isMapAvailable`。iOS と macOS（`docs/use/map.md`） |
+| `ruvo/pdf-view` | `PdfView` (`src` `page` `onPageChange` `scale` `onLoad` `onError` `fallback`)、`isPdfAvailable`。iOS、macOS、Web（`docs/use/pdf-view.md`） |
+| `ruvo/preview` | `previewFile(source, { name, title })`、`isPreviewAvailable`。iOS のファイルのプレビュー。押下の中で最初の `await` より前に呼ぶ（`docs/use/preview.md`） |
+| `ruvo/apple-sign-in` | `AppleSignInButton` (`scopes` `nonce` `type` `variant` `radius` `disabled` `onSignIn` `onError` `fallback`)、`signInWithApple`、`appleCredentialState`、`isAppleSignInAvailable`。iOS だけ。`identityToken` は必ずサーバーで検証する（`docs/use/apple-sign-in.md`） |
 | `ruvo/network` `ruvo/storage` `ruvo/files` | 通信、保存、ファイル |
 | `ruvo/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
 | `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |

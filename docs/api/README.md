@@ -80,6 +80,11 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
 | `BottomTab.View` / `BottomTab.Item` | 画面下のタブ。[使い方](../use/bottom-tab.md) |
 | `SymbolView` | SF Symbols の絵柄。[使い方](../use/symbol-view.md) |
+| `WebView` (`ruvo/web-view`) | Web のページ。[使い方](../use/web-view.md) |
+| `MapView` (`ruvo/map`) | OS の地図。[使い方](../use/map.md) |
+| `PdfView` (`ruvo/pdf-view`) | PDF。[使い方](../use/pdf-view.md) |
+| `previewFile` (`ruvo/preview`) | iOS のファイルのプレビュー。[使い方](../use/preview.md) |
+| `AppleSignInButton` (`ruvo/apple-sign-in`) | Apple でサインインのボタン。[使い方](../use/apple-sign-in.md) |
 | `Tab.View` / `Tab.Item` | 上部にも置けるタブ。[使い方](../use/tab.md) |
 | `BottomTabs` (`ruvo/bottom-tabs`) | 画面下のタブ。[使い方](../use/bottom-tabs.md) |
 | `NativeBottomTabs` (`ruvo/native-tabs`) | iOS 標準のタブバー。[使い方](../use/bottom-tabs.md) |

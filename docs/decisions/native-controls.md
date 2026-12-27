@@ -27,7 +27,7 @@ Ruvo は画面を自分で描くので、`Switch` や警告の見た目と動き
 - Windows と Linux、Web は、すべて Ruvo が描きます。
 - 重ねた部品には、アプリの CSS の色や影は効きません。`native={false}` で Ruvo の描画に戻せます。
 - Android に画面の下から出る標準の一覧はないので、`ActionSheet` は Ruvo が描きます。
-- `ColorPicker`、`WebView`、地図、PDF の表示はまだありません。
+- `ColorPicker` はまだありません。`WebView`、地図、PDF の表示は [036](native-pages.md) に書きます。
 
 ## 見直す条件
 

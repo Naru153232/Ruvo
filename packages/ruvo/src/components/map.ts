@@ -28,7 +28,7 @@ export type MapPolyline = {
 
 export type MapType = "standard" | "satellite" | "hybrid";
 
-export type MapViewProps = Omit<ElementProps["view"], "children" | "onPress"> & {
+export type MapViewProps = Omit<ElementProps["view"], "children" | "center" | "onPress"> & {
 	/** 見せる範囲。枠の縦横比に合わせて、OS が少し広げる。`center` より優先する。 */
 	region?: MapRegion;
 	center?: Coordinate;

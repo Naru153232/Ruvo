@@ -16,7 +16,7 @@ export type NativeBottomTabsProps = Omit<BottomTabsProps, "appearance" | "render
 
 const SystemBar = nativeView("tabBar", ["select"]);
 
-/** OS 標準のタブバーが使えるか。iOS の配布版だけで true になる。 */
+/** OS 標準のタブバーが使えるか。iOS だけで true になる。 */
 export function isNativeTabBarAvailable(): boolean {
 	return nativeAvailable("tabBar");
 }

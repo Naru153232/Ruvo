@@ -81,7 +81,7 @@ import { NativeBottomTabs } from "ruvo/native-tabs";
 ```
 
 - アイコンは SF Symbols の名前を `systemIcon` と `selectedSystemIcon` に指定します。`icon` の画像は使いません。
-- OS のタブバーになるのは `ruvo build ios` の配布版だけです。`ruvo dev ios`、Android、Web、デスクトップでは、`appearance="glass"` の BottomTabs になります。`isNativeTabBarAvailable()` で分かります。
+- OS のタブバーになるのは iOS だけです。`ruvo dev ios` でも同じです。Android、Web、デスクトップでは、`appearance="glass"` の BottomTabs になります。`isNativeTabBarAvailable()` で分かります。
 - OS の部品は描画面の上に重なります。Modal などの固定の要素が重なる間は隠れます。
 
 テスト・ビルド・画面での確認は行っていません。
