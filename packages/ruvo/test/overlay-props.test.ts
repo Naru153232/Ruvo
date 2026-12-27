@@ -19,6 +19,8 @@ test("Modal reports showing and dismissing", async () => {
 	await new Promise((done) => setTimeout(done, 0));
 	render(jsx(Modal, { ...props, visible: false }));
 	await new Promise((done) => setTimeout(done, 0));
+	assert.deepEqual(seen, ["show"]);
+	await new Promise((done) => setTimeout(done, 300));
 	assert.deepEqual(seen, ["show", "dismiss"]);
 });
 

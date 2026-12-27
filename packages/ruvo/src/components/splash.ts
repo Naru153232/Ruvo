@@ -3,11 +3,15 @@
 import { appIcon, appName, splashColor } from "ruvo/app-info";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps, VNode } from "ruvo/jsx-runtime";
+import { useLingering } from "ruvo/timer";
 
 export type SplashViewProps = ElementProps["view"] & {
 	/** false にすると消える。省略時は表示する。 */
 	visible?: boolean;
 };
+
+/** 消える動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
+const CLOSING = 250;
 
 /** アイコンの指定がなければ、アプリ名を表示する。 */
 function fallback(): VNode {
@@ -20,7 +24,9 @@ function fallback(): VNode {
 export const SplashView: Component<SplashViewProps> = (props) => {
 	const { visible = true, children, class: given, className, style, ...rest } = props;
 
-	if (!visible) {
+	const shown = useLingering(visible, CLOSING);
+
+	if (!shown) {
 		return null;
 	}
 
@@ -30,7 +36,8 @@ export const SplashView: Component<SplashViewProps> = (props) => {
 
 	return jsx("view", {
 		...rest,
-		class: custom ? `ruvo-splash ${custom}` : "ruvo-splash",
+		class: ["ruvo-splash", custom, visible ? "" : "ruvo-leaving"].filter(Boolean).join(" "),
+		pointerEvents: visible ? undefined : "none",
 		style: background,
 		children: children ?? fallback(),
 	});

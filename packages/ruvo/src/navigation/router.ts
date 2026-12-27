@@ -297,6 +297,7 @@ function showLink(owner: Session, path: string): void {
 /** 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。 */
 function screen(
 	item: Entry, route: Match, visible: boolean, canGoBack: boolean, animation?: string,
+	motion?: string,
 ): VNode {
 	const { definition, path, params, query } = route;
 	const enter = definition.animation ?? animation;
@@ -305,7 +306,7 @@ function screen(
 	});
 
 	return jsx("view", {
-		className: item.modal ? "ruvo-screen ruvo-modal" : "ruvo-screen",
+		className: ["ruvo-screen", item.modal ? "ruvo-modal" : "", motion ?? ""].filter(Boolean).join(" "),
 		"aria-hidden": visible ? undefined : true,
 		// 戻れる画面だけをホストに知らせる。操作中の遷移は画面のノード番号で区別する。
 		ruvoBack: visible && canGoBack ? true : undefined,
@@ -407,10 +408,24 @@ export function Router(props: RouterProps): VNode {
 		props.onChange?.(snapshot(current));
 	}, [current]);
 	const shown = top(current);
+	// 画面ごとの移り変わり。新しく積んだ画面は横か下から、前の画面に戻るときは薄く現れる。
+	const [motions] = useState(() => new Map<number, string>());
+	const isFirst = motions.size === 0;
 	const children = current.tabs.flatMap((tab) => tab.stack.map((item) => {
 		const route = required(routes, item.path);
 
-		return screen(item, route, item === shown, tab.stack.length > 1, props.animation);
+		let motion = motions.get(item.key);
+
+		if (motion === undefined) {
+			motion = isFirst ? "" : tab.stack.length > 1 ? "ruvo-screen-push" : "ruvo-screen-reveal";
+		} else if (item !== shown) {
+			// 一度隠れた画面が再び現れるときは、戻る動きにする。
+			motion = "ruvo-screen-reveal";
+		}
+
+		motions.set(item.key, motion);
+
+		return screen(item, route, item === shown, tab.stack.length > 1, props.animation, motion);
 	}));
 
 	return jsx("view", {
