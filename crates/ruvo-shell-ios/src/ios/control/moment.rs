@@ -105,11 +105,14 @@ pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 				_ => (CGSize::new(320.0, 216.0), 0.0),
 			};
 			let size = measured(&view, 0.0, other);
+			// 暦と輪は要素の幅に広げ、UIKit に中の寄せ方を任せる。0 は幅を指定しない。
+			let fills = variant == "wheel" || (variant == "graphical" && kind != ControlKind::Time);
+			let width = if fills { 0.0 } else { size.width + slack };
 
 			list.push(ControlSupport {
 				kind,
 				variant,
-				width: (size.width + slack) as f32,
+				width: width as f32,
 				height: size.height as f32,
 				// 輪の文字の色を変える API はない。
 				options: if variant == "wheel" { &[] } else { &["tint"] },

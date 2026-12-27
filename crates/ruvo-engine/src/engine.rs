@@ -1171,6 +1171,34 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.settle();
 	}
 
+	/// OS の操作部品が、キーボードの入力を受け始めたか、受け終えたことを受け取る。
+	///
+	/// 始めたら Ruvo の要素のフォーカスを外し、ホストに入力欄の終わりを伝える。編集している間は、
+	/// キーボードに隠れない位置へ、Ruvo の入力欄と同じ仕組みでスクロールする。
+	/// 部品が別の部品へ入力先を渡すときは、終わりと始まりのどちらを先に呼んでもよい。
+	pub fn control_focus(&mut self, id: NodeId, focused: bool) {
+		if !focused {
+			self.input.typing_control.take_if(|typing| *typing == id);
+			return;
+		}
+
+		self.focus(None, false);
+
+		// `blur` の通知の中で、アプリが別の欄へ移すか、部品を消すことがある。
+		if self.tree.interaction.focus.is_none()
+			&& self.tree.is_shown(id)
+			&& (self.overlays.iter()).any(|overlay| {
+				overlay.node == id
+					&& matches!(overlay.content, ruvo_platform::OverlayContent::Control(_))
+			}) {
+			self.input.typing_control = Some(id);
+			self.input.reveal_focus = true;
+			self.dirty = true;
+		}
+
+		self.settle();
+	}
+
 	/// 開いている動画の表示だけを残し、前と変わったときだけホストに渡す。
 	fn update_overlays(&mut self, mut overlays: Vec<ruvo_platform::Overlay>) {
 		if self.services.allow_http {

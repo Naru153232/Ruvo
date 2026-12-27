@@ -50,6 +50,10 @@ pub enum Role {
 	ComboBox,
 	/// 増減できる数の部品。
 	SpinButton,
+	/// 階層を開閉できる一覧。[`Role::TabList`] と同じ入れ物。
+	Tree,
+	/// 階層のある一覧の1行。深さは [`SemanticsState::level`] で伝える。
+	TreeItem,
 	/// 役割はないが、中の文字をまとめて一つとして読む要素。
 	Group,
 }
@@ -61,7 +65,7 @@ pub struct SemanticsState {
 	pub checked: Option<Checked>,
 	pub selected: Option<bool>,
 	pub expanded: Option<bool>,
-	/// 見出しの深さ。1から始まる。
+	/// 見出しと、階層のある一覧の行の深さ。1から始まる。
 	pub level: Option<u8>,
 	/// スライダーと進み具合の値。
 	pub range: Option<ValueRange>,

@@ -112,6 +112,9 @@ final class Native {
 	/** スライダーを1段階だけ上げるか下げる。アプリが受け取らなければ false。 */
 	static native boolean adjust(long id, long node, boolean increase);
 
+	/** 要素を開くか閉じる。変えられなければ false。 */
+	static native boolean expand(long id, long node, boolean open);
+
 	/** アプリが用意した支援技術の操作を伝える。アプリが受け取らなければ false。 */
 	static native boolean accessibilityAction(long id, long node, String name);
 

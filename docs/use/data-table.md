@@ -31,7 +31,7 @@ export default function App() {
 }
 ```
 
-幅が足りないときは横にスクロールします。行が 100 を超えると [VirtualList](virtual-list.md) を使い、見えている行だけを作ります。行を選べる表は、上下の矢印と Home、End で行を移れます。`render` を使う列の中身は、行を選べる表では行の読み上げに含めず、中のボタンは支援技術から押せません。[View の props](view.md) も使えます。
+幅が足りないときは横にスクロールします。行が 100 を超えると [VirtualList](virtual-list.md) を使い、見えている行だけを作ります。行を選べる表は、上下の矢印と Home、End で行を移れます。`render` を使う列がある表では、行を選ぶ操作を行の中の別のボタンとして伝え、`render` の中身はそのまま読み上げて操作できます。このボタンの名前は `render` を使わない列の値です。[View の props](view.md) も使えます。
 
 ## Props
 

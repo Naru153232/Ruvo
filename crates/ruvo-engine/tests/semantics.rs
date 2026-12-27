@@ -53,6 +53,7 @@ fn role_attribute_names_the_kind_of_control() {
 		("radio", Role::Radio, true),
 		("switch", Role::Switch, true),
 		("tab", Role::Tab, true),
+		("treeitem", Role::TreeItem, true),
 		("slider", Role::Slider, false),
 		("progressbar", Role::ProgressBar, false),
 		("heading", Role::Heading, false),
@@ -387,6 +388,45 @@ fn adjusting_a_slider_sends_arrow_keys() {
 	assert!(!app.engine.accessibility_adjust(2, true));
 }
 
+/// 階層のある一覧の行は、深さ、開閉、選択を伝える。指定のない開閉と選択は、ないものとして扱う。
+#[test]
+fn tree_items_report_their_place() {
+	let branch = only(
+		"view",
+		"['prop',2,'role','treeitem'],['prop',2,'aria-level',3],\
+		['prop',2,'aria-expanded',false],['prop',2,'aria-selected',true],",
+	);
+	let leaf = only("view", "['prop',2,'role','treeitem'],");
+	let state = |node: &SemanticsNode| (node.state.level, node.state.expanded, node.state.selected);
+
+	assert_eq!(state(&branch), (Some(3), Some(false), Some(true)));
+	assert_eq!(state(&leaf), (Some(1), None, None));
+
+	let encoded = encode_semantics(&[branch]).unwrap();
+
+	assert!(encoded.contains("\"role\":\"treeitem\""), "{encoded}");
+	assert!(encoded.contains("\"level\":3"), "{encoded}");
+}
+
+/// 支援技術の開閉は、一覧の行では選ばずに左右の矢印キーになり、ほかの要素では押す操作になる。
+#[test]
+fn expanding_does_not_choose_a_tree_item() {
+	let mut app = recording(
+		"['create',2,'view'],['prop',2,'role','treeitem'],['prop',2,'aria-expanded',false],
+		['insert',1,2,null],
+		['create',3,'button'],['prop',3,'aria-expanded',true],['insert',1,3,null],
+		['create',4,'button'],['insert',1,4,null],",
+	);
+
+	assert!(app.engine.accessibility_expand(2, true));
+	// 既に閉じている行と、開閉しない要素は変えられない。
+	assert!(!app.engine.accessibility_expand(2, false));
+	assert!(!app.engine.accessibility_expand(4, true));
+	assert!(!app.engine.accessibility_expand(99, true));
+	assert!(app.engine.accessibility_expand(3, false));
+	assert_eq!(app.record.borrow().logs, ["ArrowRight 2", "click 3"]);
+}
+
 /// Web と Android へは、指定された状態だけを同じ名前で渡す。
 #[test]
 fn encoded_states_use_aria_names() {
@@ -419,7 +459,11 @@ fn encoded_states_use_aria_names() {
 /// 名前のある入れ物は役割を伝えつつ、中の部品もそのまま公開する。
 #[test]
 fn named_containers_keep_their_children() {
-	for (name, role) in [("dialog", Role::Dialog), ("tablist", Role::TabList)] {
+	for (name, role) in [
+		("dialog", Role::Dialog),
+		("tablist", Role::TabList),
+		("tree", Role::Tree),
+	] {
 		let found: Vec<_> = nodes(
 			"view",
 			&format!(

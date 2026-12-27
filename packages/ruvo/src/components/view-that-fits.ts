@@ -37,15 +37,49 @@ export function pick(fit: Fit, count: number): number {
 	return count - 1;
 }
 
-/** 大きい順に子を書くと、枠に入る最初のものを見せる。 */
+/**
+ * 大きい順に子を書くと、枠に入る最初のものを見せる。
+ * 選ばない子も、見えない場所に作ったまま測る。中身の大きさが変わったら選び直す。
+ */
 export const ViewThatFits: Component<ViewThatFitsProps> = (props) => {
 	const { axis = "horizontal", children, onLayout, class: given, className, ...rest } = props;
 	const [fit, setFit] = useState<Fit>({ room: 0, sizes: {}, count: 0 });
 	const list = candidates(children);
 	const known = fit.count === list.length ? fit : { ...fit, sizes: {}, count: list.length };
-	const index = pick(known, list.length);
+	const chosen = pick(known, list.length);
 	const horizontal = axis === "horizontal";
-	const last = index >= list.length - 1;
+
+	/** 子の大きさを覚える。 */
+	const measure = (index: number, size: number): void => {
+		setFit((now) => {
+			const sizes = now.count === list.length ? now.sizes : {};
+
+			return sizes[index] === size
+				? now
+				: { room: now.room, count: list.length, sizes: { ...sizes, [index]: size } };
+		});
+	};
+
+	/** 1 つの候補。選んでも選ばなくても同じ要素にして、中の状態を保つ。 */
+	const candidate = (child: Child, index: number): Child => {
+		const isShown = index === chosen;
+		// 最後の子は、ほかに替えがないので枠に合わせて縮める。
+		const last = isShown && index === list.length - 1;
+		const slot = isShown ? "ruvo-fits-slot" : "ruvo-fits-hidden";
+
+		return jsx("view", {
+			class: last ? `${slot} ruvo-fits-last` : slot,
+			"aria-hidden": !isShown,
+			pointerEvents: isShown ? undefined : "none",
+			children: jsx("view", {
+				class: last ? "ruvo-fits-item ruvo-fits-last" : "ruvo-fits-item",
+				onLayout: (event: LayoutEvent) => measure(
+					index, horizontal ? event.width : event.height,
+				),
+				children: child,
+			}),
+		}, index);
+	};
 
 	return jsx("view", {
 		...rest,
@@ -56,21 +90,6 @@ export const ViewThatFits: Component<ViewThatFitsProps> = (props) => {
 			setFit((now) => (now.room === room ? now : { ...now, room }));
 			onLayout?.(event);
 		},
-		children: jsx("view", {
-			// 最後の子は、ほかに替えがないので枠に合わせて縮める。
-			class: last ? "ruvo-fits-item ruvo-fits-last" : "ruvo-fits-item",
-			onLayout: (event: LayoutEvent) => {
-				const size = horizontal ? event.width : event.height;
-
-				setFit((now) => {
-					const sizes = now.count === list.length ? now.sizes : {};
-
-					return sizes[index] === size
-						? now
-						: { room: now.room, count: list.length, sizes: { ...sizes, [index]: size } };
-				});
-			},
-			children: list[index],
-		}, index),
+		children: list.map(candidate),
 	});
 };

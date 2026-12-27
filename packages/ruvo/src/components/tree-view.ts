@@ -150,7 +150,7 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		return jsx("view", {
 			class: checked ? "ruvo-tree-row ruvo-checked" : "ruvo-tree-row",
 			style: { "padding-left": `${8 + depth * 20}px` },
-			role: "button",
+			role: "treeitem",
 			"aria-label": node.label,
 			"aria-level": depth + 1,
 			"aria-expanded": branch ? open : undefined,
@@ -207,7 +207,7 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 	};
 
 	return jsx("view", {
-		role: "list",
+		role: "tree",
 		...rest,
 		disabled,
 		class: ["ruvo-tree", className ?? name].filter(Boolean).join(" "),

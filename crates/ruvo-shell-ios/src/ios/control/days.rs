@@ -113,7 +113,8 @@ pub fn supported(mtm: MainThreadMarker) -> Option<ControlSupport> {
 	Some(ControlSupport {
 		kind: ControlKind::Days,
 		variant: "",
-		width: size.width as f32,
+		// 暦は要素の幅に広げる。0 は幅を指定しない。
+		width: 0.0,
 		height: size.height as f32,
 		options: &["tint"],
 	})

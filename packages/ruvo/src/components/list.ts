@@ -4,7 +4,7 @@ import { message } from "ruvo/messages";
 import { useViewport } from "ruvo/app";
 import { Spinner } from "ruvo/controls";
 import { builtinLabel } from "ruvo/locale";
-import { listColumns, listPart, listRow, scrollAttributes } from "ruvo/layout";
+import { listColumns, listPart, listRow, scrollAttributes, trackScroll } from "ruvo/layout";
 import type { ListItemsProps, ScrollProps } from "ruvo/layout";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
@@ -135,7 +135,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		ref,
 		...others
 	} = props;
-	const rest = scrollAttributes(others);
+	// `ruvoKeep` は SDK 用。見える範囲の外でも、この番号の行を作ったままにする。
+	const { ruvoKeep: keep, ...passed } = others as typeof others & { ruvoKeep?: number };
+	const rest = scrollAttributes(passed);
 	const items = givenItems ?? data ?? [];
 	const keyOf = givenKeyOf ?? keyExtractor;
 	const columns = listColumns(numColumns);
@@ -383,22 +385,34 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	// 始まりより前の見出しは、一番近いものだけを残して端に表示し続ける。
 	const pinned = Math.max(-1, ...[...sticky].filter((index) => index < start));
 
-	if (pinned >= 0) {
-		const gap = { "aria-hidden": true, style: along(span(pinned + 1, start)) };
+	/** 作る範囲の外の行と、範囲との間の余白。 */
+	const blank = (from: number, to: number): VNode =>
+		jsx("view", { "aria-hidden": true, style: along(span(from, to)) }, `ruvo-gap-${from < start ? "above" : "below"}`);
+	// 引いている行などは、上下どちらの外にあっても残す。
+	const above = keep !== undefined && keep < start ? keep : pinned >= 0 ? pinned : undefined;
+	const below = keep !== undefined && keep >= end && keep < count ? keep : undefined;
 
-		rows.push(rowAt(pinned), jsx("view", gap, "ruvo-sticky-gap"));
+	if (above !== undefined) {
+		rows.push(rowAt(above), blank(above + 1, start));
 	}
 
 	for (let index = start; index < end; index++) {
 		rows.push(rowAt(index));
 	}
 
+	if (below !== undefined) {
+		rows.push(blank(end, below), rowAt(below));
+	}
+
 	// 作らない行の分を前後の余白にして、スクロールできる量を全件分に保つ。
 	const before = jsx("view", {
 		"aria-hidden": true,
-		style: along(span(0, pinned >= 0 ? pinned : start)),
+		style: along(span(0, above ?? start)),
 	});
-	const after = jsx("view", { "aria-hidden": true, style: along(span(end, count)) });
+	const after = jsx("view", {
+		"aria-hidden": true,
+		style: along(span(below === undefined ? end : below + 1, count)),
+	});
 
 	/** 先頭と末尾の部品。 */
 	const hasHeader = ListHeaderComponent !== undefined || refreshing;
@@ -594,6 +608,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		// 行の大きさが確定して位置がずれないように、Engine に基準の行を保たせる。
 		"data-ruvo-anchor": itemSize === undefined ? (horizontal ? "x" : "y") : null,
 		onScroll: (event: ScrollEvent) => {
+			// 外側の `ScrollView` が、この一覧の位置を自分の位置と数えないようにする。
+			trackScroll({ element: null, top: 0 }, event);
+
 			// 逆向きに並べた一覧では、始まりから負の向きに動く。
 			const at = Math.abs(horizontal ? event.left : event.top);
 
