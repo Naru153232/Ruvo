@@ -401,7 +401,10 @@ The app project	مشروع التطبيق
 The first file to run (relative to the project)	أول ملف يُشغَّل (نسبةً إلى المشروع)
 Forbid a first build and use only artifacts already set up	يمنع البناء الأول ويستخدم النواتج المجهزة مسبقًا فقط
 No screen (for checking behavior).	دون شاشة (للتحقق من السلوك).
-iOS simulator name or UDID, or Android AVD name or emulator ID	اسم محاكي iOS أو UDID، أو اسم Android AVD أو معرّف المحاكي
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	اسم محاكي iOS أو UDID، أو اسم Android AVD أو معرّف المحاكي (بدون قيمة: الاختيار من قائمة)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	للاختيار من قائمة، حدِّد إما ios أو android في طرفية تفاعلية. تحقق من الأسماء باستخدام ruvo devices
+Choose a device	اختر جهازًا
+No device was chosen	لم يتم اختيار أي جهاز
 The device chosen with `--device` last time, kept per target.	الجهاز المختار آخر مرة بـ `--device`، ويُحفظ لكل هدف.
 web: port to serve on (default: any free port)	web: منفذ الخدمة (الافتراضي: أي منفذ متاح)
 Start without opening the web browser or the iOS simulator screen	يبدأ دون فتح متصفح الويب أو شاشة محاكي iOS

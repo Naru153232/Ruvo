@@ -29,10 +29,13 @@ ruvo dev web --port 8080 --browser safari
 ruvo dev web --no-open
 ruvo dev ios --device "iPhone 18 Pro"
 ruvo dev android --device Pixel_10_Pro
+ruvo dev ios --device
 ruvo dev headless
 ```
 
 起動先を省略した `ruvo dev` は、そのプロジェクトで前回使った起動先を使います。記録がなければ、Mac では macOS、ほかでは Web を起動し、設定の `platforms` に含まれない場合はその先頭を使います。`--device` で選んだ iOS と Android の端末も覚え、次の起動でその端末があれば使います。`emulator-5554` のような ID は起動順で変わるので覚えません。記録は `RUVO_HOME` の `last/` に置き、プロジェクトには書きません。
+
+`--device` は `-d`、`--simulator`、`--udid` とも書けます。値を付けずに指定すると、仮想端末の一覧が出て、矢印キーで選べます（`*` は起動中の iOS シミュレーター）。この場合は起動先に `ios` か `android` のどちらか 1 つを指定してください。iOS の名前は大文字と小文字を区別せずに探します。起動した端末の画面は、Xcode の Device Hub か Simulator に表示します。
 
 端末名は例です。手元で `ruvo devices` の結果を確認してください。`--device` は起動対象に共通の値なので、異なるモバイル端末名を同時に指定することはできません。
 

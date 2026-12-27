@@ -45,8 +45,15 @@ pub enum Platform {
 /// 起動のときの指定。使わないプラットフォームは無視する。
 #[derive(Debug, Clone, Default, clap::Args)]
 pub struct LaunchOptions {
-	/// iOS simulator name or UDID, or Android AVD name or emulator ID
-	#[arg(long)]
+	/// iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)
+	#[arg(
+		long,
+		short = 'd',
+		visible_alias = "simulator",
+		alias = "udid",
+		num_args = 0..=1,
+		default_missing_value = ""
+	)]
 	pub device: Option<String>,
 	/// The device chosen with `--device` last time, kept per target.
 	#[arg(skip)]

@@ -295,6 +295,12 @@ fn run(cli: Cli) -> Result<()> {
 			platforms
 				.iter()
 				.try_for_each(|platform| platform.check_host())?;
+
+			// 準備には時間がかかるので、端末は先に選んでもらう。
+			if options.device.as_deref() == Some("") {
+				options.device = Some(devices::choose(&platforms)?);
+			}
+
 			let (source, home, toolchain, _lease) = build_env(Some((&root, &platforms)))?;
 			let targets = platforms
 				.iter()

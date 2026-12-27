@@ -401,7 +401,10 @@ The app project	Проект приложения
 The first file to run (relative to the project)	Первый запускаемый файл (относительно проекта)
 Forbid a first build and use only artifacts already set up	Запретить первую сборку и использовать только уже подготовленные артефакты
 No screen (for checking behavior).	Без экрана (для проверки поведения).
-iOS simulator name or UDID, or Android AVD name or emulator ID	Имя или UDID симулятора iOS, либо имя AVD или ID эмулятора Android
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	Имя или UDID симулятора iOS, либо имя AVD или ID эмулятора Android (без значения: выбрать из списка)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	Чтобы выбрать из списка, укажите ios или android в интерактивном терминале. Названия покажет ruvo devices
+Choose a device	Выберите устройство
+No device was chosen	Устройство не выбрано
 The device chosen with `--device` last time, kept per target.	Устройство, выбранное в прошлый раз через `--device`, запоминается для каждой цели.
 web: port to serve on (default: any free port)	web: порт для сервера (по умолчанию: любой свободный)
 Start without opening the web browser or the iOS simulator screen	Запустить, не открывая браузер и экран симулятора iOS
