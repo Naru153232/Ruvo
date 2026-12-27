@@ -5,7 +5,7 @@ import { match } from "ruvo/routes";
 import type { Definition } from "ruvo/routes";
 
 type Browser = {
-	location: { hash: string };
+	location: { hash: string; pathname?: string; search?: string };
 	history: {
 		state: unknown;
 		replaceState(data: unknown, title: string, url: string): void;
@@ -106,7 +106,9 @@ export function connectHistory(
 
 		try {
 			const data = { ...fields(history.state), __ruvoNavigation: { depth, snapshot: snapshot(nav) } };
-			const url = "#" + top(nav).path;
+			// index.html の <base> があると、"#" だけの URL は ? より後を失う。
+			const { pathname = "", search = "" } = host!.location;
+			const url = (search ? pathname + search : "") + "#" + top(nav).path;
 
 			if (mode === "push") {
 				history.pushState(data, "", url);

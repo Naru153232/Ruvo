@@ -45,7 +45,11 @@ export default defineConfig({
 | `android` | `splash`、`orientation`、`signing`、`usesPermissions`、`metaData` |
 | `macos` | `signing`、`permissions`、`infoPlist` |
 | `windows` | `signing` |
-| `web` | `lang`、`description`、`themeColor` |
+| `web` | `base`、`lang`、`description`、`themeColor` |
+
+`web.base` は、配布版を置く URL のパスです。省略すると `/` (ドメインの直下) で、`https://example.com/app/` のようなサブフォルダーに置くときは `"/app/"` と書きます。`"./"` にすると、置き場所を問わない相対パスになりますが、深い URL を直接開くと読み込めません。
+
+`/demo/button` のようなパスで直接開くと、`#/demo/button` の画面になります。そのためにはサーバーが、ファイルのないパスにも `index.html` を返すように設定してください (`ruvo dev web` は自動で返します)。
 
 `linux` は共通の項目だけです。`ios` と `android` には [`alternateIcons`](app-icon.md) も書けます。
 

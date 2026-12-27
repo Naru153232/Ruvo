@@ -4,6 +4,7 @@
 
 import { Connection } from "./connection.js";
 import { showDiagnostic } from "./diagnostics.js";
+import { openPath } from "./entry-path.js";
 import { createEvaluator } from "./evaluate.js";
 import { createMediaImports } from "./media.js";
 import { loadSettings } from "./settings.js";
@@ -74,6 +75,7 @@ async function start() {
 		},
 	});
 
+	openPath();
 	host = await mount("", {
 		/** 開発用の wasm にだけ送信とモジュールの評価を提供する。 */
 		imports(engine) {

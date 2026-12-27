@@ -73,7 +73,12 @@ fn respond(stream: TcpStream, root: &Path, port: u16, settings: &[u8]) -> Option
 		// 独自ヘッダーが必要な取得は同一オリジンの開発ページだけに認め、CORS は許可しない。
 		(dev_request && same_origin).then(|| ("application/json", settings.to_vec()))
 	} else {
-		resolve(root, target).and_then(|path| {
+		resolve(root, target).and_then(|mut path| {
+			// 拡張子のないパスはアプリの画面とみなして、入口のページを返す。
+			if path.extension().is_none() && !path.exists() {
+				path = root.join("index.html");
+			}
+
 			let canonical = path.canonicalize().ok()?;
 
 			if !canonical.starts_with(root) || !canonical.is_file() {

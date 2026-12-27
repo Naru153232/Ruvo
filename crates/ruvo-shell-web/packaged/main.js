@@ -3,6 +3,7 @@
  */
 
 import { showDiagnostic } from "./diagnostics.js";
+import { openPath } from "./entry-path.js";
 import { imports } from "./features.js";
 import { mount } from "./surface.js";
 
@@ -15,6 +16,7 @@ async function start() {
 		throw new Error((navigator.language.startsWith("ja") ? `素材を読み込めません（${response.status}）` : `Cannot load the assets (${response.status})`));
 	}
 
+	openPath();
 	await mount(await response.text(), { imports });
 }
 

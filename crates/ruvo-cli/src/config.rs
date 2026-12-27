@@ -73,6 +73,8 @@ pub enum Orientation {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct WebPage {
+	/// アプリを置く URL のパス。省略時は `/`。
+	pub base: Option<String>,
 	pub lang: Option<String>,
 	pub description: Option<String>,
 	pub theme_color: Option<String>,
@@ -433,7 +435,7 @@ impl Config {
 					"metaData" if name == "android" => {
 						meta_data = serde_json::from_value(item)?;
 					}
-					"lang" | "description" | "themeColor" if name == "web" => {
+					"base" | "lang" | "description" | "themeColor" if name == "web" => {
 						web.insert(key, item);
 					}
 					_ => bail!("{name}.{key} is not a setting"),
@@ -513,6 +515,11 @@ impl Config {
 			.flatten()
 			.all(|text| valid_text(text, 200)),
 			"web settings must be 1 to 200 characters, without surrounding spaces or control characters"
+		);
+
+		ensure!(
+			config.web.base.as_deref().is_none_or(valid_base),
+			"web.base must be \"./\" or a path that starts and ends with /, such as /app/"
 		);
 
 		if require_ids && config.permissions.location.is_some() {
@@ -779,6 +786,18 @@ fn valid_id(id: &str) -> bool {
 		})
 }
 
+/// `<base>` に書けるのは、同じサイトのフォルダーか `./` だけ。
+fn valid_base(base: &str) -> bool {
+	base == "./"
+		|| (base.len() <= 200
+			&& base.starts_with('/')
+			&& base.ends_with('/')
+			&& !base.contains("//")
+			&& base
+				.bytes()
+				.all(|c| c.is_ascii_alphanumeric() || b"/-._~%".contains(&c)))
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -916,6 +935,20 @@ mod tests {
 		assert_eq!(linux.icon.as_deref(), Some("l.png"));
 		assert_eq!(load(Some(Platform::Android)).uses_permissions.len(), 1);
 		assert_eq!(load(Some(Platform::Web)).web.lang.as_deref(), Some("en"));
+		let base = |value: &str| {
+			Config::parse_for(
+				&format!("export default {{ web: {{ base: '{value}' }} }}"),
+				Some(Platform::Web),
+			)
+		};
+
+		assert_eq!(base("/app/").unwrap().web.base.as_deref(), Some("/app/"));
+		assert!(base("./").is_ok());
+
+		for bad in ["app/", "/app", "//example.com/", "/a\"b/", "/a b/"] {
+			assert!(base(bad).is_err(), "{bad}");
+		}
+
 		let fixed = Config::parse_for(
 			"export default { ios: { orientation: 'portrait' } }",
 			Some(Platform::Ios),
