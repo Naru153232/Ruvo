@@ -1,4 +1,4 @@
-// 見出しと説明を持つ Liquid Glass の板。iOS の配布版は OS の部品にし、ほかは GlassView で描く。
+// 見出しと説明を持つ Liquid Glass の板。iOS と macOS の配布版は OS の部品にし、ほかは GlassView で描く。
 // この部品を使うアプリだけに、板の Swift を組み込む。
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps } from "ruvo/jsx-runtime";

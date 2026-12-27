@@ -1,6 +1,6 @@
 # Icon
 
-iOS の SF Symbols は [SymbolView](symbol-view.md) で表示します。
+iOS と macOS の SF Symbols は [SymbolView](symbol-view.md) で表示します。
 
 import した画像を、決まった大きさで表示します。`size` の省略時は 24px です。
 

@@ -201,6 +201,8 @@ impl HostView {
 
 		#[cfg(feature = "development")]
 		ivars.link.take();
+		#[cfg(feature = "mac")]
+		self.close_features();
 		ivars.host.take();
 	}
 }

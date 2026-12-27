@@ -73,6 +73,9 @@ pub struct Ivars {
 	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// アプリがメニューバーに加えた項目。
 	pub menus: RefCell<Vec<Retained<NSMenuItem>>>,
+	/// Dock、メニューバーの項目、ツールバーなどの状態。
+	#[cfg(feature = "mac")]
+	pub features: RefCell<super::features::Features>,
 	/// 描画面の上に重ねた動画と部品。
 	pub overlays: RefCell<super::overlay::OverlayViews>,
 	/// 開いている警告かメニュー。
@@ -172,6 +175,54 @@ define_class!(
 		#[unsafe(method(settingsChanged:))]
 		fn settings_changed(&self, _notification: &NSNotification) {
 			self.update_viewport();
+		}
+	}
+
+	/// macOS だけの機能からの知らせ。
+	#[cfg(feature = "mac")]
+	impl HostView {
+		/// 預かった呼び出しを実行する番が来た。
+		#[unsafe(method(ruvoRunFeatures))]
+		fn features_due(&self) {
+			self.run_features();
+		}
+
+		/// Dock のメニューの項目が選ばれた。
+		// SAFETY: 項目に登録した引数一個のセレクター。以下も同じ。
+		#[unsafe(method(ruvoDockChosen:))]
+		fn dock_item_chosen(&self, item: &NSMenuItem) {
+			self.dock_chosen(item);
+		}
+
+		/// メニューバーの項目のメニューが選ばれた。
+		#[unsafe(method(ruvoStatusChosen:))]
+		fn status_item_chosen(&self, item: &NSMenuItem) {
+			self.status_chosen(item);
+		}
+
+		/// メニューのない、メニューバーの項目が押された。
+		#[unsafe(method(ruvoStatusPressed:))]
+		fn status_pressed(&self, _sender: &AnyObject) {
+			self.show_window();
+			self.emit_feature("menuBarPress", &serde_json::Value::Null);
+		}
+
+		/// 利用者がシステムの色を変えた。
+		#[unsafe(method(ruvoColorsChanged:))]
+		fn colors_changed(&self, _notification: &NSNotification) {
+			self.accent_changed();
+		}
+
+		/// 色のパネルで色が選ばれた。
+		#[unsafe(method(ruvoColorChosen:))]
+		fn panel_color_chosen(&self, _sender: &AnyObject) {
+			self.color_chosen();
+		}
+
+		/// 書体のパネルで書体が選ばれた。
+		#[unsafe(method(ruvoFontChosen:))]
+		fn panel_font_chosen(&self, manager: &objc2_app_kit::NSFontManager) {
+			self.font_chosen(manager);
 		}
 	}
 
@@ -472,6 +523,8 @@ impl HostView {
 			#[cfg(feature = "camera")]
 			capture: RefCell::default(),
 			menus: RefCell::default(),
+			#[cfg(feature = "mac")]
+			features: RefCell::default(),
 			overlays: RefCell::default(),
 			dialog: RefCell::new(None),
 			waiting_dialogs: RefCell::default(),

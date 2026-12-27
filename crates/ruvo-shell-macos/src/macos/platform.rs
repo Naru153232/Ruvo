@@ -397,7 +397,15 @@ impl Platform for MacPlatform {
 	/// 組み込んだ機能のうち、この端末とアプリの設定で使えるものを返す。
 	#[cfg(feature = "services")]
 	fn service_support(&self) -> ruvo_platform::ServiceSupport {
-		ruvo_services_apple::service_support!()
+		#[allow(unused_mut)]
+		let mut support = ruvo_services_apple::service_support!();
+
+		#[cfg(feature = "mac")]
+		{
+			support.native = super::features::modules();
+		}
+
+		support
 	}
 
 	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
