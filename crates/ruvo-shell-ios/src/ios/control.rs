@@ -5,16 +5,14 @@
 
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, msg_send, sel};
+use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_core_foundation::{CGAffineTransform, CGPoint, CGRect, CGSize};
 use objc2_foundation::NSString;
 use objc2_ui_kit::{
 	UIActivityIndicatorView, UIActivityIndicatorViewStyle, UIColor, UIControl, UIControlEvents,
 	UIPageControl, UIProgressView, UISegmentedControl, UISlider, UIStepper, UISwitch, UIView,
 };
-use ruvo_platform::{
-	Color, Control, ControlEvent, ControlKind, ControlSupport, NodeId, OverlayContent,
-};
+use ruvo_platform::{Color, Control, ControlEvent, ControlKind, ControlSupport};
 
 use super::controller::RootController;
 
@@ -201,7 +199,11 @@ impl SystemControl {
 				}
 			}
 			Widget::Segments(view) => {
-				if self.last.as_ref().is_none_or(|last| last.items != control.items) {
+				if self
+					.last
+					.as_ref()
+					.is_none_or(|last| last.items != control.items)
+				{
 					view.removeAllSegments();
 
 					for (at, label) in control.items.iter().enumerate() {
@@ -320,8 +322,20 @@ impl SystemControl {
 		));
 	}
 
+	/// 操作を受ける部品か。
+	pub fn is_interactive(&self) -> bool {
+		self.control().is_some()
+	}
+
+	/// 操作を知らせてきた相手が、この部品か。
+	pub fn is(&self, sender: &AnyObject) -> bool {
+		let view: &AnyObject = self.view();
+
+		std::ptr::eq(view, sender)
+	}
+
 	/// 利用者が動かした後の値を、Engine に渡す形で返す。
-	fn moved(&self) -> Option<f32> {
+	pub fn moved(&self) -> Option<f32> {
 		Some(match &self.widget {
 			Widget::Switch(view) => f32::from(u8::from(view.isOn())),
 			Widget::Slider(view) => view.value(),
@@ -349,7 +363,8 @@ pub enum Moment {
 impl RootController {
 	/// 動いた部品を探し、要素の番号と値を Engine に知らせる。
 	pub(super) fn control_moved(&self, sender: &AnyObject, moment: Moment) {
-		let found = self.ivars().overlays.borrow().find_control(sender);
+		let read = matches!(moment, Moment::Changed);
+		let found = self.ivars().overlays.borrow().find_control(sender, read);
 		let Some((node, value)) = found else {
 			return;
 		};
@@ -363,27 +378,5 @@ impl RootController {
 		};
 
 		self.drive(|host| host.engine.control_event(node, event));
-	}
-}
-
-impl SystemControl {
-	/// 操作を知らせてきた相手がこの部品なら、番号と今の値を返す。
-	pub fn matches(
-		&self,
-		node: NodeId,
-		sender: &AnyObject,
-		read: bool,
-	) -> Option<(NodeId, Option<f32>)> {
-		let view: &AnyObject = self.view();
-
-		std::ptr::eq(view, sender).then(|| (node, read.then(|| self.moved()).flatten()))
-	}
-}
-
-/// 一覧の中身が操作部品なら返す。
-pub fn content(content: &OverlayContent) -> Option<&Control> {
-	match content {
-		OverlayContent::Control(control) => Some(control),
-		_ => None,
 	}
 }

@@ -251,6 +251,28 @@ define_class!(
 			self.hovered(hover);
 		}
 
+		/// 重ねた OS の部品の値が変わった。
+		// SAFETY: 登録した UIControl の操作に合わせた引数一個のセレクター。メインスレッドの
+		// 呼び出し中だけ借りる。
+		#[unsafe(method(ruvoControlChanged:))]
+		fn control_changed(&self, sender: &AnyObject) {
+			self.control_moved(sender, super::control::Moment::Changed);
+		}
+
+		/// 重ねたスライダーに触れた。
+		// SAFETY: ruvoControlChanged: と同じ。
+		#[unsafe(method(ruvoControlBegan:))]
+		fn control_began(&self, sender: &AnyObject) {
+			self.control_moved(sender, super::control::Moment::Began);
+		}
+
+		/// 重ねたスライダーから指を離した。
+		// SAFETY: ruvoControlChanged: と同じ。
+		#[unsafe(method(ruvoControlEnded:))]
+		fn control_ended(&self, sender: &AnyObject) {
+			self.control_moved(sender, super::control::Moment::Ended);
+		}
+
 		/// キーボードが現れる、消える、大きさを変える。
 		#[unsafe(method(keyboardWillChangeFrame:))]
 		fn keyboard_changed(&self, notification: &NSNotification) {

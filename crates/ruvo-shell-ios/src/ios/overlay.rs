@@ -1,4 +1,4 @@
-//! 動画の再生、アプリの UI 部品、OS のガラスを、描画面の上の要素の位置に重ねる。
+//! 動画の再生、OS とアプリの UI 部品、OS のガラスを、描画面の上の要素の位置に重ねる。
 //!
 //! 重ねる順は、下から OS のガラス、ガラスより手前を描いた面、動画とアプリの部品。
 //!
@@ -16,6 +16,7 @@ use objc2_ui_kit::UIView;
 use ruvo_platform::{Color, NodeId, Overlay, OverlayContent, Rect};
 use ruvo_render_apple as surface;
 
+use super::control::SystemControl;
 use super::controller::RootController;
 use super::platform::OverlayLayer;
 
@@ -36,6 +37,7 @@ enum Content {
 		data: String,
 		view: Option<Retained<UIView>>,
 	},
+	Control(SystemControl),
 }
 
 /// 表示している一組。
@@ -50,6 +52,20 @@ pub struct OverlayViews {
 	shown: HashMap<NodeId, Shown>,
 	/// ガラスより手前を描いた面。
 	top: Option<Retained<UIView>>,
+}
+
+impl OverlayViews {
+	/// 操作を知らせてきた部品の要素と、`read` ならその値を返す。
+	pub fn find_control(&self, sender: &AnyObject, read: bool) -> Option<(NodeId, Option<f32>)> {
+		self.shown
+			.iter()
+			.find_map(|(node, shown)| match &shown.content {
+				Content::Control(control) if control.is(sender) => {
+					Some((*node, read.then(|| control.moved()).flatten()))
+				}
+				_ => None,
+			})
+	}
 }
 
 /// 論理ピクセルの四角形を UIKit の四角形にする。
@@ -72,7 +88,6 @@ fn clip_view(mtm: MainThreadMarker, interactive: bool) -> Retained<UIView> {
 impl RootController {
 	/// 一覧に合わせて表示を作り、動かし、外す。Engine の処理が終わってから呼ぶ。
 	pub(super) fn apply_overlays(&self, list: super::platform::OverlayList) {
-		let mtm = self.mtm();
 		let parent = self.text_view();
 		let mut views = self.ivars().overlays.borrow_mut();
 		let mut next = HashMap::new();
@@ -88,7 +103,7 @@ impl RootController {
 
 		for (overlay, layer) in list {
 			let old = views.shown.remove(&overlay.node);
-			let Some(mut shown) = old.or_else(|| create(mtm, &overlay, &layer)) else {
+			let Some(mut shown) = old.or_else(|| create(self, &overlay, &layer)) else {
 				continue;
 			};
 
@@ -233,7 +248,9 @@ fn glass_view() -> Option<Retained<UIView>> {
 }
 
 /// 新しい表示を作る。部品を組み込んでいなければ None。
-fn create(mtm: MainThreadMarker, overlay: &Overlay, layer: &OverlayLayer) -> Option<Shown> {
+fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Option<Shown> {
+	let mtm = owner.mtm();
+
 	match &overlay.content {
 		OverlayContent::Glass { .. } => {
 			let clip = clip_view(mtm, false);
@@ -281,6 +298,16 @@ fn create(mtm: MainThreadMarker, overlay: &Overlay, layer: &OverlayLayer) -> Opt
 				let _ = module;
 				None
 			}
+		}
+		OverlayContent::Control(control) => {
+			let view = SystemControl::create(owner, control.kind)?;
+			let clip = clip_view(mtm, false);
+
+			clip.addSubview(view.view());
+			Some(Shown {
+				clip,
+				content: Content::Control(view),
+			})
 		}
 	}
 }
@@ -345,6 +372,17 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 				*view = Some(next);
 			}
 		}
+		Content::Control(view) => {
+			let OverlayContent::Control(control) = &overlay.content else {
+				return;
+			};
+
+			view.update(control);
+			// 使えない間と、値を見せるだけの部品は、触れても下の描画面に渡す。
+			shown
+				.clip
+				.setUserInteractionEnabled(view.is_interactive() && !control.disabled);
+		}
 	}
 }
 
@@ -393,5 +431,6 @@ fn place(shown: &Shown, overlay: &Overlay) {
 				view.setFrame(cg_rect(inside));
 			}
 		}
+		Content::Control(view) => view.place(cg_rect(inside)),
 	}
 }

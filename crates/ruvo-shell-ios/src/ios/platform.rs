@@ -387,6 +387,11 @@ impl Platform for IosPlatform {
 		self.media.control(id, command);
 	}
 
+	/// UIKit の部品で見せられる種類を返す。
+	fn controls(&self) -> Vec<ruvo_platform::ControlSupport> {
+		objc2::MainThreadMarker::new().map_or_else(Vec::new, super::control::supported)
+	}
+
 	/// iOS 26 以降は、OS のガラス (UIGlassEffect) を使える。
 	fn supports_glass(&self) -> bool {
 		objc2::runtime::AnyClass::get(c"UIGlassEffect").is_some()
@@ -405,6 +410,7 @@ impl Platform for IosPlatform {
 					#[cfg(not(feature = "video"))]
 					ruvo_platform::OverlayContent::Video { .. } => return None,
 					ruvo_platform::OverlayContent::Native { .. }
+					| ruvo_platform::OverlayContent::Control(_)
 					| ruvo_platform::OverlayContent::Glass { .. } => None,
 				};
 

@@ -14,6 +14,7 @@ mod back;
 mod camera;
 #[cfg(feature = "clipboard")]
 mod clipboard;
+mod control;
 mod controller;
 mod handle;
 mod host;

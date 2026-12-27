@@ -49,6 +49,7 @@ export type {
 	ProgressProps,
 	SkeletonProps,
 	SliderProps,
+	SliderValuesProps,
 	SpinnerProps,
 	SwitchProps,
 	ToggleProps,
