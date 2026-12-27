@@ -85,18 +85,23 @@ export default function App(): JSXElement {
 | `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` `color`（`Switch` は `trackColor` `thumbColor`）。OS の部品があればそれで表示し、`native={false}` で Ruvo が描く（`Slider` `Progress` `Select` `DatePicker` なども同じ） |
 | `SegmentedControl` `Stepper` `PageControl` | `options` `value` / `value` `min` `max` `step` / `count` `index`、`onChange(next)` |
 | `Slider` | `value` `min` `max` `step`（数値以外は `values={["S", "M", "L"]}`） `onChange(next)` `onSlidingComplete` `inverted` |
-| `Progress` / `Spinner` | `value` `max` `indeterminate` `color` / `aria-label` `size` `animating` |
-| `Select` | `options={[{ value, label, disabled }]}` `value` `onChange(next)` `placeholder` `onOpen` `onClose` `itemStyle` |
+| `Progress` / `Spinner` | `value` `max` `indeterminate` `color` `variant="circular"` / `aria-label` `size` `animating` |
+| `Select` | `options={[{ value, label, disabled }]}` `value` `onChange(next)` `placeholder` `onOpen` `onClose` `itemStyle` `display="menu"` |
+| `DateTimePicker` `MultiDatePicker` | `value`（`YYYY-MM-DDTHH:MM` / 日付の配列） `onChange(next)`。`DatePicker` `TimePicker` と同じく `display="compact" \| "graphical" \| "wheel"` |
+| `WheelPicker` `ComboBox` | `options` `value` `onChange(next)`（`ComboBox` は自由な文字も入力できる） |
+| `ColorPicker` | `value`（`#rrggbb`） `onChange(next)` `alpha` |
+| `Gauge` `Rating` | `value` `min` `max` `variant` `label` `currentValueLabel` / `value` `max` `onChange(next)` `allowHalf` |
+| `SystemButton` `PasteButton` | `title` `variant` `destructive` `onPress` / `onPaste(text)` |
 | `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` `minimumDate` `maximumDate` `minuteStep` |
 | `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
 | `BottomSheet` | `visible` `onClose` `detents={["auto", "half", "full"]}` `dismissible` `backdrop`（指で引ける面） |
 | `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title` |
 | `SwipeActions` | `leading` `trailing`（`[{ label, onPress, color, destructive }]`） `fullSwipe`。一覧の行を包む |
-| `Popover` `Tooltip` | `visible` `content` `onClose` / `label` |
+| `Popover` `Tooltip` | `visible` `content` `onClose` `placement` `arrow` `glass` / `label` |
 | `Pager` | `index` `onChange(next)` `indicator`（子が 1 ページずつ） |
 | `Avatar` `Badge` `Chip` `Card` | `name` `src` `size` / `value` `max` / `label` `selected` `onRemove` / 影の付いた枠 |
-| `Accordion` `FloatingButton` `SearchBar` | `title` `open` `defaultOpen` / `label` `icon` `position` / `value` `onChange(next)` `onSearch` `onCancel` |
+| `Accordion` `FloatingButton` `SearchBar` | `title` `open` `defaultOpen` / `label` `icon` `position` / `value` `onChange(next)` `onSearch` `onCancel` `native` |
 | `Canvas` | `commands`（図形、文字、画像の配列） |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
 | `Suspense` | `fallback={…}`（子の読み込みを待つ） |

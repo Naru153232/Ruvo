@@ -99,6 +99,8 @@ export type ProgressProps = ViewProps & NativeChoice & {
 	color?: string;
 	/** 下の帯の色。 */
 	trackColor?: string;
+	/** `circular` は、割合を円で示す。 */
+	variant?: "linear" | "circular";
 };
 
 export type SpinnerProps = Omit<ViewProps, "size"> & NativeChoice & {
@@ -239,7 +241,7 @@ export const Switch: Component<SwitchProps> = (props) => toggle("switch", props)
 /** 全体のうち終わった割合を棒で示す。 */
 export const Progress: Component<ProgressProps> = (props) => {
 	const {
-		value, max = 1, progress, indeterminate, color, trackColor, native, style, ...rest
+		value, max = 1, progress, indeterminate, color, trackColor, native, variant, style, ...rest
 	} = props;
 	const limit = Number.isFinite(max) && max > 0 ? max : 1;
 	const given = value ?? (progress ?? 0) * limit;
@@ -248,6 +250,33 @@ export const Progress: Component<ProgressProps> = (props) => {
 
 	if (color !== undefined) {
 		bar["background-color"] = color;
+	}
+
+	const range = indeterminate
+		? {}
+		: { "aria-valuemin": 0, "aria-valuemax": limit, "aria-valuenow": now };
+
+	if (variant === "circular") {
+		const circle = nativeControl(native, "ring", {
+			value: indeterminate ? undefined : now / limit,
+			tint: color,
+			track: trackColor,
+		});
+		// 割合が分からない間は、4分の1の弧を回す。
+		const spins = indeterminate && !circle;
+
+		return view("ruvo-ring", {
+			role: "progressbar",
+			// 割合が分からない間は、値を伝えない。
+			...range,
+			...rest,
+			...circle?.props,
+			style: merge({ ...circle?.size }, style),
+			children: jsx("canvas", {
+				class: spins ? "ruvo-ring-canvas ruvo-ring-indeterminate" : "ruvo-ring-canvas",
+				commands: circleRing(indeterminate ? 0.25 : now / limit, color, trackColor),
+			}),
+		});
 	}
 
 	const system = nativeControl(native, "progress", {
@@ -267,9 +296,7 @@ export const Progress: Component<ProgressProps> = (props) => {
 	return view("ruvo-progress", {
 		role: "progressbar",
 		// 割合が分からない間は、値を伝えない。
-		...(indeterminate
-			? {}
-			: { "aria-valuemin": 0, "aria-valuemax": limit, "aria-valuenow": now }),
+		...range,
 		...rest,
 		...system?.props,
 		style: merge(own, style),
@@ -279,6 +306,30 @@ export const Progress: Component<ProgressProps> = (props) => {
 		),
 	});
 };
+
+/**
+ * 円弧の SVG の道順。`from` は真上から時計回りに数える割合、`sweep` は描く割合 (1 未満)。
+ */
+export function arc(middle: number, radius: number, from: number, sweep: number): string {
+	const point = (turn: number): string => {
+		const angle = turn * 2 * Math.PI;
+
+		return `${middle + radius * Math.sin(angle)} ${middle - radius * Math.cos(angle)}`;
+	};
+
+	return `M${point(from)}A${radius} ${radius} 0 ${sweep > 0.5 ? 1 : 0} 1 ${point(from + sweep)}`;
+}
+
+/** 36px の輪と、真上から割合だけ進んだ弧。 */
+function circleRing(part: number, color = "#2563eb", track?: string): string {
+	const base = { type: "circle", x: 18, y: 18, radius: 16, lineWidth: 4 };
+	const under = { ...base, stroke: track ?? "rgba(118, 118, 128, 0.24)" };
+	const over = part >= 1
+		? { ...base, stroke: color }
+		: { type: "path", d: arc(18, 16, 0, part), stroke: color, lineWidth: 4, cap: "round" };
+
+	return JSON.stringify(part > 0 ? [under, over] : [under]);
+}
 
 /** 上から始まる、4分の3周の線と、その下の薄い輪。 */
 function ring(length: number, color = "currentColor"): string {

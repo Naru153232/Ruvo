@@ -13,6 +13,14 @@ import { Progress, Spinner } from "ruvo";
 
 ## Props
 
+### `variant`
+
+`circular` は割合を円で示します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"linear" \| "circular"` | `"linear"` | すべて |
+
 ### `animating`
 
 `Spinner` だけ。`false` で止めます。

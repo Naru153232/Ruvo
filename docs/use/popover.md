@@ -29,6 +29,14 @@ export default function App() {
 
 ## Props
 
+### `arrow`
+
+`Popover` だけ。指す要素へ向く矢印を出します。`glass` の面には出しません。色を変えた面では、`.ruvo-popover-arrow` の `color` も合わせます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
+
 ### `content`
 
 `Popover` だけ。面の中身。子は、面が指す要素です。
@@ -44,6 +52,14 @@ export default function App() {
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `number` | `500` | すべて |
+
+### `glass`
+
+`Popover` だけ。面を [GlassView](glass-view.md) と同じガラスにします。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean \| "regular" \| "clear"` | `false` | すべて |
 
 ### `label`
 
@@ -63,11 +79,11 @@ export default function App() {
 
 ### `placement`
 
-出す側。省略すると、画面の広いほうの上か下です。
+出す側。省略すると、画面の広いほうの上か下です。`left` と `right` は `Popover` だけです。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `"top" \| "bottom"` | なし | すべて |
+| `"top" \| "bottom" \| "left" \| "right"` | なし | すべて |
 
 ### `visible`
 

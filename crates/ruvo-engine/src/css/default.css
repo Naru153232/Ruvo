@@ -1829,3 +1829,441 @@ textarea:focus {
 	border-top: 1px solid rgba(127, 127, 127, 0.35);
 	font-size: 0.9em;
 }
+
+/* SDK の部品(month-grid.ts、date-display.ts)が付けるクラス。 */
+.ruvo-calendar {
+	align-self: stretch;
+	min-width: 260px;
+	max-width: 360px;
+	gap: 2px;
+}
+
+.ruvo-calendar-head,
+.ruvo-calendar-week {
+	flex-direction: row;
+	align-items: center;
+}
+
+.ruvo-calendar-title {
+	flex: 1;
+	text-align: center;
+	font-weight: 600;
+}
+
+.ruvo-calendar-turn {
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	color: #2563eb;
+	background-color: transparent;
+	font-size: 22px;
+}
+
+.ruvo-calendar-weekday {
+	flex: 1 1 0;
+	min-width: 0;
+	text-align: center;
+	opacity: 0.6;
+	font-size: 12px;
+}
+
+.ruvo-calendar-day,
+.ruvo-calendar-blank {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 36px;
+}
+
+.ruvo-calendar-day {
+	padding: 0;
+	border-radius: 18px;
+	color: inherit;
+	background-color: transparent;
+}
+
+.ruvo-calendar-day.ruvo-today {
+	color: #2563eb;
+	font-weight: 700;
+}
+
+.ruvo-calendar-day.ruvo-checked {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+.ruvo-date-body {
+	gap: 8px;
+}
+
+.ruvo-date-graphical .ruvo-date-body,
+.ruvo-date-wheel .ruvo-date-body {
+	align-self: stretch;
+}
+
+.ruvo-date-time {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+/* SDK の部品(wheel-picker.ts)が付けるクラス。行の高さは部品の ITEM と合わせる。 */
+.ruvo-wheels {
+	flex-direction: row;
+	align-self: stretch;
+	min-width: 200px;
+	gap: 4px;
+}
+
+.ruvo-wheels > .ruvo-wheel {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.ruvo-wheel {
+	position: relative;
+	min-width: 56px;
+	height: 160px;
+}
+
+.ruvo-wheel:focus-visible {
+	outline: 2px solid #3b82f6;
+}
+
+.ruvo-wheel-band {
+	position: absolute;
+	top: 64px;
+	right: 0;
+	left: 0;
+	height: 32px;
+	border-radius: 8px;
+	background-color: rgba(118, 118, 128, 0.14);
+}
+
+.ruvo-wheel-list {
+	position: relative;
+	height: 160px;
+	overflow-x: hidden;
+}
+
+.ruvo-wheel-pad {
+	height: 64px;
+}
+
+.ruvo-wheel-item {
+	height: 32px;
+	align-items: center;
+	justify-content: center;
+	opacity: 0.45;
+	white-space: nowrap;
+	cursor: pointer;
+	user-select: none;
+}
+
+.ruvo-wheel-item.ruvo-checked {
+	opacity: 1;
+	font-weight: 600;
+}
+
+/* SDK の部品(color-picker.ts)が付けるクラス。 */
+.ruvo-color {
+	align-self: flex-start;
+}
+
+.ruvo-color-well {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 2px solid rgba(118, 118, 128, 0.5);
+	border-radius: 16px;
+}
+
+.ruvo-color-panel {
+	width: 240px;
+	gap: 8px;
+}
+
+.ruvo-color-slider .ruvo-slider-track {
+	height: 12px;
+	border-radius: 6px;
+	background-image: var(--ruvo-color-track);
+}
+
+.ruvo-color-slider .ruvo-slider-fill {
+	background-color: transparent;
+}
+
+.ruvo-color-swatches {
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.ruvo-color-swatch {
+	width: 33px;
+	height: 33px;
+	padding: 0;
+	border: 1px solid rgba(118, 118, 128, 0.4);
+	border-radius: 17px;
+}
+
+.ruvo-color-swatch.ruvo-checked {
+	border: 3px solid #2563eb;
+}
+
+.ruvo-color-hex {
+	width: auto;
+	font-family: monospace;
+}
+
+/* SDK の部品(gauge.ts、controls.ts の円の進行状況)が付けるクラス。 */
+.ruvo-gauge-group {
+	align-self: stretch;
+	min-width: 100px;
+	gap: 4px;
+}
+
+.ruvo-gauge-centered {
+	align-self: flex-start;
+	align-items: center;
+	min-width: 0;
+}
+
+.ruvo-gauge {
+	align-self: stretch;
+	height: 8px;
+	border-radius: 4px;
+	overflow: hidden;
+	background-color: rgba(118, 118, 128, 0.24);
+}
+
+.ruvo-gauge-circular {
+	align-self: center;
+	width: 72px;
+	height: 72px;
+	background-color: transparent;
+}
+
+.ruvo-gauge.ruvo-native-size {
+	height: var(--ruvo-control-height, 8px);
+	background-color: transparent;
+}
+
+.ruvo-gauge-circular.ruvo-native-size {
+	height: var(--ruvo-control-height, 72px);
+}
+
+.ruvo-gauge-fill {
+	height: 100%;
+	transition: width 0.25s ease-out;
+}
+
+.ruvo-gauge-dial {
+	width: 72px;
+	height: 72px;
+}
+
+.ruvo-gauge-label {
+	font-size: 13px;
+	opacity: 0.7;
+}
+
+.ruvo-gauge-value {
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.ruvo-ring {
+	flex-shrink: 0;
+	align-self: flex-start;
+	width: var(--ruvo-control-width, 36px);
+	height: var(--ruvo-control-height, 36px);
+}
+
+.ruvo-ring-canvas {
+	width: 36px;
+	height: 36px;
+}
+
+.ruvo-ring-indeterminate {
+	animation: ruvo-spin 0.8s linear infinite;
+}
+
+/* SDK の部品(rating.ts)が付けるクラス。 */
+.ruvo-rating {
+	flex-direction: row;
+	align-self: flex-start;
+	gap: 4px;
+}
+
+.ruvo-rating.ruvo-native-size {
+	gap: 0;
+}
+
+.ruvo-rating:focus-visible {
+	outline: 2px solid #3b82f6;
+}
+
+.ruvo-rating-star {
+	width: 24px;
+	height: 24px;
+}
+
+.ruvo-rating-canvas {
+	width: 24px;
+	height: 24px;
+	pointer-events: none;
+}
+
+/* SDK の部品(combo-box.ts)が付けるクラス。 */
+.ruvo-combo {
+	align-self: stretch;
+}
+
+.ruvo-combo-input {
+	width: auto;
+}
+
+.ruvo-combo-list {
+	position: fixed;
+	z-index: 1100;
+	-ruvo-top-layer: auto;
+	box-sizing: border-box;
+	min-width: 160px;
+	overflow: auto;
+	padding: 4px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	color: #111827;
+	background-color: #ffffff;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.ruvo-combo-option {
+	flex-shrink: 0;
+	padding: 8px 12px;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.ruvo-combo-option.ruvo-checked {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+/* SDK の部品(system-button.ts、paste-button.ts)が付けるクラス。 */
+.ruvo-system-button,
+.ruvo-paste-button {
+	align-self: flex-start;
+}
+
+.ruvo-system-plain {
+	color: #2563eb;
+	background-color: transparent;
+}
+
+.ruvo-system-bordered {
+	color: #2563eb;
+	background-color: rgba(118, 118, 128, 0.14);
+}
+
+.ruvo-system-prominent {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+.ruvo-system-destructive {
+	color: #dc2626;
+}
+
+.ruvo-system-prominent.ruvo-system-destructive {
+	color: #ffffff;
+	background-color: #dc2626;
+}
+
+/* SDK の部品(popover.ts)の矢印。色は面の背景に合わせる。 */
+.ruvo-popover-arrow {
+	position: absolute;
+	color: #ffffff;
+	animation: ruvo-fade-in 0.15s ease-out;
+}
+
+/* ガラスの面は、面の既定の塗りより透かす。 */
+.ruvo-popover.ruvo-glass {
+	border-radius: 16px;
+	background-color: rgba(255, 255, 255, 0.55);
+}
+
+.ruvo-popover.ruvo-glass-clear {
+	background-color: rgba(255, 255, 255, 0.18);
+}
+
+/* SDK の部品が開く面は、文字と面の色をそろえる。 */
+.ruvo-popover.ruvo-picker-panel {
+	color: #111827;
+	background-color: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-wheel-band,
+	.ruvo-gauge,
+	.ruvo-system-bordered {
+		background-color: rgba(118, 118, 128, 0.32);
+	}
+
+	.ruvo-gauge-circular,
+	.ruvo-gauge.ruvo-native-size {
+		background-color: transparent;
+	}
+
+	.ruvo-popover.ruvo-glass {
+		background-color: rgba(30, 30, 32, 0.6);
+	}
+
+	.ruvo-popover.ruvo-glass-clear {
+		background-color: rgba(30, 30, 32, 0.25);
+	}
+
+	.ruvo-popover.ruvo-picker-panel {
+		color: #f2f2f7;
+		background-color: #2c2c2e;
+	}
+
+	.ruvo-popover-arrow.ruvo-picker-panel {
+		color: #2c2c2e;
+	}
+
+	.ruvo-combo-list {
+		border-color: #48484a;
+		color: #f2f2f7;
+		background-color: #2c2c2e;
+	}
+
+	.ruvo-calendar-turn,
+	.ruvo-calendar-day.ruvo-today,
+	.ruvo-system-plain,
+	.ruvo-system-bordered {
+		color: #60a5fa;
+	}
+
+	.ruvo-calendar-day.ruvo-checked {
+		color: #ffffff;
+	}
+
+	.ruvo-system-destructive {
+		color: #f87171;
+	}
+
+	.ruvo-system-prominent.ruvo-system-destructive {
+		color: #ffffff;
+	}
+}
+
+/* OS の部品を使う要素。大きさは SDK が変数に入れる。 */
+.ruvo-native-size {
+	box-sizing: border-box;
+	flex-shrink: 0;
+	width: var(--ruvo-control-width, auto);
+	height: var(--ruvo-control-height, auto);
+	overflow: hidden;
+}

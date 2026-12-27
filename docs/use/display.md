@@ -76,6 +76,14 @@ export default function App() {
 |---|---|---|
 | `string` | なし | すべて |
 
+### `native`
+
+`SearchBar` だけ。`true` にすると、OS の検索欄があればそれを使います。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `false` | すべて |
+
 ### `onCancel`
 
 `SearchBar` に、やめるボタンを出します。押すと文字も消します。

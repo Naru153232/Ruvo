@@ -2,8 +2,9 @@
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, ClickEvent, Component, ElementProps } from "ruvo/jsx-runtime";
 import { builtinLabel } from "ruvo/locale";
+import { nativeControl } from "ruvo/native-control";
 import { styleText } from "ruvo/props";
-import { useState } from "ruvo/state";
+import { useRef, useState } from "ruvo/state";
 
 type ViewProps = ElementProps["view"];
 
@@ -64,6 +65,8 @@ export type SearchBarProps = Omit<ElementProps["input"], "type" | "value" | "onC
 	onSearch?: (value: string) => void;
 	/** 指定すると、やめるボタンを出す。 */
 	onCancel?: () => void;
+	/** `true` のときだけ、OS の検索欄があればそれを使う。 */
+	native?: boolean;
 };
 
 /** 既定のクラスをアプリのクラスの前に付ける。 */
@@ -250,8 +253,26 @@ const LENS = JSON.stringify([
 /** 虫眼鏡、消すボタン、やめるボタンの付いた検索欄。 */
 export const SearchBar: Component<SearchBarProps> = (props) => {
 	const {
-		value, onChange, onSearch, onCancel, class: given, className, style, disabled, ...rest
+		value, onChange, onSearch, onCancel, class: given, className, style, disabled, native,
+		...rest
 	} = props;
+	// OS の欄で決定したときに、直前の文字の通知を含めた値を使う。
+	const latest = useRef(value);
+
+	latest.current = value;
+
+	const system = nativeControl(native === true, "search", {
+		text: value,
+		placeholder: rest.placeholder,
+		disabled: disabled === true,
+	}, (event) => {
+		if (event.phase === "end") {
+			onSearch?.(latest.current);
+		} else if (event.text !== undefined) {
+			latest.current = event.text;
+			onChange?.(event.text);
+		}
+	});
 
 	return jsx("view", {
 		role: "search",
@@ -259,7 +280,9 @@ export const SearchBar: Component<SearchBarProps> = (props) => {
 		style,
 		children: [
 			jsx("view", {
-				class: "ruvo-search-box",
+				...system?.props,
+				class: system ? "ruvo-search-box ruvo-native-size" : "ruvo-search-box",
+				style: system ? styleText(system.size) : undefined,
 				children: [
 					jsx("canvas", {
 						class: "ruvo-search-lens",

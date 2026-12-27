@@ -2,7 +2,7 @@
 import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
-	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, PointerEvent,
+	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, PointerEvent, VNode,
 } from "ruvo/jsx-runtime";
 import { useEffect, useRef, useState } from "ruvo/state";
 import { clock } from "ruvo/timer";
@@ -17,8 +17,16 @@ export type PopoverProps = ViewProps & {
 	/** 出す面の中身。`children` は、面が指す要素。 */
 	content: Child;
 	/** 出す側。省略すると、広いほうの上か下。 */
-	placement?: "top" | "bottom";
+	placement?: Placement;
+	/** 指す要素へ向く矢印を出す。省略すると `true`。`glass` の面には出さない。 */
+	arrow?: boolean;
+	/** 面を OS のガラスにする。`GlassView` と同じで、ないOSでは Ruvo がぼかす。 */
+	glass?: boolean | "regular" | "clear";
+	/** 面と矢印に足すクラス。SDK の部品が配色をそろえるのに使う。 */
+	panelClass?: string;
 };
+
+type Placement = "top" | "bottom" | "left" | "right";
 
 export type TooltipProps = ViewProps & {
 	/** 説明の文字。支援技術には、要素の説明として伝わる。 */
@@ -31,10 +39,25 @@ export type TooltipProps = ViewProps & {
 /** 要素と面、面と画面の端の間に残す幅。 */
 const GAP = 8;
 
-/** 指す要素の上か下で、画面からはみ出さない側に寄せた位置を返す。 */
+/** 指す要素の上下か左右で、画面からはみ出さない側に寄せた位置を返す。 */
 export function beside(
-	box: Box, width: number, height: number, placement?: "top" | "bottom",
+	box: Box, width: number, height: number, placement?: Placement,
 ): Record<string, string> {
+	if (placement === "left" || placement === "right") {
+		// 面の高さは配置するまで分からないので、近いほうの端に要素とそろえる。
+		const isLower = box.y + box.height / 2 > height / 2;
+		const top = Math.max(isLower ? height - box.y - box.height : box.y, GAP);
+		const side = placement === "right" ? box.x + box.width : width - box.x;
+		const across = Math.max(side, 0) + GAP;
+
+		return {
+			[placement === "right" ? "left" : "right"]: `${across}px`,
+			[isLower ? "bottom" : "top"]: `${top}px`,
+			"max-width": `${Math.max(width - across - GAP, 0)}px`,
+			"max-height": `${Math.max(height - top - GAP, 0)}px`,
+		};
+	}
+
 	const above = placement
 		? placement === "top"
 		: box.y + box.height / 2 > height / 2;
@@ -50,9 +73,42 @@ export function beside(
 	};
 }
 
+/** 面の辺と指す要素の間に置く三角。先は要素の中央を向く。 */
+function pointer(
+	box: Box, width: number, height: number, placement?: Placement, extra?: string,
+): VNode {
+	const side = placement
+		?? (box.y + box.height / 2 > height / 2 ? "top" : "bottom");
+	const isSide = side === "left" || side === "right";
+	const [w, h] = isSide ? [GAP, GAP * 2] : [GAP * 2, GAP];
+	// 面の角の丸みにかからない位置にする。
+	const inside = (value: number, size: number): number =>
+		Math.min(Math.max(value, GAP + 12), Math.max(size - GAP - 12, GAP + 12)) - GAP;
+	const x = inside(box.x + box.width / 2, width);
+	const y = inside(box.y + box.height / 2, height);
+	const place = {
+		top: { left: x, top: box.y - GAP, d: "M0 0H16L8 8Z" },
+		bottom: { left: x, top: box.y + box.height, d: "M0 8H16L8 0Z" },
+		left: { left: box.x - GAP, top: y, d: "M0 0V16L8 8Z" },
+		right: { left: box.x + box.width, top: y, d: "M8 0V16L0 8Z" },
+	}[side];
+
+	return jsx("canvas", {
+		class: extra ? `ruvo-popover-arrow ${extra}` : "ruvo-popover-arrow",
+		"aria-hidden": true,
+		style: {
+			left: `${place.left}px`, top: `${place.top}px`, width: `${w}px`, height: `${h}px`,
+		},
+		commands: JSON.stringify([{ type: "path", d: place.d, fill: "currentColor" }]),
+	});
+}
+
 /** 要素のそばに、好きな中身の面を出す。 */
 export const Popover: Component<PopoverProps> = (props) => {
-	const { visible, onClose, content, placement, children, ...rest } = props;
+	const {
+		visible, onClose, content, placement, arrow = true, glass, panelClass, children, ...rest
+	} = props;
+	const variant = glass === true ? "regular" : glass || undefined;
 	const anchor = useRef<ElementHandle | null>(null);
 	const [box, setBox] = useState<Box | null>(null);
 	const { width, height } = useViewport();
@@ -67,6 +123,10 @@ export const Popover: Component<PopoverProps> = (props) => {
 			setBox(null);
 		}
 	}, [visible, width, height]);
+
+	const frost = variant === "clear" ? "ruvo-glass ruvo-glass-clear" : "ruvo-glass";
+	const classes = ["ruvo-panel ruvo-popover", variant && frost, panelClass]
+		.filter(Boolean).join(" ");
 
 	const panel = visible && box
 		? jsx("view", {
@@ -84,13 +144,19 @@ export const Popover: Component<PopoverProps> = (props) => {
 					onClose?.();
 				}
 			},
-			children: jsx("view", {
-				class: "ruvo-panel ruvo-popover",
-				role: "dialog",
-				style: beside(box, width, height, placement),
-				onPress: (event: ClickEvent) => event.stopPropagation(),
-				children: content,
-			}),
+			children: [
+				jsx("view", {
+					class: classes,
+					role: "dialog",
+					style: beside(box, width, height, placement),
+					"data-glass": variant,
+					onPress: (event: ClickEvent) => event.stopPropagation(),
+					children: content,
+				}),
+				arrow && variant === undefined
+					? pointer(box, width, height, placement, panelClass)
+					: null,
+			],
 		})
 		: null;
 

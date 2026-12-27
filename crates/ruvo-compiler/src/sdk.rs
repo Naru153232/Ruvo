@@ -618,6 +618,61 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/context-menu.ts"),
 	),
 	(
+		"ruvo/month-grid",
+		"month-grid.ts",
+		include_str!("../../../packages/ruvo/src/components/month-grid.ts"),
+	),
+	(
+		"ruvo/wheel-picker",
+		"wheel-picker.ts",
+		include_str!("../../../packages/ruvo/src/components/wheel-picker.ts"),
+	),
+	(
+		"ruvo/date-display",
+		"date-display.ts",
+		include_str!("../../../packages/ruvo/src/components/date-display.ts"),
+	),
+	(
+		"ruvo/date-time-picker",
+		"date-time-picker.ts",
+		include_str!("../../../packages/ruvo/src/components/date-time-picker.ts"),
+	),
+	(
+		"ruvo/color-value",
+		"color-value.ts",
+		include_str!("../../../packages/ruvo/src/components/color-value.ts"),
+	),
+	(
+		"ruvo/color-picker",
+		"color-picker.ts",
+		include_str!("../../../packages/ruvo/src/components/color-picker.ts"),
+	),
+	(
+		"ruvo/gauge",
+		"gauge.ts",
+		include_str!("../../../packages/ruvo/src/components/gauge.ts"),
+	),
+	(
+		"ruvo/rating",
+		"rating.ts",
+		include_str!("../../../packages/ruvo/src/components/rating.ts"),
+	),
+	(
+		"ruvo/combo-box",
+		"combo-box.ts",
+		include_str!("../../../packages/ruvo/src/components/combo-box.ts"),
+	),
+	(
+		"ruvo/system-button",
+		"system-button.ts",
+		include_str!("../../../packages/ruvo/src/components/system-button.ts"),
+	),
+	(
+		"ruvo/paste-button",
+		"paste-button.ts",
+		include_str!("../../../packages/ruvo/src/components/paste-button.ts"),
+	),
+	(
 		"ruvo/picker",
 		"picker.ts",
 		include_str!("../../../packages/ruvo/src/components/picker.ts"),
@@ -781,6 +836,14 @@ fn implementation(
 		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
 		("ruvo", "SplashView") => Some("ruvo/splash"),
 		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),
+		("ruvo", "DateTimePicker" | "MultiDatePicker") => Some("ruvo/date-time-picker"),
+		("ruvo", "WheelPicker") => Some("ruvo/wheel-picker"),
+		("ruvo", "ColorPicker") => Some("ruvo/color-picker"),
+		("ruvo", "Gauge") => Some("ruvo/gauge"),
+		("ruvo", "Rating") => Some("ruvo/rating"),
+		("ruvo", "ComboBox") => Some("ruvo/combo-box"),
+		("ruvo", "SystemButton") => Some("ruvo/system-button"),
+		("ruvo", "PasteButton") => Some("ruvo/paste-button"),
 		("ruvo", "OS" | "Platform")
 		| ("ruvo/device", "AppState" | "OS" | "Platform" | "Keyboard" | "SystemTheme") => {
 			Some("ruvo/environment")
