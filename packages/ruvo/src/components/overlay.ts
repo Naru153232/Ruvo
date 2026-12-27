@@ -4,6 +4,7 @@ import { jsx } from "ruvo/jsx-runtime";
 import type { ClickEvent, Component, ElementProps, KeyEvent, VNode } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef } from "ruvo/state";
+import { useLingering } from "ruvo/timer";
 
 type ViewProps = ElementProps["view"];
 
@@ -15,9 +16,9 @@ export type ModalProps = Omit<ViewProps, "onPress" | "onClick"> & {
 	onRequestClose?: () => void;
 	/** 表示したときに呼ぶ。 */
 	onShow?: () => void;
-	/** 表示をやめたときに呼ぶ。 */
+	/** 閉じる動きが終わって、表示をやめたときに呼ぶ。 */
 	onDismiss?: () => void;
-	/** 開くときの動き。省略すると `"none"`。閉じるときは動かない。 */
+	/** 開閉の動き。省略すると、`Drawer` と `Sheet` は `"slide"`、`Modal` と `Dialog` は `"fade"`。 */
 	animationType?: "none" | "fade" | "slide";
 	/** 面と背景を塗らず、後ろの画面を見せる。 */
 	transparent?: boolean;
@@ -29,22 +30,25 @@ export type ModalProps = Omit<ViewProps, "onPress" | "onClick"> & {
 
 export type DrawerProps = ModalProps & { side?: "left" | "right" };
 
+/** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
+const CLOSING = { none: 0, fade: 200, slide: 250 };
+
 /** 表示の始めと終わりを知らせる。 */
-function useShown(props: ModalProps): void {
+function useShown(props: ModalProps, shown: boolean): void {
 	// 閉じるときは、最後に描いたときの関数を呼ぶ。
 	const latest = useRef(props);
 
 	latest.current = props;
 
 	useEffect(() => {
-		if (!props.visible) {
+		if (!shown) {
 			return;
 		}
 
 		latest.current.onShow?.();
 
 		return () => latest.current.onDismiss?.();
-	}, [props.visible]);
+	}, [shown]);
 }
 
 /** 背景と、その上の面を作る。属性と子は面に渡す。 */
@@ -55,7 +59,7 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 		onRequestClose,
 		onShow,
 		onDismiss,
-		animationType = "none",
+		animationType = kind === "modal" || kind === "dialog" ? "fade" : "slide",
 		transparent,
 		backdropColor,
 		closeOnBackdrop = true,
@@ -65,9 +69,15 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 		...rest
 	} = props;
 
-	useShown(props);
+	const lingering = useLingering(visible, CLOSING[animationType]);
+	const shown = visible || (animationType !== "none" && lingering);
 
-	if (!visible) {
+	useShown(props, shown);
+
+	// 閉じる動きの間は、操作も戻る操作も受け取らない。
+	const closing = !visible;
+
+	if (!shown) {
 		return null;
 	}
 
@@ -97,12 +107,13 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 	const motion = animationType === "none" ? "" : ` ruvo-animate-${animationType}`;
 
 	return jsx("view", {
-		class: `ruvo-overlay ruvo-${kind}-overlay${motion}`,
+		class: `ruvo-overlay ruvo-${kind}-overlay${motion}${closing ? " ruvo-leaving" : ""}`,
 		style: backdrop === undefined ? undefined : { "background-color": backdrop },
 		// 閉じられる間は、Escape と OS の戻る操作の届け先になる。
-		ruvoBack: closable ? true : undefined,
+		ruvoBack: closable && !closing ? true : undefined,
 		// Engine が、フォーカスと読み上げをこの中に閉じ込める。
-		"data-ruvo-modal": true,
+		"data-ruvo-modal": closing ? undefined : true,
+		pointerEvents: closing ? "none" : undefined,
 		onPress: () => {
 			if (closeOnBackdrop) {
 				close();

@@ -29,6 +29,14 @@ export default function App() {
 
 ## Props
 
+### `onDismiss`
+
+`Popover` だけ。閉じる動きが終わって、面が消えたときに呼びます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
 ### `content`
 
 `Popover` だけ。面の中身。子は、面が指す要素です。

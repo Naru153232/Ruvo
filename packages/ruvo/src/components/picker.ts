@@ -16,6 +16,7 @@ import type {
 import { builtinLabel, systemLocale } from "ruvo/locale";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef, useState } from "ruvo/state";
+import { useLingeringValue } from "ruvo/timer";
 
 type ViewProps = ElementProps["view"];
 
@@ -86,6 +87,9 @@ function view(name: string, props: ViewProps): VNode {
 
 	return jsx("view", { ...rest, class: names });
 }
+
+/** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
+const CLOSING = 150;
 
 /** 押すと一覧を画面に重ねて開き、1つを選ぶ。 */
 export const Select: Component<SelectProps> = (props) => {
@@ -181,12 +185,18 @@ export const Select: Component<SelectProps> = (props) => {
 			option.value,
 		);
 
-	const list = at && !disabled
+	const shown = useLingeringValue(disabled ? null : at, CLOSING);
+	const closing = !open || disabled === true;
+
+	const list = shown
 		? jsx("view", {
-			class: "ruvo-overlay ruvo-menu-overlay",
+			class: closing
+				? "ruvo-overlay ruvo-menu-overlay ruvo-leaving"
+				: "ruvo-overlay ruvo-menu-overlay",
 			// Escape と OS の戻る操作で閉じ、フォーカスと読み上げは一覧の中に限る。
-			ruvoBack: true,
-			"data-ruvo-modal": true,
+			ruvoBack: closing ? undefined : true,
+			"data-ruvo-modal": closing ? undefined : true,
+			pointerEvents: closing ? "none" : undefined,
 			onPress: (event: ClickEvent) => {
 				event.stopPropagation();
 				close();
@@ -200,7 +210,7 @@ export const Select: Component<SelectProps> = (props) => {
 			},
 			children: jsx("view", {
 				class: "ruvo-panel ruvo-menu-panel ruvo-select-list",
-				style: place(at, width, height),
+				style: place(shown, width, height),
 				onPress: (event: ClickEvent) => event.stopPropagation(),
 				children: options.map(row),
 			}),

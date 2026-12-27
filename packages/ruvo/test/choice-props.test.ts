@@ -52,5 +52,7 @@ test("showToast places the toast and can remove it", async () => {
 	assert.match(String(host.root!.children[0].props.class), /ruvo-toast-top/);
 	hide();
 	await new Promise((done) => setTimeout(done, 0));
+	assert.match(String(host.root!.children[0].props.class), /ruvo-leaving/);
+	await new Promise((done) => setTimeout(done, 250));
 	assert.equal(host.root!.children.length, 0);
 });

@@ -38,7 +38,10 @@ function open(): MockNode {
 
 /** 閉じたことを確かめる。 */
 function assertClosed(): void {
-	assert.equal(findByClass("ruvo-menu-overlay"), undefined, "メニューが閉じる");
+	const overlay = findByClass("ruvo-menu-overlay");
+
+	// 閉じる動きの間は残るので、閉じ始めていればよい。
+	assert(!overlay || String(overlay.props.class).includes("ruvo-leaving"), "メニューが閉じる");
 }
 
 const items = [

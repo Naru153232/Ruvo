@@ -280,23 +280,31 @@ export const Progress: Component<ProgressProps> = (props) => {
 	});
 };
 
-/** 上から始まる、4分の3周の線と、その下の薄い輪。 */
-function ring(length: number, color = "currentColor"): string {
+/** 中心から外へ向く12本の短い棒。上が最も濃く、反時計回りに薄くなるので、右へ回ると尾を引く。 */
+function spokes(length: number, color = "currentColor"): string {
 	const middle = length / 2;
-	const lineWidth = Math.max(length / 10, 1.5);
-	const radius = Math.max(middle - lineWidth / 2, 0);
-	const start = middle - radius;
+	const lineWidth = Math.max(length / 11, 1.5);
+	const outer = Math.max(middle - lineWidth / 2, 0);
+	const inner = outer * 0.5;
 
-	return JSON.stringify([
-		{ type: "circle", x: middle, y: middle, radius, stroke: color, lineWidth, opacity: 0.18 },
-		{
+	return JSON.stringify(Array.from({ length: 12 }, (_, index) => {
+		const angle = (index / 12) * Math.PI * 2;
+		const at = (radius: number): string => {
+			const x = middle + Math.sin(angle) * radius;
+			const y = middle - Math.cos(angle) * radius;
+
+			return `${x.toFixed(2)} ${y.toFixed(2)}`;
+		};
+
+		return {
 			type: "path",
-			d: `M${middle} ${start}A${radius} ${radius} 0 1 1 ${start} ${middle}`,
+			d: `M${at(inner)}L${at(outer)}`,
 			stroke: color,
 			lineWidth,
 			cap: "round",
-		},
-	]);
+			opacity: index === 0 ? 1 : 0.2 + (index - 1) * 0.07,
+		};
+	}));
 }
 
 /** 終わりの分からない処理中を示す。`aria-label` で内容を伝える。 */
@@ -324,9 +332,9 @@ export const Spinner: Component<SpinnerProps> = (props) => {
 		...system?.props,
 		style: merge(box, style),
 		children: jsx("canvas", {
-			class: "ruvo-spinner-ring",
+			class: "ruvo-spinner-spokes",
 			style: { width: `${length}px`, height: `${length}px` },
-			commands: ring(length, color),
+			commands: spokes(length, color),
 		}),
 	});
 };

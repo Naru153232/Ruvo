@@ -27,6 +27,14 @@ export default function App() {
 
 ## Props
 
+### `onShow` `onDismiss`
+
+`onShow` は表示したとき、`onDismiss` は閉じる動きが終わって消えたときに呼びます。閉じる操作がされた時点は `onClose` で分かります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
 ### `backdrop`
 
 `false` で背景を暗くせず、後ろの画面も操作できます。
