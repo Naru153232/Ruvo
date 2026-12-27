@@ -40,6 +40,7 @@ pub const SUPPORT: DialogSupport = DialogSupport {
 	date: true,
 	time: true,
 	steps: false,
+	color: false,
 };
 
 /// 警告のボタンを足す順。AppKit は最初のボタンを標準にして右端か一番上に置く。

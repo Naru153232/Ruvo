@@ -28,6 +28,7 @@ pub fn supported(sizes: &str) -> Vec<ControlSupport> {
 		.zip(sizes.as_chunks::<2>().0)
 		.map(|((kind, options), size)| ControlSupport {
 			kind: *kind,
+			variant: "",
 			// 棒の幅はアプリの指定に合わせる。
 			width: match kind {
 				ControlKind::Slider | ControlKind::Progress => 0.0,
@@ -40,6 +41,7 @@ pub fn supported(sizes: &str) -> Vec<ControlSupport> {
 
 	found.push(ControlSupport {
 		kind: ControlKind::Spinner,
+		variant: "",
 		width: 0.0,
 		height: 0.0,
 		options: &["tint"],
@@ -114,6 +116,7 @@ pub fn dialog(request: &DialogRequest) -> String {
 			DialogKind::Menu => "menu",
 			DialogKind::Date => "date",
 			DialogKind::Time => "time",
+			DialogKind::Color => "color",
 			DialogKind::Alert | DialogKind::Sheet => "alert",
 		},
 		"title": request.title,
@@ -155,21 +158,14 @@ mod tests {
 		let overlay = Overlay {
 			node: 7,
 			content: OverlayContent::Control(Control {
-				kind: ControlKind::Switch,
 				value: Some(1.0),
-				items: Vec::new(),
-				at_min: false,
-				at_max: false,
-				disabled: false,
-				opacity: 1.0,
 				tint: Some(Color {
 					r: 1.0,
 					g: 0.0,
 					b: 0.0,
 					a: 1.0,
 				}),
-				track: None,
-				thumb: None,
+				..Control::new(ControlKind::Switch)
 			}),
 			frame: area,
 			clip: area,

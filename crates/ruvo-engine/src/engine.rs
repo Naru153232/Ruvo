@@ -95,6 +95,15 @@ pub struct Engine<P, J, T> {
 	pub(crate) log_limit: crate::log::LogLimit,
 }
 
+/// SDK が部品を探す名前。見せ方があるときは `date:graphical` のようにつなぐ。
+fn control_key(control: &ruvo_platform::ControlSupport) -> String {
+	if control.variant.is_empty() {
+		control.kind.name().to_owned()
+	} else {
+		format!("{}:{}", control.kind.name(), control.variant)
+	}
+}
+
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 空の画面で始める。JSエンジンが動かないときだけ失敗する。
 	pub fn new(platform: P, mut js: J, text: T, viewport: Viewport) -> Result<Self, ScriptError> {
@@ -214,6 +223,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"dialogs": {
 				"alert": dialogs.alert, "sheet": dialogs.sheet, "menu": dialogs.menu,
 				"date": dialogs.date, "time": dialogs.time, "steps": dialogs.steps,
+				"color": dialogs.color,
 			},
 			"openUrl": engine.platform.supports_open_url(),
 			"network": services.network, "websocket": services.websocket, "secrets": services.secrets,
@@ -222,7 +232,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"audio": media.audio, "video": media.video,
 			"widgets": engine.platform.supports_widgets(),
 			"native": services.native,
-			"controls": engine.platform.controls().iter().map(|control| (control.kind.name().to_owned(), json!({
+			"controls": engine.platform.controls().iter().map(|control| (control_key(control), json!({
 				"width": control.width, "height": control.height, "options": control.options,
 			}))).collect::<serde_json::Map<_, _>>(),
 		});
@@ -1114,6 +1124,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				ruvo_platform::ControlEvent::Start => json!({ "phase": "start" }),
 				ruvo_platform::ControlEvent::Change(value) => {
 					json!({ "phase": "change", "value": value })
+				}
+				ruvo_platform::ControlEvent::Text(text) => {
+					json!({ "phase": "change", "text": text })
 				}
 				ruvo_platform::ControlEvent::End => json!({ "phase": "end" }),
 			};

@@ -98,6 +98,7 @@ pub fn supported() -> DialogSupport {
 			.is_some_and(|class| class.instance_method(sel!(performPrimaryAction)).is_some()),
 		date: true,
 		time: true,
+		color: false,
 		steps: true,
 	}
 }
@@ -120,7 +121,9 @@ impl RootController {
 		match request.kind {
 			DialogKind::Alert | DialogKind::Sheet => self.open_alert(request),
 			DialogKind::Menu => self.open_menu(request),
-			DialogKind::Date | DialogKind::Time => self.open_picker(request),
+			DialogKind::Date | DialogKind::Time => self.open_moment(request),
+			// 使えると答えていないので、届かない。
+			DialogKind::Color => self.finish_dialog(request.id, DialogAnswer::default()),
 		}
 	}
 
@@ -217,7 +220,7 @@ impl RootController {
 	}
 
 	/// 日付は暦、時刻は回す輪で選ぶ画面を、下から出す。
-	fn open_picker(&self, request: &DialogRequest) {
+	fn open_moment(&self, request: &DialogRequest) {
 		let mtm = self.mtm();
 		let (id, kind) = (request.id, request.kind);
 		let date = |seconds: i64| NSDate::dateWithTimeIntervalSince1970(seconds as f64);

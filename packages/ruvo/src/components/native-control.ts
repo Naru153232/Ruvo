@@ -6,11 +6,21 @@ import { host } from "ruvo/operation";
 /** ホストが持つ部品の名前。Rust の `ControlKind` と合わせる。 */
 export type ControlKind =
 	| "switch" | "checkbox" | "radio" | "slider" | "progress" | "spinner"
-	| "segments" | "stepper" | "pages";
+	| "segments" | "stepper" | "pages" | "wheel" | "date" | "time" | "datetime" | "days"
+	| "color" | "select" | "gauge" | "ring" | "button" | "combo" | "search" | "rating" | "paste";
 
 /** 部品に渡す今の値。 */
 export type ControlSpec = {
+	/** 見せ方の名前。ホストが同じ名前の部品を持つときだけ、OS の部品で見せる。 */
+	variant?: string;
 	value?: number;
+	/** 日付、色、入力欄などの値。形は Rust の `ControlKind` に書く。 */
+	text?: string;
+	placeholder?: string;
+	min?: string;
+	max?: string;
+	/** 時刻の分の刻み。 */
+	step?: number;
 	items?: readonly string[];
 	atMin?: boolean;
 	atMax?: boolean;
@@ -20,8 +30,8 @@ export type ControlSpec = {
 	thumb?: string;
 };
 
-/** 利用者の操作。`value` は `phase` が `"change"` のときだけある。 */
-export type ControlEvent = { phase: "start" | "change" | "end"; value?: number };
+/** 利用者の操作。`phase` が `"change"` のとき、`value` か `text` のどちらかがある。 */
+export type ControlEvent = { phase: "start" | "change" | "end"; value?: number; text?: string };
 
 /** `false` で、OS の部品があっても Ruvo が描く。 */
 export type NativeChoice = { native?: boolean };
@@ -36,11 +46,12 @@ export type ControlProps = {
 
 /** ホストが、この種類と指定に対応する部品を持つかを調べる。 */
 function support(kind: ControlKind, spec: ControlSpec): Support | undefined {
-	const found: Support | undefined = host()?.hostInfo?.controls?.[kind];
+	const key = spec.variant ? `${kind}:${spec.variant}` : kind;
+	const found: Support | undefined = host()?.hostInfo?.controls?.[key];
 	const needs: string[] = (["tint", "track", "thumb"] as const)
 		.filter((name) => spec[name] !== undefined);
 
-	if (kind === "progress" && spec.value === undefined) {
+	if ((kind === "progress" || kind === "ring") && spec.value === undefined) {
 		needs.push("indeterminate");
 	}
 

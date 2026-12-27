@@ -41,7 +41,7 @@ enum Content {
 		data: String,
 		view: Option<Retained<NSView>>,
 	},
-	Control(SystemControl),
+	Control(Box<SystemControl>),
 }
 
 /// 表示している一組。
@@ -270,7 +270,7 @@ fn create(owner: &HostView, overlay: &Overlay, layer: &OverlayLayer) -> Option<S
 			clip.addSubview(view.view());
 			Some(Shown {
 				clip,
-				content: Content::Control(view),
+				content: Content::Control(Box::new(view)),
 			})
 		}
 	}

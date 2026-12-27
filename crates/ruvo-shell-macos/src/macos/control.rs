@@ -48,6 +48,7 @@ pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 
 		ControlSupport {
 			kind,
+			variant: "",
 			width: if stretches { 0.0 } else { natural.width as f32 },
 			height: natural.height as f32,
 			options,
@@ -62,6 +63,7 @@ pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 		entry(ControlKind::Progress, true, &["indeterminate"]),
 		ControlSupport {
 			kind: ControlKind::Spinner,
+			variant: "",
 			width: 0.0,
 			height: 0.0,
 			options: &[],
@@ -119,7 +121,7 @@ fn make(kind: ControlKind, mtm: MainThreadMarker) -> Option<Widget> {
 			view.setValueWraps(false);
 			Widget::Stepper(view)
 		}
-		ControlKind::Pages => return None,
+		_ => return None,
 	})
 }
 
