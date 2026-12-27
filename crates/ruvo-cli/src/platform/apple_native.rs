@@ -569,7 +569,10 @@ mod tests {
 		]);
 
 		assert_eq!(developing(modules, false, false), ["symbol", "webView"]);
-		assert_eq!(developing(modules, false, true), ["background", "webView"]);
+		assert_eq!(
+			developing(modules, false, true),
+			["background", "symbol", "webView"]
+		);
 	}
 
 	/// 一覧のファイルはすべてあり、機能の名前を二つの一覧で取り違えていない。
