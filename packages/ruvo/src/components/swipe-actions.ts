@@ -35,6 +35,8 @@ export type SwipeActionsProps = ElementProps["view"] & {
 
 /** 横へこれだけ速く払うと、短くても開く(px/ミリ秒)。 */
 const FLICK = 0.4;
+/** この距離(px)を超えるまでは押す操作とみなす。Engine がスクロールを始める距離と合わせる。 */
+const SLOP = 8;
 /** 行の幅のこの割合まで引くと、端の操作を行う。 */
 const FULL = 0.6;
 
@@ -102,7 +104,16 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 		action.onPress();
 	};
 
+	/** 今の指定で止まれる位置。無効になったときと、操作がなくなった側は閉じる。 */
+	const fit = (at: number): number => disabled || at === 0 ? 0 : at > 0 ? left : -right;
+
 	const release = (dx: number, velocity: number): void => {
+		// 引いている途中で無効になったら、何も行わずに閉じる。
+		if (disabled) {
+			settle(0);
+			return;
+		}
+
 		const at = start.current + dx;
 		const actions = at > 0 ? leading : trailing;
 		const open = at > 0 ? left : right;
@@ -123,6 +134,15 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 
 	latest.current = { left, right, fullSwipe, disabled, settle, release };
 
+	// 開いた後に無効になるか、操作の数や幅が変わったら、今の指定の位置へ動かす。
+	useEffect(() => {
+		const next = fit(start.current);
+
+		if (!held && next !== start.current) {
+			settle(next);
+		}
+	}, [disabled, left, right, held]);
+
 	useEffect(() => () => {
 		if (closeOpened === close) {
 			closeOpened = null;
@@ -135,7 +155,8 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 			const now = latest.current;
 			const next = start.current + dx;
 
-			return !now.disabled && Math.abs(dx) > Math.abs(dy) * 1.5
+			// 押すときの指の小さな揺れで、行や中のボタンを取り上げない。
+			return !now.disabled && Math.hypot(dx, dy) > SLOP && Math.abs(dx) > Math.abs(dy) * 1.5
 				&& (next > 0 ? now.left : now.right) > 0;
 		},
 		onPanResponderGrant: () => setHeld(true),

@@ -304,3 +304,19 @@ fn anchored_rows_stay_in_place_in_every_direction() {
 		assert_eq!(app.boxes(), before, "{style}");
 	}
 }
+
+/// 重ねた部品の上の操作は、後ろの画面をスクロールしない。
+#[test]
+fn modals_do_not_scroll_what_is_behind() {
+	let ops = "['create',1,'view'],['root',1],['prop',1,'style','height:100%;overflow:auto'],\
+		['create',2,'view'],['prop',2,'style','position:fixed;top:0;left:0;width:100px;height:100px'],\
+		['insert',1,2,null],['create',3,'view'],['prop',3,'style','flex:none;height:3000px'],\
+		['insert',1,3,null]";
+	let mut behind = App::with_ops(ops, "");
+
+	assert!(wheel(&mut behind, 0.0, 10.0));
+
+	let mut held = App::with_ops(&format!("{ops},['prop',2,'data-ruvo-modal',true]"), "");
+
+	assert!(!wheel(&mut held, 0.0, 10.0));
+}

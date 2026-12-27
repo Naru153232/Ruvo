@@ -44,3 +44,14 @@ test("A transparent Modal does not paint its panel", () => {
 	render(jsx(Modal, { visible: true, transparent: true }));
 	assert.equal(host.root!.children[0].props.style, "background-color: transparent");
 });
+
+test("背景を押した通知は、ダイアログを中に持つ要素に伝えない", () => {
+	const seen: string[] = [];
+
+	render(jsx("view", {
+		onPress: () => seen.push("外側"),
+		children: jsx(Dialog, { visible: true, onClose: () => seen.push("close") }),
+	}));
+	host.emit(host.root!.children[0]!.id, "click", { x: 0, y: 0 });
+	assert.deepEqual(seen, ["close"]);
+});
