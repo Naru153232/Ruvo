@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Motion } from "../packages/ruvo/src/motion.ts";
+import { Motion } from "../packages/ruvo/src/device/motion.ts";
 
 const host = installNativeHost(["motion"], (call) => {
 	if (call.method === "pedometerQuery") {

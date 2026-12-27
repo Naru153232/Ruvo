@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { OS, Platform } from "../packages/ruvo/src/environment.ts";
+import { OS, Platform } from "../packages/ruvo/src/core/environment.ts";
 
 /** ホストの名前を差し替える。 */
 function host(name: string): void {

@@ -82,16 +82,25 @@ impl Sandbox {
 			"node_modules/ruvo/package.json",
 			&fs::read_to_string(source().join("packages/ruvo/package.json")).unwrap(),
 		);
-		for entry in fs::read_dir(source().join("packages/ruvo/src")).unwrap() {
-			let entry = entry.unwrap();
+		let sources = source().join("packages/ruvo/src");
+		let mut folders = vec![sources.clone()];
 
-			if entry.file_type().unwrap().is_file() {
-				let name = entry.file_name().into_string().unwrap();
-				let text = fs::read_to_string(entry.path()).unwrap();
+		while let Some(folder) = folders.pop() {
+			for entry in fs::read_dir(folder).unwrap() {
+				let path = entry.unwrap().path();
+
+				if path.is_dir() {
+					folders.push(path);
+					continue;
+				}
+
+				let name = path.strip_prefix(&sources).unwrap().to_str().unwrap();
+				let text = fs::read_to_string(&path).unwrap();
 
 				sandbox.write(&format!("node_modules/ruvo/src/{name}"), &text);
 			}
 		}
+
 		sandbox.write(
 			"node_modules/sample/package.json",
 			r#"{"name":"sample","type":"module","main":"index.js","types":"index.d.ts"}"#,

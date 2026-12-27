@@ -6,7 +6,7 @@
 
 ## 採用した方法
 
-1. [公開 SDK](../../packages/ruvo/src/notifications.ts) を `ruvo/notifications` から読み込みます。テスト用の代役と型は別モジュールです。実際の配布コードに実装が残った場合だけ、CLI が対応ホスト用の機能を有効にします。Android のマニフェストと Java のソース選択、Rust の機能とキャッシュキーは同じ判定を参照します。
+1. [公開 SDK](../../packages/ruvo/src/device/notifications.ts) を `ruvo/notifications` から読み込みます。テスト用の代役と型は別モジュールです。実際の配布コードに実装が残った場合だけ、CLI が対応ホスト用の機能を有効にします。Android のマニフェストと Java のソース選択、Rust の機能とキャッシュキーは同じ判定を参照します。
 2. 照会、許可の要求、即時投稿を分けます。ネイティブでは [Engine](../../crates/ruvo-engine/src/notifications.rs) でも引数と操作元を調べます。SDK を通らない呼び出しでも、起動時の申請や一操作での二重投稿はできません。Web はブラウザの操作と許可に従います。
 3. ネイティブでは一度に一件だけ保留します。OS 用には単調に増加する番号を割り当てます。中止時には所有者を解放し、遅れて届いた結果と別の番号の応答を捨てます。画面終了時の中止はアプリが `useEffect` の後処理で行えます。
 4. [Apple の処理](../../crates/ruvo-notifications-apple/src/lib.rs) は設定から必要な値だけを読み、メインキューで所有者とビューの弱参照を確認します。[前面への表示](https://developer.apple.com/documentation/usernotifications/handling-notifications-and-notification-related-actions) 用の代理を保持し、[投稿時](https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app) に音や繰り返しを指定しません。iOS は画面が前面に出てから最初の状態を照会します。iOS シミュレーターの初回起動で設定の応答が返ってこない事例があり、2 秒後に状態の照会だけを一度再試行します。先着した一件にだけ応答し、8 秒以内に応答がなければ `io` を返します。利用者の回答には期限を設けません。

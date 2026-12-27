@@ -12,7 +12,7 @@
 
 ## 採用した方法と理由
 
-[SDK](../../packages/ruvo/src/storage.ts) は要求ごとに番号を付け、[Engine](../../crates/ruvo-engine/src/storage.rs) は型と長さを検査して [ホストの保存先](../../crates/ruvo-platform/src/storage.rs) に渡す。完了は専用の応答で通知する。画面ツリー、開発サーバーや通常のアプリイベントに設定の値を含めない。
+[SDK](../../packages/ruvo/src/data/storage.ts) は要求ごとに番号を付け、[Engine](../../crates/ruvo-engine/src/storage.rs) は型と長さを検査して [ホストの保存先](../../crates/ruvo-platform/src/storage.rs) に渡す。完了は専用の応答で通知する。画面ツリー、開発サーバーや通常のアプリイベントに設定の値を含めない。
 
 [ネイティブ版](../../crates/ruvo-storage/src/lib.rs) は初回の操作で作業スレッドを作り、受け付けた順に処理する。Engine は未完了の処理がある間だけ約 4 ms 後の起床を予約する。バックグラウンドでは通知を保留し、復帰後に受け取る。作業が終わればスレッドは受信待ちになり、送信元を破棄すると終了する。
 

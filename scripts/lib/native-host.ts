@@ -2,7 +2,7 @@
  * OS 固有の機能 (ruvo/native) の検証で共通の、代役のホスト。OS には触れない。
  * SDK が送る ["service", id, "native", module, method, args] を記録し、answer の値を返す。
  */
-import { runtime } from "../../packages/ruvo/src/runtime.ts";
+import { runtime } from "../../packages/ruvo/src/core/runtime.ts";
 
 /** 記録した一回の呼び出し。args は JSON を読んだ値。 */
 export type NativeCall = { module: string; method: string; args: any };

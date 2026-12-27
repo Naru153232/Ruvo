@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Push } from "../packages/ruvo/src/push.ts";
+import { Push } from "../packages/ruvo/src/device/push.ts";
 
 const host = installNativeHost(["push"], (call) => (call.method === "register" ? { token: "00ff" } : false));
 

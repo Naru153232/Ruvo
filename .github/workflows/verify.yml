@@ -1,17 +1,14 @@
-# PR と main の更新で、標準検証 (scripts/verify.sh) を実行する。
+# 手動で起動したときだけ、標準検証 (scripts/verify.sh) を実行する。PR や main の更新では動かない。
 # 秘密の値は使わず、公開、署名、デプロイ、キャッシュ、成果物の保存はしない。
-# macOS と Windows の実行時間は利用枠を多く使うため、main の更新と手動実行だけで走らせる。
+# 普段の確認は手元で行う。実行時間は利用枠を使い、特に macOS と Windows は多く使う。
 name: Verify
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: verify-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: verify-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   standard:
     name: standard (Linux)
@@ -57,7 +54,6 @@ jobs:
       - run: node --experimental-strip-types scripts/verify-photos-hosts.ts
   native:
     name: native (${{ matrix.os }})
-    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:

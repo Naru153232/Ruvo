@@ -11,7 +11,7 @@ function expect(path: string, part: string): void {
 }
 
 expect("packages/ruvo/src/jsx-runtime.ts", "$$memo");
-expect("packages/ruvo/src/render.ts", "unchanged(");
+expect("packages/ruvo/src/core/render.ts", "unchanged(");
 execFileSync("npm", ["run", "--prefix", "packages/ruvo", "typecheck"], { stdio: "inherit" });
 execFileSync("npm", ["test", "--prefix", "packages/ruvo"], { stdio: "inherit" });
 console.log("memo: ok");

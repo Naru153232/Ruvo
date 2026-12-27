@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Purchases } from "../packages/ruvo/src/purchases.ts";
+import { Purchases } from "../packages/ruvo/src/device/purchases.ts";
 
 const transaction = {
 	id: "1", originalId: "1", productId: "pro", purchaseDate: 1_700_000_000_000, expirationDate: null,

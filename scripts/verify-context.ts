@@ -3,8 +3,8 @@
  */
 import assert from "node:assert/strict";
 import { jsx } from "../packages/ruvo/src/jsx-runtime.ts";
-import { Input, render } from "../packages/ruvo/src/core.ts";
-import { createContext, useContext, useMemo, useState } from "../packages/ruvo/src/state.ts";
+import { Input, render } from "../packages/ruvo/src/core/core.ts";
+import { createContext, useContext, useMemo, useState } from "../packages/ruvo/src/core/state.ts";
 
 const ops: unknown[][] = [];
 let dispatch: (id: number, type: string, payload: unknown) => unknown = () => undefined;

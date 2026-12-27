@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Device } from "../packages/ruvo/src/events.ts";
+import { Device } from "../packages/ruvo/src/device/events.ts";
 
 const host = installNativeHost(["system", "motion"], () => null);
 const levels: unknown[] = [];

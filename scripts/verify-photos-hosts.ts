@@ -4,8 +4,8 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { runtime } from "../packages/ruvo/src/runtime.ts";
-import { Photos } from "../packages/ruvo/src/photos.ts";
+import { runtime } from "../packages/ruvo/src/core/runtime.ts";
+import { Photos } from "../packages/ruvo/src/device/photos.ts";
 
 // Web の保存は、中身から拡張子を決めてダウンロードする。
 const links: { download: string; href: string }[] = [];

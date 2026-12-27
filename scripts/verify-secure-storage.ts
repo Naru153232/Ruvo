@@ -3,7 +3,7 @@
  * 実行例: node --experimental-strip-types scripts/verify-secure-storage.ts
  */
 import assert from "node:assert/strict";
-import { createSecretMock } from "../packages/ruvo/src/secret-mock.ts";
+import { createSecretMock } from "../packages/ruvo/src/data/secret-mock.ts";
 
 /** 保存、差し替え、削除を順に確かめる。 */
 async function keep(): Promise<void> {
