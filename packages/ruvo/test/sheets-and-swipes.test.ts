@@ -19,7 +19,7 @@ engine.commit = (ops: any[][]) => {
 
 const {
 	Accordion, Avatar, Badge, BottomSheet, Chip, DatePicker, MenuButton, Pager, Popover, render,
-	SearchBar, Select, SwipeActions, TimePicker,
+	SearchBar, Select, SwipeActions, TimePicker, Tooltip,
 } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 const { detentHeight, settle } = await import("ruvo/bottom-sheet");
@@ -373,4 +373,110 @@ test("触れた要素が画面ごと消えても、次に引いた行は離す�
 	swipe(find("ruvo-swipe"), [[-20, 0], [-70, 0]]);
 	await drawn();
 	assert.deepEqual(opened, ["trailing"]);
+});
+
+test("押すときの指の小さな揺れは、シートも行も操作として取り上げない", async () => {
+	const opened: unknown[] = [];
+	let closed = 0;
+
+	swipeRow(opened);
+
+	const row = find("ruvo-swipe");
+
+	swipe(row, [[-6, 0]]);
+	await drawn();
+	assert.deepEqual(opened, []);
+	assert.match(String(find("ruvo-swipe-content").props.class), /ruvo-swipe-moving/);
+
+	render(jsx("view", {
+		children: jsx(BottomSheet, {
+			visible: true, detents: [300, 600], onClose: () => closed++, children: null,
+		}),
+	}));
+	await drawn();
+
+	const sheet = find("ruvo-bottom-sheet");
+	const send = (type: string, y: number, time: number) => host.emit(sheet.id, type, {
+		x: 200, y, offsetX: 200, offsetY: y, time, pointerId: 1, pointerType: "touch",
+	});
+
+	send("pointerdown", 500, 0);
+	send("pointermove", 494, 100);
+	await drawn();
+	assert.match(String(find("ruvo-bottom-sheet").props.style), /height: 300px/);
+	assert.doesNotMatch(String(find("ruvo-bottom-sheet").props.style), /transition/);
+	send("pointerup", 494, 200);
+});
+
+test("SwipeActions は、開いた後に無効になるか操作が減ると、残らずに動く", async () => {
+	const opened: unknown[] = [];
+	const row = (disabled: boolean, labels: string[]) => jsx("view", {
+		children: jsx(SwipeActions, {
+			disabled,
+			trailing: labels.map((label) => ({ label, onPress: () => {} })),
+			onOpenChange: (side: unknown) => opened.push(side),
+			children: jsx("text", { children: "行" }),
+		}),
+	});
+	const width = () => String(find("ruvo-swipe-content").props.style);
+	const open = () => swipe(find("ruvo-swipe"), [[-20, 0], [-130, 0]]);
+
+	render(row(false, ["保管", "削除"]));
+	open();
+	await drawn();
+	assert.match(width(), /-160px/);
+	render(row(false, ["保管"]));
+	await drawn();
+	assert.match(width(), /-80px/);
+	render(row(true, ["保管"]));
+	await drawn();
+	assert.match(width(), /\(0px\)/);
+	render(row(false, ["保管"]));
+	open();
+	await drawn();
+	render(row(false, []));
+	await drawn();
+	assert.match(width(), /\(0px\)/);
+	assert.deepEqual(opened, ["trailing", null, "trailing", null]);
+});
+
+test("BottomSheet は引いている途中で閉じられたら、下へ消え、閉じる通知をしない", async () => {
+	let closed = 0;
+	const sheet = (visible: boolean) => jsx("view", {
+		children: jsx(BottomSheet, {
+			visible, detents: [300], onClose: () => closed++, children: null,
+		}),
+	});
+
+	render(sheet(true));
+	await drawn();
+
+	const grip = find("ruvo-bottom-sheet-grip");
+	const send = (type: string, y: number, time: number) => host.emit(grip.id, type, {
+		x: 200, y, offsetX: 200, offsetY: y, time, pointerId: 1, pointerType: "touch",
+	});
+
+	send("pointerdown", 500, 0);
+	send("pointermove", 520, 100);
+	send("pointermove", 700, 200);
+	await drawn();
+	render(sheet(false));
+	await drawn();
+
+	const style = String(find("ruvo-bottom-sheet").props.style);
+
+	assert.match(style, /translateY\(100%\)/);
+	assert.doesNotMatch(style, /transition: none/);
+	send("pointerup", 700, 300);
+	assert.equal(closed, 0);
+	await drawn(320);
+});
+
+test("Tooltip は、位置が分かる前に指を離すと出ない", async () => {
+	calls = [];
+	render(jsx(Tooltip, { label: "説明", children: jsx("text", { children: "指す" }) }));
+	host.emit(host.root!.id, "longpress", { x: 0, y: 0 });
+	host.emit(host.root!.id, "pressout", {});
+	await measured(30, 40, 50, 20);
+	assert.throws(() => find("ruvo-tooltip"));
 });

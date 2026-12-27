@@ -56,6 +56,8 @@ const name = await promptDialog({ title: "名前", defaultValue: "無題" });
 
 ### `showToast(message, options)`
 
+画面のキーボードが出ている間は、下の通知をキーボードの上に表示します。
+
 返す関数を呼ぶと、時間の前に通知を消します。
 
 | 名前 | 型 | 既定値 |

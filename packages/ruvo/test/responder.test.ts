@@ -158,3 +158,21 @@ test("押す部品に触れても、外側は動くまで受け持たない", ()
 	assert.deepEqual(seen, ["親 Grant", "親 Move"]);
 	touch(button, "up", 9);
 });
+
+test("重ねた部品の中の指の操作は、外側の要素が取り上げない", () => {
+	const seen: string[] = [];
+
+	render(jsx(View, {
+		onStartShouldSetResponderCapture: () => {
+			seen.push("外側");
+			return true;
+		},
+		children: jsx(View, {
+			"data-ruvo-modal": true,
+			children: jsx(View, { onPressIn: () => {} }),
+		} as any),
+	}));
+	touch(root().children[0]!.children[0]!.id, "down", 0);
+	touch(root().children[0]!.children[0]!.id, "up", 0);
+	assert.deepEqual(seen, []);
+});

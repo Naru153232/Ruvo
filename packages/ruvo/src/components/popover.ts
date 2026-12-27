@@ -197,10 +197,20 @@ export const Tooltip: Component<TooltipProps> = (props) => {
 	const timer = useRef<number | undefined>(undefined);
 	const [box, setBox] = useState<Box | null>(null);
 	const { width, height } = useViewport();
-	const show = (): void => anchor.current?.measureInWindow((x, y, w, h) => {
-		setBox({ x, y, width: w, height: h });
-	});
+	/** 位置を調べた後も、説明を出すか。 */
+	const wanted = useRef(false);
+	const show = (): void => {
+		wanted.current = true;
+		anchor.current?.measureInWindow((x, y, w, h) => {
+			// 位置の答えより先に指を離したら、後から出さない。
+			if (wanted.current) {
+				setBox({ x, y, width: w, height: h });
+			}
+		});
+	};
 	const hide = (): void => {
+		wanted.current = false;
+
 		if (timer.current !== undefined) {
 			clock.clearTimeout(timer.current);
 			timer.current = undefined;

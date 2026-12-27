@@ -65,9 +65,16 @@ pub fn ancestors(tree: &Tree, id: NodeId) -> impl Iterator<Item = (NodeId, bool)
 }
 
 /// `id` の上での操作でスクロールしうる要素を、内側から順に返す。画面に固定した要素の上でも、
-/// ブラウザーと同じように根は動く。
+/// ブラウザーと同じように根は動く。ただし重ねた部品 (`data-ruvo-modal`) より後ろは動かさない。
 pub fn scrollers(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+	let mut inside = !tree.modals.contains(&id);
 	let outer = ancestors(tree, id)
+		.take_while(move |(ancestor, _)| {
+			let keeps = inside;
+
+			inside = keeps && !tree.modals.contains(ancestor);
+			keeps
+		})
 		.filter(|(ancestor, holds)| *holds || Some(*ancestor) == tree.root)
 		.map(|(ancestor, _)| ancestor);
 

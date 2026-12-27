@@ -114,7 +114,10 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 		// Engine が、フォーカスと読み上げをこの中に閉じ込める。
 		"data-ruvo-modal": closing ? undefined : true,
 		pointerEvents: closing ? "none" : undefined,
-		onPress: () => {
+		onPress: (event: ClickEvent) => {
+			// この部品を中に持つ押せる要素へ伝えると、閉じた直後にまた開くことがある。
+			event.stopPropagation();
+
 			if (closeOnBackdrop) {
 				close();
 			}
