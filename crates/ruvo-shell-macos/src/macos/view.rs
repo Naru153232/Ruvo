@@ -35,6 +35,7 @@ use ruvo_platform::{Cursor, Event, Lifecycle, PointerPhase, TextInput, Viewport,
 use ruvo_shell_macos::keyboard::Keyboard;
 use ruvo_shell_macos::mouse::Buttons;
 
+use super::control::Cause;
 use super::cursor;
 use super::host::Host;
 use super::surface;
@@ -146,7 +147,20 @@ define_class!(
 		// SAFETY: 部品に登録した引数一個のセレクター。メインスレッドの呼び出し中だけ借りる。
 		#[unsafe(method(ruvoControlChanged:))]
 		fn control_changed(&self, sender: &objc2::runtime::AnyObject) {
-			self.control_moved(sender);
+			self.control_moved(sender, Cause::Action);
+		}
+
+		/// 重ねた入力欄の文字が変わった。
+		// SAFETY: 欄の代理として呼ばれる、引数一個のセレクター。以下も同じ。
+		#[unsafe(method(controlTextDidChange:))]
+		fn field_typed(&self, notification: &NSNotification) {
+			self.field_changed(notification, Cause::Typing);
+		}
+
+		/// 重ねた入力欄の候補が選ばれた。
+		#[unsafe(method(comboBoxSelectionDidChange:))]
+		fn field_picked(&self, notification: &NSNotification) {
+			self.field_changed(notification, Cause::Picked);
 		}
 
 		/// 画面更新に合わせて1回描く。

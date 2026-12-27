@@ -11,10 +11,10 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{AllocAnyThread, DefinedClass, MainThreadOnly, msg_send, sel};
 use objc2_app_kit::{
-	NSApplication, NSColor, NSColorPanel, NSColorSpace, NSFont, NSFontManager, NSImage,
-	NSImageScaling, NSImageView, NSMenu, NSMenuItem, NSPrintInfo, NSPrintOperation,
-	NSPrintingPaginationMode, NSProgressIndicator, NSRequestUserAttentionType, NSStatusBar,
-	NSStatusItem, NSVariableStatusItemLength, NSView,
+	NSApplication, NSColor, NSColorPanel, NSFont, NSFontManager, NSImage, NSImageScaling,
+	NSImageView, NSMenu, NSMenuItem, NSPrintInfo, NSPrintOperation, NSPrintingPaginationMode,
+	NSProgressIndicator, NSRequestUserAttentionType, NSStatusBar, NSStatusItem,
+	NSVariableStatusItemLength, NSView,
 };
 use objc2_foundation::{
 	NSNotificationCenter, NSObjectNSDelayedPerforming, NSPoint, NSRect, NSSize, NSString,
@@ -22,6 +22,7 @@ use objc2_foundation::{
 use ruvo_platform::{DeviceError, NativeCall, ServiceReply};
 use serde_json::{Value, json};
 
+use super::control::{color_text, ns_color, parse_color};
 use super::toolbar::Toolbar;
 use super::view::HostView;
 
@@ -131,32 +132,18 @@ pub(super) fn symbol(args: &Value, label: &str) -> Result<Option<Retained<NSImag
 
 /// 色を `#rrggbb` にする。
 fn hex(color: &NSColor) -> Option<String> {
-	let color = color.colorUsingColorSpace(&NSColorSpace::sRGBColorSpace())?;
-	let part = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+	let mut text = color_text(color)?;
 
-	Some(format!(
-		"#{:02x}{:02x}{:02x}",
-		part(color.redComponent()),
-		part(color.greenComponent()),
-		part(color.blueComponent()),
-	))
+	text.truncate("#rrggbb".len());
+	Some(text)
 }
 
 /// `#rrggbb` を色にする。
 fn color(value: &str) -> Result<Retained<NSColor>, DeviceError> {
-	let digits = value
-		.strip_prefix('#')
-		.filter(|digits| digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit()))
-		.ok_or(DeviceError::Invalid)?;
-	let value = u32::from_str_radix(digits, 16).map_err(|_| DeviceError::Invalid)?;
-	let part = |shift: u32| f64::from((value >> shift) & 0xff) / 255.0;
-
-	Ok(NSColor::colorWithSRGBRed_green_blue_alpha(
-		part(16),
-		part(8),
-		part(0),
-		1.0,
-	))
+	Some(value)
+		.filter(|value| value.len() == "#rrggbb".len())
+		.and_then(|value| ns_color(parse_color(value)))
+		.ok_or(DeviceError::Invalid)
 }
 
 impl HostView {

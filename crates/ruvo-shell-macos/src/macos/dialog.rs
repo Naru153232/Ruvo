@@ -1,4 +1,4 @@
-//! 警告、操作の一覧、メニュー、日付と時刻の選択を、AppKit の表示で出す。
+//! 警告、操作の一覧、メニュー、日付と時刻と色の選択を、AppKit の表示で出す。
 //!
 //! macOS に画面の下から出る一覧はないので、操作の一覧も警告として出す。
 //! メニューは閉じるまで戻らないので、依頼の反映が終わった次の番に開く。
@@ -7,8 +7,8 @@ use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly, Message, sel};
 use objc2_app_kit::{
-	NSAlert, NSAlertFirstButtonReturn, NSControlStateValueOn, NSDatePicker,
-	NSDatePickerElementFlags, NSDatePickerStyle, NSMenu, NSMenuItem, NSModalResponse,
+	NSAlert, NSAlertFirstButtonReturn, NSColorPanel, NSColorWell, NSControlStateValueOn,
+	NSDatePicker, NSDatePickerElementFlags, NSDatePickerStyle, NSMenu, NSMenuItem, NSModalResponse,
 	NSSecureTextField, NSTextField,
 };
 use objc2_foundation::{
@@ -18,6 +18,7 @@ use ruvo_platform::{
 	DialogAnswer, DialogButton, DialogKind, DialogRequest, DialogRole, DialogSupport,
 };
 
+use super::control::{color_text, color_well, ns_color, parse_color};
 use super::view::HostView;
 
 /// 開いている表示。
@@ -40,7 +41,7 @@ pub const SUPPORT: DialogSupport = DialogSupport {
 	date: true,
 	time: true,
 	steps: false,
-	color: false,
+	color: true,
 };
 
 /// 警告のボタンを足す順。AppKit は最初のボタンを標準にして右端か一番上に置く。
@@ -111,7 +112,15 @@ impl HostView {
 			}
 		}
 
-		let field = request.input.as_ref().map(|input| {
+		let kind = request.kind;
+		let well = (kind == DialogKind::Color).then(|| {
+			let well = self.color_picker(request);
+
+			alert.setAccessoryView(Some(&well));
+			well
+		});
+		let input = request.input.as_ref().filter(|_| kind != DialogKind::Color);
+		let field = input.map(|input| {
 			let field: Retained<NSTextField> = if input.secure {
 				NSSecureTextField::new(mtm).into_super()
 			} else {
@@ -125,7 +134,6 @@ impl HostView {
 			alert.window().setInitialFirstResponder(Some(&field));
 			field
 		});
-		let kind = request.kind;
 		let picker = matches!(kind, DialogKind::Date | DialogKind::Time).then(|| {
 			let picker = self.date_picker(request);
 
@@ -137,13 +145,19 @@ impl HostView {
 		let done = RcBlock::new(move |response: NSModalResponse| {
 			let place = usize::try_from(response - NSAlertFirstButtonReturn).ok();
 			let button = place.and_then(|place| order.get(place).copied());
-			let text = match (&field, &picker) {
-				(Some(field), _) => Some(field.stringValue().to_string()),
-				(None, Some(picker)) => Some(DialogRequest::moment_text(
-					kind,
-					picker.dateValue().timeIntervalSince1970() as i64,
-				)),
-				(None, None) => None,
+			let text = if let Some(field) = &field {
+				Some(field.stringValue().to_string())
+			} else if let Some(picker) = &picker {
+				let seconds = picker.dateValue().timeIntervalSince1970() as i64;
+
+				Some(DialogRequest::moment_text(kind, seconds))
+			} else if let Some(well) = &well {
+				// 色のパネルも一緒に閉じる。
+				well.deactivate();
+				NSColorPanel::sharedColorPanel(well.mtm()).orderOut(None);
+				color_text(&well.color())
+			} else {
+				None
 			};
 
 			if let Some(view) = view.load() {
@@ -162,6 +176,22 @@ impl HostView {
 			shown: Shown::Alert(alert.clone()),
 		});
 		alert.beginSheetModalForWindow_completionHandler(&window, Some(&done));
+	}
+
+	/// 押すと色のパネルが開く部品を作り、最初の色を入れる。
+	fn color_picker(&self, request: &DialogRequest) -> Retained<NSColorWell> {
+		let mtm = self.mtm();
+		let well = color_well(mtm);
+		let first = request.input.as_ref().map_or("", |input| &input.value);
+
+		NSColorPanel::sharedColorPanel(mtm).setShowsAlpha(true);
+		well.setFrame(NSRect::new(NSPoint::ZERO, NSSize::new(120.0, 32.0)));
+
+		if let Some(color) = ns_color(parse_color(first)) {
+			well.setColor(&color);
+		}
+
+		well
 	}
 
 	/// 日付は暦、時刻は数字の欄で選ぶ部品を作る。端末の時差でずれないよう、協定世界時で表す。

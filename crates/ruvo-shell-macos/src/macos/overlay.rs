@@ -16,7 +16,7 @@ use objc2_core_graphics::CGImage;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use ruvo_platform::{Color, ControlEvent, NodeId, Overlay, OverlayContent, Rect};
 
-use super::control::{SystemControl, ns_color};
+use super::control::{Cause, SystemControl, ns_color};
 use super::platform::OverlayLayer;
 use super::surface;
 use super::view::HostView;
@@ -60,16 +60,17 @@ pub struct OverlayViews {
 
 impl OverlayViews {
 	/// 操作を知らせてきた部品の要素と、その操作を返す。
-	pub fn find_control(
+	pub(super) fn find_control(
 		&self,
 		sender: &AnyObject,
+		cause: Cause,
 		mtm: MainThreadMarker,
 	) -> Option<(NodeId, Vec<ControlEvent>)> {
 		self.shown
 			.iter()
 			.find_map(|(node, shown)| match &shown.content {
 				Content::Control(control) if control.is(sender) => {
-					Some((*node, control.moved(mtm)))
+					Some((*node, control.moved(cause, mtm)))
 				}
 				_ => None,
 			})
@@ -126,11 +127,21 @@ fn style_glass(view: &NSView, clear: bool, tint: Option<Color>, radius: f32) {
 impl HostView {
 	/// 一覧に合わせて表示を作り、動かし、外す。Engine の処理が終わってから呼ぶ。
 	pub(super) fn apply_overlays(&self, list: super::platform::OverlayList) {
+		let had_focus = self.is_overlay_focused();
 		let mut views = self.ivars().overlays.borrow_mut();
 		let mut next = HashMap::new();
+		let mut gone = Vec::new();
 
 		for (overlay, layer) in list {
-			let old = views.shown.remove(&overlay.node);
+			let mut old = views.shown.remove(&overlay.node);
+
+			// 種類の変わった部品は作り直す。
+			if let OverlayContent::Control(control) = &overlay.content {
+				gone.extend(old.take_if(
+					|shown| matches!(&shown.content, Content::Control(view) if view.is_other(control)),
+				));
+			}
+
 			let Some(mut shown) = old.or_else(|| create(self, &overlay, &layer)) else {
 				continue;
 			};
@@ -156,11 +167,33 @@ impl HostView {
 			next.insert(overlay.node, shown);
 		}
 
-		for (_, shown) in views.shown.drain() {
+		gone.extend(views.shown.drain().map(|(_, shown)| shown));
+		views.shown = next;
+		drop(views);
+
+		// 入力中の部品を外すと AppKit が知らせてくるので、一覧の借用を終えてから外す。
+		for shown in gone {
 			remove(shown);
 		}
 
-		views.shown = next;
+		// 入力中の部品が消えたら、キーボードの入力先を画面に戻す。
+		if had_focus
+			&& !self.is_overlay_focused()
+			&& let Some(window) = self.window()
+		{
+			window.makeFirstResponder(Some(self));
+		}
+	}
+
+	/// 重ねた部品が、キーボードの入力を受けているか。
+	fn is_overlay_focused(&self) -> bool {
+		let responder = self.window().and_then(|window| window.firstResponder());
+
+		responder
+			.and_then(|responder| responder.downcast::<NSView>().ok())
+			.is_some_and(|view| {
+				!std::ptr::addr_eq(&raw const *view, &raw const *self) && view.isDescendantOf(self)
+			})
 	}
 
 	/// ガラスより手前の面を差し替える。`image` が None なら外す。
@@ -264,7 +297,7 @@ fn create(owner: &HostView, overlay: &Overlay, layer: &OverlayLayer) -> Option<S
 			}
 		}
 		OverlayContent::Control(control) => {
-			let view = SystemControl::create(owner, control.kind)?;
+			let view = SystemControl::create(owner, control.kind, &control.variant)?;
 			let clip = clip_view(mtm);
 
 			clip.addSubview(view.view());
@@ -351,6 +384,10 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 
 /// 画面から外す。
 fn remove(shown: Shown) {
+	if let Content::Control(control) = &shown.content {
+		control.close();
+	}
+
 	shown.clip.removeFromSuperview();
 }
 
