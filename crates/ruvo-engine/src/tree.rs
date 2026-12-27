@@ -174,6 +174,8 @@ pub struct Tree {
 	pub interaction: Interaction,
 	/// 戻る操作を受ける画面や重ねた部品。後に指定したものほど手前とみなす。
 	pub back_targets: Vec<NodeId>,
+	/// そのうち、SDK が指の動きで戻すので、OS の端のスワイプを使わない画面。
+	pub drag_backs: Vec<NodeId>,
 	/// フォーカスと読み上げを中に閉じ込める、重ねた部品。
 	pub modals: Vec<NodeId>,
 	/// フォーカスした要素が消えたときに、代わりを探す範囲。次の確認で使う。
@@ -429,8 +431,12 @@ impl Tree {
 			"class" => element.classes = text.split_whitespace().map(Rc::from).collect(),
 			"ruvoBack" => {
 				self.back_targets.retain(|target| *target != id);
+				self.drag_backs.retain(|target| *target != id);
 
-				if value.as_bool() == Some(true) {
+				if value.as_str() == Some("drag") {
+					self.drag_backs.push(id);
+					self.back_targets.push(id);
+				} else if value.as_bool() == Some(true) {
 					self.back_targets.push(id);
 				}
 			}
@@ -590,6 +596,7 @@ impl Tree {
 			}
 
 			self.back_targets.retain(|target| *target != id);
+			self.drag_backs.retain(|target| *target != id);
 			self.modals.retain(|target| *target != id);
 
 			self.out_of_flow.remove(&id);

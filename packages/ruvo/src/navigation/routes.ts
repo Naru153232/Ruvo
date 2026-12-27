@@ -45,6 +45,8 @@ type ScreenProps<P extends Path> = {
 	animation?: ScreenAnimation;
 	/** 画面の出入りにかける時間(ミリ秒)。 */
 	animationDuration?: number;
+	/** 端から指を動かして戻れるか。省略すると iOS だけ戻れる。 */
+	gestureEnabled?: boolean;
 };
 
 /** Router の直下で、パスと表示するコンポーネントを結び付ける。 */
@@ -58,6 +60,7 @@ export type Definition = {
 	component: Component;
 	animation?: ScreenAnimation;
 	animationDuration?: number;
+	gestureEnabled?: boolean;
 	parts: Segment[];
 	score: string;
 };
@@ -175,7 +178,7 @@ export function definitions(children: Child): Definition[] {
 			throw new TypeError(message("routes.child"));
 		}
 
-		const { path, component, animation, animationDuration } = child.props;
+		const { path, component, animation, animationDuration, gestureEnabled } = child.props;
 
 		if (typeof path !== "string" || typeof component !== "function") {
 			throw new TypeError(message("routes.props"));
@@ -192,7 +195,7 @@ export function definitions(children: Child): Definition[] {
 		const score = parts.map((part) => "literal" in part ? "1" : "0").join("");
 
 		result.push({
-			pattern: path, component, animation, animationDuration, parts, score,
+			pattern: path, component, animation, animationDuration, gestureEnabled, parts, score,
 		});
 	}
 	add(children);

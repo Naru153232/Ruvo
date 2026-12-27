@@ -74,4 +74,3 @@ export default function App() {
 - Web は `sandbox` を付けた `iframe` です。相手のサイトが埋め込みを断ると表示されず、失敗も分かりません。`allowedHosts`、`allowsLink`、`goBack()`、`goForward()`、`stop()` は効かず、`evaluate()` は `unavailable` で失敗します。`title` は空です。
 - Web でほかのサイトから値を送るには、そのページで `parent.postMessage({ ruvo: JSON.stringify(値) }, "アプリの origin")` を呼びます。`html` のページには `window.ruvo` を自動で入れます。
 - 重ねた表示は、Modal などが重なる間は隠れます。
-- Apple の Swift はコンパイルしておらず、Android も含めて実機と画面では未確認です。

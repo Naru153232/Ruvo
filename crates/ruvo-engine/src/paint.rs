@@ -322,6 +322,7 @@ impl Painter<'_> {
 			clear: variant == "clear",
 			tint: element.text("data-tint").map(|_| style.paint.background),
 			radius: boxes::outer_shape(style, rect).radii[0].width,
+			interactive: element.text("data-glass-interactive").is_some(),
 		};
 
 		if !self.overlays.add(id, content, rect, screen) {

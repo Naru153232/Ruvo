@@ -9,6 +9,7 @@ private struct PanelProps: Decodable {
 	let clear: Bool?
 	let tint: String?
 	let radius: Double?
+	let interactive: Bool?
 }
 
 private struct PanelMessage: Decodable {
@@ -36,8 +37,8 @@ private final class RuvoPanelView: UIVisualEffectView {
 	let title = UILabel()
 	let subtitle = UILabel()
 	var send: (() -> Void)?
-	/// 最後に設定したガラスの種類と色。同じなら効果を作り直さない。
-	var look: (Bool, String?)?
+	/// 最後に設定したガラスの種類、色、反応の有無。同じなら効果を作り直さない。
+	var look: (Bool, String?, Bool)?
 
 	@objc func tapped() {
 		send?()
@@ -66,9 +67,12 @@ private final class RuvoPanelView: UIVisualEffectView {
 		view.subtitle.text = props.subtitle
 		view.layer.cornerRadius = CGFloat(props.radius ?? 24)
 
-		if view.look?.0 != clear || view.look?.1 != props.tint {
-			view.look = (clear, props.tint)
-			apply(view, clear: clear, tint: panelColor(props.tint))
+		let interactive = props.interactive == true
+		let look = view.look
+
+		if look?.0 != clear || look?.1 != props.tint || look?.2 != interactive {
+			view.look = (clear, props.tint, interactive)
+			apply(view, clear: clear, tint: panelColor(props.tint), interactive: interactive)
 		}
 
 		return view
@@ -102,11 +106,11 @@ private final class RuvoPanelView: UIVisualEffectView {
 		return view
 	}
 
-	private func apply(_ view: RuvoPanelView, clear: Bool, tint: UIColor?) {
+	private func apply(_ view: RuvoPanelView, clear: Bool, tint: UIColor?, interactive: Bool) {
 		if #available(iOS 26.0, *) {
 			let glass = UIGlassEffect(style: clear ? .clear : .regular)
 
-			glass.isInteractive = true
+			glass.isInteractive = interactive
 			glass.tintColor = tint?.withAlphaComponent(0.35)
 			view.effect = glass
 		} else {
