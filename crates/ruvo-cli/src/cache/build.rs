@@ -57,7 +57,6 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 		"macos" => NativeModules {
 			mac: requested.mac,
 			system: requested.system,
-			glass_panel: requested.glass_panel,
 			symbol: requested.symbol,
 			web_view: requested.web_view,
 			map: requested.map,

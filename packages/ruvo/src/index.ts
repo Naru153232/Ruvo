@@ -10,6 +10,7 @@ export {
 	Column,
 	Container,
 	Divider,
+	GlassContainer,
 	GlassView,
 	Grid,
 	KeyboardAvoidingView,
@@ -21,7 +22,7 @@ export {
 	Spacer,
 	Stack,
 } from "ruvo/layout";
-export type { GlassViewProps, GridProps, ListItemsProps, ListProps } from "ruvo/layout";
+export type { GlassContainerProps, GlassViewProps, GridProps, ListItemsProps, ListProps } from "ruvo/layout";
 export type { DividerProps, FlexProps, ScrollProps, ScrollViewProps } from "ruvo/layout";
 export type { Edge, SafeAreaViewProps } from "ruvo/layout";
 export { SplashView } from "ruvo/splash";

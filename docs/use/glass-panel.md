@@ -25,15 +25,11 @@ export default function App() {
 | `clear` | 背景がより透けるガラス |
 | `tint` | 色。`#rrggbb` で指定する |
 | `radius` | 角の丸み。省略すると 24 |
-| `interactive` | 触れている間にガラスを反応させる。省略すると `false`。Ruvo 0.1.21 以降 |
+| `interactive` | 触れている間にガラスを反応させる。省略すると `false` |
 | `onTap` | 押したとき |
 
 大きさは `style` か CSS で指定します。指定がなければ高さは 96px 以上です。
 
 ## OS ごとの表示
 
-- iOS は OS の部品になります。`ruvo dev ios` でも同じです。iOS 26 以降は Liquid Glass で、`interactive` を付けると触れている間に反応します。それより前は通常のぼかしです。
-- macOS も OS の部品になります。`ruvo dev macos` でも同じです。macOS 26 以降は Liquid Glass、それより前は通常のぼかしです。
-- 他の OS は [GlassView](glass-view.md) で描きます。
-- 子の部品は置けません。中に部品を置くときは `GlassView` を使います。
-- macOS の Liquid Glass には OS の反応の指定がないので、macOS では `interactive` は効きません。
+`GlassPanel` は [GlassView](glass-view.md) に見出しと説明を足した部品です。見た目と `interactive` の反応は `GlassView` と同じで、子も置けます。
