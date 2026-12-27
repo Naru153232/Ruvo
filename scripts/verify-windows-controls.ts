@@ -25,7 +25,7 @@ const STEP_TIMEOUT = 15000;
 /** 部品を決まった位置に置き、変化を記録に出すアプリ。 */
 const APP = `
 import {
-	ActionSheet, Checkbox, DatePicker, Radio, Slider, Stepper,
+	ActionSheet, Checkbox, ComboBox, DatePicker, Radio, Slider, Stepper,
 	alertDialog, confirmDialog, promptDialog, useState,
 } from "ruvo";
 
@@ -39,6 +39,8 @@ export default function App() {
 	const [level, setLevel] = useState(0);
 	const [count, setCount] = useState(1);
 	const [date, setDate] = useState("2026-12-27");
+	const [text, setText] = useState("");
+	const [choice, setChoice] = useState("");
 
 	return (
 		<view style={{ height: "100%" }}>
@@ -75,6 +77,15 @@ export default function App() {
 			<view style={at(360)}>
 				<DatePicker value={date} style={{ width: "130px", height: "30px" }}
 					onChange={(value) => { setDate(value); say("date " + value); }} />
+			</view>
+			<view style={{ position: "absolute", left: "400px", top: "20px" }}>
+				<input value={text} style={{ width: "160px", height: "30px" }}
+					onFocus={() => say("input focus")} onBlur={() => say("input blur")}
+					onChangeText={(value) => { setText(value); say("input " + value); }} />
+			</view>
+			<view style={{ position: "absolute", left: "400px", top: "80px" }}>
+				<ComboBox value={choice} options={["one", "two"]} style={{ width: "160px" }}
+					onChange={(value) => { setChoice(value); say("combo " + value); }} />
 			</view>
 		</view>
 	);
@@ -236,6 +247,20 @@ try {
 
 	xdotool("mousemove", "--window", calendar, "50", "122", "click", "1", "key", "Return");
 	await expect("[date 2026-12-28]");
+
+	// OS の入力欄の編集を始めると Ruvo の欄のフォーカスが外れ、Ruvo の欄を押すと戻る。
+	click(480, 35);
+	await expect("[input focus]");
+	xdotool("key", "a");
+	await expect("[input a]");
+	click(460, 93);
+	await expect("[input blur]");
+	xdotool("key", "b");
+	await expect("[combo b]");
+	click(480, 35);
+	await expect("[input focus]");
+	xdotool("key", "End", "c");
+	await expect("[input ac]");
 	capture("end");
 } finally {
 	writeFileSync(join(work, "dev.log"), log);

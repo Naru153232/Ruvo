@@ -47,6 +47,10 @@ impl Window {
 
 		if let Some(input) = requests.text_input {
 			self.set_input(input);
+
+			if input.is_some() {
+				self.leave_control();
+			}
 		}
 
 		if let Some(cursor) = requests.cursor

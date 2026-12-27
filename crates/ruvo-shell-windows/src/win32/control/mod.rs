@@ -45,6 +45,8 @@ struct Shown {
 	background: Cell<Option<u64>>,
 	/// 背景を部品に塗らせるための筆。
 	brush: Cell<Option<HBRUSH>>,
+	/// 入力欄の編集を始めたと、Engine に伝えてあるか。
+	is_typing: Cell<bool>,
 }
 
 /// 画素で表した置き場所と、部品の見た目を決める設定。
@@ -64,6 +66,8 @@ enum Pending {
 	Event(ControlEvent),
 	/// 部品の値を読み、変わっていれば渡す。知らせの途中では、値がまだ古いことがある。
 	Read,
+	/// 入力先が動いた。中の欄への受け渡しで何度も届くので、渡すときに今の状態を調べる。
+	Focus,
 }
 
 /// 要素ごとの部品と、まだ Engine に渡していない操作。
@@ -127,6 +131,7 @@ impl Shown {
 			placed: Cell::new(None),
 			background: Cell::new(None),
 			brush: Cell::new(None),
+			is_typing: Cell::new(false),
 		})
 	}
 
@@ -398,6 +403,37 @@ impl Window {
 		}
 	}
 
+	/// 入力欄が、キーボードの入力先になったか、入力先でなくなったことを伝える。
+	fn control_focus_moved(&self, clip: HWND) {
+		if let Some((node, _)) = self.find_control(clip) {
+			self.queue_control(node, [Pending::Focus]);
+		}
+	}
+
+	/// 今の入力先に合わせて、編集の始まりか終わりを Engine に伝える。変わっていなければ何もしない。
+	fn sync_typing(&self, node: NodeId) {
+		let shown = self.controls.borrow().shown.get(&node).cloned();
+		let Some(shown) = shown else {
+			return;
+		};
+		let is_typing = procedure::has_focus(shown.part.window);
+
+		if shown.is_typing.replace(is_typing) != is_typing {
+			self.drive(|host| host.engine.control_focus(node, is_typing));
+		}
+	}
+
+	/// Ruvo の入力欄が編集を始めたとき、編集中の部品から入力先を取り戻す。
+	///
+	/// 部品の編集を Engine に伝える前は、前の欄の状態が届いただけなので、奪わない。
+	pub fn leave_control(&self) {
+		for shown in self.shown_controls() {
+			if shown.is_typing.get() {
+				procedure::return_focus(shown.part.window);
+			}
+		}
+	}
+
 	/// 部品が親に知らせるメッセージを処理する。`None` なら OS の標準の処理に任せる。
 	///
 	/// # Safety
@@ -483,6 +519,10 @@ impl Window {
 					let shown = self.controls.borrow().shown.get(&node).cloned();
 
 					shown.and_then(|shown| shown.part.changed())
+				}
+				Pending::Focus => {
+					self.sync_typing(node);
+					None
 				}
 			};
 
