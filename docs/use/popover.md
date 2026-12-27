@@ -1,0 +1,83 @@
+# Popover と Tooltip
+
+`Popover` は要素のそばに好きな中身の面を、`Tooltip` は短い説明を出します。
+
+```tsx
+import { Button, Popover, Text, Tooltip, View, state } from "ruvo";
+
+const open = state(false);
+
+export default function App() {
+	return (
+		<View>
+			<Popover
+				visible={open.value}
+				onClose={() => (open.value = false)}
+				content={<Text>並べ替えの条件</Text>}
+			>
+				<Button onPress={() => (open.value = true)}>並べ替え</Button>
+			</Popover>
+			<Tooltip label="一覧に加える">
+				<Button aria-label="加える">＋</Button>
+			</Tooltip>
+		</View>
+	);
+}
+```
+
+[View の props](view.md) も使えます。
+
+## Props
+
+### `content`
+
+`Popover` だけ。面の中身。子は、面が指す要素です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Child` | なし | すべて |
+
+### `delay`
+
+`Tooltip` だけ。マウスを重ねてから出すまでの時間(ミリ秒)。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `500` | すべて |
+
+### `label`
+
+`Tooltip` だけ。説明の文字。読み上げにも、要素の説明として伝えます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `onClose`
+
+`Popover` だけ。外側を押すか、Escape か戻る操作をすると呼びます。閉じるのはアプリが行います。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
+### `placement`
+
+出す側。省略すると、画面の広いほうの上か下です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"top" \| "bottom"` | なし | すべて |
+
+### `visible`
+
+`Popover` だけ。`true` の間だけ表示します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | なし | すべて |
+
+## 動き
+
+- `Tooltip` は、マウスを重ねるか、指で長押しすると出ます。
+- どの OS でも Ruvo が描きます。

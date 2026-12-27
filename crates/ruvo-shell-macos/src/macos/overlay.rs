@@ -1,4 +1,4 @@
-//! 動画の再生とアプリの UI 部品を、描画面の上の要素の位置に重ねる。
+//! 動画の再生と、OS とアプリの UI 部品を、描画面の上の要素の位置に重ねる。
 //!
 //! 要素ごとに、見える範囲で切り抜くビューを置き、その中に AVPlayerLayer か部品のビューを要素の枠で
 //! 置く。動画のビューはマウスの操作を受けず、親の HostView に渡る。部品のビューは操作を受ける。
@@ -6,11 +6,13 @@
 use std::collections::HashMap;
 
 use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::NSView;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use ruvo_platform::{NodeId, Overlay, OverlayContent, Rect};
+use ruvo_platform::{ControlEvent, NodeId, Overlay, OverlayContent, Rect};
 
+use super::control::SystemControl;
 use super::platform::OverlayLayer;
 use super::view::HostView;
 
@@ -29,6 +31,7 @@ enum Content {
 		data: String,
 		view: Option<Retained<NSView>>,
 	},
+	Control(SystemControl),
 }
 
 /// 表示している一組。
@@ -41,6 +44,24 @@ struct Shown {
 #[derive(Default)]
 pub struct OverlayViews {
 	shown: HashMap<NodeId, Shown>,
+}
+
+impl OverlayViews {
+	/// 操作を知らせてきた部品の要素と、その操作を返す。
+	pub fn find_control(
+		&self,
+		sender: &AnyObject,
+		mtm: MainThreadMarker,
+	) -> Option<(NodeId, Vec<ControlEvent>)> {
+		self.shown
+			.iter()
+			.find_map(|(node, shown)| match &shown.content {
+				Content::Control(control) if control.is(sender) => {
+					Some((*node, control.moved(mtm)))
+				}
+				_ => None,
+			})
+	}
 }
 
 /// 論理ピクセルの四角形を AppKit の四角形にする。
@@ -72,13 +93,12 @@ fn clip_view(mtm: MainThreadMarker) -> Retained<NSView> {
 impl HostView {
 	/// 一覧に合わせて表示を作り、動かし、外す。Engine の処理が終わってから呼ぶ。
 	pub(super) fn apply_overlays(&self, list: super::platform::OverlayList) {
-		let mtm = self.mtm();
 		let mut views = self.ivars().overlays.borrow_mut();
 		let mut next = HashMap::new();
 
 		for (overlay, layer) in list {
 			let old = views.shown.remove(&overlay.node);
-			let Some(mut shown) = old.or_else(|| create(mtm, &overlay, &layer)) else {
+			let Some(mut shown) = old.or_else(|| create(self, &overlay, &layer)) else {
 				continue;
 			};
 
@@ -100,7 +120,9 @@ impl HostView {
 }
 
 /// 新しい表示を作る。部品を組み込んでいなければ None。
-fn create(mtm: MainThreadMarker, overlay: &Overlay, layer: &OverlayLayer) -> Option<Shown> {
+fn create(owner: &HostView, overlay: &Overlay, layer: &OverlayLayer) -> Option<Shown> {
+	let mtm = owner.mtm();
+
 	match &overlay.content {
 		// ガラスを表示できると答えないので、届かない。
 		OverlayContent::Glass { .. } => None,
@@ -144,6 +166,16 @@ fn create(mtm: MainThreadMarker, overlay: &Overlay, layer: &OverlayLayer) -> Opt
 				let _ = module;
 				None
 			}
+		}
+		OverlayContent::Control(control) => {
+			let view = SystemControl::create(owner, control.kind)?;
+			let clip = clip_view(mtm);
+
+			clip.addSubview(view.view());
+			Some(Shown {
+				clip,
+				content: Content::Control(view),
+			})
 		}
 	}
 }
@@ -194,6 +226,13 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 				*view = Some(next);
 			}
 		}
+		Content::Control(view) => {
+			let _ = layer;
+
+			if let OverlayContent::Control(control) = &overlay.content {
+				view.update(control);
+			}
+		}
 	}
 }
 
@@ -226,5 +265,6 @@ fn place(shown: &Shown, overlay: &Overlay) {
 				view.setFrame(ns_rect(inside));
 			}
 		}
+		Content::Control(view) => view.place(ns_rect(inside)),
 	}
 }

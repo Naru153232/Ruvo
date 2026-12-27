@@ -37,11 +37,10 @@ use super::picture::decode;
 /// 動画の表示に使うレイヤー。部品では None。
 #[cfg(feature = "video")]
 pub type OverlayLayer = Option<objc2::rc::Retained<objc2_quartz_core::CALayer>>;
-#[cfg(all(feature = "native", not(feature = "video")))]
+#[cfg(not(feature = "video"))]
 pub type OverlayLayer = Option<()>;
 
 /// 重ねる表示の一覧。
-#[cfg(any(feature = "video", feature = "native"))]
 pub type OverlayList = Vec<(ruvo_platform::Overlay, OverlayLayer)>;
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
@@ -62,7 +61,6 @@ pub struct Requests {
 	#[cfg(feature = "services")]
 	pub services: ruvo_services_apple::Queue,
 	/// 描画面の上に重ねる表示。
-	#[cfg(any(feature = "video", feature = "native"))]
 	pub overlays: Option<OverlayList>,
 	/// 撮影の依頼を、Engine が返るまで保留する。
 	#[cfg(feature = "camera")]
@@ -70,6 +68,10 @@ pub struct Requests {
 	/// 受け取りを中止した撮影。
 	#[cfg(feature = "camera")]
 	pub capture_cancelled: Option<u64>,
+	/// 開く警告、操作の一覧、メニュー。続けて届くので、すべて残す。
+	pub dialogs: Vec<ruvo_platform::DialogRequest>,
+	/// 答えを待たずに閉じる表示の番号。
+	pub closed_dialogs: Vec<u32>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
 	/// `Some(None)` は入力の終了。
@@ -309,8 +311,30 @@ impl Platform for MacPlatform {
 		self.media.control(id, command);
 	}
 
+	/// OS の警告、操作の一覧、メニューのうち、使える種類を返す。
+	fn dialog_support(&self) -> ruvo_platform::DialogSupport {
+		super::dialog::SUPPORT
+	}
+
+	/// 表示を開く依頼を、Engine の処理が終わるまで預かる。
+	fn open_dialog(&mut self, request: ruvo_platform::DialogRequest) {
+		self.requests.borrow_mut().dialogs.push(request);
+	}
+
+	/// 開いた表示を閉じる。まだ預かっているだけなら、依頼を捨てる。
+	fn close_dialog(&mut self, id: u32) {
+		let mut requests = self.requests.borrow_mut();
+
+		requests.dialogs.retain(|request| request.id != id);
+		requests.closed_dialogs.push(id);
+	}
+
+	/// AppKit の部品で見せられる種類を返す。
+	fn controls(&self) -> Vec<ruvo_platform::ControlSupport> {
+		objc2::MainThreadMarker::new().map_or_else(Vec::new, super::control::supported)
+	}
+
 	/// 映すレイヤーを用意し、ビューへの反映は Engine の処理が終わってから行う。
-	#[cfg(any(feature = "video", feature = "native"))]
 	fn set_overlays(&mut self, overlays: &[ruvo_platform::Overlay]) {
 		let list = overlays
 			.iter()
@@ -323,6 +347,7 @@ impl Platform for MacPlatform {
 					#[cfg(not(feature = "video"))]
 					ruvo_platform::OverlayContent::Video { .. } => return None,
 					ruvo_platform::OverlayContent::Native { .. }
+					| ruvo_platform::OverlayContent::Control(_)
 					| ruvo_platform::OverlayContent::Glass { .. } => None,
 				};
 

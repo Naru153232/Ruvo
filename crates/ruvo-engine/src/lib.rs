@@ -12,6 +12,7 @@ mod commands;
 mod containing;
 pub mod css;
 mod device;
+mod dialog;
 mod edit;
 mod engine;
 mod fonts;

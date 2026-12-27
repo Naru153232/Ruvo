@@ -17,6 +17,7 @@ use ruvo_platform::{
 use ruvo_protocol::EngineMessage;
 use ruvo_render_cpu::ImageBatch;
 
+use crate::control;
 #[cfg(feature = "camera")]
 use crate::services::Image;
 use crate::services::Services;
@@ -246,8 +247,36 @@ impl Platform for AndroidPlatform {
 		self.services.control_media(id, command);
 	}
 
+	/// 警告とメニューを OS の表示で出せる。
+	fn dialog_support(&self) -> ruvo_platform::DialogSupport {
+		ruvo_platform::DialogSupport {
+			date: true,
+			time: true,
+			steps: false,
+			alert: true,
+			sheet: false,
+			menu: true,
+		}
+	}
+
+	/// 警告かメニューを開く。Java は次の番に開くので、Engine の処理中に呼び返されない。
+	fn open_dialog(&mut self, request: ruvo_platform::DialogRequest) {
+		self.services.open_dialog(&control::dialog(&request));
+	}
+
+	/// 開いた警告かメニューを閉じる。
+	fn close_dialog(&mut self, id: u32) {
+		self.services.close_dialog(id);
+	}
+
+	/// Android の部品で見せられる種類を返す。
+	fn controls(&self) -> Vec<ruvo_platform::ControlSupport> {
+		self.services
+			.control_sizes()
+			.map_or_else(Vec::new, |sizes| control::supported(&sizes))
+	}
+
 	/// 重ねる表示の位置を Java に渡す。画素への変換は Java が行う。
-	#[cfg(any(feature = "video", feature = "native"))]
 	fn set_overlays(&mut self, overlays: &[ruvo_platform::Overlay]) {
 		#[cfg(feature = "video")]
 		{
@@ -262,7 +291,6 @@ impl Platform for AndroidPlatform {
 
 		#[cfg(feature = "native")]
 		{
-			let box_of = |r: ruvo_platform::Rect| [r.x, r.y, r.width, r.height];
 			let views: Vec<serde_json::Value> = overlays
 				.iter()
 				.filter_map(|overlay| match &overlay.content {
@@ -271,19 +299,20 @@ impl Platform for AndroidPlatform {
 							"node": overlay.node,
 							"module": module,
 							"data": data,
-							"frame": box_of(overlay.frame),
-							"clip": box_of(overlay.clip),
+							"frame": control::corners(overlay.frame),
+							"clip": control::corners(overlay.clip),
 							"visible": overlay.visible,
 						}))
 					}
-					ruvo_platform::OverlayContent::Video { .. }
-					| ruvo_platform::OverlayContent::Glass { .. } => None,
+					_ => None,
 				})
 				.collect();
 
 			self.services
 				.set_native_views(&serde_json::Value::Array(views).to_string());
 		}
+
+		self.services.set_controls(&control::list(overlays));
 	}
 
 	/// 同梱時に位置取得を選んだホストでのみ Java の機能を確認する。

@@ -168,9 +168,9 @@ impl Search<'_> {
 /// OS の表示を重ねる要素か、入力中の状態を持つ要素かを返す。
 fn has_surface(node: &Node) -> bool {
 	matches!(node.tag(), "input" | "textarea" | "video" | "native")
-		|| node
-			.element()
-			.is_some_and(|element| element.text("data-glass").is_some())
+		|| node.element().is_some_and(|element| {
+			element.text("data-glass").is_some() || element.text("data-control").is_some()
+		})
 }
 
 /// 影と輪郭が枠の外へ広がる、最大の長さを返す。

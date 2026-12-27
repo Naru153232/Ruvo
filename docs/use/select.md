@@ -36,7 +36,7 @@ const time = state("09:00");
 
 ### `itemStyle`
 
-`Select` だけ。一覧の行すべてに足すスタイル。
+`Select` だけ。一覧の行すべてに足すスタイル。指定すると、OS のメニューではなく Ruvo が描きます。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
@@ -89,6 +89,14 @@ const time = state("09:00");
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `number` | `今年の100年前` | すべて |
+
+### `native`
+
+`false` で、OS の選択画面があっても Ruvo が描きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
 
 ### `onChange`
 
@@ -146,12 +154,21 @@ const time = state("09:00");
 |---|---|---|
 | `string` | なし | すべて |
 
+## OS の表示
+
+| 部品 | iOS | macOS | Android | Windows、Linux、Web |
+|---|---|---|---|---|
+| `Select` | `UIMenu`(iOS 17.4 以降) | `NSMenu` | `PopupMenu` | Ruvo が描く |
+| `DatePicker` | `UIDatePicker` の暦 | `NSDatePicker` の暦 | `DatePickerDialog` | 年、月、日の一覧 |
+| `TimePicker` | `UIDatePicker` の回す輪 | `NSDatePicker` | `TimePickerDialog` | 時、分の一覧 |
+
+OS の選択画面では、欄は一つになり、決めるボタンを押すと `onChange` を呼びます。`minuteStep` を扱えるのは iOS だけで、macOS と Android で 1 以外を指定すると Ruvo が描きます。実機では未確認です。
+
 ## 動き
 
-- `Select` は、押した位置の近くに一覧を重ねて開きます。候補を選ぶか、外側を押すか、Escape や戻る操作で閉じ、フォーカスを開くボタンに戻します。候補の間は Tab で移ります(矢印キーは未対応)。
+- Ruvo が描く `Select` は、押した位置の近くに一覧を重ねて開きます。候補を選ぶか、外側を押すか、Escape や戻る操作で閉じ、フォーカスを開くボタンに戻します。候補の間は Tab で移ります(矢印キーは未対応)。
 - `DatePicker` は、月の日数を超える日を末日にし、`minimumDate` と `maximumDate` の外は期間の端にします。
-- 各 OS の標準の選択画面は使いません。
 
 ## React Native との違い
 
-`Picker` や `DateTimePicker` の `mode`、`display`、`is24Hour`、`locale`、`prompt`、`dropdownIconColor` はありません。どの OS でも同じ一覧を Ruvo が描くためです。
+`Picker` や `DateTimePicker` の `mode`、`display`、`is24Hour`、`locale`、`prompt`、`dropdownIconColor` はありません。12 時間か 24 時間かと、日付の書き方は端末の設定に合わせます。

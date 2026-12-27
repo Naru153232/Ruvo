@@ -73,9 +73,14 @@ pub struct Ivars {
 	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// アプリがメニューバーに加えた項目。
 	pub menus: RefCell<Vec<Retained<NSMenuItem>>>,
-	/// 描画面の上に重ねた動画。
-	#[cfg(any(feature = "video", feature = "native"))]
+	/// 描画面の上に重ねた動画と部品。
 	pub overlays: RefCell<super::overlay::OverlayViews>,
+	/// 開いている警告かメニュー。
+	pub(super) dialog: RefCell<Option<super::dialog::Open>>,
+	/// まだ開いていない依頼。
+	pub waiting_dialogs: RefCell<Vec<ruvo_platform::DialogRequest>>,
+	/// 開いているメニューで選ばれた項目。
+	pub chosen: Cell<Option<usize>>,
 	/// アプリの画面を一度でも表示したか。
 	pub shown: Cell<bool>,
 	/// 開いている共有の一覧。
@@ -119,6 +124,26 @@ define_class!(
 			if let (Some(layer), Some(image)) = (self.layer(), &*self.ivars().image.borrow()) {
 				surface::present(&layer, image);
 			}
+		}
+
+		/// 預かった警告やメニューを開く番が来た。
+		#[unsafe(method(ruvoOpenDialogs))]
+		fn dialogs_due(&self) {
+			self.open_dialogs();
+		}
+
+		/// 開いたメニューの項目が選ばれた。
+		// SAFETY: 項目に登録した引数一個のセレクター。メインスレッドの呼び出し中だけ借りる。
+		#[unsafe(method(ruvoDialogChosen:))]
+		fn dialog_chosen(&self, item: &NSMenuItem) {
+			self.ivars().chosen.set(usize::try_from(item.tag()).ok());
+		}
+
+		/// 重ねた AppKit の部品が動いた。
+		// SAFETY: 部品に登録した引数一個のセレクター。メインスレッドの呼び出し中だけ借りる。
+		#[unsafe(method(ruvoControlChanged:))]
+		fn control_changed(&self, sender: &objc2::runtime::AnyObject) {
+			self.control_moved(sender);
 		}
 
 		/// 画面更新に合わせて1回描く。
@@ -447,8 +472,10 @@ impl HostView {
 			#[cfg(feature = "camera")]
 			capture: RefCell::default(),
 			menus: RefCell::default(),
-			#[cfg(any(feature = "video", feature = "native"))]
 			overlays: RefCell::default(),
+			dialog: RefCell::new(None),
+			waiting_dialogs: RefCell::default(),
+			chosen: Cell::new(None),
 			shown: Cell::new(false),
 			#[cfg(feature = "share")]
 			share: RefCell::new(None),

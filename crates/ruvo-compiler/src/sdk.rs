@@ -543,6 +543,51 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/core/persisted.ts"),
 	),
 	(
+		"ruvo/native-control",
+		"native-control.ts",
+		include_str!("../../../packages/ruvo/src/components/native-control.ts"),
+	),
+	(
+		"ruvo/choice-controls",
+		"choice-controls.ts",
+		include_str!("../../../packages/ruvo/src/components/choice-controls.ts"),
+	),
+	(
+		"ruvo/timer",
+		"timer.ts",
+		include_str!("../../../packages/ruvo/src/components/timer.ts"),
+	),
+	(
+		"ruvo/bottom-sheet",
+		"bottom-sheet.ts",
+		include_str!("../../../packages/ruvo/src/components/bottom-sheet.ts"),
+	),
+	(
+		"ruvo/swipe-actions",
+		"swipe-actions.ts",
+		include_str!("../../../packages/ruvo/src/components/swipe-actions.ts"),
+	),
+	(
+		"ruvo/popover",
+		"popover.ts",
+		include_str!("../../../packages/ruvo/src/components/popover.ts"),
+	),
+	(
+		"ruvo/pager",
+		"pager.ts",
+		include_str!("../../../packages/ruvo/src/components/pager.ts"),
+	),
+	(
+		"ruvo/display",
+		"display.ts",
+		include_str!("../../../packages/ruvo/src/components/display.ts"),
+	),
+	(
+		"ruvo/native-dialog",
+		"native-dialog.ts",
+		include_str!("../../../packages/ruvo/src/components/native-dialog.ts"),
+	),
+	(
 		"ruvo/feedback",
 		"feedback.ts",
 		include_str!("../../../packages/ruvo/src/components/feedback.ts"),
@@ -681,9 +726,20 @@ fn implementation(
 		("ruvo", "useResource") => Some("ruvo/resource"),
 		("ruvo", "createResource" | "lazy") => Some("ruvo/suspense"),
 		("ruvo", "persisted") => Some("ruvo/persisted"),
-		("ruvo", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => {
-			Some("ruvo/feedback")
-		}
+		(
+			"ruvo",
+			"ActionSheet" | "Alert" | "alertDialog" | "confirmDialog" | "FeedbackHost"
+			| "promptDialog" | "showToast",
+		) => Some("ruvo/feedback"),
+		("ruvo", "ContextMenu" | "MenuButton") => Some("ruvo/context-menu"),
+		("ruvo", "BottomSheet") => Some("ruvo/bottom-sheet"),
+		("ruvo", "SwipeActions") => Some("ruvo/swipe-actions"),
+		("ruvo", "Popover" | "Tooltip") => Some("ruvo/popover"),
+		("ruvo", "Pager") => Some("ruvo/pager"),
+		(
+			"ruvo",
+			"Accordion" | "Avatar" | "Badge" | "Card" | "Chip" | "FloatingButton" | "SearchBar",
+		) => Some("ruvo/display"),
 		("ruvo", "SectionList") => Some("ruvo/section-list"),
 		("ruvo", "Pressable") => Some("ruvo/pressable"),
 		("ruvo", "PanResponder") => Some("ruvo/pan-responder"),
@@ -721,6 +777,7 @@ fn implementation(
 			"Checkbox" | "Icon" | "Progress" | "Radio" | "Skeleton" | "Slider" | "Spinner"
 			| "Switch",
 		) => Some("ruvo/controls"),
+		("ruvo", "PageControl" | "SegmentedControl" | "Stepper") => Some("ruvo/choice-controls"),
 		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
 		("ruvo", "SplashView") => Some("ruvo/splash"),
 		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),

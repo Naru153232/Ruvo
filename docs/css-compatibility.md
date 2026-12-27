@@ -22,7 +22,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | ファイル冒頭のローカル CSS の `@import`。`layer`、`layer(名前)`、`supports()`、`@media` の条件も付けられる。外部 URL は、アプリの中身を配布後に変えないために読まない |
 | 対応 | `@layer`。入れ子、名前の一覧、名前のない層、`revert-layer`。`!important` では層の順番が逆になる |
 | 未対応 | 擬似要素、`[name^=]` などの部分一致、`@font-face` |
-| 未対応 | `accent-color`。部品の色は `.ruvo-checked > .ruvo-switch-mark` などの CSS で変える |
+| 未対応 | `accent-color`。部品の色は `color` などの props で変える。`.ruvo-checked > .ruvo-switch-mark` などの CSS は、Ruvo が描くとき (`native={false}` など) だけ効く |
 
 ## 値
 

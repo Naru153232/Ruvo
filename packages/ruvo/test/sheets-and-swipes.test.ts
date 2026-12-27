@@ -1,0 +1,314 @@
+// 引いて動かす面と行、押して開くメニュー、ページ、小さな表示の部品の振る舞いを検証する。
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { installMockHost } from "./mock-host.ts";
+import type { MockNode } from "./mock-host.ts";
+
+const host = installMockHost();
+const engine = (globalThis as any).__ruvo;
+const commit = engine.commit.bind(engine);
+let requests: { id: number; request: any }[] = [];
+let calls: unknown[][] = [];
+
+/** OS の表示の依頼と要素への命令は取り出し、画面の変更だけを代役に渡す。 */
+engine.commit = (ops: any[][]) => {
+	requests.push(...ops.filter((op) => op[0] === "dialog").map((op) => ({ id: op[1], request: op[2] })));
+	calls.push(...ops.filter((op) => op[0] === "command"));
+	commit(ops.filter((op) => op[0] !== "dialog" && op[0] !== "command"));
+};
+
+const {
+	Accordion, Avatar, Badge, BottomSheet, Chip, DatePicker, MenuButton, Pager, Popover, render,
+	SearchBar, Select, SwipeActions, TimePicker,
+} = await import("ruvo");
+const { jsx } = await import("ruvo/jsx-runtime");
+const { detentHeight, settle } = await import("ruvo/bottom-sheet");
+const { resist } = await import("ruvo/swipe-actions");
+const { beside } = await import("ruvo/popover");
+const { initials } = await import("ruvo/display");
+
+host.emit(0, "viewport", { width: 400, height: 800 });
+
+/** 描き直しを待つ。 */
+const drawn = (delay = 0) => new Promise((resolve) => setTimeout(resolve, delay));
+
+/** クラスを持つ要素を探す。 */
+const has = (name: string) => (node: MockNode) =>
+	String(node.props.class ?? "").split(" ").includes(name);
+const find = (name: string) => host.find(has(name));
+
+/** 要素の位置を調べる命令に答える。 */
+async function measured(x: number, y: number, width: number, height: number): Promise<void> {
+	for (const [, id, , token] of calls.splice(0).filter((call) => call[2] === "measure")) {
+		host.emit(id as number, "measured", { token, x, y, width, height, pageX: x, pageY: y });
+	}
+
+	await drawn();
+}
+
+/** 要素の上で指を動かす。`steps` は始めの位置からの移動量で、最後の位置で離す。 */
+function swipe(node: MockNode, steps: [number, number][]): void {
+	const send = (type: string, x: number, y: number, time: number, on: boolean) =>
+		host.emit(node.id, type, {
+			x, y, offsetX: x, offsetY: y, time, pointerId: 1, pointerType: "touch",
+			pressed: on, primary: true, isPrimary: true, buttons: on ? 1 : 0, width: 300, height: 60,
+		});
+
+	send("pointerdown", 200, 200, 0, true);
+	steps.forEach(([dx, dy], index) => send("pointermove", 200 + dx, 200 + dy, (index + 1) * 100, true));
+
+	const [dx, dy] = steps[steps.length - 1]!;
+
+	send("pointerup", 200 + dx, 200 + dy, (steps.length + 2) * 100, false);
+}
+
+test("シートの高さは画面を超えず、離した位置と速さから止まる高さを選ぶ", () => {
+	assert.equal(detentHeight("auto", 240, 800), 240);
+	assert.equal(detentHeight("auto", 2000, 800), 800);
+	assert.equal(detentHeight("half", 0, 800), 400);
+	assert.equal(detentHeight(0.25, 0, 800), 200);
+	assert.equal(detentHeight(320, 0, 800), 320);
+
+	assert.equal(settle([400, 800], 700, 0, true), 1);
+	assert.equal(settle([400, 800], 700, 1.5, true), 0);
+	assert.equal(settle([400, 800], 150, 0, true), -1);
+	assert.equal(settle([400, 800], 150, 0, false), 0);
+});
+
+test("BottomSheet は背景と Escape で閉じ、動きが終わってから消える", async () => {
+	let closed = 0;
+	const sheet = (visible: boolean) => jsx("view", {
+		children: jsx(BottomSheet, {
+			visible, onClose: () => closed++, children: jsx("text", { children: "中身" }),
+		}),
+	});
+
+	render(sheet(true));
+	await drawn();
+	host.emit(find("ruvo-bottom-sheet").id, "click", { x: 0, y: 0 });
+	assert.equal(closed, 0);
+	host.emit(find("ruvo-bottom-sheet-overlay").id, "click", { x: 0, y: 0 });
+	host.emit(find("ruvo-bottom-sheet-overlay").id, "keydown", { key: "Escape" });
+	assert.equal(closed, 2);
+
+	render(sheet(false));
+	await drawn();
+	assert.ok(has("ruvo-leaving")(find("ruvo-bottom-sheet-overlay")));
+	await drawn(320);
+	assert.throws(() => find("ruvo-bottom-sheet"));
+});
+
+test("BottomSheet は中身の高さに合わせ、下へ引くと閉じる", async () => {
+	let closed = 0;
+
+	render(jsx("view", {
+		children: jsx(BottomSheet, { visible: true, onClose: () => closed++, children: null }),
+	}));
+	await drawn();
+	host.emit(find("ruvo-bottom-sheet-grip").id, "layout", { x: 0, y: 0, width: 300, height: 24 });
+	host.emit(find("ruvo-bottom-sheet-content").id, "layout", { x: 0, y: 0, width: 300, height: 176 });
+	await drawn();
+	assert.match(String(find("ruvo-bottom-sheet").props.style), /height: 200px/);
+	swipe(find("ruvo-bottom-sheet-grip"), [[0, 60], [0, 150]]);
+	assert.equal(closed, 1);
+});
+
+test("引いた量は、ボタンのない側では 0、先では重くなる", () => {
+	assert.equal(resist(50, 0, 80, false), 0);
+	assert.equal(resist(-50, 0, 80, false), -50);
+	assert.equal(resist(-180, 0, 80, false), -100);
+	assert.equal(resist(-180, 0, 80, true), -180);
+});
+
+test("SwipeActions は引くと開き、大きく引くと端の操作を行う", async () => {
+	const ran: string[] = [];
+	const opened: unknown[] = [];
+
+	render(jsx("view", {
+		children: jsx(SwipeActions, {
+			trailing: [
+				{ label: "保管", onPress: () => ran.push("保管") },
+				{ label: "削除", destructive: true, onPress: () => ran.push("削除") },
+			],
+			onOpenChange: (side: unknown) => opened.push(side),
+			children: jsx("text", { children: "行" }),
+		}),
+	}));
+
+	const row = find("ruvo-swipe");
+
+	host.emit(row.id, "layout", { x: 0, y: 0, width: 300, height: 60 });
+	swipe(row, [[-20, 0], [-130, 0]]);
+	await drawn();
+	assert.match(String(find("ruvo-swipe-trailing").props.style), /width: 160px/);
+	host.emit(find("ruvo-swipe-cover").id, "click", { x: 0, y: 0 });
+	await drawn();
+	assert.match(String(find("ruvo-swipe-trailing").props.style), /width: 0px/);
+	assert.deepEqual([opened, ran], [["trailing", null], []]);
+
+	swipe(row, [[-20, 0], [-230, 0]]);
+	assert.deepEqual(ran, ["削除"]);
+	host.emit(row.id, "accessibilityaction", { actionName: "ruvo-swipe-0" });
+	assert.deepEqual(ran, ["削除", "保管"]);
+	// 縦の動きでは開かない。
+	swipe(row, [[-10, 60], [-20, 140]]);
+	await drawn();
+	assert.match(String(find("ruvo-swipe-trailing").props.style), /width: 0px/);
+});
+
+test("MenuButton と Select は OS のメニューを開き、ないときは Ruvo が描く", async () => {
+	const picked: string[] = [];
+	const menu = jsx(MenuButton, {
+		items: [{ label: "写す", checked: true, onPress: () => picked.push("写す") }],
+		children: "開く",
+	});
+
+	engine.hostInfo = { ...engine.hostInfo, dialogs: { alert: true, sheet: true, menu: true } };
+	render(menu);
+	host.emit(host.find((node) => node.tag === "button").id, "click", { x: 0, y: 0 });
+	await measured(30, 40, 50, 20);
+
+	const [first] = requests.splice(0);
+
+	assert.deepEqual(first!.request.at, [30, 64]);
+	assert.equal(first!.request.buttons[0].checked, true);
+	host.emit(0, "dialog", { id: first!.id, button: 0, text: "" });
+	assert.deepEqual(picked, ["写す"]);
+
+	render(jsx(Select, {
+		value: "b", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }],
+		onChange: (value: string) => picked.push(value),
+	} as never));
+	host.emit(host.find((node) => "aria-expanded" in node.props).id, "click", { x: 0, y: 0 });
+	await measured(30, 40, 50, 20);
+
+	const [second] = requests.splice(0);
+
+	assert.deepEqual(second!.request.buttons.map((item: any) => item.checked), [false, true]);
+	host.emit(0, "dialog", { id: second!.id, button: 0, text: "" });
+	assert.deepEqual(picked, ["写す", "a"]);
+
+	engine.hostInfo = { ...engine.hostInfo, dialogs: undefined };
+	render(jsx("view", { children: menu }));
+	host.emit(host.find((node) => node.tag === "button").id, "click", { x: 0, y: 0 });
+	await measured(30, 40, 50, 20);
+	assert.equal(requests.length, 0);
+	assert.match(host.dump(find("ruvo-menu-item")), /✓ 写す/);
+});
+
+test("DatePicker と TimePicker は OS の選択画面を開き、決めた値だけを知らせる", async () => {
+	const picked: string[] = [];
+	const change = (value: string) => picked.push(value);
+	const press = () => host.emit(host.find((node) => node.tag === "button").id, "click", { x: 0, y: 0 });
+	const support = (steps: boolean) => {
+		engine.hostInfo = { ...engine.hostInfo, dialogs: { date: true, time: true, steps } };
+	};
+
+	support(true);
+	render(jsx(DatePicker, {
+		value: "2026-03-20", minimumDate: "2026-03-10", maxYear: 2027, onChange: change,
+	}));
+	press();
+	press();
+
+	const days = requests.splice(0);
+
+	assert.equal(days.length, 1);
+	assert.deepEqual(days[0]!.request.moment, {
+		value: "2026-03-20", min: "2026-03-10", max: "2027-12-31", step: undefined,
+	});
+	host.emit(0, "dialog", { id: days[0]!.id, button: 0, text: "2026-03-25" });
+	press();
+	host.emit(0, "dialog", { id: requests.splice(0)[0]!.id, button: 1, text: "2026-03-25" });
+	assert.deepEqual(picked, ["2026-03-25"]);
+
+	const time = (minuteStep: number) => {
+		render(jsx("view", { children: jsx(TimePicker, { value: "09:30", minuteStep, onChange: change }) }));
+	};
+
+	time(15);
+	press();
+	assert.equal(requests.splice(0)[0]!.request.moment.step, 15);
+
+	// 刻みを扱えない OS と、60 を割り切れない刻みでは Ruvo が描く。
+	support(false);
+	render(jsx("text", { children: "" }));
+	requests = [];
+	time(15);
+	press();
+	assert.equal(requests.length, 0);
+	support(true);
+	time(7);
+	press();
+	assert.equal(requests.length, 0);
+	engine.hostInfo = { ...engine.hostInfo, dialogs: undefined };
+});
+
+test("Pager は止まったページを知らせ、番号が変わるとそこへ動く", async () => {
+	const pages: number[] = [];
+	const pager = (index: number) => jsx(Pager, {
+		index, onChange: (next: number) => pages.push(next), indicator: true,
+		children: [jsx("text", { children: "1" }), jsx("text", { children: "2" })],
+	});
+
+	render(pager(0));
+	host.emit(find("ruvo-pager-pages").id, "layout", { x: 0, y: 0, width: 300, height: 100 });
+	await drawn();
+	assert.equal(find("ruvo-page").props.style, "width: 300px");
+	calls = [];
+	render(pager(1));
+	await drawn();
+	assert.deepEqual(calls.splice(0).map((call) => call.slice(2)), [["scrollTo", 300, null, true]]);
+	host.emit(find("ruvo-pager-pages").id, "momentumscrollend", { left: 0, top: 0 });
+	assert.deepEqual(pages, [0]);
+});
+
+test("Popover は指す要素のそばに開き、画面の広い側へ伸びる", async () => {
+	assert.deepEqual(beside({ x: 300, y: 20, width: 40, height: 20 }, 400, 800), {
+		right: "60px", top: "48px", "max-width": "332px", "max-height": "744px",
+	});
+
+	let closed = 0;
+
+	render(jsx(Popover, {
+		visible: true, onClose: () => closed++, content: jsx("text", { children: "中" }),
+		children: jsx("text", { children: "指す" }),
+	}));
+	await measured(30, 40, 50, 20);
+	assert.match(String(find("ruvo-popover").props.style), /left: 30px/);
+	host.emit(find("ruvo-menu-overlay").id, "click", { x: 0, y: 0 });
+	assert.equal(closed, 1);
+});
+
+test("表示の部品は、名前、件数、開閉、入力の消去を扱う", async () => {
+	assert.equal(initials("Ada King Lovelace"), "AL");
+	assert.equal(initials("太郎"), "太");
+	assert.equal(initials("  "), "");
+
+	render(jsx(Avatar, { name: "Ada Lovelace", src: "a.png" }));
+	host.emit(find("ruvo-avatar-image").id, "error", {});
+	await drawn();
+	assert.match(host.dump(), /"AL"/);
+
+	render(jsx(Badge, { value: 120 }));
+	assert.match(host.dump(), /"99\+"/);
+	render(jsx(Badge, { value: 0 }));
+	assert.throws(() => find("ruvo-badge"));
+
+	const seen: unknown[] = [];
+
+	render(jsx(Accordion, {
+		title: "質問", onChange: (open: boolean) => seen.push(open),
+		children: jsx("text", { children: "答え" }),
+	}));
+	assert.doesNotMatch(host.dump(), /答え/);
+	host.emit(find("ruvo-accordion-header").id, "click", { x: 0, y: 0 });
+	await drawn();
+	assert.match(host.dump(), /答え/);
+
+	render(jsx(SearchBar, { value: "ab", onChange: (value: string) => seen.push(value) }));
+	host.emit(find("ruvo-chip-remove").id, "click", { x: 0, y: 0 });
+	render(jsx(Chip, { label: "札", onRemove: () => seen.push("除く") }));
+	host.emit(find("ruvo-chip-remove").id, "click", { x: 0, y: 0 });
+	assert.deepEqual(seen, [true, "", "除く"]);
+});

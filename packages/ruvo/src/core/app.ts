@@ -162,7 +162,7 @@ const HOLDS: readonly string[] = ["longpress", "contextmenu"];
 
 /** 親に伝えないイベント。 */
 const DIRECT: readonly string[] = [
-	"accessibilityaction", "accessibilityescape", "accessibilitytap", "error", "layout", "load", "magictap", "pointerenter", "pointerleave",
+	"accessibilityaction", "accessibilityescape", "accessibilitytap", "control", "error", "layout", "load", "magictap", "pointerenter", "pointerleave",
 ];
 
 /** ポインターのイベントと、指だけに届ける React Native の名前。 */
@@ -238,7 +238,7 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 			const previous = runtime.gesture;
 
 			// メニューの項目を選ぶ操作も、押下と同じく端末操作を一度だけ許す。
-			runtime.gesture = type === "menu" ? {} : undefined;
+			runtime.gesture = type === "menu" || type === "dialog" ? {} : undefined;
 
 			try {
 				notifyApp(event);

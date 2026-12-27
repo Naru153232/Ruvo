@@ -1,4 +1,4 @@
-# ContextMenu
+# ContextMenu と MenuButton
 
 子の上で右クリックか長押しをすると、その位置にメニューを開きます。項目を選ぶか、外側を押すか、Escape や戻る操作をすると閉じます。
 
@@ -16,17 +16,33 @@ import { ContextMenu, Text } from "ruvo";
 </ContextMenu>;
 ```
 
-[View の props](view.md) も使えます。
+`MenuButton` は、押すとすぐ下に同じメニューを開くボタンです。
+
+```tsx
+import { MenuButton } from "ruvo";
+
+<MenuButton items={[{ label: "名前の順", checked: true, onPress: () => {} }]}>並べ替え</MenuButton>;
+```
+
+[View の props](view.md) も使えます。`MenuButton` は [Button の props](button.md) です。
 
 ## Props
 
 ### `items`
 
-メニューの項目。`destructive` は赤い文字です。
+メニューの項目。`destructive` は赤い文字、`checked` は選択中の印です。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `{ label: string; onPress: () => void; disabled?: boolean; destructive?: boolean }[]` | なし | すべて |
+| `{ label: string; onPress: () => void; disabled?: boolean; destructive?: boolean; checked?: boolean }[]` | なし | すべて |
+
+### `native`
+
+`false` で、OS のメニューがあっても Ruvo が描きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
 
 ### `onClose`
 
@@ -64,10 +80,10 @@ import { ContextMenu, Text } from "ruvo";
 
 ## 制限
 
-- メニューは Ruvo が描きます。OS の標準のメニューとは見た目が違います。
+- iOS 17.4 以降、macOS、Android では OS のメニューを開きます。Windows、Linux、Web と古い iOS では Ruvo が描きます。
 - iPad に接続したマウスの右クリックは区別しません。長押しで開きます。
-- 矢印キーでは項目を移動できません。Tab を使います。
+- Ruvo が描くメニューでは、矢印キーで項目を移動できません。Tab を使います。
 
 ## React Native との違い
 
-React Native には同じ部品がありません。`ActionSheetIOS` の代わりにも使えます。
+React Native には同じ部品がありません。`ActionSheetIOS` にあたるのは [ActionSheet](feedback.md) です。

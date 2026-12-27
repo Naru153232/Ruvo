@@ -32,24 +32,26 @@ export function localeDirection(locale: string): "ltr" | "rtl" {
 	return RTL_LANGUAGES.includes(language) ? "rtl" : "ltr";
 }
 
+type Label = "cancel" | "refreshing" | "remove" | "clear" | "done";
+
 /** SDK の部品が出す文言。言語を足すときは、ここに 1 行足す。 */
-const LABELS: Record<string, { cancel: string; refreshing: string }> = {
-	ar: { cancel: "إلغاء", refreshing: "جارٍ التحديث" },
-	de: { cancel: "Abbrechen", refreshing: "Wird aktualisiert" },
-	en: { cancel: "Cancel", refreshing: "Refreshing" },
-	es: { cancel: "Cancelar", refreshing: "Actualizando" },
-	fr: { cancel: "Annuler", refreshing: "Actualisation" },
-	hi: { cancel: "रद्द करें", refreshing: "रीफ़्रेश हो रहा है" },
-	id: { cancel: "Batal", refreshing: "Memperbarui" },
-	it: { cancel: "Annulla", refreshing: "Aggiornamento" },
-	ja: { cancel: "キャンセル", refreshing: "更新中" },
-	ko: { cancel: "취소", refreshing: "새로고침 중" },
-	pt: { cancel: "Cancelar", refreshing: "Atualizando" },
-	ru: { cancel: "Отмена", refreshing: "Обновление" },
-	th: { cancel: "ยกเลิก", refreshing: "กำลังรีเฟรช" },
-	tr: { cancel: "İptal", refreshing: "Yenileniyor" },
-	vi: { cancel: "Hủy", refreshing: "Đang làm mới" },
-	zh: { cancel: "取消", refreshing: "正在刷新" },
+const LABELS: Record<string, Record<Label, string>> = {
+	ar: { cancel: "إلغاء", refreshing: "جارٍ التحديث", remove: "إزالة", clear: "مسح", done: "تم" },
+	de: { cancel: "Abbrechen", refreshing: "Wird aktualisiert", remove: "Entfernen", clear: "Löschen", done: "Fertig" },
+	en: { cancel: "Cancel", refreshing: "Refreshing", remove: "Remove", clear: "Clear", done: "Done" },
+	es: { cancel: "Cancelar", refreshing: "Actualizando", remove: "Quitar", clear: "Borrar", done: "Listo" },
+	fr: { cancel: "Annuler", refreshing: "Actualisation", remove: "Supprimer", clear: "Effacer", done: "OK" },
+	hi: { cancel: "रद्द करें", refreshing: "रीफ़्रेश हो रहा है", remove: "हटाएँ", clear: "साफ़ करें", done: "हो गया" },
+	id: { cancel: "Batal", refreshing: "Memperbarui", remove: "Hapus", clear: "Bersihkan", done: "Selesai" },
+	it: { cancel: "Annulla", refreshing: "Aggiornamento", remove: "Rimuovi", clear: "Cancella", done: "Fine" },
+	ja: { cancel: "キャンセル", refreshing: "更新中", remove: "取り除く", clear: "消す", done: "完了" },
+	ko: { cancel: "취소", refreshing: "새로고침 중", remove: "제거", clear: "지우기", done: "완료" },
+	pt: { cancel: "Cancelar", refreshing: "Atualizando", remove: "Remover", clear: "Limpar", done: "Concluído" },
+	ru: { cancel: "Отмена", refreshing: "Обновление", remove: "Удалить", clear: "Очистить", done: "Готово" },
+	th: { cancel: "ยกเลิก", refreshing: "กำลังรีเฟรช", remove: "นำออก", clear: "ล้าง", done: "เสร็จสิ้น" },
+	tr: { cancel: "İptal", refreshing: "Yenileniyor", remove: "Kaldır", clear: "Temizle", done: "Bitti" },
+	vi: { cancel: "Hủy", refreshing: "Đang làm mới", remove: "Xóa", clear: "Xóa hết", done: "Xong" },
+	zh: { cancel: "取消", refreshing: "正在刷新", remove: "移除", clear: "清除", done: "完成" },
 };
 
 /**
@@ -64,6 +66,6 @@ export function builtinLanguage(): string {
 }
 
 /** 端末の言語の文言を返す。ない言語は英語にする。 */
-export function builtinLabel(key: "cancel" | "refreshing"): string {
+export function builtinLabel(key: Label): string {
 	return (LABELS[builtinLanguage()] ?? LABELS.en!)[key];
 }

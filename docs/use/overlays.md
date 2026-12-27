@@ -105,6 +105,6 @@ const open = state(false);
 
 ## React Native との違い
 
-- 閉じるときの動きはありません。
+- 閉じるときの動きはありません。指で引いて閉じる面には [BottomSheet](bottom-sheet.md) を使います。
 - `presentationStyle` はありません。`Sheet` や `Dialog` を使います。
 - `supportedOrientations`、`onOrientationChange`、`statusBarTranslucent`、`navigationBarTranslucent`、`hardwareAccelerated`、`allowSwipeDismissal` はありません。画面の向きや帯は OS の設定で決まり、Ruvo の面は画面の中に描きます。

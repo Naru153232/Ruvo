@@ -2,6 +2,7 @@
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { useViewport } from "ruvo/app";
 import { place } from "ruvo/context-menu";
+import { hasDialog, hasTimeSteps, openDialog } from "ruvo/native-dialog";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child,
@@ -12,8 +13,9 @@ import type {
 	Style,
 	VNode,
 } from "ruvo/jsx-runtime";
+import { builtinLabel, systemLocale } from "ruvo/locale";
 import { styleText } from "ruvo/props";
-import { useState } from "ruvo/state";
+import { useEffect, useRef, useState } from "ruvo/state";
 
 type ViewProps = ElementProps["view"];
 
@@ -30,8 +32,10 @@ export type SelectProps = ViewProps & {
 	/** 一覧を開いたときと閉じたときに呼ぶ。 */
 	onOpen?: () => void;
 	onClose?: () => void;
-	/** 一覧の行すべてに足すスタイル。 */
+	/** 一覧の行すべてに足すスタイル。指定すると、OS のメニューではなく Ruvo が描く。 */
 	itemStyle?: Style;
+	/** `false` で、OS のメニューがあっても Ruvo が描く。 */
+	native?: boolean;
 };
 
 export type TabsProps = ViewProps & {
@@ -56,6 +60,8 @@ export type TimePickerProps = ViewProps & {
 	minuteStep?: number;
 	/** `minuteStep` と同じ。両方あれば `minuteStep` を使う。 */
 	minuteInterval?: number;
+	/** `false` で、OS の選択画面があっても Ruvo が描く。 */
+	native?: boolean;
 };
 
 export type DatePickerProps = ViewProps & {
@@ -69,6 +75,8 @@ export type DatePickerProps = ViewProps & {
 	/** 選べる最初と最後の日。`YYYY-MM-DD` か `Date`(端末の地域の日付)。 */
 	minimumDate?: string | Date;
 	maximumDate?: string | Date;
+	/** `false` で、OS の選択画面があっても Ruvo が描く。 */
+	native?: boolean;
 };
 
 /** 既定のクラスをアプリのクラスの前に付けて View を作る。 */
@@ -90,6 +98,7 @@ export const Select: Component<SelectProps> = (props) => {
 		onClose,
 		itemStyle,
 		placeholder,
+		native,
 		disabled,
 		...rest
 	} = props;
@@ -102,6 +111,32 @@ export const Select: Component<SelectProps> = (props) => {
 		onClose?.();
 	};
 	const selected = options.find((option) => option.value === value);
+
+	/** 選んだ値を知らせる。 */
+	const choose = (next: string): void => {
+		onChange?.(next);
+		onValueChange?.(next);
+	};
+
+	/** 今の値に印を付けて、OS のメニューを開く。 */
+	const openNative = (x: number, y: number): void => {
+		openDialog({
+			kind: "menu",
+			at: [x, y],
+			cancelable: true,
+			buttons: options.map((option) => ({
+				label: option.label, disabled: option.disabled, checked: option.value === value,
+			})),
+		}, ({ button }) => {
+			const chosen = button === null ? undefined : options[button];
+
+			onClose?.();
+
+			if (chosen) {
+				choose(chosen.value);
+			}
+		});
+	};
 
 	const trigger = jsx("button", {
 		class: "ruvo-select-trigger",
@@ -116,7 +151,12 @@ export const Select: Component<SelectProps> = (props) => {
 				return;
 			}
 
-			setAt({ x: event.x, y: event.y });
+			if (native !== false && itemStyle === undefined && hasDialog("menu")) {
+				openNative(event.x, event.y);
+			} else {
+				setAt({ x: event.x, y: event.y });
+			}
+
 			onOpen?.();
 		},
 		children: selected?.label ?? placeholder ?? "",
@@ -134,8 +174,7 @@ export const Select: Component<SelectProps> = (props) => {
 				onPress: (event: ClickEvent) => {
 					event.stopPropagation();
 					close();
-					onChange?.(option.value);
-					onValueChange?.(option.value);
+					choose(option.value);
 				},
 				children: option.label,
 			},
@@ -252,6 +291,84 @@ function part(
 	return jsx(Select, props, name);
 }
 
+/** 0 時から 23 時 59 分までの `HH:MM`。 */
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** 言語に合わせた書き方にする。Intl のない環境では、値をそのまま見せる。 */
+function momentText(kind: "date" | "time", value: string): string {
+	const moment = new Date(kind === "date" ? `${value}T00:00:00Z` : `1970-01-01T${value}:00Z`);
+
+	if (typeof Intl === "undefined" || !Intl.DateTimeFormat || Number.isNaN(moment.getTime())) {
+		return value;
+	}
+
+	return new Intl.DateTimeFormat(systemLocale(), kind === "date"
+		? { dateStyle: "medium", timeZone: "UTC" }
+		: { timeStyle: "short", timeZone: "UTC" }).format(moment);
+}
+
+type MomentProps = ViewProps & {
+	kind: "date" | "time";
+	value: string | undefined;
+	/** 値がないときに、選択画面で最初に選んでおく値。 */
+	initial: string;
+	min?: string;
+	max?: string;
+	step?: number;
+	/** 値がないときに見せる文字。 */
+	hint: string;
+	change: (value: string) => void;
+};
+
+/** 今の値を見せて、押すと OS の選択画面を開く欄。 */
+const MomentField: Component<MomentProps> = (props) => {
+	const { kind, value, initial, min, max, step, hint, change, disabled, ...rest } = props;
+	const text = value === undefined ? undefined : momentText(kind, value);
+	const latest = useRef(change);
+	/** 開いている選択画面を閉じる関数。 */
+	const shut = useRef<(() => void) | null>(null);
+
+	latest.current = change;
+
+	// 部品が消えたら、選択画面も残さない。
+	useEffect(() => () => shut.current?.(), []);
+
+	const open = (): void => {
+		if (shut.current) {
+			return;
+		}
+
+		shut.current = openDialog({
+			kind,
+			title: props["aria-label"],
+			buttons: [
+				{ label: builtinLabel("cancel"), role: "cancel" }, { label: builtinLabel("done") },
+			],
+			cancelable: true,
+			moment: { value: value ?? initial, min, max, step },
+		}, ({ button, text: chosen }) => {
+			shut.current = null;
+
+			if (button === 1 && chosen !== "") {
+				latest.current(chosen);
+			}
+		});
+	};
+
+	return view("ruvo-picker", {
+		...rest,
+		"aria-label": undefined,
+		children: jsx("button", {
+			class: "ruvo-select-trigger",
+			"aria-label": props["aria-label"],
+			"aria-valuetext": text,
+			disabled,
+			onPress: open,
+			children: text ?? hint,
+		}),
+	});
+};
+
 /** 時と分を選ぶ。 */
 export const TimePicker: Component<TimePickerProps> = (props) => {
 	const {
@@ -260,6 +377,7 @@ export const TimePicker: Component<TimePickerProps> = (props) => {
 		onValueChange,
 		minuteInterval,
 		minuteStep = minuteInterval ?? 1,
+		native,
 		disabled,
 		...rest
 	} = props;
@@ -269,6 +387,15 @@ export const TimePicker: Component<TimePickerProps> = (props) => {
 	};
 	const [hour, minute] = value?.split(":") ?? [];
 	const step = Number.isInteger(minuteStep) && minuteStep > 0 ? minuteStep : 1;
+	// OS の選択画面は、60 を割り切る刻みだけを扱える。
+	const stepped = step === 1 || (hasTimeSteps() && step <= 30 && 60 % step === 0);
+
+	if (native !== false && stepped && hasDialog("time") && (value === undefined || TIME.test(value))) {
+		return jsx(MomentField, {
+			...rest, kind: "time", value, initial: "00:00", step, hint: "HH:mm", disabled, change,
+		});
+	}
+
 	const children = [
 		part("HH", numbers(0, 23, 2), hour, disabled, (next) => {
 			change(`${next}:${minute ?? "00"}`);
@@ -300,6 +427,15 @@ function dayText(value: string | Date | undefined): string | undefined {
 	return `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`;
 }
 
+/** 暦にある `YYYY-MM-DD` か。 */
+function isDay(value: string): boolean {
+	const [year, month, day] = value.split("-");
+
+	return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number(year) > 0
+		&& Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1
+		&& date(year!, month!, day!) === value;
+}
+
 /** 年、月、日を選ぶ。 */
 export const DatePicker: Component<DatePickerProps> = (props) => {
 	const {
@@ -310,6 +446,7 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
 		maxYear,
 		minimumDate,
 		maximumDate,
+		native,
 		disabled,
 		...rest
 	} = props;
@@ -331,6 +468,20 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
 		onChange?.(inside);
 		onValueChange?.(inside);
 	};
+
+	if (native !== false && hasDialog("date") && (value === undefined || isDay(value))) {
+		const from = lowest ?? `${String(first).padStart(4, "0")}-01-01`;
+		const to = highest ?? `${String(last).padStart(4, "0")}-12-31`;
+
+		// 範囲が逆のときは OS に渡せないので、Ruvo が描く。
+		if (isDay(from) && isDay(to) && from <= to) {
+			return jsx(MomentField, {
+				...rest, kind: "date", value, initial: dayText(new Date())!, min: from, max: to,
+				hint: "YYYY-MM-DD", disabled, change,
+			});
+		}
+	}
+
 	const children = [
 		part("YYYY", including(numbers(first, last, 4), year), year, disabled, (next) => {
 			change(date(next, month ?? "01", day ?? "01"));

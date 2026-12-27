@@ -4,6 +4,7 @@ mod background;
 mod border;
 pub(crate) mod boxes;
 mod canvas;
+mod control;
 pub(crate) mod depth;
 mod extent;
 mod glass;
@@ -11,7 +12,7 @@ mod overlay;
 pub(crate) mod stacking;
 mod visible;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -28,6 +29,7 @@ use crate::selection::{RunKey, selectable_parts};
 use crate::space::Space;
 use crate::text::{Enclosing, Run};
 use crate::tree::{Node, Tree};
+pub use control::Controls;
 use stacking::{Layer, Stacking};
 
 /// 選んだ文字の背景色。
@@ -62,6 +64,19 @@ pub struct Painter<'a> {
 	pub layers: glass::Layers,
 	/// 変形か効果を掛けている祖先の数。この中では、描く位置と画面の位置が一致しない。
 	pub displaced: usize,
+	/// OS の操作部品にした要素。
+	pub controls: Controls<'a>,
+}
+
+/// 描いた結果。
+pub struct Painted {
+	pub scene: Scene,
+	/// 描画面の上に重ねる表示。
+	pub overlays: Vec<ruvo_platform::Overlay>,
+	/// OS のガラスの手前に描く命令。ガラスがなければ空。
+	pub top: Vec<Command>,
+	/// ほかのものに隠れて、OS の部品では見せられない要素。
+	pub covered: BTreeSet<NodeId>,
 }
 
 /// 中身を描いている要素。範囲を作る要素から、内側へ順に積む。
@@ -112,9 +127,8 @@ fn tint(command: &mut Command, color: Color) {
 	}
 }
 
-/// 画面全体の描画命令と、描画面の上に重ねる表示を作る。OS のガラスがあれば、その手前に描く
-/// 命令を3つ目に分けて返す。
-pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<ruvo_platform::Overlay>, Vec<Command>) {
+/// 画面全体の描画命令と、描画面の上に重ねる表示を作る。
+pub fn paint(mut painter: Painter<'_>) -> Painted {
 	let mut background = Color::WHITE;
 
 	if let Some(root) = painter.tree.root {
@@ -130,6 +144,8 @@ pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<ruvo_platform::Overlay>, V
 
 	painter.layers.route(&painter.commands, false);
 
+	let mut overlays = std::mem::take(&mut painter.overlays).finish();
+	let covered = control::hide_covered(&painter.controls, &painter.commands, &mut overlays);
 	let (commands, top) = std::mem::take(&mut painter.layers).finish();
 	let scene = Scene {
 		size: Size {
@@ -141,7 +157,12 @@ pub fn paint(mut painter: Painter<'_>) -> (Scene, Vec<ruvo_platform::Overlay>, V
 		commands,
 	};
 
-	(scene, painter.overlays.finish(), top)
+	Painted {
+		scene,
+		overlays,
+		top,
+		covered,
+	}
 }
 
 impl Painter<'_> {
@@ -229,15 +250,22 @@ impl Painter<'_> {
 		let displaces = usize::from(transformed || filtered);
 
 		self.displaced += displaces;
-		let is_glass = self.glass(id, node, &style, rect);
+		self.controls.filters += usize::from(filtered);
 
-		self.contents(id, node, &style, rect, frame);
-		self.displaced -= displaces;
+		if !self.control(id, node, &style, rect) {
+			let is_glass = self.glass(id, node, &style, rect);
 
-		if is_glass {
-			self.layers.route(&self.commands, true);
-			self.glass = None;
+			self.contents(id, node, &style, rect, frame);
+			self.control_drawn(id);
+
+			if is_glass {
+				self.layers.route(&self.commands, true);
+				self.glass = None;
+			}
 		}
+
+		self.controls.filters -= usize::from(filtered);
+		self.displaced -= displaces;
 
 		if filtered {
 			self.commands.push(Command::PopFilter);
