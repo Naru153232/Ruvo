@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Calendar } from "../packages/ruvo/src/calendar.ts";
+import { Calendar } from "../packages/ruvo/src/device/calendar.ts";
 
 const start = new Date("2027-01-05T10:00:00Z");
 const end = new Date("2027-01-05T11:00:00Z");

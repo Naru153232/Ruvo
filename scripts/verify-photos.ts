@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Photos } from "../packages/ruvo/src/photos.ts";
+import { Photos } from "../packages/ruvo/src/device/photos.ts";
 
 const picked = [{ name: "a", type: "image/jpeg", originalWidth: 10, originalHeight: 10, data: "AAAA" }];
 const host = installNativeHost(["photos"], (call) => {

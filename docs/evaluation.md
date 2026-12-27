@@ -30,7 +30,7 @@
 | 2 | `Image` で https の画像を表示し、`onLoad`、`onError`、代わりの画像を足す | iOS、macOS、Android、Windows、Linux の `load_image` は必ず失敗を返す（例: [iOS](../crates/ruvo-shell-ios/src/ios/platform.rs)）。`Network` の応答も文字列だけなので、アプリ側で補えない。一覧、プロフィール、商品の画面が作れない |
 | 3 | 要素への参照（`ref`）と、`focus()`、`blur()`、`scrollTo()`、`scrollToIndex()`、大きさの取得 | [SDK](../packages/ruvo/src/jsx-runtime.ts) に命令で操作する手段がない。検証に失敗した欄への移動、チャットの末尾への移動、`autoFocus` ができない |
 | 4 | 重ねる部品の中にフォーカスを閉じ込め、後ろを読み上げから外す | [Modal などの制限](use/overlays.md)に記載済み。[Tab の移動](../crates/ruvo-engine/src/input/keyboard.rs)は画面全体を回る。`dialog` の役割もない。支援技術とキーボードの利用者が迷う |
-| 5 | 関数を渡した子の不要な再評価をなくす | [`sameProps`](../packages/ruvo/src/render.ts) は、関数があれば参照が同じでも評価し直す。`useCallback` で固定しても効かず、`memo` は比較関数を無視して[部品をそのまま返す](../packages/ruvo/src/react.ts)。`onPress` を持つ行の一覧で、親の更新が全行に広がる |
+| 5 | 関数を渡した子の不要な再評価をなくす | [`sameProps`](../packages/ruvo/src/core/render.ts) は、関数があれば参照が同じでも評価し直す。`useCallback` で固定しても効かず、`memo` は比較関数を無視して[部品をそのまま返す](../packages/ruvo/src/react.ts)。`onPress` を持つ行の一覧で、親の更新が全行に広がる |
 
 ### 優先度 2: 実用の品質に必要
 
@@ -41,8 +41,8 @@
 | 8 | Linux と Windows に通信、ファイル選択、機密情報の保存、通知を足す | 共通の[デスクトップのホスト](../crates/ruvo-desktop/src/platform.rs)は、これらをすべて「使えない」と返す。通信がないので、サーバーを使うアプリが動かない |
 | 9 | WebSocket、バイナリの受信、逐次の受信 | [Network の制限](use/network.md)に記載済み。チャット、配信、ファイルのダウンロードに必要 |
 | 10 | `VirtualList` に、末尾に近づいた通知、見出し、区切り、空の表示を足す | React Native の `FlatList` と `SectionList` にある、追加読み込みの手段がない |
-| 11 | `Select` を重ねて表示し、外側を押す、Escape、矢印キーに対応する | 今は[一覧がその場で開き](../packages/ruvo/src/picker.ts)、下の内容を押し下げる。閉じるには選ぶか、もう一度見出しを押す |
-| 12 | `Suspense` が待つ間も子の state を保ち、`createResource` の保存に上限か削除を付ける | [Suspense](use/suspense.md) は表示中の子が待ち始めると state を失う。[`createResource`](../packages/ruvo/src/suspense.ts) は key ごとの結果を消す手段がなく、検索語などを key にするとメモリが増え続ける |
+| 11 | `Select` を重ねて表示し、外側を押す、Escape、矢印キーに対応する | 今は[一覧がその場で開き](../packages/ruvo/src/components/picker.ts)、下の内容を押し下げる。閉じるには選ぶか、もう一度見出しを押す |
+| 12 | `Suspense` が待つ間も子の state を保ち、`createResource` の保存に上限か削除を付ける | [Suspense](use/suspense.md) は表示中の子が待ち始めると state を失う。[`createResource`](../packages/ruvo/src/core/suspense.ts) は key ごとの結果を消す手段がなく、検索語などを key にするとメモリが増え続ける |
 
 ### 優先度 3: 使いやすさと一貫性
 

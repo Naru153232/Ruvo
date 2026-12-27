@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { nativeView } from "../packages/ruvo/src/native.ts";
+import { nativeView } from "../packages/ruvo/src/device/native.ts";
 
 installNativeHost(["app_Slider"], () => null);
 

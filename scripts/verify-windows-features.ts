@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { Windows } from "../packages/ruvo/src/windows.ts";
+import { Windows } from "../packages/ruvo/src/device/windows.ts";
 
 const host = installNativeHost(["windows"], (call) => {
 	switch (call.method) {

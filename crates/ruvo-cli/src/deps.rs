@@ -168,35 +168,55 @@ fn provide_sdk(root: &Path, source: &Path) -> Result<bool> {
 		exports.remove("./bin/ruvo.mjs");
 	}
 
-	fs::create_dir_all(target.join("src"))?;
-	let mut names = Vec::new();
-
-	for entry in fs::read_dir(sdk.join("src"))? {
-		let entry = entry?;
-
-		if entry.file_type()?.is_file() {
-			write_changed(
-				&target.join("src").join(entry.file_name()),
-				&fs::read(entry.path())?,
-			)?;
-			names.push(entry.file_name());
-		}
-	}
-
-	// 前の版にだけあったファイルを残さない。
-	for entry in fs::read_dir(target.join("src"))? {
-		let entry = entry?;
-
-		if entry.file_type()?.is_file() && !names.contains(&entry.file_name()) {
-			fs::remove_file(entry.path())?;
-		}
-	}
+	sync_sources(&sdk.join("src"), &target.join("src"))?;
 
 	write_changed(
 		&target.join("package.json"),
 		&serde_json::to_vec_pretty(&package)?,
 	)?;
 	Ok(true)
+}
+
+/// SDK のソースをフォルダーごと写し、前の版にだけあったファイルを消す。
+fn sync_sources(from: &Path, to: &Path) -> Result<()> {
+	let mut names = Vec::new();
+
+	fs::create_dir_all(to)?;
+
+	for entry in fs::read_dir(from)? {
+		let entry = entry?;
+		let target = to.join(entry.file_name());
+		let kind = entry.file_type()?;
+
+		if kind.is_dir() {
+			// リンクは利用者が張ったものなので、先には書かない。
+			if !target.is_symlink() {
+				sync_sources(&entry.path(), &target)?;
+			}
+		} else if kind.is_file() {
+			write_changed(&target, &fs::read(entry.path())?)?;
+		} else {
+			continue;
+		}
+
+		names.push(entry.file_name());
+	}
+
+	for entry in fs::read_dir(to)? {
+		let entry = entry?;
+
+		if names.contains(&entry.file_name()) {
+			continue;
+		}
+
+		if entry.file_type()?.is_file() {
+			fs::remove_file(entry.path())?;
+		} else if entry.file_type()?.is_dir() {
+			fs::remove_dir_all(entry.path())?;
+		}
+	}
+
+	Ok(())
 }
 
 /// package.json の SDK の依存をこの CLI の版にする。ほかの行と並び順は変えない。

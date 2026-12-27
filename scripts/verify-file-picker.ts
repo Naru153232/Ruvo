@@ -3,7 +3,7 @@
  * 実行例: node --experimental-strip-types scripts/verify-file-picker.ts
  */
 import assert from "node:assert/strict";
-import { createFilePickerMock } from "../packages/ruvo/src/file-picker-mock.ts";
+import { createFilePickerMock } from "../packages/ruvo/src/data/file-picker-mock.ts";
 
 const saved: string[] = [];
 const picker = createFilePickerMock(

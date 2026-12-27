@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { installNativeHost } from "./lib/native-host.ts";
-import { LiveActivities } from "../packages/ruvo/src/live-activities.ts";
+import { LiveActivities } from "../packages/ruvo/src/device/live-activities.ts";
 
 const host = installNativeHost(["liveActivities"], (call) => (call.method === "start" ? { id: "a1" } : true));
 const endsAt = new Date("2027-01-01T00:30:00Z");

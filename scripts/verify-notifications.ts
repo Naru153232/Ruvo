@@ -6,14 +6,14 @@
  */
 import assert from "node:assert/strict";
 import { installMockHost } from "../packages/ruvo/test/mock-host.ts";
-import type { Engine } from "../packages/ruvo/src/runtime.ts";
+import type { Engine } from "../packages/ruvo/src/core/runtime.ts";
 
 const host = installMockHost();
 const engine = (globalThis as unknown as { __ruvo: Engine }).__ruvo;
 const { render } = await import("../packages/ruvo/src/index.ts");
 const { jsx } = await import("../packages/ruvo/src/jsx-runtime.ts");
-const { Notifications } = await import("../packages/ruvo/src/notifications.ts");
-const { createNotificationMock } = await import("../packages/ruvo/src/notification-mock.ts");
+const { Notifications } = await import("../packages/ruvo/src/device/notifications.ts");
+const { createNotificationMock } = await import("../packages/ruvo/src/device/notification-mock.ts");
 
 const ops: unknown[][] = [];
 const commit = engine.commit;
