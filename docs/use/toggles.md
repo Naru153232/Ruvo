@@ -91,10 +91,10 @@ const agreed = state(false);
 
 ## OS の部品
 
-| 部品 | iOS | macOS | Android | Windows、Linux、Web |
-|---|---|---|---|---|
-| `Switch` | `UISwitch` | `NSSwitch` | `Switch` | Ruvo が描く |
-| `Checkbox`、`Radio` | Ruvo が描く(標準の部品がない) | `NSButton` | `CheckBox`、`RadioButton` | Ruvo が描く |
+| 部品 | iOS | macOS | Android | Windows | Linux、Web |
+|---|---|---|---|---|---|
+| `Switch` | `UISwitch` | `NSSwitch` | `Switch` | Ruvo が描く | Ruvo が描く |
+| `Checkbox`、`Radio` | Ruvo が描く(標準の部品がない) | `NSButton` | `CheckBox`、`RadioButton` | `Button` | Ruvo が描く |
 
 色を指定して OS の部品がその色に対応しないときと、`native={false}` のときは、Ruvo が描きます。実機では未確認です。
 

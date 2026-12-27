@@ -177,9 +177,9 @@ const size = state("M");
 
 ## OS の部品
 
-| 部品 | iOS | macOS | Android | Windows、Linux、Web |
-|---|---|---|---|---|
-| `Slider` | `UISlider` | `NSSlider` | `SeekBar` | Ruvo が描く |
+| 部品 | iOS | macOS | Android | Windows | Linux、Web |
+|---|---|---|---|---|---|
+| `Slider` | `UISlider` | `NSSlider` | `SeekBar` | `msctls_trackbar32` | Ruvo が描く |
 
 色を指定して OS の部品がその色に対応しないとき、`lowerLimit`、`upperLimit`、`inverted` を使うとき、`native={false}` のときは、Ruvo が描きます。実機では未確認です。
 

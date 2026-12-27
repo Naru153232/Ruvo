@@ -34,6 +34,7 @@
 | iOS | Xcode、XcodeGen | `node --experimental-strip-types scripts/verify-ios.ts` | `.xcresult` と端末の出力 ([詳細](mobile-testing.md)) |
 | Linux の開発版 | X11 の画面、ウィンドウマネージャー、xdotool、ImageMagick | `node --experimental-strip-types scripts/verify-linux-ui.ts target/release/ruvo` | 終了時に表示するフォルダーの `dev.log` と画像 |
 | Linux の配布版 | `ruvo build linux` | `node --experimental-strip-types scripts/verify-linux.ts dist/linux --window` | 端末の出力 |
+| Windows の操作部品 (Linux 上) | X11 の画面、ウィンドウマネージャー、Wine、xdotool、ImageMagick、`x86_64-pc-windows-gnu` 向けにビルドした `ruvo-shell-windows` | `node --experimental-strip-types scripts/verify-windows-controls.ts target/release/ruvo target/x86_64-pc-windows-gnu/debug/ruvo-shell-windows.exe` | 終了時に表示するフォルダーの `dev.log` と画像 |
 | Web の配布版 | `ruvo build web` | `node --experimental-strip-types scripts/verify-web.ts dist/web` の後、HTTP で配信してブラウザで操作 | ブラウザの開発者ツール |
 
 ## 手で確認する環境

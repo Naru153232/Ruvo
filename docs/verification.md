@@ -367,3 +367,14 @@ https の動画、4K などの大きな動画の重さ、実機の Linux は未�
 | macOS、iOS (シミュレーター向け)、Android (arm64)、Web (wasm) | 両方の構成の Clippy。Web は配布物の作成も成功 | この検証での起動と画面操作 |
 | Linux | 両方の構成の Clippy と配布物の作成 | この検証での起動と画面操作 |
 | Windows | 両方の構成の Clippy。範囲は [ホストの README](../crates/ruvo-shell-windows/README.md#コンパイラの種類) | Windows 上のビルド、MSVC と GNULLVM のリンク、起動、テストの実行 |
+
+## Windows の操作部品とダイアログ (2026-12-27)
+
+Linux 上で、mingw でビルドした開発用のホストを Wine で動かした結果です。手順は [OS ごとの確認手順](os-checks.md) にあります。
+
+| 対象 | 結果 |
+|---|---|
+| 起動、描画、スクロール、部品の切り抜きと背景 | 成功 |
+| `Checkbox`、`Radio`、`Slider`、`Stepper`、`Progress`、選択、候補つきの入力欄、日付と時刻の欄、暦、ボタン | 表示と操作に成功 |
+| 警告、確認、文字の入力、一覧、メニュー、日付、時刻、色のダイアログと、アプリからの取り消し | 成功 |
+| 本物の Windows、MSVC でのリンク、暗い配色の部品、読み上げ、日本語入力、倍率の違う画面 | 未確認 |

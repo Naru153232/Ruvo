@@ -42,6 +42,20 @@ fn a_control_replaces_the_drawn_part() {
 	assert_eq!(control.track, None);
 }
 
+/// 変形したつまみや、位置を指定したつまみも、重ねた部品の中身として扱い、描かない。
+#[test]
+fn moved_parts_stay_inside_the_control() {
+	for css in [".ruvo-knob{scale:0.5", ".ruvo-knob{position:absolute"] {
+		let ops = SWITCH.replace("ruvo-switch-knob", "ruvo-knob");
+		let css = format!("{css};width:9px;height:9px;background:red}}");
+		let mut app = App::with_ops(&ops, &css);
+
+		assert_eq!(fills(&mut app), 0, "{css}");
+		app.engine.frame();
+		assert!(first(&app).visible, "{css}");
+	}
+}
+
 /// 後から描いたものか固定の要素が重なる間は、OS の部品を隠して Ruvo が描く。
 #[test]
 fn a_covered_control_is_drawn_by_the_engine() {

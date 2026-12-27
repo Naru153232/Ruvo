@@ -3,8 +3,8 @@
 共通 Engine を Win32 の上で動かす、Windows 用のホスト。WebView も WinUI も使わない。
 JS は QuickJS で動かし、Engine の描画命令を CPU で描いて GDI で表示する。
 
-**Linux 上の mingw でコンパイルと Clippy を通しただけで、Windows 上のビルド、起動、画面の確認は行っていない。** 以下は、ソースに書いた
-動きの説明である。Win32 の名前と引数の型は、`windows` クレート 0.62.2 のソースと照らし合わせただけである。
+**Windows 上のビルド、起動、画面の確認は行っていない。** 確かめたのは、Linux 上の mingw でのビルドと Clippy、単体テスト、
+Wine での起動と、操作部品とダイアログの操作である (2026-12-27)。ほかは、ソースに書いた動きの説明である。
 
 ## 起動
 
@@ -27,7 +27,7 @@ $env:RUVO_DEV_URL="ws://127.0.0.1:ポート"; $env:RUVO_TOKEN="トークン"; ta
 | `x86_64-pc-windows-gnu` | ほかの OS での検査用 | 同梱の生成済み | Clippy と、開発用の構成のリンク |
 | `x86_64-pc-windows-gnullvm`、`aarch64-pc-windows-gnullvm` | ほかの OS での検査用 | ビルド時に bindgen で作る。libclang が要る | C のコードのコンパイルと Clippy。リンクは未確認 |
 
-`aarch64-pc-windows-gnu` と 32 ビット版には対応しない。どのターゲットでも、起動は確かめていない。
+`aarch64-pc-windows-gnu` と 32 ビット版には対応しない。GNU の開発用の構成だけは、Wine で起動を確かめた。
 Linux から GNULLVM を調べるときは、mingw のヘッダーの場所を
 `BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnullvm` で渡す。
 
@@ -37,6 +37,22 @@ Linux から GNULLVM を調べるときは、mingw のヘッダーの場所を
 node --experimental-strip-types scripts/verify-windows.ts dist\windows --window
 node --experimental-strip-types scripts/verify-windows-accessibility.ts dist\windows
 ```
+
+### Wine での確認
+
+Linux では、GNU の構成を Wine で動かして、操作部品とダイアログを検査できる。X11 の画面とウィンドウマネージャーが要る。
+
+```sh
+cargo build --package ruvo-shell-windows --target x86_64-pc-windows-gnu
+node --experimental-strip-types scripts/verify-windows-controls.ts target/release/ruvo target/x86_64-pc-windows-gnu/debug/ruvo-shell-windows.exe
+```
+
+Wine の部品には、暗い配色、暦の矢印キー、外側を押して閉じる日付の一覧がない。これらは Windows で確かめる。
+
+### マニフェスト
+
+OS の新しい部品 (`comctl32` の版 6) は、実行ファイルのマニフェストで選ぶ。MSVC では `build.rs` がリンカーに埋め込ませる。
+GNU の構成には入らないので、同じ場所に `ruvo-shell-windows.exe.manifest` を置く。なければ、すべて Ruvo が描く。
 
 ## 構成
 
@@ -49,6 +65,9 @@ Engine の組み立て、依頼の取りまとめ、キーの繰り返し、編�
 | `src/win32/mod.rs`、`window.rs` | 倍率の宣言、COM の準備、ウィンドウとメッセージの処理 |
 | `src/win32/requests.rs`、`paint.rs` | Engine の依頼の反映、画面の更新に合わせた描画、画素の表示 |
 | `src/win32/pointer.rs`、`keyboard.rs`、`cursor.rs` | マウス、指、ペン、キー、文字、カーソル |
+| `src/win32/control/` | OS の操作部品。`mod.rs` が画面との対応、`part.rs` が種類ごとの作り方と値、`procedure.rs` が入力の受け渡し |
+| `src/win32/dialog.rs`、`dialog_form.rs`、`dialog_color.rs` | 警告、一覧、メニュー、文字の入力、日付、時刻、色のダイアログ |
+| `src/win32/common_controls.rs`、`moment.rs` | 版 6 の部品の有無、文字の書体、日付と時刻の変換 |
 | `src/win32/ime.rs` | 日本語入力（IMM32） |
 | `src/win32/accessibility.rs` | 読み上げ（UI Automation）。木の作り方は ruvo-desktop の `accessibility` にあり、Linux と同じ形 |
 | `src/win32/os.rs`、`clipboard.rs`、`picture.rs` | 保存先、言語、クリップボード、WIC による画像の展開 |
@@ -71,6 +90,8 @@ Engine の組み立て、依頼の取りまとめ、キーの繰り返し、編�
 - 日本語入力（IMM32）。変換中の文字は欄の中に Engine が描き、候補はキャレットの下に出す。クリックやフォーカスの移動で変換を終える。パスワードの欄では使わない
 - 読み上げ（UI Automation）。AccessKit を通して、役割、名前、値、状態、押下、値の増減、文字の入力を支援技術に渡す。支援技術がつながっていない間は木を作らない
 - 音声と動画の再生。映像は描画面の上に子ウィンドウとして重ねる。再生と画面は未確認
+- 操作部品。Win32 の部品を、切り抜き用の子ウィンドウに入れて重ねる。背景は描いた画素から塗り、値はアプリが持つ
+- ダイアログ。依頼を順に 1 つずつ開き、アプリが取り消すと答えずに閉じる。開いている間も画面を描く
 
 ## 未実装
 

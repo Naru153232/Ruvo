@@ -68,8 +68,8 @@ impl Window {
 
 		self.queue_native(requests.native);
 
-		#[cfg(any(feature = "native", feature = "video"))]
 		if let Some(overlays) = requests.overlays {
+			self.apply_controls(&overlays);
 			#[cfg(feature = "native")]
 			self.apply_overlays(&overlays);
 			#[cfg(feature = "video")]
@@ -79,6 +79,7 @@ impl Window {
 		#[cfg(feature = "video")]
 		self.players().place(self.scale());
 
+		self.queue_dialogs(requests.dialogs);
 		self.sync_composing();
 	}
 
@@ -126,6 +127,8 @@ impl Window {
 			let _ = InvalidateRect(Some(self.handle.get()), None, false);
 			let _ = UpdateWindow(self.handle.get());
 		}
+
+		self.refresh_controls();
 
 		#[cfg(feature = "development")]
 		if let Some(connection) = &*self.connection.borrow() {

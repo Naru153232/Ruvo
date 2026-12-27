@@ -13,7 +13,7 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-	ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+	GetFocus, ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
 use windows::Win32::UI::Input::Pointer::{
 	GetPointerInfo, POINTER_FLAG_CANCELED, POINTER_FLAG_SECONDBUTTON, POINTER_INFO,
@@ -146,10 +146,21 @@ impl Window {
 
 		// クリックでキャレットが動く前に、変換中の文字を確定する。
 		self.commit_composing();
+		self.take_focus();
 
 		// SAFETY: 自分のウィンドウを、このスレッドのマウスの届け先にする。
 		unsafe { SetCapture(self.handle.get()) };
 		self.mouse(PointerPhase::Down, button, position(lparam));
+	}
+
+	/// 重ねた部品がキーボードの入力先なら、画面を押したときに取り戻す。
+	fn take_focus(&self) {
+		// SAFETY: このスレッドの入力先を調べ、自分のウィンドウに移すだけである。
+		unsafe {
+			if GetFocus() != self.handle.get() {
+				let _ = SetFocus(Some(self.handle.get()));
+			}
+		}
 	}
 
 	/// ボタンを離したことを伝える。
@@ -269,6 +280,7 @@ impl Window {
 
 		if phase == PointerPhase::Down {
 			self.commit_composing();
+			self.take_focus();
 		}
 
 		self.remember(id, event);

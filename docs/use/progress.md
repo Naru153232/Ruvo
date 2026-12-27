@@ -95,10 +95,10 @@ import { Progress, Spinner } from "ruvo";
 
 ## OS の部品
 
-| 部品 | iOS | macOS | Android | Windows、Linux、Web |
-|---|---|---|---|---|
-| `Progress` | `UIProgressView` | `NSProgressIndicator` | `ProgressBar` | Ruvo が描く |
-| `Spinner` | `UIActivityIndicatorView` | `NSProgressIndicator` | Ruvo が描く | Ruvo が描く |
+| 部品 | iOS | macOS | Android | Windows | Linux、Web |
+|---|---|---|---|---|---|
+| `Progress` | `UIProgressView` | `NSProgressIndicator` | `ProgressBar` | `msctls_progress32` | Ruvo が描く |
+| `Spinner` | `UIActivityIndicatorView` | `NSProgressIndicator` | Ruvo が描く | Ruvo が描く | Ruvo が描く |
 
 色を指定して OS の部品がその色に対応しないときと、`native={false}` のときは、Ruvo が描きます。実機では未確認です。
 

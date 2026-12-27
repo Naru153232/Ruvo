@@ -6,18 +6,14 @@
 //!
 //! 標準のラベルなので、支援技術からも読める。
 
-use std::ffi::c_void;
-
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::Graphics::Gdi::{CreateFontIndirectW, DeleteObject, HFONT};
-use windows::Win32::UI::HiDpi::SystemParametersInfoForDpi;
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
-	CreateWindowExW, DestroyWindow, NONCLIENTMETRICSW, SPI_GETNONCLIENTMETRICS, SWP_NOACTIVATE,
-	SWP_NOZORDER, SendMessageW, SetWindowPos, SetWindowTextW, WINDOW_EX_STYLE, WINDOW_STYLE,
-	WM_SETFONT, WS_CHILD, WS_VISIBLE,
+	CreateWindowExW, DestroyWindow, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+	SetWindowPos, SetWindowTextW, WINDOW_EX_STYLE, WINDOW_STYLE, WS_CHILD, WS_VISIBLE,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
+use super::common_controls::Font;
 use super::window::Window;
 
 /// 説明の左右と上の余白、高さの上限。論理ピクセルで表す。
@@ -31,7 +27,7 @@ const PLAIN_TEXT: u32 = 0x80;
 /// 表示中のラベルと、その文字の書式。破棄すると画面からも消える。
 pub struct Label {
 	window: HWND,
-	font: HFONT,
+	font: Option<Font>,
 }
 
 impl Label {
@@ -57,10 +53,7 @@ impl Label {
 			)
 		}
 		.ok()?;
-		let mut label = Self {
-			window,
-			font: HFONT::default(),
-		};
+		let mut label = Self { window, font: None };
 
 		label.place(parent);
 		Some(label)
@@ -90,56 +83,22 @@ impl Label {
 
 	/// メッセージの表示に使う、OS の標準の文字にする。
 	fn set_font(&mut self, dpi: u32) {
-		let size = size_of::<NONCLIENTMETRICSW>() as u32;
-		let mut metrics = NONCLIENTMETRICSW {
-			cbSize: size,
-			..Default::default()
+		let Some(font) = Font::message(dpi) else {
+			return;
 		};
 
-		// SAFETY: 書き込み先は、cbSize を設定した有効な NONCLIENTMETRICSW である。新しい文字を
-		// ラベルに渡した後で、使われなくなった前の文字を解放する。
-		unsafe {
-			let result = SystemParametersInfoForDpi(
-				SPI_GETNONCLIENTMETRICS.0,
-				size,
-				Some((&raw mut metrics).cast::<c_void>()),
-				0,
-				dpi,
-			);
-
-			if result.is_err() {
-				return;
-			}
-
-			let font = CreateFontIndirectW(&metrics.lfMessageFont);
-
-			SendMessageW(
-				self.window,
-				WM_SETFONT,
-				Some(WPARAM(font.0 as usize)),
-				Some(LPARAM(1)),
-			);
-
-			let old = std::mem::replace(&mut self.font, font);
-
-			if !old.is_invalid() {
-				let _ = DeleteObject(old.into());
-			}
-		}
+		font.apply(self.window);
+		// ラベルが新しい書式に変わった後で、前の書式を解放する。
+		self.font = Some(font);
 	}
 }
 
 impl Drop for Label {
-	/// ラベルを画面から消し、文字の書式を解放する。
+	/// ラベルを画面から消す。
 	fn drop(&mut self) {
-		// SAFETY: どちらもこの値だけが所有する。親と一緒に破棄された後なら失敗するだけである。
-		unsafe {
-			let _ = DestroyWindow(self.window);
-
-			if !self.font.is_invalid() {
-				let _ = DeleteObject(self.font.into());
-			}
-		}
+		// 文字の書式は、この後で解放される。
+		// SAFETY: この値だけが所有する。親と一緒に破棄された後なら失敗するだけである。
+		let _ = unsafe { DestroyWindow(self.window) };
 	}
 }
 
@@ -164,6 +123,26 @@ impl Window {
 			&& let Some(label) = status.as_mut()
 		{
 			label.place(self);
+		}
+	}
+
+	/// 後から重ねた部品に隠れないよう、案内を一番手前に出す。
+	pub fn raise_status(&self) {
+		if let Ok(status) = self.status.try_borrow()
+			&& let Some(label) = &*status
+		{
+			// SAFETY: 自分が作ったラベルの重なりの順を変えるだけである。
+			let _ = unsafe {
+				SetWindowPos(
+					label.window,
+					Some(HWND_TOP),
+					0,
+					0,
+					0,
+					0,
+					SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+				)
+			};
 		}
 	}
 

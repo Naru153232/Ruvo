@@ -16,8 +16,8 @@ use std::time::Instant;
 #[cfg(feature = "development")]
 use ruvo_dev_client::DevLink;
 use ruvo_platform::{
-	Cursor, DeviceError, DeviceSupport, ImageId, LogLevel, NativeCall, Platform, ScrollStyle,
-	ServiceRequest, ServiceSupport, TextInput, Time,
+	ControlSupport, Cursor, DeviceError, DeviceSupport, DialogRequest, DialogSupport, ImageId,
+	LogLevel, NativeCall, Platform, ScrollStyle, ServiceRequest, ServiceSupport, TextInput, Time,
 };
 use ruvo_protocol::EngineMessage;
 
@@ -53,6 +53,16 @@ pub trait Os {
 		&[]
 	}
 
+	/// OS の部品で表示できる操作部品。載せないものは Engine が描く。
+	fn controls(&self) -> Vec<ControlSupport> {
+		Vec::new()
+	}
+
+	/// OS の警告、操作の一覧、メニュー、日付と時刻の選択のうち、使える種類。
+	fn dialog_support(&self) -> DialogSupport {
+		DialogSupport::default()
+	}
+
 	/// 音声と動画の再生。対応しないホストでは `None`。
 	#[cfg(feature = "media")]
 	fn players(&self) -> Option<&dyn crate::Players> {
@@ -62,6 +72,13 @@ pub trait Os {
 	/// バックグラウンド処理の条件の調べ方。
 	#[cfg(feature = "native")]
 	fn conditions(&self) -> crate::Conditions;
+}
+
+/// OS の表示の開け閉め。
+pub enum DialogOp {
+	Open(DialogRequest),
+	/// 答えを待たずに閉じる表示の番号。
+	Close(u32),
 }
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
@@ -81,8 +98,9 @@ pub struct Requests {
 	pub(crate) released: Vec<ImageId>,
 	/// OS 固有の機能への呼び出しと、結果を返すときの番号。ホストが処理する。
 	pub native: Vec<(u64, NativeCall)>,
+	/// OS の表示を開くか閉じる依頼。頼まれた順に並ぶ。
+	pub dialogs: Vec<DialogOp>,
 	/// 描画面の上に重ねる表示の一覧。変わったときだけ入る。
-	#[cfg(any(feature = "native", feature = "video"))]
 	pub overlays: Option<Vec<ruvo_platform::Overlay>>,
 }
 
@@ -229,8 +247,30 @@ impl Platform for DesktopPlatform {
 		}
 	}
 
+	/// OS の部品で表示できる種類を返す。
+	fn controls(&self) -> Vec<ControlSupport> {
+		self.os.controls()
+	}
+
+	/// OS の表示を使える種類を返す。
+	fn dialog_support(&self) -> DialogSupport {
+		self.os.dialog_support()
+	}
+
+	/// 開くのは、Engine の処理が終わってからにする。
+	fn open_dialog(&mut self, request: DialogRequest) {
+		self.requests
+			.borrow_mut()
+			.dialogs
+			.push(DialogOp::Open(request));
+	}
+
+	/// 閉じるのも、開く依頼と同じ順に並べる。
+	fn close_dialog(&mut self, id: u32) {
+		self.requests.borrow_mut().dialogs.push(DialogOp::Close(id));
+	}
+
 	/// ホストが Engine の処理の後で反映する。
-	#[cfg(any(feature = "native", feature = "video"))]
 	fn set_overlays(&mut self, overlays: &[ruvo_platform::Overlay]) {
 		self.requests.borrow_mut().overlays = Some(overlays.to_vec());
 	}

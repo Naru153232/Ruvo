@@ -36,7 +36,7 @@
 | Web | ブラウザの JS、Rust の WebAssembly、Canvas | カウンター、ボタンとキーボード、縦横と狭い画面、入力、状態保持の有効・無効、診断と復帰、静的ビルド | Safari・Firefox・Edge の網羅試験、スマートフォン上のソフトキーボード、IME の候補位置 |
 | headless | QuickJS、CPU 描画と PNG | CLI の操作と表示検査、スナップショット、訂正前後の更新、JS エンジン間のカウンター比較 | OS の入力メソッド、実際のウインドウ、端末上の支援技術は含まない |
 | Linux | Wayland と X11、winit、QuickJS、CPU 描画、AT-SPI | x86_64 のビルド、開発版と同梱版の起動、仮想の X11 画面でカウンター、日本語、大きさの変更、更新、型エラーからの復旧、終了。仮想の Wayland では同梱版の起動 | 実際のデスクトップ、arm64、日本語入力、支援技術、複数の倍率。[実装の範囲と制限](../crates/ruvo-shell-linux/README.md) |
-| Windows | Win32、QuickJS、CPU 描画、GDI、IMM32、UI Automation | Linux 上で mingw を使ったホストのコンパイルと Clippy | Windows 上のビルド (MSVC)、起動、すべての操作。[実装の範囲と制限](../crates/ruvo-shell-windows/README.md) |
+| Windows | Win32、QuickJS、CPU 描画、GDI、IMM32、UI Automation | mingw で作った開発用のホストを Wine で起動し、描画、スクロール、OS の操作部品とダイアログの操作 | Windows 上のビルド (MSVC)、起動、すべての操作。[実装の範囲と制限](../crates/ruvo-shell-windows/README.md) |
 
 ## 署名と配布
 
