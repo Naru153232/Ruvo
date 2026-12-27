@@ -592,3 +592,16 @@ Could not update the lock file: {}	Não foi possível atualizar o arquivo de loc
 Cannot read package.json	Não foi possível ler package.json
 Private folder inside the project for the JS source map and the file digests of this build	Pasta privada dentro do projeto para o source map de JS e os hashes dos arquivos desta compilação
 Choose a --symbols folder outside the output so it is not distributed	Escolha para --symbols uma pasta fora da saída para que ela não seja distribuída
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Pressione r para recarregar, R para reiniciar o app, c para recompilar, h para ajuda, q para sair
+r: reload the screen from the start	r: recarregar a tela desde o início
+R: restart the app	R: reiniciar o app
+c: recompile everything and reload	c: recompilar tudo e recarregar
+q: quit	q: sair
+Reloading	Recarregando
+Restarting the app	Reiniciando o app
+Recompiling everything	Recompilando tudo
+Recompiled in {:.0} ms	Recompilado em {} ms
+No Engine is connected	Nenhum Engine está conectado
+Nothing to reload yet. Fix the error first	Ainda não há nada para recarregar. Corrija o erro primeiro
+Press R to try again	Pressione R para tentar de novo
+Press c to reload .env	Pressione c para recarregar o .env

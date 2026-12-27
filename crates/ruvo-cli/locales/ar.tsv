@@ -592,3 +592,16 @@ Could not update the lock file: {}	تعذر تحديث ملف القفل: {}
 Cannot read package.json	تعذرت قراءة package.json
 Private folder inside the project for the JS source map and the file digests of this build	مجلد خاص داخل المشروع لخريطة مصدر JS وبصمات ملفات هذا البناء
 Choose a --symbols folder outside the output so it is not distributed	اختر لـ --symbols مجلدًا خارج مجلد الإخراج حتى لا يتم توزيعه
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	اضغط r لإعادة التحميل، وR لإعادة تشغيل التطبيق، وc لإعادة الترجمة البرمجية، وh للمساعدة، وq للخروج
+r: reload the screen from the start	r: إعادة تحميل الشاشة من البداية
+R: restart the app	R: إعادة تشغيل التطبيق
+c: recompile everything and reload	c: إعادة ترجمة كل شيء وإعادة التحميل
+q: quit	q: خروج
+Reloading	جارٍ إعادة التحميل
+Restarting the app	جارٍ إعادة تشغيل التطبيق
+Recompiling everything	جارٍ إعادة ترجمة كل شيء
+Recompiled in {:.0} ms	اكتملت إعادة الترجمة خلال {} ms
+No Engine is connected	لا يوجد Engine متصل
+Nothing to reload yet. Fix the error first	لا يوجد ما يمكن إعادة تحميله بعد. أصلح الخطأ أولاً
+Press R to try again	اضغط R للمحاولة مرة أخرى
+Press c to reload .env	اضغط c لإعادة تحميل .env

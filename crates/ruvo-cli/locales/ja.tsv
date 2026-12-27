@@ -595,3 +595,16 @@ Could not update the lock file: {}	ロックファイルを更新できません
 Cannot read package.json	package.json を読めません
 Private folder inside the project for the JS source map and the file digests of this build	このビルドの JS のソースマップとファイルの照合値を置く、配布しないフォルダー (プロジェクト内)
 Choose a --symbols folder outside the output so it is not distributed	配布されないように、--symbols には出力先の外のフォルダーを選んでください
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r で再読み込み、R でアプリを再起動、c で再コンパイル、h でヘルプ、q で終了
+r: reload the screen from the start	r: 画面を最初の状態から読み込み直す
+R: restart the app	R: アプリを再起動する
+c: recompile everything and reload	c: 全部を再コンパイルして読み込み直す
+q: quit	q: 終了する
+Reloading	再読み込みしています
+Restarting the app	アプリを再起動しています
+Recompiling everything	全部を再コンパイルしています
+Recompiled in {:.0} ms	{} ms で再コンパイルしました
+No Engine is connected	接続している Engine がありません
+Nothing to reload yet. Fix the error first	読み込み直せる内容がまだありません。先にエラーを直してください
+Press R to try again	R を押すともう一度試せます
+Press c to reload .env	.env を読み直すには c を押してください

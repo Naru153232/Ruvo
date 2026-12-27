@@ -592,3 +592,16 @@ Could not update the lock file: {}	Không thể cập nhật tệp khóa: {}
 Cannot read package.json	Không thể đọc package.json
 Private folder inside the project for the JS source map and the file digests of this build	Thư mục riêng trong dự án để chứa source map JS và mã băm tệp của bản dựng này
 Choose a --symbols folder outside the output so it is not distributed	Hãy chọn cho --symbols một thư mục nằm ngoài đầu ra để không bị phân phối
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Nhấn r để tải lại, R để khởi động lại ứng dụng, c để biên dịch lại, h để xem trợ giúp, q để thoát
+r: reload the screen from the start	r: tải lại màn hình từ đầu
+R: restart the app	R: khởi động lại ứng dụng
+c: recompile everything and reload	c: biên dịch lại toàn bộ và tải lại
+q: quit	q: thoát
+Reloading	Đang tải lại
+Restarting the app	Đang khởi động lại ứng dụng
+Recompiling everything	Đang biên dịch lại toàn bộ
+Recompiled in {:.0} ms	Đã biên dịch lại trong {} ms
+No Engine is connected	Chưa có Engine nào kết nối
+Nothing to reload yet. Fix the error first	Chưa có gì để tải lại. Hãy sửa lỗi trước
+Press R to try again	Nhấn R để thử lại
+Press c to reload .env	Nhấn c để đọc lại .env

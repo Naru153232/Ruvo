@@ -15,6 +15,7 @@ mod doctor;
 mod env_file;
 mod icons;
 mod install;
+mod keys;
 mod language;
 mod last;
 mod links;

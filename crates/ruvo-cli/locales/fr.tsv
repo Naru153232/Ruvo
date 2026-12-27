@@ -592,3 +592,16 @@ Could not update the lock file: {}	Impossible de mettre à jour le fichier de ve
 Cannot read package.json	Impossible de lire package.json
 Private folder inside the project for the JS source map and the file digests of this build	Dossier privé dans le projet pour la source map JS et les empreintes des fichiers de ce build
 Choose a --symbols folder outside the output so it is not distributed	Choisissez pour --symbols un dossier hors de la sortie afin qu'il ne soit pas distribué
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r pour recharger, R pour redémarrer l’application, c pour recompiler, h pour l’aide, q pour quitter
+r: reload the screen from the start	r : recharger l’écran depuis le début
+R: restart the app	R : redémarrer l’application
+c: recompile everything and reload	c : tout recompiler et recharger
+q: quit	q : quitter
+Reloading	Rechargement
+Restarting the app	Redémarrage de l’application
+Recompiling everything	Recompilation complète
+Recompiled in {:.0} ms	Recompilé en {} ms
+No Engine is connected	Aucun Engine n’est connecté
+Nothing to reload yet. Fix the error first	Rien à recharger pour le moment. Corrigez d’abord l’erreur
+Press R to try again	Appuyez sur R pour réessayer
+Press c to reload .env	Appuyez sur c pour recharger .env

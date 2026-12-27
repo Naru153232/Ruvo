@@ -592,3 +592,16 @@ Could not update the lock file: {}	無法更新鎖定檔：{}
 Cannot read package.json	無法讀取 package.json
 Private folder inside the project for the JS source map and the file digests of this build	專案內的私人資料夾，用來存放此建置的 JS 來源對應和檔案校驗值
 Choose a --symbols folder outside the output so it is not distributed	請為 --symbols 選擇輸出目錄以外的資料夾，以免被散布
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	按 r 重新載入，R 重新啟動應用程式，c 重新編譯，h 查看說明，q 結束
+r: reload the screen from the start	r：從頭重新載入畫面
+R: restart the app	R：重新啟動應用程式
+c: recompile everything and reload	c：全部重新編譯並重新載入
+q: quit	q：結束
+Reloading	正在重新載入
+Restarting the app	正在重新啟動應用程式
+Recompiling everything	正在全部重新編譯
+Recompiled in {:.0} ms	重新編譯完成，耗時 {} ms
+No Engine is connected	沒有已連接的 Engine
+Nothing to reload yet. Fix the error first	尚無可重新載入的內容。請先修正錯誤
+Press R to try again	按 R 再試一次
+Press c to reload .env	按 c 重新讀取 .env

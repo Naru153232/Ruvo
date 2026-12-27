@@ -592,3 +592,16 @@ Could not update the lock file: {}	Не удалось обновить lock-ф�
 Cannot read package.json	Не удалось прочитать package.json
 Private folder inside the project for the JS source map and the file digests of this build	Закрытая папка внутри проекта для карты исходного кода JS и хешей файлов этой сборки
 Choose a --symbols folder outside the output so it is not distributed	Выберите для --symbols папку вне каталога вывода, чтобы она не распространялась
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r — перезагрузить, R — перезапустить приложение, c — перекомпилировать, h — справка, q — выход
+r: reload the screen from the start	r: перезагрузить экран с начала
+R: restart the app	R: перезапустить приложение
+c: recompile everything and reload	c: перекомпилировать всё и перезагрузить
+q: quit	q: выход
+Reloading	Перезагрузка
+Restarting the app	Перезапуск приложения
+Recompiling everything	Перекомпиляция всего проекта
+Recompiled in {:.0} ms	Перекомпилировано за {} ms
+No Engine is connected	Нет подключённого Engine
+Nothing to reload yet. Fix the error first	Пока нечего перезагружать. Сначала исправьте ошибку
+Press R to try again	Нажмите R, чтобы повторить
+Press c to reload .env	Нажмите c, чтобы перечитать .env

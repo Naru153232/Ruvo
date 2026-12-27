@@ -592,3 +592,16 @@ Could not update the lock file: {}	Impossibile aggiornare il file di lock: {}
 Cannot read package.json	Impossibile leggere package.json
 Private folder inside the project for the JS source map and the file digests of this build	Cartella privata nel progetto per la source map JS e gli hash dei file di questa build
 Choose a --symbols folder outside the output so it is not distributed	Scegli per --symbols una cartella fuori dall'output, così non viene distribuita
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Premi r per ricaricare, R per riavviare l’app, c per ricompilare, h per l’aiuto, q per uscire
+r: reload the screen from the start	r: ricarica la schermata dall’inizio
+R: restart the app	R: riavvia l’app
+c: recompile everything and reload	c: ricompila tutto e ricarica
+q: quit	q: esci
+Reloading	Ricaricamento
+Restarting the app	Riavvio dell’app
+Recompiling everything	Ricompilazione di tutto
+Recompiled in {:.0} ms	Ricompilato in {} ms
+No Engine is connected	Nessun Engine è connesso
+Nothing to reload yet. Fix the error first	Non c’è ancora niente da ricaricare. Correggi prima l’errore
+Press R to try again	Premi R per riprovare
+Press c to reload .env	Premi c per ricaricare .env
