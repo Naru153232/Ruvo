@@ -29,6 +29,36 @@ fn command(key: char) -> Option<Command> {
 	}
 }
 
+/// 1 回の読み取りに含まれる操作。矢印や F3 などが送る並びは、末尾の文字が
+/// `R` などになるので、丸ごと読み飛ばす。
+#[cfg(any(unix, test))]
+fn commands(input: &[u8]) -> Vec<Command> {
+	let mut found = Vec::new();
+	let mut bytes = input.iter().copied();
+
+	while let Some(byte) = bytes.next() {
+		if byte != 0x1b {
+			found.extend(command(char::from(byte)));
+			continue;
+		}
+
+		match bytes.next() {
+			// `ESC [ 1 ; 2 R` の形。英字か `~` などで終わる。
+			Some(b'[') => {
+				bytes.find(|next| (0x40..=0x7e).contains(next));
+			}
+			// `ESC O R` の形。
+			Some(b'O') => {
+				bytes.next();
+			}
+			// Alt と文字の組み合わせや、Esc だけの場合。
+			_ => {}
+		}
+	}
+
+	found
+}
+
 /// 使えるキーの一覧を表示する。
 pub fn help() {
 	eprintln!("r: reload the screen from the start");
@@ -72,20 +102,19 @@ impl Keys {
 	}
 }
 
-/// 入力を 1 バイトずつ読み、操作に当たるものを送る。
+/// 届いた分をまとめて読み、操作に当たるものを送る。
 #[cfg(unix)]
 fn read(sender: &Sender<Command>) {
 	use std::io::Read;
 
-	for byte in std::io::stdin().lock().bytes() {
-		let Ok(byte) = byte else {
-			break;
-		};
+	let mut input = std::io::stdin().lock();
+	let mut buffer = [0; 64];
 
-		if let Some(command) = command(char::from(byte))
-			&& sender.send(command).is_err()
-		{
-			break;
+	while let Ok(length @ 1..) = input.read(&mut buffer) {
+		for command in commands(&buffer[..length]) {
+			if sender.send(command).is_err() {
+				return;
+			}
 		}
 	}
 }
@@ -174,5 +203,15 @@ mod tests {
 		assert_eq!(command('?'), Some(Command::Help));
 		assert_eq!(command('q'), Some(Command::Quit));
 		assert_eq!(command('x'), None);
+	}
+
+	/// 特殊キーの並びに含まれる文字では、操作しない。
+	#[test]
+	fn ignores_escape_sequences() {
+		assert_eq!(commands(b"\x1bOR\x1b[1;2R\x1b[A\x1br\x1b"), []);
+		assert_eq!(
+			commands(b"\x1b[15~r\x1bORq"),
+			[Command::Reload, Command::Quit]
+		);
 	}
 }
