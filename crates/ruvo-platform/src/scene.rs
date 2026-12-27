@@ -9,7 +9,7 @@ use crate::filter::Filter;
 use crate::{Color, ImageId, Point, Projection, Rect, RoundedRect, Size, TextStyle, Transform};
 
 /// 1画面分の描画命令。
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Scene {
 	pub size: Size,
 	pub scale: f32,

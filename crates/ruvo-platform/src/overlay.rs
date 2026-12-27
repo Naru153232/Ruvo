@@ -35,6 +35,8 @@ pub enum OverlayContent {
 		module: String,
 		/// `{"instance":番号,"props":{...}}` の JSON。
 		data: String,
+		/// 部品の子の絵柄。OS の部品に画像で渡すホストだけが使う。今は iOS のタブバー。
+		icons: Vec<Option<crate::Scene>>,
 	},
 	/// スイッチなどの、OS の操作部品。
 	Control(Control),

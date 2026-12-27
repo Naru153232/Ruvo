@@ -18,7 +18,7 @@ pub fn set_overlays(overlays: &[Overlay]) {
 	let mut text = String::new();
 
 	for overlay in overlays {
-		let OverlayContent::Native { module, data } = &overlay.content else {
+		let OverlayContent::Native { module, data, .. } = &overlay.content else {
 			continue;
 		};
 		let (frame, clip) = (overlay.frame, overlay.clip);

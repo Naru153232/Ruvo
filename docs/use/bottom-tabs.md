@@ -2,7 +2,7 @@
 
 項目を子に並べて書く [BottomTab](bottom-tab.md) もあります。通常はそちらが簡単です。
 
-画面の下にタブバーを置きます。iOS と Android では、それぞれの標準に似せた見た目になります。OS の部品(UITabBar など)は使わず、Ruvo が描きます。
+画面の下にタブバーを置きます。iOS では OS のタブバー (SwiftUI の `TabView`) を使い、ほかの環境では Ruvo がそれぞれの標準に似せて描きます。`native={false}` で iOS も Ruvo が描きます。
 
 ```tsx
 import { Text, View } from "ruvo";
@@ -38,7 +38,7 @@ export default function App() {
 - `icon` と `selectedIcon` には `import` した画像を、`badge` には数か短い文字を指定します。
 - 下の余白(ホームバー)は自動で避けます。キーボードの表示中はバーを隠します。
 - `appearance="glass"` で、中身の上に浮かぶ半透明のバーにします。省略すると `"standard"` です。値を変えればその場で切り替わります。
-- 見た目はアプリの CSS で `.ruvo-bottom-bar`、`.ruvo-bottom-tab`、`.ruvo-checked` を指定して変えられます。
+- Ruvo が描くバーの見た目は、アプリの CSS で `.ruvo-bottom-bar`、`.ruvo-bottom-tab`、`.ruvo-checked` を指定して変えられます。
 
 ## ガラスのバーと中身の重なり
 
@@ -70,18 +70,6 @@ import { BottomTabs } from "ruvo/bottom-tabs";
 
 ## iOS 標準のタブバー (Liquid Glass)
 
-`ruvo/native-tabs` の `NativeBottomTabs` は、iOS の `UITabBar` を重ねます。iOS 26 以降は OS の Liquid Glass になります。属性は `BottomTabs` と同じで、`appearance`、`renderTab`、`renderBar` の代わりに `tint` (`#rrggbb`) を持ちます。
+iOS の `BottomTabs` は、SwiftUI の `TabView` のタブバーです。iOS 26 以降は OS の Liquid Glass になります。`icon` の SVG や画像は形だけが使われ、色は `tint` (`#rrggbb`) で指定します。`systemIcon` と `selectedSystemIcon` に SF Symbols の名前を書くと、`icon` より優先します。
 
-```tsx
-import { NativeBottomTabs } from "ruvo/native-tabs";
-
-<NativeBottomTabs items={[{ value: "/", label: "ホーム", systemIcon: "house" }]}>
-	{content}
-</NativeBottomTabs>;
-```
-
-- アイコンは SF Symbols の名前を `systemIcon` と `selectedSystemIcon` に指定します。`icon` の画像は使いません。
-- OS のタブバーになるのは iOS だけです。`ruvo dev ios` でも同じです。Android、Web、デスクトップでは、`appearance="glass"` の BottomTabs になります。`isNativeTabBarAvailable()` で分かります。
-- OS の部品は描画面の上に重なります。Modal などの固定の要素が重なる間は隠れます。
-
-テスト・ビルド・画面での確認は行っていません。
+`ruvo/native-tabs` の `NativeBottomTabs` は、バーを中身の上に重ねる名前です (`appearance="glass"` と同じ)。OS のタブバーが使えるかは `isNativeTabBarAvailable()` で分かります。OS の部品は描画面の上に重なるので、Modal などの固定の要素が重なる間は隠れます。

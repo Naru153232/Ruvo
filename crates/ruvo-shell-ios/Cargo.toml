@@ -25,7 +25,7 @@ picker = ["services", "ruvo-services-apple/picker"]
 clipboard = ["services"]
 # 連絡先、カレンダー、写真、センサー、ライブアクティビティ、課金などの OS 固有の機能。
 # 中身は CLI がアプリに入れる Swift のライブラリで、ないアプリでは使えないと答える。
-native = ["services", "dep:ruvo-native-apple"]
+native = ["services", "dep:ruvo-native-apple", "dep:base64"]
 # 上の4つに共通する依頼の受け渡し。直接は選ばない。
 services = ["dep:ruvo-services-apple"]
 audio = ["media"]
@@ -59,6 +59,7 @@ objc2-ui-kit = "0.3"
 ruvo-engine.workspace = true
 ruvo-js-jsc.workspace = true
 ruvo-dev-client = { workspace = true, optional = true }
+base64 = { version = "0.22", optional = true }
 ruvo-render-cpu.workspace = true
 ruvo-render-apple.workspace = true
 ruvo-notifications-apple = { workspace = true, optional = true }

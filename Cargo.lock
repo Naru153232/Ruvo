@@ -4415,6 +4415,7 @@ dependencies = [
 name = "ruvo-shell-ios"
 version = "0.1.20"
 dependencies = [
+ "base64 0.22.1",
  "block2 0.6.2",
  "dispatch2",
  "objc2 0.6.5",
