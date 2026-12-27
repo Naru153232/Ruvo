@@ -177,6 +177,9 @@ final class Native {
 	/** 重ねた部品の、文字の値が変わったことを伝える。 */
 	static native void controlText(long id, long node, String text);
 
+	/** 重ねた部品が、文字の入力を受け始めたか、受け終えたことを伝える。 */
+	static native void controlFocus(long id, long node, boolean focused);
+
 	/** 警告かメニューへの答えを伝える。選ばずに閉じたら button は -1。 */
 	static native void dialogAnswer(long id, long dialog, int button, String text);
 

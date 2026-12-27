@@ -721,6 +721,11 @@ impl Host {
 		self.engine.control_event(node, event);
 	}
 
+	/// 重ねた部品が、文字の入力を受け始めたか、受け終えたことを Engine に伝える。
+	pub fn control_focus(&mut self, node: u64, focused: bool) {
+		self.engine.control_focus(node, focused);
+	}
+
 	/// 画面の代わりに表示する説明を返す。
 	pub fn status(&self) -> Option<&str> {
 		self.status.as_deref()

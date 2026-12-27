@@ -197,6 +197,10 @@ simple_entries! {
 			_ => ControlEvent::End,
 		})
 	};
+	/// 重ねた部品が、文字の入力を受け始めたか、受け終えた。
+	fn control_focus(node: jlong, focused: jboolean) |host| {
+		host.control_focus(node as u64, focused)
+	};
 	/// 描いて表示する。
 	fn draw() |host| host.draw();
 	/// メモリの不足を伝える。

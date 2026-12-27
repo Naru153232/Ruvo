@@ -97,6 +97,11 @@ final class Keyboard {
 			hints = output[Native.OUT_INPUT_HINTS];
 		}
 
+		if (changed && isEditing() && !view.isFocused()) {
+			// アプリが Ruvo の欄を選んだときに、OS の部品がまだ入力先になっていることがある。
+			view.requestFocus();
+		}
+
 		if (changed || (flags & Native.RESTART_INPUT) != 0) {
 			manager.restartInput(view);
 		} else if ((flags & Native.SELECTION) != 0) {
@@ -105,7 +110,8 @@ final class Keyboard {
 			manager.updateSelection(view, output[i], output[i + 1], output[i + 2], output[i + 3]);
 		}
 
-		if (changed && !isEditing()) {
+		// OS の部品が編集を始めたために終わったときは、その部品が開いたキーボードを閉じない。
+		if (changed && !isEditing() && !view.isControlTyping()) {
 			manager.hideSoftInputFromWindow(view.getWindowToken(), 0);
 		} else if (isEditing() && (changed || (flags & Native.SHOW_KEYBOARD) != 0)) {
 			manager.showSoftInput(view, 0);
@@ -117,6 +123,13 @@ final class Keyboard {
 			autofill.enter(field, hints & 0xff, inputType());
 		} else if ((flags & (Native.RESTART_INPUT | Native.SELECTION)) != 0) {
 			autofill.changed();
+		}
+	}
+
+	/** OS の部品の編集が終わった後に、編集中の欄がなければキーボードを閉じる。 */
+	void leave() {
+		if (!isEditing()) {
+			manager.hideSoftInputFromWindow(view.getWindowToken(), 0);
 		}
 	}
 

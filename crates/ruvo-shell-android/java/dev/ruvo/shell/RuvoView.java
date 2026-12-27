@@ -1224,6 +1224,29 @@ final class RuvoView extends SurfaceView
 		}
 	}
 
+	/**
+	 * OS の部品が文字の入力を受け始めたか、受け終えたことを Rust 側に渡し、その間に出た依頼を反映する。
+	 *
+	 * 入力先が描画面に戻り、続けて編集する欄もなければ、残ったキーボードを閉じる。
+	 */
+	void controlFocused(long node, boolean focused) {
+		if (finished) {
+			return;
+		}
+
+		Native.controlFocus(host, node, focused);
+		flush();
+
+		if (!focused && isFocused()) {
+			keyboard.leave();
+		}
+	}
+
+	/** OS の部品が文字の入力を受けているかを返す。 */
+	boolean isControlTyping() {
+		return controls.isTyping();
+	}
+
 	/** 再生の変化を Rust 側に渡し、その間に出た依頼を反映する。 */
 	void mediaEvent(long id, int kind, double value, int width, int height) {
 		if (finished) {

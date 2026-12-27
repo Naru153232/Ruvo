@@ -19,8 +19,10 @@ import android.content.res.TypedArray;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
@@ -29,6 +31,7 @@ import android.widget.Switch;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -247,6 +250,12 @@ final class SystemControls {
 	private boolean dark;
 	/** 描いた後に反映する一覧。 */
 	private String waiting;
+	/** 文字の入力を受けていると Engine に伝えた部品。なければ null。 */
+	private Long typing;
+	/** 入力先が変わったら確かめる。この通知は配置や Engine の処理の途中にも届くので、後で行う。 */
+	private final ViewTreeObserver.OnGlobalFocusChangeListener focus =
+			(old, latest) -> checkLater();
+	private final Runnable check = this::checkTyping;
 
 	SystemControls(RuvoView view) {
 		this.view = view;
@@ -342,6 +351,7 @@ final class SystemControls {
 					View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 			parent.addView(layer, parent.indexOfChild(view) + 1, new FrameLayout.LayoutParams(
 					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			layer.getViewTreeObserver().addOnGlobalFocusChangeListener(focus);
 		}
 
 		for (int at = 0; at < items.length(); at++) {
@@ -405,6 +415,56 @@ final class SystemControls {
 
 		if (focused) {
 			view.requestFocus();
+			checkLater();
+		}
+	}
+
+	/** 文字の入力を受けている部品の番号。なければ null。 */
+	private Long typingNode() {
+		View focused = layer == null ? null : layer.findFocus();
+
+		if (!(focused instanceof EditText)) {
+			return null;
+		}
+
+		for (Entry entry : entries.values()) {
+			if (entry.clip.hasFocus()) {
+				return entry.node;
+			}
+		}
+
+		return null;
+	}
+
+	/** 部品が文字の入力を受けているかを返す。 */
+	boolean isTyping() {
+		return typingNode() != null;
+	}
+
+	/** 入力先が落ち着いた後に、一度だけ確かめる。 */
+	private void checkLater() {
+		view.removeCallbacks(check);
+		view.post(check);
+	}
+
+	/** 文字の入力を受ける部品が、前に伝えたときから変わっていれば伝える。 */
+	private void checkTyping() {
+		Long latest = typingNode();
+		Long last = typing;
+
+		if (Objects.equals(last, latest)) {
+			return;
+		}
+
+		// 伝えている間にも入力先が変わることがあるので、先に覚える。
+		typing = latest;
+
+		if (latest != null) {
+			view.controlFocused(latest, true);
+		}
+
+		if (last != null) {
+			view.controlFocused(last, false);
 		}
 	}
 
@@ -452,12 +512,23 @@ final class SystemControls {
 
 	/** すべて外す。 */
 	void close() {
+		boolean typed = isTyping();
+
 		entries.clear();
+
+		if (layer != null) {
+			layer.getViewTreeObserver().removeOnGlobalFocusChangeListener(focus);
+		}
 
 		if (layer != null && layer.getParent() instanceof ViewGroup) {
 			((ViewGroup) layer.getParent()).removeView(layer);
 		}
 
 		layer = null;
+
+		if (typed) {
+			view.requestFocus();
+			checkLater();
+		}
 	}
 }
