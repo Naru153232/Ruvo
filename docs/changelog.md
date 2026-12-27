@@ -11,6 +11,7 @@
 - 設定に [`allowHttp: true`](use/network.md#http-で通信する) を書くと、`http://` と `ws://` で通信できるようにしました。LAN の機器や手元のサーバーにつなぐときに使います。Node.js の `http` は、宛先の形式を省くと `https://` ではなく `http://` につなぎます。
 - `Switch`、`Slider`、`Progress`、`Spinner`、`Checkbox`、`Radio`、`SegmentedControl`、`Stepper`、`PageControl` を、OS に部品がある iOS、macOS、Android ではその部品で表示するようにしました。`native={false}` でこれまでの表示になります。Ruvo が描く部品にも動きを付け、`Spinner` は回る輪にしました。実機では未確認です。
 - OS の表示を使う [Alert、ActionSheet、promptDialog](use/feedback.md)、[MenuButton](use/context-menu.md) を追加し、`ContextMenu`、`Select`、`DatePicker`、`TimePicker` も OS のメニューと選択画面を開くようにしました。実機では未確認です。
+- 画面の構造の部品として [Label、Link、ShareLink](use/label.md)、[FormSection、LabeledContent、GroupBox](use/form-section.md)、[Toolbar、ControlGroup、EmptyState](use/toolbar.md)、[TreeView](use/tree-view.md)、[DataTable](use/data-table.md)、[SplitView](use/split-view.md)、[ViewThatFits と TimelineView](use/view-that-fits.md)、[ReorderableList](use/reorderable-list.md)、[Chart](use/chart.md) を追加しました。Web の画面で確認し、実機では未確認です。
 - [BottomSheet](use/bottom-sheet.md)、[SwipeActions](use/swipe-actions.md)、[Popover と Tooltip](use/popover.md)、[Pager](use/pager.md)、[Avatar、Badge、Chip、Card、Accordion、FloatingButton、SearchBar](use/display.md) を追加しました。
 - [ウィジェット](use/widgets.md)を、`src/index.ts` の `registerWidget()` で登録する形にしました。渡す部品から `<WidgetElement>` を必要な数だけ返し、名前と大きさを要素ごとに書きます。部品は画面と別に動き続け、`useState` と `useEffect` も使えます。0.1.18 の `<Widget>` はなくなったので、`<WidgetElement>` に替えて登録する部品へ移してください。
 - ウィジェットの更新の遅れを減らしました。16 個ほどを超えて同時に変わると一部が次の操作まで更新されない問題を直し、Android では保存を待たずに表示し、iOS と macOS ではアプリを離れるときにも描き直しを頼みます。

@@ -2036,3 +2036,564 @@ textarea:focus {
 	border-top: 1px solid rgba(127, 127, 127, 0.35);
 	font-size: 0.9em;
 }
+
+/*
+ * 画面の構造の部品(packages/ruvo/src/components の label.ts、form-section.ts、toolbar.ts など)が
+ * 付けるクラス。面の色は透ける灰色にして、明るい配色と暗い配色のどちらの文字色でも読めるようにする。
+ */
+.ruvo-label,
+.ruvo-link {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+}
+
+.ruvo-label-icon {
+	flex-shrink: 0;
+}
+
+.ruvo-link {
+	align-self: flex-start;
+	color: #2563eb;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.ruvo-link:disabled {
+	cursor: not-allowed;
+}
+
+.ruvo-section {
+	align-self: stretch;
+	gap: 6px;
+}
+
+.ruvo-section-title,
+.ruvo-section-footer {
+	padding: 0 16px;
+	font-size: 13px;
+	opacity: 0.65;
+}
+
+.ruvo-section-surface {
+	overflow: hidden;
+	border-radius: 12px;
+	background-color: rgba(118, 118, 128, 0.11);
+}
+
+.ruvo-section-row {
+	justify-content: center;
+	min-height: 44px;
+	padding: 8px 16px;
+}
+
+.ruvo-section-row + .ruvo-section-row {
+	border-top: 1px solid rgba(118, 118, 128, 0.24);
+}
+
+.ruvo-labeled {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.ruvo-labeled-label {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.ruvo-labeled-value {
+	flex-direction: row;
+	flex: 0 1 auto;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	min-width: 0;
+	text-align: right;
+}
+
+.ruvo-labeled-value > text {
+	opacity: 0.65;
+}
+
+.ruvo-group-box {
+	align-self: stretch;
+	gap: 8px;
+	padding: 12px;
+	border: 1px solid rgba(118, 118, 128, 0.35);
+	border-radius: 10px;
+}
+
+.ruvo-group-box-title {
+	font-weight: 600;
+}
+
+/* Toolbar は親の高さを使い、間の中身だけを伸ばす。 */
+.ruvo-toolbar {
+	align-self: stretch;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.ruvo-toolbar-content {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.ruvo-toolbar-top,
+.ruvo-toolbar-bottom {
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 8px;
+	min-height: 48px;
+	padding: 4px 8px;
+}
+
+.ruvo-toolbar-top {
+	border-bottom: 1px solid rgba(118, 118, 128, 0.3);
+}
+
+.ruvo-toolbar-bottom {
+	justify-content: space-around;
+	border-top: 1px solid rgba(118, 118, 128, 0.3);
+}
+
+/* 左右を同じ幅から伸ばして、見出しを中央に置く。 */
+.ruvo-toolbar-leading,
+.ruvo-toolbar-trailing {
+	flex-direction: row;
+	flex: 1 1 0;
+	align-items: center;
+	gap: 8px;
+}
+
+.ruvo-toolbar-trailing {
+	justify-content: flex-end;
+}
+
+.ruvo-toolbar-title {
+	flex: 0 1 auto;
+	align-items: center;
+	min-width: 0;
+}
+
+.ruvo-toolbar-heading {
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.ruvo-control-group {
+	flex-direction: row;
+	align-self: flex-start;
+	overflow: hidden;
+	gap: 1px;
+	border-radius: 8px;
+	background-color: rgba(118, 118, 128, 0.35);
+}
+
+.ruvo-control-group > button {
+	border-radius: 0;
+}
+
+.ruvo-control-group-vertical {
+	flex-direction: column;
+}
+
+.ruvo-empty {
+	align-self: stretch;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 32px 24px;
+	text-align: center;
+}
+
+.ruvo-empty-icon {
+	font-size: 44px;
+	opacity: 0.6;
+}
+
+.ruvo-empty-title {
+	font-size: 20px;
+	font-weight: 600;
+}
+
+.ruvo-empty-description {
+	max-width: 420px;
+	opacity: 0.65;
+}
+
+.ruvo-empty-actions {
+	flex-direction: row;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.ruvo-tree {
+	align-self: stretch;
+}
+
+.ruvo-tree-row {
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	padding-right: 8px;
+	border-radius: 8px;
+	cursor: pointer;
+	user-select: none;
+}
+
+.ruvo-tree-toggle {
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 32px;
+}
+
+.ruvo-tree-mark {
+	box-sizing: border-box;
+	width: 8px;
+	height: 8px;
+	border-right: 2px solid #8e8e93;
+	border-bottom: 2px solid #8e8e93;
+	transform: rotate(-45deg);
+	transition: transform 0.15s ease-out;
+}
+
+.ruvo-tree-mark.ruvo-checked {
+	transform: rotate(45deg);
+}
+
+.ruvo-tree-icon {
+	flex-shrink: 0;
+}
+
+.ruvo-tree-label {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.ruvo-tree-row.ruvo-checked,
+.ruvo-table-row.ruvo-checked {
+	background-color: rgba(37, 99, 235, 0.18);
+}
+
+.ruvo-tree-row:focus-visible,
+.ruvo-table-row:focus-visible,
+.ruvo-table-sortable:focus-visible,
+.ruvo-link:focus-visible,
+.ruvo-split-handle:focus-visible,
+.ruvo-reorder-grip:focus-visible,
+.ruvo-chart-plot:focus-visible {
+	outline: 2px solid #3b82f6;
+}
+
+.ruvo-table {
+	align-self: stretch;
+	min-width: 0;
+}
+
+.ruvo-table-scroll {
+	flex-shrink: 0;
+}
+
+.ruvo-table-content {
+	flex: 1 0 auto;
+}
+
+.ruvo-table-head,
+.ruvo-table-row {
+	flex-direction: row;
+	flex-shrink: 0;
+	border-bottom: 1px solid rgba(118, 118, 128, 0.24);
+}
+
+.ruvo-table-head {
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.ruvo-table-row {
+	user-select: none;
+}
+
+.ruvo-table-cell {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	overflow: hidden;
+	min-width: 0;
+	min-height: 40px;
+	padding: 0 10px;
+}
+
+.ruvo-table-sortable {
+	cursor: pointer;
+}
+
+/* 並べ替えの向きの山形。並べ替えていない列では場所だけを空ける。 */
+.ruvo-table-mark {
+	box-sizing: border-box;
+	flex-shrink: 0;
+	width: 7px;
+	height: 7px;
+}
+
+.ruvo-table-ascending {
+	margin-top: 3px;
+	border-top: 2px solid #8e8e93;
+	border-left: 2px solid #8e8e93;
+	transform: rotate(45deg);
+}
+
+.ruvo-table-descending {
+	margin-bottom: 3px;
+	border-right: 2px solid #8e8e93;
+	border-bottom: 2px solid #8e8e93;
+	transform: rotate(45deg);
+}
+
+.ruvo-split {
+	flex-direction: row;
+	align-self: stretch;
+	flex: 1 1 auto;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+}
+
+.ruvo-split-narrow {
+	flex-direction: column;
+}
+
+.ruvo-split-pane {
+	overflow: auto;
+	min-width: 0;
+	min-height: 0;
+}
+
+.ruvo-split-line {
+	flex-shrink: 0;
+	align-self: stretch;
+	width: 1px;
+	background-color: rgba(118, 118, 128, 0.35);
+}
+
+/* 線は細く、引ける範囲は広くする。 */
+.ruvo-split-handle {
+	flex-direction: row;
+	flex-shrink: 0;
+	align-self: stretch;
+	justify-content: center;
+	width: 9px;
+	cursor: col-resize;
+}
+
+.ruvo-split-bar {
+	flex-direction: row;
+	flex-shrink: 0;
+	border-bottom: 1px solid rgba(118, 118, 128, 0.3);
+}
+
+.ruvo-split-back {
+	color: #2563eb;
+	background-color: transparent;
+}
+
+.ruvo-fits {
+	align-self: stretch;
+	overflow: hidden;
+	min-width: 0;
+}
+
+.ruvo-fits-horizontal {
+	flex-direction: row;
+}
+
+.ruvo-fits-item {
+	flex-shrink: 0;
+	align-self: flex-start;
+}
+
+.ruvo-fits-last {
+	flex-shrink: 1;
+	min-width: 0;
+	min-height: 0;
+}
+
+.ruvo-reorder {
+	align-self: stretch;
+}
+
+.ruvo-reorder-row {
+	position: relative;
+	flex-shrink: 0;
+	border-bottom: 1px solid rgba(118, 118, 128, 0.24);
+	user-select: none;
+	transition: transform 0.15s ease-out;
+}
+
+/* 持ち上げた行は指に遅れず、ほかの行より手前に出す。 */
+.ruvo-reorder-lifted {
+	z-index: 1;
+	background-color: rgba(118, 118, 128, 0.22);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+	transition: none;
+}
+
+.ruvo-reorder-body {
+	flex-direction: row;
+	align-items: center;
+}
+
+.ruvo-reorder-content {
+	flex: 1 1 0;
+	justify-content: center;
+	min-width: 0;
+	min-height: 44px;
+	padding: 4px 8px;
+}
+
+.ruvo-reorder-grip {
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	width: 44px;
+	height: 44px;
+	cursor: grab;
+}
+
+.ruvo-reorder-line {
+	width: 16px;
+	height: 2px;
+	border-radius: 1px;
+	background-color: #8e8e93;
+}
+
+.ruvo-chart {
+	align-self: stretch;
+	min-width: 0;
+	gap: 8px;
+}
+
+.ruvo-chart-readout {
+	min-height: 20px;
+	font-size: 13px;
+}
+
+.ruvo-chart-plot {
+	position: relative;
+	user-select: none;
+}
+
+.ruvo-chart-grid,
+.ruvo-chart-layer {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+
+.ruvo-chart-empty {
+	margin: auto;
+	opacity: 0.65;
+}
+
+.ruvo-chart-legend {
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	font-size: 13px;
+}
+
+.ruvo-chart-key {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+}
+
+.ruvo-chart-swatch {
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	background-color: currentColor;
+}
+
+/* 系列の色。隣どうしを色覚の違いでも見分けやすい順に並べる。 */
+.ruvo-chart-c1 {
+	color: #257de0;
+}
+
+.ruvo-chart-c2 {
+	color: #f47230;
+}
+
+.ruvo-chart-c3 {
+	color: #00b894;
+}
+
+.ruvo-chart-c4 {
+	color: #f2a600;
+}
+
+.ruvo-chart-c5 {
+	color: #ee7fac;
+}
+
+.ruvo-chart-c6 {
+	color: #008a17;
+}
+
+.ruvo-chart-c7 {
+	color: #6a4ce2;
+}
+
+.ruvo-chart-c8 {
+	color: #ec4647;
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-link,
+	.ruvo-split-back {
+		color: #60a5fa;
+	}
+
+	.ruvo-chart-c1 {
+		color: #338ced;
+	}
+
+	.ruvo-chart-c2 {
+		color: #e76624;
+	}
+
+	.ruvo-chart-c3 {
+		color: #00a888;
+	}
+
+	.ruvo-chart-c4 {
+		color: #d28e05;
+	}
+
+	.ruvo-chart-c5 {
+		color: #e24d8b;
+	}
+
+	.ruvo-chart-c6 {
+		color: #0aac23;
+	}
+
+	.ruvo-chart-c7 {
+		color: #9887ef;
+	}
+
+	.ruvo-chart-c8 {
+		color: #eb6263;
+	}
+}
