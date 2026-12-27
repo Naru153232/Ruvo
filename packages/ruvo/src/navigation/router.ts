@@ -4,7 +4,8 @@ import { onAppEvent } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, KeyEvent, VNode } from "ruvo/jsx-runtime";
 import { untracked } from "ruvo/reactive";
-import { state, useEffect, useLayoutEffect, useState } from "ruvo/state";
+import { state, useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
+import { clock } from "ruvo/timer";
 import { runtime } from "ruvo/runtime";
 import type { State } from "ruvo/runtime";
 import { connectHistory, initialPage } from "ruvo/history";
@@ -16,10 +17,10 @@ import type { Action, Entry, Navigation, NavigationSnapshot } from "ruvo/navigat
 import { forgetHistory, keepHistory } from "ruvo/restore";
 import type { Keeper } from "ruvo/restore";
 import { definitions, formatPath, linkPath, match } from "ruvo/routes";
-import type { ArgumentsFor, Definition, Match, Path } from "ruvo/routes";
+import type { ArgumentsFor, Definition, Match, Path, ScreenAnimation } from "ruvo/routes";
 
 export { Screen } from "ruvo/routes";
-export type { Route, RouteParams } from "ruvo/routes";
+export type { Route, RouteParams, ScreenAnimation } from "ruvo/routes";
 export type { NavigationSnapshot } from "ruvo/navigation";
 
 export type RouterProps = {
@@ -27,7 +28,9 @@ export type RouterProps = {
 	initialPath?: string;
 	history?: boolean;
 	linkPrefixes?: readonly string[];
-	animation?: string;
+	animation?: ScreenAnimation;
+	/** 画面の出入りにかける時間(ミリ秒)。`Screen` の指定が優先する。 */
+	animationDuration?: number;
 	className?: string;
 	onChange?: (snapshot: NavigationSnapshot) => void;
 };
@@ -294,27 +297,78 @@ function showLink(owner: Session, path: string): void {
 	}
 }
 
-/** 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。 */
+/** default.css に出入りの動きがある名前。 */
+const PRESETS = new Set([
+	"fade", "fade_from_bottom", "slide_from_right", "slide_from_left",
+	"slide_from_top", "slide_from_bottom", "zoom",
+]);
+
+/** 画面に使う動きの指定。`Screen` の指定が `Router` より優先する。 */
+function motionOf(route: Match, props: RouterProps): { name: string; duration?: number } {
+	const { definition } = route;
+
+	return {
+		name: definition.animation ?? props.animation ?? "default",
+		duration: definition.animationDuration ?? props.animationDuration,
+	};
+}
+
+/** 新しく積んだ画面に付けるクラス。CSS の指定は、既定のクラスの上から style で重ねる。 */
+function enterClass(name: string): string {
+	if (name === "none") {
+		return "";
+	}
+
+	return PRESETS.has(name) ? `ruvo-screen-${name}` : "ruvo-screen-push";
+}
+
+/**
+ * 戻るときに、取り除く画面を残して見せる時間(ミリ秒)。0 ならすぐに消す。
+ * アプリの CSS の指定は逆向きの動きが分からないので、残さない。
+ */
+function exitTime(item: Entry, route: Match, props: RouterProps): number {
+	const { name, duration } = motionOf(route, props);
+
+	if (name === "default") {
+		// default.css の長さと合わせる。
+		return duration ?? (item.modal ? 300 : 250);
+	}
+
+	return PRESETS.has(name) ? duration ?? 250 : 0;
+}
+
+/**
+ * 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。
+ * `leaving` は戻る途中の画面で、操作と読み上げを受けずに手前で消えていく。
+ */
 function screen(
-	item: Entry, route: Match, visible: boolean, canGoBack: boolean, animation?: string,
-	motion?: string,
+	item: Entry, route: Match, visible: boolean, canGoBack: boolean, props: RouterProps,
+	motion: string, leaving = false,
 ): VNode {
 	const { definition, path, params, query } = route;
-	const enter = definition.animation ?? animation;
+	const { name, duration } = motionOf(route, props);
+	const custom = name !== "default" && name !== "none" && !PRESETS.has(name);
 	const child = jsx(definition.component, {
 		path, pattern: definition.pattern, params, query, active: visible,
 	});
+	const classes = [
+		"ruvo-screen",
+		item.modal ? "ruvo-modal" : "",
+		motion,
+		leaving ? "ruvo-leaving" : "",
+	];
 
 	return jsx("view", {
-		className: ["ruvo-screen", item.modal ? "ruvo-modal" : "", motion ?? ""].filter(Boolean).join(" "),
+		className: classes.filter(Boolean).join(" "),
 		"aria-hidden": visible ? undefined : true,
 		// 戻れる画面だけをホストに知らせる。操作中の遷移は画面のノード番号で区別する。
 		ruvoBack: visible && canGoBack ? true : undefined,
 		style: {
-			display: visible ? "flex" : "none",
+			display: visible || leaving ? "flex" : "none",
 			width: "100%",
 			height: "100%",
-			animation: visible ? enter : undefined,
+			animation: visible && custom ? name : undefined,
+			animationDuration: duration !== undefined && (motion || custom) ? `${duration}ms` : undefined,
 		},
 		children: child,
 	}, item.key);
@@ -408,29 +462,82 @@ export function Router(props: RouterProps): VNode {
 		props.onChange?.(snapshot(current));
 	}, [current]);
 	const shown = top(current);
-	// 画面ごとの移り変わり。新しく積んだ画面は横か下から、前の画面に戻るときは薄く現れる。
+	// 画面ごとの移り変わり。新しく積んだ画面は指定の動きで、前の画面に戻るときは薄く現れる。
 	const [motions] = useState(() => new Map<number, string>());
 	const isFirst = motions.size === 0;
+	const last = useRef(shown);
+	const gone = useRef<Entry | null>(null);
+	const [, setFinished] = useState(0);
+
+	if (last.current.key !== shown.key) {
+		const before = last.current;
+		const route = match(routes, before.path);
+		const removed = !current.tabs.some((tab) => tab.stack.some((item) => item.key === before.key));
+		// 表示したことがある画面に移り、直前の画面が消えたときだけ「戻る」と扱う。
+		const isBack = valid && removed && motions.has(shown.key);
+
+		gone.current = isBack && route && exitTime(before, route, props) > 0 ? before : null;
+
+		if (isBack && route && motionOf(route, props).name === "none") {
+			motions.set(shown.key, "");
+		}
+
+		last.current = shown;
+	}
+
+	const leaving = gone.current;
+	const leavingRoute = leaving ? match(routes, leaving.path) : undefined;
+
+	useEffect(() => {
+		if (!leaving || !leavingRoute) {
+			return;
+		}
+
+		const timer = clock.setTimeout(() => {
+			gone.current = null;
+			setFinished((count) => count + 1);
+		}, exitTime(leaving, leavingRoute, props));
+
+		return () => clock.clearTimeout(timer);
+	}, [leaving?.key]);
+
 	const children = current.tabs.flatMap((tab) => tab.stack.map((item) => {
 		const route = required(routes, item.path);
+		const { name } = motionOf(route, props);
+		const reveal = name === "none" ? "" : "ruvo-screen-reveal";
 
 		let motion = motions.get(item.key);
 
 		if (motion === undefined) {
-			motion = isFirst ? "" : tab.stack.length > 1 ? "ruvo-screen-push" : "ruvo-screen-reveal";
+			const pushed = tab.stack.length > 1;
+
+			motion = isFirst ? "" : pushed ? enterClass(name) : reveal;
 		} else if (item !== shown) {
 			// 一度隠れた画面が再び現れるときは、戻る動きにする。
-			motion = "ruvo-screen-reveal";
+			motion = reveal;
 		}
 
 		motions.set(item.key, motion);
 
-		return screen(item, route, item === shown, tab.stack.length > 1, props.animation, motion);
+		return screen(item, route, item === shown, tab.stack.length > 1, props, motion);
 	}));
+
+	if (leaving && leavingRoute) {
+		// 末尾に置いて、戻り先の画面より手前に描く。
+		const motion = enterClass(motionOf(leavingRoute, props).name);
+
+		children.push(screen(leaving, leavingRoute, false, false, props, motion, true));
+	}
 
 	return jsx("view", {
 		className: props.className ?? "ruvo-router",
-		style: { width: "100%", height: "100%" },
+		style: {
+			width: "100%",
+			height: "100%",
+			// 画面が外へ出る間だけ、はみ出しを隠して重ねる基準にする。
+			position: leaving ? "relative" : undefined,
+			overflow: leaving ? "hidden" : undefined,
+		},
 		children,
 	});
 }

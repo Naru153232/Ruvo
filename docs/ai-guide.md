@@ -182,7 +182,7 @@ export default function App() {
 
 | 読み込み先 | 内容 |
 |---|---|
-| `ruvo/router` | `Router` `Screen` `router`（画面の移動） |
+| `ruvo/router` | `Router` `Screen` `router`（画面の移動。`Screen` の `animation` は `default` `none` `fade` `fade_from_bottom` `slide_from_right` `slide_from_left` `slide_from_top` `slide_from_bottom` `zoom`、時間は `animationDuration`） |
 | `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う |
 | `ruvo` | `SymbolView` `isSymbolAvailable` (iOS と macOS の SF Symbols。ほかは `fallback`) |
 | `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `renderTab` `renderBar`) |
