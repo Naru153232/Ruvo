@@ -26,6 +26,7 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 		"menu" => DialogKind::Menu,
 		"date" => DialogKind::Date,
 		"time" => DialogKind::Time,
+		"color" => DialogKind::Color,
 		_ => return None,
 	};
 

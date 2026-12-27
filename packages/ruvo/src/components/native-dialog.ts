@@ -2,7 +2,7 @@
 import { onAppEvent } from "ruvo/app";
 import { host } from "ruvo/operation";
 
-export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time";
+export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time" | "color";
 
 export type DialogButton = {
 	label: string;
@@ -19,6 +19,7 @@ export type DialogRequest = {
 	message?: string;
 	buttons: readonly DialogButton[];
 	cancelable?: boolean;
+	/** 警告の入力欄。`"color"` では、`value` が最初の色 (`#rrggbbaa`)。 */
 	input?: DialogInput;
 	/** メニューを出す位置。 */
 	at?: readonly [number, number];
@@ -26,7 +27,7 @@ export type DialogRequest = {
 	moment?: { value: string; min?: string; max?: string; step?: number };
 };
 
-/** 押したボタンの番号と、入力した文字か選んだ日付か時刻。選ばずに閉じたら `button` は null。 */
+/** 押したボタンの番号と、入力した文字か、選んだ日付、時刻、色。選ばずに閉じたら `button` は null。 */
 export type DialogAnswer = { button: number | null; text: string };
 
 const answers = new Map<number, (answer: DialogAnswer) => void>();

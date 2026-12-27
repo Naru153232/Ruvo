@@ -97,3 +97,25 @@ fn a_rejected_change_is_sent_back() {
 	app.engine.frame();
 	assert_eq!(app.record.borrow().overlay_updates, before + 1);
 }
+
+/// 日付や入力欄の部品には、文字の値と見せ方を渡す。
+#[test]
+fn a_text_control_carries_its_text() {
+	let ops = SWITCH.replace(
+		"{\"kind\":\"switch\",\"value\":1,\"tint\":\"#ff0000\"}",
+		"{\"kind\":\"date\",\"variant\":\"graphical\",\"text\":\"2026-12-27\",\"min\":\"2026-01-01\"}",
+	);
+	let app = App::with_ops(&ops, "");
+	let OverlayContent::Control(control) = first(&app).content else {
+		panic!("操作部品ではない");
+	};
+
+	assert_eq!(control.kind, ControlKind::Date);
+	assert_eq!(control.variant, "graphical");
+	assert_eq!(control.text, "2026-12-27");
+	assert_eq!(
+		(control.min.as_str(), control.max.as_str()),
+		("2026-01-01", "")
+	);
+	assert_eq!(control.step, 1);
+}
