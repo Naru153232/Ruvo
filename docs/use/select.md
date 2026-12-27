@@ -156,13 +156,13 @@ const time = state("09:00");
 
 ## OS の表示
 
-| 部品 | iOS | macOS | Android | Windows、Linux、Web |
-|---|---|---|---|---|
-| `Select` | `UIMenu`(iOS 17.4 以降) | `NSMenu` | `PopupMenu` | Ruvo が描く |
-| `DatePicker` | `UIDatePicker` の暦 | `NSDatePicker` の暦 | `DatePickerDialog` | 年、月、日の一覧 |
-| `TimePicker` | `UIDatePicker` の回す輪 | `NSDatePicker` | `TimePickerDialog` | 時、分の一覧 |
+| 部品 | iOS | macOS | Android | Windows | Linux、Web |
+|---|---|---|---|---|---|
+| `Select` | `UIMenu`(iOS 17.4 以降) | `NSMenu` | `PopupMenu` | ポップアップ メニュー | Ruvo が描く |
+| `DatePicker` | `UIDatePicker` の暦 | `NSDatePicker` の暦 | `DatePickerDialog` | `SysMonthCal32` の暦 | 年、月、日の一覧 |
+| `TimePicker` | `UIDatePicker` の回す輪 | `NSDatePicker` | `TimePickerDialog` | `SysDateTimePick32` | 時、分の一覧 |
 
-OS の選択画面では、欄は一つになり、決めるボタンを押すと `onChange` を呼びます。`minuteStep` は iOS と Android で使えます。Android で 1 以外を指定すると、時計の画面ではなく、回して選ぶ画面になります。macOS で 1 以外を指定すると Ruvo が描きます。実機では未確認です。
+OS の選択画面では、欄は一つになり、決めるボタンを押すと `onChange` を呼びます。`minuteStep` は iOS と Android で使えます。Android で 1 以外を指定すると、時計の画面ではなく、回して選ぶ画面になります。macOS と Windows で 1 以外を指定すると Ruvo が描きます。実機では未確認です。
 
 ## 動き
 

@@ -20,4 +20,4 @@ Engine の組み立て、キーの繰り返し、編集のショートカット�
 
 ## 制約と見直す条件
 
-Windows の環境がないため、ビルドも画面の確認もしていません。名前と型は `windows` 0.62.2 のソースと照らし合わせただけです。日本語入力は IMM32 を直接扱います。読み上げは Linux と同じ AccessKit の木を ruvo-desktop で作り、accesskit_windows で UI Automation に渡します。UI Automation の要素を自作しないのは、COM の要素と出来事の通知を保守する量が大きいためです。GDI への転送が律速になる場合は、DXGI のスワップチェーンに切り替えます。
+Windows の環境がないため、mingw でビルドし、Wine で起動と操作を確かめた範囲です。操作部品とダイアログは [033](native-controls.md) のとおり、OS のコモン コントロールを重ねます。日本語入力は IMM32 を直接扱います。読み上げは Linux と同じ AccessKit の木を ruvo-desktop で作り、accesskit_windows で UI Automation に渡します。UI Automation の要素を自作しないのは、COM の要素と出来事の通知を保守する量が大きいためです。GDI への転送が律速になる場合は、DXGI のスワップチェーンに切り替えます。

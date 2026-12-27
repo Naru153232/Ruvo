@@ -98,7 +98,7 @@ import { MenuButton } from "ruvo";
 
 ## 制限
 
-- iOS 17.4 以降、macOS、Android では OS のメニューを開きます。Windows、Linux、Web と古い iOS では Ruvo が描きます。
+- iOS 17.4 以降、macOS、Android、Windows では OS のメニューを開きます。Linux、Web と古い iOS では Ruvo が描きます。
 - iPad に接続したマウスの右クリックは区別しません。長押しで開きます。
 - Ruvo が描くメニューでは、矢印キーで項目を移動できません。Tab を使います。
 

@@ -9,11 +9,17 @@
 
 mod accessibility;
 mod clipboard;
+mod common_controls;
+mod control;
 mod cursor;
+mod dialog;
+mod dialog_color;
+mod dialog_form;
 mod features;
 mod ime;
 mod jumplist;
 mod keyboard;
+mod moment;
 mod os;
 mod paint;
 mod picture;

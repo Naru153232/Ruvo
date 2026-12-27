@@ -126,10 +126,10 @@ export default function App() {
 
 ## OS の部品
 
-| 部品 | iOS | macOS | Android | Windows、Linux、Web |
-|---|---|---|---|---|
-| `SegmentedControl` | `UISegmentedControl` | `NSSegmentedControl` | Ruvo が描く | Ruvo が描く |
-| `Stepper` | `UIStepper` | `NSStepper` | Ruvo が描く | Ruvo が描く |
-| `PageControl` | `UIPageControl` | Ruvo が描く | Ruvo が描く | Ruvo が描く |
+| 部品 | iOS | macOS | Android | Windows | Linux、Web |
+|---|---|---|---|---|---|
+| `SegmentedControl` | `UISegmentedControl` | `NSSegmentedControl` | Ruvo が描く | Ruvo が描く | Ruvo が描く |
+| `Stepper` | `UIStepper` | `NSStepper` | Ruvo が描く | `msctls_updown32` | Ruvo が描く |
+| `PageControl` | `UIPageControl` | Ruvo が描く | Ruvo が描く | Ruvo が描く | Ruvo が描く |
 
 色を指定して OS の部品がその色に対応しないときと、`native={false}` のときは、Ruvo が描きます。実機では未確認です。

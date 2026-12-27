@@ -27,6 +27,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
 use super::accessibility::{Accessibility, WM_ACCESSIBILITY};
+use super::control::WM_CONTROL;
+use super::dialog::WM_DIALOG;
 use super::features::WM_NATIVE;
 use super::pointer::Contact;
 use super::startup::Application;
@@ -94,6 +96,10 @@ pub struct Window {
 	/// 画面に重ねている、アプリの UI 部品。
 	#[cfg(feature = "native")]
 	pub views: RefCell<super::views::Views>,
+	/// 画面に重ねている、OS の操作部品。
+	pub controls: RefCell<super::control::Controls>,
+	/// 開いている OS の表示と、順番を待つ依頼。
+	pub dialogs: RefCell<super::dialog::Dialogs>,
 	/// 音声と動画の再生。Engine を作るときに用意する。
 	#[cfg(feature = "media")]
 	pub media: OnceCell<Rc<super::video::Players>>,
@@ -137,6 +143,8 @@ impl Window {
 			tray: RefCell::default(),
 			#[cfg(feature = "native")]
 			views: RefCell::default(),
+			controls: RefCell::default(),
+			dialogs: RefCell::default(),
 			#[cfg(feature = "media")]
 			media: OnceCell::new(),
 			// SAFETY: 終わりの印のある固定の名前を渡すだけで、OS は番号を返す。
@@ -322,7 +330,7 @@ impl Window {
 	}
 
 	/// OS がメッセージの処理を受け持つ間は、描画をタイマーで進める。
-	fn set_modal(&self, modal: bool) {
+	pub fn set_modal(&self, modal: bool) {
 		self.modal.set(modal);
 
 		if modal {
@@ -356,6 +364,10 @@ impl Window {
 				// キーボードの入力先は、標準の処理が決める。
 				return None;
 			}
+			// 操作部品が一時的に受け取るだけなので、入力先は動いていないものとして扱う。
+			WM_SETFOCUS | WM_KILLFOCUS if self.borrows_focus(HWND(wparam.0 as *mut _)) => {
+				self.commit_composing();
+			}
 			WM_SETFOCUS => {
 				self.focused(true);
 				self.accessibility_focus(true);
@@ -368,6 +380,8 @@ impl Window {
 			WM_GETOBJECT => return self.get_object(wparam, lparam),
 			WM_ACCESSIBILITY => self.perform_accessibility(),
 			WM_NATIVE => self.perform_native(),
+			WM_CONTROL => self.perform_controls(),
+			WM_DIALOG => self.perform_dialogs(),
 			#[cfg(feature = "media")]
 			super::video_notify::WM_MEDIA => self.receive_media(),
 			WM_TRAY => self.tray_message(lparam),

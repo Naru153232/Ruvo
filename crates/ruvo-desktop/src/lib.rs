@@ -50,6 +50,6 @@ pub use media::fit_video;
 #[cfg(feature = "native")]
 pub use native::{ViewHandle, set_wake};
 pub use picture::{MAX_SIDE, Picture, fit};
-pub use platform::{DesktopPlatform, Os, Requests};
+pub use platform::{DesktopPlatform, DialogOp, Os, Requests};
 #[cfg(feature = "development")]
 pub use ruvo_dev_client::LinkEvent;

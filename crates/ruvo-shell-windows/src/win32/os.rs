@@ -4,7 +4,7 @@ use std::ffi::c_void;
 use std::path::PathBuf;
 
 use ruvo_desktop::{Os, Picture};
-use ruvo_platform::DeviceError;
+use ruvo_platform::{ControlSupport, DeviceError, DialogSupport};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Globalization::GetUserDefaultLocaleName;
 use windows::Win32::System::Com::CoTaskMemFree;
@@ -32,6 +32,16 @@ impl Os for Windows {
 	/// Windows だけの機能を使えることを知らせる。
 	fn native_modules(&self) -> &'static [&'static str] {
 		&["windows"]
+	}
+
+	/// コモン コントロールで表示できる種類を返す。
+	fn controls(&self) -> Vec<ControlSupport> {
+		super::control::supported(self.window)
+	}
+
+	/// 警告、一覧、メニュー、日付と時刻の選択を返す。
+	fn dialog_support(&self) -> DialogSupport {
+		super::dialog::support()
 	}
 
 	/// Media Foundation で再生する。

@@ -45,6 +45,13 @@ fn is_context(tree: &Tree, node: &Node) -> bool {
 		|| paint.holds_fixed()
 		|| z_index(tree, node).is_some()
 		|| (paint.hides_back && joins_space(tree, node))
+		|| is_control(node)
+}
+
+/// OS の操作部品にする要素かを返す。中の印やつまみを、部品の外側の段で描かないようにする。
+fn is_control(node: &Node) -> bool {
+	node.element()
+		.is_some_and(|element| element.text("data-control").is_some())
 }
 
 /// 効果のある `z-index` を返す。位置を指定した要素と、flex と grid の子にだけ効く。
