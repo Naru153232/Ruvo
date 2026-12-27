@@ -89,7 +89,7 @@ for feature in android-fold android-input-hints android-screen android-text-sele
 	notifications photos purchases push secure-storage share system events virtual-list \
 	windows-features ai-guide context memo modal-focus native-callbacks native-code \
 	native-view ref remote-image web-element build-cache \
-	npm-package websocket; do
+	npm-package node-globals websocket; do
 	node --experimental-strip-types "scripts/verify-$feature.ts"
 done
 
