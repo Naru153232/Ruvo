@@ -81,6 +81,8 @@ export interface Config {
 	windows?: Overrides & { signing?: { thumbprint?: string } };
 	linux?: Overrides;
 	web?: Overrides & {
+		/** 配布版を置く URL のパス。省略時は `/`。サブフォルダーに置くなら `/app/` のように指定する。 */
+		base?: string;
 		/** 配布版の index.html の言語、説明、テーマの色。 */
 		lang?: string;
 		description?: string;

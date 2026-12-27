@@ -71,6 +71,7 @@ impl Driver for Web {
 			"device.js",
 			"diagnostics.js",
 			"elements.js",
+			"entry-path.js",
 			"fonts.js",
 			"host.css",
 			"images.js",
@@ -247,6 +248,12 @@ fn add_icons(
 
 /// `web` の欄の指定を index.html に書く。
 fn page_settings(mut html: String, page: &crate::config::WebPage) -> String {
+	if let Some(base) = &page.base {
+		let base = crate::package::escape(base);
+
+		html = html.replace("<base href=\"/\" />", &format!("<base href=\"{base}\" />"));
+	}
+
 	if let Some(lang) = &page.lang {
 		let lang = crate::package::escape(lang);
 
