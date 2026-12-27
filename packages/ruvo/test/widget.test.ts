@@ -1,7 +1,7 @@
 /** `registerWidget()` の中身が、画面と別に動き続け、state と effect を保つことを検査する。 */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Component } from "ruvo/jsx-runtime";
+import type { Child, Component } from "ruvo/jsx-runtime";
 import type { Engine } from "ruvo/runtime";
 import { installMockHost } from "./mock-host.ts";
 
@@ -33,18 +33,22 @@ const {
 	createContext, render, state, Text, useContext, useEffect, useState, View,
 } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
-const { registerWidget, Widgets } = await import("ruvo/widgets");
+const { registerWidget, WidgetElement, Widgets } = await import("ruvo/widgets");
 let count = 0;
 
 /** 予約された描画と、完了の通知が終わるまで待つ。 */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+/** ウィジェットの要素を1つ作る。 */
+const widget = (name: string, children: Child) =>
+	jsx(WidgetElement, { name, title: "確認", children }, name);
 
 /** 重ならない名前で登録し、記録を空にする。 */
 function register(content: Component): string {
 	const name = `w-${count++}`;
 
 	sent.length = 0;
-	registerWidget({ name, title: "確認", content });
+	registerWidget(() => widget(name, jsx(content, {})));
 
 	return name;
 }
@@ -164,14 +168,103 @@ test("キーを付けた部品は、並べ替えても state を保つ", async (
 });
 
 test("8 個を超えても、すべてを送る", async () => {
-	for (let index = 0; index < 100; index++) {
-		registerWidget({ name: `m-${index}`, title: "確認", content: () => jsx(Text, { children: index }) });
-	}
+	const names = Array.from({ length: 100 }, (_, index) => `m-${index}`);
 
+	registerWidget(() => names.map((name, index) => widget(name, jsx(Text, { children: index }))));
 	sent.length = 0;
 	await settle();
 	assert.equal(sent.length, 100);
 	assert.deepEqual(sent[99], { name: "m-99", text: "99" });
+});
+
+test("1 つの部品から複数を返し、変わったものだけを送る", async () => {
+	const Unit = createContext("個");
+	const shown = state(true);
+	const log: string[] = [];
+	let add!: () => void;
+
+	/** 囲んだ値と、自分の後片付けを使う。 */
+	function Last() {
+		useEffect(() => () => { log.push("終了"); }, []);
+
+		return jsx(Text, { children: useContext(Unit) });
+	}
+
+	sent.length = 0;
+	registerWidget(() => {
+		const [value, setValue] = useState(0);
+
+		add = () => setValue((before) => before + 1);
+		useEffect(() => { log.push("開始"); setValue(5); }, []);
+
+		return jsx(Unit.Provider, { value: "枚", children: [
+			widget("first", jsx(Text, { children: value })),
+			widget("second", jsx(View, { children: ["計", value > 5 ? "多い" : "少ない"] })),
+			shown.value && widget("third", jsx(Last, {})),
+		] });
+	});
+	await settle();
+	assert.deepEqual(sent.filter(({ name }) => name !== "first"), [
+		{ name: "second", text: "計少ない" }, { name: "third", text: "枚" },
+	]);
+	assert.equal(sent.filter(({ name }) => name === "first").at(-1)!.text, "5");
+
+	sent.length = 0;
+	add();
+	await settle();
+	assert.deepEqual(sent, [{ name: "first", text: "6" }, { name: "second", text: "計多い" }]);
+
+	shown.value = false;
+	await settle();
+	assert.equal(sent.length, 2);
+	assert.deepEqual(log, ["開始", "終了"]);
+});
+
+test("1 つの失敗は、ほかのウィジェットを止めない", async (t) => {
+	const log = t.mock.method(console, "error", () => {});
+	const value = state(0);
+	let cleaned = 0;
+
+	/** 1 のときだけ失敗する。 */
+	function Broken() {
+		const [first] = useState(value.value);
+
+		useEffect(() => () => { cleaned++; }, []);
+
+		if (value.value === 1) {
+			throw new Error("壊れた中身");
+		}
+
+		return jsx(Text, { children: `${first}-${value.value}` });
+	}
+
+	sent.length = 0;
+	registerWidget(() => [
+		widget("broken", jsx(Broken, {})),
+		widget("fine", jsx(Text, { children: value.value })),
+	]);
+	await settle();
+	value.value = 1;
+	await settle();
+	assert.deepEqual(sent.slice(2), [{ name: "fine", text: "1" }]);
+	assert.equal(log.mock.callCount(), 1);
+	value.value = 2;
+	await settle();
+	assert.deepEqual(sent.slice(3), [{ name: "broken", text: "0-2" }, { name: "fine", text: "2" }]);
+	assert.equal(cleaned, 0);
+});
+
+test("置けない所の要素と、重なる名前は知らせる", async (t) => {
+	const log = t.mock.method(console, "error", () => {});
+	const text = jsx(Text, { children: "文字" });
+
+	sent.length = 0;
+	registerWidget(() => text);
+	registerWidget(() => widget("outer", widget("inner", text)));
+	registerWidget(() => [widget("same", text), [widget("same", text)]]);
+	await settle();
+	assert.equal(log.mock.callCount(), 3);
+	assert.deepEqual(sent, [{ name: "same", text: "文字" }]);
 });
 
 test("失敗は記録し、前の中身と effect を残して、直れば送り直す", async (t) => {

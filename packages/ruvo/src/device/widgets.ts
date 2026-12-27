@@ -26,6 +26,8 @@ type Snapshot = {
 	after: Tree;
 	/** 中身が決まった後に行う処理。 */
 	phases: Phases;
+	/** `<WidgetElement>` ごとの名前と中身。置けない所では持たない。 */
+	widgets?: Map<string, string>;
 };
 
 /** 空の記録を作る。`before` を渡すと、同じ場所の部品の state と effect を引き継ぐ。 */
@@ -60,6 +62,11 @@ function append(snapshot: Snapshot, child: Child, scope: Scope | null, place: st
 
 	if ((child.type as unknown) === Fragment) {
 		return append(snapshot, child.props.children, scope, `${place}/f`);
+	}
+
+	if ((child.type as unknown) === WidgetElement) {
+		appendWidget(snapshot, child, scope, place);
+		return [];
 	}
 
 	if (typeof child.type === "function") {
@@ -112,9 +119,51 @@ function appendElement(
 	return id;
 }
 
+/** 1 つのウィジェットを作る。失敗しても、ほかのウィジェットは更新する。 */
+function appendWidget(
+	snapshot: Snapshot, node: VNode, scope: Scope | null, place: string,
+): void {
+	const { name, children } = node.props as unknown as WidgetElementProps;
+	const { widgets } = snapshot;
+
+	if (!widgets) {
+		throw new Error("<WidgetElement> cannot be inside another <WidgetElement>");
+	}
+
+	const here = `${place}/w:${name}`;
+	const inner = createSnapshot(snapshot.before);
+
+	try {
+		if (widgets.has(name)) {
+			throw new Error("The same name is used by another <WidgetElement>");
+		}
+
+		widgets.set(name, encode(inner, children, scope, here));
+	} catch (error) {
+		fail(`Widget ${name}`, error);
+
+		// 失敗した評価は捨て、前の中身と state、effect を残す。
+		for (const [key, mounted] of snapshot.before) {
+			if (key.startsWith(`${here}/`)) {
+				snapshot.after.set(key, mounted);
+			}
+		}
+
+		return;
+	}
+
+	inner.after.forEach((mounted, key) => snapshot.after.set(key, mounted));
+
+	for (const phase of Object.keys(inner.phases) as Array<keyof Phases>) {
+		snapshot.phases[phase].push(...inner.phases[phase]);
+	}
+}
+
 /** 中身を、Engine に渡す文字列にする。 */
-function encode(snapshot: Snapshot, content: Child): string {
-	const roots = append(snapshot, content, null, "");
+function encode(
+	snapshot: Snapshot, content: Child, scope: Scope | null = null, place = "",
+): string {
+	const roots = append(snapshot, content, scope, place);
 
 	if (roots.length !== 1) {
 		throw new DeviceError("invalid");
@@ -161,20 +210,35 @@ export const Widgets = {
 };
 
 /** ビルドのときに OS へ登録するので、`name`、`title`、`size` は固定の文字列で書く。 */
-export type WidgetOptions = {
+export type WidgetElementProps = {
 	/** 英小文字で始まる 40 文字以内の英小文字、数字、ハイフン。公開後は変えない。 */
 	name: string;
 	/** ウィジェットを選ぶ画面に出る名前。60 文字まで。 */
 	title: string;
 	/** 最初の大きさ。既定は `small`。 */
 	size?: "small" | "medium" | "large";
-	/** 表示する部品。一番外側の要素は1つにする。 */
-	content: Component;
+	/** 表示する中身。一番外側の要素は1つにする。 */
+	children?: Child;
+};
+
+/** ホーム画面のウィジェット1つ。`registerWidget()` に渡す部品から、必要な数だけ返す。 */
+export const WidgetElement: Component<WidgetElementProps> = () => {
+	// 登録した部品の中では呼び出さずに読み取る。ここに来るのは画面に置いたときだけ。
+	throw new Error("Use <WidgetElement> in a component passed to registerWidget()");
 };
 
 /** 画面を止めずに、ウィジェットだけの失敗を知らせる。 */
-function report(name: string, error: unknown): void {
-	console.error(`Widget ${name}:`, error);
+function report(source: string, error: unknown): void {
+	console.error(`${source}:`, error);
+}
+
+/** 評価の失敗を扱う。読み込み待ちなら、終わったときに評価し直す。 */
+function fail(source: string, error: unknown): void {
+	if (error instanceof Suspended) {
+		error.wait();
+	} else {
+		report(source, error);
+	}
 }
 
 /** まだ送っていない中身。同じ名前は新しいものだけを残す。 */
@@ -195,7 +259,7 @@ async function sendAll(): Promise<void> {
 		try {
 			await send(name, () => input);
 		} catch (error) {
-			report(name, error);
+			report(`Widget ${name}`, error);
 		}
 	}
 
@@ -215,56 +279,57 @@ function unmount(snapshot: Snapshot): void {
 	}
 }
 
-/** 部品を動かし続け、読んだ state が変わるたびに、違う中身だけを送る。 */
-function start({ name, content }: WidgetOptions): void {
+/** 部品を動かし続け、読んだ state が変わるたびに、中身が変わったウィジェットだけを送る。 */
+function start(component: Component): void {
+	const sent = new Map<string, string>();
 	let mounted: Tree = new Map();
-	let sent: string | undefined;
 
 	effect(() => {
-		const snapshot = createSnapshot(mounted);
-		let input: string;
+		const widgets = new Map<string, string>();
+		const snapshot = { ...createSnapshot(mounted), widgets };
 
 		try {
-			input = encode(snapshot, { type: content as never, props: {}, key: null });
+			const root = { type: component as never, props: {}, key: null };
+
+			if (append(snapshot, root, null, "").length > 0) {
+				throw new Error("Write every element inside <WidgetElement>");
+			}
 		} catch (error) {
 			// 失敗した評価は捨て、前の中身と effect を残す。
-			if (error instanceof Suspended) {
-				error.wait();
-			} else {
-				report(name, error);
-			}
-
+			fail("registerWidget()", error);
 			return;
 		}
 
 		unmount(snapshot);
 		mounted = snapshot.after;
 
-		if (input !== sent) {
-			sent = input;
-			waiting.set(name, input);
-			void sendAll();
+		for (const [name, input] of widgets) {
+			if (input !== sent.get(name)) {
+				sent.set(name, input);
+				waiting.set(name, input);
+			}
 		}
 
+		void sendAll();
 		const { detach, attach, cleanups, effects } = snapshot.phases;
 		const errors: unknown[] = [];
 
 		// effect が読む state で、中身まで作り直さない。
 		untracked(() => runAll([...detach, ...attach, ...cleanups, ...effects], errors));
-		errors.forEach((error) => report(name, error));
+		errors.forEach((error) => report("registerWidget()", error));
 	});
 }
 
 /**
  * ホーム画面のウィジェットを登録する。`render()` を呼ぶファイルの直下に書く。
- * 中身は画面と別に動き続ける普通の部品で、どの画面を開いていても state の変化で送り直す。
- * ウィジェットを使えない環境では、中身の部品を呼び出さない。
+ * 渡すのは `<WidgetElement>` を返す部品で、画面と別に動き続け、state の変化で送り直す。
+ * ウィジェットを使えない環境では、部品を呼び出さない。
  */
-export function registerWidget(options: WidgetOptions): void {
+export function registerWidget(component: Component): void {
 	// ほかのファイルの読み込みと最初の画面を先に終わらせる。
 	void Promise.resolve().then(() => {
 		if (Widgets.isAvailable()) {
-			start(options);
+			start(component);
 		}
 	});
 }

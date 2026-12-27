@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links requiere un appId propio de la app
 platforms must list at least one target without duplicates	platforms debe incluir al menos un destino, sin duplicados
 platforms in {} does not include {}	platforms en {} no incluye {}
-Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	Escribe name, title y size de registerWidget() como cadenas fijas. Se registran en el sistema operativo durante la compilación
-registerWidget() needs both name and title	registerWidget() necesita name y title
-size of registerWidget() must be small, medium or large	size de registerWidget() debe ser small, medium o large
-Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	Llama a registerWidget() en el nivel superior de un archivo, fuera de componentes y funciones. Escríbelo junto a render() en src/index.ts
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	Escribe name, title y size de <WidgetElement> como cadenas fijas. Se registran en el sistema operativo durante la compilación
+<WidgetElement> needs both name and title	<WidgetElement> necesita name y title
+size of <WidgetElement> must be small, medium or large	size de <WidgetElement> debe ser small, medium o large
+Write <WidgetElement> at the top level, outside View and other elements	Escribe <WidgetElement> en el nivel superior, fuera de View y otros elementos
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name de widgets debe tener hasta 40 letras minúsculas, cifras o guiones, y empezar por una letra minúscula
 Duplicate widgets name: {}	name de widgets duplicado: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title de widgets debe tener de 1 a 60 caracteres, sin espacios al principio o al final ni caracteres de control

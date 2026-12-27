@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links nécessite un appId propre à l’application
 platforms must list at least one target without duplicates	platforms doit indiquer au moins une cible, sans doublon
 platforms in {} does not include {}	platforms dans {} n’inclut pas {}
-Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	Écrivez name, title et size de registerWidget() sous forme de chaînes fixes. Ils sont enregistrés auprès du système lors de la compilation
-registerWidget() needs both name and title	registerWidget() nécessite à la fois name et title
-size of registerWidget() must be small, medium or large	size de registerWidget() doit être small, medium ou large
-Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	Appelez registerWidget() au niveau supérieur d'un fichier, en dehors des composants et des fonctions. Écrivez-le à côté de render() dans src/index.ts
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	Écrivez name, title et size de <WidgetElement> sous forme de chaînes fixes. Ils sont enregistrés auprès du système lors de la compilation
+<WidgetElement> needs both name and title	<WidgetElement> nécessite à la fois name et title
+size of <WidgetElement> must be small, medium or large	size de <WidgetElement> doit être small, medium ou large
+Write <WidgetElement> at the top level, outside View and other elements	Écrivez <WidgetElement> au niveau supérieur, en dehors de View et des autres éléments
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name de widgets doit comporter au plus 40 lettres minuscules, chiffres ou traits d’union, et commencer par une minuscule
 Duplicate widgets name: {}	name de widgets en double : {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title de widgets doit comporter de 1 à 60 caractères, sans espaces aux extrémités ni caractères de contrôle

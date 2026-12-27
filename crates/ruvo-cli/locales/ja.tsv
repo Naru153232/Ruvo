@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links を使うときはアプリ専用の appId を指定してください
 platforms must list at least one target without duplicates	platforms に対象を重複なく 1 件以上指定してください
 platforms in {} does not include {}	{CONFIG_FILE} の platforms に {} が含まれていません
-Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	registerWidget() の name、title、size は固定の文字列で書いてください。ビルドのときに OS へ登録します
-registerWidget() needs both name and title	registerWidget() には name と title の両方が必要です
-size of registerWidget() must be small, medium or large	registerWidget() の size は small、medium、large のどれかにしてください
-Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	registerWidget() は部品や関数の中ではなく、ファイルの直下で呼んでください。src/index.ts の render() の隣に書きます
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	<WidgetElement> の name、title、size は固定の文字列で書いてください。ビルドのときに OS へ登録します
+<WidgetElement> needs both name and title	<WidgetElement> には name と title の両方が必要です
+size of <WidgetElement> must be small, medium or large	<WidgetElement> の size は small、medium、large のどれかにしてください
+Write <WidgetElement> at the top level, outside View and other elements	<WidgetElement> は View などの要素の中ではなく、一番外側に書いてください
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	widgets の name は英小文字で始まる 40 文字以内の英小文字、数字、ハイフンで指定してください
 Duplicate widgets name: {}	widgets の name が重複しています: {name}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	widgets の title は前後の空白と制御文字を除き、1 〜 60 文字で指定してください

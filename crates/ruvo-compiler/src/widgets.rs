@@ -1,4 +1,4 @@
-//! ソースに書かれた `registerWidget()` から、ビルドのときに OS へ登録するウィジェットの一覧を作る。
+//! ソースに書かれた `<WidgetElement>` から、ビルドのときに OS へ登録するウィジェットの一覧を作る。
 //!
 //! 種類の一覧は、アプリを動かす前に OS へ渡す必要がある。そのため名前などは固定の文字列に限り、
 //! 読み取れない書き方は、実行時に気付くのではなく変換のときに知らせる。
@@ -6,24 +6,26 @@
 use std::collections::HashSet;
 
 use oxc::ast::ast::{
-	CallExpression, Expression, IdentifierReference, ImportDeclarationSpecifier,
-	ObjectPropertyKind, Program, Statement,
+	Expression, ImportDeclarationSpecifier, JSXAttributeItem, JSXAttributeName, JSXAttributeValue,
+	JSXElement, JSXElementName, JSXOpeningElement, Program, Statement,
 };
-use oxc::ast_visit::Visit;
+use oxc::ast_visit::{Visit, walk};
 use oxc::semantic::{Scoping, SymbolId};
 use oxc::span::GetSpan;
 use serde::{Deserialize, Serialize};
 
 use crate::module::name_of;
 
-/// `registerWidget` を公開する SDK のモジュール。
+/// `WidgetElement` を公開する SDK のモジュール。
 const MODULE: &str = "ruvo/widgets";
-const FIXED: &str = "Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time";
-const REQUIRED: &str = "registerWidget() needs both name and title";
-const SIZE: &str = "size of registerWidget() must be small, medium or large";
-const NESTED: &str = "Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts";
+/// `<WidgetElement>` を囲んでもよい SDK の部品。画面に要素を作らない。
+const TRANSPARENT: [&str; 3] = ["Fragment", "Suspense", "ErrorBoundary"];
+const FIXED: &str = "Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time";
+const REQUIRED: &str = "<WidgetElement> needs both name and title";
+const SIZE: &str = "size of <WidgetElement> must be small, medium or large";
+const NESTED: &str = "Write <WidgetElement> at the top level, outside View and other elements";
 
-/// `registerWidget()` 1つ分。名前と題名の文字の検査は、設定ファイルのものと合わせて CLI が行う。
+/// `<WidgetElement>` 1つ分。名前と題名の文字の検査は、設定ファイルのものと合わせて CLI が行う。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WidgetDefinition {
 	pub name: String,
@@ -39,139 +41,166 @@ pub(crate) struct Found {
 	pub errors: Vec<(usize, &'static str)>,
 }
 
-/// ファイル直下の呼び出しを集める。`registerWidget` の import がなければ何も調べない。
+/// JSX を関数の呼び出しに直す前のソースから集める。`WidgetElement` の import がなければ何も調べない。
 pub(crate) fn find(program: &Program<'_>, scoping: &Scoping) -> Found {
-	let mut calls = Calls {
-		functions: functions(program),
+	let mut visitor = Elements {
+		widgets: HashSet::new(),
+		hosts: HashSet::new(),
 		scoping,
-		accepted: HashSet::new(),
+		depth: 0,
 		found: Found::default(),
 	};
-
-	if calls.functions.is_empty() {
-		return calls.found;
-	}
-
-	for statement in &program.body {
-		if let Statement::ExpressionStatement(statement) = statement
-			&& let Expression::CallExpression(call) = &statement.expression
-			&& let Expression::Identifier(callee) = &call.callee
-			&& calls.registers(callee)
-		{
-			calls.accepted.insert(callee.span.start);
-
-			match define(call) {
-				Ok(widget) => calls.found.widgets.push(widget),
-				Err((offset, message)) => calls.found.errors.push((offset as usize, message)),
-			}
-		}
-	}
-
-	// 部品の中や条件の中の呼び出しと、別の変数への代入は、登録の有無が決まらない。
-	calls.visit_program(program);
-	calls.found
-}
-
-/// `registerWidget` を取り込んだ束縛。別名も含める。
-fn functions(program: &Program<'_>) -> HashSet<SymbolId> {
-	let mut found = HashSet::new();
 
 	for statement in &program.body {
 		let Statement::ImportDeclaration(import) = statement else {
 			continue;
 		};
+		let source = import.source.value.as_str().unwrap_or_default();
 
-		if import.source.value.as_str() != Some(MODULE) {
+		if source != "ruvo" && !source.starts_with("ruvo/") {
 			continue;
 		}
 
 		for specifier in import.specifiers.iter().flatten() {
-			if let ImportDeclarationSpecifier::ImportSpecifier(named) = specifier
-				&& name_of(&named.imported) == "registerWidget"
-				&& let Some(id) = named.local.symbol_id.get()
-			{
-				found.insert(id);
+			let ImportDeclarationSpecifier::ImportSpecifier(named) = specifier else {
+				continue;
+			};
+			let Some(id) = named.local.symbol_id.get() else {
+				continue;
+			};
+			let name = name_of(&named.imported);
+
+			if source == MODULE && name == "WidgetElement" {
+				visitor.widgets.insert(id);
+			}
+
+			if !TRANSPARENT.contains(&name.as_str()) {
+				visitor.hosts.insert(id);
 			}
 		}
 	}
 
-	found
+	if !visitor.widgets.is_empty() {
+		visitor.visit_program(program);
+	}
+
+	visitor.found
 }
 
-struct Calls<'s> {
-	functions: HashSet<SymbolId>,
+struct Elements<'s> {
+	/// `WidgetElement` を取り込んだ束縛。
+	widgets: HashSet<SymbolId>,
+	/// 画面に要素を作る SDK の部品の束縛。`WidgetElement` も含める。
+	hosts: HashSet<SymbolId>,
 	scoping: &'s Scoping,
-	/// ファイル直下の呼び出しに書かれた名前の位置。
-	accepted: HashSet<u32>,
+	/// 囲んでいる、画面の要素の数。
+	depth: usize,
 	found: Found,
 }
 
-impl Calls<'_> {
-	/// 名前が、取り込んだ `registerWidget` を指すか。
-	fn registers(&self, name: &IdentifierReference<'_>) -> bool {
-		name.reference_id
-			.get()
-			.and_then(|id| self.scoping.get_reference(id).symbol_id())
-			.is_some_and(|id| self.functions.contains(&id))
+impl Elements<'_> {
+	/// 要素の名前が指す束縛。
+	fn symbol(&self, name: &JSXElementName<'_>) -> Option<SymbolId> {
+		let JSXElementName::IdentifierReference(tag) = name else {
+			return None;
+		};
+
+		self.scoping
+			.get_reference(tag.reference_id.get()?)
+			.symbol_id()
 	}
-}
 
-impl<'a> Visit<'a> for Calls<'_> {
-	/// ファイル直下の呼び出し以外で使っていれば、誤りを残す。
-	fn visit_identifier_reference(&mut self, name: &IdentifierReference<'a>) {
-		if self.registers(name) && !self.accepted.contains(&name.span.start) {
-			self.found.errors.push((name.span.start as usize, NESTED));
-		}
-	}
-}
+	/// 属性を読む。固定の文字列でなければ、値の位置に誤りを残す。
+	fn define(&mut self, opening: &JSXOpeningElement<'_>) {
+		let mut values = [None, None, None];
 
-/// 引数のオブジェクトを読む。固定の文字列でなければ、その位置と説明を返す。
-fn define(call: &CallExpression<'_>) -> Result<WidgetDefinition, (u32, &'static str)> {
-	let argument = (call.arguments.first())
-		.and_then(|argument| argument.as_expression())
-		.map(Expression::get_inner_expression);
-	let Some(Expression::ObjectExpression(options)) = argument else {
-		return Err((call.span.start, FIXED));
-	};
-	let mut values = [None, None, None];
+		for item in &opening.attributes {
+			let JSXAttributeItem::Attribute(attribute) = item else {
+				// `{...props}` の中身は、実行するまで分からない。
+				self.fail(item.span().start, FIXED);
+				return;
+			};
+			let JSXAttributeName::Identifier(name) = &attribute.name else {
+				continue;
+			};
+			let index = match name.name.as_str() {
+				"name" => 0,
+				"title" => 1,
+				"size" => 2,
+				_ => continue,
+			};
 
-	for item in &options.properties {
-		let ObjectPropertyKind::ObjectProperty(property) = item else {
-			// `...options` の中身は、実行するまで分からない。
-			return Err((item.span().start, FIXED));
-		};
-		let Some(key) = property.key.static_name() else {
-			return Err((property.span.start, FIXED));
-		};
-		let index = match key.as_str() {
-			Some("name") => 0,
-			Some("title") => 1,
-			Some("size") => 2,
-			_ => continue,
-		};
-		let Some(text) = fixed(&property.value) else {
-			return Err((property.span.start, FIXED));
-		};
+			let Some(text) = attribute.value.as_ref().and_then(fixed) else {
+				self.fail(attribute.span.start, FIXED);
+				return;
+			};
 
-		if index == 2 && !matches!(text.as_str(), "small" | "medium" | "large") {
-			return Err((property.span.start, SIZE));
+			if index == 2 && !matches!(text.as_str(), "small" | "medium" | "large") {
+				self.fail(attribute.span.start, SIZE);
+				return;
+			}
+
+			values[index] = Some(text);
 		}
 
-		values[index] = Some(text);
+		let [Some(name), Some(title), size] = values else {
+			self.fail(opening.span.start, REQUIRED);
+			return;
+		};
+
+		self.found
+			.widgets
+			.push(WidgetDefinition { name, title, size });
 	}
 
-	let [Some(name), Some(title), size] = values else {
-		return Err((call.span.start, REQUIRED));
-	};
-
-	Ok(WidgetDefinition { name, title, size })
+	/// 誤りを1つ残す。
+	fn fail(&mut self, offset: u32, message: &'static str) {
+		self.found.errors.push((offset as usize, message));
+	}
 }
 
-/// 固定の文字列を取り出す。
-fn fixed(value: &Expression<'_>) -> Option<String> {
-	match value.get_inner_expression() {
-		Expression::StringLiteral(text) => text.value.as_str().map(str::to_string),
-		Expression::TemplateLiteral(text) => text.single_quasi()?.as_str().map(str::to_string),
+impl<'a> Visit<'a> for Elements<'_> {
+	/// 画面の要素に囲まれているかを数えながら、中の要素を調べる。
+	fn visit_jsx_element(&mut self, element: &JSXElement<'a>) {
+		let name = &element.opening_element.name;
+		let symbol = self.symbol(name);
+		let host = matches!(name, JSXElementName::Identifier(_))
+			|| symbol.is_some_and(|id| self.hosts.contains(&id));
+
+		if symbol.is_some_and(|id| self.widgets.contains(&id)) {
+			if self.depth > 0 {
+				self.fail(element.span.start, NESTED);
+			} else {
+				self.define(&element.opening_element);
+			}
+		}
+
+		self.depth += usize::from(host);
+		walk::walk_jsx_element(self, element);
+		self.depth -= usize::from(host);
+	}
+}
+
+/// 固定の文字列を取り出す。JSX の文字参照は、そのままの文字として扱わず断る。
+fn fixed(value: &JSXAttributeValue<'_>) -> Option<String> {
+	match value {
+		JSXAttributeValue::StringLiteral(text) => {
+			let text = text.value.as_str()?;
+
+			(!text
+				.split_once('&')
+				.is_some_and(|(_, rest)| rest.contains(';')))
+			.then(|| text.to_string())
+		}
+		JSXAttributeValue::ExpressionContainer(container) => {
+			match container.expression.as_expression()?.get_inner_expression() {
+				Expression::StringLiteral(text) => text.value.as_str().map(str::to_string),
+				Expression::TemplateLiteral(text) => {
+					text.single_quasi()?.as_str().map(str::to_string)
+				}
+				_ => None,
+			}
+		}
 		_ => None,
 	}
 }

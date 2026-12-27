@@ -1,6 +1,6 @@
 # ホーム画面のウィジェットを作る
 
-`ruvo/widgets` の `registerWidget()` で部品を登録すると、ホーム画面のウィジェットに表示します。部品は画面と別に動き続け、読んだ state が変わると自動で更新します。押すとアプリが開きます。Android、iOS、macOS の配布版で使えます。
+`<WidgetElement>` を返す部品を作り、`ruvo/widgets` の `registerWidget()` で登録すると、ホーム画面のウィジェットに表示します。1 つの部品から、いくつでも返せます。部品は画面と別に動き続け、読んだ state が変わると自動で更新します。押すとアプリが開きます。Android、iOS、macOS の配布版で使えます。
 
 ## 最小の例
 
@@ -14,18 +14,30 @@ export const cups = state(0);
 ```
 
 ```tsx
-/** src/TodayWidget.tsx: ウィジェットの中身。 */
+/** src/HomeWidgets.tsx: ホーム画面に置けるウィジェットの一覧。 */
 import { Text, View } from "ruvo";
+import { WidgetElement } from "ruvo/widgets";
 
 import { cups } from "./cups";
 
-/** 今日の杯数を表示する。 */
-export function TodayWidget() {
+/** 小さい杯数の表示と、横長の目標の表示を作る。 */
+export function HomeWidgets() {
+	const left = Math.max(0, 8 - cups.value);
+
 	return (
-		<View style={{ padding: "16px", backgroundColor: "#e8f5e9" }}>
-			<Text style={{ fontSize: "14px", color: "#2e7d32" }}>今日のお茶</Text>
-			<Text style={{ fontSize: "32px", fontWeight: "700", color: "#1b5e20" }}>{cups.value} 杯</Text>
-		</View>
+		<>
+			<WidgetElement name="today" title="今日のお茶" size="small">
+				<View style={{ padding: "16px", backgroundColor: "#e8f5e9" }}>
+					<Text style={{ fontSize: "14px", color: "#2e7d32" }}>今日のお茶</Text>
+					<Text style={{ fontSize: "32px", fontWeight: "700", color: "#1b5e20" }}>{cups.value} 杯</Text>
+				</View>
+			</WidgetElement>
+			<WidgetElement name="goal" title="目標まで" size="medium">
+				<View style={{ padding: "16px" }}>
+					<Text>{left === 0 ? "達成しました" : `あと ${left} 杯`}</Text>
+				</View>
+			</WidgetElement>
+		</>
 	);
 }
 ```
@@ -36,9 +48,9 @@ import { render } from "ruvo";
 import { registerWidget } from "ruvo/widgets";
 
 import App from "./App";
-import { TodayWidget } from "./TodayWidget";
+import { HomeWidgets } from "./HomeWidgets";
 
-registerWidget({ name: "today", title: "今日のお茶", size: "small", content: TodayWidget });
+registerWidget(HomeWidgets);
 
 render(App);
 ```
@@ -47,26 +59,28 @@ render(App);
 
 `ruvo build android`、`ruvo build ios`、`ruvo build macos` で作ったアプリを入れ、アプリを一度開いてから、OS のウィジェット追加画面から加えます。macOS ではアプリを `/Applications` に置いてください。アプリを開く前に置いた場合は、アプリの名前を表示します。
 
-## `registerWidget()` の書き方
+## `<WidgetElement>` の書き方
 
-| 項目 | 内容 |
+| 属性 | 内容 |
 |---|---|
-| `name` | ウィジェットを区別する名前。英小文字で始まる 40 文字以内の英小文字、数字、`-` |
+| `name` | ウィジェットを区別する名前。英小文字で始まる 40 文字以内の英小文字、数字、`-`。ほかと重ねない |
 | `title` | ウィジェットを選ぶ画面に出る名前。60 文字まで |
 | `size` | 最初の大きさ。`small`（2 × 2 マス、既定）、`medium`（4 × 2）、`large`（4 × 4） |
-| `content` | 表示する部品。一番外側の要素は 1 つ |
+| 中身 | 一番外側の要素は 1 つ |
 
-- `render()` を呼ぶ `src/index.ts` に書きます。`src/index.ts` がなければ `src/App.tsx` の直下に書きます。部品、関数、`if` の中に書くと、ビルドがエラーで止まります。
-- 個数の上限はありません。種類ごとに 1 回呼びます。
-- `name`、`title`、`size` は固定の文字列で書きます。ビルドのときに OS へ登録するため、変数や `...` は使えません。
+- `registerWidget()` は、`render()` を呼ぶ `src/index.ts` に書きます。`src/index.ts` がなければ `src/App.tsx` の直下に書きます。
+- 個数の上限はありません。`<WidgetElement>` をまとめた自作の部品や `Provider` で囲んでもかまいません。
+- `name`、`title`、`size` は固定の文字列で書きます。ビルドのときに OS へ登録するため、変数や `{...props}` は使えません。同じ理由で、配列の `map()` から名前の違うウィジェットを作ることもできません。
+- `View` などの要素の中や、別の `<WidgetElement>` の中には書けません。`<WidgetElement>` の外に文字や要素も置けません。
+- 条件で返さないようにしても、選ぶ画面からは消えません。置かれているものは、最後の表示のまま残ります。
 
-## 中身の部品で使えるもの
+## 部品の中で使えるもの
 
-`useState`、`useEffect`、`useRef`、`useMemo`、`useContext`、自作のフックを、画面の部品と同じように使えます。タイマーや通信の結果を state に入れれば、ウィジェットに反映されます。
+`useState`、`useEffect`、`useRef`、`useMemo`、`useContext`、自作のフックを、画面の部品と同じように使えます。登録した部品に書けばすべてのウィジェットで共有し、`<WidgetElement>` の中の部品に書けばそのウィジェットだけで使います。
 
 ```tsx
 /** 1 分ごとに在庫を調べ直す。アプリが動いている間だけ続く。 */
-function StockWidget() {
+function StockWidgets() {
 	const [count, setCount] = useState(0);
 
 	useEffect(() => {
@@ -78,14 +92,24 @@ function StockWidget() {
 		return () => clearInterval(timer);
 	}, []);
 
-	return <View><Text>残り {count} 個</Text></View>;
+	return (
+		<>
+			<WidgetElement name="stock" title="在庫">
+				<Text>残り {count} 個</Text>
+			</WidgetElement>
+			<WidgetElement name="order" title="注文の目安" size="medium">
+				<Text>{count < 10 ? "注文してください" : "足りています"}</Text>
+			</WidgetElement>
+		</>
+	);
 }
 ```
 
 - 動くのは**アプリが動いている間だけ**です。アプリを閉じている間は、最後に送った内容を表示し続けます。
-- 画面の `Provider` の値は届きません。必要なら、中身の部品を同じ `Provider` で囲みます。
+- 画面の `Provider` の値は届きません。必要なら、登録する部品の中で同じ `Provider` を使います。
 - `ref`、`Suspense`、`ErrorBoundary` は使えません。読み込みを待つ間は、前に送った中身を残します。
-- 中身に誤りがあればログに出し、前の中身を残します。アプリの画面は止まりません。
+- 中身に誤りがあればログに出し、そのウィジェットだけ前の中身を残します。アプリの画面と、ほかのウィジェットは止まりません。
+- 更新するのは、中身が変わったウィジェットだけです。
 
 ## ビルドが必要な変更
 
@@ -97,7 +121,7 @@ function StockWidget() {
 
 ## 押したときなどに自分で送る
 
-`Widgets.update()` は、好きな時に中身を送ります。この場合は種類を `ruvo.config.ts` に書きます。同じ名前を `registerWidget()` と両方には書けません。
+`Widgets.update()` は、好きな時に中身を送ります。この場合は種類を `ruvo.config.ts` に書きます。同じ名前を `<WidgetElement>` と両方には書けません。
 
 ```ts
 import { defineConfig } from "ruvo/config";

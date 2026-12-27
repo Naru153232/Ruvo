@@ -576,7 +576,7 @@ impl Config {
 		Ok(())
 	}
 
-	/// 設定ファイルの一覧に、ソースの `registerWidget()` を加える。同じ名前は 1 か所だけに書ける。
+	/// 設定ファイルの一覧に、ソースの `<WidgetElement>` を加える。同じ名前は 1 か所だけに書ける。
 	pub fn all_widgets(&self, defined: &[ruvo_compiler::WidgetDefinition]) -> Result<Vec<Widget>> {
 		let mut widgets = self.widgets.clone();
 
