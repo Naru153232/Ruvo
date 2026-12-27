@@ -177,7 +177,7 @@ export default function App() {
 | `ruvo/network` `ruvo/storage` `ruvo/files` | 通信、保存、ファイル |
 | `ruvo/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
 | `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |
-| `ruvo/widgets` | ホーム画面のウィジェット。`src/index.ts` の `render()` の隣に `registerWidget({ name: "today", title: "今日", content: TodayWidget })` を書く。設定は不要。中身でも `useState` と `useEffect` を使える |
+| `ruvo/widgets` | ホーム画面のウィジェット。`<WidgetElement name="today" title="今日" size="small">` を必要な数だけ返す部品を作り、`src/index.ts` の `render()` の隣で `registerWidget(HomeWidgets)` と登録する。設定は不要。中で `useState` と `useEffect` を使える |
 | `ruvo/window` `ruvo/menu` | デスクトップのウィンドウとメニュー |
 | `ruvo/background-tasks` | バックグラウンド処理（iOS、Android、macOS、Windows、Linux） |
 | `ruvo/windows-os` | 通知領域、閉じても動かし続けるなど |

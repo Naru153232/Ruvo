@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links에는 앱 전용 appId가 필요합니다
 platforms must list at least one target without duplicates	platforms에는 중복 없이 대상을 하나 이상 적어야 합니다
 platforms in {} does not include {}	{}의 platforms에 {}이(가) 없습니다
-Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	registerWidget()의 name, title, size는 고정된 문자열로 작성하세요. 빌드할 때 OS에 등록됩니다
-registerWidget() needs both name and title	registerWidget()에는 name과 title이 모두 필요합니다
-size of registerWidget() must be small, medium or large	registerWidget()의 size는 small, medium, large 중 하나여야 합니다
-Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	registerWidget()은 컴포넌트나 함수 안이 아니라 파일의 최상위에서 호출하세요. src/index.ts의 render() 옆에 작성합니다
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	<WidgetElement>의 name, title, size는 고정된 문자열로 작성하세요. 빌드할 때 OS에 등록됩니다
+<WidgetElement> needs both name and title	<WidgetElement>에는 name과 title이 모두 필요합니다
+size of <WidgetElement> must be small, medium or large	<WidgetElement>의 size는 small, medium, large 중 하나여야 합니다
+Write <WidgetElement> at the top level, outside View and other elements	<WidgetElement>은 View 등의 요소 안이 아니라 최상위에 작성하세요
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	widgets의 name은 영문 소문자로 시작하고, 소문자·숫자·하이픈으로 40자 이내여야 합니다
 Duplicate widgets name: {}	widgets의 name이 중복됩니다: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	widgets의 title은 앞뒤 공백이나 제어 문자 없이 1~60자여야 합니다

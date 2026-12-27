@@ -56,20 +56,21 @@ export default function App() {
 function sourceMany(): string[] {
 	const names = Array.from({ length: 23 }, (_, index) => `kind-${index}`);
 	const widgets = names.map((name) =>
-		`registerWidget({ name: "${name}", title: "${name}", content: Count });\n`);
+		`<WidgetElement name="${name}" title="${name}"><Text>{count.value}</Text></WidgetElement>`);
 
 	writeFileSync(join(app, "src/App.tsx"), `/** 多くのウィジェットを定義する画面。 */
 import { state, Text, View } from "ruvo";
-import { registerWidget } from "ruvo/widgets";
+import { registerWidget, WidgetElement } from "ruvo/widgets";
 
 const count = state(0);
 
-/** どのウィジェットにも表示する中身。 */
-function Count() {
-	return <Text>{count.value}</Text>;
+/** 登録するウィジェットを並べる。 */
+function HomeWidgets() {
+	return <>${widgets.join("")}</>;
 }
 
-${widgets.join("")}
+registerWidget(HomeWidgets);
+
 /** ウィジェットを含まない画面。 */
 export default function App() {
 	return <View><Text>確認</Text></View>;

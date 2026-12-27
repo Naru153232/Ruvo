@@ -140,7 +140,7 @@ export interface Config {
 		/** 許可の画面に出す説明を、iOS と macOS の配布版で置き換える。 */
 		messages?: PermissionMessages;
 	};
-	/** `Widgets.update` で中身を送るウィジェット。`registerWidget()` で登録したものは書かない。 */
+	/** `Widgets.update` で中身を送るウィジェット。`<WidgetElement>` で定義したものは書かない。 */
 	widgets?: readonly {
 		/** 英小文字で始まる英小文字、数字、ハイフン。`Widgets.update` に渡す。 */
 		name: string;

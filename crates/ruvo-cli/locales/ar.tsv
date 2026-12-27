@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	يتطلب links معرّف appId خاصًا بالتطبيق
 platforms must list at least one target without duplicates	يجب أن يتضمن platforms هدفًا واحدًا على الأقل دون تكرار
 platforms in {} does not include {}	لا يتضمن platforms في {} القيمة {}
-Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	اكتب name وtitle وsize في registerWidget() كنصوص ثابتة، إذ تُسجَّل لدى نظام التشغيل عند البناء
-registerWidget() needs both name and title	يحتاج registerWidget() إلى name وtitle معًا
-size of registerWidget() must be small, medium or large	يجب أن تكون size في registerWidget() إحدى القيم small أو medium أو large
-Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	استدعِ registerWidget() في المستوى الأعلى من الملف، خارج المكوّنات والدوال. اكتبها بجوار render() في src/index.ts
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	اكتب name وtitle وsize في <WidgetElement> كنصوص ثابتة، إذ تُسجَّل لدى نظام التشغيل عند البناء
+<WidgetElement> needs both name and title	يحتاج <WidgetElement> إلى name وtitle معًا
+size of <WidgetElement> must be small, medium or large	يجب أن تكون size في <WidgetElement> إحدى القيم small أو medium أو large
+Write <WidgetElement> at the top level, outside View and other elements	اكتب <WidgetElement> في المستوى الأعلى خارج View والعناصر الأخرى
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	يجب أن يتكون name في widgets من 40 حرفًا صغيرًا أو رقمًا أو شرطة على الأكثر، وأن يبدأ بحرف صغير
 Duplicate widgets name: {}	قيمة name مكررة في widgets: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	يجب أن يتكون title في widgets من 1 إلى 60 حرفًا دون مسافات في الأطراف أو أحرف تحكم

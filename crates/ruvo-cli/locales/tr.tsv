@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links için uygulamaya özgü bir appId gerekir
 platforms must list at least one target without duplicates	platforms yinelemesiz en az bir hedef içermeli
 platforms in {} does not include {}	{} içindeki platforms, {} hedefini içermiyor
-Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	registerWidget() için name, title ve size değerlerini sabit metin olarak yazın. Derleme sırasında işletim sistemine kaydedilirler
-registerWidget() needs both name and title	registerWidget() için hem name hem title gerekir
-size of registerWidget() must be small, medium or large	registerWidget() size değeri small, medium veya large olmalıdır
-Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	registerWidget() işlevini bileşenlerin ve işlevlerin dışında, dosyanın en üst düzeyinde çağırın. src/index.ts içinde render() yanına yazın
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	<WidgetElement> için name, title ve size değerlerini sabit metin olarak yazın. Derleme sırasında işletim sistemine kaydedilirler
+<WidgetElement> needs both name and title	<WidgetElement> için hem name hem title gerekir
+size of <WidgetElement> must be small, medium or large	<WidgetElement> size değeri small, medium veya large olmalıdır
+Write <WidgetElement> at the top level, outside View and other elements	<WidgetElement> öğesini View ve diğer öğelerin dışında, en üst düzeyde yazın
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	widgets name değeri küçük harfle başlamalı; en fazla 40 küçük harf, rakam veya tire olabilir
 Duplicate widgets name: {}	Yinelenen widgets name: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	widgets title, başında ve sonunda boşluk ya da denetim karakteri olmadan 1 ila 60 karakter olmalı

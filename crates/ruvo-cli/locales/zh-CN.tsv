@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links 需要该应用专属的 appId
 platforms must list at least one target without duplicates	platforms 必须至少列出一个目标且不重复
 platforms in {} does not include {}	{} 中的 platforms 不包含 {}
-Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	请将 registerWidget() 的 name、title 和 size 写成固定字符串。它们会在构建时注册到操作系统
-registerWidget() needs both name and title	registerWidget() 必须同时有 name 和 title
-size of registerWidget() must be small, medium or large	registerWidget() 的 size 必须是 small、medium 或 large
-Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	请在文件的最外层调用 registerWidget()，不要放在组件或函数里面。写在 src/index.ts 的 render() 旁边
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	请将 <WidgetElement> 的 name、title 和 size 写成固定字符串。它们会在构建时注册到操作系统
+<WidgetElement> needs both name and title	<WidgetElement> 必须同时有 name 和 title
+size of <WidgetElement> must be small, medium or large	<WidgetElement> 的 size 必须是 small、medium 或 large
+Write <WidgetElement> at the top level, outside View and other elements	请将 <WidgetElement> 写在最外层，不要放在 View 等元素里面
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	widgets 的 name 须以小写字母开头，由最多 40 个小写字母、数字或连字符组成
 Duplicate widgets name: {}	widgets 的 name 重复：{}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	widgets 的 title 必须为 1 到 60 个字符，且不含首尾空格或控制字符
