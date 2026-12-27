@@ -88,6 +88,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				y: mix(press.velocity.y, delta.y),
 			};
 			(press.last, press.last_time) = (event, now);
+			// 同じ要素を何本の指で動かしても、指の動いた分だけ進める。
+			let fingers = self.dragging_fingers(drag.target).max(1) as f32;
+			let delta = Point {
+				x: delta.x / fingers,
+				y: delta.y / fingers,
+			};
+
 			self.drag_scroll(drag.target, delta);
 			return true;
 		}
@@ -147,8 +154,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		true
 	}
 
+	/// この要素をスクロールしている指の数を返す。
+	pub(crate) fn dragging_fingers(&self, target: NodeId) -> usize {
+		(self.input.presses.values())
+			.filter(|press| press.scrolls.is_some_and(|drag| drag.target == target))
+			.count()
+	}
+
 	/// 押す操作を取り消し、スクロールに切り替える。
 	fn start_scroll(&mut self, event: &PointerEvent, drag: Drag) {
+		// ほかの指が既に動かしていれば、始まりは伝えてある。
+		let begins = self.dragging_fingers(drag.target) == 0;
 		let Some(press) = self.input.presses.get_mut(&event.id) else {
 			return;
 		};
@@ -159,6 +175,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let claimed = press.claimed;
 
 		self.set_active(event, None);
+		self.take_over(drag.target);
 
 		// 中身を動かし始めたら、指定した一覧ではキーボードを閉じる。
 		let dismisses = self
@@ -170,7 +187,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.focus(None, false);
 		}
 
-		self.emit_position(drag.target, "scrollbegindrag");
+		if begins {
+			self.emit_position(drag.target, "scrollbegindrag");
+		}
 
 		if claimed {
 			return;

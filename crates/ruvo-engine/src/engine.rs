@@ -999,7 +999,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				|| !self.tree.moving.is_empty()
 				|| self.input.scrolling.is_moving()
 				|| self.input.auto_scroll.is_some()
-				|| self.measures.is_pending())
+				|| self.measures.is_pending()
+				|| !self.commands.is_empty())
 	}
 
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
@@ -1076,6 +1077,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.after_layout();
 		// フォーカスした欄を見せるスクロールや、ホバーの変化をこのフレームに含める。
 		self.update_layout(now);
+
+		// 配置の通知を受けたアプリの操作も、古い位置を一度見せずに反映する。
+		if !self.commands.is_empty() {
+			self.run_commands();
+			self.update_layout(now);
+		}
+
 		// 前の画面の領域を使い回し、描くたびに確保し直さない。
 		let mut commands = std::mem::take(&mut self.scene.commands);
 
@@ -1148,9 +1156,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 値はアプリが決めるので、次の描画で必ずホストに今の値を渡し直す。アプリが値を変えなければ、
 	/// 部品は元に戻る。
 	pub fn control_event(&mut self, id: NodeId, event: ruvo_platform::ControlEvent) {
+		// 動かしている途中で使えなくなっても、始めた操作の終わりは伝える。
 		let is_control = self.overlays.iter().any(|overlay| {
 			overlay.node == id
-				&& matches!(&overlay.content, ruvo_platform::OverlayContent::Control(control) if !control.disabled)
+				&& matches!(&overlay.content, ruvo_platform::OverlayContent::Control(control)
+					if !control.disabled || event == ruvo_platform::ControlEvent::End)
 		});
 
 		self.controls_moved = true;
@@ -1247,11 +1257,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if self.tree.needs_layout {
 			let anchors = measure::anchors(&self.tree);
+			let pages = crate::scroll::paged(&self.tree);
 
 			layout(&mut self.tree, &mut self.text, &self.viewport);
 			self.apply_containers(now);
 			overflow::update(&mut self.tree);
 			self.restore_anchors(anchors);
+			let moved = self.keep_pages(pages);
+
+			self.measures.note_scrolls(moved);
 			self.clamp_scroll();
 			self.measure_rows();
 		} else if changed && overflow::update(&mut self.tree) {

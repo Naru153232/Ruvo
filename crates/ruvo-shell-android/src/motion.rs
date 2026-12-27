@@ -74,6 +74,7 @@ pub struct Pointer {
 #[derive(Debug, Clone, Copy)]
 struct Touch {
 	android_id: i32,
+	tool: i32,
 	id: u64,
 	x: f32,
 	y: f32,
@@ -107,9 +108,14 @@ impl Pointers {
 		let target = motion.pointers.get(motion.index).copied();
 
 		match motion.action {
-			ACTION_DOWN | ACTION_POINTER_DOWN => {
-				target.map(|p| self.begin(motion, p)).into_iter().collect()
+			// 最初の指が触れたのに残っている指は、離した通知が届かなかったものである。
+			ACTION_DOWN => {
+				let mut events = self.abandon(motion);
+
+				events.extend(target.map(|p| self.begin(motion, p)));
+				events
 			}
+			ACTION_POINTER_DOWN => target.map(|p| self.begin(motion, p)).into_iter().collect(),
 			ACTION_MOVE => self.moved(motion),
 			ACTION_UP | ACTION_POINTER_UP => {
 				let phase = if motion.canceled {
@@ -132,6 +138,25 @@ impl Pointers {
 		}
 	}
 
+	/// 残っている指の記録をすべて消し、最後の位置で取り消したことを通知する。
+	fn abandon(&mut self, motion: &Motion) -> Vec<PointerEvent> {
+		let left = std::mem::take(&mut self.touches);
+
+		left.into_iter()
+			.map(|touch| {
+				let pointer = Pointer {
+					id: touch.android_id,
+					tool: touch.tool,
+					x: touch.x,
+					y: touch.y,
+					pen: touch.pen,
+				};
+
+				event(motion, pointer, touch.id, PointerPhase::Cancel)
+			})
+			.collect()
+	}
+
 	/// 触れ始めた指に新しい番号を割り当てる。
 	fn begin(&mut self, motion: &Motion, pointer: Pointer) -> PointerEvent {
 		self.touches.retain(|touch| touch.android_id != pointer.id);
@@ -140,6 +165,7 @@ impl Pointers {
 
 		self.touches.push(Touch {
 			android_id: pointer.id,
+			tool: pointer.tool,
 			id,
 			x: pointer.x,
 			y: pointer.y,

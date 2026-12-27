@@ -156,6 +156,11 @@ pub(super) fn snap_ends(tree: &Tree, id: NodeId) -> (bool, bool) {
 	)
 }
 
+/// 枠の大きさごとに止める要素か。
+pub(super) fn is_paged(tree: &Tree, id: NodeId) -> bool {
+	matches!(snap(tree, id), Some(Snap::Page))
+}
+
 /// 1つの向きの吸着の条件。
 pub(super) struct Axis {
 	/// 今の位置。
@@ -167,6 +172,8 @@ pub(super) struct Axis {
 	pub max: f32,
 	/// 枠の大きさ。
 	pub view: f32,
+	/// 属性に関係なく、隣の位置までしか進まないか。
+	pub single: bool,
 }
 
 /// 吸着する位置を返す。吸着せずに流してよければ `None`。
@@ -178,9 +185,10 @@ pub(super) fn target(tree: &Tree, id: NodeId, axis: &Axis) -> Option<f32> {
 		min,
 		max,
 		view,
+		single,
 	} = *axis;
 	let direction = end - now;
-	let single = matches!(snap, Snap::Page) || one_step(tree, id);
+	let single = single || matches!(snap, Snap::Page) || one_step(tree, id);
 	let found = match snap {
 		Snap::Offsets(mut offsets) => {
 			let (start, finish) = snap_ends(tree, id);

@@ -156,12 +156,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		};
 		// スクロールを始めた指の取り消しは、既に伝えてある。
-		let cancels = press.scrolls.is_none() && !press.claimed;
+		let drag = press.scrolls;
+		let cancels = drag.is_none() && !press.claimed;
 		let (target, last) = (press.target, press.last);
 
 		(press.clicks, press.claimed) = (false, true);
 		(press.scrolls, press.long_press) = (None, None);
 		self.set_active(&last, None);
+
+		if let Some(drag) = drag.filter(|drag| self.dragging_fingers(drag.target) == 0) {
+			self.loosen(drag.target);
+			self.emit_position(drag.target, "scrollenddrag");
+		}
 
 		if cancels && self.tree.get(target).is_some() {
 			let payload = pointer_payload(&self.tree, target, &last);
@@ -217,6 +223,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub(super) fn finish_gesture(&mut self) {
 		self.report_gesture("gestureend");
 		self.input.gesture = None;
+		self.settle_loose();
 	}
 
 	/// 今の値をアプリに伝える。

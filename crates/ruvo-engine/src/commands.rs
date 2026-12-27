@@ -34,7 +34,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 進行中の動きを止めて、`to` へ移る。
 	fn move_scroll(&mut self, id: NodeId, to: Point, animated: bool) {
-		self.stop_scroll();
+		self.stop_scroller(id);
 
 		// 慣性を止めた通知で、アプリが要素を消すことがある。
 		let Some(node) = self.tree.get(id) else {

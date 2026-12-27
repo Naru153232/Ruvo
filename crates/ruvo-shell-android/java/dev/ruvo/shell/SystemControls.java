@@ -118,8 +118,10 @@ final class SystemControls {
 
 					@Override
 					public void onStopTrackingTouch(SeekBar bar) {
-						sliding = false;
-						view.controlMoved(node, Native.CONTROL_END, 0);
+						if (sliding) {
+							sliding = false;
+							view.controlMoved(node, Native.CONTROL_END, 0);
+						}
 					}
 				});
 			}
@@ -133,6 +135,13 @@ final class SystemControls {
 
 			applying = true;
 			enable(widget, !disabled);
+
+			if (disabled && sliding) {
+				// 使えなくなった SeekBar は、指を離したことを知らせない。反映の途中なので後で伝える。
+				sliding = false;
+				view.post(() -> view.controlMoved(node, Native.CONTROL_END, 0));
+			}
+
 			// 使えない部品は Android が薄く描くので、Ruvo の薄さを重ねない。
 			clip.setAlpha(disabled ? 1 : (float) item.optDouble("opacity", 1));
 			recolor(item);
