@@ -4,6 +4,7 @@ import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child, ClickEvent, ElementHandle, ElementProps, Key, KeyEvent, VNode,
 } from "ruvo/jsx-runtime";
+import { ownScroll } from "ruvo/layout";
 import { VirtualList } from "ruvo/list";
 import type { VirtualListHandle } from "ruvo/list";
 import { builtinLabel } from "ruvo/locale";
@@ -298,6 +299,7 @@ export function DataTable<T>(props: DataTableProps<T>): VNode {
 		class: ["ruvo-table", className ?? name].filter(Boolean).join(" "),
 		children: jsx("view", {
 			class: "ruvo-scroll-view ruvo-horizontal ruvo-table-scroll",
+			onScroll: ownScroll,
 			children: jsx("view", {
 				class: "ruvo-table-content",
 				style: { "min-width": `${total}px` },

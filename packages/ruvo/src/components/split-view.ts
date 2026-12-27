@@ -154,15 +154,30 @@ export const SplitView: Component<SplitViewProps> = (props) => {
 	const shown = order.includes(column) ? column : "sidebar";
 	const before = order[order.indexOf(shown) - 1];
 
-	/** 欄の幅を変える。内容の欄が潰れない幅までにする。 */
-	const resize = (key: keyof SplitWidths) => (width: number): void => {
-		const others = (Object.keys(DEFAULTS) as (keyof SplitWidths)[])
-			.filter((item) => item !== key && order.includes(item))
-			.filter((item) => item !== "content" || has(detail))
-			.reduce((sum, item) => sum + widths[item], 0);
-		const next = { ...widths, [key]: clampWidth(width, total - others - NARROWEST) };
+	// 幅を指定する欄のうち、今の画面に出しているものと、その幅。
+	const fixed: (keyof SplitWidths)[] = has(detail) ? ["sidebar", "content"] : ["sidebar"];
+	// 調査の欄は、下限まで縮めても入らない幅では出さない。
+	const all = has(inspector) && inspectorVisible
+		? fitWidths(widths, [...fixed, "inspector"], total)
+		: null;
+	const fitted = all ?? fitWidths(widths, fixed, total) ?? widths;
 
-		if (next[key] !== widths[key]) {
+	/** 欄の幅を変える。残りの欄が潰れない幅までにする。 */
+	const resize = (key: keyof SplitWidths) => (width: number): void => {
+		const shownKeys: (keyof SplitWidths)[] = all ? [...fixed, "inspector"] : fixed;
+		// 出していない欄は数えない。ほかの欄は、縮めて並べている今の幅のままにする。
+		const others = shownKeys
+			.filter((item) => item !== key)
+			.reduce((sum, item) => sum + fitted[item], 0);
+		const next = { ...widths };
+
+		for (const item of shownKeys) {
+			next[item] = fitted[item];
+		}
+
+		next[key] = clampWidth(width, total - others - MAIN);
+
+		if (next[key] !== fitted[key]) {
 			setOwn(next);
 			onWidthsChange?.(next);
 		}
@@ -199,13 +214,6 @@ export const SplitView: Component<SplitViewProps> = (props) => {
 
 		children = [back || null, pane(shown)];
 	} else {
-		const fixed: (keyof SplitWidths)[] = has(detail) ? ["sidebar", "content"] : ["sidebar"];
-		// 調査の欄は、下限まで縮めても入らない幅では出さない。
-		const all = has(inspector) && inspectorVisible
-			? fitWidths(widths, [...fixed, "inspector"], total)
-			: null;
-		const fitted = all ?? fitWidths(widths, fixed, total) ?? widths;
-
 		children = [
 			pane("sidebar", fitted.sidebar),
 			edge("sidebar", fitted.sidebar, 1),
