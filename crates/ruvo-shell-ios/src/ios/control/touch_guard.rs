@@ -19,7 +19,7 @@ define_class!(
 	// SAFETY: 継承した UIView が各メソッドの条件を満たす。
 	unsafe impl NSObjectProtocol for TouchGuard {}
 
-	// 親へ渡さないため、どのメソッドも super を呼ばない。UIKit は、タッチの4つをそろえて
+	// 親へ渡さないため、タッチのメソッドは super を呼ばない。UIKit は、タッチの4つをそろえて
 	// 上書きするよう求める。
 	impl TouchGuard {
 		/// 指が触れた。
@@ -39,8 +39,15 @@ define_class!(
 		fn touches_cancelled(&self, _touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {}
 
 		/// キーが押された。離した知らせは、描画面で押したまま移ったキーのために渡す。
+		///
+		/// 押した知らせをここで止めると、UIKit は欄に文字を入れない。画面のショートカットにしない
+		/// よう、描画面と画面の管理を飛ばして、ウィンドウに渡す。
 		#[unsafe(method(pressesBegan:withEvent:))]
-		fn presses_began(&self, _presses: &NSSet<UIPress>, _event: Option<&UIPressesEvent>) {}
+		fn presses_began(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
+			if let Some(window) = self.window() {
+				window.pressesBegan_withEvent(presses, event);
+			}
+		}
 	}
 );
 
