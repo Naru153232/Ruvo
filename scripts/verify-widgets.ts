@@ -1,6 +1,6 @@
 /**
  * ウィジェットの設定と使用の有無を変え、配布版に受け口や拡張機能が入る条件を調べる。
- * `<Widget>` での定義と、以前の上限の 8 個を超える数も確かめる。
+ * `registerWidget()` での登録と、以前の上限の 8 個を超える数も確かめる。
  * 使い方: verify-widgets.ts <ruvo> <android|ios|macos> [Android の Build-Tools]
  */
 import assert from "node:assert/strict";
@@ -52,21 +52,27 @@ export default function App() {
 `);
 }
 
-/** 設定を使わず、`<Widget>` で 23 個を定義する。SwiftUI の一覧の上限の 10 個も超える。 */
+/** 設定を使わず、`registerWidget()` で 23 個を登録する。SwiftUI の一覧の上限の 10 個も超える。 */
 function sourceMany(): string[] {
 	const names = Array.from({ length: 23 }, (_, index) => `kind-${index}`);
 	const widgets = names.map((name) =>
-		`<Widget name="${name}" title="${name}"><Text>{count.value}</Text></Widget>`);
+		`registerWidget({ name: "${name}", title: "${name}", content: Count });\n`);
 
 	writeFileSync(join(app, "src/App.tsx"), `/** 多くのウィジェットを定義する画面。 */
 import { state, Text, View } from "ruvo";
-import { Widget } from "ruvo/widgets";
+import { registerWidget } from "ruvo/widgets";
 
 const count = state(0);
 
-/** 画面の隣にウィジェットを並べる。 */
+/** どのウィジェットにも表示する中身。 */
+function Count() {
+	return <Text>{count.value}</Text>;
+}
+
+${widgets.join("")}
+/** ウィジェットを含まない画面。 */
 export default function App() {
-	return <><View><Text>確認</Text></View>${widgets.join("")}</>;
+	return <View><Text>確認</Text></View>;
 }
 `);
 	return names;
@@ -140,7 +146,7 @@ try {
 	verify("設定と Widgets.update", ["today", "week"]);
 	configure(false);
 	verify("設定なし", []);
-	verify("<Widget> で 23 個", sourceMany());
+	verify("registerWidget で 23 個", sourceMany());
 	configure(true);
 	source(false);
 	verify("使わない", []);

@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links memerlukan appId khusus untuk aplikasi
 platforms must list at least one target without duplicates	platforms harus mencantumkan minimal satu target tanpa duplikat
 platforms in {} does not include {}	platforms di {} tidak menyertakan {}
-Write name, title and size of <Widget> as plain strings. They are registered with the OS at build time	Tulis name, title, dan size pada <Widget> sebagai string tetap. Nilainya didaftarkan ke OS saat build
-<Widget> needs both name and title	<Widget> memerlukan name dan title
-size of <Widget> must be small, medium or large	size pada <Widget> harus small, medium, atau large
-Write <Widget> at the top level, outside View and other elements	Tulis <Widget> di tingkat teratas, di luar View dan elemen lain
+Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	Tulis name, title, dan size pada registerWidget() sebagai string tetap. Nilainya didaftarkan ke OS saat build
+registerWidget() needs both name and title	registerWidget() memerlukan name dan title
+size of registerWidget() must be small, medium or large	size pada registerWidget() harus small, medium, atau large
+Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	Panggil registerWidget() di tingkat teratas file, di luar komponen dan fungsi. Tulis di sebelah render() dalam src/index.ts
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name pada widgets harus maksimal 40 huruf kecil, angka, atau tanda hubung, dan diawali huruf kecil
 Duplicate widgets name: {}	name widgets duplikat: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title pada widgets harus 1 sampai 60 karakter, tanpa spasi di awal atau akhir dan tanpa karakter kontrol
