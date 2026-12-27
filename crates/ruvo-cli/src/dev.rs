@@ -14,7 +14,7 @@ use crate::server::{Event, Server};
 use crate::typecheck::Checker;
 use crate::watch::Changes;
 use anyhow::{Result, bail};
-use ruvo_compiler::{Compiler, PublicEnv};
+use ruvo_compiler::{Compiler, PublicEnv, UpdateSet};
 use ruvo_protocol::{EngineMessage, ServerMessage, Update};
 
 /// 監視と通信を確認する間隔。
@@ -256,6 +256,11 @@ fn recompile(
 		return Ok(());
 	};
 
+	// 作り直すと前の内容を忘れるので、なくなったものをここで調べる。
+	if let Some(before) = state.compiler.snapshot() {
+		update.removed = missing_ids(&before, &update);
+	}
+
 	// ネイティブコードをやめた場合も、ホストを作り直す。
 	next.native_changed |= !state.native.is_empty();
 	*state = next;
@@ -269,6 +274,27 @@ fn recompile(
 	server.send(None, &ServerMessage::Update(update).to_json());
 
 	restart(state, source, server, options, apps)
+}
+
+/// `before` にあって `after` にない ID。残すと、消した CSS などが端末に残る。
+fn missing_ids(before: &UpdateSet, after: &Update) -> Vec<String> {
+	let kept: BTreeSet<&str> = after
+		.modules
+		.iter()
+		.map(|module| module.id.as_str())
+		.chain(after.styles.iter().map(|style| style.id.as_str()))
+		.chain(after.assets.iter().map(|asset| asset.id.as_str()))
+		.collect();
+
+	before
+		.modules
+		.iter()
+		.map(|module| &module.id)
+		.chain(before.styles.iter().map(|style| &style.id))
+		.chain(before.assets.iter().map(|asset| &asset.id))
+		.filter(|id| !kept.contains(id.as_str()))
+		.cloned()
+		.collect()
 }
 
 /// 起動したアプリと、その相手。
@@ -752,6 +778,29 @@ mod tests {
 		relaunch(&mut state, &mut server, &options, &mut apps);
 		assert!(apps[0].app.is_some());
 		assert_eq!(launches.load(Ordering::SeqCst), 4);
+	}
+
+	/// 再コンパイルで、外した CSS を端末から消せる。
+	#[test]
+	fn recompile_reports_removed_styles() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let app = root.join("app.ts");
+
+		fs::write(&app, "import './theme.css';").unwrap();
+		fs::write(root.join("theme.css"), "text { color: red; }").unwrap();
+		let mut compiler = Compiler::new(root, "app.ts");
+
+		compiler.apply_changes(&[]).unwrap();
+		let before = compiler.snapshot().unwrap();
+
+		fs::write(&app, "export const x = 1;").unwrap();
+		let after = Compiler::new(root, "app.ts")
+			.apply_changes(&[])
+			.unwrap()
+			.into_update(2);
+
+		assert_eq!(missing_ids(&before, &after), ["theme.css"]);
 	}
 
 	/// 改行とタブだけを残し、端末への命令になる文字は見える形にする。
