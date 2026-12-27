@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- macOS のホストで、日付と時刻の埋め込み、色、選択、計器、星の評価、ボタン、候補つきの入力欄、検索欄、貼り付けを AppKit の部品で表示できるようにしました。画面では未確認です。
 - macOS だけの機能を使う [`ruvo/mac-os`](use/mac-os.md) を追加しました。ツールバー、メニューバーの項目、Dock の印と進み具合とメニュー、色と書体のパネル、印刷を使えます。[SymbolView](use/symbol-view.md) と [GlassPanel](use/glass-panel.md) は macOS の配布版でも、[GlassView](use/glass-view.md) は macOS 26 以降で、OS の表示になります。画面では未確認です。
 - [npm ライブラリ](use/npm-libraries.md)で使える範囲を広げました。どの OS でも `fetch`、`XMLHttpRequest`、`URL`、`TextEncoder`、`crypto` などブラウザ標準の機能と、`Buffer`、`stream`、`crypto`、`http` などの Node.js の機能を使えます。axios や uuid がそのまま動きます。アプリのコードからも `fetch` などを呼べ、型も付きます。
 - 設定に [`allowHttp: true`](use/network.md#http-で通信する) を書くと、`http://` と `ws://` で通信できるようにしました。LAN の機器や手元のサーバーにつなぐときに使います。Node.js の `http` は、宛先の形式を省くと `https://` ではなく `http://` につなぎます。
