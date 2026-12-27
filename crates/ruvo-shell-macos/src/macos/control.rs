@@ -126,7 +126,7 @@ fn make(kind: ControlKind, mtm: MainThreadMarker) -> Option<Widget> {
 }
 
 /// 色を AppKit の色にする。
-fn ns_color(color: Option<Color>) -> Option<Retained<NSColor>> {
+pub(super) fn ns_color(color: Option<Color>) -> Option<Retained<NSColor>> {
 	color.map(|color| {
 		NSColor::colorWithSRGBRed_green_blue_alpha(
 			f64::from(color.r),

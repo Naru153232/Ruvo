@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- macOS だけの機能を使う [`ruvo/mac-os`](use/mac-os.md) を追加しました。ツールバー、メニューバーの項目、Dock の印と進み具合とメニュー、色と書体のパネル、印刷を使えます。[SymbolView](use/symbol-view.md) と [GlassPanel](use/glass-panel.md) は macOS の配布版でも、[GlassView](use/glass-view.md) は macOS 26 以降で、OS の表示になります。画面では未確認です。
 - [npm ライブラリ](use/npm-libraries.md)で使える範囲を広げました。どの OS でも `fetch`、`XMLHttpRequest`、`URL`、`TextEncoder`、`crypto` などブラウザ標準の機能と、`Buffer`、`stream`、`crypto`、`http` などの Node.js の機能を使えます。axios や uuid がそのまま動きます。アプリのコードからも `fetch` などを呼べ、型も付きます。
 - 設定に [`allowHttp: true`](use/network.md#http-で通信する) を書くと、`http://` と `ws://` で通信できるようにしました。LAN の機器や手元のサーバーにつなぐときに使います。Node.js の `http` は、宛先の形式を省くと `https://` ではなく `http://` につなぎます。
 - `Switch`、`Slider`、`Progress`、`Spinner`、`Checkbox`、`Radio`、`SegmentedControl`、`Stepper`、`PageControl` を、OS に部品がある iOS、macOS、Android ではその部品で表示するようにしました。`native={false}` でこれまでの表示になります。Ruvo が描く部品にも動きを付け、`Spinner` は回る輪にしました。実機では未確認です。

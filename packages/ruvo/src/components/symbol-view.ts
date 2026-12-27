@@ -1,4 +1,4 @@
-// SF Symbols の絵柄。iOS の配布版は OS の絵柄を出し、ほかは `fallback` を出す。
+// SF Symbols の絵柄。iOS と macOS の配布版は OS の絵柄を出し、ほかは `fallback` を出す。
 // この部品を使うアプリだけに、絵柄の Swift を組み込む。
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps } from "ruvo/jsx-runtime";
@@ -21,7 +21,7 @@ export type SymbolViewProps = Omit<ElementProps["view"], "children" | "weight"> 
 
 const SystemSymbol = nativeView("symbol", []);
 
-/** SF Symbols を使えるか。iOS の配布版だけで true になる。 */
+/** SF Symbols を使えるか。iOS と macOS の配布版だけで true になる。 */
 export function isSymbolAvailable(): boolean {
 	return nativeAvailable("symbol");
 }

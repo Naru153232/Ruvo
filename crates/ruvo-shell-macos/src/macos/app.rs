@@ -93,6 +93,33 @@ define_class!(
 		/// ウィンドウを閉じたら終了する。開発用の CLI も、これを見て終わる。
 		#[unsafe(method(applicationShouldTerminateAfterLastWindowClosed:))]
 		fn terminates_after_last_window(&self, _app: &NSApplication) -> bool {
+			// 隠しただけのウィンドウを、閉じたと数えることがある。
+			#[cfg(feature = "mac")]
+			let ends = !self.keeps_running();
+			#[cfg(not(feature = "mac"))]
+			let ends = true;
+
+			ends
+		}
+
+		/// Dock のアイコンを右クリックしたときの、アプリのメニュー。
+		#[cfg(feature = "mac")]
+		#[unsafe(method_id(applicationDockMenu:))]
+		fn dock_menu(&self, _app: &NSApplication) -> Option<Retained<objc2_app_kit::NSMenu>> {
+			self.ivars()
+				.screen
+				.get()
+				.and_then(|screen| screen.view.dock_menu())
+		}
+
+		/// Dock のアイコンを押した。閉じて隠れているウィンドウを戻す。
+		#[cfg(feature = "mac")]
+		#[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+		fn handle_reopen(&self, _app: &NSApplication, visible: bool) -> bool {
+			if let Some(screen) = self.ivars().screen.get().filter(|_| !visible) {
+				screen.view.show_window();
+			}
+
 			true
 		}
 
@@ -148,6 +175,20 @@ define_class!(
 			self.window_focus(false);
 		}
 
+		/// 閉じるボタンが押された。動かし続けるアプリでは、隠すだけにする。
+		#[cfg(feature = "mac")]
+		#[unsafe(method(windowShouldClose:))]
+		fn should_close(&self, window: &NSWindow) -> bool {
+			let keeps =
+				(self.ivars().screen.get()).is_some_and(|screen| screen.view.keeps_running());
+
+			if keeps {
+				window.orderOut(None);
+			}
+
+			!keeps
+		}
+
 		/// 閉じられる。
 		#[unsafe(method(windowWillClose:))]
 		fn will_close(&self, _notification: &NSNotification) {
@@ -163,6 +204,12 @@ impl AppDelegate {
 
 		// SAFETY: NSObject の init の形と一致する。
 		unsafe { msg_send![super(this), init] }
+	}
+
+	/// ウィンドウを閉じても、メニューバーに残って動き続けるか。
+	#[cfg(feature = "mac")]
+	fn keeps_running(&self) -> bool {
+		(self.ivars().screen.get()).is_some_and(|screen| screen.view.keeps_running())
 	}
 
 	/// ウィンドウを作って前面に出し、Engine を始める。

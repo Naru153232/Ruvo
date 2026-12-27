@@ -9,7 +9,7 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["svg", "storage", "files", "haptics", "notifications", "location", "camera", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "audio", "video", "ruvo-services-apple/development", "dep:ruvo-dev-client", "dep:dispatch2"]
+development = ["svg", "storage", "files", "haptics", "notifications", "location", "camera", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "mac", "audio", "video", "ruvo-services-apple/development", "dep:ruvo-dev-client", "dep:dispatch2"]
 packaged = []
 # SVG の素材を含むアプリだけに入れる。
 svg = ["dep:ruvo-svg"]
@@ -26,6 +26,8 @@ picker = ["services", "ruvo-services-apple/picker"]
 clipboard = ["services"]
 # アプリの Swift のコードと、バックグラウンド処理。中身は CLI がアプリに入れるライブラリ。
 native = ["services", "dep:ruvo-native-apple"]
+# macOS だけの機能 (Dock、メニューバーの項目、ツールバーなど)。
+mac = ["native", "dep:serde_json"]
 # 上の4つに共通する依頼の受け渡し。直接は選ばない。
 services = ["dep:ruvo-services-apple"]
 audio = ["media"]
@@ -79,3 +81,4 @@ ruvo-svg = { workspace = true, optional = true }
 ruvo-widgets-apple = { workspace = true, optional = true }
 ruvo-text-parley.workspace = true
 ruvo-storage = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }

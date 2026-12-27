@@ -63,6 +63,8 @@ pub struct NativeModules {
 	pub glass_panel: bool,
 	/// SF Symbols の絵柄。
 	pub symbol: bool,
+	/// Dock やツールバーなど、macOS だけの機能。Swift を使わないので [`Self::names`] には含めない。
+	pub mac: bool,
 	/// アプリ自身が書いたネイティブコード。SDK の機能ではないので [`Self::names`] には含めない。
 	pub app: bool,
 }
@@ -111,6 +113,8 @@ impl NativeModules {
 
 	/// SDK のモジュールを使うなら、その機能を有効にする。
 	pub fn mark(&mut self, module: &str) {
+		self.mac |= module == "ruvo/mac-os";
+
 		let Some((_, name)) = Self::SDK.iter().find(|(id, _)| *id == module) else {
 			return;
 		};

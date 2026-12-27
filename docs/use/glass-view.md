@@ -19,9 +19,9 @@ export default function App() {
 - 角の丸みや影は `style` や CSS の `.ruvo-glass` で変えられます。
 - ガラスの後ろに何かを描くと効果が見えます。`Stack` で背景の画像の上に重ねるなどします。
 
-## iOS の Liquid Glass
+## iOS と macOS の Liquid Glass
 
-iOS 26 以降では、`GlassView` は OS の `UIGlassEffect` になります。子はこれまでどおり Ruvo が描き、ガラスの上に重ねます。`variant` はガラスの種類、`tint` は色に使います。影、背景、枠線の指定は使わず、OS のガラスの見た目になります。角の丸みは `border-radius` に従います。
+iOS 26 と macOS 26 以降では、`GlassView` は OS のガラス (`UIGlassEffect`、`NSGlassEffectView`) になります。子はこれまでどおり Ruvo が描き、ガラスの上に重ねます。`variant` はガラスの種類、`tint` は色に使います。影、背景、枠線の指定は使わず、OS のガラスの見た目になります。角の丸みは `border-radius` に従います。
 
 - ガラスの中身と、それに重ねて後から描く要素 (Modal、下タブなど) は、ガラスより手前の面に描きます。重ならない要素は下の面に残るので、後のガラスもその背景をぼかせます。
 - ガラスを入れ子にした場合、内側は Ruvo がぼかして描きます。
@@ -30,7 +30,7 @@ iOS 26 以降では、`GlassView` は OS の `UIGlassEffect` になります。�
 
 ## 制限
 
-- iOS 26 より前と他の OS は、CSS の `backdrop-filter` で Ruvo がぼかして描きます。
+- iOS 26 と macOS 26 より前、他の OS は、CSS の `backdrop-filter` で Ruvo がぼかして描きます。
 - 後ろを描き直してぼかすので、大きな面やスクロールする画面で多く使うと重くなります。
 - ぼかして描く場合は、後ろの OS の部品 (動画、ネイティブの部品) をぼかせません。
 - 画面と実機での確認は行っていません。
