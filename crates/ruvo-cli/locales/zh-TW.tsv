@@ -401,7 +401,10 @@ The app project	應用程式專案
 The first file to run (relative to the project)	最先執行的檔案（相對於專案）
 Forbid a first build and use only artifacts already set up	禁止首次建置，只使用已準備好的產物
 No screen (for checking behavior).	無畫面（用於檢查行為）。
-iOS simulator name or UDID, or Android AVD name or emulator ID	iOS 模擬器名稱或 UDID，或 Android AVD 名稱或模擬器 ID
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	iOS 模擬器名稱或 UDID，或 Android AVD 名稱或模擬器 ID（未指定值時從清單中選擇）
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	若要從清單中選擇，請在互動式終端機中指定 ios 或 android 其中之一。名稱可用 ruvo devices 查看
+Choose a device	選擇裝置
+No device was chosen	未選擇任何裝置
 The device chosen with `--device` last time, kept per target.	上次用 `--device` 選擇的裝置，按目標分別記憶。
 web: port to serve on (default: any free port)	web：服務連接埠（預設：任意閒置連接埠）
 Start without opening the web browser or the iOS simulator screen	啟動時不開啟瀏覽器或 iOS 模擬器畫面

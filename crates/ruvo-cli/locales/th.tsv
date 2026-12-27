@@ -401,7 +401,10 @@ The app project	โปรเจกต์ของแอป
 The first file to run (relative to the project)	ไฟล์แรกที่จะรัน (สัมพัทธ์กับโปรเจกต์)
 Forbid a first build and use only artifacts already set up	ห้ามบิลด์ครั้งแรก ใช้เฉพาะอาร์ติแฟกต์ที่เตรียมไว้แล้ว
 No screen (for checking behavior).	ไม่มีหน้าจอ (สำหรับตรวจพฤติกรรม)
-iOS simulator name or UDID, or Android AVD name or emulator ID	ชื่อหรือ UDID ของซิมูเลเตอร์ iOS หรือชื่อ AVD หรือ ID อีมูเลเตอร์ของ Android
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	ชื่อหรือ UDID ของซิมูเลเตอร์ iOS หรือชื่อ AVD หรือ ID อีมูเลเตอร์ของ Android (ไม่ใส่ค่า: เลือกจากรายการ)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	หากต้องการเลือกจากรายการ ให้ระบุ ios หรือ android อย่างใดอย่างหนึ่งในเทอร์มินัลแบบโต้ตอบ ตรวจสอบชื่อได้ด้วย ruvo devices
+Choose a device	เลือกอุปกรณ์
+No device was chosen	ไม่ได้เลือกอุปกรณ์
 The device chosen with `--device` last time, kept per target.	อุปกรณ์ที่เลือกครั้งก่อนด้วย `--device` จำแยกตามเป้าหมาย
 web: port to serve on (default: any free port)	web: พอร์ตที่ให้บริการ (ค่าเริ่มต้น: พอร์ตว่างใดก็ได้)
 Start without opening the web browser or the iOS simulator screen	เริ่มโดยไม่เปิดเว็บเบราว์เซอร์หรือหน้าจอซิมูเลเตอร์ iOS

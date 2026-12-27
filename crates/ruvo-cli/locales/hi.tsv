@@ -401,7 +401,10 @@ The app project	ऐप प्रोजेक्ट
 The first file to run (relative to the project)	सबसे पहले चलने वाली फ़ाइल (प्रोजेक्ट के सापेक्ष)
 Forbid a first build and use only artifacts already set up	पहली बार का बिल्ड न करें और सिर्फ़ पहले से तैयार आर्टिफ़ैक्ट इस्तेमाल करें
 No screen (for checking behavior).	बिना स्क्रीन के (व्यवहार जाँचने के लिए)।
-iOS simulator name or UDID, or Android AVD name or emulator ID	iOS सिम्युलेटर का नाम या UDID, या Android AVD का नाम या एमुलेटर ID
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	iOS सिम्युलेटर का नाम या UDID, या Android AVD का नाम या एमुलेटर ID (मान न दें तो सूची से चुनें)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	सूची से चुनने के लिए इंटरैक्टिव टर्मिनल में ios या android में से कोई एक दें। नाम ruvo devices से जाँचें
+Choose a device	डिवाइस चुनें
+No device was chosen	कोई डिवाइस नहीं चुना गया
 The device chosen with `--device` last time, kept per target.	पिछली बार `--device` से चुना गया डिवाइस, हर टारगेट के लिए अलग याद रहता है।
 web: port to serve on (default: any free port)	web: सर्व करने का पोर्ट (डिफ़ॉल्ट: कोई भी खाली पोर्ट)
 Start without opening the web browser or the iOS simulator screen	वेब ब्राउज़र या iOS सिम्युलेटर की स्क्रीन खोले बिना शुरू करें

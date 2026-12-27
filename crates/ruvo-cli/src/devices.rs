@@ -93,15 +93,70 @@ pub fn avd_names() -> Result<Vec<String>> {
 
 /// iOS のバージョンを表示用に整形する。
 fn row(simulator: Simulator) -> Value {
-	let version = simulator
-		.version
-		.iter()
-		.map(u32::to_string)
-		.collect::<Vec<_>>()
-		.join(".");
+	let version = version(&simulator.version);
 
 	json!({"platform":"ios","name":simulator.name,"id":simulator.id,
 		"kind":"simulator","booted":simulator.booted,"version":version})
+}
+
+/// 値なしの `--device` で、一覧から選んだ端末の指定を返す。iOS は UDID、Android は AVD 名。
+pub fn choose(platforms: &[Platform]) -> Result<String> {
+	let mobile: Vec<Platform> = platforms
+		.iter()
+		.copied()
+		.filter(|platform| matches!(platform, Platform::Ios | Platform::Android))
+		.collect();
+	let &[platform] = mobile.as_slice() else {
+		bail!(
+			"To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices"
+		);
+	};
+
+	ensure!(
+		crate::install::interactive(),
+		"To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices"
+	);
+
+	let devices: Vec<(String, String)> = if platform == Platform::Ios {
+		simulators()?
+			.into_iter()
+			.map(|device| {
+				let label = format!(
+					"{} (iOS {}){}",
+					device.name,
+					version(&device.version),
+					if device.booted { " *" } else { "" }
+				);
+
+				(label, device.id)
+			})
+			.collect()
+	} else {
+		avd_names()?
+			.into_iter()
+			.map(|name| (name.clone(), name))
+			.collect()
+	};
+
+	ensure!(
+		!devices.is_empty(),
+		"No virtual devices. Add one in Xcode or Android Studio."
+	);
+
+	let labels: Vec<String> = devices.iter().map(|(label, _)| label.clone()).collect();
+	let index = crate::language::select(&crate::i18n::tr("Choose a device"), &labels, 0)?
+		.context("No device was chosen")?;
+
+	Ok(devices[index].1.clone())
+}
+
+/// iOS のバージョンを表示用にする。
+fn version(parts: &[u32]) -> String {
+	parts
+		.iter()
+		.map(u32::to_string)
+		.collect::<Vec<_>>()
+		.join(".")
 }
 
 /// プラットフォームを省略した場合は利用できる仮想端末をすべて表示する。

@@ -107,7 +107,7 @@ impl Driver for Ios {
 		output(&["simctl", "bootstatus", &udid, "-b"])?;
 
 		if !options.no_open {
-			show_simulator();
+			show_simulator(&udid);
 		}
 
 		let app = artifact
@@ -144,8 +144,28 @@ fn display_app(developer: &Path) -> Option<PathBuf> {
 	[hub, simulator].into_iter().find(|app| app.is_dir())
 }
 
+/// 起動した端末の画面を出すための `open` の引数。Device Hub は端末を指す URL を開かないと
+/// その端末が前に出ない。Simulator は起動するときに端末を受け取る。
+fn show_arguments(app: Option<&Path>, udid: &str) -> Vec<Vec<String>> {
+	let Some(app) = app else {
+		return vec![vec!["-a".into(), "Simulator".into()]];
+	};
+	let path = app.to_string_lossy().into_owned();
+
+	if app.ends_with("DeviceHub.app") {
+		vec![vec![path], vec![format!("devices://device/open?id={udid}")]]
+	} else {
+		vec![vec![
+			path,
+			"--args".into(),
+			"-CurrentDeviceUDID".into(),
+			udid.into(),
+		]]
+	}
+}
+
 /// アプリの表示に失敗しても、端末へのインストールと接続は続ける。
-fn show_simulator() {
+fn show_simulator(udid: &str) {
 	let selected = Command::new("xcode-select")
 		.arg("-p")
 		.output()
@@ -153,15 +173,16 @@ fn show_simulator() {
 		.filter(|value| value.status.success())
 		.and_then(|value| String::from_utf8(value.stdout).ok())
 		.and_then(|path| display_app(Path::new(path.trim())));
-	let mut command = Command::new("open");
+	let shown = show_arguments(selected.as_deref(), udid)
+		.into_iter()
+		.all(|arguments| {
+			Command::new("open")
+				.args(arguments)
+				.output()
+				.is_ok_and(|value| value.status.success())
+		});
 
-	if let Some(path) = selected {
-		command.arg(path);
-	} else {
-		command.args(["-a", "Simulator"]);
-	}
-
-	if !command.output().is_ok_and(|value| value.status.success()) {
+	if !shown {
 		eprintln!("Open the simulator screen with Device Hub or Simulator in Xcode");
 	}
 }
@@ -185,12 +206,21 @@ fn output(args: &[&str]) -> Result<String> {
 /// 使うシミュレーターの UDID。名前の指定がなければ、起動中の iPhone、
 /// それもなければ一番新しい iOS の iPhone を選ぶ。
 fn pick_device(list: Vec<Simulator>, name: Option<&str>) -> Result<String> {
-	list.into_iter()
-		.find(|d| match name {
-			Some(name) => name == d.id || name == d.name,
-			None => d.name.starts_with("iPhone"),
-		})
-		.map(|device| device.id)
+	let found = match name {
+		// 大文字と小文字まで合う名前がなければ、区別せずに探す。
+		Some(name) => list
+			.iter()
+			.find(|d| name == d.id || name == d.name)
+			.or_else(|| {
+				list.iter().find(|d| {
+					name.eq_ignore_ascii_case(&d.id) || name.eq_ignore_ascii_case(&d.name)
+				})
+			}),
+		None => list.iter().find(|d| d.name.starts_with("iPhone")),
+	};
+
+	found
+		.map(|device| device.id.clone())
 		.with_context(|| match name {
 			Some(name) => format!("\"{name}\" not found. Check with ruvo devices ios"),
 			None => "No iPhone simulator. Add one in Xcode".to_string(),
@@ -240,6 +270,19 @@ mod tests {
 		assert_eq!(display_app(&developer), Some(hub));
 	}
 
+	/// Device Hub には端末の URL を、Simulator には端末の指定を渡す。
+	#[test]
+	fn shows_the_booted_device() {
+		let hub = show_arguments(Some(Path::new("/x/DeviceHub.app")), "abc");
+		let simulator = show_arguments(Some(Path::new("/x/Simulator.app")), "abc");
+
+		assert_eq!(hub[1], ["devices://device/open?id=abc"]);
+		assert_eq!(
+			simulator[0],
+			["/x/Simulator.app", "--args", "-CurrentDeviceUDID", "abc"]
+		);
+	}
+
 	/// 起動中を優先し、次に新しい iOS を選ぶ。
 	#[test]
 	fn picks_a_simulator() {
@@ -268,6 +311,14 @@ mod tests {
 			)
 			.unwrap(),
 			"ipad"
+		);
+		assert_eq!(
+			pick_device(
+				crate::devices::ios_devices(&list).unwrap(),
+				Some("iphone 16 pro")
+			)
+			.unwrap(),
+			"pro"
 		);
 		assert!(
 			pick_device(

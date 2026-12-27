@@ -401,7 +401,10 @@ The app project	Proyek aplikasi
 The first file to run (relative to the project)	File pertama yang dijalankan (relatif terhadap proyek)
 Forbid a first build and use only artifacts already set up	Larang build pertama dan gunakan hanya artefak yang sudah disiapkan
 No screen (for checking behavior).	Tanpa layar (untuk memeriksa perilaku).
-iOS simulator name or UDID, or Android AVD name or emulator ID	Nama atau UDID simulator iOS, atau nama AVD atau ID emulator Android
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	Nama atau UDID simulator iOS, atau nama AVD atau ID emulator Android (tanpa nilai: pilih dari daftar)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	Untuk memilih dari daftar, berikan salah satu dari ios atau android di terminal interaktif. Periksa nama dengan ruvo devices
+Choose a device	Pilih perangkat
+No device was chosen	Tidak ada perangkat yang dipilih
 The device chosen with `--device` last time, kept per target.	Perangkat yang terakhir dipilih dengan `--device`, disimpan per target.
 web: port to serve on (default: any free port)	web: port untuk server (default: port kosong mana saja)
 Start without opening the web browser or the iOS simulator screen	Mulai tanpa membuka browser web atau layar simulator iOS

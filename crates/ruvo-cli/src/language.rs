@@ -363,7 +363,7 @@ pub fn run(code: Option<&str>) -> Result<()> {
 }
 
 /// 上下の矢印キー(または j、k)で 1 つ選ぶ。Esc、q、Ctrl+C は `None`。
-fn select(title: &str, items: &[String], mut selected: usize) -> Result<Option<usize>> {
+pub(crate) fn select(title: &str, items: &[String], mut selected: usize) -> Result<Option<usize>> {
 	let term = Term::stderr();
 
 	term.write_line(title)?;

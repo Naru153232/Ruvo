@@ -401,7 +401,10 @@ The app project	Uygulama projesi
 The first file to run (relative to the project)	İlk çalıştırılacak dosya (projeye göreli)
 Forbid a first build and use only artifacts already set up	İlk derlemeyi yasakla ve yalnızca hazır çıktıları kullan
 No screen (for checking behavior).	Ekransız (davranışı denetlemek için).
-iOS simulator name or UDID, or Android AVD name or emulator ID	iOS simülatör adı veya UDID'si ya da Android AVD adı veya emülatör kimliği
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	iOS simülatör adı veya UDID'si ya da Android AVD adı veya emülatör kimliği (değer verilmezse listeden seçilir)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	Listeden seçmek için etkileşimli bir terminalde ios veya android seçeneklerinden birini verin. Adları ruvo devices ile görün
+Choose a device	Bir cihaz seçin
+No device was chosen	Hiçbir cihaz seçilmedi
 The device chosen with `--device` last time, kept per target.	Geçen sefer `--device` ile seçilen cihaz; her hedef için ayrı tutulur.
 web: port to serve on (default: any free port)	web: sunulacak bağlantı noktası (varsayılan: boş herhangi bir bağlantı noktası)
 Start without opening the web browser or the iOS simulator screen	Web tarayıcısını veya iOS simülatör ekranını açmadan başlatır

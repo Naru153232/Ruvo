@@ -401,7 +401,10 @@ The app project	Das App-Projekt
 The first file to run (relative to the project)	Die zuerst auszuführende Datei (relativ zum Projekt)
 Forbid a first build and use only artifacts already set up	Verbietet einen ersten Build und verwendet nur bereits eingerichtete Artefakte
 No screen (for checking behavior).	Ohne Bildschirm (zum Prüfen des Verhaltens).
-iOS simulator name or UDID, or Android AVD name or emulator ID	Name oder UDID des iOS-Simulators oder Android-AVD-Name bzw. Emulator-ID
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	Name oder UDID des iOS-Simulators oder Android-AVD-Name bzw. Emulator-ID (ohne Wert: aus einer Liste wählen)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	Zur Auswahl aus einer Liste entweder ios oder android in einem interaktiven Terminal angeben. Die Namen zeigt ruvo devices
+Choose a device	Gerät wählen
+No device was chosen	Es wurde kein Gerät gewählt
 The device chosen with `--device` last time, kept per target.	Das zuletzt mit `--device` gewählte Gerät, je Ziel gespeichert.
 web: port to serve on (default: any free port)	web: Port für den Server (Standard: beliebiger freier Port)
 Start without opening the web browser or the iOS simulator screen	Startet, ohne den Webbrowser oder den iOS-Simulatorbildschirm zu öffnen
