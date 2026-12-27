@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::css::style::Display;
 use crate::engine::Engine;
-use crate::hit::screen_rect;
+use crate::hit::shown_rect;
 use crate::input::is_disabled;
 use crate::tree::{Content, ElementData, Tree};
 
@@ -412,7 +412,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			_ => element.text("aria-valuetext"),
 		};
 
-		let own = screen_rect(&self.tree, id);
+		let own = shown_rect(&self.tree, id);
 		// 段落の一部になった要素は自分の枠を持たない。
 		let is_inline = own.width == 0.0 && own.height == 0.0;
 

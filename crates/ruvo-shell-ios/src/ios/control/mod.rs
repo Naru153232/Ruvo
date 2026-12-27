@@ -9,9 +9,11 @@ mod basic;
 mod button;
 mod color;
 mod days;
+mod drag;
 mod moment;
 mod paste;
 mod search;
+mod slider;
 mod touch_guard;
 mod wheel;
 
@@ -25,6 +27,7 @@ use objc2_ui_kit::{UIControl, UIControlEvents, UITextField, UIView};
 use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
 
 pub use color::{hex, parse as parse_color};
+pub use drag::ControlDrag;
 pub use touch_guard::TouchGuard;
 
 use super::controller::RootController;

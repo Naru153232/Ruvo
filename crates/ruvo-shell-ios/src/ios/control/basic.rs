@@ -11,6 +11,7 @@ use objc2_ui_kit::{
 use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
 
 use super::color::ui_color;
+use super::slider::watch_taps;
 use super::{Change, Part, listen};
 use crate::ios::controller::RootController;
 
@@ -100,6 +101,7 @@ impl Basic {
 			);
 
 			if kind == ControlKind::Slider {
+				watch_taps(control, owner);
 				listen(
 					control,
 					owner,

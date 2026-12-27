@@ -353,6 +353,16 @@ pub fn local_point(tree: &Tree, id: NodeId, point: Point) -> Option<Point> {
 
 /// 画面の左上から見た、枠の左上の位置を返す。変形は考えない。
 pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
+	rect_on_screen(tree, id, false)
+}
+
+/// `transform` も含めて、要素が見えている枠を返す。回転したら、それを囲む枠になる。
+pub fn shown_rect(tree: &Tree, id: NodeId) -> Rect {
+	rect_on_screen(tree, id, true)
+}
+
+/// 要素の枠を、祖先のスクロールを含めて画面の座標にする。`moved` なら `transform` も含める。
+fn rect_on_screen(tree: &Tree, id: NodeId, moved: bool) -> Rect {
 	let size = tree.nodes[&id].layout.rect;
 	let mut rect = Rect::new(0.0, 0.0, size.width, size.height);
 
@@ -363,6 +373,13 @@ pub fn screen_rect(tree: &Tree, id: NodeId) -> Rect {
 			let scroll = node.layout.offset();
 
 			rect = rect.offset(-scroll.x, -scroll.y);
+		}
+
+		if moved && node.style.paint.has_transform() {
+			let own = node.layout.rect;
+			let space = node.style.paint.space(own.width, own.height);
+
+			rect = space.flatten().bounds(rect).unwrap_or(rect);
 		}
 
 		if is_fixed_to_screen(tree, id) {

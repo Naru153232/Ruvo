@@ -55,6 +55,13 @@ final class MotionReader {
 		Native.motion(id, header, pointers, values);
 	}
 
+	/** OS の部品に触れて動いた指を、後ろの操作に使うかを返す。 */
+	static boolean takeControl(long id, View view, MotionEvent start, MotionEvent now) {
+		return Native.takeControl(id, new float[] {
+			density(view), start.getX(), start.getY(), now.getX(), now.getY(),
+		});
+	}
+
 	/** ホイールの回転を伝え、使ったかを返す。 */
 	static boolean scroll(long id, View view, MotionEvent event) {
 		ViewConfiguration configuration = ViewConfiguration.get(view.getContext());

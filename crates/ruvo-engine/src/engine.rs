@@ -64,7 +64,7 @@ pub struct Engine<P, J, T> {
 	scripts: Scripts,
 	scene: Scene,
 	/// ホストに渡してある、描画面の上に重ねる表示。
-	overlays: Vec<ruvo_platform::Overlay>,
+	pub(crate) overlays: Vec<ruvo_platform::Overlay>,
 	/// ほかのものに隠れているので、Ruvo が描いている操作部品。
 	covered: std::collections::BTreeSet<NodeId>,
 	/// 操作部品が動いたので、値が同じでもホストに渡し直すか。

@@ -79,6 +79,8 @@ pub struct Host {
 	viewport: Viewport,
 	lifecycle: Lifecycle,
 	pointers: Pointers,
+	/// 次に触れ始める指は、OS の部品から取り上げたもの。
+	taking: bool,
 	/// 触れている指とペン。
 	touches: Vec<Touch>,
 	ime: ImeSession,
@@ -211,6 +213,7 @@ impl Host {
 			viewport,
 			lifecycle: Lifecycle::Inactive,
 			pointers: Pointers::default(),
+			taking: false,
 			touches: Vec::new(),
 			ime: ImeSession::default(),
 			input: None,
@@ -378,10 +381,22 @@ impl Host {
 		}
 
 		for event in self.pointers.translate(motion) {
-			self.engine.handle(Event::Pointer(event));
+			if event.phase == PointerPhase::Down && std::mem::take(&mut self.taking) {
+				self.engine.take_control_press(event);
+			} else {
+				self.engine.handle(Event::Pointer(event));
+			}
+
 			// 利用者がキーボードだけを閉じていた場合に、触れると出し直す。
 			self.show_keyboard |= self.track_tap(&event);
 		}
+	}
+
+	/// OS の部品に `start` で触れて `now` まで動いた指を、後ろの操作に使うかを返す。使うなら、次に
+	/// 触れ始める指は部品を押さない。描画面にほかの指が触れている間は、部品に任せる。
+	pub fn take_control(&mut self, start: Point, now: Point) -> bool {
+		self.taking = !self.pointers.is_touching() && self.engine.control_yields(start, now);
+		self.taking
 	}
 
 	/// 指かペンで触れてほとんど動かさずに離したときだけ `true` を返す。スクロールと区別するため、

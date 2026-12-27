@@ -198,6 +198,14 @@ final class Native {
 	 */
 	static native void motion(long id, int[] header, int[] pointers, float[] values);
 
+	/**
+	 * OS の部品に触れた指が動いたとき、後ろの操作に使うかを返す。true なら、次の motion の触れ始めは
+	 * 部品を押さない。
+	 *
+	 * @param values 倍率、触れ始めの x と y、今の x と y
+	 */
+	static native boolean takeControl(long id, float[] values);
+
 	/** ホイールの回転を伝える。values は x、y、横と縦の回転、横と縦の1回転の長さ、倍率。 */
 	static native boolean scroll(long id, float[] values);
 
