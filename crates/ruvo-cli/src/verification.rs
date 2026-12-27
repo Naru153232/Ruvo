@@ -183,7 +183,7 @@ impl Project {
 		let (files, ui) = project::inspected(&self.root, source, &self.entry()?)?;
 		let mut bundle = files.package(build.tree_shaking, build.minify)?;
 
-		bundle.features = config.features(bundle.features);
+		bundle.features.widgets &= !config.all_widgets(&files.widgets)?.is_empty();
 		let bytes = bundle.code.len();
 		let report = |id: &str, size: usize| json!({ "id": id, "bytes": size });
 		let modules: Vec<_> = files
