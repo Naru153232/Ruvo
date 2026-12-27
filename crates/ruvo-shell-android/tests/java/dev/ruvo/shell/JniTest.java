@@ -287,6 +287,7 @@ final class JniTest implements HostCallbacks {
 		Native.controlText(id, 999, "日本");
 		Native.controlFocus(id, 999, true);
 		Native.controlFocus(id, 999, false);
+		check("部品の上の指", false, Native.takeControl(id, new float[] {1, 0, 0, 0, 50}));
 		Native.surface(id, null);
 		Native.draw(id);
 		Native.destroy(id);

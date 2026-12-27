@@ -9,6 +9,7 @@ use jni::objects::{JClass, JFloatArray, JIntArray, JString};
 use jni::sys::{jboolean, jint, jlong};
 use jni::{EnvUnowned, jni_mangle};
 use ruvo_engine::EditCommand;
+use ruvo_platform::Point;
 
 /// 指、ペン、マウスの操作を伝える。並びは Native.java の motion と同じ。
 #[jni_mangle("dev.ruvo.shell.Native")]
@@ -67,6 +68,34 @@ pub extern "system" fn motion<'a>(
 		Ok(())
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// OS の部品に触れて動いた指を、後ろの操作に使うかを返す。並びは倍率、触れ始め、今の位置。
+#[jni_mangle("dev.ruvo.shell.Native")]
+pub extern "system" fn take_control<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	values: JFloatArray<'a>,
+) -> jboolean {
+	env.with_env(|env| -> Result<jboolean> {
+		let [density, start_x, start_y, x, y] = floats(env, &values)?;
+
+		if density <= 0.0 {
+			return Ok(false);
+		}
+
+		let point = |x: f32, y: f32| Point {
+			x: x / density,
+			y: y / density,
+		};
+		let taken = with_host(id, |host| {
+			host.take_control(point(start_x, start_y), point(x, y))
+		});
+
+		Ok(taken.unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// ホイールの回転を伝え、使ったかを返す。並びは位置、回転、1回転の長さ、倍率。

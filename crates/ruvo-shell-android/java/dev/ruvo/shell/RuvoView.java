@@ -638,14 +638,37 @@ final class RuvoView extends SurfaceView
 			selection.setPressing(true);
 		}
 
+		forwardTouch(event);
+		return true;
+	}
+
+	/**
+	 * OS の部品の上で動いた指を後ろの操作に使うなら、触れ始めから渡して true を返す。
+	 *
+	 * 部品で文字を入力していても、スクロールでは入力先を動かさない。
+	 */
+	boolean takeTouch(MotionEvent start, MotionEvent now) {
+		if (!MotionReader.takeControl(host, this, start, now)) {
+			return false;
+		}
+
+		touched = true;
+		selection.setPressing(true);
+		MotionReader.send(host, this, start);
+		forwardTouch(now);
+		return true;
+	}
+
+	/** 取り上げた指の続きを伝える。 */
+	void forwardTouch(MotionEvent event) {
+		int action = event.getActionMasked();
+
 		MotionReader.send(host, this, event);
 		flush();
 
 		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
 			selection.setPressing(false);
 		}
-
-		return true;
 	}
 
 	/** Android に通常の View と同じ方法で、共通 Engine の要素を公開する。 */

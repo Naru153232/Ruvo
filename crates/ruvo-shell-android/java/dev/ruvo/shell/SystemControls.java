@@ -253,7 +253,7 @@ final class SystemControls {
 	private final RuvoView view;
 	private final Map<Long, Entry> entries = new HashMap<>();
 	/** すべての部品を入れる層。描画面のすぐ上に置く。 */
-	private FrameLayout layer;
+	private ControlLayer layer;
 	/** 部品のテーマ。端末の配色が変わったら作り直す。 */
 	private Context themed;
 	private boolean dark;
@@ -355,7 +355,7 @@ final class SystemControls {
 		if (items.length() > 0 && layer == null) {
 			ViewGroup parent = (ViewGroup) view.getParent();
 
-			layer = new FrameLayout(view.getContext());
+			layer = new ControlLayer(view);
 			layer.setImportantForAccessibility(
 					View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 			parent.addView(layer, parent.indexOfChild(view) + 1, new FrameLayout.LayoutParams(

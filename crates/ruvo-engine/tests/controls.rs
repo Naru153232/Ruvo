@@ -4,8 +4,8 @@ mod common;
 
 use common::App;
 use ruvo_platform::{
-	Command, ControlEvent, ControlKind, Event, KeyEvent, Modifiers, Overlay, OverlayContent,
-	Viewport,
+	Command, ControlEvent, ControlKind, Event, KeyEvent, Modifiers, Overlay, OverlayContent, Point,
+	PointerButton, PointerEvent, PointerKind, PointerPhase, Viewport,
 };
 
 /// 入れたスイッチを1つ置く操作。
@@ -310,4 +310,100 @@ fn a_disabled_control_still_ends() {
 	}
 
 	assert_eq!(app.record.borrow().logs, ["start", "end"]);
+}
+
+/// OS の部品の上から始めた指は、部品が使わない向きのときだけ、後ろの一覧を動かす。押す操作には
+/// しない。
+#[test]
+fn drags_over_a_control_scroll_the_list() {
+	let point = |x, y| Point { x, y };
+	let start = point(20.0, 60.0);
+
+	for (kind, variant, vertical) in [
+		("switch", "", true),
+		("slider", "", true),
+		("slider", "vertical", false),
+		("button", "", true),
+		("wheel", "", false),
+	] {
+		let code = format!(
+			"const v = globalThis.__ruvo;
+			v.onEvent((id, type) => {{ console.log(`${{id}} ${{type}}`); }});
+			v.commit([['create',1,'view'],['prop',1,'class','list'],['root',1],
+			['create',2,'button'],['prop',2,'class','row'],['insert',1,2,null],
+			['create',3,'view'],['prop',3,'class','part'],['insert',2,3,null],
+			['prop',3,'data-control','{{\"kind\":\"{kind}\",\"variant\":\"{variant}\",\"value\":1}}']]);"
+		);
+		let css = ".list{height:100px;overflow:auto} .row{height:900px;flex-shrink:0;\
+			align-items:flex-start;justify-content:flex-start;padding:0;border:none}\
+			.part{width:80px;height:80px}";
+		let mut app = App::new();
+
+		app.update(vec![common::module("src/App.tsx", &code)], css);
+		app.engine.frame();
+		assert_eq!(app.record.borrow().overlays.len(), 1, "{kind}");
+		assert!(
+			!app.engine.control_yields(start, point(20.0, 55.0)),
+			"{kind}"
+		);
+		assert!(
+			!app.engine.control_yields(start, point(60.0, 60.0)),
+			"{kind}"
+		);
+		assert_eq!(
+			app.engine.control_yields(start, point(20.0, 30.0)),
+			vertical,
+			"{kind} {variant}"
+		);
+
+		if !vertical {
+			continue;
+		}
+
+		app.record.borrow_mut().logs.clear();
+		app.engine.take_control_press(PointerEvent {
+			id: 1,
+			kind: PointerKind::Touch,
+			phase: PointerPhase::Down,
+			x: start.x,
+			y: start.y,
+			button: PointerButton::Primary,
+			modifiers: Modifiers::default(),
+			pen: Default::default(),
+		});
+		app.pointer(PointerKind::Touch, PointerPhase::Move, 20.0, 30.0);
+		app.pointer(PointerKind::Touch, PointerPhase::Up, 20.0, 30.0);
+
+		let logs = app.record.borrow().logs.clone();
+
+		assert!(logs.contains(&"1 scroll".to_owned()), "{kind}: {logs:?}");
+		assert!(!logs.iter().any(|line| line.ends_with("click")), "{logs:?}");
+	}
+}
+
+/// SDK が指で戻す画面では、左の端から内側へ引いた指を、横に動く部品より戻る操作に使う。
+#[test]
+fn edge_drags_over_a_control_go_back() {
+	let point = |x| Point { x, y: 20.0 };
+
+	for (back, yields) in [("drag", true), ("true", false)] {
+		let code = format!(
+			"const v = globalThis.__ruvo;
+			v.onEvent(() => {{}});
+			v.commit([['create',1,'view'],['prop',1,'class','screen'],['prop',1,'ruvoBack','{back}'],
+			['prop',1,'onMoveShouldSetResponder',true],['root',1],
+			['create',2,'view'],['prop',2,'class','part'],['insert',1,2,null],
+			['prop',2,'data-control','{{\"kind\":\"slider\",\"value\":1}}']]);"
+		);
+		let mut app = App::new();
+
+		app.update(
+			vec![common::module("src/App.tsx", &code)],
+			".screen{height:100px} .part{width:80px;height:40px}",
+		);
+		app.engine.frame();
+		assert_eq!(app.engine.control_yields(point(12.0), point(40.0)), yields);
+		assert!(!app.engine.control_yields(point(30.0), point(60.0)));
+		assert!(!app.engine.control_yields(point(20.0), point(5.0)));
+	}
 }
