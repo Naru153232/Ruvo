@@ -244,6 +244,8 @@ export type Role =
 	| "table"
 	| "timer"
 	| "toolbar"
+	| "tree"
+	| "treeitem"
 	| "none";
 
 /** React Native の `accessibilityRole` で使う名前。`Role` の名前も書ける。 */

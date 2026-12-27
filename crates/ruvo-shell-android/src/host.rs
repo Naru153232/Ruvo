@@ -700,6 +700,11 @@ impl Host {
 		self.engine.accessibility_adjust(node, increase)
 	}
 
+	/// 支援技術から要素を開くか閉じ、変えられたかを返す。
+	pub fn expand(&mut self, node: u64, open: bool) -> bool {
+		self.engine.accessibility_expand(node, open)
+	}
+
 	/// アプリが用意した支援技術の操作を伝え、受け取ったかを返す。
 	pub fn accessibility_action(&mut self, node: u64, name: &str) -> bool {
 		self.engine.accessibility_action(node, name)

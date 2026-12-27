@@ -388,6 +388,7 @@ final class JniTest implements HostCallbacks {
 		checkLabel(id, "\"now\":5");
 
 		check("ボタンは増減できない", false, Native.adjust(id, 4, true));
+		check("開閉しない要素は開けない", false, Native.expand(id, 4, true));
 	}
 
 	/** 描画後に支援技術から読める文字を検査する。 */

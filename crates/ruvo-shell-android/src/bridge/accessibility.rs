@@ -203,6 +203,23 @@ pub extern "system" fn adjust<'a>(
 	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// 支援技術の開閉の操作を、指定したホストが現在も持つ要素にだけ渡す。
+#[jni_mangle("dev.ruvo.shell.Native")]
+pub extern "system" fn expand<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	node: jlong,
+	open: jboolean,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> {
+		let changed = with_host(id, |host| host.expand(node as u64, open));
+
+		Ok(changed.unwrap_or(false))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
 /// アプリが用意した支援技術の操作を伝える。古い要素や、ない名前なら `false`。
 #[jni_mangle("dev.ruvo.shell.Native")]
 pub extern "system" fn accessibility_action<'a>(

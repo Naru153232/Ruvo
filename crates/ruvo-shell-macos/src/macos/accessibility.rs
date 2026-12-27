@@ -15,11 +15,13 @@ use objc2_app_kit::{
 	NSAccessibilityElement, NSAccessibilityFocusedUIElementChangedNotification,
 	NSAccessibilityImageRole, NSAccessibilityIncrementorRole,
 	NSAccessibilityLayoutChangedNotification, NSAccessibilityLinkRole, NSAccessibilityMenuItemRole,
-	NSAccessibilityPostNotification, NSAccessibilityPostNotificationWithUserInfo,
-	NSAccessibilityPriorityKey, NSAccessibilityPriorityLevel, NSAccessibilityProgressIndicatorRole,
-	NSAccessibilityRadioButtonRole, NSAccessibilitySliderRole, NSAccessibilityStaticTextRole,
-	NSAccessibilitySwitchSubrole, NSAccessibilityTabButtonSubrole, NSAccessibilityTextFieldRole,
-	NSAccessibilityToggleSubrole, NSAccessibilityValueChangedNotification,
+	NSAccessibilityOutlineRowSubrole, NSAccessibilityPostNotification,
+	NSAccessibilityPostNotificationWithUserInfo, NSAccessibilityPriorityKey,
+	NSAccessibilityPriorityLevel, NSAccessibilityProgressIndicatorRole,
+	NSAccessibilityRadioButtonRole, NSAccessibilityRowRole, NSAccessibilitySliderRole,
+	NSAccessibilityStaticTextRole, NSAccessibilitySwitchSubrole, NSAccessibilityTabButtonSubrole,
+	NSAccessibilityTextFieldRole, NSAccessibilityToggleSubrole,
+	NSAccessibilityValueChangedNotification,
 };
 use objc2_foundation::{
 	NSArray, NSDictionary, NSNumber, NSPoint, NSRect, NSSize, NSString, ns_string,
@@ -181,6 +183,8 @@ fn create(view: &HostView, node: &SemanticsNode) -> Retained<NSAccessibilityElem
 			Role::MenuItem => NSAccessibilityMenuItemRole,
 			Role::ComboBox => NSAccessibilityComboBoxRole,
 			Role::ProgressBar => NSAccessibilityProgressIndicatorRole,
+			Role::TreeItem => NSAccessibilityRowRole,
+			// 要素は平らに並べて渡すので、行を持たない Outline にはせず、名前だけを読む。
 			Role::Dialog
 			| Role::TabList
 			| Role::RadioGroup
@@ -189,6 +193,7 @@ fn create(view: &HostView, node: &SemanticsNode) -> Retained<NSAccessibilityElem
 			| Role::Menu
 			| Role::ToolBar
 			| Role::Search
+			| Role::Tree
 			| Role::Group => NSAccessibilityStaticTextRole,
 		}));
 
@@ -198,6 +203,9 @@ fn create(view: &HostView, node: &SemanticsNode) -> Retained<NSAccessibilityElem
 			}
 			Role::Switch => element.setAccessibilitySubrole(Some(NSAccessibilitySwitchSubrole)),
 			Role::Tab => element.setAccessibilitySubrole(Some(NSAccessibilityTabButtonSubrole)),
+			Role::TreeItem => {
+				element.setAccessibilitySubrole(Some(NSAccessibilityOutlineRowSubrole));
+			}
 			_ => {}
 		}
 	}
@@ -315,6 +323,17 @@ fn update_state(item: &NSAccessibilityElement, node: &SemanticsNode) {
 
 	if let Some(expanded) = state.expanded {
 		item.setAccessibilityExpanded(expanded);
+	}
+
+	// 一覧の行の深さと開閉は、専用の属性でも伝える。深さは0から数える。
+	if node.role == Role::TreeItem {
+		let level = state.level.unwrap_or(1).saturating_sub(1);
+
+		item.setAccessibilityDisclosureLevel(level.into());
+
+		if let Some(expanded) = state.expanded {
+			item.setAccessibilityDisclosed(expanded);
+		}
 	}
 
 	if matches!(

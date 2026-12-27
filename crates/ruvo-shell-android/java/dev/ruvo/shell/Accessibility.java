@@ -191,6 +191,8 @@ final class Accessibility extends AccessibilityNodeProvider {
 				case "menuitem": return localized("メニューの項目", "Menu item");
 				case "toolbar": return localized("ツールバー", "Toolbar");
 				case "search": return localized("検索", "Search");
+				case "tree": return localized("階層のある一覧", "Tree");
+				case "treeitem": return localized("階層のある一覧の項目", "Tree item");
 				case "spinbutton": return localized("増減できる値", "Spin button");
 				default: return null;
 			}
@@ -218,6 +220,8 @@ final class Accessibility extends AccessibilityNodeProvider {
 		/** 読み上げ時に Android が識別できる、標準部品の種類を返す。 */
 		String className() {
 			switch (role) {
+				// 階層のある一覧の部品はないので、押せる部品として伝える。
+				case "treeitem":
 				case "button":
 					return checked == null
 							? "android.widget.Button"
@@ -474,7 +478,7 @@ final class Accessibility extends AccessibilityNodeProvider {
 		}
 	}
 
-	/** 今の状態から変わる向きの開閉だけを、押す操作として受け付ける。 */
+	/** 今の状態から変わる向きの開閉だけを受け付ける。 */
 	private static boolean toggles(Item item, int action) {
 		if (item.expanded == null) {
 			return false;
@@ -554,7 +558,15 @@ final class Accessibility extends AccessibilityNodeProvider {
 			return false;
 		}
 
-		if (action == AccessibilityNodeInfo.ACTION_CLICK || toggles(item, action)) {
+		if (toggles(item, action)) {
+			boolean opened = Native.expand(host, item.node,
+					action == AccessibilityNodeInfo.ACTION_EXPAND);
+
+			view.flush();
+			return opened;
+		}
+
+		if (action == AccessibilityNodeInfo.ACTION_CLICK) {
 			if (!Native.activate(host, item.node)) {
 				return false;
 			}

@@ -225,6 +225,25 @@ test("非公開の値を通常欄へ渡さず、編集を終えると一時的�
 	assert.equal(fallback.value, "");
 });
 
+test("階層のある一覧の行は、段階、開閉、選択を伝える", (t) => {
+	const { access } = setup(t);
+	const row = { ...field("1", "src"), value: null, role: "treeitem", pressable: true };
+
+	access.render([
+		{ ...row, level: 1, expanded: true },
+		{ ...row, id: "2", level: 2, selected: false },
+	]);
+	const [branch, leaf] = access.root.children;
+
+	assert.equal(branch.getAttribute("role"), "treeitem");
+	assert.equal(branch.getAttribute("aria-level"), "1");
+	assert.equal(branch.getAttribute("aria-expanded"), "true");
+	assert.equal(branch.getAttribute("aria-selected"), null);
+	assert.equal(leaf.getAttribute("aria-level"), "2");
+	assert.equal(leaf.getAttribute("aria-selected"), "false");
+	assert.equal(leaf.getAttribute("aria-expanded"), null);
+});
+
 test("押せる役割は種類が変わってもボタンとして操作でき、表示だけの役割は押せない", (t) => {
 	const { access, actions } = setup(t);
 	const item = (id, role, pressable) => ({ ...field(id, role + "の名前"), value: null, role, pressable });

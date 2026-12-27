@@ -222,7 +222,38 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		// 左右の矢印は文字の向きで意味が変わるので、上下を使う。
-		let name = if increase { "ArrowUp" } else { "ArrowDown" };
+		self.tap_key(if increase { "ArrowUp" } else { "ArrowDown" })
+	}
+
+	/// 支援技術から要素を開閉する。既にその状態なら何もしない。変えられたかを返す。
+	///
+	/// 階層のある一覧の行は、押すと選ぶだけのことがあるので、開閉に使う左右の矢印キーを送る。
+	/// ほかの要素は、押すことで開閉する。
+	pub fn accessibility_expand(&mut self, id: NodeId, open: bool) -> bool {
+		self.refresh_input_focus();
+		let found = self.semantics().into_iter().find(|node| node.id == id);
+		let Some(node) = found.filter(|node| !node.disabled && node.state.expanded == Some(!open))
+		else {
+			return false;
+		};
+
+		if node.role != Role::TreeItem {
+			return self.accessibility_activate(id);
+		}
+
+		self.focus(Some(id), true);
+		// フォーカスの通知中にアプリが別の画面を表示する場合がある。
+		self.refresh_input_focus();
+
+		let is_ready = self.tree.interaction.focus == Some(id);
+		let handled = is_ready && self.tap_key(if open { "ArrowRight" } else { "ArrowLeft" });
+
+		self.settle();
+		handled
+	}
+
+	/// 支援技術の操作を、キーを一度押す操作として伝える。アプリが受け取ったかを返す。
+	fn tap_key(&mut self, name: &str) -> bool {
 		let event = |down| {
 			Event::Key(KeyEvent {
 				down,
@@ -232,11 +263,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				modifiers: Default::default(),
 			})
 		};
-
 		let handled = self.handle(event(true));
 
 		self.handle(event(false));
-
 		handled
 	}
 

@@ -1,9 +1,10 @@
 //! OS の検索欄。
 //!
 //! 編集中はこの欄が UIKit の入力先になる。Engine の入力欄 (text_view.rs) とは、入力先を
-//! 奪い合うのではなく、最後に触れた方が持つ。やめたら、物理キーを受ける画面に戻す。
+//! 奪い合うのではなく、最後に触れた方が持つ。始まりと終わりを Engine に伝え、前の欄のフォーカスを
+//! 外して、キーボードに隠れない位置へ動かしてもらう。やめたら、物理キーを受ける画面に戻す。
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
@@ -14,7 +15,7 @@ use objc2_ui_kit::{
 	UIControlEvents, UIReturnKeyType, UISearchTextField, UITextField, UITextFieldDelegate,
 	UITextInput, UITextInputTraits, UIView,
 };
-use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
+use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport, NodeId};
 
 use super::{Change, Moment, Part, listen, measured};
 use crate::ios::controller::RootController;
@@ -24,6 +25,8 @@ struct Ivars {
 	controller: Weak<RootController>,
 	/// アプリと最後に合わせた文字。
 	known: RefCell<String>,
+	/// 編集を始めたときの要素。画面から外した後でも、終わりを伝えられるように控える。
+	node: Cell<Option<NodeId>>,
 }
 
 define_class!(
@@ -41,9 +44,11 @@ define_class!(
 	unsafe impl UITextFieldDelegate for SearchDelegate {
 		/// 編集を始めた。
 		#[unsafe(method(textFieldDidBeginEditing:))]
-		fn began(&self, _field: &UITextField) {
+		fn began(&self, field: &UITextField) {
 			if let Some(controller) = self.ivars().controller.load() {
 				controller.ivars().typing.set(true);
+				self.ivars().node.set(controller.control_node(field));
+				controller.typing_changed(self.ivars().node.get(), true);
 			}
 		}
 
@@ -56,6 +61,8 @@ define_class!(
 				if text(field) != *self.ivars().known.borrow() {
 					controller.control_moved(field, Moment::Changed);
 				}
+
+				controller.typing_changed(self.ivars().node.take(), false);
 			}
 		}
 
@@ -108,6 +115,7 @@ impl Search {
 		let delegate = SearchDelegate::alloc(mtm).set_ivars(Ivars {
 			controller: Weak::from_retained(&owner.retain()),
 			known: RefCell::default(),
+			node: Cell::default(),
 		});
 		// SAFETY: NSObject の init の形と一致する。
 		let delegate: Retained<SearchDelegate> = unsafe { msg_send![super(delegate), init] };
@@ -181,6 +189,20 @@ impl Part for Search {
 }
 
 impl RootController {
+	/// 部品の要素を返す。並べ直す途中か、画面から外した後なら None。
+	fn control_node(&self, field: &UITextField) -> Option<NodeId> {
+		let overlays = self.ivars().overlays.try_borrow().ok()?;
+
+		overlays.find_control(field, false).map(|(node, _)| node)
+	}
+
+	/// 編集の始まりと終わりを Engine に伝える。
+	fn typing_changed(&self, node: Option<NodeId>, typing: bool) {
+		if let Some(node) = node {
+			self.drive(|host| host.engine.control_focus(node, typing));
+		}
+	}
+
 	/// 検索欄の編集をやめ、ほかに入力先がなければ、物理キーを受ける画面に戻す。
 	///
 	/// 部品の一覧を借りている間に呼ばない。キーボードが閉じる知らせが、この中で Engine に届く。

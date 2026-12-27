@@ -50,10 +50,12 @@ pub struct Input {
 	gesture: Option<Gesture>,
 	cursor: Cursor,
 	last_click: Option<(NodeId, Time)>,
-	/// 次の配置の後に、フォーカスした要素が見える位置へスクロールするか。
+	/// 次の配置の後に、フォーカスした要素か編集中の OS の部品が見える位置へスクロールするか。
 	pub reveal_focus: bool,
 	/// 次の配置の後に、キャレットが見えるまで欄と祖先をスクロールするか。
 	pub reveal_caret: bool,
+	/// キーボードの入力を受けている、OS の操作部品の要素。
+	pub typing_control: Option<NodeId>,
 	/// ホストに伝えた、表示した文字の選択範囲。
 	pub reported_selection: Option<TextSelection>,
 	/// 指で文字を選んでいる入力欄。

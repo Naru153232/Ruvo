@@ -66,8 +66,13 @@ test("TreeView は開いた項目だけを並べ、右矢印で開く", async ()
 	host.emit(all("ruvo-tree-row")[0]!.id, "keydown", { key: "ArrowRight" });
 	await drawn();
 
+	const rows = all("ruvo-tree-row");
+
 	assert.deepEqual(expanded, ["a"]);
-	assert.equal(all("ruvo-tree-row").length, 2);
+	assert.equal(rows.length, 2);
+	assert.equal(all("ruvo-tree")[0]!.props.role, "tree");
+	assert.deepEqual(rows.map((row) => row.props.role), ["treeitem", "treeitem"]);
+	assert.deepEqual(rows.map((row) => row.props["aria-level"]), [1, 2]);
 });
 
 test("DataTable は見出しで昇順と降順を切り替え、値のない行は後ろに置く", async () => {

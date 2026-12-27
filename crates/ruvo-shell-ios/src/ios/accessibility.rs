@@ -224,7 +224,9 @@ fn update(view: &TextView, item: &UIAccessibilityElement, node: &SemanticsNode, 
 			| Role::Switch
 			| Role::Tab
 			| Role::MenuItem
-			| Role::ComboBox => UIAccessibilityTraitButton,
+			| Role::ComboBox
+			// UIKit に階層のある一覧の役割はない。開閉と選択は、値と「選択中」で伝える。
+			| Role::TreeItem => UIAccessibilityTraitButton,
 			Role::Link => UIAccessibilityTraitLink,
 			Role::Heading => UIAccessibilityTraitHeader,
 			Role::Slider | Role::SpinButton => UIAccessibilityTraitAdjustable,
@@ -238,6 +240,7 @@ fn update(view: &TextView, item: &UIAccessibilityElement, node: &SemanticsNode, 
 			| Role::ListItem
 			| Role::Menu
 			| Role::ToolBar
+			| Role::Tree
 			| Role::Group => UIAccessibilityTraitStaticText,
 			Role::Image => UIAccessibilityTraitImage,
 		};
