@@ -25,7 +25,7 @@ export default function App() {
 }
 ```
 
-[View の props](view.md) も使えます。
+`Popover` の面は、暗い配色では暗い面と明るい文字になります。CSS で指定した色が優先します。[View の props](view.md) も使えます。
 
 ## Props
 

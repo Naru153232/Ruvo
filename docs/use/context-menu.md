@@ -100,6 +100,7 @@ import { MenuButton } from "ruvo";
 
 - iOS 17.4 以降、macOS、Android、Windows では OS のメニューを開きます。Linux、Web と古い iOS では Ruvo が描きます。
 - iPad に接続したマウスの右クリックは区別しません。長押しで開きます。
+- Ruvo が描くメニューの面は、暗い配色では暗くなります。CSS で指定した色が優先します。
 - Ruvo が描くメニューでは、矢印キーで項目を移動できません。Tab を使います。
 
 ## React Native との違い

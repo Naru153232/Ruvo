@@ -2,7 +2,7 @@
 // 作る。どの OS でも Ruvo が描く。SQL の表の型 `Table` と重ならないように `DataTable` と呼ぶ。
 import { jsx } from "ruvo/jsx-runtime";
 import type {
-	Child, Component, ElementHandle, ElementProps, Key, KeyEvent, VNode,
+	Child, ClickEvent, ElementHandle, ElementProps, Key, KeyEvent, VNode,
 } from "ruvo/jsx-runtime";
 import { VirtualList } from "ruvo/list";
 import type { VirtualListHandle } from "ruvo/list";
@@ -209,56 +209,85 @@ export function DataTable<T>(props: DataTableProps<T>): VNode {
 		}, column.key);
 	};
 
+	const selectable = onSelectionChange !== undefined;
+	// 役割がボタンの行は中を読まないので、`render` の列がある表では、選ぶボタンを中に別に置く。
+	const separate = selectable && columns.some((column) => column.render);
+
+	/** 行の読み上げの名前。`render` の列しかなければ、最初の列の値を使う。 */
+	const nameOf = (row: T, key: Key): string => {
+		const plain = columns.filter((column) => !column.render);
+		const spoken = plain
+			.map((column) => `${column.title} ${read(row, column.key) ?? ""}`)
+			.join(", ");
+		const first = read(row, columns[0]?.key ?? "");
+
+		return spoken || (typeof first === "object" || first === undefined
+			? String(key)
+			: `${columns[0]!.title} ${first}`);
+	};
+
+	/** 行を選ぶ操作。行か、行の中の選ぶボタンに付ける。 */
+	const control = (row: T, index: number, key: Key): Record<string, unknown> => ({
+		role: "button",
+		"aria-label": nameOf(row, key),
+		"aria-selected": chosen.has(key),
+		disabled,
+		onKeyDown: (event: KeyEvent) => {
+			const step: Record<string, number> = {
+				ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: rows.length - 1,
+			};
+
+			if (event.key in step) {
+				event.preventDefault();
+				event.stopPropagation();
+				move(step[event.key]!);
+			}
+		},
+		ref: (element: ElementHandle | null) => {
+			if (!element) {
+				handles.current.delete(key);
+				return;
+			}
+
+			handles.current.set(key, element);
+
+			if (pending.current === key) {
+				pending.current = null;
+				element.focus();
+			}
+		},
+	});
+
 	/** データの 1 行。 */
 	const line = (row: T, index: number): VNode => {
 		const key = keyExtractor(row, index);
-		const selectable = onSelectionChange !== undefined;
-		const spoken = columns
-			.filter((column) => !column.render)
-			.map((column) => `${column.title} ${read(row, column.key) ?? ""}`)
-			.join(", ");
-		const interaction = selectable
-			? {
-				role: "button",
-				"aria-label": spoken || String(key),
-				"aria-selected": chosen.has(key),
-				disabled,
-				onPress: () => select(key),
-				onKeyDown: (event: KeyEvent) => {
-					const step: Record<string, number> = {
-						ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: rows.length - 1,
-					};
-
-					if (event.key in step) {
-						event.preventDefault();
-						event.stopPropagation();
-						move(step[event.key]!);
-					}
-				},
-				ref: (element: ElementHandle | null) => {
-					if (!element) {
-						handles.current.delete(key);
-						return;
-					}
-
-					handles.current.set(key, element);
-
-					if (pending.current === key) {
-						pending.current = null;
-						element.focus();
-					}
-				},
-			}
-			: {};
+		const cells = columns.map((column) => jsx("view", {
+			class: "ruvo-table-cell",
+			style: cellStyle(column),
+			// 選ぶボタンの名前に含めた値は、もう一度読まない。
+			"aria-hidden": separate && !column.render ? true : undefined,
+			children: cell(column, row, index),
+		}, column.key));
 
 		return jsx("view", {
-			...interaction,
+			...(selectable && !separate ? control(row, index, key) : {}),
+			onPress: selectable && !disabled ? () => select(key) : undefined,
 			class: chosen.has(key) ? "ruvo-table-row ruvo-checked" : "ruvo-table-row",
-			children: columns.map((column) => jsx("view", {
-				class: "ruvo-table-cell",
-				style: cellStyle(column),
-				children: cell(column, row, index),
-			}, column.key)),
+			children: separate
+				? [
+					// 行全体の大きさで、後ろに置く。指とマウスは通して、行と中のボタンに届ける。
+					jsx("view", {
+						...control(row, index, key),
+						class: "ruvo-table-select",
+						pointerEvents: "none",
+						onPress: (event: ClickEvent) => {
+							event.stopPropagation();
+							select(key);
+						},
+					}, "ruvo-select"),
+					...cells,
+				]
+				: cells,
 		}, key);
 	};
 

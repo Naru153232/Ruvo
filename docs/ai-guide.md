@@ -111,7 +111,7 @@ export default function App(): JSXElement {
 | `DataTable` | `columns`（`{ key, title, width, align, sortable, render }`） `data` `keyExtractor` `sort` `onSortChange` `selected` `onSelectionChange` |
 | `SplitView` | `sidebar` `content` `detail` `inspector` `column` `onColumnChange` `resizable`（広い画面は並べ、狭い画面は1欄） |
 | `ViewThatFits` `TimelineView` | 入る最初の子を表示 / `interval` と `children={(date) => …}` |
-| `ReorderableList` | `data` `renderItem` `keyExtractor` `onMove(from, to)`（`moveItem` で配列を作り直す） `onDelete` |
+| `ReorderableList` | `data` `renderItem` `keyExtractor` `onMove(from, to)`（`moveItem` で配列を作り直す） `onDelete` `height`（件数が多いとき） |
 | `Chart` | `type="bar" \| "line" \| "area" \| "point" \| "pie"` `labels` `series={[{ name, values }]}` `height` `formatValue` |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
 | `Suspense` | `fallback={…}`（子の読み込みを待つ） |

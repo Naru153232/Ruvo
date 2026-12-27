@@ -17,13 +17,13 @@ engine.commit = (ops: any[][]) => {
 
 const {
 	Chart, DataTable, FormSection, ReorderableList, SplitView, TreeView, ViewThatFits, moveItem,
-	render,
+	render, ScrollView,
 } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 const { visibleRows } = await import("ruvo/tree-view");
 const { sortRows } = await import("ruvo/data-table");
 const { fitWidths } = await import("ruvo/split-view");
-const { dropIndex } = await import("ruvo/reorderable-list");
+const { dropIndex, edgeSpeed } = await import("ruvo/reorderable-list");
 const { pick } = await import("ruvo/view-that-fits");
 const { niceTicks, slices } = await import("ruvo/chart-shapes");
 
@@ -183,4 +183,104 @@ test("グラフは 1 件、負の値、空のデータで壊れない", async ()
 			assert.equal(all("ruvo-chart-empty").length, values.length === 0 ? 1 : 0, `${type} ${values}`);
 		}
 	}
+});
+
+/** 積まれた `measure` に、指定した位置と大きさで答える。 */
+function answer(rect: (id: number) => { pageY: number; height: number }): void {
+	for (const [, id, name, token] of calls.splice(0) as [string, number, string, number][]) {
+		if (name === "measure") {
+			host.emit(id, "measured", { token, pageX: 0, width: 300, x: 0, y: 0, ...rect(id) });
+		}
+	}
+}
+
+test("ReorderableList は端の近くで入れ物を進め、動く行だけを作り直す", async () => {
+	const data = Array.from({ length: 40 }, (_, index) => `行${index}`);
+	const moves: number[][] = [];
+	let made = 0;
+
+	assert.equal(edgeSpeed(200, { top: 0, bottom: 400 }), 0);
+	assert.ok(edgeSpeed(390, { top: 0, bottom: 400 }) > 0);
+	assert.equal(edgeSpeed(-50, { top: 0, bottom: 400 }), -12);
+	render(jsx(ScrollView, {
+		children: jsx(ReorderableList, {
+			data,
+			keyExtractor: (item: string) => item,
+			renderItem: (item: string) => {
+				made++;
+				return item;
+			},
+			onMove: (from: number, to: number) => moves.push([from, to]),
+		}),
+	}));
+	await drawn();
+
+	const grip = all("ruvo-reorder-grip")[0]!.id;
+	const scroller = all("ruvo-scroll-view")[0]!.id;
+	/** 指の位置を知らせる。 */
+	const finger = (type: string, y: number) => host.emit(grip, `pointer${type}`, {
+		pointerId: 1, pointerType: "mouse", x: 0, y, offsetX: 0, offsetY: 0, pressure: 0.5,
+	});
+
+	calls = [];
+	finger("down", 20);
+	await drawn();
+	answer((id) => (id === scroller ? { pageY: 0, height: 300 } : { pageY: 0, height: 1760 }));
+	made = 0;
+	finger("move", 60);
+	await drawn();
+
+	// 移り先が変わらない間は、持ち上げた行だけを作る。
+	assert.ok(made <= 3, `作った行: ${made}`);
+	finger("move", 290);
+	await new Promise((resolve) => setTimeout(resolve, 60));
+
+	assert.ok(calls.some((op) => op[1] === scroller && op[2] === "scrollTo"));
+	// 進んだ分も、移り先の番号に含める。
+	host.emit(scroller, "scroll", { left: 0, top: 200 });
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	finger("up", 290);
+	await drawn();
+
+	assert.equal(moves.length, 1);
+	assert.ok(moves[0]![1]! >= 9, String(moves[0]));
+	calls = [];
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	assert.equal(calls.length, 0);
+});
+
+test("ReorderableList は height を指定すると、一部の行だけを作る", async () => {
+	render(jsx(ReorderableList, {
+		data: Array.from({ length: 2000 }, (_, index) => index),
+		keyExtractor: (item: number) => item,
+		renderItem: (item: number) => String(item),
+		onMove: () => {},
+		height: 300,
+	}));
+	await drawn();
+
+	assert.ok(all("ruvo-reorder-row").length < 40);
+});
+
+test("DataTable は render の列があると、行の中の選ぶボタンと中のボタンを分ける", async () => {
+	const selected: unknown[] = [];
+
+	render(jsx(DataTable, {
+		columns: [
+			{ key: "name", title: "名前" },
+			{ key: "edit", title: "操作", render: () => jsx("button", { children: "編集" }) },
+		],
+		data: [{ name: "りんご" }],
+		keyExtractor: (row: { name: string }) => row.name,
+		onSelectionChange: (next: unknown[]) => selected.push(...next),
+	}));
+	await drawn();
+
+	const row = all("ruvo-table-row")[0]!;
+	const select = all("ruvo-table-select")[0]!;
+
+	assert.equal(row.props.role, undefined);
+	assert.equal(select.props["aria-label"], "名前 りんご");
+	host.emit(select.id, "click", {});
+	assert.deepEqual(selected, ["りんご"]);
 });
