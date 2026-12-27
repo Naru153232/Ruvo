@@ -62,18 +62,18 @@ cargo test --locked -p ruvo-cli --bin ruvo connect_to_avd -- --ignored
 
 ## 自動テスト (GitHub Actions)
 
-`.github/workflows/verify.yml` が、秘密の値を使わず読み取り権限だけで次を実行します。公開と署名はしません。
+普段の確認は手元で行います。GitHub Actions は PR や `main` の更新では動かず、必要なときに Actions の画面から手動で実行します。
+`.github/workflows/verify.yml` は、秘密の値を使わず読み取り権限だけで次を実行します。公開と署名はしません。
 
-| チェック名 | 内容 | 実行するとき |
-|---|---|---|
-| `standard (Linux)` | `sh scripts/verify.sh`。架空の値による混入の検査を含みます | PR、`main` の更新 |
-| `desktop (Linux)` | `verify-desktop-services.ts` と `verify-photos-hosts.ts` | PR、`main` の更新 |
-| `native (macos-latest)`、`native (windows-latest)` | Clippy と Rust のテスト | `main` の更新、手動 |
+| チェック名 | 内容 |
+|---|---|
+| `standard (Linux)` | `sh scripts/verify.sh`。架空の値による混入の検査を含みます |
+| `desktop (Linux)` | `verify-desktop-services.ts` と `verify-photos-hosts.ts` |
+| `native (macos-latest)`、`native (windows-latest)` | Clippy と Rust のテスト |
 
 `.github/workflows/rust-minimum.yml` は、通常依存の Rust の下限版を調べます。
 
-必須チェックにする場合は、リポジトリの Settings の Branches (または Rules) で `main` を選び、
-`standard (Linux)` と `desktop (Linux)` を指定します。端末、ブラウザ、ストアが必要な検査は
+手動でだけ動くため、必須チェックには指定しません。端末、ブラウザ、ストアが必要な検査は
 含みません (`scripts/verify.sh` の末尾を参照)。
 
 ## 変更を提出する前に

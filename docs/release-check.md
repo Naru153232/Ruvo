@@ -10,7 +10,7 @@
 |---|---|
 | 秘密、または公開しない値が、配布物、ログ、キャッシュに混ざる | `scripts/verify-secret-leak.ts`、npm の一覧 (`scripts/publish-npm.ts --dry-run`) |
 | 作った直後のアプリが `check`、`test`、`build` に失敗する。CLI と SDK の版が合わない | `scripts/verify-sdk-version.ts`、`scripts/verify-public-env.ts` |
-| 標準検証か、公開する OS のテストが失敗する | `sh scripts/verify.sh`、GitHub Actions の `Verify` |
+| 標準検証か、公開する OS のテストが失敗する | `sh scripts/verify.sh` (GitHub Actions の `Verify` を手動で実行してもよい) |
 | 必要な署名がない、または検証に失敗する | [リリースの手順](use/release.md) |
 | 前の版に戻せない。npm では、直した版をすぐ出せない | サイトは `npm test` と `./deploy.sh rollback`、npm は次の版番号 |
 

@@ -1,9 +1,7 @@
 # 通常依存の下限を検査する。テストと例はコンパイラも使うため固定版で検査する。
 name: Rust minimum
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
