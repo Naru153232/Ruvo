@@ -44,18 +44,34 @@ function packagedBinary() {
 	}
 }
 
-/** npm で入れた本体には、同じ版のソースのパッケージを `RUVO_SOURCE` として渡す。 */
+/** グローバルの置き場所の形から分かる、この起動役を入れた道具。 */
+function globalInstaller(path) {
+	if (path.includes("/install/global/node_modules/")) {
+		return "bun";
+	}
+
+	if (path.includes("/pnpm/global/")) {
+		return "pnpm";
+	}
+
+	return path.includes("/yarn/global/") ? "yarn" : undefined;
+}
+
+/** 本体に、導入元の道具と、同じ版のソースのパッケージを伝える。 */
 function environment(binary) {
+	const tool = globalInstaller(fileURLToPath(import.meta.url).replaceAll("\\", "/"));
+	const base = tool ? { ...process.env, RUVO_CLI_INSTALLER: tool } : process.env;
+
 	if (process.env.RUVO_SOURCE || binary !== packagedBinary()) {
-		return process.env;
+		return base;
 	}
 
 	try {
 		const manifest = createRequire(import.meta.url).resolve("@ruvodev/source/package.json");
 
-		return { ...process.env, RUVO_SOURCE: dirname(manifest) };
+		return { ...base, RUVO_SOURCE: dirname(manifest) };
 	} catch {
-		return process.env;
+		return base;
 	}
 }
 

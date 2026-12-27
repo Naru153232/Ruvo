@@ -559,7 +559,7 @@ Missing separator	ไม่มีตัวคั่น
 Ended in the middle of {}	จบกลางคันใน {}
 There is extra data	มีข้อมูลเกินมา
 Installing the dependencies of the app with {}	กำลังติดตั้ง dependency ของแอปด้วย {}
-Cannot start {}. Install Node.js and try again	เริ่ม {} ไม่ได้ ติดตั้ง Node.js แล้วลองอีกครั้ง
+Cannot start {}. Install it, or choose another tool with --package-manager	ไม่สามารถเริ่ม {name} ได้ ให้ติดตั้ง หรือเลือกเครื่องมืออื่นด้วย --package-manager
 {} failed. Check the messages above	{} ล้มเหลว ดูข้อความด้านบน
 Downloading the Ruvo SDK {}	กำลังดาวน์โหลด Ruvo SDK {}
 Could not install the dependencies: {}	ติดตั้ง dependency ไม่ได้: {}
@@ -611,3 +611,6 @@ No Engine is connected	ไม่มี Engine ที่เชื่อมต่�
 Nothing to reload yet. Fix the error first	ยังไม่มีอะไรให้โหลดใหม่ โปรดแก้ข้อผิดพลาดก่อน
 Press R to try again	กด R เพื่อลองอีกครั้ง
 Press c to reload .env	กด c เพื่ออ่าน .env ใหม่
+No permission to write {}. Check the permissions, or close programs that use it	ไม่มีสิทธิ์เขียน {list} ให้ตรวจสอบสิทธิ์ หรือปิดโปรแกรมที่กำลังใช้อยู่
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	ไม่มีสิทธิ์เขียน {list} มักเกิดหลังจากใช้ sudo แก้ไขได้โดยเรียกใช้: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	ตัวจัดการแพ็กเกจสำหรับไลบรารีของแอป (ค่าเริ่มต้น: ตรวจจาก package.json และไฟล์ lock)

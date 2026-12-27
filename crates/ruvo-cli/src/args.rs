@@ -17,6 +17,9 @@ pub struct Cli {
 	/// Approve installing missing tools without asking
 	#[arg(short, long, global = true)]
 	pub yes: bool,
+	/// Package manager for the app dependencies (default: detected from package.json and lock files)
+	#[arg(long, global = true, value_parser = crate::package_manager::NAMES)]
+	pub package_manager: Option<String>,
 }
 
 /// サブコマンド。

@@ -218,7 +218,6 @@ pub fn plan(tool: Tool, root: &Path, source: &Path) -> Plan {
 			(steps, "https://nodejs.org/ja/download")
 		}
 		Tool::TypeScript => {
-			let npm = if windows { "npm.cmd" } else { "npm" };
 			let sdk = source.join("packages/ruvo");
 			let folder = if root.join("package.json").is_file() {
 				Some((root.to_owned(), "install"))
@@ -227,7 +226,10 @@ pub fn plan(tool: Tool, root: &Path, source: &Path) -> Plan {
 			};
 			let steps = folder
 				.map(|(folder, command)| {
-					let mut step = Step::new(npm, &[command]);
+					let name = crate::package_manager::select(&folder);
+					// `ci` は npm だけにある。
+					let command = if name == "npm" { command } else { "install" };
+					let mut step = Step::new(crate::package_manager::program(name), &[command]);
 
 					step.folder = Some(folder);
 					vec![step]

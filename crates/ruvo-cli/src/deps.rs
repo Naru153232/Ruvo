@@ -11,6 +11,8 @@ use std::process::{Command, Stdio};
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
+use crate::package_manager::{self as manager, has_lock, run};
+
 /// npm で配る SDK の名前。アプリは別名 `ruvo` で依存する。
 const CORE: &str = "@ruvodev/core";
 /// SDK の版を CLI が管理するアプリの、package.json の印。
@@ -66,52 +68,6 @@ fn missing(root: &Path) -> bool {
 					.is_file()
 			})
 		})
-}
-
-/// ロックファイルから、アプリが使うパッケージ管理の道具を選ぶ。
-fn manager(root: &Path) -> &'static str {
-	let root = root.canonicalize().unwrap_or_else(|_| root.to_owned());
-
-	for folder in root.ancestors() {
-		for (lock, name) in [
-			("package-lock.json", "npm"),
-			("bun.lock", "bun"),
-			("bun.lockb", "bun"),
-			("pnpm-lock.yaml", "pnpm"),
-			("yarn.lock", "yarn"),
-		] {
-			if folder.join(lock).is_file() {
-				return name;
-			}
-		}
-	}
-
-	// ロックファイルがまだなければ、`bunx` などで起動した道具に合わせる。
-	let agent = std::env::var("npm_config_user_agent").unwrap_or_default();
-
-	["bun", "pnpm", "yarn"]
-		.into_iter()
-		.find(|name| agent.starts_with(&format!("{name}/")))
-		.unwrap_or("npm")
-}
-
-/// パッケージ管理の道具を実行する。JSON の出力を壊さないように、表示は標準エラーへ出す。
-fn run(root: &Path, name: &str, args: &[&str]) -> Result<()> {
-	// Windows の npm などは .cmd なので、拡張子まで指定する。
-	let program = match name {
-		"bun" => name.to_string(),
-		_ if cfg!(windows) => format!("{name}.cmd"),
-		_ => name.to_string(),
-	};
-	let status = Command::new(program)
-		.args(args)
-		.current_dir(root)
-		.stdout(Stdio::from(io::stderr()))
-		.status()
-		.with_context(|| format!("Cannot start {name}. Install Node.js and try again"))?;
-
-	ensure!(status.success(), "{name} failed. Check the messages above");
-	Ok(())
 }
 
 /// CLI が SDK の版を決めるアプリか。
@@ -266,7 +222,7 @@ fn sync_npm_lock(root: &Path) -> Result<bool> {
 fn pin_clone(root: &Path, source: &Path) -> Result<bool> {
 	pin_sdk(root)?;
 	let provided = provide_sdk(root, source)?;
-	let name = manager(root);
+	let name = manager::select(root);
 
 	// ほかの形式は道具に任せる。公開前の版では失敗するので、知らせて続ける。
 	if provided && !(name == "npm" && sync_npm_lock(root)?) && has_lock(root) {
@@ -278,23 +234,6 @@ fn pin_clone(root: &Path, source: &Path) -> Result<bool> {
 	}
 
 	Ok(provided)
-}
-
-/// アプリか親のフォルダーにロックファイルがあるか。
-fn has_lock(root: &Path) -> bool {
-	let root = root.canonicalize().unwrap_or_else(|_| root.to_owned());
-
-	root.ancestors().any(|folder| {
-		[
-			"package-lock.json",
-			"bun.lock",
-			"bun.lockb",
-			"pnpm-lock.yaml",
-			"yarn.lock",
-		]
-		.iter()
-		.any(|lock| folder.join(lock).is_file())
-	})
 }
 
 /// 管理しているアプリの SDK の版が、この CLI より古いか。
@@ -328,12 +267,18 @@ pub fn ensure_installed(root: &Path, source: &Path) -> Result<()> {
 		return Ok(());
 	}
 
-	let name = manager(root);
+	let name = manager::select(root);
 
 	eprintln!("Installing the dependencies of the app with {name}");
 	let Err(error) = run(root, name, &["install"]) else {
 		return Ok(());
 	};
+
+	// 権限がなければ、もう一度入れても同じなので、直し方を知らせて終える。
+	if let Some(problem) = manager::permission_problem(root) {
+		return Err(error.context(problem));
+	}
+
 	let wants_this =
 		manifest(root).is_some_and(|package| package["dependencies"]["ruvo"] == sdk_spec());
 
@@ -352,7 +297,7 @@ const QUICK: [&str; 2] = ["--fetch-retries=0", "--fetch-timeout=5000"];
 
 /// この CLI の版の SDK を入れる。`limits` は npm に渡す待ち時間の指定。
 fn install_sdk(root: &Path, limits: &[&str]) -> Result<()> {
-	let name = manager(root);
+	let name = manager::select(root);
 	let add = if name == "npm" { "install" } else { "add" };
 
 	let spec = format!("ruvo@{}", sdk_spec());
@@ -362,7 +307,10 @@ fn install_sdk(root: &Path, limits: &[&str]) -> Result<()> {
 		args.extend_from_slice(limits);
 	}
 
-	run(root, name, &args)
+	run(root, name, &args).map_err(|error| match manager::permission_problem(root) {
+		Some(problem) => error.context(problem),
+		None => error,
+	})
 }
 
 /// アプリの SDK をこの CLI の版にし、以後も CLI の版に合わせる。
@@ -431,16 +379,16 @@ pub fn update_sdk(root: &Path, source: &Path) {
 		return;
 	}
 
-	let name = manager(root);
-	let update: &[&str] = match name {
-		"npm" => &["update", "ruvo", QUICK[0], QUICK[1]],
-		"yarn" => &["upgrade", "ruvo"],
-		_ => &["update", "ruvo"],
-	};
+	let name = manager::select(root);
+	let mut update = vec![manager::update_command(name), "ruvo"];
+
+	if name == "npm" {
+		update.extend_from_slice(&QUICK);
+	}
 
 	eprintln!("Updating the ruvo SDK of the app");
 
-	match run(root, name, update) {
+	match run(root, name, &update) {
 		// 次にオフラインでビルドできるように、新しい版が使うクレートも取得する。
 		Ok(()) => fetch_crates(source),
 		Err(error) => eprintln!("Could not update the SDK: {error:#}"),
@@ -492,7 +440,21 @@ pub fn sdk_source() -> Result<PathBuf> {
 
 		fs::create_dir_all(&folder)?;
 		eprintln!("Downloading the Ruvo SDK {version}");
-		run(&folder, "npm", &["install", "--prefix", ".", &package])?;
+
+		let name = manager::any();
+
+		if name == "npm" {
+			run(&folder, name, &["install", "--prefix", ".", &package])?;
+		} else {
+			// 上のフォルダーのプロジェクトに入らないように、ここを一つのプロジェクトにする。
+			write_changed(&folder.join("package.json"), b"{ \"private\": true }\n")?;
+
+			if name == "yarn" && !folder.join("yarn.lock").is_file() {
+				fs::write(folder.join("yarn.lock"), "")?;
+			}
+
+			run(&folder, name, &["add", &package])?;
+		}
 	}
 
 	Ok(source)

@@ -559,7 +559,7 @@ Missing separator	Thiếu dấu phân tách
 Ended in the middle of {}	Kết thúc giữa chừng {}
 There is extra data	Có dữ liệu thừa
 Installing the dependencies of the app with {}	Đang cài phụ thuộc của ứng dụng bằng {}
-Cannot start {}. Install Node.js and try again	Không khởi động được {}. Cài Node.js rồi thử lại
+Cannot start {}. Install it, or choose another tool with --package-manager	Không thể khởi chạy {name}. Hãy cài đặt, hoặc chọn công cụ khác bằng --package-manager
 {} failed. Check the messages above	{} thất bại. Xem các thông báo ở trên
 Downloading the Ruvo SDK {}	Đang tải Ruvo SDK {}
 Could not install the dependencies: {}	Không cài được phụ thuộc: {}
@@ -611,3 +611,6 @@ No Engine is connected	Chưa có Engine nào kết nối
 Nothing to reload yet. Fix the error first	Chưa có gì để tải lại. Hãy sửa lỗi trước
 Press R to try again	Nhấn R để thử lại
 Press c to reload .env	Nhấn c để đọc lại .env
+No permission to write {}. Check the permissions, or close programs that use it	Không có quyền ghi vào {list}. Hãy kiểm tra quyền, hoặc đóng các chương trình đang dùng nó
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Không có quyền ghi vào {list}. Việc này thường xảy ra sau khi dùng sudo. Để khắc phục, hãy chạy: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	Trình quản lý gói cho các phần phụ thuộc của ứng dụng (mặc định: xác định từ package.json và tệp khóa)

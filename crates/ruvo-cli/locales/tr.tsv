@@ -559,7 +559,7 @@ Missing separator	Ayırıcı eksik
 Ended in the middle of {}	{} ortasında bitti
 There is extra data	Fazladan veri var
 Installing the dependencies of the app with {}	Uygulamanın bağımlılıkları {} ile kuruluyor
-Cannot start {}. Install Node.js and try again	{} başlatılamıyor. Node.js'i kurup yeniden deneyin
+Cannot start {}. Install it, or choose another tool with --package-manager	{name} başlatılamadı. Kurun veya --package-manager ile başka bir araç seçin
 {} failed. Check the messages above	{} başarısız. Yukarıdaki iletilere bakın
 Downloading the Ruvo SDK {}	Ruvo SDK {} indiriliyor
 Could not install the dependencies: {}	Bağımlılıklar kurulamadı: {}
@@ -611,3 +611,6 @@ No Engine is connected	Bağlı bir Engine yok
 Nothing to reload yet. Fix the error first	Henüz yeniden yüklenecek bir şey yok. Önce hatayı düzeltin
 Press R to try again	Yeniden denemek için R tuşuna basın
 Press c to reload .env	.env dosyasını yeniden okumak için c tuşuna basın
+No permission to write {}. Check the permissions, or close programs that use it	{list} için yazma izni yok. İzinleri kontrol edin veya onu kullanan programları kapatın
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	{list} için yazma izni yok. Bu genellikle sudo kullandıktan sonra olur. Düzeltmek için şunu çalıştırın: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	Uygulama bağımlılıkları için paket yöneticisi (varsayılan: package.json ve kilit dosyalarından belirlenir)

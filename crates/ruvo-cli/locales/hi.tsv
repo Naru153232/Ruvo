@@ -559,7 +559,7 @@ Missing separator	विभाजक मौजूद नहीं है
 Ended in the middle of {}	{} के बीच में ही खत्म हो गया
 There is extra data	अतिरिक्त डेटा मौजूद है
 Installing the dependencies of the app with {}	{} से ऐप की निर्भरताएँ इंस्टॉल हो रही हैं
-Cannot start {}. Install Node.js and try again	{} शुरू नहीं हो सका। Node.js इंस्टॉल करके दोबारा कोशिश करें
+Cannot start {}. Install it, or choose another tool with --package-manager	{name} शुरू नहीं हो सका। इसे इंस्टॉल करें, या --package-manager से दूसरा टूल चुनें
 {} failed. Check the messages above	{} विफल रहा। ऊपर के संदेश देखें
 Downloading the Ruvo SDK {}	Ruvo SDK {} डाउनलोड हो रहा है
 Could not install the dependencies: {}	निर्भरताएँ इंस्टॉल नहीं हो सकीं: {}
@@ -611,3 +611,6 @@ No Engine is connected	कोई Engine जुड़ा नहीं है
 Nothing to reload yet. Fix the error first	अभी रीलोड करने के लिए कुछ नहीं है। पहले त्रुटि ठीक करें
 Press R to try again	फिर कोशिश करने के लिए R दबाएँ
 Press c to reload .env	.env दोबारा पढ़ने के लिए c दबाएँ
+No permission to write {}. Check the permissions, or close programs that use it	{list} में लिखने की अनुमति नहीं है। अनुमतियाँ जाँचें, या इसे इस्तेमाल करने वाले प्रोग्राम बंद करें
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	{list} में लिखने की अनुमति नहीं है। ऐसा अक्सर sudo इस्तेमाल करने के बाद होता है। ठीक करने के लिए चलाएँ: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	ऐप की निर्भरताओं के लिए पैकेज मैनेजर (डिफ़ॉल्ट: package.json और लॉक फ़ाइलों से तय)
