@@ -1,4 +1,4 @@
-// ruvo/websocket の上に作った WebSocket。wss の文字列だけを送受信する。
+// ruvo/websocket の上に作った WebSocket。wss と ws の文字列だけを送受信する。
 import { Socket } from "ruvo/websocket";
 import "ruvo-web:events";
 import "ruvo-web:url";
@@ -26,10 +26,10 @@ class WebSocket extends EventTarget {
 		super();
 		const target = new URL(String(url));
 
-		target.protocol = target.protocol === "https:" ? "wss:" : target.protocol;
+		target.protocol = target.protocol.replace("http", "ws");
 
-		if (target.protocol !== "wss:" || target.hash) {
-			throw failure("Only wss URLs without a fragment are supported", "SyntaxError");
+		if (!/^wss?:$/.test(target.protocol) || target.hash) {
+			throw failure("Only wss and ws URLs without a fragment are supported", "SyntaxError");
 		}
 
 		if ([protocols].flat().length) {

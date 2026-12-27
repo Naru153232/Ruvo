@@ -226,6 +226,7 @@ fn packaged<J: JsEngine>(mut js: J) {
 		TestText,
 		Viewport::new(390.0, 844.0, 2.0),
 		ruvo_protocol::Resources {
+			allow_http: false,
 			styles: files.styles,
 			assets: files.assets,
 		},
@@ -341,6 +342,7 @@ fn packaged_messages_are_translated() {
 		TestText,
 		Viewport::new(390.0, 844.0, 2.0),
 		ruvo_protocol::Resources {
+			allow_http: false,
 			styles: files.styles,
 			assets: files.assets,
 		},

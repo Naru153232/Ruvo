@@ -359,8 +359,9 @@ fn validate(
 		config.display()
 	);
 	// 開発以外は、配布と同じ入力の公開設定を使う。
-	let names = crate::config::Config::load(&root)?.public_env;
-	let public_env = crate::env_file::load(&root, &names, crate::env_file::Mode::Build)?;
+	let settings = crate::config::Config::load(&root)?;
+	let mode = crate::env_file::Mode::Build;
+	let public_env = crate::env_file::load(&root, &settings.public_env, mode)?;
 
 	// 型検査が読むので、ネイティブコードの宣言を先に用意する。
 	ruvo_compiler::write_native_types(&root)?;
@@ -383,7 +384,8 @@ fn validate(
 		.spawn();
 	let mut compiler = Compiler::new(&root, entry)
 		.with_cache(compiler_cache(&root))
-		.with_public_env(public_env);
+		.with_public_env(public_env)
+		.with_allow_http(settings.allow_http);
 	let update = match compiler.build_all() {
 		Ok(update) => update,
 		Err(error) => {

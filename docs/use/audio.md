@@ -39,7 +39,7 @@ export default function App() {
 
 ## 使える音声
 
-- `import` した `.mp3`、`.m4a`、`.aac`、`.wav` ファイルと、https の URL です。
+- `import` した `.mp3`、`.m4a`、`.aac`、`.wav` ファイルと、https の URL です。`http://` には設定の [`allowHttp`](network.md#http-で通信する) が必要です。
 - iPhone と Android では、アプリが背面に移ると止まり、前面に戻ると続きから鳴ります。macOS、Windows、Linux、ブラウザは鳴らし続けます。
 - 電話やほかのアプリの再生で止まったときは、自動では再開しません。
 

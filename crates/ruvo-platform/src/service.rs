@@ -97,7 +97,8 @@ pub struct HttpRequest {
 	pub body: Option<Vec<u8>>,
 	/// `fetch` の依頼。UTF-8 でない本文と転送の応答も、そのまま返す。転送はたどらない。
 	pub raw: bool,
-	/// `Image` のための取得。結果は [`ServiceReply::Image`] で返し、https の転送はたどる。
+	/// `Image` のための取得。結果は [`ServiceReply::Image`] で返し、転送はたどる。
+	/// https の依頼は、http の転送先へは進まない。
 	pub binary: bool,
 }
 
@@ -174,7 +175,7 @@ pub enum ServiceRequest {
 
 /// WebSocket への操作。番号はアプリが付け、ホストは画面の作り直しをまたいで区別する。
 pub enum SocketOp {
-	/// `wss://` の接続を始める。開いたことは受信で知らせる。
+	/// `wss://` か `ws://` の接続を始める。開いたことは受信で知らせる。
 	Open { socket: u32, url: String },
 	/// 文字列を一件送る。
 	Send { socket: u32, data: String },
@@ -203,11 +204,18 @@ pub enum ServiceReply {
 }
 
 impl HttpRequest {
-	/// https の宛先だけを許す。利用者情報、断片、エスケープしていない文字は受け付けない。
+	/// https の宛先だけを許す。
 	pub fn valid_url(url: &str) -> bool {
-		let Some(rest) = url.strip_prefix("https://") else {
-			return false;
-		};
+		url.strip_prefix("https://").is_some_and(Self::valid_place)
+	}
+
+	/// https と http の宛先を許す。http を使えるかは、アプリの設定を持つ Engine が決める。
+	pub fn valid_address(url: &str) -> bool {
+		Self::valid_url(url) || url.strip_prefix("http://").is_some_and(Self::valid_place)
+	}
+
+	/// 形式の後ろを調べる。利用者情報、断片、エスケープしていない文字は受け付けない。
+	fn valid_place(rest: &str) -> bool {
 		let end = rest.find(['/', '?']).unwrap_or(rest.len());
 		let (authority, path) = rest.split_at(end);
 
@@ -282,7 +290,7 @@ impl HttpRequest {
 			"GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"
 		) || (self.raw && self.method == "OPTIONS");
 
-		if !known || (bodiless && self.body.is_some()) || !Self::valid_url(&self.url) {
+		if !known || (bodiless && self.body.is_some()) || !Self::valid_address(&self.url) {
 			return Err(DeviceError::Invalid);
 		}
 
@@ -298,8 +306,19 @@ impl HttpRequest {
 	}
 }
 
+impl ServiceRequest {
+	/// 暗号化しない `http://` か `ws://` の宛先を使うか。
+	pub fn is_plain(&self) -> bool {
+		match self {
+			Self::Http(request) => request.url.starts_with("http://"),
+			Self::Socket(SocketOp::Open { url, .. }) => url.starts_with("ws://"),
+			_ => false,
+		}
+	}
+}
+
 impl SocketOp {
-	/// 宛先と大きさを確かめる。平文の `ws://` は受け付けない。
+	/// 宛先と大きさを確かめる。平文の `ws://` を使えるかは Engine が決める。
 	pub fn validate(&self) -> Result<(), DeviceError> {
 		match self {
 			Self::Open { url, .. } => {
@@ -307,11 +326,10 @@ impl SocketOp {
 					return Err(DeviceError::TooLarge);
 				}
 
-				let valid = url.strip_prefix("wss://").is_some_and(|rest| {
-					HttpRequest::valid_url(&format!("https://{rest}"))
-						&& url.bytes().all(|b| b.is_ascii_graphic())
-						&& !url.contains('#')
-				});
+				let valid = url
+					.strip_prefix("wss://")
+					.or_else(|| url.strip_prefix("ws://"))
+					.is_some_and(HttpRequest::valid_place);
 
 				valid.then_some(()).ok_or(DeviceError::Invalid)
 			}

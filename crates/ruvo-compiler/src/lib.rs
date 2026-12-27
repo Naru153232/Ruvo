@@ -83,6 +83,8 @@ pub struct Compiler {
 	threads: Option<usize>,
 	/// `import.meta.env` で読める公開設定。
 	public_env: PublicEnv,
+	/// 暗号化しない通信を許すか。変換には使わず、返す内容に写す。
+	allow_http: bool,
 	/// 最後に成功した呼び出しで返した内容。
 	sent: Option<State>,
 }
@@ -101,6 +103,7 @@ impl Compiler {
 			cache: None,
 			threads: None,
 			public_env: PublicEnv::new(),
+			allow_http: false,
 			sent: None,
 		}
 	}
@@ -108,6 +111,12 @@ impl Compiler {
 	/// アプリのコードが `import.meta.env` で読める公開設定を指定する。
 	pub fn with_public_env(mut self, public_env: PublicEnv) -> Self {
 		self.public_env = public_env;
+		self
+	}
+
+	/// 設定の `allowHttp` を指定する。
+	pub fn with_allow_http(mut self, allow_http: bool) -> Self {
+		self.allow_http = allow_http;
 		self
 	}
 
@@ -140,7 +149,10 @@ impl Compiler {
 
 		let state = self.collect()?;
 		let before = self.sent.take().unwrap_or_default();
-		let update = update::between(&self.entry, &before, &state);
+		let update = UpdateSet {
+			allow_http: self.allow_http,
+			..update::between(&self.entry, &before, &state)
+		};
 
 		self.sent = Some(state);
 		Ok(update)
@@ -187,6 +199,7 @@ impl Compiler {
 			styles: state.styles.clone(),
 			assets: state.assets.iter().map(|asset| (**asset).clone()).collect(),
 			removed: Vec::new(),
+			allow_http: self.allow_http,
 			widgets: state.widgets.clone(),
 		})
 	}

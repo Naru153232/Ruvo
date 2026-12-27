@@ -3,6 +3,7 @@
 ## 0.1.0 初期開発版
 
 - [npm ライブラリ](use/npm-libraries.md)で使える範囲を広げました。どの OS でも `fetch`、`XMLHttpRequest`、`URL`、`TextEncoder`、`crypto` などブラウザ標準の機能と、`Buffer`、`stream`、`crypto`、`http` などの Node.js の機能を使えます。axios や uuid がそのまま動きます。アプリのコードからも `fetch` などを呼べ、型も付きます。
+- 設定に [`allowHttp: true`](use/network.md#http-で通信する) を書くと、`http://` と `ws://` で通信できるようにしました。LAN の機器や手元のサーバーにつなぐときに使います。Node.js の `http` は、宛先の形式を省くと `https://` ではなく `http://` につなぎます。
 - `Switch`、`Slider`、`Progress`、`Spinner`、`Checkbox`、`Radio`、`SegmentedControl`、`Stepper`、`PageControl` を、OS に部品がある iOS、macOS、Android ではその部品で表示するようにしました。`native={false}` でこれまでの表示になります。Ruvo が描く部品にも動きを付け、`Spinner` は回る輪にしました。実機では未確認です。
 - OS の表示を使う [Alert、ActionSheet、promptDialog](use/feedback.md)、[MenuButton](use/context-menu.md) を追加し、`ContextMenu`、`Select`、`DatePicker`、`TimePicker` も OS のメニューと選択画面を開くようにしました。実機では未確認です。
 - [BottomSheet](use/bottom-sheet.md)、[SwipeActions](use/swipe-actions.md)、[Popover と Tooltip](use/popover.md)、[Pager](use/pager.md)、[Avatar、Badge、Chip、Card、Accordion、FloatingButton、SearchBar](use/display.md) を追加しました。

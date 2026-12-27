@@ -54,6 +54,8 @@ pub(crate) fn between(entry: &str, before: &State, state: &State) -> UpdateSet {
 			.collect(),
 		styles: changed_styles(&before.styles, &state.styles),
 		assets: changed_assets(&before.assets, &state.assets),
+		// 設定は変換の状態に含まれないので、呼び出し側が入れる。
+		allow_http: false,
 		removed: (before.all_modules().map(|m| &m.id))
 			.chain(before.styles.iter().map(|s| &s.id))
 			.chain(before.assets.iter().map(|a| &a.id))

@@ -44,7 +44,7 @@ export default function App(): JSXElement {
 - CSS は[CSS 対応表](css-compatibility.md) にあるものを使います。`background-image: url()`、`@layer`、`perspective` と `rotateY()` などの奥行きのある変形も使えます。
 - 端末ごとの見た目は `@media (platform: ios)`（`mobile` `desktop` `macos` なども可）か、`App.ios.css` / `App.ios.module.css` を元の CSS の隣に置く。import は元のファイルだけ。
 - クラス名を分けたいときは `import styles from "./App.module.css"` と `className={styles.container}`。
-- `fetch`、`URL`、`crypto.randomUUID()`、`AbortController`、`TextEncoder` はどの OS でも使えます。宛先は `https` だけです。DOM、`window`、`localStorage`、ファイル操作などの Node の API はありません。画面を持たない npm ライブラリ（axios、zod、uuid など）はそのまま import できます（docs/use/npm-libraries.md）。
+- `fetch`、`URL`、`crypto.randomUUID()`、`AbortController`、`TextEncoder` はどの OS でも使えます。宛先は `https` です。`http://` と `ws://` は `ruvo.config.ts` に `allowHttp: true` を書いたときだけ使えます（docs/use/network.md）。DOM、`window`、`localStorage`、ファイル操作などの Node の API はありません。画面を持たない npm ライブラリ（axios、zod、uuid など）はそのまま import できます（docs/use/npm-libraries.md）。
 
 ## 部品（`ruvo` から読み込む）
 

@@ -23,7 +23,7 @@ ES モジュールと CommonJS の両方を読み込みます。
 | `stream`、`stream/promises`、`stream/web` | `Readable`、`Writable`、`Duplex`、`Transform`、`pipeline` |
 | `crypto` | 要約 (MD5、SHA-1、SHA-2)、HMAC、PBKDF2、乱数、`randomUUID`、`timingSafeEqual` |
 | `events`、`util`、`assert`、`path`、`url`、`querystring` | よく使う関数とクラス。`path` は `/` 区切りだけ |
-| `http`、`https` | 送信だけ。`https` の宛先につなぐ |
+| `http`、`https` | 送信だけ。`http://` の宛先には [`allowHttp`](network.md#http-で通信する) の設定が必要 |
 | `process`、`os`、`timers`、`perf_hooks`、`async_hooks` など | 値を読む処理と、非同期の予約 |
 
 - `Buffer`、`process`、`global`、`setImmediate` は、npm パッケージの中でそのまま使えます。
@@ -57,8 +57,8 @@ axios、ky、GraphQL のクライアント、Supabase、`uuid`、`nanoid`、`jos
 - `window` と `document` はありません。DOM を操作するライブラリは動きません。
 - Node.js のネイティブアドオン (`.node`)、ファイルの操作、別のプロセスの実行、サーバーとしての待ち受けを使うライブラリは動きません。
 - 実行時に組み立てた名前の `require()` と `import()` は、呼んだ時点で失敗します。
-- `fetch` と `XMLHttpRequest` の宛先は `https://` だけです。送信と応答の本文は、それぞれ 8 MiB までです。`fetch` は応答を最後まで受け取ってから返し、逐次の受信はしません。Cookie は送らず、`Set-Cookie` は読めません。
-- `WebSocket` は `wss://` の宛先と文字列だけを扱います。バイナリとサブプロトコルは使えません。
+- `fetch` と `XMLHttpRequest` で `http://` の宛先を使うには、設定の [`allowHttp`](network.md#http-で通信する) が必要です。送信と応答の本文は、それぞれ 8 MiB までです。`fetch` は応答を最後まで受け取ってから返し、逐次の受信はしません。Cookie は送らず、`Set-Cookie` は読めません。
+- `WebSocket` は文字列だけを扱います。`ws://` の宛先には、同じ設定が必要です。バイナリとサブプロトコルは使えません。
 - `crypto.subtle` の AES、RSA、楕円曲線の処理と、Node.js の `crypto` の暗号化、公開鍵の署名には対応しません。
 - `Intl` は Android、Windows、Linux にはありません。`Intl` を使う日付や数値の書式は、そのライブラリの別の書式を使います。
 

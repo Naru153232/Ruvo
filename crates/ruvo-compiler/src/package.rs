@@ -90,8 +90,12 @@ impl UpdateSet {
 			features.native.mark(&module.id);
 			features.mark_code(&module.code);
 
-			// `Image` は `ruvo/network` なしで https の画像を取得するので、通信と展開の機能を入れる。
-			if !module.id.starts_with("ruvo") && module.code.contains("https://") {
+			// `Image` は `ruvo/network` なしで外の画像を取得するので、通信と展開の機能を入れる。
+			// `http://` は名前空間にも使うので、許したアプリだけで数える。
+			if !module.id.starts_with("ruvo")
+				&& (module.code.contains("https://")
+					|| (self.allow_http && module.code.contains("http://")))
+			{
 				features.network = true;
 				features.png = true;
 				features.jpeg = true;

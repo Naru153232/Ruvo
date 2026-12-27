@@ -1,4 +1,4 @@
-// ホストの通信を使う fetch。https だけにつなぎ、Cookie は送らない。
+// ホストの通信を使う fetch。http には設定で許したアプリだけがつなぎ、Cookie は送らない。
 import { deviceError, host, submit } from "ruvo/operation";
 import "ruvo-web:body";
 import { install } from "ruvo-web:install";
@@ -125,8 +125,8 @@ async function exchange(request) {
 	let body = hasBody ? toBase64(await request.bytes()) : null;
 
 	for (let count = 0; count <= REDIRECTS; count++) {
-		if (url.protocol !== "https:" || url.username || url.password) {
-			throw new TypeError(`fetch failed: only https URLs without credentials are supported (${url.origin})`);
+		if (!/^https?:$/.test(url.protocol) || url.username || url.password) {
+			throw new TypeError(`fetch failed: only https and http URLs without credentials are supported (${url.origin})`);
 		}
 
 		request.signal.throwIfAborted();

@@ -39,6 +39,7 @@ export default defineConfig({
 | `splash` | 空の起動画面 | iOS と Android の起動画面。`image` はプロジェクト内の PNG で 3 倍の解像度として中央に置く。`backgroundColor` は `#RRGGBB`（省略時は白）。Android 12 以降は画像が OS の起動画面の丸い枠に収まるので、余白を持たせる |
 | `widgets` | なし | Android、iOS、macOS の同梱版の[ウィジェット](../use/widgets.md)。`Widgets.update()` で中身を送るものの `name`、`title`、`size` の一覧。`<Widget>` で定義したものは書かない |
 | `publicEnv` | なし | アプリに入れてよい[公開設定](../use/public-env.md)の名前。値は `.env` と環境変数から読む |
+| `allowHttp` | false | true で、暗号化しない [`http://` と `ws://` の通信](../use/network.md#http-で通信する)を許す |
 | `appId` | dev.ruvo.app.local、macOS は末尾に .macos | Apple と Android の識別子。英字で始まる英数字の区間を 2 個以上、ピリオドでつなぐ。開発ホストの ID は予約済み |
 | `platforms` | 全対象 | `dev` と `build` の対象を制限する。省略時の起動対象は Mac なら macOS、ほかは Web。対象外ならリスト先頭を使う |
 | `development.hotReload` | true | false で保存の監視を停止する。初回の変換と接続は行う |

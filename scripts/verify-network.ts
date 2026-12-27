@@ -25,7 +25,7 @@ async function exchange(): Promise<void> {
 async function reject(): Promise<void> {
 	const network = createNetworkMock(() => assert.fail("検査を通ってはいけない"));
 
-	for (const address of ["http://example.com/", "https://user@example.com/", "https://"]) {
+	for (const address of ["ftp://example.com/", "https://user@example.com/", "https://"]) {
 		await assert.rejects(network.request(address), { code: "invalid" });
 	}
 

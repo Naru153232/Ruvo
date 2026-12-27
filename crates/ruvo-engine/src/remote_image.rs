@@ -1,4 +1,4 @@
-//! `Image` の https の画像を取得し、取得した中身をメモリに残す。
+//! `Image` の https と http の画像を取得し、取得した中身をメモリに残す。
 //!
 //! 主な機能
 //! - 通信の窓口 ([`ServiceRequest::Http`]) での取得と、同じ URL の依頼のまとめ
@@ -14,7 +14,7 @@ use ruvo_platform::{
 	ServiceRequest, TextSystem,
 };
 
-use crate::engine::Engine;
+use crate::engine::{Engine, HTTP_REFUSED};
 
 /// SDK の依頼と番号が重ならないように、ここより大きい番号を使う。
 const FIRST_TOKEN: u64 = 1 << 62;
@@ -132,6 +132,11 @@ impl RemoteImages {
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 残した中身があればすぐに展開し、なければ取得を頼む。
 	pub(crate) fn load_remote_image(&mut self, id: u64, url: &str) {
+		if url.starts_with("http://") && !self.allows_http() {
+			self.log(LogLevel::Error, HTTP_REFUSED);
+			return self.image_result(id, None);
+		}
+
 		if url.len() > HTTP_URL_BYTES {
 			self.log(LogLevel::Error, "Cannot load the image: URL too long");
 			return self.image_result(id, None);

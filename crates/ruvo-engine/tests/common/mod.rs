@@ -478,6 +478,7 @@ impl<J: JsEngine> App<J> {
 		};
 
 		self.engine.apply_update(Update {
+			allow_http: false,
 			reset_state: false,
 			full_assets: false,
 			rev: self.rev,

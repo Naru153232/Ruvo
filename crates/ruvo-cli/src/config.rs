@@ -35,6 +35,8 @@ pub struct Config {
 	pub links: Vec<String>,
 	/// アプリに入れてよい公開設定の名前。値は `.env` と環境変数から読む。
 	pub public_env: Vec<String>,
+	/// 暗号化しない `http://` と `ws://` の通信を許す。
+	pub allow_http: bool,
 	pub widgets: Vec<Widget>,
 	/// iOS と macOS の Info.plist に足す項目。Swift のコードが使う機能の利用目的などを書く。
 	pub info_plist: serde_json::Map<String, serde_json::Value>,
@@ -275,6 +277,7 @@ impl Default for Config {
 			signing: Signing::default(),
 			links: Vec::new(),
 			public_env: Vec::new(),
+			allow_http: false,
 			widgets: Vec::new(),
 			info_plist: serde_json::Map::new(),
 			dependencies: Dependencies::default(),
@@ -341,11 +344,24 @@ impl Config {
 				.with_context(|| format!("Check the settings for {section}"))?;
 
 			if platform == Some(target) {
+				let mut config = config;
+
+				config.allow_apple_http(target);
 				selected = Some(config);
 			}
 		}
 
 		Ok(selected.unwrap_or(base))
+	}
+
+	/// iOS と macOS は http を既定で止めるので、許すことを Info.plist に書く。
+	fn allow_apple_http(&mut self, platform: Platform) {
+		if self.allow_http && matches!(platform, Platform::Ios | Platform::Macos) {
+			self.info_plist.insert(
+				"NSAppTransportSecurity".to_owned(),
+				serde_json::json!({ "NSAllowsArbitraryLoads": true }),
+			);
+		}
 	}
 
 	/// 対象の欄を共通の項目に重ねる。ほかの対象の欄は使わない。
@@ -853,6 +869,25 @@ mod tests {
 				"{item}"
 			);
 		}
+	}
+
+	/// http を許すと、iOS と macOS だけに OS 向けの指定が加わる。
+	#[test]
+	fn allow_http_reaches_apple() {
+		let load = |platform| {
+			Config::parse_for("export default { allowHttp: true }", Some(platform)).unwrap()
+		};
+		let key = "NSAppTransportSecurity";
+
+		assert!(load(Platform::Ios).info_plist.contains_key(key));
+		assert!(load(Platform::Macos).info_plist.contains_key(key));
+		assert!(load(Platform::Android).info_plist.is_empty());
+		assert!(load(Platform::Android).allow_http);
+		assert!(
+			!Config::parse_for("export default {}", None)
+				.unwrap()
+				.allow_http
+		);
 	}
 
 	/// 対象の欄は共通の値より優先し、ほかの対象には影響しない。

@@ -80,6 +80,9 @@ pub enum ServerMessage {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resources {
+	/// 設定の `allowHttp`。暗号化しない通信を許す。
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub allow_http: bool,
 	pub styles: Vec<Style>,
 	pub assets: Vec<Asset>,
 }
@@ -96,6 +99,8 @@ struct PackedAsset {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PackedHeader {
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	allow_http: bool,
 	styles: Vec<Style>,
 	assets: Vec<PackedAsset>,
 }
@@ -108,6 +113,7 @@ impl Resources {
 			size: asset.data.len(),
 		});
 		let mut data = serde_json::to_vec(&PackedHeader {
+			allow_http: self.allow_http,
 			assets: assets.collect(),
 			styles: self.styles,
 		})?;
@@ -150,6 +156,7 @@ impl Resources {
 		}
 
 		Ok(Self {
+			allow_http: header.allow_http,
 			styles: header.styles,
 			assets,
 		})
@@ -164,6 +171,9 @@ pub struct Update {
 	/// スクリプト更新時に既存の state を引き継がずアプリを再評価する。
 	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
 	pub reset_state: bool,
+	/// 設定の `allowHttp`。暗号化しない通信を許す。更新のたびに今の値を送る。
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub allow_http: bool,
 	/// アプリを開始するモジュールのid。
 	pub entry: String,
 	#[serde(default)]

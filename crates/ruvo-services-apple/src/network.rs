@@ -36,6 +36,8 @@ struct Transfer {
 	body: Vec<u8>,
 	/// 画像の取得。
 	binary: bool,
+	/// 依頼した宛先が http か。
+	plain: bool,
 	/// 本文の上限。
 	limit: usize,
 	/// 途中で打ち切った理由。
@@ -66,7 +68,7 @@ define_class!(
 	// SAFETY: 引数の型と順序は OS の定義に合わせ、借りた値を呼び出しの外に持ち出さない。
 	unsafe impl NSURLSessionTaskDelegate for Delegate {
 		/// 認証用のヘッダーを別の宛先に渡さないよう、転送先へは進まない。元の応答で終わる。
-		/// 画像の取得はヘッダーを付けないので、https の転送先へ進む。
+		/// 画像の取得はヘッダーを付けないので進む。https の依頼は、http へは進まない。
 		#[unsafe(method(URLSession:task:willPerformHTTPRedirection:newRequest:completionHandler:))]
 		fn redirected(
 			&self,
@@ -76,16 +78,17 @@ define_class!(
 			request: &NSURLRequest,
 			finish: &DynBlock<dyn Fn(*mut NSURLRequest)>,
 		) {
-			let binary = TRANSFERS.with_borrow(|all| {
+			let (binary, plain) = TRANSFERS.with_borrow(|all| {
 				all.get(&task.taskIdentifier())
-					.is_some_and(|transfer| transfer.binary)
+					.map_or((false, false), |transfer| (transfer.binary, transfer.plain))
 			});
-			let secure = request
+			let allowed = request
 				.URL()
 				.and_then(|url| url.scheme())
-				.is_some_and(|scheme| scheme.to_string() == "https");
+				.map(|scheme| scheme.to_string())
+				.is_some_and(|scheme| scheme == "https" || (plain && scheme == "http"));
 
-			if binary && secure {
+			if binary && allowed {
 				finish.call((std::ptr::from_ref(request).cast_mut(),));
 			} else {
 				finish.call((std::ptr::null_mut(),));
@@ -150,6 +153,7 @@ unsafe impl Sync for Delegate {}
 /// 通信を始め、止める手続きを返す。
 pub fn start(id: u64, request: &HttpRequest) -> Result<Stop, DeviceError> {
 	let binary = request.binary;
+	let plain = request.url.starts_with("http://");
 	let limit = request.response_limit();
 	let request = build(request)?;
 	let task = session().dataTaskWithRequest(&request);
@@ -159,6 +163,7 @@ pub fn start(id: u64, request: &HttpRequest) -> Result<Stop, DeviceError> {
 		headers: Vec::new(),
 		body: Vec::new(),
 		binary,
+		plain,
 		limit,
 		failed: None,
 	};

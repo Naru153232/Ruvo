@@ -186,6 +186,9 @@ pub struct UpdateSet {
 	pub styles: Vec<Style>,
 	pub assets: Vec<Asset>,
 	pub removed: Vec<String>,
+	/// 設定の `allowHttp`。暗号化しない通信を許す。
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub allow_http: bool,
 	/// `<Widget>` で定義したウィジェットの全件。配布版を作る CLI だけが使い、Engine には送らない。
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub widgets: Vec<crate::WidgetDefinition>,
@@ -206,6 +209,7 @@ impl UpdateSet {
 			rev,
 			reset_state: false,
 			full_assets: false,
+			allow_http: self.allow_http,
 			entry: self.entry,
 			modules: self.modules,
 			styles: self.styles,

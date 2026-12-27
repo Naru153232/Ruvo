@@ -272,3 +272,29 @@ fn a_background_can_be_the_last_download_owner() {
 	assert!(drawn(&mut app).is_empty());
 	assert!(app.record.borrow().released_images.contains(&3));
 }
+
+/// `http://` の画像は、設定で許すまで取得せず、直し方を記録する。
+#[test]
+fn plain_http_images_need_a_setting() {
+	let ops = images(1).replace("https://", "http://");
+	let code = format!("globalThis.__ruvo.commit([{ops}]);");
+
+	for allow_http in [false, true] {
+		let mut app = App::new();
+
+		app.record.borrow_mut().network = true;
+		app.engine.apply_update(ruvo_protocol::Update {
+			allow_http,
+			rev: 1,
+			entry: "src/App.tsx".into(),
+			modules: vec![module("src/App.tsx", &code)],
+			..Default::default()
+		});
+
+		let record = app.record.borrow();
+		let explained = record.logs.iter().any(|log| log.contains("allowHttp"));
+
+		assert_eq!(record.services.len(), usize::from(allow_http));
+		assert_eq!(explained, !allow_http);
+	}
+}

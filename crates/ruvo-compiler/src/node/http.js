@@ -1,4 +1,4 @@
-// Node.js の http と https のうち、依頼を送る側を fetch の上に用意する。https だけにつながる。
+// Node.js の http のうち、依頼を送る側を fetch の上に用意する。
 "use strict";
 require("ruvo-web:fetch");
 const { Buffer } = require("ruvo-node:buffer");
@@ -31,7 +31,7 @@ class ClientRequest extends Writable {
 		this.path = settings.path ?? (url ? url.pathname + url.search : "/");
 		this.method = (settings.method ?? "GET").toUpperCase();
 		this.host = host;
-		this.protocol = settings.protocol ?? url?.protocol ?? "https:";
+		this.protocol = settings.protocol ?? url?.protocol ?? "http:";
 		this.#url = `${this.protocol}//${host}${port ? `:${port}` : ""}${this.path}`;
 
 		for (const [name, value] of Object.entries(settings.headers ?? {})) {

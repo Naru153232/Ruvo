@@ -31,7 +31,7 @@ export type NetworkResponse = Readonly<{
 export interface NetworkService {
 	/** 通信を始めず、ホストの対応だけを調べる。接続できることは保証しない。 */
 	isAvailable(): boolean;
-	/** https の宛先に一度だけ送る。Cookie を送らず、転送をたどらない。 */
+	/** https の宛先に一度だけ送る。http には `allowHttp` を設定したアプリだけが送れる。Cookie を送らず、転送をたどらない。 */
 	request(url: string, options?: NetworkOptions): DeviceTask<NetworkResponse>;
 }
 
@@ -47,14 +47,14 @@ export type Prepared = {
 export const MAX_RESPONSE = 4 * 1024 * 1024;
 const MAX_REQUEST = 1024 * 1024;
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
-const ADDRESS = /^https:\/\/[A-Za-z0-9.:[\]-]+(?:[/?][!"$-[\]-~]*)?$/;
+const ADDRESS = /^https?:\/\/[A-Za-z0-9.:[\]-]+(?:[/?][!"$-[\]-~]*)?$/;
 const RESERVED = new Set([
 	"accept-charset", "accept-encoding", "connection", "content-length", "cookie", "cookie2",
 	"date", "dnt", "expect", "host", "keep-alive", "origin", "permissions-policy", "referer",
 	"set-cookie", "te", "trailer", "transfer-encoding", "upgrade", "via",
 ]);
 
-/** https だけを許す。利用者情報、断片、エスケープしていない文字は受け付けない。 */
+/** https と http を許す。http を使えるかは Engine が決める。利用者情報、断片、エスケープしていない文字は受け付けない。 */
 function checkAddress(url: unknown): asserts url is string {
 	if (typeof url !== "string") {
 		throw new DeviceError("invalid");

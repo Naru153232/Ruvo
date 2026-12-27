@@ -202,6 +202,7 @@ mod tests {
 
 		app.output = None;
 		app.engine.apply_update(Update {
+			allow_http: false,
 			entry: "timer.ts".into(),
 			rev: 1,
 			reset_state: false,

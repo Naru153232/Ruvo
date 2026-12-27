@@ -157,7 +157,7 @@ React Native の書き方。`fit` があれば `fit` が勝つ。
 
 ### `src`
 
-import した mp4 か、https の URL。変えると開き直す。
+import した mp4 か、https の URL。`http://` には設定の [`allowHttp`](network.md#http-で通信する) が必要。変えると開き直す。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
