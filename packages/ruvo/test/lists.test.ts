@@ -58,3 +58,27 @@ test("SectionList flattens sections with headers", () => {
 
 	assert.match(host.dump(), /"A".*"a1".*"B".*"b1"/);
 });
+
+test("VirtualList は、末尾の部品の中のスクロールを自分の位置と数えない", async () => {
+	const { ScrollView } = await import("ruvo");
+	const drawn = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+	render(jsx("text", { children: "" }));
+	render(jsx(VirtualList<number>, {
+		data: Array.from({ length: 100 }, (_, index) => index),
+		itemSize: 50,
+		height: 100,
+		ListFooterComponent: jsx(ScrollView, { horizontal: true, class: "carousel", children: "横" }),
+		renderItem: (item: number) => text(`row${item}`),
+	}));
+
+	const has = (name: string) => (node: { props: Record<string, unknown> }) =>
+		String(node.props.class ?? "").split(" ").includes(name);
+
+	host.emit(host.find(has("ruvo-virtual-list")).id, "scroll", { left: 0, top: 4900 });
+	await drawn();
+	assert.match(host.dump(), /"row99"/);
+	host.emit(host.find(has("carousel")).id, "scroll", { left: 80, top: 0 });
+	await drawn();
+	assert.match(host.dump(), /"row99"/);
+});

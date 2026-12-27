@@ -126,6 +126,25 @@ export const Select: Component<SelectProps> = (props) => {
 		onClose?.();
 	};
 	const selected = options.find((option) => option.value === value);
+	/** 開いている OS のメニューを閉じる関数。 */
+	const shut = useRef<(() => void) | null>(null);
+
+	// 部品が消えたら、OS のメニューも残さない。
+	useEffect(() => () => shut.current?.(), []);
+	// 無効になったら閉じる。もう一度使えるようになっても、勝手に開かない。
+	useEffect(() => {
+		if (!disabled) {
+			return;
+		}
+
+		if (shut.current) {
+			shut.current();
+			shut.current = null;
+			onClose?.();
+		} else if (open) {
+			close();
+		}
+	}, [disabled]);
 
 	/** 選んだ値を知らせる。 */
 	const choose = (next: string): void => {
@@ -135,7 +154,7 @@ export const Select: Component<SelectProps> = (props) => {
 
 	/** 今の値に印を付けて、OS のメニューを開く。 */
 	const openNative = (x: number, y: number): void => {
-		openDialog({
+		shut.current = openDialog({
 			kind: "menu",
 			at: [x, y],
 			cancelable: true,
@@ -145,6 +164,7 @@ export const Select: Component<SelectProps> = (props) => {
 		}, ({ button }) => {
 			const chosen = button === null ? undefined : options[button];
 
+			shut.current = null;
 			onClose?.();
 
 			if (chosen) {
@@ -180,6 +200,11 @@ export const Select: Component<SelectProps> = (props) => {
 		"aria-expanded": open,
 		disabled,
 		onPress: (event: ClickEvent) => {
+			// OS のメニューが開く前の2度目の押下で、重ねて開かない。
+			if (shut.current) {
+				return;
+			}
+
 			if (open) {
 				close();
 				return;
@@ -324,9 +349,12 @@ function part(
 	options: Option[],
 	value: string | undefined,
 	disabled: boolean | undefined,
+	native: boolean | undefined,
 	onChange: (value: string) => void,
 ): Child {
-	const props = { options, value, disabled, onChange, placeholder: name, "aria-label": name };
+	const props = {
+		options, value, disabled, native, onChange, placeholder: name, "aria-label": name,
+	};
 
 	return jsx(Select, props, name);
 }
@@ -372,6 +400,13 @@ const MomentField: Component<MomentProps> = (props) => {
 
 	// 部品が消えたら、選択画面も残さない。
 	useEffect(() => () => shut.current?.(), []);
+	// 無効になったら、選んでいる途中の画面を閉じる。
+	useEffect(() => {
+		if (disabled) {
+			shut.current?.();
+			shut.current = null;
+		}
+	}, [disabled]);
 
 	const open = (): void => {
 		if (shut.current) {
@@ -460,10 +495,10 @@ const PlainTime: Component<Omit<TimePickerProps, "display">> = (props) => {
 	}
 
 	const children = [
-		part("HH", numbers(0, 23, 2), hour, disabled, (next) => {
+		part("HH", numbers(0, 23, 2), hour, disabled, native, (next) => {
 			change(`${next}:${minute ?? "00"}`);
 		}),
-		part("mm", including(numbers(0, 59, 2, step), minute), minute, disabled, (next) => {
+		part("mm", including(numbers(0, 59, 2, step), minute), minute, disabled, native, (next) => {
 			change(`${hour ?? "00"}:${next}`);
 		}),
 	];
@@ -551,13 +586,13 @@ const PlainDate: Component<Omit<DatePickerProps, "display">> = (props) => {
 	}
 
 	const children = [
-		part("YYYY", including(numbers(first, last, 4), year), year, disabled, (next) => {
+		part("YYYY", including(numbers(first, last, 4), year), year, disabled, native, (next) => {
 			change(date(next, month ?? "01", day ?? "01"));
 		}),
-		part("MM", numbers(1, 12, 2), month, disabled, (next) => {
+		part("MM", numbers(1, 12, 2), month, disabled, native, (next) => {
 			change(date(year ?? fallback, next, day ?? "01"));
 		}),
-		part("DD", numbers(1, days.getUTCDate(), 2), day, disabled, (next) => {
+		part("DD", numbers(1, days.getUTCDate(), 2), day, disabled, native, (next) => {
 			change(date(year ?? fallback, month ?? "01", next));
 		}),
 	];

@@ -11,6 +11,7 @@ import { hasDialog, openDialog } from "ruvo/native-dialog";
 import { Popover } from "ruvo/popover";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef, useState } from "ruvo/state";
+import { clock } from "ruvo/timer";
 
 type ViewProps = Omit<ElementProps["view"], "children" | "onChange">;
 
@@ -53,6 +54,20 @@ const Panel: Component<PanelProps> = ({ color, alpha, pick }) => {
 		}
 	}, [color]);
 
+	const latest = useRef(color);
+
+	latest.current = color;
+
+	/** アプリが値を変えなかったら、スライダーを今の色の位置へ戻す。 */
+	const resync = (): void => {
+		// 知らせた値が `color` に届くのを待ってから比べる。
+		clock.setTimeout(() => {
+			if (latest.current !== made.current) {
+				made.current = latest.current;
+				setHsl(toHsl(latest.current));
+			}
+		}, 0);
+	};
 	const use = (next: string): void => {
 		made.current = next;
 		pick(next);
@@ -78,6 +93,7 @@ const Panel: Component<PanelProps> = ({ color, alpha, pick }) => {
 			setDraft(null);
 			use(fromHsl(next));
 		},
+		onSlidingComplete: resync,
 	}, name);
 	const middle = `hsl(${hsl.hue}, ${hsl.saturation}%, 50%)`;
 	const gray = `hsl(${hsl.hue}, 0%, ${hsl.lightness}%)`;
@@ -104,6 +120,7 @@ const Panel: Component<PanelProps> = ({ color, alpha, pick }) => {
 						setHsl(toHsl(next));
 						setDraft(null);
 						use(next);
+						resync();
 					},
 				}, swatch)),
 			}),
@@ -122,7 +139,10 @@ const Panel: Component<PanelProps> = ({ color, alpha, pick }) => {
 						use(next);
 					}
 				},
-				onEndEditing: () => setDraft(null),
+				onEndEditing: () => {
+					setDraft(null);
+					resync();
+				},
 			}),
 		],
 	});
@@ -141,6 +161,14 @@ export const ColorPicker: Component<ColorPickerProps> = (props) => {
 
 	latest.current = { alpha, onChange, color };
 	useEffect(() => () => shut.current?.(), []);
+	// 無効になったら閉じる。もう一度使えるようになっても、勝手に開かない。
+	useEffect(() => {
+		if (disabled) {
+			setOpen(false);
+			shut.current?.();
+			shut.current = null;
+		}
+	}, [disabled]);
 
 	/** 透明度を選ばないときは、落として知らせる。 */
 	const pick = (next: string): void => {

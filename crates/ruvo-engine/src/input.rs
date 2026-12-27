@@ -117,6 +117,11 @@ impl Input {
 			.reduce(f64::min)
 	}
 
+	/// 触れている指か、押しているボタンがあるかを返す。
+	pub fn is_pressed(&self) -> bool {
+		!self.presses.is_empty()
+	}
+
 	/// キャレットを見せるかを返す。
 	pub fn caret_visible(&self, now: Time) -> bool {
 		self.caret.visible(now)

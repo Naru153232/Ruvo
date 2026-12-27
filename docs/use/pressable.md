@@ -61,6 +61,8 @@ export default function App() {
 |---|---|---|
 | `Style \| ((state: PressableState) => Style)` | なし | すべて |
 
+押した見た目に合わせて中身を別の要素に入れ替えても、押す操作は続きます。
+
 ## PressableState
 
 | 名前 | 型 | 内容 |

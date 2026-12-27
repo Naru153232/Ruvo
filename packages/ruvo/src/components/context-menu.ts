@@ -166,6 +166,8 @@ export function useMenu(options: MenuOptions): {
 				? "ruvo-overlay ruvo-menu-overlay ruvo-leaving"
 				: "ruvo-overlay ruvo-menu-overlay",
 			ruvoBack: closing ? undefined : true,
+			// 後ろのスクロールと、この部品を中に持つ要素の指の操作を止める。
+			"data-ruvo-modal": closing ? undefined : true,
 			pointerEvents: closing ? "none" : undefined,
 			// 外側の部品に、背景の操作を伝えない。
 			onPress: (event: ClickEvent) => {

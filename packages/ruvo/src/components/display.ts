@@ -1,6 +1,8 @@
 // 小さな表示の部品。人の印、件数、札、枠、開閉する見出し、浮かぶボタン、検索欄。
 import { jsx } from "ruvo/jsx-runtime";
-import type { Child, ClickEvent, Component, ElementProps } from "ruvo/jsx-runtime";
+import type {
+	Child, ClickEvent, Component, ElementHandle, ElementProps,
+} from "ruvo/jsx-runtime";
 import { builtinLabel } from "ruvo/locale";
 import { nativeControl } from "ruvo/native-control";
 import { styleText } from "ruvo/props";
@@ -266,8 +268,9 @@ const LENS = JSON.stringify([
 export const SearchBar: Component<SearchBarProps> = (props) => {
 	const {
 		value, onChange, onSearch, onCancel, class: given, className, style, disabled, native,
-		...rest
+		ref, ...rest
 	} = props;
+	const input = useRef<ElementHandle | null>(null);
 	// OS の欄で決定したときに、直前の文字の通知を含めた値を使う。
 	const latest = useRef(value);
 
@@ -304,6 +307,16 @@ export const SearchBar: Component<SearchBarProps> = (props) => {
 					jsx("input", {
 						enterKeyHint: "search",
 						...rest,
+						// アプリの `ref` にも、同じ要素を渡す。
+						ref: (element: ElementHandle | null) => {
+							input.current = element;
+
+							if (typeof ref === "function") {
+								ref(element);
+							} else if (ref) {
+								ref.current = element;
+							}
+						},
 						class: "ruvo-search-input",
 						type: "text",
 						disabled,
@@ -315,7 +328,11 @@ export const SearchBar: Component<SearchBarProps> = (props) => {
 						? jsx("button", {
 							class: "ruvo-chip-remove",
 							"aria-label": builtinLabel("clear"),
-							onPress: () => onChange?.(""),
+							onPress: () => {
+								onChange?.("");
+								// OS の検索欄と同じく、続けて入力できるようにする。
+								input.current?.focus();
+							},
 							children: "×",
 						})
 						: null,

@@ -35,8 +35,11 @@ export type ReorderableListProps<T = any> = Omit<ElementProps["view"], "children
 	height?: number;
 };
 
-/** 動かしている行。`dy` は、指の移動とスクロールした量の和。 */
-type Drag = { from: number; to: number; dy: number };
+/**
+ * 動かしている行。`dy` は、指の移動とスクロールした量の和。
+ * 引いている間も項目は増減するので、番号ではなく key で覚える。
+ */
+type Drag = { key: Key; dy: number };
 
 /** 端の近くとみなす幅(px)。 */
 const EDGE = 56;
@@ -187,12 +190,20 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 	/** 行を持ち上げる。 */
 	const lift = (key: Key): void => {
-		const from = latest.current.keys.indexOf(key);
-
-		if (!latest.current.disabled && from >= 0) {
-			show({ from, to: from, dy: 0 });
+		// 引いている間は、別の指で触れた行を持ち上げない。
+		if (!held.current && !latest.current.disabled && latest.current.keys.includes(key)) {
+			show({ key, dy: 0 });
 			watch();
 		}
+	};
+
+	/** 今の並びでの、動かしている行の番号と移り先。 */
+	const place = ({ key, dy }: Drag): { from: number; to: number } => {
+		const list = latest.current.keys;
+		const from = list.indexOf(key);
+		const sizes = list.map((item) => heights.current.get(item) ?? 44);
+
+		return { from, to: from < 0 ? -1 : dropIndex(sizes, from, dy) };
 	};
 
 	/** 指を離したら、動いていれば知らせる。 */
@@ -200,10 +211,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		const now = held.current;
 
 		if (now) {
+			const { from, to } = place(now);
+
 			show(null);
 
-			if (now.from !== now.to) {
-				latest.current.onMove(now.from, now.to);
+			if (from !== to) {
+				latest.current.onMove(from, to);
 			}
 		}
 	};
@@ -220,9 +233,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		const dy = state.dy + (state.scroller?.top ?? 0) - state.start;
 
 		if (dy !== now.dy) {
-			const sizes = latest.current.keys.map((key) => heights.current.get(key) ?? 44);
-
-			show({ from: now.from, dy, to: dropIndex(sizes, now.from, dy) });
+			show({ key: now.key, dy });
 		}
 	};
 
@@ -302,23 +313,36 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		return found;
 	};
 
+	// 引いている行が消えるか、無効になったら、動かさずに終える。
+	const lost = drag !== null && (disabled === true || !keys.includes(drag.key));
+
+	useEffect(() => {
+		if (lost) {
+			show(null);
+		}
+	}, [lost]);
+
+	const moving = drag && !lost ? { ...place(drag), dy: drag.dy } : null;
+
 	/** 動かしている間の、行のずらし方。 */
 	const shift = (index: number): number => {
-		if (!drag) {
+		if (!moving) {
 			return 0;
 		}
 
-		if (index === drag.from) {
-			return drag.dy;
+		const { from, to, dy } = moving;
+
+		if (index === from) {
+			return dy;
 		}
 
-		const height = heights.current.get(keys[drag.from]!) ?? 44;
+		const height = heights.current.get(keys[from]!) ?? 44;
 
-		if (index > drag.from && index <= drag.to) {
+		if (index > from && index <= to) {
 			return -height;
 		}
 
-		return index < drag.from && index >= drag.to ? height : 0;
+		return index < from && index >= to ? height : 0;
 	};
 
 	/** 一覧の中でスクロールするときに、移り先の行が見えるようにする。 */
@@ -401,16 +425,24 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 		return jsx("view", {
 			...pan.row.panHandlers,
-			class: drag?.from === index ? "ruvo-reorder-row ruvo-reorder-lifted" : "ruvo-reorder-row",
-			style: drag ? { transform: `translateY(${shift(index)}px)` } : undefined,
+			class: moving?.from === index ? "ruvo-reorder-row ruvo-reorder-lifted" : "ruvo-reorder-row",
+			style: moving ? { transform: `translateY(${shift(index)}px)` } : undefined,
 			onLayout: (event: LayoutEvent) => heights.current.set(key, event.height),
 			onLongPress: (event: ClickEvent) => {
 				event.preventDefault();
 				lift(key);
 			},
-			// 長押しの後、動かさずに離したとき。
-			onPointerUp: (_: PointerEvent) => drop(),
-			onPointerCancel: (_: PointerEvent) => show(null),
+			// 長押しの後、動かさずに離したとき。別の指で触れたほかの行は数えない。
+			onPointerUp: (_: PointerEvent) => {
+				if (held.current?.key === key) {
+					drop();
+				}
+			},
+			onPointerCancel: (_: PointerEvent) => {
+				if (held.current?.key === key) {
+					show(null);
+				}
+			},
 			children: onDelete
 				? jsx(SwipeActions, {
 					disabled,
@@ -427,8 +459,8 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	const row = (item: T, index: number): VNode => jsx(Row, {
 		source: props,
 		index,
-		offset: drag ? shift(index) : undefined,
-		lifted: drag?.from === index,
+		offset: moving ? shift(index) : undefined,
+		lifted: moving?.from === index,
 		build: () => build(item, index),
 	}, keys[index]!);
 
@@ -448,7 +480,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			keyExtractor,
 			renderItem: row,
 			ListEmptyComponent,
-			ruvoKeep: drag?.from,
+			ruvoKeep: moving?.from,
 			onScroll: (event: ScrollEvent) => {
 				// 行の通知は `VirtualList` が止めるので、届くのはこの一覧の位置だけ。
 				own.current.top = event.top;

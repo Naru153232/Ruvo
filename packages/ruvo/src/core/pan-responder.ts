@@ -53,6 +53,9 @@ export type PanResponderInstance = {
 	panHandlers: ResponderProps;
 };
 
+/** 指が最後に動いてからこの時間(ミリ秒)が過ぎて離れたら、弾いていないとみなす。 */
+const REST = 100;
+
 /** 触れている指の中心と、その時刻。 */
 type Center = { x: number; y: number; time: number; ids: string };
 
@@ -87,6 +90,8 @@ function create(config: PanResponderCallbacks): PanResponderInstance {
 		numberActiveTouches: 0,
 	};
 	let last: Center | null = null;
+	/** 最後に動いた時刻。 */
+	let moved = 0;
 
 	/** 数え直す。 */
 	function restart(): void {
@@ -111,16 +116,22 @@ function create(config: PanResponderCallbacks): PanResponderInstance {
 			gesture.dx += x;
 			gesture.dy += y;
 
-			// 離した通知では変えず、弾いた速さをアプリが使えるようにする。
-			if (time > 0 && event.type === "pointermove") {
-				gesture.vx = x / time;
-				gesture.vy = y / time;
+			// 離した通知では、弾いた速さをアプリが使えるように残す。指を止めてから離したら 0 にする。
+			if (event.type === "pointermove") {
+				if (time > 0) {
+					gesture.vx = x / time;
+					gesture.vy = y / time;
+				}
+			} else if (center.time - moved > REST) {
+				gesture.vx = 0;
+				gesture.vy = 0;
 			}
 		}
 
 		if (event.type === "pointermove") {
 			gesture.moveX = center.x;
 			gesture.moveY = center.y;
+			moved = center.time;
 		}
 
 		last = center;

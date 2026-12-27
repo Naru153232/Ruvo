@@ -3,7 +3,7 @@ import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps } from "ruvo/jsx-runtime";
 import { Spinner } from "ruvo/controls";
 import { builtinLabel } from "ruvo/locale";
-import { scrollAttributes } from "ruvo/layout";
+import { ScrollView } from "ruvo/layout";
 import type { ScrollProps } from "ruvo/layout";
 
 export type RefreshViewProps = ElementProps["view"] & ScrollProps & {
@@ -83,13 +83,12 @@ export const RefreshView: Component<RefreshViewProps> = (props) => {
 		className,
 		...rest
 	} = props;
-	const names = ["ruvo-scroll-view", className ?? given].filter(Boolean).join(" ");
-
-	return jsx("view", {
+	// `ScrollView` として作り、中の部品が自動でスクロールできる入れ物にする。
+	return jsx(ScrollView, {
 		// 中身が収まっていても、引いて更新できるようにする。
 		alwaysBounceVertical: true,
-		...scrollAttributes(rest),
-		class: names,
+		...rest,
+		class: className ?? given,
 		onRefresh: () => {
 			if (enabled && !refreshing) {
 				onRefresh();

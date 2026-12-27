@@ -102,7 +102,7 @@ import { ScrollView, Text } from "ruvo";
 
 ### `onMomentumScrollBegin / onMomentumScrollEnd`
 
-指を離した後の慣性が始まったときと止まったときに呼びます。
+指を離した後の慣性か、ページや `snapTo…` の位置への動きが、始まったときと止まったときに呼びます。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
@@ -134,7 +134,7 @@ import { ScrollView, Text } from "ruvo";
 
 ### `pagingEnabled`
 
-枠の大きさごとに止めます。
+枠の大きさごとに止めます。途中で触れたり、OS に指を取られたり、画面を回したりしても、ページの位置に戻ります。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|

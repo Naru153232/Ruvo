@@ -1,5 +1,6 @@
 // 一覧の行を横へ引くと、後ろから操作のボタンが出る部品。
 // OS の同じ操作は OS の表の行にしか付けられないので、どの環境でも Ruvo が描く。
+import { onAppEvent } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	AccessibilityAction, AccessibilityActionEvent, Child, ClickEvent, Component, ElementProps,
@@ -34,6 +35,8 @@ export type SwipeActionsProps = ElementProps["view"] & {
 
 /** 横へこれだけ速く払うと、短くても開く(px/ミリ秒)。 */
 const FLICK = 0.4;
+/** この距離(px)を超えるまでは押す操作とみなす。Engine がスクロールを始める距離と合わせる。 */
+const SLOP = 8;
 /** 行の幅のこの割合まで引くと、端の操作を行う。 */
 const FULL = 0.6;
 
@@ -101,7 +104,16 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 		action.onPress();
 	};
 
+	/** 今の指定で止まれる位置。無効になったときと、操作がなくなった側は閉じる。 */
+	const fit = (at: number): number => disabled || at === 0 ? 0 : at > 0 ? left : -right;
+
 	const release = (dx: number, velocity: number): void => {
+		// 引いている途中で無効になったら、何も行わずに閉じる。
+		if (disabled) {
+			settle(0);
+			return;
+		}
+
 		const at = start.current + dx;
 		const actions = at > 0 ? leading : trailing;
 		const open = at > 0 ? left : right;
@@ -122,6 +134,15 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 
 	latest.current = { left, right, fullSwipe, disabled, settle, release };
 
+	// 開いた後に無効になるか、操作の数や幅が変わったら、今の指定の位置へ動かす。
+	useEffect(() => {
+		const next = fit(start.current);
+
+		if (!held && next !== start.current) {
+			settle(next);
+		}
+	}, [disabled, left, right, held]);
+
 	useEffect(() => () => {
 		if (closeOpened === close) {
 			closeOpened = null;
@@ -134,7 +155,8 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 			const now = latest.current;
 			const next = start.current + dx;
 
-			return !now.disabled && Math.abs(dx) > Math.abs(dy) * 1.5
+			// 押すときの指の小さな揺れで、行や中のボタンを取り上げない。
+			return !now.disabled && Math.hypot(dx, dy) > SLOP && Math.abs(dx) > Math.abs(dy) * 1.5
 				&& (next > 0 ? now.left : now.right) > 0;
 		},
 		onPanResponderGrant: () => setHeld(true),
@@ -147,6 +169,22 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 		onPanResponderTerminate: () => latest.current.settle(start.current),
 		onPanResponderTerminationRequest: () => false,
 	})).current;
+
+	// OS の一覧と同じく、開いている行の外に触れたら閉じる。
+	useEffect(() => {
+		if (offset === 0) {
+			return;
+		}
+
+		return onAppEvent("touchstart", (path: { props: object }[]) => {
+			const inside = path.some(({ props: { onMoveShouldSetResponderCapture: own } }: any) =>
+				own === pan.panHandlers.onMoveShouldSetResponderCapture);
+
+			if (!inside) {
+				close();
+			}
+		});
+	}, [offset === 0]);
 
 	/** 片側のボタンの並び。出ている幅に合わせて、同じ幅ずつ広げる。 */
 	const side = (name: "leading" | "trailing", actions: readonly SwipeAction[]): VNode | null => {
@@ -166,7 +204,8 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 					? "ruvo-swipe-action ruvo-swipe-destructive"
 					: "ruvo-swipe-action",
 				style: action.color === undefined ? undefined : { "background-color": action.color },
-				disabled: open === 0,
+				// 引いている途中で無効にすると、ボタンから引き始めた指の動きが届かなくなる。
+				disabled: open === 0 && !held,
 				onPress: (event: ClickEvent) => {
 					event.stopPropagation();
 					run(action);

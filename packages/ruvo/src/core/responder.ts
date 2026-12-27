@@ -61,6 +61,7 @@ function grant(next: Target, holder: Target | null, event: object): void {
 /**
  * ポインターの通知を、受け持つ要素に渡す。`path` は触れた要素から根までで、`find` は番号から
  * 今の要素を返す。受け持つ要素があれば `true` を返す。
+ * 重ねた部品 (`data-ruvo-modal`) の中の操作は、その外側の要素には尋ねない。
  */
 export function respond(
 	event: Pointer,
@@ -68,6 +69,8 @@ export function respond(
 	find: (id: number) => Target | null,
 ): boolean {
 	const { type, pointerId } = event;
+	const edge = path.findIndex((target) => target.props["data-ruvo-modal"] === true);
+	const reach = edge < 0 ? path : path.slice(0, edge + 1);
 
 	if (type === "pointerdown") {
 		if (!touches.size) {
@@ -90,8 +93,8 @@ export function respond(
 
 	if (!ends) {
 		// すでに受け持つ要素があれば、その外側だけが横取りを試せる。
-		const at = holder ? path.findIndex((target) => target.id === current) : -1;
-		const asked = holder && at < 0 ? [] : path.slice(at + 1);
+		const at = holder ? reach.findIndex((target) => target.id === current) : -1;
+		const asked = holder && at < 0 ? [] : reach.slice(at + 1);
 		const next = wanting(type === "pointerdown" ? "Start" : "Move", asked, event);
 
 		if (next) {

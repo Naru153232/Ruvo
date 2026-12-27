@@ -514,6 +514,9 @@ function byIndex(props: SliderValuesProps<string | number>): SliderProps {
 	};
 }
 
+/** 指がこれより横に動いたら、値を引いているとみなす。Engine の `TOUCH_SLOP` と同じ。 */
+const SLOP = 8;
+
 /** 範囲や候補の中の値を、押す、ドラッグする、矢印キーで選ぶ。 */
 function slider(props: SliderProps | SliderValuesProps<string | number>): VNode {
 	const {
@@ -545,11 +548,8 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 	/** ドラッグしているポインターの番号。ほかの指の操作は受けない。 */
 	const [owner, setOwner] = useState<number | null>(null);
 
-	useEffect(() => {
-		if (disabled) {
-			setOwner(null);
-		}
-	}, [disabled]);
+	/** ドラッグを始めた位置と、横に引き始めたか。外側の部品に指を譲るかを決める。 */
+	const drag = useRef({ x: 0, y: 0, slid: false });
 
 	const span = max > min ? max - min : 0;
 	const unit = step > 0 ? step : 1;
@@ -579,6 +579,14 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 
 	/** 操作の中で最後に選んだ値。描き直しの前に指を離しても、この値を知らせる。 */
 	const latest = useRef(now);
+
+	// 引いている途中で無効になったら、そこで操作を終える。
+	useEffect(() => {
+		if (disabled && owner !== null) {
+			setOwner(null);
+			onSlidingComplete?.(latest.current);
+		}
+	}, [disabled]);
 
 	/** 利用者が選べる範囲に収め、変わったときだけ知らせる。 */
 	const change = (next: number): void => {
@@ -691,6 +699,14 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 		"aria-valuemax": min + span,
 		"aria-valuenow": now,
 		disabled,
+		// 横に引く指は、行のスワイプなどの外側の部品に取らせない。
+		onStartShouldSetResponder: () => !disabled,
+		// 縦に引き始めた指だけは、シートなどの外側の部品に譲る。
+		onResponderTerminationRequest: (event: PointerEvent) => {
+			const { x, y, slid } = drag.current;
+
+			return !slid && Math.abs(event.y - y) > Math.abs(event.x - x);
+		},
 		...rest,
 		...system?.props,
 		style: merge(system?.size ?? {}, rest.style),
@@ -703,6 +719,7 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 
 			if (owner === null) {
 				latest.current = now;
+				drag.current = { x: event.x, y: event.y, slid: false };
 				onSlidingStart?.(now);
 			}
 
@@ -713,6 +730,10 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 			onPointerMove?.(event);
 
 			if (owner === event.pointerId) {
+				const { x, y } = drag.current;
+				const across = Math.abs(event.x - x);
+
+				drag.current.slid ||= across > SLOP && across >= Math.abs(event.y - y);
 				pick(event);
 			}
 		},

@@ -70,6 +70,26 @@ fn tracks_two_fingers() {
 	assert_eq!(summary(&up), [(b[0].id, Up, 30.0, 20.0)]);
 }
 
+/// 離した通知が届かなかった指は、次に最初の指が触れたときに取り消す。
+#[test]
+fn a_new_touch_cancels_lost_fingers() {
+	let mut pointers = Pointers::default();
+	let first = pointers.translate(&motion(0, 0, vec![finger(0, 10.0, 20.0)]))[0].id;
+	let both = vec![finger(0, 10.0, 20.0), finger(1, 40.0, 40.0)];
+	let second = pointers.translate(&motion(5, 1, both))[0].id;
+	let next = pointers.translate(&motion(0, 0, vec![finger(0, 60.0, 60.0)]));
+	let latest = next.last().unwrap().id;
+
+	assert_eq!(
+		summary(&next),
+		[
+			(first, Cancel, 5.0, 10.0),
+			(second, Cancel, 20.0, 20.0),
+			(latest, Down, 30.0, 30.0)
+		]
+	);
+}
+
 /// Android は指の番号を使い回すが、Engine には新しい番号を渡す。
 #[test]
 fn never_reuses_ids() {

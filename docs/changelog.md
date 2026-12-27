@@ -2,6 +2,14 @@
 
 ## 0.1.0 初期開発版
 
+- 指で動かす部品と重ねる部品の動きの不具合をまとめて直しました。主な部品は Web の画面で確かめ、実機では未確認です。
+	- 引いている途中で触れた要素が消えると、離したことが伝わらず、[SwipeActions](use/swipe-actions.md) の行などが途中で止まる不具合を直しました。開いた行は、外側に触れても閉じます。
+	- [Pager](use/pager.md) と `pagingEnabled` の一覧が、中に縦の一覧があるとき、指を取られたとき、画面を回したときに、ページの途中で止まる不具合を直しました。`onChange` はページに止まってから呼び、`index` を変えなければ元のページに戻ります。`onMomentumScrollBegin` と `onMomentumScrollEnd` は、ページなどへの吸着でも呼びます。
+	- `onScroll`、`onMomentumScrollBegin`、`onMomentumScrollEnd` は、React Native と同じく、動いた要素だけに届くようにしました。中の一覧の位置は、外側の `ScrollView` に届きません。
+	- 指の小さな揺れで、SwipeActions と BottomSheet の中のボタンが押せない不具合を直しました。
+	- 重ねる部品の背景を押すと外側の部品も反応する不具合と、背景を動かすと後ろの一覧が動く不具合を直しました。通知はキーボードの上に出ます。
+	- [Slider](use/slider.md) を引くと外側の行が開く、[ReorderableList](use/reorderable-list.md) で引いている間に項目が増減すると別の行が動く、[SplitView](use/split-view.md) の境目が逆に動く、[Pressable](use/pressable.md) の押した見た目が残る、[Select](use/select.md) や [ColorPicker](use/color-picker.md) が無効にした後で勝手に開く、などの不具合を直しました。
+	- macOS で押したままメニューが開いたときと、Android で離した通知が届かなかったときに、押した状態が残らないようにしました。
 - iOS の [PasteButton](use/system-button.md) が空白になり、押せないことがある不具合を直しました。シミュレーターで、コピーした文字が届くことを確かめました。実機では未確認です。
 - [TreeView](use/tree-view.md) の行を、支援技術に階層のある一覧として伝えるようにしました。`role` に `tree` と `treeitem` を指定できます。読み上げの実機では未確認です。
 - iOS の検索欄と、macOS の検索欄、候補つきの入力欄、日付の欄を編集し始めたときに、前の入力欄のフォーカスが残る不具合を直し、キーボードに隠れない位置へ画面を動かすようにしました。実機と画面では未確認です。

@@ -40,6 +40,8 @@ export type BottomSheetProps = Omit<ElementProps["view"], "onPress" | "onClick">
 const CLOSING = 250;
 /** 離したときの速さで、この時間(ミリ秒)だけ先の位置を目標にする。 */
 const FLING = 180;
+/** この距離(px)を超えるまでは押す操作とみなす。Engine がスクロールを始める距離と合わせる。 */
+const SLOP = 8;
 /** 面の上端と画面の上端の間に残す幅。 */
 const TOP = 12;
 
@@ -133,6 +135,12 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	};
 
 	const release = (dy: number, velocity: number): void => {
+		// 引いている途中でアプリが閉じたら、閉じる通知も高さの変更もしない。
+		if (!visible) {
+			setHeld(null);
+			return;
+		}
+
 		const next = settle(heights, drag(dy), velocity, dismissible);
 
 		setHeld(null);
@@ -147,7 +155,8 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 	/** 中身のスクロールではなく、面を動かす操作か。 */
 	const takes = ({ dx, dy }: PanResponderGestureState): boolean => {
-		if (Math.abs(dy) <= Math.abs(dx)) {
+		// 押すときの指の小さな揺れで、中のボタンを取り上げない。
+		if (Math.hypot(dx, dy) <= SLOP || Math.abs(dy) <= Math.abs(dx)) {
 			return false;
 		}
 
@@ -178,8 +187,10 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 		return null;
 	}
 
-	const height = held ?? resting;
 	const closing = !visible;
+	// 閉じるときは、指が残っていても閉じる動きを見せる。
+	const pulled = closing ? null : held;
+	const height = pulled ?? resting;
 	const own: Record<string, string> = { "max-height": `${full}px` };
 
 	// 中身の高さが分かるまでは、中身に合わせて置く。
@@ -193,7 +204,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 		own.transform = `translateY(${lowest - height}px)`;
 	}
 
-	if (held !== null) {
+	if (pulled !== null) {
 		own.transition = "none";
 	}
 
@@ -205,6 +216,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 		style: [styleText(own), styleText(style)].filter(Boolean).join("; "),
 		// 面の上の操作が、背景を押したことにならないようにする。
 		onPress: (event: ClickEvent) => event.stopPropagation(),
+		pointerEvents: closing ? "none" : rest.pointerEvents,
 		children: [
 			handle
 				? jsx("view", {
@@ -249,7 +261,11 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 		ruvoBack: closing ? undefined : true,
 		"data-ruvo-modal": closing ? undefined : true,
 		pointerEvents: closing ? "none" : undefined,
-		onPress: close,
+		onPress: (event: ClickEvent) => {
+			// この面を中に持つ押せる要素が、背景の操作を受け取らないようにする。
+			event.stopPropagation();
+			close();
+		},
 		onKeyDown: (event: KeyEvent) => {
 			if (event.key === "Escape" || event.key === "GoBack") {
 				event.preventDefault();

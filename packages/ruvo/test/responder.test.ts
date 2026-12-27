@@ -158,3 +158,36 @@ test("押す部品に触れても、外側は動くまで受け持たない", ()
 	assert.deepEqual(seen, ["親 Grant", "親 Move"]);
 	touch(button, "up", 9);
 });
+
+test("重ねた部品の中の指の操作は、外側の要素が取り上げない", () => {
+	const seen: string[] = [];
+
+	render(jsx(View, {
+		onStartShouldSetResponderCapture: () => {
+			seen.push("外側");
+			return true;
+		},
+		children: jsx(View, {
+			"data-ruvo-modal": true,
+			children: jsx(View, { onPressIn: () => {} }),
+		} as any),
+	}));
+	touch(root().children[0]!.children[0]!.id, "down", 0);
+	touch(root().children[0]!.children[0]!.id, "up", 0);
+	assert.deepEqual(seen, []);
+});
+
+test("スクロールの位置は、動いた要素だけに届く", () => {
+	const seen: string[] = [];
+	const names = ["onScroll", "onMomentumScrollBegin", "onMomentumScrollEnd"];
+	const listen = (name: string) =>
+		Object.fromEntries(names.map((key) => [key, () => seen.push(`${name} ${key}`)]));
+
+	render(jsx(View, { ...listen("外"), children: jsx(View, listen("中")) } as any));
+
+	for (const type of ["scroll", "momentumscrollbegin", "momentumscrollend"]) {
+		host.emit(root().children[0]!.id, type, { left: 0, top: 5 });
+	}
+
+	assert.deepEqual(seen, names.map((name) => `中 ${name}`));
+});

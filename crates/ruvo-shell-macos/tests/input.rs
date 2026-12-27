@@ -90,6 +90,19 @@ fn one_button_at_a_time() {
 	assert_eq!(buttons.press(2, false), Some(PointerButton::Middle));
 }
 
+/// 離した通知が届かないときは、押していたボタンを返して忘れ、次のクリックを受け付ける。
+#[test]
+fn forgets_a_lost_button() {
+	let mut buttons = Buttons::default();
+
+	assert_eq!(buttons.cancel(), None);
+	buttons.press(1, false);
+	assert_eq!(buttons.cancel(), Some(PointerButton::Secondary));
+	assert!(!buttons.is_held());
+	assert_eq!(buttons.release(1), None);
+	assert_eq!(buttons.press(0, false), Some(PointerButton::Primary));
+}
+
 /// Control を押しながらのクリックは右クリックになる。途中で Control を離しても変わらない。
 #[test]
 fn control_click_is_secondary() {

@@ -106,7 +106,9 @@ export type Fold = {
 
 export type AppEvent =
 	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu" | "dialog" | "link" | "notification"
-	| "native";
+	| "native"
+	// 部品だけが使う。触れた要素から根までの並びが届く。
+	| "touchstart";
 
 export type Cleanup = void | (() => void);
 

@@ -349,6 +349,7 @@ impl AppDelegate {
 
 		if !focused {
 			screen.view.release_keys();
+			screen.view.cancel_press();
 		}
 
 		screen

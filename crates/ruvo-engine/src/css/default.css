@@ -1525,7 +1525,8 @@ textarea:focus {
 .ruvo-toast {
 	position: fixed;
 	right: 16px;
-	bottom: max(16px, env(safe-area-inset-bottom));
+	/* 画面のキーボードがあれば、その上に出す。 */
+	bottom: max(16px, env(safe-area-inset-bottom), env(keyboard-inset-height));
 	left: 16px;
 	z-index: 1100;
 	-ruvo-top-layer: auto;
