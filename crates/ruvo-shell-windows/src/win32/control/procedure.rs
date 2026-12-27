@@ -73,14 +73,21 @@ unsafe fn owner<'a>(clip: HWND) -> Option<&'a Window> {
 	}
 }
 
-/// 部品が入力先になっていれば、アプリのウィンドウに返す。
-pub fn return_focus(part: HWND) {
-	// SAFETY: 入力先を調べ、部品を置いたアプリのウィンドウに移すだけである。
+/// 部品か、その中の入力欄が、キーボードの入力先になっているかを返す。
+pub fn has_focus(part: HWND) -> bool {
+	// SAFETY: このスレッドの入力先と、ウィンドウの親子の関係を調べるだけである。
 	unsafe {
 		let focus = GetFocus();
 
-		if !focus.is_invalid()
-			&& (focus == part || IsChild(part, focus).as_bool())
+		!focus.is_invalid() && (focus == part || IsChild(part, focus).as_bool())
+	}
+}
+
+/// 部品が入力先になっていれば、アプリのウィンドウに返す。
+pub fn return_focus(part: HWND) {
+	// SAFETY: 部品を置いたアプリのウィンドウに、入力先を移すだけである。
+	unsafe {
+		if has_focus(part)
 			&& let Some(clip) = clip_of(part)
 			&& let Ok(window) = GetParent(clip)
 		{
@@ -221,6 +228,7 @@ unsafe extern "system" fn part_procedure(
 			WM_KILLFOCUS if focus != Focus::Keep && wparam.0 != window.0 as usize => {
 				SendMessageW(window, message, Some(wparam), Some(lparam));
 			}
+			WM_SETFOCUS | WM_KILLFOCUS if focus == Focus::Keep => owner.control_focus_moved(clip),
 			_ => {}
 		}
 
