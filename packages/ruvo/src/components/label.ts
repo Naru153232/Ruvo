@@ -1,4 +1,6 @@
 // 絵柄と文字の組(Label)と、URL を開く文字(Link)。どの OS でも Ruvo が描く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, ClickEvent, Component, ElementProps } from "ruvo/jsx-runtime";
 import { Linking } from "ruvo/linking";
@@ -9,7 +11,7 @@ export type LabelProps = Omit<ViewProps, "title"> & {
 	/** 文字の前に出す絵柄。文字列は絵文字などの 1 文字として出す。 */
 	icon?: Child;
 	title: string;
-};
+} & Parts<"icon" | "title">;
 
 export type LinkProps = ViewProps & {
 	/** 開く URL。`Linking.openURL` が受け付ける形(https、mailto、tel など)。 */
@@ -78,3 +80,5 @@ export const Link: Component<LinkProps> = (props) => {
 			: content,
 	});
 };
+
+withParts(Label, { icon: "ruvo-label-icon", title: "ruvo-label-title" });

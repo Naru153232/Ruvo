@@ -1,5 +1,7 @@
 // 仕様書12章のフォームと進行状況の部品。状態はアプリが持ち、部品は表示と通知だけをする。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { nativeControl } from "ruvo/native-control";
 import type { ControlEvent, NativeChoice } from "ruvo/native-control";
 import { styleText } from "ruvo/props";
@@ -27,14 +29,14 @@ export type ToggleProps = Omit<ViewProps, "onPress" | "onClick"> & Checked & Nat
 	onValueChange?: (checked: boolean) => void;
 	/** 選んでいるときの印の色。 */
 	color?: string;
-};
+} & Parts<"mark" | "knob">;
 
 export type SwitchProps = ToggleProps & {
 	/** 切っているとき(`false`)と入れているとき(`true`)の、下の帯の色。 */
 	trackColor?: { false?: string; true?: string };
 	/** つまみの色。 */
 	thumbColor?: string;
-};
+} & Parts<"mark" | "knob">;
 
 export type IconProps = Omit<ElementProps["image"], "alt" | "size"> & {
 	/** 縦横の大きさ(px)。 */
@@ -46,7 +48,7 @@ export type IconProps = Omit<ElementProps["image"], "alt" | "size"> & {
 };
 
 /** 数値の範囲と候補の一覧の、どちらの指定でも使う props。 */
-type SliderCommon<T> = ViewProps & NativeChoice & {
+type SliderCommon<T> = ViewProps & NativeChoice & Parts<"track" | "fill" | "thumb"> & {
 	value: T;
 	onChange?: (value: T) => void;
 	/** `onChange` と同じ。 */
@@ -101,7 +103,7 @@ export type ProgressProps = ViewProps & NativeChoice & {
 	trackColor?: string;
 	/** `circular` は、割合を円で示す。 */
 	variant?: "linear" | "circular";
-};
+} & Parts<"bar" | "ring">;
 
 export type SpinnerProps = Omit<ViewProps, "size"> & NativeChoice & {
 	/** `"small"` は 24px(省略時)、`"large"` は 36px。数値は px。 */
@@ -112,7 +114,7 @@ export type SpinnerProps = Omit<ViewProps, "size"> & NativeChoice & {
 	animating?: boolean;
 	/** 止めている間は隠す。省略すると `true`。場所は空けたままにする。 */
 	hidesWhenStopped?: boolean;
-};
+} & Parts<"spokes">;
 
 export type SkeletonProps = ViewProps & {
 	/** 横幅。数値は px。省略すると親の幅。 */
@@ -262,7 +264,7 @@ export const Progress: Component<ProgressProps> = (props) => {
 			tint: color,
 			track: trackColor,
 		});
-		// 割合が分からない間は、4分の1の弧を回す。
+		// 割合が分からない間は、Spinner と同じ棒を回す。
 		const spins = indeterminate && !circle;
 
 		return view("ruvo-ring", {
@@ -274,7 +276,9 @@ export const Progress: Component<ProgressProps> = (props) => {
 			style: merge({ ...circle?.size }, style),
 			children: jsx("canvas", {
 				class: spins ? "ruvo-ring-canvas ruvo-ring-indeterminate" : "ruvo-ring-canvas",
-				commands: circleRing(indeterminate ? 0.25 : now / limit, color, trackColor),
+				commands: indeterminate
+					? spokes(36, color)
+					: circleRing(now / limit, color, trackColor),
 			}),
 		});
 	}
@@ -758,3 +762,14 @@ export const Slider = slider as {
 	<const T extends string | number>(props: SliderValuesProps<T>): VNode;
 	(props: SliderProps): VNode;
 };
+
+withParts(Checkbox, { mark: "ruvo-checkbox-mark", knob: "ruvo-checkbox-knob" }, true);
+withParts(Radio, { mark: "ruvo-radio-mark", knob: "ruvo-radio-knob" }, true);
+withParts(Switch, { mark: "ruvo-switch-mark", knob: "ruvo-switch-knob" }, true);
+withParts(Slider, {
+	track: "ruvo-slider-track",
+	fill: "ruvo-slider-fill",
+	thumb: "ruvo-slider-thumb",
+}, true);
+withParts(Progress, { bar: "ruvo-progress-bar", ring: "ruvo-ring-canvas" }, true);
+withParts(Spinner, { spokes: "ruvo-spinner-spokes" }, true);

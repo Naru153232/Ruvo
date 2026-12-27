@@ -1,4 +1,6 @@
 // 星の数で評価を示し、選ぶ部品。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	ClickEvent, Component, ElementProps, KeyEvent, PointerEvent, VNode,
@@ -23,7 +25,7 @@ export type RatingProps = ViewProps & NativeChoice & {
 	/** 塗る色。 */
 	color?: string;
 	disabled?: boolean;
-};
+} & Parts<"star">;
 
 /** 24px の星の頂点。上から時計回りに、外側と内側を交互に並べる。 */
 const POINTS = Array.from({ length: 10 }, (_, index) => {
@@ -137,3 +139,5 @@ export const Rating: Component<RatingProps> = (props) => {
 		children: stars,
 	});
 };
+
+withParts(Rating, { star: "ruvo-rating-star" }, true);

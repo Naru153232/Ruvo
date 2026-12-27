@@ -1,5 +1,7 @@
 // 起動画面。読み込みが終わるまで画面全体を覆う。中身を書かなければ、アプリのアイコンを中央に置く。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { appIcon, appName, splashColor } from "ruvo/app-info";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps, VNode } from "ruvo/jsx-runtime";
@@ -8,7 +10,7 @@ import { useLingering } from "ruvo/timer";
 export type SplashViewProps = ElementProps["view"] & {
 	/** false にすると消える。省略時は表示する。 */
 	visible?: boolean;
-};
+} & Parts<"icon" | "name">;
 
 /** 消える動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
 const CLOSING = 250;
@@ -42,3 +44,5 @@ export const SplashView: Component<SplashViewProps> = (props) => {
 		children: children ?? fallback(),
 	});
 };
+
+withParts(SplashView, { icon: "ruvo-splash-icon", name: "ruvo-splash-name" });

@@ -1,4 +1,6 @@
 // 要素のそばに小さな面を出す部品。吹き出しと、短い説明。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
@@ -26,7 +28,7 @@ export type PopoverProps = ViewProps & {
 	glass?: boolean | "regular" | "clear";
 	/** 面と矢印に足すクラス。SDK の部品が配色をそろえるのに使う。 */
 	panelClass?: string;
-};
+} & Parts<"overlay" | "panel" | "arrow">;
 
 type Placement = "top" | "bottom" | "left" | "right";
 
@@ -36,7 +38,7 @@ export type TooltipProps = ViewProps & {
 	/** マウスを重ねてから出すまでの時間(ミリ秒)。省略すると 500。 */
 	delay?: number;
 	placement?: "top" | "bottom";
-};
+} & Parts<"bubble">;
 
 /** 要素と面、面と画面の端の間に残す幅。 */
 const GAP = 8;
@@ -257,3 +259,10 @@ export const Tooltip: Component<TooltipProps> = (props) => {
 		],
 	});
 };
+
+withParts(Popover, {
+	overlay: "ruvo-menu-overlay",
+	panel: "ruvo-popover",
+	arrow: "ruvo-popover-arrow",
+});
+withParts(Tooltip, { bubble: "ruvo-tooltip" });

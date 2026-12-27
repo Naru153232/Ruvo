@@ -1,5 +1,7 @@
 // 並んだ選択肢、増減のボタン、ページの点。値はアプリが持ち、部品は表示と通知だけをする。
 // iOS、macOS では OS の部品を使い、ほかの環境では Ruvo が描く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type { ClickEvent, Component, ElementProps, KeyEvent, VNode } from "ruvo/jsx-runtime";
 import { nativeControl, ownStyle } from "ruvo/native-control";
@@ -17,7 +19,7 @@ export type SegmentedControlProps = ViewProps & NativeChoice & {
 	onChange?: (value: string) => void;
 	/** 選んでいる面の色。 */
 	color?: string;
-};
+} & Parts<"segment" | "label" | "thumb">;
 
 export type StepperProps = ViewProps & NativeChoice & {
 	value: number;
@@ -27,7 +29,7 @@ export type StepperProps = ViewProps & NativeChoice & {
 	/** 一度に変える量。省略すると 1。 */
 	step?: number;
 	onChange?: (value: number) => void;
-};
+} & Parts<"button" | "line">;
 
 export type PageControlProps = ViewProps & NativeChoice & {
 	/** ページの数。 */
@@ -40,7 +42,7 @@ export type PageControlProps = ViewProps & NativeChoice & {
 	color?: string;
 	/** ほかの点の色。 */
 	trackColor?: string;
-};
+} & Parts<"dot">;
 
 /** 部品のクラスを、アプリのクラスの前に付ける。 */
 function names(own: string, props: { class?: string; className?: string }): string {
@@ -223,3 +225,11 @@ export const PageControl: Component<PageControlProps> = (props) => {
 		children: dots,
 	});
 };
+
+withParts(SegmentedControl, {
+	segment: "ruvo-segment",
+	label: "ruvo-segment-label",
+	thumb: "ruvo-segments-thumb",
+}, true);
+withParts(Stepper, { button: "ruvo-stepper-button", line: "ruvo-stepper-line" }, true);
+withParts(PageControl, { dot: "ruvo-page-dot" }, true);

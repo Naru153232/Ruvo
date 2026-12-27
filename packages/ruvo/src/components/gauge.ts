@@ -1,4 +1,6 @@
 // 量が範囲のどこにあるかを、棒か弧で示す計器。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { arc } from "ruvo/controls";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps, VNode } from "ruvo/jsx-runtime";
@@ -23,7 +25,7 @@ export type GaugeProps = ViewProps & NativeChoice & {
 	 * 配列を指定すると Ruvo が描く。
 	 */
 	color?: string | readonly string[];
-};
+} & Parts<"dial" | "fill" | "value" | "label">;
 
 /** 弧は左下から右下まで、4分の3周。 */
 const FROM = 0.625;
@@ -103,3 +105,10 @@ export const Gauge: Component<GaugeProps> = (props) => {
 			: [text("label", label), visual, below],
 	});
 };
+
+withParts(Gauge, {
+	dial: "ruvo-gauge-dial",
+	fill: "ruvo-gauge-fill",
+	value: "ruvo-gauge-value",
+	label: "ruvo-gauge-label",
+}, true);

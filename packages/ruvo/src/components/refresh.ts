@@ -1,4 +1,6 @@
 // ruvo/refresh。上端より下へ引いて離すと更新する、縦スクロールの部品。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps } from "ruvo/jsx-runtime";
 import { Spinner } from "ruvo/controls";
@@ -24,7 +26,7 @@ export type RefreshViewProps = ElementProps["view"] & ScrollProps & {
 	progressBackgroundColor?: string;
 	/** 進行中の表示を下げる長さ(px)。 */
 	progressViewOffset?: number;
-};
+} & Parts<"indicator" | "content">;
 
 /** 更新中の表示を作る。指定がなければ、進行中の印だけにする。 */
 function indicator(props: RefreshViewProps): Child {
@@ -103,3 +105,8 @@ export const RefreshView: Component<RefreshViewProps> = (props) => {
 		}),
 	});
 };
+
+withParts(RefreshView, {
+	indicator: "ruvo-refresh-indicator",
+	content: "ruvo-refresh-content",
+});

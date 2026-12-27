@@ -112,6 +112,6 @@ import { Progress, Spinner } from "ruvo";
 
 ## React Native との違い
 
-- `Spinner` は `ActivityIndicator` にあたります。OS の標準の表示ではなく、Ruvo が描きます。
+- `Spinner` は `ActivityIndicator` にあたります。OS の部品がない環境でも、同じ12本の棒を Ruvo が描きます。`variant="circular"` の `Progress` も、割合が分からない間は同じ棒を回します。
 - `hidesWhenStopped` はすべての OS で効きます。
 - `Spinner` の `size` は大きさです。ほかの部品のような文字の大きさではありません。

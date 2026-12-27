@@ -1,5 +1,7 @@
 // 日付と時刻の `display` の見せ方。OS の部品がなければ、暦と回す一覧を Ruvo が描く。
 // DatePicker、TimePicker、DateTimePicker が使い、アプリは直接使わない。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts as PartProps } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
 import { systemLocale } from "ruvo/locale";
@@ -31,7 +33,7 @@ export type DateDisplayProps = ViewProps & {
 	change: (value: string) => void;
 	/** `field` の OS の部品がないときに見せる要素。 */
 	plain?: Child;
-};
+} & PartProps<"head" | "title" | "weekday" | "week" | "day" | "trigger">;
 
 type Parts = { day: string; hour: string; minute: string };
 
@@ -230,3 +232,12 @@ export const DateDisplay: Component<DateDisplayProps> = (props) => {
 		children: child,
 	});
 };
+
+withParts(DateDisplay, {
+	head: "ruvo-calendar-head",
+	title: "ruvo-calendar-title",
+	weekday: "ruvo-calendar-weekday",
+	week: "ruvo-calendar-week",
+	day: "ruvo-calendar-day",
+	trigger: "ruvo-select-trigger",
+}, true);

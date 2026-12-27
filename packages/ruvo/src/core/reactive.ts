@@ -14,6 +14,9 @@ export type Scope = {
 	reads?: Reads;
 	/** この範囲が `Provider` のときに、子孫へ渡す値。 */
 	provided?: { context: object; cell: { readonly value: unknown } };
+	/** この範囲より下の要素に足す、クラスごとの指定と、その比較用の文字列。 */
+	parts?: Record<string, { class?: string; style?: unknown }>;
+	partsKey?: string;
 };
 export type Computed<T> = { readonly value: T };
 /** 副作用が直接読んだ状態と、読んだ計算値の結果。計算値が同じなら再実行を省くために分けて持つ。 */

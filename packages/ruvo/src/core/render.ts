@@ -1,10 +1,10 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { message } from "ruvo/messages";
 import { ErrorBoundary, Fragment, Suspended, Suspense } from "ruvo/jsx-runtime";
-import type { Child, ElementHandle, ElementRef, Memoized, VNode } from "ruvo/jsx-runtime";
+import type { Child, ElementHandle, ElementRef, Memoized, PartTable, Style, VNode } from "ruvo/jsx-runtime";
 import { observe, outdated, raise, read, retain, runAll, settle, unwatch, watch } from "ruvo/reactive";
 import type { Dependencies, Reads, Scope } from "ruvo/reactive";
-import { diffProps } from "ruvo/props";
+import { diffProps, styleText } from "ruvo/props";
 import { command, runtime, setFlush } from "ruvo/runtime";
 import type { EffectCell, Hooks, Instance, Pass, State, StateCell, Work } from "ruvo/runtime";
 import { runComponent, state } from "ruvo/state";
@@ -403,6 +403,114 @@ function unchanged(type: Memoized, before: VNode["props"], props: VNode["props"]
 	return type.$$memo ? type.$$memo(before, props) : sameProps(before, props);
 }
 
+type PartMap = NonNullable<Scope["parts"]>;
+
+/** 部分の指定を一度でも使ったか。使わないアプリでは祖先をたどらない。 */
+let styled = false;
+
+/** 祖先の部品が指定した、部分ごとの指定。 */
+function inheritedParts(scope: Scope | null): PartMap | undefined {
+	for (; scope; scope = scope.parent) {
+		if (scope.parts) {
+			return scope.parts;
+		}
+	}
+
+	return undefined;
+}
+
+/** 二つの `style` をつなぐ。後ろを優先する。 */
+function joinStyle(own: Style | undefined, given: Style): Style {
+	if (own === undefined) {
+		return given;
+	}
+
+	if (typeof own === "object" && typeof given === "object") {
+		return { ...own, ...given };
+	}
+
+	return `${styleText(own)}; ${styleText(given)}`;
+}
+
+/** クラスが一致する部分の指定を、要素の属性に足す。 */
+function applyParts(props: VNode["props"], parts: PartMap): void {
+	if (typeof props.class !== "string") {
+		return;
+	}
+
+	for (const name of props.class.split(" ")) {
+		const part = parts[name];
+
+		if (!part) {
+			continue;
+		}
+
+		if (part.class) {
+			props.class = `${props.class} ${part.class}`;
+		}
+
+		if (part.style !== undefined) {
+			props.style = joinStyle(props.style, part.style as Style);
+		}
+	}
+}
+
+/**
+ * 部品の `classNames` と `styles` を範囲に記録し、部品に渡さない属性を除く。
+ * 同じ部品を入れ子にしたとき、外側の指定は内側に届かない。
+ */
+function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode["props"] {
+	const { $$parts: table, $$native: native } = node.type as PartTable;
+
+	if (!table) {
+		return node.props;
+	}
+
+	const { classNames, styles } = node.props;
+	const own: PartMap = {};
+
+	for (const [slot, name] of Object.entries(table)) {
+		if (classNames?.[slot] || styles?.[slot] !== undefined) {
+			own[name] = { class: classNames?.[slot], style: styles?.[slot] };
+		}
+	}
+
+	const used = Object.keys(own).length > 0;
+	const key = used ? JSON.stringify(own) : undefined;
+
+	pass.restyle ||= shown && key !== scope.partsKey;
+	scope.partsKey = key;
+	styled ||= used;
+
+	const inherited = styled ? inheritedParts(scope.parent) : undefined;
+
+	if (inherited || used) {
+		const merged: PartMap = { ...inherited };
+
+		Object.values(table).forEach((name) => delete merged[name]);
+		scope.parts = Object.assign(merged, own);
+	} else {
+		delete scope.parts;
+	}
+
+	if (classNames === undefined && styles === undefined) {
+		return node.props;
+	}
+
+	const props = Object.defineProperties({}, Object.getOwnPropertyDescriptors(node.props)) as
+		VNode["props"];
+
+	delete props.classNames;
+	delete props.styles;
+
+	// OS の部品の中には指定が届かないので、Ruvo が描く。
+	if (native && used) {
+		Object.defineProperty(props, "native", { value: false, enumerable: true });
+	}
+
+	return props;
+}
+
 /** コンポーネントを呼び出し、その要素の getter も含めて読んだ状態を記録する。 */
 function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 	const outer = pass.scope;
@@ -410,13 +518,16 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 
 	pass.scope = scope;
 
+	const restyle = pass.restyle;
+	const given = takeParts(pass, node, scope, before !== null);
+
 	const instance = track(pass, scope, before !== null, () => {
 		const old: Hooks = before?.hooks ?? new Map();
 		// 同じ識別子で関数が別物なら、ファイルが編集されている。
 		const reloaded = before !== null && before.type !== node.type;
 		const component = node.type as (props: any) => Child;
 		const work: Work = [];
-		const { hooks, rendered } = runComponent(component, node.props, old, reloaded, work, scope);
+		const { hooks, rendered } = runComponent(component, given, old, reloaded, work, scope);
 		const children = reconcileList(pass, before?.children ?? [], [rendered]);
 
 		// なくなった、または編集前の effect を片付ける。
@@ -443,6 +554,7 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 	});
 
 	pass.scope = outer;
+	pass.restyle = restyle;
 
 	return instance;
 }
@@ -671,6 +783,7 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 		const kept =
 			before?.scope &&
 			!pass.full &&
+			!pass.restyle &&
 			!pass.stale.has(before.scope) &&
 			(before.node === node ||
 				(before.type === node.type &&
@@ -680,8 +793,9 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 	}
 
 	const before = old?.kind === "host" ? old : null;
+	const parts = styled ? inheritedParts(pass.scope) : undefined;
 
-	if (before) {
+	if (before && !parts && !pass.restyle) {
 		const reused = reuseLeaf(pass, before, node.props);
 
 		if (reused) {
@@ -700,6 +814,10 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 
 	if (!Object.hasOwn(props, "children") && "children" in node.props) {
 		props.children = node.props.children;
+	}
+
+	if (parts) {
+		applyParts(props, parts);
 	}
 
 	diffProps(pass, id, before?.props ?? {}, props);

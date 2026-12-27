@@ -1,5 +1,7 @@
 // 画面下のタブ。iOS では OS のタブバー (SwiftUI の TabView) を使い、ほかは Ruvo が描く。Router のタブと連携する。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { Platform } from "ruvo/environment";
 import { jsx } from "ruvo/jsx-runtime";
@@ -58,7 +60,7 @@ export type BottomTabsProps = ElementProps["view"] & {
 	renderTab?: (item: BottomTabItem, state: BottomTabState) => Child;
 	/** バー全体を自分で作る。`states` は `items` と同じ順。 */
 	renderBar?: (items: readonly BottomTabItem[], states: readonly BottomTabState[]) => Child;
-};
+} & Parts<"bar" | "tab" | "icon" | "badge" | "indicator" | "content">;
 
 const SystemBar = nativeView("tabBar", ["select"]);
 
@@ -202,3 +204,12 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		}),
 	});
 };
+
+withParts(BottomTabs, {
+	bar: "ruvo-bottom-bar",
+	tab: "ruvo-bottom-tab",
+	icon: "ruvo-bottom-icon",
+	badge: "ruvo-bottom-badge",
+	indicator: "ruvo-bottom-indicator",
+	content: "ruvo-bottom-tabs-content",
+}, true);

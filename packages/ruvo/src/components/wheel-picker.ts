@@ -1,10 +1,12 @@
 // 縦に回して1つを選ぶ部品。OS の部品がなければ、中央に吸い付く一覧を Ruvo が描く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Component, ElementHandle, ElementProps, KeyEvent, ScrollEvent, VNode,
 } from "ruvo/jsx-runtime";
 import { ScrollView } from "ruvo/layout";
-import { nativeControl, ownStyle } from "ruvo/native-control";
+import { nativeControl } from "ruvo/native-control";
 import type { NativeChoice } from "ruvo/native-control";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef, useState } from "ruvo/state";
@@ -19,7 +21,7 @@ export type WheelPickerProps = ViewProps & NativeChoice & {
 	options: readonly WheelOption[];
 	value?: string;
 	onChange?: (value: string) => void;
-};
+} & Parts<"band" | "list" | "item">;
 
 /** 1行の高さ (px)。default.css の `.ruvo-wheel-item` と同じ。 */
 const ITEM = 32;
@@ -160,3 +162,9 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 		],
 	});
 };
+
+withParts(WheelPicker, {
+	band: "ruvo-wheel-band",
+	list: "ruvo-wheel-list",
+	item: "ruvo-wheel-item",
+}, true);

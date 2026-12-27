@@ -1,4 +1,6 @@
 // 候補を出しながら、好きな文字も入力できる欄。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementHandle, ElementProps, KeyEvent, VNode } from "ruvo/jsx-runtime";
@@ -19,7 +21,7 @@ export type ComboBoxProps = ViewProps & NativeChoice & {
 	options: readonly string[];
 	placeholder?: string;
 	disabled?: boolean;
-};
+} & Parts<"input" | "list" | "option">;
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -175,3 +177,9 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 		children: [input, list],
 	});
 };
+
+withParts(ComboBox, {
+	input: "ruvo-combo-input",
+	list: "ruvo-combo-list",
+	option: "ruvo-combo-option",
+}, true);

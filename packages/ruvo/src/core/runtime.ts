@@ -246,6 +246,8 @@ export type Pass = Phases & {
 	ops: unknown[][];
 	/** 依存にかかわらず、すべてのコンポーネントを評価する。 */
 	full: boolean;
+	/** 部分の指定が変わった範囲の中では、同じ指定の子も評価し直す。 */
+	restyle?: boolean;
 	/** 開始時に予約されていた範囲と、その祖先。 */
 	stale: ReadonlySet<Scope>;
 	path: ReadonlySet<Scope>;

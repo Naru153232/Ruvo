@@ -1,5 +1,7 @@
 // 設定画面の形の部品。見出しと説明の付いた面(FormSection)、名前と値の行(LabeledContent)、
 // 見出しの付いた枠(GroupBox)。どの OS でも Ruvo が描く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, Key, VNode } from "ruvo/jsx-runtime";
 
@@ -10,18 +12,18 @@ export type FormSectionProps = Omit<ViewProps, "title"> & {
 	title?: string;
 	/** 面の下に出す説明。 */
 	footer?: Child;
-};
+} & Parts<"title" | "surface" | "row" | "footer">;
 
 export type LabeledContentProps = ViewProps & {
 	/** 左に出す名前。 */
 	label: string;
 	/** 右に出す値。部品を出すときは `children` に書く。 */
 	value?: string | number;
-};
+} & Parts<"label" | "value">;
 
 export type GroupBoxProps = Omit<ViewProps, "title"> & {
 	title?: string;
-};
+} & Parts<"title">;
 
 /** 入れ子の配列を一列にする。key は配列の位置を含めて重ならないようにする。 */
 function flatten(children: Child, prefix: string): [Key, Child][] {
@@ -106,3 +108,12 @@ export const GroupBox: Component<GroupBoxProps> = (props) => {
 		],
 	});
 };
+
+withParts(FormSection, {
+	title: "ruvo-section-title",
+	surface: "ruvo-section-surface",
+	row: "ruvo-section-row",
+	footer: "ruvo-section-footer",
+});
+withParts(LabeledContent, { label: "ruvo-labeled-label", value: "ruvo-labeled-value" });
+withParts(GroupBox, { title: "ruvo-group-box-title" });

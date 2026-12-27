@@ -1,4 +1,6 @@
 // 色を選ぶ部品。丸い色見本を押すと、OS の色の部品か、Ruvo の面を開く。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { fromHsl, hexColor, toHsl } from "ruvo/color-value";
 import type { Hsl } from "ruvo/color-value";
 import { Slider } from "ruvo/controls";
@@ -23,7 +25,7 @@ export type ColorPickerProps = ViewProps & NativeChoice & {
 	/** 透明度も選ぶ。 */
 	alpha?: boolean;
 	disabled?: boolean;
-};
+} & Parts<"well" | "panel" | "swatches" | "swatch" | "slider" | "track" | "hex">;
 
 /** 見本に並べる色。 */
 const SWATCHES = [
@@ -250,3 +252,13 @@ export const ColorPicker: Component<ColorPickerProps> = (props) => {
 		children: well,
 	});
 };
+
+withParts(ColorPicker, {
+	well: "ruvo-color-well",
+	panel: "ruvo-color-panel",
+	swatches: "ruvo-color-swatches",
+	swatch: "ruvo-color-swatch",
+	slider: "ruvo-color-slider",
+	track: "ruvo-color-track",
+	hex: "ruvo-color-hex",
+}, true);

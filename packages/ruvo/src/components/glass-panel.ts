@@ -1,4 +1,6 @@
 // 見出しと説明を持つガラスの板。GlassView で描くので、反応や見た目は GlassView と同じになる。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component } from "ruvo/jsx-runtime";
 import { GlassView } from "ruvo/layout";
@@ -15,7 +17,7 @@ export type GlassPanelProps = Omit<GlassViewProps, "variant" | "onPress"> & {
 	radius?: number;
 	/** 板を押したとき。 */
 	onTap?: () => void;
-};
+} & Parts<"title" | "subtitle">;
 
 /** `#rrggbb` を透ける色にする。ほかの形は指定なしにする。 */
 function translucent(color: string | undefined): string | undefined {
@@ -50,3 +52,8 @@ export const GlassPanel: Component<GlassPanelProps> = (props) => {
 		],
 	});
 };
+
+withParts(GlassPanel, {
+	title: "ruvo-glass-panel-title",
+	subtitle: "ruvo-glass-panel-subtitle",
+});

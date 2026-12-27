@@ -1,5 +1,7 @@
 // 仕様書12章の、候補から選ぶ部品。選んだ値はアプリが持ち、一覧の開閉だけを部品が持つ。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { place } from "ruvo/context-menu";
 import { DateDisplay } from "ruvo/date-display";
@@ -43,7 +45,7 @@ export type SelectProps = ViewProps & {
 	native?: boolean;
 	/** `"menu"` で、OS の選択欄があればそれを使う。なければ省略したときと同じ。 */
 	display?: "menu";
-};
+} & Parts<"trigger" | "overlay" | "list" | "option">;
 
 export type TabsProps = ViewProps & {
 	items: readonly Option[];
@@ -55,7 +57,7 @@ export type TabsProps = ViewProps & {
 	tabStyle?: Style;
 	/** 選んでいる見出しに、`tabStyle` の後で足すスタイル。 */
 	activeTabStyle?: Style;
-};
+} & Parts<"list" | "tab" | "panel">;
 
 export type TimePickerProps = ViewProps & {
 	/** `HH:MM`。 */
@@ -71,7 +73,7 @@ export type TimePickerProps = ViewProps & {
 	native?: boolean;
 	/** 欄の見せ方。省略すると、OS の選択画面か時と分の一覧を開く欄。 */
 	display?: PickerDisplay;
-};
+} & Parts<"trigger">;
 
 export type DatePickerProps = ViewProps & {
 	/** `YYYY-MM-DD`。 */
@@ -88,7 +90,7 @@ export type DatePickerProps = ViewProps & {
 	native?: boolean;
 	/** 欄の見せ方。省略すると、OS の選択画面か年月日の一覧を開く欄。 */
 	display?: PickerDisplay;
-};
+} & Parts<"trigger">;
 
 /** 既定のクラスをアプリのクラスの前に付けて View を作る。 */
 function view(name: string, props: ViewProps): VNode {
@@ -599,3 +601,13 @@ const PlainDate: Component<Omit<DatePickerProps, "display">> = (props) => {
 
 	return view("ruvo-picker", { ...rest, children });
 };
+
+withParts(Select, {
+	trigger: "ruvo-select-trigger",
+	overlay: "ruvo-menu-overlay",
+	list: "ruvo-select-list",
+	option: "ruvo-select-option",
+}, true);
+withParts(Tabs, { list: "ruvo-tab-list", tab: "ruvo-tab", panel: "ruvo-tab-panel" });
+withParts(TimePicker, { trigger: "ruvo-select-trigger" }, true);
+withParts(DatePicker, { trigger: "ruvo-select-trigger" }, true);
