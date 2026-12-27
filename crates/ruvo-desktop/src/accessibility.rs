@@ -76,6 +76,10 @@ pub fn perform(host: &mut Host, request: &ActionRequest) {
 		Action::Decrement => {
 			host.engine.accessibility_adjust(id, false);
 		}
+		Action::Expand | Action::Collapse => {
+			host.engine
+				.accessibility_expand(id, request.action == Action::Expand);
+		}
 		Action::SetValue => {
 			let Some(ActionData::Value(text)) = &request.data else {
 				return;
@@ -189,6 +193,13 @@ fn element(node: &SemanticsNode) -> Node {
 fn add_actions(native: &mut Node, node: &SemanticsNode) {
 	if node.pressable {
 		native.add_action(Action::Click);
+
+		// 今の状態から変わる向きの操作だけを見せる。
+		match node.state.expanded {
+			Some(true) => native.add_action(Action::Collapse),
+			Some(false) => native.add_action(Action::Expand),
+			None => {}
+		}
 	}
 
 	match node.role {
@@ -242,7 +253,10 @@ fn set_state(native: &mut Node, node: &SemanticsNode) {
 	}
 
 	if let Some(level) = state.level {
-		native.set_level(level.into());
+		// 一覧の行の深さを、AccessKit は0から数え、OS には1を足して伝える。
+		let base = u8::from(node.role == Role::TreeItem);
+
+		native.set_level(level.saturating_sub(base).into());
 	}
 
 	if let Some(range) = state.range {
@@ -304,6 +318,43 @@ fn role(node: &SemanticsNode) -> NativeRole {
 		Role::MenuItem => NativeRole::MenuItem,
 		Role::ComboBox => NativeRole::ComboBox,
 		Role::SpinButton => NativeRole::SpinButton,
+		Role::Tree => NativeRole::Tree,
+		Role::TreeItem => NativeRole::TreeItem,
 		Role::Group => NativeRole::Group,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use ruvo_platform::SemanticsState;
+
+	/// 階層のある一覧の行は、深さ、開閉、選択と、変えられる向きの操作を伝える。
+	#[test]
+	fn tree_items_carry_their_place_and_state() {
+		let native = element(&SemanticsNode {
+			id: 1,
+			role: Role::TreeItem,
+			label: "src".into(),
+			value: None,
+			bounds: Default::default(),
+			focused: false,
+			disabled: false,
+			pressable: true,
+			state: SemanticsState {
+				level: Some(2),
+				expanded: Some(false),
+				selected: Some(true),
+				..Default::default()
+			},
+		});
+
+		assert_eq!(native.role(), NativeRole::TreeItem);
+		// AccessKit は0から数える。
+		assert_eq!(native.level(), Some(1));
+		assert_eq!(native.is_expanded(), Some(false));
+		assert_eq!(native.is_selected(), Some(true));
+		assert!(native.supports_action(Action::Expand));
+		assert!(!native.supports_action(Action::Collapse));
 	}
 }

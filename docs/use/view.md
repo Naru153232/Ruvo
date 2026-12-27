@@ -729,7 +729,7 @@ VoiceOver の、2本の指のダブルタップで呼びます。中の要素で
 
 支援技術に伝える役割です。`list` のような入れ物の役割は、`aria-label` か `aria-labelledby` があるときだけ伝えます。
 
-使える値: button、link、checkbox、radio、switch、tab、slider、heading、img、progressbar、dialog、alertdialog、tablist、radiogroup、alert、status、combobox、grid、group、list、listitem、menu、menubar、menuitem、search、spinbutton、summary、table、timer、toolbar、none
+使える値: button、link、checkbox、radio、switch、tab、slider、heading、img、progressbar、dialog、alertdialog、tablist、radiogroup、alert、status、combobox、grid、group、list、listitem、menu、menubar、menuitem、search、spinbutton、summary、table、timer、toolbar、tree、treeitem、none
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|

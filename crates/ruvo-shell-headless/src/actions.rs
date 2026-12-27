@@ -25,11 +25,9 @@ pub(super) fn viewport(size: &str, scale: &str) -> Result<Viewport> {
 
 /// 同名の操作先があるときは任意のボタンを選ばず、テストを失敗させる。
 fn press(app: &mut App, label: &str) -> Result<()> {
-	let mut matches = app
-		.engine
-		.semantics()
-		.into_iter()
-		.filter(|node| matches!(node.role, Role::Button | Role::Tab) && node.label == label);
+	let mut matches = app.engine.semantics().into_iter().filter(|node| {
+		matches!(node.role, Role::Button | Role::Tab | Role::TreeItem) && node.label == label
+	});
 	let button = matches
 		.next()
 		.ok_or_else(|| msg!("headless.no_button", label))?;

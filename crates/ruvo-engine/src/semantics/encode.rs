@@ -140,6 +140,8 @@ fn role_name(role: Role) -> &'static str {
 		Role::MenuItem => "menuitem",
 		Role::ComboBox => "combobox",
 		Role::SpinButton => "spinbutton",
+		Role::Tree => "tree",
+		Role::TreeItem => "treeitem",
 		Role::Group => "group",
 	}
 }

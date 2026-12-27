@@ -61,8 +61,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub(crate) fn after_layout(&mut self) {
 		self.release_hidden_focus();
 
+		let typing = self.input.typing_control;
+
+		self.input.typing_control = typing.filter(|id| input_available(&self.tree, *id));
+
+		let shown = self.tree.interaction.focus.or(self.input.typing_control);
+
 		if std::mem::take(&mut self.input.reveal_focus)
-			&& let Some(id) = self.tree.interaction.focus
+			&& let Some(id) = shown
 		{
 			self.reveal(id);
 		}

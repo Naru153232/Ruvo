@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::tree::{ElementData, Node};
 
 /// 見出しの深さの指定がないときの値。WAI-ARIAに合わせる。
-const DEFAULT_LEVEL: u8 = 2;
+const HEADING_LEVEL: u8 = 2;
 
 /// 要素の役割を返す。中の要素だけを見せる入れ物は `None`。
 pub fn role_of(element: &ElementData) -> Option<Role> {
@@ -84,6 +84,8 @@ fn named_role(name: &str) -> Option<Role> {
 		"menuitem" => Role::MenuItem,
 		"combobox" => Role::ComboBox,
 		"spinbutton" => Role::SpinButton,
+		"tree" => Role::Tree,
+		"treeitem" => Role::TreeItem,
 		"group" => Role::Group,
 		"img" => Role::Image,
 		_ => return None,
@@ -138,6 +140,7 @@ pub fn is_pressable(role: Role) -> bool {
 			| Role::Tab
 			| Role::MenuItem
 			| Role::ComboBox
+			| Role::TreeItem
 	)
 }
 
@@ -158,6 +161,7 @@ pub fn is_container(role: Role) -> bool {
 			| Role::Menu
 			| Role::ToolBar
 			| Role::Search
+			| Role::Tree
 	)
 }
 
@@ -182,7 +186,11 @@ pub fn state_of(element: &ElementData, role: Role, live: Live) -> SemanticsState
 		checked: checked(element, role),
 		selected: flag("aria-selected").or((role == Role::Tab).then_some(false)),
 		expanded: flag("aria-expanded"),
-		level: (role == Role::Heading).then(|| level(element)),
+		level: match role {
+			Role::Heading => Some(level(element, HEADING_LEVEL)),
+			Role::TreeItem => Some(level(element, 1)),
+			_ => None,
+		},
 		range: matches!(role, Role::Slider | Role::ProgressBar | Role::SpinButton)
 			.then(|| range(element))
 			.flatten(),
@@ -245,11 +253,11 @@ fn number(element: &ElementData, name: &str) -> Option<f32> {
 	number.is_finite().then_some(number)
 }
 
-/// 見出しの深さを読む。
-fn level(element: &ElementData) -> u8 {
+/// 見出しや階層のある一覧の行の、深さを読む。
+fn level(element: &ElementData, default: u8) -> u8 {
 	number(element, "aria-level")
 		.filter(|level| (1.0..=255.0).contains(level))
-		.map_or(DEFAULT_LEVEL, |level| level as u8)
+		.map_or(default, |level| level as u8)
 }
 
 /// 値の範囲を読む。上限が下限より小さければ伝えない。

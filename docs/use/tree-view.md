@@ -22,7 +22,7 @@ export default function App() {
 }
 ```
 
-山形を押すと開閉します。キーボードは上下の矢印と Home、End で移り、右の矢印で開き、左の矢印で閉じるか親へ移ります。開いた行が 100 を超えると [VirtualList](virtual-list.md) を使い、見えている行だけを作ります。Engine に `tree` の役割がないので、支援技術には一覧の中のボタンとして伝えます。[View の props](view.md) も使えます。
+山形を押すと開閉します。キーボードは上下の矢印と Home、End で移り、右の矢印で開き、左の矢印で閉じるか親へ移ります。開いた行が 100 を超えると [VirtualList](virtual-list.md) を使い、見えている行だけを作ります。支援技術には、`aria-label` のある一覧と、深さ、開閉、選択を持つ行として伝えます。同じ役割のない iOS ではボタンになり、深さは伝えません。Android も深さは伝えません。[View の props](view.md) も使えます。
 
 ## Props
 

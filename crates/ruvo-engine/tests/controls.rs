@@ -3,7 +3,7 @@
 mod common;
 
 use common::App;
-use ruvo_platform::{Command, ControlEvent, ControlKind, Overlay, OverlayContent};
+use ruvo_platform::{Command, ControlEvent, ControlKind, Event, Overlay, OverlayContent, Viewport};
 
 /// 入れたスイッチを1つ置く操作。
 const SWITCH: &str = "['create',1,'view'],['root',1],\
@@ -132,4 +132,97 @@ fn a_text_control_carries_its_text() {
 		("2026-01-01", "")
 	);
 	assert_eq!(control.step, 1);
+}
+
+/// 欄、OS の検索欄、続きの順に並び、画面より縦に長い操作。
+const SEARCH: &str = "['create',1,'view'],['root',1],\
+	['create',2,'input'],['insert',1,2,null],\
+	['create',3,'view'],['prop',3,'class','search'],\
+	['prop',3,'data-control','{\"kind\":\"search\",\"text\":\"\"}'],['insert',1,3,null],\
+	['create',4,'view'],['prop',4,'class','rest'],['insert',1,4,null]";
+const SEARCH_CSS: &str =
+	"view,input{flex-shrink:0}input{height:200px}.search{height:40px}.rest{height:600px}";
+
+/// 高さ300の画面の下側を、`height` のキーボードが覆ったことにする。
+fn cover_with_keyboard(app: &mut App, height: f32) {
+	let mut viewport = Viewport::new(400.0, 300.0, 1.0);
+
+	viewport.keyboard_height = height;
+	app.engine.handle(Event::Viewport(viewport));
+	app.engine.frame();
+}
+
+/// OS の検索欄の、画面での上端を返す。
+fn search_top(app: &App) -> f32 {
+	first(app).frame.y
+}
+
+/// OS の部品が編集を始めたら、Ruvo の欄は入力先でなくなり、ホストにも終わりを伝える。
+#[test]
+fn a_typing_control_takes_focus_from_an_input() {
+	let mut app = App::with_ops(SEARCH, SEARCH_CSS);
+
+	app.click(10.0, 10.0);
+	app.engine.frame();
+	assert_eq!(app.engine.focused_input(), Some(2));
+	assert!(app.record.borrow().text_input.is_some());
+
+	app.engine.control_focus(3, true);
+	assert_eq!(app.engine.focused_input(), None);
+	assert!(app.record.borrow().text_input.is_none());
+}
+
+/// 編集中の OS の部品は、後から出たキーボードにも、先に出ていたキーボードにも隠れない。
+#[test]
+fn a_typing_control_stays_above_the_keyboard() {
+	let mut later = App::with_ops(SEARCH, SEARCH_CSS);
+
+	cover_with_keyboard(&mut later, 0.0);
+	assert_eq!(search_top(&later), 200.0);
+	later.engine.control_focus(3, true);
+	later.engine.frame();
+	assert_eq!(search_top(&later), 200.0);
+	cover_with_keyboard(&mut later, 150.0);
+	assert_eq!(search_top(&later), 110.0);
+
+	let mut before = App::with_ops(SEARCH, SEARCH_CSS);
+
+	cover_with_keyboard(&mut before, 150.0);
+	assert_eq!(search_top(&before), 200.0);
+	before.engine.control_focus(3, true);
+	before.engine.frame();
+	assert_eq!(search_top(&before), 110.0);
+}
+
+/// 編集を終えた部品と、フォーカスが Ruvo の要素に移った後の部品は、見せる対象から外す。
+#[test]
+fn an_idle_control_is_not_revealed() {
+	let mut ended = App::with_ops(SEARCH, SEARCH_CSS);
+
+	ended.engine.control_focus(3, true);
+	// ほかの部品の終わりは、この部品に影響しない。
+	ended.engine.control_focus(4, false);
+	ended.engine.control_focus(3, false);
+	cover_with_keyboard(&mut ended, 150.0);
+	assert_eq!(search_top(&ended), 200.0);
+
+	let mut moved = App::with_ops(SEARCH, SEARCH_CSS);
+
+	moved.engine.control_focus(3, true);
+	moved.click(10.0, 10.0);
+	cover_with_keyboard(&mut moved, 150.0);
+	assert_eq!(moved.engine.focused_input(), Some(2));
+	assert_eq!(search_top(&moved), 200.0);
+}
+
+/// 操作部品ではない要素の番号や、ない番号を受け取っても、見せる位置を変えない。
+#[test]
+fn an_unknown_control_is_not_revealed() {
+	for id in [4, 99] {
+		let mut app = App::with_ops(SEARCH, SEARCH_CSS);
+
+		app.engine.control_focus(id, true);
+		cover_with_keyboard(&mut app, 150.0);
+		assert_eq!(search_top(&app), 200.0, "{id}");
+	}
 }

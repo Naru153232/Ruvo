@@ -19,7 +19,7 @@ import { createEditor } from "./text-input.js";
  * @property {"true" | "false" | "mixed"} [checked] チェックの状態
  * @property {boolean} [selected] 選ばれているか
  * @property {boolean} [expanded] 開いているか
- * @property {number} [level] 見出しの段階
+ * @property {number} [level] 見出しと、階層のある一覧の行の段階
  * @property {{ min: number, max: number, now: number | null }} [range] スライダーと進み具合の値
  * @property {string} [description] 名前の後に読み上げる補足
  * @property {"polite" | "assertive"} [live] 変わったときに読み上げる方法
@@ -44,7 +44,7 @@ const UNKNOWN_RANGE = { min: 0, max: 2, now: 1 };
  * @returns {Record<string, string | number | boolean | null | undefined>} 値のない属性は外す
  */
 function describeStates(item) {
-	const isTab = item.role === "tab";
+	const isSelectable = item.role === "tab" || item.role === "treeitem";
 	const isToggle = item.role === "button";
 	// スライダーは、標準の部品の min、max、value が同じ情報を伝える。
 	const range = item.role === "slider" ? undefined : item.range;
@@ -53,9 +53,9 @@ function describeStates(item) {
 	return {
 		"aria-pressed": isToggle ? item.checked : null,
 		"aria-checked": isToggle ? null : item.checked,
-		"aria-selected": isTab ? item.selected : null,
+		"aria-selected": isSelectable ? item.selected : null,
 		// aria-selected を使えない役割では、今の項目として伝える。
-		"aria-current": !isTab && item.selected ? true : null,
+		"aria-current": !isSelectable && item.selected ? true : null,
 		"aria-expanded": item.expanded,
 		"aria-level": item.level,
 		"aria-valuemin": range?.min,
