@@ -944,7 +944,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					self.tree.insert(target, child, id(3));
 				}
 			}
-			("remove", _) => self.tree.remove(target),
+			("remove", _) => {
+				self.keep_presses(target);
+				self.tree.remove(target);
+			}
 			("root", _) => self.tree.set_root(target),
 			("command", Some(name)) => {
 				let number = |index: usize| op.get(index).and_then(Value::as_f64).map(|v| v as f32);

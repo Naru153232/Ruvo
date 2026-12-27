@@ -69,6 +69,13 @@ impl Gesture {
 		})
 	}
 
+	/// 操作している要素が消えるなら、残る祖先へ移す。
+	pub(super) fn keep(&mut self, removed: impl Fn(NodeId) -> bool, parent: NodeId) {
+		if removed(self.target) {
+			self.target = parent;
+		}
+	}
+
 	/// この指を使っているかを返す。
 	fn uses(&self, id: u64) -> bool {
 		match &self.source {

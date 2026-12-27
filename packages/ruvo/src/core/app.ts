@@ -253,6 +253,11 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 		let path = id === runtime.wrapper ? [] : runtime.tree && pathTo(id, runtime.tree);
 
 		if (!path) {
+			// 触れた要素が画面ごと消えていても、離していない指を数え続けない。
+			if (type === "pointerup" || type === "pointercancel") {
+				respond({ ...payload, type }, [], find);
+			}
+
 			return;
 		}
 
@@ -321,6 +326,13 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 			// 受け持つ要素があれば、Engine はこの指でスクロールを始めない。
 			if (TOUCHES[type] && respond(event, path, find)) {
 				handled = true;
+			}
+
+			// 開いた行のように、外側に触れたら閉じる部品に知らせる。
+			if (type === "pointerdown") {
+				for (const listener of [...(runtime.listeners.get("touchstart") ?? [])]) {
+					listener(path);
+				}
 			}
 		} finally {
 			runtime.gesture = previous;

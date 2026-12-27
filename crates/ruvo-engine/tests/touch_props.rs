@@ -174,6 +174,35 @@ fn responders_win_over_scrolling() {
 	}
 }
 
+/// 引いている途中で触れた要素が消えても、残る祖先に動きと終わりが届き、クリックにはしない。
+#[test]
+fn drags_survive_the_removal_of_the_pressed_element() {
+	let ops = "['create',1,'view'],['create',2,'view'],['create',3,'view'],['create',4,'view'],
+		['prop',2,'class','row'],['prop',4,'class','row'],['prop',2,'onMoveShouldSetResponder',true],
+		['insert',1,2,null],['insert',2,3,null],['insert',3,4,null],['root',1]";
+	let answer = "(id === 4 && type === 'pointermove' && v.commit([['remove',3]]),
+		type === 'pointermove')";
+
+	for (end, last) in [
+		(PointerPhase::Up, "2 pointerup"),
+		(PointerPhase::Cancel, "2 pointercancel"),
+	] {
+		let mut app = app(ops, ".row{height:60px}", answer);
+
+		app.pointer(PointerKind::Touch, PointerPhase::Down, 50.0, 30.0);
+
+		for x in [30.0, 20.0] {
+			app.pointer(PointerKind::Touch, PointerPhase::Move, x, 30.0);
+		}
+
+		app.pointer(PointerKind::Touch, end, 20.0, 30.0);
+		assert_eq!(
+			logs(&mut app),
+			["4 pointerdown", "4 pointermove", "2 pointermove", last]
+		);
+	}
+}
+
 /// フォーカスできると指定した要素は、Tab と名前で移れて Enter で押せる。
 #[test]
 fn focusable_elements_take_keys() {

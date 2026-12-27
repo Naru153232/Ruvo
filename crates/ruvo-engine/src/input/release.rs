@@ -39,7 +39,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if !input_available(&self.tree, press.target) {
 			// 途中で無効や非表示になった要素にも、ドラッグを終えられるよう取り消しを伝える。
-			if !press.claimed && self.tree.get(press.target).is_some() {
+			// 画面ごと消えていても、SDK が離していない指を数え続けないように伝える。
+			if !press.claimed {
 				let payload = pointer_payload(&self.tree, press.target, &event);
 
 				self.emit(press.target, "pointercancel", payload);
@@ -107,6 +108,35 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		true
 	}
 
+	/// 押している要素が消える前に、操作の続きを残る祖先へ移す。
+	///
+	/// 移さないと、動きも離したことも誰にも届かず、引いて動かす部品が途中で止まったままになる。
+	pub(crate) fn keep_presses(&mut self, removed: NodeId) {
+		if self.input.presses.is_empty() {
+			return;
+		}
+
+		let Some(parent) = self.tree.get(removed).and_then(|node| node.parent) else {
+			return;
+		};
+		let tree = &self.tree;
+		let inside = |target: NodeId| tree.path(target).any(|id| id == removed);
+
+		if let Some(gesture) = &mut self.input.gesture {
+			gesture.keep(inside, parent);
+		}
+
+		for press in self.input.presses.values_mut() {
+			if tree.get(press.target).is_none() || !inside(press.target) {
+				continue;
+			}
+
+			// 押した要素そのものがないので、クリックと長押しにはしない。
+			(press.target, press.clicks) = (parent, false);
+			(press.long_press, press.selecting) = (None, None);
+		}
+	}
+
 	/// 触れている指がなくなったら、端より先へ引いた分を戻す。
 	fn release_idle_pull(&mut self) {
 		if self.input.presses.is_empty() {
@@ -124,7 +154,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.end_touch_gesture(event.id);
 		self.release_idle_pull();
 
-		if press.scrolls.is_none() && !press.claimed && self.tree.get(press.target).is_some() {
+		if press.scrolls.is_none() && !press.claimed {
 			let payload = pointer_payload(&self.tree, press.target, &event);
 
 			self.emit(press.target, "pointercancel", payload);

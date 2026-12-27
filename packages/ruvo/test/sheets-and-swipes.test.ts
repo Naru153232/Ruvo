@@ -312,3 +312,65 @@ test("表示の部品は、名前、件数、開閉、入力の消去を扱う",
 	host.emit(find("ruvo-chip-remove").id, "click", { x: 0, y: 0 });
 	assert.deepEqual(seen, [true, "", "除く"]);
 });
+
+/** 開閉する一行だけの画面を描く。 */
+function swipeRow(opened: unknown[]): void {
+	render(jsx("view", {
+		children: [
+			jsx(SwipeActions, {
+				trailing: [{ label: "削除", onPress: () => {} }],
+				onOpenChange: (side: unknown) => opened.push(side),
+				children: jsx("text", { children: "行" }),
+			}),
+			jsx("view", { class: "outside" }),
+		],
+	}));
+	host.emit(find("ruvo-swipe").id, "layout", { x: 0, y: 0, width: 300, height: 60 });
+}
+
+/** 指一本の通知を送る。 */
+const finger = (id: number, type: string, x: number, pointerId: number) =>
+	host.emit(id, `pointer${type}`, { pointerId, pointerType: "touch", x, y: 0 });
+
+test("SwipeActions は、触れた覆いが消えても引き戻せて、外に触れても閉じる", async () => {
+	const opened: unknown[] = [];
+
+	swipeRow(opened);
+	swipe(find("ruvo-swipe"), [[-20, 0], [-70, 0]]);
+	await drawn();
+
+	// 覆いは引き始めると消える。Engine は続きを残った親に届ける。
+	const cover = find("ruvo-swipe-cover");
+
+	finger(cover.id, "down", 200, 8);
+	finger(cover.id, "move", 220, 8);
+	await drawn();
+	assert.throws(() => find("ruvo-swipe-cover"));
+	finger(find("ruvo-swipe-content").id, "move", 270, 8);
+	finger(find("ruvo-swipe-content").id, "up", 270, 8);
+	await drawn();
+	assert.deepEqual(opened, ["trailing", null]);
+	assert.match(String(find("ruvo-swipe-content").props.style), /translateX\(0px\)/);
+
+	swipe(find("ruvo-swipe"), [[-20, 0], [-70, 0]]);
+	await drawn();
+	finger(find("outside").id, "down", 10, 9);
+	finger(find("outside").id, "up", 10, 9);
+	await drawn();
+	assert.deepEqual(opened, ["trailing", null, "trailing", null]);
+});
+
+test("触れた要素が画面ごと消えても、次に引いた行は離すと止まる", async () => {
+	const opened: unknown[] = [];
+
+	render(jsx("view", { class: "old" }));
+	const old = find("old").id;
+
+	finger(old, "down", 10, 21);
+	render(jsx("text", { children: "次" }));
+	finger(old, "up", 10, 21);
+	swipeRow(opened);
+	swipe(find("ruvo-swipe"), [[-20, 0], [-70, 0]]);
+	await drawn();
+	assert.deepEqual(opened, ["trailing"]);
+});

@@ -1,5 +1,6 @@
 // 一覧の行を横へ引くと、後ろから操作のボタンが出る部品。
 // OS の同じ操作は OS の表の行にしか付けられないので、どの環境でも Ruvo が描く。
+import { onAppEvent } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	AccessibilityAction, AccessibilityActionEvent, Child, ClickEvent, Component, ElementProps,
@@ -148,6 +149,22 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 		onPanResponderTerminationRequest: () => false,
 	})).current;
 
+	// OS の一覧と同じく、開いている行の外に触れたら閉じる。
+	useEffect(() => {
+		if (offset === 0) {
+			return;
+		}
+
+		return onAppEvent("touchstart", (path: { props: object }[]) => {
+			const inside = path.some(({ props: { onMoveShouldSetResponderCapture: own } }: any) =>
+				own === pan.panHandlers.onMoveShouldSetResponderCapture);
+
+			if (!inside) {
+				close();
+			}
+		});
+	}, [offset === 0]);
+
 	/** 片側のボタンの並び。出ている幅に合わせて、同じ幅ずつ広げる。 */
 	const side = (name: "leading" | "trailing", actions: readonly SwipeAction[]): VNode | null => {
 		const open = name === "leading" ? Math.max(offset, 0) : Math.max(-offset, 0);
@@ -166,7 +183,8 @@ export const SwipeActions: Component<SwipeActionsProps> = (props) => {
 					? "ruvo-swipe-action ruvo-swipe-destructive"
 					: "ruvo-swipe-action",
 				style: action.color === undefined ? undefined : { "background-color": action.color },
-				disabled: open === 0,
+				// 引いている途中で無効にすると、ボタンから引き始めた指の動きが届かなくなる。
+				disabled: open === 0 && !held,
 				onPress: (event: ClickEvent) => {
 					event.stopPropagation();
 					run(action);
