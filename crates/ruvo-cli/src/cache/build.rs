@@ -59,6 +59,9 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 			system: requested.system,
 			glass_panel: requested.glass_panel,
 			symbol: requested.symbol,
+			web_view: requested.web_view,
+			map: requested.map,
+			pdf: requested.pdf,
 			..desktop
 		},
 		"linux" | "windows" => desktop,

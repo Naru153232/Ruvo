@@ -83,7 +83,8 @@
 | Canvas | 良い | 図形、文字、グラデーション、画像 | 図形ごとのイベントがない |
 | Video | 要改善 | 同梱と https の両方に対応 | Linux と Windows は不可。`controls` は Web だけ。上に要素を重ねられない |
 | ErrorBoundary、Suspense、lazy | 要改善 | 関数だけで使え、失敗後のやり直しもある | 優先度 12 |
-| 地図、WebView、QR コードの読み取り | 未実装 |  | WebView は[重ねる仕組み](decisions/media-components.md)を使って後で足せる |
+| 地図、WebView | 一部 |  | iOS と macOS の [地図](use/map.md) と [WebView](use/web-view.md)。WebView は Web でも使える。実機では未確認 |
+| QR コードの読み取り | 未実装 |  |  |
 
 ## 状態とフック
 

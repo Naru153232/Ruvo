@@ -28,7 +28,7 @@ withApp((app) => {
 			continue;
 		}
 
-		const usesFile = /from "\.\/[^"]+\.(?:png|jpe?g|gif|webp|svg|mp3|mp4|wav|css)"/.test(code);
+		const usesFile = /from "\.\/[^"]+\.(?:pdf|png|jpe?g|gif|webp|svg|mp3|mp4|wav|css)"/.test(code);
 		// 別のファイルを読み込む例も、単独では型検査できないので対象にしない。
 		const usesModule = /import\("\./.test(code);
 

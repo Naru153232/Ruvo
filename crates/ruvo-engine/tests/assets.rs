@@ -401,3 +401,66 @@ fn svg_holds_the_previous_image_until_the_replacement_is_ready() {
 	assert_eq!(app.record.borrow().released_images, [1]);
 	assert_eq!(drawn(&mut app), [(2, 48.0, 24.0)]);
 }
+
+/// JS が頼むと、含まれる素材の中身だけを返す。
+#[test]
+fn asset_contents_are_returned_to_the_app() {
+	let mut app = App::new();
+
+	app.update_asset("src/a.pdf", b"%PDF");
+	let code = r#"
+		const host = globalThis.__ruvo;
+
+		host.deviceResult = (message) => console.log(JSON.stringify(message));
+		host.commit([
+			["service", 1, "readAsset", "ruvo-asset:src/a.pdf"],
+			["service", 2, "readAsset", "ruvo-asset:src/b.pdf"],
+			["service", 3, "readAsset", "/etc/passwd"],
+		]);
+	"#;
+
+	app.update(vec![common::module("src/App.tsx", code)], "");
+	let logs = app.record.borrow().logs.join("\n");
+
+	assert!(logs.contains(r#""value":"JVBERg==""#), "{logs}");
+	assert_eq!(logs.matches(r#""error":"io""#).count(), 2, "{logs}");
+}
+
+/// 自分で通信する部品にだけ、`http://` を許す設定を伝える。
+#[test]
+fn native_pages_learn_whether_http_is_allowed() {
+	for (view, allow_http, told) in [
+		("webView", false, false),
+		("webView", true, true),
+		("pdf", true, true),
+		("map", true, false),
+	] {
+		let mut app = App::new();
+		let code = format!(
+			"globalThis.__ruvo.commit([['create',1,'native'],['prop',1,'view','{view}'],
+				['prop',1,'data','{{\"instance\":1,\"props\":{{}}}}'],['root',1]]);"
+		);
+
+		app.engine.apply_update(ruvo_protocol::Update {
+			allow_http,
+			reset_state: false,
+			full_assets: false,
+			rev: 1,
+			entry: "src/App.tsx".into(),
+			modules: vec![common::module("src/App.tsx", &code)],
+			styles: Vec::new(),
+			assets: Vec::new(),
+			removed: Vec::new(),
+		});
+		app.engine.frame();
+
+		let overlays = app.record.borrow().overlays.clone();
+		let ruvo_platform::OverlayContent::Native { data, .. } = &overlays[0].content else {
+			panic!("ネイティブの部品ではない");
+		};
+		let value: serde_json::Value = serde_json::from_str(data).unwrap();
+
+		assert_eq!(value["allowHttp"] == true, told, "{view} {data}");
+		assert_eq!(value["instance"], 1);
+	}
+}

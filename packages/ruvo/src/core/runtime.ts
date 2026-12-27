@@ -39,7 +39,7 @@ export type Engine = {
 		audio?: boolean;
 		video?: boolean;
 		widgets?: boolean;
-		/** 使える OS 固有の機能の名前。iOS の配布版だけが持つ。 */
+		/** 使える OS 固有の機能の名前。 */
 		native?: readonly string[];
 		/** OS の部品で見せられる操作部品の、標準の大きさと変えられる色。見せ方があるものは `date:graphical` の名前。 */
 		controls?: Readonly<Record<string, {

@@ -21,7 +21,7 @@ export type SymbolViewProps = Omit<ElementProps["view"], "children" | "weight"> 
 
 const SystemSymbol = nativeView("symbol", []);
 
-/** SF Symbols を使えるか。iOS と macOS の配布版だけで true になる。 */
+/** SF Symbols を使えるか。iOS と macOS だけで true になる。 */
 export function isSymbolAvailable(): boolean {
 	return nativeAvailable("symbol");
 }

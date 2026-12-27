@@ -10,7 +10,7 @@
 //! 呼べないため、各機能は swift フォルダーにあり、アプリが使うものだけを CLI が変換する。
 
 /// SDK とホストが知っている機能の名前。Swift の各ファイルの `name` と合わせる。
-pub const MODULES: [&str; 13] = [
+pub const MODULES: [&str; 18] = [
 	"contacts",
 	"calendar",
 	"photos",
@@ -25,6 +25,12 @@ pub const MODULES: [&str; 13] = [
 	"tabBar",
 	"glassPanel",
 	"symbol",
+	// 画面に重ねる部品と、その操作や中身の受け渡しを持つ。
+	"webView",
+	"pdf",
+	"appleSignIn",
+	"map",
+	"quickLook",
 ];
 
 /// アプリのソースに書かれた Swift の機能の名前の始まり。CLI が付ける。

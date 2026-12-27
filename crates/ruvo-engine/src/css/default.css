@@ -214,6 +214,22 @@ textarea:focus {
 	border-bottom-width: env(safe-area-inset-bottom) !important;
 }
 
+/* OS の表示を重ねる部品。中身に大きさがないので、指定がなくても見える高さにする。 */
+.ruvo-web-view,
+.ruvo-map,
+.ruvo-pdf-view {
+	flex-direction: column;
+	align-self: stretch;
+	height: 300px;
+}
+
+/* Apple の標準のボタンの、指で押しやすい高さ。 */
+.ruvo-apple-sign-in {
+	flex-direction: column;
+	align-self: stretch;
+	height: 44px;
+}
+
 /* GlassPanel。文字は左寄せで縦の中央に置く。 */
 .ruvo-glass-panel {
 	flex-direction: column;

@@ -13,9 +13,9 @@ const QUIET: Duration = Duration::from_millis(4);
 /// 書き込みが続いても、最初のイベントからこれ以上は待たない。
 const MAX_WAIT: Duration = Duration::from_millis(300);
 /// Compiler が読むファイル。スクリプトとスタイル、画像、フォント、音声、動画、ネイティブコードの順。
-const EXTENSIONS: [&str; 33] = [
+const EXTENSIONS: [&str; 34] = [
 	"ts", "tsx", "js", "jsx", "mjs", "cjs", "css", "json", "png", "jpg", "jpeg", "webp", "gif",
-	"svg", "ttf", "otf", "ttc", "woff", "woff2", "mp3", "m4a", "aac", "wav", "mp4", "swift",
+	"svg", "ttf", "otf", "ttc", "woff", "woff2", "mp3", "m4a", "aac", "wav", "mp4", "pdf", "swift",
 	"java", "kt", "jar", "cpp", "cc", "cxx", "h", "hpp",
 ];
 const IGNORED_DIRS: [&str; 3] = ["node_modules", "target", "dist"];

@@ -378,6 +378,46 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/symbol-view.ts"),
 	),
 	(
+		"ruvo/web-view",
+		"web-view.ts",
+		include_str!("../../../packages/ruvo/src/components/web-view.ts"),
+	),
+	(
+		"ruvo/web-view-web",
+		"web-view-web.ts",
+		include_str!("../../../packages/ruvo/src/components/web-view-web.ts"),
+	),
+	(
+		"ruvo/map",
+		"map.ts",
+		include_str!("../../../packages/ruvo/src/components/map.ts"),
+	),
+	(
+		"ruvo/pdf-view",
+		"pdf-view.ts",
+		include_str!("../../../packages/ruvo/src/components/pdf-view.ts"),
+	),
+	(
+		"ruvo/pdf-view-web",
+		"pdf-view-web.ts",
+		include_str!("../../../packages/ruvo/src/components/pdf-view-web.ts"),
+	),
+	(
+		"ruvo/document-data",
+		"document-data.ts",
+		include_str!("../../../packages/ruvo/src/data/document-data.ts"),
+	),
+	(
+		"ruvo/preview",
+		"preview.ts",
+		include_str!("../../../packages/ruvo/src/device/preview.ts"),
+	),
+	(
+		"ruvo/apple-sign-in",
+		"apple-sign-in.ts",
+		include_str!("../../../packages/ruvo/src/device/apple-sign-in.ts"),
+	),
+	(
 		"ruvo/glass-panel",
 		"glass-panel.ts",
 		include_str!("../../../packages/ruvo/src/components/glass-panel.ts"),

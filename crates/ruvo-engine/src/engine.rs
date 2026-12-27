@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use base64::{Engine as _, prelude::BASE64_STANDARD};
 use ruvo_platform::{
 	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Scene, ScriptError, TextSystem, Time,
 	Viewport,
@@ -37,6 +38,20 @@ pub(crate) const HTTP_REFUSED: &str =
 
 /// OSから受け取るリンクの上限。Routerが扱うパスの上限に、接頭辞の分を加える。
 pub(crate) const LINK_BYTES: usize = 8 * 1024;
+
+/// 自分で通信する OS の部品に、設定で `http://` を許したことを伝える。
+///
+/// 部品の値はアプリが作るので、許す印は値の外側に Engine が付ける。印がなければ部品は断る。
+fn permit_http(overlays: &mut [ruvo_platform::Overlay]) {
+	for overlay in overlays {
+		if let ruvo_platform::OverlayContent::Native { module, data } = &mut overlay.content
+			&& matches!(module.as_str(), "webView" | "pdf")
+			&& data.starts_with("{\"")
+		{
+			data.insert_str(1, "\"allowHttp\":true,");
+		}
+	}
+}
 
 /// アプリ1つ分のEngine。1つのスレッドだけで使う。
 pub struct Engine<P, J, T> {
@@ -776,6 +791,25 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		// 素材は Engine が持っているので、OS に頼まずにその場で返す。
+		if kind == "service"
+			&& let [Value::String(method), Value::String(source)] = &op[2..]
+			&& method == "readAsset"
+		{
+			let data = source
+				.strip_prefix(ruvo_protocol::ASSET_PREFIX)
+				.and_then(|id| self.assets.get(id))
+				.map(|bytes| Some(BASE64_STANDARD.encode(&**bytes)))
+				.ok_or(ruvo_platform::DeviceError::Io);
+			let now = self.platform.now();
+
+			if let Err(error) = crate::device::reply(&mut self.js, now, target, data) {
+				self.report(&error, None);
+			}
+
+			return;
+		}
+
 		if kind == "service" {
 			if let Err(error) =
 				self.services
@@ -1139,6 +1173,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 開いている動画の表示だけを残し、前と変わったときだけホストに渡す。
 	fn update_overlays(&mut self, mut overlays: Vec<ruvo_platform::Overlay>) {
+		if self.services.allow_http {
+			permit_http(&mut overlays);
+		}
+
 		overlays.retain(|overlay| match &overlay.content {
 			ruvo_platform::OverlayContent::Video { media, .. } => self.media.is_video(*media),
 			ruvo_platform::OverlayContent::Native { .. }
