@@ -46,9 +46,8 @@ impl RootController {
 		// ここからは UIKit が Engine を読み返してもよい。
 		self.sync_back(back);
 
-		if let Some(list) = requests.overlays {
-			self.apply_overlays(list);
-		}
+		let changed = requests.overlays.is_some();
+		let leaving = requests.overlays.map(|list| self.apply_overlays(list));
 
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);
@@ -57,7 +56,7 @@ impl RootController {
 		if let Some(input) = requests.text_input {
 			self.text_view().set_input(input);
 
-			if input.is_none() {
+			if input.is_none() && !self.ivars().typing.get() {
 				// 物理キーボードの入力を受け続ける。
 				self.becomeFirstResponder();
 			}
@@ -89,6 +88,10 @@ impl RootController {
 
 		if let Some(options) = requests.screen {
 			self.ivars().screen.set(options);
+		}
+
+		if changed {
+			self.leave_overlays(leaving);
 		}
 
 		// OS の機能はその場で返答し、この関数を入れ子で呼ぶことがある。先に反映すると、
