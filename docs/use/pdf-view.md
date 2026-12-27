@@ -49,7 +49,8 @@ export default function App() {
 ## OS ごとの表示
 
 - iOS と macOS は PDFKit です。使わないアプリには組み込みません。`ruvo dev` でも使えます。
-- Android はホスト側の実装が入ると使えます。Windows と Linux は `fallback` を表示します。
+- Android は OS の機能でページを画像にして、縦の一覧で表示します。使わないアプリには組み込みません。指での拡大、文字の選択、PDF の中のリンクは使えず、パスワード付きの PDF は開けません。大きさは `scale` で変えます。
+- Windows と Linux は `fallback` を表示します。
 - Web はブラウザの PDF の表示です。`onPageChange` は届かず、`pages` は `null` です。`page` と `scale` を変えると開き直します。相手のサイトが埋め込みを断ると表示されません。
 - 重ねた表示は、Modal などが重なる間は隠れます。
-- Apple の Swift はコンパイルしておらず、実機と画面では未確認です。
+- Apple の Swift はコンパイルしておらず、Android も含めて実機と画面では未確認です。

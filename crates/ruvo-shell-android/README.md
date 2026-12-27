@@ -16,6 +16,7 @@ Ruvo のアプリを Android の1つの Activity で動かす、開発版と同�
 - `location/` は概算の位置を明示し SDK も使用する同梱版だけに加える。API 30 以降で押下からの一件だけを受け付ける。[設計と制限](../../docs/decisions/location.md) を参照。
 - `camera/` は撮影機能を使うアプリと開発用ホストに加える。端末の撮影画面が返した小さな画像だけを受け取り、読み取り権限やカメラ権限を追加しない。[設計と制限](../../docs/decisions/camera.md) を参照。
 - `notifications/` は通知を使うアプリと開発用ホストに加える。許可照会、OS の確認画面、即時投稿を担当する。
+- `pages/` は `WebView` か `PdfView` を使うアプリと開発用ホストに加える。Web のページと PDF を描画面の上に重ねる。[設計と制限](../../docs/decisions/native-pages.md) を参照。
 - `java/`: Android の API に触れる薄い層。Activity、描画面、IME の接続、TalkBack への要素の公開、値の読み取りを行う。
 - `development/` と `packaged/`: アプリのコードの入手方法。前者は開発サーバーに接続し、後者は APK の中のファイルを読む。
 - `src/bridge.rs`: `Native.java` に対応する JNI の入口。

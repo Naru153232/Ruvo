@@ -54,7 +54,7 @@ export type MapViewProps = Omit<ElementProps["view"], "children" | "center" | "o
 
 const SystemMap = nativeView("map", ["regionChange", "markerPress", "press"]);
 
-/** 地図を表示できるか。iOS、macOS、Android の、組み込んだアプリで true になる。 */
+/** 地図を表示できるか。iOS と macOS の、組み込んだアプリで true になる。 */
 export function isMapAvailable(): boolean {
 	return nativeAvailable("map");
 }

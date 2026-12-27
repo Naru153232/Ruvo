@@ -73,6 +73,8 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 			background: requested.background,
 			contacts: requested.contacts,
 			calendar: requested.calendar,
+			web_view: requested.web_view,
+			pdf: requested.pdf,
 			..Default::default()
 		},
 		_ => Default::default(),
