@@ -159,9 +159,9 @@ test("ReorderableList は矢印キーと Delete キーで知らせる", async ()
 test("ViewThatFits は入る最初の子を選び、どれも入らなければ最後", () => {
 	const sizes = { 0: 500, 1: 300 };
 
-	assert.equal(pick({ room: 600, sizes, count: 2 }, 2), 0);
-	assert.equal(pick({ room: 400, sizes, count: 2 }, 2), 1);
-	assert.equal(pick({ room: 100, sizes, count: 3 }, 3), 2);
+	assert.equal(pick({ room: 600, sizes }, 2), 0);
+	assert.equal(pick({ room: 400, sizes }, 2), 1);
+	assert.equal(pick({ room: 100, sizes }, 3), 2);
 });
 
 test("グラフは 1 件、負の値、空のデータで壊れない", async () => {
@@ -422,4 +422,68 @@ test("ReorderableList は別の指がほかの行に触れても、引き続け�
 	send(grip, "up", 70);
 	await drawn();
 	assert.deepEqual(moves, [[0, 1]]);
+});
+
+test("ViewThatFits は子が後から増えても、測り済みの大きさで選ぶ", async () => {
+	const draw = async (names: string[]) => {
+		render(jsx(ViewThatFits, {
+			children: names.map((name) => jsx("text", { children: name }, name)),
+		}));
+		await drawn();
+	};
+	const measure = (index: number, width: number) => host.emit(
+		all("ruvo-fits-item")[index]!.id, "layout", { x: 0, y: 0, width, height: 20 },
+	);
+	const shown = () => textOf(all("ruvo-fits-slot")[0]!);
+
+	render(jsx("text", { children: "" }));
+	await draw(["wide", "mid"]);
+	host.emit(all("ruvo-fits")[0]!.id, "layout", { x: 0, y: 0, width: 250, height: 20 });
+	measure(0, 400);
+	measure(1, 200);
+	await drawn();
+	assert.equal(shown(), "mid");
+	await draw(["wide", "mid", "small"]);
+	// 大きさの変わらない子は、もう一度は知らされない。
+	measure(2, 50);
+	await drawn();
+	assert.equal(shown(), "mid");
+});
+
+test("SplitView の境目は、出している欄だけを数えて引いた向きに広げる", async () => {
+	const seen: { sidebar: number; content: number }[] = [];
+	/** 幅 `total` の画面で、1 本目の境目を `by` だけ引く。 */
+	const pull = async (total: number, by: number) => {
+		render(jsx("text", { children: "" }));
+		render(jsx(SplitView, {
+			column: "sidebar", onColumnChange: () => {}, resizable: true, inspectorVisible: false,
+			sidebar: "s", content: "c", detail: "d", inspector: "i",
+			onWidthsChange: (next: { sidebar: number; content: number }) => seen.push(next),
+		}));
+		await drawn();
+		host.emit(all("ruvo-split")[0]!.id, "layout", { x: 0, y: 0, width: total, height: 400 });
+		await drawn();
+
+		const handle = all("ruvo-split-handle")[0]!.id;
+		const send = (type: string, x: number, time: number) => host.emit(handle, `pointer${type}`, {
+			pointerId: 1, pointerType: "mouse", x, y: 10, offsetX: 0, offsetY: 0, time,
+		});
+
+		send("down", 240, 0);
+		send("move", 240 + by, 100);
+		send("up", 240 + by, 200);
+		await drawn();
+
+		return seen.at(-1)!;
+	};
+
+	assert.equal((await pull(1000, 100)).sidebar, 340);
+
+	// 縮めて並べている幅から引き始め、残りの欄の幅は残す。
+	const fitted = fitWidths(
+		{ sidebar: 240, content: 300, inspector: 260 }, ["sidebar", "content"], 720,
+	)!;
+	const next = await pull(720, 20);
+
+	assert.deepEqual([next.sidebar, next.content], [720 - 240 - fitted.content, fitted.content]);
 });

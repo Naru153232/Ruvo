@@ -11,10 +11,11 @@ export type ViewThatFitsProps = ElementProps["view"] & {
 type Fit = {
 	/** 枠の大きさ(調べる向き)。 */
 	room: number;
-	/** 測った子の大きさ。番号は子の順。枠の大きさによらないので、枠が変わっても残す。 */
+	/**
+	 * 測った子の大きさ。番号は子の順。枠の大きさによらないので、枠が変わっても残す。
+	 * 大きさは変わったときだけ知らされるので、子が増えても捨てない。
+	 */
 	sizes: Record<number, number>;
-	/** 測ったときの子の数。変わったら測り直す。 */
-	count: number;
 };
 
 /** 子を一列にして、出さない値を除く。 */
@@ -43,21 +44,16 @@ export function pick(fit: Fit, count: number): number {
  */
 export const ViewThatFits: Component<ViewThatFitsProps> = (props) => {
 	const { axis = "horizontal", children, onLayout, class: given, className, ...rest } = props;
-	const [fit, setFit] = useState<Fit>({ room: 0, sizes: {}, count: 0 });
+	const [fit, setFit] = useState<Fit>({ room: 0, sizes: {} });
 	const list = candidates(children);
-	const known = fit.count === list.length ? fit : { ...fit, sizes: {}, count: list.length };
-	const chosen = pick(known, list.length);
+	const chosen = pick(fit, list.length);
 	const horizontal = axis === "horizontal";
 
 	/** 子の大きさを覚える。 */
 	const measure = (index: number, size: number): void => {
-		setFit((now) => {
-			const sizes = now.count === list.length ? now.sizes : {};
-
-			return sizes[index] === size
-				? now
-				: { room: now.room, count: list.length, sizes: { ...sizes, [index]: size } };
-		});
+		setFit((now) => (now.sizes[index] === size
+			? now
+			: { room: now.room, sizes: { ...now.sizes, [index]: size } }));
 	};
 
 	/** 1 つの候補。選んでも選ばなくても同じ要素にして、中の状態を保つ。 */
