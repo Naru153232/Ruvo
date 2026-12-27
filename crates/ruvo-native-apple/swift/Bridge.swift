@@ -408,8 +408,8 @@ public func ruvoNativeModules() -> UnsafePointer<CChar> {
 }
 
 private let namesText: UnsafePointer<CChar> = {
-	// 画面の部品も、使える機能として知らせる。
-	let names = (Array(Bridge.modules.keys) + Array(ruvoViews().keys)).sorted()
+	// 画面の部品も、使える機能として知らせる。同じ名前で手続きと部品の両方を持つものもある。
+	let names = Set(Bridge.modules.keys).union(ruvoViews().keys).sorted()
 	let data = (try? JSONSerialization.data(withJSONObject: names)) ?? Data("[]".utf8)
 	let text = String(data: data, encoding: .utf8) ?? "[]"
 

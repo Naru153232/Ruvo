@@ -342,3 +342,39 @@ fn svg_elements_select_the_vector_reader() {
 
 	assert!(update.package(true, true).unwrap().features.svg);
 }
+
+/// ページ、地図、PDF などは、使うものだけを選ぶ。保存したファイルの機能も、読むだけでは足さない。
+#[test]
+fn native_pages_select_only_their_own_modules() {
+	for (source, names) in [
+		(
+			"import { WebView } from \"ruvo/web-view\"; export default WebView;",
+			vec!["webView"],
+		),
+		(
+			"import { MapView } from \"ruvo/map\"; export default MapView;",
+			vec!["map"],
+		),
+		(
+			"import { PdfView } from \"ruvo/pdf-view\"; export default PdfView;",
+			vec!["pdf"],
+		),
+		(
+			"import { previewFile } from \"ruvo/preview\"; export default previewFile;",
+			vec!["quickLook"],
+		),
+		(
+			"import { signInWithApple } from \"ruvo/apple-sign-in\"; export default signInWithApple;",
+			vec!["appleSignIn"],
+		),
+		(
+			"import { View } from \"ruvo\"; export default View;",
+			vec![],
+		),
+	] {
+		let features = compile(source).package(true, true).unwrap().features;
+
+		assert_eq!(features.native.names(), names, "{source}");
+		assert!(!features.files && !features.location, "{source}");
+	}
+}

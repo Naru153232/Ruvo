@@ -51,7 +51,14 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 
 	match platform {
 		"ios" => requested,
-		"macos" | "linux" | "windows" => desktop,
+		"macos" => NativeModules {
+			system: requested.system,
+			web_view: requested.web_view,
+			map: requested.map,
+			pdf: requested.pdf,
+			..desktop
+		},
+		"linux" | "windows" => desktop,
 		"android" => NativeModules {
 			app: requested.app,
 			photos: requested.photos,

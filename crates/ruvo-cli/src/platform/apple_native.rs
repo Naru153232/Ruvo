@@ -12,7 +12,7 @@ use std::process::Command;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
-use ruvo_compiler::NativeLanguage;
+use ruvo_compiler::{NativeLanguage, NativeModules};
 
 use crate::native::{self, NativeCode, reuse, swift};
 use crate::package::{CompiledApp, escape};
@@ -23,7 +23,7 @@ const IOS_VERSION: &str = "15.0";
 const MACOS_VERSION: &str = "12.0";
 
 /// 機能の名前と、その Swift のファイル、型の名前。
-const MODULES: [(&str, &[&str], &str); 10] = [
+const MODULES: [(&str, &[&str], &str); 14] = [
 	("contacts", &["Contacts.swift"], "ContactsModule"),
 	("calendar", &["Calendar.swift"], "CalendarModule"),
 	("photos", &["Photos.swift"], "PhotosModule"),
@@ -38,7 +38,98 @@ const MODULES: [(&str, &[&str], &str); 10] = [
 	("system", &["System.swift"], "SystemModule"),
 	("background", &["Background.swift"], "BackgroundModule"),
 	("push", &["Push.swift"], "PushModule"),
+	("webView", &["WebView.swift"], "WebViewModule"),
+	("pdf", &["PdfView.swift"], "PdfModule"),
+	("quickLook", &["QuickLook.swift"], "QuickLookModule"),
+	("appleSignIn", &["AppleSignIn.swift"], "AppleSignInModule"),
 ];
+
+/// 画面に重ねる部品の名前、Swift のファイル、部品を作る型の名前。
+///
+/// 手続きも持つものは [`MODULES`] にもあり、同じファイルに両方の型を書く。
+const VIEWS: [(&str, &str, &str); 7] = [
+	("tabBar", "TabBar.swift", "RuvoTabBarBox"),
+	("glassPanel", "GlassPanel.swift", "RuvoGlassPanelBox"),
+	("symbol", "Symbol.swift", "RuvoSymbolBox"),
+	("webView", "WebView.swift", "RuvoWebViewBox"),
+	("map", "Map.swift", "RuvoMapBox"),
+	("pdf", "PdfView.swift", "RuvoPdfBox"),
+	("appleSignIn", "AppleSignIn.swift", "RuvoAppleSignInBox"),
+];
+
+/// 地図に今の位置を出す処理を入れる目印。機能の名前ではない。
+///
+/// 位置の API への参照があるだけで利用目的の説明を求められるので、位置を使うアプリに限る。
+const MAP_LOCATION: &str = "mapLocation";
+
+/// macOS にも実装がある機能。
+const MACOS: [&str; 6] = ["background", "system", "photos", "webView", "map", "pdf"];
+
+/// 開発用のアプリにも入れる機能。
+///
+/// ほかの機能は、Info.plist の申告、利用目的の説明、開発者ごとの権限のどれかが要る。
+const DEVELOPMENT: [&str; 9] = [
+	"tabBar",
+	"glassPanel",
+	"symbol",
+	"webView",
+	"map",
+	"pdf",
+	"quickLook",
+	"review",
+	"system",
+];
+
+/// アプリが使う機能のうち、この OS に実装があるもの。
+fn supported(used: NativeModules, location: bool, macos: bool) -> Vec<&'static str> {
+	let mut names = used.names();
+
+	names.retain(|name| !macos || MACOS.contains(name));
+
+	if location && names.contains(&"map") {
+		names.push(MAP_LOCATION);
+	}
+
+	names
+}
+
+/// 開発用のアプリに入れる機能。
+fn developing(used: NativeModules, location: bool, macos: bool) -> Vec<&'static str> {
+	let mut names = supported(used, location, macos);
+
+	names.retain(|name| {
+		DEVELOPMENT.contains(name) || *name == MAP_LOCATION || (macos && *name == "background")
+	});
+	names
+}
+
+/// 使う機能の Swift のファイルを、重ねずに順に並べる。
+fn swift_files(names: &[&str], macos: bool) -> Vec<&'static str> {
+	let modules = MODULES
+		.iter()
+		.filter(|(name, _, _)| names.contains(name))
+		.flat_map(|(name, list, _)| list.iter().map(move |file| (*name, *file)));
+	let views = VIEWS
+		.iter()
+		.filter(|(name, _, _)| names.contains(name))
+		.map(|(name, file, _)| (*name, *file));
+	let mut files = Vec::new();
+
+	for (name, file) in modules.chain(views) {
+		// macOS は UIKit がないので、別の実装を使うものがある。
+		let file = match (macos, name) {
+			(true, "system") => "MacSystem.swift",
+			(true, "background") => "MacBackground.swift",
+			_ => file,
+		};
+
+		if !files.contains(&file) {
+			files.push(file);
+		}
+	}
+
+	files
+}
 
 /// 使う機能があれば、ライブラリを作って署名し、Info.plist に申告を書く。
 pub(super) fn add(
@@ -49,13 +140,7 @@ pub(super) fn add(
 	macos: bool,
 	device: bool,
 ) -> Result<()> {
-	let names: Vec<&str> = data
-		.native
-		.names()
-		.into_iter()
-		// macOS で動くのはバックグラウンド処理、端末の状態、写真だけ。
-		.filter(|name| !macos || matches!(*name, "background" | "system" | "photos"))
-		.collect();
+	let names = supported(data.native, data.location, macos);
 	let has_code = data.code.is_some_and(uses_swift);
 
 	if !names.is_empty() || has_code {
@@ -87,7 +172,7 @@ fn uses_swift(code: &NativeCode) -> bool {
 	!code.sources(&[NativeLanguage::Swift]).is_empty()
 }
 
-/// 開発用のアプリを複製し、アプリの Swift のコードを入れて署名し直す。
+/// 開発用のアプリを複製し、アプリの Swift のコードと、使う SDK の機能を入れて署名し直す。
 ///
 /// 使わないなら None を返し、共用のアプリをそのまま使う。
 pub(super) fn develop(
@@ -101,7 +186,8 @@ pub(super) fn develop(
 	} else {
 		&code.ios_info_plist
 	};
-	let compiles = uses_swift(code) || (macos && code.background);
+	let names = developing(code.modules, code.location, macos);
+	let compiles = uses_swift(code) || !names.is_empty();
 
 	// 設定の項目だけでも、書き込んだ専用の開発用アプリを作る。
 	if !compiles && extra.is_empty() {
@@ -111,11 +197,6 @@ pub(super) fn develop(
 	let platform = if macos { "macos" } else { "ios" };
 	let folder = code.cached(platform, &[NativeLanguage::Swift], artifact, |stage| {
 		let app = stage.join("Ruvo.app");
-		let names: &[&str] = if macos && code.background {
-			&["background"]
-		} else {
-			&[]
-		};
 		let plist = if macos {
 			app.join("Contents/Info.plist")
 		} else {
@@ -124,7 +205,7 @@ pub(super) fn develop(
 
 		crate::cache::copy_artifact(artifact, &app)?;
 		if compiles {
-			install(source, names, Some(code), None, &app, macos)?;
+			install(source, &names, Some(code), None, &app, macos)?;
 		}
 
 		for (key, value) in extra {
@@ -190,36 +271,16 @@ fn install(
 
 	files.push(own("Bridge.swift")?);
 
-	for (module, list, kind) in MODULES.iter().filter(|(name, _, _)| names.contains(name)) {
+	for (_, _, kind) in MODULES.iter().filter(|(name, _, _)| names.contains(name)) {
 		constructors.push(format!("{kind}()"));
-
-		for file in *list {
-			// macOS は UIKit がないので、別の実装を使う。
-			let file = match (macos, *module) {
-				(true, "system") => "MacSystem.swift",
-				(true, "photos") => file,
-				(true, _) => "MacBackground.swift",
-				_ => file,
-			};
-
-			files.push(own(file)?);
-		}
 	}
 
-	// タブバーは手続きを持たないので、部品の一覧にだけ加える。
-	if names.contains(&"tabBar") {
-		files.push(own("TabBar.swift")?);
-		views.push("\"tabBar\": { RuvoTabBarBox() }".to_owned());
+	for (name, _, kind) in VIEWS.iter().filter(|(name, _, _)| names.contains(name)) {
+		views.push(format!("\"{name}\": {{ {kind}() }}"));
 	}
 
-	if names.contains(&"glassPanel") {
-		files.push(own("GlassPanel.swift")?);
-		views.push("\"glassPanel\": { RuvoGlassPanelBox() }".to_owned());
-	}
-
-	if names.contains(&"symbol") {
-		files.push(own("Symbol.swift")?);
-		views.push("\"symbol\": { RuvoSymbolBox() }".to_owned());
+	for file in swift_files(names, macos) {
+		files.push(own(file)?);
 	}
 
 	if let Some(code) = code {
@@ -238,13 +299,7 @@ fn install(
 	fs::write(&registry, registry_source(&constructors, &views))?;
 	files.push(registry);
 	fs::create_dir_all(library.parent().unwrap_or(&folder))?;
-	compile(
-		&files,
-		macos,
-		device.is_some(),
-		names.contains(&"liveActivities"),
-		&library,
-	)?;
+	compile(&files, macos, device.is_some(), names, &library)?;
 
 	if let Some(data) = device {
 		fs::write(
@@ -311,7 +366,13 @@ pub(super) fn framework_info(data: &CompiledApp, name: &str) -> String {
 }
 
 /// この Mac、シミュレーター、実機のどれか向けのライブラリを作る。
-fn compile(files: &[PathBuf], macos: bool, device: bool, live: bool, library: &Path) -> Result<()> {
+fn compile(
+	files: &[PathBuf],
+	macos: bool,
+	device: bool,
+	names: &[&str],
+	library: &Path,
+) -> Result<()> {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
 	} else {
@@ -331,7 +392,11 @@ fn compile(files: &[PathBuf], macos: bool, device: bool, live: bool, library: &P
 
 	options.extend(["-parse-as-library", "-module-name", swift::MODULE]);
 
-	if live {
+	if names.contains(&MAP_LOCATION) {
+		options.extend(["-D", "RUVO_MAP_LOCATION"]);
+	}
+
+	if names.contains(&"liveActivities") {
 		// iOS 16 より前の端末でも、ライブラリ全体は開けるようにする。
 		options.extend(["-Xlinker", "-weak_framework", "-Xlinker", "ActivityKit"]);
 	}
@@ -418,4 +483,106 @@ fn run(command: &mut Command) -> Result<()> {
 		String::from_utf8_lossy(&result.stderr).trim()
 	);
 	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 指定した SDK のモジュールだけを使うアプリ。
+	fn used(modules: &[&str]) -> NativeModules {
+		let mut found = NativeModules::default();
+
+		for module in modules {
+			found.mark(module);
+		}
+
+		found
+	}
+
+	/// 使うものの Swift だけを入れ、部品と手続きを持つファイルも一度だけ渡す。
+	#[test]
+	fn includes_only_the_used_swift() {
+		let none = supported(used(&["ruvo/view"]), true, false);
+
+		assert!(none.is_empty());
+
+		let web = supported(used(&["ruvo/web-view"]), false, false);
+
+		assert_eq!(web, ["webView"]);
+		assert_eq!(swift_files(&web, false), ["WebView.swift"]);
+
+		let all = used(&[
+			"ruvo/web-view",
+			"ruvo/map",
+			"ruvo/pdf-view",
+			"ruvo/preview",
+			"ruvo/apple-sign-in",
+		]);
+
+		assert_eq!(
+			swift_files(&supported(all, false, false), false),
+			[
+				"WebView.swift",
+				"PdfView.swift",
+				"QuickLook.swift",
+				"AppleSignIn.swift",
+				"Map.swift"
+			]
+		);
+		assert_eq!(
+			swift_files(&supported(all, false, true), true),
+			["WebView.swift", "PdfView.swift", "Map.swift"]
+		);
+	}
+
+	/// 地図の位置の処理は、地図と位置の両方を使うときだけ入れる。
+	#[test]
+	fn map_location_needs_both_modules() {
+		let map = used(&["ruvo/map"]);
+
+		assert_eq!(supported(map, false, false), ["map"]);
+		assert_eq!(supported(map, true, false), ["map", MAP_LOCATION]);
+		assert!(supported(used(&["ruvo/pdf-view"]), true, false) == ["pdf"]);
+	}
+
+	/// 開発用のアプリには、申告や権限のいらない機能だけを入れる。
+	#[test]
+	fn development_skips_modules_that_need_declarations() {
+		let modules = used(&[
+			"ruvo/symbol-view",
+			"ruvo/contacts",
+			"ruvo/web-view",
+			"ruvo/apple-sign-in",
+			"ruvo/background-tasks",
+		]);
+
+		assert_eq!(developing(modules, false, false), ["symbol", "webView"]);
+		assert_eq!(developing(modules, false, true), ["background", "webView"]);
+	}
+
+	/// 一覧のファイルはすべてあり、機能の名前を二つの一覧で取り違えていない。
+	#[test]
+	fn listed_swift_files_exist() {
+		let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvo-native-apple/swift");
+		let modules = MODULES
+			.iter()
+			.flat_map(|(name, files, kind)| files.iter().map(move |file| (name, *file, kind)));
+		let views = VIEWS.iter().map(|(name, file, kind)| (name, *file, kind));
+
+		for (name, file, kind) in modules.chain(views) {
+			let text = fs::read_to_string(folder.join(file)).unwrap();
+
+			// 複数のファイルに分けた機能では、型はどれか一つにある。
+			assert!(
+				*name == "liveActivities" || text.contains(&format!("class {kind}")),
+				"{file} {kind}"
+			);
+			assert!(
+				ruvo_compiler::NativeModules::SDK
+					.iter()
+					.any(|(_, known)| known == name)
+			);
+		}
+	}
 }

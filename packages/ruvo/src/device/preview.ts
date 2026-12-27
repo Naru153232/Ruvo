@@ -22,7 +22,9 @@ export function isPreviewAvailable(): boolean {
 
 /** 拡張子のある、パスを含まない名前だけを渡す。 */
 function nameOf(name: string): string {
-	if (name.length > 96 || /[\\/:\u0000-\u001f]/.test(name) || !/^[^.].*\.[A-Za-z0-9]{1,10}$/.test(name)) {
+	const isPlain = name.length <= 96 && !/[\\/:\u0000-\u001f]/.test(name);
+
+	if (!isPlain || !/^[^.].*\.[A-Za-z0-9]{1,10}$/.test(name)) {
 		throw new DeviceError("invalid");
 	}
 

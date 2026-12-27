@@ -87,7 +87,9 @@ function readAsset(source: string): DeviceTask<Document> {
 				if (data === null) {
 					fail(new DeviceError("io"));
 				} else {
-					finish({ name: source.slice(source.lastIndexOf("/") + 1).replace(ASSET, ""), data });
+					const path = source.slice(ASSET.length);
+
+					finish({ name: path.slice(path.lastIndexOf("/") + 1), data });
 				}
 			},
 			fail,

@@ -111,7 +111,9 @@ function handleFor(view: number): WebViewHandle {
 /** ページが送った文字列を値に戻す。ページは何でも送れるので、読めないものは捨てる。 */
 function readMessage(event: { data: string; origin: string }): WebViewMessage | null {
 	try {
-		return { data: JSON.parse(event.data), origin: event.origin === "null" ? "" : event.origin };
+		const origin = event.origin === "null" ? "" : event.origin;
+
+		return { data: JSON.parse(event.data), origin };
 	} catch {
 		return null;
 	}

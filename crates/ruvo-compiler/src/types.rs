@@ -63,6 +63,16 @@ pub struct NativeModules {
 	pub glass_panel: bool,
 	/// SF Symbols の絵柄。
 	pub symbol: bool,
+	/// Web のページの表示。
+	pub web_view: bool,
+	/// 地図。
+	pub map: bool,
+	/// PDF の表示。
+	pub pdf: bool,
+	/// ファイルのプレビュー。
+	pub quick_look: bool,
+	/// Apple でサインイン。
+	pub apple_sign_in: bool,
 	/// アプリ自身が書いたネイティブコード。SDK の機能ではないので [`Self::names`] には含めない。
 	pub app: bool,
 }
@@ -93,7 +103,7 @@ impl NativeFeatures {
 
 impl NativeModules {
 	/// SDK のモジュール名と、ホストの機能名の対応。
-	pub const SDK: [(&'static str, &'static str); 13] = [
+	pub const SDK: [(&'static str, &'static str); 18] = [
 		("ruvo/contacts", "contacts"),
 		("ruvo/calendar", "calendar"),
 		("ruvo/photos", "photos"),
@@ -107,6 +117,11 @@ impl NativeModules {
 		("ruvo/native-tabs", "tabBar"),
 		("ruvo/glass-panel", "glassPanel"),
 		("ruvo/symbol-view", "symbol"),
+		("ruvo/web-view", "webView"),
+		("ruvo/map", "map"),
+		("ruvo/pdf-view", "pdf"),
+		("ruvo/preview", "quickLook"),
+		("ruvo/apple-sign-in", "appleSignIn"),
 	];
 
 	/// SDK のモジュールを使うなら、その機能を有効にする。
@@ -132,6 +147,11 @@ impl NativeModules {
 			"tabBar" => &mut self.tab_bar,
 			"glassPanel" => &mut self.glass_panel,
 			"symbol" => &mut self.symbol,
+			"webView" => &mut self.web_view,
+			"map" => &mut self.map,
+			"pdf" => &mut self.pdf,
+			"quickLook" => &mut self.quick_look,
+			"appleSignIn" => &mut self.apple_sign_in,
 			_ => &mut self.push,
 		}
 	}
@@ -152,6 +172,11 @@ impl NativeModules {
 			self.tab_bar,
 			self.glass_panel,
 			self.symbol,
+			self.web_view,
+			self.map,
+			self.pdf,
+			self.quick_look,
+			self.apple_sign_in,
 		];
 
 		Self::SDK

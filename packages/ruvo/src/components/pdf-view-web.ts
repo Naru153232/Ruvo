@@ -69,7 +69,9 @@ function define(): void {
 			frame.style.cssText = "border: 0; width: 100%; height: 100%; display: block;";
 			frame.addEventListener("load", () => {
 				if (this.address === address) {
-					(this as any).dispatchEvent(new web.CustomEvent("load", { detail: { pages: null } }));
+					const event = new web.CustomEvent("load", { detail: { pages: null } });
+
+					(this as any).dispatchEvent(event);
 				}
 			});
 			frame.src = address;
