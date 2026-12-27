@@ -10,7 +10,7 @@
 //! 呼べないため、各機能は swift フォルダーにあり、アプリが使うものだけを CLI が変換する。
 
 /// SDK とホストが知っている機能の名前。Swift の各ファイルの `name` と合わせる。
-pub const MODULES: [&str; 18] = [
+pub const MODULES: [&str; 17] = [
 	"contacts",
 	"calendar",
 	"photos",
