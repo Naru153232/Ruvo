@@ -37,6 +37,7 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 	/** 候補を出す欄の位置。閉じている間は null。 */
 	const [box, setBox] = useState<Box | null>(null);
 	const [active, setActive] = useState(-1);
+	const focused = useRef(false);
 	const { width, height } = useViewport();
 	// 候補の1つと同じ文字なら、ほかの候補へ移れるようにすべて出す。
 	const query = options.includes(value) ? "" : value.toLowerCase();
@@ -58,6 +59,13 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 		stay();
 		anchor.current?.measureInWindow((x, y, w, h) => setBox({ x, y, width: w, height: h }));
 	};
+	/** 欄を離れていたら、少し後に閉じる。 */
+	const linger = (): void => {
+		if (!focused.current) {
+			stay();
+			timer.current = clock.setTimeout(close, LINGER);
+		}
+	};
 	const choose = (option: string): void => {
 		close();
 
@@ -67,6 +75,12 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 	};
 
 	useEffect(() => stay, []);
+	// 無効になったら閉じる。もう一度使えるようになっても、勝手に開かない。
+	useEffect(() => {
+		if (disabled) {
+			close();
+		}
+	}, [disabled]);
 
 	const system = nativeControl(native, "combo", {
 		text: value,
@@ -96,7 +110,7 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 		} else if (event.key === "Enter" && open && found[active] !== undefined) {
 			event.preventDefault();
 			choose(found[active]!);
-		} else if (event.key === "Escape" && open) {
+		} else if ((event.key === "Escape" || event.key === "GoBack") && open) {
 			event.preventDefault();
 			event.stopPropagation();
 			close();
@@ -116,23 +130,30 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 			setActive(-1);
 			show();
 		},
-		onFocus: show,
+		onFocus: () => {
+			focused.current = true;
+			show();
+		},
 		onPress: show,
 		onBlur: () => {
-			stay();
-			timer.current = clock.setTimeout(close, LINGER);
+			focused.current = false;
+			linger();
 		},
 		onKeyDown: press,
 	});
 
-	const list = open && !system ? jsx("view", {
+	const at = open && !system
+		? beside(box!, width, height, box!.y + box!.height / 2 > height / 2 ? "top" : "bottom")
+		: undefined;
+	const list = at ? jsx("view", {
 		class: "ruvo-combo-list",
 		role: "list",
-		style: {
-			...beside(box!, width, height, box!.y + box!.height / 2 > height / 2 ? "top" : "bottom"),
-			"min-width": `${box!.width}px`,
-		},
+		// 幅が画面いっぱいの欄でも、候補は画面からはみ出さない。
+		style: { ...at, "min-width": `${Math.min(box!.width, parseFloat(at["max-width"]!))}px` },
 		onPointerDown: stay,
+		// 候補を選ばずに指を離したら、欄を離れた後の「閉じる」をやり直す。
+		onPointerUp: linger,
+		onPointerCancel: linger,
 		children: found.map((option, index): VNode => jsx("view", {
 			class: index === active ? "ruvo-combo-option ruvo-checked" : "ruvo-combo-option",
 			role: "listitem",

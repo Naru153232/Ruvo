@@ -1,6 +1,6 @@
 # Avatar、Badge、Chip、Card、Accordion、FloatingButton、SearchBar
 
-小さな表示と操作の部品です。どの OS でも Ruvo が描き、見た目は CSS で変えられます。
+小さな表示と操作の部品です。どの OS でも Ruvo が描き、見た目は CSS で変えられます。`SearchBar` の消すボタンを押した後は、入力欄にフォーカスを戻します。
 
 ```tsx
 import {

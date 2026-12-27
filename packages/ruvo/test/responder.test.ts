@@ -176,3 +176,18 @@ test("重ねた部品の中の指の操作は、外側の要素が取り上げ�
 	touch(root().children[0]!.children[0]!.id, "up", 0);
 	assert.deepEqual(seen, []);
 });
+
+test("スクロールの位置は、動いた要素だけに届く", () => {
+	const seen: string[] = [];
+	const names = ["onScroll", "onMomentumScrollBegin", "onMomentumScrollEnd"];
+	const listen = (name: string) =>
+		Object.fromEntries(names.map((key) => [key, () => seen.push(`${name} ${key}`)]));
+
+	render(jsx(View, { ...listen("外"), children: jsx(View, listen("中")) } as any));
+
+	for (const type of ["scroll", "momentumscrollbegin", "momentumscrollend"]) {
+		host.emit(root().children[0]!.id, type, { left: 0, top: 5 });
+	}
+
+	assert.deepEqual(seen, names.map((name) => `中 ${name}`));
+});

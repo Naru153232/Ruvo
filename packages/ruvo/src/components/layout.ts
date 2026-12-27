@@ -194,24 +194,15 @@ export const ScrollerContext = createContext<{ current: Scroller } | null>(null)
 
 /**
  * スクロールの位置を覚える。通知は外側へも伝わるので、一番内側の入れ物だけが数え、
- * 通知に印を付ける。中の入れ物の通知なら、覚えずに `false` を返す。
+ * 通知に印を付ける。
  */
-export function trackScroll(scroller: Scroller, event: ScrollEvent): boolean {
+export function trackScroll(scroller: Scroller, event: ScrollEvent): void {
 	const seen = event as ScrollEvent & { ruvoScroller?: boolean };
 
-	if (seen.ruvoScroller) {
-		return false;
+	if (!seen.ruvoScroller) {
+		seen.ruvoScroller = true;
+		scroller.top = event.top;
 	}
-
-	seen.ruvoScroller = true;
-	scroller.top = event.top;
-
-	return true;
-}
-
-/** 位置を数えない入れ物(横向きなど)の通知に、印だけを付ける。外側が自分の位置と取り違えない。 */
-export function ownScroll(event: ScrollEvent): void {
-	trackScroll({ element: null, top: 0 }, event);
 }
 
 /** 要素を、入れ物とアプリの `ref` の両方に渡す。 */
@@ -236,22 +227,16 @@ export const ScrollView: Component<ScrollViewProps> = (props) => {
 	const outer = useContext(ScrollerContext);
 	const attach = useMemo(() => shareRef(own.current, given.ref), [given.ref]);
 
-	const onScroll = rest.onScroll;
-
 	// 横向きは数えず、中の部品には外側の縦の入れ物を見せる。
 	if (!horizontal) {
+		const onScroll = rest.onScroll;
+
 		rest.ref = attach;
-	}
-
-	rest.onScroll = (event: ScrollEvent) => {
-		if (horizontal) {
-			ownScroll(event);
-		} else {
+		rest.onScroll = (event: ScrollEvent) => {
 			trackScroll(own.current, event);
-		}
-
-		onScroll?.(event);
-	};
+			onScroll?.(event);
+		};
+	}
 
 	if (stickyHeaderIndices?.length) {
 		rest.children = withSticky(rest.children, stickyHeaderIndices);

@@ -52,6 +52,11 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 			onChange?.(item.value);
 		}
 	};
+	// 止まるのを待つ間に値や関数が変わるので、時間が来たときの最新のものを使う。
+	const latest = useRef(choose);
+
+	latest.current = choose;
+
 	const stop = (): void => {
 		if (timer.current !== undefined) {
 			clock.clearTimeout(timer.current);
@@ -62,7 +67,7 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 		stop();
 		timer.current = clock.setTimeout(() => {
 			timer.current = undefined;
-			choose(Math.round(top.current / ITEM));
+			latest.current(Math.round(top.current / ITEM));
 			setTurn((count) => count + 1);
 		}, SETTLE);
 	};

@@ -85,21 +85,18 @@ export const Pager: Component<PagerProps> = (props) => {
 		finger.current = "released";
 		arrive(event.left);
 	};
-	/** ページの中のスクロールの通知は、枠の位置として扱わない。 */
-	const keep = (handle?: (event: ScrollEvent) => void) => (event: ScrollEvent): void => {
+	/** ページの中のドラッグの通知は、枠の位置として扱わない。 */
+	const keep = (handle: () => void) => (event: ScrollEvent): void => {
 		event.stopPropagation();
-		handle?.(event);
+		handle();
 	};
 	// 中の横スクロールが端まで来ると、指の操作の通知は中の要素に届くまま、枠が動く。
 	const inner = {
-		onScroll: keep(),
 		onScrollBeginDrag: keep(hold),
 		onScrollEndDrag: keep(() => {
 			finger.current = "released";
 			arrive(offset.current);
 		}),
-		onMomentumScrollBegin: keep(),
-		onMomentumScrollEnd: keep(),
 	};
 
 	return jsx("view", {

@@ -2,7 +2,6 @@
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
-import { ownScroll } from "ruvo/layout";
 import { badgeText, collectTabs, iconView, useTabPanes, useTabSelection } from "ruvo/tab-items";
 import type { TabEntry, TabItemProps, TabSelectionProps } from "ruvo/tab-items";
 
@@ -68,7 +67,6 @@ const View: Component<TabViewProps> = (props) => {
 	const bar = jsx("view", {
 		class: settings.scrollable ? "ruvo-top-bar ruvo-top-scrollable" : "ruvo-top-bar",
 		role: "tablist",
-		onScroll: ownScroll,
 		children: entries.map((entry) =>
 			heading(entry, entry.name === selected, () => select(entry.name), settings),
 		),

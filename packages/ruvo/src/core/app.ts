@@ -160,9 +160,10 @@ const PRESSES: readonly string[] = [
 /** 押し続けている間に届き、ハンドラーが動いたら続くクリックを止めるイベント。 */
 const HOLDS: readonly string[] = ["longpress", "contextmenu"];
 
-/** 親に伝えないイベント。 */
+/** 親に伝えないイベント。スクロールの位置は、動いた要素だけのもの。 */
 const DIRECT: readonly string[] = [
-	"accessibilityaction", "accessibilityescape", "accessibilitytap", "control", "error", "layout", "load", "magictap", "pointerenter", "pointerleave",
+	"accessibilityaction", "accessibilityescape", "accessibilitytap", "control", "error", "layout", "load", "magictap",
+	"momentumscrollbegin", "momentumscrollend", "pointerenter", "pointerleave", "scroll",
 ];
 
 /** ポインターのイベントと、指だけに届ける React Native の名前。 */

@@ -6,6 +6,13 @@ use crate::hit::{hit, local_point};
 use crate::tree::Node;
 use ruvo_platform::{JsEngine, NodeId, Platform, Point, PointerEvent, PointerKind, TextSystem};
 
+/// 押している間を知りたい要素かを返す。`Pressable` などが当たる。
+fn watches_press(node: &Node) -> bool {
+	let listens = |name| node.element().is_some_and(|element| element.flag(name));
+
+	["onPressIn", "onPressOut"].into_iter().any(listens)
+}
+
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 離したときの処理をする。
 	pub(super) fn pointer_up(&mut self, event: PointerEvent, point: Point) -> bool {
@@ -132,8 +139,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				continue;
 			}
 
-			// 押せる部品の中身が入れ替わっただけなら、クリックと長押しを続ける。
-			let is_part = |id: NodeId| is_key_pressable(&tree.nodes[&id]);
+			// 押せる部品か、押している間を知る部品の中身が入れ替わっただけなら、クリックと長押しを続ける。
+			let is_part = |id: NodeId| {
+				let node = &tree.nodes[&id];
+
+				is_key_pressable(node) || watches_press(node)
+			};
 			let lost = tree
 				.path(press.target)
 				.take_while(|id| *id != parent)
