@@ -19,7 +19,7 @@ open examples/notifications/dist/macos/Ruvo.app
 ```tsx
 /** 検査用の通知サービスを使い、許可と送信を分ける。 */
 import { Button, Text, View, state } from "ruvo";
-import { createNotificationMock } from "ruvo/notification-mock";
+import { createNotificationMock } from "ruvo/testing";
 
 const test = createNotificationMock("granted");
 
@@ -130,7 +130,7 @@ const stop = Notifications.onPress(({ id, link }) => console.log(id, link));
 - **iOS と macOS** では [Apple の通知設定](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications) を使います。許可の対象は表示とバッジです。バンドル識別子を持たない Mac の開発用コマンドでは非対応です。`ruvo build macos` が作るアプリで確認してください。暫定的な許可や集中モードでは表示方法が変わります。設定の読み取りで返答がないときは 2 秒後に一度だけ再照会し、8 秒で `io` になります。許可画面で利用者の回答を待つ時間に制限はありません。
 - **Android** では [Android 13 以降の実行時権限](https://developer.android.com/develop/ui/compose/notifications/notification-permission) とアプリ、チャンネルの設定を確認します。通知を使う同梱版だけが `POST_NOTIFICATIONS` を宣言します。ユーザーが回答したことをアプリ専用の設定に記録し、許可そのものは毎回 OS に確認します。
 - **Web** では [ブラウザの通知 API](https://developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static) を使います。HTTPS またはローカルの安全な環境が必要です。ブラウザが設定を管理し、通知の作成を拒否する場合もあります。サービスワーカーが必要なブラウザでの投稿は未対応です。
-- **ヘッドレス** では非対応です。`ruvo/notification-mock` はどの環境でも使えます。代役だけを使う同梱版には OS の通知権限を加えません。
+- **ヘッドレス** では非対応です。`ruvo/testing` はどの環境でも使えます。代役だけを使う同梱版には OS の通知権限を加えません。
 
 一件の識別子は `ruvo.local` に固定しています。通知の表示方法や同じ識別子の扱いは OS によって異なります。識別子を省いた場合の名前です。サーバーからのプッシュ配信には対応していません。開発ホストはほかのプロジェクトと許可状態を共有し得ます。別々に試すにはアプリごとに識別子を指定してビルドしてください。
 

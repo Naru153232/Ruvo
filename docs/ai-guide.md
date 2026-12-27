@@ -171,7 +171,8 @@ export default function App() {
 | `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |
 | `ruvo/window` `ruvo/menu` | デスクトップのウィンドウとメニュー |
 | `ruvo/background-tasks` | バックグラウンド処理（iOS、Android、macOS、Windows、Linux） |
-| `ruvo/windows` | 通知領域、閉じても動かし続けるなど |
+| `ruvo/windows-os` | 通知領域、閉じても動かし続けるなど |
+| `ruvo/testing` | テスト用の代役 (`createCameraMock` など)。`ruvo/camera-mock` などの名前も使える |
 | `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `ruvo/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `ruvo.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
