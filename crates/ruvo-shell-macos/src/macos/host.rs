@@ -124,6 +124,11 @@ impl Host {
 
 		image
 	}
+
+	/// [`Self::draw`] で描いた画面の、OS のガラスより手前の面を描く。ガラスがなければ None。
+	pub fn glass_top(&mut self) -> Option<CFRetained<CGImage>> {
+		surface::image(&mut self.renderer, self.engine.glass_layer()?)
+	}
 }
 
 /// アプリのリソースだけを読み、作業ディレクトリや外部の設定は参照しない。

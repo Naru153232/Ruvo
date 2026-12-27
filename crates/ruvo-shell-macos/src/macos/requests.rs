@@ -225,7 +225,17 @@ impl HostView {
 			timer.invalidate();
 		}
 
-		if let Some(image) = self.drive(Host::draw).flatten() {
+		let mut top = None;
+		let image = self.drive(|host| {
+			let image = host.draw()?;
+
+			top = host.glass_top();
+			Some(image)
+		});
+
+		if let Some(image) = image.flatten() {
+			self.show_glass_top(top);
+
 			if let Some(layer) = self.layer() {
 				surface::present(&layer, &image);
 
