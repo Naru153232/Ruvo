@@ -163,6 +163,17 @@ final class Native {
 	/** 描画面を渡す。必ず android.view.Surface か null を渡す。 */
 	static native void surface(long id, Object surface);
 
+	/** 重ねた部品の操作。スライダーだけが、始めと終わりも伝える。 */
+	static final int CONTROL_START = 0;
+	static final int CONTROL_CHANGE = 1;
+	static final int CONTROL_END = 2;
+
+	/** 重ねた部品を利用者が動かしたことを伝える。 */
+	static native void controlEvent(long id, long node, int phase, float value);
+
+	/** 警告かメニューへの答えを伝える。選ばずに閉じたら button は -1。 */
+	static native void dialogAnswer(long id, long dialog, int button, String text);
+
 	/** 描いて表示する。 */
 	static native void draw(long id);
 

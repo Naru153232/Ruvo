@@ -292,6 +292,23 @@ fn location_only_follows_real_imports() {
 	assert!(!contains(&real, "ruvo/location-mock"));
 }
 
+/// 代役をまとめた入口から読み込んでも、端末の機能は組み込まない。
+#[test]
+fn testing_entry_adds_no_native_features() {
+	let update = compile(
+		r#"import { createCameraMock } from "ruvo/testing";
+		   export const x = createCameraMock("denied");"#,
+	);
+
+	assert!(!contains(&update, "ruvo/camera"));
+	assert!(!contains(&update, "ruvo/location"));
+	assert!(!contains(&update, "ruvo/notifications"));
+	assert_eq!(
+		update.package(true, true).unwrap().features,
+		NativeFeatures::default()
+	);
+}
+
 /// 素材の形式から、画像の処理の要否を決める。SVG は拡張子、ほかは中身で見分ける。
 #[test]
 fn asset_formats_select_decoders() {

@@ -10,7 +10,7 @@
 /** 共有する内容が正しく渡ることを、画面の文字で確かめる。 */
 import { Button, Text, View, state } from "ruvo";
 import { DeviceError } from "ruvo/device";
-import { createShareMock } from "ruvo/share-mock";
+import { createShareMock } from "ruvo/testing";
 
 const message = state("未共有");
 const share = createShareMock(({ text }) => { message.value = `渡した文字: ${text}`; });

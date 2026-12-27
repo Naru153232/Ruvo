@@ -1,6 +1,6 @@
-# 通知と確認の画面(showToast、confirmDialog、alertDialog)
+# 通知、警告、操作の一覧(showToast、Alert、ActionSheet)
 
-画面の外枠の中に `<FeedbackHost />` を一つ置くと、イベントの処理から呼び出せます。
+イベントの処理から呼び出して表示します。画面の外枠の中に `<FeedbackHost />` を一つ置いてください。OS の表示がないときと、`showToast` に使います。
 
 ```tsx
 import { Button, FeedbackHost, View, confirmDialog, showToast } from "ruvo";
@@ -22,7 +22,35 @@ export default function App() {
 }
 ```
 
-`alertDialog({ title, message })` は閉じるまで待ちます。通知も確認の画面も、順番に一つずつ表示します。`FeedbackHost` がない間は表示されず、`await` は待ち続けます。
+`alertDialog({ title, message })` は閉じるまで待ちます。通知も警告も、順番に一つずつ表示します。Ruvo が描くときは、`FeedbackHost` がない間は表示されず、`await` は待ち続けます。
+
+ボタンを自由に決めるときは `Alert`、操作の一覧には `ActionSheet` を使います。
+
+```tsx
+import { ActionSheet, Alert, promptDialog } from "ruvo";
+
+Alert.alert("保存しますか", "閉じると変更が消えます", [
+	{ text: "やめる", style: "cancel" },
+	{ text: "保存しない", style: "destructive", onPress: () => {} },
+	{ text: "保存", onPress: () => {} },
+]);
+
+const chosen = await ActionSheet.show({
+	title: "写真",
+	actions: [{ label: "共有" }, { label: "削除", destructive: true }],
+});
+const name = await promptDialog({ title: "名前", defaultValue: "無題" });
+```
+
+## OS の表示
+
+| 表示 | iOS | macOS | Android | Windows、Linux、Web |
+|---|---|---|---|---|
+| 警告、確認、入力 | `UIAlertController` | `NSAlert` | `AlertDialog` | Ruvo が描く |
+| `ActionSheet` | `UIAlertController`。iPad は吹き出し | `NSAlert` | Ruvo が描く(標準の部品がない) | Ruvo が描く |
+| `showToast` | Ruvo が描く | Ruvo が描く | Ruvo が描く | Ruvo が描く |
+
+どれも `native: false` を渡すと Ruvo が描きます。実機では未確認です。
 
 ## 指定
 
@@ -36,7 +64,25 @@ export default function App() {
 | `position` | `"top" \| "center" \| "bottom"` | `"bottom"` |
 | `style` | `Style` | なし |
 
-### `alertDialog(options)` と `confirmDialog(options)`
+### `Alert.alert(title, message, buttons, options)` と `Alert.prompt(…)`
+
+`buttons` は `{ text, onPress, style }` の配列です。`style` は `"default"`、`"cancel"`、`"destructive"` です。省略すると `OK` だけを出します。`options` は `cancelable`(既定値 `true`)、`onDismiss`、`native` です。`Alert.prompt` の `onPress` は、入力した文字を受け取ります。
+
+### `ActionSheet.show(options)`
+
+選んだ操作の番号を返します。選ばずに閉じると `null` です。
+
+| 名前 | 型 | 既定値 |
+|---|---|---|
+| `actions` | `{ label, onPress, destructive, disabled }[]` | 必須 |
+| `title`、`message` | `string` | なし |
+| `cancelLabel` | `string` | `キャンセル` |
+| `anchor` | `{ x, y }`。iPad で吹き出しが指す位置 | 画面の中央 |
+| `onCancel` | `() => void` | なし |
+
+### `alertDialog(options)`、`confirmDialog(options)`、`promptDialog(options)`
+
+`promptDialog` は入力した文字を返し、やめると `null` です。`defaultValue`、`placeholder`、`secure` も指定できます。
 
 | 名前 | 型 | 既定値 |
 |---|---|---|
@@ -49,4 +95,4 @@ export default function App() {
 
 ## React Native との違い
 
-`Alert` と `ToastAndroid` にあたります。どの OS でも Ruvo が描きます。`Alert` の3つ以上のボタンはありません。`Dialog` を使ってください。
+`Alert`、`ActionSheetIOS`、`ToastAndroid` にあたります。`Alert.prompt` は iOS 以外でも使えます。Android では、ボタンが 4 つ以上の `Alert` は一覧になります。

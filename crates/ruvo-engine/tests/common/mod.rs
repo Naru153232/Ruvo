@@ -48,6 +48,10 @@ pub struct Record {
 	pub bounces: bool,
 	/// OS のガラスを表示できるホストとして動くか。
 	pub glass: bool,
+	/// 最後に渡された、重ねる表示。
+	pub overlays: Vec<Overlay>,
+	/// 重ねる表示が渡された回数。
+	pub overlay_updates: usize,
 }
 
 /// 頼まれたことを記録するだけのホスト。
@@ -115,6 +119,13 @@ impl Platform for TestPlatform {
 	/// OS のガラスを表示できるかは、テストが決める。
 	fn supports_glass(&self) -> bool {
 		self.0.borrow().glass
+	}
+	/// 重ねる表示を記録する。
+	fn set_overlays(&mut self, overlays: &[Overlay]) {
+		let mut record = self.0.borrow_mut();
+
+		record.overlays = overlays.to_vec();
+		record.overlay_updates += 1;
 	}
 	/// 架空の座標を返すテスト用ホスト。
 	fn supports_location(&self) -> bool {

@@ -9,7 +9,7 @@
 ```tsx
 /** 架空の測定値で緯度と経度の表示を確認する。 */
 import { Button, Text, View, state } from "ruvo";
-import { createLocationMock } from "ruvo/location-mock";
+import { createLocationMock } from "ruvo/testing";
 
 const location = createLocationMock({
 	latitude: 12.346, longitude: -45.676, accuracy: 20, timestamp: 1234567,

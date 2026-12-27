@@ -19,6 +19,7 @@ mod keystore;
 mod sdk;
 mod tool;
 mod version;
+mod widget_classes;
 mod widgets;
 
 pub use abi::Abi;
@@ -27,6 +28,7 @@ pub use bundle::BundleSigning;
 pub use code::AppCode;
 pub use error::PackageError;
 pub use sdk::AndroidSdk;
+pub use widget_classes::add_dex;
 pub use widgets::{Widget, WidgetSize, widget_receivers, widget_resources};
 
 /// アプリの識別子。
@@ -46,9 +48,6 @@ pub const DEV_CONFIG_PATH: &str = "files/ruvo-dev.json";
 
 /// 動作する最も古い Android の API レベル。
 pub const MIN_SDK: u32 = 26;
-
-/// 1つのアプリに入れられるウィジェットの数。`WidgetProvider.java` の受け口の数と合わせる。
-pub const MAX_WIDGETS: usize = 8;
 
 /// 共有ライブラリの整列の単位。Android 15 以降には 16 KB ページの端末がある。
 pub const PAGE_SIZE: u64 = 16 * 1024;

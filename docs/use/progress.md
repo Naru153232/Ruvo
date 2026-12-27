@@ -23,7 +23,7 @@ import { Progress, Spinner } from "ruvo";
 
 ### `color`
 
-棒(`Spinner` は点)の色。
+棒(`Spinner` は回る輪)の色。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
@@ -52,6 +52,14 @@ import { Progress, Spinner } from "ruvo";
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `number` | `1` | すべて |
+
+### `native`
+
+`false` で、OS の部品があっても Ruvo が描きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | すべて |
 
 ### `progress`
 
@@ -84,6 +92,15 @@ import { Progress, Spinner } from "ruvo";
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `number` | なし | すべて |
+
+## OS の部品
+
+| 部品 | iOS | macOS | Android | Windows、Linux、Web |
+|---|---|---|---|---|
+| `Progress` | `UIProgressView` | `NSProgressIndicator` | `ProgressBar` | Ruvo が描く |
+| `Spinner` | `UIActivityIndicatorView` | `NSProgressIndicator` | Ruvo が描く | Ruvo が描く |
+
+色を指定して OS の部品がその色に対応しないときと、`native={false}` のときは、Ruvo が描きます。実機では未確認です。
 
 ## React Native との違い
 

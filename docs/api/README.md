@@ -67,7 +67,14 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `Checkbox` / `Radio` / `Switch` | `checked` を表示し、押されると `onChange(次の値)` を呼ぶ。子は印の右に置く。[使い方](../use/toggles.md) |
 | `Progress` | `value` を `max`(省略時は 1)に対する割合の棒で示す。[使い方](../use/progress.md) |
 | `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
-| `ContextMenu` | 右クリックか長押しでメニューを開く。[使い方](../use/context-menu.md) |
+| `ContextMenu` / `MenuButton` | 右クリックか長押し、またはボタンでメニューを開く。[使い方](../use/context-menu.md) |
+| `Alert` / `ActionSheet` | OS の警告と操作の一覧。[使い方](../use/feedback.md) |
+| `BottomSheet` | 下から出る、指で引ける面。[使い方](../use/bottom-sheet.md) |
+| `SwipeActions` | 行を横へ引くと出る操作。[使い方](../use/swipe-actions.md) |
+| `Popover` / `Tooltip` | 要素のそばに出す面と説明。[使い方](../use/popover.md) |
+| `Pager` | 横に払ってめくるページ。[使い方](../use/pager.md) |
+| `SegmentedControl` / `Stepper` / `PageControl` | 短い候補、数の増減、今のページ。[使い方](../use/segmented-control.md) |
+| `Avatar` / `Badge` / `Chip` / `Card` / `Accordion` / `FloatingButton` / `SearchBar` | 小さな表示と操作の部品。[使い方](../use/display.md) |
 | `onGestureStart` など | 拡大と回転、ペンの筆圧と傾き。[使い方](../use/gestures.md) |
 | `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
@@ -160,11 +167,11 @@ function play(): void {
 
 [音声の再生](../use/audio.md) では `Audio.load()` で、同梱した音声と https の音声を再生します。[動画の再生](../use/video.md) では `ruvo/video` の `Video` 部品で、動画を要素の位置に表示します。
 
-[ウィジェット](../use/widgets.md) に `Widgets`、[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
+[ウィジェット](../use/widgets.md) に `Widget` と `Widgets`、[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
 
 [撮影とプレビュー](camera.md) では `ruvo/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
 
-[ローカル通知](notifications.md) は `ruvo/notifications` で使えます。許可を確認する操作と一件の投稿を分け、`ruvo/notification-mock` で設定を変えずに試せます。
+[ローカル通知](notifications.md) は `ruvo/notifications` で使えます。許可を確認する操作と一件の投稿を分け、`ruvo/testing` で設定を変えずに試せます。
 
 ## イベント
 

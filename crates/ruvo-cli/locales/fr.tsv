@@ -61,7 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links nécessite un appId propre à l’application
 platforms must list at least one target without duplicates	platforms doit indiquer au moins une cible, sans doublon
 platforms in {} does not include {}	platforms dans {} n’inclut pas {}
-At most {} widgets are allowed	Au maximum {} widgets sont autorisés
+Write name, title and size of <Widget> as plain strings. They are registered with the OS at build time	Écrivez name, title et size de <Widget> sous forme de chaînes fixes. Ils sont enregistrés auprès du système lors de la compilation
+<Widget> needs both name and title	<Widget> nécessite à la fois name et title
+size of <Widget> must be small, medium or large	size de <Widget> doit être small, medium ou large
+Write <Widget> at the top level, outside View and other elements	Écrivez <Widget> au niveau supérieur, en dehors de View et des autres éléments
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name de widgets doit comporter au plus 40 lettres minuscules, chiffres ou traits d’union, et commencer par une minuscule
 Duplicate widgets name: {}	name de widgets en double : {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title de widgets doit comporter de 1 à 60 caractères, sans espaces aux extrémités ni caractères de contrôle

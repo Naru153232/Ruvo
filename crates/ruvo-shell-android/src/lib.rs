@@ -10,6 +10,7 @@
 mod bridge;
 #[cfg(feature = "development")]
 pub mod config;
+pub mod control;
 pub mod host;
 pub mod keys;
 pub mod motion;

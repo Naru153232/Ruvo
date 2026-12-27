@@ -54,6 +54,13 @@ export type {
 	SwitchProps,
 	ToggleProps,
 } from "ruvo/controls";
+export { PageControl, SegmentedControl, Stepper } from "ruvo/choice-controls";
+export type {
+	PageControlProps,
+	Segment,
+	SegmentedControlProps,
+	StepperProps,
+} from "ruvo/choice-controls";
 export { Pressable } from "ruvo/pressable";
 export type { PressableProps, PressableState } from "ruvo/pressable";
 export { PanResponder } from "ruvo/pan-responder";
@@ -62,10 +69,22 @@ export type {
 	PanResponderGestureState,
 	PanResponderInstance,
 } from "ruvo/pan-responder";
-export { ContextMenu } from "ruvo/context-menu";
-export type { ContextMenuItem, ContextMenuProps } from "ruvo/context-menu";
+export { ContextMenu, MenuButton } from "ruvo/context-menu";
+export type { ContextMenuItem, ContextMenuProps, MenuButtonProps } from "ruvo/context-menu";
 export { Dialog, Drawer, Modal, Sheet } from "ruvo/overlay";
 export type { DrawerProps, ModalProps } from "ruvo/overlay";
+export { BottomSheet } from "ruvo/bottom-sheet";
+export type { BottomSheetProps, SheetDetent } from "ruvo/bottom-sheet";
+export { SwipeActions } from "ruvo/swipe-actions";
+export type { SwipeAction, SwipeActionsProps } from "ruvo/swipe-actions";
+export { Popover, Tooltip } from "ruvo/popover";
+export type { PopoverProps, TooltipProps } from "ruvo/popover";
+export { Pager } from "ruvo/pager";
+export type { PagerProps } from "ruvo/pager";
+export { Accordion, Avatar, Badge, Card, Chip, FloatingButton, SearchBar } from "ruvo/display";
+export type {
+	AccordionProps, AvatarProps, BadgeProps, ChipProps, FloatingButtonProps, SearchBarProps,
+} from "ruvo/display";
 export { DatePicker, Select, Tabs, TimePicker } from "ruvo/picker";
 export type {
 	DatePickerProps,
@@ -105,8 +124,13 @@ export { createResource, lazy } from "ruvo/suspense";
 export type { LazyComponent, ResourceCache } from "ruvo/suspense";
 export { persisted } from "ruvo/persisted";
 export type { Persisted } from "ruvo/persisted";
-export { alertDialog, confirmDialog, FeedbackHost, showToast } from "ruvo/feedback";
-export type { AlertOptions, ConfirmOptions, ToastOptions } from "ruvo/feedback";
+export {
+	ActionSheet, Alert, alertDialog, confirmDialog, FeedbackHost, promptDialog, showToast,
+} from "ruvo/feedback";
+export type {
+	ActionSheetAction, ActionSheetOptions, AlertButton, AlertButtonOptions, AlertOptions,
+	ConfirmOptions, PromptOptions, ToastOptions,
+} from "ruvo/feedback";
 export { Linking } from "ruvo/linking";
 export { openDatabase } from "ruvo/database";
 export type { Database, Query, Row as DatabaseRow, Table } from "ruvo/database";

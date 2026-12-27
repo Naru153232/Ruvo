@@ -10,7 +10,7 @@
 /** 架空の値を保存し、値そのものは表示しない。 */
 import { Button, Text, View, state } from "ruvo";
 import { DeviceError } from "ruvo/device";
-import { createSecretMock } from "ruvo/secret-mock";
+import { createSecretMock } from "ruvo/testing";
 
 const secrets = createSecretMock();
 

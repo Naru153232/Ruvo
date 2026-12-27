@@ -20,4 +20,4 @@ await Clipboard.writeText("こんにちは");
 
 - iOS、macOS、Android、対応するブラウザが対象です。OS やブラウザが許可を求め、断られると `denied` になることがあります。
 - 読んだ内容は信頼せず、ログに残さないでください。
-- 試験には `ruvo/clipboard-mock` の `createClipboardMock` を使います。
+- 試験には `ruvo/testing` の `createClipboardMock` を使います。

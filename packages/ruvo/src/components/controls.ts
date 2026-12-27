@@ -1,5 +1,7 @@
 // 仕様書12章のフォームと進行状況の部品。状態はアプリが持ち、部品は表示と通知だけをする。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
+import { nativeControl } from "ruvo/native-control";
+import type { ControlEvent, NativeChoice } from "ruvo/native-control";
 import { styleText } from "ruvo/props";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
@@ -18,7 +20,7 @@ type ViewProps = ElementProps["view"];
 type Checked = { checked: boolean; value?: never } | { value: boolean; checked?: never };
 
 /** 押したときの通知は `onChange` だけなので、`onPress` と `onClick` は指定できない。 */
-export type ToggleProps = Omit<ViewProps, "onPress" | "onClick"> & Checked & {
+export type ToggleProps = Omit<ViewProps, "onPress" | "onClick"> & Checked & NativeChoice & {
 	/** 利用者が押したときに、次の状態を受け取る。 */
 	onChange?: (checked: boolean) => void;
 	/** `onChange` と同じ。React Native の名前。 */
@@ -44,7 +46,7 @@ export type IconProps = Omit<ElementProps["image"], "alt" | "size"> & {
 };
 
 /** 数値の範囲と候補の一覧の、どちらの指定でも使う props。 */
-type SliderCommon<T> = ViewProps & {
+type SliderCommon<T> = ViewProps & NativeChoice & {
 	value: T;
 	onChange?: (value: T) => void;
 	/** `onChange` と同じ。 */
@@ -85,7 +87,7 @@ export type SliderValuesProps<T extends string | number = string> = SliderCommon
 	step?: never;
 };
 
-export type ProgressProps = ViewProps & {
+export type ProgressProps = ViewProps & NativeChoice & {
 	/** 0 から `max` の値。 */
 	value?: number;
 	max?: number;
@@ -99,10 +101,10 @@ export type ProgressProps = ViewProps & {
 	trackColor?: string;
 };
 
-export type SpinnerProps = Omit<ViewProps, "size"> & {
+export type SpinnerProps = Omit<ViewProps, "size"> & NativeChoice & {
 	/** `"small"` は 24px(省略時)、`"large"` は 36px。数値は px。 */
 	size?: "small" | "large" | number;
-	/** 回る点の色。 */
+	/** 回る線の色。省略すると、OS の標準の色か、周りの文字の色。 */
 	color?: string;
 	/** `false` で止める。 */
 	animating?: boolean;
@@ -154,11 +156,32 @@ function toggle(role: "checkbox" | "radio" | "switch", props: SwitchProps): VNod
 		color,
 		trackColor,
 		thumbColor,
+		native,
 		children,
 		...rest
 	} = props;
 	const checked = given ?? value ?? false;
-	const markStyle: Record<string, string> = {};
+	const toggled = (): void => {
+		// 選択中のラジオボタンは、押しても解除しない。
+		if (role === "radio" && checked) {
+			return;
+		}
+
+		onChange?.(!checked);
+		onValueChange?.(!checked);
+	};
+	const system = nativeControl(native, role, {
+		value: checked ? 1 : 0,
+		disabled: rest.disabled === true,
+		tint: role === "switch" ? (trackColor?.true ?? color) : color,
+		track: trackColor?.false,
+		thumb: thumbColor,
+	}, (event: ControlEvent) => {
+		if (event.value !== undefined && (event.value >= 0.5) !== checked) {
+			toggled();
+		}
+	});
+	const markStyle: Record<string, string> = { ...system?.size };
 	const knobStyle: Record<string, string> = {};
 
 	if (role === "switch") {
@@ -176,15 +199,20 @@ function toggle(role: "checkbox" | "radio" | "switch", props: SwitchProps): VNod
 
 		if (role === "checkbox") {
 			markStyle["background-color"] = color;
+		} else {
+			knobStyle["background-color"] = color;
 		}
 	}
 
 	// 印の中の要素は、チェックの形やスイッチのつまみになる。
 	const knob = view(`ruvo-${role}-knob`, { style: merge(knobStyle, undefined) });
+	// 入れると前の余りが伸びて、つまみを反対の端へ滑らせる。文字の向きが逆でも同じに動く。
+	const space = role === "switch" ? view("ruvo-switch-space", {}) : null;
 	const mark = view(`ruvo-${role}-mark`, {
 		"aria-hidden": true,
+		...system?.props,
 		style: merge(markStyle, undefined),
-		children: knob,
+		children: [space, knob],
 	});
 	const name = checked ? `ruvo-${role} ruvo-checked` : `ruvo-${role}`;
 
@@ -194,15 +222,7 @@ function toggle(role: "checkbox" | "radio" | "switch", props: SwitchProps): VNod
 	return view(name, {
 		...state,
 		...rest,
-		onPress: () => {
-			// 選択中のラジオボタンは、押しても解除しない。
-			if (role === "radio" && checked) {
-				return;
-			}
-
-			onChange?.(!checked);
-			onValueChange?.(!checked);
-		},
+		onPress: toggled,
 		children: [mark, children],
 	});
 }
@@ -218,7 +238,9 @@ export const Switch: Component<SwitchProps> = (props) => toggle("switch", props)
 
 /** 全体のうち終わった割合を棒で示す。 */
 export const Progress: Component<ProgressProps> = (props) => {
-	const { value, max = 1, progress, indeterminate, color, trackColor, style, ...rest } = props;
+	const {
+		value, max = 1, progress, indeterminate, color, trackColor, native, style, ...rest
+	} = props;
 	const limit = Number.isFinite(max) && max > 0 ? max : 1;
 	const given = value ?? (progress ?? 0) * limit;
 	const now = Number.isFinite(given) ? Math.min(Math.max(given, 0), limit) : 0;
@@ -228,6 +250,20 @@ export const Progress: Component<ProgressProps> = (props) => {
 		bar["background-color"] = color;
 	}
 
+	const system = nativeControl(native, "progress", {
+		value: indeterminate ? undefined : now / limit,
+		tint: color,
+		track: trackColor,
+	});
+	const own: Record<string, string> = { ...system?.size };
+
+	if (trackColor !== undefined) {
+		own["background-color"] = trackColor;
+	}
+
+	// OS の部品が動くので、Ruvo の棒は動かさず、描き直しを続けない。
+	const moves = system ? "ruvo-progress-still" : "ruvo-progress-indeterminate";
+
 	return view("ruvo-progress", {
 		role: "progressbar",
 		// 割合が分からない間は、値を伝えない。
@@ -235,26 +271,43 @@ export const Progress: Component<ProgressProps> = (props) => {
 			? {}
 			: { "aria-valuemin": 0, "aria-valuemax": limit, "aria-valuenow": now }),
 		...rest,
-		style: merge(trackColor === undefined ? {} : { "background-color": trackColor }, style),
+		...system?.props,
+		style: merge(own, style),
 		children: view(
-			indeterminate ? "ruvo-progress-bar ruvo-progress-indeterminate" : "ruvo-progress-bar",
+			indeterminate ? `ruvo-progress-bar ${moves}` : "ruvo-progress-bar",
 			{ style: merge(bar, undefined) },
 		),
 	});
 };
 
+/** 上から始まる、4分の3周の線と、その下の薄い輪。 */
+function ring(length: number, color = "currentColor"): string {
+	const middle = length / 2;
+	const lineWidth = Math.max(length / 10, 1.5);
+	const radius = Math.max(middle - lineWidth / 2, 0);
+	const start = middle - radius;
+
+	return JSON.stringify([
+		{ type: "circle", x: middle, y: middle, radius, stroke: color, lineWidth, opacity: 0.18 },
+		{
+			type: "path",
+			d: `M${middle} ${start}A${radius} ${radius} 0 1 1 ${start} ${middle}`,
+			stroke: color,
+			lineWidth,
+			cap: "round",
+		},
+	]);
+}
+
 /** 終わりの分からない処理中を示す。`aria-label` で内容を伝える。 */
 export const Spinner: Component<SpinnerProps> = (props) => {
-	const { size, color, animating = true, hidesWhenStopped = true, style, ...rest } = props;
-	const box: Record<string, string> = {};
-
-	if (size !== undefined && size !== "small") {
-		const length = size === "large" ? 36 : size;
-
-		box.width = `${length}px`;
-		box.height = `${length}px`;
-		box["border-radius"] = `${length / 2}px`;
-	}
+	const {
+		size = "small", color, animating = true, hidesWhenStopped = true, native, style, ...rest
+	} = props;
+	const length = size === "small" ? 24 : size === "large" ? 36 : Math.max(size, 0);
+	const box: Record<string, string> = { width: `${length}px`, height: `${length}px` };
+	// 止めたまま見せるときは、OS の部品では形がそろわない。
+	const system = animating ? nativeControl(native, "spinner", { tint: color }) : undefined;
 
 	if (!animating) {
 		box.animation = "none";
@@ -264,13 +317,16 @@ export const Spinner: Component<SpinnerProps> = (props) => {
 		}
 	}
 
-	return view("ruvo-spinner", {
+	return view(system ? "ruvo-spinner ruvo-spinner-still" : "ruvo-spinner", {
 		role: "progressbar",
 		"aria-hidden": !animating && hidesWhenStopped ? true : undefined,
 		...rest,
+		...system?.props,
 		style: merge(box, style),
-		children: view("ruvo-spinner-dot", {
-			style: color === undefined ? undefined : { "background-color": color },
+		children: jsx("canvas", {
+			class: "ruvo-spinner-ring",
+			style: { width: `${length}px`, height: `${length}px` },
+			commands: ring(length, color),
 		}),
 	});
 };
@@ -418,6 +474,7 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 		minimumTrackTintColor,
 		maximumTrackTintColor,
 		thumbTintColor,
+		native,
 		disabled,
 		onPointerDown,
 		onPointerMove,
@@ -538,6 +595,28 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 		thumbStyle["border-color"] = thumbTintColor;
 	}
 
+	/** OS のスライダーの操作。値は棒の中の割合で届く。 */
+	const move = (event: ControlEvent): void => {
+		if (event.phase === "start") {
+			latest.current = now;
+			onSlidingStart?.(now);
+		} else if (event.phase === "end") {
+			onSlidingComplete?.(latest.current);
+		} else if (event.value !== undefined) {
+			change(at(Math.round(steps(event.value * span))));
+		}
+	};
+
+	// 選べる範囲の指定と右からの向きは OS のスライダーにないので、Ruvo が描く。
+	const plain = !inverted && lowerLimit === undefined && upperLimit === undefined;
+	const system = nativeControl(plain ? native : false, "slider", {
+		value: percent / 100,
+		disabled: disabled === true,
+		tint: minimumTrackTintColor,
+		track: maximumTrackTintColor,
+		thumb: thumbTintColor,
+	}, move);
+
 	const fill = view("ruvo-slider-fill", { style: filled });
 	const track = view("ruvo-slider-track", {
 		style: maximumTrackTintColor === undefined
@@ -554,6 +633,8 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 		"aria-valuenow": now,
 		disabled,
 		...rest,
+		...system?.props,
+		style: merge(system?.size ?? {}, rest.style),
 		onPointerDown: (event: PointerEvent) => {
 			onPointerDown?.(event);
 

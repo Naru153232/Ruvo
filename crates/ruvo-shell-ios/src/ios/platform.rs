@@ -57,6 +57,10 @@ pub struct Requests {
 	pub impact: Option<ruvo_platform::Impact>,
 	/// 描画面の上に重ねる表示。
 	pub overlays: Option<OverlayList>,
+	/// 開く警告、操作の一覧、メニュー。続けて届くので、すべて残す。
+	pub dialogs: Vec<ruvo_platform::DialogRequest>,
+	/// 答えを待たずに閉じる表示の番号。
+	pub closed_dialogs: Vec<u32>,
 	/// `Some(None)` は取り消し。
 	pub wake: Option<Option<Time>>,
 	/// `Some(None)` は、表示した文字の選択の終わり。
@@ -387,6 +391,29 @@ impl Platform for IosPlatform {
 		self.media.control(id, command);
 	}
 
+	/// OS の警告、操作の一覧、メニューのうち、使える種類を返す。
+	fn dialog_support(&self) -> ruvo_platform::DialogSupport {
+		super::dialog::supported()
+	}
+
+	/// 表示を開く依頼を、Engine の処理が終わるまで預かる。
+	fn open_dialog(&mut self, request: ruvo_platform::DialogRequest) {
+		self.requests.borrow_mut().dialogs.push(request);
+	}
+
+	/// 開いた表示を閉じる。まだ預かっているだけなら、依頼を捨てる。
+	fn close_dialog(&mut self, id: u32) {
+		let mut requests = self.requests.borrow_mut();
+
+		requests.dialogs.retain(|request| request.id != id);
+		requests.closed_dialogs.push(id);
+	}
+
+	/// UIKit の部品で見せられる種類を返す。
+	fn controls(&self) -> Vec<ruvo_platform::ControlSupport> {
+		objc2::MainThreadMarker::new().map_or_else(Vec::new, super::control::supported)
+	}
+
 	/// iOS 26 以降は、OS のガラス (UIGlassEffect) を使える。
 	fn supports_glass(&self) -> bool {
 		objc2::runtime::AnyClass::get(c"UIGlassEffect").is_some()
@@ -405,6 +432,7 @@ impl Platform for IosPlatform {
 					#[cfg(not(feature = "video"))]
 					ruvo_platform::OverlayContent::Video { .. } => return None,
 					ruvo_platform::OverlayContent::Native { .. }
+					| ruvo_platform::OverlayContent::Control(_)
 					| ruvo_platform::OverlayContent::Glass { .. } => None,
 				};
 

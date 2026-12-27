@@ -50,6 +50,7 @@ mod trace;
 mod types;
 mod ui;
 mod update;
+mod widgets;
 
 use css_import::Wrap;
 use update::State;
@@ -67,6 +68,7 @@ pub use ruvo_protocol::{Asset, Module, Style};
 pub use sdk::SDK_SOURCES;
 pub use types::*;
 pub use ui::{UiCounts, UiReport};
+pub use widgets::WidgetDefinition;
 
 pub struct Compiler {
 	root: PathBuf,
@@ -185,6 +187,7 @@ impl Compiler {
 			styles: state.styles.clone(),
 			assets: state.assets.iter().map(|asset| (**asset).clone()).collect(),
 			removed: Vec::new(),
+			widgets: state.widgets.clone(),
 		})
 	}
 
@@ -320,6 +323,8 @@ impl Compiler {
 		if let Some(counts) = script.ui {
 			walk.state.ui.insert(id.to_string(), counts);
 		}
+
+		walk.state.widgets.extend_from_slice(&script.widgets);
 
 		walk.state.modules.push(Module {
 			id: id.to_string(),

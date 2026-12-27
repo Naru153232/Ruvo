@@ -37,9 +37,9 @@ SDK は import をたどって必要なモジュールを初回に変換しま�
 
 `ruvo/device` の名前付き import は型の消去後に実装単位に分けます。`Platform` の参照だけでは触覚を同梱しません。名前空間や再公開では安全のため全体を残します。[機能を選ぶ仕組み](decisions/features.md) と [変換テスト](../crates/ruvo-compiler/tests/features.rs) を参照してください。
 
-[撮影](api/camera.md) の `Camera` を名前付きで import すると、`nativeFeatures.camera` が有効になります。Android、iOS、macOS が撮影用のネイティブ実装を同梱します。`ruvo/camera-mock` や型だけの利用では無効です。`ruvo/device` の名前空間や再公開から間接的に使う場合は、撮影を含めた実装が対象になります。
+[撮影](api/camera.md) の `Camera` を名前付きで import すると、`nativeFeatures.camera` が有効になります。Android、iOS、macOS が撮影用のネイティブ実装を同梱します。`ruvo/testing` や型だけの利用では無効です。`ruvo/device` の名前空間や再公開から間接的に使う場合は、撮影を含めた実装が対象になります。
 
-[ローカル通知](api/notifications.md) は `ruvo/notifications` を専用の入口にしています。`ruvo/device` の全体、型、テスト用の `ruvo/notification-mock` を読み込んでも、通知を使わない配布用アプリに権限は加わりません。
+[ローカル通知](api/notifications.md) は `ruvo/notifications` を専用の入口にしています。`ruvo/device` の全体、型、テスト用の `ruvo/testing` を読み込んでも、通知を使わない配布用アプリに権限は加わりません。
 
 スクリプトは変換結果が変わったものだけを送信します。依存元の再評価を決めるのは受信側です。CSS の順序や中身が変わるとスタイル一覧を送り直し、削除は ID で通知します。アセットは変更したデータだけを送ります。
 

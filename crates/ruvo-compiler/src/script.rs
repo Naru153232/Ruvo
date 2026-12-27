@@ -25,6 +25,8 @@ pub(crate) struct Import {
 
 pub(crate) struct Script {
 	pub ui: Option<crate::UiCounts>,
+	/// `<Widget>` の定義。
+	pub widgets: Vec<crate::WidgetDefinition>,
 	pub code: String,
 	pub map: Option<String>,
 	/// 静的な依存、遅延評価する依存の順。CSS も含む。
@@ -101,6 +103,13 @@ pub(crate) fn compile_as(
 	let ui = source_type
 		.is_jsx()
 		.then(|| crate::ui::count(&program, &scoping));
+	let widgets = crate::widgets::find(&program, &scoping);
+
+	if !widgets.errors.is_empty() {
+		return Err((widgets.errors.into_iter())
+			.map(|(offset, message)| at(offset, message.to_string()))
+			.collect());
+	}
 
 	// 変換の前に、宣言のない `require` の位置を調べておく。変換は名前の解決結果を消費する。
 	let required = crate::commonjs::find(&program, &scoping);
@@ -159,6 +168,7 @@ pub(crate) fn compile_as(
 
 	Ok(Script {
 		ui,
+		widgets: widgets.widgets,
 		code: prelude + &code,
 		map: generated.map.map(|map| map.to_json_string()),
 		imports,

@@ -64,6 +64,8 @@ pub struct Ivars {
 	pub selection: Selection,
 	/// 描画面の上に重ねた表示。
 	pub overlays: RefCell<super::overlay::OverlayViews>,
+	/// 開いている警告、操作の一覧、メニュー。
+	pub(super) dialog: RefCell<Option<super::dialog::Open>>,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
 	pub applied_screen: Cell<ScreenOptions>,
@@ -251,6 +253,28 @@ define_class!(
 			self.hovered(hover);
 		}
 
+		/// 重ねた OS の部品の値が変わった。
+		// SAFETY: 登録した UIControl の操作に合わせた引数一個のセレクター。メインスレッドの
+		// 呼び出し中だけ借りる。
+		#[unsafe(method(ruvoControlChanged:))]
+		fn control_changed(&self, sender: &AnyObject) {
+			self.control_moved(sender, super::control::Moment::Changed);
+		}
+
+		/// 重ねたスライダーに触れた。
+		// SAFETY: ruvoControlChanged: と同じ。
+		#[unsafe(method(ruvoControlBegan:))]
+		fn control_began(&self, sender: &AnyObject) {
+			self.control_moved(sender, super::control::Moment::Began);
+		}
+
+		/// 重ねたスライダーから指を離した。
+		// SAFETY: ruvoControlChanged: と同じ。
+		#[unsafe(method(ruvoControlEnded:))]
+		fn control_ended(&self, sender: &AnyObject) {
+			self.control_moved(sender, super::control::Moment::Ended);
+		}
+
 		/// キーボードが現れる、消える、大きさを変える。
 		#[unsafe(method(keyboardWillChangeFrame:))]
 		fn keyboard_changed(&self, notification: &NSNotification) {
@@ -362,6 +386,7 @@ impl RootController {
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
 			overlays: RefCell::default(),
+			dialog: RefCell::new(None),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),

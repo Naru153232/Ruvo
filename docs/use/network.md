@@ -10,7 +10,7 @@
 /** 架空の応答で、通信の成功と失敗の表示を確かめる。 */
 import { Button, Text, View, state } from "ruvo";
 import { DeviceError } from "ruvo/device";
-import { createNetworkMock } from "ruvo/network-mock";
+import { createNetworkMock } from "ruvo/testing";
 
 const network = createNetworkMock(({ url }) =>
 	url.endsWith("/greeting") ? { body: '{"text":"こんにちは"}' } : "timeout");

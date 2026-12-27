@@ -156,6 +156,20 @@ pub trait Services {
 	#[cfg(feature = "native")]
 	fn set_native_views(&self, _json: &str) {}
 
+	/// OS の部品の標準の大きさを、JSON の数の並びで返す。
+	fn control_sizes(&self) -> Option<String> {
+		None
+	}
+
+	/// OS の部品の一覧を置き換える。
+	fn set_controls(&self, _json: &str) {}
+
+	/// 警告かメニューを開く。
+	fn open_dialog(&self, _json: &str) {}
+
+	/// 開いた警告かメニューを閉じる。
+	fn close_dialog(&self, _id: u32) {}
+
 	/// 端末にウィジェットを置けるかを調べる。
 	#[cfg(feature = "widgets")]
 	fn supports_widgets(&self) -> bool {

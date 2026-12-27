@@ -1,11 +1,14 @@
-// ruvo/feedback。短い通知と確認の画面を、イベントの処理から呼び出して表示する。
-// 表示する場所として、画面の root に `<FeedbackHost />` を一つ置く。
+// ruvo/feedback。短い通知、確認の画面、操作の一覧を、イベントの処理から呼び出して表示する。
+// OS の警告や一覧がある環境ではそれを開く。ないときと短い通知のために、画面の root に
+// `<FeedbackHost />` を一つ置く。
 import { jsx } from "ruvo/jsx-runtime";
 import { builtinLabel } from "ruvo/locale";
 import { untracked } from "ruvo/reactive";
 import type { Component, Style, VNode } from "ruvo/jsx-runtime";
-import { Dialog } from "ruvo/overlay";
-import { state, useEffect } from "ruvo/state";
+import { hasDialog, openDialog } from "ruvo/native-dialog";
+import type { DialogAnswer, DialogButton, DialogInput } from "ruvo/native-dialog";
+import { Dialog, Sheet } from "ruvo/overlay";
+import { state, useEffect, useState } from "ruvo/state";
 
 export type ToastOptions = {
 	/** 表示する時間(ミリ秒)。省略すると 3000。 */
@@ -25,6 +28,8 @@ export type AlertOptions = {
 	cancelable?: boolean;
 	/** 進むボタンを、元に戻せない操作の色にする。 */
 	destructive?: boolean;
+	/** `false` で、OS の表示があっても Ruvo が描く。 */
+	native?: boolean;
 };
 
 export type ConfirmOptions = AlertOptions & {
@@ -32,11 +37,71 @@ export type ConfirmOptions = AlertOptions & {
 	cancelLabel?: string;
 };
 
+export type PromptOptions = ConfirmOptions & {
+	/** 入力欄に最初から入れる文字。 */
+	defaultValue?: string;
+	placeholder?: string;
+	/** 入力した文字を隠す。 */
+	secure?: boolean;
+};
+
+export type AlertButton = {
+	/** 文字。省略すると `OK`。 */
+	text?: string;
+	/** 押したときに呼ぶ。`Alert.prompt` では、入力した文字を受け取る。 */
+	onPress?: (value?: string) => void;
+	/** `cancel` はやめるボタン、`destructive` は元に戻せない操作の見た目になる。 */
+	style?: "default" | "cancel" | "destructive";
+};
+
+export type AlertButtonOptions = {
+	/** 外側を押すか戻る操作で閉じられるか。省略すると `true`。 */
+	cancelable?: boolean;
+	/** ボタンを押さずに閉じたときに呼ぶ。 */
+	onDismiss?: () => void;
+	native?: boolean;
+};
+
+export type ActionSheetAction = {
+	label: string;
+	onPress?: () => void;
+	/** 削除など、元に戻せない操作。赤い文字で表示する。 */
+	destructive?: boolean;
+	disabled?: boolean;
+};
+
+export type ActionSheetOptions = {
+	title?: string;
+	message?: string;
+	actions: readonly ActionSheetAction[];
+	/** やめるボタンの文字。省略すると `キャンセル`。 */
+	cancelLabel?: string;
+	/** iPad と macOS で、一覧が指す位置。押したイベントの `x` と `y` を渡す。 */
+	anchor?: { x: number; y: number };
+	/** 選ばずに閉じたときに呼ぶ。 */
+	onCancel?: () => void;
+	native?: boolean;
+};
+
 type Toast = ToastOptions & { id: number; message: string; duration: number };
-type Question = ConfirmOptions & { id: number; cancel: boolean; answer(ok: boolean): void };
+
+type Question = {
+	id: number;
+	kind: "alert" | "sheet";
+	title?: string;
+	message?: string;
+	buttons: readonly DialogButton[];
+	cancelable: boolean;
+	input?: DialogInput;
+	at?: readonly [number, number];
+	native: boolean;
+	answer(answer: DialogAnswer): void;
+};
 
 const toasts = state<readonly Toast[]>([]);
 const questions = state<readonly Question[]>([]);
+/** OS の表示を待つ依頼。先頭の一件だけを開いている。 */
+const waiting: Question[] = [];
 let nextId = 1;
 
 /** 短い通知を出す。順番に一つずつ表示する。返す関数を呼ぶと、時間の前に消す。 */
@@ -53,24 +118,193 @@ function removeToast(id: number): void {
 	toasts.value = toasts.value.filter((item) => item.id !== id);
 }
 
-/** 確認の画面を順番待ちに加える。 */
-function ask(options: ConfirmOptions, cancel: boolean): Promise<boolean> {
-	return new Promise((answer) => {
-		untracked(() => {
-			questions.value = [...questions.value, { ...options, id: nextId++, cancel, answer }];
-		});
+/** 待っている依頼の先頭を、OS の表示で開く。閉じたら次に進む。 */
+function openNext(): void {
+	const question = waiting[0];
+
+	if (!question) {
+		return;
+	}
+
+	const { kind, title, message, buttons, cancelable, input, at } = question;
+
+	openDialog({ kind, title, message, buttons, cancelable, input, at }, (answer) => {
+		waiting.shift();
+
+		try {
+			question.answer(answer);
+		} finally {
+			openNext();
+		}
 	});
+}
+
+/** 確認の画面か操作の一覧を順番待ちに加える。OS の表示があれば、それを使う。 */
+function ask(question: Omit<Question, "id" | "native"> & { native?: boolean }): void {
+	const native = question.native !== false && hasDialog(question.kind);
+	const item = { ...question, id: nextId++, native };
+
+	if (!native) {
+		untracked(() => { questions.value = [...questions.value, item]; });
+		return;
+	}
+
+	waiting.push(item);
+
+	if (waiting.length === 1) {
+		openNext();
+	}
+}
+
+/** やめるボタンと進むボタン。 */
+function choices(options: ConfirmOptions, cancel: boolean): DialogButton[] {
+	const ok: DialogButton = {
+		label: options.okLabel ?? "OK",
+		role: options.destructive ? "destructive" : undefined,
+	};
+
+	return cancel
+		? [{ label: options.cancelLabel ?? builtinLabel("cancel"), role: "cancel" }, ok]
+		: [ok];
+}
+
+/** 題名と本文を伝え、答えを待つ。 */
+function askOptions(
+	options: ConfirmOptions, cancel: boolean, input?: DialogInput,
+): Promise<DialogAnswer> {
+	return new Promise((answer) => ask({
+		kind: "alert",
+		title: options.title,
+		message: options.message,
+		buttons: choices(options, cancel),
+		cancelable: options.cancelable !== false,
+		input,
+		native: options.native,
+		answer,
+	}));
 }
 
 /** 伝えるだけの画面を出し、閉じられるまで待つ。 */
 export async function alertDialog(options: AlertOptions): Promise<void> {
-	await ask(options, false);
+	await askOptions(options, false);
 }
 
 /** 進むかやめるかを尋ねる。背景、Escape、戻る操作は false。 */
-export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
-	return ask(options, true);
+export async function confirmDialog(options: ConfirmOptions): Promise<boolean> {
+	return (await askOptions(options, true)).button === 1;
 }
+
+/** 1行の文字を尋ねる。やめたら null。 */
+export async function promptDialog(options: PromptOptions): Promise<string | null> {
+	const { button, text } = await askOptions(options, true, {
+		value: options.defaultValue,
+		placeholder: options.placeholder,
+		secure: options.secure,
+	});
+
+	return button === 1 ? text : null;
+}
+
+/** ボタンごとの処理を持つ警告を出す。 */
+function alertWith(
+	title: string,
+	message: string | undefined,
+	buttons: readonly AlertButton[],
+	options: AlertButtonOptions,
+	input?: DialogInput,
+): void {
+	const shown: readonly AlertButton[] = buttons.length > 0 ? buttons : [{}];
+
+	ask({
+		kind: "alert",
+		title,
+		message,
+		buttons: shown.map(({ text = "OK", style }) => ({
+			label: text,
+			role: style === "default" ? undefined : style,
+		})),
+		cancelable: options.cancelable !== false,
+		input,
+		native: options.native,
+		answer: ({ button, text }) => {
+			if (button === null) {
+				options.onDismiss?.();
+			} else {
+				shown[button]?.onPress?.(input ? text : undefined);
+			}
+		},
+	});
+}
+
+/** 画面の中央に出す警告。React Native の `Alert` と同じ形で呼べる。 */
+export const Alert = {
+	/** 題名、本文、ボタンを出す。ボタンを省略すると `OK` だけにする。 */
+	alert(
+		title: string,
+		message?: string,
+		buttons: readonly AlertButton[] = [],
+		options: AlertButtonOptions = {},
+	): void {
+		alertWith(title, message, buttons, options);
+	},
+	/** 1行の入力欄も出す。`buttons` の代わりに関数を渡すと、入力した文字を受け取る。 */
+	prompt(
+		title: string,
+		message?: string,
+		buttons?: ((value: string) => void) | readonly AlertButton[],
+		type: "plain-text" | "secure-text" = "plain-text",
+		defaultValue?: string,
+		options: AlertButtonOptions & { placeholder?: string } = {},
+	): void {
+		const listener = typeof buttons === "function" ? buttons : undefined;
+		const shown: readonly AlertButton[] = typeof buttons === "object"
+			? buttons
+			: [
+				{ text: builtinLabel("cancel"), style: "cancel" },
+				{ text: "OK", onPress: (value) => listener?.(value ?? "") },
+			];
+
+		alertWith(title, message, shown, options, {
+			value: defaultValue,
+			placeholder: options.placeholder,
+			secure: type === "secure-text",
+		});
+	},
+};
+
+/** 画面の下から出る、操作の一覧。 */
+export const ActionSheet = {
+	/** 一覧を開き、選んだ操作の番号を返す。選ばずに閉じたら null。 */
+	show(options: ActionSheetOptions): Promise<number | null> {
+		const { actions, anchor } = options;
+
+		return new Promise((resolve) => ask({
+			kind: "sheet",
+			title: options.title,
+			message: options.message,
+			buttons: [
+				...actions.map(({ label, destructive, disabled }): DialogButton => ({
+					label, disabled, role: destructive ? "destructive" : undefined,
+				})),
+				{ label: options.cancelLabel ?? builtinLabel("cancel"), role: "cancel" },
+			],
+			cancelable: true,
+			at: anchor && [anchor.x, anchor.y],
+			native: options.native,
+			answer: ({ button }) => {
+				const chosen = button === null ? undefined : actions[button];
+
+				if (chosen) {
+					chosen.onPress?.();
+					resolve(button);
+				} else {
+					options.onCancel?.();
+					resolve(null);
+				}
+			},
+		}));
+	},
+};
 
 // DOM の型がないアプリの型検査でも使えるように、必要な関数だけを宣言する。
 const clock = globalThis as unknown as {
@@ -79,13 +313,13 @@ const clock = globalThis as unknown as {
 };
 
 /** 表示中の画面に答えて、次の画面に進む。 */
-function answer(question: Question, ok: boolean): void {
+function answer(question: Question, button: number | null, text = ""): void {
 	if (questions.value[0] !== question) {
 		return;
 	}
 
 	questions.value = questions.value.slice(1);
-	question.answer(ok);
+	question.answer({ button, text });
 }
 
 /** 通知を一つ表示し、時間が来たら消す。 */
@@ -105,39 +339,73 @@ const ToastView: Component<{ toast: Toast }> = ({ toast }) => {
 	});
 };
 
-/** 確認の画面を作る。 */
-function dialog(question: Question): VNode {
-	const button = (label: string, ok: boolean): VNode =>
-		jsx("button", {
-			class: ok && question.destructive ? "ruvo-menu-destructive" : undefined,
-			onPress: () => answer(question, ok),
-			children: label,
-		});
+/** 確認の画面か操作の一覧を、Ruvo の部品で作る。 */
+const QuestionView: Component<{ question: Question }> = ({ question }) => {
+	const { kind, title, message, buttons, input } = question;
+	const [text, setText] = useState(input?.value ?? "");
+	const isSheet = kind === "sheet";
+	const last = buttons.length - 1;
+	/** 閉じるときの答え。やめるボタンがあれば、それを押したことにする。 */
+	const dismiss = (): void => answer(question, null, text);
 
-	return jsx(Dialog, {
+	/** ボタンの1つ。 */
+	const button = (item: DialogButton, index: number): VNode =>
+		jsx("button", {
+			class: [
+				isSheet ? "ruvo-action" : undefined,
+				isSheet && item.role === "cancel" ? "ruvo-action-cancel" : undefined,
+				item.role === "destructive" ? "ruvo-menu-destructive" : undefined,
+			].filter(Boolean).join(" ") || undefined,
+			disabled: item.disabled,
+			onPress: () => answer(question, index, text),
+			children: item.label,
+		}, index);
+
+	return jsx(isSheet ? Sheet : Dialog, {
 		visible: true,
+		animationType: isSheet ? "slide" : "fade",
 		// 閉じない場合も、戻る操作は受け取って後ろの画面へ渡さない。
 		onClose: () => {
-			if (question.cancelable !== false) {
-				answer(question, false);
+			if (question.cancelable) {
+				dismiss();
 			}
 		},
-		"aria-label": question.title,
+		"aria-label": title,
 		children: [
-			jsx("text", { role: "heading", weight: "bold", children: question.title }),
-			question.message ? jsx("text", { children: question.message }) : null,
+			title
+				? jsx("text", {
+					role: "heading",
+					weight: "bold",
+					class: isSheet ? "ruvo-action-title" : undefined,
+					children: title,
+				})
+				: null,
+			message
+				? jsx("text", { class: isSheet ? "ruvo-action-title" : undefined, children: message })
+				: null,
+			input
+				? jsx("input", {
+					class: "ruvo-dialog-input",
+					"aria-label": message ?? title,
+					autoFocus: true,
+					value: text,
+					placeholder: input.placeholder,
+					type: input.secure ? "password" : "text",
+					onChangeText: setText,
+					onSubmitEditing: () => answer(question, last, text),
+				})
+				: null,
 			jsx("view", {
-				class: "ruvo-dialog-actions",
-				children: [
-					question.cancel ? button(question.cancelLabel ?? builtinLabel("cancel"), false) : null,
-					button(question.okLabel ?? "OK", true),
-				],
+				class: isSheet
+					? "ruvo-actions"
+					: buttons.length > 2 ? "ruvo-dialog-actions ruvo-dialog-stack" : "ruvo-dialog-actions",
+				children: buttons.map(button),
 			}),
 		],
-	}, question.id);
-}
+	});
+};
 
-/** 通知と確認の画面を表示する。画面の外枠の中に一つだけ置く。 */
+/** 通知、確認の画面、操作の一覧を表示する。画面の外枠の中に一つだけ置く。 */
 export const FeedbackHost: Component = () => {
 	const toast = toasts.value[0];
 	const question = questions.value[0];
@@ -146,7 +414,7 @@ export const FeedbackHost: Component = () => {
 		class: "ruvo-feedback",
 		children: [
 			toast ? jsx(ToastView, { toast }, toast.id) : null,
-			question ? dialog(question) : null,
+			question ? jsx(QuestionView, { question }, question.id) : null,
 		],
 	});
 };

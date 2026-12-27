@@ -1,6 +1,6 @@
 //! 要素に当てはまる宣言を集め、優先順位の順に反映してスタイルを決める。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use ruvo_platform::{Size, Viewport};
@@ -23,6 +23,8 @@ pub struct StyleSet {
 	pub depends_on_siblings: bool,
 	/// `@container` があるか。
 	pub has_containers: bool,
+	/// アプリのCSSが見た目を変える、SDK の部品のクラス。
+	pub restyled_parts: HashSet<Rc<str>>,
 	/// `@media (platform: ...)` で調べるホストの名前。
 	platform: String,
 	/// `@layer` の、弱い順の番号。
@@ -115,6 +117,7 @@ impl Default for StyleSet {
 			sheets: Vec::new(),
 			depends_on_siblings: false,
 			has_containers: false,
+			restyled_parts: HashSet::new(),
 			platform: String::new(),
 			layers: Layers::new(),
 		}
@@ -216,6 +219,13 @@ impl StyleSet {
 			.flat_map(|source| &source.sheet.rules)
 			.flat_map(|rule| rule.selectors.iter())
 			.any(|selector| selector.depends_on_siblings());
+		self.restyled_parts.clear();
+
+		for rule in self.sheets.iter().flat_map(|source| &source.sheet.rules) {
+			for selector in rule.selectors.iter() {
+				selector.sdk_parts(&mut self.restyled_parts);
+			}
+		}
 	}
 
 	/// 層の番号を返す。`source` は、書かれたファイルの番号。

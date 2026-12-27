@@ -115,6 +115,18 @@ pub trait Platform {
 	/// アプリが加えるメニューを丸ごと置き換える。選ばれたら Engine の `select_menu` を呼ぶ。
 	fn set_menu(&mut self, _menus: Vec<crate::Menu>) {}
 
+	/// OS の警告、操作の一覧、メニューのうち、使える種類を返す。
+	fn dialog_support(&self) -> crate::DialogSupport {
+		crate::DialogSupport::default()
+	}
+
+	/// 使えると答えた種類の表示を開く。閉じたら、同じ番号を付けて Engine の `answer_dialog` を
+	/// 一度だけ呼ぶ。Engine の処理が終わってから呼ぶこと。
+	fn open_dialog(&mut self, _request: crate::DialogRequest) {}
+
+	/// 開いた表示を、答えを待たずに閉じる。もう閉じていれば何もしない。
+	fn close_dialog(&mut self, _id: u32) {}
+
 	/// 利用者の言語を `ja-JP` の形で返す。分からなければ `None`。
 	fn locale(&self) -> Option<String> {
 		None
@@ -177,6 +189,11 @@ pub trait Platform {
 	/// 描画面の上に重ねる表示を、一覧で置き換える。前と変わったときだけ、描画の後に呼ぶ。
 	/// 一覧にない要素の表示は外す。Engine の処理中に呼ぶので、OS への反映は後でよい。
 	fn set_overlays(&mut self, _overlays: &[crate::Overlay]) {}
+
+	/// OS の部品で表示できる操作部品を返す。起動時に一度だけ尋ねる。載せないものは Engine が描く。
+	fn controls(&self) -> Vec<crate::ControlSupport> {
+		Vec::new()
+	}
 
 	/// [`crate::OverlayContent::Glass`] を OS のガラスで表示できるか。偽なら Engine がぼかして描く。
 	fn supports_glass(&self) -> bool {

@@ -10,7 +10,7 @@
 /** 架空の本人確認で、メモの表示を切り替える。 */
 import { Button, Text, View, state } from "ruvo";
 import { DeviceError } from "ruvo/device";
-import { createBiometricMock } from "ruvo/biometric-mock";
+import { createBiometricMock } from "ruvo/testing";
 
 const biometrics = createBiometricMock("success");
 
