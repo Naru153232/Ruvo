@@ -352,6 +352,7 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 				clear,
 				tint,
 				radius,
+				..
 			} = overlay.content
 			else {
 				return;
