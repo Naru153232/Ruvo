@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- iOS の [PasteButton](use/system-button.md) が空白になり、押せないことがある不具合を直しました。シミュレーターで、コピーした文字が届くことを確かめました。実機では未確認です。
 - [TreeView](use/tree-view.md) の行を、支援技術に階層のある一覧として伝えるようにしました。`role` に `tree` と `treeitem` を指定できます。読み上げの実機では未確認です。
 - iOS の検索欄と、macOS の検索欄、候補つきの入力欄、日付の欄を編集し始めたときに、前の入力欄のフォーカスが残る不具合を直し、キーボードに隠れない位置へ画面を動かすようにしました。実機と画面では未確認です。
 - [WebView](use/web-view.md)、[MapView](use/map.md)、[PdfView](use/pdf-view.md)、[ファイルのプレビュー](use/preview.md)、[Apple でサインイン](use/apple-sign-in.md)を追加しました。iOS と、一部は macOS、Android、Web で使えます。iOS のシミュレーターで WebView、地図、PDF の表示を確かめました。実機では未確認です。
