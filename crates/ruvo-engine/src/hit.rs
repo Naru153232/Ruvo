@@ -1,6 +1,6 @@
 //! 点の下にある要素と、スクロールできる範囲を調べる。
 
-use ruvo_platform::{NodeId, Point, Rect, Viewport};
+use ruvo_platform::{NodeId, Point, Projection, Rect, Transform, Viewport};
 
 use crate::containing::ancestors;
 use crate::css::style::{Display, Overflow};
@@ -364,35 +364,74 @@ pub fn shown_rect(tree: &Tree, id: NodeId) -> Rect {
 /// 要素の枠を、祖先のスクロールを含めて画面の座標にする。`moved` なら `transform` も含める。
 fn rect_on_screen(tree: &Tree, id: NodeId, moved: bool) -> Rect {
 	let size = tree.nodes[&id].layout.rect;
-	let mut rect = Rect::new(0.0, 0.0, size.width, size.height);
+	let mut placed = Placed {
+		rect: Rect::new(0.0, 0.0, size.width, size.height),
+		matrix: None,
+	};
 
 	for (id, holds) in std::iter::once((id, false)).chain(ancestors(tree, id)) {
 		let node = &tree.nodes[&id];
+		let own = node.layout.rect;
 
 		if holds {
 			let scroll = node.layout.offset();
 
-			rect = rect.offset(-scroll.x, -scroll.y);
+			placed.shift(-scroll.x, -scroll.y);
 		}
 
 		if moved && node.style.paint.has_transform() {
-			let own = node.layout.rect;
-			let space = node.style.paint.space(own.width, own.height);
-
-			rect = space.flatten().bounds(rect).unwrap_or(rect);
+			placed.transform(&node.style.paint.space(own.width, own.height).flatten());
 		}
 
 		if is_fixed_to_screen(tree, id) {
 			// 固定した要素は、祖先がスクロールしても動かない。
 			let at = fixed_origin(tree, id);
 
-			return rect.offset(at.x, at.y);
+			placed.shift(at.x, at.y);
+			break;
 		}
 
-		rect = rect.offset(node.layout.rect.x, node.layout.rect.y);
+		placed.shift(own.x, own.y);
 	}
 
-	rect
+	placed.bounds()
+}
+
+/// 内側から外側へ動かしている途中の枠。
+///
+/// 祖先ごとに囲む枠を取ると、回転を打ち消し合うときに広がるので、変形は最後にまとめて当てる。
+struct Placed {
+	/// 最初の変形より内側での枠。
+	rect: Rect,
+	/// 最初の変形から外側の動き。変形がなければ `None`。
+	matrix: Option<Projection>,
+}
+
+impl Placed {
+	/// 平行に動かす。
+	fn shift(&mut self, x: f32, y: f32) {
+		match &mut self.matrix {
+			Some(matrix) => {
+				*matrix = Projection::from(Transform::translate(x, y)).then_inner(matrix);
+			}
+			None => self.rect = self.rect.offset(x, y),
+		}
+	}
+
+	/// 変形を外側に重ねる。
+	fn transform(&mut self, outer: &Projection) {
+		self.matrix = Some(match &self.matrix {
+			Some(matrix) => outer.then_inner(matrix),
+			None => *outer,
+		});
+	}
+
+	/// 動かした後の形を囲む枠を返す。
+	fn bounds(&self) -> Rect {
+		(self.matrix.as_ref())
+			.and_then(|matrix| matrix.bounds(self.rect))
+			.unwrap_or(self.rect)
+	}
 }
 
 /// スクロールできる位置の範囲。逆向きに並べた要素では、始まりの 0 から負の向きに動く。

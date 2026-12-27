@@ -634,4 +634,16 @@ fn bounds_follow_transforms() {
 	);
 	assert_eq!(after.x, before.x - 80.0 - before.width / 2.0);
 	assert_eq!(after.y, before.y - before.height / 2.0);
+
+	// 打ち消し合う回転では、枠が広がらない。
+	app.update(
+		vec![],
+		"view{width:100px;height:40px} view view{transform:rotate(45deg)}
+		button{width:100px;height:40px;transform:rotate(-45deg)}",
+	);
+
+	let undone = app.engine.semantics()[0].bounds;
+
+	assert!((undone.width - 100.0).abs() < 0.01, "{undone:?}");
+	assert!((undone.height - 40.0).abs() < 0.01, "{undone:?}");
 }

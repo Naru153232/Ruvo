@@ -21,6 +21,7 @@ final class ControlLayer extends FrameLayout {
 	/** まだ使い道を決めていない指の、触れ始め。決めた後と、指以外では null。 */
 	private MotionEvent start;
 
+	/** 指の続きを渡す描画面を覚えて、空の層を作る。 */
 	ControlLayer(RuvoView view) {
 		super(view.getContext());
 		this.view = view;
