@@ -611,3 +611,39 @@ fn accessibility_actions_reach_the_app() {
 		]
 	);
 }
+
+/// 読み上げの枠は、祖先と自分の `transform` で動いた後の、見えている位置にある。
+#[test]
+fn bounds_follow_transforms() {
+	let mut app = recording(
+		"['create',2,'view'],['insert',1,2,null],['create',3,'button'],['prop',3,'aria-label','削除'],
+		['insert',2,3,null],",
+	);
+	let before = app.engine.semantics()[0].bounds;
+
+	app.update(
+		vec![],
+		"view{width:100px;height:40px} view view{transform:translateX(-80px)} button{transform:scale(2)}",
+	);
+
+	let after = app.engine.semantics()[0].bounds;
+
+	assert_eq!(
+		(after.width, after.height),
+		(before.width * 2.0, before.height * 2.0)
+	);
+	assert_eq!(after.x, before.x - 80.0 - before.width / 2.0);
+	assert_eq!(after.y, before.y - before.height / 2.0);
+
+	// 打ち消し合う回転では、枠が広がらない。
+	app.update(
+		vec![],
+		"view{width:100px;height:40px} view view{transform:rotate(45deg)}
+		button{width:100px;height:40px;transform:rotate(-45deg)}",
+	);
+
+	let undone = app.engine.semantics()[0].bounds;
+
+	assert!((undone.width - 100.0).abs() < 0.01, "{undone:?}");
+	assert!((undone.height - 40.0).abs() < 0.01, "{undone:?}");
+}

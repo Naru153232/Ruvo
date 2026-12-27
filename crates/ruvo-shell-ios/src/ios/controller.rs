@@ -64,6 +64,8 @@ pub struct Ivars {
 	pub selection: Selection,
 	/// 描画面の上に重ねた表示。
 	pub overlays: RefCell<super::overlay::OverlayViews>,
+	/// 重ねた部品の上から始めた指。
+	pub control_drag: super::control::ControlDrag,
 	/// 重ねた検索欄を編集しているか。
 	pub typing: Cell<bool>,
 	/// 開いている警告、操作の一覧、メニュー。
@@ -101,6 +103,7 @@ define_class!(
 			container.addSubview(canvas);
 			self.setView(Some(&container));
 			self.watch_indirect_input();
+			self.watch_control_drags();
 			self.observe_notifications();
 		}
 
@@ -281,6 +284,20 @@ define_class!(
 			self.control_moved(sender, super::control::Moment::Ended);
 		}
 
+		/// 重ねたスライダーを押した。
+		// SAFETY: ruvoScroll: と同じ。
+		#[unsafe(method(ruvoSliderTap:))]
+		fn slider_tapped(&self, tap: &objc2_ui_kit::UITapGestureRecognizer) {
+			self.move_slider(tap);
+		}
+
+		/// 重ねた部品の上から始めた指を、後ろの操作に使う。
+		// SAFETY: ruvoScroll: と同じ。
+		#[unsafe(method(ruvoControlDrag:))]
+		fn control_drag_changed(&self, pan: &objc2_ui_kit::UIPanGestureRecognizer) {
+			self.control_dragged(pan);
+		}
+
 		/// キーボードが現れる、消える、大きさを変える。
 		#[unsafe(method(keyboardWillChangeFrame:))]
 		fn keyboard_changed(&self, notification: &NSNotification) {
@@ -348,14 +365,32 @@ define_class!(
 
 	// SAFETY: 引数の型は UIKit の宣言に合わせた。引数は呼び出しの間だけ借りる。
 	unsafe impl UIGestureRecognizerDelegate for RootController {
-		/// ポインターの重なりは、スクロールなど、どの操作とも同時に受け取る。
+		/// 動き始めた指を認識してよいか。
+		#[unsafe(method(gestureRecognizerShouldBegin:))]
+		fn should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
+			self.begins_gesture(recognizer)
+		}
+
+		/// 認識器にこの指を見せるか。
+		#[unsafe(method(gestureRecognizer:shouldReceiveTouch:))]
+		fn should_receive(&self, recognizer: &UIGestureRecognizer, touch: &UITouch) -> bool {
+			self.receives_touch(recognizer, touch)
+		}
+
+		/// 別の認識器が失敗するまで待つか。
+		#[unsafe(method(gestureRecognizer:shouldRequireFailureOfGestureRecognizer:))]
+		fn should_wait(&self, recognizer: &UIGestureRecognizer, other: &UIGestureRecognizer) -> bool {
+			self.waits_for(recognizer, other)
+		}
+
+		/// 二つの認識器が同時に働いてよいか。
 		#[unsafe(method(gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:))]
 		fn recognizes_together(
 			&self,
-			_recognizer: &UIGestureRecognizer,
-			_other: &UIGestureRecognizer,
+			recognizer: &UIGestureRecognizer,
+			other: &UIGestureRecognizer,
 		) -> bool {
-			true
+			self.recognizes_both(recognizer, other)
 		}
 	}
 
@@ -392,6 +427,7 @@ impl RootController {
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
 			overlays: RefCell::default(),
+			control_drag: Default::default(),
 			typing: Cell::new(false),
 			dialog: RefCell::new(None),
 			screen: Cell::default(),

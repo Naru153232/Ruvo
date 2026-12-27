@@ -188,8 +188,9 @@ const size = state("M");
 ## 操作
 
 - 押す、ドラッグする、矢印キー、Home、End で値が変わります。支援技術の増減も届きます。
-- スライダーの上の指のドラッグは、スクロールにしません。
+- スライダーの向きに沿った指のドラッグは、スクロールにしません。横のスライダーの上から縦に引くと、後ろの一覧がスクロールします。
+- iOS の `UISlider` は、帯を押すとその位置へ動きます。ドラッグはつまみの上から始めます。
 
 ## React Native との違い
 
-`@react-native-community/slider` の `vertical`、`tapToSeek`、つまみや帯の画像、`step` ごとの目印はありません。押した位置へはいつも移ります。
+`@react-native-community/slider` の `vertical`、`tapToSeek`、つまみや帯の画像、`step` ごとの目印はありません。帯を押した位置へはいつも移ります。

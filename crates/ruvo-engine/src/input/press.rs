@@ -13,8 +13,9 @@ use ruvo_platform::{
 };
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
-	/// 押し始めを処理する。
-	pub(super) fn pointer_down(&mut self, event: PointerEvent, point: Point) -> bool {
+	/// 押し始めを処理する。`behind` なら、押した位置にある OS の操作部品より外側の要素を対象に
+	/// し、押す操作にはしない。
+	pub(super) fn pointer_down(&mut self, event: PointerEvent, point: Point, behind: bool) -> bool {
 		let now = self.platform.now();
 
 		// ホストが終了を通知する前に番号を再利用しても、前の要素に押下状態を残さない。
@@ -33,7 +34,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		// 止めた通知で、アプリが要素を消すことがある。
-		let Some(target) = hit(&self.tree, point) else {
+		let target = match behind {
+			true => self.behind_control(point).map(|(_, target)| target),
+			false => hit(&self.tree, point),
+		};
+		let Some(target) = target else {
 			return false;
 		};
 
@@ -43,7 +48,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// 動いている一覧に指で触れたら、止めるだけで押す操作にしない。一覧の外は普段どおり押せる。
 		let stops = event.kind == PointerKind::Touch
 			&& scrollers(&self.tree, target).any(|id| moving.contains(&id));
-		let pressable = primary && enabled && !stops;
+		let pressable = primary && enabled && !stops && !behind;
 
 		// 指ではスクロールかもしれないので、離すまで選択を残す。
 		if event.kind != PointerKind::Touch && primary {

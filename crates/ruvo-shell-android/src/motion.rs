@@ -90,6 +90,11 @@ pub struct Pointers {
 }
 
 impl Pointers {
+	/// 触れている指があるかを返す。
+	pub fn is_touching(&self) -> bool {
+		!self.touches.is_empty()
+	}
+
 	/// 操作を Engine のイベントに直す。変化がなければ空になる。
 	pub fn translate(&mut self, motion: &Motion) -> Vec<PointerEvent> {
 		if motion.density <= 0.0 {

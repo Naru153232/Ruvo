@@ -9,9 +9,12 @@ mod basic;
 mod button;
 mod color;
 mod days;
+mod drag;
 mod moment;
 mod paste;
 mod search;
+mod segments;
+mod slider;
 mod touch_guard;
 mod wheel;
 
@@ -25,6 +28,7 @@ use objc2_ui_kit::{UIControl, UIControlEvents, UITextField, UIView};
 use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
 
 pub use color::{hex, parse as parse_color};
+pub use drag::ControlDrag;
 pub use touch_guard::TouchGuard;
 
 use super::controller::RootController;
@@ -260,6 +264,10 @@ pub enum Moment {
 impl RootController {
 	/// 動いた部品を探し、要素の番号と値を Engine に知らせる。
 	pub(super) fn control_moved(&self, sender: &AnyObject, moment: Moment) {
+		if self.revert_taken_switch(sender) {
+			return;
+		}
+
 		let read = matches!(moment, Moment::Changed);
 		// 部品を並べ直す途中に UIKit から届いた知らせは、アプリの値に合わせるので捨ててよい。
 		let found = match self.ivars().overlays.try_borrow() {

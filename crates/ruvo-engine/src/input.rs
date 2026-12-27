@@ -1,5 +1,6 @@
 //! ポインター、キーの処理。クリック、長押し、スクロールの始まり、フォーカスを判断する。
 
+mod control;
 mod drag;
 mod focus;
 mod gesture;
@@ -269,7 +270,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		match event.phase {
-			PointerPhase::Down => self.pointer_down(event, point),
+			PointerPhase::Down => self.pointer_down(event, point, false),
 			PointerPhase::Move => self.pointer_move(event, point),
 			PointerPhase::Up => self.pointer_up(event, point),
 			PointerPhase::Cancel => self.pointer_cancel(event),
