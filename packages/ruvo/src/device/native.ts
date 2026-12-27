@@ -9,19 +9,25 @@ import { useEffect, useState } from "ruvo/state";
 
 /** 引数の JSON の上限。Engine の NATIVE_ARGS_BYTES と合わせる。 */
 const MAX_ARGS = 64 * 1024;
-/** 写真の保存だけの上限。Engine の NativeCall::args_limit と合わせる。 */
-const MAX_PHOTO = Math.ceil(8 * 1024 * 1024 / 3) * 4 + 1024;
+/** ファイルの中身を渡す手続きの上限。Engine の NativeCall::args_limit と合わせる。 */
+const MAX_CONTENT = Math.ceil(8 * 1024 * 1024 / 3) * 4 + 1024;
+
+/** 中身を base64 で渡すので、上限を広げる手続き。 */
+const CONTENT_CALLS: readonly string[] = ["photos.save", "pdf.store", "quickLook.open"];
+/** 画面に重ねる部品の値の上限。Engine の描画のたびに写すので、際限なく大きくしない。 */
+const MAX_VIEW = 1024 * 1024;
 
 /** ホストが知らせる、使える機能の名前。 */
 export type NativeModuleName =
 	| "contacts" | "calendar" | "photos" | "motion" | "liveActivities" | "purchases" | "review"
 	| "system" | "background" | "push" | "tabBar" | "glassPanel" | "symbol"
+	| "webView" | "map" | "pdf" | "quickLook" | "appleSignIn"
 	| "windows";
 
 /** 続けて届く値。module と name で種類を見分ける。 */
 export type NativeEvent<T = unknown> = { module: NativeModuleName; name: string; data: T };
 
-/** この端末とアプリで、その機能を使えるか。Web と開発用アプリでは使えない。 */
+/** この端末とアプリで、その機能を使えるか。Web では使えない。開発用アプリには、OS への申告がいらないものだけが入る。 */
 export function nativeAvailable(module: NativeModuleName): boolean {
 	try {
 		return host()?.hostInfo?.native?.includes(module) === true;
@@ -31,29 +37,29 @@ export function nativeAvailable(module: NativeModuleName): boolean {
 }
 
 /** 引数を JSON にして大きさを確かめる。 */
-function encode(args: unknown): string {
+function encode(args: unknown, limit: number = MAX_ARGS): string {
 	const text = JSON.stringify(args ?? null);
 
 	if (text === undefined) {
 		throw new DeviceError("invalid");
 	}
 
-	if (byteLength(text, MAX_ARGS) > MAX_ARGS) {
+	if (byteLength(text, limit) > limit) {
 		throw new DeviceError("too_large");
 	}
 
 	return text;
 }
 
-/** 手続きの引数を JSON にする。写真の中身は大きいので、文字数だけを見て、残りの確認は Engine に任せる。 */
+/** 手続きの引数を JSON にする。ファイルの中身は大きいので、文字数だけを見て、残りの確認は Engine に任せる。 */
 function encodeCall(module: NativeModuleName, method: string, args: unknown): string {
-	if (module !== "photos" || method !== "save") {
+	if (!CONTENT_CALLS.includes(`${module}.${method}`)) {
 		return encode(args);
 	}
 
 	const text = JSON.stringify(args);
 
-	if (text.length > MAX_PHOTO) {
+	if (text.length > MAX_CONTENT) {
 		throw new DeviceError("too_large");
 	}
 
@@ -279,7 +285,7 @@ export function webElement(tag: string, events: string[] = []): Component<any> {
 		return jsx("native", {
 			style,
 			view: `web:${tag}`,
-			data: encode({ instance: box.instance, events, props: data }),
+			data: encode({ instance: box.instance, events, props: data }, MAX_VIEW),
 		});
 	};
 }
@@ -312,7 +318,7 @@ export function nativeView(module: string, events: string[]): Component<any> {
 		return jsx("native", {
 			style,
 			view: module,
-			data: encode({ instance: box.instance, props: data }),
+			data: encode({ instance: box.instance, props: data }, MAX_VIEW),
 		});
 	};
 }
