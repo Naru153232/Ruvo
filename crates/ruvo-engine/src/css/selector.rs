@@ -352,6 +352,23 @@ impl Selector {
 		false
 	}
 
+	/// 指す要素の条件にある、SDK の部品のクラスを集める。
+	pub fn sdk_parts(&self, found: &mut std::collections::HashSet<Rc<str>>) {
+		let subject = self.parts.first().map(|(_, compound)| compound);
+
+		for simple in subject.into_iter().flatten() {
+			match simple {
+				Simple::Class(name) if name.starts_with("ruvo-") => {
+					found.insert(name.clone());
+				}
+				Simple::Is(list) | Simple::Where(list) => {
+					list.iter().for_each(|selector| selector.sdk_parts(found));
+				}
+				_ => {}
+			}
+		}
+	}
+
 	/// 兄弟の増減で結果が変わりうるかを返す。
 	pub fn depends_on_siblings(&self) -> bool {
 		self.parts.iter().any(|(combinator, compound)| {

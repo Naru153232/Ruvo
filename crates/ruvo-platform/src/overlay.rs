@@ -3,7 +3,7 @@
 //! 動画のように Engine が画素を描けないものは、ホストが OS の表示を描画面の上に置く。Engine は
 //! 要素ごとの位置、切り抜き、見せるかを決め、変わったときだけ一覧で渡す。WebView も同じ形で足す。
 
-use crate::{Color, NodeId, Rect};
+use crate::{Color, Control, NodeId, Rect};
 
 /// 重ねる表示の一覧の一件。座標は画面の左上からの論理ピクセル。
 #[derive(Clone, Debug, PartialEq)]
@@ -36,6 +36,8 @@ pub enum OverlayContent {
 		/// `{"instance":番号,"props":{...}}` の JSON。
 		data: String,
 	},
+	/// スイッチなどの、OS の操作部品。
+	Control(Control),
 	/// OS のガラス。後ろの描画面をぼかす。手前の中身は、ホストがこの表示より上に別の面で描く。
 	Glass {
 		/// 背景がより透ける種類か。

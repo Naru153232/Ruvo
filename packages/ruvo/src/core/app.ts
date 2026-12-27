@@ -162,7 +162,7 @@ const HOLDS: readonly string[] = ["longpress", "contextmenu"];
 
 /** 親に伝えないイベント。 */
 const DIRECT: readonly string[] = [
-	"accessibilityaction", "accessibilityescape", "accessibilitytap", "error", "layout", "load", "magictap", "pointerenter", "pointerleave",
+	"accessibilityaction", "accessibilityescape", "accessibilitytap", "control", "error", "layout", "load", "magictap", "pointerenter", "pointerleave",
 ];
 
 /** ポインターのイベントと、指だけに届ける React Native の名前。 */

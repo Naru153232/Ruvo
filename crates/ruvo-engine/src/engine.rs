@@ -46,6 +46,10 @@ pub struct Engine<P, J, T> {
 	scene: Scene,
 	/// ホストに渡してある、描画面の上に重ねる表示。
 	overlays: Vec<ruvo_platform::Overlay>,
+	/// ほかのものに隠れているので、Ruvo が描いている操作部品。
+	covered: std::collections::BTreeSet<NodeId>,
+	/// 操作部品が動いたので、値が同じでもホストに渡し直すか。
+	controls_moved: bool,
 	/// OS のガラスより手前に描く命令。ガラスがなければ空。
 	top: Scene,
 	pub(crate) input: Input,
@@ -156,6 +160,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scripts: Scripts::default(),
 			scene: Scene::default(),
 			overlays: Vec::new(),
+			covered: Default::default(),
+			controls_moved: false,
 			top: Scene::default(),
 			input: Input::default(),
 			measures: Default::default(),
@@ -206,6 +212,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"audio": media.audio, "video": media.video,
 			"widgets": engine.platform.supports_widgets(),
 			"native": services.native,
+			"controls": engine.platform.controls().iter().map(|control| (control.kind.name().to_owned(), json!({
+				"width": control.width, "height": control.height, "colors": control.colors,
+			}))).collect::<serde_json::Map<_, _>>(),
 		});
 
 		engine.styles.set_platform(engine.platform.name());
@@ -478,6 +487,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let is_stale = self.overlays.iter().any(|overlay| match &overlay.content {
 			ruvo_platform::OverlayContent::Video { media, .. } => !self.media.is_video(*media),
 			ruvo_platform::OverlayContent::Native { .. }
+			| ruvo_platform::OverlayContent::Control(_)
 			| ruvo_platform::OverlayContent::Glass { .. } => false,
 		});
 
@@ -609,8 +619,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				Response::Ignored
 			}
 		};
-		let is_press =
-			id != 0 && matches!(kind, "click" | "longpress" | "contextmenu") || kind == "menu";
+		let is_press = id != 0 && matches!(kind, "click" | "longpress" | "contextmenu" | "control")
+			|| kind == "menu";
 		let pressed = is_press && !self.background;
 
 		self.collect_and_report(pressed);
@@ -979,22 +989,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		commands.clear();
 
-		let (scene, overlays, top) = paint(Painter {
-			stacking: Stacking::new(&self.tree),
-			tree: &self.tree,
-			text: &mut self.text,
-			viewport: &self.viewport,
-			caret_visible: self.input.caret_visible(now),
-			bars: &self.input.scrolling.bars,
-			selected: selected_ranges(&self.tree),
-			commands,
-			outlines: Vec::new(),
-			overlays: Default::default(),
-			native_glass: self.platform.supports_glass(),
-			glass: None,
-			layers: Default::default(),
-			displaced: 0,
-		});
+		let mut painted = self.paint(now, commands);
+
+		// 隠れ方が変わった操作部品は、OS の部品と Ruvo の絵を入れ替えて描き直す。
+		if painted.covered != self.covered {
+			self.covered = std::mem::take(&mut painted.covered);
+
+			let mut commands = painted.scene.commands;
+
+			commands.clear();
+			painted = self.paint(now, commands);
+		}
+
+		let crate::paint::Painted {
+			scene,
+			overlays,
+			top,
+			..
+		} = painted;
 
 		self.top = Scene {
 			size: scene.size,
@@ -1015,15 +1027,68 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		&self.scene
 	}
 
+	/// 今の要素から描画命令を作る。`commands` は使い回す領域。
+	fn paint(&mut self, now: Time, commands: Vec<ruvo_platform::Command>) -> crate::paint::Painted {
+		paint(Painter {
+			stacking: Stacking::new(&self.tree),
+			tree: &self.tree,
+			text: &mut self.text,
+			viewport: &self.viewport,
+			caret_visible: self.input.caret_visible(now),
+			bars: &self.input.scrolling.bars,
+			selected: selected_ranges(&self.tree),
+			commands,
+			outlines: Vec::new(),
+			overlays: Default::default(),
+			native_glass: self.platform.supports_glass(),
+			glass: None,
+			layers: Default::default(),
+			displaced: 0,
+			controls: crate::paint::Controls::new(
+				&self.styles.restyled_parts,
+				self.covered.clone(),
+			),
+		})
+	}
+
+	/// 利用者が OS の操作部品を動かしたことを、要素に伝える。
+	///
+	/// 値はアプリが決めるので、次の描画で必ずホストに今の値を渡し直す。アプリが値を変えなければ、
+	/// 部品は元に戻る。
+	pub fn control_event(&mut self, id: NodeId, event: ruvo_platform::ControlEvent) {
+		let is_control = self.overlays.iter().any(|overlay| {
+			overlay.node == id
+				&& matches!(&overlay.content, ruvo_platform::OverlayContent::Control(control) if !control.disabled)
+		});
+
+		self.controls_moved = true;
+		self.dirty = true;
+
+		if is_control && self.tree.is_shown(id) {
+			let payload = match event {
+				ruvo_platform::ControlEvent::Start => json!({ "phase": "start" }),
+				ruvo_platform::ControlEvent::Change(value) => {
+					json!({ "phase": "change", "value": value })
+				}
+				ruvo_platform::ControlEvent::End => json!({ "phase": "end" }),
+			};
+
+			self.emit(id, "control", payload);
+		}
+
+		self.settle();
+	}
+
 	/// 開いている動画の表示だけを残し、前と変わったときだけホストに渡す。
 	fn update_overlays(&mut self, mut overlays: Vec<ruvo_platform::Overlay>) {
 		overlays.retain(|overlay| match &overlay.content {
 			ruvo_platform::OverlayContent::Video { media, .. } => self.media.is_video(*media),
 			ruvo_platform::OverlayContent::Native { .. }
+			| ruvo_platform::OverlayContent::Control(_)
 			| ruvo_platform::OverlayContent::Glass { .. } => true,
 		});
 
-		if overlays != self.overlays {
+		if std::mem::take(&mut self.controls_moved) || overlays != self.overlays {
 			self.platform.set_overlays(&overlays);
 			self.overlays = overlays;
 		}

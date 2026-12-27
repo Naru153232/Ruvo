@@ -178,6 +178,11 @@ pub trait Platform {
 	/// 一覧にない要素の表示は外す。Engine の処理中に呼ぶので、OS への反映は後でよい。
 	fn set_overlays(&mut self, _overlays: &[crate::Overlay]) {}
 
+	/// OS の部品で表示できる操作部品を返す。起動時に一度だけ尋ねる。載せないものは Engine が描く。
+	fn controls(&self) -> Vec<crate::ControlSupport> {
+		Vec::new()
+	}
+
 	/// [`crate::OverlayContent::Glass`] を OS のガラスで表示できるか。偽なら Engine がぼかして描く。
 	fn supports_glass(&self) -> bool {
 		false

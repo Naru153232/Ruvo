@@ -22,7 +22,7 @@ test("Switch accepts the React Native names and colors", () => {
 
 	assert.equal(host.root!.props["aria-checked"], true);
 	assert.equal(mark.props.style, "background-color: #0f0");
-	assert.equal(mark.children[0].props.style, "background-color: #000");
+	assert.equal(mark.children[1].props.style, "background-color: #000");
 	assert.equal(host.root!.props.value, undefined);
 	host.emit(host.root!.id, "click");
 	assert.deepEqual(seen, [false]);
@@ -70,6 +70,6 @@ test("Spinner resizes and stops", () => {
 	render(jsx(Spinner, { size: "large", animating: false }));
 	assert.equal(
 		host.root!.props.style,
-		"width: 36px; height: 36px; border-radius: 18px; animation: none; visibility: hidden",
+		"width: 36px; height: 36px; animation: none; visibility: hidden",
 	);
 });

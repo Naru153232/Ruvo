@@ -34,6 +34,12 @@ export type Engine = {
 		widgets?: boolean;
 		/** 使える OS 固有の機能の名前。iOS の配布版だけが持つ。 */
 		native?: readonly string[];
+		/** OS の部品で見せられる操作部品の、標準の大きさと変えられる色。 */
+		controls?: Readonly<Record<string, {
+			width: number;
+			height: number;
+			colors: readonly string[];
+		}>>;
 	}>;
 	deviceId?: number;
 	/** 音声と動画の再生に最後に付けた番号。 */

@@ -33,7 +33,7 @@ fn overlaps(a: &Rect, b: &Rect) -> bool {
 
 impl Stack {
 	/// 今の変形を返す。
-	fn transform(&self) -> Projection {
+	pub(super) fn transform(&self) -> Projection {
 		self.transforms
 			.last()
 			.copied()
@@ -75,6 +75,16 @@ impl Stack {
 
 	pub fn pop_opacity(&mut self) {
 		self.opacity.pop();
+	}
+
+	/// 祖先から掛け合わせた、今の透明度を返す。
+	pub fn alpha(&self) -> f32 {
+		self.opacity.last().copied().unwrap_or(1.0)
+	}
+
+	/// 集めた表示の数を返す。
+	pub fn len(&self) -> usize {
+		self.found.len()
 	}
 
 	/// 固定の要素を描き始める。`rect` は画面上の範囲。

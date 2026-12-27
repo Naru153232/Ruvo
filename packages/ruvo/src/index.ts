@@ -53,6 +53,13 @@ export type {
 	SwitchProps,
 	ToggleProps,
 } from "ruvo/controls";
+export { PageControl, SegmentedControl, Stepper } from "ruvo/choice-controls";
+export type {
+	PageControlProps,
+	Segment,
+	SegmentedControlProps,
+	StepperProps,
+} from "ruvo/choice-controls";
 export { Pressable } from "ruvo/pressable";
 export type { PressableProps, PressableState } from "ruvo/pressable";
 export { PanResponder } from "ruvo/pan-responder";

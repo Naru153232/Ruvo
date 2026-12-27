@@ -533,6 +533,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/core/persisted.ts"),
 	),
 	(
+		"ruvo/native-control",
+		"native-control.ts",
+		include_str!("../../../packages/ruvo/src/components/native-control.ts"),
+	),
+	(
+		"ruvo/choice-controls",
+		"choice-controls.ts",
+		include_str!("../../../packages/ruvo/src/components/choice-controls.ts"),
+	),
+	(
 		"ruvo/feedback",
 		"feedback.ts",
 		include_str!("../../../packages/ruvo/src/components/feedback.ts"),
@@ -711,6 +721,7 @@ fn implementation(
 			"Checkbox" | "Icon" | "Progress" | "Radio" | "Skeleton" | "Slider" | "Spinner"
 			| "Switch",
 		) => Some("ruvo/controls"),
+		("ruvo", "PageControl" | "SegmentedControl" | "Stepper") => Some("ruvo/choice-controls"),
 		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
 		("ruvo", "SplashView") => Some("ruvo/splash"),
 		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),

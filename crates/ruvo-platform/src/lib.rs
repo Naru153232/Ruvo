@@ -12,6 +12,7 @@
 
 mod asset;
 mod camera;
+mod control;
 mod decoration;
 mod device;
 mod event;
@@ -39,6 +40,7 @@ pub use ruvo_protocol::{message, msg};
 
 pub use asset::AssetBytes;
 pub use camera::*;
+pub use control::*;
 pub use decoration::*;
 pub use device::*;
 pub use event::*;
