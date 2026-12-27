@@ -14,34 +14,36 @@ export default function App() {
 }
 ```
 
-- `variant="clear"` は背景がより透けます。
-- `tint` に透ける色 (`rgba(0, 122, 255, 0.25)` など) を指定すると、色が付きます。
-- `interactive` を付けると、触れている間にガラスが反応します。省略すると反応しません。Ruvo 0.1.21 以降で使えます。
 - 角の丸みや影は `style` や CSS の `.ruvo-glass` で変えられます。
 - ガラスの後ろに何かを描くと効果が見えます。`Stack` で背景の画像の上に重ねるなどします。
 
-## GlassContainer でつなげる
+## Props
 
-`GlassContainer` の中の `GlassView` は、`spacing` より近づくとガラスがつながります。動かすと、離れたりくっついたりします。
+### `variant`
 
-```tsx
-import { GlassContainer, GlassView, Text } from "ruvo";
+`clear` は背景がより透けます。
 
-export default function App() {
-	return (
-		<GlassContainer spacing={24} style={{ flexDirection: "row", gap: 8, padding: 16 }}>
-			<GlassView padding={16} interactive>
-				<Text>戻る</Text>
-			</GlassView>
-			<GlassView padding={16} interactive>
-				<Text>進む</Text>
-			</GlassView>
-		</GlassContainer>
-	);
-}
-```
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"regular" \| "clear"` | `"regular"` | すべて |
 
-Ruvo 0.1.22 以降で使えます。つながるのは iOS 26 と macOS 26 以降です。ほかの環境では別々のガラスのまま表示します。重ねて置いたガラスは Ruvo が描くので、つながりません。
+### `tint`
+
+ガラスに付ける色。透ける色 (`rgba(0, 122, 255, 0.25)` など) を指定します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `interactive`
+
+触れている間にガラスが反応します。Ruvo 0.1.21 以降で使えます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `false` | すべて |
+
+近い `GlassView` をつなげるには [GlassContainer](glass-container.md) を使います。
 
 ## iOS と macOS の Liquid Glass
 

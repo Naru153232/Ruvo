@@ -30,19 +30,81 @@ export default function App() {
 }
 ```
 
-| 属性 | 意味 |
-|---|---|
-| `src` | 開く URL。`http://` は設定の [`allowHttp`](network.md#http-で通信する) があるときだけ開きます |
-| `html` | URL の代わりに見せる HTML。`src` があれば使いません |
-| `allowedHosts` | ページの中から移れるホスト名。`example.com` か `*.example.com`。省くとどこへでも移れます |
-| `allowsLink(url)` | ページの中から移る前に呼びます。`true` を返した行き先だけを開きます |
-| `onLoadStart` `onLoad` `onError` | 読み込みの開始、完了 (`url` と `title`)、失敗 |
-| `onNavigate` | URL、題名、`canGoBack`、`canGoForward` が変わったとき |
-| `onMessage` | ページが `window.ruvo.postMessage(値)` で送った値 `data` と、送り元 `origin` |
-| `onReady` | 操作の窓口 `goBack()` `goForward()` `reload()` `stop()` `evaluate(code)` を受け取ります |
-| `fallback` | 使えない環境で表示するもの。`isWebViewAvailable()` で分かります |
-
 [View の props](view.md) も使えます。子は置けません。高さを省くと 300px です。
+
+## Props
+
+### `src`
+
+開く URL。`http://` は設定の [`allowHttp`](network.md#http-で通信する) があるときだけ開きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `html`
+
+URL の代わりに見せる HTML。`src` があれば使いません。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string` | なし | すべて |
+
+### `allowedHosts`
+
+ページの中から移れるホスト名。`example.com` か `*.example.com`。省くとどこへでも移れます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `string[]` | なし | すべて |
+
+### `allowsLink(url)`
+
+ページの中から移る前に呼びます。`true` を返した行き先だけを開きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(url: string) => boolean` | なし | すべて |
+
+### `onLoadStart` `onLoad` `onError`
+
+読み込みの開始、完了 (`url` と `title`)、失敗。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(event) => void` | なし | すべて |
+
+### `onNavigate`
+
+URL、題名、`canGoBack`、`canGoForward` が変わったとき。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(event: WebViewNavigation) => void` | なし | すべて |
+
+### `onMessage`
+
+ページが `window.ruvo.postMessage(値)` で送った値 `data` と、送り元 `origin`。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(event: WebViewMessage) => void` | なし | すべて |
+
+### `onReady`
+
+操作の窓口 `goBack()` `goForward()` `reload()` `stop()` `evaluate(code)` を受け取ります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `(handle: WebViewHandle) => void` | なし | すべて |
+
+### `fallback`
+
+使えない環境で表示するもの。`isWebViewAvailable()` で分かります。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Child` | なし | すべて |
 
 ## ページとやり取りする
 
