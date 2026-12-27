@@ -2288,6 +2288,7 @@ textarea:focus {
 
 .ruvo-tree-row:focus-visible,
 .ruvo-table-row:focus-visible,
+.ruvo-table-select:focus-visible,
 .ruvo-table-sortable:focus-visible,
 .ruvo-link:focus-visible,
 .ruvo-split-handle:focus-visible,
@@ -2322,7 +2323,17 @@ textarea:focus {
 }
 
 .ruvo-table-row {
+	position: relative;
 	user-select: none;
+}
+
+/* `render` の列がある行の、選ぶボタン。 */
+.ruvo-table-select {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
 }
 
 .ruvo-table-cell {
@@ -2409,13 +2420,38 @@ textarea:focus {
 }
 
 .ruvo-fits {
+	position: relative;
 	align-self: stretch;
 	overflow: hidden;
 	min-width: 0;
 }
 
-.ruvo-fits-horizontal {
+.ruvo-fits-horizontal,
+.ruvo-fits-horizontal > * {
 	flex-direction: row;
+}
+
+.ruvo-fits-slot {
+	flex-shrink: 0;
+}
+
+/* 選ばない候補は、場所を取らずに折り返さない大きさのまま測る。 */
+.ruvo-fits-hidden {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: hidden;
+	height: 0;
+	visibility: hidden;
+}
+
+/* 横は幅を 0 にして最小ではなく中身の幅を、縦は枠と同じ幅で高さを測る。 */
+.ruvo-fits-horizontal > .ruvo-fits-hidden {
+	width: 0;
+}
+
+.ruvo-fits-vertical > .ruvo-fits-hidden {
+	right: 0;
 }
 
 .ruvo-fits-item {
@@ -2991,6 +3027,34 @@ textarea:focus {
 
 	.ruvo-popover.ruvo-glass-clear {
 		background-color: rgba(30, 30, 32, 0.25);
+	}
+
+	/* 既定の Popover と ContextMenu の面。アプリの指定は、いつもこれより優先する。 */
+	.ruvo-popover,
+	.ruvo-menu-panel {
+		color: #f2f2f7;
+		background-color: #2c2c2e;
+	}
+
+	.ruvo-popover-arrow {
+		color: #2c2c2e;
+	}
+
+	.ruvo-menu-panel {
+		border-color: #48484a;
+	}
+
+	.ruvo-menu-item,
+	.ruvo-select-option {
+		color: #f2f2f7;
+	}
+
+	.ruvo-menu-item.ruvo-menu-destructive {
+		color: #f87171;
+	}
+
+	.ruvo-menu-title {
+		color: #98989f;
 	}
 
 	.ruvo-popover.ruvo-picker-panel {

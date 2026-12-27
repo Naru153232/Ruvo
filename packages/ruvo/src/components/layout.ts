@@ -2,11 +2,14 @@
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { useViewport } from "ruvo/app";
 import { message } from "ruvo/messages";
+import { createContext, useContext, useMemo, useRef } from "ruvo/state";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child,
 	Component,
+	ElementHandle,
 	ElementProps,
+	ElementRef,
 	Key,
 	ScrollEvent,
 	Style,
@@ -183,11 +186,57 @@ function withSticky(children: Child, indices: readonly number[]): Child[] {
 	});
 }
 
+/** 縦にスクロールする入れ物。中の部品が、指で引いている間に自動でスクロールするのに使う。 */
+export type Scroller = { element: ElementHandle | null; top: number };
+
+/** 一番近い縦の `ScrollView`。 */
+export const ScrollerContext = createContext<{ current: Scroller } | null>(null);
+
+/**
+ * スクロールの位置を覚える。通知は外側へも伝わるので、一番内側の入れ物だけが数え、
+ * 通知に印を付ける。
+ */
+export function trackScroll(scroller: Scroller, event: ScrollEvent): void {
+	const seen = event as ScrollEvent & { ruvoScroller?: boolean };
+
+	if (!seen.ruvoScroller) {
+		seen.ruvoScroller = true;
+		scroller.top = event.top;
+	}
+}
+
+/** 要素を、入れ物とアプリの `ref` の両方に渡す。 */
+export function shareRef(own: { element: ElementHandle | null }, given?: ElementRef): ElementRef {
+	return (element) => {
+		own.element = element;
+
+		if (typeof given === "function") {
+			given(element);
+		} else if (given) {
+			given.current = element;
+		}
+	};
+}
+
 /** 中身が収まらないときにスクロールする。`horizontal` で横向きにする。 */
 export const ScrollView: Component<ScrollViewProps> = (props) => {
 	const { horizontal, contentContainerStyle, centerContent, stickyHeaderIndices, ...given } =
 		props;
 	const rest = scrollAttributes(given);
+	const own = useRef<Scroller>({ element: null, top: 0 });
+	const outer = useContext(ScrollerContext);
+	const attach = useMemo(() => shareRef(own.current, given.ref), [given.ref]);
+
+	// 横向きは数えず、中の部品には外側の縦の入れ物を見せる。
+	if (!horizontal) {
+		const onScroll = rest.onScroll;
+
+		rest.ref = attach;
+		rest.onScroll = (event: ScrollEvent) => {
+			trackScroll(own.current, event);
+			onScroll?.(event);
+		};
+	}
 
 	if (stickyHeaderIndices?.length) {
 		rest.children = withSticky(rest.children, stickyHeaderIndices);
@@ -202,7 +251,10 @@ export const ScrollView: Component<ScrollViewProps> = (props) => {
 		});
 	}
 
-	return view(horizontal ? "ruvo-scroll-view ruvo-horizontal" : "ruvo-scroll-view", rest);
+	return jsx(ScrollerContext.Provider, {
+		value: horizontal ? outer : own,
+		children: view(horizontal ? "ruvo-scroll-view ruvo-horizontal" : "ruvo-scroll-view", rest),
+	});
 };
 
 export type Edge = "top" | "right" | "bottom" | "left";
