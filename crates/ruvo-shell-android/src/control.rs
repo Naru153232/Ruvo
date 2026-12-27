@@ -25,7 +25,7 @@ pub fn supported(sizes: &str) -> Vec<ControlSupport> {
 
 	let mut found: Vec<ControlSupport> = MEASURED
 		.iter()
-		.zip(sizes.chunks_exact(2))
+		.zip(sizes.as_chunks::<2>().0)
 		.map(|((kind, options), size)| ControlSupport {
 			kind: *kind,
 			// 棒の幅はアプリの指定に合わせる。
