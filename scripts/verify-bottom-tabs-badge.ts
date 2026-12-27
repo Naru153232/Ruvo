@@ -19,6 +19,6 @@ export default function App() {
 withApp((app) => {
 	app.write(source);
 	app.check();
-	app.test("--expect", "通知", "--expect", "3", "--expect", "内容");
+	app.test("--expect", "通知 3", "--expect", "内容");
 });
 console.log("BottomTab のアイコンとバッジの検証が通りました");

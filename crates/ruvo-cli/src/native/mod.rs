@@ -64,7 +64,11 @@ fn development_plist(
 
 /// 開発用のアプリの作り直しに関わる SDK のモジュールか。
 fn is_sdk(id: &str) -> bool {
-	id == LOCATION || NativeModules::SDK.iter().any(|(module, _)| *module == id)
+	// 部品の名前から機能への読み替えは、配布版と同じ `mark` に任せる。
+	let mut used = NativeModules::default();
+
+	used.mark(id);
+	id == LOCATION || used.any()
 }
 
 /// ネイティブコードの選び直しに関わるモジュールの id か。

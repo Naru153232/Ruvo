@@ -9,6 +9,8 @@ use ruvo_platform::msg;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+#[cfg(feature = "native")]
+use base64::Engine as _;
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::CGImage;
 use objc2_foundation::NSLocale;
@@ -18,8 +20,6 @@ use ruvo_dev_client::DevLink;
 use ruvo_engine::Engine;
 use ruvo_js_jsc::JscEngine;
 use ruvo_platform::{Event, ImageId, ScriptError, Viewport};
-#[cfg(feature = "native")]
-use base64::Engine as _;
 use ruvo_render_cpu::{CpuRenderer, DecodedImage as Picture};
 use ruvo_text_parley::ParleyText;
 
@@ -175,8 +175,6 @@ impl Host {
 	}
 }
 
-/// アプリのリソースだけを読み、作業ディレクトリや外部の設定は参照しない。
-#[cfg(not(feature = "development"))]
 /// OS の部品に渡す絵柄を画素にして、部品の値の先頭に `icons` として足す。
 ///
 /// 1 つの絵柄は `[幅, 高さ, 倍率, RGBA8 の base64]`。アルファは乗算済み。
@@ -212,6 +210,8 @@ fn attach_icons(renderer: &mut CpuRenderer, content: &mut ruvo_platform::Overlay
 	data.insert_str(1, &format!("\"icons\":[{}],", list.join(",")));
 }
 
+/// アプリのリソースだけを読み、作業ディレクトリや外部の設定は参照しない。
+#[cfg(not(feature = "development"))]
 fn read_bundle() -> std::io::Result<(String, Vec<u8>)> {
 	let path = objc2_foundation::NSBundle::mainBundle()
 		.resourcePath()

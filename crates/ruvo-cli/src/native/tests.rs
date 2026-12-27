@@ -210,3 +210,12 @@ fn cpp_large_objects_keep_order_and_replace_values() {
 		r#"0 {"value":[100000,-5,1,null,-1,1,"new",99999]}"#
 	);
 }
+
+/// `BottomTab` だけを使うアプリも、開発中に OS のタブバーを組み込む。
+#[test]
+fn bottom_tabs_rebuild_the_development_host() {
+	assert!(super::is_related("ruvo/bottom-tab"));
+	assert!(super::is_related("ruvo/bottom-tabs"));
+	assert!(super::is_related("ruvo/native-tabs"));
+	assert!(!super::is_related("ruvo/view"));
+}

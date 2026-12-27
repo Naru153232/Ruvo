@@ -674,7 +674,11 @@ impl Painter<'_> {
 			return;
 		};
 		let icons = match module {
-			"tabBar" => node.children.iter().map(|id| self.icon_scene(*id)).collect(),
+			"tabBar" => node
+				.children
+				.iter()
+				.map(|id| self.icon_scene(*id))
+				.collect(),
 			_ => Vec::new(),
 		};
 		let content = ruvo_platform::OverlayContent::Native {
@@ -701,7 +705,10 @@ impl Painter<'_> {
 		let node = tree.nodes.get(&id)?;
 
 		if !matches!(node.tag(), "image" | "svg") {
-			return node.children.iter().find_map(|child| self.icon_scene(*child));
+			return node
+				.children
+				.iter()
+				.find_map(|child| self.icon_scene(*child));
 		}
 
 		let size = Size {
@@ -710,7 +717,11 @@ impl Painter<'_> {
 		};
 		let held = std::mem::take(&mut self.commands);
 
-		self.image(node, &node.style, Rect::new(0.0, 0.0, size.width, size.height));
+		self.image(
+			node,
+			&node.style,
+			Rect::new(0.0, 0.0, size.width, size.height),
+		);
 
 		let commands = std::mem::replace(&mut self.commands, held);
 
