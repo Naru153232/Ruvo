@@ -24,8 +24,8 @@ use super::platform::OverlayLayer;
 enum Content {
 	Glass {
 		view: Retained<UIView>,
-		/// 最後に設定した種類、色、角の丸み。同じなら設定し直さない。
-		look: Option<(bool, Option<Color>, f32)>,
+		/// 最後に設定した種類、色、角の丸み、反応の有無。同じなら設定し直さない。
+		look: Option<(bool, Option<Color>, f32, bool)>,
 	},
 	#[cfg(feature = "video")]
 	Video(Retained<objc2_quartz_core::CALayer>),
@@ -258,7 +258,11 @@ fn ui_color(color: Color) -> Option<Retained<AnyObject>> {
 }
 
 /// ガラスの効果を作る。iOS 26 より前なら None。
-fn glass_effect(clear: bool, tint: Option<Color>) -> Option<Retained<AnyObject>> {
+fn glass_effect(
+	clear: bool,
+	tint: Option<Color>,
+	interactive: bool,
+) -> Option<Retained<AnyObject>> {
 	let class = AnyClass::get(c"UIGlassEffect")?;
 	// UIGlassEffectStyle の Regular は 0、Clear は 1。
 	let style: isize = isize::from(clear);
@@ -271,12 +275,27 @@ fn glass_effect(clear: bool, tint: Option<Color>) -> Option<Retained<AnyObject>>
 		let _: () = unsafe { msg_send![&effect, setTintColor: &*color] };
 	}
 
+	if interactive {
+		// SAFETY: UIGlassEffect の interactive は BOOL を受け取る。
+		let _: () = unsafe { msg_send![&effect, setInteractive: true] };
+	}
+
 	Some(effect)
 }
 
-/// ガラスの種類、色、角の丸みを反映する。
-fn style_glass(view: &UIView, clear: bool, tint: Option<Color>, radius: f32) {
-	let Some(effect) = glass_effect(clear, tint) else {
+/// ガラスの種類、色、角の丸み、反応の有無を反映する。
+fn style_glass(view: &UIView, clear: bool, tint: Option<Color>, radius: f32, interactive: bool) {
+	// OS の反応は、ガラスのビューが触れられたときだけ起きる。触れた指は応答の順に画面まで届く。
+	view.setUserInteractionEnabled(interactive);
+
+	// SAFETY: view は UIVisualEffectView で、contentView はその子の UIView を返す。
+	let content: Option<Retained<UIView>> = unsafe { msg_send![view, contentView] };
+
+	if let Some(content) = content {
+		content.setMultipleTouchEnabled(true);
+	}
+
+	let Some(effect) = glass_effect(clear, tint, interactive) else {
 		return;
 	};
 
@@ -396,14 +415,17 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 				clear,
 				tint,
 				radius,
+				interactive,
 			} = overlay.content
 			else {
 				return;
 			};
-			let latest = Some((clear, tint, radius));
+			let latest = Some((clear, tint, radius, interactive));
+
+			shown.clip.setUserInteractionEnabled(interactive);
 
 			if *look != latest {
-				style_glass(view, clear, tint, radius);
+				style_glass(view, clear, tint, radius, interactive);
 				*look = latest;
 			}
 		}

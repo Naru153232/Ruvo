@@ -308,6 +308,11 @@ export type GlassViewProps = ViewProps & {
 	variant?: "regular" | "clear";
 	/** ガラスに重ねる色。透ける色を指定する。 */
 	tint?: string;
+	/**
+	 * 触れている間にガラスを反応させる。省略すると `false`。
+	 * iOS 26 以降は OS の反応になり、iOS 以外は少し大きくする。
+	 */
+	interactive?: boolean;
 };
 
 /**
@@ -315,8 +320,9 @@ export type GlassViewProps = ViewProps & {
  * iOS 26 以降は OS の Liquid Glass になり、ほかは Ruvo がぼかして描く。
  */
 export const GlassView: Component<GlassViewProps> = (props) => {
-	const { variant = "regular", tint, style, ...rest } = props;
-	const name = variant === "clear" ? "ruvo-glass ruvo-glass-clear" : "ruvo-glass";
+	const { variant = "regular", tint, interactive, style, ...rest } = props;
+	const frost = variant === "clear" ? "ruvo-glass ruvo-glass-clear" : "ruvo-glass";
+	const name = interactive ? `${frost} ruvo-glass-interactive` : frost;
 	let shown = style;
 
 	// 後に書いた `style` の指定が勝つ。
@@ -332,6 +338,7 @@ export const GlassView: Component<GlassViewProps> = (props) => {
 		style: shown,
 		"data-glass": variant,
 		"data-tint": tint,
+		"data-glass-interactive": interactive ? "true" : undefined,
 	} as ViewProps);
 };
 

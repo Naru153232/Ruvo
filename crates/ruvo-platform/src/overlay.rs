@@ -45,6 +45,8 @@ pub enum OverlayContent {
 		tint: Option<Color>,
 		/// 角の丸み。
 		radius: f32,
+		/// 触れている間に OS のガラスを反応させるか。反応の指定がない OS では使わない。
+		interactive: bool,
 	},
 }
 

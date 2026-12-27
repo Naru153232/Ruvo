@@ -277,6 +277,21 @@ textarea:focus {
 	}
 }
 
+/* interactive のガラス。iOS 26 以降は OS が反応するので、大きさは変えない。 */
+.ruvo-glass-interactive {
+	transition: scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+.ruvo-glass-interactive:active {
+	scale: 1.04;
+}
+
+@media (platform: ios) {
+	.ruvo-glass-interactive:active {
+		scale: 1;
+	}
+}
+
 .ruvo-container {
 	box-sizing: border-box;
 	width: 100%;

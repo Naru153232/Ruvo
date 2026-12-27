@@ -73,8 +73,8 @@ export default function App(): JSXElement {
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱（`Row`/`Column` は `align` `justify` `wrap`、`Spacer` は `size`、`Divider` は `thickness` `color` `inset`） |
 | `Grid` | `columns` `rows` `columnGap` `rowGap` |
 | `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
-| `GlassView` | `variant` `tint` |
-| `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `onTap`（Liquid Glass の板） |
+| `GlassView` | `variant` `tint` `interactive`（触れると反応） |
+| `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `interactive` `onTap`（Liquid Glass の板） |
 | `KeyboardAvoidingView` | `View` と同じ。`type KeyboardAvoidingViewProps` |
 | `SafeAreaView` | `edges` |
 | `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |

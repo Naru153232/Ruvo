@@ -14,6 +14,8 @@ export type GlassPanelProps = Omit<ElementProps["view"], "children" | "onPress">
 	tint?: string;
 	/** 角の丸み。省略すると 24。 */
 	radius?: number;
+	/** 触れている間にガラスを反応させる。省略すると `false`。 */
+	interactive?: boolean;
 	/** 板を押したとき。 */
 	onTap?: () => void;
 };
@@ -34,7 +36,7 @@ function translucent(color: string | undefined): string | undefined {
 /** 見出しと説明を持つガラスの板。大きさは CSS で変える。 */
 export const GlassPanel: Component<GlassPanelProps> = (props) => {
 	const {
-		title, subtitle, clear, tint, radius = 24, onTap, class: given, className, ...rest
+		title, subtitle, clear, tint, radius = 24, interactive, onTap, class: given, className, ...rest
 	} = props;
 	const name = ["ruvo-glass-panel", className ?? given].filter(Boolean).join(" ");
 
@@ -49,6 +51,7 @@ export const GlassPanel: Component<GlassPanelProps> = (props) => {
 				clear: clear === true,
 				tint: tint ?? null,
 				radius,
+				interactive: interactive === true,
 				onTap: () => onTap?.(),
 			}),
 		});
@@ -61,6 +64,7 @@ export const GlassPanel: Component<GlassPanelProps> = (props) => {
 		variant: clear ? "clear" : "regular",
 		tint: translucent(tint),
 		borderRadius: radius,
+		interactive,
 		onPress: onTap,
 		children: [
 			title ? jsx("text", { class: "ruvo-glass-panel-title", children: title }) : null,
