@@ -54,6 +54,20 @@ pub(super) fn package(
 		work.path(),
 		&entitlements,
 	)?;
+
+	// プロファイルにない権限は後から足せない。実機で必ず失敗するので、組み立てる前に知らせる。
+	if data.native.apple_sign_in {
+		let granted = run(Command::new("/usr/libexec/PlistBuddy")
+			.args(["-c", "Print :com.apple.developer.applesignin:0"])
+			.arg(&entitlements));
+
+		ensure!(
+			granted.is_ok(),
+			"The provisioning profile does not allow Sign in with Apple. Enable the capability for {} and download the profile again",
+			data.identifier
+		);
+	}
+
 	let extension = !data.widgets.is_empty() || data.native.live_activities;
 	let widget_entitlements = work.path().join("widgets.entitlements");
 	let mut group = None;

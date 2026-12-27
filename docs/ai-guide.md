@@ -85,19 +85,34 @@ export default function App(): JSXElement {
 | `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` `color`（`Switch` は `trackColor` `thumbColor`）。OS の部品があればそれで表示し、`native={false}` で Ruvo が描く（`Slider` `Progress` `Select` `DatePicker` なども同じ） |
 | `SegmentedControl` `Stepper` `PageControl` | `options` `value` / `value` `min` `max` `step` / `count` `index`、`onChange(next)` |
 | `Slider` | `value` `min` `max` `step`（数値以外は `values={["S", "M", "L"]}`） `onChange(next)` `onSlidingComplete` `inverted` |
-| `Progress` / `Spinner` | `value` `max` `indeterminate` `color` / `aria-label` `size` `animating` |
-| `Select` | `options={[{ value, label, disabled }]}` `value` `onChange(next)` `placeholder` `onOpen` `onClose` `itemStyle` |
+| `Progress` / `Spinner` | `value` `max` `indeterminate` `color` `variant="circular"` / `aria-label` `size` `animating` |
+| `Select` | `options={[{ value, label, disabled }]}` `value` `onChange(next)` `placeholder` `onOpen` `onClose` `itemStyle` `display="menu"` |
+| `DateTimePicker` `MultiDatePicker` | `value`（`YYYY-MM-DDTHH:MM` / 日付の配列） `onChange(next)`。`DatePicker` `TimePicker` と同じく `display="compact" \| "graphical" \| "wheel"` |
+| `WheelPicker` `ComboBox` | `options` `value` `onChange(next)`（`ComboBox` は自由な文字も入力できる） |
+| `ColorPicker` | `value`（`#rrggbb`） `onChange(next)` `alpha` |
+| `Gauge` `Rating` | `value` `min` `max` `variant` `label` `currentValueLabel` / `value` `max` `onChange(next)` `allowHalf` |
+| `SystemButton` `PasteButton` | `title` `variant` `destructive` `onPress` / `onPaste(text)` |
 | `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` `minimumDate` `maximumDate` `minuteStep` |
 | `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
 | `BottomSheet` | `visible` `onClose` `detents={["auto", "half", "full"]}` `dismissible` `backdrop`（指で引ける面） |
 | `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く |
 | `SwipeActions` | `leading` `trailing`（`[{ label, onPress, color, destructive }]`） `fullSwipe`。一覧の行を包む |
-| `Popover` `Tooltip` | `visible` `content` `onClose` / `label` |
+| `Popover` `Tooltip` | `visible` `content` `onClose` `placement` `arrow` `glass` / `label` |
 | `Pager` | `index` `onChange(next)` `indicator`（子が 1 ページずつ） |
 | `Avatar` `Badge` `Chip` `Card` | `name` `src` `size` / `value` `max` / `label` `selected` `onRemove` / 影の付いた枠 |
-| `Accordion` `FloatingButton` `SearchBar` | `title` `open` `defaultOpen` / `label` `icon` `position` / `value` `onChange(next)` `onSearch` `onCancel` |
+| `Accordion` `FloatingButton` `SearchBar` | `title` `open` `defaultOpen` / `label` `icon` `position` / `value` `onChange(next)` `onSearch` `onCancel` `native` |
 | `Canvas` | `commands`（図形、文字、画像の配列） |
+| `Label` `Link` | `icon` `title` / `href` `title` `onError`（押すと URL を開く文字） |
+| `ShareLink`（`ruvo/share-link`） | `url` `text` `title` `onShared` `onError`（共有画面を開くボタン） |
+| `FormSection` `LabeledContent` `GroupBox` | `title` `footer`（設定画面の面） / `label` `value` / 見出しと枠 |
+| `Toolbar` `ControlGroup` `EmptyState` | `leading` `title` `trailing` `bottom` / ボタンをまとめる枠 / `icon` `title` `description` `actions` |
+| `TreeView` | `data`（`{ id, label, icon, children }`） `expanded` `onExpandedChange` `selected` `onSelect` |
+| `DataTable` | `columns`（`{ key, title, width, align, sortable, render }`） `data` `keyExtractor` `sort` `onSortChange` `selected` `onSelectionChange` |
+| `SplitView` | `sidebar` `content` `detail` `inspector` `column` `onColumnChange` `resizable`（広い画面は並べ、狭い画面は1欄） |
+| `ViewThatFits` `TimelineView` | 入る最初の子を表示 / `interval` と `children={(date) => …}` |
+| `ReorderableList` | `data` `renderItem` `keyExtractor` `onMove(from, to)`（`moveItem` で配列を作り直す） `onDelete` |
+| `Chart` | `type="bar" \| "line" \| "area" \| "point" \| "pie"` `labels` `series={[{ name, values }]}` `height` `formatValue` |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
 | `Suspense` | `fallback={…}`（子の読み込みを待つ） |
 | `Skeleton` | `width` `height` `radius` `lines`（読み込み中の形） |
@@ -174,6 +189,11 @@ export default function App() {
 | `ruvo/native-tabs` | `NativeBottomTab` `NativeBottomTabs` `isNativeTabBarAvailable` (iOS の `UITabBar`) |
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `ruvo/video` `ruvo/audio` | 動画、音声 |
+| `ruvo/web-view` | `WebView` (`src` `html` `allowedHosts` `allowsLink` `onLoad` `onError` `onNavigate` `onMessage` `onReady` `fallback`)、`isWebViewAvailable`。既にある Web のページを見せる部品。画面は Ruvo の部品で作る（`docs/use/web-view.md`） |
+| `ruvo/map` | `MapView` (`region` か `center` と `zoom`、`markers` `polylines` `mapType` `showsUserLocation` `interactive` `onRegionChange` `onMarkerPress` `onPress` `fallback`)、`isMapAvailable`。iOS と macOS（`docs/use/map.md`） |
+| `ruvo/pdf-view` | `PdfView` (`src` `page` `onPageChange` `scale` `onLoad` `onError` `fallback`)、`isPdfAvailable`。iOS、macOS、Web（`docs/use/pdf-view.md`） |
+| `ruvo/preview` | `previewFile(source, { name, title })`、`isPreviewAvailable`。iOS のファイルのプレビュー。押下の中で最初の `await` より前に呼ぶ（`docs/use/preview.md`） |
+| `ruvo/apple-sign-in` | `AppleSignInButton` (`scopes` `nonce` `type` `variant` `radius` `disabled` `onSignIn` `onError` `fallback`)、`signInWithApple`、`appleCredentialState`、`isAppleSignInAvailable`。iOS だけ。`identityToken` は必ずサーバーで検証する（`docs/use/apple-sign-in.md`） |
 | `ruvo/network` `ruvo/storage` `ruvo/files` | 通信、保存、ファイル |
 | `ruvo/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
 | `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |

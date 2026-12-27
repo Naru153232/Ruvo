@@ -378,6 +378,46 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/symbol-view.ts"),
 	),
 	(
+		"ruvo/web-view",
+		"web-view.ts",
+		include_str!("../../../packages/ruvo/src/components/web-view.ts"),
+	),
+	(
+		"ruvo/web-view-web",
+		"web-view-web.ts",
+		include_str!("../../../packages/ruvo/src/components/web-view-web.ts"),
+	),
+	(
+		"ruvo/map",
+		"map.ts",
+		include_str!("../../../packages/ruvo/src/components/map.ts"),
+	),
+	(
+		"ruvo/pdf-view",
+		"pdf-view.ts",
+		include_str!("../../../packages/ruvo/src/components/pdf-view.ts"),
+	),
+	(
+		"ruvo/pdf-view-web",
+		"pdf-view-web.ts",
+		include_str!("../../../packages/ruvo/src/components/pdf-view-web.ts"),
+	),
+	(
+		"ruvo/document-data",
+		"document-data.ts",
+		include_str!("../../../packages/ruvo/src/data/document-data.ts"),
+	),
+	(
+		"ruvo/preview",
+		"preview.ts",
+		include_str!("../../../packages/ruvo/src/device/preview.ts"),
+	),
+	(
+		"ruvo/apple-sign-in",
+		"apple-sign-in.ts",
+		include_str!("../../../packages/ruvo/src/device/apple-sign-in.ts"),
+	),
+	(
 		"ruvo/glass-panel",
 		"glass-panel.ts",
 		include_str!("../../../packages/ruvo/src/components/glass-panel.ts"),
@@ -578,6 +618,66 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/popover.ts"),
 	),
 	(
+		"ruvo/label",
+		"label.ts",
+		include_str!("../../../packages/ruvo/src/components/label.ts"),
+	),
+	(
+		"ruvo/share-link",
+		"share-link.ts",
+		include_str!("../../../packages/ruvo/src/components/share-link.ts"),
+	),
+	(
+		"ruvo/form-section",
+		"form-section.ts",
+		include_str!("../../../packages/ruvo/src/components/form-section.ts"),
+	),
+	(
+		"ruvo/toolbar",
+		"toolbar.ts",
+		include_str!("../../../packages/ruvo/src/components/toolbar.ts"),
+	),
+	(
+		"ruvo/tree-view",
+		"tree-view.ts",
+		include_str!("../../../packages/ruvo/src/components/tree-view.ts"),
+	),
+	(
+		"ruvo/data-table",
+		"data-table.ts",
+		include_str!("../../../packages/ruvo/src/components/data-table.ts"),
+	),
+	(
+		"ruvo/split-view",
+		"split-view.ts",
+		include_str!("../../../packages/ruvo/src/components/split-view.ts"),
+	),
+	(
+		"ruvo/view-that-fits",
+		"view-that-fits.ts",
+		include_str!("../../../packages/ruvo/src/components/view-that-fits.ts"),
+	),
+	(
+		"ruvo/timeline-view",
+		"timeline-view.ts",
+		include_str!("../../../packages/ruvo/src/components/timeline-view.ts"),
+	),
+	(
+		"ruvo/reorderable-list",
+		"reorderable-list.ts",
+		include_str!("../../../packages/ruvo/src/components/reorderable-list.ts"),
+	),
+	(
+		"ruvo/chart",
+		"chart.ts",
+		include_str!("../../../packages/ruvo/src/components/chart.ts"),
+	),
+	(
+		"ruvo/chart-shapes",
+		"chart-shapes.ts",
+		include_str!("../../../packages/ruvo/src/components/chart-shapes.ts"),
+	),
+	(
 		"ruvo/pager",
 		"pager.ts",
 		include_str!("../../../packages/ruvo/src/components/pager.ts"),
@@ -621,6 +721,61 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"ruvo/context-menu",
 		"context-menu.ts",
 		include_str!("../../../packages/ruvo/src/components/context-menu.ts"),
+	),
+	(
+		"ruvo/month-grid",
+		"month-grid.ts",
+		include_str!("../../../packages/ruvo/src/components/month-grid.ts"),
+	),
+	(
+		"ruvo/wheel-picker",
+		"wheel-picker.ts",
+		include_str!("../../../packages/ruvo/src/components/wheel-picker.ts"),
+	),
+	(
+		"ruvo/date-display",
+		"date-display.ts",
+		include_str!("../../../packages/ruvo/src/components/date-display.ts"),
+	),
+	(
+		"ruvo/date-time-picker",
+		"date-time-picker.ts",
+		include_str!("../../../packages/ruvo/src/components/date-time-picker.ts"),
+	),
+	(
+		"ruvo/color-value",
+		"color-value.ts",
+		include_str!("../../../packages/ruvo/src/components/color-value.ts"),
+	),
+	(
+		"ruvo/color-picker",
+		"color-picker.ts",
+		include_str!("../../../packages/ruvo/src/components/color-picker.ts"),
+	),
+	(
+		"ruvo/gauge",
+		"gauge.ts",
+		include_str!("../../../packages/ruvo/src/components/gauge.ts"),
+	),
+	(
+		"ruvo/rating",
+		"rating.ts",
+		include_str!("../../../packages/ruvo/src/components/rating.ts"),
+	),
+	(
+		"ruvo/combo-box",
+		"combo-box.ts",
+		include_str!("../../../packages/ruvo/src/components/combo-box.ts"),
+	),
+	(
+		"ruvo/system-button",
+		"system-button.ts",
+		include_str!("../../../packages/ruvo/src/components/system-button.ts"),
+	),
+	(
+		"ruvo/paste-button",
+		"paste-button.ts",
+		include_str!("../../../packages/ruvo/src/components/paste-button.ts"),
 	),
 	(
 		"ruvo/picker",
@@ -741,6 +896,16 @@ fn implementation(
 		("ruvo", "SwipeActions") => Some("ruvo/swipe-actions"),
 		("ruvo", "Popover" | "Tooltip") => Some("ruvo/popover"),
 		("ruvo", "Pager") => Some("ruvo/pager"),
+		("ruvo", "Label" | "Link") => Some("ruvo/label"),
+		("ruvo", "FormSection" | "LabeledContent" | "GroupBox") => Some("ruvo/form-section"),
+		("ruvo", "Toolbar" | "ControlGroup" | "EmptyState") => Some("ruvo/toolbar"),
+		("ruvo", "TreeView") => Some("ruvo/tree-view"),
+		("ruvo", "DataTable") => Some("ruvo/data-table"),
+		("ruvo", "SplitView") => Some("ruvo/split-view"),
+		("ruvo", "ViewThatFits") => Some("ruvo/view-that-fits"),
+		("ruvo", "TimelineView") => Some("ruvo/timeline-view"),
+		("ruvo", "ReorderableList" | "moveItem") => Some("ruvo/reorderable-list"),
+		("ruvo", "Chart") => Some("ruvo/chart"),
 		(
 			"ruvo",
 			"Accordion" | "Avatar" | "Badge" | "Card" | "Chip" | "FloatingButton" | "SearchBar",
@@ -786,6 +951,14 @@ fn implementation(
 		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
 		("ruvo", "SplashView") => Some("ruvo/splash"),
 		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),
+		("ruvo", "DateTimePicker" | "MultiDatePicker") => Some("ruvo/date-time-picker"),
+		("ruvo", "WheelPicker") => Some("ruvo/wheel-picker"),
+		("ruvo", "ColorPicker") => Some("ruvo/color-picker"),
+		("ruvo", "Gauge") => Some("ruvo/gauge"),
+		("ruvo", "Rating") => Some("ruvo/rating"),
+		("ruvo", "ComboBox") => Some("ruvo/combo-box"),
+		("ruvo", "SystemButton") => Some("ruvo/system-button"),
+		("ruvo", "PasteButton") => Some("ruvo/paste-button"),
 		("ruvo", "OS" | "Platform")
 		| ("ruvo/device", "AppState" | "OS" | "Platform" | "Keyboard" | "SystemTheme") => {
 			Some("ruvo/environment")

@@ -73,6 +73,15 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `SwipeActions` | 行を横へ引くと出る操作。[使い方](../use/swipe-actions.md) |
 | `Popover` / `Tooltip` | 要素のそばに出す面と説明。[使い方](../use/popover.md) |
 | `Pager` | 横に払ってめくるページ。[使い方](../use/pager.md) |
+| `Label` / `Link` / `ShareLink` (`ruvo/share-link`) | 絵柄と文字、URL を開く文字、共有するボタン。[使い方](../use/label.md) |
+| `FormSection` / `LabeledContent` / `GroupBox` | 設定画面の形。[使い方](../use/form-section.md) |
+| `Toolbar` / `ControlGroup` / `EmptyState` | 操作の並びと、中身がないときの表示。[使い方](../use/toolbar.md) |
+| `TreeView` | 階層の一覧。[使い方](../use/tree-view.md) |
+| `DataTable` | 列と行の表。[使い方](../use/data-table.md) |
+| `SplitView` | 欄を並べる画面。[使い方](../use/split-view.md) |
+| `ViewThatFits` / `TimelineView` | 入る子を選ぶ、間隔ごとに描き直す。[使い方](../use/view-that-fits.md) |
+| `ReorderableList` | 並べ替えと削除。[使い方](../use/reorderable-list.md) |
+| `Chart` | グラフ。[使い方](../use/chart.md) |
 | `SegmentedControl` / `Stepper` / `PageControl` | 短い候補、数の増減、今のページ。[使い方](../use/segmented-control.md) |
 | `Avatar` / `Badge` / `Chip` / `Card` / `Accordion` / `FloatingButton` / `SearchBar` | 小さな表示と操作の部品。[使い方](../use/display.md) |
 | `onGestureStart` など | 拡大と回転、ペンの筆圧と傾き。[使い方](../use/gestures.md) |
@@ -80,6 +89,11 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
 | `BottomTab.View` / `BottomTab.Item` | 画面下のタブ。[使い方](../use/bottom-tab.md) |
 | `SymbolView` | SF Symbols の絵柄。[使い方](../use/symbol-view.md) |
+| `WebView` (`ruvo/web-view`) | Web のページ。[使い方](../use/web-view.md) |
+| `MapView` (`ruvo/map`) | OS の地図。[使い方](../use/map.md) |
+| `PdfView` (`ruvo/pdf-view`) | PDF。[使い方](../use/pdf-view.md) |
+| `previewFile` (`ruvo/preview`) | iOS のファイルのプレビュー。[使い方](../use/preview.md) |
+| `AppleSignInButton` (`ruvo/apple-sign-in`) | Apple でサインインのボタン。[使い方](../use/apple-sign-in.md) |
 | `Tab.View` / `Tab.Item` | 上部にも置けるタブ。[使い方](../use/tab.md) |
 | `BottomTabs` (`ruvo/bottom-tabs`) | 画面下のタブ。[使い方](../use/bottom-tabs.md) |
 | `NativeBottomTabs` (`ruvo/native-tabs`) | iOS 標準のタブバー。[使い方](../use/bottom-tabs.md) |
@@ -89,6 +103,13 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `MacOS` (`ruvo/mac-os`) | macOS だけの機能。[使い方](../use/mac-os.md) |
 | `Windows` (`ruvo/windows`) | Windows だけの機能。[使い方](../use/windows.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
+| `DateTimePicker` / `MultiDatePicker` | 日付と時刻、複数の日。[使い方](../use/date-time-picker.md) |
+| `WheelPicker` | 回して選ぶ。[使い方](../use/wheel-picker.md) |
+| `ColorPicker` | 色を選ぶ。[使い方](../use/color-picker.md) |
+| `Gauge` | 量を示す計器。[使い方](../use/gauge.md) |
+| `Rating` | 星の評価。[使い方](../use/rating.md) |
+| `ComboBox` | 入力と候補の選択。[使い方](../use/combo-box.md) |
+| `SystemButton` / `PasteButton` | OS の標準のボタンと貼り付け。[使い方](../use/system-button.md) |
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md)。npm のアイコン集は[部品をそのまま置く](../use/icon-libraries.md) |
 | `Canvas` | 図形、文字、画像を座標で置く。[使い方](../use/canvas.md) |
 | `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |

@@ -12,11 +12,11 @@ use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_core_foundation::{CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::CGImage;
-use objc2_ui_kit::UIView;
-use ruvo_platform::{Color, NodeId, Overlay, OverlayContent, Rect};
+use objc2_ui_kit::{UITextField, UIView};
+use ruvo_platform::{Color, ControlEvent, NodeId, Overlay, OverlayContent, Rect};
 use ruvo_render_apple as surface;
 
-use super::control::SystemControl;
+use super::control::{SystemControl, TouchGuard};
 use super::controller::RootController;
 use super::platform::OverlayLayer;
 
@@ -46,6 +46,9 @@ struct Shown {
 	content: Content,
 }
 
+/// 一覧から外したが、入力中なのでまだ画面に残している表示。
+pub struct Leaving(Vec<Shown>);
+
 /// 要素ごとの表示。
 #[derive(Default)]
 pub struct OverlayViews {
@@ -56,7 +59,11 @@ pub struct OverlayViews {
 
 impl OverlayViews {
 	/// 操作を知らせてきた部品の要素と、`read` ならその値を返す。
-	pub fn find_control(&self, sender: &AnyObject, read: bool) -> Option<(NodeId, Option<f32>)> {
+	pub fn find_control(
+		&self,
+		sender: &AnyObject,
+		read: bool,
+	) -> Option<(NodeId, Option<ControlEvent>)> {
 		self.shown
 			.iter()
 			.find_map(|(node, shown)| match &shown.content {
@@ -65,6 +72,30 @@ impl OverlayViews {
 				}
 				_ => None,
 			})
+	}
+
+	/// キーボードの入力を受けている部品の欄を返す。
+	pub fn active_field(&self) -> Option<Retained<UITextField>> {
+		self.shown.values().find_map(Shown::active_field)
+	}
+}
+
+impl Shown {
+	/// この要素の値を、作り直さずに見せられるか。操作部品は、種類と見せ方が同じときだけ使い回す。
+	fn fits(&self, overlay: &Overlay) -> bool {
+		match (&self.content, &overlay.content) {
+			(Content::Control(view), OverlayContent::Control(control)) => view.fits(control),
+			(Content::Control(_), _) | (_, OverlayContent::Control(_)) => false,
+			_ => true,
+		}
+	}
+
+	/// 入力を受けている欄。
+	fn active_field(&self) -> Option<Retained<UITextField>> {
+		match &self.content {
+			Content::Control(view) => view.active_field(),
+			_ => None,
+		}
 	}
 }
 
@@ -87,10 +118,11 @@ fn clip_view(mtm: MainThreadMarker, interactive: bool) -> Retained<UIView> {
 
 impl RootController {
 	/// 一覧に合わせて表示を作り、動かし、外す。Engine の処理が終わってから呼ぶ。
-	pub(super) fn apply_overlays(&self, list: super::platform::OverlayList) {
+	pub(super) fn apply_overlays(&self, list: super::platform::OverlayList) -> Leaving {
 		let parent = self.text_view();
 		let mut views = self.ivars().overlays.borrow_mut();
 		let mut next = HashMap::new();
+		let mut left = Vec::new();
 
 		// 手前の面は、ガラスのすぐ上、ほかの表示の下に置く。
 		let glasses = list
@@ -102,7 +134,10 @@ impl RootController {
 		let mut previous: Option<Retained<UIView>> = None;
 
 		for (overlay, layer) in list {
-			let old = views.shown.remove(&overlay.node);
+			let mut old = views.shown.remove(&overlay.node);
+
+			left.extend(old.take_if(|shown| !shown.fits(&overlay)));
+
 			let Some(mut shown) = old.or_else(|| create(self, &overlay, &layer)) else {
 				continue;
 			};
@@ -128,14 +163,52 @@ impl RootController {
 			next.insert(overlay.node, shown);
 		}
 
-		for (_, shown) in views.shown.drain() {
+		left.extend(views.shown.drain().map(|(_, shown)| shown));
+		views.shown = next;
+
+		// 入力中の欄を外すと、キーボードの知らせが Engine に届く。ほかの依頼を反映した後に回す。
+		let (typing, left): (Vec<_>, Vec<_>) = left
+			.into_iter()
+			.partition(|shown| shown.active_field().is_some());
+
+		for shown in left {
 			remove(shown);
 		}
 
-		views.shown = next;
-
 		if let Some(top) = &views.top {
 			parent.insertSubview_atIndex(top, glasses as isize);
+		}
+
+		Leaving(typing)
+	}
+
+	/// 外した表示と、見えないか使えなくなった部品の入力をやめる。
+	///
+	/// キーボードが閉じる知らせは、この中で Engine に届く。部品の一覧も依頼も借りていない間に呼ぶ。
+	pub(super) fn leave_overlays(&self, leaving: Option<Leaving>) {
+		if !self.ivars().typing.get() && leaving.as_ref().is_none_or(|left| left.0.is_empty()) {
+			return;
+		}
+
+		let left = leaving.map_or_else(Vec::new, |leaving| leaving.0);
+		let idle = {
+			let views = self.ivars().overlays.borrow();
+			let is_idle =
+				|shown: &&Shown| shown.clip.isHidden() || !shown.clip.isUserInteractionEnabled();
+
+			views
+				.shown
+				.values()
+				.filter(is_idle)
+				.find_map(Shown::active_field)
+		};
+
+		for field in left.iter().filter_map(Shown::active_field).chain(idle) {
+			self.stop_typing(&field);
+		}
+
+		for shown in left {
+			remove(shown);
 		}
 	}
 
@@ -300,9 +373,11 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 			}
 		}
 		OverlayContent::Control(control) => {
-			let view = SystemControl::create(owner, control.kind)?;
-			let clip = clip_view(mtm, false);
+			let view = SystemControl::create(owner, control)?;
+			let clip = TouchGuard::new(mtm).into_super();
 
+			clip.setClipsToBounds(true);
+			clip.setUserInteractionEnabled(false);
 			clip.addSubview(view.view());
 			Some(Shown {
 				clip,

@@ -34,6 +34,14 @@ const time = state("09:00");
 |---|---|---|
 | `boolean` | `false` | すべて |
 
+### `display`
+
+`Select` は `"menu"` で OS の選択欄を使います (`itemStyle` か使えない行があるときは使いません)。`DatePicker` と `TimePicker` は、`compact` (押すと開く欄)、`graphical` (暦。時刻は回す一覧)、`wheel` (回す一覧)、`field` (OS の入力欄) を指定できます。OS の部品がなければ Ruvo が描きます。省略すると、これまでと同じ欄です。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"menu" / "compact" \| "graphical" \| "wheel" \| "field"` | なし | すべて |
+
 ### `itemStyle`
 
 `Select` だけ。一覧の行すべてに足すスタイル。指定すると、OS のメニューではなく Ruvo が描きます。

@@ -8,7 +8,7 @@ declare module "*.module.css" {
 
 declare module "*.css" {}
 
-// import した画像とフォントは Engine の識別子を文字列として返す。
+// import した画像とフォントなどは Engine の識別子を文字列として返す。
 declare module "*.png" {
 	const source: string;
 	export default source;
@@ -58,6 +58,10 @@ declare module "*.aac" {
 	export default source;
 }
 declare module "*.wav" {
+	const source: string;
+	export default source;
+}
+declare module "*.pdf" {
 	const source: string;
 	export default source;
 }

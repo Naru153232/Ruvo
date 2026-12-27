@@ -121,6 +121,20 @@ pub fn format_time(seconds: i64) -> String {
 	format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
+/// `YYYY-MM-DDTHH:MM` を秒数にする。
+#[must_use]
+pub fn parse_datetime(text: &str) -> Option<i64> {
+	let (date, time) = text.split_once('T')?;
+
+	Some(parse_date(date)? + parse_time(time)?)
+}
+
+/// 秒数を `YYYY-MM-DDTHH:MM` にする。
+#[must_use]
+pub fn format_datetime(seconds: i64) -> String {
+	format!("{}T{}", format_date(seconds), format_time(seconds))
+}
+
 /// 表示の依頼。
 #[derive(Clone, Debug, PartialEq)]
 pub struct DialogRequest {
@@ -214,5 +228,20 @@ mod tests {
 		assert_eq!(format_time(DAY * 3 + 23 * 3600 + 59 * 60 + 59), "23:59");
 		assert_eq!(parse_time("24:00"), None);
 		assert_eq!(parse_time("9"), None);
+	}
+
+	/// 日付と時刻をつないだ形も、1970 年より前を含めて読んで書き戻せる。
+	#[test]
+	fn converts_datetimes() {
+		for text in ["1969-12-31T23:59", "2024-02-29T00:00", "2026-12-27T09:05"] {
+			assert_eq!(
+				parse_datetime(text).map(format_datetime).as_deref(),
+				Some(text)
+			);
+		}
+
+		for text in ["2026-12-27", "2026-02-29T09:05", "2026-12-27T24:00", "T"] {
+			assert_eq!(parse_datetime(text), None, "{text}");
+		}
 	}
 }

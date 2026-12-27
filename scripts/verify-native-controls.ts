@@ -4,7 +4,10 @@
  */
 import { snippet, withApp } from "./lib/app-test.ts";
 
-const guides = ["bottom-sheet", "display", "pager", "popover", "segmented-control", "swipe-actions"];
+const guides = [
+	"bottom-sheet", "color-picker", "combo-box", "date-time-picker", "display", "gauge", "pager", "popover",
+	"rating", "segmented-control", "swipe-actions", "system-button", "wheel-picker",
+];
 
 withApp((app) => {
 	for (const name of guides) {

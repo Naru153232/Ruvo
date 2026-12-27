@@ -22,23 +22,25 @@ use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 use ruvo_compiler::{
-	NativeFunction, NativeLanguage, NativeSource, NativeUnit, UpdateSet, native_files,
-	native_headers, native_jars,
+	NativeFunction, NativeLanguage, NativeModules, NativeSource, NativeUnit, UpdateSet,
+	native_files, native_headers, native_jars,
 };
 use sha2::{Digest, Sha256};
 
 use crate::config::Config;
 use crate::platform::Platform;
 
-/// デスクトップのバックグラウンド処理を使うモジュール。
-const BACKGROUND: &str = "ruvo/background-tasks";
+/// 位置を使うモジュール。地図に今の位置を出す処理を入れるかを決める。
+const LOCATION: &str = "ruvo/location";
 
 /// 一つのアプリが使うネイティブコード。
 pub struct NativeCode {
 	root: PathBuf,
 	units: Vec<NativeUnit>,
-	/// macOS では、バックグラウンド処理も Swift のライブラリに入れる。
-	pub background: bool,
+	/// アプリが使う SDK の機能のうち、Swift のライブラリに入れるもの。
+	pub modules: NativeModules,
+	/// 位置を使うか。
+	pub location: bool,
 	/// 設定で Info.plist に足す項目。開発用のアプリにも書く。
 	pub ios_info_plist: serde_json::Map<String, serde_json::Value>,
 	pub macos_info_plist: serde_json::Map<String, serde_json::Value>,
@@ -60,9 +62,14 @@ fn development_plist(
 	Ok(values)
 }
 
+/// 開発用のアプリの作り直しに関わる SDK のモジュールか。
+fn is_sdk(id: &str) -> bool {
+	id == LOCATION || NativeModules::SDK.iter().any(|(module, _)| *module == id)
+}
+
 /// ネイティブコードの選び直しに関わるモジュールの id か。
 pub fn is_related(id: &str) -> bool {
-	id == BACKGROUND || NativeLanguage::of(Path::new(id)).is_some()
+	is_sdk(id) || NativeLanguage::of(Path::new(id)).is_some()
 }
 
 /// 保存したときに、ネイティブコードを作り直すべきファイルか。
@@ -79,13 +86,15 @@ impl NativeCode {
 		let mut code = Self {
 			root: root.to_owned(),
 			units: Vec::new(),
-			background: false,
+			modules: NativeModules::default(),
+			location: false,
 			ios_info_plist: development_plist(root, Platform::Ios)?,
 			macos_info_plist: development_plist(root, Platform::Macos)?,
 		};
 
 		for id in ids {
-			code.background |= id == BACKGROUND;
+			code.modules.mark(id);
+			code.location |= id == LOCATION;
 
 			if NativeLanguage::of(Path::new(id)).is_none() {
 				continue;
@@ -164,7 +173,11 @@ impl NativeCode {
 		feed(env!("CARGO_PKG_VERSION").as_bytes());
 		// 成果物の場所には、エンジンのソースから求めたキーが含まれる。
 		feed(artifact.as_os_str().as_encoded_bytes());
-		feed(&[u8::from(self.background)]);
+		feed(&[u8::from(self.location)]);
+
+		for name in self.modules.names() {
+			feed(name.as_bytes());
+		}
 
 		for unit in &self.units {
 			feed(unit.name.as_bytes());

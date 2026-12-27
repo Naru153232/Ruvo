@@ -64,6 +64,8 @@ pub struct Ivars {
 	pub selection: Selection,
 	/// 描画面の上に重ねた表示。
 	pub overlays: RefCell<super::overlay::OverlayViews>,
+	/// 重ねた検索欄を編集しているか。
+	pub typing: Cell<bool>,
 	/// 開いている警告、操作の一覧、メニュー。
 	pub(super) dialog: RefCell<Option<super::dialog::Open>>,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
@@ -193,7 +195,11 @@ define_class!(
 		fn did_appear(&self, animated: bool) {
 			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
 			let _: () = unsafe { msg_send![super(self), viewDidAppear: animated] };
-			self.restore_input();
+
+			// 重ねた検索欄には、UIKit が入力先を戻している。
+			if !self.ivars().typing.get() {
+				self.restore_input();
+			}
 		}
 
 		/// メモリが足りない。
@@ -386,6 +392,7 @@ impl RootController {
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
 			overlays: RefCell::default(),
+			typing: Cell::new(false),
 			dialog: RefCell::new(None),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),

@@ -35,7 +35,7 @@ pub const NATIVE_REPLY_BYTES: usize = 4 * 1024 * 1024;
 pub const NATIVE_NAME_BYTES: usize = 64;
 
 /// 押下の中でだけ受け付ける、OS の画面を開く手続き。機能名と手続き名の組。
-pub const NATIVE_PROMPTS: [(&str, &str); 7] = [
+pub const NATIVE_PROMPTS: [(&str, &str); 8] = [
 	("contacts", "pick"),
 	("photos", "pick"),
 	("purchases", "purchase"),
@@ -44,6 +44,7 @@ pub const NATIVE_PROMPTS: [(&str, &str); 7] = [
 	("review", "request"),
 	// ほかのアプリを開くので、Linking.openURL と同じ条件にする。
 	("system", "openURL"),
+	("appleSignIn", "signIn"),
 ];
 
 /// ホストが結果を返せる種類。許可や端末の設定は操作時にも確かめる。
@@ -494,11 +495,13 @@ impl NativeCall {
 		Ok(())
 	}
 
-	/// 引数の上限。写真の保存だけは、中身を base64 で渡すので大きくする。
+	/// 引数の上限。ファイルの中身を base64 で渡す手続きだけは大きくする。
 	pub fn args_limit(module: &str, method: &str) -> usize {
 		match (module, method) {
-			// 残りの 1 KiB は、種類と拡張子の分。
-			("photos", "save") => PHOTO_SAVE_BYTES.div_ceil(3) * 4 + 1024,
+			// 残りの 1 KiB は、種類や名前の分。
+			("photos", "save") | ("pdf", "store") | ("quickLook", "open") => {
+				PHOTO_SAVE_BYTES.div_ceil(3) * 4 + 1024
+			}
 			_ => NATIVE_ARGS_BYTES,
 		}
 	}

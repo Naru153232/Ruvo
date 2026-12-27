@@ -342,3 +342,58 @@ fn svg_elements_select_the_vector_reader() {
 
 	assert!(update.package(true, true).unwrap().features.svg);
 }
+
+/// ページ、地図、PDF などは、使うものだけを選ぶ。保存したファイルの機能も、読むだけでは足さない。
+#[test]
+fn native_pages_select_only_their_own_modules() {
+	for (source, names) in [
+		(
+			"import { WebView } from \"ruvo/web-view\"; export default WebView;",
+			vec!["webView"],
+		),
+		(
+			"import { MapView } from \"ruvo/map\"; export default MapView;",
+			vec!["map"],
+		),
+		(
+			"import { PdfView } from \"ruvo/pdf-view\"; export default PdfView;",
+			vec!["pdf"],
+		),
+		(
+			"import { previewFile } from \"ruvo/preview\"; export default previewFile;",
+			vec!["quickLook"],
+		),
+		(
+			"import { signInWithApple } from \"ruvo/apple-sign-in\"; export default signInWithApple;",
+			vec!["appleSignIn"],
+		),
+		(
+			"import { View } from \"ruvo\"; export default View;",
+			vec![],
+		),
+	] {
+		let features = compile(source).package(true, true).unwrap().features;
+
+		assert_eq!(features.native.names(), names, "{source}");
+		assert!(!features.files && !features.location, "{source}");
+	}
+}
+
+/// 値を選ぶ部品は実装だけを取り込み、クリップボードは貼り付けのボタンだけが使う。
+#[test]
+fn value_components_follow_imports() {
+	let named = compile(
+		r#"import { ColorPicker, ComboBox, DateTimePicker, Gauge, MultiDatePicker, Rating,
+		   SystemButton, WheelPicker } from "ruvo";
+		   export const x = [ColorPicker, ComboBox, DateTimePicker, Gauge, MultiDatePicker, Rating,
+		   SystemButton, WheelPicker];"#,
+	);
+
+	assert!(!contains(&named, "ruvo"));
+	assert!(!contains(&named, "ruvo/clipboard"));
+
+	let paste = compile(r#"import { PasteButton } from "ruvo"; export const x = PasteButton;"#);
+
+	assert!(!contains(&paste, "ruvo"));
+	assert!(paste.package(true, true).unwrap().features.clipboard);
+}
