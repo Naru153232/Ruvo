@@ -16,15 +16,15 @@ const STAMP: &str = "node_modules/.ruvo-pnp";
 
 /// アプリか親のフォルダーの `.pnp.cjs`。yarn を使うアプリだけが対象。
 fn loader(root: &Path) -> Option<PathBuf> {
-	if crate::package_manager::select(root) != "yarn" {
-		return None;
-	}
-
-	root.canonicalize()
+	let file = root
+		.canonicalize()
 		.ok()?
 		.ancestors()
 		.map(|folder| folder.join(".pnp.cjs"))
-		.find(|file| file.is_file())
+		.find(|file| file.is_file())?;
+
+	// 道具の確認は外部のコマンドを使うので、`.pnp.cjs` があるときだけにする。
+	(crate::package_manager::select(root) == "yarn").then_some(file)
 }
 
 /// 依存が変わると `.pnp.cjs` が変わるので、その内容で見分ける。
