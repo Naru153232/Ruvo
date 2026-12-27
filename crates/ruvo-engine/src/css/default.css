@@ -767,6 +767,151 @@ textarea:focus {
 	}
 }
 
+/*
+ * `Screen` の `animation`。前半は現れるとき、`ruvo-leaving` は戻って消えるとき。
+ * 画面の背景は透明なことがあるので、消えるときは薄くもする。
+ */
+.ruvo-screen.ruvo-leaving {
+	position: absolute;
+	top: 0;
+	left: 0;
+	background-color: var(--ruvo-screen-background, transparent);
+	pointer-events: none;
+}
+
+.ruvo-screen-push.ruvo-leaving {
+	animation: ruvo-screen-push-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-push.ruvo-modal.ruvo-leaving {
+	animation: ruvo-screen-bottom-out 0.3s ease-in forwards;
+}
+
+.ruvo-screen-fade {
+	animation: ruvo-fade-in 0.25s ease-out;
+}
+
+.ruvo-screen-fade.ruvo-leaving {
+	animation: ruvo-fade-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-fade_from_bottom {
+	animation: ruvo-screen-rise-in 0.25s ease-out;
+}
+
+.ruvo-screen-fade_from_bottom.ruvo-leaving {
+	animation: ruvo-screen-rise-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide_from_right {
+	animation: ruvo-slide-left 0.25s ease-out;
+}
+
+.ruvo-screen-slide_from_right.ruvo-leaving {
+	animation: ruvo-screen-right-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide_from_left {
+	animation: ruvo-slide-right 0.25s ease-out;
+}
+
+.ruvo-screen-slide_from_left.ruvo-leaving {
+	animation: ruvo-screen-left-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide_from_top {
+	animation: ruvo-screen-top-in 0.25s ease-out;
+}
+
+.ruvo-screen-slide_from_top.ruvo-leaving {
+	animation: ruvo-screen-top-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide_from_bottom {
+	animation: ruvo-slide-up 0.25s ease-out;
+}
+
+.ruvo-screen-slide_from_bottom.ruvo-leaving {
+	animation: ruvo-screen-bottom-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-zoom {
+	animation: ruvo-screen-zoom-in 0.25s ease-out;
+}
+
+.ruvo-screen-zoom.ruvo-leaving {
+	animation: ruvo-screen-zoom-out 0.25s ease-in forwards;
+}
+
+@keyframes ruvo-screen-push-out {
+	to {
+		opacity: 0;
+		transform: translateX(30%);
+	}
+}
+
+@keyframes ruvo-screen-right-out {
+	to {
+		opacity: 0;
+		transform: translateX(100%);
+	}
+}
+
+@keyframes ruvo-screen-left-out {
+	to {
+		opacity: 0;
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ruvo-screen-top-in {
+	from {
+		transform: translateY(-100%);
+	}
+}
+
+@keyframes ruvo-screen-top-out {
+	to {
+		opacity: 0;
+		transform: translateY(-100%);
+	}
+}
+
+@keyframes ruvo-screen-bottom-out {
+	to {
+		opacity: 0;
+		transform: translateY(100%);
+	}
+}
+
+@keyframes ruvo-screen-rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(8%);
+	}
+}
+
+@keyframes ruvo-screen-rise-out {
+	to {
+		opacity: 0;
+		transform: translateY(8%);
+	}
+}
+
+@keyframes ruvo-screen-zoom-in {
+	from {
+		opacity: 0;
+		transform: scale(0.85);
+	}
+}
+
+@keyframes ruvo-screen-zoom-out {
+	to {
+		opacity: 0;
+		transform: scale(0.85);
+	}
+}
+
 /* 途中で現れる印とボタン。 */
 .ruvo-badge,
 .ruvo-bottom-badge,

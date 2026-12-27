@@ -110,7 +110,30 @@ Android の戻る操作は一画面戻り、先頭ではホストに処理を返
 
 どちらも `GoBack` キーとしてアプリに届きます。画面側でキーに `preventDefault()` や `stopPropagation()` を指定した場合はルーターに渡りません。iOS の読み上げ要素に対する「閉じる」操作も一画面戻ります。キーボードの Escape は直近のモーダルを閉じます。[端末の戻る操作の設計](../decisions/back.md)に、非表示の画面の扱いをまとめています。
 
-`animation="enter 150ms ease-out"` を `Router` または個別の `Screen` に指定すると、アプリの CSS に定義した `@keyframes enter` を画面の表示時に適用します。個別の設定が優先されます。動きを減らす設定はホストとエンジンに従います。
+## 画面の出し方
+
+`Screen` の `animation` で、その画面の出し方を選べます。`Router` に指定すると全画面の既定になり、`Screen` の指定が優先します。`animationDuration` で時間（ミリ秒）も変えられます。
+
+```tsx
+<Router animation="slide_from_right">
+	<Screen path="/" component={Home} />
+	<Screen path="/photo/:id" component={Photo} animation="zoom" animationDuration={400} />
+	<Screen path="/menu" component={Menu} animation="slide_from_bottom" />
+</Router>
+```
+
+| 値 | 動き |
+|---|---|
+| `"default"` | 指定がないときの動き。右から少し滑り込む。モーダルは下から |
+| `"none"` | 動かさない |
+| `"fade"` | 薄く現れる |
+| `"fade_from_bottom"` | 少し下から薄く現れる |
+| `"slide_from_right"`、`"slide_from_left"`、`"slide_from_top"`、`"slide_from_bottom"` | その向きから画面全体が滑り込む |
+| `"zoom"` | 小さい状態から広がる |
+
+戻るときは、戻る画面が逆向きに動いて消えます。消えている間は操作と読み上げを受けません。画面の背景が透明なので、戻り先と少し重なって見えます。重ねたくない場合は、CSS で `--ruvo-screen-background` に画面の背景色を指定してください。画面を追加する間、前の画面は下に残りません。指に追従する戻る操作もありません。`replace` で置き換えられる画面は、消える動きをせずにすぐ消えます。
+
+表の値以外は CSS の `animation` として扱います。`animation="enter 150ms ease-out"` なら、アプリの CSS に定義した `@keyframes enter` を画面の表示時に適用します。この場合、戻るときは画面がすぐに消えます。動きを減らす設定はホストとエンジンに従います。
 
 `onChange` で受け取る `NavigationSnapshot` は JSON に変換できます。履歴に含まれるのはバージョン、タブ、パスとモーダルの区別です。入力欄や画面内の `state` を永続化する場合は、アプリで別途保存してください。
 

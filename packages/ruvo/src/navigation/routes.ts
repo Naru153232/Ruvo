@@ -23,10 +23,28 @@ export type Route<P extends string = string> = {
 	readonly active: boolean;
 };
 
+/**
+ * 画面の出し方。名前は React Native の native-stack に合わせる。
+ * これ以外の文字列は、アプリの `@keyframes` を使う CSS の `animation` として扱う。
+ */
+export type ScreenAnimation =
+	| "default"
+	| "none"
+	| "fade"
+	| "fade_from_bottom"
+	| "slide_from_right"
+	| "slide_from_left"
+	| "slide_from_top"
+	| "slide_from_bottom"
+	| "zoom"
+	| (string & {});
+
 type ScreenProps<P extends Path> = {
 	path: P;
 	component: Component<Route<NoInfer<P>>>;
-	animation?: string;
+	animation?: ScreenAnimation;
+	/** 画面の出入りにかける時間(ミリ秒)。 */
+	animationDuration?: number;
 };
 
 /** Router の直下で、パスと表示するコンポーネントを結び付ける。 */
@@ -38,7 +56,8 @@ type Segment = { literal: string } | { name: string };
 export type Definition = {
 	pattern: string;
 	component: Component;
-	animation?: string;
+	animation?: ScreenAnimation;
+	animationDuration?: number;
 	parts: Segment[];
 	score: string;
 };
@@ -156,7 +175,7 @@ export function definitions(children: Child): Definition[] {
 			throw new TypeError(message("routes.child"));
 		}
 
-		const { path, component, animation } = child.props;
+		const { path, component, animation, animationDuration } = child.props;
 
 		if (typeof path !== "string" || typeof component !== "function") {
 			throw new TypeError(message("routes.props"));
@@ -172,7 +191,9 @@ export function definitions(children: Child): Definition[] {
 		known.add(key);
 		const score = parts.map((part) => "literal" in part ? "1" : "0").join("");
 
-		result.push({ pattern: path, component, animation, parts, score });
+		result.push({
+			pattern: path, component, animation, animationDuration, parts, score,
+		});
 	}
 	add(children);
 
