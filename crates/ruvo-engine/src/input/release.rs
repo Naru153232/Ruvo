@@ -1,10 +1,17 @@
 //! ポインターを離したときの操作と取り消し。
 
-use super::{focus_target, input_available, point_payload, pointer_payload};
+use super::{focus_target, input_available, is_key_pressable, point_payload, pointer_payload};
 use crate::engine::Engine;
 use crate::hit::{hit, local_point};
 use crate::tree::Node;
 use ruvo_platform::{JsEngine, NodeId, Platform, Point, PointerEvent, PointerKind, TextSystem};
+
+/// 押している間を知りたい要素かを返す。`Pressable` などが当たる。
+fn watches_press(node: &Node) -> bool {
+	let listens = |name| node.element().is_some_and(|element| element.flag(name));
+
+	["onPressIn", "onPressOut"].into_iter().any(listens)
+}
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 離したときの処理をする。
@@ -131,9 +138,29 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				continue;
 			}
 
-			// 押した要素そのものがないので、クリックと長押しにはしない。
-			(press.target, press.clicks) = (parent, false);
-			(press.long_press, press.selecting) = (None, None);
+			// 押した要素そのものがないので、クリックと長押しにはしない。ただし、押している間を知る
+			// 要素が中身を入れ替えただけなら、その要素を押し続けていることにする。
+			let swapped = tree.path(parent).any(|id| watches_press(&tree.nodes[&id]))
+				&& !(tree.path(press.target))
+					.take_while(|id| *id != parent)
+					.map(|id| &tree.nodes[&id])
+					.any(|node| is_key_pressable(node) || watches_press(node));
+
+			if !swapped {
+				(press.clicks, press.long_press) = (false, None);
+			}
+
+			(press.target, press.selecting) = (parent, None);
+		}
+
+		// 押した見た目と `pressout` も祖先へ移さないと、押したままになる。
+		let moved: Vec<u64> = (self.tree.interaction.active.iter())
+			.filter(|(_, id)| self.tree.path(**id).any(|id| id == removed))
+			.map(|(pointer, _)| *pointer)
+			.collect();
+
+		for pointer in moved {
+			self.tree.interaction.active.insert(pointer, parent);
 		}
 	}
 
@@ -154,7 +181,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.end_touch_gesture(event.id);
 		self.release_idle_pull();
 
-		if press.scrolls.is_none() && !press.claimed {
+		if let Some(drag) = press.scrolls {
+			// 指で動かしていた一覧にも終わりを伝え、途中の位置に残さず区切りへそろえる。
+			self.emit_position(drag.target, "scrollenddrag");
+			self.throw_scroll(drag.target, Point::default());
+		} else if !press.claimed {
 			let payload = pointer_payload(&self.tree, press.target, &event);
 
 			self.emit(press.target, "pointercancel", payload);

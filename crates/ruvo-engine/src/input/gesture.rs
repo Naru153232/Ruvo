@@ -158,10 +158,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// スクロールを始めた指の取り消しは、既に伝えてある。
 		let cancels = press.scrolls.is_none() && !press.claimed;
 		let (target, last) = (press.target, press.last);
+		let scrolled = press.scrolls.take();
 
 		(press.clicks, press.claimed) = (false, true);
-		(press.scrolls, press.long_press) = (None, None);
+		press.long_press = None;
 		self.set_active(&last, None);
+
+		// この指の一覧のドラッグは、ここで終わる。
+		if let Some(drag) = scrolled {
+			self.emit_position(drag.target, "scrollenddrag");
+		}
 
 		if cancels && self.tree.get(target).is_some() {
 			let payload = pointer_payload(&self.tree, target, &last);

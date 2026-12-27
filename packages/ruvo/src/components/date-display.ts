@@ -7,7 +7,7 @@ import { addMonths, dayText, isDay, monthLength, MonthGrid } from "ruvo/month-gr
 import { nativeControl } from "ruvo/native-control";
 import { Popover } from "ruvo/popover";
 import { styleText } from "ruvo/props";
-import { useState } from "ruvo/state";
+import { useEffect, useState } from "ruvo/state";
 import { WheelPicker } from "ruvo/wheel-picker";
 
 type ViewProps = Omit<ElementProps["view"], "children" | "onChange">;
@@ -166,6 +166,13 @@ const Compact: Component<DateDisplayProps> = (props) => {
 	const [open, setOpen] = useState(false);
 	const hint = mode === "date" ? "YYYY-MM-DD" : mode === "time" ? "HH:mm" : "YYYY-MM-DD HH:mm";
 	const text = value === undefined ? undefined : shown(mode, value);
+
+	// 無効になったら閉じる。もう一度使えるようになっても、勝手に開かない。
+	useEffect(() => {
+		if (disabled) {
+			setOpen(false);
+		}
+	}, [disabled]);
 
 	return jsx(Popover, {
 		visible: open && !disabled,

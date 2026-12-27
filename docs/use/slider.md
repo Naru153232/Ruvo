@@ -21,6 +21,8 @@ const size = state("M");
 
 [View の props](view.md) も使えます。
 
+横に引いている指は、外側の行のスワイプなどに取られません。引いている途中で無効にすると、そこで `onSlidingComplete` を呼びます。
+
 ## Props
 
 ### `disabled`

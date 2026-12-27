@@ -3,7 +3,7 @@
 mod common;
 
 use common::App;
-use ruvo_platform::{Event, KeyEvent, PointerKind, PointerPhase};
+use ruvo_platform::{Event, KeyEvent, PointerButton, PointerEvent, PointerKind, PointerPhase};
 
 /// 届いたイベントを `番号 種類` で記録し、`answer` の式の値を返す画面を作る。
 fn app(ops: &str, css: &str, answer: &str) -> App {
@@ -201,6 +201,96 @@ fn drags_survive_the_removal_of_the_pressed_element() {
 			["4 pointerdown", "4 pointermove", "2 pointermove", last]
 		);
 	}
+}
+
+/// 押した見た目で中身を入れ替えても、押したままにならず、クリックになる。
+#[test]
+fn swapping_the_pressed_content_keeps_the_press() {
+	let ops = "['create',1,'view'],['create',2,'view'],['create',3,'view'],
+		['prop',2,'class','row'],['prop',3,'class','row'],['prop',2,'onPressIn',true],
+		['prop',2,'onPressOut',true],
+		['insert',1,2,null],['insert',2,3,null],['root',1]";
+	// 消えた中身がそれ自体を押せる要素なら、代わりに祖先を押したことにしない。
+	for (extra, clicks) in [("", true), (",['prop',3,'onPressIn',true]", false)] {
+		let answer = "void (type === 'pressin' && v.commit([['remove',3],['create',4,'view'],
+			['prop',4,'class','row'],['insert',2,4,null]]))";
+		let mut app = app(&format!("{ops}{extra}"), ".row{height:60px}", answer);
+
+		app.pointer(PointerKind::Touch, PointerPhase::Down, 50.0, 30.0);
+		app.pointer(PointerKind::Touch, PointerPhase::Up, 50.0, 30.0);
+		let seen = logs(&mut app);
+
+		assert!(seen.contains(&"2 pressout".to_owned()), "{seen:?}");
+		assert_eq!(
+			seen.iter().any(|line| line == "2 click"),
+			clicks,
+			"{seen:?}"
+		);
+	}
+}
+
+/// 指で動かしている途中で取り消されても、一覧は終わりを受け取り、区切りへそろう。
+#[test]
+fn cancelled_scroll_drags_end_and_snap() {
+	let ops = "['create',1,'view'],['create',2,'view'],['prop',1,'class','list'],
+		['prop',2,'class','tall'],['prop',1,'snapToInterval',40],['insert',1,2,null],['root',1]";
+	let css = ".list{height:100px;overflow:auto} .tall{height:900px;flex-shrink:0}";
+	let mut app = app(ops, css, "undefined");
+
+	app.pointer(PointerKind::Touch, PointerPhase::Down, 5.0, 80.0);
+
+	for y in [60.0, 30.0] {
+		app.advance(100.0);
+		app.pointer(PointerKind::Touch, PointerPhase::Move, 5.0, y);
+	}
+
+	logs(&mut app);
+	app.pointer(PointerKind::Touch, PointerPhase::Cancel, 5.0, 30.0);
+	let seen = logs(&mut app);
+
+	assert!(seen.contains(&"1 scrollenddrag".to_owned()), "{seen:?}");
+
+	for _ in 0..100 {
+		app.advance(16.0);
+	}
+
+	let seen = logs(&mut app);
+
+	assert!(seen.contains(&"1 scroll".to_owned()), "{seen:?}");
+}
+
+/// 一覧を動かしている指が拡大と回転に使われたら、一覧のドラッグはそこで終わる。
+#[test]
+fn gestures_end_the_scroll_drag_they_take_over() {
+	let ops = "['create',1,'view'],['create',2,'view'],['prop',1,'class','list'],
+		['prop',2,'class','tall'],['insert',1,2,null],['root',1]";
+	let css = ".list{height:100px;overflow:auto} .tall{height:900px;flex-shrink:0}";
+	let mut app = app(ops, css, "type === 'gesturestart'");
+	let touch = |app: &mut App, id, phase, y| {
+		app.engine.handle(Event::Pointer(PointerEvent {
+			id,
+			phase,
+			kind: PointerKind::Touch,
+			button: PointerButton::Primary,
+			x: 5.0,
+			y,
+			modifiers: Default::default(),
+			pen: Default::default(),
+		}));
+	};
+
+	touch(&mut app, 1, PointerPhase::Down, 80.0);
+
+	for y in [60.0, 30.0] {
+		app.advance(16.0);
+		touch(&mut app, 1, PointerPhase::Move, y);
+	}
+
+	logs(&mut app);
+	touch(&mut app, 2, PointerPhase::Down, 90.0);
+	let seen = logs(&mut app);
+
+	assert!(seen.contains(&"1 scrollenddrag".to_owned()), "{seen:?}");
 }
 
 /// フォーカスできると指定した要素は、Tab と名前で移れて Enter で押せる。
