@@ -86,11 +86,22 @@ fn install(collection: &mut Collection, bytes: Blob<u8>) -> Result<Vec<String>, 
 	for script in FALLBACK_SCRIPTS {
 		let script = Script::from_bytes(*script);
 
+		// 先に OS の候補を引いておく。空の一覧へ足すと、OS の候補が二度と調べられなくなる。
+		let _ = collection.fallback_families(script).count();
+
 		collection.append_fallbacks(script, families.iter().copied());
 	}
 
-	for generic in [GenericFamily::SansSerif, GenericFamily::SystemUi] {
-		collection.append_generic_families(generic, families.iter().copied());
+	// OS に書体がない環境でだけ、総称にも足す。OS の書体があるときに足すと、
+	// 既定の書体 (sans-serif) が足した書体に置き換わる。
+	if collection
+		.generic_families(GenericFamily::SansSerif)
+		.next()
+		.is_none()
+	{
+		for generic in [GenericFamily::SansSerif, GenericFamily::SystemUi] {
+			collection.append_generic_families(generic, families.iter().copied());
+		}
 	}
 
 	let mut names = Vec::new();
@@ -138,6 +149,55 @@ mod tests {
 				Command::Glyphs(run) if run.font.bytes.as_ref().as_ref() == bytes
 			)
 		})
+	}
+
+	/// かなのないフォントを足しても、OS の書体で出ていた文字は変わらない。
+	#[test]
+	fn registration_keeps_system_fonts_for_other_text() {
+		use ruvo_platform::{Command, Paragraph, Point, Span, TextAlign, TextStyle};
+
+		/// 既定の書体で配置し、使われた書体と字形の番号を並べる。
+		fn drawn(text: &mut ParleyText, source: &str) -> Vec<(usize, u32)> {
+			let paragraph = Paragraph {
+				spans: vec![Span {
+					text: source.into(),
+					style: TextStyle::default(),
+				}],
+				align: TextAlign::Start,
+				rtl: false,
+				wrap: true,
+				ellipsis: false,
+				max_lines: None,
+				tabs: ruvo_platform::Tabs::default(),
+				boxes: Vec::new(),
+			};
+			let mut commands = Vec::new();
+
+			text.layout(&paragraph, None)
+				.draw(Point::default(), &mut commands);
+			commands
+				.iter()
+				.filter_map(|command| match command {
+					Command::Glyphs(run) => Some(run),
+					_ => None,
+				})
+				.flat_map(|run| {
+					let size = run.font.bytes.as_ref().as_ref().len();
+
+					run.glyphs.iter().map(move |glyph| (size, glyph.id))
+				})
+				.collect()
+		}
+
+		let samples = ["HOA", "の", "デモ", "View・Text", "漢字。"];
+		let mut text = ParleyText::new();
+		let before: Vec<_> = samples.map(|sample| drawn(&mut text, sample)).into();
+
+		text.register_font(FONT.to_vec()).unwrap();
+
+		for (sample, before) in samples.iter().zip(before) {
+			assert_eq!(drawn(&mut text, sample), before, "{sample}");
+		}
 	}
 
 	/// 登録を繰り返しても、ファイル本体も書体も追加されない。

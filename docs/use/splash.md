@@ -80,5 +80,3 @@ export default defineConfig({
 	splash: { image: "assets/splash.png", backgroundColor: "#101828" },
 });
 ```
-
-画面と実機での確認は行っていません。

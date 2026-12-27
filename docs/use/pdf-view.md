@@ -53,4 +53,3 @@ export default function App() {
 - Windows と Linux は `fallback` を表示します。
 - Web はブラウザの PDF の表示です。`onPageChange` は届かず、`pages` は `null` です。`page` と `scale` を変えると開き直します。相手のサイトが埋め込みを断ると表示されません。
 - 重ねた表示は、Modal などが重なる間は隠れます。
-- Apple の Swift はコンパイルしておらず、Android も含めて実機と画面では未確認です。

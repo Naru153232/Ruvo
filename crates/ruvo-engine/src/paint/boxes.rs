@@ -170,6 +170,16 @@ impl Painter<'_> {
 		let ground = background_shape(style, shape);
 		let is_root = node.parent.is_none();
 
+		// 移り変わり中の画面は、下の画面が透けないように後ろの色で塗る。
+		if style.paint.page_fill && style.paint.background.a <= 0.0 {
+			let behind = (node.parent.into_iter())
+				.flat_map(|parent| self.tree.path(parent))
+				.map(|id| self.tree.nodes[&id].style.paint.background)
+				.find(|color| color.a > 0.0);
+
+			self.fill(ground, behind.unwrap_or(Color::WHITE));
+		}
+
 		// 不透明な根の色は、画面全体を塗る色として渡している。
 		if !(is_root && style.paint.background.a >= 1.0) {
 			let clip = (style.paint.backgrounds.as_ref())

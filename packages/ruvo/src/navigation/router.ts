@@ -2,6 +2,10 @@
 import { message } from "ruvo/messages";
 import { onAppEvent } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
+import { getViewport } from "ruvo/app";
+import { Platform } from "ruvo/environment";
+import { localeDirection, systemLocale } from "ruvo/locale";
+import { PanResponder } from "ruvo/pan-responder";
 import type { Child, KeyEvent, VNode } from "ruvo/jsx-runtime";
 import { untracked } from "ruvo/reactive";
 import { state, useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
@@ -31,6 +35,8 @@ export type RouterProps = {
 	animation?: ScreenAnimation;
 	/** 画面の出入りにかける時間(ミリ秒)。`Screen` の指定が優先する。 */
 	animationDuration?: number;
+	/** 端から指を動かして戻れるか。省略すると iOS だけ戻れる。`Screen` の指定が優先する。 */
+	gestureEnabled?: boolean;
 	className?: string;
 	onChange?: (snapshot: NavigationSnapshot) => void;
 };
@@ -337,13 +343,36 @@ function exitTime(item: Entry, route: Match, props: RouterProps): number {
 	return PRESETS.has(name) ? duration ?? 250 : 0;
 }
 
-/**
- * 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。
- * `leaving` は戻る途中の画面で、操作と読み上げを受けずに手前で消えていく。
- */
+/** 移り変わり中の画面の役割。`under` は下に残る画面、`leaving` は手前で消える画面。 */
+type Role = "" | "top" | "under" | "leaving";
+
+/** 指で戻している画面。`done` は戻る動き、`cancel` は元の位置へ戻る動き。 */
+type Drag = { key: number; dx: number; phase: "drag" | "done" | "cancel" };
+
+/** 指を離した後に、残りの距離を動かす時間(ミリ秒)。 */
+const SETTLE = 200;
+
+/** 戻る操作を始められる、端からの幅(px)。 */
+const EDGE = 24;
+
+/** 指で戻す位置。指を離した後は、滑らかに動かす。 */
+function dragStyle(drag: Drag | null, width: number, sign: number) {
+	if (!drag) {
+		return {};
+	}
+
+	const dx = drag.phase === "done" ? width : drag.phase === "cancel" ? 0 : drag.dx;
+
+	return {
+		transform: `translateX(${sign * dx}px)`,
+		transition: drag.phase === "drag" ? undefined : `transform ${SETTLE}ms ease-out`,
+	};
+}
+
+/** 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。 */
 function screen(
 	item: Entry, route: Match, visible: boolean, canGoBack: boolean, props: RouterProps,
-	motion: string, leaving = false,
+	motion: string, role: Role = "", drag: Drag | null = null, width = 0, sign = 1,
 ): VNode {
 	const { definition, path, params, query } = route;
 	const { name, duration } = motionOf(route, props);
@@ -355,20 +384,26 @@ function screen(
 		"ruvo-screen",
 		item.modal ? "ruvo-modal" : "",
 		motion,
-		leaving ? "ruvo-leaving" : "",
+		role ? "ruvo-transition" : "",
+		role === "under" ? "ruvo-under" : "",
+		role === "leaving" ? "ruvo-leaving" : "",
 	];
+	const shown = visible || role === "under" || role === "leaving";
+	// iOS では指の動きに合わせて SDK が戻すので、OS の端のスワイプを使わない。
+	const back = Platform.os === "ios" && !item.modal ? "drag" : true;
 
 	return jsx("view", {
 		className: classes.filter(Boolean).join(" "),
 		"aria-hidden": visible ? undefined : true,
 		// 戻れる画面だけをホストに知らせる。操作中の遷移は画面のノード番号で区別する。
-		ruvoBack: visible && canGoBack ? true : undefined,
+		ruvoBack: visible && canGoBack ? back : undefined,
 		style: {
-			display: visible || leaving ? "flex" : "none",
+			display: shown ? "flex" : "none",
 			width: "100%",
 			height: "100%",
 			animation: visible && custom ? name : undefined,
 			animationDuration: duration !== undefined && (motion || custom) ? `${duration}ms` : undefined,
+			...(role === "top" ? dragStyle(drag, width, sign) : {}),
 		},
 		children: child,
 	}, item.key);
@@ -466,40 +501,133 @@ export function Router(props: RouterProps): VNode {
 	const [motions] = useState(() => new Map<number, string>());
 	const isFirst = motions.size === 0;
 	const last = useRef(shown);
-	const gone = useRef<Entry | null>(null);
-	const [, setFinished] = useState(0);
+	const moving = useRef<{ kind: "push" | "pop"; entry: Entry } | null>(null);
+	const drag = useRef<Drag | null>(null);
+	const width = useRef(0);
+	const [, setFrame] = useState(0);
+	/** 表示の状態を ref で変えたので、描き直す。 */
+	const redraw = (): void => setFrame((count) => count + 1);
 
 	if (last.current.key !== shown.key) {
 		const before = last.current;
 		const route = match(routes, before.path);
+		const stacked = current.tabs[current.selected].stack;
 		const removed = !current.tabs.some((tab) => tab.stack.some((item) => item.key === before.key));
+		// 指で戻した画面は、すでに外へ出ているので動かさない。
+		const swiped = drag.current?.key === before.key && drag.current.phase === "done";
 		// 表示したことがある画面に移り、直前の画面が消えたときだけ「戻る」と扱う。
 		const isBack = valid && removed && motions.has(shown.key);
+		const isPush = !removed && !motions.has(shown.key)
+			&& stacked[stacked.length - 2]?.key === before.key;
 
-		gone.current = isBack && route && exitTime(before, route, props) > 0 ? before : null;
+		moving.current = null;
 
-		if (isBack && route && motionOf(route, props).name === "none") {
+		if (isBack && route && !swiped && exitTime(before, route, props) > 0) {
+			moving.current = { kind: "pop", entry: before };
+		} else if (isPush && exitTime(shown, required(routes, shown.path), props) > 0) {
+			moving.current = { kind: "push", entry: before };
+		}
+
+		if (swiped || moving.current?.kind === "pop"
+			|| (isBack && route && motionOf(route, props).name === "none")) {
 			motions.set(shown.key, "");
 		}
 
+		drag.current = null;
 		last.current = shown;
 	}
 
-	const leaving = gone.current;
-	const leavingRoute = leaving ? match(routes, leaving.path) : undefined;
+	const transition = moving.current;
+	const movingRoute = transition ? match(routes, transition.entry.path) : undefined;
+	const leaving = transition?.kind === "pop" && movingRoute ? transition.entry : null;
 
 	useEffect(() => {
-		if (!leaving || !leavingRoute) {
+		if (!transition) {
 			return;
 		}
 
+		// 追加では新しい画面、戻るときは消える画面の長さだけ、両方を見せる。
+		const entry = transition.kind === "pop" ? transition.entry : shown;
 		const timer = clock.setTimeout(() => {
-			gone.current = null;
-			setFinished((count) => count + 1);
-		}, exitTime(leaving, leavingRoute, props));
+			moving.current = null;
+			redraw();
+		}, exitTime(entry, required(routes, entry.path), props));
 
 		return () => clock.clearTimeout(timer);
-	}, [leaving?.key]);
+	}, [transition?.kind, transition?.entry.key, shown.key]);
+
+	const stacked = current.tabs[current.selected].stack;
+	const previous = stacked[stacked.length - 2];
+	const dragging = drag.current?.key === shown.key ? drag.current : null;
+	const sign = localeDirection(systemLocale() ?? "en") === "rtl" ? -1 : 1;
+	const swipeable = !!previous && !shown.modal && (required(routes, shown.path).definition.gestureEnabled
+		?? props.gestureEnabled ?? Platform.os === "ios");
+	const under = dragging ? previous : transition?.kind === "push" ? transition.entry : undefined;
+
+	if (under) {
+		// 下に見せる間は、現れる動きをやり直さない。
+		motions.set(under.key, "");
+	}
+
+	// 指の通知は後から届くので、最新の表示の状態を ref に置く。
+	const gesture = useRef({ swipeable, key: shown.key, sign });
+
+	gesture.current = { swipeable, key: shown.key, sign };
+
+	const [responder] = useState(() => {
+		/** 指を離した位置から、戻るか元に戻すかを決める。 */
+		function settle(phase: "done" | "cancel"): void {
+			const active = drag.current;
+
+			if (!active || active.phase !== "drag") {
+				return;
+			}
+
+			drag.current = { ...active, phase };
+			redraw();
+			clock.setTimeout(() => {
+				if (drag.current?.key !== active.key || gesture.current.key !== active.key) {
+					return;
+				}
+
+				if (phase === "done" && router.back()) {
+					return;
+				}
+
+				drag.current = null;
+				redraw();
+			}, SETTLE);
+		}
+
+		return PanResponder.create({
+			onMoveShouldSetPanResponderCapture(event, state) {
+				const { swipeable: enabled, sign: direction } = gesture.current;
+				const start = state.moveX - state.dx;
+				const edge = direction > 0 ? start : getViewport().width - start;
+
+				return enabled && event.pointerType !== "mouse" && edge <= EDGE
+					&& state.dx * direction > 8 && Math.abs(state.dx) > Math.abs(state.dy);
+			},
+			onPanResponderGrant() {
+				drag.current = { key: gesture.current.key, dx: 0, phase: "drag" };
+				redraw();
+			},
+			onPanResponderMove(_event, state) {
+				if (drag.current?.phase === "drag") {
+					drag.current = { ...drag.current, dx: Math.max(0, state.dx * gesture.current.sign) };
+					redraw();
+				}
+			},
+			onPanResponderRelease(_event, state) {
+				const { sign: direction } = gesture.current;
+				const far = (drag.current?.dx ?? 0) > width.current / 2;
+
+				settle(far || state.vx * direction > 0.3 ? "done" : "cancel");
+			},
+			onPanResponderTerminate: () => settle("cancel"),
+			onPanResponderTerminationRequest: () => false,
+		});
+	});
 
 	const children = current.tabs.flatMap((tab) => tab.stack.map((item) => {
 		const route = required(routes, item.path);
@@ -519,24 +647,34 @@ export function Router(props: RouterProps): VNode {
 
 		motions.set(item.key, motion);
 
-		return screen(item, route, item === shown, tab.stack.length > 1, props, motion);
+		const moved = under !== undefined && (item === shown || item.key === under.key);
+		const role: Role = !moved ? "" : item === shown ? "top" : "under";
+
+		return screen(
+			item, route, item === shown, tab.stack.length > 1, props, motion, role,
+			dragging, width.current, sign,
+		);
 	}));
 
-	if (leaving && leavingRoute) {
+	if (leaving && movingRoute) {
 		// 末尾に置いて、戻り先の画面より手前に描く。
-		const motion = enterClass(motionOf(leavingRoute, props).name);
+		const motion = enterClass(motionOf(movingRoute, props).name);
 
-		children.push(screen(leaving, leavingRoute, false, false, props, motion, true));
+		children.push(screen(leaving, movingRoute, false, false, props, motion, "leaving"));
 	}
 
 	return jsx("view", {
 		className: props.className ?? "ruvo-router",
+		...(swipeable ? responder.panHandlers : {}),
+		onLayout: (event: { nativeEvent: { layout: { width: number } } }) => {
+			width.current = event.nativeEvent.layout.width;
+		},
 		style: {
 			width: "100%",
 			height: "100%",
-			// 画面が外へ出る間だけ、はみ出しを隠して重ねる基準にする。
-			position: leaving ? "relative" : undefined,
-			overflow: leaving ? "hidden" : undefined,
+			// 画面を重ねて動かす間だけ、はみ出しを隠して重ねる基準にする。
+			position: leaving || under ? "relative" : undefined,
+			overflow: leaving || under ? "hidden" : undefined,
 		},
 		children,
 	});
