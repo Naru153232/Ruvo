@@ -50,8 +50,18 @@ fn native(platform: &str, requested: NativeModules) -> NativeModules {
 	};
 
 	match platform {
-		"ios" => requested,
-		"macos" | "linux" | "windows" => desktop,
+		"ios" => NativeModules {
+			mac: false,
+			..requested
+		},
+		"macos" => NativeModules {
+			mac: requested.mac,
+			system: requested.system,
+			glass_panel: requested.glass_panel,
+			symbol: requested.symbol,
+			..desktop
+		},
+		"linux" | "windows" => desktop,
 		"android" => NativeModules {
 			app: requested.app,
 			photos: requested.photos,
@@ -266,6 +276,10 @@ impl Build {
 
 		if self.features.native.any() {
 			features.push_str(",native");
+		}
+
+		if self.features.native.mac {
+			features.push_str(",mac");
 		}
 
 		// Windows と Linux は、画像の変換を含む写真の処理を別に選ぶ。

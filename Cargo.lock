@@ -4492,6 +4492,7 @@ dependencies = [
  "ruvo-svg",
  "ruvo-text-parley",
  "ruvo-widgets-apple",
+ "serde_json",
 ]
 
 [[package]]

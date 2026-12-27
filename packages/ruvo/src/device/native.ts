@@ -16,7 +16,7 @@ const MAX_PHOTO = Math.ceil(8 * 1024 * 1024 / 3) * 4 + 1024;
 export type NativeModuleName =
 	| "contacts" | "calendar" | "photos" | "motion" | "liveActivities" | "purchases" | "review"
 	| "system" | "background" | "push" | "tabBar" | "glassPanel" | "symbol"
-	| "windows";
+	| "windows" | "mac";
 
 /** 続けて届く値。module と name で種類を見分ける。 */
 export type NativeEvent<T = unknown> = { module: NativeModuleName; name: string; data: T };

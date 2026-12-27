@@ -53,8 +53,14 @@ pub(super) fn add(
 		.native
 		.names()
 		.into_iter()
-		// macOS で動くのはバックグラウンド処理、端末の状態、写真だけ。
-		.filter(|name| !macos || matches!(*name, "background" | "system" | "photos"))
+		// macOS で動くのはバックグラウンド処理、端末の状態、写真と、絵柄とガラスの板だけ。
+		.filter(|name| {
+			!macos
+				|| matches!(
+					*name,
+					"background" | "system" | "photos" | "glassPanel" | "symbol"
+				)
+		})
 		.collect();
 	let has_code = data.code.is_some_and(uses_swift);
 
@@ -213,12 +219,20 @@ fn install(
 	}
 
 	if names.contains(&"glassPanel") {
-		files.push(own("GlassPanel.swift")?);
+		files.push(own(if macos {
+			"MacGlassPanel.swift"
+		} else {
+			"GlassPanel.swift"
+		})?);
 		views.push("\"glassPanel\": { RuvoGlassPanelBox() }".to_owned());
 	}
 
 	if names.contains(&"symbol") {
-		files.push(own("Symbol.swift")?);
+		files.push(own(if macos {
+			"MacSymbol.swift"
+		} else {
+			"Symbol.swift"
+		})?);
 		views.push("\"symbol\": { RuvoSymbolBox() }".to_owned());
 	}
 

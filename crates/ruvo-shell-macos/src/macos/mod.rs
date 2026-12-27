@@ -17,6 +17,8 @@ mod control;
 mod cursor;
 mod dialog;
 mod event;
+#[cfg(feature = "mac")]
+mod features;
 mod host;
 mod menu;
 mod overlay;
@@ -30,6 +32,8 @@ mod share;
 mod startup;
 mod status;
 mod text_client;
+#[cfg(feature = "mac")]
+mod toolbar;
 mod view;
 mod viewport;
 mod window;

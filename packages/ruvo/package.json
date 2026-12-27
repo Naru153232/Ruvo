@@ -141,6 +141,7 @@
 		"./native-tabs": "./src/components/native-tabs.ts",
 		"./glass-panel": "./src/components/glass-panel.ts",
 		"./windows": "./src/device/windows.ts",
+		"./mac-os": "./src/device/mac-os.ts",
 		"./windows-os": "./src/device/windows-os.ts",
 		"./testing": "./src/testing.ts",
 		"./native": "./src/device/native.ts",

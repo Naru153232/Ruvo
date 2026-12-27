@@ -86,6 +86,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `GlassView` | 後ろをぼかす面。[使い方](../use/glass-view.md) |
 | `GlassPanel` | 見出しと説明を持つガラスの板。[使い方](../use/glass-panel.md) |
 | `KeyboardAvoidingView` | キーボードを避ける枠。[使い方](../use/keyboard-avoiding-view.md) |
+| `MacOS` (`ruvo/mac-os`) | macOS だけの機能。[使い方](../use/mac-os.md) |
 | `Windows` (`ruvo/windows`) | Windows だけの機能。[使い方](../use/windows.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md)。npm のアイコン集は[部品をそのまま置く](../use/icon-libraries.md) |
