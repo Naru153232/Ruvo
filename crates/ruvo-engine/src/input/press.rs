@@ -28,7 +28,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.update_layout(now);
 		let moving = self.moving_scrollers();
 
-		self.stop_scroll();
+		if let Some(target) = hit(&self.tree, point) {
+			self.stop_scroll_over(target);
+		}
+
+		// 止めた通知で、アプリが要素を消すことがある。
 		let Some(target) = hit(&self.tree, point) else {
 			return false;
 		};
@@ -38,7 +42,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let primary = event.button == PointerButton::Primary;
 		// 動いている一覧に指で触れたら、止めるだけで押す操作にしない。一覧の外は普段どおり押せる。
 		let stops = event.kind == PointerKind::Touch
-			&& scrollers(&self.tree, target).any(|id| moving.contains(&Some(id)));
+			&& scrollers(&self.tree, target).any(|id| moving.contains(&id));
 		let pressable = primary && enabled && !stops;
 
 		// 指ではスクロールかもしれないので、離すまで選択を残す。

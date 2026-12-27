@@ -258,6 +258,8 @@ impl HostView {
 			menu.addItem(&item);
 		}
 
+		// 押したまま開くと、離したことはメニューが受け取り、このビューには届かない。
+		self.cancel_press();
 		self.ivars().chosen.set(None);
 		*self.ivars().dialog.borrow_mut() = Some(Open {
 			id: request.id,

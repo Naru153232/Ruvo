@@ -46,6 +46,11 @@ impl Buttons {
 			.map(|(_, button)| button)
 	}
 
+	/// 離した通知が届かなくなったときに、押していたボタンを返して忘れる。
+	pub fn cancel(&mut self) -> Option<PointerButton> {
+		self.held.take().map(|(_, button)| button)
+	}
+
 	/// ボタンを押しているかを返す。
 	pub fn is_held(&self) -> bool {
 		self.held.is_some()

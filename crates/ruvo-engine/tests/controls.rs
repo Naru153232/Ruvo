@@ -281,3 +281,33 @@ fn an_unknown_control_is_not_revealed() {
 		assert_eq!(search_top(&app), 200.0, "{id}");
 	}
 }
+
+/// つかんでいる途中で使えなくなっても、始めた操作の終わりはアプリに届く。値の変化は届かない。
+#[test]
+fn a_disabled_control_still_ends() {
+	let code = format!(
+		"const v = globalThis.__ruvo;\n\
+		v.onEvent((id, type, payload) => {{\n\
+		if (type !== 'control') return;\n\
+		console.log(payload.phase);\n\
+		if (payload.phase === 'start') v.commit([['prop',2,'data-control',\
+		'{{\"kind\":\"switch\",\"value\":1,\"disabled\":true}}']]);\n\
+		}});\n\
+		v.commit([{SWITCH}]);"
+	);
+	let mut app = App::new();
+
+	app.update(vec![common::module("src/App.tsx", &code)], "");
+	app.engine.frame();
+
+	for event in [
+		ControlEvent::Start,
+		ControlEvent::Change(0.5),
+		ControlEvent::End,
+	] {
+		app.engine.control_event(2, event);
+		app.engine.frame();
+	}
+
+	assert_eq!(app.record.borrow().logs, ["start", "end"]);
+}

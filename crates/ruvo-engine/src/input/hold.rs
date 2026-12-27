@@ -29,6 +29,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.wake_bars(now);
+		self.wake_trackpad(now);
 
 		if self.input.caret.blink(now) {
 			self.dirty = true;

@@ -1,6 +1,6 @@
 //! ポインターを離したときの操作と取り消し。
 
-use super::{focus_target, input_available, point_payload, pointer_payload};
+use super::{focus_target, input_available, is_key_pressable, point_payload, pointer_payload};
 use crate::engine::Engine;
 use crate::hit::{hit, local_point};
 use crate::tree::Node;
@@ -24,8 +24,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				false => Point::default(),
 			};
 
-			self.emit_position(drag.target, "scrollenddrag");
-			self.throw_scroll(drag.target, velocity);
+			self.end_drag(drag, velocity);
+			self.settle_loose();
 			return true;
 		}
 
@@ -121,26 +121,45 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 		let tree = &self.tree;
 		let inside = |target: NodeId| tree.path(target).any(|id| id == removed);
+		let mut moved = Vec::new();
 
 		if let Some(gesture) = &mut self.input.gesture {
 			gesture.keep(inside, parent);
 		}
 
-		for press in self.input.presses.values_mut() {
+		for (pointer, press) in &mut self.input.presses {
 			if tree.get(press.target).is_none() || !inside(press.target) {
 				continue;
 			}
 
-			// 押した要素そのものがないので、クリックと長押しにはしない。
-			(press.target, press.clicks) = (parent, false);
-			(press.long_press, press.selecting) = (None, None);
+			// 押せる部品の中身が入れ替わっただけなら、クリックと長押しを続ける。
+			let is_part = |id: NodeId| is_key_pressable(&tree.nodes[&id]);
+			let lost = tree
+				.path(press.target)
+				.take_while(|id| *id != parent)
+				.any(is_part);
+
+			if lost || !tree.path(parent).any(is_part) {
+				(press.clicks, press.long_press) = (false, None);
+			}
+
+			(press.target, press.selecting) = (parent, None);
+			moved.push(*pointer);
+		}
+
+		// 押している見た目と、離した通知を、残る祖先に続けさせる。
+		for pointer in moved {
+			if let Some(active) = self.tree.interaction.active.get_mut(&pointer) {
+				*active = parent;
+			}
 		}
 	}
 
-	/// 触れている指がなくなったら、端より先へ引いた分を戻す。
+	/// 触れている指がなくなったら、端より先へ引いた分と、途中で止めた動きを戻す。
 	fn release_idle_pull(&mut self) {
 		if self.input.presses.is_empty() {
 			self.release_pull(Point::default());
+			self.settle_loose();
 		}
 	}
 
@@ -152,6 +171,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.set_active(&event, None);
 		self.end_touch_gesture(event.id);
+
+		if let Some(drag) = press.scrolls {
+			self.end_drag(drag, Point::default());
+		}
+
 		self.release_idle_pull();
 
 		if press.scrolls.is_none() && !press.claimed {

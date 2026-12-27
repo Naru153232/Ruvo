@@ -62,6 +62,28 @@ impl HostView {
 		}
 	}
 
+	/// 押しているボタンがあれば、OS に取られたものとして取り消し、次のクリックを受け付ける。
+	pub fn cancel_press(&self) {
+		let cancelled = self.ivars().buttons.borrow_mut().cancel();
+		let (Some(button), Some(window)) = (cancelled, self.window()) else {
+			return;
+		};
+		let point = self.convertPoint_fromView(window.mouseLocationOutsideOfEventStream(), None);
+
+		self.drive(|host| {
+			host.engine.handle(Event::Pointer(PointerEvent {
+				id: MOUSE,
+				kind: PointerKind::Mouse,
+				phase: PointerPhase::Cancel,
+				x: point.x as f32,
+				y: point.y as f32,
+				button,
+				modifiers: Modifiers::default(),
+				pen: PenInput::default(),
+			}))
+		});
+	}
+
 	/// マウスのイベントを渡す。
 	pub fn pointer(&self, event: &NSEvent, phase: PointerPhase) {
 		let pointer = self.pointer_event(event, phase);

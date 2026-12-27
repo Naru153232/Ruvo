@@ -30,6 +30,11 @@ impl Measures {
 	pub(crate) fn is_pending(&self) -> bool {
 		!self.sizes.is_empty() || !self.moved.is_empty() || !self.scrolls.is_empty()
 	}
+
+	/// 配置に合わせて動かした要素の、新しい位置を後で伝える。
+	pub(crate) fn note_scrolls(&mut self, moved: Vec<NodeId>) {
+		self.scrolls.extend(moved);
+	}
 }
 
 /// 配置し直す前の、基準の行の位置。
