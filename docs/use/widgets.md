@@ -1,51 +1,90 @@
 # ホーム画面のウィジェットを作る
 
-`ruvo/widgets` の `<Widget>` で囲んだ部品を、ホーム画面のウィジェットに表示します。中身が読む state が変わると、アプリの画面と同じように自動で更新します。押すとアプリが開きます。Android、iOS、macOS の配布版で使えます。
+`ruvo/widgets` の `registerWidget()` で部品を登録すると、ホーム画面のウィジェットに表示します。部品は画面と別に動き続け、読んだ state が変わると自動で更新します。押すとアプリが開きます。Android、iOS、macOS の配布版で使えます。
 
 ## 最小の例
 
+アプリの画面とウィジェットは、部品の外に置いた state でつなぎます。
+
+```ts
+/** src/cups.ts: 画面とウィジェットの両方で使う、飲んだ杯数。 */
+import { state } from "ruvo";
+
+export const cups = state(0);
+```
+
 ```tsx
-/** 飲んだ杯数を、アプリの画面とウィジェットの両方に表示する。 */
-import { Button, Text, View, state } from "ruvo";
-import { Widget } from "ruvo/widgets";
+/** src/TodayWidget.tsx: ウィジェットの中身。 */
+import { Text, View } from "ruvo";
 
-const cups = state(0);
+import { cups } from "./cups";
 
-/** 杯数を増やす画面と、ホーム画面のウィジェット。 */
-export default function App() {
+/** 今日の杯数を表示する。 */
+export function TodayWidget() {
 	return (
-		<>
-			<View>
-				<Text>{cups.value} 杯</Text>
-				<Button onPress={() => { cups.value += 1; }}>飲んだ</Button>
-			</View>
-
-			<Widget name="today" title="今日のお茶" size="small">
-				<View style={{ padding: "16px", backgroundColor: "#e8f5e9" }}>
-					<Text style={{ fontSize: "14px", color: "#2e7d32" }}>今日のお茶</Text>
-					<Text style={{ fontSize: "32px", fontWeight: "700", color: "#1b5e20" }}>{cups.value} 杯</Text>
-				</View>
-			</Widget>
-		</>
+		<View style={{ padding: "16px", backgroundColor: "#e8f5e9" }}>
+			<Text style={{ fontSize: "14px", color: "#2e7d32" }}>今日のお茶</Text>
+			<Text style={{ fontSize: "32px", fontWeight: "700", color: "#1b5e20" }}>{cups.value} 杯</Text>
+		</View>
 	);
 }
 ```
 
+```ts
+/** src/index.ts: 画面を表示し、ウィジェットを登録する。 */
+import { render } from "ruvo";
+import { registerWidget } from "ruvo/widgets";
+
+import App from "./App";
+import { TodayWidget } from "./TodayWidget";
+
+registerWidget({ name: "today", title: "今日のお茶", size: "small", content: TodayWidget });
+
+render(App);
+```
+
+どの画面からでも `cups.value += 1` とすれば、ウィジェットも変わります。
+
 `ruvo build android`、`ruvo build ios`、`ruvo build macos` で作ったアプリを入れ、アプリを一度開いてから、OS のウィジェット追加画面から加えます。macOS ではアプリを `/Applications` に置いてください。アプリを開く前に置いた場合は、アプリの名前を表示します。
 
-## `<Widget>` の書き方
+## `registerWidget()` の書き方
 
-| 属性 | 内容 |
+| 項目 | 内容 |
 |---|---|
 | `name` | ウィジェットを区別する名前。英小文字で始まる 40 文字以内の英小文字、数字、`-` |
 | `title` | ウィジェットを選ぶ画面に出る名前。60 文字まで |
 | `size` | 最初の大きさ。`small`（2 × 2 マス、既定）、`medium`（4 × 2）、`large`（4 × 4） |
-| `children` | 表示する中身。一番外側の要素は 1 つ |
+| `content` | 表示する部品。一番外側の要素は 1 つ |
 
-- `<Widget>` も普通の JSX の要素ですが、画面には何も出しません。`App` が返す `<>…</>` の直下か、`render()` に渡す一番外側に書きます。`View` などの要素の中に書くと、ビルドがエラーで止まります。
-- 個数の上限はありません。種類ごとに `<Widget>` を 1 つ書きます。
-- `name`、`title`、`size` は固定の文字列で書きます。ビルドのときに OS へ登録するため、変数や `{...props}` は使えません。
-- 中身の部品では `useContext` で外側の Provider の値を読めます。`useState` の値は更新のたびに最初へ戻り、`useEffect` は実行しません。値は外側の state に置いてください。
+- `render()` を呼ぶ `src/index.ts` に書きます。`src/index.ts` がなければ `src/App.tsx` の直下に書きます。部品、関数、`if` の中に書くと、ビルドがエラーで止まります。
+- 個数の上限はありません。種類ごとに 1 回呼びます。
+- `name`、`title`、`size` は固定の文字列で書きます。ビルドのときに OS へ登録するため、変数や `...` は使えません。
+
+## 中身の部品で使えるもの
+
+`useState`、`useEffect`、`useRef`、`useMemo`、`useContext`、自作のフックを、画面の部品と同じように使えます。タイマーや通信の結果を state に入れれば、ウィジェットに反映されます。
+
+```tsx
+/** 1 分ごとに在庫を調べ直す。アプリが動いている間だけ続く。 */
+function StockWidget() {
+	const [count, setCount] = useState(0);
+
+	useEffect(() => {
+		const load = () => fetchStock().then(setCount);
+		const timer = setInterval(load, 60_000);
+
+		load();
+
+		return () => clearInterval(timer);
+	}, []);
+
+	return <View><Text>残り {count} 個</Text></View>;
+}
+```
+
+- 動くのは**アプリが動いている間だけ**です。アプリを閉じている間は、最後に送った内容を表示し続けます。
+- 画面の `Provider` の値は届きません。必要なら、中身の部品を同じ `Provider` で囲みます。
+- `ref`、`Suspense`、`ErrorBoundary` は使えません。読み込みを待つ間は、前に送った中身を残します。
 - 中身に誤りがあればログに出し、前の中身を残します。アプリの画面は止まりません。
 
 ## ビルドが必要な変更
@@ -58,7 +97,7 @@ export default function App() {
 
 ## 押したときなどに自分で送る
 
-`Widgets.update()` は、好きな時に中身を送ります。この場合は種類を `ruvo.config.ts` に書きます。同じ名前を `<Widget>` と両方には書けません。
+`Widgets.update()` は、好きな時に中身を送ります。この場合は種類を `ruvo.config.ts` に書きます。同じ名前を `registerWidget()` と両方には書けません。
 
 ```ts
 import { defineConfig } from "ruvo/config";
@@ -99,10 +138,10 @@ export default defineConfig({
 ## 制限
 
 - iOS の実機では、アプリと拡張機能の両方のプロファイルに同じ App Group が必要です（[ストアに送る版](release.md)）。iOS と macOS では、WidgetKit が描き直しの時機を決めるため、表示が遅れることがあります。
-- ウィジェットの中では JavaScript が動きません。アプリが動いていない間は、最後に送った内容を表示し続けます。時計のように自分で変わる表示は作れません。
+- ウィジェットの中では JavaScript が動きません。アプリが動いていない間は、最後に送った内容を表示し続けます。閉じている間も進む時計のような表示は作れません。
 - `name` は公開後に変えないでください。変えると別のウィジェットになり、置かれているものは更新されません。書く順番は変えられます。
 - 開発版（`ruvo dev`）では使えません。開発用のアプリをすべてのプロジェクトで共有しているためです。
 - 内容はホーム画面に出ます。他人に見られて困る情報を送らないでください。
-- `<Widget>` と 9 個以上のウィジェットは、Xcode と Android SDK でのビルドと画面を確認していません。
+- `registerWidget()` と 9 個以上のウィジェットは、Xcode と Android SDK でのビルドと画面を確認していません。
 
 [設計判断](../decisions/widgets.md) ・ [設定ファイル](../api/configuration.md)

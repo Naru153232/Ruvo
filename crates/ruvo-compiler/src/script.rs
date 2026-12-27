@@ -25,7 +25,7 @@ pub(crate) struct Import {
 
 pub(crate) struct Script {
 	pub ui: Option<crate::UiCounts>,
-	/// `<Widget>` の定義。
+	/// `registerWidget()` の定義。
 	pub widgets: Vec<crate::WidgetDefinition>,
 	pub code: String,
 	pub map: Option<String>,

@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links exige um appId próprio do app
 platforms must list at least one target without duplicates	platforms deve listar pelo menos um alvo, sem repetições
 platforms in {} does not include {}	platforms em {} não inclui {}
-Write name, title and size of <Widget> as plain strings. They are registered with the OS at build time	Escreva name, title e size de <Widget> como strings fixas. Eles são registrados no sistema operacional durante o build
-<Widget> needs both name and title	<Widget> precisa de name e title
-size of <Widget> must be small, medium or large	size de <Widget> deve ser small, medium ou large
-Write <Widget> at the top level, outside View and other elements	Escreva <Widget> no nível superior, fora de View e de outros elementos
+Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	Escreva name, title e size de registerWidget() como strings fixas. Eles são registrados no sistema operacional durante o build
+registerWidget() needs both name and title	registerWidget() precisa de name e title
+size of registerWidget() must be small, medium or large	size de registerWidget() deve ser small, medium ou large
+Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	Chame registerWidget() no nível superior de um arquivo, fora de componentes e funções. Escreva ao lado de render() em src/index.ts
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name de widgets deve ter até 40 letras minúsculas, dígitos ou hifens, começando com uma letra minúscula
 Duplicate widgets name: {}	name de widgets duplicado: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title de widgets deve ter de 1 a 60 caracteres, sem espaços nas pontas nem caracteres de controle

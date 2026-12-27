@@ -61,10 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links erfordert eine eigene appId der App
 platforms must list at least one target without duplicates	platforms muss mindestens ein Ziel ohne Duplikate enthalten
 platforms in {} does not include {}	platforms in {} enthält {} nicht
-Write name, title and size of <Widget> as plain strings. They are registered with the OS at build time	Schreiben Sie name, title und size von <Widget> als feste Zeichenketten. Sie werden beim Build im Betriebssystem registriert
-<Widget> needs both name and title	<Widget> benötigt sowohl name als auch title
-size of <Widget> must be small, medium or large	size von <Widget> muss small, medium oder large sein
-Write <Widget> at the top level, outside View and other elements	Schreiben Sie <Widget> auf die oberste Ebene, außerhalb von View und anderen Elementen
+Write name, title and size of registerWidget() as plain strings. They are registered with the OS at build time	Schreiben Sie name, title und size von registerWidget() als feste Zeichenketten. Sie werden beim Build im Betriebssystem registriert
+registerWidget() needs both name and title	registerWidget() benötigt sowohl name als auch title
+size of registerWidget() must be small, medium or large	size von registerWidget() muss small, medium oder large sein
+Call registerWidget() at the top level of a file, outside components and functions. Write it next to render() in src/index.ts	Rufen Sie registerWidget() auf der obersten Ebene einer Datei auf, außerhalb von Komponenten und Funktionen. Schreiben Sie es neben render() in src/index.ts
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name in widgets darf bis zu 40 Kleinbuchstaben, Ziffern oder Bindestriche enthalten und muss mit einem Kleinbuchstaben beginnen
 Duplicate widgets name: {}	Doppelter name in widgets: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title in widgets muss 1 bis 60 Zeichen lang sein, ohne führende oder folgende Leerzeichen und ohne Steuerzeichen

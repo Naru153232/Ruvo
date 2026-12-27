@@ -1,4 +1,4 @@
-//! `<Widget>` の定義の読み取りと、読み取れない書き方の診断を検査する。
+//! `registerWidget()` の読み取りと、読み取れない書き方の診断を検査する。
 
 use std::fs;
 
@@ -21,25 +21,23 @@ fn widget(name: &str, title: &str, size: Option<&str>) -> WidgetDefinition {
 	}
 }
 
-/// 別名、フラグメント、自作の部品、条件の中の定義を書いた順に集める。個数は限らない。
+/// 別名の呼び出しも、書いた順に集める。個数は限らない。
 #[test]
 fn collects_definitions_in_source_order() {
 	let many: String = (0..30)
-		.map(|index| format!("<W name=\"w-{index}\" title=\"{index} 番\" />"))
+		.map(|index| {
+			format!("add({{ name: \"w-{index}\", title: \"{index} 番\", content: Today }});\n")
+		})
 		.collect();
 	let update = compile(&format!(
 		r#"
-		import {{ Fragment, View, Text }} from "ruvo";
-		import {{ Widget as W }} from "ruvo/widgets";
-		function Layout({{ children }}) {{ return children; }}
-		export default function App() {{
-			return <Layout>
-				<View />
-				<W name="today" title="今日 & 明日" size="medium"><View><Text>海</Text></View></W>
-				<Fragment>{{true && <W title={{`今週`}} name="week"><Text>山</Text></W>}}</Fragment>
-				{many}
-			</Layout>;
-		}}
+		import {{ Text }} from "ruvo";
+		import {{ registerWidget as add, type WidgetOptions }} from "ruvo/widgets";
+		const Today = () => <Text>海</Text>;
+		add({{ name: "today", "title": "今日 & 明日", size: "medium", content: Today }});
+		add({{ title: `今週`, content: () => <Text>山</Text>, name: "week" }} satisfies WidgetOptions);
+		{many}
+		export default Today;
 	"#
 	))
 	.unwrap();
@@ -54,49 +52,55 @@ fn collects_definitions_in_source_order() {
 	assert!(update.package(true, true).unwrap().features.widgets);
 }
 
-/// 同じ名前の自作の部品は対象にしない。
+/// 同じ名前の自作の関数と、内側の同名の引数は対象にしない。
 #[test]
-fn ignores_other_components() {
-	let update = compile(
-		"function Widget() { return null; }
-		export default () => <view><Widget name={1} /></view>;",
-	)
-	.unwrap();
+fn ignores_other_functions() {
+	let own =
+		compile("function registerWidget(a) {} registerWidget(1);\nexport default () => null;");
+	let shadowed = compile(
+		"import { registerWidget } from 'ruvo/widgets';
+		export default ({ registerWidget }) => registerWidget(1);",
+	);
 
-	assert!(update.widgets.is_empty());
+	assert!(own.unwrap().widgets.is_empty());
+	assert!(shadowed.unwrap().widgets.is_empty());
 }
 
-/// ビルドのときに決まらない値と、画面の要素の中の定義は、行を示して断る。
+/// ビルドのときに決まらない値と、ファイル直下でない呼び出しは、行を示して断る。
 #[test]
 fn rejects_definitions_unknown_at_build_time() {
-	for (element, message) in [
-		("<Widget name={id} title=\"a\" />", "plain strings"),
-		("<Widget {...rest} />", "plain strings"),
-		("<Widget name=\"a\" title=\"&amp;\" />", "plain strings"),
-		("<Widget name=\"a\" title={`${id}`} />", "plain strings"),
-		("<Widget name=\"a\" />", "both name and title"),
-		("<Widget name=\"a\" title=\"a\" size=\"huge\" />", "small"),
+	for (statement, message) in [
+		("registerWidget({ name: id, title: 'a' });", "plain strings"),
+		("registerWidget({ ...rest });", "plain strings"),
+		("registerWidget({ [id]: 'a' });", "plain strings"),
+		("registerWidget(rest);", "plain strings"),
 		(
-			"<View><Widget name=\"a\" title=\"a\" /></View>",
+			"registerWidget({ name: 'a', title: `${id}` });",
+			"plain strings",
+		),
+		("registerWidget({ name: 'a' });", "both name and title"),
+		(
+			"registerWidget({ name: 'a', title: 'a', size: 'huge' });",
+			"small",
+		),
+		(
+			"function add() { registerWidget({ name: 'a', title: 'a' }); }",
 			"top level",
 		),
 		(
-			"<view><Widget name=\"a\" title=\"a\" /></view>",
+			"if (id) registerWidget({ name: 'a', title: 'a' });",
 			"top level",
 		),
-		(
-			"<Widget name=\"a\" title=\"a\"><Widget name=\"b\" title=\"b\" /></Widget>",
-			"top level",
-		),
+		("const add = registerWidget;", "top level"),
 	] {
 		let error = compile(&format!(
-			"import {{ View }} from \"ruvo\";\nimport {{ Widget }} from \"ruvo/widgets\";\n\
-			 export default ({{ id, ...rest }}) =>\n{element};\n"
+			"import {{ registerWidget }} from \"ruvo/widgets\";\n\
+			 const id = String(1), rest = {{}};\nexport default () => null;\n{statement}\n"
 		))
 		.unwrap_err();
 
-		assert_eq!(error.0.len(), 1, "{element}");
-		assert_eq!(error.0[0].line, Some(4), "{element}");
-		assert!(error.0[0].message.contains(message), "{element}: {error}");
+		assert_eq!(error.0.len(), 1, "{statement}");
+		assert_eq!(error.0[0].line, Some(4), "{statement}");
+		assert!(error.0[0].message.contains(message), "{statement}: {error}");
 	}
 }
