@@ -505,7 +505,11 @@ fn place(shown: &Shown, overlay: &Overlay) {
 	);
 
 	// ガラスは自分の影を枠の外に描く。全体が見えるときに切り抜くと、角に影が四角く残る。
-	if matches!(shown.content, Content::Glass { .. }) {
+	// OS のタブバーの影も枠より上に広がる。切り抜くと上の端に線が出る。
+	let shadowed = matches!(shown.content, Content::Glass { .. })
+		|| matches!(&overlay.content, OverlayContent::Native { module, .. } if module == "tabBar");
+
+	if shadowed {
 		shown.clip.setClipsToBounds(clip != frame);
 	}
 

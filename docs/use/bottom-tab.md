@@ -66,6 +66,12 @@ export default function App() {
 
 リンク (`ruvo://…`) の画面は、表示中のタブに積まれます。ほかのタブへ移っても残り、そのタブに戻ると同じ画面が出ます。選んでいるタブをもう一度押すと最初の画面に戻ります。画面の履歴は次の起動でも復元するので、不要なら `<Router history={false}>` にします。
 
-## iOS 標準のタブバー
+## iOS のタブバー
 
-`import { NativeBottomTab } from "ruvo/native-tabs";` の `NativeBottomTab.View` と `NativeBottomTab.Item` は、同じ書き方で OS の `UITabBar` を使います。アイコンは `systemIcon` で指定します。詳しくは [BottomTabs](bottom-tabs.md#ios-標準のタブバー-liquid-glass) を見てください。
+iOS では、`BottomTab` は OS のタブバー (SwiftUI の `TabView`) を使います。iOS 26 以降は Liquid Glass になります。書き方はほかの OS と同じです。
+
+- `<Bell />` のようなアイコンや SVG はそのまま OS のタブバーに出ます。色は OS が決めるので、形だけを使います。`systemIcon` (SF Symbols の名前) を書くと、そちらを優先します。
+- `appearance="glass"` はバーを中身の上に重ね、`"standard"` は中身の下に場所を取ります。
+- バーの見た目をアプリの CSS で変えたいときは `native={false}` にして、Ruvo に描かせます。`renderTab` と `renderBar` を使うときも Ruvo が描きます。
+
+Android、Web、デスクトップでは Ruvo が描きます。

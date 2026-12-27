@@ -299,6 +299,7 @@ export function webElement(tag: string, events: string[] = []): Component<any> {
 export function nativeView(module: string, events: string[]): Component<any> {
 	return (props) => {
 		const { style, box, data } = useViewProps(props);
+		// `children` は OS に渡す値にならない。タブバーの絵柄のように、Engine が子を読む部品がある。
 
 		useEffect(() => {
 			const stops = events.map((name) => onNativeEvent(
@@ -319,6 +320,7 @@ export function nativeView(module: string, events: string[]): Component<any> {
 			style,
 			view: module,
 			data: encode({ instance: box.instance, props: data }, MAX_VIEW),
+			children: props.children,
 		});
 	};
 }

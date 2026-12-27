@@ -183,10 +183,10 @@ export default function App() {
 | 読み込み先 | 内容 |
 |---|---|
 | `ruvo/router` | `Router` `Screen` `router`（画面の移動。`Screen` の `animation` は `default` `none` `fade` `fade_from_bottom` `slide_from_right` `slide_from_left` `slide_from_top` `slide_from_bottom` `zoom`、時間は `animationDuration`） |
-| `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う |
+| `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う。`BottomTab` は iOS で OS のタブバー |
 | `ruvo` | `SymbolView` `isSymbolAvailable` (iOS と macOS の SF Symbols。ほかは `fallback`) |
 | `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `renderTab` `renderBar`) |
-| `ruvo/native-tabs` | `NativeBottomTab` `NativeBottomTabs` `isNativeTabBarAvailable` (iOS の `UITabBar`) |
+| `ruvo/native-tabs` | `NativeBottomTab` `NativeBottomTabs` `isNativeTabBarAvailable` (中身に重ねるタブバー。iOS は SwiftUI の `TabView`) |
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `ruvo/video` `ruvo/audio` | 動画、音声 |
 | `ruvo/web-view` | `WebView` (`src` `html` `allowedHosts` `allowsLink` `onLoad` `onError` `onNavigate` `onMessage` `onReady` `fallback`)、`isWebViewAvailable`。既にある Web のページを見せる部品。画面は Ruvo の部品で作る（`docs/use/web-view.md`） |

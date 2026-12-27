@@ -295,7 +295,7 @@ impl Platform for AndroidPlatform {
 			let views: Vec<serde_json::Value> = overlays
 				.iter()
 				.filter_map(|overlay| match &overlay.content {
-					ruvo_platform::OverlayContent::Native { module, data } => {
+					ruvo_platform::OverlayContent::Native { module, data, .. } => {
 						Some(serde_json::json!({
 							"node": overlay.node,
 							"module": module,

@@ -44,7 +44,7 @@ pub(crate) const LINK_BYTES: usize = 8 * 1024;
 /// 部品の値はアプリが作るので、許す印は値の外側に Engine が付ける。印がなければ部品は断る。
 fn permit_http(overlays: &mut [ruvo_platform::Overlay]) {
 	for overlay in overlays {
-		if let ruvo_platform::OverlayContent::Native { module, data } = &mut overlay.content
+		if let ruvo_platform::OverlayContent::Native { module, data, .. } = &mut overlay.content
 			&& matches!(module.as_str(), "webView" | "pdf")
 			&& data.starts_with("{\"")
 		{

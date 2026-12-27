@@ -130,6 +130,12 @@ impl NativeModules {
 	pub fn mark(&mut self, module: &str) {
 		self.mac |= module == "ruvo/mac-os";
 
+		// `BottomTab` と `BottomTabs` も、iOS では OS のタブバーを使う。
+		let module = match module {
+			"ruvo/bottom-tab" | "ruvo/bottom-tabs" => "ruvo/native-tabs",
+			other => other,
+		};
+
 		let Some((_, name)) = Self::SDK.iter().find(|(id, _)| *id == module) else {
 			return;
 		};

@@ -29,7 +29,7 @@ impl Window {
 		let mut next = HashMap::new();
 
 		for overlay in overlays {
-			let OverlayContent::Native { module, data } = &overlay.content else {
+			let OverlayContent::Native { module, data, .. } = &overlay.content else {
 				continue;
 			};
 			let Some(view) = old
