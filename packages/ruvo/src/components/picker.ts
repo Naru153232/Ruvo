@@ -2,6 +2,10 @@
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { useViewport } from "ruvo/app";
 import { place } from "ruvo/context-menu";
+import { DateDisplay } from "ruvo/date-display";
+import type { PickerDisplay } from "ruvo/date-display";
+import { dayText, isDay } from "ruvo/month-grid";
+import { nativeControl } from "ruvo/native-control";
 import { hasDialog, hasTimeSteps, openDialog } from "ruvo/native-dialog";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
@@ -37,6 +41,8 @@ export type SelectProps = ViewProps & {
 	itemStyle?: Style;
 	/** `false` で、OS のメニューがあっても Ruvo が描く。 */
 	native?: boolean;
+	/** `"menu"` で、OS の選択欄があればそれを使う。なければ省略したときと同じ。 */
+	display?: "menu";
 };
 
 export type TabsProps = ViewProps & {
@@ -63,6 +69,8 @@ export type TimePickerProps = ViewProps & {
 	minuteInterval?: number;
 	/** `false` で、OS の選択画面があっても Ruvo が描く。 */
 	native?: boolean;
+	/** 欄の見せ方。省略すると、OS の選択画面か時と分の一覧を開く欄。 */
+	display?: PickerDisplay;
 };
 
 export type DatePickerProps = ViewProps & {
@@ -78,6 +86,8 @@ export type DatePickerProps = ViewProps & {
 	maximumDate?: string | Date;
 	/** `false` で、OS の選択画面があっても Ruvo が描く。 */
 	native?: boolean;
+	/** 欄の見せ方。省略すると、OS の選択画面か年月日の一覧を開く欄。 */
+	display?: PickerDisplay;
 };
 
 /** 既定のクラスをアプリのクラスの前に付けて View を作る。 */
@@ -103,6 +113,7 @@ export const Select: Component<SelectProps> = (props) => {
 		itemStyle,
 		placeholder,
 		native,
+		display,
 		disabled,
 		...rest
 	} = props;
@@ -142,8 +153,27 @@ export const Select: Component<SelectProps> = (props) => {
 		});
 	};
 
+	// OS の選択欄は、行ごとのスタイルと使えない行を表せない。
+	const system = display === "menu" && itemStyle === undefined
+		&& !options.some((option) => option.disabled)
+		? nativeControl(native, "select", {
+			value: selected ? options.indexOf(selected) : undefined,
+			items: options.map((option) => option.label),
+			placeholder,
+			disabled: disabled === true,
+		}, (event) => {
+			const chosen = event.value === undefined ? undefined : options[event.value];
+
+			if (chosen) {
+				choose(chosen.value);
+			}
+		})
+		: undefined;
+
 	const trigger = jsx("button", {
-		class: "ruvo-select-trigger",
+		...system?.props,
+		class: system ? "ruvo-select-trigger ruvo-native-size" : "ruvo-select-trigger",
+		style: system ? styleText(system.size) : undefined,
 		"aria-label": props["aria-label"],
 		// `aria-label` があると表示の文字は読まれないので、選んだ値を別に伝える。
 		"aria-valuetext": selected?.label,
@@ -381,6 +411,29 @@ const MomentField: Component<MomentProps> = (props) => {
 
 /** 時と分を選ぶ。 */
 export const TimePicker: Component<TimePickerProps> = (props) => {
+	const { display, ...given } = props;
+
+	if (display === undefined) {
+		return jsx(PlainTime, given);
+	}
+
+	const {
+		value, onChange, onValueChange, minuteInterval, minuteStep = minuteInterval ?? 1,
+		native, disabled, ...rest
+	} = given;
+
+	return jsx(DateDisplay, {
+		...rest, mode: "time", display, value, step: minuteStep, native, disabled,
+		plain: display === "field" ? jsx(PlainTime, given) : undefined,
+		change: (next: string) => {
+			onChange?.(next);
+			onValueChange?.(next);
+		},
+	});
+};
+
+/** `display` を指定しない時刻の欄。 */
+const PlainTime: Component<Omit<TimePickerProps, "display">> = (props) => {
 	const {
 		value,
 		onChange,
@@ -426,28 +479,33 @@ function date(year: string, month: string, day: string): string {
 	return `${year}-${month}-${clamped}`;
 }
 
-/** `Date` は端末の地域の日付にする。 */
-function dayText(value: string | Date | undefined): string | undefined {
-	if (!(value instanceof Date)) {
-		return value;
-	}
-
-	const two = (number: number) => String(number).padStart(2, "0");
-
-	return `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`;
-}
-
-/** 暦にある `YYYY-MM-DD` か。 */
-function isDay(value: string): boolean {
-	const [year, month, day] = value.split("-");
-
-	return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number(year) > 0
-		&& Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1
-		&& date(year!, month!, day!) === value;
-}
-
 /** 年、月、日を選ぶ。 */
 export const DatePicker: Component<DatePickerProps> = (props) => {
+	const { display, ...given } = props;
+
+	if (display === undefined) {
+		return jsx(PlainDate, given);
+	}
+
+	const {
+		value, onChange, onValueChange, minYear, maxYear, minimumDate, maximumDate, native,
+		disabled, ...rest
+	} = given;
+
+	return jsx(DateDisplay, {
+		...rest, mode: "date", display, value, minYear, maxYear, native, disabled,
+		min: dayText(minimumDate) ?? (minYear === undefined ? undefined : `${minYear}-01-01`),
+		max: dayText(maximumDate) ?? (maxYear === undefined ? undefined : `${maxYear}-12-31`),
+		plain: display === "field" ? jsx(PlainDate, given) : undefined,
+		change: (next: string) => {
+			onChange?.(next);
+			onValueChange?.(next);
+		},
+	});
+};
+
+/** `display` を指定しない日付の欄。 */
+const PlainDate: Component<Omit<DatePickerProps, "display">> = (props) => {
 	const {
 		value,
 		onChange,

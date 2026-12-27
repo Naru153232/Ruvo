@@ -378,3 +378,22 @@ fn native_pages_select_only_their_own_modules() {
 		assert!(!features.files && !features.location, "{source}");
 	}
 }
+
+/// 値を選ぶ部品は実装だけを取り込み、クリップボードは貼り付けのボタンだけが使う。
+#[test]
+fn value_components_follow_imports() {
+	let named = compile(
+		r#"import { ColorPicker, ComboBox, DateTimePicker, Gauge, MultiDatePicker, Rating,
+		   SystemButton, WheelPicker } from "ruvo";
+		   export const x = [ColorPicker, ComboBox, DateTimePicker, Gauge, MultiDatePicker, Rating,
+		   SystemButton, WheelPicker];"#,
+	);
+
+	assert!(!contains(&named, "ruvo"));
+	assert!(!contains(&named, "ruvo/clipboard"));
+
+	let paste = compile(r#"import { PasteButton } from "ruvo"; export const x = PasteButton;"#);
+
+	assert!(!contains(&paste, "ruvo"));
+	assert!(paste.package(true, true).unwrap().features.clipboard);
+}

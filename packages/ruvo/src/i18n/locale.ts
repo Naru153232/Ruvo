@@ -34,6 +34,10 @@ export function localeDirection(locale: string): "ltr" | "rtl" {
 
 type Label = "cancel" | "refreshing" | "remove" | "clear" | "done";
 
+type PickerLabel =
+	| "paste" | "previousMonth" | "nextMonth" | "color" | "hue" | "saturation" | "lightness"
+	| "opacity" | "rating";
+
 /** SDK の部品が出す文言。言語を足すときは、ここに 1 行足す。 */
 const LABELS: Record<string, Record<Label, string>> = {
 	ar: { cancel: "إلغاء", refreshing: "جارٍ التحديث", remove: "إزالة", clear: "مسح", done: "تم" },
@@ -93,6 +97,26 @@ const STRUCTURE_LABELS: Record<string, readonly string[]> = {
 	zh: ["返回", "分享", "升序", "降序", "暂无数据", "上移", "下移", "重新排序", "删除", "调整宽度", "其他"],
 };
 
+/** 値を選ぶ部品の文言。 */
+const PICKER_LABELS: Record<string, Record<PickerLabel, string>> = {
+	ar: { paste: "لصق", previousMonth: "الشهر السابق", nextMonth: "الشهر التالي", color: "اللون", hue: "درجة اللون", saturation: "التشبع", lightness: "الإضاءة", opacity: "العتامة", rating: "التقييم" },
+	de: { paste: "Einsetzen", previousMonth: "Vorheriger Monat", nextMonth: "Nächster Monat", color: "Farbe", hue: "Farbton", saturation: "Sättigung", lightness: "Helligkeit", opacity: "Deckkraft", rating: "Bewertung" },
+	en: { paste: "Paste", previousMonth: "Previous month", nextMonth: "Next month", color: "Color", hue: "Hue", saturation: "Saturation", lightness: "Lightness", opacity: "Opacity", rating: "Rating" },
+	es: { paste: "Pegar", previousMonth: "Mes anterior", nextMonth: "Mes siguiente", color: "Color", hue: "Tono", saturation: "Saturación", lightness: "Luminosidad", opacity: "Opacidad", rating: "Valoración" },
+	fr: { paste: "Coller", previousMonth: "Mois précédent", nextMonth: "Mois suivant", color: "Couleur", hue: "Teinte", saturation: "Saturation", lightness: "Luminosité", opacity: "Opacité", rating: "Note" },
+	hi: { paste: "चिपकाएँ", previousMonth: "पिछला महीना", nextMonth: "अगला महीना", color: "रंग", hue: "रंगत", saturation: "संतृप्ति", lightness: "चमक", opacity: "अपारदर्शिता", rating: "रेटिंग" },
+	id: { paste: "Tempel", previousMonth: "Bulan sebelumnya", nextMonth: "Bulan berikutnya", color: "Warna", hue: "Rona", saturation: "Saturasi", lightness: "Kecerahan", opacity: "Opasitas", rating: "Peringkat" },
+	it: { paste: "Incolla", previousMonth: "Mese precedente", nextMonth: "Mese successivo", color: "Colore", hue: "Tonalità", saturation: "Saturazione", lightness: "Luminosità", opacity: "Opacità", rating: "Valutazione" },
+	ja: { paste: "貼り付け", previousMonth: "前の月", nextMonth: "次の月", color: "色", hue: "色相", saturation: "彩度", lightness: "明度", opacity: "不透明度", rating: "評価" },
+	ko: { paste: "붙여넣기", previousMonth: "이전 달", nextMonth: "다음 달", color: "색상", hue: "색조", saturation: "채도", lightness: "밝기", opacity: "불투명도", rating: "평점" },
+	pt: { paste: "Colar", previousMonth: "Mês anterior", nextMonth: "Próximo mês", color: "Cor", hue: "Matiz", saturation: "Saturação", lightness: "Luminosidade", opacity: "Opacidade", rating: "Avaliação" },
+	ru: { paste: "Вставить", previousMonth: "Предыдущий месяц", nextMonth: "Следующий месяц", color: "Цвет", hue: "Оттенок", saturation: "Насыщенность", lightness: "Яркость", opacity: "Непрозрачность", rating: "Оценка" },
+	th: { paste: "วาง", previousMonth: "เดือนก่อนหน้า", nextMonth: "เดือนถัดไป", color: "สี", hue: "เฉดสี", saturation: "ความอิ่มตัว", lightness: "ความสว่าง", opacity: "ความทึบ", rating: "คะแนน" },
+	tr: { paste: "Yapıştır", previousMonth: "Önceki ay", nextMonth: "Sonraki ay", color: "Renk", hue: "Ton", saturation: "Doygunluk", lightness: "Açıklık", opacity: "Opaklık", rating: "Derecelendirme" },
+	vi: { paste: "Dán", previousMonth: "Tháng trước", nextMonth: "Tháng sau", color: "Màu", hue: "Sắc độ", saturation: "Độ bão hòa", lightness: "Độ sáng", opacity: "Độ mờ đục", rating: "Đánh giá" },
+	zh: { paste: "粘贴", previousMonth: "上个月", nextMonth: "下个月", color: "颜色", hue: "色相", saturation: "饱和度", lightness: "亮度", opacity: "不透明度", rating: "评分" },
+};
+
 /**
  * SDK の文言に使う言語。実際の端末が言語を知らせないとき(テストの土台など)は日本語にする。
  */
@@ -105,7 +129,7 @@ export function builtinLanguage(): string {
 }
 
 /** 端末の言語の文言を返す。ない言語は英語にする。 */
-export function builtinLabel(key: Label | StructureLabel): string {
+export function builtinLabel(key: Label | StructureLabel | PickerLabel): string {
 	const language = builtinLanguage();
 	const column = STRUCTURE_KEYS.indexOf(key as StructureLabel);
 
@@ -113,5 +137,9 @@ export function builtinLabel(key: Label | StructureLabel): string {
 		return (STRUCTURE_LABELS[language] ?? STRUCTURE_LABELS.en!)[column]!;
 	}
 
-	return (LABELS[language] ?? LABELS.en!)[key as Label];
+	const all: Record<string, string> = {
+		...(LABELS[language] ?? LABELS.en!), ...(PICKER_LABELS[language] ?? PICKER_LABELS.en!),
+	};
+
+	return all[key]!;
 }

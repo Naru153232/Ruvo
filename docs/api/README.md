@@ -103,6 +103,13 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `MacOS` (`ruvo/mac-os`) | macOS だけの機能。[使い方](../use/mac-os.md) |
 | `Windows` (`ruvo/windows`) | Windows だけの機能。[使い方](../use/windows.md) |
 | `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
+| `DateTimePicker` / `MultiDatePicker` | 日付と時刻、複数の日。[使い方](../use/date-time-picker.md) |
+| `WheelPicker` | 回して選ぶ。[使い方](../use/wheel-picker.md) |
+| `ColorPicker` | 色を選ぶ。[使い方](../use/color-picker.md) |
+| `Gauge` | 量を示す計器。[使い方](../use/gauge.md) |
+| `Rating` | 星の評価。[使い方](../use/rating.md) |
+| `ComboBox` | 入力と候補の選択。[使い方](../use/combo-box.md) |
+| `SystemButton` / `PasteButton` | OS の標準のボタンと貼り付け。[使い方](../use/system-button.md) |
 | `Icon` | 決まった大きさの画像。[使い方](../use/icon.md)。npm のアイコン集は[部品をそのまま置く](../use/icon-libraries.md) |
 | `Canvas` | 図形、文字、画像を座標で置く。[使い方](../use/canvas.md) |
 | `Slider` | 範囲の中の値を選ぶ。[使い方](../use/slider.md) |

@@ -25,6 +25,8 @@ export type ControlSpec = {
 	atMin?: boolean;
 	atMax?: boolean;
 	disabled?: boolean;
+	/** 色の透明度も選ぶ。対応する部品だけを使う。 */
+	alpha?: boolean;
 	tint?: string;
 	track?: string;
 	thumb?: string;
@@ -53,6 +55,10 @@ function support(kind: ControlKind, spec: ControlSpec): Support | undefined {
 
 	if ((kind === "progress" || kind === "ring") && spec.value === undefined) {
 		needs.push("indeterminate");
+	}
+
+	if (spec.alpha) {
+		needs.push("alpha");
 	}
 
 	return needs.every((name) => found?.options.includes(name)) ? found : undefined;
