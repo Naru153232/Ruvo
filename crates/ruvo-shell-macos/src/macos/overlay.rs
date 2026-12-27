@@ -127,7 +127,7 @@ fn style_glass(view: &NSView, clear: bool, tint: Option<Color>, radius: f32) {
 impl HostView {
 	/// 一覧に合わせて表示を作り、動かし、外す。Engine の処理が終わってから呼ぶ。
 	pub(super) fn apply_overlays(&self, list: super::platform::OverlayList) {
-		let had_focus = self.is_overlay_focused();
+		let had_focus = self.focused_overlay().is_some();
 		let mut views = self.ivars().overlays.borrow_mut();
 		let mut next = HashMap::new();
 		let mut gone = Vec::new();
@@ -177,23 +177,57 @@ impl HostView {
 		}
 
 		// 入力中の部品が消えたら、キーボードの入力先を画面に戻す。
-		if had_focus
-			&& !self.is_overlay_focused()
-			&& let Some(window) = self.window()
-		{
+		if had_focus && self.focused_overlay().is_none() {
+			self.take_typing();
+		}
+	}
+
+	/// キーボードの入力先を画面に戻す。
+	pub(super) fn take_typing(&self) {
+		if let Some(window) = self.window() {
 			window.makeFirstResponder(Some(self));
 		}
 	}
 
-	/// 重ねた部品が、キーボードの入力を受けているか。
-	fn is_overlay_focused(&self) -> bool {
-		let responder = self.window().and_then(|window| window.firstResponder());
-
-		responder
-			.and_then(|responder| responder.downcast::<NSView>().ok())
-			.is_some_and(|view| {
-				!std::ptr::addr_eq(&raw const *view, &raw const *self) && view.isDescendantOf(self)
+	/// キーボードの入力を受けている、重ねた部品のビュー。文字の欄では、編集用の子が受けている。
+	fn focused_overlay(&self) -> Option<Retained<NSView>> {
+		self.window()?
+			.firstResponder()?
+			.downcast::<NSView>()
+			.ok()
+			.filter(|view| {
+				!std::ptr::addr_eq(&raw const **view, &raw const *self) && view.isDescendantOf(self)
 			})
+	}
+
+	/// 入力を受ける操作部品が変わっていたら、Engine に伝える。Engine の処理の外で呼ぶ。
+	pub(super) fn check_typing(&self) {
+		let before = self.ivars().typing_control.get();
+		let now = self.focused_overlay().and_then(|view| {
+			(self.ivars().overlays.try_borrow().ok()?)
+				.shown
+				.iter()
+				.find(|(_, shown)| {
+					matches!(shown.content, Content::Control(_)) && view.isDescendantOf(&shown.clip)
+				})
+				.map(|(node, _)| *node)
+		});
+
+		if before == now {
+			return;
+		}
+
+		// 知らせた先でアプリが入力先を移すことがあるので、先に覚える。
+		self.ivars().typing_control.set(now);
+		self.drive(|host| {
+			if let Some(node) = before {
+				host.engine.control_focus(node, false);
+			}
+
+			if let Some(node) = now {
+				host.engine.control_focus(node, true);
+			}
+		});
 	}
 
 	/// ガラスより手前の面を差し替える。`image` が None なら外す。

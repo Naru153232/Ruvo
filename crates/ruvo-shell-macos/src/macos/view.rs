@@ -79,6 +79,8 @@ pub struct Ivars {
 	pub features: RefCell<super::features::Features>,
 	/// 描画面の上に重ねた動画と部品。
 	pub overlays: RefCell<super::overlay::OverlayViews>,
+	/// キーボードの入力を受けていると Engine に伝えた、OS の操作部品。
+	pub typing_control: Cell<Option<ruvo_platform::NodeId>>,
 	/// 開いている警告かメニュー。
 	pub(super) dialog: RefCell<Option<super::dialog::Open>>,
 	/// まだ開いていない依頼。
@@ -540,6 +542,7 @@ impl HostView {
 			#[cfg(feature = "mac")]
 			features: RefCell::default(),
 			overlays: RefCell::default(),
+			typing_control: Cell::new(None),
 			dialog: RefCell::new(None),
 			waiting_dialogs: RefCell::default(),
 			chosen: Cell::new(None),

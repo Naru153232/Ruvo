@@ -157,6 +157,14 @@ define_class!(
 			}
 		}
 
+		/// イベントを一つ処理し終えた。入力先は、クリックでも Tab でもこの間に移る。
+		#[unsafe(method(windowDidUpdate:))]
+		fn did_update(&self, _notification: &NSNotification) {
+			if let Some(screen) = self.ivars().screen.get() {
+				screen.view.check_typing();
+			}
+		}
+
 		/// 最小化、非表示、ほかのウィンドウの重なりなどで、見えるかどうかが変わった。
 		#[unsafe(method(windowDidChangeOcclusionState:))]
 		fn did_change_occlusion(&self, _notification: &NSNotification) {

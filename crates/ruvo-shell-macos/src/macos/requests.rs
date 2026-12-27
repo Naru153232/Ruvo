@@ -119,6 +119,11 @@ impl HostView {
 		}
 
 		if let Some(input) = requests.text_input {
+			// アプリが Ruvo の入力欄へ移したときだけ、編集中の OS の部品から入力先を戻す。
+			if input.is_some() && self.ivars().typing_control.get().is_some() {
+				self.take_typing();
+			}
+
 			self.set_input(input);
 		}
 
