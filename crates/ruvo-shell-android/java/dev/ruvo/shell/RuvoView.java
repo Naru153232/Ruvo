@@ -232,6 +232,7 @@ final class RuvoView extends SurfaceView
 	private final Media media;
 	private final Overlays overlays;
 	private final SystemControls controls;
+	private final SystemDialogs dialogs;
 	private final Accessibility accessibility;
 	private final FoldObserver fold;
 	private final SelectionHandles selection = new SelectionHandles(this);
@@ -293,6 +294,7 @@ final class RuvoView extends SurfaceView
 		media = DeviceFeatures.media(this, context, handler);
 		overlays = media == null ? null : DeviceFeatures.overlays(this, context, media);
 		controls = new SystemControls(this);
+		dialogs = new SystemDialogs(this, handler);
 		accessibility = new Accessibility(this);
 		fold = new FoldObserver(context, handler, this::updateMetrics);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -378,6 +380,7 @@ final class RuvoView extends SurfaceView
 		}
 
 		controls.close();
+		dialogs.closeAll();
 		fold.close();
 
 		if (photos != null) {
@@ -1151,6 +1154,26 @@ final class RuvoView extends SurfaceView
 	@Override
 	public void setControls(String json) {
 		controls.set(json);
+	}
+
+	/** 警告かメニューを開く。 */
+	@Override
+	public void openDialog(String json) {
+		dialogs.open(json);
+	}
+
+	/** 開いた警告かメニューを閉じる。 */
+	@Override
+	public void closeDialog(long id) {
+		dialogs.cancel(id);
+	}
+
+	/** 警告かメニューへの答えを Rust 側に渡し、その間に出た依頼を反映する。 */
+	void dialogAnswered(long id, int button, String text) {
+		if (!finished) {
+			Native.dialogAnswer(host, id, button, text);
+			flush();
+		}
 	}
 
 	/** OS の部品の操作を Rust 側に渡し、その間に出た依頼を反映する。 */

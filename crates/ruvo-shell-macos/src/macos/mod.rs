@@ -15,6 +15,7 @@ mod camera;
 mod clipboard;
 mod control;
 mod cursor;
+mod dialog;
 mod event;
 mod host;
 mod menu;

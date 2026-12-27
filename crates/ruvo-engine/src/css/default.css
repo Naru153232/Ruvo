@@ -1178,6 +1178,41 @@ textarea:focus {
 	margin-top: 12px;
 }
 
+/* ボタンが3つ以上あると、横に並べるとはみ出すので縦に積む。 */
+.ruvo-dialog-stack {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+.ruvo-dialog-input {
+	margin-top: 12px;
+}
+
+/* 操作の一覧(ActionSheet)。 */
+.ruvo-action-title {
+	text-align: center;
+	color: #6b7280;
+	font-size: 13px;
+}
+
+.ruvo-actions {
+	margin-top: 8px;
+}
+
+.ruvo-action {
+	min-height: 48px;
+	border: none;
+	border-radius: 8px;
+	background-color: transparent;
+	font-size: 17px;
+}
+
+.ruvo-action-cancel {
+	margin-top: 8px;
+	background-color: rgba(118, 118, 128, 0.12);
+	font-weight: 600;
+}
+
 /* SDK の部品(packages/ruvo/src/components/refresh.ts)が付けるクラス。中身が少なくても引けるようにする。 */
 .ruvo-refresh-content {
 	flex-shrink: 0;

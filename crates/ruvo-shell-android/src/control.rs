@@ -1,6 +1,9 @@
-//! Android の部品で見せる操作部品の一覧を、Java に渡す JSON にする。
+//! Android の部品で見せる操作部品の一覧と、警告やメニューを、Java に渡す JSON にする。
 
-use ruvo_platform::{Color, ControlKind, ControlSupport, Overlay, OverlayContent, Rect};
+use ruvo_platform::{
+	Color, ControlKind, ControlSupport, DialogKind, DialogRequest, DialogRole, Overlay,
+	OverlayContent, Rect,
+};
 use serde_json::{Value, json};
 
 /// Java が標準の大きさを答える順。`SystemControls.sizes` と合わせる。
@@ -84,6 +87,40 @@ pub fn list(overlays: &[Overlay]) -> String {
 		.collect();
 
 	Value::Array(items).to_string()
+}
+
+/// 警告かメニューの依頼を JSON にする。
+pub fn dialog(request: &DialogRequest) -> String {
+	let buttons: Vec<Value> = request
+		.buttons
+		.iter()
+		.map(|button| {
+			json!({
+				"label": button.label,
+				"role": match button.role {
+					DialogRole::Normal => "",
+					DialogRole::Cancel => "cancel",
+					DialogRole::Destructive => "destructive",
+				},
+				"disabled": button.disabled,
+				"checked": button.checked,
+			})
+		})
+		.collect();
+
+	json!({
+		"id": request.id,
+		"kind": if request.kind == DialogKind::Menu { "menu" } else { "alert" },
+		"title": request.title,
+		"message": request.message,
+		"buttons": buttons,
+		"cancelable": request.cancelable,
+		"input": request.input.as_ref().map(|input| json!({
+			"value": input.value, "placeholder": input.placeholder, "secure": input.secure,
+		})),
+		"at": request.at,
+	})
+	.to_string()
 }
 
 #[cfg(test)]

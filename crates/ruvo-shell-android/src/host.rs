@@ -705,6 +705,12 @@ impl Host {
 		self.engine.accessibility_action(node, name)
 	}
 
+	/// 警告かメニューへの答えをアプリに伝える。
+	pub fn answer_dialog(&mut self, id: u32, button: Option<usize>, text: String) {
+		self.engine
+			.answer_dialog(id, ruvo_platform::DialogAnswer { button, text });
+	}
+
 	/// 重ねた部品の操作をアプリに伝える。
 	pub fn control_event(&mut self, node: u64, event: ruvo_platform::ControlEvent) {
 		self.engine.control_event(node, event);

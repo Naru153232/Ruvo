@@ -1,0 +1,316 @@
+/**
+ * 警告とメニューを、Android の表示で出す。
+ *
+ * 同時に開くのは一つだけで、順番は SDK が守る。画面の下から出る一覧は標準の部品にないので、
+ * Ruvo が描く。
+ */
+package dev.ruvo.shell;
+
+import android.R;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.os.Handler;
+import android.text.InputType;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
+import android.view.ContextThemeWrapper;
+import android.view.Gravity;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.PopupMenu;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** 開いている表示を一つだけ持つ。 */
+final class SystemDialogs {
+	/** 警告に横に並べられるボタンの数。多いときは一覧にする。 */
+	private static final int BUTTONS = 3;
+	/** 明るい画面と暗い画面で読める、元に戻せない操作の色。 */
+	private static final int DESTRUCTIVE = Color.rgb(0xB9, 0x1C, 0x1C);
+	private static final int DESTRUCTIVE_DARK = Color.rgb(0xF8, 0x71, 0x71);
+
+	private final RuvoView view;
+	private final Handler handler;
+	/** 開いている表示の番号。なければ 0。 */
+	private long current;
+	/** 開いている表示を閉じる処理。 */
+	private Runnable close;
+
+	SystemDialogs(RuvoView view, Handler handler) {
+		this.view = view;
+		this.handler = handler;
+	}
+
+	/** Engine の処理が終わってから開く。 */
+	void open(String json) {
+		handler.post(() -> {
+			try {
+				JSONObject request = new JSONObject(json);
+
+				if (current != 0) {
+					dismiss(current);
+				}
+
+				current = request.getLong("id");
+
+				if (request.getString("kind").equals("menu")) {
+					openMenu(request);
+				} else {
+					openAlert(request);
+				}
+			} catch (JSONException broken) {
+				throw new IllegalStateException(broken);
+			}
+		});
+	}
+
+	/** 答えを待たずに閉じる。 */
+	void cancel(long id) {
+		handler.post(() -> dismiss(id));
+	}
+
+	/** 開いている表示を、アプリに答えずに閉じる。 */
+	private void dismiss(long id) {
+		if (current != id) {
+			return;
+		}
+
+		Runnable shut = close;
+
+		current = 0;
+		close = null;
+
+		if (shut != null) {
+			shut.run();
+		}
+	}
+
+	/** 最初の答えだけをアプリに伝える。 */
+	private void answer(long id, int button, String text) {
+		if (current != id) {
+			return;
+		}
+
+		current = 0;
+		close = null;
+		view.dialogAnswered(id, button, text);
+	}
+
+	private boolean isDark() {
+		return (view.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+				== Configuration.UI_MODE_NIGHT_YES;
+	}
+
+	/** 端末の配色に合うテーマを作る。 */
+	private Context theme() {
+		return new ContextThemeWrapper(view.getContext(), isDark()
+				? R.style.Theme_DeviceDefault : R.style.Theme_DeviceDefault_Light);
+	}
+
+	/** 元に戻せない操作だけ、文字を赤くする。 */
+	private CharSequence label(JSONObject button) {
+		SpannableString text = new SpannableString(button.optString("label"));
+
+		if (button.optString("role").equals("destructive")) {
+			text.setSpan(new ForegroundColorSpan(isDark() ? DESTRUCTIVE_DARK : DESTRUCTIVE), 0,
+					text.length(), 0);
+		}
+
+		return text;
+	}
+
+	/** 画面の中央に警告を出す。 */
+	private void openAlert(JSONObject request) throws JSONException {
+		long id = request.getLong("id");
+		Context themed = theme();
+		AlertDialog.Builder builder = new AlertDialog.Builder(themed);
+		JSONArray buttons = request.getJSONArray("buttons");
+		EditText field = request.isNull("input") ? null
+				: field(themed, builder, request.getJSONObject("input"));
+		boolean listed = buttons.length() > BUTTONS;
+
+		if (!request.optString("title").isEmpty()) {
+			builder.setTitle(request.optString("title"));
+		}
+
+		// 一覧と本文は一緒に出せないので、本文を題名に続ける。
+		if (listed) {
+			CharSequence[] labels = new CharSequence[buttons.length()];
+
+			for (int at = 0; at < labels.length; at++) {
+				labels[at] = label(buttons.getJSONObject(at));
+			}
+
+			builder.setItems(labels, (dialog, which) -> answer(id, which, typed(field)));
+
+			if (!request.optString("message").isEmpty()) {
+				builder.setTitle(request.optString("title") + "\n" + request.optString("message"));
+			}
+		} else if (!request.optString("message").isEmpty()) {
+			builder.setMessage(request.optString("message"));
+		}
+
+		int[] places = places(buttons);
+
+		for (int at = 0; !listed && at < buttons.length(); at++) {
+			int index = at;
+			CharSequence label = label(buttons.getJSONObject(at));
+
+			switch (places[at]) {
+				case AlertDialog.BUTTON_POSITIVE:
+					builder.setPositiveButton(label,
+							(dialog, which) -> answer(id, index, typed(field)));
+					break;
+				case AlertDialog.BUTTON_NEGATIVE:
+					builder.setNegativeButton(label,
+							(dialog, which) -> answer(id, index, typed(field)));
+					break;
+				default:
+					builder.setNeutralButton(label,
+							(dialog, which) -> answer(id, index, typed(field)));
+			}
+		}
+
+		builder.setCancelable(request.optBoolean("cancelable"));
+
+		AlertDialog dialog = builder.create();
+
+		dialog.setOnDismissListener((closed) -> answer(id, -1, typed(field)));
+		close = dialog::dismiss;
+		dialog.show();
+
+		for (int at = 0; !listed && at < buttons.length(); at++) {
+			Button button = dialog.getButton(places[at]);
+
+			button.setEnabled(!buttons.getJSONObject(at).optBoolean("disabled"));
+		}
+	}
+
+	/** やめるボタンを左、最後のボタンを右、残りを端に置く。 */
+	private static int[] places(JSONArray buttons) throws JSONException {
+		int[] places = new int[buttons.length()];
+		boolean hasCancel = false;
+
+		for (int at = buttons.length() - 1; at >= 0 && !hasCancel; at--) {
+			if (buttons.getJSONObject(at).optString("role").equals("cancel")) {
+				places[at] = AlertDialog.BUTTON_NEGATIVE;
+				hasCancel = true;
+			}
+		}
+
+		// やめるボタンがなければ、2つ目を進むボタンの左隣に置く。
+		int[] order = hasCancel
+				? new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEUTRAL}
+				: new int[] {
+					AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE,
+					AlertDialog.BUTTON_NEUTRAL,
+				};
+		int next = 0;
+
+		for (int at = buttons.length() - 1; at >= 0 && next < order.length; at--) {
+			if (places[at] == 0) {
+				places[at] = order[next];
+				next++;
+			}
+		}
+
+		return places;
+	}
+
+	/** 1行の入力欄を加える。 */
+	private EditText field(Context themed, AlertDialog.Builder builder, JSONObject input) {
+		EditText field = new EditText(themed);
+		FrameLayout frame = new FrameLayout(themed);
+		int margin = Math.round(20 * view.getResources().getDisplayMetrics().density);
+		boolean secure = input.optBoolean("secure");
+
+		field.setSingleLine(true);
+		field.setInputType(InputType.TYPE_CLASS_TEXT
+				| (secure ? InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
+		field.setHint(input.optString("placeholder"));
+		field.setText(input.optString("value"));
+		field.setSelection(field.length());
+		frame.setPadding(margin, 0, margin, 0);
+		frame.addView(field);
+		builder.setView(frame);
+		return field;
+	}
+
+	/** 入力欄の文字。入力欄がなければ空。 */
+	private static String typed(EditText field) {
+		return field == null ? "" : field.getText().toString();
+	}
+
+	/** 指定した位置からメニューを開く。位置を示すために、見えない View を一時的に置く。 */
+	private void openMenu(JSONObject request) throws JSONException {
+		long id = request.getLong("id");
+
+		if (!(view.getParent() instanceof ViewGroup)) {
+			answer(id, -1, "");
+			return;
+		}
+
+		float density = view.getResources().getDisplayMetrics().density;
+		JSONArray at = request.isNull("at") ? new JSONArray() : request.getJSONArray("at");
+		JSONArray buttons = request.getJSONArray("buttons");
+		ViewGroup parent = (ViewGroup) view.getParent();
+		View anchor = new View(view.getContext());
+		FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(1, 1);
+
+		place.leftMargin = view.getLeft() + Math.round((float) at.optDouble(0, 0) * density);
+		place.topMargin = view.getTop() + Math.round((float) at.optDouble(1, 0) * density);
+		parent.addView(anchor, place);
+
+		PopupMenu popup = new PopupMenu(theme(), anchor, Gravity.START);
+		Menu menu = popup.getMenu();
+
+		if (!request.optString("title").isEmpty()) {
+			menu.add(Menu.NONE, buttons.length(), Menu.NONE, request.optString("title"))
+					.setEnabled(false);
+		}
+
+		for (int index = 0; index < buttons.length(); index++) {
+			JSONObject button = buttons.getJSONObject(index);
+			MenuItem item = menu.add(Menu.NONE, index, Menu.NONE, label(button));
+
+			item.setEnabled(!button.optBoolean("disabled"));
+
+			if (button.optBoolean("checked")) {
+				item.setCheckable(true);
+				item.setChecked(true);
+			}
+		}
+
+		popup.setOnMenuItemClickListener((item) -> {
+			answer(id, item.getItemId(), "");
+			return true;
+		});
+		popup.setOnDismissListener((closed) -> {
+			parent.removeView(anchor);
+			// 選んだ通知が閉じた通知より後に届いても、選んだほうを伝える。
+			handler.post(() -> answer(id, -1, ""));
+		});
+		close = popup::dismiss;
+		// 置いたばかりの View には位置がないので、配置が終わってから開く。
+		anchor.post(() -> {
+			if (current == id) {
+				popup.show();
+			} else {
+				parent.removeView(anchor);
+			}
+		});
+	}
+
+	/** 画面が終わるときに、残った表示を閉じる。 */
+	void closeAll() {
+		dismiss(current);
+	}
+}

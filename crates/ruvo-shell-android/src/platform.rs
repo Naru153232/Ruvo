@@ -247,6 +247,25 @@ impl Platform for AndroidPlatform {
 		self.services.control_media(id, command);
 	}
 
+	/// 警告とメニューを OS の表示で出せる。
+	fn dialog_support(&self) -> ruvo_platform::DialogSupport {
+		ruvo_platform::DialogSupport {
+			alert: true,
+			sheet: false,
+			menu: true,
+		}
+	}
+
+	/// 警告かメニューを開く。Java は次の番に開くので、Engine の処理中に呼び返されない。
+	fn open_dialog(&mut self, request: ruvo_platform::DialogRequest) {
+		self.services.open_dialog(&control::dialog(&request));
+	}
+
+	/// 開いた警告かメニューを閉じる。
+	fn close_dialog(&mut self, id: u32) {
+		self.services.close_dialog(id);
+	}
+
 	/// Android の部品で見せられる種類を返す。
 	fn controls(&self) -> Vec<ruvo_platform::ControlSupport> {
 		self.services

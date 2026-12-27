@@ -16,6 +16,7 @@ mod camera;
 mod clipboard;
 mod control;
 mod controller;
+mod dialog;
 mod handle;
 mod host;
 mod indirect;

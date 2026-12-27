@@ -321,6 +321,34 @@ impl Services for JavaServices {
 		});
 	}
 
+	/// 警告かメニューを開く。
+	fn open_dialog(&self, json: &str) {
+		self.call(|env, callbacks| {
+			let text = env.new_string(json)?;
+
+			env.call_method(
+				callbacks,
+				jni_str!("openDialog"),
+				jni_sig!((java.lang.String) -> void),
+				&[JValue::Object(&text)],
+			)?
+			.v()
+		});
+	}
+
+	/// 開いた警告かメニューを閉じる。
+	fn close_dialog(&self, id: u32) {
+		self.call(|env, callbacks| {
+			env.call_method(
+				callbacks,
+				jni_str!("closeDialog"),
+				jni_sig!((jlong) -> void),
+				&[JValue::Long(i64::from(id))],
+			)?
+			.v()
+		});
+	}
+
 	/// システムの撮影機能の有無を返す。
 	#[cfg(feature = "camera")]
 	fn supports_camera(&self) -> bool {

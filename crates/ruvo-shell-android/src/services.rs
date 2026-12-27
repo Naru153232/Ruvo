@@ -164,6 +164,12 @@ pub trait Services {
 	/// OS の部品の一覧を置き換える。
 	fn set_controls(&self, _json: &str) {}
 
+	/// 警告かメニューを開く。
+	fn open_dialog(&self, _json: &str) {}
+
+	/// 開いた警告かメニューを閉じる。
+	fn close_dialog(&self, _id: u32) {}
+
 	/// 端末にウィジェットを置けるかを調べる。
 	#[cfg(feature = "widgets")]
 	fn supports_widgets(&self) -> bool {

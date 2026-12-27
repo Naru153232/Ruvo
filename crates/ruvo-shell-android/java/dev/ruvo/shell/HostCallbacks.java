@@ -113,6 +113,12 @@ interface HostCallbacks {
 	/** OS の部品の一覧を置き換える。座標は論理ピクセルの JSON。 */
 	void setControls(String json);
 
+	/** 警告かメニューを開く。中身は dialog.rs と同じ JSON。 */
+	void openDialog(String json);
+
+	/** 開いた警告かメニューを、答えを待たずに閉じる。 */
+	void closeDialog(long id);
+
 	/** 指定した種類の触覚フィードバックをビューに依頼する。 */
 	boolean impact(int style);
 

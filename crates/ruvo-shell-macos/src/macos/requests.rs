@@ -98,6 +98,14 @@ impl HostView {
 		}
 
 		// 新しいメニューを先に置き、ウィンドウの変更で古い内容に戻らないようにする。
+		for id in requests.closed_dialogs {
+			self.close_dialog(id);
+		}
+
+		for request in requests.dialogs {
+			self.queue_dialog(request);
+		}
+
 		if let Some(menus) = requests.menu {
 			self.set_menu(&menus);
 		}

@@ -543,6 +543,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/choice-controls.ts"),
 	),
 	(
+		"ruvo/native-dialog",
+		"native-dialog.ts",
+		include_str!("../../../packages/ruvo/src/components/native-dialog.ts"),
+	),
+	(
 		"ruvo/feedback",
 		"feedback.ts",
 		include_str!("../../../packages/ruvo/src/components/feedback.ts"),
@@ -681,9 +686,11 @@ fn implementation(
 		("ruvo", "useResource") => Some("ruvo/resource"),
 		("ruvo", "createResource" | "lazy") => Some("ruvo/suspense"),
 		("ruvo", "persisted") => Some("ruvo/persisted"),
-		("ruvo", "alertDialog" | "confirmDialog" | "FeedbackHost" | "showToast") => {
-			Some("ruvo/feedback")
-		}
+		(
+			"ruvo",
+			"ActionSheet" | "Alert" | "alertDialog" | "confirmDialog" | "FeedbackHost"
+			| "promptDialog" | "showToast",
+		) => Some("ruvo/feedback"),
 		("ruvo", "SectionList") => Some("ruvo/section-list"),
 		("ruvo", "Pressable") => Some("ruvo/pressable"),
 		("ruvo", "PanResponder") => Some("ruvo/pan-responder"),

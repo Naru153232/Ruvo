@@ -121,6 +121,14 @@ impl RootController {
 
 		self.apply_screen();
 
+		for id in requests.closed_dialogs {
+			self.close_dialog(id);
+		}
+
+		for request in &requests.dialogs {
+			self.open_dialog(request);
+		}
+
 		#[cfg(feature = "services")]
 		ruvo_services_apple::apply_services!(self, requests.services);
 	}

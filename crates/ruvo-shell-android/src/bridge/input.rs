@@ -182,6 +182,27 @@ pub extern "system" fn compose_text<'a>(
 	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
+/// 警告かメニューへの答えを伝える。`button` は、選ばずに閉じたら負の数。
+#[jni_mangle("dev.ruvo.shell.Native")]
+pub extern "system" fn dialog_answer<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	dialog: jlong,
+	button: jint,
+	text: JString<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let text = text.try_to_string(env)?;
+
+		with_host(id, |host| {
+			host.answer_dialog(dialog as u32, usize::try_from(button).ok(), text);
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
 /// アプリを開いたリンクを伝える。
 #[jni_mangle("dev.ruvo.shell.Native")]
 pub extern "system" fn open_link<'a>(

@@ -64,6 +64,8 @@ pub struct Ivars {
 	pub selection: Selection,
 	/// 描画面の上に重ねた表示。
 	pub overlays: RefCell<super::overlay::OverlayViews>,
+	/// 開いている警告、操作の一覧、メニュー。
+	pub(super) dialog: RefCell<Option<super::dialog::Open>>,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
 	pub applied_screen: Cell<ScreenOptions>,
@@ -384,6 +386,7 @@ impl RootController {
 			decoder: OnceCell::new(),
 			selection: Selection::default(),
 			overlays: RefCell::default(),
+			dialog: RefCell::new(None),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),

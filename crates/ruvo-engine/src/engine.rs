@@ -193,6 +193,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let screen = engine.platform.screen_support();
 		let services = engine.platform.service_support();
 		let media = engine.platform.media_support();
+		let dialogs = engine.platform.dialog_support();
 		let host = json!({
 			"name": engine.platform.name(), "locale": engine.platform.locale(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
@@ -205,6 +206,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			},
 			"window": engine.platform.supports_window(),
 			"menu": engine.platform.supports_menu(),
+			"dialogs": { "alert": dialogs.alert, "sheet": dialogs.sheet, "menu": dialogs.menu },
 			"openUrl": engine.platform.supports_open_url(),
 			"network": services.network, "websocket": services.websocket, "secrets": services.secrets,
 			"biometrics": services.biometrics, "share": services.share,
@@ -620,7 +622,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 		};
 		let is_press = id != 0 && matches!(kind, "click" | "longpress" | "contextmenu" | "control")
-			|| kind == "menu";
+			|| matches!(kind, "menu" | "dialog");
 		let pressed = is_press && !self.background;
 
 		self.collect_and_report(pressed);
@@ -713,6 +715,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if kind == "menu" {
 			if let Some(menus) = op.get(2).and_then(crate::menu::parse) {
 				self.platform.set_menu(menus);
+			}
+
+			return;
+		}
+
+		if kind == "dialog" {
+			let id = target as u32;
+
+			match op.get(2) {
+				None | Some(Value::Null) => self.platform.close_dialog(id),
+				Some(value) => {
+					if let Some(request) = crate::dialog::parse(id, value) {
+						self.platform.open_dialog(request);
+					}
+				}
 			}
 
 			return;

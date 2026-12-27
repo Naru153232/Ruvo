@@ -238,7 +238,7 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 			const previous = runtime.gesture;
 
 			// メニューの項目を選ぶ操作も、押下と同じく端末操作を一度だけ許す。
-			runtime.gesture = type === "menu" ? {} : undefined;
+			runtime.gesture = type === "menu" || type === "dialog" ? {} : undefined;
 
 			try {
 				notifyApp(event);

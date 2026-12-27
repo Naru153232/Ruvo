@@ -112,8 +112,13 @@ export { createResource, lazy } from "ruvo/suspense";
 export type { LazyComponent, ResourceCache } from "ruvo/suspense";
 export { persisted } from "ruvo/persisted";
 export type { Persisted } from "ruvo/persisted";
-export { alertDialog, confirmDialog, FeedbackHost, showToast } from "ruvo/feedback";
-export type { AlertOptions, ConfirmOptions, ToastOptions } from "ruvo/feedback";
+export {
+	ActionSheet, Alert, alertDialog, confirmDialog, FeedbackHost, promptDialog, showToast,
+} from "ruvo/feedback";
+export type {
+	ActionSheetAction, ActionSheetOptions, AlertButton, AlertButtonOptions, AlertOptions,
+	ConfirmOptions, PromptOptions, ToastOptions,
+} from "ruvo/feedback";
 export { Linking } from "ruvo/linking";
 export { openDatabase } from "ruvo/database";
 export type { Database, Query, Row as DatabaseRow, Table } from "ruvo/database";

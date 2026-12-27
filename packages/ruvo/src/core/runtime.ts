@@ -21,6 +21,8 @@ export type Engine = {
 		screen?: Readonly<{ statusBar: boolean; orientation: boolean; keepAwake: boolean }>;
 		window?: boolean;
 		menu?: boolean;
+		/** OS の警告、操作の一覧、メニューのうち、使える種類。 */
+		dialogs?: Readonly<{ alert: boolean; sheet: boolean; menu: boolean }>;
 		network?: boolean;
 		websocket?: boolean;
 		secrets?: boolean;
@@ -42,6 +44,8 @@ export type Engine = {
 		}>>;
 	}>;
 	deviceId?: number;
+	/** 警告、操作の一覧、メニューに最後に付けた番号。 */
+	dialogId?: number;
 	/** 音声と動画の再生に最後に付けた番号。 */
 	mediaId?: number;
 	storageScope?: string;
@@ -96,7 +100,7 @@ export type Fold = {
 };
 
 export type AppEvent =
-	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu" | "link" | "notification"
+	| "pause" | "resume" | "viewport" | "memorywarning" | "keydown" | "keyup" | "menu" | "dialog" | "link" | "notification"
 	| "native";
 
 export type Cleanup = void | (() => void);
