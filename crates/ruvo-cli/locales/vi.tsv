@@ -61,7 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links yêu cầu appId riêng của ứng dụng
 platforms must list at least one target without duplicates	platforms phải liệt kê ít nhất một đích, không trùng lặp
 platforms in {} does not include {}	platforms trong {} không có {}
-At most {} widgets are allowed	Chỉ cho phép tối đa {} widget
+Write name, title and size of <Widget> as plain strings. They are registered with the OS at build time	Hãy viết name, title và size của <Widget> dưới dạng chuỗi cố định. Chúng được đăng ký với hệ điều hành khi build
+<Widget> needs both name and title	<Widget> cần có cả name và title
+size of <Widget> must be small, medium or large	size của <Widget> phải là small, medium hoặc large
+Write <Widget> at the top level, outside View and other elements	Hãy viết <Widget> ở cấp cao nhất, bên ngoài View và các phần tử khác
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name trong widgets phải gồm tối đa 40 chữ thường, chữ số hoặc dấu gạch nối, bắt đầu bằng chữ thường
 Duplicate widgets name: {}	name trong widgets bị trùng: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title trong widgets phải dài 1 đến 60 ký tự, không có khoảng trắng ở đầu cuối hay ký tự điều khiển

@@ -84,7 +84,7 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 ## ウィジェット
 
-[ホーム画面のウィジェット](use/widgets.md) は Android、iOS シミュレーター、macOS の同梱版に実装しました。ビルドと表示は未検証です。Windows は、ウィジェットに必要なパッケージ化の後に検討します（[設計判断](decisions/widgets.md)）。
+[ホーム画面のウィジェット](use/widgets.md) は Android、iOS、macOS の同梱版に実装しました。`<Widget>` で定義し、個数の上限はありません。ビルドと表示は未検証です。Windows は、ウィジェットに必要なパッケージ化の後に検討します（[設計判断](decisions/widgets.md)）。
 
 ## 通知の許可と投稿
 

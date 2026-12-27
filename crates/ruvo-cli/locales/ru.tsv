@@ -61,7 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	Для links нужен собственный appId приложения
 platforms must list at least one target without duplicates	В platforms должна быть указана хотя бы одна цель без повторов
 platforms in {} does not include {}	platforms в {} не содержит {}
-At most {} widgets are allowed	Допускается не более {} виджетов
+Write name, title and size of <Widget> as plain strings. They are registered with the OS at build time	Укажите name, title и size у <Widget> как постоянные строки. Они регистрируются в ОС при сборке
+<Widget> needs both name and title	Для <Widget> нужны и name, и title
+size of <Widget> must be small, medium or large	size у <Widget> должен быть small, medium или large
+Write <Widget> at the top level, outside View and other elements	Размещайте <Widget> на верхнем уровне, вне View и других элементов
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name в widgets должен быть не длиннее 40 строчных букв, цифр или дефисов и начинаться со строчной буквы
 Duplicate widgets name: {}	Повторяющийся name в widgets: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title в widgets должен содержать от 1 до 60 символов без пробелов по краям и управляющих символов

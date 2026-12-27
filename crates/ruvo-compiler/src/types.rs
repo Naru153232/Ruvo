@@ -186,6 +186,9 @@ pub struct UpdateSet {
 	pub styles: Vec<Style>,
 	pub assets: Vec<Asset>,
 	pub removed: Vec<String>,
+	/// `<Widget>` で定義したウィジェットの全件。配布版を作る CLI だけが使い、Engine には送らない。
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub widgets: Vec<crate::WidgetDefinition>,
 }
 
 impl UpdateSet {

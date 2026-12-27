@@ -10,7 +10,7 @@
 /** 撮影を許可しなかった場合の例。実際の写真を使わない。 */
 import { Button, Text, View, state } from "ruvo";
 import { DeviceError } from "ruvo/device";
-import { createCameraMock } from "ruvo/camera-mock";
+import { createCameraMock } from "ruvo/testing";
 
 const camera = createCameraMock("denied");
 

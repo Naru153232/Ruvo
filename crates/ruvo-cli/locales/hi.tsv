@@ -61,7 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links के लिए ऐप का अपना appId चाहिए
 platforms must list at least one target without duplicates	platforms में बिना दोहराव के कम से कम एक टारगेट होना चाहिए
 platforms in {} does not include {}	{} के platforms में {} शामिल नहीं है
-At most {} widgets are allowed	ज़्यादा से ज़्यादा {} विजेट की अनुमति है
+Write name, title and size of <Widget> as plain strings. They are registered with the OS at build time	<Widget> के name, title और size को स्थिर स्ट्रिंग के रूप में लिखें। वे बिल्ड के समय OS में दर्ज होते हैं
+<Widget> needs both name and title	<Widget> के लिए name और title दोनों ज़रूरी हैं
+size of <Widget> must be small, medium or large	<Widget> का size small, medium या large होना चाहिए
+Write <Widget> at the top level, outside View and other elements	<Widget> को View और दूसरे एलिमेंट के बाहर, सबसे ऊपरी स्तर पर लिखें
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	widgets का name ज़्यादा से ज़्यादा 40 छोटे अक्षरों, अंकों या हाइफ़न का हो और छोटे अक्षर से शुरू हो
 Duplicate widgets name: {}	widgets का name दोहराया गया है: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	widgets का title 1 से 60 अक्षरों का होना चाहिए, आगे-पीछे खाली जगह या कंट्रोल कैरेक्टर के बिना

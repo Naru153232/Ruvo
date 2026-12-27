@@ -1,10 +1,10 @@
 //! 保存ファイルの形式。先頭の 3 行で形式、コンパイラの版、本体の検査値を示し、
 //! 本体は「バイト数、改行、内容、改行」の並びにして、エスケープなしで読み書きする。
 
-use crate::UiCounts;
 use crate::script::{Import, Script};
+use crate::{UiCounts, WidgetDefinition};
 
-const MAGIC: &str = "ruvo-compiler-cache 1";
+const MAGIC: &str = "ruvo-compiler-cache 2";
 
 /// 変換結果を決める入力。保存した値と完全に一致したときだけ再利用する。
 pub(super) struct Input<'a> {
@@ -65,6 +65,14 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 	for import in &script.imports {
 		field(&mut body, &import.specifier);
 		field(&mut body, &import.id);
+	}
+
+	field(&mut body, &script.widgets.len().to_string());
+
+	for widget in &script.widgets {
+		field(&mut body, &widget.name);
+		field(&mut body, &widget.title);
+		field(&mut body, widget.size.as_deref().unwrap_or_default());
 	}
 
 	let head = format!("{MAGIC}\n{}\n{:016x}\n", input.version, checksum(&body));
@@ -171,9 +179,31 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 		});
 	}
 
+	let count: usize = reader.field()?.parse().ok()?;
+
+	// 1 件は 3 項目で 9 バイト以上になる。
+	if count > reader.rest.len() / 9 {
+		return None;
+	}
+
+	let mut widgets = Vec::with_capacity(count);
+
+	for _ in 0..count {
+		let name = reader.field()?.to_string();
+		let title = reader.field()?.to_string();
+		let size = reader.field()?;
+
+		widgets.push(WidgetDefinition {
+			name,
+			title,
+			size: (!size.is_empty()).then(|| size.to_string()),
+		});
+	}
+
 	reader.rest.is_empty().then(|| Script {
 		uses_public_env: false,
 		ui,
+		widgets,
 		code,
 		map: has_map.then(|| map.to_string()),
 		imports,
@@ -205,6 +235,11 @@ mod tests {
 			imports: vec![Import {
 				specifier: "./b".to_string(),
 				id: "src/b.ts".to_string(),
+			}],
+			widgets: vec![WidgetDefinition {
+				name: "today".to_string(),
+				title: "今日".to_string(),
+				size: None,
 			}],
 		};
 		let bytes = encode(&INPUT, &script);
@@ -244,6 +279,10 @@ mod tests {
 		assert_eq!(script.imports.len(), 1);
 		assert_eq!(script.imports[0].specifier, "./b");
 		assert_eq!(script.imports[0].id, "src/b.ts");
+		assert_eq!(script.widgets.len(), 1);
+		assert_eq!(script.widgets[0].name, "today");
+		assert_eq!(script.widgets[0].title, "今日");
+		assert_eq!(script.widgets[0].size, None);
 	}
 
 	/// 検査値が合っていても、項目の形が壊れていれば使わない。panic も大きな確保もしない。

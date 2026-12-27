@@ -160,11 +160,11 @@ function play(): void {
 
 [音声の再生](../use/audio.md) では `Audio.load()` で、同梱した音声と https の音声を再生します。[動画の再生](../use/video.md) では `ruvo/video` の `Video` 部品で、動画を要素の位置に表示します。
 
-[ウィジェット](../use/widgets.md) に `Widgets`、[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
+[ウィジェット](../use/widgets.md) に `Widget` と `Widgets`、[機密情報の保存](../use/secure-storage.md) に `SecureStorage`、[生体認証](../use/biometrics.md) に `Biometrics`、[共有](../use/share.md) に `Share` の使い方と、OS に触れない代役があります。
 
 [撮影とプレビュー](camera.md) では `ruvo/device` の `Camera.capture()` から、Android か iOS の撮影画面、または Web の画像選択を開けます。[旅の一枚](../../examples/camera/src/App.tsx) で中止、再試行、画像の解放を試せます。
 
-[ローカル通知](notifications.md) は `ruvo/notifications` で使えます。許可を確認する操作と一件の投稿を分け、`ruvo/notification-mock` で設定を変えずに試せます。
+[ローカル通知](notifications.md) は `ruvo/notifications` で使えます。許可を確認する操作と一件の投稿を分け、`ruvo/testing` で設定を変えずに試せます。
 
 ## イベント
 

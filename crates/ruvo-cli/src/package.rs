@@ -75,7 +75,11 @@ impl Request {
 		} else {
 			files.package(build.tree_shaking, minify)?
 		};
-		let features = self.config.features(bundle.features);
+		let widgets = self.config.all_widgets(&files.widgets)?;
+		let mut features = bundle.features;
+
+		// ウィジェットの SDK を取り込んでも、種類の定義がなければホストに組み込まない。
+		features.widgets &= !widgets.is_empty();
 		let output = output::Output::new(&root, &relative)?;
 		let symbols = (self.symbols.as_ref())
 			.map(|path| symbols::prepare(&root, path, &relative))
@@ -149,11 +153,7 @@ impl Request {
 			orientation: self.config.orientation,
 			meta_data: &self.config.meta_data,
 			messages: &self.config.permissions.messages,
-			widgets: if features.widgets {
-				&self.config.widgets
-			} else {
-				&[]
-			},
+			widgets: if features.widgets { &widgets } else { &[] },
 			resources,
 			name: &self.config.name,
 			version: &self.config.version,

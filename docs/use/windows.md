@@ -1,10 +1,10 @@
 # Windows だけの機能
 
-`ruvo/windows` は Windows でだけ使えます。ほかの環境では `Windows.isAvailable()` が `false` で、呼び出しは `unavailable` になります。
+`ruvo/windows-os` は Windows でだけ使えます (古い名前の `ruvo/windows` も使えます)。ほかの環境では `Windows.isAvailable()` が `false` で、呼び出しは `unavailable` になります。
 
 ```tsx
 import { Button, Text, View, state, useEffect } from "ruvo";
-import { Windows } from "ruvo/windows";
+import { Windows } from "ruvo/windows-os";
 
 export default function App() {
 	const chosen = state("");

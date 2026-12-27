@@ -4,8 +4,6 @@
 //! 揃え方の組み合わせごとに、部品が1つだけの配置ファイルを用意し、実行時に名前で選ぶ。
 //! 名前の付け方は widgets/WidgetViews.java と合わせる。
 
-use crate::MAX_WIDGETS;
-
 /// 置いたときの最初の大きさ。利用者は後から変えられる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WidgetSize {
@@ -28,6 +26,12 @@ pub struct Widget<'a> {
 }
 
 const NAMESPACE: &str = "xmlns:android=\"http://schemas.android.com/apk/res/android\"";
+
+/// リソースと Java のクラスに使う名前。元の名前に `_` は使えないので、別の名前と重ならない。
+/// 番号と違い、ほかのウィジェットを増減したり並べ替えたりしても変わらない。
+pub(crate) fn symbol(name: &str) -> String {
+	name.replace('-', "_")
+}
 
 impl WidgetSize {
 	/// 横と縦のマスの数を返す。
@@ -53,7 +57,7 @@ pub fn widget_resources(widgets: &[Widget]) -> Vec<(String, Vec<u8>)> {
 
 	let mut files = layouts();
 
-	for (index, widget) in widgets.iter().take(MAX_WIDGETS).enumerate() {
+	for widget in widgets {
 		let (columns, rows) = widget.size.cells();
 		let (width, height) = (cell_length(columns), cell_length(rows));
 		let text = format!(
@@ -67,7 +71,7 @@ pub fn widget_resources(widgets: &[Widget]) -> Vec<(String, Vec<u8>)> {
 		);
 
 		files.push((
-			format!("xml/ruvo_widget_{}.xml", index + 1),
+			format!("xml/ruvo_widget_{}.xml", symbol(widget.name)),
 			text.into_bytes(),
 		));
 	}
@@ -77,24 +81,23 @@ pub fn widget_resources(widgets: &[Widget]) -> Vec<(String, Vec<u8>)> {
 
 /// マニフェストの `application` の中に置く受け口を作る。
 ///
-/// クラスは名前ではなく番号で分ける。変換済みの Java を、アプリが変わっても使い回せる。
+/// クラスは [`crate::AndroidSdk::compile_widgets`] が同じ名前で作る。
 pub fn widget_receivers(widgets: &[Widget]) -> String {
 	widgets
 		.iter()
-		.take(MAX_WIDGETS)
-		.enumerate()
-		.map(|(index, Widget { name, label, .. })| {
-			let slot = index + 1;
+		.map(|Widget { name, label, .. }| {
+			let class = crate::widget_classes::OUTER;
+			let symbol = symbol(name);
 
 			// true や数字だけの名前が別の型として読まれないよう、値に前置きを付ける。
 			format!(
-				"<receiver android:name=\"dev.ruvo.shell.WidgetProvider$Slot{slot}\"\n\
+				"<receiver android:name=\"dev.ruvo.shell.{class}$W_{symbol}\"\n\
 				 \t\t\tandroid:exported=\"false\"\n\t\t\tandroid:label=\"{label}\">\n\
 				 \t\t\t<intent-filter>\n\
 				 \t\t\t\t<action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" />\n\
 				 \t\t\t</intent-filter>\n\
 				 \t\t\t<meta-data android:name=\"android.appwidget.provider\"\n\
-				 \t\t\t\tandroid:resource=\"@xml/ruvo_widget_{slot}\" />\n\
+				 \t\t\t\tandroid:resource=\"@xml/ruvo_widget_{symbol}\" />\n\
 				 \t\t\t<meta-data android:name=\"dev.ruvo.widget\" android:value=\"ruvo:{name}\" />\n\
 				 \t\t</receiver>\n"
 			)
@@ -199,4 +202,40 @@ fn placement(row: bool, grow: bool, cross: &str) -> String {
 
 	text.push_str(&format!("\n\tandroid:layout_gravity=\"{gravity}\""));
 	text
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 8 個を超えても、すべてを名前で分けて登録する。
+	#[test]
+	fn registers_every_widget_by_name() {
+		let names: Vec<_> = (0..40).map(|index| format!("week-{index}")).collect();
+		let widgets: Vec<_> = names
+			.iter()
+			.map(|name| Widget {
+				name,
+				label: "今週",
+				size: WidgetSize::Medium,
+			})
+			.collect();
+		let receivers = widget_receivers(&widgets);
+		let files = widget_resources(&widgets);
+
+		assert_eq!(receivers.matches("<receiver ").count(), 40);
+
+		for index in 0..40 {
+			let symbol = format!("week_{index}");
+
+			assert!(receivers.contains(&format!("dev.ruvo.shell.AppWidgets$W_{symbol}\"")));
+			assert!(receivers.contains(&format!("@xml/ruvo_widget_{symbol}\"")));
+			assert!(receivers.contains(&format!("\"ruvo:week-{index}\"")));
+			assert!(
+				files
+					.iter()
+					.any(|file| file.0 == format!("xml/ruvo_widget_{symbol}.xml"))
+			);
+		}
+	}
 }

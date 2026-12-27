@@ -12,6 +12,8 @@ use crate::UpdateSet;
 pub(crate) struct State {
 	/// CLI 専用。更新プロトコルや配布ファイルに載せない。
 	pub ui: crate::UiReport,
+	/// CLI 専用。`<Widget>` で定義したウィジェット。
+	pub widgets: Vec<crate::WidgetDefinition>,
 	/// SDK のうち import が到達したものだけを参照する。
 	pub sdk: Vec<&'static Module>,
 	pub modules: Vec<Module>,
@@ -58,6 +60,7 @@ pub(crate) fn between(entry: &str, before: &State, state: &State) -> UpdateSet {
 			.filter(|id| !alive.contains(id.as_str()) && gone.insert(id.as_str()))
 			.cloned()
 			.collect(),
+		widgets: state.widgets.clone(),
 	}
 }
 

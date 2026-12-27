@@ -169,9 +169,11 @@ export default function App() {
 | `ruvo/network` `ruvo/storage` `ruvo/files` | 通信、保存、ファイル |
 | `ruvo/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
 | `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |
+| `ruvo/widgets` | ホーム画面のウィジェット。App の一番外側に `<Widget name="today" title="今日">…</Widget>` を書く。設定は不要 |
 | `ruvo/window` `ruvo/menu` | デスクトップのウィンドウとメニュー |
 | `ruvo/background-tasks` | バックグラウンド処理（iOS、Android、macOS、Windows、Linux） |
-| `ruvo/windows` | 通知領域、閉じても動かし続けるなど |
+| `ruvo/windows-os` | 通知領域、閉じても動かし続けるなど |
+| `ruvo/testing` | テスト用の代役 (`createCameraMock` など)。`ruvo/camera-mock` などの名前も使える |
 | `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `ruvo/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `ruvo.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。

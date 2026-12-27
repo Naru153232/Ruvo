@@ -61,7 +61,10 @@ permissions.messages text must be 1 to 200 characters, without surrounding space
 links requires an appId specific to the app	links ต้องใช้ appId เฉพาะของแอป
 platforms must list at least one target without duplicates	platforms ต้องระบุเป้าหมายอย่างน้อยหนึ่งรายการโดยไม่ซ้ำ
 platforms in {} does not include {}	platforms ใน {} ไม่มี {}
-At most {} widgets are allowed	อนุญาตวิดเจ็ตได้ไม่เกิน {} รายการ
+Write name, title and size of <Widget> as plain strings. They are registered with the OS at build time	เขียน name, title และ size ของ <Widget> เป็นสตริงคงที่ ค่าเหล่านี้จะลงทะเบียนกับ OS ตอนบิลด์
+<Widget> needs both name and title	<Widget> ต้องมีทั้ง name และ title
+size of <Widget> must be small, medium or large	size ของ <Widget> ต้องเป็น small, medium หรือ large
+Write <Widget> at the top level, outside View and other elements	เขียน <Widget> ไว้ที่ระดับบนสุด นอก View และองค์ประกอบอื่น
 widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name ใน widgets ต้องเป็นตัวพิมพ์เล็ก ตัวเลข หรือขีดกลางไม่เกิน 40 ตัว และขึ้นต้นด้วยตัวพิมพ์เล็ก
 Duplicate widgets name: {}	name ใน widgets ซ้ำ: {}
 widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title ใน widgets ต้องยาว 1 ถึง 60 อักขระ ไม่มีช่องว่างหน้าหลังหรืออักขระควบคุม

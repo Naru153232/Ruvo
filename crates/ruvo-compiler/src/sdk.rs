@@ -393,6 +393,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/device/windows.ts"),
 	),
 	(
+		"ruvo/windows-os",
+		"windows-os.ts",
+		include_str!("../../../packages/ruvo/src/device/windows-os.ts"),
+	),
+	(
+		"ruvo/testing",
+		"testing.ts",
+		include_str!("../../../packages/ruvo/src/testing.ts"),
+	),
+	(
 		"ruvo/background-tasks",
 		"background-tasks.ts",
 		include_str!("../../../packages/ruvo/src/device/background-tasks.ts"),
