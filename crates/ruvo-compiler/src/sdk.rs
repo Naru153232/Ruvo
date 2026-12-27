@@ -573,6 +573,66 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/popover.ts"),
 	),
 	(
+		"ruvo/label",
+		"label.ts",
+		include_str!("../../../packages/ruvo/src/components/label.ts"),
+	),
+	(
+		"ruvo/share-link",
+		"share-link.ts",
+		include_str!("../../../packages/ruvo/src/components/share-link.ts"),
+	),
+	(
+		"ruvo/form-section",
+		"form-section.ts",
+		include_str!("../../../packages/ruvo/src/components/form-section.ts"),
+	),
+	(
+		"ruvo/toolbar",
+		"toolbar.ts",
+		include_str!("../../../packages/ruvo/src/components/toolbar.ts"),
+	),
+	(
+		"ruvo/tree-view",
+		"tree-view.ts",
+		include_str!("../../../packages/ruvo/src/components/tree-view.ts"),
+	),
+	(
+		"ruvo/data-table",
+		"data-table.ts",
+		include_str!("../../../packages/ruvo/src/components/data-table.ts"),
+	),
+	(
+		"ruvo/split-view",
+		"split-view.ts",
+		include_str!("../../../packages/ruvo/src/components/split-view.ts"),
+	),
+	(
+		"ruvo/view-that-fits",
+		"view-that-fits.ts",
+		include_str!("../../../packages/ruvo/src/components/view-that-fits.ts"),
+	),
+	(
+		"ruvo/timeline-view",
+		"timeline-view.ts",
+		include_str!("../../../packages/ruvo/src/components/timeline-view.ts"),
+	),
+	(
+		"ruvo/reorderable-list",
+		"reorderable-list.ts",
+		include_str!("../../../packages/ruvo/src/components/reorderable-list.ts"),
+	),
+	(
+		"ruvo/chart",
+		"chart.ts",
+		include_str!("../../../packages/ruvo/src/components/chart.ts"),
+	),
+	(
+		"ruvo/chart-shapes",
+		"chart-shapes.ts",
+		include_str!("../../../packages/ruvo/src/components/chart-shapes.ts"),
+	),
+	(
 		"ruvo/pager",
 		"pager.ts",
 		include_str!("../../../packages/ruvo/src/components/pager.ts"),
@@ -736,6 +796,16 @@ fn implementation(
 		("ruvo", "SwipeActions") => Some("ruvo/swipe-actions"),
 		("ruvo", "Popover" | "Tooltip") => Some("ruvo/popover"),
 		("ruvo", "Pager") => Some("ruvo/pager"),
+		("ruvo", "Label" | "Link") => Some("ruvo/label"),
+		("ruvo", "FormSection" | "LabeledContent" | "GroupBox") => Some("ruvo/form-section"),
+		("ruvo", "Toolbar" | "ControlGroup" | "EmptyState") => Some("ruvo/toolbar"),
+		("ruvo", "TreeView") => Some("ruvo/tree-view"),
+		("ruvo", "DataTable") => Some("ruvo/data-table"),
+		("ruvo", "SplitView") => Some("ruvo/split-view"),
+		("ruvo", "ViewThatFits") => Some("ruvo/view-that-fits"),
+		("ruvo", "TimelineView") => Some("ruvo/timeline-view"),
+		("ruvo", "ReorderableList" | "moveItem") => Some("ruvo/reorderable-list"),
+		("ruvo", "Chart") => Some("ruvo/chart"),
 		(
 			"ruvo",
 			"Accordion" | "Avatar" | "Badge" | "Card" | "Chip" | "FloatingButton" | "SearchBar",

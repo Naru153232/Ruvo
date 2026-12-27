@@ -73,6 +73,15 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `SwipeActions` | 行を横へ引くと出る操作。[使い方](../use/swipe-actions.md) |
 | `Popover` / `Tooltip` | 要素のそばに出す面と説明。[使い方](../use/popover.md) |
 | `Pager` | 横に払ってめくるページ。[使い方](../use/pager.md) |
+| `Label` / `Link` / `ShareLink` (`ruvo/share-link`) | 絵柄と文字、URL を開く文字、共有するボタン。[使い方](../use/label.md) |
+| `FormSection` / `LabeledContent` / `GroupBox` | 設定画面の形。[使い方](../use/form-section.md) |
+| `Toolbar` / `ControlGroup` / `EmptyState` | 操作の並びと、中身がないときの表示。[使い方](../use/toolbar.md) |
+| `TreeView` | 階層の一覧。[使い方](../use/tree-view.md) |
+| `DataTable` | 列と行の表。[使い方](../use/data-table.md) |
+| `SplitView` | 欄を並べる画面。[使い方](../use/split-view.md) |
+| `ViewThatFits` / `TimelineView` | 入る子を選ぶ、間隔ごとに描き直す。[使い方](../use/view-that-fits.md) |
+| `ReorderableList` | 並べ替えと削除。[使い方](../use/reorderable-list.md) |
+| `Chart` | グラフ。[使い方](../use/chart.md) |
 | `SegmentedControl` / `Stepper` / `PageControl` | 短い候補、数の増減、今のページ。[使い方](../use/segmented-control.md) |
 | `Avatar` / `Badge` / `Chip` / `Card` / `Accordion` / `FloatingButton` / `SearchBar` | 小さな表示と操作の部品。[使い方](../use/display.md) |
 | `onGestureStart` など | 拡大と回転、ペンの筆圧と傾き。[使い方](../use/gestures.md) |

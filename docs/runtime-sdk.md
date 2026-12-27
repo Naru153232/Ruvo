@@ -64,4 +64,4 @@
 - `ruvo/window` はデスクトップのウィンドウ、`ruvo/windows-os` は Windows 専用の機能です。`ruvo/windows` は後者の古い名前です。
 - 次の名前は SDK の内部用です。`exports` にありますが、アプリからは読み込みません。予告なく変わることがあります。
   - `-data` と `-web` で終わる名前 (`ruvo/network-data`、`ruvo/camera-web` など)
-  - `ruvo/camera-size`、`ruvo/tab-items`、`ruvo/prompt`、`ruvo/operation`、`ruvo/deadline`、`ruvo/media`、`ruvo/messages`
+  - `ruvo/camera-size`、`ruvo/chart-shapes`、`ruvo/tab-items`、`ruvo/prompt`、`ruvo/operation`、`ruvo/deadline`、`ruvo/media`、`ruvo/messages`

@@ -98,6 +98,16 @@ export default function App(): JSXElement {
 | `Avatar` `Badge` `Chip` `Card` | `name` `src` `size` / `value` `max` / `label` `selected` `onRemove` / 影の付いた枠 |
 | `Accordion` `FloatingButton` `SearchBar` | `title` `open` `defaultOpen` / `label` `icon` `position` / `value` `onChange(next)` `onSearch` `onCancel` |
 | `Canvas` | `commands`（図形、文字、画像の配列） |
+| `Label` `Link` | `icon` `title` / `href` `title` `onError`（押すと URL を開く文字） |
+| `ShareLink`（`ruvo/share-link`） | `url` `text` `title` `onShared` `onError`（共有画面を開くボタン） |
+| `FormSection` `LabeledContent` `GroupBox` | `title` `footer`（設定画面の面） / `label` `value` / 見出しと枠 |
+| `Toolbar` `ControlGroup` `EmptyState` | `leading` `title` `trailing` `bottom` / ボタンをまとめる枠 / `icon` `title` `description` `actions` |
+| `TreeView` | `data`（`{ id, label, icon, children }`） `expanded` `onExpandedChange` `selected` `onSelect` |
+| `DataTable` | `columns`（`{ key, title, width, align, sortable, render }`） `data` `keyExtractor` `sort` `onSortChange` `selected` `onSelectionChange` |
+| `SplitView` | `sidebar` `content` `detail` `inspector` `column` `onColumnChange` `resizable`（広い画面は並べ、狭い画面は1欄） |
+| `ViewThatFits` `TimelineView` | 入る最初の子を表示 / `interval` と `children={(date) => …}` |
+| `ReorderableList` | `data` `renderItem` `keyExtractor` `onMove(from, to)`（`moveItem` で配列を作り直す） `onDelete` |
+| `Chart` | `type="bar" \| "line" \| "area" \| "point" \| "pie"` `labels` `series={[{ name, values }]}` `height` `formatValue` |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
 | `Suspense` | `fallback={…}`（子の読み込みを待つ） |
 | `Skeleton` | `width` `height` `radius` `lines`（読み込み中の形） |
