@@ -41,6 +41,7 @@ pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 	let height = |view: &UIView| view.intrinsicContentSize().height as f32;
 	let entry = |kind, width, height, options| ControlSupport {
 		kind,
+		variant: "",
 		width,
 		height,
 		options,
@@ -105,7 +106,7 @@ impl SystemControl {
 			ControlKind::Segments => Widget::Segments(UISegmentedControl::new(mtm)),
 			ControlKind::Stepper => Widget::Stepper(UIStepper::new(mtm)),
 			ControlKind::Pages => Widget::Pages(UIPageControl::new(mtm)),
-			ControlKind::Checkbox | ControlKind::Radio => return None,
+			_ => return None,
 		};
 		let this = Self { widget, last: None };
 

@@ -13,6 +13,8 @@ pub enum DialogKind {
 	Date,
 	/// 時刻の選択。答えの文字は `HH:MM`。
 	Time,
+	/// 色の選択。最初の値は `input` の `value`。値も答えの文字も `#rrggbbaa`。
+	Color,
 }
 
 /// ボタンの役割。
@@ -155,7 +157,7 @@ impl DialogRequest {
 pub struct DialogAnswer {
 	/// 押したボタンの番号。選ばずに閉じたら None。
 	pub button: Option<usize>,
-	/// 入力欄の文字か、選んだ日付か時刻。どちらもなければ空。
+	/// 入力欄の文字か、選んだ日付、時刻、色。どちらもなければ空。
 	pub text: String,
 }
 
@@ -167,6 +169,7 @@ pub struct DialogSupport {
 	pub menu: bool,
 	pub date: bool,
 	pub time: bool,
+	pub color: bool,
 	/// 時刻の選択で、分の刻みを指定できる。
 	pub steps: bool,
 }

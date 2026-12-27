@@ -253,6 +253,7 @@ impl Platform for AndroidPlatform {
 			date: true,
 			time: true,
 			steps: false,
+			color: false,
 			alert: true,
 			sheet: false,
 			menu: true,
