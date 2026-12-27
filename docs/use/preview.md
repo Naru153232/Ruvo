@@ -40,5 +40,5 @@ export default function App() {
 - 大きさは 8MiB まで、`{ file }` は 4MiB までです。
 - 画面には OS の共有ボタンが出ます。見せたくない内容には使わないでください。
 
-iOS だけで使えます。`ruvo dev ios` でも使えます。Swift はコンパイルしておらず、実機と画面では未確認です。
+iOS だけで使えます。`ruvo dev ios` でも使えます。
 画面の中に PDF を置くには [PdfView](pdf-view.md) を使います。

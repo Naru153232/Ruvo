@@ -25,7 +25,7 @@ export default function App() {
 | `clear` | 背景がより透けるガラス |
 | `tint` | 色。`#rrggbb` で指定する |
 | `radius` | 角の丸み。省略すると 24 |
-| `interactive` | 触れている間にガラスを反応させる。省略すると `false` |
+| `interactive` | 触れている間にガラスを反応させる。省略すると `false`。Ruvo 0.1.21 以降 |
 | `onTap` | 押したとき |
 
 大きさは `style` か CSS で指定します。指定がなければ高さは 96px 以上です。
