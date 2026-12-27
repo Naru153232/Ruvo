@@ -95,11 +95,11 @@ define_class!(
 		fn terminates_after_last_window(&self, _app: &NSApplication) -> bool {
 			// 隠しただけのウィンドウを、閉じたと数えることがある。
 			#[cfg(feature = "mac")]
-			if (self.ivars().screen.get()).is_some_and(|screen| screen.view.keeps_running()) {
-				return false;
-			}
+			let ends = !self.keeps_running();
+			#[cfg(not(feature = "mac"))]
+			let ends = true;
 
-			true
+			ends
 		}
 
 		/// Dock のアイコンを右クリックしたときの、アプリのメニュー。
@@ -204,6 +204,12 @@ impl AppDelegate {
 
 		// SAFETY: NSObject の init の形と一致する。
 		unsafe { msg_send![super(this), init] }
+	}
+
+	/// ウィンドウを閉じても、メニューバーに残って動き続けるか。
+	#[cfg(feature = "mac")]
+	fn keeps_running(&self) -> bool {
+		(self.ivars().screen.get()).is_some_and(|screen| screen.view.keeps_running())
 	}
 
 	/// ウィンドウを作って前面に出し、Engine を始める。
