@@ -1184,6 +1184,14 @@ final class RuvoView extends SurfaceView
 		}
 	}
 
+	/** OS の部品の文字の値を Rust 側に渡し、その間に出た依頼を反映する。 */
+	void controlTyped(long node, String text) {
+		if (!finished) {
+			Native.controlText(host, node, text);
+			flush();
+		}
+	}
+
 	/** 再生の変化を Rust 側に渡し、その間に出た依頼を反映する。 */
 	void mediaEvent(long id, int kind, double value, int width, int height) {
 		if (finished) {

@@ -28,10 +28,7 @@ import android.widget.Button;
 import android.widget.DatePicker;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.NumberPicker;
 import android.widget.PopupMenu;
-import java.text.DateFormatSymbols;
 import java.util.Calendar;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -270,59 +267,22 @@ final class SystemDialogs {
 				DateFormat.is24HourFormat(view.getContext())), request);
 	}
 
-	/** 時、分、午前か午後を回して選ぶ画面を開く。分は刻みの値だけを並べる。 */
+	/** 時刻を回して選ぶ画面を開く。分は刻みの値だけを並べる。 */
 	private void openWheels(JSONObject request, Calendar time) throws JSONException {
 		long id = request.getLong("id");
 		Context themed = theme();
-		int step = request.getInt("step");
-		boolean whole = DateFormat.is24HourFormat(view.getContext());
-		String[] minutes = new String[60 / step];
-		NumberPicker hour = wheel(themed, whole ? 0 : 1, whole ? 23 : 12);
-		NumberPicker minute = wheel(themed, 0, minutes.length - 1);
-		NumberPicker half = wheel(themed, 0, 1);
-		int hours = time.get(Calendar.HOUR_OF_DAY);
-		LinearLayout row = new LinearLayout(themed);
+		TimeWheels wheels = new TimeWheels(themed, request.getInt("step"));
 
-		for (int at = 0; at < minutes.length; at++) {
-			minutes[at] = String.format("%02d", at * step);
-		}
-
-		hour.setValue(whole ? hours : (hours + 11) % 12 + 1);
-		minute.setDisplayedValues(minutes);
-		minute.setValue(time.get(Calendar.MINUTE) / step);
-		half.setDisplayedValues(DateFormatSymbols.getInstance().getAmPmStrings());
-		half.setValue(hours / 12);
-		half.setVisibility(whole ? View.GONE : View.VISIBLE);
-		row.setGravity(Gravity.CENTER);
-		row.addView(hour);
-		row.addView(minute);
-		row.addView(half);
+		wheels.set(time.get(Calendar.HOUR_OF_DAY), time.get(Calendar.MINUTE));
 
 		AlertDialog dialog = new AlertDialog.Builder(themed)
-				.setView(row)
+				.setView(wheels)
 				.setNegativeButton(R.string.cancel, null)
-				.setPositiveButton(R.string.ok, (closed, which) -> {
-					// 数を直接打ち込んでいる途中の値も受け取る。
-					row.clearFocus();
-
-					int picked = whole
-							? hour.getValue() : hour.getValue() % 12 + half.getValue() * 12;
-
-					answer(id, done(request), String.format(
-							Locale.ROOT, "%02d:%02d", picked, minute.getValue() * step));
-				})
+				.setPositiveButton(R.string.ok,
+						(closed, which) -> answer(id, done(request), wheels.time()))
 				.create();
 
 		show(id, dialog, request);
-	}
-
-	/** 範囲の数を回して選ぶ部品を作る。 */
-	private static NumberPicker wheel(Context themed, int min, int max) {
-		NumberPicker wheel = new NumberPicker(themed);
-
-		wheel.setMinValue(min);
-		wheel.setMaxValue(max);
-		return wheel;
 	}
 
 	/** 決めるボタンは、依頼の最後のボタン。 */

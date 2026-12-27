@@ -6,7 +6,8 @@
  * - 値と色の反映と、操作の通知
  *
  * 値はアプリが持つ。部品が動いたら Engine に知らせ、次の一覧で届いた値に合わせ直す。
- * キーボードの入力先と読み上げは描画面が受け持つので、部品自身はどちらも受けない。
+ * 読み上げは描画面が受け持つので、部品自身は受けない。キーボードの入力先も描画面だが、文字の入力欄に
+ * 触れている間だけは、その部品に移る。
  */
 package dev.ruvo.shell;
 
@@ -42,8 +43,12 @@ final class SystemControls {
 	private final class Entry {
 		final long node;
 		final String kind;
+		/** 種類と、作り直さないと変えられない見せ方。 */
+		final String style;
 		final FrameLayout clip;
 		final View widget;
+		/** 値の形が単純な割合ではない部品。ほかは null。 */
+		final ControlPart part;
 		/** 値を反映している間は、変化を利用者の操作とみなさない。 */
 		boolean applying;
 		/** スライダーをつかんでいる間は、届いた値で引き戻さない。 */
@@ -53,16 +58,35 @@ final class SystemControls {
 		/** 最後に反映した色。 */
 		String colors;
 
-		Entry(long node, String kind) {
+		Entry(long node, String kind, JSONObject item) {
 			this.node = node;
 			this.kind = kind;
+			style = style(item);
 			clip = new FrameLayout(view.getContext());
-			widget = create(themed, kind);
+			part = ControlPart.create(themed, kind, item, new ControlPart.Report() {
+				@Override
+				public void moved(int phase, float value) {
+					view.controlMoved(node, phase, value);
+				}
+
+				@Override
+				public void typed(String text) {
+					view.controlTyped(node, text);
+				}
+			});
+			widget = part == null ? create(themed, kind) : part.widget;
 			clip.setClipChildren(true);
-			widget.setFocusable(false);
-			widget.setFocusableInTouchMode(false);
+
+			if (part == null || !part.types()) {
+				widget.setFocusable(false);
+				widget.setFocusableInTouchMode(false);
+			}
+
 			clip.addView(widget);
-			listen();
+
+			if (part == null) {
+				listen();
+			}
 		}
 
 		/** 操作を Engine に知らせる。 */
@@ -105,12 +129,14 @@ final class SystemControls {
 			double value = item.optDouble("value", 0);
 
 			applying = true;
-			widget.setEnabled(!disabled);
+			enable(widget, !disabled);
 			// 使えない部品は Android が薄く描くので、Ruvo の薄さを重ねない。
 			clip.setAlpha(disabled ? 1 : (float) item.optDouble("opacity", 1));
 			recolor(item);
 
-			if (widget instanceof CompoundButton) {
+			if (part != null) {
+				part.update(item);
+			} else if (widget instanceof CompoundButton) {
 				CompoundButton button = (CompoundButton) widget;
 
 				if (button.isChecked() != value >= 0.5) {
@@ -153,7 +179,9 @@ final class SystemControls {
 			ColorStateList track = color(item, "track");
 			ColorStateList thumb = color(item, "thumb");
 
-			if (widget instanceof Switch) {
+			if (part != null) {
+				part.recolor(tint, track);
+			} else if (widget instanceof Switch) {
 				((Switch) widget).setTrackTintList(states(tint, track));
 				((Switch) widget).setThumbTintList(thumb);
 			} else if (widget instanceof CompoundButton) {
@@ -181,7 +209,32 @@ final class SystemControls {
 			widget.setTranslationX(px(frame.optDouble(0) - area.optDouble(0), density));
 			widget.setTranslationY(px(frame.optDouble(1) - area.optDouble(1), density));
 			resize(clip, px(area.optDouble(2), density), px(area.optDouble(3), density));
-			resize(widget, px(frame.optDouble(2), density), px(frame.optDouble(3), density));
+
+			int width = px(frame.optDouble(2), density);
+			int height = px(frame.optDouble(3), density);
+
+			if (part != null && part.scales()) {
+				fit(width, height);
+			} else {
+				resize(widget, width, height);
+			}
+		}
+
+		/** 標準の大きさで配置し、枠に入らないときだけ縮めて、中央に置く。 */
+		private void fit(int width, int height) {
+			widget.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+
+			int wide = Math.max(widget.getMeasuredWidth(), 1);
+			int high = Math.max(widget.getMeasuredHeight(), 1);
+			float scale = Math.min(1, Math.min((float) width / wide, (float) height / high));
+
+			resize(widget, wide, high);
+			widget.setPivotX(0);
+			widget.setPivotY(0);
+			widget.setScaleX(scale);
+			widget.setScaleY(scale);
+			widget.setTranslationX(widget.getTranslationX() + (width - wide * scale) / 2);
+			widget.setTranslationY(widget.getTranslationY() + (height - high * scale) / 2);
 		}
 	}
 
@@ -297,13 +350,13 @@ final class SystemControls {
 			String kind = item.getString("kind");
 			Entry entry = entries.get(node);
 
-			if (entry != null && !entry.kind.equals(kind)) {
-				layer.removeView(entry.clip);
+			if (entry != null && !entry.style.equals(style(item))) {
+				remove(entry);
 				entry = null;
 			}
 
 			if (entry == null) {
-				entry = new Entry(node, kind);
+				entry = new Entry(node, kind, item);
 				entries.put(node, entry);
 				layer.addView(entry.clip);
 			}
@@ -319,9 +372,40 @@ final class SystemControls {
 				return false;
 			}
 
-			layer.removeView(entry.clip);
+			remove(entry);
 			return true;
 		});
+	}
+
+	/** 作り直すかを決める文字。 */
+	private static String style(JSONObject item) {
+		return item.optString("kind") + ":" + item.optString("variant") + ":" + item.optInt("step", 1);
+	}
+
+	/** 中の部品も一緒に、使えるかを変える。 */
+	private static void enable(View target, boolean enabled) {
+		if (target.isEnabled() != enabled) {
+			target.setEnabled(enabled);
+		}
+
+		if (target instanceof ViewGroup) {
+			ViewGroup group = (ViewGroup) target;
+
+			for (int at = 0; at < group.getChildCount(); at++) {
+				enable(group.getChildAt(at), enabled);
+			}
+		}
+	}
+
+	/** 部品を外す。文字を入力していたら、入力先を描画面に戻す。 */
+	private void remove(Entry entry) {
+		boolean focused = entry.clip.hasFocus();
+
+		layer.removeView(entry.clip);
+
+		if (focused) {
+			view.requestFocus();
+		}
 	}
 
 	/** 大きさが変わったときだけ、配置をやり直す。 */
