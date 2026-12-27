@@ -13,6 +13,9 @@ import android.content.pm.PackageManager;
 import android.util.Log;
 import android.widget.RemoteViews;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /** アプリの画面が開いている間、UI スレッドで使う。 */
 final class WidgetUpdater implements RuvoView.Widgets {
 	/** 端末の言語に合わせる。日本語以外では英語にする。 */
@@ -26,6 +29,8 @@ final class WidgetUpdater implements RuvoView.Widgets {
 	private static final int FAILED = 2;
 
 	private final Context context;
+	/** 名前と受け口の対応。アプリを入れ直すまで変わらないので、OS への問い合わせは一度で済ませる。 */
+	private Map<String, ComponentName> components;
 
 	/** 画面より長く残る、アプリ全体の Context だけを持つ。 */
 	WidgetUpdater(Context context) {
@@ -49,7 +54,10 @@ final class WidgetUpdater implements RuvoView.Widgets {
 				&& AppWidgetManager.getInstance(context) != null;
 	}
 
-	/** 表示を組み立てられることを確かめてから保存する。まだ置かれていなくても保存は行う。 */
+	/**
+	 * 組み立てられた表示を、ファイルへの書き込みを待たずに OS へ渡す。まだ置かれていなくても保存は行う。
+	 * apply は、後から置いたときに読む値をすぐ差し替え、書き込みは画面を閉じるまでに終える。
+	 */
 	@Override
 	public int update(String name, String content) {
 		try {
@@ -62,10 +70,7 @@ final class WidgetUpdater implements RuvoView.Widgets {
 
 			RemoteViews views = WidgetViews.create(context, content);
 
-			if (!store(context).edit().putString(name, content).commit()) {
-				return FAILED;
-			}
-
+			store(context).edit().putString(name, content).apply();
 			manager.updateAppWidget(component, views);
 			return UPDATED;
 		} catch (RuntimeException error) {
@@ -76,13 +81,17 @@ final class WidgetUpdater implements RuvoView.Widgets {
 
 	/** 名前に対応する受け口を、このアプリの登録から探す。 */
 	private ComponentName find(AppWidgetManager manager, String name) {
-		for (AppWidgetProviderInfo info
-				: manager.getInstalledProvidersForPackage(context.getPackageName(), null)) {
-			if (name.equals(WidgetProvider.nameOf(context, info.provider))) {
-				return info.provider;
+		if (components == null) {
+			Map<String, ComponentName> found = new HashMap<>();
+
+			for (AppWidgetProviderInfo info
+					: manager.getInstalledProvidersForPackage(context.getPackageName(), null)) {
+				found.put(WidgetProvider.nameOf(context, info.provider), info.provider);
 			}
+
+			components = found;
 		}
 
-		return null;
+		return components.get(name);
 	}
 }

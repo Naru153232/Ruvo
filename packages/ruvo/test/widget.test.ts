@@ -9,6 +9,8 @@ const host = installMockHost();
 const engine = (globalThis as unknown as { __ruvo: Engine }).__ruvo;
 const sent: { name: string; text: string }[] = [];
 const commit = engine.commit;
+/** 結果を返さずにためる一覧。なければその場で返す。 */
+let held: number[] | undefined;
 
 /** ウィジェットの依頼だけを記録し、成功を返す。 */
 engine.commit = (ops) => {
@@ -25,7 +27,12 @@ engine.commit = (ops) => {
 	const texts = (JSON.parse(input).ops as unknown[][]).filter(([op]) => op === "text");
 
 	sent.push({ name, text: texts.map((op) => op[2]).join("") });
-	engine.deviceResult!({ id, value: null });
+
+	if (held) {
+		held.push(id);
+	} else {
+		engine.deviceResult!({ id, value: null });
+	}
 };
 engine.hostInfo = { name: "ios", storage: false, widgets: true };
 
@@ -175,6 +182,40 @@ test("8 個を超えても、すべてを送る", async () => {
 	await settle();
 	assert.equal(sent.length, 100);
 	assert.deepEqual(sent[99], { name: "m-99", text: "99" });
+});
+
+test("前の結果を待たずにまとめて送り、受付枠は使い切らない", async () => {
+	const value = state(0);
+	const names = Array.from({ length: 40 }, (_, index) => `b-${index}`);
+
+	/** ためた結果をすべて返す。 */
+	function release(): void {
+		const ids = held!;
+
+		held = undefined;
+		ids.forEach((id) => engine.deviceResult!({ id, value: null }));
+	}
+
+	registerWidget(() => names.map((name) => widget(name, jsx(Text, { children: value.value }))));
+	await settle();
+
+	sent.length = 0;
+	held = [];
+	value.value = 1;
+	await settle();
+	assert.equal(sent.length, 32);
+
+	// 待つ間に変わったものは、最後の中身だけを送る。
+	value.value = 2;
+	value.value = 3;
+	release();
+	await settle();
+
+	for (const name of names) {
+		assert.equal(sent.filter((item) => item.name === name).at(-1)!.text, "3");
+	}
+
+	assert.ok(sent.every(({ text }) => text !== "2"));
 });
 
 test("1 つの部品から複数を返し、変わったものだけを送る", async () => {

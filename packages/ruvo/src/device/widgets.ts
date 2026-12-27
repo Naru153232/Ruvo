@@ -241,29 +241,32 @@ function fail(source: string, error: unknown): void {
 	}
 }
 
+/** 同時に頼む数。残りの受付枠は、ほかの端末の機能に空けておく。 */
+const MAX_SENDING = 32;
+
 /** まだ送っていない中身。同じ名前は新しいものだけを残す。 */
 const waiting = new Map<string, string>();
-let sending = false;
+let sending = 0;
 
-/** 一つずつ送る。同時に頼める数には上限があるので、ウィジェットが多くても枠を使い切らない。 */
-async function sendAll(): Promise<void> {
-	if (sending) {
-		return;
-	}
-
-	sending = true;
-
+/**
+ * 変わったものを、前の結果を待たずにまとめて送る。一つずつ待つと、Engine が一度の処理で
+ * 受け取る回数を超えた分が、次の操作まで残ってしまう。
+ */
+function sendAll(): void {
 	for (const [name, input] of waiting) {
-		waiting.delete(name);
-
-		try {
-			await send(name, () => input);
-		} catch (error) {
-			report(`Widget ${name}`, error);
+		if (sending >= MAX_SENDING) {
+			return;
 		}
-	}
 
-	sending = false;
+		waiting.delete(name);
+		sending++;
+		void send(name, () => input)
+			.catch((error) => report(`Widget ${name}`, error))
+			.then(() => {
+				sending--;
+				sendAll();
+			});
+	}
 }
 
 /** なくなった部品と入れ替わった部品の、effect の後片付けを予約する。 */
@@ -310,7 +313,7 @@ function start(component: Component): void {
 			}
 		}
 
-		void sendAll();
+		sendAll();
 		const { detach, attach, cleanups, effects } = snapshot.phases;
 		const errors: unknown[] = [];
 

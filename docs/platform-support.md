@@ -84,7 +84,7 @@ macOS、iOS、Android のアプリ専用領域と Web の `localStorage` で、�
 
 ## ウィジェット
 
-[ホーム画面のウィジェット](use/widgets.md) は Android、iOS、macOS の同梱版に実装しました。`registerWidget()` に渡す部品から `<WidgetElement>` を並べて返し、個数の上限はありません。ビルドと表示は未検証です。Windows は、ウィジェットに必要なパッケージ化の後に検討します（[設計判断](decisions/widgets.md)）。
+[ホーム画面のウィジェット](use/widgets.md) は Android、iOS、macOS の同梱版に実装しました。`registerWidget()` に渡す部品から `<WidgetElement>` を並べて返し、個数の上限はありません。ビルドは確認し、表示は未検証です。Windows は、ウィジェットに必要なパッケージ化の後に検討します（[設計判断](decisions/widgets.md)）。
 
 ## 通知の許可と投稿
 
