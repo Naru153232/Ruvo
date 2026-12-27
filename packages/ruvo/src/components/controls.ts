@@ -46,7 +46,7 @@ export type IconProps = Omit<ElementProps["image"], "alt" | "size"> & {
 };
 
 /** 数値の範囲と候補の一覧の、どちらの指定でも使う props。 */
-type SliderCommon<T> = ViewProps & {
+type SliderCommon<T> = ViewProps & NativeChoice & {
 	value: T;
 	onChange?: (value: T) => void;
 	/** `onChange` と同じ。 */
@@ -474,6 +474,7 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 		minimumTrackTintColor,
 		maximumTrackTintColor,
 		thumbTintColor,
+		native,
 		disabled,
 		onPointerDown,
 		onPointerMove,
@@ -594,6 +595,28 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 		thumbStyle["border-color"] = thumbTintColor;
 	}
 
+	/** OS のスライダーの操作。値は棒の中の割合で届く。 */
+	const move = (event: ControlEvent): void => {
+		if (event.phase === "start") {
+			latest.current = now;
+			onSlidingStart?.(now);
+		} else if (event.phase === "end") {
+			onSlidingComplete?.(latest.current);
+		} else if (event.value !== undefined) {
+			change(at(Math.round(steps(event.value * span))));
+		}
+	};
+
+	// 選べる範囲の指定と右からの向きは OS のスライダーにないので、Ruvo が描く。
+	const plain = !inverted && lowerLimit === undefined && upperLimit === undefined;
+	const system = nativeControl(plain ? native : false, "slider", {
+		value: percent / 100,
+		disabled: disabled === true,
+		tint: minimumTrackTintColor,
+		track: maximumTrackTintColor,
+		thumb: thumbTintColor,
+	}, move);
+
 	const fill = view("ruvo-slider-fill", { style: filled });
 	const track = view("ruvo-slider-track", {
 		style: maximumTrackTintColor === undefined
@@ -610,6 +633,8 @@ function slider(props: SliderProps | SliderValuesProps<string | number>): VNode 
 		"aria-valuenow": now,
 		disabled,
 		...rest,
+		...system?.props,
+		style: merge(system?.size ?? {}, rest.style),
 		onPointerDown: (event: PointerEvent) => {
 			onPointerDown?.(event);
 

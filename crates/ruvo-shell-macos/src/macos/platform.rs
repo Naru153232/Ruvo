@@ -37,11 +37,10 @@ use super::picture::decode;
 /// 動画の表示に使うレイヤー。部品では None。
 #[cfg(feature = "video")]
 pub type OverlayLayer = Option<objc2::rc::Retained<objc2_quartz_core::CALayer>>;
-#[cfg(all(feature = "native", not(feature = "video")))]
+#[cfg(not(feature = "video"))]
 pub type OverlayLayer = Option<()>;
 
 /// 重ねる表示の一覧。
-#[cfg(any(feature = "video", feature = "native"))]
 pub type OverlayList = Vec<(ruvo_platform::Overlay, OverlayLayer)>;
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
@@ -62,7 +61,6 @@ pub struct Requests {
 	#[cfg(feature = "services")]
 	pub services: ruvo_services_apple::Queue,
 	/// 描画面の上に重ねる表示。
-	#[cfg(any(feature = "video", feature = "native"))]
 	pub overlays: Option<OverlayList>,
 	/// 撮影の依頼を、Engine が返るまで保留する。
 	#[cfg(feature = "camera")]
@@ -309,8 +307,12 @@ impl Platform for MacPlatform {
 		self.media.control(id, command);
 	}
 
+	/// AppKit の部品で見せられる種類を返す。
+	fn controls(&self) -> Vec<ruvo_platform::ControlSupport> {
+		objc2::MainThreadMarker::new().map_or_else(Vec::new, super::control::supported)
+	}
+
 	/// 映すレイヤーを用意し、ビューへの反映は Engine の処理が終わってから行う。
-	#[cfg(any(feature = "video", feature = "native"))]
 	fn set_overlays(&mut self, overlays: &[ruvo_platform::Overlay]) {
 		let list = overlays
 			.iter()
@@ -323,6 +325,7 @@ impl Platform for MacPlatform {
 					#[cfg(not(feature = "video"))]
 					ruvo_platform::OverlayContent::Video { .. } => return None,
 					ruvo_platform::OverlayContent::Native { .. }
+					| ruvo_platform::OverlayContent::Control(_)
 					| ruvo_platform::OverlayContent::Glass { .. } => None,
 				};
 

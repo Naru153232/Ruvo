@@ -17,6 +17,7 @@ use ruvo_platform::{
 use ruvo_protocol::EngineMessage;
 use ruvo_render_cpu::ImageBatch;
 
+use crate::control;
 #[cfg(feature = "camera")]
 use crate::services::Image;
 use crate::services::Services;
@@ -246,8 +247,14 @@ impl Platform for AndroidPlatform {
 		self.services.control_media(id, command);
 	}
 
+	/// Android の部品で見せられる種類を返す。
+	fn controls(&self) -> Vec<ruvo_platform::ControlSupport> {
+		self.services
+			.control_sizes()
+			.map_or_else(Vec::new, |sizes| control::supported(&sizes))
+	}
+
 	/// 重ねる表示の位置を Java に渡す。画素への変換は Java が行う。
-	#[cfg(any(feature = "video", feature = "native"))]
 	fn set_overlays(&mut self, overlays: &[ruvo_platform::Overlay]) {
 		#[cfg(feature = "video")]
 		{
@@ -262,7 +269,6 @@ impl Platform for AndroidPlatform {
 
 		#[cfg(feature = "native")]
 		{
-			let box_of = |r: ruvo_platform::Rect| [r.x, r.y, r.width, r.height];
 			let views: Vec<serde_json::Value> = overlays
 				.iter()
 				.filter_map(|overlay| match &overlay.content {
@@ -271,19 +277,20 @@ impl Platform for AndroidPlatform {
 							"node": overlay.node,
 							"module": module,
 							"data": data,
-							"frame": box_of(overlay.frame),
-							"clip": box_of(overlay.clip),
+							"frame": control::corners(overlay.frame),
+							"clip": control::corners(overlay.clip),
 							"visible": overlay.visible,
 						}))
 					}
-					ruvo_platform::OverlayContent::Video { .. }
-					| ruvo_platform::OverlayContent::Glass { .. } => None,
+					_ => None,
 				})
 				.collect();
 
 			self.services
 				.set_native_views(&serde_json::Value::Array(views).to_string());
 		}
+
+		self.services.set_controls(&control::list(overlays));
 	}
 
 	/// 同梱時に位置取得を選んだホストでのみ Java の機能を確認する。

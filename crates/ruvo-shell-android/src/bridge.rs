@@ -28,7 +28,7 @@ use jni::objects::{JClass, JFloatArray, JObject};
 use jni::refs::Global;
 use jni::sys::{jboolean, jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, jni_mangle};
-use ruvo_platform::{Fold, Lifecycle, LogLevel, Rect};
+use ruvo_platform::{ControlEvent, Fold, Lifecycle, LogLevel, Rect};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -189,6 +189,14 @@ simple_entries! {
 	fn window_focus(focused: jboolean) |host| host.window_focus(focused);
 	/// 頼まれていた時刻になったことを伝える。
 	fn wake() |host| host.wake();
+	/// 重ねた部品を利用者が動かした。
+	fn control_event(node: jlong, phase: jint, value: f32) |host| {
+		host.control_event(node as u64, match phase {
+			0 => ControlEvent::Start,
+			1 => ControlEvent::Change(value),
+			_ => ControlEvent::End,
+		})
+	};
 	/// 描いて表示する。
 	fn draw() |host| host.draw();
 	/// メモリの不足を伝える。

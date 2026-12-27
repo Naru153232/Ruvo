@@ -213,7 +213,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"widgets": engine.platform.supports_widgets(),
 			"native": services.native,
 			"controls": engine.platform.controls().iter().map(|control| (control.kind.name().to_owned(), json!({
-				"width": control.width, "height": control.height, "colors": control.colors,
+				"width": control.width, "height": control.height, "options": control.options,
 			}))).collect::<serde_json::Map<_, _>>(),
 		});
 

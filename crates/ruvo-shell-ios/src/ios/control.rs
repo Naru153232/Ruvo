@@ -39,11 +39,11 @@ pub struct SystemControl {
 /// このホストが OS の部品で見せる種類と大きさを返す。UIKit にないものは載せない。
 pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 	let height = |view: &UIView| view.intrinsicContentSize().height as f32;
-	let entry = |kind, width, height, colors| ControlSupport {
+	let entry = |kind, width, height, options| ControlSupport {
 		kind,
 		width,
 		height,
-		colors,
+		options,
 	};
 	// iOS の版で大きさが違うので、実物に尋ねる。
 	let switch = UISwitch::new(mtm).intrinsicContentSize();

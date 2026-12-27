@@ -705,6 +705,11 @@ impl Host {
 		self.engine.accessibility_action(node, name)
 	}
 
+	/// 重ねた部品の操作をアプリに伝える。
+	pub fn control_event(&mut self, node: u64, event: ruvo_platform::ControlEvent) {
+		self.engine.control_event(node, event);
+	}
+
 	/// 画面の代わりに表示する説明を返す。
 	pub fn status(&self) -> Option<&str> {
 		self.status.as_deref()

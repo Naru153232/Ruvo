@@ -13,11 +13,11 @@ mod app;
 mod camera;
 #[cfg(feature = "clipboard")]
 mod clipboard;
+mod control;
 mod cursor;
 mod event;
 mod host;
 mod menu;
-#[cfg(any(feature = "video", feature = "native"))]
 mod overlay;
 #[cfg(feature = "picker")]
 mod picker;

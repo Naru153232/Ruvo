@@ -73,8 +73,7 @@ pub struct Ivars {
 	pub capture: RefCell<Option<super::camera::Capture>>,
 	/// アプリがメニューバーに加えた項目。
 	pub menus: RefCell<Vec<Retained<NSMenuItem>>>,
-	/// 描画面の上に重ねた動画。
-	#[cfg(any(feature = "video", feature = "native"))]
+	/// 描画面の上に重ねた動画と部品。
 	pub overlays: RefCell<super::overlay::OverlayViews>,
 	/// アプリの画面を一度でも表示したか。
 	pub shown: Cell<bool>,
@@ -119,6 +118,13 @@ define_class!(
 			if let (Some(layer), Some(image)) = (self.layer(), &*self.ivars().image.borrow()) {
 				surface::present(&layer, image);
 			}
+		}
+
+		/// 重ねた AppKit の部品が動いた。
+		// SAFETY: 部品に登録した引数一個のセレクター。メインスレッドの呼び出し中だけ借りる。
+		#[unsafe(method(ruvoControlChanged:))]
+		fn control_changed(&self, sender: &objc2::runtime::AnyObject) {
+			self.control_moved(sender);
 		}
 
 		/// 画面更新に合わせて1回描く。
@@ -447,7 +453,6 @@ impl HostView {
 			#[cfg(feature = "camera")]
 			capture: RefCell::default(),
 			menus: RefCell::default(),
-			#[cfg(any(feature = "video", feature = "native"))]
 			overlays: RefCell::default(),
 			shown: Cell::new(false),
 			#[cfg(feature = "share")]

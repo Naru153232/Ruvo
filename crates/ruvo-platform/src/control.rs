@@ -87,15 +87,16 @@ impl Control {
 	}
 }
 
-/// ホストが持つ操作部品の、標準の大きさと変えられる色。
+/// ホストが持つ操作部品の、標準の大きさとできること。
 #[derive(Clone, Debug, PartialEq)]
 pub struct ControlSupport {
 	pub kind: ControlKind,
 	/// 論理ピクセルの大きさ。0 の側は、アプリの指定に合わせて伸び縮みする。
 	pub width: f32,
 	pub height: f32,
-	/// 変えられる色の名前。`tint`、`track`、`thumb` のうちのいくつか。
-	pub colors: &'static [&'static str],
+	/// 変えられる色の名前 (`tint`、`track`、`thumb`) と、終わりの分からない進行状況を
+	/// 見せられることを表す `indeterminate` のうちのいくつか。
+	pub options: &'static [&'static str],
 }
 
 /// 利用者が操作部品を動かした。

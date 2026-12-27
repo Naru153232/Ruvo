@@ -1,0 +1,379 @@
+/**
+ * スイッチや進行状況などを、Android の部品で表示する。
+ *
+ * 主な機能
+ * - 要素ごとの部品の作成、移動、取り外し
+ * - 値と色の反映と、操作の通知
+ *
+ * 値はアプリが持つ。部品が動いたら Engine に知らせ、次の一覧で届いた値に合わせ直す。
+ * キーボードの入力先と読み上げは描画面が受け持つので、部品自身はどちらも受けない。
+ */
+package dev.ruvo.shell;
+
+import android.R;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.content.res.TypedArray;
+import android.view.ContextThemeWrapper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** 要素の番号ごとに、切り抜きの枠と部品を一組持つ。 */
+final class SystemControls {
+	/** 割合を表す整数の最大値。 */
+	private static final int SCALE = 10000;
+
+	/** 一つの表示。 */
+	private final class Entry {
+		final long node;
+		final String kind;
+		final FrameLayout clip;
+		final View widget;
+		/** 値を反映している間は、変化を利用者の操作とみなさない。 */
+		boolean applying;
+		/** スライダーをつかんでいる間は、届いた値で引き戻さない。 */
+		boolean sliding;
+		/** 一度でも値を反映したか。最初は動きを付けない。 */
+		boolean shown;
+		/** 最後に反映した色。 */
+		String colors;
+
+		Entry(long node, String kind) {
+			this.node = node;
+			this.kind = kind;
+			clip = new FrameLayout(view.getContext());
+			widget = create(themed, kind);
+			clip.setClipChildren(true);
+			widget.setFocusable(false);
+			widget.setFocusableInTouchMode(false);
+			clip.addView(widget);
+			listen();
+		}
+
+		/** 操作を Engine に知らせる。 */
+		private void listen() {
+			if (widget instanceof CompoundButton) {
+				((CompoundButton) widget).setOnCheckedChangeListener((button, checked) -> {
+					if (!applying) {
+						view.controlMoved(node, Native.CONTROL_CHANGE, checked ? 1 : 0);
+					}
+				});
+			} else if (widget instanceof SeekBar) {
+				((SeekBar) widget).setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+					@Override
+					public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+						if (fromUser) {
+							view.controlMoved(
+									node, Native.CONTROL_CHANGE, (float) progress / SCALE);
+						}
+					}
+
+					@Override
+					public void onStartTrackingTouch(SeekBar bar) {
+						sliding = true;
+						view.controlMoved(node, Native.CONTROL_START, 0);
+					}
+
+					@Override
+					public void onStopTrackingTouch(SeekBar bar) {
+						sliding = false;
+						view.controlMoved(node, Native.CONTROL_END, 0);
+					}
+				});
+			}
+		}
+
+		/** 値と見た目を合わせる。 */
+		void update(JSONObject item) {
+			boolean disabled = item.optBoolean("disabled");
+			boolean endless = item.isNull("value");
+			double value = item.optDouble("value", 0);
+
+			applying = true;
+			widget.setEnabled(!disabled);
+			// 使えない部品は Android が薄く描くので、Ruvo の薄さを重ねない。
+			clip.setAlpha(disabled ? 1 : (float) item.optDouble("opacity", 1));
+			recolor(item);
+
+			if (widget instanceof CompoundButton) {
+				CompoundButton button = (CompoundButton) widget;
+
+				if (button.isChecked() != value >= 0.5) {
+					button.setChecked(value >= 0.5);
+				}
+			} else if (kind.equals("slider") || kind.equals("progress")) {
+				ProgressBar bar = (ProgressBar) widget;
+				int progress = (int) Math.round(value * SCALE);
+
+				if (bar.isIndeterminate() != endless) {
+					bar.setIndeterminate(endless);
+				}
+
+				if (!sliding && bar.getProgress() != progress) {
+					bar.setProgress(progress, shown);
+				}
+			}
+
+			if (!shown) {
+				// 作った直後の値の反映には、動きを付けない。
+				widget.jumpDrawablesToCurrentState();
+				shown = true;
+			}
+
+			applying = false;
+		}
+
+		/** 指定された色に替える。指定が消えたら、テーマの色に戻す。 */
+		private void recolor(JSONObject item) {
+			String latest = item.optString("tint") + "," + item.optString("track") + ","
+					+ item.optString("thumb");
+
+			if (latest.equals(colors) || (colors == null && latest.equals(",,"))) {
+				return;
+			}
+
+			colors = latest;
+
+			ColorStateList tint = color(item, "tint");
+			ColorStateList track = color(item, "track");
+			ColorStateList thumb = color(item, "thumb");
+
+			if (widget instanceof Switch) {
+				((Switch) widget).setTrackTintList(states(tint, track));
+				((Switch) widget).setThumbTintList(thumb);
+			} else if (widget instanceof CompoundButton) {
+				((CompoundButton) widget).setButtonTintList(states(tint, null));
+			} else if (kind.equals("spinner")) {
+				((ProgressBar) widget).setIndeterminateTintList(tint);
+			} else {
+				((ProgressBar) widget).setProgressTintList(tint);
+				((ProgressBar) widget).setIndeterminateTintList(tint);
+				((ProgressBar) widget).setProgressBackgroundTintList(track);
+
+				if (widget instanceof SeekBar) {
+					((SeekBar) widget).setThumbTintList(thumb == null ? tint : thumb);
+				}
+			}
+		}
+
+		/** 切り抜きの枠と部品を、画素の位置に置く。位置だけの変化では配置をやり直さない。 */
+		void place(JSONArray frame, JSONArray area, boolean visible) {
+			float density = view.getResources().getDisplayMetrics().density;
+
+			clip.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
+			clip.setTranslationX(px(area.optDouble(0), density));
+			clip.setTranslationY(px(area.optDouble(1), density));
+			widget.setTranslationX(px(frame.optDouble(0) - area.optDouble(0), density));
+			widget.setTranslationY(px(frame.optDouble(1) - area.optDouble(1), density));
+			resize(clip, px(area.optDouble(2), density), px(area.optDouble(3), density));
+			resize(widget, px(frame.optDouble(2), density), px(frame.optDouble(3), density));
+		}
+	}
+
+	private final RuvoView view;
+	private final Map<Long, Entry> entries = new HashMap<>();
+	/** すべての部品を入れる層。描画面のすぐ上に置く。 */
+	private FrameLayout layer;
+	/** 部品のテーマ。端末の配色が変わったら作り直す。 */
+	private Context themed;
+	private boolean dark;
+	/** 描いた後に反映する一覧。 */
+	private String waiting;
+
+	SystemControls(RuvoView view) {
+		this.view = view;
+		themed = theme();
+	}
+
+	/** 端末の配色に合うテーマを作る。 */
+	private Context theme() {
+		int night = view.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+
+		dark = night == Configuration.UI_MODE_NIGHT_YES;
+		return new ContextThemeWrapper(view.getContext(), dark
+				? R.style.Theme_DeviceDefault_NoActionBar
+				: R.style.Theme_DeviceDefault_Light_NoActionBar);
+	}
+
+	/** 部品を作る。 */
+	private static View create(Context context, String kind) {
+		switch (kind) {
+			case "switch": return new Switch(context);
+			case "checkbox": return new CheckBox(context);
+			case "radio": return new RadioButton(context);
+			case "slider": {
+				SeekBar bar = new SeekBar(context);
+
+				bar.setMax(SCALE);
+				return bar;
+			}
+			case "progress": {
+				ProgressBar bar =
+						new ProgressBar(context, null, R.attr.progressBarStyleHorizontal);
+
+				bar.setMax(SCALE);
+				return bar;
+			}
+			default: return new ProgressBar(context);
+		}
+	}
+
+	/** switch、checkbox、radio、slider、progress の順に、標準の幅と高さを論理ピクセルで並べた JSON。 */
+	String sizes() {
+		float density = view.getResources().getDisplayMetrics().density;
+		JSONArray sizes = new JSONArray();
+
+		for (String kind : new String[] {"switch", "checkbox", "radio", "slider", "progress"}) {
+			View sample = create(themed, kind);
+
+			sample.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+			sizes.put(Math.round(sample.getMeasuredWidth() / density));
+			sizes.put(Math.round(sample.getMeasuredHeight() / density));
+		}
+
+		return sizes.toString();
+	}
+
+	/** 一覧を預かる。Engine の処理中なので、まだ View には触れない。 */
+	void set(String json) {
+		waiting = json;
+	}
+
+	/** 預かった一覧を反映する。描画と同じ画面更新に間に合うよう、描いた直後に呼ぶ。 */
+	void apply() {
+		if (waiting == null || !(view.getParent() instanceof ViewGroup)) {
+			return;
+		}
+
+		String json = waiting;
+
+		waiting = null;
+
+		try {
+			update(new JSONArray(json));
+		} catch (JSONException broken) {
+			throw new IllegalStateException(broken);
+		}
+	}
+
+	/** 一覧に合わせて部品を作り、動かし、外す。 */
+	private void update(JSONArray items) throws JSONException {
+		int night = view.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+		Set<Long> seen = new HashSet<>();
+
+		if (dark != (night == Configuration.UI_MODE_NIGHT_YES)) {
+			close();
+			themed = theme();
+		}
+
+		if (items.length() > 0 && layer == null) {
+			ViewGroup parent = (ViewGroup) view.getParent();
+
+			layer = new FrameLayout(view.getContext());
+			layer.setImportantForAccessibility(
+					View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+			parent.addView(layer, parent.indexOfChild(view) + 1, new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		}
+
+		for (int at = 0; at < items.length(); at++) {
+			JSONObject item = items.getJSONObject(at);
+			long node = item.getLong("node");
+			String kind = item.getString("kind");
+			Entry entry = entries.get(node);
+
+			if (entry != null && !entry.kind.equals(kind)) {
+				layer.removeView(entry.clip);
+				entry = null;
+			}
+
+			if (entry == null) {
+				entry = new Entry(node, kind);
+				entries.put(node, entry);
+				layer.addView(entry.clip);
+			}
+
+			seen.add(node);
+			entry.update(item);
+			entry.place(item.getJSONArray("frame"), item.getJSONArray("clip"),
+					item.getBoolean("visible"));
+		}
+
+		entries.values().removeIf((entry) -> {
+			if (seen.contains(entry.node)) {
+				return false;
+			}
+
+			layer.removeView(entry.clip);
+			return true;
+		});
+	}
+
+	/** 大きさが変わったときだけ、配置をやり直す。 */
+	private static void resize(View target, int width, int height) {
+		ViewGroup.LayoutParams old = target.getLayoutParams();
+
+		if (old == null || old.width != width || old.height != height) {
+			target.setLayoutParams(new FrameLayout.LayoutParams(width, height));
+		}
+	}
+
+	/** 論理ピクセルを画素にする。 */
+	private static int px(double value, float density) {
+		return (int) Math.round(value * density);
+	}
+
+	/** 指定された色。なければ null。 */
+	private static ColorStateList color(JSONObject item, String name) {
+		return item.isNull(name) ? null : ColorStateList.valueOf((int) item.optLong(name));
+	}
+
+	/** 入っているときと切れているときの色。どちらも指定がなければ null で、テーマの色になる。 */
+	private ColorStateList states(ColorStateList on, ColorStateList off) {
+		if (on == null && off == null) {
+			return null;
+		}
+
+		return new ColorStateList(new int[][] {{R.attr.state_checked}, {}}, new int[] {
+			on == null ? themeColor(R.attr.colorAccent) : on.getDefaultColor(),
+			off == null ? themeColor(R.attr.colorControlNormal) : off.getDefaultColor(),
+		});
+	}
+
+	/** テーマの色を読む。 */
+	private int themeColor(int attribute) {
+		TypedArray values = themed.obtainStyledAttributes(new int[] {attribute});
+
+		try {
+			return values.getColor(0, 0xFF888888);
+		} finally {
+			values.recycle();
+		}
+	}
+
+	/** すべて外す。 */
+	void close() {
+		entries.clear();
+
+		if (layer != null && layer.getParent() instanceof ViewGroup) {
+			((ViewGroup) layer.getParent()).removeView(layer);
+		}
+
+		layer = null;
+	}
+}

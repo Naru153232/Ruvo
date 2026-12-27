@@ -38,7 +38,7 @@ export type Engine = {
 		controls?: Readonly<Record<string, {
 			width: number;
 			height: number;
-			colors: readonly string[];
+			options: readonly string[];
 		}>>;
 	}>;
 	deviceId?: number;

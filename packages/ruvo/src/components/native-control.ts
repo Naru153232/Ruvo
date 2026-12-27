@@ -26,7 +26,7 @@ export type ControlEvent = { phase: "start" | "change" | "end"; value?: number }
 /** `false` で、OS の部品があっても Ruvo が描く。 */
 export type NativeChoice = { native?: boolean };
 
-type Support = { width: number; height: number; colors: readonly string[] };
+type Support = { width: number; height: number; options: readonly string[] };
 
 /** 要素に付ける属性。 */
 export type ControlProps = {
@@ -34,12 +34,17 @@ export type ControlProps = {
 	onControl?: (event: ControlEvent) => void;
 };
 
-/** ホストが、この種類と色の指定に対応する部品を持つかを調べる。 */
+/** ホストが、この種類と指定に対応する部品を持つかを調べる。 */
 function support(kind: ControlKind, spec: ControlSpec): Support | undefined {
 	const found: Support | undefined = host()?.hostInfo?.controls?.[kind];
-	const colors = (["tint", "track", "thumb"] as const).filter((name) => spec[name] !== undefined);
+	const needs: string[] = (["tint", "track", "thumb"] as const)
+		.filter((name) => spec[name] !== undefined);
 
-	return colors.every((name) => found?.colors.includes(name)) ? found : undefined;
+	if (kind === "progress" && spec.value === undefined) {
+		needs.push("indeterminate");
+	}
+
+	return needs.every((name) => found?.options.includes(name)) ? found : undefined;
 }
 
 /**

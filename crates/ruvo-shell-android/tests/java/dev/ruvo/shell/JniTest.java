@@ -124,6 +124,15 @@ final class JniTest implements HostCallbacks {
 	@Override
 	public void setNativeViews(String json) {}
 
+	/** OS の部品はない。 */
+	@Override
+	public String controlSizes() {
+		return "[]";
+	}
+
+	@Override
+	public void setControls(String json) {}
+
 	/** この JVM では端末を使わずテスト専用の応答を返せる。 */
 	@Override
 	public boolean supportsLocation() {

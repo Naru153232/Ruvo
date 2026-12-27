@@ -83,10 +83,10 @@ function withSystemControls(run: () => void): void {
 
 	engine.hostInfo = {
 		controls: {
-			switch: { width: 51, height: 31, colors: ["tint"] },
-			segments: { width: 0, height: 32, colors: [] },
-			stepper: { width: 94, height: 32, colors: [] },
-			spinner: { width: 0, height: 0, colors: ["tint"] },
+			switch: { width: 51, height: 31, options: ["tint"] },
+			segments: { width: 0, height: 32, options: [] },
+			stepper: { width: 94, height: 32, options: [] },
+			spinner: { width: 0, height: 0, options: ["tint"] },
 		},
 	};
 

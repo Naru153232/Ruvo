@@ -107,6 +107,12 @@ interface HostCallbacks {
 	/** アプリの UI 部品の一覧を置き換える。座標は論理ピクセルの JSON。 */
 	void setNativeViews(String json);
 
+	/** OS の部品の標準の大きさ。並びは SystemControls.sizes と同じ。 */
+	String controlSizes();
+
+	/** OS の部品の一覧を置き換える。座標は論理ピクセルの JSON。 */
+	void setControls(String json);
+
 	/** 指定した種類の触覚フィードバックをビューに依頼する。 */
 	boolean impact(int style);
 
