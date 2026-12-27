@@ -54,6 +54,14 @@
 | `data/` | 保存、ファイル、通信、共有 |
 | `device/` | カメラ、位置情報などの端末と OS の機能 |
 
-`index.ts`、`react.ts`、`solid.ts`、`jsx-runtime.ts`、`config.ts`、型定義は直下に置きます。作成済みアプリの `tsconfig.json` が場所を指しているためです。
+`index.ts`、`react.ts`、`solid.ts`、`jsx-runtime.ts`、`config.ts`、`testing.ts`、型定義は直下に置きます。作成済みアプリの `tsconfig.json` が場所を指しているためです。
 
 ファイルを足すときは `exports` と `crates/ruvo-compiler/src/sdk.rs` の両方を直します。フォルダーを足すときは、`examples/*/tsconfig.json` と `scripts/tsconfig.json` の `ruvo/*` にも足します。
+
+## 公開名の区分
+
+- テスト用の代役は `ruvo/testing` からまとめて読み込みます。個別の `ruvo/camera-mock` などの名前も使えます。
+- `ruvo/window` はデスクトップのウィンドウ、`ruvo/windows-os` は Windows 専用の機能です。`ruvo/windows` は後者の古い名前です。
+- 次の名前は SDK の内部用です。`exports` にありますが、アプリからは読み込みません。予告なく変わることがあります。
+  - `-data` と `-web` で終わる名前 (`ruvo/network-data`、`ruvo/camera-web` など)
+  - `ruvo/camera-size`、`ruvo/tab-items`、`ruvo/prompt`、`ruvo/operation`、`ruvo/deadline`、`ruvo/media`、`ruvo/messages`
