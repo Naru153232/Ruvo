@@ -169,7 +169,7 @@ export default function App() {
 |---|---|
 | `ruvo/router` | `Router` `Screen` `router`（画面の移動） |
 | `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う |
-| `ruvo` | `SymbolView` `isSymbolAvailable` (iOS の SF Symbols。ほかは `fallback`) |
+| `ruvo` | `SymbolView` `isSymbolAvailable` (iOS と macOS の SF Symbols。ほかは `fallback`) |
 | `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `renderTab` `renderBar`) |
 | `ruvo/native-tabs` | `NativeBottomTab` `NativeBottomTabs` `isNativeTabBarAvailable` (iOS の `UITabBar`) |
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
@@ -181,6 +181,7 @@ export default function App() {
 | `ruvo/window` `ruvo/menu` | デスクトップのウィンドウとメニュー |
 | `ruvo/background-tasks` | バックグラウンド処理（iOS、Android、macOS、Windows、Linux） |
 | `ruvo/windows-os` | 通知領域、閉じても動かし続けるなど |
+| `ruvo/mac-os` | `MacOS`。ツールバー、メニューバーの項目、Dock、色と書体のパネル、印刷（`docs/use/mac-os.md`） |
 | `ruvo/testing` | テスト用の代役 (`createCameraMock` など)。`ruvo/camera-mock` などの名前も使える |
 | `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `ruvo/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `ruvo.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
 

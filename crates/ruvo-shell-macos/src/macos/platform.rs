@@ -334,6 +334,11 @@ impl Platform for MacPlatform {
 		objc2::MainThreadMarker::new().map_or_else(Vec::new, super::control::supported)
 	}
 
+	/// macOS 26 以降なら、OS のガラスを使える。
+	fn supports_glass(&self) -> bool {
+		objc2::runtime::AnyClass::get(c"NSGlassEffectView").is_some()
+	}
+
 	/// 映すレイヤーを用意し、ビューへの反映は Engine の処理が終わってから行う。
 	fn set_overlays(&mut self, overlays: &[ruvo_platform::Overlay]) {
 		let list = overlays
@@ -392,7 +397,15 @@ impl Platform for MacPlatform {
 	/// 組み込んだ機能のうち、この端末とアプリの設定で使えるものを返す。
 	#[cfg(feature = "services")]
 	fn service_support(&self) -> ruvo_platform::ServiceSupport {
-		ruvo_services_apple::service_support!()
+		#[allow(unused_mut)]
+		let mut support = ruvo_services_apple::service_support!();
+
+		#[cfg(feature = "mac")]
+		{
+			support.native = super::features::modules();
+		}
+
+		support
 	}
 
 	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。

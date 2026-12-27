@@ -30,7 +30,13 @@ const SCALE: std::ops::RangeInclusive<f32> = 0.9..=1.1;
 #[serde(default, rename_all = "camelCase")]
 struct Spec {
 	kind: String,
+	variant: String,
 	value: Option<f32>,
+	text: String,
+	placeholder: String,
+	min: String,
+	max: String,
+	step: Option<u8>,
 	items: Vec<String>,
 	at_min: bool,
 	at_max: bool,
@@ -84,6 +90,19 @@ fn parts(kind: ControlKind) -> &'static [&'static str] {
 		ControlKind::Segments => &["ruvo-segments", "ruvo-segment", "ruvo-segments-thumb"],
 		ControlKind::Stepper => &["ruvo-stepper", "ruvo-stepper-button"],
 		ControlKind::Pages => &["ruvo-page-dots", "ruvo-page-dot"],
+		ControlKind::Wheel => &["ruvo-wheel", "ruvo-wheel-item"],
+		ControlKind::Date | ControlKind::Time | ControlKind::DateTime | ControlKind::Days => {
+			&["ruvo-calendar", "ruvo-calendar-day"]
+		}
+		ControlKind::Color => &["ruvo-color-well"],
+		ControlKind::Select => &["ruvo-select-trigger"],
+		ControlKind::Gauge => &["ruvo-gauge"],
+		ControlKind::Ring => &["ruvo-ring"],
+		ControlKind::Button => &["ruvo-system-button"],
+		ControlKind::Combo => &["ruvo-combo", "ruvo-combo-input"],
+		ControlKind::Search => &["ruvo-search", "ruvo-search-box", "ruvo-search-input"],
+		ControlKind::Rating => &["ruvo-rating", "ruvo-rating-star"],
+		ControlKind::Paste => &["ruvo-paste-button"],
 	}
 }
 
@@ -111,7 +130,13 @@ fn read(text: &str, style: &Style, opacity: f32) -> Option<Control> {
 
 	Some(Control {
 		kind: ControlKind::parse(&spec.kind)?,
+		variant: spec.variant,
 		value: spec.value.filter(|value| value.is_finite()),
+		text: spec.text,
+		placeholder: spec.placeholder,
+		min: spec.min,
+		max: spec.max,
+		step: spec.step.unwrap_or(1).max(1),
 		items: spec.items,
 		at_min: spec.at_min,
 		at_max: spec.at_max,

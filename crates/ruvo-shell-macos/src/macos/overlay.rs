@@ -1,4 +1,6 @@
-//! 動画の再生と、OS とアプリの UI 部品を、描画面の上の要素の位置に重ねる。
+//! 動画の再生、OS とアプリの UI 部品、OS のガラスを、描画面の上の要素の位置に重ねる。
+//!
+//! 重ねる順は、下から OS のガラス、ガラスより手前を描いた面、動画とアプリの部品。
 //!
 //! 要素ごとに、見える範囲で切り抜くビューを置き、その中に AVPlayerLayer か部品のビューを要素の枠で
 //! 置く。動画のビューはマウスの操作を受けず、親の HostView に渡る。部品のビューは操作を受ける。
@@ -6,18 +8,26 @@
 use std::collections::HashMap;
 
 use objc2::rc::Retained;
-use objc2::runtime::AnyObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly};
-use objc2_app_kit::NSView;
+use objc2::runtime::{AnyClass, AnyObject};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send};
+use objc2_app_kit::{NSColor, NSView, NSWindowOrderingMode};
+use objc2_core_foundation::CFRetained;
+use objc2_core_graphics::CGImage;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use ruvo_platform::{ControlEvent, NodeId, Overlay, OverlayContent, Rect};
+use ruvo_platform::{Color, ControlEvent, NodeId, Overlay, OverlayContent, Rect};
 
-use super::control::SystemControl;
+use super::control::{SystemControl, ns_color};
 use super::platform::OverlayLayer;
+use super::surface;
 use super::view::HostView;
 
 /// 表示している中身。
 enum Content {
+	Glass {
+		view: Retained<NSView>,
+		/// 最後に設定した種類、色、角の丸み。同じなら設定し直さない。
+		look: Option<(bool, Option<Color>, f32)>,
+	},
 	#[cfg(feature = "video")]
 	Video {
 		view: Retained<NSView>,
@@ -31,7 +41,7 @@ enum Content {
 		data: String,
 		view: Option<Retained<NSView>>,
 	},
-	Control(SystemControl),
+	Control(Box<SystemControl>),
 }
 
 /// 表示している一組。
@@ -44,6 +54,8 @@ struct Shown {
 #[derive(Default)]
 pub struct OverlayViews {
 	shown: HashMap<NodeId, Shown>,
+	/// ガラスより手前を描いた面。
+	top: Option<Retained<NSView>>,
 }
 
 impl OverlayViews {
@@ -90,6 +102,27 @@ fn clip_view(mtm: MainThreadMarker) -> Retained<NSView> {
 	clip
 }
 
+/// OS のガラスのビューを作る。macOS 26 より前なら None。
+fn glass_view() -> Option<Retained<NSView>> {
+	let class = AnyClass::get(c"NSGlassEffectView")?;
+
+	// SAFETY: NSGlassEffectView は NSView の子で、引数のない new で作れる。
+	unsafe { msg_send![class, new] }
+}
+
+/// ガラスの種類、色、角の丸みを反映する。
+fn style_glass(view: &NSView, clear: bool, tint: Option<Color>, radius: f32) {
+	let tint: Option<Retained<NSColor>> = ns_color(tint);
+
+	// SAFETY: view は glass_view が作った NSGlassEffectView で、公開されたプロパティの型に合わせている。
+	// NSGlassEffectViewStyle の Regular は 0、Clear は 1。
+	unsafe {
+		let _: () = msg_send![view, setStyle: isize::from(clear)];
+		let _: () = msg_send![view, setTintColor: tint.as_deref()];
+		let _: () = msg_send![view, setCornerRadius: f64::from(radius)];
+	}
+}
+
 impl HostView {
 	/// 一覧に合わせて表示を作り、動かし、外す。Engine の処理が終わってから呼ぶ。
 	pub(super) fn apply_overlays(&self, list: super::platform::OverlayList) {
@@ -102,8 +135,20 @@ impl HostView {
 				continue;
 			};
 
+			let is_glass = matches!(shown.content, Content::Glass { .. });
+
+			// SAFETY: メインスレッドで、親を読むだけである。
 			if unsafe { shown.clip.superview() }.is_none() {
-				self.addSubview(&shown.clip);
+				if is_glass {
+					// ガラスは、手前の面とほかの表示の下に置く。
+					self.addSubview_positioned_relativeTo(
+						&shown.clip,
+						NSWindowOrderingMode::Below,
+						None,
+					);
+				} else {
+					self.addSubview(&shown.clip);
+				}
 			}
 
 			update(&mut shown, &overlay, &layer);
@@ -117,6 +162,49 @@ impl HostView {
 
 		views.shown = next;
 	}
+
+	/// ガラスより手前の面を差し替える。`image` が None なら外す。
+	pub(super) fn show_glass_top(&self, image: Option<CFRetained<CGImage>>) {
+		let mut views = self.ivars().overlays.borrow_mut();
+		let Some(image) = image else {
+			if let Some(top) = views.top.take() {
+				top.removeFromSuperview();
+			}
+
+			return;
+		};
+		let OverlayViews { shown, top } = &mut *views;
+		let top = top.get_or_insert_with(|| {
+			let view = plain_view(self.mtm());
+
+			view.setWantsLayer(true);
+			view
+		});
+		let glasses = shown
+			.values()
+			.filter(|shown| matches!(shown.content, Content::Glass { .. }));
+
+		// どのガラスよりも上で、ほかの表示よりは下になる位置に置く。一度置けば順は変わらないので、
+		// 後から足したガラスは一番下に入る。
+		// SAFETY: メインスレッドで、親を読むだけである。
+		if unsafe { top.superview() }.is_none() {
+			self.addSubview_positioned_relativeTo(top, NSWindowOrderingMode::Below, None);
+
+			for glass in glasses {
+				self.addSubview_positioned_relativeTo(
+					&glass.clip,
+					NSWindowOrderingMode::Below,
+					Some(top),
+				);
+			}
+		}
+
+		top.setFrame(self.bounds());
+
+		if let Some(layer) = top.layer() {
+			surface::present(&layer, &image);
+		}
+	}
 }
 
 /// 新しい表示を作る。部品を組み込んでいなければ None。
@@ -124,8 +212,16 @@ fn create(owner: &HostView, overlay: &Overlay, layer: &OverlayLayer) -> Option<S
 	let mtm = owner.mtm();
 
 	match &overlay.content {
-		// ガラスを表示できると答えないので、届かない。
-		OverlayContent::Glass { .. } => None,
+		OverlayContent::Glass { .. } => {
+			let clip = clip_view(mtm);
+			let view = glass_view()?;
+
+			clip.addSubview(&view);
+			Some(Shown {
+				clip,
+				content: Content::Glass { view, look: None },
+			})
+		}
 		OverlayContent::Video { .. } => {
 			#[cfg(feature = "video")]
 			{
@@ -174,7 +270,7 @@ fn create(owner: &HostView, overlay: &Overlay, layer: &OverlayLayer) -> Option<S
 			clip.addSubview(view.view());
 			Some(Shown {
 				clip,
-				content: Content::Control(view),
+				content: Content::Control(Box::new(view)),
 			})
 		}
 	}
@@ -183,6 +279,23 @@ fn create(owner: &HostView, overlay: &Overlay, layer: &OverlayLayer) -> Option<S
 /// 中身の変化を反映する。
 fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 	match &mut shown.content {
+		Content::Glass { view, look } => {
+			let _ = layer;
+			let OverlayContent::Glass {
+				clear,
+				tint,
+				radius,
+			} = overlay.content
+			else {
+				return;
+			};
+			let latest = Some((clear, tint, radius));
+
+			if *look != latest {
+				style_glass(view, clear, tint, radius);
+				*look = latest;
+			}
+		}
 		#[cfg(feature = "video")]
 		Content::Video {
 			view,
@@ -253,10 +366,18 @@ fn place(shown: &Shown, overlay: &Overlay) {
 		frame.height,
 	);
 
+	// ガラスは自分の影を枠の外に描く。全体が見えるときに切り抜くと、角に影が四角く残る。
+	if matches!(shown.content, Content::Glass { .. })
+		&& let Some(layer) = shown.clip.layer()
+	{
+		layer.setMasksToBounds(clip != frame);
+	}
+
 	shown.clip.setHidden(!overlay.visible);
 	shown.clip.setFrame(ns_rect(clip));
 
 	match &shown.content {
+		Content::Glass { view, .. } => view.setFrame(ns_rect(inside)),
 		#[cfg(feature = "video")]
 		Content::Video { view, .. } => view.setFrame(ns_rect(inside)),
 		#[cfg(feature = "native")]

@@ -15,6 +15,27 @@ const MEASURED: [(ControlKind, &[&str]); 5] = [
 	(ControlKind::Progress, &["tint", "track", "indeterminate"]),
 ];
 
+/// 大きさを測らずに決められる部品。種類、見せ方、幅、高さ、変えられる色の順。0 はアプリの指定に合わせる。
+///
+/// 暦や時計は作るだけで時間がかかるので、起動時には測らない。端末の部品がこの大きさより大きいときは、
+/// Java が縮めて枠に収める。
+const FIXED: [(ControlKind, &str, f32, f32, &[&str]); 14] = [
+	(ControlKind::Spinner, "", 0.0, 0.0, &["tint"]),
+	(ControlKind::Wheel, "", 0.0, 180.0, &[]),
+	(ControlKind::Select, "", 0.0, 48.0, &[]),
+	(ControlKind::Button, "", 0.0, 48.0, &["tint"]),
+	(ControlKind::Button, "bordered", 0.0, 48.0, &["tint"]),
+	(ControlKind::Button, "prominent", 0.0, 48.0, &["tint"]),
+	(ControlKind::Rating, "", 0.0, 0.0, &["tint", "track"]),
+	(ControlKind::Combo, "", 0.0, 48.0, &[]),
+	(ControlKind::Search, "", 0.0, 48.0, &[]),
+	(ControlKind::Date, "graphical", 0.0, 432.0, &[]),
+	(ControlKind::Date, "wheel", 0.0, 180.0, &[]),
+	(ControlKind::Time, "graphical", 0.0, 388.0, &[]),
+	(ControlKind::Time, "wheel", 0.0, 180.0, &[]),
+	(ControlKind::DateTime, "wheel", 0.0, 360.0, &[]),
+];
+
 /// 標準の大きさの並びから、部品の一覧を作る。数が足りなければ空にして、Ruvo が描く。
 pub fn supported(sizes: &str) -> Vec<ControlSupport> {
 	let sizes: Vec<f32> = serde_json::from_str(sizes).unwrap_or_default();
@@ -28,6 +49,7 @@ pub fn supported(sizes: &str) -> Vec<ControlSupport> {
 		.zip(sizes.as_chunks::<2>().0)
 		.map(|((kind, options), size)| ControlSupport {
 			kind: *kind,
+			variant: "",
 			// 棒の幅はアプリの指定に合わせる。
 			width: match kind {
 				ControlKind::Slider | ControlKind::Progress => 0.0,
@@ -38,12 +60,15 @@ pub fn supported(sizes: &str) -> Vec<ControlSupport> {
 		})
 		.collect();
 
-	found.push(ControlSupport {
-		kind: ControlKind::Spinner,
-		width: 0.0,
-		height: 0.0,
-		options: &["tint"],
-	});
+	found.extend(
+		FIXED.map(|(kind, variant, width, height, options)| ControlSupport {
+			kind,
+			variant,
+			width,
+			height,
+			options,
+		}),
+	);
 	found
 }
 
@@ -73,7 +98,14 @@ pub fn list(overlays: &[Overlay]) -> String {
 			Some(json!({
 				"node": overlay.node,
 				"kind": control.kind.name(),
+				"variant": control.variant,
 				"value": control.value,
+				"text": control.text,
+				"placeholder": control.placeholder,
+				"min": control.min,
+				"max": control.max,
+				"step": control.step,
+				"items": control.items,
 				"disabled": control.disabled,
 				"opacity": control.opacity,
 				"tint": argb(control.tint),
@@ -114,6 +146,7 @@ pub fn dialog(request: &DialogRequest) -> String {
 			DialogKind::Menu => "menu",
 			DialogKind::Date => "date",
 			DialogKind::Time => "time",
+			DialogKind::Color => "color",
 			DialogKind::Alert | DialogKind::Sheet => "alert",
 		},
 		"title": request.title,
@@ -127,6 +160,7 @@ pub fn dialog(request: &DialogRequest) -> String {
 		"value": request.moment.value,
 		"min": request.moment.min,
 		"max": request.moment.max,
+		"step": request.moment.step,
 	})
 	.to_string()
 }
@@ -141,10 +175,40 @@ mod tests {
 	fn reads_sizes() {
 		let found = supported("[52,32,32,32,32,32,0,48,0,16]");
 
-		assert_eq!(found.len(), 6);
+		assert_eq!(found.len(), MEASURED.len() + FIXED.len());
 		assert_eq!((found[0].width, found[0].height), (52.0, 32.0));
 		assert_eq!((found[3].width, found[3].height), (0.0, 48.0));
+		assert!(
+			(found.iter()).any(|one| one.kind == ControlKind::Date && one.variant == "graphical")
+		);
 		assert!(supported("[]").is_empty());
+	}
+
+	/// 文字の値、範囲、候補も渡す。
+	#[test]
+	fn lists_text_values() {
+		let area = Rect::new(0.0, 0.0, 1.0, 1.0);
+		let overlay = Overlay {
+			node: 7,
+			content: OverlayContent::Control(Control {
+				variant: "wheel".to_owned(),
+				text: "09:30".to_owned(),
+				min: "08:00".to_owned(),
+				step: 15,
+				items: vec!["a".to_owned()],
+				..Control::new(ControlKind::Time)
+			}),
+			frame: area,
+			clip: area,
+			visible: true,
+		};
+		let items: Value = serde_json::from_str(&list(&[overlay])).expect("JSON");
+
+		assert_eq!(items[0]["variant"], "wheel");
+		assert_eq!(items[0]["text"], "09:30");
+		assert_eq!(items[0]["min"], "08:00");
+		assert_eq!(items[0]["step"], 15);
+		assert_eq!(items[0]["items"], json!(["a"]));
 	}
 
 	/// 部品だけを、色を整数にして並べる。
@@ -154,21 +218,14 @@ mod tests {
 		let overlay = Overlay {
 			node: 7,
 			content: OverlayContent::Control(Control {
-				kind: ControlKind::Switch,
 				value: Some(1.0),
-				items: Vec::new(),
-				at_min: false,
-				at_max: false,
-				disabled: false,
-				opacity: 1.0,
 				tint: Some(Color {
 					r: 1.0,
 					g: 0.0,
 					b: 0.0,
 					a: 1.0,
 				}),
-				track: None,
-				thumb: None,
+				..Control::new(ControlKind::Switch)
 			}),
 			frame: area,
 			clip: area,

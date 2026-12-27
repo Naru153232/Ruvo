@@ -171,6 +171,9 @@ final class Native {
 	/** 重ねた部品を利用者が動かしたことを伝える。 */
 	static native void controlEvent(long id, long node, int phase, float value);
 
+	/** 重ねた部品の、文字の値が変わったことを伝える。 */
+	static native void controlText(long id, long node, String text);
+
 	/** 警告かメニューへの答えを伝える。選ばずに閉じたら button は -1。 */
 	static native void dialogAnswer(long id, long dialog, int button, String text);
 

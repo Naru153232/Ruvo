@@ -254,11 +254,35 @@ final class SystemDialogs {
 		long id = request.getLong("id");
 		Calendar time = moment(request.getLong("value"));
 
+		// 標準の時計の画面は刻みを選べないので、回して選ぶ部品を並べる。
+		if (request.optInt("step", 1) > 1) {
+			openWheels(request, time);
+			return;
+		}
+
 		show(id, new TimePickerDialog(theme(),
 				(picker, hour, minute) -> answer(id, done(request),
 						String.format(Locale.ROOT, "%02d:%02d", hour, minute)),
 				time.get(Calendar.HOUR_OF_DAY), time.get(Calendar.MINUTE),
 				DateFormat.is24HourFormat(view.getContext())), request);
+	}
+
+	/** 時刻を回して選ぶ画面を開く。分は刻みの値だけを並べる。 */
+	private void openWheels(JSONObject request, Calendar time) throws JSONException {
+		long id = request.getLong("id");
+		Context themed = theme();
+		TimeWheels wheels = new TimeWheels(themed, request.getInt("step"));
+
+		wheels.set(time.get(Calendar.HOUR_OF_DAY), time.get(Calendar.MINUTE));
+
+		AlertDialog dialog = new AlertDialog.Builder(themed)
+				.setView(wheels)
+				.setNegativeButton(R.string.cancel, null)
+				.setPositiveButton(R.string.ok,
+						(closed, which) -> answer(id, done(request), wheels.time()))
+				.create();
+
+		show(id, dialog, request);
 	}
 
 	/** 決めるボタンは、依頼の最後のボタン。 */

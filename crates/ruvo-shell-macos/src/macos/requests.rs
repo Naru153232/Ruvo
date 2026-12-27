@@ -147,6 +147,11 @@ impl HostView {
 	/// アプリの Swift のコードなどに渡す。ビューは弱参照で借り、閉じたウィンドウを生かさない。
 	#[cfg(feature = "native")]
 	fn start_native(&self, token: u64, call: ruvo_platform::NativeCall) {
+		#[cfg(feature = "mac")]
+		if call.module == super::features::MODULE {
+			return self.queue_feature(token, call);
+		}
+
 		let view = Weak::from_retained(&self.retain());
 		let started = ruvo_native_apple::start(token, call, move |reply| {
 			if let Some(view) = view.load() {
@@ -173,7 +178,7 @@ impl HostView {
 
 	/// 値を独立した関数から渡し、drive の型を再帰的に展開しない。
 	#[cfg(feature = "native")]
-	fn native_event(&self, module: &str, name: &str, data: &str) {
+	pub(super) fn native_event(&self, module: &str, name: &str, data: &str) {
 		self.drive(|host| host.engine.native_event(module, name, data));
 	}
 
@@ -225,7 +230,17 @@ impl HostView {
 			timer.invalidate();
 		}
 
-		if let Some(image) = self.drive(Host::draw).flatten() {
+		let mut top = None;
+		let image = self.drive(|host| {
+			let image = host.draw()?;
+
+			top = host.glass_top();
+			Some(image)
+		});
+
+		if let Some(image) = image.flatten() {
+			self.show_glass_top(top);
+
 			if let Some(layer) = self.layer() {
 				surface::present(&layer, &image);
 
