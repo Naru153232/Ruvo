@@ -174,7 +174,21 @@ ruvo language ja     # auto か言語の名前を直接指定する
 
 ## 依存の自動インストール
 
-`ruvo init` は `package.json` に依存を書き、最後にインストールします。ロックファイルがなければ、起動に使った道具（`bunx` なら bun）、それもなければ npm を使います。インストールに失敗しても雛形は残ります。`dev`、`build`、`check`、`lint`、`test`、`format`、`inspect`、`benchmark` は、足りない依存があると先にインストールします。ロックファイルに合わせて npm、bun、pnpm、yarn を使います。止めるときは `RUVO_NO_INSTALL=1` を指定します。CLI が使える Ruvo のソースがなく、`--source` と `RUVO_SOURCE` の指定もない場合は、同じ版の `@ruvodev/source` を `~/.ruvo/sdk/` に取得します。
+`ruvo init` は `package.json` に依存を書き、最後にインストールします。使う道具は[次の順](#パッケージ管理の道具)で選びます。インストールに失敗しても雛形は残ります。`dev`、`build`、`check`、`lint`、`test`、`format`、`inspect`、`benchmark` は、足りない依存があると先にインストールします。止めるときは `RUVO_NO_INSTALL=1` を指定します。CLI が使える Ruvo のソースがなく、`--source` と `RUVO_SOURCE` の指定もない場合は、同じ版の `@ruvodev/source` を `~/.ruvo/sdk/` に取得します。
+
+### パッケージ管理の道具
+
+npm、bun、yarn、pnpm に対応します。次の順で、最初に決まったものを使います。
+
+1. `--package-manager bun` のような指定、または環境変数 `RUVO_PACKAGE_MANAGER`
+2. package.json の `"packageManager"`（例: `"bun@1.2.0"`）
+3. ロックファイル（`bun.lock`、`bun.lockb`、`pnpm-lock.yaml`、`yarn.lock`、`package-lock.json` の順）。アプリから親のフォルダーへ順に探します
+4. 起動に使った道具（`bunx` など）、または CLI をグローバルに入れた道具
+5. 入っている道具（npm、bun、pnpm、yarn の順）
+
+yarn 2 以降は、`nodeLinker` を指定していなければ `node_modules` に入れます（Plug'n'Play には対応していません）。自分で `yarn install` する場合は `.yarnrc.yml` に `nodeLinker: node-modules` を書いてください。
+
+権限がなくてインストールできないときは、書き込めない場所と直し方を表示します。`sudo` で `npm install` などを実行した後は、ファイルが管理者のものになって起こりがちです。
 
 ## 自動更新とオフライン
 

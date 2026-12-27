@@ -559,7 +559,7 @@ Missing separator	Pemisah tidak ada
 Ended in the middle of {}	Berakhir di tengah {}
 There is extra data	Ada data berlebih
 Installing the dependencies of the app with {}	Memasang dependensi aplikasi dengan {}
-Cannot start {}. Install Node.js and try again	Tidak dapat memulai {}. Pasang Node.js lalu coba lagi
+Cannot start {}. Install it, or choose another tool with --package-manager	Tidak dapat menjalankan {name}. Pasang, atau pilih alat lain dengan --package-manager
 {} failed. Check the messages above	{} gagal. Periksa pesan di atas
 Downloading the Ruvo SDK {}	Mengunduh Ruvo SDK {}
 Could not install the dependencies: {}	Tidak dapat memasang dependensi: {}
@@ -611,3 +611,6 @@ No Engine is connected	Tidak ada Engine yang tersambung
 Nothing to reload yet. Fix the error first	Belum ada yang bisa dimuat ulang. Perbaiki kesalahannya dulu
 Press R to try again	Tekan R untuk mencoba lagi
 Press c to reload .env	Tekan c untuk memuat ulang .env
+No permission to write {}. Check the permissions, or close programs that use it	Tidak ada izin menulis ke {list}. Periksa izinnya, atau tutup program yang menggunakannya
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Tidak ada izin menulis ke {list}. Ini sering terjadi setelah memakai sudo. Untuk memperbaikinya, jalankan: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	Pengelola paket untuk dependensi aplikasi (bawaan: dikenali dari package.json dan file lock)

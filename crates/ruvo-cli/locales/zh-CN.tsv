@@ -559,7 +559,7 @@ Missing separator	缺少分隔符
 Ended in the middle of {}	在 {} 中途结束
 There is extra data	存在多余数据
 Installing the dependencies of the app with {}	正在用 {} 安装应用的依赖
-Cannot start {}. Install Node.js and try again	无法启动 {}。请安装 Node.js 后重试
+Cannot start {}. Install it, or choose another tool with --package-manager	无法启动 {name}。请安装它，或用 --package-manager 指定其他工具
 {} failed. Check the messages above	{} 失败。请查看上面的信息
 Downloading the Ruvo SDK {}	正在下载 Ruvo SDK {}
 Could not install the dependencies: {}	无法安装依赖：{}
@@ -611,3 +611,6 @@ No Engine is connected	没有已连接的 Engine
 Nothing to reload yet. Fix the error first	还没有可重新加载的内容。请先修复错误
 Press R to try again	按 R 重试
 Press c to reload .env	按 c 重新读取 .env
+No permission to write {}. Check the permissions, or close programs that use it	没有写入 {list} 的权限。请检查权限，或关闭正在使用它的程序
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	没有写入 {list} 的权限。使用 sudo 之后常会出现这种情况。运行以下命令即可修复：sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	安装应用依赖的包管理器（默认根据 package.json 和锁文件判断）

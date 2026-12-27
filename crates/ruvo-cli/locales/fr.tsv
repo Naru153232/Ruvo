@@ -559,7 +559,7 @@ Missing separator	Séparateur manquant
 Ended in the middle of {}	Fin inattendue au milieu de {}
 There is extra data	Il reste des données en trop
 Installing the dependencies of the app with {}	Installation des dépendances de l’application avec {}
-Cannot start {}. Install Node.js and try again	Impossible de démarrer {}. Installez Node.js et réessayez
+Cannot start {}. Install it, or choose another tool with --package-manager	Impossible de lancer {name}. Installez-le ou choisissez un autre outil avec --package-manager
 {} failed. Check the messages above	{} a échoué. Consultez les messages ci-dessus
 Downloading the Ruvo SDK {}	Téléchargement du SDK Ruvo {}
 Could not install the dependencies: {}	Impossible d’installer les dépendances : {}
@@ -611,3 +611,6 @@ No Engine is connected	Aucun Engine n’est connecté
 Nothing to reload yet. Fix the error first	Rien à recharger pour le moment. Corrigez d’abord l’erreur
 Press R to try again	Appuyez sur R pour réessayer
 Press c to reload .env	Appuyez sur c pour recharger .env
+No permission to write {}. Check the permissions, or close programs that use it	Pas d'autorisation d'écriture sur {list}. Vérifiez les autorisations ou fermez les programmes qui l'utilisent
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Pas d'autorisation d'écriture sur {list}. Cela arrive souvent après l'utilisation de sudo. Pour corriger, exécutez : sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	Gestionnaire de paquets pour les dépendances de l'application (par défaut : d'après package.json et les fichiers de verrouillage)

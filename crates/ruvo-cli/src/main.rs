@@ -24,6 +24,7 @@ mod native;
 mod optimize;
 mod output;
 mod package;
+mod package_manager;
 mod platform;
 mod project;
 mod report;
@@ -94,6 +95,10 @@ fn run(cli: Cli) -> Result<()> {
 		Default::default()
 	});
 	let yes = cli.yes;
+
+	if let Some(name) = cli.package_manager {
+		package_manager::choose(name);
+	}
 
 	// 型検査と起動の前に、アプリの npm の依存をそろえる。
 	if let Some(root) = cli.command.app_root() {
