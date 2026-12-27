@@ -127,7 +127,7 @@ export const Select: Component<SelectProps> = (props) => {
 		jsx(
 			"button",
 			{
-				class: "ruvo-select-option",
+				class: option.value === value ? "ruvo-select-option ruvo-checked" : "ruvo-select-option",
 				"aria-selected": option.value === value,
 				disabled: option.disabled,
 				style: itemStyle,

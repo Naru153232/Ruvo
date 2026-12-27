@@ -38,3 +38,15 @@ test("a value that is not a number keeps the placeholder", () => {
 	render(jsx(TimePicker, { value: "10:xx" }));
 	assert.deepEqual(labels(), ["10", "mm"]);
 });
+
+test("only the chosen option of the list is checked", () => {
+	render(jsx(TimePicker, { value: "10:15", minuteStep: 15 }));
+	host.emit(triggers()[1].id, "click", { x: 0, y: 0 });
+
+	const list = host.root!.children[1].children[1].children[0];
+
+	assert.deepEqual(
+		list.children.map((row) => String(row.props.class).includes("ruvo-checked")),
+		[false, true, false, false],
+	);
+});

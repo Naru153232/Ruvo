@@ -83,7 +83,7 @@ export default function App(): JSXElement {
 | `VirtualList` | `List` の props と `itemSize` `height` `onEndReached` `onRefresh` `refreshing` `inverted` `initialScrollIndex`、`ref` の `scrollToIndex`（件数が多い一覧） |
 | `SectionList` | `sections={[{ title, data }]}` `renderItem` `renderSectionHeader` |
 | `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` `color`（`Switch` は `trackColor` `thumbColor`） |
-| `Slider` | `value` `min` `max` `step` `onChange(next)` `onSlidingComplete` `inverted` |
+| `Slider` | `value` `min` `max` `step`（数値以外は `values={["S", "M", "L"]}`） `onChange(next)` `onSlidingComplete` `inverted` |
 | `Progress` / `Spinner` | `value` `max` `indeterminate` `color` / `aria-label` `size` `animating` |
 | `Select` | `options={[{ value, label, disabled }]}` `value` `onChange(next)` `placeholder` `onOpen` `onClose` `itemStyle` |
 | `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
