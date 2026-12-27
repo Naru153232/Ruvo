@@ -88,6 +88,8 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		.map(|value| style.paint.z_index = value),
 		"-ruvo-top-layer" => keyword(value, &[("none", false), ("auto", true)])
 			.map(|value| style.paint.top_layer = value),
+		"-ruvo-backdrop" => keyword(value, &[("none", false), ("auto", true)])
+			.map(|value| style.paint.page_fill = value),
 		"object-fit" => keyword(value, OBJECT_FIT).map(|value| style.paint.object_fit = value),
 		"tint-color" => match value {
 			[token] if token.is("none") => Some(None),

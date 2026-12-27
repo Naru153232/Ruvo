@@ -762,20 +762,24 @@ textarea:focus {
 
 @keyframes ruvo-screen-push {
 	from {
-		opacity: 0;
-		transform: translateX(30%);
+		transform: translateX(100%);
 	}
 }
 
 /*
  * `Screen` の `animation`。前半は現れるとき、`ruvo-leaving` は戻って消えるとき。
- * 画面の背景は透明なことがあるので、消えるときは薄くもする。
+ * 移り変わる間は `ruvo-transition` の画面を重ね、下の画面が透けないように塗る。
  */
-.ruvo-screen.ruvo-leaving {
+.ruvo-screen.ruvo-transition {
 	position: absolute;
 	top: 0;
 	left: 0;
 	background-color: var(--ruvo-screen-background, transparent);
+	-ruvo-backdrop: auto;
+}
+
+.ruvo-screen.ruvo-leaving,
+.ruvo-screen.ruvo-under {
 	pointer-events: none;
 }
 
@@ -845,21 +849,18 @@ textarea:focus {
 
 @keyframes ruvo-screen-push-out {
 	to {
-		opacity: 0;
-		transform: translateX(30%);
+		transform: translateX(100%);
 	}
 }
 
 @keyframes ruvo-screen-right-out {
 	to {
-		opacity: 0;
 		transform: translateX(100%);
 	}
 }
 
 @keyframes ruvo-screen-left-out {
 	to {
-		opacity: 0;
 		transform: translateX(-100%);
 	}
 }
@@ -872,14 +873,12 @@ textarea:focus {
 
 @keyframes ruvo-screen-top-out {
 	to {
-		opacity: 0;
 		transform: translateY(-100%);
 	}
 }
 
 @keyframes ruvo-screen-bottom-out {
 	to {
-		opacity: 0;
 		transform: translateY(100%);
 	}
 }

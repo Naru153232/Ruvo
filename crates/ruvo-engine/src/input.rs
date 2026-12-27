@@ -248,6 +248,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		(self.tree.back_targets.iter().rev().copied()).find(|id| input_available(&self.tree, *id))
 	}
 
+	/// OS の端のスワイプで戻れる画面を返す。SDK が指の動きを受ける画面は対象外。
+	pub fn swipe_target(&self) -> Option<NodeId> {
+		self.back_target()
+			.filter(|id| !self.tree.drag_backs.contains(id))
+	}
+
 	/// ポインターのイベントを処理し、要素の上なら `true` を返す。
 	pub(crate) fn pointer(&mut self, event: PointerEvent) -> bool {
 		let point = position(&event);

@@ -35,7 +35,7 @@ impl RootController {
 			host.deliver_images();
 			let active = self.ivars().lifecycle.get() == Lifecycle::Active;
 			let back = if active {
-				host.engine.back_target()
+				host.engine.swipe_target()
 			} else {
 				None
 			};

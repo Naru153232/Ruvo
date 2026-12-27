@@ -581,6 +581,8 @@ pub struct PaintStyle {
 	pub z_index: Option<i32>,
 	/// 祖先に関係なく、すべての要素の手前に出すか。SDK の重ねる部品だけが使う。
 	pub top_layer: bool,
+	/// 背景が透明なら、祖先の背景色(なければ白)で塗るか。SDK の画面の移り変わりだけが使う。
+	pub page_fill: bool,
 	pub ellipsis: bool,
 	/// `line-clamp` の行数と、切った行の末尾に「…」を付けるか。
 	pub line_clamp: Option<(u32, bool)>,
@@ -830,6 +832,7 @@ impl Default for PaintStyle {
 			hides_back: false,
 			z_index: None,
 			top_layer: false,
+			page_fill: false,
 			ellipsis: false,
 			line_clamp: None,
 			object_fit: ObjectFit::Fill,
