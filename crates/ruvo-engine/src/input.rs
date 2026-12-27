@@ -56,6 +56,8 @@ pub struct Input {
 	pub reveal_caret: bool,
 	/// キーボードの入力を受けている、OS の操作部品の要素。
 	pub typing_control: Option<NodeId>,
+	/// 最後にキーボードの入力を受け終えた、OS の操作部品の要素。次の Tab は、ここから進む。
+	pub left_control: Option<NodeId>,
 	/// ホストに伝えた、表示した文字の選択範囲。
 	pub reported_selection: Option<TextSelection>,
 	/// 指で文字を選んでいる入力欄。

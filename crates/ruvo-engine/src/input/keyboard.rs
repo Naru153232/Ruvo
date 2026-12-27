@@ -197,14 +197,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 次か前の要素へフォーカスを移す。移せる要素があったかを返す。
+	///
+	/// OS の操作部品から出た直後は、その部品から進む。部品の中の、隠れた要素には移らない。
 	fn move_focus(&mut self, backward: bool) -> bool {
+		let focus = self.tree.interaction.focus;
+		let left = (self.input.left_control).filter(|_| focus.is_none());
 		let mut order = Vec::new();
+		// 今いる要素より前にある、移れる要素の数。
+		let mut before = None;
 		// 重ねた部品があれば、その中だけを回る。
 		let start = crate::modal::top_modal(&self.tree).or(self.tree.root);
 		let mut stack: Vec<NodeId> = start.into_iter().collect();
 
 		while let Some(id) = stack.pop() {
 			let node = &self.tree.nodes[&id];
+
+			if Some(id) == focus.or(left) {
+				before = Some(order.len());
+			}
 
 			if node.style.layout.display == Display::None || node.is_disabled() {
 				continue;
@@ -217,15 +227,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			stack.extend(node.children.iter().rev());
 		}
 
-		if backward {
-			order.reverse();
-		}
+		// 端まで行ったら反対の端に戻る。
+		let next = if backward {
+			let at = before.and_then(|before: usize| before.checked_sub(1));
 
-		let focus = self.tree.interaction.focus;
-		let at = order.iter().position(|id| Some(*id) == focus);
-		let next = at.map_or(0, |at| at + 1);
-		// 端まで行ったら最初に戻る。
-		let Some(id) = order.get(next).or(order.first()).copied() else {
+			at.and_then(|at| order.get(at)).or(order.last())
+		} else {
+			let after = before.unwrap_or(0);
+			let is_here = |id: &&NodeId| {
+				Some(**id) == focus
+					|| left.is_some_and(|left| self.tree.path(**id).any(|id| id == left))
+			};
+			let here = order[after..].iter().take_while(is_here).count();
+
+			order.get(after + here).or(order.first())
+		};
+		let Some(id) = next.copied() else {
 			return false;
 		};
 

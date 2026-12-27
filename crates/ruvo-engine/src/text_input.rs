@@ -122,6 +122,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// Ruvo の要素に移ったら、OS の部品はもう見せ続けない。
 		if id.is_some() {
 			self.input.typing_control = None;
+			self.input.left_control = None;
 		}
 
 		self.mark_changed_state(old, id);

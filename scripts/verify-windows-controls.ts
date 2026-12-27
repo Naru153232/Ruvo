@@ -87,6 +87,9 @@ export default function App() {
 				<ComboBox value={choice} options={["one", "two"]} style={{ width: "160px" }}
 					onChange={(value) => { setChoice(value); say("combo " + value); }} />
 			</view>
+			<view style={{ position: "absolute", left: "400px", top: "140px" }}>
+				<input style={{ width: "160px", height: "30px" }} onFocus={() => say("next focus")} />
+			</view>
 		</view>
 	);
 }
@@ -261,6 +264,12 @@ try {
 	await expect("[input focus]");
 	xdotool("key", "End", "c");
 	await expect("[input ac]");
+
+	// OS の欄から Tab で出ると、最初の要素ではなく、次にある Ruvo の欄へ移る。
+	click(460, 93);
+	await expect("[input blur]");
+	xdotool("key", "Tab");
+	await expect("[next focus]");
 	capture("end");
 } finally {
 	writeFileSync(join(work, "dev.log"), log);

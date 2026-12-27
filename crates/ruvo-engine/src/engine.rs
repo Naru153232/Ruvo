@@ -1178,7 +1178,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 部品が別の部品へ入力先を渡すときは、終わりと始まりのどちらを先に呼んでもよい。
 	pub fn control_focus(&mut self, id: NodeId, focused: bool) {
 		if !focused {
-			self.input.typing_control.take_if(|typing| *typing == id);
+			let left = (self.input.typing_control).take_if(|typing| *typing == id);
+
+			self.input.left_control = left.or(self.input.left_control);
 			return;
 		}
 
@@ -1192,6 +1194,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					&& matches!(overlay.content, ruvo_platform::OverlayContent::Control(_))
 			}) {
 			self.input.typing_control = Some(id);
+			self.input.left_control = None;
 			self.input.reveal_focus = true;
 			self.dirty = true;
 		}
