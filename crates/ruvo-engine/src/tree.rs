@@ -3,12 +3,13 @@
 //! 要素は番号で引く。消えた要素の番号は見つからないだけなので、古い番号が残っていても安全。
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::hash::{BuildHasherDefault, Hasher};
 use std::rc::Rc;
 
 use ruvo_platform::{ImageId, NodeId, Point, Rect, Size, VectorImage};
 use serde_json::Value;
 
-use crate::css::selector::{Element, State};
+use crate::css::selector::{Element, OuterNames, State};
 use crate::css::sheet::{Declaration, parse_inline};
 use crate::css::style::{ContainerType, Display, Outer, RecentStyles, Style};
 use crate::css::token::has_container_unit;
@@ -169,7 +170,7 @@ pub enum Reach {
 
 #[derive(Default)]
 pub struct Tree {
-	pub nodes: HashMap<NodeId, Node>,
+	pub nodes: Nodes,
 	pub root: Option<NodeId>,
 	pub interaction: Interaction,
 	/// 戻る操作を受ける画面や重ねた部品。後に指定したものほど手前とみなす。
@@ -222,6 +223,66 @@ pub struct Tree {
 	pub depends_on_siblings: bool,
 	/// 値の同じ要素で共有する、最近計算したスタイル。
 	pub recent_styles: RecentStyles,
+	/// `@container` があるか。
+	pub has_containers: bool,
+	/// 祖先か兄弟の条件に使う名前。シートを読むまでは分からない。
+	pub outer: Option<OuterNames>,
+}
+
+/// 属性の変化が、本人と継承だけに影響するかを返す。分からないときは `false`。
+fn local_change(
+	outer: Option<&OuterNames>,
+	has_containers: bool,
+	classes: &[Rc<str>],
+	name: &str,
+	value: &str,
+) -> bool {
+	let Some(outer) = outer.filter(|_| !has_containers) else {
+		return false;
+	};
+	let used = |class: &str| outer.classes.contains(class);
+
+	match name {
+		"style" | "aria-hidden" | "ruvoBack" => !outer.attributes.contains(name),
+		"class" => {
+			let new: Vec<_> = value.split_whitespace().collect();
+
+			!outer.attributes.contains(name)
+				&& (classes.iter()).all(|old| new.contains(&&**old) || !used(old))
+				&& new
+					.iter()
+					.all(|new| classes.iter().any(|old| &**old == *new) || !used(new))
+		}
+		_ => false,
+	}
+}
+
+/// 要素の番号の一覧。照合のたびに引くので、標準より軽いハッシュを使う。
+pub type Nodes = HashMap<NodeId, Node, BuildHasherDefault<IdHasher>>;
+
+/// 番号1つを掛け算で散らすハッシュ。番号を決めるのはアプリ自身の JS なので、衝突攻撃は考えない。
+#[derive(Default)]
+pub struct IdHasher(u64);
+
+impl Hasher for IdHasher {
+	/// 散らした値を返す。
+	fn finish(&self) -> u64 {
+		self.0
+	}
+
+	/// 番号以外の値も受け付ける。
+	fn write(&mut self, bytes: &[u8]) {
+		for byte in bytes {
+			self.write_u64(u64::from(*byte));
+		}
+	}
+
+	/// 番号を混ぜる。上位の偏りを下位にも回すので、回転する。
+	fn write_u64(&mut self, value: u64) {
+		self.0 = (self.0 ^ value)
+			.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+			.rotate_left(26);
+	}
 }
 
 /// 照合に使う要素への参照。
@@ -422,6 +483,15 @@ impl Tree {
 
 		let is_multiline = (element.editor.as_ref()).is_some_and(|editor| editor.is_multiline());
 
+		// クラスを差し替える前に、他の要素に影響するかを調べる。
+		let local = local_change(
+			self.outer.as_ref(),
+			self.has_containers,
+			&element.classes,
+			name,
+			text,
+		);
+
 		match name {
 			"data-ruvo-modal" => {
 				self.modals.retain(|target| *target != id);
@@ -529,7 +599,12 @@ impl Tree {
 		}
 
 		self.touch_svg(id);
-		self.mark_restyle(id);
+
+		// 他の要素の条件に使わない変化は、自分から計算し直し、継承する値が変わった子へだけ進む。
+		match local {
+			true => self.restyle.push((id, Reach::Own)),
+			false => self.mark_restyle(id),
+		}
 
 		// 複数行の欄では、文字と行数で中身の高さが変わる。
 		if name == "src"

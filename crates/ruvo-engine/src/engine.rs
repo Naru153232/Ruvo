@@ -347,6 +347,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if changed {
 			self.tree.depends_on_siblings = self.styles.depends_on_siblings;
+			self.tree.has_containers = self.styles.has_containers;
+			self.tree.outer = Some(self.styles.outer_names());
 
 			match self.styles.changed_since(&before) {
 				Some(rules) => mark_matching(&mut self.tree, &rules),

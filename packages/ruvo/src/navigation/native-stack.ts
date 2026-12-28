@@ -232,32 +232,32 @@ function header(name: string, options: NativeStackOptions, canGoBack: boolean): 
 
 	if (!options.headerLeft && canGoBack && options.headerBackVisible !== false) {
 		left = jsx("button", {
-			class: "ruvo-stack-back",
+			class: "ruvo-native-stack-back",
 			"aria-label": options.headerBackTitle ?? message("stack.back"),
 			style: color,
 			onPress: () => router.back(),
 			children: [
-				jsx("text", { class: "ruvo-stack-chevron", "aria-hidden": true, children: "‹" }),
+				jsx("text", { class: "ruvo-native-stack-chevron", "aria-hidden": true, children: "‹" }),
 				options.headerBackTitle ? jsx("text", { children: options.headerBackTitle }) : null,
 			],
 		});
 	}
 
 	return jsx("view", {
-		class: "ruvo-stack-header",
+		class: "ruvo-native-stack-header",
 		style: options.headerStyle,
 		children: [
-			jsx("view", { class: "ruvo-stack-side", children: left }),
+			jsx("view", { class: "ruvo-native-stack-side", children: left }),
 			jsx("view", {
-				class: "ruvo-stack-center",
+				class: "ruvo-native-stack-center",
 				children: typeof title === "function" ? title() : jsx("text", {
-					class: "ruvo-stack-title",
+					class: "ruvo-native-stack-title",
 					role: "heading",
 					style: titleStyle(tint, options.headerTitleStyle),
 					children: title,
 				}),
 			}),
-			jsx("view", { class: "ruvo-stack-side ruvo-stack-right", children: options.headerRight?.() }),
+			jsx("view", { class: "ruvo-native-stack-side ruvo-native-stack-right", children: options.headerRight?.() }),
 		],
 	});
 }
@@ -288,12 +288,12 @@ function StackScreen(props: { name: string; route: Route }): VNode {
 	return jsx(ScreenContext.Provider, {
 		value,
 		children: jsx("view", {
-			class: "ruvo-stack",
+			class: "ruvo-native-stack",
 			children: [
 				options.headerShown === false
 					? null : header(props.name, options, props.route.canGoBack),
 				jsx("view", {
-					class: "ruvo-stack-content",
+					class: "ruvo-native-stack-content",
 					style: options.contentStyle,
 					children: body,
 				}),
