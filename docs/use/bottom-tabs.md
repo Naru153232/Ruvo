@@ -37,7 +37,7 @@ export default function App() {
 - `value` と `onChange` を BottomTabs に指定すると、Router を使わずに自分で切り替えられます。
 - `icon` と `selectedIcon` には `import` した画像を、`badge` には数か短い文字を指定します。
 - 下の余白(ホームバー)は自動で避けます。キーボードの表示中はバーを隠します。
-- `appearance="glass"` で、中身の上に浮かぶ半透明のバーにします。省略すると `"standard"` です。値を変えればその場で切り替わります。
+- `appearance="glass"` で、中身の上に浮かぶ半透明のバーにします。省略すると `"standard"` です。値を変えればその場で切り替わります。iOS で `appearance="standard"` と書くと、OS のタブバーではなく Ruvo が平らなバーを描きます。
 - Ruvo が描くバーの見た目は、アプリの CSS で `.ruvo-bottom-bar`、`.ruvo-bottom-tab`、`.ruvo-checked` を指定して変えられます。
 
 ## ガラスのバーと中身の重なり

@@ -176,6 +176,8 @@ private struct TabsView: View {
 			}
 		}
 		.tint(model.tint)
+		// 見出しの有無は、作り直さないと項目に反映されない。
+		.id(model.labels)
 	}
 }
 

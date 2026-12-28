@@ -54,7 +54,7 @@ export type BottomTabsProps = ElementProps["view"] & {
 	hidden?: boolean;
 	/** 下と左右の安全な領域の余白を入れるか。省略すると、ほかのタブの中に置いたときだけ入れない。 */
 	safeArea?: boolean;
-	/** `glass` は、中身の上に浮かぶ半透明のバーにする。省略すると `standard`。 */
+	/** `glass` は、中身の上に浮かぶ半透明のバーにする。`standard` は中身の下に置く平らなバー。 */
 	appearance?: "standard" | "glass";
 	/** `false` は、iOS でも OS のタブバーを使わず Ruvo が描く。CSS でバーの見た目を変えるときに使う。 */
 	native?: boolean;
@@ -177,7 +177,9 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		selected: item.value === selected,
 		press: () => press(item.value),
 	}));
-	const system = native && !renderTab && !renderBar && nativeAvailable("tabBar");
+	// OS のタブバーは iOS 26 以降いつもガラスになる。`standard` と書いたときは、平らなバーを Ruvo が描く。
+	const system = native && props.appearance !== "standard" && !renderTab && !renderBar
+		&& nativeAvailable("tabBar");
 	const inset = safeArea ?? !nested;
 	const names = [
 		"ruvo-bottom-tabs",

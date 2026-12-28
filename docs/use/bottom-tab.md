@@ -76,7 +76,7 @@ export default function App() {
 iOS では、`BottomTab` は OS のタブバー (SwiftUI の `TabView`) を使います。iOS 26 以降は Liquid Glass になります。書き方はほかの OS と同じです。
 
 - `<Bell />` のようなアイコンや SVG はそのまま OS のタブバーに出ます。色は OS が決めるので、形だけを使います。`systemIcon` (SF Symbols の名前) を書くと、そちらを優先します。SF Symbols は指定した名前の形のまま出るので、塗りの形にするときは `bell.fill` のように書きます。
-- `appearance="glass"` はバーを中身の上に重ね、`"standard"` は中身の下に場所を取ります。
+- `appearance="glass"` は OS のタブバーを中身の上に重ねます。`appearance="standard"` と書くと、中身の下に置く平らなバーを Ruvo が描きます。OS のタブバーは iOS 26 以降いつもガラスになるためです。省略すると OS のタブバーを中身の下に置きます。
 - バーの見た目をアプリの CSS で変えたいときは `native={false}` にして、Ruvo に描かせます。`renderTab` と `renderBar` を使うときも Ruvo が描きます。
 
 Android、Web、デスクトップでは Ruvo が描きます。
