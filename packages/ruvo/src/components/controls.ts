@@ -108,13 +108,13 @@ export type ProgressProps = ViewProps & NativeChoice & {
 export type SpinnerProps = Omit<ViewProps, "size"> & NativeChoice & {
 	/** `"small"` は 24px(省略時)、`"large"` は 36px。数値は px。 */
 	size?: "small" | "large" | number;
-	/** 回る線の色。省略すると、OS の標準の色か、周りの文字の色。 */
+	/** 回る線の色。省略すると青。 */
 	color?: string;
 	/** `false` で止める。 */
 	animating?: boolean;
 	/** 止めている間は隠す。省略すると `true`。場所は空けたままにする。 */
 	hidesWhenStopped?: boolean;
-} & Parts<"spokes">;
+} & Parts<"ring">;
 
 export type SkeletonProps = ViewProps & {
 	/** 横幅。数値は px。省略すると親の幅。 */
@@ -259,12 +259,13 @@ export const Progress: Component<ProgressProps> = (props) => {
 		: { "aria-valuemin": 0, "aria-valuemax": limit, "aria-valuenow": now };
 
 	if (variant === "circular") {
-		const circle = nativeControl(native, "ring", {
+		// 割合が分からない間の OS の部品は形が違うので、`native` を指定したときだけ使う。
+		const circle = nativeControl(indeterminate && native !== true ? false : native, "ring", {
 			value: indeterminate ? undefined : now / limit,
 			tint: color,
 			track: trackColor,
 		});
-		// 割合が分からない間は、Spinner と同じ棒を回す。
+		// 割合が分からない間は、Spinner と同じく4分の1の弧を回す。
 		const spins = indeterminate && !circle;
 
 		return view("ruvo-ring", {
@@ -276,9 +277,7 @@ export const Progress: Component<ProgressProps> = (props) => {
 			style: merge({ ...circle?.size }, style),
 			children: jsx("canvas", {
 				class: spins ? "ruvo-ring-canvas ruvo-ring-indeterminate" : "ruvo-ring-canvas",
-				commands: indeterminate
-					? spokes(36, color)
-					: circleRing(now / limit, color, trackColor),
+				commands: circleRing(indeterminate ? 0.25 : now / limit, color, trackColor),
 			}),
 		});
 	}
@@ -335,31 +334,16 @@ function circleRing(part: number, color = "#2563eb", track?: string): string {
 	return JSON.stringify(part > 0 ? [under, over] : [under]);
 }
 
-/** 中心から外へ向く12本の短い棒。上が最も濃く、反時計回りに薄くなるので、右へ回ると尾を引く。 */
-function spokes(length: number, color = "currentColor"): string {
+/** 灰色の輪の上に、青い4分の1の弧を描く。部品ごと回して使う。 */
+function spinnerRing(length: number, color = "#2563eb", track = "rgba(118, 118, 128, 0.24)"): string {
 	const middle = length / 2;
-	const lineWidth = Math.max(length / 11, 1.5);
-	const outer = Math.max(middle - lineWidth / 2, 0);
-	const inner = outer * 0.5;
+	const lineWidth = Math.max(length / 8, 2);
+	const radius = Math.max(middle - lineWidth / 2, 0);
 
-	return JSON.stringify(Array.from({ length: 12 }, (_, index) => {
-		const angle = (index / 12) * Math.PI * 2;
-		const at = (radius: number): string => {
-			const x = middle + Math.sin(angle) * radius;
-			const y = middle - Math.cos(angle) * radius;
-
-			return `${x.toFixed(2)} ${y.toFixed(2)}`;
-		};
-
-		return {
-			type: "path",
-			d: `M${at(inner)}L${at(outer)}`,
-			stroke: color,
-			lineWidth,
-			cap: "round",
-			opacity: index === 0 ? 1 : 0.2 + (index - 1) * 0.07,
-		};
-	}));
+	return JSON.stringify([
+		{ type: "circle", x: middle, y: middle, radius, stroke: track, lineWidth },
+		{ type: "path", d: arc(middle, radius, 0, 0.25), stroke: color, lineWidth, cap: "round" },
+	]);
 }
 
 /** 終わりの分からない処理中を示す。`aria-label` で内容を伝える。 */
@@ -369,8 +353,10 @@ export const Spinner: Component<SpinnerProps> = (props) => {
 	} = props;
 	const length = size === "small" ? 24 : size === "large" ? 36 : Math.max(size, 0);
 	const box: Record<string, string> = { width: `${length}px`, height: `${length}px` };
-	// 止めたまま見せるときは、OS の部品では形がそろわない。
-	const system = animating ? nativeControl(native, "spinner", { tint: color }) : undefined;
+	// OS の部品は形が違うので、`native` を指定したときだけ使う。止めたまま見せるときも使わない。
+	const system = animating && native === true
+		? nativeControl(native, "spinner", { tint: color })
+		: undefined;
 
 	if (!animating) {
 		box.animation = "none";
@@ -387,9 +373,9 @@ export const Spinner: Component<SpinnerProps> = (props) => {
 		...system?.props,
 		style: merge(box, style),
 		children: jsx("canvas", {
-			class: "ruvo-spinner-spokes",
+			class: "ruvo-spinner-ring",
 			style: { width: `${length}px`, height: `${length}px` },
-			commands: spokes(length, color),
+			commands: spinnerRing(length, color),
 		}),
 	});
 };
@@ -772,4 +758,4 @@ withParts(Slider, {
 	thumb: "ruvo-slider-thumb",
 }, true);
 withParts(Progress, { bar: "ruvo-progress-bar", ring: "ruvo-ring-canvas" }, true);
-withParts(Spinner, { spokes: "ruvo-spinner-spokes" }, true);
+withParts(Spinner, { ring: "ruvo-spinner-ring" }, true);

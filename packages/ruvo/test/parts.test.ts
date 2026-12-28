@@ -43,7 +43,7 @@ test("parts of an outer component do not reach a nested one of the same kind", (
 	assert.deepEqual(headers, ["ruvo-accordion-header outer", "ruvo-accordion-header"]);
 });
 
-test("an indeterminate circular Progress draws spokes", () => {
+test("an indeterminate circular Progress draws an arc on a ring", () => {
 	render(jsx(Progress, { variant: "circular", indeterminate: true }));
-	assert.equal(JSON.parse(String(all("ruvo-ring-canvas")[0]!.props.commands)).length, 12);
+	assert.equal(JSON.parse(String(all("ruvo-ring-canvas")[0]!.props.commands)).length, 2);
 });

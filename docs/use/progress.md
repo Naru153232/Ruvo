@@ -31,7 +31,7 @@ import { Progress, Spinner } from "ruvo";
 
 ### `color`
 
-棒(`Spinner` は回る12本の短い棒)の色。
+棒の色。`Spinner` は回る弧の色で、省略すると青。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
@@ -106,12 +106,12 @@ import { Progress, Spinner } from "ruvo";
 | 部品 | iOS | macOS | Android | Windows | Linux、Web |
 |---|---|---|---|---|---|
 | `Progress` | `UIProgressView` | `NSProgressIndicator` | `ProgressBar` | `msctls_progress32` | Ruvo が描く |
-| `Spinner` | `UIActivityIndicatorView` | `NSProgressIndicator` | Ruvo が描く | Ruvo が描く | Ruvo が描く |
+| `Spinner` | Ruvo が描く | Ruvo が描く | Ruvo が描く | Ruvo が描く | Ruvo が描く |
 
 色を指定して OS の部品がその色に対応しないときと、`native={false}` のときは、Ruvo が描きます。実機では未確認です。
 
 ## React Native との違い
 
-- `Spinner` は `ActivityIndicator` にあたります。OS の部品がない環境でも、同じ12本の棒を Ruvo が描きます。`variant="circular"` の `Progress` も、割合が分からない間は同じ棒を回します。
+- `Spinner` は `ActivityIndicator` にあたります。どの OS でも、灰色の輪の上を青い弧が回る形を Ruvo が描きます。`native={true}` を指定すると、iOS と macOS は OS の部品にします。`variant="circular"` の `Progress` も、割合が分からない間は同じ形で回ります。
 - `hidesWhenStopped` はすべての OS で効きます。
 - `Spinner` の `size` は大きさです。ほかの部品のような文字の大きさではありません。
