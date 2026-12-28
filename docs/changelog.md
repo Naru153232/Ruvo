@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- iOS の Ruvo が描く下タブで、通知のバッジを大きくし、上の線から離しました。画面では確認していません。
 - iOS の OS のタブバーで、`labels` を切り替えても見出しが消えないのを直しました。
 - iOS で `BottomTab` と `BottomTabs` に `appearance="standard"` と書くと、平らなバーを Ruvo が描くようにしました。これまでは `glass` と同じガラスの見た目でした。
 - React Native と同じ名前の [TouchableOpacity と TouchableHighlight](use/touchable.md) を追加しました。押している間の透明度を `activeOpacity`、背景色を `underlayColor` で指定できます。画面と実機では未確認です。
