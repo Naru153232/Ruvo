@@ -1,10 +1,9 @@
 //! `data-control` を持つ要素を、OS の操作部品にする。
 //!
-//! OS の部品は描画面より常に手前に出る。後から描いたものに隠れる部品、傾いた部品、アプリの CSS が
-//! 形を変えた部品は、要素の中身を Ruvo が描く。どちらになっても配置は変わらない。
+//! OS の部品は描画面より常に手前に出る。後から描いたものに隠れる部品と傾いた部品は、要素の中身を Ruvo が
+//! 描く。どちらになっても配置は変わらない。アプリの CSS では切り替えない。Ruvo の描画は `native={false}` で選ぶ。
 
-use std::collections::{BTreeSet, HashSet};
-use std::rc::Rc;
+use std::collections::BTreeSet;
 
 use ruvo_platform::{
 	Color, Command, Control, ControlKind, NodeId, Overlay, OverlayContent, Projection, Rect,
@@ -57,9 +56,7 @@ struct Placed {
 
 /// 描いている間に集めた部品。
 #[derive(Default)]
-pub struct Controls<'a> {
-	/// アプリの CSS が見た目を変えるクラス。
-	pub restyled: Option<&'a HashSet<Rc<str>>>,
+pub struct Controls {
 	/// 前に描いたときに隠れていた部品。Ruvo が描く。
 	pub covered: BTreeSet<NodeId>,
 	/// 効果を掛けている祖先の数。
@@ -67,42 +64,13 @@ pub struct Controls<'a> {
 	placed: Vec<Placed>,
 }
 
-impl<'a> Controls<'a> {
-	/// アプリの CSS が変えるクラスと、前に隠れていた部品から作る。
-	pub fn new(restyled: &'a HashSet<Rc<str>>, covered: BTreeSet<NodeId>) -> Self {
+impl Controls {
+	/// 前に隠れていた部品から作る。
+	pub fn new(covered: BTreeSet<NodeId>) -> Self {
 		Self {
-			restyled: Some(restyled),
 			covered,
 			..Self::default()
 		}
-	}
-}
-
-/// 部品の見た目を決めるクラス。
-fn parts(kind: ControlKind) -> &'static [&'static str] {
-	match kind {
-		ControlKind::Switch => &["ruvo-switch-mark", "ruvo-switch-knob"],
-		ControlKind::Checkbox => &["ruvo-checkbox-mark", "ruvo-checkbox-knob"],
-		ControlKind::Radio => &["ruvo-radio-mark", "ruvo-radio-knob"],
-		ControlKind::Slider => &["ruvo-slider-track", "ruvo-slider-fill", "ruvo-slider-thumb"],
-		ControlKind::Progress => &["ruvo-progress", "ruvo-progress-bar"],
-		ControlKind::Spinner => &["ruvo-spinner"],
-		ControlKind::Segments => &["ruvo-segments", "ruvo-segment", "ruvo-segments-thumb"],
-		ControlKind::Stepper => &["ruvo-stepper", "ruvo-stepper-button"],
-		ControlKind::Pages => &["ruvo-page-dots", "ruvo-page-dot"],
-		ControlKind::Wheel => &["ruvo-wheel", "ruvo-wheel-item"],
-		ControlKind::Date | ControlKind::Time | ControlKind::DateTime | ControlKind::Days => {
-			&["ruvo-calendar", "ruvo-calendar-day"]
-		}
-		ControlKind::Color => &["ruvo-color-well"],
-		ControlKind::Select => &["ruvo-select-trigger"],
-		ControlKind::Gauge => &["ruvo-gauge"],
-		ControlKind::Ring => &["ruvo-ring"],
-		ControlKind::Button => &["ruvo-system-button"],
-		ControlKind::Combo => &["ruvo-combo", "ruvo-combo-input"],
-		ControlKind::Search => &["ruvo-search", "ruvo-search-box", "ruvo-search-input"],
-		ControlKind::Rating => &["ruvo-rating", "ruvo-rating-star"],
-		ControlKind::Paste => &["ruvo-paste-button"],
 	}
 }
 
@@ -182,14 +150,6 @@ impl Painter<'_> {
 		let Some(control) = read(text, style, self.overlays.alpha()) else {
 			return false;
 		};
-		let is_restyled = self.controls.restyled.is_some_and(|classes| {
-			(parts(control.kind).iter()).any(|part| classes.contains(*part))
-		});
-
-		if is_restyled {
-			return false;
-		}
-
 		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
 		let overlay = self.overlays.len();
 		let shown = (self.overlays).add(id, OverlayContent::Control(control), rect, screen);
@@ -214,7 +174,7 @@ impl Painter<'_> {
 
 /// 後から描いたものに隠れる部品の表示を消し、その番号を返す。
 pub(super) fn hide_covered(
-	controls: &Controls<'_>,
+	controls: &Controls,
 	commands: &[Command],
 	overlays: &mut [Overlay],
 ) -> BTreeSet<NodeId> {

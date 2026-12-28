@@ -80,5 +80,5 @@ export default function App() {
 
 ## 動き
 
-- OS の部品があるホストではそれを重ね、なければ Ruvo が描きます。アプリの CSS が部品のクラスを変えた場合と、ほかの要素に隠れる間も Ruvo が描きます。
+- OS の部品があるホストではそれを重ね、なければ Ruvo が描きます。`native={false}` のときと、ほかの要素に隠れる間も Ruvo が描きます。CSS で見た目を作るときは `native={false}` を指定します。
 - OS の部品で円の形を見せるときは、`currentValueLabel` を円の下に出します。

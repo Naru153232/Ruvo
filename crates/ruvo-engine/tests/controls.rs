@@ -77,14 +77,19 @@ fn a_covered_control_is_drawn_by_the_engine() {
 	}
 }
 
-/// アプリの CSS が見た目を変えた部品と、傾けた部品は Ruvo が描く。薄くした部品は薄さを渡す。
+/// アプリの CSS で部品の色や形を指定しても、OS の部品のままにする。
 #[test]
-fn restyled_controls_are_drawn_by_the_engine() {
-	for css in [
-		".ruvo-switch-mark{background-color:red}",
-		"view{rotate:10deg}",
-		"view{filter:blur(2px)}",
-	] {
+fn app_css_keeps_the_os_control() {
+	let mut app = App::with_ops(SWITCH, ".ruvo-switch-mark{background-color:red}");
+
+	assert_eq!(fills(&mut app), 0);
+	assert!(first(&app).visible);
+}
+
+/// 傾けた部品は Ruvo が描く。薄くした部品は薄さを渡す。
+#[test]
+fn tilted_controls_are_drawn_by_the_engine() {
+	for css in ["view{rotate:10deg}", "view{filter:blur(2px)}"] {
 		let mut app = App::with_ops(SWITCH, css);
 
 		assert!(fills(&mut app) > 0, "{css}");
