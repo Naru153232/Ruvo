@@ -78,6 +78,27 @@ private func tabColor(_ text: String?) -> Color? {
 	)
 }
 
+/// 指定の SF Symbols を、ただの画像にする。
+///
+/// シンボルのままタブバーに渡すと、OS が塗りの形 (`.fill`) に置き換えることがあり、
+/// 切り替えのたびに塗りと線が変わる。描いた画像なら、指定した名前の形のまま出る。
+private func tabSymbol(_ name: String, label: String) -> UIImage? {
+	let size = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium, scale: .large)
+
+	guard let symbol = UIImage(systemName: name, withConfiguration: size) else {
+		return nil
+	}
+
+	let image = UIGraphicsImageRenderer(size: symbol.size)
+		.image { _ in symbol.draw(at: .zero) }
+		.withRenderingMode(.alwaysTemplate)
+
+	// 見出しを隠しても、読み上げで区別できるようにする。
+	image.accessibilityLabel = label
+
+	return image
+}
+
 /// TabView に見せる状態。
 @MainActor private final class TabModel: ObservableObject {
 	@Published var items: [TabItem] = []
@@ -105,7 +126,7 @@ private func tabColor(_ text: String?) -> Color? {
 		let chosen = item.value == selected
 
 		if let name = (chosen ? item.selectedIcon : nil) ?? item.icon {
-			return UIImage(systemName: name)
+			return tabSymbol(name, label: item.label)
 		}
 
 		let slot = index * 2 + (chosen ? 1 : 0)
