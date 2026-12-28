@@ -1937,6 +1937,15 @@ textarea:focus {
 	background-color: transparent;
 }
 
+/* 入力の枠は欄全体に出し、中の入力欄には重ねて出さない。 */
+.ruvo-search-input:focus {
+	outline: none;
+}
+
+.ruvo-search-box:focus-within {
+	outline: 2px solid #3b82f6;
+}
+
 .ruvo-search-cancel {
 	padding: 0 4px;
 	border: none;
