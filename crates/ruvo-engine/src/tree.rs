@@ -190,6 +190,8 @@ pub struct Tree {
 	pub recolor: BTreeSet<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
 	pub out_of_flow: BTreeSet<NodeId>,
+	/// `position: sticky` の要素と、ずらした位置を戻していない要素。
+	pub sticky: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
 	pub moving: BTreeSet<NodeId>,
 	/// 今回の更新で `display: none` でなくなったか、新しく加わった要素。新しく加わったものは
@@ -600,6 +602,7 @@ impl Tree {
 			self.modals.retain(|target| *target != id);
 
 			self.out_of_flow.remove(&id);
+			self.sticky.remove(&id);
 			self.moving.remove(&id);
 			self.revealed.remove(&id);
 			self.recolor.remove(&id);

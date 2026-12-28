@@ -30,11 +30,20 @@ impl Stuck {
 
 /// すべての要素の位置を、今のスクロールに合わせる。
 pub fn apply(tree: &mut Tree) {
-	let Some(root) = tree.root else {
+	// 固定する要素がなければ、全体を調べない。配置の更新と当たり判定のたびに呼ばれる。
+	let Some(root) = tree.root.filter(|_| !tree.sticky.is_empty()) else {
 		return;
 	};
 
 	visit(tree, root, root, Point::default());
+
+	let nodes = &tree.nodes;
+
+	tree.sticky.retain(|id| {
+		nodes.get(id).is_some_and(|node| {
+			node.style.layout.position == Position::Sticky || node.layout.stuck.is_some()
+		})
+	});
 }
 
 /// `id` と子孫を調べる。`origin` は、スクロールする祖先 `scroller` から見た親の位置。
@@ -63,9 +72,10 @@ fn visit(tree: &mut Tree, id: NodeId, scroller: NodeId, origin: Point) {
 			},
 		),
 	};
-	let children = node.children.clone();
+	// 調べる間に子の並びは変わらないので、番号で引いて、並びを複製しない。
+	for index in 0..node.children.len() {
+		let child = tree.nodes[&id].children[index];
 
-	for child in children {
 		visit(tree, child, scroller, origin);
 	}
 }
