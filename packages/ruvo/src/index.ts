@@ -6,6 +6,8 @@ export { OS, Platform } from "ruvo/environment";
 export type { PlatformChoices, PlatformName } from "ruvo/environment";
 export { animate, spring } from "ruvo/animation";
 export type { AnimationHandle, AnimationOptions, Easing, SpringOptions } from "ruvo/animation";
+export { Animated } from "ruvo/animated";
+export type { AnimatedProps, AnimationEffect, AnimationName } from "ruvo/animated";
 export {
 	Column,
 	Container,

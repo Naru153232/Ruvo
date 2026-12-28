@@ -27,6 +27,7 @@
 			"default": "./src/clock-app.d.ts"
 		},
 		"./animation": "./src/components/animation.ts",
+		"./animated": "./src/components/animated.ts",
 		"./section-list": "./src/components/section-list.ts",
 		"./markdown": "./src/markdown/markdown.ts",
 		"./markdown-parser": "./src/markdown/markdown-parser.ts",

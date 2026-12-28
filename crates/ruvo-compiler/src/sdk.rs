@@ -723,6 +723,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/refresh.ts"),
 	),
 	(
+		"ruvo/animated",
+		"animated.ts",
+		include_str!("../../../packages/ruvo/src/components/animated.ts"),
+	),
+	(
 		"ruvo/overlay",
 		"overlay.ts",
 		include_str!("../../../packages/ruvo/src/components/overlay.ts"),
@@ -962,6 +967,7 @@ fn implementation(
 		("ruvo", "PageControl" | "SegmentedControl" | "Stepper") => Some("ruvo/choice-controls"),
 		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
 		("ruvo", "SplashView") => Some("ruvo/splash"),
+		("ruvo", "Animated") => Some("ruvo/animated"),
 		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),
 		("ruvo", "DateTimePicker" | "MultiDatePicker") => Some("ruvo/date-time-picker"),
 		("ruvo", "WheelPicker") => Some("ruvo/wheel-picker"),
