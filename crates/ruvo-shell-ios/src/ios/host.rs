@@ -93,9 +93,20 @@ impl Host {
 		})
 	}
 
+	/// 開発サーバーから届いた診断を預かる。`None` なら消す。
+	#[cfg(feature = "development")]
+	pub fn diagnose(&mut self, message: Option<String>) {
+		self.requests.borrow_mut().update = Some(message.map_or(Ok(()), Err));
+	}
+
 	/// 初回起動で画面が操作可能になるまで、通知センターへの設定照会を保留する。
 	/// 照会は元の待ち行列に残すので、前面に出る前の中止にも同じ番号を使える。
 	pub fn take_requests(&mut self, active: bool) -> Requests {
+		// エラーは OS の警告で出す。借用は Engine を呼ぶ前に終える。
+		let update = self.requests.borrow_mut().update.take();
+		let update = self.engine.present_diagnostic(update);
+		self.requests.borrow_mut().update = update;
+
 		#[cfg(feature = "notifications")]
 		if !active {
 			let mut ready = self.requests.take();

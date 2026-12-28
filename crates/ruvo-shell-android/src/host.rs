@@ -255,8 +255,7 @@ impl Host {
 	pub fn receive(&mut self, json: &str) {
 		match ServerMessage::from_json(json) {
 			Ok(ServerMessage::Diagnostic { message }) => {
-				self.requests.borrow_mut().update = None;
-				self.set_status(message);
+				self.requests.borrow_mut().update = Some(message.map_or(Ok(()), Err));
 			}
 			Ok(ServerMessage::Update(update)) => {
 				self.set_status(None);
@@ -787,6 +786,10 @@ impl Host {
 	/// ここまでの処理で、Java 側に頼むことになったものを取り出す。
 	pub fn take_output(&mut self) -> Output {
 		self.load_images();
+		// エラーは OS の警告で出す。借用は Engine を呼ぶ前に終える。
+		let update = self.requests.borrow_mut().update.take();
+		let update = self.engine.present_diagnostic(update);
+		self.requests.borrow_mut().update = update;
 		let mut requests = self.requests.take();
 
 		if let Some(result) = requests.update {

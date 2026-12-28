@@ -102,6 +102,11 @@ impl Host {
 
 		while self.finish_images() || self.finish_native() {}
 
+		// エラーを OS の警告で出せる端末(Windows)では、ここで警告にする。
+		let update = self.requests.borrow_mut().update.take();
+		let update = self.engine.present_diagnostic(update);
+		self.requests.borrow_mut().update = update;
+
 		(result, self.requests.take())
 	}
 

@@ -67,6 +67,8 @@ pub struct Engine<P, J, T> {
 	pub(crate) overlays: Vec<ruvo_platform::Overlay>,
 	/// ほかのものに隠れているので、Ruvo が描いている操作部品。
 	covered: std::collections::BTreeSet<NodeId>,
+	/// 開発時のエラーの警告で最後に出した内容。
+	pub(crate) diagnostic: Option<String>,
 	/// 操作部品が動いたので、値が同じでもホストに渡し直すか。
 	controls_moved: bool,
 	/// OS のガラスより手前に描く命令。ガラスがなければ空。
@@ -192,6 +194,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scene: Scene::default(),
 			overlays: Vec::new(),
 			covered: Default::default(),
+			diagnostic: None,
 			controls_moved: false,
 			top: Scene::default(),
 			front: None,
