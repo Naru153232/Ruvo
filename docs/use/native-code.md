@@ -13,13 +13,24 @@
 
 ## 例
 
+ファイル名と同じ名前を import して、`クラス名.関数名()` で呼びます。
+
 ```ts
 // src/App.tsx から
-import { hello, onEvent } from "./native/Greeter";
+import { Greeter } from "./native/Greeter";
 
-const text = await hello("Ruvo");
-const stop = onEvent<number>("tick", (count) => console.log(count));
+const text = await Greeter.hello("Ruvo");
+const stop = Greeter.onEvent<number>("tick", (count) => console.log(count));
 ```
+
+`import { hello } from "./native/Greeter"` のように、関数を一つずつ import することもできます。
+
+## 名前が重なるとき
+
+- 呼び出しはファイル名と関数名の組で届くので、`Greeter.hello` と `Printer.hello` は別の関数です。
+- ファイル名はアプリ全体で一つにしてください。別のフォルダーでも同じ名前はエラーになります。
+- 関数にファイル名と同じ名前は付けられません。
+- C++ の構造体と列挙型は、別のファイルでも同じ名前を使えません (エラーになります)。
 
 ```swift
 // src/native/Greeter.swift
