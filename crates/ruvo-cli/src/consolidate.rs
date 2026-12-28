@@ -1,8 +1,9 @@
 //! PATH に複数ある `ruvo` を、新しく入れたもの1つにまとめる。
 //!
 //! 主な機能
-//! - cargo、npm、bun、pnpm、yarn で入れたものを見分け、版が一番新しいもの（同じ版なら
-//!   後から入れたもの）を残し、ほかは入れた道具で削除する
+//! - cargo、npm、bun、pnpm、yarn で入れたものを見分け、一番後に入れたもの（同じ時刻なら
+//!   版が新しいもの）を残し、ほかは入れた道具で削除する。ソースから入れ直した版が公開版より
+//!   古くても、入れたものが残る
 //! - 動いているものを削除したときは、残したもので同じコマンドを実行し直す
 //! - 入れ方が分からないものと、プロジェクトの依存にあるものは削除しない
 
@@ -217,8 +218,8 @@ fn other(entry: &Path) -> Command {
 	command
 }
 
-/// 版と入れた時刻。起動できないものは `None` にして、残す側にも削除する側にもしない。
-fn version_of(entry: &Path) -> Option<(Version, SystemTime)> {
+/// 入れた時刻と版。起動できないものは `None` にして、残す側にも削除する側にもしない。
+fn version_of(entry: &Path) -> Option<(SystemTime, Version)> {
 	let output = other(entry)
 		.arg("version")
 		.env("RUVO_NO_UPDATE", "1")
@@ -226,13 +227,15 @@ fn version_of(entry: &Path) -> Option<(Version, SystemTime)> {
 		.ok()
 		.filter(|output| output.status.success())?;
 	let version = parse_version(&String::from_utf8_lossy(&output.stdout))?;
-	// npm の中身の時刻は固定なので、PATH に置いた名前（リンク）の時刻を使う。
-	let installed = entry
-		.symlink_metadata()
-		.and_then(|metadata| metadata.modified())
+	// npm の中身の時刻は固定で、入れ直しでリンクが残る道具もあるので、PATH に置いた名前と
+	// 実体の新しい方を使う。
+	let installed = [entry.symlink_metadata(), entry.metadata()]
+		.into_iter()
+		.filter_map(|metadata| metadata.and_then(|metadata| metadata.modified()).ok())
+		.max()
 		.unwrap_or(SystemTime::UNIX_EPOCH);
 
-	Some((version, installed))
+	Some((installed, version))
 }
 
 fn text(version: Version) -> String {
@@ -314,7 +317,7 @@ pub fn run(upgraded: bool) {
 	let mut replaced = false;
 	let mut removed = false;
 
-	for &((version, _), entry, managed) in &installs {
+	for &((_, version), entry, managed) in &installs {
 		if entry == kept_entry {
 			continue;
 		}
@@ -339,7 +342,7 @@ pub fn run(upgraded: bool) {
 				"Removed ruvo {} at {}. Using ruvo {} at {}",
 				text(version),
 				entry.display(),
-				text(kept.0),
+				text(kept.1),
 				kept_entry.display()
 			);
 		} else {
