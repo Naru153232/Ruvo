@@ -572,6 +572,8 @@ impl CpuRenderer {
 		}
 
 		if let Some(outline) = outline {
+			// `paste` と同じく、画素の座標で切り抜く。変形は `paste` が戻す。
+			self.context.set_transform(Affine::IDENTITY);
 			self.context
 				.push_clip_path(&(transform * vector_path(outline)));
 		}
