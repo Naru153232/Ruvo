@@ -14,7 +14,7 @@ import styles from "./App.module.css";
 
 <Switch checked={true} styles={{ mark: { width: 60 }, knob: { borderRadius: 6 } }} />;
 
-<Spinner styles={{ spokes: { opacity: 0.6 } }} />;
+<Spinner styles={{ ring: { opacity: 0.6 } }} />;
 ```
 
 全部の場所で同じ見た目にするときは、かっこ内のクラス名を CSS に書きます。
@@ -28,7 +28,7 @@ import styles from "./App.module.css";
 
 - `classNames` と `styles` を指定した部品は、OS の部品ではなく Ruvo が描きます。OS の部品の中には指定が届かないためです。CSS のクラス名だけで変えるときは、部品に `native={false}` を指定します。
 - 部品の外側は、これまでどおり `className` と `style` で変えます。
-- `Spinner` の棒、`Rating` の星のように線で描く部分の色は、部品の `color` で変えます。
+- `Spinner` の輪、`Rating` の星のように線で描く部分の色は、部品の `color` で変えます。
 - 指定はその部品の中だけに効きます。同じ部品を入れ子にしても、外側の指定は内側に届きません。
 
 ## 部分の一覧
@@ -75,7 +75,7 @@ import styles from "./App.module.css";
 | `Select` | `trigger` (`ruvo-select-trigger`)、`overlay` (`ruvo-menu-overlay`)、`list` (`ruvo-select-list`)、`option` (`ruvo-select-option`) |
 | `Sheet` | `overlay` (`ruvo-sheet-overlay`)、`panel` (`ruvo-sheet-panel`) |
 | `Slider` | `track` (`ruvo-slider-track`)、`fill` (`ruvo-slider-fill`)、`thumb` (`ruvo-slider-thumb`) |
-| `Spinner` | `spokes` (`ruvo-spinner-spokes`) |
+| `Spinner` | `ring` (`ruvo-spinner-ring`) |
 | `SplashView` | `icon` (`ruvo-splash-icon`)、`name` (`ruvo-splash-name`) |
 | `SplitView` | `pane` (`ruvo-split-pane`)、`handle` (`ruvo-split-handle`)、`line` (`ruvo-split-line`)、`bar` (`ruvo-split-bar`)、`back` (`ruvo-split-back`) |
 | `Stepper` | `button` (`ruvo-stepper-button`)、`line` (`ruvo-stepper-line`) |

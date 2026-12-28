@@ -514,8 +514,7 @@ textarea:focus {
 	flex-shrink: 0;
 	width: 24px;
 	height: 24px;
-	/* 棒1本分ずつ回す。 */
-	animation: ruvo-spin 1s steps(12) infinite;
+	animation: ruvo-spin 0.9s linear infinite;
 }
 
 /* 回転は OS の部品がする。 */
@@ -523,7 +522,7 @@ textarea:focus {
 	animation: none;
 }
 
-.ruvo-spinner-spokes {
+.ruvo-spinner-ring {
 	width: 100%;
 	height: 100%;
 }
@@ -3060,7 +3059,7 @@ textarea:focus {
 }
 
 .ruvo-ring-indeterminate {
-	animation: ruvo-spin 1s steps(12) infinite;
+	animation: ruvo-spin 0.9s linear infinite;
 }
 
 /* SDK の部品(rating.ts)が付けるクラス。 */

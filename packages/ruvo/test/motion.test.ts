@@ -54,10 +54,11 @@ test("A dropdown ContextMenu opens by a press", async () => {
 	assert.match(classOf(), /ruvo-menu-anchor/);
 });
 
-test("Spinner draws twelve bars", () => {
+test("Spinner draws a gray ring and a blue arc", () => {
 	render(jsx(Spinner, {}));
 
 	const commands = JSON.parse(String(host.root!.children[0].props.commands));
 
-	assert.equal(commands.length, 12);
+	assert.deepEqual(commands.map((command: { type: string }) => command.type), ["circle", "path"]);
+	assert.equal(commands[1].stroke, "#2563eb");
 });

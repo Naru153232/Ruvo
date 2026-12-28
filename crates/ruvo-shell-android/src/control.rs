@@ -15,7 +15,7 @@ const MEASURED: [(ControlKind, &[&str]); 5] = [
 	(ControlKind::Progress, &["tint", "track", "indeterminate"]),
 ];
 
-/// 大きさを測らずに決められる部品。Android の Spinner は輪の形なので入れず、Ruvo が棒を描く。
+/// 大きさを測らずに決められる部品。Android の Spinner は形が違うので入れず、Ruvo が描く。
 ///
 /// 種類、見せ方、幅、高さ、変えられる色の順。0 はアプリの指定に合わせる。
 ///
