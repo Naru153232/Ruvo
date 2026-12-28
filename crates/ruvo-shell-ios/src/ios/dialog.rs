@@ -18,7 +18,7 @@ use objc2_ui_kit::{
 	UIContextMenuInteractionAnimating, UIDatePicker, UIDatePickerMode, UIDatePickerStyle, UIMenu,
 	UIMenuElement, UIMenuElementAttributes, UIMenuElementState, UIModalPresentationStyle,
 	UINavigationController, UIPopoverArrowDirection, UISheetPresentationControllerDetent,
-	UITextField, UIViewAutoresizing, UIViewController,
+	UITextField, UITraitEnvironment, UIUserInterfaceIdiom, UIViewAutoresizing, UIViewController,
 };
 use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogSupport};
 
@@ -196,7 +196,14 @@ impl RootController {
 		}
 
 		// iPad では吹き出しになり、出す場所がなければ OS がアプリを終了させる。
-		if let Some(popover) = alert.popoverPresentationController() {
+		// iOS 26 は iPhone でも場所を指定できるが、指定すると細い吹き出しになり、
+		// やめるボタンと下からの動きがなくなるので、iPad だけで指定する。
+		// SAFETY: メインスレッドで画面の特性を読むだけである。
+		let is_pad =
+			unsafe { self.traitCollection().userInterfaceIdiom() } == UIUserInterfaceIdiom::Pad;
+		let popover = alert.popoverPresentationController().filter(|_| is_pad);
+
+		if let Some(popover) = popover {
 			let view = self.text_view();
 			let size = view.bounds().size;
 			let at = request.at.map_or(
