@@ -30,6 +30,19 @@ pub enum Basic {
 	Pages(Retained<UIPageControl>),
 }
 
+/// スイッチが実際に描く大きさを返す。
+///
+/// iOS 26 は `intrinsicContentSize` が実際の幅より小さく、その幅の枠に置くと右端が切れる。
+fn switch_size(view: &UIView) -> CGSize {
+	let natural = view.intrinsicContentSize();
+	let drawn = view.bounds().size;
+
+	CGSize::new(
+		natural.width.max(drawn.width),
+		natural.height.max(drawn.height),
+	)
+}
+
 /// 種類と標準の大きさを返す。
 pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 	let height = |view: &UIView| view.intrinsicContentSize().height as f32;
@@ -41,7 +54,7 @@ pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 		options,
 	};
 	// iOS の版で大きさが違うので、実物に尋ねる。
-	let switch = UISwitch::new(mtm).intrinsicContentSize();
+	let switch = switch_size(&UISwitch::new(mtm));
 	let stepper = UIStepper::new(mtm).intrinsicContentSize();
 
 	vec![
@@ -261,7 +274,8 @@ impl Part for Basic {
 		let natural = self.view().intrinsicContentSize();
 
 		match self {
-			Self::Switch(_) | Self::Stepper(_) => natural,
+			Self::Switch(view) => switch_size(view),
+			Self::Stepper(_) => natural,
 			Self::Progress(_) => CGSize::new(frame.width, natural.height),
 			Self::Spinner(view) => {
 				let side = frame.width.min(frame.height);
