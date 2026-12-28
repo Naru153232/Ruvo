@@ -352,6 +352,30 @@ type Drag = { key: number; dx: number; phase: "drag" | "done" | "cancel" };
 /** 指を離した後に、残りの距離を動かす時間(ミリ秒)。 */
 const SETTLE = 200;
 
+/**
+ * OS の画面の移り変わりに任せられるなら、その種類を返す。iOS の標準の動きを指定していて、
+ * Router が画面の幅と下端まで占めるときだけ任せる。OS は画面全体を動かすため。
+ */
+function systemMove(
+	item: Entry, route: Match, props: RouterProps, back: boolean,
+	area: { width: number; height: number },
+): string | undefined {
+	const { name, duration } = motionOf(route, props);
+	const view = getViewport();
+
+	// 画面の上の余白 (安全領域) の分は、狭くても画面全体とみなす。
+	if (Platform.os !== "ios" || duration !== undefined || area.width < view.width - 1
+		|| area.height < view.height - 100 || (name !== "default" && name !== "slide_from_right")) {
+		return undefined;
+	}
+
+	if (item.modal) {
+		return `${back ? "dismiss" : "present"}:${item.key}`;
+	}
+
+	return `${back ? "pop" : "push"}:${item.key}`;
+}
+
 /** 戻る操作を始められる、端からの幅(px)。 */
 const EDGE = 24;
 
@@ -400,6 +424,7 @@ function content(
 function screen(
 	item: Entry, route: Match, visible: boolean, canGoBack: boolean, props: RouterProps,
 	child: VNode, motion: string, role: Role = "", drag: Drag | null = null, width = 0, sign = 1,
+	system?: string,
 ): VNode {
 	const { name, duration } = motionOf(route, props);
 	const custom = name !== "default" && name !== "none" && !PRESETS.has(name);
@@ -420,6 +445,8 @@ function screen(
 		"aria-hidden": visible ? undefined : true,
 		// 戻れる画面だけをホストに知らせる。操作中の遷移は画面のノード番号で区別する。
 		ruvoBack: visible && canGoBack ? back : undefined,
+		// ホストが OS のアニメーションで動かす。値が変わったときに一度だけ動く。
+		ruvoTransition: visible ? system : undefined,
 		style: {
 			display: shown ? "flex" : "none",
 			width: "100%",
@@ -529,6 +556,9 @@ export function Router(props: RouterProps): VNode {
 	const moving = useRef<{ kind: "push" | "pop"; entry: Entry } | null>(null);
 	const drag = useRef<Drag | null>(null);
 	const width = useRef(0);
+	const height = useRef(0);
+	// OS に任せた直近の移り変わり。
+	const system = useRef<string | undefined>(undefined);
 	const [, setFrame] = useState(0);
 	/** 表示の状態を ref で変えたので、描き直す。 */
 	const redraw = (): void => setFrame((count) => count + 1);
@@ -546,8 +576,22 @@ export function Router(props: RouterProps): VNode {
 			&& stacked[stacked.length - 2]?.key === before.key;
 
 		moving.current = null;
+		system.current = undefined;
 
-		if (isBack && route && !swiped && exitTime(before, route, props) > 0) {
+		// OS の移り変わりは、タブを Router が持たないときだけ使う。外のタブバーまで動かさない。
+		if (current.tabs.length === 1 && tab.current === current.selected) {
+			const area = { width: width.current, height: height.current };
+
+			if (isPush) {
+				system.current = systemMove(shown, required(routes, shown.path), props, false, area);
+			} else if (isBack && route && !swiped) {
+				system.current = systemMove(before, route, props, true, area);
+			}
+		}
+
+		if (system.current) {
+			motions.set(shown.key, "");
+		} else if (isBack && route && !swiped && exitTime(before, route, props) > 0) {
 			moving.current = { kind: "pop", entry: before };
 		} else if (isPush && exitTime(shown, required(routes, shown.path), props) > 0) {
 			moving.current = { kind: "push", entry: before };
@@ -699,7 +743,7 @@ export function Router(props: RouterProps): VNode {
 		return screen(
 			item, route, item === shown, tab.stack.length > 1, props,
 			content(contents, item.key, route, item === shown, index), motion, role,
-			dragging, width.current, sign,
+			dragging, width.current, sign, system.current,
 		);
 	}));
 
@@ -718,8 +762,9 @@ export function Router(props: RouterProps): VNode {
 	return jsx("view", {
 		className: props.className ?? "ruvo-router",
 		...(swipeable ? responder.panHandlers : {}),
-		onLayout: (event: { nativeEvent: { layout: { width: number } } }) => {
+		onLayout: (event: { nativeEvent: { layout: { width: number; height: number } } }) => {
 			width.current = event.nativeEvent.layout.width;
+			height.current = event.nativeEvent.layout.height;
 		},
 		style: {
 			width: "100%",

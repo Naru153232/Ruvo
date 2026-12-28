@@ -177,6 +177,8 @@ pub struct Tree {
 	pub back_targets: Vec<NodeId>,
 	/// そのうち、SDK が指の動きで戻すので、OS の端のスワイプを使わない画面。
 	pub drag_backs: Vec<NodeId>,
+	/// SDK が OS に任せた画面の移り変わり。ホストが次の表示で受け取る。
+	pub transition: Option<String>,
 	/// フォーカスと読み上げを中に閉じ込める、重ねた部品。
 	pub modals: Vec<NodeId>,
 	/// フォーカスした要素が消えたときに、代わりを探す範囲。次の確認で使う。
@@ -243,7 +245,7 @@ fn local_change(
 	let used = |class: &str| outer.classes.contains(class);
 
 	match name {
-		"style" | "aria-hidden" | "ruvoBack" => !outer.attributes.contains(name),
+		"style" | "aria-hidden" | "ruvoBack" | "ruvoTransition" => !outer.attributes.contains(name),
 		"class" => {
 			let new: Vec<_> = value.split_whitespace().collect();
 
@@ -510,6 +512,11 @@ impl Tree {
 					self.back_targets.push(id);
 				} else if value.as_bool() == Some(true) {
 					self.back_targets.push(id);
+				}
+			}
+			"ruvoTransition" => {
+				if let Some(kind) = value.as_str() {
+					self.transition = Some(kind.to_owned());
 				}
 			}
 			// 図形の `style` は塗りと線の指定なので、文書を作るときに読む。
