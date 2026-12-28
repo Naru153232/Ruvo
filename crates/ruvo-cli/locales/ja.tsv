@@ -573,6 +573,9 @@ Could not download everything. The first build needs a network connection	すべ
 Update the ruvo CLI itself to the latest version	ruvo の CLI 本体を最新の版にする
 Another ruvo comes first on PATH, so the version you run does not change	PATH で別の ruvo が先に見つかるため、実行される版は変わりません
 Remove the ones you do not use, then open a new terminal	使わないものを削除して、端末を開き直してください
+Removed ruvo {} at {}. Using ruvo {} at {}	古い ruvo {} ({}) を削除しました。ruvo {} ({}) を使います
+Could not remove the old ruvo at {}. Run: {}	古い ruvo ({}) を削除できませんでした。実行してください: {}
+If the old version still runs, open a new terminal	古い版がまだ実行される場合は、端末を開き直してください
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	入れたときの方法で更新してください: @ruvodev/cli@latest を npm install -g、bun add -g、pnpm add -g、yarn global add のいずれかで入れます
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	この ruvo をビルドしたソースがありません。cargo uninstall ruvo-cli の後に npm install -g @ruvodev/cli を実行してください
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{} で git pull の後に cargo install --locked --path crates/ruvo-cli を実行してください
