@@ -19,7 +19,7 @@ use objc2_foundation::{
 	NSRange, NSString, NSUndoManager,
 };
 use objc2_ui_kit::{
-	NSWritingDirection, UIKeyInput, UIKeyboardType, UILabel, UIReturnKeyType,
+	NSWritingDirection, UIGestureRecognizer, UIKeyInput, UIKeyboardType, UILabel, UIReturnKeyType,
 	UITextAutocapitalizationType, UITextAutocorrectionType, UITextInput, UITextInputDelegate,
 	UITextInputStringTokenizer, UITextInputTokenizer, UITextInputTraits, UITextLayoutDirection,
 	UITextPosition, UITextRange, UITextSelectionRect, UITextStorageDirection, UIView,
@@ -70,6 +70,17 @@ define_class!(
 			self.can_edit(action).unwrap_or_else(|| {
 				// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
 				unsafe { msg_send![super(self), canPerformAction: action, withSender: sender] }
+			})
+		}
+
+		/// 開いたシートを引く操作が、中身のスクロールを取り上げないようにする。
+		#[unsafe(method(gestureRecognizerShouldBegin:))]
+		fn should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
+			let owner = self.ivars().controller.load();
+
+			(owner.and_then(|owner| owner.sheet_allows(recognizer))).unwrap_or_else(|| {
+				// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+				unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
 			})
 		}
 

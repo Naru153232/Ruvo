@@ -52,6 +52,8 @@ pub struct Ivars {
 	pub(super) back: OnceCell<super::back::Back>,
 	/// OS のアニメーションで進めている画面の移り変わり。
 	pub(super) transition: RefCell<Option<super::transition::Transition>>,
+	/// OS のシートで見せている `BottomSheet`。
+	pub(super) sheet: RefCell<Option<super::sheet::Sheet>>,
 	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
 	#[cfg(feature = "camera")]
 	pub capture: RefCell<Option<super::camera::Capture>>,
@@ -424,6 +426,7 @@ impl RootController {
 			pointers: RefCell::default(),
 			back: OnceCell::new(),
 			transition: RefCell::default(),
+			sheet: RefCell::default(),
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
 			#[cfg(feature = "share")]
