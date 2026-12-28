@@ -1749,6 +1749,32 @@ textarea:focus {
 	transition: height 0.25s cubic-bezier(0.32, 0.72, 0, 1), transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+/* OS のシートに載せる面。出し入れ、背景、角の丸みは OS が受け持つ。 */
+.ruvo-bottom-sheet-overlay.ruvo-bottom-sheet-system {
+	animation: none;
+	background-color: transparent;
+	transition: none;
+}
+
+.ruvo-bottom-sheet-system > .ruvo-bottom-sheet {
+	border-radius: 0;
+	box-shadow: none;
+	animation: none;
+	transition: none;
+}
+
+.ruvo-bottom-sheet-marker {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+}
+
+.ruvo-bottom-sheet-system .ruvo-bottom-sheet-content {
+	padding-top: 24px;
+}
+
 .ruvo-bottom-sheet-grip {
 	flex-shrink: 0;
 	align-items: center;

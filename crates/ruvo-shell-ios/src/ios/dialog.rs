@@ -352,7 +352,7 @@ impl RootController {
 	}
 
 	/// 今いちばん手前にある画面。共有や撮影の画面の上にも出せるようにする。
-	fn top_screen(&self) -> Retained<UIViewController> {
+	pub(super) fn top_screen(&self) -> Retained<UIViewController> {
 		let mut top: Retained<UIViewController> = self.retain().into_super();
 
 		while let Some(next) = top.presentedViewController()

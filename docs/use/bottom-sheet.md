@@ -102,5 +102,5 @@ export default function App() {
 ## 動き
 
 - 中身が長いと、面の中でスクロールします。いちばん上までスクロールした中身を下へ引くと、面が下がります。
-- 離した速さも見て、近い高さに止めます。どの OS でも Ruvo が描きます。中身も Ruvo の部品なので、OS のシートには入れられないためです。
+- iOS 16 以降は OS の標準のシート (`UISheetPresentationController`) で出します。出し入れ、引く操作、つまみは OS が受け持ちます。`native={false}` か `backdrop={false}` では、ほかの OS と同じく Ruvo が描き、離した速さも見て近い高さに止めます。OS のシートを開いている間、後ろの画面は開く前の見た目のままで、`Toast` のようにシートの外へ出す表示は見えません。`onClose` では `visible` を `false` にしてください。
 - 引く操作のいらない面は [Sheet](overlays.md)、操作を選ぶだけの一覧は [ActionSheet](feedback.md) を使います。

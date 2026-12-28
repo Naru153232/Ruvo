@@ -34,6 +34,7 @@ mod screen;
 mod selection;
 #[cfg(feature = "share")]
 mod share;
+mod sheet;
 mod startup;
 mod text_query;
 mod text_types;
