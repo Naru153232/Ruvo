@@ -7,6 +7,7 @@ mod args;
 mod branding;
 mod cache;
 mod config;
+mod consolidate;
 mod deps;
 mod dev;
 mod devices;
@@ -58,6 +59,11 @@ fn main() {
 	// 初回は表示言語を尋ねる。自動実行(`--yes`)と、表示に関係のないコマンドでは尋ねない。
 	if !cli.yes && cli.command.asks_language() {
 		language::ask_first();
+	}
+
+	// 別の方法で入れた `ruvo` があれば、新しい方にまとめてから実行する。
+	if cli.command.consolidates() && std::env::var_os("RUVO_NO_UPDATE").is_none() {
+		consolidate::run(false);
 	}
 
 	if let Err(error) = run(cli) {
@@ -139,6 +145,7 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Cache(options) => return options.run(&cache::ruvo_home()?),
 		Command::Format { root, check } => return project::format(&root, &source, check),
 		Command::Upgrade => return upgrade::run(),
+		Command::Consolidate => consolidate::run(true),
 		Command::Update { root } => return project::update(&root, &source),
 		Command::Lint { project, json } => {
 			if !json {

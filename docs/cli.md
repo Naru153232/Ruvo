@@ -8,7 +8,7 @@
 |---|---|
 | `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo init my-app` を呼ぶ（`create-ruvo` の公開前は使えない） |
 | `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリ(TSX、CSS、SDK 型、厳格な tsconfig、package.json)を置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
-| `ruvo upgrade` | CLI 本体を最新の版にする。npm、bun、pnpm、yarn のうち入れた方法で更新し、クローンから入れた場合は `git pull` と `cargo install` をする。PATH で別の古い `ruvo` が先にある場合は知らせる |
+| `ruvo upgrade` | CLI 本体を最新の版にする。npm、bun、pnpm、yarn のうち入れた方法で更新し、クローンから入れた場合は `git pull` と `cargo install` をする。PATH に別の `ruvo` があれば1つにまとめる |
 | `ruvo update` | アプリの `ruvo`（以前のプロジェクトでは `types/ruvo`）をこの CLI の版にし、以後も CLI の版に合わせる。アプリの実装は変更しない |
 | `ruvo version` | 実行中のバージョンを表示する |
 | `ruvo doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
@@ -202,5 +202,5 @@ yarn 2 は、yarn 自体が TypeScript 5 をインストールできません（
 
 ## 版が変わらないとき
 
-更新しても `ruvo version` が変わらないときは、PATH で別の `ruvo` が先に見つかっています。`which -a ruvo`（Windows は `where ruvo`）で場所を調べ、使わないものを削除します。`~/.cargo/bin/ruvo` なら `cargo uninstall ruvo-cli` です。
+別の方法で入れた `ruvo` が PATH に複数あると、`dev`、`build`、`check`、`lint`、`test`、`setup`、`doctor`、`upgrade` のときに自動で1つにまとめます。版が一番新しいもの（同じ版なら後から入れたもの）を残し、ほかは入れた道具（cargo、npm、bun、pnpm、yarn）で削除します。`RUVO_NO_UPDATE`、`RUVO_NO_INSTALL`、`RUVO_BIN`、`CI` を指定したときと、`--json`、`--frozen` では何も削除しません。入れ方が分からないものとプロジェクトの依存にあるものは削除せず、`upgrade` のときに場所を知らせます。
 
