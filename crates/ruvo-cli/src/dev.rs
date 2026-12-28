@@ -159,7 +159,7 @@ pub fn run(
 			}
 		}
 
-		handle_events(&state, &mut server);
+		handle_events(&mut state, &mut server);
 		reap(&mut apps, &mut failure, &stop)?;
 	}
 
@@ -463,7 +463,7 @@ fn send_changes(state: &mut State, server: &mut Server, paths: &[PathBuf]) {
 }
 
 /// 新しい接続には全件を送り、返事は表示する。
-fn handle_events(state: &State, server: &mut Server) {
+fn handle_events(state: &mut State, server: &mut Server) {
 	for event in server.poll() {
 		match event {
 			Event::Joined(id, platform) => {
@@ -483,6 +483,7 @@ fn handle_events(state: &State, server: &mut Server) {
 				}
 			}
 			Event::Left(platform) => eprintln!("Disconnected: {platform}"),
+			Event::Message(_, EngineMessage::Reload) => reload(state, server),
 			Event::Message(platform, message) => report(&platform, message),
 		}
 	}
@@ -725,7 +726,7 @@ fn report(platform: &str, message: EngineMessage) {
 		EngineMessage::Log { level, message } => {
 			eprintln!("[{platform}] {}: {}", level.name(), printable(&message));
 		}
-		EngineMessage::Hello { .. } => {}
+		EngineMessage::Hello { .. } | EngineMessage::Reload => {}
 	}
 }
 

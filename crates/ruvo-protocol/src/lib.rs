@@ -260,6 +260,8 @@ pub enum EngineMessage {
 		level: LogLevel,
 		message: String,
 	},
+	/// エラーの表示で「再読み込み」が押された。CLI は全件を送り直す。
+	Reload,
 }
 
 /// 記録の重要度。
