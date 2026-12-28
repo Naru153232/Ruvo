@@ -1,6 +1,6 @@
 # GlassContainer
 
-中の [GlassView](glass-view.md) を一まとまりにして、`spacing` より近いガラスをつなげます。動かすと、離れたりくっついたりします。Ruvo 0.1.22 以降で使えます。
+中の [GlassView](glass-view.md) を一まとまりにして、`spacing` より近いガラスをつなげます。動かすと、離れたりくっついたりします。
 
 ```tsx
 import { GlassContainer, GlassView, Text } from "ruvo";

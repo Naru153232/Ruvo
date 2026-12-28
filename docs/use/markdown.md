@@ -1,6 +1,6 @@
 # Markdown
 
-Ruvo 0.1.15 から使えます。Markdown の文章をそのまま表示する部品です。説明書、記事、利用規約、チャットの返事などに使います。
+Markdown の文章をそのまま表示する部品です。説明書、記事、利用規約、チャットの返事などに使います。
 
 ```tsx
 import { Markdown, ScrollView } from "ruvo";
