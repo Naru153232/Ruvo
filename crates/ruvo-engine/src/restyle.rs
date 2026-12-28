@@ -8,7 +8,7 @@ use ruvo_platform::{NodeId, Size, Time, Viewport};
 
 use crate::css::cascade::{Around, StyleSet, apply_one, query_size};
 use crate::css::sheet::Rule;
-use crate::css::style::{ContainerType, Display, Style};
+use crate::css::style::{ContainerType, Display, Position, Style};
 use crate::motion::{Frame, NodeMotion, PROPERTIES, covers};
 use crate::tree::{Content, ElementRef, Reach, Tree};
 
@@ -425,6 +425,11 @@ impl Restyler<'_> {
 			self.tree.out_of_flow.insert(id);
 		} else {
 			self.tree.out_of_flow.remove(&id);
+		}
+
+		// 外すのは、ずらした位置を戻す `sticky::apply` で行う。
+		if shown.layout.position == Position::Sticky {
+			self.tree.sticky.insert(id);
 		}
 
 		let reshaped = !old.text.has_same_shape(&shown.text)

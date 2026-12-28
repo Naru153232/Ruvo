@@ -201,6 +201,15 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			}
 
 			cache.positions = positions;
+
+			// なくなった行の大きさを残し続けない。絞り込みで一時的に消えた行のために、余裕を持つ。
+			if (sizes.size > count * 2 + 200) {
+				for (const known of sizes.keys()) {
+					if (!positions.has(known)) {
+						sizes.delete(known);
+					}
+				}
+			}
 		}
 
 		return cache.positions.get(key) ?? -1;

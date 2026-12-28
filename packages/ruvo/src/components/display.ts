@@ -3,7 +3,7 @@ import { withParts } from "ruvo/jsx-runtime";
 import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
-	Child, ClickEvent, Component, ElementHandle, ElementProps,
+	Child, VNode, ClickEvent, Component, ElementHandle, ElementProps,
 } from "ruvo/jsx-runtime";
 import { builtinLabel } from "ruvo/locale";
 import { nativeControl } from "ruvo/native-control";
@@ -155,6 +155,17 @@ export const Badge: Component<BadgeProps> = (props) => {
 	});
 };
 
+// 文字の「×」はフォントで上下の位置がずれるので、線で描いて中央に置く。
+const CROSS = JSON.stringify([
+	{ type: "line", x1: 1, y1: 1, x2: 7, y2: 7, stroke: "currentColor", lineWidth: 1.6 },
+	{ type: "line", x1: 7, y1: 1, x2: 1, y2: 7, stroke: "currentColor", lineWidth: 1.6 },
+]);
+
+/** 消すボタンの中の×。 */
+function cross(): VNode {
+	return jsx("canvas", { style: { width: "8px", height: "8px" }, commands: CROSS });
+}
+
 /** 絞り込みの条件や選んだものを示す、小さな札。 */
 export const Chip: Component<ChipProps> = (props) => {
 	const {
@@ -183,7 +194,7 @@ export const Chip: Component<ChipProps> = (props) => {
 						event.stopPropagation();
 						onRemove();
 					},
-					children: "×",
+					children: cross(),
 				})
 				: null,
 		],
@@ -337,7 +348,7 @@ export const SearchBar: Component<SearchBarProps> = (props) => {
 								// OS の検索欄と同じく、続けて入力できるようにする。
 								input.current?.focus();
 							},
-							children: "×",
+							children: cross(),
 						})
 						: null,
 				],
