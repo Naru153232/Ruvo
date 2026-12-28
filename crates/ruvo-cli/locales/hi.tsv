@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	सब
 Update the ruvo CLI itself to the latest version	ruvo CLI को ही नवीनतम वर्शन पर अपडेट करें
 Another ruvo comes first on PATH, so the version you run does not change	PATH में पहले कोई दूसरा ruvo है, इसलिए आप जो वर्शन चलाते हैं वह नहीं बदलता
 Remove the ones you do not use, then open a new terminal	जो इस्तेमाल न करें उन्हें हटाएँ, फिर नया टर्मिनल खोलें
+Removed ruvo {} at {}. Using ruvo {} at {}	ruvo {} को {} से हटाया गया। अब ruvo {} ({}) का उपयोग हो रहा है
+Could not remove the old ruvo at {}. Run: {}	{} पर पुराना ruvo हटाया नहीं जा सका। यह चलाएँ: {}
+If the old version still runs, open a new terminal	अगर अब भी पुराना संस्करण चलता है, तो नया टर्मिनल खोलें
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	जिस तरह इंस्टॉल किया था उसी तरह अपडेट करें: npm install -g, bun add -g, pnpm add -g या yarn global add, @ruvodev/cli@latest के साथ
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	जिस Ruvo सोर्स से यह ruvo बिल्ड हुआ था, वह अब नहीं है। cargo uninstall ruvo-cli चलाएँ, फिर npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{} में ये चलाएँ: git pull, फिर cargo install --locked --path crates/ruvo-cli

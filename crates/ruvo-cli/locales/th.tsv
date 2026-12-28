@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	ดา
 Update the ruvo CLI itself to the latest version	อัปเดตตัว ruvo CLI เป็นเวอร์ชันล่าสุด
 Another ruvo comes first on PATH, so the version you run does not change	มี ruvo ตัวอื่นอยู่ก่อนใน PATH เวอร์ชันที่คุณรันจึงไม่เปลี่ยน
 Remove the ones you do not use, then open a new terminal	ลบตัวที่ไม่ใช้ แล้วเปิดเทอร์มินัลใหม่
+Removed ruvo {} at {}. Using ruvo {} at {}	ลบ ruvo {} ที่ {} แล้ว กำลังใช้ ruvo {} ที่ {}
+Could not remove the old ruvo at {}. Run: {}	ลบ ruvo ตัวเก่าที่ {} ไม่ได้ ให้รัน: {}
+If the old version still runs, open a new terminal	หากยังรันเวอร์ชันเก่าอยู่ ให้เปิดเทอร์มินัลใหม่
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	อัปเดตด้วยวิธีเดียวกับที่ติดตั้ง: npm install -g, bun add -g, pnpm add -g หรือ yarn global add โดยระบุ @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	ซอร์สของ Ruvo ที่ใช้บิลด์ ruvo ตัวนี้ไม่มีแล้ว รัน cargo uninstall ruvo-cli แล้วตามด้วย npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	รันใน {}: git pull แล้วตามด้วย cargo install --locked --path crates/ruvo-cli

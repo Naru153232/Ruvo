@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	未能
 Update the ruvo CLI itself to the latest version	将 ruvo CLI 本身更新到最新版本
 Another ruvo comes first on PATH, so the version you run does not change	PATH 中有另一个 ruvo 排在前面，因此您运行的版本不会改变
 Remove the ones you do not use, then open a new terminal	请删除不使用的那个，然后打开新终端
+Removed ruvo {} at {}. Using ruvo {} at {}	已删除 ruvo {}（{}）。现在使用 ruvo {}（{}）
+Could not remove the old ruvo at {}. Run: {}	无法删除 {} 处的旧 ruvo。请运行：{}
+If the old version still runs, open a new terminal	如果仍在运行旧版本，请打开新终端
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	请按安装时的方式更新：npm install -g、bun add -g、pnpm add -g 或 yarn global add，指定 @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	构建此 ruvo 所用的 Ruvo 源代码已不存在。请运行 cargo uninstall ruvo-cli，然后运行 npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	请在 {} 中运行：git pull，然后 cargo install --locked --path crates/ruvo-cli

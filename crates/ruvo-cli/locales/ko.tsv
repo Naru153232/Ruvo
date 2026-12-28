@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	모두
 Update the ruvo CLI itself to the latest version	ruvo CLI 자체를 최신 버전으로 업데이트
 Another ruvo comes first on PATH, so the version you run does not change	PATH에 다른 ruvo가 먼저 있어 실행되는 버전이 바뀌지 않습니다
 Remove the ones you do not use, then open a new terminal	사용하지 않는 것을 삭제한 뒤 새 터미널을 여세요
+Removed ruvo {} at {}. Using ruvo {} at {}	ruvo {} ({})를 삭제했습니다. ruvo {} ({})를 사용합니다
+Could not remove the old ruvo at {}. Run: {}	{}의 이전 ruvo를 삭제하지 못했습니다. 실행하세요: {}
+If the old version still runs, open a new terminal	이전 버전이 계속 실행되면 새 터미널을 여세요
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	설치했던 방법으로 업데이트하세요: npm install -g, bun add -g, pnpm add -g 또는 yarn global add에 @ruvodev/cli@latest를 지정
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	이 ruvo를 빌드한 Ruvo 소스가 없습니다. cargo uninstall ruvo-cli를 실행한 뒤 npm install -g @ruvodev/cli를 실행하세요
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{}에서 다음을 실행하세요: git pull, 그다음 cargo install --locked --path crates/ruvo-cli

@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	Imposs
 Update the ruvo CLI itself to the latest version	Aggiorna la CLI ruvo stessa all’ultima versione
 Another ruvo comes first on PATH, so the version you run does not change	Un altro ruvo viene prima nel PATH, quindi la versione che esegui non cambia
 Remove the ones you do not use, then open a new terminal	Rimuovi quelli che non usi, poi apri un nuovo terminale
+Removed ruvo {} at {}. Using ruvo {} at {}	Rimosso ruvo {} in {}. In uso ruvo {} in {}
+Could not remove the old ruvo at {}. Run: {}	Impossibile rimuovere il vecchio ruvo in {}. Esegui: {}
+If the old version still runs, open a new terminal	Se viene ancora eseguita la vecchia versione, apri un nuovo terminale
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Aggiorna nel modo in cui hai installato: npm install -g, bun add -g, pnpm add -g o yarn global add, con @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	Il sorgente di Ruvo da cui è stato compilato questo ruvo non esiste più. Esegui cargo uninstall ruvo-cli, poi npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	Esegui in {}: git pull, poi cargo install --locked --path crates/ruvo-cli
