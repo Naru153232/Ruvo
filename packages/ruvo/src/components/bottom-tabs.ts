@@ -195,7 +195,7 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		bar = system ? systemBar(props, selected, press, inset) : renderBar
 			? jsx("view", { class: "ruvo-bottom-custom", children: renderBar(items, states) })
 			: jsx("view", {
-				class: "ruvo-bottom-bar",
+				class: labels === false ? "ruvo-bottom-bar" : "ruvo-bottom-bar ruvo-bottom-labels",
 				role: "tablist",
 				children: items.map((item, index) => tab(item, states[index]!, props)),
 			});
