@@ -1254,6 +1254,18 @@ textarea:focus {
 	line-height: 18px;
 }
 
+/* 見出しがあるときは、絵柄と見出しの組を左右の端から均等に並べる。 */
+.ruvo-bottom-ios .ruvo-bottom-bar.ruvo-bottom-labels {
+	justify-content: space-between;
+	padding-left: calc(32px + env(safe-area-inset-left));
+	padding-right: calc(32px + env(safe-area-inset-right));
+}
+
+.ruvo-bottom-ios .ruvo-bottom-labels .ruvo-bottom-tab {
+	flex: 0 1 auto;
+	min-width: 56px;
+}
+
 /* Android は Material 3 のナビゲーションバーに合わせる。 */
 .ruvo-bottom-android .ruvo-bottom-bar {
 	border-top: none;
