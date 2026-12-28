@@ -602,13 +602,13 @@ Could not update the lock file: {}	Kilit dosyası güncellenemedi: {}
 Cannot read package.json	package.json okunamıyor
 Private folder inside the project for the JS source map and the file digests of this build	Bu derlemenin JS kaynak haritası ve dosya özetleri için proje içindeki özel klasör
 Choose a --symbols folder outside the output so it is not distributed	Dağıtılmaması için --symbols olarak çıktının dışında bir klasör seçin
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Yeniden yüklemek için r, uygulamayı yeniden başlatmak için R, yeniden derlemek için c, yardım için h, çıkmak için q
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	Yeniden yüklemek için r, yeniden derleyip uygulamayı yeniden başlatmak için R, yeniden derlemek için c, yardım için h, çıkmak için q
 r: reload the screen from the start	r: ekranı baştan yeniden yükle
-R: restart the app	R: uygulamayı yeniden başlat
+R: recompile everything and restart the app	R: her şeyi yeniden derle ve uygulamayı yeniden başlat
 c: recompile everything and reload	c: her şeyi yeniden derle ve yükle
 q: quit	q: çık
 Reloading	Yeniden yükleniyor
-Restarting the app	Uygulama yeniden başlatılıyor
+Recompiling everything and restarting the app	Her şey yeniden derleniyor ve uygulama yeniden başlatılıyor
 Recompiling everything	Her şey yeniden derleniyor
 Recompiled in {:.0} ms	{} ms içinde yeniden derlendi
 No Engine is connected	Bağlı bir Engine yok

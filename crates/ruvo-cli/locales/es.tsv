@@ -602,13 +602,13 @@ Could not update the lock file: {}	No se pudo actualizar el archivo de bloqueo: 
 Cannot read package.json	No se puede leer package.json
 Private folder inside the project for the JS source map and the file digests of this build	Carpeta privada dentro del proyecto para el mapa de código JS y los hashes de los archivos de esta compilación
 Choose a --symbols folder outside the output so it is not distributed	Elige para --symbols una carpeta fuera de la salida para que no se distribuya
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Pulsa r para recargar, R para reiniciar la app, c para recompilar, h para ayuda, q para salir
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	Pulsa r para recargar, R para recompilar y reiniciar la app, c para recompilar, h para ayuda, q para salir
 r: reload the screen from the start	r: recargar la pantalla desde el principio
-R: restart the app	R: reiniciar la app
+R: recompile everything and restart the app	R: recompilar todo y reiniciar la app
 c: recompile everything and reload	c: recompilar todo y recargar
 q: quit	q: salir
 Reloading	Recargando
-Restarting the app	Reiniciando la app
+Recompiling everything and restarting the app	Recompilando todo y reiniciando la app
 Recompiling everything	Recompilando todo
 Recompiled in {:.0} ms	Recompilado en {} ms
 No Engine is connected	No hay ningún Engine conectado
