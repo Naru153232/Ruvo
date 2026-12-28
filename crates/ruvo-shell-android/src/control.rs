@@ -202,6 +202,7 @@ mod tests {
 			frame: area,
 			clip: area,
 			visible: true,
+			lifted: false,
 		};
 		let items: Value = serde_json::from_str(&list(&[overlay])).expect("JSON");
 
@@ -231,6 +232,7 @@ mod tests {
 			frame: area,
 			clip: area,
 			visible: true,
+			lifted: false,
 		};
 		let items: Value = serde_json::from_str(&list(&[overlay])).expect("JSON");
 

@@ -860,6 +860,13 @@ impl Element for ElementRef<'_> {
 		self.has_attribute("id", Some(id))
 	}
 
+	/// 持つクラスを順に渡す。
+	fn each_class(self, visit: &mut dyn FnMut(&str)) {
+		if let Some(element) = self.node().element() {
+			element.classes.iter().for_each(|own| visit(own));
+		}
+	}
+
 	/// クラスの有無を返す。
 	fn has_class(self, class: &str) -> bool {
 		self.node()

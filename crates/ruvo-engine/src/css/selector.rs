@@ -76,6 +76,8 @@ pub trait Element: Copy {
 	fn has_id(self, id: &str) -> bool;
 	/// クラスを持つかを返す。
 	fn has_class(self, class: &str) -> bool;
+	/// 持つクラスを順に渡す。[`Self::has_class`] が真になるクラスを、漏れなく渡す。
+	fn each_class(self, visit: &mut dyn FnMut(&str));
 	/// 属性があり、`value` があれば値も一致するかを返す。
 	fn has_attribute(self, name: &str, value: Option<&str>) -> bool;
 	/// 一番近いコンテナの中身の大きさを返す。`needs_height` なら高さも分かるものだけを探す。
@@ -328,6 +330,14 @@ impl Simple {
 }
 
 impl Selector {
+	/// 一番右の要素が必ず持つクラス。条件になければ `None`。
+	pub fn subject_class(&self) -> Option<&Rc<str>> {
+		self.parts[0].1.iter().find_map(|simple| match simple {
+			Simple::Class(class) => Some(class),
+			_ => None,
+		})
+	}
+
 	/// 要素に一致するかを返す。
 	pub fn matches<E: Element>(&self, element: E) -> bool {
 		let all = |compound: &Compound, element: E| compound.iter().all(|s| s.matches(element));

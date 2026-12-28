@@ -217,6 +217,8 @@ define_class!(
 		#[unsafe(method(tick:))]
 		fn tick(&self, link: &CADisplayLink) {
 			link.setPaused(true);
+			// 描いた画素と重ねた OS の部品の位置を、同じ画面の更新で反映する。
+			let _together = super::surface::together();
 			let layer = self.text_view().layer();
 			let mut nodes = None;
 			let mut top = None;

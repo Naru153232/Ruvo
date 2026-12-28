@@ -42,6 +42,11 @@ impl Element for Node<'_> {
 		self.0.0[self.1].1.split('.').skip(1).any(|c| c == class)
 	}
 
+	/// クラスを順に渡す。
+	fn each_class(self, visit: &mut dyn FnMut(&str)) {
+		self.0.0[self.1].1.split('.').skip(1).for_each(visit);
+	}
+
 	/// 属性は使わない。
 	fn has_attribute(self, _: &str, _: Option<&str>) -> bool {
 		false

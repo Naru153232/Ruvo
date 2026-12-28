@@ -1,5 +1,6 @@
 //! 要素に当てはまる宣言を集め、優先順位の順に反映してスタイルを決める。
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -27,6 +28,8 @@ pub struct StyleSet {
 	platform: String,
 	/// `@layer` の、弱い順の番号。
 	layers: Layers,
+	/// ルールの索引。最初の照合で作り、ルールが変わったら捨てる。
+	index: OnceCell<Index>,
 }
 
 impl StyleSet {
@@ -60,6 +63,17 @@ pub struct Snapshot {
 	rules: Vec<Rule>,
 	keyframes: Vec<Keyframes>,
 	layers: Layers,
+}
+
+/// 要素ごとに調べるルールを絞る索引。番号は、既定と各ファイルのルールを順に数えたもの。
+#[derive(Default)]
+struct Index {
+	/// 番号ごとの、ファイルの番号 (既定なら `None`) とその中の位置。
+	rules: Vec<(Option<usize>, usize)>,
+	/// 一番右の要素にクラスの条件があるセレクターは、そのクラスを持つ要素だけが調べる。
+	classes: HashMap<Rc<str>, Vec<usize>>,
+	/// それ以外は、すべての要素が調べる。
+	others: Vec<usize>,
 }
 
 /// 宣言を読むときの、要素の周りの値。
@@ -131,6 +145,7 @@ impl Default for StyleSet {
 			sheets: Vec::new(),
 			depends_on_siblings: false,
 			has_containers: false,
+			index: OnceCell::new(),
 			platform: String::new(),
 			layers: Layers::new(),
 		}
@@ -218,6 +233,7 @@ impl StyleSet {
 
 	/// 兄弟に依存するセレクターと、`@container` の有無と、層の順番を調べ直す。
 	fn update_flags(&mut self) {
+		self.index = OnceCell::new();
 		self.layers = order_layers(&self.sheets);
 		self.has_containers = (self.sheets.iter())
 			.flat_map(|source| &source.sheet.rules)
@@ -302,6 +318,32 @@ impl StyleSet {
 		compute_style(&declarations, around, &origins)
 	}
 
+	/// ルールの索引を作る。
+	fn build_index(&self) -> Index {
+		let default = (self.default.rules.iter().enumerate()).map(|(at, rule)| (None, at, rule));
+		let own = (self.sheets.iter().enumerate()).flat_map(|(source, sheet)| {
+			(sheet.sheet.rules.iter().enumerate()).map(move |(at, rule)| (Some(source), at, rule))
+		});
+		let mut index = Index::default();
+
+		for (order, (source, at, rule)) in default.chain(own).enumerate() {
+			index.rules.push((source, at));
+
+			for selector in rule.selectors.iter() {
+				let list = match selector.subject_class() {
+					Some(class) => index.classes.entry(class.clone()).or_default(),
+					None => &mut index.others,
+				};
+
+				if list.last() != Some(&order) {
+					list.push(order);
+				}
+			}
+		}
+
+		index
+	}
+
 	/// 当てはまる宣言を、優先度の低い順に集める。
 	fn collect<'a, E: Element>(
 		&'a self,
@@ -311,11 +353,17 @@ impl StyleSet {
 		parent: &Style,
 		viewport: &Viewport,
 	) -> Vec<Found<'a>> {
-		let default = self.default.rules.iter().map(|rule| (None, rule));
-		let own = self.sheets.iter().enumerate();
-		let own = own.flat_map(|(index, source)| {
-			(source.sheet.rules.iter()).map(move |rule| (Some(index), rule))
+		let index = self.index.get_or_init(|| self.build_index());
+		let mut candidates = index.others.clone();
+
+		element.each_class(&mut |class| {
+			if let Some(list) = index.classes.get(class) {
+				candidates.extend_from_slice(list);
+			}
 		});
+		// 書いた順に調べる。
+		candidates.sort_unstable();
+		candidates.dedup();
 		let mut found: Vec<((Priority, Group), &Declaration)> = Vec::new();
 		let facts = Facts {
 			viewport,
@@ -323,7 +371,12 @@ impl StyleSet {
 			vars: None,
 		};
 
-		for (order, (source, rule)) in default.chain(own).enumerate() {
+		for order in candidates {
+			let (source, at) = index.rules[order];
+			let rule = match source {
+				Some(source) => &self.sheets[source].sheet.rules[at],
+				None => &self.default.rules[at],
+			};
 			let specificity = rule
 				.selectors
 				.iter()
