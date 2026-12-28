@@ -47,7 +47,7 @@ const name = await promptDialog({ title: "名前", defaultValue: "無題" });
 | 表示 | iOS | macOS | Android | Windows | Linux、Web |
 |---|---|---|---|---|---|
 | 警告、確認、入力 | `UIAlertController` | `NSAlert` | `AlertDialog` | `TaskDialog`。入力は Win32 のダイアログ | Ruvo が描く |
-| `ActionSheet` | `UIAlertController`。iPad は吹き出し | `NSAlert` | Ruvo が描く(標準の部品がない) | `TaskDialog` | Ruvo が描く |
+| `ActionSheet` | `UIAlertController`。iPhone は OS の標準の位置、iPad は吹き出し | `NSAlert` | Ruvo が描く(標準の部品がない) | `TaskDialog` | Ruvo が描く |
 | `showToast` | Ruvo が描く | Ruvo が描く | Ruvo が描く | Ruvo が描く | Ruvo が描く |
 
 どれも `native: false` を渡すと Ruvo が描きます。実機では未確認です。
