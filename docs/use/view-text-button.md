@@ -23,6 +23,7 @@ export default function App() {
 | [`Text`](text.md) | 文字を表示します |
 | [`Button`](button.md) | 押せる部品です |
 | [`Pressable`](pressable.md) | 状態で見た目を変えられる、押せる箱です |
+| [`TouchableOpacity` / `TouchableHighlight`](touchable.md) | 押している間、透明度や背景色が変わる箱です |
 
 - 文字は `Text` の中に書きます。`Button` の中の文字は、ボタンの表示名になります。
 - 入力欄は [Input](input.md)、並べ方と余白は [レイアウト](layout.md) を参照してください。

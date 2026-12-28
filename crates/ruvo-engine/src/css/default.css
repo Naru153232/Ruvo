@@ -292,6 +292,15 @@ textarea:focus {
 	}
 }
 
+/* TouchableOpacity は、押した瞬間に薄くなり、離すとゆっくり戻る。 */
+.ruvo-touchable-opacity {
+	transition: opacity 0.15s;
+}
+
+.ruvo-touchable-opacity:active {
+	transition-duration: 0s;
+}
+
 .ruvo-container {
 	box-sizing: border-box;
 	width: 100%;

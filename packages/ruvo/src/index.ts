@@ -64,6 +64,8 @@ export type {
 } from "ruvo/choice-controls";
 export { Pressable } from "ruvo/pressable";
 export type { PressableProps, PressableState } from "ruvo/pressable";
+export { TouchableHighlight, TouchableOpacity } from "ruvo/touchable";
+export type { TouchableHighlightProps, TouchableOpacityProps } from "ruvo/touchable";
 export { PanResponder } from "ruvo/pan-responder";
 export type {
 	PanResponderCallbacks,
