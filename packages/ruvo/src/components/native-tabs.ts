@@ -27,7 +27,7 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 export type NativeBottomTabViewProps = Omit<NativeBottomTabsProps, "items" | "value" | "onChange">
 	& Pick<BottomTabViewProps, "value" | "defaultValue" | "onChange">
 	& TabAnimationProps
-	& { options?: Pick<NativeBottomTabsProps, "tint" | "hidden"> & TabAnimationProps };
+	& { options?: Pick<NativeBottomTabsProps, "tint" | "inactiveTint" | "hidden"> & TabAnimationProps };
 
 /** タブ 1 つ。`NativeBottomTab.View` の直下に置く。 */
 const Item: Component<TabItemProps> = () => null;
