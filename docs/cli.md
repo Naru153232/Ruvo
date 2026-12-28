@@ -202,5 +202,7 @@ yarn 2 は、yarn 自体が TypeScript 5 をインストールできません（
 
 ## 版が変わらないとき
 
-別の方法で入れた `ruvo` が PATH に複数あると、`dev`、`build`、`check`、`lint`、`test`、`setup`、`doctor`、`upgrade` のときに自動で1つにまとめます。版が一番新しいもの（同じ版なら後から入れたもの）を残し、ほかは入れた道具（cargo、npm、bun、pnpm、yarn）で削除します。`RUVO_NO_UPDATE`、`RUVO_NO_INSTALL`、`RUVO_BIN`、`CI` を指定したときと、`--json`、`--frozen` では何も削除しません。入れ方が分からないものとプロジェクトの依存にあるものは削除せず、`upgrade` のときに場所を知らせます。
+別の方法で入れた `ruvo` が PATH に複数あると、`dev`、`build`、`check`、`lint`、`test`、`setup`、`doctor`、`upgrade` のときに自動で1つにまとめます。一番後に入れたもの（同じ時刻なら版が新しいもの）を残し、ほかは入れた道具（cargo、npm、bun、pnpm、yarn）で削除します。`RUVO_NO_UPDATE`、`RUVO_NO_INSTALL`、`RUVO_BIN`、`CI` を指定したときと、`--json`、`--frozen` では何も削除しません。入れ方が分からないものとプロジェクトの依存にあるものは削除せず、`upgrade` のときに場所を知らせます。
+
+ソースから `node scripts/install.ts` で入れたときは、その場でまとめます。`cargo install` を直接使ったときは、続けて `~/.cargo/bin/ruvo consolidate` を実行します（PATH で先にある古い `ruvo` には、この機能がないことがあるため）。`target/release/ruvo` のようにビルドした場所から直接実行するものは、削除の対象にしません。
 

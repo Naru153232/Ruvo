@@ -97,6 +97,8 @@ if (existsSync(installed)) {
 		stdio: "inherit",
 		env: { ...process.env, PATH: originalPath },
 	});
+	// npm などで入れた `ruvo` が PATH にあれば、今入れたものにまとめる。
+	spawnSync(installed, ["consolidate"], { stdio: "inherit", env: { ...process.env, PATH: originalPath } });
 } else {
 	console.log(`(${installed} が見当たりません。cargo の出力先の設定を確認してください)`);
 }
