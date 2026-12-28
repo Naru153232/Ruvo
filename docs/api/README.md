@@ -70,6 +70,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `Spinner` | 終わりの分からない処理中を示す。`aria-label` で内容を伝える |
 | `ContextMenu` / `MenuButton` | 右クリックか長押し、またはボタンでメニューを開く。[使い方](../use/context-menu.md) |
 | `Alert` / `ActionSheet` | OS の警告と操作の一覧。[使い方](../use/feedback.md) |
+| `Animated` | 出る、消える、繰り返しの動きを付ける。[使い方](../use/animation.md) |
 | `BottomSheet` | 下から出る、指で引ける面。[使い方](../use/bottom-sheet.md) |
 | `SwipeActions` | 行を横へ引くと出る操作。[使い方](../use/swipe-actions.md) |
 | `Popover` / `Tooltip` | 要素のそばに出す面と説明。[使い方](../use/popover.md) |

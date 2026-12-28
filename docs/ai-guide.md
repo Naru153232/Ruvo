@@ -138,6 +138,7 @@ export default function App(): JSXElement {
 | `showToast` `alertDialog` `confirmDialog` `promptDialog` | 通知（`position`）、確認（`cancelable` `destructive`）、文字の入力 |
 | `Alert.alert(題名, 本文, ボタン)` `ActionSheet.show({ actions })` | OS の警告と操作の一覧。`ActionSheet` は選んだ番号か `null` を返す |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
+| `Animated` | `visible` `animation="fade" \| "fade_from_bottom" など \| "slide_from_right" など \| "zoom" \| "pop" \| "flip"` `exit` `effect="pulse" \| "blink" \| "bounce" \| "shake" \| "swing" \| "spin"` `duration` `delay` `repeat` `onDismiss`。[使い方](use/animation.md) |
 | `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |
 | `OS` `Platform` | `Platform.os === OS.IOS`、`Platform.isMobile` / `isDesktop`、`Platform.select({ [OS.MacOS]: a, mobile: b, default: c })` |
 

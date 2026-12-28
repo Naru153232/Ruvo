@@ -769,6 +769,340 @@ textarea:focus {
 	}
 }
 
+/* `Animated`。出る前と消えた後の姿だけを書き、残りは要素の今の値になる。 */
+
+.ruvo-enter {
+	animation-duration: 0.25s;
+	animation-timing-function: ease-out;
+	animation-fill-mode: backwards;
+}
+
+.ruvo-exit {
+	animation-duration: 0.2s;
+	animation-timing-function: ease-in;
+	animation-fill-mode: forwards;
+}
+
+.ruvo-enter-fade {
+	animation-name: ruvo-enter-fade;
+}
+
+.ruvo-exit-fade {
+	animation-name: ruvo-exit-fade;
+}
+
+@keyframes ruvo-enter-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes ruvo-exit-fade {
+	to {
+		opacity: 0;
+	}
+}
+
+.ruvo-enter-fade_from_top {
+	animation-name: ruvo-enter-fade_from_top;
+}
+
+.ruvo-exit-fade_from_top {
+	animation-name: ruvo-exit-fade_from_top;
+}
+
+@keyframes ruvo-enter-fade_from_top {
+	from {
+		opacity: 0;
+		translate: 0 -24px;
+	}
+}
+
+@keyframes ruvo-exit-fade_from_top {
+	to {
+		opacity: 0;
+		translate: 0 -24px;
+	}
+}
+
+.ruvo-enter-fade_from_bottom {
+	animation-name: ruvo-enter-fade_from_bottom;
+}
+
+.ruvo-exit-fade_from_bottom {
+	animation-name: ruvo-exit-fade_from_bottom;
+}
+
+@keyframes ruvo-enter-fade_from_bottom {
+	from {
+		opacity: 0;
+		translate: 0 24px;
+	}
+}
+
+@keyframes ruvo-exit-fade_from_bottom {
+	to {
+		opacity: 0;
+		translate: 0 24px;
+	}
+}
+
+.ruvo-enter-fade_from_left {
+	animation-name: ruvo-enter-fade_from_left;
+}
+
+.ruvo-exit-fade_from_left {
+	animation-name: ruvo-exit-fade_from_left;
+}
+
+@keyframes ruvo-enter-fade_from_left {
+	from {
+		opacity: 0;
+		translate: -24px 0;
+	}
+}
+
+@keyframes ruvo-exit-fade_from_left {
+	to {
+		opacity: 0;
+		translate: -24px 0;
+	}
+}
+
+.ruvo-enter-fade_from_right {
+	animation-name: ruvo-enter-fade_from_right;
+}
+
+.ruvo-exit-fade_from_right {
+	animation-name: ruvo-exit-fade_from_right;
+}
+
+@keyframes ruvo-enter-fade_from_right {
+	from {
+		opacity: 0;
+		translate: 24px 0;
+	}
+}
+
+@keyframes ruvo-exit-fade_from_right {
+	to {
+		opacity: 0;
+		translate: 24px 0;
+	}
+}
+
+.ruvo-enter-slide_from_top {
+	animation-name: ruvo-enter-slide_from_top;
+}
+
+.ruvo-exit-slide_from_top {
+	animation-name: ruvo-exit-slide_from_top;
+}
+
+@keyframes ruvo-enter-slide_from_top {
+	from {
+		transform: translateY(-100%);
+	}
+}
+
+@keyframes ruvo-exit-slide_from_top {
+	to {
+		transform: translateY(-100%);
+	}
+}
+
+.ruvo-enter-slide_from_bottom {
+	animation-name: ruvo-enter-slide_from_bottom;
+}
+
+.ruvo-exit-slide_from_bottom {
+	animation-name: ruvo-exit-slide_from_bottom;
+}
+
+@keyframes ruvo-enter-slide_from_bottom {
+	from {
+		transform: translateY(100%);
+	}
+}
+
+@keyframes ruvo-exit-slide_from_bottom {
+	to {
+		transform: translateY(100%);
+	}
+}
+
+.ruvo-enter-slide_from_left {
+	animation-name: ruvo-enter-slide_from_left;
+}
+
+.ruvo-exit-slide_from_left {
+	animation-name: ruvo-exit-slide_from_left;
+}
+
+@keyframes ruvo-enter-slide_from_left {
+	from {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ruvo-exit-slide_from_left {
+	to {
+		transform: translateX(-100%);
+	}
+}
+
+.ruvo-enter-slide_from_right {
+	animation-name: ruvo-enter-slide_from_right;
+}
+
+.ruvo-exit-slide_from_right {
+	animation-name: ruvo-exit-slide_from_right;
+}
+
+@keyframes ruvo-enter-slide_from_right {
+	from {
+		transform: translateX(100%);
+	}
+}
+
+@keyframes ruvo-exit-slide_from_right {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+.ruvo-enter-zoom {
+	animation-name: ruvo-enter-zoom;
+}
+
+.ruvo-exit-zoom {
+	animation-name: ruvo-exit-zoom;
+}
+
+@keyframes ruvo-enter-zoom {
+	from {
+		opacity: 0;
+		scale: 0.8;
+	}
+}
+
+@keyframes ruvo-exit-zoom {
+	to {
+		opacity: 0;
+		scale: 0.8;
+	}
+}
+
+.ruvo-enter-pop {
+	animation-name: ruvo-enter-pop;
+}
+
+.ruvo-enter-pop {
+	animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ruvo-exit-pop {
+	animation-name: ruvo-exit-pop;
+}
+
+@keyframes ruvo-enter-pop {
+	from {
+		opacity: 0;
+		scale: 0.5;
+	}
+}
+
+@keyframes ruvo-exit-pop {
+	to {
+		opacity: 0;
+		scale: 0.5;
+	}
+}
+
+.ruvo-enter-flip {
+	animation-name: ruvo-enter-flip;
+}
+
+.ruvo-exit-flip {
+	animation-name: ruvo-exit-flip;
+}
+
+@keyframes ruvo-enter-flip {
+	from {
+		opacity: 0;
+		transform: perspective(800px) rotateY(90deg);
+	}
+}
+
+@keyframes ruvo-exit-flip {
+	to {
+		opacity: 0;
+		transform: perspective(800px) rotateY(90deg);
+	}
+}
+
+.ruvo-effect-pulse {
+	animation: ruvo-effect-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ruvo-effect-pulse {
+	50% {
+		scale: 1.06;
+	}
+}
+
+.ruvo-effect-blink {
+	animation: ruvo-effect-blink 1s ease-in-out infinite;
+}
+
+@keyframes ruvo-effect-blink {
+	50% {
+		opacity: 0.2;
+	}
+}
+
+.ruvo-effect-bounce {
+	animation: ruvo-effect-bounce 0.9s ease-in-out infinite;
+}
+
+@keyframes ruvo-effect-bounce {
+	50% {
+		translate: 0 -12px;
+	}
+}
+
+.ruvo-effect-shake {
+	animation: ruvo-effect-shake 0.4s linear infinite;
+}
+
+@keyframes ruvo-effect-shake {
+	20%, 60% {
+		translate: -8px 0;
+	}
+
+	40%, 80% {
+		translate: 8px 0;
+	}
+}
+
+.ruvo-effect-swing {
+	animation: ruvo-effect-swing 1s ease-in-out infinite;
+}
+
+@keyframes ruvo-effect-swing {
+	25% {
+		rotate: 10deg;
+	}
+
+	75% {
+		rotate: -10deg;
+	}
+}
+
+.ruvo-effect-spin {
+	animation: ruvo-spin 1s linear infinite;
+}
+
 /* `ruvo/native-stack` の画面。見出しの下に内容を置く。 */
 .ruvo-native-stack {
 	width: 100%;
