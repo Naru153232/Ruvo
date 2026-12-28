@@ -685,8 +685,9 @@ export function Router(props: RouterProps): VNode {
 			const pushed = tab.stack.length > 1;
 
 			motion = isFirst ? "" : pushed ? enterClass(name) : reveal;
-		} else if (item !== shown) {
-			// 一度隠れた画面が再び現れるときは、戻る動きにする。
+		} else if (item !== shown && item.key !== under?.key) {
+			// 一度隠れた画面が再び現れるときは、戻る動きにする。移り変わりの下に残る画面は、
+			// 見えたままなので動かさない。
 			motion = reveal;
 		}
 

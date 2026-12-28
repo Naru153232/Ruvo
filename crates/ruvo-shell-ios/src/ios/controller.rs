@@ -224,7 +224,7 @@ define_class!(
 				if !host.draw(&layer) {
 					return;
 				}
-				top = Some(host.glass_top());
+				top = host.glass_top();
 				#[cfg(feature = "development")]
 				if let Some(link) = self.ivars().link.borrow().as_ref() {
 					link.presented();

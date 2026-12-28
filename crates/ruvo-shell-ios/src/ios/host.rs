@@ -19,10 +19,11 @@ use objc2_quartz_core::CALayer;
 use ruvo_dev_client::DevLink;
 use ruvo_engine::Engine;
 use ruvo_js_jsc::JscEngine;
-use ruvo_platform::{Event, ImageId, ScriptError, Viewport};
+use ruvo_platform::{Event, ImageId, Scene, ScriptError, Viewport};
 use ruvo_render_cpu::{CpuRenderer, DecodedImage as Picture};
 use ruvo_text_parley::ParleyText;
 
+use super::moving::Moving;
 use super::platform::{IosPlatform, Requests};
 use super::surface;
 
@@ -33,6 +34,11 @@ pub struct Host {
 	pub engine: IosEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
+	/// 動いている画面を重ねるレイヤー。
+	moving: Option<Moving>,
+	/// 画面が動いている間の、表示中の下の面とガラスより手前の面。同じ命令なら描き直さない。
+	base: Option<Scene>,
+	top: Option<Scene>,
 }
 
 impl Host {
@@ -81,6 +87,9 @@ impl Host {
 			engine,
 			requests,
 			renderer: CpuRenderer::new(),
+			moving: None,
+			base: None,
+			top: None,
 		})
 	}
 
@@ -131,6 +140,9 @@ impl Host {
 				break;
 			}
 
+			// 画素が入れ替わると、同じ命令でも見た目が変わる。
+			self.forget_drawn();
+
 			for (id, result) in images.install(&mut self.renderer, || msg!("image.pass").to_owned())
 			{
 				self.engine.handle(Event::ImageLoaded { id, result });
@@ -145,22 +157,67 @@ impl Host {
 	}
 
 	/// 今の画面を描き、レイヤーに渡せたかを返す。
+	///
+	/// 画面が動いている間は、命令が前と同じ面を描き直さず、手前のレイヤーを動かすだけにする。
 	pub fn draw(&mut self, layer: &CALayer) -> bool {
-		let scene = self.engine.frame();
-		let Some(image) = surface::image(&mut self.renderer, scene) else {
-			let (width, height) = CpuRenderer::dimensions(scene);
+		self.engine.frame();
 
-			eprintln!("[error] {}", msg!("screen.show_size", width, height));
-			return false;
-		};
+		let scene = self.engine.last_frame();
+		let front = self.engine.front();
+		// 下の面と手前のレイヤーは、同じ画面の更新で差し替える。
+		let _batch = surface::batch();
 
-		surface::present(layer, &image);
+		if front.is_none() || self.base.as_ref() != Some(scene) {
+			let Some(image) = surface::image(&mut self.renderer, scene) else {
+				let (width, height) = CpuRenderer::dimensions(scene);
+
+				eprintln!("[error] {}", msg!("screen.show_size", width, height));
+				return false;
+			};
+
+			surface::present(layer, &image);
+			self.base = front.map(|_| scene.clone());
+		}
+
+		match front {
+			Some(front) => {
+				let moving = self.moving.get_or_insert_with(|| Moving::new(layer));
+
+				moving.show(&mut self.renderer, front);
+			}
+			None => self.moving = None,
+		}
+
 		true
 	}
 
-	/// [`Self::draw`] で描いた画面の、OS のガラスより手前の面を描く。ガラスがなければ None。
-	pub fn glass_top(&mut self) -> Option<CFRetained<CGImage>> {
-		surface::image(&mut self.renderer, self.engine.glass_layer()?)
+	/// [`Self::draw`] で描いた画面の、OS のガラスより手前の面を描く。前のままでよければ None、
+	/// ガラスがなければ中の値が None。
+	pub fn glass_top(&mut self) -> Option<Option<CFRetained<CGImage>>> {
+		let moving = self.engine.front().is_some();
+		let Some(top) = self.engine.glass_layer() else {
+			self.top = None;
+			return Some(None);
+		};
+
+		if moving && self.top.as_ref() == Some(top) {
+			return None;
+		}
+
+		let image = surface::image(&mut self.renderer, top);
+
+		self.top = moving.then(|| top.clone());
+		Some(image)
+	}
+
+	/// 次の描画で、必ず全部の面を描き直す。
+	fn forget_drawn(&mut self) {
+		self.base = None;
+		self.top = None;
+
+		if let Some(moving) = &mut self.moving {
+			moving.forget();
+		}
 	}
 
 	/// 作り直せるものを捨てる。
@@ -171,6 +228,7 @@ impl Host {
 
 	/// レイヤーが最後の画像を保持するため、背面で描画用の作業領域を手放せる。
 	pub fn release_drawing_buffers(&mut self) {
+		self.forget_drawn();
 		self.renderer.trim();
 	}
 }

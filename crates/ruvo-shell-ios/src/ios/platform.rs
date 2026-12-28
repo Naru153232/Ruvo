@@ -414,6 +414,11 @@ impl Platform for IosPlatform {
 		objc2::MainThreadMarker::new().map_or_else(Vec::new, super::control::supported)
 	}
 
+	/// 動いている画面は、レイヤーに分けて受け取る。
+	fn separates_moving(&self) -> bool {
+		true
+	}
+
 	/// iOS 26 以降は、OS のガラス (UIGlassEffect) を使える。
 	fn supports_glass(&self) -> bool {
 		objc2::runtime::AnyClass::get(c"UIGlassEffect").is_some()

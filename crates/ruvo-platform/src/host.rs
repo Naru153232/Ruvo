@@ -200,6 +200,11 @@ pub trait Platform {
 		false
 	}
 
+	/// 動いている画面を [`crate::Front`] に分けて受け取り、OS のレイヤーで重ねられるか。
+	fn separates_moving(&self) -> bool {
+		false
+	}
+
 	/// このホストが概算の位置を返す仕組みを持つか調べる。
 	fn supports_location(&self) -> bool {
 		false

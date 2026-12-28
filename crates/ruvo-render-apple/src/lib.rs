@@ -23,6 +23,23 @@ pub fn present(layer: &CALayer, image: &CGImage) {
 	CATransaction::commit();
 }
 
+/// この値を手放すまでのレイヤーの変更を、1回の画面の更新にまとめる。動きは付けない。
+pub fn batch() -> Batch {
+	CATransaction::begin();
+	CATransaction::setDisableActions(true);
+	Batch
+}
+
+/// [`batch`] の終わりで変更を反映する。
+pub struct Batch;
+
+impl Drop for Batch {
+	/// まとめた変更を反映する。
+	fn drop(&mut self) {
+		CATransaction::commit();
+	}
+}
+
 /// 描き終えて、以後変更しない画素。画像と同じ領域を指すので、画面1枚分を余分に使わない。
 struct Drawn(CFRetained<CFMutableData>);
 
