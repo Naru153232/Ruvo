@@ -14,7 +14,7 @@ use crate::server::{Event, Server};
 use crate::typecheck::Checker;
 use crate::watch::Changes;
 use anyhow::{Result, bail};
-use ruvo_compiler::{Compiler, PublicEnv, UpdateSet};
+use ruvo_compiler::{Compiler, PublicEnv, UpdateSet, WidgetDefinition};
 use ruvo_protocol::{EngineMessage, ServerMessage, Update};
 
 /// 監視と通信を確認する間隔。
@@ -499,6 +499,8 @@ struct State {
 	native: BTreeSet<String>,
 	/// ホストを作り直していない変更があるか。
 	native_changed: bool,
+	/// ソースの `<WidgetElement>`。種類が変わると、開発用のアプリを作り直す。
+	widgets: Vec<WidgetDefinition>,
 }
 
 impl State {
@@ -523,6 +525,7 @@ impl State {
 			rev: 0,
 			native: BTreeSet::new(),
 			native_changed: false,
+			widgets: Vec::new(),
 		}
 	}
 
@@ -531,7 +534,11 @@ impl State {
 		// 失敗した場合も、次に保存するまでは同じコンパイルを繰り返さない。
 		self.native_changed = false;
 
-		let code = NativeCode::load(&self.root, self.native.iter().map(String::as_str))?;
+		let mut code = NativeCode::load(&self.root, self.native.iter().map(String::as_str))?;
+		let config = crate::config::Config::load(&self.root)?;
+
+		code.widgets = config.all_widgets(&self.widgets)?;
+		code.name = config.name;
 
 		targets
 			.iter()
@@ -553,6 +560,20 @@ impl State {
 
 		for id in &update.removed {
 			self.native_changed |= self.native.remove(id);
+		}
+	}
+
+	/// ウィジェットの追加、削除、名前などの変更を覚える。中身の変更は作り直しがいらない。
+	fn track_widgets(&mut self) {
+		let widgets = self
+			.compiler
+			.snapshot()
+			.map(|set| set.widgets)
+			.unwrap_or_default();
+
+		if widgets != self.widgets {
+			self.widgets = widgets;
+			self.native_changed = true;
 		}
 	}
 
@@ -583,6 +604,7 @@ impl State {
 				let mut update = set.into_update(self.rev);
 
 				self.track_native(&update);
+				self.track_widgets();
 
 				// CSS を含まない差分では、前回の警告を残す。
 				if !update.styles.is_empty() {
