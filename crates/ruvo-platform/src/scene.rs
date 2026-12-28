@@ -105,6 +105,8 @@ pub enum Command {
 	Backdrop {
 		shape: RoundedRect,
 		filters: Vec<Filter>,
+		/// あれば、この形の内側にも限る。`shape` はこの形を囲む。
+		outline: Option<Arc<VectorPath>>,
 	},
 	/// 外側の変形の内側に重ねる。
 	PushTransform(Transform),

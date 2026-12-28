@@ -1169,6 +1169,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			native_glass: self.platform.supports_glass(),
 			glass: None,
 			glass_container: None,
+			blend: None,
 			layers: Default::default(),
 			displaced: 0,
 			controls: crate::paint::Controls::new(self.covered.clone()),

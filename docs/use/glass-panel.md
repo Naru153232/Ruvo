@@ -2,6 +2,8 @@
 
 見出しと説明を持つ、Liquid Glass の板です。
 
+ガラスそのものは [GlassView](glass-view.md) です。`GlassPanel` は、見出しと説明、高さと余白の既定値、押したときのボタンとしての扱いを足しただけの部品です。自分で中身を組むときは `GlassView` を使います。
+
 ```tsx
 import { GlassPanel } from "ruvo";
 

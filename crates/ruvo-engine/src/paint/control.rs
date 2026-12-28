@@ -65,6 +65,15 @@ pub struct Controls {
 }
 
 impl Controls {
+	/// 命令を `at` に `added` 個入れたときに、覚えた位置を直す。
+	pub(super) fn shift(&mut self, at: usize, added: usize) {
+		for placed in &mut self.placed {
+			if placed.end > at {
+				placed.end += added;
+			}
+		}
+	}
+
 	/// 前に隠れていた部品から作る。
 	pub fn new(covered: BTreeSet<NodeId>) -> Self {
 		Self {

@@ -150,6 +150,7 @@ impl Painter<'_> {
 			self.commands.push(Command::Backdrop {
 				shape,
 				filters: style.paint.backdrop_filter.clone(),
+				outline: None,
 			});
 		}
 

@@ -537,6 +537,18 @@ export class CanvasRenderer {
 	}
 
 	/**
+	 * 描く範囲をパスの内側に狭める。`pop` で戻す。
+	 *
+	 * @param {Float32Array} path 種類の番号と座標の並び
+	 */
+	pushClipPath(path) {
+		this.context.save();
+		this.context.beginPath();
+		this.addPath(path);
+		this.context.clip();
+	}
+
+	/**
 	 * 変形を重ねる。`pop` で戻す。
 	 *
 	 * @param {Float32Array} matrix CSS の matrix() と同じ並び

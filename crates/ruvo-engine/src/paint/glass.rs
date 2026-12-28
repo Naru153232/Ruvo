@@ -3,7 +3,7 @@
 //! ガラスの中身と、手前の面に描いたものに重なる命令は手前に、ほかは下に置く。重ならない命令は
 //! 順番を入れ替えても見た目が変わらないので、後のガラスの背景は下の面に残り、ぼかして見える。
 
-use ruvo_platform::{Command, Projection, Rect, Transform};
+use ruvo_platform::{Command, NodeId, Projection, Rect, Transform};
 
 use super::extent::drawn;
 use super::overlay::bounds;
@@ -15,8 +15,8 @@ pub struct Layers {
 	done: usize,
 	main: Vec<Command>,
 	top: Vec<Command>,
-	/// 手前の面が使っている範囲。
-	occupied: Vec<Rect>,
+	/// 手前の面が使っている範囲と、その範囲を使うガラスのまとまり。
+	occupied: Vec<(Rect, Option<NodeId>)>,
 	transforms: Vec<Projection>,
 	clips: Vec<Rect>,
 }
@@ -30,22 +30,24 @@ impl Layers {
 			.unwrap_or_else(|| Transform::IDENTITY.into())
 	}
 
-	/// `rect` が手前の面の使っている範囲に重なるか。
-	pub fn overlaps(&self, rect: &Rect) -> bool {
-		self.occupied.iter().any(|used| {
+	/// `rect` が手前の面の使っている範囲に重なるか。同じまとまりのガラス同士は、重ねても OS が
+	/// つなげるので数えない。
+	pub fn overlaps(&self, rect: &Rect, group: Option<NodeId>) -> bool {
+		self.occupied.iter().any(|(used, owner)| {
 			let both = used.intersect(rect);
+			let together = group.is_some() && *owner == group;
 
-			both.width > 0.0 && both.height > 0.0
+			!together && both.width > 0.0 && both.height > 0.0
 		})
 	}
 
 	/// ガラスの範囲を、手前の面が使う範囲にする。
-	pub fn claim(&mut self, rect: Rect) {
-		self.occupied.push(rect);
+	pub fn claim(&mut self, rect: Rect, group: Option<NodeId>) {
+		self.occupied.push((rect, group));
 	}
 
 	/// まだ分けていない命令を分ける。`inside` はガラスの中身で、必ず手前に置く。
-	pub fn route(&mut self, commands: &[Command], inside: bool) {
+	pub fn route(&mut self, commands: &[Command], inside: bool, group: Option<NodeId>) {
 		for command in &commands[self.done..] {
 			let Some(rect) = drawn(command) else {
 				self.state(command);
@@ -58,8 +60,8 @@ impl Layers {
 				rect = rect.intersect(clip);
 			}
 
-			if inside || self.overlaps(&rect) {
-				self.occupied.push(rect);
+			if inside || self.overlaps(&rect, None) {
+				self.occupied.push((rect, group));
 				self.top.push(command.clone());
 			} else {
 				self.main.push(command.clone());

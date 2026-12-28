@@ -180,9 +180,23 @@ impl CanvasRenderer {
 			Command::PopOpacity => ffi::draw_pop_opacity(),
 			Command::PushFilter(filters) => ffi::draw_push_filter(&encode_filters(filters)),
 			Command::PopFilter => ffi::draw_pop_filter(),
-			Command::Backdrop { shape, filters } => {
+			Command::Backdrop {
+				shape,
+				filters,
+				outline,
+			} => {
 				ffi::draw_push_clip(&flatten(shape));
+
+				if let Some(outline) = outline {
+					ffi::draw_push_clip_path(&encode_path(outline));
+				}
+
 				ffi::draw_backdrop(&encode_filters(filters));
+
+				if outline.is_some() {
+					ffi::draw_pop();
+				}
+
 				ffi::draw_pop();
 			}
 		}

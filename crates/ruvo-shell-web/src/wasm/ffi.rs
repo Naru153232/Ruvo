@@ -386,6 +386,14 @@ pub fn draw_push_clip(shape: &Shape) {
 	unsafe { raw::draw_push_clip(shape.as_ptr()) }
 }
 
+/// 描く範囲をパスの内側に狭める。`draw_pop` で戻す。
+pub fn draw_push_clip_path(path: &[f32]) {
+	let (pointer, len) = slice!(path);
+
+	// SAFETY: 上記のとおり。
+	unsafe { raw::draw_push_clip_path(pointer, len) }
+}
+
 /// 変形を重ねる。
 pub fn draw_push_transform(matrix: &[f32; 6]) {
 	// SAFETY: 上記のとおり。
