@@ -108,6 +108,17 @@ impl Device {
 		Ok(String::from_utf8(result.stdout)?.trim().to_string())
 	}
 
+	/// AVD の名前。取れないときは None。
+	pub fn name(&self) -> Option<String> {
+		let text = self.read(&["emu", "avd", "name"]).ok()?;
+
+		text.lines()
+			.next()
+			.map(str::trim)
+			.filter(|name| !name.is_empty())
+			.map(String::from)
+	}
+
 	/// 利用可能な端末の起動を待ち、OS バージョンと ABI を端末から取得する。
 	pub fn connect(requested: Option<&str>) -> Result<Self> {
 		let adb = tool("platform-tools", "adb")?;

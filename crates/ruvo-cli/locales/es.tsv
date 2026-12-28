@@ -158,6 +158,7 @@ Ready: {}	Listo: {}
 Saved: {}	Guardado: {}
 No cache. Run ruvo setup {}	No hay caché. Ejecuta ruvo setup {}
 Preparing the engine for {}	Preparando el motor para {}
+Launching on {}	Abriendo en {}
 The C++ file path is not valid UTF-8	La ruta del archivo C++ no es UTF-8 válido
 The library has no name	La biblioteca no tiene nombre
 Cannot create {}	No se puede crear {}

@@ -158,6 +158,7 @@ Ready: {}	Siap: {}
 Saved: {}	Disimpan: {}
 No cache. Run ruvo setup {}	Tidak ada cache. Jalankan ruvo setup {}
 Preparing the engine for {}	Menyiapkan mesin untuk {}
+Launching on {}	Meluncurkan di {}
 The C++ file path is not valid UTF-8	Jalur file C++ bukan UTF-8 yang valid
 The library has no name	Pustaka tidak memiliki nama
 Cannot create {}	Tidak dapat membuat {}

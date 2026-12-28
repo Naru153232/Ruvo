@@ -353,7 +353,12 @@ fn prepare(
 		Some(path) => path,
 		None if frozen => anyhow::bail!("No cache. Run ruvo setup {}", platform.name()),
 		None => {
-			eprintln!("Preparing the engine for {}", platform.name());
+			let target = match driver.device_name(options) {
+				Some(device) => format!("{} ({device})", platform.name()),
+				None => platform.name().to_string(),
+			};
+
+			eprintln!("Preparing the engine for {target}");
 
 			match cache::setup(home, source, toolchain, driver.as_ref())? {
 				cache::Setup::Cached(path) | cache::Setup::Built(path) => path,

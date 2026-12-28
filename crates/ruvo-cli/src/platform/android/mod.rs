@@ -581,6 +581,11 @@ impl Driver for Android {
 		Ok(Some(folder.join("Ruvo.apk")))
 	}
 
+	/// 接続した仮想端末の AVD 名。
+	fn device_name(&self, _options: &LaunchOptions) -> Option<String> {
+		self.device.as_ref()?.name()
+	}
+
 	/// 準備した端末に APK と今回の接続設定を渡す。
 	fn launch(
 		&self,
@@ -593,6 +598,10 @@ impl Driver for Android {
 			.device
 			.clone()
 			.context("Specify an Android virtual device")?;
+
+		if let Some(name) = device.name() {
+			eprintln!("Launching on {name}");
+		}
 
 		session::launch(device, artifact, url, token, &options.storage_scope)
 	}

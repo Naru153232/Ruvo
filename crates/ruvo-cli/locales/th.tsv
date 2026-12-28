@@ -158,6 +158,7 @@ Ready: {}	พร้อมแล้ว: {}
 Saved: {}	บันทึกแล้ว: {}
 No cache. Run ruvo setup {}	ไม่มีแคช รัน ruvo setup {}
 Preparing the engine for {}	กำลังเตรียมเอนจินสำหรับ {}
+Launching on {}	กำลังเปิดบน {}
 The C++ file path is not valid UTF-8	พาธไฟล์ C++ ไม่ใช่ UTF-8 ที่ถูกต้อง
 The library has no name	ไลบรารีไม่มีชื่อ
 Cannot create {}	สร้าง {} ไม่ได้

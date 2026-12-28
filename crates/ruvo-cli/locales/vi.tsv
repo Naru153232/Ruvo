@@ -158,6 +158,7 @@ Ready: {}	Sẵn sàng: {}
 Saved: {}	Đã lưu: {}
 No cache. Run ruvo setup {}	Không có bộ nhớ đệm. Chạy ruvo setup {}
 Preparing the engine for {}	Đang chuẩn bị engine cho {}
+Launching on {}	Đang khởi chạy trên {}
 The C++ file path is not valid UTF-8	Đường dẫn tệp C++ không phải UTF-8 hợp lệ
 The library has no name	Thư viện không có tên
 Cannot create {}	Không tạo được {}
