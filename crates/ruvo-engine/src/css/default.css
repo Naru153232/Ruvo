@@ -1243,15 +1243,18 @@ textarea:focus {
 }
 
 .ruvo-bottom-ios .ruvo-bottom-badge {
-	top: -3px;
-	left: calc(50% + 6px);
+	box-sizing: border-box;
+	top: -5px;
+	left: calc(50% + 2px);
 	min-width: 18px;
 	height: 18px;
-	padding: 0 5px;
+	padding: 0 3px;
+	border: 2px solid #f9fafb;
 	border-radius: 9px;
-	font-size: 12px;
+	background-color: #ff3b30;
+	font-size: 11px;
 	font-weight: 600;
-	line-height: 18px;
+	line-height: 14px;
 }
 
 /* 見出しがあるときは、絵柄と見出しの組を左右の端から均等に並べる。 */
@@ -1301,6 +1304,11 @@ textarea:focus {
 	.ruvo-bottom-bar {
 		border-top-color: #38383a;
 		background-color: #161618;
+	}
+
+	/* バッジの縁は、バーの地の色にする。 */
+	.ruvo-bottom-ios .ruvo-bottom-badge {
+		border-color: #161618;
 	}
 
 	.ruvo-bottom-android .ruvo-bottom-bar {
