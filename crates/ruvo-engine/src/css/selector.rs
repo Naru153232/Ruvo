@@ -1,5 +1,6 @@
 //! セレクターの解析と照合。照合は一番右の要素から左へ進める。
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use cssparser::{ParseError, Parser, Token};
@@ -13,6 +14,13 @@ pub struct Selector {
 	/// 右から左の順。結合子は、1つ右の要素との関係を表す。
 	parts: Vec<(Combinator, Compound)>,
 	pub specificity: Specificity,
+}
+
+/// 祖先か兄弟の条件に使うクラスと属性の名前。ここにない名前は、変わっても他の要素に影響しない。
+#[derive(Debug, Default)]
+pub struct OuterNames {
+	pub classes: HashSet<String>,
+	pub attributes: HashSet<String>,
 }
 
 /// id、クラス、タグの数。左から順に比べる。
@@ -350,6 +358,30 @@ impl Selector {
 		}
 
 		false
+	}
+
+	/// 一番右ではない要素の条件に使う名前を集める。`outer` は、全体が祖先か兄弟の条件のとき。
+	pub fn collect_outer(&self, outer: bool, found: &mut OuterNames) {
+		for (index, (_, compound)) in self.parts.iter().enumerate() {
+			let outer = outer || index > 0;
+
+			for simple in compound {
+				match simple {
+					Simple::Class(class) if outer => {
+						found.classes.insert(class.to_string());
+					}
+					Simple::Attribute(name, _) if outer => {
+						found.attributes.insert(name.to_string());
+					}
+					Simple::Is(list) | Simple::Where(list) | Simple::Not(list) => {
+						for selector in list.iter() {
+							selector.collect_outer(outer, found);
+						}
+					}
+					_ => {}
+				}
+			}
+		}
 	}
 
 	/// 兄弟の増減で結果が変わりうるかを返す。

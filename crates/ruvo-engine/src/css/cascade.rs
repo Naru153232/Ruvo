@@ -8,7 +8,7 @@ use ruvo_platform::{Size, Viewport};
 use super::apply::{Applied, Context, apply};
 use super::copy::copy_property;
 use super::media::Facts;
-use super::selector::{Element, Specificity};
+use super::selector::{Element, OuterNames, Specificity};
 use super::sheet::{ANONYMOUS, Declaration, Keyframes, Rule, Sheet, parse_sheet};
 use super::style::{Display, LayoutStyle, PaintStyle, Style, TextScale};
 use super::token::{Tok, Vars, expand_vars, has_container_unit, has_keyword};
@@ -27,6 +27,22 @@ pub struct StyleSet {
 	platform: String,
 	/// `@layer` の、弱い順の番号。
 	layers: Layers,
+}
+
+impl StyleSet {
+	/// 既定と今のシートで、祖先か兄弟の条件に使う名前を返す。
+	pub fn outer_names(&self) -> OuterNames {
+		let mut found = OuterNames::default();
+		let own = self.sheets.iter().flat_map(|source| &source.sheet.rules);
+
+		for rule in self.default.rules.iter().chain(own) {
+			for selector in rule.selectors.iter() {
+				selector.collect_outer(false, &mut found);
+			}
+		}
+
+		found
+	}
 }
 
 /// 層の名前ごとの、1から始まる弱い順の番号。名前は `layer_key` で作る。
