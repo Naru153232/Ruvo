@@ -33,7 +33,7 @@ export type ModalProps = Omit<ViewProps, "onPress" | "onClick"> & {
 export type DrawerProps = ModalProps & { side?: "left" | "right" } & Parts<"overlay" | "panel">;
 
 /** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
-const CLOSING = { none: 0, fade: 200, slide: 250 };
+const CLOSING = { none: 0, fade: 150, slide: 200 };
 
 /** 表示の始めと終わりを知らせる。 */
 function useShown(props: ModalProps, shown: boolean): void {

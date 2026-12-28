@@ -39,7 +39,7 @@ export type BottomSheetProps = Omit<ElementProps["view"], "onPress" | "onClick">
 } & Parts<"overlay" | "grip" | "handle" | "body" | "content">;
 
 /** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-bottom-sheet` と合わせる。 */
-const CLOSING = 250;
+const CLOSING = 200;
 /** 離したときの速さで、この時間(ミリ秒)だけ先の位置を目標にする。 */
 const FLING = 180;
 /** この距離(px)を超えるまでは押す操作とみなす。Engine がスクロールを始める距離と合わせる。 */
