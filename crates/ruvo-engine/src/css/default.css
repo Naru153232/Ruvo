@@ -1215,9 +1215,12 @@ textarea:focus {
 	min-height: 24px;
 }
 
+/* 24px より小さいアイコンも中央に置き、見出しと中心をそろえる。 */
 .ruvo-bottom-icon {
 	width: 24px;
 	height: 24px;
+	justify-content: center;
+	align-items: center;
 }
 
 /* バッジは絵柄の右上に重ね、絵柄を見出しの中央からずらさない。 */
