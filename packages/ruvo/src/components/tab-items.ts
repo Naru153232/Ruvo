@@ -2,7 +2,21 @@
 import { message } from "ruvo/messages";
 import { Fragment, jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, VNode } from "ruvo/jsx-runtime";
-import { useState } from "ruvo/state";
+import type { ScreenAnimation } from "ruvo/routes";
+import { useRef, useState } from "ruvo/state";
+
+/**
+ * タブを切り替えた時の、内容の出し方。`shift` は選んだ側から少し寄りながら現れる。
+ * ほかの名前は `Screen` の `animation` と同じ。
+ */
+export type TabAnimation = ScreenAnimation | "shift";
+
+export type TabAnimationProps = {
+	/** 切り替えた内容の出し方。省略すると `none` で、すぐに切り替える。 */
+	animation?: TabAnimation;
+	/** 出すのにかける時間(ミリ秒)。 */
+	animationDuration?: number;
+};
 
 /** アイコン。`import` した画像、`<Icon />` のような部品、選択の状態から作る関数のいずれか。 */
 export type TabIcon = Child | ((state: { selected: boolean }) => Child);
@@ -21,7 +35,7 @@ export type TabItemOptions = {
 	systemIcon?: string;
 	/** 選んでいる間の SF Symbols の名前。 */
 	selectedSystemIcon?: string;
-};
+} & TabAnimationProps;
 
 export type TabItemProps = TabItemOptions & {
 	/** 項目を区別する値。省略すると `title`。 */
@@ -132,18 +146,77 @@ export function useTabSelection(
 	return { selected, select };
 }
 
-/** 項目の内容。開いたことのある内容は隠して残し、状態を保つ。 */
-export function useTabPanes(entries: readonly TabEntry[], selected: string): Child {
+/** `default.css` に出し方がある名前。 */
+const PRESETS = new Set([
+	"fade", "fade_from_bottom", "slide_from_right", "slide_from_left",
+	"slide_from_top", "slide_from_bottom", "zoom",
+]);
+
+/** 内容を出す動きの、クラスと `style`。`forward` は後ろの項目を選んだとき。 */
+function paneMotion(motion: TabAnimationProps, forward: boolean) {
+	const { animation = "none", animationDuration: duration } = motion;
+
+	if (animation === "none") {
+		return { name: "", style: {} };
+	}
+
+	let name = "";
+	let custom: string | undefined;
+
+	if (animation === "shift") {
+		name = forward ? "ruvo-tab-shift-next" : "ruvo-tab-shift-previous";
+	} else if (animation === "default") {
+		name = "ruvo-screen-fade";
+	} else if (PRESETS.has(animation)) {
+		name = `ruvo-screen-${animation}`;
+	} else {
+		custom = animation;
+	}
+
+	return {
+		name,
+		style: {
+			animation: custom,
+			animationDuration: duration === undefined ? undefined : `${duration}ms`,
+		},
+	};
+}
+
+/**
+ * 項目の内容。開いたことのある内容は隠して残し、状態を保つ。
+ * 切り替えるまでは動かさないので、最初の内容はそのまま表示する。
+ */
+export function useTabPanes(
+	entries: readonly TabEntry[], selected: string, motion: TabAnimationProps = {},
+): Child {
 	const [visited] = useState<Set<string>>(() => new Set());
+	const shown = useRef({ name: selected, switched: false, forward: true });
+	const before = shown.current;
+
+	if (before.name !== selected) {
+		const index = (name: string): number => entries.findIndex((entry) => entry.name === name);
+
+		shown.current = {
+			name: selected, switched: true, forward: index(selected) > index(before.name),
+		};
+	}
 
 	visited.add(selected);
 
-	return entries.filter((entry) => visited.has(entry.name)).map((entry) =>
-		jsx("view", {
-			class: "ruvo-tab-pane",
+	return entries.filter((entry) => visited.has(entry.name)).map((entry) => {
+		const current = entry.name === selected;
+		const { name, style } = current && shown.current.switched
+			? paneMotion({
+				animation: entry.animation ?? motion.animation,
+				animationDuration: entry.animationDuration ?? motion.animationDuration,
+			}, shown.current.forward)
+			: { name: "", style: {} };
+
+		return jsx("view", {
+			class: name ? `ruvo-tab-pane ${name}` : "ruvo-tab-pane",
 			role: "tabpanel",
-			style: entry.name === selected ? undefined : { display: "none" },
+			style: current ? style : { display: "none" },
 			children: entry.component ? jsx(entry.component, {}) : entry.content,
-		}, entry.name),
-	);
+		}, entry.name);
+	});
 }

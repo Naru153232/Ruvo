@@ -19,7 +19,7 @@ export default function App() {
 }
 ```
 
-項目の属性 (`title`、`icon`、`badge`、`disabled`、`component` など) は [BottomTab](bottom-tab.md) と同じです。`value`、`defaultValue`、`onChange` も同じように使えます。
+項目の属性 (`title`、`icon`、`badge`、`disabled`、`component` など) は [BottomTab](bottom-tab.md) と同じです。`value`、`defaultValue`、`onChange`、`animation`、`animationDuration` も同じように使えます。
 
 | `options` | 意味 |
 |---|---|

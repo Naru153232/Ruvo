@@ -21,6 +21,8 @@ export type Route<P extends string = string> = {
 	readonly params: RouteParams<P>;
 	readonly query: Readonly<Record<string, string>>;
 	readonly active: boolean;
+	/** 下に戻れる画面があるか。 */
+	readonly canGoBack: boolean;
 };
 
 /**

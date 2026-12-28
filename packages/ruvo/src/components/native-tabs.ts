@@ -8,7 +8,7 @@ import type { BottomTabsProps } from "ruvo/bottom-tabs";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component } from "ruvo/jsx-runtime";
 import { nativeAvailable } from "ruvo/native";
-import type { TabItemProps } from "ruvo/tab-items";
+import type { TabAnimationProps, TabItemProps } from "ruvo/tab-items";
 
 export type NativeBottomTabsProps = Omit<BottomTabsProps, "appearance" | "renderTab" | "renderBar" | "labels">;
 
@@ -26,16 +26,24 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 
 export type NativeBottomTabViewProps = Omit<NativeBottomTabsProps, "items" | "value" | "onChange">
 	& Pick<BottomTabViewProps, "value" | "defaultValue" | "onChange">
-	& { options?: Pick<NativeBottomTabsProps, "tint" | "hidden"> };
+	& TabAnimationProps
+	& { options?: Pick<NativeBottomTabsProps, "tint" | "hidden"> & TabAnimationProps };
 
 /** タブ 1 つ。`NativeBottomTab.View` の直下に置く。 */
 const Item: Component<TabItemProps> = () => null;
 
 const View: Component<NativeBottomTabViewProps> = (props) => {
-	const { options, value, defaultValue, onChange, children, ...given } = props;
-	const tabs = useBottomTabView(Item, { value, defaultValue, onChange, children });
+	const {
+		options, value, defaultValue, onChange, children, animation, animationDuration, ...given
+	} = props;
+	const {
+		animation: name = animation, animationDuration: time = animationDuration, ...bar
+	} = options ?? {};
+	const tabs = useBottomTabView(Item, {
+		value, defaultValue, onChange, children, animation: name, animationDuration: time,
+	});
 
-	return jsx(NativeBottomTabs, { ...given, ...options, ...tabs });
+	return jsx(NativeBottomTabs, { ...given, ...bar, ...tabs });
 };
 
 /** `BottomTab` と同じ書き方で、OS 標準のタブバーを使う。 */

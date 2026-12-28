@@ -46,6 +46,10 @@ export default function App() {
 | `options.hidden` | バーを隠す |
 | `safeArea` | 下の安全な領域の余白を入れるか。ほかのタブの中では自動で入れない。画面の途中に単独で置くときは `false` |
 | `value`、`defaultValue`、`onChange` | 選んでいる項目を自分で扱う |
+| `options.animation` | 切り替えた内容の出し方。`"none"` (省略時)、`"fade"`、`"shift"`、`Screen` の `animation` と同じ名前、CSS の `animation` |
+| `options.animationDuration` | 出すのにかける時間 (ミリ秒) |
+
+`animation` と `animationDuration` は `BottomTab.Item` にも指定でき、項目の指定が優先します。動くのは内容を持つ項目だけで、下の「Router と使う」書き方では動きません。
 
 一度開いた内容は隠して残すので、切り替えても入力中の値などは消えません。`renderTab` と `renderBar` は [BottomTabs](bottom-tabs.md) と同じです。`Item` は `View` の直下に置きます。自分の部品で包むと項目になりません。
 

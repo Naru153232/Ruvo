@@ -63,6 +63,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/navigation/routes.ts"),
 	),
 	(
+		"ruvo/native-stack",
+		"native-stack.ts",
+		include_str!("../../../packages/ruvo/src/navigation/native-stack.ts"),
+	),
+	(
 		"ruvo/operation",
 		"operation.ts",
 		include_str!("../../../packages/ruvo/src/core/operation.ts"),

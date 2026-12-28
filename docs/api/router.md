@@ -1,5 +1,7 @@
 # 画面遷移
 
+React Navigation の native-stack と同じ書き方は [native-stack](../use/native-stack.md) を参照してください。
+
 `ruvo/router` の `Router` をアプリに一つ置き、`Screen` で画面を登録します。`ruvo init` で作成したプロジェクトの `src/App.tsx` に次の例を入れると、書名を押して詳細を開けます。既存プロジェクトでは新しい CLI を導入してから、次のコマンドで SDK を更新してください。
 
 ```sh
@@ -67,7 +69,7 @@ export default function App(): JSXElement {
 ## 画面の宣言と引数
 
 - 初期画面は `/` です。別の画面を開く場合は `initialPath="/books/sea"` のように具体的なパスを渡します。`Router` の子には `Screen`、その配列やフラグメントを置けます。
-- `Route<"/books/:id">` は文字列の `params.id`、実際のパス `path`、宣言したパス `pattern`、クエリの辞書 `query`、表示中かを表す `active` を受け取ります。`RouteParams<"/books/:id">` で引数の型だけを得られます。
+- `Route<"/books/:id">` は文字列の `params.id`、実際のパス `path`、宣言したパス `pattern`、クエリの辞書 `query`、表示中かを表す `active`、下に戻れる画面があるかを表す `canGoBack` を受け取ります。`RouteParams<"/books/:id">` で引数の型だけを得られます。
 - パスの引数名は英字または `_` で始まる英数字と `_` です。型検査はリテラルの引数名と値を検査します。画面が登録されているかは実行時に確認します。未登録のパスを `push` などに渡すとエラーが発生します。
 - `/books/new` と `/books/:id` は固定の `new` を優先します。`/books/:id` と `/books/:title` のように同じ位置で区別できない宣言はエラーです。
 - 引数の文字列は区間単位で符号化されます。外から受け取ったリンクはクエリを分けてから復号し、同名のクエリは最後の値を採用します。空の区間、`.`、`..`、制御文字、不正なパーセント符号化や 4096 文字を超えるパスは受け付けません。

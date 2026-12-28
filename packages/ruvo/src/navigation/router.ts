@@ -369,17 +369,40 @@ function dragStyle(drag: Drag | null, width: number, sign: number) {
 	};
 }
 
+/** 一度作った画面の中身。 */
+type Content = { path: string; active: boolean; index: number; component: unknown; node: VNode };
+
+/**
+ * 画面の部品の要素。渡す値が同じ間は同じ要素を返し、遷移や指の動きのたびに
+ * すべての画面を作り直さない。
+ */
+function content(
+	cache: Map<number, Content>, key: number, route: Match, active: boolean, index: number,
+): VNode {
+	const { definition, path, params, query } = route;
+	const found = cache.get(key);
+
+	if (found && found.path === path && found.active === active && found.index === index
+		&& found.component === definition.component) {
+		return found.node;
+	}
+
+	const node = jsx(definition.component, {
+		path, pattern: definition.pattern, params, query, active, canGoBack: index > 0,
+	});
+
+	cache.set(key, { path, active, index, component: definition.component, node });
+
+	return node;
+}
+
 /** 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。 */
 function screen(
 	item: Entry, route: Match, visible: boolean, canGoBack: boolean, props: RouterProps,
-	motion: string, role: Role = "", drag: Drag | null = null, width = 0, sign = 1,
+	child: VNode, motion: string, role: Role = "", drag: Drag | null = null, width = 0, sign = 1,
 ): VNode {
-	const { definition, path, params, query } = route;
 	const { name, duration } = motionOf(route, props);
 	const custom = name !== "default" && name !== "none" && !PRESETS.has(name);
-	const child = jsx(definition.component, {
-		path, pattern: definition.pattern, params, query, active: visible,
-	});
 	const classes = [
 		"ruvo-screen",
 		item.modal ? "ruvo-modal" : "",
@@ -501,6 +524,8 @@ export function Router(props: RouterProps): VNode {
 	const [motions] = useState(() => new Map<number, string>());
 	const isFirst = motions.size === 0;
 	const last = useRef(shown);
+	const tab = useRef(current.selected);
+	const [contents] = useState(() => new Map<number, Content>());
 	const moving = useRef<{ kind: "push" | "pop"; entry: Entry } | null>(null);
 	const drag = useRef<Drag | null>(null);
 	const width = useRef(0);
@@ -533,9 +558,16 @@ export function Router(props: RouterProps): VNode {
 			motions.set(shown.key, "");
 		}
 
+		// タブの切り替えは、戻る動きにしない。
+		if (tab.current !== current.selected) {
+			motions.set(shown.key, "");
+		}
+
 		drag.current = null;
 		last.current = shown;
 	}
+
+	tab.current = current.selected;
 
 	const transition = moving.current;
 	const movingRoute = transition ? match(routes, transition.entry.path) : undefined;
@@ -549,6 +581,11 @@ export function Router(props: RouterProps): VNode {
 		// 追加では新しい画面、戻るときは消える画面の長さだけ、両方を見せる。
 		const entry = transition.kind === "pop" ? transition.entry : shown;
 		const timer = clock.setTimeout(() => {
+			// 動き終えた指定は外す。残すと、隠して表示し直すたびに動きがやり直される。
+			if (transition.kind === "push") {
+				motions.set(shown.key, "");
+			}
+
 			moving.current = null;
 			redraw();
 		}, exitTime(entry, required(routes, entry.path), props));
@@ -629,7 +666,15 @@ export function Router(props: RouterProps): VNode {
 		});
 	});
 
-	const children = current.tabs.flatMap((tab) => tab.stack.map((item) => {
+	const alive = new Set(current.tabs.flatMap((tab) => tab.stack.map((item) => item.key)));
+
+	contents.forEach((_, key) => {
+		if (!alive.has(key) && key !== leaving?.key) {
+			contents.delete(key);
+		}
+	});
+
+	const children = current.tabs.flatMap((tab) => tab.stack.map((item, index) => {
 		const route = required(routes, item.path);
 		const { name } = motionOf(route, props);
 		const reveal = name === "none" ? "" : "ruvo-screen-reveal";
@@ -651,7 +696,8 @@ export function Router(props: RouterProps): VNode {
 		const role: Role = !moved ? "" : item === shown ? "top" : "under";
 
 		return screen(
-			item, route, item === shown, tab.stack.length > 1, props, motion, role,
+			item, route, item === shown, tab.stack.length > 1, props,
+			content(contents, item.key, route, item === shown, index), motion, role,
 			dragging, width.current, sign,
 		);
 	}));
@@ -660,7 +706,12 @@ export function Router(props: RouterProps): VNode {
 		// 末尾に置いて、戻り先の画面より手前に描く。
 		const motion = enterClass(motionOf(movingRoute, props).name);
 
-		children.push(screen(leaving, movingRoute, false, false, props, motion, "leaving"));
+		const index = contents.get(leaving.key)?.index ?? 1;
+
+		children.push(screen(
+			leaving, movingRoute, false, false, props,
+			content(contents, leaving.key, movingRoute, false, index), motion, "leaving",
+		));
 	}
 
 	return jsx("view", {

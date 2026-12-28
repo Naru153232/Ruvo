@@ -5,13 +5,16 @@ import type { BottomTabItem, BottomTabsProps } from "ruvo/bottom-tabs";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component } from "ruvo/jsx-runtime";
 import { collectTabs, useTabPanes, useTabSelection } from "ruvo/tab-items";
-import type { TabItemProps, TabSelectionProps } from "ruvo/tab-items";
+import type { TabAnimationProps, TabItemProps, TabSelectionProps } from "ruvo/tab-items";
 
-export type BottomTabViewOptions = Pick<BottomTabsProps, "appearance" | "tint" | "labels" | "hidden">;
+export type BottomTabViewOptions =
+	& Pick<BottomTabsProps, "appearance" | "tint" | "labels" | "hidden">
+	& TabAnimationProps;
 
 export type BottomTabViewProps =
 	& Omit<BottomTabsProps, "items" | "value" | "onChange">
 	& TabSelectionProps
+	& TabAnimationProps
 	& { options?: BottomTabViewOptions };
 
 /** タブ 1 つ。`BottomTab.View` の直下に置く。 */
@@ -22,13 +25,15 @@ const Item: Component<TabItemProps> = () => null;
  *
  * 内容を持つ項目がなく、`name` がすべてパスで `value` もなければ、Router のタブになる。
  */
-export function useBottomTabView(item: Component<TabItemProps>, props: TabSelectionProps & { children?: Child }) {
+export function useBottomTabView(
+	item: Component<TabItemProps>, props: TabSelectionProps & TabAnimationProps & { children?: Child },
+) {
 	const { entries, rest } = collectTabs(props.children, item);
 	const withContent = entries.some((entry) => entry.component || entry.content !== undefined);
 	const routed = !withContent && props.value === undefined
 		&& entries.every((entry) => entry.name.startsWith("/"));
 	const { selected, select } = useTabSelection(entries, props);
-	const panes = useTabPanes(entries, selected);
+	const panes = useTabPanes(entries, selected, props);
 	const items: BottomTabItem[] = entries.map((entry) => ({
 		value: entry.name,
 		label: entry.title ?? entry.name,
@@ -50,9 +55,15 @@ export function useBottomTabView(item: Component<TabItemProps>, props: TabSelect
 
 const View: Component<BottomTabViewProps> = (props) => {
 	const { options, value, defaultValue, onChange, children, ...given } = props;
-	const tabs = useBottomTabView(Item, { value, defaultValue, onChange, children });
+	const {
+		animation = props.animation, animationDuration = props.animationDuration, ...bar
+	} = options ?? {};
+	const tabs = useBottomTabView(Item, {
+		value, defaultValue, onChange, children, animation, animationDuration,
+	});
+	const { animation: _name, animationDuration: _time, ...rest } = given;
 
-	return jsx(BottomTabs, { ...given, ...options, ...tabs });
+	return jsx(BottomTabs, { ...rest, ...bar, ...tabs });
 };
 
 /** 画面下のタブ。 */

@@ -760,7 +760,64 @@ textarea:focus {
 	}
 }
 
-/* Router の画面の移り変わりと、タブの内容の切り替え。 */
+/* `ruvo/native-stack` の画面。見出しの下に内容を置く。 */
+.ruvo-stack {
+	width: 100%;
+	height: 100%;
+}
+
+.ruvo-stack-header {
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 8px;
+	border-bottom: 1px solid rgb(128 128 128 / 0.25);
+}
+
+.ruvo-stack-side {
+	flex: 1 1 0;
+	flex-direction: row;
+	align-items: center;
+}
+
+.ruvo-stack-right {
+	justify-content: flex-end;
+}
+
+.ruvo-stack-center {
+	flex: 0 1 auto;
+	align-items: center;
+}
+
+.ruvo-stack-title {
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.ruvo-stack-back {
+	flex-direction: row;
+	align-items: center;
+	gap: 4px;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 8px;
+	border: none;
+	background-color: transparent;
+	color: #007aff;
+}
+
+.ruvo-stack-chevron {
+	font-size: 30px;
+	line-height: 32px;
+}
+
+.ruvo-stack-content {
+	flex: 1 1 0;
+	min-height: 0;
+}
+
+/* Router の画面の移り変わりと、タブの内容の切り替え。タブは指定したときだけ動く。 */
 .ruvo-screen-push {
 	animation: ruvo-screen-push 0.25s ease-out;
 }
@@ -769,9 +826,31 @@ textarea:focus {
 	animation: ruvo-slide-up 0.3s ease-out;
 }
 
-.ruvo-screen-reveal,
-.ruvo-tab-pane {
+.ruvo-screen-reveal {
 	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+/* タブの `animation="shift"`。 */
+.ruvo-tab-shift-next {
+	animation: ruvo-tab-shift-next 0.2s ease-out;
+}
+
+.ruvo-tab-shift-previous {
+	animation: ruvo-tab-shift-previous 0.2s ease-out;
+}
+
+@keyframes ruvo-tab-shift-next {
+	from {
+		opacity: 0;
+		transform: translateX(32px);
+	}
+}
+
+@keyframes ruvo-tab-shift-previous {
+	from {
+		opacity: 0;
+		transform: translateX(-32px);
+	}
 }
 
 @keyframes ruvo-screen-push {

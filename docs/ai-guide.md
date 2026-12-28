@@ -184,8 +184,9 @@ export default function App() {
 | 読み込み先 | 内容 |
 |---|---|
 | `ruvo/router` | `Router` `Screen` `router`（画面の移動。`Screen` の `animation` は `default` `none` `fade` `fade_from_bottom` `slide_from_right` `slide_from_left` `slide_from_top` `slide_from_bottom` `zoom`、時間は `animationDuration`） |
-| `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う。`BottomTab` は iOS で OS のタブバー |
+| `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う。`BottomTab` は iOS で OS のタブバー。切り替えの動きは `animation` (`fade` `shift` など、省略時はなし) |
 | `ruvo` | `SymbolView` `isSymbolAvailable` (iOS と macOS の SF Symbols。ほかは `fallback`) |
+| `ruvo/native-stack` | `createNativeStackNavigator` (`Navigator` `Screen`)、`useNavigation` `useRoute` `navigation`。アプリの一番上に画面をまとめて登録し、名前で移動する |
 | `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `renderTab` `renderBar`) |
 | `ruvo/native-tabs` | `NativeBottomTab` `NativeBottomTabs` `isNativeTabBarAvailable` (中身に重ねるタブバー。iOS は SwiftUI の `TabView`) |
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
