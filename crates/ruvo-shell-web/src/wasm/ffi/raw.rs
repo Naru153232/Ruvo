@@ -126,6 +126,8 @@ unsafe extern "C" {
 	pub fn draw_image(id: f64, rect: *const f32, clip: *const f32);
 	/// クリップ領域を設定して以前の状態を保存する。
 	pub fn draw_push_clip(shape: *const f32);
+	/// 描く範囲をパスの内側に狭める。
+	pub fn draw_push_clip_path(path: *const f32, length: usize);
 	/// 座標変換を追加し以前の状態を保存する。
 	pub fn draw_push_transform(matrix: *const f32);
 	/// 奥行きのある平面の中身を描くレイヤーを開始する。

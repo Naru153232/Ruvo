@@ -23,6 +23,21 @@ pub struct Candidate {
 	overlays: (usize, usize),
 }
 
+impl Candidate {
+	/// 命令を `at` に `added` 個入れたときに、覚えた範囲を直す。
+	pub(super) fn shift(&mut self, at: usize, added: usize) {
+		for range in [&mut self.all, &mut self.inner] {
+			if range.start >= at {
+				range.start += added;
+			}
+
+			if range.end > at {
+				range.end += added;
+			}
+		}
+	}
+}
+
 /// 命令を重ねる順に調べて、`at` で開いている切り抜きの範囲を返す。ほかの効果の中なら `None`。
 fn open_clip(commands: &[Command], screen: Rect) -> Option<Rect> {
 	let mut open: Vec<Option<Rect>> = Vec::new();

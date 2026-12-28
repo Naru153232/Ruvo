@@ -1,6 +1,7 @@
 //! UIツリーから描画命令を作る。
 
 mod background;
+mod blend;
 mod border;
 pub(crate) mod boxes;
 mod canvas;
@@ -65,6 +66,8 @@ pub struct Painter<'a> {
 	pub glass_container: Option<(NodeId, f32)>,
 	/// OS のガラスより下と手前への、命令の振り分け。
 	pub layers: glass::Layers,
+	/// OS のガラスを使えないときに、近いガラスをつなげて描くまとまり。
+	pub blend: Option<blend::Group>,
 	/// 変形か効果を掛けている祖先の数。この中では、描く位置と画面の位置が一致しない。
 	pub displaced: usize,
 	/// OS の操作部品にした要素。
@@ -153,7 +156,7 @@ pub fn paint(mut painter: Painter<'_>) -> Painted {
 
 	let front = front::separate(&mut painter);
 
-	painter.layers.route(&painter.commands, false);
+	painter.layers.route(&painter.commands, false, None);
 
 	let mut overlays = std::mem::take(&mut painter.overlays).finish();
 	let covered = control::hide_covered(&painter.controls, &painter.commands, &mut overlays);
@@ -208,6 +211,8 @@ impl Painter<'_> {
 		if style.layout.display == Display::None || style.paint.opacity <= 0.0 {
 			return;
 		}
+
+		self.blend_child(node.parent);
 
 		let transformed = style.paint.has_transform() || space.is_some();
 		let at = if transformed { at } else { self.snap_point(at) };
@@ -277,16 +282,38 @@ impl Painter<'_> {
 				.element()
 				.and_then(|element| element.text("data-glass-container"));
 
+			let mut held = None;
+			let own_group = spacing.is_some() && !self.native_glass;
+
 			if let Some(spacing) = spacing {
-				self.glass_container = Some((id, spacing.parse().unwrap_or(0.0)));
+				let spacing = spacing.parse().unwrap_or(0.0);
+
+				self.glass_container = Some((id, spacing));
+
+				if own_group {
+					let group = blend::Group::new(id, spacing, self.commands.len());
+
+					held = self.blend.replace(group);
+				}
 			}
 
 			self.contents(id, node, &style, rect, frame);
+
+			if own_group {
+				let finished = std::mem::replace(&mut self.blend, held);
+
+				if let Some(group) = finished {
+					self.blend_finish(group);
+				}
+			}
+
 			self.glass_container = outer;
 			self.control_drawn(id);
 
 			if is_glass {
-				self.layers.route(&self.commands, true);
+				let group = self.glass_container.map(|(node, _)| node);
+
+				self.layers.route(&self.commands, true, group);
 				self.glass = None;
 			}
 		}
@@ -342,11 +369,16 @@ impl Painter<'_> {
 			return false;
 		};
 		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
-		self.layers.route(&self.commands, false);
+		self.layers.route(&self.commands, false, None);
 
 		let shown = self.overlays.shown(rect, screen);
 
-		if shown.width <= 0.0 || shown.height <= 0.0 || self.layers.overlaps(&shown) {
+		if shown.width <= 0.0
+			|| shown.height <= 0.0
+			|| self
+				.layers
+				.overlaps(&shown, self.glass_container.map(|(node, _)| node))
+		{
 			return false;
 		}
 
@@ -362,7 +394,8 @@ impl Painter<'_> {
 			return false;
 		}
 
-		self.layers.claim(shown);
+		self.layers
+			.claim(shown, self.glass_container.map(|(node, _)| node));
 		self.glass = Some(id);
 		true
 	}
@@ -387,7 +420,7 @@ impl Painter<'_> {
 		self.align(frame, &own, &mut steps);
 
 		// OS のガラスは、影、背景、枠線の代わりになる。
-		if !style.text.hidden && self.glass != Some(id) {
+		if !style.text.hidden && self.glass != Some(id) && !self.blend_defer(id, rect) {
 			self.decorations(node, style, rect);
 		}
 

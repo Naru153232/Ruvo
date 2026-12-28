@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use ruvo_platform::{
 	Brush, Color, Command, FillRule, Filter, GlyphRun, ImageId, Projection, Rect, RoundedRect,
-	Scene,
+	Scene, VectorPath,
 };
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
@@ -432,10 +432,15 @@ impl CpuRenderer {
 					index = end + 1;
 					continue;
 				}
-				Command::Backdrop { shape, filters } => {
+				Command::Backdrop {
+					shape,
+					filters,
+					outline,
+				} => {
 					self.backdrop(
 						&commands[..index],
 						*shape,
+						outline.as_deref(),
 						filters,
 						limit,
 						background,
@@ -538,6 +543,7 @@ impl CpuRenderer {
 		&mut self,
 		before: &[Command],
 		shape: RoundedRect,
+		outline: Option<&VectorPath>,
 		filters: &[Filter],
 		limit: Area,
 		background: Color,
@@ -565,7 +571,18 @@ impl CpuRenderer {
 			);
 		}
 
+		if let Some(outline) = outline {
+			// `paste` と同じく、画素の座標で切り抜く。変形は `paste` が戻す。
+			self.context.set_transform(Affine::IDENTITY);
+			self.context
+				.push_clip_path(&(transform * vector_path(outline)));
+		}
+
 		self.paste(pixels, region, Some(&shape), transform);
+
+		if outline.is_some() {
+			self.context.pop_clip();
+		}
 	}
 
 	/// 命令を `size` の大きさの新しい作業領域に描き、`region` の画素を返す。
