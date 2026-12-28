@@ -131,6 +131,10 @@ const MESSAGES = {
 		"ruvo: read() は useResource を呼んだ部品より下の部品で呼びます",
 		"ruvo: call read() in a component below the one that called useResource",
 	],
+	"stack.back": [
+		"戻る",
+		"Back",
+	],
 	"router.none": [
 		"表示中の Router がありません",
 		"No Router is shown",

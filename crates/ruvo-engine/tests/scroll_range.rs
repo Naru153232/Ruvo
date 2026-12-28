@@ -150,7 +150,7 @@ fn sticky_respects_paddings_and_margins() {
 	let direct = format!(
 		"['create',3,'view'],['prop',3,'style','flex:none;height:20px'],['insert',2,3,null],\
 		['create',4,'view'],['prop',4,'style','flex:none;{mark};top:3px;margin:5px 0'],\
-		['insert',2,4,null],['create',5,'view'],\
+		['insert',2,4,null],['create',5,'button'],\
 		['prop',5,'style','flex:none;height:200px'],['insert',2,5,null]"
 	);
 	let framed = "border:4px solid black;padding:10px";
@@ -164,7 +164,7 @@ fn sticky_respects_paddings_and_margins() {
 		['prop',3,'style','flex:none;height:120px;border:2px solid black;padding:3px'],\
 		['insert',2,3,null],['create',4,'view'],\
 		['prop',4,'style','flex:none;{mark};top:0;margin:5px 0 8px'],['insert',3,4,null],\
-		['create',5,'view'],['prop',5,'style','flex:none;height:200px'],['insert',2,5,null]"
+		['create',5,'button'],['prop',5,'style','flex:none;height:200px'],['insert',2,5,null]"
 	);
 
 	assert_eq!(stuck("", &boxed, 0.0), [5.0, 10.0]);
@@ -319,4 +319,30 @@ fn modals_do_not_scroll_what_is_behind() {
 	let mut held = App::with_ops(&format!("{ops},['prop',2,'data-ruvo-modal',true]"), "");
 
 	assert!(!wheel(&mut held, 0.0, 10.0));
+}
+
+/// `display: none` で隠した画面は、表示し直しても、スクロールした位置のまま。
+#[test]
+fn hidden_content_keeps_its_scroll_position() {
+	let code = "globalThis.__ruvo.commit([['create',1,'view'],['root',1],['create',2,'view'],['insert',1,2,null],\
+		['create',3,'view'],['prop',3,'style','width:100px;height:100px;overflow:auto'],['insert',2,3,null],\
+		['create',4,'view'],['prop',4,'style','flex:none;height:500px;background:#000'],['insert',3,4,null],\
+		['create',5,'button'],['prop',5,'style','position:absolute;top:0;left:200px;width:50px;height:50px'],['insert',1,5,null]]);\
+		let hidden = false;\
+		globalThis.__ruvo.onEvent((id,type)=>{ if(id===5&&type==='click'){ hidden = !hidden; globalThis.__ruvo.commit([['prop',2,'style',hidden?'display:none':'']]); } });";
+	let mut app = App::new();
+
+	app.update(vec![common::module("src/App.tsx", code)], "");
+	wheel(&mut app, 0.0, 60.0);
+
+	// 中身の四角形だけを見る。ボタンの背景は除く。
+	let content = |app: &mut App| -> Vec<[f32; 4]> {
+		app.boxes().into_iter().filter(|rect| rect[3] == 500.0).collect()
+	};
+	let scrolled = content(&mut app);
+
+	app.click(210.0, 10.0);
+	assert!(content(&mut app).is_empty());
+	app.click(210.0, 10.0);
+	assert_eq!(content(&mut app), scrolled);
 }

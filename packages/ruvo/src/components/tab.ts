@@ -3,7 +3,7 @@
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
 import { badgeText, collectTabs, iconView, useTabPanes, useTabSelection } from "ruvo/tab-items";
-import type { TabEntry, TabItemProps, TabSelectionProps } from "ruvo/tab-items";
+import type { TabAnimationProps, TabEntry, TabItemProps, TabSelectionProps } from "ruvo/tab-items";
 
 export type TabViewOptions = {
 	/** タブを置く側。省略すると `top`。 */
@@ -14,7 +14,7 @@ export type TabViewOptions = {
 	scrollable?: boolean;
 	/** 選んでいる見出しの色。 */
 	tint?: string;
-};
+} & TabAnimationProps;
 
 export type TabViewProps =
 	& Omit<ElementProps["view"], "children">
@@ -58,12 +58,14 @@ function heading(entry: TabEntry, selected: boolean, press: () => void, options:
 const View: Component<TabViewProps> = (props) => {
 	const {
 		options, position, appearance, scrollable, tint, value, defaultValue, onChange,
-		children, class: given, className, ...rest
+		animation, animationDuration, children, class: given, className, ...rest
 	} = props;
-	const settings: TabViewOptions = { position, appearance, scrollable, tint, ...options };
+	const settings: TabViewOptions = {
+		position, appearance, scrollable, tint, animation, animationDuration, ...options,
+	};
 	const { entries, rest: others } = collectTabs(children, Item);
 	const { selected, select } = useTabSelection(entries, { value, defaultValue, onChange });
-	const panes = useTabPanes(entries, selected);
+	const panes = useTabPanes(entries, selected, settings);
 	const bar = jsx("view", {
 		class: settings.scrollable ? "ruvo-top-bar ruvo-top-scrollable" : "ruvo-top-bar",
 		role: "tablist",

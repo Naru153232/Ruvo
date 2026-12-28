@@ -150,6 +150,7 @@
 		"./router": "./src/navigation/router.ts",
 		"./restore": "./src/navigation/restore.ts",
 		"./routes": "./src/navigation/routes.ts",
+		"./native-stack": "./src/navigation/native-stack.ts",
 		"./runtime": "./src/core/runtime.ts",
 		"./screen": "./src/device/screen.ts",
 		"./menu": "./src/components/menu.ts",
