@@ -162,6 +162,7 @@ private struct TabsView: View {
 		TabView(selection: Binding(get: { model.selected }, set: { model.select($0) })) {
 			ForEach(Array(model.items.enumerated()), id: \.element.value) { index, item in
 				Color.clear
+					.background(ClearBehind())
 					.tabItem {
 						if let image = model.image(index) {
 							Image(uiImage: image)
@@ -178,6 +179,47 @@ private struct TabsView: View {
 		.tint(model.tint)
 		// 見出しの有無は、作り直さないと項目に反映されない。
 		.id(model.labels)
+	}
+}
+
+/// タブの中身の下にある面を透かす。
+///
+/// TabView はタブの面を、そのタブを初めて選んだ時に不透明な地色で作る。作られた面の
+/// 側から親をたどって透かさないと、ガラスのタブバーの後ろに白い帯が残る。
+private struct ClearBehind: UIViewRepresentable {
+	func makeUIView(context: Context) -> ClearingView {
+		ClearingView()
+	}
+
+	func updateUIView(_ view: ClearingView, context: Context) {
+		view.setNeedsLayout()
+	}
+}
+
+private final class ClearingView: UIView {
+	override func didMoveToWindow() {
+		super.didMoveToWindow()
+		clearAncestors()
+
+		// 親の地色は、画面に載った後に入ることがある。
+		DispatchQueue.main.async { [weak self] in
+			self?.clearAncestors()
+		}
+	}
+
+	override func layoutSubviews() {
+		super.layoutSubviews()
+		clearAncestors()
+	}
+
+	/// TabView を載せる面までの、すべての親を透かす。
+	private func clearAncestors() {
+		var next = superview
+
+		while let view = next, !(view is TabHostView) {
+			view.backgroundColor = .clear
+			next = view.superview
+		}
 	}
 }
 
