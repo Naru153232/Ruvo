@@ -142,6 +142,19 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 	latest.current = { keys, onMove, disabled, height, outer, screen: viewport.height };
 
+	// 消えた行の指の受け持ちと高さを手放す。
+	if (responders.current.size > keys.length || heights.current.size > keys.length) {
+		const kept = new Set(keys);
+
+		for (const map of [responders.current, heights.current]) {
+			for (const key of map.keys()) {
+				if (!kept.has(key)) {
+					map.delete(key);
+				}
+			}
+		}
+	}
+
 	const own = useRef<Scroller>({ element: null, top: 0 });
 	const attach = useMemo(() => shareRef(own.current, ref), [ref]);
 	const auto = useRef<Auto | null>(null);

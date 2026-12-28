@@ -118,6 +118,17 @@ impl Painter<'_> {
 			BoxArea::Border if !sees_border => inner.rect,
 			_ => shape.rect,
 		};
+		// 変形や効果がなければ、画面の外に並ぶ分は作らない。長い枠に模様を敷いても命令が増えず、
+		// 上限の枚数を画面の外で使い切らない。
+		let seen = match self.displaced {
+			0 => seen.intersect(&Rect::new(
+				0.0,
+				0.0,
+				self.viewport.width,
+				self.viewport.height,
+			)),
+			_ => seen,
+		};
 		let area = self.positioning_area(node, style, rect, layer);
 		let intrinsic = picture.and_then(|image| image.size);
 		let Some((across, down)) = tracks(layer, area, intrinsic) else {
