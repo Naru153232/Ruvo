@@ -67,7 +67,7 @@ pub struct Painter<'a> {
 	/// 変形か効果を掛けている祖先の数。この中では、描く位置と画面の位置が一致しない。
 	pub displaced: usize,
 	/// OS の操作部品にした要素。
-	pub controls: Controls<'a>,
+	pub controls: Controls,
 }
 
 /// 描いた結果。

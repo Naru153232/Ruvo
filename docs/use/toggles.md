@@ -96,7 +96,7 @@ const agreed = state(false);
 | `Switch` | `UISwitch` | `NSSwitch` | `Switch` | Ruvo が描く | Ruvo が描く |
 | `Checkbox`、`Radio` | Ruvo が描く(標準の部品がない) | `NSButton` | `CheckBox`、`RadioButton` | `Button` | Ruvo が描く |
 
-色を指定して OS の部品がその色に対応しないときと、`native={false}` のときは、Ruvo が描きます。実機では未確認です。
+色を指定して OS の部品がその色に対応しないときと、`native={false}` のときは、Ruvo が描きます。OS の部品には CSS の色や影が効きません。CSS で見た目を作るときは `native={false}` を指定します。実機では未確認です。
 
 ## 動き
 

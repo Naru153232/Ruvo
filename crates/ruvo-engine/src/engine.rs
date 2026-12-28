@@ -1145,10 +1145,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			glass_container: None,
 			layers: Default::default(),
 			displaced: 0,
-			controls: crate::paint::Controls::new(
-				&self.styles.restyled_parts,
-				self.covered.clone(),
-			),
+			controls: crate::paint::Controls::new(self.covered.clone()),
 		})
 	}
 
