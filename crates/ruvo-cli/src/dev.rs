@@ -88,7 +88,9 @@ pub fn run(
 	let keys = Keys::start();
 
 	if keys.is_some() {
-		eprintln!("Press r to reload, R to restart the app, c to recompile, h for help, q to quit");
+		eprintln!(
+			"Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit"
+		);
 	}
 
 	let mut failure = None;
@@ -134,12 +136,22 @@ pub fn run(
 					reload(&mut state, &mut server);
 				}
 				Command::Restart => {
-					eprintln!("Restarting the app");
-					relaunch(&mut state, &mut server, &options, &mut apps);
+					eprintln!("Recompiling everything and restarting the app");
+					recompile_and_relaunch(
+						&mut state,
+						source,
+						entry,
+						&mut server,
+						&options,
+						&mut apps,
+					);
+					updated = Instant::now();
 				}
 				Command::Recompile => {
 					eprintln!("Recompiling everything");
-					recompile(&mut state, source, entry, &mut server, &options, &mut apps)?;
+					if recompile(&mut state, source, entry, &mut server) {
+						restart(&mut state, source, &server, &options, &mut apps)?;
+					}
 					updated = Instant::now();
 				}
 				Command::Help => keys::help(),
@@ -238,21 +250,44 @@ fn relaunch(
 	}
 }
 
-/// 変換の保存分を捨てて全部を作り直し、`.env` も読み直す。失敗した場合は前の画面を保つ。
-fn recompile(
+/// 全部を作り直してから、アプリを起動し直す。変換に失敗した場合は、動いているアプリを残す。
+fn recompile_and_relaunch(
 	state: &mut State,
 	source: &Path,
 	entry: &str,
 	server: &mut Server,
 	options: &LaunchOptions,
-	apps: &mut Vec<Running<'_>>,
-) -> Result<()> {
+	apps: &mut [Running<'_>],
+) {
+	if !recompile(state, source, entry, server) {
+		return;
+	}
+
+	let targets: Vec<&Target> = apps.iter().map(|running| running.target).collect();
+
+	// ネイティブコードの変更の有無にかかわらず、ホストも用意し直す。
+	match state.develop(source, &targets) {
+		Ok(artifacts) => {
+			for (running, artifact) in apps.iter_mut().zip(artifacts) {
+				running.artifact = artifact;
+			}
+		}
+		Err(error) => eprintln!("{error:#}\nContinuing with the previous native code"),
+	}
+
+	relaunch(state, server, options, apps);
+}
+
+/// 変換の保存分を捨てて全部を作り直し、`.env` も読み直す。
+///
+/// 成功すれば true。失敗した場合は前の画面を保つ。ホストの作り直しは呼び出し側で行う。
+fn recompile(state: &mut State, source: &Path, entry: &str, server: &mut Server) -> bool {
 	let started = Instant::now();
 	let settings = match app_settings(&state.root) {
 		Ok(settings) => settings,
 		Err(error) => {
 			eprintln!("{error:#}");
-			return Ok(());
+			return false;
 		}
 	};
 	// 保存分がなくても失敗ではないので、結果は見ない。
@@ -264,7 +299,7 @@ fn recompile(
 	let Some(mut update) = next.compile(&[]) else {
 		state.diagnostic = next.diagnostic;
 		server.send(None, &state.diagnostic_json());
-		return Ok(());
+		return false;
 	};
 
 	// 作り直すと前の内容を忘れるので、なくなったものをここで調べる。
@@ -284,7 +319,7 @@ fn recompile(
 	server.send(None, &state.diagnostic_json());
 	server.send(None, &ServerMessage::Update(update).to_json());
 
-	restart(state, source, server, options, apps)
+	true
 }
 
 /// `before` にあって `after` にない ID。残すと、消した CSS などが端末に残る。
