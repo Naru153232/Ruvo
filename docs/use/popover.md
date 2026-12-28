@@ -55,11 +55,11 @@ export default function App() {
 
 ### `delay`
 
-`Tooltip` だけ。マウスを重ねてから出すまでの時間(ミリ秒)。
+`Tooltip` だけ。マウスを重ねるか長押ししてから出すまでの時間(ミリ秒)。`onLongPress` を指定したときの長押しは、OS の標準の時間です。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `number` | `500` | すべて |
+| `number` | `300` | すべて |
 
 ### `glass`
 

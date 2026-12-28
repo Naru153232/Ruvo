@@ -86,7 +86,7 @@ export type ActionSheetOptions = {
 
 /** 閉じる動きの長さ(ミリ秒)。overlay.ts と default.css の動きと合わせる。 */
 const TOAST_CLOSING = 200;
-const QUESTION_CLOSING = 250;
+const QUESTION_CLOSING = 200;
 
 type Toast = ToastOptions & { id: number; message: string; duration: number };
 
