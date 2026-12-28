@@ -32,6 +32,11 @@ impl Element for Item {
 		class == ["app", "a"][self.0]
 	}
 
+	/// クラスを順に渡す。
+	fn each_class(self, visit: &mut dyn FnMut(&str)) {
+		visit(["app", "a"][self.0]);
+	}
+
 	/// 属性は使わない。
 	fn has_attribute(self, _: &str, _: Option<&str>) -> bool {
 		false

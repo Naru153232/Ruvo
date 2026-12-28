@@ -30,6 +30,12 @@ pub fn batch() -> Batch {
 	Batch
 }
 
+/// [`batch`] と同じだが、暗黙の動きは止めない。OS の部品の動きも一緒にまとめるときに使う。
+pub fn together() -> Batch {
+	CATransaction::begin();
+	Batch
+}
+
 /// [`batch`] の終わりで変更を反映する。
 pub struct Batch;
 

@@ -93,7 +93,8 @@ impl Painter<'_> {
 		};
 		let fading = style.paint.opacity < 1.0 && self.tree.moving.contains(&id);
 
-		if (offset == Point::default() && !fading) || !style.paint.filter.is_empty() {
+		// 移動が 0 でも分ける。指で戻し始めた直後も、OS のタブバーより手前に保つ。
+		if (!style.paint.has_transform() && !fading) || !style.paint.filter.is_empty() {
 			return None;
 		}
 
@@ -118,14 +119,14 @@ impl Painter<'_> {
 	}
 }
 
-/// 候補を手前の面に分ける。後に描くものがあるか、OS の表示を含むときは分けない。
+/// 候補を手前の面に分ける。後に描くものがあるか、OS のガラスを含むときは分けない。
+/// 中のほかの OS の表示には、手前の面より上に重ねる印を付ける。
 pub(super) fn separate(painter: &mut Painter<'_>) -> Option<Front> {
 	let found = painter.moving.take()?;
 	let (before, after) = found.overlays;
 	let later = painter.commands[found.all.end..].iter();
 
-	if before != after
-		|| after != painter.overlays.len()
+	if after != painter.overlays.len()
 		|| later.clone().any(|command| drawn(command).is_some())
 		|| painter.commands[found.inner.clone()]
 			.iter()
@@ -142,7 +143,12 @@ pub(super) fn separate(painter: &mut Painter<'_>) -> Option<Front> {
 	let clip = open_clip(&painter.commands[..found.all.start], screen)?;
 	let commands = painter.commands[found.inner].to_vec();
 
+	if !painter.overlays.lift(before) {
+		return None;
+	}
+
 	painter.commands.drain(found.all);
+
 	Some(Front {
 		scene: Scene {
 			size,
