@@ -46,6 +46,8 @@ export type BottomTabsProps = ElementProps["view"] & {
 	onChange?: (value: string) => void;
 	/** 選んでいるタブの色。 */
 	tint?: string;
+	/** 選んでいないタブの色。 */
+	inactiveTint?: string;
 	/** `false` は見出しを隠して、アイコンだけにする。 */
 	labels?: boolean;
 	/** バーを隠す。 */
@@ -68,7 +70,7 @@ const SystemBar = nativeView("tabBar", ["select"]);
 function systemBar(
 	props: BottomTabsProps, selected: string | undefined, press: (next: string) => void, inset: boolean,
 ): VNode {
-	const { items, tint, labels = true, appearance = "standard" } = props;
+	const { items, tint, inactiveTint, labels = true, appearance = "standard" } = props;
 	const height = inset ? "calc(49px + env(safe-area-inset-bottom))" : "49px";
 	// ガラスは中身の上に重ね、ほかは中身の下に場所を取る。
 	const place = appearance === "glass"
@@ -95,6 +97,7 @@ function systemBar(
 		})),
 		selected: selected ?? null,
 		tint: tint ?? null,
+		inactiveTint: inactiveTint ?? null,
 		labels,
 		onSelect: (next: string) => press(next),
 		// 項目ごとに、通常と選択中の 2 つを順に並べる。
@@ -105,7 +108,8 @@ function systemBar(
 /** タブを 1 つ作る。 */
 function tab(item: BottomTabItem, state: BottomTabState, props: BottomTabsProps): VNode {
 	const { selected, press } = state;
-	const { renderTab, tint, labels = true } = props;
+	const { renderTab, tint, inactiveTint, labels = true } = props;
+	const color = selected ? tint : inactiveTint;
 	const source = (selected ? item.selectedIcon : undefined) ?? item.icon;
 	const badge = badgeText(item.badge);
 	const indicator = jsx("view", {
@@ -123,7 +127,7 @@ function tab(item: BottomTabItem, state: BottomTabState, props: BottomTabsProps)
 		"aria-selected": selected,
 		"aria-label": badge ? `${item.label} ${badge}` : item.label,
 		disabled: item.disabled,
-		style: selected && tint ? { color: tint } : undefined,
+		style: color ? { color } : undefined,
 		onPress: press,
 		children: renderTab ? renderTab(item, state) : [indicator, label],
 	}, item.value);
@@ -164,7 +168,7 @@ export function useBottomTabs(
 export const BottomTabs: Component<BottomTabsProps> = (props) => {
 	const {
 		items, value, onChange, appearance = "standard", renderTab, renderBar,
-		children, tint, labels, hidden, safeArea, class: given, className, native = true, ...rest
+		children, tint, inactiveTint, labels, hidden, safeArea, class: given, className, native = true, ...rest
 	} = props;
 	const viewport = useViewport();
 	const nested = useContext(InsideBottomTabs);
