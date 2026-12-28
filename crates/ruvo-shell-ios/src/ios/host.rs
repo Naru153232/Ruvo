@@ -159,8 +159,14 @@ impl Host {
 	/// 今の画面を描き、レイヤーに渡せたかを返す。
 	///
 	/// 画面が動いている間は、命令が前と同じ面を描き直さず、手前のレイヤーを動かすだけにする。
-	pub fn draw(&mut self, layer: &CALayer) -> bool {
+	///
+	/// OS に任せる移り変わりがあれば、新しい画素を渡す前に `leaving` を呼ぶ。
+	pub fn draw(&mut self, layer: &CALayer, leaving: impl FnOnce(&str)) -> bool {
 		self.engine.frame();
+
+		if let Some(kind) = self.engine.take_transition() {
+			leaving(&kind);
+		}
 
 		let scene = self.engine.last_frame();
 		let front = self.engine.front();

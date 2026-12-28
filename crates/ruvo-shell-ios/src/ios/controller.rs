@@ -50,6 +50,8 @@ pub struct Ivars {
 	pub links: RefCell<Vec<String>>,
 	pub pointers: RefCell<Pointers>,
 	pub(super) back: OnceCell<super::back::Back>,
+	/// OS のアニメーションで進めている画面の移り変わり。
+	pub(super) transition: RefCell<Option<super::transition::Transition>>,
 	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
 	#[cfg(feature = "camera")]
 	pub capture: RefCell<Option<super::camera::Capture>>,
@@ -223,7 +225,7 @@ define_class!(
 			let mut nodes = None;
 			let mut top = None;
 			self.drive(|host| {
-				if !host.draw(&layer) {
+				if !host.draw(&layer, |kind| self.prepare_transition(kind)) {
 					return;
 				}
 				top = host.glass_top();
@@ -236,6 +238,7 @@ define_class!(
 			if let Some(top) = top {
 				self.show_glass_top(top);
 			}
+			self.start_transition();
 			if let Some(nodes) = nodes {
 				self.text_view().sync_accessibility(nodes);
 			}
@@ -420,6 +423,7 @@ impl RootController {
 			links: RefCell::default(),
 			pointers: RefCell::default(),
 			back: OnceCell::new(),
+			transition: RefCell::default(),
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
 			#[cfg(feature = "share")]

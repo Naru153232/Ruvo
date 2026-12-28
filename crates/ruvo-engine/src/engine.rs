@@ -1052,6 +1052,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.snapshot_frame()
 	}
 
+	/// OS に任せる画面の移り変わりを受け取る。`push`、`pop`、`present`、`dismiss` で始まる。
+	pub fn take_transition(&mut self) -> Option<String> {
+		self.tree.transition.take()
+	}
+
 	/// [`Self::frame`] が最後に返した画面。
 	pub fn last_frame(&self) -> &Scene {
 		&self.scene

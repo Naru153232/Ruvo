@@ -39,6 +39,7 @@ mod text_query;
 mod text_types;
 mod text_view;
 mod touch;
+mod transition;
 mod undo;
 mod viewport;
 
