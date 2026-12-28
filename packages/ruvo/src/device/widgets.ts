@@ -196,7 +196,7 @@ function send(name: string, encoded: () => string): DeviceTask<void> {
 }
 
 export const Widgets = {
-	/** このアプリがウィジェットを持ち、端末も対応しているか。開発版では false。 */
+	/** このアプリがウィジェットを持ち、端末も対応しているか。開発版は iOS だけ対応する。 */
 	isAvailable(): boolean {
 		return !!host()?.hostInfo?.widgets;
 	},
