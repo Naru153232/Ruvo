@@ -81,6 +81,10 @@ pub trait Driver {
 	fn build(&self, toolchain: &Toolchain) -> Result<Build>;
 	/// cargo の出力先 `release_dir` から、キャッシュする成果物を組み立てる。
 	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf>;
+	/// 起動先の端末の名前。端末を選ばない環境と、決められないときは None。
+	fn device_name(&self, _options: &LaunchOptions) -> Option<String> {
+		None
+	}
 	/// 配布用の本体を収集する。アプリ固有のファイルはキャッシュに保存しない。
 	fn collect_packaged(
 		&self,

@@ -158,6 +158,7 @@ Ready: {}	準備済みです: {}
 Saved: {}	保存しました: {}
 No cache. Run ruvo setup {}	キャッシュがありません。ruvo setup {} を実行してください
 Preparing the engine for {}	{} のエンジンを準備します
+Launching on {}	{} で起動します
 The C++ file path is not valid UTF-8	C++ のファイルのパスが UTF-8 ではありません
 The library has no name	ライブラリの名前がありません
 Cannot create {}	{} を作れません

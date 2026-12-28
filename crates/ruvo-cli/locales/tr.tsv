@@ -158,6 +158,7 @@ Ready: {}	Hazır: {}
 Saved: {}	Kaydedildi: {}
 No cache. Run ruvo setup {}	Önbellek yok. ruvo setup {} çalıştırın
 Preparing the engine for {}	{} için motor hazırlanıyor
+Launching on {}	{} üzerinde başlatılıyor
 The C++ file path is not valid UTF-8	C++ dosya yolu geçerli UTF-8 değil
 The library has no name	Kitaplığın adı yok
 Cannot create {}	{} oluşturulamıyor

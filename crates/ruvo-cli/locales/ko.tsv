@@ -158,6 +158,7 @@ Ready: {}	준비됨: {}
 Saved: {}	저장됨: {}
 No cache. Run ruvo setup {}	캐시가 없습니다. ruvo setup {}을(를) 실행하세요
 Preparing the engine for {}	{}용 엔진을 준비하는 중
+Launching on {}	{}에서 실행하는 중
 The C++ file path is not valid UTF-8	C++ 파일 경로가 올바른 UTF-8이 아닙니다
 The library has no name	라이브러리에 이름이 없습니다
 Cannot create {}	{}을(를) 만들 수 없습니다

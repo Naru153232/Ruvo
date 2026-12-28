@@ -158,6 +158,7 @@ Ready: {}	جاهز: {}
 Saved: {}	تم الحفظ: {}
 No cache. Run ruvo setup {}	لا توجد ذاكرة مؤقتة. شغّل ruvo setup {}
 Preparing the engine for {}	تجهيز المحرك لـ {}
+Launching on {}	التشغيل على {}
 The C++ file path is not valid UTF-8	مسار ملف C++ ليس UTF-8 صالحًا
 The library has no name	المكتبة بلا اسم
 Cannot create {}	تعذّر إنشاء {}

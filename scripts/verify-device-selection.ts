@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const cli = resolve(process.argv[2] ?? "target/debug/ruvo");
@@ -25,3 +26,10 @@ const web = ruvo("dev", "web", "--device", "--root", "examples/counter");
 
 assert.notEqual(web.status, 0);
 assert.match(web.stderr, /To choose from a list/);
+
+// 起動先の端末の名前を知らせる文は、どの言語の表にもある。
+for (const file of readdirSync("crates/ruvo-cli/locales")) {
+	const table = readFileSync(`crates/ruvo-cli/locales/${file}`, "utf8");
+
+	assert.match(table, /^Launching on \{\}\t.*\{\}/m, file);
+}

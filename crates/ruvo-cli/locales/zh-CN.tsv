@@ -158,6 +158,7 @@ Ready: {}	已就绪：{}
 Saved: {}	已保存：{}
 No cache. Run ruvo setup {}	没有缓存。请运行 ruvo setup {}
 Preparing the engine for {}	正在为 {} 准备引擎
+Launching on {}	正在 {} 上启动
 The C++ file path is not valid UTF-8	C++ 文件路径不是有效的 UTF-8
 The library has no name	库没有名称
 Cannot create {}	无法创建 {}

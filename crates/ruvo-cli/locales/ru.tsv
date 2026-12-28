@@ -158,6 +158,7 @@ Ready: {}	Готово: {}
 Saved: {}	Сохранено: {}
 No cache. Run ruvo setup {}	Кэша нет. Выполните ruvo setup {}
 Preparing the engine for {}	Подготовка движка для {}
+Launching on {}	Запуск на {}
 The C++ file path is not valid UTF-8	Путь к файлу C++ не в корректной кодировке UTF-8
 The library has no name	У библиотеки нет имени
 Cannot create {}	Не удаётся создать {}

@@ -55,6 +55,15 @@ impl Driver for Ios {
 		})
 	}
 
+	/// 起動で使うシミュレーターの名前。一覧を取れないときの知らせは、起動に任せる。
+	fn device_name(&self, options: &LaunchOptions) -> Option<String> {
+		let list = simulators().ok()?;
+
+		pick_device(&list, wanted_device(&list, options))
+			.ok()
+			.map(|device| device.name.clone())
+	}
+
 	/// 実行ファイルと Info.plist を `Ruvo.app` にまとめ、アドホック署名する。
 	fn collect(&self, source: &Path, release_dir: &Path) -> Result<PathBuf> {
 		super::apple::bundle(source, release_dir, PACKAGE)
@@ -93,15 +102,10 @@ impl Driver for Ios {
 		options: &LaunchOptions,
 	) -> Result<Box<dyn App>> {
 		let list = simulators()?;
-		// 前回の端末は、今もある場合だけ使う。
-		let wanted = options.device.as_deref().or_else(|| {
-			options
-				.previous_devices
-				.get("ios")
-				.map(String::as_str)
-				.filter(|name| list.iter().any(|d| d.id == *name || d.name == *name))
-		});
-		let udid = pick_device(list, wanted)?;
+		let device = pick_device(&list, wanted_device(&list, options))?;
+		let udid = device.id.clone();
+
+		eprintln!("Launching on {}", device.name);
 
 		// 起動していなければ起動して、使えるようになるまで待つ。
 		output(&["simctl", "bootstatus", &udid, "-b"])?;
@@ -203,9 +207,20 @@ fn output(args: &[&str]) -> Result<String> {
 	Ok(String::from_utf8(out.stdout)?)
 }
 
-/// 使うシミュレーターの UDID。名前の指定がなければ、起動中の iPhone、
+/// 指定された端末。指定がなければ、今もある場合に限り前回の端末。
+fn wanted_device<'a>(list: &[Simulator], options: &'a LaunchOptions) -> Option<&'a str> {
+	options.device.as_deref().or_else(|| {
+		options
+			.previous_devices
+			.get("ios")
+			.map(String::as_str)
+			.filter(|name| list.iter().any(|d| d.id == *name || d.name == *name))
+	})
+}
+
+/// 使うシミュレーター。名前の指定がなければ、起動中の iPhone、
 /// それもなければ一番新しい iOS の iPhone を選ぶ。
-fn pick_device(list: Vec<Simulator>, name: Option<&str>) -> Result<String> {
+fn pick_device<'a>(list: &'a [Simulator], name: Option<&str>) -> Result<&'a Simulator> {
 	let found = match name {
 		// 大文字と小文字まで合う名前がなければ、区別せずに探す。
 		Some(name) => list
@@ -219,12 +234,10 @@ fn pick_device(list: Vec<Simulator>, name: Option<&str>) -> Result<String> {
 		None => list.iter().find(|d| d.name.starts_with("iPhone")),
 	};
 
-	found
-		.map(|device| device.id.clone())
-		.with_context(|| match name {
-			Some(name) => format!("\"{name}\" not found. Check with ruvo devices ios"),
-			None => "No iPhone simulator. Add one in Xcode".to_string(),
-		})
+	found.with_context(|| match name {
+		Some(name) => format!("\"{name}\" not found. Check with ruvo devices ios"),
+		None => "No iPhone simulator. Add one in Xcode".to_string(),
+	})
 }
 
 /// シミュレーターで動いているアプリ。
@@ -252,6 +265,11 @@ impl Drop for Simulated {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// 選んだ端末の ID を取り出す。
+	fn pick_id(list: Vec<Simulator>, name: Option<&str>) -> Result<String> {
+		pick_device(&list, name).map(|device| device.id.clone())
+	}
 
 	/// 複数の Xcode があっても、選択された開発環境の内部だけを調べる。
 	#[test]
@@ -297,15 +315,15 @@ mod tests {
 		}});
 
 		assert_eq!(
-			pick_device(crate::devices::ios_devices(&list).unwrap(), None).unwrap(),
+			pick_id(crate::devices::ios_devices(&list).unwrap(), None).unwrap(),
 			"new"
 		);
 		assert_eq!(
-			pick_device(crate::devices::ios_devices(&list).unwrap(), Some("pro")).unwrap(),
+			pick_id(crate::devices::ios_devices(&list).unwrap(), Some("pro")).unwrap(),
 			"pro"
 		);
 		assert_eq!(
-			pick_device(
+			pick_id(
 				crate::devices::ios_devices(&list).unwrap(),
 				Some("iPad Air")
 			)
@@ -313,7 +331,7 @@ mod tests {
 			"ipad"
 		);
 		assert_eq!(
-			pick_device(
+			pick_id(
 				crate::devices::ios_devices(&list).unwrap(),
 				Some("iphone 16 pro")
 			)
@@ -321,7 +339,7 @@ mod tests {
 			"pro"
 		);
 		assert!(
-			pick_device(
+			pick_id(
 				crate::devices::ios_devices(&list).unwrap(),
 				Some("iPhone 99")
 			)
@@ -330,7 +348,7 @@ mod tests {
 		list["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-17-5"][0]["state"] =
 			"Booted".into();
 		assert_eq!(
-			pick_device(crate::devices::ios_devices(&list).unwrap(), None).unwrap(),
+			pick_id(crate::devices::ios_devices(&list).unwrap(), None).unwrap(),
 			"old"
 		);
 	}
