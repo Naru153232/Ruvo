@@ -7,6 +7,7 @@ mod canvas;
 mod control;
 pub(crate) mod depth;
 mod extent;
+mod front;
 mod glass;
 mod overlay;
 pub(crate) mod stacking;
@@ -17,8 +18,8 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Brush, Color, Command, Decoration, LinePlace, NodeId, Point, Rect, RoundedRect, Scene, Size,
-	TextPosition, TextSystem, Transform, Viewport,
+	Brush, Color, Command, Decoration, Front, LinePlace, NodeId, Point, Rect, RoundedRect, Scene,
+	Size, TextPosition, TextSystem, Transform, Viewport,
 };
 
 use crate::css::style::{Display, Style};
@@ -68,6 +69,10 @@ pub struct Painter<'a> {
 	pub displaced: usize,
 	/// OS の操作部品にした要素。
 	pub controls: Controls,
+	/// 動いている画面を手前の面に分けるか。
+	pub separates: bool,
+	/// 手前の面に分ける候補。最初に見つけた1つだけ。
+	pub moving: Option<front::Candidate>,
 }
 
 /// 描いた結果。
@@ -79,6 +84,8 @@ pub struct Painted {
 	pub top: Vec<Command>,
 	/// ほかのものに隠れて、OS の部品では見せられない要素。
 	pub covered: BTreeSet<NodeId>,
+	/// 動いている画面。`scene` と `top` には含めない。
+	pub front: Option<Front>,
 }
 
 /// 中身を描いている要素。範囲を作る要素から、内側へ順に積む。
@@ -144,6 +151,8 @@ pub fn paint(mut painter: Painter<'_>) -> Painted {
 		painter.node(root, Point::default(), None);
 	}
 
+	let front = front::separate(&mut painter);
+
 	painter.layers.route(&painter.commands, false);
 
 	let mut overlays = std::mem::take(&mut painter.overlays).finish();
@@ -164,6 +173,7 @@ pub fn paint(mut painter: Painter<'_>) -> Painted {
 		overlays,
 		top,
 		covered,
+		front,
 	}
 }
 
@@ -201,6 +211,10 @@ impl Painter<'_> {
 
 		let transformed = style.paint.has_transform() || space.is_some();
 		let at = if transformed { at } else { self.snap_point(at) };
+		let moving = match space {
+			Some(_) => None,
+			None => self.moving_screen(id, &style, size),
+		};
 		let mut sheet = None;
 
 		if transformed {
@@ -250,6 +264,7 @@ impl Painter<'_> {
 
 		let frame = frame.unwrap_or(Frame { root: id, at, rect });
 		let displaces = usize::from(transformed || filtered);
+		let inner = self.commands.len();
 
 		self.displaced += displaces;
 		self.controls.filters += usize::from(filtered);
@@ -278,6 +293,7 @@ impl Painter<'_> {
 
 		self.controls.filters -= usize::from(filtered);
 		self.displaced -= displaces;
+		let inner = inner..self.commands.len();
 
 		if filtered {
 			self.commands.push(Command::PopFilter);
@@ -304,6 +320,10 @@ impl Painter<'_> {
 
 			self.commands.push(end);
 			self.overlays.pop_transform();
+		}
+
+		if let Some(found) = moving {
+			self.finish_moving(found, inner);
 		}
 	}
 

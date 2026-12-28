@@ -71,6 +71,8 @@ pub struct Engine<P, J, T> {
 	controls_moved: bool,
 	/// OS のガラスより手前に描く命令。ガラスがなければ空。
 	top: Scene,
+	/// 手前の面に分けた動いている画面。
+	front: Option<ruvo_platform::Front>,
 	pub(crate) input: Input,
 	/// 行の大きさの通知。
 	pub(crate) measures: Measures,
@@ -192,6 +194,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			covered: Default::default(),
 			controls_moved: false,
 			top: Scene::default(),
+			front: None,
 			input: Input::default(),
 			measures: Default::default(),
 			image_results: Default::default(),
@@ -1049,6 +1052,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.snapshot_frame()
 	}
 
+	/// [`Self::frame`] が最後に返した画面。
+	pub fn last_frame(&self) -> &Scene {
+		&self.scene
+	}
+
+	/// 直前の画面で、手前の面に分けた動いている画面。
+	pub fn front(&self) -> Option<&ruvo_platform::Front> {
+		self.front.as_ref()
+	}
+
 	/// 直前の画面で、OS のガラスより手前の面に描くもの。ガラスがなければ None。
 	pub fn glass_layer(&self) -> Option<&Scene> {
 		(!self.top.commands.is_empty()).then_some(&self.top)
@@ -1107,8 +1120,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scene,
 			overlays,
 			top,
+			front,
 			..
 		} = painted;
+
+		self.front = front;
 
 		self.top = Scene {
 			size: scene.size,
@@ -1148,6 +1164,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			layers: Default::default(),
 			displaced: 0,
 			controls: crate::paint::Controls::new(self.covered.clone()),
+			separates: self.platform.separates_moving(),
+			moving: None,
 		})
 	}
 

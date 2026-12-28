@@ -18,6 +18,21 @@ pub struct Scene {
 	pub commands: Vec<Command>,
 }
 
+/// 画面の大きさに近い要素が、平行移動か濃さの変化で動いている間の、手前の面。
+///
+/// ホストは一度描いた画素を OS のレイヤーに置き、動きはレイヤーの位置と濃さで表す。
+/// 下の面も手前の面も、命令が前と同じなら描き直さなくてよい。
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Front {
+	/// 動かす前の位置に描いた命令。背景は透明。
+	pub scene: Scene,
+	/// 動かす量。
+	pub offset: Point,
+	pub opacity: f32,
+	/// 動かした後に見せる範囲。
+	pub clip: Rect,
+}
+
 /// 描画命令で表した画像。大きさを変えてもぼけない。
 #[derive(Debug, Clone)]
 pub struct VectorImage {
