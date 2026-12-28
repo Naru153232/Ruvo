@@ -42,6 +42,7 @@ export default function App() {
 |---|---|
 | `options.appearance` | `"standard"` (省略時) か、浮かぶ半透明の `"glass"` |
 | `options.tint` | 選んだタブの色 |
+| `options.inactiveTint` | 選んでいないタブの色 |
 | `options.labels` | `false` で見出しを隠す |
 | `options.hidden` | バーを隠す |
 | `safeArea` | 下の安全な領域の余白を入れるか。ほかのタブの中では自動で入れない。画面の途中に単独で置くときは `false` |

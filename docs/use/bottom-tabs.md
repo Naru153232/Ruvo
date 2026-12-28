@@ -70,6 +70,6 @@ import { BottomTabs } from "ruvo/bottom-tabs";
 
 ## iOS 標準のタブバー (Liquid Glass)
 
-iOS の `BottomTabs` は、SwiftUI の `TabView` のタブバーです。iOS 26 以降は OS の Liquid Glass になります。`icon` の SVG や画像は形だけが使われ、色は `tint` (`#rrggbb`) で指定します。`systemIcon` と `selectedSystemIcon` に SF Symbols の名前を書くと、`icon` より優先します。SF Symbols は指定した名前の形のまま出るので、塗りの形にするときは `bell.fill` のように書きます。
+iOS の `BottomTabs` は、SwiftUI の `TabView` のタブバーです。iOS 26 以降は OS の Liquid Glass になります。`icon` の SVG や画像は形だけが使われ、色は `tint` (選んだタブ) と `inactiveTint` (選んでいないタブ) に `#rrggbb` で指定します。`systemIcon` と `selectedSystemIcon` に SF Symbols の名前を書くと、`icon` より優先します。SF Symbols は指定した名前の形のまま出るので、塗りの形にするときは `bell.fill` のように書きます。
 
 `ruvo/native-tabs` の `NativeBottomTabs` は、バーを中身の上に重ねる名前です (`appearance="glass"` と同じ)。OS のタブバーが使えるかは `isNativeTabBarAvailable()` で分かります。OS の部品は描画面の上に重なるので、Modal などの固定の要素が重なる間は隠れます。
