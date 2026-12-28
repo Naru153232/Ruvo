@@ -55,6 +55,7 @@ CSS の `:hover`、`:active`、`:focus-visible`、`:disabled` で指定します
 ```
 
 状態で中身も変えるときや、初めの見た目がいらないときは [Pressable](pressable.md) を使います。
+押している間の透明度や背景色を props で指定するときは [TouchableOpacity と TouchableHighlight](touchable.md) を使います。
 
 ## React Native との違い
 

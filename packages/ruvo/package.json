@@ -60,6 +60,7 @@
 		"./native-dialog": "./src/components/native-dialog.ts",
 		"./choice-controls": "./src/components/choice-controls.ts",
 		"./pressable": "./src/components/pressable.ts",
+		"./touchable": "./src/components/touchable.ts",
 		"./pan-responder": "./src/core/pan-responder.ts",
 		"./overlay": "./src/components/overlay.ts",
 		"./context-menu": "./src/components/context-menu.ts",

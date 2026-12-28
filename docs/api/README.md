@@ -53,6 +53,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `Text` | 文字列や数値を表示する |
 | `Button` | `onPress` が押下を受ける。`disabled` で操作を停止する。[使い方](../use/button.md) |
 | `Pressable` | 押している間などの状態で見た目を変えられる、押せる箱。[使い方](../use/pressable.md) |
+| `TouchableOpacity` / `TouchableHighlight` | 押している間の透明度 (`activeOpacity`) や背景色 (`underlayColor`) を変える。[使い方](../use/touchable.md) |
 | `PanResponder` | 指の動いた量と速さを数える。[使い方](../use/pan-responder.md) |
 | `Input` | `value` と `onChange`（以前の名前は `onInput`）で入力を管理する。`event.value` が編集後の値。`type`、`placeholder`、`disabled` を指定できる |
 | `TextArea` | 複数行の入力欄。[使い方](../use/text-area.md)。自動入力や確定キーは[入力欄の補助](../use/input-hints.md) |

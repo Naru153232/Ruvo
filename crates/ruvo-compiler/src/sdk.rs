@@ -528,6 +528,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/pressable.ts"),
 	),
 	(
+		"ruvo/touchable",
+		"touchable.ts",
+		include_str!("../../../packages/ruvo/src/components/touchable.ts"),
+	),
+	(
 		"ruvo/pan-responder",
 		"pan-responder.ts",
 		include_str!("../../../packages/ruvo/src/core/pan-responder.ts"),
@@ -917,6 +922,7 @@ fn implementation(
 		) => Some("ruvo/display"),
 		("ruvo", "SectionList") => Some("ruvo/section-list"),
 		("ruvo", "Pressable") => Some("ruvo/pressable"),
+		("ruvo", "TouchableOpacity" | "TouchableHighlight") => Some("ruvo/touchable"),
 		("ruvo", "PanResponder") => Some("ruvo/pan-responder"),
 		("ruvo", "GlassPanel") => Some("ruvo/glass-panel"),
 		("ruvo", "BottomTab") => Some("ruvo/bottom-tab"),
