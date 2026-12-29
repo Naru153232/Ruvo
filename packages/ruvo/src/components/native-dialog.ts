@@ -23,6 +23,8 @@ export type DialogRequest = {
 	input?: DialogInput;
 	/** メニューを出す位置。 */
 	at?: readonly [number, number];
+	/** メニューを出すもとの要素の枠 `[x, y, 幅, 高さ]`。iOS と Android は、OS がこれを避けて位置を決める。 */
+	anchor?: readonly [number, number, number, number];
 	/** 日付(`YYYY-MM-DD`)か時刻(`HH:MM`)の最初の値と範囲、分の刻み。 */
 	moment?: { value: string; min?: string; max?: string; step?: number };
 };

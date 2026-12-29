@@ -19,7 +19,7 @@ use objc2_quartz_core::CALayer;
 use ruvo_dev_client::DevLink;
 use ruvo_engine::Engine;
 use ruvo_js_jsc::JscEngine;
-use ruvo_platform::{Event, ImageId, Scene, ScriptError, Viewport};
+use ruvo_platform::{Event, ImageId, NodeId, Scene, ScriptError, Size, Viewport};
 use ruvo_render_cpu::{CpuRenderer, DecodedImage as Picture};
 use ruvo_text_parley::ParleyText;
 
@@ -212,6 +212,14 @@ impl Host {
 
 	/// [`Self::draw`] で描いた画面の、OS のガラスより手前の面を描く。前のままでよければ None、
 	/// ガラスがなければ中の値が None。
+	/// メニューの `preview` を画像にする。大きさは論理ピクセル。指定がなければ `None`。
+	pub fn menu_preview(&mut self, id: NodeId) -> Option<(CFRetained<CGImage>, Size, f32)> {
+		let scene = self.engine.context_menu_preview(id)?;
+		let image = surface::image(&mut self.renderer, &scene)?;
+
+		Some((image, scene.size, scene.scale))
+	}
+
 	pub fn glass_top(&mut self) -> Option<Option<CFRetained<CGImage>>> {
 		let moving = self.engine.front().is_some();
 		let Some(top) = self.engine.glass_layer() else {

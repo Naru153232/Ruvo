@@ -414,9 +414,11 @@ impl RootController {
 			controller: Weak::from_retained(&self.retain()),
 			id,
 		});
+		// 元の要素の枠があれば、ボタンを重ねて OS に位置を決めさせる。
+		let [left, top, width, height] = request.anchor.unwrap_or([x, y, 1.0, 1.0]);
 		let frame = CGRect::new(
-			CGPoint::new(f64::from(x), f64::from(y)),
-			CGSize::new(1.0, 1.0),
+			CGPoint::new(f64::from(left), f64::from(top)),
+			CGSize::new(f64::from(width), f64::from(height)),
 		);
 		// SAFETY: UIButton の initWithFrame: の形と一致する。
 		let button: Retained<MenuButton> =

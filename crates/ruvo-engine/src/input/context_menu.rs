@@ -8,8 +8,9 @@ use serde_json::{Value, json};
 use super::input_available;
 use crate::engine::Engine;
 use crate::hit::{hit, shown_rect};
+use crate::paint::paint_subtree;
 use ruvo_platform::{
-	DialogButton, DialogRole, JsEngine, NodeId, Platform, Point, Rect, TextSystem,
+	DialogButton, DialogRole, JsEngine, NodeId, Platform, Point, Rect, Scene, TextSystem,
 };
 
 /// ある位置で開くメニュー。
@@ -67,6 +68,33 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 
 			at = node.parent;
+		}
+
+		None
+	}
+
+	/// メニューの要素の中で、`preview` を指定した中身を描く。指定がなければ `None`。
+	pub fn context_menu_preview(&mut self, id: NodeId) -> Option<Scene> {
+		let mut left = self.tree.get(id)?.children.clone();
+
+		while let Some(at) = left.pop() {
+			let node = self.tree.get(at)?;
+
+			if let Some(element) = node.element() {
+				// 中にある別の ContextMenu の中身は使わない。
+				if element.text("ruvoContextMenu").is_some() {
+					continue;
+				}
+
+				if element.flag("ruvoMenuPreview") {
+					let now = self.platform.now();
+					let painter = self.painter(now, Vec::new());
+
+					return paint_subtree(painter, at);
+				}
+			}
+
+			left.extend_from_slice(&node.children);
 		}
 
 		None

@@ -436,6 +436,17 @@ final class SystemDialogs {
 
 		place.leftMargin = view.getLeft() + Math.round((float) at.optDouble(0, 0) * density);
 		place.topMargin = view.getTop() + Math.round((float) at.optDouble(1, 0) * density);
+
+		// 元の要素の枠があれば重ねて置き、上下どちらに出すかは OS に任せる。
+		JSONArray rect = request.optJSONArray("anchor");
+
+		if (rect != null) {
+			place.leftMargin = view.getLeft() + Math.round((float) rect.optDouble(0) * density);
+			place.topMargin = view.getTop() + Math.round((float) rect.optDouble(1) * density);
+			place.width = Math.max(Math.round((float) rect.optDouble(2) * density), 1);
+			place.height = Math.max(Math.round((float) rect.optDouble(3) * density), 1);
+		}
+
 		parent.addView(anchor, place);
 
 		PopupMenu popup = new PopupMenu(theme(), anchor, Gravity.START);
