@@ -125,6 +125,26 @@ function stage(work: string, folder: string, manifest: object): string {
 	return directory;
 }
 
+/** README を持たないパッケージ向けに、npm のページに出す英語の説明を書く。 */
+function writeReadme(directory: string, name: string, summary: string): void {
+	const lines = [
+		`# ${name}`,
+		"",
+		summary,
+		"",
+		"You don't need to install this package yourself. It is installed together with the Ruvo CLI:",
+		"",
+		"```sh",
+		"npm install -g @ruvodev/cli",
+		"```",
+		"",
+		"See [ruvodev.com](https://ruvodev.com) for guides.",
+		"",
+	];
+
+	writeFileSync(join(directory, "README.md"), lines.join("\n"));
+}
+
 if (process.platform !== "darwin") {
 	throw new Error("Apple 向けの本体も作るため、Mac で実行してください");
 }
@@ -149,6 +169,11 @@ try {
 		mkdirSync(join(host, "bin"));
 		copyFileSync(binary, join(host, "bin", executable(target)));
 		chmodSync(join(host, "bin", executable(target)), 0o755);
+		writeReadme(
+			host,
+			`@ruvodev/cli-${target.os}-${target.cpu}`,
+			`The prebuilt Ruvo CLI binary for ${target.os} ${target.cpu}.`,
+		);
 
 		return host;
 	});
@@ -161,6 +186,7 @@ try {
 	});
 
 	copySource(sources);
+	writeReadme(sources, "@ruvodev/source", "The Rust and SDK source that Ruvo uses to build app hosts.");
 
 	const cli = stage(work, "cli", {
 		name: "@ruvodev/cli",
