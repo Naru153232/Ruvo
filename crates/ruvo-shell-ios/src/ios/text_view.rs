@@ -45,6 +45,8 @@ pub struct Ivars {
 	/// UIKit 側の受け取り手。UIKit が所有するので弱参照で持つ。
 	pub delegate: RefCell<Weak<ProtocolObject<dyn UITextInputDelegate>>>,
 	pub status: RefCell<Option<Retained<UILabel>>>,
+	/// 長押しメニューの受け手。UIKit は弱参照で持つので、ここで残す。
+	menu: OnceCell<Retained<super::context_menu::MenuDelegate>>,
 	tokenizer: OnceCell<Retained<UITextInputStringTokenizer>>,
 	undo: OnceCell<Retained<UndoManager>>,
 }
@@ -437,6 +439,7 @@ impl TextView {
 			delegate: RefCell::default(),
 			status: RefCell::new(None),
 			accessibility: RefCell::default(),
+			menu: OnceCell::new(),
 			tokenizer: OnceCell::new(),
 			undo: OnceCell::new(),
 		});
@@ -444,6 +447,9 @@ impl TextView {
 		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };
 
 		this.setMultipleTouchEnabled(true);
+
+		let menu = super::context_menu::attach(&this, controller);
+		let _ = this.ivars().menu.set(menu);
 		this
 	}
 

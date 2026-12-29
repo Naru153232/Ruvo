@@ -2,7 +2,7 @@
 
 ## 未公開
 
-- iOS と Android で [ContextMenu](use/context-menu.md) を長押しすると、押した要素のプレビューを浮かせてメニューを出すようにしました。`mode="dropdown"` はそのまま、その場で開きます。ビルドと画面では確認していません。
+- iOS と Android で [ContextMenu](use/context-menu.md) を長押しすると、押した要素のプレビューを浮かせてメニューを出すようにしました (iOS は OS の標準のメニュー)。`mode="dropdown"` はそのまま、その場で開きます。ビルドと画面では確認していません。
 - [データベース](use/database.md)で別の実行環境の変更を取り込むようにしました。同じ本文を条件にできる [ファイルの保存](api/files.md)を追加し、不完全な表は変更せずにエラーを返します。
 - 配布用の通信と画像の展開を、画像の指定と [`remoteImages` 設定](api/configuration.md)から選びます。Android の通信権限を複数の機能が使う場合も宣言は 1 件です。
 - 開発中の再接続で古い CSS とタイマーを手放し、Web で `R` による初期化が重なる問題を直しました。

@@ -155,7 +155,7 @@ function find(id: number): HostInstance | null {
 /** 利用者の操作として、端末の操作を一度だけ許すイベント。 */
 const PRESSES: readonly string[] = [
 	"accessibilityaction", "accessibilityescape", "accessibilitytap", "click", "contextmenu",
-	"longpress", "magictap",
+	"longpress", "magictap", "menuclose",
 ];
 
 /** 押し続けている間に届き、ハンドラーが動いたら続くクリックを止めるイベント。 */
@@ -164,7 +164,7 @@ const HOLDS: readonly string[] = ["longpress", "contextmenu"];
 /** 親に伝えないイベント。スクロールの位置は、動いた要素だけのもの。 */
 const DIRECT: readonly string[] = [
 	"accessibilityaction", "accessibilityescape", "accessibilitytap", "control", "error", "layout", "load", "magictap",
-	"momentumscrollbegin", "momentumscrollend", "pointerenter", "pointerleave", "scroll",
+	"menuclose", "menuopen", "momentumscrollbegin", "momentumscrollend", "pointerenter", "pointerleave", "scroll",
 ];
 
 /** ポインターのイベントと、指だけに届ける React Native の名前。 */

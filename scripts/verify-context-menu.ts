@@ -66,12 +66,12 @@ assertClosed();
 host.emit(open().id, "keydown", { key: "Escape" });
 assertClosed();
 
-// iOS の長押しは、要素の位置を調べてから、プレビューを浮かせて開く。
+// Android の長押しは、要素の位置を調べてから、プレビューを浮かせて開く。
 const engine = (globalThis as any).__ruvo;
 const commit = engine.commit;
 const measuring: [number, number][] = [];
 
-engine.hostInfo = { name: "ios" };
+engine.hostInfo = { name: "android" };
 engine.commit = (batch: any) => {
 	const ops = typeof batch === "string" ? JSON.parse(batch) : batch;
 
