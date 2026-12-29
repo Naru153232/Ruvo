@@ -66,4 +66,35 @@ assertClosed();
 host.emit(open().id, "keydown", { key: "Escape" });
 assertClosed();
 
+// iOS の長押しは、要素の位置を調べてから、プレビューを浮かせて開く。
+const engine = (globalThis as any).__ruvo;
+const commit = engine.commit;
+const measuring: [number, number][] = [];
+
+engine.hostInfo = { name: "ios" };
+engine.commit = (batch: any) => {
+	const ops = typeof batch === "string" ? JSON.parse(batch) : batch;
+
+	for (const op of ops) {
+		if (op[0] === "command" && op[2] === "measure") {
+			measuring.push([op[1], op[3]]);
+		}
+	}
+
+	commit(ops.filter((op: unknown[]) => op[0] !== "command"));
+};
+
+render(jsx(ContextMenu, { items, children: "一覧" }, "lifted"));
+assert(host.root);
+host.emit(host.root.id, "contextmenu", { x: 10, y: 20 });
+
+for (const [id, token] of measuring) {
+	const box = { x: 0, y: 0, width: 100, height: 40 };
+
+	host.emit(id, "measured", { token, ...box, pageX: 0, pageY: 0 });
+}
+
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert(findByClass("ruvo-menu-preview"), "プレビューを出す");
+
 console.log("ContextMenu を確認しました。");
