@@ -15,6 +15,7 @@ mod camera;
 #[cfg(feature = "clipboard")]
 mod clipboard;
 mod color_dialog;
+mod context_menu;
 mod control;
 mod controller;
 mod dialog;

@@ -56,5 +56,6 @@ mod window;
 
 pub use edit::{EditCommand, Motion, TextInputState};
 pub use engine::{Engine, read_resources};
+pub use input::ContextMenu;
 pub use selection::SelectionEnd;
 pub use semantics::encode_semantics;

@@ -1,5 +1,6 @@
 // 右クリックか長押しで開くメニュー。開閉の状態は部品が持つ。OS のメニューがあれば、それを開く。
-// iOS と Android の長押しは、押した要素のプレビューを浮かせて Ruvo が描く。
+// iOS の長押しは、中身を要素の属性で先に渡し、OS がプレビュー付きのメニューを開く。
+// Android と、`preview` を指定した iOS の長押しは、プレビューを浮かせて Ruvo が描く。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { withParts } from "ruvo/jsx-runtime";
 import { modalEvents } from "ruvo/modal-events";
@@ -40,7 +41,8 @@ export type ContextMenuProps = ElementProps["view"] & {
 	/** `false` で、OS のメニューがあっても Ruvo が描く。 */
 	native?: boolean;
 	/**
-	 * iOS と Android の長押しで浮かせて見せる中身。省略すると子。
+	 * iOS と Android の長押しで浮かせて見せる中身。省略すると子。iOS で指定すると、
+	 * OS のメニューではなく Ruvo が描く。
 	 * `false` でプレビューを出さず、OS のメニューを開く。`"dropdown"` では使わない。
 	 */
 	preview?: Child;
@@ -336,6 +338,9 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 		}
 	}).current;
 
+	/** 開いた OS のメニューの項目の処理。開いた後に項目が変わっても取り違えない。 */
+	const chosen = useRef<((() => void) | undefined)[]>([]);
+
 	if (mode === "dropdown") {
 		const scope: Record<string, unknown> = { ruvoFocusScope: true };
 
@@ -354,8 +359,37 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 		});
 	}
 
+	// iOS は OS が長押しを受けて、プレビュー付きのメニューを開く。
+	const system = Platform.os === "ios" && native !== false && preview === undefined
+		&& hasDialog("menu");
+	const offered: Record<string, unknown> = {
+		// 空の文字列は、外側の OS のメニューをこの中で開かせない印。
+		ruvoContextMenu: system && items.length > 0
+			? JSON.stringify({
+				title,
+				items: items.map(({ label, disabled, destructive, checked }) => ({
+					label, disabled, destructive, checked,
+				})),
+			})
+			: "",
+		onMenuOpen: () => {
+			chosen.current = items.map(
+				(item) => item.disabled ? undefined : item.onPress.bind(item),
+			);
+			onOpen?.();
+		},
+		onMenuClose: ({ index }: { index: number | null }) => {
+			onClose?.();
+
+			if (index !== null) {
+				chosen.current[index]?.();
+			}
+		},
+	};
+
 	return jsx("view", {
 		...rest,
+		...(Platform.os === "ios" ? offered : {}),
 		class: className ?? given,
 		ref: attach,
 		onPress,
@@ -368,6 +402,11 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 
 			event.preventDefault();
 			event.stopPropagation();
+
+			// OS が同じ長押しでメニューを開く。
+			if (system) {
+				return;
+			}
 
 			const { x, y } = event;
 
