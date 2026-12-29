@@ -302,6 +302,13 @@ export class WasmHost {
 
 				return Number(fonts.add(name, range, isItalic !== 0, bytes, key));
 			},
+			font_face: (key, family, familyLength, weight, weightLength, isItalic, range, rangeLength, local, localLength, data, length) => {
+				const name = read(local, localLength);
+				const source = name ? `local(${JSON.stringify(name)})` : this.memory.copyBytes(data, length);
+				const unicodeRange = read(range, rangeLength);
+
+				return Number(fonts.add(read(family, familyLength), read(weight, weightLength), isItalic !== 0, source, key, unicodeRange));
+			},
 			font_release: (key) => fonts.release(key),
 			font_reset: () => {
 				fonts.list.length = 0;
@@ -339,6 +346,9 @@ export class WasmHost {
 
 				renderer.useGradient(isRadial !== 0, floats(place, 4), floats(offsets, count), values);
 			},
+			draw_brush_conic: (x, y, angle, offsets, colors, count) => {
+				renderer.useConic(x, y, angle, floats(offsets, count), this.memory.readInts(colors, count));
+			},
 			draw_shape: (shape) => renderer.fillShape(floats(shape)),
 			draw_path: (path, length, isEvenOdd) => {
 				renderer.fillPath(floats(path, length), isEvenOdd ? "evenodd" : "nonzero");
@@ -367,6 +377,10 @@ export class WasmHost {
 			},
 			draw_push_clip: (shape) => renderer.pushClip(floats(shape)),
 			draw_push_clip_path: (path, length) => renderer.pushClipPath(floats(path, length)),
+			draw_push_clip_shape: (path, length, isEvenOdd) => {
+				renderer.pushClipPath(floats(path, length), isEvenOdd ? "evenodd" : "nonzero");
+			},
+			draw_begin_mask: () => renderer.beginMask(),
 			draw_push_transform: (matrix) => renderer.pushTransform(floats(matrix, 6)),
 			draw_push_projection: (matrix, place, width, height) => {
 				renderer.pushProjection(floats(matrix, 9).slice(), floats(place, 6), width, height);

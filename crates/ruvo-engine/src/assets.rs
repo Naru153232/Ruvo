@@ -8,7 +8,9 @@ use std::rc::Rc;
 use ruvo_platform::{JsEngine, LogLevel, NodeId, Platform, Size, TextSystem, VectorImage};
 use ruvo_protocol::{ASSET_PREFIX, Asset};
 
+use crate::css::font_face::FaceSource;
 use crate::engine::Engine;
+use crate::fonts::WantedFace;
 use crate::svg;
 use crate::tree::{ImageOwner, ImageState};
 
@@ -66,6 +68,40 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// 改名や複数の差し替えもあるので、全件を処理してから一度だけ配置し直す。
 		if self.font_assets.release_unused(&mut self.text) || added {
 			self.invalidate_fonts();
+		}
+
+		self.sync_font_faces();
+	}
+
+	/// 登録する `@font-face` を、今のスタイルと届いた素材に合わせる。
+	pub(crate) fn sync_font_faces(&mut self) {
+		let wanted = (self.styles.font_faces(&self.viewport))
+			.map(|rule| {
+				let mut files = Vec::new();
+				let mut locals = Vec::new();
+
+				for source in &rule.sources {
+					match source {
+						FaceSource::Asset(id) => files.extend(self.font_assets.key(id)),
+						FaceSource::Local(name) => locals.push(name.clone()),
+					}
+				}
+
+				WantedFace {
+					face: rule.face.clone(),
+					files,
+					locals,
+				}
+			})
+			.collect();
+
+		if let Some(errors) = self.font_assets.set_faces(&mut self.text, wanted) {
+			for message in errors {
+				self.log(LogLevel::Error, &message);
+			}
+
+			self.invalidate_fonts();
+			self.dirty = true;
 		}
 	}
 

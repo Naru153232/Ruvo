@@ -65,7 +65,7 @@ impl CpuRenderer {
 
 			let transform = transforms.last().copied().unwrap_or_default();
 			let layer = match command {
-				Command::PushFilter(_) | Command::PushProjection { .. } => {
+				Command::PushFilter(_) | Command::PushProjection { .. } | Command::PushMask(_) => {
 					let end = closing(commands, index);
 					let region = places.map_or(limit, |p| p.areas[index].intersect(&limit));
 					let inner = &commands[index + 1..end];
@@ -122,6 +122,7 @@ impl CpuRenderer {
 			Command::PushProjection { area, matrix } => {
 				self.projected(commands, *area, matrix, limit, transform)
 			}
+			Command::PushMask(mask) => self.masked(commands, mask, limit, transform),
 			_ => None,
 		}
 	}
@@ -148,6 +149,38 @@ impl CpuRenderer {
 				filter,
 				transform,
 			);
+		}
+
+		Some(Layer::new(space.shown, space.cut(pixels)))
+	}
+
+	/// 中身とマスクを別々に描き、中身の画素にマスクの不透明度を掛ける。
+	fn masked(
+		&mut self,
+		commands: &[Command],
+		mask: &[Command],
+		limit: Area,
+		transform: Affine,
+	) -> Option<Layer> {
+		let space = Workspace::new(commands, &[], transform, limit, &mut self.fonts)?;
+		let region = space.source;
+		let mut draw = |commands: &[Command]| {
+			self.offscreen(space.size, region, Color::TRANSPARENT, |renderer| {
+				renderer.run(commands, None, region, Color::TRANSPARENT, space.transform);
+			})
+		};
+		let mut pixels = draw(commands);
+		let cover = draw(mask);
+
+		for (pixel, cover) in pixels
+			.chunks_exact_mut(PIXEL)
+			.zip(cover.chunks_exact(PIXEL))
+		{
+			let amount = u16::from(cover[3]);
+
+			for channel in pixel {
+				*channel = ((u16::from(*channel) * amount + 127) / 255) as u8;
+			}
 		}
 
 		Some(Layer::new(space.shown, space.cut(pixels)))

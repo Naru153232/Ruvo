@@ -74,6 +74,8 @@ fn open_clip(commands: &[Command], screen: Rect) -> Option<Rect> {
 				open.push(Some(shape.rect));
 			}
 			Command::PushClip(_)
+			| Command::PushClipPath { .. }
+			| Command::PushMask(_)
 			| Command::PushOpacity(_)
 			| Command::PushTransform(_)
 			| Command::PushFilter(_)
@@ -82,6 +84,7 @@ fn open_clip(commands: &[Command], screen: Rect) -> Option<Rect> {
 			| Command::PopOpacity
 			| Command::PopTransform
 			| Command::PopFilter
+			| Command::PopMask
 			| Command::PopProjection => {
 				open.pop();
 			}
@@ -131,6 +134,11 @@ impl Painter<'_> {
 
 		// 移動が 0 でも分ける。指で戻し始めた直後も、OS のタブバーより手前に保つ。
 		if (!style.paint.has_transform() && !fading) || !style.paint.filter.is_empty() {
+			return None;
+		}
+
+		// 切り抜きとマスクは OS のレイヤーで表せない。
+		if style.paint.clip_path.is_some() || style.paint.mask.is_some() {
 			return None;
 		}
 

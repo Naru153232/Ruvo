@@ -35,6 +35,11 @@ mod ffi {
 		true
 	}
 
+	/// `@font-face` の登録も成功するものとする。
+	pub fn font_face(_: u32, _: &str, _: &str, _: bool, _: &str, _: &str, _: &[u8]) -> bool {
+		true
+	}
+
 	/// 書体の実体は持たない。
 	pub fn font_release(_: u32) {}
 

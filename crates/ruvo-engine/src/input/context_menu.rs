@@ -50,7 +50,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		while let Some(id) = at {
 			let node = self.tree.get(id)?;
-			let text = node.element().and_then(|element| element.text("ruvoContextMenu"));
+			let text = node
+				.element()
+				.and_then(|element| element.text("ruvoContextMenu"));
 
 			if let Some(text) = text {
 				if !input_available(&self.tree, id) {

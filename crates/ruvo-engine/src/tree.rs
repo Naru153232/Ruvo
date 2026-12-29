@@ -14,9 +14,10 @@ use crate::css::sheet::{Declaration, parse_inline};
 use crate::css::style::{ContainerType, Display, Outer, RecentStyles, Style};
 use crate::css::token::has_container_unit;
 use crate::edit::Editor;
-use crate::layout::{GridLines, LayoutCache};
+use crate::layout::{GridLines, Inherited, LayoutCache};
 use crate::motion::NodeMotion;
 use crate::overflow::Bounds;
+use crate::pseudo;
 use crate::selection::Selection;
 use crate::sticky::Stuck;
 use crate::svg::{self, SvgState};
@@ -134,6 +135,8 @@ pub struct NodeLayout {
 	pub container: Option<Size>,
 	/// Grid の線の位置。並びから外れた子を置くのに使う。
 	pub grid_lines: Option<Rc<GridLines>>,
+	/// 親の Grid と共有する列と行。親が、この要素を調べる前に決める。
+	pub shared_tracks: [Option<Rc<Inherited>>; 2],
 	/// `position: sticky` でずらした位置。
 	pub stuck: Option<Stuck>,
 }
@@ -195,6 +198,8 @@ pub struct Tree {
 	pub recolor: BTreeSet<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
 	pub out_of_flow: BTreeSet<NodeId>,
+	/// `float` の要素が、一度でもあったか。なければ、回り込みを調べない。
+	pub uses_floats: bool,
 	/// `position: sticky` の要素と、ずらした位置を戻していない要素。
 	pub sticky: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
@@ -229,6 +234,8 @@ pub struct Tree {
 	pub recent_styles: RecentStyles,
 	/// `@container` があるか。
 	pub has_containers: bool,
+	/// `::before` か `::after` の箱を、これまでに作ったか。
+	pub has_generated: bool,
 	/// 祖先か兄弟の条件に使う名前。シートを読むまでは分からない。
 	pub outer: Option<OuterNames>,
 }
@@ -298,7 +305,7 @@ pub struct ElementRef<'a> {
 
 impl Node {
 	/// 新しいノードを作る。
-	fn new(content: Content) -> Self {
+	pub(crate) fn new(content: Content) -> Self {
 		Self {
 			parent: None,
 			children: Vec::new(),
@@ -431,9 +438,9 @@ impl Tree {
 		self.add(id, Content::Text(text.to_owned()));
 	}
 
-	/// ノードを加える。番号 `0` はアプリ全体を表すので使えない。
+	/// ノードを加える。番号 `0` はアプリ全体を表し、大きな番号は擬似要素が使うので使えない。
 	fn add(&mut self, id: NodeId, content: Content) {
-		if id != 0 && !self.nodes.contains_key(&id) {
+		if id != 0 && !pseudo::is_generated(id) && !self.nodes.contains_key(&id) {
 			self.nodes.insert(id, Node::new(content));
 		}
 	}
@@ -650,10 +657,12 @@ impl Tree {
 		}
 
 		self.detach(child);
+		// `::after` の箱は、いつも末尾に置く。
+		let end = self.end_of_children(parent);
 		let siblings = &mut self.nodes.get_mut(&parent).expect("確認済み").children;
 		let at = before.and_then(|before| siblings.iter().position(|id| *id == before));
 
-		siblings.insert(at.unwrap_or(siblings.len()), child);
+		siblings.insert(at.unwrap_or(end), child);
 		self.nodes.get_mut(&child).expect("確認済み").parent = Some(parent);
 		self.mark_restyle(child);
 		self.invalidate_runs(child);
@@ -861,7 +870,10 @@ impl<'a> ElementRef<'a> {
 	fn family(self) -> impl DoubleEndedIterator<Item = NodeId> + 'a {
 		let parent = self.node().parent.and_then(|id| self.tree.get(id));
 		let children: &[NodeId] = parent.map_or(&[], |parent| &parent.children);
-		let is_element = move |id: &NodeId| self.tree.nodes[id].element().is_some();
+		// 擬似要素は、兄弟の数え方に入れない。
+		let is_element = move |id: &NodeId| {
+			!pseudo::is_generated(*id) && self.tree.nodes[id].element().is_some()
+		};
 
 		children.iter().copied().filter(is_element)
 	}
@@ -907,6 +919,14 @@ impl Element for ElementRef<'_> {
 			(own, None) => own.is_some(),
 			(None, Some(_)) => false,
 		}
+	}
+
+	/// 属性の値を文字列にする。
+	fn attribute_text(self, name: &str) -> Option<String> {
+		Some(match self.node().element()?.props.get(name)? {
+			Value::String(text) => text.clone(),
+			value => value.to_string(),
+		})
 	}
 
 	/// 祖先から、名前の合うコンテナを探して、中身の大きさを返す。

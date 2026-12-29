@@ -247,6 +247,40 @@ pub fn font_add(key: u32, family: &str, weight: &str, is_italic: bool, data: &[u
 	result != 0
 }
 
+/// `@font-face` の書体を登録する。`local` が空でなければ、端末の書体を使う。
+pub fn font_face(
+	key: u32,
+	family: &str,
+	weight: &str,
+	is_italic: bool,
+	range: &str,
+	local: &str,
+	data: &[u8],
+) -> bool {
+	let ((family, family_len), (weight, weight_len)) = (slice!(family), slice!(weight));
+	let ((range, range_len), (local, local_len)) = (slice!(range), slice!(local));
+	let (data, len) = slice!(data);
+	// SAFETY: 画面スレッドで同期して呼ぶ。文字列とバイト列は呼び出しの間だけ読まれる。
+	let result = unsafe {
+		raw::font_face(
+			key,
+			family,
+			family_len,
+			weight,
+			weight_len,
+			is_italic.into(),
+			range,
+			range_len,
+			local,
+			local_len,
+			data,
+			len,
+		)
+	};
+
+	result != 0
+}
+
 /// 素材の番号を伝え、そのファイルで登録した書体をすべて取り除く。
 pub fn font_release(key: u32) {
 	// SAFETY: 画面スレッドから番号だけを渡す。ブラウザが所有する書体の参照は受け取らない。
@@ -314,6 +348,24 @@ pub fn draw_brush_gradient(is_radial: bool, place: &[f32; 4], offsets: &[f32], c
 		raw::draw_brush_gradient(
 			is_radial.into(),
 			place.as_ptr(),
+			offsets.as_ptr(),
+			colors.as_ptr(),
+			count,
+		)
+	}
+}
+
+/// 続く図形を、中心のまわりを1周するグラデーションで塗るようにする。`angle` は右向きを0とする
+/// 時計回りのラジアン。
+pub fn draw_brush_conic(center: (f32, f32), angle: f32, offsets: &[f32], colors: &[u32]) {
+	let count = offsets.len().min(colors.len());
+
+	// SAFETY: 上記のとおり。要素数は短いほうに合わせた。
+	unsafe {
+		raw::draw_brush_conic(
+			center.0,
+			center.1,
+			angle,
 			offsets.as_ptr(),
 			colors.as_ptr(),
 			count,
@@ -392,6 +444,20 @@ pub fn draw_push_clip_path(path: &[f32]) {
 
 	// SAFETY: 上記のとおり。
 	unsafe { raw::draw_push_clip_path(pointer, len) }
+}
+
+/// 描く範囲を、重なりの規則を選んでパスの内側に狭める。`draw_pop` で戻す。
+pub fn draw_push_clip_shape(path: &[f32], is_even_odd: bool) {
+	let (pointer, len) = slice!(path);
+
+	// SAFETY: 上記のとおり。
+	unsafe { raw::draw_push_clip_shape(pointer, len, is_even_odd.into()) }
+}
+
+/// まとめた描画に掛けるマスクを描き始める。`draw_pop_opacity` で、描いた部分だけを残す。
+pub fn draw_begin_mask() {
+	// SAFETY: 引数がない。
+	unsafe { raw::draw_begin_mask() }
 }
 
 /// 変形を重ねる。

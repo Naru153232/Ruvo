@@ -141,7 +141,7 @@ fn style_updates_do_not_run_scripts() {
 	);
 	assert_eq!(app.boxes()[0], [0.0, 0.0, 200.0, 20.0]);
 	assert_eq!(app.texts(), ["n=1"]);
-	app.update(Vec::new(), "button{float:left}");
+	app.update(Vec::new(), "button{column-count:2}");
 	let logs = app.record.borrow().logs.clone();
 
 	assert!(

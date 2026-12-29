@@ -7,13 +7,21 @@ use std::rc::Rc;
 use ruvo_platform::{Size, Viewport};
 
 use super::apply::{Applied, Context, apply};
+use super::color_mix;
+use super::content;
 use super::copy::copy_property;
+use super::font_face::FontFaceRule;
 use super::media::Facts;
 use super::selector::{Element, OuterNames, Specificity};
-use super::sheet::{ANONYMOUS, Declaration, Keyframes, Rule, Sheet, parse_sheet};
-use super::style::{Display, LayoutStyle, PaintStyle, Style, TextScale};
+use super::sheet::{ANONYMOUS, Declaration, Keyframes, Rule, Sheet, parse_inline, parse_sheet};
+use super::style::{Display, LayoutStyle, Outer, PaintStyle, Style, TextScale};
 use super::token::{Tok, Vars, expand_vars, has_container_unit, has_keyword};
 use super::value::Units;
+
+/// `accent-color` を持つ変数。標準のスタイルと部品が読む。
+pub(crate) const ACCENT: &str = "--ruvo-accent";
+/// 根の行の高さを持つ変数。
+const ROOT_LINE: &str = "--ruvo-root-line-height";
 
 /// すべてのスタイルシート。最初の1つはEngineの既定のスタイル。
 pub struct StyleSet {
@@ -24,6 +32,10 @@ pub struct StyleSet {
 	pub depends_on_siblings: bool,
 	/// `@container` があるか。
 	pub has_containers: bool,
+	/// `::before` か `::after` のルールがあるか。
+	pub has_generated: bool,
+	/// 擬似要素の初期値の `display: inline`。最も弱い宣言として使う。
+	inline_display: Rc<[Declaration]>,
 	/// `@media (platform: ...)` で調べるホストの名前。
 	platform: String,
 	/// `@layer` の、弱い順の番号。
@@ -74,6 +86,8 @@ struct Index {
 	classes: HashMap<Rc<str>, Vec<usize>>,
 	/// それ以外は、すべての要素が調べる。
 	others: Vec<usize>,
+	/// `::before` と `::after` のルール。要素自身の照合では調べない。
+	generated: [Vec<usize>; 2],
 }
 
 /// 宣言を読むときの、要素の周りの値。
@@ -145,6 +159,8 @@ impl Default for StyleSet {
 			sheets: Vec::new(),
 			depends_on_siblings: false,
 			has_containers: false,
+			has_generated: false,
+			inline_display: parse_inline("display: inline").0,
 			index: OnceCell::new(),
 			platform: String::new(),
 			layers: Layers::new(),
@@ -201,6 +217,27 @@ impl StyleSet {
 		self.sheets.len() != before
 	}
 
+	/// `@font-face` があるかを返す。
+	pub(crate) fn has_font_faces(&self) -> bool {
+		(self.sheets.iter()).any(|source| !source.sheet.font_faces.is_empty())
+	}
+
+	/// 今の画面で条件の成り立つ `@font-face` を、書いた順に返す。
+	pub(crate) fn font_faces<'a>(
+		&'a self,
+		viewport: &'a Viewport,
+	) -> impl Iterator<Item = &'a FontFaceRule> {
+		let facts = Facts {
+			viewport,
+			host: &self.platform,
+			vars: None,
+		};
+
+		(self.sheets.iter())
+			.flat_map(|source| &source.sheet.font_faces)
+			.filter(move |face| face.media.iter().all(|media| media.matches(facts)))
+	}
+
 	/// いまのルールとキーフレームを控える。
 	pub fn snapshot(&self) -> Snapshot {
 		let sheets = || self.sheets.iter().map(|source| &source.sheet);
@@ -253,6 +290,15 @@ impl StyleSet {
 			.flat_map(|source| &source.sheet.rules)
 			.flat_map(|rule| rule.selectors.iter())
 			.any(|selector| selector.depends_on_siblings());
+		self.has_generated = (self.sheets.iter())
+			.flat_map(|source| &source.sheet.rules)
+			.flat_map(|rule| rule.selectors.iter())
+			.any(|selector| {
+				selector
+					.pseudo
+					.and_then(|pseudo| pseudo.generated())
+					.is_some()
+			});
 	}
 
 	/// 層の番号を返す。`source` は、書かれたファイルの番号。
@@ -287,7 +333,45 @@ impl StyleSet {
 		root_font_size: Option<f32>,
 		viewport: &Viewport,
 	) -> Style {
-		let declarations = self.collect(element, hints, inline, parent, viewport);
+		let declarations = self.collect(element, None, hints, inline, parent, viewport);
+
+		self.resolve(element, declarations, parent, root_font_size, viewport)
+	}
+
+	/// `::before` (0) か `::after` (1) の中身とスタイルを返す。作らないときは `None`。
+	/// `parent` は、もとの要素のスタイル。
+	pub fn compute_generated<E: Element>(
+		&self,
+		element: E,
+		which: usize,
+		parent: &Style,
+		root_font_size: Option<f32>,
+		viewport: &Viewport,
+	) -> Option<(String, Style)> {
+		let none: Rc<[Declaration]> = Rc::from([]);
+		let hints = &self.inline_display;
+		let declarations = self.collect(element, Some(which), hints, &none, parent, viewport);
+		let value = (declarations.iter().rev())
+			.find(|found| &*found.declaration.name == "content")?
+			.declaration
+			.value
+			.clone();
+		let style = self.resolve(element, declarations, parent, root_font_size, viewport);
+		let value = expand_vars(&value, &style.text.vars)?;
+		let text = content::evaluate(&value, |name| element.attribute_text(name))?;
+
+		Some((text, style))
+	}
+
+	/// 集めた宣言からスタイルを作る。
+	fn resolve<E: Element>(
+		&self,
+		element: E,
+		declarations: Vec<Found<'_>>,
+		parent: &Style,
+		root_font_size: Option<f32>,
+		viewport: &Viewport,
+	) -> Style {
 		let query = query_size(element, viewport);
 		let around = Around {
 			parent,
@@ -335,9 +419,11 @@ impl StyleSet {
 			index.rules.push((source, at));
 
 			for selector in rule.selectors.iter() {
-				let list = match selector.subject_class() {
-					Some(class) => index.classes.entry(class.clone()).or_default(),
-					None => &mut index.others,
+				let generated = selector.pseudo.and_then(|pseudo| pseudo.generated());
+				let list = match (generated, selector.subject_class()) {
+					(Some(which), _) => &mut index.generated[which],
+					(None, Some(class)) => index.classes.entry(class.clone()).or_default(),
+					(None, None) => &mut index.others,
 				};
 
 				if list.last() != Some(&order) {
@@ -349,23 +435,30 @@ impl StyleSet {
 		index
 	}
 
-	/// 当てはまる宣言を、優先度の低い順に集める。
+	/// 当てはまる宣言を、優先度の低い順に集める。`generated` があれば、その擬似要素の宣言。
 	fn collect<'a, E: Element>(
 		&'a self,
 		element: E,
+		generated: Option<usize>,
 		hints: &'a [Declaration],
 		inline: &'a Rc<[Declaration]>,
 		parent: &Style,
 		viewport: &Viewport,
 	) -> Vec<Found<'a>> {
 		let index = self.index.get_or_init(|| self.build_index());
-		let mut candidates = index.others.clone();
+		let mut candidates = match generated {
+			Some(which) => index.generated[which].clone(),
+			None => index.others.clone(),
+		};
 
-		element.each_class(&mut |class| {
-			if let Some(list) = index.classes.get(class) {
-				candidates.extend_from_slice(list);
-			}
-		});
+		if generated.is_none() {
+			element.each_class(&mut |class| {
+				if let Some(list) = index.classes.get(class) {
+					candidates.extend_from_slice(list);
+				}
+			});
+		}
+
 		// 書いた順に調べる。
 		candidates.sort_unstable();
 		candidates.dedup();
@@ -385,7 +478,11 @@ impl StyleSet {
 			let specificity = rule
 				.selectors
 				.iter()
-				.filter(|selector| selector.matches(element))
+				.filter(|selector| {
+					let own = selector.pseudo.and_then(|pseudo| pseudo.generated());
+
+					own == generated && selector.matches(element)
+				})
 				.map(|selector| selector.specificity)
 				.max();
 			let Some(specificity) = specificity else {
@@ -554,12 +651,30 @@ fn compute_style<'a>(
 		apply_one(&mut style, found.declaration, around_of(found));
 	}
 
+	// `lh` を使う値より先に、行の高さを決める。
+	let mut rest = rest;
+
+	rest.sort_by_key(|found| &*found.declaration.name != "line-height");
+
 	if let Some(factor) = style.text.line_height_factor {
 		style.text.font.line_height = Some(factor * style.text.font.size);
 	}
 
 	for found in rest {
 		apply_one(&mut style, found.declaration, around_of(found));
+	}
+
+	// 根の行の高さは、子孫の `rlh` のために変数で渡す。
+	if around.root_font_size.is_none() {
+		let font = &style.text.font;
+		let height = font.line_height.unwrap_or(font.size * 1.2);
+
+		Rc::make_mut(&mut style.text.vars).insert(ROOT_LINE.into(), vec![Tok::Number(height)]);
+	}
+
+	// 片側に寄せる要素は、文章の一部にはならない。
+	if style.layout.is_float() {
+		style.layout.outer = Outer::Block;
 	}
 
 	style.settle_decorations(parent);
@@ -611,6 +726,8 @@ pub fn apply_one(style: &mut Style, declaration: &Declaration, around: Around<'_
 		&declaration.value
 	};
 
+	let chosen = color_mix::scheme_value(value, around.viewport.color_scheme);
+	let value = chosen.as_ref().unwrap_or(value);
 	let source = (around.origins.as_ref()).and_then(|reverting| reverting.find(value));
 
 	if let Some(source) = source {
@@ -619,10 +736,17 @@ pub fn apply_one(style: &mut Style, declaration: &Declaration, around: Around<'_
 	}
 
 	let font_size = style.text.font.size;
+	let line_height = style.text.font.line_height.unwrap_or(font_size * 1.2);
+	let root_line_height = match style.text.vars.get(ROOT_LINE).map(Vec::as_slice) {
+		Some([Tok::Number(height)]) => *height,
+		_ => line_height,
+	};
 	let cx = Context {
 		units: Units {
 			font_size,
 			root_font_size: around.root_font_size.unwrap_or(font_size),
+			line_height,
+			root_line_height,
 			viewport: around.viewport,
 			query: around.query,
 		},
@@ -645,11 +769,23 @@ pub fn apply_one(style: &mut Style, declaration: &Declaration, around: Around<'_
 	}
 }
 
+/// 宣言を覚える変数の名前。`accent-color` は、継承と部品の色のために変数にする。
+fn var_name(name: &Rc<str>) -> Rc<str> {
+	match &**name {
+		"accent-color" => ACCENT.into(),
+		_ => name.clone(),
+	}
+}
+
 /// 親の変数に、この要素の変数を重ねる。なければ親と共有する。
 fn compute_vars(declarations: &[&Found<'_>], parent: &Vars, origins: &Origins) -> Vars {
 	let own: Vec<_> = declarations
 		.iter()
-		.filter(|found| found.declaration.name.starts_with("--"))
+		.filter(|found| {
+			let name = &*found.declaration.name;
+
+			name.starts_with("--") || name == "accent-color"
+		})
 		.collect();
 
 	if own.is_empty() {
@@ -660,6 +796,7 @@ fn compute_vars(declarations: &[&Found<'_>], parent: &Vars, origins: &Origins) -
 
 	for found in &own {
 		let declaration = found.declaration;
+		let name = var_name(&declaration.name);
 		let reverting = Reverting {
 			origins,
 			group: found.group,
@@ -672,19 +809,23 @@ fn compute_vars(declarations: &[&Found<'_>], parent: &Vars, origins: &Origins) -
 
 		match keyword {
 			"initial" => {
-				vars.remove(&declaration.name);
+				vars.remove(&name);
 			}
 			"inherit" | "unset" | "revert" | "revert-layer" => {
 				let source = reverting.find(&declaration.value);
 				let source = source.map_or(parent, |style| &style.text.vars);
 
-				match source.get(&declaration.name) {
-					Some(value) => vars.insert(declaration.name.clone(), value.clone()),
-					None => vars.remove(&declaration.name),
+				match source.get(&name) {
+					Some(value) => vars.insert(name, value.clone()),
+					None => vars.remove(&name),
 				};
 			}
+			// `accent-color: auto` は、色を指定しない状態に戻す。
+			"auto" if &*declaration.name == "accent-color" => {
+				vars.remove(&name);
+			}
 			_ => {
-				vars.insert(declaration.name.clone(), declaration.value.clone());
+				vars.insert(name, declaration.value.clone());
 			}
 		}
 	}
@@ -695,9 +836,11 @@ fn compute_vars(declarations: &[&Found<'_>], parent: &Vars, origins: &Origins) -
 	let with_var = own.iter().map(|found| found.declaration);
 
 	for declaration in with_var.filter(|declaration| declaration.has_var) {
+		let name = var_name(&declaration.name);
+
 		match expand_vars(&declaration.value, &all) {
-			Some(value) => vars.insert(declaration.name.clone(), value),
-			None => vars.remove(&declaration.name),
+			Some(value) => vars.insert(name, value),
+			None => vars.remove(&name),
 		};
 	}
 

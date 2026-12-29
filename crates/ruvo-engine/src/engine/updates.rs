@@ -126,6 +126,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		self.sync_font_faces();
 		self.tree.depends_on_siblings = self.styles.depends_on_siblings;
 		self.tree.has_containers = self.styles.has_containers;
 		self.tree.outer = Some(self.styles.outer_names());

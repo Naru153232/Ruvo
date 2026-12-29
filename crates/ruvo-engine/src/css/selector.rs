@@ -14,7 +14,8 @@ pub struct Selector {
 	/// 右から左の順。結合子は、1つ右の要素との関係を表す。
 	parts: Vec<(Combinator, Compound)>,
 	pub specificity: Specificity,
-	/// `::placeholder` などの擬似要素。宣言は対応する要素のプロパティに置き換える。
+	/// `::placeholder` などの擬似要素。`::before` と `::after` は箱を作り、ほかの宣言は
+	/// 対応する要素のプロパティに置き換える。
 	pub pseudo: Option<PseudoElement>,
 }
 
@@ -23,6 +24,47 @@ pub struct Selector {
 pub enum PseudoElement {
 	Placeholder,
 	Selection,
+	Before,
+	After,
+}
+
+impl PseudoElement {
+	/// 中身を作る擬似要素なら、前か後かの番号を返す。
+	pub fn generated(self) -> Option<usize> {
+		match self {
+			Self::Before => Some(0),
+			Self::After => Some(1),
+			Self::Placeholder | Self::Selection => None,
+		}
+	}
+}
+
+/// 属性の値の比べ方。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AttributeOperator {
+	Equals,
+	Prefix,
+	Suffix,
+	Substring,
+	Word,
+	Dash,
+}
+
+impl AttributeOperator {
+	/// 要素の値 `own` が、書いた値 `wanted` の条件を満たすかを返す。
+	fn matches(self, own: &str, wanted: &str) -> bool {
+		match self {
+			Self::Equals => own == wanted,
+			// 空の値を書いた部分一致は、何にも一致しない。
+			Self::Prefix => !wanted.is_empty() && own.starts_with(wanted),
+			Self::Suffix => !wanted.is_empty() && own.ends_with(wanted),
+			Self::Substring => !wanted.is_empty() && own.contains(wanted),
+			Self::Word => own.split_ascii_whitespace().any(|word| word == wanted),
+			Self::Dash => own
+				.strip_prefix(wanted)
+				.is_some_and(|rest| rest.is_empty() || rest.starts_with('-')),
+		}
+	}
 }
 
 /// 祖先か兄弟の条件に使うクラスと属性の名前。ここにない名前は、変わっても他の要素に影響しない。
@@ -54,6 +96,8 @@ enum Simple {
 	Id(Rc<str>),
 	Class(Rc<str>),
 	Attribute(Rc<str>, Option<Rc<str>>),
+	/// 部分一致か、大文字と小文字を区別しない属性の条件。最後の値は区別しないか。
+	AttributeMatch(Rc<str>, AttributeOperator, Rc<str>, bool),
 	State(State),
 	Root,
 	/// `:nth-child(an+b)` の a と b。最後の値は後ろから数えるか。
@@ -89,6 +133,10 @@ pub trait Element: Copy {
 	fn each_class(self, visit: &mut dyn FnMut(&str));
 	/// 属性があり、`value` があれば値も一致するかを返す。
 	fn has_attribute(self, name: &str, value: Option<&str>) -> bool;
+	/// 属性の値を文字列で返す。部分一致と `attr()` で使う。
+	fn attribute_text(self, _name: &str) -> Option<String> {
+		None
+	}
 	/// 一番近いコンテナの中身の大きさを返す。`needs_height` なら高さも分かるものだけを探す。
 	fn container(self, _name: Option<&str>, _needs_height: bool) -> Option<Size> {
 		None
@@ -262,7 +310,9 @@ fn parse_compound(
 			},
 			Token::SquareBracketBlock => parser.parse_nested_block(parse_attribute)?,
 			// `::` は擬似要素なので、呼び出し元で読む。
-			Token::Colon if !starts_colon(parser) => parse_pseudo_class(parser)?,
+			Token::Colon if !starts_colon(parser) && !starts_legacy(parser) => {
+				parse_pseudo_class(parser)?
+			}
 			_ => {
 				parser.reset(&start);
 				break;
@@ -282,13 +332,35 @@ fn starts_colon(parser: &mut Parser<'_>) -> bool {
 	found
 }
 
-/// `::placeholder` か `::selection` があれば読む。
+/// 次の字が、コロン1つで書いた古い書き方の `before` か `after` かを、読み進めずに調べる。
+fn starts_legacy(parser: &mut Parser<'_>) -> bool {
+	let start = parser.state();
+	let found = matches!(
+		parser.next_including_whitespace(),
+		Ok(Token::Ident(name))
+			if name.eq_ignore_ascii_case("before") || name.eq_ignore_ascii_case("after")
+	);
+
+	parser.reset(&start);
+	found
+}
+
+/// `::before`、`::after`、`::placeholder`、`::selection` があれば読む。
+/// `before` と `after` は、コロン1つでも書ける。
 fn parse_pseudo_element(parser: &mut Parser<'_>) -> Result<Option<PseudoElement>> {
 	let start = parser.state();
-	let doubled = matches!(parser.next_including_whitespace(), Ok(Token::Colon))
-		&& matches!(parser.next_including_whitespace(), Ok(Token::Colon));
 
-	if !doubled {
+	if !matches!(parser.next_including_whitespace(), Ok(Token::Colon)) {
+		parser.reset(&start);
+
+		return Ok(None);
+	}
+
+	let doubled = starts_colon(parser);
+
+	if doubled {
+		parser.next_including_whitespace()?;
+	} else if !starts_legacy(parser) {
 		parser.reset(&start);
 
 		return Ok(None);
@@ -300,24 +372,63 @@ fn parse_pseudo_element(parser: &mut Parser<'_>) -> Result<Option<PseudoElement>
 	};
 
 	match &*name {
+		"before" => Ok(Some(PseudoElement::Before)),
+		"after" => Ok(Some(PseudoElement::After)),
 		"placeholder" => Ok(Some(PseudoElement::Placeholder)),
 		"selection" => Ok(Some(PseudoElement::Selection)),
 		_ => Err(ParseError::unexpected_token()),
 	}
 }
 
-/// `[name]` と `[name="value"]` を読む。
+/// `[name]`、`[name="value"]`、`^=` などの部分一致と、`i`、`s` の指定を読む。
 fn parse_attribute(parser: &mut Parser<'_>) -> Result<Simple> {
 	let name = parser.expect_ident_cloned()?;
+	let start = parser.position();
 
-	if parser.is_exhausted() {
+	while parser.next().is_ok() {}
+
+	let rest = parser.slice_from(start).trim();
+
+	if rest.is_empty() {
 		return Ok(Simple::Attribute((&*name).into(), None));
 	}
 
-	parser.expect_delim('=')?;
-	let value = parser.expect_ident_or_string()?;
+	let operators = [
+		("=", AttributeOperator::Equals),
+		("^=", AttributeOperator::Prefix),
+		("$=", AttributeOperator::Suffix),
+		("*=", AttributeOperator::Substring),
+		("~=", AttributeOperator::Word),
+		("|=", AttributeOperator::Dash),
+	];
+	let found = operators
+		.iter()
+		.find_map(|(text, operator)| Some((*operator, rest.strip_prefix(text)?)));
+	let Some((operator, rest)) = found else {
+		return Err(ParseError::unexpected_token());
+	};
+	let mut input = Parser::new(rest);
+	let value: Rc<str> = (&*input.expect_ident_or_string()?).into();
+	let mut insensitive = false;
 
-	Ok(Simple::Attribute((&*name).into(), Some((&**value).into())))
+	if !input.is_exhausted() {
+		insensitive = match &*input.expect_ident()?.to_ascii_lowercase() {
+			"i" => true,
+			"s" => false,
+			_ => return Err(ParseError::unexpected_token()),
+		};
+	}
+
+	if !input.is_exhausted() {
+		return Err(ParseError::unexpected_token());
+	}
+
+	let name = (&*name).into();
+
+	Ok(match (operator, insensitive) {
+		(AttributeOperator::Equals, false) => Simple::Attribute(name, Some(value)),
+		_ => Simple::AttributeMatch(name, operator, value, insensitive),
+	})
 }
 
 /// コロンの後の擬似クラスを読む。
@@ -385,6 +496,14 @@ impl Simple {
 			Self::Id(id) => element.has_id(id),
 			Self::Class(class) => element.has_class(class),
 			Self::Attribute(name, value) => element.has_attribute(name, value.as_deref()),
+			Self::AttributeMatch(name, operator, wanted, insensitive) => element
+				.attribute_text(name)
+				.is_some_and(|own| match insensitive {
+					true => {
+						operator.matches(&own.to_ascii_lowercase(), &wanted.to_ascii_lowercase())
+					}
+					false => operator.matches(&own, wanted),
+				}),
 			Self::State(state) => element.is_state(*state),
 			Self::Root => element.parent().is_none(),
 			Self::Nth(a, b, from_end) => {
@@ -456,7 +575,7 @@ impl Selector {
 					Simple::Class(class) if outer => {
 						found.classes.insert(class.to_string());
 					}
-					Simple::Attribute(name, _) if outer => {
+					Simple::Attribute(name, _) | Simple::AttributeMatch(name, ..) if outer => {
 						found.attributes.insert(name.to_string());
 					}
 					Simple::Is(list) | Simple::Where(list) | Simple::Not(list) => {

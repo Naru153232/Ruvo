@@ -1031,7 +1031,7 @@ mod tests {
 		assert!(state.css_warnings.is_empty());
 
 		// 保存した CSS を Engine が読めないときは、CLI にもファイルと行を知らせる。
-		fs::write(&style, "text {\n\tfloat: left;\n}").unwrap();
+		fs::write(&style, "text {\n\tcolumn-count: 2;\n}").unwrap();
 		state.compile(&[style]).unwrap();
 
 		assert_eq!(state.css_warnings.len(), 1);

@@ -2,6 +2,7 @@
 
 use ruvo_platform::{Command, Projection, Rect, Transform};
 
+use super::extent::path_bounds;
 use super::overlay::bounds;
 
 /// 変形の合成順と、切り抜いた時点の座標は、描画範囲と重なりの判定で共通にする。
@@ -49,6 +50,9 @@ impl Geometry {
 			}
 			Command::PushClip(shape) => {
 				self.clips.push(self.visible(shape.rect));
+			}
+			Command::PushClipPath { path, .. } => {
+				self.clips.push(self.visible(path_bounds(path, 0.0)));
 			}
 			Command::PopClip => {
 				self.clips.pop();

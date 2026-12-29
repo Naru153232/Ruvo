@@ -372,8 +372,8 @@ textarea:focus {
 }
 
 .ruvo-checked > .ruvo-checkbox-mark {
-	border-color: #2563eb;
-	background-color: #2563eb;
+	border-color: var(--ruvo-accent, #2563eb);
+	background-color: var(--ruvo-accent, #2563eb);
 }
 
 .ruvo-checkbox-knob {
@@ -399,7 +399,7 @@ textarea:focus {
 }
 
 .ruvo-checked > .ruvo-radio-mark {
-	border-color: #2563eb;
+	border-color: var(--ruvo-accent, #2563eb);
 }
 
 .ruvo-radio-knob {
@@ -407,7 +407,7 @@ textarea:focus {
 	width: 8px;
 	height: 8px;
 	border-radius: 4px;
-	background-color: #2563eb;
+	background-color: var(--ruvo-accent, #2563eb);
 	scale: 0;
 	transition: scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
 }
@@ -445,7 +445,7 @@ textarea:focus {
 }
 
 .ruvo-checked > .ruvo-switch-mark {
-	background-color: #2563eb;
+	background-color: var(--ruvo-accent, #2563eb);
 }
 
 .ruvo-checked > .ruvo-switch-mark > .ruvo-switch-space {
@@ -459,7 +459,7 @@ textarea:focus {
 	}
 
 	.ruvo-checked > .ruvo-switch-mark {
-		background-color: #34c759;
+		background-color: var(--ruvo-accent, #34c759);
 	}
 }
 
@@ -469,7 +469,7 @@ textarea:focus {
 	}
 
 	.ruvo-checked > .ruvo-switch-mark {
-		background-color: #007aff;
+		background-color: var(--ruvo-accent, #007aff);
 	}
 }
 
@@ -479,7 +479,7 @@ textarea:focus {
 	}
 
 	.ruvo-checked > .ruvo-switch-mark {
-		background-color: #30d158;
+		background-color: var(--ruvo-accent, #30d158);
 	}
 }
 
@@ -495,7 +495,7 @@ textarea:focus {
 
 .ruvo-progress-bar {
 	height: 100%;
-	background-color: #2563eb;
+	background-color: var(--ruvo-accent, #2563eb);
 	transition: width 0.25s ease-out;
 }
 
@@ -522,7 +522,7 @@ textarea:focus {
 
 /* 弧と星は文字の色で描く。 */
 .ruvo-ring {
-	color: #2563eb;
+	color: var(--ruvo-accent, #2563eb);
 }
 
 .ruvo-rating {
@@ -530,7 +530,7 @@ textarea:focus {
 }
 
 .ruvo-spinner {
-	color: #2563eb;
+	color: var(--ruvo-accent, #2563eb);
 	flex-shrink: 0;
 	width: 24px;
 	height: 24px;
@@ -2152,7 +2152,7 @@ textarea:focus {
 
 .ruvo-slider-fill {
 	height: 100%;
-	background-color: #2563eb;
+	background-color: var(--ruvo-accent, #2563eb);
 }
 
 .ruvo-slider-thumb {
@@ -2162,7 +2162,7 @@ textarea:focus {
 	width: 20px;
 	height: 20px;
 	margin-left: -10px;
-	border: 2px solid #2563eb;
+	border: 2px solid var(--ruvo-accent, #2563eb);
 	border-radius: 10px;
 	background-color: #ffffff;
 }

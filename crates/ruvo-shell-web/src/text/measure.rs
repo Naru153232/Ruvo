@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ruvo_platform::TextStyle;
+use ruvo_platform::{FontFace, TextStyle};
 
 use super::font_file::FontFile;
 
@@ -70,6 +70,18 @@ pub trait Measure {
 		self.add_font(file, bytes)
 	}
 
+	/// `@font-face` の別名で登録する。`file` がなければ `local` の名前の端末の書体を使う。
+	fn add_face(
+		&self,
+		_key: u32,
+		_face: &FontFace,
+		_file: Option<&FontFile>,
+		_bytes: &[u8],
+		_local: &str,
+	) -> Result<(), String> {
+		Err("@font-face is not supported".to_owned())
+	}
+
 	/// 一覧から外れたファイルの書体を取り除く。
 	fn release_fonts(&self, _keys: &[u32]) {}
 }
@@ -99,6 +111,20 @@ impl<M: Measure> CachedMeasure<M> {
 	/// フォントを加え、古いフォントで測った結果を捨てる。
 	pub fn add_font(&self, key: u32, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
 		self.inner.add_font_for(key, file, bytes)?;
+		self.clear();
+		Ok(())
+	}
+
+	/// `@font-face` を加え、古いフォントで測った結果を捨てる。
+	pub fn add_face(
+		&self,
+		key: u32,
+		face: &FontFace,
+		file: Option<&FontFile>,
+		bytes: &[u8],
+		local: &str,
+	) -> Result<(), String> {
+		self.inner.add_face(key, face, file, bytes, local)?;
 		self.clear();
 		Ok(())
 	}

@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use ruvo_platform::msg;
+use ruvo_platform::{FontFace, msg};
 
 use super::ffi;
 use crate::text::{FontFile, FontKey, FontMetrics, Measure, css_string};
@@ -114,6 +114,40 @@ impl Measure for FontTable {
 		}
 
 		Ok(())
+	}
+
+	/// 代替候補には加えず、別名だけで選べる書体を登録する。
+	fn add_face(
+		&self,
+		key: u32,
+		face: &FontFace,
+		file: Option<&FontFile>,
+		bytes: &[u8],
+		local: &str,
+	) -> Result<(), String> {
+		let weight = match (face.weight, file) {
+			(Some((low, high)), _) if low != high => format!("{low} {high}"),
+			(Some((low, _)), _) => low.to_string(),
+			(None, Some(file)) => file.weight.clone(),
+			(None, None) => "normal".to_owned(),
+		};
+		let italic = face.italic.or(file.map(|file| file.italic));
+		let ranges: Vec<_> = (face.unicode_range.iter())
+			.map(|(low, high)| format!("U+{low:X}-{high:X}"))
+			.collect();
+
+		match ffi::font_face(
+			key,
+			&face.family,
+			&weight,
+			italic.unwrap_or(false),
+			&ranges.join(", "),
+			local,
+			bytes,
+		) {
+			true => Ok(()),
+			false => Err(msg!("font.browser").to_owned()),
+		}
 	}
 
 	/// 削除された素材の書体と、ほかの素材が使っていない代替候補を取り除く。

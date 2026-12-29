@@ -22,6 +22,35 @@ impl CanvasRenderer {
 		Self { fonts }
 	}
 
+	/// 命令を順に描く。マスクのあるまとまりは、閉じるときにマスクを描いて掛ける。
+	fn run(&self, commands: &[Command], depth: &mut Depth) {
+		let mut masks: Vec<&[Command]> = Vec::new();
+
+		for command in commands {
+			if !depth.follow(command) {
+				continue;
+			}
+
+			match command {
+				Command::PushMask(mask) => {
+					ffi::draw_push_opacity(1.0);
+					masks.push(mask);
+				}
+				Command::PopMask => {
+					let Some(mask) = masks.pop() else {
+						continue;
+					};
+
+					ffi::draw_begin_mask();
+					self.run(mask, depth);
+					ffi::draw_pop_opacity();
+					ffi::draw_pop_opacity();
+				}
+				_ => self.draw(command),
+			}
+		}
+	}
+
 	/// 命令を1つ描く。
 	fn draw(&self, command: &Command) {
 		match command {
@@ -68,6 +97,11 @@ impl CanvasRenderer {
 				ffi::draw_image(*id, &rect, &flatten(clip));
 			}
 			Command::PushClip(shape) => ffi::draw_push_clip(&flatten(shape)),
+			Command::PushClipPath { path, rule } => {
+				ffi::draw_push_clip_shape(&encode_path(path), *rule == FillRule::EvenOdd);
+			}
+			// マスクの命令を覚えている [`Self::run`] が描く。
+			Command::PushMask(_) | Command::PopMask => {}
 			Command::PushTransform(transform) => ffi::draw_push_transform(&transform.0),
 			Command::PopClip | Command::PopTransform => ffi::draw_pop(),
 			// 描画面の大きさを決める [`Depth`] が呼ぶ。
@@ -121,12 +155,7 @@ impl Renderer for CanvasRenderer {
 
 		let mut depth = Depth::new(scene);
 
-		for command in &scene.commands {
-			if depth.follow(command) {
-				self.draw(command);
-			}
-		}
-
+		self.run(&scene.commands, &mut depth);
 		Ok(())
 	}
 
@@ -238,7 +267,7 @@ fn draw_fill(shape: &RoundedRect, brush: &Brush) {
 
 	match brush {
 		Brush::Solid(color) => ffi::draw_fill(&shape, pack(*color)),
-		Brush::Linear { .. } | Brush::Radial { .. } => {
+		Brush::Linear { .. } | Brush::Radial { .. } | Brush::Conic { .. } => {
 			choose_brush(brush);
 			ffi::draw_shape(&shape);
 		}
@@ -255,13 +284,29 @@ fn choose_brush(brush: &Brush) {
 			radii,
 			stops,
 		} => (true, [center.x, center.y, radii.width, radii.height], stops),
+		Brush::Conic {
+			center,
+			angle,
+			stops,
+		} => {
+			let (offsets, colors) = pack_stops(stops);
+			// Canvas 2D では、右向きが0になる。
+			let angle = angle - std::f32::consts::FRAC_PI_2;
+
+			return ffi::draw_brush_conic((center.x, center.y), angle, &offsets, &colors);
+		}
 	};
-	let (offsets, colors): (Vec<f32>, Vec<u32>) = fade_stops(stops)
-		.into_iter()
-		.map(|(offset, color)| (offset, pack(color)))
-		.unzip();
+	let (offsets, colors) = pack_stops(stops);
 
 	ffi::draw_brush_gradient(is_radial, &place, &offsets, &colors);
+}
+
+/// 色の並びを、位置と、詰めた色に分ける。
+fn pack_stops(stops: &[(f32, Color)]) -> (Vec<f32>, Vec<u32>) {
+	fade_stops(stops)
+		.into_iter()
+		.map(|(offset, color)| (offset, pack(color)))
+		.unzip()
 }
 
 /// 不透明度の違う2色の間に、CSSと同じ混ぜ方の色を加える。
