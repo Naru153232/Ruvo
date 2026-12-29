@@ -76,7 +76,7 @@ export default function App(): JSXElement {
 | `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
 | `GlassContainer` | `spacing`（この距離より近い中の `GlassView` を 1 つの形につなげる） |
 | `GlassView` | `variant` `tint` `interactive`（触れると反応） |
-| `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `interactive` `onTap`（Liquid Glass の板） |
+| `GlassPanel` | 非推奨（次の版で削除）。`GlassView` の中に `Text` で見出しを置く |
 | `KeyboardAvoidingView` | `View` と同じ。`type KeyboardAvoidingViewProps` |
 | `SafeAreaView` | `edges` |
 | `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |

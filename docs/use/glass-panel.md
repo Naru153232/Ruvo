@@ -2,6 +2,8 @@
 
 見出しと説明を持つ、Liquid Glass の板です。
 
+> **非推奨:** `GlassPanel` は次の版で削除します。使うと警告を出しますが、動きは変わりません。代わりに [GlassView](glass-view.md) を使ってください。書き方は [GlassView に見出しを置く](glass-view.md#glassview-に見出しを置く) にあります。
+
 ガラスそのものは [GlassView](glass-view.md) です。`GlassPanel` は、見出しと説明、高さと余白の既定値、押したときのボタンとしての扱いを足しただけの部品です。自分で中身を組むときは `GlassView` を使います。
 
 ```tsx
