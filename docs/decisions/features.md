@@ -12,6 +12,7 @@
 
 - TypeScript の型を消去した後、`ruvo/device` の既知の名前付き import を実装モジュールへの import に変換します。この公開ファイルは再公開だけに限定します。名前空間や再公開からの参照は保守的に対象全体を残します。
 - [配布コードの生成](../../crates/ruvo-compiler/src/package.rs) で実際に出力したモジュールに基づき、`storage`、`files`、`haptics`、`notifications`、`camera`、`location` の要否を返します。機能の選択はモジュール単位です。`Storage` や `FileSystem` のテスト用メモリ領域だけを使う場合も今は保存処理が含まれます。
+- 外部画像は[配布用に変換した構文木](../../crates/ruvo-compiler/src/images.rs)の画像要素から判定します。URL の表示やリンクだけでは通信を追加しません。定数、同梱素材の import と直接の URL を区別し、動的な値は取得機能を残します。`remoteImages` はこの判定だけを上書きします。Android は画像・通信・メディア・WebView・PDF で同じ `INTERNET` 権限を共有し、アプリが指定した権限とも重複させません。
 - [CLI](../../crates/ruvo-cli/src/cache/build.rs) で利用できる組み合わせに絞ります。macOS、iOS、Android は設定、ファイル、[ローカル通知](notifications.md) が対象です。iOS と Android では触覚、iOS、Android、macOS では[撮影](camera.md)と、明示的に指定した[概算の位置](location.md)も選びます。[通信、機密情報の保存、生体認証、共有](services.md) は iOS と macOS で、使うものだけを組み込みます。入力欄の通常のコピー機能は各ホストに残します。Web は保存とコピーにブラウザの API を使います。
 - 配布時は Cargo features、キャッシュキー、マニフェストを同じ設定から生成します。Android は同じ選択を Java のコンパイル時定数と通知・撮影・測位クラスの同梱判定にも使います。開発時は共用ホストでの権限共有を避けるため位置を除く機能を含め、SDK の追加や削除だけではホストを作り直しません。
 - [端末操作](../../crates/ruvo-engine/src/device.rs) はクリックや長押しに対して種類ごとに 1 回に制限します。SDK に加え Rust でも操作の種類と入力を検査し、ネイティブホストは OS の決定に従います。Web はブラウザ側の書き込み条件も適用します。

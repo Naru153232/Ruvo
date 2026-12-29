@@ -57,6 +57,7 @@ function take(): DeviceTask<Photo> | null {
 - `Camera.isAvailable()` は同期で機能の有無を返します。許可画面を出しません。利用可能でも撮影アプリが見つからず開始できない場合があります。
 - `onPress` または `onLongPress` から直接 `const photo = await Camera.capture()` を呼びます。通知の申請・投稿と合わせ、一回の操作につき一つだけ受け付けます。Web ではブラウザが有効と認めた利用者操作も必要です。
 - `Photo` は読み取り専用です。`width` と `height` の単位は画素で、長辺は最大 640 です。`<Image src={photo.src} alt="写真のプレビュー" />` と `object-fit: contain` を組み合わせて表示します。
+- 画像が写真と同梱素材だけなら、[撮影例の設定](../../examples/camera/ruvo.config.ts)のように `remoteImages` を `false` にすると、動的な画像参照から推定される通信機能を配布版から省けます。
 - `src` は一時的な参照です。保存、ログへの記録、外部への送信に使わないでください。新しい撮影が成功すると以前の参照を解放します。失敗した場合は前の一枚を維持します。
 - 使い終わったら `Image` を画面から外し、`photo.release()` を呼びます。同じ参照に複数回呼べます。既に描画に使われている画像は、該当する `Image` を外すか `src` を更新するまで残ります。
 - `const job = Camera.capture()` として保持すると、完了前に `job.cancel()` で受け取りを取り消せます。開いている OS の画面は利用者が閉じます。画面の終了時に中止する例は [App.tsx](../../examples/camera/src/App.tsx) にあります。

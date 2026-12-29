@@ -86,3 +86,104 @@ fn raw_npm_packages() {
 		assert!(text.contains(expected), "{text}");
 	}
 }
+
+/// 同じ更新時刻・同じ長さでも分割した公開名のソースを使い回さない。
+#[test]
+fn fresh_exports_even_with_identical_metadata() {
+	use std::fs::{File, FileTimes};
+
+	let body = |value: u8| {
+		format!(
+			"/*{}*/\nexport const value = {value};\n",
+			"a".repeat(128 * 1024)
+		)
+	};
+	let file = "node_modules/tool/index.js";
+	let dir = project(&[
+		(
+			"entry.ts",
+			"import {value} from 'tool';export default value;",
+		),
+		(
+			"node_modules/tool/package.json",
+			r#"{"name":"tool","type":"module","module":"index.js","sideEffects":false}"#,
+		),
+		(file, &body(1)),
+	]);
+	let cache = tempfile::tempdir().unwrap();
+	let mut compiler = Compiler::new(dir.path(), "entry.ts").with_cache(cache.path());
+	let before = compiler.build_all().unwrap();
+	let path = dir.path().join(file);
+	let stamp = fs::metadata(&path).unwrap().modified().unwrap();
+
+	fs::write(&path, body(2)).unwrap();
+	File::options()
+		.write(true)
+		.open(&path)
+		.unwrap()
+		.set_times(FileTimes::new().set_modified(stamp))
+		.unwrap();
+	let delta = compiler.apply_changes(&[path]).unwrap();
+	let after = compiler.snapshot().unwrap();
+	let new_compiler = Compiler::new(dir.path(), "entry.ts")
+		.with_cache(cache.path())
+		.build_all()
+		.unwrap();
+
+	assert_eq!(delta.modules.len(), 1);
+	assert!(delta.modules[0].code.contains("value = 2"));
+	assert_ne!(before.modules, after.modules);
+	assert_eq!(new_compiler.modules, after.modules);
+	assert_eq!(compiler.build_all().unwrap().modules, after.modules);
+}
+
+/// 再公開先のファイルが同じでも、公開名だけ変われば取り込む側のコードを更新する。
+#[test]
+fn retargeted_export_in_the_same_file() {
+	let index = "node_modules/tools/index.js";
+	let first = r#"export { one as value } from "./parts.js";"#;
+	let second = r#"export { two as value } from "./parts.js";"#;
+	let dir = project(&[
+		(
+			"entry.ts",
+			"import {value} from 'tools'; export default () => value;",
+		),
+		(
+			"node_modules/tools/package.json",
+			r#"{"name":"tools","version":"1.0.0","sideEffects":false,"module":"index.js"}"#,
+		),
+		(index, first),
+		(
+			"node_modules/tools/parts.js",
+			"export const one=1; export const two=2;",
+		),
+	]);
+	let root = dir.path();
+	let file = root.join(index);
+	let cache = tempfile::tempdir().unwrap();
+	let cached = || Compiler::new(root, "entry.ts").with_cache(cache.path());
+	let mut compiler = cached();
+	let old = compiler.build_all().unwrap();
+
+	// 値を切り替える前は再公開をたどる import も保存分を使える。
+	let mut same = cached();
+
+	assert_eq!(same.build_all().unwrap().modules, old.modules);
+	assert_eq!(same.cache_stats().rejected, 0);
+	assert!(same.cache_stats().hits >= 2);
+
+	fs::write(&file, second).unwrap();
+	let diff = compiler.apply_changes(std::slice::from_ref(&file)).unwrap();
+	let fresh = Compiler::new(root, "entry.ts").build_all().unwrap();
+
+	assert_eq!(diff.modules.len(), 1);
+	assert_eq!(diff.modules[0].id, "entry.ts");
+	assert!(diff.modules[0].code.contains(".two"));
+	assert_eq!(compiler.snapshot().unwrap().modules, fresh.modules);
+
+	// 別のコンパイラによる読み込みと、同じコンパイラの全変換でも、直前の保存分を見直す。
+	fs::write(&file, first).unwrap();
+	assert_eq!(cached().build_all().unwrap().modules, old.modules);
+	fs::write(&file, second).unwrap();
+	assert_eq!(compiler.build_all().unwrap().modules, fresh.modules);
+}
