@@ -124,6 +124,40 @@ pub fn fixed_origin(tree: &Tree, id: NodeId) -> Point {
 	})
 }
 
+/// `id` の要素とその中身だけを、要素の左上を原点にして描く。OS の表示に渡す画像に使う。
+pub fn paint_subtree(mut painter: Painter<'_>, id: NodeId) -> Option<Scene> {
+	let rect = painter.tree.get(id)?.layout.rect;
+
+	if rect.width <= 0.0 || rect.height <= 0.0 {
+		return None;
+	}
+
+	let origin = Point {
+		x: -rect.x,
+		y: -rect.y,
+	};
+
+	painter.node(id, origin, None);
+
+	let (mut commands, top) = painter.layers.finish(painter.commands);
+
+	commands.extend(top);
+	Some(Scene {
+		size: Size {
+			width: rect.width,
+			height: rect.height,
+		},
+		scale: painter.viewport.scale,
+		background: Color {
+			r: 0.0,
+			g: 0.0,
+			b: 0.0,
+			a: 0.0,
+		},
+		commands,
+	})
+}
+
 /// 画面全体の描画命令と、描画面の上に重ねる表示を作る。
 pub fn paint(mut painter: Painter<'_>) -> Painted {
 	let mut background = Color::WHITE;
