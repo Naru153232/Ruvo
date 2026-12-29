@@ -1,7 +1,7 @@
 # ruvo
 
-Ruvo のアプリで使う TypeScript の SDK と JSX ランタイムです。
-TS / TSX / CSS の 1 つのソースから、iOS、Android、macOS、Windows、Linux、Web のアプリを作ります。
+The TypeScript SDK and JSX runtime for Ruvo apps.
+Build apps for iOS, Android, macOS, Windows, Linux and the web from a single TS / TSX / CSS source.
 
 ```tsx
 import { View, Text } from "ruvo";
@@ -15,12 +15,14 @@ export default function App() {
 }
 ```
 
-## 導入
+## Installation
 
-アプリからは `ruvo` の名前で読み込むので、別名を付けて入れます（`ruvo init` で作ったアプリは設定済みです）。
+Apps import the SDK as `ruvo`, so install it under that alias. Apps created with `ruvo init` already have this set up.
 
 ```sh
 npm install ruvo@npm:@ruvodev/core
 ```
 
-このパッケージに入るのは SDK だけです。`ruvo` コマンドは `npm install -g @ruvodev/cli` で入ります。
+This package contains only the SDK. To get the `ruvo` command, run `npm install -g @ruvodev/cli`.
+
+See [ruvodev.com](https://ruvodev.com) for guides.
