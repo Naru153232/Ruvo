@@ -145,7 +145,7 @@ Android の戻る操作は一画面戻り、先頭ではホストに処理を返
 
 iOS では、画面の端から指を動かすと画面が指に付いて動き、下の前の画面が見えます。画面の半分を超えるか、弾いて離すと戻ります。`gestureEnabled={false}` で止められ、`gestureEnabled` を `true` にすると iOS 以外の指の操作でも使えます。モーダルは指で戻せません。Android のジェスチャー操作の戻るは OS が受けるため、指には追従せず、離すと戻る動きになります。
 
-表の値以外は CSS の `animation` として扱います。`animation="enter 150ms ease-out"` なら、アプリの CSS に定義した `@keyframes enter` を画面の表示時に適用します。この場合、戻るときは画面がすぐに消えます。動きを減らす設定はホストとエンジンに従います。
+表にない1語はアプリの CSS のクラス名（`animation="lift"` なら `.ruvo-screen-lift`）、空白を含む値は CSS の `animation` として扱います。TS では `screenAnimation` で作れます。[独自の動きの作り方](../use/screen-animation.md)を参照してください。動きを減らす設定はホストとエンジンに従います。
 
 `onChange` で受け取る `NavigationSnapshot` は JSON に変換できます。履歴に含まれるのはバージョン、タブ、パスとモーダルの区別です。入力欄や画面内の `state` を永続化する場合は、アプリで別途保存してください。
 

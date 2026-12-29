@@ -10,7 +10,8 @@ import type { Definition, Path, Route, ScreenAnimation } from "ruvo/routes";
 import { createContext, useContext, useMemo, useState } from "ruvo/state";
 import type { NavigationSnapshot } from "ruvo/navigation";
 
-export type { ScreenAnimation } from "ruvo/routes";
+export { screenAnimation } from "ruvo/routes";
+export type { ScreenAnimation, ScreenAnimationSpec, ScreenKeyframes } from "ruvo/routes";
 
 /** 画面の名前と、その引数の型の一覧。 */
 export type ParamList = Record<string, object | undefined>;
