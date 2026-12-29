@@ -620,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	مدير الحزم لتبعيات التطبيق (الافتراضي: يُحدد من package.json وملفات القفل)
 Preparing the Yarn PnP packages for Ruvo	يجري تجهيز حزم Yarn PnP من أجل Ruvo
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	تعذر تجهيز حزم Yarn PnP. نفّذ yarn install ثم حاول مرة أخرى
+Upload the release build to App Store Connect or Google Play	رفع نسخة الإصدار إلى App Store Connect أو Google Play
+Google Play track to upload to	مسار Google Play الذي سيتم الرفع إليه
+Submitted to the store	تم الإرسال إلى المتجر
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	يحتاج مفتاح واجهة App Store Connect إلى signing.ios.apiKey و apiKeyId و apiIssuerId
+The Apple team ID must be 10 letters and digits	يجب أن يتكوّن معرّف فريق Apple من 10 أحرف وأرقام
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	سجّل الدخول إلى Xcode أو عيّن signing.ios.teamId في ruvo.config.ts
+Enter the email address of your Apple Developer account:	أدخل البريد الإلكتروني لحساب Apple Developer:
+In Xcode, open Settings > Accounts and sign in. You only do this once	في Xcode افتح Settings > Accounts وسجّل الدخول. يكفي ذلك مرة واحدة
+Type ok after signing in:	اكتب ok بعد تسجيل الدخول:
+Set signing.ios.teamId in ruvo.config.ts	عيّن signing.ios.teamId في ruvo.config.ts
+Enter your Apple team ID (developer.apple.com, Membership details):	أدخل معرّف فريق Apple (developer.apple.com, Membership details):
+Enter the number of the team to use:	أدخل رقم الفريق المطلوب:
+Enter a number from the list	أدخل رقمًا من القائمة
+xcodebuild failed. {}	فشل xcodebuild. {}
+Cannot run xcodebuild. Install Xcode	تعذّر تشغيل xcodebuild. ثبّت Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	فشل الرفع. يجب أولًا إنشاء التطبيق في App Store Connect بنفس appId
+xcodebuild did not create an IPA	لم ينشئ xcodebuild ملف IPA
+Cannot run keytool. Install a JDK	تعذّر تشغيل keytool. ثبّت JDK
+keytool could not create the upload key	تعذّر على keytool إنشاء مفتاح الرفع
+Created a new upload key. Back up this folder, because updates need the same key:	تم إنشاء مفتاح رفع جديد. انسخ هذا المجلد احتياطيًا لأن التحديثات تحتاج المفتاح نفسه:
+Enter the keystore password:	أدخل كلمة مرور مخزن المفاتيح:
+Cannot open the keystore with this password	لا يمكن فتح مخزن المفاتيح بكلمة المرور هذه
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	للإرسال إلى Google Play عيّن signing.android.serviceAccount في ruvo.config.ts
+Enter the path of the Google Play service account JSON file:	أدخل مسار ملف JSON لحساب خدمة Google Play:
+Cannot run java. Install a JDK	تعذّر تشغيل java. ثبّت JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	فشل الرفع. أنشئ التطبيق أولًا في Play Console وامنح حساب الخدمة إذن النشر
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	عيّن signing.ios.identity و signing.ios.provisioningProfile معًا، أو اتركهما للتوقيع التلقائي
+No answer was entered	لم يتم إدخال أي إجابة

@@ -620,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	安裝應用程式相依套件的套件管理工具（預設依 package.json 和鎖定檔判斷）
 Preparing the Yarn PnP packages for Ruvo	正在為 Ruvo 準備 Yarn PnP 的套件
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	無法準備 Yarn PnP 的套件。請執行 yarn install 後再試一次
+Upload the release build to App Store Connect or Google Play	將發布版本上傳到 App Store Connect 或 Google Play
+Google Play track to upload to	要上傳到的 Google Play 測試群組 (track)
+Submitted to the store	已提交到商店
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	App Store Connect API 金鑰需要 signing.ios.apiKey、apiKeyId 和 apiIssuerId
+The Apple team ID must be 10 letters and digits	Apple 團隊 ID 必須是 10 位英數字
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	請登入 Xcode，或在 ruvo.config.ts 中設定 signing.ios.teamId
+Enter the email address of your Apple Developer account:	請輸入 Apple Developer 帳戶的電子郵件地址:
+In Xcode, open Settings > Accounts and sign in. You only do this once	請在 Xcode 的 Settings > Accounts 登入。只需做一次
+Type ok after signing in:	登入後請輸入 ok:
+Set signing.ios.teamId in ruvo.config.ts	請在 ruvo.config.ts 中設定 signing.ios.teamId
+Enter your Apple team ID (developer.apple.com, Membership details):	請輸入 Apple 團隊 ID（developer.apple.com 的 Membership details）:
+Enter the number of the team to use:	請輸入要使用的團隊編號:
+Enter a number from the list	請輸入清單中的編號
+xcodebuild failed. {}	xcodebuild 失敗。{}
+Cannot run xcodebuild. Install Xcode	無法執行 xcodebuild。請安裝 Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	上傳失敗。必須先在 App Store Connect 中以相同的 appId 建立 App
+xcodebuild did not create an IPA	xcodebuild 未產生 IPA
+Cannot run keytool. Install a JDK	無法執行 keytool。請安裝 JDK
+keytool could not create the upload key	keytool 無法建立上傳金鑰
+Created a new upload key. Back up this folder, because updates need the same key:	已建立新的上傳金鑰。更新需要同一把金鑰，請備份此資料夾:
+Enter the keystore password:	請輸入金鑰庫密碼:
+Cannot open the keystore with this password	此密碼無法開啟金鑰庫
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	要提交到 Google Play，請在 ruvo.config.ts 中設定 signing.android.serviceAccount
+Enter the path of the Google Play service account JSON file:	請輸入 Google Play 服務帳戶 JSON 檔案的路徑:
+Cannot run java. Install a JDK	無法執行 java。請安裝 JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	上傳失敗。必須先在 Play Console 建立 App，並給服務帳戶發布權限
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	請同時設定 signing.ios.identity 和 signing.ios.provisioningProfile，或兩者都省略以使用自動簽署
+No answer was entered	未輸入任何內容

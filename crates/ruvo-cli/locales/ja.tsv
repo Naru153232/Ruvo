@@ -623,3 +623,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	アプリの依存に使うパッケージ管理の道具（省略時は package.json とロックファイルから判断）
 Preparing the Yarn PnP packages for Ruvo	yarn の PnP のパッケージを Ruvo 用に準備しています
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	yarn の PnP のパッケージを準備できません。yarn install を実行してから、もう一度試してください
+Upload the release build to App Store Connect or Google Play	配布版を App Store Connect か Google Play に送る
+Google Play track to upload to	送る先の Google Play のトラック
+Submitted to the store	ストアに送りました
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	App Store Connect の API キーには signing.ios.apiKey、apiKeyId、apiIssuerId がすべて必要です
+The Apple team ID must be 10 letters and digits	Apple のチーム ID は英数字 10 桁です
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Xcode にログインするか、ruvo.config.ts の signing.ios.teamId を指定してください
+Enter the email address of your Apple Developer account:	Apple Developer アカウントのメールアドレスを入力してください:
+In Xcode, open Settings > Accounts and sign in. You only do this once	Xcode の Settings > Accounts でログインしてください。必要なのは一度だけです
+Type ok after signing in:	ログインしたら ok と入力してください:
+Set signing.ios.teamId in ruvo.config.ts	ruvo.config.ts の signing.ios.teamId を指定してください
+Enter your Apple team ID (developer.apple.com, Membership details):	Apple のチーム ID を入力してください (developer.apple.com の Membership details):
+Enter the number of the team to use:	使うチームの番号を入力してください:
+Enter a number from the list	一覧の番号を入力してください
+xcodebuild failed. {}	xcodebuild が失敗しました。{}
+Cannot run xcodebuild. Install Xcode	xcodebuild を実行できません。Xcode をインストールしてください
+Upload failed. The app must first be created in App Store Connect with the same appId	送信に失敗しました。先に App Store Connect で同じ appId のアプリを作る必要があります
+xcodebuild did not create an IPA	xcodebuild が IPA を作りませんでした
+Cannot run keytool. Install a JDK	keytool を実行できません。JDK をインストールしてください
+keytool could not create the upload key	keytool がアップロード鍵を作れませんでした
+Created a new upload key. Back up this folder, because updates need the same key:	新しいアップロード鍵を作りました。更新には同じ鍵が必要なので、このフォルダーを控えてください:
+Enter the keystore password:	キーストアの合言葉を入力してください:
+Cannot open the keystore with this password	この合言葉ではキーストアを開けません
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Google Play に送るには、ruvo.config.ts の signing.android.serviceAccount を指定してください
+Enter the path of the Google Play service account JSON file:	Google Play のサービスアカウントの JSON ファイルの場所を入力してください:
+Cannot run java. Install a JDK	java を実行できません。JDK をインストールしてください
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	送信に失敗しました。先に Play Console でアプリを作り、サービスアカウントにリリースの権限を付けてください
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity と signing.ios.provisioningProfile は両方指定するか、自動署名のために両方省いてください
+No answer was entered	何も入力されませんでした
