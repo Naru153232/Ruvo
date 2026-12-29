@@ -3,6 +3,9 @@
 //! 部分再描画が有効なら、描画器は次の画面で変わらない部分をそこから写す。無効ならすぐに手放す。
 #![cfg(any(target_os = "macos", target_os = "ios"))]
 
+mod overlays;
+pub use overlays::overlays;
+
 use std::ptr;
 
 use objc2_core_foundation::{CFMutableData, CFRetained};

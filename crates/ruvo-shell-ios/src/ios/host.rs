@@ -123,8 +123,10 @@ impl Host {
 		#[cfg(not(feature = "notifications"))]
 		let _ = active;
 
-		let mut ready = self.requests.take();
+		let ready = self.requests.take();
 
+		#[cfg(feature = "native")]
+		let mut ready = ready;
 		#[cfg(feature = "native")]
 		for (overlay, _) in ready.overlays.iter_mut().flatten() {
 			attach_icons(&mut self.renderer, &mut overlay.content);

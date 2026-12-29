@@ -31,6 +31,8 @@ Ruvo は画面を自分で描くので、`Switch` や警告の見た目と動き
 - **iOS のシート**: `BottomSheet` は `sheet` という印の部品を面の左上に置きます。ホストは部品を作らず、開く前の画面の写しを後ろに残して、描画面を `UISheetPresentationController` の中へ移します。指、入力、重ねた部品が描画面と一緒に移るので、Engine は変えません。後ろの画面は動かなくなり、シートの外の表示は見えません。2 枚目の `BottomSheet` はシートにしません。
 - **Ruvo が描くもの**: ほかの OS の `BottomSheet`、`SwipeActions`、`Pager`、`Popover` は、中身が Ruvo の部品です。OS の同じ表示は中に OS の部品しか入れられないので、どの OS でも Ruvo が描きます。
 
+[OS に表示を頼むとき](../../packages/ruvo/src/components/native-dialog.ts) は、[Engine の上限](../../crates/ruvo-engine/src/dialog.rs) に合わせて文字列ごとの UTF-8 バイト数とボタンの総数を調べます。上限を超えた場合や Engine で受け付けられなかった場合は、選ばずに閉じたときと同じ応答で次の依頼に進みます。OS の返す番号は、表示を頼んだ時点の項目と操作の組み合わせで解決します。
+
 ## 制約
 
 - Linux、Web は、すべて Ruvo が描きます。

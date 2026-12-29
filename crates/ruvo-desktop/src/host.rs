@@ -125,14 +125,7 @@ impl Host {
 			return false;
 		}
 
-		for (id, result) in images {
-			let result = result.and_then(|picture| {
-				self.renderer
-					.set_image(id, picture.width, picture.height, picture.pixels)
-					.then_some(picture.size)
-					.ok_or_else(|| msg!("image.pass").to_owned())
-			});
-
+		for (id, result) in images.install(&mut self.renderer, || msg!("image.pass").to_owned()) {
 			self.engine.handle(Event::ImageLoaded { id, result });
 		}
 

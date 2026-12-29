@@ -38,6 +38,8 @@ Web の `getCurrentPosition` は一件だけ必要な場合に簡単に使えま
 
 ## macOS と iOS の実装
 
+[共通の窓口](../../crates/ruvo-location-apple/src/platform.rs)で許可状態の確認と、Engine の処理中に届いた依頼の保留・中止を扱います。保留中に中止した場合は OS の測位を始めません。窓口は各ホストで位置情報を有効にしたときだけ組み込みます。
+
 - [Apple 用のクレート](../../crates/ruvo-location-apple/src/service.rs) は Core Location の `requestLocation` を使い、応答を一件だけ受け取ります。精度には `kCLLocationAccuracyReduced` を指定します。[CLLocationManager](https://developer.apple.com/documentation/corelocation/cllocationmanager)
 - 許可待ちから測位までの[順序](../../crates/ruvo-location-apple/src/flow.rs) は OS の呼び出しから切り離し、どの環境でも試験します。許可待ちの間に中止した依頼は、後から許可されても測位を始めません。
 - 許可画面が出ると、アプリは前面にあっても非アクティブになります。それだけでは中止せず、背面に移ったときと、SDK からの中止で破棄します。
