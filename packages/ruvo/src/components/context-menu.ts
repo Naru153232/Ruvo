@@ -322,6 +322,22 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 	} = props;
 	const { open, lift, drop, isOpen, menu } = useMenu({ items, title, onOpen, onClose, native });
 	const anchor = useRef<ElementHandle | null>(null);
+	/** アプリの `ref` にも、同じ要素を渡す。 */
+	const outer = useRef(rest.ref);
+
+	outer.current = rest.ref;
+
+	const attach = useRef((element: ElementHandle | null): void => {
+		anchor.current = element;
+
+		const given = outer.current;
+
+		if (typeof given === "function") {
+			given(element);
+		} else if (given) {
+			given.current = element;
+		}
+	}).current;
 
 	if (mode === "dropdown") {
 		const scope: Record<string, unknown> = { ruvoFocusScope: true };
@@ -330,7 +346,7 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 			...rest,
 			...scope,
 			class: ["ruvo-menu-anchor", className ?? given].filter(Boolean).join(" "),
-			ref: anchor,
+			ref: attach,
 			"aria-expanded": isOpen,
 			onPress: (event: ClickEvent) => {
 				onPress?.(event);
@@ -344,7 +360,7 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 	return jsx("view", {
 		...rest,
 		class: className ?? given,
-		ref: anchor,
+		ref: attach,
 		onPress,
 		onContextMenu: (event: ClickEvent) => {
 			onContextMenu?.(event);
