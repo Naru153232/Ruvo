@@ -53,6 +53,9 @@ pub struct FontMetrics {
 
 /// 文字を実際に計測するもの。テストでは固定幅の代役を使う。
 pub trait Measure {
+	/// 計測と描画で使い回す書式の番号を手放す。登録済みの書体は残す。
+	fn reset_ids(&self) {}
+
 	/// 改行を含まない文字列の幅を返す。
 	fn width(&self, font: &FontKey, letter_spacing: f32, text: &str) -> f32;
 
@@ -108,6 +111,7 @@ impl<M: Measure> CachedMeasure<M> {
 
 	/// 覚えた結果をすべて捨てる。
 	pub fn clear(&self) {
+		self.inner.reset_ids();
 		self.widths.borrow_mut().clear();
 		self.metrics.borrow_mut().clear();
 		*self.width_count.borrow_mut() = 0;
@@ -154,6 +158,10 @@ impl<M: Measure> CachedMeasure<M> {
 
 		if let Some(metrics) = self.metrics.borrow().get(&key) {
 			return *metrics;
+		}
+
+		if self.metrics.borrow().len() >= MAX_CACHED_WIDTHS {
+			self.clear();
 		}
 
 		let metrics = self.inner.metrics(&key);

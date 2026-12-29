@@ -197,3 +197,15 @@ test("Web の拒否や利用不能を未登録として扱わない", async (t) 
 	assert.equal(files.isAvailable(), false);
 	await assert.rejects(files.list(), { code: "unavailable" });
 });
+
+test("別の書き込みで本文が変わっていれば、Web Locks の中で更新を取りやめる", async (t) => {
+	browser(t);
+	const swap = files.compareAndSwapText;
+
+	assert.equal(await swap("a", null, ""), true);
+	assert.equal(await swap("a", null, "別件"), false);
+	assert.deepEqual(await Promise.all([swap("a", "", "先"), swap("a", "", "後")]), [true, false]);
+	assert.equal(await files.readText("a"), "先");
+	assert.equal(await swap("a", "先", "次"), true);
+	assert.equal(await files.readText("a"), "次");
+});

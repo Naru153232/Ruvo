@@ -114,30 +114,38 @@ Android の戻る操作は一画面戻り、先頭ではホストに処理を返
 
 ## 画面の出し方
 
-`Screen` の `animation` で、その画面の出し方を選べます。`Router` に指定すると全画面の既定になり、`Screen` の指定が優先します。`animationDuration` で時間（ミリ秒）も変えられます。
+`Screen` の `animation` に名前を1つ書くと、その画面の出し方が変わります。`Router` に指定すると全画面の既定になり、`Screen` の指定が優先します。`animationDuration` で時間（ミリ秒）も変えられます。
 
 ```tsx
-<Router animation="slide_from_right">
+<Router animation="push-right">
 	<Screen path="/" component={Home} />
 	<Screen path="/photo/:id" component={Photo} animation="zoom" animationDuration={400} />
-	<Screen path="/menu" component={Menu} animation="slide_from_bottom" />
+	<Screen path="/menu" component={Menu} animation="slide-bottom" />
 </Router>
 ```
 
+名前の `left`、`right`、`top`、`bottom` は、新しい画面が現れる側です。`slide-right` なら右から入ります。
+
 | 値 | 動き |
 |---|---|
-| `"default"` | 指定がないときの動き。右から少し滑り込む。モーダルは下から |
+| `"default"` | 指定がないときの動き。右から滑り込む。モーダルは下から |
 | `"none"` | 動かさない |
 | `"fade"` | 薄く現れる |
-| `"fade_from_bottom"` | 少し下から薄く現れる |
-| `"slide_from_right"`、`"slide_from_left"`、`"slide_from_top"`、`"slide_from_bottom"` | その向きから画面全体が滑り込む |
-| `"zoom"` | 小さい状態から広がる |
+| `"fade-left"` `"fade-right"` `"fade-top"` `"fade-bottom"` | その側から少し動きながら薄く現れる |
+| `"slide-left"` `"slide-right"` `"slide-top"` `"slide-bottom"` | その側から画面全体が入り、前の画面の上に重なる |
+| `"push-left"` `"push-right"` `"push-top"` `"push-bottom"` | その側から入り、前の画面を反対側へ押し出す |
+| `"zoom"` / `"zoom-out"` | 小さい状態から広がる / 大きい状態から縮む |
+| `"pop"` | 少し行き過ぎて弾むように広がる |
+| `"flip"` / `"flip-up"` | 縦の軸 / 横の軸で回って現れる |
+| `"rotate"` | 傾いた小さい状態から回りながら現れる |
+
+`slide_from_right` や `fade_from_bottom` などの React Native の名前も、同じ動きとして使えます。
 
 画面を追加する間は前の画面が下に残り、戻るときは戻る画面が逆向きに動いて消えます。移り変わる間、背景が透明な画面は後ろの色（祖先の背景色、なければ白）で塗るので、下の画面は透けません。色を決めたい場合は、CSS の `--ruvo-screen-background` に指定してください。`replace` で置き換えられる画面は、消える動きをせずにすぐ消えます。
 
 iOS では、画面の端から指を動かすと画面が指に付いて動き、下の前の画面が見えます。画面の半分を超えるか、弾いて離すと戻ります。`gestureEnabled={false}` で止められ、`gestureEnabled` を `true` にすると iOS 以外の指の操作でも使えます。モーダルは指で戻せません。Android のジェスチャー操作の戻るは OS が受けるため、指には追従せず、離すと戻る動きになります。
 
-表の値以外は CSS の `animation` として扱います。`animation="enter 150ms ease-out"` なら、アプリの CSS に定義した `@keyframes enter` を画面の表示時に適用します。この場合、戻るときは画面がすぐに消えます。動きを減らす設定はホストとエンジンに従います。
+表にない1語はアプリの CSS のクラス名（`animation="lift"` なら `.ruvo-screen-lift`）、空白を含む値は CSS の `animation` として扱います。TS では `screenAnimation` で作れます。[独自の動きの作り方](../use/screen-animation.md)を参照してください。動きを減らす設定はホストとエンジンに従います。
 
 `onChange` で受け取る `NavigationSnapshot` は JSON に変換できます。履歴に含まれるのはバージョン、タブ、パスとモーダルの区別です。入力欄や画面内の `state` を永続化する場合は、アプリで別途保存してください。
 

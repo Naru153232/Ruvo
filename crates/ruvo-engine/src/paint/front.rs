@@ -26,15 +26,36 @@ pub struct Candidate {
 impl Candidate {
 	/// 命令を `at` に `added` 個入れたときに、覚えた範囲を直す。
 	pub(super) fn shift(&mut self, at: usize, added: usize) {
-		for range in [&mut self.all, &mut self.inner] {
-			if range.start >= at {
-				range.start += added;
-			}
-
-			if range.end > at {
-				range.end += added;
-			}
+		if at >= self.all.end {
+			return;
 		}
+
+		// 外枠の直前なら全体をずらす。変形や濃さの指定の内側なら、空だった中身も
+		// 後から入れたガラスの装飾を含む。特に先頭の Backdrop を読み飛ばさない。
+		if at <= self.all.start {
+			self.all.start += added;
+		}
+
+		self.all.end += added;
+
+		if at < self.inner.start {
+			self.inner.start += added;
+		}
+
+		if at <= self.inner.end {
+			self.inner.end += added;
+		}
+	}
+
+	/// 外枠と中身が正しい順に収まり、まだ振り分けていない部分だけを取り出せるか調べる。
+	fn can_separate(&self, painter: &Painter<'_>) -> bool {
+		painter.layers.unrouted_from(self.all.start)
+			&& self.all.start <= self.inner.start
+			&& self.inner.start <= self.inner.end
+			&& self.inner.end <= self.all.end
+			&& self.all.end <= painter.commands.len()
+			&& self.overlays.0 <= self.overlays.1
+			&& self.overlays.1 == painter.overlays.len()
 	}
 }
 
@@ -138,11 +159,11 @@ impl Painter<'_> {
 /// 中のほかの OS の表示には、手前の面より上に重ねる印を付ける。
 pub(super) fn separate(painter: &mut Painter<'_>) -> Option<Front> {
 	let found = painter.moving.take()?;
-	let (before, after) = found.overlays;
-	let later = painter.commands[found.all.end..].iter();
 
-	if after != painter.overlays.len()
-		|| later.clone().any(|command| drawn(command).is_some())
+	if !found.can_separate(painter)
+		|| painter.commands[found.all.end..]
+			.iter()
+			.any(|command| drawn(command).is_some())
 		|| painter.commands[found.inner.clone()]
 			.iter()
 			.any(reads_below)
@@ -156,13 +177,19 @@ pub(super) fn separate(painter: &mut Painter<'_>) -> Option<Front> {
 	};
 	let screen = Rect::new(0.0, 0.0, size.width, size.height);
 	let clip = open_clip(&painter.commands[..found.all.start], screen)?;
-	let commands = painter.commands[found.inner].to_vec();
 
-	if !painter.overlays.lift(before) {
+	if !painter.overlays.lift(found.overlays.0) {
 		return None;
 	}
 
-	painter.commands.drain(found.all);
+	// 外枠は OS のレイヤーで表す。中身の文字やパスは複製せずに移す。
+	let skip = found.inner.start - found.all.start;
+	let commands = painter
+		.commands
+		.drain(found.all)
+		.skip(skip)
+		.take(found.inner.len())
+		.collect();
 
 	Some(Front {
 		scene: Scene {

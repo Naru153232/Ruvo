@@ -1,0 +1,128 @@
+/** 診断の割り込み、次の警告、中止、遅れて届いた終了通知を画面なしで再現する。 */
+package dev.ruvo.shell;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+final class SystemDialogs {
+	static final class RuvoView {
+		final List<String> answers = new ArrayList<>();
+
+		/** 答えは順番も含めて記録する。 */
+		void dialogAnswered(long id, int button, String text) {
+			answers.add(id + "/" + button);
+		}
+	}
+
+	static final class Handler {
+		final ArrayDeque<Runnable> queue = new ArrayDeque<>();
+
+		/** UI スレッドに依頼を送る。 */
+		void post(Runnable task) {
+			queue.addLast(task);
+		}
+
+		/** 待機中の処理を届いた順に実行する。 */
+		void flush() {
+			while (!queue.isEmpty()) {
+				queue.removeFirst().run();
+			}
+		}
+	}
+
+	static final class JSONException extends RuntimeException {}
+
+	static final class JSONObject {
+		final long id;
+
+		/** 番号だけを受け取る。 */
+		JSONObject(String source) {
+			id = Long.parseLong(source);
+		}
+
+		/** 依頼の番号を返す。 */
+		long getLong(String key) {
+			return id;
+		}
+
+		/** 警告だけを開く。 */
+		String getString(String key) {
+			return "alert";
+		}
+	}
+
+	/* 依頼管理 */
+
+	/** メニューは使わない。 */
+	void openMenu(JSONObject request) {
+		throw new AssertionError();
+	}
+
+	/** 日付は選ばない。 */
+	void openDate(JSONObject request) {
+		throw new AssertionError();
+	}
+
+	/** 時刻は選ばない。 */
+	void openTime(JSONObject request) {
+		throw new AssertionError();
+	}
+
+	/** 閉じた直後と、次に UI スレッドが処理する番の両方で終了通知を出す。 */
+	void openAlert(JSONObject request) {
+		long id = request.id;
+
+		close = () -> {
+			// 診断の差し替え時は実際のダイアログも古い終了通知を外す。
+			if (id != DIAGNOSTIC) {
+				answer(id, -1, "");
+				handler.post(() -> answer(id, -1, ""));
+			}
+		};
+	}
+
+	/** 診断中に次の依頼が届いても、終了するまで診断を表示し続ける。 */
+	public static void main(String[] args) {
+		Handler handler = new Handler();
+		RuvoView view = new RuvoView();
+		SystemDialogs screen = new SystemDialogs(view, handler);
+		String diagnostic = Long.toString(0xffff_ffffL);
+
+		screen.open("1");
+		screen.open(diagnostic);
+		screen.open("2");
+		handler.flush();
+		assert view.answers.equals(List.of("1/-1"));
+		assert screen.current == 0xffff_ffffL;
+
+		screen.answer(0xffff_ffffL, 1, "");
+		handler.flush();
+		assert screen.current == 2;
+		screen.answer(2, 0, "");
+		screen.answer(2, -1, "");
+		assert view.answers.equals(List.of("1/-1", diagnostic + "/1", "2/0"));
+
+		view.answers.clear();
+		screen.open(diagnostic);
+		screen.open("3");
+		screen.cancel(3);
+		screen.cancel(0xffff_ffffL);
+		handler.flush();
+		assert screen.current == 0;
+		assert view.answers.isEmpty();
+
+		screen.open(diagnostic);
+		screen.open("4");
+		screen.cancel(0xffff_ffffL);
+		screen.open(diagnostic);
+		handler.flush();
+		assert screen.current == 0xffff_ffffL;
+		assert screen.waiting == 4;
+		assert view.answers.isEmpty();
+		screen.cancel(0xffff_ffffL);
+		handler.flush();
+		assert screen.current == 4;
+		assert view.answers.isEmpty();
+	}
+}

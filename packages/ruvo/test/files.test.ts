@@ -136,3 +136,13 @@ test("ネイティブの要求の種類と、破損した一覧や失敗した�
 	await assert.rejects(remove, { code: "cancelled" });
 	assert.deepEqual(sent.at(-1), ["storage", engine.deviceId, "cancel"]);
 });
+
+test("バイナリとして保存しても、テキストの読み取りは UTF-8 で 256 KiB まで", async () => {
+	const disk = createMemoryFileSystem();
+
+	await disk.writeBytes("a", new Uint8Array(256 * 1024).fill(65));
+	assert.equal((await disk.readText("a"))?.length, 256 * 1024);
+	await disk.writeBytes("a", new Uint8Array(256 * 1024 + 1).fill(65), { overwrite: true });
+	await assert.rejects(disk.readText("a"), { code: "corrupt" });
+	assert.equal((await disk.readBytes("a"))?.length, 256 * 1024 + 1);
+});

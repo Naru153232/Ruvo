@@ -12,6 +12,7 @@ use winit::event::{ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhas
 
 use super::keys;
 use super::screen::Screen;
+#[cfg(feature = "development")]
 use super::status::Press;
 
 /// マウスの pointerId。マウスは常に1つの点として扱う。

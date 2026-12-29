@@ -10,11 +10,11 @@ use serde_json::{Value, json};
 use crate::Engine;
 
 /// ボタンの数と、1つの文字列の大きさの上限。
-const MAX_BUTTONS: usize = 256;
-const MAX_TEXT: usize = 16 * 1024;
+pub(super) const MAX_BUTTONS: usize = 256;
+pub(super) const MAX_TEXT: usize = 16 * 1024;
 
 /// 開発時のエラーの警告に使う番号。SDK の番号は小さい値から数えるので重ならない。
-const DIAGNOSTIC_ID: u32 = u32::MAX;
+pub(super) const DIAGNOSTIC_ID: u32 = u32::MAX;
 /// 警告に出すエラーの文字数の上限。全文はターミナルに出る。
 const MAX_DIAGNOSTIC: usize = 4000;
 

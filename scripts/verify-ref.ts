@@ -11,7 +11,7 @@ function expect(path: string, part: string): void {
 }
 
 for (const name of ["focus", "blur", "scrollTo", "scrollToEnd"]) {
-	expect("packages/ruvo/src/core/render.ts", `"${name}"`);
+	expect("packages/ruvo/src/core/references.ts", `"${name}"`);
 	expect("crates/ruvo-engine/src/engine.rs", `"${name}" => Command::`);
 }
 

@@ -13,6 +13,14 @@ Rust と、C、Swift、Java の間で受け渡すものの所有者と寿命を�
 | [Android の JNI](../../crates/ruvo-shell-android/src/bridge.rs) | Java には番号だけを渡し、`Host` は UI スレッドの一覧が持つ。Java への参照は `Global` が持つ | `destroy` で一覧から取り出してから破棄する | UI スレッドだけ。通信のスレッドは Java を通して移す | 知らない番号と、別のスレッドからの呼び出しは何もしない。panic は Java の例外にする |
 | [Windows と Linux の C++](../../crates/ruvo-desktop/src/native.rs) | 文字列は呼び出しの間だけ有効で、両側が複製する。結果はプロセスに一つの待ち行列が持つ | 画面のスレッドが受け取ったとき。ライブラリと C++ のスレッドは終了まで残す | 結果は任意のスレッドから受ける。Windows の UI 部品は作ったスレッドだけ | Engine が番号で捨てる |
 
+Apple と Windows では、部品を作る関数が空のポインターを返したときは所有者を作りません。
+成功時だけ `ViewHandle` に解放を任せます。iOS の[画面遷移](../../crates/ruvo-shell-ios/src/ios/transition.rs)は
+完了したアニメーターと現在のものを照合し、一致したときだけ写しとアニメーターを手放します。
+
+[Web ホスト](../../crates/ruvo-shell-web/web/wasm-host.js)は Wasm の例外を受けた時点で
+文字列の確保を含む呼び出しを止め、イベント購読と予約した処理を取り消します。
+起動時には、非表示で開いたページも含め、最初の表示状態を Engine に渡します。
+
 通信や値の保管など（`complete_service` で返すもの）の番号は、上位の桁が Engine ごとに違うので、前のアプリへの結果が次のアプリに届くことはありません。位置情報、撮影、通知の番号は Engine ごとに 1 から始まるので、ホストが画面ごとに渡し先を分けます。
 
 ## 確かめるテスト
@@ -20,6 +28,9 @@ Rust と、C、Swift、Java の間で受け渡すものの所有者と寿命を�
 | 起きること | テスト | 使うもの |
 |---|---|---|
 | 作成と破棄の繰り返し、未完了の処理を残した終了 | [js-quickjs の engine.rs](../../crates/ruvo-js-quickjs/tests/engine.rs) | QuickJS の C のコード |
+| 作成失敗時の解放 0 回、成功時の解放 1 回 | [Apple](../../crates/ruvo-native-apple/src/bridge.rs)・[Windows](../../crates/ruvo-desktop/src/native.rs) | Rust の代役 |
+| Android のホスト破棄と受信待ち | [websocket.rs](../../crates/ruvo-shell-android/tests/websocket.rs) | ローカルの接続と Java への強参照の代役 |
+| Web の初期状態と停止後の入力 | [lifecycle.test.mjs](../../crates/ruvo-shell-web/tests/web/lifecycle.test.mjs) | Node.js、DOM と Wasm の代役 |
 | 別スレッドからの結果、null と不正な文字列、起こし方の差し替え、同時の結果 | [desktop の native.rs](../../crates/ruvo-desktop/src/native.rs) | Rust だけ。Miri でも動く |
 | 中止後と二重の結果、画面の差し替え、終了後の結果、値の表示 | [engine の secrets.rs](../../crates/ruvo-engine/tests/secrets.rs) | QuickJS と代役のホスト。Apple では JavaScriptCore も |
 | モジュールの差し替えとタイマー | [engine の disposal.rs](../../crates/ruvo-engine/tests/disposal.rs) | QuickJS |

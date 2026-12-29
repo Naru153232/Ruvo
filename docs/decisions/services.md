@@ -22,6 +22,8 @@
 - 失敗は型付きの理由だけを返します。宛先、本文、証明書の情報を含めません。
 - iOS と macOS は[共用のクレート](../../crates/ruvo-services-apple/src/lib.rs)で `NSURLSession`、キーチェーン、`LAContext` を呼びます。共有だけは [iOS](../../crates/ruvo-shell-ios/src/ios/share.rs) と [macOS](../../crates/ruvo-shell-macos/src/macos/share.rs) で画面が異なるため、各ホストに置きます。本物の証明書を使わない macOS の署名では新しい形式のキーチェーンを使えないため、従来の形式を使います。
 - iOS の Face ID の説明は開発用の設定に入れておき、使わない配布版からは CLI が除きます。
+- [Windows と Linux の HTTP](../../crates/ruvo-desktop/src/network.rs) は、アプリからの中止後も同期通信が終わるまでプロセス共通の 16 件の枠を使います。枠が埋まっていれば `Busy` を返します。画像の取得は別に数えます。
+- Android の共有とファイル選択は [PendingActivity](../../crates/ruvo-shell-android/services/PendingActivity.java) で依頼と画面の番号を照合します。中止や終了を一度だけ受け付け、後始末の前に番号を外します。Intent と内容の扱いは各サービスで決めます。
 - [Web](../../packages/ruvo/src/data/network-web.ts) は `fetch` を使い、上限を超えた時点で受信を止めます。
 
 ## 画像の通信

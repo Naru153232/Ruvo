@@ -1,9 +1,10 @@
 // 出る・消える・繰り返しの動きを、子に付ける部品。
 // 動きは default.css の keyframes を Engine が描くときに計算するので、毎フレームの JavaScript はない。
+import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
-import { useEffect, useRef } from "ruvo/state";
+import { useEffect, useLayoutEffect, useRef } from "ruvo/state";
 import { useLingering } from "ruvo/timer";
 
 /** 出る動きと消える動き。名前は現れる向きで、消えるときは同じ側へ戻る。 */
@@ -64,13 +65,16 @@ export const Animated: Component<AnimatedProps> = (props) => {
 		...rest
 	} = props;
 
-	const lingering = useLingering(visible, exit === "none" ? 0 : duration ?? CLOSING);
-	const shown = visible || (exit !== "none" && lingering);
+	// Engine が動きを省く場合は、退場の終了も待たない。
+	const { reducedMotion } = useViewport();
+	const shown = useLingering(visible, reducedMotion || exit === "none" ? 0 : duration ?? CLOSING);
 
 	// 取り除くときは、最後に描いたときの関数を呼ぶ。
 	const latest = useRef(onDismiss);
 
-	latest.current = onDismiss;
+	useLayoutEffect(() => {
+		latest.current = onDismiss;
+	}, [onDismiss]);
 
 	useEffect(() => {
 		if (!shown) {

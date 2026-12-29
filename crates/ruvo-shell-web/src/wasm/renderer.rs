@@ -1,9 +1,4 @@
-//! 描画命令を Canvas 2D に渡す [`Renderer`] と、文字の計測。
-
-use ruvo_platform::msg;
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+//! 描画命令を Canvas 2D に渡す [`Renderer`]。
 
 use ruvo_platform::{
 	Brush, Color, Command, FillRule, Filter, LineCap, LineJoin, PathSegment, Projection, Rect,
@@ -11,110 +6,11 @@ use ruvo_platform::{
 };
 
 use super::ffi::{self, Shape};
-use crate::text::{FontFile, FontKey, FontMetrics, Measure, css_string};
+use super::fonts::FontTable;
+use crate::text::FontKey;
 
 /// 不透明度の違う2色の間を分ける数。
 const FADE_STEPS: u8 = 16;
-
-/// ブラウザ側に登録したフォントの番号。計測と描画で共有する。
-#[derive(Clone, Default)]
-pub struct FontTable(Rc<RefCell<Fonts>>);
-
-#[derive(Default)]
-struct Fonts {
-	ids: HashMap<FontKey, u32>,
-	/// 登録番号とその書体名。
-	families: Vec<(u32, String)>,
-	/// アプリが加えた書体の名前。CSS の `font-family` の形で、コンマで始まる。
-	fallback: String,
-}
-
-impl Fonts {
-	/// 消した書体を候補からも外し、古い CSS 文字列の番号を両側で手放す。
-	fn refresh(&mut self) {
-		let mut fallback = String::new();
-		let mut seen = HashSet::new();
-
-		for (_, name) in &self.families {
-			if seen.insert(name) {
-				fallback.push_str(name);
-			}
-		}
-
-		if self.fallback != fallback {
-			self.fallback = fallback;
-			self.ids.clear();
-			ffi::font_reset();
-		}
-	}
-}
-
-impl FontTable {
-	/// 番号を返す。初めてのフォントは登録する。
-	fn id(&self, font: &FontKey) -> u32 {
-		if let Some(id) = self.0.borrow().ids.get(font) {
-			return *id;
-		}
-
-		let mut fonts = self.0.borrow_mut();
-		// 指定した書体にない文字は、OS のフォントより先にアプリの書体で探す。
-		let id = ffi::font_register(&format!("{}{}", font.to_css(), fonts.fallback));
-
-		fonts.ids.insert(font.clone(), id);
-		id
-	}
-}
-
-impl Measure for FontTable {
-	/// `measureText` で測る。
-	fn width(&self, font: &FontKey, letter_spacing: f32, text: &str) -> f32 {
-		ffi::font_width(self.id(font), letter_spacing, text)
-	}
-
-	/// フォントが持つ高さを読む。
-	fn metrics(&self, font: &FontKey) -> FontMetrics {
-		let (ascent, descent) = ffi::font_metrics(self.id(font));
-
-		FontMetrics { ascent, descent }
-	}
-
-	/// すべての別名で登録する。
-	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
-		self.add_font_for(0, file, bytes)
-	}
-
-	/// すべての別名を同じ素材の番号に関連付ける。
-	fn add_font_for(&self, key: u32, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
-		for family in &file.families {
-			if !ffi::font_add(key, family, &file.weight, file.italic, bytes) {
-				return Err(msg!("font.browser").to_owned());
-			}
-		}
-
-		let mut fonts = self.0.borrow_mut();
-		// 別名はどれも同じ書体なので、候補には1つだけ加える。
-		let entry = (key, format!(", {}", css_string(&file.families[0])));
-
-		if !fonts.families.contains(&entry) {
-			fonts.families.push(entry);
-			fonts.refresh();
-		}
-
-		Ok(())
-	}
-
-	/// 削除された素材の書体と、ほかの素材が使っていない代替候補を取り除く。
-	fn release_fonts(&self, keys: &[u32]) {
-		for key in keys {
-			ffi::font_release(*key);
-		}
-
-		let mut fonts = self.0.borrow_mut();
-
-		fonts.families.retain(|(key, _)| !keys.contains(key));
-		fonts.refresh();
-	}
-}
 
 pub struct CanvasRenderer {
 	fonts: FontTable,

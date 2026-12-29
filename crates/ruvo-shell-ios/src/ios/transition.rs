@@ -4,8 +4,8 @@
 //! UIKit の画面の移り変わりと同じ、OS の既定のばねを使う。
 
 use block2::RcBlock;
-use objc2::rc::Retained;
-use objc2::{DefinedClass, MainThreadOnly};
+use objc2::rc::{Retained, Weak};
+use objc2::{DefinedClass, MainThreadOnly, Message};
 use objc2_core_foundation::{CGAffineTransform, CGSize};
 use objc2_ui_kit::{
 	UIColor, UISpringTimingParameters, UIUserInterfaceLayoutDirection, UIView, UIViewAnimating,
@@ -45,13 +45,18 @@ pub struct Transition {
 impl Transition {
 	/// 動きを止めて、写しを外す。
 	fn finish(self) {
-		if let Some(animator) = self.animator {
+		if let Some(animator) = &self.animator {
 			animator.stopAnimation(true);
 		}
 
+		self.remove_views();
+	}
+
+	/// 完了済みのアニメーターには停止を求めず、表示に使ったものだけ外す。
+	fn remove_views(&self) {
 		self.old.removeFromSuperview();
 
-		if let Some(dim) = self.dim {
+		if let Some(dim) = &self.dim {
 			dim.removeFromSuperview();
 		}
 	}
@@ -112,6 +117,8 @@ impl RootController {
 		};
 		let canvas = self.text_view();
 		let Some(container) = canvas.superview() else {
+			// 表示先がないまま完了を待っても、開始前のアニメーターから通知は届かない。
+			slot.take();
 			return;
 		};
 		let CGSize { width, height } = canvas.bounds().size;
@@ -182,18 +189,6 @@ impl RootController {
 				}
 			})
 		};
-		let done = {
-			let old = old.clone();
-			let dim = dim.clone();
-
-			RcBlock::new(move |_: UIViewAnimatingPosition| {
-				old.removeFromSuperview();
-
-				if let Some(dim) = &dim {
-					dim.removeFromSuperview();
-				}
-			})
-		};
 		let spring = UISpringTimingParameters::new(self.mtm());
 		// 既定のばねは自分で長さを決めるので、指定する時間は使われない。
 		let animator = UIViewPropertyAnimator::initWithDuration_timingParameters(
@@ -201,11 +196,29 @@ impl RootController {
 			0.0,
 			objc2::runtime::ProtocolObject::from_ref(&*spring),
 		);
+		// 完了通知はコントローラーとアニメーターを弱参照し、循環させない。
+		let owner = Weak::from_retained(&self.retain());
+		let running = Weak::from_retained(&animator);
+		let done = RcBlock::new(move |_: UIViewAnimatingPosition| {
+			let (Some(owner), Some(running)) = (owner.load(), running.load()) else {
+				return;
+			};
+
+			if let Some(completed) = ruvo_shell_ios::transition::take_completed(
+				&owner.ivars().transition,
+				&*running,
+				|item| item.animator.as_deref(),
+			) {
+				completed.remove_views();
+			}
+		});
 
 		animator.addAnimations(&animations);
 		animator.addCompletion(&done);
-		animator.startAnimation();
 		transition.dim = dim;
-		transition.animator = Some(animator);
+		transition.animator = Some(animator.clone());
+		// すぐに完了する場合にも、通知が上の所有者を取り出せるようにする。
+		drop(slot);
+		animator.startAnimation();
 	}
 }

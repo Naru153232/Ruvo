@@ -70,11 +70,12 @@ impl Request {
 		let debug = matches!(build.optimize, Optimization::Debug);
 		let code = NativeCode::of(&root, &files)?;
 		let minify = build.minify && !debug;
-		let bundle = if self.symbols.is_some() {
-			files.package_with_map(build.tree_shaking, minify)?
-		} else {
-			files.package(build.tree_shaking, minify)?
-		};
+		let bundle = files.package_configured(
+			build.tree_shaking,
+			minify,
+			self.symbols.is_some(),
+			self.config.remote_images,
+		)?;
 		let widgets = self.config.all_widgets(&files.widgets)?;
 		let mut features = bundle.features;
 

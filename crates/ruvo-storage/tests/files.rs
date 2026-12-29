@@ -146,6 +146,13 @@ fn invalid_data_and_unknown_entries() {
 	for bytes in [vec![0xff], vec![0; FILE_TEXT_BYTES + 1]] {
 		fs::write(&path, &bytes).unwrap();
 		assert_eq!(run(&mut app, read()), Err(Error::Corrupt));
+		let compare = File(ruvo_platform::FileOp::CompareAndSwap {
+			name: "x".into(),
+			expected: None,
+			text: "new".into(),
+		});
+
+		assert_eq!(run(&mut app, compare), Err(Error::Corrupt));
 		assert_eq!(run(&mut app, write("x", "new", false)), Err(Error::Exists));
 		assert_eq!(fs::read(&path).unwrap(), bytes);
 	}
@@ -202,5 +209,48 @@ fn independent_of_settings() {
 	assert_eq!(
 		run(&mut app, File(Read(key.into()))),
 		Ok(Some("file".into()))
+	);
+}
+
+/// 別の作業スレッドが同じ旧版を見ていても、一方の書き込みだけが成功する。
+#[test]
+fn compare_and_swap_serializes_across_stores() {
+	use common::result;
+	use ruvo_platform::{FileOp, StorageBackend};
+
+	let dir = tempdir().unwrap();
+	let mut a = store(&dir, "app");
+	let mut b = store(&dir, "app");
+	let replace = |expected: Option<&str>, text: &str| {
+		File(FileOp::CompareAndSwap {
+			name: "表".to_owned(),
+			expected: expected.map(str::to_owned),
+			text: text.to_owned(),
+		})
+	};
+	let ok = Ok(Some("1".to_string()));
+
+	assert_eq!(run(&mut a, replace(None, "")), ok);
+	assert_eq!(run(&mut b, replace(None, "未作成の場合のみ")), Ok(None));
+
+	a.submit(10, replace(Some(""), "A")).unwrap();
+	b.submit(11, replace(Some(""), "B")).unwrap();
+	let left = result(&mut a, 10);
+	let right = result(&mut b, 11);
+
+	assert!(left.is_ok() && right.is_ok());
+	assert_ne!(left == ok, right == ok);
+	let current = run(&mut a, File(Read("表".to_owned()))).unwrap().unwrap();
+
+	assert_eq!(current, if left == ok { "A" } else { "B" });
+	assert_eq!(run(&mut b, replace(Some(""), "古い版")), Ok(None));
+	assert_eq!(run(&mut b, replace(Some(&current), "AB")), ok);
+	assert_eq!(
+		run(&mut a, File(Read("表".to_owned()))),
+		Ok(Some("AB".into()))
+	);
+	assert_eq!(
+		run(&mut a, replace(Some(&"x".repeat(FILE_TEXT_BYTES + 1)), "x")),
+		Err(Error::TooLarge)
 	);
 }

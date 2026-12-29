@@ -187,6 +187,11 @@ impl StyleSet {
 		warnings
 	}
 
+	/// 読み込んでいる CSS の ID。更新の削除一覧には JS と素材の ID も混在する。
+	pub(crate) fn ids(&self) -> impl Iterator<Item = &String> {
+		self.sheets.iter().map(|source| &source.id)
+	}
+
 	/// ファイルを取り除く。1つでもあったかを返す。
 	pub fn remove(&mut self, ids: &[String]) -> bool {
 		let before = self.sheets.len();

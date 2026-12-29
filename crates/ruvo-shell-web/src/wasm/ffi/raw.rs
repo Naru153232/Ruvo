@@ -45,7 +45,7 @@ unsafe extern "C" {
 	/// 指定された画像の読み込みを開始する。
 	pub fn load_image(id: f64, source: *const u8, len: usize);
 	/// 画像のバイト列をブラウザでデコードする。
-	pub fn load_image_data(id: f64, data: *const u8, len: usize);
+	pub fn load_image_data(id: f64, data: *const u8, len: usize, shared: u32);
 	/// 画像 ID に対応するブラウザ側の資源を解放する。
 	pub fn release_image(id: f64);
 	#[cfg(not(feature = "packaged"))]

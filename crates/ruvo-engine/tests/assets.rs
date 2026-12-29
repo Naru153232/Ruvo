@@ -464,3 +464,44 @@ fn native_pages_learn_whether_http_is_allowed() {
 		assert_eq!(value["instance"], 1);
 	}
 }
+
+/// 同じファイルの命令を全要素で共有し、更新時と最後の利用者が離れた後だけ読み直す。
+#[test]
+fn shared_svg_follows_the_asset_generation() {
+	let mut app = App::new();
+	let root = "src/App.tsx";
+	let users = r#"
+		const ops = [['create',1,'view'],['root',1]];
+		for (let i = 2; i <= 101; ++i) {
+			ops.push(['create',i,'image'],['prop',i,'src','ruvo-asset:logo.svg'],['insert',1,i,null]);
+		}
+		globalThis.__ruvo.commit(ops);
+	"#;
+
+	app.record.borrow_mut().svg_reads = Some(0);
+	app.engine.apply_update(ruvo_protocol::Update {
+		entry: root.into(),
+		modules: vec![common::module(root, users)],
+		assets: vec![ruvo_protocol::Asset {
+			id: "logo.svg".into(),
+			data: b"<svg/>".to_vec(),
+		}],
+		..Default::default()
+	});
+	assert_eq!(app.record.borrow().svg_reads, Some(1));
+	app.engine.handle(Event::MemoryWarning);
+	app.update_asset("logo.svg", b"<svg width='10'/>");
+	assert_eq!(app.record.borrow().svg_reads, Some(2));
+	app.update_asset("logo.svg", b"<svg width='10'/>");
+	assert_eq!(app.record.borrow().svg_reads, Some(2));
+	app.update(
+		vec![common::module(
+			root,
+			"globalThis.__ruvo.commit([['remove',1]]);",
+		)],
+		"",
+	);
+	app.update(vec![common::module(root, users)], "");
+	assert_eq!(app.record.borrow().svg_reads, Some(3));
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+}

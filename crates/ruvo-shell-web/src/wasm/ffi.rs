@@ -184,11 +184,11 @@ pub fn load_image(id: u64, source: &str) {
 }
 
 /// 画像ファイルの中身から読み込みを始める。
-pub fn load_image_data(id: u64, data: &[u8]) {
+pub fn load_image_data(id: u64, data: &[u8], shared: bool) {
 	let (pointer, len) = slice!(data);
 
 	// SAFETY: 上記のとおり。
-	unsafe { raw::load_image_data(id as f64, pointer, len) }
+	unsafe { raw::load_image_data(id as f64, pointer, len, u32::from(shared)) }
 }
 
 /// 画像を手放す。

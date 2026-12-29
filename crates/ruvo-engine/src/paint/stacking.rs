@@ -45,13 +45,15 @@ fn is_context(tree: &Tree, node: &Node) -> bool {
 		|| paint.holds_fixed()
 		|| z_index(tree, node).is_some()
 		|| (paint.hides_back && joins_space(tree, node))
-		|| is_control(node)
+		|| keeps_children(node)
 }
 
-/// OS の操作部品にする要素かを返す。中の印やつまみを、部品の外側の段で描かないようにする。
-fn is_control(node: &Node) -> bool {
-	node.element()
-		.is_some_and(|element| element.text("data-control").is_some())
+/// 中身を部品の範囲で描くか。操作部品の印やつまみ、ガラスのまとまりの子は、
+/// 変形や背景のぼかしで独立した段になっても、部品を飛び越えさせない。
+fn keeps_children(node: &Node) -> bool {
+	node.element().is_some_and(|element| {
+		element.text("data-control").is_some() || element.text("data-glass-container").is_some()
+	})
 }
 
 /// 効果のある `z-index` を返す。位置を指定した要素と、flex と grid の子にだけ効く。

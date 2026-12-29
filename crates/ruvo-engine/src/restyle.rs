@@ -343,7 +343,7 @@ impl Restyler<'_> {
 		};
 
 		motion.set_animations(animations, self.now, |name| {
-			self.frames(name, &new, &parent, root_size, query)
+			self.frames(id, name, &new, &parent, root_size, query)
 		});
 		let (shown, continues) = motion.sample(&new, self.now);
 
@@ -368,13 +368,17 @@ impl Restyler<'_> {
 	/// 名前の一致するキーフレームを、この要素での値にする。
 	fn frames(
 		&self,
+		id: NodeId,
 		name: &str,
 		base: &Style,
 		parent: &Style,
 		root_size: Option<f32>,
 		query: Size,
 	) -> Option<Vec<Frame>> {
-		let keyframes = self.styles.keyframes(name)?;
+		// TS で作った画面の動きは要素が持ち、アプリの CSS より優先する。
+		let own = (self.tree.nodes[&id].element())
+			.and_then(|element| element.keyframes.iter().find(|item| &*item.name == name));
+		let keyframes = own.or_else(|| self.styles.keyframes(name))?;
 		let around = Around {
 			parent,
 			root_font_size: root_size,

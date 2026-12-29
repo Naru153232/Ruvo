@@ -10,7 +10,10 @@ function expect(path: string, part: string): void {
 	}
 }
 
-expect("packages/ruvo/src/components/overlay.ts", "data-ruvo-modal");
+// SDK が表示中の面だけに data-ruvo-modal を付け、閉じたら外すことを確かめる。
+execFileSync(process.execPath, [
+	"--experimental-strip-types", "--test", "packages/ruvo/test/modal-events.test.ts",
+], { stdio: "inherit" });
 expect("crates/ruvo-engine/src/input/keyboard.rs", "top_modal");
 expect("crates/ruvo-engine/src/semantics.rs", "top_modal");
 execFileSync("cargo", ["test", "-p", "ruvo-engine"], { stdio: "inherit" });
