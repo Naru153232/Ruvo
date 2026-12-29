@@ -65,7 +65,7 @@ export default function App() {
 | `headerBackVisible`、`headerBackTitle` | 戻るボタンを出すか、添える文字 |
 | `headerTintColor`、`headerStyle`、`headerTitleStyle`、`contentStyle` | 色とスタイル |
 | `presentation` | `"modal"` で下から重ねる |
-| `animation`、`animationDuration` | [Screen の動き](motion.md) |
+| `animation`、`animationDuration` | [画面の出し方](screen-animation.md) |
 | `gestureEnabled` | 端から指を動かして戻れるか。省略すると iOS だけ |
 
 `presentation`、`animation`、`animationDuration`、`gestureEnabled` は、関数ではなくオブジェクトで指定します。

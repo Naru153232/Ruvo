@@ -25,21 +25,50 @@ export type Route<P extends string = string> = {
 	readonly canGoBack: boolean;
 };
 
+/** `default.css` に出入りの動きがある名前。向きは、新しい画面が現れる側。 */
+const PRESETS = [
+	"fade",
+	"fade-left",
+	"fade-right",
+	"fade-top",
+	"fade-bottom",
+	"slide-left",
+	"slide-right",
+	"slide-top",
+	"slide-bottom",
+	"push-left",
+	"push-right",
+	"push-top",
+	"push-bottom",
+	"zoom",
+	"zoom-out",
+	"pop",
+	"flip",
+	"flip-up",
+	"rotate",
+] as const;
+
 /**
- * 画面の出し方。名前は React Native の native-stack に合わせる。
+ * 画面の出し方。React Native の `slide_from_right` などの名前も使える。
  * これ以外の文字列は、アプリの `@keyframes` を使う CSS の `animation` として扱う。
  */
 export type ScreenAnimation =
 	| "default"
 	| "none"
-	| "fade"
+	| (typeof PRESETS)[number]
 	| "fade_from_bottom"
 	| "slide_from_right"
 	| "slide_from_left"
 	| "slide_from_top"
 	| "slide_from_bottom"
-	| "zoom"
 	| (string & {});
+
+/** 指定が用意した動きなら、その名前を返す。`slide_from_right` と `slide-right` は同じ。 */
+export function screenPreset(animation: string): string | undefined {
+	const name = animation.replace(/_/g, "-").replace("-from-", "-");
+
+	return (PRESETS as readonly string[]).includes(name) ? name : undefined;
+}
 
 type ScreenProps<P extends Path> = {
 	path: P;
