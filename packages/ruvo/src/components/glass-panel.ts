@@ -33,14 +33,23 @@ function translucent(color: string | undefined): string | undefined {
 /** 見出しと説明を持つガラスの板。大きさは CSS で変える。 */
 export const GlassPanel: Component<GlassPanelProps> = (props) => {
 	const {
-		title, subtitle, clear, tint, radius = 24, onTap, children,
+		title, subtitle, clear, tint, radius, onTap, children, style,
 		class: given, className, ...rest
 	} = props;
 
+	let shown = style;
+
+	// 角の丸みは `style` で渡す。後に書いた `style` の指定が勝つ。
+	if (radius !== undefined) {
+		shown = typeof style === "string"
+			? `border-radius: ${radius}px; ${style}`
+			: { borderRadius: radius, ...style };
+	}
+
 	return jsx(GlassView, {
 		role: onTap ? "button" : undefined,
-		borderRadius: radius,
 		...rest,
+		style: shown,
 		class: ["ruvo-glass-panel", className ?? given].filter(Boolean).join(" "),
 		variant: clear ? "clear" : "regular",
 		tint: translucent(tint),
