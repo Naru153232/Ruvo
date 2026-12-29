@@ -118,6 +118,15 @@ export class Fonts {
 		this.faces.delete(owner);
 	}
 
+	/** ホストの書体と番号をすべて手放す。遅れて届く読み込み結果も無効になる。 */
+	dispose() {
+		for (const owner of this.faces.keys()) {
+			this.release(owner);
+		}
+
+		this.list.length = 0;
+	}
+
 	/**
 	 * 文字列の幅を測る。
 	 *

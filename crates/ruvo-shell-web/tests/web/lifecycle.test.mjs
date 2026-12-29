@@ -1,0 +1,201 @@
+// Web の起動・停止を DOM と Wasm の代役で検証し、停止後に残った購読と確保依頼を数える。
+
+import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
+import { test } from "node:test";
+import { Connection } from "../../web/connection.js";
+import { WasmMemory } from "../../web/wasm-memory.js";
+
+/** 入力と描画の初期化で必要な操作だけを受け取る。 */
+class Element extends EventTarget {
+	style = {};
+
+	/** 表示属性は記録しない。 */
+	setAttribute() {}
+
+	/** 子要素の表示は不要。 */
+	append() {}
+
+	/** フォーカス移動は不要。 */
+	focus() {}
+
+	/** 親からの削除を受け取る。 */
+	remove() {}
+
+	/** 描画そのものはテストしない。 */
+	getContext() { return {}; }
+
+	/** 一定の大きさの画面を返す。 */
+	getBoundingClientRect() { return { width: 100, height: 100, left: 0, top: 0 }; }
+}
+
+/** 読み込む Wasm の代わりに、文字列の確保とイベントを記録する。 */
+async function setup(t, visibilityState) {
+	const canvas = new Element();
+	const observed = new Set();
+	const queries = [];
+	const cancellations = [];
+	const events = [];
+	const allocations = [];
+	const keys = [];
+	const page = Object.assign(new EventTarget(), {
+		visibilityState,
+		body: new Element(),
+		createElement: () => new Element(),
+		getElementById: (id) => id === "ruvo-diagnostics" ? null : canvas,
+	});
+	const environment = {
+		document: page,
+		window: Object.assign(new EventTarget(), { devicePixelRatio: 1, visualViewport: new EventTarget() }),
+		getComputedStyle: () => ({ fontSize: "16px" }),
+		/** 監視中の項目を後で調べられるようにする。 */
+		matchMedia() {
+			const query = Object.assign(new EventTarget(), { matches: false });
+
+			queries.push(query);
+			return query;
+		},
+		ResizeObserver: class {
+			/** 通知先を覚える。 */
+			constructor(send) { this.send = send; }
+			/** 初回の大きさをすぐに通知する。 */
+			observe() {
+				observed.add(this);
+				this.send();
+			}
+			/** 購読の解除を記録する。 */
+			disconnect() { observed.delete(this); }
+		},
+		requestAnimationFrame: () => 0,
+		cancelAnimationFrame: (id) => cancellations.push(id),
+	};
+
+	for (const [key, value] of Object.entries(environment)) {
+		const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+
+		Object.defineProperty(globalThis, key, { configurable: true, value });
+		t.after(() => {
+			if (previous) {
+				Object.defineProperty(globalThis, key, previous);
+			} else {
+				delete globalThis[key];
+			}
+		});
+	}
+
+	let cursor = 0;
+	const exports = {
+		memory: { buffer: new ArrayBuffer(4096) },
+		/** 確保した長さを記録して番地を返す。 */
+		ruvo_alloc(length) {
+			allocations.push(length);
+			const pointer = cursor;
+
+			cursor += length;
+			return pointer;
+		},
+		ruvo_start: () => 1,
+		ruvo_viewport: () => {},
+		ruvo_language: () => {},
+		ruvo_lifecycle: (active) => events.push(active),
+		ruvo_key: (...args) => keys.push(args),
+		ruvo_frame: () => { throw new Error("描画中に停止"); },
+	};
+
+	// 診断表示のモジュールは読み込み時に DOM を参照する。
+	const { WasmHost } = await import("../../web/wasm-host.js");
+	const { mount } = await import("../../web/surface.js");
+
+	t.mock.method(WasmHost.prototype, "load", async function () {
+		this.exports = exports;
+		this.memory = new WasmMemory(exports);
+	});
+	t.mock.method(console, "error", () => {});
+	return { mount, canvas, observed, queries, cancellations, events, allocations, keys, exports };
+}
+
+test("非表示の初期値と復帰を一度ずつ通知し、停止後は入力を受けず Wasm に確保を頼まない", async (t) => {
+	const state = await setup(t, "hidden");
+	let resumes = 0;
+	const host = await state.mount("", {}, () => resumes++);
+
+	assert.deepEqual(state.events, [0]);
+	document.dispatchEvent(new Event("visibilitychange"));
+	window.dispatchEvent(new Event("pagehide"));
+	document.visibilityState = "visible";
+	document.dispatchEvent(new Event("visibilitychange"));
+	window.dispatchEvent(new Event("pageshow"));
+	assert.deepEqual(state.events, [0, 1]);
+	assert.equal(resumes, 1);
+
+	/** 同じキーを押す。 */
+	const send = () => window.dispatchEvent(Object.assign(new Event("keydown"), { key: "a", code: "KeyA" }));
+
+	send();
+	assert.equal(state.keys.length, 1);
+	assert.deepEqual(state.allocations.slice(-2), [1, 4]);
+	assert.equal(state.observed.size, 2);
+	const wake = globalThis.__ruvoWake;
+
+	wake();
+	host.run("ruvo_frame");
+	assert.equal(host.hasFailed, true);
+	assert.equal(globalThis.__ruvoWake, undefined);
+	assert.deepEqual(state.cancellations, [0]);
+	assert.equal(state.observed.size, 0);
+	assert.equal(getEventListeners(document, "visibilitychange").length, 0);
+	assert.equal(getEventListeners(document, "copy").length, 0);
+	assert.equal(getEventListeners(window, "keydown").length, 0);
+	assert.equal(getEventListeners(window.visualViewport, "scroll").length, 0);
+	assert.equal(getEventListeners(state.canvas, "pointerdown").length, 0);
+	assert.ok(state.queries.every((query) => !getEventListeners(query, "change").length));
+	state.allocations.length = 0;
+
+	for (let i = 0; i < 100; i++) {
+		send();
+	}
+
+	host.images.onLoad(1, 0, 0, "error");
+	host.run("ruvo_message", "late");
+	host.requestFrame();
+	wake();
+	assert.equal(state.keys.length, 1);
+	assert.deepEqual(state.allocations, []);
+	assert.equal(host.frame, null);
+});
+
+test("表示中の起動も同期し、文字列の確保中に例外が出たら次の確保をしない", async (t) => {
+	const state = await setup(t, "visible");
+	let resumes = 0;
+	const host = await state.mount("", {}, () => resumes++);
+
+	assert.deepEqual(state.events, [1]);
+	assert.equal(resumes, 0);
+	const failure = t.mock.method(state.exports, "ruvo_alloc", () => { throw new Error("確保失敗"); });
+
+	host.run("ruvo_key", "a", "KeyA", 1, 0, 0);
+	host.run("ruvo_message", "late");
+	assert.equal(failure.mock.callCount(), 1);
+	assert.equal(host.hasFailed, true);
+	assert.deepEqual(state.keys, []);
+});
+
+test("開始できない場合も初期化済みの監視を解除する", async (t) => {
+	const state = await setup(t, "visible");
+
+	state.exports.ruvo_start = () => 0;
+	assert.equal(await state.mount(""), null);
+	assert.equal(state.observed.size, 0);
+	assert.equal(getEventListeners(document, "visibilitychange").length, 0);
+});
+
+test("開発接続の準備中に停止したら遅れて届いた接続先を使わない", async (t) => {
+	const connection = new Connection(async () => "ws://127.0.0.1:9999", {});
+	const open = t.mock.method(connection, "open", () => {});
+	const preparing = connection.connect();
+
+	connection.stop();
+	await preparing;
+	await connection.connect();
+	assert.equal(open.mock.callCount(), 0);
+});
