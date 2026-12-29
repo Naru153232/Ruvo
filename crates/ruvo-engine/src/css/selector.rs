@@ -408,7 +408,7 @@ fn parse_attribute(parser: &mut Parser<'_>) -> Result<Simple> {
 		return Err(ParseError::unexpected_token());
 	};
 	let mut input = Parser::new(rest);
-	let value: Rc<str> = (&*input.expect_ident_or_string()?).into();
+	let value: Rc<str> = (&**input.expect_ident_or_string()?).into();
 	let mut insensitive = false;
 
 	if !input.is_exhausted() {
