@@ -101,7 +101,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `NativeBottomTabs` (`ruvo/native-tabs`) | iOS 標準のタブバー。[使い方](../use/bottom-tabs.md) |
 | `GlassContainer` | 近い `GlassView` をつなげる。[使い方](../use/glass-container.md) |
 | `GlassView` | 後ろをぼかす面。[使い方](../use/glass-view.md) |
-| `GlassPanel` | `GlassView` に見出し、説明、`onTap` を足した板。[使い方](../use/glass-panel.md) |
+| `GlassPanel` | 非推奨。次の版で削除します。[使い方](../use/glass-panel.md) |
 | `KeyboardAvoidingView` | キーボードを避ける枠。[使い方](../use/keyboard-avoiding-view.md) |
 | `MacOS` (`ruvo/mac-os`) | macOS だけの機能。[使い方](../use/mac-os.md) |
 | `Windows` (`ruvo/windows`) | Windows だけの機能。[使い方](../use/windows.md) |

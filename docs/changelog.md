@@ -2,6 +2,7 @@
 
 ## 未公開
 
+- [GlassPanel](use/glass-panel.md) を非推奨にしました。次の版で削除します。[GlassView に見出しを置く](use/glass-view.md)書き方に置き換えてください。
 - iOS と Android で [ContextMenu](use/context-menu.md) を長押しすると、押した要素のプレビューを浮かせてメニューを出すようにしました (iOS は OS の標準のメニュー)。`mode="dropdown"` はそのまま、その場で開きます。ビルドと画面では確認していません。
 - [データベース](use/database.md)で別の実行環境の変更を取り込むようにしました。同じ本文を条件にできる [ファイルの保存](api/files.md)を追加し、不完全な表は変更せずにエラーを返します。
 - 配布用の通信と画像の展開を、画像の指定と [`remoteImages` 設定](api/configuration.md)から選びます。Android の通信権限を複数の機能が使う場合も宣言は 1 件です。

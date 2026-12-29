@@ -5,7 +5,7 @@
 | 部品 | 役割 |
 |---|---|
 | `GlassView` | ガラスの面だけ。中身と余白は自分で決めます。 |
-| [GlassPanel](glass-panel.md) | `GlassView` に見出し、説明、押したときの処理を足した出来合いの板。 |
+| [GlassPanel](glass-panel.md) | 非推奨。次の版で削除します。 |
 | [GlassContainer](glass-container.md) | 近いガラスをつなげるまとまり。自分では何も描きません。 |
 
 ```tsx
@@ -22,6 +22,30 @@ export default function App() {
 
 - 角の丸みや影は `style` や CSS の `.ruvo-glass` で変えられます。
 - ガラスの後ろに何かを描くと効果が見えます。`Stack` で背景の画像の上に重ねるなどします。
+
+## GlassView に見出しを置く
+
+見出しのある板は、`GlassView` の中に `Text` を置いて作ります。押せる板にするときは `onPress` と `role="button"` を指定します。
+
+```tsx
+import { GlassView, Text } from "ruvo";
+
+export default function App() {
+	return (
+		<GlassView
+			padding={20}
+			style={{ borderRadius: 24 }}
+			tint="rgba(0, 122, 255, 0.35)"
+			interactive
+			role="button"
+			onPress={() => console.log("tap")}
+		>
+			<Text style={{ fontSize: 20, fontWeight: 700 }}>ガラスの板</Text>
+			<Text>押すと反応します</Text>
+		</GlassView>
+	);
+}
+```
 
 ## Props
 

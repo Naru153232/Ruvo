@@ -1,6 +1,6 @@
 # GlassContainer
 
-中の [GlassView](glass-view.md) を一まとまりにして、`spacing` より近いガラスを 1 つの形につなげます。動かすと、離れたりくっついたりします。[GlassPanel](glass-panel.md) もつながります。
+中の [GlassView](glass-view.md) を一まとまりにして、`spacing` より近いガラスを 1 つの形につなげます。動かすと、離れたりくっついたりします。
 
 SwiftUI の `GlassEffectContainer` にあたる部品です。
 
