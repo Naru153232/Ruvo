@@ -620,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	Trình quản lý gói cho các phần phụ thuộc của ứng dụng (mặc định: xác định từ package.json và tệp khóa)
 Preparing the Yarn PnP packages for Ruvo	Đang chuẩn bị các gói Yarn PnP cho Ruvo
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	Không thể chuẩn bị các gói Yarn PnP. Hãy chạy yarn install rồi thử lại
+Upload the release build to App Store Connect or Google Play	Tải bản phát hành lên App Store Connect hoặc Google Play
+Google Play track to upload to	Kênh (track) Google Play để tải lên
+Submitted to the store	Đã gửi lên cửa hàng
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	Khóa API App Store Connect cần signing.ios.apiKey, apiKeyId và apiIssuerId
+The Apple team ID must be 10 letters and digits	ID nhóm Apple phải gồm 10 chữ và số
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Hãy đăng nhập Xcode hoặc đặt signing.ios.teamId trong ruvo.config.ts
+Enter the email address of your Apple Developer account:	Nhập địa chỉ email của tài khoản Apple Developer:
+In Xcode, open Settings > Accounts and sign in. You only do this once	Trong Xcode, mở Settings > Accounts và đăng nhập. Chỉ cần làm một lần
+Type ok after signing in:	Sau khi đăng nhập, gõ ok:
+Set signing.ios.teamId in ruvo.config.ts	Đặt signing.ios.teamId trong ruvo.config.ts
+Enter your Apple team ID (developer.apple.com, Membership details):	Nhập ID nhóm Apple của bạn (developer.apple.com, Membership details):
+Enter the number of the team to use:	Nhập số của nhóm cần dùng:
+Enter a number from the list	Nhập một số trong danh sách
+xcodebuild failed. {}	xcodebuild thất bại. {}
+Cannot run xcodebuild. Install Xcode	Không chạy được xcodebuild. Hãy cài Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	Tải lên thất bại. Trước tiên phải tạo ứng dụng trong App Store Connect với cùng appId
+xcodebuild did not create an IPA	xcodebuild không tạo ra IPA
+Cannot run keytool. Install a JDK	Không chạy được keytool. Hãy cài JDK
+keytool could not create the upload key	keytool không tạo được khóa tải lên
+Created a new upload key. Back up this folder, because updates need the same key:	Đã tạo khóa tải lên mới. Hãy sao lưu thư mục này vì bản cập nhật cần cùng khóa:
+Enter the keystore password:	Nhập mật khẩu keystore:
+Cannot open the keystore with this password	Không mở được keystore bằng mật khẩu này
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Để gửi lên Google Play, đặt signing.android.serviceAccount trong ruvo.config.ts
+Enter the path of the Google Play service account JSON file:	Nhập đường dẫn tệp JSON của tài khoản dịch vụ Google Play:
+Cannot run java. Install a JDK	Không chạy được java. Hãy cài JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	Tải lên thất bại. Trước tiên hãy tạo ứng dụng trong Play Console và cấp quyền phát hành cho tài khoản dịch vụ
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Đặt cả signing.ios.identity và signing.ios.provisioningProfile, hoặc bỏ cả hai để ký tự động
+No answer was entered	Chưa nhập câu trả lời nào

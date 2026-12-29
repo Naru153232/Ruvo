@@ -131,6 +131,12 @@ pub enum Command {
 		/// Create the store submission format (AAB for Android, IPA for iOS), signed with the given key
 		#[arg(long)]
 		release: bool,
+		/// Upload the release build to App Store Connect or Google Play
+		#[arg(long, requires = "release")]
+		submit: bool,
+		/// Google Play track to upload to
+		#[arg(long, default_value = "internal", requires = "submit")]
+		track: String,
 		/// Output results and diagnostics as JSON
 		#[arg(long)]
 		json: bool,

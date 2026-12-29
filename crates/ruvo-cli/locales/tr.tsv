@@ -620,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	Uygulama bağımlılıkları için paket yöneticisi (varsayılan: package.json ve kilit dosyalarından belirlenir)
 Preparing the Yarn PnP packages for Ruvo	Yarn PnP paketleri Ruvo için hazırlanıyor
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	Yarn PnP paketleri hazırlanamadı. yarn install çalıştırıp yeniden deneyin
+Upload the release build to App Store Connect or Google Play	Yayın derlemesini App Store Connect veya Google Play’e yükle
+Google Play track to upload to	Yüklenecek Google Play kanalı (track)
+Submitted to the store	Mağazaya gönderildi
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	App Store Connect API anahtarı için signing.ios.apiKey, apiKeyId ve apiIssuerId gerekir
+The Apple team ID must be 10 letters and digits	Apple ekip kimliği 10 harf ve rakam olmalıdır
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Xcode’da oturum açın veya ruvo.config.ts içinde signing.ios.teamId ayarlayın
+Enter the email address of your Apple Developer account:	Apple Developer hesabınızın e-posta adresini girin:
+In Xcode, open Settings > Accounts and sign in. You only do this once	Xcode’da Settings > Accounts bölümünü açıp oturum açın. Bunu yalnızca bir kez yaparsınız
+Type ok after signing in:	Oturum açtıktan sonra ok yazın:
+Set signing.ios.teamId in ruvo.config.ts	ruvo.config.ts içinde signing.ios.teamId ayarlayın
+Enter your Apple team ID (developer.apple.com, Membership details):	Apple ekip kimliğinizi girin (developer.apple.com, Membership details):
+Enter the number of the team to use:	Kullanılacak ekibin numarasını girin:
+Enter a number from the list	Listeden bir numara girin
+xcodebuild failed. {}	xcodebuild başarısız oldu. {}
+Cannot run xcodebuild. Install Xcode	xcodebuild çalıştırılamıyor. Xcode’u kurun
+Upload failed. The app must first be created in App Store Connect with the same appId	Yükleme başarısız. Önce App Store Connect’te aynı appId ile uygulama oluşturulmalı
+xcodebuild did not create an IPA	xcodebuild bir IPA oluşturmadı
+Cannot run keytool. Install a JDK	keytool çalıştırılamıyor. Bir JDK kurun
+keytool could not create the upload key	keytool yükleme anahtarını oluşturamadı
+Created a new upload key. Back up this folder, because updates need the same key:	Yeni bir yükleme anahtarı oluşturuldu. Güncellemeler aynı anahtarı gerektirdiği için bu klasörü yedekleyin:
+Enter the keystore password:	Anahtar deposu parolasını girin:
+Cannot open the keystore with this password	Anahtar deposu bu parolayla açılamıyor
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Google Play’e göndermek için ruvo.config.ts içinde signing.android.serviceAccount ayarlayın
+Enter the path of the Google Play service account JSON file:	Google Play hizmet hesabı JSON dosyasının yolunu girin:
+Cannot run java. Install a JDK	java çalıştırılamıyor. Bir JDK kurun
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	Yükleme başarısız. Önce Play Console’da uygulamayı oluşturun ve hizmet hesabına yayınlama izni verin
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity ve signing.ios.provisioningProfile değerlerinin ikisini de ayarlayın veya otomatik imzalama için ikisini de boş bırakın
+No answer was entered	Hiçbir yanıt girilmedi

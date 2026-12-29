@@ -189,6 +189,8 @@ pub struct WindowsSigning {
 pub struct AndroidSigning {
 	pub keystore: Option<String>,
 	pub key_alias: Option<String>,
+	/// Google Play に送るサービスアカウントの JSON の場所。
+	pub service_account: Option<String>,
 }
 
 /// iOS の配布用の証明書と、プロビジョニングプロファイル。
@@ -200,6 +202,14 @@ pub struct IosSigning {
 	pub provisioning_profile: Option<String>,
 	/// ウィジェットとライブアクティビティの拡張機能 (`<appId>.widgets`) 向け。
 	pub widget_provisioning_profile: Option<String>,
+	/// 自動署名で使う Apple Developer のアカウントのメールアドレス。
+	pub apple_id: Option<String>,
+	/// 自動署名で使うチーム ID。
+	pub team_id: Option<String>,
+	/// App Store Connect の API キー (.p8) の場所。
+	pub api_key: Option<String>,
+	pub api_key_id: Option<String>,
+	pub api_issuer_id: Option<String>,
 }
 
 /// Apple の利用目的の説明。省略した項目は既定の文を使う。

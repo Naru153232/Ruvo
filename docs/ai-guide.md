@@ -216,6 +216,7 @@ export default function App() {
 ```sh
 ruvo build android --release
 ruvo build ios --release
+ruvo build ios --release --submit   # 署名は自動。ストアへ送る (android も同じ)
 ```
 
 アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決め、対象ごとの値や iOS の許可の説明は `ios` などの欄に書く。アプリのアイコンは `icon` に正方形の PNG を 1 枚指定する（`docs/use/app-icon.md`）。アプリ内から切り替えるアイコンは `alternateIcons` に書き、`ruvo/system` の `System.setAppIcon(名前)` を呼ぶ（iOS と Android）（`docs/use/app-signing.md`）。

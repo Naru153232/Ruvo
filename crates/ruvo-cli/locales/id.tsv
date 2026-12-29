@@ -620,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	Pengelola paket untuk dependensi aplikasi (bawaan: dikenali dari package.json dan file lock)
 Preparing the Yarn PnP packages for Ruvo	Menyiapkan paket Yarn PnP untuk Ruvo
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	Tidak dapat menyiapkan paket Yarn PnP. Jalankan yarn install lalu coba lagi
+Upload the release build to App Store Connect or Google Play	Unggah build rilis ke App Store Connect atau Google Play
+Google Play track to upload to	Track Google Play tujuan unggahan
+Submitted to the store	Sudah dikirim ke toko
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	Kunci API App Store Connect memerlukan signing.ios.apiKey, apiKeyId, dan apiIssuerId
+The Apple team ID must be 10 letters and digits	ID tim Apple harus 10 huruf dan angka
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Masuk ke Xcode, atau atur signing.ios.teamId di ruvo.config.ts
+Enter the email address of your Apple Developer account:	Masukkan alamat email akun Apple Developer Anda:
+In Xcode, open Settings > Accounts and sign in. You only do this once	Di Xcode, buka Settings > Accounts lalu masuk. Cukup sekali saja
+Type ok after signing in:	Ketik ok setelah masuk:
+Set signing.ios.teamId in ruvo.config.ts	Atur signing.ios.teamId di ruvo.config.ts
+Enter your Apple team ID (developer.apple.com, Membership details):	Masukkan ID tim Apple Anda (developer.apple.com, Membership details):
+Enter the number of the team to use:	Masukkan nomor tim yang akan dipakai:
+Enter a number from the list	Masukkan nomor dari daftar
+xcodebuild failed. {}	xcodebuild gagal. {}
+Cannot run xcodebuild. Install Xcode	Tidak dapat menjalankan xcodebuild. Pasang Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	Unggahan gagal. Aplikasi harus dibuat dulu di App Store Connect dengan appId yang sama
+xcodebuild did not create an IPA	xcodebuild tidak membuat IPA
+Cannot run keytool. Install a JDK	Tidak dapat menjalankan keytool. Pasang JDK
+keytool could not create the upload key	keytool tidak dapat membuat kunci unggah
+Created a new upload key. Back up this folder, because updates need the same key:	Kunci unggah baru dibuat. Cadangkan folder ini, karena pembaruan memerlukan kunci yang sama:
+Enter the keystore password:	Masukkan sandi keystore:
+Cannot open the keystore with this password	Keystore tidak dapat dibuka dengan sandi ini
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Untuk mengirim ke Google Play, atur signing.android.serviceAccount di ruvo.config.ts
+Enter the path of the Google Play service account JSON file:	Masukkan lokasi file JSON akun layanan Google Play:
+Cannot run java. Install a JDK	Tidak dapat menjalankan java. Pasang JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	Unggahan gagal. Buat dulu aplikasinya di Play Console dan beri akun layanan izin rilis
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Atur signing.ios.identity dan signing.ios.provisioningProfile keduanya, atau kosongkan keduanya untuk tanda tangan otomatis
+No answer was entered	Tidak ada jawaban yang dimasukkan

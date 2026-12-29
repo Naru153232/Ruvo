@@ -548,6 +548,7 @@ impl Driver for Android {
 					alias: &release.alias,
 					store_password_env: release.store_password_env,
 					key_password_env: release.key_password_env,
+					password: release.password.as_deref(),
 				},
 			)?;
 			return Ok(());

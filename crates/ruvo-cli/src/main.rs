@@ -32,6 +32,7 @@ mod project;
 mod report;
 mod server;
 mod signing;
+mod store;
 mod styles;
 mod symbols;
 mod typecheck;
@@ -215,6 +216,8 @@ fn run(cli: Cli) -> Result<()> {
 			optimize,
 			format,
 			release,
+			submit,
+			track,
 			json,
 		} => {
 			let mut config = config::Config::load_for(&root, Some(platform))?;
@@ -232,7 +235,14 @@ fn run(cli: Cli) -> Result<()> {
 			}
 
 			let release = release
-				.then(|| signing::Release::resolve(&root, platform, &config))
+				.then(|| {
+					let options = signing::ReleaseOptions {
+						submit,
+						interactive: !json && install::interactive(),
+					};
+
+					signing::Release::resolve(&root, platform, &config, options)
+				})
 				.transpose()?;
 			let platforms = [platform];
 			let needs: (&Path, &[Platform]) = (&root, &platforms);
@@ -251,6 +261,14 @@ fn run(cli: Cli) -> Result<()> {
 			};
 
 			let (bytes, path) = request.build(&source, &home, &toolchain)?;
+
+			if let Some(release) = request.release.as_ref().filter(|_| submit) {
+				release.submit(&path, request.config.identifier(platform), &track)?;
+
+				if !json {
+					println!("Submitted to the store");
+				}
+			}
 
 			if json {
 				report::success(

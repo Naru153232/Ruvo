@@ -15,7 +15,7 @@ use crate::native::NativeCode;
 use crate::optimize;
 use crate::platform::Platform;
 use crate::project;
-use crate::signing::{DesktopSigning, Release};
+use crate::signing::{DesktopSigning, IosKeys, Release};
 use crate::symbols;
 
 /// 1 回のビルドでユーザーが指定した条件。
@@ -87,10 +87,11 @@ impl Request {
 			.transpose()?;
 		// 拡張機能には専用のプロファイルが要る。ビルドの前に知らせる。
 		if let Some(Release::Ios(release)) = &self.release
+			&& let IosKeys::Manual { widget_profile, .. } = &release.signing
 			&& (features.widgets || features.native.live_activities)
 		{
 			ensure!(
-				release.widget_profile.is_some(),
+				widget_profile.is_some(),
 				"Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile",
 				self.config.identifier(platform)
 			);
