@@ -5,26 +5,48 @@ ruvo build android --release   # dist/android/Ruvo.aab
 ruvo build ios --release       # dist/ios/Ruvo.ipa (macOS で実行)
 ```
 
-`ruvo.config.ts` にアプリ専用の `appId` が必要です（[アプリの ID と署名](app-signing.md)）。提出のたびに `buildNumber` を増やします。署名の鍵は自分で用意します。`optimize: "debug"` は指定できません。
+`ruvo.config.ts` にアプリ専用の `appId` が必要です（[アプリの ID と署名](app-signing.md)）。提出のたびに `buildNumber` を増やします (iOS を `--submit` で送ると、使用済みの番号は Xcode が繰り上げます)。`optimize: "debug"` は指定できません。
 
-## Android
+署名の指定がなくても作れます。`--submit` を付けると、作った後にストアへ送ります。
 
-[bundletool](https://developer.android.com/tools/bundletool) を入れ、jar の場所を `RUVO_BUNDLETOOL` に指定するか、`bundletool` コマンドを使えるようにします。出力は arm64 の AAB です。
+```sh
+ruvo build ios --release --submit       # App Store Connect (TestFlight) へ
+ruvo build android --release --submit   # Google Play の internal トラックへ (--track で変更)
+```
 
-| 環境変数 | ruvo.config.ts | 内容 |
-|---|---|---|
-| `RUVO_ANDROID_KEYSTORE` | `signing.android.keystore` | アップロード鍵のキーストア |
-| `RUVO_ANDROID_KEY_ALIAS` | `signing.android.keyAlias` | 鍵の名前 |
-| `RUVO_ANDROID_KEYSTORE_PASSWORD` | なし | キーストアの合言葉 |
-| `RUVO_ANDROID_KEY_PASSWORD` | なし | 鍵の合言葉 (同じなら省略) |
+一度入力した値は `~/.ruvo` (`RUVO_HOME`) に覚え、次からは尋ねません。端末でない場合と `--json` では尋ねず、足りない値を知らせて止まります。
 
 ## iOS
 
-Apple の配布用の証明書をキーチェーンに入れ、App Store 用のプロビジョニングプロファイルをダウンロードします。権限 (プッシュ通知の `aps-environment`、[Apple でサインイン](apple-sign-in.md)の `com.apple.developer.applesignin` など) は、プロファイルの内容を使います。次のコマンドは、リポジトリの中で実行してください。
+`signing.ios.identity` と `provisioningProfile` を書かなければ、Xcode の自動署名になります。証明書、`<appId>` と `<appId>.widgets` の App ID、App Group (`group.<appId>`)、プロビジョニングプロファイルは Xcode が作ります。ウィジェットとライブアクティビティも追加の指定は要りません。
 
-```sh
-rustup target add aarch64-apple-ios
+必要なものは次のとおりです。`icon` (1024 画素の透過のない PNG) は必須です。
+
+1. Apple Developer Program への登録。
+2. Xcode の Settings > Accounts でのログイン (一度だけ)。まだならコマンドが Xcode を開いて待ちます。合言葉と確認コードは Xcode に入力し、Ruvo は扱いません。
+3. 送る場合は、App Store Connect で同じ `appId` のアプリを先に作ること。
+
+```ts
+export default defineConfig({
+	appId: "com.example.myapp",
+	icon: "icon.png",
+	signing: { ios: { appleId: "you@example.com" } },
+});
 ```
+
+`appleId` は省略できます。チームが複数あると番号で尋ねます。`teamId` を書けば尋ねません。Xcode にログインできない環境では、App Store Connect の API キーを指定します。
+
+| 環境変数 | ruvo.config.ts | 内容 |
+|---|---|---|
+| `RUVO_APPLE_ID` | `signing.ios.appleId` | アカウントのメールアドレス |
+| `RUVO_APPLE_TEAM_ID` | `signing.ios.teamId` | チーム ID |
+| `RUVO_ASC_KEY_PATH` | `signing.ios.apiKey` | API キー (.p8) の場所 |
+| `RUVO_ASC_KEY_ID` | `signing.ios.apiKeyId` | キー ID |
+| `RUVO_ASC_ISSUER_ID` | `signing.ios.apiIssuerId` | Issuer ID |
+
+App Group の登録に失敗した場合は、Apple の開発者サイトで `group.<appId>` を作り、両方の App ID に割り当ててから、もう一度実行してください。
+
+自分の証明書とプロファイルで署名する場合は、次を指定します。権限はプロファイルの内容を使います。拡張機能には `<appId>.widgets` 用のプロファイルと App Group が必要です。
 
 | 環境変数 | ruvo.config.ts | 内容 |
 |---|---|---|
@@ -32,11 +54,29 @@ rustup target add aarch64-apple-ios
 | `RUVO_IOS_PROVISIONING_PROFILE` | `signing.ios.provisioningProfile` | `.mobileprovision` の場所 |
 | `RUVO_IOS_WIDGET_PROVISIONING_PROFILE` | `signing.ios.widgetProvisioningProfile` | 拡張機能用。ウィジェットかライブアクティビティを使うときだけ |
 
-`icon` (1024 画素の透過のない PNG) が必須です。
+次のコマンドは、リポジトリの中で実行してください。
 
-ウィジェットとライブアクティビティを使うときは、Apple の開発者サイトで `<appId>.widgets` の App ID を追加し、そのプロファイルを指定します。ウィジェットには App Group も必要です。同じグループをアプリと拡張機能の両方の App ID に割り当ててから、プロファイルを作り直してください。CLI はプロファイルから App Group を読むので、名前の指定はいりません。
+```sh
+rustup target add aarch64-apple-ios
+```
 
-環境変数は設定より優先します。相対パスはプロジェクトから数えます。合言葉は設定に書けず、CLI は引数にも出力にも出しません。鍵とプロファイルはリポジトリに入れないでください。
+## Android
+
+[bundletool](https://developer.android.com/tools/bundletool) を入れ、jar の場所を `RUVO_BUNDLETOOL` に指定するか、`bundletool` コマンドを使えるようにします。出力は arm64 の AAB です。
+
+`signing.android.keystore` を書かなければ、アップロード鍵を `~/.ruvo/signing/<appId>` に一度だけ作ります。**このフォルダーは控えてください。** 更新には同じ鍵が必要です。すでに公開したアプリは、その鍵を指定します。
+
+| 環境変数 | ruvo.config.ts | 内容 |
+|---|---|---|
+| `RUVO_ANDROID_KEYSTORE` | `signing.android.keystore` | 自分のアップロード鍵のキーストア |
+| `RUVO_ANDROID_KEY_ALIAS` | `signing.android.keyAlias` | 鍵の名前 |
+| `RUVO_ANDROID_KEYSTORE_PASSWORD` | なし | キーストアの合言葉。なければ一度だけ尋ねて覚えます |
+| `RUVO_ANDROID_KEY_PASSWORD` | なし | 鍵の合言葉 (同じなら省略) |
+| `RUVO_PLAY_SERVICE_ACCOUNT` | `signing.android.serviceAccount` | `--submit` で使うサービスアカウントの JSON |
+
+送るには、Play Console でアプリを先に作り、[サービスアカウント](https://developers.google.com/android-publisher/getting_started)にリリースの権限を付けます。Google が最初の 1 回を受け付けない場合は、その AAB を Play Console の画面から送ってください。`buildNumber` は提出のたびに増やします。
+
+環境変数は設定より優先します。相対パスはプロジェクトから数えます。合言葉は設定に書けず、CLI は引数にも出力にも出しません。鍵、API キー、サービスアカウントの JSON、プロファイルはリポジトリに入れないでください。
 
 ## Windows と Linux、macOS
 
@@ -78,4 +118,4 @@ ruvo build web --symbols dist/web-symbols
 ## 制限
 
 - Android は arm64 だけです。
-- ストアの掲載情報、プライバシーの申告、暗号の輸出の申告は各ストアの画面で行います。
+- `--submit` はビルドを送るところまでです。審査への提出、掲載情報、プライバシーの申告、暗号の輸出の申告は各ストアの画面で行います。

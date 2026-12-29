@@ -42,8 +42,8 @@
 
 | 対象 | 使える操作 | 署名 | 未確認 |
 |---|---|---|---|
-| Android | `ruvo build android` (APK)、`--release` (AAB) | 手元用はテスト鍵、`--release` は自分の鍵 | 本物の鍵での AAB、実機、ストア提出 |
-| iOS | `ruvo build ios` (シミュレーター用)、`--release` (IPA、macOS で実行) | 手元用はアドホック、`--release` は配布用の証明書 | IPA の作成と提出、実機 |
+| Android | `ruvo build android` (APK)、`--release` (AAB) | 手元用はテスト鍵、`--release` は自分の鍵か自動で作る鍵、`--submit` で Google Play へ | 本物の鍵での AAB、実機、ストア提出 |
+| iOS | `ruvo build ios` (シミュレーター用)、`--release` (IPA、macOS で実行) | 手元用はアドホック、`--release` は Xcode の自動署名か指定の証明書、`--submit` で App Store Connect へ | 自動署名、IPA の作成と提出、実機 |
 | macOS | `ruvo build macos` | アドホックか Developer ID。公証はしない | 本物の証明書、公証、ほかの Mac での起動 |
 | Windows | `ruvo build windows` | 指定があれば `signtool`、なければ署名なし。インストーラーは作らない | ビルドと署名の実行 |
 | Linux | `ruvo build linux` (フォルダー) | なし | 配布先のディストリビューションでの起動、パッケージ形式 |

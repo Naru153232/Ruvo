@@ -82,6 +82,7 @@ export default defineConfig({
 - macOS はキーチェーンの証明書を使い、hardened runtime と日時の証明を付けます。権限は、アプリの利用目的の文に合わせて自動で付けます。
 - Windows は証明書ストアの証明書を拇印で選びます。`signtool` (Windows SDK) を PATH に置くか、場所を `RUVO_SIGNTOOL` に指定します。日時の証明には `timestamp.digicert.com` へ接続します。
 - 合言葉は設定に書きません。
+- iOS と Android の `--release` は、指定がなければ自動で署名します ([手順](release.md))。
 
 ## 制限
 
