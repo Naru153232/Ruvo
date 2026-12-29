@@ -200,6 +200,32 @@ export class CanvasRenderer {
 	}
 
 	/**
+	 * 続く図形を、中心のまわりを 1 周するグラデーションで塗るようにする。
+	 *
+	 * @param {number} x 中心の横の位置
+	 * @param {number} y 中心の縦の位置
+	 * @param {number} angle 始まりの角度。右向きを 0 とする時計回りのラジアン
+	 * @param {Float32Array} offsets 色の位置
+	 * @param {Uint32Array} colors 色
+	 */
+	useConic(x, y, angle, offsets, colors) {
+		const { context } = this;
+
+		// 古いブラウザにはないので、最初の色だけで塗る。
+		if (!context.createConicGradient) {
+			this.useColor(colors[0]);
+			return;
+		}
+
+		const gradient = context.createConicGradient(angle, x, y);
+
+		offsets.forEach((offset, index) => {
+			gradient.addColorStop(Math.min(Math.max(offset, 0), 1), this.color(colors[index]));
+		});
+		this.brush = { style: gradient, matrix: null };
+	}
+
+	/**
 	 * 今のパスの内側を、選んだ塗り方で塗る。
 	 *
 	 * @param {CanvasFillRule} rule 重なる部分の塗り方
@@ -493,14 +519,15 @@ export class CanvasRenderer {
 	 * 描く範囲をパスの内側に狭める。`pop` で戻す。
 	 *
 	 * @param {Float32Array} path 種類の番号と座標の並び
+	 * @param {CanvasFillRule} [rule] 重なる部分の扱い
 	 */
-	pushClipPath(path) {
-		// 背景の輪郭は、直前に開いた四角形に収まる。
+	pushClipPath(path, rule = "nonzero") {
+		// 範囲は、外側の切り抜きのまま広めに見積もる。背景の輪郭は、直前に開いた四角形に収まる。
 		this.clips.push(this.clips.at(-1) ?? null);
 		this.context.save();
 		this.context.beginPath();
 		this.addPath(path);
-		this.context.clip();
+		this.context.clip(rule);
 	}
 
 	/**
@@ -633,6 +660,18 @@ export class CanvasRenderer {
 
 		this.clips.pop();
 		this.context = parent;
+	}
+
+	/** `pushOpacity(1)` でまとめた描画に掛けるマスクを描き始める。`popOpacity` で、描いた部分だけを残す。 */
+	beginMask() {
+		this.pushOpacity(1);
+
+		const content = this.parents.at(-1);
+
+		// 重ねた後に、`popOpacity` が元の状態に戻す。
+		if (content) {
+			content.globalCompositeOperation = "destination-in";
+		}
 	}
 
 	/**

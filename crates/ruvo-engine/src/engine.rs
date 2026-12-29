@@ -63,7 +63,7 @@ pub struct Engine<P, J, T> {
 	pub(crate) text: T,
 	pub(crate) viewport: Viewport,
 	pub(crate) tree: Tree,
-	styles: StyleSet,
+	pub(crate) styles: StyleSet,
 	/// 評価に失敗した更新の CSS。次の差分に載らない場合も、修正成功時に反映する。
 	pending_styles: updates::PendingStyles,
 	scripts: Scripts,
@@ -72,6 +72,8 @@ pub struct Engine<P, J, T> {
 	pub(crate) overlays: Vec<ruvo_platform::Overlay>,
 	/// ほかのものに隠れているので、Ruvo が描いている操作部品。
 	covered: std::collections::BTreeSet<NodeId>,
+	/// OS の部品のうち、色を変えられる種類と見せ方。
+	tintable: Rc<[(ruvo_platform::ControlKind, &'static str)]>,
 	/// 開発時のエラーの警告で最後に出した内容。
 	pub(crate) diagnostic: Option<String>,
 	/// 操作部品が動いたので、値が同じでもホストに渡し直すか。
@@ -172,9 +174,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		engine.set_allow_http(resources.allow_http);
 		engine.apply_assets(resources.assets, &[], false);
-		// 配布版に再送はない。比較専用のバイト列とパスは残さず、書体だけをホストに委ねる。
-		engine.font_assets = Default::default();
 		engine.apply_styles(Some(resources.styles), &[]);
+
+		// 配布版に再送はない。比較専用のバイト列とパスは残さず、書体だけをホストに委ねる。
+		// `@font-face` があれば、画面の条件が変わったときに登録し直すので残す。
+		if !engine.styles.has_font_faces() {
+			engine.font_assets = Default::default();
+		}
+
 		script::prepare(&mut engine.js)?;
 		let started = engine.js.call("start", "")?;
 
@@ -207,6 +214,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scene: Scene::default(),
 			overlays: Vec::new(),
 			covered: Default::default(),
+			tintable: Vec::new().into(),
 			diagnostic: None,
 			controls_moved: false,
 			top: Scene::default(),
@@ -274,6 +282,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}))).collect::<serde_json::Map<_, _>>(),
 		});
 
+		engine.tintable = (engine.platform.controls().iter())
+			.filter(|control| control.options.contains(&"tint"))
+			.map(|control| (control.kind, control.variant))
+			.collect();
 		engine.styles.set_platform(engine.platform.name());
 		engine.emit(0, "hostInfo", host);
 		engine.emit(0, "viewport", viewport_payload(&viewport));
@@ -350,6 +362,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.viewport = viewport;
+		self.sync_font_faces();
 		self.tree.needs_layout = true;
 		self.restyle_all();
 		self.emit(0, "viewport", viewport_payload(&viewport));
@@ -428,7 +441,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				Response::Ignored
 			}
 		};
-		let is_press = id != 0 && matches!(kind, "click" | "longpress" | "contextmenu" | "control" | "menuclose")
+		let is_press = id != 0
+			&& matches!(
+				kind,
+				"click" | "longpress" | "contextmenu" | "control" | "menuclose"
+			)
 			|| matches!(kind, "menu" | "dialog");
 		let pressed = is_press && !self.background;
 
@@ -757,7 +774,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 描画命令を作り始める状態を用意する。
 	pub(crate) fn painter(
-		&mut self, now: Time, commands: Vec<ruvo_platform::Command>,
+		&mut self,
+		now: Time,
+		commands: Vec<ruvo_platform::Command>,
 	) -> Painter<'_> {
 		Painter {
 			stacking: Stacking::new(&self.tree),
@@ -768,6 +787,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),
 			commands,
+			inline_text: None,
 			outlines: Vec::new(),
 			overlays: Default::default(),
 			native_glass: self.platform.supports_glass(),
@@ -776,7 +796,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			blend: None,
 			layers: Default::default(),
 			displaced: 0,
-			controls: crate::paint::Controls::new(self.covered.clone()),
+			controls: crate::paint::Controls::new(self.covered.clone(), self.tintable.clone()),
 			separates: self.platform.separates_moving(),
 			moving: None,
 		}

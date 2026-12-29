@@ -273,8 +273,8 @@ fn nested_rules_combine_with_the_outer_selector() {
 #[test]
 fn unsupported_css_is_reported_with_its_line() {
 	let sheet = parse_sheet(
-		".a {\n\tcolor: red;\n\tfloat: left;\n\twidth: 5banana;\n\theight: var(--h);\n}\n\
-		.b::before { color: red }\n@font-face { src: none }\n.c { color: blue }",
+		".a {\n\tcolor: red;\n\tcolumn-count: 2;\n\twidth: 5banana;\n\theight: var(--h);\n}\n\
+		.b::first-line { color: red }\n@font-face { src: none }\n.c { color: blue }",
 	);
 	let lines: Vec<u32> = sheet.warnings.iter().map(|warning| warning.line).collect();
 

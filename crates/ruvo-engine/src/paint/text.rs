@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Brush, Color, Command, Decoration, LinePlace, NodeId, Point, Rect, TextPosition,
+	Color, Command, Decoration, LinePlace, NodeId, Point, Rect, TextPosition, recolor,
 };
 
 use super::{Painter, content_rect};
@@ -12,24 +12,13 @@ use crate::edit::Editor;
 use crate::hints::is_secure;
 use crate::selection::{RunKey, selectable_parts};
 use crate::text::{Enclosing, Run};
+use crate::text_transform::Shifts;
 use crate::tree::Node;
 
 /// 選んだ文字の背景色。
 const SELECTION: Color = Color::rgba(0.23, 0.51, 0.96, 0.3);
 /// 入力前の案内の濃さ。
 const PLACEHOLDER_ALPHA: f32 = 0.5;
-
-/// 文字の配置が作った命令の色を変える。
-fn tint(command: &mut Command, color: Color) {
-	match command {
-		Command::Glyphs(run) => run.color = color,
-		Command::Text(run) => run.style.color = color,
-		Command::Fill { brush, .. } | Command::Stroke { brush, .. } => {
-			*brush = Brush::Solid(color);
-		}
-		_ => {}
-	}
-}
 
 impl Painter<'_> {
 	/// 段落と、その中の選択範囲を描く。
@@ -41,9 +30,15 @@ impl Painter<'_> {
 			});
 			let parts = self.enclosed(run, layout.as_ref(), at);
 
+			if !parts.is_empty() {
+				self.inline_text = Some((layout.clone(), at));
+			}
+
 			for (id, style, rect) in &parts {
 				self.decorations(&self.tree.nodes[id], style, *rect);
 			}
+
+			self.inline_text = None;
 
 			if let Some(range) = self.selected.get(&key).cloned() {
 				let mut start = 0;
@@ -72,7 +67,7 @@ impl Painter<'_> {
 
 			if let Some(color) = run.tint {
 				for command in &mut self.commands[start..] {
-					tint(command, color);
+					recolor(command, color);
 				}
 			}
 
@@ -153,20 +148,24 @@ impl Painter<'_> {
 		};
 		let focused = self.tree.interaction.focus == Some(id);
 		let inner = content_rect(node, rect);
-		let shown = shown_text(element, editor.text());
+		let shown = shown_text(element, style, editor.text());
 		let (mut paragraph, width) = editor.paragraph(&shown, style);
 
 		if shown.is_empty() {
 			let placeholder = element.text("placeholder").unwrap_or_default();
 
-			placeholder.clone_into(&mut paragraph.spans[0].text);
+			paragraph.spans[0].text = transformed(style, placeholder)
+				.map_or_else(|| placeholder.to_owned(), |(shown, _)| shown);
 
 			match style.text.placeholder_color {
 				Some(color) => paragraph.spans[0].style.color = color,
 				None => paragraph.spans[0].style.color.a *= PLACEHOLDER_ALPHA,
 			}
 		} else if let (Some(range), true) = (editor.composing(), focused) {
-			underline(&mut paragraph, shown_range(element, editor.text(), range));
+			underline(
+				&mut paragraph,
+				shown_range(element, style, editor.text(), range),
+			);
 		}
 
 		let layout = self.text.layout(&paragraph, width);
@@ -178,7 +177,7 @@ impl Painter<'_> {
 		}
 
 		if focused {
-			let selection = shown_range(element, editor.text(), editor.selection());
+			let selection = shown_range(element, style, editor.text(), editor.selection());
 
 			for part in layout.selection(selection) {
 				let color = style.text.selection_color.unwrap_or(SELECTION);
@@ -190,7 +189,8 @@ impl Painter<'_> {
 		layout.draw(origin, &mut self.commands);
 
 		if focused && self.caret_visible && editor.selection().is_empty() {
-			let at = shown_range(element, editor.text(), editor.caret()..editor.caret()).start;
+			let caret = editor.caret()..editor.caret();
+			let at = shown_range(element, style, editor.text(), caret).start;
 			let at = if editor.text().is_empty() { 0 } else { at };
 			let position = TextPosition {
 				offset: at,
@@ -229,20 +229,31 @@ pub fn text_origin(node: &Node, editor: &Editor, inner: Rect, height: f32) -> Po
 }
 
 /// 画面に出す文字を返す。隠す欄では、1文字を1つの点にする。
-pub fn shown_text(element: &crate::tree::ElementData, text: &str) -> String {
+pub fn shown_text(element: &crate::tree::ElementData, style: &Style, text: &str) -> String {
 	match is_secure(element) {
 		true => "•".repeat(text.chars().count()),
-		false => text.to_owned(),
+		false => transformed(style, text).map_or_else(|| text.to_owned(), |(shown, _)| shown),
 	}
+}
+
+/// `text-transform` で変えた文字と、元の文字との対応を返す。変わらなければ `None`。
+fn transformed(style: &Style, text: &str) -> Option<(String, Shifts)> {
+	style.text.transform.apply(text, true, false)
 }
 
 /// 文字の範囲を、画面に出す文字の範囲にする。
 pub fn shown_range(
 	element: &crate::tree::ElementData,
+	style: &Style,
 	text: &str,
 	range: std::ops::Range<usize>,
 ) -> std::ops::Range<usize> {
 	let secure = is_secure(element);
+
+	if !secure && let Some((_, shifts)) = transformed(style, text) {
+		return shifts.to_shown(range.start)..shifts.to_shown(range.end);
+	}
+
 	let convert = |offset: usize| match secure {
 		true => text[..offset].chars().count() * "•".len(),
 		false => offset,
@@ -252,7 +263,12 @@ pub fn shown_range(
 }
 
 /// 画面に出す文字の位置を、元の文字の位置にする。`shown_range` の逆。
-pub fn source_offset(element: &crate::tree::ElementData, text: &str, shown: usize) -> usize {
+pub fn source_offset(
+	element: &crate::tree::ElementData,
+	style: &Style,
+	text: &str,
+	shown: usize,
+) -> usize {
 	match is_secure(element) {
 		true => {
 			let index = shown.div_ceil("•".len());
@@ -261,7 +277,7 @@ pub fn source_offset(element: &crate::tree::ElementData, text: &str, shown: usiz
 				.nth(index)
 				.map_or(text.len(), |(at, _)| at)
 		}
-		false => shown,
+		false => transformed(style, text).map_or(shown, |(_, shifts)| shifts.to_source(shown)),
 	}
 }
 

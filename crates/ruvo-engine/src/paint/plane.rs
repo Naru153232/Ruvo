@@ -53,8 +53,15 @@ impl Painter<'_> {
 		let rect = if transformed { rect } else { self.snap(rect) };
 		let frame = frame.unwrap_or(Frame { root: id, at, rect });
 
-		self.begin_effects(style);
 		self.displaced += usize::from(transformed || filtered);
+		self.begin_effects(style);
+
+		let masked = self.begin_mask(node, style, rect);
+		let clipped = self.begin_clip_path(node, style, rect);
+
+		self.begin_filter(style);
+		// OS の操作部品は、四角形の外側しか隠せない。
+		self.controls.filters += usize::from(masked || clipped);
 
 		let inner = self.commands.len();
 
@@ -66,7 +73,19 @@ impl Painter<'_> {
 		let inner = inner..self.commands.len();
 
 		self.displaced -= usize::from(transformed || filtered);
-		self.end_effects(filtered, faded);
+		self.controls.filters -= usize::from(masked || clipped);
+		self.end_filter(filtered);
+
+		if clipped {
+			self.commands.push(Command::PopClip);
+			self.overlays.pop_clip();
+		}
+
+		if masked {
+			self.commands.push(Command::PopMask);
+		}
+
+		self.end_effects(faded);
 
 		if transformed {
 			self.end_transform(sheet);
@@ -136,14 +155,17 @@ impl Painter<'_> {
 		self.overlays.pop_transform();
 	}
 
-	/// 濃さと効果を開き、効果の中では OS の操作部品を Ruvo で描く。
+	/// 濃さを開く。
 	fn begin_effects(&mut self, style: &Style) {
 		if style.paint.opacity < 1.0 {
 			self.commands
 				.push(Command::PushOpacity(style.paint.opacity));
 			self.overlays.push_opacity(style.paint.opacity);
 		}
+	}
 
+	/// 効果を開き、その中では OS の操作部品を Ruvo で描く。
+	fn begin_filter(&mut self, style: &Style) {
 		if !style.paint.filter.is_empty() {
 			self.commands
 				.push(Command::PushFilter(style.paint.filter.clone()));
@@ -151,13 +173,16 @@ impl Painter<'_> {
 		}
 	}
 
-	/// 効果と濃さを逆順に閉じる。
-	fn end_effects(&mut self, filtered: bool, faded: bool) {
+	/// 効果を閉じる。
+	fn end_filter(&mut self, filtered: bool) {
 		if filtered {
 			self.controls.filters -= 1;
 			self.commands.push(Command::PopFilter);
 		}
+	}
 
+	/// 濃さを閉じる。
+	fn end_effects(&mut self, faded: bool) {
 		if faded {
 			self.commands.push(Command::PopOpacity);
 			self.overlays.pop_opacity();

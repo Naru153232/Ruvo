@@ -5,6 +5,7 @@ mod blend;
 mod border;
 pub(crate) mod boxes;
 mod canvas;
+pub(crate) mod clip_path;
 mod clipping;
 mod contents;
 mod control;
@@ -13,19 +14,22 @@ mod extent;
 mod front;
 mod geometry;
 mod glass;
+mod mask;
 mod native;
 mod overlay;
 mod plane;
 pub(crate) mod stacking;
 mod text;
+mod text_clip;
 mod visible;
 
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
+use std::rc::Rc;
 
 use ruvo_platform::{
-	Color, Command, Front, NodeId, Point, Rect, RoundedRect, Scene, Size, TextSystem, Transform,
-	Viewport,
+	Color, Command, Front, NodeId, Point, Rect, RoundedRect, Scene, Size, TextLayout, TextSystem,
+	Transform, Viewport,
 };
 
 use crate::scroll::Bar;
@@ -51,6 +55,8 @@ pub struct Painter<'a> {
 	/// 表示した文字のうち、選ばれている範囲。
 	pub selected: HashMap<RunKey, Range<usize>>,
 	pub commands: Vec<Command>,
+	/// 文中の要素の枠を描いている間だけ、囲む段落の配置と左上の位置。
+	pub inline_text: Option<(Rc<dyn TextLayout>, Point)>,
 	/// 普通の並びの中身を描いた後に、手前へ描く輪郭。要素とその枠を、描く順に積む。
 	pub outlines: Vec<(NodeId, Rect)>,
 	/// OS の表示を重ねる要素を集める。

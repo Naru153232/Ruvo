@@ -23,8 +23,11 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `@layer`。入れ子、名前の一覧、名前のない層、`revert-layer`。`!important` では層の順番が逆になる |
 | 対応 | 擬似要素 `::placeholder` (`color` だけ) と `::selection` (`background-color` だけ)。ほかの宣言は警告になる |
 | 対応 | `scrollbar-color`。1つ目の色がスクロールバーのつまみの色で、溝は描かない |
-| 未対応 | `::before` などのほかの擬似要素、`[name^=]` などの部分一致、`@font-face` |
-| 未対応 | `accent-color`。部品の色は `color` などの props で変える。`.ruvo-checked > .ruvo-switch-mark` などの CSS は、Ruvo が描くとき (`native={false}` など) だけ効く |
+| 対応 | `[name^=]` `[name$=]` `[name*=]` `[name~=]` `[name\|=]` と、大文字小文字の指定 `i` `s` |
+| 対応 | `::before` `::after`（`:before` `:after` も）。`content` は文字列、`attr()`（代わりの値も）、連結、`none` `normal`。`input`、画像、動画、`canvas`、`svg`、OS の部品には箱を作らない |
+| 対応 | `@font-face`。ローカルの `url()` と `local()`、`font-weight` の範囲、`font-style`（`oblique` は斜体と同じ）、`unicode-range`。`url()` を `local()` より先に試す。外部 URL、`data:`、WOFF は使えない |
+| 未対応 | `::first-line` `::first-letter` などのほかの擬似要素、`content` の `counter()` `url()` と引用符の値 |
+| 対応 | `accent-color`（継承する）。チェックボックス、スイッチ、ラジオ、スライダー、進み具合などの色を変え、`color` などの props の指定が勝つ。色を変えられない OS の部品（macOS のスイッチやチェックボックスなど）は Ruvo が描く。終わりの分からない進み具合と Spinner は OS の色のまま。`.ruvo-checked > .ruvo-switch-mark` などの CSS は、Ruvo が描くとき (`native={false}` など) だけ効く |
 
 ## 値
 
@@ -39,7 +42,8 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | 16進数、`rgb()` `hsl()` `hwb()` `lab()` `lch()` `oklab()` `oklch()`、色名、`transparent`、`currentColor` |
 | 対応 | `lab()` `lch()` `oklab()` `oklch()` を含むグラデーション、遷移、アニメーションの途中の色は、ブラウザと同じように Oklab で混ぜる |
 | 対応 | `inherit` `initial` `unset` `revert` `revert-layer` は、`all` を含むすべてのプロパティで使える |
-| 未対応 | `color-mix()` `color()` などの新しい色、`ch` `ex` などの単位 |
+| 対応 | `color-mix()`（色の空間と色相の混ぜ方も）、`color()`（`srgb` `srgb-linear` `display-p3` `a98-rgb` `prophoto-rgb` `rec2020` `xyz`）、`light-dark()`（OS の明暗に従う）、相対色の書き方。混ぜるときの `none` は 0 |
+| 対応 | `ch` `ex` `cap` `ic` `lh` `rlh`。フォントの実測値は使わず、`ch` `ex` は 0.5em、`cap` は 0.7em、`ic` は 1em、`line-height: normal` は 1.2 として計算する |
 
 ## プロパティ
 
@@ -50,7 +54,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `justify-content` と `align-content` の `start` `end` は並びを逆にしても変わらず、`flex-start` `flex-end` は並びの向きに従う。`left` `right` は `justify-content` だけで使え、縦の並びでは `start` と同じ |
 | 対応 | `flex-wrap: wrap-reverse`。`align-items` と `align-self` の `start` `end` は変わらず、`flex-start` `flex-end` は並びの向きに従う |
 | 対応 | `margin: auto`。`display: block` の中では、ブロックの子の左右だけが余りを分け、上下と `inline-block` などの子では 0 になる |
-| 対応 | `border*`(実線だけ。`border-style` を書かない枠線は描かない)、`outline` `outline-width` `outline-style` `outline-color` `outline-offset`(輪郭は中身の後、位置を指定した子の前に描く) `opacity` `object-fit` `box-shadow` |
+| 対応 | `border*`(`border-style` は `solid` `dashed` `dotted` `double` `groove` `ridge` `inset` `outset`。`outline-style` も同じで、角の丸みに従う。`border-style` を書かない枠線は描かない)、`outline` `outline-width` `outline-style` `outline-color` `outline-offset`(輪郭は中身の後、位置を指定した子の前に描く) `opacity` `object-fit` `box-shadow` |
 | 対応 | 重なり順。`z-index` は位置を指定した要素と flex / grid の子に効く。`opacity` `transform` `filter` `backdrop-filter` `z-index` などが作る範囲の中で比べ、`order` も反映する |
 | 対応 | `border-radius`。`%` は縦横別に決まり、`40px / 10px` のように縦横を分けて書ける。影も角ごとの丸みに従う |
 | 対応 | `color` `font-family` `font-size` `font-weight` `font-style` `letter-spacing` `line-height` `text-align` `white-space` `text-overflow` |
@@ -59,17 +63,22 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `user-select` の `auto` `text` `none` `all` `contain`。`none` の文字は選んだ色を付けず、コピーにも含めない |
 | 対応 | `grid-template-columns` `grid-template-rows` `grid-auto-*` `grid-column*` `grid-row*` `justify-items` `justify-self` `place-*` |
 | 対応 | Grid の `grid-template-areas`、線の名前、`grid-area` などでの名前の指定、省略形の `grid` と `grid-template` |
-| 未対応 | Grid の `subgrid` |
+| 対応 | Grid の `subgrid`（行と列、入れ子、線の名前、`repeat(auto-fill)`、`gap` の引き継ぎ）。`gap: normal` は警告になり、`subgrid` の子は親の Grid とベースラインを共有しない |
+| 対応 | `float` と `clear`（`left` `right` `inline-start` `inline-end`、`clear` は `both` も）。文字、`inline-block`、後ろのブロックが回り込む。`display: flow-root`、`overflow` が `visible` でない要素、flex、grid は float を中に収める。float の横のタブは段落の全幅で計算する |
 | 対応 | 絶対配置の子の `grid-column` と `grid-row`。Grid の線の番号と `span` は、ブラウザと同じように上限（10,000）に収める |
 | 対応 | `display` の `flex` `grid` `block` `none` `contents` `inline` `inline-block` `inline-flex` `inline-grid` |
 | 対応 | `position` の `static` `relative` `absolute` `fixed` `sticky`。`fixed` は、`transform` `perspective` `filter` などのある祖先があれば、画面でなくその祖先を基準にする。`absolute` と `fixed` の要素には、基準になる祖先より内側にある `overflow` の切り抜きとスクロールは及ばない |
 | 対応 | `overflow` の `visible` `hidden` `clip` `scroll` `auto` と、軸ごとの指定。`clip` は、指定した軸だけを切り抜ける。スクロールバーは場所を取らず、動かしている間だけ重ねて描く。`row-reverse`、`column-reverse`、`wrap-reverse`、`rtl` では、ブラウザーと同じく始まりを 0 として左と上へ負の値で動く |
 | 対応 | `background` と `background-*`。複数の画像の重ね合わせ、`url()`、`linear-gradient()` `radial-gradient()` と `repeating-*`、位置、大きさ（`cover` `contain` も）、繰り返し（`space` `round` も）、`background-origin` `background-clip` `background-attachment`。位置と大きさはアニメーションできる |
-| 未対応 | `conic-gradient()`、`background-clip: text` |
+| 対応 | `conic-gradient()` `repeating-conic-gradient()`。Web は `createConicGradient` の無いブラウザでは最初の色で塗る |
+| 対応 | `background-clip: text`（`-webkit-` も）。`input` と `textarea` では背景が出ない。3D 変形した子の文字は切り抜かない |
+| 対応 | `text-shadow`（複数、ぼかし、アニメーション） |
+| 対応 | `text-transform`。コピーと読み上げは元の文字を使う。言語ごとの大文字小文字の違い（tr、el、nl など）は扱わない |
+| 対応 | `clip-path` の `inset()` `circle()` `ellipse()` `polygon()` `path()` と基準の箱の指定。当たり判定も切り抜く。`rect()` `xywh()` `shape()` `url(#id)` とアニメーションは使えない |
+| 対応 | `mask` と `mask-*`。グラデーション、`url()` の画像、輝度、`mask-composite` の `add` `intersect`。画像を読み込むまで（失敗した場合も）中身は見えない。`subtract` `exclude`、`no-clip`、`mask-border`、アニメーションは使えない |
 | 対応 | `transform` と `translate` `rotate` `scale`。`rotateX()` `rotate3d()` `translateZ()` `matrix3d()` `perspective()` など、奥行きのある変形も使える。種類の違う変形の間のアニメーションは、行列を分けて求める |
 | 対応 | `perspective` `perspective-origin` `transform-style` `backface-visibility`。`preserve-3d` の中は奥から順に描く。交差する面は切り分けず、面ごとの前後で決める |
 | 対応 | `text-decoration` と `text-decoration-line`（`underline` `overline` `line-through`）、`-style`（`solid` `double` `dotted` `dashed` `wavy`）、`-color`、`-thickness`、`text-underline-offset`。線は文字の下の部分を避けない |
-| 対応 | `transition` `animation` と、個別の `transition-*` `animation-*`。`steps()` は `jump-start` `jump-end` `jump-none` `jump-both` に対応。`linear()` は未対応。`!important` の宣言はアニメーションに勝ち、`@keyframes` の中の `!important` は無視する |
-| 未対応 | `float` `clip-path` `mask` `text-shadow` `text-transform` `border-style` の破線 |
+| 対応 | `transition` `animation` と、個別の `transition-*` `animation-*`。`steps()` は `jump-start` `jump-end` `jump-none` `jump-both` に対応。`linear()` も使える。`!important` の宣言はアニメーションに勝ち、`@keyframes` の中の `!important` は無視する |
 
 `fonts/` に置いた（または `import` した）`.ttf`、`.otf`、`.ttc` は、フォントの中の書体名を `font-family` に書いて使う。複数の書体をまとめた `.ttc` は、ブラウザが読めないため Web では使えない。

@@ -30,8 +30,8 @@ pub use images::{DecodedImage, ImageBatch};
 use bounds::Fonts;
 use damage::{Mark, Side, Survey};
 use shapes::{
-	affine, brush_paint, clip_path, color, fit_image, path, quad_path, rect, shadow_path, stroke,
-	vector_path,
+	affine, brush_paint, clip_outline, clip_path, color, fit_image, path, quad_path, rect,
+	shadow_path, stroke, vector_path,
 };
 
 /// `vello_cpu` のぼかした四角形に渡す、標準偏差に対する倍率。
@@ -548,6 +548,17 @@ impl CpuRenderer {
 					));
 				}
 			},
+			Command::PushClipPath { path, rule } => {
+				let transform = transforms.last().copied().unwrap_or_default();
+				let size = (context.width(), context.height());
+
+				context.set_fill_rule(match rule {
+					FillRule::NonZero => Fill::NonZero,
+					FillRule::EvenOdd => Fill::EvenOdd,
+				});
+				context.push_clip_path(&clip_outline(path, transform, size));
+				context.set_fill_rule(Fill::NonZero);
+			}
 			Command::PopClip => context.pop_clip(),
 			Command::PushOpacity(opacity) => context.push_opacity_layer(*opacity),
 			Command::PopOpacity => context.pop_layer(),
@@ -556,6 +567,8 @@ impl CpuRenderer {
 			| Command::PopFilter
 			| Command::PushProjection { .. }
 			| Command::PopProjection
+			| Command::PushMask(_)
+			| Command::PopMask
 			| Command::Backdrop { .. } => {}
 			Command::PushTransform(transform) => {
 				let last = transforms.last().copied().unwrap_or_default();
@@ -657,7 +670,10 @@ struct Places<'a> {
 fn reads_pixels(command: &Command) -> bool {
 	matches!(
 		command,
-		Command::PushFilter(_) | Command::PushProjection { .. } | Command::Backdrop { .. }
+		Command::PushFilter(_)
+			| Command::PushProjection { .. }
+			| Command::PushMask(_)
+			| Command::Backdrop { .. }
 	)
 }
 

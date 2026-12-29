@@ -21,7 +21,7 @@ fn check_warns_about_unsupported_css() {
 		"@import './base.css';\ntext {\n\tbackgroud-color: red;\n}\n",
 	)
 	.unwrap();
-	fs::write(root.join("base.css"), "view::before { color: red; }\n").unwrap();
+	fs::write(root.join("base.css"), "view::first-line { color: red; }\n").unwrap();
 
 	// 訳の表に置き換えても、原文と同じ名前と候補を示す。
 	for (language, label, hint) in [

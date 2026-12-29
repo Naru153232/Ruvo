@@ -97,14 +97,16 @@ pub(super) fn crop(pixels: Vec<u8>, source: Area, part: Area) -> Vec<u8> {
 	output
 }
 
-/// `start` の `PushFilter` か `PushProjection` を閉じる命令の位置を返す。なければ末尾。
+/// `start` の `PushFilter`、`PushProjection`、`PushMask` を閉じる命令の位置を返す。なければ末尾。
 pub fn closing(commands: &[Command], start: usize) -> usize {
 	let mut depth = 0usize;
 
 	for (index, command) in commands.iter().enumerate().skip(start) {
 		match command {
-			Command::PushFilter(_) | Command::PushProjection { .. } => depth += 1,
-			Command::PopFilter | Command::PopProjection => {
+			Command::PushFilter(_) | Command::PushProjection { .. } | Command::PushMask(_) => {
+				depth += 1;
+			}
+			Command::PopFilter | Command::PopProjection | Command::PopMask => {
 				depth -= 1;
 
 				if depth == 0 {

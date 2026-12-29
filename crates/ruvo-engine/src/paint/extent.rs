@@ -20,7 +20,7 @@ fn around(points: impl Iterator<Item = Point>) -> Rect {
 }
 
 /// 線と曲線の制御点を囲む四角形を、`reach` だけ広げる。
-fn path_bounds(path: &VectorPath, reach: f32) -> Rect {
+pub(super) fn path_bounds(path: &VectorPath, reach: f32) -> Rect {
 	let rect = around(path.0.iter().flat_map(|segment| {
 		let points = match *segment {
 			PathSegment::Move(a) | PathSegment::Line(a) => [Some(a), None, None],
@@ -67,6 +67,9 @@ pub(super) fn drawn(command: &Command) -> Option<Rect> {
 		}
 		Command::Image { clip, .. } => clip.rect,
 		Command::PushClip(_)
+		| Command::PushClipPath { .. }
+		| Command::PushMask(_)
+		| Command::PopMask
 		| Command::PopClip
 		| Command::PushOpacity(_)
 		| Command::PopOpacity
