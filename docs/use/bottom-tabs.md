@@ -42,7 +42,7 @@ export default function App() {
 
 ## ガラスのバーと中身の重なり
 
-`appearance="glass"` と `NativeBottomTabs` では、中身がバーの後ろまで広がります。スクロールする中身の最後に `<View class="ruvo-bottom-spacer" />` を置くと、最後の項目が隠れません。ガラス風の表示は後ろを毎回ぼかすので、`standard` より描画が重くなります。
+`appearance="glass"` では、中身がバーの後ろまで広がります。スクロールする中身の最後に `<View class="ruvo-bottom-spacer" />` を置くと、最後の項目が隠れません。ガラス風の表示は後ろを毎回ぼかすので、`standard` より描画が重くなります。
 
 ## 独自のバー
 
@@ -72,4 +72,6 @@ import { BottomTabs } from "ruvo/bottom-tabs";
 
 iOS の `BottomTabs` は、SwiftUI の `TabView` のタブバーです。iOS 26 以降は OS の Liquid Glass になります。`icon` の SVG や画像は形だけが使われ、色は `tint` (選んだタブ) と `inactiveTint` (選んでいないタブ) に `#rrggbb` で指定します。`systemIcon` と `selectedSystemIcon` に SF Symbols の名前を書くと、`icon` より優先します。SF Symbols は指定した名前の形のまま出るので、塗りの形にするときは `bell.fill` のように書きます。
 
-`ruvo/native-tabs` の `NativeBottomTabs` は、バーを中身の上に重ねる名前です (`appearance="glass"` と同じ)。OS のタブバーが使えるかは `isNativeTabBarAvailable()` で分かります。OS の部品は描画面の上に重なるので、Modal などの固定の要素が重なる間は隠れます。
+OS のタブバーが使えるかは、`ruvo/native-tabs` の `isNativeTabBarAvailable()` で分かります。OS の部品は描画面の上に重なるので、Modal などの固定の要素が重なる間は隠れます。
+
+> **非推奨:** `ruvo/native-tabs` の `NativeBottomTabs` と `NativeBottomTab` は次の版で削除します。使うと警告が出ます。`BottomTabs` か `BottomTab.View` に `appearance="glass"` を指定してください。

@@ -81,7 +81,7 @@ import styles from "./App.module.css";
 | `Stepper` | `button` (`ruvo-stepper-button`)、`line` (`ruvo-stepper-line`) |
 | `SwipeActions` | `side` (`ruvo-swipe-side`)、`action` (`ruvo-swipe-action`)、`label` (`ruvo-swipe-label`)、`content` (`ruvo-swipe-content`) |
 | `Switch` | `mark` (`ruvo-switch-mark`)、`knob` (`ruvo-switch-knob`) |
-| `Tabs` | `list` (`ruvo-tab-list`)、`tab` (`ruvo-tab`)、`panel` (`ruvo-tab-panel`) |
+| `Tabs` (非推奨) | `list` (`ruvo-tab-list`)、`tab` (`ruvo-tab`)、`panel` (`ruvo-tab-panel`) |
 | `TimePicker` | `trigger` (`ruvo-select-trigger`) |
 | `Toolbar` | `top` (`ruvo-toolbar-top`)、`heading` (`ruvo-toolbar-heading`)、`content` (`ruvo-toolbar-content`)、`bottom` (`ruvo-toolbar-bottom`) |
 | `Tooltip` | `bubble` (`ruvo-tooltip`) |

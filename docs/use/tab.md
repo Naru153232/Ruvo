@@ -29,3 +29,26 @@ export default function App() {
 | `tint` | 選んだ見出しの色 |
 
 見た目は CSS の `.ruvo-top-bar`、`.ruvo-top-tab`、`.ruvo-checked` で変えられます。左右のスワイプでの切り替えはありません。
+
+## Tabs からの書き換え
+
+`Tabs` は非推奨です。`items` の 1 つずつを `Tab.Item` にし、内容はその子に書きます。`value` と `onChange` はそのまま使えます。
+
+```tsx
+import { Tab, Text, state } from "ruvo";
+
+const tab = state("home");
+
+export default function App() {
+	return (
+		<Tab.View value={tab.value} onChange={(next) => (tab.value = next)}>
+			<Tab.Item name="home" title="ホーム">
+				<Text>ホームの内容</Text>
+			</Tab.Item>
+			<Tab.Item name="settings" title="設定">
+				<Text>設定の内容</Text>
+			</Tab.Item>
+		</Tab.View>
+	);
+}
+```

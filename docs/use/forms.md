@@ -61,4 +61,4 @@ export default function App() {
 - 読み込んだ値を編集する場合は、`reset(読み込んだ値)` で基準にします。渡さなかった項目は、最初の `initial` では補いません。
 - 数値の項目は、`event.value` の文字列をアプリで変換します。
 - `Radio` は `checked={form.values.color === "red"}` と `onChange={() => form.set("color", "red")}` でつなぎます。
-- `Select`、`DatePicker`、`TimePicker`、`Tabs` と `Slider` は `value={form.values.項目}` と `onChange={(next) => form.set("項目", next)}` でつなぎます。
+- `Select`、`DatePicker`、`TimePicker`、`Tab.View` と `Slider` は `value={form.values.項目}` と `onChange={(next) => form.set("項目", next)}` でつなぎます。
