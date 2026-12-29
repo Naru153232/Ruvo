@@ -269,8 +269,20 @@ export const Select: Component<SelectProps> = (props) => {
 	return view("ruvo-select", { ...rest, ...scope, children: [trigger, list] });
 };
 
-/** 見出しを押して、表示する内容を切り替える。子には選んでいる内容を渡す。 */
+/** `Tabs` の非推奨の警告を出したか。一度だけ知らせる。 */
+let warnedTabs = false;
+
+/**
+ * 見出しを押して、表示する内容を切り替える。子には選んでいる内容を渡す。
+ *
+ * @deprecated 次の版で削除します。`Tab.View` と `Tab.Item` を使ってください。
+ */
 export const Tabs: Component<TabsProps> = (props) => {
+	if (!warnedTabs) {
+		warnedTabs = true;
+		console.warn("Tabs は非推奨で、次の版で削除します。Tab.View と Tab.Item を使ってください。");
+	}
+
 	const {
 		items,
 		value,

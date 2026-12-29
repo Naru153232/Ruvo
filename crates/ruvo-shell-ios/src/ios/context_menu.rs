@@ -17,8 +17,8 @@ use objc2_foundation::{NSArray, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
 	UIAction, UIBezierPath, UIColor, UIContextMenuConfiguration, UIContextMenuInteraction,
 	UIContextMenuInteractionAnimating, UIContextMenuInteractionDelegate, UIEdgeInsets, UIMenu,
-	UIMenuElement, UIMenuElementAttributes, UIMenuElementState, UIPreviewParameters,
-	UIPreviewTarget, UITargetedPreview,
+	UIImage, UIImageOrientation, UIImageView, UIMenuElement, UIMenuElementAttributes,
+	UIMenuElementState, UIPreviewParameters, UIPreviewTarget, UITargetedPreview, UIViewController,
 };
 use ruvo_platform::{DialogRole, NodeId, Point};
 
@@ -129,9 +129,14 @@ impl MenuDelegate {
 			y: location.y as f32,
 		};
 		// 処理の途中で尋ねられたら、開かない。
-		let menu = (controller.ivars().host.try_borrow().ok()?)
-			.as_ref()
-			.and_then(|host| host.engine.context_menu_at(point))?;
+		let (menu, shot) = {
+			let mut host = controller.ivars().host.try_borrow_mut().ok()?;
+			let host = host.as_mut()?;
+			let menu = host.engine.context_menu_at(point)?;
+			let shot = host.menu_preview(menu.node);
+
+			(menu, shot)
+		};
 		let rect = CGRect::new(
 			CGPoint::new(f64::from(menu.rect.x), f64::from(menu.rect.y)),
 			CGSize::new(f64::from(menu.rect.width), f64::from(menu.rect.height)),
@@ -183,11 +188,35 @@ impl MenuDelegate {
 		self.ivars().shown.set(Some((menu.node, rect)));
 		self.ivars().chosen.set(None);
 
+		// `preview` があれば、その画像を置いた画面を OS に渡す。
+		let screen = shot.map(|(image, size, scale)| {
+			let image = UIImage::imageWithCGImage_scale_orientation(
+				&image,
+				f64::from(scale),
+				UIImageOrientation::Up,
+			);
+
+			RcBlock::new(move || {
+				let screen = UIViewController::new(mtm);
+				let view = UIImageView::initWithImage(UIImageView::alloc(mtm), Some(&image));
+
+				screen.setView(Some(&view));
+				screen.setPreferredContentSize(CGSize::new(
+					f64::from(size.width),
+					f64::from(size.height),
+				));
+				Retained::autorelease_return(screen)
+			})
+		});
+		let preview = screen
+			.as_ref()
+			.map_or(std::ptr::null_mut(), RcBlock::as_ptr);
+
 		// SAFETY: block は UIKit がコピーして持ち、メインスレッドで呼ぶ。戻り値は autorelease で返す。
 		Some(unsafe {
 			UIContextMenuConfiguration::configurationWithIdentifier_previewProvider_actionProvider(
 				None,
-				std::ptr::null_mut(),
+				preview,
 				RcBlock::as_ptr(&provider),
 				mtm,
 			)

@@ -158,6 +158,7 @@ pub fn dialog(request: &DialogRequest) -> String {
 			"value": input.value, "placeholder": input.placeholder, "secure": input.secure,
 		})),
 		"at": request.at,
+		"anchor": request.anchor,
 		"value": request.moment.value,
 		"min": request.moment.min,
 		"max": request.moment.max,

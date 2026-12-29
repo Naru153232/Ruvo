@@ -752,7 +752,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 今の要素から描画命令を作る。`commands` は使い回す領域。
 	fn paint(&mut self, now: Time, commands: Vec<ruvo_platform::Command>) -> crate::paint::Painted {
-		paint(Painter {
+		paint(self.painter(now, commands))
+	}
+
+	/// 描画命令を作り始める状態を用意する。
+	pub(crate) fn painter(
+		&mut self, now: Time, commands: Vec<ruvo_platform::Command>,
+	) -> Painter<'_> {
+		Painter {
 			stacking: Stacking::new(&self.tree),
 			tree: &self.tree,
 			text: &mut self.text,
@@ -772,7 +779,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			controls: crate::paint::Controls::new(self.covered.clone()),
 			separates: self.platform.separates_moving(),
 			moving: None,
-		})
+		}
 	}
 
 	/// 利用者が OS の操作部品を動かしたことを、要素に伝える。

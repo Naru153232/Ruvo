@@ -67,5 +67,5 @@ SF Symbols を使えない環境で表示するもの。
 ## OS ごとの表示
 
 - iOS と macOS だけが SF Symbols を表示します。`ruvo dev` でも表示します。Android、Web、Windows、Linux では `fallback` を表示します。指定がなければ、同じ大きさの空白です。どの環境でも出したい絵柄は、[npm のアイコン集](icon-libraries.md) などを `fallback` に渡します。`isSymbolAvailable()` で分かります。
-- タブでは `icon={<SymbolView name="house" />}` のように渡せます。`NativeBottomTab` では `systemIcon` に名前を書きます。
+- タブでは `icon={<SymbolView name="house" />}` のように渡せます。`BottomTab` では `systemIcon` に名前を書きます。
 - OS の部品は描画面の上に重なります。`appearance="glass"` の浮かぶタブバーの下までスクロールすると、絵柄がバーより手前に出ます。Modal などが重なる間は隠れます。

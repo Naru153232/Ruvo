@@ -55,6 +55,15 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 			None | Some(Value::Null) => None,
 			Some(at) => Some([side(at.get(0)?)?, side(at.get(1)?)?]),
 		},
+		anchor: match value.get("anchor") {
+			None | Some(Value::Null) => None,
+			Some(rect) => Some([
+				side(rect.get(0)?)?,
+				side(rect.get(1)?)?,
+				side(rect.get(2)?)?,
+				side(rect.get(3)?)?,
+			]),
+		},
 		moment: match kind {
 			DialogKind::Date => moment(value.get("moment")?, parse_date)?,
 			DialogKind::Time => moment(value.get("moment")?, parse_time)?,
@@ -194,6 +203,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			cancelable: true,
 			input: None,
 			at: None,
+			anchor: None,
 			moment: DialogMoment::default(),
 		});
 	}

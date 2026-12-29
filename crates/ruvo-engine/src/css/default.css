@@ -722,8 +722,18 @@ textarea:focus {
 
 /* 長押しで浮かせたプレビューと、その後ろ。 */
 .ruvo-menu-lifted {
-	backdrop-filter: blur(12px);
-	background-color: rgba(0, 0, 0, 0.3);
+	/* 画面全体のぼかしは重いので、暗くするだけにする。 */
+	background-color: rgba(0, 0, 0, 0.45);
+}
+
+/* iOS の OS のメニューに渡す `preview`。配置だけして、画面には描かない。 */
+.ruvo-menu-source {
+	position: fixed;
+	top: 0;
+	left: 0;
+	max-width: 100%;
+	align-items: flex-start;
+	opacity: 0;
 }
 
 .ruvo-menu-preview {
@@ -731,12 +741,35 @@ textarea:focus {
 	overflow: hidden;
 	border-radius: 14px;
 	background-color: #ffffff;
-	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 	animation: ruvo-menu-lift 0.2s ease-out forwards;
 }
 
-.ruvo-leaving > .ruvo-menu-preview {
+.ruvo-leaving > .ruvo-menu-preview,
+.ruvo-leaving > .ruvo-menu-stack {
 	animation: ruvo-fade-out 0.15s ease-in forwards;
+}
+
+/* `preview` を指定したときは、プレビューとメニューを縦に並べて中央に置く。 */
+.ruvo-menu-stack {
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	flex-direction: column;
+	justify-content: center;
+	gap: 8px;
+}
+
+.ruvo-menu-stack > .ruvo-menu-preview {
+	position: relative;
+	flex-shrink: 1;
+	min-height: 0;
+	max-width: 100%;
+}
+
+.ruvo-menu-stack > .ruvo-menu-panel {
+	position: relative;
+	flex-shrink: 0;
 }
 
 @keyframes ruvo-menu-lift {

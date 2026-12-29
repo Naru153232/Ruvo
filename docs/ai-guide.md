@@ -94,11 +94,11 @@ export default function App(): JSXElement {
 | `ColorPicker` | `value`（`#rrggbb`） `onChange(next)` `alpha` |
 | `Gauge` `Rating` | `value` `min` `max` `variant` `label` `currentValueLabel` / `value` `max` `onChange(next)` `allowHalf` |
 | `SystemButton` `PasteButton` | `title` `variant` `destructive` `onPress` / `onPaste(text)` |
-| `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
+| `Tabs` | 非推奨 (次の版で削除)。`Tab.View` と `Tab.Item` を使う |
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` `minimumDate` `maximumDate` `minuteStep` |
 | `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
 | `BottomSheet` | `visible` `onClose` `detents={["auto", "half", "full"]}` `dismissible` `backdrop`（指で引ける面） |
-| `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く。iOS と Android の長押しは要素のプレビューを浮かせる (iOS は OS のメニュー。`preview` で中身を変更すると Ruvo が描き、`false` でプレビューなし) |
+| `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く。iOS と Android の長押しは要素のプレビューを浮かせる (iOS は OS のメニュー。`preview` で中身を変更、`false` でプレビューなし)。dropdown と `MenuButton` の位置は `placement` (既定 `auto`) |
 | `SwipeActions` | `leading` `trailing`（`[{ label, onPress, color, destructive }]`） `fullSwipe`。一覧の行を包む |
 | `Popover` `Tooltip` | `visible` `content` `onClose` `placement` `arrow` `glass` / `label` |
 | `Pager` | `index` `onChange(next)` `indicator`（子が 1 ページずつ） |
@@ -190,7 +190,7 @@ export default function App() {
 | `ruvo` | `SymbolView` `isSymbolAvailable` (iOS と macOS の SF Symbols。ほかは `fallback`) |
 | `ruvo/native-stack` | `createNativeStackNavigator` (`Navigator` `Screen`)、`useNavigation` `useRoute` `navigation`。アプリの一番上に画面をまとめて登録し、名前で移動する |
 | `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `tint` `inactiveTint` `renderTab` `renderBar`) |
-| `ruvo/native-tabs` | `NativeBottomTab` `NativeBottomTabs` `isNativeTabBarAvailable` (中身に重ねるタブバー。iOS は SwiftUI の `TabView`) |
+| `ruvo/native-tabs` | `isNativeTabBarAvailable`。`NativeBottomTab` と `NativeBottomTabs` は非推奨 (次の版で削除)。`BottomTab` か `BottomTabs` に `appearance="glass"` を指定する |
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `ruvo/video` `ruvo/audio` | 動画、音声 |
 | `ruvo/web-view` | `WebView` (`src` `html` `allowedHosts` `allowsLink` `onLoad` `onError` `onNavigate` `onMessage` `onReady` `fallback`)、`isWebViewAvailable`。既にある Web のページを見せる部品。画面は Ruvo の部品で作る（`docs/use/web-view.md`） |

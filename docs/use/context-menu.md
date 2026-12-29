@@ -16,9 +16,9 @@ import { ContextMenu, Text } from "ruvo";
 </ContextMenu>;
 ```
 
-iOS と Android の長押しでは、押した要素のプレビューが浮き上がり、後ろがぼけて、メニューが出ます。iOS は OS の標準のメニューです。
+iOS と Android の長押しでは、押した要素のプレビューが浮き上がってメニューが出ます。iOS は OS の標準のメニューです。
 
-`mode="dropdown"` にすると、右クリックや長押しではなく、子を押すと下にメニューを開きます。プレビューは出さず、その場で開きます。
+`mode="dropdown"` にすると、右クリックや長押しではなく、子を押すとメニューを開きます。プレビューは出しません。出す位置は OS が決めます。`placement` で側を指定できます。
 
 ```tsx
 import { Button, ContextMenu } from "ruvo";
@@ -28,7 +28,7 @@ import { Button, ContextMenu } from "ruvo";
 </ContextMenu>;
 ```
 
-`MenuButton` は、押すとすぐ下に同じメニューを開くボタンです。
+`MenuButton` は、押すと同じメニューを開くボタンです。
 
 ```tsx
 import { MenuButton } from "ruvo";
@@ -52,11 +52,23 @@ import { MenuButton } from "ruvo";
 
 ### `mode`
 
-`ContextMenu` だけ。`"dropdown"` は、押すと子の下にメニューを開きます。下に入りきらない位置では上に出ます。
+`ContextMenu` だけ。`"dropdown"` は、押すと子を基準にメニューを開きます。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `"context" \| "dropdown"` | `"context"` | すべて |
+
+### `placement`
+
+`mode="dropdown"` の `ContextMenu` と `MenuButton` の、メニューを出す位置です。`"auto"` は OS のメニューの位置決めに任せます (OS のメニューがない環境では、下に入れば下、入らなければ上)。`"top"`、`"bottom"`、`"left"`、`"right"` はその側に出します。OS のメニューは側を指定できないので、このときは Ruvo が描きます。
+
+```tsx
+<MenuButton placement="top" items={items}>並べ替え</MenuButton>;
+```
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"auto" \| "top" \| "bottom" \| "left" \| "right"` | `"auto"` | すべて |
 
 ### `native`
 
@@ -84,7 +96,7 @@ import { MenuButton } from "ruvo";
 
 ### `preview`
 
-`ContextMenu` だけ。iOS と Android の長押しで浮かせて見せる中身です。省略すると子を見せます。`false` を指定すると、プレビューを出さずに OS のメニューを開きます。
+`ContextMenu` だけ。iOS と Android の長押しで浮かせて見せる中身です。大きさや見た目は自由に作れます。省略すると、長押しした要素と同じものを同じ大きさで見せます。`false` を指定すると、プレビューを出さずに OS のメニューを開きます。
 
 ```tsx
 <ContextMenu preview={<Image source={photo} />} items={items}>
@@ -117,7 +129,8 @@ import { MenuButton } from "ruvo";
 ## 制限
 
 - iOS 17.4 以降、macOS、Android、Windows では OS のメニューを開きます。Linux、Web と古い iOS では Ruvo が描きます。
-- Android の長押しと、`preview` を指定した iOS の長押しは、OS のメニューではなく Ruvo が描きます。
+- Android の長押しは、OS のメニューではなく Ruvo が描きます。
+- iOS で `preview` を指定すると、その中身を画像にして OS のプレビューにします。中の OS の部品と動画は写りません。
 - iOS の OS のメニューのプレビューは、要素の見えている部分を写したものです。開くのは OS の長押しと副ボタンで、物理キーボードのメニューのキーでは開きません。
 - Ruvo が描くプレビューは子をもう一度描いたものです。子の中の状態は引き継がず、子に付けた `ref` は使わないでください。
 - iPad に接続したマウスの右クリックは区別しません。長押しで開きます。

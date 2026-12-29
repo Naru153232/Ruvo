@@ -75,7 +75,7 @@ export type {
 	PanResponderInstance,
 } from "ruvo/pan-responder";
 export { ContextMenu, MenuButton } from "ruvo/context-menu";
-export type { ContextMenuItem, ContextMenuProps, MenuButtonProps } from "ruvo/context-menu";
+export type { ContextMenuItem, ContextMenuProps, MenuButtonProps, MenuPlacement } from "ruvo/context-menu";
 export { Dialog, Drawer, Modal, Sheet } from "ruvo/overlay";
 export type { DrawerProps, ModalProps } from "ruvo/overlay";
 export { BottomSheet } from "ruvo/bottom-sheet";

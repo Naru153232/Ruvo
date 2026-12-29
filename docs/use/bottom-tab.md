@@ -33,7 +33,7 @@ export default function App() {
 | `icon`、`selectedIcon` | `import` した画像、`<House />` のような部品、`({ selected }) => …` のいずれか |
 | `badge` | 数か短い文字 |
 | `disabled` | 押せなくする |
-| `systemIcon`、`selectedSystemIcon` | SF Symbols の名前。`NativeBottomTab` 用 |
+| `systemIcon`、`selectedSystemIcon` | SF Symbols の名前。iOS の OS のタブバー用 |
 | `component`、子 | 選んだときに表示する内容 |
 
 ## 全体 (`BottomTab.View`)
