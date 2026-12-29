@@ -54,12 +54,14 @@ export default function App() {
 | `FileSystem.readText(name)` | `DeviceTask<string \| null>` | 未作成は `null`、空ファイルは `""` |
 | `FileSystem.writeText(name, text)` | `DeviceTask<void>` | 新規作成。同名なら `exists` で失敗し、元の内容を保持 |
 | `FileSystem.writeText(name, text, { overwrite: true })` | `DeviceTask<void>` | 既存ファイルを差し替え。未作成なら作成 |
+| `FileSystem.compareAndSwapText(name, expected, text)` | `DeviceTask<boolean>` | 現在の本文が `expected` と一致したときだけ差し替えて `true`。不一致なら何も書かず `false`。`expected` が `null` なら未作成のときだけ作成 |
 | `FileSystem.readBytes(name)` | `DeviceTask<Uint8Array \| null>` | 画像などをバイト列で読む。未作成は `null` |
 | `FileSystem.writeBytes(name, data, options?)` | `DeviceTask<void>` | バイト列を保存。上書きの規則は `writeText` と同じ |
 | `FileSystem.remove(name)` | `DeviceTask<void>` | その名前だけを削除。未作成でも成功 |
-| `createMemoryFileSystem()` | `TextFileSystem` | 呼び出すたびに独立した試験用領域を作成。終了時に消滅 |
+| `createMemoryFileSystem()` | `Required<TextFileSystem>` | 呼び出すたびに独立した試験用領域を作成。終了時に消滅 |
 
-- 1 領域に 128 件まで、名前は 96 バイトまで、テキストの本文は 256 KiB、バイト列は 4 MiB までです。すべて UTF-8 で数えます。本文の先頭の BOM、改行、空白は保持します。
+- 1 領域に 128 件まで、名前は 96 バイトまで、テキストの本文は 256 KiB までです。名前と本文は UTF-8 で数えます。本文の先頭の BOM、改行、空白は保持します。
+- バイト列は 4 MiB までです。`writeBytes` は呼び出した時点の `Uint8Array` を複製するので、保存が終わる前に元の配列を書き換えても、保存する内容は変わりません。
 - 名前は一階層です。空、先頭のドット、前後の空白、制御文字、`/`、`\`、`:`、不正な Unicode を拒否します。大文字と小文字や Unicode の合成形を別の名前として扱います。
 - `await` の前に戻り値を変数に入れると `cancel()` で中止できます。直後の中止は処理を開始しません。開始後は確定前にも確認しますが、OS やブラウザに渡して確定した変更は戻せません。一覧を読んでからの更新など、複数操作の一括確定はできません。
 - 名前や本文をエラーに含めません。`DeviceError` の `code` が `exists` なら別の名前を選ぶか、利用者の確認後に上書きします。`corrupt` は読み取れない内容です。`denied`、`unavailable`、`too_large`、`busy`、`invalid`、`io`、`cancelled` は [設定と共通の対処](storage.md) を参照してください。失敗時は入力を残します。
