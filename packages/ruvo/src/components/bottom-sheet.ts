@@ -347,4 +347,4 @@ withParts(BottomSheet, {
 	handle: "ruvo-bottom-sheet-handle",
 	body: "ruvo-bottom-sheet-body",
 	content: "ruvo-bottom-sheet-content",
-});
+}, true);

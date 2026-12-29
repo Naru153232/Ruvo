@@ -61,7 +61,7 @@ test("Spinner draws a gray ring and a blue arc", () => {
 	const commands = JSON.parse(String(host.root!.children[0].props.commands));
 
 	assert.deepEqual(commands.map((command: { type: string }) => command.type), ["circle", "path"]);
-	assert.equal(commands[1].stroke, "#2563eb");
+	assert.equal(commands[1].stroke, "currentColor");
 });
 
 test("動きを減らすときは Animated の退場待ちを省き、途中の変更でも一度だけ閉じる", (t) => {

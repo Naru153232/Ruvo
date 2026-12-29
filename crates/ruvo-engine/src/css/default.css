@@ -520,7 +520,17 @@ textarea:focus {
 	}
 }
 
+/* 弧と星は文字の色で描く。 */
+.ruvo-ring {
+	color: #2563eb;
+}
+
+.ruvo-rating {
+	color: #f59e0b;
+}
+
 .ruvo-spinner {
+	color: #2563eb;
 	flex-shrink: 0;
 	width: 24px;
 	height: 24px;
@@ -545,6 +555,7 @@ textarea:focus {
 
 .ruvo-skeleton {
 	flex-shrink: 0;
+	height: 16px;
 	border-radius: 6px;
 	background-color: #e5e7eb;
 	animation: ruvo-pulse 1.4s ease-in-out infinite;
@@ -552,6 +563,11 @@ textarea:focus {
 
 .ruvo-skeleton-lines {
 	gap: 8px;
+}
+
+/* 最後の行は短くする。アプリの `.ruvo-skeleton` の指定が勝てるように、詳細度を下げる。 */
+:where(.ruvo-skeleton-lines) > .ruvo-skeleton:where(:last-child) {
+	width: 60%;
 }
 
 @keyframes ruvo-pulse {
@@ -2496,6 +2512,10 @@ textarea:focus {
 /* SDK の部品(packages/ruvo/src/components/display.ts)が付けるクラス。 */
 .ruvo-avatar {
 	flex-shrink: 0;
+	width: 40px;
+	height: 40px;
+	font-size: 16px;
+	background-color: var(--ruvo-avatar-color);
 	align-items: center;
 	justify-content: center;
 	border-radius: 9999px;

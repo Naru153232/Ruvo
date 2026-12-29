@@ -14,6 +14,15 @@ pub struct Selector {
 	/// 右から左の順。結合子は、1つ右の要素との関係を表す。
 	parts: Vec<(Combinator, Compound)>,
 	pub specificity: Specificity,
+	/// `::placeholder` などの擬似要素。宣言は対応する要素のプロパティに置き換える。
+	pub pseudo: Option<PseudoElement>,
+}
+
+/// 対応している擬似要素。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PseudoElement {
+	Placeholder,
+	Selection,
 }
 
 /// 祖先か兄弟の条件に使うクラスと属性の名前。ここにない名前は、変わっても他の要素に影響しない。
@@ -102,6 +111,16 @@ pub fn parse_list(
 	parser.parse_comma_separated(|parser| parse_one(parser, outer))
 }
 
+/// `:not()` などの引数の一覧を読む。擬似要素は書けない。
+fn parse_arguments(parser: &mut Parser<'_>) -> Result<Vec<Selector>> {
+	let list = parse_list(parser, None)?;
+
+	match list.iter().any(|selector| selector.pseudo.is_some()) {
+		true => Err(ParseError::unexpected_token()),
+		false => Ok(list),
+	}
+}
+
 /// 1つのセレクターを読む。
 fn parse_one(parser: &mut Parser<'_>, outer: Option<&Rc<[Selector]>>) -> Result<Selector> {
 	parser.skip_whitespace();
@@ -119,14 +138,32 @@ fn parse_one(parser: &mut Parser<'_>, outer: Option<&Rc<[Selector]>>) -> Result<
 		return Err(ParseError::unexpected_token());
 	}
 
-	loop {
-		compounds.push(parse_compound(parser, outer, &mut uses_outer)?);
+	let pseudo = loop {
+		let mut compound = parse_compound(parser, outer, &mut uses_outer)?;
+
+		let pseudo = parse_pseudo_element(parser)?;
+
+		// `::placeholder` だけを書いた場合は、すべての要素が対象になる。
+		if compound.is_empty() {
+			if pseudo.is_none() {
+				return Err(ParseError::unexpected_token());
+			}
+
+			compound.push(Simple::Any);
+		}
+
+		compounds.push(compound);
+
+		// 擬似要素の後には、何も続けられない。
+		if pseudo.is_some() {
+			break pseudo;
+		}
 
 		match parse_combinator(parser)? {
 			Some(combinator) => combinators.push(combinator),
-			None => break,
+			None => break None,
 		}
-	}
+	};
 
 	if let (Some(outer), false) = (outer, uses_outer) {
 		compounds.insert(0, vec![Simple::Is(outer.clone())]);
@@ -138,9 +175,17 @@ fn parse_one(parser: &mut Parser<'_>, outer: Option<&Rc<[Selector]>>) -> Result<
 		.iter()
 		.flatten()
 		.fold((0, 0, 0), |total, simple| add(total, simple.specificity()));
+	let specificity = match pseudo {
+		Some(_) => add(specificity, (0, 0, 1)),
+		None => specificity,
+	};
 	let parts = combinators.into_iter().zip(compounds).rev().collect();
 
-	Ok(Selector { parts, specificity })
+	Ok(Selector {
+		parts,
+		specificity,
+		pseudo,
+	})
 }
 
 /// `>`、`+`、`~` と、その後の空白を読む。
@@ -216,7 +261,8 @@ fn parse_compound(
 				_ => return Err(ParseError::unexpected_token()),
 			},
 			Token::SquareBracketBlock => parser.parse_nested_block(parse_attribute)?,
-			Token::Colon => parse_pseudo_class(parser)?,
+			// `::` は擬似要素なので、呼び出し元で読む。
+			Token::Colon if !starts_colon(parser) => parse_pseudo_class(parser)?,
 			_ => {
 				parser.reset(&start);
 				break;
@@ -224,9 +270,39 @@ fn parse_compound(
 		});
 	}
 
-	match compound.is_empty() {
-		true => Err(ParseError::unexpected_token()),
-		false => Ok(compound),
+	Ok(compound)
+}
+
+/// 次の字が `:` かを、読み進めずに調べる。
+fn starts_colon(parser: &mut Parser<'_>) -> bool {
+	let start = parser.state();
+	let found = matches!(parser.next_including_whitespace(), Ok(Token::Colon));
+
+	parser.reset(&start);
+	found
+}
+
+/// `::placeholder` か `::selection` があれば読む。
+fn parse_pseudo_element(parser: &mut Parser<'_>) -> Result<Option<PseudoElement>> {
+	let start = parser.state();
+	let doubled = matches!(parser.next_including_whitespace(), Ok(Token::Colon))
+		&& matches!(parser.next_including_whitespace(), Ok(Token::Colon));
+
+	if !doubled {
+		parser.reset(&start);
+
+		return Ok(None);
+	}
+
+	let name = match parser.next_including_whitespace()? {
+		Token::Ident(name) => name.to_ascii_lowercase(),
+		_ => return Err(ParseError::unexpected_token()),
+	};
+
+	match &*name {
+		"placeholder" => Ok(Some(PseudoElement::Placeholder)),
+		"selection" => Ok(Some(PseudoElement::Selection)),
+		_ => Err(ParseError::unexpected_token()),
 	}
 }
 
@@ -271,9 +347,9 @@ fn parse_pseudo_class(parser: &mut Parser<'_>) -> Result<Simple> {
 
 					Ok(Simple::Nth(a, b, name == "nth-last-child"))
 				}
-				"not" => Ok(Simple::Not(parse_list(parser, None)?.into())),
-				"is" => Ok(Simple::Is(parse_list(parser, None)?.into())),
-				"where" => Ok(Simple::Where(parse_list(parser, None)?.into())),
+				"not" => Ok(Simple::Not(parse_arguments(parser)?.into())),
+				"is" => Ok(Simple::Is(parse_arguments(parser)?.into())),
+				"where" => Ok(Simple::Where(parse_arguments(parser)?.into())),
 				_ => Err(ParseError::unexpected_token()),
 			})?
 		}

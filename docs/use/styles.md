@@ -59,6 +59,28 @@ import styles from "./App.module.css";
 
 `@media (platform: ios)` の条件か、`App.ios.css` のような端末別のファイルで切り替えます。[端末ごとに切り替える](platform.md) を見てください。
 
+## 部品の中まで変える
+
+- 部品の中のつまみや見出しは、`classNames` と `styles` で変えます。[部品の中の見た目を変える](parts.md) を見てください。
+- 入力欄の案内の文字は `::placeholder` の `color`、選んだ範囲は `::selection` の `background-color` で変えます。
+- スクロールバーのつまみの色は `scrollbar-color` で変えます。
+
+```css
+input::placeholder {
+	color: #94a3b8;
+}
+
+.note::selection {
+	background-color: #fde68a;
+}
+
+.list {
+	scrollbar-color: #2563eb transparent;
+}
+```
+
+`Switch` などの OS の部品の中は、CSS では変えられません。`native={false}` を指定するか、`classNames` か `styles` を書くと、Ruvo が描いて中まで変えられます。
+
 ## 注意
 
 - 対応している CSS の一覧は [CSS 対応表](../css-compatibility.md) にあります。

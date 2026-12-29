@@ -105,6 +105,7 @@ fn text(style: &mut Style, name: &str, from: &Style) -> bool {
 		"-ruvo-selection-color" => selection_color;
 		"caret-color" => caret_color;
 		"-ruvo-placeholder-color" => placeholder_color;
+		"scrollbar-color" => scrollbar_color;
 	})
 }
 
