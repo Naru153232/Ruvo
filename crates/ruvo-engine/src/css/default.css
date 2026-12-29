@@ -703,6 +703,35 @@ textarea:focus {
 	}
 }
 
+/* 長押しで浮かせたプレビューと、その後ろ。 */
+.ruvo-menu-lifted {
+	backdrop-filter: blur(12px);
+	background-color: rgba(0, 0, 0, 0.3);
+}
+
+.ruvo-menu-preview {
+	position: absolute;
+	overflow: hidden;
+	border-radius: 14px;
+	background-color: #ffffff;
+	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+	animation: ruvo-menu-lift 0.2s ease-out forwards;
+}
+
+.ruvo-leaving > .ruvo-menu-preview {
+	animation: ruvo-fade-out 0.15s ease-in forwards;
+}
+
+@keyframes ruvo-menu-lift {
+	from {
+		transform: scale(1);
+	}
+
+	to {
+		transform: scale(1.03);
+	}
+}
+
 /* メニューと選択欄の一覧。 */
 .ruvo-menu-panel {
 	animation: ruvo-menu-in 0.15s ease-out;
@@ -3711,6 +3740,10 @@ textarea:focus {
 
 	.ruvo-popover-arrow {
 		color: #2c2c2e;
+	}
+
+	.ruvo-menu-preview {
+		background-color: #1c1c1e;
 	}
 
 	.ruvo-menu-panel {

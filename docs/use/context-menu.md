@@ -16,7 +16,9 @@ import { ContextMenu, Text } from "ruvo";
 </ContextMenu>;
 ```
 
-`mode="dropdown"` にすると、右クリックや長押しではなく、子を押すと下にメニューを開きます。
+iOS と Android の長押しでは、押した要素のプレビューが浮き上がり、後ろがぼけて、その下にメニューを出します。
+
+`mode="dropdown"` にすると、右クリックや長押しではなく、子を押すと下にメニューを開きます。プレビューは出さず、その場で開きます。
 
 ```tsx
 import { Button, ContextMenu } from "ruvo";
@@ -78,6 +80,20 @@ import { MenuButton } from "ruvo";
 |---|---|---|
 | `() => void` | なし | すべて |
 
+### `preview`
+
+`ContextMenu` だけ。iOS と Android の長押しで浮かせて見せる中身です。省略すると子を見せます。`false` を指定すると、プレビューを出さずに OS のメニューを開きます。
+
+```tsx
+<ContextMenu preview={<Image source={photo} />} items={items}>
+	<Text>写真の名前</Text>
+</ContextMenu>;
+```
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Child \| false` | 子 | iOS、Android |
+
 ### `title`
 
 メニューの上に出す見出し。
@@ -99,6 +115,8 @@ import { MenuButton } from "ruvo";
 ## 制限
 
 - iOS 17.4 以降、macOS、Android、Windows では OS のメニューを開きます。Linux、Web と古い iOS では Ruvo が描きます。
+- iOS と Android の長押しでプレビューを出すときは、OS のメニューではなく Ruvo が描きます。OS のメニューはプレビューを一緒に出せないためです。
+- プレビューは子をもう一度描いたものです。子の中の状態は引き継がず、子に付けた `ref` は使わないでください。
 - iPad に接続したマウスの右クリックは区別しません。長押しで開きます。
 - Ruvo が描くメニューの面は、暗い配色では暗くなります。CSS で指定した色が優先します。
 - Ruvo が描くメニューでは、矢印キーで項目を移動できません。Tab を使います。

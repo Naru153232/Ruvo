@@ -2,6 +2,7 @@
 
 ## 0.1.0 初期開発版
 
+- iOS と Android で [ContextMenu](use/context-menu.md) を長押しすると、押した要素のプレビューを浮かせてメニューを出すようにしました。`mode="dropdown"` はそのまま、その場で開きます。ビルドと画面では確認していません。
 - [GlassContainer](use/glass-container.md) の中の近いガラスが、すべての OS でつながるようにしました。iOS 26 と macOS 26 では、重ねたガラスがつながらないのを直しました。ビルドとテストはしていません。
 - 出る・消える・繰り返しの動きを付ける [Animated](use/animation.md) を追加しました。ビルドとテストはしていません。
 - `ruvo dev` のエラー表示を作り直しました。iOS、Android、macOS、Windows は「再読み込み」と「閉じる」のある OS の警告で出し、Web と Linux は画面全体に出します。ビルドと画面では確認していません。
