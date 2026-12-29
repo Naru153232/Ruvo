@@ -11,6 +11,7 @@ fi
 before="$(git status --porcelain)"
 # scripts は Node.js が型を取り除いて実行するため、型検査を別に行う。
 packages/ruvo/node_modules/.bin/tsc -p scripts/tsconfig.json
+node --experimental-strip-types --test scripts/verify-cli-mirror.ts
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --locked --workspace
