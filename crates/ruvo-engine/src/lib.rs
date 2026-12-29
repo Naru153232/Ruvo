@@ -55,6 +55,6 @@ mod widgets;
 mod window;
 
 pub use edit::{EditCommand, Motion, TextInputState};
-pub use engine::Engine;
+pub use engine::{Engine, read_resources};
 pub use selection::SelectionEnd;
 pub use semantics::encode_semantics;
