@@ -18,7 +18,7 @@ jobs:
           - rust: "1.97.0"
             packages: -p ruvo-cli -p ruvo-compiler
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - run: rustup toolchain install ${{ matrix.rust }} --profile minimal

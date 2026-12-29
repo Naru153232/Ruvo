@@ -23,6 +23,10 @@ packages/ruvo/node_modules/.bin/tsc -p scripts/tsconfig.json
 
 `verify.sh` は整形、Clippy、Rust ワークスペース、Node.js が必要な追加テスト、ロックファイルと文書の照合、SDK・Web の型とテストを確認します。さらにリリース用 CLI と headless を作成し、サンプルとガイドのコードを実行します。カウンターの画像は同じ環境で複数回保存し、値が同じときの一致と、値を変えたときの違いを検査します。既存プロジェクトを検証用に書き換えることはありません。
 
+### 変更直後の簡易検査
+
+`sh scripts/verify-quick.sh` は整形、Clippy、ガラスの描画とグループ化、タイマー、保存、ダイアログ、再接続、CPU 描画の単体試験、配布機能の選択とパッケージの解決、SDK の型とテスト、Web の Node.js テストを実行します。途中で失敗しても次へ進み、最後に失敗した検査を列挙して終了コード 1 を返します。端末やブラウザを起動しません。提出前の全体確認には引き続き `scripts/verify.sh` を使います。
+
 ## ホストと成果物
 
 必要な環境だけを指定できます。対象の SDK はあらかじめ準備してください。
@@ -72,6 +76,8 @@ cargo test --locked -p ruvo-cli --bin ruvo connect_to_avd -- --ignored
 | `native (macos-latest)`、`native (windows-latest)` | Clippy と Rust のテスト |
 
 `.github/workflows/rust-minimum.yml` は、通常依存の Rust の下限版を調べます。
+
+外部 Action は公式リポジトリのリリースタグが指す 40 桁のコミット SHA に固定します。更新時はリリースの内容と現行 SHA からの差分を確認し、同じ Action を使う全箇所で SHA と版のコメントを一緒に変更します。
 
 手動でだけ動くため、必須チェックには指定しません。端末、ブラウザ、ストアが必要な検査は
 含みません (`scripts/verify.sh` の末尾を参照)。
