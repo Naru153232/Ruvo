@@ -2,6 +2,7 @@
 import { message } from "ruvo/messages";
 import { Fragment, jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, VNode } from "ruvo/jsx-runtime";
+import { screenPreset } from "ruvo/routes";
 import type { ScreenAnimation } from "ruvo/routes";
 import { useRef, useState } from "ruvo/state";
 
@@ -146,12 +147,6 @@ export function useTabSelection(
 	return { selected, select };
 }
 
-/** `default.css` に出し方がある名前。 */
-const PRESETS = new Set([
-	"fade", "fade_from_bottom", "slide_from_right", "slide_from_left",
-	"slide_from_top", "slide_from_bottom", "zoom",
-]);
-
 /** 内容を出す動きの、クラスと `style`。`forward` は後ろの項目を選んだとき。 */
 function paneMotion(motion: TabAnimationProps, forward: boolean) {
 	const { animation = "none", animationDuration: duration } = motion;
@@ -167,8 +162,8 @@ function paneMotion(motion: TabAnimationProps, forward: boolean) {
 		name = forward ? "ruvo-tab-shift-next" : "ruvo-tab-shift-previous";
 	} else if (animation === "default") {
 		name = "ruvo-screen-fade";
-	} else if (PRESETS.has(animation)) {
-		name = `ruvo-screen-${animation}`;
+	} else if (screenPreset(animation)) {
+		name = `ruvo-screen-${screenPreset(animation)}`;
 	} else {
 		custom = animation;
 	}

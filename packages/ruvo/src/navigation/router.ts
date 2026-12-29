@@ -20,7 +20,7 @@ import {
 import type { Action, Entry, Navigation, NavigationSnapshot } from "ruvo/navigation";
 import { forgetHistory, keepHistory } from "ruvo/restore";
 import type { Keeper } from "ruvo/restore";
-import { definitions, formatPath, linkPath, match } from "ruvo/routes";
+import { definitions, formatPath, linkPath, match, screenPreset } from "ruvo/routes";
 import type { ArgumentsFor, Definition, Match, Path, ScreenAnimation } from "ruvo/routes";
 
 export { Screen } from "ruvo/routes";
@@ -303,18 +303,14 @@ function showLink(owner: Session, path: string): void {
 	}
 }
 
-/** default.css に出入りの動きがある名前。 */
-const PRESETS = new Set([
-	"fade", "fade_from_bottom", "slide_from_right", "slide_from_left",
-	"slide_from_top", "slide_from_bottom", "zoom",
-]);
-
 /** 画面に使う動きの指定。`Screen` の指定が `Router` より優先する。 */
 function motionOf(route: Match, props: RouterProps): { name: string; duration?: number } {
 	const { definition } = route;
 
+	const animation = definition.animation ?? props.animation ?? "default";
+
 	return {
-		name: definition.animation ?? props.animation ?? "default",
+		name: screenPreset(animation) ?? animation,
 		duration: definition.animationDuration ?? props.animationDuration,
 	};
 }
@@ -325,7 +321,15 @@ function enterClass(name: string): string {
 		return "";
 	}
 
-	return PRESETS.has(name) ? `ruvo-screen-${name}` : "ruvo-screen-push";
+	return screenPreset(name) ? `ruvo-screen-${name}` : "ruvo-screen-push";
+}
+
+/**
+ * `push-*` は前の画面も一緒に動かす。`pushed` は追加で押し出される画面、
+ * `returned` は戻るときに帰ってくる画面に付ける。
+ */
+function companionClass(name: string, kind: "pushed" | "returned"): string {
+	return name.startsWith("push-") ? `ruvo-screen-${kind}-${name.slice(5)}` : "";
 }
 
 /**
@@ -340,7 +344,7 @@ function exitTime(item: Entry, route: Match, props: RouterProps): number {
 		return duration ?? (item.modal ? 300 : 250);
 	}
 
-	return PRESETS.has(name) ? duration ?? 250 : 0;
+	return screenPreset(name) ? duration ?? 250 : 0;
 }
 
 /** 移り変わり中の画面の役割。`under` は下に残る画面、`leaving` は手前で消える画面。 */
@@ -365,7 +369,7 @@ function systemMove(
 
 	// 画面の上の余白 (安全領域) の分は、狭くても画面全体とみなす。
 	if (Platform.os !== "ios" || duration !== undefined || area.width < view.width - 1
-		|| area.height < view.height - 100 || (name !== "default" && name !== "slide_from_right")) {
+		|| area.height < view.height - 100 || (name !== "default" && name !== "slide-right")) {
 		return undefined;
 	}
 
@@ -424,10 +428,12 @@ function content(
 function screen(
 	item: Entry, route: Match, visible: boolean, canGoBack: boolean, props: RouterProps,
 	child: VNode, motion: string, role: Role = "", drag: Drag | null = null, width = 0, sign = 1,
-	system?: string,
+	system?: string, timing?: number,
 ): VNode {
-	const { name, duration } = motionOf(route, props);
-	const custom = name !== "default" && name !== "none" && !PRESETS.has(name);
+	const { name, duration: own } = motionOf(route, props);
+	// 一緒に動く前の画面は、動かす側の画面の時間に合わせる。
+	const duration = timing ?? own;
+	const custom = name !== "default" && name !== "none" && !screenPreset(name);
 	const classes = [
 		"ruvo-screen",
 		item.modal ? "ruvo-modal" : "",
@@ -756,11 +762,22 @@ export function Router(props: RouterProps): VNode {
 
 		const moved = under !== undefined && (item === shown || item.key === under.key);
 		const role: Role = !moved ? "" : item === shown ? "top" : "under";
+		// `push-*` は、前の画面も反対側へ動かす。
+		let mover: ReturnType<typeof motionOf> | undefined;
+		let companion = "";
+
+		if (!dragging && role === "under") {
+			mover = motionOf(required(routes, shown.path), props);
+			companion = companionClass(mover.name, "pushed");
+		} else if (item === shown && leaving && movingRoute) {
+			mover = motionOf(movingRoute, props);
+			companion = companionClass(mover.name, "returned");
+		}
 
 		return screen(
 			item, route, item === shown, tab.stack.length > 1, props,
-			content(contents, item.key, route, item === shown, index), motion, role,
-			dragging, width.current, sign, system.current,
+			content(contents, item.key, route, item === shown, index), companion || motion, role,
+			dragging, width.current, sign, system.current, companion ? mover?.duration : undefined,
 		);
 	}));
 
