@@ -2,8 +2,12 @@
 
 ## 未公開
 
+<<<<<<< HEAD
+- [部品の中まで CSS で変えられる](use/parts.md)ようにしました。`::placeholder`、`::selection`、`scrollbar-color`、`canvas` の色の `var()` に対応し、`Tab.View`、`Pager`、`Markdown`、ネイティブスタックに部分の指定を足しました。`BottomSheet` の指定が OS のシートで効かない問題、`Avatar` と `Skeleton` の既定の大きさと色が CSS より優先される問題も直しました。ビルドと画面では確認していません。
+=======
 - [Tabs](use/tabs.md)、`NativeBottomTab`、`NativeBottomTabs` を非推奨にしました。次の版で削除します。`Tabs` は [Tab.View](use/tab.md) に、ほかの 2 つは [BottomTab か BottomTabs](use/bottom-tabs.md) の `appearance="glass"` に置き換えてください。ビルドとテストはしていません。
 - ドロップダウンメニューの出る位置は、既定で OS が決めるようにし、`placement` で側を指定できるようにしました。iOS の `ContextMenu` は `preview` を指定しても OS のメニューで出し、Ruvo が描くプレビューの後ろは、ぼかさず暗くするだけにしました。ビルドとテストはしていません。
+>>>>>>> origin/main
 - [GlassPanel](use/glass-panel.md) を非推奨にしました。次の版で削除します。[GlassView に見出しを置く](use/glass-view.md)書き方に置き換えてください。
 - iOS と Android で [ContextMenu](use/context-menu.md) を長押しすると、押した要素のプレビューを浮かせてメニューを出すようにしました (iOS は OS の標準のメニュー)。`mode="dropdown"` はそのまま、その場で開きます。ビルドと画面では確認していません。
 - [データベース](use/database.md)で別の実行環境の変更を取り込むようにしました。同じ本文を条件にできる [ファイルの保存](api/files.md)を追加し、不完全な表は変更せずにエラーを返します。

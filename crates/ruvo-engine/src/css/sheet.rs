@@ -8,7 +8,7 @@ use ruvo_platform::{Size, Viewport};
 use super::apply::{Applied, Context, apply};
 use super::container::Container;
 use super::media::Media;
-use super::selector::{Selector, parse_list};
+use super::selector::{PseudoElement, Selector, parse_list};
 use super::style::Style;
 use super::supports;
 use super::token::{Tok, has_var, read_tokens, tokenize};
@@ -69,6 +69,8 @@ struct Scope {
 	media: Vec<Rc<Media>>,
 	containers: Vec<Rc<Container>>,
 	layer: Option<Rc<str>>,
+	/// このルールを書いた行。警告に使う。
+	line: u32,
 }
 
 /// 名前のない `@layer` に付ける名前の始まり。
@@ -262,6 +264,7 @@ impl Sheet {
 			media: scope.media.clone(),
 			containers: scope.containers.clone(),
 			layer: scope.layer.clone(),
+			line,
 		};
 
 		self.parse_block(parser, &inner);
@@ -274,15 +277,91 @@ impl Sheet {
 		scope: &Scope,
 		declarations: Vec<Declaration>,
 	) {
-		if !declarations.is_empty() {
-			self.rules.push(Rule {
-				selectors,
-				media: scope.media.clone(),
-				containers: scope.containers.clone(),
-				layer: scope.layer.clone(),
-				declarations: declarations.into(),
+		if declarations.is_empty() {
+			return;
+		}
+
+		if selectors.iter().all(|selector| selector.pseudo.is_none()) {
+			return self.add_rule(selectors, scope, declarations);
+		}
+
+		// 擬似要素のあるセレクターは宣言の意味が違うので、別のルールに分ける。
+		for pseudo in [
+			None,
+			Some(PseudoElement::Placeholder),
+			Some(PseudoElement::Selection),
+		] {
+			let matched: Vec<Selector> = selectors
+				.iter()
+				.filter(|selector| selector.pseudo == pseudo)
+				.cloned()
+				.collect();
+
+			if matched.is_empty() {
+				continue;
+			}
+
+			let own = match pseudo {
+				Some(pseudo) => self.pseudo_declarations(pseudo, scope.line, &declarations),
+				None => declarations.clone(),
+			};
+
+			if !own.is_empty() {
+				self.add_rule(matched.into(), scope, own);
+			}
+		}
+	}
+
+	/// ルールを1つ加える。
+	fn add_rule(
+		&mut self,
+		selectors: Rc<[Selector]>,
+		scope: &Scope,
+		declarations: Vec<Declaration>,
+	) {
+		self.rules.push(Rule {
+			selectors,
+			media: scope.media.clone(),
+			containers: scope.containers.clone(),
+			layer: scope.layer.clone(),
+			declarations: declarations.into(),
+		});
+	}
+
+	/// 擬似要素の宣言を、要素が持つプロパティに置き換える。使えない宣言は警告にする。
+	fn pseudo_declarations(
+		&mut self,
+		pseudo: PseudoElement,
+		line: u32,
+		declarations: &[Declaration],
+	) -> Vec<Declaration> {
+		let mut own = Vec::new();
+
+		for declaration in declarations {
+			let name = match (pseudo, &*declaration.name) {
+				(PseudoElement::Placeholder, "color") => "-ruvo-placeholder-color",
+				(PseudoElement::Selection, "background-color" | "background") => {
+					"-ruvo-selection-color"
+				}
+				_ => {
+					self.warn(
+						line,
+						format!(
+							"Unsupported pseudo-element declaration: {}",
+							declaration.name
+						),
+					);
+					continue;
+				}
+			};
+
+			own.push(Declaration {
+				name: name.into(),
+				..declaration.clone()
 			});
 		}
+
+		own
 	}
 
 	/// 宣言の並びを読む。`scope` があれば入れ子のルールも読む。

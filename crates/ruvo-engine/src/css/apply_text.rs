@@ -339,6 +339,9 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		"-ruvo-placeholder-color" => {
 			auto_color(style, value).map(|color| style.text.placeholder_color = color)
 		}
+		// 1つ目がつまみの色。2つ目の溝は描かないので使わない。
+		"scrollbar-color" if value.len() <= 2 => auto_color(style, &value[..value.len().min(1)])
+			.map(|color| style.text.scrollbar_color = color),
 		"-ruvo-max-font-scale" => single(value)
 			.and_then(|token| match () {
 				_ if token.is("none") => Some(None),

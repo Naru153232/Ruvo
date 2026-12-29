@@ -365,6 +365,8 @@ pub struct InheritedStyle {
 	pub caret_color: Option<Color>,
 	/// 入力欄の案内の文字の色。`None` は文字の色を薄くする。
 	pub placeholder_color: Option<Color>,
+	/// `scrollbar-color` のつまみの色。`None` は標準の色。
+	pub scrollbar_color: Option<Color>,
 }
 
 /// OSの文字サイズの設定。CSSの長さには影響させず、文字を並べるときにだけ掛ける。
@@ -407,6 +409,7 @@ impl PartialEq for InheritedStyle {
 			&& self.select == other.select
 			&& self.caret_color == other.caret_color
 			&& self.placeholder_color == other.placeholder_color
+			&& self.scrollbar_color == other.scrollbar_color
 			&& (Rc::ptr_eq(&self.vars, &other.vars) || self.vars == other.vars)
 	}
 }
@@ -435,6 +438,7 @@ impl InheritedStyle {
 			selection_color,
 			caret_color: _,
 			placeholder_color: _,
+			scrollbar_color: _,
 		} = self;
 		let TextStyle {
 			family,
