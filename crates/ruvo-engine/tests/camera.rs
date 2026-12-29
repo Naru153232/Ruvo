@@ -46,7 +46,10 @@ fn camera(js: impl JsEngine) {
 		export default function App() {
 			if (!Camera.isAvailable()) return null;
 			return <View><Button onPress={act}>{status.value}</Button>
-				{name.value ? <Image src={name.value} alt="合成画像" /> : null}</View>;
+				{name.value ? <Image src={name.value} alt="合成画像"
+					onLoadStart={() => { status.value = "開始"; }}
+					onError={() => { status.value += "・失敗"; }}
+					onLoadEnd={() => { status.value += "・終了"; }} /> : null}</View>;
 		}
 	"#;
 
@@ -88,6 +91,8 @@ fn camera(js: impl JsEngine) {
 	assert!(app.key("Enter"));
 	app.engine.frame();
 	assert_eq!(app.record.borrow().images.len(), 1);
+	app.engine.frame();
+	assert_eq!(app.texts(), ["開始・失敗・終了"]);
 	assert!(app.record.borrow().logs.is_empty());
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 }

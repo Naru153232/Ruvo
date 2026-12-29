@@ -368,6 +368,17 @@ impl ElementData {
 }
 
 impl Tree {
+	/// メモリ警告のときだけ、利用率が低い表の余白と使い終えた作業領域を手放す。
+	pub fn release_spare_memory(&mut self) {
+		// 再確保時は一時的に新旧の表が要る。小さな表や使用中の大きな表はそのまま残す。
+		if self.nodes.capacity() > 256 && self.nodes.len() <= self.nodes.capacity() / 4 {
+			self.nodes.shrink_to_fit();
+		}
+
+		self.restyle.shrink_to_fit();
+		self.image_owners.shrink_to_fit();
+	}
+
 	/// 要素を返す。
 	pub fn get(&self, id: NodeId) -> Option<&Node> {
 		self.nodes.get(&id)
@@ -961,5 +972,30 @@ fn select_range(editor: &mut Editor, value: Option<&Value>) {
 		let range = editor.to_utf8(range);
 
 		editor.select(range.start, range.end);
+	}
+}
+
+#[cfg(test)]
+mod memory_tests {
+	use super::Tree;
+
+	/// 大きな画面を閉じた後だけノード表を縮める。残った要素の番号や内容は変えない。
+	#[test]
+	fn sparse_table_releases_spare_capacity() {
+		let mut tree = Tree::default();
+
+		for id in 1..=1024 {
+			tree.create(id, "view");
+		}
+
+		let full = tree.nodes.capacity();
+
+		tree.release_spare_memory();
+		assert_eq!(tree.nodes.capacity(), full);
+		tree.nodes.retain(|&id, _| id == 1);
+		tree.release_spare_memory();
+		assert!(tree.nodes.capacity() < 256);
+		assert!(tree.get(1).is_some());
+		assert_eq!(tree.nodes.len(), 1);
 	}
 }

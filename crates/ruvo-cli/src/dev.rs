@@ -212,21 +212,8 @@ fn reload(state: &mut State, server: &mut Server) {
 	}
 }
 
-/// アプリを終了して起動し直す。ブラウザは終了できないので、画面の読み込み直しだけにする。
-fn relaunch(
-	state: &mut State,
-	server: &mut Server,
-	options: &LaunchOptions,
-	apps: &mut [Running<'_>],
-) {
-	// 起動し直す相手には、つながったときに全件を送る。ここではブラウザの画面を戻す。
-	if apps
-		.iter()
-		.any(|running| running.target.platform == Platform::Web)
-	{
-		reload(state, server);
-	}
-
+/// 再コンパイルで全件を送信済み。再起動を要するホストだけを起動し直す。
+fn relaunch(root: &Path, server: &Server, options: &LaunchOptions, apps: &mut [Running<'_>]) {
 	for running in apps
 		.iter_mut()
 		.filter(|running| running.target.platform != Platform::Web)
@@ -234,13 +221,7 @@ fn relaunch(
 		// 同じ端末で二つ動かさないように、先に古いものを終わらせる。
 		running.app = None;
 
-		match launch(
-			&state.root,
-			running.target,
-			&running.artifact,
-			server,
-			options,
-		) {
+		match launch(root, running.target, &running.artifact, server, options) {
 			Ok(started) => *running = started,
 			Err(error) => eprintln!(
 				"Cannot restart {}: {error:#}\nPress R to try again",
@@ -275,7 +256,7 @@ fn recompile_and_relaunch(
 		Err(error) => eprintln!("{error:#}\nContinuing with the previous native code"),
 	}
 
-	relaunch(state, server, options, apps);
+	relaunch(&state.root, server, options, apps);
 }
 
 /// 変換の保存分を捨てて全部を作り直し、`.env` も読み直す。
@@ -307,8 +288,8 @@ fn recompile(state: &mut State, source: &Path, entry: &str, server: &mut Server)
 		update.removed = missing_ids(&before, &update);
 	}
 
-	// ネイティブコードをやめた場合も、ホストを作り直す。
-	next.native_changed |= !state.native.is_empty();
+	// ネイティブコードや最後のウィジェットを外したときも、ホストを作り直す。
+	next.native_changed |= !state.native.is_empty() || state.widgets != next.widgets;
 	*state = next;
 	update.reset_state = true;
 	update.full_assets = true;
@@ -600,13 +581,7 @@ impl State {
 	}
 
 	/// ウィジェットの追加、削除、名前などの変更を覚える。中身の変更は作り直しがいらない。
-	fn track_widgets(&mut self) {
-		let widgets = self
-			.compiler
-			.snapshot()
-			.map(|set| set.widgets)
-			.unwrap_or_default();
-
+	fn track_widgets(&mut self, widgets: Vec<WidgetDefinition>) {
 		if widgets != self.widgets {
 			self.widgets = widgets;
 			self.native_changed = true;
@@ -634,13 +609,19 @@ impl State {
 			.validate(paths)
 			.and_then(|pending| self.compiler.apply_changes(&pending))
 		{
-			Ok(set) if set.is_empty() => None,
-			Ok(set) => {
+			Ok(mut set) => {
+				// 差分にもウィジェットは全件含まれる。未変更の素材を複製せず、定義だけを移す。
+				self.track_widgets(std::mem::take(&mut set.widgets));
+
+				if set.is_empty() {
+					self.report_entry();
+					return None;
+				}
+
 				self.rev += 1;
 				let mut update = set.into_update(self.rev);
 
 				self.track_native(&update);
-				self.track_widgets();
 
 				// CSS を含まない差分では、前回の警告を残す。
 				if !update.styles.is_empty() {
@@ -832,22 +813,125 @@ mod tests {
 			artifact: root.join("shared"),
 		};
 		let targets = [target(Platform::Ios), target(Platform::Web)];
-		let mut server = Server::start().unwrap();
+		let server = Server::start().unwrap();
 		let options = LaunchOptions::default();
-		let mut state = State::new(root, root, "app.ts", true, Default::default());
 		let mut apps: Vec<Running<'_>> = targets
 			.iter()
 			.map(|item| launch(root, item, &item.artifact, &server, &options).unwrap())
 			.collect();
 
-		relaunch(&mut state, &mut server, &options, &mut apps);
+		relaunch(root, &server, &options, &mut apps);
 		assert_eq!(launches.load(Ordering::SeqCst), 3);
 		assert!(apps[0].app.is_none());
 		assert!(apps[1].app.is_some());
 
-		relaunch(&mut state, &mut server, &options, &mut apps);
+		relaunch(root, &server, &options, &mut apps);
 		assert!(apps[0].app.is_some());
 		assert_eq!(launches.load(Ordering::SeqCst), 4);
+	}
+
+	/// CSS だけの差分で定義を失わず、定義を削除したときだけネイティブ側の変更を知らせる。
+	#[test]
+	fn widgets_survive_css_only_changes() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let app = root.join("app.tsx");
+		let css = root.join("theme.css");
+		let mut state = State::new(root, root, "app.tsx", true, Default::default());
+
+		fs::write(
+			&app,
+			r#"import './theme.css';
+			import { WidgetElement } from "ruvo/widgets";
+			export default () => <WidgetElement name="memo" title="メモ" />;"#,
+		)
+		.unwrap();
+		fs::write(&css, "text { color: red; }").unwrap();
+		state.compile(&[]).unwrap();
+		assert_eq!(state.widgets[0].name, "memo");
+		assert!(state.native_changed);
+		state.native_changed = false;
+		fs::write(&css, "text { color: blue; }").unwrap();
+		let update = state.compile(&[css]).unwrap();
+
+		assert!(update.modules.is_empty() && update.assets.is_empty());
+		assert_eq!(state.widgets.len(), 1);
+		assert!(!state.native_changed);
+
+		// 同じ削除を、保存時の差分と c による全変換の両方に渡す。
+		let mut rebuilt = State::new(root, root, "app.tsx", true, Default::default());
+		let mut server = Server::start().unwrap();
+
+		rebuilt.compile(&[]).unwrap();
+		rebuilt.native_changed = false;
+		fs::write(&app, "import './theme.css';export default () => null;").unwrap();
+		state.compile(&[app]).unwrap();
+		assert!(state.widgets.is_empty() && state.native_changed);
+		assert!(recompile(&mut rebuilt, root, "app.tsx", &mut server));
+		assert!(rebuilt.widgets.is_empty() && rebuilt.native_changed);
+	}
+
+	/// R で Web に送る初期化は、再コンパイルした 1 回だけ。ブラウザの代わりにテスト用の接続を使う。
+	#[test]
+	fn web_restart_sends_one_snapshot() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let target = Target {
+			platform: Platform::Web,
+			driver: Box::new(Fake {
+				launches: Default::default(),
+				fail_at: 0,
+				made: Default::default(),
+			}),
+			artifact: root.join("shared"),
+		};
+		let mut state = State::new(root, root, "app.ts", true, Default::default());
+		let mut server = Server::start().unwrap();
+		let options = LaunchOptions::default();
+		let mut apps = vec![launch(root, &target, &target.artifact, &server, &options).unwrap()];
+
+		fs::write(
+			root.join("app.ts"),
+			"export default function App() { return null; }",
+		)
+		.unwrap();
+		state.compile(&[]).unwrap();
+		let first = state.rev;
+		let (mut client, _) = tungstenite::connect(server.url()).unwrap();
+		let tungstenite::stream::MaybeTlsStream::Plain(socket) = client.get_ref() else {
+			panic!("テスト用のローカル接続が必要");
+		};
+
+		socket
+			.set_read_timeout(Some(Duration::from_secs(3)))
+			.unwrap();
+		client
+			.send(tungstenite::Message::text(
+				EngineMessage::hello(&server.token, "web").to_json(),
+			))
+			.unwrap();
+		let deadline = Instant::now() + Duration::from_secs(3);
+		while !server.has_clients() {
+			assert!(Instant::now() < deadline, "テスト用の接続が未完了");
+			server.poll();
+			std::thread::sleep(Duration::from_millis(2));
+		}
+
+		recompile_and_relaunch(&mut state, root, "app.ts", &mut server, &options, &mut apps);
+		assert_eq!(state.rev, first + 1);
+		let read = |client: &mut tungstenite::WebSocket<_>| {
+			ServerMessage::from_json(client.read().unwrap().to_text().unwrap()).unwrap()
+		};
+
+		assert!(matches!(
+			read(&mut client),
+			ServerMessage::Diagnostic { .. }
+		));
+		let ServerMessage::Update(update) = read(&mut client) else {
+			panic!("全件の更新が必要")
+		};
+		assert!(update.is_snapshot() && update.reset_state);
+		assert_eq!(update.rev, state.rev);
 	}
 
 	/// 再コンパイルで、外した CSS を端末から消せる。

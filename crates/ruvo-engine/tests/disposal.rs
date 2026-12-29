@@ -3,16 +3,37 @@ mod common;
 
 use common::{App, module};
 
+/// 予約までの実時間にかかわらず、ホストに伝えた期限までテスト時計を進める。
+fn advance_to_timer(app: &mut App) {
+	let wait = {
+		let record = app.record.borrow();
+
+		record.wake.expect("タイマーの期限") - record.now
+	};
+
+	assert!(wait >= 0.0);
+	app.advance(wait);
+}
+
 /// タイマーを登録した評価で失敗しても、以前の版の処理だけが残る。
 #[test]
 fn only_committed_timers_run() {
+	for offset in [0, 50] {
+		check_committed_timers(offset);
+	}
+}
+
+/// 初回の登録直前に遅れを入れ、世代の切り替えだけに依存することを確かめる。
+fn check_committed_timers(offset: u32) {
 	let mut app = App::new();
 	let entry = "src/App.tsx";
 
-	app.update(
-		vec![module(entry, "setInterval(() => console.log('前'), 30);")],
-		"",
+	let initial = format!(
+		"const now = Date.now; Date.now = () => now() + {offset}; \
+		 setInterval(() => console.log('前'), 30); Date.now = now;"
 	);
+
+	app.update(vec![module(entry, &initial)], "");
 	app.update(
 		vec![module(
 			entry,
@@ -22,13 +43,13 @@ fn only_committed_timers_run() {
 	);
 	assert_eq!(app.errors().len(), 1);
 	app.record.borrow_mut().logs.clear();
-	app.advance(70.0);
+	advance_to_timer(&mut app);
 	assert_eq!(app.record.borrow().logs, ["前"]);
 	app.update(
 		vec![module(entry, "setInterval(() => console.log('後'), 30);")],
 		"",
 	);
-	app.advance(70.0);
+	advance_to_timer(&mut app);
 	assert_eq!(app.record.borrow().logs, ["前", "後"]);
 	app.update(vec![module(entry, "const count = 1;")], "");
 	app.advance(70.0);
@@ -62,7 +83,7 @@ fn keeps_unchanged_dependencies_and_releases_old_frames() {
 		)],
 		"",
 	);
-	app.advance(50.0);
+	advance_to_timer(&mut app);
 	let mut logs = app.record.borrow().logs.clone();
 
 	logs.sort();

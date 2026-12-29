@@ -44,10 +44,14 @@ pub struct Record {
 	/// 画像として渡された番号とバイト列。
 	pub images: Vec<(ImageId, Vec<u8>)>,
 	pub released_images: Vec<ImageId>,
+	/// 同期の SVG 展開を使う試験だけ、読み取った回数を数える。
+	pub svg_reads: Option<usize>,
 	/// 端より先へ引けるホストとして動くか。
 	pub bounces: bool,
 	/// OS のガラスを表示できるホストとして動くか。
 	pub glass: bool,
+	/// 移動する画面を手前の面に分けるか。
+	pub separates: bool,
 	/// 最後に渡された、重ねる表示。
 	pub overlays: Vec<Overlay>,
 	/// 重ねる表示が渡された回数。
@@ -108,6 +112,20 @@ impl Platform for TestPlatform {
 		self.0.borrow_mut().images.push((id, data.to_vec()));
 		data != b"unsupported"
 	}
+	/// 試験で有効にした場合だけ画像の大きさを返し、通常の画像読み込みを省く。
+	fn read_svg(&mut self, _: &[u8]) -> Option<Result<VectorImage, String>> {
+		let mut record = self.0.borrow_mut();
+
+		*record.svg_reads.as_mut()? += 1;
+		Some(Ok(VectorImage {
+			size: Size {
+				width: 32.0,
+				height: 32.0,
+			},
+			commands: Vec::new(),
+			unsupported: Vec::new(),
+		}))
+	}
 	/// 解放された画像を記録する。
 	fn release_image(&mut self, id: ImageId) {
 		self.0.borrow_mut().released_images.push(id);
@@ -119,6 +137,10 @@ impl Platform for TestPlatform {
 	/// OS のガラスを表示できるかは、テストが決める。
 	fn supports_glass(&self) -> bool {
 		self.0.borrow().glass
+	}
+	/// 移動する画面を分けるかは、テストが決める。
+	fn separates_moving(&self) -> bool {
+		self.0.borrow().separates
 	}
 	/// 重ねる表示を記録する。
 	fn set_overlays(&mut self, overlays: &[Overlay]) {
