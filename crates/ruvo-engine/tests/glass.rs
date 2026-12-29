@@ -1,0 +1,221 @@
+//! SDK のガラスを、OS の表示や動く画面の有無を切り替えてメモリ内で描く。
+
+mod common;
+
+use common::App;
+use ruvo_compiler::Compiler;
+use ruvo_platform::{Command, OverlayContent};
+
+/// TSX をコンパイルし、横400、高さ300の画面に描く。
+fn glass(body: &str, native: bool, separates: bool) -> App {
+	let folder = tempfile::tempdir().unwrap();
+	let source = format!(
+		r#"
+		import {{ GlassContainer, GlassView, Text, View }} from "ruvo";
+		export default function App() {{
+			return ({body});
+		}}
+		"#
+	);
+
+	std::fs::write(folder.path().join("App.tsx"), source).unwrap();
+
+	let update = Compiler::new(folder.path(), "App.tsx").build_all().unwrap();
+	let mut app = App::new();
+
+	app.record.borrow_mut().glass = native;
+	app.record.borrow_mut().separates = separates;
+	app.engine.apply_update(update.into_update(1));
+	app.engine.frame();
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+	app
+}
+
+/// ガラスの装飾を後から入れても、空の中身や先頭のぼかしを切り離さない。
+#[test]
+fn translated_glass_keeps_the_backdrop_with_its_background() {
+	for inside in ["", "<Text>次へ</Text>"] {
+		let body = format!(
+			r#"<GlassContainer spacing={{24}}>
+				<GlassView style="width:380px;height:200px;transform:translateX(5px)">
+					{inside}
+				</GlassView>
+			</GlassContainer>"#
+		);
+		let plain = glass(&body, false, false);
+		let split = glass(&body, false, true);
+		let commands = &split.engine.last_frame().commands;
+
+		assert!(split.engine.front().is_none());
+		assert_eq!(commands, &plain.engine.last_frame().commands);
+		assert!(
+			commands
+				.iter()
+				.any(|c| matches!(c, Command::Backdrop { .. }))
+		);
+	}
+}
+
+/// ガラスが画面外に出たら、移動中の画面を手前の面へ一度だけ移す。
+#[test]
+fn offscreen_native_glass_does_not_claim_the_moving_screen() {
+	let app = glass(
+		r#"<View>
+			<View style="width:400px;height:300px;transform:translateX(340px);background:blue">
+				<GlassView style="width:60px;height:60px;margin-left:120px;backdrop-filter:none" />
+			</View>
+		</View>"#,
+		true,
+		true,
+	);
+	let front = app.engine.front().expect("動いている画面");
+	let filled = |command: &Command| matches!(command, Command::Fill { .. });
+
+	assert_eq!(front.offset.x, 340.0);
+	assert!(front.scene.commands.iter().any(filled));
+	assert!(!app.engine.last_frame().commands.iter().any(filled));
+	assert!(app.record.borrow().overlays.is_empty());
+	assert!(app.engine.glass_layer().is_none());
+}
+
+/// 見えている OS のガラスを含む画面は通常描画にとどめ、中の文字だけをガラスの手前に置く。
+#[test]
+fn visible_native_glass_keeps_the_moving_screen_in_place() {
+	let app = glass(
+		r#"<View>
+			<View style="width:400px;height:300px;transform:translateX(5px);background:blue">
+				<GlassView style="width:60px;height:60px"><Text>次へ</Text></GlassView>
+			</View>
+		</View>"#,
+		true,
+		true,
+	);
+	let top = app.engine.glass_layer().expect("ガラスの手前の面");
+	let label = |command: &Command| matches!(command, Command::Text(run) if run.text == "次へ");
+
+	assert!(app.engine.front().is_none());
+	assert!(top.commands.iter().any(label));
+	assert!(!app.engine.last_frame().commands.iter().any(label));
+	assert!(matches!(
+		app.record.borrow().overlays[0].content,
+		OverlayContent::Glass { .. }
+	));
+}
+
+/// 先の OS のガラスに重なって通常描画に戻るときも、既に振り分けた命令はそのまま使う。
+#[test]
+fn overlapping_glass_cannot_move_an_already_routed_screen() {
+	let body = r#"<View>
+		<GlassView style="position:absolute;width:90px;height:90px" />
+		<View style="width:400px;height:300px;transform:translateX(5px);background:blue">
+			<GlassView style="width:60px;height:60px;backdrop-filter:none">
+				<Text>次へ</Text>
+			</GlassView>
+		</View>
+	</View>"#;
+	let plain = glass(body, true, false);
+	let split = glass(body, true, true);
+	let top = split.engine.glass_layer().expect("先のガラスの手前");
+
+	assert!(split.engine.front().is_none());
+	assert_eq!(split.record.borrow().overlays.len(), 1);
+	assert_eq!(top.commands, plain.engine.glass_layer().unwrap().commands);
+	assert!(
+		top.commands
+			.iter()
+			.any(|command| matches!(command, Command::Text(run) if run.text == "次へ"))
+	);
+}
+
+/// ガイドと同じ間隔でガラスを並べる。
+const PAIR: &str = r#"
+	<GlassContainer spacing={24} style={{ flexDirection: "row", gap: 8, padding: 16 }}>
+		<GlassView padding={16} interactive><Text>戻る</Text></GlassView>
+		<GlassView padding={16} interactive><Text>進む</Text></GlassView>
+	</GlassContainer>"#;
+
+/// 結合したぼかしと、独立したぼかしをそれぞれ数える。
+fn backdrops(app: &App) -> (usize, usize) {
+	let (mut merged, mut separate) = (0, 0);
+
+	for command in &app.engine.last_frame().commands {
+		match command {
+			Command::Backdrop {
+				outline: Some(_), ..
+			} => merged += 1,
+			Command::Backdrop { outline: None, .. } => separate += 1,
+			_ => {}
+		}
+	}
+
+	(merged, separate)
+}
+
+/// 根でも通常の View の下でも、同じ範囲の近いガラスは1つの形になる。
+#[test]
+fn wrapped_glass_keeps_the_same_outline() {
+	for body in [PAIR.to_owned(), format!("<View>{PAIR}</View>")] {
+		assert_eq!(backdrops(&glass(&body, false, false)), (1, 0));
+
+		let apart = body.replace("gap: 8", "gap: 32");
+
+		assert_eq!(backdrops(&glass(&apart, false, false)), (0, 2));
+	}
+}
+
+/// 違うまとまりは区別し、どちらのガラスにもそのまとまりの番号と距離を渡す。
+#[test]
+fn native_glass_keeps_the_nearest_container() {
+	let app = glass(&format!("<View>{PAIR}{PAIR}</View>"), true, false);
+	let groups: Vec<_> = app
+		.record
+		.borrow()
+		.overlays
+		.iter()
+		.filter_map(|item| match item.content {
+			OverlayContent::Glass { container, .. } => container,
+			_ => None,
+		})
+		.collect();
+
+	assert_eq!(groups.len(), 4);
+	assert_eq!(groups[0], groups[1]);
+	assert_eq!(groups[2], groups[3]);
+	assert_ne!(groups[0].0, groups[2].0);
+	assert!(groups.iter().all(|group| group.1 == 24.0));
+	assert_eq!(backdrops(&app), (0, 0));
+}
+
+/// ガラスを使わないときは、ホストの対応の有無によらず前の命令配列を引き継ぐ。
+#[test]
+fn frames_without_native_glass_reuse_commands() {
+	let mut app = App::new();
+
+	app.update(
+		vec![common::module(
+			"src/App.tsx",
+			r#"
+			const ops = [["create", 1, "view"], ["root", 1]];
+			for (let i = 0; i < 1000; i++) {
+				const id = i * 2 + 2;
+				ops.push(["create", id, "text"], ["text", id + 1, "行 " + i],
+					["insert", id, id + 1, null], ["insert", 1, id, null]);
+			}
+			globalThis.__ruvo.commit(ops);
+			"#,
+		)],
+		"text{position:absolute;left:0;top:0;width:300px;height:20px}",
+	);
+
+	for native in [false, true] {
+		app.record.borrow_mut().glass = native;
+
+		let before = app.engine.last_frame().commands.as_ptr();
+		let commands = &app.engine.snapshot_frame().commands;
+		let texts = commands.iter().filter(|c| matches!(c, Command::Text(_)));
+
+		assert_eq!(texts.count(), 1000);
+		assert_eq!(before, commands.as_ptr());
+		assert!(app.engine.glass_layer().is_none());
+	}
+}

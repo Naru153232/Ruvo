@@ -9,12 +9,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ruvo_platform::{
-	Brush, Color, Command, FillRule, LineCap, LineJoin, NodeId, PathSegment, Point, Projection,
-	Rect, RoundedRect, Stroke, Transform, VectorPath,
+	Brush, Color, Command, FillRule, LineCap, LineJoin, NodeId, PathSegment, Point, Rect,
+	RoundedRect, Stroke, VectorPath,
 };
 
 use super::Painter;
 use super::boxes::outer_shape;
+use super::geometry::Geometry;
 use super::overlay::bounds;
 use crate::css::style::Style;
 
@@ -63,6 +64,7 @@ struct Member {
 struct Placed {
 	index: usize,
 	shape: RoundedRect,
+	transformed: bool,
 }
 
 impl<'a> Painter<'a> {
@@ -123,7 +125,7 @@ impl<'a> Painter<'a> {
 
 			let first = &group.members[parts[0].index];
 			// 変形の中の位置には、まとまりの座標で描けないので、直接の子の手前に入れる。
-			let at = match self.is_shifted(group.start, first.slot) {
+			let at = match parts[0].transformed {
 				true => first.anchor,
 				false => first.slot,
 			};
@@ -150,44 +152,15 @@ impl<'a> Painter<'a> {
 		}
 	}
 
-	/// `from` から `to` までに、閉じていない変形があるか。
-	fn is_shifted(&self, from: usize, to: usize) -> bool {
-		let depth = self.commands[from..to]
-			.iter()
-			.fold(0_i32, |depth, command| match command {
-				Command::PushTransform(_) | Command::PushProjection { .. } => depth + 1,
-				Command::PopTransform | Command::PopProjection => depth - 1,
-				_ => depth,
-			});
-
-		depth > 0
-	}
-
 	/// 各ガラスの形を、まとまりの座標に直す。
 	fn place(&self, group: &Group) -> Vec<Placed> {
-		let mut transforms: Vec<Projection> = Vec::new();
+		let mut geometry = Geometry::default();
 		let mut at = group.start;
 		let mut placed = Vec::with_capacity(group.members.len());
 
 		for (index, member) in group.members.iter().enumerate() {
 			for command in &self.commands[at..member.slot] {
-				let outer = transforms
-					.last()
-					.copied()
-					.unwrap_or_else(|| Transform::IDENTITY.into());
-
-				match command {
-					Command::PushTransform(inner) => {
-						transforms.push(outer.then_inner(&(*inner).into()));
-					}
-					Command::PushProjection { matrix, .. } => {
-						transforms.push(outer.then_inner(matrix));
-					}
-					Command::PopTransform | Command::PopProjection => {
-						transforms.pop();
-					}
-					_ => {}
-				}
+				geometry.update(command);
 			}
 
 			at = member.slot;
@@ -198,11 +171,8 @@ impl<'a> Painter<'a> {
 				continue;
 			}
 
-			let transform = transforms
-				.last()
-				.copied()
-				.unwrap_or_else(|| Transform::IDENTITY.into());
-			let rect = bounds(&transform, member.rect);
+			// 切り抜きの内側だけではなく、変形したガラス全体の輪郭をつなぐ。
+			let rect = bounds(&geometry.transform(), member.rect);
 
 			if rect.width <= 0.0 || rect.height <= 0.0 {
 				continue;
@@ -218,7 +188,11 @@ impl<'a> Painter<'a> {
 			}
 
 			shape.rect = rect;
-			placed.push(Placed { index, shape });
+			placed.push(Placed {
+				index,
+				shape,
+				transformed: geometry.transformed(),
+			});
 		}
 
 		placed

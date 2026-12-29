@@ -13,7 +13,7 @@ use serde::Deserialize;
 
 use super::Painter;
 use super::extent::drawn;
-use super::overlay::bounds;
+use super::geometry::Geometry;
 use crate::css::style::Style;
 use crate::css::token::{expand_vars, tokenize};
 use crate::css::value;
@@ -207,32 +207,10 @@ pub(super) fn hide_covered(
 	}
 
 	let first = controls.placed.iter().map(|placed| placed.end).min();
-	let mut transforms: Vec<Projection> = vec![Transform::IDENTITY.into()];
-	let mut clips: Vec<Rect> = Vec::new();
+	let mut geometry = Geometry::default();
 
 	for (index, command) in commands.iter().enumerate() {
-		let transform = transforms[transforms.len() - 1];
-
-		match command {
-			Command::PushTransform(inner) => {
-				transforms.push(transform.then_inner(&(*inner).into()));
-			}
-			Command::PushProjection { matrix, .. } => {
-				transforms.push(transform.then_inner(matrix));
-			}
-			Command::PopTransform | Command::PopProjection if transforms.len() > 1 => {
-				transforms.pop();
-			}
-			Command::PushClip(shape) => {
-				let rect = bounds(&transform, shape.rect);
-
-				clips.push(clips.last().map_or(rect, |outer| outer.intersect(&rect)));
-			}
-			Command::PopClip => {
-				clips.pop();
-			}
-			_ => {}
-		}
+		geometry.update(command);
 
 		if Some(index) < first {
 			continue;
@@ -241,8 +219,7 @@ pub(super) fn hide_covered(
 		let Some(rect) = drawn(command) else {
 			continue;
 		};
-		let rect = bounds(&transform, rect);
-		let rect = clips.last().map_or(rect, |clip| clip.intersect(&rect));
+		let rect = geometry.visible(rect);
 
 		for placed in controls.placed.iter().filter(|placed| placed.end <= index) {
 			if touches(&overlays[placed.overlay].clip, &rect) {

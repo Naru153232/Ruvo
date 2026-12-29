@@ -337,7 +337,10 @@ fn hidden_content_keeps_its_scroll_position() {
 
 	// 中身の四角形だけを見る。ボタンの背景は除く。
 	let content = |app: &mut App| -> Vec<[f32; 4]> {
-		app.boxes().into_iter().filter(|rect| rect[3] == 500.0).collect()
+		app.boxes()
+			.into_iter()
+			.filter(|rect| rect[3] == 500.0)
+			.collect()
 	};
 	let scrolled = content(&mut app);
 
