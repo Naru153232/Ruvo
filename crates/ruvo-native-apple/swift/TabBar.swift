@@ -100,6 +100,42 @@ private func tabSymbol(_ name: String, label: String) -> UIImage? {
 	return image
 }
 
+/// 絵柄と見出しを 1 枚の画像にする。
+///
+/// iOS 26 は選んでいないタブの見出しの色を変えられないので、見出しも画像に描く。
+/// 選択の有無で大きさが変わらないように、絵柄の場所の高さは固定する。
+private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UIImage {
+	let style = NSMutableParagraphStyle()
+
+	style.alignment = .center
+	style.lineBreakMode = .byTruncatingTail
+
+	let attributes: [NSAttributedString.Key: Any] = [
+		.font: UIFont.systemFont(ofSize: 10, weight: .medium),
+		.foregroundColor: color,
+		.paragraphStyle: style,
+	]
+	let text = label as NSString
+	let textSize = text.size(withAttributes: attributes)
+	let iconSize = icon?.size ?? .zero
+	let iconHeight = max(iconSize.height, 28)
+	let size = CGSize(
+		width: max(iconSize.width, min(ceil(textSize.width), 80)),
+		height: iconHeight + ceil(textSize.height)
+	)
+
+	return UIGraphicsImageRenderer(size: size).image { _ in
+		icon?.withTintColor(color, renderingMode: .alwaysOriginal).draw(at: CGPoint(
+			x: (size.width - iconSize.width) / 2,
+			y: (iconHeight - iconSize.height) / 2
+		))
+		text.draw(
+			in: CGRect(x: 0, y: iconHeight, width: size.width, height: ceil(textSize.height)),
+			withAttributes: attributes
+		)
+	}
+}
+
 /// TabView に見せる状態。
 @MainActor private final class TabModel: ObservableObject {
 	@Published var items: [TabItem] = []
@@ -122,16 +158,34 @@ private func tabSymbol(_ name: String, label: String) -> UIImage? {
 		Bridge.emit("tabBar", "v\(instance)_select", value)
 	}
 
-	/// 表示する絵柄。選んでいないタブに色の指定があれば、その色で塗る。
-	/// iOS 26 は選んでいないタブの色の設定を絵柄に使わないので、画像に色を付ける。
-	func image(_ index: Int) -> UIImage? {
-		let image = picture(index)
+	/// 見出しを画像に描くか。選んでいないタブの色を指定した時だけ描く。
+	var drawsLabels: Bool {
+		labels && inactiveTint != nil
+	}
 
-		if let color = inactiveTint, items[index].value != selected {
-			return image?.withTintColor(color, renderingMode: .alwaysOriginal)
+	/// 表示する画像。選んでいないタブに色の指定があれば、その色で塗る。
+	/// iOS 26 は選んでいないタブの色の設定を使わないので、画像に色を付ける。
+	func image(_ index: Int) -> UIImage? {
+		let item = items[index]
+		let icon = picture(index)
+
+		guard let color = inactiveTint else {
+			return icon
 		}
 
-		return image
+		let chosen = item.value == selected
+
+		if !drawsLabels {
+			return chosen ? icon : icon?.withTintColor(color, renderingMode: .alwaysOriginal)
+		}
+
+		// 選んだタブは `tint` に任せ、ほかは指定の色のまま出す。
+		let drawn = tabTitled(icon, item.label, color: chosen ? .black : color)
+			.withRenderingMode(chosen ? .alwaysTemplate : .alwaysOriginal)
+
+		drawn.accessibilityLabel = item.label
+
+		return drawn
 	}
 
 	/// 絵柄。SF Symbols の名前があれば優先する。
@@ -168,7 +222,7 @@ private struct TabsView: View {
 							Image(uiImage: image)
 						}
 
-						if model.labels {
+						if model.labels && !model.drawsLabels {
 							Text(item.label)
 						}
 					}
@@ -178,7 +232,7 @@ private struct TabsView: View {
 		}
 		.tint(model.tint)
 		// 見出しの有無は、作り直さないと項目に反映されない。
-		.id(model.labels)
+		.id("\(model.labels) \(model.drawsLabels)")
 	}
 }
 
@@ -226,17 +280,6 @@ private final class ClearingView: UIView {
 /// TabView を載せる面。タブバー以外の背景を透かし、後ろの Ruvo の画面を見せる。
 private final class TabHostView: UIView {
 	private let host: UIHostingController<TabsView>
-	/// 選んでいないタブの色。
-	var inactiveTint: UIColor? {
-		didSet {
-			if inactiveTint != oldValue {
-				setNeedsLayout()
-			}
-		}
-	}
-	/// 色を付けたことがあるか。指定を外したときに戻す。
-	private var colored = false
-
 	init(model: TabModel) {
 		host = UIHostingController(rootView: TabsView(model: model))
 		super.init(frame: .zero)
@@ -282,34 +325,12 @@ private final class TabHostView: UIView {
 	}
 
 	private func clear(_ view: UIView) {
-		if let bar = view as? UITabBar {
-			color(bar)
+		if view is UITabBar {
 			return
 		}
 
 		view.backgroundColor = .clear
 		view.subviews.forEach(clear)
-	}
-
-	/// 選んでいないタブの見出しの色を、タブバーに設定する。
-	private func color(_ bar: UITabBar) {
-		guard inactiveTint != nil || colored else {
-			return
-		}
-
-		let look = inactiveTint == nil ? UITabBarAppearance() : UITabBarAppearance(barAppearance: bar.standardAppearance)
-
-		if let color = inactiveTint {
-			for item in [look.stackedLayoutAppearance, look.inlineLayoutAppearance, look.compactInlineLayoutAppearance] {
-				item.normal.iconColor = color
-				item.normal.titleTextAttributes = [.foregroundColor: color]
-			}
-		}
-
-		colored = inactiveTint != nil
-		bar.unselectedItemTintColor = inactiveTint
-		bar.standardAppearance = look
-		bar.scrollEdgeAppearance = look
 	}
 }
 
@@ -341,8 +362,6 @@ private final class TabHostView: UIView {
 		if view == nil {
 			view = TabHostView(model: model)
 		}
-
-		view?.inactiveTint = model.inactiveTint
 
 		return view
 	}
